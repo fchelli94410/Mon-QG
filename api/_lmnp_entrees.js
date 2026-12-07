@@ -49,8 +49,18 @@ export const dossiersDuCompte = (compte) => biensDuCompte(compte).map((b) => (b.
 // 07/12 (relecture) : biens (config/lmnp.json) payés par ce compte ; bien d'une entrée : le seul bien du compte, sinon le seul
 // dont les mots (reconnaitre) sont dans le libellé, sinon aucun ; bien d'un historique : le seul bien nommé dans son chemin
 const biensDuCompte = (compte) => { const re = bienDuCompte(compte); return re ? CONFIG_LMNP.biens.filter((b) => b.type === 'bien' && re.test(b.nom)) : []; };
-const bienDeEntree = (l) => { const bs = biensDuCompte(l.compte); if (bs.length === 1) return bs[0].id; const m = bs.filter((b) => b.reconnaitre && b.reconnaitre.test(String(l.libelle || ''))); return m.length === 1 ? m[0].id : null; };
-const bienDuChemin = (chemin) => { const m = CONFIG_LMNP.biens.filter((b) => b.type === 'bien' && b.reconnaitre && b.reconnaitre.test(String(chemin))); return m.length === 1 ? m[0] : null; };
+// relecture 2 : mots pris avec leurs limites (« CHARLES » ne nomme pas Arles) ; le nom du bien passe avant les mots de son
+// gestionnaire (« Arles … Cleerz » = Arles : Cleerz, gestionnaire de Courbevoie, ne rend pas le texte ambigu)
+const motsEntiers = (re) => new RegExp(`(?<![a-z0-9])(?:${re.source})(?![a-z0-9])`, re.flags.includes('i') ? re.flags : re.flags + 'i');
+const nomDuBien = (b) => new RegExp(`(?<![a-z0-9])${plat(b.nom).replace(/\(.*\)/, '').trim().replace(/^(le|la|les) /, '').split(/[- ]+/).map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[- ]?')}(?![a-z0-9])`);
+const bienNomme = (texte, biens) => {
+  const t = plat(texte), parNom = biens.filter((b) => nomDuBien(b).test(t));
+  if (parNom.length) return parNom.length === 1 ? parNom[0] : null;
+  const parMots = biens.filter((b) => b.reconnaitre && motsEntiers(b.reconnaitre).test(t));
+  return parMots.length === 1 ? parMots[0] : null;
+};
+const bienDeEntree = (l) => { const bs = biensDuCompte(l.compte); if (bs.length === 1) return bs[0].id; const b = bienNomme(String(l.libelle || ''), bs); return b ? b.id : null; };
+const bienDuChemin = (chemin) => bienNomme(String(chemin), CONFIG_LMNP.biens.filter((b) => b.type === 'bien'));
 // Historiques annuels rangés (nom : plateforme + année seule + historique/annuel/transactions, sans montant ni date de mois ou de jour,
 // jamais un « relevé de versement ») → [{ v: chemin, nom, pf, an }]
 export const historiquesAnnuels = (versements) => (versements || []).map((v) => { const nom = String(v).split('/').pop() || ''; const an = /(?:^|\D)(20\d\d)(?:\D|$)/.exec(nom); return { v: String(v), nom, pf: plateformeDe(v), an: an && an[1], f: fichierBanque({ nom }) }; })
@@ -175,10 +185,16 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   const vaAvec = (l, x) => candidat(l, x) && !!x.bien && bienDeEntree(l) === x.bien.id;
   const pairesDe = new Map(); // historique → { sures: Map(ligne → versement), ambigues: Set(ligne) }
   for (const x of annuels.filter((h) => h.versements)) {
-    const ls = lignes.filter((l) => vaAvec(l, x)), vs = /** @type {{ date: string, centimes: number }[]} */ (x.versements), aretes = [];
-    ls.forEach((l, i) => vs.forEach((v, j) => { const c = Math.abs(jour(v.date) - jour(l.date)); if (v.centimes === cents(l.montant) && c <= MARGE_HISTORIQUE) aretes.push({ i, j, c }); }));
-    const { sures, ambigues } = pairesSures(ls.length, vs.length, aretes);
-    pairesDe.set(x, { sures: new Map([...sures].map(([i, j]) => [ls[i].cle, vs[j]])), ambigues: new Set([...ambigues].map((i) => ls[i].cle)) }); // clé : la ligne est remplacée quand elle est classée
+    // relecture 2 : par montant au centime (seuls les mêmes montants s'apparient), appariement par dates en temps quasi linéaire
+    const ls = lignes.filter((l) => vaAvec(l, x)), vs = /** @type {{ date: string, centimes: number }[]} */ (x.versements);
+    const p = { sures: new Map(), ambigues: new Set() }; // clé : la ligne est remplacée quand elle est classée
+    for (const c of new Set(ls.map((l) => cents(l.montant)))) {
+      const le = ls.filter((l) => cents(l.montant) === c), ve = vs.filter((v) => v.centimes === c);
+      const { sures, ambigues } = pairesSures(le.map((l) => jour(l.date)), ve.map((v) => jour(v.date)), { marge: MARGE_HISTORIQUE });
+      for (const [i, j] of sures) p.sures.set(le[i].cle, ve[j]);
+      for (const i of ambigues) p.ambigues.add(le[i].cle);
+    }
+    pairesDe.set(x, p);
   }
   for (const l of ouvertes()) {
     const lus = annuels.filter((x) => x.versements && candidat(l, x)), nonLus = annuels.filter((x) => x.nonLu && candidat(l, x));
@@ -255,8 +271,9 @@ export const CONSIGNE_HISTORIQUES_LMNP = "banque.entrees.ecarts : total d'un his
  * Onglets Recettes et Charges lus une seule fois par calcul (lire.registre). Entrées au-delà de la coupure du dépôt : alerte.
  * @param {any} p contenu de « Pointage bancaire.json »
  * @param {{ registre: () => Promise<{ recettes: any[]|null, charges: any[]|null }>, decisions: () => Promise<any>, texte?: (chemin: string) => Promise<string|null> }} lire
+ * @param {{ close?: boolean }} [o] année close : écarts et historiques non lus ne bloquent pas
  */
-export async function entreesDuPointage(p, lire) {
+export async function entreesDuPointage(p, lire, { close = false } = {}) {
   if (!p || !Array.isArray(p.entrees)) return { absent: true, bloquant: false, questions: [], piecesAttendues: [], consigne: "entrées d'argent pas encore déposées par le robot lmnp-pointage : jugées à son prochain passage" };
   let reg, decisions;
   try { [reg, decisions] = await Promise.all([lire.registre(), lire.decisions()]); } catch (e) {
@@ -269,6 +286,8 @@ export async function entreesDuPointage(p, lire) {
   await Promise.all(historiquesAnnuels(p.versements || []).map(async (x) => { try { historiques[x.v] = lire.texte ? await lire.texte(x.v) : null; } catch (e) { if (e && e.reconnect) throw e; historiques[x.v] = null; } }));
   const r = jugerEntreesLMNP({ entrees: p.entrees, recettes: reg.recettes, charges: reg.charges || [], versements: p.versements || [], historiques, decisions: decisions || {} });
   const coupees = Number(p.entreesCoupees) || 0;
+  // relecture 2 : année close : écarts et historiques non lus gardés pour mémoire, sans bloquer ni s'afficher
+  if (close && (r.ecarts.length || r.historiquesNonLus.length)) Object.assign(r, { anneeClose: { ecarts: r.ecarts, historiquesNonLus: r.historiquesNonLus }, ecarts: [], historiquesNonLus: [], bloquant: r.questions.length > 0 });
   return { ...r, lignes: undefined, ...(coupees ? { alerte: `entrées non jugées : ${coupees} (au-delà de la coupure du dépôt)`, bloquant: true } : {}), ...(r.questions.length || r.piecesAttendues.length || r.ecarts.length || r.historiquesNonLus.length ? { consigne: [r.questions.length ? CONSIGNE_ENTREES_LMNP : '', r.piecesAttendues.length ? CONSIGNE_PIECES_LMNP : '', r.ecarts.length || r.historiquesNonLus.length ? CONSIGNE_HISTORIQUES_LMNP : ''].filter(Boolean).join(' ') } : {}) };
 }
 
