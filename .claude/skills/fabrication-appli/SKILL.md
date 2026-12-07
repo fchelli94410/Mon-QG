@@ -55,7 +55,11 @@ et son test.
 **Règle de la donnée d'entrée (obligatoire, ajoutée le 07/12/2026 après l'oubli des nuits Booking) :** pour CHAQUE
 chiffre, date ou fait dont l'exigence a besoin, écris :
 1. d'où vient la donnée (mail, relevé, site, export, fichier, API, Franck) ;
-2. comment l'outil la récupère, à quel rythme, et à partir de quelle date elle existe ;
+2. **qui la récupère et comment** : robot, serveur (API, mail, OneDrive) ou Franck. Par défaut, c'est l'outil
+   qui va la chercher tout seul (site + validation de Franck par code si besoin, API officielle, mail, export) ;
+   « Franck la dépose à la main » seulement si c'est vraiment impossible autrement, avec la raison écrite.
+   Préciser le rythme, la date à partir de laquelle elle existe, et le fichier de code qui la récupère : une
+   donnée « attendue dans un dossier » sans code qui l'y dépose est un trou ;
 3. que cette source existe vraiment : va la regarder (ouvre un vrai fichier, un vrai mail) avant de signer ;
 4. ce que l'outil affiche si elle manque : « incomplet », « à fournir », « non vérifié » — jamais un faux 0 ni un
    faux vert.
@@ -115,3 +119,15 @@ Une exigence sans ces 4 réponses n'est pas signable.
 À définir dès le cadrage, mesurable par l'outil (jamais « à l'œil »). Exemple Mon QG : objectif atteint à 100 %,
 30 nuits de suite sans alerte des robots, et Franck n'intervient plus que pour choisir, taper un code, fournir un
 papier introuvable, envoyer ou payer.
+
+## 9. Chasser les angles morts (après la mise en ligne)
+
+Ce qui est corrigé reste corrigé grâce aux tests. Les nouveaux trous viennent de ce qui change. Donc :
+- **À chaque nouveauté** (nouveau site, nouveau bien, nouvelle loi, plateforme qui change ou supprime un export) :
+  audit de cette nouveauté seulement, avec les 4 questions de la donnée d'entrée (d'où vient la donnée, qui la
+  fournit, que se passe-t-il si elle manque, quel test le prouve). Chaque trou trouvé devient une demande de
+  changement, puis une exigence.
+- **Une fois par an**, avant l'échéance la plus importante (ex. les déclarations) : audit complet de toutes les
+  exigences, par un agent qui n'a pas écrit le code.
+- Avant de dire à Franck « il manque X » : ouvrir soi-même la source et vérifier. Ne jamais répéter un écran
+  sans l'avoir contrôlé.

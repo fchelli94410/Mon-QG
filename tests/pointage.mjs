@@ -1,7 +1,10 @@
-// Pointage bancaire : une mensualité (EDF, OHM, eau, charges) est justifiée par la facture du même fournisseur et du même bien,
-// même si le montant de la facture est différent (erreur du 16/11 : EDF 190 € prélevés, facture 227,41 € → « à justifier »).
+// Pointage bancaire : une mensualité (EDF, OHM, eau, charges) a un autre montant que la facture (16/11 : EDF 190 € prélevés,
+// facture 227,41 €). Décision du 16/11 (« la facture du même fournisseur suffit ») remplacée le 07/12 par la règle exacte de V5 :
+// seul un échéancier ou un contrat LU donne le montant de chaque prélèvement, rapproché au centime ; sans échéancier lu, le débit
+// est une question (jamais vert), avec la facture en candidat ; la facture de régularisation justifie son propre débit.
 import assert from 'node:assert/strict';
 import { pointer } from '../robots/pointage.mjs';
+import { lireEcheancier } from '../api/_rapprochement.js';
 
 const justifs = [
   'LMNP26/Arles/2026-03-19 - EDF facture electricite - 227,41 EUR - Arles.pdf',
@@ -16,8 +19,19 @@ const ops = [
 ];
 const res = pointer(ops, justifs, {});
 const r = ops.map((o) => res.find((x) => x.date === o.date && x.montant === o.montant));
-assert.equal(r[0].statut, 'justifié', 'mensualité EDF justifiée par la facture EDF d’Arles');
-assert.equal(r[1].statut, 'justifié', 'mensualité eau justifiée par la facture ACCM');
+assert.equal(r[0].statut, 'à justifier', 'mensualité EDF sans échéancier lu : question, plus jamais justifiée par une facture d’un autre montant');
+assert.equal(r[0].candidat, justifs[0], 'la facture EDF d’Arles est proposée');
+assert.match(r[0].question, /sans échéancier lu/);
+assert.equal(r[1].statut, 'à justifier', 'mensualité eau : question, facture ACCM en candidat');
+assert.equal(r[1].candidat, justifs[1]);
+// échéancier EDF lu (texte) : la mensualité de mars est justifiée par SON échéance (190,00 € au centime), pas celle de septembre
+const ech = 'LMNP26/Arles/2026-01-10 - EDF echeancier 2026 - Arles.pdf';
+const lu = pointer(ops, [...justifs, ech], {}, { echeanciers: { [ech]: lireEcheancier('Échéancier\n12/03/2026 190,00 €\n12/05/2026 190,00 €') } });
+assert.equal(lu.find((x) => x.date === '2026-03-12').statut, 'justifié', 'échéance du 12/03 lue : justifié');
+assert.equal(lu.find((x) => x.date === '2026-03-12').justif, ech);
+assert.equal(lu.find((x) => x.date === '2026-09-12').statut, 'à justifier', 'aucune échéance en septembre');
+// facture de régularisation : son propre débit, au centime
+assert.equal(pointer([{ ...ops[0], date: '2026-03-25', montant: 227.41 }], justifs, {})[0].statut, 'justifié', 'régularisation EDF : son débit');
 assert.equal(r[2].statut, 'à justifier', 'pas de facture EDF près de septembre');
 assert.equal(r[3].statut, 'à justifier', 'achat Bricorama : le montant doit toujours correspondre');
 // Même montant, mais 7 mois plus tard : ce n'est pas la même dépense ; et un justificatif ne sert qu'une fois

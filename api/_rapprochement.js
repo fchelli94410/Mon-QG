@@ -211,3 +211,41 @@ export function verifierRapprochement(piece, ligne, registre) {
   if (registre && registre.pris(piece.cle)) raisons.push('pièce déjà utilisée pour une autre ligne');
   return { ok: raisons.length === 0, raisons };
 }
+
+// ---------- V5, fin (07/12/2026) : plus aucun rapprochement « approx » ----------
+// Un rapprochement qui n'est pas exact n'est jamais vert : le débit reste « à justifier » avec la question à poser à Franck et le
+// papier candidat (jamais « justifié » à confirmer). Règles exactes qui remplacent les anciens cas « approx » :
+// - mensualités (eau, énergie, assurance, contrat payé chaque mois) : un échéancier ou un contrat LU (texte de la pièce, lireEcheancier)
+//   donne le montant de chaque prélèvement ; chaque débit est rapproché de SON échéance, au centime, dans la fenêtre « prelevement »
+//   de la date de l'échéance (mois entier si seul le mois est écrit) ; une échéance ne sert qu'à un débit. La facture de
+//   régularisation se rapproche de son propre débit (montant au centime). Sans échéancier lu : question ;
+// - échéances en cours (2/3) : la somme exacte des échéances payées est comparée au total de la pièce, le reste dû est dit ;
+// - attestation d'artisan : plusieurs débits seulement si leur somme est exacte ;
+// - chèque (tiers absent du relevé), papier sans date, papier sans montant, papier nommé par sa nature, ticket qui couvre un
+//   montant plus petit, facture rangée chez une société sans le tiers du débit : question.
+
+/** Débit non rapproché exactement : reste « à justifier », avec la question et le papier candidat. @param {string} texte @param {string|null} [candidat] */
+export { lireEcheancier } from './_echeancier_texte.js'; // V5 fin : échéances lues dans le texte d'un échéancier ou d'un contrat
+export const question = (texte, candidat) => ({ statut: 'à justifier', question: texte, ...(candidat ? { candidat } : {}) });
+
+/**
+ * Échéance d'un échéancier lu qui rapproche EXACTEMENT un débit : même montant au centime, débit dans la fenêtre « prelevement » de
+ * la date de l'échéance (mois entier si seul le mois est écrit) ; une échéance déjà prise (registre, clé `cle#n`) ne sert plus.
+ * Mensualité d'un contrat : débit au centime, daté entre `du` et `au` (validité du contrat), une par mois.
+ * @param {{ echeances?: { date: string|null, mois: string, centimes: number }[], mensualite?: number|null, du?: string|null, au?: string|null }|null|undefined} ech
+ * @param {{ date: string, montant: number }} ligne @param {string} cle clé du papier @param {ReturnType<typeof registrePieces>} registre
+ * @returns {{ cle: string, date: string, centimes: number } | null}
+ */
+export function echeanceExacte(ech, ligne, cle, registre) {
+  if (!ech) return null;
+  const c = centimes(ligne.montant);
+  const cands = (ech.echeances || []).map((e, n) => ({ e, k: `${cle}#${n}` }))
+    .filter(({ e, k }) => e.centimes === c && !registre.pris(k) && dansFenetre('prelevement', e.date || { du: `${e.mois}-01`, au: finDuMois(e.mois) }, ligne.date))
+    .sort((a, b) => ecartJours(a.e.date || { du: `${a.e.mois}-01`, au: finDuMois(a.e.mois) }, ligne.date) - ecartJours(b.e.date || { du: `${b.e.mois}-01`, au: finDuMois(b.e.mois) }, ligne.date));
+  if (cands.length) { registre.prendre(cands[0].k); return { cle: cands[0].k, date: cands[0].e.date || cands[0].e.mois, centimes: c }; }
+  if (ech.mensualite && ech.mensualite === c && ech.du && ech.au && ligne.date >= ech.du && ligne.date <= ech.au) {
+    const k = `${cle}#${ligne.date.slice(0, 7)}`;
+    if (registre.prendre(k)) return { cle: k, date: ligne.date.slice(0, 7), centimes: c };
+  }
+  return null;
+}
