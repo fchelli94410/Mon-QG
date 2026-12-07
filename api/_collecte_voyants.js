@@ -33,7 +33,7 @@ async function tachesEnCache(r, tachesDe, maintenant) {
 /**
  * @param {string} workflow @param {any[]} runs runs GitHub, du plus récent au plus ancien
  * @param {(id: number) => Promise<any>} tachesDe lecture de /actions/runs/{id}/jobs
- * @returns {Promise<{ runs: any[], illisible: boolean }>}
+ * @returns {Promise<{ runs: any[], illisible: boolean }>} illisible : un run illisible est plus récent que le dernier passage réel
  */
 export async function runsReels(workflow, runs, tachesDe, maintenant = Date.now()) {
   const noms = TACHES_ROBOT[workflow];
@@ -41,12 +41,14 @@ export async function runsReels(workflow, runs, tachesDe, maintenant = Date.now(
   const garde = [];
   let reel = false, reussi = false, illisible = false;
   const liste = runs || [];
-  for (let i = 0; i < liste.length && !(reel && reussi) && !illisible; i += 10) {
+  for (let i = 0; i < liste.length && !(reel && reussi); i += 10) {
     const lot = liste.slice(i, i + 10);
     const taches = await Promise.all(lot.map((r) => tachesEnCache(r, tachesDe, maintenant)));
-    for (let k = 0; k < lot.length && !illisible; k++) {
+    for (let k = 0; k < lot.length && !(reel && reussi); k++) {
       const r = lot[k], t = taches[k];
-      if (!t) { illisible = true; break; } // on ne sait pas si ce run a tourné : on s'arrête là
+      // 3e relecture : run illisible = on ne sait pas s'il a tourné ; l'état est « non lisible » s'il est plus récent que le dernier
+      // passage réel, mais on continue de chercher dans les runs suivants (la date d'un dernier succès plus ancien est gardée)
+      if (!t) { if (!garde.length) illisible = true; continue; }
       const robot = t.jobs.filter((j) => noms.includes(j.name));
       if (r.status !== 'completed') { if (robot.some((j) => j.status === 'in_progress' || (j.status === 'completed' && j.conclusion !== 'skipped'))) garde.push(r); continue; }
       if (!robot.some((j) => j.conclusion && j.conclusion !== 'skipped')) continue; // jour sans passage
@@ -59,7 +61,7 @@ export async function runsReels(workflow, runs, tachesDe, maintenant = Date.now(
 export async function voyantRobot(workflow, runs, tachesDe, maintenant = Date.now()) {
   const { runs: l, illisible } = await runsReels(workflow, runs, tachesDe, maintenant);
   const v = voyant(l);
-  if (illisible && !(v.etat === 'ok' || v.etat === 'panne' || v.etat === 'encours')) return { etat: 'inconnu', texte: 'État non lisible (tâches GitHub illisibles)', quand: null, reussi: v.reussi || null };
+  if (illisible) return { etat: 'inconnu', texte: 'État non lisible (tâches GitHub illisibles)', quand: null, reussi: v.reussi || null };
   if (!l.length && (runs || []).length) return { etat: 'jamais', texte: `Aucun passage réel dans les ${runs.length} derniers lancements`, quand: null, reussi: null };
   return v;
 }

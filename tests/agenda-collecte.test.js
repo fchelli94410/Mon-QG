@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { agendaCollecte, passagesDoc, documentsCollecte, regleDe, aujourdhuiParis, aCode, CLEERZ, seancesACode, echeanceEcrite, prochainsPassagesParSite } from '../api/_agenda_collecte.js';
+import { agendaCollecte, passagesDoc, documentsCollecte, regleDe, aujourdhuiParis, aCode, CLEERZ, seancesACode, echeanceEcrite, prochainsPassagesParSite, casesSansDate } from '../api/_agenda_collecte.js';
 import { casesGestion } from '../api/_gestion.js';
 import { docDeLAnnee } from '../api/_lmnp.js';
 import { voyant, voyantRobot, runsReels, viderCacheVoyants, bilansFusionnes } from '../api/_collecte_voyants.js';
@@ -39,7 +39,7 @@ test('critère COL13 : 100 % des cases de la vraie config (hors « unique ») on
 test('une case sans date est une alerte (fréquence inconnue, mensuel sans mois), jamais un oubli muet', () => {
   const a = agendaCollecte({ auj: AUJ, config: faux([{ id: 'x', nom: 'Papier bizarre', freq: 'semaine', ou: 'Nulle part' }, { id: 'y', nom: 'Mensuel vide', freq: 'mois', mois: [], ou: 'Ailleurs' }, { id: 'z', nom: 'Acte', freq: 'unique' }]) });
   assert.deepEqual([...new Set(a.alertes.map((x) => x.cle))].sort(), ['fci|g|x', 'fci|g|y']);
-  assert.equal(a.alertes.length, 6, 'une alerte par case sans date (périodes 2025, 2026, 2027)');
+  assert.equal(a.alertes.length, 4, 'une alerte par case sans date encore attendue (périodes 2026, 2027 ; 3e relecture)');
   assert.ok(a.alertes.every((x) => /sans date de passage/.test(x.raison)));
   assert.equal(a.total.sansDate, 2);
   assert.ok(!a.alertes.some((x) => x.cle === 'fci|g|z'), '« unique » : ni case ni alerte');
@@ -71,8 +71,8 @@ test('règles de délai : banque = lendemain du relevé, Cleerz du 8 au 10, fact
   const excedent = passagesDoc({ id: 'excedent', freq: 'trimestre', ou: 'Crédit Agricole Pro' }, 2026);
   assert.deepEqual(excedent.map((x) => x.passage), ['2026-03-01', '2026-06-01', '2026-09-01', '2026-12-01']);
   assert.ok(excedent.every((x) => x.passage <= x.limite), 'jamais après la limite de la case');
-  // papier annuel ramené par un robot (export Airbnb) : relevé de l'année N pris après la fin de l'année N
-  assert.equal(passagesDoc({ id: 'airbnb', freq: 'an', limite: 12, collecte: 'robot:airbnb', ou: 'Airbnb' }, 2026)[0].passage, '2027-01-02');
+  // papier annuel ramené par un robot (export Airbnb) : limite en janvier N + 1 (limiteAnSuivant), pris après la fin de l'année N
+  assert.equal(passagesDoc({ id: 'airbnb', freq: 'an', limite: 1, limiteAnSuivant: true, collecte: 'robot:airbnb', ou: 'Airbnb' }, 2026)[0].passage.slice(0, 7), '2027-01');
   // export sur période (cumul) : un par mois, le lendemain de la fin du mois
   assert.equal(passagesDoc({ id: 'bunq', freq: 'cumul', dossier: '{BANQUES}/bunq', ou: 'bunq' }, 2026)[1].passage, '2026-03-01');
   // parAn : document absent cette année = aucune case
@@ -167,7 +167,7 @@ test('affichage : « Ce qu’on va chercher » donne le prochain passage ; op si
   assert.ok(r.body.jours.length > 20 && r.body.jours[0].date >= AUJ);
   const ctx = vm.createContext({});
   vm.runInContext(readFileSync(new URL('../public/sites.js', import.meta.url), 'utf8'), ctx);
-  const page = ctx.QGSites.htmlAgenda({ ...r.body, alertes: [{ cle: 'a|b|c', nom: '<script>x</script>', periode: '2026', raison: 'case sans date de passage' }] });
+  const page = ctx.QGSites.htmlAgenda({ ...r.body, total: { ...r.body.total, casesSansDate: 1 }, alertes: [{ cle: 'a|b|c', nom: '<script>x</script>', periode: '2026', raison: 'case sans date de passage' }] });
   assert.match(page, /Agenda de la collecte/);
   assert.match(page, /séance à code/);
   assert.match(page, /1 case\(s\) sans date de passage/);
@@ -183,7 +183,7 @@ test('COL13 robots : lancés le jour de passage d’une de leurs cases, Cleerz d
     { id: 'rap', nom: 'Rapport', freq: 'mois', mois: [11], moisSuivant: true, collecte: 'robot:cleerz', ou: 'Cleerz' },
     { id: 'pap', nom: 'Papier', freq: 'mois', mois: [12], jour: 20, collecte: 'toi', ou: 'Orange' }
   ]);
-  const noms = (auj, rattrapage = 2) => robotsDuJour({ auj, config: cfg, rattrapage }).map((r) => r.robot);
+  const noms = (auj, rattrapage = 2) => robotsDuJour({ auj, config: cfg, rattrapage, bilans: {} }).map((r) => r.robot);
   assert.deepEqual(noms('2026-12-06'), []);
   for (const j of ['2026-12-08', '2026-12-09', '2026-12-10']) assert.deepEqual(noms(j, 0), ['cleerz'], j);
   assert.deepEqual(noms('2026-12-11', 0), []);
@@ -243,7 +243,7 @@ test('relecture : Airbnb, Abritel, ETC et OHM gardent un passage mensuel (le 8),
   const noms = (auj) => robotsDuJour({ auj, rattrapage: 0 }).map((r) => r.robot);
   for (const m of ['2026-02', '2026-05', '2026-09']) for (const r of ['airbnb', 'abritel', 'etcgestion', 'ohm']) assert.ok(noms(`${m}-08`).includes(r), `${r} ${m}`);
   assert.ok(!noms('2026-05-07').includes('airbnb'));
-  assert.ok(robotsDuJour({ auj: '2026-05-10', rattrapage: 2 }).some((r) => r.robot === 'abritel'), 'rattrapage de 2 jours');
+  assert.ok(robotsDuJour({ auj: '2026-05-10', rattrapage: 2, bilans: {} }).some((r) => r.robot === 'abritel'), 'rattrapage de 2 jours');
   // le relevé annuel N est pris après la fin de l'année N
   assert.ok(robotsDuJour({ auj: '2027-01-01', rattrapage: 0 }).some((r) => r.robot === 'airbnb' && r.raisons.some((x) => x.periode === '2026')));
 });
@@ -257,7 +257,7 @@ test('relecture : agenda en panne = repli sur le 8 (robots comme avant) et panne
   const r9 = await sortieDuJour('2026-12-09', casse);
   assert.deepEqual([r9.sites, r9.ohm], ['', false]);
   assert.ok(r9.panne);
-  const ok = await sortieDuJour('2026-12-08');
+  const ok = await sortieDuJour('2026-12-08', undefined, async () => ({}));
   assert.equal(ok.panne, '');
   assert.match(ok.sites, /cleerz/);
   for (const f of ['robots-sites.yml', 'robot-ohm.yml']) {
@@ -368,7 +368,7 @@ test('2e relecture (3) : Airbnb, Abritel, OHM et ETC : limite en janvier N + 1, 
   assert.deepEqual(periodeDuDocument('2027-01-05 - Airbnb historique.csv', dateDuNom('2027-01-05 - Airbnb historique.csv'), { ...doc, limiteAnSuivant: false }, 'nom'), { annee: 2027 }, 'sans l’option : inchangé');
 });
 
-test('2e relecture (4) : passage après la limite = case sans date et alerte ; repli robot seulement en décembre ; « échéance au 1er mai »', () => {
+test('2e relecture (4) : passage après la limite = case sans date et alerte ; plus de repli robot ; « échéance au 1er mai »', () => {
   assert.deepEqual(echeanceEcrite('AXA (échéance au 1er mai)', 2026), { jour: 1, mois: 5 });
   assert.match(String(/** @type {any} */ (echeanceEcrite('AXA (échéance prochaine)', 2026)).impossible), /illisible/);
   // robot:axa, limite 3 : l'échéance (1er mai) tombe après la limite (31 mars) → sans date, alerte (avant : repli robot muet au 02/01 N + 1)
@@ -382,9 +382,9 @@ test('2e relecture (4) : passage après la limite = case sans date et alerte ; r
   assert.equal(passagesDoc({ ...axa, ou: 'AXA (attestations)' }, 2026)[0].passage, '2026-03-01');
   // échéance illisible : alerte
   assert.match(String(passagesDoc({ ...axa, ou: 'AXA (échéance prochaine)' }, 2026)[0].raison), /illisible/);
-  // repli « robot » voulu seulement pour une limite en décembre (passé le 2 janvier, signalé)
+  // 3e relecture : plus de repli « robot » au 2 janvier N + 1 ; limite en décembre = 1er décembre, avant la limite
   const dec = passagesDoc({ ...axa, limite: 12, ou: 'AXA (attestations)' }, 2026)[0];
-  assert.deepEqual([dec.passage, dec.apresLimite], ['2027-01-02', true]);
+  assert.equal(dec.passage, '2026-12-01');
   // vraie config : chaque échéance écrite se lit
   for (const x of documentsCollecte()) if (/[ée]ch[ée]ance/i.test(String(x.doc.ou))) assert.ok(!('impossible' in (echeanceEcrite(x.doc.ou, 2026) || {})), x.cle);
 });
@@ -433,7 +433,7 @@ test('2e relecture (6) : voyant : GitHub illisible = « État non lisible », ru
 
 test('2e relecture (7) : cases sans date de l’année et de la suivante ; « Prochain passage » suit l’année consultée', async () => {
   const a = agendaCollecte({ auj: '2026-06-01', config: faux([{ id: 'x', nom: 'Papier bizarre', freq: 'semaine', ou: 'Nulle part' }]) });
-  assert.equal(a.alertes.length, 3, 'alertes 2025, 2026, 2027');
+  assert.equal(a.alertes.length, 2, 'alertes 2026 et 2027 (3e relecture : même compte que les cases sans date)');
   assert.equal(a.total.casesSansDate, 2, 'cases sans date : 2026 et 2027 seulement');
   assert.match(readFileSync(new URL('../api/_sites.js', import.meta.url), 'utf8'), /casesSansDate: ag\.total\.casesSansDate/);
   const d = { guard: () => true, send: (res, status, body) => Object.assign(res, { status, body }), lire: async () => ({}), ecrire: async () => {}, aujourdhui: () => AUJ, etats: async () => ({ gestion: {}, lmnp: null, erreurs: [] }) };
@@ -447,4 +447,75 @@ test('2e relecture (7) : cases sans date de l’année et de la suivante ; « Pr
   const ctx = vm.createContext({});
   vm.runInContext(readFileSync(new URL('../public/sites.js', import.meta.url), 'utf8'), ctx);
   assert.match(ctx.QGSites.htmlChercher(autre.body), /Passage des papiers de 2025/);
+});
+
+// ---------- 3e relecture du 07/12 ----------
+
+test('3e relecture (1, 2) : un échéancier ou un versement de janvier N + 1 reste en N + 1 et ne rend pas la case N verte', () => {
+  const doc = { id: 'airbnb', freq: 'an', limite: 1, limiteAnSuivant: true, mots: /airbnb/i };
+  const elec = { id: 'elec', freq: 'an', limite: 1, limiteAnSuivant: true, mots: /ohm/i };
+  for (const [d, nom] of [[elec, '2027-01-12 - Échéancier OHM - Saint-Maurice.pdf'], [doc, '2027-01 - Airbnb (versement-123) - Saint-Maurice.pdf']]) {
+    assert.deepEqual(periodeDuDocument(nom, dateDuNom(nom), d, 'nom'), { annee: 2027 }, nom);
+    assert.notEqual(cases(d, [{ nom }], 2026, '2027-01-15')[0].etat, 'ok', `${nom} : la case 2026 ne passe pas au vert`);
+  }
+  // l'export annuel lui-même (ses propres mots) reste rangé dans l'année N
+  assert.equal(cases(doc, [{ nom: '2027-01-05 - Airbnb historique des transactions.csv' }], 2026, '2027-01-15')[0].etat, 'ok');
+});
+
+test('3e relecture (4) : bilans illisibles : une seule relance par passage prévu (pas 3), et la panne est dite', async () => {
+  const airbnb = (auj) => robotsDuJour({ auj, bilans: null }).some((r) => r.robot === 'airbnb');
+  assert.deepEqual(['2026-12-08', '2026-12-09', '2026-12-10'].map(airbnb), [true, true, false], 'le 8 (passage), le 9 (une relance), plus le 10');
+  // bilans lisibles : le rattrapage sur 2 jours reste (robot vraiment pas réussi)
+  assert.ok(robotsDuJour({ auj: '2026-12-10', bilans: { airbnb: { reussi: null } } }).some((r) => r.robot === 'airbnb'));
+  const n = await sortieDuJour('2026-12-09', undefined, async () => null);
+  assert.match(n.panne, /bilans des robots illisibles/);
+  assert.ok(n.lignes.some((l) => l.startsWith('::error::')));
+  // la tâche « alerte » échoue dès que panne n'est pas vide (voyant « En panne » de l'écran Collecte)
+  for (const f of ['robots-sites.yml', 'robot-ohm.yml']) assert.match(readFileSync(new URL(`../.github/workflows/${f}`, import.meta.url), 'utf8'), /needs\.agenda\.outputs\.panne != ''/);
+  const ok = await sortieDuJour('2026-12-09', undefined, async () => ({}));
+  assert.equal(ok.panne, '');
+});
+
+test('3e relecture (5) : plus de repli « robot » au 2 janvier : aucun robot annuel après sa limite, aucun rouge le 1er janvier', () => {
+  for (const x of documentsCollecte()) {
+    if (!/^robot:/.test(String(x.doc.collecte || ''))) continue;
+    for (const an of [2026, 2027]) {
+      for (const c of passagesDoc(x.doc, an)) assert.ok(c.passage && (!c.limite || c.passage <= c.limite), `${x.cle} ${c.periode} : passage ${c.passage} après la limite ${c.limite}`);
+      for (const k of /** @type {any[]} */ (casesGestion(x.doc, [], an, `${an + 1}-01-01`))) {
+        if (String(k.periode).length === 4) assert.ok(!(k.etat === 'manque' && String(k.limite) === `${an}-12-31`), `${x.cle} ${an} : rouge le 1er janvier`);
+      }
+    }
+  }
+  assert.doesNotMatch(readFileSync(new URL('../api/_agenda_collecte.js', import.meta.url), 'utf8'), /apresLimite: true/);
+});
+
+test('3e relecture (6) : l’écran Sites et l’onglet Agenda comptent les mêmes cases sans date, par la même fonction', () => {
+  const papier = { id: 'x', nom: 'Papier bizarre', freq: 'semaine', ou: 'Nulle part' };
+  const a = agendaCollecte({ auj: '2026-06-01', config: faux([papier]) });
+  const tout = [2025, 2026, 2027].flatMap((an) => passagesDoc(papier, an).map((c) => ({ ...c, cle: 'fci|g|x' })));
+  assert.equal(casesSansDate(tout, 2026).length, a.total.casesSansDate);
+  assert.equal(a.alertes.filter((x) => /case sans date/.test(x.raison)).length, a.total.casesSansDate, 'alertes de l’onglet = compte de l’écran Sites');
+  const ctx = vm.createContext({});
+  vm.runInContext(readFileSync(new URL('../public/sites.js', import.meta.url), 'utf8'), ctx);
+  const h = ctx.QGSites.htmlAgenda(a);
+  assert.ok(h.includes(`<b>${a.total.casesSansDate} case(s) sans date de passage</b>`), 'en-tête de l’onglet Agenda');
+  assert.ok(h.includes(`">${a.total.casesSansDate} case(s) sans date de passage`), 'titre des alertes');
+  assert.match(readFileSync(new URL('../api/_sites.js', import.meta.url), 'utf8'), /casesSansDate: ag\.total\.casesSansDate/);
+});
+
+test('3e relecture (7) : un run illisible n’efface pas la date d’un dernier succès plus ancien', async () => {
+  viderCacheVoyants();
+  const run = (id, conclusion, jour) => ({ id, status: 'completed', conclusion, created_at: `2026-12-${jour}T06:00:00Z`, html_url: `u${id}` });
+  const runs = [run(23, 'success', '06'), run(22, 'failure', '05'), run(21, 'success', '04')];
+  const taches = { 22: 'failure', 21: 'success' };
+  const tachesDe = async (id) => { if (id === 23) throw new Error('GitHub 502'); return { jobs: [{ name: 'sites', conclusion: taches[id] }] }; };
+  const v = await voyantRobot('robots-sites.yml', runs, tachesDe);
+  assert.equal(v.etat, 'inconnu', 'le run le plus récent est illisible : état non lisible');
+  assert.equal(v.reussi, '2026-12-04T06:00:00Z', 'dernier succès plus ancien gardé');
+  assert.deepEqual((await runsReels('robots-sites.yml', runs, tachesDe)).runs.map((r) => r.id), [22, 21], 'on continue dans les runs suivants');
+  // run illisible plus ancien que le dernier passage réel : l'état reste lisible
+  viderCacheVoyants();
+  const v2 = await voyantRobot('robots-sites.yml', [run(32, 'failure', '06'), run(31, 'success', '05'), run(30, 'success', '04')], async (id) => { if (id === 31) throw new Error('502'); return { jobs: [{ name: 'sites', conclusion: id === 32 ? 'failure' : 'success' }] }; });
+  assert.deepEqual([v2.etat, v2.reussi], ['panne', '2026-12-04T06:00:00Z']);
+  viderCacheVoyants();
 });

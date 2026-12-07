@@ -15,8 +15,8 @@
 // 1er jour du mois de sa limite (ou date « échéance » écrite, « échéance 1er mai » ou « échéance au 1er mai » ; illisible =
 // alerte). Papier annuel ramené par un ROBOT : le relevé de l'année N n'existe qu'une fois l'année finie. Les exports Airbnb,
 // Abritel, le décompte ETC et l'électricité OHM Saint-Maurice ont leur limite en janvier N + 1 (« limiteAnSuivant », lu par
-// cases()) : passage le 1er janvier N + 1, sans faux rouge ; un autre robot annuel dont la limite tombe en décembre passe en
-// repli le 2 janvier N + 1 (voulu, signalé « apresLimite »). Tout autre passage qui tomberait après la limite de sa case =
+// cases()) : passage le 2 janvier N + 1, avant leur limite, sans faux rouge. Plus de repli « robot » au 2 janvier (3e
+// relecture) : un autre robot annuel suit la règle commune. Tout passage qui tomberait après la limite de sa case =
 // case sans date et alerte. Ces robots gardent en plus un passage mensuel (config/lmnp.json › robots.passageMensuel).
 // Sources à code (« code SMS » écrit dans « ou » d'un de leurs papiers : banques, Booking) : séances groupées. Une séance
 // réunit les passages qui se suivent tant qu'elle tombe AU PLUS TARD à la limite la plus proche des cases qu'elle couvre (une
@@ -77,7 +77,6 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const FREQS = ['mois', 'trimestre', 'an', 'an-1', 'an+1', 'cumul'];
 /** Robots à passage mensuel (config/lmnp.json › robots.passageMensuel). */
 export const robotsMensuels = (config = CONFIG()) => new Set(((config.lmnp.robots && config.lmnp.robots.passageMensuel) || {}).robots || []);
-const robotDe = (doc) => (/^robot:([a-z]+)$/.exec(String(doc.collecte || '')) || [])[1] || null;
 
 /**
  * Cases d'un document pour la période `an` (même découpage que api/_lmnp.js › cases) avec leur date de sortie et de passage
@@ -102,7 +101,7 @@ export function passagesDoc(doc0, an) {
     if (!limite) return sansDate(periode, 'pas de limite au moteur des cases');
     const marge = Number.isFinite(doc.marge) ? doc.marge : MARGE_JOURS; // même marge que cases()
     const r = passageDeCase(doc, an, periode, limite, marge, regle, delai);
-    if (r.passage && r.passage > limite && !r.apresLimite) return sansDate(periode, `passage le ${r.passage} après la limite du ${limite}`);
+    if (r.passage && r.passage > limite) return sansDate(periode, `passage le ${r.passage} après la limite du ${limite}`);
     return r;
   });
 }
@@ -126,8 +125,8 @@ function passageDeCase(doc, an, periode, limite, marge, regle, delai) {
     const e = echeanceEcrite(doc.ou, an);
     if (e && 'impossible' in e) return sansDate(String(e.impossible));
     if (e) return { periode, sortie: iso(an, e.mois, e.jour), passage: delai(iso(an, e.mois, e.jour)), limite, regle };
-    // repli « robot » : seulement quand la limite tombe en décembre de l'année N (relevé de l'année pris une fois finie)
-    if (robotDe(doc) && limite.slice(0, 7) === `${an}-12`) { const sortie = iso(an + 1, 1, 1); return { periode, sortie, passage: plus(sortie, 1), limite, regle, apresAnnee: true, apresLimite: true }; }
+    // plus de repli « robot » au 2 janvier N+1 (3e relecture) : un relevé annuel pris une fois l'année finie a limiteAnSuivant
+    // (limite en janvier N+1, donc passage le 2 janvier AVANT la limite) ; sinon il suit la règle commune ci-dessous
   }
   const sortie = `${limite.slice(0, 8)}01`;
   return { periode, sortie, passage: delai(sortie), limite, regle };
@@ -163,6 +162,14 @@ export function seancesACode(cases) {
 }
 
 /**
+ * Cases sans date de passage encore attendues (période de l'année `an` ou après) : seul compte des écrans Agenda et Sites.
+ * @param {any[]} cases cases de agendaCollecte @param {number} an @returns {any[]}
+ */
+export function casesSansDate(cases, an) {
+  return cases.filter((c) => !c.passage && Number(String(c.periode).slice(0, 4)) >= an);
+}
+
+/**
  * Agenda de collecte vu le jour `auj` (AAAA-MM-JJ, heure de Paris) : cases des périodes an - 1, an et an + 1 (un papier de
  * l'exercice précédent passe cette année), séances groupées des sources à code (jamais après une limite), passages groupés par jour à partir d'aujourd'hui
  * (sur `horizon` jours), prochain passage de chaque document et alertes (document sans aucune date).
@@ -180,11 +187,12 @@ export function agendaCollecte({ auj = aujourdhuiParis(), config = CONFIG(), hor
     for (const a of [an - 1, an, an + 1]) {
       for (const c of passagesDoc(x.doc, a)) {
         const base = { cle: x.cle, module: x.module, nom: x.doc.nom, ou: x.doc.ou || '', collecte: x.doc.collecte || '', source: nomSource(x.doc.ou), aCode: code, ...c };
-        if (!c.passage) alertes.push({ cle: x.cle, nom: x.doc.nom, periode: c.periode, raison: `case sans date de passage : ${c.raison}` });
         cases.push(base);
       }
     }
   }
+  // cases sans date (3e relecture : la même fonction compte pour l'onglet Agenda, ses alertes et l'écran Sites)
+  for (const c of casesSansDate(cases, an)) alertes.push({ cle: c.cle, nom: c.nom, periode: c.periode, raison: `case sans date de passage : ${c.raison}` });
   // Séances des sources à code : passages pris dans l'ordre ; un passage rejoint la séance en cours tant qu'il tombe au plus
   // tard à la plus proche des limites du groupe (sa propre limite comprise) ; la séance a lieu au dernier passage du groupe
   for (const g of seancesACode(cases)) for (const c of g.cases) { c.passagePropre = c.passage; c.passage = g.date; c.seance = true; }
@@ -205,7 +213,7 @@ export function agendaCollecte({ auj = aujourdhuiParis(), config = CONFIG(), hor
     passages: l.sort((a, b) => a.cle.localeCompare(b.cle) || a.periode.localeCompare(b.periode)).map((c) => ({ cle: c.cle, module: c.module, nom: c.nom, ou: c.ou, collecte: c.collecte, periode: c.periode, regle: c.regle, sortie: c.sortie, ...(c.fin ? { fin: c.fin } : {}), ...(c.seance ? { seance: true, passagePropre: c.passagePropre } : {}) }))
   }));
   const datees = suivis.filter((x) => prochains[x.cle]).length;
-  return { aujourdhui: auj, horizon: fin, total: { documents: suivis.length, dates: datees, sansDate: suivis.length - datees, termines: termines.length, cases: cases.length, casesSansDate: cases.filter((c) => !c.passage && Number(String(c.periode).slice(0, 4)) >= an).length, jours: jours.length }, prochains, jours, alertes, termines };
+  return { aujourdhui: auj, horizon: fin, total: { documents: suivis.length, dates: datees, sansDate: suivis.length - datees, termines: termines.length, cases: cases.length, casesSansDate: casesSansDate(cases, an).length, jours: jours.length }, prochains, jours, alertes, termines };
 }
 
 /**
@@ -247,9 +255,10 @@ export function prochainsPassagesParSite(liste, prochains, cases, siteDe) {
 export function robotsDuJour({ auj = aujourdhuiParis(), config = CONFIG(), rattrapage = 2, bilans = null } = {}) {
   const an = Number(auj.slice(0, 4)), depuis = plus(auj, -rattrapage), parRobot = new Map();
   // relecture du 06/12 : rattrapage seulement si le robot n'a eu AUCUN passage réussi (bilan envoyé par envoyerBilan, date de
-  // Paris) depuis le passage prévu ; le jour même (et la fenêtre Cleerz) il tourne toujours. Bilans illisibles (null) : rattrapé.
+  // Paris) depuis le passage prévu ; le jour même (et la fenêtre Cleerz) il tourne toujours. Bilans illisibles (null, 3e relecture) :
+  // une seule relance par passage prévu (le lendemain de la fin de sa fenêtre), jamais 3 ; robots/agenda-du-jour.mjs le signale.
   const reussiDepuis = (robot, passage) => { const b = bilans && bilans[robot]; return !!(b && b.reussi && aujourdhuiParis(new Date(b.reussi)) >= passage); };
-  const garder = (robot, passage, finFenetre) => auj <= finFenetre || !reussiDepuis(robot, passage);
+  const garder = (robot, passage, finFenetre) => auj <= finFenetre || (bilans ? !reussiDepuis(robot, passage) : auj === plus(finFenetre, 1));
   for (const x of documentsCollecte(config)) {
     const m = /^robot:([a-z]+)$/.exec(String(x.doc.collecte || ''));
     if (!m) continue;

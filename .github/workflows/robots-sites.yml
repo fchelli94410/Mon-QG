@@ -40,7 +40,7 @@ jobs:
       - env:
           PANNE: ${{ needs.agenda.outputs.panne }}
         run: |
-          echo "::error::Agenda de collecte en panne : ${PANNE:-tâche agenda en échec}"
+          echo "::error::Agenda de collecte : ${PANNE:-tâche agenda en échec}"
           exit 1
   sites:
     needs: agenda

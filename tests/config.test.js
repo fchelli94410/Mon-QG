@@ -50,13 +50,33 @@ function instantane() {
   delete out.etatChelsy.a2025.sci2025; // 05/12 (exigence C3) : comptes des SCI, testés dans tests/participations.test.js
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) delete d.banque; // 05/12 (COL12) : testé dans tests/banque-juge-entrees.test.js
   // 06/12 (COL13, 2e relecture) : marge propre et limite en janvier N + 1 (avant : 12 de l'année N), testées dans tests/agenda-collecte.test.js
-  for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) delete d.marge;
-  for (const b of out.BIENS) for (const d of b.docs || []) { delete d.marge; if (d.limiteAnSuivant) { delete d.limiteAnSuivant; d.limite = 12; } }
+  // 3e relecture : seules les marges voulues sont retirées (Crédit Agricole Pro 11 jours, Société Générale 17) ; toute autre fait échouer
+  for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) margeVoulue(d);
+  for (const b of out.BIENS) for (const d of b.docs || []) { margeVoulue(d); if (d.limiteAnSuivant) { delete d.limiteAnSuivant; d.limite = 12; } }
   for (const g of (out.SOCIETES.participations || {}).groupes || []) for (const d of g.docs || []) delete d.memeQue; // 06/12 : memeQue côté contrôle, testé dans tests/papiers-demandes.test.js
   delete out.bareme.source;
   delete out.bareme.verifieLe; delete out.bareme.annees; delete out.bareme.controle; // 05/12 (faille A10 ; controle = source relue)
   return out;
 }
+
+/** Retire la marge d'un document seulement si elle est voulue (COL13) ; toute autre marge lève une erreur. @param {any} d */
+function margeVoulue(d) {
+  if (!d || !('marge' in d)) return;
+  const caPro = /^Crédit Agricole Pro\b/.test(String(d.ou || '')) && d.marge === 11;
+  const sg = d.id === 'sg' && /^Société Générale/.test(String(d.nom || '')) && d.marge === 17;
+  if (!caPro && !sg) throw new Error(`marge non prévue sur « ${d.nom || d.id} » (${d.marge} jours)`);
+  delete d.marge;
+}
+
+test('3e relecture : une marge autre que Crédit Agricole Pro (11) ou Société Générale (17) fait échouer la comparaison', () => {
+  const ca = { id: 'releve', nom: 'Relevé', ou: 'Crédit Agricole Pro (code SMS)', marge: 11 };
+  margeVoulue(ca); assert.ok(!('marge' in ca));
+  const sg = { id: 'sg', nom: 'Société Générale (recettes)', ou: 'Société Générale', marge: 17 };
+  margeVoulue(sg); assert.ok(!('marge' in sg));
+  assert.throws(() => margeVoulue({ id: 'x', nom: 'Autre', ou: 'Boursorama', marge: 11 }), /marge non prévue/);
+  assert.throws(() => margeVoulue({ id: 'releve', nom: 'Relevé', ou: 'Crédit Agricole Pro', marge: 5 }), /marge non prévue/);
+  assert.throws(() => margeVoulue({ id: 'sg', nom: 'Société Générale', marge: 11 }), /marge non prévue/);
+});
 
 test('mêmes résultats qu’avant le passage en configuration (biens, sociétés, chiffres, impôts)', () => {
   const maintenant = instantane();
