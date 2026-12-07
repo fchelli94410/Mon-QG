@@ -41,6 +41,7 @@ function instantane() {
     IS: [0, 10000, 42500, 100000].map((r) => H.impotSocietes(r)), fci26: F.estimer2026(undefined, { missions: 5000 })
   };
   for (const b of out.BIENS) for (const k of NOUVEAUX_CHAMPS_BIEN) delete b[k];
+  for (const s of Object.values(out.SOCIETES)) delete s.questionBoite; // 07/12 (point 2) : réglage ajouté, testé dans tests/boite-chaine.test.js
   delete out.etatPerso.regles; delete out.etatPerso.loiFinances; delete out.etatPerso.calendrier; delete out.etatPerso.avantDepot; // 05/12 (faille A10) : testé dans tests/veille.test.js
   delete out.etatPerso.d2044; delete out.etatPerso.a2025.d2044; // 05/12 (faille A06) : 2044 ajoutée, testée dans tests/foncier.test.js
   delete out.etatPerso.dri3916; delete out.etatPerso.a2025.dri; delete out.etatPerso.a2025.d3916; // 05/12 (faille A07) : testés dans tests/dri3916.test.js

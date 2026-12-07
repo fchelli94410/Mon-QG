@@ -384,6 +384,7 @@
   },
   "fci": {
    "id": "fci",
+   "questionBoite": true,
    "nom": "FCI",
    "titre": "Gestion FCI",
    "couleur": "#1E3A8A",
@@ -851,6 +852,7 @@
   },
   "chelsy": {
    "id": "chelsy",
+   "questionBoite": true,
    "nom": "Chelsy Invest",
    "titre": "Gestion Chelsy Invest",
    "couleur": "#7C2D12",
@@ -1253,6 +1255,7 @@
   },
   "perso": {
    "id": "perso",
+   "questionBoite": true,
    "nom": "Compta perso",
    "titre": "Compta et impôts perso",
    "couleur": "#5B21B6",
