@@ -179,9 +179,14 @@ export function comparer({ outil = [], banque = [], pieces = [], fichiers = null
       if (li === 'autre') return 'non';
       const e = parts(d.justif).map(etatPiece);
       if (e.includes('absente')) return 'absente';
-      if (li === 'incertaine' || d.approx) return 'incertain'; // rapprochement « approx » du pointage (à confirmer) : au plus non vérifiable
+      // rapprochement « approx » d'un ancien pointage (avant le 07/12) : au plus non vérifiable. V5 fin : un papier commun à plusieurs
+      // débits (somme exacte, échéances d'un échéancier lu) reste une pièce commune à plusieurs lignes : au plus non vérifiable
+      if (li === 'incertaine' || d.approx || d.plusieursDebits || d.echeance) return 'incertain';
       return e.every((x) => x === 'présente') ? 'ok' : 'incertain';
     }
+    // V5 fin : débit en question au pointage avec un papier candidat (ancien « approx ») : au plus non vérifiable, jamais vérifié
+    // relecture du 07/12 : le papier candidat absent de son dossier = grave, comme une pièce citée absente
+    if (d.statut === 'à justifier' && d.candidat) return lien(l, { ...d, statut: 'justifié', justif: d.candidat }) === 'autre' ? 'non' : parts(d.candidat).map(etatPiece).includes('absente') ? 'absente' : 'incertain';
     if (d.statut === 'décidé') { const b = bienDecision(d); return b === null ? 'non' : b === '' ? 'incertain' : plat(b) === plat(l.bien) ? 'ok' : 'non'; }
     const sf = sansFacture(d);
     if (sf) return sf === 'relevé' && tiersConcorde(l.fournisseur, d.libelle || '') ? 'ok' : 'incertain';
@@ -224,7 +229,7 @@ export function comparer({ outil = [], banque = [], pieces = [], fichiers = null
       if (v === 'ok' && sesPieces.some((p) => piecesPrises.pris(p))) ec('moyenne', `payé le ${quand} ; sa pièce sert déjà à une autre ligne`);
       else if (v === 'ok') { sesPieces.forEach((p) => piecesPrises.prendre(p)); verifiees++; }
       else if (v === 'incertain') nv(`payé le ${quand} ; pièce commune, nommée par sa nature, pas encore lue ou rangée ailleurs, ou décision et règle « sans facture » sans preuve du tiers`);
-      else if (v === 'absente') ec('grave', `payé le ${quand} ; pièce citée absente de son dossier : ${ds.flatMap((d) => parts(d.justif)).filter((p) => etatPiece(p) === 'absente').join(', ')}`);
+      else if (v === 'absente') ec('grave', `payé le ${quand} ; pièce citée absente de son dossier : ${ds.flatMap((d) => parts(d.justif || d.candidat)).filter((p) => etatPiece(p) === 'absente').join(', ')}`);
       else ec('moyenne', `payé le ${quand} mais aucune pièce ni décision LMNP de ce bien ne le couvre`);
       continue;
     }

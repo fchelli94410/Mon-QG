@@ -29,6 +29,20 @@ test('carte perso : restaurant avec facture rangée chez FCI (même montant) →
   assert.equal(n.etat, 'définitive');
 });
 
+test('V5 fin : carte perso, facture du même montant rangée chez FCI mais sans le marchand du relevé : question, jamais justifiée d’office', () => {
+  const sans = 'FCI/1126/2026-11-17 - Repas Mirault - 31,40 € - FCI.pdf';
+  const l = ventiler([d('Société Générale', '2026-11-17', 31.4, 'CARTE X6649 LE SET GOURMAND PARIS')], [], societes([sans]));
+  assert.equal(l[0].statut, 'à classer');
+  assert.equal(l[0].candidat, sans);
+  assert.match(l[0].question, /sans le nom du marchand du relevé/);
+  assert.equal(noteDeFrais(l, 'FCI', '2026-11').etat, 'en attente', 'la note attend la réponse');
+  // compte FCI : papier du fournisseur sans montant dans le nom = question (candidat), jamais justifié
+  const f = ventiler([d('FCI', '2026-11-03', 65.97, 'PRLV FREE TELECOM')], [], societes(['FCI/1126/2026-11-02 - Free - Box internet - FCI.pdf']));
+  assert.equal(f[0].statut, 'à justifier');
+  assert.equal(f[0].candidat, 'FCI/1126/2026-11-02 - Free - Box internet - FCI.pdf');
+  assert.equal(f[0].approx, undefined);
+});
+
 test('carte perso : abonnement Claude sans facture → question « c’est pour FCI ? », la note reste en attente', () => {
   const l = ventiler([d('Société Générale', '2026-11-14', 21.6, 'CARTE X6649 CLAUDE.AI SUBSCRIPTION')], [], societes());
   assert.equal(l[0].statut, 'à classer');
@@ -70,7 +84,8 @@ test('carte perso : un mois déjà fait dans le tableur ne pose plus de question
 
 test('note de novembre remboursée par FCI en décembre (montant exact ou libellé « NDF … ») ; montant différent = écart', () => {
   const resto = d('Société Générale', '2026-11-17', 31.4, 'CARTE X6649 LE SET GOURMAND PARIS');
-  const j = ['FCI/1126/2026-11-17 - Repas Mirault - 31,40 € - FCI.pdf'];
+  // V5 fin (07/12) : le nom de la facture cite le marchand du relevé (tiers exigé pour « justifié »)
+  const j = ['FCI/1126/2026-11-17 - Repas Mirault Le Set Gourmand - 31,40 € - FCI.pdf'];
   const a = ventiler([resto, d('FCI', '2026-12-05', 31.4, 'Virement Vir Inst vers chelli Sg')], [], societes(j));
   assert.equal(noteDeFrais(a, 'FCI', '2026-11').etat, 'remboursée');
   const b = ventiler([resto, d('FCI', '2026-12-05', 30, 'Virement NDF FCI 2026-11 vers chelli Sg')], [], societes(j));

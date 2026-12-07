@@ -14,7 +14,8 @@ export const A_VERIFIER_CONTROLE = 'à vérifier (contrôle non lu)';
 export const STATUTS_BANQUE = new Set(['justifié', 'décidé', 'sans facture', 'à justifier', A_CONFIRMER, A_VERIFIER_CONTROLE]);
 
 const JOUR = 86400000;
-const resume = (l) => ({ cle: l.cle, compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, statut: l.statut });
+// V5 fin (07/12) : un débit « à justifier » en question (ancien « approx ») garde sa question et son papier candidat
+const resume = (l) => ({ cle: l.cle, compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, statut: l.statut, ...(l.question ? { question: l.question, ...(l.candidat ? { candidat: l.candidat } : {}) } : {}) });
 
 // Papier ou décision (V3 du 06/12) : « justifié » n'est accepté qu'avec un papier (justif, justifs) ou une décision de Franck
 // datée (decide_le + raison ou decision) ; sinon la ligne est comptée « à justifier » (statut posé à la main, sans source).
@@ -228,7 +229,7 @@ export function jugerBanque(lignes, maintenant = Date.now(), { attendue = false,
 /** Résumé pur d'un pointage (V3) : débits « à justifier » (un « justifié » sans papier y est, statutJuge) et compteurs par mois,
  *  égaux à parStatut de jugerBanque. bienDe : bien LMNP d'un libellé (api/_lmnp.js). @param {any[]} lignes @param {(t: string) => any} [bienDe] */
 export function resumeDuPointage(lignes, bienDe = () => null) {
-  const aJustifier = (lignes || []).filter((l) => l && l.sens !== 'credit' && statutJuge(l) === 'à justifier').map((l) => ({ cle: l.cle, compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, bien: bienDe(`${l.compte} ${l.libelle}`) }));
+  const aJustifier = (lignes || []).filter((l) => l && l.sens !== 'credit' && statutJuge(l) === 'à justifier').map((l) => ({ cle: l.cle, compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, bien: bienDe(`${l.compte} ${l.libelle}`), ...(l.question ? { question: l.question, ...(l.candidat ? { candidat: l.candidat } : {}) } : {}) }));
   // 03/12 : preuve du pointage, mois par mois (chaque case « ok » des dépenses renvoie à ces comptes, jamais à rien)
   const parMois = {};
   for (const l of lignes || []) {

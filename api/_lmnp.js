@@ -256,7 +256,8 @@ export const provisionsChemin = (an) => `${COMPTA(an)}/Provisions N-1.json`;
 export const PROVISIONS_INITIALES = CONFIG_LMNP.provisionsInitiales || {}; // config/lmnp.json
 export const contenuJson = (at, chemin) => g(at, cheminApi(chemin) + ':/content'); // 404 = null ; 05/12 (audit 9) : une panne lève (avant : null = « absent »)
 export const PAS_COMPTE_DEPENSES = /\bPEA\b|titres|livret|\bLDDS\b|\bCEL\b|\bCSL\b|\bPEL\b|d[ée]p[oô]t (a|à) terme|\bDAT\b|bourse|couponnement|instruments financiers|facturation \d{4}|\bIFU\b|attestation/i;
-export async function sourcesPointage(at, an) {
+// debut : début de la requête (budget de lecture des échéanciers, api/_echeanciers.js › budgetLecture, limite de 60 s)
+export async function sourcesPointage(at, an, { debut = Date.now() } = {}) {
   an = Number(an);
   const releves = [];
   // 26/11 : aussi le compte de Chelsy Invest (dépenses des sociétés et note de frais, robots/depenses.mjs)
@@ -286,7 +287,11 @@ export async function sourcesPointage(at, an) {
     for (const d of dossiers) { const { fichiers: fs } = await fichiersDe(at, d).catch(() => ({ fichiers: [] })); justifsSocietes[nom].push(...fs.map((f) => `${nom}/${f.dossier.split('/').slice(-2).join('/')}/${f.nom}`)); }
   }
   const paypal = await (await import('./_gestion.js')).paypalJugees(at, an).catch((e) => { if (e.reconnect) throw e; return { lignes: [], erreur: `PayPal non lu (${e.message})` }; }); // 06/12 : note de frais FCI
-  return { an, releves, justifs, decisions, justifsSocietes, paypal };
+  // V5 fin (07/12) : échéanciers et contrats lus (texte), seuls justificatifs exacts d'une mensualité (api/_echeanciers.js)
+  // relecture du 07/12 (M3) : PDF à texte seulement, sans OCR, texte complet ; 3 à la fois ; budget min(15 s, reste des 60 s)
+  const E = await import('./_echeanciers.js');
+  const { echeanciers } = await E.echeanciersLus(fichiers, (f) => `${f.dossier.slice(LMNP.length + 1)}/${f.nom}`.replace(/^\//, ''), (f) => E.lireTexteEcheancier(at, f), { an, debut });
+  return { an, releves, justifs, decisions, justifsSocietes, paypal, echeanciers };
 }
 export async function deposerPointage(at, an, data) {
   an = Number(an);

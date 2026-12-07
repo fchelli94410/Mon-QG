@@ -6,6 +6,8 @@
 // (refus voulus de tests/rapprochement-strict.test.js), 0 gagné. Après relecture (base claude/eager-cerf-qaktk8) : 231 appels, 161 avant,
 // 156 après, 7 perdus et 2 gagnés, tous voulus par les tests (docs/MATRICE-EXIGENCES.md, V5). 2e relecture (lecteur de date unique,
 // papier couvrant limité, référence réservée) : 261 appels, 178 avant, 171 après, 9 perdus et 2 gagnés, tous voulus par les tests.
+// V5 fin (07/12, plus aucun « approx », a5dffa2 → V5 fin) : 435 appels, 1276 avant, 1224 après, 47 perdus (anciens « approx » ou
+// rapprochements par nom devenus questions) et 2 gagnés (mensualités justifiées par leur échéance lue), tous voulus par les tests.
 import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

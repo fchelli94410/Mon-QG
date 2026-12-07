@@ -9,6 +9,7 @@
 // Listes (noms, étiquettes, formes de société, pays, taux, tolérance) : config/factures.json. Pur et testable sans réseau, sauf
 // lireControles (qg_etat) et controlerAnciennes (relecture légère des pièces déjà lues, sans IA, op pieces-controle).
 import { createRequire } from 'node:module';
+import { lireEcheancier } from './_echeancier_texte.js'; // V5 fin : échéancier ou contrat lu (montant de chaque prélèvement)
 const req = createRequire(import.meta.url);
 /** @type {any} */
 export const CONFIG = req('../config/factures.json');
@@ -227,7 +228,10 @@ export function controlerFacture({ texte, bien, facture = null, fournisseur = nu
 export function controleDePiece(f, texte, { facture = null, fournisseur = null, annee = null, periode = null } = {}) {
   const societe = societeDuBien(f.bien);
   if (!societe) return null;
-  const base = { id: f.id, nom: f.nom, modifie: f.modifie || null };
+  // V5 fin (07/12) : contrat, échéancier, mensualisation, attestation annuelle, bail ou convention : échéances lues dans le texte,
+  // seul justificatif exact des prélèvements mensuels (api/_banque_societe.js › jugerDebitsSociete, r.annuel et r.contrat)
+  const e = /contrat|[ée]ch[ée]ancier|mensualis|attestation|convention|\bbail\b/i.test(String(f.nom || '')) ? lireEcheancier(texte) : null;
+  const base = { id: f.id, nom: f.nom, modifie: f.modifie || null, ...(e && (e.echeances.length || e.mensualite) ? { echeancier: e } : {}) };
   try {
     const c = controlerFacture({ texte, bien: f.bien, facture, fournisseur, annee, periode });
     return { ...(c || { societe, alertes: [], infos: ['pas une facture'], annee: annee ? Number(annee) : null }), ...base };

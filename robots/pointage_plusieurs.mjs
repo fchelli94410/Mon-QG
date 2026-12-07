@@ -10,9 +10,13 @@
 // bien, « Arles », « LMNP26 », ne comptent pas) ; papier rangé dans un bien payé par ce compte ; un papier déjà servi (1 papier
 // = 1 débit, attestation, référence, fournisseur, ticket groupé), ni son double (.pdf et .msg), ne sert jamais une 2e fois ; un avoir, un papier « Hors LMNP »
 // ou « pas un justificatif » ne sert pas. Un papier ne justifie jamais plus que son montant : le reste demeure « à justifier ».
-// Justification « approx » (à confirmer), comme les autres rapprochements par somme. Règle pure (tests/banque-lmnp-plusieurs.test.js).
+// V5 fin (07/12) : plus de « approx » : 1) est une somme exacte au centime ; 2) paiement en cours (k/n) : la somme exacte des
+// échéances payées (k × a) est comparée au total du papier (n × a) et le reste dû est dit (paye, total, resteDu, raison).
+// Relecture du 07/12 (G1) : vert seulement si k = n (somme exacte) ou si le nombre de fois / l'échéancier est lu dans le texte
+// du papier (echeanciers[papier], api/_echeanciers.js) ; sinon question « paiement en plusieurs fois ? reste dû X € ».
+// Un papier candidat d'une question (ligne « à justifier » avec candidat) ne sert pas non plus. Règle pure (tests/banque-lmnp-plusieurs.test.js).
 import { fichierBanque, unPourPlusieurs, memePapier, motsDe } from '../api/_banque_societe.js';
-import { FENETRES } from '../api/_rapprochement.js'; // V5 : fenêtre « travaux » (100 jours) écrite une fois
+import { FENETRES, tiersConcorde, tiersDuNom, question, echeanceExacte, registrePieces } from '../api/_rapprochement.js'; // V5 : fenêtre « travaux » (100 jours) écrite une fois
 
 export const FENETRE = FENETRES.travaux.apres, SERRE = 62, ECART_ECHEANCES = 45, ECHEANCES_MAX = 12;
 const jour = (d) => Date.parse(`${d}T12:00:00Z`) / 86400000;
@@ -21,10 +25,11 @@ const cents = (x) => Math.round(Number(x) * 100);
 /**
  * @param {any[]} resultat lignes du pointage (débits), modifiées sur place
  * @param {string[]} justifs chemins des papiers LMNP (« LMNP26/Arles/2026-03-02 - … - 900,00 € - Arles.pdf »)
- * @param {{ accepte?: (papier: string, ligne: any) => boolean, exclu?: (papier: string) => boolean }} [o]
+ * @param {{ accepte?: (papier: string, ligne: any) => boolean, exclu?: (papier: string) => boolean, echeanciers?: Record<string, any> }} [o]
  */
-export function unPapierPlusieursDebits(resultat, justifs, { accepte = () => true, exclu = () => false } = {}) {
-  const servis = new Set(resultat.flatMap((l) => (l.statut === 'justifié' && l.justif ? String(l.justif).split(' + ') : [])));
+export function unPapierPlusieursDebits(resultat, justifs, { accepte = () => true, exclu = () => false, echeanciers = {} } = {}) {
+  echeanciers = echeanciers || {};
+  const servis = new Set(resultat.flatMap((l) => (l.statut === 'justifié' && l.justif ? String(l.justif).split(' + ') : l.candidat ? [l.candidat] : [])));
   const fs = (justifs || []).filter((j) => !exclu(j)).map((j) => {
     const parts = String(j).split('/'), base = parts.pop();
     const dossier = new Set(motsDe(parts.join(' ')));
@@ -41,22 +46,41 @@ export function unPapierPlusieursDebits(resultat, justifs, { accepte = () => tru
   for (const f of fs) {
     if (pris.has(f) || !(f.paye || f.date)) continue;
     const m = Math.max(...f.montants), ref = jour(f.paye || f.date);
-    const cands = resultat.filter((l) => l.statut === 'à justifier' && Math.abs(jour(l.date) - ref) <= FENETRE && accepte(f.nom, l) && motsDe(l.libelle).some((w) => f.mots.has(w)));
+    const cands = resultat.filter((l) => l.statut === 'à justifier' && Math.abs(jour(l.date) - ref) <= FENETRE && accepte(f.nom, l) && motsDe(l.libelle).some((w) => f.mots.has(w)) && tiersConcorde(tiersDuNom(f.nom), l.libelle)); // V5 fin : tiers obligatoire
+    const ech = echeanciers[f.nom];
     let choix = null;
     for (const a of new Set(cands.map((l) => cents(l.montant)))) {
+      // relecture du 07/12 (M-A) : nombre lu = échéances lues de CE montant au centime (et chaque débit doit tomber sur l'une
+      // d'elles, echeanceExacte), sinon « en N fois », « nombre de mensualités : N » ou « N mensualités de X € » avec X = a
+      const ecDeA = ech ? (ech.echeances || []).filter((e) => e.centimes === a) : [];
+      const parEcheances = ecDeA.length >= 2;
+      const nLu = !ech ? null : parEcheances ? ecDeA.length : ech.nombre || (ech.nombreDe && ech.nombreDe.centimes === a ? ech.nombreDe.n : null);
       const n = a > 0 && m % a === 0 ? m / a : 0;
-      if (n < 2 || n > ECHEANCES_MAX) continue;
+      if (n < 2 || n > ECHEANCES_MAX || (nLu && nLu !== n)) continue;
       const suite = [];
       for (const l of cands.filter((x) => cents(x.montant) === a).sort((x, y) => x.date.localeCompare(y.date))) {
         if (suite.length && jour(l.date) - jour(suite[suite.length - 1].date) > ECART_ECHEANCES) break;
         if (suite.length < n) suite.push(l);
       }
-      if (suite.length >= 2 && (!choix || suite.length > choix.suite.length)) choix = { suite, n };
+      let lu = nLu === n;
+      if (lu && parEcheances) { const reg = registrePieces(); lu = suite.every((l) => echeanceExacte({ echeances: ecDeA }, l, f.nom, reg)); }
+      if (suite.length >= 2 && (!choix || suite.length > choix.suite.length)) choix = { suite, n, a, lu };
     }
     if (!choix) continue;
     prendre(f);
     const cles = choix.suite.map((l) => l.cle);
-    for (const l of choix.suite) resultat[resultat.indexOf(l)] = { ...l, statut: 'justifié', approx: true, justif: f.nom, plusieursDebits: cles, echeances: `${choix.suite.length}/${choix.n}` };
+    const paye = choix.suite.length * choix.a, resteDu = m - paye, eur = (c) => (c / 100).toFixed(2).replace('.', ',');
+    // relecture du 07/12 (G1) : vert seulement si la somme est exacte (k = n) ou si le nombre de fois (ou l'échéancier) est lu
+    // dans le TEXTE du papier ; un n deviné (m % a === 0) avec un reste dû est une question, le papier en candidat.
+    if (choix.suite.length === choix.n || choix.lu) {
+      for (const l of choix.suite) {
+        const { question: _q, candidat: _c, ...propre } = l;
+        resultat[resultat.indexOf(l)] = { ...propre, statut: 'justifié', justif: f.nom, plusieursDebits: cles, echeances: `${choix.suite.length}/${choix.n}`,
+          paye: paye / 100, total: m / 100, resteDu: resteDu / 100, raison: `paiement en ${choix.n} fois${choix.lu ? ' (lu dans le papier)' : ''} : ${eur(paye)} € payés sur ${eur(m)} € du papier${resteDu ? `, reste dû ${eur(resteDu)} €` : ''}` };
+      }
+    } else {
+      for (const l of choix.suite) resultat[resultat.indexOf(l)] = { ...l, ...question(`paiement en plusieurs fois ? reste dû ${eur(resteDu)} €`, f.nom), paye: paye / 100, total: m / 100, resteDu: resteDu / 100 };
+    }
   }
   return resultat;
 }
