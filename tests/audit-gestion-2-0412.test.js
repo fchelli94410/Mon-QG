@@ -56,8 +56,10 @@ test('G3 : un mail qui cite une autre année que celle de la période n’est pa
   const attCh = ch.groupes.find((g) => g.id === 'comptes').attendu;
   assert.equal(demandeDe(docDe(ch, 'comptes', 'bilan'), { etat: 'manque', periode: '2025' }, m1, attCh), null);
   const e = etatDepuisFichiers(ch, new Map(), 2025, '2026-07-10', {}, [], m1, {});
-  assert.ok(caseDe(e, 'comptes', 'bilan').aDemander);
-  assert.ok(papiersJamaisDemandes([e], '2026-07-10').some((x) => /Chelsy Invest · Bilan/i.test(x)));
+  // 07/12 (relecture G4) : bilan 2025 (exercice du cabinet, collecte « mail ») non demandé = « à retrouver », jamais « pas encore demandé »
+  assert.ok(!caseDe(e, 'comptes', 'bilan').demande && !caseDe(e, 'comptes', 'bilan').aDemander);
+  assert.match(caseDe(e, 'comptes', 'bilan').aRetrouver || '', /mails reçus, puis OneDrive/);
+  assert.ok(papiersJamaisDemandes([e], '2026-07-10').some((x) => /Chelsy Invest · Bilan.* : à retrouver \(/i.test(x)));
   // la même demande pour la liasse 2025 compte
   const m1b = [{ ...m1[0], titre: 'Chelsy Invest - liasse 2025', texte: 'Bonjour Vanessa, peux-tu m’envoyer la liasse fiscale 2025 de Chelsy ?' }];
   assert.ok(demandeDe(docDe(ch, 'comptes', 'bilan'), { etat: 'manque', periode: '2025' }, m1b, attCh));

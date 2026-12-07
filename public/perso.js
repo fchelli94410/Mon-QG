@@ -146,7 +146,7 @@
       <h3>Résultat et cases de la 2042</h3><table class="calcul"><tbody>${cases.map((k) => `<tr><td>${/^4B/.test(k) ? 'Case' : 'Ligne'} ${k}</td><td>${inc(x.cases[k])}</td></tr>`).join('')}</tbody></table>
       ${x.points.map((p) => `<p class="sous">• ${esc(p.titre)} : ${esc(p.detail)}</p>`).join('')}
       ${(x.aCollecter || []).map((c) => `<p class="sous">📥 À collecter : ${c.immeuble ? `${esc(c.immeuble)}, ` : ''}ligne ${esc(c.ligne)} (${esc(c.quoi || '')}) : ${esc(c.ou || '')}.</p>`).join('')}
-      <p class="sous">${ko.length ? `❌ ${ko.map((c) => esc(c.nom)).join(' ; ')}` : x.comparee ? '✅ Chaque case retombe sur la déclaration déposée.' : 'Calcul cohérent ; pas encore de déclaration déposée à comparer (pas vert).'} Source : ${esc(x.source || '')}.</p></section>`;
+      <p class="sous">${ko.length ? `❌ ${ko.map((c) => esc(c.nom)).join(' ; ')}` : x.comparee ? `✅ Cases comparées à la déclaration déposée : ${x.controles.filter((c) => c.attendu !== undefined).map((c) => esc(c.nom.replace(/^case (\S+).*$/, '$1'))).join(', ')} (les autres ne sont pas comparées).` : 'Calcul cohérent ; pas encore de déclaration déposée à comparer (pas vert).'} Source : ${esc(x.source || '')}.</p></section>`;
   }
 
   // 05/12 (faille A08) : chaque case de l'an dernier absente cette année est signalée, sauf cause écrite
@@ -252,7 +252,9 @@
       ${t.comptes.map((c) => `<tr><td>3916 : ${esc(c.nom)} (${esc(c.type)}${c.ouvert ? `, ouvert en ${c.ouvert}` : ''})</td><td>à déclarer</td></tr>`).join('')}</tbody></table>
       ${[...r.points, ...t.points].map((p) => `<p class="sous">• ${esc(p.titre)} : ${esc(p.detail)}</p>`).join('')}
       ${(r.aCollecter || []).map((c) => `<p class="sous">📥 À collecter : ${esc(c.quoi)} : ${esc(c.ou)}.</p>`).join('')}
-      ${r.controles.length || t.controles.length ? `<p class="sous">${ko.length ? `❌ ${ko.map((c) => esc(c.nom)).join(' ; ')}` : r.source ? '✅ Chaque case retombe sur la déclaration déposée.' : 'Pas encore de déclaration déposée à comparer (pas vert).'}</p>` : ''}</section>`;
+      ${ko.length ? `<p class="sous">❌ ${ko.map((c) => esc(c.nom)).join(' ; ')}</p>` : ''}
+      ${!ko.length && r.controles.length ? `<p class="sous">DRI vraisemblable (${r.controles.map((c) => esc(c.nom)).join(' ; ')}) : les cases sont celles de la déclaration, aucun calcul indépendant à comparer (pas vert).</p>` : ''}
+      ${!ko.length && t.controles.length ? `<p class="sous">${t.source ? `✅ 3916 comparé : cases comparées : ${t.controles.map((c) => esc(c.nom)).join(' ; ')}.` : 'Pas encore de 3916 déposé à comparer (pas vert).'}</p>` : ''}</section>`;
   }
 
   function vueManque() {

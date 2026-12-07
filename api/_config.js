@@ -61,6 +61,7 @@ export function compiler(brut, nomFichier) {
 
 // Vérifications d'un catalogue de documents (LMNP ou sociétés) : ce que le moteur exige de chaque document.
 const FREQS = new Set(['mois', 'trimestre', 'an', 'an-1', 'an+1', 'unique', 'cumul']);
+const COLLECTES = /^(?:mail|toi|comptable|outil|robot:[a-z0-9-]+)$/;
 /** @param {any[]} docs @param {string} ou @param {Set<string>|null} [boites] ids des boîtes connues (COL15) */
 export function verifierDocs(docs, ou, boites = null) {
   const erreurs = [];
@@ -75,6 +76,11 @@ export function verifierDocs(docs, ou, boites = null) {
     if (d.boite !== undefined && boites && !boites.has(d.boite)) erreurs.push(`${ici} : boîte « ${d.boite} » absente de config/boites.json`); // COL15
     // 07/12 : aPartirDe = { « AAAA » (premier exercice ou première année concernés) : champs remplacés } (docDeLAnnee de api/_lmnp.js)
     if (d.aPartirDe !== undefined && (typeof d.aPartirDe !== 'object' || !Object.entries(d.aPartirDe).every(([k, v]) => /^\d{4}$/.test(k) && v && typeof v === 'object'))) erreurs.push(`${ici} : aPartirDe illisible (clés AAAA, valeurs objets)`);
+    // 07/12 (relecture F6) : méthode de collecte connue, partout (document, aPartirDe, parAn) : mail, toi, comptable (dernier
+    // recours, brouillon au comptable), outil (produit par Mon QG pour l'exercice) ou robot:<site>
+    for (const [o, v] of [['', d], ...Object.entries(d.aPartirDe || {}).map(([k, x]) => [` aPartirDe ${k}`, x]), ...Object.entries(d.parAn || {}).map(([k, x]) => [` parAn ${k}`, x])]) {
+      if (v && v.collecte !== undefined && !COLLECTES.test(String(v.collecte))) erreurs.push(`${ici}${o} : collecte « ${v.collecte} » inconnue (mail, toi, comptable, outil ou robot:<site>)`);
+    }
     // 07/12 : un papier unique (acte, RBE…) n'est jamais « produit pour l'exercice » : pas de collecte « outil » sur lui
     if (d.freq === 'unique' && (d.collecte === 'outil' || Object.values(d.aPartirDe || {}).some((v) => v && v.collecte === 'outil'))) erreurs.push(`${ici} : papier unique en collecte « outil » (un papier existant manquant est à retrouver, pas à produire)`);
     if (d.freq === 'mois' && !(Array.isArray(d.mois) && d.mois.length && d.mois.every((m) => Number.isInteger(m) && m >= 1 && m <= 12))) erreurs.push(`${ici} : liste des mois invalide`);

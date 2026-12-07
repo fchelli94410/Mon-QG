@@ -49,7 +49,9 @@ test('demande vue même avec les mots sur 2 lignes, pour la bonne participation,
   const d = demandeDe(att, { etat: 'manque', periode: '2025' }, envois, SOCIETES.fci.attendu);
   assert.equal(d && d.date, '2026-12-03');
   assert.match(malAdresse(att, d, SOCIETES.fci.comptable), /urssaf\.fr/);
-  const fec = SOCIETES.fci.groupes.find((g) => g.id === 'comptes').docs.find((x) => x.id === 'fec');
+  // 07/12 (relecture G4) : le FEC 2025 se retrouve d'abord dans les mails (collecte « mail ») ; la règle « pas au comptable » vaut
+  // pour un papier en collecte « comptable » (dernier recours) : on la vérifie sur ce même papier passé en « comptable »
+  const fec = { ...SOCIETES.fci.groupes.find((g) => g.id === 'comptes').docs.find((x) => x.id === 'fec'), collecte: 'comptable' };
   assert.equal(malAdresse(fec, { a: 'Vanessa <v.soubrier@crowe-fideliance.fr>' }, SOCIETES.fci.comptable), null);
   assert.match(malAdresse(fec, { a: 'Christophe <cs@krisscorp.fr>' }, SOCIETES.fci.comptable), /pas au comptable/);
   // 07/12 (S6) : le certificat de dépôt se télécharge sur infogreffe.fr : le demander à Fideliance est mal adressé

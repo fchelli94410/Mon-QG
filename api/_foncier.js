@@ -59,20 +59,28 @@ export function calculer2044(d) {
   const ims = d.immeubles.map((im) => immeuble(im, erreurs, aCollecter));
   const somme = (/** @type {string} */ k) => (ims.some((x) => x[k] == null) ? null : ims.reduce((s, x) => s + /** @type {number} */ (x[k]), 0));
   const plus = (/** @type {(number|null)[]} */ ...xs) => (xs.some((x) => x == null) ? null : xs.reduce((s, x) => /** @type {number} */ (s) + /** @type {number} */ (x), 0));
+  // 07/12 (relecture F2) : valeur absente ou illisible = null avec un point à vérifier, jamais 0
+  const nombre = (/** @type {any} */ v) => (v === undefined || v === null || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v)));
   /** @type {Record<string, any>} */
-  const cases = { 420: somme('263'), 431: plus(somme('215'), somme('262')), 432: somme('250'), 433: somme('240'), 434: Math.round(Number(d.travauxEnergie) || 0) };
-  const plafond = Math.min((d.cosse ? FISCALITE.revenusFonciers2044.plafondCosse : FISCALITE.deficitFoncier.plafondRevenuGlobal) + cases[434], FISCALITE.revenusFonciers2044.plafondAvecTravaux);
+  const cases = { 420: somme('263'), 431: plus(somme('215'), somme('262')), 432: somme('250'), 433: somme('240'), 434: nombre(d.travauxEnergie) };
+  const base = d.cosse ? FISCALITE.revenusFonciers2044.plafondCosse : FISCALITE.deficitFoncier.plafondRevenuGlobal;
+  const plafond = cases[434] === null ? null : Math.min(base + cases[434], FISCALITE.revenusFonciers2044.plafondAvecTravaux);
   // déficits des années d'avant : imputés du plus ancien au plus récent sur un bénéfice, perdus au-delà de 10 ans
   const anterieursConnus = Array.isArray(d.deficitsAnterieurs);
-  const anterieurs = (d.deficitsAnterieurs || []).map((x) => ({ annee: Number(x.annee), montant: Math.round(Number(x.montant) || 0) })).sort((a, b) => a.annee - b.annee);
-  const total451 = anterieursConnus ? anterieurs.reduce((s, x) => s + x.montant, 0) : null;
+  const anterieurs = (d.deficitsAnterieurs || []).map((x) => ({ annee: Number(x.annee), montant: nombre(x && x.montant) })).sort((a, b) => a.annee - b.annee);
+  const illisibles = anterieurs.filter((x) => x.montant === null);
+  if (illisibles.length) points.push({ titre: 'Déficits d’avant illisibles', detail: `${illisibles.map((x) => x.annee || '?').join(', ')} : montant absent ou illisible (inconnu, pas 0) : cases 451 et 4BD inconnues, à vérifier.` });
+  const total451 = anterieursConnus && !illisibles.length ? anterieurs.reduce((s, x) => s + /** @type {number} */ (x.montant), 0) : null;
   let aImputer = Math.max(0, cases[420] || 0);
-  const report450 = cases[420] == null ? [] : anterieurs.map((x) => { const b = Math.min(x.montant, aImputer); aImputer -= b; return { ...x, impute: b, reste: x.montant - b }; });
+  const report450 = cases[420] == null || total451 == null ? [] : anterieurs.map((x) => { const m = /** @type {number} */ (x.montant), b = Math.min(m, aImputer); aImputer -= b; return { ...x, impute: b, reste: m - b }; });
   if (cases[420] == null || cases[431] == null || cases[432] == null || cases[433] == null) {
     cases['4BA'] = null; cases['4BB'] = null; cases['4BC'] = null; // résultat inconnu : aucune case de la 2042 devinée
   } else if (cases[420] >= 0) {
     cases['4BA'] = cases[420];
     cases['4BB'] = 0; cases['4BC'] = 0;
+  } else if (plafond === null) { // déficit, plafond inconnu (ligne 434 non renseignée) : rien de deviné
+    cases['4BA'] = 0; cases['4BB'] = null; cases['4BC'] = null;
+    points.push({ titre: 'Travaux de rénovation énergétique (ligne 434)', detail: 'Non renseignés (inconnus, pas 0) : à vérifier (travauxEnergie, 0 s’il n’y en a pas). Le plafond du déficit imputable en dépend : 4BB et 4BC inconnues.' });
   } else if (cases[432] > cases[431]) { // le déficit vient des intérêts : lignes 435 à 439
     cases[436] = Math.min(cases[433], plafond); cases[437] = cases[433] - cases[436]; cases[438] = cases[432] - cases[431]; cases[439] = cases[437] + cases[438];
     cases['4BA'] = 0; cases['4BC'] = cases[436]; cases['4BB'] = cases[439];

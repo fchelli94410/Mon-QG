@@ -21,6 +21,8 @@ const G = 'https://graph.microsoft.com/v1.0';
 // 04/12 : sociétés, groupes, dossiers OneDrive et documents attendus (FCI, Chelsy Invest, perso, sociétés en contrôle) :
 // config/gestion.json (décision de Franck : n'importe quelles sociétés et quels chiffres, sans toucher au code). Format : docs/CONFIGURATION.md.
 export const SOCIETES = CONFIG_GESTION.societes;
+/** 07/12 (relecture G4) : dernier exercice tenu par le cabinet (config/gestion.json › cabinet) */
+export const CABINET = /** @type {any} */ (CONFIG_GESTION).cabinet || null;
 
 // ---------- Règles (pures, testables) ----------
 const p2 = (n) => String(n).padStart(2, '0');
@@ -229,6 +231,10 @@ export function marquerConnuEtDemande(doc, c, an, envois, entite, perso = PERSO,
   // 07/12 : papier unique déjà établi (RBE, acte de cession…) qui manque : « à retrouver » (mails, OneDrive, infogreffe…), jamais
   // « à produire » ni « pas encore demandé » ; le demander n'est que le dernier recours écrit dans « ou »
   if (!d && doc.freq === 'unique' && doc.collecte === 'mail') return { ...c, aRetrouver: doc.ou || '?' };
+  // 07/12 (relecture G4) : papier « mail » d'un exercice tenu par le cabinet (≤ cabinet.dernierExercice) : il a été envoyé, il est
+  // « à retrouver » (mails reçus, puis OneDrive), jamais « pas encore demandé » ; Fideliance seulement en dernier recours
+  const exo = Number(String(c.periode || '').slice(0, 4)), dernier = CABINET && Number(CABINET.dernierExercice);
+  if (!d && doc.collecte === 'mail' && Number.isInteger(exo) && Number.isInteger(dernier) && exo <= dernier) return { ...c, aRetrouver: `mails reçus, puis OneDrive : ${doc.ou || '?'}` };
   const mal = malAdresse(doc, d, comptable);
   return d ? { ...c, demande: d, ...(mal ? { malAdresse: mal } : {}) } : { ...c, aDemander: true };
 }

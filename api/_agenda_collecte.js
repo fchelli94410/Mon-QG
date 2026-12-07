@@ -29,6 +29,7 @@
 // op `sites` de api/home.js, vue « agenda » (écran public/sites.js, onglet « Agenda »).
 import { createRequire } from 'node:module';
 import { casesGestion } from './_gestion.js';
+import { docDeLAnnee } from './_doc_annee.js';
 
 const req = createRequire(import.meta.url);
 const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
@@ -37,15 +38,8 @@ const p2 = (n) => String(n).padStart(2, '0');
 const iso = (an, mois, jour) => { const d = new Date(Date.UTC(an, mois - 1, jour)); return d.toISOString().slice(0, 10); };
 const plus = (j, n) => { const d = new Date(`${j}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const aujourdhuiParis = (t = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(t);
-// même règle que docDeLAnnee de api/_lmnp.js (aPartirDe : changement durable à partir d'une année, puis parAn : année exacte)
-/** @param {any} doc @param {number|string} an */
-export const docDeLAnnee = (doc, an) => {
-  if (!doc) return doc;
-  const cle = doc.aPartirDe ? Object.keys(doc.aPartirDe).filter((k) => Number(k) <= Number(an)).sort((a, b) => Number(b) - Number(a))[0] : undefined;
-  const exact = doc.parAn && doc.parAn[an];
-  if (!cle && !exact) return doc;
-  return { ...doc, ...(cle ? doc.aPartirDe[cle] : {}), ...(exact || {}) };
-};
+// 07/12 (relecture F7) : une seule règle docDeLAnnee, partagée (api/_doc_annee.js)
+export { docDeLAnnee } from './_doc_annee.js';
 const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export const DELAIS = { banque: 1, fournisseur: 1, cleerz: 0, 'échéance': 0 };
@@ -195,7 +189,8 @@ export function agendaCollecte({ auj = aujourdhuiParis(), config = CONFIG(), hor
     const code = aCodeSrc.has(sansAccents(nomSource(x.doc.ou)));
     for (const a of [an - 1, an, an + 1]) {
       for (const c of passagesDoc(x.doc, a)) {
-        const base = { cle: x.cle, module: x.module, nom: x.doc.nom, ou: x.doc.ou || '', collecte: x.doc.collecte || '', source: nomSource(x.doc.ou), aCode: code, ...c };
+        const da = docDeLAnnee(x.doc, a); // 07/12 (relecture M1) : « où » et méthode de l'exercice a (aPartirDe, parAn)
+        const base = { cle: x.cle, module: x.module, nom: da.nom, ou: da.ou || '', collecte: da.collecte || '', source: nomSource(da.ou), aCode: code, ...c };
         cases.push(base);
       }
     }

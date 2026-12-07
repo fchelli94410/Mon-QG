@@ -1,5 +1,6 @@
 {
  "version": 1,
+ "cabinet": { "_note": "07/12 (relecture G4) : dernier exercice tenu par le cabinet (Fideliance) ; un papier « mail » d'un exercice ≤ dernierExercice qui manque est « à retrouver » (mails reçus, puis OneDrive), jamais « pas encore demandé » ; Fideliance seulement en dernier recours", "dernierExercice": 2025, "source": "décision D01 du 03/12/2026 (docs/DECISIONS.md)" },
  "chemins": {
   "LMNP": "01 - Immobilier/11.LMNP",
   "PRO": "02 - Activités Professionnelles",
@@ -693,8 +694,8 @@
        "mots": {
         "re": "\\bfec\\b|[ée]critures comptables|grand livre|gd livre"
        },
-       "collecte": "comptable",
-       "ou": "Fideliance (le grand livre vaut le FEC), exercices jusqu’à 2025 : chercher d’abord ses mails reçus",
+       "collecte": "mail",
+       "ou": "mails reçus de Fideliance (le grand livre vaut le FEC), exercices jusqu’à 2025, puis OneDrive ; Fideliance seulement si introuvable",
        "aPartirDe": {
         "2026": { "collecte": "outil", "ou": "Mon QG : FEC produit par l’outil dès l’exercice 2026 (D01, exigence S1)" }
        }
@@ -978,7 +979,7 @@
        "collecte": "mail",
        "memeQue": "les3m|cc",
        "ou": "compte courant de Chelsy Invest dans Les 3M : grand livre ou plaquette 2025 de Chelsy (mails reçus de Fideliance), puis OneDrive ; Fideliance seulement si introuvable",
-       "aPartirDe": { "2026": {"collecte": "outil", "ou": "Mon QG : solde lu dans le FEC de Chelsy Invest tenu par l’outil (compte courant Les 3M), comparé à la plaquette de Les 3M ; plus de comptable (D01)"} }
+       "aPartirDe": { "2026": {"collecte": "toi", "ou": "solde du compte courant Les 3M dans les comptes de Chelsy Invest de l’exercice tenus par Mon QG (FEC ou grand livre), relevé par toi tant que le calcul n’est pas branché, comparé à la plaquette de Les 3M ; plus de comptable (D01)"} }
       },
       {
        "id": "freeriders",
@@ -1017,7 +1018,7 @@
        "collecte": "mail",
        "memeQue": "freeriders|cc",
        "ou": "compte courant de Chelsy Invest dans Les Freeriders : grand livre ou plaquette 2025 de Chelsy (mails reçus de Fideliance), puis OneDrive ; Fideliance seulement si introuvable",
-       "aPartirDe": { "2026": {"collecte": "outil", "ou": "Mon QG : solde lu dans le FEC de Chelsy Invest tenu par l’outil (compte courant Les Freeriders), comparé à la plaquette de Les Freeriders ; plus de comptable (D01)"} }
+       "aPartirDe": { "2026": {"collecte": "toi", "ou": "solde du compte courant Les Freeriders dans les comptes de Chelsy Invest de l’exercice tenus par Mon QG (FEC ou grand livre), relevé par toi tant que le calcul n’est pas branché, comparé à la plaquette de Les Freeriders ; plus de comptable (D01)"} }
       },
       {
        "id": "cctrident",
@@ -1030,7 +1031,7 @@
        "collecte": "mail",
        "memeQue": "letrident|cc",
        "ou": "compte courant de Chelsy Invest dans Le Trident : grand livre ou plaquette 2025 de Chelsy (mails reçus de Fideliance), puis OneDrive ; Fideliance seulement si introuvable",
-       "aPartirDe": { "2026": {"collecte": "outil", "ou": "Mon QG : solde lu dans le FEC de Chelsy Invest tenu par l’outil (compte courant Le Trident), comparé à la plaquette de Le Trident ; plus de comptable (D01)"} }
+       "aPartirDe": { "2026": {"collecte": "toi", "ou": "solde du compte courant Le Trident dans les comptes de Chelsy Invest de l’exercice tenus par Mon QG (FEC ou grand livre), relevé par toi tant que le calcul n’est pas branché, comparé à la plaquette de Le Trident ; plus de comptable (D01)"} }
       }
      ]
     },
@@ -1065,8 +1066,8 @@
        "mots": {
         "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:\\bfec\\b|[ée]critures comptables|grand livre|gd livre)"
        },
-       "collecte": "comptable",
-       "ou": "Fideliance (le grand livre vaut le FEC), exercices jusqu’à 2025 : chercher d’abord ses mails reçus",
+       "collecte": "mail",
+       "ou": "mails reçus de Fideliance (le grand livre vaut le FEC), exercices jusqu’à 2025, puis OneDrive ; Fideliance seulement si introuvable",
        "aPartirDe": {
         "2026": { "collecte": "outil", "ou": "Mon QG : FEC produit par l’outil dès l’exercice 2026 (D01, exigence S1)" }
        }
@@ -1434,7 +1435,7 @@
        "connu": ["1GB", "CSG d[ée]ductible|\\b6DE\\b"],
        "ou": "ta déclaration de revenus déposée (impots.gouv, Mes documents : cases 1GB et 6DE)",
        "aPartirDe": {
-        "2026": { "collecte": "outil", "ou": "Mon QG : calculé sur le FEC de FCI de l’année (comptes 644 rémunération et 646 cotisations du gérant), contrôlé avec l’attestation annuelle des cotisations (urssaf.fr) ; plus de comptable depuis 2026 (D01)" }
+        "2026": { "ou": "comptes de FCI de l’exercice tenus par Mon QG (FEC ou grand livre : comptes 644 rémunération et 646 cotisations du gérant, relevés par toi tant que le calcul n’est pas branché) et attestation annuelle des cotisations (urssaf.fr) ; plus de comptable depuis 2026 (D01)" }
        }
       },
       {

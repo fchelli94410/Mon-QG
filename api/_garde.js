@@ -221,7 +221,9 @@ export function papiersJamaisDemandes(etats, auj = new Date().toISOString().slic
 /** @param {string[]} liste @param {string} quand @param {string | number} [an] */
 export function textePapiers(liste, quand, an = '') {
   // 04/12 (audit) : plus de coupure au milieu d'une ligne : on s'arrête à une ligne entière et on dit « … et N autres »
-  const fin = '. Dire à Claude : « prépare les demandes des papiers manquants ».', MAX = 1000, pris = [];
+  // 07/12 (relecture G4) : un papier « à retrouver » se cherche d'abord (chercher_document : mails, OneDrive) ; jamais poussé à la demande
+  const aRetrouver = liste.some((l) => / : à retrouver \(/.test(l));
+  const fin = aRetrouver ? '. Dire à Claude : « cherche les papiers à retrouver (mails, OneDrive), puis prépare les demandes des autres papiers manquants » ; Fideliance seulement en dernier recours.' : '. Dire à Claude : « prépare les demandes des papiers manquants ».', MAX = 1000, pris = [];
   for (let i = 0; i < liste.length; i++) {
     const reste = liste.length - i - 1;
     if (([...pris, liste[i]].join(' ; ') + (reste ? ` ; … et ${reste} autres` : '') + fin).length > MAX) break;
@@ -229,7 +231,7 @@ export function textePapiers(liste, quand, an = '') {
   }
   const n = liste.length - pris.length;
   return {
-    titre: `${an ? an + ' : ' : ''}${liste.length} papier${liste.length > 1 ? 's' : ''} à demander, relancer ou récupérer (brouillons par Claude)`,
+    titre: `${an ? an + ' : ' : ''}${liste.length} papier${liste.length > 1 ? 's' : ''} à ${aRetrouver ? 'retrouver, ' : ''}demander, relancer ou récupérer (brouillons par Claude)`,
     detail: pris.join(' ; ') + (n ? `${pris.length ? ' ; ' : ''}… et ${n} autre${n > 1 ? 's' : ''}` : '') + fin,
     source_id: `papiers:${an ? an + ':' : ''}${String(quand || '').slice(0, 10)}`
   };

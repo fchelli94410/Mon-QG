@@ -189,6 +189,10 @@ export function contextesDuTexte(texte) {
     return { c: x.c, avant, ...(b > ligne && b > x.i - 200 ? { colle: true } : {}), ...(dessus ? { dessus } : {}), ...(suite ? { suite } : {}), ...(x.faible ? { faible: x.faible } : {}) };
   });
 }
+// 07/12 (relecture G2) : formulaires de TVA écrits dans le texte d'une pièce (gardés avec elle : noter_tva vérifie le formulaire)
+export const FORMULAIRES_TVA = { CA3: /\b3310\s*-?\s*CA\s*3\b|\bCA\s*-?\s*3\b/i, CA12: /\b3517\b|\bCA\s*-?\s*12\b/i };
+/** @param {any} texte @returns {string[]} */
+export const formulairesDuTexte = (texte) => Object.entries(FORMULAIRES_TVA).filter(([, re]) => re.test(String(texte ?? ''))).map(([f]) => f);
 /** Montant noté → centimes sans signe. @param {any} montant */
 export const centimes = (montant) => Math.round(Math.abs(Number(montant)) * 100);
 
@@ -197,12 +201,12 @@ export function empreintesDe(r) {
   if (!r || typeof r !== 'object') return [];
   const l = [r, ...(Array.isArray(r.lus) ? r.lus : [])];
   return l.filter((x) => x && !x.erreur && SHA.test(String(x.empreinte || '')) && plein(x.nom))
-    .map((x) => ({ nom: String(x.nom).slice(0, 200), empreinte: x.empreinte, texte: x._texte === true, montants: x._texte === true && Array.isArray(x._montants) ? x._montants : [], ...(x._texte === true && Array.isArray(x._contextes) ? { contextes: x._contextes } : {}) }));
+    .map((x) => ({ nom: String(x.nom).slice(0, 200), empreinte: x.empreinte, texte: x._texte === true, montants: x._texte === true && Array.isArray(x._montants) ? x._montants : [], ...(x._texte === true && Array.isArray(x._contextes) ? { contextes: x._contextes } : {}), ...(x._texte === true && Array.isArray(x._formulaires) ? { formulaires: x._formulaires } : {}) }));
 }
 /** Réponse montrée à Claude : sans les champs internes (_texte, _montants, _contextes). @param {any} r */
 export function sansInterne(r) {
   if (!r || typeof r !== 'object') return r;
-  const net = (x) => { if (!x || typeof x !== 'object') return x; const { _texte, _montants, _contextes, ...reste } = x; return reste; };
+  const net = (x) => { if (!x || typeof x !== 'object') return x; const { _texte, _montants, _contextes, _formulaires, ...reste } = x; return reste; };
   const sortie = net(r);
   return Array.isArray(sortie.lus) ? { ...sortie, lus: sortie.lus.map(net) } : sortie;
 }
@@ -211,7 +215,7 @@ export function sansInterne(r) {
 export function fusionPiece(avant, lue, le) {
   const a = avant && typeof avant === 'object' && !Array.isArray(avant) ? avant : {};
   const noms = [...new Set([...(Array.isArray(a.noms) ? a.noms : []), lue.nom])].slice(-20);
-  return { noms, le, texte: lue.texte, montants: lue.montants, ...(lue.contextes ? { contextes: lue.contextes } : {}) };
+  return { noms, le, texte: lue.texte, montants: lue.montants, ...(lue.contextes ? { contextes: lue.contextes } : {}), ...(lue.formulaires ? { formulaires: lue.formulaires } : {}) };
 }
 
 /** Raison du refus d'une empreinte pour une source nommée, ou null si la pièce est connue sous ce nom. @param {any} fiche lue sous clePiece(empreinte) */

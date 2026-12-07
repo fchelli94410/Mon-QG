@@ -209,8 +209,10 @@ test('relecture 3 : papier « comptable » d’une société sans comptable déc
   // 07/12 (S5) : bilans 2025 de FCI et Chelsy : déjà envoyés par mail (27/04/2026) et sur impots.gouv : aucun brouillon à Fideliance
   assert.equal(l.find((p) => p.commun === 'fci|comptes|bilan|2025'), undefined);
   assert.equal(l.find((p) => p.commun === 'chelsy|comptes|bilan|2025'), undefined);
-  const fec = l.find((p) => p.commun === 'fci|comptes|fec|2025');
-  if (fec) assert.equal(brouillonDemande(fec).a, 'compta@fideliance.fr', 'FEC 2025 du cabinet (seule source) : au comptable déclaré');
+  // 07/12 (G4) : FEC 2025 de FCI et Chelsy = papier « mail » (à retrouver dans les mails puis OneDrive) : aucun brouillon à Fideliance
+  assert.equal(l.find((p) => p.commun === 'fci|comptes|fec|2025'), undefined, 'FEC 2025 FCI : à retrouver, pas à demander');
+  assert.equal(l.find((p) => p.commun === 'chelsy|comptes|fec|2025'), undefined, 'FEC 2025 Chelsy : à retrouver, pas à demander');
+  assert.ok(!l.filter((p) => /fci|chelsy/.test(p.commun)).some((p) => brouillonDemande(p).a === 'compta@fideliance.fr'), 'FCI et Chelsy : aucun brouillon à Fideliance');
   assert.ok(!l.filter((p) => p.societe === 'Sociétés (contrôle)').some((p) => p.a === 'compta@fideliance.fr'), 'jamais Fideliance pour une société de « Sociétés (contrôle) »');
 });
 

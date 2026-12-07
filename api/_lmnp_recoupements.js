@@ -197,11 +197,12 @@ export function comparerGrandLivreFEC(gl, fec, explications = {}, { an = undefin
   const glLu = !!(gl && gl.lu);
   const ou = (/** @type {any[]} */ c) => c.map((x) => `${x.piece} : ${x.ou}`).join(' ; ');
   // 07/12 (D01) : exercice après le dernier du cabinet : pas de grand livre du cabinet, comparaison sans objet (jamais bloquante à vie) ;
-  // le registre est comparé au FEC produit par l'outil (api/_fec.js comparerFEC, dans chiffresLMNP)
+  // le registre est comparé au FEC produit par l'outil (api/_fec.js comparerFEC, dans chiffresLMNP) ; 07/12 (relecture M5) :
+  // comparaison circulaire (même origine), dite telle quelle ; la source indépendante est le pointage bancaire
   const dernier = cabinet && Number.isInteger(cabinet.dernierExercice) ? cabinet.dernierExercice : null;
   if (!glLu && Number.isInteger(an) && dernier !== null && /** @type {number} */ (an) > dernier) {
     const c = collecteGrandLivreFEC(['grandLivre'], an, cabinet);
-    return [{ exigence: 'L14', code: 'grand_livre_sans_objet', etat: 'sans_objet', ok: false, bloquant: false, collecte: c, nom: `Grand livre ${an} du cabinet : sans objet (D01, plus de cabinet) ; le registre est comparé au FEC produit par l'outil${fec ? '' : ' (FEC pas encore produit : à la clôture)'}` }];
+    return [{ exigence: 'L14', code: 'grand_livre_sans_objet', etat: 'sans_objet', ok: false, bloquant: false, collecte: c, nom: `Grand livre ${an} du cabinet : sans objet (D01, plus de cabinet) ; le registre est comparé au FEC produit par l'outil${fec ? '' : ' (FEC pas encore produit : à la clôture)'}, mais cette comparaison est circulaire (le FEC est fait à partir du registre) : elle ne prouve que la recopie ; le contrôle indépendant est le pointage des relevés bancaires (chaque débit et crédit justifié)` }];
   }
   if (!glLu && !fec) { const c = collecteGrandLivreFEC(['grandLivre', 'fec'], an, cabinet); return [{ exigence: 'L14', code: 'gl_fec_a_venir', etat: 'a_venir', ok: false, bloquant: false, collecte: c, nom: `Grand livre et FEC de l'année : à venir, pas encore comparés (${ou(c)})` }]; }
   if (!glLu || !fec) { const c = collecteGrandLivreFEC([glLu ? 'fec' : 'grandLivre'], an, cabinet); return [{ exigence: 'L14', code: 'gl_fec_inconnu', etat: 'inconnu', ok: false, bloquant: true, collecte: c, nom: `${glLu ? 'FEC' : 'Grand livre'} de l'année absent ou illisible : grand livre ↔ FEC non comparé (${ou(c)})` }]; }

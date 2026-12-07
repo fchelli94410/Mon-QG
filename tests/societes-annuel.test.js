@@ -210,16 +210,16 @@ test('S7 : liquidation de décembre passée en janvier N+1 : écart sur le net �
 });
 
 test('S7 : périodicité inconnue ou période manquante = à compléter ; montant illisible = refusé', () => {
-  // 07/12 : une CA12 chargée (période « 2026 ») prouve à elle seule le régime annuel (source : la déclaration) ;
-  // formes mêlées (mois et trimestre) = périodicité inconnue, à collecter (Franck), jamais devinée
-  const ca12 = rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodicite: null } }, fecTVA(), decl, { an: 2026 });
-  assert.equal(ca12.etat, 'egal');
-  assert.equal(ca12.periodicite.valeur, 'annuelle');
-  const melees = [{ periode: '2026-01', collectee: 95, deductible: 15, netAPayer: 80 }, { periode: '2026-T2', collectee: 95, deductible: 15, netAPayer: 80 }];
-  const p = rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodicite: null } }, fecTVA(), melees, { an: 2026 });
-  assert.equal(p.etat, 'a_completer');
+  const p = rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodicite: null } }, fecTVA(), decl, { an: 2026 });
+  assert.equal(p.etat, 'a_completer', 'une période « 2026 » sans formulaire lu ne prouve pas une CA12 : périodicité jamais devinée');
   assert.equal(p.ok, false);
   assert.ok(p.aCollecter.some((x) => x.qui === 'Franck' && /périodicité/.test(x.quoi)));
+  // 07/12 (relecture G2) : CA12 lue = annuelle, sauf si l'indice de l'année (prélèvement 3310CA3 de 2026) dit CA3 : inconnue
+  const ca12 = [{ ...decl[0], formulaire: 'CA12' }];
+  assert.equal(rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodicite: null, indices: {} } }, fecTVA(), ca12, { an: 2026 }).etat, 'egal');
+  const contredit = rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodicite: null } }, fecTVA(), ca12, { an: 2026 });
+  assert.equal(contredit.etat, 'a_completer');
+  assert.match(contredit.periodicite.contradiction, /CA12.*3310CA3.*CA3/);
   const vide = genererFEC([E('OD1', '2026-01-10', [L('627500', 100, 0), L('512000', 0, 100)])], { an: 2026 }).texte;
   const m = Array.from({ length: 11 }, (_, i) => ({ periode: `2026-${String(i + 1).padStart(2, '0')}`, collectee: 0, deductible: 0, netAPayer: 0 }));
   assert.equal(rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodicite: 'mensuelle' } }, vide, m, { an: 2026 }).etat, 'a_completer');

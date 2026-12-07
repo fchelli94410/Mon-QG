@@ -6,6 +6,7 @@
 // 06/12 (V6) : les écritures de Franck (décisions, charges, reports) sont dans api/_lmnp_decisions.js (porte d'écriture, file, versions)
 export { deciderPointage, deciderDoc, ajouterChargeLMNP, majReportLMNP } from './_lmnp_decisions.js';
 import { appliquerAuPointage } from './_lmnp_decisions.js';
+import { docDeLAnnee } from './_doc_annee.js';
 import { enFile } from './_porte.js'; // même file que les décisions sur « Pointage bancaire.json »
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
@@ -94,14 +95,7 @@ export async function fichiersDe(at, dossier) {
 // 07/12 (audit des données d'entrée, S5, S6, P4) : aPartirDe = changement durable à partir d'une année (clé = premier exercice ou première année
 // des cases concernée ; la plus grande clé ≤ an l'emporte), ex. papiers faits par Fideliance jusqu'à l'exercice 2025, par Mon QG ensuite (D01).
 // parAn (année exacte) passe ensuite par-dessus. Rien ne s'applique : le même objet est rendu.
-/** @param {any} doc @param {number|string} an */
-export const docDeLAnnee = (doc, an) => {
-  if (!doc) return doc;
-  const cle = doc.aPartirDe ? Object.keys(doc.aPartirDe).filter((k) => Number(k) <= Number(an)).sort((a, b) => Number(b) - Number(a))[0] : undefined;
-  const exact = doc.parAn && doc.parAn[an];
-  if (!cle && !exact) return doc;
-  return { ...doc, ...(cle ? doc.aPartirDe[cle] : {}), ...(exact || {}) };
-};
+export { docDeLAnnee } from './_doc_annee.js'; // 07/12 (relecture F7) : une seule règle, partagée
 // Pour un document du catalogue et une liste de fichiers, renvoie une case par période attendue.
 export function cases(doc, fichiers, an, auj) {
   doc = docDeLAnnee(doc, an);

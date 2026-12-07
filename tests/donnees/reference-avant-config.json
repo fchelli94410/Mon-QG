@@ -870,8 +870,8 @@
         "re": "\\bfec\\b|[ée]critures comptables|grand livre|gd livre",
         "f": "i"
        },
-       "collecte": "comptable",
-       "ou": "Fideliance (le grand livre vaut le FEC), exercices jusqu’à 2025 : chercher d’abord ses mails reçus",
+       "collecte": "mail",
+       "ou": "mails reçus de Fideliance (le grand livre vaut le FEC), exercices jusqu’à 2025, puis OneDrive ; Fideliance seulement si introuvable",
        "aPartirDe": {
         "2026": {
          "collecte": "outil",
@@ -1252,8 +1252,8 @@
        "ou": "compte courant de Chelsy Invest dans Les 3M : grand livre ou plaquette 2025 de Chelsy (mails reçus de Fideliance), puis OneDrive ; Fideliance seulement si introuvable",
        "aPartirDe": {
         "2026": {
-         "collecte": "outil",
-         "ou": "Mon QG : solde lu dans le FEC de Chelsy Invest tenu par l’outil (compte courant Les 3M), comparé à la plaquette de Les 3M ; plus de comptable (D01)"
+         "collecte": "toi",
+         "ou": "solde du compte courant Les 3M dans les comptes de Chelsy Invest de l’exercice tenus par Mon QG (FEC ou grand livre), relevé par toi tant que le calcul n’est pas branché, comparé à la plaquette de Les 3M ; plus de comptable (D01)"
         }
        }
       },
@@ -1307,8 +1307,8 @@
        "ou": "compte courant de Chelsy Invest dans Les Freeriders : grand livre ou plaquette 2025 de Chelsy (mails reçus de Fideliance), puis OneDrive ; Fideliance seulement si introuvable",
        "aPartirDe": {
         "2026": {
-         "collecte": "outil",
-         "ou": "Mon QG : solde lu dans le FEC de Chelsy Invest tenu par l’outil (compte courant Les Freeriders), comparé à la plaquette de Les Freeriders ; plus de comptable (D01)"
+         "collecte": "toi",
+         "ou": "solde du compte courant Les Freeriders dans les comptes de Chelsy Invest de l’exercice tenus par Mon QG (FEC ou grand livre), relevé par toi tant que le calcul n’est pas branché, comparé à la plaquette de Les Freeriders ; plus de comptable (D01)"
         }
        }
       },
@@ -1326,8 +1326,8 @@
        "ou": "compte courant de Chelsy Invest dans Le Trident : grand livre ou plaquette 2025 de Chelsy (mails reçus de Fideliance), puis OneDrive ; Fideliance seulement si introuvable",
        "aPartirDe": {
         "2026": {
-         "collecte": "outil",
-         "ou": "Mon QG : solde lu dans le FEC de Chelsy Invest tenu par l’outil (compte courant Le Trident), comparé à la plaquette de Le Trident ; plus de comptable (D01)"
+         "collecte": "toi",
+         "ou": "solde du compte courant Le Trident dans les comptes de Chelsy Invest de l’exercice tenus par Mon QG (FEC ou grand livre), relevé par toi tant que le calcul n’est pas branché, comparé à la plaquette de Le Trident ; plus de comptable (D01)"
         }
        }
       }
@@ -1369,8 +1369,8 @@
         "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:\\bfec\\b|[ée]critures comptables|grand livre|gd livre)",
         "f": "i"
        },
-       "collecte": "comptable",
-       "ou": "Fideliance (le grand livre vaut le FEC), exercices jusqu’à 2025 : chercher d’abord ses mails reçus",
+       "collecte": "mail",
+       "ou": "mails reçus de Fideliance (le grand livre vaut le FEC), exercices jusqu’à 2025, puis OneDrive ; Fideliance seulement si introuvable",
        "aPartirDe": {
         "2026": {
          "collecte": "outil",
@@ -1849,8 +1849,7 @@
        "ou": "ta déclaration de revenus déposée (impots.gouv, Mes documents : cases 1GB et 6DE)",
        "aPartirDe": {
         "2026": {
-         "collecte": "outil",
-         "ou": "Mon QG : calculé sur le FEC de FCI de l’année (comptes 644 rémunération et 646 cotisations du gérant), contrôlé avec l’attestation annuelle des cotisations (urssaf.fr) ; plus de comptable depuis 2026 (D01)"
+         "ou": "comptes de FCI de l’exercice tenus par Mon QG (FEC ou grand livre : comptes 644 rémunération et 646 cotisations du gérant, relevés par toi tant que le calcul n’est pas branché) et attestation annuelle des cotisations (urssaf.fr) ; plus de comptable depuis 2026 (D01)"
         }
        }
       },

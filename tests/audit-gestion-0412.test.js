@@ -33,7 +33,9 @@ test('H3 : les papiers propres à Chelsy ne sont pas remplis par ceux de ses SCI
   const envois = [{ titre: 'Le Trident - approbation des comptes', texte: 'Bonjour, as-tu le procès-verbal d’approbation des comptes du Trident ?', personnes: 'franck, v@crowe-fideliance.fr', quand: '2026-09-02' }];
   const g = cs(etat('chelsy', { envois }), 'comptes', 'appro')[0];
   assert.equal(g.demande, undefined);
-  assert.equal(g.aDemander, true);
+  // 07/12 (relecture G4) : PV 2025 (exercice du cabinet, collecte « mail ») non demandé = « à retrouver » (mails, OneDrive)
+  assert.equal(g.periode, '2025');
+  assert.match(g.aRetrouver || '', /mails reçus, puis OneDrive/);
 });
 
 test('M4 : « CI : » en majuscules dans un mail vaut Chelsy Invest', () => {
