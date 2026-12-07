@@ -36,6 +36,17 @@ import { lireHistoriqueVersements, pairesSures } from './_historique_versements.
 import { cleMarchand, dateDecision } from './_marchands.js'; // point 6 (07/12) : décision par émetteur
 
 export const cleDecisionEmetteur = (/** @type {string} */ em) => `emetteur|${em}`;
+/** Émetteur d'une entrée pour une décision groupée, ou null (pur) : clé des marchands (minuscules, sans accents), au moins 2 mots,
+ * aucun mot générique ou d'intermédiaire (config/pointage.json › entrees.emetteursGeneriques : PayPal, Lydia, remboursement…) :
+ * une telle clé regrouperait des payeurs différents, donc question à l'unité. @param {any} libelle */
+export function emetteurEntree(libelle) {
+  const m = cleMarchand(libelle);
+  if (!m) return null;
+  const mots = m.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const gen = /** @type {RegExp|undefined} */ (POINTAGE.entrees && POINTAGE.entrees.emetteursGeneriques);
+  if (mots.length < 2 || (gen && mots.some((w) => gen.test(w)))) return null;
+  return m;
+}
 export const raisonEmetteur = (/** @type {string} */ em, /** @type {string} */ d) => `perso (décidé pour les entrées de « ${em} » le ${d.split('-').reverse().join('/')})`;
 
 const E = POINTAGE.entrees;
@@ -264,7 +275,7 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     // point 6 (07/12) : plus de « perso probable » deviné au montant. Petite entrée d'un compte mixte sans mot LMNP : classée
     // seulement par une décision de la personne pour son émetteur (clé « emetteur|<émetteur> » = « perso|AAAA-MM-JJ », de
     // l'année ou de la précédente) ; sinon question, avec la réponse groupée possible (une fois pour toutes ses entrées).
-    const petite = mixte && cents(l.montant) <= E.seuilMixte * 100, em = petite ? cleMarchand(l.libelle) : null;
+    const petite = mixte && cents(l.montant) <= E.seuilMixte * 100, em = petite ? emetteurEntree(l.libelle) : null;
     const dEm = em ? dateDecision(decisions[cleDecisionEmetteur(em)], 'perso') : null;
     if (em && dEm) { classer(l, { lib: raisonEmetteur(em, dEm), sorte: 'perso', emetteur: em }); continue; }
     if (petite) {
@@ -284,6 +295,8 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     questions: questions.map(({ cle, compte, date, montant, libelle, question, piece, nonComptee, emetteur }) => ({ cle, compte, date, montant, libelle, question, ...(piece ? { piece } : {}), ...(nonComptee ? { nonComptee } : {}), ...(emetteur ? { emetteur, cleEmetteur: cleDecisionEmetteur(emetteur) } : {}) })),
     // 06/12 (COL12) : plus de « à vérifier » : chaque entrée de plateforme pas encore rapprochée a sa pièce nommée et sa date limite
     piecesAttendues: lignes.filter((l) => l.statut === 'pièce attendue').map(({ cle, compte, date, montant, libelle, raison, piece, limite, nom, nomHistorique, dossiers }) => ({ cle, compte, date, montant, libelle, raison, piece, limite, nom, nomHistorique, dossiers })),
+    // point 6 (07/12) : décisions par émetteur en vigueur, avec le nombre d'entrées qu'elles classent (relecture, annulation possible)
+    emetteursDecides: Object.entries(decisions || {}).filter(([k, v]) => /^emetteur\|/.test(k) && dateDecision(v, 'perso')).map(([k, v]) => ({ cle: k, emetteur: k.slice(9), le: dateDecision(v, 'perso'), entrees: lignes.filter((l) => l.emetteur === k.slice(9) && l.statut === 'classée').length })),
     // 07/12 (COL12) : historiques annuels relus : versements lus, total comparé aux entrées reçues ; écart signalé ; non lu dit
     historiques: historiquesLus,
     ecarts: historiquesLus.filter((h) => h.message).map((h) => h.message),
@@ -298,7 +311,7 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   };
 }
 
-export const CONSIGNE_ENTREES_LMNP = `Chaque entrée « c'est quoi ? » : cherche-la (onglet Recettes du registre, relevé de la plateforme, mails) ; sinon demande à ${PRENOM}. Réponse : decider_lmnp avec cle = banque.entrees.questions[].cle, decision = ce que c'est en clair (ex. « caution du locataire, à rendre »), libelle = banque.entrees.questions[].libelle. Si la question a un cleEmetteur et que ${PRENOM} dit que c'est perso : decider_lmnp avec cle = cleEmetteur, decision « perso » (vaut pour toutes les petites entrées de cet émetteur, cette année et la suivante).`;
+export const CONSIGNE_ENTREES_LMNP = `Chaque entrée « c'est quoi ? » : cherche-la (onglet Recettes du registre, relevé de la plateforme, mails) ; sinon demande à ${PRENOM}. Réponse : decider_lmnp avec cle = banque.entrees.questions[].cle, decision = ce que c'est en clair (ex. « caution du locataire, à rendre »), libelle = banque.entrees.questions[].libelle. Si la question a un cleEmetteur et que ${PRENOM} dit que c'est perso : decider_lmnp avec cle = cleEmetteur, decision « perso », libelle = le libellé de l'entrée (vaut pour toutes les petites entrées de cet émetteur, cette année et l'année suivante seulement) ; banque.entrees.emetteursDecides les liste ; « annule » sur la même clé les remet en questions.`;
 export const CONSIGNE_PIECES_LMNP = "Chaque entrée de banque.entrees.piecesAttendues : télécharge la pièce nommée (piece) sur le site de la plateforme et range-la dans le dossier LMNP du bien, nom comme indiqué ; ou, si tu sais ce que c'est, decider_lmnp (cle, decision, libelle). Après la date limite, elle devient une question obligatoire.";
 // 8e relecture : où télécharger l'export CSV de chaque plateforme (consigne donnée à Franck pour un historique non lu).
 // Chemins relevés le 07/12/2026 dans les pages d'aide officielles : Airbnb (airbnb.com/help/article/3632),
@@ -354,22 +367,26 @@ export async function texteHistorique(racine, chemin, { meta, texteDe }) {
   return texteDe({ dossier, nom, modifie: m.lastModifiedDateTime, colonnes: /\.xlsx$/i.test(nom) }); // classeur : cellules à leur colonne
 }
 
-const CLE_EMETTEUR = /^emetteur\|[^|\n]{1,60}$/;
+const CLE_EMETTEUR = /^emetteur\|([^|\n]{2,60})$/;
 /**
  * Point 6 (07/12) : « perso » pour toutes les petites entrées (seuilMixte) d'un émetteur sur un compte mixte, décidé par la personne
- * (decider_lmnp, cle banque.entrees.questions[].cleEmetteur, decision « perso »). Gardé « perso|AAAA-MM-JJ » dans « Pointage
- * décisions.json » de l'année ; vaut aussi l'année suivante. Rien n'est effacé ; refusé sans sauvegarde de moins de 26 h.
+ * (decider_lmnp, cle banque.entrees.questions[].cleEmetteur, decision « perso »), ou « annule » pour revenir aux questions à
+ * l'unité. Gardé « perso|AAAA-MM-JJ » ou « non|AAAA-MM-JJ » dans « Pointage décisions.json » de l'année, avec un libellé
+ * d'exemple (clé libelle|emetteur|…) ; vaut aussi l'année suivante (celle de l'année gagne). La clé doit être celle que le
+ * moteur produit (emetteurEntree) : clé inventée, mal écrite ou générique refusée. Refusé sans sauvegarde de moins de 26 h.
  */
-export async function deciderEmetteurLMNP(at, an, cle, decision, { motif = '', jour = aujParis() } = {}) {
-  if (!CLE_EMETTEUR.test(String(cle || '')) || !/^perso$/i.test(String(decision || '').trim())) return { erreur: 'décision illisible : cle emetteur|… et decision « perso » seulement' };
+export async function deciderEmetteurLMNP(at, an, cle, decision, { motif = '', libelle = '', jour = aujParis() } = {}) {
+  const m = CLE_EMETTEUR.exec(String(cle || '')), dec = String(decision || '').trim().toLowerCase();
+  if (!m || emetteurEntree(m[1]) !== m[1] || !/^(perso|annule)$/.test(dec)) return { erreur: 'décision illisible : cle = questions[].cleEmetteur, decision « perso » ou « annule »' };
   const L = await import('./_lmnp.js');
   if (!(an = anValide(an))) return { erreur: 'année illisible' };
   const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an }, motif });
-  const chemin = L.decisionsChemin(an), d = `perso|${jour}`;
+  const chemin = L.decisionsChemin(an), d = `${dec === 'perso' ? 'perso' : 'non'}|${jour}`, lib = String(libelle || '').trim().slice(0, 200);
   return enFile(`decisions|${chemin}`, async () => {
     const decisions = await L.lireJsonStrict(at, chemin);
     const avantV = decisions[cle];
     decisions[cle] = d;
+    if (lib) decisions[`libelle|${cle}`] = lib;
     const { version } = await avecVersion({ verrou, cle, avant: avantV, apres: d }, async () => {
       const r = await fetch(`https://graph.microsoft.com/v1.0${L.cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
       if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');

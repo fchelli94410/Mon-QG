@@ -368,9 +368,10 @@
   ]
  ],
  "entrees": {
-  "note": "06/12 (COL12) : entrées d'argent des comptes LMNP (api/_lmnp_entrees.js). plateformes : [nom, mots du libellé bancaire] ; pisteMixte : entrée d'un compte mixte qui ressemble à du LMNP (sinon perso probable jusqu'à seuilMixte euros, question au-delà) ; societes : comptes jugés par etat_gestion.",
+  "note": "06/12 (COL12) : entrées d'argent des comptes LMNP (api/_lmnp_entrees.js). emetteursGeneriques (point 6, 07/12) : mots d'intermédiaire ou génériques : un émetteur qui en contient un (ou d'un seul mot) n'a pas de décision groupée, question à l'unité. plateformes : [nom, mots du libellé bancaire] ; pisteMixte : entrée d'un compte mixte qui ressemble à du LMNP (sinon perso probable jusqu'à seuilMixte euros, question au-delà) ; societes : comptes jugés par etat_gestion.",
   "plateformes": [["Airbnb", { "re": "airbnb" }], ["Booking", { "re": "booking" }], ["Abritel", { "re": "abritel|homeaway|vrbo" }], ["Cleerz", { "re": "cleerz" }]],
   "seuilMixte": 300,
+  "emetteursGeneriques": { "re": "^(paypal|lydia|stripe|wise|revolut|sumup|paylib|wero|remb|rembt|remboursement|refund|retour|avoir|virement|vir|sepa|inst|instantane|re|recu|gutschrift|transfer|transfert|n26|bunq)$" },
   "pisteMixte": { "re": "airbnb|booking|abritel|homeaway|vrbo|loyer|caution|d[ée]p[oô]t de garantie|locataire|location|cleerz|conciergerie|smoobu|baltard|poulet" },
   "societes": { "re": "^(FCI|Chelsy)" }
  }
