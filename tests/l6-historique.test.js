@@ -1,0 +1,63 @@
+// L6 (07/12/2026) : historique 2019-2025 des amortissements par bien (config/lmnp.json › deduitsHistorique), relevé dans les pièces
+// déjà reçues (plaquettes 2020, 2021, 2022, 2024, tableau des dotations 2025, liasse 2025 corrigée). Chargement et contrôles.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { historiqueDeduits, suiviAvecConfig } from '../api/_suivi_deduits.js';
+import { LMNP } from '../api/_config.js';
+
+const L = /** @type {any} */ (LMNP);
+const copie = () => JSON.parse(JSON.stringify(L.deduitsHistorique));
+
+test('L6 historique : vraies données chargées sans aucun constat (cumuls, totaux de liasse, chaîne 39 C, ouverture 2025)', async () => {
+  const s = await suiviAvecConfig(2026, []);
+  assert.deepEqual(s.historique.constats, []);
+  assert.deepEqual(Object.keys(s.historique.parBien).sort(), ['Arles', 'Courbevoie', 'Le Havre', 'Montévrain', 'Saint-Maurice']);
+  const h = s.historique.parBien;
+  assert.equal(h.Arles.annees['2025'].cumulFin, 2601721); assert.equal(h.Courbevoie.annees['2025'].calcule, 1863051);
+  const total = Object.values(h).reduce((t, b) => t + b.comptabilise, 0);
+  assert.equal(total, 15855342); // 158 553,42 € (tableau des dotations 2025, Total)
+  assert.equal(s.parBien.Arles.ouverture.deduit, null, 'le calcul du suivi n\'est pas changé : ouverture toujours inconnue');
+});
+
+test('L6 historique : déduit prouvé 0 en 2019 et 2020 (tout différé), non trouvé ensuite, cumul déduit jamais inventé', () => {
+  const { parBien, liasse } = historiqueDeduits(copie(), { ouverture: L.cumulOuverture });
+  for (const b of ['Arles', 'Le Havre']) {
+    assert.equal(parBien[b].annees['2019'].deduit, 0); assert.equal(parBien[b].annees['2019'].statut, 'prouve');
+    assert.equal(parBien[b].annees['2020'].deduit, 0);
+  }
+  assert.equal(parBien.Courbevoie.annees['2020'].deduit, 0);
+  for (const b of Object.values(parBien)) {
+    assert.equal(b.cumulDeduit, null);
+    for (const y of ['2021', '2022', '2023', '2024', '2025']) if (b.annees[y]) { assert.equal(b.annees[y].deduit, null); assert.equal(b.annees[y].statut, 'non_trouve'); assert.ok(b.annees[y].manque); }
+  }
+  assert.equal(parBien.Arles.deduitConnuJusqua, 2020); assert.equal(parBien.Arles.ardFinConnu, 711800); // différé d'Arles au 31/12/2020
+  assert.equal(parBien['Montévrain'].deduitConnuJusqua, null);
+  assert.equal(liasse['2019'].deduit, 0); assert.equal(liasse['2020'].deduit, 0);
+  assert.equal(liasse['2021'].deduit, 2061700); // 20 938 − 321
+  assert.equal(liasse['2024'].deduit, 3172300); // 28 066 + 3 657
+});
+
+test('L6 historique : chaque source citée (fichier et page) pour chaque bien et chaque année', () => {
+  for (const [nom, ans] of Object.entries(copie().biens)) for (const [y, e] of Object.entries(/** @type {any} */ (ans))) {
+    assert.ok(e.source && e.source.fichier && e.source.page, `${nom} ${y} sans source`);
+    if (e.deduit != null) assert.ok(e.preuveDeduit, `${nom} ${y} : déduit sans preuve`);
+  }
+});
+
+test('L6 historique : contrôles (cumul rompu, total ≠ liasse, chaîne 39 C, déduit hors bornes, ouverture ≠, somme des déduits ≠)', () => {
+  const codes = (h) => historiqueDeduits(h, { ouverture: L.cumulOuverture }).constats.map((c) => c.code);
+  let h = copie(); h.biens.Arles['2022'].cumulFin += 10;
+  assert.ok(codes(h).includes('historique_cumul_rompu'));
+  assert.ok(codes(h).includes('historique_total_ecart'));
+  h = copie(); h.liasse['2022'].B = 17000;
+  assert.ok(codes(h).includes('ard_chaine_rompue')); assert.ok(codes(h).includes('historique_39c_faux'));
+  h = copie(); h.biens.Arles['2021'].deduit = 5000;
+  assert.ok(codes(h).includes('deduit_hors_bornes'));
+  h = copie(); h.biens['Saint-Maurice']['2025'].cumulFin = 3000; h.biens['Saint-Maurice']['2025'].calcule = 3000;
+  assert.ok(codes(h).includes('historique_ouverture_ecart'));
+  h = copie(); h.biens.Arles['2019'].deduit = 100;
+  assert.ok(codes(h).includes('historique_deduit_ecart'));
+  h = copie(); delete h.biens.Arles['2022'];
+  assert.ok(codes(h).includes('historique_trou'));
+  assert.deepEqual(historiqueDeduits(null), { parBien: {}, liasse: {}, constats: [], releveLe: null });
+});

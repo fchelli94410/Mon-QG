@@ -206,11 +206,71 @@ export function suiviDeduits({ an, registres, ouverture = null, preuves = {}, de
   return { an, parBien, constats };
 }
 
-/** Suivi lu avec la config (cumulOuverture, preuvesDepot, biens). @param {number} an @param {{ an: number, biens: any[] }[]} registres */
+const TOL_BIEN = 200, TOL_39C = 0; // 2 € par bien : la plaquette arrondit chaque compte à l'euro (3 comptes par bien) ; état 39 C à l'euro, sans écart
+/** Montant signé lisible (euros, 2 décimales au plus) → centimes ; sinon null. @param {any} x */
+const signe = (x) => (typeof x === 'number' && x < 0 ? (montantEuros(-x) == null ? null : -(/** @type {number} */ (montantEuros(-x)))) : montantEuros(x));
+
+/**
+ * Historique 2019-2025 relevé dans les pièces reçues (config/lmnp.json › deduitsHistorique, 07/12/2026). Ne change aucun calcul du
+ * suivi : il le complète (années d'avant l'ouverture au 31/12/2025) et le contrôle. Montants en euros dans la config → centimes ici.
+ * Contrôles (un constat chacun, jamais masqué) : cumul N = cumul N-1 + dotation N (à 2 € près par bien), total des biens = cumul de la
+ * liasse (à 2 € près par bien), chaîne 39 C (B = H de l'an passé, H = B + C − G), déduit d'un bien dans [0 ; dotation], somme des déduits
+ * = dotations − C + G quand tous les biens sont connus, cumul 2025 du bien = comptabilisé de l'ouverture. Déduit null = non trouvé :
+ * le cumul déduit du bien reste inconnu à partir de cette année (deduitConnuJusqua = dernière année d'une suite sans trou).
+ * @param {any} h config deduitsHistorique @param {{ ouverture?: any, cle?: (n: any) => string }} [o]
+ */
+export function historiqueDeduits(h, { ouverture = null, cle = rapprocheur().cle } = {}) {
+  /** @type {any[]} */ const constats = [];
+  if (!h || typeof h !== 'object' || !h.biens) return { parBien: {}, liasse: {}, constats, releveLe: null };
+  const liasse = /** @type {Record<string, any>} */ ({});
+  for (const [y, l] of Object.entries(h.liasse || {})) {
+    const v = { dotations: montantEuros(l.dotations), cumulFin: montantEuros(l.cumulFin), B: montantEuros(l.B), C: montantEuros(l.C), G: montantEuros(l.G), H: montantEuros(l.H), lu39C: l.lu39C !== false, source: l.source || null };
+    liasse[y] = { ...v, deduit: [v.dotations, v.C, v.G].every((x) => x != null) ? /** @type {number} */ (v.dotations) - /** @type {number} */ (v.C) + /** @type {number} */ (v.G) : null };
+    if ([v.B, v.C, v.G, v.H].some((x) => x == null)) constats.push(constatDe('historique_illisible', '', Number(y), `liasse ${y} : état 39 C illisible`));
+    else if (Math.abs(/** @type {number} */ (v.B) + /** @type {number} */ (v.C) - /** @type {number} */ (v.G) - /** @type {number} */ (v.H)) > TOL_39C) constats.push(constatDe('historique_39c_faux', '', Number(y), `état 39 C ${y} : B + C − G ≠ H`));
+    const p = liasse[String(Number(y) - 1)];
+    if (p && p.H != null && v.B != null && Math.abs(p.H - v.B) > TOL_39C) constats.push(constatDe('ard_chaine_rompue', '', Number(y), `état 39 C ${y} : B ${v.B / 100} € ≠ H ${Number(y) - 1} ${p.H / 100} €`, (v.B - p.H) / 100));
+  }
+  const parBien = /** @type {Record<string, any>} */ ({}), sommes = /** @type {Record<string, { cumul: number, n: number, deduits: number[], inconnus: number }>} */ ({});
+  for (const [nomBrut, ans] of Object.entries(h.biens)) {
+    const nom = cle(nomBrut), annees = /** @type {Record<string, any>} */ ({});
+    let prec = /** @type {number | null} */ (null), precAn = 0, cumulDeduit = /** @type {number | null} */ (0), jusqua = /** @type {number | null} */ (null), trou = false;
+    for (const y of Object.keys(ans || {}).filter((k) => /^\d{4}$/.test(k)).sort()) {
+      const e = ans[y], an = Number(y), calcule = montantEuros(e.calcule), cumulFin = montantEuros(e.cumulFin);
+      const deduit = e.deduit == null ? null : signe(e.deduit);
+      if (calcule == null || cumulFin == null) constats.push(constatDe('historique_illisible', nom, an, `${nom} ${y} : dotation ou cumul illisible`));
+      if (deduit != null && (deduit < 0 || (calcule != null && deduit > calcule))) constats.push(constatDe('deduit_hors_bornes', nom, an, `${nom} ${y} : déduit ${e.deduit} € hors de 0 à ${calcule == null ? '?' : calcule / 100} €`));
+      const base = prec != null && precAn === an - 1 ? prec : prec == null && precAn === 0 ? 0 : null; // première année du bien : cumul de départ 0
+      if (prec != null && precAn !== an - 1) constats.push(constatDe('historique_trou', nom, an, `${nom} : année ${an - 1} absente de l'historique`));
+      if (base != null && calcule != null && cumulFin != null && Math.abs(base + calcule - cumulFin) > TOL_BIEN) constats.push(constatDe('historique_cumul_rompu', nom, an, `${nom} ${y} : cumul ${cumulFin / 100} € ≠ cumul ${an - 1} (${base / 100} €) + dotation (${calcule / 100} €)`, (base + calcule - cumulFin) / 100));
+      const ok = deduit != null && deduit >= 0 && (calcule == null || deduit <= calcule);
+      if (!ok) trou = true;
+      if (!trou) { cumulDeduit = /** @type {number} */ (cumulDeduit) + /** @type {number} */ (deduit); jusqua = an; }
+      annees[y] = { calcule, cumulFin, deduit: ok ? deduit : null, statut: ok ? 'prouve' : 'non_trouve', source: e.source || null, preuve: e.preuveDeduit || null, manque: ok ? null : e.manque || 'déduit de ce bien non trouvé' };
+      const s = (sommes[y] = sommes[y] || { cumul: 0, n: 0, deduits: [], inconnus: 0 });
+      s.cumul += cumulFin ?? 0; s.n++; if (ok) s.deduits.push(/** @type {number} */ (deduit)); else s.inconnus++;
+      prec = cumulFin; precAn = an;
+    }
+    const der = Object.keys(annees).pop(), comptabilise = der ? annees[der].cumulFin : null;
+    const o = ouverture && ouverture.au === `${der}-12-31` && ouverture.parBien ? Object.entries(ouverture.parBien).find(([k]) => cle(k) === nom) : undefined;
+    if (o && montantEuros(/** @type {any} */ (o[1]).comptabilise) !== comptabilise) constats.push(constatDe('historique_ouverture_ecart', nom, Number(der), `${nom} : cumul ${der} de l'historique (${comptabilise == null ? '?' : comptabilise / 100} €) ≠ comptabilisé du cumul d'ouverture (${/** @type {any} */ (o[1]).comptabilise} €)`));
+    const fin = jusqua != null ? annees[String(jusqua)].cumulFin : null; // ARD du bien à la fin de la dernière année connue = cumul − déduit
+    parBien[nom] = { annees, comptabilise, cumulDeduit: trou ? null : cumulDeduit, deduitConnuJusqua: jusqua, ardFinConnu: fin != null && cumulDeduit != null ? fin - cumulDeduit : null };
+  }
+  for (const [y, s] of Object.entries(sommes)) {
+    const l = liasse[y]; if (!l) { constats.push(constatDe('historique_sans_liasse', '', Number(y), `historique ${y} : totaux de la liasse absents`)); continue; }
+    if (l.cumulFin != null && Math.abs(s.cumul - l.cumulFin) > TOL_BIEN * s.n) constats.push(constatDe('historique_total_ecart', '', Number(y), `${y} : total des biens ${s.cumul / 100} € ≠ liasse ${l.cumulFin / 100} €`, (s.cumul - l.cumulFin) / 100));
+    if (!s.inconnus && l.deduit != null && Math.abs(s.deduits.reduce((t, x) => t + x, 0) - l.deduit) > TOL_BIEN * s.n) constats.push(constatDe('historique_deduit_ecart', '', Number(y), `${y} : somme des déduits par bien ≠ dotations − C + G de la liasse (${l.deduit / 100} €)`));
+  }
+  return { parBien, liasse, constats, releveLe: h.releveLe || null };
+}
+
+/** Suivi lu avec la config (cumulOuverture, preuvesDepot, biens) ; historique = deduitsHistorique 2019-2025 contrôlé, sans effet sur le calcul. @param {number} an @param {{ an: number, biens: any[] }[]} registres */
 export async function suiviAvecConfig(an, registres) {
   const { LMNP } = await import('./_config.js');
   const L = /** @type {any} */ (LMNP), biens = Array.isArray(L.biens) ? L.biens : [];
   const debuts = Object.fromEntries(biens.filter((b) => b.miseEnLocation).map((b) => [b.nom, b.miseEnLocation]));
   const preuves = Object.fromEntries(Object.entries(L.preuvesDepot || {}).filter(([k]) => /^\d{4}$/.test(k)));
-  return suiviDeduits({ an, registres, ouverture: L.cumulOuverture || null, preuves, debuts, biens, exclus: biens.filter((b) => b.horsArt150VBIII === true).map((b) => b.nom) });
+  const suivi = suiviDeduits({ an, registres, ouverture: L.cumulOuverture || null, preuves, debuts, biens, exclus: biens.filter((b) => b.horsArt150VBIII === true).map((b) => b.nom) });
+  return { ...suivi, historique: historiqueDeduits(L.deduitsHistorique, { ouverture: L.cumulOuverture || null, cle: rapprocheur(biens).cle }) };
 }

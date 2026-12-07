@@ -1586,6 +1586,369 @@
    "calcul": "158 553,42 − 23 361 = 135 192,42 € déduits depuis 2019, tous biens ; montants 39 C à l'euro (liasse)."
   }
  },
+ "deduitsHistorique": {
+  "_note": "L6 (07/12/2026) : amortissements par bien et par année 2019-2025, relevés dans les pièces déjà reçues (aucune demande à Fideliance, règle de Franck du 07/12). biens › bien › année : calcule = dotation de l'année, cumulFin = amortissements cumulés au 31/12 (euros ; à l'euro par compte jusqu'à 2023, au centime en 2024-2025), deduit = réellement déduit (euros) ou null = non trouvé (manque dit pourquoi). liasse › année : totaux de la liasse (2033-C) et état 39 C (B début, C né, G imputé, H restant). Lu par api/_suivi_deduits.js › historiqueDeduits (contrôles : cumul N = cumul N-1 + dotation N à 2 € près par bien, total des biens = liasse, chaîne 39 C B = H de l'an passé, H = B + C − G, déduit dans [0 ; dotation], total déduit = dotations − C + G). Déduit par bien connu pour 2019 et 2020 (0, tout a été différé) ; 2021 à 2025 non trouvé : chaque année l'état 39 C est servi pour un seul « bien » (dénomination 1, 100 %), aucune pièce ne répartit C ou G entre les biens. Ce n'est pas un document égaré : cette répartition n'a jamais été faite.",
+  "releveLe": "2026-12-07",
+  "biens": {
+   "Arles": {
+    "2019": {
+     "calcule": 3094,
+     "cumulFin": 3094,
+     "source": {
+      "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Documents comptables/2020 - M CHELLI plaquette du 01 01 au 31 12 - Perso.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette, colonne 31/12/2019 (AMORT. APPT, AMORT. AGENCEMENTS, AMORT. MOBILIER du bien)"
+     },
+     "deduit": 0,
+     "preuveDeduit": "état 39 C de 2020 (plaquette 2020, page 23) : non déduits B 6 253 (2019) + C 10 889 (2020) = H 17 142 = amortissements cumulés au 31/12/2020 (2033-C, page 16 : 17 142) : rien n'a été déduit en 2019 ni en 2020, donc 0 pour chaque bien (un déduit ne peut pas être négatif)"
+    },
+    "2020": {
+     "calcule": 4024,
+     "cumulFin": 7118,
+     "source": {
+      "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Documents comptables/2020 - M CHELLI plaquette du 01 01 au 31 12 - Perso.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette, colonne 31/12/2020 et colonne Variations"
+     },
+     "deduit": 0,
+     "preuveDeduit": "état 39 C de 2020 (plaquette 2020, page 23) : non déduits B 6 253 (2019) + C 10 889 (2020) = H 17 142 = amortissements cumulés au 31/12/2020 (2033-C, page 16 : 17 142) : rien n'a été déduit en 2019 ni en 2020, donc 0 pour chaque bien (un déduit ne peut pas être négatif)"
+    },
+    "2021": {
+     "calcule": 4024,
+     "cumulFin": 11142,
+     "source": {
+      "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Documents comptables/2021 - Mr Franck CHELLI plaquette du 01 01 au 31 12 - Perso.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette, colonne 31/12/2021 et colonne Variations"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2021 tenu pour tous les biens ensemble : 321 € différés (C), répartition par bien écrite nulle part"
+    },
+    "2022": {
+     "calcule": 4297,
+     "cumulFin": 15439,
+     "source": {
+      "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2022 au 31 12 2022.PDF",
+      "page": "Détail de l'Actif, page 8 de la plaquette (page 10 du PDF), colonne 31/12/2022 et colonne Variations"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2022 tenu pour tous les biens ensemble : 5 167 € de différés imputés (G), répartition par bien écrite nulle part"
+    },
+    "2023": {
+     "calcule": 4485,
+     "cumulFin": 19924,
+     "source": {
+      "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2024 au 31 12 2024.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette (page 10 du PDF), colonne 31/12/2023 ; dotation 2023 = cumul 2023 − cumul 2022 (plaquette 2023 scannée sans texte, non relue)"
+     },
+     "deduit": null,
+     "manque": "4 653 € différés en 2023 (C, déficit), répartition par bien écrite nulle part"
+    },
+    "2024": {
+     "calcule": 3407,
+     "cumulFin": 23330.91,
+     "source": {
+      "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2024 au 31 12 2024.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette (page 10 du PDF), colonne Variations ; cumul fin 2024 au centime = « Amort. début » du tableau des dotations 2025 (2026-11-25, Vanessa SOUBRIER, pages 1 à 6)"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2024 tenu pour tous les biens ensemble : 3 657 € de différés imputés (G), répartition par bien écrite nulle part"
+    },
+    "2025": {
+     "calcule": 2686.3,
+     "cumulFin": 26017.21,
+     "source": {
+      "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables/2026-11-25 - Document - LMNP - Vanessa SOUBRIER (tableau amortissements).pdf",
+      "page": "Edition des dotations au 31/12/2025, pages 1 à 6, sous-totaux par compte (Dot. fiscale, Amort. fin)"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2025 corrigé tenu pour tous les biens ensemble : 10 069 € différés (C), répartition par bien écrite nulle part"
+    }
+   },
+   "Le Havre": {
+    "2019": {
+     "calcule": 3160,
+     "cumulFin": 3160,
+     "source": {
+      "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Documents comptables/2020 - M CHELLI plaquette du 01 01 au 31 12 - Perso.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette, colonne 31/12/2019 (AMORT. APPT, AMORT. AGENCEMENTS, AMORT. MOBILIER du bien)"
+     },
+     "deduit": 0,
+     "preuveDeduit": "état 39 C de 2020 (plaquette 2020, page 23) : non déduits B 6 253 (2019) + C 10 889 (2020) = H 17 142 = amortissements cumulés au 31/12/2020 (2033-C, page 16 : 17 142) : rien n'a été déduit en 2019 ni en 2020, donc 0 pour chaque bien (un déduit ne peut pas être négatif)"
+    },
+    "2020": {
+     "calcule": 4891,
+     "cumulFin": 8051,
+     "source": {
+      "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Documents comptables/2020 - M CHELLI plaquette du 01 01 au 31 12 - Perso.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette, colonne 31/12/2020 et colonne Variations"
+     },
+     "deduit": 0,
+     "preuveDeduit": "état 39 C de 2020 (plaquette 2020, page 23) : non déduits B 6 253 (2019) + C 10 889 (2020) = H 17 142 = amortissements cumulés au 31/12/2020 (2033-C, page 16 : 17 142) : rien n'a été déduit en 2019 ni en 2020, donc 0 pour chaque bien (un déduit ne peut pas être négatif)"
+    },
+    "2021": {
+     "calcule": 4958,
+     "cumulFin": 13009,
+     "source": {
+      "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Documents comptables/2021 - Mr Franck CHELLI plaquette du 01 01 au 31 12 - Perso.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette, colonne 31/12/2021 et colonne Variations"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2021 tenu pour tous les biens ensemble : 321 € différés (C), répartition par bien écrite nulle part"
+    },
+    "2022": {
+     "calcule": 5324,
+     "cumulFin": 18333,
+     "source": {
+      "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2022 au 31 12 2022.PDF",
+      "page": "Détail de l'Actif, page 8 de la plaquette (page 10 du PDF), colonne 31/12/2022 et colonne Variations"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2022 tenu pour tous les biens ensemble : 5 167 € de différés imputés (G), répartition par bien écrite nulle part"
+    },
+    "2023": {
+     "calcule": 5324,
+     "cumulFin": 23657,
+     "source": {
+      "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2024 au 31 12 2024.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette (page 10 du PDF), colonne 31/12/2023 ; dotation 2023 = cumul 2023 − cumul 2022 (plaquette 2023 scannée sans texte, non relue)"
+     },
+     "deduit": null,
+     "manque": "4 653 € différés en 2023 (C, déficit), répartition par bien écrite nulle part"
+    },
+    "2024": {
+     "calcule": 2984,
+     "cumulFin": 26641.25,
+     "source": {
+      "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2024 au 31 12 2024.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette (page 10 du PDF), colonne Variations ; cumul fin 2024 au centime = « Amort. début » du tableau des dotations 2025 (2026-11-25, Vanessa SOUBRIER, pages 1 à 6)"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2024 tenu pour tous les biens ensemble : 3 657 € de différés imputés (G), répartition par bien écrite nulle part"
+    },
+    "2025": {
+     "calcule": 1545.59,
+     "cumulFin": 28186.84,
+     "source": {
+      "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables/2026-11-25 - Document - LMNP - Vanessa SOUBRIER (tableau amortissements).pdf",
+      "page": "Edition des dotations au 31/12/2025, pages 1 à 6, sous-totaux par compte (Dot. fiscale, Amort. fin)"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2025 corrigé tenu pour tous les biens ensemble : 10 069 € différés (C), répartition par bien écrite nulle part"
+    }
+   },
+   "Courbevoie": {
+    "2020": {
+     "calcule": 1974,
+     "cumulFin": 1974,
+     "source": {
+      "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Documents comptables/2020 - M CHELLI plaquette du 01 01 au 31 12 - Perso.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette, colonne 31/12/2020 et colonne Variations"
+     },
+     "deduit": 0,
+     "preuveDeduit": "état 39 C de 2020 (plaquette 2020, page 23) : non déduits B 6 253 (2019) + C 10 889 (2020) = H 17 142 = amortissements cumulés au 31/12/2020 (2033-C, page 16 : 17 142) : rien n'a été déduit en 2019 ni en 2020, donc 0 pour chaque bien (un déduit ne peut pas être négatif)"
+    },
+    "2021": {
+     "calcule": 11207,
+     "cumulFin": 13181,
+     "source": {
+      "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Documents comptables/2021 - Mr Franck CHELLI plaquette du 01 01 au 31 12 - Perso.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette, colonne 31/12/2021 et colonne Variations"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2021 tenu pour tous les biens ensemble : 321 € différés (C), répartition par bien écrite nulle part"
+    },
+    "2022": {
+     "calcule": 18175,
+     "cumulFin": 31356,
+     "source": {
+      "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2022 au 31 12 2022.PDF",
+      "page": "Détail de l'Actif, page 8 de la plaquette (page 10 du PDF), colonne 31/12/2022 et colonne Variations"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2022 tenu pour tous les biens ensemble : 5 167 € de différés imputés (G), répartition par bien écrite nulle part"
+    },
+    "2023": {
+     "calcule": 18414,
+     "cumulFin": 49770,
+     "source": {
+      "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2024 au 31 12 2024.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette (page 10 du PDF), colonne 31/12/2023 ; dotation 2023 = cumul 2023 − cumul 2022 (plaquette 2023 scannée sans texte, non relue)"
+     },
+     "deduit": null,
+     "manque": "4 653 € différés en 2023 (C, déficit), répartition par bien écrite nulle part"
+    },
+    "2024": {
+     "calcule": 18444,
+     "cumulFin": 68213.62,
+     "source": {
+      "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2024 au 31 12 2024.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette (page 10 du PDF), colonne Variations ; cumul fin 2024 au centime = « Amort. début » du tableau des dotations 2025 (2026-11-25, Vanessa SOUBRIER, pages 1 à 6)"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2024 tenu pour tous les biens ensemble : 3 657 € de différés imputés (G), répartition par bien écrite nulle part"
+    },
+    "2025": {
+     "calcule": 18630.51,
+     "cumulFin": 86844.13,
+     "source": {
+      "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables/2026-11-25 - Document - LMNP - Vanessa SOUBRIER (tableau amortissements).pdf",
+      "page": "Edition des dotations au 31/12/2025, pages 1 à 6, sous-totaux par compte (Dot. fiscale, Amort. fin)"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2025 corrigé tenu pour tous les biens ensemble : 10 069 € différés (C), répartition par bien écrite nulle part"
+    }
+   },
+   "Montévrain": {
+    "2021": {
+     "calcule": 748,
+     "cumulFin": 748,
+     "source": {
+      "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Documents comptables/2021 - Mr Franck CHELLI plaquette du 01 01 au 31 12 - Perso.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette, colonne 31/12/2021 et colonne Variations"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2021 tenu pour tous les biens ensemble : 321 € différés (C), répartition par bien écrite nulle part"
+    },
+    "2022": {
+     "calcule": 3231,
+     "cumulFin": 3980,
+     "source": {
+      "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2022 au 31 12 2022.PDF",
+      "page": "Détail de l'Actif, page 8 de la plaquette (page 10 du PDF), colonne 31/12/2022 et colonne Variations"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2022 tenu pour tous les biens ensemble : 5 167 € de différés imputés (G), répartition par bien écrite nulle part"
+    },
+    "2023": {
+     "calcule": 3230,
+     "cumulFin": 7210,
+     "source": {
+      "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2024 au 31 12 2024.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette (page 10 du PDF), colonne 31/12/2023 ; dotation 2023 = cumul 2023 − cumul 2022 (plaquette 2023 scannée sans texte, non relue)"
+     },
+     "deduit": null,
+     "manque": "4 653 € différés en 2023 (C, déficit), répartition par bien écrite nulle part"
+    },
+    "2024": {
+     "calcule": 3231,
+     "cumulFin": 10441.77,
+     "source": {
+      "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2024 au 31 12 2024.pdf",
+      "page": "Détail de l'Actif, page 8 de la plaquette (page 10 du PDF), colonne Variations ; cumul fin 2024 au centime = « Amort. début » du tableau des dotations 2025 (2026-11-25, Vanessa SOUBRIER, pages 1 à 6)"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2024 tenu pour tous les biens ensemble : 3 657 € de différés imputés (G), répartition par bien écrite nulle part"
+    },
+    "2025": {
+     "calcule": 3341.07,
+     "cumulFin": 13782.84,
+     "source": {
+      "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables/2026-11-25 - Document - LMNP - Vanessa SOUBRIER (tableau amortissements).pdf",
+      "page": "Edition des dotations au 31/12/2025, pages 1 à 6, sous-totaux par compte (Dot. fiscale, Amort. fin)"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2025 corrigé tenu pour tous les biens ensemble : 10 069 € différés (C), répartition par bien écrite nulle part"
+    }
+   },
+   "Saint-Maurice": {
+    "2025": {
+     "calcule": 3722.4,
+     "cumulFin": 3722.4,
+     "source": {
+      "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables/2026-11-25 - Document - LMNP - Vanessa SOUBRIER (tableau amortissements).pdf",
+      "page": "Edition des dotations au 31/12/2025, pages 1 à 6, sous-totaux par compte (Dot. fiscale, Amort. fin)"
+     },
+     "deduit": null,
+     "manque": "état 39 C 2025 corrigé tenu pour tous les biens ensemble : 10 069 € différés (C), répartition par bien écrite nulle part"
+    }
+   }
+  },
+  "liasse": {
+   "2019": {
+    "dotations": 6253,
+    "cumulFin": 6253,
+    "B": 0,
+    "C": 6253,
+    "G": 0,
+    "H": 6253,
+    "source": {
+     "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Documents comptables/2020 - M CHELLI plaquette du 01 01 au 31 12 - Perso.pdf",
+     "page": "2033-C page 16 (amortissements au début 2020 : 6 253) ; état 39 C 2020 page 23 ligne B (non déduits de 2019 : 6 253) ; 2033-B 2020 colonne 2019 (dotations 6 253)"
+    }
+   },
+   "2020": {
+    "dotations": 10889,
+    "cumulFin": 17142,
+    "B": 6253,
+    "C": 10889,
+    "G": 0,
+    "H": 17142,
+    "source": {
+     "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Documents comptables/2020 - M CHELLI plaquette du 01 01 au 31 12 - Perso.pdf",
+     "page": "2033-C page 16 (dotations 10 889, fin 17 142) ; état 39 C page 23 (B 6 253, C 10 889, H 17 142)"
+    }
+   },
+   "2021": {
+    "dotations": 20938,
+    "cumulFin": 38080,
+    "B": 17142,
+    "C": 321,
+    "G": 0,
+    "H": 17463,
+    "source": {
+     "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Documents comptables/2021 - Mr Franck CHELLI plaquette du 01 01 au 31 12 - Perso.pdf",
+     "page": "2033-C page 16 (dotations 20 938, fin 38 080) ; état 39 C page 23 (B 17 142, C 321, H 17 463)"
+    }
+   },
+   "2022": {
+    "dotations": 31027,
+    "cumulFin": 69107,
+    "B": 17463,
+    "C": 0,
+    "G": 5167,
+    "H": 12296,
+    "source": {
+     "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2022 au 31 12 2022.PDF",
+     "page": "2033-C (page 18 du PDF : dotations 31 027, fin 69 107) ; état 39 C page 23 de la plaquette (page 25 du PDF : B 17 463, G 5 167, H 12 296)"
+    }
+   },
+   "2023": {
+    "dotations": 31455,
+    "cumulFin": 100562,
+    "B": 12296,
+    "C": 4653,
+    "G": 0,
+    "H": 16949,
+    "lu39C": false,
+    "source": {
+     "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2024 au 31 12 2024.pdf",
+     "page": "compte de résultat colonne 2023 (dotations 31 455, résultat (4 653)) ; cumul fin = 128 628 − 28 066 ; état 39 C 2023 non relu (plaquette 2023 scannée sans texte) : C = B 2024 (16 949) − H 2022 (12 296) = 4 653 = déficit 2023"
+    }
+   },
+   "2024": {
+    "dotations": 28066,
+    "cumulFin": 128628,
+    "B": 16949,
+    "C": 0,
+    "G": 3657,
+    "H": 13292,
+    "source": {
+     "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2024 au 31 12 2024.pdf",
+     "page": "compte de résultat (dotations 28 066) ; bilan actif (amortissements 128 628) ; état 39 C page 25 de la plaquette (page 27 du PDF : B 16 949, G 3 657, H 13 292)"
+    }
+   },
+   "2025": {
+    "dotations": 29925.87,
+    "cumulFin": 158553.42,
+    "B": 13292,
+    "C": 10069,
+    "G": 0,
+    "H": 23361,
+    "source": {
+     "fichier": "03 - Finances personnelles/31 - Impôts/2026-12-02 - Comptes annuels et liasse fiscale - Impôts perso - Vanessa SOUBRIER (plaquette du 01 01 2025 au 31 12 2025).pdf",
+     "page": "2033-C page 18 (fin 158 553) ; état 39 C page 25 (B 13 292, C 10 069, H 23 361) ; dotations au centime : tableau des dotations 2025 page 6, Total 29 925,87 et 158 553,42"
+    }
+   }
+  }
+ },
  "preuvesDepot": {
   "_note": "L6 (07/12/2026) : preuve qu'un amortissement a été réellement déduit, par année : { \"2026\": { \"fichier\": chemin de la liasse déposée, \"page\": page de l'état 39 C par bien, \"depot\": date de dépôt AAAA-MM-JJ (accusé de réception), \"parBien\": { \"Arles\": déduit de l'année en euros, lu dans la liasse } } }. Date de dépôt réelle et après le 31/12 de l'année ; le nom du fichier ne cite pas d'autre année (date de rangement en tête mise à part) ; montant ≥ 0 à 2 décimales au plus. Année sans entrée valable = « non vérifié » ; liasse ≠ calcul = « vérifié, écart » (pas de minoration chiffrée). Rien n'est rempli tant qu'une liasse déposée n'a pas été lue (api/_suivi_deduits.js). Le cumul d'ouverture d'un bien (cumulOuverture › parBien) devient vérifié quand sa source porte aussi \"depot\" et \"deduitLiasse\" (montant de la liasse, égal à \"deduit\")."
  },
