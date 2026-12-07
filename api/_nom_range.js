@@ -2,6 +2,9 @@
 //   « AAAA-MM-JJ - Émetteur - Type - 12,34 EUR - Entité » (entité = bien, FCI, Chelsy Invest ou Perso, TOUJOURS en dernier).
 // Montant inconnu : omis. Utilisé par le serveur (nomDoc de _boite.js, pièces envoyées à la boîte) et par le robot du PC
 // (pc/ranger.mjs, règles qui donnent « type ») pour les pièces NOUVELLES ; les fichiers déjà rangés ne sont jamais renommés.
+// 07/12 : aussi par les robots des mails (nomFrais, nomFacture, nomRecu, nomCompta de _lmnp_mails.js). Anciens noms de ces
+// robots, toujours lus : « AAAA-MM-JJ - OVH - 4,79 EUR - FCI », « … - 4,79 EUR (Invoice-1) - FCI », « AAAA-MM-JJ - Facture
+// Fideliance 00406342 - FCI », « AAAA-MM-JJ - Expéditeur - Sujet (pièce) », « AAAA-MM-JJ - Bilan - LMNP - Comptable (pièce) ».
 // Les lecteurs de noms (lireNom du robot, dateDuNom de _lmnp_dates.js, montantsDuNom de _banque_societe.js, fin du nom
 // = entité dans trouverAilleurs de _lmnp.js) lisent les anciens noms « AAAA-MM - Type - Entité » ET les nouveaux.
 // Module pur, sans aucun import : le robot du PC le charge tel quel.
@@ -53,7 +56,12 @@ export function lireNomRange(nom, entites = []) {
   const dernier = parts[parts.length - 1].toLowerCase();
   const entite = entites.find((e) => e.toLowerCase() === dernier) || '';
   let milieu = entite ? parts.slice(0, -1) : parts, centimes = null, devise = 'EUR';
-  const mt = milieu.length ? MONTANT_NOM.exec(milieu[milieu.length - 1].trim()) : null;
-  if (mt) { const e = mt[1].replace(/[ . ]/g, ''); centimes = (e.startsWith('-') ? -1 : 1) * (Math.abs(Number(e)) * 100 + Number(mt[2])); devise = deviseDe(mt[3]); milieu = milieu.slice(0, -1); }
+  // ancien nom des frais à plusieurs PDF (avant le 07/12) : « 4,79 EUR (Invoice-1) » : montant lu, détail rendu au morceau d'avant
+  const md = milieu.length ? /^(.+?)(?: (\([^()]*\)))?$/.exec(milieu[milieu.length - 1].trim()) : null;
+  const mt = md ? MONTANT_NOM.exec(md[1]) : null;
+  if (mt && md) {
+    const e = mt[1].replace(/[ .\u00a0]/g, ''); centimes = (e.startsWith('-') ? -1 : 1) * (Math.abs(Number(e)) * 100 + Number(mt[2])); devise = deviseDe(mt[3]); milieu = milieu.slice(0, -1);
+    if (md[2]) milieu = milieu.length ? [...milieu.slice(0, -1), `${milieu[milieu.length - 1]} ${md[2]}`] : [md[2]];
+  }
   return { date: m[1] + (m[2] ? '-' + m[2] : '') + (m[3] ? '-' + m[3] : ''), ...(m[3] ? { jour: Number(m[3]) } : {}), ...(m[3] && milieu.length >= 2 ? { emetteur: milieu[0] } : {}), type: milieu.join(' - '), ...(centimes != null ? { centimes } : {}), ...(devise !== 'EUR' ? { devise } : {}), entite };
 }

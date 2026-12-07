@@ -93,7 +93,8 @@ export function dateRegle(regle, texte) {
     const mois = m.groups.m ? +m.groups.m : m.groups.mois ? MOIS.indexOf(m.groups.mois.toLowerCase().replace(/^fevr?$/, 'fevrier')) + 1 : 1;
     if (mois < 1 || mois > 12) continue;
     // groupe « n » (n° de facture) : deux factures du même jour ne s'écrasent pas ({N} dans le nom)
-    return { an: a, mois, jour: m.groups.j ? +m.groups.j : 1, ...(m.groups.n ? { n: m.groups.n.toUpperCase() } : {}) };
+    // 07/12 (COL19) : jour non lu = « sansJour » : le nom unique s'arrête alors au mois (« AAAA-MM »), jamais un « 01 » inventé
+    return { an: a, mois, jour: m.groups.j ? +m.groups.j : 1, ...(m.groups.j ? {} : { sansJour: true }), ...(m.groups.n ? { n: m.groups.n.toUpperCase() } : {}) };
   }
   return null;
 }
@@ -113,11 +114,21 @@ export function bienDe(texte, apres, liste) {
   return a ? a.bien : null;
 }
 
+// Deux formes de règle acceptées dans regles.json (OneDrive, jamais modifié par le code) — passage au nom unique (07/12, COL19) :
+//   ancienne : { "id": "poulet-havre", "si": [...], "date": [...], "dossier": "…/{AAAA}", "nom": "{AAAA}-{MM} - Poulet - Relevé de gérance - Le Havre" }
+//   nouvelle : la même règle où « nom » est remplacé par « emetteur » (facultatif), « type » et « entite » (facultative : sinon le bien
+//     lu), plus « montant » (motifs à groupe m, facultatif) : { …, "emetteur": "Poulet", "type": "Relevé de gérance", "entite": "Le Havre",
+//     "montant": ["total : (?<m>[\d ]+,\d\d)"] } → « 2025-07-31 - Poulet - Relevé de gérance - 1 234,56 EUR - Le Havre.pdf ».
+//   Pour passer une règle : écrire « type » (et « emetteur », « entite ») à côté de « nom », la vérifier avec --seul=id (essai à blanc),
+//   puis retirer « nom ». Une règle qui a les deux suit « type ». Les copies déjà faites ne sont jamais renommées (journal + empreinte :
+//   un document déjà rangé sous l'ancien nom n'est pas recopié). Une règle sans « type » ni « nom » n'est jamais appliquée (« règle sans nom »).
+export const formeRegle = (regle) => (regle && typeof regle.type === 'string' && regle.type.trim() ? 'type' : regle && typeof regle.nom === 'string' && regle.nom.trim() ? 'nom' : null);
 export function cible(regle, date, bien = '', centimes = null) {
   const v = { '{AAAA}': String(date.an), '{AA}': String(date.an).slice(2), '{MM}': p2(date.mois), '{JJ}': p2(date.jour), '{BIEN}': bien, '{N}': date.n || '' };
   const rempl = (s) => Object.entries(v).reduce((a, [k, x]) => a.split(k).join(x), s);
-  // 06/12 (COL19) : règle au nom unique (« type ») ; entité = celle de la règle, sinon le bien lu
-  const nom = regle.type ? nomRange({ date, emetteur: regle.emetteur, type: rempl(regle.type), centimes, entite: regle.entite || bien }) : rempl(regle.nom);
+  // 06/12 (COL19) : règle au nom unique (« type ») ; entité = celle de la règle, sinon le bien lu ; jour non lu : nom au mois
+  const jour = date.sansJour ? { an: date.an, mois: date.mois } : date;
+  const nom = formeRegle(regle) === 'type' ? nomRange({ date: jour, emetteur: regle.emetteur ? rempl(regle.emetteur) : '', type: rempl(regle.type), centimes, entite: regle.entite ? rempl(regle.entite) : bien }) : rempl(regle.nom);
   return { dossier: path.join(ONEDRIVE, rempl(regle.dossier)), nom: nom + '.pdf' };
 }
 // 06/12 (COL19) : montant lu là où la règle le dit (« montant » : motifs à groupe nommé m, ex. « total ttc : (?<m>[\d ]+,\d\d) ») ; sinon null
@@ -159,7 +170,7 @@ function dejaDans(dossier, h) {
 
 // ---------- Inventaire : TOUS les fichiers (tous formats), PC + OneDrive, sans les ouvrir (pas de téléchargement) ----------
 // Une ligne par fichier : où il est, date, type et entité lus dans le nom (règle « AAAA-MM - Type - Entité »), rangé ou non.
-const ENTITES = ['Le Havre', 'Montévrain', 'Saint-Maurice', 'Arles', 'Courbevoie', 'FCI', 'Chelsy Invest', 'Perso', 'Compta LMNP', 'Othenys', 'Les 3 M', 'Freeriders', 'Trident', 'Boost Invest'];
+const ENTITES = ['Le Havre', 'Montévrain', 'Saint-Maurice', 'Arles', 'Courbevoie', 'FCI', 'Chelsy Invest', 'Perso', 'Compta LMNP', 'Othenys', 'Les 3 M', 'Freeriders', 'Trident', 'Boost Invest', 'LMNP', 'Impôts perso', 'SleepingParis', 'Les3M'];
 // 06/12 (COL19) : lit aussi le nom unique « AAAA-MM-JJ - Émetteur - Type - 12,34 EUR - Entité » (lecteur commun, api/_nom_range.js) :
 // jour, émetteur et montant en plus quand le nom les porte ; le type ne contient jamais le montant.
 export function lireNom(nom) {
@@ -208,7 +219,8 @@ function main() {
       if (r.depuis && date.an < r.depuis) { lignes.push(['trop ancien', r.id, source, '']); continue; } // pas de dossiers créés pour les vieilles années
       const bien = r.bien ? (typeof r.bien === 'string' ? r.bien : bienDe(texte, r.bienApres, r.adresses)) : '';
       if (r.bien && !bien) { stats.inconnus++; lignes.push(['bien inconnu', r.id, source, '']); continue; }
-      const c = cible(r, date, bien, r.type ? montantRegle(r, texte) : null);
+      if (!formeRegle(r)) { lignes.push(['regle sans nom', r.id, source, '']); continue; } // ni « type » ni « nom » : rien n'est copié
+      const c = cible(r, date, bien, formeRegle(r) === 'type' ? montantRegle(r, texte) : null);
       if (dejaDans(c.dossier, h)) { stats.deja++; lignes.push(['deja range', r.id, source, c.dossier]); if (GO) journal[h] = { source, deja: c.dossier, le: new Date().toISOString().slice(0, 10) }; continue; }
       // même nom déjà rangé (un relevé par compte et par période) = déjà là, autre copie du même document
       const nom = c.nom;
