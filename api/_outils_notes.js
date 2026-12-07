@@ -363,6 +363,19 @@ export const OUTILS = [
     }
   },
   {
+    name: 'noter_tva',
+    title: 'Charger une déclaration de TVA déposée (CA3 ou CA12)',
+    description: "07/12 (S7) : charge dans Mon QG une déclaration de TVA déposée de FCI (case de collecte « Déclarations de TVA déposées », espace professionnel impots.gouv, fournie par Franck). Lis d'abord la déclaration avec lire_piece_jointe (elle rend l'empreinte). periode : AAAA-MM (mensuelle), AAAA-T1 à T4 (trimestrielle) ou AAAA (CA12). Montants en euros : TVA brute collectée, TVA déductible, TVA nette à payer ; relu = les trois montants relus une seconde fois dans la déclaration. Elle est ensuite comparée au centime aux écritures de l'année.",
+    inputSchema: { type: 'object', required: ['societe', 'an', 'periode', 'collectee', 'deductible', 'netAPayer', 'relu', 'source', 'empreinte'], properties: { societe: { type: 'string', enum: ['fci', 'chelsy'] }, an: { type: 'number' }, periode: { type: 'string' }, collectee: { type: 'number' }, deductible: { type: 'number' }, netAPayer: { type: 'number' }, relu: { type: 'object', properties: { collectee: { type: 'number' }, deductible: { type: 'number' }, netAPayer: { type: 'number' } } }, source: { type: 'string', description: 'Nom exact de la déclaration lue.' }, empreinte: { type: 'string', description: 'Empreinte SHA-256 rendue par lire_piece_jointe.' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      try {
+        const { porteEcriture } = await import('./_porte.js'); await porteEcriture(); // SEC1 : pas d'écriture compta sans sauvegarde de moins de 26 h
+        return await (await import('./_tva_declarations.js')).importerDeclarationTVA({ ...a, op: a.societe });
+      } catch (e) { return { erreur: e.message }; }
+    }
+  },
+  {
     name: 'dezipper',
     title: 'Ouvrir un zip dans OneDrive',
     description: "Ouvre un fichier .zip rangé dans le OneDrive de Franck : son contenu est mis dans un dossier du même nom, juste à côté (« Revenus 2025/impot_revenu2025.zip » → « Revenus 2025/impot_revenu2025/ »). Le zip reste en place, rien n'est écrasé (nom pris = renommé). Renvoie le chemin de chaque fichier : lis-les ensuite avec lire_piece_jointe (fichier = chemin). Zip reçu par mail : d'abord ranger_piece_jointe, puis dezipper. dossier (facultatif) : autre dossier de destination. Limites : 60 Mo de zip, 150 Mo une fois ouvert, pas de zip protégé par mot de passe.",

@@ -135,15 +135,18 @@
     if (!x) return `<section class="bloc"><h2>Revenus fonciers (2044) ${anC()}</h2><p class="sous">Montants par immeuble pas encore saisis (config/perso.json › d2044).</p></section>`;
     const lignes = (im) => Object.entries(im.lignes).map(([k, v]) => `<tr><td>Ligne ${k}</td><td>${eur(v)}</td></tr>`).join('');
     const ko = x.controles.filter((c) => !c.ok);
-    const cases = ['420', '431', '432', '433', '436', '437', '438', '439', '441', '442', '4BA', '4BB', '4BC', '4BD'].filter((k) => x.cases[k] != null && (x.cases[k] !== 0 || /^4B/.test(k)));
+    // 07/12 (P2) : montant inconnu = « inconnu » en rouge, jamais 0 ni « – » ; les cases 4B… sont toujours montrées
+    const inc = (v) => (v == null ? '<span class="erreur">inconnu</span>' : eur(v));
+    const cases = ['420', '431', '432', '433', '436', '437', '438', '439', '441', '442', '4BA', '4BB', '4BC', '4BD'].filter((k) => /^4B/.test(k) || ['420', '431', '432', '433'].includes(k) || (x.cases[k] != null && x.cases[k] !== 0));
     return `<section class="bloc"><h2>Revenus fonciers (2044) ${anC()}</h2>
       ${x.erreurs.map((e) => `<p class="sous">❌ ${esc(e)}</p>`).join('')}
       ${x.immeubles.map((im) => `<h3>${esc(im.nom)}</h3><table class="calcul"><tbody>${lignes(im)}
-        <tr class="tot"><td>215 Total des recettes</td><td>${eur(im[215])}</td></tr><tr class="tot"><td>240 Total des frais</td><td>${eur(im[240])}</td></tr>
-        <tr class="tot"><td>263 Bénéfice ou déficit</td><td>${eur(im[263])}</td></tr></tbody></table>`).join('')}
-      <h3>Résultat et cases de la 2042</h3><table class="calcul"><tbody>${cases.map((k) => `<tr><td>${/^4B/.test(k) ? 'Case' : 'Ligne'} ${k}</td><td>${eur(x.cases[k])}</td></tr>`).join('')}</tbody></table>
+        <tr class="tot"><td>215 Total des recettes</td><td>${inc(im[215])}</td></tr><tr class="tot"><td>240 Total des frais</td><td>${inc(im[240])}</td></tr>
+        <tr class="tot"><td>263 Bénéfice ou déficit</td><td>${inc(im[263])}</td></tr></tbody></table>`).join('')}
+      <h3>Résultat et cases de la 2042</h3><table class="calcul"><tbody>${cases.map((k) => `<tr><td>${/^4B/.test(k) ? 'Case' : 'Ligne'} ${k}</td><td>${inc(x.cases[k])}</td></tr>`).join('')}</tbody></table>
       ${x.points.map((p) => `<p class="sous">• ${esc(p.titre)} : ${esc(p.detail)}</p>`).join('')}
-      <p class="sous">${ko.length ? `❌ ${ko.map((c) => esc(c.nom)).join(' ; ')}` : '✅ Chaque case retombe sur la déclaration déposée.'} Source : ${esc(x.source || '')}.</p></section>`;
+      ${(x.aCollecter || []).map((c) => `<p class="sous">📥 À collecter : ${c.immeuble ? `${esc(c.immeuble)}, ` : ''}ligne ${esc(c.ligne)} (${esc(c.quoi || '')}) : ${esc(c.ou || '')}.</p>`).join('')}
+      <p class="sous">${ko.length ? `❌ ${ko.map((c) => esc(c.nom)).join(' ; ')}` : x.comparee ? '✅ Chaque case retombe sur la déclaration déposée.' : 'Calcul cohérent ; pas encore de déclaration déposée à comparer (pas vert).'} Source : ${esc(x.source || '')}.</p></section>`;
   }
 
   // 05/12 (faille A08) : chaque case de l'an dernier absente cette année est signalée, sauf cause écrite
@@ -248,7 +251,8 @@
       <tr><td>8UU Compte à l’étranger</td><td>${val(t.case8UU)}</td></tr>
       ${t.comptes.map((c) => `<tr><td>3916 : ${esc(c.nom)} (${esc(c.type)}${c.ouvert ? `, ouvert en ${c.ouvert}` : ''})</td><td>à déclarer</td></tr>`).join('')}</tbody></table>
       ${[...r.points, ...t.points].map((p) => `<p class="sous">• ${esc(p.titre)} : ${esc(p.detail)}</p>`).join('')}
-      ${r.controles.length || t.controles.length ? `<p class="sous">${ko.length ? `❌ ${ko.map((c) => esc(c.nom)).join(' ; ')}` : '✅ Chaque case retombe sur la déclaration déposée.'}</p>` : ''}</section>`;
+      ${(r.aCollecter || []).map((c) => `<p class="sous">📥 À collecter : ${esc(c.quoi)} : ${esc(c.ou)}.</p>`).join('')}
+      ${r.controles.length || t.controles.length ? `<p class="sous">${ko.length ? `❌ ${ko.map((c) => esc(c.nom)).join(' ; ')}` : r.source ? '✅ Chaque case retombe sur la déclaration déposée.' : 'Pas encore de déclaration déposée à comparer (pas vert).'}</p>` : ''}</section>`;
   }
 
   function vueManque() {

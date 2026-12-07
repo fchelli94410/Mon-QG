@@ -73,6 +73,8 @@ export function verifierDocs(docs, ou, boites = null) {
     if (!FREQS.has(d.freq)) erreurs.push(`${ici} : fréquence « ${d.freq} » inconnue`);
     if (!(d.mots instanceof RegExp)) erreurs.push(`${ici} : mots doit être une expression`);
     if (d.boite !== undefined && boites && !boites.has(d.boite)) erreurs.push(`${ici} : boîte « ${d.boite} » absente de config/boites.json`); // COL15
+    // 07/12 : aPartirDe = { « AAAA » (premier exercice ou première année concernés) : champs remplacés } (docDeLAnnee de api/_lmnp.js)
+    if (d.aPartirDe !== undefined && (typeof d.aPartirDe !== 'object' || !Object.entries(d.aPartirDe).every(([k, v]) => /^\d{4}$/.test(k) && v && typeof v === 'object'))) erreurs.push(`${ici} : aPartirDe illisible (clés AAAA, valeurs objets)`);
     if (d.freq === 'mois' && !(Array.isArray(d.mois) && d.mois.length && d.mois.every((m) => Number.isInteger(m) && m >= 1 && m <= 12))) erreurs.push(`${ici} : liste des mois invalide`);
   }
   return erreurs;

@@ -1,0 +1,221 @@
+// Audit des données d'entrée du 07/12/2026 (exigences L14, P4, S7, S5, S6, P2 de docs/MATRICE-EXIGENCES.md).
+// Pour chaque donnée : d'où elle vient, qui la fournit, ce qui se passe si elle manque (jamais 0 ni vert : « inconnu » ou
+// « contrôle impossible », plus une case de collecte), et Fideliance seulement en dernier recours (aucune autre source).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { docDeLAnnee, cases, BIENS } from '../api/_lmnp.js';
+import { docDeLAnnee as docDeLAnneeAgenda } from '../api/_agenda_collecte.js';
+import { SOCIETES, casesGestion, marquerConnuEtDemande, malAdresse } from '../api/_gestion.js';
+import { destinataire } from '../api/_papiers_demandes.js';
+import { LMNP, FCI, CHELSY, PERSO, verifierDocs } from '../api/_config.js';
+import { comparerGrandLivreFEC, collecteGrandLivreFEC, soldesGrandLivre } from '../api/_lmnp_recoupements.js';
+import { calculer2044, declarations2044 } from '../api/_foncier.js';
+import { caseDRI, etatDri3916 } from '../api/_dri3916.js';
+import { rapprocherTVA, sourceFEC } from '../api/_tva_declarations.js';
+
+const AUJ = '2026-12-07';
+const doc = (s, g, d) => SOCIETES[s].groupes.find((x) => x.id === g).docs.find((x) => x.id === d);
+const docLmnp = (b, d) => BIENS.find((x) => x.id === b).docs.find((x) => x.id === d);
+/** une clé « société|groupe|document » pointe vers une vraie case de collecte */
+const caseExiste = (cle) => { const [s, g, d] = cle.split('|'); return s === 'lmnp' ? !!docLmnp(g, d) : !!(SOCIETES[s] && doc(s, g, d)); };
+const COMPTABLE = { ...LMNP, contacts: { comptable: { nom: 'Fideliance', mail: 'compta@fideliance.fr', societes: ['FCI', 'Chelsy Invest'] } }, franck: { mail: 'f@x.fr' } };
+
+// ---------- règle commune : aPartirDe (changement durable à partir d'une année de suivi) ----------
+test('aPartirDe : la plus grande année ≤ an l’emporte, parAn passe par-dessus ; même règle dans l’agenda ; idempotent', () => {
+  const d = { id: 'x', ou: 'A', collecte: 'mail', aPartirDe: { 2027: { ou: 'B' }, 2029: { ou: 'C', collecte: 'toi' } }, parAn: { 2028: { ou: 'P' } } };
+  for (const f of [docDeLAnnee, docDeLAnneeAgenda]) {
+    assert.deepEqual([2026, 2027, 2028, 2029, 2035].map((a) => f(d, a).ou), ['A', 'B', 'P', 'C', 'C']);
+    assert.equal(f(d, 2026), d, 'rien ne s’applique : même objet');
+    assert.deepEqual(f(f(d, 2029), 2029), f(d, 2029));
+  }
+  assert.ok(verifierDocs([{ id: 'x', nom: 'X', freq: 'an', mots: /x/, aPartirDe: { 27: {} } }], 't').some((e) => /aPartirDe/.test(e)));
+  assert.deepEqual(verifierDocs([{ id: 'x', nom: 'X', freq: 'an', mots: /x/, aPartirDe: { 2027: { ou: 'B' } } }], 't'), []);
+});
+
+// ---------- L14 : grand livre ↔ FEC ----------
+test('L14 : pièce absente = « inconnu », bloquant, avec où la trouver (cabinet ≤ 2025 : ses mails d’abord ; ensuite Mon QG)', () => {
+  assert.equal(LMNP.cabinet.dernierExercice, 2025, 'décision D01 : plus de comptable dès 2026');
+  const fec = { comptes: { 606100: { lib: 'Achats', debit: 10000, credit: 0 } } };
+  const [r] = comparerGrandLivreFEC(null, fec, {}, { an: 2025 });
+  assert.deepEqual([r.etat, r.ok, r.bloquant], ['inconnu', false, true]);
+  assert.equal(r.collecte[0].source, 'cabinet');
+  assert.equal(r.collecte[0].case, 'lmnp|fiscal|grandlivre');
+  assert.ok(caseExiste(r.collecte[0].case));
+  assert.match(r.collecte[0].ou, /mails reçus de Fideliance.*OneDrive/);
+  assert.match(r.collecte[0].demander, /seulement si introuvable/);
+  assert.match(r.nom, /mails reçus de Fideliance/);
+  // exercice 2026 et suivants (D01) : pas de grand livre du cabinet : sans objet, jamais vert ni bloquant à vie, rien à demander
+  const [r26] = comparerGrandLivreFEC(null, fec, {}, { an: 2026 });
+  assert.deepEqual([r26.code, r26.etat, r26.ok, r26.bloquant, r26.collecte[0].source, r26.collecte[0].demander], ['grand_livre_sans_objet', 'sans_objet', false, false, 'Mon QG', false]);
+  assert.doesNotMatch(r26.collecte[0].ou, /Fideliance/);
+  const [av] = comparerGrandLivreFEC(null, null, {}, { an: 2027 });
+  assert.match(av.nom, /FEC produit par l'outil.*pas encore produit/);
+  // un grand livre lu en 2026 (cas imprévu) reste comparé ; FEC absent = inconnu, FEC à produire par Mon QG
+  const [g26] = comparerGrandLivreFEC(soldesGrandLivre('Compte 606100 Achats\nTotal compte 606100 100,00 0,00'), null, {}, { an: 2026 });
+  assert.deepEqual([g26.etat, g26.ok, g26.collecte[0].source], ['inconnu', false, 'Mon QG']);
+  assert.equal(comparerGrandLivreFEC(null, null, {}, { an: 2025 })[0].code, 'gl_fec_a_venir');
+  // année ou règle inconnue : source « inconnue », jamais une demande à Fideliance
+  assert.deepEqual(collecteGrandLivreFEC(['grandLivre'], undefined).map((x) => [x.source, x.demander]), [['inconnue', false]]);
+  assert.deepEqual(collecteGrandLivreFEC(['fec'], 2025, {}).map((x) => [x.source, x.demander]), [['inconnue', false]]);
+});
+
+test('L14 : case de collecte « grand livre et FEC du cabinet » pour l’exercice 2025, plus aucune à partir de l’exercice 2026', () => {
+  const d = docLmnp('fiscal', 'grandlivre');
+  const d25 = docDeLAnnee(d, 2025);
+  assert.equal(d25.collecte, 'mail');
+  assert.ok(!d25.absent);
+  assert.equal(cases(d, [], 2025, AUJ).length, 1);
+  assert.equal(docDeLAnnee(d, 2026).absent, true);
+  assert.deepEqual(cases(d, [], 2026, AUJ), []);
+  assert.deepEqual(cases(d, [], 2027, AUJ), []);
+  assert.ok(d.mots.test('2026-11-25 - Grand livre 2025 - LMNP.pdf') && d.mots.test('FEC20251231.txt'));
+});
+
+// ---------- P2 : 2044, jamais un faux 0 ----------
+test('P2 : ligne 211 absente = totaux et cases de la 2042 inconnus (null), contrôles impossibles, case de collecte', () => {
+  const x = calculer2044({ immeubles: [{ nom: 'F2', lignes: { 222: 20, 224: 1000, 250: 500 } }], deficitsAnterieurs: [], declare: { '4BA': 0 } });
+  assert.deepEqual([x.immeubles[0][215], x.immeubles[0][261], x.immeubles[0][263]], [null, null, null]);
+  assert.equal(x.immeubles[0][240], 1020, 'les frais connus restent connus');
+  assert.deepEqual(['420', '431', '4BA', '4BB', '4BC'].map((k) => x.cases[k]), [null, null, null, null, null]);
+  assert.ok(x.controles.length && x.controles.every((c) => c.ok === false), 'aucun contrôle vert sur un montant inconnu');
+  assert.ok(x.controles.some((c) => /case 4BA : contrôle impossible/.test(c.nom)));
+  const c = x.aCollecter.find((a) => a.ligne === '211');
+  assert.equal(c.case, 'perso|justificatifs|recapbaltard');
+  assert.ok(caseExiste(c.case));
+  assert.ok(x.aCollecter.every((a) => !/fideliance/i.test(`${a.ou} ${a.case}`)), 'jamais Fideliance : loyers et intérêts ont leurs sources');
+  assert.ok(caseExiste(calculer2044({ immeubles: [{ nom: 'P', lignes: { 211: 100 } }], deficitsAnterieurs: [] }).aCollecter.find((a) => a.ligne === '250').case));
+});
+
+test('P2 : ligne illisible = inconnu ; déficits d’avant non renseignés = 451 et 4BD inconnus (pas 0) ; 2025 inchangée', () => {
+  const ill = calculer2044({ immeubles: [{ nom: 'F2', lignes: { 211: 1000, 224: 'x', 250: 0 } }], deficitsAnterieurs: [] });
+  assert.deepEqual([ill.immeubles[0][240], ill.cases[420], ill.cases['4BA']], [null, null, null]);
+  const sans = calculer2044({ immeubles: [{ nom: 'F2', lignes: { 211: 1000, 222: 20, 250: 0 } }] });
+  assert.deepEqual([sans.cases[451], sans.cases['4BD']], [null, null]);
+  assert.equal(sans.cases['4BA'], 980);
+  assert.ok(sans.aCollecter.some((a) => a.ligne === '451' && caseExiste(a.case)));
+  assert.equal(sans.comparee, false, 'pas de déclaration déposée : rien n’est dit « retombe sur la déclaration »');
+  const d25 = declarations2044(PERSO).find((d) => d.annee === 2025);
+  assert.deepEqual([d25.cases['4BA'], d25.cases['4BD'], d25.comparee, d25.aCollecter.length], [15, 0, true, 0]);
+  // écran : « inconnu », jamais « – » ni 0 ; le vert seulement contre une déclaration déposée
+  const ecran = fs.readFileSync(new URL('../public/perso.js', import.meta.url), 'utf8');
+  assert.match(ecran, /const inc = \(v\) => \(v == null \? '<span class="erreur">inconnu<\/span>'/);
+  assert.match(ecran, /x\.comparee \? '✅ Chaque case retombe sur la déclaration déposée\.'/);
+});
+
+// ---------- P4 : DRI ----------
+test('P4 : DRI pas remplie : DSAE inconnue (pas décochée), DSEC et DSAA à collecter aux bonnes sources, jamais Fideliance', () => {
+  const r = caseDRI(undefined, { distributions: null });
+  assert.deepEqual(r.cases, { DSAE: null, DSEC: null, DSAA: null });
+  assert.deepEqual(r.aCollecter.filter((a) => a.case).map((a) => a.case), ['perso|justificatifs|gerant', 'fci|social|attestation']);
+  assert.ok(r.aCollecter.filter((a) => a.case).every((a) => caseExiste(a.case)));
+  assert.ok(r.aCollecter.every((a) => !/fideliance|fiche de paie/i.test(a.ou)));
+  const y26 = etatDri3916(PERSO).find((y) => y.annee === 2026);
+  assert.equal(y26.dri.cases.DSAE, null);
+  assert.deepEqual(etatDri3916(PERSO).find((y) => y.annee === 2025).dri.aCollecter, [], '2025 déposée : rien à collecter');
+});
+
+test('P4 : revenu de gérant (1GB, 6DE) : déclaration déposée pour 2025, comptes FCI de Mon QG et Urssaf dès 2026 ; aucun brouillon à Fideliance', () => {
+  const g = doc('perso', 'justificatifs', 'gerant');
+  const d25 = docDeLAnnee(g, 2025), d26 = docDeLAnnee(g, 2026);
+  assert.equal(d25.collecte, 'toi');
+  assert.match(d25.ou, /déclaration de revenus déposée/);
+  assert.equal(d26.collecte, 'outil');
+  assert.match(d26.ou, /Mon QG.*644.*646.*urssaf\.fr/);
+  assert.equal(malAdresse(d26, { a: 'Vanessa <v.soubrier@crowe-fideliance.fr>' }, /fideliance/), null);
+  for (const d of [d25, d26]) {
+    assert.doesNotMatch(d.ou, /sinon Fideliance/);
+    assert.equal(destinataire(d, { etat: 'manque' }, COMPTABLE, 'Compta perso'), null);
+  }
+});
+
+// ---------- S7 : TVA de FCI ----------
+test('S7 : aucune déclaration = inconnu (pas vert) + case de collecte impots.gouv ; périodicité inconnue = à recopier depuis impots.gouv', () => {
+  const r = rapprocherTVA(FCI, null, [], { an: 2026, op: 'fci', nom: 'FCI' });
+  assert.deepEqual([r.etat, r.ok], ['inconnu', null]);
+  const decl = r.aCollecter.find((a) => a.case === 'fci|comptes|tva');
+  assert.ok(decl && caseExiste(decl.case));
+  assert.match(decl.ou, /impots\.gouv/);
+  if (FCI.tva.periodicite == null) assert.ok(r.aCollecter.some((a) => /périodicité/.test(a.quoi) && /impots\.gouv/.test(a.ou)));
+  const t = doc('fci', 'comptes', 'tva');
+  assert.equal(t.collecte, 'toi');
+  assert.doesNotMatch(t.ou, /Fideliance/);
+  assert.ok(t.mots.test('2026-05-20 - Déclaration de TVA CA3 avril 2026 - FCI.pdf'));
+});
+
+test('S7 : lignes du FEC absentes : exercice 2026 = écritures de Mon QG (rien à demander) ; 2025 = FEC du cabinet, Fideliance seulement si introuvable', () => {
+  const decl = [{ periode: '2026-01', collectee: 10, deductible: 5, netAPayer: 5 }];
+  const r = rapprocherTVA(FCI, null, decl, { an: 2026 });
+  assert.deepEqual([r.etat, r.ok, r.aCollecter[0].source, r.aCollecter[0].demander], ['inconnu', null, 'Mon QG', false]);
+  const s25 = sourceFEC(FCI, 2025, 'fci');
+  assert.deepEqual([s25.source, s25.case], ['cabinet', 'fci|comptes|fec']);
+  assert.match(s25.ou, /mails reçus de Fideliance/);
+  assert.match(s25.demander, /seulement si introuvable/);
+  assert.equal(sourceFEC({}, 2026).source, 'inconnue');
+});
+
+// ---------- S5 : comptes annuels et décision ----------
+test('S5 : bilan, approbation, affectation : exercice 2025 = mails et impots.gouv / greffe (pas de brouillon à Fideliance) ; exercice 2026 = Mon QG', () => {
+  const liste = [['fci', 'bilan', 'FCI'], ['fci', 'appro', 'FCI'], ['chelsy', 'bilan', 'Chelsy Invest'], ['chelsy', 'appro', 'Chelsy Invest'], ['chelsy', 'affectation', 'Chelsy Invest']];
+  for (const [s, id, nom] of liste) {
+    const d = doc(s, 'comptes', id), d25 = docDeLAnnee(d, 2025), d26 = docDeLAnnee(d, 2026);
+    assert.notEqual(d25.collecte, 'comptable', `${s} ${id} 2025`);
+    assert.match(d25.ou, /seulement si introuvable/, `${s} ${id} 2025 : Fideliance en dernier recours`);
+    assert.equal(d26.collecte, 'outil', `${s} ${id} 2026 : produit par Mon QG`);
+    const c = marquerConnuEtDemande(d26, { etat: 'manque', periode: '2026' }, 2026, [], null, {}, /fideliance/);
+    assert.deepEqual([c.aDemander, c.demande, c.malAdresse, c.aProduire], [undefined, undefined, undefined, d26.ou], `${s} ${id} 2026 : à produire, jamais à demander`);
+    assert.match(d26.ou, /Mon QG/, `${s} ${id} 2026`);
+    assert.doesNotMatch(d26.ou, /Fideliance/, `${s} ${id} 2026`);
+    assert.equal(docDeLAnnee(d, 2030).ou, d26.ou, 'durable : les exercices suivants aussi');
+    for (const x of [d25, d26]) assert.equal(destinataire(x, { etat: 'manque' }, COMPTABLE, nom), null, `${s} ${id} : aucun brouillon à Fideliance`);
+    // la case de l'exercice 2026 (papier de clôture rangé l'année suivante) suit bien la règle de 2026
+    assert.ok(casesGestion(d, [], 2026, AUJ).length >= 1, `${s} ${id} : une case pour l’exercice 2026`);
+  }
+});
+
+// ---------- S6 : dépôt au greffe ----------
+test('S6 : Chelsy (société civile) : aucune case « dépôt au greffe », comme la règle greffe ; FCI : infogreffe, puis dépôt par toi', () => {
+  assert.equal(CHELSY.greffe.depotObligatoire, false);
+  const ch = doc('chelsy', 'comptes', 'greffe');
+  for (const an of [2025, 2026, 2027]) { assert.equal(docDeLAnnee(ch, an).absent, true); assert.deepEqual(cases(ch, [], an, AUJ), []); }
+  assert.equal(FCI.greffe.depotObligatoire, true);
+  const f = doc('fci', 'comptes', 'greffe'), f25 = docDeLAnnee(f, 2025), f26 = docDeLAnnee(f, 2026);
+  assert.equal(f25.collecte, 'toi');
+  assert.match(f25.ou, /infogreffe\.fr/);
+  assert.match(f26.ou, /guichet unique.*Mon QG/);
+  for (const x of [f25, f26]) { assert.doesNotMatch(x.ou, /Fideliance/); assert.equal(destinataire(x, { etat: 'manque' }, COMPTABLE, 'FCI'), null); }
+  assert.ok(cases(f, [], 2026, AUJ).length >= 1, 'FCI garde sa case');
+});
+
+test('S7 : import d’une déclaration de TVA déposée (outil noter_tva) : double lecture, source et empreinte, rien de deviné', async () => {
+  const { importerDeclarationTVA, declarationsTVA } = await import('../api/_tva_declarations.js');
+  const { OUTILS } = await import('../api/_outils_notes.js');
+  assert.ok(OUTILS.some((o) => o.name === 'noter_tva'));
+  assert.match(doc('fci', 'comptes', 'tva').ou, /noter_tva/);
+  const sha = 'a'.repeat(64), m = new Map([[`piece_lue:${sha}`, { noms: ['2026-02 CA3 FCI.pdf'] }]]);
+  const lire = async (k) => m.get(k) ?? {}, ecrire = async (k, v) => { m.set(k, v); return v; };
+  const base = { op: 'fci', an: 2026, periode: '2026-01', collectee: 120.5, deductible: 20, netAPayer: 100.5, relu: { collectee: 120.5, deductible: 20, netAPayer: 100.5 }, source: '2026-02 CA3 FCI.pdf', empreinte: sha };
+  assert.match((await importerDeclarationTVA({ ...base, relu: undefined }, { lire, ecrire })).erreur, /seconde lecture/);
+  assert.match((await importerDeclarationTVA({ ...base, relu: { ...base.relu, deductible: 21 } }, { lire, ecrire })).erreur, /lectures diffèrent/);
+  assert.match((await importerDeclarationTVA({ ...base, collectee: undefined }, { lire, ecrire })).erreur, /jamais 0/);
+  assert.match((await importerDeclarationTVA({ ...base, empreinte: 'b'.repeat(64) }, { lire, ecrire })).erreur, /empreinte refusée/);
+  assert.match((await importerDeclarationTVA({ ...base, periode: '2025-12' }, { lire, ecrire })).erreur, /hors de l'année/);
+  const ok = await importerDeclarationTVA(base, { lire, ecrire, maintenant: '2026-12-07T10:00:00Z' });
+  assert.deepEqual([ok.ok, ok.cle, ok.nombre], [true, 'tva-declarations:fci:2026', 1]);
+  const encore = await importerDeclarationTVA({ ...base, collectee: 121.5, relu: { ...base.relu, collectee: 121.5 } }, { lire, ecrire });
+  assert.equal(encore.remplacee, true);
+  const { liste } = await declarationsTVA('fci', 2026, lire);
+  assert.deepEqual([liste.length, liste[0].collectee, liste[0].remplace.collectee], [1, 121.5, 120.5]);
+  assert.notEqual(rapprocherTVA(FCI, null, liste, { an: 2026 }).points[0].titre, 'TVA 2026 : aucune déclaration chargée');
+});
+
+test('S5 : état réel de l’exercice 2026 de FCI : bilan, FEC et décision « à produire » par Mon QG, aucun « à demander »', async () => {
+  const { etatDepuisFichiers } = await import('../api/_gestion.js');
+  const e = etatDepuisFichiers(SOCIETES.fci, new Map(), 2026, '2027-07-15', {}, [], [], {});
+  const cs = (id) => e.groupes.find((g) => g.id === 'comptes').docs.find((d) => d.id === id);
+  for (const id of ['bilan', 'fec', 'appro']) {
+    assert.equal(cs(id).collecte, 'outil', id);
+    assert.ok(cs(id).cases.length, id);
+    for (const c of cs(id).cases) { assert.ok(!c.aDemander && !c.demande, id); if (c.etat === 'manque') assert.ok(c.aProduire, id); }
+  }
+});

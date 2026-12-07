@@ -23,7 +23,7 @@ import { refuserStatutSaisi, statutDeControle, alerteControleImpossible } from '
 import { contientSecret, secretDeSaisie, masquerTelephones } from './_secret.js';
 export { contientSecret };
 import { identifiantHorsFormat, normaliser, comparerChamp } from './_formats.js';
-import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
+import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee, docDeLAnnee } from './_agenda_collecte.js';
 import { verifierPc, CLE_DERNIER_PC } from './_cle_pc.js'; // V8 : robot du PC, action « passage » seulement (signature Ed25519)
 import { accesRobot } from './_fiche_passage.js'; // V7 : même règle d'accès du robot à la saisie et dans la fiche de passage
 
@@ -279,7 +279,7 @@ export function tableauSites(liste, descriptions, auj) {
 const FREQ = { mois: 'mensuel', trimestre: 'trimestriel', an: 'annuel', 'an+1': 'annuel (année suivante)', 'an-1': 'annuel (année précédente)', unique: 'une fois', cumul: 'cumul' };
 /** Nombre attendu sur l'année `an` d'après la fréquence (parAn compris). unique et cumul : 0 (pas un papier de l'année). */
 export function attendusAn(doc, an) {
-  const d = doc.parAn && doc.parAn[an] ? { ...doc, ...doc.parAn[an] } : doc;
+  const d = docDeLAnnee(doc, an); // aPartirDe puis parAn (07/12)
   if (d.absent) return 0;
   if (d.freq === 'mois') return (Array.isArray(d.mois) ? d.mois : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).length;
   if (d.freq === 'trimestre') return 4;
@@ -292,11 +292,13 @@ export const besoinSite = (collecte) => collecte === 'toi' || collecte === 'mail
 export function casesDeCollecte(an, config = CONFIG()) {
   const l = [];
   for (const [sid, soc] of Object.entries(config.gestion.societes)) {
-    for (const gr of /** @type {any} */ (soc).groupes) for (const d of gr.docs) {
+    for (const gr of /** @type {any} */ (soc).groupes) for (const d0 of gr.docs) {
+      const d = docDeLAnnee(d0, an); // 07/12 : « où » et méthode de l'année (aPartirDe : Fideliance jusqu'en 2026, Mon QG ensuite)
       l.push({ cle: `${sid}|${gr.id}|${d.id}`, module: MODULES_FIXES.includes(sid) ? sid : 'autre', moduleNom: `${/** @type {any} */ (soc).nom} › ${gr.nom}`, nom: d.nom, freq: d.freq, frequence: FREQ[d.freq] || d.freq, collecte: d.collecte || '', ou: d.ou || '', attendus: attendusAn(d, an), activite: !!d.activite });
     }
   }
-  for (const b of config.lmnp.biens) for (const d of b.docs) {
+  for (const b of config.lmnp.biens) for (const d0 of b.docs) {
+    const d = docDeLAnnee(d0, an);
     l.push({ cle: `lmnp|${b.id}|${d.id}`, module: `lmnp:${b.id}`, moduleNom: `LMNP › ${b.nom}`, nom: d.nom, freq: d.freq, frequence: FREQ[d.freq] || d.freq, collecte: d.collecte || '', ou: d.ou || '', attendus: attendusAn(d, an), activite: !!d.activite });
   }
   return l.filter((c) => besoinSite(c.collecte));

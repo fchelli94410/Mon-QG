@@ -852,8 +852,14 @@
         "re": "bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels",
         "f": "i"
        },
-       "collecte": "comptable",
-       "ou": "Fideliance (liasse due mi-mai)"
+       "collecte": "mail",
+       "ou": "mail de Fideliance (plaquette et liasse 2025 envoyées le 27/04/2026) ou impots.gouv (espace professionnel, liasse déposée) ; leur demander seulement si introuvable (dernier comptable : exercice 2025, décision D01)",
+       "aPartirDe": {
+        "2026": {
+         "collecte": "outil",
+         "ou": "Mon QG : bilan et liasse produits par l’outil à partir des écritures dès l’exercice 2026 (D01, S5), relus par l’expert (D07)"
+        }
+       }
       },
       {
        "id": "fec",
@@ -865,7 +871,13 @@
         "f": "i"
        },
        "collecte": "comptable",
-       "ou": "Fideliance (le grand livre vaut le FEC)"
+       "ou": "Fideliance (le grand livre vaut le FEC), exercices jusqu’à 2025 : chercher d’abord ses mails reçus",
+       "aPartirDe": {
+        "2026": {
+         "collecte": "outil",
+         "ou": "Mon QG : FEC produit par l’outil dès l’exercice 2026 (D01, exigence S1)"
+        }
+       }
       },
       {
        "id": "appro",
@@ -885,8 +897,14 @@
         "re": "approbation|approuv|comptes (?:annuels|de l.exercice|clos|20\\d\\d)|affectation (du )?r[ée]sultat|\\bAGOA?\\b|\\bAG annuelle|assembl[ée]e g[ée]n[ée]rale (?:ordinaire|annuelle)|d[ée]cisions?.{0,30}exercice 20\\d\\d",
         "f": "i"
        },
-       "collecte": "comptable",
-       "ou": "Fideliance (avant le 30 juin)"
+       "collecte": "mail",
+       "ou": "mail de Fideliance (décision à signer, comptes 2025) ou infogreffe.fr (déposée avec les comptes, espace dirigeant gratuit avec monidenum) ; leur demander seulement si introuvable",
+       "aPartirDe": {
+        "2026": {
+         "collecte": "outil",
+         "ou": "Mon QG : projet de décision produit par l’outil (écran Déclaration de FCI, S5), signé par toi avant le 30 juin"
+        }
+       }
       },
       {
        "id": "greffe",
@@ -906,8 +924,25 @@
         "re": "d[ée]p[ôo]t (?:des )?comptes|comptes (?:annuels|20\\d\\d)|GRF.?CERT|certificat de d[ée]p[ôo]t",
         "f": "i"
        },
-       "collecte": "comptable",
-       "ou": "Fideliance (dans le mois après l’approbation)"
+       "collecte": "toi",
+       "ou": "infogreffe.fr (certificat de dépôt et comptes déposés, espace dirigeant gratuit avec monidenum)",
+       "aPartirDe": {
+        "2026": {
+         "ou": "dépôt par toi sur le guichet unique (formalites.entreprises.gouv.fr) avec le dossier préparé par Mon QG (S6), puis certificat de dépôt sur infogreffe.fr"
+        }
+       }
+      },
+      {
+       "id": "tva",
+       "nom": "Déclarations de TVA déposées (CA3/CA12), montants à charger dans Mon QG (S7)",
+       "freq": "an",
+       "apres": 2,
+       "mots": {
+        "re": "d[ée]clarations? de tva|\\bca ?3\\b|\\bca ?12\\b|\\b3310\\b|\\b3517\\b|tva.{0,20}d[ée]clar[ée]e",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "impots.gouv (espace professionnel, déclarations de TVA déposées), fournies par Franck (H3) ; chaque déclaration lue puis chargée avec l’outil noter_tva (tva-declarations:fci:<an>), comparée au FEC"
       },
       {
        "id": "is",
@@ -1283,8 +1318,14 @@
         "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:bilan|liasse|plaquette|\\b20(65|33)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels)",
         "f": "i"
        },
-       "collecte": "comptable",
-       "ou": "Fideliance (liasse due mi-mai)"
+       "collecte": "mail",
+       "ou": "mail de Fideliance (plaquette et liasse 2025 envoyées le 27/04/2026) ou impots.gouv (espace professionnel, liasse déposée) ; leur demander seulement si introuvable (dernier comptable : exercice 2025, décision D01)",
+       "aPartirDe": {
+        "2026": {
+         "collecte": "outil",
+         "ou": "Mon QG : bilan et liasse produits par l’outil à partir des écritures dès l’exercice 2026 (D01, S5), relus par l’expert (D07)"
+        }
+       }
       },
       {
        "id": "fec",
@@ -1296,7 +1337,13 @@
         "f": "i"
        },
        "collecte": "comptable",
-       "ou": "Fideliance (le grand livre vaut le FEC)"
+       "ou": "Fideliance (le grand livre vaut le FEC), exercices jusqu’à 2025 : chercher d’abord ses mails reçus",
+       "aPartirDe": {
+        "2026": {
+         "collecte": "outil",
+         "ou": "Mon QG : FEC produit par l’outil dès l’exercice 2026 (D01, exigence S1)"
+        }
+       }
       },
       {
        "id": "appro",
@@ -1316,8 +1363,14 @@
         "re": "approbation|approuv|comptes (?:annuels|de l.exercice|clos|20\\d\\d)|affectation (du )?r[ée]sultat|\\bAGOA?\\b|\\bAG annuelle|assembl[ée]e g[ée]n[ée]rale (?:ordinaire|annuelle)|d[ée]cisions?.{0,30}exercice 20\\d\\d",
         "f": "i"
        },
-       "collecte": "comptable",
-       "ou": "Fideliance (avant le 30 juin)"
+       "collecte": "mail",
+       "ou": "mail de Fideliance (procès-verbal à signer, comptes 2025) ou ton registre des décisions (société civile : rien au greffe) ; leur demander seulement si introuvable",
+       "aPartirDe": {
+        "2026": {
+         "collecte": "outil",
+         "ou": "Mon QG : projet de décision des associés produit par l’outil (écran Déclaration de Chelsy Invest, S5), signé avant le 30 juin"
+        }
+       }
       },
       {
        "id": "affectation",
@@ -1333,8 +1386,14 @@
        "dossiers": [
         "02 - Activités Professionnelles/22.Chelsy Invest/221 - Juridique"
        ],
-       "collecte": "comptable",
-       "ou": "Fideliance"
+       "collecte": "mail",
+       "ou": "mail de Fideliance (avec le procès-verbal des comptes 2025) ou ton registre des décisions ; leur demander seulement si introuvable",
+       "aPartirDe": {
+        "2026": {
+         "collecte": "outil",
+         "ou": "Mon QG : ta décision d’affectation notée dans l’outil (écran Déclaration de Chelsy Invest, S5), reprise dans le procès-verbal"
+        }
+       }
       },
       {
        "id": "greffe",
@@ -1354,8 +1413,10 @@
         "re": "d[ée]p[ôo]t (?:des )?comptes|comptes (?:annuels|20\\d\\d)|GRF.?CERT|certificat de d[ée]p[ôo]t",
         "f": "i"
        },
-       "collecte": "comptable",
-       "ou": "Fideliance (dans le mois après l’approbation)"
+       "absent": true,
+       "absentRaison": "07/12/2026 (S6) : société civile, aucun dépôt des comptes au greffe (config/chelsy.json › greffe › depotObligatoire = false) : aucune case, rien à demander",
+       "collecte": "toi",
+       "ou": "sans objet (société civile)"
       },
       {
        "id": "is",
@@ -1746,13 +1807,19 @@
         "re": "2042.?c.?pro|d[ée]claration.{0,3}(des )?revenus|revenus? (de|du) g[ée]rant|r[ée]mun[ée]ration.{0,20}g[ée]rant",
         "f": "i"
        },
-       "collecte": "comptable",
+       "collecte": "toi",
        "horsMails": false,
        "connu": [
         "1GB",
         "CSG d[ée]ductible|\\b6DE\\b"
        ],
-       "ou": "ta déclaration de revenus (case 1GB et CSG déductible), sinon Fideliance"
+       "ou": "ta déclaration de revenus déposée (impots.gouv, Mes documents : cases 1GB et 6DE)",
+       "aPartirDe": {
+        "2026": {
+         "collecte": "outil",
+         "ou": "Mon QG : calculé sur le FEC de FCI de l’année (comptes 644 rémunération et 646 cotisations du gérant), contrôlé avec l’attestation annuelle des cotisations (urssaf.fr) ; plus de comptable depuis 2026 (D01)"
+        }
+       }
       },
       {
        "id": "etranger",
@@ -3211,6 +3278,24 @@
      },
      "collecte": "mail",
      "ou": "Fideliance, puis calculé par l’outil"
+    },
+    {
+     "id": "grandlivre",
+     "nom": "Grand livre et FEC de l’exercice (cabinet), pour la comparaison compte par compte (L14)",
+     "freq": "an-1",
+     "limite": 6,
+     "mots": {
+      "re": "grand livre|gd livre|\\bfec|[ée]critures comptables",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "mails reçus de Fideliance (pièces jointes : grand livre 2025 du 25/11/2026, FEC 2025 du 02/12/2026), puis OneDrive ; leur demander seulement si introuvable",
+     "aPartirDe": {
+      "2026": {
+       "absent": true,
+       "absentRaison": "exercice 2026 et suivants : plus de cabinet (décision D01), grand livre et FEC produits par Mon QG à partir des écritures : rien à collecter"
+      }
+     }
     },
     {
      "id": "siret",

@@ -29,15 +29,18 @@ test('H3 : les papiers propres à Chelsy ne sont pas remplis par ceux de ses SCI
   assert.equal(cs(e, 'comptes', 'bilan')[0].etat, 'manque', 'bilan des Freeriders ≠ bilan de Chelsy');
   assert.equal(cs(e, 'banque', 'releve')[2].etat, 'manque', 'compte courant Chelsy chez Freeriders ≠ relevé bancaire de Chelsy');
   assert.equal(cs(e, 'sci', 'ccfreeriders')[0].etat, 'ok', 'le groupe « sci » garde la société large');
-  const envois = [{ titre: 'Le Trident - dépôt des comptes 2025', texte: 'Bonjour, as-tu le certificat de dépôt des comptes du Trident ?', personnes: 'franck, v@crowe-fideliance.fr', quand: '2026-09-02' }];
-  const g = cs(etat('chelsy', { envois }), 'comptes', 'greffe')[0];
+  // 07/12 (S6) : Chelsy (société civile) n'a plus de case « dépôt au greffe » ; même règle vérifiée sur le procès-verbal d'approbation
+  const envois = [{ titre: 'Le Trident - approbation des comptes', texte: 'Bonjour, as-tu le procès-verbal d’approbation des comptes du Trident ?', personnes: 'franck, v@crowe-fideliance.fr', quand: '2026-09-02' }];
+  const g = cs(etat('chelsy', { envois }), 'comptes', 'appro')[0];
   assert.equal(g.demande, undefined);
   assert.equal(g.aDemander, true);
 });
 
 test('M4 : « CI : » en majuscules dans un mail vaut Chelsy Invest', () => {
-  const envois = [{ titre: 'CI : dépôt des comptes 2025', texte: 'Bonjour, peux-tu m’envoyer le certificat de dépôt des comptes ?', personnes: 'franck, v@crowe-fideliance.fr', quand: '2026-11-02' }];
-  assert.equal(cs(etat('chelsy', { envois }), 'comptes', 'greffe')[0].demande.date, '2026-11-02');
+  const envois = [{ titre: 'CI : approbation des comptes', texte: 'Bonjour, peux-tu m’envoyer le procès-verbal d’approbation des comptes ?', personnes: 'franck, v@crowe-fideliance.fr', quand: '2026-11-02' }];
+  assert.equal(cs(etat('chelsy', { envois }), 'comptes', 'appro')[0].demande.date, '2026-11-02');
+  // 07/12 (S6) : société civile : aucune case « dépôt au greffe » (rien à demander, ni à Fideliance ni ailleurs)
+  assert.equal(etat('chelsy', { envois }).groupes.find((x) => x.id === 'comptes').docs.some((d) => d.id === 'greffe'), false);
 });
 
 test('M5 : perso : un mail sur l’IFU de FCI n’est pas une demande de l’IFU perso', () => {

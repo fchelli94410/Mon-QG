@@ -31,7 +31,9 @@ test('critère COL13 : 100 % des cases de la vraie config (hors « unique ») on
   assert.equal(a.total.sansDate, 0);
   assert.equal(a.total.casesSansDate, 0);
   assert.equal(a.total.dates, a.total.documents);
-  assert.ok(a.termines.every((t) => t.cle === 'lmnp|saintmaurice|box'), 'seul un document arrêté (box payée par FCI) est « terminé »');
+  // 07/12 (L14) : grand livre et FEC du cabinet arrêtés après l'exercice 2025 (plus de comptable, décision D01)
+  assert.ok(a.termines.every((t) => ['lmnp|saintmaurice|box', 'lmnp|fiscal|grandlivre'].includes(t.cle)), 'seuls des documents arrêtés (box payée par FCI, grand livre du cabinet) sont « terminés »');
+  assert.ok(!documentsCollecte().some((x) => x.cle === 'chelsy|comptes|greffe'), 'société civile : pas de dépôt au greffe dans l’agenda');
   // chaque document de lmnp.json et gestion.json encore attendu a son prochain passage, au plus tôt aujourd'hui
   for (const [cle, p] of Object.entries(a.prochains)) assert.ok(p.date >= AUJ && ISO.test(p.date), cle);
 });

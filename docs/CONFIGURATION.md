@@ -75,6 +75,7 @@ Ces décisions étaient écrites en commentaire à côté des listes déplacées
 - 20/11 : avis d'impôt et attestation AG2R : celui qui vient en premier dans le nom décide.
 - 26/11 (Franck) : sociétés où il a des intérêts suivies en CONTRÔLE seulement (bilan, PV d'AG, solde du compte courant).
 - Champs : `freq` `mois` | `trimestre` | `an` | `an-1` | `unique` (+ `apres` : mois de l'année suivante pour un document nommé avec l'année des revenus) ; `collecte` `mail` | `toi` | `comptable`. 04/12 : `horsMails: false` sur un document perso : la demande peut citer une société (revenu de gérant FCI demandé à Fideliance).
+- 07/12 : `aPartirDe` { « AAAA » : champs } = changement durable à partir d'un exercice (la plus grande année ≤ celle des cases l'emporte, `parAn` passe par-dessus) : papiers du cabinet (Fideliance) jusqu'à l'exercice 2025, produits par Mon QG ensuite (décision D01). `collecte: comptable` (brouillon au comptable) seulement s'il n'existe aucune autre source ; `absent: true` seul = document sans objet toutes les années (ex. dépôt au greffe de Chelsy, société civile).
 - 26/11 : compte-titres de FCI suivi ; 25/11 : en 2025 les factures d'abonnement sont dans les justificatifs du mois ; facture du bilan rangée dans les frais de l'année d'après.
 - 26/11 (Franck) : FCI est une SARLU ; gérant majoritaire = indépendant (pas de fiche de paie) ; cotisations Urssaf payées par FCI.
 - 20/11 : « CI » en majuscules, en début de texte ou après une espace (pas « celle-ci ») ; 04/12 : aussi après un « / » (« dossier/CI »).

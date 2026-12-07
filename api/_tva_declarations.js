@@ -56,9 +56,24 @@ const cts = (/** @type {any} */ v) => (typeof v === 'number' && Number.isFinite(
 const e2 = (/** @type {number} */ c) => (c / 100).toFixed(2);
 
 /** tâche : charger les déclarations de TVA de l'année @param {string} op @param {number} an @param {string} [nom] */
-const tacheCharger = (op, an, nom = '') => ({ source_id: `tva-declarations:${op}:${an}`, titre: `${an} : charger les déclarations de TVA ${an} de ${nom || op.toUpperCase()} dans Mon QG`, detail: `Montants de chaque déclaration (TVA collectée, déductible, nette à payer) pris sur impots.gouv (espace professionnel) : sans elles, la TVA ${an} reste « inconnue ».`, faite: false, manuelle: true });
+const tacheCharger = (op, an, nom = '') => ({ source_id: `tva-declarations:${op}:${an}`, titre: `${an} : charger les déclarations de TVA ${an} de ${nom || op.toUpperCase()} dans Mon QG`, detail: `Montants de chaque déclaration (TVA collectée, déductible, nette à payer) pris sur impots.gouv (espace professionnel), lus puis chargés avec l’outil noter_tva : sans elles, la TVA ${an} reste « inconnue ».`, faite: false, manuelle: true });
 /** tâche : confirmer le non-assujettissement au SIE @param {any} t bloc tva @param {string} op @param {string} [nom] */
 export const tacheSIE = (t, op, nom = '') => ({ source_id: `tva-sie:${op}`, titre: `Confirmer au SIE que ${nom || op.toUpperCase()} n’est pas assujettie à la TVA`, detail: (t && t.aConfirmer) || 'à confirmer auprès du service des impôts des entreprises', faite: false, manuelle: true });
+
+// 07/12 (S7, audit des données d'entrée) : où trouver chaque donnée qui manque (jamais Fideliance quand une autre source existe).
+//  - déclarations : impots.gouv, espace professionnel (case fci|comptes|tva) ;
+//  - périodicité : impots.gouv, espace professionnel (compte fiscal › obligations : régime de TVA) ;
+//  - lignes du FEC : exercice avant config › fec › premierExercice = FEC du cabinet (mails reçus de Fideliance, puis OneDrive ;
+//    Fideliance seulement si introuvable) ; à partir de premierExercice = écritures tenues par Mon QG (S1), rien à demander.
+/** @param {any} cfg @param {number} an @param {string} op */
+export function sourceFEC(cfg, an, op = 'fci') {
+  const premier = cfg && cfg.fec && Number.isInteger(cfg.fec.premierExercice) ? cfg.fec.premierExercice : null;
+  if (premier === null) return { quoi: `lignes du FEC ${an}`, source: 'inconnue', ou: 'premier exercice tenu par Mon QG inconnu (config › fec › premierExercice)', demander: false };
+  if (an >= premier) return { quoi: `écritures ${an}`, source: 'Mon QG', ou: `tenues par Mon QG (FEC ${an} produit par l’outil, exigence S1)`, demander: false };
+  return { quoi: `FEC ${an} du cabinet`, source: 'cabinet', case: `${op}|comptes|fec`, ou: 'mails reçus de Fideliance (pièce jointe), puis OneDrive', demander: 'Fideliance seulement si introuvable' };
+}
+const SOURCE_DECLARATIONS = (/** @type {string} */ op, /** @type {number} */ an) => ({ quoi: `déclarations de TVA ${an}`, source: 'impots.gouv', case: `${op}|comptes|tva`, ou: 'impots.gouv (espace professionnel, déclarations de TVA déposées)', demander: false });
+const SOURCE_PERIODICITE = { quoi: 'périodicité des déclarations de TVA', source: 'impots.gouv', ou: 'impots.gouv (espace professionnel, compte fiscal : obligations, régime de TVA), à recopier dans la configuration (tva › periodicite)', demander: false };
 
 /**
  * @param {any} cfg config de la société (bloc tva)
@@ -74,11 +89,11 @@ export function rapprocherTVA(cfg, fecTexte, declarations, { an, op = 'fci', nom
     return { etat: confirme ? 'non_assujettie' : 'non_assujettie_a_confirmer', ok: confirme ? true : null, lignes: [], taches: confirme ? [] : [tacheSIE(t, op, nom)], points: confirme ? [] : [{ titre: 'Non-assujettissement à la TVA : à confirmer au SIE', detail: t.aConfirmer || '' }] };
   }
   const decl = declarations || [];
-  if (!decl.length) return { etat: 'inconnu', ok: null, lignes: [], taches: [tacheCharger(op, an, nom)], points: [{ titre: `TVA ${an} : aucune déclaration chargée`, detail: 'Comparaison avec les écritures impossible : état inconnu (pas vert).' }] };
+  if (!decl.length) return { etat: 'inconnu', ok: null, lignes: [], taches: [tacheCharger(op, an, nom)], aCollecter: [SOURCE_DECLARATIONS(op, an), ...(t.periodicite ? [] : [SOURCE_PERIODICITE])], points: [{ titre: `TVA ${an} : aucune déclaration chargée`, detail: 'Comparaison avec les écritures impossible : état inconnu (pas vert).' }] };
   const illisibles = decl.filter((d) => !d || !d.periode || POSTES.some((p) => cts(d[p.champ]) === null));
   if (illisibles.length) return { etat: 'illisible', ok: false, lignes: [], taches: [], points: [{ titre: `TVA ${an} : ${illisibles.length} déclaration(s) illisible(s)`, detail: 'période ou montant manquant ou non chiffré : rien n’est compté à zéro' }] };
   const fec = lignesTVA(fecTexte);
-  if (!fec) return { etat: 'inconnu', ok: null, lignes: [], taches: [], points: [{ titre: `TVA ${an} : lignes du FEC indisponibles`, detail: 'Balance seule ou FEC du cabinet non gardé en texte : il faut les écritures de l’année pour comparer.' }] };
+  if (!fec) { const src = sourceFEC(cfg, an, op); return { etat: 'inconnu', ok: null, lignes: [], taches: [], aCollecter: [src], points: [{ titre: `TVA ${an} : lignes du FEC indisponibles`, detail: `Balance seule ou FEC non gardé en texte : il faut les écritures de l’année pour comparer (${src.quoi} : ${src.ou}${src.demander ? ` ; ${src.demander}` : ''}).` }] }; }
   const lignes = POSTES.map((p) => {
     const ecritures = fec.reduce((s, x) => s + p.mesure(x), 0);
     const declare = decl.reduce((s, d) => s + /** @type {number} */ (cts(d[p.champ])), 0);
@@ -94,5 +109,39 @@ export function rapprocherTVA(cfg, fecTexte, declarations, { an, op = 'fci', nom
   else { complet = periodes.length >= attendues; if (!complet) points.push({ titre: `TVA ${an} : ${periodes.length} déclaration(s) sur ${attendues}`, detail: `périodes chargées : ${periodes.join(', ') || 'aucune'}` }); }
   const ecartProuve = lignes.some((l) => !l.ok && !l.aVerifier), aVerifier = lignes.some((l) => l.aVerifier);
   const etat = ecartProuve ? 'ecart' : aVerifier ? 'a_verifier' : complet ? 'egal' : 'a_completer';
-  return { etat, ok: etat === 'egal', lignes, periodes, attendues, taches: complet ? [] : [tacheCharger(op, an, nom)], points };
+  const aCollecter = [...(attendues ? [] : [SOURCE_PERIODICITE]), ...(complet === false ? [SOURCE_DECLARATIONS(op, an)] : [])];
+  return { etat, ok: etat === 'egal', lignes, periodes, attendues, taches: complet ? [] : [tacheCharger(op, an, nom)], aCollecter, points };
+}
+
+// 07/12 (S7, DC24) : chemin d'import des déclarations de TVA déposées (CA3 ou CA12, case de collecte FCI « Déclarations de TVA
+// déposées », espace professionnel, fournies par Franck : H3). Une déclaration = { periode, collectee, deductible, netAPayer } en
+// euros, lue deux fois (T7 : relu = mêmes montants), avec sa source (nom de la pièce) et son empreinte (V1). Même période déjà
+// chargée : remplacée, l'ancienne gardée dans « remplace » (V6). Rien de deviné : un champ manquant refuse tout.
+const PERIODE_TVA = /^(20\d\d)(?:-(0[1-9]|1[0-2])|-T([1-4]))?$/;
+const EUROS = (/** @type {any} */ v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
+/**
+ * @param {{ op: string, an: number, periode: string, collectee: number, deductible: number, netAPayer: number, relu?: { collectee: number, deductible: number, netAPayer: number }, source: string, empreinte: string }} a
+ * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, maintenant?: string }} [o]
+ */
+export async function importerDeclarationTVA(a, { lire, ecrire, maintenant = new Date().toISOString() } = {}) {
+  const op = String(a.op || '').toLowerCase(), an = Number(a.an), periode = String(a.periode || '').trim().toUpperCase();
+  if (!['fci', 'chelsy'].includes(op)) return { erreur: 'société inconnue (fci ou chelsy)' };
+  const m = PERIODE_TVA.exec(periode);
+  if (!Number.isInteger(an) || !m || Number(m[1]) !== an) return { erreur: `période « ${a.periode} » illisible ou hors de l'année ${an} (AAAA-MM, AAAA-T1 à T4, ou AAAA pour une CA12)` };
+  for (const p of POSTES) if (!EUROS(/** @type {any} */ (a)[p.champ])) return { erreur: `${p.nom} : montant manquant ou à plus de 2 décimales : rien n'est chargé (jamais 0 deviné)` };
+  if (!a.relu) return { erreur: 'seconde lecture absente (relu) : chaque montant doit être relu une seconde fois dans la déclaration (T7)' };
+  for (const p of POSTES) if (cts(/** @type {any} */ (a.relu)[p.champ]) !== cts(/** @type {any} */ (a)[p.champ])) return { erreur: `${p.nom} : les deux lectures diffèrent : rien n'est chargé, relis la déclaration` };
+  const source = String(a.source || '').trim(), empreinte = String(a.empreinte || '').trim().toLowerCase();
+  if (!source || !/^[0-9a-f]{64}$/.test(empreinte)) return { erreur: 'écriture sans source refusée (V1) : nom de la déclaration lue et son empreinte (64 caractères hexadécimaux)' };
+  const { clePiece, raisonEmpreinte } = await import('./_verite.js'); // pièce lue avec succès par lire_piece_jointe, sous ce nom
+  const lit = lire || (await import('./_souvenirs.js')).etatLire;
+  const r = raisonEmpreinte(await lit(clePiece(empreinte)).catch(() => null), empreinte, source);
+  if (r) return { erreur: `empreinte refusée : ${r}` };
+  const cle = `tva-declarations:${op}:${an}`, { liste } = await listeEtat(cle, lit);
+  const avant = liste.find((d) => String(d.periode) === periode);
+  const decl = { periode, collectee: a.collectee, deductible: a.deductible, netAPayer: a.netAPayer, source, empreinte, le: maintenant, methode: 'double lecture de la déclaration déposée (espace professionnel)', ...(avant ? { remplace: avant } : {}) };
+  const nouvelle = [...liste.filter((d) => String(d.periode) !== periode), decl].sort((x, y) => String(x.periode).localeCompare(String(y.periode)));
+  const ecrit = ecrire || (await import('./_souvenirs.js')).etatEcrire;
+  await ecrit(cle, nouvelle);
+  return { ok: true, cle, periode, nombre: nouvelle.length, ...(avant ? { remplacee: true } : {}) };
 }

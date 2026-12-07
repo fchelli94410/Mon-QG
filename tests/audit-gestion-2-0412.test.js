@@ -84,14 +84,18 @@ test('M1 : écran — un seul mois demandé n’efface pas « Pas encore demand�
   assert.match(texte, /Pas encore demandé \(sept\., oct\., nov\.\)/);
 });
 
-test('M2 : revenu de gérant (1GB/6DE) demandé à Fideliance en citant FCI = demandé', () => {
+test('M2 : revenu de gérant (1GB/6DE) demandé à Fideliance en citant FCI = demandé (07/12 : et signalé « mal adressé »)', () => {
   const perso = SOCIETES.perso;
   const envois = [{ titre: 'Rémunération du gérant 2025', texte: 'Bonjour Vanessa, peux-tu m’envoyer le montant de la rémunération du gérant de FCI pour 2025 (case 1GB) et la CSG déductible ?', personnes: 'Franck Chelli <f@x.fr>, Vanessa <v.soubrier@crowe-fideliance.fr>', quand: '2026-11-25T09:00:00Z' }];
   const e = etatDepuisFichiers(perso, new Map(), 2025, AUJ, {}, [], envois, {});
   const c = caseDe(e, 'justificatifs', 'gerant');
   assert.equal(c.demande && c.demande.date, '2026-11-25');
   assert.ok(!c.aDemander);
-  assert.deepEqual(papiersJamaisDemandes([e], AUJ).filter((x) => /gérant/i.test(x)), []);
+  // 07/12 (P4) : le montant est sur la déclaration déposée (2025) : une demande à Fideliance est signalée, jamais « jamais demandé »
+  const l = papiersJamaisDemandes([e], AUJ).filter((x) => /gérant/i.test(x));
+  assert.equal(l.length, 1);
+  assert.match(l[0], /demandé à Vanessa .* mais ce papier se récupère toi-même : ta déclaration de revenus déposée/);
+  assert.doesNotMatch(c.malAdresse || '', /Fideliance/);
 });
 
 test('F1 : Chelsy — papier « … - CI.pdf » rangé ailleurs dans OneDrive retrouvé (CI après un « / »)', () => {

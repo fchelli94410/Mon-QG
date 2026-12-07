@@ -37,7 +37,15 @@ const p2 = (n) => String(n).padStart(2, '0');
 const iso = (an, mois, jour) => { const d = new Date(Date.UTC(an, mois - 1, jour)); return d.toISOString().slice(0, 10); };
 const plus = (j, n) => { const d = new Date(`${j}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const aujourdhuiParis = (t = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(t);
-const docDeLAnnee = (doc, an) => (doc && doc.parAn && doc.parAn[an] ? { ...doc, ...doc.parAn[an] } : doc);
+// même règle que docDeLAnnee de api/_lmnp.js (aPartirDe : changement durable à partir d'une année, puis parAn : année exacte)
+/** @param {any} doc @param {number|string} an */
+export const docDeLAnnee = (doc, an) => {
+  if (!doc) return doc;
+  const cle = doc.aPartirDe ? Object.keys(doc.aPartirDe).filter((k) => Number(k) <= Number(an)).sort((a, b) => Number(b) - Number(a))[0] : undefined;
+  const exact = doc.parAn && doc.parAn[an];
+  if (!cle && !exact) return doc;
+  return { ...doc, ...(cle ? doc.aPartirDe[cle] : {}), ...(exact || {}) };
+};
 const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export const DELAIS = { banque: 1, fournisseur: 1, cleerz: 0, 'échéance': 0 };
@@ -139,7 +147,8 @@ export function documentsCollecte(config = CONFIG()) {
     for (const gr of /** @type {any} */ (soc).groupes) for (const d of gr.docs) l.push({ cle: `${sid}|${gr.id}|${d.id}`, module: `${/** @type {any} */ (soc).nom} › ${gr.nom}`, doc: d });
   }
   for (const b of config.lmnp.biens) for (const d of b.docs) l.push({ cle: `lmnp|${b.id}|${d.id}`, module: `LMNP › ${b.nom}`, doc: d });
-  return l.filter((x) => x.doc.freq !== 'unique');
+  // 07/12 (S6) : document absent toutes les années (ex. dépôt au greffe d'une société civile) : rien à collecter, hors agenda
+  return l.filter((x) => x.doc.freq !== 'unique' && x.doc.absent !== true);
 }
 
 /**

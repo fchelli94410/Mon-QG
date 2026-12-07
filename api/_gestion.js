@@ -203,6 +203,7 @@ export function demandeDe(doc, c, envois, entite) {
 // 04/12 (attestation Urssaf demandée à Fideliance alors qu'elle se télécharge sur urssaf.fr) : demande au mauvais endroit
 export function malAdresse(doc, d, comptable) {
   if (!d) return null;
+  if (doc.collecte === 'outil') return null; // 07/12 (S5, P4) : produit par Mon QG (aPartirDe) : rien à demander, à personne
   if (doc.collecte === 'toi') return `ce papier se récupère toi-même : ${doc.ou || '?'}`;
   if (doc.collecte === 'comptable' && comptable instanceof RegExp && !comptable.test(sansAcc(d.a))) return `demandé à ${d.a || '?'}, pas au comptable`;
   return null;
@@ -222,6 +223,8 @@ export function marquerConnuEtDemande(doc, c, an, envois, entite, perso = PERSO,
     if (doc.connu && perso && /** @type {any} */ (perso)._notesNonLues && c.etat === 'manque') return { ...c, etat: 'a_verifier', motif: 'à vérifier (notes non lues)' };
   }
   if (c.etat !== 'manque') return c;
+  // 07/12 (S5, P4, D01) : papier produit par Mon QG (collecte « outil », dès l'exercice 2026 par aPartirDe) : « à produire », jamais « à demander »
+  if (doc.collecte === 'outil') return { ...c, aProduire: doc.ou || 'Mon QG' };
   const d = demandeDe(doc, c, envois, entite);
   const mal = malAdresse(doc, d, comptable);
   return d ? { ...c, demande: d, ...(mal ? { malAdresse: mal } : {}) } : { ...c, aDemander: true };
