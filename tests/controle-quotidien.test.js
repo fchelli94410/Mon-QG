@@ -2,7 +2,7 @@
 // un résumé par jour, jour sans rapport = alerte (vue par le passage suivant), témoin qui échoue si le contrôle ne tourne pas.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { comparer, texteResume, lancerTemoin, verifierTemoin, rapportVeille, controleQuotidien, TEMOIN } from '../api/_controle_quotidien.js';
+import { comparer, texteResume, lancerTemoin, verifierTemoin, rapportVeille, controleQuotidien, fusionnerPointages, TEMOIN } from '../api/_controle_quotidien.js';
 import { bilanNuit } from '../api/_bilan_nuit.js';
 
 const T = Date.parse('2026-12-06T05:10:00Z'), J = 86400000;
@@ -23,7 +23,7 @@ test('V4 témoin : 1 vérifiée, 1 non vérifiable, 2 écarts graves (un centime
   assert.match(r.nonVerifiables[0].raison, /pas encore pointée/);
   assert.equal(graves(r).length, 2);
   assert.ok(r.ecarts.some((e) => /40\.01 € dans l’outil, 40\.00 €.*même tiers/.test(e.raison)));
-  assert.ok(r.ecarts.some((e) => /absente du dossier/.test(e.raison)));
+  assert.ok(r.ecarts.some((e) => /absente de son dossier/.test(e.raison)));
   assert.equal(lancerTemoin().ok, true);
 });
 
@@ -90,7 +90,7 @@ test('V4 pièce pas encore lue ou rangée dans une autre année : non vérifiabl
   const banque = [...bornes, D('2026-05-12', 9, 'CARTE GIFI', { statut: 'justifié', justif: 'Arles/2026/2026-05-10 Gifi 9,00 €.pdf' })];
   const pasLue = comparer({ outil: ligne, banque, pieces: [{ nom: 'autre.pdf', dossier: 'LMNP/Arles/2026' }] });
   assert.equal(graves(pasLue).length, 0);
-  assert.match(pasLue.nonVerifiables[0].raison, /pas encore lue, rangée ailleurs/);
+  assert.match(pasLue.nonVerifiables[0].raison, /pas encore lue ou rangée ailleurs/);
   const ailleurs = comparer({ outil: ligne, banque, pieces: [], fichiers: [{ nom: '2026-05-10 Gifi 9,00 €.pdf', dossier: 'LMNP/Arles/2025' }], racine: 'LMNP' });
   assert.equal(graves(ailleurs).length, 0);
   assert.equal(ailleurs.nonVerifiables.length, 1);
@@ -237,7 +237,7 @@ test('V4 relecture 4 : de janvier à mai, un débit ne paie qu’une ligne toute
   const { rapport } = await controleQuotidien({ ...memoire(), sources: async ({ an }) => copie(parAn[an]), maintenant: Date.parse('2027-01-15T05:00:00Z') });
   assert.equal(rapport.ecarts.filter((e) => /payé le 2027-01-05/.test(e.raison)).length, 1, 'le débit du 05/01 ne paie qu’une des deux lignes');
   assert.equal(rapport.ecarts.filter((e) => /aucun débit libre/.test(e.raison)).length, 1);
-  assert.equal(rapport.ecarts.filter((e) => /absente du dossier/.test(e.raison)).length, 1, 'pièce absente dite une seule fois');
+  assert.equal(rapport.ecarts.filter((e) => /absente de son dossier/.test(e.raison)).length, 1, 'pièce absente dite une seule fois');
 });
 
 test('V4 relecture 5 : fenêtres de V5 (facture du 02/03 payée le 01/04 : pas d’écart)', () => {
@@ -258,4 +258,92 @@ test('V4 relecture 7 : « absente » seulement si le bon dossier (chemin complet
   assert.equal(graves(autre).length, 0, 'dossier dont seule la fin du nom concorde');
   const bon = comparer({ outil: [], banque, fichiers: [{ nom: 'x.pdf', dossier: 'LMNP/Arles/2026' }], racine: 'LMNP' });
   assert.equal(graves(bon).length, 1);
+});
+
+// ---------- Troisième relecture (06/12) : mêmes données passées au pointage V5 (robots/pointage.mjs › pointer) puis au contrôle,
+// noms de pièces au vrai format (api/_nom_range.js : « date - fournisseur - montant - entité »). Scénarios c05 à c19.
+const { pointer } = await import('../robots/pointage.mjs');
+const RACINE = '01 - Immobilier/11.LMNP', DOSSIER = '113-Arles/Factures 2026';
+const Jv = (nom) => `${DOSSIER}/${nom}`;
+const DB = (date, montant, libelle) => ({ compte: 'bunq Arles', date, montant, libelle, sens: 'debit' });
+const bornesV = [DB('2026-01-02', 1.5, 'FRAIS TENUE DE COMPTE'), DB('2026-12-30', 1.5, 'FRAIS TENUE DE COMPTE')];
+const listeDe = (justifs) => justifs.map((j) => ({ nom: j.split('/').pop(), dossier: `${RACINE}/${j.slice(0, j.lastIndexOf('/'))}` }));
+/** @param {{ ops: any[], justifs?: string[], decisions?: any, outil: any[], fichiers?: any[], pieces?: any[] }} o */
+const cas = ({ ops, justifs = [], decisions = {}, outil, fichiers, pieces = [] }) => {
+  const banque = pointer([...bornesV, ...ops], justifs, decisions);
+  return { banque, r: comparer({ outil, banque, pieces, fichiers: fichiers || listeDe(justifs), racine: RACINE }) };
+};
+const sansEcart = (r) => assert.deepEqual(r.ecarts, [], JSON.stringify(r.ecarts));
+
+test('V4 3e relecture 1 (c14) : « Arles » à la fin des vrais noms de pièces ne fait jamais concorder deux tiers', () => {
+  const { r } = cas({ ops: [DB('2026-05-11', 80, 'CARTE 11/05 CASTORAMA ARLES')], decisions: { 'bunq Arles|2026-05-11|80,00': 'LMNP Arles' }, outil: [L('2026-05-10', '80,00', 'Plomberie Arles')] });
+  assert.equal(r.verifiees, 0);
+  assert.match(r.nonVerifiables[0].raison, /tiers non reconnu/);
+  const { banque, r: r2 } = cas({ ops: [DB('2026-05-11', 80, 'CARTE 11/05 PLOMBERIE ARLES')], justifs: [Jv('2026-05-10 - Castorama - 80,00 € - Arles.pdf')], outil: [L('2026-05-10', '80,00', 'Plomberie Arles')] });
+  assert.equal(banque.find((l) => l.montant === 80).statut, 'à justifier', 'côté pointage aussi : la facture Castorama ne justifie pas le débit PLOMBERIE ARLES');
+  assert.equal(r2.verifiees, 0);
+  const vrai = cas({ ops: [DB('2026-03-02', 12.5, 'CARTE 02/03 LEROY MERLIN ARLES')], justifs: [Jv('2026-03-02 - Leroy Merlin - 12,50 € - Arles.pdf')], outil: [L('2026-03-02', '12,50', 'Leroy Merlin')] });
+  assert.equal(vrai.r.verifiees, 1, 'c01 : le vrai fournisseur reste reconnu');
+});
+
+test('V4 3e relecture 2 (c18) : dossier exact lu cette nuit = la liste décide seule ; une fiche Supabase restée ne vérifie rien', () => {
+  const nom = '2026-03-02 - Leroy Merlin - 12,50 € - Arles.pdf';
+  const { r } = cas({ ops: [DB('2026-03-02', 12.5, 'CARTE 02/03 LEROY MERLIN ARLES')], justifs: [Jv(nom)], outil: [L('2026-03-02', '12,50', 'Leroy Merlin')],
+    fichiers: [{ nom: 'autre.pdf', dossier: `${RACINE}/${DOSSIER}` }], pieces: [{ nom, dossier: `${RACINE}/${DOSSIER}` }] });
+  assert.equal(r.verifiees, 0);
+  assert.equal(graves(r).length, 1);
+  assert.match(graves(r)[0].raison, /absente de son dossier/);
+});
+
+test('V4 3e relecture 3 (c15) : « Plomberie Arles » 79 € contre CASTORAMA ARLES 80 € n’est pas « grave, même tiers »', () => {
+  const { r } = cas({ ops: [DB('2026-05-11', 80, 'CARTE 11/05 CASTORAMA ARLES')], outil: [L('2026-05-10', '79,00', 'Plomberie Arles')] });
+  assert.equal(graves(r).length, 0, JSON.stringify(r.ecarts));
+});
+
+test('V4 3e relecture 4 (c05, c07, c08) : la fenêtre vient du type de la pièce (travaux 100 j, groupes 100 j, PAYEE)', () => {
+  const c05 = cas({ ops: [DB('2026-03-30', 1500, 'VIR SEPA MARTIN RENOV')], justifs: [Jv('2026-01-10 - Acompte travaux Martin Renov - 1 500,00 € - Arles.pdf')], outil: [L('2026-01-10', '1500,00', 'Martin Renov', { Objet: 'salle de bain', Traitement: 'À amortir' })] });
+  assert.equal(c05.r.verifiees, 1); sansEcart(c05.r);
+  const c07 = cas({ ops: [DB('2026-02-01', 2000, 'VIR SEPA MARTIN RENOV'), DB('2026-03-20', 3000, 'VIR SEPA MARTIN RENOV')], justifs: [Jv('2026-03-25 - Travaux Martin Renov - 5 000,00 € - Arles.pdf')], outil: [L('2026-03-25', '5000,00', 'Martin Renov', { Objet: 'travaux', Traitement: 'À amortir' })] });
+  assert.equal(c07.r.verifiees, 1); sansEcart(c07.r);
+  const c08 = cas({ ops: [DB('2026-10-27', 300, 'VIR SEPA MARTIN RENOV')], justifs: [Jv('2026-08-01 - Martin Renov - 300,00 € - PAYEE 27-10-2026 - Arles.pdf')], outil: [L('2026-08-01', '300,00', 'Martin Renov')] });
+  assert.equal(c08.r.verifiees, 1); sansEcart(c08.r);
+});
+
+test('V4 3e relecture 5 (c11, c12, c13) : pièce commune, somme de pièces, pièce nommée par sa nature = au plus non vérifiable', () => {
+  const c11 = cas({ ops: [DB('2026-02-10', 100, 'VIR SEPA POUR: BIDJAD BENDJEDDOU'), DB('2026-03-01', 70, 'VIR SEPA POUR: BIDJAD BENDJEDDOU')], justifs: [Jv('2026-02-01 - Attestation Bidjad Bendjeddou - 170,00 € - Arles.pdf')], outil: [L('2026-02-10', '100,00', 'Bendjeddou'), L('2026-03-01', '70,00', 'Bendjeddou')] });
+  sansEcart(c11.r); assert.equal(c11.r.nonVerifiables.length, 2);
+  const c12 = cas({ ops: [DB('2026-06-03', 59.98, 'CARTE AMAZON PAYMENTS')], justifs: [Jv('2026-06-02 - Amazon - 29,99 € - Arles.pdf'), Jv('2026-06-02 - Amazon - Rideau - 29,99 € - Arles.pdf')], outil: [L('2026-06-02', '59,98', 'Amazon')] });
+  sansEcart(c12.r); assert.equal(c12.r.verifiees, 0);
+  const c13 = cas({ ops: [DB('2026-03-20', 60, 'PRLV SEPA EDF CLIENTS PARTICULIERS')], justifs: [Jv('2026-03-15 - Electricité - 60,00 € - Arles.pdf')], outil: [L('2026-03-15', '60,00', 'EDF')] });
+  sansEcart(c13.r); assert.equal(c13.r.verifiees, 0); assert.equal(c13.r.nonVerifiables.length, 1);
+});
+
+test('V4 3e relecture 6 (c16) : deux achats identiques le même jour restent deux débits ; un débit lu dans N-1 et N compte une fois', async () => {
+  const gifi = (n) => ({ compte: 'bunq Arles', date: '2026-05-11', montant: 9, libelle: 'CARTE 11/05 GIFI ARLES', sens: 'debit', n });
+  assert.equal(fusionnerPointages([[gifi(1), gifi(2)], [gifi(1)]]).length, 2);
+  assert.equal(fusionnerPointages([[gifi(1)], [gifi(1)]]).length, 1);
+  const noms = ['2026-05-11 - Gifi - 9,00 € - Arles.pdf', '2026-05-11 - Gifi - lampe - 9,00 € - Arles.pdf'];
+  const banque = pointer([...bornesV, DB('2026-05-11', 9, 'CARTE 11/05 GIFI ARLES'), DB('2026-05-11', 9, 'CARTE 11/05 GIFI ARLES')], noms.map(Jv), {});
+  const src = { outil: [L('2026-05-11', '9,00', 'Gifi'), L('2026-05-11', '9,00', 'Gifi', { Objet: 'lampe' })], banque, pieces: [], fichiers: listeDe(noms.map(Jv)), racine: RACINE };
+  const { rapport } = await controleQuotidien({ ...memoire(), sources: async ({ an }) => (an === 2026 ? copie(src) : { outil: null, banque: copie(banque), pieces: [] }), maintenant: Date.parse('2027-02-01T05:00:00Z') });
+  assert.equal(rapport.verifiees, 2, rapport.texte);
+  assert.deepEqual(rapport.ecarts, []);
+});
+
+test('V4 3e relecture 7 (c19) : « sans facture » d’une règle automatique et ligne datée de l’année seule : jamais « écart moyen »', () => {
+  const c19 = cas({ ops: [DB('2026-05-05', 25.4, 'PRLV SEPA CAAE PRET IMMO')], outil: [L('2026-05-05', '25,40', 'CAAE', { Objet: 'assurance emprunteur' })] });
+  assert.equal(c19.banque.find((l) => l.montant === 25.4).statut, 'sans facture');
+  assert.equal(c19.r.verifiees, 1, 'le relevé suffit et le fournisseur concorde');
+  const autreNom = cas({ ops: [DB('2026-05-05', 25.4, 'PRLV SEPA CAAE PRET IMMO')], outil: [L('2026-05-05', '25,40', 'Cardif')] });
+  sansEcart(autreNom.r); assert.equal(autreNom.r.nonVerifiables.length, 1);
+  const annee = comparer({ outil: [L('2026', '120,00', 'Assureur')], banque: bornes, pieces: [] });
+  sansEcart(annee); assert.match(annee.nonVerifiables[0].raison, /année seulement/);
+});
+
+test('V4 3e relecture 8 (c17) : la date de la pièce est comparée à celle de la ligne (Gifi du 10/04 ≠ ligne Gifi du 02/03)', () => {
+  const { banque, r } = cas({ ops: [DB('2026-04-10', 9, 'CARTE 10/04 GIFI ARLES')], justifs: [Jv('2026-04-10 - Gifi - 9,00 € - Arles.pdf')], outil: [L('2026-03-02', '9,00', 'Gifi')] });
+  assert.equal(banque.find((l) => l.montant === 9).statut, 'justifié');
+  assert.equal(r.verifiees, 0);
+  assert.equal(r.ecarts.length, 1);
+  assert.match(r.ecarts[0].raison, /aucun débit libre/);
 });

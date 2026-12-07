@@ -12,6 +12,7 @@
 // Pur, sans réseau (tests/rapprochement-strict.test.js).
 import { rapprocherDevise } from './_facture_controle.js';
 import { normFournisseur } from './_boite_arrivee.js';
+import { LMNP as CONFIG_LMNP } from './_config.js';
 
 /** Tolérance d'un rapprochement en euros : zéro centime (V5). */
 export const TOLERANCE_EUROS_CENTIMES = 0;
@@ -146,7 +147,16 @@ const BRUIT_TIERS = /^(sas|sasu|sarl|eurl|sa|sca|ltd|llc|inc|gmbh|bv|pty|plc|the
 // robots/depenses.mjs, qui ne peut pas être importé ici : il entrerait dans la vérification des types de api/)
 /** @type {[RegExp, RegExp][]} */
 const ALIAS = [[/anthropic|claude\.ai/, /anthropic|claude/i], [/openai|chatgpt/, /openai|chatgpt/i], [/microsoft|msft/, /microsoft/i], [/amzn|amazon/, /amazon/i]];
-const motsTiers = (s) => (normFournisseur(s) || '').split(' ').filter((w) => w.length >= 3 && !BRUIT_TIERS.test(w));
+// V4 (3e relecture du 06/12) : les noms des biens ne disent rien du tiers. Les vrais noms de pièces finissent par l'entité
+// (« 2026-05-10 - Castorama - 80,00 € - Arles.pdf », api/_nom_range.js) et les libellés citent la ville du magasin
+// (« CASTORAMA ARLES ») : « Arles » ne fait jamais concorder deux tiers. Mots retirés : ceux des noms courts des biens
+// (config/lmnp.json › biens › nomCourt) et leurs variantes reconnues par `reconnaitre` qui contiennent ces mots (« stmaurice »).
+// Les fournisseurs listés dans `reconnaitre` (Citya, Cleerz…) restent des tiers : ce sont de vrais fournisseurs.
+const MOTS_BIENS = new Set((CONFIG_LMNP.biens || []).filter((b) => b.type === 'bien').flatMap((b) => plat(b.nomCourt).split(/[^a-z0-9]+/)).filter((w) => w.length >= 3));
+const RE_BIENS = (CONFIG_LMNP.biens || []).filter((b) => b.type === 'bien' && b.reconnaitre).map((b) => b.reconnaitre);
+/** Mot qui nomme un bien (« arles », « courbevoie », « stmaurice »…). @param {string} w */
+export const motDeBien = (w) => MOTS_BIENS.has(w) || (RE_BIENS.some((re) => re.test(w)) && [...MOTS_BIENS].some((m) => w.includes(m)));
+const motsTiers = (s) => (normFournisseur(s) || '').split(' ').filter((w) => w.length >= 3 && !BRUIT_TIERS.test(w) && !motDeBien(plat(w)));
 /** Le tiers de la ligne (libellé bancaire ou nom PayPal) est-il le fournisseur de la pièce (V5 : tiers concordant) ?
  *  Un mot significatif du fournisseur (ni forme juridique ni mot générique) retrouvé ENTIER dans le libellé, ou un alias connu
  *  (ALIAS : libellé « CLAUDE.AI » ↔ fournisseur « Anthropic »). */
