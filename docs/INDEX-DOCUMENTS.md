@@ -28,6 +28,7 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/CONFIGURATION.md` | Biens, sociétés et chiffres en `config/*.json`, jamais dans le code | en vigueur |
 | `docs/BONNES-PRATIQUES.md` | Étude des bonnes pratiques, conforme / écart avec preuves | en vigueur ; reprise à l'étape 4 |
 | `docs/CADRAGE-AGENDA.md` | Note de cadrage de l'organisation (tâches, relances, agenda ; étape 1 sur 10) : objectif, périmètre, « terminé », planning, risques | v1.0 validée le 07/12/2026, figée |
+| `docs/CAHIER-DES-CHARGES-AGENDA.md` | Cahier des charges de l’organisation (étape 2 sur 10) : 78 exigences numérotées et priorisées (dont 11 gardées, 13 déjà faites), 4 ratés réels de relances | à valider (07/12/2026) |
 | `docs/DECISIONS-AGENDA.md` | Registre des décisions de l'organisation (G01 à G56, C01 à C10) | en vigueur |
 | `docs/CAHIER-DES-CHARGES.md` | Exigences de Mon QG en général (hors compta) | en vigueur, hors compta ; archivé quand le cahier des charges de l'organisation (étape 2) sera validé, car il couvre aussi des parties hors agenda |
 | `docs/REFONTE-PHASE1.md` | Plan de migration vers le cœur Supabase (26/11) | historique de la refonte |

@@ -76,7 +76,7 @@ Reprises du relevé (partie « Ce que j'ai tranché seul ») et du cadrage ; Fra
 
 | N° | Date | Choix | Raison | Source |
 |---|---|---|---|---|
-| C01 | 07/12/2026 | Un seul seuil de ressemblance, 90 %, écrit dans un seul fichier (`_liens.js` et `_coeur/texte.js` à aligner) | technique, rien ne change pour Franck | relevé B14 |
+| C01 | 07/12/2026 | Doublons dans `_coeur/texte.js` (lignes 8-9) : seuil « même tâche » de 0,8 à 0,9 (90 %), seuil « ressemblante » gardé à 0,5 ; `_liens.js` sert au rattachement à un dossier et n’est pas touché (précisé le 07/12 à l’étape 2) | technique, rien ne change pour Franck | relevé B14 |
 | C02 | 07/12/2026 | Mise en ligne une fois par lot, par `recette` ; la phrase « dès qu'il est testé » de `_regles.js` est retirée | quota Vercel | relevé B6, B11 ; `CLAUDE.md` |
 | C03 | 07/12/2026 | « Effacer » remplace « abandon » sur les tâches (champ de `modifier_tache`) | choisi par Franck le 03/12 | relevé B9 |
 | C04 | 07/12/2026 | Rendez-vous venu d'un mail : la version du 28/11 de la règle A8 gagne (le créneau de travail est poussé, avec Annuler) | plus récente, déjà dans le code | relevé B5 ; G41 |
