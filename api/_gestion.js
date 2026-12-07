@@ -231,10 +231,15 @@ export function marquerConnuEtDemande(doc, c, an, envois, entite, perso = PERSO,
   // 07/12 : papier unique déjà établi (RBE, acte de cession…) qui manque : « à retrouver » (mails, OneDrive, infogreffe…), jamais
   // « à produire » ni « pas encore demandé » ; le demander n'est que le dernier recours écrit dans « ou »
   if (!d && doc.freq === 'unique' && doc.collecte === 'mail') return { ...c, aRetrouver: doc.ou || '?' };
-  // 07/12 (relecture G4) : papier « mail » d'un exercice tenu par le cabinet (≤ cabinet.dernierExercice) : il a été envoyé, il est
-  // « à retrouver » (mails reçus, puis OneDrive), jamais « pas encore demandé » ; Fideliance seulement en dernier recours
+  // 07/12 (relecture G4, F-d) : TOUT papier « mail » (quel que soit l'expéditeur : Fideliance, Microsoft, Free…) d'un exercice
+  // ≤ cabinet.dernierExercice (2025 : avant le suivi par Mon QG, décision D01) qui manque est arrivé par mail avant que Mon QG ne
+  // le suive : il est « à retrouver » (mails reçus, puis OneDrive), jamais « pas encore demandé » ; toujours introuvable 30 jours
+  // après sa date attendue : demande en dernier recours (papiersEnRetard, brouillon seulement)
   const exo = Number(String(c.periode || '').slice(0, 4)), dernier = CABINET && Number(CABINET.dernierExercice);
-  if (!d && doc.collecte === 'mail' && Number.isInteger(exo) && Number.isInteger(dernier) && exo <= dernier) return { ...c, aRetrouver: `mails reçus, puis OneDrive : ${doc.ou || '?'}` };
+  if (!d && doc.collecte === 'mail' && Number.isInteger(exo) && Number.isInteger(dernier) && exo <= dernier) {
+    const ou = doc.ou || '?'; // F-c : « mails reçus, puis OneDrive » n'est ajouté que si « ou » ne le dit pas déjà
+    return { ...c, aRetrouver: /mail/i.test(ou) && /onedrive/i.test(ou) ? ou : `mails reçus, puis OneDrive : ${ou}` };
+  }
   const mal = malAdresse(doc, d, comptable);
   return d ? { ...c, demande: d, ...(mal ? { malAdresse: mal } : {}) } : { ...c, aDemander: true };
 }

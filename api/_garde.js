@@ -6,6 +6,7 @@
 //  - quoi=alerte : un robot a échoué (ou l'appli ne répond plus après une mise en ligne) → une tâche du jour pour
 //    Franck, une seule par robot et par jour, avec le lien du passage raté, + une ligne de journal.
 import { DEMANDES } from './_config.js';
+import { dernierRecoursDe } from './_papiers_demandes.js'; // 07/12 (2e relecture F-e)
 export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat', 'qg_pieces']; // 05/12 : + fiches des pièces (choix de Franck dedans)
 export const PAGE = 1000;
 // 07/12 (CON2) : règles des secrets dans api/_secret.js (partagées avec l'export complet, scripts/export-compta.mjs)
@@ -205,7 +206,12 @@ export function papiersJamaisDemandes(etats, auj = new Date().toISOString().slic
       for (const c of doc.cases || []) {
         let suite = null;
         if (c.aDemander) suite = doc.collecte === 'toi' ? ` : à récupérer toi-même (${doc.ou || '?'})` : '';
-        else if (c.aRetrouver) suite = ` : à retrouver (${c.aRetrouver})`;
+        else if (c.aRetrouver) {
+          // 07/12 (2e relecture F-e) : toujours introuvable 30 jours après la date attendue : demande au comptable en dernier recours
+          // (brouillon préparé par Claude, jamais envoyé), seulement si « ou » le nomme pour une société qu'il tient
+          const recours = c.limite && String(c.limite) < limite ? dernierRecoursDe(doc, DEMANDES, sid) : null;
+          suite = ` : à retrouver (${c.aRetrouver})${recours ? ` ; toujours introuvable 30 jours après le ${jj(c.limite)} : à demander à ${recours.nom} (dernier recours, brouillon seulement)` : ''}`;
+        }
         else if (c.malAdresse) suite = ` : demandé à ${c.demande.a || '?'} le ${jj(c.demande.date)}, mais ${c.malAdresse}`;
         else if ((c.etat === 'manque' || c.etat === 'introuvable') && c.demande && String(c.demande.date) < limite) suite = ` : demandé le ${jj(c.demande.date)}, pas reçu → relancer`;
         if (suite === null) continue;

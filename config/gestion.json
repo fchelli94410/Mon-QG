@@ -1,6 +1,6 @@
 {
  "version": 1,
- "cabinet": { "_note": "07/12 (relecture G4) : dernier exercice tenu par le cabinet (Fideliance) ; un papier « mail » d'un exercice ≤ dernierExercice qui manque est « à retrouver » (mails reçus, puis OneDrive), jamais « pas encore demandé » ; Fideliance seulement en dernier recours", "dernierExercice": 2025, "source": "décision D01 du 03/12/2026 (docs/DECISIONS.md)" },
+ "cabinet": { "_note": "07/12 (relecture G4, F-d) : dernier exercice tenu par le cabinet (Fideliance), donc d'avant le suivi par Mon QG ; TOUT papier « mail » (quel que soit l'expéditeur) d'un exercice ≤ dernierExercice qui manque est « à retrouver » (mails reçus, puis OneDrive), jamais « pas encore demandé » ; toujours introuvable 30 jours après sa date attendue : brouillon de demande en dernier recours (Fideliance si « ou » la nomme), jamais envoyé", "dernierExercice": 2025, "source": "décision D01 du 03/12/2026 (docs/DECISIONS.md)" },
  "chemins": {
   "LMNP": "01 - Immobilier/11.LMNP",
   "PRO": "02 - Activités Professionnelles",

@@ -198,6 +198,10 @@ test('S7 : déclarations de FCI = écritures : 4457x en net (avoirs déduits), 4
   assert.equal(faux.lignes.find((l) => l.id === 'collectee').ecart, 1);
   // avoir oublié (TVA prise en crédits seulement) : 200 € déclarés ≠ 190 € nets
   assert.equal(rapprocherTVA(annuelle, fecTVA(), [{ ...decl[0], collectee: 200 }], { an: 2026 }).etat, 'ecart');
+  // 07/12 (2e relecture M-a) : déclaration ancienne avec un montant hors de la ligne de son libellé : jamais vert, « à vérifier »
+  const douteuse = rapprocherTVA(annuelle, fecTVA(), [{ ...decl[0], horsContexte: ['collectee'] }], { an: 2026 });
+  assert.equal(douteuse.etat, 'a_verifier');
+  assert.match(douteuse.points.find((p) => /à relire/.test(p.titre)).detail, /collectee.*pas sur la ligne/);
 });
 
 test('S7 : liquidation de décembre passée en janvier N+1 : écart sur le net à payer « à vérifier », pas « écart »', () => {

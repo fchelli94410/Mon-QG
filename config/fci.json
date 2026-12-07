@@ -1092,7 +1092,7 @@
   },
   "indices": {
    "_note": "07/12 (relecture G2) : indice de l'année (formulaire vu ailleurs que dans une déclaration lue) ; ne prouve pas la périodicité, mais une périodicité qui le contredit devient inconnue (api/_tva_declarations.js › periodiciteTVA)",
-   "2026": { "formulaire": "CA3", "source": "prélèvement « TVA1-042026-3310CA3 » de 395 € le 22/04/2026 (relevés 2026)" }
+   "2026": { "formulaire": "CA3", "source": "relevé du compte courant FCI au Crédit Agricole n° 004 (avril 2026) : « Prlv B2B Dgfip TVA1-042026-3310CA3 » de 395,00 € le 22/04/2026 ; texte gardé dans tests/donnees/releves-fci-2026/2026-04.txt (nom du PDF d’origine non connu)" }
   },
   "source": "balance Fideliance 2025 (comptes 445510 à 445870) ; FCI facture ses missions avec TVA (compte 445712 TVA collectée 20 %)",
   "postes": [

@@ -205,10 +205,20 @@ test('S7 (relecture G2, G3) : noter_tva : formulaire lu, montants retrouvés dan
   assert.ok(outil.inputSchema.required.includes('formulaire') && !outil.inputSchema.required.includes('relu'));
   assert.deepEqual(outil.inputSchema.properties.societe.enum, ['fci']);
   assert.match(doc('fci', 'comptes', 'tva').ou, /noter_tva/);
-  const texte = 'Déclaration de TVA 3310CA3\nPériode du 01/01/2026 au 31/03/2026\nTVA collectée : 120,50\nTVA déductible : 20,00\nTVA nette à payer : 100,50\n';
-  const sha = 'a'.repeat(64), sha2 = 'c'.repeat(64);
-  const m = new Map([[`piece_lue:${sha}`, { noms: ['2026-04 declaration FCI.pdf'], texte: true, montants: montantsDuTexte(texte), contextes: contextesDuTexte(texte), formulaires: formulairesDuTexte(texte) }],
-    [`piece_lue:${sha2}`, { noms: ['scan TVA.pdf'], texte: false, montants: [] }]]);
+  const { contextesDuTexte: ctx, periodesDuTexte } = await import('../api/_verite.js');
+  // vrais libellés de la 3310-CA3 ; la base hors taxe (602,50) n'est sur aucune ligne de TVA
+  const texte = 'Déclaration de TVA 3310CA3\nPériode du 01/01/2026 au 31/03/2026\nBase hors taxe 602,50\nTotal de la TVA brute due 120,50\nTotal TVA déductible 20,00\nTVA nette due 100,50\nTotal à payer 100,50\n';
+  assert.deepEqual(periodesDuTexte(texte), ['2026-T1']);
+  assert.deepEqual(periodesDuTexte('du 01/03/2026 au 31/03/2026 ; du 01/01/2026 au 31/12/2026 ; du 01/01/2026 au 30/03/2026'), ['2026-03', '2026']);
+  const fiche = (t, nom, le = '2026-12-07T09:00:00Z') => ({ noms: [nom], le, texte: true, montants: montantsDuTexte(t), contextes: contextesDuTexte(t), formulaires: formulairesDuTexte(t), periodes: periodesDuTexte(t) });
+  const sha = 'a'.repeat(64), sha2 = 'c'.repeat(64), sha3 = 'd'.repeat(64), sha4 = 'e'.repeat(64);
+  const sansDates = texte.replace('Période du 01/01/2026 au 31/03/2026\n', '');
+  const deux = texte + 'Période du 01/04/2026 au 30/06/2026\n';
+  const m = new Map([[`piece_lue:${sha}`, fiche(texte, '2026-04 declaration FCI.pdf')],
+    [`piece_lue:${sha2}`, { noms: ['scan TVA.pdf'], texte: false, montants: [] }],
+    [`piece_lue:${sha3}`, fiche(deux, 'deux periodes.pdf')],
+    [`piece_lue:${sha4}`, fiche(sansDates, 'sans dates.pdf')]]);
+  assert.equal(typeof ctx, 'function');
   const lire = async (k) => m.get(k) ?? {}, ecrire = async (k, v) => { m.set(k, v); return v; };
   const base = { op: 'fci', an: 2026, periode: '2026-T1', formulaire: 'CA3', collectee: 120.5, deductible: 20, netAPayer: 100.5, source: '2026-04 declaration FCI.pdf', empreinte: sha };
   const err = async (x) => (await importerDeclarationTVA({ ...base, ...x }, { lire, ecrire })).erreur;
@@ -223,17 +233,28 @@ test('S7 (relecture G2, G3) : noter_tva : formulaire lu, montants retrouvés dan
   assert.match(await err({ empreinte: 'b'.repeat(64) }), /empreinte refusée/);
   assert.match(await err({ empreinte: sha2, source: 'scan TVA.pdf' }), /formulaire CA3 introuvable|pas de texte/);
   assert.match(await err({ periode: '2025-12' }), /hors de l'année/);
+  // M-b : période saisie absente de la pièce, ou dates introuvables : refusé
+  assert.match(await err({ periode: '2026-T2' }), /2026-T2.*absente.*couvre 2026-T1/);
+  assert.match(await err({ empreinte: sha4, source: 'sans dates.pdf' }), /dates de la période .* introuvables/);
+  // M-a : montant présent dans la pièce mais pas sur la ligne de son libellé (hors contexte) : refusé
+  assert.match(await err({ collectee: 602.5, deductible: 502, netAPayer: 100.5 }) || '', /introuvable|pas sur la ligne/);
+  assert.match(await err({ deductible: 100.5, netAPayer: 20 }), /TVA déductible.*100\.50 € présent .* pas sur la ligne « Total TVA déductible »/);
+  // M-b : une pièce ne sert qu'à une période (même en attente de 2e lecture)
+  assert.equal((await importerDeclarationTVA({ ...base, empreinte: sha3, source: 'deux periodes.pdf' }, { lire, ecrire, maintenant: '2026-12-07T09:30:00Z' })).aRelire, true);
+  assert.match(await err({ empreinte: sha3, source: 'deux periodes.pdf', periode: '2026-T2' }), /sert déjà à la période 2026-T1/);
   // « relu » dans le même appel ne compte pas : 1re lecture seulement
   const un = await importerDeclarationTVA({ ...base, relu: { collectee: 120.5, deductible: 20, netAPayer: 100.5 } }, { lire, ecrire, maintenant: '2026-12-07T10:00:00Z' });
   assert.equal(un.aRelire, true);
   assert.match(un.message, /relu.*ignoré/);
   assert.equal((await declarationsTVA('fci', 2026, lire)).liste.length, 0, 'rien de chargé après une seule lecture');
-  // 2e appel, lecture différente : refusé, tout à relire
-  assert.match(await err({ deductible: 21, netAPayer: 99.5, collectee: 120.5 }) || '', /introuvable|diffèrent/);
+  // F-a : 2e appel sans relecture de la pièce (fiche datée avant la 1re saisie) : refusé, la 1re lecture reste en attente
+  const sansRelire = await importerDeclarationTVA(base, { lire, ecrire, maintenant: '2026-12-07T10:02:00Z' });
+  assert.match(sansRelire.erreur, /n'a pas été relue .* depuis la 1re saisie/);
+  m.set(`piece_lue:${sha}`, fiche(texte, '2026-04 declaration FCI.pdf', '2026-12-07T10:03:00Z')); // relue par lire_piece_jointe
   const ok = await importerDeclarationTVA(base, { lire, ecrire, maintenant: '2026-12-07T10:05:00Z' });
   assert.deepEqual([ok.ok, ok.cle, ok.nombre], [true, 'tva-declarations:fci:2026', 1], JSON.stringify(ok));
   const { liste } = await declarationsTVA('fci', 2026, lire);
-  assert.deepEqual([liste[0].formulaire, liste[0].collectee], ['CA3', 120.5]);
+  assert.deepEqual([liste[0].formulaire, liste[0].collectee, liste[0].horsContexte], ['CA3', 120.5, undefined]);
   assert.match(liste[0].methode, /deux lectures .*10:00.*10:05/);
   // une CA3 trimestrielle lue prouve la périodicité 2026 (même formulaire que l'indice 3310CA3)
   assert.equal(periodiciteTVA(FCI.tva, 2026, liste).valeur, 'trimestrielle');
@@ -352,7 +373,10 @@ test('G4 : FEC 2025 de FCI et Chelsy manquant = « à retrouver » (mails, OneDr
   for (const s of ['fci', 'chelsy']) {
     const d = doc(s, 'comptes', 'fec');
     const c = marquerConnuEtDemande(docDeLAnnee(d, 2025), { periode: '2025', etat: 'manque' }, 2025, [], s, {});
-    assert.match(c.aRetrouver || '', /mails reçus, puis OneDrive/, s);
+    // F-c : « ou » dit déjà « mails reçus … puis OneDrive » : repris tel quel, sans texte en double
+    assert.equal(c.aRetrouver, d.ou, s);
+    assert.match(c.aRetrouver, /^mails reçus de Fideliance.*puis OneDrive/, s);
+    assert.doesNotMatch(c.aRetrouver, /mails reçus.*mails reçus/, s);
     assert.ok(!c.aDemander && !c.demande, `${s} : pas de demande`);
     assert.equal(destinataire(docDeLAnnee(d, 2025), COMPTABLE), null, `${s} : aucun brouillon au comptable`);
     // M6 : etat_gestion montre « à retrouver » et « à produire »
@@ -377,4 +401,56 @@ test('F6 : verifierDocs refuse une méthode de collecte inconnue (document, aPar
   assert.match(verifierDocs([{ ...base, collecte: 'fideliance' }], 't').join(), /collecte « fideliance » inconnue/);
   assert.match(verifierDocs([{ ...base, collecte: 'mail', aPartirDe: { 2026: { collecte: 'logiciel' } } }], 't').join(), /aPartirDe 2026 : collecte/);
   assert.match(verifierDocs([{ ...base, collecte: 'mail', parAn: { 2025: { collecte: '' } } }], 't').join(), /parAn 2025 : collecte/);
+});
+
+// ---------- 2e relecture du 07/12 (M-a, F-b, F-d, F-e) ----------
+test('M-a : montant sur la ligne de son libellé, variantes CA3 et CA12 ; libellé seul sur la ligne d’au-dessus accepté', async () => {
+  const { surSaLigne } = await import('../api/_tva_declarations.js');
+  const { contextesDuTexte } = await import('../api/_verite.js');
+  const f = (t) => ({ contextes: contextesDuTexte(t) });
+  const ca12 = f('3517-S CA12\nTotal de la taxe due\n1 250,00\nTotal des taxes déductibles\n250,00\nTaxe nette due\n1 000,00\nCrédit de taxe antérieur\n40,00\n');
+  assert.equal(surSaLigne(ca12, 'collectee', 1250), true);
+  assert.equal(surSaLigne(ca12, 'deductible', 250), true);
+  assert.equal(surSaLigne(ca12, 'netAPayer', 1000), true);
+  assert.equal(surSaLigne(ca12, 'creditReporte', 40), true);
+  assert.equal(surSaLigne(ca12, 'creditDegage', 40), false, '« crédit de taxe antérieur » n’est pas le crédit dégagé');
+  assert.equal(surSaLigne(ca12, 'netAPayer', 250), false, 'montant de la ligne déductible');
+  const ca3 = f('25 Crédit de TVA 75,00\nTVA collectée 75,00\n'); // numéro de ligne de la CA3 devant le libellé : accepté
+  assert.equal(surSaLigne(ca3, 'creditDegage', 75), true);
+  assert.equal(surSaLigne(f('TVA collectée 75,00\n'), 'collectee', 75), false, '« TVA collectée » n’est pas un libellé de la déclaration');
+});
+
+test('F-b : l’indice TVA 2026 de FCI cite le relevé d’avril et son texte gardé ; le prélèvement y est bien', () => {
+  const ind = FCI.tva.indices['2026'];
+  assert.equal(ind.formulaire, 'CA3');
+  assert.match(ind.source, /tests\/donnees\/releves-fci-2026\/2026-04\.txt/);
+  const t = fs.readFileSync(new URL('./donnees/releves-fci-2026/2026-04.txt', import.meta.url), 'utf8');
+  assert.match(t, /22\.04 22\.04 Prlv B2B Dgfip\s*\nTVA1-042026-3310CA3\S*\s*\n395,00/);
+});
+
+test('F-d, F-e : papier « mail » d’avant 2026 (tout expéditeur) à retrouver ; introuvable 30 jours après la date attendue = brouillon « dernier recours » à Fideliance si « ou » la nomme, jamais envoyé', async () => {
+  const { papiersEnRetard, brouillonDemande, dernierRecoursDe } = await import('../api/_papiers_demandes.js');
+  const { papiersJamaisDemandes } = await import('../api/_garde.js');
+  const { DEMANDES } = await import('../api/_config.js');
+  const cfg = { ...DEMANDES, contacts: { ...DEMANDES.contacts, comptable: { ...DEMANDES.contacts.comptable, mail: 'compta@fideliance.fr' } } };
+  // F-d : un papier « mail » d'un autre expéditeur (facture Microsoft 2025) est aussi « à retrouver »
+  const ms = { id: 'm365', nom: 'Microsoft 365', collecte: 'mail', ou: 'facture Microsoft par mail', freq: 'an' };
+  assert.match(marquerConnuEtDemande(ms, { periode: '2025', etat: 'manque' }, 2025, [], 'fci', {}).aRetrouver, /^mails reçus, puis OneDrive : facture Microsoft/);
+  const fec = doc('fci', 'comptes', 'fec');
+  const c = { ...marquerConnuEtDemande(docDeLAnnee(fec, 2025), { periode: '2025', libelle: 'exercice 2025', etat: 'manque' }, 2025, [], 'fci', {}), limite: '2026-06-30' };
+  const etats = [{ societe: 'fci', nom: 'FCI', groupes: [{ id: 'comptes', nom: 'Comptes', docs: [{ id: 'fec', nom: fec.nom, collecte: 'mail', ou: docDeLAnnee(fec, 2025).ou, cases: [c] }, { ...ms, cases: [{ ...marquerConnuEtDemande(ms, { periode: '2025', etat: 'manque' }, 2025, [], 'fci', {}), limite: '2026-01-31' }] }] }] }];
+  // moins de 30 jours après la date attendue : rien
+  assert.deepEqual(papiersEnRetard(etats, '2026-07-20', cfg), []);
+  const l = papiersEnRetard(etats, '2026-08-15', cfg);
+  assert.equal(l.length, 1, 'Microsoft : « ou » ne nomme pas Fideliance, aucun brouillon');
+  assert.deepEqual([l[0].type, l[0].a, l[0].vers], ['dernier-recours', 'compta@fideliance.fr', 'comptable']);
+  const b = brouillonDemande(l[0]);
+  assert.match(b.objet, /^Demande \(dernier recours\) : Fichier des écritures/);
+  assert.match(b.corps, /ni dans mes mails ni dans mes dossiers/);
+  // jamais pour une société que Fideliance ne tient pas
+  assert.equal(dernierRecoursDe(fec, cfg, 'participations'), null);
+  // la garde dit la même chose (ligne, pas d'envoi)
+  const g = papiersJamaisDemandes(etats, '2026-08-15');
+  assert.ok(g.some((x) => /FEC|écritures/.test(x) && /à retrouver .* toujours introuvable 30 jours après le 30\/06\/2026 : à demander à Fideliance \(dernier recours, brouillon seulement\)/.test(x)), JSON.stringify(g));
+  assert.ok(g.some((x) => /Microsoft 365 : à retrouver/.test(x) && !/dernier recours/.test(x)));
 });

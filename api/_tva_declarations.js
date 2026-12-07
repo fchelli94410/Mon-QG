@@ -151,7 +151,10 @@ export function rapprocherTVA(cfg, fecTexte, declarations, { an, op = 'fci', nom
   let complet = null;
   if (!attendues) points.push({ titre: `Périodicité des déclarations de TVA ${an} inconnue`, detail: `Introuvable dans les documents déjà là : à collecter (Franck, tva › periodiciteLue › ${an}, avec sa source) ; sans elle, rien ne prouve que toutes les déclarations sont là${per.contradiction ? ` (${per.contradiction})` : ''}${per.indice ? ` (${per.indice})` : ''}.` });
   else { complet = periodes.length >= attendues; if (!complet) points.push({ titre: `TVA ${an} : ${periodes.length} déclaration(s) sur ${attendues}`, detail: `périodes chargées : ${periodes.join(', ') || 'aucune'}` }); }
-  const ecartProuve = lignes.some((l) => !l.ok && !l.aVerifier), aVerifier = lignes.some((l) => l.aVerifier);
+  // 2e relecture M-a : déclaration chargée avant le contrôle de la ligne (montant « hors contexte ») : jamais vert, à vérifier
+  const douteuses = decl.filter((d) => Array.isArray(d.horsContexte) && d.horsContexte.length);
+  if (douteuses.length) points.push({ titre: `TVA ${an} : ${douteuses.length} déclaration(s) à relire`, detail: `${douteuses.map((d) => `${d.periode} (${d.horsContexte.join(', ')})`).join(' ; ')} : montant présent dans la pièce mais pas sur la ligne de son libellé ; à recharger avec noter_tva` });
+  const ecartProuve = lignes.some((l) => !l.ok && !l.aVerifier), aVerifier = lignes.some((l) => l.aVerifier) || douteuses.length > 0;
   const etat = ecartProuve ? 'ecart' : aVerifier ? 'a_verifier' : complet ? 'egal' : 'a_completer';
   const aCollecter = [...(attendues ? [] : [SOURCE_PERIODICITE]), ...(complet === false ? [SOURCE_DECLARATIONS(op, an)] : [])];
   return { etat, ok: etat === 'egal', lignes, periodes, attendues, periodicite: per, taches: complet ? [] : [tacheCharger(op, an, nom)], aCollecter, points };
@@ -162,13 +165,35 @@ export function rapprocherTVA(cfg, fecTexte, declarations, { an, op = 'fci', nom
 //  - société assujettie seulement (Chelsy, non assujettie : refusée) ;
 //  - formulaire (CA3 ou CA12) retrouvé dans le nom ou le texte de la pièce ; période AAAA pour une CA12 seulement, mois ou
 //    trimestre pour une CA3 ;
-//  - pièce lue avec succès par lire_piece_jointe (empreinte, V1) et CHAQUE montant retrouvé dans son texte (montantDansPiece) ;
+//  - pièce lue avec succès par lire_piece_jointe (empreinte, V1), période saisie = période écrite dans la pièce (dates « du … au … »),
+//    une pièce pour une seule période, et CHAQUE montant sur la ligne de son vrai libellé (LIBELLES_LIGNE ; ailleurs = refusé) ;
 //  - collectée − déductible − crédit reporté = net à payer − crédit dégagé, au centime ;
-//  - double lecture en DEUX appels (T7) : le 1er garde la lecture (« à relire »), le 2e, avec les mêmes montants, l'écrit ;
-//    « relu » rempli dans le même appel ne compte pas.
+//  - double lecture en DEUX appels (T7) : le 1er garde la lecture (« à relire »), le 2e, après une nouvelle lecture de la pièce
+//    (fiche datée après la 1re saisie) et avec les mêmes montants, l'écrit ; « relu » rempli dans le même appel ne compte pas.
 // Même période déjà chargée : remplacée, l'ancienne gardée dans « remplace » (V6).
 const PERIODE_TVA = /^(20\d\d)(?:-(0[1-9]|1[0-2])|-T([1-4]))?$/;
 const EUROS = (/** @type {any} */ v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
+// 2e relecture M-a : libellés réels des lignes de la déclaration, CA3 (3310-CA3) et CA12 (3517-S) ; le montant doit être sur la
+// même ligne que son libellé (texte avant lui sur la ligne), ou seul sur sa ligne sous ce libellé ou suivi de lui
+export const LIBELLES_LIGNE = {
+  collectee: { vu: 'TVA brute due', re: /\btva\s+brute(?:\s+due)?\b|\btotal\s+(?:de\s+la\s+)?taxe\s+(?:brute\s+)?due\b|\btaxe\s+brute\s+due\b/i },
+  deductible: { vu: 'Total TVA déductible', re: /\btotal\s+(?:de\s+la\s+)?tva\s+d[ée]ductible\b|\btotal\s+(?:des\s+)?taxes?\s+d[ée]ductibles?\b/i },
+  netAPayer: { vu: 'TVA nette due ou Total à payer', re: /\btva\s+nette\s+due\b|\btaxe\s+nette\s+due\b|\btotal\s+[àa]\s+payer\b|\bsolde\s+[àa]\s+payer\b|\bnet\s+[àa]\s+payer\b/i },
+  creditReporte: { vu: 'Report du crédit (crédit antérieur)', re: /\breport\s+(?:du|de)\s+cr[ée]dit\b|\bcr[ée]dit\s+(?:de\s+(?:tva|taxe)\s+)?ant[ée]rieur\b/i },
+  creditDegage: { vu: 'Crédit de TVA', re: /\bcr[ée]dit\s+de\s+(?:tva|taxe)\b(?!\s+ant[ée]rieur)|\bcr[ée]dit\s+d[ée]gag[ée]\b/i }
+};
+/** Le montant est-il sur la ligne de son libellé ? @param {any} fiche @param {string} champ @param {number} montant */
+export function surSaLigne(fiche, champ, montant) {
+  const lib = /** @type {any} */ (LIBELLES_LIGNE)[champ];
+  if (!lib || !fiche || !Array.isArray(fiche.contextes)) return false;
+  const c = Math.round(Math.abs(Number(montant)) * 100);
+  const pasAutre = (/** @type {string} */ t) => !Object.entries(LIBELLES_LIGNE).some(([k, x]) => k !== champ && x.re.test(t) && !lib.re.test(t));
+  // libellé écrit avant le montant sur sa ligne : lui seul compte ; montant seul sur sa ligne : ligne du dessus ou du dessous,
+  // seulement si c'est une ligne de libellé pur (sans autre nombre), jamais la ligne d'un autre montant
+  const lettres = (/** @type {any} */ t) => /[A-Za-zÀ-ÿ]{3}/.test(String(t || ''));
+  const pur = (/** @type {any} */ t) => t && !/\d/.test(String(t));
+  return fiche.contextes.some((x) => x && x.c === c && (lettres(x.avant) ? [x.avant] : [x.dessus, x.suite].filter(pur)).some((t) => t && lib.re.test(String(t)) && pasAutre(String(t))));
+}
 const CREDITS = [{ champ: 'creditReporte', nom: 'crédit de TVA antérieur imputé' }, { champ: 'creditDegage', nom: 'crédit de TVA dégagé (à reporter ou rembourser)' }];
 /** Le formulaire est-il écrit dans le nom ou le texte gardé de la pièce ? @param {any} fiche @param {'CA3'|'CA12'} f */
 export function formulaireDansPiece(fiche, f) {
@@ -204,21 +229,32 @@ export async function importerDeclarationTVA(a, { lire, ecrire, maintenant = new
   const r = raisonEmpreinte(fiche, empreinte, source);
   if (r) return { erreur: `empreinte refusée : ${r}` };
   if (!formulaireDansPiece(fiche, /** @type {'CA3'|'CA12'} */ (formulaire))) return { erreur: `formulaire ${formulaire} introuvable dans le nom ou le texte de « ${source} » : rien n'est chargé` };
+  // 2e relecture M-b : la période saisie doit être celle écrite dans la pièce (dates « du … au … » lues à la lecture, _pj.js) ;
+  // la périodicité se déduit ainsi de la période lue, jamais d'une saisie
+  const lues = Array.isArray(fiche.periodes) ? fiche.periodes : [];
+  if (!lues.includes(periode)) return { erreur: lues.length ? `période « ${periode} » absente de « ${source} », qui couvre ${lues.join(', ')} : rien n'est chargé` : `dates de la période (« du JJ/MM/AAAA au JJ/MM/AAAA ») introuvables dans le texte de « ${source} » : période non prouvée, rien n'est chargé` };
+  // 2e relecture M-a : chaque montant sur la ligne de la déclaration qui porte son vrai libellé (CA3 ou CA12) ; « hors contexte »
+  // (présent dans la pièce mais ailleurs) = refusé
   const champs = [...POSTES.map((p) => ({ champ: p.champ, nom: p.nom })), ...CREDITS.filter((c) => /** @type {any} */ (a)[c.champ] !== undefined)];
-  const horsContexte = [];
   for (const c of champs) {
     const dans = montantDansPiece(fiche, /** @type {any} */ (a)[c.champ], { libelle: c.nom });
     if (dans === 'sans texte') return { erreur: `« ${source} » n'a pas de texte lisible (scan) : montants impossibles à retrouver, rien n'est chargé` };
     if (dans === 'non') return { erreur: `${c.nom} : ${e2(cts(/** @type {any} */ (a)[c.champ]) || 0)} € introuvable dans « ${source} » : rien n'est chargé` };
-    if (dans === 'hors contexte') horsContexte.push(c.champ);
+    if (!surSaLigne(fiche, c.champ, /** @type {any} */ (a)[c.champ])) return { erreur: `${c.nom} : ${e2(cts(/** @type {any} */ (a)[c.champ]) || 0)} € présent dans « ${source} » mais pas sur la ligne « ${LIBELLES_LIGNE[c.champ].vu} » : rien n'est chargé` };
   }
   const ecrit = ecrire || (await import('./_souvenirs.js')).etatEcrire;
   // double lecture en deux appels
   const lecture = Object.fromEntries(champs.map((c) => [c.champ, cts(/** @type {any} */ (a)[c.champ])]));
   const cleL = `tva-lecture:${op}:${an}`, k = `${periode}|${empreinte}`;
   const enAttente = (await lit(cleL).catch(() => null)) || {};
+  // 2e relecture M-b : une même pièce (empreinte) ne sert jamais à deux périodes
+  const { liste: dejaLa } = await listeEtat(`tva-declarations:${op}:${an}`, lit);
+  const autre = [...dejaLa.filter((d) => d && d.empreinte === empreinte).map((d) => String(d.periode)), ...Object.keys(enAttente).filter((x) => x.endsWith(`|${empreinte}`)).map((x) => x.split('|')[0])].find((p) => p !== periode);
+  if (autre) return { erreur: `« ${source} » (même empreinte) sert déjà à la période ${autre} : une pièce ne prouve qu'une période, rien n'est chargé` };
   const premiere = enAttente[k];
   const ignore = a.relu !== undefined ? ' (« relu » donné dans le même appel : ignoré, il ne compte pas comme seconde lecture)' : '';
+  // 2e relecture F-a : la 2e lecture exige une relecture de la pièce (fiche datée après la 1re saisie)
+  if (premiere && premiere.formulaire === formulaire && !(String(fiche.le || '') > String(premiere.le || ''))) return { erreur: `2e lecture refusée : « ${source} » n'a pas été relue (lire_piece_jointe) depuis la 1re saisie du ${premiere.le} ; relis-la, puis rappelle noter_tva`, aRelire: true };
   if (!premiere || premiere.formulaire !== formulaire) {
     await ecrit(cleL, { ...enAttente, [k]: { formulaire, lecture, le: maintenant } });
     return { aRelire: true, cle: cleL, periode, message: `1re lecture gardée${ignore}. Relis la déclaration dans un nouvel appel de lire_piece_jointe, puis rappelle noter_tva avec les montants relus : elle n'est chargée que si les deux lectures sont égales.` };
@@ -232,10 +268,10 @@ export async function importerDeclarationTVA(a, { lire, ecrire, maintenant = new
   const cle = `tva-declarations:${op}:${an}`, { liste } = await listeEtat(cle, lit);
   const avant = liste.find((d) => String(d.periode) === periode);
   const decl = { periode, formulaire, collectee: a.collectee, deductible: a.deductible, netAPayer: a.netAPayer, ...Object.fromEntries(CREDITS.filter((c) => /** @type {any} */ (a)[c.champ] !== undefined).map((c) => [c.champ, /** @type {any} */ (a)[c.champ]])),
-    source, empreinte, le: maintenant, methode: `deux lectures de la déclaration déposée (${premiere.le} et ${maintenant}), montants retrouvés dans la pièce`, ...(horsContexte.length ? { horsContexte } : {}), ...(avant ? { remplace: avant } : {}) };
+    source, empreinte, le: maintenant, methode: `deux lectures de la déclaration déposée (${premiere.le} et ${maintenant}), montants retrouvés dans la pièce, chacun sur la ligne de son libellé`, ...(avant ? { remplace: avant } : {}) };
   const nouvelle = [...liste.filter((d) => String(d.periode) !== periode), decl].sort((x, y) => String(x.periode).localeCompare(String(y.periode)));
   await ecrit(cle, nouvelle);
   const { [k]: _fait, ...reste } = enAttente;
   await ecrit(cleL, reste);
-  return { ok: true, cle, periode, nombre: nouvelle.length, ...(horsContexte.length ? { horsContexte, attention: 'montant présent dans la pièce mais pas à côté de son libellé : à vérifier' } : {}), ...(avant ? { remplacee: true } : {}) };
+  return { ok: true, cle, periode, nombre: nouvelle.length, ...(avant ? { remplacee: true } : {}) };
 }

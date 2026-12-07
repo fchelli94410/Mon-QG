@@ -193,6 +193,28 @@ export function contextesDuTexte(texte) {
 export const FORMULAIRES_TVA = { CA3: /\b3310\s*-?\s*CA\s*3\b|\bCA\s*-?\s*3\b/i, CA12: /\b3517\b|\bCA\s*-?\s*12\b/i };
 /** @param {any} texte @returns {string[]} */
 export const formulairesDuTexte = (texte) => Object.entries(FORMULAIRES_TVA).filter(([, re]) => re.test(String(texte ?? ''))).map(([f]) => f);
+// 07/12 (2e relecture M-b) : périodes écrites dans le texte d'une pièce, d'après deux dates qui se suivent (« du 01/01/2026 au
+// 31/03/2026 ») : mois entier = AAAA-MM, trimestre civil = AAAA-T1 à T4, année civile = AAAA. Gardées avec la pièce : noter_tva
+// n'accepte qu'une période lue dans la déclaration, jamais une période saisie seule.
+const DATE_TXT = /\b(\d{1,2})[/.-](\d{1,2})[/.-](20\d\d)\b|\b(20\d\d)-(\d{2})-(\d{2})\b/g;
+/** @param {any} texte @returns {string[]} */
+export function periodesDuTexte(texte) {
+  const s = String(texte ?? ''), dates = [];
+  for (const m of s.matchAll(DATE_TXT)) {
+    const [j, mo, a] = m[1] ? [Number(m[1]), Number(m[2]), Number(m[3])] : [Number(m[6]), Number(m[5]), Number(m[4])];
+    if (mo >= 1 && mo <= 12 && j >= 1 && j <= 31) dates.push({ j, mo, a, i: /** @type {number} */ (m.index), fin: /** @type {number} */ (m.index) + m[0].length });
+  }
+  const dernier = (/** @type {number} */ a, /** @type {number} */ mo) => new Date(Date.UTC(a, mo, 0)).getUTCDate();
+  const vues = new Set();
+  for (let k = 0; k + 1 < dates.length; k++) {
+    const d1 = dates[k], d2 = dates[k + 1];
+    if (d2.i - d1.fin > 40 || d1.a !== d2.a || d1.j !== 1 || d2.j !== dernier(d2.a, d2.mo)) continue;
+    if (d1.mo === d2.mo) vues.add(`${d1.a}-${String(d1.mo).padStart(2, '0')}`);
+    else if (d1.mo === 1 && d2.mo === 12) vues.add(String(d1.a));
+    else if ((d1.mo - 1) % 3 === 0 && d2.mo === d1.mo + 2) vues.add(`${d1.a}-T${(d1.mo + 2) / 3}`);
+  }
+  return [...vues];
+}
 /** Montant noté → centimes sans signe. @param {any} montant */
 export const centimes = (montant) => Math.round(Math.abs(Number(montant)) * 100);
 
@@ -201,12 +223,12 @@ export function empreintesDe(r) {
   if (!r || typeof r !== 'object') return [];
   const l = [r, ...(Array.isArray(r.lus) ? r.lus : [])];
   return l.filter((x) => x && !x.erreur && SHA.test(String(x.empreinte || '')) && plein(x.nom))
-    .map((x) => ({ nom: String(x.nom).slice(0, 200), empreinte: x.empreinte, texte: x._texte === true, montants: x._texte === true && Array.isArray(x._montants) ? x._montants : [], ...(x._texte === true && Array.isArray(x._contextes) ? { contextes: x._contextes } : {}), ...(x._texte === true && Array.isArray(x._formulaires) ? { formulaires: x._formulaires } : {}) }));
+    .map((x) => ({ nom: String(x.nom).slice(0, 200), empreinte: x.empreinte, texte: x._texte === true, montants: x._texte === true && Array.isArray(x._montants) ? x._montants : [], ...(x._texte === true && Array.isArray(x._contextes) ? { contextes: x._contextes } : {}), ...(x._texte === true && Array.isArray(x._formulaires) ? { formulaires: x._formulaires } : {}), ...(x._texte === true && Array.isArray(x._periodes) ? { periodes: x._periodes } : {}) }));
 }
 /** Réponse montrée à Claude : sans les champs internes (_texte, _montants, _contextes). @param {any} r */
 export function sansInterne(r) {
   if (!r || typeof r !== 'object') return r;
-  const net = (x) => { if (!x || typeof x !== 'object') return x; const { _texte, _montants, _contextes, _formulaires, ...reste } = x; return reste; };
+  const net = (x) => { if (!x || typeof x !== 'object') return x; const { _texte, _montants, _contextes, _formulaires, _periodes, ...reste } = x; return reste; };
   const sortie = net(r);
   return Array.isArray(sortie.lus) ? { ...sortie, lus: sortie.lus.map(net) } : sortie;
 }
@@ -215,7 +237,7 @@ export function sansInterne(r) {
 export function fusionPiece(avant, lue, le) {
   const a = avant && typeof avant === 'object' && !Array.isArray(avant) ? avant : {};
   const noms = [...new Set([...(Array.isArray(a.noms) ? a.noms : []), lue.nom])].slice(-20);
-  return { noms, le, texte: lue.texte, montants: lue.montants, ...(lue.contextes ? { contextes: lue.contextes } : {}), ...(lue.formulaires ? { formulaires: lue.formulaires } : {}) };
+  return { noms, le, texte: lue.texte, montants: lue.montants, ...(lue.contextes ? { contextes: lue.contextes } : {}), ...(lue.formulaires ? { formulaires: lue.formulaires } : {}), ...(lue.periodes ? { periodes: lue.periodes } : {}) };
 }
 
 /** Raison du refus d'une empreinte pour une source nommée, ou null si la pièce est connue sous ce nom. @param {any} fiche lue sous clePiece(empreinte) */
