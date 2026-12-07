@@ -1,15 +1,82 @@
 """Tableau des sites de collecte (cahier COL14) en Excel : onglet Sites et onglet Documents.
 Sources : config/sites-depart.json (fiche de chaque site), pc/sites-factures.json (adresses des pages),
 et les constats de la collecte du 06/12/2026 écrits ci-dessous. AUCUN mot de passe : la liste n'en contient pas
-et rien n'est lu dans le Word de Franck. Usage : python3 scripts/tableau-sites-excel.py <sortie.xlsx>"""
-import json, sys, datetime
-from openpyxl import Workbook
+et rien n'est lu dans le Word de Franck. Usage : python3 scripts/tableau-sites-excel.py <sortie.xlsx> [--existant <fichier actuel>]
+07/12/2026 (demandes de Franck) :
+- colonne « Description » (sa colonne personnelle, titre exact « Description ») : jamais reprise de config, jamais colorée,
+  jamais comptée ; recopiée telle quelle depuis le fichier actuel de Franck (par défaut la sortie si elle existe déjà), repérée
+  par son titre et par le n° de la ligne (colonne « N° »). Si ce fichier existe mais ne se lit pas : rien n'est écrit.
+- case sûre (valeur avec sa source vérifiée et sa date, règle V1) = vert clair #E2F0D9 et commentaire avec la source ;
+  toute autre case reste blanche ; ligne de légende et compteur « X cases sûres sur Y » sous le titre.
+- « Mail qui reçoit » : destinataire d'un mail réellement reçu (config/sites-depart.json, champ « mail »), jamais l'identifiant.
+Relecture du 07/12 :
+- mêmes règles que l'écran (api/_verite.js, api/_sites_preuves.js) : source « aVerifier » ou méthode qui doute = jamais verte ;
+  mail transféré, publicité ou d'un autre service = jamais vert ; mêmes 7 colonnes comptées (CASES_COMPTEES) ;
+- colonne Payeur masquée (IBAN, carte, RIB : 4 derniers chiffres), même règle que masquerLibelle ;
+- Description : ancien titre « Description (Franck) » accepté en lecture ; valeur ET style recopiés ; une Description sans ligne
+  correspondante (N° absent de la liste ou ligne ajoutée) = erreur, rien n'est écrit ; aucun fichier existant lu = rien n'est
+  écrit, sauf --premier (tout premier fichier, Description vide voulue).
+3e relecture du 07/12 :
+- plus aucune copie des règles en Python : cases vertes, « Mail qui reçoit » et Payeur masqué viennent de scripts/preuves-sites.mjs,
+  qui appelle les fonctions de l'écran (casesSures, controlerMail, controlerEnregistrement, masquerLibelle) ; s'il échoue, rien
+  n'est écrit ;
+- fichier de Franck : un N° en double, une colonne ou un onglet inconnu = erreur, rien n'est écrit ; Description : commentaire et
+  lien recopiés avec la valeur et le style ; hauteur des lignes gardée (par N°)."""
+import json, sys, os, subprocess
+from copy import copy
+from openpyxl import Workbook, load_workbook
+from openpyxl.comments import Comment
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
 
 RACINE = __file__.rsplit('/scripts/', 1)[0]
 depart = json.load(open(f'{RACINE}/config/sites-depart.json', encoding='utf8'))['sites']
 robot = {s['n']: s for s in json.load(open(f'{RACINE}/pc/sites-factures.json', encoding='utf8'))['sites']}
+TITRE_DESCRIPTION = 'Description'
+TITRES_DESCRIPTION_LUS = (TITRE_DESCRIPTION, 'Description (Franck)')  # ancien titre accepté en lecture seulement
+VERT = PatternFill('solid', fgColor='E2F0D9')
+
+def plein(v): return v is not None and str(v).strip() != ''
+
+def preuves(payeurs):
+  """Cases sûres, mail prouvé et payeurs masqués calculés par les fonctions de l'écran (scripts/preuves-sites.mjs)."""
+  r = subprocess.run(['node', f'{RACINE}/scripts/preuves-sites.mjs'], input=json.dumps({'payeurs': payeurs}, ensure_ascii=False),
+                     capture_output=True, text=True, encoding='utf8', timeout=120)
+  if r.returncode != 0: raise RuntimeError(r.stderr.strip()[-500:] or 'scripts/preuves-sites.mjs a échoué')
+  return json.loads(r.stdout)
+
+class FichierRefuse(Exception):
+  pass
+
+def descriptions_existantes(chemin):
+  """(Descriptions, orphelines) lues dans le fichier actuel de Franck : {n° : (valeur, cellule, hauteur de ligne)} et la liste
+  des Descriptions sans ligne (N° illisible ou ligne ajoutée) ; None si la lecture échoue (alors on n'écrit rien).
+  FichierRefuse : N° en double, colonne ou onglet inconnu (rien n'est écrit : on ne sait pas ce que Franck y a mis)."""
+  try:
+    f = load_workbook(chemin)
+  except Exception:
+    return None
+  inconnus = [n for n in f.sheetnames if n not in ONGLETS]
+  if inconnus: raise FichierRefuse(f'onglet inconnu : {", ".join(inconnus)}')
+  if 'Sites' not in f.sheetnames: return None
+  ws = f['Sites']
+  for ligne in ws.iter_rows(min_row=1, max_row=10):
+    titres = [c.value for c in ligne]
+    titre = next((x for x in TITRES_DESCRIPTION_LUS if x in titres), None)
+    if 'N°' in titres and titre:
+      autres = [str(t) for t in titres if plein(t) and t not in TITRES_CONNUS]
+      if autres: raise FichierRefuse(f'colonne inconnue : {", ".join(autres)}')
+      i_n, i_d, r0 = titres.index('N°'), titres.index(titre), ligne[0].row
+      out, orphelines, doublons = {}, [], []
+      for l in ws.iter_rows(min_row=r0 + 1):
+        n, cel = l[i_n].value, l[i_d]
+        if isinstance(n, (int, float)) or (isinstance(n, str) and n.strip().isdigit()):
+          if int(n) in out: doublons.append(str(int(n)))
+          out[int(n)] = (cel.value, cel, ws.row_dimensions[cel.row].height)
+        elif plein(cel.value): orphelines.append(f'ligne {cel.row} (N° « {n} ») : {str(cel.value)[:60]}')
+      if doublons: raise FichierRefuse(f'N° en double : {", ".join(doublons)}')
+      return out, orphelines
+  return None
 
 # Documents attendus et fréquence, par famille (étude des 51 sites, 06/12/2026)
 FAMILLE = {
@@ -89,21 +156,86 @@ def prochain(freq):
   if freq.startswith('À chaque'): return '05/01/2027'
   return '15/01/2027'
 
+TETE = ['N°', 'Site', 'Adresse de connexion', 'Identifiant', 'Mode de connexion', 'Module', 'Arrivée des factures',
+        'Mail qui reçoit', 'Payeur (compte, carte, PayPal, IBAN)', 'Documents attendus', 'Fréquence', 'Prochain passage',
+        'Page des factures (robot)', 'État au 06/12/2026', TITRE_DESCRIPTION]
+ONGLETS = ('Sites', 'Documents')
+TITRES_CONNUS = set(TETE) | set(TITRES_DESCRIPTION_LUS) | {'Adresse de réception'}  # ancien titre de colonne (avant le 07/12)
+
+SORTIE = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else 'sites.xlsx'
+EXISTANT = sys.argv[sys.argv.index('--existant') + 1] if '--existant' in sys.argv else SORTIE
+DESC = {}
+if not os.path.exists(EXISTANT):
+  if '--premier' not in sys.argv:
+    print(f'Aucun fichier actuel lu ({EXISTANT}) : rien n’est écrit (la colonne « {TITRE_DESCRIPTION} » sortirait vide). Donner --existant <fichier de Franck>, ou --premier pour le tout premier fichier.')
+    sys.exit(1)
+else:
+  try:
+    lu = descriptions_existantes(EXISTANT)
+  except FichierRefuse as e:
+    print(f'Fichier de Franck {EXISTANT} : {e} : rien n’est écrit.')
+    sys.exit(1)
+  if lu is None:
+    print(f'Lecture impossible de la colonne « {TITRE_DESCRIPTION} » dans {EXISTANT} : rien n’est écrit (sa colonne ne doit jamais être perdue).')
+    sys.exit(1)
+  DESC, orphelines = lu
+  connus = {s['n'] for s in depart}
+  orphelines += [f'N° {n} (absent de la liste) : {str(v)[:60]}' for n, (v, _c, _h) in sorted(DESC.items()) if n not in connus and plein(v)]
+  if orphelines:
+    print(f'Descriptions sans ligne correspondante dans {EXISTANT} : rien n’est écrit (elles seraient effacées).\n- ' + '\n- '.join(orphelines))
+    sys.exit(1)
+
 wb = Workbook()
 ws = wb.active; ws.title = 'Sites'
-TETE = ['N°', 'Site', 'Adresse de connexion', 'Identifiant', 'Mode de connexion', 'Module', 'Arrivée des factures',
-        'Adresse de réception', 'Payeur (compte, carte, PayPal, IBAN)', 'Documents attendus', 'Fréquence', 'Prochain passage',
-        'Page des factures (robot)', 'État au 06/12/2026', 'Description (Franck)']
+# mêmes cases comptées que l'écran (CASES_COMPTEES de api/_sites_preuves.js) : la Description de Franck n'est jamais comptée
+COMPTEES = {'Site': 'site', 'Adresse de connexion': 'connexion', 'Identifiant': 'identifiant', 'Mode de connexion': 'mode', 'Module': 'module',
+            'Payeur (compte, carte, PayPal, IBAN)': 'paiement', 'Mail qui reçoit': 'mail'}
+I_DESC = TETE.index(TITRE_DESCRIPTION)
+ws.append(['Collecte compta 2026 - tableau des sites'])
+ws.append(['vert = information vérifiée avec sa source'])
 ws.append(TETE)
+def payeur_brut(x):
+  payeur = C.get(x['n'], ('', '', 'À relever', ''))[2]
+  return x['fiche']['paiement'] if x['fiche'].get('paiement') and payeur == 'À relever' else payeur
+try:
+  P = preuves({str(x['n']): payeur_brut(x) for x in depart})
+except Exception as e:
+  print(f'Preuves des sites illisibles (scripts/preuves-sites.mjs) : rien n’est écrit.\n{e}')
+  sys.exit(1)
+sures, total = 0, 0
 for s in sorted(depart, key=lambda x: x['n']):
   n, f = s['n'], s['fiche']
-  arr, rec, payeur, etat = C.get(n, ('À relever', '—', 'À relever', ''))
-  if f.get('paiement') and payeur == 'À relever': payeur = f['paiement']
+  # _rec : ancien constat de l'adresse de réception, sans source : plus affiché (07/12), remplacé par « Mail qui reçoit » prouvé
+  arr, _rec, _p, etat = C.get(n, ('À relever', '—', 'À relever', ''))
+  payeur, ps = P['payeurs'][str(n)], P['sites'][str(n)]
   docs, freq = FAMILLE[famille(n)]
   if n in (41, 42, 43): docs, freq = 'Aucun (plan gratuit)', 'Aucune'
   r = robot.get(n, {})
-  ws.append([n, f['site'], f['connexion'], f['identifiant'], f['mode'], f['module'], arr, rec, payeur, docs, freq,
-             '—' if freq == 'Aucune' else prochain(freq), r.get('documents') or '', etat, s.get('description', '')])
+  mail = ps['mail'] + ('' if ps['boite'] else ' (boîte non lue par l’outil)') if ps['mail'] else ps['mailVide']
+  ws.append([n, f['site'], f['connexion'], f['identifiant'], f['mode'], f['module'], arr, mail, payeur, docs, freq,
+             '—' if freq == 'Aucune' else prochain(freq), r.get('documents') or '', etat, (DESC.get(n) or (None, None))[0]])
+  ligne = ws[ws.max_row]
+  # Description : valeur ET style de la cellule de Franck, recopiés tels quels
+  _v, ancienne, hauteur = DESC.get(n) or (None, None, None)
+  if ancienne is not None:
+    d = ligne[I_DESC]
+    if ancienne.has_style:
+      d.font, d.fill, d.border, d.alignment = copy(ancienne.font), copy(ancienne.fill), copy(ancienne.border), copy(ancienne.alignment)
+      d.number_format, d.protection = ancienne.number_format, copy(ancienne.protection)
+    if ancienne.comment is not None: d.comment = Comment(ancienne.comment.text, ancienne.comment.author or 'Franck')
+    if ancienne.hyperlink is not None: d.hyperlink = copy(ancienne.hyperlink)
+  if hauteur is not None: ws.row_dimensions[ligne[0].row].height = hauteur
+  # cases sûres : celles de l'écran (casesSures), et seulement si la case affichée est la valeur prouvée
+  for i, titre in enumerate(TETE):
+    if titre not in COMPTEES: continue
+    total += 1
+    cle = COMPTEES[titre]
+    e = ps['surete'][cle]
+    if e['sure'] and (cle == 'mail' or str(ligne[i].value or '') == ps['valeurs'][cle]):
+      sures += 1
+      ligne[i].fill = VERT
+      ligne[i].comment = Comment(f"source : {e['source']} ; le {e['date']}", 'Mon QG')
+ws['A2'] = f'vert = information vérifiée avec sa source — {sures} cases sûres sur {total} (sans la colonne {TITRE_DESCRIPTION})'
 
 wd = wb.create_sheet('Documents')
 wd.append(['N°', 'Site', 'Document', 'Période', 'Statut', 'Détail'])
@@ -131,12 +263,15 @@ TROUS = [
 ]
 for t in TROUS: wd.append(list(t))
 
-for feuille in (ws, wd):
-  for c in feuille[1]:
+for feuille, tete in ((ws, 3), (wd, 1)):
+  for c in feuille[tete]:
     c.font = Font(bold=True, color='FFFFFF', name='Century Gothic'); c.fill = PatternFill('solid', fgColor='305496')
-  for ligne in feuille.iter_rows(min_row=2):
-    for c in ligne: c.font = Font(name='Century Gothic', size=10); c.alignment = Alignment(wrap_text=True, vertical='top')
+  for ligne in feuille.iter_rows(min_row=tete + 1):
+    for c in ligne:
+      if feuille is ws and c.column == I_DESC + 1 and c.row > tete: continue  # Description : style de Franck gardé
+      c.font = Font(name='Century Gothic', size=10); c.alignment = Alignment(wrap_text=True, vertical='top')
   for i, col in enumerate(feuille.columns, 1):
-    feuille.column_dimensions[get_column_letter(i)].width = min(45, max(8, max(len(str(c.value or '')) for c in col) * 0.9))
-  feuille.freeze_panes = 'C2'; feuille.auto_filter.ref = feuille.dimensions
-wb.save(sys.argv[1] if len(sys.argv) > 1 else 'sites.xlsx')
+    feuille.column_dimensions[get_column_letter(i)].width = min(45, max(8, max(len(str(c.value or '')) for c in col if c.row >= tete) * 0.9))
+  feuille.freeze_panes = f'C{tete + 1}'; feuille.auto_filter.ref = f'A{tete}:{get_column_letter(feuille.max_column)}{feuille.max_row}'
+ws['A1'].font = Font(bold=True, size=14, name='Century Gothic'); ws['A2'].font = Font(italic=True, name='Century Gothic', size=10)
+wb.save(SORTIE)

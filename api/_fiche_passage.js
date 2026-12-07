@@ -7,16 +7,22 @@
 //    ressemble à un secret est masquée (même règle que la saisie, api/_secret.js) ;
 //  - Impôts (impots.gouv, FranceConnect) : la ligne reste, le robot ne s'y connecte jamais (« à faire par Franck », sans adresse) ;
 //  - connexion via Google, Apple, Facebook, Microsoft ou FranceConnect : jamais par le robot (« à faire par Franck ») ;
-//  - banques : lecture seule stricte (jamais « Valider ») ; ailleurs, lecture seule aussi (seulement des téléchargements de PDF).
+//  - banques : lecture seule stricte (jamais « Valider ») ; ailleurs, lecture seule aussi (seulement des téléchargements de PDF) ;
+//  - décision de Franck du 07/12/2026 : une banque (ou crypto, courtage) n'est JAMAIS « robot » tout court ; elle est
+//    « robot + validation de Franck » (Franck valide sur son téléphone, SMS ou appli ; toujours en lecture seule ; le robot ne
+//    s'y connecte jamais sans cette validation ; passage codé sur la branche agent/banques-validation) ; de même pour tout site
+//    dont le mode demande un code (SMS, mail, téléphone) : le robot ne tape jamais un code lui-même.
 // Jamais de faux vert : un site « non vérifié » (ou à revérifier, contrôle impossible) n'est jamais vert ; un document non lu
 // (contrôle impossible) ou non vérifié est à chercher, jamais compté trouvé. Fonctions pures (tests/fiche-passage.test.js).
+import { createRequire } from 'node:module';
 import { ADRESSES_INTERDITES, TIERS } from '../pc/sites.mjs';
 import { secretDeSaisie } from './_secret.js';
 
 // Texte comparé sans majuscules ni accents (« Impôts », « FRANCE-CONNECT », « via France Connect + » se lisent pareil).
 const sansAccents = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export const IMPOTS = /impot|dgfip|franceconnect/;
-export const BANQUE = /banque|\bbank\b|credit agricole|\blcl\b|\bbred\b|societe generale|\bbunq\b|\bn26\b|trade republic|boursorama|fortuneo|qonto|revolut|caisse d.epargne|credit mutuel|\bbnp\b|banque postale|\bcic\b|hello ?bank|shine|binance|paypal/;
+// Banques, néobanques, paiement, crypto et courtage reconnus par leur nom (relecture du 07/12 : « shine » seul mot, jamais « Sunshine »)
+export const BANQUE = /banque|\bbank\b|boursobank|credit agricole|\blcl\b|\bbred\b|societe generale|\bsg\b|\bbunq\b|\bn26\b|trade ?republic|boursorama|fortuneo|\bqonto\b|revolut|caisse d.epargne|credit mutuel|\bbnp\b|\bcic\b|hello ?bank|\bshine\b|\bing\b|monabanq|\betoro\b|\bwise\b|\bnickel\b|\bledger\b|bitstack|\blydia\b|sumeria|binance|paypal|coinbase|kraken|bitpanda|crypto|degiro|bourse direct|saxo|interactive brokers|courtage|bforbank|\bbourso\b|\bamex\b|american express|younited|cetelem|cofidis|\bfloa\b|\boney\b|klarna|\balma\b|\bstripe\b|sumup|skrill|bitvavo|bybit|\bokx\b|coinhouse|\bmeria\b|bitget|kucoin|\bxtb\b|trading ?212|\bibkr\b|scalable|linxea|yomoni|ramify|\bswan\b|\bblank\b/;
 // Connexion par un autre compte (relecture du 07/12) : cherchée dans le mode collé (sans espaces, tirets ni ponctuation, « + »
 // gardé) pour les noms longs, et mot par mot pour les noms courts (« Live », « Meta », « FC+ », « SSO ») ; en plus de TIERS
 // (pc/sites.mjs, règle du robot des factures).
@@ -30,6 +36,7 @@ export const REGLES = Object.freeze([
   'Lecture seule : seulement télécharger des PDF ; jamais payer, valider, virer, signer, modifier ni supprimer.',
   'Jamais de connexion via Google, Apple, Facebook, Microsoft ou FranceConnect : ces sites sont « à faire par Franck ».',
   'Le robot ne va que sur une adresse https avec une connexion propre au site (identifiant et mot de passe) ; tout autre mode est « à faire par Franck ».',
+  'Banque, crypto, courtage ou site qui demande un code : « robot + validation de Franck » ; le robot ne s’y connecte jamais sans la validation de Franck sur son téléphone et n’y tape jamais un code.',
   'Impôts (impots.gouv) : le robot ne s’y connecte jamais ; la ligne reste pour Franck.'
 ]);
 // documents à chercher : seul un état lu « complet », « à venir », « aucun document attendu » ou « introuvable (décidé) » en dispense
@@ -50,10 +57,29 @@ export function modeConnexion(mode) {
   return { tiers: null, propre: propreAuSite, raison: propreAuSite ? null : `mode « ${String(mode || '').trim() || 'vide'} » non reconnu comme connexion propre au site (identifiant et mot de passe) : jamais par le robot` };
 }
 
-const HOTES_TIERS = /(^|\.)(google\.[a-z.]+|apple\.com|icloud\.com|facebook\.com|microsoft(online)?\.com|live\.com|outlook\.com|office\.com|franceconnect\.gouv\.fr)$/;
+// Noms des fiches « banque » du robot des factures (pc/sites-factures.json, type « banque ») : une fiche de l'outil qui porte ce
+// nom est une banque même si BANQUE ne la reconnaît pas.
+const req = createRequire(import.meta.url); // pc/sites-factures.json est aussi dans includeFiles (vercel.json)
+const BANQUES_FACTURES = (req('../pc/sites-factures.json').sites || []).filter((/** @type {any} */ x) => x.type === 'banque').map((/** @type {any} */ x) => sansAccents(x.nom).replace(/[^a-z0-9]+/g, ' ').trim()).filter(Boolean);
+const motsSeuls = (t) => ` ${sansAccents(t).replace(/[^a-z0-9]+/g, ' ').trim()} `;
+// Banque, plateforme crypto ou de courtage : nom du site (BANQUE), fiche « banque » de pc/sites-factures.json, module
+// « …:banques » (lmnp:banques) ou case de collecte « banque » rattachée au site (docs ou cases de la fiche).
+export const estBanque = (s, docs = []) => BANQUE.test(sansAccents(s.site)) || BANQUES_FACTURES.some((n) => motsSeuls(s.site).includes(` ${n} `))
+  || /(^|:)banques?$/.test(sansAccents(s.module))
+  || [...docs.map((d) => d && d.cle), ...(s.cases || [])].some((c) => /^banques?$/.test(String(c || '').split('|')[1] || ''));
+// Mode qui demande un code (SMS, mail, validation par téléphone ou dans l'appli, double authentification)
+export const MODE_CODE = /sms|valid|\btel\b|telephone|phone|appli|\bcode|2fa|otp|double auth|authentification forte|cle digitale|securipass|deux etapes|2 etapes|\ba2f\b|\bmfa\b|verification par e-?mail|one-?time|cle de securite|passkey|notification/;
+// Mode qui réserve le site à Franck (jamais, appli seule, pas de site, courrier papier, vide) : « à faire par Franck », même banque
+export const MODE_FRANCK = /jamais|franck seul|seul(ement)? (par )?franck|appli(cation)? seule(ment)?|seulement (par |sur )?l?.?appli|uniquement (par |sur )?l?.?appli|pas de site|sans site|courrier|papier/;
+export const BANQUE_CODE = MODE_CODE; // ancien nom (07/12)
+export const LIBELLE_VALIDATION = 'robot + validation de Franck';
+const HOTES_TIERS =/(^|\.)(google\.[a-z.]+|apple\.com|icloud\.com|facebook\.com|microsoft(online)?\.com|live\.com|outlook\.com|office\.com|franceconnect\.gouv\.fr)$/;
 /**
- * Accès du robot à un site : 'robot' ou 'franck' (avec les raisons). @param {any} s fiche du site @param {any[]} docs lignes de la liste
- * @returns {{ acces: 'robot' | 'franck', raisons: string[], impots: boolean, banque: boolean }}
+ * Accès du robot à un site (avec les raisons) : 'franck' (le robot n'y va jamais : impôts, autre compte, pas d'https, mode non
+ * reconnu hors banque), 'validation' (« robot + validation de Franck » : toute banque, crypto ou courtage, et tout site dont le
+ * mode demande un code ; le robot ne s'y connecte jamais sans la validation de Franck sur son téléphone) ou 'robot'.
+ * @param {any} s fiche du site @param {any[]} docs lignes de la liste (ou cases de collecte)
+ * @returns {{ acces: 'robot' | 'validation' | 'franck', libelle: string, validation: string | null, raisons: string[], impots: boolean, banque: boolean }}
  */
 export function accesRobot(s, docs = []) {
   const raisons = [], adr = String(s.connexion || '').trim();
@@ -61,12 +87,19 @@ export function accesRobot(s, docs = []) {
   try { hote = /^https?:/i.test(adr) ? new URL(adr).hostname.toLowerCase() : ''; } catch { hote = ''; }
   const impots = IMPOTS.test(sansAccents(s.site)) || ADRESSES_INTERDITES.test(adr) || /impots\.gouv|franceconnect/i.test(adr);
   if (impots) raisons.push('impôts : le robot ne s’y connecte jamais');
-  const m = modeConnexion(s.mode);
-  if (m.raison) raisons.push(m.raison);
+  const m = modeConnexion(s.mode), banque = estBanque(s, docs);
+  // une banque passe toujours par la validation de Franck : un mode non reconnu (sans autre compte) ne la bloque pas
+  const dejaRefuse = Boolean(m.raison && (m.tiers || !banque));
+  if (dejaRefuse) raisons.push(String(m.raison));
+  const modeVide = !String(s.mode || '').replace(/[\s—–\-.]/g, '');
+  if (!dejaRefuse && (modeVide || MODE_FRANCK.test(sansAccents(s.mode)))) raisons.push(`mode « ${String(s.mode || '').trim() || 'vide'} » : à faire par Franck (le robot n’y va pas, même pour une banque)`);
   if (HOTES_TIERS.test(hote)) raisons.push(`adresse d’un autre compte (${hote}) : jamais par le robot`);
   if (!/^https:\/\/[^\s]+$/i.test(adr) || !hote) raisons.push(adr ? 'adresse de connexion pas en https : jamais par le robot' : 'pas d’adresse de connexion https sur la fiche');
-  const banque = BANQUE.test(sansAccents(s.site)) || docs.some((d) => String(d.cle || '').split('|')[1] === 'banque');
-  return { acces: raisons.length ? 'franck' : 'robot', raisons, impots, banque };
+  // décision de Franck du 07/12 : jamais « robot » tout court sur une banque, ni sur un site qui demande un code
+  const validation = banque ? 'banque : le robot n’y va qu’avec la validation de Franck sur son téléphone (SMS ou appli), en lecture seule'
+    : MODE_CODE.test(sansAccents(s.mode)) ? 'code demandé (SMS, mail ou téléphone) : le robot n’y va qu’avec la validation de Franck, il ne tape jamais le code' : null;
+  const acces = raisons.length ? 'franck' : validation ? 'validation' : 'robot';
+  return { acces, libelle: acces === 'franck' ? 'à faire par Franck' : acces === 'validation' ? LIBELLE_VALIDATION : 'robot', validation: acces === 'validation' ? validation : null, raisons, impots, banque };
 }
 
 /**
@@ -87,8 +120,8 @@ export function fichePassage(ligne, s, an) {
   return {
     id: ligne.id, site: propre(ligne.site), module: ligne.module, statut: ligne.statut,
     // adresse donnée au robot seulement s'il a le droit d'y aller (impôts, FranceConnect, Google… : aucune adresse)
-    connexion: a.acces === 'robot' ? propre(s.connexion) : null, identifiant: propre(s.identifiant), mode: propre(s.mode),
-    acces: a.acces, aFaireParFranck: a.acces === 'franck', raisons: a.raisons, banque: a.banque, lectureSeule: true,
+    connexion: a.acces !== 'franck' ? propre(s.connexion) : null, identifiant: propre(s.identifiant), mode: propre(s.mode),
+    acces: a.acces, libelle: a.libelle, aFaireParFranck: a.acces === 'franck', validationFranck: a.acces === 'validation', validation: a.validation, raisons: a.raisons, banque: a.banque, lectureSeule: true,
     lecture: a.banque ? 'banque : lecture seule stricte, jamais « Valider »' : 'lecture seule : téléchargements de PDF seulement',
     champsManquants: ligne.champsManquants, aChercher,
     compte: { aChercher: aChercher.length, manquants: compte('manque'), nonVerifies: compte('non vérifié'), nonLus: compte('contrôle impossible') },
@@ -108,7 +141,7 @@ export function fichesDePassage(o, liste) {
   return {
     an: o.an, annees: o.annees || [o.an], regles: REGLES, fiches, erreurs: o.erreurs || [],
     sansSite: o.sansSite.map((d) => ({ cle: d.cle, an: d.an || o.an, type: d.type, module: d.module, raison: 'aucun site ne porte cette case : à rattacher dans l’outil' })),
-    total: { sites: fiches.length, robot: fiches.filter((f) => f.acces === 'robot').length, franck: fiches.filter((f) => f.aFaireParFranck).length, aChercher: fiches.reduce((n, f) => n + f.aChercher.length, 0), verts: fiches.filter((f) => f.vert).length, nonVerifies: fiches.filter((f) => f.statut !== 'vérifié').length }
+    total: { sites: fiches.length, robot: fiches.filter((f) => f.acces === 'robot').length, validation: fiches.filter((f) => f.acces === 'validation').length, franck: fiches.filter((f) => f.aFaireParFranck).length, aChercher: fiches.reduce((n, f) => n + f.aChercher.length, 0), verts: fiches.filter((f) => f.vert).length, nonVerifies: fiches.filter((f) => f.statut !== 'vérifié').length }
   };
 }
 

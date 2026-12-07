@@ -31,7 +31,8 @@ const plein = (v) => v != null && String(v).trim() !== '';
  * Contrôle d'une source (V1). Renvoie null si c'est une preuve, sinon la raison du refus.
  *  - { type: 'releve', releve, ligne } : une ligne d'un relevé nommé ;
  *  - { type: 'piece', empreinte } : une pièce avec son empreinte SHA-256 (64 caractères hexadécimaux) ;
- *  - { type: 'site', site, lu_le } : une lecture de site datée.
+ *  - { type: 'site', site, lu_le } : une lecture de site datée ;
+ *  - { type: 'mail', id, de, a, recu_le } : un mail réellement reçu (id du mail, expéditeur, adresse destinataire, date).
  * Tout le reste (texte libre, objet sans type) est une note libre : refusée comme preuve.
  * @param {any} s
  */
@@ -41,7 +42,8 @@ export function raisonSource(s) {
   if (s.type === 'releve') return plein(s.releve) && plein(s.ligne) ? null : 'ligne de relevé incomplète : il faut le relevé et la ligne';
   if (s.type === 'piece') return /^[0-9a-f]{64}$/i.test(String(s.empreinte || '')) ? null : 'pièce sans empreinte SHA-256 : pas une preuve';
   if (s.type === 'site') return plein(s.site) && dateValide(s.lu_le) ? null : 'lecture de site sans site ou sans date';
-  return `type de source « ${String(s.type || '').slice(0, 30)} » inconnu (releve, piece ou site)`;
+  if (s.type === 'mail') return plein(s.id) && /@/.test(String(s.de || '')) && /@/.test(String(s.a || '')) && dateValide(s.recu_le) ? null : 'mail sans id, expéditeur, destinataire ou date : pas une preuve';
+  return `type de source « ${String(s.type || '').slice(0, 30)} » inconnu (releve, piece, site ou mail)`;
 }
 
 /**
@@ -54,19 +56,34 @@ export function refuserStatutSaisi(entree) {
   return null;
 }
 
+// Doute écrit dans la méthode (relecture du 07/12) : la valeur n'est pas prouvée telle quelle
+export const DOUTE = /suppos|presum|dedui|devin|non verifi|pas verifi|a verifier|a controler|a confirmer|a revoir|probabl|sans doute|peut-etre|retouch|corrige|converti|ajout|modifi|devenu|non lue?\b|ecrit en http|\bhttps ici\b/;
+// Champs permis dans un enregistrement (3e relecture du 07/12) : tout autre champ est refusé
+export const CHAMPS_ENREGISTREMENT = Object.freeze(['valeur', 'source', 'date', 'methode', 'aVerifier']);
+// Domaine d'une adresse (« espace-client.credit-agricole.fr » → « credit-agricole.fr » ; « cfspro.impots.gouv.fr » → « impots.gouv.fr »)
+const domaine = (u) => { let h = ''; try { h = new URL(String(u)).hostname.toLowerCase(); } catch { return ''; } const p = h.split('.'); return p.slice(/^(gouv|co|com|org|net|ac)$/.test(p[p.length - 2] || '') ? -3 : -2).join('.'); };
 /**
  * Contrôle d'un enregistrement (V1) : valeur, source (preuve), date, méthode ; aucun statut saisi (V2).
  * @param {any} e @returns {{ erreur: string } | { enregistrement: { valeur: any, source: any, date: string, methode: string } }}
  */
 export function controlerEnregistrement(e) {
   if (!e || typeof e !== 'object' || Array.isArray(e)) return { erreur: 'enregistrement illisible' };
-  const statut = refuserStatutSaisi(e);
+  // relecture du 07/12 (G3) : « aVerifier » est le seul champ de doute permis ; rempli, la valeur n'est jamais une preuve
+  if (plein(e.aVerifier)) return { erreur: `à vérifier : ${String(e.aVerifier).trim().slice(0, 160)} (pas une preuve)` };
+  const statut = refuserStatutSaisi((({ aVerifier: _a, ...r }) => r)(e));
   if (statut) return { erreur: statut };
+  const inconnus = Object.keys(e).filter((k) => !CHAMPS_ENREGISTREMENT.includes(k));
+  if (inconnus.length) return { erreur: `champ inconnu dans l’enregistrement : ${inconnus.join(', ').slice(0, 80)} (permis : ${CHAMPS_ENREGISTREMENT.join(', ')})` };
   const manquent = ['valeur', 'source', 'date', 'methode'].filter((k) => !plein(e[k]));
   if (manquent.length) return { erreur: `écriture refusée (V1) : il manque ${manquent.join(', ')}` };
   const src = raisonSource(e.source);
   if (src) return { erreur: src };
   if (!dateValide(e.date)) return { erreur: 'date illisible (AAAA-MM-JJ)' };
+  // relecture du 07/12 (G3) : une méthode qui dit « supposé », « à vérifier » ou que la valeur a été retouchée n'est pas une preuve
+  // source « site » d'une adresse : la valeur est l'adresse lue, sur la page lue (même domaine) ou donnée par la page (source.adresse_lue)
+  if (e.source.type === 'site' && /^https?:\/\//i.test(String(e.valeur)) && !(String(e.valeur) === String(e.source.site) || (plein(e.source.adresse_lue) && String(e.valeur) === String(e.source.adresse_lue))
+    || (domaine(e.valeur) && domaine(e.valeur) === domaine(e.source.site)))) return { erreur: 'source « site » : la valeur doit être l’adresse lue sur cette page (même site, ou « adresse_lue » de la page)' };
+  if (DOUTE.test(String(e.methode).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())) return { erreur: 'méthode qui dit « supposé », « à vérifier » ou une valeur retouchée : pas une preuve (mettre le doute dans aVerifier)' };
   return { enregistrement: { valeur: e.valeur, source: e.source, date: e.date, methode: String(e.methode).trim().slice(0, 120) } };
 }
 

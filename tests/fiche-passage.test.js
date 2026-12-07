@@ -255,3 +255,91 @@ test('V7 relecture : la liste est lue après les sources (jamais deux grosses le
   const m = new Map([[CLE_LISTE, { sites: unSite(), version: 1 }]]), arret = new AbortController(); arret.abort();
   await assert.rejects(attendusDuJour({ lire: async (k) => m.get(k) ?? null, auj: AUJ, etats: async () => ({}), signal: arret.signal }), /arrêtée par le délai/);
 });
+
+test('décision du 07/12 : une banque, une crypto ou un courtage n’est jamais « robot » tout court mais « robot + validation de Franck », quel que soit le mode', async () => {
+  const VAL = /validation de Franck sur son téléphone \(SMS ou appli\), en lecture seule/;
+  const banque = (site, mode, connexion = 'https://banque.invalid/connexion', module = 'perso', docs = []) => accesRobot({ site, connexion, mode, module }, docs);
+  for (const [site, mode] of [['LCL', 'Validation tel'], ['Crédit Agricole Perso', 'Validation tel'], ['BRED', 'Code SMS'], ['bunq', 'Validation tél'], ['Binance', 'Mot de passe + 2FA'],
+    ['N26', 'code reçu'], ['Trade Republic', 'Mot de passe'], ['Banque Fausse', 'Mot de passe seul'], ['PayPal', 'Reçu par mail'], ['BoursoBank', 'mdp'], ['ING', 'mot de passe'],
+    ['Monabanq', 'mdp'], ['eToro', 'mdp'], ['Wise', 'mdp'], ['Compte Nickel', 'mdp'], ['Ledger', 'mdp'], ['Bitstack', 'mdp'], ['Shine', 'mdp']]) {
+    const a = banque(site, mode);
+    assert.equal(a.acces, 'validation', `${site} (${mode})`);
+    assert.equal(a.libelle, 'robot + validation de Franck', site);
+    assert.equal(a.banque, true, site);
+    assert.match(String(a.validation), VAL, site);
+    assert.deepEqual(a.raisons, [], site);
+  }
+  // « Sunshine » n'est pas « Shine » ; un site ordinaire reste robot
+  assert.equal(banque('Sunshine Location', 'Mot de passe seul').banque, false);
+  assert.equal(banque('Sunshine Location', 'Mot de passe seul').acces, 'robot');
+  // reconnue aussi par le module des banques, par une case de collecte bancaire (gestion ou LMNP) ou par la fiche « banque » du robot des factures
+  assert.equal(banque('Néo Fausse', 'Mot de passe', 'https://neo.invalid/', 'lmnp:banques').acces, 'validation');
+  assert.equal(banque('Néo Fausse', 'Mot de passe', 'https://neo.invalid/', 'fci', [{ cle: 'fci|banque|releve' }]).acces, 'validation');
+  assert.equal(banque('Néo Fausse', 'Mot de passe', 'https://neo.invalid/', 'perso', [{ cle: 'lmnp|banques|releve' }]).acces, 'validation');
+  assert.equal(accesRobot({ site: 'Néo Fausse', connexion: 'https://neo.invalid/', mode: 'Mot de passe', module: 'fci', cases: ['chelsy|banque|releve'] }).acces, 'validation');
+  const factures = JSON.parse(readFileSync(new URL('../pc/sites-factures.json', import.meta.url), 'utf8')).sites.filter((x) => x.type === 'banque');
+  assert.ok(factures.length >= 11);
+  for (const f of factures) assert.equal(banque(f.nom, 'Mot de passe', f.connexion).acces, 'validation', f.nom);
+  // une banque via un autre compte ou sans https reste « à faire par Franck » (le robot n'y va jamais)
+  assert.equal(banque('LCL', 'Compte Google').acces, 'franck');
+  assert.equal(banque('LCL', 'Mot de passe', 'http://lcl.invalid/').acces, 'franck');
+  // F6 : un site non bancaire qui demande un code SMS ou un code mail passe aussi par la validation de Franck
+  for (const mode of ['Code SMS', 'Site et code mail', 'Mot de passe (code sur mail)', 'Validation tel']) {
+    const nb = accesRobot({ site: 'Booking', connexion: 'https://admin.booking.com/', mode, module: 'lmnp:saintmaurice' });
+    assert.equal(nb.acces, 'validation', mode); assert.equal(nb.banque, false, mode);
+    assert.match(String(nb.validation), /code demandé .* validation de Franck, il ne tape jamais le code/, mode);
+  }
+  assert.equal(accesRobot({ site: 'Booking', connexion: 'https://admin.booking.com/', mode: 'Mot de passe seul' }).acces, 'robot');
+  // fiche de passage : adresse donnée (le robot y va, avec la validation), jamais « à faire par Franck », compteur à part
+  const f = fiches(unSite({ ...FICHE, site: 'Trade Republic', mode: 'Mot de passe' })), x = f.fiches[0];
+  assert.equal(x.acces, 'validation'); assert.equal(x.validationFranck, true); assert.equal(x.aFaireParFranck, false);
+  assert.equal(x.connexion, FICHE.connexion); assert.equal(x.libelle, 'robot + validation de Franck'); assert.match(x.lecture, /banque : lecture seule stricte/);
+  assert.deepEqual([f.total.robot, f.total.validation, f.total.franck], [0, 1, 0]);
+  assert.ok(f.regles.some((r) => /robot \+ validation de Franck/.test(r)));
+  // TOUTES les fiches de la liste de départ où estBanque est vrai (pas une liste de noms) : jamais « robot »
+  const { listeDeDepart } = await import('../api/_sites.js');
+  const { estBanque } = await import('../api/_fiche_passage.js');
+  const liste = listeDeDepart().liste, banques = liste.filter((s) => estBanque(s));
+  assert.ok(banques.length >= 11, `${banques.length} banques`);
+  for (const s of banques) {
+    const a = accesRobot(s);
+    assert.notEqual(a.acces, 'robot', s.site);
+    if (!a.raisons.length) { assert.equal(a.acces, 'validation', s.site); assert.match(String(a.validation), VAL, s.site); }
+  }
+  assert.equal(accesRobot(liste.find((s) => s.site === 'Trade Republic')).acces, 'validation');
+  // et aucune fiche dont le mode demande un code n'est « robot »
+  for (const s of liste.filter((s) => /sms|code|valid/i.test(s.mode))) assert.notEqual(accesRobot(s).acces, 'robot', s.site);
+});
+
+test('3e relecture du 07/12 (M6, F1, F2, M8) : mode réservé à Franck = « à faire par Franck » même pour une banque ; banques et formes de code ajoutées ; pc/sites-factures.json embarqué', () => {
+  const a = (site, mode, connexion = 'https://compte.invalid/connexion') => accesRobot({ site, connexion, mode, module: 'perso' });
+  // M6 : jamais, Franck seulement, appli seulement, pas de site web, courrier papier, vide (même une banque)
+  for (const mode of ['jamais', 'Franck seulement', 'Appli seulement', 'appli seule', 'pas de site web', 'Courrier papier', '', '—']) {
+    for (const site of ['LCL', 'Binance', 'Booking']) {
+      const x = a(site, mode);
+      assert.equal(x.acces, 'franck', `${site} (${mode})`);
+      assert.equal(x.libelle, 'à faire par Franck', `${site} (${mode})`);
+      assert.ok(x.raisons.some((r) => /à faire par Franck|non reconnu/.test(r)), `${site} (${mode})`);
+      assert.equal(x.raisons.length, new Set(x.raisons).size, `raison en double : ${site} (${mode})`);
+    }
+  }
+  // F1 : nouvelles banques, crypto et courtage reconnues (validation de Franck, jamais robot tout court)
+  for (const site of ['BforBank', 'Bourso', 'Amex', 'American Express', 'Younited', 'Cetelem', 'Cofidis', 'Floa', 'Oney', 'Klarna', 'Alma', 'Stripe', 'SumUp', 'Skrill',
+    'Bitvavo', 'Bybit', 'OKX', 'Coinhouse', 'Meria', 'Bitget', 'Kucoin', 'XTB', 'Trading 212', 'IBKR', 'Scalable Capital', 'Linxea', 'Yomoni', 'Ramify', 'Swan', 'Blank']) {
+    const x = a(site, 'Mot de passe');
+    assert.equal(x.banque, true, site); assert.equal(x.acces, 'validation', site);
+  }
+  assert.equal(a('Almanach Fictif', 'Mot de passe').banque, false); // « alma » seulement en mot entier
+  // F2 : formes de code (site ordinaire) : validation de Franck, il ne tape jamais le code
+  for (const mode of ['deux étapes', 'A2F', 'MFA', 'vérification par e-mail', 'one-time password', 'clé de sécurité', 'passkey', 'notification sur le téléphone'].map((c) => `Mot de passe + ${c}`)) {
+    const x = a('Site Ordinaire', mode);
+    assert.equal(x.acces, 'validation', mode); assert.match(String(x.validation), /il ne tape jamais le code/, mode);
+  }
+  // M8 : la liste des banques du robot des factures est lue par req(...) et embarquée par Vercel
+  const src = readFileSync(new URL('../api/_fiche_passage.js', import.meta.url), 'utf8');
+  assert.match(src, /const req = createRequire\(import\.meta\.url\)/);
+  assert.match(src, /req\('\.\.\/pc\/sites-factures\.json'\)/);
+  const v = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.match(v.functions['api/home.js'].includeFiles, /pc\/sites-factures\.json/);
+  assert.match(v.functions['api/home.js'].includeFiles, /config\/sites-depart\.json/);
+});

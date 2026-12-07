@@ -25,7 +25,11 @@ export { contientSecret };
 import { identifiantHorsFormat, normaliser, comparerChamp } from './_formats.js';
 import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
 import { verifierPc, CLE_DERNIER_PC } from './_cle_pc.js'; // V8 : robot du PC, action « passage » seulement (signature Ed25519)
+import { listeDeDepart, sourcesDeDepart, completerDepuisDepart } from './_sites_depart.js'; // 07/12 : liste de départ et « completer »
+export { listeDeDepart, sourcesDeDepart, completerDepuisDepart };
 import { accesRobot } from './_fiche_passage.js'; // V7 : même règle d'accès du robot à la saisie et dans la fiche de passage
+import { payeParReleve, motsDuSite, masquerLibelle, EXCLUS_RELEVE, controlerMail, NATURES_MAIL, expediteurDuSite, mailDeDepart, boiteLue, casesSures, compteurCases, CASES_COMPTEES } from './_sites_preuves.js'; // 07/12 : preuves (relevés, mails reçus, cases sûres)
+export { payeParReleve, motsDuSite, masquerLibelle, EXCLUS_RELEVE, controlerMail, NATURES_MAIL, expediteurDuSite, mailDeDepart, boiteLue, casesSures, compteurCases, CASES_COMPTEES };
 
 const req = createRequire(import.meta.url);
 const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
@@ -34,6 +38,8 @@ export const COLONNES = /** @type {const} */ ([
   ['site', 'Site'], ['connexion', 'Adresse de connexion'], ['identifiant', 'Identifiant'], ['mode', 'Mode de connexion'],
   ['module', 'Module concerné'], ['paiement', 'Source de paiement'], ['description', 'Description']
 ]);
+// Écran /sites : les 7 colonnes du Word + « Mail qui reçoit » (07/12) avant la Description de Franck
+export const COLONNES_ECRAN = /** @type {const} */ ([...COLONNES.slice(0, 6), ['mail', 'Mail qui reçoit'], COLONNES[6]]);
 export const CHAMPS_OUTIL = ['site', 'connexion', 'identifiant', 'mode', 'module', 'paiement']; // tenus par l'outil
 export const CINQ_CHAMPS = ['connexion', 'identifiant', 'mode', 'module', 'paiement']; // à remplir pour qu'un site soit complet
 export const STATUTS = ['non vérifié', 'vérifié', 'à revérifier', 'contrôle impossible', 'compte clos'];
@@ -60,7 +66,7 @@ export function adresseAvecSecret(u) {
 const SECRET_VALEUR = { test: secretDeSaisie }; // 5e relecture : après « mot de passe / mdp / code », seule une indication de la liste fermée passe (api/_secret.js)
 
 const norm = (s) => normaliser(s); // règle de comparaison unique (api/_formats.js)
-const plat = (s) => norm(s).replace(/[^a-z0-9]+/g, '');
+export const plat = (s) => norm(s).replace(/[^a-z0-9]+/g, '');
 // date de Paris d'un instant ISO (12 mois comptés en jours de Paris, relecture du 06/12)
 export const dateParis = (iso) => (/T/.test(String(iso)) ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso)) : String(iso).slice(0, 10));
 const ajouterMois = (iso, n) => { const [a, m, j] = dateParis(iso).split('-').map(Number); const t = new Date(Date.UTC(a, m - 1 + n, 1)); const fin = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(j, fin)).padStart(2, '0')}`; };
@@ -89,7 +95,7 @@ export function controlerSaisie(entree, { partiel = false, modules = modulesPerm
     const t = String(v ?? '').normalize('NFC').trim(); // V8 : même écriture des accents partout (contrôle et comparaison)
     if (t.length > LONGUEUR[k]) return { erreur: `champ « ${k} » trop long (${LONGUEUR[k]} caractères au plus)` };
     if (k !== 'connexion' && SECRET_VALEUR.test(t)) return { erreur: `champ « ${k} » refusé : il contient un mot de passe ou un code (SEC3), à garder dans un gestionnaire de mots de passe` };
-    valeurs[k] = k === 'mode' ? masquerTelephones(t) : t; // 6e relecture : n° de téléphone d'un mode (« code envoyé par SMS au 06… ») masqué
+    valeurs[k] = k === 'mode' ? masquerTelephones(t) : k === 'paiement' ? masquerLibelle(t) : t; // 3e relecture du 07/12 : IBAN ou n° de carte d'un paiement masqué dès la saisie // 6e relecture : n° de téléphone d'un mode (« code envoyé par SMS au 06… ») masqué
   }
   if (!partiel && !valeurs.site) return { erreur: 'il manque le nom du site' };
   if ('site' in valeurs && !valeurs.site) return { erreur: 'le nom du site ne peut pas être vide' };
@@ -105,7 +111,7 @@ export function controlerSaisie(entree, { partiel = false, modules = modulesPerm
   return { valeurs };
 }
 
-const historique = (s, le, quoi) => [...(s.historique || []), { le, quoi }].slice(-200);
+export const historique = (s, le, quoi) => [...(s.historique || []), { le, quoi }].slice(-200);
 const idDe = (nom) => 's-' + (plat(nom).slice(0, 40) || 'site');
 
 /**
@@ -138,7 +144,9 @@ export function modifierSite(liste, id, entree, le, o = {}) {
   if (c.valeurs.site && liste.some((x) => x.id !== id && plat(x.site) === plat(c.valeurs.site))) return { erreur: `le nom « ${c.valeurs.site} » est déjà pris par un autre site` };
   const changes = Object.keys(c.valeurs).filter((k) => c.valeurs[k] !== s[k]);
   if (!changes.length) return { liste, site: s };
-  const site = { ...s, ...c.valeurs, modifie_le: le, historique: historique(s, le, `modifié à la main : ${changes.map((k) => `${k} « ${s[k]} » → « ${c.valeurs[k]} »`).join(', ')} (à revérifier)`) };
+  // 07/12 (V1) : la source d'un champ changé à la main ne prouve plus la nouvelle valeur : elle est retirée
+  const sources = s.sources ? Object.fromEntries(Object.entries(s.sources).filter(([k]) => !changes.includes(k))) : null;
+  const site = { ...s, ...c.valeurs, ...(sources ? { sources } : {}), modifie_le: le, historique: historique(s, le, `modifié à la main : ${changes.map((k) => `${k} « ${s[k]} » → « ${c.valeurs[k]} »`).join(', ')} (à revérifier)`) };
   return { liste: liste.map((x) => (x.id === id ? site : x)), site };
 }
 
@@ -268,10 +276,13 @@ export function statutSite(s, auj) {
 const manquants = (s) => CINQ_CHAMPS.filter((k) => !String(s[k] || '').trim());
 
 /** Tableau de l'écran : une ligne par site (ouverts d'abord), 6 champs de l'outil + statut ; la Description est jointe telle quelle pour l'affichage. */
-export function tableauSites(liste, descriptions, auj) {
-  return [...liste].sort((a, b) => Number(!!a.clos) - Number(!!b.clos) || a.site.localeCompare(b.site, 'fr')).map((s) => ({
-    id: s.id, ...Object.fromEntries(CHAMPS_OUTIL.map((k) => [k, s[k] || ''])), description: Object.prototype.hasOwnProperty.call(descriptions || {}, s.id) ? descriptions[s.id] : '',
-    statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), controleImpossibleDepuis: s.impossible_depuis || null, ecartEtPanne: ecartOuvert(s) && !!s.impossible_depuis, champsManquants: manquants(s), robot: (({ acces, raisons }) => ({ acces, raisons }))(accesRobot(s)), verifie_le: s.verifie_le, confirme_le: s.confirme_le || null, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
+export function tableauSites(liste, descriptions, auj, paiements = null) {
+  return [...liste].sort((a, b) => Number(!!a.clos) - Number(!!b.clos) || a.site.localeCompare(b.site, 'fr')).map((s) => ({ s, paye: paiements ? payeParReleve(s, paiements) : null })).map(({ s, paye }) => ({
+    sources: masquerSources(s.sources), payeParReleve: paye, surete: casesSures(s, paye),
+    // « Mail qui reçoit » : prouvé par un mail reçu (avec la boîte lue ou non par l'outil), sinon vide avec la raison
+    mail: s.mail && 'enregistrement' in controlerMail(s.mail, s) ? { ...s.mail, boite: boiteLue(s.mail.valeur) } : null, mailVide: s.mail && 'enregistrement' in controlerMail(s.mail, s) ? null : String(s.mail_vide || 'aucun mail trouvé'),
+    id: s.id, ...Object.fromEntries(CHAMPS_OUTIL.map((k) => [k, k === 'paiement' ? masquerLibelle(s[k] || '') : s[k] || ''])), description: Object.prototype.hasOwnProperty.call(descriptions || {}, s.id) ? descriptions[s.id] : '',
+    statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), controleImpossibleDepuis: s.impossible_depuis || null, ecartEtPanne: ecartOuvert(s) && !!s.impossible_depuis, champsManquants: manquants(s), robot: (({ acces, libelle, validation, raisons }) => ({ acces, libelle, validation, raisons }))(accesRobot(s, (s.cases || []).map((cle) => ({ cle })))), verifie_le: s.verifie_le, confirme_le: s.confirme_le || null, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
   }));
 }
 
@@ -403,11 +414,18 @@ export function listeAttendueAnnees({ liste, annees, auj, etatsParAn = {}, proch
 
 // ---------- Extraction Word « Collecte compta 2026 - sites et sources » ----------
 /** Contenu du Word : une ligne par site (comptes clos compris, pour l'historique), les 7 colonnes ; Description recopiée telle quelle. */
+/** Sources de départ envoyées à l'écran : la valeur du paiement est masquée (IBAN, carte). @param {any} src */
+function masquerSources(src) {
+  const o = { ...(src || {}) };
+  if (o.paiement && typeof o.paiement === 'object') o.paiement = { ...o.paiement, valeur: masquerLibelle(o.paiement.valeur) };
+  return o;
+}
+
 export function extractionWord(liste, descriptions) {
   const d = descriptions || {};
   return {
     titre: TITRE_WORD, colonnes: COLONNES.map(([, t]) => t),
-    lignes: [...liste].sort((a, b) => a.site.localeCompare(b.site, 'fr')).map((s) => [...CHAMPS_OUTIL.map((k) => (k === 'site' && s.clos ? `${s.site} (compte clos le ${String(s.clos.le).slice(0, 10)})` : String(s[k] || ''))), Object.prototype.hasOwnProperty.call(d, s.id) ? d[s.id] : ''])
+    lignes: [...liste].sort((a, b) => a.site.localeCompare(b.site, 'fr')).map((s) => [...CHAMPS_OUTIL.map((k) => (k === 'site' && s.clos ? `${s.site} (compte clos le ${String(s.clos.le).slice(0, 10)})` : (k === 'paiement' ? masquerLibelle(s[k] || '') : String(s[k] || '')))), Object.prototype.hasOwnProperty.call(d, s.id) ? d[s.id] : ''])
   };
 }
 
@@ -496,18 +514,6 @@ export function ecartsWord(lignesWord, ex) {
 // ---------- Stockage et op `sites` ----------
 async function etatParDefaut() { const S = await import('./_souvenirs.js'); return { lire: S.etatLire, ecrire: S.etatEcrire }; }
 /** Liste et Descriptions avec leur numéro de version (V6 point 27 : une écriture faite sur une version dépassée est refusée). */
-/** Liste de départ (config/sites-depart.json : tableau de Franck du 06/12/2026, sans mot de passe), mise dans l'outil
- * par la même fonction que l'ajout à la main ; une fiche refusée par les contrôles est laissée de côté. */
-export function listeDeDepart(depart = req('../config/sites-depart.json')) {
-  let liste = []; const descriptions = {};
-  for (const x of depart.sites || []) {
-    const r = ajouterSite(liste, x.fiche, '2026-12-06T19:00:00.000Z');
-    if ('erreur' in r) continue;
-    liste = r.liste; if (x.description) descriptions[r.site.id] = x.description;
-  }
-  return { liste, descriptions };
-}
-
 export async function lireSites(lire, { depart = true } = {}) {
   const [l, d] = await Promise.all([lire(CLE_LISTE), lire(CLE_DESCRIPTIONS)]);
   const v = valeurEtat(l), t = valeurEtat(d);
@@ -538,7 +544,8 @@ export async function etatsParDefaut(an, jetonServeur) {
 
 /**
  * Op `sites` de api/home.js. GET vue=tableau (défaut) | chercher (&an=) | passage (fiches de passage, V7 ; robot GitHub permis) | agenda (COL13) | word ; POST { action, … } :
- * ajouter, modifier, retirer, rattacher, document, description (Franck), passage (robot GitHub, ou robot du PC signé : api/_cle_pc.js).
+ * ajouter, modifier, retirer, rattacher, document, description (Franck), completer (Franck : champs vides remplis depuis
+ * config/sites-depart.json, avec leur source), passage (robot GitHub, ou robot du PC signé : api/_cle_pc.js).
  * @param {any} req @param {any} res @param {{ guard: any, send: any, vientDeGithub?: any, jetonServeur?: any, env?: Record<string, any>, lire?: any, ecrire?: any, etats?: any, aujourdhui?: () => string, maintenant?: () => string }} d
  */
 export async function traiterSites(req, res, d) {
@@ -594,8 +601,11 @@ export async function traiterSites(req, res, d) {
       }
       // COL13 › COL14 : prochain passage de chaque site (agenda de collecte) et nombre de cases sans date de passage (alertes)
       const ag = agendaCollecte({ auj }), cs = casesDeCollecte(Number(auj.slice(0, 4)));
+      // 07/12 : « payé par » lu dans les relevés (table gardée la nuit par api/_moyen_paiement.js) ; table absente = rien affiché
+      const paiements = (valeurEtat(await Promise.resolve().then(() => lire('moyens-paiement')).catch(() => null)) || {}).table || null;
       const prochains = prochainsPassagesParSite(liste, ag.prochains, cs, (c) => { const l = siteDeCase(c, liste); return l ? l.site : null; });
-      return send(res, 200, { version, versionDescriptions, aujourdhui: auj, colonnes: COLONNES.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: tableauSites(liste, descriptions, auj).map((s) => ({ ...s, prochainPassage: prochains[s.id] ?? null })), casesSansSite: cs.filter((c) => !siteDeCase(c, liste)).length, casesSansDate: ag.total.casesSansDate });
+      const lignes = tableauSites(liste, descriptions, auj, paiements);
+      return send(res, 200, { version, versionDescriptions, aujourdhui: auj, colonnes: COLONNES_ECRAN.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: lignes.map((s) => ({ ...s, prochainPassage: prochains[s.id] ?? null })), cases: compteurCases(lignes), casesSansSite: cs.filter((c) => !siteDeCase(c, liste)).length, casesSansDate: ag.total.casesSansDate });
     }
     const a = corps.action;
     if (a === 'description') {
@@ -609,7 +619,8 @@ export async function traiterSites(req, res, d) {
       return send(res, 200, { ok: true });
     }
     if (a === 'passage' && !robot && !pcSigne) return send(res, 403, { erreur: 'le passage est noté par le robot seulement (statut posé par le code, V2)' });
-    const r = a === 'ajouter' ? ajouterSite(liste, corps.fiche, le)
+    const r = a === 'completer' ? completerDepuisDepart(liste, listeDeDepart().liste, le)
+      : a === 'ajouter' ? ajouterSite(liste, corps.fiche, le)
       : a === 'modifier' ? modifierSite(liste, corps.id, corps.fiche, le)
         : a === 'retirer' ? retirerSite(liste, corps.id, corps.raison, le)
           : a === 'rattacher' ? rattacherCase(liste, corps.id, corps.cle, le)
@@ -617,6 +628,7 @@ export async function traiterSites(req, res, d) {
               : a === 'passage' ? noterPassage(liste, corps.id, corps.vu, le)
                 : { erreur: 'action inconnue' };
     if ('erreur' in r) return send(res, 400, r);
+    if ('completes' in r && !r.completes.length) return send(res, 200, { ok: true, completes: [] }); // rien à compléter : rien écrit
     // V6 point 27 : écriture refusée si la liste a changé depuis la page (version envoyée) ou pendant ce calcul (relue)
     const vFraiche = (await lireS(lire)).version;
     if (vFraiche !== version || (corps.version != null && Number(corps.version) !== vFraiche)) return send(res, 409, { erreur: 'la liste des sites a changé ailleurs : recharge la page, rien n’a été écrit' });
@@ -626,7 +638,7 @@ export async function traiterSites(req, res, d) {
     if (a === 'passage') await ecrire(CLE_RELEVES, noterReleve(valeurEtat(await lire(CLE_RELEVES)) || {}, corps.id, corps.vu, le));
     // V7 : même règle d'accès du robot qu'à la fiche de passage ; un mode qui n'est pas une connexion propre est marqué « à faire par Franck »
     if (pcSigne) return send(res, 200, { ok: true }); // le PC n'apprend rien de la base (aucune lecture)
-    const acces = 'site' in r && r.site ? accesRobot(r.site) : null;
-    return send(res, 200, { ok: true, ...('site' in r && r.site && acces ? { site: { id: r.site.id, statut: statutSite(r.site, auj), robot: { acces: acces.acces, raisons: acces.raisons } } } : {}), ...(acces && acces.acces === 'franck' && /^(ajouter|modifier)$/.test(a) ? { avertissement: `à faire par Franck : ${acces.raisons.join(' ; ')}` } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}) });
+    const acces = 'site' in r && r.site ? accesRobot(r.site, (r.site.cases || []).map((/** @type {string} */ cle) => ({ cle }))) : null;
+    return send(res, 200, { ok: true, ...('site' in r && r.site && acces ? { site: { id: r.site.id, statut: statutSite(r.site, auj), robot: { acces: acces.acces, libelle: acces.libelle, validation: acces.validation, raisons: acces.raisons } } } : {}), ...(acces && acces.acces === 'franck' && /^(ajouter|modifier)$/.test(a) ? { avertissement: `à faire par Franck : ${acces.raisons.join(' ; ')}` } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}), ...('completes' in r ? { completes: r.completes } : {}) });
   } catch (e) { return send(res, 500, { error: 'serveur', message: e && e.message }); }
 }

@@ -1,0 +1,34 @@
+// Preuves des sites pour le tableau Excel (scripts/tableau-sites-excel.py) : les MÊMES fonctions que l'écran
+// (api/_sites.js listeDeDepart, api/_sites_preuves.js casesSures, controlerMail, masquerLibelle, api/_verite.js) ;
+// aucune copie des règles en Python (3e relecture du 07/12 : la copie divergeait).
+// Entrée (stdin, JSON) : { "payeurs": { "<n°>": "texte du payeur à afficher" } }.
+// Sortie (stdout, JSON) : { "sites": { "<n°>": { "valeurs": {...}, "surete": {...}, "mail": "..." | null, "boite": bool, "mailVide": "..." } },
+//   "payeurs": { "<n°>": "texte masqué" } }. Aucun mot de passe : la liste n'en contient pas.
+import { createRequire } from 'node:module';
+import { listeDeDepart } from '../api/_sites.js';
+import { casesSures, masquerLibelle, boiteLue, CASES_COMPTEES } from '../api/_sites_preuves.js';
+
+const req = createRequire(import.meta.url);
+const depart = req('../config/sites-depart.json');
+const nfc = (t) => String(t || '').normalize('NFC').trim();
+
+let brut = '';
+for await (const morceau of process.stdin) brut += morceau;
+const entree = brut.trim() ? JSON.parse(brut) : {};
+
+const { liste } = listeDeDepart(depart);
+const parNom = new Map(liste.map((s) => [nfc(s.site), s]));
+const sites = {};
+for (const x of depart.sites || []) {
+  const s = parNom.get(nfc(x.fiche && x.fiche.site));
+  if (!s) throw new Error(`site n° ${x.n} absent de la liste de départ (fiche refusée)`);
+  sites[x.n] = {
+    valeurs: Object.fromEntries(CASES_COMPTEES.filter((k) => k !== 'mail').map((k) => [k, k === 'paiement' ? masquerLibelle(s[k] || '') : String(s[k] || '')])),
+    surete: casesSures(s, null),
+    mail: s.mail ? s.mail.valeur : null,
+    boite: s.mail ? boiteLue(s.mail.valeur) : false,
+    mailVide: s.mail ? null : String(s.mail_vide || 'aucun mail trouvé')
+  };
+}
+const payeurs = Object.fromEntries(Object.entries(entree.payeurs || {}).map(([n, t]) => [n, masquerLibelle(t)]));
+process.stdout.write(JSON.stringify({ sites, payeurs }));
