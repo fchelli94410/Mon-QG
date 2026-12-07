@@ -163,7 +163,10 @@ export function soldesGrandLivre(texte) {
       const brut = l.slice(m[0].length), reste = avecSolde ? brut.replace(/(,\d{2})(?=\d)/g, '$1 ') : brut;
       const trouves = [...reste.matchAll(MONTANT)], a = trouves.map((x) => lireMontant(x[0]));
       const nomC = n === num ? lib : '';
-      if (avecSolde && (a.length === 2 || a.length === 3)) {
+      // relecture du 07/12 : solde suivi de « D »/« C » = format à sens écrit (ancien chemin) ; plus de 3 montants = illisible
+      const dernier = trouves[trouves.length - 1], sensEcrit = !!dernier && SENS.test(reste.slice(/** @type {number} */ (dernier.index) + dernier[0].length));
+      if (avecSolde && !sensEcrit && a.length > 3) { erreurs.push(`compte ${n} : total « ${l.trim()} » illisible (plus de 3 montants)`); num = null; continue; }
+      if (avecSolde && !sensEcrit && (a.length === 2 || a.length === 3)) {
         const s = a[a.length - 1], dc = a.slice(0, -1);
         const lecture = dc.length === 1 ? (s === dc[0] ? [dc[0], 0] : s === -dc[0] ? [0, dc[0]] : null)
           : dc[0] - dc[1] === s ? [dc[0], dc[1]] : dc[1] - dc[0] === s ? [dc[1], dc[0]] : null;

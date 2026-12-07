@@ -61,3 +61,10 @@ test('documentsCompta : deux grands livres de la même année = le plus récent 
   assert.equal(l.length, 2);
   assert.match(l[0].nom, /après modifs/);
 });
+
+test('L14 relecture : colonne Solde + sens « C » écrit = ancien chemin ; plus de 3 montants = illisible', () => {
+  const t = (l) => soldesGrandLivre(`Date Débit Crédit Solde\nCompte 706300 LOC\n${l}`);
+  assert.deepEqual(t('Total compte 706300 50,00 100,00 50,00 C').comptes['706300'], { lib: 'LOC', debit: 5000, credit: 10000 });
+  assert.equal(t('Total 1,00 2,00 3,00 4,00').erreurs.length, 1);
+  assert.equal(t('Total 100,00 50,00 50,00 0,00').erreurs.length, 1);
+});
