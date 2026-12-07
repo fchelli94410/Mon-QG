@@ -13,21 +13,50 @@ const dayParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Par
 const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_text || '').join('').trim();
 
 // 07/12 (point 1) : diag (facultatif) reçoit la raison de chaque échec (« modèle code »), pour la noter dans la fiche
-/** @param {string} texte @param {number} [maxTokens] @param {string[]} [diag] */
-export async function gemini(texte, maxTokens = 2000, diag) {
+const FIXES = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+// 07/12 soir (point 1) : chaque modèle gratuit a SON quota ; quand les modèles fixes refusent (429, 404), la liste des modèles
+// est LUE chez Google (GET /v1beta/models, une fois par instance) et les autres modèles gratuits « flash » ou « gemma » qui
+// savent générer du texte sont essayés à leur tour (aucun nom de modèle deviné). Gemma : sans mode JSON (non pris en charge).
+let lus = null;
+/** @param {string} key @param {any} [fe] @returns {Promise<string[]>} */
+export async function modelesLus(key, fe = fetch) {
+  if (lus) return lus;
+  try {
+    const r = await fe('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+    if (!r || !r.ok) return [];
+    const d = await r.json();
+    lus = (d.models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map((m) => String(m.name || '').replace(/^models\//, '')).filter((n) => /flash|gemma/i.test(n) && !/image|tts|audio|live|embed|preview-tts/i.test(n));
+    return lus;
+  } catch { return []; }
+}
+export const oublierModeles = () => { lus = null; };
+/** @param {string} texte @param {number} [maxTokens] @param {string[]} [diag] @param {any} [fe] */
+export async function gemini(texte, maxTokens = 2000, diag, fe = fetch) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) { if (diag) diag.push('gemini sans clé'); return null; }
-  for (const model of [...new Set([process.env.GEMINI_TRI_MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'] /* audit 03/12 : gemini-2.5-flash retiré (404) */.filter(Boolean))]) {
+  const essayer = async (model) => {
     try {
-      const r = await Promise.race([fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      const json = /gemma/i.test(model) ? {} : { responseMimeType: 'application/json' };
+      const r = await Promise.race([fe(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: texte }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxTokens, responseMimeType: 'application/json' } })
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: texte }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxTokens, ...json } })
       }), new Promise((ok) => setTimeout(() => ok(null), 25000))]);
-      if (!r || !r.ok) { if (diag) diag.push(`${model} ${r ? r.status : 'délai'}`); continue; }
+      if (!r || !r.ok) { if (diag) diag.push(`${model} ${r ? r.status : 'délai'}`); return null; }
       const d = await r.json();
       const t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');
-      return { out: JSON.parse(t.replace(/^```(json)?|```$/g, '').trim()), model };
-    } catch (e) { console.warn('secours gemini', model, e.message); if (diag) diag.push(`${model} erreur`); }
+      const m = t.replace(/^```(json)?|```$/g, '').trim().match(/\{[\s\S]*\}|\[[\s\S]*\]/);
+      if (!m) { if (diag) diag.push(`${model} sans JSON`); return null; }
+      return { out: JSON.parse(m[0]), model };
+    } catch (e) { console.warn('secours gemini', model, e.message); if (diag) diag.push(`${model} erreur`); return null; }
+  };
+  const fixes = [...new Set([process.env.GEMINI_TRI_MODEL, ...FIXES].filter(Boolean))];
+  for (const model of fixes) { const g = await essayer(model); if (g) return g; }
+  let n = 0;
+  for (const model of await modelesLus(key, fe)) {
+    if (fixes.includes(model) || n >= 4) continue;
+    n++;
+    const g = await essayer(model); if (g) return g;
   }
   return null;
 }
