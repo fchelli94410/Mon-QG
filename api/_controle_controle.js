@@ -3,8 +3,8 @@
 //  - Tirage mensuel : 10 informations « vérifiées » (identifiant et mode des sites au statut « vérifié ») tirées au hasard
 //    (graine aléatoire, gardée dans la trace : le tirage se refait à l'identique pour le relire). UN tirage par mois, jamais
 //    refait : chaque nuit, les informations pas encore confirmées de ce tirage sont revérifiées.
-//  - Second moyen : une SECONDE LECTURE du robot faite un autre jour, c.-à-d. un relevé brut (qg_etat « sites:releves »)
-//    d'un passage dont le jour (Paris) est postérieur à verifie_le (date de la première vérification de la valeur actuelle,
+//  - Second moyen : une SECONDE LECTURE du robot faite au moins 20 h plus tard, c.-à-d. un relevé brut (qg_etat « sites:releves »)
+//    d'un passage fait au moins 20 h après verifie_le (date de la première vérification de la valeur actuelle,
 //    api/_sites.js noterPassage). Jamais la fiche, son historique, la liste de départ (les fiches en viennent) ni le passage
 //    qui a posé « vérifié ». Sans relevé postérieur : « non revérifiable », jamais « ok ». Valeur vue gardée dans la trace.
 //  - Règles de chaque site relues au moins tous les 12 mois : sites ouverts sans lecture concordante depuis 12 mois (ou jamais).
@@ -23,14 +23,16 @@
 import { webcrypto } from 'node:crypto';
 import { statutSite, dateParis, derniereConfirmation, CLE_RELEVES } from './_sites.js';
 import { valeurEtat } from './_etat.js';
-import { identifiantHorsFormat } from './_formats.js';
+import { identifiantHorsFormat, normaliser, memeValeur } from './_formats.js';
 
 export const CLE_TRACE = 'controle-du-controle';
 export { CLE_RELEVES };
 export const NB_TIRAGE = 10;
 export const JOURS_RESTAURATION = 35;
 const CHAMPS = ['identifiant', 'mode'];
-const egal = (a, b) => String(a ?? '').normalize('NFC').trim().toLowerCase() === String(b ?? '').normalize('NFC').trim().toLowerCase();
+const egal = memeValeur; // règle de comparaison unique (api/_formats.js), la même que noterPassage
+/** Délai minimal entre la vérification et la seconde lecture : une durée, pas un changement de jour. */
+export const DELAI_SECONDE_LECTURE_H = 20;
 const jour = (iso) => (iso ? dateParis(String(iso)) : '');
 
 // ---------- Hasard ----------
@@ -61,13 +63,13 @@ export function informationsVerifiees(sites, auj) {
 
 /** Relevés d'un site (forme ancienne : un seul objet ; forme actuelle : liste datée). @param {any} r @returns {any[]} */
 const relevesDe = (r) => (Array.isArray(r) ? r : r && typeof r === 'object' && r.le ? [r] : []);
-/** Dernier relevé du site fait un jour (Paris) postérieur à `apres`, avec une valeur pour `champ`. */
+/** Dernier relevé du site fait au moins 20 h après `apres`, avec une valeur pour `champ`. */
 const releveApres = (releves, site, champ, apres) => relevesDe(releves && releves[site])
-  .filter((r) => r && r.le && apres && jour(r.le) > jour(apres) && String(r[champ] ?? '').trim())
+  .filter((r) => r && r.le && apres && Date.parse(String(r.le)) - Date.parse(String(apres)) >= DELAI_SECONDE_LECTURE_H * 3600e3 && String(r[champ] ?? '').trim())
   .sort((a, b) => String(b.le).localeCompare(String(a.le)))[0] || null;
 
 /**
- * Second moyen : seconde lecture du robot faite un autre jour que la première vérification de la valeur actuelle.
+ * Second moyen : seconde lecture du robot faite au moins 20 h après la première vérification de la valeur actuelle.
  * @param {any} info @param {{ releves?: Record<string, any> }} sources
  * @returns {{ resultat: 'confirmé' | 'écart' | 'non revérifiable', source: string | null, valeur_source: string | null, le_source: string | null, raison: string }}
  */
@@ -75,7 +77,7 @@ export function secondMoyen(info, { releves = {} } = {}) {
   const f = info.champ === 'identifiant' ? identifiantHorsFormat(info.valeur) : null;
   if (f) return { resultat: 'écart', source: 'contrôle de format', valeur_source: null, le_source: null, raison: `valeur hors format : ${f}` };
   const r = releveApres(releves, info.site, info.champ, info.verifie_le);
-  if (!r) return { resultat: 'non revérifiable', source: null, valeur_source: null, le_source: null, raison: 'aucune seconde lecture du robot un autre jour que la vérification' };
+  if (!r) return { resultat: 'non revérifiable', source: null, valeur_source: null, le_source: null, raison: 'aucune seconde lecture du robot au moins 20 h après la vérification' };
   const base = { source: 'seconde lecture du robot', valeur_source: String(r[info.champ]), le_source: String(r.le) };
   if (!egal(r[info.champ], info.valeur)) return { resultat: 'écart', ...base, raison: `${info.champ} « ${info.valeur} » marqué vérifié, mais la seconde lecture du robot du ${jour(r.le)} dit « ${r[info.champ]} »` };
   return { resultat: 'confirmé', ...base, raison: `même valeur relue par le robot le ${jour(r.le)}` };
@@ -89,7 +91,7 @@ export function reglesARelire(sites, auj) {
 
 // ---------- Écarts ----------
 /** Clé d'un écart : information + valeur en écart (un doublon, avec ou sans suffixe, a la même clé). @param {any} e */
-export const cleEcart = (e) => `${e.id}|${String(e.valeur ?? '').normalize('NFC').trim().toLowerCase()}`;
+export const cleEcart = (e) => `${e.id}|${normaliser(e.valeur)}`;
 const texteEcart = (e) => `${e.nom} · ${e.champ} : ${e.raison}`;
 
 /**
@@ -133,25 +135,37 @@ export function tirageMensuel({ sites, auj, quand, graine, restauration = null, 
   const liste = tirees && tirees.length ? tirees.map(evaluer)
     : tirer(population, n, graine).map((i) => ({ id: i.id, site: i.site, nom: i.nom, champ: i.champ, valeur: i.valeur, ...secondMoyen(i, { releves }), trouve_le: quand }));
   const nonRev = liste.filter((t) => t.resultat === 'non revérifiable');
-  const regles = reglesARelire(sites, auj);
-  const joursRest = restauration ? Math.floor((Date.parse(auj) - Date.parse(dateParis(restauration))) / 864e5) : null;
-  const restOk = joursRest !== null && joursRest >= 0 && joursRest <= JOURS_RESTAURATION;
+  const nuit = etatDeNuit({ sites, auj, quand, restauration }), regles = nuit.regles_a_relire, restOk = nuit.restauration.ok;
   const ecartsNouveaux = liste.filter((t) => t.resultat === 'écart' && !ouvertes.has(cleEcart(t))).map((t) => ({ ...t, mois, trouve_le: t.trouve_le || quand }));
   const tousOuverts = ajouterEcarts(ecartsOuverts, ecartsNouveaux);
   const problemes = [...new Set([
     ...(population.length || (tirees && tirees.length) ? [] : ['aucune information « vérifiée » à tirer : contrôle impossible']),
     ...(liste.length < n ? [`seulement ${liste.length} information(s) « vérifiée(s) » tirée(s) (${n} attendues)`] : []),
     ...tousOuverts.map(texteEcart),
-    ...(nonRev.length ? [`contrôle impossible (${nonRev.length}) : information(s) tirée(s) sans seconde lecture du robot un autre jour`] : []),
-    ...(restOk ? [] : [restauration ? `dernière restauration de sauvegarde il y a ${joursRest} jours (plus de ${JOURS_RESTAURATION})` : 'aucune restauration de sauvegarde notée']),
-    ...(regles.length ? [`${regles.length} site(s) aux règles non relues depuis 12 mois`] : [])
+    ...(nonRev.length ? [`contrôle impossible (${nonRev.length}) : information(s) tirée(s) sans seconde lecture du robot au moins 20 h après la vérification`] : []),
+    ...nuit.problemes
   ])];
   return {
     mois, graine, tire_le: quand, population: population.length, tirees: liste, ecarts_ouverts: tousOuverts,
-    ecarts: tousOuverts.length, non_reverifiables: nonRev.length, regles_a_relire: regles, restauration: { le: restauration || null, ok: restOk },
+    ecarts: tousOuverts.length, non_reverifiables: nonRev.length, regles_a_relire: regles, restauration: nuit.restauration, nuit,
     ok: liste.length === n && liste.every((t) => t.resultat === 'confirmé' || t.resultat === 'écart résolu') && !tousOuverts.length && restOk && !regles.length,
     problemes
   };
+}
+
+/**
+ * Ce qui se réévalue CHAQUE nuit, même pour un mois « ok » : restauration de moins de 35 jours, règles des sites relues.
+ * @param {{ sites: any[], auj: string, quand: string, restauration?: string | null }} o
+ */
+export function etatDeNuit({ sites, auj, quand, restauration = null }) {
+  const regles = reglesARelire(sites, auj);
+  const jours = restauration ? Math.floor((Date.parse(auj) - Date.parse(dateParis(restauration))) / 864e5) : null;
+  const restOk = jours !== null && jours >= 0 && jours <= JOURS_RESTAURATION;
+  const problemes = [
+    ...(restOk ? [] : [restauration ? `dernière restauration de sauvegarde il y a ${jours} jours (plus de ${JOURS_RESTAURATION})` : 'aucune restauration de sauvegarde notée']),
+    ...(regles.length ? [`${regles.length} site(s) aux règles non relues depuis 12 mois`] : [])
+  ];
+  return { le: quand, restauration: { le: restauration || null, jours, ok: restOk }, regles_a_relire: regles, ok: !problemes.length, problemes };
 }
 
 /**
@@ -162,8 +176,9 @@ export function alerteDuMois(journal, auj) {
   const mois = String(auj).slice(0, 7), t = journal && journal.tirages && journal.tirages[mois];
   const ouverts = ((journal && journal.ecarts_ouverts) || []).map(texteEcart);
   if (t) {
-    if (t.ok && !ouverts.length) return null;
-    return `contrôle du contrôle de ${mois} pas bon : ${[...new Set([...ouverts, ...(t.problemes || [])])].slice(0, 4).join(' ; ') || 'raison non écrite'}`;
+    const nuit = t.nuit && !t.nuit.ok ? t.nuit.problemes || [] : []; // réévalué chaque nuit, même pour un mois « ok »
+    if (t.ok && !ouverts.length && !nuit.length) return null;
+    return `contrôle du contrôle de ${mois} pas bon : ${[...new Set([...ouverts, ...nuit, ...(t.ok ? [] : t.problemes || [])])].slice(0, 4).join(' ; ') || 'raison non écrite'}`;
   }
   const essai = journal && journal.essais && journal.essais[mois];
   const absent = essai ? `contrôle du contrôle de ${mois} impossible : ${essai.probleme}` : Number(String(auj).slice(8, 10)) >= 3 ? `aucun tirage du contrôle du contrôle tracé pour ${mois}` : null;
@@ -226,15 +241,22 @@ const garder24 = (o) => Object.fromEntries(Object.entries(o || {}).sort(([a], [b
  * Contrôle de la nuit. Mois « ok » : jamais réécrit (les écarts ouverts d'autres mois restent revérifiés). Sinon : écarts
  * ouverts revérifiés d'abord, puis le tirage du mois (tiré une seule fois) est réévalué. Lecture en échec ou population
  * vide sans tirage : rien de figé, l'essai est noté à part.
- * @param {{ lire: (k: string) => Promise<any>, ecrire: (k: string, v: any) => Promise<any>, lireSites: () => Promise<any[]>, graine?: number, maintenant?: Date }} o
+ * Écriture avec contrôle de version : deux lancements le même soir ne font jamais deux graines.
+ * @param {{ lire: (k: string) => Promise<any>, ecrire: (k: string, v: any, majAvant?: string | null) => Promise<any>, lireSites: () => Promise<any[]>, graine?: number, maintenant?: Date }} o
  */
-export async function controleDuControle({ lire, ecrire, lireSites, graine, maintenant = new Date() }) {
+export async function controleDuControle(o) {
+  try { return await uneNuit(o); }
+  catch (e) { if (!(e && e.conflitVersion)) throw e; return uneNuit(o); } // un autre lancement a écrit : on relit (même graine)
+}
+/** @param {{ lire: (k: string) => Promise<any>, ecrire: (k: string, v: any, majAvant?: string | null) => Promise<any>, lireSites: () => Promise<any[]>, graine?: number, maintenant?: Date }} o */
+async function uneNuit({ lire, ecrire, lireSites, graine, maintenant = new Date() }) {
   const quand = maintenant.toISOString(), auj = dateParis(quand), mois = auj.slice(0, 7);
-  const journal = journalDe(await lire(CLE_TRACE));
+  const brut = await lire(CLE_TRACE), majAvant = (brut && brut._maj) || null;
+  const journal = journalDe(brut);
   const tirages = journal.tirages && typeof journal.tirages === 'object' ? journal.tirages : {};
   const essais = journal.essais && typeof journal.essais === 'object' ? journal.essais : {};
   const avant = tirages[mois];
-  const ecrireJournal = (o) => ecrire(CLE_TRACE, { ...journal, tirages, essais, ...o });
+  const ecrireJournal = (o) => ecrire(CLE_TRACE, { ...journal, tirages, essais, ...o }, majAvant); // refusé si écrit entre-temps
   const noterEssai = async (probleme) => {
     await ecrireJournal({ essais: garder24({ ...essais, [mois]: { n: ((essais[mois] && essais[mois].n) || 0) + 1, dernier: quand, probleme } }) });
     return { deja: false, ok: false, mois, trace: false, problemes: [probleme] };
@@ -249,41 +271,76 @@ export async function controleDuControle({ lire, ecrire, lireSites, graine, main
   } catch (e) { return noterEssai(`lecture en échec : ${String(e && e.message).slice(0, 120)}`); }
   const rev = reverifierEcarts(journal.ecarts_ouverts || [], { sites, quand, releves });
   const resolus = [...(journal.ecarts_resolus || []), ...rev.resolus].slice(-50);
-  if (avant && avant.ok) {
-    if (rev.resolus.length) await ecrireJournal({ ecarts_ouverts: rev.restent, ecarts_resolus: resolus });
-    return { deja: true, ...avant, ecarts_ouverts: rev.restent };
+  const corriges = resolus.filter((e) => jour(e.resolu_le).slice(0, 7) === mois || e.mois === mois).length;
+  const bilanCorriges = corriges ? { ecarts_corriges: corriges, bilan: `${corriges} écart${corriges > 1 ? 's' : ''} trouvé${corriges > 1 ? 's' : ''} puis corrigé${corriges > 1 ? 's' : ''}` } : {};
+  if (avant && avant.ok) { // tirage gardé ; restauration et règles réévaluées chaque nuit
+    const garde = { ...avant, ...bilanCorriges, nuit: etatDeNuit({ sites, auj, quand, restauration }) };
+    await ecrireJournal({ tirages: garder24({ ...tirages, [mois]: garde }), ecarts_ouverts: rev.restent, ecarts_resolus: resolus });
+    return { deja: true, ...garde, ecarts_ouverts: rev.restent };
   }
   const t = tirageMensuel({ sites, auj, quand, graine: avant ? avant.graine : graine ?? graineAleatoire(), restauration, releves, tirees: avant ? avant.tirees : null, ecartsOuverts: rev.restent });
   if (!avant && !t.tirees.length) {
     await ecrireJournal({ ecarts_ouverts: rev.restent, ecarts_resolus: resolus });
     return noterEssai('aucune information « vérifiée » à tirer : contrôle impossible');
   }
-  const trace = { ...t, tire_le: avant ? avant.tire_le : quand, revu_le: quand, revues: ((avant && avant.revues) || 0) + 1 };
+  const trace = { ...t, ...bilanCorriges, tire_le: avant ? avant.tire_le : quand, revu_le: quand, revues: ((avant && avant.revues) || 0) + 1 };
   await ecrireJournal({ tirages: garder24({ ...tirages, [mois]: trace }), ecarts_ouverts: t.ecarts_ouverts, ecarts_resolus: resolus });
   return { deja: false, ...trace };
 }
 
-/** Branchement serveur (op garde quoi=controle-du-controle) : contrôle, puis la tâche du mois (créée, mise à jour, rouverte).
- * @param {{ tache?: (t: any, quand: string, o: { fond: string, fondAvant: string | null }) => Promise<any> }} [o] */
+/**
+ * Écriture conditionnelle dans qg_etat : seulement si la ligne n'a pas changé depuis la lecture (date « maj » identique),
+ * ou création seulement si elle n'existe pas. Sinon : erreur conflitVersion.
+ * @param {(path: string, o?: any) => Promise<any>} sb @param {string} k @param {any} valeur @param {string | null | undefined} majAvant
+ */
+export async function ecrireSiInchange(sb, k, valeur, majAvant) {
+  const maj = new Date().toISOString(), conflit = () => Object.assign(new Error('journal écrit entre-temps'), { conflitVersion: true });
+  if (majAvant) {
+    const r = await sb(`qg_etat?cle=eq.${encodeURIComponent(k)}&maj=eq.${encodeURIComponent(majAvant)}`, { method: 'PATCH', body: { valeur, maj }, prefer: 'return=representation' });
+    if (!Array.isArray(r) || !r.length) throw conflit();
+    return;
+  }
+  try { await sb('qg_etat', { method: 'POST', body: [{ cle: k, valeur, maj }], prefer: 'return=minimal' }); }
+  catch (e) { if (/ 409 /.test(String(e && e.message))) throw conflit(); throw e; }
+}
+
+/**
+ * L'alerte du mois a disparu : la tâche encore ouverte est mise à jour (« Résolu le … »), jamais créée.
+ * @param {{ titre: string, source_id: string }} t @param {string} auj @param {{ base: { lire: (table: string, f: any) => Promise<any[]>, modifier: (table: string, id: string, patch: any, v?: number) => Promise<any> } }} k
+ */
+export async function tacheResolue(t, auj, k) {
+  const [x] = (await k.base.lire('qg_taches', { source_id: t.source_id })).filter((y) => y.statut === 'ouverte');
+  if (!x) return { action: 'rien' };
+  const detail = `Résolu le ${auj.split('-').reverse().join('/')} : plus rien à regarder pour ce mois.`;
+  if (x.detail === detail) return { action: 'inchangee', tache: x };
+  return { action: 'resolue', tache: await k.base.modifier('qg_taches', x.id, { detail }, x.version) };
+}
+
+/** Branchement serveur (op garde quoi=controle-du-controle) : contrôle, puis la tâche du mois (créée, mise à jour, rouverte,
+ * ou « résolu le … » quand l'alerte disparaît) et alertes[mois].
+ * @param {{ tache?: (t: any, quand: string, o: { fond: string, fondAvant: string | null, resolu?: boolean }) => Promise<any> }} [o] */
 export async function controleDuControleServeur({ tache } = {}) {
-  const { etatLire, etatEcrire } = await import('./_souvenirs.js');
+  const { etatLire, lireMemoire } = await import('./_souvenirs.js');
   const { lireSites } = await import('./_sites.js');
-  const r = await controleDuControle({ lire: etatLire, ecrire: etatEcrire, lireSites: async () => (await lireSites(etatLire)).liste });
+  const ecrire = (k, v, majAvant) => ecrireSiInchange(lireMemoire, k, v, majAvant);
+  const r = await controleDuControle({ lire: etatLire, ecrire, lireSites: async () => (await lireSites(etatLire)).liste });
   const auj = dateParis(new Date().toISOString()), mois = auj.slice(0, 7);
-  const journal = journalDe(await etatLire(CLE_TRACE));
-  const m = alerteDuMois(journal, auj);
-  if (m) {
-    const t = texteAlerteMois(m, mois), fond = fondAlerte(journal), fondAvant = journal.alertes && mois in journal.alertes ? journal.alertes[mois] : null;
-    if (tache) await tache(t, auj, { fond, fondAvant });
-    else {
-      const { coeurActif } = await import('./_coeur/robots.js');
-      if (coeurActif()) {
-        const k = /** @type {any} */ ((await import('./_coeur/index.js')).coeur({ qui: 'garde' }));
+  const brut = await etatLire(CLE_TRACE), journal = journalDe(brut);
+  const m = alerteDuMois(journal, auj), alertes = journal.alertes || {}, active = typeof alertes[mois] === 'string';
+  if (!m && !active) return r;
+  const t = texteAlerteMois(m || 'résolu', mois), fond = fondAlerte(journal), fondAvant = active ? alertes[mois] : null;
+  if (tache) await tache(t, auj, { fond, fondAvant, resolu: !m });
+  else {
+    const { coeurActif } = await import('./_coeur/robots.js');
+    if (coeurActif()) {
+      const k = /** @type {any} */ ((await import('./_coeur/index.js')).coeur({ qui: 'garde' }));
+      if (!m) await tacheResolue(t, auj, k);
+      else {
         const x = await tacheDuMois(t, auj, k, { fond, fondAvant });
         if (x.action === 'cree' && x.tache) await (await import('./_coeur/miroir.js')).copierTache(x.tache, 'creee').catch(() => {});
       }
     }
-    await etatEcrire(CLE_TRACE, { ...journal, alertes: garder24({ ...(journal.alertes || {}), [mois]: fond }) });
   }
+  await ecrire(CLE_TRACE, { ...journal, alertes: garder24({ ...alertes, [mois]: m ? fond : null }) }, (brut && brut._maj) || null).catch((e) => { if (!e.conflitVersion) throw e; });
   return r;
 }

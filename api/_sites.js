@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { saisieInterdite } from '../pc/seance.mjs';
 import { lireZip } from './_zip.js';
 import { valeurEtat } from './_etat.js';
-import { identifiantHorsFormat } from './_formats.js';
+import { identifiantHorsFormat, normaliser, memeValeur } from './_formats.js';
 
 const req = createRequire(import.meta.url);
 const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
@@ -75,7 +75,7 @@ export function adresseAvecSecret(u) {
 }
 const SECRET_VALEUR = { test: contientSecret };
 
-const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const norm = (s) => normaliser(s); // règle de comparaison unique (api/_formats.js)
 const plat = (s) => norm(s).replace(/[^a-z0-9]+/g, '');
 // date de Paris d'un instant ISO (12 mois comptés en jours de Paris, relecture du 06/12)
 export const dateParis = (iso) => (/T/.test(String(iso)) ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso)) : String(iso).slice(0, 10));
@@ -202,7 +202,7 @@ export function noterPassage(liste, id, vu, le) {
   const s = liste.find((x) => x.id === id);
   if (!s || s.clos) return { erreur: s ? 'compte clos' : 'site inconnu' };
   // relecture du 06/12 : jamais « vérifié » sur du vide : identifiant ET mode remplis sur la fiche ET vus au passage
-  const ecarts = ['identifiant', 'mode'].filter((k) => { const v = norm(String((vu || {})[k] ?? '').trim()), f = norm(String(s[k] || '').trim()); return !v || !f || v !== f; });
+  const ecarts = ['identifiant', 'mode'].filter((k) => { const v = normaliser((vu || {})[k]), f = normaliser(s[k]); return !v || !f || !memeValeur(v, f); });
   const site = ecarts.length
     ? { ...s, ecart_le: le, historique: historique(s, le, `passage : écart sur ${ecarts.join(' et ')} (à revérifier)`) }
     : dejaVerifie(s) ? { ...s, confirme_le: le, historique: historique(s, le, `passage : identifiant et mode de connexion confirmés (vérifiés depuis le ${dateParis(s.verifie_le)})`) }

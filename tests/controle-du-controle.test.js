@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { controlerFormat, refuserHorsFormat, identifiantHorsFormat, montantEnNombre } from '../api/_formats.js';
 import {
   tirer, graineAleatoire, informationsVerifiees, secondMoyen, reglesARelire, tirageMensuel, alerteDuMois, tirageManquant,
-  controleDuControle, controleDuControleServeur, texteAlerteMois, tacheDuMois, reverifierEcarts, cleEcart, fondAlerte, CLE_TRACE, NB_TIRAGE
+  controleDuControle, controleDuControleServeur, texteAlerteMois, tacheDuMois, reverifierEcarts, cleEcart, fondAlerte, CLE_TRACE, NB_TIRAGE,
+  ecrireSiInchange, tacheResolue
 } from '../api/_controle_controle.js';
 import { ajouterSite, noterPassage, modifierSite, controlerSaisie, noterReleve, traiterSites, statutSite, CLE_LISTE, CLE_RELEVES } from '../api/_sites.js';
 import { ligneChargeValide } from '../api/_lmnp.js';
@@ -127,7 +128,7 @@ test('V8 point 2 : non revérifiables = « contrôle impossible (N) », jamais o
   const o = { lire: s.lire, ecrire: s.ecrire, lireSites: async () => m.liste };
   const n1 = await controleDuControle({ ...o, graine: 3, maintenant: new Date('2026-12-06T02:00:00.000Z') });
   assert.equal(n1.ok, false); assert.equal(n1.non_reverifiables, 10);
-  assert.ok(n1.problemes.includes('contrôle impossible (10) : information(s) tirée(s) sans seconde lecture du robot un autre jour'));
+  assert.ok(n1.problemes.includes('contrôle impossible (10) : information(s) tirée(s) sans seconde lecture du robot au moins 20 h après la vérification'));
   const n2 = await controleDuControle({ ...o, graine: 99, maintenant: new Date('2026-12-07T02:00:00.000Z') });
   assert.deepEqual(n2.tirees.map((x) => x.id), n1.tirees.map((x) => x.id), 'pas de retirage');
   assert.equal(n2.graine, 3); assert.equal(n2.non_reverifiables, 10); assert.equal(n2.ok, false);
@@ -238,4 +239,81 @@ test('V8 robot de sauvegarde : restauration en pipefail, bout en bout et V8 jama
   assert.match(v8, /set -o pipefail/); assert.match(v8, /curl -sS --fail/); assert.match(v8, /jq -e/); assert.doesNotMatch(v8, /\|\| true/);
   assert.match(v8, /if: \$\{\{ !cancelled\(\) \}\}/); assert.match(etape('quoi=controle&partie'), /if: \$\{\{ !cancelled\(\) \}\}/);
   assert.ok(y.indexOf('restaurer-sauvegarde.sh') < y.indexOf('quoi=sauvegarde-faite') && y.indexOf('quoi=sauvegarde-faite') < y.indexOf('quoi=controle-du-controle'));
+});
+
+// ---------- 4e relecture ----------
+test('V8 4e relecture point 1 : règle de comparaison unique (NFC, accents retirés, minuscules)', () => {
+  let m = { liste: /** @type {any[]} */ ([]), releves: {} };
+  const r = /** @type {any} */ (ajouterSite(m.liste, { site: 'Site Accent', connexion: 'https://accent.invalid/connexion', identifiant: 'frédéric@orange.fr', mode: 'code SMS', module: 'fci' }, '2026-11-01T09:00:00.000Z'));
+  m.liste = r.liste;
+  m = passage(m, r.site.id, { identifiant: 'frederic@orange.fr', mode: 'Code SMS' }, J1);
+  assert.equal(statutSite(m.liste[0], '2026-12-06'), 'vérifié', 'noterPassage : même valeur');
+  m = passage(m, r.site.id, { identifiant: 'FREDERIC@orange.fr', mode: 'code sms' }, J2);
+  const info = informationsVerifiees(m.liste, '2026-12-06').find((i) => i.champ === 'identifiant');
+  assert.equal(secondMoyen(info, { releves: m.releves }).resultat, 'confirmé');
+  const t = tirageMensuel({ sites: m.liste, auj: '2026-12-06', quand: 'q', graine: 1, restauration: RESTAURE, releves: m.releves, n: 2 });
+  assert.equal(t.ecarts, 0); assert.ok(t.ok, t.problemes.join(' ; '));
+  assert.match(lire('api/_sites.js'), /memeValeur/); assert.match(lire('api/_controle_controle.js'), /const egal = memeValeur/);
+});
+
+test('V8 4e relecture point 2 : mois « ok » gardé, mais restauration et règles réévaluées chaque nuit (57 jours = alerte)', async () => {
+  const m = monde(6);
+  const s = etatMemoire([['sauvegarde', { quand: '2026-11-01T01:00:00.000Z' }], [CLE_RELEVES, m.releves]]);
+  const o = { lire: s.lire, ecrire: s.ecrire, lireSites: async () => m.liste };
+  const d1 = await controleDuControle({ ...o, graine: 4, maintenant: new Date('2026-12-01T02:00:00.000Z') });
+  assert.ok(d1.ok, d1.problemes.join(' ; ')); assert.equal(alerteDuMois(s.e.get(CLE_TRACE), '2026-12-01'), null);
+  const d28 = await controleDuControle({ ...o, maintenant: new Date('2026-12-28T02:00:00.000Z') });
+  assert.equal(d28.deja, true); assert.deepEqual(d28.tirees.map((x) => x.id), d1.tirees.map((x) => x.id), 'tirage gardé');
+  assert.equal(d28.nuit.restauration.jours, 57); assert.equal(d28.nuit.ok, false);
+  assert.match(String(alerteDuMois(s.e.get(CLE_TRACE), '2026-12-28')), /restauration de sauvegarde il y a 57 jours/);
+});
+
+test('V8 4e relecture point 3 : seconde lecture au moins 20 h après (23 h 30 puis 0 h 30 = non revérifiable)', () => {
+  let m = monde(1, { relu: false });
+  const id = m.liste[0].id, vu = { identifiant: ident(0), mode: 'code SMS' };
+  m = { ...m, liste: /** @type {any} */ (modifierSite(m.liste, id, { mode: 'appli' }, '2026-12-01T09:00:00.000Z')).liste };
+  const vu2 = { ...vu, mode: 'appli' };
+  m = passage(m, id, vu2, '2026-12-01T22:30:00.000Z'); // 23 h 30 à Paris
+  m = passage(m, id, vu2, '2026-12-01T23:30:00.000Z'); // 0 h 30 le lendemain à Paris : autre jour, mais 1 h après
+  const info = informationsVerifiees(m.liste, '2026-12-06').find((i) => i.champ === 'mode');
+  assert.equal(secondMoyen(info, { releves: m.releves }).resultat, 'non revérifiable');
+  m = passage(m, id, vu2, '2026-12-02T18:30:00.000Z'); // 20 h après
+  assert.equal(secondMoyen(info, { releves: m.releves }).resultat, 'confirmé');
+});
+
+test('V8 4e relecture point 4 : écriture du journal avec contrôle de version (une seule graine) ; tâche « résolu le … »', async () => {
+  // magasin qui refuse une écriture faite sur une version dépassée (comme ecrireSiInchange)
+  const e = new Map(); let n = 0;
+  const lireV = async (k) => (e.has(k) ? { ...e.get(k).v, _maj: e.get(k).maj } : {});
+  const ecrireV = async (k, v, majAvant) => { const cur = e.get(k); if ((cur ? cur.maj : null) !== (majAvant ?? null) && k === CLE_TRACE) throw Object.assign(new Error('conflit'), { conflitVersion: true }); e.set(k, { v: JSON.parse(JSON.stringify(v)), maj: `m${++n}` }); };
+  const m = monde(6);
+  e.set('sauvegarde', { v: { quand: RESTAURE }, maj: 'x' }); e.set(CLE_RELEVES, { v: m.releves, maj: 'y' });
+  let b = null, premier = true;
+  const lireSitesA = async () => { if (premier) { premier = false; b = await controleDuControle({ lire: lireV, ecrire: ecrireV, lireSites: async () => m.liste, graine: 222, maintenant: new Date('2026-12-06T02:00:01.000Z') }); } return m.liste; };
+  const a = await controleDuControle({ lire: lireV, ecrire: ecrireV, lireSites: lireSitesA, graine: 111, maintenant: new Date('2026-12-06T02:00:00.000Z') });
+  assert.equal(b.graine, 222); assert.equal(a.graine, 222, 'le 2e lancement relit et garde la graine du 1er');
+  assert.equal(e.get(CLE_TRACE).v.tirages['2026-12'].graine, 222);
+  // ecrireSiInchange : PATCH conditionnel sur « maj », création refusée si la ligne existe
+  await assert.rejects(ecrireSiInchange(async () => [], 'k', {}, 'ancienne'), (x) => x.conflitVersion === true);
+  await assert.rejects(ecrireSiInchange(async () => { throw new Error('mémoire 409 duplicate'); }, 'k', {}, null), (x) => x.conflitVersion === true);
+  let appel = ''; await ecrireSiInchange(async (p) => { appel = p; return [{}]; }, 'controle-du-controle', {}, '2026-12-06T02:00:00.000Z');
+  assert.match(appel, /maj=eq\.2026-12-06T02%3A00%3A00\.000Z/);
+  // alerte disparue : la tâche ouverte est mise à jour « Résolu le … », jamais créée
+  const taches = [{ id: 't0', version: 1, statut: 'ouverte', source_id: 'controle-du-controle:2026-12', detail: 'écart X' }];
+  const k = { base: { lire: async (_t, f) => taches.filter((x) => x.source_id === f.source_id), modifier: async (_t, id, patch) => Object.assign(taches.find((x) => x.id === id), patch) } };
+  const r = await tacheResolue(texteAlerteMois('résolu', '2026-12'), '2026-12-09', k);
+  assert.equal(r.action, 'resolue'); assert.match(taches[0].detail, /^Résolu le 09\/12\/2026/);
+  assert.equal((await tacheResolue(texteAlerteMois('résolu', '2027-01'), '2027-01-09', k)).action, 'rien');
+  assert.match(lire('api/_controle_controle.js'), /\[mois\]: m \? fond : null/);
+});
+
+test('V8 4e relecture point 5 : écart fermé (compte clos ou autre valeur) compté « résolu » et affiché « trouvé puis corrigé »', async () => {
+  const m = mondeEcart();
+  const s = etatMemoire([['sauvegarde', { quand: RESTAURE }], [CLE_RELEVES, m.releves]]);
+  await premierTirageAvecEcart(s, m);
+  const clos = m.liste.map((x) => (x.id === m.id ? { ...x, clos: { le: '2026-12-06T12:00:00.000Z', raison: 'fermé' } } : x));
+  const n2 = await controleDuControle({ lire: s.lire, ecrire: s.ecrire, lireSites: async () => clos, maintenant: new Date('2026-12-07T02:00:00.000Z') });
+  assert.equal(n2.ecarts_ouverts.length, 0); assert.equal(n2.ecarts_corriges, 1); assert.equal(n2.bilan, '1 écart trouvé puis corrigé');
+  assert.equal(s.e.get(CLE_TRACE).ecarts_resolus[0].comment, 'site retiré ou compte clos');
+  assert.ok(n2.tirees.some((x) => x.resultat === 'écart résolu'));
 });

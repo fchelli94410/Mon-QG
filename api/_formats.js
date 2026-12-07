@@ -93,3 +93,9 @@ export function refuserHorsFormat(fiche, schema, { facultatifs = [] } = {}) {
 /** Identifiant de site écrit comme une adresse e-mail (texte avant et après l'arobase, un seul mot) : doit en être une vraie.
  * « @pseudo » n'est pas une adresse. @param {any} t */
 export const identifiantHorsFormat = (t) => { const x = String(t || '').normalize('NFC').trim(); return /^[^\s@]+@[^\s]*$/.test(x) ? FORMATS.email(x) : null; };
+
+/** Règle de comparaison UNIQUE des valeurs lues (identifiant, mode…) : NFC, accents retirés, minuscules, espaces de bout
+ * retirés (« Frédéric@Orange.fr » = « frederic@orange.fr »). Partagée par api/_sites.js et api/_controle_controle.js. @param {any} v */
+export const normaliser = (v) => String(v ?? '').normalize('NFC').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+/** Vrai si deux valeurs sont les mêmes selon la règle unique. @param {any} a @param {any} b */
+export const memeValeur = (a, b) => normaliser(a) === normaliser(b);
