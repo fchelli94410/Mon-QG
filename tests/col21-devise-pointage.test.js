@@ -59,9 +59,12 @@ test('plusieurs débits possibles : question avec les débits, aucun choix devin
 test('aucun débit à ±3 % : manque, et la facture en devise n’est jamais prise par son nom ni comme des euros', () => {
   const r = juger([op('2025-03-06', 'Carte Anthropic', 18.4)], [FACT], [ctl('a1')], { an: 2025 }); // 18,40 € = +3,96 %
   assert.equal(r.facturesDevise[0].statut, 'manque');
-  assert.equal(ligne(r, 'Carte Anthropic').statut, 'à justifier', 'sans le contrôle, le nom « Anthropic » l’aurait justifié « approx »');
+  assert.equal(ligne(r, 'Carte Anthropic').statut, 'à justifier', 'jamais pris par son nom');
+  assert.equal(ligne(r, 'Carte Anthropic').candidat, undefined, 'la facture en devise n’est même pas proposée par son nom');
+  // témoin : sans contrôle, le nom « Anthropic » propose le papier ; V5 fin (07/12) : question, plus « approx » ni justifié
   const sans = juger([op('2025-03-06', 'Carte Anthropic', 18.4)], [FACT], undefined, { an: 2025 });
-  assert.equal(ligne(sans, 'Carte Anthropic').statut, 'justifié', 'témoin : rapprochement par le nom sans contrôle');
+  assert.equal(ligne(sans, 'Carte Anthropic').statut, 'à justifier');
+  assert.equal(ligne(sans, 'Carte Anthropic').candidat, FACT.nom, 'témoin : rapprochement par le nom sans contrôle = question');
   const loin = juger([op('2025-06-30', 'Carte Anthropic', 17.7)], [FACT], [ctl('a1')], { an: 2025 });
   assert.equal(loin.facturesDevise[0].statut, 'manque', 'débit hors de la fenêtre de la facture (7 j avant, 45 j après)');
 });
@@ -257,7 +260,10 @@ test('2e relecture MOYEN : pointage en euros des factures contrôlées intact (m
   assert.equal(ok.lignes[0].montantLu, true);
   assert.equal(juger(d, [recu], [ctl('r1', { devise: 'EUR', montant_devise: 18.85 })], { an: 2025 }).lignes[0].statut, 'à justifier', 'montant lu différent : jamais pris par le nom');
   assert.equal(juger(d, [{ id: 'r2', nom: '2025-03-06 Anthropic 17,85 €.pdf' }], [], { an: 2025 }).lignes[0].statut, 'justifié', 'montant au centime dans le nom (V5) : inchangé');
-  assert.equal(juger(d, [recu], undefined, { an: 2025 }).lignes[0].statut, 'justifié', 'société sans contrôles : inchangé');
+  // V5 fin (07/12) : société sans contrôles, papier sans montant dans son nom : question avec le papier en candidat (plus « approx »)
+  const sansCtl = juger(d, [recu], undefined, { an: 2025 }).lignes[0];
+  assert.equal(sansCtl.statut, 'à justifier', 'société sans contrôles : montant non vérifié');
+  assert.equal(sansCtl.candidat, recu.nom);
 });
 
 test('2e relecture MOYEN : débit déjà décidé, couvert par une règle ou justifié : la vraie raison est dite, et Franck peut fermer', () => {

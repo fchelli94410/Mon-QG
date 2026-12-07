@@ -286,7 +286,10 @@ export async function sourcesPointage(at, an) {
     for (const d of dossiers) { const { fichiers: fs } = await fichiersDe(at, d).catch(() => ({ fichiers: [] })); justifsSocietes[nom].push(...fs.map((f) => `${nom}/${f.dossier.split('/').slice(-2).join('/')}/${f.nom}`)); }
   }
   const paypal = await (await import('./_gestion.js')).paypalJugees(at, an).catch((e) => { if (e.reconnect) throw e; return { lignes: [], erreur: `PayPal non lu (${e.message})` }; }); // 06/12 : note de frais FCI
-  return { an, releves, justifs, decisions, justifsSocietes, paypal };
+  // V5 fin (07/12) : échéanciers et contrats lus (texte), seuls justificatifs exacts d'une mensualité (api/_echeanciers.js)
+  const { lireFichierParId } = await import('./_pieces.js');
+  const { echeanciers } = await (await import('./_echeanciers.js')).echeanciersLus(fichiers, (f) => `${f.dossier.slice(LMNP.length + 1)}/${f.nom}`.replace(/^\//, ''), (f) => lireFichierParId(at, f), { an });
+  return { an, releves, justifs, decisions, justifsSocietes, paypal, echeanciers };
 }
 export async function deposerPointage(at, an, data) {
   an = Number(an);

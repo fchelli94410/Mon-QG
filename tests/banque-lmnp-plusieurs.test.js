@@ -17,7 +17,7 @@ test('facture payée en 3 fois : les 3 débits justifiés par la même facture, 
   for (const j of ['2026-03-05', '2026-04-05', '2026-05-05']) {
     assert.equal(statut(r, j).statut, 'justifié', j);
     assert.equal(statut(r, j).justif, justifs[0]);
-    assert.equal(statut(r, j).approx, true, 'à confirmer, comme tout rapprochement par somme');
+    assert.equal(statut(r, j).approx, undefined, 'V5 fin : somme exacte au centime (3 × 300 = 900) = règle exacte, plus « approx »');
     assert.equal(statut(r, j).plusieursDebits.length, 3);
   }
   assert.equal(statut(r, '2026-06-05').statut, 'à justifier', '900 € déjà couverts : le 4e débit de 300 € dépasse la facture');
@@ -37,6 +37,10 @@ test('paiement en plusieurs fois pas encore fini : 2 échéances égales vues su
   const r = pointer(ops, justifs, {});
   assert.deepEqual(r.map((x) => x.statut), ['justifié', 'justifié']);
   assert.equal(r[0].echeances, '2/3', 'la 3e échéance (500 €) n’est pas encore sur les relevés');
+  // V5 fin (07/12) : somme exacte des échéances payées comparée au total de la pièce, reste dû dit, plus « approx »
+  assert.equal(r[0].approx, undefined);
+  assert.deepEqual([r[0].paye, r[0].total, r[0].resteDu], [1000, 1500, 500]);
+  assert.equal(r[1].raison, "paiement en 3 fois : 1000,00 € payés sur 1500,00 € du papier, reste dû 500,00 €");
   // plus d'échéances que la facture n'en contient : la facture ne couvre que son montant
   const trop = pointer([...ops, d('bunq Arles', '2026-12-06', 500, 'MARTIN RENOV / FR76'), d('bunq Arles', '2026-12-07', 500, 'MARTIN RENOV / FR76')], justifs, {});
   assert.equal(trop.filter((x) => x.statut === 'justifié').length, 3);

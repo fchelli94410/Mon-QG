@@ -179,9 +179,13 @@ export function comparer({ outil = [], banque = [], pieces = [], fichiers = null
       if (li === 'autre') return 'non';
       const e = parts(d.justif).map(etatPiece);
       if (e.includes('absente')) return 'absente';
-      if (li === 'incertaine' || d.approx) return 'incertain'; // rapprochement « approx » du pointage (à confirmer) : au plus non vérifiable
+      // rapprochement « approx » d'un ancien pointage (avant le 07/12) : au plus non vérifiable. V5 fin : un papier commun à plusieurs
+      // débits (somme exacte, échéances d'un échéancier lu) reste une pièce commune à plusieurs lignes : au plus non vérifiable
+      if (li === 'incertaine' || d.approx || d.plusieursDebits || d.echeance) return 'incertain';
       return e.every((x) => x === 'présente') ? 'ok' : 'incertain';
     }
+    // V5 fin : débit en question au pointage avec un papier candidat (ancien « approx ») : au plus non vérifiable, jamais vérifié
+    if (d.statut === 'à justifier' && d.candidat) return lien(l, { ...d, statut: 'justifié', justif: d.candidat }) === 'autre' ? 'non' : 'incertain';
     if (d.statut === 'décidé') { const b = bienDecision(d); return b === null ? 'non' : b === '' ? 'incertain' : plat(b) === plat(l.bien) ? 'ok' : 'non'; }
     const sf = sansFacture(d);
     if (sf) return sf === 'relevé' && tiersConcorde(l.fournisseur, d.libelle || '') ? 'ok' : 'incertain';
