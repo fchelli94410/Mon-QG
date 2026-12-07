@@ -104,15 +104,27 @@ export function controlesSeuils(x) {
 const ACTIVITE = /salaire|g[ée]rant|traitements et salaires|\bbic\b|\bbnc\b|\bba\b|b[ée]n[ée]fices? (industriels|non commerciaux|agricoles)/i;
 const PAS_ACTIVITE = /meubl|lmnp|\blmp\b|non[- ]pro|\b5n[ay]\b/i; // 2e relecture : BIC non professionnels, 5NA/5NY, meublé exclus
 const CASES_ACTIVITE = ['1AJ', '1BJ', '1GB', '1HB', '5KC', '5KO', '5KP', '5HQ', '5QC', '5HC', '5HO']; // cases BIC/BNC/BA à confirmer sur la notice
-// 07/12 (L13, DC24) : revenus de gérant de FCI CALCULÉS, jamais saisis s'ils peuvent l'être : comptes 644 (rémunération) et 646
-// (cotisations personnelles du gérant) du FEC FCI de l'année (perso.fecFCI = { comptes } de parseFEC, posé par chiffresLMNP) ;
-// les lignes « gérant » saisies sont alors ignorées (même revenu), les autres revenus d'activité viennent de perso.revenus.
+// 07/12 (L13, DC24 ; relecture M8) : revenus de gérant de FCI CALCULÉS sur le FEC FCI de l'année (perso.fecFCI = { comptes, clos },
+// posé par chiffresLMNP), seulement s'il est CLOS (exercice arrêté) : compte 644 seul (rémunération ; les cotisations 646 sont
+// déductibles), sauf source fiscale écrite (perso.comptesRevenusGerant = { comptes: ['644', '646'], source }) ; les lignes saisies
+// « gérant FCI » sont alors écartées (même revenu), toutes les autres restent. FEC pas clos : la saisie est gardée, « à confirmer ».
+const GERANT_FCI = /g[ée]rant[^\n]*\bFCI\b|\bFCI\b[^\n]*g[ée]rant/i;
+/** Comptes du revenu de gérant : 644 seul, sauf source fiscale écrite. @param {any} perso */
+const comptesGerant = (perso) => { const c = perso && perso.comptesRevenusGerant; return c && Array.isArray(c.comptes) && c.comptes.length && String(c.source || '').trim() ? c.comptes.map(String) : ['644']; };
+/** Origine des autres revenus d'activité : « fec » (FEC FCI clos), « saisie », « à confirmer » (FEC pas clos : saisie gardée). @param {any} perso */
+export function origineAutresRevenus(perso) {
+  const f = perso && perso.fecFCI;
+  if (f && f.comptes && f.clos) return { origine: 'fec', comptes: comptesGerant(perso) };
+  if (f && f.comptes) return { origine: 'à confirmer', raison: `FEC FCI de l'année pas clos : revenus de gérant à confirmer à la clôture (saisie gardée : ${autresRevenusActivite(perso) == null ? 'aucune' : euros(/** @type {number} */ (autresRevenusActivite(perso)))})` };
+  return { origine: 'saisie' };
+}
 export function autresRevenusActivite(perso) {
   if (!perso) return null;
   const nombre = (v) => v !== '' && v != null && Number.isFinite(Number(v));
-  const fec = perso.fecFCI && perso.fecFCI.comptes ? perso.fecFCI.comptes : null;
-  const gerant = fec ? Object.entries(fec).filter(([n]) => n.startsWith('644') || n.startsWith('646')).reduce((s, [, c]) => s + (c.debit - c.credit), 0) : null;
-  const lignes = (perso.revenus || []).filter((l) => ACTIVITE.test(l.libelle || '') && !PAS_ACTIVITE.test(l.libelle || '') && nombre(l.montant) && Number(l.montant) >= 0 && !(gerant != null && /g[ée]rant/i.test(l.libelle || '')));
+  const fec = perso.fecFCI && perso.fecFCI.comptes && perso.fecFCI.clos ? perso.fecFCI.comptes : null;
+  const cg = comptesGerant(perso);
+  const gerant = fec ? Object.entries(fec).filter(([n]) => cg.some((x) => n.startsWith(x))).reduce((s, [, c]) => s + (c.debit - c.credit), 0) : null;
+  const lignes = (perso.revenus || []).filter((l) => ACTIVITE.test(l.libelle || '') && !PAS_ACTIVITE.test(l.libelle || '') && nombre(l.montant) && Number(l.montant) >= 0 && !(gerant != null && GERANT_FCI.test(l.libelle || '')));
   if (gerant != null) return gerant + lignes.reduce((s, l) => s + Math.round(Number(l.montant) * 100), 0);
   if (lignes.length) return lignes.reduce((s, l) => s + Math.round(Number(l.montant) * 100), 0);
   const c = (perso.cases2042 && perso.cases2042.cases) || {};
@@ -150,5 +162,8 @@ export function seuilsLMNP(recettesMeublees, recettes, perso, an, biens = []) {
   const p = perso || {}, rp = (biens || []).find((b) => b.residencePrincipale), nom = rp ? rp.nomCourt || rp.nom : 'Saint-Maurice';
   const re = new RegExp(nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[- ]/g, '[- ]?'), 'i');
   const lignes = (recettes || []).map((r) => ({ ...r, Bien: String(r.Bien || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '') }));
-  return controlesSeuils({ recettesMeublees, autresRevenusActivite: autresRevenusActivite(p[`annee${an}`]), autresRevenusAnPasse: autresRevenusActivite(p[`annee${an - 1}`]), nuitsResidencePrincipale: nuitsDuBien(lignes, re), bienRP: nom, nuitsMax: rp && rp.nuitsMax, nuitsMaxConfirme: !!(rp && rp.nuitsMaxConfirme) });
+  const res = controlesSeuils({ recettesMeublees, autresRevenusActivite: autresRevenusActivite(p[`annee${an}`]), autresRevenusAnPasse: autresRevenusActivite(p[`annee${an - 1}`]), nuitsResidencePrincipale: nuitsDuBien(lignes, re), bienRP: nom, nuitsMax: rp && rp.nuitsMax, nuitsMaxConfirme: !!(rp && rp.nuitsMaxConfirme) });
+  const o = origineAutresRevenus(p[`annee${an}`]); // 07/12 (M8) : FEC FCI pas clos = autres revenus « à confirmer », jamais tranchés en silence
+  if (o.origine === 'à confirmer') res.push({ code: 'autres_revenus_a_confirmer', nom: `Autres revenus d'activité ${an} : ${o.raison}`, ok: false, bloquant: false });
+  return res;
 }

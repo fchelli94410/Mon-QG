@@ -39,6 +39,8 @@ export async function datesMiseEnLocation() {
 }
 
 const ISO = /^(20\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+/** 07/12 (F3) : date du calendrier (le 31/02 ou le 31/04 refusés, pas seulement la forme). @param {any} s */
+const valide = (s) => typeof s === 'string' && ISO.test(s) && new Date(`${s}T12:00:00Z`).toISOString().slice(0, 10) === s;
 /**
  * 07/12 (L5, DC24) : date de mise en location de chaque bien, avec sa source et son recoupement avec la première recette.
  * Source : cumulOuverture.parBien[nom].debutAmortissement (tableau des dotations du cabinet, fichier et page cités dans
@@ -55,10 +57,10 @@ export function datesMiseEnLocationDe(cfg, biens, an) {
   const noms = [...new Set([...Object.keys(pb), ...(biens || []).map((b) => b.nom)])];
   /** @type {Record<string, any>} */ const parBien = {}; const alertes = [];
   for (const nom of noms) {
-    const c = pb[nom] || {}, brut = c.debutAmortissement, date = typeof brut === 'string' && ISO.test(brut) ? brut : null;
+    const c = pb[nom] || {}, brut = c.debutAmortissement, date = valide(brut) ? brut : null;
     const src = c.source && c.source.fichier ? `${c.source.fichier}${c.source.page ? `, ${c.source.page}` : ''}` : null;
     const b = (biens || []).find((x) => x.nom === nom);
-    const prem = b ? (b.lignesRecettes || []).filter((l) => l.compte !== false && ISO.test(String(l.date || '')) && Number(String(l.date).slice(0, 4)) === an).map((l) => l.date).sort()[0] || null : null;
+    const prem = b ? (b.lignesRecettes || []).filter((l) => l.compte !== false && valide(String(l.date || '')) && Number(String(l.date).slice(0, 4)) === an).map((l) => l.date).sort()[0] || null : null;
     let recoupement;
     if (!date) {
       recoupement = 'date à fournir';

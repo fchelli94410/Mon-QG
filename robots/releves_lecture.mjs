@@ -11,11 +11,17 @@
 //   ligne ne ressemble à une opération (une date et un montant sur la même ligne, hors lignes de solde) ET si l'ancien solde égale
 //   le nouveau ou si « aucune opération / aucun mouvement » figure en haut, sur une ligne courte (zeroOperationAccepte).
 //   Une période lue près d'un mot-clé qui ne contient pas le mois du nom = « non lu (période contraire au nom) » ; seul le refus
-//   « plus de 95 jours » retombe sur le mois du nom. Un export cumulé couvre au plus jusqu'au mois de sa dernière opération lue
-//   (aucun mois sans opération) ; toute fin de période est bornée à aujourd'hui.
+//   « plus de 95 jours » retombe sur le mois du nom. Toute fin de période est bornée à aujourd'hui.
+// - 07/12 (relecture de DC24) : une période commence au plus tôt le 01/01 de l'année qui précède le nom et finit au plus tard à
+//   la date d'export écrite en tête du nom (G1) ; une période écrite (en-tête, ou nom) garde sa fin (M2) ; écrite dans le nom
+//   seulement, elle doit contenir toutes les opérations et la première à moins de 45 jours de son début, sinon relevé « partiel »
+//   qui ne couvre aucun mois (M1) ; nom sans date d'export, ou export daté par le seul mois du nom : couvert jusqu'au mois de sa
+//   dernière opération lue (aucun mois sans opération) ; nom d'export cumulé avec « au » mais période illisible = non lu (M3).
 // - sousCompteBunq : un fichier bunq sans sous-compte dans le nom se range d'après l'EN-TÊTE (avant la 1re opération) ou l'IBAN du
 //   sous-compte (config/pointage.json › bunqIbans), jamais d'après un nom trouvé dans le corps (« virement vers Arles »).
 // - jugerReleve : décision complète pour un relevé lu (couverture, ou raison du « non lu »).
+
+import { exportCumule } from '../api/_banque_juge.js';
 
 const MOIS_FR = ['janv', 'fev', 'mars', 'avr', 'mai', 'juin', 'juil', 'aout', 'sept', 'oct', 'nov', 'dec'];
 const MOIS_EN = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -28,12 +34,15 @@ const jours = (du, au) => Math.round((Date.parse(`${au}T12:00:00Z`) - Date.parse
 const MOT_CLE = /relev[eé]|p[eé]riode|arr[eê]t[eé]|statement|extrait|period/i;
 const MOIS = '([a-zéûA-ZÉÛ]{3,9}\\.?)';
 // motifs de plage : chacun rend [du, au] (ou null si une date est impossible), anDuNom sert aux dates sans année
+/** @type {[RegExp, (m: RegExpMatchArray, an?: any, moisNom?: any) => (string|null)[] | null][]} */
 const MOTIFS = [
-  [/(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*(?:au|à|a|to|-|–|—)\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})/g, (m) => [iso(m[3], m[2], m[1]), iso(m[6], m[5], m[4])]],
+  [/(?<![\d-])(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*(?:au|à|a|to|-|–|—)\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})/g, (m) => [iso(m[3], m[2], m[1]), iso(m[6], m[5], m[4])]],
   [/(20\d\d)-(\d\d)-(\d\d)\s*(?:au|à|to|-|–|—|_)\s*(20\d\d)-(\d\d)-(\d\d)/g, (m) => [iso(m[1], m[2], m[3]), iso(m[4], m[5], m[6])]],
   // 07/12 : noms des exports de Franck : « (2026-07-06 au 26-10) » (fin = jour-mois, année du début, ou la suivante si plus tôt)
   // et « (2026-01 au 2026-12-05) » (début = 1er du mois)
-  [/(20\d\d)-(\d\d)-(\d\d)\s*au\s*(\d{1,2})-(\d{1,2})(?![-\d])/g, (m) => { const du = iso(m[1], m[2], m[3]); let au = iso(m[1], m[5], m[4]); if (du && au && au < du) au = iso(Number(m[1]) + 1, m[5], m[4]); return [du, au]; }],
+  // 07/12 (G1) : « (2026-07-06 au 26-10-2026) » : fin jour-mois-année
+  [/(?<![\d-])(20\d\d)-(\d\d)-(\d\d)\s*au\s*(\d{1,2})-(\d{1,2})-(20\d\d)(?!\d)/g, (m) => [iso(m[1], m[2], m[3]), iso(m[6], m[5], m[4])]],
+  [/(?<![\d-])(20\d\d)-(\d\d)-(\d\d)\s*au\s*(\d{1,2})-(\d{1,2})(?![-\d])/g, (m) => { const du = iso(m[1], m[2], m[3]); let au = iso(m[1], m[5], m[4]); if (du && au && au < du) au = iso(Number(m[1]) + 1, m[5], m[4]); return [du, au]; }],
   [/(?<![\d-])(20\d\d)-(\d\d)\s*au\s*(20\d\d)-(\d\d)-(\d\d)/g, (m) => [iso(m[1], m[2], 1), iso(m[3], m[4], m[5])]],
   [new RegExp(`(\\d{1,2})(?:er)?\\s+${MOIS}\\s+(20\\d\\d)\\s*(?:au|à|to|-|–|—)\\s*(\\d{1,2})(?:er)?\\s+${MOIS}\\s+(20\\d\\d)`, 'gi'), (m) => (moisMot(m[2]) && moisMot(m[5]) ? [iso(m[3], moisMot(m[2]), m[1]), iso(m[6], moisMot(m[5]), m[4])] : null)],
   [new RegExp(`${MOIS}\\s+(\\d{1,2}),?\\s+(20\\d\\d)\\s*(?:-|–|—|to|au)\\s*${MOIS}\\s+(\\d{1,2}),?\\s+(20\\d\\d)`, 'gi'), (m) => (moisMot(m[1]) && moisMot(m[4]) ? [iso(m[3], moisMot(m[1]), m[2]), iso(m[6], moisMot(m[4]), m[5])] : null)],
@@ -41,6 +50,9 @@ const MOTIFS = [
   // sans année : celle du nom, reculée d'un an si la fin tombe après le mois du nom (« du 28/11 au 27/12 » sous « 2027-01 » = 2026)
   [/\bdu\s+(\d{1,2})[/.](\d{1,2})\s+au\s+(\d{1,2})[/.](\d{1,2})(?![/.]\d)/gi, (m, an, moisNom) => { if (!an) return null; const aAu = Number(m[4]) > moisNom ? an - 1 : an; return [iso(Number(m[2]) > Number(m[4]) ? aAu - 1 : aAu, m[2], m[1]), iso(aAu, m[4], m[3])]; }]
 ];
+
+/** Date d'export écrite en tête du nom (« 2026-10-26 - Releve … » → 2026-10-26), ou null. @param {string} nom */
+export const dateExportDuNom = (nom) => { const m = /^(20\d\d)-(\d\d)-(\d\d)(?!\d)/.exec(String(nom || '')); return m ? iso(m[1], m[2], m[3]) : null; };
 
 /** Plages candidates d'un morceau de texte, dans l'ordre. @param {string} t @param {number} [an] année du nom (dates sans année) */
 function plages(t, an, moisNom = 12) {
@@ -52,20 +64,23 @@ function plages(t, an, moisNom = 12) {
 /**
  * Période d'un relevé : { periode } (lue), { contraire } (lue près d'un mot-clé mais sans le mois du nom : non lu) ou {} (aucune).
  * @param {string} nom @param {string} [texte] @param {{ cumule?: boolean }} [o] cumule : export cumulé reconnu (bunq, N26, Trade Republic)
- * @returns {{ periode?: { du: string, au: string }, contraire?: { du: string, au: string } }}
+ * @returns {{ periode?: { du: string, au: string }, source?: 'texte'|'nom', contraire?: { du: string, au: string } }}
  */
 export function lirePeriode(nom, texte = '', { cumule = false } = {}) {
   const mn = /^(20\d\d)-(\d\d)/.exec(String(nom || '')), moisNom = mn ? `${mn[1]}-${mn[2]}` : null, an = mn ? Number(mn[1]) : 0;
-  const longueurOk = (p) => cumule || jours(p.du, p.au) <= 95;
+  // 07/12 (G1) : jamais une période qui commence avant le 01/01 de l'année qui précède le nom, ni qui finit après la date
+  // d'export écrite en tête du nom (« 2026-10-26 - … » : rien après le 26/10/2026)
+  const exportLe = dateExportDuNom(nom);
+  const longueurOk = (p) => (cumule || jours(p.du, p.au) <= 95) && (!an || p.du >= `${an - 1}-01-01`) && (!exportLe || p.au <= exportLe);
   const duNom = (p) => !moisNom || (p.du.slice(0, 7) <= moisNom && p.au.slice(0, 7) >= moisNom);
   // en haut du texte (40 lignes au plus), sur une ligne qui porte le mot-clé, ou la suivante ; la 1re plage de 95 jours au plus décide
   const lignes = String(texte || '').split('\n').slice(0, 40);
   for (let i = 0; i < lignes.length; i++) {
     if (!MOT_CLE.test(lignes[i])) continue;
     const p = plages(`${lignes[i]} ${lignes[i + 1] || ''}`, an, mn ? Number(mn[2]) : 12).find(longueurOk);
-    if (p) return duNom(p) ? { periode: p } : { contraire: p };
+    if (p) return duNom(p) ? { periode: p, source: 'texte' } : { contraire: p };
   }
-  if (cumule) { const p = plages(String(nom || '').replace(/_/g, ' - '), an).find(longueurOk); if (p) return duNom(p) ? { periode: p } : { contraire: p }; }
+  if (cumule) { const p = plages(String(nom || '').replace(/_/g, ' - '), an).find(longueurOk); if (p) return duNom(p) ? { periode: p, source: 'nom' } : { contraire: p }; }
   return {};
 }
 /** Période lue (ou null : aucune, ou contraire au nom). @param {string} nom @param {string} [texte] @param {{ cumule?: boolean }} [o] */
@@ -128,19 +143,50 @@ export function jugerReleve({ rel, texte, lues, sousComptes = [], ibans = {}, au
   const vues = lignesOperations(texte).length;
   if (ops.length && vues > 2 * ops.length && vues - ops.length >= 2) return non(`lecture partielle : ${vues} vues, ${ops.length} lues`);
   if (!ops.length && !zeroOperationAccepte(texte)) return non('aucune opération lue alors que le relevé en montre, ou sans « aucune opération » ni soldes égaux (mise en page changée ?)');
-  const cumule = !!rel.bunq || /^(?:N26|Trade Republic)$/.test(compte);
+  const cumule = !!rel.bunq || exportCumule(compte); // F5 : une seule règle (api/_banque_juge.js)
   const lp = lirePeriode(rel.nom, texte, { cumule });
   if (lp.contraire) return non(`période contraire au nom (${lp.contraire.du} au ${lp.contraire.au})`);
-  const mn = /^(20\d\d)-(\d\d)/.exec(rel.nom);
-  let p = lp.periode || (mn ? { du: `${mn[1]}-${mn[2]}-01`, au: finMois(`${mn[1]}-${mn[2]}`) } : null);
-  if (!p) return non(`période introuvable (ni dans le haut du texte ni dans le nom), ${ops.length} opérations lues`);
-  // export cumulé : jusqu'au mois de sa dernière opération lue au plus ; sans opération, aucun mois
-  if (cumule) {
-    const derniere = ops.map((o) => String(o.date || '')).filter((d) => /^20\d\d-\d\d-\d\d$/.test(d)).sort().pop();
-    if (!derniere) return { lu: { compte, nom: rel.nom, operations: ops.length, couvre: 'aucun mois (export sans opération)' } };
-    p = { du: p.du, au: [p.au, finMois(derniere.slice(0, 7))].sort()[0] };
+  // M3 : export cumulé dont le nom annonce une période (« … au … ») qui ne se lit pas (ou refusée : G1) : jamais le mois du nom
+  if (cumule && !lp.periode && /\bau\b/i.test(plat(rel.nom))) return non('période du nom illisible');
+  const dates = ops.map((o) => String(o.date || '')).filter((d) => /^20\d\d-\d\d-\d\d$/.test(d)).sort();
+  const premiere = dates[0], derniere = dates[dates.length - 1];
+  const info = { operations: ops.length, ...(premiere ? { premiere, derniere } : {}) }; // M5 : première opération (preuve d'ouverture)
+  const borne = (/** @type {{ du: string, au: string }} */ p) => { const q = { du: p.du, au: [p.au, aujourdhui].sort()[0] }; return q.au < q.du ? null : q; };
+  if (lp.periode) {
+    let p = lp.periode;
+    if (lp.source === 'nom') {
+      // M1 : période écrite par Franck dans le nom : chaque opération dedans, la première à moins de 45 jours du début
+      const hors = dates.filter((d) => d < p.du || d > p.au);
+      const partiel = !dates.length ? `aucune opération datée pour prouver la période du nom (${p.du} au ${p.au})`
+        : hors.length ? `${hors.length} opération(s) hors de la période du nom (${p.du} au ${p.au}), dont le ${hors[0]}`
+          : jours(p.du, premiere) - 1 >= 45 ? `première opération le ${premiere}, 45 jours ou plus après le début de la période du nom (${p.du})` : null;
+      if (partiel) return { lu: { compte, nom: rel.nom, ...info, couvre: 'aucun mois (relevé partiel)', partiel } };
+      // M2 : fin écrite gardée si le nom porte sa date d'export (G1 la borne) ; sans elle, jusqu'au mois de la dernière opération
+      if (!dateExportDuNom(rel.nom)) p = { du: p.du, au: [p.au, finMois(/** @type {string} */ (derniere).slice(0, 7))].sort()[0] };
+    }
+    const q = borne(p); // M2 : période écrite (en-tête ou nom) : sa fin est gardée, bornée à aujourd'hui
+    if (!q) return { lu: { compte, nom: rel.nom, ...info, couvre: 'aucun mois (période future)' } };
+    return { lu: { compte, nom: rel.nom, ...q, ...info } };
   }
-  p = { du: p.du, au: [p.au, aujourdhui].sort()[0] };
-  if (p.au < p.du) return { lu: { compte, nom: rel.nom, operations: ops.length, couvre: 'aucun mois (période future)' } };
-  return { lu: { compte, nom: rel.nom, ...(lp.periode || cumule ? p : { mois: `${/** @type {RegExpExecArray} */ (mn)[1]}-${/** @type {RegExpExecArray} */ (mn)[2]}` }), operations: ops.length } };
+  const mn = /^(20\d\d)-(\d\d)/.exec(rel.nom);
+  if (!mn) return non(`période introuvable (ni dans le haut du texte ni dans le nom), ${ops.length} opérations lues`);
+  const mois = `${mn[1]}-${mn[2]}`;
+  if (!cumule) return borne({ du: `${mois}-01`, au: finMois(mois) }) ? { lu: { compte, nom: rel.nom, mois, ...info } } : { lu: { compte, nom: rel.nom, ...info, couvre: 'aucun mois (période future)' } };
+  // M2 : export cumulé daté seulement par le mois du nom : jusqu'au mois de sa dernière opération lue ; sans opération, aucun mois
+  if (!derniere) return { lu: { compte, nom: rel.nom, ...info, couvre: 'aucun mois (export sans opération)' } };
+  const q = borne({ du: `${mois}-01`, au: [finMois(mois), finMois(derniere.slice(0, 7))].sort()[0] });
+  return q ? { lu: { compte, nom: rel.nom, ...q, ...info } } : { lu: { compte, nom: rel.nom, ...info, couvre: 'aucun mois (période future)' } };
+}
+
+/**
+ * 07/12 (M4) : fichier du dossier de l'année suivante (a > an) gardé pour l'année an : relevé de janvier suivant (fin décembre),
+ * ou export cumulé (bunq, N26, Trade Republic) dont la période lue dans le nom touche l'année an (« 2027-01-10 - Releve bunq
+ * principal (2026-10-27 au 10-01).pdf » sert aussi à 2026). @param {string} nom @param {string} compte (« bunq » : famille)
+ * @param {number} an année demandée @param {number} a année du dossier
+ */
+export function garderReleveAnSuivant(nom, compte, an, a) {
+  if (a <= an || String(nom || '').startsWith(`${a}-01`)) return true;
+  if (!(compte === 'bunq' || exportCumule(compte))) return false;
+  const p = lirePeriode(nom, '', { cumule: true }).periode;
+  return !!p && p.du <= `${an}-12-31` && p.au >= `${an}-01-01`;
 }

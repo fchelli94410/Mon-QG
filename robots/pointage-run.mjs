@@ -45,6 +45,9 @@ for (const rel of releves) {
   if (j.nonLu) { relevesNonLus.push(j.nonLu); continue; }
   ops.push(...lues.map((o) => ({ ...o, compte: j.lu.compte })));
   relevesLus.push(j.lu);
+  // 07/12 (M1) : relevé partiel (période du nom non prouvée par ses opérations) : ses opérations sont pointées, mais il ne couvre
+  // aucun mois et sa raison est dite à l'écran (« contrôle impossible »)
+  if (j.lu.partiel) relevesNonLus.push({ compte: j.lu.compte, nom: rel.nom, raison: `relevé partiel : ${j.lu.partiel}` });
 }
 for (const x of relevesNonLus) console.log(`RELEVÉ NON LU | ${x.compte} | ${x.nom} | ${x.raison}`);
 // un même débit peut figurer sur deux relevés (bunq cumulés) : une seule fois

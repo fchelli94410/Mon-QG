@@ -76,7 +76,7 @@ export function developper(e, { aujourdhui, societes = SOCIETES, dateLiasse, jou
 
 // =====================================================================
 // 07/12 (T12, DC24) : une applicabilité « sans objet » se recalcule à partir des données de l'année, jamais d'une estimation.
-//  - DAS2        : FEC de l'année, compte 6226 (honoraires) par bénéficiaire (compte de tiers 401 de la même écriture, montant
+//  - DAS2        : FEC de l'année, comptes 6221, 6222, 6226, 6228 (commissions, honoraires) par bénéficiaire (compte de tiers 401 de la même écriture, montant
 //                  TTC de la facture ; sinon libellé auxiliaire du 6226) : un bénéficiaire au-dessus de 2 400 € = « s'applique » ;
 //  - 2777 et IFU : FEC de l'année, comptes 455 (intérêts de compte courant crédités, contrepartie 66) et 457 (dividendes
 //                  payés, débits) : un versement = « s'applique » ;
@@ -92,7 +92,7 @@ export const SEUIL_ACOMPTE_CFE = 300000; // CGI art. 1679 quinquies
 export const OBLIGATIONS_RECALCULEES = new Set(['das2', '2777', 'ifu', 'acompteCFE', 'urssaf', 'revenusGerant']);
 /** @type {Record<string, string>} */
 const SOURCE_ATTENDUE = {
-  das2: 'FEC de l\'année, compte 6226 par fournisseur',
+  das2: 'FEC de l\'année, comptes 6221, 6222, 6226 et 6228 par ligne 401',
   2777: 'FEC de l\'année, comptes 455 et 457', ifu: 'FEC de l\'année, comptes 455 et 457',
   acompteCFE: 'avis de CFE de l\'année d\'avant (espace professionnel)',
   urssaf: 'FEC de l\'année, comptes 644 et 646', revenusGerant: 'FEC de l\'année, comptes 644 et 646'
@@ -122,12 +122,16 @@ export function donneesAgendaFEC(texte, { complet = false } = {}) {
   });
   const vers = (/** @type {string} */ date) => { const iso = /^\d{8}$/.test(date) ? `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}` : date; if (/^\d{4}-\d\d-\d\d$/.test(iso) && (!out.premierVersement || iso < out.premierVersement)) out.premierVersement = iso; };
   for (const ls of ecr.values()) {
-    const hono = ls.filter((x) => x.compte.startsWith('6226'));
+    // 07/12 (M7) : DAS2 = commissions, courtages, honoraires et autres rémunérations d'intermédiaires (6221, 6222, 6226, 6228),
+    // réparties par ligne 401 (un bénéficiaire par ligne, montant TTC) ; une facture qui mêle d'autres charges n'en compte que la part
+    // de ces comptes (au prorata des charges de l'écriture, arrondi au centime)
+    const hono = ls.filter((x) => /^622[1268]/.test(x.compte));
     if (hono.length) {
-      const tiers = ls.find((x) => x.compte.startsWith('401') && x.aux);
-      const nom = tiers ? tiers.aux : (hono.find((x) => x.aux) || {}).aux || '';
-      const m = tiers ? tiers.k - tiers.d : hono.reduce((s, x) => s + x.d - x.k, 0);
-      if (nom) out.das2[nom] = (out.das2[nom] || 0) + m; else out.das2SansNom += m;
+      const tiers = ls.filter((x) => x.compte.startsWith('401'));
+      const partHono = hono.reduce((t, x) => t + x.d - x.k, 0), charges = ls.filter((x) => x.compte.startsWith('6')).reduce((t, x) => t + x.d - x.k, 0);
+      const ajoute = (/** @type {string} */ nom, /** @type {number} */ m) => { if (nom) out.das2[nom] = (out.das2[nom] || 0) + m; else out.das2SansNom += m; };
+      if (tiers.length && charges) for (const t of tiers) ajoute(t.aux, Math.round(((t.k - t.d) * partHono) / charges));
+      else ajoute((hono.find((x) => x.aux) || {}).aux || '', partHono);
     }
     for (const x of ls) {
       if (x.compte.startsWith('457') && x.d > 0) { out.dividendes += x.d; vers(x.date); }
@@ -171,9 +175,9 @@ export function applicabiliteRecalculee(e, donnees = {}, jourOuvre = (x) => x) {
   } else if (fec && !(fec.erreurs || []).length) {
     const s = `FEC ${an} de ${soc}${fec.complet ? ' (exercice clos)' : ' (année pas close)'}`;
     if (e.obligation === 'das2') {
-      const dessus = Object.entries(fec.das2).filter(([, m]) => m > SEUIL_DAS2), s6 = `${s}, compte 6226`;
+      const dessus = Object.entries(fec.das2).filter(([, m]) => m > SEUIL_DAS2), s6 = `${s}, comptes 6221, 6222, 6226, 6228`;
       if (dessus.length) return sapplique(`honoraires ${an} au-dessus de 2 400 € : ${dessus.map(([n, m]) => `${n} ${eur(m)}`).join(', ')}`, s6);
-      if (fec.das2SansNom) return aConfirmer(`${eur(fec.das2SansNom)} d'honoraires (6226) sans fournisseur lisible dans le FEC ${an} : bénéficiaire à trouver`, s6);
+      if (fec.das2SansNom) return aConfirmer(`${eur(fec.das2SansNom)} d'honoraires ou commissions (622x) sans fournisseur lisible dans le FEC ${an} : bénéficiaire à trouver`, s6);
       const max = Math.max(0, ...Object.values(fec.das2));
       if (fec.complet) return sansObjet(`FEC ${an} clos : aucun bénéficiaire d'honoraires au-dessus de 2 400 € (le plus haut : ${eur(max)})`, s6);
       return aConfirmer(`FEC ${an} pas clos : ${eur(max)} au plus pour un bénéficiaire à ce jour (seuil 2 400 €)`, s6);

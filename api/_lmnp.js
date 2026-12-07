@@ -13,6 +13,7 @@ import { coherenceCommune, jsonFacultatif, lireFECsLMNP, ecartN1Apres } from './
 import { appliquerFiches, aClasserDouteux, fichesPour, messageFiches } from './_pieces.js'; // 05/12 : fiches d'identité des pièces (contenu lu)
 import { classerParRegle, ageBoite } from './_boite_arrivee.js'; import { retirerDoublons } from './_doublons.js'; // 06/12 (COL19)
 import { jugerBanque, statutJuge, couverturePointage, resumeDuPointage, familleBunq, compteBunq, comptesAttendus } from './_banque_juge.js'; // 05/12 (COL5) : chaque débit a un statut, « à justifier » > 45 jours bloque // 05/12 (COL4) : réponse retenue par fournisseur
+import { garderReleveAnSuivant } from '../robots/releves_lecture.mjs'; // 07/12 (M4) : règle pure du robot de lecture
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
@@ -270,7 +271,7 @@ export async function sourcesPointage(at, an, { debut = Date.now() } = {}) {
         // 26/11 : relevés d'épargne et de bourse rangés dans les mêmes dossiers (PEA, livrets, CSL, dépôt à terme…) : pas des comptes de dépenses
         // (erreur du 26/11 : 195 achats d'actions du PEA affichés « justificatif manquant » dans le LMNP 2026)
         if (!it.file || !/\.pdf$/i.test(it.name) || (filtre && !filtre.test(it.name)) || PAS_COMPTE_DEPENSES.test(it.name)) continue;
-        if (a > an && !it.name.startsWith(`${a}-01`)) continue; // relevé de janvier suivant : contient la fin décembre
+        if (!garderReleveAnSuivant(it.name, compte, an, a)) continue; // relevé de janvier suivant (fin décembre) ; 07/12 (M4) : export cumulé dont la période du nom touche l'année
         const bunq = compte === 'bunq'; // V3 : lecteur choisi sur la famille ; sous-compte d'après le nom (« bunq » seul : à renommer)
         releves.push({ nom: it.name, compte: bunq ? compteBunq(it.name, comptesAttendus(COMPTES_POINTES, POINTAGE.biensCompte).map((c) => c.compte).filter((c) => c.startsWith('bunq '))) : compte, bunq, url: it['@microsoft.graph.downloadUrl'] });
       }
@@ -444,7 +445,7 @@ async function lirePointage(at, an) {
   const { aJustifier, parMois } = resumePointage(p.lignes);
   // 06/12 (COL12) : entrées d'argent jugées avec l'onglet Recettes et les décisions du moment (api/_lmnp_entrees.js)
   const close = !!(/** @type {any} */ (CONFIG_LMNP.anneesCloses || {})[an]); // V3 : année close = relevés plus attendus (comme banqueExemptee)
-  const juge = jugerBanque(p.lignes, Date.now(), { attendue: !close, an, couverture: couverturePointage(p), comptes: comptesAttendus(COMPTES_POINTES, POINTAGE.biensCompte), nonLus: p.relevesNonLus || [] });
+  const juge = jugerBanque(p.lignes, Date.now(), { attendue: !close, an, couverture: couverturePointage(p), comptes: comptesAttendus(COMPTES_POINTES, POINTAGE.biensCompte), nonLus: p.relevesNonLus || [], releves: Array.isArray(p.releves) ? p.releves : null }); // 07/12 (M5) : opération avant l'ouverture déclarée = alerte
   const LE = await import('./_lmnp_entrees.js');
   const lire = { // onglets Recettes et Charges lus une fois
     registre: async () => { const [recettes, charges] = await Promise.all(['Recettes', 'Charges'].map((o) => lireOnglet(at, registreChemin(an), o))); return { recettes, charges }; },
@@ -599,7 +600,11 @@ async function fecFCIDe(at, an, sourcesNonLues) {
     const { fecAnnee } = await import('./_compta.js'); const { FCI } = await import('./_config.js');
     const f = /** @type {any} */ (await fecAnnee(at, an, { entite: 'FCI', siren: /** @type {any} */ (FCI).siren }));
     if (f && f.nonLu) sourcesNonLues.push(`FEC ${an} FCI non lu (${f.erreur || 'erreur'}) : revenus de gérant (644, 646) non recalculés`);
-    return f && f.comptes && !f.rejete && !f.nonLu ? { comptes: f.comptes, nom: f.nom } : null;
+    if (!(f && f.comptes && !f.rejete && !f.nonLu)) return null;
+    // 07/12 (M8) : clos = exercice clôturé dans l'outil (qg_etat cloture:fci:<an>) ou FEC officiel du cabinet (SIRENFECAAAA1231) d'une année passée
+    let clos = new RegExp(`^\\d{9}FEC${an}1231`, 'i').test(String(f.nom || '')) && Number(an) < new Date().getFullYear();
+    if (!clos) try { const { etatLire } = await import('./_souvenirs.js'); const { valeurEtat } = await import('./_etat.js'); clos = !!valeurEtat(await etatLire(`cloture:fci:${an}`)); } catch (e) { if (e && /** @type {any} */ (e).reconnect) throw e; }
+    return { comptes: f.comptes, nom: f.nom, clos };
   } catch (e) {
     if (e && /** @type {any} */ (e).reconnect) throw e;
     sourcesNonLues.push(`FEC ${an} FCI non lu (${(e && /** @type {any} */ (e).message) || e}) : revenus de gérant (644, 646) non recalculés`); return null;

@@ -1,12 +1,14 @@
 // DC24 (07/12/2026, audit des sources) : chaque donnée dont une exigence a besoin vient d'une source écrite ; sans elle, l'outil dit
-// « à fournir » ou « à confirmer », jamais un chiffre ou un « sans objet » deviné. L5, T12, L13 (autres revenus), S5, S6, S7.
+// « à fournir » ou « à confirmer », jamais un chiffre ou un « sans objet » deviné. L5, T12, L13 (autres revenus), relevés bunq et Trade
+// Republic ; relecture du 07/12 (G1, G2, M1 à M8, F1 à F5) : chaque point passe par les vraies fonctions (jugerReleve, jugerBanque,
+// signerDeclaration, donneesAgendaFEC), jamais par le texte du code.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { datesMiseEnLocationDe, datesMiseEnLocation, registreDe } from '../api/_registre39c.js';
 import { etat39C } from '../api/_lmnp_calculs.js';
 import { applicabiliteRecalculee, donneesAgendaFEC, SEUIL_DAS2 } from '../api/_agenda_societes.js';
 import { echeances } from '../api/_calendrier.js';
-import { autresRevenusActivite } from '../api/_controles_compta.js';
+import { autresRevenusActivite, origineAutresRevenus, seuilsLMNP } from '../api/_controles_compta.js';
 import { CALENDRIER, LMNP } from '../api/_config.js';
 
 // ---------- L5 ----------
@@ -43,12 +45,28 @@ test('L5 : date absente ou illisible = alerte bloquante « à fournir » ; premi
   assert.deepEqual(datesMiseEnLocationDe({ parBien: { A: { debutAmortissement: '2026-03-01' } } }, [{ nom: 'A', lignesRecettes: [{ date: '2026-02-15', compte: false }] }], 2026).alertes, []);
 });
 
-test('L5 : la feuille LMNP reçoit l’alerte bloquante et le registre est calculé avant toute écriture (signature refusée sans date)', async () => {
-  const { readFileSync } = await import('node:fs');
-  const lmnp = readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8');
-  assert.match(lmnp, /dml\.alertes\.filter\(\(a\) => a\.bloquant\)/);
-  const sig = readFileSync(new URL('../api/_signature.js', import.meta.url), 'utf8');
-  assert.ok(sig.indexOf('reg39.sansDate.length') > 0 && sig.indexOf('reg39.sansDate.length') < sig.indexOf("ecrit(`feuille:"), 'refus avant d’écrire la feuille signée');
+test('L5 (F4) : signerDeclaration avec un bien sans date de mise en location : refus 409, rien d’écrit', async () => {
+  const { signerDeclaration } = await import('../api/_signature.js');
+  const m = new Map([['sauvegarde', { quand: new Date().toISOString() }]]), ecrits = [];
+  const lire = async (k) => m.get(k) ?? null, ecrire = async (k, v) => { ecrits.push(k); m.set(k, v); }, notes = [];
+  const e39 = etat39C([{ nom: 'Bien sans date', amort: 100000, recettes: 500000, charges: 450000 }], { B: 0, C: 0, G: 0 });
+  const feuille = { declaration: 'lmnp', titre: 'LMNP', an: 2026, version: 'v', empreinte: 'e'.repeat(64), lignes: [], totaux: [], signable: true, raisons: [], e39 };
+  await assert.rejects(signerDeclaration({ decl: 'lmnp', an: 2026, feuille, lire, ecrire, journal: async (l) => { notes.push(l); }, jeton: async () => null }),
+    (e) => e.status === 409 && /date de mise en location à fournir pour Bien sans date/.test(e.message));
+  assert.deepEqual(ecrits, [], 'ni feuille, ni signature, ni registre écrits');
+  assert.deepEqual(notes, [], 'rien au journal');
+  // bien avec sa date (config réelle) : signé, registre gardé
+  const ok = etat39C([{ nom: 'Arles', amort: 100000, recettes: 500000, charges: 450000 }], { B: 0, C: 0, G: 0 });
+  await signerDeclaration({ decl: 'lmnp', an: 2026, feuille: { ...feuille, e39: ok }, lire, ecrire, journal: async () => {}, jeton: async () => null });
+  assert.ok(ecrits.includes('signature:lmnp:2026') && ecrits.includes('registre39c:2026'));
+});
+
+test('L5 (F3) : une date impossible (31/02, 31/04) est illisible, jamais prise', () => {
+  const r = datesMiseEnLocationDe({ parBien: { A: { debutAmortissement: '2026-02-31' }, B: { debutAmortissement: '2026-04-31' }, C: { debutAmortissement: '2024-02-29' } } }, ['A', 'B', 'C'].map((nom) => ({ nom, lignesRecettes: [] })), 2026);
+  assert.deepEqual([r.parBien.A.date, r.parBien.B.date, r.parBien.C.date], [null, null, '2024-02-29']);
+  assert.deepEqual(r.alertes.map((a) => [a.bien, a.bloquant]), [['A', true], ['B', true]]);
+  const prem = datesMiseEnLocationDe({ parBien: { A: { debutAmortissement: '2026-03-01' } } }, [{ nom: 'A', lignesRecettes: [{ date: '2026-02-30', compte: true }] }], 2026);
+  assert.deepEqual(prem.alertes, [], 'une recette datée du 30/02 n’est pas une première recette');
 });
 
 // ---------- T12 ----------
@@ -77,7 +95,7 @@ test('T12 : DAS2 recalculée sur le FEC (6226 par fournisseur, montant TTC du 40
   const e = ligne('das2-chelsy-2026');
   const egal = applicabiliteRecalculee(e, { Chelsy: { 2026: { fec: d } } });
   assert.equal(egal.applicabilite, 'sans objet', '2 400 € tout juste : pas plus de 2 400 €');
-  assert.match(egal.source, /FEC 2026 de Chelsy \(exercice clos\), compte 6226/);
+  assert.match(egal.source, /FEC 2026 de Chelsy \(exercice clos\), comptes 6221, 6222, 6226, 6228/);
   const plus = donneesAgendaFEC(texte.replace('600,00\t\n', '600,01\t\n').replace(/\t600,00$/, '\t600,01').replace('\t600,00\t', '\t600,01\t'), { complet: true });
   assert.ok(plus.das2.Fideliance > SEUIL_DAS2);
   const dues = applicabiliteRecalculee(e, { Chelsy: { 2026: { fec: plus } } });
@@ -111,54 +129,157 @@ test('T12 : 2777 et IFU sur les comptes 455 (intérêts) et 457 (dividendes) ; a
   assert.equal(e.echeances[0].date, '2027-06-15');
 });
 
+test('T12 (M7) : DAS2 sur 6221, 6222, 6226 et 6228, répartie par ligne 401 ; facture mêlée : seule la part de ces comptes', () => {
+  const d = donneesAgendaFEC(fec([
+    // une écriture, deux bénéficiaires (deux lignes 401)
+    ['HA', '1', '20260131', '622100', 'Commissions', '', '', 'F1', '20260131', 'apporteurs', '1000,00', ''],
+    ['HA', '1', '20260131', '622800', 'Divers', '', '', 'F1', '20260131', 'apporteurs', '500,00', ''],
+    ['HA', '1', '20260131', '401000', 'Fournisseurs', 'A', 'Agent A', 'F1', '20260131', 'apporteurs', '', '1000,00'],
+    ['HA', '1', '20260131', '401000', 'Fournisseurs', 'B', 'Agent B', 'F1', '20260131', 'apporteurs', '', '500,00'],
+    // courtage 6222
+    ['HA', '2', '20260301', '622200', 'Courtages', '', '', 'F2', '20260301', 'courtier', '2500,00', ''],
+    ['HA', '2', '20260301', '401000', 'Fournisseurs', 'C', 'Courtier C', 'F2', '20260301', 'courtier', '', '2500,00'],
+    // facture mêlée : 300 d'honoraires + 700 de fournitures, TVA 200 : honoraires TTC = 360
+    ['HA', '3', '20260401', '622600', 'Honoraires', '', '', 'F3', '20260401', 'mixte', '300,00', ''],
+    ['HA', '3', '20260401', '606400', 'Fournitures', '', '', 'F3', '20260401', 'mixte', '700,00', ''],
+    ['HA', '3', '20260401', '445660', 'TVA', '', '', 'F3', '20260401', 'mixte', '200,00', ''],
+    ['HA', '3', '20260401', '401000', 'Fournisseurs', 'D', 'Cabinet D', 'F3', '20260401', 'mixte', '', '1200,00'],
+    // 6225 (pas une rémunération d'intermédiaire) : hors DAS2
+    ['HA', '4', '20260501', '622500', 'Autre', '', '', 'F4', '20260501', 'x', '9000,00', ''],
+    ['HA', '4', '20260501', '401000', 'Fournisseurs', 'E', 'Autre E', 'F4', '20260501', 'x', '', '9000,00']]), { complet: true });
+  assert.deepEqual(d.das2, { 'Agent A': 100000, 'Agent B': 50000, 'Courtier C': 250000, 'Cabinet D': 36000 });
+  const r = applicabiliteRecalculee(ligne('das2-chelsy-2026'), { Chelsy: { 2026: { fec: d } } });
+  assert.equal(r.applicabilite, "s'applique", 'Courtier C au-dessus de 2 400 €');
+});
+
 // ---------- L13 : autres revenus calculés ----------
-test('L13 : revenus de gérant calculés sur le FEC FCI (644 + 646), jamais saisis s’ils peuvent l’être ; autres revenus d’activité ajoutés', () => {
-  const fecFCI = { comptes: { 644000: { debit: 1200000, credit: 0 }, 646000: { debit: 150000, credit: 0 }, 641000: { debit: 999, credit: 0 } } };
-  const perso = { fecFCI, revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 99999 }, { libelle: 'Salaires', montant: 1000 }] };
-  assert.equal(autresRevenusActivite(perso), 1350000 + 100000, 'ligne gérant saisie ignorée : le FEC fait foi');
-  assert.equal(autresRevenusActivite({ fecFCI: { comptes: {} } }), 0, 'FEC lu sans rémunération = 0 calculé');
+test('L13 (M8) : revenus de gérant calculés sur le FEC FCI CLOS, compte 644 seul ; seules les lignes « gérant FCI » sont écartées ; FEC pas clos = à confirmer', () => {
+  const comptes = { 644000: { debit: 1200000, credit: 0 }, 646000: { debit: 150000, credit: 0 }, 641000: { debit: 999, credit: 0 } };
+  const revenus = [{ libelle: 'Rémunération de gérant FCI', montant: 99999 }, { libelle: 'Revenus de gérant (autre société)', montant: 500 }, { libelle: 'Salaires', montant: 1000 }];
+  assert.equal(autresRevenusActivite({ fecFCI: { comptes, clos: true }, revenus }), 1200000 + 50000 + 100000, '644 seul ; « gérant FCI » écarté, l’autre gérant gardé');
+  assert.equal(autresRevenusActivite({ fecFCI: { comptes, clos: true }, comptesRevenusGerant: { comptes: ['644', '646'], source: 'BOI-RSA-GER-10-30 § 20' }, revenus: [] }), 1350000, '646 seulement avec une source fiscale écrite');
+  assert.equal(autresRevenusActivite({ fecFCI: { comptes, clos: true }, comptesRevenusGerant: { comptes: ['644', '646'] }, revenus: [] }), 1200000, 'sans source écrite : 644 seul');
+  assert.equal(autresRevenusActivite({ fecFCI: { comptes: {}, clos: true } }), 0, 'FEC clos sans rémunération = 0 calculé');
+  // FEC pas clos : la saisie reste, et le seuil dit « à confirmer »
+  const enCours = { fecFCI: { comptes, clos: false }, revenus };
+  assert.equal(autresRevenusActivite(enCours), 9999900 + 50000 + 100000, 'saisie gardée');
+  assert.equal(origineAutresRevenus(enCours).origine, 'à confirmer');
+  const s = seuilsLMNP(2400000, [], { annee2026: enCours }, 2026, []);
+  assert.match(s.find((c) => c.code === 'autres_revenus_a_confirmer').nom, /pas clos.*à confirmer/);
+  assert.ok(!seuilsLMNP(2400000, [], { annee2026: { fecFCI: { comptes, clos: true } } }, 2026, []).some((c) => c.code === 'autres_revenus_a_confirmer'));
   assert.equal(autresRevenusActivite({ revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 27655 }] }), 2765500, 'sans FEC : la saisie reste');
 });
 
-// ---------- relevés bancaires (bunq, Trade Republic) ----------
-test('relevés : noms « (2026-07-06 au 26-10) » et « (2026-01 au 2026-12-05) » lus comme périodes d’export cumulé', async () => {
-  const RL = await import('../robots/releves_lecture.mjs');
+// ---------- relevés bancaires (bunq, Trade Republic) : tout passe par jugerReleve (robot) puis jugerBanque (écran) ----------
+const RL = await import('../robots/releves_lecture.mjs');
+const BJ = await import('../api/_banque_juge.js');
+const { POINTAGE } = await import('../api/_config.js');
+const AUJ = '2026-12-07', T = Date.parse('2026-12-07T10:00:00Z');
+const opsDe = (...dates) => dates.map((date, i) => ({ date, libelle: `op ${i}`, montant: 10, sens: 'debit' }));
+const juge = (compte, nom, lues, texte = 'bunq\nAperçu des Transactions') => RL.jugerReleve({ rel: { compte, nom, bunq: compte.startsWith('bunq') }, texte, lues, aujourdhui: AUJ });
+const ATTENDUS = BJ.comptesAttendus(/** @type {any} */ (LMNP).comptesPointes, /** @type {any} */ (POINTAGE).biensCompte);
+const SOUS = ['Arles', 'Courbevoie', 'LeHavre', 'Montevrain'].map((n) => `bunq ${n}`);
+const relevesBunq = () => [
+  ...SOUS.map((c) => juge(c, `2026-10-26 - Releve ${c} (2026-07-06 au 26-10).pdf`, opsDe('2026-07-06', '2026-08-05', '2026-10-11')).lu),
+  juge('bunq principal', '2026-10-26 - Releve bunq principal (2026-01-01 au 26-10).pdf', opsDe('2026-01-03', '2026-06-15', '2026-10-20')).lu];
+
+test('relevés : noms « (2026-07-06 au 26-10) » et « (2026-01 au 2026-12-05) » lus comme périodes d’export cumulé', () => {
   assert.deepEqual(RL.periodeDuReleve('2026-10-26 - Releve bunq Arles (2026-07-06 au 26-10).pdf', '', { cumule: true }), { du: '2026-07-06', au: '2026-10-26' });
   assert.deepEqual(RL.periodeDuReleve('2026-10-26 - Releve bunq principal (2026-01-01 au 26-10).pdf', '', { cumule: true }), { du: '2026-01-01', au: '2026-10-26' });
   assert.deepEqual(RL.periodeDuReleve('2026-12-05 - Releve Trade Republic compte (2026-01 au 2026-12-05).pdf', '', { cumule: true }), { du: '2026-01-01', au: '2026-12-05' });
 });
 
-test('relevés : sous-comptes bunq ouverts le 06/07/2026 (preuve : premier relevé) : rien d’attendu avant, juillet couvert dès le 06 ; seul vrai manque après le 26/10', async () => {
-  const { comptesAttendus, couvertureDesReleves, comptesManquants, jugerBanque } = await import('../api/_banque_juge.js');
-  const { POINTAGE } = await import('../api/_config.js');
-  const attendus = comptesAttendus(/** @type {any} */ (LMNP).comptesPointes, /** @type {any} */ (POINTAGE).biensCompte);
-  for (const n of ['Arles', 'Courbevoie', 'LeHavre', 'Montevrain']) assert.equal(attendus.find((c) => c.compte === `bunq ${n}`).ouvert, '2026-07-06', n);
-  assert.ok(/** @type {any} */ (LMNP).comptesPointes.filter((c) => c.compte && c.ouvert).every((c) => /Releve bunq .*2026-07-06/.test(c.preuveOuverture)), 'chaque date d’ouverture cite son premier relevé');
-  const sous = attendus.filter((c) => c.compte.startsWith('bunq '));
-  const releves = sous.map((c) => ({ compte: c.compte, nom: `2026-10-26 - Releve ${c.compte} (2026-07-06 au 26-10).pdf`, du: '2026-07-06', au: '2026-10-26', operations: 3 }));
-  const T = Date.parse('2026-12-07T10:00:00Z');
-  const m = comptesManquants({ couverture: couvertureDesReleves(releves), comptes: sous, an: 2026, maintenant: T });
-  // janvier à juin : pas attendus ; juillet (06 au 31), août, septembre : couverts ; octobre : lu jusqu'au 26 seulement
-  assert.deepEqual(m.map((x) => [x.compte, x.mois, x.partiels]), sous.map((c) => [c.compte, ['2026-10'], { '2026-10': '2026-10-26' }]));
-  const j = jugerBanque([], T, { attendue: true, an: 2026, couverture: couvertureDesReleves(releves), comptes: sous });
-  assert.equal(j.etat, 'contrôle impossible', 'le vrai manque reste visible, jamais vert');
-  assert.match(j.raison, /bunq Montevrain : relevé lu jusqu'au 26\/10\/2026, manque à partir du 27\/10\/2026/);
-  assert.doesNotMatch(j.raison, /2026-0[1-7]/, 'aucun faux manque de janvier à juillet');
-  // relevé jusqu'au 31/10 : plus rien ne manque au 07/12 (novembre attendu à partir du 10/12)
-  const complet = releves.map((r) => ({ ...r, au: '2026-10-31' }));
-  assert.deepEqual(comptesManquants({ couverture: couvertureDesReleves(complet), comptes: sous, an: 2026, maintenant: T }), []);
-  // relevé commencé le 20/07 pour un compte ouvert le 06/07 : juillet pas couvert (rien ne couvre du 06 au 19)
-  const tard = comptesManquants({ couverture: couvertureDesReleves([{ ...releves[0], du: '2026-07-20', au: '2026-10-31' }]), comptes: [sous[0]], an: 2026, maintenant: T });
-  assert.deepEqual(tard.map((x) => x.mois), [['2026-07']]);
-  // sans date d'ouverture, janvier à juillet restent attendus (jamais devinés : rien ne couvre du 01/07 au 05/07)
-  assert.deepEqual(comptesManquants({ couverture: couvertureDesReleves([releves[0]]), comptes: [{ compte: sous[0].compte }], an: 2026, maintenant: T })[0].mois, ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-10']);
+test('G1 : « (2026-07-06 au 26-10-2026) » jamais lu « 2006-07-26 au 2026-10-26 » ; période avant N-1 ou après la date d’export du nom = refusée', () => {
+  const j = juge('bunq Arles', '2026-10-26 - Releve bunq Arles (2026-07-06 au 26-10-2026).pdf', opsDe('2026-07-06', '2026-10-11'));
+  assert.deepEqual([j.lu.du, j.lu.au], ['2026-07-06', '2026-10-26']);
+  assert.deepEqual(BJ.couvertureDesReleves([j.lu]).filter((c) => c.du).map((c) => c.du.slice(0, 7)), ['2026-08', '2026-09'], 'aucun mois de 2006 à 2026');
+  const apres = juge('bunq Arles', '2026-10-26 - Releve bunq Arles (2026-07-06 au 30-11-2026).pdf', opsDe('2026-07-06'));
+  assert.match(apres.nonLu.raison, /période du nom illisible/, 'fin après la date d’export (26/10) : refusée');
+  const avant = juge('bunq Arles', '2026-10-26 - Releve bunq Arles (2024-12-31 au 26-10-2026).pdf', opsDe('2026-07-06'));
+  assert.match(avant.nonLu.raison, /période du nom illisible/, 'début avant le 01/01/2025 : refusé');
+  assert.ok(juge('bunq Arles', '2026-10-26 - Releve bunq Arles (2025-01-01 au 26-10-2026).pdf', opsDe('2025-01-10', '2026-07-06')).lu.du === '2025-01-01', '01/01 de N-1 : accepté');
 });
 
-test('relevés : Trade Republic « 2026-01 au 2026-12-05 » couvre chaque mois, même sans opération ; un mois que rien ne couvre reste manquant', async () => {
-  const { couvertureDesReleves, comptesManquants } = await import('../api/_banque_juge.js');
-  const T = Date.parse('2026-12-07T10:00:00Z');
-  const tr = [{ compte: 'Trade Republic', nom: '2026-12-05 - Releve Trade Republic compte (2026-01 au 2026-12-05).pdf', du: '2026-01-01', au: '2026-11-30', operations: 40 }];
-  assert.deepEqual(comptesManquants({ couverture: couvertureDesReleves(tr), comptes: [{ compte: 'Trade Republic' }], an: 2026, maintenant: T }), []);
-  const trou = comptesManquants({ couverture: couvertureDesReleves([{ ...tr[0], du: '2026-04-01' }]), comptes: [{ compte: 'Trade Republic' }], an: 2026, maintenant: T });
-  assert.deepEqual(trou.map((x) => x.mois), [['2026-01', '2026-02', '2026-03']]);
+test('M3 : export cumulé au nom « … au … » sans période lisible = non lu (période du nom illisible), jamais le mois du nom', () => {
+  assert.match(juge('bunq Arles', '2026-10-26 - Releve bunq Arles (du 6 juillet au 26 oct).pdf', opsDe('2026-07-06')).nonLu.raison, /période du nom illisible/);
+  assert.match(juge('Trade Republic', '2026-12-05 - Releve Trade Republic (janvier au 5 decembre).pdf', opsDe('2026-01-08')).nonLu.raison, /période du nom illisible/);
+});
+
+test('M1 : période du nom non prouvée (opération hors période, première trop tard, aucune opération) = relevé partiel, aucun mois couvert', () => {
+  const hors = juge('bunq Arles', '2026-10-26 - Releve bunq Arles (2026-07-06 au 26-10).pdf', opsDe('2026-07-01', '2026-08-05'));
+  assert.match(hors.lu.partiel, /1 opération\(s\) hors de la période du nom.*2026-07-01/);
+  const tard = juge('bunq principal', '2026-10-26 - Releve bunq principal (2026-01-01 au 26-10).pdf', opsDe('2026-02-15', '2026-10-20'));
+  assert.match(tard.lu.partiel, /première opération le 2026-02-15, 45 jours ou plus/);
+  assert.ok(juge('bunq principal', '2026-10-26 - Releve bunq principal (2026-01-01 au 26-10).pdf', opsDe('2026-02-14', '2026-10-20')).lu.du, '44 jours : prouvée');
+  const vide = juge('bunq Arles', '2026-10-26 - Releve bunq Arles (2026-07-06 au 26-10).pdf', [], 'bunq\nAucune opération');
+  assert.match(vide.lu.partiel, /aucune opération datée/);
+  for (const r of [hors, tard, vide]) assert.deepEqual(BJ.couvertureDesReleves([r.lu]), [], 'partiel : aucun mois');
+  const m = BJ.comptesManquants({ couverture: BJ.couvertureDesReleves([hors.lu]), comptes: ATTENDUS.filter((c) => c.compte === 'bunq Arles'), an: 2026, maintenant: T });
+  assert.deepEqual(m[0].mois, ['2026-07', '2026-08', '2026-09', '2026-10'], 'rien de vert');
+});
+
+test('M2 : fin écrite gardée (en-tête, ou nom avec date d’export) ; coupée à la dernière opération seulement sans période écrite', () => {
+  const tete = RL.jugerReleve({ rel: { compte: 'bunq Arles', nom: '2026-05 bunq Arles.pdf', bunq: true }, texte: 'bunq\nStatement May 1, 2026 - May 31, 2026', lues: opsDe('2026-05-03'), aujourdhui: AUJ });
+  assert.deepEqual([tete.lu.du, tete.lu.au], ['2026-05-01', '2026-05-31']);
+  const tr = juge('Trade Republic', '2026-12-05 - Releve Trade Republic compte (2026-01 au 2026-12-05).pdf', opsDe('2026-01-08', '2026-03-02', '2026-09-30'), 'TRADE REPUBLIC');
+  assert.deepEqual([tr.lu.du, tr.lu.au], ['2026-01-01', '2026-12-05'], 'mois sans opération (octobre, novembre) couverts : la période est écrite');
+  assert.deepEqual(BJ.comptesManquants({ couverture: BJ.couvertureDesReleves([tr.lu]), comptes: [{ compte: 'Trade Republic' }], an: 2026, maintenant: T }), []);
+  const avril = juge('Trade Republic', '2026-12-05 - Releve Trade Republic compte (2026-04 au 2026-12-05).pdf', opsDe('2026-04-03', '2026-09-30'), 'TRADE REPUBLIC');
+  assert.deepEqual(BJ.comptesManquants({ couverture: BJ.couvertureDesReleves([avril.lu]), comptes: [{ compte: 'Trade Republic' }], an: 2026, maintenant: T }).map((x) => x.mois), [['2026-01', '2026-02', '2026-03']], 'un mois que rien ne couvre reste manquant');
+  const mois = juge('bunq Arles', '2026-09 bunq Arles.pdf', opsDe('2026-09-03'));
+  assert.deepEqual([mois.lu.du, mois.lu.au], ['2026-09-01', '2026-09-30'], 'mois du nom seulement');
+  assert.equal(juge('bunq Arles', '2026-09 bunq Arles.pdf', [], 'bunq\nAucune opération').lu.couvre, 'aucun mois (export sans opération)');
+});
+
+test('G2 : bunq principal attendu (ouvert avant 2026) ; manque réel du 27/10 dit pour le principal comme pour les 4 sous-comptes', () => {
+  const p = ATTENDUS.find((c) => c.compte === 'bunq principal');
+  assert.ok(p && !p.ouvert, 'principal attendu dès janvier 2026');
+  assert.match(/** @type {any} */ (LMNP).comptesPointes.find((c) => c.compte === 'bunq principal').preuveOuverture, /relevé annuel 2025/);
+  for (const c of SOUS) assert.equal(ATTENDUS.find((x) => x.compte === c).ouvert, '2026-07-06', c);
+  const releves = relevesBunq(), bunq = ATTENDUS.filter((c) => c.compte.startsWith('bunq'));
+  const j = BJ.jugerBanque([], T, { attendue: true, an: 2026, couverture: BJ.couvertureDesReleves(releves), comptes: bunq, releves });
+  assert.equal(j.etat, 'contrôle impossible', 'jamais vert');
+  for (const c of [...SOUS, 'bunq principal']) assert.match(j.raison, new RegExp(`${c} : relevé lu du 01 au 26/10/2026, manque du 27 au 31/10/2026`), c);
+  assert.doesNotMatch(j.raison, /2026-0[1-9]|aucun relevé/, 'aucun faux manque de janvier à septembre');
+  // le 11/12, novembre est attendu : manque aussi, pour les 5
+  const plusTard = BJ.jugerBanque([], Date.parse('2026-12-11T10:00:00Z'), { attendue: true, an: 2026, couverture: BJ.couvertureDesReleves(releves), comptes: bunq, releves });
+  for (const c of [...SOUS, 'bunq principal']) assert.match(plusTard.raison, new RegExp(`${c} : aucun relevé lu pour 2026-11 ; relevé lu du 01 au 26/10/2026`), c);
+});
+
+test('F1 : relevé commencé le 20/07 d’un compte ouvert le 06/07 : « relevé lu du 20 au 31/07/2026, manque du 06 au 19/07/2026 »', () => {
+  const r = juge('bunq Arles', '2026-10-31 - Releve bunq Arles (2026-07-20 au 31-10).pdf', opsDe('2026-07-20', '2026-10-30')).lu;
+  const j = BJ.jugerBanque([], T, { attendue: true, an: 2026, couverture: BJ.couvertureDesReleves([r]), comptes: ATTENDUS.filter((c) => c.compte === 'bunq Arles') });
+  assert.match(j.raison, /bunq Arles : relevé lu du 20 au 31\/07\/2026, manque du 06 au 19\/07\/2026/);
+  assert.deepEqual(j.comptesManquants[0].mois, ['2026-07']);
+  // deux morceaux lus avec un trou au milieu
+  const a = juge('bunq Arles', '2026-07-10 - Releve bunq Arles (2026-07-06 au 10-07).pdf', opsDe('2026-07-06')).lu, b = juge('bunq Arles', '2026-10-31 - Releve bunq Arles (2026-07-15 au 31-10).pdf', opsDe('2026-07-15', '2026-10-30')).lu;
+  const j2 = BJ.jugerBanque([], T, { attendue: true, an: 2026, couverture: BJ.couvertureDesReleves([a, b]), comptes: ATTENDUS.filter((c) => c.compte === 'bunq Arles') });
+  assert.match(j2.raison, /relevé lu du 06 au 10\/07\/2026, du 15 au 31\/07\/2026, manque du 11 au 14\/07\/2026/);
+});
+
+test('M5 : ouverture prouvée par la première opération (virement d’ouverture) ; une opération avant la date déclarée = alerte', () => {
+  for (const c of SOUS) assert.match(/** @type {any} */ (LMNP).comptesPointes.find((x) => x.compte === c).preuveOuverture, /première opération : virement d'ouverture .* le 06\/07\/2026/, c);
+  const releves = relevesBunq();
+  assert.ok(releves.filter((r) => SOUS.includes(r.compte)).every((r) => r.premiere === '2026-07-06'), 'première opération lue = date d’ouverture');
+  assert.deepEqual(BJ.alertesOuverture(releves, ATTENDUS), []);
+  const tot = juge('bunq Arles', '2026-10-26 - Releve bunq Arles (2026-07-01 au 26-10).pdf', opsDe('2026-07-01', '2026-10-11')).lu;
+  const j = BJ.jugerBanque([], T, { attendue: true, an: 2026, couverture: BJ.couvertureDesReleves([tot]), comptes: ATTENDUS.filter((c) => c.compte === 'bunq Arles'), releves: [tot] });
+  assert.equal(j.etat, 'contrôle impossible');
+  assert.match(j.raison, /bunq Arles : opération le 01\/07\/2026 avant l'ouverture déclarée \(06\/07\/2026\)/);
+});
+
+test('M4 : export cumulé du dossier de l’année suivante gardé si la période de son nom touche l’année', () => {
+  assert.equal(RL.garderReleveAnSuivant('2027-02-15 - Releve bunq principal (2026-10-27 au 15-02).pdf', 'bunq', 2026, 2027), true);
+  assert.equal(RL.garderReleveAnSuivant('2027-02-15 - Releve bunq principal (2027-01-01 au 15-02).pdf', 'bunq', 2026, 2027), false);
+  assert.equal(RL.garderReleveAnSuivant('2027-03-01 - Releve Trade Republic (2026-06 au 2027-03-01).pdf', 'Trade Republic', 2026, 2027), true);
+  assert.equal(RL.garderReleveAnSuivant('2027-02 BRED.pdf', 'BRED', 2026, 2027), false, 'relevé mensuel de février suivant : non');
+  assert.equal(RL.garderReleveAnSuivant('2027-01 BRED.pdf', 'BRED', 2026, 2027), true, 'janvier suivant : fin décembre');
+  assert.equal(RL.garderReleveAnSuivant('2026-05 BRED.pdf', 'BRED', 2026, 2026), true);
+});
+
+test('F5 : une seule règle des exports cumulés, insensible aux majuscules (robot et écran)', () => {
+  for (const c of ['bunq Arles', 'BUNQ principal', 'N26', 'n26', 'Trade Republic', 'trade republic']) assert.equal(BJ.exportCumule(c), true, c);
+  for (const c of ['BRED', 'LCL', 'N260']) assert.equal(BJ.exportCumule(c), false, c);
+  const j = juge('trade republic', '2026-12-05 - Releve trade republic (2026-01 au 2026-12-05).pdf', opsDe('2026-01-08'), 'TRADE REPUBLIC');
+  assert.deepEqual([j.lu.du, j.lu.au], ['2026-01-01', '2026-12-05'], 'export cumulé : plus de 95 jours accepté');
 });
