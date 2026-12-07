@@ -2,15 +2,16 @@
 // Fonctions PURES (aucun réseau) : elles vérifient que ce que l'écran affiche est cohérent avec lui-même.
 // Principe comptable : piste d'audit (chaque « reçu » renvoie à une pièce ou à une décision écrite) et zéro écart non expliqué.
 // Une anomalie ici = le résultat de l'écran ne doit pas être cru tant qu'elle n'est pas traitée (alerte rouge).
-const ETATS = ['ok', 'manque', 'a_verifier', 'a_venir', 'introuvable'];
+const ETATS = ['ok', 'manque', 'a_verifier', 'a_venir', 'introuvable', 'a_reverifier']; // a_reverifier (V1, 07/12) : deux valeurs, rouge
 
 export function autocontroleEtat(d) {
   const anomalies = [];
   const note = (code, bien, document, periode, detail) => anomalies.push({ code, bien, document, periode, detail });
-  const recompte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
+  const recompte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_reverifier: 0, a_classer: 0 };
+  const vu = (o, k) => (k === 'a_reverifier' ? (o[k] ?? 0) : o[k]); // clé ajoutée par le moteur seulement s'il y en a
   let nbCases = 0;
   for (const b of d.biens || []) {
-    const parBien = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
+    const parBien = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_reverifier: 0 };
     for (const doc of b.docs || []) {
       for (const c of doc.cases || []) {
         nbCases++;
@@ -33,11 +34,11 @@ export function autocontroleEtat(d) {
     }
     recompte.a_classer += (b.aClasser || []).length;
     for (const k of Object.keys(parBien)) {
-      if (b.compte && b.compte[k] !== parBien[k]) note('compteur_bien_faux', b.nom, '', '', `${k} : affiché ${b.compte[k]}, recompté ${parBien[k]}`);
+      if (b.compte && vu(b.compte, k) !== parBien[k]) note('compteur_bien_faux', b.nom, '', '', `${k} : affiché ${b.compte[k]}, recompté ${parBien[k]}`);
     }
   }
   for (const k of Object.keys(recompte)) {
-    if (d.total && d.total[k] !== recompte[k]) note('total_faux', '', '', '', `${k} : total affiché ${d.total[k]}, recompté ${recompte[k]}`);
+    if (d.total && vu(d.total, k) !== recompte[k]) note('total_faux', '', '', '', `${k} : total affiché ${d.total[k]}, recompté ${recompte[k]}`);
   }
   if ((d.erreursLecture || []).length) note('lecture_incomplete', '', '', '', d.erreursLecture.join(' | '));
   if (d.verifPartout && d.verifPartout.erreur) note('index_partout_indisponible', '', '', '', d.verifPartout.erreur);

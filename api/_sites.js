@@ -19,6 +19,7 @@ import { createRequire } from 'node:module';
 import { saisieInterdite } from '../pc/seance.mjs';
 import { lireZip } from './_zip.js';
 import { valeurEtat } from './_etat.js';
+import { refuserStatutSaisi, statutDeControle, alerteControleImpossible } from './_verite.js'; // V1, V2 : code de contrôle commun
 import { contientSecret, secretDeSaisie, masquerTelephones } from './_secret.js';
 export { contientSecret };
 import { identifiantHorsFormat, normaliser, memeValeur } from './_formats.js';
@@ -33,7 +34,7 @@ export const COLONNES = /** @type {const} */ ([
 ]);
 export const CHAMPS_OUTIL = ['site', 'connexion', 'identifiant', 'mode', 'module', 'paiement']; // tenus par l'outil
 export const CINQ_CHAMPS = ['connexion', 'identifiant', 'mode', 'module', 'paiement']; // à remplir pour qu'un site soit complet
-export const STATUTS = ['non vérifié', 'vérifié', 'à revérifier', 'compte clos'];
+export const STATUTS = ['non vérifié', 'vérifié', 'à revérifier', 'contrôle impossible', 'compte clos'];
 export const TITRE_WORD = 'Collecte compta 2026 - sites et sources';
 export const CLE_LISTE = 'sites:liste', CLE_DESCRIPTIONS = 'sites:descriptions', CLE_RELEVES = 'sites:releves';
 const MODULES_FIXES = ['fci', 'chelsy', 'perso', 'autre'];
@@ -79,7 +80,8 @@ export function controlerSaisie(entree, { partiel = false, modules = modulesPerm
   const valeurs = {};
   for (const [k, v] of Object.entries(entree)) {
     if (k === 'description') return { erreur: 'la colonne « Description » est à Franck : elle s’écrit seule, par son action « description »' };
-    if (/statut|verifi|clos/i.test(k)) return { erreur: 'le statut est posé par l’outil seulement (V2), jamais à la main' };
+    const st = refuserStatutSaisi({ [k]: v }); // V2 : règle commune (api/_verite.js)
+    if (st) return { erreur: st };
     if (!CHAMPS_OUTIL.includes(k)) return { erreur: saisieInterdite({ name: k }) ? `champ « ${k} » refusé : aucun mot de passe ni code n’est gardé (SEC3)` : `champ « ${k} » inconnu` };
     if (v != null && typeof v !== 'string') return { erreur: `champ « ${k} » illisible` };
     const t = String(v ?? '').normalize('NFC').trim(); // V8 : même écriture des accents partout (contrôle et comparaison)
@@ -115,12 +117,12 @@ export function ajouterSite(liste, entree, le, o = {}) {
   const meme = liste.find((s) => plat(s.site) === plat(c.valeurs.site));
   if (meme && !meme.clos) return { erreur: `le site « ${c.valeurs.site} » existe déjà` };
   if (meme) {
-    const site = { ...meme, ...champs, ajoute_le: le, modifie_le: null, verifie_le: null, ecart_le: null, clos: null, historique: historique(meme, le, `rouvert (non vérifié) ; clos le ${dateParis(meme.clos.le)} : ${meme.clos.raison}`) };
+    const site = { ...meme, ...champs, ajoute_le: le, modifie_le: null, verifie_le: null, ecart_le: null, impossible_le: null, impossible_depuis: null, clos: null, historique: historique(meme, le, `rouvert (non vérifié) ; clos le ${dateParis(meme.clos.le)} : ${meme.clos.raison}`) };
     return { liste: liste.map((x) => (x.id === meme.id ? site : x)), site };
   }
   let id = idDe(c.valeurs.site);
   for (let i = 2; liste.some((s) => s.id === id); i++) id = `${idDe(c.valeurs.site)}-${i}`; // id d'un site renommé déjà pris
-  const site = { id, ...champs, cases: [], docs: [], ajoute_le: le, modifie_le: null, verifie_le: null, ecart_le: null, clos: null, historique: [{ le, quoi: 'ajouté (non vérifié)' }] };
+  const site = { id, ...champs, cases: [], docs: [], ajoute_le: le, modifie_le: null, verifie_le: null, ecart_le: null, impossible_le: null, impossible_depuis: null, clos: null, historique: [{ le, quoi: 'ajouté (non vérifié)' }] };
   return { liste: [...liste, site], site };
 }
 
@@ -182,13 +184,30 @@ export function ajouterDocSite(liste, id, doc, le, o = {}) {
 export function noterPassage(liste, id, vu, le) {
   const s = liste.find((x) => x.id === id);
   if (!s || s.clos) return { erreur: s ? 'compte clos' : 'site inconnu' };
-  // relecture du 06/12 : jamais « vérifié » sur du vide : identifiant ET mode remplis sur la fiche ET vus au passage
-  const ecarts = ['identifiant', 'mode'].filter((k) => { const v = normaliser((vu || {})[k]), f = normaliser(s[k]); return !v || !f || !memeValeur(v, f); });
-  const site = ecarts.length
-    ? { ...s, ecart_le: le, historique: historique(s, le, `passage : écart sur ${ecarts.join(' et ')} (à revérifier)`) }
-    : dejaVerifie(s) ? { ...s, confirme_le: le, historique: historique(s, le, `passage : identifiant et mode de connexion confirmés (vérifiés depuis le ${dateParis(s.verifie_le)})`) }
-      : { ...s, verifie_le: le, confirme_le: null, historique: historique(s, le, 'passage : identifiant et mode de connexion vérifiés') };
-  return { liste: liste.map((x) => (x.id === id ? site : x)), site, ecarts };
+  // V2 (api/_verite.js) : chaque champ passe par le code de contrôle fixe. Relecture du 06/12 : jamais « vérifié » sur du vide
+  // (identifiant ET mode remplis sur la fiche ET vus au passage). Un écart réel (vu ≠ fiche, règle unique memeValeur de
+  // api/_formats.js) = « à revérifier » (rouge) ; sinon un champ non lu (vu absent, panne, champ vide ou absent) = « contrôle
+  // impossible » (gris, alerte au-delà de 7 jours) ; un champ vide sur la fiche n'est pas un écart : rien à comparer, le site n'est
+  // pas vérifié (fiche à compléter). V8 : un passage qui confirme une valeur déjà vérifiée note confirme_le, verifie_le inchangé.
+  const lu = vu != null && typeof vu === 'object';
+  const statuts = ['identifiant', 'mode'].map((k) => {
+    const v = lu ? normaliser(vu[k]) : '', f = normaliser(s[k]);
+    const st = statutDeControle(lu ? { valeur: v } : { ok: false }, { attendu: f });
+    return [k, st === 'à revérifier' && memeValeur(v, f) ? 'vérifié' : st];
+  });
+  const ecarts = statuts.filter(([, st]) => st !== 'vérifié').map(([k]) => k); // champs non vérifiés (quelle qu'en soit la raison)
+  const ecartsReels = statuts.filter(([, st]) => st === 'à revérifier').map(([k]) => k);
+  const impossible = !ecartsReels.length && statuts.some(([, st]) => st === 'contrôle impossible');
+  const ficheVide = statuts.filter(([, st]) => st === 'non vérifié').map(([k]) => k);
+  const site = ecartsReels.length
+    ? { ...s, ecart_le: le, impossible_depuis: null, historique: historique(s, le, `passage : écart sur ${ecartsReels.join(' et ')} (à revérifier)`) }
+    : impossible
+      ? { ...s, impossible_le: le, impossible_depuis: s.impossible_depuis || le, historique: historique(s, le, `passage : ${statuts.filter(([, st]) => st === 'contrôle impossible').map(([k]) => k).join(' et ')} non lu (contrôle impossible)`) }
+      : ficheVide.length
+        ? { ...s, impossible_depuis: null, historique: historique(s, le, `passage : ${ficheVide.join(' et ')} vide sur la fiche, rien à comparer (non vérifié)`) }
+        : dejaVerifie(s) ? { ...s, confirme_le: le, impossible_depuis: null, historique: historique(s, le, `passage : identifiant et mode de connexion confirmés (vérifiés depuis le ${dateParis(s.verifie_le)})`) }
+          : { ...s, verifie_le: le, confirme_le: null, impossible_depuis: null, historique: historique(s, le, 'passage : identifiant et mode de connexion vérifiés') };
+  return { liste: liste.map((x) => (x.id === id ? site : x)), site, ecarts, ecartsReels, ...(impossible ? { impossible: true } : {}) };
 }
 
 /**
@@ -208,11 +227,14 @@ export const derniereConfirmation = (s) => [s.verifie_le, s.confirme_le].filter(
 /** La valeur actuelle est-elle déjà vérifiée (ni modifiée à la main, ni en écart depuis) ? @param {any} s */
 const dejaVerifie = (s) => Boolean(s.verifie_le) && !(s.modifie_le && s.modifie_le > s.verifie_le) && !(s.ecart_le && s.ecart_le >= derniereConfirmation(s));
 
+const ecartOuvert = (s) => { const d = derniereConfirmation(s); return !!s.ecart_le && (!d || s.ecart_le >= d); };
 /** Statut calculé (V2, DC18) ; 12 mois comptés depuis la dernière lecture concordante. @param {any} s @param {string} auj AAAA-MM-JJ */
 export function statutSite(s, auj) {
   if (s.clos) return 'compte clos';
   const dernier = derniereConfirmation(s);
-  if (s.ecart_le && (!dernier || s.ecart_le >= dernier)) return 'à revérifier';
+  // 06/12 (V2, 2e relecture) : un écart non résolu reste rouge même pendant une panne (les deux sont affichés à l'écran)
+  if (ecartOuvert(s)) return 'à revérifier';
+  if (s.impossible_depuis) return 'contrôle impossible'; // dernière lecture vide ou en panne (V2)
   if (!s.verifie_le) return 'non vérifié';
   if (s.modifie_le && s.modifie_le > s.verifie_le) return 'à revérifier';
   if (auj > ajouterMois(dernier, 12)) return 'à revérifier';
@@ -225,7 +247,7 @@ const manquants = (s) => CINQ_CHAMPS.filter((k) => !String(s[k] || '').trim());
 export function tableauSites(liste, descriptions, auj) {
   return [...liste].sort((a, b) => Number(!!a.clos) - Number(!!b.clos) || a.site.localeCompare(b.site, 'fr')).map((s) => ({
     id: s.id, ...Object.fromEntries(CHAMPS_OUTIL.map((k) => [k, s[k] || ''])), description: Object.prototype.hasOwnProperty.call(descriptions || {}, s.id) ? descriptions[s.id] : '',
-    statut: statutSite(s, auj), champsManquants: manquants(s), verifie_le: s.verifie_le, confirme_le: s.confirme_le || null, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
+    statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), controleImpossibleDepuis: s.impossible_depuis || null, ecartEtPanne: ecartOuvert(s) && !!s.impossible_depuis, champsManquants: manquants(s), verifie_le: s.verifie_le, confirme_le: s.confirme_le || null, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
   }));
 }
 
@@ -283,7 +305,7 @@ export function trouvesDepuisEtats(etats = {}) {
   const t = {};
   const compter = (cle, cases) => {
     const n = (e) => cases.filter((c) => c.etat === e).length;
-    t[cle] = { trouves: n('ok'), aVenir: n('a_venir'), manque: n('manque'), introuvables: n('introuvable'), nonVerifies: cases.filter((c) => !['ok', 'a_venir', 'manque', 'introuvable'].includes(c.etat)).length };
+    t[cle] = { trouves: n('ok'), aVenir: n('a_venir'), manque: n('manque') + n('a_reverifier'), introuvables: n('introuvable'), nonVerifies: cases.filter((c) => !['ok', 'a_venir', 'manque', 'a_reverifier', 'introuvable'].includes(c.etat)).length };
   };
   for (const [sid, e] of Object.entries(etats.gestion || {})) for (const gr of (e && !e.erreur && e.groupes) || []) for (const d of gr.docs || []) compter(`${sid}|${gr.id}|${d.id}`, d.cases || []);
   for (const b of (etats.lmnp && !etats.lmnp.erreur && etats.lmnp.biens) || []) for (const d of b.docs || []) compter(`lmnp|${b.id}|${d.id}`, d.cases || []);

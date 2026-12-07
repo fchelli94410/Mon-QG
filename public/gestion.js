@@ -3,7 +3,7 @@
 (function () {
   const app = document.getElementById('app');
   const MOIS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-  const ETATS = { ok: 'Reçu', manque: 'Manquant', a_verifier: 'À vérifier', a_venir: 'À venir', introuvable: 'Introuvable' };
+  const ETATS = { ok: 'Reçu', manque: 'Manquant', a_verifier: 'À vérifier', a_reverifier: 'À revérifier (deux valeurs)', a_venir: 'À venir', introuvable: 'Introuvable' };
   const SOCIETES = [['fci', 'FCI'], ['chelsy', 'Chelsy Invest'], ['perso', 'Compta perso'], ['participations', 'Sociétés (contrôle)']];
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const params = new URLSearchParams(location.search);
@@ -110,6 +110,7 @@
         ${statutDemande(manque, doc)}${averifier.length ? `<br><span class="ou" style="color:var(--verif)">À vérifier : ${esc(averifier.map((c) => c.libelle + (c.motif ? ` (${c.motif})` : '')).join(', '))}</span>` : ''}</span>
         <span class="quand">${esc([...manque, ...averifier].map((c) => c.libelle).join(', '))}</span></li>`);
     }
+    if (d.chiffresNonLus) lignes.push(`<li><span class="bien">Notes non lues</span><span>Chiffres déjà notés illisibles pour le moment : rien à relire n’a pu être calculé<br><span class="ou">${esc(d.chiffresNonLus)}</span></span><span class="quand">à revoir</span></li>`); // 07/12 (V1)
     for (const f of d.impotsNonLus || []) lignes.push(`<li><span class="bien">À lire</span><span>${f.lien ? `<a href="${esc(f.lien)}" target="_blank" rel="noopener">${esc(f.nom)}</a>` : esc(f.nom)}<br><span class="ou">Rangé mais chiffres jamais notés : demande à Claude de le lire</span></span><span class="quand">revenus ${esc(String(f.an))}</span></li>`);
     for (const a of d.attendus || []) lignes.push(`<li><span class="bien">Mon QG</span><span>${a.lien ? `<a href="${esc(a.lien)}" target="_blank" rel="noopener">${esc(a.titre)}</a>` : esc(a.titre)}<br><span class="ou">${esc(a.source)}</span></span><span class="quand">${a.date ? esc(a.date.split('-').reverse().slice(0, 2).join('/')) : 'attendu'}</span></li>`);
     return lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Tout est là. Rien à récupérer pour le moment.</p>';
@@ -132,7 +133,7 @@
     const sp = span > 1 ? ` colspan="${span}"` : '';
     if (c.etat === 'ok' && !(c.fichiers || []).length) return `<td class="c ok"${sp} title="N'existe pas (décidé par toi)"><span>${span > 1 ? "✓ N'existe pas" : '✓'}</span></td>`;
     const titre = c.etat === 'ok' ? c.fichiers.map((f) => f.nom).join('\n') : `${ETATS[c.etat]}${c.motif ? ' : ' + c.motif : ''}${c.limite ? ' (attendu avant le ' + c.limite.split('-').reverse().join('/') + ')' : ''}`;
-    const texte = c.etat === 'ok' ? '✓' : c.etat === 'manque' ? '✗' : c.etat === 'introuvable' ? '∅' : c.etat === 'a_verifier' ? '?' : '·';
+    const texte = c.etat === 'ok' ? '✓' : c.etat === 'manque' ? '✗' : c.etat === 'introuvable' ? '∅' : c.etat === 'a_verifier' ? '?' : c.etat === 'a_reverifier' ? '!' : '·';
     const etiquette = span > 1 ? `${texte} ${c.etat === 'ok' ? (c.fichiers.length > 1 ? c.fichiers.length + ' documents' : 'Reçu') : ETATS[c.etat]}${span >= 12 ? ' — ' + c.libelle : ''}` : texte;
     // 04/12 (audit) : « déjà connu » (chiffre noté, sans fichier) : pas de lien vide
     const contenu = c.etat === 'ok' && c.fichiers[0].lien ? `<a href="${esc(c.fichiers[0].lien)}" target="_blank" rel="noopener">${esc(etiquette)}</a>` : `<span>${esc(etiquette)}</span>`;
@@ -148,7 +149,7 @@
     return `<tr><td class="doc">${esc(doc.nom)}<small>${esc(ouTrouver(doc))}</small></td>${cellules}</tr>`;
   }
   function carteGroupe(gr) {
-    const attendus = gr.compte.ok + gr.compte.manque + gr.compte.a_verifier; // 04/12 : un document tranché « introuvable » (ex. contrat Cleerz) ne fait plus baisser le %
+    const attendus = gr.compte.ok + gr.compte.manque + gr.compte.a_verifier + (gr.compte.a_reverifier || 0); // 04/12 : un document tranché « introuvable » (ex. contrat Cleerz) ne fait plus baisser le %
     const pct = attendus ? Math.round((gr.compte.ok / attendus) * 100) : 100;
     const alerte = gr.dossiersAbsents.length ? `<p class="alerte">Dossier introuvable dans OneDrive : ${gr.dossiersAbsents.map(esc).join(', ')}</p>` : '';
     return `<section class="bien-carte"><div class="bien-tete"><h3>${esc(gr.nom)}</h3><span class="gestion">${esc(gr.gestion)}</span>

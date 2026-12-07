@@ -19,7 +19,7 @@ import { valeurEtat } from './_etat.js';
 export const CLE_PASSAGES = 'boites-passages';
 export const PRINCIPALE = BOITES.principale; // boîte lue par le tri des mails (api/_tri.js, api/_tri_pieces.js)
 const H = 3600e3, J = 24 * H;
-const ETATS_CASE = ['ok', 'manque', 'a_verifier', 'a_venir', 'introuvable'];
+const ETATS_CASE = ['ok', 'manque', 'a_verifier', 'a_venir', 'introuvable', 'a_reverifier']; // a_reverifier (V1, 07/12) : deux valeurs, rouge
 const quandParis = (t) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(t)).replace(' ', ' à ');
 const date = (x) => { const t = Date.parse(String(x || '')); return Number.isFinite(t) ? t : null; };
 
@@ -58,7 +58,7 @@ export function etatsBoites({ passages = {}, erreur = null, nonMesure = false, m
   });
 }
 
-const recompter = (docs) => { const c = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 }; for (const d of docs) for (const x of d.cases || []) if (ETATS_CASE.includes(x.etat)) c[x.etat]++; return c; };
+const recompter = (docs) => { const c = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 }; for (const d of docs) for (const x of d.cases || []) if (ETATS_CASE.includes(x.etat)) c[x.etat] = (c[x.etat] || 0) + 1; return c; }; // a_reverifier : clé seulement s'il y en a (comme le moteur)
 // Date à partir de laquelle une case « manque » peut attendre dans la boîte : après le dernier passage réussi (moins la marge) ;
 // boîte jamais lue ou inconnue de la config : toutes les cases.
 function borneDe(e, maintenant, conf) {
@@ -104,7 +104,7 @@ export function appliquerBoites(groupes, etats, { conf = BOITES, maintenant = Da
 /** Recalcule le total d'un écran après appliquerBoites (mêmes clés que le moteur des cases). */
 export function totalDe(groupes) {
   const t = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
-  for (const g of groupes || []) { for (const k of Object.keys(g.compte || {})) t[k] += g.compte[k]; t.a_classer += (g.aClasser || []).length; }
+  for (const g of groupes || []) { for (const k of Object.keys(g.compte || {})) t[k] = (t[k] || 0) + g.compte[k]; t.a_classer += (g.aClasser || []).length; }
   return t;
 }
 

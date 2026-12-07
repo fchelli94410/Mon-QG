@@ -4,6 +4,8 @@
 // Jamais de suppression ni d'écrasement : si le nom existe déjà dans le dossier, OneDrive renomme (« nom 1.pdf »).
 
 import { lireZip } from './_zip.js';
+import { empreinte } from './_conservation.js'; // 06/12 (V1) : empreinte de la pièce lue, preuve pour noter_chiffre
+import { montantsDuTexte, contextesDuTexte } from './_verite.js'; // 06/12 (V1) : montants du vrai texte (PDF à texte, XML), jamais d'un OCR
 
 const G = 'https://graph.microsoft.com/v1.0';
 const PETIT = 4 * 1024 * 1024; // jusqu'à 4 Mo : envoi en une fois
@@ -368,20 +370,23 @@ export async function lireContenu(type, buf, { complet = false, fin = Date.now()
   const fx = await import('./_facturx.js');
   const elec = fx.lireFactureElectronique({ type: mime, buf, nom });
   if (elec && elec.erreur) return { erreur: 'Facture électronique illisible : ' + elec.erreur };
-  if (elec && fx.estXml(mime, nom)) return { ...fx.champsFacture(elec.facture), resume: 'Facture électronique lue dans son XML.', lu_par: 'XML de la facture (gratuit)' };
+  const piece = (t) => ({ _texte: true, _montants: montantsDuTexte(t), _contextes: contextesDuTexte(t) }); // 3e relecture : chaque nombre avec son libellé
+  const texteXml = () => piece(fx.texteFacture(/** @type {any} */ (elec).facture)); // V1 : montants de la pièce, gardés par le serveur
+  if (elec && fx.estXml(mime, nom)) return { ...fx.champsFacture(elec.facture), resume: 'Facture électronique lue dans son XML.', lu_par: 'XML de la facture (gratuit)', ...texteXml() };
   if (!LISIBLE.test(mime)) return { erreur: 'Format non lisible (' + (type || 'inconnu') + ') : seulement PDF, image ou facture XML (UBL, CII).' };
   const enPlus = elec ? { facture: elec.facture, texte_facture: fx.texteFacture(elec.facture) } : {};
   if (/pdf/.test(mime)) {
     const pages = await textePDF(buf);
     if (pages) {
+      const vrai = piece(`${pages.join('\n')}\n${enPlus.texte_facture || ''}`); // V1 : texte entier, pas seulement le début montré
       const lu_par = 'texte du PDF (gratuit)';
-      if (complet) return { texte_complet: pages.map((p, i) => `=== Page ${i + 1} ===\n${p}`).join('\n\n'), lu_par, ...enPlus };
+      if (complet) return { texte_complet: pages.map((p, i) => `=== Page ${i + 1} ===\n${p}`).join('\n\n'), lu_par, ...enPlus, ...vrai };
       const tout = pages.join('\n');
       // Audit 04/12 (B3) : date, émetteur et montant devinés aussi pour un PDF à texte (avant : vides, seul l'OCR les donnait)
       const lu = { ...champs(tout), resume: 'Texte du PDF lu directement (début ci-dessous ; complet = true pour tout le texte).', texte: tout.slice(0, 4000), lu_par };
-      return elec ? { ...lu, ...fx.champsFacture(elec.facture), texte: `${enPlus.texte_facture}\n\n${lu.texte}`, ...enPlus } : lu;
+      return elec ? { ...lu, ...fx.champsFacture(elec.facture), texte: `${enPlus.texte_facture}\n\n${lu.texte}`, ...enPlus, ...vrai } : { ...lu, ...vrai };
     }
-    if (elec) return { ...fx.champsFacture(elec.facture), resume: 'Factur-X : chiffres lus dans le XML (PDF sans texte).', lu_par: 'XML de la facture (gratuit)' };
+    if (elec) return { ...fx.champsFacture(elec.facture), resume: 'Factur-X : chiffres lus dans le XML (PDF sans texte).', lu_par: 'XML de la facture (gratuit)', ...texteXml() };
   }
   const causes = [];
   const r = await ocrLocal(mime, buf, { complet, fin, causes });
@@ -407,7 +412,9 @@ export async function lirePJ(at, { messageId, seulement, complet = false }) {
     if (resteMs(fin) < 10000) { lus.push({ nom: x.nom, erreur: 'Pas le temps : relis cette pièce jointe seule (seulement = mots de son nom).' }); continue; }
     const r = await g(at, `/me/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(x.id)}/$value`);
     if (!r.ok) { lus.push({ nom: x.nom, erreur: 'téléchargement Outlook ' + r.status }); continue; }
-    lus.push({ nom: x.nom, ...(await lireContenu(x.type, Buffer.from(await r.arrayBuffer()), { complet, fin, nom: x.nom })) });
+    const buf = Buffer.from(await r.arrayBuffer());
+    const lu = /** @type {any} */ (await lireContenu(x.type, buf, { complet, fin, nom: x.nom }));
+    lus.push({ nom: x.nom, ...lu, ...(lu && !lu.erreur ? { empreinte: empreinte(buf) } : {}) }); // V1 : empreinte seulement si la lecture a réussi
   }
   // Audit 04/12 (M3) : au-delà de 5 (ou 1 en complet), les pièces jointes non lues sont TOUJOURS listées (avant : oubliées sans un mot)
   const autres = tout.filter((x) => !choix.includes(x)).map((x) => x.nom);
@@ -432,7 +439,9 @@ export async function lireFichierOneDrive(at, fichier, { complet = false } = {})
   let type = (info.file.mimeType || d.headers.get('content-type') || '').toLowerCase();
   if (!LISIBLE.test(mimeOk(type)) && /\.pdf$/i.test(info.name)) type = 'application/pdf';
   if (/\.xml$/i.test(info.name)) type = 'application/xml'; // 06/12 (COL10) : facture XML
-  return { nom: info.name, fichier: p, ...(await lireContenu(type, Buffer.from(await d.arrayBuffer()), { complet, fin, nom: info.name, dossier: p })) };
+  const buf = Buffer.from(await d.arrayBuffer());
+  const lu = /** @type {any} */ (await lireContenu(type, buf, { complet, fin, nom: info.name, dossier: p }));
+  return { nom: info.name, fichier: p, ...lu, ...(lu && !lu.erreur ? { empreinte: empreinte(buf) } : {}) }; // V1 : empreinte seulement si la lecture a réussi
 }
 
 // ---------- Ouvrir un zip rangé dans OneDrive (20/11) ----------

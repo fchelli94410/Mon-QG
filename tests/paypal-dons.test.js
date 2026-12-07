@@ -126,11 +126,13 @@ test('outil perso : reçus lus (deps.recusDons) ou liste en panne (non vérifié
   // relevés perso lus de janvier à décembre (crédits dans « entrees ») : sans eux la banque est « contrôle impossible » (V3)
   const entrees = (PERSO.releves.comptes || []).flatMap((c) => Array.from({ length: 12 }, (_, i) => ({ compte: typeof c === 'string' ? c : c.compte, date: `2026-${String(i + 1).padStart(2, '0')}-28`, libelle: 'Vir salaire', montant: 100, sens: 'credit' })));
   const p = { etat: 'lu', depenses: don(), annulees: [] };
-  const ok = await debitsSociete('t', perso, 2026, new Map(), {}, async () => ({ lignes: [], entrees }), { paypal: async () => ({ ...p }), decisionsLmnp: {}, recusDons: [RECU], aujourdhui: '2026-12-06' });
+  // V3 (fusion du 07/12) : un pointage perso vide = « contrôle impossible » (bloquant) : un débit perso décidé y est mis
+  const pointage = async () => ({ lignes: [{ compte: 'BRED', sens: 'debit', date: '2026-11-02', montant: 12, libelle: 'CB courses', statut: 'décidé', raison: 'perso : courses' }], entrees });
+  const ok = await debitsSociete('t', perso, 2026, new Map(), {}, pointage, { paypal: async () => ({ ...p }), decisionsLmnp: {}, recusDons: [RECU], aujourdhui: '2026-12-06' });
   assert.equal(ok.juge.paypal.juge.caseDons.centimes, 2500);
   assert.equal(ok.juge.paypal.juge.lignes[0].statut, 'justifié');
   assert.equal(ok.juge.bloquantDebits, false);
-  const ko = await debitsSociete('t', perso, 2026, new Map(), {}, async () => ({ lignes: [], entrees }), { paypal: async () => ({ ...p }), decisionsLmnp: {}, recusDons: async () => { throw new Error('OneDrive a répondu 500'); }, aujourdhui: '2026-12-06' });
+  const ko = await debitsSociete('t', perso, 2026, new Map(), {}, pointage, { paypal: async () => ({ ...p }), decisionsLmnp: {}, recusDons: async () => { throw new Error('OneDrive a répondu 500'); }, aujourdhui: '2026-12-06' });
   assert.equal(ko.juge.paypal.juge.dons[0].recuFiscal, 'non vérifié');
   assert.match(ko.juge.paypal.juge.dons[0].texte, /OneDrive a répondu 500/);
   assert.equal(ko.juge.paypal.juge.lignes[0].statut, 'à justifier');

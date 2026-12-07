@@ -169,7 +169,7 @@
     if (!m || m.erreur) return null;
     let ok = 0, reste = 0, verif = 0;
     for (const g of m.biens || m.groupes || []) for (const d of g.docs || []) for (const c of d.cases || []) {
-      if (c.etat === 'ok') ok++; else if (c.etat === 'manque') reste++; else if (c.etat === 'a_verifier') verif++;
+      if (c.etat === 'ok') ok++; else if (c.etat === 'manque' || c.etat === 'a_reverifier') reste++; else if (c.etat === 'a_verifier') verif++;
     }
     const du = ok + reste + verif;
     return { pct: du ? Math.floor((ok * 100) / du) : 100, reste, verif };

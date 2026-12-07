@@ -174,7 +174,10 @@ test('M12 : info connue : 1GB ET 6DE toutes deux ; l’avance seulement par sa c
   const lesDeux = { annee2025: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 27655 }, { libelle: 'CSG déductible', montant: -163 }] } };
   const v = valeurConnue(g, 2025, lesDeux);
   assert.match(v.texte, /27655 € ; CSG déductible : -163 €/);
-  assert.match(marquerConnuEtDemande(g, manque(), 2025, [], null, lesDeux).fichiers[0].nom, /1GB.*CSG/);
+  // 06/12 (V1) : connus dans perso.json mais sans preuve : « à vérifier » (jamais vert, jamais à demander), les deux chiffres dits
+  const c2 = marquerConnuEtDemande(g, manque(), 2025, [], null, lesDeux);
+  assert.equal(c2.etat, 'a_verifier'); assert.equal(c2.aDemander, undefined);
+  assert.match(c2.motif, /1GB.*CSG/);
   const av = doc('perso', 'declaration', 'avance');
   assert.equal(valeurConnue(av, 2026, { annee2025: { revenus: [{ libelle: 'Avance sur commission Airbnb', montant: 120 }] } }), null);
   assert.equal(valeurConnue(av, 2026, { annee2025: { avis: { avance: 2604 } } }).montant, 2604);
@@ -190,18 +193,18 @@ test('H10 (chaîne) : 3 chiffres notés en même temps sont tous gardés ; écri
   let base = {};
   const m = { etatLire: async () => { await pause(); return JSON.parse(JSON.stringify(base)); }, etatEcrire: async (k, v) => { await pause(); base = JSON.parse(JSON.stringify(v)); } };
   const r = await Promise.all([
-    noterChiffre({ an: 2025, libelle: 'Revenus de gérant (case 1GB)', montant: 42000 }, m),
-    noterChiffre({ an: 2025, libelle: 'CSG déductible (case 6DE)', montant: 1200 }, m),
-    noterChiffre({ an: 2025, cle: 'avis.avance', libelle: 'Avance de janvier', montant: 850 }, m)]);
+    noterChiffre({ an: 2025, libelle: 'Revenus de gérant (case 1GB)', montant: 42000, source: 'avis 2026' }, m),
+    noterChiffre({ an: 2025, libelle: 'CSG déductible (case 6DE)', montant: 1200, source: 'avis 2026' }, m),
+    noterChiffre({ an: 2025, cle: 'avis.avance', libelle: 'Avance de janvier', montant: 850, source: 'avis 2026' }, m)]);
   assert.deepEqual(r.map((x) => x.ok), [true, true, true]);
   assert.equal(base.annee2025.length, 3);
   // un autre serveur écrase la 1re écriture : relu, absent → réécrit
   let ecrasee = false; base = {};
   const m2 = { etatLire: m.etatLire, etatEcrire: async (k, v) => { await m.etatEcrire(k, v); if (!ecrasee) { ecrasee = true; base = { annee2024: [] }; } } };
-  assert.equal((await noterChiffre({ an: 2025, libelle: 'X', montant: 1 }, m2)).ok, true);
+  assert.equal((await noterChiffre({ an: 2025, libelle: 'X', montant: 1, source: 'avis 2026' }, m2)).ok, true);
   assert.equal(base.annee2025.length, 1);
   const jamais = { etatLire: async () => ({}), etatEcrire: async () => {} };
-  assert.ok((await noterChiffre({ an: 2025, libelle: 'X', montant: 1 }, jamais)).erreur);
+  assert.ok((await noterChiffre({ an: 2025, libelle: 'X', montant: 1, source: 'avis 2026' }, jamais)).erreur);
   // file d'attente : l'ordre est gardé même si une tâche échoue
   const ordre = [];
   await Promise.all([enFile('t', async () => { await pause(); ordre.push(1); throw new Error('x'); }).catch(() => {}), enFile('t', async () => { ordre.push(2); })]);
