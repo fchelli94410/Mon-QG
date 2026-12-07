@@ -2,7 +2,7 @@
 // Étape 1 = bilan 2025 vérifié (Fideliance, 27/04/2026), étape 2 = estimation 2026.
 // Chiffres lus dans le bilan ; les chiffres partagés (loyer du bureau, salaire et cotisations du gérant, PER) viennent de la base commune.
 import { BASE as BASE_COMMUNE, valeur } from './_commun.js';
-import { impotSocietes, reporterDeficits, anneeDe, moisConnus } from './_societe_commun.js';
+import { impotSocietes, reporterDeficits, anneeDe, moisConnus, argentDu } from './_societe_commun.js';
 import { FCI as CONFIG_FCI } from './_config.js';
 
 
@@ -42,7 +42,7 @@ export function etatFci(base = BASE_COMMUNE) {
   const a = DONNEES_CLOSE;
   const totC = a.charges.reduce((s, x) => s + x.montant, 0), totP = a.produits.reduce((s, x) => s + x.montant, 0);
   const ligne = (id) => /** @type {{ montant: number }} */ (a.charges.find((c) => c.commun === id)).montant;
-  const communOk = ['gerant_fci_cotisations', 'gerant_fci_salaire', 'loyer_bureau_sm_fci'].every((id) => valeur(base, id, ANNEE_CLOSE) === ligne(id));
+  const communOk = a.charges.filter((c) => c.commun).map((c) => c.commun).every((id) => valeur(base, id, ANNEE_CLOSE) === ligne(id)); // 07/12 (T13) : lignes de la base nommées dans config/fci.json
   const points = a.points.map((p) => (p.titre.startsWith('Loyer, salaire') ? { ...p, ok: communOk, detail: communOk ? p.detail : 'Un chiffre de la base commune ne correspond plus au bilan : à vérifier dans « Chiffres communs ».' } : p));
   return {
     maj: new Date().toISOString(),
@@ -51,7 +51,7 @@ export function etatFci(base = BASE_COMMUNE) {
       controleOk: totP - totC === a.resultat, // 04/12 (zéro écart) : le bilan tombe juste à l'euro, sans tolérance
       controleFiscal: a.resultat + a.fiscal.reintegre - a.fiscal.deduit === a.fiscal.resultat,
       deficitsFin: reporterDeficits(a.fiscal.deficitsAvant, a.fiscal.resultat).fin,
-      communOk },
+      communOk, argent: argentDu(CONFIG_FCI, a.bilan) },
     anEstime: estimerAnnee(base), anEstimeLoyerContinue: estimerAnnee(base, { loyerToutLAnnee: true })
   };
 }

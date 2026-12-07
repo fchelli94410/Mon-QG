@@ -37,6 +37,7 @@ export function motsDesReglages(dossierConfig = path.join(RACINE, 'config')) {
   for (const c of [fci, chelsy]) if (c.identite) { ajouter('societe', c.identite.nom); if (c.identite.siren) mots.societe.add(String(c.identite.siren)); }
   for (const [id, s] of Object.entries(gestion.societes || {})) if (['Professionnel', 'Immobilier'].includes(s.domaine) && id !== 'participations') { ajouter('societe', id); ajouter('societe', s.nom); }
   for (const s of Object.values(chelsy.annee2025 && chelsy.annee2025.sci || {})) if (s && s.source) { const m = /^(?:Plaquette|Bilan)\s+(.+?)\s+20\d\d/.exec(s.source); if (m) ajouter('societe', m[1]); }
+  for (const n of Object.values(chelsy.sciNoms || {})) ajouter('societe', n);
   return mots;
 }
 
@@ -69,11 +70,14 @@ function motifs(dossierConfig) {
   return out;
 }
 
+// Fichiers écrits depuis config/ par un script (copie des réglages, pas du code) : ils portent les valeurs exprès.
+const GENERES = new Set([path.join('public', 'reglages.js')]);
+
 function fichiers(d) {
   let o = [];
   for (const e of readdirSync(d, { withFileTypes: true })) {
     const p = path.join(d, e.name);
-    if (e.isDirectory()) { if (e.name !== 'node_modules' && e.name !== 'vendor') o = o.concat(fichiers(p)); } else if (/\.(m?js|cjs|html)$/.test(e.name) && !/\.min\.js$/.test(e.name)) o.push(p);
+    if (e.isDirectory()) { if (e.name !== 'node_modules' && e.name !== 'vendor') o = o.concat(fichiers(p)); } else if (/\.(m?js|cjs|html)$/.test(e.name) && !/\.min\.js$/.test(e.name) && !GENERES.has(path.relative(RACINE, p))) o.push(p);
   }
   return o;
 }

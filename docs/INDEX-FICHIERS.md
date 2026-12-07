@@ -153,7 +153,8 @@
 ## public/ — écrans
 | Fichier | Rôle |
 |---|---|
-| `public/depenses.js` | Onglet « Dépenses du mois » de FCI et Chelsy (écarts à régler, notes de frais) |
+| `public/depenses.js` | Onglet « Dépenses du mois » des sociétés (écarts à régler, notes de frais) |
+| `public/reglages.js` | Réglages lus par les écrans (prénom, sociétés, noms, cartes, notes) : fichier ÉCRIT par `scripts/reglages-client.mjs` depuis config/, ne pas modifier à la main (T13, 07/12) |
 | `public/liasse-is.js` | Onglet « Déclaration » de FCI et Chelsy : chaque case de la liasse à recopier sur impots.gouv (05/12) |
 | `public/suivi.html` | Page « Tableau d’avancement » (`/suivi`, SUI1, 06/12), ouverte depuis « Mes comptes » |
 | `public/suivi.js` | Écran du tableau d'avancement : montre les nombres calculés par le serveur (op suivi), choix de l'année |
@@ -191,6 +192,7 @@
 ## scripts/, pc/, outils/
 | Fichier | Rôle |
 |---|---|
+| `scripts/reglages-client.mjs` | Écrit `public/reglages.js` (réglages lus par les écrans) depuis config/profil.json et config/gestion.json ; à relancer après chaque changement de ces réglages ; vérifié par tests/reglages-client.test.js (T13, 07/12) |
 | `scripts/comparer-fonctions.mjs` | Compare les fonctions de la vraie base à `docs/fonctions-memoire.sql` (chaque nuit) |
 | `scripts/restaurer-sauvegarde.sh` | Restaure la sauvegarde de nuit dans une base vide et la compare (lignes, colonnes, valeurs) ; chaque nuit et dans les tests (faille A14) |
 | `scripts/export-compta.mjs` | Export complet en CSV et en PDF (06/12 ; 07/12 : toutes les tables de la sauvegarde, récapitulatifs par année et société, LISEZ-MOI) depuis la sauvegarde de nuit, les FEC et les fichiers de décisions, sans Vercel, Supabase ni Notion ; relu en mémoire puis relu sur le disque avant d'être donné pour bon (CON2) |

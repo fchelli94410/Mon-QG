@@ -26,7 +26,7 @@ test('M3 : les réponses perso / fci / chelsy portent l’état de lecture, les 
   const home = lire('api/home.js');
   for (const f of ['etatPerso(base), ...etat', 'const e = await etatSociete(op, base);', 'return send(res, 200, { ...e, ...etat });']) assert.ok(home.includes(f), f); // 07/12 (T13) : FCI et Chelsy par le même chemin (api/_societes_modules.js)
   assert.doesNotMatch(home, /if \(at\) base = \(await lireCommun\(at\)\)\.base/);
-  for (const f of ['public/perso.js', 'public/fci.js', 'public/chelsy.js']) {
+  for (const f of ['public/perso.js', 'public/societe.js']) { // 07/12 (T13) : FCI et Chelsy sur un seul écran
     const js = lire(f);
     assert.match(js, /x\.incomplet \|\| x\.horsLigne/, f);
     assert.match(js, /\$\{alerteOneDrive\(d\)\}/, f);
@@ -78,7 +78,7 @@ test('M6 : déduction de 10 % plafonnée (config/fiscalite.json, source écrite)
 // ---------- M10 : années tirées des données ----------
 test('M10 : années exposées par les 3 outils, onglets et textes sans année écrite en dur', () => {
   for (const e of [P.etatPerso(), F.etatFci(), C.etatChelsy()]) { assert.equal(e.annee, 2026); assert.equal(e.anneeCloturee, 2025); }
-  for (const f of ['public/perso.js', 'public/fci.js', 'public/chelsy.js']) {
+  for (const f of ['public/perso.js', 'public/societe.js']) { // 07/12 (T13) : FCI et Chelsy sur un seul écran
     const js = lire(f);
     assert.doesNotMatch(js, /'2026 en cours'|'2025 clôturé'/, f);
     assert.match(js, /à clôturer/, f);
@@ -214,6 +214,6 @@ test('B11 : le libellé du loyer suit le nombre de mois connus de la configurati
   assert.match(F.estimerAnnee().charges[0].libelle, /janvier à juillet/);
   assert.match(C.estimerAnnee(BASE, { loyerToutLAnnee: false }).charges[0].libelle, /janvier à octobre/);
   assert.equal(C.moisRestants(7), 'd’août à décembre');
-  assert.doesNotMatch(lire('public/fci.js'), /reprend d’août à décembre/);
-  assert.doesNotMatch(lire('public/chelsy.js'), /continue en novembre et décembre<\/label>/);
+  assert.doesNotMatch(lire('public/societe.js'), /reprend d’août à décembre/);
+  assert.doesNotMatch(lire('public/societe.js'), /continue en novembre et décembre<\/label>/);
 });

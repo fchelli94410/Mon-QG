@@ -1,5 +1,7 @@
 {
  "version": 1,
+  "libellesBilan": { "dat": { "libelle": "Dépôt à terme" }, "caCourant": { "libelle": "Compte courant Crédit Agricole" }, "caExcedent": { "libelle": "Compte excédent Crédit Agricole" }, "titres": { "libelle": "Compte titres" }, "ccOthenys": { "libelle": "Avancé à Othenys" }, "ccFreeriders": { "libelle": "Avancé à Les Freeriders" }, "ccBoost": { "libelle": "Avancé à Boost Invest" }, "ccDbcn": { "libelle": "Avancé à Dormez Bien Chez Nous" }, "cc5F": { "libelle": "Avancé à Les 5 Fantastiques" }, "pge": { "libelle": "Prêt PGE restant", "dette": true }, "ccFranck": { "libelle": "Dû à Franck (compte courant)", "dette": true } },
+  "_libellesBilan": "Lignes « Argent et dettes au 31/12 » de l'écran, dans l'ordre (clés du bloc bilan de l'année close) ; dette = montant affiché en moins (T13, 07/12)",
  "siren": "534399787",
  "sirenSource": "Kbis de FCI du 10/03/2026 (OneDrive 21.FCI/211 - Juridique) ; noms officiels des FEC (534399787FECAAAA1231.txt)",
  "annee2025": {

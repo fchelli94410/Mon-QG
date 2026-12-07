@@ -48,6 +48,7 @@ function instantane() {
   delete out.etatPerso.anClos.rejoue; delete out.etatPerso.anClos.rejoueAvecPinel; // 05/12 (exigence P1) : testés dans tests/perso.mjs
   delete out.etatPerso.aVerifier; delete out.etatPerso.anClos.aVerifier; // 06/12 (P7) : points « à vérifier », testés dans tests/avant-depot.test.js
   delete out.etatPerso.anEstime.conseil; // 07/12 (T13) : conseil de l'année lu dans config/perso.json, testé ci-dessous
+  delete out.etatFci.anClos.argent; delete out.etatChelsy.anClos.argent; delete out.etatChelsy.anClos.sciNoms; // 07/12 (T13) : lignes « Argent et dettes » (libellés de config/<id>.json), testées dans tests/valeurs-en-dur.test.js
   delete out.etatChelsy.anClos.sci; // 05/12 (exigence C3) : comptes des SCI, testés dans tests/participations.test.js
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) delete d.banque; // 05/12 (COL12) : testé dans tests/banque-juge-entrees.test.js
   // 06/12 (COL13, 2e relecture) : marge propre et limite en janvier N + 1 (avant : 12 de l'année N), testées dans tests/agenda-collecte.test.js
@@ -55,7 +56,7 @@ function instantane() {
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) margeVoulue(d);
   for (const b of out.BIENS) for (const d of b.docs || []) { margeVoulue(d); if (d.limiteAnSuivant) { delete d.limiteAnSuivant; d.limite = 12; } }
   for (const g of (out.SOCIETES.participations || {}).groupes || []) for (const d of g.docs || []) delete d.memeQue; // 06/12 : memeQue côté contrôle, testé dans tests/papiers-demandes.test.js
-  for (const so of Object.values(out.SOCIETES)) { delete so.court; delete so.payeAbonnements; delete so.remunereGerant; } // 07/12 (T13) : champs des sociétés dans les réglages, testés dans tests/valeurs-en-dur.test.js
+  for (const so of Object.values(out.SOCIETES)) { delete so.court; delete so.payeAbonnements; delete so.remunereGerant; delete so.ecran; delete so.carte; } // 07/12 (T13) : champs des sociétés dans les réglages, testés dans tests/valeurs-en-dur.test.js
   delete out.bareme.source;
   delete out.bareme.verifieLe; delete out.bareme.annees; delete out.bareme.controle; // 05/12 (faille A10 ; controle = source relue)
   return out;

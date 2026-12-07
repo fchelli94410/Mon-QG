@@ -8,7 +8,7 @@ import { releve, comptes, lireConnus, ecarts, total, motsDesReglages, MOTS_FIXES
 
 // Nombre de cas de la liste le 07/12/2026 (1 074 au point 1 ; années corrigées au point 2 ; arborescence OneDrive ajoutée
 // au relevé au point 3). La liste ne peut que baisser : la remonter demande de changer ce nombre ici, et la relecture le refuse.
-const PLAFOND = 508;
+const PLAFOND = 414;
 
 const liste = releve();
 const actuel = comptes(liste);

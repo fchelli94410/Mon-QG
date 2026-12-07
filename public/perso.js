@@ -71,7 +71,10 @@
     try { commun = await api('/api/commun'); } catch (e) { if (e.message === 'connexion') return; commun = { erreur: window.QG_lisible(e.message) }; }
     if (onglet === 'commun') rendu();
   }
-  const OUTIL = { lmnp: 'LMNP', perso: 'Perso', fci: 'FCI', chelsy: 'Chelsy Invest' };
+  // 07/12 (T13) : noms des sociétés lus dans public/reglages.js (écrit depuis config/gestion.json)
+  const SOCS = (window.QG_REGLAGES || { societes: [] }).societes;
+  const GERANT = (SOCS.find((x) => x.gerant) || { court: 'ta société' }).court;
+  const OUTIL = Object.assign({ lmnp: 'LMNP', perso: 'Perso' }, Object.fromEntries(SOCS.map((x) => [x.id, x.nom])));
   function vueCommun() {
     if (!commun) return '<p class="charge">Lecture de la base commune…</p>';
     if (commun.erreur) return `<div class="bloc"><p class="erreur">${esc(commun.erreur)}</p></div>`;
@@ -179,7 +182,7 @@
       <tr class="tot"><td>Impôt dû pour ${anE()}</td><td>${eur(e.totalAPayer)}</td></tr></tbody></table>
       <p class="sous">Impôt dû pour l’année, avant ce qui est déjà prélevé à la source ou versé en acompte : le solde à payer (ou rembourser) sera sur l’avis.</p>
       ${(a.aCompleter || []).map((t) => `<p class="erreur">⚠ ${esc(t)}</p>`).join('')}
-      <p class="phrase">Sans salaire de FCI (environ ${eur(a.revenuGerantSansSalaire)} de revenu de gérant après plan retraite, ${eur(a.sansSalaire.revenuGerant)} avant), tu perds ${eur(a.sansSalaire.pinelPerdu)} de Pinel. Il faudrait environ <b>${eur(a.cible)}</b> de revenu de gérant avant le 31/12 pour tout utiliser, mais les cotisations dépasseraient sans doute le gain.</p>
+      <p class="phrase">Sans salaire de ${esc(GERANT)} (environ ${eur(a.revenuGerantSansSalaire)} de revenu de gérant après plan retraite, ${eur(a.sansSalaire.revenuGerant)} avant), tu perds ${eur(a.sansSalaire.pinelPerdu)} de Pinel. Il faudrait environ <b>${eur(a.cible)}</b> de revenu de gérant avant le 31/12 pour tout utiliser, mais les cotisations dépasseraient sans doute le gain.</p>
       <p class="sous">${esc(a.noteGerant || '')}</p></section>
       <section class="bloc"><h2>Pour la déclaration de mai ${anS}</h2><ul class="points">
       ${a.comptesEtranger.map((c) => `<li>${c.aDeclarer ? '⚠' : '✓'} ${esc(c.nom)} : ${c.aDeclarer ? `${c.crypto ? 'compte d’actifs numériques' : 'compte'} à l’étranger à déclarer (${esc(c.amende || '')})` : 'rien à déclarer'}</li>`).join('')}
@@ -275,7 +278,7 @@
     // 04/12 (audit M10) : la mention datée de la relance disparaît après sa date ; la phrase entière, après l'année estimée
     const conseil = new Date().getFullYear() <= anE() && d.anEstime.conseil ? ` ${esc(d.anEstime.conseil)}` : ''; // 07/12 (T13) : conseil lu dans config/perso.json
     const tete = `${alerteOneDrive(d)}<section class="bloc"><h2>Au fil de l’eau</h2><p class="sous">Chaque papier fiscal qui arrive par mail (relevé fiscal des banques, attestation PER, intérêts d’emprunt, reçu de don) est rangé tout seul dans le dossier des impôts « Revenus ${anE()} », avec un nom clair. Les autres sont à télécharger : la liste dit où.</p>
-      <p class="phrase">Impôt ${anE()} estimé sans salaire de FCI : <b>${eur(e.impotFinal)}</b> (Pinel perdu : ${eur(e.pinelPerdu)}).${conseil}</p></section>`;
+      <p class="phrase">Impôt ${anE()} estimé sans salaire de ${esc(GERANT)} : <b>${eur(e.impotFinal)}</b> (Pinel perdu : ${eur(e.pinelPerdu)}).${conseil}</p></section>`;
     if (!manque) return tete + '<p class="charge">Lecture de OneDrive…</p>';
     if (manque.erreur) return tete + `<div class="bloc"><p class="erreur">${esc(manque.erreur)}</p></div>`;
     const lignes = [];

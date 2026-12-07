@@ -34,3 +34,10 @@ export const moisRestants = (n) => (n >= 12 ? '' : n === 11 ? MOIS[11] : n === 1
 // (résultat de l'exercice × parts détenues / parts totales, arrondi à l'euro comme la 2072-AN2).
 export const quotePartSCI = (s) => Math.round(s.resultat * s.parts / s.totalParts);
 export const quotesPartsSCI = (sci) => Object.fromEntries(Object.entries(sci).map(([id, s]) => [id, quotePartSCI(s)]));
+
+/** Lignes « Argent et dettes au 31/12 » de l'écran d'une société : libellés et ordre lus dans config/<id>.json › libellesBilan,
+ * montants dans le bloc bilan de l'année close ; une ligne sans montant lu est gardée avec null (affichée « – »). 07/12 (T13).
+ * @param {any} cfg @param {any} bilan @returns {Array<{ cle: string, libelle: string, montant: number|null, dette: boolean }>} */
+export function argentDu(cfg, bilan) {
+  return Object.entries((cfg && cfg.libellesBilan) || {}).map(([cle, l]) => ({ cle, libelle: String(l.libelle), montant: bilan && bilan[cle] != null ? bilan[cle] : null, dette: !!l.dette }));
+}

@@ -1,14 +1,15 @@
-// Outils de gestion FCI, Chelsy Invest et Compta perso — écran « Ce qui manque » (même principe que l'outil LMNP).
+// Outils de gestion des sociétés tenues et Compta perso — écran « Ce qui manque » (même principe que l'outil LMNP).
 // Les règles sont côté serveur (api/_gestion.js) ; ici on affiche et on enregistre les réponses de Franck.
 (function () {
   const app = document.getElementById('app');
   const MOIS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const ETATS = { ok: 'Reçu', manque: 'Manquant', a_verifier: 'À vérifier', a_reverifier: 'À revérifier (deux valeurs)', a_venir: 'À venir', introuvable: 'Introuvable' };
-  const SOCIETES = [['fci', 'FCI'], ['chelsy', 'Chelsy Invest'], ['perso', 'Compta perso'], ['participations', 'Sociétés (contrôle)']];
+  // 07/12 (T13) : sociétés tenues lues dans public/reglages.js (écrit depuis config/gestion.json)
+  const SOCIETES = [...(window.QG_REGLAGES || { societes: [] }).societes.map((x) => [x.id, x.nom]), ['perso', 'Compta perso'], ['participations', 'Sociétés (contrôle)']];
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const params = new URLSearchParams(location.search);
   if (params.get('s') === 'perso') location.replace('/perso');
-  let societe = SOCIETES.some(([id]) => id === params.get('s')) ? params.get('s') : 'fci';
+  let societe = SOCIETES.some(([id]) => id === params.get('s')) ? params.get('s') : SOCIETES[0][0];
   let an = new Date().getFullYear();
   let donnees = null;
 

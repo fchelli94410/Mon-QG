@@ -24,12 +24,6 @@
   "api/_cascade.js": {
    "personne:franck": 1
   },
-  "api/_chelsy.js": {
-   "societe:chelsy": 3,
-   "societe:freeriders": 1,
-   "societe:les 3m": 1,
-   "societe:trident": 1
-  },
   "api/_chercher.js": {
    "personne:franck": 2
   },
@@ -103,9 +97,6 @@
   },
   "api/_export_tables.js": {
    "personne:franck": 2
-  },
-  "api/_fci.js": {
-   "societe:fci": 3
   },
   "api/_fiche_passage.js": {
    "personne:franck": 18
@@ -272,38 +263,9 @@
    "personne:chelli": 1,
    "personne:franck": 4
   },
-  "public/chelsy.html": {
-   "societe:chelsy": 3
-  },
-  "public/chelsy.js": {
-   "societe:chelsy": 18,
-   "societe:freeriders": 1,
-   "societe:les 3m": 2,
-   "societe:trident": 1
-  },
-  "public/comptes.js": {
-   "societe:chelsy": 7,
-   "societe:fci": 10
-  },
   "public/depenses.js": {
    "personne:chelli": 1,
-   "personne:franck": 1,
-   "societe:altedis": 1,
-   "societe:chelsy": 3,
-   "societe:fci": 5
-  },
-  "public/fci.html": {
-   "societe:fci": 3
-  },
-  "public/fci.js": {
-   "fournisseur:othenys": 1,
-   "personne:franck": 1,
-   "societe:fci": 18,
-   "societe:freeriders": 1
-  },
-  "public/gestion.js": {
-   "societe:chelsy": 2,
-   "societe:fci": 3
+   "personne:franck": 1
   },
   "public/jour.js": {
    "personne:vanessa": 1
@@ -315,16 +277,13 @@
    "fournisseur:cleerz": 1,
    "fournisseur:etc gestion": 1,
    "fournisseur:ohm": 3,
-   "personne:franck": 1,
-   "societe:fci": 1
+   "personne:franck": 1
   },
   "public/ou-trouver.js": {
    "fournisseur:ag2r": 1
   },
   "public/perso.js": {
-   "personne:franck": 1,
-   "societe:chelsy": 1,
-   "societe:fci": 3
+   "personne:franck": 1
   },
   "public/siri.html": {
    "personne:vanessa": 1

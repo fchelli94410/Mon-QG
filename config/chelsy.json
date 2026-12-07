@@ -1,5 +1,8 @@
 {
  "version": 1,
+  "libellesBilan": { "dat": { "libelle": "Dépôt à terme" }, "caCourant": { "libelle": "Compte courant Crédit Agricole" }, "caExcedent": { "libelle": "Compte excédent Crédit Agricole" }, "ccTrident": { "libelle": "Avancé à la SCI Le Trident" }, "ccFreeriders": { "libelle": "Avancé à la SCI Les Freeriders" }, "detteLes3M": { "libelle": "Dû à la SCI Les 3M", "dette": true } },
+  "_libellesBilan": "Lignes « Argent et dettes au 31/12 » de l'écran, dans l'ordre (clés du bloc bilan de l'année close) ; dette = montant affiché en moins (T13, 07/12)",
+  "sciNoms": {"les3m": "Les 3M", "freeriders": "Les Freeriders", "trident": "Le Trident"},
  "annee2025": {
   "source": "02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts/2025 - Bilan - Chelsy Invest.pdf",
   "charges": [

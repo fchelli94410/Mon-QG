@@ -157,7 +157,7 @@ test('M4 : ligne d’arrivée : « banque : entrées à expliquer » dit à part
   const page = async (banque) => {
     const rep = (u) => (u === `/api/gestion?s=fci&an=${AN}` ? fci(banque) : { erreur: 'x' });
     const ctx = { document: { getElementById: () => app }, window: { QG_lisible: (m) => m }, fetch: async (u) => ({ status: 200, ok: true, json: async () => rep(u) }), console, Date, URL, setTimeout };
-    vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8'), ctx);
+    vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('../public/reglages.js', import.meta.url), 'utf8'), ctx); vm.runInContext(fs.readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8'), ctx);
     await new Promise((r) => setTimeout(r, 100));
     const i = app.innerHTML.indexOf('<span class="arr-nom">FCI</span>');
     return app.innerHTML.slice(i, app.innerHTML.indexOf('</a>', i));
