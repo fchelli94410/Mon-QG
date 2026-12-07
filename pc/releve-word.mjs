@@ -26,7 +26,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { lireZip } from '../api/_zip.js';
-import { texteCelluleDocx, celluleATexte, celluleTexteMasque } from '../api/_sites.js';
+import { texteCelluleDocx, celluleATexte, celluleTexteMasque as masqueAvec, contenuSpecial } from '../api/_sites.js';
 import { COLONNES_COMPAREES, TITRE_COMPARE, normeTitre, empreinteIdentifiant, empreinteSite, marqueClos, VERSION_RELEVE } from '../api/_comparaison_word.js';
 import { dossierOneDrive, heureParis } from './sites.mjs';
 import { racinesTableau, rechercheTableaux } from './coffre.mjs';
@@ -44,10 +44,28 @@ export const TITRES_SECTION = new Set(['banques', 'banque', 'assurances', 'assur
   'divers', 'autres', 'perso', 'personnel', 'fci', 'chelsy', 'chelsy invest', 'lmnp', 'societes', 'administratif', 'sites', 'comptes', 'logiciels', 'paiements']);
 /** Une ligne pleine largeur est-elle un titre de section connu ? @param {string} texte */
 export const titreDeSection = (texte) => TITRES_SECTION.has(sansAccent(texte));
+// styles masqués du Word en cours (styles.xml) ; null = styles.xml illisible (tout style de caractère est alors « spécial »)
+/** @type {Set<string> | null} */
+let caches = new Set();
+const celluleTexteMasque = (/** @type {string} */ x) => masqueAvec(x, caches);
+const special = (/** @type {string} */ x) => contenuSpecial(x, caches);
+/** Du contenu, quel qu'il soit (texte visible, masqué ou spécial) ? oui / non seulement. @param {string} x */
+const aContenu = (x) => celluleATexte(x) || celluleTexteMasque(x) || special(x) || AVEC_CONTENU.test(x);
+/**
+ * Noms des styles masqués d'un styles.xml (w:vanish ou w:specVanish dans leur définition, ou hérités par w:basedOn) ; null si
+ * styles.xml manque ou est illisible. @param {string | null} xml
+ */
+export function stylesMasques(xml) {
+  if (typeof xml !== 'string' || !/<w:styles\b/.test(xml)) return null;
+  const defs = [...xml.matchAll(/<w:style\b[^>]*?w:styleId="([^"]+)"[^>]*>([\s\S]*?)<\/w:style>/g)].map((m) => ({ id: m[1], base: (m[2].match(/<w:basedOn\b[^>]*w:val="([^"]+)"/) || [])[1], cache: /<w:vanish\b(?![^>]*w:val="(?:0|false|off)")|<w:specVanish\b/.test(m[2]) }));
+  const s = new Set(defs.filter((d) => d.cache).map((d) => d.id));
+  for (let n = 0; n < 20; n++) for (const d of defs) if (d.base && s.has(d.base)) s.add(d.id);
+  return s;
+}
 // contenu d'un morceau de texte (w:t, ou m:t des équations), même s'il n'est pas lisible tel quel (CDATA, commentaire)
 const AVEC_CONTENU = /<[wm]:t(?: [^>]*)?>\s*(?:[^\s<]|<(?!\/[wm]:t>))/;
 /** Titre du Word laissé sans rien dire : exactement « Collecte compta AAAA - sites et sources (vN) », sans rien d'autre. */
-const TITRE_DOCUMENT = /^collecte compta \d{4} [-–—] sites et sources(?: v\d+)?$/;
+const TITRE_DOCUMENT = /^collecte compta \d{4}\s*[-–—:]\s*sites et sources(?:\s+\(?v\d+(?:,\s*\d{1,2}\/\d{1,2}\/\d{4})?\)?)?$/;
 /**
  * Titre laissé sans rien dire (liste fermée, quel que soit son style) : titre de section connu, ou le titre exact du document ;
  * texte court d'une seule ligne seulement. @param {string} texte
@@ -56,7 +74,7 @@ export const titreConnu = (texte) => !/\n/.test(texte.trim()) && texte.length <=
 /** Texte brut d'un morceau (texte masqué et équations compris, morceaux collés), seulement pour son empreinte. @param {string} x */
 export const texteBrut = (x) => [...String(x).matchAll(/<[wm]:t(?: [^>]*)?>([^<]*)<\/[wm]:t>/g)].map((m) => m[1]).join('');
 /** Élément à vérifier : texte (pour l'empreinte), masque (texte masqué), vide (texte présent mais illisible pour l'empreinte). @param {string} quoi @param {string} ou @param {string} xml */
-const element = (quoi, ou, xml) => { const texte = texteBrut(xml); return { quoi, ou, texte, masque: celluleTexteMasque(xml), vide: !texte.trim() }; };
+const element = (quoi, ou, xml) => { const texte = texteBrut(xml); return { quoi, ou, texte, masque: celluleTexteMasque(xml), special: special(xml), vide: !texte.trim() }; };
 const rang = (k) => (k === 1 ? '1er' : `${k}e`);
 /**
  * Paragraphes non vides hors des tableaux, à vérifier : [{ quoi, ou, texte, masque, vide }] (texte gardé sur le PC, seule son
@@ -71,10 +89,11 @@ export function paragraphesHorsTableaux(xml, tableaux) {
   for (let s = 0; s * 2 + 1 < bornes.length; s++) {
     const morceau = xml.slice(bornes[s * 2], bornes[s * 2 + 1]);
     let k = 0;
-    for (const p of morceau.split(/<\/w:p>/)) {
-      if (!AVEC_CONTENU.test(p)) continue;
+    for (const bout of morceau.split(/<\/w:p>/)) {
+      const p = `${bout}</w:p>`; // paragraphe refermé (styles de paragraphe lus)
+      if (!AVEC_CONTENU.test(p) && !special(p) && !celluleTexteMasque(p)) continue;
       k++;
-      if (!celluleTexteMasque(p) && titreConnu(texteCelluleDocx(`${p}</w:p>`))) continue;
+      if (!celluleTexteMasque(p) && !special(p) && titreConnu(texteCelluleDocx(p))) continue;
       const ou = !tableaux.length ? `${rang(k)} paragraphe non vide` : s === 0 ? `avant le tableau 1, ${rang(k)} paragraphe non vide` : `après le tableau ${s}, ${rang(k)} paragraphe non vide`;
       sortie.push(element('paragraphe', ou, p));
     }
@@ -86,8 +105,8 @@ const LETTRES_TITRE = /(?:^|[^\p{L}\d])(?:sites?|identifiants?|adresse|connexion
 /** Titre normalisé d'une case, ou « ? » (case avec texte, non décodée), ou ''. @param {string} xml */
 export const titreCase = (xml) => {
   const brut = xml.replace(/<[^>]+>/g, '');
-  if (xml.length <= 4000 && brut.length <= 60 && LETTRES_TITRE.test(brut)) return normeTitre(texteCelluleDocx(xml));
-  return celluleATexte(xml) || celluleTexteMasque(xml) ? '?' : '';
+  if (!special(xml) && !celluleTexteMasque(xml) && xml.length <= 4000 && brut.length <= 60 && LETTRES_TITRE.test(brut)) return normeTitre(texteCelluleDocx(xml));
+  return aContenu(xml) ? '?' : '';
 };
 const val = (xml, balise) => { const m = xml.match(new RegExp(`<w:${balise}\\b[^>]*?w:val="(\\d+)"`)); return m ? Number(m[1]) : 0; };
 
@@ -151,7 +170,8 @@ export function tableauxDocx(xml) {
  * @param {string} xml document.xml
  * @returns {{ lignes: (string | null)[][], refs: string[], laissees: Set<string>, nonComparees: Set<string>, erreurs: string[], aColonneMdp: boolean, unesCellules: number, horsTableaux: number, aVerifier: { quoi: string, ou: string, texte: string, masque: boolean, vide: boolean }[] }}
  */
-export function lignesDuWord(xml) {
+export function lignesDuWord(xml, stylesXml = null) {
+  caches = stylesMasques(stylesXml);
   const lignes = [], refs = [], laissees = new Set(), nonComparees = new Set(), erreurs = [];
   const tous = tableauxDocx(xml);
   let unesCellules = 0; // lignes d'une cellule pleine largeur avec des données, sautées mais comptées (jamais cachées)
@@ -217,7 +237,7 @@ export function lignesDuWord(xml) {
         // sautée sans rien dire : vide, ou titre de section de la liste fermée ; sinon (texte masqué compris) comptée →
         // « N ligne(s) d'une cellule à vérifier dans le Word », jamais « aucun écart » (le texte reste sur le PC)
         const texte = texteCelluleDocx(premiere.xml).trim();
-        if (celluleTexteMasque(premiere.xml) || (AVEC_CONTENU.test(premiere.xml) && !(texte && titreDeSection(texte)))) compter(ici, premiere.xml);
+        if (celluleTexteMasque(premiere.xml) || special(premiere.xml) || (AVEC_CONTENU.test(premiere.xml) && !(texte && titreDeSection(texte)))) compter(ici, premiere.xml);
         return;
       }
       if (!tete) { if (!signale) { signale = true; noter(`${ici} : pas de ligne de titres avant cette ligne, lignes pas relevées`); } return; }
@@ -231,12 +251,12 @@ export function lignesDuWord(xml) {
       const sur = r.cellules.find((c) => c.fusion && dans(c) != null);
       if (sur) return refus(`cellule fusionnée sur la colonne « ${tete.colonnes.get(dans(sur))} », ligne pas relevée`);
       // suite d'une fusion vers le bas qui a son propre texte (caché par Word sous la cellule du dessus) : refusée
-      if (r.cellules.some((c) => c.suite && (celluleATexte(c.xml) || celluleTexteMasque(c.xml)))) return refus('cellule fusionnée vers le bas avec son propre texte, ligne pas relevée');
+      if (r.cellules.some((c) => c.suite && aContenu(c.xml))) return refus('cellule fusionnée vers le bas avec son propre texte, ligne pas relevée');
       // colonne N° : seulement des chiffres (lue, ce n'est pas un secret) ; tout autre texte = ligne refusée
       for (const p of tete.numeros) {
         const c = r.cellules.find((x) => x.debut === p);
         if (!c || c.suite) continue;
-        if ((celluleTexteMasque(c.xml) && !celluleATexte(c.xml)) || !/^\d{0,3}[.)]?$/.test(texteCelluleDocx(c.xml).replace(/\s+/g, ''))) return refus('la colonne « N° » n’accepte que des chiffres, ligne pas relevée');
+        if (special(c.xml) || (celluleTexteMasque(c.xml) && !celluleATexte(c.xml)) || !/^\d{0,3}[.)]?$/.test(texteCelluleDocx(c.xml).replace(/\s+/g, ''))) return refus('la colonne « N° » n’accepte que des chiffres, ligne pas relevée');
       }
       const ligne = COLONNES_COMPAREES.map(() => /** @type {string | null} */ (null)), vue = new Map();
       for (const [p, canon] of tete.colonnes) {
@@ -246,6 +266,7 @@ export function lignesDuWord(xml) {
           if (!dessus || !dessus.has(p)) return refus(`cellule fusionnée vers le bas sur la colonne « ${canon} » sans ligne lue au-dessus, ligne pas relevée`);
           v = dessus.get(p);
         } else if (c) {
+          if (special(c.xml)) return refus(`contenu spécial (équation, CDATA, commentaire ou style inconnu) dans la colonne « ${canon} », ligne pas relevée`);
           if (celluleTexteMasque(c.xml) && !celluleATexte(c.xml)) return refus(`texte seulement masqué dans la colonne « ${canon} », ligne pas relevée`);
           v = texteCelluleDocx(c.xml);
         }
@@ -254,14 +275,14 @@ export function lignesDuWord(xml) {
       }
       if (!ligne.some((v) => String(v ?? '').trim())) {
         // Site et Identifiant vides : une autre colonne (MDP, Description…) avec du texte = erreur, sans lire ce texte
-        if (r.cellules.some((c) => !tete.colonnes.has(c.debut) && [...Array(c.largeur).keys()].some((k) => tete.autres.has(c.debut + k)) && (celluleATexte(c.xml) || celluleTexteMasque(c.xml)))) return refus('du texte dans une autre colonne mais ni « Site » ni « Identifiant », ligne pas relevée');
+        if (r.cellules.some((c) => !tete.colonnes.has(c.debut) && [...Array(c.largeur).keys()].some((k) => tete.autres.has(c.debut + k)) && aContenu(c.xml))) return refus('du texte dans une autre colonne mais ni « Site » ni « Identifiant », ligne pas relevée');
         dessus = vue; return;
       }
       if (!String(ligne[0] ?? '').trim()) return refus('du texte mais pas de « Site », ligne pas relevée');
       dessus = vue;
       lignes.push(ligne); refs.push(ici);
     });
-    if (!tete && t.rangs.some((r) => r.cellules.some((c) => celluleATexte(c.xml) || celluleTexteMasque(c.xml)))) erreurs.push(`tableau ${nt} : pas de ligne de titres reconnue, tableau pas relevé`);
+    if (!tete && t.rangs.some((r) => r.cellules.some((c) => aContenu(c.xml)))) erreurs.push(`tableau ${nt} : pas de ligne de titres reconnue, tableau pas relevé`);
   });
   const hors = paragraphesHorsTableaux(xml, tous);
   unesCellules = unes.length;
@@ -279,7 +300,8 @@ export function lignesDuWord(xml) {
 export function releveDuWord(buf, { fichier = '', dateFichier = null, quand = new Date(), sel = crypto.randomBytes(16).toString('hex'), selNotes = crypto.randomBytes(16).toString('hex'), cheminOneDrive = '' } = {}) {
   const f = lireZip(buf).find((x) => x.nom === 'word/document.xml');
   if (!f) throw new Error('pas un fichier Word');
-  const { lignes, refs, laissees, nonComparees, erreurs, unesCellules, horsTableaux, aVerifier } = lignesDuWord(f.donnees.toString('utf8'));
+  const zip = lireZip(buf), st = zip.find((x) => x.nom === 'word/styles.xml');
+  const { lignes, refs, laissees, nonComparees, erreurs, unesCellules, horsTableaux, aVerifier } = lignesDuWord(f.donnees.toString('utf8'), st ? st.donnees.toString('utf8') : null);
   const iSite = COLONNES_COMPAREES.indexOf('Site');
   const h = heureParis(quand);
   return {
@@ -291,14 +313,15 @@ export function releveDuWord(buf, { fichier = '', dateFichier = null, quand = ne
     // date de clôture illisible (« clos le 31/02/2026 », deux dates…) : 'illisible', compté en écart par le serveur
     clos: lignes.map((l) => { const m = marqueClos(l[iSite]); return m.clos ? m.le || (m.illisible ? 'illisible' : true) : false; }), positions: refs,
     nonComparees: COLONNES_COMPAREES.filter((c) => nonComparees.has(c)), colonnesLaissees: laissees.size, unesCellules, horsTableaux,
-    selNotes, aVerifier: aVerifier.map((x) => ({ quoi: x.quoi, ou: x.ou, masque: x.masque, vide: x.vide, empreinte: empreinteIdentifiant(`${x.quoi}|${x.texte}`, selNotes) || empreinteIdentifiant(`${x.quoi}|vide`, selNotes) })), erreurs
+    selNotes, aVerifier: aVerifier.map((x) => ({ quoi: x.quoi, ou: x.ou, masque: x.masque, special: x.special, vide: x.vide, empreinte: empreinteIdentifiant(`${x.quoi}|${x.texte}`, selNotes) || empreinteIdentifiant(`${x.quoi}|vide`, selNotes) })), erreurs
   };
 }
 
 /** Le Word a-t-il une colonne MDP (titre « MDP », « Homonyme », « Note perso Franck » ou « Description 2 ») ? @param {Buffer} buf */
 export function aColonneMdp(buf) {
   const f = lireZip(buf).find((x) => x.nom === 'word/document.xml');
-  return !!f && lignesDuWord(f.donnees.toString('utf8')).aColonneMdp;
+  const st = lireZip(buf).find((x) => x.nom === 'word/styles.xml');
+  return !!f && lignesDuWord(f.donnees.toString('utf8'), st ? st.donnees.toString('utf8') : null).aColonneMdp;
 }
 
 /**
