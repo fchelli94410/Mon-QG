@@ -149,3 +149,12 @@ test('T12 : chaque échéance (développée) a une source et dit si elle est con
   for (const e of [...r.sansObjet, ...r.aConfirmer]) assert.ok(e.source, `${e.id} : source`);
   for (const e of CALENDRIER.echeances.filter((x) => x.obligation)) assert.ok(ob.liste.includes(e.obligation), `${e.id} : obligation connue`);
 });
+
+test('points 27 et 29 (07/12) : vraie config de FCI, « TVA au trimestre » de Franck → 4 CA3 datées en 2027, avec la source', () => {
+  const r = echeances({ echeances: regle('tva-fci-2027') }, '2026-12-08');
+  assert.deepEqual(r.echeances.filter((e) => e.obligation === 'tva').map((e) => e.date), ['2027-01-15', '2027-04-15', '2027-07-15', '2027-10-15']);
+  assert.deepEqual(r.aConfirmer.filter((e) => e.obligation === 'tva'), []);
+  // sans la phrase de Franck pour l'année : rien d'inventé, ligne « à confirmer » et alerte
+  const s = echeances({ echeances: regle('tva-fci-2027') }, '2026-12-08', { societes: avec({ tva: { assujettie: true, periodicite: null, periodiciteLue: { 2026: { valeur: 'trimestrielle', source: 'x' } } } }) });
+  assert.deepEqual(s.aConfirmer.map((e) => e.id), ['tva-fci-2027']);
+});
