@@ -447,8 +447,25 @@ const sansAncien = (/** @type {string} */ x) => x.replace(/<w:moveFrom\b[^>]*\/>
 // morceau masqué : <w:vanish/> sauf w:val="0", "false" ou "off" (texte visible)
 const MASQUE = /<w:vanish\b(?![^>]*w:val="(?:0|false|off)")/;
 const AVEC_TEXTE = /<w:t(?: [^>]*)?>[^<]*[^\s<][^<]*<\/w:t>/;
-/** La cellule a-t-elle du texte masqué (w:vanish) ? Jamais traitée comme vide par le relevé du Word. @param {string} tc */
-export const celluleTexteMasque = (tc) => [...tc.matchAll(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g)].some((m) => MASQUE.test(m[0]) && AVEC_TEXTE.test(m[0]));
+/**
+ * La cellule a-t-elle du texte masqué ? w:vanish, w:specVanish, ou style de caractère (rStyle) ou de paragraphe (pStyle) dont
+ * la définition (styles.xml) est masquée (caches : noms de ces styles). Jamais traitée comme vide par le relevé du Word.
+ * @param {string} tc @param {Set<string> | null} [caches]
+ */
+export const celluleTexteMasque = (tc, caches = null) => {
+  const cache = (/** @type {string} */ x) => { const m = x.match(/<w:[rp]Style\b[^>]*w:val="([^"]+)"/); return !!m && !!caches && caches.has(m[1]); };
+  for (const p of tc.matchAll(/<w:p[ >][\s\S]*?<\/w:p>/g)) {
+    const pPr = (p[0].match(/<w:pPr>[\s\S]*?<\/w:pPr>/) || [''])[0].replace(/<w:rPr>[\s\S]*?<\/w:rPr>/g, '');
+    if (cache(pPr) && AVEC_TEXTE.test(p[0])) return true;
+  }
+  return [...tc.matchAll(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g)].some((m) => (MASQUE.test(m[0]) || /<w:specVanish\b/.test(m[0]) || cache(m[0])) && AVEC_TEXTE.test(m[0]));
+};
+/**
+ * Contenu spécial (COL14) : équation (m:oMath, m:t), CDATA, commentaire XML, ou style de caractère quand styles.xml est
+ * illisible (caches = null). Toujours « à vérifier », jamais un titre, jamais validable comme note.
+ * @param {string} x @param {Set<string> | null} caches
+ */
+export const contenuSpecial = (x, caches) => /<m:(?:oMath|oMathPara|t)\b|<!\[CDATA\[|<!--/.test(x) || (caches === null && /<w:rStyle\b/.test(x));
 /** Texte d'une cellule Word (XML du contenu de <w:tc>) : paragraphes séparés par un retour à la ligne, <w:br/> = retour à la ligne. @param {string} tc */
 export function texteCelluleDocx(tc) {
   return [...sansAncien(tc).matchAll(/<w:p[ >][\s\S]*?<\/w:p>|<w:p\/>/g)].map((p) => [...p[0].matchAll(/<w:t(?: [^>]*)?>([\s\S]*?)<\/w:t>|<w:br\/>|<w:tab\/>|<w:cr\/>/g)].map((m) => (m[0] === '<w:br/>' || m[0] === '<w:cr/>' ? '\n' : m[0] === '<w:tab/>' ? '\t' : sansXml(m[1]))).join('')).join('\n');
@@ -586,7 +603,7 @@ export async function traiterSites(req, res, d) {
       const { validerNote, CLE_NOTES_WORD } = await import('./_comparaison_word.js');
       const lu = await releveCourant(d);
       if ('raison' in lu) return send(res, 400, { erreur: `relevé du Word illisible : ${lu.raison}` });
-      const r = validerNote(valeurEtat(await lire(CLE_NOTES_WORD)), lu.releve, corps.ou, le);
+      const r = validerNote(valeurEtat(await lire(CLE_NOTES_WORD)), lu.releve, corps.ou, corps.releveLu, le);
       if ('erreur' in r) return send(res, 400, r);
       if (!r.deja) await ecrire(CLE_NOTES_WORD, { notes: r.notes });
       return send(res, 200, { ok: true });

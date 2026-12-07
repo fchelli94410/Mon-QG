@@ -28,7 +28,7 @@
     const tw = t.word || { relu: false, texte: 'Word pas relu', raison: 'aucun relevé du Word' };
     const nonComp = tw.nonComparees && tw.nonComparees.length ? `<p><small>Colonnes non comparées (absentes du Word) : ${esc(tw.nonComparees.join(', '))}</small></p>` : '';
     const sautees = tw.unesCellules ? `<p><small>${esc(tw.unesCellules)} ligne(s) d’une seule cellule sur toute la largeur, qui ne sont pas des titres de section connus, pas relevée(s) : à vérifier dans ton Word</small></p>` : '';
-    const noteBouton = (x) => `<li>${esc(x.ou)} (${x.quoi === 'paragraphe' ? 'paragraphe hors tableau' : 'ligne d’une seule cellule'}) ${x.masque ? '<b>contient du texte masqué : affiche-le dans Word</b>' : x.vide ? '<b>texte illisible pour le robot : vérifie-le dans Word</b>' : `<button class="bouton" data-note-word="${esc(x.ou)}">C’est une note, pas un site</button>`}</li>`;
+    const noteBouton = (x) => `<li>${esc(x.ou)} (${x.quoi === 'paragraphe' ? 'paragraphe hors tableau' : 'ligne d’une seule cellule'}) ${x.masque ? '<b>contient du texte masqué : affiche-le dans Word</b>' : x.special ? '<b>contenu spécial (équation, CDATA, commentaire ou style inconnu) : vérifie-le dans Word</b>' : x.vide ? '<b>texte illisible pour le robot : vérifie-le dans Word</b>' : `<button class="bouton" data-note-word="${esc(x.ou)}" data-releve="${esc(tw.releveLu)}">C’est une note, pas un site</button>`}</li>`;
     const aVerif = tw.aVerifier && tw.aVerifier.length ? `<p>À vérifier dans ton Word (le texte reste sur le PC) :</p><ul>${tw.aVerifier.map(noteBouton).join('')}</ul>` : '';
     const ignores = tw.ignores ? `<p><small>${esc(tw.ignores)} élément(s) ignoré(s) (validés par Franck : « c’est une note, pas un site »)</small></p>` : '';
     const nonVerif = tw.horsTableaux ? `<p><small>${esc(tw.horsTableaux)} paragraphe(s) hors tableau, pas relu(s) : à vérifier dans ton Word</small></p>` : '';
@@ -128,7 +128,7 @@
   app.addEventListener('click', (ev) => {
     const b = /** @type {HTMLElement} */ (ev.target);
     if (b.dataset.onglet) { vue = b.dataset.onglet; afficher(); return; }
-    if (b.dataset.noteWord) { if (confirm('Cet élément du Word est une note, pas un site ? Il ne bloquera plus la comparaison tant que son texte ne change pas.')) agir({ action: 'noteWord', ou: b.dataset.noteWord }); return; }
+    if (b.dataset.noteWord) { if (confirm('Cet élément du Word est une note, pas un site ? Il ne bloquera plus la comparaison tant que son texte ne change pas.')) agir({ action: 'noteWord', ou: b.dataset.noteWord, releveLu: b.dataset.releve }); return; }
     if (b.dataset.retirer) { const raison = prompt('Raison du retrait (le site passera « compte clos », son historique reste) :'); if (raison) agir({ action: 'retirer', id: b.dataset.retirer, raison }); return; }
     if (b.dataset.enregistrer) {
       // Description à l'octet : le texte d'origine (\r\n compris) est gardé ; rien n'est envoyé si Franck n'a rien changé

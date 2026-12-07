@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { ajouterSite, retirerSite, extractionWord, traiterSites, zipStocke, COLONNES, CLE_LISTE } from '../api/_sites.js';
-import { ecartsWord, comparaisonWord, empreinteIdentifiant, empreinteSite, marqueClos, dateDe } from '../api/_comparaison_word.js';
+import { validerNote, ecartsWord, comparaisonWord, empreinteIdentifiant, empreinteSite, marqueClos, dateDe } from '../api/_comparaison_word.js';
 import { releveDuWord, choisirWord, aColonneMdp, titreDeSection, cheminDansOneDrive, titreCase } from '../pc/releve-word.mjs';
 
 const lire = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -605,10 +605,10 @@ test('COL14 Word (7e relecture) : « c’est une note, pas un site » validé pa
   assert.ok(!h1.includes('scrypt:'), 'aucune empreinte envoyée au navigateur');
   assert.match(h1, /C’est une note, pas un site/);
   // refus : empreinte ou sel illisible
-  assert.equal((await appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', ou: '<b>x</b>' } })).code, 400);
-  assert.equal((await appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', ou: 'tableau 9, ligne 9' } })).code, 400);
+  assert.equal((await appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', ou: '<b>x</b>', releveLu: w1.releveLu } })).code, 400);
+  assert.equal((await appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', ou: 'tableau 9, ligne 9', releveLu: w1.releveLu } })).code, 400);
   // Franck valide les deux : relu, « 2 élément(s) ignoré(s) » ; seule l'empreinte est gardée, avec la date et « validé par Franck »
-  for (const x of w1.aVerifier) assert.equal((await appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', ou: x.ou } })).code, 200);
+  for (const x of w1.aVerifier) assert.equal((await appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', ou: x.ou, releveLu: w1.releveLu } })).code, 200);
   const garde = etat.get('sites:notes-word');
   assert.equal(garde.notes.length, 2);
   assert.deepEqual(Object.keys(garde.notes[0]).sort(), ['empreinte', 'le', 'par', 'sel']);
@@ -669,7 +669,7 @@ test('COL14 Word (8e relecture) : titre exact seulement, titre sans texte masqu�
   const etat = new Map([[CLE_LISTE, { sites: liste, version: 1 }]]);
   const d = { guard: () => true, lire: async (k) => etat.get(k) ?? null, ecrire: async (k, v) => { etat.set(k, v); }, aujourdhui: () => AUJ, maintenant: () => '2026-12-07T09:00:00.000Z' };
   const appel = async (req) => { let code = 0, corps = null; await traiterSites(req, {}, { ...d, send: (_r, c, j) => { code = c; corps = j; }, releveWord: async () => r, dateWord: async (x) => x.modifieLe }); return { code, corps: /** @type {any} */ (corps) }; };
-  const note = (ou) => appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', ou, empreinte: 'scrypt:' + '0'.repeat(32) } });
+  const note = (ou) => appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', ou, releveLu: r.lu, empreinte: 'scrypt:' + '0'.repeat(32) } });
   const [a1, a2, a3] = r.aVerifier;
   const m = await note(a2.ou);
   assert.equal(m.code, 400);
@@ -698,4 +698,59 @@ test('COL14 Word (8e relecture) : sel-notes.txt recréé seulement s’il n’ex
   assert.throws(() => selDesNotes(d), /abîmé/);
   assert.equal(fs.readFileSync(path.join(d, 'Passages sites', 'sel-notes.txt'), 'utf8'), 'abîmé', 'jamais écrasé');
   fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('COL14 Word (9e relecture) : contenu spécial (équation, CDATA, commentaire, style masqué) toujours à vérifier, jamais validable ; relevé changé ; vrai titre v13', async () => {
+  const T = FORMES.vraie.titres, L = FORMES.vraie.ligne, liste = liste1(), SN = '12'.repeat(16);
+  const W = (s, rPr = '') => `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}<w:t xml:space="preserve">${s}</w:t></w:r>`;
+  const TAB = `<w:tbl>${[T, L(1, FICHE)].map(tr).join('')}</w:tbl>`;
+  const doc = (x, styles) => zipStocke([{ nom: 'word/document.xml', donnees: Buffer.from(`<w:document xmlns:w="x" xmlns:m="m"><w:body>${x}<w:sectPr/></w:body></w:document>`, 'utf8') }, ...(styles == null ? [] : [{ nom: 'word/styles.xml', donnees: Buffer.from(styles, 'utf8') }])]);
+  const STYLES = '<w:styles xmlns:w="x"><w:style w:type="character" w:styleId="Cache"><w:rPr><w:vanish/></w:rPr></w:style><w:style w:type="character" w:styleId="Cache2"><w:basedOn w:val="Cache"/></w:style><w:style w:type="paragraph" w:styleId="ParaCache"><w:rPr><w:vanish/></w:rPr></w:style><w:style w:type="character" w:styleId="Gras"><w:rPr><w:b/></w:rPr></w:style></w:styles>';
+  const un = (x, styles = STYLES) => { const r = releve(doc(`${TAB}<w:p>${x}</w:p>`, styles), { selNotes: SN }); rien(r); return r; };
+  const MATH = '<m:oMath><m:r><m:t>Boursorama 1234</m:t></m:r></m:oMath>';
+  // GRAVE : équation dans un paragraphe (même après « Banques » ou le titre exact) : compté, spécial, jamais un titre
+  for (const x of [W('Banques') + MATH, MATH, W('Collecte compta 2026 - sites et sources') + MATH]) {
+    const r = un(x);
+    assert.equal(r.horsTableaux, 1, x);
+    assert.equal(r.aVerifier[0].special, true);
+    assert.equal(/** @type {any} */ (cw(r, liste, AUJ)).relu, false);
+  }
+  // ligne d'une seule cellule avec une équation ; case Identifiant avec une équation : refusée
+  const rl = releve(docx([T, [{ xml: `<w:p>${W('Banques')}${MATH}</w:p>`, span: 5 }], L(1, FICHE)]), { selNotes: SN });
+  assert.equal(rl.unesCellules, 1);
+  assert.equal(rl.aVerifier[0].special, true);
+  const li = L(1, FICHE); li[2] = { xml: `<w:p>${W(FICHE.identifiant)}<m:oMath><m:r><m:t> mdp Qonto99</m:t></m:r></m:oMath></w:p>` };
+  const ri = releve(docx([T, li]));
+  rien(ri);
+  assert.deepEqual(ri.erreurs, ['tableau 1, ligne 2 : contenu spécial (équation, CDATA, commentaire ou style inconnu) dans la colonne « Identifiant », ligne pas relevée']);
+  assert.ok(!JSON.stringify(ri).includes('Qonto99'));
+  // FAIBLE 4 : CDATA ou commentaire, même en partie : spécial
+  for (const x of [W('Banques') + '<w:r><w:t><![CDATA[Boursorama 1234]]></w:t></w:r>', W('Penser à relancer') + '<w:r><w:t>Bourso<!--x-->rama 1234</w:t></w:r>']) assert.equal(un(x).aVerifier[0].special, true, x);
+  // MOYEN 3 : styles masqués (rStyle, héritage basedOn, pStyle) et specVanish = masqué ; styles.xml illisible + rStyle = spécial
+  assert.equal(un(W('Penser à relancer') + W('Boursorama 1234', '<w:rStyle w:val="Cache"/>')).aVerifier[0].masque, true);
+  assert.equal(un(W('Penser à relancer') + W('Boursorama 1234', '<w:rStyle w:val="Cache2"/>')).aVerifier[0].masque, true);
+  assert.equal(un(W('Penser à relancer') + W('Boursorama 1234', '<w:specVanish/>')).aVerifier[0].masque, true);
+  assert.equal(un(`<w:pPr><w:pStyle w:val="ParaCache"/></w:pPr>${W('Boursorama 1234')}`).aVerifier[0].masque, true);
+  const gras = un(W('Penser à relancer') + W('Boursorama 1234', '<w:rStyle w:val="Gras"/>'));
+  assert.deepEqual([gras.aVerifier[0].masque, gras.aVerifier[0].special], [false, false]);
+  const sansStyles = un(W('Penser à relancer') + W('Boursorama 1234', '<w:rStyle w:val="Gras"/>'), null);
+  assert.equal(sansStyles.aVerifier[0].special, true);
+  // « Banques » + style masqué : pas un titre
+  assert.equal(un(W('Banques') + W('Boursorama 1234', '<w:rStyle w:val="Cache"/>')).horsTableaux, 1);
+  // aucun bouton, refus du serveur (validerNote), jamais ignoré même si l'empreinte est dans la liste
+  const r = un(W('Banques') + MATH);
+  assert.equal(validerNote({}, r, r.aVerifier[0].ou, r.lu, 'x').erreur, 'contenu spécial (équation, CDATA, commentaire ou style inconnu) : vérifie-le dans Word');
+  const c = /** @type {any} */ (cw(r, liste, AUJ, { notesValidees: [{ empreinte: r.aVerifier[0].empreinte, sel: SN }] }));
+  assert.equal(c.relu, false);
+  assert.match(page(c), /contenu spécial/);
+  assert.doesNotMatch(page(c), /data-note-word=/);
+  // MOYEN 2 : l'écran renvoie l'instant du relevé affiché ; relevé changé depuis : refus
+  const a = un(W('Penser à relancer'));
+  assert.equal(validerNote({}, a, a.aVerifier[0].ou, '2026-12-06T07:30:00.000Z', 'x').erreur, 'le Word a changé, recharge la page');
+  assert.equal(validerNote({}, a, a.aVerifier[0].ou, undefined, 'x').erreur, 'le Word a changé, recharge la page');
+  assert.ok(!('erreur' in validerNote({}, a, a.aVerifier[0].ou, a.lu, 'x')));
+  assert.match(page(/** @type {any} */ (cw(a, liste, AUJ))), new RegExp(`data-releve="${a.lu.replace(/\./g, '\\.')}"`));
+  // FAIBLE 5 : vrai titre du Word v13, deux-points ou tiret, (vN) entre parenthèses ou non ; une ligne, 80 signes au plus
+  for (const s of ['Collecte compta 2026 : sites et sources (v13, 06/12/2026)', 'Collecte compta 2026 : sites et sources', 'Collecte compta 2026 - sites et sources (v16)', 'Collecte compta 2026 – sites et sources v16']) assert.equal(un(W(s)).horsTableaux, 0, s);
+  for (const s of ['Collecte compta 2026 : sites et sources (v13, 06/12/2026) Boursorama 1234', 'Collecte compta 2026 : sites et sources v16 Boursorama']) assert.equal(un(W(s)).horsTableaux, 1, s);
 });
