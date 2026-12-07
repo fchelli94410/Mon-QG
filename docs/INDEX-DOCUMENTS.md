@@ -27,7 +27,9 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/INDEX-DOCUMENTS.md` | Ce fichier : rôle et état de chaque document | en vigueur |
 | `docs/CONFIGURATION.md` | Biens, sociétés et chiffres en `config/*.json`, jamais dans le code | en vigueur |
 | `docs/BONNES-PRATIQUES.md` | Étude des bonnes pratiques, conforme / écart avec preuves | en vigueur ; reprise à l'étape 4 |
-| `docs/CAHIER-DES-CHARGES.md` | Exigences de Mon QG en général (hors compta) | en vigueur, hors compta |
+| `docs/CADRAGE-AGENDA.md` | Note de cadrage de l'organisation (tâches, relances, agenda ; étape 1 sur 10) : objectif, périmètre, « terminé », planning, risques | à valider (07/12/2026) |
+| `docs/DECISIONS-AGENDA.md` | Registre des décisions de l'organisation (G01…) | en vigueur |
+| `docs/CAHIER-DES-CHARGES.md` | Exigences de Mon QG en général (hors compta) | en vigueur, hors compta ; archivé après validation de `CADRAGE-AGENDA.md` |
 | `docs/REFONTE-PHASE1.md` | Plan de migration vers le cœur Supabase (26/11) | historique de la refonte |
 | `docs/schema-coeur.sql` | Structure du cœur des données Supabase | en vigueur |
 | `docs/schema-memoire.sql` | Table de la mémoire | en vigueur |
