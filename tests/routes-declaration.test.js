@@ -155,5 +155,5 @@ test('écran : sous chaque feuille, formulaire des montants relus (FC3) ; perso 
   assert.match(js, /2042 C PRO 5G\$\{l\}/, 'perso : cases 5GA à 5GJ dans le formulaire, avec la clé « 2042 C PRO 5Gx »');
   assert.match(js, /rienRelu/, '« non relu » montré, jamais « aucun écart »');
   assert.match(lireF('public/feuille.js'), /window\.apresDepot\(el, j\.feuille, decl, String\(j\.an\)\)/);
-  for (const h of ['perso', 'lmnp', 'fci', 'chelsy']) assert.match(lireF(`public/${h}.html`), /<script src="\/apres-depot\.js\?v=\d+"><\/script>\s*<script src="\/feuille\.js/);
+  for (const h of ['perso', 'lmnp', 'societe']) assert.match(lireF(`public/${h}.html`), /<script src="\/apres-depot\.js\?v=\d+"><\/script>\s*<script src="\/feuille\.js/);
 });

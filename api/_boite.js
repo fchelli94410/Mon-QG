@@ -1,15 +1,26 @@
-// Adresse de rangement (26/11/2026, demande de Franck) : fchelli+ranger@altedis.com (ou +justif, +docs).
+// Adresse de rangement (26/11/2026, demande de Franck) : config/boites.json › rangement.adresse (ou +justif, +docs).
 // Franck s'envoie une photo, un scan ou un PDF (facture, ticket, lettre de la banque, avis d'impôt…), avec un mot dans le mail
 // (« LMNP Saint-Maurice », « Repas S. Mirault - Panda Services », « lettre BRED perso »). À chaque passage du tri :
 // chaque pièce jointe est lue (texte du PDF, sinon Gemini), renommée « AAAA-MM-JJ - Émetteur - Objet - montant - Entité »
 // et rangée dans le bon dossier OneDrive. Le mail est marqué « Rangé Mon QG » ; le Journal dit où est chaque fichier.
 // Jamais de doute rangé au hasard : sans entité reconnue, le fichier va dans « 00 - Claude/À classer » avec une question.
-import { LMNP as CONFIG_LMNP, COMMUN } from './_config.js'; import { nomRange } from './_nom_range.js'; // 06/12 (COL19)
+import { LMNP as CONFIG_LMNP, COMMUN, BOITES, SOCIETES_TENUES, NOM_COMPLET } from './_config.js'; import { nomRange } from './_nom_range.js'; // 06/12 (COL19)
 
 const G = 'https://graph.microsoft.com/v1.0';
-export const ADRESSE = 'fchelli+ranger@altedis.com';
-export const ADRESSE_RE = /fchelli\+(ranger|justif|docs?)@altedis\.com/i;
+// 07/12 (T13) : adresse et arborescence lues dans config/boites.json › rangement (jamais écrites ici)
+const R = BOITES.rangement || {};
+export const ADRESSE = R.adresse || '';
+export const ADRESSE_RE = R.adresseMotif ? new RegExp(R.adresseMotif, 'i') : /(?!)/;
+const ENTITES = (R.entites || []).map((e) => ({ ...e, re: new RegExp(e.motif, 'i') }));
+const PERSO_R = R.perso ? { ...R.perso, re: new RegExp(R.perso.motif, 'i') } : null;
+const gabarit = (t, v) => String(t || '').replace(/<(an|aa|mm|bien|dossier)>/g, (m, k) => (v[k] == null ? '' : String(v[k])));
+const dossierDe = (e, nat, v) => `${e.racine}/${gabarit((e.natures || {})[nat] || e.autre, v)}`;
+/** Dossier racine des frais d'une entité (« FCI ») et dossier des frais d'un jour (AAAA-MM-JJ), lus dans config/boites.json. */
+export const racineFrais = (entite) => { const e = ENTITES.find((x) => x.entite === entite); return e && e.frais ? `${e.racine}/${e.frais}` : null; };
+export const dossierFraisDu = (entite, jour) => { const e = ENTITES.find((x) => x.entite === entite); return e ? dossierDe(e, 'frais', { an: jour.slice(0, 4), aa: jour.slice(2, 4), mm: jour.slice(5, 7) }) : null; };
 export const CATEGORIE = 'Rangé Mon QG';
+// 07/12 (T13) : mots d'entité ôtés d'un commentaire : sociétés de config/gestion.json (nom puis id, plus long d'abord), lmnp, perso, pour
+const MOTS_ENTITES = new RegExp(`\\b(${['lmnp', 'perso', 'pour', ...new Set(SOCIETES_TENUES.flatMap((x) => [x.nom.toLowerCase(), x.id]))].sort((a, b) => b.length - a.length).map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b`, 'gi');
 
 const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const p2 = (n) => String(n).padStart(2, '0');
@@ -34,37 +45,26 @@ export function destination(commentaire, texteDoc, jour) {
   const tout = `${commentaire} ${texteDoc}`;
   const c = sansAcc(commentaire);
   const nat = nature(`${commentaire} ${String(texteDoc).slice(0, 600)}`);
-  const dans = (re) => re.test(c) || (!/\b(fci|chelsy|perso|lmnp)\b/i.test(c) && re.test(sansAcc(texteDoc).slice(0, 1500)));
+  const nommee = ENTITES.some((e) => e.re.test(c)) || (PERSO_R && PERSO_R.re.test(c)) || /\blmnp\b/i.test(c); // une entité est déjà nommée dans le commentaire
+  const dans = (re) => re.test(c) || (!nommee && re.test(sansAcc(texteDoc).slice(0, 1500)));
   const bien = BIENS.find(([, re]) => re.test(c)) || null;
-  // 1. FCI / Chelsy (mot du commentaire)
-  if (/\bfci\b/i.test(c)) {
-    const F = '02 - Activités Professionnelles/21.FCI';
-    const d = { frais: `${F}/214 - Factures fournisseurs et frais/FRAIS ${an}/${mm}${aa}`, banque: `${F}/215 - Banque`, impots: `${F}/217 - Bilans et impôts`, assurance: `${F}/216 - Rémunération et social` }[nat] || `${F}/218 - Correspondances`;
-    return { entite: 'FCI', dossier: d, nature: nat };
-  }
-  if (/chelsy/i.test(c)) {
-    const C = '02 - Activités Professionnelles/22.Chelsy Invest';
-    const d = { frais: `${C}/224 - Factures et frais`, banque: `${C}/222 - Banque`, impots: `${C}/223 - Bilans et impôts` }[nat] || `${C}/225 - Correspondances`;
-    return { entite: 'Chelsy Invest', dossier: d, nature: nat };
-  }
+  // 1. sociétés de l'utilisateur (mot du commentaire)
+  const soc = ENTITES.find((e) => e.re.test(c));
+  if (soc) return { entite: soc.entite, dossier: dossierDe(soc, nat, { an, aa, mm }), nature: nat };
   // 2. sociétés suivies en contrôle
   const sc = SOCIETES_CONTROLE.find(([, re]) => re.test(c));
-  if (sc) return { entite: sc[0], dossier: `01 - Immobilier/13.SCI & SAS/${sc[2]}/Administratif`, nature: nat };
+  if (sc) return { entite: sc[0], dossier: gabarit(R.sciControle, { dossier: sc[2] }), nature: nat };
   // 3. LMNP : un bien nommé, ou « lmnp » seul (dossier Commun)
   if (bien || /\blmnp\b|location|locataire|airbnb|booking/i.test(c)) {
     const b = bien ? bien[0] : (BIENS.find(([, re]) => re.test(sansAcc(texteDoc).slice(0, 1500))) || [null])[0];
-    return { entite: b || 'LMNP', dossier: `01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP${aa}/${b || 'Commun'}`, nature: nat };
+    return { entite: b || 'LMNP', dossier: gabarit(R.lmnp, { aa, bien: b || 'Commun' }), nature: nat };
   }
   // 4. perso
-  if (/\bperso\b|personnel|moi\b|maison/i.test(c)) {
-    const P = '03 - Finances personnelles';
-    const d = { impots: `${P}/31 - Impôts/Revenus ${an}`, banque: `${P}/32 - Banque et crédits`, assurance: `${P}/33 - Assurances`, frais: `${P}/34 - Factures et abonnements` }[nat] || `${P}/35 - Administratif`;
-    return { entite: 'Perso', dossier: d, nature: nat };
-  }
+  if (PERSO_R && PERSO_R.re.test(c)) return { entite: PERSO_R.entite, dossier: dossierDe(PERSO_R, nat, { an, aa, mm }), nature: nat };
   // 5. rien dans le commentaire : un bien ou une société reconnu dans le document lui-même
   const scDoc = SOCIETES_CONTROLE.find(([, re]) => dans(re));
-  if (/\bfci\b/i.test(sansAcc(texteDoc).slice(0, 1500))) return destination('fci ' + commentaire, texteDoc, jour);
-  if (/chelsy/i.test(sansAcc(texteDoc).slice(0, 1500))) return destination('chelsy ' + commentaire, texteDoc, jour);
+  const socDoc = ENTITES.find((e) => e.re.test(sansAcc(texteDoc).slice(0, 1500)));
+  if (socDoc) return { entite: socDoc.entite, dossier: dossierDe(socDoc, nat, { an, aa, mm }), nature: nat };
   if (scDoc) return destination(scDoc[0] + ' ' + commentaire, texteDoc, jour);
   void tout;
   return { entite: null, dossier: COMMUN.dossierArrivee, nature: nat }; // dossier d'arrivée unique (config/commun.json, COL19)
@@ -85,7 +85,7 @@ export const nomDoc = ({ jour, emetteur, objet, montant, entite, ext }) => nomRa
 
 // Objet = le commentaire de Franck sans les mots qui ne servent qu'à dire l'entité
 export function objetDe(commentaire, lu) {
-  const o = String(commentaire || '').replace(/\b(lmnp|fci|chelsy( invest)?|perso|pour)\b/gi, ' ').replace(/[,;:]+/g, ' ').replace(/\s+/g, ' ').trim()
+  const o = String(commentaire || '').replace(MOTS_ENTITES, ' ').replace(/[,;:]+/g, ' ').replace(/\s+/g, ' ').trim()
     .replace(/^(-\s*)+|(\s*-)+$/g, '').trim();
   const sansBien = BIENS.reduce((s, [, re]) => s.replace(re, ''), o).replace(/\s+/g, ' ').trim().replace(/^(-\s*)+|(\s*-)+$/g, '').trim();
   const r = sansBien || (lu && (lu.type || lu.resume) ? String(lu.type || lu.resume).slice(0, 60) : 'document');
@@ -94,9 +94,11 @@ export function objetDe(commentaire, lu) {
 
 // Le mot de Franck : l'objet du mail (sans « TR : », « Fwd : ») et le début du texte, sans signature ni mail transféré
 // (essai du 26/11 : « Sincères Salutations. Franck CHELLI De … Envoyé … » était entré dans le nom du fichier)
+// 07/12 (T13) : la signature de l'utilisateur (config/profil.json › nomComplet) coupe aussi le texte
+const FIN_TEXTE = new RegExp(['sinc[èe]res salutations', 'cordialement', '(?:^|\\s)--(?:\\s|$)', 'envoy[ée] (de|avec)', 'de\\s*:', 'from\\s*:', NOM_COMPLET && String(NOM_COMPLET).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, ' ')].filter(Boolean).join('|'), 'i');
 export function commentaireDe(sujet, texte) {
   const s = String(sujet || '').replace(/^\s*((tr|fwd?|re|transf[ée]r[ée])\s*:\s*)+/i, '').replace(/^\[scan\][\d\s:-]*/i, '').trim();
-  const t = String(texte || '').split(/sinc[èe]res salutations|cordialement|(?:^|\s)--(?:\s|$)|envoy[ée] (de|avec)|de\s*:|from\s*:|franck chelli/i)[0].replace(/\s+/g, ' ').trim();
+  const t = String(texte || '').split(FIN_TEXTE)[0].replace(/\s+/g, ' ').trim();
   return `${s} ${t}`.replace(/\s+/g, ' ').trim().slice(0, 200);
 }
 
@@ -137,7 +139,7 @@ export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
       if ((deja.value || []).some((f) => f.size === buf.length)) continue;
       const envoye = await envoyerOneDrive(at, d.dossier, nom, buf);
       ranges.push({ nom: envoye.nom, dossier: d.dossier, lien: envoye.webUrl, entite: d.entite });
-      if (!d.entite) questions.push(`${envoye.nom} : c'est pour quoi (FCI, Chelsy, un bien LMNP, perso) ?`);
+      if (!d.entite) questions.push(`${envoye.nom} : c'est pour quoi (${SOCIETES_TENUES.map((x) => x.court).join(', ')}, un bien LMNP, perso) ?`);
     }
     // rangé (ou sans pièce jointe) : catégorie + lu, le mail reste retrouvable ; pas fini (trop de pièces jointes) : suite au prochain passage
     if (faits < pjs.length) break;

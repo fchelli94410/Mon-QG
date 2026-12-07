@@ -37,23 +37,27 @@ function instantane() {
     BIENS: ser(L.BIENS), INTROUVABLES: L.INTROUVABLES, PROVISIONS_INITIALES: L.PROVISIONS_INITIALES,
     bienDe: ['loyer Poulet', 'Cleerz', 'appel citya', 'leclerc', 'anaïs', 'rien'].map(L.bienDe),
     BASE: ser(C.BASE), etatFci: sansMaj(F.etatFci()), etatChelsy: sansMaj(H.etatChelsy()), etatPerso: sansMaj(P.etatPerso()),
-    perso: [0, 10000, 30000, 80000].map((g) => P.estimer2026(g)), bareme: ser(P.BAREME),
-    IS: [0, 10000, 42500, 100000].map((r) => H.impotSocietes(r)), fci26: F.estimer2026(undefined, { missions: 5000 })
+    perso: [0, 10000, 30000, 80000].map((g) => P.estimerAnnee(g)), bareme: ser(P.BAREME),
+    IS: [0, 10000, 42500, 100000].map((r) => H.impotSocietes(r)), fci26: F.estimerAnnee(undefined, { missions: 5000 })
   };
   for (const b of out.BIENS) for (const k of NOUVEAUX_CHAMPS_BIEN) delete b[k];
+  for (const s of Object.values(out.SOCIETES)) delete s.questionBoite; // 07/12 (point 2) : réglage ajouté, testé dans tests/boite-chaine.test.js
   delete out.etatPerso.regles; delete out.etatPerso.loiFinances; delete out.etatPerso.calendrier; delete out.etatPerso.avantDepot; // 05/12 (faille A10) : testé dans tests/veille.test.js
-  delete out.etatPerso.d2044; delete out.etatPerso.a2025.d2044; // 05/12 (faille A06) : 2044 ajoutée, testée dans tests/foncier.test.js
-  delete out.etatPerso.dri3916; delete out.etatPerso.a2025.dri; delete out.etatPerso.a2025.d3916; // 05/12 (faille A07) : testés dans tests/dri3916.test.js
-  delete out.etatPerso.comparaisons; delete out.etatPerso.a2025.cases2042; // 05/12 (faille A08) : testé dans tests/comparer-cases.test.js
-  delete out.etatPerso.a2025.rejoue; delete out.etatPerso.a2025.rejoueAvecPinel; // 05/12 (exigence P1) : testés dans tests/perso.mjs
-  delete out.etatPerso.aVerifier; delete out.etatPerso.a2025.aVerifier; // 06/12 (P7) : points « à vérifier », testés dans tests/avant-depot.test.js
-  delete out.etatChelsy.a2025.sci2025; // 05/12 (exigence C3) : comptes des SCI, testés dans tests/participations.test.js
+  delete out.etatPerso.d2044; delete out.etatPerso.anClos.d2044; // 05/12 (faille A06) : 2044 ajoutée, testée dans tests/foncier.test.js
+  delete out.etatPerso.dri3916; delete out.etatPerso.anClos.dri; delete out.etatPerso.anClos.d3916; // 05/12 (faille A07) : testés dans tests/dri3916.test.js
+  delete out.etatPerso.comparaisons; delete out.etatPerso.anClos.cases2042; // 05/12 (faille A08) : testé dans tests/comparer-cases.test.js
+  delete out.etatPerso.anClos.rejoue; delete out.etatPerso.anClos.rejoueAvecPinel; // 05/12 (exigence P1) : testés dans tests/perso.mjs
+  delete out.etatPerso.aVerifier; delete out.etatPerso.anClos.aVerifier; // 06/12 (P7) : points « à vérifier », testés dans tests/avant-depot.test.js
+  delete out.etatPerso.anEstime.conseil; delete out.etatPerso.anEstime.conseilRelance; // 07/12 (T13) : conseil de l'année lu dans config/perso.json, testé ci-dessous
+  delete out.etatFci.anClos.argent; delete out.etatChelsy.anClos.argent; delete out.etatChelsy.anClos.sciNoms; // 07/12 (T13) : lignes « Argent et dettes » (libellés de config/<id>.json), testées dans tests/valeurs-en-dur.test.js
+  delete out.etatChelsy.anClos.sci; // 05/12 (exigence C3) : comptes des SCI, testés dans tests/participations.test.js
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) delete d.banque; // 05/12 (COL12) : testé dans tests/banque-juge-entrees.test.js
   // 06/12 (COL13, 2e relecture) : marge propre et limite en janvier N + 1 (avant : 12 de l'année N), testées dans tests/agenda-collecte.test.js
   // 3e relecture : seules les marges voulues sont retirées (Crédit Agricole Pro 11 jours, Société Générale 17) ; toute autre fait échouer
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) margeVoulue(d);
   for (const b of out.BIENS) for (const d of b.docs || []) { margeVoulue(d); if (d.limiteAnSuivant) { delete d.limiteAnSuivant; d.limite = 12; } }
   for (const g of (out.SOCIETES.participations || {}).groupes || []) for (const d of g.docs || []) delete d.memeQue; // 06/12 : memeQue côté contrôle, testé dans tests/papiers-demandes.test.js
+  for (const so of Object.values(out.SOCIETES)) { delete so.court; delete so.payeAbonnements; delete so.remunereGerant; delete so.ecran; delete so.carte; } // 07/12 (T13) : champs des sociétés dans les réglages, testés dans tests/valeurs-en-dur.test.js
   delete out.bareme.source;
   delete out.bareme.verifieLe; delete out.bareme.annees; delete out.bareme.controle; // 05/12 (faille A10 ; controle = source relue)
   return out;
@@ -125,4 +129,10 @@ test('aucun nom de bien ni montant de Franck écrit en dur dans le code des comp
     for (const n of noms) assert.ok(!code.includes(`'${n}'`) && !code.includes(`"${n}"`), `${f} : nom de bien « ${n} » écrit en dur (le mettre dans config/)`);
     for (const m of montants) assert.ok(!new RegExp(`(?<![\\d.])${m.replace(/[ ,]/g, (c) => '\\' + c)}(?![\\d])`).test(code), `${f} : montant ${m} écrit en dur (le mettre dans config/)`);
   }
+});
+
+test("T13 : le conseil de l'année estimée vient des réglages (config/perso.json), pas du code", () => {
+  const cfg = JSON.parse(fs.readFileSync(new URL('../config/perso.json', import.meta.url), 'utf8'));
+  const an = Object.keys(cfg).filter((k) => /^annee\d{4}$/.test(k)).sort().pop();
+  assert.equal(P.etatPerso().anEstime.conseil, cfg[an].conseil || null);
 });

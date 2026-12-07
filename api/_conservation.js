@@ -8,6 +8,7 @@
 // empreinte et des décisions. Fonctions pures : elles ne lisent ni Vercel, ni Supabase, ni Notion ; le script
 // scripts/export-compta.mjs les fait tourner sur la sauvegarde de nuit et les FEC, sans aucun de ces services.
 import { createHash } from 'node:crypto';
+import { PRENOM } from './_config.js';
 
 export const ECHANTILLON = 50; // empreintes recalculées par nuit (spécifications techniques § 8)
 export const PREFIXE = 'empreintes:';
@@ -245,7 +246,7 @@ export function exportComplet({ fec = [], fiches = [], registre = {}, decisions 
     'Fichiers CSV en UTF-8, séparés par « ; », à ouvrir avec n’importe quel tableur (Excel, LibreOffice) : aucun service en ligne n’est nécessaire.',
     '- ecritures-<société>-<année>.csv : toutes les lignes d’écriture (colonnes du FEC).',
     '- pieces.csv : chaque pièce (papier) avec sa fiche et son empreinte SHA-256 (sha256sum ou Get-FileHash -Algorithm SHA256 redonnent la même).',
-    '- decisions.csv : les décisions de classement prises par Franck.',
+    `- decisions.csv : les décisions de classement prises par ${PRENOM}.`,
     'À garder 10 ans (art. L123-22 du Code de commerce ; 6 ans au sens fiscal, art. L102 B du LPF).', ''].join('\r\n');
   const relu = relireExport(fichiers, attendu);
   return { fichiers, attendu, relu };

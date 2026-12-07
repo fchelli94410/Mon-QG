@@ -7,10 +7,10 @@
 //                     (connu après la liasse de mai) ; dus seulement au-delà de 3 000 € ; IS N-1 inconnu = ligne « à confirmer »
 //                     datée du 15/06, visible ; IS N-2 inconnu = alerte.
 // Les règles fixes (liasse, solde d'IS) restent dans api/_calendrier.js ; les dates fixes sont dans config/calendrier.json.
-import { FCI, CHELSY } from './_config.js';
+import { SOCIETES_TENUES, chiffresSociete } from './_config.js';
 
 /** Sociétés par nom de déclarant (champ « qui » / « societe » de config/calendrier.json). */
-export const SOCIETES = { FCI, Chelsy: CHELSY };
+export const SOCIETES = Object.fromEntries(SOCIETES_TENUES.map((x) => [x.court, chiffresSociete(x.id)]).filter(([, c]) => c)); // 07/12 (T13) : sociétés des réglages, par nom court
 /** CGI art. 1668 ; BOI-IS-DECLA-20-10 § 380 : acomptes dus seulement si l'IS de référence dépasse ce montant. */
 export const SEUIL_ACOMPTES_IS = 3000;
 /** Règles calculées ici (les autres le sont par api/_calendrier.js). */

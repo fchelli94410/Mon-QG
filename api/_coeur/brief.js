@@ -2,6 +2,7 @@
 // d'abréviations, avec une date Binance et une heure Uncode fausses). Les faits viennent du cœur et de l'agenda,
 // heures de Paris : rien n'est réécrit par une IA. Phrases simples, une idée par ligne, 8 lignes au plus, sans émoji.
 import { ajouterJours, ecartJours } from './dates.js';
+import { PRENOM } from '../_config.js';
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -28,7 +29,7 @@ export function semaineAVenir(d, auj, { sansRdvDemain = false } = {}) {
 export function fabriquerBrief(d, auj) {
   const L = [];
   const [a, m, j] = auj.split('-').map(Number);
-  L.push(`Bonjour Franck, nous sommes ${jourDe(auj)} ${j} ${MOIS[m - 1]}.`);
+  L.push(`Bonjour ${PRENOM}, nous sommes ${jourDe(auj)} ${j} ${MOIS[m - 1]}.`);
   const evs = (d.evenements || []).filter((e) => e.debut && !/^⏰|^(Fait|Retiré|Annulé|ANNULÉ)\b/.test(e.titre || ''));
   const duJour = evs.filter((e) => e.debut.slice(0, 10) === auj && !e.journee).sort((x, y) => x.debut.localeCompare(y.debut));
   L.push(duJour.length ? `Rendez-vous aujourd’hui : ${liste(duJour.slice(0, 4).map((e) => `${h(e.debut)} ${court(e.titre, 45)}`))}.` : 'Aucun rendez-vous aujourd’hui.');

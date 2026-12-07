@@ -6,6 +6,7 @@
 //    H4 (signer, saisir, envoyer, payer) ou « défaut » (demande qu'il n'aurait pas dû avoir), avec sa cause.
 //  - SUI4 : les 3 feux en haut de « Mes comptes » : Ligne d'arrivée, 30 nuits, Franck seulement H1-H4.
 import { listeEtat, valeurEtat } from './_etat.js';
+import { IDS_SOCIETES, PRENOM } from './_config.js';
 
 export const NUITS_VISEES = 30;
 export const HISTORIQUE_NUITS = 60;
@@ -77,7 +78,7 @@ export function feux({ arrivee, vieuxManques = 0, compteur = null, demandes = []
   return [
     { id: 'arrivee', titre: 'Ligne d’arrivée', vert: a100, texte: !toutes ? 'lecture en cours' : a100 ? 'les 4 déclarations à 100 %' : [lues.filter((a) => (a.pct ?? 0) < 100).map((a) => `${a.nom} ${a.pct} %`).join(', '), vieuxManques ? `${vieuxManques} papier${vieuxManques > 1 ? 's' : ''} en manque depuis plus de 30 j` : ''].filter(Boolean).join(' ; ') },
     { id: 'nuits', titre: `${NUITS_VISEES} nuits sans alerte`, vert: n >= NUITS_VISEES, texte: compteur ? `${n} / ${NUITS_VISEES}${compteur.derniere ? ` · dernière alerte le ${compteur.derniere.split('-').reverse().join('/')} : ${compteur.derniereCause}` : ''}` : 'compteur pas encore lancé' },
-    { id: 'demandes', titre: 'Franck seulement H1-H4', vert: !defauts.length, texte: defauts.length ? `${defauts.length} demande${defauts.length > 1 ? 's' : ''} « défaut » en 30 j (${[...new Set(defauts.map((d) => d.cause))].join(', ')})` : '0 demande « défaut » en 30 j' }
+    { id: 'demandes', titre: `${PRENOM} seulement H1-H4`, vert: !defauts.length, texte: defauts.length ? `${defauts.length} demande${defauts.length > 1 ? 's' : ''} « défaut » en 30 j (${[...new Set(defauts.map((d) => d.cause))].join(', ')})` : '0 demande « défaut » en 30 j' }
   ];
 }
 
@@ -169,6 +170,6 @@ export async function feuxEcran({ arrivee, vieuxManques = 0, an = null, lire, ec
   const [compteur, demandes] = await Promise.all([lit('compteur-nuits').then(valeurEtat).catch(() => null), listeEtat('demandes-defaut', lit)]);
   if (arrivee.length && arrivee.every((a) => a.pct !== null)) await ecrit('arrivee', { lignes: arrivee, vieuxManques, quand: new Date(maintenant).toISOString() }).catch(() => {});
   // T9 : signatures de l'année en cours (la Ligne d'arrivée n'est à 100 % que si la feuille est signée)
-  const signatures = an ? Object.fromEntries(await Promise.all(['lmnp', 'perso', 'fci', 'chelsy'].map(async (d) => [d, await lit(`signature:${d}:${an}`).then(valeurEtat).catch(() => null)]))) : {};
+  const signatures = an ? Object.fromEntries(await Promise.all(['lmnp', 'perso', ...IDS_SOCIETES].map(async (d) => [d, await lit(`signature:${d}:${an}`).then(valeurEtat).catch(() => null)]))) : {};
   return { feux: feux({ arrivee, vieuxManques, compteur, demandes: demandes.liste, maintenant }), nuits: (compteur && compteur.nuits) || [], signatures };
 }

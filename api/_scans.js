@@ -5,8 +5,9 @@
 // le recopie dans la ligne du fichier (qg_memoire, id « fichier:… »). Résultat : un mot écrit DANS un scan
 // (n° de contrat, nom, montant) est trouvé par memoire / chercher_document depuis le fixe, l'iPhone ou Claude.
 // Rien n'est jamais supprimé : un lot lu est seulement renommé « fait - … ».
+import { dossierProfil } from './_config.js';
 
-export const DOSSIER_LOTS = '00 - Claude/Index documents/vers-qg';
+export const DOSSIER_LOTS = `${dossierProfil('claude')}/Index documents/vers-qg`; // 07/12 (T13) : config/profil.json
 export const PREFIXE_FAIT = 'fait - ';
 export const TEXTE_MAX = 20000; // assez pour un contrat de 10 pages ; la recherche ne lit que les 4 000 premiers caractères pour l'extrait
 const G = 'https://graph.microsoft.com/v1.0';

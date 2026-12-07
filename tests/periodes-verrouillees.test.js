@@ -309,7 +309,7 @@ test('boîte : pas de question pour une société dont l’année est signée ; 
   const etatFci = { societe: 'fci', nom: 'FCI', groupes: [{ id: 'banque', nom: 'Banque', docs: [], aClasser: [{ id: 'V1', nom: 'scan.pdf', dossier: 'FCI', modifie: '2026-01-01T10:00:00Z' }] }] };
   const etatCh = { ...etatFci, societe: 'chelsy', nom: 'Chelsy' };
   const posees = [], alertes = [];
-  const r = await poserQuestionsBoite([etatFci, etatCh], 2025, { poser: async (q) => { posees.push(q); return { nouvelle: true }; }, fiches: async () => ({ fiches: new Map(), erreur: null }), maintenant: now,
+  const r = await poserQuestionsBoite([etatFci, etatCh], 2025, { poser: async (q) => { posees.push(q); return { nouvelle: true }; }, fiches: async () => ({ fiches: new Map([['V1', { id: 'V1', erreur: 'illisible : texte vide' }]]), erreur: null }), maintenant: now,
     signee: async (s) => s === 'fci', alerter: async (a) => { alertes.push(a); } });
   assert.deepEqual(posees.map((q) => q.action.societe), ['chelsy']);
   assert.deepEqual(r.anneeValidee, ['fci']);

@@ -6,8 +6,9 @@
 import { signer, etatSignature } from './_feuille.js';
 import { porteEcriture } from './_porte.js';
 import { valeurEtat } from './_etat.js';
+import { IDS_SOCIETES, PRENOM } from './_config.js';
 
-export const DECLARATIONS = ['lmnp', 'fci', 'chelsy', 'perso'];
+export const DECLARATIONS = ['lmnp', ...IDS_SOCIETES, 'perso']; // 07/12 (T13) : config/gestion.json
 
 /** Feuille perso : cases 2042 préparées (config/perso.json › anneeAAAA.cases2042), contrôles rouges de « Avant dépôt ».
  * 06/12 (COL5 perso) : ligne « banque » (api/_banque_perso.js) ; banque non fournie = « non vérifiée », bloquante ;
@@ -35,7 +36,7 @@ export async function feuilleDe(decl, an, jeton) {
     return ch.feuille ? { ...ch.feuille, e39: ch.e39 } : ch.feuille;
   }
   if (decl === 'perso') return feuillePerso(an, await (await import('./_banque_perso.js')).banquePersoFeuille(an, jeton));
-  return (await (await import('./_liasse_is.js')).declarationSociete(/** @type {'fci'|'chelsy'} */ (decl), String(an), jeton)).feuille;
+  return (await (await import('./_liasse_is.js')).declarationSociete(decl, String(an), jeton)).feuille;
 }
 
 /** Ajoute à la feuille l'état de sa signature (signée / à resigner / non signée). */
@@ -49,7 +50,7 @@ export async function avecSignature(feuille, decl, an, lire) {
 /**
  * @param {{ decl: string, an: number, qui?: string, jeton: () => Promise<string|null>, lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, journal?: (l: any) => Promise<any>, feuille?: any, maintenant?: string }} o
  */
-export async function signerDeclaration({ decl, an, qui = 'Franck', jeton, lire, ecrire, journal, feuille, maintenant = new Date().toISOString() }) {
+export async function signerDeclaration({ decl, an, qui = `${PRENOM}`, jeton, lire, ecrire, journal, feuille, maintenant = new Date().toISOString() }) {
   if (!DECLARATIONS.includes(decl)) throw Object.assign(new Error(`déclaration inconnue : ${decl}`), { status: 400 });
   await porteEcriture(lire ? { lire: () => lire('sauvegarde') } : {});
   const f = feuille || (await feuilleDe(decl, an, jeton));
@@ -72,7 +73,7 @@ export async function signerDeclaration({ decl, an, qui = 'Franck', jeton, lire,
   if (reg39) await ecrit(`registre39c:${an}`, reg39);
   // S2 : feuille d'une société signée pour un exercice passé = clôture (instantané signé, sans écraser)
   let cloture = null;
-  if (['fci', 'chelsy'].includes(decl) && an < new Date().getFullYear()) {
+  if (IDS_SOCIETES.includes(decl) && an < new Date().getFullYear()) {
     const c = await import('./_cloture.js');
     const deposer = ecrire ? undefined : async (chemin, texte) => { const at = await (await import('./_tri.js')).jetonServeur('Files.ReadWrite offline_access'); if (!at) throw new Error('OneDrive indisponible'); return c.deposerSansEcraser(at, chemin, texte); };
     cloture = await c.cloturer({ op: decl, an, lire, ecrire, deposer }).catch((e) => ({ ok: false, message: e.message }));

@@ -82,8 +82,8 @@ function ligneOutil(c, i) {
 }
 
 /** Le compte du débit peut-il payer ce bien ? 'lmnp' (compte du bien), 'mixte' (si tiers), null (jamais). */
-function compteDuBien(compte, bien) {
-  const bc = (POINTAGE.biensCompte || []).find(([re]) => re.test(String(compte || '')));
+function compteDuBien(compte, bien, regles = POINTAGE.biensCompte) {
+  const bc = (regles || []).find(([re]) => re.test(String(compte || '')));
   if (bc) return !bien || bc[1].test(bien) ? 'lmnp' : null;
   return POINTAGE.comptesMixtes && POINTAGE.comptesMixtes.test(String(compte || '')) ? 'mixte' : null;
 }
@@ -94,10 +94,12 @@ function compteDuBien(compte, bien) {
  * fichiers : liste du dossier LMNP lue cette nuit ({ nom, dossier } en chemins complets) ; racine : chemin du dossier LMNP (les
  * pièces citées par le pointage lui sont relatives). Quand le dossier exact d'une pièce a été lu, cette liste décide seule.
  * dossiersLus : dossiers lus cette nuit, même vides (chemins complets).
- * @param {{ outil?: any[], banque?: any[], pieces?: any[], fichiers?: any[] | null, dossiersLus?: string[] | null, racine?: string }} s
+ * @param {{ outil?: any[], banque?: any[], pieces?: any[], fichiers?: any[] | null, dossiersLus?: string[] | null, racine?: string, biensCompte?: string[][] | null }} s
  * @returns {{ lignes: number, verifiees: number, nonVerifiables: { ou: string, libelle: string, raison: string }[], ecarts: { gravite: string, ou: string, libelle: string, raison: string }[] }}
  */
-export function comparer({ outil = [], banque = [], pieces = [], fichiers = null, dossiersLus = null, racine = '' } = {}) {
+export function comparer({ outil = [], banque = [], pieces = [], fichiers = null, dossiersLus = null, racine = '', biensCompte = null } = {}) {
+  // 07/12 (T13) : le témoin apporte ses propres règles compte → bien (fictives) ; sinon celles des réglages (config/pointage.json)
+  const regles = Array.isArray(biensCompte) ? biensCompte.map(([c, b]) => [new RegExp(c, 'i'), new RegExp(b, 'i')]) : POINTAGE.biensCompte;
   const debits = (banque || []).filter((l) => l && l.sens !== 'credit' && /^\d{4}-\d\d-\d\d$/.test(String(l.date || '')))
     .map((l, k) => ({ ...l, k, c: Math.round(Math.abs(Number(l.montant)) * 100) }));
   const fs = (pieces || []).map(fiche), liste = Array.isArray(fichiers) ? fichiers.map(fiche) : null;
@@ -168,7 +170,7 @@ export function comparer({ outil = [], banque = [], pieces = [], fichiers = null
   };
   const sansFacture = (d) => (d.statut !== 'sans facture' || PAS_LMNP.test(String(d.raison || '')) ? null : RELEVE_SUFFIT.test(String(d.raison || '')) ? 'relevé' : 'règle');
   const tiers = (l, d) => tiersConcorde(l.fournisseur, d.libelle || '') || lien(l, d) !== 'autre';
-  const eligible = (l, d) => { const k = compteDuBien(d.compte, l.bien); return k === 'lmnp' || (k === 'mixte' && tiers(l, d)); };
+  const eligible = (l, d) => { const k = compteDuBien(d.compte, l.bien, regles); return k === 'lmnp' || (k === 'mixte' && tiers(l, d)); };
   // un débit est libre pour la ligne s'il n'est pas déjà couvert par la pièce ou la décision d'une AUTRE dépense
   const libre = (l, d) => d.statut === 'à justifier' || (d.statut === 'justifié' && lien(l, d) !== 'autre') || Boolean(sansFacture(d))
     || (d.statut === 'décidé' && bienDecision(d) !== null && (bienDecision(d) === '' || plat(bienDecision(d)) === plat(l.bien)));
@@ -233,21 +235,21 @@ export function comparer({ outil = [], banque = [], pieces = [], fichiers = null
       else ec('moyenne', `payé le ${quand} mais aucune pièce ni décision LMNP de ce bien ne le couvre`);
       continue;
     }
-    const duBien = debits.filter((d) => compteDuBien(d.compte, l.bien) === 'lmnp').map((d) => d.date).sort();
+    const duBien = debits.filter((d) => compteDuBien(d.compte, l.bien, regles) === 'lmnp').map((d) => d.date).sort();
     if (!duBien.length) { nv('aucun relevé pointé pour le compte de ce bien'); continue; }
     const f = FENETRES[typeDe(l, null)];
     if (jourDe(duBien[0]) > jourDe(l.du) - f.avant || jourDe(duBien[duBien.length - 1]) < jourDe(l.au) + f.apres) { nv('banque pas encore pointée sur toute la fenêtre de paiement'); continue; }
     const memeTiers = debits.filter((d) => !debitsPris.pris(`d${d.k}`) && fenetre(l, d) && decideProche(l, d) && eligible(l, d) && tiersConcorde(l.fournisseur, d.libelle || '') && libre(l, d) && Math.abs(d.c - l.montant) <= Math.max(100, l.montant * 0.02))
       .sort((a, b) => Math.abs(a.c - l.montant) - Math.abs(b.c - l.montant))[0];
     if (memeTiers) { ec('grave', `montant différent de la banque : ${eur(l.montant)} € dans l’outil, ${eur(memeTiers.c)} € au relevé du ${memeTiers.date} (même tiers)`); continue; }
-    if (debits.some((d) => !debitsPris.pris(`d${d.k}`) && d.c === l.montant && fenetre(l, d) && compteDuBien(d.compte, l.bien) === 'lmnp' && libre(l, d))) { nv('débit du même montant, tiers non reconnu dans le libellé'); continue; }
+    if (debits.some((d) => !debitsPris.pris(`d${d.k}`) && d.c === l.montant && fenetre(l, d) && compteDuBien(d.compte, l.bien, regles) === 'lmnp' && libre(l, d))) { nv('débit du même montant, tiers non reconnu dans le libellé'); continue; }
     // une pièce commune ou une somme de pièces du même tiers, plus grosse que la ligne, couvre peut-être ce débit : au plus non vérifiable
-    if (debits.some((d) => !debitsPris.pris(`d${d.k}`) && d.statut === 'justifié' && lien(l, d) === 'incertaine' && compteDuBien(d.compte, l.bien) === 'lmnp')) { nv('pièce commune à plusieurs lignes ou à plusieurs débits : rapprochement à confirmer'); continue; }
+    if (debits.some((d) => !debitsPris.pris(`d${d.k}`) && d.statut === 'justifié' && lien(l, d) === 'incertaine' && compteDuBien(d.compte, l.bien, regles) === 'lmnp')) { nv('pièce commune à plusieurs lignes ou à plusieurs débits : rapprochement à confirmer'); continue; }
     if (!aUnTiers(l.fournisseur)) { nv('tiers non reconnu : le fournisseur de la ligne n’a que des mots de catégorie ou de bien'); continue; }
     ec('moyenne', `aucun débit libre de ${eur(l.montant)} € du même tiers dans la fenêtre de paiement, sur les comptes du bien`);
   }
   // 4. la banque (comptes LMNP) cite une pièce qui manque vraiment
-  for (const d of debits) if (d.statut === 'justifié' && !debitsPris.pris(`d${d.k}`) && compteDuBien(d.compte, '') === 'lmnp') {
+  for (const d of debits) if (d.statut === 'justifié' && !debitsPris.pris(`d${d.k}`) && compteDuBien(d.compte, '', regles) === 'lmnp') {
     const manquants = parts(d.justif).filter((p) => etatPiece(p) === 'absente');
     if (manquants.length) ecarts.push({ gravite: 'grave', ou: `${d.compte} ${d.date}`, libelle: String(d.libelle || '').slice(0, 80), raison: `pièce citée par la banque absente de son dossier : ${manquants.join(', ')}` });
   }
@@ -266,22 +268,23 @@ export function texteResume(r) {
 }
 
 // ---------- Témoin : jeu fixe dont le résultat est connu d'avance ----------
-const A = 'Arles';
+const A = 'Temoin'; // 07/12 (T13) : jeu fictif, sans bien ni année de l'utilisateur
 export const TEMOIN = Object.freeze({
   outil: [
-    { Date: '2026-03-02', 'Montant TTC': '12,50', Fournisseur: 'Leroy Merlin', Objet: 'payé et rangé', Traitement: 'Charge', Bien: A },
-    { Date: '2026-03-10', 'Montant TTC': '40,01', Fournisseur: 'Bricorama', Objet: 'un centime de trop', Traitement: 'Charge', Bien: A },
-    { Date: '2026-09-01', 'Montant TTC': '8,00', Fournisseur: 'Darty', Objet: 'après le dernier relevé', Traitement: 'Charge', Bien: A }
+    { Date: '2000-03-02', 'Montant TTC': '12,50', Fournisseur: 'Leroy Merlin', Objet: 'payé et rangé', Traitement: 'Charge', Bien: A },
+    { Date: '2000-03-10', 'Montant TTC': '40,01', Fournisseur: 'Bricorama', Objet: 'un centime de trop', Traitement: 'Charge', Bien: A },
+    { Date: '2000-09-01', 'Montant TTC': '8,00', Fournisseur: 'Darty', Objet: 'après le dernier relevé', Traitement: 'Charge', Bien: A }
   ],
   banque: [
-    { compte: 'bunq Arles', date: '2026-03-03', montant: 12.5, libelle: 'CARTE LEROY MERLIN ARLES', sens: 'debit', statut: 'justifié', justif: 'Arles/2026/2026-03-02 Leroy Merlin 12,50 €.pdf' },
-    { compte: 'bunq Arles', date: '2026-03-10', montant: 40, libelle: 'CARTE BRICORAMA ARLES', sens: 'debit', statut: 'à justifier' },
-    { compte: 'bunq Arles', date: '2026-04-05', montant: 9.99, libelle: 'CARTE GIFI ARLES', sens: 'debit', statut: 'justifié', justif: 'Arles/2026/2026-04-05 Gifi 9,99 €.pdf' },
-    { compte: 'bunq Arles', date: '2026-05-31', montant: 1, libelle: 'FRAIS', sens: 'debit', statut: 'sans facture', raison: 'frais bancaires' }
+    { compte: 'bunq Temoin', date: '2000-03-03', montant: 12.5, libelle: 'CARTE LEROY MERLIN TEMOIN', sens: 'debit', statut: 'justifié', justif: 'Temoin/2000/2000-03-02 Leroy Merlin 12,50 €.pdf' },
+    { compte: 'bunq Temoin', date: '2000-03-10', montant: 40, libelle: 'CARTE BRICORAMA TEMOIN', sens: 'debit', statut: 'à justifier' },
+    { compte: 'bunq Temoin', date: '2000-04-05', montant: 9.99, libelle: 'CARTE GIFI TEMOIN', sens: 'debit', statut: 'justifié', justif: 'Temoin/2000/2000-04-05 Gifi 9,99 €.pdf' },
+    { compte: 'bunq Temoin', date: '2000-05-31', montant: 1, libelle: 'FRAIS', sens: 'debit', statut: 'sans facture', raison: 'frais bancaires' }
   ],
-  pieces: [{ nom: '2026-03-02 Leroy Merlin 12,50 €.pdf', dossier: 'LMNP/Arles/2026' }],
-  fichiers: [{ nom: '2026-03-02 Leroy Merlin 12,50 €.pdf', dossier: 'LMNP/Arles/2026' }],
-  racine: 'LMNP'
+  pieces: [{ nom: '2000-03-02 Leroy Merlin 12,50 €.pdf', dossier: 'LMNP/Temoin/2000' }],
+  fichiers: [{ nom: '2000-03-02 Leroy Merlin 12,50 €.pdf', dossier: 'LMNP/Temoin/2000' }],
+  racine: 'LMNP',
+  biensCompte: [['^bunq Temoin$', '^Temoin$']]
 });
 export const TEMOIN_ATTENDU = Object.freeze({ verifiees: 1, nonVerifiables: 1, graves: 2, ecarts: 2 });
 
@@ -393,11 +396,12 @@ export async function controleQuotidien({ lire, ecrire, sources, attendus, compa
   const fichiers = (lus.find((x) => x.s && Array.isArray(x.s.fichiers)) || { s: null }).s?.fichiers || null;
   const racine = (lus.find((x) => x.s && x.s.racine) || { s: null }).s?.racine || '';
   const dossiersLus = (lus.find((x) => x.s && Array.isArray(x.s.dossiersLus)) || { s: null }).s?.dossiersLus || null;
+  const biensCompte = (lus.find((x) => x.s && Array.isArray(x.s.biensCompte)) || { s: null }).s?.biensCompte || null; // jeu témoin seulement (T13)
   if (!fichiers && lus.some((x) => x.s)) manques.push('OneDrive non lu cette nuit (liste du dossier LMNP en panne, trop lente ou absente)');
   const sansLecture = !fichiers;
   // UNE comparaison pour toutes les années : un débit (janvier N+1 compris) ne paie qu'une ligne, chaque écart dit une fois
   const outil = lus.flatMap(({ y, s }) => (s && Array.isArray(s.outil) ? s.outil.map((c, i) => ({ ...c, _ou: `${y} Charges ligne ${i + 2}` })) : []));
-  const total = outil.length && banque.length ? comparerFn({ outil, banque, pieces, fichiers, dossiersLus, racine }) : { lignes: 0, verifiees: 0, nonVerifiables: [], ecarts: [] };
+  const total = outil.length && banque.length ? comparerFn({ outil, banque, pieces, fichiers, dossiersLus, racine, biensCompte }) : { lignes: 0, verifiees: 0, nonVerifiables: [], ecarts: [] };
   const impossible = total.lignes || total.ecarts.length ? '' : (manques.join(' ; ') || 'aucune ligne de l’outil à contrôler');
   let mListe;
   const arret = new AbortController(), reste = Math.max(0, debut + delaiMs - Date.now());

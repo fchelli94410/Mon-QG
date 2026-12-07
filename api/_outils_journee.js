@@ -6,7 +6,7 @@ import {
   contexteRdv, ECHEANCE_PARAM, avecEcheance, MAIL_PARAM, avecMail, parisDate, findProject, journalDs, rdvParTitre, rdvOutlookFait
 } from './_outils_aides.js';
 import { echeances } from './_calendrier.js';
-import { CALENDRIER, PERSO } from './_config.js';
+import { CALENDRIER, PERSO, PRENOM } from './_config.js';
 // 05/12 (faille A12) : dates limites fiscales en retard ou à moins de 30 jours, rappelées chaque jour
 const echeancesFiscales = (day) => echeances(CALENDRIER, day, { perso: PERSO }).aRappeler;
 
@@ -14,7 +14,7 @@ export const OUTILS = [
   {
     name: 'lire_en_premier',
     title: 'À lire en premier',
-    description: "À APPELER EN PREMIER, au tout début de chaque discussion avec Franck, avant de répondre. Renvoie ses 5 règles (à appliquer à la lettre), les dossiers à traiter aujourd'hui, le titre des autres dossiers, les dernières décisions et discussions. Détail d'un dossier : mon_dossier. Vocabulaire : on dit « dossier », jamais « sujet ». Lecture seule.",
+    description: `À APPELER EN PREMIER, au tout début de chaque discussion avec ${PRENOM}, avant de répondre. Renvoie ses 5 règles (à appliquer à la lettre), les dossiers à traiter aujourd'hui, le titre des autres dossiers, les dernières décisions et discussions. Détail d'un dossier : mon_dossier. Vocabulaire : on dit « dossier », jamais « sujet ». Lecture seule.`,
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     async run() {
@@ -56,15 +56,15 @@ export const OUTILS = [
         ...(qmq && qmq.liste && qmq.liste.length ? { question_du_moment: qmq.liste[0], questions_en_attente: qmq.en_attente } : {}),
         ...(Array.isArray(dpc) && dpc.length ? { demandes_pour_claude: dpc } : {}),
         consigne: "Question réglée dans la discussion : noter_journal avec regle_coach = son id (elle se ferme aussi seule si maj_dossier, retenir ou noter_journal disent que son point est réglé)."
-          + (Array.isArray(dpc) && dpc.length ? " Demandes pour Claude (dites par Franck au micro ou à Siri) : fais-les toi-même d'abord, une par une (mail = brouillon_mail, jamais envoyé ; document = chercher_document), puis demande_faite (id, compte rendu court) ; dis-lui en une ligne ce qui est fait." : '')
-          + (qmq && qmq.liste && qmq.liste.length ? " Question du moment : après avoir répondu à Franck, pose-la (titre en gras, de qui, objet, date, puis la question et ce que Oui / Non déclenchent), UNE seule ; sa réponse = repondre_question (id, choix exact). La suivante viendra au prochain lire_en_premier. Jamais de réponse à sa place." : '')
+          + (Array.isArray(dpc) && dpc.length ? ` Demandes pour Claude (dites par ${PRENOM} au micro ou à Siri) : fais-les toi-même d'abord, une par une (mail = brouillon_mail, jamais envoyé ; document = chercher_document), puis demande_faite (id, compte rendu court) ; dis-lui en une ligne ce qui est fait.` : '')
+          + (qmq && qmq.liste && qmq.liste.length ? ` Question du moment : après avoir répondu à ${PRENOM}, pose-la (titre en gras, de qui, objet, date, puis la question et ce que Oui / Non déclenchent), UNE seule ; sa réponse = repondre_question (id, choix exact). La suivante viendra au prochain lire_en_premier. Jamais de réponse à sa place.` : '')
       };
     }
   },
   {
     name: 'mon_brief',
     title: 'Brief du matin (prêt)',
-    description: "Le brief du matin de Franck, déjà écrit par Mon QG à partir de ses vraies données (heures de Paris, dates exactes) : rendez-vous, à faire, relances, cette semaine, questions en attente. À RECOPIER TEL QUEL, sans abréger, sans émoji, sans rien changer aux dates ni aux heures ; tu peux seulement ajouter à la fin UNE phrase de coach. Lecture seule.",
+    description: `Le brief du matin de ${PRENOM}, déjà écrit par Mon QG à partir de ses vraies données (heures de Paris, dates exactes) : rendez-vous, à faire, relances, cette semaine, questions en attente. À RECOPIER TEL QUEL, sans abréger, sans émoji, sans rien changer aux dates ni aux heures ; tu peux seulement ajouter à la fin UNE phrase de coach. Lecture seule.`,
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     async run() {
@@ -76,21 +76,21 @@ export const OUTILS = [
   {
     name: 'demande_faite',
     title: 'Demande pour Claude faite',
-    description: "Coche une demande de Franck dite au micro ou à Siri (demandes_pour_claude de lire_en_premier), une fois que tu l'as réellement faite. compte_rendu : une phrase (ex. « Brouillon prêt dans Outlook »).",
+    description: `Coche une demande de ${PRENOM} dite au micro ou à Siri (demandes_pour_claude de lire_en_premier), une fois que tu l'as réellement faite. compte_rendu : une phrase (ex. « Brouillon prêt dans Outlook »).`,
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, compte_rendu: { type: 'string' } }, required: ['id'] },
     async run(a) { return demandeFaite(String(a.id || ''), String(a.compte_rendu || '')); }
   },
   {
     name: 'repondre_question',
     title: 'Répondre à une question de Mon QG',
-    description: "Enregistre la réponse de Franck à une question Oui/Non de Mon QG (question_du_moment de lire_en_premier) : même effet qu'un appui sur l'accueil (rendez-vous posé dans l'agenda, doublon réuni, relance fermée…). Seulement avec la réponse que Franck a lui-même donnée, jamais devinée.",
-    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'id de la question (question_du_moment)' }, choix: { type: 'string', description: 'Le choix de Franck, exactement comme dans la liste choix (ex. Oui, Non, OK, Annuler)' } }, required: ['id', 'choix'] },
+    description: `Enregistre la réponse de ${PRENOM} à une question Oui/Non de Mon QG (question_du_moment de lire_en_premier) : même effet qu'un appui sur l'accueil (rendez-vous posé dans l'agenda, doublon réuni, relance fermée…). Seulement avec la réponse que ${PRENOM} a lui-même donnée, jamais devinée.`,
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'id de la question (question_du_moment)' }, choix: { type: 'string', description: `Le choix de ${PRENOM}, exactement comme dans la liste choix (ex. Oui, Non, OK, Annuler)` } }, required: ['id', 'choix'] },
     async run(a) { return repondreQuestion(String(a.id || ''), String(a.choix || '')); }
   },
   {
     name: 'ma_journee',
     title: 'Ma journée',
-    description: "Journée de Franck pour aujourd'hui (ou une date donnée) : rendez-vous de l'agenda Outlook (acceptés et provisoires), tâches du jour, tâches en retard non faites, attentes et échéances arrivées à date, et dates limites fiscales en retard ou à moins de 30 jours (echeances_fiscales : à dire à Franck). Chaque rendez-vous Outlook arrive avec son contexte : personnes, derniers mails échangés, fiche du dossier liée, site de leur société, et son id (ms_…) : rendez-vous passé ou fait = modifier_tache avec cet id et fait=true. Lecture seule.",
+    description: `Journée de ${PRENOM} pour aujourd'hui (ou une date donnée) : rendez-vous de l'agenda Outlook (acceptés et provisoires), tâches du jour, tâches en retard non faites, attentes et échéances arrivées à date, et dates limites fiscales en retard ou à moins de 30 jours (echeances_fiscales : à dire à ${PRENOM}). Chaque rendez-vous Outlook arrive avec son contexte : personnes, derniers mails échangés, fiche du dossier liée, site de leur société, et son id (ms_…) : rendez-vous passé ou fait = modifier_tache avec cet id et fait=true. Lecture seule.`,
     inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'Jour voulu au format AAAA-MM-JJ. Par défaut : aujourd’hui (heure de Paris).' } } },
     annotations: { readOnlyHint: true },
     async run(args) {
@@ -154,7 +154,7 @@ export const OUTILS = [
   {
     name: 'mes_projets',
     title: 'Mes projets',
-    description: 'Dossiers ouverts de Franck (un dossier = un objectif, plusieurs tâches), avec leur état, leur domaine et leurs tâches restantes. Lecture seule.',
+    description: `Dossiers ouverts de ${PRENOM} (un dossier = un objectif, plusieurs tâches), avec leur état, leur domaine et leurs tâches restantes. Lecture seule.`,
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     async run() {
@@ -211,32 +211,32 @@ export const OUTILS = [
   {
     name: 'ajouter_tache',
     title: 'Ajouter une tâche',
-    description: "Crée une tâche pour Franck (une chose précise ; sans date = « Un jour »). Un mail reçu qui demande une action a déjà sa tâche « Préparer la réponse » (créée par le tri) : ne la recrée pas. Donne une date si Franck en dit une (sinon rien) ; case facultative ; le domaine : Personnel, Immobilier, Professionnel, Formation. Pour un rendez-vous saisi à la main, type « Agenda ». Confirme ensuite en une phrase.",
+    description: `Crée une tâche pour ${PRENOM} (une chose précise ; sans date = « Un jour »). Un mail reçu qui demande une action a déjà sa tâche « Préparer la réponse » (créée par le tri) : ne la recrée pas. Donne une date si ${PRENOM} en dit une (sinon rien) ; case facultative ; le domaine : Personnel, Immobilier, Professionnel, Formation. Pour un rendez-vous saisi à la main, type « Agenda ». Confirme ensuite en une phrase.`,
     inputSchema: {
       type: 'object',
       required: ['titre', 'detail'],
       properties: { mail: MAIL_PARAM, echeance: ECHEANCE_PARAM,
-        titre: { type: 'string', maxLength: 60, description: 'Ce qu’il faut faire : 60 caractères maximum, un verbe + quoi, en mots simples que Franck comprend tout de suite (ex. « Demander à Anaïs les recettes 2026 d’Arles »). Pas de jargon, pas de nom de fichier ni d’outil. Une courte précision entre parenthèses est permise (ex. « Appeler Frédéric (clé Paris) »). Tout le reste de ce que Franck a dit va dans detail.' },
-        detail: { type: 'string', description: "OBLIGATOIRE. Une phrase claire qui dit de quoi on parle (qui, quoi, pourquoi), affichée sur la carte dans Mon QG : Franck doit comprendre sans rien ouvrir (ex. « Cesare (agence Suffren) demande si le technicien Orange peut passer le 17/11 et quand récupérer les clés »). Seulement des faits dits par Franck ou lus dans un mail, jamais une évidence ni un conseil. Le contexte complet va aussi dans la fiche." },
+        titre: { type: 'string', maxLength: 60, description: `Ce qu’il faut faire : 60 caractères maximum, un verbe + quoi, en mots simples que ${PRENOM} comprend tout de suite (ex. « Demander à la conciergerie les recettes AAAA du studio »). Pas de jargon, pas de nom de fichier ni d’outil. Une courte précision entre parenthèses est permise (ex. « Appeler Paul (clé du studio) »). Tout le reste de ce que ${PRENOM} a dit va dans detail.` },
+        detail: { type: 'string', description: `OBLIGATOIRE. Une phrase claire qui dit de quoi on parle (qui, quoi, pourquoi), affichée sur la carte dans Mon QG : ${PRENOM} doit comprendre sans rien ouvrir (ex. « Cesare (agence) demande si le technicien Orange peut passer le 17/11 et quand récupérer les clés »). Seulement des faits dits par ${PRENOM} ou lus dans un mail, jamais une évidence ni un conseil. Le contexte complet va aussi dans la fiche.` },
         date: { type: 'string', description: 'AAAA-MM-JJ, ou AAAA-MM-JJTHH:MM pour une heure précise (heure de Paris).' },
         domaine: { type: 'string', enum: DOMAINS },
         case: { type: 'integer', minimum: 1, maximum: 4 },
         duree_min: { type: 'number', description: 'Durée estimée en minutes.' },
         projet: { type: 'string', description: 'Nom (ou début du nom) du projet parent, si la tâche en fait partie.' },
         type: { type: 'string', enum: ['Tâche', 'Agenda'], description: 'Par défaut : Tâche.' },
-        forcer: { type: 'boolean', description: 'À mettre à true seulement si Franck confirme que c’est une AUTRE tâche qu’une tâche proche déjà existante.' },
-        noublie: { type: 'string', maxLength: 140, description: "Un seul rappel vraiment utile que Franck a donné pour cette tâche (ex. « prendre les photos d'identité » pour le passeport), affiché sous la carte dans Mon QG. Jamais un rappel évident ; vide si rien d'utile." }
+        forcer: { type: 'boolean', description: `À mettre à true seulement si ${PRENOM} confirme que c’est une AUTRE tâche qu’une tâche proche déjà existante.` },
+        noublie: { type: 'string', maxLength: 140, description: `Un seul rappel vraiment utile que ${PRENOM} a donné pour cette tâche (ex. « prendre les photos d'identité » pour le passeport), affiché sous la carte dans Mon QG. Jamais un rappel évident ; vide si rien d'utile.` }
       }
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
-      if (String(a.detail || '').trim().length < 15) throw new Error('Détail manquant : écris en une phrase de quoi parle la tâche (qui, quoi, pourquoi), pour que Franck comprenne la carte sans rien ouvrir.');
+      if (String(a.detail || '').trim().length < 15) throw new Error(`Détail manquant : écris en une phrase de quoi parle la tâche (qui, quoi, pourquoi), pour que ${PRENOM} comprenne la carte sans rien ouvrir.`);
       if (String(a.titre || '').trim().length > 60) throw new Error('Titre trop long (' + String(a.titre).trim().length + ' caractères) : 60 maximum. Réécris-le en un verbe + quoi, en mots simples, puis réessaie.');
       // 27/11 refonte : le cœur dit d'abord si la tâche existe déjà (mêmes règles que l'écran : même chose formulée
       // autrement = on ne recrée pas ; doute = une question Oui/Non à Franck). Sans réponse du cœur : ancienne vérification.
       const verdict = a.forcer || a.type === 'Agenda' ? null : await verdictTache(a.titre);
-      if (verdict && verdict.verdict === 'meme') return { cree: false, deja: true, raison: 'Cette tâche existe déjà : ne la recrée pas. Pour la déplacer ou la cocher, modifier_tache avec son id. Dis à Franck : « Déjà dans ta liste. »', existante: verdict.proche };
-      if (verdict && verdict.verdict === 'doute') return { cree: false, doublon_possible: true, raison: 'Tâche proche déjà ouverte. Pose UNE question Oui/Non à Franck : « C’est la même que « … » ? ». Oui = ne recrée pas. Non = renvoie avec forcer=true.', proches: [verdict.proche] };
+      if (verdict && verdict.verdict === 'meme') return { cree: false, deja: true, raison: `Cette tâche existe déjà : ne la recrée pas. Pour la déplacer ou la cocher, modifier_tache avec son id. Dis à ${PRENOM} : « Déjà dans ta liste. »`, existante: verdict.proche };
+      if (verdict && verdict.verdict === 'doute') return { cree: false, doublon_possible: true, raison: `Tâche proche déjà ouverte. Pose UNE question Oui/Non à ${PRENOM} : « C’est la même que « … » ? ». Oui = ne recrée pas. Non = renvoie avec forcer=true.`, proches: [verdict.proche] };
       if (!a.forcer && !verdict) {
         // anti-doublon : une tâche ouverte avec 2 mots-clés en commun, ou un titre inclus dans l’autre
         const mots = (t) => norm(t).split(/[^a-z0-9]+/).filter((m) => m.length > 3);
@@ -272,7 +272,7 @@ export const OUTILS = [
       if (input.type !== 'Agenda' && QG.actif()) {
         const d = a.date ? parisDate(a.date) : null;
         const n = await QG.creerTache({ titre: a.titre, detail: a.detail, date: d ? d.slice(0, 10) : null, heure: d && d.length > 10 ? d.slice(11, 16) : null, dossier_id: input.parent || null });
-        if (!n.cree) return { cree: false, deja: true, raison: 'Cette tâche existe déjà : ne la recrée pas. Dis à Franck : « Déjà dans ta liste. »', existante: QG.courteTache(n.tache) };
+        if (!n.cree) return { cree: false, deja: true, raison: `Cette tâche existe déjà : ne la recrée pas. Dis à ${PRENOM} : « Déjà dans ta liste. »`, existante: QG.courteTache(n.tache) };
         let copie = null;
         try { const it = toItem(await pageNotion()); await QG.lierNotion('qg_taches', n.tache.id, it.id); copie = it; }
         catch (e) { console.warn('copie Notion de la tâche :', e.message); }
@@ -291,19 +291,19 @@ export const OUTILS = [
   {
     name: 'modifier_tache',
     title: 'Modifier ou cocher une tâche',
-    description: "Modifie une tâche existante de Franck : la marquer faite (fait=true coche « Archivé », rien n'est supprimé), changer sa date, sa case, son domaine, son titre ou son rappel « N'oublie pas ». Donne l'id (vu dans ma_journee ou mes_projets) ; sinon donne le titre et l'outil cherche parmi les tâches non faites. Si plusieurs tâches correspondent, il renvoie la liste : demande alors laquelle à Franck. Marche aussi pour un rendez-vous Outlook (id ms_… vu dans ma_journee, ou son titre) : fait=true le sort de Mon QG ; il reste dans l'agenda Outlook avec la catégorie « Fait (Mon QG) », rien n'est supprimé, donc pas besoin du connecteur Microsoft 365 ni de l'accord de Franck pour ça.",
+    description: `Modifie une tâche existante de ${PRENOM} : la marquer faite (fait=true coche « Archivé », rien n'est supprimé), changer sa date, sa case, son domaine, son titre ou son rappel « N'oublie pas ». Donne l'id (vu dans ma_journee ou mes_projets) ; sinon donne le titre et l'outil cherche parmi les tâches non faites. Si plusieurs tâches correspondent, il renvoie la liste : demande alors laquelle à ${PRENOM}. Marche aussi pour un rendez-vous Outlook (id ms_… vu dans ma_journee, ou son titre) : fait=true le sort de Mon QG ; il reste dans l'agenda Outlook avec la catégorie « Fait (Mon QG) », rien n'est supprimé, donc pas besoin du connecteur Microsoft 365 ni de l'accord de ${PRENOM} pour ça.`,
     inputSchema: {
       type: 'object',
       properties: { mail: MAIL_PARAM, echeance: ECHEANCE_PARAM,
         id: { type: 'string' },
         titre_recherche: { type: 'string', description: 'Mots du titre, si pas d’id.' },
         fait: { type: 'boolean' },
-        abandon: { type: 'boolean', description: "true = Franck laisse tomber la tâche (plus d'actualité) : elle est rangée mais PAS comptée comme faite. Jamais fait=true dans ce cas." },
+        abandon: { type: 'boolean', description: `true = ${PRENOM} laisse tomber la tâche (plus d'actualité) : elle est rangée mais PAS comptée comme faite. Jamais fait=true dans ce cas.` },
         nouveau_titre: { type: 'string', maxLength: 60, description: '60 caractères maximum, mots simples, sans jargon.' },
         date: { type: 'string', description: 'AAAA-MM-JJ ou AAAA-MM-JJTHH:MM ; chaîne vide pour retirer la date.' },
         case: { type: 'integer', minimum: 1, maximum: 4 },
         domaine: { type: 'string', enum: DOMAINS },
-        noublie: { type: 'string', maxLength: 140, description: "Un seul rappel vraiment utile que Franck a donné pour cette tâche (ex. « prendre les photos d'identité » pour le passeport), affiché sous la carte dans Mon QG. Jamais un rappel évident ; chaîne vide pour l'effacer." },
+        noublie: { type: 'string', maxLength: 140, description: `Un seul rappel vraiment utile que ${PRENOM} a donné pour cette tâche (ex. « prendre les photos d'identité » pour le passeport), affiché sous la carte dans Mon QG. Jamais un rappel évident ; chaîne vide pour l'effacer.` },
         detail: { type: 'string', maxLength: 200, description: 'Une phrase qui dit de quoi parle la tâche (qui, quoi, pourquoi), affichée sur la carte. Faits seulement.' }
       }
     },

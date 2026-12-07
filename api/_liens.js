@@ -3,13 +3,14 @@
 // Seuils : 80 % et plus = lien automatique ; de 50 à 80 % = question du Coach ; moins de 50 % = rien.
 // Règles fixes, sans IA : adresse mail du contact (100 %), référence commune (n° de dossier, facture, réservation : 90 %),
 // nom et prénom du contact (85 %), mots du titre de la fiche (75 % au plus).
+import { RE_MES_ADRESSES, MOTS_UTILISATEUR_PLIES } from './_config.js';
 export const SEUIL_AUTO = 0.8;
 export const SEUIL_COACH = 0.5;
 export const QUESTION_UTILE = /^(adresse|nom|destinataire)/;
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const STOP = new Set(('avec pour dans sans sous chez votre notre vous nous leur leurs elle elles mais donc alors cette tout tous toute toutes plus moins tres bien fait faire faite mail mails message objet bonjour merci cordialement suite demande dossier sujet point reponse reponses envoi envoye envoyer recu recus nouveau nouvelle prochaine etape attend attente rendez vous facture factures document documents franck chelli contact contacts info infos question questions relance relances tache taches projet projets ' +
-  'janvier fevrier mars avril juin juillet aout septembre octobre novembre decembre lundi mardi mercredi jeudi vendredi samedi dimanche entre depuis avant apres encore deja aussi comme quand quoi celui celle ceux etre avoir sont sera seront peut doit').split(/\s+/));
+const STOP = new Set([...MOTS_UTILISATEUR_PLIES, ...('avec pour dans sans sous chez votre notre vous nous leur leurs elle elles mais donc alors cette tout tous toute toutes plus moins tres bien fait faire faite mail mails message objet bonjour merci cordialement suite demande dossier sujet point reponse reponses envoi envoye envoyer recu recus nouveau nouvelle prochaine etape attend attente rendez vous facture factures document documents contact contacts info infos question questions relance relances tache taches projet projets ' +
+  'janvier fevrier mars avril juin juillet aout septembre octobre novembre decembre lundi mardi mercredi jeudi vendredi samedi dimanche entre depuis avant apres encore deja aussi comme quand quoi celui celle ceux etre avoir sont sera seront peut doit').split(/\s+/)]);
 
 export function mots(s) {
   return new Set(norm(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !STOP.has(w) && !/^\d+$/.test(w)));
@@ -17,7 +18,7 @@ export function mots(s) {
 // 26/11 : les adresses de Franck lui-même (fchelli@altedis.com, ses alias +ranger/+justif, chellifranck@gmail.com,
 // @fci-consulting.fr) ne relient jamais rien : elles sont dans TOUS ses mails. Une fiche qui les citait dans ses
 // références (Product Builder) attrapait toutes les pubs et posait des dizaines de questions au Coach.
-export const A_MOI = /^(fchelli(\+[^@]*)?@altedis\.com|chellifranck@gmail\.com|.*@fci-consulting\.fr|ancien-compte\.fchelli@altedis\.com)$/i;
+export const A_MOI = RE_MES_ADRESSES; // 07/12 (T13) : lues dans config/profil.json › adresses
 export function adresses(s) {
   return new Set((String(s || '').match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig) || []).map((a) => a.toLowerCase()).filter((a) => !A_MOI.test(a)));
 }

@@ -13,9 +13,9 @@ test('F1 : plafond de la déduction de 10 % (revenus 2025) = 14 555 €, source 
   assert.equal(FISCALITE.deduction10.parAnnee['2025'].plafond, 14555);
   assert.doesNotMatch(JSON.stringify(FISCALITE.deduction10), /vérifier|14 ?556/);
   assert.match(FISCALITE.deduction10.source, /BOI-BAREME-000035-20260217/);
-  const d = { ...P.ANNEE_2026, connus: [], per: 0, pinel: 0, revenusCapitaux: 0 };
-  assert.equal(P.estimer2026(200000, d).revenuImposable, 200000 - 14555);
-  assert.equal(P.estimer2026(160002, d).net, P.impotBareme(160002 - 14555).net); // l'euro d'écart changeait l'impôt ici
+  const d = { ...P.DONNEES_ESTIMEE, connus: [], per: 0, pinel: 0, revenusCapitaux: 0 };
+  assert.equal(P.estimerAnnee(200000, d).revenuImposable, 200000 - 14555);
+  assert.equal(P.estimerAnnee(160002, d).net, P.impotBareme(160002 - 14555).net); // l'euro d'écart changeait l'impôt ici
 });
 
 // ---------- F2 : déficit foncier (CGI art. 156, I, 3°) ----------
@@ -23,10 +23,10 @@ test('F1 : plafond de la déduction de 10 % (revenus 2025) = 14 555 €, source 
 // des loyers est reportée, le reste du déficit réduit le revenu global (avant : tout le déficit était mis sur les intérêts)
 test('F2 : la part du déficit foncier due aux intérêts au-delà des loyers est reportée, le reste réduit le revenu global', () => {
   const base = C.fusion(C.BASE, { 'flux.lcl_montevrain_interets.annees.2026': 15000 });
-  const d = P.annee2026(base);
+  const d = P.anneeEstimee(base);
   assert.ok(d.connus[1].montant < 0 && d.connus[1].interetsEmprunt > -d.connus[1].montant);
   assert.equal(d.connus[1].loyersBruts, 8452);
-  const r = P.estimer2026(70000, d);
+  const r = P.estimerAnnee(70000, d);
   const partInterets = d.connus[1].interetsEmprunt - d.connus[1].loyersBruts;
   assert.equal(r.deficitFoncier.reporteInterets, partInterets);
   assert.equal(r.deficitFoncier.imputeRevenuGlobal, -d.connus[1].montant - partInterets);
@@ -41,18 +41,18 @@ test('F2 : part hors intérêts imputée sur le revenu global dans la limite de 
   assert.equal(P.deficitFoncier(500, 2000).total, 0);
   const sans = { connus: [], per: 0, pinel: 0 };
   const avec = { ...sans, connus: [{ libelle: 'Loyers', montant: -15000, abattement: false, interetsEmprunt: 2000 }] };
-  assert.equal(P.estimer2026(50000, sans).revenuImposable - P.estimer2026(50000, avec).revenuImposable, 10700);
+  assert.equal(P.estimerAnnee(50000, sans).revenuImposable - P.estimerAnnee(50000, avec).revenuImposable, 10700);
 });
 
 // ---------- F3 : prélèvements sociaux fonciers sous 61 € ----------
 test('F3 : prélèvements sociaux sur revenus fonciers sous 61 € → 0 € (CSS art. L136-6 III)', () => {
-  const d = { ...P.ANNEE_2026, connus: [{ ...P.ANNEE_2026.connus[0] }, { libelle: 'Loyers', montant: 300, abattement: false }], revenusCapitaux: 0 };
-  const r = P.estimer2026(5188.3, d);
+  const d = { ...P.DONNEES_ESTIMEE, connus: [{ ...P.DONNEES_ESTIMEE.connus[0] }, { libelle: 'Loyers', montant: 300, abattement: false }], revenusCapitaux: 0 };
+  const r = P.estimerAnnee(5188.3, d);
   assert.equal(r.prelevementsSociaux, 0);
   assert.equal(r.totalAPayer, 0);
   assert.equal(r.psPatrimoineNonRecouvre, true);
   const d2 = { ...d, connus: [d.connus[0], { libelle: 'Loyers', montant: 400, abattement: false }] }; // 68,80 € : réclamés
-  assert.equal(P.estimer2026(5188.3, d2).prelevementsSociaux, 69);
+  assert.equal(P.estimerAnnee(5188.3, d2).prelevementsSociaux, 69);
   assert.equal(FISCALITE.seuilRecouvrementPS.montant, 61);
 });
 
@@ -67,14 +67,14 @@ test('F4 : PFU 2025 : prélèvements sociaux 17,2 % (intérêts, dividendes) et 
   assert.equal(Math.round((t25.impot + t25.sociaux) * 1000), 300); // ancien sens de « sociaux » gardé
   assert.match(t25.source, /2025-1403/);
   const base = { connus: [], per: 0, pinel: 0 };
-  const sans = P.estimer2026(40000, base), pv = P.estimer2026(40000, { ...base, plusValuesCapitaux: 1000 });
+  const sans = P.estimerAnnee(40000, base), pv = P.estimerAnnee(40000, { ...base, plusValuesCapitaux: 1000 });
   assert.equal(pv.impotCapitaux, 128);
   assert.equal(pv.prelevementsSociaux - sans.prelevementsSociaux, 186);
 });
 
 // ---------- F5 : amende d'un compte crypto à l'étranger non déclaré : 750 € (1 500 € au-delà de 50 000 €) ----------
 test('F5 : Binance (actifs numériques) : 750 € d’amende (1 500 € si > 50 000 €), comptes bancaires : 1 500 €', () => {
-  const comptes = P.annee2026().comptesEtranger;
+  const comptes = P.anneeEstimee().comptesEtranger;
   const binance = comptes.find((c) => /Binance/.test(c.nom)), bunq = comptes.find((c) => /bunq/.test(c.nom));
   assert.equal(/** @type {any} */ (binance).crypto, true);
   assert.match(binance.amende, /^750\s€.*1\s500\s€.*50\s000\s€/);
@@ -91,7 +91,7 @@ test('Pinel non imputé sur le PFU : règle sourcée, plus de « à vérifier »
   assert.doesNotMatch(src, /Pinel : à vérifier/);
   assert.match(src, /CGI art\. 197, I, 5/);
   const base = { connus: [], per: 0, pinel: 100000 };
-  const r = P.estimer2026(40000, { ...base, revenusCapitaux: 1000 });
+  const r = P.estimerAnnee(40000, { ...base, revenusCapitaux: 1000 });
   assert.equal(r.impotFinal, 0);
   assert.equal(r.impotCapitaux, 128); // le Pinel ne réduit pas l'impôt sur les revenus financiers
 });

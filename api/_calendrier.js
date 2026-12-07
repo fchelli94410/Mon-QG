@@ -22,7 +22,7 @@ export function feries(an) {
 
 // 05/12 (R3, spécifications RT1) : années où la DGFiP a publié le délai de 15 jours du dépôt en ligne. Une année absente : on vise
 // la date légale (sans les 15 jours). À compléter dès la publication du calendrier fiscal (config/calendrier.json › delaiEnLignePublie).
-import { CALENDRIER } from './_config.js';
+import { CALENDRIER, PRENOM } from './_config.js';
 import { developper, REGLES_SOCIETES, applicabiliteRecalculee } from './_agenda_societes.js';
 const enLignePublie = (an) => (CALENDRIER.delaiEnLignePublie || []).includes(an);
 const ouvre = (t, f) => { const d = new Date(t); return d.getUTCDay() !== 0 && d.getUTCDay() !== 6 && !f.has(iso(d)); };
@@ -87,7 +87,7 @@ export function echeances(cal, aujourdhui, { perso, proche = 30, societes, donne
   });
   for (const [k, y] of Object.entries(perso || {})) {
     if (!/^annee\d{4}$/.test(k)) continue;
-    for (const p of y.points || []) if (p.echeance && !/^Réglé/.test(String(p.action || ''))) liste.push({ id: `perso-${p.id}`, quoi: `${p.titre} : ${p.action || ''}`.trim(), qui: [p.qui || 'Franck'], date: p.echeance, confirmee: true, source: `config/perso.json › ${k}`, fait: null });
+    for (const p of y.points || []) if (p.echeance && !/^Réglé/.test(String(p.action || ''))) liste.push({ id: `perso-${p.id}`, quoi: `${p.titre} : ${p.action || ''}`.trim(), qui: [p.qui || `${PRENOM}`], date: p.echeance, confirmee: true, source: `config/perso.json › ${k}`, fait: null });
   }
   const res = liste.filter((e) => e.date && e.applicabilite !== 'sans objet').map((e) => {
     const jours = Math.round((Date.parse(e.date) - t) / JOUR);

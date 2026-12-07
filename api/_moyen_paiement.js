@@ -19,7 +19,7 @@
 //   PayPal jugé avec ce pointage (pas relu). La table est gardée (qg_etat « moyens-paiement ») et rendue par etat_gestion,
 //   filtrée par société (futur tableau des sites, COL14).
 // Règles pures + robot à dépendances injectables (tests/moyen-paiement.test.js).
-import { GESTION, POINTAGE } from './_config.js';
+import { POINTAGE, SOCIETES_TENUES, SOCIETE_ABONNEMENTS, RE_DEBUT_SOCIETE, societeDuCompte, PRENOM } from './_config.js';
 import { fournisseurDuLibelle } from './_papiers_demandes.js';
 import { valeurEtat } from './_etat.js';
 import { statutJuge } from './_banque_juge.js';
@@ -32,22 +32,24 @@ export const CLE_ETAT = 'moyens-paiement';
 
 // Abonnements de FCI connus (catalogue « Ce qui manque » de FCI, groupe des factures et frais) : nom, mots, fréquence
 export const CATALOGUE = (() => {
-  const g = ((GESTION.societes.fci || {}).groupes || []).find((x) => x.id === 'frais');
+  // 07/12 (T13) : société qui paie les abonnements lue dans config/gestion.json (payeAbonnements)
+  const s = SOCIETE_ABONNEMENTS, g = ((s && s.groupes) || []).find((x) => x.id === 'frais');
   return ((g && g.docs) || []).filter((d) => d.mots instanceof RegExp && String(d.mots) !== '/./' && /^(mois|an)$/.test(d.freq))
-    .map((d) => ({ id: d.id, nom: d.nom, re: d.mots, freq: d.freq, societe: 'FCI' }));
+    .map((d) => ({ id: d.id, nom: d.nom, re: d.mots, freq: d.freq, societe: s ? s.court : '' }));
 })();
 
 // Société lue dans une décision ou une destination du pointage
-/** @param {string} t @returns {'FCI'|'Chelsy'|'LMNP'|'perso'|null} */
+/** @param {string} t @returns {string|null} nom court d'une société tenue (config), 'LMNP', 'perso' ou null */
 export function societeDe(t) {
   const s = plat(t);
-  if (/^fci\b/.test(s)) return 'FCI';
-  if (/^chelsy\b/.test(s)) return 'Chelsy';
+  const debut = (m) => new RegExp(`^${plat(m).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(s);
+  const soc = SOCIETES_TENUES.find((x) => debut(x.id) || debut(x.court)); // 07/12 (T13) : sociétés lues dans config/gestion.json
+  if (soc) return soc.court;
   if (/^lmnp\b/.test(s)) return 'LMNP';
   if (/^(perso|personnel)\b/.test(s)) return 'perso';
   return null;
 }
-export const estCompteFci = (compte) => /^FCI\b/.test(String(compte || ''));
+export const estCompteFci = (compte) => { const s = societeDuCompte(compte); return !!s && s === SOCIETE_ABONNEMENTS; }; // compte de la société qui paie les abonnements (config)
 
 // Moyen de paiement d'un débit : « carte Trade Republic », « prélèvement BRED », « PayPal (prélevé sur Crédit Agricole) »…
 /** @param {any} l @returns {{ moyen: string, compte: string, fci: boolean }} */
@@ -84,7 +86,7 @@ export function marchandDe(l) {
   if (!mot) return null;
   // le mot du catalogue doit être celui du marchand (« Prlv URSSAF D'ile De France » n'est pas un Navigo « Île-de-France »)
   const cat = CATALOGUE.find((c) => { const m = c.re.exec(plat(t)); return m && plat(m[0]).includes(mot); });
-  if (cat) return { cle: `fci-${cat.id}`, nom: cat.nom, cat };
+  if (cat) return { cle: `${SOCIETE_ABONNEMENTS ? plat(SOCIETE_ABONNEMENTS.id) : 'societe'}-${cat.id}`, nom: cat.nom, cat }; // clé gardée « fci-… » pour FCI (table de la nuit)
   return { cle: mot, nom: mot.charAt(0).toUpperCase() + mot.slice(1), cat: null };
 }
 
@@ -101,16 +103,15 @@ function doitPayer(paiements, cat, depParCle) {
   const recents = [...paiements].reverse(), soc = (p) => societeDe(p.destination || p.raison);
   const dec = recents.find((p) => p.statut === 'décidé' && soc(p) && !p.parDefaut), defaut = recents.find((p) => p.statut === 'décidé' && soc(p) && p.parDefaut);
   const regle = recents.find((p) => /^personnel/i.test(String(p.raison || '')));
-  if (cat && (dec ? soc(dec) === 'perso' : regle)) return { societe: 'à trancher', pourquoi: `contradiction : ${dec ? `décision « ${String(dec.raison).slice(0, 60)} » du ${fr(dec.date)}` : `règle du pointage « ${regle.raison} »`} contre l'abonnement de FCI « ${cat.nom} »` };
+  if (cat && (dec ? soc(dec) === 'perso' : regle)) return { societe: 'à trancher', pourquoi: `contradiction : ${dec ? `décision « ${String(dec.raison).slice(0, 60)} » du ${fr(dec.date)}` : `règle du pointage « ${regle.raison} »`} contre l'abonnement de ${cat.societe} « ${cat.nom} »` };
   if (dec) return { societe: soc(dec), pourquoi: `décision du ${fr(dec.date)} : ${String(dec.raison || dec.destination).slice(0, 80)}` };
   if (defaut) return { societe: soc(defaut), pourquoi: String(defaut.raison || defaut.destination).slice(0, 80), parDefaut: true };
-  if (cat) return { societe: cat.societe, pourquoi: `abonnement de FCI connu (« ${cat.nom} »)` };
-  const dep = recents.map((p) => depParCle.get(p.cle)).find((d) => d && /^(FCI|Chelsy)$/.test(d.societe));
+  if (cat) return { societe: cat.societe, pourquoi: `abonnement de ${cat.societe} connu (« ${cat.nom} »)` };
+  const dep = recents.map((p) => depParCle.get(p.cle)).find((d) => d && SOCIETES_TENUES.some((x) => x.court === d.societe));
   if (dep) return { societe: dep.societe, pourquoi: `dépense ${dep.societe} (robot des dépenses, ${dep.statut || '?'})`, ...(dep.parDefaut ? { parDefaut: true } : {}) };
-  if (paiements.every((p) => estCompteFci(p.compte))) return { societe: 'FCI', pourquoi: 'toujours payé par le compte de FCI' };
-  if (paiements.every((p) => /^Chelsy\b/.test(String(p.compte)))) return { societe: 'Chelsy', pourquoi: 'toujours payé par le compte de Chelsy Invest' };
-  if (paiements.some((p) => statutJuge(p) === 'justifié' && p.compte !== 'PayPal' && !/^(FCI|Chelsy)\b/.test(String(p.compte)))) return { societe: 'LMNP', pourquoi: 'justifié par une facture des biens LMNP' };
-  if (paiements.some((p) => /personnel|perso probable/i.test(String(p.raison || '')))) return { societe: 'perso', pourquoi: 'dépense personnelle (règle du pointage)' };
+  for (const x of SOCIETES_TENUES) if (paiements.every((p) => societeDuCompte(p.compte) === x)) return { societe: x.court, pourquoi: `toujours payé par le compte de ${x.nom}` };
+  if (paiements.some((p) => statutJuge(p) === 'justifié' && p.compte !== 'PayPal' && !RE_DEBUT_SOCIETE.test(String(p.compte)))) return { societe: 'LMNP', pourquoi: 'justifié par une facture des biens LMNP' };
+  if (paiements.some((p) => /^perso\b|personnel|perso probable/i.test(String(p.raison || '')))) return { societe: 'perso', pourquoi: 'dépense personnelle (règle du pointage)' };
   return { societe: 'à trancher', pourquoi: 'aucune décision ni règle : à trancher (decider_lmnp ou decider_gestion)' };
 }
 
@@ -147,15 +148,16 @@ export function moyensDePaiement({ lignes = [], depenses = [], paypal = [] } = {
 }
 
 /** Lignes « RIB à changer » : FCI doit payer, dernier paiement hors moyen FCI. Une par marchand. */
-export const ribAChanger = (table) => (table || []).filter((r) => r.doit_payer === 'FCI' && !r.moyen_fci && !r.par_defaut)
+export const ribAChanger = (table) => (table || []).filter((r) => SOCIETE_ABONNEMENTS && r.doit_payer === SOCIETE_ABONNEMENTS.court && !r.moyen_fci && !r.par_defaut)
   .map((r) => ({ cle: r.cle, marchand: r.marchand, moyen: r.moyen, dernier: r.dernier, texte: `RIB à changer : ${r.marchand} payé par ${r.moyen}` }));
 
 /** Tâche de la liste de Franck (H4) pour une ligne « RIB à changer » ; titre coupé à 120 comme le cœur (api/_coeur/index.js). */
+const S_ABO = SOCIETE_ABONNEMENTS ? SOCIETE_ABONNEMENTS.court : 'la société';
 export const cleTacheRib = (cle) => `rib:${encodeURIComponent(cle)}:`;
 export function tacheRib(r) {
   return {
     titre: r.texte.slice(0, 120),
-    detail: `Doit être payé par FCI. Dernier paiement le ${fr(r.dernier.date)} : ${euros(r.dernier.montant)} € par ${r.moyen}. Mets la carte ou le RIB de FCI sur ce site (et le nom de facturation FCI) ; la ligne disparaît au premier paiement par un moyen FCI.`.slice(0, 400),
+    detail: `Doit être payé par ${S_ABO}. Dernier paiement le ${fr(r.dernier.date)} : ${euros(r.dernier.montant)} € par ${r.moyen}. Mets la carte ou le RIB de ${S_ABO} sur ce site (et le nom de facturation ${S_ABO}) ; la ligne disparaît au premier paiement par un moyen ${S_ABO}.`.slice(0, 400),
     source_id: `${cleTacheRib(r.cle)}${r.dernier.date}`
   };
 }
@@ -245,11 +247,15 @@ export async function ribServeur() {
 }
 
 // etat_gestion d'une société : ses lignes seulement (FCI : doit payer FCI ou payé par un moyen FCI ; perso : perso et « à trancher »)
-const DE_SOCIETE = { fci: (r) => r.doit_payer === 'FCI' || r.moyen_fci, chelsy: (r) => r.doit_payer === 'Chelsy' || /Chelsy/.test(r.moyen), perso: (r) => r.doit_payer === 'perso' || r.doit_payer === 'à trancher' };
+// 07/12 (T13) : sociétés lues dans config/gestion.json ; la société qui paie les abonnements garde aussi les lignes payées par un de ses moyens
+const DE_SOCIETE = {
+  ...Object.fromEntries(SOCIETES_TENUES.map((x) => [x.id, (r) => r.doit_payer === x.court || (x === SOCIETE_ABONNEMENTS ? r.moyen_fci : String(r.moyen || '').includes(x.court))])),
+  perso: (r) => r.doit_payer === 'perso' || r.doit_payer === 'à trancher'
+};
 /** Pour etat_gestion : la table gardée la nuit (jamais calculée : calcul en direct, sans toucher aux tâches), filtrée par société. */
 export async function moyensPourEtat({ at, an, lire, societe } = /** @type {any} */ ({})) {
   const v = valeurEtat(await (lire || (await import('./_souvenirs.js')).etatLire)(CLE_ETAT).catch(() => null));
   const r = v || await calculerMoyens({ at, an: an || new Date().getFullYear() });
   const { _maj, ...m } = /** @type {any} */ (r), f = DE_SOCIETE[String(societe || '')];
-  return { ...m, ...(f ? { table: (m.table || []).filter(f), rib_a_changer: societe === 'fci' ? m.rib_a_changer || [] : [] } : {}), ...(v ? {} : { calcule: 'en direct (le robot de nuit ne l’a pas encore gardé)' }), consigne: 'rib_a_changer : à dire à Franck (H4 : mettre la carte ou le RIB de FCI sur le site) ; doit_payer « à trancher » : decider_lmnp ou decider_gestion.' };
+  return { ...m, ...(f ? { table: (m.table || []).filter(f), rib_a_changer: SOCIETE_ABONNEMENTS && societe === SOCIETE_ABONNEMENTS.id ? m.rib_a_changer || [] : [] } : {}), ...(v ? {} : { calcule: 'en direct (le robot de nuit ne l’a pas encore gardé)' }), consigne: `rib_a_changer : à dire à ${PRENOM} (H4 : mettre la carte ou le RIB de ${S_ABO} sur le site) ; doit_payer « à trancher » : decider_lmnp ou decider_gestion.` };
 }

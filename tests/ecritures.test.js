@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { affecter, aNouveaux, passer, tenirAnnee, operationsEstimees, resultatDe } from '../api/_ecritures.js';
 import { liasseIS } from '../api/_liasse_is.js';
 import { FCI, CHELSY } from '../api/_config.js';
-import { estimer2026 as estFci } from '../api/_fci.js';
-import { estimer2026 as estChelsy, reporterDeficits } from '../api/_chelsy.js';
+import { estimerAnnee as estFci } from '../api/_fci.js';
+import { estimerAnnee as estChelsy, reporterDeficits } from '../api/_chelsy.js';
 
 const bal = (cfg) => cfg.liasse.annees['2025'].balance;
 const ouverture = (cfg) => bal(cfg).map((x) => ({ num: x.num, lib: x.lib, solde: x.ouverture }));
@@ -40,7 +40,7 @@ test('à-nouveaux 2026 FCI : équilibrés, perte 2025 (41 422 €) au report à 
 
 test('FCI 2026 tenu par l’outil : FEC → liasse = estimation, contrôles verts', () => {
   const est = estFci();
-  const ops = operationsEstimees(est, FCI.estimation2026, { an: 2026, banque: FCI.estimation2026.ecritures.banque });
+  const ops = operationsEstimees(est, FCI.estimation, { an: 2026, banque: FCI.estimation.ecritures.banque });
   assert.deepEqual(ops.erreurs, []);
   const t = tenirAnnee({ an: 2026, balancePrecedente: bal(FCI), operations: ops.operations });
   assert.deepEqual(t.erreurs, []);
@@ -56,7 +56,7 @@ test('FCI 2026 tenu par l’outil : FEC → liasse = estimation, contrôles vert
 
 test('Chelsy 2026 tenu par l’outil : parts de SCI en réintégration, résultat fiscal = estimation', () => {
   const est = estChelsy();
-  const ops = operationsEstimees(est, CHELSY.estimation2026, { an: 2026, banque: CHELSY.estimation2026.ecritures.banque });
+  const ops = operationsEstimees(est, CHELSY.estimation, { an: 2026, banque: CHELSY.estimation.ecritures.banque });
   assert.deepEqual(ops.erreurs, []);
   assert.equal(ops.reintegrations.length, 1);
   const t = tenirAnnee({ an: 2026, balancePrecedente: bal(CHELSY), operations: ops.operations });

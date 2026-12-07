@@ -2,11 +2,12 @@
 // (et un domaine s'il manque), choisis par Gemini (gratuit). Franck peut ensuite la déplacer à la main.
 // Jamais bloquant : si Gemini ne répond pas vite, la tâche reste « Pas encore rangée » jusqu'au prochain chargement.
 import { notion, toProperties, toItem, withRetry, DOMAINS } from './_lib.js';
+import { PRENOM, PROFIL } from './_config.js';
 
 const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
 const parisToday = () => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 
-const CONSIGNE = `Tu ranges les tâches de Franck (entrepreneur français : immobilier locatif, sociétés FCI et Chelsy Invest, formation IA, vie perso) selon la méthode Eisenhower.
+const CONSIGNE = `Tu ranges les tâches de ${PRENOM} (${PROFIL.presentation}) selon la méthode Eisenhower.
 Cases : 1 = important ET pressé (à faire aujourd'hui) ; 2 = important pas pressé (fait avancer ses projets, à planifier) ; 3 = vite fait (pressé mais peu important, quelques minutes) ; 4 = peut attendre (ni important ni pressé).
 Domaines possibles : Personnel, Immobilier, Professionnel, Formation.
 Réponds UNIQUEMENT en JSON : [{"id":"...","case":1,"domaine":"Professionnel"}, ...], une entrée par tâche.`;

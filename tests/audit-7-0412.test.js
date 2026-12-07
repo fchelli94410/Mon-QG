@@ -73,7 +73,7 @@ test('M2 : cas réel 2025 (année close) — écarts expliqués = note grise, au
   assert.equal(projeter(d, { plus: zeros(ch) }).fiable, true);
   const h = alerteCommun(d.coherence, d.autocontrole);
   assert.doesNotMatch(h, /bloc alerte|⛔|c0392b/);
-  assert.match(h, /Écarts avec la liasse Fideliance expliqués : Charges : FEC 2 119,31 €/);
+  assert.match(h, /Écarts avec la liasse du cabinet expliqués : Charges : FEC 2 119,31 €/);
   assert.match(h, /Intérêts du prêt LCL \(part du studio\) : écart -1\s015,75\s€/);
 });
 
@@ -81,7 +81,7 @@ test('M2 : cas réel 2025 (année close) — écarts expliqués = note grise, au
 async function cartes(rep) {
   const app = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [] };
   const ctx = { document: { getElementById: () => app }, window: { QG_lisible: (m) => m }, fetch: async (u) => ({ status: 200, ok: true, json: async () => rep(u) }), console, Date, URL, setTimeout };
-  vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8'), ctx);
+  vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('../public/reglages.js', import.meta.url), 'utf8'), ctx); vm.runInContext(fs.readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8'), ctx);
   await new Promise((r) => setTimeout(r, 100));
   const carte = (titre) => { const i = app.innerHTML.indexOf(`<h2>${titre}</h2>`); return app.innerHTML.slice(i, app.innerHTML.indexOf('</article>', i)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); };
   return carte;
@@ -91,10 +91,10 @@ test('M3 : carte FCI — une correction des chiffres communs écartée (« 6.392
   const ignorees = []; const base = fusion(BASE, { 'flux.loyer_bureau_sm_fci.annees.2026': { valeur: '6.392' } }, ignorees);
   assert.equal(ignorees.length, 1);
   const fci = { ...etatFci(base), ignorees };
-  const carte = await cartes((u) => u.startsWith('/api/fci') ? fci : u.startsWith('/api/lmnp?vue') ? { absent: true, an: 2026 } : { erreur: 'x' });
+  const carte = await cartes((u) => u.startsWith('/api/home?op=fci') ? fci : u.startsWith('/api/lmnp?vue') ? { absent: true, an: 2026 } : { erreur: 'x' });
   assert.match(carte('FCI'), /⚠ Correction ignorée \(montant illisible\) 6\.392/);
   // sans correction écartée : pas d'avertissement
-  const propre = await cartes((u) => u.startsWith('/api/fci') ? etatFci(BASE) : { erreur: 'x' });
+  const propre = await cartes((u) => u.startsWith('/api/home?op=fci') ? etatFci(BASE) : { erreur: 'x' });
   assert.doesNotMatch(propre('FCI'), /Correction ignorée/);
 });
 

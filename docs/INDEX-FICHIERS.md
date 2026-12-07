@@ -57,6 +57,8 @@
 | `api/_doublons.js` | Doublon reconnu par sa fiche (COL19, 06/12) : même entité, fournisseur, montant au centime, jour d’une vraie date des deux noms à 1 jour près (sinon même mois), jamais deux périodes différentes ; on garde la pièce qui remplit une case ; retirée du calcul seulement si même contenu (même empreinte OneDrive), sinon « doublon possible » (même n° de facture, mail + dépôt à la main ou sans signe), compté deux fois ; signalée (`doublons` de etat_lmnp et etat_gestion), jamais supprimée ni déplacée |
 | `api/_nom_range.js` | Nom unique d’une pièce nouvelle (COL19, 06/12 ; robots des mails depuis le 07/12) : « AAAA-MM-JJ - Émetteur - Type - 12,34 EUR - Entité » (`nomRange`, entité en dernier, montant omis s’il est inconnu) et sa lecture (`lireNomRange`, anciens noms compris) ; sans import, chargé aussi par le robot du PC |
 | `tests/noms-uniques.test.js` | Preuves COL19 (07/12) : les 4 noms des robots des mails par le nom unique, un test par ancien nom lu par tous les lecteurs (lireNom, dateDuNom, montantsDuNom, jourDuNom des doublons, pointage), date exacte gardée dans la fiche (`date_piece`) et lue d’abord par les doublons, règles du robot du PC « nom » ou « type » |
+| `api/_boite_classement.js` | Point 2 (COL4, 07/12) : fiche sûre « groupe|doc » = fichier rangé dans la case d'un autre groupe de la société ; état léger (dossiers, décisions, fiches) de la question « c'est quoi ? » de la nuit (`op=garde&quoi=boite`) |
+| `api/_seance_code.js` | Point 4 (COL7, 07/12) : séance des codes SMS à la date calculée par l'agenda (seancesACode) ; chaque nuit (garde quoi=seance, controles-nuit.yml), tâche datée du jour de la séance créée une semaine avant, une seule par date (source_id seance:<date>), rappel déplacé fermé ; sources et papiers lus dans l'agenda |
 | `api/_boite_question.js` | Question « c'est quoi ? » de la boîte d’arrivée de FCI, Chelsy et perso (COL4, 06/12) : fichier à classer depuis plus de 7 jours = question Oui / Non posée la nuit (plusieurs fichiers seulement si même fournisseur, même type et fiche sûre, 5 au plus ; sinon une par fichier) ; la réponse (action `boite_quoi`) écrit la décision de chaque fichier, et la règle du fournisseur seulement pour une question homogène |
 | `api/_rapprochement.js` | Règles uniques du rapprochement relevé ↔ pièce (V5, 06/12) : euros au centime (centimes entiers, tolérance 0), devise à ±3 % (COL21), tiers concordant (tiersConcorde), fenêtres de date par type de pièce (facture, loyer, prélèvement, « PAYEE », travaux, groupe), sommes exactes, registre « une pièce = une ligne » ; utilisées par rien en trop, débits des sociétés, pointage LMNP, notes de frais et versements LMNP |
 | `api/_echeancier_texte.js` | V5 fin (07/12) : lecture d'un échéancier ou d'un contrat dans son TEXTE (`lireEcheancier` : lignes date + montant, mensualité ; total, solde, régularisation écartés), sans import, réexportée par api/_rapprochement.js et utilisée par le contrôle des pièces des sociétés |
@@ -100,6 +102,8 @@
 | `api/_verite.js` | Règle de vérité (V1, V2, 06-07/12) : enregistrement valeur + source + date + méthode (note libre jamais preuve), refus de tout statut saisi à la main, code de contrôle fixe statutDeControle (7 statuts, seul « vérifié » vert, source en panne = « contrôle impossible »), alerte au-delà de 7 jours ; pièces lues gardées une clé par pièce (noms, vrai texte, montants du texte et libellé qui précède chacun : preuve seulement à côté du code de la case ou du libellé) ; règles des chiffres notés (prouvé, à faire voir, à relire) ; file d'attente commune enFile |
 | `api/_chiffres_connus.js` | Chiffres connus du pointage (sortis de api/_gestion.js le 07/12) : valeur connue d'une case (perso.json et noter_chiffre), conflit perso.json / pièce, écriture d'un chiffre noté sans écraser une valeur prouvée, avis d'impôt à relire |
 | `api/_trancher.js` | V1, 8e relecture (07/12) : seul le clic de Franck dans l'appli lève un conflit entre pièces prouvées (route /api/home?op=trancher : GET liste, POST choix avec la session connectée) ; historique qui, quand, valeur ; hors de portée des outils MCP |
+| `api/_marchands.js` | Point 3 (07/12) : clé du marchand d'un libellé de relevé, ligne mal lue, clés de décision (marchand, règle « sans facture » + empreinte), reprise des décisions de l'an passé, liste de ce qui reste à décider dans le pointage |
+| `api/_marchands_op.js` | Point 3 (07/12) : route /api/home?op=lmnp-marchands : GET ce qui reste à décider, POST « perso » par marchand ou « je valide » une règle, avec la session connectée seulement ; écrit « Pointage décisions.json » par la porte d'écriture |
 | `api/_feuille.js` | Feuille de contrôle (FC1, FC2, 05/12) : une ligne par case dans l’ordre de config/efi.json, pièce source, contrôles, empreinte, signature refusée ou annulée |
 | `api/_pieces.js` | Fiche d’identité de chaque fichier suivi (table `qg_pieces`) : lue dans le contenu (texte du PDF / OCR puis Gemini), une fois par fichier ; le moteur des cases la prend si elle est sûre, sinon le nom ; base en panne = orange (05/12, plan collecte sans trou) |
 | `api/_pieces_taux.js` | Taux de fichiers lisibles avec fiche d’identité, pour les 4 outils (COL2, 06/12) : mesuré chaque nuit (op `pieces-taux`), gardé dans `qg_etat`, montré par etat_lmnp et etat_gestion ; sous 100 % = alerte avec la liste ; scans illisibles comptés à part avec leur raison, quarantaine = sans fiche ; jusqu’au 30/06, l’année précédente aussi |
@@ -153,7 +157,8 @@
 ## public/ — écrans
 | Fichier | Rôle |
 |---|---|
-| `public/depenses.js` | Onglet « Dépenses du mois » de FCI et Chelsy (écarts à régler, notes de frais) |
+| `public/depenses.js` | Onglet « Dépenses du mois » des sociétés (écarts à régler, notes de frais) |
+| `public/reglages.js` | Réglages lus par les écrans (prénom, sociétés, noms, cartes, notes) : fichier ÉCRIT par `scripts/reglages-client.mjs` depuis config/, ne pas modifier à la main (T13, 07/12) |
 | `public/liasse-is.js` | Onglet « Déclaration » de FCI et Chelsy : chaque case de la liasse à recopier sur impots.gouv (05/12) |
 | `public/suivi.html` | Page « Tableau d’avancement » (`/suivi`, SUI1, 06/12), ouverte depuis « Mes comptes » |
 | `public/suivi.js` | Écran du tableau d'avancement : montre les nombres calculés par le serveur (op suivi), choix de l'année |
@@ -172,6 +177,7 @@
 | `public/manifest.webmanifest` | Déclaration de l'appli installable (PWA) |
 | `public/ou-trouver.js` | Onglet « Collecte » commun à Perso et Chelsy : où trouver chaque document |
 | `public/trancher.js` | Page Gestion, « Deux valeurs prouvées » (8e relecture V1) : valeurs, pièces et un bouton par valeur ; POST /api/home?op=trancher avec la session de Franck |
+| `public/marchands.js` | Page LMNP, point 3 (07/12) : lignes du relevé mal lues, règles « sans facture » à valider, dépenses sans papier par marchand (case « perso », rien coché d'avance) |
 
 ## robots/ — GitHub Actions
 | Fichier | Rôle |
@@ -191,6 +197,7 @@
 ## scripts/, pc/, outils/
 | Fichier | Rôle |
 |---|---|
+| `scripts/reglages-client.mjs` | Écrit `public/reglages.js` (réglages lus par les écrans) depuis config/profil.json et config/gestion.json ; à relancer après chaque changement de ces réglages ; vérifié par tests/reglages-client.test.js (T13, 07/12) |
 | `scripts/comparer-fonctions.mjs` | Compare les fonctions de la vraie base à `docs/fonctions-memoire.sql` (chaque nuit) |
 | `scripts/restaurer-sauvegarde.sh` | Restaure la sauvegarde de nuit dans une base vide et la compare (lignes, colonnes, valeurs) ; chaque nuit et dans les tests (faille A14) |
 | `scripts/export-compta.mjs` | Export complet en CSV et en PDF (06/12 ; 07/12 : toutes les tables de la sauvegarde, récapitulatifs par année et société, LISEZ-MOI) depuis la sauvegarde de nuit, les FEC et les fichiers de décisions, sans Vercel, Supabase ni Notion ; relu en mémoire puis relu sur le disque avant d'être donné pour bon (CON2) |
@@ -224,6 +231,8 @@
 | `pc/passage-sites.bat` | Double-clic : passage de relevé sur tous les sites (lecture seule) : résultat de connexion et texte masqué des pages paiement et profil, copié dans OneDrive « 00 - Claude/Passages sites » ; puis relevé du Word de Franck (`pc/releve-word.mjs`) |
 | `pc/releve-word.mjs` | COL14 (07/12) : tableau avec texte sans titres reconnus = erreur, paragraphes hors tableau comptés ; lignes d'une cellule comptées sauf titres de section connus, tableaux sans titres ignorés, date de modification et chemin OneDrive du Word notés ; relit sur le PC le même Word « Collecte compta 2026 - sites et sources vN » que pc/coffre.mjs (colonne MDP, version la plus récente), tous ses tableaux ; toute ligne douteuse refusée (fusion sur une colonne comparée, décalage gridBefore/gridAfter, suivi des modifications, mc:AlternateContent, tableau imbriqué, vMerge sans ligne au-dessus, texte sans Site), relevé partiel en erreur ; n'envoie que des empreintes scrypt des 6 colonnes de l'outil (Site et Identifiant obligatoires), « compte clos » oui/non et la place de chaque ligne, jamais le mot de passe ni la Description ; OneDrive « 00 - Claude/Passages sites/releve-word.json », lu par l'écran /sites (api/_comparaison_word.js) |
 | `api/_comparaison_word.js` | COL14 (07/12) : « Word modifié depuis la relecture » (lireDateWord par Graph), lignes d'une cellule = pas relu ; comparaison du Word de Franck avec le tableau des sites (l'outil fait foi) : ecartsWord (par empreinte, sans valeur du Word), comparaisonWord (relevé valide, complet, récent et non vide, sinon « Word pas relu » ; colonnes non comparées), lecture du relevé dans OneDrive ; sorti de api/_sites.js |
+| `api/_societes_modules.js` | Modules de calcul de chaque société tenue (T13, 07/12) : seul endroit qui relie l'identifiant d'une société de config/gestion.json à son fichier de calcul (api/_fci.js, api/_chelsy.js) ; société sans module = « calculs non disponibles » |
+| `api/_societe_commun.js` | Règles communes aux sociétés à l'IS (T13, 07/12) : impôt sur les sociétés, report des pertes, année close lue dans la configuration, mois connus, parts de SCI ; ré-exportées par api/_chelsy.js |
 | `pc/ocr.ps1` | Lecture d'un scan avec l'OCR intégré à Windows (local, gratuit) |
 | `pc/pj-outlook.ps1` | Enregistre les pièces jointes utiles des mails d'Outlook du PC (filet de sécurité) |
 | `pc/ranger.mjs` | Robot de rangement : reconnaît un PDF par son contenu et le copie au bon endroit |
@@ -235,6 +244,8 @@
 |---|---|
 | `config/suivi.json` | Préalables du tableau d'avancement (espace pro par SIREN, plateforme de factures, relecteur) : échéance par année, SIREN, ce qui est fait et quand |
 | `config/boites.json` | Boîtes mail des adresses de facturation (COL15, 06/12) : boîte principale lue par le tri (avec Indésirables), cf@fci-consulting.fr non connectée, Gmail jamais lu, délai de 48 h, sources connues hors catalogue |
+| `config/profil.json` | Profil de l'utilisateur (T13, 07/12) : prénom, nom, présentation pour l'IA, dossiers OneDrive (Claude, pièces reçues, impôts par année avec <an>, règles des mails), nom et motif du cabinet comptable ; lu par api/_config.js (PROFIL, dossierProfil, CABINET) |
+| `config/tri.json` | Rangement des mails (T13, 07/12) : règles de secours (expéditeurs → Immobilier, Sociétés, Pro et projets, Perso) quand le fichier des règles OneDrive est illisible, expéditeurs sans intérêt, mots des anciens dossiers Outlook à regrouper ; lu par api/_config.js (TRI), utilisé par api/_tri.js et api/_tri_boite.js |
 | `config/demandes.json` | Demandes de papiers préparées seules : quels papiers sont « sans paiement », délai avant relance, adresse du comptable, gérants des SCI pour la 2072, réglages de la veille |
 | `config/calendrier.json` | Dates limites des déclarations (date fixe ou règle), source, confirmée ou estimée, fait le ; obligations de FCI et de Chelsy (T12) avec « s'applique », « sans objet » ou « à confirmer », condition et raison |
 | `config/chelsy.json` | Chelsy Invest : bilan 2025 (source, charges) et références |

@@ -20,7 +20,7 @@ test('alerte rouge : le texte venu des données est échappé', () => {
   const h = alerte({ autocontrole: { ok: false, anomalies: [{ code: 'x', detail: '"><script>alert(1)</script>' }] } });
   assert.ok(!h.includes('<script>'));
 });
-test('FCI, Chelsy, perso et gestion appellent bien l\'alerte', () => {
-  for (const f of ['fci', 'chelsy', 'perso', 'gestion']) assert.match(fs.readFileSync(new URL(`../public/${f}.js`, import.meta.url), 'utf8'), /LMNPJeu\.alerte/);
+test('écran des sociétés, perso et gestion appellent bien l\'alerte', () => {
+  for (const f of ['societe', 'perso', 'gestion']) assert.match(fs.readFileSync(new URL(`../public/${f}.js`, import.meta.url), 'utf8'), /LMNPJeu\.alerte/);
   assert.match(fs.readFileSync(new URL('../public/gestion.html', import.meta.url), 'utf8'), /lmnp-jeu\.js/);
 });

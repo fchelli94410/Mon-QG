@@ -13,7 +13,7 @@
 //  - une case déjà reçue avec sa pièce reste verte ; une année close n'est jamais touchée ;
 //  - chaque source d'une boîte non lue va dans la liste des trous (boites.trous ; etat_lmnp / etat_gestion › boites_non_lues).
 // Gmail n'est JAMAIS lu (api/_chercher.js, api/_regles.js) : la seule sortie est de changer l'adresse de facturation.
-import { BOITES, LMNP, GESTION } from './_config.js';
+import { BOITES, LMNP, GESTION, PRENOM } from './_config.js';
 import { valeurEtat } from './_etat.js';
 
 export const CLE_PASSAGES = 'boites-passages';
@@ -206,5 +206,5 @@ export async function controlesBoitesNuit({ lire, ecrire, maintenant = Date.now(
   const etats = etatsBoites({ ...(await retenirDebut(await lirePassages(lire), { lire, ecrire, maintenant })), maintenant, conf });
   const sources = (e) => ((e.sourcesHorsCases || []).length ? ` (sources : ${e.sourcesHorsCases.map((s) => s.nom).join(', ')})` : '');
   return etats.filter((e) => !e.lue && !e.neutre && aDesSources(e, conf))
-    .map((e) => (e.attenteFranck ? { decl: 'boîtes mail', message: `en attente de Franck : ${e.message}${sources(e)}`, bloquant: false } : { decl: 'boîtes mail', message: `${e.message}${sources(e)}`, bloquant: true }));
+    .map((e) => (e.attenteFranck ? { decl: 'boîtes mail', message: `en attente de ${PRENOM} : ${e.message}${sources(e)}`, bloquant: false } : { decl: 'boîtes mail', message: `${e.message}${sources(e)}`, bloquant: true }));
 }

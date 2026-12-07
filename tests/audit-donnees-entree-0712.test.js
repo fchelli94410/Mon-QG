@@ -158,7 +158,7 @@ test('S7 : lignes du FEC absentes : exercice 2026 = écritures de Mon QG (rien �
   assert.deepEqual([r.etat, r.ok, r.aCollecter[0].source, r.aCollecter[0].demander], ['inconnu', null, 'Mon QG', false]);
   const s25 = sourceFEC(FCI, 2025, 'fci');
   assert.deepEqual([s25.source, s25.case], ['cabinet', 'fci|comptes|fec']);
-  assert.match(s25.ou, /mails reçus de Fideliance/);
+  assert.match(s25.ou, /mails reçus du cabinet/);
   assert.match(s25.demander, /seulement si introuvable/);
   assert.equal(sourceFEC({}, 2026).source, 'inconnue');
 });
@@ -375,7 +375,7 @@ test('G4 : FEC 2025 de FCI et Chelsy manquant = « à retrouver » (mails, OneDr
     const c = marquerConnuEtDemande(docDeLAnnee(d, 2025), { periode: '2025', etat: 'manque' }, 2025, [], s, {});
     // F-c : « ou » dit déjà « mails reçus … puis OneDrive » : repris tel quel, sans texte en double
     assert.equal(c.aRetrouver, d.ou, s);
-    assert.match(c.aRetrouver, /^mails reçus de Fideliance.*puis OneDrive/, s);
+    assert.match(c.aRetrouver, /^mails reçus (de|du) [^ ]+.*puis OneDrive/, s);
     assert.doesNotMatch(c.aRetrouver, /mails reçus.*mails reçus/, s);
     assert.ok(!c.aDemander && !c.demande, `${s} : pas de demande`);
     assert.equal(destinataire(docDeLAnnee(d, 2025), COMPTABLE), null, `${s} : aucun brouillon au comptable`);
@@ -390,7 +390,7 @@ test('G4 : FEC 2025 de FCI et Chelsy manquant = « à retrouver » (mails, OneDr
   assert.ok(!marquerConnuEtDemande(docDeLAnnee(doc('fci', 'comptes', 'fec'), 2026), { periode: '2026', etat: 'manque' }, 2026, [], 'fci', {}).aRetrouver);
   const t = textePapiers(['FCI › FEC 2025 : à retrouver (mails reçus, puis OneDrive)'], '2026-12-07');
   assert.match(t.detail, /cherche les papiers à retrouver/);
-  assert.match(t.detail, /Fideliance seulement en dernier recours/);
+  assert.match(t.detail, /le cabinet seulement en dernier recours/);
   assert.doesNotMatch(t.detail, /« prépare les demandes des papiers manquants »/);
 });
 

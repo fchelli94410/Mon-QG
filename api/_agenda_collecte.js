@@ -184,7 +184,7 @@ export function agendaCollecte({ auj = aujourdhuiParis(), config = CONFIG(), hor
   /** @type {any[]} */
   const cases = [];
   // une source est « à code » si l'un de ses documents le dit (« Crédit Agricole Pro (code SMS) » vaut pour ses autres papiers)
-  const aCodeSrc = new Set(docs.filter((x) => aCode(x.doc.ou)).map((x) => sansAccents(nomSource(x.doc.ou))));
+  const aCodeSrc = new Set(docs.filter((x) => aCode(x.doc.ou) || x.doc.collecte === 'seance').map((x) => sansAccents(nomSource(x.doc.ou))));
   for (const x of docs) {
     const code = aCodeSrc.has(sansAccents(nomSource(x.doc.ou)));
     for (const a of [an - 1, an, an + 1]) {

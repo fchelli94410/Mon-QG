@@ -14,8 +14,9 @@
 import { LISIBLE, SOURCES, depotSupabase } from './_pieces.js';
 import { valeurEtat } from './_etat.js';
 import { estLocataire } from './_locataires.js';
+import { IDS_SOCIETES } from './_config.js';
 
-export const DOMAINES = ['lmnp', 'fci', 'chelsy', 'perso'];
+export const DOMAINES = ['lmnp', ...IDS_SOCIETES, 'perso']; // 07/12 (T13) : config/gestion.json
 export const MAX_LISTE = 50; // fichiers listés au plus (le nombre exact est toujours dit)
 export const VIEILLE_MS = 36 * 3600e3; // mesure de plus de 36 h : le robot de nuit n'est pas passé
 const ILLISIBLE = /^illisible/; // 06/12 (relecture) : une quarantaine compte comme « sans fiche », pas à part

@@ -91,7 +91,7 @@
     },
     {
       "source": "/chelsy",
-      "destination": "/chelsy.html"
+      "destination": "/societe.html"
     },
     {
       "source": "/api/fci",
@@ -99,7 +99,7 @@
     },
     {
       "source": "/fci",
-      "destination": "/fci.html"
+      "destination": "/societe.html"
     },
     {
       "source": "/comptes",

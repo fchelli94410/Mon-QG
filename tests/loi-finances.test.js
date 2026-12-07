@@ -31,7 +31,7 @@ test('absente : signalée', () => {
 });
 
 test('config réelle : loi de finances 2027 datée, sourcée, mesures avec effet pour Franck', () => {
-  const l = FISCALITE.loiFinances2027;
+  const l = FISCALITE.loiFinances;
   assert.ok(l.source && l.verifieLe && l.prochaineEtape);
   for (const m of l.mesures) assert.ok(m.sujet && m.texte && m.statut && m.effet);
 });

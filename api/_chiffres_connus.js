@@ -2,7 +2,7 @@
 // (config/perso.json et chiffres notés par noter_chiffre → qg_etat « chiffres_connus »), écriture d'un chiffre noté et avis
 // d'impôt à (re)lire. Règles V1 (api/_verite.js) : rien n'est vert sans preuve (pièce à vrai texte, relue, montant trouvé).
 // Fonctions pures, ré-exportées par api/_gestion.js.
-import { PERSO } from './_config.js';
+import { PERSO, PRENOM } from './_config.js';
 import { noteProuvee, noteAFaireVoir, chiffresDePerso, traiteParNote, memeChiffre } from './_verite.js';
 
 // doc.connu : « 1GB » (mot cherché dans les revenus de l'année) ou { cle: "avis.avance", mot, libelle, decalage }
@@ -18,7 +18,7 @@ import { noteProuvee, noteAFaireVoir, chiffresDePerso, traiteParNote, memeChiffr
 //  - Scan sans texte : note gardée « à faire voir à Franck » (décision proposée), plus relancée à la relecture.
 const avecTexte = (v) => ({ ...v, prouve: v.prouve === true, texte: `${v.libelle} : ${v.montant} €` });
 const fr = (m) => `${m} €`;
-const motifDeux = (n) => `${(n.conflit.autres || []).length ? `${2 + n.conflit.autres.length} pièces prouvées disent` : 'deux pièces prouvées disent'} ${[n, n.conflit, ...(n.conflit.autres || [])].map((x) => `${fr(x.montant)} (${x.source})`).join(' et ')} : décision écrite de Franck attendue`;
+const motifDeux = (n) => `${(n.conflit.autres || []).length ? `${2 + n.conflit.autres.length} pièces prouvées disent` : 'deux pièces prouvées disent'} ${[n, n.conflit, ...(n.conflit.autres || [])].map((x) => `${fr(x.montant)} (${x.source})`).join(' et ')} : décision écrite de ${PRENOM} attendue`;
 export function valeurConnue(doc, an, perso = PERSO) {
   const k = doc && doc.connu;
   if (!k) return null;
@@ -88,11 +88,11 @@ export function noterChiffreDans(notes, { an, cle, libelle, montant, source, rel
   const egal = (x) => Math.abs(x) === Math.abs(montant);
   const garde = avant ? { decision: avant.decision, historique_decisions: avant.historique_decisions, proposition: avant.proposition } : {};
   const sansVide = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
-  const choix = decision && decision.par === 'Franck' && decision.via === 'écran' && avant && valeursAuChoix(avant).some(egal) ? valeurChoisie(avant, montant) : null;
+  const choix = decision && decision.par === `${PRENOM}` && decision.via === 'écran' && avant && valeursAuChoix(avant).some(egal) ? valeurChoisie(avant, montant) : null;
   if (choix) {
     const ecartees = valeursPrises(avant).filter((x) => !egal(x.montant)).filter((x, i, t) => t.findIndex((y) => Math.abs(y.montant) === Math.abs(x.montant)) === i);
     const histo = avant.decision ? [...(avant.historique_decisions || []), avant.decision].slice(-10) : null;
-    l.push({ ...choix, ...(cle ? { cle } : {}), libelle, decision: { par: 'Franck', via: 'écran Mon QG (session connectée)', quand: String(decision.quand || date), date, montant: choix.montant, ecarte: ecartees.map((x) => x.montant), ecartees }, ...(histo ? { historique_decisions: histo } : {}) });
+    l.push({ ...choix, ...(cle ? { cle } : {}), libelle, decision: { par: `${PRENOM}`, via: 'écran Mon QG (session connectée)', quand: String(decision.quand || date), date, montant: choix.montant, ecarte: ecartees.map((x) => x.montant), ecartees }, ...(histo ? { historique_decisions: histo } : {}) });
   } else if (avant && avant.decision && !deux && (avant.decision.ecarte || []).some(egal)) {
     l.push(avant); // 5e relecture : montant déjà écarté par une décision écrite de Franck : la note reste, aucun conflit relancé
   } else if (avant && !noteProuvee(nouvelle)) {

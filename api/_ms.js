@@ -3,6 +3,7 @@
 // ni lisibles par la page). Chaque appareil (PC, iPhone) a sa propre connexion.
 
 import crypto from 'node:crypto';
+import { PRENOM } from './_config.js';
 
 // Droits demandés : lire et écrire dans l'agenda (créer les rendez-vous ajoutés depuis Mon QG).
 export const MS_SCOPE = 'Calendars.ReadWrite offline_access';
@@ -119,7 +120,7 @@ const dayBefore = (ymd) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDat
 export const CAT_FAIT = 'Fait (Mon QG)';
 export async function finirRdv(accessToken, id, fait = true) {
   const brut = String(id || '').replace(/^ms_/, '');
-  if (!accessToken) return { erreur: 'Outlook non connecté côté serveur : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
+  if (!accessToken) return { erreur: `Outlook non connecté côté serveur : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` };
   if (!brut) return { erreur: 'Rendez-vous sans identifiant.' };
   const url = 'https://graph.microsoft.com/v1.0/me/events/' + encodeURIComponent(brut);
   const h = { Authorization: `Bearer ${accessToken}`, Prefer: 'outlook.timezone="UTC"' };
@@ -466,7 +467,7 @@ export async function readDoc(accessToken, id) {
   if (meta.status === 401 || meta.status === 403) return { reconnect: true };
   if (!meta.ok) throw new Error('Document introuvable (' + meta.status + ')');
   const m = await meta.json();
-  if (!TEXT_EXT.test(m.name || '')) return { nom: m.name, texte: null, note: "Ce type de document (Word, PDF, Excel…) ne se lit pas en entier par la voix : utilise l'extrait de la recherche, ou dis à Franck que Claude peut le lire en détail." };
+  if (!TEXT_EXT.test(m.name || '')) return { nom: m.name, texte: null, note: `Ce type de document (Word, PDF, Excel…) ne se lit pas en entier par la voix : utilise l'extrait de la recherche, ou dis à ${PRENOM} que Claude peut le lire en détail.` };
   const r = await fetch(base + '/content', { headers: { Authorization: `Bearer ${accessToken}` } });
   if (!r.ok) throw new Error('Lecture impossible (' + r.status + ')');
   const t = await r.text();

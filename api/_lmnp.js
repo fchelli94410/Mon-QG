@@ -5,7 +5,7 @@
 
 // 06/12 (V6) : les écritures de Franck (décisions, charges, reports) sont dans api/_lmnp_decisions.js (porte d'écriture, file, versions)
 export { deciderPointage, deciderDoc, ajouterChargeLMNP, majReportLMNP } from './_lmnp_decisions.js';
-import { appliquerAuPointage } from './_lmnp_decisions.js';
+import { appliquerAuPointage } from './_lmnp_decisions.js'; import { fusionnerReglesAnterieures } from './_marchands.js'; // point 3
 import { docDeLAnnee } from './_doc_annee.js';
 import { enFile } from './_porte.js'; // même file que les décisions sur « Pointage bancaire.json »
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
@@ -20,7 +20,7 @@ import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites, fondsTravauxEnCharge } from './_controles.js'; import { seuilsLMNP } from './_controles_compta.js'; // 06/12 (L13)
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC, reglesFEC } from './_fec.js';
-import { LMNP as CONFIG_LMNP, FISCALITE, PERSO, EFI, POINTAGE } from './_config.js';
+import { LMNP as CONFIG_LMNP, FISCALITE, PERSO, EFI, POINTAGE, CABINET, SOCIETE_GERANT, chiffresSociete, PRENOM, DEPOT } from './_config.js';
 import { construireFeuille } from './_feuille.js'; // 05/12 (FC1, FC2) : feuille de contrôle
 import { dateDuNom, dateModif, nfc, anneeDuNom, anneesDuNom, periodeDuDocument, moisCouvert, exerciceDe, anValide } from './_lmnp_dates.js';
 import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, horsTotaux, dateVide, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
@@ -241,7 +241,7 @@ export async function attendusMonQG() {
   try {
     for (const r of await openRelances()) {
       const texte = `${r.dossier} ${r.contact || ''} ${r.projet || ''}`;
-      if ((r.projet === 'LMNP' || /lmnp|copro|syndic|loyer|appel de|fideliance/i.test(texte)) && DOC_ATTENDU.test(texte + ' ' + (r.notes || '')))
+      if ((r.projet === 'LMNP' || (/lmnp|copro|syndic|loyer|appel de/i.test(texte) || CABINET.motif.test(texte))) && DOC_ATTENDU.test(texte + ' ' + (r.notes || '')))
         sortie.push({ bien: bienDe(texte), titre: r.dossier, source: `Relance (${r.contact || '?'})`, date: r.prochaine_relance, lien: r.lien });
     }
   } catch (e) { sortie.push({ bien: 'Tous les biens', titre: 'Relances Mon QG illisibles : ' + e.message, source: 'erreur' }); }
@@ -285,7 +285,8 @@ export async function sourcesPointage(at, an, { debut = Date.now() } = {}) {
   }
   const { fichiers } = await fichiersDe(at, LMNP);
   const justifs = fichiers.map((f) => `${f.dossier.slice(LMNP.length + 1)}/${f.nom}`.replace(/^\//, ''));
-  const decisions = (await contenuJson(at, decisionsChemin(an))) || {};
+  // point 3 (07/12) : décisions par marchand et règles validées l'an dernier valent encore (api/_marchands.js)
+  const decisions = fusionnerReglesAnterieures((await contenuJson(at, decisionsChemin(an))) || {}, (await contenuJson(at, decisionsChemin(an - 1))) || {});
   // justificatifs des sociétés (factures et notes de frais), chemin « FCI/… » ou « Chelsy/… »
   const justifsSocietes = {};
   for (const { nom, dossiers: modeles } of CONFIG_LMNP.pointageSocietes.justificatifs) {
@@ -315,6 +316,7 @@ export async function deposerPointage(at, an, data) {
     });
     const aRefaire = Object.keys(decisions).filter((cle) => p.lignes.some((l) => l.cle === cle && (statutJuge(l) === 'à justifier' || l.parDefaut)));
     for (const cle of aRefaire) appliquerAuPointage(p, cle, decisions[cle]);
+    (await import('./_marchands_op.js')).reappliquerDecisions(p, decisions); // point 3 : décisions par marchand et règles validées
     const r = await fetch(`${G}${cheminApi(pointageChemin(an))}:/content`, {
       method: 'PUT',
       headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' },
@@ -455,7 +457,8 @@ async function lirePointage(at, an) {
   const LE = await import('./_lmnp_entrees.js');
   const lire = { // onglets Recettes et Charges lus une fois
     registre: async () => { const [recettes, charges] = await Promise.all(['Recettes', 'Charges'].map((o) => lireOnglet(at, registreChemin(an), o))); return { recettes, charges }; },
-    decisions: () => contenuJson(at, decisionsChemin(an)),
+    // point 6 (07/12) : décisions par émetteur de l'an dernier valent encore (comme les marchands du point 3)
+    decisions: async () => { const [n, n1] = await Promise.all([contenuJson(at, decisionsChemin(an)), contenuJson(at, decisionsChemin(an - 1)).catch((e) => { if (e && e.reconnect) throw e; throw new Error(`décisions ${an - 1} illisibles (${(e && e.message) || e})`); })]); return fusionnerReglesAnterieures(n || {}, n1 || {}); },
     // 07/12 (COL12) : historiques annuels de plateforme relus, avec leur date de modification (mémoire de texteDe invalidée)
     texte: (/** @type {string} */ c) => LE.texteHistorique(LMNP, c, { meta: (f) => g(at, cheminApi(f) + '?$select=lastModifiedDateTime'), texteDe: async (f) => (await import('./_compta.js')).texteDe(at, f) })
   };
@@ -548,7 +551,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   const boites = await import('./_boites.js').then((x) => x.boitesDeLEcran(null, biens, { an })).catch((e) => ({ etats: [], trous: [], erreur: e.message })); if (boites.erreur) erreursLecture.push(boites.erreur); // COL15 : boîte de facturation non lue = cases en manque « non vérifié » (à vérifier), source dans boites.trous ; année close jamais touchée
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
   for (const b of biens) { for (const k of Object.keys(b.compte)) total[k] += b.compte[k]; total.a_classer += (b.aClasser || []).length; }
-  const data = /** @type {any} */ ({ an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions, verifPartout: { fichiers: partout.length, erreur: partoutErreur, ms: msPartout }, erreursLecture, boites, doublons, fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches.size } });
+  const data = /** @type {any} */ ({ an, premiereAnnee: CONFIG_LMNP.premiereAnnee || null, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions, verifPartout: { fichiers: partout.length, erreur: partoutErreur, ms: msPartout }, erreursLecture, boites, doublons, fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches.size } });
   if (fichesErreur) { data.sourcesNonLues = [messageFiches(fichesErreur)]; data.fiable = false; }
   // 03/12 : l'écran se vérifie lui-même à chaque calcul ; un point déjà réglé (registre) ne ressort pas, et on dit pourquoi
   const ac = autocontroleEtat(data);
@@ -574,7 +577,7 @@ export function resumeEtatLMNP(d, registre = registreLMNP(d && d.an)) {
   const aClasser = (d.biens || []).flatMap((b) => (b.aClasser || []).map((f) => ({ bien: b.nom, fichier: f.nom, dossier: f.dossier, ...(f.id ? { cle: 'fic|' + f.id } : {}) }))); // 05/12 : cle = pour decider_lmnp
   const boite = ageBoite((d.biens || []).flatMap((b) => b.aClasser || [])); // 05/12 (COL4) : > 7 jours = alerte mineure, > 30 = Ligne d'arrivée bloquée
   const close = ANNEES_CLOSES[d.an], aClore = close ? manquants.splice(0) : []; // année close : rien à demander, Claude cherche et clôt lui-même
-  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total && { ...d.total, manque: manquants.length, introuvable: introuvables.length + aClore.length }, manquants, ...(close && { annee_close: close, a_clore_par_claude_sans_rien_demander: aClore, consigne: aClore.length ? 'Année close : NE DEMANDE RIEN à Franck. Cherche chaque document (chercher_document) ; introuvable partout = point_regle « sans objet » toi-même.' : undefined }), a_verifier: aVerifier, deja_tranche_ne_pas_redemander: introuvables, a_classer: aClasser, boite_arrivee: boite, papiers_a_suivre: (d.biens || []).flatMap((b) => (b.aSuivre || []).map((f) => ({ bien: b.nom, ...f, consigne: 'nouveau papier à suivre : ajouter sa case au catalogue (config/lmnp.json)' }))), ...((d.doublons || []).length ? { doublons: d.doublons } : {}), banque: !close && d.pointage && d.pointage.juge ? d.pointage.juge : null, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null, erreurs_lecture: d.erreursLecture || [], ...((d.sourcesNonLues || []).length ? { sources_non_lues: d.sourcesNonLues, fiable: false } : {}), ...(d.boites && d.boites.trous.length ? { boites_non_lues: d.boites.trous } : {}), autocontrole: d.autocontrole || null }; // 05/12 : fiches des pièces non lues = à dire
+  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total && { ...d.total, manque: manquants.length, introuvable: introuvables.length + aClore.length }, manquants, ...(close && { annee_close: close, a_clore_par_claude_sans_rien_demander: aClore, consigne: aClore.length ? `Année close : NE DEMANDE RIEN à ${PRENOM}. Cherche chaque document (chercher_document) ; introuvable partout = point_regle « sans objet » toi-même.` : undefined }), a_verifier: aVerifier, deja_tranche_ne_pas_redemander: introuvables, a_classer: aClasser, boite_arrivee: boite, papiers_a_suivre: (d.biens || []).flatMap((b) => (b.aSuivre || []).map((f) => ({ bien: b.nom, ...f, consigne: 'nouveau papier à suivre : ajouter sa case au catalogue (config/lmnp.json)' }))), ...((d.doublons || []).length ? { doublons: d.doublons } : {}), banque: !close && d.pointage && d.pointage.juge ? d.pointage.juge : null, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null, erreurs_lecture: d.erreursLecture || [], ...((d.sourcesNonLues || []).length ? { sources_non_lues: d.sourcesNonLues, fiable: false } : {}), ...(d.boites && d.boites.trous.length ? { boites_non_lues: d.boites.trous } : {}), autocontrole: d.autocontrole || null }; // 05/12 : fiches des pièces non lues = à dire
 }
 
 // =====================================================================
@@ -603,21 +606,22 @@ const A_VERIFIER = /à vérifier|à confirmer|non comptée|pr[ée]vision|estimat
  *  @param {any} at @param {number} an @param {string[]} sourcesNonLues */
 async function fecFCIDe(at, an, sourcesNonLues) {
   try {
-    const { fecAnnee } = await import('./_compta.js'); const { FCI } = await import('./_config.js');
-    const f = /** @type {any} */ (await fecAnnee(at, an, { entite: 'FCI', siren: /** @type {any} */ (FCI).siren }));
-    if (f && f.nonLu) sourcesNonLues.push(`FEC ${an} FCI non lu (${f.erreur || 'erreur'}) : revenus de gérant (644, 646) non recalculés`);
+    const { fecAnnee } = await import('./_compta.js');
+    const G = SOCIETE_GERANT; if (!G) return null; // 07/12 (T13) : société qui verse la rémunération du gérant (config/gestion.json)
+    const f = /** @type {any} */ (await fecAnnee(at, an, { entite: G.court, siren: /** @type {any} */ (chiffresSociete(G.id) || {}).siren }));
+    if (f && f.nonLu) sourcesNonLues.push(`FEC ${an} ${G.court} non lu (${f.erreur || 'erreur'}) : revenus de gérant (644, 646) non recalculés`);
     if (!(f && f.comptes && !f.rejete && !f.nonLu)) return null;
     // 07/12 (M8 ; 2e relecture F4) : clos seulement si l'outil a enregistré la clôture (qg_etat cloture:fci:<an>)
     let clos = false;
-    try { const { etatLire } = await import('./_souvenirs.js'); const { valeurEtat } = await import('./_etat.js'); clos = !!valeurEtat(await etatLire(`cloture:fci:${an}`)); } catch (e) { if (e && /** @type {any} */ (e).reconnect) throw e; }
+    try { const { etatLire } = await import('./_souvenirs.js'); const { valeurEtat } = await import('./_etat.js'); clos = !!valeurEtat(await etatLire(`cloture:${G.id}:${an}`)); } catch (e) { if (e && /** @type {any} */ (e).reconnect) throw e; }
     return { comptes: f.comptes, nom: f.nom, clos };
   } catch (e) {
     if (e && /** @type {any} */ (e).reconnect) throw e;
-    sourcesNonLues.push(`FEC ${an} FCI non lu (${(e && /** @type {any} */ (e).message) || e}) : revenus de gérant (644, 646) non recalculés`); return null;
+    sourcesNonLues.push(`FEC ${an} ${SOCIETE_GERANT ? SOCIETE_GERANT.court : ''} non lu (${(e && /** @type {any} */ (e).message) || e}) : revenus de gérant (644, 646) non recalculés`); return null;
   }
 }
 
-export function calculerChiffres({ charges, recettes, amortissements, reports, an = 2026 }) {
+export function calculerChiffres({ charges, recettes, amortissements, reports, an = new Date().getFullYear() }) { // 07/12 (T13) : plus 2026 écrit en dur
   const erreurs = [];
   const infos = [];
   const parLigne = { 242: 0, 244: 0, 294: 0 };
@@ -863,7 +867,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements, an, charges), ...(ANNEES_CLOSES[an] ? [] : ecartsFEC), ...provisionsRededuites(fusionProvisions(fusionProvisions(provFEC || [], PROVISIONS_INITIALES[an] || []), Array.isArray(provLues) ? provLues : []), charges)], registre).affiches;
   const copie = CONFIG_LMNP.copieTest?.annee === an ? ecartsCopieTest(empreinteRegistre({ Charges: charges, Recettes: recettes, Amortissements: amortissements, Reports: reports, Immobilisations: immobilisations, 'Bilan N-1': bilan }), CONFIG_LMNP.copieTest).map((e) => ({ code: 'copie_test_perimee', detail: `Copie de test du registre à refaire (${CONFIG_LMNP.copieTest.fichier}) : ${e.detail}` })) : []; // 05/12 (faille A13) : entretien, sans effet sur les chiffres
   const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux, ...fecRejetes, ...ecartsN1];
-  data.autocontrole = { ok: anomalies.length === 0, anomalies, ...(copie.length ? { entretien: copie } : {}), second_moteur: { recettes: sm.recettes, charges: sm.charges, amortissements: sm.amortissements, lignes_par_traitement: sm.parTraitement }, ...(ANNEES_CLOSES[an] && ecartsFEC.length ? { ecarts_fec_info: ecartsFEC, cause: 'Année close : la liasse déposée par Fideliance (FEC) fait foi.' } : {}) };
+  data.autocontrole = { ok: anomalies.length === 0, anomalies, ...(copie.length ? { entretien: copie } : {}), second_moteur: { recettes: sm.recettes, charges: sm.charges, amortissements: sm.amortissements, lignes_par_traitement: sm.parTraitement }, ...(ANNEES_CLOSES[an] && ecartsFEC.length ? { ecarts_fec_info: ecartsFEC, cause: 'Année close : la liasse déposée par le cabinet (FEC) fait foi.' } : {}) };
   const dbl = filtrerConstats(doublonsCharges(charges), registre);
   const cumul = await (await import('./_registre39c.js')).cumulAvecAnnee(an, liasse && liasse.e39).catch((e) => ({ parBien: {}, constats: [], erreur: e.message })), av = filtrerConstats([...fondsTravauxEnCharge(charges), ...cumul.constats, ...seuils.filter((c) => !c.ok && !c.bloquant).map((c) => ({ code: c.code, bien: c.bien, periode: String(an), detail: c.nom }))], registre); // 06/12 (L12, L6, L13) : à vérifier (fonds de travaux en charge, cumul ≠ somme des années, seuil inconnu ou 100 nuits)
   data.datesMiseEnLocation = dml.parBien; if (dml.alertes.length) av.affiches.push(...dml.alertes.map((a) => ({ code: 'date_mise_en_location', bien: a.bien, periode: String(an), detail: a.texte, bloquant: a.bloquant }))); // 07/12 (L5) : visible à l'écran, jamais masquée
@@ -876,7 +880,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
 // Onglet « Collecte » : comment chaque document arrive, état des robots, bouton « Tester », réglages de Franck.
 // Réglages et bilans gardés dans OneDrive (LMNPaa) ; état des passages lu sur GitHub (robots lancés aux dates de l'agenda, COL13).
 // =====================================================================
-const REPO_GH = 'fchelli94410/Mon-QG';
+const REPO_GH = DEPOT; // 07/12 (T13) : lu dans config/profil.json
 export const reglagesChemin = (an) => `${COMPTA(an)}/Collecte - réglages.json`;
 export const bilansChemin = (an) => `${COMPTA(an)}/Collecte - bilans des robots.json`;
 // Automatismes suivis : un workflow GitHub chacun (le robot des sites passe tous les sites ; on peut en tester un seul)

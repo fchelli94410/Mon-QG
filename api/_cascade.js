@@ -7,6 +7,7 @@ import { relancesDs, relance as versRelance, getRelance, relanceProps, isDay, ST
 import { effetsItem, effetsRelance, OUVERTE } from '../public/dominos.js';
 import { waitUntil } from '@vercel/functions';
 import { syncRappels } from './_rappels.js';
+import { PRENOM } from './_config.js';
 
 const dayParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 const clip = (s, n = 1900) => String(s || '').slice(0, n);
@@ -105,7 +106,7 @@ export async function modifierItem(id, body, { dominos = true } = {}) {
   if (item && item.type === 'Projet') await (await import('./_coeur/fiches.js')).recopier(id).catch((e) => console.warn('fiche cœur', e.message));
   // 18/11 : « Abandonner » = rangée (Archivé) sans « Fait le » ; la fiche le dit en clair pour que Claude ne la croie pas faite
   if (body && body.abandon === true && item.archived) {
-    await withRetry(() => notion(`blocks/${id}/children`, 'PATCH', { children: [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: 'Mon QG ' + dayParis(new Date()) + ' : abandonnée par Franck, PAS faite (plus d’actualité).' } }] } }] })).catch((e) => console.warn('note abandon', e.message));
+    await withRetry(() => notion(`blocks/${id}/children`, 'PATCH', { children: [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: 'Mon QG ' + dayParis(new Date()) + ` : abandonnée par ${PRENOM}, PAS faite (plus d’actualité).` } }] } }] })).catch((e) => console.warn('note abandon', e.message));
   }
   let effets = [];
   if (dominos && avant) {

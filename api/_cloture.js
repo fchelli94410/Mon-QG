@@ -8,13 +8,13 @@
 import { createHash } from 'node:crypto';
 import { porteEcriture } from './_porte.js';
 import { valeurEtat } from './_etat.js';
+import { IDS_SOCIETES, chiffresSociete } from './_config.js';
 
-export const SOCIETES_CLOTURE = ['fci', 'chelsy'];
+export const SOCIETES_CLOTURE = IDS_SOCIETES; // 07/12 (T13) : config/gestion.json
 
 /** Instantané d'un exercice : comptes (soldes en centimes) et cases de la liasse, triés ; null si l'exercice n'est pas arrêté. */
 export async function instantane(op, an) {
-  const { FCI, CHELSY } = await import('./_config.js');
-  const cfg = /** @type {any} */ (op === 'fci' ? FCI : CHELSY);
+  const cfg = /** @type {any} */ (chiffresSociete(op));
   const annee = cfg.liasse && cfg.liasse.annees && cfg.liasse.annees[String(an)];
   if (!annee || !annee.balance) return null;
   const { balanceVersComptes, liasseIS } = await import('./_liasse_is.js');
@@ -50,8 +50,7 @@ export async function cloturer({ op, an, lire, ecrire, deposer, maintenant = new
   if (valeurEtat(await lit(`cloture:${op}:${an}`).catch(() => null))) throw Object.assign(new Error(`exercice ${an} de ${op} déjà clos : rien n’est réécrit`), { status: 409 });
   const i = await instantane(op, an);
   if (!i) throw Object.assign(new Error(`exercice ${an} de ${op} pas encore arrêté (pas de balance de clôture)`), { status: 409 });
-  const { FCI, CHELSY } = await import('./_config.js');
-  const chemin = `${(/** @type {any} */ (op === 'fci' ? FCI : CHELSY)).dossierBilans}/${an}/cloture-${an}.json`;
+  const chemin = `${(/** @type {any} */ (chiffresSociete(op))).dossierBilans}/${an}/cloture-${an}.json`;
   if (deposer) await deposer(chemin, JSON.stringify(i.contenu, null, 1));
   const v = { empreinte: i.empreinte, date: maintenant, nbComptes: i.contenu.comptes.length, fichier: chemin, contenu: i.contenu };
   await ecrit(`cloture:${op}:${an}`, v);

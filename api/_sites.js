@@ -21,6 +21,7 @@ import { lireZip } from './_zip.js';
 import { valeurEtat } from './_etat.js';
 import { refuserStatutSaisi, statutDeControle, alerteControleImpossible } from './_verite.js'; // V1, V2 : code de contrôle commun
 import { contientSecret, secretDeSaisie, masquerTelephones } from './_secret.js';
+import { IDS_SOCIETES, PRENOM } from './_config.js';
 export { contientSecret };
 import { identifiantHorsFormat, normaliser, comparerChamp } from './_formats.js';
 import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
@@ -44,9 +45,10 @@ export const COLONNES_ECRAN = /** @type {const} */ ([...COLONNES.slice(0, 6), ['
 export const CHAMPS_OUTIL = ['site', 'connexion', 'identifiant', 'mode', 'module', 'paiement']; // tenus par l'outil
 export const CINQ_CHAMPS = ['connexion', 'identifiant', 'mode', 'module', 'paiement']; // à remplir pour qu'un site soit complet
 export const STATUTS = ['non vérifié', 'vérifié', 'à revérifier', 'contrôle impossible', 'compte clos'];
-export const TITRE_WORD = 'Collecte compta 2026 - sites et sources';
+export const titreWord = (an = new Date().getFullYear()) => `Collecte compta ${an} - sites et sources`; // 07/12 (T13) : année du jour
+export const TITRE_WORD = titreWord();
 export const CLE_LISTE = 'sites:liste', CLE_DESCRIPTIONS = 'sites:descriptions', CLE_RELEVES = 'sites:releves';
-const MODULES_FIXES = ['fci', 'chelsy', 'perso', 'autre'];
+const MODULES_FIXES = [...IDS_SOCIETES, 'perso', 'autre']; // 07/12 (T13) : config/gestion.json
 const LONGUEUR = { site: 80, connexion: 300, identifiant: 120, mode: 80, module: 40, paiement: 120 };
 // contientSecret : règle partagée avec les notes de mémoire (api/_secret.js, V3 du 06/12) ; ré-exportée ici pour l'écran des sites.
 const PARAMS_SECRETS = new Set(['password', 'passwd', 'pwd', 'mdp', 'pin', 'otp', 'secret', 'pass', 'motdepasse', 'mot_de_passe']);
@@ -88,7 +90,7 @@ export function controlerSaisie(entree, { partiel = false, modules = modulesPerm
   /** @type {Record<string, string>} */
   const valeurs = {};
   for (const [k, v] of Object.entries(entree)) {
-    if (k === 'description') return { erreur: 'la colonne « Description » est à Franck : elle s’écrit seule, par son action « description »' };
+    if (k === 'description') return { erreur: `la colonne « Description » est à ${PRENOM} : elle s’écrit seule, par son action « description »` };
     const st = refuserStatutSaisi({ [k]: v }); // V2 : règle commune (api/_verite.js)
     if (st) return { erreur: st };
     if (!CHAMPS_OUTIL.includes(k)) return { erreur: saisieInterdite({ name: k }) ? `champ « ${k} » refusé : aucun mot de passe ni code n’est gardé (SEC3)` : `champ « ${k} » inconnu` };
@@ -167,7 +169,7 @@ export function retirerSite(liste, id, raison, le) {
 export function rattacherCase(liste, id, cle, le, o = {}) {
   const s = liste.find((x) => x.id === id);
   if (!s || s.clos) return { erreur: s ? 'compte clos' : 'site inconnu' };
-  const cles = o.cles || new Set(casesDeCollecte(Number(String(le).slice(0, 4)) || 2026).map((c) => c.cle));
+  const cles = o.cles || new Set(casesDeCollecte(Number(String(le).slice(0, 4)) || new Date().getFullYear()).map((c) => c.cle));
   if (!cles.has(String(cle || ''))) return { erreur: `case « ${String(cle || '').slice(0, 80)} » inconnue dans la configuration` };
   return { liste: liste.map((x) => (x.id === id ? { ...x, cases: [...new Set([...(x.cases || []), cle])], historique: historique(x, le, `case ${cle} rattachée`) } : (x.cases || []).includes(cle) ? { ...x, cases: x.cases.filter((c) => c !== cle), historique: historique(x, le, `case ${cle} rattachée à ${s.site}`) } : x)) };
 }
@@ -430,7 +432,7 @@ function masquerSources(src) {
 export function extractionWord(liste, descriptions) {
   const d = descriptions || {};
   return {
-    titre: TITRE_WORD, colonnes: COLONNES.map(([, t]) => t),
+    titre: titreWord(), colonnes: COLONNES.map(([, t]) => t),
     lignes: [...liste].sort((a, b) => a.site.localeCompare(b.site, 'fr')).map((s) => [...CHAMPS_OUTIL.map((k) => (k === 'site' && s.clos ? `${s.site} (compte clos le ${String(s.clos.le).slice(0, 10)})` : (k === 'paiement' ? masquerLibelle(s[k] || '') : String(s[k] || '')))), Object.prototype.hasOwnProperty.call(d, s.id) ? d[s.id] : ''])
   };
 }
@@ -686,6 +688,6 @@ export async function traiterSites(req, res, d) {
     // V7 : même règle d'accès du robot qu'à la fiche de passage ; un mode qui n'est pas une connexion propre est marqué « à faire par Franck »
     if (pcSigne) return send(res, 200, { ok: true }); // le PC n'apprend rien de la base (aucune lecture)
     const acces = 'site' in r && r.site ? accesRobot(r.site, (r.site.cases || []).map((/** @type {string} */ cle) => ({ cle }))) : null;
-    return send(res, 200, { ok: true, ...('site' in r && r.site && acces ? { site: { id: r.site.id, statut: statutSite(r.site, auj), robot: { acces: acces.acces, libelle: acces.libelle, validation: acces.validation, raisons: acces.raisons } } } : {}), ...(acces && acces.acces === 'franck' && /^(ajouter|modifier)$/.test(a) ? { avertissement: `à faire par Franck : ${acces.raisons.join(' ; ')}` } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}), ...('completes' in r ? { completes: r.completes } : {}) });
+    return send(res, 200, { ok: true, ...('site' in r && r.site && acces ? { site: { id: r.site.id, statut: statutSite(r.site, auj), robot: { acces: acces.acces, libelle: acces.libelle, validation: acces.validation, raisons: acces.raisons } } } : {}), ...(acces && acces.acces === 'franck' && /^(ajouter|modifier)$/.test(a) ? { avertissement: `à faire par ${PRENOM} : ${acces.raisons.join(' ; ')}` } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}), ...('completes' in r ? { completes: r.completes } : {}) });
   } catch (e) { return send(res, 500, { error: 'serveur', message: e && e.message }); }
 }

@@ -12,7 +12,7 @@ const req = createRequire(import.meta.url);
 export function listeDeDepart(depart = req('../config/sites-depart.json')) {
   let liste = []; const descriptions = {};
   for (const x of depart.sites || []) {
-    const r = ajouterSite(liste, x.fiche, '2026-12-06T19:00:00.000Z');
+    const r = ajouterSite(liste, x.fiche, depart.ajouteLe || new Date().toISOString()); // 07/12 (T13) : date lue dans config/sites-depart.json
     if ('erreur' in r) continue;
     const sources = sourcesDeDepart(x, r.site), m = mailDeDepart(x);
     const plus = { ...(Object.keys(sources).length ? { sources } : {}), ...('mail' in m ? { mail: m.mail } : { mail_vide: m.mailVide }) };

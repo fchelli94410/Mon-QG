@@ -2,21 +2,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const { BASE, fusion, valeur } = await import('../api/_commun.js');
-const { etatPerso, estimer2026: perso26 } = await import('../api/_perso.js');
-const { estimer2026: chelsy26, etatChelsy } = await import('../api/_chelsy.js');
-const { etatFci, estimer2026: fci26 } = await import('../api/_fci.js');
+const { etatPerso, estimerAnnee: perso26 } = await import('../api/_perso.js');
+const { estimerAnnee: chelsy26, etatChelsy } = await import('../api/_chelsy.js');
+const { etatFci, estimerAnnee: fci26 } = await import('../api/_fci.js');
 const { projeter, dotationAchat } = await import('../api/_lmnp.js');
 
 test('perso 2025 : les gains affichés ne dépassent pas l’impôt payé', () => {
-  const a = etatPerso().a2025;
+  const a = etatPerso().anClos;
   assert.ok(a.points.reduce((s, p) => s + (p.gain || 0), 0) <= a.avis.impot);
 });
 test('perso : la note du gérant ne présente plus une addition fausse', () => {
-  assert.doesNotMatch(etatPerso().a2026.noteGerant, /cotisations = 27/);
+  assert.doesNotMatch(etatPerso().anEstime.noteGerant, /cotisations = 27/);
 });
 test('perso 2026 sans salaire : revenu de gérant ≈ 1 500 € après PER, PER pas déduit deux fois', () => {
   // 04/12 (audit M4) : le revenu affiché est AVANT PER (même sens que le formulaire « Calculer ») : 1 500 € + le PER
-  const a = etatPerso().a2026, e = a.sansSalaire;
+  const a = etatPerso().anEstime, e = a.sansSalaire;
   assert.equal(a.revenuGerantSansSalaire, 1500);
   assert.equal(e.revenuGerant, 1500 + a.per);
   assert.ok(e.revenuImposable > 9000);
@@ -35,11 +35,11 @@ test('Chelsy : la réduction mécénat reportée efface l’impôt 2026', () => 
   assert.equal(chelsy26(BASE, { loyerToutLAnnee: false }).impot, 0);
 });
 test('Chelsy et FCI : un chiffre de la base commune modifié fait passer le point en rouge', () => {
-  assert.equal(etatChelsy(fusion(BASE, { 'flux.loyer_bureau_sm_chelsy.annees.2025': 3000 })).a2025.points.at(-1).ok, false);
-  const f = etatFci(fusion(BASE, { 'flux.loyer_bureau_sm_fci.annees.2025': 9000 })).a2025;
+  assert.equal(etatChelsy(fusion(BASE, { 'flux.loyer_bureau_sm_chelsy.annees.2025': 3000 })).anClos.points.at(-1).ok, false);
+  const f = etatFci(fusion(BASE, { 'flux.loyer_bureau_sm_fci.annees.2025': 9000 })).anClos;
   assert.equal(f.points.at(-1).ok, false);
   assert.equal(f.communOk, false);
-  assert.equal(etatFci().a2025.points.at(-1).ok, true);
+  assert.equal(etatFci().anClos.points.at(-1).ok, true);
 });
 test('FCI : la perte 2026 s’ajoute aux pertes à reporter', () => {
   const e = fci26();

@@ -178,7 +178,7 @@
       "obligation": "das2",
       "applicabilite": "à confirmer",
       "condition": "plus de 2 400 € versés en 2026 à un même bénéficiaire",
-      "raison": "07/12 (DC24) : une estimation ne donne jamais « sans objet » ; honoraires Fideliance 2026 estimés à 1 645 € hors TVA, 1 974 € TVA comprise (config/chelsy.json › estimation2026), sous 2 400 € ; recalculé sur le FEC 2026 de Chelsy (comptes 6221, 6222, 6226 et 6228 par ligne 401, api/_agenda_societes.js)",
+      "raison": "07/12 (DC24) : une estimation ne donne jamais « sans objet » ; honoraires Fideliance 2026 estimés à 1 645 € hors TVA, 1 974 € TVA comprise (config/chelsy.json › estimation), sous 2 400 € ; recalculé sur le FEC 2026 de Chelsy (comptes 6221, 6222, 6226 et 6228 par ligne 401, api/_agenda_societes.js)",
       "confirmee": false,
       "source": "CGI art. 240 ; bofip.impots.gouv.fr BOI-BIC-DECLA-30-70-20-20250212 § 140",
       "fait": null
@@ -372,7 +372,7 @@
       "condition": "rémunération du gérant par Chelsy",
       "raison": "sans objet tant que Chelsy ne verse aucune rémunération à son gérant (aucune dans les comptes 2025 ni dans l’estimation 2026)",
       "confirmee": false,
-      "source": "config/chelsy.json › annee2025 et estimation2026",
+      "source": "config/chelsy.json › annee2025 et estimation",
       "fait": null
     },
     {
@@ -400,7 +400,7 @@
       "condition": "rémunération du gérant par Chelsy",
       "raison": "aucune rémunération de gérant versée par Chelsy (config/chelsy.json)",
       "confirmee": false,
-      "source": "config/chelsy.json › annee2025 et estimation2026",
+      "source": "config/chelsy.json › annee2025 et estimation",
       "fait": null
     },
     {

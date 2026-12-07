@@ -10,6 +10,7 @@ import { config, notionErrorMessage, readBody, oauth, WWW_AUTH, RAPPEL, PROTOCOL
 import { OUTILS as JOURNEE } from './_outils_journee.js';
 import { OUTILS as NOTES } from './_outils_notes.js';
 import { OUTILS as DOSSIERS } from './_outils_dossiers.js';
+import { PRENOM } from './_config.js';
 export { CAT_TACHE, marquerTraite, parisDate } from './_outils_aides.js';
 
 // ---------- Les outils ----------
@@ -51,7 +52,7 @@ async function handle(msg) {
       capabilities: { tools: {} },
       serverInfo: { name: 'mon-qg', title: 'Mon QG', version: '2.4.0' },
       // 18/11 : règle de forme mise ici aussi (lue même si Claude répond sans appeler un seul outil)
-      instructions: "RÉPONSES À FRANCK : 3 lignes au plus, mots de tous les jours, la réponse dès la 1re ligne ; relis avant d'envoyer et raccourcis tant que ça dépasse ; jamais « tu as raison », « parfait », « compris » ; ne lui donne pas raison par défaut. Mon QG : dossiers, tâches, agenda, mails et mémoire de Franck. Au début de chaque discussion, appelle lire_en_premier et applique ses 5 règles. Message venu d'une carte Mon QG (« 📌 titre », parfois « 🧵 fil-… ») : appelle mon_dossier avec 2 ou 3 mots forts du titre (fiche complète du dossier) ET memoire avec ces mêmes mots courts, jamais la phrase entière (et l'id discussion:fil-… s'il y en a un), puis dis où en est la tâche et la prochaine étape, ou fais ce que Franck a écrit dessous. GARDER LA MÉMOIRE (rien n'est enregistré tout seul depuis l'appli Claude ; AVANT TA RÉPONSE FINALE de CHAQUE discussion, même courte ou vocale, appelle retenir) : dès que Franck donne une info (date, nom, montant, adresse) ou que tu rédiges un document (bail, contrat, lettre), appelle aussitôt maj_dossier (l'info dans la fiche du dossier, le texte du document dans references) ET retenir, avant de répondre ; un document rédigé est aussi rangé en brouillon Outlook (brouillon_mail à Franck lui-même) pour ne jamais le perdre."
+      instructions: `RÉPONSES À ${PRENOM.toUpperCase()} : 3 lignes au plus, mots de tous les jours, la réponse dès la 1re ligne ; relis avant d'envoyer et raccourcis tant que ça dépasse ; jamais « tu as raison », « parfait », « compris » ; ne lui donne pas raison par défaut. Mon QG : dossiers, tâches, agenda, mails et mémoire de ${PRENOM}. Au début de chaque discussion, appelle lire_en_premier et applique ses 5 règles. Message venu d'une carte Mon QG (« 📌 titre », parfois « 🧵 fil-… ») : appelle mon_dossier avec 2 ou 3 mots forts du titre (fiche complète du dossier) ET memoire avec ces mêmes mots courts, jamais la phrase entière (et l'id discussion:fil-… s'il y en a un), puis dis où en est la tâche et la prochaine étape, ou fais ce que ${PRENOM} a écrit dessous. GARDER LA MÉMOIRE (rien n'est enregistré tout seul depuis l'appli Claude ; AVANT TA RÉPONSE FINALE de CHAQUE discussion, même courte ou vocale, appelle retenir) : dès que ${PRENOM} donne une info (date, nom, montant, adresse) ou que tu rédiges un document (bail, contrat, lettre), appelle aussitôt maj_dossier (l'info dans la fiche du dossier, le texte du document dans references) ET retenir, avant de répondre ; un document rédigé est aussi rangé en brouillon Outlook (brouillon_mail à ${PRENOM} lui-même) pour ne jamais le perdre.`
     });
   }
   if (method === 'ping') return ok(id, {});

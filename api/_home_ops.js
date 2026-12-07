@@ -41,7 +41,7 @@ export async function opRobot(op, req, res, d = {}) {
       return send(res, 200, await P.ficheLente(at, { ...o, id: String(b.id || ''), texte: String(b.texte || ''), sha256: b.sha256, taille: b.taille, lu_par: b.lu_par }));
     }
     if (op === 'empreintes') return send(res, 200, await (d.pieces || (await import('./_pieces.js'))).verifierEmpreintes(at));
-    if (op === 'pieces-controle') return send(res, 200, await (await import('./_facture_controle.js')).passerControles(at, { domaine: q.get('domaine') || 'fci', an: q.get('an') }));
+    if (op === 'pieces-controle') return send(res, 200, await (await import('./_facture_controle.js')).passerControles(at, { domaine: q.get('domaine') || undefined, an: q.get('an') }));
     if (op === 'pieces-taux') return send(res, 200, await (await import('./_pieces_taux.js')).mesurerDomaine(at, { domaine: q.get('domaine') || 'lmnp', an: q.get('an') }));
     if (op === 'export-mensuel') return send(res, 200, await (await import('./_export_mensuel.js')).exportMensuel(at));
     if (pointage) {

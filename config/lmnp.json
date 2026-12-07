@@ -2082,7 +2082,7 @@
   ]
  },
  "collecteMails": {
-  "debut": "2026-11-09T00:00:00Z",
+  "debut": "2026-11-09T00:00:00Z", "debutTout": "2026-11-09T11:00:00Z",
   "contrats": [
    [
     {
@@ -2593,5 +2593,9 @@
   "f": "i"
  },
  "copieTest": {"note": "Faille A13 : empreinte de tests/registre-2026.json (lignes, somme des montants en centimes par onglet). Copie refaite = nouvelle empreinte et nouvelle date ; l'outil compare le vrai registre à chaque lecture.", "annee": 2026, "fichier": "tests/registre-2026.json", "extraiteLe": "2026-12-05", "empreinte": {"Charges": {"lignes": 177, "somme": 10454534}, "Recettes": {"lignes": 52, "somme": 7394459}, "Amortissements": {"lignes": 13, "somme": 2430300}, "Reports": {"lignes": 3, "somme": 4529800}, "Immobilisations": {"lignes": 4, "somme": 87374700}, "Bilan N-1": {"lignes": 3, "somme": 56618800}}},
- "locataires": {"note": "SEC2 (05/12/2026) : papiers des locataires, jamais envoyés à une IA (api/_locataires.js). Partout : identité, dossier de location, garant. Dans les dossiers LMNP seulement : avis d'impôt et bulletins de salaire (ceux de Franck sont rangés dans ses impôts).", "partout": ["locataires?\\b", "pi[eè]ce d.?identit", "carte d.?identit", "\\bcni\\b", "passeport", "titre de s[eé]jour", "dossier (de )?(location|candidature)", "\\bgarants?\\b", "caution solidaire", "acte de caution", "visale"], "dansLmnp": ["avis d.?(imp[oô]t|imposition)", "bulletins? de (salaire|paie)", "fiches? de paie", "attestation employeur"], "dossierLmnp": "11\\.LMNP"}
+ "locataires": {"note": "SEC2 (05/12/2026) : papiers des locataires, jamais envoyés à une IA (api/_locataires.js). Partout : identité, dossier de location, garant. Dans les dossiers LMNP seulement : avis d'impôt et bulletins de salaire (ceux de Franck sont rangés dans ses impôts).", "partout": ["locataires?\\b", "pi[eè]ce d.?identit", "carte d.?identit", "\\bcni\\b", "passeport", "titre de s[eé]jour", "dossier (de )?(location|candidature)", "\\bgarants?\\b", "caution solidaire", "acte de caution", "visale"], "dansLmnp": ["avis d.?(imp[oô]t|imposition)", "bulletins? de (salaire|paie)", "fiches? de paie", "attestation employeur"], "dossierLmnp": "11\\.LMNP"},
+ "premiereAnnee": 2025,
+ "motsCompta": { "re": "lmnp|meubl|maurice" },
+ "_motsCompta": "Mots d'un chemin OneDrive qui désignent la compta du LMNP (api/_compta.js, recherche des grands livres et FEC) ; T13 07/12",
+ "reglesInitiales": [{"sujet": "Report 2026 des amortissements fixé à 23 361 € (liasse corrigée Fideliance du 02/12)", "mots": ["report", "23 361"], "date": "2026-12-03", "preuve": "fiche Notion « Outils Gestion LMNP » : RÉGLÉ 03/12", "decision": "réglé"}, {"sujet": "Chauffe-eau Le Havre : déjà amorti par Fideliance, ligne marquée « déjà compté »", "mots": ["chauffe-eau", "le havre"], "date": "2026-11-26", "preuve": "fiche Notion 26/11 + registre 2025 corrigé avec accord de Franck", "decision": "réglé"}, {"sujet": "Courbevoie 2025 : Cleerz 1 182,84 € passé deux fois et facture de janvier 1 801,31 € oubliée (écart −618,47 €)", "mots": ["cleerz", "courbevoie", "2025"], "date": "2026-11-26", "preuve": "fiche Notion 26/11 (grand livre Fideliance du 25/11, compte 706500)", "decision": "réglé"}, {"sujet": "Airbnb « T1 Paix » (~23 787 €) compté à la fois pour Courbevoie et Saint-Maurice en 2025", "mots": ["t1 paix", "2025"], "date": "2026-10-26", "preuve": "discussion « Suivi LMNP 2026 Courbevoie » du 26/10 : confirmé par Franck, correction demandée au comptable", "decision": "réglé"}, {"sujet": "Courbevoie : pas de contrat de gestion Cleerz, Franck l'assume (ne plus jamais le rappeler)", "mots": ["contrat de gestion cleerz"], "date": "2026-12-04", "preuve": "décision de Franck à l'oral, répétée depuis novembre, écrite le 04/12", "decision": "assumé"}, {"sujet": "Saint-Maurice : nuits et blocage des calendriers résolus", "mots": ["saint-maurice", "nuits"], "date": "2026-10-30", "preuve": "mémoire « saint-maurice-120-nuits » et discussion du 26/10", "decision": "réglé"}]
 }

@@ -1,0 +1,83 @@
+{
+ "note": "Cas connus de valeurs de l'utilisateur écrites dans le code (exigence T13, 07/12/2026), à corriger par les points 2 à 5. Ne s'allonge jamais : `node tests/_valeurs_en_dur.mjs --maj` ne fait que baisser les nombres.",
+ "cas": {
+  "api/_agenda_collecte.js": {
+   "fournisseur:cleerz": 3
+  },
+  "api/_boite.js": {
+   "fournisseur:ag2r": 1
+  },
+  "api/_coeur/juge.js": {
+   "lieu:arles": 2
+  },
+  "api/_coeur/sites.js": {
+   "fournisseur:ag2r": 3
+  },
+  "api/_collecte_voyants.js": {
+   "fournisseur:ohm": 2
+  },
+  "api/_config.js": {
+   "societe:chelsy": 3,
+   "societe:fci": 3
+  },
+  "api/_fiche_passage.js": {
+   "personne:franck": 4
+  },
+  "api/_gestion.js": {
+   "personne:franck": 2
+  },
+  "api/_historique_versements.js": {
+   "fournisseur:cleerz": 1
+  },
+  "api/_lmnp.js": {
+   "fournisseur:cleerz": 1,
+   "fournisseur:ohm": 5
+  },
+  "api/_lmnp_coffre.js": {
+   "fournisseur:cleerz": 1,
+   "fournisseur:etc gestion": 1,
+   "fournisseur:ohm": 1
+  },
+  "api/_lmnp_entrees.js": {
+   "fournisseur:cleerz": 2
+  },
+  "api/_lmnp_mails.js": {
+   "fournisseur:ag2r": 1
+  },
+  "api/_outils_notes.js": {
+   "personne:franck": 4
+  },
+  "api/_pieces.js": {
+   "personne:franck": 3
+  },
+  "api/_pj.js": {
+   "fournisseur:ag2r": 2,
+   "fournisseur:saur": 1
+  },
+  "api/_regles.js": {
+   "personne:franck": 1
+  },
+  "api/_sites.js": {
+   "personne:franck": 1
+  },
+  "api/_sites_preuves.js": {
+   "fournisseur:saur": 1
+  },
+  "api/_societes_modules.js": {
+   "societe:chelsy": 1,
+   "societe:fci": 1
+  },
+  "public/lmnp.js": {
+   "fournisseur:cleerz": 1,
+   "fournisseur:etc gestion": 1,
+   "fournisseur:ohm": 3
+  },
+  "public/ou-trouver.js": {
+   "fournisseur:ag2r": 1
+  },
+  "public/sites.js": {
+   "fournisseur:cleerz": 1,
+   "personne:franck": 1
+  }
+ }
+}
