@@ -25,9 +25,9 @@ export function reporterDeficits(stock, resultat) {
 }
 
 // 04/12 (audit M10/B11) : années lues dans la configuration (clé « annee2025 » = année clôturée), jamais écrites en dur ;
-// mois de loyer connus (estimation2026.moisLoyerConnus) : la même valeur sert au calcul ET au libellé affiché.
+// mois de loyer connus (estimation.moisLoyerConnus) : la même valeur sert au calcul ET au libellé affiché.
 // (Garder le nombre de mois à côté du montant dans la base commune demanderait de migrer config/commun.json : pas fait.)
-export const anneeDe = (config) => Number((Object.keys(config).find((k) => /^annee\d{4}$/.test(k)) || 'annee0').slice(5));
+export const anneeDe = (config) => Math.max(0, ...Object.keys(config).filter((k) => /^annee\d{4}$/.test(k)).map((k) => Number(k.slice(5)))); // 07/12 (T13) : la plus récente
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 export const moisConnus = (n) => (n >= 12 ? '12 mois' : n <= 1 ? MOIS[0] : `${MOIS[0]} à ${MOIS[n - 1]}`);
 export const moisRestants = (n) => (n >= 12 ? '' : n === 11 ? MOIS[11] : n === 10 ? `${MOIS[10]} et ${MOIS[11]}` : `${/^[aeiou]/.test(MOIS[n]) ? 'd’' : 'de '}${MOIS[n]} à ${MOIS[11]}`);
@@ -36,15 +36,16 @@ export const moisRestants = (n) => (n >= 12 ? '' : n === 11 ? MOIS[11] : n === 1
 // (résultat de l'exercice × parts détenues / parts totales, arrondi à l'euro comme la 2072-AN2).
 export const quotePartSCI = (s) => Math.round(s.resultat * s.parts / s.totalParts);
 export const quotesPartsSCI = (sci) => Object.fromEntries(Object.entries(sci).map(([id, s]) => [id, quotePartSCI(s)]));
-export const ANNEE_2025 = { ...CONFIG_CHELSY.annee2025, quotesParts2025: quotesPartsSCI(CONFIG_CHELSY.annee2025.sci2025) }; // config/chelsy.json (bilan 2025 lu dans les documents)
 export const ANNEE_CLOSE = anneeDe(CONFIG_CHELSY), ANNEE_ESTIMEE = ANNEE_CLOSE + 1;
+const BRUT_CLOS = CONFIG_CHELSY[`annee${ANNEE_CLOSE}`]; // 07/12 (T13) : plus « annee2025 » écrit en dur
+export const DONNEES_CLOSE = { ...BRUT_CLOS, quotesPartsClos: quotesPartsSCI(BRUT_CLOS.sci || {}) }; // config/chelsy.json (bilan de l'année close lu dans les documents)
 
 // Estimation 2026. En comptabilité, 2026 compte les parts des SCI 2025 ; pour l'impôt, on les remplace par celles de 2026
 // (inconnues : on reprend celles de 2025, donc pas d'écart). loyerToutLAnnee : le loyer continue jusqu'en décembre.
-export function estimer2026(base = BASE_COMMUNE, { loyerToutLAnnee = true } = {}) {
-  const qp = ANNEE_2025.quotesParts2025;
+export function estimerAnnee(base = BASE_COMMUNE, { loyerToutLAnnee = true } = {}) {
+  const qp = DONNEES_CLOSE.quotesPartsClos;
   const loyerConnu = valeur(base, 'loyer_bureau_sm_chelsy', ANNEE_ESTIMEE); // mois connus : est.moisLoyerConnus
-  const est = CONFIG_CHELSY.estimation2026; // hypothèses de l'estimation : config/chelsy.json
+  const est = CONFIG_CHELSY.estimation; // hypothèses de l'estimation : config/chelsy.json
   const loyer = loyerToutLAnnee ? Math.round(loyerConnu / est.moisLoyerConnus * 12) : loyerConnu;
   const calcul = {
     loyer: () => ({ libelle: `Loyer du bureau de Saint-Maurice (${loyerToutLAnnee ? '12 mois' : moisConnus(est.moisLoyerConnus)})`, montant: loyer }),
@@ -57,32 +58,32 @@ export function estimer2026(base = BASE_COMMUNE, { loyerToutLAnnee = true } = {}
   const resultat = totP - totC;
   const fiscal = resultat; // parts SCI 2026 supposées égales à celles de 2025
   // 04/12 (audit B1) : la perte fiscale de l'année clôturée (−226 € en 2025) se reporte, comme chez FCI
-  const f = /** @type {any} */ (ANNEE_2025.fiscal);
+  const f = /** @type {any} */ (DONNEES_CLOSE.fiscal);
   const deficitsReportes = reporterDeficits(f.deficitsAvant || 0, f.resultat).fin;
   const rep = reporterDeficits(deficitsReportes, fiscal);
   const isAvant = impotSocietes(rep.imposable);
   return { charges, produits, totalCharges: totC, totalProduits: totP, resultat, resultatFiscal: fiscal,
     deficitsReportes, deficitsImputes: rep.imputes, resultatImposable: rep.imposable, deficitsFin: rep.fin,
-    impotAvantMecenat: isAvant, impot: Math.max(0, isAvant - ANNEE_2025.fiscal.mecenat), mecenatReporte: Math.max(0, ANNEE_2025.fiscal.mecenat - isAvant),
+    impotAvantMecenat: isAvant, impot: Math.max(0, isAvant - DONNEES_CLOSE.fiscal.mecenat), mecenatReporte: Math.max(0, DONNEES_CLOSE.fiscal.mecenat - isAvant),
     loyerToutLAnnee, moisLoyerConnus: est.moisLoyerConnus };
 }
 
 // Les points « identique à la base commune » sont recalculés : une correction dans la base les fait passer en rouge
 function pointsChelsy(base) {
-  const loyerBilan = /** @type {{ montant: number }} */ (ANNEE_2025.charges.find((c) => c.commun === 'loyer_bureau_sm_chelsy')).montant;
+  const loyerBilan = /** @type {{ montant: number }} */ (DONNEES_CLOSE.charges.find((c) => c.commun === 'loyer_bureau_sm_chelsy')).montant;
   const loyerBase = valeur(base, 'loyer_bureau_sm_chelsy', ANNEE_CLOSE);
-  return ANNEE_2025.points.map((p) => (p.titre === 'Loyer du bureau'
+  return DONNEES_CLOSE.points.map((p) => (p.titre === 'Loyer du bureau'
     ? { ...p, ok: loyerBase === loyerBilan, detail: loyerBase === loyerBilan ? p.detail : `Bilan : ${loyerBilan.toLocaleString('fr-FR')} € ; base commune : ${loyerBase.toLocaleString('fr-FR')} €. À vérifier.` } : p));
 }
 export function etatChelsy(base = BASE_COMMUNE) {
-  const totC = ANNEE_2025.charges.reduce((s, x) => s + x.montant, 0), totP = ANNEE_2025.produits.reduce((s, x) => s + x.montant, 0);
+  const totC = DONNEES_CLOSE.charges.reduce((s, x) => s + x.montant, 0), totP = DONNEES_CLOSE.produits.reduce((s, x) => s + x.montant, 0);
   return {
     maj: new Date().toISOString(),
     annee: ANNEE_ESTIMEE, anneeCloturee: ANNEE_CLOSE, // 04/12 (audit M10) : libellés des onglets tirés des données
     // résultat = produits − charges + réduction mécénat (comptée en moins d'impôt)
-    a2025: { ...ANNEE_2025, points: pointsChelsy(base), totalCharges: totC, totalProduits: totP, controleOk: totP - totC + ANNEE_2025.fiscal.mecenat === ANNEE_2025.resultat,
-      controleFiscal: ANNEE_2025.resultat + ANNEE_2025.fiscal.reintegre - ANNEE_2025.fiscal.deduit === ANNEE_2025.fiscal.resultat,
+    anClos: { ...DONNEES_CLOSE, points: pointsChelsy(base), totalCharges: totC, totalProduits: totP, controleOk: totP - totC + DONNEES_CLOSE.fiscal.mecenat === DONNEES_CLOSE.resultat,
+      controleFiscal: DONNEES_CLOSE.resultat + DONNEES_CLOSE.fiscal.reintegre - DONNEES_CLOSE.fiscal.deduit === DONNEES_CLOSE.fiscal.resultat,
       loyerCommun: valeur(base, 'loyer_bureau_sm_chelsy', ANNEE_CLOSE) },
-    a2026: estimer2026(base), a2026SansNovDec: estimer2026(base, { loyerToutLAnnee: false })
+    anEstime: estimerAnnee(base), anEstimeSansFinAnnee: estimerAnnee(base, { loyerToutLAnnee: false })
   };
 }

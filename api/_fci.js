@@ -6,15 +6,15 @@ import { impotSocietes, reporterDeficits, anneeDe, moisConnus } from './_chelsy.
 import { FCI as CONFIG_FCI } from './_config.js';
 
 
-export const ANNEE_2025 = CONFIG_FCI.annee2025; // config/fci.json (bilan 2025 lu dans les documents)
-// 04/12 (audit M10) : années tirées de la configuration (clé « annee2025 »), plus écrites en dur
+// 04/12 (audit M10), 07/12 (T13) : années tirées de la configuration (clé « anneeAAAA » la plus récente = année close)
 export const ANNEE_CLOSE = anneeDe(CONFIG_FCI), ANNEE_ESTIMEE = ANNEE_CLOSE + 1;
+export const DONNEES_CLOSE = CONFIG_FCI[`annee${ANNEE_CLOSE}`]; // config/fci.json (bilan de l'année close lu dans les documents)
 
 // Estimation 2026 : aucune facture client trouvée pour 2026 (missions arrêtées) ; Franck ne se verse pas de salaire.
 // loyerToutLAnnee : le loyer du bureau reprend après les mois connus (sinon arrêté, comme le registre LMNP).
-// 04/12 (audit B11) : le nombre de mois connus (estimation2026.moisLoyerConnus) sert au calcul ET au libellé.
-export function estimer2026(base = BASE_COMMUNE, { loyerToutLAnnee = false, missions = 0 } = {}) {
-  const est = CONFIG_FCI.estimation2026; // hypothèses de l'estimation : config/fci.json
+// 04/12 (audit B11) : le nombre de mois connus (estimation.moisLoyerConnus) sert au calcul ET au libellé.
+export function estimerAnnee(base = BASE_COMMUNE, { loyerToutLAnnee = false, missions = 0 } = {}) {
+  const est = CONFIG_FCI.estimation; // hypothèses de l'estimation : config/fci.json
   const loyerConnu = valeur(base, 'loyer_bureau_sm_fci', ANNEE_ESTIMEE); // est.moisLoyerConnus mois de loyer
   const loyer = loyerToutLAnnee ? Math.round(loyerConnu / est.moisLoyerConnus * 12) : loyerConnu;
   const per = Math.round(valeur(base, 'per_ag2r', ANNEE_ESTIMEE) || 0);
@@ -30,14 +30,14 @@ export function estimer2026(base = BASE_COMMUNE, { loyerToutLAnnee = false, miss
   const resultat = totP - totC;
   // 04/12 (audit B2) : pertes à reporter à la fin de l'année clôturée = stock d'avant, plus la perte (ou moins ce qu'un
   // bénéfice a effacé, plafonné à 1 M€ + 50 %) ; jamais négatif. 2025 : 231 038 + 31 825 = 262 863 €.
-  const deficits = reporterDeficits(ANNEE_2025.fiscal.deficitsAvant, ANNEE_2025.fiscal.resultat).fin;
+  const deficits = reporterDeficits(DONNEES_CLOSE.fiscal.deficitsAvant, DONNEES_CLOSE.fiscal.resultat).fin;
   const rep = reporterDeficits(deficits, resultat);
   return { charges, produits, totalCharges: totC, totalProduits: totP, resultat, deficitsReportes: deficits, deficitsImputes: rep.imputes, resultatImposable: rep.imposable,
     deficitsFin: rep.fin, impot: impotSocietes(rep.imposable), loyerToutLAnnee, missions, moisLoyerConnus: est.moisLoyerConnus };
 }
 
 export function etatFci(base = BASE_COMMUNE) {
-  const a = ANNEE_2025;
+  const a = DONNEES_CLOSE;
   const totC = a.charges.reduce((s, x) => s + x.montant, 0), totP = a.produits.reduce((s, x) => s + x.montant, 0);
   const ligne = (id) => /** @type {{ montant: number }} */ (a.charges.find((c) => c.commun === id)).montant;
   const communOk = ['gerant_fci_cotisations', 'gerant_fci_salaire', 'loyer_bureau_sm_fci'].every((id) => valeur(base, id, ANNEE_CLOSE) === ligne(id));
@@ -45,11 +45,11 @@ export function etatFci(base = BASE_COMMUNE) {
   return {
     maj: new Date().toISOString(),
     annee: ANNEE_ESTIMEE, anneeCloturee: ANNEE_CLOSE, // 04/12 (audit M10) : libellés des onglets tirés des données
-    a2025: { ...a, points, totalCharges: totC, totalProduits: totP,
+    anClos: { ...a, points, totalCharges: totC, totalProduits: totP,
       controleOk: totP - totC === a.resultat, // 04/12 (zéro écart) : le bilan tombe juste à l'euro, sans tolérance
       controleFiscal: a.resultat + a.fiscal.reintegre - a.fiscal.deduit === a.fiscal.resultat,
       deficitsFin: reporterDeficits(a.fiscal.deficitsAvant, a.fiscal.resultat).fin,
       communOk },
-    a2026: estimer2026(base), a2026LoyerContinue: estimer2026(base, { loyerToutLAnnee: true })
+    anEstime: estimerAnnee(base), anEstimeLoyerContinue: estimerAnnee(base, { loyerToutLAnnee: true })
   };
 }

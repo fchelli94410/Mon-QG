@@ -11,10 +11,10 @@ import { declarations2044 } from './_foncier.js';
 import { etatDri3916 } from './_dri3916.js';
 import { comparaisons } from './_comparer_cases.js';
 import { reglesAVerifier, suiviLoiFinances } from './_veille.js';
-const P26 = CONFIG_PERSO.annee2026;
 // 04/12 (audit M10) : années tirées de la configuration (la plus récente « anneeAAAA » = année estimée), plus écrites en dur
 export const ANNEE_ESTIMEE = Math.max(...Object.keys(CONFIG_PERSO).filter((k) => /^annee\d{4}$/.test(k)).map((k) => Number(k.slice(5))));
 export const ANNEE_CLOSE = ANNEE_ESTIMEE - 1;
+const P26 = CONFIG_PERSO[`annee${ANNEE_ESTIMEE}`]; // 07/12 (T13) : bloc de l'année estimée, plus « annee2026 » écrit en dur
 
 // Barème des revenus 2025 (loi de finances 2026, service-public.fr) ; sert aussi d'estimation pour 2026 tant que le barème 2026 n'est pas voté.
 export const BAREME = FISCALITE.baremeIR; // config/fiscalite.json
@@ -35,7 +35,7 @@ export function avecReduction(impotNet, reduction) {
 }
 
 // ---------- 2025 : déclaration déposée le 03/06/2026, avis du 08/07/2026 ----------
-export const ANNEE_2025 = CONFIG_PERSO.annee2025; // config/perso.json (déclaration et avis lus dans les documents)
+export const DONNEES_CLOSE = CONFIG_PERSO[`annee${ANNEE_CLOSE}`]; // config/perso.json (déclaration et avis lus dans les documents)
 
 // ---------- 2026 : revenus connus au 20/11/2026 ----------
 // Loyers nets Montévrain (F2 + parking) d'une année : ceux de 2025 (15 €, déclaration), corrigés de l'écart des frais du prêt LCL.
@@ -44,7 +44,7 @@ export const ANNEE_2025 = CONFIG_PERSO.annee2025; // config/perso.json (déclara
 const fraisPret = (base, a, lots, ids = ['lcl_montevrain_interets', 'lcl_montevrain_assurance']) =>
   ids.reduce((s, id) => { const r = repartir(base, id, a) || {}; return s + lots.reduce((t, q) => t + (r[q] || 0), 0); }, 0);
 export function loyersMontevrain(base, an) {
-  return Math.round(P26.loyersMontevrain2025 + fraisPret(base, ANNEE_CLOSE, ['f2']) - fraisPret(base, an, ['f2', 'parking']));
+  return Math.round(P26.loyersMontevrainClos + fraisPret(base, ANNEE_CLOSE, ['f2']) - fraisPret(base, an, ['f2', 'parking']));
 }
 // Intérêts d'emprunt déduits des loyers Montévrain de l'année : sert à isoler la part « intérêts » d'un déficit foncier (CGI art. 156, I, 3°)
 export const interetsMontevrain = (base, an) => Math.round(fraisPret(base, an, ['f2', 'parking'], ['lcl_montevrain_interets']));
@@ -52,7 +52,7 @@ const fr = (n) => Math.round(n).toLocaleString('fr-FR');
 // 04/12 (audit 2, CGI art. 1736) : amende d'un compte à l'étranger non déclaré : 1 500 € (banque), 750 € (actifs numériques, 1 500 € au-delà de 50 000 €)
 const AMENDES = FISCALITE.amendesComptesEtranger;
 const amendeCompte = (c) => (c.crypto ? `${fr(AMENDES.compteActifsNumeriques)} € d’amende sinon, ${fr(AMENDES.compteActifsNumeriquesGros)} € si le compte dépasse ${fr(AMENDES.seuilGros)} €` : `${fr(AMENDES.compteBancaire)} € d’amende sinon`);
-export function annee2026(base = BASE_COMMUNE) {
+export function anneeEstimee(base = BASE_COMMUNE) {
   const per = valeur(base, 'per_ag2r', ANNEE_ESTIMEE); // AG2R, payé par FCI, déduit du revenu de gérant
   // 04/12 (audit M12) : revenus financiers (intérêts, dividendes, plus-values) de l'année, taxés au PFU.
   // Lignes « revenusCapitaux » (intérêts, dividendes) et « plusValuesCapitaux » (plus-values, crypto) de config/perso.json (annee2026),
@@ -65,10 +65,10 @@ export function annee2026(base = BASE_COMMUNE) {
   return {
     connus: [
       { ...P26.allocation },
-      { libelle: `Loyers Montévrain F2 et parking (estimation : comme ${ANNEE_CLOSE}, mais presque sans intérêts d’emprunt en ${ANNEE_ESTIMEE})`, montant: loyersMontevrain(base, ANNEE_ESTIMEE), abattement: false, interetsEmprunt: interetsMontevrain(base, ANNEE_ESTIMEE), loyersBruts: Number(/** @type {any} */ (P26).loyersBrutsMontevrain2025) || 0 }
+      { libelle: `Loyers Montévrain F2 et parking (estimation : comme ${ANNEE_CLOSE}, mais presque sans intérêts d’emprunt en ${ANNEE_ESTIMEE})`, montant: loyersMontevrain(base, ANNEE_ESTIMEE), abattement: false, interetsEmprunt: interetsMontevrain(base, ANNEE_ESTIMEE), loyersBruts: Number(/** @type {any} */ (P26).loyersBrutsMontevrainClos) || 0 }
     ],
     // 20/11 : en 2025, FCI a versé 2 578 € de salaire mais 26 439 € de cotisations, comptées aussi dans le revenu de gérant (27 655 €)
-    noteGerant: `Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En ${ANNEE_CLOSE} : ${valeur(base, 'gerant_fci_salaire', ANNEE_CLOSE).toLocaleString('fr-FR')} € de salaire et ${valeur(base, 'gerant_fci_cotisations', ANNEE_CLOSE).toLocaleString('fr-FR')} € de cotisations payées par FCI, pour ${String(P26.revenuGerantDeclare2025).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} € déclarés (écart de ${(valeur(base, 'gerant_fci_salaire', ANNEE_CLOSE) + valeur(base, 'gerant_fci_cotisations', ANNEE_CLOSE) - P26.revenuGerantDeclare2025).toLocaleString('fr-FR')} €, une partie des cotisations étant déductible). Sans salaire en ${ANNEE_ESTIMEE}, il resterait environ ${fr(P26.revenuGerantSansSalaire)} € de revenu de gérant après le plan retraite (cotisations non déductibles), soit ${fr(P26.revenuGerantSansSalaire + per)} € avant.`,
+    noteGerant: `Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En ${ANNEE_CLOSE} : ${valeur(base, 'gerant_fci_salaire', ANNEE_CLOSE).toLocaleString('fr-FR')} € de salaire et ${valeur(base, 'gerant_fci_cotisations', ANNEE_CLOSE).toLocaleString('fr-FR')} € de cotisations payées par FCI, pour ${String(P26.revenuGerantDeclareClos).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} € déclarés (écart de ${(valeur(base, 'gerant_fci_salaire', ANNEE_CLOSE) + valeur(base, 'gerant_fci_cotisations', ANNEE_CLOSE) - P26.revenuGerantDeclareClos).toLocaleString('fr-FR')} €, une partie des cotisations étant déductible). Sans salaire en ${ANNEE_ESTIMEE}, il resterait environ ${fr(P26.revenuGerantSansSalaire)} € de revenu de gérant après le plan retraite (cotisations non déductibles), soit ${fr(P26.revenuGerantSansSalaire + per)} € avant.`,
     revenuGerantSansSalaire: P26.revenuGerantSansSalaire, // audit FCI du 20/11 : CSG non déductible + prévoyance et mutuelle au-delà du plafond Madelin (APRÈS PER)
     per,
     pinel: P26.pinel,
@@ -78,7 +78,7 @@ export function annee2026(base = BASE_COMMUNE) {
     aCompleter
   };
 }
-export const ANNEE_2026 = annee2026();
+export const DONNEES_ESTIMEE = anneeEstimee();
 
 // Estimation de l'impôt 2026 pour un revenu de gérant donné (case 1GB, après cotisations sociales)
 // Déduction forfaitaire de 10 % (salaires, allocations, gérant art. 62) : minimum et plafond indexés (config/fiscalite.json)
@@ -113,7 +113,7 @@ export function lireRevenu(v) {
 }
 // 04/12 (audit M4) : revenuGerant = revenu de gérant AVANT déduction du plan retraite (PER), partout (premier affichage,
 // bouton « Calculer », API ?gerant=). perDeduit:true reste possible pour un revenu déjà net du PER, mais l'écran ne s'en sert plus.
-export function estimer2026(revenuGerant, d = ANNEE_2026, { perDeduit = false } = {}) {
+export function estimerAnnee(revenuGerant, d = DONNEES_ESTIMEE, { perDeduit = false } = {}) {
   const gerant = lireRevenu(revenuGerant);
   const avecAbattement = Math.max(0, gerant - (perDeduit ? 0 : d.per)) + d.connus.filter((x) => x.abattement).reduce((s, x) => s + x.montant, 0);
   const fonciers = d.connus.filter((x) => !x.abattement);
@@ -146,8 +146,8 @@ export function estimer2026(revenuGerant, d = ANNEE_2026, { perDeduit = false } 
     deficitFoncier: deficit, totalAPayer };
 }
 // Plus petit revenu de gérant (à 100 € près, avant PER) qui utilise toute la réduction Pinel
-export function revenuPourPinel(d = ANNEE_2026) {
-  for (let g = 0; g <= 200000; g += 100) if (estimer2026(g, d).pinelPerdu === 0) return g;
+export function revenuPourPinel(d = DONNEES_ESTIMEE) {
+  for (let g = 0; g <= 200000; g += 100) if (estimerAnnee(g, d).pinelPerdu === 0) return g;
   return null;
 }
 
@@ -168,9 +168,9 @@ export function rejouerAvis(a, { pinel } = {}) {
 }
 
 export function etatPerso(base = BASE_COMMUNE) {
-  const controle = impotBareme(ANNEE_2025.revenuImposable).net; // doit redonner l'impôt de l'avis
-  const corrige = avecReduction(ANNEE_2025.avis.impot, ANNEE_2025.pinel);
-  const d = annee2026(base);
+  const controle = impotBareme(DONNEES_CLOSE.revenuImposable).net; // doit redonner l'impôt de l'avis
+  const corrige = avecReduction(DONNEES_CLOSE.avis.impot, DONNEES_CLOSE.pinel);
+  const d = anneeEstimee(base);
   const e = {
     maj: new Date().toISOString(),
     bareme: BAREME.annee,
@@ -178,13 +178,13 @@ export function etatPerso(base = BASE_COMMUNE) {
     d2044: declarations2044(CONFIG_PERSO), // 05/12 (faille A06) : 2044 case par case, contrôlée sur la déclaration déposée
     dri3916: etatDri3916(CONFIG_PERSO), // 05/12 (faille A07) : DRI et 3916 case par case, contrôlés sur la déclaration déposée
     regles: reglesAVerifier(FISCALITE, ANNEE_ESTIMEE, new Date().toISOString().slice(0, 10)), // 05/12 (faille A10) : règles à revérifier
-    loiFinances: suiviLoiFinances(FISCALITE.loiFinances2027, new Date().toISOString().slice(0, 10)), // 05/12 (faille A11)
+    loiFinances: suiviLoiFinances(FISCALITE.loiFinances, new Date().toISOString().slice(0, 10)), // 05/12 (faille A11)
     calendrier: echeances(CALENDRIER, new Date().toISOString().slice(0, 10), { perso: CONFIG_PERSO }), // 05/12 (faille A12)
     comparaisons: comparaisons(CONFIG_PERSO), // 05/12 (faille A08) : cases N-1 absentes en N signalées
     aVerifier: Object.entries(CONFIG_PERSO).flatMap(([k, v]) => (/^annee\d{4}$/.test(k) && Array.isArray(/** @type {any} */ (v).aVerifier) ? /** @type {any} */ (v).aVerifier.map((texte) => ({ annee: Number(k.slice(5)), texte })) : [])), // 06/12 (P7)
-    a2025: { ...ANNEE_2025, controle, controleOk: controle === ANNEE_2025.avis.impot, avecPinel: corrige, rejoue: rejouerAvis(ANNEE_2025), rejoueAvecPinel: rejouerAvis(ANNEE_2025, { pinel: ANNEE_2025.pinel }) },
+    anClos: { ...DONNEES_CLOSE, controle, controleOk: controle === DONNEES_CLOSE.avis.impot, avecPinel: corrige, rejoue: rejouerAvis(DONNEES_CLOSE), rejoueAvecPinel: rejouerAvis(DONNEES_CLOSE, { pinel: DONNEES_CLOSE.pinel }) },
     // 04/12 (audit M4) : même sens que le formulaire : revenu de gérant AVANT PER (1 500 € après PER + le PER)
-    a2026: { ...d, sansSalaire: estimer2026(d.revenuGerantSansSalaire + d.per, d), cible: revenuPourPinel(d) }
+    anEstime: { ...d, sansSalaire: estimerAnnee(d.revenuGerantSansSalaire + d.per, d), cible: revenuPourPinel(d) }
   };
   // 05/12 (faille A15) : contrôle avant dépôt, année à déclarer puis année déposée (ce que le contrôle y aurait trouvé)
   const jour = new Date().toISOString().slice(0, 10);

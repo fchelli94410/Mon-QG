@@ -1,5 +1,6 @@
 {
  "version": 1,
+ "copieArchiveDepuis": "2026-11-20T12:00:00Z",
  "note": "COL15 (06/12/2026, DC8) : toute adresse de facturation d'une source est une boîte lue par la collecte. Une source déclare sa boîte dans config/lmnp.json ou config/gestion.json (champ « boite » d'un document, id ci-dessous) ; sans champ, un document « collecte: mail » dépend de la boîte principale. Boîte non lue (jamais connectée, jamais lue, ou plus de delaiHeures sans passage réussi) : boîte lue habituellement et non lue depuis plus de delaiHeures : alerte bloquante de nuit, cases « manque » attendues après son dernier passage réussi (moins margeJours) en « à vérifier » (non vérifié) ; boîte jamais connectée ou jamais lue : toutes les cases « manque » de ses sources non vérifiées, alerte mineure « en attente de Franck ». Une case reçue avec sa pièce reste verte.",
  "principale": "altedis",
  "delaiHeures": 48,

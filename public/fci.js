@@ -67,8 +67,8 @@
   const tableau = (lignes, totalNom, total) => `<table class="calcul"><tbody>${lignes.map((l) => `<tr><td>${esc(l.libelle)}</td><td>${eur(l.montant)}</td></tr>`).join('')}
     <tr class="tot"><td>${esc(totalNom)}</td><td>${eur(total)}</td></tr></tbody></table>`;
 
-  function vue2025() {
-    const a = d.a2025, b = a.bilan;
+  function vueClose() {
+    const a = d.anClos, b = a.bilan;
     const points = a.points.map((p) => `<div class="point${p.ok ? ' fait' : ''}"><b>${esc(p.titre)}</b><br><span class="sous">${esc(p.detail)}</span>${p.action ? `<br><span>➜ ${esc(p.action)}</span>` : ''}</div>`).join('');
     const ligne = (nom, v) => `<tr><td>${esc(nom)}</td><td>${eur(v)}</td></tr>`;
     return `${alerteOneDrive(d)}<div class="resume">
@@ -86,8 +86,8 @@
       <tr><td>Prêt PGE restant</td><td>−${eur(b.pge)}</td></tr><tr><td>Dû à Franck (compte courant)</td><td>−${eur(b.ccFranck)}</td></tr></tbody></table></section>`;
   }
 
-  function vue2026() {
-    const e = loyer12 ? d.a2026LoyerContinue : d.a2026;
+  function vueEstimee() {
+    const e = loyer12 ? d.anEstimeLoyerContinue : d.anEstime;
     return `${alerteOneDrive(d)}<section class="bloc"><h2>Estimation ${anE()}</h2>
       <p class="sous">Aucune facture de mission trouvée pour ${anE()}, et pas de salaire pour toi. FCI paie surtout tes cotisations et le bureau.</p>
       ${e.moisLoyerConnus < 12 ? `<label class="champ"><input type="checkbox" id="c-loyer" ${loyer12 ? 'checked' : ''}> Le loyer du bureau reprend ${moisRestants(e.moisLoyerConnus)}</label>` : ''}
@@ -127,7 +127,7 @@
   const chiffres = (vue) => (!d ? '<p class="charge">Chargement…</p>' : d.erreur ? `<div class="bloc"><p class="erreur">Chiffres indisponibles : ${esc(d.erreur)}</p></div>` : vue());
   function rendu() {
     ongletAnnee();
-    const corps = onglet === 'declaration' ? window.LiasseIS.html(liasse, 'FCI') : onglet === 'depenses' ? window.Depenses.html(dep, 'FCI') : onglet === 'encours' ? chiffres(vue2026) : /^\d{4}$/.test(onglet) ? chiffres(() => '') : onglet === 'manque' ? vueManque() : onglet === 'collecte' ? window.OuTrouver.html(manque, 'de FCI') : chiffres(vue2025);
+    const corps = onglet === 'declaration' ? window.LiasseIS.html(liasse, 'FCI') : onglet === 'depenses' ? window.Depenses.html(dep, 'FCI') : onglet === 'encours' ? chiffres(vueEstimee) : /^\d{4}$/.test(onglet) ? chiffres(() => '') : onglet === 'manque' ? vueManque() : onglet === 'collecte' ? window.OuTrouver.html(manque, 'de FCI') : chiffres(vueClose);
     app.innerHTML = entete() + corps;
     brancherJeu();
     if (onglet === 'declaration' && liasse) window.LiasseIS.brancher(app, (an) => { liasseAn = an; liasse = null; rendu(); chargerLiasse(); });

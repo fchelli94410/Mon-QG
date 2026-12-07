@@ -35,7 +35,7 @@
   }
   async function charger() {
     // 20/11 (audit) : le revenu de gérant affiché d'abord est celui « sans salaire » (environ 1 500 €), pas la cible pour tout utiliser le Pinel
-    try { d = await api('/api/perso'); gerant = d.a2026.sansSalaire.revenuGerant || 0; estimation = null; }
+    try { d = await api('/api/perso'); gerant = d.anEstime.sansSalaire.revenuGerant || 0; estimation = null; }
     catch (e) { if (e.message === 'connexion') return; d = { erreur: window.QG_lisible(e.message) }; }
     rendu();
   }
@@ -111,8 +111,8 @@
     };
   }
 
-  function vue2025() {
-    const a = d.a2025;
+  function vueClose() {
+    const a = d.anClos;
     // 04/12 : un point réglé (« regle » dans config/perso.json) n'est plus compté dans « À faire »
     const points = a.points.filter((p) => !p.regle).map((p) => `<div class="point"><b>${esc(p.titre)}</b>${p.gain ? ` — <b>${eur(p.gain)}</b> à récupérer${p.id === 'per' ? ' (estimation)' : ''}` : ''}<br>
       <span class="sous">${esc(p.detail)}</span><br><span>➜ ${esc(p.action)}</span></div>`).join('');
@@ -159,12 +159,12 @@
       <table class="calcul"><tbody>${x.disparues.map((e) => ligne(e, e.explication ? '✓ Disparue' : '❌ Disparue')).join('')}${x.nouvelles.map((e) => ligne(e, '＋ Nouvelle')).join('')}${x.variations.map((e) => ligne(e, '≠ Montant très différent')).join('')}</tbody></table></section>`;
   }
 
-  function vue2026() {
-    const a = d.a2026, e = estimation || a.sansSalaire;
+  function vueEstimee() {
+    const a = d.anEstime, e = estimation || a.sansSalaire;
     const anS = anE() + 1; // la déclaration des revenus de l'année estimée se fait au printemps suivant
     // 04/12 (audit M4) : le champ = revenu de gérant AVANT plan retraite ; premier affichage et « Calculer » donnent le même résultat
     return `${alerteOneDrive(estimation || d)}${vueAvantDepot(anE())}<section class="bloc"><h2>Ton impôt ${anE()} (estimation)</h2>
-      <p class="sous">Revenus connus (mis à jour le 20/11/2026) : ${a.connus.map((c) => `${esc(c.libelle)} ${eur(c.montant)}`).join(' ; ')}. Plan retraite AG2R : ${eur(a.per)}, déduit du revenu de gérant. Barème ${d.bareme}${d.bareme < anE() ? ` en attendant celui de ${anE()}` : ''}.</p>
+      <p class="sous">Revenus connus : ${a.connus.map((c) => `${esc(c.libelle)} ${eur(c.montant)}`).join(' ; ')}. Plan retraite AG2R : ${eur(a.per)}, déduit du revenu de gérant. Barème ${d.bareme}${d.bareme < anE() ? ` en attendant celui de ${anE()}` : ''}.</p>
       <form id="f-gerant" class="champ"><label>Revenu de gérant ${anE()} (après cotisations, avant plan retraite) <input inputmode="decimal" value="${String(e.revenuGerant).replace('.', ',')}"></label><button class="btn">Calculer</button></form>
       ${erreurGerant ? `<p class="erreur">${esc(erreurGerant)}</p>` : ''}
       <table class="calcul"><tbody>
@@ -223,7 +223,7 @@
   function vueLoiFinances() {
     const l = d.loiFinances;
     if (!l) return '';
-    return `<section class="bloc"><h2>Loi de finances 2027 : ${esc(l.statut || '')}</h2>
+    return `<section class="bloc"><h2>Loi de finances de l’an prochain : ${esc(l.statut || '')}</h2>
       ${(l.alertes || []).map((a) => `<p>⚠ ${esc(a)}</p>`).join('')}
       ${l.etape ? `<p class="sous">${esc(l.etape)}</p>` : ''}
       <ul class="points">${(l.mesures || []).map((m) => `<li>${m.applicable ? '✅' : '⏳'} <b>${esc(m.sujet)}</b> : ${esc(m.texte)}${m.effet ? `<br><span class="sous">Pour Franck : ${esc(m.effet)}</span>` : ''}</li>`).join('')}</ul>
@@ -269,13 +269,11 @@
   }
 
   // Étape 3 (20/11) : les papiers de la déclaration du printemps suivant, reçus ou attendus, et l'impôt de l'année estimé
-  const RELANCE_FIDELIANCE = '2026-12-08'; // mention ponctuelle : n'est plus affichée après cette date
   const ICONE = { ok: '✅', a_venir: '⏳', manque: '⚠', a_verifier: '🔎', introuvable: '✖' };
   function vueCourant() {
-    const e = d.a2026.sansSalaire;
+    const e = d.anEstime.sansSalaire;
     // 04/12 (audit M10) : la mention datée de la relance disparaît après sa date ; la phrase entière, après l'année estimée
-    const relance = new Date() <= new Date(RELANCE_FIDELIANCE + 'T23:59:59') ? ` (relance du ${dateFr(RELANCE_FIDELIANCE)})` : '';
-    const conseil = new Date().getFullYear() <= anE() ? ` Ne pas te rémunérer en ${anE()} : à faire confirmer par Fideliance${relance}.` : '';
+    const conseil = new Date().getFullYear() <= anE() ? ` Ne pas te rémunérer en ${anE()} : à faire confirmer par Fideliance.` : '';
     const tete = `${alerteOneDrive(d)}<section class="bloc"><h2>Au fil de l’eau</h2><p class="sous">Chaque papier fiscal qui arrive par mail (relevé fiscal des banques, attestation PER, intérêts d’emprunt, reçu de don) est rangé tout seul dans « 31 - Impôts/Revenus ${anE()} », avec un nom clair. Les autres sont à télécharger : la liste dit où.</p>
       <p class="phrase">Impôt ${anE()} estimé sans salaire de FCI : <b>${eur(e.impotFinal)}</b> (Pinel perdu : ${eur(e.pinelPerdu)}).${conseil}</p></section>`;
     if (!manque) return tete + '<p class="charge">Lecture de OneDrive…</p>';
@@ -307,8 +305,8 @@
   function rendu() {
     let corps = '';
     ongletAnnee();
-    if (onglet === 'cloture') corps = chiffres(vue2025);
-    else if (onglet === 'encours') corps = chiffres(vue2026);
+    if (onglet === 'cloture') corps = chiffres(vueClose);
+    else if (onglet === 'encours') corps = chiffres(vueEstimee);
     else if (/^\d{4}$/.test(onglet)) corps = chiffres(() => ''); // ancien lien : en attente des chiffres pour choisir l'année
     else if (onglet === 'manque') corps = vueManque();
     else if (onglet === 'collecte') corps = window.OuTrouver.html(manque, 'de tes impôts perso');

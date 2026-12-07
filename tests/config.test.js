@@ -37,17 +37,17 @@ function instantane() {
     BIENS: ser(L.BIENS), INTROUVABLES: L.INTROUVABLES, PROVISIONS_INITIALES: L.PROVISIONS_INITIALES,
     bienDe: ['loyer Poulet', 'Cleerz', 'appel citya', 'leclerc', 'anaïs', 'rien'].map(L.bienDe),
     BASE: ser(C.BASE), etatFci: sansMaj(F.etatFci()), etatChelsy: sansMaj(H.etatChelsy()), etatPerso: sansMaj(P.etatPerso()),
-    perso: [0, 10000, 30000, 80000].map((g) => P.estimer2026(g)), bareme: ser(P.BAREME),
-    IS: [0, 10000, 42500, 100000].map((r) => H.impotSocietes(r)), fci26: F.estimer2026(undefined, { missions: 5000 })
+    perso: [0, 10000, 30000, 80000].map((g) => P.estimerAnnee(g)), bareme: ser(P.BAREME),
+    IS: [0, 10000, 42500, 100000].map((r) => H.impotSocietes(r)), fci26: F.estimerAnnee(undefined, { missions: 5000 })
   };
   for (const b of out.BIENS) for (const k of NOUVEAUX_CHAMPS_BIEN) delete b[k];
   delete out.etatPerso.regles; delete out.etatPerso.loiFinances; delete out.etatPerso.calendrier; delete out.etatPerso.avantDepot; // 05/12 (faille A10) : testé dans tests/veille.test.js
-  delete out.etatPerso.d2044; delete out.etatPerso.a2025.d2044; // 05/12 (faille A06) : 2044 ajoutée, testée dans tests/foncier.test.js
-  delete out.etatPerso.dri3916; delete out.etatPerso.a2025.dri; delete out.etatPerso.a2025.d3916; // 05/12 (faille A07) : testés dans tests/dri3916.test.js
-  delete out.etatPerso.comparaisons; delete out.etatPerso.a2025.cases2042; // 05/12 (faille A08) : testé dans tests/comparer-cases.test.js
-  delete out.etatPerso.a2025.rejoue; delete out.etatPerso.a2025.rejoueAvecPinel; // 05/12 (exigence P1) : testés dans tests/perso.mjs
-  delete out.etatPerso.aVerifier; delete out.etatPerso.a2025.aVerifier; // 06/12 (P7) : points « à vérifier », testés dans tests/avant-depot.test.js
-  delete out.etatChelsy.a2025.sci2025; // 05/12 (exigence C3) : comptes des SCI, testés dans tests/participations.test.js
+  delete out.etatPerso.d2044; delete out.etatPerso.anClos.d2044; // 05/12 (faille A06) : 2044 ajoutée, testée dans tests/foncier.test.js
+  delete out.etatPerso.dri3916; delete out.etatPerso.anClos.dri; delete out.etatPerso.anClos.d3916; // 05/12 (faille A07) : testés dans tests/dri3916.test.js
+  delete out.etatPerso.comparaisons; delete out.etatPerso.anClos.cases2042; // 05/12 (faille A08) : testé dans tests/comparer-cases.test.js
+  delete out.etatPerso.anClos.rejoue; delete out.etatPerso.anClos.rejoueAvecPinel; // 05/12 (exigence P1) : testés dans tests/perso.mjs
+  delete out.etatPerso.aVerifier; delete out.etatPerso.anClos.aVerifier; // 06/12 (P7) : points « à vérifier », testés dans tests/avant-depot.test.js
+  delete out.etatChelsy.anClos.sci; // 05/12 (exigence C3) : comptes des SCI, testés dans tests/participations.test.js
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) delete d.banque; // 05/12 (COL12) : testé dans tests/banque-juge-entrees.test.js
   // 06/12 (COL13, 2e relecture) : marge propre et limite en janvier N + 1 (avant : 12 de l'année N), testées dans tests/agenda-collecte.test.js
   // 3e relecture : seules les marges voulues sont retirées (Crédit Agricole Pro 11 jours, Société Générale 17) ; toute autre fait échouer

@@ -140,11 +140,11 @@ export function tenirAnnee({ an, balancePrecedente, decision = {}, operations = 
 }
 
 /**
- * Opérations d'une année estimée (config estimation2026) : chaque ligne porte son compte ; contrepartie = la banque
+ * Opérations d'une année estimée (config estimation) : chaque ligne porte son compte ; contrepartie = la banque
  * (ou « contrepartie » de la ligne). Les lignes « fiscal » (parts de SCI) ne sont pas des écritures : elles vont aux
  * réintégrations (case 330), comme le cabinet en 2025.
- * @param {{ charges: any[], produits: any[] }} estimation sortie de estimer2026
- * @param {{ charges: any[], produits: any[] }} config bloc estimation2026 de la configuration (comptes)
+ * @param {{ charges: any[], produits: any[] }} estimation sortie de estimerAnnee
+ * @param {{ charges: any[], produits: any[] }} config bloc estimation de la configuration (comptes)
  * @param {{ an: number, banque: string }} opts
  */
 export function operationsEstimees(estimation, config, { an, banque }) {
@@ -186,10 +186,10 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
   const cfg = op === 'fci' ? FCI : CHELSY;
   const mod = op === 'fci' ? await import('./_fci.js') : await import('./_chelsy.js');
   const prec = cfg.liasse && cfg.liasse.annees && cfg.liasse.annees[String(an - 1)];
-  if (!prec || !prec.balance || mod.ANNEE_ESTIMEE !== an || !cfg.estimation2026.ecritures) return null;
-  const est = mod.estimer2026();
-  const banque = cfg.estimation2026.ecritures.banque;
-  const ops = operationsEstimees(est, cfg.estimation2026, { an, banque });
+  if (!prec || !prec.balance || mod.ANNEE_ESTIMEE !== an || !cfg.estimation.ecritures) return null;
+  const est = mod.estimerAnnee();
+  const banque = cfg.estimation.ecritures.banque;
+  const ops = operationsEstimees(est, cfg.estimation, { an, banque });
   // Faille A17 : relevés réels lus → les opérations de banque viennent des relevés ; de l'estimation ne restent que les
   // lignes hors banque (amortissements, intérêts courus des avances).
   const rcfg = /** @type {any} */ (cfg).releves;
@@ -245,12 +245,13 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
     if (aClasser.length) pointsReleves.push({ titre: `${aClasser.length} opération(s) à classer (compte d’attente 471000)`, detail: aClasser.map((o) => `${o.date.split('-').reverse().join('/')} ${o.sens === 'debit' ? '−' : '+'}${o.montant} € ${o.libelle.slice(0, 70)}`).join(' ; ') });
   }
   for (const c of comptes) { const r = parCompte[c.compte] || (releves && releves.nonLu ? releves : null); if (r && r.nonLu) pointsReleves.push({ titre: `Relevés du compte ${c.compte} non lus (OneDrive)`, detail: `${r.erreur} : chiffres tirés de l’estimation.` }); }
-  const t = tenirAnnee({ an, balancePrecedente: prec.balance, decision: /** @type {any} */ (cfg.estimation2026.ecritures).affectation || {}, operations });
+  const t = tenirAnnee({ an, balancePrecedente: prec.balance, decision: /** @type {any} */ (cfg.estimation.ecritures).affectation || {}, operations });
   // virements internes : 580000 revient à 0 quand les deux comptes sont lus ; sinon un côté manque
   const vi = t.fec && t.fec.comptes && t.fec.comptes['580000'];
   if (sourceReleves && vi && vi.debit !== vi.credit) pointsReleves.push({ titre: 'Virements internes non soldés (580000)', detail: `écart ${((vi.debit - vi.credit) / 100).toFixed(2)} € : un virement entre comptes n’a été lu que d’un côté (relevé de l’autre compte manquant ou pas encore lu).` });
   // Acomptes d'IS : dus seulement si l'impôt de l'an dernier dépasse 3 000 € (art. 1668 du CGI) ; sinon 0.
-  const impotAvant = cfg.annee2025 && cfg.annee2025.fiscal && cfg.annee2025.fiscal.impot;
+  const clos = cfg[`annee${an - 1}`]; // 07/12 (T13) : bilan de l'année d'avant, plus « annee2025 » écrit en dur
+  const impotAvant = clos && clos.fiscal && clos.fiscal.impot;
   const fiscal = { reintegrations: ops.reintegrations, deficitsAvant: est.deficitsReportes, acomptes: acomptesDus(impotAvant) === false ? 0 : null, distributions: 0 };
   return { fec: t.fec, texte: t.texte, fiscal, affectation: t.affectation, releves: sourceReleves, points: [...pointsReleves, ...t.points], erreurs: [...ops.erreurs, ...erreursReleves, ...t.erreurs] };
 }

@@ -44,7 +44,8 @@ export const COLONNES_ECRAN = /** @type {const} */ ([...COLONNES.slice(0, 6), ['
 export const CHAMPS_OUTIL = ['site', 'connexion', 'identifiant', 'mode', 'module', 'paiement']; // tenus par l'outil
 export const CINQ_CHAMPS = ['connexion', 'identifiant', 'mode', 'module', 'paiement']; // à remplir pour qu'un site soit complet
 export const STATUTS = ['non vérifié', 'vérifié', 'à revérifier', 'contrôle impossible', 'compte clos'];
-export const TITRE_WORD = 'Collecte compta 2026 - sites et sources';
+export const titreWord = (an = new Date().getFullYear()) => `Collecte compta ${an} - sites et sources`; // 07/12 (T13) : année du jour
+export const TITRE_WORD = titreWord();
 export const CLE_LISTE = 'sites:liste', CLE_DESCRIPTIONS = 'sites:descriptions', CLE_RELEVES = 'sites:releves';
 const MODULES_FIXES = ['fci', 'chelsy', 'perso', 'autre'];
 const LONGUEUR = { site: 80, connexion: 300, identifiant: 120, mode: 80, module: 40, paiement: 120 };
@@ -167,7 +168,7 @@ export function retirerSite(liste, id, raison, le) {
 export function rattacherCase(liste, id, cle, le, o = {}) {
   const s = liste.find((x) => x.id === id);
   if (!s || s.clos) return { erreur: s ? 'compte clos' : 'site inconnu' };
-  const cles = o.cles || new Set(casesDeCollecte(Number(String(le).slice(0, 4)) || 2026).map((c) => c.cle));
+  const cles = o.cles || new Set(casesDeCollecte(Number(String(le).slice(0, 4)) || new Date().getFullYear()).map((c) => c.cle));
   if (!cles.has(String(cle || ''))) return { erreur: `case « ${String(cle || '').slice(0, 80)} » inconnue dans la configuration` };
   return { liste: liste.map((x) => (x.id === id ? { ...x, cases: [...new Set([...(x.cases || []), cle])], historique: historique(x, le, `case ${cle} rattachée`) } : (x.cases || []).includes(cle) ? { ...x, cases: x.cases.filter((c) => c !== cle), historique: historique(x, le, `case ${cle} rattachée à ${s.site}`) } : x)) };
 }
@@ -430,7 +431,7 @@ function masquerSources(src) {
 export function extractionWord(liste, descriptions) {
   const d = descriptions || {};
   return {
-    titre: TITRE_WORD, colonnes: COLONNES.map(([, t]) => t),
+    titre: titreWord(), colonnes: COLONNES.map(([, t]) => t),
     lignes: [...liste].sort((a, b) => a.site.localeCompare(b.site, 'fr')).map((s) => [...CHAMPS_OUTIL.map((k) => (k === 'site' && s.clos ? `${s.site} (compte clos le ${String(s.clos.le).slice(0, 10)})` : (k === 'paiement' ? masquerLibelle(s[k] || '') : String(s[k] || '')))), Object.prototype.hasOwnProperty.call(d, s.id) ? d[s.id] : ''])
   };
 }

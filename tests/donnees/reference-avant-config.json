@@ -3756,7 +3756,7 @@
  "etatFci": {
   "annee": 2026,
   "anneeCloturee": 2025,
-  "a2025": {
+  "anClos": {
    "source": "02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts/2025 - Bilan - FCI.pdf",
    "charges": [
     {
@@ -3889,7 +3889,7 @@
    "deficitsFin": 262863,
    "communOk": true
   },
-  "a2026": {
+  "anEstime": {
    "charges": [
     {
      "libelle": "Loyer du bureau de Saint-Maurice (janvier à juillet)",
@@ -3955,7 +3955,7 @@
    "missions": 0,
    "moisLoyerConnus": 7
   },
-  "a2026LoyerContinue": {
+  "anEstimeLoyerContinue": {
    "charges": [
     {
      "libelle": "Loyer du bureau de Saint-Maurice (12 mois)",
@@ -4025,7 +4025,7 @@
  "etatChelsy": {
   "annee": 2026,
   "anneeCloturee": 2025,
-  "a2025": {
+  "anClos": {
    "source": "02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts/2025 - Bilan - Chelsy Invest.pdf",
    "charges": [
     {
@@ -4072,7 +4072,7 @@
     "impot": 0,
     "mecenat": 600
    },
-   "quotesParts2025": {
+   "quotesPartsClos": {
     "les3m": 146,
     "freeriders": 1872,
     "trident": 1943
@@ -4114,7 +4114,7 @@
    "controleFiscal": true,
    "loyerCommun": 2988
   },
-  "a2026": {
+  "anEstime": {
    "charges": [
     {
      "libelle": "Loyer du bureau de Saint-Maurice (12 mois)",
@@ -4153,7 +4153,7 @@
    "loyerToutLAnnee": true,
    "moisLoyerConnus": 10
   },
-  "a2026SansNovDec": {
+  "anEstimeSansFinAnnee": {
    "charges": [
     {
      "libelle": "Loyer du bureau de Saint-Maurice (janvier à octobre)",
@@ -4197,7 +4197,7 @@
   "bareme": 2025,
   "annee": 2026,
   "anneeCloturee": 2025,
-  "a2025": {
+  "anClos": {
    "sources": [
     "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026-06-03 - Declaration revenus 2025.pdf",
     "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026 - Avis impot 2026 sur revenus 2025.pdf",
@@ -4269,7 +4269,7 @@
     "reste": 0
    }
   },
-  "a2026": {
+  "anEstime": {
    "connus": [
     {
      "libelle": "Allocation France Travail (travailleur indépendant), versée le 23/03/2026",

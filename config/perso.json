@@ -314,9 +314,9 @@
    "montant": 4787,
    "abattement": true
   },
-  "loyersMontevrain2025": 15,
-  "loyersBrutsMontevrain2025": 8452,
-  "revenuGerantDeclare2025": 27655,
+  "loyersMontevrainClos": 15,
+  "loyersBrutsMontevrainClos": 8452,
+  "revenuGerantDeclareClos": 27655,
   "revenuGerantSansSalaire": 1500,
   "pinel": 4340,
   "comptesEtranger": [

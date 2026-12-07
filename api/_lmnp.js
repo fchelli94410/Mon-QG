@@ -548,7 +548,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   const boites = await import('./_boites.js').then((x) => x.boitesDeLEcran(null, biens, { an })).catch((e) => ({ etats: [], trous: [], erreur: e.message })); if (boites.erreur) erreursLecture.push(boites.erreur); // COL15 : boîte de facturation non lue = cases en manque « non vérifié » (à vérifier), source dans boites.trous ; année close jamais touchée
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
   for (const b of biens) { for (const k of Object.keys(b.compte)) total[k] += b.compte[k]; total.a_classer += (b.aClasser || []).length; }
-  const data = /** @type {any} */ ({ an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions, verifPartout: { fichiers: partout.length, erreur: partoutErreur, ms: msPartout }, erreursLecture, boites, doublons, fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches.size } });
+  const data = /** @type {any} */ ({ an, premiereAnnee: CONFIG_LMNP.premiereAnnee || null, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions, verifPartout: { fichiers: partout.length, erreur: partoutErreur, ms: msPartout }, erreursLecture, boites, doublons, fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches.size } });
   if (fichesErreur) { data.sourcesNonLues = [messageFiches(fichesErreur)]; data.fiable = false; }
   // 03/12 : l'écran se vérifie lui-même à chaque calcul ; un point déjà réglé (registre) ne ressort pas, et on dit pourquoi
   const ac = autocontroleEtat(data);
@@ -617,7 +617,7 @@ async function fecFCIDe(at, an, sourcesNonLues) {
   }
 }
 
-export function calculerChiffres({ charges, recettes, amortissements, reports, an = 2026 }) {
+export function calculerChiffres({ charges, recettes, amortissements, reports, an = new Date().getFullYear() }) { // 07/12 (T13) : plus 2026 écrit en dur
   const erreurs = [];
   const infos = [];
   const parLigne = { 242: 0, 244: 0, 294: 0 };

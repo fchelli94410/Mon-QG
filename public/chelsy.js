@@ -67,8 +67,8 @@
   const tableau = (lignes, totalNom, total) => `<table class="calcul"><tbody>${lignes.map((l) => `<tr><td>${esc(l.libelle)}</td><td>${eur(l.montant)}</td></tr>`).join('')}
     <tr class="tot"><td>${esc(totalNom)}</td><td>${eur(total)}</td></tr></tbody></table>`;
 
-  function vue2025() {
-    const a = d.a2025;
+  function vueClose() {
+    const a = d.anClos;
     const points = a.points.map((p) => `<div class="point${p.ok ? ' fait' : ''}"><b>${esc(p.titre)}</b><br><span class="sous">${esc(p.detail)}</span>${p.action ? `<br><span>➜ ${esc(p.action)}</span>` : ''}</div>`).join('');
     return `${alerteOneDrive(d)}<div class="resume">
       <div class="tuile" style="--c:var(--ok)"><div class="nb">${eur(a.resultat)}</div><div class="nom">${a.resultat < 0 ? 'Perte' : 'Bénéfice'} ${anC()}</div></div>
@@ -85,9 +85,9 @@
       <tr><td>Avancé à la SCI Les Freeriders</td><td>${eur(a.bilan.ccFreeriders)}</td></tr><tr><td>Dû à la SCI Les 3M</td><td>−${eur(a.bilan.detteLes3M)}</td></tr></tbody></table></section>`;
   }
 
-  function vue2026() {
-    const e = loyer12 ? d.a2026 : d.a2026SansNovDec;
-    const qp = d.a2025.quotesParts2025 || {};
+  function vueEstimee() {
+    const e = loyer12 ? d.anEstime : d.anEstimeSansFinAnnee;
+    const qp = d.anClos.quotesPartsClos || {};
     return `${alerteOneDrive(d)}<section class="bloc"><h2>Estimation ${anE()}</h2>
       <p class="sous">Les parts des SCI comptées en ${anE()} sont celles de ${anC()} (Les 3M : ${eur(qp.les3m)}, bien moins que l’année d’avant).</p>
       ${e.moisLoyerConnus < 12 ? `<label class="champ"><input type="checkbox" id="c-loyer" ${loyer12 ? 'checked' : ''}> Le loyer du bureau continue ${moisRestants(e.moisLoyerConnus)}</label>` : ''}
@@ -126,7 +126,7 @@
   const chiffres = (vue) => (!d ? '<p class="charge">Chargement…</p>' : d.erreur ? `<div class="bloc"><p class="erreur">Chiffres indisponibles : ${esc(d.erreur)}</p></div>` : vue());
   function rendu() {
     ongletAnnee();
-    const corps = onglet === 'declaration' ? window.LiasseIS.html(liasse, 'Chelsy Invest') : onglet === 'depenses' ? window.Depenses.html(dep, 'Chelsy') : onglet === 'encours' ? chiffres(vue2026) : /^\d{4}$/.test(onglet) ? chiffres(() => '') : onglet === 'manque' ? vueManque() : onglet === 'collecte' ? window.OuTrouver.html(manque, 'de Chelsy Invest') : chiffres(vue2025);
+    const corps = onglet === 'declaration' ? window.LiasseIS.html(liasse, 'Chelsy Invest') : onglet === 'depenses' ? window.Depenses.html(dep, 'Chelsy') : onglet === 'encours' ? chiffres(vueEstimee) : /^\d{4}$/.test(onglet) ? chiffres(() => '') : onglet === 'manque' ? vueManque() : onglet === 'collecte' ? window.OuTrouver.html(manque, 'de Chelsy Invest') : chiffres(vueClose);
     app.innerHTML = entete() + corps;
     brancherJeu();
     if (onglet === 'declaration' && liasse) window.LiasseIS.brancher(app, (an) => { liasseAn = an; liasse = null; rendu(); chargerLiasse(); });

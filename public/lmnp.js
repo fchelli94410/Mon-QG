@@ -46,7 +46,7 @@
 
   function entete() {
     const maj = donnees && donnees.maj && !isNaN(new Date(donnees.maj)) ? new Date(donnees.maj).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
-    const ans = [an - 1, an, an + 1].filter((x) => x >= 2025 && x <= new Date().getFullYear());
+    const ans = [an - 1, an, an + 1].filter((x) => x >= ((donnees && donnees.premiereAnnee) || 0) && x <= new Date().getFullYear()); // 07/12 (T13) : première année lue dans les réglages
     return `<header class="entete"><h1>LMNP</h1>
       <div class="an">${ans.map((x) => `<button data-an="${x}" class="${x === an ? 'actif' : ''}">${x}</button>`).join('')}</div>
       <div class="droite">${maj ? `<span>Vérifié à ${maj}</span>` : ''}${donnees && ((donnees.erreursLecture || []).length || (donnees.verifPartout && donnees.verifPartout.erreur)) ? `<span style="color:#c0392b;font-weight:600" title="${[...(donnees.erreursLecture || []), donnees.verifPartout && donnees.verifPartout.erreur].filter(Boolean).join(' | ').replace(/"/g, "'")}">⚠ Lecture incomplète : résultat à ne pas croire</span>` : ''}${donnees && (donnees.sourcesNonLues || []).length ? `<span style="color:#d35400;font-weight:600" title="${donnees.sourcesNonLues.join(' | ').replace(/"/g, "'")}">⚠ Fiches des pièces non lues : à vérifier</span>` : ''}${donnees && donnees.autocontrole && !donnees.autocontrole.ok ? `<span style="color:#c0392b;font-weight:600" title="${donnees.autocontrole.anomalies.map((a) => a.code + ' ' + (a.bien || '') + ' ' + (a.document || '') + ' ' + (a.periode || '')).join(' | ').replace(/"/g, "'")}">⚠ Autocontrôle : ${donnees.autocontrole.anomalies.length} anomalie(s)</span>` : ''}${chiffres && chiffres.autocontrole && !chiffres.autocontrole.ok ? `<span style="color:#c0392b;font-weight:600" title="${chiffres.autocontrole.anomalies.map((a) => a.detail).join(' | ').replace(/"/g, "'")}">⚠ Calculs : ${chiffres.autocontrole.anomalies.length} écart(s), ne pas déclarer</span>` : ''}<button class="btn" id="actu">Actualiser</button><a class="btn" href="/comptes">← Mes comptes</a></div></header>
@@ -346,7 +346,7 @@
       ${L.e39 ? window.LMNPEtat39C(L.e39, { esc, eur }) : ''}
       ${(L.points || []).length || c.biens.some((x) => x.aVerifier.length) ? `<section class="bloc"><h2>Points à trancher avec Fideliance</h2><ul class="points">${(L.points || []).map((p) => `<li>${esc(p)}</li>`).join('')}${c.biens.flatMap((x) => x.aVerifier.map((p) => `<li>${esc(x.nom)} — ${esc(p)}</li>`)).join('')}</ul></section>` : ''}
       <section class="bloc"><h2>Contrôles de cohérence</h2><ul class="points">${L.controles.map((x) => `<li>${x.ok ? '✅' : '❌'} ${esc(x.libelle)}</li>`).join('')}</ul></section>
-      <p class="sous">Mêmes numéros de lignes que la liasse 2025 de Fideliance. Source : ${esc(c.registre)}</p>`;
+      <p class="sous">Mêmes numéros de lignes que la liasse officielle (2033). Source : ${esc(c.registre)}</p>`;
   }
 
   function blocParMois(c) {
@@ -458,7 +458,7 @@
       ${tuile(c.impot.total, 'Impôt LMNP prévu (impôt + prélèvements sociaux)', vert(c.impot.total))}
       ${tuile(f.marge, 'Marge restante avant de payer un impôt', '--accent')}
       ${tuile(fin.recettes, 'Recettes prévues sur l\'année', doute ? '--manque' : '--ok')}
-      ${tuile(f.reportsFin.ard + f.reportsFin.deficits, 'Reports gardés pour 2027', '--verif')}</div>
+      ${tuile(f.reportsFin.ard + f.reportsFin.deficits, `Reports gardés pour ${an + 1}`, '--verif')}</div>
       <section class="bloc"><h2>Ce qu'il faut retenir</h2><p class="phrase">${ko
         ? `<b style="color:#c0392b">Calcul non fiable : le registre contient des erreurs (liste en haut).</b> Impôt affiché à titre indicatif seulement (${eur(c.impot.total)}) : ne rien déclarer ni décider avant correction.`
         : doute
@@ -479,8 +479,8 @@
       <tr class="tot"><td>Impôt LMNP prévu</td><td>${eur(c.impot.total)}</td></tr></tbody></table></section>
       <section class="bloc"><h2>L'œil de l'expert</h2><ul class="points">
       <li><b>Statut LMNP à confirmer.</b> Tes recettes prévues (${eur(recettesLMP)}) dépassent 23 000 €. Tu restes LMNP seulement si les revenus professionnels de ton foyer (rémunération de gérant de FCI, salaires…) sont plus élevés que ces recettes. Sinon, tu passes LMP (cotisations sociales, autres règles). Question à poser à Fideliance le 16/11.</li>
-      <li><b>En cas de vente d'un bien</b> (sauf ta résidence principale) : depuis 2025, les amortissements déduits augmentent la plus-value imposable. À intégrer avant de décider une revente.</li>
-      <li><b>Reports 2025</b> (${eur(c.actuel.reportsDebut.deficits)} de déficits, ${eur(c.actuel.reportsDebut.ard)} d'amortissements) : repris de l'onglet « Reports » du registre (liasse 2025 corrigée par Fideliance le 25/11/2026). Les amortissements reportés passent avant les déficits.</li>
+      <li><b>En cas de vente d'un bien</b> (sauf ta résidence principale) : depuis la loi de finances 2025, les amortissements déduits augmentent la plus-value imposable. À intégrer avant de décider une revente.</li>
+      <li><b>Reports ${an - 1}</b> (${eur(c.actuel.reportsDebut.deficits)} de déficits, ${eur(c.actuel.reportsDebut.ard)} d'amortissements) : repris de l'onglet « Reports » du registre (liasse ${an - 1} du comptable). Les amortissements reportés passent avant les déficits.</li>
       <li>Calcul de l'impôt simplifié : on applique ta tranche au résultat LMNP. Le calcul exact avec tous tes revenus viendra avec le module « impôts perso ».</li></ul></section>`;
   }
 

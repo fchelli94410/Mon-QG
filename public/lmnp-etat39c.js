@@ -13,4 +13,4 @@ window.LMNP2031bis = (d, { esc, eur }) => `<section class="bloc"><h2>2 bis. Anne
       <tr><td>Cadre E — ${esc(d.E.associe)} : quote-part du bénéfice ou du déficit non professionnel</td><td>${eur(d.E.quotePartNonPro)}</td></tr>
       <tr><td>Cadre I — Autres locations meublées non professionnelles : bénéfice (case 7a) / déficit (case 7b)</td><td>${eur(d.I.autresLocationsMeublees.benefice)} / ${eur(d.I.autresLocationsMeublees.deficit)}</td></tr>
       <tr><td>Cadre I — Locations meublées non professionnelles soumises aux contributions sociales : bénéfice / déficit</td><td>${eur(d.I.soumisesContributionsSociales.benefice)} / ${eur(d.I.soumisesContributionsSociales.deficit)}</td></tr></tbody></table>
-      <p class="sous">Résultat avant imputation des déficits antérieurs. Les autres cadres (frais généraux, rémunérations, plus-values en franchise) restent vides, comme en 2025.</p></section>`;
+      <p class="sous">Résultat avant imputation des déficits antérieurs. Les autres cadres (frais généraux, rémunérations, plus-values en franchise) restent vides.</p></section>`;

@@ -42,7 +42,7 @@
 
   function entete() {
     const maj = donnees ? new Date(donnees.maj).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
-    const ans = [an - 1, an, an + 1].filter((x) => x >= 2025 && x <= new Date().getFullYear());
+    const ans = [an - 1, an, an + 1].filter((x) => x >= ((donnees && donnees.premiereAnnee) || 0) && x <= new Date().getFullYear()); // 07/12 (T13) : première année lue dans les réglages
     return `<header class="entete"><h1>Gestion</h1>
       <div class="societes">${SOCIETES.map(([id, nom]) => `<button data-soc="${id}" class="${id === societe ? 'actif' : ''}">${esc(nom)}</button>`).join('')}</div>
       <div class="an">${ans.map((x) => `<button data-an="${x}" class="${x === an ? 'actif' : ''}">${x}</button>`).join('')}</div>

@@ -52,7 +52,7 @@ export function trierPJ(toutes, cids = new Set()) {
 }
 export const ESSAIS_MAX = 10; // audit 4 (M1) : essais ratés d'un mail avant abandon compté et dit (jamais de sortie par l'âge)
 export const RECUES = '04 - Quotidien/Pièces jointes reçues';
-export const DEBUT_TOUT = '2026-11-09T11:00:00Z';
+export const DEBUT_TOUT = CM.debutTout || CM.debut; // 07/12 (T13) : config/lmnp.json › collecteMails.debutTout
 const adresse = (m) => `${((m.from || {}).emailAddress || {}).address || ''} ${((m.from || {}).emailAddress || {}).name || ''}`;
 const jourParis = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
 

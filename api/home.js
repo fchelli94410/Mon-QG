@@ -16,7 +16,7 @@ import { etatLMNP, chiffresLMNP, projeter, deciderPointage, lireDepenses, decide
 import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
 import { etatGestion, deciderGestion, verifierLotGestion } from './_gestion.js';
-import { etatPerso, estimer2026, annee2026 } from './_perso.js';
+import { etatPerso, estimerAnnee, anneeEstimee } from './_perso.js';
 import { BASE as BASE_COMMUNE, baseAffichee, lireCommun, modifierCommun, vueCommun } from './_commun.js';
 import { etatChelsy } from './_chelsy.js';
 import { etatFci } from './_fci.js';
@@ -389,7 +389,7 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
     const g = new URL(req.url, 'http://x').searchParams.get('gerant');
     if (g == null) return send(res, 200, { ...etatPerso(base), ...etat });
     // 04/12 (audit M5) : montant illisible ou ambigu : refusé avec un message, jamais calculé comme 0 €
-    try { return send(res, 200, { ...estimer2026(g, annee2026(base)), ...etat }); } catch (e) { if (e.illisible) return send(res, 400, { erreur: e.message }); throw e; }
+    try { return send(res, 200, { ...estimerAnnee(g, anneeEstimee(base)), ...etat }); } catch (e) { if (e.illisible) return send(res, 400, { erreur: e.message }); throw e; }
   }
   // Outil Chelsy Invest (page /chelsy, 20/11) : bilan 2025 vérifié, estimation 2026 (chiffres partagés lus dans la base commune)
   // 26/11 : dépenses du mois et note de frais d'une société (onglet « Dépenses du mois » de FCI et de Chelsy)

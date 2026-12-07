@@ -36,7 +36,7 @@ export function motsDesReglages(dossierConfig = path.join(RACINE, 'config')) {
   for (const b of lmnp.biens || []) if (b.type === 'bien') { ajouter('lieu', b.nom); ajouter('lieu', b.nomCourt); }
   for (const c of [fci, chelsy]) if (c.identite) { ajouter('societe', c.identite.nom); if (c.identite.siren) mots.societe.add(String(c.identite.siren)); }
   for (const [id, s] of Object.entries(gestion.societes || {})) if (['Professionnel', 'Immobilier'].includes(s.domaine) && id !== 'participations') { ajouter('societe', id); ajouter('societe', s.nom); }
-  for (const s of Object.values(chelsy.annee2025 && chelsy.annee2025.sci2025 || {})) if (s && s.source) { const m = /^(?:Plaquette|Bilan)\s+(.+?)\s+20\d\d/.exec(s.source); if (m) ajouter('societe', m[1]); }
+  for (const s of Object.values(chelsy.annee2025 && chelsy.annee2025.sci || {})) if (s && s.source) { const m = /^(?:Plaquette|Bilan)\s+(.+?)\s+20\d\d/.exec(s.source); if (m) ajouter('societe', m[1]); }
   return mots;
 }
 
@@ -54,6 +54,9 @@ export const EXEMPTES = new Set(['2023-06-01', '2026-03-11', '2025-06-18']);
 const ADRESSE = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi;
 const ADRESSES_NEUTRES = /^(no-?reply|noreply|exemple|example|test|nom|prenom|vous|toi)@|@(example|exemple)\./i;
 const ANNEE = /(?<![0-9])20(?:2[3-9]|30)(?![0-9])/g;
+// Une année citée avec un texte de loi (« loi de finances 2025 », « loi du 19/11/2024 », « Conseil d'État (15/04/2015) ») est un fait
+// juridique, pas une valeur de l'utilisateur : elle n'est pas comptée.
+const LOI = /(loi de finances|loi du|lfss|decret|arrete|ordonnance|conseil d'etat|bofip)[^.;]{0,20}?(?<![0-9])20[0-9]{2}(?![0-9])/g;
 
 function motifs(dossierConfig) {
   const r = motsDesReglages(dossierConfig);
@@ -83,7 +86,7 @@ export function releve(racine = RACINE, dossierConfig = path.join(RACINE, 'confi
     const voir = (texte, ligne, nature) => {
       if (EXEMPTES.has(texte)) return;
       const t = plier(texte);
-      for (const m of t.match(ANNEE) || []) out.push({ fichier: rel, ligne, cat: 'annee', mot: m, texte: texte.slice(0, 120), nature });
+      for (const m of t.replace(LOI, ' ').match(ANNEE) || []) out.push({ fichier: rel, ligne, cat: 'annee', mot: m, texte: texte.slice(0, 120), nature });
       for (const [cat, w, re] of M) { re.lastIndex = 0; const n = (t.match(re) || []).length; for (let i = 0; i < n; i++) out.push({ fichier: rel, ligne, cat, mot: w, texte: texte.slice(0, 120), nature }); }
       for (const a of texte.match(ADRESSE) || []) if (!ADRESSES_NEUTRES.test(a)) out.push({ fichier: rel, ligne, cat: 'contact', mot: plier(a), texte: texte.slice(0, 120), nature });
     };

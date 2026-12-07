@@ -128,7 +128,7 @@ const PUB_ADRESSE = /^(mk|marketing|news|newsletters?|promo|promos|promotions?|o
 const DOMAINES_PARTAGES = /(^|\.)(vercel\.app|github\.io|netlify\.app|herokuapp\.com|pages\.dev|web\.app|firebaseapp\.com|azurewebsites\.net|blogspot\.com|wordpress\.com|wixsite\.com|gmail\.com|googlemail\.com|outlook\.com|hotmail\.[a-z.]+|yahoo\.[a-z.]+|icloud\.com|sendgrid\.net|mailchimp\.com|mcsv\.net|amazonses\.com)$/i;
 const DOMAINES_FRANCK = /(^|\.)(saintam\.fr|altedis\.com|fci-consulting\.fr)$/i;
 // alerte de connexion reçue depuis les essais du robot (06 et 07/12) : peut venir de nos propres connexions, jamais une preuve
-const ESSAIS_ROBOT_DEPUIS = '2026-12-06';
+const ESSAIS_ROBOT_DEPUIS = req('../config/sites-depart.json').essaisRobotDepuis || '9999'; // 07/12 (T13) : config/sites-depart.json
 // mots qui ne désignent pas un service : villes, « saint », mots vides
 const MOTS_VIDES = new Set(['the', 'les', 'des', 'and', 'par', 'pro', 'perso', 'mail', 'site', 'www', 'compte', 'energie', 'gestion', 'login', 'auth', 'app', 'espace', 'client',
   'saint', 'sainte', 'maurice', 'arles', 'courbevoie', 'montevrain', 'havre', 'lehavre', 'paris', 'lyon', 'france', 'idf',
@@ -161,7 +161,7 @@ export function controlerMail(e, site = null) {
   if (PUB.test(dom) || PUB_ADRESSE.test(String(src.de || '').split('@')[0])) return { erreur: 'publicité ou envoi en masse (adresse d’envoi marketing) : pas un mail du compte' };
   if (DOMAINES_FRANCK.test(dom)) return { erreur: 'mail venu d’un domaine de Franck : ne prouve rien sur le service' };
   if (DOMAINES_PARTAGES.test(dom)) return { erreur: `domaine partagé (${dom}) : ne prouve pas que le mail vient du service` };
-  if (src.nature === 'alerte de connexion' && String(src.recu_le) >= ESSAIS_ROBOT_DEPUIS) return { erreur: 'alerte de connexion des jours d’essais du robot (depuis le 06/12) : peut venir de nos propres connexions' };
+  if (src.nature === 'alerte de connexion' && String(src.recu_le) >= ESSAIS_ROBOT_DEPUIS) return { erreur: `alerte de connexion des jours d’essais du robot (depuis le ${ESSAIS_ROBOT_DEPUIS.split('-').reverse().join('/')}) : peut venir de nos propres connexions` };
   if (site && !expediteurDuSite(src.de, site)) return { erreur: `expéditeur ${src.de} d’un autre service que le site « ${String(site.site || '').slice(0, 40)} »` };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e.valeur)) || norm(e.valeur) !== norm(src.a)) return { erreur: 'la valeur doit être l’adresse destinataire du mail reçu' };
   return c;

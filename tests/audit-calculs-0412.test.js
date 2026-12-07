@@ -36,10 +36,10 @@ test('M3 : les réponses perso / fci / chelsy portent l’état de lecture, les 
 
 // ---------- M4 : un seul sens pour le revenu de gérant (avant PER) ----------
 test('M4 : premier affichage et « Calculer » avec le même montant donnent le même résultat', () => {
-  const e = P.etatPerso(), d = P.annee2026();
-  const s = e.a2026.sansSalaire;
-  assert.deepEqual(P.estimer2026(s.revenuGerant, d), s);
-  assert.deepEqual(P.estimer2026(String(s.revenuGerant).replace('.', ','), d), s); // valeur affichée dans le champ
+  const e = P.etatPerso(), d = P.anneeEstimee();
+  const s = e.anEstime.sansSalaire;
+  assert.deepEqual(P.estimerAnnee(s.revenuGerant, d), s);
+  assert.deepEqual(P.estimerAnnee(String(s.revenuGerant).replace('.', ','), d), s); // valeur affichée dans le champ
   assert.equal(s.revenuGerant, d.revenuGerantSansSalaire + d.per);
   assert.doesNotMatch(lire('public/perso.js'), /perDeduit/);
   assert.match(lire('public/perso.js'), /avant plan retraite/);
@@ -47,10 +47,10 @@ test('M4 : premier affichage et « Calculer » avec le même montant donnent le 
 
 // ---------- M5 : montant avec virgule et espaces ----------
 test('M5 : « 35 000,50 » est lu 35 000,50 € ; illisible ou ambigu → refusé, jamais 0', () => {
-  const d = P.annee2026();
-  assert.equal(P.estimer2026('35 000,50', d).revenuGerant, 35000.5);
-  assert.equal(P.estimer2026('35 000', d).revenuGerant, 35000);
-  for (const v of ['35.000', 'abc', '12 000 €uros']) assert.throws(() => P.estimer2026(v, d), (e) => e.illisible === true, v);
+  const d = P.anneeEstimee();
+  assert.equal(P.estimerAnnee('35 000,50', d).revenuGerant, 35000.5);
+  assert.equal(P.estimerAnnee('35 000', d).revenuGerant, 35000);
+  for (const v of ['35.000', 'abc', '12 000 €uros']) assert.throws(() => P.estimerAnnee(v, d), (e) => e.illisible === true, v);
   assert.match(lire('api/home.js'), /if \(e\.illisible\) return send\(res, 400/);
   // même lecture côté écran (fonction lireMontant de public/perso.js)
   const src = lire('public/perso.js');
@@ -70,9 +70,9 @@ test('M6 : déduction de 10 % plafonnée (config/fiscalite.json, source écrite)
   assert.equal(FISCALITE.deduction10.parAnnee['2024'].plafond, 14426);
   assert.equal(FISCALITE.deduction10.parAnnee['2024'].minimum, 504);
   const d = { connus: [], per: 0, pinel: 0 };
-  assert.equal(P.estimer2026(200000, d).revenuImposable, 200000 - FISCALITE.deduction10.plafond);
-  assert.equal(P.estimer2026(50000, d).revenuImposable, 45000); // sous le plafond : 10 %
-  assert.equal(P.estimer2026(3000, d).revenuImposable, 3000 - FISCALITE.deduction10.minimum); // minimum
+  assert.equal(P.estimerAnnee(200000, d).revenuImposable, 200000 - FISCALITE.deduction10.plafond);
+  assert.equal(P.estimerAnnee(50000, d).revenuImposable, 45000); // sous le plafond : 10 %
+  assert.equal(P.estimerAnnee(3000, d).revenuImposable, 3000 - FISCALITE.deduction10.minimum); // minimum
 });
 
 // ---------- M10 : années tirées des données ----------
@@ -85,7 +85,7 @@ test('M10 : années exposées par les 3 outils, onglets et textes sans année é
   }
   const perso = lire('public/perso.js');
   assert.doesNotMatch(perso, /mai 2027|Pinel \(4 340|relance du 08\/12\/2026/);
-  assert.match(perso, /new Date\(\) <= new Date\(RELANCE_FIDELIANCE/);
+  assert.doesNotMatch(perso, /RELANCE_FIDELIANCE = '20/); // 07/12 (T13) : mention ponctuelle datée retirée
   const comptes = lire('public/comptes.js');
   assert.match(comptes, /memes\(d\.annee \|\| AN,/);
   assert.doesNotMatch(lire('api/_perso.js').replace(/^\s*\/\/.*$/gm, ''), /, 202[56]\)/);
@@ -96,12 +96,12 @@ test('M12 : revenus financiers au PFU (taux datés), 0 par défaut et point « �
   const t25 = P.tauxPfu(2025), t26 = P.tauxPfu(2026);
   assert.equal(Math.round((t25.impot + t25.sociaux) * 1000), 300);
   assert.equal(Math.round((t26.impot + t26.sociaux) * 1000), 314);
-  const d = P.annee2026();
+  const d = P.anneeEstimee();
   assert.equal(d.revenusCapitaux, 0);
   assert.equal(d.aCompleter.length, 1);
   assert.match(d.aCompleter[0], /à compléter/);
   const base = { connus: [], per: 0, pinel: 0 };
-  const sans = P.estimer2026(40000, base), avec = P.estimer2026(40000, { ...base, revenusCapitaux: 1000 });
+  const sans = P.estimerAnnee(40000, base), avec = P.estimerAnnee(40000, { ...base, revenusCapitaux: 1000 });
   assert.equal(avec.impotCapitaux, 128);
   assert.equal(avec.prelevementsSociaux - sans.prelevementsSociaux, 186);
   assert.equal(avec.totalAPayer - sans.totalAPayer, 314);
@@ -109,10 +109,10 @@ test('M12 : revenus financiers au PFU (taux datés), 0 par défaut et point « �
 
 // ---------- B1 : perte fiscale Chelsy reportée ----------
 test('B1 : la perte fiscale Chelsy 2025 (−226 €) se reporte sur 2026, la perte 2026 est suivie', () => {
-  const e = C.estimer2026();
+  const e = C.estimerAnnee();
   assert.equal(e.deficitsReportes, 226);
   assert.equal(e.deficitsFin, 226 - e.resultatFiscal); // perte 2026 ajoutée
-  const s = C.estimer2026(BASE, { loyerToutLAnnee: false }); // bénéfice 452 € : 226 € effacés
+  const s = C.estimerAnnee(BASE, { loyerToutLAnnee: false }); // bénéfice 452 € : 226 € effacés
   assert.equal(s.deficitsImputes, 226);
   assert.equal(s.resultatImposable, s.resultatFiscal - 226);
   assert.equal(s.impotAvantMecenat, C.impotSocietes(s.resultatFiscal - 226));
@@ -126,22 +126,22 @@ test('B2 : report des pertes : jamais négatif, plafond 1 M€ + 50 % au-delà',
   const f = CONFIG_FCI.annee2025.fiscal, avant = f.resultat;
   try {
     f.resultat = 300000; // année bénéficiaire au-delà des pertes antérieures
-    const e = F.estimer2026(undefined, { missions: 100000 });
+    const e = F.estimerAnnee(undefined, { missions: 100000 });
     assert.equal(e.deficitsReportes, 0);
     assert.equal(e.impot, C.impotSocietes(e.resultat));
   } finally { f.resultat = avant; }
-  assert.equal(F.estimer2026().deficitsReportes, 262863);
-  const g = F.estimer2026(BASE, { missions: 3000000 });
+  assert.equal(F.estimerAnnee().deficitsReportes, 262863);
+  const g = F.estimerAnnee(BASE, { missions: 3000000 });
   assert.equal(g.deficitsImputes, 262863);
   assert.equal(g.deficitsFin, 0);
 });
 
 // ---------- B3 : seuil de recouvrement ----------
 test('B3 : impôt sur le revenu sous 61 € → 0 € à payer (seuil dans config/fiscalite.json)', () => {
-  const d = { ...P.annee2026(), pinel: 0 };
+  const d = { ...P.anneeEstimee(), pinel: 0 };
   let vu = 0;
   for (let g = 8000; g <= 16000; g += 50) {
-    const e = P.estimer2026(g, d);
+    const e = P.estimerAnnee(g, d);
     if (e.impotCalcule > 0 && e.impotCalcule < P.SEUIL_RECOUVREMENT) { vu++; assert.equal(e.impotFinal, 0); assert.equal(e.nonRecouvre, true); }
     if (e.impotCalcule >= P.SEUIL_RECOUVREMENT) assert.equal(e.impotFinal, e.impotCalcule);
   }
@@ -204,15 +204,15 @@ test('B8 : « 6.392,00 » lu 6 392 € ; « 6.392 » ambigu refusé et signalé'
 
 // ---------- B11 : mois de loyer connus : une seule valeur pour le calcul et le libellé ----------
 test('B11 : le libellé du loyer suit le nombre de mois connus de la configuration', () => {
-  const est = CONFIG_FCI.estimation2026, avant = est.moisLoyerConnus;
+  const est = CONFIG_FCI.estimation, avant = est.moisLoyerConnus;
   try {
     est.moisLoyerConnus = 8;
-    const e = F.estimer2026(), c = F.estimer2026(BASE, { loyerToutLAnnee: true });
+    const e = F.estimerAnnee(), c = F.estimerAnnee(BASE, { loyerToutLAnnee: true });
     assert.match(e.charges[0].libelle, /janvier à août/);
     assert.equal(c.charges[0].montant, Math.round(valeur(BASE, 'loyer_bureau_sm_fci', 2026) / 8 * 12));
   } finally { est.moisLoyerConnus = avant; }
-  assert.match(F.estimer2026().charges[0].libelle, /janvier à juillet/);
-  assert.match(C.estimer2026(BASE, { loyerToutLAnnee: false }).charges[0].libelle, /janvier à octobre/);
+  assert.match(F.estimerAnnee().charges[0].libelle, /janvier à juillet/);
+  assert.match(C.estimerAnnee(BASE, { loyerToutLAnnee: false }).charges[0].libelle, /janvier à octobre/);
   assert.equal(C.moisRestants(7), 'd’août à décembre');
   assert.doesNotMatch(lire('public/fci.js'), /reprend d’août à décembre/);
   assert.doesNotMatch(lire('public/chelsy.js'), /continue en novembre et décembre<\/label>/);

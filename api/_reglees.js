@@ -3,6 +3,7 @@
 // Un point réglé n'est masqué que s'il porte exactement sur la même chose (empreinte = bien + document + période + code + montant).
 // Si le montant ou la période change, l'empreinte change : le constat réapparaît, avec la raison (« ce qui a changé »).
 // Jamais masquables : les erreurs d'intégrité de l'outil (totaux faux, centimes non entiers, état inconnu...).
+import { LMNP } from './_config.js';
 
 export const NON_MASQUABLES = new Set(['total_faux', 'compteur_bien_faux', 'etat_inconnu', 'ecart_somme', 'centimes_non_entiers', 'lecture_incomplete', 'ligne_registre_illisible', 'case_sans_periode', 'deduit_liasse_ecart', 'deduit_hors_bornes', 'calcul_impossible', 'bien_ambigu', 'avant_debut', 'liasse_doublon', 'registre_doublon']); // 07/12 (L6) : liasse ≠ calcul, déduit hors bornes, calcul impossible, deux biens sous un nom
 export const STATUTS = ['regle', 'clos'];
@@ -85,14 +86,8 @@ export function ajouterEntree(registre, e) {
 }
 
 // Points déjà tranchés (repris des fiches Notion « RÉGLÉ », du journal Mon QG et des décisions de Franck). Fichier OneDrive « Points réglés.json » : s'ajoute à cette liste.
-export const REGLES_INITIALES = [
-  { sujet: 'Report 2026 des amortissements fixé à 23 361 € (liasse corrigée Fideliance du 02/12)', mots: ['report', '23 361'], date: '2026-12-03', preuve: 'fiche Notion « Outils Gestion LMNP » : RÉGLÉ 03/12', decision: 'réglé' },
-  { sujet: 'Chauffe-eau Le Havre : déjà amorti par Fideliance, ligne marquée « déjà compté »', mots: ['chauffe-eau', 'le havre'], date: '2026-11-26', preuve: 'fiche Notion 26/11 + registre 2025 corrigé avec accord de Franck', decision: 'réglé' },
-  { sujet: 'Courbevoie 2025 : Cleerz 1 182,84 € passé deux fois et facture de janvier 1 801,31 € oubliée (écart −618,47 €)', mots: ['cleerz', 'courbevoie', '2025'], date: '2026-11-26', preuve: 'fiche Notion 26/11 (grand livre Fideliance du 25/11, compte 706500)', decision: 'réglé' },
-  { sujet: 'Airbnb « T1 Paix » (~23 787 €) compté à la fois pour Courbevoie et Saint-Maurice en 2025', mots: ['t1 paix', '2025'], date: '2026-10-26', preuve: 'discussion « Suivi LMNP 2026 Courbevoie » du 26/10 : confirmé par Franck, correction demandée au comptable', decision: 'réglé' },
-  { sujet: 'Courbevoie : pas de contrat de gestion Cleerz, Franck l\'assume (ne plus jamais le rappeler)', mots: ['contrat de gestion cleerz'], date: '2026-12-04', preuve: 'décision de Franck à l\'oral, répétée depuis novembre, écrite le 04/12', decision: 'assumé' },
-  { sujet: 'Saint-Maurice : nuits et blocage des calendriers résolus', mots: ['saint-maurice', 'nuits'], date: '2026-10-30', preuve: 'mémoire « saint-maurice-120-nuits » et discussion du 26/10', decision: 'réglé' },
-].map((e) => normaliserEntree(e).entree).filter(Boolean);
+// 07/12 (T13) : points propres à l'utilisateur, lus dans config/lmnp.json › reglesInitiales (vide = aucun)
+export const REGLES_INITIALES = (Array.isArray(LMNP.reglesInitiales) ? LMNP.reglesInitiales : []).map((e) => normaliserEntree(e).entree).filter(Boolean);
 
 // Entrées du registre tirées automatiquement des fiches Notion (lignes « RÉGLÉ jj/mm : … » dans « Où on en est » et l'historique).
 // Prudence (tolérance zéro) : une ligne n'entre que si elle porte au moins un MONTANT précis ; les mots-clés sont ce(s) montant(s).

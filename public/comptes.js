@@ -111,14 +111,12 @@
     : (c.sourcesNonLues || []).length ? [[pre + (c.sourceCommune ? '⚠ Base commune non lue / correction ignorée' : '⚠ Source non lue'), 'vérifier avant de déclarer']] : [];
   function resumeDe(o, d) {
     if (o.id === 'perso' && d) {
-      const s = d.a2026.sansSalaire;
-      const pinelOublie = d.a2025.avecPinel && d.a2025.avecPinel.utilisee;
-      const alerte = new Date() <= new Date('2026-11-30T23:59:59') && pinelOublie ? [['Pinel oublié : corriger avant le 30/11', '+' + eur(pinelOublie)]] : [];
+      const s = d.anEstime.sansSalaire;
       // 04/12 (audit B4) : impôt DÛ pour l'année, pas le solde à payer (le prélèvement à la source n'est pas déduit)
       return memes(d.annee || AN, s.revenuImposable - s.totalAPayer, 'prévu (revenu imposable − impôts)', s.revenuImposable, eur(s.totalAPayer) + ' dû (avec prélèvements)',
-        d.a2025.revenuImposable - ((d.a2025.avis && d.a2025.avis.impot) || 0), [...alerte, ...horsLigne(d)]);
+        d.anClos.revenuImposable - ((d.anClos.avis && d.anClos.avis.impot) || 0), [...horsLigne(d)]);
     }
-    if ((o.id === 'chelsy' || o.id === 'fci') && d) return memes(d.annee || AN, d.a2026.resultat, 'prévu', d.a2026.totalProduits, eur(d.a2026.impot) + ' (impôt sur les sociétés)', d.a2025.resultat, horsLigne(d));
+    if ((o.id === 'chelsy' || o.id === 'fci') && d) return memes(d.annee || AN, d.anEstime.resultat, 'prévu', d.anEstime.totalProduits, eur(d.anEstime.impot) + ' (impôt sur les sociétés)', d.anClos.resultat, horsLigne(d));
     if (o.id === 'lmnp' && d && d.total) { // montants du registre en centimes
       const e = etat[o.id] || {};
       const d25 = e.chiffres25 && e.chiffres25.total ? e.chiffres25.total.avantAmort / 100 : null;

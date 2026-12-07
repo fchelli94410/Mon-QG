@@ -1,7 +1,7 @@
 // Déclaration des revenus des indépendants (DRI) et comptes à l'étranger (3916) du foyer (05/12, faille A07).
 // DRI : cases DSAE, DSEC, DSAA de la déclaration en ligne (gérant majoritaire de FCI, affilié aux indépendants).
 // 3916 : chaque compte ouvert, utilisé ou clos à l'étranger dans l'année est déclaré, et la case 8UU cochée (CGI art. 1649 A).
-// Les montants viennent de config/perso.json (anneeAAAA.dri, anneeAAAA.d3916, annee2026.comptesEtranger) ; rien n'est inventé :
+// Les montants viennent de config/perso.json (anneeAAAA.dri, anneeAAAA.d3916, anneeAAAA la plus récente.comptesEtranger) ; rien n'est inventé :
 // un montant absent est signalé « à remplir ».
 
 /** @typedef {{ nom: string, ok: boolean }} Controle */
@@ -67,8 +67,10 @@ export function caseDRI(dri, { revenuGerant1GB, distributions } = {}) {
  * @param {(an: number) => number|null} [distributions] dividendes versés à Franck par ses sociétés dans l'année (par défaut : dri.dividendesSocietes)
  */
 export function etatDri3916(perso, distributions = (an) => perso[`annee${an}`]?.dri?.dividendesSocietes ?? null) {
-  const comptes = (perso.annee2026 && perso.annee2026.comptesEtranger) || [];
-  return Object.keys(perso).filter((k) => /^annee\d{4}$/.test(k) && Number(k.slice(5)) >= 2025).map((k) => {
+  // 07/12 (T13) : année la plus récente des réglages et celle d'avant, plus 2025 ni 2026 écrits en dur
+  const ans = Object.keys(perso).filter((k) => /^annee\d{4}$/.test(k)).map((k) => Number(k.slice(5))), dernier = ans.length ? Math.max(...ans) : 0;
+  const comptes = (perso[`annee${dernier}`] && perso[`annee${dernier}`].comptesEtranger) || [];
+  return Object.keys(perso).filter((k) => /^annee\d{4}$/.test(k) && Number(k.slice(5)) >= dernier - 1).map((k) => {
     const an = Number(k.slice(5)), y = perso[k];
     const g = (y.revenus || []).find((r) => /1GB/.test(r.libelle));
     return { annee: an, dri: caseDRI(y.dri, { revenuGerant1GB: g ? g.montant : undefined, distributions: distributions(an) }), d3916: avecDisparus({ source: y.d3916?.source || null, ...comptes3916(comptes, an, y.d3916) }, disparus3916(perso[`annee${an - 1}`]?.d3916?.declares, comptes, an)) };
