@@ -59,12 +59,6 @@ const lignes = pointer(ops, justifs, decisions, { echeanciers });
 const compte = {};
 for (const l of lignes) compte[statutJuge(l)] = (compte[statutJuge(l)] || 0) + 1; // V3 : « justifié » sans papier compté à justifier
 console.log(JSON.stringify(compte));
-// DIAGNOSTIC point 3 (07/12, branche de travail seulement) : répartition des « sans facture » et « décidé » par raison et compte
-if (process.env.DUMP === 'raisons') {
-  const parRaison = {};
-  for (const l of lignes) { const s = statutJuge(l); if (s !== 'sans facture' && s !== 'décidé') continue; const k = `${s} | ${s === 'décidé' ? (l.parDefaut ? 'par défaut : ' + l.raison : 'décision de Franck') : l.raison} | ${l.compte}`; parRaison[k] = parRaison[k] || { n: 0, euros: 0, ex: new Map() }; parRaison[k].n++; parRaison[k].euros += l.montant; const m = (l.libelle || '').replace(/[0-9\/*.:-]+/g, ' ').trim().split(/\s+/).slice(0, 3).join(' ').toLowerCase(); parRaison[k].ex.set(m, (parRaison[k].ex.get(m) || 0) + 1); }
-  for (const [k, v] of Object.entries(parRaison).sort((a, b) => b[1].n - a[1].n)) console.log(`RAISON | ${k} | ${v.n} | ${v.euros.toFixed(2)} € | ${[...v.ex].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([m, n]) => `${m} (${n})`).join(' ; ')}`);
-}
 for (const l of lignes.filter((x) => statutJuge(x) === 'à justifier')) console.log(`À JUSTIFIER | ${l.compte} | ${l.date} | ${l.montant.toFixed(2)} | ${l.libelle.slice(0, 70)}`);
 
 // 26/11 : dépenses de FCI et de Chelsy (comptes des sociétés + dépenses pro payées en perso) et note de frais du mois
