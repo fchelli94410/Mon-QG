@@ -87,6 +87,25 @@ jobs:
             [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::papiers $A : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; OK=0; }
           done
           [ "$OK" = 1 ]
+      - name: Boîte d'arrivée → question « c'est quoi ? » (COL4, une société et une année par appel)
+        if: ${{ !cancelled() }}
+        # 07/12 (point 2) : étape légère à part (avant : au bout des « papiers », coupée à 60 s, jamais posée) ; chaque appel
+        # lit seulement dossiers, décisions et fiches d'une société pour une année ; échec, coupure ou réponse illisible = rouge
+        run: |
+          OK=1
+          # sociétés à question lues dans config/gestion.json (« questionBoite ») ; liste illisible = rouge
+          JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          L=$(curl -sS --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=boite" | jq -r '.societes[]?' 2>/dev/null || true)
+          [ -n "$L" ] || { echo "::error::boîte : liste des sociétés illisible"; exit 1; }
+          for A in $(( $(date +%Y) - 1 )) $(date +%Y); do
+            for S in $L; do
+              JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+              R=$(curl -sS --max-time 65 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=boite&societe=$S&an=$A" || true)
+              echo "$R" | jq -c '{societe, an, ok, posees, completees, suivi, annee_validee, erreur, ms}' 2>/dev/null || echo "boîte $S $A : réponse illisible : $(echo "$R" | head -c 200)"
+              [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::boîte $S $A : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; OK=0; }
+            done
+          done
+          [ "$OK" = 1 ]
       - name: Abonnements FCI payés hors moyen FCI → tâches « RIB à changer » (COL17)
         if: ${{ !cancelled() }}
         run: |

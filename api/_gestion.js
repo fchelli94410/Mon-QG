@@ -14,7 +14,7 @@ import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
 import { GESTION as CONFIG_GESTION, PERSO, IDS_SOCIETES, PRENOM, RE_SOI } from './_config.js';
 import { appliquerFiches, fichesPour, messageFiches } from './_pieces.js'; // 05/12 (COL2) : papiers des sociétés et du perso lus par leur contenu
-import { classerParRegle, regleDepuisDecision } from './_boite_arrivee.js'; import { retirerDoublons } from './_doublons.js'; // 06/12 (COL19) // 05/12 (COL4) : réponse retenue par fournisseur
+import { classerParRegle, regleDepuisDecision } from './_boite_arrivee.js'; import { rangementsParFiche } from './_boite_classement.js'; import { retirerDoublons } from './_doublons.js'; // 06/12 (COL19) // 05/12 (COL4) : réponse retenue par fournisseur
 import { cases, docDeLAnnee, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs, periodeDuDocument, anneesDemandees } from './_lmnp.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
@@ -274,15 +274,17 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
   const tous = de([...lus.keys()]);
   // « À classer » : un fichier reconnu par un document de N'IMPORTE QUEL groupe de la société n'est pas à classer
   const docsSociete = soc.groupes.flatMap((gr) => gr.docs).filter((d) => String(d.mots) !== '/./');
+  const { parFicheAilleurs, dec } = rangementsParFiche(soc, tous, an, decisions, fiches); // 07/12 (point 2) : fiche sûre « groupe|doc » (api/_boite_classement.js)
   const groupes = soc.groupes.map((gr) => {
     const chemins = cheminsGroupe(gr, an);
-    const classe0 = (f) => { const v = decisions[`fic|${f.id}`]; return v && v.startsWith(gr.id + '|') ? { ...f, pour: v.slice(gr.id.length + 1) } : f; };
+    const classe0 = (f) => { const v = decisions[`fic|${f.id}`], a = !v && parFicheAilleurs.get(f.id); // a : rangé par sa fiche (autre groupe)
+      return v ? (v.startsWith(gr.id + '|') ? { ...f, pour: v.slice(gr.id.length + 1) } : f) : a && a.groupe === gr.id ? { ...f, pour: a.pour, parFiche: true, ...(a.pFiche ? { pFiche: a.pFiche } : {}) } : f; };
     // 05/12 (COL2, COL4) : choix de Franck d'abord, puis sa règle apprise par fournisseur, puis la fiche sûre du contenu (bien = société:groupe)
     const docsGr = gr.docs.map((d) => docDeLAnnee(d, an)).filter((d) => !d.absent);
     const classe = (f) => (fiches ? appliquerFiches([classerParRegle(classe0(f), fiches.get(f.id), gr.id, decisions, docsGr)], fiches, `${soc.id}:${gr.id}`, docsGr)[0] : classe0(f));
     const unique = (liste) => { const vus = new Set(); return liste.filter((f) => !f.id || (!vus.has(f.id) && vus.add(f.id))); };
     // fichiers du groupe + fichiers classés par Franck dans ce groupe, où qu'ils soient rangés (« C'est quel document ? »)
-    const classes = tous.filter((f) => String(decisions[`fic|${f.id}`] || '').startsWith(gr.id + '|'));
+    const classes = tous.filter((f) => String(dec[`fic|${f.id}`] || '').startsWith(gr.id + '|'));
     const fichiers = unique([...de(chemins), ...classes]).map(classe);
     const autres = gr.docs.filter((d) => String(d.mots) !== '/./');
     // 04/12 (audit) : la société du groupe d'abord (Chelsy hors « sci » : chelsy/CI seulement, pas les SCI détenues)
@@ -310,8 +312,8 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
     // les dossiers propres d'un document (doc.dossiers) aussi : un fichier reconnu sans période n'y disparaît pas
     const ids = new Set(fichiers.map((f) => f.id));
     const propres = gr.docs.filter((d) => d.dossiers).flatMap((d) => de(d.dossiers.map((x) => (typeof x === 'function' ? x(an) : x))).filter((f) => !ids.has(f.id) && (!d.dossiersMots || d.dossiersMots.test(f.nom))).map(classe));
-    const aClasser = [...nonReconnus(docsSociete, fichiers, an, decisions, { reconnusSeulement: !!gr.sansClasser || gr.docs.some((d) => String(d.mots) === '/./'), periode: periodeGestion, anneesCloses: {} }),
-      ...nonReconnus(docsSociete, unique(propres), an, decisions, { reconnusSeulement: true, periode: periodeGestion, anneesCloses: {} })];
+    const aClasser = [...nonReconnus(docsSociete, fichiers, an, dec, { reconnusSeulement: !!gr.sansClasser || gr.docs.some((d) => String(d.mots) === '/./'), periode: periodeGestion, anneesCloses: {} }),
+      ...nonReconnus(docsSociete, unique(propres), an, dec, { reconnusSeulement: true, periode: periodeGestion, anneesCloses: {} })];
     return { id: gr.id, nom: gr.nom, gestion: gr.gestion, docs, compte, dossiersAbsents: chemins.filter((c) => (lus.get(c) || {}).absent), aClasser, aSuivre: fichiers.filter((f) => /^suivre\|/.test(String(decisions[`fic|${f.id}`] || ''))).map((f) => ({ nom: f.nom, dossier: f.dossier, depuis: String(decisions[`fic|${f.id}`]).slice(7) })) }; // COL4 : nouveau papier à suivre
   });
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
@@ -570,6 +572,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   if (!notesErreur && !partoutErreur && !envoisErreur && !fichesErreur && !data.erreursLecture.length) caches.set(cle, { t: Date.now(), data }); else caches.delete(cle);
   return data;
 }
+export { etatClassement } from './_boite_classement.js'; // 07/12 (point 2) : état léger pour la question « c'est quoi ? »
 // 05/12 (faille A09) : un chiffre lu dans un document n'est sûr qu'après une seconde lecture indépendante (montant_relu).
 // Sans seconde lecture : noté mais marqué « à relire » ; deux lectures différentes : refusé, rien n'est enregistré.
 /** @param {Record<string, any>} notes */

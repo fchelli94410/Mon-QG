@@ -223,7 +223,7 @@ test('2e relecture du 07/12 : papiers() arrêté avant chaque étape qui écrit 
   // chaque écriture de papiersSansLimite est précédée du contrôle
   const g = readFileSync(new URL('../api/_garde.js', import.meta.url), 'utf8');
   const corps = g.slice(g.indexOf('async function papiersSansLimite('), g.indexOf('async function questionsBoiteNuit('));
-  for (const [ecrit, etape] of [['tacheGarde(textePapiers', 'tâche des papiers'], ['tacheGarde(texteATrancher', 'tâche à trancher'], ['tacheGarde(t, t.date', 'tâches annuelles'], ['demandesSeules(etats', 'brouillons de demande'], ['questionsBoiteNuit(etats', 'questions de la boîte'], ['rienEnTropNuit(an', 'rien en trop']]) {
+  for (const [ecrit, etape] of [['tacheGarde(textePapiers', 'tâche des papiers'], ['tacheGarde(texteATrancher', 'tâche à trancher'], ['tacheGarde(t, t.date', 'tâches annuelles'], ['demandesSeules(etats', 'brouillons de demande'], ['rienEnTropNuit(an', 'rien en trop']]) { // 07/12 (point 2) : boîte sortie dans boiteNuit (étape légère)
     const i = corps.indexOf(ecrit), j = corps.lastIndexOf(`avant('${etape}')`, i);
     assert.ok(i > 0 && j > 0 && j < i, `contrôle de l'heure avant ${etape}`);
   }
@@ -252,5 +252,5 @@ test('3e relecture du 07/12 : tâche de garde en échec ou cœur inactif = erreu
   await assert.rejects(poser('b'), /temps dépassé avant « question de la boîte »/);
   assert.deepEqual(appels, ['a']); assert.equal(gardee(() => {}, 'x', null), null);
   assert.match(g, /poserQuestionsBoite\(etats, an, \{ poser: gardee\(avant, 'question de la boîte'/);
-  assert.match(g, /rienEnTropNuit\(an, \{ at, avant \}\)/); assert.match(g, /demandesSeules\(etats, quand, an === y - 1, avant\)/); assert.match(g, /questionsBoiteNuit\(etats, an, avant\)/);
+  assert.match(g, /rienEnTropNuit\(an, \{ at, avant \}\)/); assert.match(g, /demandesSeules\(etats, quand, an === y - 1, avant\)/); assert.match(g, /questionsBoiteNuit\(\[etat\], an, avantEcriture\(finA\), etat\.fiches\)/);
 });

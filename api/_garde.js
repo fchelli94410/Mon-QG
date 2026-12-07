@@ -366,9 +366,9 @@ async function papiersSansLimite({ annee, finA = Date.now() + LIMITE_PAPIERS_MS 
   for (const t of (await import('./_societes_annuel.js')).tachesAnnuelles(y - 1, { aujourdhui: quand })) { avant('tâches annuelles'); noter(await tacheGarde(t, t.date || quand)); }
   avant('brouillons de demande');
   const seules = await demandesSeules(etats, quand, an === y - 1, avant).catch((e) => ({ erreur: e.message }));
-  avant('questions de la boîte');
-  // 06/12 (COL4) : fichier à classer depuis plus de 7 jours (FCI, Chelsy, perso) = question « c'est quoi ? » (api/_boite_question.js)
-  const boite = await questionsBoiteNuit(etats, an, avant).catch((e) => ({ erreur: e.message }));
+  // 06/12 (COL4) : la question « c'est quoi ? » de la boîte n'est plus posée ici (07/12, point 2 : jamais posée, cette étape
+  // lourde était coupée à 60 s ou arrêtée par une lecture incomplète des relevés) : étape légère à part, quoi=boite (boiteNuit)
+  const boite = null;
   // 06/12 (COL18) : rien en trop : facture rangée de l'année en cours sans paiement (ou payée de ta poche hors note de frais) = question
   if (an === y) avant('rien en trop');
   const rien = an === y ? await (await import('./_rien_en_trop.js')).rienEnTropNuit(an, { at, avant }).catch((e) => ({ erreur: e.message })) : null;
@@ -376,15 +376,45 @@ async function papiersSansLimite({ annee, finA = Date.now() + LIMITE_PAPIERS_MS 
   const erreurs = erreursSuites({ taches, demandes: seules, boite, rien_en_trop: rien, versions });
   return { ok: !erreurs.length, ...(erreurs.length ? { erreur: erreurs.join(' ; '), erreurs } : {}), papiers: liste.length, liste, a_trancher: trancher.length, trancher, taches, demandes: seules, boite, rien_en_trop: rien, versions };
 }
-/** @param {any[]} etats @param {number} an @param {(e: string) => void} [avant] */
-async function questionsBoiteNuit(etats, an, avant = () => {}) {
+// 07/12 (point 2, COL4) : étape de nuit LÉGÈRE de la question « c'est quoi ? » : une société et une année par appel (robot
+// controles-nuit.yml), seulement dossiers, décisions et fiches (etatClassement, ni banque ni mails), bornée à LIMITE_PAPIERS_MS.
+// Rend le suivi de chaque fichier à classer (question, déjà en question, récent, fiche attendue, au prochain passage).
+/** @param {{ societe?: any, annee?: any, limite?: number }} [o] */
+export async function boiteNuit({ societe, annee, limite = LIMITE_PAPIERS_MS } = {}) {
+  const finA = Date.now() + limite, t0 = Date.now();
+  const faire = async () => {
+    const { SOCIETES_BOITE } = await import('./_boite_question.js');
+    if (!societe) return { ok: true, societes: SOCIETES_BOITE }; // liste lue dans config/gestion.json : le robot boucle dessus
+    if (!SOCIETES_BOITE.includes(String(societe))) return { ok: false, erreur: `société hors boîte : ${societe}` };
+    const { jetonServeur } = await import('./_tri.js');
+    const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
+    if (!at) return { ok: false, erreur: 'connexion OneDrive indisponible' };
+    const an = Number(annee) || Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()).slice(0, 4));
+    const etat = /** @type {any} */ (await (await import('./_gestion.js')).etatClassement(at, { societe: String(societe), an }));
+    if (etat.erreur) return { ok: false, societe, an, erreur: etat.erreur, ms: Date.now() - t0 };
+    const r = /** @type {any} */ (await questionsBoiteNuit([etat], an, avantEcriture(finA), etat.fiches));
+    const erreurs = [...(r.erreur ? [r.erreur] : []), ...(r.erreurs || [])];
+    return { ok: !erreurs.length, societe, an, posees: r.posees || 0, completees: r.completees || 0, suivi: (r.suivi || {})[String(societe)] || null, ...(r.anneeValidee ? { annee_validee: true } : {}), ...(erreurs.length ? { erreur: erreurs.join(' ; ') } : {}), ms: Date.now() - t0 };
+  };
+  return borne(faire(), limite).catch((e) => ({ ok: false, societe, erreur: `boîte ${societe} ${annee || ''} : ${String(e && e.message).slice(0, 160)}` }));
+}
+/** @param {any[]} etats @param {number} an @param {(e: string) => void} [avant] @param {Map<string, any> | null} [fichesLues] */
+async function questionsBoiteNuit(etats, an, avant = () => {}, fichesLues = null) {
   const { coeurActif } = await import('./_coeur/robots.js');
   const k = coeurActif() ? (await import('./_coeur/index.js')).coeur({ qui: 'garde' }) : null;
+  // réponses déjà données (« Non » retenus) et questions de la boîte encore ouvertes : jamais un fichier dans deux questions
+  let ouvertes = null;
+  const historique = k ? async (/** @type {string} */ soc) => {
+    const l = await k.base.etats(`boite-non:${soc}:`);
+    ouvertes = ouvertes || await k.base.lire('qg_questions', { statut: 'ouverte' });
+    return { refus: new Map(Object.entries(l).map(([id, v]) => [id, Array.isArray(v && v.refuses) ? v.refuses : []])), ouvertes };
+  } : null;
   // question encore ouverte du même fournisseur et du même type : ses pièces en attente remplacent la liste (5 au plus, toutes nommées)
   const ajouter = (anc, q) => /** @type {any} */ (k).base.modifier('qg_questions', anc.id, { texte: q.texte, action: { ...anc.action, fichiers: q.action.fichiers }, contexte: { ...anc.contexte, titre: q.contexte.titre, sous: q.contexte.sous, oui: q.contexte.oui, non: q.contexte.non } }, anc.version);
   // 07/12 (3e relecture) : chaque question posée ou complétée et chaque alerte contrôlent l'heure de fin juste avant
   const alerter = gardee(avant, 'alerte de la boîte', async (x) => (await import('./_porte.js')).alerteVerrou(x));
-  return (await import('./_boite_question.js')).poserQuestionsBoite(etats, an, { poser: gardee(avant, 'question de la boîte', k ? (q) => k.poserQuestion(q) : null), ajouter: gardee(avant, 'question de la boîte', ajouter), alerter: /** @type {any} */ (alerter) });
+  const fiches = fichesLues ? async () => ({ fiches: fichesLues, erreur: null }) : undefined; // déjà lues avec l'état : pas relues
+  return (await import('./_boite_question.js')).poserQuestionsBoite(etats, an, { poser: gardee(avant, 'question de la boîte', k ? (q) => k.poserQuestion(q) : null), ajouter: gardee(avant, 'question de la boîte', ajouter), alerter: /** @type {any} */ (alerter), historique, ...(fiches ? { fiches } : {}) });
 }
 
 // 06/12 (COL6, COL8, COL11) : brouillons de demande prêts dans Outlook (jamais envoyés), un seul par papier (clés gardées

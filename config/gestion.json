@@ -389,6 +389,7 @@
    "carte": { "role": "Conseil, participations, gérant", "ico": "societe", "couleur": "#7C3AED", "ordre": 2 },
     "payeAbonnements": true,
     "remunereGerant": true,
+   "questionBoite": true,
    "nom": "FCI",
    "titre": "Gestion FCI",
    "couleur": "#1E3A8A",
@@ -859,6 +860,7 @@
    "court": "Chelsy",
    "ecran": { "loyerToutLAnnee": true, "caseLoyer": "continue", "note": "Les parts des SCI comptées en <an> sont celles de <anClos> (<partsSCI>)." },
    "carte": { "role": "Holding : parts de SCI, dépôt à terme", "ico": "holding", "couleur": "#0F766E", "ordre": 1 },
+   "questionBoite": true,
    "nom": "Chelsy Invest",
    "titre": "Gestion Chelsy Invest",
    "couleur": "#7C2D12",
@@ -1261,6 +1263,7 @@
   },
   "perso": {
    "id": "perso",
+   "questionBoite": true,
    "nom": "Compta perso",
    "titre": "Compta et impôts perso",
    "couleur": "#5B21B6",
