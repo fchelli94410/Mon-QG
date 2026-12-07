@@ -4,7 +4,8 @@
 |---|---|---|---|---|
 | 0.1 | 07/12/2026 | relue par un second agent : 3 GRAVE, 15 MOYEN, 8 FAIBLE | — | v0.2 |
 | 0.2 | 07/12/2026 | contre-relue : 0 GRAVE, 6 MOYEN, 7 FAIBLE | v0.1 | v0.3 |
-| 0.3 | 07/12/2026 | **à relire** (corrections de la contre-relecture de la v0.2) | v0.2 | — |
+| 0.3 | 07/12/2026 | corrections de la contre-relecture de la v0.2 | v0.2 | v1.0 |
+| 1.0 | 07/12/2026 | **validé par Franck le 07/12/2026** (« Validé »), calendrier et DC03 compris ; figé | v0.3 | — |
 
 Cadre : `docs/CAHIER-DES-CHARGES-AGENDA.md` v1.1 (80 exigences, DC01 et DC02), `docs/SPECIFICATIONS-AGENDA.md` v1.1,
 `docs/SPECIFICATIONS-TECHNIQUES-AGENDA.md` v1.1, `docs/CADRAGE-AGENDA.md` v1.0, tous validés par Franck le 07/12/2026.
@@ -41,7 +42,7 @@ La 2e mise en ligne garde seulement l'indispensable. Dossiers, animations et net
 Risque : si mes jours ne comptaient pas les vérifications, plutôt mi-mars.
 Chaque jour de retard d'une signature décale tout d'un jour.
 
-Signature de Franck : à venir.
+Signature de Franck : « Validé », le 07/12/2026.
 
 ---
 
@@ -374,7 +375,7 @@ attentes passe au lot 1b et les relances restent sur Notion jusque-là.
 | N° | Point | Ce qu'il faut |
 |---|---|---|
 | PO1 | Nouveau planning (§ 7) : lot 1a le 24/12, lot 1b le 25/01, lot 2 le 03/03, « terminé » au mieux le 04/03/2027 ; vers le 12/03 si H2 est fausse | accord de Franck, risque H2 compris |
-| PO2 | **DC03** (à écrire et faire valider) : 1) le lot 1b de ce plan (Must + TAC7, TAC8) est plus petit que celui de la spec technique § 12 (« tâches, écrans É1 à É9, heure dictée, … REL10 ») : écrans É5, É7, É8, heure dictée et REL10 passent au lot 2 ; 2) « Annuler » des fermetures seules (REL2) dès le lot 1a, au minimum une ligne au journal avec Annuler sur l'écran actuel (cadrage § 7) : **conséquence**, un écran provisoire au lot 1a (« Fait seul » et Annuler, « pas claire », « Ouvrir le brouillon »), 0,5 jour en plus de REL2 (estimation, § 7), remplacé par É3, É4 et É7 aux lots suivants ; 3) essai réel du lien agenda (AGE3) déplacé du lot 1a au lot 2 (l'écran actuel n'a pas ce lien) ; 4) précision DON2 : 0 fermeture sur inventaire périmé, brouillon permis (spec § 4.3) ; 5) clé `fuseau` ajoutée aux réglages `config/organisation.json` (spec technique § 14), lue par les tests (§ 1) ; 6) « terminé » observe les lots 1a et 1b ; le lot 2 a son propre contrôle de 7 jours (PO11) | validation de Franck |
+| PO2 | **DC03** (validée par Franck le 07/12/2026 avec ce plan ; écrite au cahier § 7) : 1) le lot 1b de ce plan (Must + TAC7, TAC8) est plus petit que celui de la spec technique § 12 (« tâches, écrans É1 à É9, heure dictée, … REL10 ») : écrans É5, É7, É8, heure dictée et REL10 passent au lot 2 ; 2) « Annuler » des fermetures seules (REL2) dès le lot 1a, au minimum une ligne au journal avec Annuler sur l'écran actuel (cadrage § 7) : **conséquence**, un écran provisoire au lot 1a (« Fait seul » et Annuler, « pas claire », « Ouvrir le brouillon »), 0,5 jour en plus de REL2 (estimation, § 7), remplacé par É3, É4 et É7 aux lots suivants ; 3) essai réel du lien agenda (AGE3) déplacé du lot 1a au lot 2 (l'écran actuel n'a pas ce lien) ; 4) précision DON2 : 0 fermeture sur inventaire périmé, brouillon permis (spec § 4.3) ; 5) clé `fuseau` ajoutée aux réglages `config/organisation.json` (spec technique § 14), lue par les tests (§ 1) ; 6) « terminé » observe les lots 1a et 1b ; le lot 2 a son propre contrôle de 7 jours (PO11) | validation de Franck |
 | PO3 | Part d'IND1 au lot 1a (1 jour, H3) : estimation ; le cahier dit 3 jours provisoires, revus après le relevé complet (au moins 209 lignes ; environ 430 cités par le skill sur un autre périmètre) | revu au relevé complet (lot 1a) |
 | PO4 | La migration du § 2.1 de la spec technique n'a pas d'effort à part dans le cahier : risque sur le lot 1a | point d'étape du 15/12 |
 | PO5 | Trois tests cités par le cahier ne vérifient pas l'exigence : `tests/doublons.test.js` (TAC3) porte sur les doublons de pièces de la compta ; `tests/suivi.test.js` (REL8) sur le suivi SUI1 de la compta ; `tests/dossiers.test.js` (DOS1) sur l'ancien rythme du Coach. ORA2 (« à faire ») a déjà un test partiel (`tests/coeur.test.js:924`). GAR2 n'est que partiel (en tête et texte non testés) | corrigé dans la matrice à l'étape 6 (le cahier est figé) |

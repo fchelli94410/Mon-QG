@@ -76,6 +76,7 @@ Franck le 07/12/2026 (« Validé ») ; spécifications fonctionnelles `SPECIFICA
 | G59 | 07/12/2026 | Suppressions accordées en plus de P3 (vers « Éléments supprimés ») : copie en double d'un mail archivé, dossier de mails vide, rendez-vous posé par Mon QG quand Franck touche « Annuler » ; toute autre suppression refusée par un test | liste fermée demandée par la relecture | — | spec technique § 10, signée le 07/12 |
 | G60 | 07/12/2026 | Demande de changement DC01 : aucune donnée de l'utilisateur dans le code de l'organisation (IND1, IND2) ; test de détection au lot 1a avant tout code | skill `fabrication-appli` mis à jour par Franck le 07/12 | — | demande de Franck ; validée par Franck le 07/12 (« Validé ») |
 | G61 | 07/12/2026 | DC02 : la lecture des coûts réels Google et Supabase (SEC3) est reportée avant la mise en ligne du lot 1a ; on passe à l'étape 5 | Franck ne peut pas se connecter aux pages de facturation | — | Franck, 07/12 (« on passe à l'étape 5 ») |
+| G62 | 07/12/2026 | Plan de tests et de recette (étape 5) validé, avec le calendrier (24/12/2026, 25/01/2027, 03/03/2027 ; « terminé » au mieux le 04/03/2027, risque mi-mars) et DC03 | `docs/PLAN-TESTS-AGENDA.md` v1.0 | — | Franck, 07/12 (« Validé ») |
 
 ## 2. Questions tranchées par Claude (analyse ou technique)
 
