@@ -1476,5 +1476,7 @@
    ]
   }
  },
+ "//listeLargeDepuis": "07/12/2026 (point 2) : heure de mise en ligne de la lecture avec toutes les cases de la société ; une fiche FCI, Chelsy ou perso lue AVANT, sans case sûre, est relue une fois (api/_pieces.js aRelire).",
+ "listeLargeDepuis": "2026-12-07T21:19:00Z",
  "premiereAnnee": 2025
 }

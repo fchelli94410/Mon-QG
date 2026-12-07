@@ -11,7 +11,7 @@
 import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
 import { cleRegistre } from './_conservation.js'; // 06/12 (CON1) : empreinte et date de chaque pièce
 import { controleDePiece, CLE_CONTROLE } from './_facture_controle.js'; // 06/12 (COL21) : client, devise, TVA autoliquidée
-import { IDS_SOCIETES } from './_config.js';
+import { IDS_SOCIETES, GESTION } from './_config.js';
 
 export const TABLE = 'qg_pieces';
 export const COLONNES = ['id', 'nom', 'dossier', 'modifie', 'fournisseur', 'type_doc', 'periode', 'montant_centimes', 'bien', 'confiance', 'source', 'lu_le', 'erreur', 'date_piece'];
@@ -101,7 +101,7 @@ export function aRelire(fiche, f, maintenant = Date.now()) {
   if (/\(lecture lente/.test(e)) return false; // 07/12 (point 1) : laissé à la voie lente (robot GitHub)
   // 07/12 (point 2) : fiche FCI, Chelsy ou perso lue avant que l'IA voie toutes les cases de la société, sans case sûre : relue une fois
   // (source « contenu-societe » = lue avec la liste large ; « contenu » = ancienne liste du seul groupe)
-  if (!e && fiche.source === 'contenu' && sourceLecture(f) === 'contenu-societe' && !(fiche.type_doc && Number(fiche.confiance) >= SEUIL_CONFIANCE)) return true;
+  if (!e && fiche.source === 'contenu' && sourceLecture(f) === 'contenu-societe' && (instant(fiche.lu_le) || 0) < LISTE_LARGE_DEPUIS && !(fiche.type_doc && Number(fiche.confiance) >= SEUIL_CONFIANCE)) return true;
   if (/^ia indisponible/.test(e)) return maintenant - (instant(fiche.lu_le) || 0) > 60e3; // IA saturée : repris au passage suivant
   return !!e && maintenant - (instant(fiche.lu_le) || 0) > ATTENTE_ECHEC_MS;
 }
@@ -240,6 +240,10 @@ export function depotMemoire(depart = [], { panne = null } = {}) {
 
 // 07/12 (point 2) : fiche lue avec les cases de toute la société (ids « groupe|doc », fichiersGestion) = « contenu-societe »
 export const sourceLecture = (f) => ((f && f.docs) || []).some((d) => String(d.id).includes('|')) ? 'contenu-societe' : 'contenu';
+// 07/12 soir (point 5, essai en production) : la base n'accepte que source = contenu, nom ou franck (contrainte qg_pieces_source,
+// erreur 23514 : AUCUNE fiche FCI, Chelsy ou perso n'était gardée). On garde « contenu » ; « lue avec la liste large » = lue après
+// la mise en ligne du point 2 (config/gestion.json › listeLargeDepuis).
+export const LISTE_LARGE_DEPUIS = Date.parse(/** @type {any} */ (GESTION).listeLargeDepuis || '') || 0;
 
 // Lecture des fiches pour l'écran : jamais d'exception (la panne est rendue, l'appelant la signale : fiable = false, bandeau orange)
 /** @returns {Promise<{ fiches: Map<string, any>, erreur: string | null }>} */
@@ -250,7 +254,7 @@ export async function fichesPour(ids, depot = depotSupabase()) {
 // ---------- Remplissage par lots (étape 1) ----------
 // Un fichier → sa fiche. lire(f) : { texte } ou { erreur } (téléchargement + texte du PDF / OCR) ; ia(consigne) : { out } ou null.
 export async function lireUneFiche(f, { lire, ia, maintenant = () => new Date().toISOString() }) {
-  const base = { id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, source: sourceLecture(f), lu_le: maintenant(), date_piece: dateDePiece(f.nom) };
+  const base = { id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, source: 'contenu', lu_le: maintenant(), date_piece: dateDePiece(f.nom) };
   const vide = { fournisseur: null, type_doc: null, periode: null, montant_centimes: null, bien: f.bien || null, confiance: 0 };
   // 05/12 (SEC2, CP36) : papier de locataire : ni lu ni envoyé à l'IA ; mis en quarantaine (jamais relu tout seul)
   const { estLocataire, REFUS_LOCATAIRE } = await import('./_locataires.js');
@@ -531,7 +535,7 @@ export async function ficheLente(at, { domaine = 'lmnp', an, id, texte, sha256, 
   if (!f) return { erreur: 'fichier hors de la pile lente' };
   if (!ia) { const { gemini } = await import('./_secours.js'); ia = iaPieces({ gemini }); }
   const t = String(texte || '').slice(0, 200000).trim();
-  const base = { id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, source: sourceLecture(f), lu_le: new Date().toISOString(), date_piece: dateDePiece(f.nom) };
+  const base = { id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, source: 'contenu', lu_le: new Date().toISOString(), date_piece: dateDePiece(f.nom) };
   const vide = { fournisseur: null, type_doc: null, periode: null, montant_centimes: null, bien: f.bien || null, confiance: 0 };
   let fiche;
   if (t.replace(/\s/g, '').length < 20) fiche = { ...base, ...vide, erreur: 'illisible : texte vide, lu par le robot GitHub' + (lu_par ? ' (' + String(lu_par).slice(0, 40) + ')' : '') };
