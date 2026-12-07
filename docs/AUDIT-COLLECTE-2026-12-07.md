@@ -328,4 +328,4 @@ Tous les trous BLOQUANT ouverts dépendent d'une donnée ou d'un choix que Claud
 | 4. Boîte cf@ | B11 | = point 9 : compte Hostinger à récupérer par Franck | auth.hostinger.com/account-recovery puis transfert vers altedis |
 | 5. Branches en cours | E1 à E5 | Non fusionnées | Finir chaque branche (banques, exports plateformes, nuits, Cleerz) |
 | 6. Fideliance | (L14, report 39 C) | Brouillon Outlook prêt, non envoyé : détail par bien des 23 361 € (39 C) depuis 2019 ; FEC 2025 du 03/12 final ou non | Franck relit et envoie |
-| 7. MOYEN et FAIBLE | M1 à M19, F1 à F8 | Non commencés ; M14 = point 5 (plateforme), M16 sans objet après Fideliance | Un par un après les BLOQUANT |
+| 7. MOYEN et FAIBLE | M1 à M19, F1 à F8 | F1 (taux BCE) codé le 07/12 : robot taux-bce.yml en janvier, 1er vrai passage en janvier 2027 ; les autres non commencés ; M14 = point 5 (plateforme), M16 sans objet après Fideliance | Un par un après les BLOQUANT |

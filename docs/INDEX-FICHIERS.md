@@ -197,6 +197,7 @@
 ## scripts/, pc/, outils/
 | Fichier | Rôle |
 |---|---|
+| `scripts/taux-bce.mjs` | Relève les moyennes annuelles BCE (série EXR, CSV) et ajoute dans config/taux-bce.json les années finies qui manquent ; refuse tout si une année déjà écrite diffère ; `--ecrire` pour écrire (point 38, 07/12) |
 | `scripts/reglages-client.mjs` | Écrit `public/reglages.js` (réglages lus par les écrans) depuis config/profil.json et config/gestion.json ; à relancer après chaque changement de ces réglages ; vérifié par tests/reglages-client.test.js (T13, 07/12) |
 | `scripts/comparer-fonctions.mjs` | Compare les fonctions de la vraie base à `docs/fonctions-memoire.sql` (chaque nuit) |
 | `scripts/restaurer-sauvegarde.sh` | Restaure la sauvegarde de nuit dans une base vide et la compare (lignes, colonnes, valeurs) ; chaque nuit et dans les tests (faille A14) |
@@ -272,6 +273,7 @@
 | `.github/workflows/methode-franck.yml` | Recherche complète par Claude avec garde-fou des 100 sources |
 | `.github/workflows/recette.yml` | Étape de test : les corrections vont sur `recette`, puis sur `main` si tout passe |
 | `.github/workflows/regroupement-mails.yml` | Regroupement des anciens dossiers mails, à la main |
+| `.github/workflows/taux-bce.yml` | Moyennes BCE de l'année écoulée, 6, 12 et 20 janvier : branche claude/taux-bce-<année> et demande de fusion en brouillon, rien en ligne sans « validé » |
 | `.github/workflows/robot-ohm.yml` | Factures OHM Énergie, le 8 du mois |
 | `.github/workflows/robots-sites.yml` | Robots des sites LMNP, le 8 du mois |
 | `.github/workflows/controles-nuit.yml` | 07/12 : contrôles de nuit sortis de la sauvegarde (lancés à la fin des fiches des pièces, secours à 4 h 07 UTC) : contrôle du contrôle (V8), bout en bout en 7 parties (une par étape lourde, coupée à 45 s, « lente » signalée au-delà de 20 s), papiers jamais demandés, RIB (COL17), texte des fonctions ; tout échec, réponse coupée ou lecture incomplète = robot rouge, surveillé par surveillance.yml |

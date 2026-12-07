@@ -290,7 +290,7 @@ export function facturesDisparues(controles, { lus, partout = [], partoutErreur 
 export function rappelTauxBce(aujourdhui, bce = BCE) {
   const an = Number(String(aujourdhui || '').slice(0, 4)) - 1;
   if (!(an > 2000) || (bce.annees && bce.annees[String(an)])) return null;
-  return `moyenne BCE ${an} à ajouter dans config/taux-bce.json (série EXR A.<devise>.EUR.SP00.A, publiée début janvier ${an + 1}) : d'ici là, les débits rapprochés d'une facture en devise de ${an} restent « à confirmer (taux estimé) »`;
+  return `moyenne BCE ${an} à ajouter dans config/taux-bce.json (série EXR A.<devise>.EUR.SP00.A, publiée début janvier ${an + 1} ; le robot taux-bce.yml l’ajoute sur une branche les 6, 12 et 20 janvier, à mettre en ligne après « validé ») : d'ici là, les débits rapprochés d'une facture en devise de ${an} restent « à confirmer (taux estimé) »`;
 }
 
 /**
