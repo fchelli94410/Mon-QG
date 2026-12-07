@@ -267,6 +267,8 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     historiques: historiquesLus,
     ecarts: historiquesLus.filter((h) => h.message).map((h) => h.message),
     historiquesNonLus: historiquesLus.filter((h) => !h.lu).map((h) => `${h.chemin} : non lu (${h.raison})`),
+    // 7e relecture : lignes ignorées (versement non effectué ou non prouvé), montrées à l'écran
+    mentions: historiquesLus.flatMap((h) => (h.mentions || []).map((m) => `${h.chemin} : ${m}`)),
     lignes,
     // 07/12 (relecture) : écart de total ou historique non lu = banque bloquante (pas seulement 99 % à l'écran)
     bloquant: questions.length > 0 || historiquesLus.some((h) => !h.lu || h.message)
@@ -277,7 +279,8 @@ export const CONSIGNE_ENTREES_LMNP = "Chaque entrée « c'est quoi ? » : cherch
 export const CONSIGNE_PIECES_LMNP = "Chaque entrée de banque.entrees.piecesAttendues : télécharge la pièce nommée (piece) sur le site de la plateforme et range-la dans le dossier LMNP du bien, nom comme indiqué ; ou, si tu sais ce que c'est, decider_lmnp (cle, decision, libelle). Après la date limite, elle devient une question obligatoire.";
 export const CONSIGNE_HISTORIQUES_LMNP = "banque.entrees.ecarts : total d'un historique annuel de plateforme différent des entrées reçues : "
   + "cherche le versement manquant ou en trop (autre compte, relevé pas encore pointé) et dis-le à Franck. "
-  + "banque.entrees.historiquesNonLus : fichier illisible, il ne classe rien : range une version lisible (export CSV ou PDF avec une date et un montant par versement).";
+  + "banque.entrees.historiquesNonLus : fichier illisible, il ne classe rien : range l'export CSV (ou tableur) de la plateforme, une date et un montant par versement ; un PDF ne se lit que si ses montants restent sous 1 000 € (sans milliers) et qu'il annonce son total. "
+  + "banque.entrees.mentions : lignes d'historique ignorées (versement non effectué ou non prouvé), à dire à Franck si une entrée reste en question.";
 /**
  * Entrées du pointage déposé, jugées avec le registre et les décisions du moment (résumé pour l'écran et etat_lmnp).
  * Onglets Recettes et Charges lus une seule fois par calcul (lire.registre). Entrées au-delà de la coupure du dépôt : alerte.

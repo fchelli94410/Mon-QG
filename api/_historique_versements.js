@@ -34,6 +34,10 @@
 // rattachée seulement si toute la mise en page le prouve (chaque date seule suivie de son versement, aucun versement daté sur
 // sa ligne) ; « Total <autre bien connu> » = non lu. CSV : Type à mots permis seuls, mots d'échec / d'attente (failed, returned,
 // reversed, rejeté, échoué, retourné, on hold, in transit, en cours, pending, en attente) = ligne ignorée avec mention (mentions).
+// 7e RELECTURE (07/12, tests/col12-relecture7.test.js) : colonne Description TOUJOURS lue, en liste blanche (vide, ou seulement
+// mots de versement effectué et mots neutres : référence, n°, logement connu, dates) ; tout autre mot (refusé, échec, non
+// effectué, not sent, bounced, manuel…) = ligne ignorée avec mention ; en PDF, montant ≥ 1 000 sans milliers par point
+// (« 1450,00 », « €1,300.00 ») = non lu.
 // Pur (tests/col12-historique-versements.test.js, tests/col12-listes-blanches.test.js).
 
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -154,11 +158,19 @@ const court = (x) => { const t = String(x == null ? '' : x); return t.length > 1
 const NOMBRE_XLSX = /^nombre:(-?\d+(?:\.\d+)?(?:e-?\d+)?)$/; // cellule numérique d'un classeur (api/_compta.js texteXlsx, colonnes)
 const COL_DESCRIPTION = /^(description|details|detail|libelle|objet|nature|operation)$/;
 // 6e relecture : versement non effectué (échec, retour, attente) : ligne ignorée avec mention, jamais un versement
-const ECHEC = /fail|return|revers(?!ement)|rejet|reject|echou|retourn|on hold|in transit|en cours|pending|en attente|attente|bloque|suspend|partiel|partial/;
+const ECHEC = /fail|return|revers(?!ement)|rejet|reject|echou|echec|refus|retourn|on hold|in transit|en cours|pending|en attente|attente|bloque|suspend|partiel|partial|bounce/;
 const TYPE_PERMIS = new Set(('versement versements payout payouts paid out virement virements transfer transfert resolution reversement reversements '
   + 'paiement paiements payment payments sent completed effectue effectuee verse versee proprietaire owner host hote de du au aux a vers to bancaire bank').split(' '));
 
-function lireCSV(lignes, sep) {
+/** 7e relecture : Description payée seulement si vide ou faite de mots permis (versement effectué, neutres, logement connu) */
+function descriptionPermise(texte, permis) {
+  const t = plat(texte).replace(MASQUE, ' ').replace(IBAN, ' ').replace(NOMME_VERS, ' $1 ');
+  const reste = datesDe(t).reste.replace(REFERENCE, ' ').replace(CODE, ' ').replace(/\d+/g, ' ');
+  return (reste.match(/[a-z]+/g) || []).every((w) => permis.has(w));
+}
+/** @param {string[]} lignes @param {string} sep @param {string[]} [neutres] */
+function lireCSV(lignes, sep, neutres = []) {
+  const permisDesc = new Set([...NEUTRES, ...TYPE_PERMIS, 'claim', 'reclamation', ...neutres.flatMap((n) => plat(n).match(/[a-z]+/g) || [])]);
   const tete = cellules(lignes[0], sep).map(plat);
   const iMontant = tete.findIndex((h) => COL_MONTANT.test(h));
   let iDate = tete.findIndex((h) => COL_DATE_VERS.test(h));
@@ -197,6 +209,8 @@ function lireCSV(lignes, sep) {
       if (!v) { if (montant && iType >= 0) return { erreur: `ligne ${k + 1} : type « ${court(c[iType])} » inconnu avec un montant versé` }; if (!montant) continue; }
     } else if (iType >= 0) { if (montant) return { erreur: `ligne ${k + 1} : type vide avec un montant versé` }; continue; }
     else if (!montant) continue;
+    // 7e relecture : Description toujours lue (Type présent ou non) : tout mot hors liste blanche = pas versé, ligne ignorée
+    if (iDesc >= 0 && plat(c[iDesc]) && (ECHEC.test(plat(c[iDesc])) || !descriptionPermise(c[iDesc], permisDesc))) { ignorer(k, `description « ${court(c[iDesc])} » (versement effectué non prouvé)`); continue; }
     if (iStatut >= 0 && (!STATUT_PAYE.test(plat(c[iStatut])) || ECHEC.test(plat(c[iStatut])))) { ignorer(k, `statut « ${court(c[iStatut])} »`); continue; } // hors liste blanche : pas versé
     if (iDevise >= 0 && !/^(eur|€|euro|euros)$/.test(plat(c[iDevise]))) return { erreur: `ligne ${k + 1} : devise « ${court(c[iDevise])} » (seul l'euro se lit)` };
     if (AUTRE_DEVISE.test(plat(montant))) return { erreur: `ligne ${k + 1} : montant en autre devise` };
@@ -292,6 +306,8 @@ function lireNombres(t, { anneesLibres = false } = {}) {
     // 6e relecture : milliers par espace (normal, insécable, fin : « Versement 2 100,00 ») TOUJOURS ambigus : colonne nuits ou
     // milliers ? le total ne tranche pas (il peut additionner aussi les nuits) ; seuls « 2.450,00 » ou ≤ 999,99 se lisent
     if (/[ \u00a0\u202f]/.test(run)) { douteux ||= `« ${run} » : milliers par espace, ou nombre puis montant ? ambigu : range le CSV de la plateforme`; presque++; continue; }
+    // 7e relecture : ≥ 1 000 sans milliers par point (« 1450,00 », « 2100€ », « 1,300.00 ») : nuits collées au montant ? ambigu
+    if (/^\d{4,}/.test(run) || (en && /,/.test(run))) { douteux ||= `« ${run} » : montant de 1 000 ou plus sans point des milliers (« 1.450,00 ») : ambigu : range le CSV de la plateforme`; presque++; continue; }
     montants.push({ c: /** @type {number} */ (montantVerse(run.replace(/[ \u00a0\u202f]/g, ''))), neg, incertain });
   }
   let r = t;
@@ -415,7 +431,7 @@ export function lireHistoriqueVersements(texte, { neutres = [], autres = [] } = 
   const lignes = String(texte).replace(/^\ufeff/, '').split(/\r?\n/).filter((l) => !/^=== (Page|Feuille) /.test(l)).filter((l) => l.trim());
   if (!lignes.length) return { erreur: 'fichier vide' };
   const sep = separateur(lignes[0]);
-  if (sep) { const tete = cellules(lignes[0], sep).map(plat); if (tete.some((h) => COL_MONTANT.test(h)) && tete.some((h) => h === 'date' || COL_DATE_VERS.test(h))) return lireCSV(lignes, sep); }
+  if (sep) { const tete = cellules(lignes[0], sep).map(plat); if (tete.some((h) => COL_MONTANT.test(h)) && tete.some((h) => h === 'date' || COL_DATE_VERS.test(h))) return lireCSV(lignes, sep, neutres); }
   return lireTexte(lignes, neutres, autres);
 }
 

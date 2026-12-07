@@ -12,7 +12,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lireHistoriqueVersements, pairesSures } from '../api/_historique_versements.js';
-import { jugerAvecTotaux as jugerEntreesLMNP, avecTotal, avecTotalAttendu } from './historiques-aide.js'; // 5e relecture : historiques texte avec leur total
+import { jugerAvecTotaux as jugerEntreesLMNP, avecTotal, avecTotalAttendu, enTexte } from './historiques-aide.js'; // 5e relecture : historiques texte avec leur total
 
 const H = 'Historique des versements, édité le 31/12/2026\n';
 const NON = (re) => ({ erreur: re });
@@ -23,7 +23,7 @@ const v450 = un(45000);
 
 const CAS = [
   // n1 : contournements de signe, de forme et de statut
-  ['milliers sans séparateur « 1450,00 € » : strict', H + 'Versement du 15/03/2026 1450,00 €', un(145000)],
+  ['milliers sans séparateur « 1450,00 € » : ambigu, non lu (7e relecture)', H + 'Versement du 15/03/2026 1450,00 €', NON(/montant de 1 000 ou plus sans point des milliers.*range le CSV/)],
   ['milliers par point « 1.450,00 € » : strict', H + 'Versement du 15/03/2026 1.450,00 €', un(145000)],
   ['« - 450,00 € » = négatif', H + 'Versement du 15/03/2026 - 450,00 €', NON(/négatif ou de signe incertain : « - »/)],
   ['« 450,00 € - » = négatif', H + 'Versement du 15/03/2026 450,00 € -', NON(/négatif ou de signe incertain/)],
@@ -212,7 +212,7 @@ test('relecture 4 (n4) : 1000 entrées × 1000 versements de bout en bout, monta
   for (const distinct of [true, false]) {
     const m = (i) => (distinct ? 100 + i : 300);
     const ent = Array.from({ length: 1000 }, (_, i) => e(d(i), m(i)));
-    const txt = 'Historique, édité le 31/12/2026\n' + Array.from({ length: 1000 }, (_, i) => `${d(i).split('-').reverse().join('/')} Versement ${m(i)},00 €`).join('\n');
+    const txt = 'Historique, édité le 31/12/2026\n' + Array.from({ length: 1000 }, (_, i) => `${d(i).split('-').reverse().join('/')} Versement ${enTexte(m(i) * 100)} €`).join('\n');
     const t = Date.now(), r = jugerEntreesLMNP({ entrees: ent, recettes: [], versements: [H26], historiques: { [H26]: txt }, auj: '2026-12-31' });
     assert.ok(Date.now() - t < 3000, `${Date.now() - t} ms`);
     assert.equal(r.classees, distinct ? 1000 : 0);
