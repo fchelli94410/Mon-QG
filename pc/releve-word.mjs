@@ -44,6 +44,17 @@ export const TITRES_SECTION = new Set(['banques', 'banque', 'assurances', 'assur
   'divers', 'autres', 'perso', 'personnel', 'fci', 'chelsy', 'chelsy invest', 'lmnp', 'societes', 'administratif', 'sites', 'comptes', 'logiciels', 'paiements']);
 /** Une ligne pleine largeur est-elle un titre de section connu ? @param {string} texte */
 export const titreDeSection = (texte) => TITRES_SECTION.has(sansAccent(texte));
+const AVEC_TEXTE = /<w:t(?: [^>]*)?>[^<]*[^\s<]/;
+// paragraphes hors tableau : seul « a du texte ou non » est testé (rien n'est décodé) ; un titre de document (style Titre,
+// Title, Heading, Titre1…) est laissé, tout autre paragraphe non vide est compté « à vérifier »
+const STYLE_TITRE = /<w:pStyle\b[^>]*w:val="(?:Titre|Title|Subtitle|Sous-titre|Heading\d*|Titre\d*|TOC\w*)"/i;
+/** Nombre de paragraphes non vides hors des tableaux. @param {string} xml @param {any[]} tableaux */
+export function paragraphesHorsTableaux(xml, tableaux) {
+  let reste = xml;
+  for (const t of [...tableaux].reverse()) reste = reste.slice(0, t.ouvreXml) + reste.slice(t.fermeXml);
+  const corps = reste.replace(/^[\s\S]*?<w:body\b[^>]*>/, '').replace(/<w:sectPr\b[\s\S]*$/, '');
+  return corps.split(/<\/w:p>/).filter((p) => AVEC_TEXTE.test(p) && !STYLE_TITRE.test(p)).length;
+}
 const val = (xml, balise) => { const m = xml.match(new RegExp(`<w:${balise}\\b[^>]*?w:val="(\\d+)"`)); return m ? Number(m[1]) : 0; };
 
 /**
@@ -53,14 +64,15 @@ const val = (xml, balise) => { const m = xml.match(new RegExp(`<w:${balise}\\b[^
  */
 export function tableauxDocx(xml) {
   const tableaux = [];
-  let prof = 0, tab = null, rang = null, cel = null, alt = 0;
-  for (const m of xml.matchAll(/<(\/?)(?:w:(tbl|tr|tc)|mc:(AlternateContent))(?=[\s>/])[^>]*?(\/?)>/g)) {
+  let prof = 0, tab = null, rang = null, cel = null, alt = 0, zone = 0;
+  for (const m of xml.matchAll(/<(\/?)(?:w:(tbl|tr|tc|txbxContent)|mc:(AlternateContent))(?=[\s>/])[^>]*?(\/?)>/g)) {
     const ferme = m[1] === '/', vide = m[4] === '/', fin = Number(m.index) + m[0].length;
     if (m[3]) { if (!vide) alt += ferme ? -1 : 1; continue; } // profondeur des mc:AlternateContent (Choice et Fallback)
+    if (m[2] === 'txbxContent') { if (!vide) zone += ferme ? -1 : 1; continue; } // profondeur des zones de texte (w:pict, w:drawing)
     if (m[2] === 'tbl') {
       if (vide) continue;
       // tableau de premier niveau ouvert dans un mc:AlternateContent (zone de texte) : relu deux fois sinon (Choice et Fallback)
-      if (!ferme) { prof++; if (prof === 1) tableaux.push(tab = { debutXml: fin, finXml: fin, rangs: [], dansAlt: alt > 0 }); else if (prof === 2 && cel) cel.imbrique = true; } else { if (prof === 1 && tab) tab.finXml = Number(m.index); prof--; }
+      if (!ferme) { prof++; if (prof === 1) tableaux.push(tab = { ouvreXml: Number(m.index), debutXml: fin, finXml: fin, fermeXml: fin, rangs: [], dansAlt: alt > 0, dansZone: zone > 0 }); else if (prof === 2 && cel) cel.imbrique = true; } else { if (prof === 1 && tab) { tab.finXml = Number(m.index); tab.fermeXml = fin; } prof--; }
       continue;
     }
     if (prof !== 1) continue;
@@ -86,6 +98,7 @@ export function tableauxDocx(xml) {
       let pos = r.avant;
       for (const c of r.cellules) {
         c.xml = xml.slice(c.debutXml, c.finXml);
+        if (/<w:txbxContent\b/.test(c.xml)) c.imbrique = true; // zone de texte dans la cellule : comme un tableau dedans
         const tcPr = c.xml.slice(0, (c.xml.search(/<w:(p|tbl|sdt|customXml)[\s>/]/) + 1 || c.xml.length + 1) - 1);
         c.suivi = SUIVI_CELLULE.test(tcPr);
         c.largeur = Math.max(1, val(tcPr, 'gridSpan') || 1); c.fusion = c.largeur > 1 || /<w:hMerge\b/.test(tcPr); c.debut = pos;
@@ -102,20 +115,22 @@ export function tableauxDocx(xml) {
  * Lit tous les tableaux du Word et rend les lignes des 6 colonnes de l'outil (en texte, null = colonne absente de ce tableau),
  * sans jamais décoder une autre cellule.
  * @param {string} xml document.xml
- * @returns {{ lignes: (string | null)[][], refs: string[], laissees: Set<string>, nonComparees: Set<string>, erreurs: string[], aColonneMdp: boolean, unesCellules: number }}
+ * @returns {{ lignes: (string | null)[][], refs: string[], laissees: Set<string>, nonComparees: Set<string>, erreurs: string[], aColonneMdp: boolean, unesCellules: number, horsTableaux: number }}
  */
 export function lignesDuWord(xml) {
   const lignes = [], refs = [], laissees = new Set(), nonComparees = new Set(), erreurs = [];
+  const tous = tableauxDocx(xml);
   let unesCellules = 0; // lignes d'une cellule pleine largeur avec des données, sautées mais comptées (jamais cachées)
   let aColonneMdp = false;
-  tableauxDocx(xml).forEach((t, it) => {
+  tous.forEach((t, it) => {
     const nt = it + 1;
-    // avant la 1re ligne de titres : erreurs et lignes comptées mises en attente ; versées seulement si le tableau a des titres
-    // (un tableau sans titres reconnus, par exemple une liste d'une colonne, est ignoré)
+    // avant la 1re ligne de titres : erreurs et lignes comptées mises en attente ; versées si le tableau a des titres ; sinon,
+    // s'il a du texte (testé oui / non, rien n'est décodé) : « pas de ligne de titres reconnue » ; vide : laissé sans rien dire
     const attente = { erreurs: /** @type {string[]} */ ([]), unes: 0 };
     const noter = (/** @type {string} */ m) => (tete ? erreurs : attente.erreurs).push(m);
     const compter = () => { if (tete) unesCellules++; else attente.unes++; };
     if (t.dansAlt) { erreurs.push(`tableau ${nt} : contenu alternatif, tableau pas relevé`); return; }
+    if (t.dansZone) { erreurs.push(`tableau ${nt} : dans une zone de texte, tableau pas relevé`); return; }
     if (t.alt) { erreurs.push(`tableau ${nt} : contenu alternatif (mc:AlternateContent) entre les lignes, tableau pas relevé`); return; }
     /** @type {any} */
     let tete = null;
@@ -124,20 +139,23 @@ export function lignesDuWord(xml) {
       const nr = ir + 1, premiere = r.cellules[0], ici = `tableau ${nt}, ligne ${nr}`;
       const refus = (raison) => { noter(`${ici} : ${raison}`); dessus = null; };
       const propre = !r.suivi && !r.alt && r.cellules.every((c) => !c.imbrique && !c.suivi);
-      // ligne de titres possible : 1re ligne du tableau, ou 1re cellule « N° » / « Site » (seule la 1re cellule est lue pour le savoir)
-      const candidate = r.cellules.length > 1 && (ir === 0 || (premiere && !premiere.imbrique && ['n°', 'no', 'site'].includes(normeTitre(texteCelluleDocx(premiere.xml)))));
+      // ligne de titres possible : 1re ligne du tableau, ou une case « Site » / « Identifiant » n'importe où dans la ligne
+      // (une case n'est lue que si elle contient ces lettres)
+      const estTitre = (c) => /site|identifiant/i.test(c.xml) && ['site', 'identifiant'].includes(normeTitre(texteCelluleDocx(c.xml)));
+      const candidate = r.cellules.length > 1 && (ir === 0 || r.cellules.some((c) => !c.imbrique && estTitre(c)));
       if (candidate && r.cellules.every((c) => !c.imbrique)) {
         const titres = r.cellules.map((c) => normeTitre(texteCelluleDocx(c.xml)));
-        if (titres.filter((x) => TITRES_CONNUS.has(x)).length >= 2) {
+        // ligne de titres : « Site » ou « Identifiant », ou deux titres connus (sinon le tableau sera dit « sans titres »)
+        if (titres.includes('site') || titres.includes('identifiant') || titres.filter((x) => TITRES_CONNUS.has(x)).length >= 2) {
           if (titres.some((x) => TITRES_MDP.includes(x))) aColonneMdp = true;
           const cle = `${r.avant}|${r.apres}|${r.total}|${titres.join('|')}`;
           if (cle === cleTete && propre) { dessus = null; return; } // ligne de titres répétée (nouvelle page, nouvelle section)
           if (!tete) { erreurs.push(...attente.erreurs); unesCellules += attente.unes; } // le tableau a des titres : l'attente compte
-          cleTete = cle; tete = { total: r.total, avant: r.avant, apres: r.apres, colonnes: new Map(), autres: new Map() }; teteOk = false; dessus = null;
+          cleTete = cle; tete = { total: r.total, avant: r.avant, apres: r.apres, colonnes: new Map(), autres: new Map(), numeros: new Set() }; teteOk = false; dessus = null;
           if (!propre) { erreurs.push(`${ici} : titres en suivi des modifications ou en contenu alternatif, tableau pas relevé (accepter ou refuser les modifications dans Word)`); return; }
           for (const [i, c] of r.cellules.entries()) {
             const canon = TITRE_COMPARE.get(titres[i]);
-            if (!canon) { if (titres[i]) laissees.add(titres[i]); if (!TITRES_NUMERO.includes(titres[i])) for (let p = c.debut; p < c.debut + c.largeur; p++) tete.autres.set(p, titres[i]); continue; }
+            if (!canon) { if (titres[i]) laissees.add(titres[i]); if (!TITRES_NUMERO.includes(titres[i])) for (let p = c.debut; p < c.debut + c.largeur; p++) tete.autres.set(p, titres[i]); else tete.numeros.add(c.debut); continue; }
             if (c.fusion || c.suite) { erreurs.push(`${ici} : titre « ${canon} » sur une cellule fusionnée, tableau pas relevé`); return; }
             if ([...tete.colonnes.values()].includes(canon)) { erreurs.push(`${ici} : deux colonnes « ${canon} », tableau pas relevé`); return; }
             tete.colonnes.set(c.debut, canon);
@@ -176,6 +194,12 @@ export function lignesDuWord(xml) {
       const dans = (c) => [...tete.colonnes.keys()].find((p) => p >= c.debut && p < c.debut + c.largeur);
       const sur = r.cellules.find((c) => c.fusion && dans(c) != null);
       if (sur) return refus(`cellule fusionnée sur la colonne « ${tete.colonnes.get(dans(sur))} », ligne pas relevée`);
+      // colonne N° : seulement des chiffres (lue, ce n'est pas un secret) ; tout autre texte = ligne refusée
+      for (const p of tete.numeros) {
+        const c = r.cellules.find((x) => x.debut === p);
+        if (!c || c.suite) continue;
+        if ((celluleTexteMasque(c.xml) && !celluleATexte(c.xml)) || !/^\d*[.)]?$/.test(texteCelluleDocx(c.xml).replace(/\s+/g, ''))) return refus('la colonne « N° » n’accepte que des chiffres, ligne pas relevée');
+      }
       const ligne = COLONNES_COMPAREES.map(() => /** @type {string | null} */ (null)), vue = new Map();
       for (const [p, canon] of tete.colonnes) {
         const c = r.cellules.find((x) => x.debut === p);
@@ -199,8 +223,9 @@ export function lignesDuWord(xml) {
       dessus = vue;
       lignes.push(ligne); refs.push(ici);
     });
+    if (!tete && t.rangs.some((r) => r.cellules.some((c) => celluleATexte(c.xml) || celluleTexteMasque(c.xml)))) erreurs.push(`tableau ${nt} : pas de ligne de titres reconnue, tableau pas relevé`);
   });
-  return { lignes, refs, laissees, nonComparees, erreurs, aColonneMdp, unesCellules };
+  return { lignes, refs, laissees, nonComparees, erreurs, aColonneMdp, unesCellules, horsTableaux: paragraphesHorsTableaux(xml, tous) };
 }
 
 /**
@@ -212,7 +237,7 @@ export function lignesDuWord(xml) {
 export function releveDuWord(buf, { fichier = '', dateFichier = null, quand = new Date(), sel = crypto.randomBytes(16).toString('hex'), cheminOneDrive = '' } = {}) {
   const f = lireZip(buf).find((x) => x.nom === 'word/document.xml');
   if (!f) throw new Error('pas un fichier Word');
-  const { lignes, refs, laissees, nonComparees, erreurs, unesCellules } = lignesDuWord(f.donnees.toString('utf8'));
+  const { lignes, refs, laissees, nonComparees, erreurs, unesCellules, horsTableaux } = lignesDuWord(f.donnees.toString('utf8'));
   const iSite = COLONNES_COMPAREES.indexOf('Site');
   const h = heureParis(quand);
   return {
@@ -221,8 +246,9 @@ export function releveDuWord(buf, { fichier = '', dateFichier = null, quand = ne
     sel, colonnes: COLONNES_COMPAREES,
     lignes: lignes.map((l) => l.map((v, i) => (v == null ? null : i === iSite ? empreinteSite(v, sel) : empreinteIdentifiant(v, sel)))),
     // clôture : false (ouvert), true (clos sans date lisible) ou la date AAAA-MM-JJ écrite dans la marque de clôture
-    clos: lignes.map((l) => { const m = marqueClos(l[iSite]); return m.clos ? m.le || true : false; }), positions: refs,
-    nonComparees: COLONNES_COMPAREES.filter((c) => nonComparees.has(c)), colonnesLaissees: laissees.size, unesCellules, erreurs
+    // date de clôture illisible (« clos le 31/02/2026 », deux dates…) : 'illisible', compté en écart par le serveur
+    clos: lignes.map((l) => { const m = marqueClos(l[iSite]); return m.clos ? m.le || (m.illisible ? 'illisible' : true) : false; }), positions: refs,
+    nonComparees: COLONNES_COMPAREES.filter((c) => nonComparees.has(c)), colonnesLaissees: laissees.size, unesCellules, horsTableaux, erreurs
   };
 }
 

@@ -16,31 +16,41 @@ export const normeTitre = (t) => String(t ?? '').replace(/\s+/g, ' ').trim().toL
 export const TITRE_COMPARE = new Map(COLONNES_COMPAREES.map((t) => [normeTitre(t), t]));
 const normeCase = (v) => String(v ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
 // nom apparié sans la marque de clôture : « (compte clos le …) » de l'outil, « (compte clos …) », « (clos le …) » ou « - compte clos … » écrits par Franck
-const MARQUE_CLOS = /\s*\([^()]*\b(?:compte clos|clos le)\b[^()]*\)\s*$|\s*[-–—,:]\s*(?:compte clos|clos le)\b.*$/i;
+// marque = « compte clos » ou « clos le » suivi d'une date (chiffre ou mois écrit), en fin de nom : « Le Clos Le Pin »,
+// « Banque, clos le jardin » ne sont pas clos
+const DEBUT_DATE = String.raw`(?:\d|(?:janv|f[eé]v|mars|avr|mai|juin|juil|ao[uû]t|sept|oct|nov|d[eé]c)[a-zéû]*\.?\s+\d)`;
+const MARQUE_CLOS = new RegExp(String.raw`\s*(?:\([^()]*?\b(?:compte clos\b|clos le\s+${DEBUT_DATE})[^()]*\)|[-–—,:]\s*(?:compte clos\b|clos le\s+${DEBUT_DATE}).*)\s*$`, 'i');
 const nomSansClos = (v) => normeCase(String(v ?? '').replace(MARQUE_CLOS, ''));
 /**
  * Clôture lue dans un nom de site, de la même façon pour l'outil (« (compte clos le AAAA-MM-JJ) ») et pour le Word de Franck
  * (« compte clos », « clos le … ») : { clos, le } ; le = date AAAA-MM-JJ si la marque en contient une (AAAA-MM-JJ ou JJ/MM/AAAA).
- * @param {any} v @returns {{ clos: boolean, le: string | null }}
+ * illisible = la marque contient une date qu'on ne sait pas lire (compte en écart, jamais « aucun écart »).
+ * @param {any} v @returns {{ clos: boolean, le: string | null, illisible?: boolean }}
  */
 export function marqueClos(v) {
-  // seulement dans la marque de fin de nom (« Le Clos Le Pin » n'est pas clos)
   const m = String(v ?? '').match(MARQUE_CLOS);
-  return m ? { clos: true, le: dateDe(m[0]) } : { clos: false, le: null };
+  if (!m) return { clos: false, le: null };
+  const le = dateDe(m[0]);
+  return le ? { clos: true, le } : /\d/.test(m[0]) ? { clos: true, le: null, illisible: true } : { clos: true, le: null };
 }
-const MOIS = { janvier: 1, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, aout: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12 };
-/** Date AAAA-MM-JJ lue dans un texte : 2026-12-06, 2026/12/06, 06/12/2026, 06.12.2026, 06-12-2026, 06/12/26, 6 décembre 2026 ; null sinon. @param {string} t */
+/** @type {[string, number][]} */
+const MOIS = [['jan', 1], ['fev', 2], ['mar', 3], ['avr', 4], ['mai', 5], ['juin', 6], ['juil', 7], ['aou', 8], ['sep', 9], ['oct', 10], ['nov', 11], ['dec', 12]];
+/**
+ * Date AAAA-MM-JJ lue dans un texte : 2026-12-06, 2026/12/06, 06/12/2026, 06.12.2026, 06-12-2026, 06/12/26, 6 décembre 2026,
+ * 6 déc. 2026 ; null si aucune, si elle n'existe pas (31/02) ou si le texte en donne deux différentes. @param {string} t
+ */
 export function dateDe(t) {
   const s = String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  let a, mo, j;
-  const iso = s.match(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/), fr = s.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})\b/);
-  const lettres = s.match(/\b(\d{1,2})(?:er)?\s+(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\s+(\d{4})\b/);
-  if (iso) [a, mo, j] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
-  else if (lettres) [a, mo, j] = [Number(lettres[3]), MOIS[lettres[2]], Number(lettres[1])];
-  else if (fr) [a, mo, j] = [fr[3].length === 2 ? 2000 + Number(fr[3]) : Number(fr[3]), Number(fr[2]), Number(fr[1])];
-  else return null;
-  const d = new Date(Date.UTC(a, mo - 1, j));
-  return d.getUTCFullYear() === a && d.getUTCMonth() === mo - 1 && d.getUTCDate() === j ? d.toISOString().slice(0, 10) : null;
+  /** @type {number[][]} */
+  const vues = [];
+  for (const m of s.matchAll(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/g)) vues.push([Number(m[1]), Number(m[2]), Number(m[3])]);
+  for (const m of s.matchAll(/(?<![\d/.-])(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})(?![\d/.-])/g)) vues.push([m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), Number(m[2]), Number(m[1])]);
+  for (const m of s.matchAll(/\b(\d{1,2})(?:er)?\s+(janv(?:ier)?|fevr?(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|aout|sept?(?:embre)?|oct(?:obre)?|nov(?:embre)?|dec(?:embre)?)\.?\s+(\d{4})\b/g)) {
+    const mo = (MOIS.find(([p]) => m[2].startsWith(p)) || ['', 0])[1];
+    vues.push([Number(m[3]), mo || 0, Number(m[1])]);
+  }
+  const dates = new Set(vues.map(([a, mo, j]) => { const d = new Date(Date.UTC(a, mo - 1, j)); return d.getUTCFullYear() === a && d.getUTCMonth() === mo - 1 && d.getUTCDate() === j ? d.toISOString().slice(0, 10) : 'x'; }));
+  return dates.size === 1 && !dates.has('x') ? [...dates][0] : null;
 }
 /** Compte clos d'après le nom du site (même lecture des deux côtés). @param {any} v */
 export const closDansNom = (v) => marqueClos(v).clos;
@@ -96,14 +106,17 @@ export function ecartsWord(lignesWord, ex, { sel = '', sansAbsentsDuWord = false
     const nomWord = String(l[iSite] ?? '').trim();
     if (!nomWord) continue;
     const enEmpreinte = nomWord.startsWith('scrypt:');
-    const cw = enEmpreinte ? clos[il] : (marqueClos(nomWord).le || closDansNom(nomWord));
-    const closWord = cw === true || (typeof cw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cw)), leWord = typeof cw === 'string' && closWord ? cw : null;
+    const mw = marqueClos(enEmpreinte ? '' : nomWord);
+    const cw = enEmpreinte ? clos[il] : (mw.le || (mw.illisible ? 'illisible' : mw.clos));
+    const illisible = cw === 'illisible';
+    const closWord = cw === true || illisible || (typeof cw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cw)), leWord = typeof cw === 'string' && closWord && !illisible ? cw : null;
     const file = parSite.get(enEmpreinte ? nomWord : cleOutil(nomWord));
     const i = file ? Math.max(0, file.findIndex((x) => closDansNom(x[0]) === closWord)) : -1; // même statut d'abord
     const outil = file && i >= 0 ? file.splice(i, 1)[0] : undefined;
     if (!outil) { ecarts.push(enEmpreinte ? { quoi: `${refs[il] || 'une ligne du Word'} absente de l’outil` } : { site: sansSecret(nomWord), quoi: 'ligne absente de l’outil' }); continue; }
     const site = String(outil[0]), mo = marqueClos(site);
     if (mo.clos !== closWord) ecarts.push({ site, colonne: 'Site', quoi: mo.clos ? 'compte clos dans l’outil, ouvert dans le Word (l’outil fait foi)' : 'compte ouvert dans l’outil, clos dans le Word (l’outil fait foi)' });
+    else if (mo.clos && illisible) ecarts.push({ site, colonne: 'Site', quoi: 'date de clôture illisible dans le Word (l’outil fait foi)' });
     else if (mo.clos && !leWord) infos.push(site);
     else if (mo.clos && leWord !== mo.le) ecarts.push({ site, colonne: 'Site', word: leWord, outil: mo.le || '', quoi: 'date de clôture différente de l’outil (l’outil fait foi)' });
     for (const x of comparees) {
@@ -134,6 +147,8 @@ const jjmm = (j) => `${j.slice(8, 10)}/${j.slice(5, 7)}`;
  * Ligne d'une cellule à vérifier (unesCellules) : « Word pas relu ». Word enregistré après la relecture (modifieLe, lu dans
  * OneDrive) : « Word modifié depuis la relecture ».
  * @param {any} releve contenu de releve-word.json (ou null) @param {any[]} liste sites de l'outil @param {string} [auj] AAAA-MM-JJ (Paris)
+ * Date de modification non vérifiable (non donnée, Word introuvable ou renommé dans OneDrive) : « Word pas relu (modification
+ * non vérifiable) ». Paragraphes non vides hors tableau (horsTableaux) : « Word pas relu », à vérifier dans le Word.
  * @param {{ modifieLe?: string | null }} [o] date d'enregistrement actuelle du Word dans OneDrive
  */
 export function comparaisonWord(releve, liste, auj = aujParis(), { modifieLe = null } = {}) {
@@ -150,17 +165,17 @@ export function comparaisonWord(releve, liste, auj = aujParis(), { modifieLe = n
   if (!titres.includes('Site') || !titres.includes('Identifiant')) return pasRelu('relevé du Word sans colonne « Site » ou « Identifiant »');
   if (Array.isArray(releve.nonComparees) && releve.nonComparees.some((c) => c === 'Site' || c === 'Identifiant')) return pasRelu('relevé du Word où « Site » ou « Identifiant » n’est pas comparé : non valide');
   const iS = releve.colonnes.findIndex((c) => TITRE_COMPARE.get(normeTitre(c)) === 'Site'), iI = releve.colonnes.findIndex((c) => TITRE_COMPARE.get(normeTitre(c)) === 'Identifiant');
-  if (releve.lignes.some((l) => !Array.isArray(l) || l.length !== releve.colonnes.length || l[iS] == null || l[iI] == null)) return pasRelu('relevé du Word illisible (ligne de mauvaise longueur, ou Site / Identifiant absent)');
+  if (releve.lignes.some((l) => !Array.isArray(l) || l.length !== releve.colonnes.length || !EMPREINTE.test(String(l[iS])) || l[iI] == null)) return pasRelu('relevé du Word illisible (ligne de mauvaise longueur, ou Site / Identifiant absent)');
   const mod = Date.parse(String(modifieLe || '')), lu = Date.parse(String(releve.modifieLe || ''));
   if (Number.isFinite(mod) && (!Number.isFinite(lu) || mod > lu + 120000)) return { relu: false, texte: 'Word modifié depuis la relecture', raison: `Word enregistré le ${new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' }).format(new Date(mod))}, après la relecture : relancer pc/passage-sites.bat`, ...fiche };
-  const modifNonVerifiee = !Number.isFinite(mod);
+  if (!Number.isFinite(mod)) return { ...pasRelu('date d’enregistrement du Word dans OneDrive non lue (Word introuvable, renommé ou déplacé, ou OneDrive muet) : relancer pc/passage-sites.bat', 'Word pas relu (modification non vérifiable)'), ...fiche };
   // seulement des empreintes : toute autre valeur (relevé ancien ou trafiqué) ne correspond à rien et n'est jamais renvoyée
   const propre = (v) => (v == null ? null : v === '' || EMPREINTE.test(String(v)) ? String(v) : 'scrypt:invalide');
   const garde = releve.lignes.map((l, i) => [l, i]).filter(([l]) => Array.isArray(l));
   const lignes = [titres, ...garde.map(([l]) => idx.map((i) => propre(l[i])))];
   const refs = garde.map(([, i]) => { const r = Array.isArray(releve.positions) ? String(releve.positions[i] ?? '') : ''; return /^tableau \d+, ligne \d+$/.test(r) ? r : 'une ligne du Word'; });
-  const clos = garde.map(([, i]) => { const c = Array.isArray(releve.clos) ? releve.clos[i] : false; return c === true || (typeof c === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c)) ? c : false; });
-  const unesCellules = Math.max(0, Math.floor(Number(releve.unesCellules) || 0)), infos = [];
+  const clos = garde.map(([, i]) => { const c = Array.isArray(releve.clos) ? releve.clos[i] : false; return c === true || c === 'illisible' || (typeof c === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c)) ? c : false; });
+  const unesCellules = Math.max(0, Math.floor(Number(releve.unesCellules) || 0)), horsTableaux = Math.max(0, Math.floor(Number(releve.horsTableaux) || 0)), infos = [];
   // colonnes de l'outil absentes d'au moins un tableau du Word : dites, jamais comptées en erreur ni en écart
   const nonComparees = COLONNES_COMPAREES.filter((c) => !titres.includes(c) || lignes.slice(1).some((l) => l[titres.indexOf(c)] == null) || (Array.isArray(releve.nonComparees) && releve.nonComparees.includes(c)));
   const erreurs = releve.erreurs.map(String);
@@ -168,10 +183,11 @@ export function comparaisonWord(releve, liste, auj = aujParis(), { modifieLe = n
   const o = { sel: releve.sel, refs, clos, infos };
   // lignes d'une cellule à vérifier dans le Word : jamais « aucun écart »
   if (unesCellules) erreurs.push(`${unesCellules} ligne(s) d’une cellule à vérifier dans le Word`);
-  if (erreurs.length) { const ecarts = ecartsWord(lignes, ex, { ...o, sansAbsentsDuWord: true }); return { ...pasRelu(`relevé partiel : ${erreurs.slice(0, 10).join(' ; ')}${erreurs.length > 10 ? ` ; et ${erreurs.length - 10} autre(s)` : ''}`), ...fiche, nonComparees, unesCellules, datesNonComparees: infos, modifNonVerifiee, partiel: true, ecarts }; }
+  if (horsTableaux) erreurs.push(`${horsTableaux} paragraphe(s) hors tableau à vérifier dans le Word`);
+  if (erreurs.length) { const ecarts = ecartsWord(lignes, ex, { ...o, sansAbsentsDuWord: true }); return { ...pasRelu(`relevé partiel : ${erreurs.slice(0, 10).join(' ; ')}${erreurs.length > 10 ? ` ; et ${erreurs.length - 10} autre(s)` : ''}`), ...fiche, nonComparees, unesCellules, horsTableaux, datesNonComparees: infos, partiel: true, ecarts }; }
   if (lignes.length === 1) return { ...pasRelu('aucune ligne de site relevée dans le Word'), ...fiche };
   const ecarts = ecartsWord(lignes, ex, o);
-  return { relu: true, texte: 'Word relu', ...fiche, nonComparees, unesCellules, datesNonComparees: infos, modifNonVerifiee, lignes: lignes.length - 1, ecarts };
+  return { relu: true, texte: 'Word relu', ...fiche, nonComparees, unesCellules, datesNonComparees: infos, lignes: lignes.length - 1, ecarts };
 }
 /** Date d'enregistrement du Word dans OneDrive (chemin relatif écrit par le PC), ou null. @param {string} at @param {string} chemin */
 export async function lireDateWord(at, chemin) {

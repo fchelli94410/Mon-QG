@@ -28,7 +28,7 @@
     const tw = t.word || { relu: false, texte: 'Word pas relu', raison: 'aucun relevé du Word' };
     const nonComp = tw.nonComparees && tw.nonComparees.length ? `<p><small>Colonnes non comparées (absentes du Word) : ${esc(tw.nonComparees.join(', '))}</small></p>` : '';
     const sautees = tw.unesCellules ? `<p><small>${esc(tw.unesCellules)} ligne(s) d’une seule cellule sur toute la largeur, qui ne sont pas des titres de section connus, pas relevée(s) : à vérifier dans ton Word</small></p>` : '';
-    const nonVerif = tw.modifNonVerifiee ? '<p><small>Modification du Word depuis la relecture : non vérifiée (Word introuvable dans OneDrive)</small></p>' : '';
+    const nonVerif = tw.horsTableaux ? `<p><small>${esc(tw.horsTableaux)} paragraphe(s) hors tableau, pas relu(s) : à vérifier dans ton Word</small></p>` : '';
     const sansDate = tw.datesNonComparees && tw.datesNonComparees.length ? `<p><small>Date de clôture non comparée (absente du Word) : ${esc(tw.datesNonComparees.join(', '))}</small></p>` : '';
     const fichierLu = tw.fichier ? `<p><small>Fichier : ${esc(tw.fichier)}${tw.dateFichier ? `, enregistré le ${esc(tw.dateFichier)}` : ''}${tw.luParis ? ` · relu le ${esc(tw.luParis)}` : ''}</small></p>` : '';
     const ecart = (e) => `<li>${e.site ? `<b>${esc(e.site)}</b>` : ''}${e.colonne ? ` · ${esc(e.colonne)}` : ''} : ${esc(e.quoi)}${'word' in e ? ` <small>(Word : « ${esc(e.word)} » ; outil : « ${esc(e.outil)} »)</small>` : ''}</li>`;
