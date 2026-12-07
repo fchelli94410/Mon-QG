@@ -29,6 +29,8 @@ export const statutJuge = (l) => (l && l.statut === 'justifié' && !aPapier(l) &
 // de l'année en cours n'est attendu : jamais rouge pour un relevé qui n'existe pas encore.
 export const DELAI_RELEVE = 10;
 const moisIso = (a, m) => `${a}-${String(m).padStart(2, '0')}`;
+const decale = (/** @type {string} */ d, /** @type {number} */ n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const lendemain = (/** @type {string} */ d) => decale(d, 1), veille = (/** @type {string} */ d) => decale(d, -1);
 /** Mois AAAA-MM de l'année an dont le relevé devrait être sorti à la date maintenant. @param {number|string} an @param {number} maintenant */
 export function moisAttendus(an, maintenant) {
   const auj = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(maintenant));
@@ -69,8 +71,30 @@ export function moisDeLaPeriode(du, au) {
 }
 /** Couverture des relevés lus par le robot (pointage › releves : { compte, mois?, du?, au?, ok }) : la période écrite dans le relevé
  *  (du, au : relevé, ou période d'un export cumulé bunq, N26, Trade Republic) s'il y en a une, sinon le mois de son nom ; un relevé
- *  non lu n'en donne aucune. @param {any[]|null|undefined} releves */
-export const couvertureDesReleves = (releves) => (releves || []).filter((r) => r && r.ok !== false).flatMap((r) => (r.du && r.au ? moisDeLaPeriode(String(r.du), String(r.au)) : r.mois ? [r.mois] : []).map((m) => ({ compte: r.compte, du: `${m}-01`, au: `${m}-28` })));
+ *  non lu n'en donne aucune (voir couvertureDesReleves plus bas). */
+// 07/12 : export cumulé (bunq, N26, Trade Republic : une période de plusieurs mois, souvent commencée ou arrêtée en cours de mois) :
+// un mois n'est couvert que s'il est entièrement dans la période (même sans opération) ; un mois en partie couvert (début au 06/07,
+// fin au 26/10) se juge dans comptesManquants avec la période brute (« periode ») et la date d'ouverture du compte, jamais vert d'office.
+export const exportCumule = (/** @type {any} */ compte) => /^bunq\b/i.test(String(compte || '')) || /^(?:N26|Trade Republic)$/i.test(String(compte || ''));
+/** Mois entièrement compris dans une période. @param {string} du @param {string} au */
+export function moisEntiers(du, au) {
+  const out = []; let [y, m] = du.slice(0, 7).split('-').map(Number);
+  for (let i = 0; i < 400 && moisIso(y, m) <= au.slice(0, 7); i++) {
+    const deb = `${moisIso(y, m)}-01`, fin = `${moisIso(y, m)}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
+    if (du <= deb && au >= fin) out.push(moisIso(y, m));
+    if (++m > 12) { m = 1; y++; }
+  }
+  return out;
+}
+/** @param {any[]|null|undefined} releves @returns {{ compte?: string, du?: string, au?: string, periode?: { du: string, au: string } }[]} */
+export const couvertureDesReleves = (releves) => (releves || []).filter((r) => r && r.ok !== false).flatMap((r) => {
+  const p = r.du && r.au ? { du: String(r.du).slice(0, 10), au: String(r.au).slice(0, 10) } : null;
+  const mois = p ? (exportCumule(r.compte) ? moisEntiers(p.du, p.au) : moisDeLaPeriode(p.du, p.au)) : r.mois ? [r.mois] : [];
+  const out = mois.map((m) => ({ compte: r.compte, du: `${m}-01`, au: `${m}-28` }));
+  // période brute gardée (sans du/au : ne couvre aucun mois d'elle-même) quand elle commence ou finit en cours de mois
+  const bord = p && exportCumule(r.compte) && (p.du.slice(8) !== '01' || moisEntiers(`${p.au.slice(0, 7)}-01`, p.au).length === 0);
+  return bord ? [...out, { compte: r.compte, periode: p }] : out;
+});
 
 /** Famille d'un compte pointé : « bunq » (export par sous-compte, lu par lireBunq) d'après son dossier OU son nom. @param {any} dossier @param {any} compte */
 export const familleBunq = (dossier, compte) => /^bunq\b/i.test(String(dossier || '')) || /^bunq\b/i.test(String(compte || ''));
@@ -116,7 +140,7 @@ const plages = (mois) => { // « 2026-01 à 2026-03, 2026-07 »
  * ne l'est plus après sa date de fermeture. Compte EXACT : « bunq Arles » ne couvre pas « bunq Montevrain » ; un compte configuré
  * « bunq » dont les relevés sont nommés par sous-compte (« bunq Arles »…) est attendu sous-compte par sous-compte ; un relevé émis seulement s'il y a des mouvements
  * (mouvementsSeulement, ou « virements » dans la config des sociétés) n'est jamais attendu chaque mois ; jusqu'à sa fermeture.
- * @param {{ couverture: { compte?: string, du?: string, au?: string }[], comptes?: any[]|null, an: number, maintenant: number }} o
+ * @param {{ couverture: { compte?: string, du?: string, au?: string, periode?: { du: string, au: string } }[], comptes?: any[]|null, an: number, maintenant: number }} o
  * @returns {{ compte: string, mois: string[] }[]}
  */
 export function comptesManquants({ couverture, comptes = null, an, maintenant }) {
@@ -136,8 +160,21 @@ export function comptesManquants({ couverture, comptes = null, an, maintenant })
     const cov = moisCouverts((couverture || []).filter((x) => x && deCompte(String(x.compte || ''), c)));
     const debut = c.ouvert ? String(c.ouvert).slice(0, 7) : '';
     const fin = c.ferme ? String(c.ferme).slice(0, 7) : '9999-12';
-    const mois = attendus.filter((m) => m >= debut && m <= fin && !cov.has(m));
-    if (mois.length) out.push({ compte: String(c.compte || ''), mois });
+    // 07/12 : mois en partie couvert par un export cumulé (période brute) : couvert seulement si les périodes lues couvrent chaque jour
+    // attendu du mois (à partir de l'ouverture du compte, jusqu'à sa fermeture) ; sinon dit « lu jusqu'au … »
+    const brutes = (couverture || []).filter((x) => x && x.periode && deCompte(String(x.compte || ''), c)).map((x) => /** @type {{ du: string, au: string }} */ (x.periode)).sort((a, b) => a.du.localeCompare(b.du));
+    const ouvJour = c.ouvert && /^\d{4}-\d\d-\d\d$/.test(String(c.ouvert)) ? String(c.ouvert) : '', ferJour = c.ferme && /^\d{4}-\d\d-\d\d$/.test(String(c.ferme)) ? String(c.ferme) : '';
+    /** @type {Record<string, string>} */ const partiels = {};
+    const couvertParBrutes = (m) => {
+      const [y, mm] = m.split('-').map(Number), finM = `${m}-${String(new Date(Date.UTC(y, mm, 0)).getUTCDate()).padStart(2, '0')}`;
+      const depart = ouvJour > `${m}-01` ? ouvJour : `${m}-01`, borne = ferJour && ferJour < finM ? ferJour : finM;
+      let jour = depart; // premier jour attendu pas encore couvert
+      for (const p of brutes) { if (p.du > jour) break; if (p.au >= jour) jour = lendemain(p.au); if (jour > borne) return true; }
+      if (jour > depart) partiels[m] = veille(jour);
+      return false;
+    };
+    const mois = attendus.filter((m) => m >= debut && m <= fin && !cov.has(m) && !couvertParBrutes(m));
+    if (mois.length) out.push({ compte: String(c.compte || ''), mois, ...(Object.keys(partiels).length ? { partiels } : {}) });
   }
   return out;
 }
@@ -172,7 +209,13 @@ export function jugerBanque(lignes, maintenant = Date.now(), { attendue = false,
     const nl = (nonLus || []).filter(Boolean);
     if (manquants.length || nl.length) {
       // dit une seule fois par compte (une année entière sans relevé = une phrase, jamais 12 rouges)
-      const dire = (x) => `${x.compte || 'banque'} : ${x.mois.length === 12 ? `aucun relevé lu pour ${annee}` : `aucun relevé lu pour ${plages(x.mois)}`}`;
+      // 07/12 : mois en partie couvert : « relevé lu jusqu'au 26/10/2026, manque du 27/10/2026 à fin du mois »
+      const fr = (/** @type {string} */ d) => d.split('-').reverse().join('/');
+      const dire = (x) => {
+        const p = x.partiels || {}, pleins = x.mois.filter((m) => !p[m]);
+        const morceaux = [...(pleins.length ? [pleins.length === 12 ? `aucun relevé lu pour ${annee}` : `aucun relevé lu pour ${plages(pleins)}`] : []), ...Object.entries(p).map(([, j]) => `relevé lu jusqu'au ${fr(j)}, manque à partir du ${fr(lendemain(j))}`)];
+        return `${x.compte || 'banque'} : ${morceaux.join(' ; ')}`;
+      };
       const raison = [...manquants.map(dire), ...nl.map((r) => `relevé non lu : ${[r.compte, r.nom].filter(Boolean).join(' ')}${r.raison ? ` (${r.raison})` : ''}`)].join(' ; ');
       return { ...base, moisManquants, comptesManquants: manquants, nonLus: nl, etat: 'contrôle impossible', raison, bloquant: true };
     }

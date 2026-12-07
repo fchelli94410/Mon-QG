@@ -586,6 +586,21 @@ function enObjets(values) {
 // 04/12 (audit) : tout ce qui ne se lit pas (montant, date, traitement, compté) ou qui sort de l'année est une erreur
 // (ch.erreurs → anomalie « ligne_registre_illisible », jamais masquable), jamais un 0 ou une ligne écartée en silence.
 const A_VERIFIER = /à vérifier|à confirmer|non comptée|pr[ée]vision|estimation|estim[ée]e?\b/i;
+/** 07/12 (L13, DC24) : FEC FCI de l'année (comptes, pour 644 et 646) ; absent ou refusé = null (les revenus saisis restent) ;
+ *  en panne ou illisible = null ET source non lue dite (audit 9 : jamais un écran fiable sur une lecture ratée).
+ *  @param {any} at @param {number} an @param {string[]} sourcesNonLues */
+async function fecFCIDe(at, an, sourcesNonLues) {
+  try {
+    const { fecAnnee } = await import('./_compta.js'); const { FCI } = await import('./_config.js');
+    const f = /** @type {any} */ (await fecAnnee(at, an, { entite: 'FCI', siren: /** @type {any} */ (FCI).siren }));
+    if (f && f.nonLu) sourcesNonLues.push(`FEC ${an} FCI non lu (${f.erreur || 'erreur'}) : revenus de gérant (644, 646) non recalculés`);
+    return f && f.comptes && !f.rejete && !f.nonLu ? { comptes: f.comptes, nom: f.nom } : null;
+  } catch (e) {
+    if (e && /** @type {any} */ (e).reconnect) throw e;
+    sourcesNonLues.push(`FEC ${an} FCI non lu (${(e && /** @type {any} */ (e).message) || e}) : revenus de gérant (644, 646) non recalculés`); return null;
+  }
+}
+
 export function calculerChiffres({ charges, recettes, amortissements, reports, an = 2026 }) {
   const erreurs = [];
   const infos = [];
@@ -813,8 +828,11 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   ch.erreurs.push(...liasse.erreurs);
   const ecartsN1 = ecartN1Apres(liasse, fecs, an); // 06/12 (DC4) : écart N/N-1, calculé sur la liasse avec les FEC déjà lus
   // 05/12 (FC1, FC2) : feuille de contrôle de la liasse, dans l'ordre de saisie (config/efi.json) ; pièce source = onglet du registre
-  const src = (onglets) => [{ nom: `${chemin} › ${onglets}` }], seuils = seuilsLMNP(ch.total.recettes, recettes, PERSO, an, BIENS); // 06/12 (L13) : seuil bloquant franchi = feuille non signable
-  const feuille = illisibles.length ? null : construireFeuille(EFI.lmnp, { ...liasse, controles: [...liasse.controles, ...seuils.filter((c) => c.bloquant && !c.ok).map((c) => ({ libelle: c.nom, ok: false })), ...ch.erreurs.map((e) => ({ libelle: `erreur du registre : ${e}`, ok: false }))] }, { an, sources: { bilan: src('Bilan N, Immobilisations'), resultat: src('Recettes, Charges, Amortissements, Reports'), immobilisations: src('Immobilisations, Charges (À amortir)'), reports: src('Reports') } });
+  const fecFCI = await fecFCIDe(at, an, sourcesNonLues); // 07/12 (L13, DC24) : revenus de gérant calculés sur le FEC FCI (644, 646), jamais saisis s'ils peuvent l'être
+  const persoSeuils = fecFCI ? { ...PERSO, [`annee${an}`]: { ...(PERSO[`annee${an}`] || {}), fecFCI } } : PERSO;
+  const src = (onglets) => [{ nom: `${chemin} › ${onglets}` }], seuils = seuilsLMNP(ch.total.recettes, recettes, persoSeuils, an, BIENS); // 06/12 (L13) : seuil bloquant franchi = feuille non signable
+  const dml = (await import('./_registre39c.js')).datesMiseEnLocationDe(CONFIG_LMNP.cumulOuverture, ch.biens, an); // 07/12 (L5, DC24) : date de mise en location absente ou contredite par une recette = feuille non signable
+  const feuille = illisibles.length ? null : construireFeuille(EFI.lmnp, { ...liasse, controles: [...liasse.controles, ...seuils.filter((c) => c.bloquant && !c.ok).map((c) => ({ libelle: c.nom, ok: false })), ...dml.alertes.filter((a) => a.bloquant).map((a) => ({ libelle: `registre 39 C : ${a.texte}`, ok: false })), ...ch.erreurs.map((e) => ({ libelle: `erreur du registre : ${e}`, ok: false }))] }, { an, sources: { bilan: src('Bilan N, Immobilisations'), resultat: src('Recettes, Charges, Amortissements, Reports'), immobilisations: src('Immobilisations, Charges (À amortir)'), reports: src('Reports') } });
   const data = /** @type {any} */ ({ registre: chemin, feuille, e39: liasse.e39, maj: new Date().toISOString(), ...ch, coherence, ...(sourceCommune ? { sourceCommune, ...(sourceCommune.incomplet ? { incomplet: true } : {}), ...(sourceCommune.ignorees ? { ignorees: sourceCommune.ignorees } : {}) } : {}), liasse: illisibles.length ? null : liasse, ...(illisibles.length ? { liasseBloquee: illisibles } : {}) });
   if (notesFEC.length) data.notesFEC = notesFEC; // audit 12 (m3)
   // 03/12 : second moteur indépendant (écart zéro) ; doublons possibles = points à trancher, masqués s'ils sont déjà réglés (registre)
@@ -832,6 +850,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   data.autocontrole = { ok: anomalies.length === 0, anomalies, ...(copie.length ? { entretien: copie } : {}), second_moteur: { recettes: sm.recettes, charges: sm.charges, amortissements: sm.amortissements, lignes_par_traitement: sm.parTraitement }, ...(ANNEES_CLOSES[an] && ecartsFEC.length ? { ecarts_fec_info: ecartsFEC, cause: 'Année close : la liasse déposée par Fideliance (FEC) fait foi.' } : {}) };
   const dbl = filtrerConstats(doublonsCharges(charges), registre);
   const cumul = await (await import('./_registre39c.js')).cumulAvecAnnee(an, liasse && liasse.e39).catch((e) => ({ parBien: {}, constats: [], erreur: e.message })), av = filtrerConstats([...fondsTravauxEnCharge(charges), ...cumul.constats, ...seuils.filter((c) => !c.ok && !c.bloquant).map((c) => ({ code: c.code, bien: c.bien, periode: String(an), detail: c.nom }))], registre); // 06/12 (L12, L6, L13) : à vérifier (fonds de travaux en charge, cumul ≠ somme des années, seuil inconnu ou 100 nuits)
+  data.datesMiseEnLocation = dml.parBien; if (dml.alertes.length) av.affiches.push(...dml.alertes.map((a) => ({ code: 'date_mise_en_location', bien: a.bien, periode: String(an), detail: a.texte, bloquant: a.bloquant }))); // 07/12 (L5) : visible à l'écran, jamais masquée
   data.cumulAmortissements = cumul; data.controles = { doublons_possibles: dbl.affiches, deja_regles: dbl.masques.length + av.masques.length, a_verifier: av.affiches, seuils };
   if (sourcesNonLues.length) data.sourcesNonLues = sourcesNonLues; cacheChiffres = !illisibles.length && !sourcesNonLues.length ? { an, t: Date.now(), data } : null; // audit 8 : ni gardé, ni ancien servi
   return data;

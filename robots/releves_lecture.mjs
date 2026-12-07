@@ -31,6 +31,10 @@ const MOIS = '([a-zéûA-ZÉÛ]{3,9}\\.?)';
 const MOTIFS = [
   [/(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*(?:au|à|a|to|-|–|—)\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})/g, (m) => [iso(m[3], m[2], m[1]), iso(m[6], m[5], m[4])]],
   [/(20\d\d)-(\d\d)-(\d\d)\s*(?:au|à|to|-|–|—|_)\s*(20\d\d)-(\d\d)-(\d\d)/g, (m) => [iso(m[1], m[2], m[3]), iso(m[4], m[5], m[6])]],
+  // 07/12 : noms des exports de Franck : « (2026-07-06 au 26-10) » (fin = jour-mois, année du début, ou la suivante si plus tôt)
+  // et « (2026-01 au 2026-12-05) » (début = 1er du mois)
+  [/(20\d\d)-(\d\d)-(\d\d)\s*au\s*(\d{1,2})-(\d{1,2})(?![-\d])/g, (m) => { const du = iso(m[1], m[2], m[3]); let au = iso(m[1], m[5], m[4]); if (du && au && au < du) au = iso(Number(m[1]) + 1, m[5], m[4]); return [du, au]; }],
+  [/(?<![\d-])(20\d\d)-(\d\d)\s*au\s*(20\d\d)-(\d\d)-(\d\d)/g, (m) => [iso(m[1], m[2], 1), iso(m[3], m[4], m[5])]],
   [new RegExp(`(\\d{1,2})(?:er)?\\s+${MOIS}\\s+(20\\d\\d)\\s*(?:au|à|to|-|–|—)\\s*(\\d{1,2})(?:er)?\\s+${MOIS}\\s+(20\\d\\d)`, 'gi'), (m) => (moisMot(m[2]) && moisMot(m[5]) ? [iso(m[3], moisMot(m[2]), m[1]), iso(m[6], moisMot(m[5]), m[4])] : null)],
   [new RegExp(`${MOIS}\\s+(\\d{1,2}),?\\s+(20\\d\\d)\\s*(?:-|–|—|to|au)\\s*${MOIS}\\s+(\\d{1,2}),?\\s+(20\\d\\d)`, 'gi'), (m) => (moisMot(m[1]) && moisMot(m[4]) ? [iso(m[3], moisMot(m[1]), m[2]), iso(m[6], moisMot(m[4]), m[5])] : null)],
   [new RegExp(`\\bdu\\s+(\\d{1,2})(?:er)?\\s+au\\s+(\\d{1,2})\\s+${MOIS}\\s+(20\\d\\d)`, 'gi'), (m) => (moisMot(m[3]) ? [iso(m[4], moisMot(m[3]), m[1]), iso(m[4], moisMot(m[3]), m[2])] : null)],

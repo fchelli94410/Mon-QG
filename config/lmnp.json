@@ -2009,6 +2009,10 @@
    "bunq",
    "bunq"
   ],
+  { "dossier": "bunq", "compte": "bunq Arles", "ouvert": "2026-07-06", "preuveOuverture": "03 - Finances personnelles/Banques/bunq/2026/2026-10-26 - Releve bunq Arles (2026-07-06 au 26-10).pdf (premier relevé du sous-compte, 07/12/2026)" },
+  { "dossier": "bunq", "compte": "bunq Courbevoie", "ouvert": "2026-07-06", "preuveOuverture": "03 - Finances personnelles/Banques/bunq/2026/2026-10-26 - Releve bunq Courbevoie (2026-07-06 au 26-10).pdf (premier relevé du sous-compte, 07/12/2026)" },
+  { "dossier": "bunq", "compte": "bunq LeHavre", "ouvert": "2026-07-06", "preuveOuverture": "03 - Finances personnelles/Banques/bunq/2026/2026-10-26 - Releve bunq LeHavre (2026-07-06 au 26-10).pdf (premier relevé du sous-compte, 07/12/2026)" },
+  { "dossier": "bunq", "compte": "bunq Montevrain", "ouvert": "2026-07-06", "preuveOuverture": "03 - Finances personnelles/Banques/bunq/2026/2026-10-26 - Releve bunq Montevrain (2026-07-06 au 26-10).pdf (premier relevé du sous-compte, 07/12/2026)" },
   [
    "N26",
    "N26"

@@ -1,6 +1,7 @@
 // Registre 39 C par bien (05/12/2026, étape 6 ; L5, RL13) : tenu d'une année sur l'autre dans qg_etat `registre39c:<an>`.
 // À la signature de la feuille LMNP d'une année, le restant à déduire H de chaque bien est gardé, avec la date de mise en
-// location du bien (config/lmnp.json › biens[].miseEnLocation, sinon « à renseigner ») ; l'année suivante, B de chaque bien
+// location du bien (07/12, DC24 : config/lmnp.json › cumulOuverture.parBien[].debutAmortissement, tableau des dotations
+// du cabinet ; recoupée avec la première recette du bien ; absente = alerte bloquante) ; l'année suivante, B de chaque bien
 // = H gardé (plus de prorata). Stock au 31/12 = total de l'état 39 C (somme des H = amortissements reportés de fin).
 import { dateRegistre } from './_lmnp_calculs.js';
 
@@ -29,10 +30,48 @@ export async function bDuRegistre(an, lire) {
   const r = await lit(`registre39c:${an - 1}`).catch(() => null);
   return r && Array.isArray(r.biens) ? Object.fromEntries(r.biens.filter((b) => b.H).map((b) => [b.nom, b.H])) : {};
 }
-/** Dates de mise en location lues dans config/lmnp.json (par nom de bien). */
+/** Dates de mise en location (par nom de bien) : début d'amortissement du tableau des dotations (config/lmnp.json ›
+ * cumulOuverture.parBien[].debutAmortissement). 07/12 (DC24) : `biens[].miseEnLocation` n'existait pour aucun bien. */
 export async function datesMiseEnLocation() {
   const { LMNP } = await import('./_config.js');
-  return Object.fromEntries((/** @type {any} */ (LMNP).biens || []).filter((b) => b.miseEnLocation).map((b) => [b.nom, b.miseEnLocation]));
+  const d = datesMiseEnLocationDe(/** @type {any} */ (LMNP).cumulOuverture, [], 0).parBien;
+  return Object.fromEntries(Object.entries(d).filter(([, v]) => v.date).map(([n, v]) => [n, /** @type {string} */ (v.date)]));
+}
+
+const ISO = /^(20\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+/**
+ * 07/12 (L5, DC24) : date de mise en location de chaque bien, avec sa source et son recoupement avec la première recette.
+ * Source : cumulOuverture.parBien[nom].debutAmortissement (tableau des dotations du cabinet, fichier et page cités dans
+ * cumulOuverture.parBien[nom].source). Date absente ou illisible = alerte bloquante (« à fournir »), jamais devinée.
+ * Recoupement : la première recette comptée de l'année `an` ne peut pas précéder la date (sinon alerte bloquante) ; si la
+ * mise en location tombe dans l'année, la date est « recoupée » par une recette, sinon « pas encore de recette ».
+ * @param {any} cfg cumulOuverture de config/lmnp.json
+ * @param {{ nom: string, lignesRecettes?: { date: string, compte?: boolean }[] }[]} biens biens de l'année (calculerChiffres)
+ * @param {number} an
+ * @returns {{ parBien: Record<string, { date: string|null, source: string|null, premiereRecette: string|null, recoupement: string }>, alertes: { bien: string, bloquant: boolean, texte: string }[] }}
+ */
+export function datesMiseEnLocationDe(cfg, biens, an) {
+  const pb = (cfg && cfg.parBien) || {};
+  const noms = [...new Set([...Object.keys(pb), ...(biens || []).map((b) => b.nom)])];
+  /** @type {Record<string, any>} */ const parBien = {}; const alertes = [];
+  for (const nom of noms) {
+    const c = pb[nom] || {}, brut = c.debutAmortissement, date = typeof brut === 'string' && ISO.test(brut) ? brut : null;
+    const src = c.source && c.source.fichier ? `${c.source.fichier}${c.source.page ? `, ${c.source.page}` : ''}` : null;
+    const b = (biens || []).find((x) => x.nom === nom);
+    const prem = b ? (b.lignesRecettes || []).filter((l) => l.compte !== false && ISO.test(String(l.date || '')) && Number(String(l.date).slice(0, 4)) === an).map((l) => l.date).sort()[0] || null : null;
+    let recoupement;
+    if (!date) {
+      recoupement = 'date à fournir';
+      if (b) alertes.push({ bien: nom, bloquant: true, texte: `${nom} : date de mise en location ${brut ? `illisible « ${brut} »` : 'absente'} (registre 39 C) : à fournir (tableau des dotations du cabinet, acte ou premier bail)` });
+    } else if (prem && prem < date) {
+      recoupement = 'écart';
+      alertes.push({ bien: nom, bloquant: true, texte: `${nom} : première recette le ${prem}, avant la date de mise en location ${date} (tableau des dotations) : date à vérifier` });
+    } else if (Number(date.slice(0, 4)) === an) recoupement = prem ? `recoupée (première recette le ${prem})` : 'pas encore de recette';
+    else if (Number(date.slice(0, 4)) > an) recoupement = 'mise en location après l\'année';
+    else recoupement = `antérieure à ${an} (tableau des dotations)`;
+    parBien[nom] = { date, source: date ? src : null, premiereRecette: prem, recoupement };
+  }
+  return { parBien, alertes };
 }
 
 // 06/12 (L6, ouverture) : cumul déduit au 31/12/2025 repris des liasses (config/lmnp.json › cumulOuverture, euros), « prec » de 2026.

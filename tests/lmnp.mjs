@@ -97,7 +97,7 @@ assert.ok(controleQuotesParts(ch, BIENS).filter((x) => !x.ok).every((x) => x.eta
 assert.equal(controleQuotesParts(ch, BIENS).filter((x) => /demi-centime exact/.test(x.nom)).length, 2);
 // 06/12 (L2, L7, L14) : liasse 2026 avec ses recoupements : plaquette 2026 et FEC 2026 « à venir », prix d'achat hors terrain à renseigner
 const li26 = liasseLMNP(ch, { immobilisations: obj(j.Immobilisations), bilan: obj(j['Bilan N-1']), verifs: { an: 2026, fecPrec: null, fecAn: null, grandLivre: null } });
-assert.deepEqual([...new Set(li26.recoupements.filter((x) => !x.ok).map((x) => x.etat))].sort(), ['a_noter', 'a_venir', 'inconnu']);
+assert.deepEqual([...new Set(li26.recoupements.filter((x) => !x.ok).map((x) => x.etat))].sort(), ['a_noter', 'a_venir', 'inconnu', 'sans_objet']); // 07/12 (DC24) : plaquette 2026 sans objet (D01)
 assert.equal(li26.points.filter((p) => /^À noter \(non bloquant\)/.test(p)).length, 5);
 assert.ok(li26.controles.some((x) => !x.ok && /prix d'achat hors terrain|composants/i.test(x.libelle)), 'composants non vérifiés = bloquant');
 assert.ok(!li26.controles.some((x) => /à venir/.test(x.libelle)), 'à venir : pas bloquant');
@@ -152,10 +152,10 @@ assert.equal(liasseLMNP(c25, { immobilisations: IM25 }).a.cases, null); // sans 
 // 2031 bis (cadres E et I) = 14 096 ; état 39 C 2025 avec 13 292 reportés : tout imputé (G = 13 292, H = 0, règle du Conseil d État)
 assert.equal(l25.d2031bis.E.quotePartNonPro, E(14096));
 // 06/12 (L2) : le même recoupement, générique et piloté par l'année (config/lmnp.json › plaquettes) : 2025 identique case par case,
-// 2026 « à venir » tant que la plaquette n'est pas reçue (jamais vert)
+// 2026 « sans objet » (D01, DC24), jamais vert
 const rp25 = recouperPlaquette(2025, l25, CONFIG_LMNP.plaquettes);
 assert.ok(rp25.length >= 17); assert.deepEqual(rp25.filter((x) => !x.ok), []);
-assert.deepEqual(recouperPlaquette(2026, l25, CONFIG_LMNP.plaquettes).map((x) => [x.etat, x.ok]), [['a_venir', false]]);
+assert.deepEqual(recouperPlaquette(2026, l25, CONFIG_LMNP.plaquettes).map((x) => [x.etat, x.ok]), [['sans_objet', false]]); // 07/12 (DC24) : plus de plaquette du cabinet dès 2026 (D01), relecture de l'expert (D07)
 assert.equal(l25.d2031bis.I.autresLocationsMeublees.benefice, E(14096));
 assert.deepEqual([l25b.e39.total.B, l25b.e39.total.C, l25b.e39.total.G, l25b.e39.total.H], [13292, 0, 13292, 0].map(E));
 // Lignes de la liasse : impôts → 244, intérêts → 294, assurance emprunteur (catégorie Prêt) → 242

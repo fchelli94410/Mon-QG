@@ -176,9 +176,9 @@
         "Chelsy"
       ],
       "obligation": "das2",
-      "applicabilite": "sans objet",
+      "applicabilite": "à confirmer",
       "condition": "plus de 2 400 € versés en 2026 à un même bénéficiaire",
-      "raison": "honoraires Fideliance 2026 estimés à 1 645 € hors TVA, 1 974 € TVA comprise (config/chelsy.json › estimation2026) : sous 2 400 € ; à revoir si les factures 2026 dépassent ce seuil",
+      "raison": "07/12 (DC24) : une estimation ne donne jamais « sans objet » ; honoraires Fideliance 2026 estimés à 1 645 € hors TVA, 1 974 € TVA comprise (config/chelsy.json › estimation2026), sous 2 400 € ; recalculé sur le FEC 2026 de Chelsy (compte 6226 par fournisseur, api/_agenda_societes.js)",
       "confirmee": false,
       "source": "CGI art. 240 ; bofip.impots.gouv.fr BOI-BIC-DECLA-30-70-20-20250212 § 140",
       "fait": null
@@ -248,9 +248,9 @@
         "FCI"
       ],
       "obligation": "acompteCFE",
-      "applicabilite": "sans objet",
+      "applicabilite": "à confirmer",
       "condition": "CFE de l’année précédente ≥ 3 000 €",
-      "raison": "CFE de FCI : 1 252 € avec la formation en 2025 (liasse), 1 134 € estimés en 2026 : sous 3 000 €",
+      "raison": "07/12 (DC24) : une estimation ne donne jamais « sans objet » ; CFE de FCI : 1 252 € avec la formation en 2025 (liasse), 1 134 € estimés en 2026, sous 3 000 € ; recalculé sur l'avis de CFE 2026 (case « Avis de CFE » de FCI, config/gestion.json)",
       "confirmee": false,
       "source": "CGI art. 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae (acompte au 15/06 si la CFE N-1 ≥ 3 000 €)",
       "fait": null

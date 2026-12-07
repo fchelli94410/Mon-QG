@@ -104,10 +104,16 @@ export function controlesSeuils(x) {
 const ACTIVITE = /salaire|g[ée]rant|traitements et salaires|\bbic\b|\bbnc\b|\bba\b|b[ée]n[ée]fices? (industriels|non commerciaux|agricoles)/i;
 const PAS_ACTIVITE = /meubl|lmnp|\blmp\b|non[- ]pro|\b5n[ay]\b/i; // 2e relecture : BIC non professionnels, 5NA/5NY, meublé exclus
 const CASES_ACTIVITE = ['1AJ', '1BJ', '1GB', '1HB', '5KC', '5KO', '5KP', '5HQ', '5QC', '5HC', '5HO']; // cases BIC/BNC/BA à confirmer sur la notice
+// 07/12 (L13, DC24) : revenus de gérant de FCI CALCULÉS, jamais saisis s'ils peuvent l'être : comptes 644 (rémunération) et 646
+// (cotisations personnelles du gérant) du FEC FCI de l'année (perso.fecFCI = { comptes } de parseFEC, posé par chiffresLMNP) ;
+// les lignes « gérant » saisies sont alors ignorées (même revenu), les autres revenus d'activité viennent de perso.revenus.
 export function autresRevenusActivite(perso) {
   if (!perso) return null;
   const nombre = (v) => v !== '' && v != null && Number.isFinite(Number(v));
-  const lignes = (perso.revenus || []).filter((l) => ACTIVITE.test(l.libelle || '') && !PAS_ACTIVITE.test(l.libelle || '') && nombre(l.montant) && Number(l.montant) >= 0);
+  const fec = perso.fecFCI && perso.fecFCI.comptes ? perso.fecFCI.comptes : null;
+  const gerant = fec ? Object.entries(fec).filter(([n]) => n.startsWith('644') || n.startsWith('646')).reduce((s, [, c]) => s + (c.debit - c.credit), 0) : null;
+  const lignes = (perso.revenus || []).filter((l) => ACTIVITE.test(l.libelle || '') && !PAS_ACTIVITE.test(l.libelle || '') && nombre(l.montant) && Number(l.montant) >= 0 && !(gerant != null && /g[ée]rant/i.test(l.libelle || '')));
+  if (gerant != null) return gerant + lignes.reduce((s, l) => s + Math.round(Number(l.montant) * 100), 0);
   if (lignes.length) return lignes.reduce((s, l) => s + Math.round(Number(l.montant) * 100), 0);
   const c = (perso.cases2042 && perso.cases2042.cases) || {};
   const k = CASES_ACTIVITE.filter((x) => nombre(c[x]));
