@@ -75,6 +75,7 @@ Franck le 07/12/2026 (« Validé ») ; spécifications fonctionnelles `SPECIFICA
 | G58 | 07/12/2026 | Jour de Mon QG = jour de Paris ; robots décalés pour couvrir le matin en Thaïlande (tri `5 0-18/3`, recherche `7 0-21/3`) ; heure dictée = heure de l'appareil, convertie pour Outlook (choix A+) | le choix B (jour de l'appareil) touchait environ 100 lignes dans 34 fichiers pour un gain la nuit seulement | B | spec technique § 3, signée le 07/12 |
 | G59 | 07/12/2026 | Suppressions accordées en plus de P3 (vers « Éléments supprimés ») : copie en double d'un mail archivé, dossier de mails vide, rendez-vous posé par Mon QG quand Franck touche « Annuler » ; toute autre suppression refusée par un test | liste fermée demandée par la relecture | — | spec technique § 10, signée le 07/12 |
 | G60 | 07/12/2026 | Demande de changement DC01 : aucune donnée de l'utilisateur dans le code de l'organisation (IND1, IND2) ; test de détection au lot 1a avant tout code | skill `fabrication-appli` mis à jour par Franck le 07/12 | — | demande de Franck ; validée par Franck le 07/12 (« Validé ») |
+| G61 | 07/12/2026 | DC02 : la lecture des coûts réels Google et Supabase (SEC3) est reportée avant la mise en ligne du lot 1a ; on passe à l'étape 5 | Franck ne peut pas se connecter aux pages de facturation | — | Franck, 07/12 (« on passe à l'étape 5 ») |
 
 ## 2. Questions tranchées par Claude (analyse ou technique)
 

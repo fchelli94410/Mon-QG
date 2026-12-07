@@ -241,7 +241,7 @@ Colonnes : N° · Exigence · Prio · Source · Critère d'acceptation · Donné
 |---|---|---|---|---|---|---|---|---|
 | SEC1 | Mon QG ne supprime et ne paie rien ; le seul envoi possible est le bouton « Envoyer » appuyé par Franck (`_direct.js:217`, retiré avec RET2) ; les autres mails sont des brouillons Outlook | M | Cad. § 2 | envoi seulement sur appui de Franck | — | `tests/interdits.test.js:25-34` | fait | 0 |
 | SEC2 | Aucun mot de passe écrit ni montré dans le dépôt ni à l'écran ; jamais Gmail ni Google Drive | M | Cad. § 2 | 0 secret trouvé par un test de recherche | — | à écrire (étape 5) | partiel | 0,25 |
-| SEC3 | Coûts : gratuit d'abord ; tout outil payant présenté à Franck, qui tranche ; facture Google (Gemini) et formule Supabase lues à l'étape 4, avant tout code, sur les pages ouvertes par Franck | M | G56 | 0 € de plus sans accord écrit de Franck ; coûts réels notés | D7 | revue à l'étape 4 | à faire | 0,25 |
+| SEC3 | Coûts : gratuit d'abord ; tout outil payant présenté à Franck, qui tranche ; facture Google (Gemini) et formule Supabase lues sur les pages ouvertes par Franck avant la mise en ligne du lot 1a (reporté de l'étape 4 par DC02) | M | G56, DC02 | 0 € de plus sans accord écrit de Franck ; coûts réels notés | D7 | revue avant la mise en ligne du lot 1a | à faire | 0,25 |
 
 ### 4.14 Pas maintenant (W)
 
@@ -299,3 +299,4 @@ dans `docs/archives/`, en tête « remplacé par `CAHIER-DES-CHARGES-AGENDA.md` 
 | N° | Date | Faille vue | Changement | Exigences créées | État |
 |---|---|---|---|---|---|
 | DC01 | 07/12/2026 | Le skill `fabrication-appli` (mis à jour le 07/12) exige « aucune donnée de l'utilisateur dans le code » ; un premier relevé (casse respectée, lignes `//` sautées) trouve 209 lignes dans les fichiers de l'organisation (prénom de Franck dans les consignes, lieux, fournisseurs, années) | famille IND ; test de détection écrit au lot 1a avant tout code ; corrections par famille aux lots 1a et 1b ; réglages dans `config/organisation.json` | IND1, IND2 | demandée par Franck le 07/12 ; **validée par Franck le 07/12/2026** (« Validé ») |
+| DC02 | 07/12/2026 | Franck ne peut pas se connecter aux pages de facturation Google et Supabase à l'étape 4 | lecture des coûts réels (SEC3) reportée avant la mise en ligne du lot 1a ; d'ici là, aucun outil payant n'est ajouté | SEC3 modifiée | décidée par Franck le 07/12/2026 (« on passe à l'étape 5 ») |
