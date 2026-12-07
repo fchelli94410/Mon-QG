@@ -16,7 +16,6 @@ import { GESTION as CONFIG_GESTION, PERSO, IDS_SOCIETES, PRENOM, RE_SOI } from '
 import { appliquerFiches, fichesPour, messageFiches } from './_pieces.js'; // 05/12 (COL2) : papiers des sociétés et du perso lus par leur contenu
 import { classerParRegle, regleDepuisDecision } from './_boite_arrivee.js'; import { rangementsParFiche } from './_boite_classement.js'; import { retirerDoublons } from './_doublons.js'; // 06/12 (COL19) // 05/12 (COL4) : réponse retenue par fournisseur
 import { cases, docDeLAnnee, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs, periodeDuDocument, anneesDemandees } from './_lmnp.js';
-
 const G = 'https://graph.microsoft.com/v1.0';
 // 04/12 : sociétés, groupes, dossiers OneDrive et documents attendus (FCI, Chelsy Invest, perso, sociétés en contrôle) :
 // config/gestion.json (décision de Franck : n'importe quelles sociétés et quels chiffres, sans toucher au code). Format : docs/CONFIGURATION.md.

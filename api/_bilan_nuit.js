@@ -85,9 +85,9 @@ export function feux({ arrivee, vieuxManques = 0, compteur = null, demandes = []
 // ---------- Robot (op garde, quoi=bilan-nuit) ----------
 /**
  * Lit l'état, juge la nuit, écrit `nuit:<date>` et `compteur-nuits`. Dépendances injectables (tests).
- * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, robotsEnPanne?: () => Promise<any[]>, echeancesDuJour?: () => Promise<any[]>, archivesImpots?: () => Promise<{ nom: string, dossier: string }[]>, alertesAgenda?: () => Promise<{ quoi: string, bloquante: boolean }[]>, boites?: () => Promise<{ decl: string, message: string, bloquant: boolean }[]>, sourcesControle?: (o: { an: number }) => Promise<any>, controle?: (o: any) => Promise<any>, delaiArchivesMs?: number, delaiControleMs?: number, maintenant?: number }} [o]
+ * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, robotsEnPanne?: () => Promise<any[]>, echeancesDuJour?: () => Promise<any[]>, archivesImpots?: () => Promise<{ nom: string, dossier: string }[]>, alertesAgenda?: () => Promise<{ quoi: string, bloquante: boolean }[]>, boites?: () => Promise<{ decl: string, message: string, bloquant: boolean }[]>, sourcesControle?: (o: { an: number }) => Promise<any>, controle?: (o: any) => Promise<any>, delaiArchivesMs?: number, delaiControleMs?: number, notifier?: () => Promise<any>, maintenant?: number }} [o]
  */
-export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, archivesImpots, alertesAgenda, boites, sourcesControle, controle, delaiArchivesMs = 20000, delaiControleMs, maintenant = Date.now() } = {}) {
+export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, archivesImpots, alertesAgenda, boites, sourcesControle, controle, delaiArchivesMs = 20000, delaiControleMs, notifier, maintenant = Date.now() } = {}) {
   const s = await import('./_souvenirs.js');
   const lit = lire || s.etatLire, ecrit = ecrire || s.etatEcrire;
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(maintenant));
@@ -132,7 +132,9 @@ export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, 
   const compteur = compteurSuivant(ancien, nuit, date);
   await ecrit(`nuit:${date}`, { ...nuit, quand: new Date(maintenant).toISOString() });
   await ecrit('compteur-nuits', compteur);
-  return { ok: true, date, ...nuit, compteur: { n: compteur.n, derniere: compteur.derniere, derniereCause: compteur.derniereCause } };
+  // point 34 (V4, 07/12) : le résumé du jour part en notification (sans contenu) sur le téléphone ; un échec ne casse pas le bilan
+  const notification = await (notifier || (async () => (await import('./_push.js')).notifierTelephones()))().catch((e) => ({ ok: false, erreurs: [String(e.message).slice(0, 120)] }));
+  return { ok: true, date, ...nuit, compteur: { n: compteur.n, derniere: compteur.derniere, derniereCause: compteur.derniereCause }, notification };
 }
 
 // P9 (06/12) : déclaration et avis introuvables dans OneDrive après leur date normale (mineure). OneDrive n'est appelé que si une
