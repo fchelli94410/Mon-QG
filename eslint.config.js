@@ -2,7 +2,7 @@
 // (variable inconnue, clé en double, code jamais atteint…), pas de règles de style : lancé par `npm test`.
 import globals from 'globals';
 export default [
-  { ignores: ['node_modules/**', 'public/vendor/**', '**/*.min.js'] },
+  { ignores: ['node_modules/**', 'public/vendor/**', '**/*.min.js', '.claude/**'] },
   {
     files: ['**/*.js', '**/*.mjs', '**/*.cjs'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.node, ...globals.browser, ...globals.serviceworker } },
