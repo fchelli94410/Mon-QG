@@ -1,5 +1,10 @@
 # Mon QG : règles pour Claude
 
+## Avant de dire « je ne peux pas » (rappel de Franck du 07/12/2026)
+- Avant de dire « je ne peux pas » ou « impossible » : relire le cahier des charges (docs/CAHIER-DES-CHARGES-COMPTA.md) et docs/DECISIONS.md.
+- Connexion aux comptes de Franck (Airbnb, Booking, opérateurs, assureurs…) = le robot de son PC (SEC4, DC20, pc/factures.mjs, pc/sites-factures.json) : son propre Chrome, mots de passe du coffre de Windows, Franck ne fait que les codes SMS, la double authentification et les captchas. Interdits inchangés : impots.gouv, FranceConnect, connexion par Google, Apple, Facebook ou Microsoft, paiement, virement. Banques : lecture seule, avec la validation de Franck.
+- Claude dans le cloud ne se connecte pas lui-même : il fait passer la demande par le robot du PC, jamais « je ne peux pas ».
+
 ## Mise en ligne (décision de Franck du 04/12/2026)
 - Vercel gratuit : 100 mises en ligne par jour au plus, sinon tout est bloqué 24 h.
 - Pendant le travail : commits et envois seulement sur la branche `claude/...` (elle ne se construit pas, voir vercel.json).
