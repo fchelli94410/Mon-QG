@@ -569,7 +569,7 @@ export async function traiterSites(req, res, d) {
       // site « à faire par Franck » (accesRobot) et rien vu : son statut vient de la séance de Franck ; rien n'est écrit,
       // l'état actuel est gardé (jamais vert à cause de ce silence : aucune date de vérification posée)
       const vu = corps.vu && typeof corps.vu === 'object' ? corps.vu : {}, cible = liste.find((x) => x.id === corps.id);
-      if (cible && !String(vu.identifiant ?? '').trim() && !String(vu.mode ?? '').trim() && accesRobot(cible).acces === 'franck') return send(res, 200, { ok: true, garde: true });
+      if (cible && !String(vu.identifiant ?? '').trim() && !String(vu.mode ?? '').trim() && !['robot', 'validation'].includes(accesRobot(cible).acces)) return send(res, 200, { ok: true, garde: true });
     }
     if (req.method !== 'POST') {
       const q = new URL(req.url, 'http://x').searchParams, vue = q.get('vue') || 'tableau';
