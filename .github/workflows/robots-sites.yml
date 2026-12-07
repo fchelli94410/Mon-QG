@@ -1,9 +1,11 @@
 # Robots des sites LMNP (Orange, RED by SFR, Cleerz, Airbnb, Abritel, ETC Gestion, AXA) : documents rangés dans OneDrive via Mon QG.
-# Le 8 de chaque mois, ou à la demande. Un site sans accès enregistré dans l'appli LMNP est sauté.
+# COL13 : chaque jour, mais seulement les robots dont une case a sa date de passage aujourd'hui (agenda de collecte,
+# robots/agenda-du-jour.mjs ; Cleerz du 8 au 10, passage mensuel du 8 pour Airbnb, Abritel, ETC ; rattrapage 2 jours ;
+# agenda en panne : repli sur le 8 du mois et tâche « alerte » en échec) ; ou à la demande (tous, ou un seul site). Un site sans accès enregistré dans l'appli LMNP est sauté.
 name: Robots des sites LMNP
 on:
   schedule:
-    - cron: '41 6 8 * *'
+    - cron: '41 6 * * *'
   workflow_dispatch:
     inputs:
       site:
@@ -14,7 +16,36 @@ permissions:
   contents: read
   id-token: write
 jobs:
+  agenda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      sites: ${{ steps.a.outputs.sites }}
+      panne: ${{ steps.a.outputs.panne }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: a
+        run: node robots/agenda-du-jour.mjs
+  # Agenda en panne (ou tâche « agenda » tombée) : les robots ont tourné en repli (le 8, comme avant) ; cette tâche échoue
+  # pour que le passage soit « En panne » sur l'écran Collecte et que GitHub prévienne (relecture du 06/12).
+  alerte:
+    needs: agenda
+    if: always() && github.event_name == 'schedule' && (needs.agenda.result != 'success' || needs.agenda.outputs.panne != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          PANNE: ${{ needs.agenda.outputs.panne }}
+        run: |
+          echo "::error::Agenda de collecte : ${PANNE:-tâche agenda en échec}"
+          exit 1
   sites:
+    needs: agenda
+    # always() : un lancement à la main passe toujours, même si la tâche « agenda » a échoué (relecture du 06/12)
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.agenda.outputs.sites != '' || (github.event_name == 'schedule' && needs.agenda.result != 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
@@ -22,11 +53,20 @@ jobs:
         working-directory: robots
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # Tâche « agenda » tombée (pas seulement l'agenda en panne, déjà repris par robots/agenda-du-jour.mjs) : le 8 du mois (heure de
+      # Paris), tous les robots tournent quand même, comme avant ; les autres jours, rien (la tâche « alerte » prévient).
+      - id: repli
+        if: github.event_name == 'schedule' && needs.agenda.result != 'success'
+        run: if [ "$(TZ=Europe/Paris date +%d)" = "08" ]; then echo "go=oui" >> "$GITHUB_OUTPUT"; else echo "go=non" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.repli.outputs.go != 'non'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - if: steps.repli.outputs.go != 'non'
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
       - name: Récupérer les documents
+        if: steps.repli.outputs.go != 'non'
         env:
           SITE: ${{ inputs.site }}
+          SITES: ${{ github.event_name == 'schedule' && needs.agenda.outputs.sites || '' }}
         run: node sites.mjs

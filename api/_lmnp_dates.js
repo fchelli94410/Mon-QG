@@ -177,6 +177,8 @@ function lireTrimestres(s) {
   return r + s.slice(i);
 }
 // Nom sans la date du début ni les montants, périodes normalisées : ce que lisent tous les lecteurs de période
+// Mots propres d'un papier annuel pris l'année suivante (limiteAnSuivant, COL13)
+export const ANNUEL_PROPRE = /\bexports?\b|historique des transactions|r[ée]gularisation|d[ée]compte annuel/i;
 const resteDuNom = (nom) => normaliserPeriodes(sansMontants(lu(nom).replace(PREFIXE_DATE, '')));
 // 05/12 (audit 11, G1) : toutes les dates complètes (propres ou d'une autre chose) sont retirées AVANT de chercher des années :
 // « Bilan LMNP 15.04.2026 » ne cite pas l'année 2026, « Plaquette envoyée le 02 05 2026 » non plus (une plage garde son année)
@@ -366,6 +368,11 @@ function periodeLue(nom, d, doc, source) {
   if (rv && (Y === null || Y === +rv[1])) return { annee: +rv[1] + 1 };
   if (Y !== null) return { annee: Y };
   if (!d) return null;
+  // COL13 (06/12) : relevé annuel dû l'année suivante (limiteAnSuivant, ex. export Airbnb de l'année N pris en janvier N + 1) :
+  // daté au plus tard le mois de sa limite en N + 1, sans année citée → année N. 3e relecture : seulement un papier ANNUEL par ses
+  // propres mots (export, historique des transactions, régularisation, décompte annuel) ; un versement, une facture ou un
+  // échéancier de janvier N + 1 reste en N + 1 (sinon la case N passait au vert sur un papier de N + 1)
+  if (s === 'an' && doc.limiteAnSuivant && d.mois && source !== 'cite' && d.mois <= (Number(doc.limite) || 1) && ANNUEL_PROPRE.test(resteDuNom(nom))) return { annee: d.an - 1 };
   if (s === 'revenus') {
     const avant = cites.filter((a) => a <= d.an);
     if (avant.length) return { annee: Math.max(...avant) };

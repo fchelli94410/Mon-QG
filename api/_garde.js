@@ -206,7 +206,7 @@ export function texteATrancher(liste, quand, an = '') {
     source_id: `trancher:${an ? an + ':' : ''}${String(quand || '').slice(0, 10)}`
   };
 }
-async function tacheGarde(t, quand) {
+export async function tacheGarde(t, quand) {
   const { coeurActif } = await import('./_coeur/robots.js');
   if (!coeurActif()) return;
   try {
