@@ -194,7 +194,7 @@ export async function calculerMoyens({ at, an, lirePointage, lirePaypal, aujourd
   const lpp = /** @type {(a: number, p: any) => Promise<any>} */ (lirePaypal || (async (a, p) => {
     const [G, L, bp] = await Promise.all([import('./_gestion.js'), import('./_lmnp.js'), import('./_banque_perso.js')]);
     const etat = () => bp.etatPaypal(a, { ...bp.paypalOneDrive(at, a), aujourdhui: auj });
-    return G.paypalJugees(at, a, /** @type {any} */ (async () => p), { paypal: () => bp.paypalPartage(a, etat), decisionsLmnp: () => L.contenuJson(at, L.decisionsChemin(a)), aujourdhui: auj });
+    return G.paypalJugees(at, a, /** @type {any} */ (async () => p), { paypal: () => bp.paypalPartage(a, etat), decisionsLmnp: () => L.contenuJson(at, L.decisionsChemin(a)), recusDons: () => bp.recusDonsOneDrive(at, a), aujourdhui: auj }); // relecture 06/12 : reçus des dons lus ici aussi
   }));
   const erreurs = [], manques = [], ans = [an - 1, an];
   const pointages = await Promise.all(ans.map((a) => Promise.resolve().then(() => lp(a)).catch((e) => { if (e.reconnect) throw e; erreurs.push(`pointage ${a} non lu (${e.message})`); return undefined; })));

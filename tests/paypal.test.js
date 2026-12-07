@@ -74,7 +74,8 @@ test('sans papier ni décision : « à justifier », bloquant après 45 jours ; 
   assert.deepEqual(j.enRetard.map((x) => x.date), ['2026-01-15', '2026-07-27', '2026-09-15', '2026-09-17'], 'OVH du 01/12 : moins de 45 jours');
   assert.equal(j.bloquant, true);
   assert.equal(j.dons.length, 1);
-  assert.match(j.dons[0].texte, /GUSTAVE ROUSSY 25,00 € le 04\/06\/2026 : reçu fiscal à garder/);
+  assert.match(j.dons[0].texte, /GUSTAVE ROUSSY 25,00 € le 04\/06\/2026 : reçu fiscal non vérifié/);
+  assert.equal(j.caseDons.centimes, 0, 'dossier des reçus non lu : rien compté en 7UF');
   assert.equal(j.lignes.find((x) => x.don).statut, 'décidé', 'le don garde son statut (débit perso décidé)');
 });
 
@@ -105,5 +106,5 @@ test('feuille perso : la ligne banque intègre les dépenses PayPal jugées', as
   assert.equal(l.bloquant, true);
   assert.match(l.texte, /relevé partiel, mois manquants : janvier, décembre/);
   assert.match(l.texte, /10 dépenses PayPal jugées \(5 rattachées à une décision ou au débit de la banque, 0 sans facture, 5 à justifier dont 5 de plus de 45 jours\)/);
-  assert.match(l.texte, /1 don à vérifier : don GUSTAVE ROUSSY/);
+  assert.match(l.texte, /1 don : 0,00 € en case 7UF \(0 reçu fiscal trouvé\) : don GUSTAVE ROUSSY 25,00 € le 04\/06\/2026 : reçu fiscal non vérifié \(dossier des reçus non lu\)/);
 });

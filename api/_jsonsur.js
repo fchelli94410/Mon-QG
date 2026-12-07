@@ -14,6 +14,18 @@ export async function g(at, url) {
   }
   throw new Error('OneDrive ne répond pas');
 }
+// 06/12 (relecture lenteur de nuit) : fetch avec 3 essais sur 429 et 5xx, attente qui grandit (comme g) ; renvoie la dernière
+// réponse (l'appelant garde sa façon de dire l'erreur) ; 401/403/404 et autres rendus tout de suite
+/** @param {string} url @param {RequestInit} [init] @param {{ essais?: number, attente?: number }} [o] @returns {Promise<Response>} */
+export async function fetchEssais(url, init, { essais = 3, attente = 600 } = {}) {
+  let r;
+  for (let essai = 0; essai < essais; essai++) {
+    if (essai) await new Promise((ok) => setTimeout(ok, attente * essai));
+    r = await fetch(url, init);
+    if (!(r.status === 429 || r.status >= 500)) return r;
+  }
+  return /** @type {Response} */ (r);
+}
 export const cheminApi = (p) => '/me/drive/root:/' + p.split('/').map(encodeURIComponent).join('/');
 
 // 20/11 (audit) : lecture avant réécriture d'un fichier JSON. Seul un fichier absent (404) permet de partir de zéro ;

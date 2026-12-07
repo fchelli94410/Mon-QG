@@ -214,3 +214,53 @@ test('COL20 : regroupement des marchands seulement quand un nom est le début de
   assert.ok(!noms.some((n) => /google/.test(n)), noms.join(','));
   assert.equal(noms.filter((n) => /mondiale/.test(n)).length, 1, noms.join(','));
 });
+
+test('COL20 : récurrence décembre → janvier (relevé de décembre de l’année d’avant lu, un seul PDF du compte principal)', async () => {
+  const txt = (jm, an, ancien, fin, lib) => `Ancien solde créditeur au ${ancien} 100,00\n02.${jm} 02.${jm} ${lib} 20,00 ¨\nTotal des opérations 20,00\nNouveau solde créditeur au ${fin}.${an} 80,00`;
+  const appels = [];
+  const lire = (dec) => async (_at, _r, an, o = {}) => {
+    appels.push([an, o]);
+    if (an === 2025) return dec;
+    return { 512001: [{ nom: '2026-01 cc.pdf', texte: txt('01', 2026, '31.12.2025', '31.01', 'Carte X1234 02/01 Vercel') }] };
+  };
+  const decembre = { 512001: [{ nom: '2025-12 cc.pdf', texte: txt('12', 2025, '30.11.2025', '31.12', 'Carte X1234 02/12 Vercel') }] };
+  const { juge } = await debitsSociete('t', fci, 2026, new Map(), {}, lire(decembre), { aujourdhui: AUJ });
+  assert.deepEqual(appels[1], [2025, { dernier: true, seulPrincipal: true }], 'année d’avant : dernier relevé du compte principal seul');
+  assert.deepEqual(juge.generique.recurrents.map((r) => [r.cle, r.mois]), [['veille:banque:vercel', ['2025-12', '2026-01']]]);
+  assert.match(juge.generique.recurrents[0].texte, /12\/2025 et 01\/2026/);
+  assert.deepEqual(juge.generique.decembre, { lu: true, debits: 1 });
+  assert.equal(juge.generique.mois['2025-12'], undefined, 'décembre d’avant jamais jugé dans les cases de l’année');
+  // relevé de décembre absent : pas de question, mais dit (jamais faux vert silencieux)
+  const sans = (await debitsSociete('t', fci, 2026, new Map(), {}, lire({ 512001: [] }), { aujourdhui: AUJ })).juge.generique;
+  assert.deepEqual(sans.recurrents, []);
+  assert.match(sans.decembre.erreur, /décembre 2025 absent/);
+  // lecture en erreur : non bloquant, erreur gardée
+  const err = (await debitsSociete('t', fci, 2026, new Map(), {}, lire({ 512001: { nonLu: true, erreur: 'OneDrive a répondu 503' } }), { aujourdhui: AUJ })).juge.generique;
+  assert.match(err.decembre.erreur, /503/);
+  // revue : scan illisible (aucun relevé vraiment lu) = dit, jamais « lu »
+  const scan = (await debitsSociete('t', fci, 2026, new Map(), {}, lire({ 512001: [{ nom: '2025-12 cc.pdf', texte: 'image scannée sans texte' }] }), { aujourdhui: AUJ })).juge.generique;
+  assert.equal(scan.decembre.lu, false);
+  assert.match(scan.decembre.erreur, /décembre 2025 illisible \(2025-12 cc\.pdf\)/);
+  // revue : décembre pas encore rangé, le dernier relevé est celui de novembre = dit « absent », jamais « lu, 0 débit »
+  const nov = (await debitsSociete('t', fci, 2026, new Map(), {}, lire({ 512001: [{ nom: '2025-11 cc.pdf', texte: txt('11', 2025, '31.10.2025', '30.11', 'Carte X1234 02/11 Vercel') }] }), { aujourdhui: AUJ })).juge.generique;
+  assert.equal(nov.decembre.lu, false);
+  assert.match(nov.decembre.erreur, /décembre 2025 absent \(dernier relevé rangé : 2025-11 cc\.pdf, jusqu'au 2025-11-30\)/);
+  assert.deepEqual(nov.recurrents, []);
+  // pas de débit en janvier : l’année d’avant n’est pas lue
+  appels.length = 0;
+  const lireNov = async (_a, _r, an) => { appels.push(an); return { 512001: [{ nom: '2026-11 cc.pdf', texte: txt('11', 2026, '31.10.2026', '30.11', 'Carte Vercel') }] }; };
+  const g = (await debitsSociete('t', fci, 2026, new Map(), {}, lireNov, { aujourdhui: AUJ })).juge.generique;
+  assert.deepEqual(appels, [2026]);
+  assert.equal(g.decembre, undefined);
+  // règle sans facture en décembre (prêt) : pas de paire
+  const pret = { 512001: [{ nom: '2025-12 cc.pdf', texte: txt('12', 2025, '30.11.2025', '31.12', 'Ech Pret 1 Capital') }] };
+  const lirePret = async (_a, _r, an) => (an === 2025 ? pret : { 512001: [{ nom: '2026-01 cc.pdf', texte: txt('01', 2026, '31.12.2025', '31.01', 'Ech Pret 1 Capital') }] });
+  assert.deepEqual((await debitsSociete('t', fci, 2026, new Map(), {}, lirePret, { aujourdhui: AUJ })).juge.generique.recurrents, []);
+});
+
+test('COL20 (revue) : dernier relevé de l’année = tri naturel des noms', async () => {
+  const { dernierNom } = await import('../api/_releves.js');
+  assert.deepEqual(dernierNom(['2025-10 cc.pdf', '2025-9 cc.pdf', '2025-12 cc.pdf', '2025-11 cc.pdf']), ['2025-12 cc.pdf']);
+  assert.deepEqual(dernierNom(['2025-9 cc.pdf', '2025-11 cc.pdf']), ['2025-11 cc.pdf']);
+  assert.deepEqual(dernierNom([]), []);
+});

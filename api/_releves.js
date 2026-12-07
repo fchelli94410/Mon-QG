@@ -120,6 +120,9 @@ export function enchainer(lus, { soldeDepart } = {}) {
   return { releves: tri, erreurs, jusquau: tri.length ? tri[tri.length - 1].au : null, solde: tri.length ? tri[tri.length - 1].nouveau : soldeDepart };
 }
 
+/** Nom du relevé le plus récent (tri naturel : « 2025-9 » avant « 2025-12 ») : [] ou [nom]. @param {string[]} noms */
+export function dernierNom(noms) { return [...noms].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })).slice(-1); }
+
 /**
  * Relevés du compte courant d'une année, lus dans OneDrive (dossier et motif du nom dans la configuration « releves »).
  * Renvoie [{ nom, texte }] dans l'ordre des noms, ou { nonLu, erreur } si OneDrive ne répond pas (jamais « aucun relevé » sur une panne).
@@ -127,23 +130,48 @@ export function enchainer(lus, { soldeDepart } = {}) {
  * @param {{ dossier: string, motif: string }} cfg
  * @param {number} an
  */
-export async function relevesAnnee(at, cfg, an) {
+/** 06/12 : fn sur chaque élément, n à la fois au plus ; résultats « settled » dans l'ordre (l'appelant choisit quelle erreur dire)
+ * @template T, R @param {T[]} l @param {number} n @param {(x: T) => Promise<R>} fn @returns {Promise<PromiseSettledResult<R>[]>} */
+export async function lireParLots(l, n, fn) {
+  const out = /** @type {PromiseSettledResult<R>[]} */ (new Array(l.length));
+  let k = 0;
+  const ouvrier = async () => { while (k < l.length) { const i = k++; try { out[i] = { status: 'fulfilled', value: await fn(l[i]) }; } catch (e) { out[i] = { status: 'rejected', reason: e }; } } };
+  await Promise.all(Array.from({ length: Math.min(n, l.length) }, ouvrier));
+  return out;
+}
+// 06/12 (relecture) : file commune des téléchargements de relevés, 4 à la fois au plus dans ce serveur
+let relevesEnCours = 0;
+const relevesAttente = /** @type {(() => void)[]} */ ([]);
+/** @template R @param {() => Promise<R>} fn @returns {Promise<R>} */
+export async function limiteReleves(fn) {
+  if (relevesEnCours >= 4) await new Promise((ok) => relevesAttente.push(/** @type {() => void} */ (ok)));
+  else relevesEnCours++;
+  try { return await fn(); } finally { const suivant = relevesAttente.shift(); if (suivant) suivant(); else relevesEnCours--; }
+}
+export async function relevesAnnee(at, cfg, an, { dernier = false } = {}) {
   const G = 'https://graph.microsoft.com/v1.0';
   // le chargeur de configuration change un texte à « {an} » en fonction de l'année (api/_config.js)
   const d = /** @type {any} */ (cfg.dossier);
   const dossier = typeof d === 'function' ? d(Number(an)) : String(d).replace('{an}', String(an));
   try {
-    const r = await fetch(G + '/me/drive/root:/' + dossier.split('/').map(encodeURIComponent).join('/') + ':/children?$select=name,lastModifiedDateTime&$top=999', { headers: { Authorization: 'Bearer ' + at } });
+    const { fetchEssais } = await import('./_jsonsur.js');
+    const r = await fetchEssais(G + '/me/drive/root:/' + dossier.split('/').map(encodeURIComponent).join('/') + ':/children?$select=name,lastModifiedDateTime&$top=999', { headers: { Authorization: 'Bearer ' + at } });
     if (r.status === 404) return [];
     if (!r.ok) return { nonLu: true, erreur: `dossier ${dossier} : OneDrive a répondu ${r.status}` };
     // sans accents ni majuscules : « excédent » s'écrit de deux façons en Unicode selon l'outil qui a nommé le fichier
     const plat = (/** @type {string} */ x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const motif = plat(cfg.motif);
-    const noms = ((await r.json()).value || []).map((/** @type {any} */ x) => x.name).filter((/** @type {string} */ n) => plat(n).includes(motif) && n.startsWith(String(an)) && /\.pdf$/i.test(n)).sort();
+    // 06/12 (relecture) : date de modification gardée : un relevé redéposé sous le même nom est relu (cache des textes)
+    let items = ((await r.json()).value || []).filter((/** @type {any} */ x) => plat(String(x.name)).includes(motif) && String(x.name).startsWith(String(an)) && /\.pdf$/i.test(x.name)).sort((/** @type {any} */ a, /** @type {any} */ b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    // revue COL20 : tri naturel (« 2025-9 » avant « 2025-12 ») ; le mois du relevé pris est revérifié par l'appelant
+    if (dernier) { const garde = new Set(dernierNom(items.map((/** @type {any} */ x) => String(x.name)))); items = items.filter((/** @type {any} */ x) => garde.has(String(x.name))); } // 06/12 (COL20) : relevé le plus récent seul (décembre de l'année d'avant)
+    const noms = items.map((/** @type {any} */ x) => String(x.name));
     const { texteDe } = await import('./_compta.js');
-    const lus = [];
-    for (const nom of noms) lus.push({ nom, texte: await texteDe(at, { nom, dossier }) });
-    return lus;
+    // 06/12 (lenteur de nuit) : 4 relevés lus à la fois (avant : un par un, 12 PDF = 5 à 8 s) ; même ordre, et la 1re erreur
+    // dans l'ordre des noms est celle qui remonte (comme avant)
+    // 06/12 (relecture) : 4 téléchargements de relevés AU TOTAL (tous comptes et sociétés : limiteReleves), plus 4 par compte
+    const res = await Promise.allSettled(items.map((/** @type {any} */ x) => limiteReleves(() => texteDe(at, { nom: x.name, dossier, modifie: x.lastModifiedDateTime }))));
+    return res.map((r, i) => { if (r.status === 'rejected') throw r.reason; return { nom: noms[i], texte: r.value }; });
   } catch (e) {
     if (e && /** @type {any} */ (e).reconnect) throw e;
     return { nonLu: true, erreur: `relevés ${an} non lus : ${(e && /** @type {any} */ (e).message) || 'erreur inconnue'}` };
@@ -155,9 +183,14 @@ export async function relevesAnnee(at, cfg, an) {
  * @param {string} at
  * @param {any} rcfg configuration « releves » de la société
  * @param {number} an
+ * @param {{ dernier?: boolean, seulPrincipal?: boolean }} [opts] dernier relevé seul, du 1er compte seul (COL20 : décembre d'avant)
  */
-export async function relevesComptes(at, rcfg, an) {
+export async function relevesComptes(at, rcfg, an, { dernier = false, seulPrincipal = false } = {}) {
   const res = /** @type {Record<string, any>} */ ({});
-  for (const c of rcfg.comptes || [{ compte: rcfg.compte, motif: rcfg.motif }]) res[c.compte] = await relevesAnnee(at, { dossier: c.dossier || rcfg.dossier, motif: c.motif }, an);
+  // 06/12 (lenteur de nuit) : les comptes lus en même temps (avant : l'un après l'autre)
+  const cs = rcfg.comptes || [{ compte: rcfg.compte, motif: rcfg.motif }];
+  const comptes = seulPrincipal ? cs.slice(0, 1) : cs;
+  const r = await Promise.allSettled(comptes.map((c) => relevesAnnee(at, { dossier: c.dossier || rcfg.dossier, motif: c.motif }, an, { dernier })));
+  comptes.forEach((c, i) => { const x = r[i]; if (x.status === 'rejected') throw x.reason; res[c.compte] = x.value; });
   return res;
 }
