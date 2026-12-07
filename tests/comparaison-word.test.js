@@ -9,8 +9,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { ajouterSite, retirerSite, extractionWord, traiterSites, zipStocke, COLONNES, CLE_LISTE } from '../api/_sites.js';
-import { ecartsWord, comparaisonWord, empreinteIdentifiant, empreinteSite } from '../api/_comparaison_word.js';
-import { releveDuWord, choisirWord, aColonneMdp } from '../pc/releve-word.mjs';
+import { ecartsWord, comparaisonWord, empreinteIdentifiant, empreinteSite, marqueClos, dateDe } from '../api/_comparaison_word.js';
+import { releveDuWord, choisirWord, aColonneMdp, titreDeSection, cheminDansOneDrive } from '../pc/releve-word.mjs';
 
 const lire = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const LE = '2026-12-06T10:00:00.000Z', AUJ = '2026-12-07', QUAND = new Date('2026-12-07T07:30:00.000Z');
@@ -305,21 +305,23 @@ test('COL14 Word (4e relecture) : ligne d’une cellule décalée refusée, lign
   const c1 = /** @type {any} */ (comparaisonWord(g1, liste, AUJ));
   assert.equal(c1.relu, false);
   assert.doesNotMatch(page(c1), /aucun écart/);
-  // M3 : ligne pleine largeur avec des données (chiffres, @) : sautée mais comptée et affichée ; court titre sans chiffre : sauté sans rien dire
+  // M3 (inversé en 5e relecture) : toute ligne pleine largeur qui n'est pas un titre de section connu est comptée, au-dessus
+  // des titres aussi ; « Assurances » est sauté ; le Word n'est alors PAS relu (jamais « aucun écart »)
   const m3 = releve(docx([[{ t: 'Note 2026 : voir x@y.invalid', span: 5 }], T, L(1, FICHE), [{ t: 'Assurances', span: 5 }], L(2, AUTRE), [{ t: `${MDP} 12 rue Fausse`, span: 5 }]]));
   rien(m3);
   assert.deepEqual(m3.erreurs, []);
-  assert.equal(m3.unesCellules, 1, 'seule la ligne avec données après les titres est comptée');
+  assert.equal(m3.unesCellules, 2);
   const c3 = /** @type {any} */ (comparaisonWord(m3, liste, AUJ));
-  assert.equal(c3.relu, true);
-  assert.match(page(c3), /1 ligne\(s\) d’une cellule sautée\(s\)/);
+  assert.equal(c3.relu, false);
+  assert.match(c3.raison, /2 ligne\(s\) d’une cellule à vérifier dans le Word/);
+  assert.doesNotMatch(page(c3), /aucun écart/);
   // M2 : tableau de premier niveau dans un mc:AlternateContent (zone de texte) : refusé, jamais relu deux fois
   const tbl = `<w:tbl>${[T, L(1, FICHE)].map(tr).join('')}</w:tbl>`;
   const m2 = releve(zipStocke([{ nom: 'word/document.xml', donnees: Buffer.from(`<?xml version="1.0"?><w:document xmlns:w="x" xmlns:mc="y"><w:body><w:p><w:r><mc:AlternateContent><mc:Choice Requires="wps">${tbl}</mc:Choice><mc:Fallback>${tbl}</mc:Fallback></mc:AlternateContent></w:r></w:p></w:body></w:document>`, 'utf8') }]));
   rien(m2);
   assert.equal(m2.lignes.length, 0);
   assert.deepEqual(m2.erreurs, ['tableau 1 : contenu alternatif, tableau pas relevé', 'tableau 2 : contenu alternatif, tableau pas relevé']);
-  // texte masqué (w:vanish) jamais compté
+  // texte masqué (w:vanish) à côté de texte visible : jamais compté
   const cache = L(1, FICHE); cache[1] = { xml: `<w:p><w:r><w:rPr><w:vanish/></w:rPr><w:t>${MDP}</w:t></w:r><w:r><w:t>${FICHE.site}</w:t></w:r></w:p>` };
   const rv = releve(docx([T, cache]));
   rien(rv);
@@ -352,4 +354,96 @@ test('COL14 Word (4e relecture) : date de clôture comparée, doublons appariés
   const faux = /** @type {any} */ (comparaisonWord({ ...meme, nonComparees: ['Identifiant'] }, liste, AUJ));
   assert.equal(faux.relu, false);
   assert.match(faux.raison, /non valide/);
+});
+
+test('COL14 Word (5e relecture) : lignes d’une cellule, titres de section, tableau sans titres, texte masqué', () => {
+  const T = FORMES.vraie.titres, L = FORMES.vraie.ligne, liste = liste1();
+  // 1 et 2 : « Qonto pro perso franck » (pas un titre de section connu) → comptée → Word pas relu, jamais « aucun écart »
+  const r1 = releve(docx([T, L(1, FICHE), [{ t: 'Qonto pro perso franck', span: 5 }]]));
+  rien(r1);
+  assert.equal(r1.unesCellules, 1);
+  const c1 = /** @type {any} */ (comparaisonWord(r1, liste, AUJ));
+  assert.equal(c1.relu, false);
+  assert.equal(c1.raison, 'relevé partiel : 1 ligne(s) d’une cellule à vérifier dans le Word');
+  assert.deepEqual(c1.ecarts, []);
+  assert.match(page(c1), /Word pas relu/);
+  assert.doesNotMatch(page(c1), /aucun écart/);
+  // 2 : liste fermée de titres de section (accents, casse et « : » final libres) ; ligne vide sautée
+  for (const s of ['Banques', 'ASSURANCES :', 'Énergie', 'énergie', 'Impôts', 'Téléphonie']) assert.ok(titreDeSection(s), s);
+  for (const s of ['Qonto pro perso franck', 'Banque Fausse', 'Divers 2026']) assert.ok(!titreDeSection(s), s);
+  const r2 = releve(docx([[{ t: 'Banques', span: 5 }], T, L(1, FICHE), [{ t: 'Énergie :', span: 5 }], [{ t: '', span: 5 }]]));
+  assert.equal(r2.unesCellules, 0);
+  assert.equal(/** @type {any} */ (comparaisonWord(r2, liste, AUJ)).relu, true);
+  // 4 : au-dessus des titres, même règle
+  const r4 = releve(docx([[{ t: 'Qonto pro perso franck', span: 5 }], T, L(1, FICHE)]));
+  assert.equal(r4.unesCellules, 1);
+  assert.equal(/** @type {any} */ (comparaisonWord(r4, liste, AUJ)).relu, false);
+  // 3 : tableau sans ligne de titres reconnue (une colonne « Qonto franck@x.fr ») : ignoré, ni erreur ni compte
+  const r3 = releve(docx([['Qonto franck@x.fr'], ['Autre note 12']], [T, L(1, FICHE)]));
+  assert.deepEqual(r3.erreurs, []);
+  assert.equal(r3.unesCellules, 0);
+  assert.equal(/** @type {any} */ (comparaisonWord(r3, liste, AUJ)).relu, true);
+  // 5 : cellule dont le texte est seulement masqué : refusée (Site), comptée (ligne d'une cellule), jamais vide
+  const masque = (s) => ({ xml: `<w:p><w:r><w:rPr><w:vanish/></w:rPr><w:t>${s}</w:t></w:r></w:p>` });
+  const l5 = L(2, FICHE); l5[1] = masque('Site Cache');
+  const r5 = releve(docx([T, L(1, FICHE), l5]));
+  rien(r5);
+  assert.deepEqual(r5.erreurs, ['tableau 1, ligne 3 : texte seulement masqué dans la colonne « Site », ligne pas relevée']);
+  assert.equal(/** @type {any} */ (comparaisonWord(r5, liste, AUJ)).relu, false);
+  const r5b = releve(docx([T, L(1, FICHE), [{ ...masque('Banques cachées'), span: 5 }]]));
+  assert.equal(r5b.unesCellules, 1);
+  // 7 : w:vanish w:val="off" = texte visible
+  const l7 = L(1, FICHE); l7[1] = { xml: `<w:p><w:r><w:rPr><w:vanish w:val="off"/></w:rPr><w:t>${FICHE.site}</w:t></w:r></w:p>` };
+  const c7 = /** @type {any} */ (comparaisonWord(releve(docx([T, l7])), liste, AUJ));
+  assert.equal(c7.relu, true);
+  assert.deepEqual(c7.ecarts, []);
+});
+
+test('COL14 Word (5e relecture) : clôture dans la marque de fin seulement, dates, relevé mal formé, Word modifié depuis', () => {
+  // 6 : « Le Clos Le Pin » n'est pas clos ; la marque de fin l'est
+  assert.deepEqual(marqueClos('Le Clos Le Pin'), { clos: false, le: null });
+  assert.deepEqual(marqueClos('Compte clos Fausse'), { clos: false, le: null });
+  assert.deepEqual(marqueClos('Le Clos Le Pin (compte clos le 06/12/2026)'), { clos: true, le: '2026-12-06' });
+  const liste = liste1(), T = FORMES.vraie.titres, L = FORMES.vraie.ligne;
+  const pin = /** @type {any} */ (ajouterSite(liste, { ...AUTRE, site: 'Le Clos Le Pin' }, LE)).liste;
+  const rp = releve(docx([T, L(1, FICHE), L(2, { ...AUTRE, site: 'Le Clos Le Pin' })]));
+  assert.deepEqual(/** @type {any} */ (comparaisonWord(rp, pin, AUJ)).ecarts, []);
+  // 10 : formats de date
+  for (const d of ['06.12.2026', '06/12/26', '2026/12/06', '6 décembre 2026', '6 decembre 2026', '06/12/2026', '2026-12-06']) assert.equal(dateDe(`compte clos le ${d}`), '2026-12-06', d);
+  assert.equal(dateDe('31/02/2026'), null);
+  assert.equal(marqueClos('Box (compte clos le 6 décembre 2026)').le, '2026-12-06');
+  // 8 : ligne de mauvaise longueur, Site ou Identifiant null : pas relu
+  const bon = releve(docx([T, L(1, FICHE)]));
+  assert.equal(/** @type {any} */ (comparaisonWord(bon, liste, AUJ)).relu, true);
+  for (const lignes of [[bon.lignes[0].slice(1)], [bon.lignes[0].map((v, i) => (i === bon.colonnes.indexOf('Site') ? null : v))], [bon.lignes[0].map((v, i) => (i === bon.colonnes.indexOf('Identifiant') ? null : v))], ['x']]) {
+    const c = /** @type {any} */ (comparaisonWord({ ...bon, lignes }, liste, AUJ));
+    assert.equal(c.relu, false);
+    assert.match(c.raison, /illisible/);
+  }
+  // 9 : date de modification notée ; Word enregistré après la relecture → « Word modifié depuis la relecture »
+  assert.equal(bon.modifieLe, '2026-12-06T18:05:00.000Z');
+  const avant = /** @type {any} */ (comparaisonWord(bon, liste, AUJ, { modifieLe: '2026-12-06T18:06:00Z' }));
+  assert.equal(avant.relu, true, 'moins de 2 minutes : même version');
+  assert.equal(avant.modifNonVerifiee, false);
+  const apres = /** @type {any} */ (comparaisonWord(bon, liste, AUJ, { modifieLe: '2026-12-07T08:00:00Z' }));
+  assert.equal(apres.relu, false);
+  assert.equal(apres.texte, 'Word modifié depuis la relecture');
+  assert.match(page(apres), /Word modifié depuis la relecture/);
+  assert.doesNotMatch(page(apres), /aucun écart/);
+  const inconnu = /** @type {any} */ (comparaisonWord(bon, liste, AUJ));
+  assert.equal(inconnu.modifNonVerifiee, true);
+  assert.match(page(inconnu), /non vérifiée/);
+  assert.equal(cheminDansOneDrive('C:\\Users\\x\\OneDrive\\Bureau\\Collecte v16.docx', 'C:\\Users\\x\\OneDrive'), 'Bureau/Collecte v16.docx');
+  assert.equal(cheminDansOneDrive('D:\\Autre\\Collecte v16.docx', 'C:\\Users\\x\\OneDrive'), '');
+});
+
+test('COL14 Word (5e relecture) : le serveur lit la date du Word et dit « Word modifié depuis la relecture »', async () => {
+  const liste = liste1(), r = releve(docx([FORMES.vraie.titres, FORMES.vraie.ligne(1, FICHE)]));
+  const base = { guard: () => true, lire: async (k) => (k === CLE_LISTE ? { sites: liste, version: 1 } : null), ecrire: async () => {}, aujourdhui: () => AUJ };
+  let vu = null;
+  let corps = /** @type {any} */ (null);
+  await traiterSites({ method: 'GET', url: '/api/home?op=sites' }, {}, { ...base, send: (_r, _c, j) => { corps = j; }, releveWord: async () => r, dateWord: async (x) => { vu = x; return '2026-12-07T09:00:00Z'; } });
+  const word = corps.word;
+  assert.equal(vu, r);
+  assert.equal(word && word.texte, 'Word modifié depuis la relecture');
 });

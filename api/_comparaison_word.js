@@ -24,12 +24,23 @@ const nomSansClos = (v) => normeCase(String(v ?? '').replace(MARQUE_CLOS, ''));
  * @param {any} v @returns {{ clos: boolean, le: string | null }}
  */
 export function marqueClos(v) {
-  const s = String(v ?? '');
-  if (!/compte clos|\bclos le\b/i.test(s)) return { clos: false, le: null };
-  const m = (s.match(MARQUE_CLOS) || [s])[0];
-  const iso = m.match(/(\d{4})-(\d{2})-(\d{2})/), fr = m.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);
-  const le = iso ? `${iso[1]}-${iso[2]}-${iso[3]}` : fr ? `${fr[3]}-${fr[2].padStart(2, '0')}-${fr[1].padStart(2, '0')}` : null;
-  return { clos: true, le: le && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(le) ? le : null };
+  // seulement dans la marque de fin de nom (« Le Clos Le Pin » n'est pas clos)
+  const m = String(v ?? '').match(MARQUE_CLOS);
+  return m ? { clos: true, le: dateDe(m[0]) } : { clos: false, le: null };
+}
+const MOIS = { janvier: 1, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, aout: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12 };
+/** Date AAAA-MM-JJ lue dans un texte : 2026-12-06, 2026/12/06, 06/12/2026, 06.12.2026, 06-12-2026, 06/12/26, 6 décembre 2026 ; null sinon. @param {string} t */
+export function dateDe(t) {
+  const s = String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  let a, mo, j;
+  const iso = s.match(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/), fr = s.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})\b/);
+  const lettres = s.match(/\b(\d{1,2})(?:er)?\s+(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\s+(\d{4})\b/);
+  if (iso) [a, mo, j] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
+  else if (lettres) [a, mo, j] = [Number(lettres[3]), MOIS[lettres[2]], Number(lettres[1])];
+  else if (fr) [a, mo, j] = [fr[3].length === 2 ? 2000 + Number(fr[3]) : Number(fr[3]), Number(fr[2]), Number(fr[1])];
+  else return null;
+  const d = new Date(Date.UTC(a, mo - 1, j));
+  return d.getUTCFullYear() === a && d.getUTCMonth() === mo - 1 && d.getUTCDate() === j ? d.toISOString().slice(0, 10) : null;
 }
 /** Compte clos d'après le nom du site (même lecture des deux côtés). @param {any} v */
 export const closDansNom = (v) => marqueClos(v).clos;
@@ -113,16 +124,19 @@ export function ecartsWord(lignesWord, ex, { sel = '', sansAbsentsDuWord = false
 // Relevé du Word de Franck écrit par le robot du PC (pc/releve-word.mjs) dans OneDrive : les 6 colonnes de l'outil en empreinte,
 // jamais le mot de passe ni la Description.
 export const RELEVE_WORD = '00 - Claude/Passages sites/releve-word.json';
-export const VERSION_RELEVE = 4, JOURS_RELEVE = 8;
+export const VERSION_RELEVE = 5, JOURS_RELEVE = 8;
 const jjmm = (j) => `${j.slice(8, 10)}/${j.slice(5, 7)}`;
 /**
  * Comparaison Word / outil pour l'écran /sites (COL14). Jamais « aucun écart » sans relevé lisible, complet, récent et non vide :
  * « Word pas relu » (avec la raison) ; relevé de plus de 8 jours : « Word pas relu (relevé du JJ/MM) » ; relevé partiel (un
  * tableau ou une ligne du Word illisible) : « Word pas relu » + les écarts de la partie lue (sans « ligne absente du Word »).
  * Colonnes de l'outil absentes du Word : « nonComparees » (ni erreur ni écart).
+ * Ligne d'une cellule à vérifier (unesCellules) : « Word pas relu ». Word enregistré après la relecture (modifieLe, lu dans
+ * OneDrive) : « Word modifié depuis la relecture ».
  * @param {any} releve contenu de releve-word.json (ou null) @param {any[]} liste sites de l'outil @param {string} [auj] AAAA-MM-JJ (Paris)
+ * @param {{ modifieLe?: string | null }} [o] date d'enregistrement actuelle du Word dans OneDrive
  */
-export function comparaisonWord(releve, liste, auj = aujParis()) {
+export function comparaisonWord(releve, liste, auj = aujParis(), { modifieLe = null } = {}) {
   const pasRelu = (/** @type {string} */ raison, texte = 'Word pas relu') => ({ relu: false, texte, raison });
   if (!releve || typeof releve !== 'object') return pasRelu('aucun relevé du Word par le robot du PC (pc/passage-sites.bat)');
   if (releve.erreur) return pasRelu(String(releve.erreur));
@@ -135,6 +149,11 @@ export function comparaisonWord(releve, liste, auj = aujParis()) {
   const titres = idx.map((i) => TITRE_COMPARE.get(normeTitre(releve.colonnes[i])) || '');
   if (!titres.includes('Site') || !titres.includes('Identifiant')) return pasRelu('relevé du Word sans colonne « Site » ou « Identifiant »');
   if (Array.isArray(releve.nonComparees) && releve.nonComparees.some((c) => c === 'Site' || c === 'Identifiant')) return pasRelu('relevé du Word où « Site » ou « Identifiant » n’est pas comparé : non valide');
+  const iS = releve.colonnes.findIndex((c) => TITRE_COMPARE.get(normeTitre(c)) === 'Site'), iI = releve.colonnes.findIndex((c) => TITRE_COMPARE.get(normeTitre(c)) === 'Identifiant');
+  if (releve.lignes.some((l) => !Array.isArray(l) || l.length !== releve.colonnes.length || l[iS] == null || l[iI] == null)) return pasRelu('relevé du Word illisible (ligne de mauvaise longueur, ou Site / Identifiant absent)');
+  const mod = Date.parse(String(modifieLe || '')), lu = Date.parse(String(releve.modifieLe || ''));
+  if (Number.isFinite(mod) && (!Number.isFinite(lu) || mod > lu + 120000)) return { relu: false, texte: 'Word modifié depuis la relecture', raison: `Word enregistré le ${new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' }).format(new Date(mod))}, après la relecture : relancer pc/passage-sites.bat`, ...fiche };
+  const modifNonVerifiee = !Number.isFinite(mod);
   // seulement des empreintes : toute autre valeur (relevé ancien ou trafiqué) ne correspond à rien et n'est jamais renvoyée
   const propre = (v) => (v == null ? null : v === '' || EMPREINTE.test(String(v)) ? String(v) : 'scrypt:invalide');
   const garde = releve.lignes.map((l, i) => [l, i]).filter(([l]) => Array.isArray(l));
@@ -147,10 +166,21 @@ export function comparaisonWord(releve, liste, auj = aujParis()) {
   const erreurs = releve.erreurs.map(String);
   const ex = extractionWord(liste, {});
   const o = { sel: releve.sel, refs, clos, infos };
-  if (erreurs.length) { const ecarts = ecartsWord(lignes, ex, { ...o, sansAbsentsDuWord: true }); return { ...pasRelu(`relevé partiel : ${erreurs.slice(0, 10).join(' ; ')}${erreurs.length > 10 ? ` ; et ${erreurs.length - 10} autre(s)` : ''}`), ...fiche, nonComparees, unesCellules, datesNonComparees: infos, partiel: true, ecarts }; }
+  // lignes d'une cellule à vérifier dans le Word : jamais « aucun écart »
+  if (unesCellules) erreurs.push(`${unesCellules} ligne(s) d’une cellule à vérifier dans le Word`);
+  if (erreurs.length) { const ecarts = ecartsWord(lignes, ex, { ...o, sansAbsentsDuWord: true }); return { ...pasRelu(`relevé partiel : ${erreurs.slice(0, 10).join(' ; ')}${erreurs.length > 10 ? ` ; et ${erreurs.length - 10} autre(s)` : ''}`), ...fiche, nonComparees, unesCellules, datesNonComparees: infos, modifNonVerifiee, partiel: true, ecarts }; }
   if (lignes.length === 1) return { ...pasRelu('aucune ligne de site relevée dans le Word'), ...fiche };
   const ecarts = ecartsWord(lignes, ex, o);
-  return { relu: true, texte: 'Word relu', ...fiche, nonComparees, unesCellules, datesNonComparees: infos, lignes: lignes.length - 1, ecarts };
+  return { relu: true, texte: 'Word relu', ...fiche, nonComparees, unesCellules, datesNonComparees: infos, modifNonVerifiee, lignes: lignes.length - 1, ecarts };
+}
+/** Date d'enregistrement du Word dans OneDrive (chemin relatif écrit par le PC), ou null. @param {string} at @param {string} chemin */
+export async function lireDateWord(at, chemin) {
+  const c = String(chemin);
+  if (!/\.docx$/i.test(c) || c.split('/').some((x) => !x || x === '.' || x === '..') || /[\\:*?"<>|]/.test(c)) return null;
+  const r = await fetch(`https://graph.microsoft.com/v1.0/me/drive/root:/${c.split('/').map(encodeURIComponent).join('/')}?$select=lastModifiedDateTime`, { headers: { Authorization: `Bearer ${at}` } });
+  if (!r.ok) return null;
+  const j = await r.json();
+  return typeof j.lastModifiedDateTime === 'string' ? j.lastModifiedDateTime : null;
 }
 /** Lit le relevé dans OneDrive : null s'il n'existe pas (404) ; une autre erreur est levée. @param {string} at */
 export async function lireReleveWord(at) {

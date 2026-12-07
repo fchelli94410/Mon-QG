@@ -443,13 +443,18 @@ const sansXml = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Num
 // texte déplacé (w:moveFrom, sa copie est dans w:moveTo) ou supprimé (w:del) en suivi des modifications : jamais compté
 // texte masqué (w:vanish dans les propriétés du morceau) : jamais compté non plus
 const sansAncien = (/** @type {string} */ x) => x.replace(/<w:moveFrom\b[^>]*\/>|<w:moveFrom\b[\s\S]*?<\/w:moveFrom>|<w:del\b[^>]*\/>|<w:del\b[\s\S]*?<\/w:del>/g, '')
-  .replace(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g, (r) => (/<w:vanish\b(?![^>]*w:val="(?:0|false)")/.test(r) ? '' : r));
+  .replace(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g, (r) => (MASQUE.test(r) ? '' : r));
+// morceau masqué : <w:vanish/> sauf w:val="0", "false" ou "off" (texte visible)
+const MASQUE = /<w:vanish\b(?![^>]*w:val="(?:0|false|off)")/;
+const AVEC_TEXTE = /<w:t(?: [^>]*)?>[^<]*[^\s<][^<]*<\/w:t>/;
+/** La cellule a-t-elle du texte masqué (w:vanish) ? Jamais traitée comme vide par le relevé du Word. @param {string} tc */
+export const celluleTexteMasque = (tc) => [...tc.matchAll(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g)].some((m) => MASQUE.test(m[0]) && AVEC_TEXTE.test(m[0]));
 /** Texte d'une cellule Word (XML du contenu de <w:tc>) : paragraphes séparés par un retour à la ligne, <w:br/> = retour à la ligne. @param {string} tc */
 export function texteCelluleDocx(tc) {
   return [...sansAncien(tc).matchAll(/<w:p[ >][\s\S]*?<\/w:p>|<w:p\/>/g)].map((p) => [...p[0].matchAll(/<w:t(?: [^>]*)?>([\s\S]*?)<\/w:t>|<w:br\/>|<w:tab\/>|<w:cr\/>/g)].map((m) => (m[0] === '<w:br/>' || m[0] === '<w:cr/>' ? '\n' : m[0] === '<w:tab/>' ? '\t' : sansXml(m[1]))).join('')).join('\n');
 }
 /** La cellule a-t-elle du texte visible ? (oui / non seulement : le texte n'est pas rendu) @param {string} tc */
-export const celluleATexte = (tc) => /<w:t(?: [^>]*)?>[^<]*[^\s<][^<]*<\/w:t>/.test(sansAncien(tc));
+export const celluleATexte = (tc) => AVEC_TEXTE.test(sansAncien(tc));
 /** Relit le 1er tableau d'un .docx écrit par l'outil (enDocx) : lignes de cellules en texte. Le Word de Franck est relu par pc/releve-word.mjs (cellules fusionnées). */
 export function lireTableauDocx(buf) {
   const f = lireZip(buf).find((x) => x.nom === 'word/document.xml');
@@ -504,7 +509,7 @@ export async function etatsParDefaut(an, jetonServeur) {
 /**
  * Op `sites` de api/home.js. GET vue=tableau (défaut) | chercher (&an=) | passage (fiches de passage, V7 ; robot GitHub permis) | agenda (COL13) | word ; POST { action, … } :
  * ajouter, modifier, retirer, rattacher, document, description (Franck), passage (robot GitHub seulement).
- * @param {any} req @param {any} res @param {{ guard: any, send: any, vientDeGithub?: any, jetonServeur?: any, releveWord?: () => Promise<any>, lire?: any, ecrire?: any, etats?: any, aujourdhui?: () => string, maintenant?: () => string }} d
+ * @param {any} req @param {any} res @param {{ guard: any, send: any, vientDeGithub?: any, jetonServeur?: any, releveWord?: () => Promise<any>, dateWord?: (releve: any) => Promise<string | null>, lire?: any, ecrire?: any, etats?: any, aujourdhui?: () => string, maintenant?: () => string }} d
  */
 export async function traiterSites(req, res, d) {
   const { send } = d;
@@ -545,12 +550,14 @@ export async function traiterSites(req, res, d) {
       // COL14 : comparaison avec le Word de Franck relu par le robot du PC ; sans relevé lisible = « Word pas relu »
       const word = await (async () => {
         try {
-          const { comparaisonWord, lireReleveWord } = await import('./_comparaison_word.js');
-          if (d.releveWord) return comparaisonWord(await d.releveWord(), liste, auj);
+          const { comparaisonWord, lireReleveWord, lireDateWord } = await import('./_comparaison_word.js');
+          // date d'enregistrement actuelle du Word dans OneDrive : « Word modifié depuis la relecture » s'il est plus récent
+          if (d.releveWord) { const r = await d.releveWord(); return comparaisonWord(r, liste, auj, { modifieLe: d.dateWord ? await d.dateWord(r) : null }); }
           if (!d.jetonServeur) return { relu: false, texte: 'Word pas relu', raison: 'lecture OneDrive non branchée' };
           const at = await d.jetonServeur('Files.Read.All offline_access').catch(() => null);
           if (!at) return { relu: false, texte: 'Word pas relu', raison: 'OneDrive non joignable' };
-          return comparaisonWord(await lireReleveWord(at), liste, auj);
+          const r = await lireReleveWord(at);
+          return comparaisonWord(r, liste, auj, { modifieLe: r && r.cheminOneDrive ? await lireDateWord(at, r.cheminOneDrive).catch(() => null) : null });
         } catch (e) { return { relu: false, texte: 'Word pas relu', raison: String((e && e.message) || e) }; }
       })();
       return send(res, 200, { word, version, versionDescriptions, aujourdhui: auj, colonnes: COLONNES.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: tableauSites(liste, descriptions, auj).map((s) => ({ ...s, prochainPassage: prochains[s.id] ?? null })), casesSansSite: cs.filter((c) => !siteDeCase(c, liste)).length, casesSansDate: ag.total.casesSansDate });

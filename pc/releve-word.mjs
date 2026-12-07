@@ -26,7 +26,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { lireZip } from '../api/_zip.js';
-import { texteCelluleDocx, celluleATexte } from '../api/_sites.js';
+import { texteCelluleDocx, celluleATexte, celluleTexteMasque } from '../api/_sites.js';
 import { COLONNES_COMPAREES, TITRE_COMPARE, normeTitre, empreinteIdentifiant, empreinteSite, marqueClos, VERSION_RELEVE } from '../api/_comparaison_word.js';
 import { dossierOneDrive, heureParis } from './sites.mjs';
 import { racinesTableau, rechercheTableaux } from './coffre.mjs';
@@ -37,6 +37,13 @@ const TITRES_NUMERO = ['n°', 'no'];
 const TITRES_CONNUS = new Set([...TITRE_COMPARE.keys(), ...TITRES_NUMERO, 'description', ...TITRES_MDP]);
 const SUIVI_LIGNE = /<w:\w*PrChange\b|<w:(ins|del)\b/, SUIVI_CELLULE = /<w:\w*PrChange\b|<w:cell(Ins|Del|Merge)\b/;
 const ALTERNATIF = /<mc:AlternateContent\b/;
+// titres de section connus (liste fermée) : seule une ligne d'une cellule pleine largeur qui en est un est sautée sans rien dire
+const sansAccent = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').replace(/[\s:.;–—-]+$/, '').trim();
+export const TITRES_SECTION = new Set(['banques', 'banque', 'assurances', 'assurance', 'energie', 'electricite', 'gaz', 'eau', 'impots', 'impot', 'immobilier',
+  'telephonie', 'telephone', 'internet', 'abonnements', 'abonnement', 'fournisseurs', 'sante', 'mutuelles', 'mutuelle', 'transports', 'transport', 'credits', 'credit',
+  'divers', 'autres', 'perso', 'personnel', 'fci', 'chelsy', 'chelsy invest', 'lmnp', 'societes', 'administratif', 'sites', 'comptes', 'logiciels', 'paiements']);
+/** Une ligne pleine largeur est-elle un titre de section connu ? @param {string} texte */
+export const titreDeSection = (texte) => TITRES_SECTION.has(sansAccent(texte));
 const val = (xml, balise) => { const m = xml.match(new RegExp(`<w:${balise}\\b[^>]*?w:val="(\\d+)"`)); return m ? Number(m[1]) : 0; };
 
 /**
@@ -103,12 +110,19 @@ export function lignesDuWord(xml) {
   let aColonneMdp = false;
   tableauxDocx(xml).forEach((t, it) => {
     const nt = it + 1;
+    // avant la 1re ligne de titres : erreurs et lignes comptées mises en attente ; versées seulement si le tableau a des titres
+    // (un tableau sans titres reconnus, par exemple une liste d'une colonne, est ignoré)
+    const attente = { erreurs: /** @type {string[]} */ ([]), unes: 0 };
+    const noter = (/** @type {string} */ m) => (tete ? erreurs : attente.erreurs).push(m);
+    const compter = () => { if (tete) unesCellules++; else attente.unes++; };
     if (t.dansAlt) { erreurs.push(`tableau ${nt} : contenu alternatif, tableau pas relevé`); return; }
     if (t.alt) { erreurs.push(`tableau ${nt} : contenu alternatif (mc:AlternateContent) entre les lignes, tableau pas relevé`); return; }
-    let tete = null, cleTete = '', teteOk = false, signale = false, dessus = null;
+    /** @type {any} */
+    let tete = null;
+    let cleTete = '', teteOk = false, signale = false, dessus = null;
     t.rangs.forEach((r, ir) => {
       const nr = ir + 1, premiere = r.cellules[0], ici = `tableau ${nt}, ligne ${nr}`;
-      const refus = (raison) => { erreurs.push(`${ici} : ${raison}`); dessus = null; };
+      const refus = (raison) => { noter(`${ici} : ${raison}`); dessus = null; };
       const propre = !r.suivi && !r.alt && r.cellules.every((c) => !c.imbrique && !c.suivi);
       // ligne de titres possible : 1re ligne du tableau, ou 1re cellule « N° » / « Site » (seule la 1re cellule est lue pour le savoir)
       const candidate = r.cellules.length > 1 && (ir === 0 || (premiere && !premiere.imbrique && ['n°', 'no', 'site'].includes(normeTitre(texteCelluleDocx(premiere.xml)))));
@@ -118,6 +132,7 @@ export function lignesDuWord(xml) {
           if (titres.some((x) => TITRES_MDP.includes(x))) aColonneMdp = true;
           const cle = `${r.avant}|${r.apres}|${r.total}|${titres.join('|')}`;
           if (cle === cleTete && propre) { dessus = null; return; } // ligne de titres répétée (nouvelle page, nouvelle section)
+          if (!tete) { erreurs.push(...attente.erreurs); unesCellules += attente.unes; } // le tableau a des titres : l'attente compte
           cleTete = cle; tete = { total: r.total, avant: r.avant, apres: r.apres, colonnes: new Map(), autres: new Map() }; teteOk = false; dessus = null;
           if (!propre) { erreurs.push(`${ici} : titres en suivi des modifications ou en contenu alternatif, tableau pas relevé (accepter ou refuser les modifications dans Word)`); return; }
           for (const [i, c] of r.cellules.entries()) {
@@ -145,14 +160,13 @@ export function lignesDuWord(xml) {
       if (pleine) {
         if (!propre) return refus('ligne d’une cellule avec un tableau, un suivi des modifications ou un contenu alternatif, pas relevée');
         dessus = null;
-        if (!tete) return; // avant la ligne de titres : titre de section
-        // après les titres : sautée sans rien dire seulement si c'est un court titre (≤ 40 signes, sans « @ » ni chiffre) ;
-        // sinon sautée mais comptée et affichée (le texte reste sur le PC)
+        // sautée sans rien dire : vide, ou titre de section de la liste fermée ; sinon (texte masqué compris) comptée →
+        // « N ligne(s) d'une cellule à vérifier dans le Word », jamais « aucun écart » (le texte reste sur le PC)
         const texte = texteCelluleDocx(premiere.xml).trim();
-        if (texte.length > 40 || /[@\d]/.test(texte)) unesCellules++;
+        if (celluleTexteMasque(premiere.xml) || (texte && !titreDeSection(texte))) compter();
         return;
       }
-      if (!tete) { if (!signale) { signale = true; erreurs.push(`${ici} : pas de ligne de titres avant cette ligne, lignes pas relevées`); } return; }
+      if (!tete) { if (!signale) { signale = true; noter(`${ici} : pas de ligne de titres avant cette ligne, lignes pas relevées`); } return; }
       if (!teteOk) return;
       if (r.alt) return refus('contenu alternatif (mc:AlternateContent), ligne pas relevée');
       if (r.suivi || r.cellules.some((c) => c.suivi)) return refus('ligne en suivi des modifications (insérée, supprimée ou modifiée), ligne pas relevée');
@@ -169,13 +183,16 @@ export function lignesDuWord(xml) {
         if (c && c.suite) {
           if (!dessus || !dessus.has(p)) return refus(`cellule fusionnée vers le bas sur la colonne « ${canon} » sans ligne lue au-dessus, ligne pas relevée`);
           v = dessus.get(p);
-        } else if (c) v = texteCelluleDocx(c.xml);
+        } else if (c) {
+          if (celluleTexteMasque(c.xml) && !celluleATexte(c.xml)) return refus(`texte seulement masqué dans la colonne « ${canon} », ligne pas relevée`);
+          v = texteCelluleDocx(c.xml);
+        }
         vue.set(p, v);
         ligne[COLONNES_COMPAREES.indexOf(canon)] = v;
       }
       if (!ligne.some((v) => String(v ?? '').trim())) {
         // Site et Identifiant vides : une autre colonne (MDP, Description…) avec du texte = erreur, sans lire ce texte
-        if (r.cellules.some((c) => !tete.colonnes.has(c.debut) && [...Array(c.largeur).keys()].some((k) => tete.autres.has(c.debut + k)) && celluleATexte(c.xml))) return refus('du texte dans une autre colonne mais ni « Site » ni « Identifiant », ligne pas relevée');
+        if (r.cellules.some((c) => !tete.colonnes.has(c.debut) && [...Array(c.largeur).keys()].some((k) => tete.autres.has(c.debut + k)) && (celluleATexte(c.xml) || celluleTexteMasque(c.xml)))) return refus('du texte dans une autre colonne mais ni « Site » ni « Identifiant », ligne pas relevée');
         dessus = vue; return;
       }
       if (!String(ligne[0] ?? '').trim()) return refus('du texte mais pas de « Site », ligne pas relevée');
@@ -188,9 +205,11 @@ export function lignesDuWord(xml) {
 
 /**
  * Relevé sans secret d'un Word (contenu .docx) : les 6 valeurs en empreinte, « compte clos » oui/non, place de chaque ligne.
- * @param {Buffer} buf @param {{ fichier?: string, dateFichier?: Date | null, quand?: Date, sel?: string }} [o]
+ * modifieLe : date de modification du Word lue ; cheminOneDrive : son chemin dans le même OneDrive que « 00 - Claude » (le
+ * serveur affiche « Word modifié depuis la relecture » s'il a été enregistré après).
+ * @param {Buffer} buf @param {{ fichier?: string, dateFichier?: Date | null, quand?: Date, sel?: string, cheminOneDrive?: string }} [o]
  */
-export function releveDuWord(buf, { fichier = '', dateFichier = null, quand = new Date(), sel = crypto.randomBytes(16).toString('hex') } = {}) {
+export function releveDuWord(buf, { fichier = '', dateFichier = null, quand = new Date(), sel = crypto.randomBytes(16).toString('hex'), cheminOneDrive = '' } = {}) {
   const f = lireZip(buf).find((x) => x.nom === 'word/document.xml');
   if (!f) throw new Error('pas un fichier Word');
   const { lignes, refs, laissees, nonComparees, erreurs, unesCellules } = lignesDuWord(f.donnees.toString('utf8'));
@@ -198,7 +217,7 @@ export function releveDuWord(buf, { fichier = '', dateFichier = null, quand = ne
   const h = heureParis(quand);
   return {
     version: VERSION_RELEVE, lu: quand.toISOString(), jour: h.jour, luParis: h.texte,
-    fichier: path.win32.basename(path.posix.basename(fichier)), dateFichier: dateFichier ? heureParis(dateFichier).texte : '',
+    fichier: path.win32.basename(path.posix.basename(fichier)), dateFichier: dateFichier ? heureParis(dateFichier).texte : '', modifieLe: dateFichier ? dateFichier.toISOString() : '', cheminOneDrive,
     sel, colonnes: COLONNES_COMPAREES,
     lignes: lignes.map((l) => l.map((v, i) => (v == null ? null : i === iSite ? empreinteSite(v, sel) : empreinteIdentifiant(v, sel)))),
     // clôture : false (ouvert), true (clos sans date lisible) ou la date AAAA-MM-JJ écrite dans la marque de clôture
@@ -225,6 +244,12 @@ export function choisirWord(fichiers, aMdp) {
   return aMdp(f.chemin) ? { choisi: f, sansMdp: null } : { choisi: null, sansMdp: f.chemin };
 }
 
+/** Chemin du Word dans le OneDrive qui porte « 00 - Claude » (séparateurs « / »), ou '' s'il est ailleurs. @param {string} chemin @param {string} racine */
+export function cheminDansOneDrive(chemin, racine) {
+  const c = String(chemin).replace(/\\/g, '/'), r = String(racine).replace(/\\/g, '/').replace(/\/+$/, '');
+  return r && c.toLowerCase().startsWith(`${r.toLowerCase()}/`) ? c.slice(r.length + 1) : '';
+}
+
 /** Écrit le relevé dans OneDrive ; rend une phrase pour le journal. */
 export function ecrireReleveWord({ env = process.env } = {}) {
   const d = dossierOneDrive(env, fs.existsSync);
@@ -235,7 +260,7 @@ export function ecrireReleveWord({ env = process.env } = {}) {
   try {
     const { choisi: f, sansMdp } = choisirWord(fichiers, (c) => { try { return aColonneMdp(fs.readFileSync(c)); } catch { return false; } });
     const nom = (c) => path.win32.basename(path.posix.basename(c));
-    releve = f ? releveDuWord(fs.readFileSync(f.chemin), { fichier: f.chemin, dateFichier: new Date(f.date), quand })
+    releve = f ? releveDuWord(fs.readFileSync(f.chemin), { fichier: f.chemin, dateFichier: new Date(f.date), quand, cheminOneDrive: cheminDansOneDrive(f.chemin, path.dirname(d)) })
       : { version: VERSION_RELEVE, lu: quand.toISOString(), jour: h.jour, luParis: h.texte, erreur: sansMdp ? `le Word le plus récent « ${nom(sansMdp)} » n’a pas de colonne MDP (ou est illisible) : pas relu, aucune version plus ancienne lue à sa place` : 'aucun Word « Collecte compta 2026 - sites et sources vN » trouvé sur le PC' };
   } catch (e) { releve = { version: VERSION_RELEVE, lu: quand.toISOString(), jour: h.jour, luParis: h.texte, erreur: `Word illisible : ${String(e && e.message).split('\n')[0].slice(0, 200)}` }; }
   fs.mkdirSync(path.join(d, 'Passages sites'), { recursive: true });
