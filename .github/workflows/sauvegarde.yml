@@ -35,23 +35,39 @@ jobs:
         run: |
           set -e
           mkdir -p sauvegarde
-          # 07/12 (relecture CON2) : plafond de pages (dépassé = incomplet) ; lignes lues comparées au total compté par la base
+          # 07/12 (relecture CON2) : plafond de pages (dépassé = incomplet) ; lignes lues comparées au total compté par la base.
+          # 07/12 (2e relecture) : lecture par clé croissante (« > dernier lu ») ; total recompté à la fin (lues < total du début
+          # mais ≥ total de la fin = accepté, raison écrite) ; textes secrets masqués comptés par table (lecture.txt, puis
+          # restauration.txt) et une tâche Mon QG unique « secret trouvé dans <table>, à retirer ».
+          : > sauvegarde/lecture.txt; SECRETS=''
           for T in qg_taches qg_relances qg_questions qg_dossiers qg_historique qg_mails_suivis qg_etat qg_pieces; do
             : > "sauvegarde/$T.jsonl"
-            LUES=0; TOTAL=''; FINI=0
+            LUES=0; TOTAL=''; FINI=0; APRES=''; MASQ=0
             for P in $(seq 0 500); do
               JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-              R=$(curl -sS --fail --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=sauvegarde&table=$T&page=$P")
+              R=$(curl -sS --fail --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=sauvegarde --data-urlencode "table=$T" --data-urlencode "apres=$APRES")
               echo "$R" | jq -c '.lignes[]' >> "sauvegarde/$T.jsonl"
               LUES=$(( LUES + $(echo "$R" | jq -r '.lues // 0') ))
+              MASQ=$(( MASQ + $(echo "$R" | jq -r '.masquees // 0') ))
               [ "$P" = 0 ] && TOTAL=$(echo "$R" | jq -r '.total // empty')
               [ "$(echo "$R" | jq -r .fin)" = "true" ] && { FINI=1; break; }
+              APRES=$(echo "$R" | jq -r '.dernier')
             done
             [ "$FINI" = 1 ] || { echo "$T : plus de 500 pages, sauvegarde incomplète"; exit 1; }
             [ -n "$TOTAL" ] || { echo "$T : total non compté par la base, sauvegarde non vérifiable"; exit 1; }
-            [ "$LUES" -ge "$TOTAL" ] || { echo "$T : $LUES lignes lues pour $TOTAL dans la base, sauvegarde incomplète"; exit 1; }
+            if [ "$LUES" -lt "$TOTAL" ]; then
+              JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+              FIN=$(curl -sS --fail --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=compte&table=$T" | jq -r '.total // empty')
+              [ -n "$FIN" ] && [ "$LUES" -ge "$FIN" ] || { echo "$T : $LUES lignes lues pour $TOTAL dans la base (${FIN:-?} à la fin), sauvegarde incomplète"; exit 1; }
+              echo "$T : $LUES lignes lues pour $TOTAL au début et $FIN à la fin : lignes retirées pendant la lecture, accepté" | tee -a sauvegarde/lecture.txt
+            fi
+            if [ "$MASQ" -gt 0 ]; then echo "$T : $MASQ texte(s) secret(s) masqué(s) dans la sauvegarde, à retirer de la base" | tee -a sauvegarde/lecture.txt; SECRETS="$SECRETS$T ($MASQ) ; "; fi
             echo "$T : $(wc -l < sauvegarde/$T.jsonl) lignes gardées ($LUES lues, $TOTAL comptées)"
           done
+          if [ -n "$SECRETS" ]; then
+            JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+            curl -sS --max-time 30 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=signaler --data-urlencode sujet=secret-sauvegarde --data-urlencode "detail=$SECRETS" | jq -c '{ok, action, titre}' || true
+          fi
           [ -s sauvegarde/qg_taches.jsonl ] || { echo 'sauvegarde vide : échec'; exit 1; }
           # aucun secret ne doit sortir (jeton OAuth, clé) : sinon la sauvegarde échoue et n'est pas gardée
           if grep -qE '"(refresh_token|access_token|client_secret)" *: *"[^[]|eyJ[A-Za-z0-9_-]{20,}\.' sauvegarde/*.jsonl; then echo 'secret trouvé : sauvegarde refusée'; exit 1; fi
@@ -70,7 +86,7 @@ jobs:
         # 06/12 (V8, relecture) : sans pipefail, « | tee » masquait une restauration ratée (notée réussie à tort)
         run: |
           set -o pipefail
-          bash scripts/restaurer-sauvegarde.sh sauvegarde | tee sauvegarde/restauration.txt
+          { cat sauvegarde/lecture.txt; bash scripts/restaurer-sauvegarde.sh sauvegarde; } | tee sauvegarde/restauration.txt
       - name: Noter la sauvegarde réussie (porte d'écriture compta, 26 h au plus ; SEC1)
         run: |
           set -o pipefail
@@ -138,22 +154,39 @@ jobs:
             done
             [ "$FINI" = 1 ] || { echo "$T : plus de 8000 pages, export incomplet"; exit 1; }
             [ -n "$TOTAL" ] || { echo "$T : total non compté par la base, export non vérifiable"; exit 1; }
-            [ "$LUES" -ge "$TOTAL" ] || { echo "$T : $LUES lignes lues pour $TOTAL dans la base, export incomplet"; exit 1; }
+            if [ "$LUES" -lt "$TOTAL" ]; then
+              JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+              FIN=$(curl -sS --fail --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=compte&table=$T" | jq -r '.total // empty')
+              [ -n "$FIN" ] && [ "$LUES" -ge "$FIN" ] || { echo "$T : $LUES lignes lues pour $TOTAL dans la base (${FIN:-?} à la fin), export incomplet"; exit 1; }
+              echo "$T : lignes retirées pendant la lecture ($TOTAL au début, $FIN à la fin), accepté"
+            fi
             echo "$T : $LUES lignes lues ($TOTAL comptées au début)"
           done
-          node scripts/export-compta.mjs --sauvegarde sauvegarde --sauvegarde export-brut --sortie export-tmp --version "$(git rev-parse --short HEAD)" \
+          node scripts/export-compta.mjs --sauvegarde sauvegarde --sauvegarde export-brut --sortie export-tmp --signalements signalements.json --version "$(git rev-parse --short HEAD)" \
             --manque 'FEC des sociétés : pas dans cet export de nuit ; ils sont avec leurs écritures et récapitulatifs dans OneDrive « Exports Mon QG/AAAA-MM » (export mensuel)'
           mv export-tmp export
           rm -rf export-brut
+          # 07/12 (2e relecture) : longues chaînes signalées (sans bloquer) : dans le LISEZ-MOI et une tâche Mon QG unique
+          N=$(jq -r '.n' signalements.json)
+          if [ "$N" -gt 0 ]; then
+            JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+            curl -sS --max-time 30 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=signaler --data-urlencode sujet=longues-chaines --data-urlencode "detail=$N longue(s) chaîne(s) : $(jq -r '.exemples | join(" ; ")' signalements.json)" | jq -c '{ok, action, titre}' || true
+          fi
       - uses: actions/upload-artifact@v4
         if: always() && steps.export.outcome == 'success'
         with:
           name: export-complet-${{ github.run_id }}
           path: export/
           retention-days: 90
-      # 07/12 (relecture CON2) : sauvegarde envoyée seulement si la copie a réussi (secret trouvé ou copie incomplète = rien n'est gardé)
-      - uses: actions/upload-artifact@v4
+      # 07/12 (2e relecture CON2) : dernière relecture de TOUT sauvegarde/ (tables, schema.json, fonctions.json, restauration.txt)
+      # par les règles bloquantes de api/_secret.js : un secret = rien ne part et le robot est rouge
+      - name: Aucun secret dans la sauvegarde avant son envoi
+        id: verif
         if: always() && steps.copie.outcome == 'success'
+        run: node scripts/verifier-secrets.mjs sauvegarde
+      # 07/12 (relecture CON2) : sauvegarde envoyée seulement si la copie et la dernière relecture ont réussi
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.copie.outcome == 'success' && steps.verif.outcome == 'success'
         with:
           name: sauvegarde-${{ github.run_id }}
           path: sauvegarde/

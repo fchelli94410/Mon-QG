@@ -191,12 +191,16 @@ export function exportTout({ tables = {}, fec = [], decisions = [], racines = {}
   fichiers['export-compta.pdf'] = pdf.pdf;
   const rec = recapitulatifs({ fec, fiches, registre, chiffres, racines, manques, le });
   Object.assign(fichiers, rec.fichiers);
-  fichiers['LISEZ-MOI.txt'] = lisezMoi({ fichiers, lignes, rec: rec.resume, manques, version, le });
   const pourRelire = { compta: compta.attendu, propres, chiffres }; // pour relire aussi les fichiers une fois écrits sur le disque
-  return { fichiers, relu: relireTout(fichiers, pourRelire), pourRelire, resume: { lignes, recapitulatifs: rec.resume, pdf: pdf.resume } };
+  // 07/12 (2e relecture) : relecture d'abord, pour écrire dans le LISEZ-MOI les longues chaînes signalées (sans bloquer)
+  const relu = relireTout(fichiers, pourRelire);
+  fichiers['LISEZ-MOI.txt'] = lisezMoi({ fichiers, lignes, rec: rec.resume, manques, version, le, signalements: relu.signalements });
+  const lm = secretsRestants(fichiers['LISEZ-MOI.txt']);
+  if (lm.bloquants.length) { relu.ok = false; relu.ecarts.push(`LISEZ-MOI.txt : secret trouvé (${lm.bloquants.join(', ')})`); }
+  return { fichiers, relu, pourRelire, resume: { lignes, recapitulatifs: rec.resume, pdf: pdf.resume, signalements: relu.signalements } };
 }
 
-function lisezMoi({ fichiers, lignes, rec, manques, version, le }) {
+function lisezMoi({ fichiers, lignes, rec, manques, version, le, signalements = /** @type {string[]} */ ([]) }) {
   const l = ['﻿EXPORT COMPLET DE MON QG : LISEZ-MOI', '', `Fait le ${dateFR(le)} (heure de Paris), version du logiciel ${version}.`,
     'Tout se lit sans internet et sans aucun service en ligne : un tableur (Excel, LibreOffice) pour les .csv, un lecteur PDF pour les .pdf, un bloc-notes pour les .txt.',
     'Format des CSV : UTF-8 avec BOM, colonnes séparées par « ; », dates JJ/MM/AAAA (heure de Paris), montants avec une virgule (colonnes *_euros : 2 chiffres après la virgule).',
@@ -217,6 +221,7 @@ function lisezMoi({ fichiers, lignes, rec, manques, version, le }) {
   for (const r of rec) l.push(`  ${r.fichier} : ${r.ecritures} lignes d’écriture, ${r.pieces} pièces (${euros(r.total_pieces_centimes)} €), ${r.chiffres} chiffres connus`);
   if (Object.keys(fichiers).some((x) => x.startsWith('longs/'))) l.push('longs/ : textes trop longs pour une case d’Excel (voir plus haut)');
   if (manques.length) l.push('', 'MANQUES (rien n’est inventé à leur place)', ...manques.map((m) => `  - ${m}`));
+  l.push('', `LONGUES CHAÎNES À VÉRIFIER (rien n’est bloqué ; regarder si ce sont des clés) - nombre ${signalements.length}${signalements.length >= 200 ? ' ou plus' : ''}`, ...signalements.slice(0, 50).map((x) => `  - ${x}`));
   return l.join('\r\n') + '\r\n';
 }
 
@@ -225,6 +230,7 @@ function lisezMoi({ fichiers, lignes, rec, manques, version, le }) {
  * connus au centime, structure de chaque PDF, aucun secret dans aucun fichier. @param {Record<string, any>} fichiers @param {{ compta: Record<string, any>, propres: Record<string, any[]>, chiffres: any[] }} a
  */
 export function relireTout(fichiers, { compta, propres, chiffres }) {
+  fichiers = Object.fromEntries(Object.entries(fichiers).filter(([f]) => f !== 'LISEZ-MOI.txt')); // le LISEZ-MOI est relu à part (exportTout)
   const ecarts = [];
   const c = relireExport(Object.fromEntries(Object.keys(compta).map((n) => [n, fichiers[`compta/${n}`]]).filter(([, t]) => t != null)), compta);
   ecarts.push(...c.ecarts.map((/** @type {string} */ e) => `compta/${e}`));

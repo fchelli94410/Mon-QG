@@ -1,0 +1,114 @@
+// CON2, 2e relecture (07/12/2026) : la sauvegarde de nuit (sauvegarde/, envoyée en artefact) ne garde aucun secret en clair.
+// 1. textes masqués par masquerObjet dans pageSauvegarde, comptés par table, tâche unique « secret trouvé dans <table> » ;
+//    dernière relecture de tout sauvegarde/ par scripts/verifier-secrets.mjs avant l'envoi ;
+// 2. lecture par clé croissante ; 3. total recompté à la fin ; 4. longues chaînes dans le LISEZ-MOI et une tâche unique.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { spawnSync, execFileSync } from 'node:child_process';
+import { pageSauvegarde, compteTable, signaler, casesMasquees, cleDe } from '../api/_garde.js';
+import { masquerObjet, MASQUE } from '../api/_secret.js';
+import { exportTout } from '../api/_export_tables.js';
+
+const RACINE = new URL('..', import.meta.url).pathname;
+const yml = () => readFileSync(join(RACINE, '.github/workflows/sauvegarde.yml'), 'utf8');
+const AIZA = 'AIzaSyA1234567890abcdefghijklmnopqrstu';
+
+test('sauvegarde 1 : mot de passe, digicode, clé AIza masqués dans la page ; cases masquées comptées (noms de champs non comptés)', async () => {
+  const base = [
+    { id: 'a', titre: 'Le mot de passe Free est Hunter2xyz', detail: 'digicode 4B7291', maj: '2026-12-01T00:00:00Z' },
+    { id: 'b', titre: 'Appeler la banque', detail: `clé ${AIZA}`, meta: { access_token: 'x', note: 'rien' } }
+  ];
+  const r = await pageSauvegarde('qg_taches', '', async () => Object.assign(base.map((x) => structuredClone(x)), { total: 2 }));
+  const texte = JSON.stringify(r.lignes);
+  for (const s of ['Hunter2xyz', '4B7291', AIZA]) assert.ok(!texte.includes(s), `${s} en clair dans la sauvegarde`);
+  assert.equal(r.lignes[0].titre, `Le mot de passe Free est ${MASQUE}`);
+  assert.equal(r.lignes[1].meta.access_token, '[retiré]');
+  assert.deepEqual([r.masquees, r.lues, r.total], [3, 2, 2], '3 textes masqués ; le champ access_token (nom) n’est pas compté');
+  assert.equal(casesMasquees({ a: 'x', b: ['digicode 4B7291'] }, masquerObjet({ a: 'x', b: ['digicode 4B7291'] })), 1);
+});
+
+test('sauvegarde 1 : une seule tâche « secret trouvé dans <table>, à retirer », mise à jour (et rouverte) les nuits suivantes', async () => {
+  const taches = new Map();
+  const k = {
+    creerTache: async (d) => { const t = taches.get(d.source_id); if (t) return { action: 'maj', tache: t, raison: 'meme_source' }; const n = { id: 'T' + taches.size, version: 1, statut: 'ouverte', ...d }; taches.set(d.source_id, n); return { action: 'cree', tache: n }; },
+    base: { modifier: async (table, id, patch, version) => { const t = [...taches.values()].find((x) => x.id === id); assert.equal(version, t.version); Object.assign(t, patch, { version: t.version + 1 }); } }
+  };
+  const r1 = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_taches (3) ; ' }, { k, quand: '2026-12-07' });
+  assert.equal(r1.titre, 'Secret trouvé dans qg_taches (3), à retirer');
+  [...taches.values()][0].statut = 'faite';
+  const r2 = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_etat (1) ; qg_taches (2) ; Le mot de passe Free est Hunter2xyz ; ' }, { k, quand: '2026-12-08' });
+  assert.equal(taches.size, 1, 'une seule tâche');
+  const t = [...taches.values()][0];
+  assert.deepEqual([r2.action, t.statut, t.date], ['maj', 'ouverte', '2026-12-08']);
+  assert.match(t.titre, /^Secret trouvé dans qg_etat \(1\), qg_taches \(2\), /);
+  assert.ok(!t.titre.includes('Hunter2xyz'), 'le titre est masqué aussi');
+  assert.ok(!t.detail.includes('Hunter2xyz'), 'le détail de la tâche est masqué aussi');
+  await assert.rejects(signaler({ sujet: 'autre', detail: '' }, { k }), /sujet inconnu/);
+});
+
+test('sauvegarde 1 : dernière relecture de tout le dossier (tables, schema.json, fonctions.json, restauration.txt) : un secret = code 1', () => {
+  const d = mkdtempSync(join(tmpdir(), 'con2-sauv-'));
+  writeFileSync(join(d, 'qg_taches.jsonl'), JSON.stringify({ id: 'a', titre: `ok ${MASQUE}` }) + '\n');
+  writeFileSync(join(d, 'schema.json'), JSON.stringify({ tables: { qg_taches: ['id', 'refresh_token'] } }));
+  writeFileSync(join(d, 'restauration.txt'), 'qg_taches : 1 lignes restaurées, identiques : ok\nRESTAURATION OK\n');
+  const ok = spawnSync('node', ['scripts/verifier-secrets.mjs', d], { cwd: RACINE, encoding: 'utf8' });
+  assert.equal(ok.status, 0, ok.stderr);
+  for (const [f, contenu] of [['fonctions.json', JSON.stringify({ sql: `-- clé ${AIZA}` })], ['restauration.txt', 'note : digicode 4B7291\n'], ['qg_etat.jsonl', JSON.stringify({ cle: 'x', valeur: { t: 'Le mot de passe Free est Hunter2xyz' } }) + '\n']]) {
+    const d2 = mkdtempSync(join(tmpdir(), 'con2-sauv-'));
+    writeFileSync(join(d2, f), contenu);
+    const r = spawnSync('node', ['scripts/verifier-secrets.mjs', d2], { cwd: RACINE, encoding: 'utf8' });
+    assert.equal(r.status, 1, `${f} : secret non vu`);
+    assert.match(r.stderr, /rien n'est envoyé/);
+    assert.ok(!r.stderr.includes('Hunter2xyz') && !r.stderr.includes(AIZA) && !r.stderr.includes('4B7291'), 'le message ne recopie jamais la valeur');
+  }
+  const y = yml();
+  assert.match(y, /- name: Aucun secret dans la sauvegarde avant son envoi\n\s+id: verif\n\s+if: always\(\) && steps\.copie\.outcome == 'success'\n\s+run: node scripts\/verifier-secrets\.mjs sauvegarde/);
+  assert.ok(y.indexOf('id: verif') > y.indexOf('quoi=definitions') && y.indexOf('id: verif') > y.indexOf('restauration.txt'), 'relecture après schema.json, fonctions.json et restauration.txt');
+  assert.match(y, /--data-urlencode sujet=secret-sauvegarde --data-urlencode "detail=\$SECRETS"/);
+  assert.match(y, /\{ cat sauvegarde\/lecture\.txt; bash scripts\/restaurer-sauvegarde\.sh sauvegarde; \} \| tee sauvegarde\/restauration\.txt/, 'cases masquées par table écrites dans restauration.txt');
+  assert.match(y, /texte\(s\) secret\(s\) masqué\(s\) dans la sauvegarde/);
+});
+
+test('sauvegarde 2 : lecture par clé croissante (cle pour qg_etat, id sinon), comme l’export', async () => {
+  const vus = [];
+  const r = await pageSauvegarde('qg_etat', 'b', async (t, debut, n, select, apres) => { vus.push(apres); return [{ cle: 'c', valeur: {} }, { cle: 'graph:jeton', valeur: {} }]; });
+  assert.deepEqual([vus[0], r.dernier, r.lues, r.lignes.length, r.total], ['b', 'graph:jeton', 2, 1, null]);
+  assert.deepEqual([cleDe('qg_etat'), cleDe('qg_taches')], ['cle', 'id']);
+  const y = yml();
+  assert.match(y, /--data-urlencode quoi=sauvegarde --data-urlencode "table=\$T" --data-urlencode "apres=\$APRES"/);
+  assert.doesNotMatch(y, /quoi=sauvegarde&table=\$T&page=\$P/, 'plus de lecture par position');
+});
+
+test('sauvegarde 3 : total recompté à la fin ; lues < total du début mais ≥ total de la fin = accepté, raison écrite', async () => {
+  assert.deepEqual(await compteTable('qg_pieces', async (t, d, n, select, apres) => { assert.deepEqual([n, select, apres], [1, 'id', '']); return Object.assign([{ id: 'x' }], { total: 41 }); }), { table: 'qg_pieces', total: 41 });
+  await assert.rejects(compteTable('qg_secrets', async () => []), /table inconnue/);
+  const y = yml();
+  assert.match(y, /quoi=compte&table=\$T/);
+  assert.match(y, /\[ -n "\$FIN" \] && \[ "\$LUES" -ge "\$FIN" \] \|\| \{ echo "\$T : \$LUES lignes lues pour \$TOTAL dans la base \(\$\{FIN:-\?\} à la fin\), sauvegarde incomplète"; exit 1; \}/);
+  assert.match(y, /lignes retirées pendant la lecture, accepté" \| tee -a sauvegarde\/lecture\.txt/);
+  assert.match(readFileSync(join(RACINE, 'api/home.js'), 'utf8'), /u\.get\('quoi'\) === 'compte' \? await g\.compteTable/);
+});
+
+test('sauvegarde 4 : longues chaînes signalées dans le LISEZ-MOI de l’export et une tâche unique (plus seulement le journal)', async () => {
+  const r = exportTout({ tables: { qg_taches: [{ id: 'a', titre: 'note Zq81Lm02Np93Kr74Ts65Vu56' }] } });
+  assert.equal(r.relu.ok, true, 'signaler ne bloque pas');
+  assert.match(r.fichiers['LISEZ-MOI.txt'], /LONGUES CHAÎNES À VÉRIFIER \(rien n’est bloqué ; regarder si ce sont des clés\) - nombre 1\r\n {2}- tables\/qg_taches\.csv : longue chaîne à vérifier \(Zq81…, 24 signes\)/);
+  assert.ok(!r.fichiers['LISEZ-MOI.txt'].includes('Zq81Lm02Np93'), 'la chaîne n’est pas recopiée en entier');
+  const d = mkdtempSync(join(tmpdir(), 'con2-sig-')), sauv = join(d, 's');
+  mkdirSync(sauv);
+  writeFileSync(join(sauv, 'qg_taches.jsonl'), JSON.stringify({ id: 'a', titre: 'note Zq81Lm02Np93Kr74Ts65Vu56' }) + '\n');
+  execFileSync('node', ['scripts/export-compta.mjs', '--sauvegarde', sauv, '--sortie', join(d, 'e'), '--signalements', join(d, 'sig.json')], { cwd: RACINE, encoding: 'utf8' });
+  const sig = JSON.parse(readFileSync(join(d, 'sig.json'), 'utf8'));
+  assert.equal(sig.n, 1);
+  assert.match(sig.exemples[0], /Zq81…/);
+  const y = yml();
+  assert.match(y, /--sortie export-tmp --signalements signalements\.json/);
+  assert.match(y, /--data-urlencode sujet=longues-chaines/);
+  const taches = [];
+  const k = { creerTache: async (x) => { taches.push(x); return { action: 'cree' }; }, base: { modifier: async () => {} } };
+  const t = await signaler({ sujet: 'longues-chaines', detail: '1 longue(s) chaîne(s) : tables/qg_taches.csv : Zq81…' }, { k, quand: '2026-12-07' });
+  assert.deepEqual([taches[0].source_id, t.titre], ['signal:longues-chaines', 'Export complet : longues chaînes à vérifier (secret possible)']);
+});

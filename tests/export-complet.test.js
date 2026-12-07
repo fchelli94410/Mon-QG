@@ -194,9 +194,9 @@ test('CON2 : mémoire lue par clé croissante, total compté par la base compar�
   assert.match(y, /--sauvegarde sauvegarde --sauvegarde export-brut --sortie export-tmp/);
   assert.match(y, /mv export-tmp export/, 'export renommé seulement après une relecture bonne (set -e)');
   assert.match(y, /if: always\(\) && steps\.export\.outcome == 'success'\n\s+with:\n\s+name: export-complet-\$\{\{ github\.run_id \}\}\n\s+path: export\/\n\s+retention-days: 90/);
-  assert.match(y, /if: always\(\) && steps\.copie\.outcome == 'success'\n\s+with:\n\s+name: sauvegarde-/, 'sauvegarde avec un secret jamais envoyée');
+  assert.match(y, /if: always\(\) && steps\.copie\.outcome == 'success' && steps\.verif\.outcome == 'success'\n\s+with:\n\s+name: sauvegarde-/, 'sauvegarde avec un secret jamais envoyée');
   assert.doesNotMatch(y, /if: always\(\)\n\s+with:\n\s+name: (export-complet|sauvegarde)-/);
-  for (const plafond of [/plus de 500 pages, sauvegarde incomplète/, /plus de 8000 pages, export incomplet/, /lignes lues pour \$TOTAL dans la base, sauvegarde incomplète/, /lignes lues pour \$TOTAL dans la base, export incomplet/]) assert.match(y, plafond);
+  for (const plafond of [/plus de 500 pages, sauvegarde incomplète/, /plus de 8000 pages, export incomplet/, /lignes lues pour \$TOTAL dans la base \(\$\{FIN:-\?\} à la fin\), sauvegarde incomplète/, /lignes lues pour \$TOTAL dans la base \(\$\{FIN:-\?\} à la fin\), export incomplet/]) assert.match(y, plafond);
   assert.match(readFileSync(join(RACINE, 'api/home.js'), 'utf8'), /quoi'\) === 'export' \? await g\.pageExport\(u\.get\('table'\), u\.get\('apres'\)/);
   const m = readFileSync(join(RACINE, 'docs/MATRICE-EXIGENCES.md'), 'utf8').split('\n').find((l) => l.startsWith('| CON2 |'));
   assert.match(m, /^\| CON2 \| [^|]+ \| partiel \|/, 'le robot n’a jamais tourné : partiel');
