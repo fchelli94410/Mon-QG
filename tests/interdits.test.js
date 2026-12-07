@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { lignesDeCode } from './aide-code.js';
 
 const racine = new URL('../', import.meta.url);
 const fichiers = (dir) => readdirSync(new URL(dir, racine)).flatMap((n) => {
@@ -47,9 +48,303 @@ test('ST6 : aucun mot de passe impots.gouv ou FranceConnect écrit dans le code 
 test('ST3 : le garde-fou refuse l’envoi sur main, l’écriture Supabase directe, la suppression OneDrive ; laisse passer le reste', () => {
   const s = JSON.parse(readFileSync(new URL('.claude/settings.json', racine), 'utf8'));
   assert.ok(JSON.stringify(s.hooks.PreToolUse || []).includes('interdits.sh'), 'garde-fou branché avant chaque commande');
+  // jq lit la commande : sans lui, le garde-fou laisse tout passer (code 0). Échec clair plutôt que « 0 !== 2 » (lot 1a, F5).
+  const jq = spawnSync('bash', ['-c', 'command -v jq'], { cwd: racine });
+  if (jq.status !== 0) assert.fail('jq absent : .claude/hooks/interdits.sh ne peut pas lire la commande et laisse tout passer ; installer jq (présent sur les machines ubuntu-latest de GitHub)');
   const juge = (c) => spawnSync('bash', ['.claude/hooks/interdits.sh'], { cwd: racine, input: JSON.stringify({ tool_input: { command: c } }) }).status;
   const M = 'ma' + 'in';
   for (const c of [`git push origin HEAD:${M}`, `git push -q origin ${M}`, `git -C x push origin ${M}`, `git fetch && git push origin refs/heads/${M}`,
     'curl -X POST https://x.supabase.co/rest/v1/qg_etat -d {}', 'curl -X DELETE https://graph.microsoft.com/v1.0/me/drive/items/1']) assert.equal(juge(c), 2, c);
   for (const c of [`git fetch -q origin ${M} && git push -q origin HEAD:recette`, 'git push -u origin claude/x', 'curl https://x.supabase.co/rest/v1/qg_etat?select=*', 'npm test', `git log origin/${M}`]) assert.equal(juge(c), 0, c);
+});
+
+// ——— Lot 1a (07/12/2026, plan de tests RA-6 ; cahier SEC1, SEC2 ; spec technique § 10) : interdits étendus.
+// Lecture : partie « code » de chaque ligne (commentaires retirés hors chaînes, tests/aide-code.js) ; un commentaire qui
+// parle d'un envoi ou d'une suppression ne compte pas, un texte entre guillemets compte. Un interdit vaut pour toute
+// l'appli : compta comprise (lecture seule). Dans un .bat, les variables « set "X=…" » du fichier sont remplacées avant
+// la recherche (un chemin %C% qui vaut « …OneDrive…\00 - Claude » est vu comme tel).
+// NON COUVERT (dit ici pour la relecture) :
+//  - une adresse, une méthode ou un nom fabriqué par morceaux ('DEL' + 'ETE', '/se' + 'nd', `${verbe}`) ; un verbe en
+//    variable est relevé par le second filet (method: variable), pas sa valeur ;
+//  - un déplacement vers une destination en variable (api/_tri_boite.js deplacer : seules les destinations écrites
+//    'deleteditems' sont relevées) ;
+//  - la corbeille Notion appelée par fetch avec un corps fabriqué ailleurs (seuls in_trash: true et
+//    notion(…, 'PATCH', { archived: true }) écrits sur la ligne sont vus) ;
+//  - un .delete(clé) sur une Map, un Set, des URLSearchParams, un FormData ou des Headers déclarés « X = new … » dans le
+//    même fichier, sur « .headers » (Headers de fetch) ou sur les 2 cas nommés de MEMOIRE_PROGRAMME (fichier + nom) ; un
+//    autre objet du même nom passerait ;
+//  - dans un .bat, seules les variables « set "X=…" » entre guillemets sont lues ; les variables PowerShell ($x) ne sont
+//    pas résolues ;
+//  - les clics des robots du navigateur sur un bouton « Supprimer », « Envoyer » ou « Payer » d'un site ;
+//  - les fichiers effacés hors du dossier OneDrive (temporaires du PC et des robots GitHub : rm, rmSync, del, Remove-Item,
+//    unlink, os.remove en Python).
+const EXT_CODE = /\.(m?js|cjs|ts|html?|svg|css|ya?ml|sh|json|py|bat|cmd|ps1|webmanifest|sql|mts|cts|jsx|tsx|psm1|vbs)$/i;
+const SANS = new Set(['node_modules', '__pycache__', '.git']);
+const existe = (p) => { try { statSync(new URL(p, racine)); return true; } catch { return false; } };
+const arbre = (dir) => {
+  if (dir === 'public/vendor') return []; // bibliothèque tierce minifiée
+  const u = new URL(dir, racine);
+  if (!statSync(u).isDirectory()) return EXT_CODE.test(dir) ? [dir] : [];
+  return readdirSync(u).filter((n) => !SANS.has(n)).flatMap((n) => arbre(`${dir}/${n}`));
+};
+// Périmètre de SEC1 : chaque dossier doit exister, avec un plancher (valeurs du 07/12 moins ~10 %) et un fichier témoin.
+const DOSSIERS = {
+  api: { plancher: 158, temoin: 'api/_direct.js' }, robots: { plancher: 10, temoin: 'robots/commun.mjs' },
+  scripts: { plancher: 7, temoin: 'scripts/mesure-rapprochement.mjs' }, public: { plancher: 36, temoin: 'public/index.html' },
+  '.github': { plancher: 17, temoin: '.github/workflows/recette.yml' }, outils: { plancher: 1, temoin: 'outils/lien-outlook-pc.bat' },
+  pc: { plancher: 21, temoin: 'pc/veilleur.bat' }, '.claude/hooks': { plancher: 2, temoin: '.claude/hooks/interdits.sh' },
+};
+const FICHIERS_SEULS = ['vercel.json', 'package.json', 'eslint.config.js', 'tsconfig.json'];
+const SQL_DOCS = () => readdirSync(new URL('docs', racine)).filter((n) => /\.sql$/i.test(n)).map((n) => `docs/${n}`); // structure de la base
+const OPTIONNELS = ['.githooks']; // absent au 07/12 ; lu s'il apparaît
+// Entrées de la racine laissées hors de SEC1, avec leur raison : toute autre entrée fait échouer (un dossier retiré du
+// périmètre se voit).
+const RACINE_HORS = {
+  '.git': 'historique', node_modules: 'dépendances', tests: 'tests', docs: 'documents (sauf docs/*.sql, lus)', reports: 'documents',
+  research_notes: 'documents', config: 'réglages (lus par SEC2)', '.claude': 'réglages de Claude Code (sauf .claude/hooks, lu)',
+  'CLAUDE.md': 'document', 'README.md': 'document', 'package-lock.json': 'généré par npm', '.gitignore': 'réglage de git',
+};
+const tout = [...Object.keys(DOSSIERS), ...FICHIERS_SEULS, ...OPTIONNELS.filter(existe)].filter(existe).flatMap(arbre)
+  .concat(SQL_DOCS()).sort();
+
+// Variables d'un .bat (set "X=…"), remplacées dans chaque ligne avant la recherche.
+const avecVariables = (p, lignes) => {
+  if (!/\.(bat|cmd)$/i.test(p)) return lignes;
+  const v = {};
+  for (const l of lignes) for (const m of l.matchAll(/\bset\s+"(\w+)=([^"]*)"/gi)) v[m[1].toUpperCase()] = m[2];
+  const remplacer = (s) => { for (let k = 0; k < 4; k++) s = s.replace(/%(\w+)%/g, (x, n) => (v[n.toUpperCase()] ?? x)); return s; };
+  return lignes.map(remplacer);
+};
+const collections = (texte) => new Set([...texte.matchAll(/([\w$]+)\s*=\s*new\s+(?:(?:Weak)?(?:Map|Set)|URLSearchParams|FormData|Headers)\b/g)].map((m) => m[1]));
+const LUS = new Map();
+const lire = (p) => {
+  if (!LUS.has(p)) {
+    const texte = readFileSync(new URL(p, racine), 'utf8');
+    const code = lignesDeCode(p, texte);
+    LUS.set(p, { p, code, cherche: avecVariables(p, code), collections: collections(texte) });
+  }
+  return LUS.get(p);
+};
+// Un motif = [nom, expression, garder?] ; garder(m, ctx) écarte une trouvaille (Map du programme…). Les trouvailles qui se
+// chevauchent comptent pour une : occ = nombre d'appels distincts sur la ligne.
+const trouvailles = (l, motifs, ctx) => {
+  const t = [];
+  for (const [nom, re, garder] of motifs) {
+    for (const m of l.matchAll(new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g'))) {
+      if (!garder || garder(m, ctx)) t.push({ nom, de: m.index, a: m.index + Math.max(1, m[0].length) });
+    }
+  }
+  t.sort((x, y) => x.de - y.de);
+  let occ = 0; let fin = -1;
+  for (const x of t) { if (x.de >= fin) occ++; fin = Math.max(fin, x.a); }
+  return { regles: [...new Set(t.map((x) => x.nom))], occ };
+};
+const releve = (fichiersVus, motifs) => fichiersVus.flatMap((p) => {
+  const f = lire(p);
+  return f.cherche.flatMap((l, i) => {
+    const { regles, occ } = trouvailles(l, motifs, f);
+    return occ ? [{ p, n: i + 1, code: f.code[i].trim(), regles, occ }] : [];
+  });
+});
+// Confronte un relevé à une liste fermée { fichier, motif, n, source } : chaque appel trouvé correspond à une entrée (même
+// fichier, motif trouvé dans la ligne), chaque entrée trouve exactement n lignes, et une ligne permise ne porte qu'UN appel.
+const confronter = (trouves, liste) => {
+  const erreurs = [];
+  const compte = new Map(liste.map((e) => [e, 0]));
+  for (const t of trouves) {
+    const e = liste.find((x) => x.fichier === t.p && x.motif.test(t.code));
+    if (!e) { erreurs.push(`${t.p}:${t.n} (${t.regles.join(', ')}) hors liste fermée : ${t.code.slice(0, 140)}`); continue; }
+    compte.set(e, compte.get(e) + 1);
+    if (t.occ !== 1) erreurs.push(`${t.p}:${t.n} : ligne permise mais ${t.occ} appels (${t.regles.join(', ')}) ; un seul permis par ligne`);
+  }
+  for (const [e, c] of compte) if (c !== e.n) erreurs.push(`${e.fichier} « ${e.motif.source.slice(0, 60)} » : ${c} ligne(s) trouvée(s), ${e.n} attendue(s) (${e.source})`);
+  return erreurs;
+};
+const figer = (liste) => liste.map((e) => `${e.fichier} × ${e.n}`).sort();
+const somme = (liste) => liste.reduce((s, e) => s + e.n, 0);
+
+test('lot 1a : le périmètre de SEC1 est classé depuis la racine ; chaque dossier existe, a son plancher et son témoin', () => {
+  const inclus = new Set([...Object.keys(DOSSIERS).map((d) => d.split('/')[0]), ...FICHIERS_SEULS, ...OPTIONNELS]);
+  const nonClasses = readdirSync(racine).filter((n) => !inclus.has(n) && !RACINE_HORS[n]);
+  assert.deepEqual(nonClasses, [], 'entrée de la racine ni lue ni écartée avec sa raison');
+  for (const [d, { plancher, temoin }] of Object.entries(DOSSIERS)) {
+    assert.ok(existe(d), `${d} existe`);
+    const n = tout.filter((p) => p.startsWith(d + '/')).length;
+    assert.ok(n >= plancher, `${d} : ${n} fichiers lus, plancher ${plancher}`);
+    assert.ok(tout.includes(temoin), `${d} : témoin ${temoin} lu`);
+  }
+  for (const f of FICHIERS_SEULS) assert.ok(tout.includes(f), f);
+  assert.ok(SQL_DOCS().length >= 3 && tout.includes('docs/schema-coeur.sql'), 'docs/*.sql lus');
+});
+
+// ——— SEC1, envoi. Le seul envoi actif est le bouton « Envoyer » appuyé par l'utilisateur, avec sa propre connexion
+// Outlook (api/_direct.js envoyerReponse). Liste fermée ; elle perd le bouton AVEC RET2 (retrait de l'envoi).
+// Un rendez-vous avec invités est un envoi (Outlook envoie l'invitation) : l'écriture de « attendees » est relevée, sa
+// lecture ($select=…,attendees ; e.attendees || []) reste permise.
+const ENVOI = [
+  ['sendMail', /sendMail\b/i], // Graph /me/sendMail, nodemailer sendMail
+  ['/send', /\/send(?![\w-])/], // Graph /me/messages/{id}/send (envoi d'un brouillon)
+  ['/reply /forward', /\/(reply|replyAll|forward)(?![\w-])/i], // Graph : répond ou transfère tout de suite (createReply = brouillon, permis)
+  ['send_message', /send_?message|send_?draft|outlook_send/i], // outils de connecteurs qui envoient
+  ['service d’envoi', /nodemailer|\bsmtps?:\/\/|\bsmtp\.[a-z]|api\.(sendgrid|mailgun|resend|postmarkapp|brevo|sendinblue)\.|gmail\.users\.(messages|drafts)\.send/i],
+  ['invitation', /\battendees\b\s*[:=](?!=)|\.attendees\s*=(?!=)/],
+];
+const ENVOIS_PERMIS = [ // plafond : 2 entrées, 2 lignes
+  { fichier: 'api/_direct.js', motif: /\/me\/messages\/\$\{encodeURIComponent\(r\.did\)\}\/send`, \{ method: 'POST', headers: \{ Authorization: 'Bearer ' \+ atEnvoi,/, n: 1,
+    source: 'SEC1, bouton « Envoyer » appuyé par l’utilisateur (spec technique § 10) ; retiré avec RET2' },
+  { fichier: 'api/_ms.js', motif: /if \(invites\.length\) body\.attendees = invites\.map\(/, n: 1,
+    source: 'invitations Outlook aux invités d’un rendez-vous (api/event.js) : dormant, aucun appel ; à retirer ou à garder sur décision de Franck' },
+];
+const ENVOIS_ATTENDUS = ['api/_direct.js × 1', 'api/_ms.js × 1'];
+
+test('SEC1 : aucun envoi de mail dans tout le code, hors la liste fermée (bouton « Envoyer », invitations dormantes)', () => {
+  assert.ok(ENVOIS_PERMIS.length <= 2 && somme(ENVOIS_PERMIS) <= 2, 'la liste des envois ne fait que rétrécir (2 au plus)');
+  assert.deepEqual(figer(ENVOIS_PERMIS), ENVOIS_ATTENDUS);
+  assert.deepEqual(confronter(releve(tout, ENVOI), ENVOIS_PERMIS), []);
+});
+
+// ——— Second filet (envoi et suppression écrits autrement) : chaîne isolée 'send' ou 'sendMail' (liste fermée vide ;
+// 'DELETE' isolé est déjà relevé par SUPPRESSION) et verbe HTTP en variable (method: x) : les cas réels sont nommés.
+const FILET = [
+  ['chaîne send', /(['"`])(send|sendMail)\1/i],
+  ['verbe en variable', /\bmethod\s*:\s*(?!['"`])[^\s,}]/],
+  ['verbe raccourci', /\{[^}]*\bmethod\s*[,}]/], // { method } ou { method, … }
+  ['verbe en gabarit', /\bmethod\s*:\s*`/],
+];
+const FILET_PERMIS = [
+  { fichier: 'api/_tri_boite.js', motif: /\{ method: ex \? 'PATCH' : 'POST', headers: h,/, n: 1, source: 'règle Outlook créée ou mise à jour (PATCH ou POST, jamais DELETE)' },
+  { fichier: 'public/sites.js', motif: /\{ method: corps \? 'POST' : 'GET',/, n: 1, source: 'réglages des sites (POST ou GET)' },
+  { fichier: 'api/mcp.js', motif: /const \{ id, method, params = \{\} \} = msg;/, n: 1, source: 'méthode JSON-RPC du connecteur lue dans le message reçu, pas un verbe HTTP' },
+  { fichier: 'public/lmnp-jeu.js', motif: /\{ method: methode, credentials: 'same-origin'/, n: 1, source: 'écran compta : methode = POST par défaut, PATCH pour une réponse au journal' },
+];
+test('SEC1 : second filet : aucune chaîne « send » isolée ; verbe HTTP en variable seulement aux cas nommés', () => {
+  assert.deepEqual(figer(FILET_PERMIS), ['api/_tri_boite.js × 1', 'api/mcp.js × 1', 'public/lmnp-jeu.js × 1', 'public/sites.js × 1']);
+  assert.deepEqual(confronter(releve(tout, FILET), FILET_PERMIS), []);
+});
+
+// ——— SEC1, suppressions. Liste fermée : P3 + G59 (spec technique § 10, docs/DECISIONS-AGENDA.md G59), toutes vers
+// « Éléments supprimés » d'Outlook. Plus les exceptions techniques nommées (aucune donnée de l'utilisateur) et les lectures
+// du mot « deleteditems » (pas des suppressions). Tout appel nouveau fait échouer ; une entrée ne peut que partir.
+// Mémoire du programme (rien chez Outlook, OneDrive ou en base) que collections() ne voit pas : fichier + nom. Les autres
+// (CACHE, caches de _gestion.js, verrous, JETONS…) sont déclarés « new Map/Set » dans leur fichier.
+const MEMOIRE_PROGRAMME = [
+  { fichier: 'api/_souvenirs.js', nom: 'lignes' }, // REFUS.lignes : Map écrite dans un objet (lignes: new Map())
+  { fichier: 'public/sw.js', nom: 'caches' }, // Cache API du navigateur (anciennes versions de l'appli hors ligne)
+];
+const pasMemoire = (m, ctx) => !ctx.collections.has(m[1]) && !(m[1] === 'headers' && m.input[m.index - 1] === '.')
+  && !MEMOIRE_PROGRAMME.some((x) => x.fichier === ctx.p && x.nom === m[1]);
+const SUPPRESSION = [
+  ['DELETE', /(['"`])delete\1|-X\s*['"]?DELETE\b|--request[=\s]+['"]?DELETE\b|-Method\s+['"]?Delete\b|Invoke-(RestMethod|WebRequest)\b[^\n]*\bDelete\b/i], // fetch, $batch, Supabase REST, curl, PowerShell
+  ['deleteditems', /deleteditems/i], // déplacement vers « Éléments supprimés »
+  ['permanentDelete', /permanentDelete/i],
+  ['client .delete()', /\.delete\(\s*(\)|\{)|\b(axios|got|ky|superagent|supabase|requests|httpx|session)\.del(ete)?\(/], // client Supabase, HTTP, Python
+  ['objet.delete(x)', /\b([\w$]+)\.delete\(\s*\S/, pasMemoire], // autre .delete(…) : hors Map et Set du programme
+  ['corbeille Notion', /in_trash['"]?\s*:\s*true|notion\([^)]*['"]PATCH['"]\s*,\s*\{\s*['"]?archived['"]?\s*:\s*true/], // la case « Archivé » n'est pas une suppression
+  ['SQL', /\bDELETE\s+FROM\b|\bDROP\s+(SCHEMA|FUNCTION|TABLE|VIEW)\b|\bTRUNCATE\b/i],
+  ['écrasement OneDrive', /conflictBehavior['"]?\s*[:=]\s*['"]?replace/i], // un dépôt qui remplace un fichier existant
+  ['effacement OneDrive', /(\bunlink(Sync)?\(|\brmSync\(|\bfs\.rm\(|\bRemove-Item\b|(^|[\s(&|])(del|erase|rd|rmdir)\s|\brm\s)[^\n]*(OneDrive|00 - Claude)/i], // fichier local du dossier OneDrive
+];
+const P3 = 'P3, accordé par l’utilisateur (spec technique § 10)';
+const G59 = 'G59, docs/DECISIONS-AGENDA.md:76 (spec technique § 10, signée le 07/12)';
+// Les 5 lignes du tableau de la spec technique § 10 (8 lignes de code).
+const SUPPRESSIONS_PERMISES = [
+  { fichier: 'api/_tri_boite.js', motif: /deplacer\(at, d\.value\.map\(\(m\) => \(\{ id: m\.id, vers: 'deleteditems' \}\)\)\)/, n: 1, source: `« Sans intérêt » de plus de 30 jours (150 par nuit) ; ${P3}` },
+  { fichier: 'api/_tri.js', motif: /if \(m\.aRanger\) \{ moves\.push\(\{ id: m\.id, vers: 'deleteditems' \}\); parDossier\[CORBEILLE\]/, n: 3, source: `pub, avis de connexion, code mis dans « À ranger » ; ${P3}, accord du 03/12` },
+  { fichier: 'api/_tri.js', motif: /\.some\(\(x\) => x\.id !== m\.id\)\) \{ moves\.push\(\{ id: m\.id, vers: 'deleteditems' \}\)/, n: 2, source: `copie en double d’un mail dont l’original est dans « Archive » ; ${G59}` },
+  { fichier: 'api/_tri_boite.js', motif: /fetch\(`\$\{G\}\/me\/mailFolders\/\$\{f\.id\}`, \{ method: 'DELETE'/, n: 1, source: `dossier de mails vide créé par le rangement ; ${G59}` },
+  { fichier: 'api/_rdvmail.js', motif: /fetch\(`\$\{G\}\/me\/events\/\$\{encodeURIComponent\(id\)\}`, \{ method: 'DELETE'/, n: 1, source: `rendez-vous posé par Mon QG, sur « Annuler » ; ${G59}` },
+];
+const SUPPRESSIONS_ATTENDUES = ['api/_rdvmail.js × 1', 'api/_tri.js × 2', 'api/_tri.js × 3', 'api/_tri_boite.js × 1', 'api/_tri_boite.js × 1'];
+const T = 'exception technique nommée, spec technique § 10 (aucune donnée de l’utilisateur)';
+const EXCEPTIONS_TECHNIQUES = [
+  { nom: 'verrou', fichier: 'api/_coeur/base.js', motif: /rest\(`qg_etat\?cle=eq\.\$\{enc\(cle\)\}`, \{ method: 'DELETE'/, n: 1, source: `verrou en base ; ${T}` },
+  { nom: 'ménage de la mémoire', fichier: 'api/_souvenirs.js', motif: /sb\('qg_memoire\?id=in\.\(' \+ encodeURIComponent\(liste\) \+ '\)', \{ method: 'DELETE'/, n: 1, source: `copies de la mémoire ; ${T}` },
+  { nom: 'abonnements', fichier: 'api/_direct.js', motif: /fetch\(`\$\{G\}\/subscriptions\/\$\{x\.id\}`, \{ method: 'DELETE'/, n: 1, source: `abonnements Outlook en double ; ${T}` },
+  { nom: 'envoi interrompu', fichier: 'api/_pj.js', motif: /fetch\(uploadUrl, \{ method: 'DELETE' \}\)/, n: 1, source: `envoi coupé vers OneDrive ; ${T}` },
+  { nom: 'déconnexion', fichier: 'api/auth/login.js', motif: /req\.method === 'DELETE'/, n: 1, source: `déconnexion (requête reçue, rien n'est supprimé chez Outlook) ; ${T}` },
+  { nom: 'déconnexion', fichier: 'api/login.js', motif: /req\.method === 'DELETE'/, n: 1, source: `déconnexion (requête reçue) ; ${T}` },
+  { nom: 'ordre du veilleur', fichier: 'pc/veilleur.bat', motif: /^del "%C%\\ordre-connexion\.txt"$|^del "%ORDRE%"$/, n: 2,
+    source: `fichiers d'ordre déposés par Claude dans le dossier OneDrive « 00 - Claude », effacés une fois lus ; ${T}` },
+];
+const TECHNIQUES_ATTENDUES = ['api/_coeur/base.js × 1', 'api/_direct.js × 1', 'api/_pj.js × 1', 'api/_souvenirs.js × 1', 'api/auth/login.js × 1', 'api/login.js × 1', 'pc/veilleur.bat × 2'];
+const NOMS_TECHNIQUES = { verrou: 1, 'ménage de la mémoire': 1, abonnements: 1, 'envoi interrompu': 1, déconnexion: 2, 'ordre du veilleur': 1 };
+const L = 'lecture du mot, pas une suppression (spec technique § 10)';
+const LECTURES = [
+  { fichier: 'api/_tri.js', motif: /gget\(j\.at, '\/me\/mailFolders\/deleteditems\?\$select=id'\)/, n: 1, source: L },
+  { fichier: 'api/home.js', motif: /const NOMS_FIXES = \['inbox', 'sentitems', 'drafts', 'deleteditems',/, n: 1, source: L },
+  { fichier: 'api/_souvenirs.js', motif: /\.\.\.\(dossier === 'deleteditems' \? \{ supprime: true \} : \{\}\)/, n: 1, source: L },
+  { fichier: 'api/_souvenirs.js', motif: /for \(const k of \['sentitems', 'deleteditems', 'junkemail', 'drafts', 'inbox', 'archive'\]\)/, n: 1, source: L },
+];
+const LECTURES_ATTENDUES = ['api/_souvenirs.js × 1', 'api/_souvenirs.js × 1', 'api/_tri.js × 1', 'api/home.js × 1'];
+
+test('SEC1 : aucune suppression hors de la liste fermée P3 + G59 et des exceptions techniques nommées', () => {
+  // Listes écrites en dur et plafonds : ne peuvent que baisser.
+  assert.deepEqual(figer(SUPPRESSIONS_PERMISES), SUPPRESSIONS_ATTENDUES);
+  assert.deepEqual(figer(EXCEPTIONS_TECHNIQUES), TECHNIQUES_ATTENDUES);
+  assert.deepEqual(figer(LECTURES), LECTURES_ATTENDUES);
+  assert.ok(SUPPRESSIONS_PERMISES.length <= 5 && somme(SUPPRESSIONS_PERMISES) <= 8, 'P3 + G59 : 5 entrées et 8 lignes de code au plus');
+  assert.ok(EXCEPTIONS_TECHNIQUES.length <= 7 && somme(EXCEPTIONS_TECHNIQUES) <= 8, 'exceptions techniques : 7 entrées et 8 lignes au plus');
+  assert.ok(LECTURES.length <= 4 && somme(LECTURES) <= 4, '4 lectures au plus');
+  for (const [nom, max] of Object.entries(NOMS_TECHNIQUES)) assert.ok(EXCEPTIONS_TECHNIQUES.filter((e) => e.nom === nom).length <= max, `« ${nom} » : ${max} entrée(s) au plus`);
+  assert.ok(EXCEPTIONS_TECHNIQUES.every((e) => NOMS_TECHNIQUES[e.nom]), 'exception technique = un des noms de la spec');
+  assert.ok([...SUPPRESSIONS_PERMISES, ...EXCEPTIONS_TECHNIQUES, ...LECTURES].every((e) => e.source), 'chaque entrée a sa source');
+  assert.deepEqual(confronter(releve(tout, SUPPRESSION), [...SUPPRESSIONS_PERMISES, ...EXCEPTIONS_TECHNIQUES, ...LECTURES]), []);
+});
+
+test('SEC1 : les relevés voient les appels écrits autrement et ignorent commentaires, Map du programme et case « Archivé »', () => {
+  const vu = (code, motifs, p = 'x.js') => {
+    const c = lignesDeCode(p, code);
+    return trouvailles(avecVariables(p, c).at(-1), motifs, { p, collections: collections(code) }).occ;
+  };
+  for (const c of ['fetch(u, { method: "DELETE" })', "await fetch(u, { method: 'delete' })", 'requests.push({ method: `DELETE`, url })',
+    'run: curl -X DELETE https://h/items/1', "moves.push({ id, vers: 'deleteditems' })", "body: { destinationId: 'DeletedItems' }",
+    "await fetch(`${G}/me/messages/${id}/permanentDelete`, { method: 'POST' })", "await sb.from('t').delete().eq('id', 1)",
+    "await notion('pages/' + id, 'PATCH', { archived: true })", "await notion(u, 'PATCH', { in_trash: true })",
+    'Invoke-RestMethod -Uri $u -Method Delete -Headers $h', 'requests.delete(url, headers=h)', 'await client.delete(`/items/${id}`)',
+    "sql('DELETE FROM qg_memoire')", "sql('DROP FUNCTION chercher')", 'u + "?@microsoft.graph.conflictBehavior=replace"', "body: { '@microsoft.graph.conflictBehavior': 'replace' }", 'lignes.delete(x.id)', "fs.unlinkSync('C:/OneDrive/00 - Claude/x.txt')"]) assert.equal(vu(c, SUPPRESSION), 1, c);
+  assert.equal(vu('set "C=%OneDrive%\\00 - Claude"\ndel "%C%\\ordre.txt"', SUPPRESSION, 'x.bat'), 1, 'del d’un chemin OneDrive dans un .bat (variable remplacée)');
+  for (const c of ['erase "%C%\\a.txt"', 'rd /s /q "%C%\\dossier"', 'rmdir "%C%\\d"']) assert.equal(vu(`set "C=%OneDrive%\\00 - Claude"\n${c}`, SUPPRESSION, 'x.bat'), 1, c);
+  assert.equal(vu('set "V=%USERPROFILE%\\x"\ndel "%V%"', SUPPRESSION, 'x.bat'), 0, 'del d’un fichier local hors OneDrive');
+  assert.equal(vu("fetch(a, { method: 'DELETE' }); fetch(b, { method: 'DELETE' })", SUPPRESSION), 2, 'deux appels sur une ligne comptés deux');
+  for (const c of ['const CACHE = new Map(); CACHE.delete(cle);', 'const m = new Map(); m.delete(k);', "const q = new URLSearchParams(s); q.delete('a');",
+    "const f = new FormData(); f.delete('x');", "const h = new Headers(); h.delete('x');", "r.headers.delete('etag');", "// fetch(u, { method: 'DELETE' })", "await modifierItem(id, { archived: true, faitLe: jour })",
+    "const t = 'supprimer';", 'delete objet.cle;', 'u + "?@microsoft.graph.conflictBehavior=fail"']) assert.equal(vu(c, SUPPRESSION), 0, c);
+  for (const c of ["fetch(`${G}/me/sendMail`, o)", "fetch(`${G}/me/messages/${id}/send`, o)", "fetch(`${G}/me/messages/${id}/reply`, o)",
+    "fetch(`${G}/me/messages/${id}/forward`, o)", "outil('send_message', a)", "const t = nodemailer.createTransport(o);",
+    "body.attendees = invites.map(f)", "const ev = { subject, attendees: [{ emailAddress }] }"]) assert.equal(vu(c, ENVOI), 1, c);
+  for (const c of ["fetch(`${G}/me/messages/${id}/createReply`, o)", "fetch(`${G}/me/messages`, { method: 'POST' })", "// envoi : /send",
+    'xhr.send(corps);', "g(at, `/me/events/${id}?$select=organizer,attendees,bodyPreview`)", 'const n = (e.attendees || []).length;',
+    'if (e.attendees === x) n++;']) assert.equal(vu(c, ENVOI), 0, c);
+  for (const c of ["post('send', x)", 'fetch(u, { method: verbe })', 'fetch(u, { method })', 'fetch(u, { method, body })', 'fetch(u, { method: `${v}` })']) assert.equal(vu(c, FILET), 1, c);
+  assert.equal(vu("fetch(u, { method: 'POST' })", FILET), 0, 'verbe écrit : hors second filet');
+});
+
+// ——— SEC1, paiement : le test ST1 « aucune API de paiement » (plus haut) lit api/, robots/, scripts/ sur le texte brut ;
+// celui-ci l'étend à tout le code (écrans, robots GitHub, outils, robot du PC) et à d'autres services de paiement ou de
+// virement. Les pages de relevés ouvertes par les robots (par exemple www.paypal.com/myaccount) ne sont pas des paiements.
+const PAIEMENT = [
+  ['paiement', /api(-m)?(\.sandbox)?\.paypal\.com|@paypal\/|(api|js|checkout)\.stripe\.com|from ['"]stripe['"]|require\(['"]stripe['"]\)|api\.mollie\.com|adyen\.com\/v\d|checkout\.adyen|api\.gocardless\.com|lydia-app|api\.sumup\.com|thirdparty\.qonto\.com|b2b\.revolut\.com|api\.(transfer)?wise\.com|api\.bridgeapi\.io\/v\d\/payment|\/payment-requests\b|\/pisp\b|\/payments\b.*method:\s*['"]POST/i],
+];
+test('SEC1 : aucune API de paiement ni de virement dans tout le code', () => {
+  assert.deepEqual(confronter(releve(tout, PAIEMENT), []), []);
+  const vu = (c) => PAIEMENT[0][1].test(c);
+  assert.ok(vu("fetch('https://api-m.paypal.com/v2/checkout/orders')") && vu("fetch('https://api.stripe.com/v1/charges')") && vu("fetch('https://b2b.revolut.com/api/1.0/pay')"));
+  assert.ok(!vu("goto('https://www.paypal.com/myaccount/settings/')"), 'page de relevés : pas un paiement');
+});
+
+// ——— SEC2 (partie lot 1a) : jamais Gmail ni Google Drive, dans tout le code (hors tests et documents). Gemini
+// (generativelanguage.googleapis.com) et les adresses …@gmail.com reconnues dans les mails restent permis.
+// SEC2, reste au lot 1b (plan de tests § SEC2) : 0 secret dans le dépôt (motifs de clés, « password= ») et 0 secret montré
+// à l'écran (textes rendus par tests/orga-ecran.test.js) : à écrire au lot 1b, pas ici.
+const GOOGLE = [['Gmail ou Drive', /gmail\.googleapis\.com|googleapis\.com\/(upload\/)?(gmail|drive)\b|googleapis\.com\/auth\/(gmail|drive)|drive\.google\.com\/[^\s'"`]*api|\bgoogle\.(gmail|drive)\s*\(|@googleapis\/(gmail|drive)\b/i]];
+const HORS_SEC2 = new Set(['tests', 'docs', 'reports', 'research_notes', 'node_modules', '.git']);
+test('SEC2 (lot 1a) : aucun appel Gmail ni Google Drive dans tout le code (hors tests et documents)', () => {
+  const racineTout = readdirSync(racine).filter((n) => !HORS_SEC2.has(n) && !/\.md$/i.test(n) && n !== 'package-lock.json');
+  const fichiersSec2 = racineTout.flatMap(arbre);
+  assert.ok(fichiersSec2.length > tout.length - SQL_DOCS().length, 'réglages et configuration lus aussi');
+  assert.deepEqual(confronter(releve(fichiersSec2, GOOGLE), []), []);
+  const vu = (c) => GOOGLE[0][1].test(c);
+  for (const c of ['https://gmail.googleapis.com/gmail/v1/users/me/messages', 'https://www.googleapis.com/drive/v3/files', 'https://www.googleapis.com/upload/drive/v3/files',
+    "google.gmail({ version: 'v1' })", 'https://www.googleapis.com/auth/drive.readonly']) assert.ok(vu(c), c);
+  for (const c of ['https://generativelanguage.googleapis.com/v1beta/models', "/@gmail\\.com$/", 'https://calendar.google.com']) assert.ok(!vu(c), c);
 });

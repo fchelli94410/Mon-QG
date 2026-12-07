@@ -244,8 +244,9 @@ OneDrive (messages, dossiers de mails, rendez-vous, fichiers) et tout déplaceme
 5 lignes fait échouer les tests. Exceptions techniques nommées dans le test (elles ne touchent aucune donnée de
 Franck) : verrou en base (`api/_coeur/base.js:140`), ménage de la mémoire (`api/_souvenirs.js:104`), abonnements
 Outlook (`api/_direct.js:29`), envoi interrompu vers OneDrive (`api/_pj.js:117`), déconnexion (`api/auth/login.js:8`,
-`api/login.js:35`). Les lectures du mot `deleteditems` (`_tri.js:637`, `home.js:79` et `:83`, `_souvenirs.js:240`
-et `:250`) ne sont pas des suppressions.
+`api/login.js:35`), ordre du veilleur (`pc/veilleur.bat:15` et `:30` : fichiers d’ordre déposés par Claude dans le
+dossier OneDrive « 00 - Claude », effacés une fois lus). Les lectures du mot `deleteditems` (`_tri.js:637`, `home.js:83`,
+`_souvenirs.js:240` et `:250`) ne sont pas des suppressions ; `home.js:79` est un commentaire.
 
 | Suppression | Où | Accord |
 |---|---|---|
