@@ -187,7 +187,7 @@ test('V3 suite 1 : mot de passe dans une note → masqué jusqu’à la fin de l
   assert.doesNotMatch(envois.join('\n'), /Xx-faux-123/, 'ni envoyée');
   const ps = /** @type {any} */ (preparerRetenir({ titre: 'mot de passe : Xx-faux-123', resume: 'accès banque' }));
   assert.deepEqual([ps.a.titre, ps.a.resume, ps.masques], ['mot de passe : ••••', 'accès banque', 1]);
-  assert.match(ps.attention, /masqués \(••••\), titre compris/);
+  assert.match(ps.attention, /masqués \(••••\) : après « mot de passe », « mdp », « code »…, jusqu'à la fin de la ligne .*, titre compris/);
   // ailleurs (résumé du journal, références d'une fiche) : la valeur entière est masquée, le reste part, la réponse le dit
   const { avecSecretsMasques } = await import('../api/_secret.js');
   let recu = null;
@@ -281,7 +281,7 @@ test('V3 suite 4 : règle du secret → valeur après un mot-clé fort bloquée 
     'Mot de passe : à demander', 'mot de passe + 2FA', 'secret professionnel', 'code : 403 sur le robot', 'code SIRET 12345678900012', 'carte 4970 1012 3456 7890 (clé de Luhn fausse)'];
   for (const t of bloquees) assert.equal(contientSecret(t), true, `raté : ${t}`);
   for (const t of passent) assert.equal(contientSecret(t), false, `faux refus : ${t}`);
-  assert.equal(masquerSecrets('mot de passe : Soleil Levant 94. Rappeler lundi.\nAppeler la banque.').texte, 'mot de passe : ••••\nAppeler la banque.', 'toute la ligne (6e relecture), la ligne suivante gardée');
+  assert.equal(masquerSecrets('mot de passe : Soleil Levant 94. Rappeler lundi.\nAppeler la banque.').texte, 'mot de passe : ••••. Rappeler lundi.\nAppeler la banque.', 'la valeur entière ; « Rappeler lundi » (verbe d’action) et la ligne suivante gardés');
   assert.equal(masquerSecrets('carte 4970 1012 3456 7893 expire en 2028').texte, 'carte •••• expire en 2028');
   // tolérés : masqués, jamais un refus complet (le reste de la note est gardé)
   for (const t of ['le mdp est trop court', 'mot de passe : il faut le changer', 'Mot de passe Google']) assert.ok(!/^••••$/.test(masquerSecrets(t).texte), t);
@@ -298,13 +298,13 @@ test('V3 suite 5 : retenir masque (••••) tout sauf le titre, garde le re
   const corps = [];
   globalThis.fetch = async (_u, o) => { corps.push(String((o && o.body) || '')); return /** @type {any} */ ({ ok: true, status: 201, text: async () => '' }); };
   try {
-    const r = await retenirDiscussion({ titre: 'banque', franck: 'le mdp c’est soleil ; et rappelle la banque lundi', claude: 'noté : rappeler la banque lundi', faits: ['rappeler la banque lundi', 'code wifi : Soleil2024'] });
+    const r = await retenirDiscussion({ titre: 'banque', franck: 'le mdp c’est soleil ; rappeler la banque lundi', claude: 'noté : rappeler la banque lundi', faits: ['rappeler la banque lundi', 'code wifi : Soleil2024'] });
     assert.equal(r.ok, true);
     assert.equal(r.masques, 2);
     assert.match(r.attention, /masqués/);
     const tout = corps.join('\n');
     assert.doesNotMatch(tout, /soleil/i, 'la valeur n’est jamais envoyée');
-    assert.match(tout, /le mdp c’est ••••/, 'masqué jusqu’à la fin de la ligne (6e relecture)');
+    assert.match(tout, /le mdp c’est •••• ; rappeler la banque lundi/, 'le texte de Franck : la valeur masquée, la suite d’action gardée (7e relecture)');
     assert.match(tout, /noté : rappeler la banque lundi/, 'le reste de l’échange est gardé');
   } finally {
     globalThis.fetch = avant;
@@ -432,8 +432,8 @@ test('V3 constat 6 : carte masquée seulement si dite (carte, CB, Visa, Masterca
 
 test('V3 constat 7 : « ! » et « ? » finaux masqués, « => » gardé, « PIN code 1234 », formulaires 2042 C PRO et 2044 passent', async () => {
   const { contientSecret, masquerSecrets } = await import('../api/_secret.js');
-  assert.equal(masquerSecrets('mdp : Soleil94! Rappeler lundi').texte, 'mdp : ••••', 'jusqu’à la fin de la ligne');
-  assert.equal(masquerSecrets('mot de passe : Rex? Voir demain').texte, 'mot de passe : ••••');
+  assert.equal(masquerSecrets('mdp : Soleil94! Rappeler lundi').texte, 'mdp : •••• Rappeler lundi', '« ! » collé masqué, suite d’action gardée (7e relecture)');
+  assert.equal(masquerSecrets('mot de passe : Rex? Voir demain').texte, 'mot de passe : •••• Voir demain');
   assert.equal(masquerSecrets('MDP Qonto => Xx-faux-1').texte, 'MDP Qonto => ••••');
   assert.doesNotMatch(masquerSecrets('PIN code 1234').texte, /1234/);
   for (const t of ['code 2042 C PRO', 'formulaire code 2044']) assert.equal(contientSecret(t), false, t);
@@ -645,4 +645,31 @@ test('V3 r6 F : IBAN bunq cherché dans l’en-tête seulement', () => {
   const rel = { compte: 'bunq', nom: '2026-05 bunq.pdf', bunq: true }, ibans = { 'bunq Montevrain': 'NL12BUNQ0000111122' };
   const corps = 'bunq\nStatement May 1, 2026 - May 31, 2026\n2026-05-03 2026-05-03 Virement vers NL12 BUNQ 0000 1111 22 - 10,00 €';
   assert.ok(RL.jugerReleve({ rel, texte: corps, lues: [{ date: '2026-05-03' }], sousComptes: SOUS_BUNQ, ibans }).nonLu, 'IBAN dans une opération : ignoré');
+});
+
+// 7e relecture (07/12) : dernières retouches, vérifiées sur le résultat
+test('V3 r7 1 : lecture partielle (lignes date + montant vues > 2 × lues et au moins 2 de plus) = « non lu »', () => {
+  const rel = { compte: 'BRED', nom: '2026-05 BRED.pdf' };
+  const texte = BRED_TETE(['03/05/2026  PRLV FREE   30,00', '05/05/2026  CB FNAC   42,00', '07/05/2026  CB SNCF   55,00', '09/05/2026  VIR LOYER   650,00'].join('\n'));
+  const j = RL.jugerReleve({ rel, texte, lues: [{ date: '2026-05-03' }] });
+  assert.equal(j.nonLu && j.nonLu.raison, 'lecture partielle : 4 vues, 1 lues');
+  assert.ok(RL.jugerReleve({ rel, texte, lues: [1, 2, 3].map(() => ({ date: '2026-05-05' })) }).lu, '4 vues, 3 lues : lu');
+});
+
+test('V3 r7 2-4 : suite d’action ou date gardée ; ligne suivante masquée seulement si un seul mot ; « . » sans espace ne coupe pas', async () => {
+  const { masquerSecrets } = await import('../api/_secret.js');
+  assert.equal(masquerSecrets('mdp : Soleil94! Rappeler lundi').texte, 'mdp : •••• Rappeler lundi');
+  assert.equal(masquerSecrets('mot de passe : Soleil, RDV le 12/11').texte, 'mot de passe : ••••, RDV le 12/11');
+  assert.equal(masquerSecrets('mdp : Soleil ; 12/11 payer le loyer').texte, 'mdp : •••• ; 12/11 payer le loyer');
+  assert.equal(masquerSecrets('mdp : Soleil, chat').texte, 'mdp : ••••', 'pas un verbe d’action : masqué');
+  assert.equal(masquerSecrets('mdp : dans Bitwarden\nAppeler le notaire demain').texte, 'mdp : dans Bitwarden\nAppeler le notaire demain');
+  for (const t of ['mot de passe : voir Bitwarden, entrée free.fr', 'mot de passe : dans Bitwarden, entrée impots.gouv.fr', 'mot de passe : Bitwarden entrée amazon.fr']) assert.equal(masquerSecrets(t).texte, t, t);
+});
+
+test('V3 r7 5 : année d’une période sans année (contraire au nom), « + code SMS », « code personnel à 6 chiffres », « +33 6… » masqué', () => {
+  const j = RL.jugerReleve({ rel: { compte: 'BRED', nom: '2027-01 BRED.pdf' }, texte: 'Relevé de compte du 28/11 au 27/12', lues: [{ date: '2026-12-02' }] });
+  assert.equal(j.nonLu && j.nonLu.raison, 'période contraire au nom (2026-11-28 au 2026-12-27)');
+  for (const mode of ['mot de passe + code SMS', 'code personnel à 6 chiffres']) assert.ok('valeurs' in S.controlerSaisie({ ...FICHE_SITE, mode }), mode);
+  const r = /** @type {any} */ (S.controlerSaisie({ ...FICHE_SITE, mode: 'code envoyé par SMS au +33 6 12 34 56 78' }));
+  assert.equal(r.valeurs && r.valeurs.mode, 'code envoyé par SMS au ••••');
 });

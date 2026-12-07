@@ -6,7 +6,8 @@
 //   au 27/05/2026 », « du 28/04 au 27/05 » (année du nom), « du 1 au 31 mai 2026 », « du 1er janvier 2026 au 30 juin 2026 »,
 //   « May 1, 2026 - May 31, 2026 », « 2026-01-01 - 2026-06-30 » ; une date impossible (américaine) est sautée, la recherche continue.
 //   Export cumulé : la période peut aussi être dans le nom (« bunq Arles 2026-01-01_2026-06-30.pdf »).
-// - règle unique du « lu » (6e relecture) : un relevé est lu si au moins une opération est lue. Sinon il n'est lu que si AUCUNE
+// - règle unique du « lu » (6e relecture) : un relevé est lu si au moins une opération est lue (mais « non lu (lecture partielle) »
+//   si les lignes date + montant vues sont plus du double des opérations lues, et au moins 2 de plus : 7e relecture). Sinon il n'est lu que si AUCUNE
 //   ligne ne ressemble à une opération (une date et un montant sur la même ligne, hors lignes de solde) ET si l'ancien solde égale
 //   le nouveau ou si « aucune opération / aucun mouvement » figure en haut, sur une ligne courte (zeroOperationAccepte).
 //   Une période lue près d'un mot-clé qui ne contient pas le mois du nom = « non lu (période contraire au nom) » ; seul le refus
@@ -33,13 +34,14 @@ const MOTIFS = [
   [new RegExp(`(\\d{1,2})(?:er)?\\s+${MOIS}\\s+(20\\d\\d)\\s*(?:au|à|to|-|–|—)\\s*(\\d{1,2})(?:er)?\\s+${MOIS}\\s+(20\\d\\d)`, 'gi'), (m) => (moisMot(m[2]) && moisMot(m[5]) ? [iso(m[3], moisMot(m[2]), m[1]), iso(m[6], moisMot(m[5]), m[4])] : null)],
   [new RegExp(`${MOIS}\\s+(\\d{1,2}),?\\s+(20\\d\\d)\\s*(?:-|–|—|to|au)\\s*${MOIS}\\s+(\\d{1,2}),?\\s+(20\\d\\d)`, 'gi'), (m) => (moisMot(m[1]) && moisMot(m[4]) ? [iso(m[3], moisMot(m[1]), m[2]), iso(m[6], moisMot(m[4]), m[5])] : null)],
   [new RegExp(`\\bdu\\s+(\\d{1,2})(?:er)?\\s+au\\s+(\\d{1,2})\\s+${MOIS}\\s+(20\\d\\d)`, 'gi'), (m) => (moisMot(m[3]) ? [iso(m[4], moisMot(m[3]), m[1]), iso(m[4], moisMot(m[3]), m[2])] : null)],
-  [/\bdu\s+(\d{1,2})[/.](\d{1,2})\s+au\s+(\d{1,2})[/.](\d{1,2})(?![/.]\d)/gi, (m, an) => (an ? [iso(Number(m[4]) < Number(m[2]) ? an - 1 : an, m[2], m[1]), iso(an, m[4], m[3])] : null)]
+  // sans année : celle du nom, reculée d'un an si la fin tombe après le mois du nom (« du 28/11 au 27/12 » sous « 2027-01 » = 2026)
+  [/\bdu\s+(\d{1,2})[/.](\d{1,2})\s+au\s+(\d{1,2})[/.](\d{1,2})(?![/.]\d)/gi, (m, an, moisNom) => { if (!an) return null; const aAu = Number(m[4]) > moisNom ? an - 1 : an; return [iso(Number(m[2]) > Number(m[4]) ? aAu - 1 : aAu, m[2], m[1]), iso(aAu, m[4], m[3])]; }]
 ];
 
 /** Plages candidates d'un morceau de texte, dans l'ordre. @param {string} t @param {number} [an] année du nom (dates sans année) */
-function plages(t, an) {
+function plages(t, an, moisNom = 12) {
   const out = [];
-  for (const [re, f] of MOTIFS) for (const m of t.matchAll(re)) { const r = f(m, an); if (r && r[0] && r[1] && r[0] <= r[1]) out.push({ du: r[0], au: r[1], i: Number(m.index) }); }
+  for (const [re, f] of MOTIFS) for (const m of t.matchAll(re)) { const r = f(m, an, moisNom); if (r && r[0] && r[1] && r[0] <= r[1]) out.push({ du: r[0], au: r[1], i: Number(m.index) }); }
   return out.sort((a, b) => a.i - b.i).map(({ du, au }) => ({ du, au }));
 }
 
@@ -56,7 +58,7 @@ export function lirePeriode(nom, texte = '', { cumule = false } = {}) {
   const lignes = String(texte || '').split('\n').slice(0, 40);
   for (let i = 0; i < lignes.length; i++) {
     if (!MOT_CLE.test(lignes[i])) continue;
-    const p = plages(`${lignes[i]} ${lignes[i + 1] || ''}`, an).find(longueurOk);
+    const p = plages(`${lignes[i]} ${lignes[i + 1] || ''}`, an, mn ? Number(mn[2]) : 12).find(longueurOk);
     if (p) return duNom(p) ? { periode: p } : { contraire: p };
   }
   if (cumule) { const p = plages(String(nom || '').replace(/_/g, ' - '), an).find(longueurOk); if (p) return duNom(p) ? { periode: p } : { contraire: p }; }
@@ -118,6 +120,9 @@ export function jugerReleve({ rel, texte, lues, sousComptes = [], ibans = {}, au
   const non = (raison) => ({ nonLu: { compte, nom: rel.nom, raison } });
   if (!String(texte || '').trim()) return non('PDF illisible (scanné, texte vide)');
   const ops = (lues || []).filter(Boolean);
+  // lecture partielle (7e relecture) : nettement plus de lignes date + montant vues que d'opérations lues
+  const vues = lignesOperations(texte).length;
+  if (ops.length && vues > 2 * ops.length && vues - ops.length >= 2) return non(`lecture partielle : ${vues} vues, ${ops.length} lues`);
   if (!ops.length && !zeroOperationAccepte(texte)) return non('aucune opération lue alors que le relevé en montre, ou sans « aucune opération » ni soldes égaux (mise en page changée ?)');
   const cumule = !!rel.bunq || /^(?:N26|Trade Republic)$/.test(compte);
   const lp = lirePeriode(rel.nom, texte, { cumule });

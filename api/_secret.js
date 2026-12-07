@@ -52,7 +52,7 @@ const GEST = '(?:gestionnaire(?:\\s+de\\s+mots?\\s+de\\s+passe)?|coffre(?:[\\s-]
 const RANGE = '(?:(?:il\\s+|elle\\s+)?(?:reste|est|range|rangee|note|notee|garde|gardee|stocke|stockee|enregistre|enregistree|memorise|mis|mise|se\\s+trouve)\\s+)?';
 // nom d'entrée : un nom de site (lettres, point, tiret ; 2 mots au plus) ; un chiffre = une valeur, masquée (6e relecture)
 const RE_GEST = new RegExp(`^${RANGE}(?:(?:voir|dans|chez|sur|sous|(?:gere|geree)\\s+(?:par|dans|avec))\\s+)?${DET}${GEST}(?:\\s*,?\\s*(?:entree|fiche|element)\\s+[a-z][a-z.-]{1,19}(?:\\s+[a-z][a-z.-]{1,19})?)?$`);
-const MODE1 = '(?:2fa|double\\s+authentification|authentification\\s+(?:forte|a\\s+deux\\s+facteurs)|certicode(?:\\s+plus)?|securpass|sms|code\\s+(?:sur|par)\\s+(?:e-?mail|mail|sms)|(?:l\\s*)?appli(?:cation)?(?:\\s+(?:authenticator|bancaire|mobile))?|authenticator|seule?|site|(?:microsoft|google)\\s+authenticator|par\\s+(?:sms|e-?mail|mail)|(?:connexion\\s+)?(?:google|apple|franceconnect|france\\s+connect)|cle\\s+de\\s+securite|face\\s+id|touch\\s+id|empreinte)';
+const MODE1 = '(?:2fa|double\\s+authentification|authentification\\s+(?:forte|a\\s+deux\\s+facteurs)|certicode(?:\\s+plus)?|securpass|sms|code\\s+(?:(?:sur|par)\\s+)?(?:e-?mail|mail|sms)|(?:l\\s*)?appli(?:cation)?(?:\\s+(?:authenticator|bancaire|mobile))?|authenticator|seule?|site|(?:microsoft|google)\\s+authenticator|par\\s+(?:sms|e-?mail|mail)|(?:connexion\\s+)?(?:google|apple|franceconnect|france\\s+connect)|cle\\s+de\\s+securite|face\\s+id|touch\\s+id|empreinte)';
 const RE_MODE = new RegExp(`^(?:(?:\\+|&|et|ou|avec|puis)\\s*)?${MODE1}(?:\\s*(?:\\+|&|\\/|et|ou|avec|puis)\\s*${MODE1})*$`);
 const VERBE = '(?:a\\s+(?:changer|reinitialiser|demander|refaire|recuperer|creer|definir|renouveler|mettre\\s+a\\s+jour)|changee?s?|change|reinitialisee?|oubliee?|recue?|envoyee?|perdue?|expiree?|geree?|modifiee?|bloquee?|renouvelee?|inconnue?|perimee?)';
 const DATE = '(?:(?:le|du|depuis|en|au)\\s+)?(?:\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?|\\d{1,2}(?:er)?\\s+(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?:\\s+20\\d\\d)?|20\\d\\d|hier|aujourd\\s*[\'’]?\\s*hui)';
@@ -63,6 +63,11 @@ function indication(v) {
   const x = v.replace(/[«»"“”()]/g, ' ').replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim().replace(/[.!?,;]+$/, '');
   return !x || v === MASQUE || RE_GEST.test(x) || RE_MODE.test(x) || RE_VERBE.test(x) || RE_RIEN.test(x);
 }
+
+// suite gardée après une valeur masquée : verbe d'action courant ou date, après une ponctuation et une espace
+const ACTIONS = 'rappeler|rappelle|appeler|appelle|voir|envoyer|envoie|payer|paye|rdv|rendez[\\s-]*vous|relancer|relance|verifier|demander|demande|contacter|ecrire|prevoir|penser|signer|deposer|transmettre|attendre|noter|faire|passer|regler|valider|rappel';
+const DATES_SUITE = '\\d{1,2}\\/\\d{1,2}|\\d{1,2}(?:er)?\\s+(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|aujourd|ce\\s+soir|la\\s+semaine|le\\s+\\d{1,2}';
+const RE_SUITE = new RegExp(`([.;,!?]+)\\s+(?=(?:${ACTIONS}|${DATES_SUITE})(?![a-z]))`);
 
 /** Clé de Luhn d'une suite de chiffres. @param {string} d */
 function luhn(d) {
@@ -93,16 +98,20 @@ export function passagesSecrets(t) {
       if (n[fin] !== '\n') continue;
       debutV = fin + 1; fin = finLigne(debutV);
     }
-    // phrases de tête qui ne sont qu'une indication : gardées ; tout le reste de la ligne est masqué
+    // phrases de tête qui ne sont qu'une indication : gardées ; tout le reste de la ligne est masqué, sauf une suite qui commence
+    // (après « . », « ; », « , », « ! » ou « ? » et une espace) par un verbe d'action courant ou une date (7e relecture) ;
+    // un « . » ne coupe que suivi d'une espace (« free.fr », « impots.gouv.fr » restent d'un seul morceau)
     let k = debutV;
-    for (const ph of n.slice(debutV, fin).matchAll(/[^.!?;]*(?:[.!?;]+(?=\s|$)|$)/g)) {
+    for (const ph of n.slice(debutV, fin).matchAll(/(?:[^.!?;]|[.!?;](?!\s|$))*(?:[.!?;]+(?=\s|$)|$)/g)) {
       if (!ph[0]) break;
       const v = ph[0].trim().replace(/^["'«“(\s]+|["'»”)\s.!?;]+$/g, '').trim();
       if (v && !indication(v)) break;
       k = debutV + Number(ph.index) + ph[0].length;
     }
-    const reste = n.slice(k, fin);
+    let reste = n.slice(k, fin);
     if (!reste.trim()) { if (n[fin] === '\n') { const vs = valeurSeule(fin + 1); if (vs) out.push(vs); } continue; }
+    const suite = RE_SUITE.exec(reste);
+    if (suite) reste = reste.slice(0, suite.index + (/^[!?]/.test(suite[1]) && /\S/.test(reste[suite.index - 1] || '') ? suite[1].length : 0)); // « Soleil94! » : le « ! » collé est masqué
     out.push({ debut: k + (reste.length - reste.trimStart().length), fin: k + reste.trimEnd().length });
   }
   for (const m of n.matchAll(RE_CODE)) {
@@ -130,7 +139,7 @@ export function contientSecret(t) {
 // mots-clés composés (code PIN, code d'accès, codes de secours, code wifi, code secret…) : jugés par contientSecret avec indication()
 const COMPOSES = `pin|d${AP}acces|d${AP}immeuble|(?:de\\s+)?(?:recuperation|secours|verification|connexion)|d${AP}activation|a\\s+usage|cb|carte|wifi|secret|confidentiel|de\\s+la\\s+porte|porte`;
 const RE_CODE_MOT = new RegExp(`(?<![a-z0-9_.@-])codes?(?![a-z0-9_@-])(?!\\s+(?:${CODES_PUBLICS})(?![a-z]))(?!\\s*(?:${COMPOSES})(?![a-z]))`, 'g');
-const RE_CODE_MODE = /^(?:(?:par\s+|via\s+)?(?:sms|e-?mail|mail|appli(?:cation)?|telephone|microsoft|google|apple|authenticator)|personnel|perso|unique|temporaire|provisoire|de\s+(?:connexion|verification|confirmation)\s+par\s+(?:sms|e-?mail|mail)|a\s+\d{1,2}\s+chiffres|(?:envoye|recu)\s+par\s+(?:sms|e-?mail|mail|courrier)(?:\s+au\s+(?:0\d(?:[ .-]?\d\d){0,4}|\+33(?:[ .-]?\d){9}))?|(?:sur|par)\s+(?:e-?mail|mail|sms))$/;
+const RE_CODE_MODE = /^(?:(?:par\s+|via\s+)?(?:sms|e-?mail|mail|appli(?:cation)?|telephone|microsoft|google|apple|authenticator)|personnel(?:\s+a\s+\d{1,2}\s+chiffres)?|perso|unique|temporaire|provisoire|de\s+(?:connexion|verification|confirmation)\s+par\s+(?:sms|e-?mail|mail)|a\s+\d{1,2}\s+chiffres|(?:envoye|recu)\s+par\s+(?:sms|e-?mail|mail|courrier)(?:\s+au\s+(?:0\d(?:[ .-]?\d\d){0,4}|\+33(?:[ .-]?\d){9}))?|(?:sur|par)\s+(?:e-?mail|mail|sms))$/;
 /** Écran des sites (champ refusé, pas masqué) : tout ce qui suit « mot de passe / mdp / code » et n'est pas une indication de la
  *  liste fermée est refusé (« Mot de passe soleil » n'est plus enregistré en clair ; « Mot de passe Google » = connexion Google).
  *  @param {any} t */
@@ -171,15 +180,16 @@ export function masquerDans(v, profondeur = 0) {
 }
 
 /**
- * Entrée d'une note de Claude : tout passage secret est masqué (••••) jusqu'à la fin de la phrase, titre compris (4e relecture) ; le
- * reste est gardé et la réponse le dit. Un champ « refuser » (vide par défaut) garde un refus complet pour qui le demande.
+ * Entrée d'une note de Claude : après un mot-clé fort, la valeur est masquée (••••) jusqu'à la fin de la LIGNE, titre compris, sauf
+ * les indications de tête et une suite qui commence par un verbe d'action ou une date ; une valeur seule à la ligne suivante aussi ;
+ * codes chiffrés et n° de carte masqués. Le reste est gardé et la réponse le dit. Un champ « refuser » (vide par défaut) garde un refus complet pour qui le demande.
  * @param {any} a @param {{ refuser?: string[] }} [o] @returns {{ erreur: string } | { a: any, masques: number, attention?: string }}
  */
 export function preparerNote(a, { refuser = [] } = {}) {
   if (secretDans(refuser.map((k) => a && a[k]))) return { erreur: MESSAGE_SECRET };
   const m = masquerDans(a || {});
   if (!m.n) return { a, masques: 0 };
-  return { a: m.v, masques: m.n, attention: `${m.n} passage(s) qui ressemblaient à un mot de passe, un code ou un n° de carte ont été masqués (${MASQUE})${secretDans(a && a.titre) ? ', titre compris' : ''} ; le reste est enregistré.` };
+  return { a: m.v, masques: m.n, attention: `${m.n} passage(s) qui ressemblaient à un mot de passe, un code ou un n° de carte ont été masqués (${MASQUE}) : après « mot de passe », « mdp », « code »…, jusqu'à la fin de la ligne (sauf une suite qui commence par un verbe d'action ou une date)${secretDans(a && a.titre) ? ', titre compris' : ''} ; le reste est enregistré tel quel.` };
 }
 
 /** retenir (mémoire des discussions) : tout est masqué, titre compris, et la réponse le dit. @param {any} a */
