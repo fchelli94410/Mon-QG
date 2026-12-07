@@ -18,6 +18,7 @@ import { noteProuvee, noteAFaireVoir, chiffresDePerso, traiteParNote } from './_
 //  - Scan sans texte : note gardée « à faire voir à Franck » (décision proposée), plus relancée à la relecture.
 const avecTexte = (v) => ({ ...v, prouve: v.prouve === true, texte: `${v.libelle} : ${v.montant} €` });
 const fr = (m) => `${m} €`;
+const motifDeux = (n) => `deux pièces prouvées disent ${fr(n.montant)} (${n.source}) et ${fr(n.conflit.montant)} (${n.conflit.source})`;
 export function valeurConnue(doc, an, perso = PERSO) {
   const k = doc && doc.connu;
   if (!k) return null;
@@ -34,11 +35,15 @@ export function valeurConnue(doc, an, perso = PERSO) {
   const notesDe = (Array.isArray(a.notes) ? a.notes : []).filter((x) => x && Number.isFinite(x.montant) && ((spec.cle && x.cle === spec.cle) || (re && re.test(String(x.libelle || '')))));
   const prouvees = notesDe.filter(noteProuvee);
   // valeur de perso.json : prouvée par une note du même montant, contredite par une note prouvée d'un autre montant
+  // 3e relecture : montants comparés sans le signe ; deux pièces prouvées en désaccord = conflit (point 3) ; scan sans texte =
+  // « illisible, à faire voir à Franck » (point 8)
   const dePerso = (libelle, montant) => {
-    if (prouvees.some((x) => x.montant === montant)) return avecTexte({ libelle, montant, source: src, prouve: true });
+    const deux = prouvees.find((x) => x.conflit && x.conflit.prouve);
+    if (deux) return avecTexte({ libelle, montant: deux.montant, source: deux.source, prouve: false, conflit: { motif: motifDeux(deux) } });
+    if (prouvees.some((x) => Math.abs(x.montant) === Math.abs(montant))) return avecTexte({ libelle, montant, source: src, prouve: true });
     const contraire = prouvees[0];
     if (contraire) return avecTexte({ libelle, montant: contraire.montant, source: contraire.source, prouve: false, conflit: { perso: montant, piece: contraire.montant, motif: `perso.json dit ${fr(montant)}, la pièce dit ${fr(contraire.montant)} (${contraire.source})` } });
-    return avecTexte({ libelle, montant, source: src, prouve: false });
+    return avecTexte({ libelle, montant, source: src, prouve: false, ...(notesDe.some(noteAFaireVoir) ? { aFaireVoir: true } : {}) });
   };
   if (spec.cle) {
     const v = String(spec.cle).split('.').reduce((o, x) => (o && typeof o === 'object' ? o[x] : undefined), a);
@@ -49,7 +54,7 @@ export function valeurConnue(doc, an, perso = PERSO) {
   const n = notesDe[0];
   if (!n) return null;
   // note prouvée qu'une lecture non prouvée a contredite (noterChiffreDans) : valeur prouvée montrée, à revérifier
-  const conflit = noteProuvee(n) && n.conflit ? { motif: `valeur prouvée ${fr(n.montant)} (${n.source}), nouvelle lecture ${fr(n.conflit.montant)} sans preuve` } : null;
+  const conflit = noteProuvee(n) && n.conflit ? { motif: n.conflit.prouve ? motifDeux(n) : `valeur prouvée ${fr(n.montant)} (${n.source}), nouvelle lecture ${fr(n.conflit.montant)} sans preuve` } : null;
   return avecTexte({ libelle: n.libelle, montant: n.montant, source: n.source || 'noté par Claude', prouve: noteProuvee(n) && !conflit, ...(conflit ? { conflit } : {}), ...(noteAFaireVoir(n) ? { aFaireVoir: true } : {}) });
 }
 // Chiffres notés par Claude (qg_etat « chiffres_connus » : { annee2025: [{ cle, libelle, montant, source, date }] }) ajoutés à perso.json
@@ -69,10 +74,15 @@ export function noterChiffreDans(notes, { an, cle, libelle, montant, source, rel
   const nouvelle = { ...(cle ? { cle } : {}), libelle, montant, source: source || 'noté par Claude', date, relu: relu === true, ...(preuve ? { preuve } : {}), ...(methode ? { methode } : {}), ...(a_faire_voir ? { a_faire_voir: true } : {}) };
   const avant = tous.find((x) => x && meme(x) && noteProuvee(x));
   const l = tous.filter((x) => !meme(x));
+  // 3e relecture (point 3) : deux valeurs prouvées différentes = conflit (rouge), jamais un écrasement silencieux ; un conflit
+  // entre deux pièces prouvées n'est effacé ni par une relecture ni par une troisième lecture
+  const deux = avant && avant.conflit && avant.conflit.prouve ? avant.conflit : null;
+  const egal = avant && Math.abs(avant.montant) === Math.abs(montant);
   if (avant && !noteProuvee(nouvelle)) {
     const { conflit: _c, ...garde } = avant;
-    l.push(avant.montant === montant ? { ...garde, libelle, ...(cle ? { cle } : {}) } : { ...avant, conflit: { montant, source: nouvelle.source, date } });
-  } else l.push(nouvelle); // 05/12 (A09) ; 06/12 (V1) preuve, méthode
+    l.push(egal ? { ...garde, libelle, ...(cle ? { cle } : {}), ...(deux ? { conflit: deux } : {}) } : { ...avant, conflit: deux || { montant, source: nouvelle.source, date } });
+  } else if (avant && !egal) l.push({ ...avant, conflit: deux || { montant, source: nouvelle.source, date, prouve: true } });
+  else l.push({ ...nouvelle, ...(deux ? { conflit: deux } : {}) }); // 05/12 (A09) ; 06/12 (V1) preuve, méthode
   const { _maj, ...reste } = notes || {};
   return { ...reste, [k]: l };
 }
@@ -90,7 +100,7 @@ export function impotsNonLus(fichiers, perso = PERSO) {
     const notes = Array.isArray(a.notes) ? a.notes : [];
     const chiffres = [...chiffresDePerso(a), ...notes.filter((n) => n && Number.isFinite(n.montant))];
     if (!chiffres.length) return 'jamais lu';
-    return chiffres.every((c) => traiteParNote(notes, c.montant)) ? null : 'chiffres non vérifiés : à relire avec l’empreinte de la pièce';
+    return chiffres.every((c) => traiteParNote(notes, c)) ? null : 'chiffres non vérifiés : à relire avec l’empreinte de la pièce';
   };
   return (fichiers || []).filter((f) => {
     if (!f || !/31 - Imp[ôo]ts/i.test(String(f.dossier || '')) || !DOC_IMPOT.test(String(f.nom || '')) || /locataire|copie|doublon/i.test(`${f.nom} ${f.dossier}`)) return false;

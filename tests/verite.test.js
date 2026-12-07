@@ -26,7 +26,7 @@ const D = '03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021
 /** qg_etat en mémoire, par clé, compte les lectures ; pièces : l'avis (texte : 2 604 et 26 749) et un scan sans texte */
 function depot({ delai = 0 } = {}) {
   const etat = new Map([
-    [clePiece(SHA), { noms: [AVIS], le: '2026-12-06T09:00:00.000Z', texte: true, montants: [260400, 2674900] }],
+    [clePiece(SHA), { noms: [AVIS], le: '2026-12-06T09:00:00.000Z', texte: true, montants: [260400, 2674900], contextes: [{ c: 260400, avant: 'Avance de janvier 2026 : ' }, { c: 2674900, avant: 'Revenu fiscal de référence : ' }] }],
     [clePiece(SCAN), { noms: ['Avis scanne 2025.jpg'], le: '2026-12-06T09:00:00.000Z', texte: false, montants: [] }]
   ]);
   const lus = [];
@@ -163,7 +163,9 @@ test('1re relecture 1 : lire_piece_jointe garde la pièce lue (texte, montants) 
   assert.equal(r.empreinte, sha);
   assert.equal(r._montants, undefined); assert.equal(r._texte, undefined);
   assert.match(r.consigne_chiffres, /empreinte/);
-  assert.deepEqual(d.etat.get(clePiece(sha)), { noms: ['Avis IR 2026.pdf'], le: d.etat.get(clePiece(sha)).le, texte: true, montants: [202600, 260400, 2674900] });
+  const gardee = d.etat.get(clePiece(sha));
+  assert.deepEqual({ ...gardee, contextes: undefined }, { noms: ['Avis IR 2026.pdf'], le: gardee.le, texte: true, montants: [260400, 2674900], contextes: undefined }, 'l’année 2026 n’est pas un montant');
+  assert.deepEqual(gardee.contextes.find((x) => x.c === 260400), { c: 260400, avant: 'Impot sur le revenu 2026 : avance ' });
   // la chaîne entière : noter 2604 avec cette empreinte = prouvé ; 2640 = refusé
   assert.equal((await noter(d, { montant: 2604, montant_relu: 2604, source: 'Avis IR 2026.pdf', empreinte: sha })).prouve, true);
   assert.match((await noter(d, { cle: 'avis.rfr', montant: 26794, montant_relu: 26794, source: 'Avis IR 2026.pdf', empreinte: sha })).erreur, /absent/);
@@ -229,12 +231,7 @@ test('2e relecture 7 : une écriture non prouvée ne remplace jamais une valeur 
   assert.equal(n.annee2025[0].montant, 2604); assert.equal(n.annee2025[0].conflit.montant, 2700);
   const c = marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, avecNotes({}, n));
   assert.equal(c.etat, 'a_reverifier'); assert.match(c.motif, /valeur prouvée 2604 €.*2700 € sans preuve/);
-  // une nouvelle preuve remplace (autre pièce prouvée)
-  const d2 = depot();
-  d2.etat.set(clePiece(AUTRE), { noms: ['Avis rectificatif.pdf'], le: '2026-12-07', texte: true, montants: [270000] });
-  await noter(d2, { montant: 2604, montant_relu: 2604, empreinte: SHA });
-  assert.equal((await noter(d2, { montant: 2700, montant_relu: 2700, source: 'Avis rectificatif.pdf', empreinte: AUTRE })).prouve, true);
-  assert.equal(d2.chiffres().annee2025[0].montant, 2700);
+  // 3e relecture 3 : une autre pièce prouvée d'un autre montant ne remplace plus en silence : conflit (tests/verite-3.test.js)
 });
 
 test('1re relecture 3 : une relecture sans empreinte garde la preuve du même montant ; consignes avec l’empreinte', async () => {
@@ -250,7 +247,7 @@ test('1re relecture 3 : une relecture sans empreinte garde la preuve du même mo
 test('1re relecture 4 et 2e relecture 5 : relance tant qu’un chiffre de l’avis (perso.json compris) n’est pas prouvé', () => {
   const notes = { annee2025: [{ libelle: 'RFR', montant: 26749, source: 'avis 2026', relu: true }] };
   assert.deepEqual(chiffresARelire(notes), [{ an: 2025, libelle: 'RFR', montant: 26749, source: 'avis 2026' }]);
-  const prouvee = (montant) => ({ libelle: 'x', montant, source: AVIS, date: '2026-12-06', relu: true, preuve: PIECE, methode: 'double lecture' });
+  const prouvee = (montant, cle = 'avis.rfr') => ({ cle, libelle: 'x', montant, source: AVIS, date: '2026-12-06', relu: true, preuve: PIECE, methode: 'double lecture' });
   assert.deepEqual(chiffresARelire({ annee2025: [prouvee(26749)] }), []);
   // perso.json : listé tant que pas prouvé par une note du même montant
   const perso = { annee2025: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 27655 }], avis: { rfr: 26749, tmi: 11, rembourseLe: '2026-07-24' } } };
@@ -259,7 +256,7 @@ test('1re relecture 4 et 2e relecture 5 : relance tant qu’un chiffre de l’av
   // avis : relancé tant qu'un seul chiffre de l'année n'est pas prouvé
   const f = [{ nom: '2026 - Avis impot 2026 sur revenus 2025.pdf', dossier: D }];
   assert.equal(impotsNonLus(f, { annee2025: { ...perso.annee2025, notes: [prouvee(26749)] } })[0].raison, 'chiffres non vérifiés : à relire avec l’empreinte de la pièce');
-  assert.deepEqual(impotsNonLus(f, { annee2025: { ...perso.annee2025, notes: [prouvee(26749), prouvee(27655)] } }), []);
+  assert.deepEqual(impotsNonLus(f, { annee2025: { ...perso.annee2025, notes: [prouvee(26749), { ...prouvee(27655, null), cle: undefined, libelle: 'Salaires case 1GB' }] } }), []);
   assert.equal(impotsNonLus(f, {})[0].raison, 'jamais lu');
 });
 

@@ -115,17 +115,52 @@ const SHA = /^[0-9a-f]{64}$/;
 export const nomDePiece = (s) => String(String(s ?? '').split(/[\\/]/).pop()).replace(/\.[a-z0-9]{1,5}$/i, '')
   .normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
-// Montant écrit « 2 604 », « 2604,00 », « 2.604 », « 2 604,5 », « 26749 » → centimes (valeur absolue).
-const RE_MONTANT = /(?<![\d,.])(\d{1,3}(?:[   .]\d{3})+|\d+)(?:[,.](\d{1,2}))?(?!\d)/g;
-/** Montants (centimes, sans signe, sans doublon) trouvés dans un texte. @param {any} texte @returns {number[]} */
-export function montantsDuTexte(texte) {
-  const s = new Set();
-  for (const m of String(texte ?? '').matchAll(RE_MONTANT)) {
-    const entier = Number(m[1].replace(/[   .]/g, ''));
-    const cents = m[2] ? Number(m[2].padEnd(2, '0')) : 0;
-    if (Number.isFinite(entier) && entier < 1e10) s.add(entier * 100 + cents);
+// Montant écrit « 2 604 », « 2604,00 », « 2.604 », « 2 604,5 », « 26749 », « 2,604.00 » → centimes (valeur absolue).
+// 3e relecture (point 6) : deux nombres voisins ne sont jamais collés : « 2 500 100 % » = 2 500 et 100 % ; « parts 2 604 € » =
+// 2 parts et 604 €. Point 2 : une année (1990-2039, sans décimales ni €) ou un code postal (5 chiffres suivis d'une ville) n'est
+// pas un montant (« faible » : jamais une preuve, mais connu pour ne pas refuser à tort).
+const ESP = '[ \\u00a0\\u202f]';
+const RE_MONTANT = new RegExp(`(?<![\\d,.])(?:(\\d{1,3}(?:,\\d{3})+)\\.(\\d{2})|(\\d{1,3}(?:(?:${ESP}|\\.)\\d{3})+|\\d+)(?:[,.](\\d{1,2}))?)(?!\\d)`, 'g');
+const EURO = /^\s*(€|eur\b|euros?\b)/i;
+/** Nombres d'un texte : [{ c (centimes), i (position), faible }]. @param {any} texte */
+function lireNombres(texte) {
+  const s = String(texte ?? ''), out = [];
+  for (const m of s.matchAll(RE_MONTANT)) {
+    const i = /** @type {number} */ (m.index), apres = s.slice(i + m[0].length, i + m[0].length + 40);
+    if (m[1]) { out.push({ c: Number(m[1].replace(/,/g, '')) * 100 + Number(m[2]), i, faible: false }); continue; }
+    const dec = m[4] ? Number(m[4].padEnd(2, '0')) : 0;
+    let groupes = m[3].split(new RegExp(ESP)), debut = i;
+    if (groupes.length > 1 && !m[4] && /^\s*%/.test(apres)) { // dernier groupe = pourcentage
+      const der = String(groupes[groupes.length - 1]);
+      out.push({ c: Number(der) * 100, i: i + m[3].lastIndexOf(der), faible: true });
+      groupes = groupes.slice(0, -1);
+    }
+    if (groupes.length > 1 && /parts?\s*:?\s*$/i.test(s.slice(Math.max(0, i - 12), i))) { // nombre de parts, puis le montant
+      out.push({ c: Number(groupes[0]) * 100, i, faible: true });
+      debut = i + groupes[0].length + 1; groupes = groupes.slice(1);
+    }
+    const brut = groupes.join(''), entier = Number(brut.replace(/\./g, ''));
+    if (!Number.isFinite(entier) || entier >= 1e10) continue;
+    const seul = groupes.length === 1 && !brut.includes('.') && !m[4] && !EURO.test(apres);
+    const annee = seul && /^\d{4}$/.test(brut) && entier >= 1990 && entier <= 2039;
+    const postal = seul && /^\d{5}$/.test(brut) && /^\s+[A-ZÀ-Ý][A-Za-zÀ-ÿ'-]{2,}/.test(apres);
+    const pourcent = !m[4] && groupes.length === 1 && /^\s*%/.test(apres);
+    out.push({ c: entier * 100 + dec, i: debut, faible: annee || postal || pourcent });
   }
-  return [...s].sort((a, b) => a - b);
+  return out;
+}
+/** Montants (centimes, sans signe, sans doublon) trouvés dans un texte (années, codes postaux, pourcentages écartés). @param {any} texte @returns {number[]} */
+export function montantsDuTexte(texte) {
+  return [...new Set(lireNombres(texte).filter((x) => !x.faible).map((x) => x.c))].sort((a, b) => a - b);
+}
+/** Chaque nombre avec les ~60 caractères qui le précèdent sur la même ligne : [{ c, avant, faible? }] (500 au plus). @param {any} texte */
+export function contextesDuTexte(texte) {
+  const s = String(texte ?? '');
+  return lireNombres(s).slice(0, 500).map((x) => {
+    const ligne = s.slice(Math.max(0, x.i - 60), x.i);
+    const avant = ligne.slice(ligne.lastIndexOf('\n') + 1).replace(/\s+/g, ' ');
+    return { c: x.c, avant, ...(x.faible ? { faible: true } : {}) };
+  });
 }
 /** Montant noté → centimes sans signe. @param {any} montant */
 export const centimes = (montant) => Math.round(Math.abs(Number(montant)) * 100);
@@ -135,12 +170,12 @@ export function empreintesDe(r) {
   if (!r || typeof r !== 'object') return [];
   const l = [r, ...(Array.isArray(r.lus) ? r.lus : [])];
   return l.filter((x) => x && !x.erreur && SHA.test(String(x.empreinte || '')) && plein(x.nom))
-    .map((x) => ({ nom: String(x.nom).slice(0, 200), empreinte: x.empreinte, texte: x._texte === true, montants: x._texte === true && Array.isArray(x._montants) ? x._montants : [] }));
+    .map((x) => ({ nom: String(x.nom).slice(0, 200), empreinte: x.empreinte, texte: x._texte === true, montants: x._texte === true && Array.isArray(x._montants) ? x._montants : [], ...(x._texte === true && Array.isArray(x._contextes) ? { contextes: x._contextes } : {}) }));
 }
-/** Réponse montrée à Claude : sans les champs internes (_texte, _montants). @param {any} r */
+/** Réponse montrée à Claude : sans les champs internes (_texte, _montants, _contextes). @param {any} r */
 export function sansInterne(r) {
   if (!r || typeof r !== 'object') return r;
-  const net = (x) => { if (!x || typeof x !== 'object') return x; const { _texte, _montants, ...reste } = x; return reste; };
+  const net = (x) => { if (!x || typeof x !== 'object') return x; const { _texte, _montants, _contextes, ...reste } = x; return reste; };
   const sortie = net(r);
   return Array.isArray(sortie.lus) ? { ...sortie, lus: sortie.lus.map(net) } : sortie;
 }
@@ -149,7 +184,7 @@ export function sansInterne(r) {
 export function fusionPiece(avant, lue, le) {
   const a = avant && typeof avant === 'object' && !Array.isArray(avant) ? avant : {};
   const noms = [...new Set([...(Array.isArray(a.noms) ? a.noms : []), lue.nom])].slice(-20);
-  return { noms, le, texte: lue.texte, montants: lue.montants };
+  return { noms, le, texte: lue.texte, montants: lue.montants, ...(lue.contextes ? { contextes: lue.contextes } : {}) };
 }
 
 /** Raison du refus d'une empreinte pour une source nommée, ou null si la pièce est connue sous ce nom. @param {any} fiche lue sous clePiece(empreinte) */
@@ -160,10 +195,35 @@ export function raisonEmpreinte(fiche, empreinte, source) {
   if (!n || !fiche.noms.some((x) => nomDePiece(x) === n)) return `cette empreinte est celle de « ${fiche.noms.join(' », « ')} », pas de « ${String(source).slice(0, 120)} » : source = nom de la pièce lue`;
   return null;
 }
-/** Le montant figure-t-il dans la pièce ? 'oui', 'non', ou 'sans texte' (scan : jamais prouvé). */
-export function montantDansPiece(fiche, montant) {
+// 3e relecture (point 2, faux vert) : un nombre de la pièce ne prouve un chiffre que si les ~60 caractères qui le précèdent, sur
+// la même ligne, contiennent le code de la case (1GB, 7UF…) ou un mot du libellé ; une année, un code postal, un pourcentage
+// ne prouvent jamais rien. Sinon « hors contexte » : noté « non vérifié », sans refus.
+const sansAccents = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const MOTS_VIDES = new Set(['pour', 'dans', 'avec', 'case', 'montant', 'total', 'avis', 'annee', 'cette', 'sans', 'des', 'les', 'sur']);
+/** Codes de case (1GB, 7UF) et mots (4 lettres au moins) d'un libellé et d'une clé. @param {{ cle?: any, libelle?: any }} q */
+export function reperesDe(q) {
+  const t = `${(q && q.libelle) || ''} ${String((q && q.cle) || '').replace(/[._]/g, ' ')}`;
+  const codes = [...new Set((t.match(/\b\d[a-z]{2}\b/gi) || []).map((x) => x.toUpperCase()))];
+  const mots = [...new Set(sansAccents(t).split(/[^a-z]+/).filter((m) => m.length >= 4 && !MOTS_VIDES.has(m)))];
+  return { codes, mots };
+}
+/** Le texte avant un nombre parle-t-il de ce chiffre (code de la case ou mot du libellé) ? */
+export function avantParleDe(avant, q) {
+  const { codes, mots } = reperesDe(q), a = sansAccents(avant);
+  return codes.some((c) => new RegExp(`\\b${c}\\b`, 'i').test(String(avant))) || mots.some((m) => new RegExp(`\\b${m}`).test(a));
+}
+/**
+ * Le montant figure-t-il dans la pièce, à côté de son libellé ? 'oui' (preuve), 'hors contexte' (présent mais pas à côté du code
+ * ou du libellé : non vérifié), 'non' (absent : refusé), ou 'sans texte' (scan : jamais prouvé).
+ * @param {any} fiche @param {any} montant @param {{ cle?: any, libelle?: any }} [q]
+ */
+export function montantDansPiece(fiche, montant, q = {}) {
   if (!fiche || fiche.texte !== true) return 'sans texte';
-  return (fiche.montants || []).includes(centimes(montant)) ? 'oui' : 'non';
+  const c = centimes(montant);
+  if (!Array.isArray(fiche.contextes)) return (fiche.montants || []).includes(c) ? 'hors contexte' : 'non'; // pièce gardée avant le 07/12
+  const vus = fiche.contextes.filter((x) => x && x.c === c);
+  if (!vus.length) return 'non';
+  return vus.some((x) => !x.faible && avantParleDe(x.avant, q)) ? 'oui' : 'hors contexte';
 }
 
 // File d'attente par nom : une écriture après l'autre dans ce serveur (pure, testable) ; utilisée aussi par api/_gestion.js.
@@ -210,9 +270,31 @@ export function chiffresDePerso(a) {
   return [...(Array.isArray(a.revenus) ? a.revenus : []).filter((x) => x && Number.isFinite(x.montant)).map((x) => ({ libelle: String(x.libelle), montant: x.montant })),
     ...Object.entries(avis).filter(([c, v]) => Number.isFinite(v) && c !== 'tmi').map(([c, v]) => ({ cle: `avis.${c}`, libelle: `avis.${c}`, montant: v }))];
 }
-export const traiteParNote = (notes, montant) => (notes || []).some((n) => n && n.montant === montant && (noteProuvee(n) || noteAFaireVoir(n)));
+// 3e relecture (points 4, 5) : une note ne traite un chiffre que si c'est le MÊME chiffre (même clé, sinon même libellé ou même
+// code de case, comme valeurConnue) ; montants comparés sans le signe (CSG -163 lue « 163 »).
+const libNet = (x) => sansAccents(x).replace(/[^a-z0-9]+/g, ' ').trim();
+/** La note n parle-t-elle du chiffre c ({ cle?, libelle }) ? */
+export function memeChiffre(n, c) {
+  if (!n || !c) return false;
+  if (n.cle && c.cle) return n.cle === c.cle;
+  const a = libNet(n.libelle), b = libNet(c.libelle);
+  if (a && a === b) return true;
+  if ((n.cle && libNet(n.cle) === b) || (c.cle && libNet(c.cle) === a)) return true;
+  const cn = reperesDe(n).codes;
+  return reperesDe(c).codes.some((x) => cn.includes(x));
+}
+const memeMontant = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a) === Math.abs(b);
+/** Note prouvée qui contredit le chiffre c (même chiffre, autre montant), ou une note prouvée qui porte deux valeurs prouvées. */
+export function conflitDe(notes, c) {
+  const ns = (notes || []).filter((n) => n && memeChiffre(n, c) && noteProuvee(n));
+  return ns.find((n) => n.conflit && n.conflit.prouve) || (ns.some((n) => memeMontant(n.montant, c.montant)) ? null : ns[0]) || null;
+}
+/** Chiffre traité : prouvé par une note du même montant, scan décidé « à faire voir », ou conflit (à faire voir à Franck). @param {any[]} notes @param {{ cle?: any, libelle?: any, montant: number }} c */
+export const traiteParNote = (notes, c) => (notes || []).some((n) => n && memeChiffre(n, c) && ((memeMontant(n.montant, c.montant) && noteProuvee(n)) || noteAFaireVoir(n))) || !!conflitDe(notes, c);
+const fr = (m) => `${m} €`;
 // 06/12 (V1, relectures) : à relire = toute note non prouvée (sauf scan décidé « à faire voir ») et, si perso est donné, tout
-// chiffre de perso.json sans note prouvée du même montant.
+// chiffre de perso.json sans note prouvée du même chiffre et du même montant. 3e relecture : un conflit n'est pas relancé (il va
+// dans « à faire voir à Franck »), sinon la relance ne finit jamais.
 /** @param {any} notes @param {any} [perso] config/perso.json (ses chiffres non prouvés sont listés aussi) */
 export function chiffresARelire(notes, perso = null) {
   const out = [];
@@ -221,10 +303,29 @@ export function chiffresARelire(notes, perso = null) {
   }
   for (const [k, a] of Object.entries(perso || {})) if (/^annee20\d\d$/.test(k)) {
     const ns = Array.isArray((notes || {})[k]) ? notes[k] : [];
-    for (const c of chiffresDePerso(a)) if (!traiteParNote(ns, c.montant)) out.push({ an: Number(k.slice(5)), libelle: c.libelle, montant: c.montant, source: 'config/perso.json' });
+    for (const c of chiffresDePerso(a)) if (!traiteParNote(ns, c)) out.push({ an: Number(k.slice(5)), libelle: c.libelle, montant: c.montant, source: 'config/perso.json' });
   }
   return out;
 }
-/** Notes de scans sans texte : décision proposée « illisible, à faire voir à Franck ». */
-export const chiffresAFaireVoir = (notes) => Object.entries(notes || {}).filter(([k, l]) => /^annee20\d\d$/.test(k) && Array.isArray(l))
-  .flatMap(([k, l]) => l.filter(noteAFaireVoir).map((x) => ({ an: Number(k.slice(5)), libelle: x.libelle, montant: x.montant, source: x.source || '', decision: 'illisible, à faire voir à Franck' })));
+/**
+ * À faire voir à Franck (décision proposée) : scans sans texte, deux pièces prouvées qui disent deux montants, et chiffres de
+ * config/perso.json contredits par une pièce prouvée. @param {any} notes @param {any} [perso]
+ */
+export function chiffresAFaireVoir(notes, perso = null) {
+  const out = [];
+  for (const [k, l] of Object.entries(notes || {})) if (/^annee20\d\d$/.test(k) && Array.isArray(l)) {
+    const an = Number(k.slice(5));
+    for (const x of l) {
+      if (noteAFaireVoir(x)) out.push({ an, libelle: x.libelle, montant: x.montant, source: x.source || '', decision: 'illisible, à faire voir à Franck' });
+      else if (x && x.conflit && x.conflit.prouve && noteProuvee(x)) out.push({ an, libelle: x.libelle, montant: x.montant, source: x.source || '', autre: { montant: x.conflit.montant, source: x.conflit.source }, decision: `deux pièces prouvées disent ${fr(x.montant)} (${x.source}) et ${fr(x.conflit.montant)} (${x.conflit.source}) : à faire voir à Franck` });
+    }
+  }
+  for (const [k, a] of Object.entries(perso || {})) if (/^annee20\d\d$/.test(k)) {
+    const ns = Array.isArray((notes || {})[k]) ? notes[k] : [];
+    for (const c of chiffresDePerso(a)) {
+      const n = conflitDe(ns, c);
+      if (n && !(n.conflit && n.conflit.prouve)) out.push({ an: Number(k.slice(5)), libelle: c.libelle, montant: n.montant, source: n.source || '', perso: c.montant, decision: `perso.json dit ${fr(c.montant)}, la pièce dit ${fr(n.montant)} (${n.source}) : à faire voir à Franck` });
+    }
+  }
+  return out;
+}

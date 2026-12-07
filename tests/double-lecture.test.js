@@ -8,7 +8,7 @@ import { noterChiffre, chiffresARelire, noterChiffreDans } from '../api/_gestion
 const SHA = 'c'.repeat(64);
 const memoire = () => {
   let base = {};
-  const etat = { [`piece_lue:${SHA}`]: { noms: ['avis 2026.pdf'], le: '2026-12-06T09:00:00.000Z', texte: true, montants: [260400, 2674900] } }; // pièce lue : texte, montants
+  const etat = { [`piece_lue:${SHA}`]: { noms: ['avis 2026.pdf'], le: '2026-12-06T09:00:00.000Z', texte: true, montants: [260400, 2674900], contextes: [{ c: 260400, avant: 'Avance de janvier 2026 : ' }, { c: 2674900, avant: 'Revenu fiscal de référence : ' }] } }; // pièce lue : texte, montants
   return { m: { etatLire: async (k) => JSON.parse(JSON.stringify(k === 'chiffres_connus' ? base : etat[k] || {})), etatEcrire: async (k, v) => { if (k === 'chiffres_connus') base = JSON.parse(JSON.stringify(v)); else etat[k] = v; } }, lire: () => base };
 };
 

@@ -556,8 +556,10 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
     const anciens = await /** @type {Promise<any[]>} */ (pAnciens);
     if (erreursAnciens) data.erreursLectureAnciens = erreursAnciens; // audit 9
     data.impotsNonLus = notesErreur ? [] : impotsNonLus([...partout, ...anciens], persoNotes); // notes non lues : « à lire » non calculable
-    data.chiffresARelire = chiffresARelire(notes, PERSO); // 05/12 (faille A09) ; 06/12 (V1) : perso.json compris
-    data.chiffresAFaireVoir = chiffresAFaireVoir(notes);
+    // 05/12 (faille A09) ; 06/12 (V1) : perso.json compris ; 07/12 (3e relecture) : notes non lues → rien de calculé, et c'est dit
+    data.chiffresARelire = notesErreur ? [] : chiffresARelire(notes, PERSO);
+    data.chiffresAFaireVoir = notesErreur ? [] : chiffresAFaireVoir(notes, PERSO);
+    if (notesErreur) data.chiffresNonLus = `notes non lues : ${notesErreur}`;
   }
   top('calcul et années passées');
   data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`).concat(erreursDecisions, erreursBanque, erreursDebits, data.erreursLectureAnciens || []);
@@ -598,7 +600,7 @@ export async function noterChiffre(a, souvenirs = null) {
     try { fiche = await m.etatLire(clePiece(e)); } catch (x) { return { erreur: `empreinte non contrôlée (pièce illisible : ${/** @type {any} */ (x).message}) : rien n'est noté, réessaie` }; }
     const r = raisonEmpreinte(fiche, e, source);
     if (r) return { erreur: `empreinte refusée : ${r}` };
-    const dans = montantDansPiece(fiche, montant);
+    const dans = montantDansPiece(fiche, montant, { cle, libelle }); // 3e relecture : à côté du code de la case ou du libellé
     if (dans === 'non') return { erreur: `montant ${montant} absent du texte de la pièce « ${source} » : rien n'est noté ; relis la pièce (montants lus : ${(fiche.montants || []).slice(0, 15).map((c) => (c / 100).toFixed(2)).join(', ')}${(fiche.montants || []).length > 15 ? '…' : ''})` };
     aFaireVoir = dans === 'sans texte';
     preuve = { type: 'piece', nom: source, empreinte: e, lu_le: fiche.le, texte: !aFaireVoir, montant_trouve: dans === 'oui' };
@@ -612,17 +614,19 @@ export async function noterChiffre(a, souvenirs = null) {
     for (let essai = 0; essai < 3; essai++) {
       const avant = await m.etatLire('chiffres_connus');
       // 06/12 (V1, relectures) : une écriture non prouvée ne remplace jamais une valeur prouvée d'un autre montant : refusée
-      const prouveeAvant = ((avant || {})[`annee${an}`] || []).find((x) => memeCle(x) && noteProuvee(x));
+      const prouveeAvant = ((avant || {})[`annee${an}`] || []).find((x) => memeCle(x) && noteProuvee(x)), sansSigne = (x) => Math.abs(Number(x));
       const nouvelle = noterChiffreDans({}, entree, aujourdhuiParis())[`annee${an}`][0];
-      if (prouveeAvant && prouveeAvant.montant !== montant && !noteProuvee(nouvelle)) return { erreur: `valeur prouvée ${prouveeAvant.montant} € (pièce « ${prouveeAvant.source} ») : une lecture sans preuve (${montant} €) ne la remplace pas ; si la pièce dit autre chose, donne sa source et son empreinte`, conflit: { prouve: prouveeAvant.montant, propose: montant } };
+      if (prouveeAvant && sansSigne(prouveeAvant.montant) !== sansSigne(montant) && !noteProuvee(nouvelle)) return { erreur: `valeur prouvée ${prouveeAvant.montant} € (pièce « ${prouveeAvant.source} ») : une lecture sans preuve (${montant} €) ne la remplace pas ; si la pièce dit autre chose, donne sa source et son empreinte`, conflit: { prouve: prouveeAvant.montant, propose: montant } };
       await m.etatEcrire('chiffres_connus', noterChiffreDans(avant, entree, aujourdhuiParis()));
       const relue = await m.etatLire('chiffres_connus');
       if (chiffrePresent(relue, entree)) {
         for (const k of [...caches.keys()]) caches.delete(k);
         const gardee = ((relue || {})[`annee${an}`] || []).find(memeCle);
         const prouve = noteProuvee(gardee); // ce qui est vraiment gardé (preuve d'avant conservée pour le même montant)
+        // 3e relecture (point 3) : deux pièces prouvées en désaccord : rien n'est écrasé, la case passe « à revérifier »
+        if (gardee && gardee.conflit && gardee.conflit.prouve && sansSigne(gardee.montant) !== sansSigne(gardee.conflit.montant)) return { ok: true, an, libelle, montant, cle, prouve: false, a_reverifier: true, conflit: { garde: gardee.montant, source: gardee.source, autre: gardee.conflit.montant, source_autre: gardee.conflit.source }, consigne: `Deux pièces prouvées disent ${gardee.montant} € et ${gardee.conflit.montant} € : rien n’est écrasé, la case est « à revérifier » ; fais-le voir à Franck.` };
         if (noteAFaireVoir(gardee)) return { ok: true, an, libelle, montant, cle, prouve: false, decision_proposee: 'illisible, à faire voir à Franck', consigne: 'Pièce sans texte (scan) : le chiffre ne peut pas être prouvé par Mon QG. Dis à Franck de le vérifier sur la pièce ; il n’est plus relancé à la relecture.' };
-        const consigne = prouve ? null : !(gardee && gardee.relu) ? CONSIGNE_RELIRE : 'Chiffre gardé « non vérifié » (V1) : rappelle noter_chiffre avec source = nom de la pièce et empreinte rendue par lire_piece_jointe, sinon il ne met aucune case au vert.';
+        const consigne = prouve ? null : !(gardee && gardee.relu) ? CONSIGNE_RELIRE : gardee.preuve && gardee.preuve.texte && !gardee.preuve.montant_trouve ? `Montant trouvé dans la pièce mais pas à côté du code de la case ni d’un mot du libellé « ${libelle} » : gardé « non vérifié ». Donne le libellé exact de la pièce (ou le code de la case, ex. 1GB).` : 'Chiffre gardé « non vérifié » (V1) : rappelle noter_chiffre avec source = nom de la pièce et empreinte rendue par lire_piece_jointe, sinon il ne met aucune case au vert.';
         return { ok: true, an, libelle, montant, cle, prouve, ...(gardee && gardee.relu ? { relu: true } : { a_relire: true }), ...(consigne ? { consigne } : {}) };
       }
     }
@@ -632,7 +636,7 @@ export async function noterChiffre(a, souvenirs = null) {
 /** Consigne de relecture (noter_chiffre, etat_gestion) : relire, source, empreinte. */
 export const CONSIGNE_RELIRE = 'Relis chacun de ces chiffres dans son document (lire_piece_jointe) et rappelle noter_chiffre avec montant_relu, source = nom de la pièce lue et empreinte rendue par la lecture : sans empreinte, ou si le montant n’est pas dans le texte de la pièce, il reste « non vérifié ».';
 export const chiffrePresent = (notes, { an, cle, libelle, montant }) => ((notes || {})[`annee${an}`] || [])
-  .some((x) => x && (cle ? x.cle === cle : String(x.libelle).toLowerCase() === String(libelle).toLowerCase()) && x.montant === montant);
+  .some((x) => x && (cle ? x.cle === cle : String(x.libelle).toLowerCase() === String(libelle).toLowerCase()) && (x.montant === montant || Math.abs(x.montant) === Math.abs(montant) || (x.conflit && Math.abs(x.conflit.montant) === Math.abs(montant))));
 // 06/12 (2e relecture, COL12) : une décision sur une entrée (clé …|c, …|c2) garde le libellé de l'entrée (clé libelle|<clé>) :
 // sans libellé, refusée ; jugerEntrees la remet en question si le relevé dit autre chose. null = pas une entrée.
 export function libelleDecision(cle, libelle) {
