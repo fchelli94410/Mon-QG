@@ -22,13 +22,23 @@ raccourci. Rien ne se code tant que ce n'est pas écrit et validé.
 | 1 | Cadrage | Note de cadrage (objectif, périmètre, rôles, ce que Franck fait encore à la main, définition de « terminé », contraintes, risques, planning) | Franck la signe |
 | 2 | Cahier des charges | Exigences numérotées, priorisées, testables | Franck le signe |
 | 3 | Spécifications fonctionnelles | Écrans, règles de calcul, cas particuliers | Franck les signe |
-| 4 | Spécifications techniques | Architecture, données, robots, sécurité | Relues, cohérentes avec l'étape 3 |
-| 5 | Plan de tests et de recette | Un test par exigence + scénario de recette | Chaque exigence a son test |
-| 6 | Développement par lots | Code relié aux exigences | Lot relu et livré |
-| 7 | Tests automatiques | Tous verts | 0 échec |
+| 4 | Spécifications techniques | Architecture, données, robots, sécurité | Franck valide la synthèse |
+| 5 | Plan de tests et de recette | Un test par exigence + scénario de recette | Franck valide la synthèse |
+| 6 | Développement par lots | Code relié aux exigences | Franck valide chaque lot (ce qui change pour lui) |
+| 7 | Tests automatiques | Tous verts | 0 échec, résultat montré à Franck qui valide |
 | 8 | Recette | Contrôle sur les vraies données, procès-verbal | Franck signe |
-| 9 | Mise en production | Version en ligne + note de version | Contrôles verts |
-| 10 | Exploitation | Tableau de bord, alertes, évolutions | « Terminé » atteint |
+| 9 | Mise en production | Version en ligne + note de version | Franck valide la note de version |
+| 10 | Exploitation | Tableau de bord, alertes, évolutions | Franck valide que « terminé » est atteint |
+
+**Validation de Franck à CHAQUE étape (obligatoire) :**
+- Chaque livrable commence par une **synthèse d'une page en mots simples** : ce qui a été fait, ce qui change pour
+  lui, les choix faits à sa place, ce qui reste ouvert. C'est elle que Franck lit.
+- Franck répond « validé », ou bien il corrige et oriente. Ses remarques sont intégrées, puis la synthèse lui est
+  représentée, jusqu'à « validé ».
+- La date de validation est écrite dans le document (« validé par Franck le JJ/MM/AAAA ») et dans le journal des
+  décisions. Sans elle, l'étape suivante ne commence pas.
+- Les étapes techniques (4, 5, 7) sont aussi présentées en mots simples : Franck valide ce qu'elles veulent dire pour
+  lui, pas le détail technique.
 
 Références : ISO/IEC/IEEE 12207 (cycle de vie), ISO/IEC/IEEE 29148 (exigences), cycle en V.
 
