@@ -350,6 +350,18 @@ export function ceQuOnVaChercher(liste, cases, trouves, an, prochains = {}) {
   return { an, total, sites, sansSite };
 }
 
+/**
+ * V7 (07/12) : LA liste des documents attendus par site, source unique de l'onglet « Ce qu'on va chercher », du contrôle quotidien
+ * (api/_controle_quotidien.js) et des fiches de passage (api/_fiche_passage.js) : un site ajouté, retiré ou modifié change les trois.
+ * Chaque site porte son statut calculé (statutSite) : un site « non vérifié » n'est jamais vert.
+ * @param {{ liste: any[], an: number, auj: string, etats?: any, prochains?: Record<string, any>, cases?: any[] }} o
+ */
+export function listeAttendue({ liste, an, auj, etats = {}, prochains = {}, cases = casesDeCollecte(an) }) {
+  const o = ceQuOnVaChercher(liste, cases, trouvesDepuisEtats(etats), an, prochains);
+  const parId = new Map(liste.map((s) => [s.id, s]));
+  return { ...o, sites: o.sites.map((x) => ({ ...x, statut: statutSite(parId.get(x.id), auj) })), erreurs: (etats && etats.erreurs) || [] };
+}
+
 // ---------- Extraction Word « Collecte compta 2026 - sites et sources » ----------
 /** Contenu du Word : une ligne par site (comptes clos compris, pour l'historique), les 7 colonnes ; Description recopiée telle quelle. */
 export function extractionWord(liste, descriptions) {
@@ -471,7 +483,7 @@ export async function lireSites(lire, { depart = true } = {}) {
 const aujParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 
 /** États des outils pour les trouvés (lecture OneDrive, déjà en cache 5 min dans chaque outil) ; un module en panne = absent. */
-async function etatsParDefaut(an, jetonServeur) {
+export async function etatsParDefaut(an, jetonServeur) {
   const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
   if (!at) return { gestion: {}, lmnp: null, erreurs: ['OneDrive non joignable : trouvés non contrôlés'] };
   const [G, L] = await Promise.all([import('./_gestion.js'), import('./_lmnp.js')]);
@@ -486,14 +498,16 @@ async function etatsParDefaut(an, jetonServeur) {
 }
 
 /**
- * Op `sites` de api/home.js. GET vue=tableau (défaut) | chercher (&an=) | agenda (COL13) | word ; POST { action, … } :
+ * Op `sites` de api/home.js. GET vue=tableau (défaut) | chercher (&an=) | passage (fiches de passage, V7 ; robot GitHub permis) | agenda (COL13) | word ; POST { action, … } :
  * ajouter, modifier, retirer, rattacher, document, description (Franck), passage (robot GitHub seulement).
  * @param {any} req @param {any} res @param {{ guard: any, send: any, vientDeGithub?: any, jetonServeur?: any, lire?: any, ecrire?: any, etats?: any, aujourdhui?: () => string, maintenant?: () => string }} d
  */
 export async function traiterSites(req, res, d) {
   const { send } = d;
   const corps = req.method === 'POST' && req.body && typeof req.body === 'object' ? req.body : {};
-  const robot = corps.action === 'passage' && d.vientDeGithub ? await d.vientDeGithub(req) : false;
+  const vueGet = req.method !== 'POST' ? new URL(req.url, 'http://x').searchParams.get('vue') : null;
+  // le robot de séance (GitHub) note un passage et lit les fiches de passage (V7) ; rien d'autre sans connexion de Franck
+  const robot = (corps.action === 'passage' || vueGet === 'passage') && d.vientDeGithub ? await d.vientDeGithub(req) : false;
   if (!robot && !d.guard(req, res)) return;
   try {
     const { lire, ecrire } = d.lire && d.ecrire ? d : await etatParDefaut();
@@ -507,14 +521,15 @@ export async function traiterSites(req, res, d) {
         return send(res, 200, { nom: w.nom, base64: w.contenu.toString('base64'), lignes: liste.length, omis: w.omis });
       }
       if (vue === 'agenda') return send(res, 200, agendaCollecte({ auj })); // COL13 : passages de collecte groupés par jour, alertes
-      if (vue === 'chercher') {
+      if (vue === 'chercher' || vue === 'passage') {
         const an = Number(q.get('an')) || Number(auj.slice(0, 4));
         if (an < 2020 || an > 2100) return send(res, 400, { erreur: 'année illisible' });
         const etats = await (d.etats ? d.etats(an) : etatsParDefaut(an, d.jetonServeur || (await import('./_tri.js')).jetonServeur));
         // colonne « Prochain passage » : année en cours = à partir d'aujourd'hui ; autre année = premier passage de ses papiers
         const enCours = an === Number(auj.slice(0, 4)), passages = enCours ? agendaCollecte({ auj }).prochains : premiersPassagesDeLAnnee(an);
-        const o = ceQuOnVaChercher(liste, casesDeCollecte(an), trouvesDepuisEtats(etats), an, passages);
-        return send(res, 200, { an, total: o.total, parSite: o.sites, sansSite: o.sansSite, sitesOuverts: liste.filter((s) => !s.clos).map((s) => ({ id: s.id, site: s.site })), erreurs: etats.erreurs || [], passages: enCours ? { depuis: auj, titre: 'Prochain passage (à partir d’aujourd’hui)' } : { depuis: `${an}-01-01`, titre: `Passage des papiers de ${an}` } });
+        const o = listeAttendue({ liste, an, auj, etats, prochains: passages }); // V7 : même liste que le contrôle quotidien et les fiches
+        if (vue === 'passage') return send(res, 200, (await import('./_fiche_passage.js')).fichesDePassage(o, liste));
+        return send(res, 200, { an, total: o.total, parSite: o.sites, sansSite: o.sansSite, sitesOuverts: liste.filter((s) => !s.clos).map((s) => ({ id: s.id, site: s.site })), erreurs: o.erreurs, passages: enCours ? { depuis: auj, titre: 'Prochain passage (à partir d’aujourd’hui)' } : { depuis: `${an}-01-01`, titre: `Passage des papiers de ${an}` } });
       }
       // COL13 › COL14 : prochain passage de chaque site (agenda de collecte) et nombre de cases sans date de passage (alertes)
       const ag = agendaCollecte({ auj }), cs = casesDeCollecte(Number(auj.slice(0, 4)));

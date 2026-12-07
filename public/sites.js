@@ -6,7 +6,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const COULEUR = { 'introuvable (décidé)': 'decide', 'vérifié': 'vert', complet: 'vert', 'non vérifié': 'gris', 'à revérifier': 'rouge', 'compte clos': 'gris', manque: 'rouge', 'sans site': 'rouge', 'contrôle impossible': 'gris', 'à venir': 'gris', 'aucun document attendu': 'gris' };
   const pastille = (etat, texte) => `<span class="etat ${COULEUR[etat] || 'gris'}">${esc(texte || etat)}</span>`;
-  const onglets = (actif) => `<nav class="onglets"><button data-onglet="sites" class="${actif === 'sites' ? 'actif' : ''}">Sites</button><button data-onglet="chercher" class="${actif === 'chercher' ? 'actif' : ''}">Ce qu’on va chercher</button><button data-onglet="agenda" class="${actif === 'agenda' ? 'actif' : ''}">Agenda</button></nav>`;
+  const onglets = (actif) => `<nav class="onglets"><button data-onglet="sites" class="${actif === 'sites' ? 'actif' : ''}">Sites</button><button data-onglet="chercher" class="${actif === 'chercher' ? 'actif' : ''}">Ce qu’on va chercher</button><button data-onglet="passage" class="${actif === 'passage' ? 'actif' : ''}">Fiches de passage</button><button data-onglet="agenda" class="${actif === 'agenda' ? 'actif' : ''}">Agenda</button></nav>`;
 
   function formulaire(t) {
     const champ = (k, titre, type = 'text') => `<label>${esc(titre)}<input name="${k}" type="${type}" autocomplete="off"></label>`;
@@ -44,6 +44,19 @@
       ${c.erreurs.length ? `<p class="erreur">${esc(c.erreurs.join(' ; '))} : « contrôle impossible », ni vert ni rouge.</p>` : ''}</header>${onglets('chercher')}${sans}${blocs}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
   }
 
+  /** @param {any} p réponse de /api/home?op=sites&vue=passage (V7) : ce que le robot de séance va chercher, site par site (jamais de mot de passe) */
+  function htmlPassage(p) {
+    const t = p.total;
+    const doc = (d) => `<li><b>${esc(d.type)}</b> ${esc(d.periode)} <small>${esc(d.moduleNom || d.module)} · ${esc(d.pourquoi)}${d.passage ? ` · passage le ${esc(jj(d.passage))}` : ''}</small></li>`;
+    const fiche = (f) => `<section class="carte2"><h3>${esc(f.site)} <small>(${esc(f.module)})</small> ${pastille(f.vert ? 'vérifié' : f.statut === 'vérifié' ? 'manque' : f.statut, f.vert ? 'vert' : f.statut === 'vérifié' ? 'vérifié, documents à chercher' : f.statut)}${f.aFaireParFranck ? ' <span class="etat rouge">à faire par Franck</span>' : ''}</h3>
+      <p>Mode de connexion : ${esc(f.mode || '—')}${f.identifiant ? ` · identifiant : ${esc(f.identifiant)}` : ''}${f.connexion ? ` · <a class="lien" href="${esc(f.connexion)}" target="_blank" rel="noopener">page de connexion</a>` : ''} · ${esc(f.lecture)}</p>
+      ${f.raisons.length ? `<p class="erreur">${esc(f.raisons.join(' ; '))}</p>` : ''}${f.avertissement ? `<p><small>${esc(f.avertissement)}</small></p>` : ''}
+      ${f.aChercher.length ? `<ul>${f.aChercher.map(doc).join('')}</ul>` : '<p>Rien à chercher pour l’instant.</p>'}</section>`;
+    return `<header class="haut"><h1>Fiches de passage ${p.an}</h1><p>${t.sites} site(s) · robot ${t.robot} · à faire par Franck ${t.franck} · ${t.aChercher} document(s) à chercher · verts ${t.verts}${t.nonVerifies ? ` · <b>${t.nonVerifies} site(s) pas vérifiés (jamais verts)</b>` : ''}${p.sansSite.length ? ` · <b>${p.sansSite.length} case(s) sans site</b>` : ''}</p>
+      <ul>${p.regles.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>${p.erreurs.length ? `<p class="erreur">${esc(p.erreurs.join(' ; '))} : « contrôle impossible », ni vert ni rouge.</p>` : ''}</header>
+      ${onglets('passage')}${p.fiches.map(fiche).join('')}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
+  }
+
   const jj = (d) => `${String(d).slice(8, 10)}/${String(d).slice(5, 7)}/${String(d).slice(0, 4)}`;
   /** @param {any} a réponse de /api/home?op=sites&vue=agenda (COL13) : passages de collecte groupés par jour */
   function htmlAgenda(a) {
@@ -64,10 +77,10 @@
     return o;
   }
 
-  racine.QGSites = { html, htmlChercher, htmlAgenda, brouillonsDe };
+  racine.QGSites = { html, htmlChercher, htmlAgenda, htmlPassage, brouillonsDe };
   if (typeof document === 'undefined') return;
   const app = /** @type {HTMLElement} */ (document.getElementById('app'));
-  let vue = ['chercher', 'agenda'].includes(String(new URLSearchParams(location.search).get('vue'))) ? String(new URLSearchParams(location.search).get('vue')) : 'sites', donnees = null;
+  let vue = ['chercher', 'agenda', 'passage'].includes(String(new URLSearchParams(location.search).get('vue'))) ? String(new URLSearchParams(location.search).get('vue')) : 'sites', donnees = null;
   let brouillons = {}, fiche = null; // Descriptions tapées non enregistrées, fiche du formulaire gardée après un refus 409
   const api = (corps) => fetch('/api/home?op=sites', { method: corps ? 'POST' : 'GET', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: corps ? JSON.stringify(corps) : undefined });
   const lire = async (r) => { if (r.status === 401) throw new Error('connecte-toi d’abord sur Mes comptes'); const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.erreur || j.message || `Erreur ${r.status}`), { status: r.status }); return j; };
@@ -85,7 +98,7 @@
     garder();
     app.innerHTML = '<p class="charge">Chargement…</p>';
     const url = vue === 'sites' ? '/api/home?op=sites' : `/api/home?op=sites&vue=${vue}`;
-    fetch(url, { credentials: 'same-origin' }).then(lire).then((j) => { if (j.sites) donnees = j; else donnees = { ...j, sites: donnees && donnees.sites }; app.innerHTML = vue === 'chercher' ? htmlChercher(j) : vue === 'agenda' ? htmlAgenda(j) : html(j); if (vue === 'sites') remettre(); })
+    fetch(url, { credentials: 'same-origin' }).then(lire).then((j) => { if (j.sites) donnees = j; else donnees = { ...j, sites: donnees && donnees.sites }; app.innerHTML = vue === 'chercher' ? htmlChercher(j) : vue === 'agenda' ? htmlAgenda(j) : vue === 'passage' ? htmlPassage(j) : html(j); if (vue === 'sites') remettre(); })
       .catch((e) => { app.innerHTML = `<p class="erreur">Indisponible : ${esc(e.message)}</p>`; });
   }
   const agir = (corps) => api(corps.action === 'description' ? corps : { ...corps, version: donnees && donnees.version }).then(lire).then(() => {
