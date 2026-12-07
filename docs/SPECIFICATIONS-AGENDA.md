@@ -35,11 +35,14 @@ qui s'empilent jour après jour, une liste qui se vide la nuit sans prévenir.
 par défaut ; la question du jour remplace la ligne « Cette semaine » quand il y en a une ; une alerte (tri des mails en
 panne, agenda pas lu) prend la place de la question tant qu'elle dure, mais ne bloque jamais les relances ; après Effacer,
 Abandonner, Reçu ou Fait, une raison facultative en un appui ; aux très grandes tailles de texte, l'accueil montre 1 tâche
-au lieu de 3.
+au lieu de 3 ; sur l'ordinateur, deux colonnes dès 1 000 points de large ; un vert plus foncé, plus lisible.
 
 **Ce qui reste ouvert.** Le fuseau horaire : le « jour » de Mon QG est celui de Paris, ton iPhone est à l'heure de
-Thaïlande, et le premier tri des mails passe à 13 h chez toi ; à trancher à l'étape 4 (§ 4.9). Une idée de TickTick à trancher plus tard : une tâche reportée 3 fois passe en question
+Thaïlande, et le premier tri des mails passe à 13 h chez toi ; à trancher à l'étape 4 (§ 4.9). À vérifier aussi à l'étape 4 : les coûts (facture Google, formule de la base), et si
+l'iPhone sait ouvrir un mail précis dans Outlook et l'agenda depuis Mon QG. Une idée de TickTick à trancher plus tard : une tâche reportée 3 fois passe en question
 (« Je la garde ? »). Elle n'est pas dans le cahier des charges ; si tu la veux, elle y entre comme demande de changement.
+
+À ta signature, la partie organisation de `docs/REGLES.md` est remplacée par la table du § 7.
 
 Signature de Franck : _en attente_.
 
@@ -62,8 +65,8 @@ Lu le 07/12/2026 sur les pages d'aide officielles (sauf mention). « Non trouvé
 jusqu'à la relance (Things) → TAC7, § 4.2 ; compte rendu avec Annuler, seules les décisions incertaines posées
 (Sunsama) → É7, § 4.5 ; dictée continue avec mot de fin (Todoist) → É6 ; récompense légère et coupable (To Do,
 Todoist) → É8. **Évité** : pénalités et séries (Todoist) ; report sans fin (Sunsama), remplacé par TAC4 ; liste vidée
-la nuit en silence (To Do). **Écarté** : la revue du matin carte par carte (Any.do), déjà essayée et abandonnée par
-Franck le 17/11. **Piste non retenue sans accord** : tâche reportée 3 fois → question (TickTick), à valider comme
+la nuit en silence (To Do). **Déjà essayé dans Mon QG** : une carte à la fois (« Paquet du jour », créé le 17/11, commits 8e6d6ba0 et 41ab0cdd),
+remplacé le 27/11 par l'accueil à compteurs (2031792e) ; on ne le refait pas. **Piste non retenue sans accord** : tâche reportée 3 fois → question (TickTick), à valider comme
 demande de changement.
 
 ## 2. Principes communs à tous les écrans
@@ -71,12 +74,21 @@ demande de changement.
 - Fond crème `#F6F5F1`, texte gris foncé, jamais de noir (règles du 03/11, `CLAUDE.md`).
 - Texte de base 22 pt, titres 28 pt ; suit la taille de texte de l'iPhone (Dynamic Type) ; l'accueil est vérifié aux 7
   tailles normales de l'iPhone, jusqu'à la plus grande, et se replie au-delà (É1, ECR2).
-- Une chose par écran ; gros boutons pleine largeur, 56 pt de haut au moins ; jamais deux boutons collés.
+- Une chose par écran ; gros boutons pleine largeur, 56 pt de haut au moins (y compris Retour, raisons, « pas claire »,
+  Changer) ; jamais deux boutons collés. Aucun texte utile sous 20 pt (infos sous un titre, liens, raisons compris).
+- Couleurs : contraste visé 7:1 pour tout texte, jamais sous 6,5:1, sur le fond où il est posé. Vert `#2F5544` (blanc
+  dessus 8,4 ; sur crème 7,7), bleu `#2B4F70` (8,6 ; 7,8), brun des retards `#664020` (9,1 ; 8,3), gris des infos `#444A51`
+  (9,0 ; 8,2 ; 7,4 sur le gris clair `#ECEAE3`), texte `#3A3F45` (9,7 sur crème). Les couleurs d'avant (vert `#5B8A72` à
+  3,9:1, bleu `#3F6E9A` à 5,4:1) ne sont plus employées pour du texte.
 - Tout geste a son bouton visible (glisser = raccourci, jamais le seul moyen).
 - Chaque action faite seule par Mon QG laisse une ligne « Fait seul » avec **Annuler** (REL2, TAC4, GAR5).
 - Si une donnée manque, l'écran le dit en clair (DON1) : « Mails non lus depuis 10 h », « Agenda pas lu »,
   « Je n'arrive pas à lire tes données ».
-- Un mail ou un document s'ouvre dans l'appli Outlook (iPhone) ou Outlook du bureau (PC), jamais le web (MAI1, QUE6).
+- Un mail s'ouvre dans l'appli Outlook (iPhone) ou Outlook du bureau (PC), jamais Outlook web ; si l'iPhone ne sait pas
+  ouvrir le mail précis, Outlook s'ouvre sur sa recherche (MAI1, QUE6). Un document s'ouvre dans l'appli qui le lit :
+  OneDrive ou Fichiers sur l'iPhone, Word, Excel ou le lecteur PDF sur le PC.
+- Si les données de Mon QG ne se lisent pas du tout (D3), tout l'écran le dit (« Je n'arrive pas à lire tes données,
+  réessaie dans 5 minutes ») au lieu de lignes vides (DON1).
 
 ## 3. Les écrans
 
@@ -88,9 +100,9 @@ barre) comptent chacune pour une ligne ; une tâche = une ligne, son titre coup�
 | Ligne | Contenu | Quand elle n'a rien |
 |---|---|---|
 | 1 | Barre du jour : « 3 faites sur 8 » et une barre qui avance (ECR4) ; à droite du texte, le lien « Fait seul (3) » dès que Mon QG a fait une chose seule depuis la dernière ouverture (É7) | « Rien de prévu aujourd'hui » |
-| 2-4 | Les 3 premières tâches de la liste (ordre § 4.1), chacune avec sa case ; une relance due compte comme une tâche (TAC7) | moins de lignes |
-| 5 | La question du moment, avec **Oui** / **Non** (une seule, QUE1) | le prochain rendez-vous du jour, sinon « Cette semaine » (AGE4) |
-| 6 | « Tout voir (8) » · « Dossiers » · « Agenda » | — |
+| 2-4 | Les 3 premières tâches de la liste (ordre § 4.1) ; une relance due compte comme une tâche (TAC7). Case à gauche (56 pt) = Fait ; le reste de la ligne ouvre la fiche É3 | moins de lignes |
+| 5 | Un seul contenu, dans cet ordre de priorité : 1) alerte de donnée manquante (DON1) ; 2) rendez-vous dans moins d'1 h ; 3) la question du moment, **Oui** / **Non** (QUE1) ; 4) le prochain rendez-vous du jour ; 5) « Cette semaine » (AGE4) | « Cette semaine » |
+| 6 | « Tout voir (8) » · « Dossiers » · « Agenda (2) » (nombre de rendez-vous du jour, pour qu'ils ne disparaissent pas derrière une question) | — |
 | 7 | Gros bouton micro « Ajouter » (ORA1) | — |
 
 **Plafond de 7 lignes : confirmé** (T6, ECR2), avec cette mesure :
@@ -99,20 +111,32 @@ barre) comptent chacune pour une ligne ; une tâche = une ligne, son titre coup�
 - au-delà (tailles « accessibilité ») : les lignes 3 et 4 passent dans « Tout voir » ; l'accueil garde la barre, 1 tâche,
   la question, les liens et « Ajouter » (5 lignes) ; si ça ne tient toujours pas, seul l'accueil défile, rien n'est caché.
 
-Une alerte de donnée manquante (DON1) remplace la ligne 5 tant qu'elle dure. Plus rien d'autre : ni Idées (ECR5), ni
-Métriques (ECR6), ni brief (RET1). La ligne « N'oublie pas » (ECR7) est un réglage, éteint par défaut après l'essai.
+Plus rien d'autre : ni Idées (ECR5), ni
+Métriques (ECR6), ni brief (RET1). La ligne « N'oublie pas » (ECR7, G32) s'affiche sous une tâche, dans sa fiche É3, seulement si elle est remplie : elle
+n'ajoute pas de ligne à l'accueil ; un réglage l'éteint après l'essai.
 
 ### É2 — Liste « Tout voir » (TAC7, TAC8, GAR2)
 
 Une seule liste : tâches du jour, retards, échéances de la veille (GAR3), relances dues. Une ligne par élément, gros
-texte, case à gauche. En bas : « Un jour (12) », « Idées » et « Fait seul (3) » (liens). Toucher une ligne ouvre É3. Appui long = la
-déplacer (ton ordre à la main, TAC8). Glisser à droite = Fait (avec bouton Fait dans É3).
+texte, case à gauche. En bas : « Un jour (12) », « Idées » et « Fait seul (3) » (liens). Toucher la case = Fait ; toucher le reste de la ligne ouvre É3. Pour changer l'ordre (TAC8) : boutons **Monter** et
+**Descendre** dans É3, utilisables au clavier ; l'appui long n'est qu'un raccourci. Glisser à droite = Fait (raccourci).
+Après un Fait de Franck : « Annuler » pendant 4 s ; si l'enregistrement échoue, la case se décoche et l'écran le dit
+(règle T6 : « Fait » seulement si réussi).
 
 ### É3 — Fiche d'un élément (REL6, REL9, MES1, TAC10, MAI1)
 
 - **Tâche** : titre, dossier, date ; boutons **Fait** · **Plus tard** (demain, dans une semaine, Un jour) · **Effacer**.
 - **Relance due** : « Tu attends : A, B de X depuis le 3/12 » ; boutons **Ouvrir le brouillon** (Outlook) · **Reçu** ·
-  **Plus tard** · **Abandonner**. « Reçu » est le même mécanisme que la réponse trouvée seule (REL9).
+  **Abandonner**. « Reçu » est le même mécanisme que la réponse trouvée seule (REL9). Pas de « Plus tard » : la relance
+  revient seule 5 jours ouvrés après (§ 4.2).
+  - Après l'envoi : pas de bouton « Envoyée ». Au tri des mails suivant (3 h au plus), le mail envoyé est retrouvé dans le
+    fil et compte comme relance ; d'ici là, la fiche dit « Brouillon ouvert le … ».
+  - Attente fermée (Reçu, Abandonner ou seule) alors qu'un brouillon existe : Mon QG ne le supprime pas (Franck seul
+    supprime) ; il met « [plus utile] » au début de son objet.
+- **Échéance** : « Date limite le 15/12 » ; boutons **Continuer** (mail, appel, déplacement, attendre une réponse →
+  tâche demain dans le même dossier, échéance à J+7) · **Finir** (règle R6).
+- Sur toutes les fiches : **Changer de dossier** (liste des dossiers en cours, puis les autres) et **Monter** /
+  **Descendre** (ordre de la liste).
 - Après **Effacer**, **Abandonner**, **Reçu**, ou **Fait** sur un élément créé par Mon QG : une ligne de raisons
   facultatives, un seul appui, qui disparaît après 10 s ; sans appui = « non classé » (MES1). Liste de MES1, par type :
   - relance : **déjà répondu** · en double · mauvais dossier · pas claire ;
@@ -127,9 +151,12 @@ jamais (QUE3). Ce que font Oui et Non : tableau § 4.10. Au plus 5 par jour (QUE
 
 ### É5 — Dossiers (DOS1 à DOS5)
 
-Trois groupes, dans cet ordre : **En cours** (une tâche à faire), **En attente** (« attend X depuis 6 jours »),
-**Pas commencés**. Chaque dossier : nom, barre d'avancement (§ 4.6), prochaine chose. L'accueil ne montre que « En
-cours » (DOS1). Toucher un dossier ouvre sa fiche : objectif de fin, étapes, attentes, documents (liens).
+Trois groupes, dans cet ordre : **En cours** (au moins une tâche à faire, même s'il attend aussi quelqu'un),
+**En attente** (seulement des attentes : « attend X depuis 6 jours »), **Pas commencés** (rien à faire ni à attendre).
+Un dossier est dans un seul groupe (DOS2). À l'ouverture, seul « En cours » est déplié ; les deux autres sont repliés
+avec leur nombre (« En attente (12) ») (G19, DOS1). Chaque dossier : nom, barre d'avancement (§ 4.6), prochaine chose.
+Toucher un dossier ouvre sa fiche : objectif de fin, étapes, attentes, documents (liens), et le bouton **Dossier fini**
+(règle M3 : attentes ouvertes fermées, tâches encore ouvertes montrées à Franck, jamais fermées en silence).
 
 ### É6 — Ajouter (ORA1, ORA3, TAC1)
 
@@ -152,7 +179,7 @@ Tâche finie : la case se coche, la barre du jour avance (moins d'1 s). Dossier 
 
 Même appli, même adresse, mêmes données et mêmes règles que sur l'iPhone : rien n'est propre à un appareil.
 - **Fenêtre étroite** (moins de 1 000 px, ou téléphone) : exactement les écrans É1 à É8.
-- **Fenêtre large** (1 000 px et plus) : deux colonnes côte à côte, pour éviter de passer d'un écran à l'autre.
+- **Fenêtre large** (1 000 px et plus ; en dessous de 1 040 px, les marges se réduisent) : deux colonnes côte à côte, pour éviter de passer d'un écran à l'autre.
   - À gauche, l'accueil É1 tel quel (7 lignes : barre, 3 tâches, question, liens, « Ajouter ») ;
   - à droite, « Tout voir » É2 (la liste entière, avec ses liens « Un jour », « Idées », « Fait seul »), puis les
     dossiers « En cours » (É5).
@@ -160,10 +187,14 @@ Même appli, même adresse, mêmes données et mêmes règles que sur l'iPhone :
     « Fermer ».
 - Texte aussi grand que sur l'iPhone (22 points au moins), contenu limité à 1 280 px de large et centré, pour ne pas
   lire des lignes trop longues ; la taille suit le zoom du navigateur (Ctrl +).
-- Liens : un mail ou un document s'ouvre dans **Outlook du bureau** (MAI1) ; « Agenda » ouvre Outlook du bureau (G17,
+- Liens : un mail s'ouvre dans **Outlook du bureau** (MAI1), un document dans Word, Excel ou le lecteur PDF ; « Agenda » ouvre Outlook du bureau (G17,
   AGE3).
-- Saisie : le micro marche dans Edge et Chrome ; « Écrire » met le curseur dans la zone de texte, Entrée valide.
-- Souris et clavier : chaque bouton se touche aussi au clavier (Tab, Entrée) ; rien ne dépend du survol de la souris.
+- Saisie : le micro marche dans Edge et Chrome ; en mode écrit, Entrée valide.
+- Souris et clavier : chaque bouton se touche aussi au clavier (Tab, Entrée) ; rien ne dépend du survol de la souris ;
+  l'élément choisi au clavier a un contour épais bien visible ; quand une fiche s'ouvre à droite, le clavier passe
+  dedans, et Échap la ferme (retour à la liste).
+- Dictée : « Écrire » met le curseur dans la zone de texte ; Entrée ne valide pas une dictée (seul « Fini » valide). Le
+  micro de Chrome passe par Google, celui d'Edge par Microsoft (même chose que Safari, qui passe par Apple).
 - Maquette : artboard « É9 Ordinateur » de la toile.
 
 ## 4. Règles de calcul
@@ -181,11 +212,22 @@ français (liste légale, article L3133-1 du code du travail ; Pâques calculé)
 = J+7 (G33).
 
 ### 4.3 Avant de relancer : chercher la réponse (REL1, REL2, REL3, REL6, DON2)
+Une attente est faite d'**éléments**, un par chose attendue (« X : A, B et C ») ; signer ou payer est une tâche, jamais
+un élément (règle F1). Chaque élément trouvé est coché et écrit dans l'attente avec sa preuve ; l'attente est fermée
+quand tous sont cochés (F3). « Lié à l'envoi » = même fil, ou même personne ou société, reçu après la date de l'envoi.
 Le jour dû, avant de préparer le brouillon, dans l'ordre :
 1. un mail reçu dans le même fil depuis l'envoi ;
 2. un mail de la même personne, puis de la même société (même domaine, hors gmail, orange… : règle F2) ;
 3. un document rangé (OneDrive, PC) portant les mots de la chose attendue, daté après l'envoi (F2) ;
-4. un courrier rangé (avis de réception, lettre) lié à l'envoi (raté R2).
+4. un courrier postal rangé (avis de réception de La Poste, lettre) lié à l'envoi (raté R2). Un accusé de réception
+   par mail, une promesse (« je vous l'envoie demain ») ou un texte cité ne cochent rien (F2).
+Ce qu'on lit dans la réponse (règle R3) : la chose attendue → élément coché ; un accusé de réception → l'attente reste
+ouverte ; une question de X → attente fermée et tâche « X demande : … » ; un doute → question F5 (§ 4.10).
+Attente sur un mail resté en brouillon → tâche « Envoyer … », pas d'attente (F4). Ne pas trouver le mail envoyé ne prouve
+rien : l'attente reste ouverte. Une question encore ouverte sur une attente fermée est retirée seule (F6).
+Aujourd'hui le code ne pose une question que si un seul élément reste « probable » (`_fermeture.js`) ; avec plusieurs,
+une question par élément, dans la file § 4.5. Le texte de la question suit le § 4.10 (20 mots au plus), au lieu du
+gabarit actuel (`_fermeture.js:203`), trop long.
 Réponse sûre → « Répondu », ligne « Fait seul » avec la preuve et **Annuler**. Preuve partielle → question F5,
 pas de brouillon. Rien → brouillon préparé (Outlook, Century Gothic 12, jamais envoyé).
 Si une source n'est pas à jour, **le brouillon est quand même préparé le jour dû** (T5, REL6), mais rien n'est fermé
@@ -196,16 +238,25 @@ Le brouillon est revérifié (étapes 1 et 2) à l'ouverture de la fiche É3 : s
 fiche le dit et propose **Reçu**.
 
 ### 4.4 Retard et « Un jour » (TAC4, TAC5, TAC6)
-Sans date → « Un jour ». Retard de plus de 7 jours (sans date limite) → « Un jour », ligne « Fait seul » avec Annuler.
-30 jours dans « Un jour » → question « Je la remets dans une semaine ? ».
+Sans date → « Un jour ». Une tâche en retard depuis plus de 7 jours calendaires (le 8e jour), sans date limite →
+« Un jour », ligne « Fait seul » avec Annuler. Les relances et les échéances ne vont jamais dans « Un jour ».
+30 jours dans « Un jour » (le 31e jour) → question « Je la remets dans une semaine ? », une seule fois par tâche.
 
 ### 4.5 File des questions (QUE5)
-Au plus 5 par jour. Ordre : 1) doutes sur une relance due aujourd'hui (REL3) ; 2) « Tu l'appelles ? » (REL7) ;
-3) regroupements de tâches (TAC9) ; 4) Un jour > 30 jours (TAC6) ; 5) dossier sans étape (DOS4). Une question en file
+Au plus 5 par jour, toutes sources, compta comprise (elle passe par le même guichet, QA). Ordre :
+1) ce qui touche aujourd'hui ou demain : rendez-vous à confirmer (GAR5), doute sur une relance due (REL3, F5) ;
+2) mail envoyé dont on ne sait pas s'il attend une réponse (REL8) ; une attente qui ressemble à une autre (R2) ;
+3) « Tu l'appelles ? » (REL7) ; 4) regroupements de tâches (TAC9) ; 5) rattachement d'un élément à un dossier (M5) ;
+6) expéditeur rangé à la main : « je range ou je garde ? » (E7) ; 7) Un jour > 30 jours (TAC6) ; 8) dossier sans
+étape (DOS4) ; 9) questions de la compta.
+Les doutes de la mise en ligne (REL4) entrent au rang 1 ou 2 selon leur date et sont étalés sur plusieurs jours.
+Une question du rang 1 ne peut pas être repoussée par le plafond : si 5 questions sont déjà posées, elle prend la place
+de la dernière question non urgente, qui passe au lendemain. Une question en file
 compte comme posée pour les critères T2 et T5.
 
 ### 4.6 Barre d'avancement d'un dossier (DOS3)
-Étapes faites / étapes prévues (tâches et attentes du dossier). Sans étape : barre vide et question DOS4 au 8e jour.
+Étapes faites / étapes prévues (tâches et attentes du dossier). Sans prochaine étape (ni tâche ouverte ni attente
+ouverte) : barre arrêtée et question DOS4 le 8e jour, compté depuis la dernière étape finie ou la création du dossier.
 
 ### 4.7 Doublons (TAC3, TAC9)
 Ressemblance ≥ 0,9 : même tâche, pas de 2e (on met à jour l'ancienne). De 0,5 à 0,9 : question « C'est la même chose
@@ -244,9 +295,11 @@ revient jamais, sauf mention. « Pas claire » : la question est retirée, compt
 | Aucune tâche aujourd'hui | Accueil : « Rien de prévu aujourd'hui », la ligne 5 montre la semaine |
 | Plus de 3 retards | Les 3 plus anciens en tête ; les autres dans « Tout voir » |
 | Une relance due et une question de doute sur la même | La question seule ; pas de brouillon (§ 4.3) |
-| La même personne répond sur une autre adresse | Cherché à l'étape 2 du § 4.3 (même société) |
-| La réponse est un document déposé sur un site (impots.gouv…) | Tâche « Lire / Vérifier sur X » (règle R4), attente repoussée |
-| Rendez-vous dans moins d'1 h | Le rappel Outlook sonne (AGE2) ; l'accueil le montre en ligne 5 |
+| La même personne répond sur une autre adresse | Cherché à l'étape 2 du § 4.3 (même société) ; une adresse gmail, orange… n'est pas reconnue (F2) : la relance est préparée et Franck répond « Reçu » |
+| La réponse est un document déposé sur un site (impots.gouv…) | Tâche « Lire / Vérifier sur X » (règle R4), attente repoussée de 5 jours ouvrés (REL11) |
+| Un mail annonce un document déposé sur un extranet (syndic, agence, banque) | Tâche « Récupérer le document déposé par X » dans 3 jours ouvrés, avec le lien du site, une seule fois par mail (règle R4b) |
+| Deux rendez-vous se chevauchent | Le second n'est pas posé seul : question (règle P2) |
+| Rendez-vous dans moins d'1 h | Le rappel Outlook sonne (AGE2) ; l'accueil le montre en ligne 5, avant la question (É1) |
 | Tri des mails en panne : un passage prévu (7 h 05, 10 h 05, 13 h 05, 16 h 05, 19 h 05 à Paris, `.github/workflows/tri-mails.yml`, heures d'hiver ; l'été, une heure plus tôt) n'a pas tourné 1 h après son heure | Ligne 5 : « Mails non lus depuis … » ; les relances dues sont quand même préparées, avec « Mails non vérifiés depuis … » sur la fiche (§ 4.3). La nuit, entre 19 h 05 et 7 h 05, aucun passage n'est prévu : pas d'alerte |
 | PC éteint (inventaire des documents de plus de 48 h) | Aucune fermeture sur « pas de document » ; relances préparées le jour dû avec « Documents non vérifiés depuis … » (§ 4.3, DON2) |
 | 6e question du jour | Elle attend le lendemain (QUE5) |
@@ -261,33 +314,36 @@ Toile de maquettes (privée) : https://claude.ai/artifact/D5VfLT1zJaJ6j6FueE9XAY
 
 ## 7. Table de passage des règles de `docs/REGLES.md` (organisation)
 
-Les règles C1 à C18 (compta et règles générales de Claude) ne sont pas concernées. « Gardée » = reprise telle quelle.
+Les règles C1 à C18 (compta et règles générales de Claude) restent dans `REGLES.md`, sauf trois qui touchent aussi
+l'organisation : C5 (un point réglé ne ressort jamais) → reprise par QUE3 ; C9 (mise en ligne par `main`) → pour la
+refonte, mise en ligne par la branche `recette` (cadrage), C9 à réécrire au lot 1a ; C10 (rayer l'ancienne règle) →
+appliquée par cette table. « Gardée » = reprise telle quelle.
 
 | Règle | Verdict | Où |
 |---|---|---|
 | M1 tâches et dossiers seulement | gardée | GAR1 |
-| M2 objectif de fin | gardée ; question du dimanche remplacée | GAR7 ; G10 (revue mise de côté), DOS4 |
-| M3 dossier fini | gardée | GAR1 |
+| M2 objectif de fin | remplacée : un dossier sans objectif de fin est une tâche ; revue du dimanche mise de côté | GAR7, G45, G10 |
+| M3 dossier fini | gardée | É5 (bouton « Dossier fini ») |
 | M3b fiche dossier copiée dans Notion | remplacée | G54, RET3 |
-| M4 petits dossiers | gardée | GAR7 |
+| M4 petits dossiers | gardée ; « fiche Notion archivée » caduque (copie Notion arrêtée) | GAR7, G54 |
 | M5 rattachement au dossier | gardée (`_liens.js`, non touché) | TAC3 |
 | M6 une seule liste « Dossiers » | remplacée par 3 groupes | G20, DOS2 |
 | T1 trois états, retard visible | gardée, complétée | GAR2, TAC4, TAC5 |
-| T2 titre verbe + objet, 60 caractères | gardée | GAR1 |
+| T2 titre verbe + objet, 60 caractères | gardée, code non touché (`_titres.js`) | aucune exigence nouvelle |
 | T3 Effacer | gardée, étendue | TAC10 (C03) |
-| T4 doublons 90 % (`CERTITUDE_MIN` du juge) | gardée | TAC3 |
+| T4 doublons 90 % (`CERTITUDE_MIN` du juge, `juge.js:7`) | gardée, non touchée ; distincte du seuil de ressemblance de `texte.js` (TAC3) | aucune exigence nouvelle |
 | T5 commentaire dans l'historique | gardée (sans copie Notion) | RET3 |
 | T6 « Fait » seulement si réussi | gardée | É3 |
 | R1 relance 5 jours ouvrés | gardée, fériés ajoutés | REL5, REL11 |
-| R2 une attente par personne et sujet | gardée | GAR8 |
+| R2 une attente par personne et sujet | gardée (`pont.js`, non touché) ; doute → question | § 4.5 rang 2 |
 | R3 lire la réponse avant de fermer | gardée, élargie | REL1, REL2 |
 | R4 réponse déposée sur un site | gardée ; délai de 7 jours aligné | REL11 |
-| R4b document annoncé sur un extranet | gardée | § 5 |
+| R4b document annoncé sur un extranet | gardée | § 5 (ligne « extranet ») |
 | R5 question après 2 relances (4 choix) | remplacée par « Tu l'appelles ? » | G35, REL7 |
 | R6 Continuer / Finir une échéance (J+7) | gardée | § 4.2 |
 | R7 Abandonner une attente | gardée | É3 |
 | R8 brouillons jamais envoyés | gardée ; « Préparer la réponse » gardé | REL6, RET2 |
-| F1 à F6 fermeture sur preuve | gardées | GAR8, § 4.3 |
+| F1 à F6 fermeture sur preuve | gardées | GAR8, § 4.3, § 4.10 (F5) |
 | QA guichet unique des questions | gardée | QUE1 |
 | QB chercher la réponse avant de poser | gardée | QUE3 ; § 4.3 |
 | QC doublons de questions réunis | gardée | QUE1, QUE3 |
@@ -298,17 +354,62 @@ Les règles C1 à C18 (compta et règles générales de Claude) ne sont pas conc
 | Q5 revue du dimanche | remplacée | G10 ; TAC6, DOS4 |
 | E1 mail → tâche si action | gardée, resserrée | TAC1 |
 | E2 mail envoyé → attente | gardée | REL8 |
-| E3 tâche d'un mail cochée seule | gardée | GAR6 |
+| E3 tâche d'un mail cochée seule | gardée côté cœur ; partie Notion caduque (G54) | aucune exigence nouvelle (`_mailtache.js`) |
 | E4 rangement prudent | gardée | GAR6 |
 | E5 rangement de nuit par Vercel | gardée | GAR9 |
 | E6 date limite d'un mail | gardée | GAR4 |
-| E7 dossier « À ranger » | gardée | GAR6 |
+| E7 dossier « À ranger » | gardée ; sa question « je range ou je garde ? » passe de la revue du dimanche à la file | GAR6, § 4.5 rang 6 |
 | E8 pub évidente | gardée | GAR6 |
 | E9 un seul tri à la fois | gardée | GAR9 |
 | P1 une seule vérité, Notion copie | gardée ; copie Notion arrêtée | G54, RET3 |
-| P2 rendez-vous Outlook | gardée | GAR5, AGE1 |
+| P2 rendez-vous Outlook, pas de chevauchement sans accord | gardée | GAR5, AGE1, § 5 |
 | P3 seul Franck envoie, supprime, paie | gardée | SEC1 |
 | P4 pas de limite muette | gardée | DON1 |
-| P5 gratuit | remplacée par la règle des coûts | G56, SEC3 |
+| P5 gratuit et limites techniques | gratuit remplacé par la règle des coûts ; limites techniques (12 fonctions, 60 s) gardées | G56, SEC3 |
 
 À la signature, `docs/REGLES.md` renvoie vers cette table pour l'organisation.
+
+## 8. Où chaque exigence est traitée
+
+« Étape 4 » = sans écran, réglée dans les spécifications techniques. Les exigences « fait » du cahier des charges sont
+gardées telles quelles (GAR, QUE1, SEC1…).
+
+| Exigences | Où |
+|---|---|
+| GAR1-GAR11 | gardées (cahier des charges § 3) ; GAR2 § 4.1, GAR3 É2, GAR5 § 4.5, GAR8 § 4.3 |
+| REL1, REL2, REL3, REL6 | § 4.3, § 4.10 |
+| REL4 (mise en ligne : toutes les attentes revues) | § 4.5 (étalement) ; déroulé à l'étape 4 |
+| REL5, REL11 | § 4.2, § 5 |
+| REL7 | § 4.10 |
+| REL8 | § 4.5 rang 2 ; détection à l'étape 4 |
+| REL9 | É3 (Reçu) |
+| REL10 (documents attendus d'un dossier → attente) | § 4.3 (éléments) ; lecture de `maj_dossier` à l'étape 4 |
+| TAC1, TAC2 | É7 (TAC2) ; TAC1 à l'étape 4 (tri des mails) |
+| TAC3, TAC9 | § 4.7, § 4.10 |
+| TAC4, TAC5, TAC6 | § 4.4, § 4.10 |
+| TAC7, TAC8 | É2, § 4.1 |
+| TAC10 | É3 (Effacer) |
+| QUE1-QUE6 | É4, § 4.5, § 4.10 |
+| ECR1-ECR7 | É1, É2, É8, § 1 ; ECR6 : rien à l'écran |
+| AGE1, AGE2 | § 5 ; AGE3 : lien « Agenda » de É1 (ouvre Calendrier de l'iPhone, Outlook sur le PC ; faisabilité à l'étape 4) ; AGE4 É1 |
+| DOS1-DOS4 | É5, § 4.6, § 4.10 |
+| DOS5 (le mot « dossier » partout) | tous les écrans ; renommage de l'outil et du champ à l'étape 4 |
+| MAI1 | § 2 ; MAI2, MAI3 : étape 4 (§ 4.9) |
+| ORA1, ORA3 | É6 |
+| ORA2 (demande Siri pour Claude) | étape 4 ; É6 range aussi « pour Claude » quand la phrase le dit, comme dans G23 (déplacer, fait, pour Claude) |
+| CLA1 | étape 4 (consigne du connecteur) |
+| RET1-RET8 | étape 4 (retraits, sans écran) ; RET1 après AGE4 |
+| DON1, DON2 | § 2, § 4.3, § 5 |
+| MES1 | É3 |
+| MES2, MES3 | étape 4 (compteurs de nuit, tirage mensuel) |
+| MES4 (robot rouge) | ligne 5 de l'accueil, comme une alerte de donnée manquante (rang 1, É1) ; détail à l'étape 4 |
+| SEC1-SEC3 | § 2, É3 (brouillon jamais envoyé ni supprimé) ; SEC2 à l'étape 4 ; SEC3 : coûts à l'étape 4 |
+| W1-W3 | non faites cette fois (revue du dimanche, bilan du soir, brief) : rien à l'écran |
+
+## 9. Renvoyé à l'étape 4 (spécifications techniques)
+
+- Le fuseau et le « jour » de Mon QG (§ 4.9), les heures du tri (MAI2, MAI3).
+- Les coûts : facture Google (Gemini) et formule Supabase, lues sur les pages ouvertes une fois par Franck (SEC3).
+- Ouvrir un mail précis dans Outlook de l'iPhone et l'agenda depuis Mon QG (MAI1, AGE3) : essai réel.
+- La taille du texte qui suit le réglage de l'iPhone dans une appli web (`-apple-system-body`).
+- Les retraits RET1 à RET8, les compteurs MES2, le tirage MES3, l'alerte MES4, la consigne CLA1, Siri (ORA2).
