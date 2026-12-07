@@ -226,6 +226,9 @@ export function marquerConnuEtDemande(doc, c, an, envois, entite, perso = PERSO,
   // 07/12 (S5, P4, D01) : papier produit par Mon QG (collecte « outil », dès l'exercice 2026 par aPartirDe) : « à produire », jamais « à demander »
   if (doc.collecte === 'outil') return { ...c, aProduire: doc.ou || 'Mon QG' };
   const d = demandeDe(doc, c, envois, entite);
+  // 07/12 : papier unique déjà établi (RBE, acte de cession…) qui manque : « à retrouver » (mails, OneDrive, infogreffe…), jamais
+  // « à produire » ni « pas encore demandé » ; le demander n'est que le dernier recours écrit dans « ou »
+  if (!d && doc.freq === 'unique' && doc.collecte === 'mail') return { ...c, aRetrouver: doc.ou || '?' };
   const mal = malAdresse(doc, d, comptable);
   return d ? { ...c, demande: d, ...(mal ? { malAdresse: mal } : {}) } : { ...c, aDemander: true };
 }

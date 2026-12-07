@@ -75,6 +75,8 @@ export function verifierDocs(docs, ou, boites = null) {
     if (d.boite !== undefined && boites && !boites.has(d.boite)) erreurs.push(`${ici} : boîte « ${d.boite} » absente de config/boites.json`); // COL15
     // 07/12 : aPartirDe = { « AAAA » (premier exercice ou première année concernés) : champs remplacés } (docDeLAnnee de api/_lmnp.js)
     if (d.aPartirDe !== undefined && (typeof d.aPartirDe !== 'object' || !Object.entries(d.aPartirDe).every(([k, v]) => /^\d{4}$/.test(k) && v && typeof v === 'object'))) erreurs.push(`${ici} : aPartirDe illisible (clés AAAA, valeurs objets)`);
+    // 07/12 : un papier unique (acte, RBE…) n'est jamais « produit pour l'exercice » : pas de collecte « outil » sur lui
+    if (d.freq === 'unique' && (d.collecte === 'outil' || Object.values(d.aPartirDe || {}).some((v) => v && v.collecte === 'outil'))) erreurs.push(`${ici} : papier unique en collecte « outil » (un papier existant manquant est à retrouver, pas à produire)`);
     if (d.freq === 'mois' && !(Array.isArray(d.mois) && d.mois.length && d.mois.every((m) => Number.isInteger(m) && m >= 1 && m <= 12))) erreurs.push(`${ici} : liste des mois invalide`);
   }
   return erreurs;

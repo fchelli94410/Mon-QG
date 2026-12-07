@@ -92,6 +92,9 @@
     if (dem) { const d = dem.demande; const t = `Demandé${d.a ? ' à ' + d.a : ''} le ${jjmm(d.date)}${lib(demandees)}${dem.malAdresse ? ' ⚠ ' + dem.malAdresse : ''}`; h = `<br><span class="ou">${d.lien ? `<a href="${esc(d.lien)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t)}</span>`; }
     if (!reste.length) return h;
     if (doc && doc.collecte === 'toi') return h + `<br><span class="ou">${esc('À récupérer toi-même' + (dem ? lib(reste) : ''))}</span>`;
+    // 07/12 : produit par Mon QG pour l'exercice (« à produire ») ; papier unique déjà établi (« à retrouver ») : jamais « pas encore demandé »
+    if (reste.every((c) => c.aProduire)) return h + `<br><span class="ou">${esc('À produire par Mon QG' + (dem ? lib(reste) : ''))}</span>`;
+    if (reste.every((c) => c.aRetrouver)) return h + `<br><span class="ou">${esc('À retrouver (mails, OneDrive, infogreffe…)' + (dem ? lib(reste) : ''))}</span>`;
     return h + `<br><span class="ou" style="color:var(--manque)">${esc('Pas encore demandé' + (dem ? lib(reste) : ''))}</span>`;
   }
 

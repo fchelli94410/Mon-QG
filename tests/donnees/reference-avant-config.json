@@ -1049,13 +1049,7 @@
         "f": "i"
        },
        "collecte": "mail",
-       "ou": "récépissé de dépôt du RBE : mails reçus (greffe, Fideliance), puis OneDrive, puis infogreffe.fr (espace dirigeant gratuit avec monidenum) ; Fideliance seulement si introuvable",
-       "aPartirDe": {
-        "2026": {
-         "collecte": "outil",
-         "ou": "Mon QG : toute modification du RBE dès 2026 préparée par l’outil et déposée par toi sur le guichet unique (formalites.entreprises.gouv.fr) ; plus de comptable (D01)"
-        }
-       }
+       "ou": "récépissé de dépôt du RBE : mails reçus (greffe, Fideliance), puis OneDrive, puis infogreffe.fr (espace dirigeant gratuit avec monidenum) ; Fideliance seulement si introuvable ; papier existant manquant = à retrouver (jamais « à produire ») ; toute modification dès 2026 : préparée par Mon QG et déposée par toi sur le guichet unique (formalites.entreprises.gouv.fr), plus de comptable (D01)"
       },
       {
        "id": "convention",
@@ -1575,13 +1569,7 @@
         "f": "i"
        },
        "collecte": "mail",
-       "ou": "récépissé de dépôt du RBE : mails reçus (greffe, Fideliance), puis OneDrive, puis infogreffe.fr (espace dirigeant gratuit avec monidenum) ; Fideliance seulement si introuvable",
-       "aPartirDe": {
-        "2026": {
-         "collecte": "outil",
-         "ou": "Mon QG : toute modification du RBE dès 2026 préparée par l’outil et déposée par toi sur le guichet unique (formalites.entreprises.gouv.fr) ; plus de comptable (D01)"
-        }
-       }
+       "ou": "récépissé de dépôt du RBE : mails reçus (greffe, Fideliance), puis OneDrive, puis infogreffe.fr (espace dirigeant gratuit avec monidenum) ; Fideliance seulement si introuvable ; papier existant manquant = à retrouver (jamais « à produire ») ; toute modification dès 2026 : préparée par Mon QG et déposée par toi sur le guichet unique (formalites.entreprises.gouv.fr), plus de comptable (D01)"
       },
       {
        "id": "cession",
@@ -1592,13 +1580,7 @@
         "f": "i"
        },
        "collecte": "mail",
-       "ou": "mails reçus (Fideliance, cédants, avocat : actes signés en pièce jointe), puis OneDrive, puis impots.gouv (actes enregistrés, formulaire 2759) ; Fideliance seulement si introuvable",
-       "aPartirDe": {
-        "2026": {
-         "collecte": "outil",
-         "ou": "Mon QG : toute cession dès 2026 suivie par l’outil (acte signé par les parties, enregistré par toi sur impots.gouv, écriture passée par Mon QG) ; plus de comptable (D01)"
-        }
-       }
+       "ou": "mails reçus (Fideliance, cédants, avocat : actes signés en pièce jointe), puis OneDrive, puis impots.gouv (actes enregistrés, formulaire 2759) ; Fideliance seulement si introuvable ; acte existant manquant = à retrouver (jamais « à produire ») ; toute nouvelle cession dès 2026 : acte signé par les parties, enregistré par toi sur impots.gouv, écriture passée par Mon QG, plus de comptable (D01)"
       },
       {
        "id": "convention",

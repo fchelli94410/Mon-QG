@@ -221,16 +221,31 @@ test('S5 : état réel de l’exercice 2026 de FCI : bilan, FEC et décision « 
 });
 
 // ---------- 07/12, suite : RBE, cession, SCI de Chelsy, périodicité de TVA de FCI ----------
-test('RBE et cession : 2025 cherchés (mails, OneDrive, infogreffe, impots.gouv), Fideliance en dernier recours ; dès 2026 produits par l’outil', () => {
+test('RBE et cession : papier unique manquant = « à retrouver » (mails, OneDrive, infogreffe, impots.gouv), jamais « à produire » ; Fideliance en dernier recours', async () => {
   for (const [s, g, id] of [['fci', 'juridique', 'rbe'], ['chelsy', 'juridique', 'rbe'], ['chelsy', 'juridique', 'cession']]) {
-    const d = doc(s, g, id), d25 = docDeLAnnee(d, 2025), d26 = docDeLAnnee(d, 2026);
-    assert.notEqual(d25.collecte, 'comptable', `${s} ${id} 2025 : plus de brouillon direct au comptable`);
-    assert.equal(destinataire(d25, { etat: 'manque' }, undefined, s), null, `${s} ${id} : aucun brouillon à Fideliance`);
-    assert.match(d25.ou, /mails reçus.*OneDrive.*(infogreffe|impots\.gouv).*Fideliance seulement si introuvable/);
-    assert.equal(d26.collecte, 'outil');
-    assert.doesNotMatch(d26.ou, /Fideliance/);
-    assert.ok(marquerConnuEtDemande(d26, { etat: 'manque' }, 2026, [], s).aProduire);
+    const d = doc(s, g, id);
+    for (const an of [2025, 2026, 2027]) {
+      const da = docDeLAnnee(d, an);
+      assert.equal(da.collecte, 'mail', `${s} ${id} ${an} : jamais « outil » ni brouillon direct au comptable`);
+      assert.equal(destinataire(da, { etat: 'manque' }, undefined, s), null, `${s} ${id} : aucun brouillon à Fideliance`);
+      const c = marquerConnuEtDemande(da, { periode: 'unique', etat: 'manque' }, an, [], s);
+      assert.ok(c.aRetrouver && !c.aProduire && !c.aDemander, `${s} ${id} ${an} : à retrouver`);
+      assert.match(c.aRetrouver, /mails reçus.*OneDrive.*(infogreffe|impots\.gouv).*Fideliance seulement si introuvable/);
+    }
+    assert.match(d.ou, /dès 2026 : .*Mon QG/, 'les changements futurs passent par Mon QG (D01)');
   }
+  // la configuration refuse un papier unique en collecte « outil »
+  const faux = { ...CHELSY, groupes: [{ id: 'juridique', nom: 'J', docs: [{ id: 'rbe', nom: 'RBE', freq: 'unique', mots: { re: 'rbe' }, collecte: 'mail', ou: 'x', aPartirDe: { 2026: { collecte: 'outil' } } }] }] };
+  assert.ok(verifierDocs(faux.groupes.flatMap((g) => g.docs), 'test').some((e) => /papier unique en collecte « outil »/.test(e)));
+  // écran : « À retrouver » et « À produire par Mon QG », jamais « Pas encore demandé »
+  const ecran = fs.readFileSync(new URL('../public/gestion.js', import.meta.url), 'utf8');
+  assert.match(ecran, /c\.aRetrouver\)\) return h \+ .*À retrouver \(mails, OneDrive, infogreffe…\)/);
+  assert.match(ecran, /c\.aProduire\)\) return h \+ .*À produire par Mon QG/);
+  // état réel : RBE de FCI manquant en 2026 = à retrouver
+  const { etatDepuisFichiers } = await import('../api/_gestion.js');
+  const e = etatDepuisFichiers(SOCIETES.fci, new Map(), 2026, '2027-07-15', {}, [], [], {});
+  const rbe = e.groupes.find((x) => x.id === 'juridique').docs.find((x) => x.id === 'rbe');
+  assert.ok(rbe.cases.every((c) => c.etat !== 'manque' || (c.aRetrouver && !c.aProduire)), JSON.stringify(rbe.cases));
 });
 
 test('SCI de Chelsy : plaquette jamais à Fideliance ni produite par Mon QG ; compte courant lu dans le FEC de Chelsy dès 2026', () => {

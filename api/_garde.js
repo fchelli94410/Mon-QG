@@ -205,6 +205,7 @@ export function papiersJamaisDemandes(etats, auj = new Date().toISOString().slic
       for (const c of doc.cases || []) {
         let suite = null;
         if (c.aDemander) suite = doc.collecte === 'toi' ? ` : à récupérer toi-même (${doc.ou || '?'})` : '';
+        else if (c.aRetrouver) suite = ` : à retrouver (${c.aRetrouver})`;
         else if (c.malAdresse) suite = ` : demandé à ${c.demande.a || '?'} le ${jj(c.demande.date)}, mais ${c.malAdresse}`;
         else if ((c.etat === 'manque' || c.etat === 'introuvable') && c.demande && String(c.demande.date) < limite) suite = ` : demandé le ${jj(c.demande.date)}, pas reçu → relancer`;
         if (suite === null) continue;
