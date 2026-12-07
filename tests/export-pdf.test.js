@@ -75,9 +75,9 @@ test('CON2 : export mensuel : dossier « Exports Mon QG/AAAA-MM », CSV + PDF d�
   const r = await exportMensuel('at', deps);
   assert.equal(r.ok, true, JSON.stringify(r.erreurs));
   assert.equal(r.dossier, 'Exports Mon QG/2026-12');
-  assert.deepEqual([...od.fichiers.keys()].sort(), ['Exports Mon QG/2026-12/LISEZ-MOI.txt', 'Exports Mon QG/2026-12/decisions.csv', 'Exports Mon QG/2026-12/ecritures-fci-2026.csv', 'Exports Mon QG/2026-12/export-compta.pdf', 'Exports Mon QG/2026-12/pieces.csv']);
+  assert.deepEqual([...od.fichiers.keys()].sort(), ['Exports Mon QG/2026-12/LISEZ-MOI.txt', 'Exports Mon QG/2026-12/decisions.csv', 'Exports Mon QG/2026-12/ecritures-fci-2026.csv', 'Exports Mon QG/2026-12/export-compta.pdf', 'Exports Mon QG/2026-12/pieces.csv', 'Exports Mon QG/2026-12/recap-2026-autres.pdf', 'Exports Mon QG/2026-12/recap-2026-fci.pdf']); // 07/12 : + récapitulatifs par année et société
   assert.ok(Buffer.isBuffer(od.fichiers.get('Exports Mon QG/2026-12/export-compta.pdf')));
-  assert.equal(m.etat.get('export-mensuel:2026-12').fichiers.length, 5);
+  assert.equal(m.etat.get('export-mensuel:2026-12').fichiers.length, 7);
   const encore = await exportMensuel('at', deps);
   assert.deepEqual({ ok: encore.ok, deja: encore.deja }, { ok: true, deja: true }, 'une seule fois par mois');
   // relance après une coupure : 409 = taille relue ; même taille = gardé, autre taille = remplacé
@@ -134,7 +134,8 @@ test('CON2 : export mensuel en échec (dépôt refusé, fichier absent après d�
 test('CON2 : le robot de nuit lance l’export mensuel ; le script hors ligne écrit aussi le PDF ; aucune dépendance ajoutée', () => {
   assert.ok(readFileSync(new URL('../api/_home_ops.js', import.meta.url), 'utf8').includes("'export-mensuel'"));
   assert.match(readFileSync(new URL('../.github/workflows/pieces.yml', import.meta.url), 'utf8'), /op=export-mensuel/);
-  assert.match(readFileSync(new URL('../scripts/export-compta.mjs', import.meta.url), 'utf8'), /exportPDF/);
+  assert.match(readFileSync(new URL('../scripts/export-compta.mjs', import.meta.url), 'utf8'), /exportTout/); // 07/12 : exportTout écrit exportPDF + récapitulatifs
+  assert.match(readFileSync(new URL('../api/_export_tables.js', import.meta.url), 'utf8'), /exportPDF\(/);
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.deepEqual(Object.keys(pkg.dependencies).sort(), ['@anthropic-ai/sdk', '@napi-rs/canvas', '@tesseract.js-data/fra', '@vercel/functions', 'tesseract.js', 'unpdf']);
   const src = readFileSync(new URL('../api/_export_pdf.js', import.meta.url), 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');

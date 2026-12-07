@@ -170,7 +170,7 @@ test('CON2 : export complet (écritures, pièces avec empreinte, décisions) rel
   const ec = C.lireCSV(r.fichiers['ecritures-fci-2026.csv']).lignes;
   assert.deepEqual([ec.length, ec[0].CompteLib, ec[0].EcritureLib, ec[0].Debit, ec[1].Credit], [2, 'Frais ; bancaires', 'Frais "carte"', '12,50', '12,50']);
   const pc = C.lireCSV(r.fichiers['pieces.csv']).lignes[0];
-  assert.deepEqual([pc.sha256, pc.montant_euros, pc.empreinte_le], [sha('a'), '120,5', '2026-12-06']);
+  assert.deepEqual([pc.sha256, pc.montant_euros, pc.empreinte_le], [sha('a'), '120,50', '06/12/2026']); // 07/12 : 2 décimales, date JJ/MM/AAAA
   assert.deepEqual(C.lireCSV(r.fichiers['decisions.csv']).lignes, [{ source: 'gestion-fci-2026', cle: 'fic|A', valeur: 'banque|releve' }]);
   // relecture d'un export abîmé : écart dit
   const abime = { ...r.fichiers, 'ecritures-fci-2026.csv': r.fichiers['ecritures-fci-2026.csv'].replace('12,50;0,00', '13,50;0,00') };
@@ -195,10 +195,11 @@ test('CON2 : montants « 1.234,56 », FEC en Montant + Sens (équilibre réel), 
 });
 
 test('CON2 : le module et le script d’export n’appellent ni Vercel, ni Supabase, ni Notion, ni le réseau', () => {
-  for (const f of ['../api/_conservation.js', '../api/_export_pdf.js', '../scripts/export-compta.mjs']) {
+  // 07/12 : + export de toutes les tables et règles des secrets ; aucune variable d'environnement lue (aucun secret ne peut en sortir)
+  for (const f of ['../api/_conservation.js', '../api/_export_pdf.js', '../api/_export_tables.js', '../api/_secret.js', '../scripts/export-compta.mjs']) {
     const s = readFileSync(new URL(f, import.meta.url), 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
-    assert.doesNotMatch(s, /supabase|notion|vercel|fetch\(|https?:\/\//i, f);
-    assert.deepEqual([...s.matchAll(/from '([^']+)'/g)].map((m) => m[1]).filter((m) => !m.startsWith('node:') && !['../api/_conservation.js', './_conservation.js', '../api/_export_pdf.js'].includes(m)), [], f);
+    assert.doesNotMatch(s, /supabase|notion|vercel|fetch\(|https?:\/\/|process\.env/i, f);
+    assert.deepEqual([...s.matchAll(/from '([^']+)'/g)].map((m) => m[1]).filter((m) => !m.startsWith('node:') && !['./_conservation.js', './_export_pdf.js', './_secret.js', '../api/_export_tables.js'].includes(m)), [], f);
   }
 });
 
@@ -211,7 +212,10 @@ test('CON2 : le script lit la sauvegarde de nuit et un FEC, écrit les CSV et le
   execFileSync('sh', ['-c', `cat > ${dir}/fec.txt`], { input: FEC });
   const out = execFileSync('node', ['scripts/export-compta.mjs', '--sauvegarde', sauv, '--sortie', sortie, '--fec', `fci:2026:${dir}/fec.txt`], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
   assert.match(out, /export relu : ok/);
-  assert.deepEqual(readdirSync(sortie).sort(), ['LISEZ-MOI.txt', 'decisions.csv', 'ecritures-fci-2026.csv', 'export-compta.pdf', 'pieces.csv']); // 06/12 : PDF aussi
+  // 06/12 : PDF aussi ; 07/12 : rangé en dossiers (compta/, tables/, recapitulatifs/), chiffres connus et décisions de la base
+  assert.deepEqual(readdirSync(sortie).sort(), ['LISEZ-MOI.txt', 'chiffres-connus.csv', 'compta', 'decisions-base.csv', 'export-compta.pdf', 'recapitulatifs', 'tables']);
+  assert.deepEqual(readdirSync(join(sortie, 'compta')).sort(), ['decisions.csv', 'ecritures-fci-2026.csv', 'pieces.csv']);
+  assert.deepEqual(readdirSync(join(sortie, 'tables')).sort(), ['qg_etat.csv', 'qg_pieces.csv']);
   assert.equal(readFileSync(join(sortie, 'export-compta.pdf')).subarray(0, 5).toString(), '%PDF-');
-  assert.equal(C.lireCSV(readFileSync(join(sortie, 'pieces.csv'), 'utf8')).lignes[0].sha256, sha('a'));
+  assert.equal(C.lireCSV(readFileSync(join(sortie, 'compta/pieces.csv'), 'utf8')).lignes[0].sha256, sha('a'));
 });

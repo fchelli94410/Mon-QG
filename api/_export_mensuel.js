@@ -71,7 +71,7 @@ const ONEDRIVE = {
 
 /**
  * @param {any} at
- * @param {{ donnees?: (at: any, an: number, o: { fin: number, horloge: () => number }) => Promise<any>, deposer?: (at: any, chemin: string, contenu: any) => Promise<any>, taille?: (at: any, chemin: string) => Promise<number | null>, remplacer?: (at: any, chemin: string, contenu: any) => Promise<any>, lister?: (at: any, dossier: string) => Promise<{ name: string, size: number }[]>, etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, maintenant?: () => Date, horloge?: () => number, budgetMs?: number }} [deps]
+ * @param {{ racines?: Record<string, string>, donnees?: (at: any, an: number, o: { fin: number, horloge: () => number }) => Promise<any>, deposer?: (at: any, chemin: string, contenu: any) => Promise<any>, taille?: (at: any, chemin: string) => Promise<number | null>, remplacer?: (at: any, chemin: string, contenu: any) => Promise<any>, lister?: (at: any, dossier: string) => Promise<{ name: string, size: number }[]>, etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, maintenant?: () => Date, horloge?: () => number, budgetMs?: number }} [deps]
  */
 export async function exportMensuel(at, deps = {}) {
   const horloge = deps.horloge || Date.now, fin = horloge() + (deps.budgetMs ?? BUDGET_MS);
@@ -92,7 +92,16 @@ export async function exportMensuel(at, deps = {}) {
   const v = verifierPDF(pdf);
   if (!v.ok) return { ok: false, dossier, erreurs: v.ecarts.map((e) => `PDF : ${e}`) };
   const fichiers = /** @type {Record<string, any>} */ ({ ...csv.fichiers, 'export-compta.pdf': pdf });
-  fichiers['LISEZ-MOI.txt'] += ['- export-compta.pdf : le même contenu à lire ou imprimer (écritures, pièces avec empreinte, décisions).', ...manques.map((m) => `Manque : ${m}`), ''].join('\r\n');
+  // 07/12 : + un PDF récapitulatif par année et par société (ou LMNP), structure relue (api/_export_tables.js)
+  const T = await import('./_export_tables.js');
+  const rec = T.recapitulatifs({ ...d, manques, racines: deps.racines || T.racinesDe((await import('./_config.js')).GESTION.chemins || {}) });
+  for (const [nom, b] of Object.entries(rec.fichiers)) {
+    const ko = verifierPDF(b);
+    if (!ko.ok) return { ok: false, dossier, erreurs: ko.ecarts.map((e) => `${nom} : ${e}`) };
+    fichiers[nom.replace('recapitulatifs/', '')] = b;
+  }
+  fichiers['LISEZ-MOI.txt'] += ['- export-compta.pdf : le même contenu à lire ou imprimer (écritures, pièces avec empreinte, décisions).',
+    '- recap-<année>-<société>.pdf : récapitulatif par année et par société (totaux et soldes par compte, pièces par type).', ...manques.map((m) => `Manque : ${m}`), ''].join('\r\n');
   const od = { deposer: deps.deposer || ONEDRIVE.deposer, taille: deps.taille || ONEDRIVE.taille, remplacer: deps.remplacer || ONEDRIVE.remplacer, lister: deps.lister || ONEDRIVE.lister };
   const erreurs = [], deposes = [];
   for (const [nom, contenu] of Object.entries(fichiers)) {

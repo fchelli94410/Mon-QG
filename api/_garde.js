@@ -7,16 +7,9 @@
 import { DEMANDES } from './_config.js';
 export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat', 'qg_pieces']; // 05/12 : + fiches des pièces (choix de Franck dedans)
 export const PAGE = 1000;
-const SECRET = /token|jeton|secret|password|mot_?de_?passe|refresh|access|cle_?api|apikey|authorization|cookie/i;
-
-// Retire de la sauvegarde toute valeur qui ressemble à un secret (clé ou nom de champ).
-export function sansSecrets(v, profondeur = 0) {
-  if (profondeur > 8 || v === null || typeof v !== 'object') return v;
-  if (Array.isArray(v)) return v.map((x) => sansSecrets(x, profondeur + 1));
-  const o = {};
-  for (const [k, x] of Object.entries(v)) o[k] = SECRET.test(k) ? '[retiré]' : sansSecrets(x, profondeur + 1);
-  return o;
-}
+// 07/12 (CON2) : règles des secrets dans api/_secret.js (partagées avec l'export complet, scripts/export-compta.mjs)
+import { SECRET, sansSecrets, masquerSecrets } from './_secret.js';
+export { sansSecrets };
 // qg_etat : une ligne dont la clé parle d'un jeton est retirée entière.
 export const ligneGardee = (table, l) => !(table === 'qg_etat' && SECRET.test(String(l.cle || '')));
 
@@ -27,11 +20,26 @@ export async function pageSauvegarde(table, page = 0, lire = lireSupabase) {
   return { table, page: n, lignes: lignes.filter((l) => ligneGardee(table, l)).map((l) => sansSecrets(l)), fin: lignes.length < PAGE };
 }
 
-async function lireSupabase(table, debut, nombre) {
+// 07/12 (CON2) : tables lues seulement pour l'export complet (pas restaurées par scripts/restaurer-sauvegarde.sh) ;
+// petites pages (textes longs : réponse sous la limite de Vercel), colonne de recherche tsv laissée de côté,
+// et tout ce qui ressemble à un secret masqué jusque dans les textes (masquerSecrets).
+export const TABLES_EXPORT = /** @type {Record<string, { select: string, page: number }>} */ ({
+  qg_memoire: { select: 'id,source,titre,personnes,texte,quand,lien,meta,refs,fiche_id,lien_score,maj', page: 50 },
+  qg_discussions: { select: '*', page: 25 }
+});
+export async function pageExport(table, page = 0, lire = lireSupabase) {
+  const t = TABLES_EXPORT[table];
+  if (!t) throw new Error('table inconnue : ' + table);
+  const n = Math.max(0, Math.floor(Number(page) || 0));
+  const lignes = await lire(table, n * t.page, t.page, t.select);
+  return { table, page: n, lignes: lignes.map((/** @type {any} */ l) => masquerSecrets(l)), fin: lignes.length < t.page };
+}
+
+async function lireSupabase(table, debut, nombre, select = '*') {
   const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const cle = (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
   if (!url || !cle) throw new Error('base pas branchée');
-  const r = await fetch(`${url}/rest/v1/${table}?select=*&order=${table === 'qg_etat' ? 'cle' : 'id'}.asc`, {
+  const r = await fetch(`${url}/rest/v1/${table}?select=${select}&order=${table === 'qg_etat' ? 'cle' : 'id'}.asc`, {
     headers: { apikey: cle, Authorization: 'Bearer ' + cle, Range: `${debut}-${debut + nombre - 1}`, 'Range-Unit': 'items' }
   });
   if (!r.ok && r.status !== 206 && r.status !== 416) throw new Error(`base ${r.status}`);

@@ -33,7 +33,7 @@ function couper(l) {
   out.push(reste);
   return out;
 }
-const euros = (c) => `${c < 0 ? '-' : ''}${Math.floor(Math.abs(c) / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')},${String(Math.abs(c) % 100).padStart(2, '0')}`;
+export const euros = (/** @type {number} */ c) => `${c < 0 ? '-' : ''}${Math.floor(Math.abs(c) / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')},${String(Math.abs(c) % 100).padStart(2, '0')}`;
 const col = (v, n, droite = false) => { const s = String(v ?? '').slice(0, n); return droite ? s.padStart(n) : s.padEnd(n); };
 
 /**
@@ -49,8 +49,8 @@ export function lignesExport({ fec = [], fiches = [], registre = {}, decisions =
   for (const f of fec) {
     const r = ecrituresCSV(f.texte, f), lignes = lireCSV(r.csv).lignes;
     nEcr += lignes.length;
-    l.push(`${f.societe} ${f.an} : ${lignes.length} lignes`, `${col('Date', 8)} ${col('Jnl', 4)} ${col('Compte', 9)} ${col('Pièce', 10)} ${col('Libellé', 40)} ${col('Débit', 12, true)} ${col('Crédit', 12, true)}`);
-    for (const e of lignes) l.push(`${col(e.EcritureDate, 8)} ${col(e.JournalCode, 4)} ${col(e.CompteNum, 9)} ${col(e.PieceRef, 10)} ${col(e.EcritureLib, 40)} ${col(e.Debit ?? e.Montant, 12, true)} ${col(e.Credit ?? e.Sens, 12, true)}`);
+    l.push(`${f.societe} ${f.an} : ${lignes.length} lignes`, `${col('Date', 10)} ${col('Jnl', 4)} ${col('Compte', 9)} ${col('Pièce', 10)} ${col('Libellé', 40)} ${col('Débit', 12, true)} ${col('Crédit', 12, true)}`);
+    for (const e of lignes) l.push(`${col(e.EcritureDate, 10)} ${col(e.JournalCode, 4)} ${col(e.CompteNum, 9)} ${col(e.PieceRef, 10)} ${col(e.EcritureLib, 40)} ${col(e.Debit ?? e.Montant, 12, true)} ${col(e.Credit ?? e.Sens, 12, true)}`);
     l.push(`Total ${f.societe} ${f.an} : débit ${euros(r.debit)} €, crédit ${euros(r.credit)} €${r.debit === r.credit ? ' (équilibré)' : ' (DÉSÉQUILIBRÉ)'}`, ...(r.illisibles && r.illisibles.length ? [`  lignes illisibles du FEC : ${r.illisibles.join(', ')}`] : []), '');
   }
   let avecEmp = 0;
@@ -72,7 +72,13 @@ export function lignesExport({ fec = [], fiches = [], registre = {}, decisions =
 /** Export PDF (pur) → { pdf: Buffer, resume }. @param {Parameters<typeof lignesExport>[0]} d */
 export function exportPDF(d) {
   const { lignes, resume } = lignesExport(d);
-  const pages = [];
+  return { pdf: pdfDepuisLignes(lignes), resume };
+}
+
+/** Lignes de texte → PDF (Courier, WinAnsi, 72 lignes par page, numéro de page) ; lignes trop longues coupées. 07/12 : sorti
+ * d'exportPDF pour les récapitulatifs par année et par société (api/_export_tables.js). @param {string[]} brutes @returns {Buffer} */
+export function pdfDepuisLignes(brutes) {
+  const lignes = brutes.flatMap(couper), pages = [];
   for (let i = 0; i < lignes.length; i += LIGNES_PAGE) pages.push(lignes.slice(i, i + LIGNES_PAGE));
   const n = pages.length, objets = [];
   // 1 catalogue, 2 pages, 3 police ; puis pour chaque page : la page et son contenu
@@ -90,7 +96,7 @@ export function exportPDF(d) {
   const xref = s.length;
   s += `xref\n0 ${objets.length + 1}\n0000000000 65535 f \n${pos.map((p) => `${String(p).padStart(10, '0')} 00000 n \n`).join('')}`;
   s += `trailer\n<< /Size ${objets.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return { pdf: Buffer.from(s, 'latin1'), resume };
+  return Buffer.from(s, 'latin1');
 }
 
 /** Relecture de la structure d'un PDF (en-tête, table des objets, nombre de pages) → { ok, ecarts } @param {Buffer} buf */

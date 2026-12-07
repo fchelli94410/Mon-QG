@@ -1,7 +1,9 @@
 name: Sauvegarde de la base
 # 04/12 (bonne pratique 6.5) : chaque nuit, copie des tables du cœur (tâches, attentes, questions, dossiers, historique,
 # mails suivis, états) dans un fichier gardé 90 jours par GitHub (gratuit). Aucun secret dedans (retirés par api/_garde.js).
-# La mémoire (qg_memoire) n'est pas copiée : elle se reconstruit depuis Outlook, Notion et OneDrive.
+# La mémoire (qg_memoire) n'est pas restaurée : elle se reconstruit depuis Outlook, Notion et OneDrive.
+# 07/12 (CON2) : export complet lisible sans aucun service (CSV pour Excel + PDF par année et société, LISEZ-MOI), mémoire et
+# discussions comprises (secrets masqués), relu sur le disque, gardé 90 jours en artefact « export-complet-… ».
 # 05/12 (faille A14) : chaque nuit, la copie est restaurée dans une base vide et comparée ; restauration ratée = robot en échec.
 on:
   schedule:
@@ -17,7 +19,7 @@ concurrency:
 jobs:
   sauvegarde:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 50 # 07/12 : + mémoire pour l'export complet (pages de 50 lignes)
     # 05/12 (faille A14) : base vide, pour restaurer la sauvegarde de la nuit et la comparer
     services:
       postgres:
@@ -92,6 +94,30 @@ jobs:
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           curl -sS --fail --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=definitions" > sauvegarde/fonctions.json
           node scripts/comparer-fonctions.mjs sauvegarde/fonctions.json
+      - name: Export complet lisible sans aucun service (CON2) - CSV, PDF par année et société, LISEZ-MOI, relu
+        if: always()
+        run: |
+          set -e
+          [ -s sauvegarde/qg_taches.jsonl ] || { echo 'pas de sauvegarde : export impossible'; exit 1; }
+          for T in qg_memoire qg_discussions; do
+            : > "sauvegarde/$T.jsonl"
+            for P in $(seq 0 8000); do
+              JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+              R=$(curl -sS --fail --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=export&table=$T&page=$P")
+              echo "$R" | jq -c '.lignes[]' >> "sauvegarde/$T.jsonl"
+              [ "$(echo "$R" | jq -r .fin)" = "true" ] && break
+              [ "$P" = 8000 ] && { echo "$T : plus de 8000 pages, export incomplet"; exit 1; }
+            done
+            echo "$T : $(wc -l < sauvegarde/$T.jsonl) lignes"
+          done
+          node scripts/export-compta.mjs --sauvegarde sauvegarde --sortie export --version "$(git rev-parse --short HEAD)" \
+            --manque 'FEC des sociétés : pas dans cet export de nuit ; ils sont avec leurs écritures et récapitulatifs dans OneDrive « Exports Mon QG/AAAA-MM » (export mensuel)'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: export-complet-${{ github.run_id }}
+          path: export/
+          retention-days: 90
       - uses: actions/upload-artifact@v4
         if: always()
         with:
