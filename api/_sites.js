@@ -195,11 +195,13 @@ export function noterPassage(liste, id, vu, le) {
   return { liste: liste.map((x) => (x.id === id ? site : x)), site, ecarts, ecartsReels, ...(impossible ? { impossible: true } : {}) };
 }
 
+const ecartOuvert = (s) => !!s.ecart_le && (!s.verifie_le || s.ecart_le >= s.verifie_le);
 /** Statut calculé (V2, DC18). @param {any} s @param {string} auj AAAA-MM-JJ */
 export function statutSite(s, auj) {
   if (s.clos) return 'compte clos';
+  // 06/12 (V2, 2e relecture) : un écart non résolu reste rouge même pendant une panne (les deux sont affichés à l'écran)
+  if (ecartOuvert(s)) return 'à revérifier';
   if (s.impossible_depuis) return 'contrôle impossible'; // dernière lecture vide ou en panne (V2)
-  if (s.ecart_le && (!s.verifie_le || s.ecart_le >= s.verifie_le)) return 'à revérifier';
   if (!s.verifie_le) return 'non vérifié';
   if (s.modifie_le && s.modifie_le > s.verifie_le) return 'à revérifier';
   if (auj > ajouterMois(s.verifie_le, 12)) return 'à revérifier';
@@ -212,7 +214,7 @@ const manquants = (s) => CINQ_CHAMPS.filter((k) => !String(s[k] || '').trim());
 export function tableauSites(liste, descriptions, auj) {
   return [...liste].sort((a, b) => Number(!!a.clos) - Number(!!b.clos) || a.site.localeCompare(b.site, 'fr')).map((s) => ({
     id: s.id, ...Object.fromEntries(CHAMPS_OUTIL.map((k) => [k, s[k] || ''])), description: Object.prototype.hasOwnProperty.call(descriptions || {}, s.id) ? descriptions[s.id] : '',
-    statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), champsManquants: manquants(s), verifie_le: s.verifie_le, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
+    statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), controleImpossibleDepuis: s.impossible_depuis || null, ecartEtPanne: ecartOuvert(s) && !!s.impossible_depuis, champsManquants: manquants(s), verifie_le: s.verifie_le, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
   }));
 }
 
@@ -270,7 +272,7 @@ export function trouvesDepuisEtats(etats = {}) {
   const t = {};
   const compter = (cle, cases) => {
     const n = (e) => cases.filter((c) => c.etat === e).length;
-    t[cle] = { trouves: n('ok'), aVenir: n('a_venir'), manque: n('manque'), introuvables: n('introuvable'), nonVerifies: cases.filter((c) => !['ok', 'a_venir', 'manque', 'introuvable'].includes(c.etat)).length };
+    t[cle] = { trouves: n('ok'), aVenir: n('a_venir'), manque: n('manque') + n('a_reverifier'), introuvables: n('introuvable'), nonVerifies: cases.filter((c) => !['ok', 'a_venir', 'manque', 'a_reverifier', 'introuvable'].includes(c.etat)).length };
   };
   for (const [sid, e] of Object.entries(etats.gestion || {})) for (const gr of (e && !e.erreur && e.groupes) || []) for (const d of gr.docs || []) compter(`${sid}|${gr.id}|${d.id}`, d.cases || []);
   for (const b of (etats.lmnp && !etats.lmnp.erreur && etats.lmnp.biens) || []) for (const d of b.docs || []) compter(`lmnp|${b.id}|${d.id}`, d.cases || []);

@@ -120,7 +120,7 @@ test('audit 9 (m3) : notes « chiffres connus » illisibles → « à vérifier 
   const doc = soc.groupes.flatMap((g) => g.docs).find((d) => d.id === 'avance');
   const c = { periode: '2026', libelle: '2026', etat: 'manque' };
   // 06/12 (V1) : note relue ET rattachée à une pièce avec empreinte = verte ; note libre = « à vérifier », jamais verte ni à demander
-  const preuve = { type: 'piece', nom: 'avis 2025', empreinte: 'a'.repeat(64) };
+  const preuve = { type: 'piece', nom: 'avis 2025', empreinte: 'a'.repeat(64), texte: true, montant_trouve: true }; // montant trouvé dans le texte de la pièce
   const notes = { annee2025: [{ cle: doc.connu.cle, libelle: 'Avance de janvier', montant: 1234, source: 'avis 2025', date: '2026-12-06', relu: true, preuve, methode: 'double lecture' }] };
   assert.equal(G.marquerConnuEtDemande(doc, c, 2026, [], /perso/, G.avecNotes({}, notes)).etat, 'ok');
   const libre = { annee2025: [{ cle: doc.connu.cle, libelle: 'Avance de janvier', montant: 1234, source: 'avis 2025' }] };

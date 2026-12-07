@@ -10,7 +10,7 @@ const manque = { periode: '2025', libelle: 'exercice 2025', etat: 'manque' };
 const fci = /\bfci\b|chrisland/;
 
 // 06/12 (V1) : chiffre prouvé = noté, relu et rattaché à la pièce lue (empreinte)
-const PREUVE = { type: 'piece', nom: 'Declaration revenus 2025.pdf', empreinte: 'd'.repeat(64), lu_le: '2026-12-06' };
+const PREUVE = { type: 'piece', nom: 'Declaration revenus 2025.pdf', empreinte: 'd'.repeat(64), lu_le: '2026-12-06', texte: true, montant_trouve: true };
 test('info déjà connue (1GB dans la déclaration) : jamais demandée ; verte seulement une fois prouvée (V1)', () => {
   assert.equal(valeurConnue(gerant, 2025, perso).montant, 27655);
   const gris = marquerConnuEtDemande(gerant, manque, 2025, [], fci, perso);
@@ -19,7 +19,9 @@ test('info déjà connue (1GB dans la déclaration) : jamais demandée ; verte s
   assert.match(gris.motif, /27655/);
   const note = { libelle: 'Revenus de gérant (case 1GB)', montant: 27655, source: 'Declaration revenus 2025.pdf', date: '2026-12-06', relu: true, preuve: PREUVE, methode: 'double lecture' };
   const autre = { ...note, montant: 27000 };
-  assert.equal(marquerConnuEtDemande(gerant, manque, 2025, [], fci, { annee2025: { ...perso.annee2025, notes: [autre] } }).etat, 'a_verifier', 'preuve d’un autre montant : non');
+  const contraire = marquerConnuEtDemande(gerant, manque, 2025, [], fci, { annee2025: { ...perso.annee2025, notes: [autre] } });
+  assert.equal(contraire.etat, 'a_reverifier', 'preuve d’un autre montant : rouge, deux valeurs');
+  assert.match(contraire.motif, /perso\.json dit 27655 €, la pièce dit 27000 €/);
   const c = marquerConnuEtDemande(gerant, manque, 2025, [], fci, { annee2025: { ...perso.annee2025, notes: [note] } });
   assert.equal(c.etat, 'ok');
   assert.match(c.fichiers[0].nom, /27655/);
@@ -96,7 +98,7 @@ test('avis d’impôt rangé mais jamais lu : signalé « à lire » ; lu, d’u
   ], { annee2025: { revenus: [{ libelle: 'x', montant: 1 }] } });
   // 06/12 (V1) : 2025 connue seulement par perso.json (sans preuve) = reproposée à la relecture, avec sa raison
   assert.deepEqual(l.map((f) => [f.an, f.raison]), [[2024, 'jamais lu'], [2025, 'chiffres non vérifiés : à relire avec l’empreinte de la pièce'], [2020, 'jamais lu']]);
-  const prouvee = { libelle: 'x', montant: 1, source: 's', date: '2026-12-06', relu: true, preuve: { type: 'piece', nom: 's', empreinte: 'e'.repeat(64) }, methode: 'double lecture' };
+  const prouvee = { libelle: 'x', montant: 1, source: 's', date: '2026-12-06', relu: true, preuve: { type: 'piece', nom: 's', empreinte: 'e'.repeat(64), texte: true, montant_trouve: true }, methode: 'double lecture' };
   assert.deepEqual(impotsNonLus([{ nom: '2026 - Avis impot 2026 sur revenus 2025.pdf', dossier: D }], { annee2025: { notes: [prouvee] } }), []);
   assert.equal(impotsNonLus([{ nom: '2026 - Avis impot 2026 sur revenus 2025.pdf', dossier: D }], { annee2025: { notes: [{ ...prouvee, relu: false }] } }).length, 1, 'note non relue : reproposé');
 });

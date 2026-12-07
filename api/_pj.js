@@ -5,6 +5,7 @@
 
 import { lireZip } from './_zip.js';
 import { empreinte } from './_conservation.js'; // 06/12 (V1) : empreinte de la pièce lue, preuve pour noter_chiffre
+import { montantsDuTexte } from './_verite.js'; // 06/12 (V1) : montants du vrai texte (PDF à texte, XML), jamais d'un OCR
 
 const G = 'https://graph.microsoft.com/v1.0';
 const PETIT = 4 * 1024 * 1024; // jusqu'à 4 Mo : envoi en une fois
@@ -369,20 +370,22 @@ export async function lireContenu(type, buf, { complet = false, fin = Date.now()
   const fx = await import('./_facturx.js');
   const elec = fx.lireFactureElectronique({ type: mime, buf, nom });
   if (elec && elec.erreur) return { erreur: 'Facture électronique illisible : ' + elec.erreur };
-  if (elec && fx.estXml(mime, nom)) return { ...fx.champsFacture(elec.facture), resume: 'Facture électronique lue dans son XML.', lu_par: 'XML de la facture (gratuit)' };
+  const texteXml = () => ({ _texte: true, _montants: montantsDuTexte(fx.texteFacture(elec.facture)) }); // V1 : montants de la pièce, gardés par le serveur
+  if (elec && fx.estXml(mime, nom)) return { ...fx.champsFacture(elec.facture), resume: 'Facture électronique lue dans son XML.', lu_par: 'XML de la facture (gratuit)', ...texteXml() };
   if (!LISIBLE.test(mime)) return { erreur: 'Format non lisible (' + (type || 'inconnu') + ') : seulement PDF, image ou facture XML (UBL, CII).' };
   const enPlus = elec ? { facture: elec.facture, texte_facture: fx.texteFacture(elec.facture) } : {};
   if (/pdf/.test(mime)) {
     const pages = await textePDF(buf);
     if (pages) {
+      const vrai = { _texte: true, _montants: montantsDuTexte(`${pages.join('\n')}\n${enPlus.texte_facture || ''}`) }; // V1 : texte entier, pas seulement le début montré
       const lu_par = 'texte du PDF (gratuit)';
-      if (complet) return { texte_complet: pages.map((p, i) => `=== Page ${i + 1} ===\n${p}`).join('\n\n'), lu_par, ...enPlus };
+      if (complet) return { texte_complet: pages.map((p, i) => `=== Page ${i + 1} ===\n${p}`).join('\n\n'), lu_par, ...enPlus, ...vrai };
       const tout = pages.join('\n');
       // Audit 04/12 (B3) : date, émetteur et montant devinés aussi pour un PDF à texte (avant : vides, seul l'OCR les donnait)
       const lu = { ...champs(tout), resume: 'Texte du PDF lu directement (début ci-dessous ; complet = true pour tout le texte).', texte: tout.slice(0, 4000), lu_par };
-      return elec ? { ...lu, ...fx.champsFacture(elec.facture), texte: `${enPlus.texte_facture}\n\n${lu.texte}`, ...enPlus } : lu;
+      return elec ? { ...lu, ...fx.champsFacture(elec.facture), texte: `${enPlus.texte_facture}\n\n${lu.texte}`, ...enPlus, ...vrai } : { ...lu, ...vrai };
     }
-    if (elec) return { ...fx.champsFacture(elec.facture), resume: 'Factur-X : chiffres lus dans le XML (PDF sans texte).', lu_par: 'XML de la facture (gratuit)' };
+    if (elec) return { ...fx.champsFacture(elec.facture), resume: 'Factur-X : chiffres lus dans le XML (PDF sans texte).', lu_par: 'XML de la facture (gratuit)', ...texteXml() };
   }
   const causes = [];
   const r = await ocrLocal(mime, buf, { complet, fin, causes });

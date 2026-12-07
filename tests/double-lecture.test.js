@@ -4,11 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { noterChiffre, chiffresARelire, noterChiffreDans } from '../api/_gestion.js';
 
-// 06/12 (V1) : « sûr » = relu ET rattaché à la pièce lue (empreinte gardée par le serveur à la lecture de « avis 2026 »)
+// 06/12 (V1) : « sûr » = relu ET rattaché à la pièce lue (gardée par le serveur à la lecture de « avis 2026.pdf ») où figure le montant
 const SHA = 'c'.repeat(64);
 const memoire = () => {
   let base = {};
-  const etat = { empreintes_lues: { [SHA]: { nom: 'avis 2026', le: '2026-12-06T09:00:00.000Z' } } };
+  const etat = { [`piece_lue:${SHA}`]: { noms: ['avis 2026.pdf'], le: '2026-12-06T09:00:00.000Z', texte: true, montants: [260400, 2674900] } }; // pièce lue : texte, montants
   return { m: { etatLire: async (k) => JSON.parse(JSON.stringify(k === 'chiffres_connus' ? base : etat[k] || {})), etatEcrire: async (k, v) => { if (k === 'chiffres_connus') base = JSON.parse(JSON.stringify(v)); else etat[k] = v; } }, lire: () => base };
 };
 

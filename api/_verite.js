@@ -102,46 +102,128 @@ export function alerteControleImpossible(depuis, auj) {
   return j > JOURS_ALERTE;
 }
 
-// ---------- Empreintes des pièces lues (V1, relecture du 06/12) ----------
-// lire_piece_jointe rend l'empreinte SHA-256 d'une pièce SEULEMENT quand la lecture a réussi ; le serveur la garde dans qg_etat
-// (clé « empreintes_lues » : { <sha256>: { nom, le } }). noter_chiffre n'accepte qu'une empreinte de ce registre, liée à la
-// pièce nommée en source : une empreinte inventée (64 caractères quelconques) est refusée.
-export const CLE_EMPREINTES = 'empreintes_lues';
-export const MAX_EMPREINTES = 3000;
-const nomPlat = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+// ---------- Pièces lues : empreinte et montants (V1, relectures du 06/12) ----------
+// lire_piece_jointe rend l'empreinte SHA-256 d'une pièce SEULEMENT quand la lecture a réussi ; le serveur garde, une clé par
+// pièce dans qg_etat (« piece_lue:<sha256> » : { noms, le, texte, montants }) : les noms sous lesquels elle a été lue, si elle a
+// un vrai texte (PDF à texte ou XML ; un scan lu par OCR n'en a pas) et les montants trouvés dans ce texte (en centimes).
+// noter_chiffre n'accepte qu'une empreinte connue, lue sous le nom donné en source, et ne dit « prouvé » que si le montant noté
+// figure parmi les montants de la pièce : taper deux fois le même nombre ne suffit plus. Scan sans texte : jamais prouvé.
+export const PREFIXE_PIECE = 'piece_lue:';
+export const clePiece = (/** @type {string} */ sha) => PREFIXE_PIECE + String(sha).toLowerCase();
+const SHA = /^[0-9a-f]{64}$/;
+/** Nom de base d'une pièce, sans dossier ni extension, sans accents, casse ni ponctuation. @param {any} s */
+export const nomDePiece = (s) => String(String(s ?? '').split(/[\\/]/).pop()).replace(/\.[a-z0-9]{1,5}$/i, '')
+  .normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
-/** Pièces lues avec succès dans une réponse de lire_piece_jointe : [{ nom, empreinte }] (jamais une lecture en échec). @param {any} r */
+// Montant écrit « 2 604 », « 2604,00 », « 2.604 », « 2 604,5 », « 26749 » → centimes (valeur absolue).
+const RE_MONTANT = /(?<![\d,.])(\d{1,3}(?:[   .]\d{3})+|\d+)(?:[,.](\d{1,2}))?(?!\d)/g;
+/** Montants (centimes, sans signe, sans doublon) trouvés dans un texte. @param {any} texte @returns {number[]} */
+export function montantsDuTexte(texte) {
+  const s = new Set();
+  for (const m of String(texte ?? '').matchAll(RE_MONTANT)) {
+    const entier = Number(m[1].replace(/[   .]/g, ''));
+    const cents = m[2] ? Number(m[2].padEnd(2, '0')) : 0;
+    if (Number.isFinite(entier) && entier < 1e10) s.add(entier * 100 + cents);
+  }
+  return [...s].sort((a, b) => a - b);
+}
+/** Montant noté → centimes sans signe. @param {any} montant */
+export const centimes = (montant) => Math.round(Math.abs(Number(montant)) * 100);
+
+/** Pièces lues avec succès dans une réponse de lire_piece_jointe : [{ nom, empreinte, texte, montants }] (jamais un échec). @param {any} r */
 export function empreintesDe(r) {
   if (!r || typeof r !== 'object') return [];
   const l = [r, ...(Array.isArray(r.lus) ? r.lus : [])];
-  return l.filter((x) => x && !x.erreur && /^[0-9a-f]{64}$/.test(String(x.empreinte || '')) && plein(x.nom)).map((x) => ({ nom: String(x.nom).slice(0, 200), empreinte: x.empreinte }));
+  return l.filter((x) => x && !x.erreur && SHA.test(String(x.empreinte || '')) && plein(x.nom))
+    .map((x) => ({ nom: String(x.nom).slice(0, 200), empreinte: x.empreinte, texte: x._texte === true, montants: x._texte === true && Array.isArray(x._montants) ? x._montants : [] }));
+}
+/** Réponse montrée à Claude : sans les champs internes (_texte, _montants). @param {any} r */
+export function sansInterne(r) {
+  if (!r || typeof r !== 'object') return r;
+  const net = (x) => { if (!x || typeof x !== 'object') return x; const { _texte, _montants, ...reste } = x; return reste; };
+  const sortie = net(r);
+  return Array.isArray(sortie.lus) ? { ...sortie, lus: sortie.lus.map(net) } : sortie;
 }
 
-/** Registre mis à jour (pur) : les plus récentes gardées, MAX_EMPREINTES au plus. @param {any} registre @param {{ nom: string, empreinte: string }[]} lues @param {string} le */
-export function ajouterEmpreintesLues(registre, lues, le) {
-  const { _maj, ...r } = registre && typeof registre === 'object' && !Array.isArray(registre) ? registre : {};
-  for (const x of lues || []) r[x.empreinte] = { nom: x.nom, le };
-  const cles = Object.keys(r).filter((k) => /^[0-9a-f]{64}$/.test(k)).sort((a, b) => String(r[b].le).localeCompare(String(r[a].le)));
-  return Object.fromEntries(cles.slice(0, MAX_EMPREINTES).map((k) => [k, r[k]]));
+/** Fiche d'une pièce mise à jour (pure) : noms ajoutés (20 au plus), texte et montants de la dernière lecture. */
+export function fusionPiece(avant, lue, le) {
+  const a = avant && typeof avant === 'object' && !Array.isArray(avant) ? avant : {};
+  const noms = [...new Set([...(Array.isArray(a.noms) ? a.noms : []), lue.nom])].slice(-20);
+  return { noms, le, texte: lue.texte, montants: lue.montants };
 }
 
-/** Raison du refus d'une empreinte pour une source nommée, ou null si elle est connue et liée à cette pièce. */
-export function raisonEmpreinte(registre, empreinte, source) {
-  const e = String(empreinte || '').trim().toLowerCase();
-  if (!/^[0-9a-f]{64}$/.test(e)) return 'empreinte illisible (64 caractères hexadécimaux)';
-  const x = registre && typeof registre === 'object' ? registre[e] : null;
-  if (!x) return 'empreinte inconnue : elle doit venir d’une lecture réussie par lire_piece_jointe';
-  if (nomPlat(x.nom) !== nomPlat(source)) return `cette empreinte est celle de « ${x.nom} », pas de « ${String(source).slice(0, 120)} » : source = nom exact de la pièce lue`;
+/** Raison du refus d'une empreinte pour une source nommée, ou null si la pièce est connue sous ce nom. @param {any} fiche lue sous clePiece(empreinte) */
+export function raisonEmpreinte(fiche, empreinte, source) {
+  if (!SHA.test(String(empreinte || '').trim().toLowerCase())) return 'empreinte illisible (64 caractères hexadécimaux)';
+  if (!fiche || !Array.isArray(fiche.noms) || !fiche.noms.length) return 'empreinte inconnue : elle doit venir d’une lecture réussie par lire_piece_jointe';
+  const n = nomDePiece(source);
+  if (!n || !fiche.noms.some((x) => nomDePiece(x) === n)) return `cette empreinte est celle de « ${fiche.noms.join(' », « ')} », pas de « ${String(source).slice(0, 120)} » : source = nom de la pièce lue`;
   return null;
+}
+/** Le montant figure-t-il dans la pièce ? 'oui', 'non', ou 'sans texte' (scan : jamais prouvé). */
+export function montantDansPiece(fiche, montant) {
+  if (!fiche || fiche.texte !== true) return 'sans texte';
+  return (fiche.montants || []).includes(centimes(montant)) ? 'oui' : 'non';
+}
+
+// File d'attente par nom : une écriture après l'autre dans ce serveur (pure, testable) ; utilisée aussi par api/_gestion.js.
+const files = new Map();
+/** @param {string} nom @param {() => Promise<any>} fn @returns {Promise<any>} */
+export function enFile(nom, fn) {
+  const p = (files.get(nom) || Promise.resolve()).then(fn, fn);
+  files.set(nom, p.catch(() => {}));
+  return p;
 }
 
 /**
- * Garde les empreintes d'une réponse de lire_piece_jointe (lectures réussies seulement). Ne lève jamais : un échec d'écriture
- * rend la raison (le chiffre ne pourra alors pas être prouvé). @param {any} r @param {{ etatLire: Function, etatEcrire: Function }} depot
+ * Garde chaque pièce d'une réponse de lire_piece_jointe (lectures réussies seulement) : une clé par pièce, lue et écrite seule,
+ * en file d'attente puis relue (3 essais) comme chiffres_connus. Ne lève jamais : un échec rend la raison.
+ * @param {any} r @param {{ etatLire: Function, etatEcrire: Function }} depot
  */
 export async function retenirEmpreintesLues(r, depot, le = new Date().toISOString()) {
   const lues = empreintesDe(r);
-  if (!lues.length) return { gardees: 0 };
-  try { await depot.etatEcrire(CLE_EMPREINTES, ajouterEmpreintesLues(await depot.etatLire(CLE_EMPREINTES), lues, le)); return { gardees: lues.length }; }
-  catch (e) { return { gardees: 0, erreur: (e && e.message) || 'écriture impossible' }; }
+  /** @type {string[]} */
+  const erreurs = [];
+  let gardees = 0;
+  await Promise.all(lues.map((x) => enFile(clePiece(x.empreinte), async () => {
+    try {
+      for (let essai = 0; essai < 3; essai++) {
+        await depot.etatEcrire(clePiece(x.empreinte), fusionPiece(await depot.etatLire(clePiece(x.empreinte)), x, le));
+        const relue = await depot.etatLire(clePiece(x.empreinte));
+        if (relue && Array.isArray(relue.noms) && relue.noms.includes(x.nom)) { gardees++; return; }
+      }
+      erreurs.push(`${x.nom} : pas gardée (écritures en même temps)`);
+    } catch (e) { erreurs.push(`${x.nom} : ${(e && /** @type {any} */ (e).message) || 'écriture impossible'}`); }
+  })));
+  return { gardees, ...(erreurs.length ? { erreur: erreurs.join(' ; ') } : {}) };
 }
+
+// ---------- Chiffres notés (noter_chiffre → qg_etat « chiffres_connus ») et chiffres de config/perso.json (V1, relectures) ----------
+export const noteProuvee = (n) => !!n && n.relu === true && !!n.preuve && n.preuve.texte === true && n.preuve.montant_trouve === true
+  && estPreuve({ valeur: n.montant, source: n.preuve, date: n.date, methode: n.methode });
+/** Note d'un scan sans texte : décision « illisible, à faire voir à Franck » (n'est plus relancée). */
+export const noteAFaireVoir = (n) => !!n && n.a_faire_voir === true;
+// Chiffres de config/perso.json d'une année (revenus et montants de l'avis ; ni taux ni date) : à prouver comme les autres
+export function chiffresDePerso(a) {
+  if (!a || typeof a !== 'object') return [];
+  const avis = a.avis && typeof a.avis === 'object' ? a.avis : {};
+  return [...(Array.isArray(a.revenus) ? a.revenus : []).filter((x) => x && Number.isFinite(x.montant)).map((x) => ({ libelle: String(x.libelle), montant: x.montant })),
+    ...Object.entries(avis).filter(([c, v]) => Number.isFinite(v) && c !== 'tmi').map(([c, v]) => ({ cle: `avis.${c}`, libelle: `avis.${c}`, montant: v }))];
+}
+export const traiteParNote = (notes, montant) => (notes || []).some((n) => n && n.montant === montant && (noteProuvee(n) || noteAFaireVoir(n)));
+// 06/12 (V1, relectures) : à relire = toute note non prouvée (sauf scan décidé « à faire voir ») et, si perso est donné, tout
+// chiffre de perso.json sans note prouvée du même montant.
+export function chiffresARelire(notes, perso = null) {
+  const out = [];
+  for (const [k, l] of Object.entries(notes || {})) if (/^annee20\d\d$/.test(k) && Array.isArray(l)) {
+    for (const x of l) if (x && !noteProuvee(x) && !noteAFaireVoir(x)) out.push({ an: Number(k.slice(5)), libelle: x.libelle, montant: x.montant, source: x.source || '' });
+  }
+  for (const [k, a] of Object.entries(perso || {})) if (/^annee20\d\d$/.test(k)) {
+    const ns = Array.isArray((notes || {})[k]) ? notes[k] : [];
+    for (const c of chiffresDePerso(a)) if (!traiteParNote(ns, c.montant)) out.push({ an: Number(k.slice(5)), libelle: c.libelle, montant: c.montant, source: 'config/perso.json' });
+  }
+  return out;
+}
+/** Notes de scans sans texte : décision proposée « illisible, à faire voir à Franck ». */
+export const chiffresAFaireVoir = (notes) => Object.entries(notes || {}).filter(([k, l]) => /^annee20\d\d$/.test(k) && Array.isArray(l))
+  .flatMap(([k, l]) => l.filter(noteAFaireVoir).map((x) => ({ an: Number(k.slice(5)), libelle: x.libelle, montant: x.montant, source: x.source || '', decision: 'illisible, à faire voir à Franck' })));

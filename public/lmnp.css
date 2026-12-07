@@ -80,6 +80,7 @@ table.grille { border-collapse: separate; border-spacing: 3px; width: 100%; min-
 .c.ok { background: var(--ok-fond); color: var(--ok); }
 .c.ok a:hover { text-decoration: underline; }
 .c.manque { background: var(--manque-fond); color: var(--manque); }
+.c.a_reverifier { background: var(--manque-fond); color: var(--manque); } /* V1 : preuve contraire, rouge */
 .c.a_verifier { background: var(--verif-fond); color: var(--verif); }
 .c.a_venir { background: var(--venir-fond); color: var(--venir); }
 .c.rien { background: transparent; }
