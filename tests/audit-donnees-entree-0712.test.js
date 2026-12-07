@@ -145,7 +145,10 @@ test('S7 : aucune déclaration = inconnu (pas vert) + case de collecte impots.go
   const decl = r.aCollecter.find((a) => a.case === 'fci|comptes|tva');
   assert.ok(decl && caseExiste(decl.case));
   assert.match(decl.ou, /impots\.gouv/);
-  if (FCI.tva.periodicite == null) assert.ok(r.aCollecter.some((a) => /périodicité/.test(a.quoi) && /impots\.gouv/.test(a.ou)));
+  // 07/12 (points 27 et 29) : 2026 a sa périodicité (message de Franck) : plus rien à recopier ; sans elle, à recopier
+  assert.ok(!r.aCollecter.some((a) => /périodicité/.test(a.quoi)));
+  const sans = rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodiciteLue: {} } }, null, [], { an: 2026, op: 'fci', nom: 'FCI' });
+  assert.ok(sans.aCollecter.some((a) => /périodicité/.test(a.quoi) && /impots\.gouv/.test(a.ou)));
   const t = doc('fci', 'comptes', 'tva');
   assert.equal(t.collecte, 'toi');
   assert.doesNotMatch(t.ou, /Fideliance/);
@@ -336,17 +339,22 @@ test('S7 : périodicité de TVA de FCI lue dans les documents déjà là (CA3 du
   const p24 = periodiciteTVA(FCI.tva, 2024, []);
   assert.equal(p24.valeur, 'trimestrielle');
   assert.match(p24.source, /01\/01\/2024 au 31\/03\/2024.*EDI-TVA 03 2024.*empreinte [0-9a-f]{64}/);
+  // 07/12 (points 27 et 29) : Franck a dit « TVA au trimestre » : 2026 a maintenant sa source ; une année sans source reste inconnue
   const p26 = periodiciteTVA(FCI.tva, 2026, []);
-  assert.equal(p26.valeur, null, '2024 ne vaut pas pour 2026');
-  assert.match(p26.indice, /trimestrielle en 2024.*ne vaut pas pour 2026/);
-  const r = rapprocherTVA(FCI, null, [], { an: 2026 });
+  assert.equal(p26.valeur, 'trimestrielle');
+  assert.match(p26.source, /Franck, message du 07\/12\/2026.*TVA au trimestre/);
+  const p25 = periodiciteTVA(FCI.tva, 2025, []);
+  assert.equal(p25.valeur, null, '2024 ne vaut pas pour 2025');
+  assert.match(p25.indice, /trimestrielle en 2027.*ne vaut pas pour 2025/);
+  const sansFranck = { ...FCI.tva, periodiciteLue: { 2024: FCI.tva.periodiciteLue['2024'] } };
+  const r = rapprocherTVA({ ...FCI, tva: sansFranck }, null, [], { an: 2026 });
   const per = r.aCollecter.find((x) => /périodicité/.test(x.quoi));
   assert.equal(per.qui, 'Franck');
   assert.match(per.ou, /jamais/);
   assert.doesNotMatch(JSON.stringify(per), /Fideliance/);
   // une déclaration 2026 chargée (noter_tva) prouve la périodicité de 2026, avec sa source
-  assert.equal(periodiciteTVA(FCI.tva, 2026, [{ periode: '2026-T1', source: '2026-04 CA3 FCI.pdf' }]).valeur, null, 'sans formulaire lu : rien de prouvé');
-  const q = periodiciteTVA(FCI.tva, 2026, [{ periode: '2026-T1', formulaire: 'CA3', source: '2026-04 CA3 FCI.pdf' }]);
+  assert.equal(periodiciteTVA(sansFranck, 2026, [{ periode: '2026-T1', source: '2026-04 CA3 FCI.pdf' }]).valeur, null, 'sans formulaire lu : rien de prouvé');
+  const q = periodiciteTVA(sansFranck, 2026, [{ periode: '2026-T1', formulaire: 'CA3', source: '2026-04 CA3 FCI.pdf' }]);
   assert.deepEqual([q.valeur, /2026-T1.*CA3/.test(q.source)], ['trimestrielle', true]);
 });
 

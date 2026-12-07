@@ -1,6 +1,6 @@
 // Agenda 2 (exigence T12, 06/12/2026) : à partir de 2027, Franck déclare FCI et Chelsy sans expert-comptable. Les échéances
 // qui dépendent d'un chiffre de la société sont calculées ici, jamais inventées :
-//  - « tva »        : TVA selon config/<société>.json › tva.periodicite (mensuelle, trimestrielle, annuelle) ; inconnue = alerte
+//  - « tva »        : TVA selon config/<société>.json › tva.periodicite, sinon tva.periodiciteLue › année (07/12, points 27 et 29) ; inconnue = alerte
 //                     « à recopier depuis l'espace professionnel », bloquante dès le 01/01 de l'année (avant la 1re CA3) ;
 //                     société non assujettie (tva.assujettie false) = « sans objet » ;
 //  - « acomptesIS » : acompte du 15/03 jugé sur l'IS de « exerciceBase » (N-2), acomptes du 15/06 au 15/12 sur l'IS de N-1
@@ -8,6 +8,7 @@
 //                     datée du 15/06, visible ; IS N-2 inconnu = alerte.
 // Les règles fixes (liasse, solde d'IS) restent dans api/_calendrier.js ; les dates fixes sont dans config/calendrier.json.
 import { SOCIETES_TENUES, chiffresSociete } from './_config.js';
+import { periodiciteTVA } from './_tva_declarations.js';
 
 /** Sociétés par nom de déclarant (champ « qui » / « societe » de config/calendrier.json). */
 export const SOCIETES = Object.fromEntries(SOCIETES_TENUES.map((x) => [x.court, chiffresSociete(x.id)]).filter(([, c]) => c)); // 07/12 (T13) : sociétés des réglages, par nom court
@@ -47,7 +48,8 @@ export function developper(e, { aujourdhui, societes = SOCIETES, dateLiasse, jou
   const commun = { id: e.id, quoi: e.quoi, qui: e.qui, obligation: e.obligation, confirmee: false, source: e.source, fait: e.fait || null, condition: e.condition || null };
   if (e.regle === 'tva') {
     if (cfg.tva && cfg.tva.assujettie === false) return { lignes: [{ ...commun, applicabilite: 'sans objet', raison: `${e.societe} non assujettie à la TVA (config/${String(e.societe).toLowerCase()}.json › tva.assujettie)` }], alertes: [] };
-    const periodicite = cfg.tva ? cfg.tva.periodicite : null;
+    // points 27 et 29 (07/12) : périodicité de l'ANNÉE de l'échéance (tva › periodicite, sinon tva › periodiciteLue › année, avec sa source)
+    const periodicite = cfg.tva ? periodiciteTVA(cfg.tva, Number(e.annee)).valeur : null;
     const lignes = lignesTVA(e, periodicite, { dateLiasse, jourOuvre });
     if (lignes) return { lignes, alertes: [] };
     const limite = `${e.annee}-01-01`; // la 1re CA3 de l'année peut tomber dès le 15/01 : il faut la périodicité avant
