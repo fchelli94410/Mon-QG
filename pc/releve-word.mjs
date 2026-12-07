@@ -27,7 +27,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { lireZip } from '../api/_zip.js';
 import { texteCelluleDocx, celluleATexte } from '../api/_sites.js';
-import { COLONNES_COMPAREES, TITRE_COMPARE, normeTitre, empreinteIdentifiant, empreinteSite, closDansNom, VERSION_RELEVE } from '../api/_comparaison_word.js';
+import { COLONNES_COMPAREES, TITRE_COMPARE, normeTitre, empreinteIdentifiant, empreinteSite, marqueClos, VERSION_RELEVE } from '../api/_comparaison_word.js';
 import { dossierOneDrive, heureParis } from './sites.mjs';
 import { racinesTableau, rechercheTableaux } from './coffre.mjs';
 
@@ -46,12 +46,14 @@ const val = (xml, balise) => { const m = xml.match(new RegExp(`<w:${balise}\\b[^
  */
 export function tableauxDocx(xml) {
   const tableaux = [];
-  let prof = 0, tab = null, rang = null, cel = null;
-  for (const m of xml.matchAll(/<(\/?)w:(tbl|tr|tc)(?=[\s>/])[^>]*?(\/?)>/g)) {
-    const ferme = m[1] === '/', vide = m[3] === '/', fin = Number(m.index) + m[0].length;
+  let prof = 0, tab = null, rang = null, cel = null, alt = 0;
+  for (const m of xml.matchAll(/<(\/?)(?:w:(tbl|tr|tc)|mc:(AlternateContent))(?=[\s>/])[^>]*?(\/?)>/g)) {
+    const ferme = m[1] === '/', vide = m[4] === '/', fin = Number(m.index) + m[0].length;
+    if (m[3]) { if (!vide) alt += ferme ? -1 : 1; continue; } // profondeur des mc:AlternateContent (Choice et Fallback)
     if (m[2] === 'tbl') {
       if (vide) continue;
-      if (!ferme) { prof++; if (prof === 1) tableaux.push(tab = { debutXml: fin, finXml: fin, rangs: [] }); else if (prof === 2 && cel) cel.imbrique = true; } else { if (prof === 1 && tab) tab.finXml = Number(m.index); prof--; }
+      // tableau de premier niveau ouvert dans un mc:AlternateContent (zone de texte) : relu deux fois sinon (Choice et Fallback)
+      if (!ferme) { prof++; if (prof === 1) tableaux.push(tab = { debutXml: fin, finXml: fin, rangs: [], dansAlt: alt > 0 }); else if (prof === 2 && cel) cel.imbrique = true; } else { if (prof === 1 && tab) tab.finXml = Number(m.index); prof--; }
       continue;
     }
     if (prof !== 1) continue;
@@ -93,13 +95,15 @@ export function tableauxDocx(xml) {
  * Lit tous les tableaux du Word et rend les lignes des 6 colonnes de l'outil (en texte, null = colonne absente de ce tableau),
  * sans jamais décoder une autre cellule.
  * @param {string} xml document.xml
- * @returns {{ lignes: (string | null)[][], refs: string[], laissees: Set<string>, nonComparees: Set<string>, erreurs: string[], aColonneMdp: boolean }}
+ * @returns {{ lignes: (string | null)[][], refs: string[], laissees: Set<string>, nonComparees: Set<string>, erreurs: string[], aColonneMdp: boolean, unesCellules: number }}
  */
 export function lignesDuWord(xml) {
   const lignes = [], refs = [], laissees = new Set(), nonComparees = new Set(), erreurs = [];
+  let unesCellules = 0; // lignes d'une cellule pleine largeur avec des données, sautées mais comptées (jamais cachées)
   let aColonneMdp = false;
   tableauxDocx(xml).forEach((t, it) => {
     const nt = it + 1;
+    if (t.dansAlt) { erreurs.push(`tableau ${nt} : contenu alternatif, tableau pas relevé`); return; }
     if (t.alt) { erreurs.push(`tableau ${nt} : contenu alternatif (mc:AlternateContent) entre les lignes, tableau pas relevé`); return; }
     let tete = null, cleTete = '', teteOk = false, signale = false, dessus = null;
     t.rangs.forEach((r, ir) => {
@@ -135,9 +139,18 @@ export function lignesDuWord(xml) {
       if (!r.cellules.length) return;
       // ligne d'une seule cellule : titre de section (« Banques »…) avant les titres, ou sur toute la largeur après : sautée,
       // seulement si elle est propre (ni tableau dedans, ni suivi, ni contenu alternatif)
-      if (r.cellules.length === 1 && (!tete || (premiere.debut === 0 && r.total === tete.total))) {
-        if (propre) { dessus = null; return; }
-        return refus('ligne d’une cellule avec un tableau, un suivi des modifications ou un contenu alternatif, pas relevée');
+      // pleine largeur = même gridBefore / gridAfter que les titres et une seule cellule sur toutes les colonnes du milieu ;
+      // sinon la ligne passe aux refus (décalage, fusion) plus bas
+      const pleine = r.cellules.length === 1 && (!tete || (r.avant === tete.avant && r.apres === tete.apres && premiere.debut === tete.avant && premiere.largeur === tete.total - tete.avant - tete.apres));
+      if (pleine) {
+        if (!propre) return refus('ligne d’une cellule avec un tableau, un suivi des modifications ou un contenu alternatif, pas relevée');
+        dessus = null;
+        if (!tete) return; // avant la ligne de titres : titre de section
+        // après les titres : sautée sans rien dire seulement si c'est un court titre (≤ 40 signes, sans « @ » ni chiffre) ;
+        // sinon sautée mais comptée et affichée (le texte reste sur le PC)
+        const texte = texteCelluleDocx(premiere.xml).trim();
+        if (texte.length > 40 || /[@\d]/.test(texte)) unesCellules++;
+        return;
       }
       if (!tete) { if (!signale) { signale = true; erreurs.push(`${ici} : pas de ligne de titres avant cette ligne, lignes pas relevées`); } return; }
       if (!teteOk) return;
@@ -170,7 +183,7 @@ export function lignesDuWord(xml) {
       lignes.push(ligne); refs.push(ici);
     });
   });
-  return { lignes, refs, laissees, nonComparees, erreurs, aColonneMdp };
+  return { lignes, refs, laissees, nonComparees, erreurs, aColonneMdp, unesCellules };
 }
 
 /**
@@ -180,7 +193,7 @@ export function lignesDuWord(xml) {
 export function releveDuWord(buf, { fichier = '', dateFichier = null, quand = new Date(), sel = crypto.randomBytes(16).toString('hex') } = {}) {
   const f = lireZip(buf).find((x) => x.nom === 'word/document.xml');
   if (!f) throw new Error('pas un fichier Word');
-  const { lignes, refs, laissees, nonComparees, erreurs } = lignesDuWord(f.donnees.toString('utf8'));
+  const { lignes, refs, laissees, nonComparees, erreurs, unesCellules } = lignesDuWord(f.donnees.toString('utf8'));
   const iSite = COLONNES_COMPAREES.indexOf('Site');
   const h = heureParis(quand);
   return {
@@ -188,8 +201,9 @@ export function releveDuWord(buf, { fichier = '', dateFichier = null, quand = ne
     fichier: path.win32.basename(path.posix.basename(fichier)), dateFichier: dateFichier ? heureParis(dateFichier).texte : '',
     sel, colonnes: COLONNES_COMPAREES,
     lignes: lignes.map((l) => l.map((v, i) => (v == null ? null : i === iSite ? empreinteSite(v, sel) : empreinteIdentifiant(v, sel)))),
-    clos: lignes.map((l) => closDansNom(l[iSite])), positions: refs,
-    nonComparees: COLONNES_COMPAREES.filter((c) => nonComparees.has(c)), colonnesLaissees: laissees.size, erreurs
+    // clôture : false (ouvert), true (clos sans date lisible) ou la date AAAA-MM-JJ écrite dans la marque de clôture
+    clos: lignes.map((l) => { const m = marqueClos(l[iSite]); return m.clos ? m.le || true : false; }), positions: refs,
+    nonComparees: COLONNES_COMPAREES.filter((c) => nonComparees.has(c)), colonnesLaissees: laissees.size, unesCellules, erreurs
   };
 }
 
@@ -226,7 +240,7 @@ export function ecrireReleveWord({ env = process.env } = {}) {
   } catch (e) { releve = { version: VERSION_RELEVE, lu: quand.toISOString(), jour: h.jour, luParis: h.texte, erreur: `Word illisible : ${String(e && e.message).split('\n')[0].slice(0, 200)}` }; }
   fs.mkdirSync(path.join(d, 'Passages sites'), { recursive: true });
   fs.writeFileSync(path.join(d, 'Passages sites', 'releve-word.json'), JSON.stringify(releve, null, 1));
-  return releve.erreur ? `relevé du Word : ${releve.erreur}` : `relevé du Word ${releve.fichier} (${releve.lignes.length} ligne(s), ${releve.colonnesLaissees} colonne(s) laissée(s) sur le PC${releve.erreurs.length ? `, ${releve.erreurs.length} erreur(s) : relevé partiel` : ''}) copié dans OneDrive : 00 - Claude/Passages sites/releve-word.json`;
+  return releve.erreur ? `relevé du Word : ${releve.erreur}` : `relevé du Word ${releve.fichier} (${releve.lignes.length} ligne(s), ${releve.colonnesLaissees} colonne(s) laissée(s) sur le PC${releve.unesCellules ? `, ${releve.unesCellules} ligne(s) d’une cellule sautée(s)` : ''}${releve.erreurs.length ? `, ${releve.erreurs.length} erreur(s) : relevé partiel` : ''}) copié dans OneDrive : 00 - Claude/Passages sites/releve-word.json`;
 }
 
 const lanceIci = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);

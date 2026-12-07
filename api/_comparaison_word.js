@@ -2,7 +2,7 @@
 // branchée le 07/12, trois relectures le 07/12). L'outil fait foi. Le Word est relu sur le PC par pc/releve-word.mjs, qui
 // n'envoie que des empreintes ; ce fichier compare (ecartsWord), valide le relevé (comparaisonWord) et le lit dans OneDrive.
 // Sorti de api/_sites.js (plafond de 700 lignes) ; importé à la demande par l'op `sites` (pas d'import circulaire).
-import { scryptSync } from 'node:crypto';
+import { scryptSync, createHash } from 'node:crypto';
 import { COLONNES, extractionWord } from './_sites.js';
 import { secretDeSaisie } from './_secret.js';
 
@@ -15,14 +15,26 @@ export const normeTitre = (t) => String(t ?? '').replace(/\s+/g, ' ').trim().toL
 /** Titre normalisé → titre de l'outil (seulement les 6 colonnes comparées). */
 export const TITRE_COMPARE = new Map(COLONNES_COMPAREES.map((t) => [normeTitre(t), t]));
 const normeCase = (v) => String(v ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
-const CLOS_OUTIL = /\s*\(compte clos le \d{4}-\d{2}-\d{2}\)\s*$/;
 // nom apparié sans la marque de clôture : « (compte clos le …) » de l'outil, « (compte clos …) », « (clos le …) » ou « - compte clos … » écrits par Franck
 const MARQUE_CLOS = /\s*\([^()]*\b(?:compte clos|clos le)\b[^()]*\)\s*$|\s*[-–—,:]\s*(?:compte clos|clos le)\b.*$/i;
 const nomSansClos = (v) => normeCase(String(v ?? '').replace(MARQUE_CLOS, ''));
-/** Compte clos d'après le nom du site (« (compte clos le …) » de l'outil, « compte clos » ou « clos le » écrits par Franck). @param {any} v */
-export const closDansNom = (v) => /compte clos|\bclos le\b/i.test(String(v ?? ''));
+/**
+ * Clôture lue dans un nom de site, de la même façon pour l'outil (« (compte clos le AAAA-MM-JJ) ») et pour le Word de Franck
+ * (« compte clos », « clos le … ») : { clos, le } ; le = date AAAA-MM-JJ si la marque en contient une (AAAA-MM-JJ ou JJ/MM/AAAA).
+ * @param {any} v @returns {{ clos: boolean, le: string | null }}
+ */
+export function marqueClos(v) {
+  const s = String(v ?? '');
+  if (!/compte clos|\bclos le\b/i.test(s)) return { clos: false, le: null };
+  const m = (s.match(MARQUE_CLOS) || [s])[0];
+  const iso = m.match(/(\d{4})-(\d{2})-(\d{2})/), fr = m.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);
+  const le = iso ? `${iso[1]}-${iso[2]}-${iso[3]}` : fr ? `${fr[3]}-${fr[2].padStart(2, '0')}-${fr[1].padStart(2, '0')}` : null;
+  return { clos: true, le: le && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(le) ? le : null };
+}
+/** Compte clos d'après le nom du site (même lecture des deux côtés). @param {any} v */
+export const closDansNom = (v) => marqueClos(v).clos;
 const sansSecret = (v) => (secretDeSaisie(String(v ?? '')) ? '[masqué : secret]' : String(v ?? ''));
-const MEMO = new Map(); // empreintes déjà calculées, par (sel, valeur) ; vidé au-delà de 20 000
+const MEMO = new Map(); // empreintes déjà calculées, clé sha256(sel|valeur) (la valeur n'est pas gardée en clair) ; vidé au-delà de 20 000
 /**
  * Empreinte d'une valeur du Word : la valeur ne quitte jamais le PC, seule son empreinte (scrypt, sel tiré au hasard à chaque
  * relevé) est écrite ; le serveur calcule celle de l'outil avec le même sel et compare. Casse et espaces ignorés. Vide reste vide.
@@ -31,7 +43,7 @@ const MEMO = new Map(); // empreintes déjà calculées, par (sel, valeur) ; vid
 export function empreinteIdentifiant(v, sel) {
   const n = normeCase(v);
   if (!n) return '';
-  const cle = `${sel}|${n}`;
+  const cle = createHash('sha256').update(`${sel}|${n}`).digest('hex');
   let e = MEMO.get(cle);
   if (!e) {
     e = `scrypt:${scryptSync(n, Buffer.from(String(sel), 'hex'), 16, { N: 4096, r: 8, p: 1 }).toString('hex')}`;
@@ -53,9 +65,11 @@ const EMPREINTE = /^scrypt:[0-9a-f]{32}$/;
  * ligne Y »). Identifiant : jamais de valeur renvoyée. Compte clos : apparié par le nom sans « (compte clos le …) », écart si
  * clos d'un côté et ouvert de l'autre. Noms en double : appariés un à un, aucun perdu.
  * @param {(string | null)[][]} lignesWord en-tête puis lignes @param {{ colonnes: string[], lignes: string[][] }} ex extraction de l'outil
- * @param {{ sel?: string, sansAbsentsDuWord?: boolean, refs?: string[], clos?: boolean[] }} [o]
+ * Clôture : clos[i] = false, true (clos sans date) ou AAAA-MM-JJ ; deux côtés clos = dates comparées, date absente du Word
+ * notée dans infos (« date de clôture non comparée »). Doublons : appariés d'abord avec une ligne de même statut clos / ouvert.
+ * @param {{ sel?: string, sansAbsentsDuWord?: boolean, refs?: string[], clos?: (boolean | string)[], infos?: string[] }} [o]
  */
-export function ecartsWord(lignesWord, ex, { sel = '', sansAbsentsDuWord = false, refs = [], clos = [] } = {}) {
+export function ecartsWord(lignesWord, ex, { sel = '', sansAbsentsDuWord = false, refs = [], clos = [], infos = [] } = {}) {
   const [entete = [], ...corps] = lignesWord;
   const titres = entete.map((t) => TITRE_COMPARE.get(normeTitre(t)) || null);
   const iSite = titres.indexOf('Site');
@@ -71,12 +85,16 @@ export function ecartsWord(lignesWord, ex, { sel = '', sansAbsentsDuWord = false
     const nomWord = String(l[iSite] ?? '').trim();
     if (!nomWord) continue;
     const enEmpreinte = nomWord.startsWith('scrypt:');
+    const cw = enEmpreinte ? clos[il] : (marqueClos(nomWord).le || closDansNom(nomWord));
+    const closWord = cw === true || (typeof cw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cw)), leWord = typeof cw === 'string' && closWord ? cw : null;
     const file = parSite.get(enEmpreinte ? nomWord : cleOutil(nomWord));
-    const outil = file && file.shift();
+    const i = file ? Math.max(0, file.findIndex((x) => closDansNom(x[0]) === closWord)) : -1; // même statut d'abord
+    const outil = file && i >= 0 ? file.splice(i, 1)[0] : undefined;
     if (!outil) { ecarts.push(enEmpreinte ? { quoi: `${refs[il] || 'une ligne du Word'} absente de l’outil` } : { site: sansSecret(nomWord), quoi: 'ligne absente de l’outil' }); continue; }
-    const site = String(outil[0]);
-    const closOutil = CLOS_OUTIL.test(site), closWord = enEmpreinte ? clos[il] === true : closDansNom(nomWord);
-    if (closOutil !== closWord) ecarts.push({ site, colonne: 'Site', quoi: closOutil ? 'compte clos dans l’outil, ouvert dans le Word (l’outil fait foi)' : 'compte ouvert dans l’outil, clos dans le Word (l’outil fait foi)' });
+    const site = String(outil[0]), mo = marqueClos(site);
+    if (mo.clos !== closWord) ecarts.push({ site, colonne: 'Site', quoi: mo.clos ? 'compte clos dans l’outil, ouvert dans le Word (l’outil fait foi)' : 'compte ouvert dans l’outil, clos dans le Word (l’outil fait foi)' });
+    else if (mo.clos && !leWord) infos.push(site);
+    else if (mo.clos && leWord !== mo.le) ecarts.push({ site, colonne: 'Site', word: leWord, outil: mo.le || '', quoi: 'date de clôture différente de l’outil (l’outil fait foi)' });
     for (const x of comparees) {
       const w = l[x.iw];
       if (w == null) continue;
@@ -95,7 +113,7 @@ export function ecartsWord(lignesWord, ex, { sel = '', sansAbsentsDuWord = false
 // Relevé du Word de Franck écrit par le robot du PC (pc/releve-word.mjs) dans OneDrive : les 6 colonnes de l'outil en empreinte,
 // jamais le mot de passe ni la Description.
 export const RELEVE_WORD = '00 - Claude/Passages sites/releve-word.json';
-export const VERSION_RELEVE = 3, JOURS_RELEVE = 8;
+export const VERSION_RELEVE = 4, JOURS_RELEVE = 8;
 const jjmm = (j) => `${j.slice(8, 10)}/${j.slice(5, 7)}`;
 /**
  * Comparaison Word / outil pour l'écran /sites (COL14). Jamais « aucun écart » sans relevé lisible, complet, récent et non vide :
@@ -116,20 +134,23 @@ export function comparaisonWord(releve, liste, auj = aujParis()) {
   const idx = releve.colonnes.map((c, i) => (TITRE_COMPARE.has(normeTitre(c)) ? i : -1)).filter((i) => i >= 0);
   const titres = idx.map((i) => TITRE_COMPARE.get(normeTitre(releve.colonnes[i])) || '');
   if (!titres.includes('Site') || !titres.includes('Identifiant')) return pasRelu('relevé du Word sans colonne « Site » ou « Identifiant »');
+  if (Array.isArray(releve.nonComparees) && releve.nonComparees.some((c) => c === 'Site' || c === 'Identifiant')) return pasRelu('relevé du Word où « Site » ou « Identifiant » n’est pas comparé : non valide');
   // seulement des empreintes : toute autre valeur (relevé ancien ou trafiqué) ne correspond à rien et n'est jamais renvoyée
   const propre = (v) => (v == null ? null : v === '' || EMPREINTE.test(String(v)) ? String(v) : 'scrypt:invalide');
   const garde = releve.lignes.map((l, i) => [l, i]).filter(([l]) => Array.isArray(l));
   const lignes = [titres, ...garde.map(([l]) => idx.map((i) => propre(l[i])))];
   const refs = garde.map(([, i]) => { const r = Array.isArray(releve.positions) ? String(releve.positions[i] ?? '') : ''; return /^tableau \d+, ligne \d+$/.test(r) ? r : 'une ligne du Word'; });
-  const clos = garde.map(([, i]) => Array.isArray(releve.clos) && releve.clos[i] === true);
+  const clos = garde.map(([, i]) => { const c = Array.isArray(releve.clos) ? releve.clos[i] : false; return c === true || (typeof c === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c)) ? c : false; });
+  const unesCellules = Math.max(0, Math.floor(Number(releve.unesCellules) || 0)), infos = [];
   // colonnes de l'outil absentes d'au moins un tableau du Word : dites, jamais comptées en erreur ni en écart
   const nonComparees = COLONNES_COMPAREES.filter((c) => !titres.includes(c) || lignes.slice(1).some((l) => l[titres.indexOf(c)] == null) || (Array.isArray(releve.nonComparees) && releve.nonComparees.includes(c)));
   const erreurs = releve.erreurs.map(String);
   const ex = extractionWord(liste, {});
-  const o = { sel: releve.sel, refs, clos };
-  if (erreurs.length) return { ...pasRelu(`relevé partiel : ${erreurs.slice(0, 10).join(' ; ')}${erreurs.length > 10 ? ` ; et ${erreurs.length - 10} autre(s)` : ''}`), ...fiche, nonComparees, partiel: true, ecarts: ecartsWord(lignes, ex, { ...o, sansAbsentsDuWord: true }) };
+  const o = { sel: releve.sel, refs, clos, infos };
+  if (erreurs.length) { const ecarts = ecartsWord(lignes, ex, { ...o, sansAbsentsDuWord: true }); return { ...pasRelu(`relevé partiel : ${erreurs.slice(0, 10).join(' ; ')}${erreurs.length > 10 ? ` ; et ${erreurs.length - 10} autre(s)` : ''}`), ...fiche, nonComparees, unesCellules, datesNonComparees: infos, partiel: true, ecarts }; }
   if (lignes.length === 1) return { ...pasRelu('aucune ligne de site relevée dans le Word'), ...fiche };
-  return { relu: true, texte: 'Word relu', ...fiche, nonComparees, lignes: lignes.length - 1, ecarts: ecartsWord(lignes, ex, o) };
+  const ecarts = ecartsWord(lignes, ex, o);
+  return { relu: true, texte: 'Word relu', ...fiche, nonComparees, unesCellules, datesNonComparees: infos, lignes: lignes.length - 1, ecarts };
 }
 /** Lit le relevé dans OneDrive : null s'il n'existe pas (404) ; une autre erreur est levée. @param {string} at */
 export async function lireReleveWord(at) {

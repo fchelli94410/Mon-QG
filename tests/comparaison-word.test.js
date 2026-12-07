@@ -295,3 +295,61 @@ test('COL14 Word : « Description » et « Description 2 » ne sont jamais lues 
     assert.ok(!JSON.stringify(c).includes('remarque très différente') && !JSON.stringify(c).includes('encore autre'));
   }
 });
+
+test('COL14 Word (4e relecture) : ligne d’une cellule décalée refusée, ligne pleine largeur comptée, tableau en contenu alternatif refusé', () => {
+  const T = FORMES.vraie.titres, L = FORMES.vraie.ligne, liste = liste2();
+  // G1 : une cellule de 2 colonnes + gridAfter=3 (total 5 comme les titres) : pas un titre de section → refusée
+  const g1 = releve(docx([T, L(1, FICHE), { apres: 3, cellules: [{ t: AUTRE.site, span: 2 }] }]));
+  rien(g1);
+  assert.match(g1.erreurs[0], /tableau 1, ligne 3 : cellules décalées/);
+  const c1 = /** @type {any} */ (comparaisonWord(g1, liste, AUJ));
+  assert.equal(c1.relu, false);
+  assert.doesNotMatch(page(c1), /aucun écart/);
+  // M3 : ligne pleine largeur avec des données (chiffres, @) : sautée mais comptée et affichée ; court titre sans chiffre : sauté sans rien dire
+  const m3 = releve(docx([[{ t: 'Note 2026 : voir x@y.invalid', span: 5 }], T, L(1, FICHE), [{ t: 'Assurances', span: 5 }], L(2, AUTRE), [{ t: `${MDP} 12 rue Fausse`, span: 5 }]]));
+  rien(m3);
+  assert.deepEqual(m3.erreurs, []);
+  assert.equal(m3.unesCellules, 1, 'seule la ligne avec données après les titres est comptée');
+  const c3 = /** @type {any} */ (comparaisonWord(m3, liste, AUJ));
+  assert.equal(c3.relu, true);
+  assert.match(page(c3), /1 ligne\(s\) d’une cellule sautée\(s\)/);
+  // M2 : tableau de premier niveau dans un mc:AlternateContent (zone de texte) : refusé, jamais relu deux fois
+  const tbl = `<w:tbl>${[T, L(1, FICHE)].map(tr).join('')}</w:tbl>`;
+  const m2 = releve(zipStocke([{ nom: 'word/document.xml', donnees: Buffer.from(`<?xml version="1.0"?><w:document xmlns:w="x" xmlns:mc="y"><w:body><w:p><w:r><mc:AlternateContent><mc:Choice Requires="wps">${tbl}</mc:Choice><mc:Fallback>${tbl}</mc:Fallback></mc:AlternateContent></w:r></w:p></w:body></w:document>`, 'utf8') }]));
+  rien(m2);
+  assert.equal(m2.lignes.length, 0);
+  assert.deepEqual(m2.erreurs, ['tableau 1 : contenu alternatif, tableau pas relevé', 'tableau 2 : contenu alternatif, tableau pas relevé']);
+  // texte masqué (w:vanish) jamais compté
+  const cache = L(1, FICHE); cache[1] = { xml: `<w:p><w:r><w:rPr><w:vanish/></w:rPr><w:t>${MDP}</w:t></w:r><w:r><w:t>${FICHE.site}</w:t></w:r></w:p>` };
+  const rv = releve(docx([T, cache]));
+  rien(rv);
+  assert.deepEqual(/** @type {any} */ (comparaisonWord(rv, liste1(), AUJ)).ecarts, []);
+});
+
+test('COL14 Word (4e relecture) : date de clôture comparée, doublons appariés par statut, relevé incohérent refusé', () => {
+  const T = FORMES.vraie.titres, L = FORMES.vraie.ligne;
+  let liste = /** @type {any} */ (ajouterSite(liste1(), { ...AUTRE, site: 'Box Fausse', identifiant: 'box-faux' }, LE)).liste;
+  liste = /** @type {any} */ (retirerSite(liste, liste[1].id, 'résilié (faux)', LE)).liste; // clos le 2026-12-06 dans l'outil
+  const box = (site) => L(2, { ...AUTRE, site, identifiant: 'box-faux' });
+  // même date (écrite en JJ/MM/AAAA) : aucun écart ; la date part dans le relevé
+  const meme = releve(docx([T, L(1, FICHE), box('Box Fausse (compte clos le 06/12/2026)')]));
+  rien(meme);
+  assert.deepEqual(meme.clos, [false, '2026-12-06']);
+  assert.deepEqual(/** @type {any} */ (comparaisonWord(meme, liste, AUJ)).ecarts, []);
+  // autre date : écart
+  const autre = /** @type {any} */ (comparaisonWord(releve(docx([T, L(1, FICHE), box('Box Fausse - compte clos le 2026-11-01')])), liste, AUJ));
+  assert.deepEqual(autre.ecarts.map((e) => `${e.quoi}|${e.word}|${e.outil}`), ['date de clôture différente de l’outil (l’outil fait foi)|2026-11-01|2026-12-06']);
+  // sans date dans le Word : pas d'écart, « date de clôture non comparée » affichée
+  const sansDate = /** @type {any} */ (comparaisonWord(releve(docx([T, L(1, FICHE), box('Box Fausse (compte clos)')])), liste, AUJ));
+  assert.deepEqual(sansDate.ecarts, []);
+  assert.deepEqual(sansDate.datesNonComparees, ['Box Fausse (compte clos le 2026-12-06)']);
+  assert.match(page(sansDate), /Date de clôture non comparée \(absente du Word\) : Box Fausse \(compte clos le 2026-12-06\)/);
+  // doublons : un « Box Fausse » ouvert et un clos dans l'outil, le Word les donne dans l'autre ordre → appariés par statut
+  const ouvert = { ...liste[1], id: 'ouvert', clos: undefined };
+  const r = releve(docx([T, L(1, FICHE), box('Box Fausse (compte clos le 06/12/2026)'), box('Box Fausse')]));
+  assert.deepEqual(/** @type {any} */ (comparaisonWord(r, [liste[0], ouvert, liste[1]], AUJ)).ecarts, []);
+  // relevé où Site ou Identifiant est dit « non comparé » : refusé
+  const faux = /** @type {any} */ (comparaisonWord({ ...meme, nonComparees: ['Identifiant'] }, liste, AUJ));
+  assert.equal(faux.relu, false);
+  assert.match(faux.raison, /non valide/);
+});

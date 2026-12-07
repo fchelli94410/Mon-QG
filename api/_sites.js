@@ -441,7 +441,9 @@ export function enDocx(ex) {
 
 const sansXml = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 // texte déplacé (w:moveFrom, sa copie est dans w:moveTo) ou supprimé (w:del) en suivi des modifications : jamais compté
-const sansAncien = (/** @type {string} */ x) => x.replace(/<w:moveFrom\b[^>]*\/>|<w:moveFrom\b[\s\S]*?<\/w:moveFrom>|<w:del\b[^>]*\/>|<w:del\b[\s\S]*?<\/w:del>/g, '');
+// texte masqué (w:vanish dans les propriétés du morceau) : jamais compté non plus
+const sansAncien = (/** @type {string} */ x) => x.replace(/<w:moveFrom\b[^>]*\/>|<w:moveFrom\b[\s\S]*?<\/w:moveFrom>|<w:del\b[^>]*\/>|<w:del\b[\s\S]*?<\/w:del>/g, '')
+  .replace(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g, (r) => (/<w:vanish\b(?![^>]*w:val="(?:0|false)")/.test(r) ? '' : r));
 /** Texte d'une cellule Word (XML du contenu de <w:tc>) : paragraphes séparés par un retour à la ligne, <w:br/> = retour à la ligne. @param {string} tc */
 export function texteCelluleDocx(tc) {
   return [...sansAncien(tc).matchAll(/<w:p[ >][\s\S]*?<\/w:p>|<w:p\/>/g)].map((p) => [...p[0].matchAll(/<w:t(?: [^>]*)?>([\s\S]*?)<\/w:t>|<w:br\/>|<w:tab\/>|<w:cr\/>/g)].map((m) => (m[0] === '<w:br/>' || m[0] === '<w:cr/>' ? '\n' : m[0] === '<w:tab/>' ? '\t' : sansXml(m[1]))).join('')).join('\n');
