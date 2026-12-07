@@ -175,10 +175,13 @@ export function demandeEnvoyee(el, { envoyes = /** @type {any[]} */ ([]), depuis
  * @param {{ fichiers?: any[], mails?: any[], envoyes?: any[] | null, aujourdhui?: string }} [sources]
  */
 export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, aujourdhui } = {}) {
-  const { qui, elements } = elementsDe(r.dossier);
+  // après la bascule (spec technique § 2.1, étape 6) : r.elements = éléments gardés dans la base (api/_coeur/ecrire2.js),
+  // lus à la place du titre et des Notes
+  const stock = Array.isArray(r.elements) && r.elements.length ? r.elements : null;
+  const { qui, elements } = stock ? { qui: elementsDe(r.dossier).qui, elements: stock } : elementsDe(r.dossier);
   const ctx = contexteAttente(r, qui);
   const depuis = debutAttente(r);
-  const deja = reglesDansNotes(r.notes);
+  const deja = stock ? new Map(stock.filter((e) => ['coche', 'tache', 'a_envoyer'].includes(e.etat)).map((e) => [sansAcc(e.libelle), e.etat])) : reglesDansNotes(r.notes);
   // F4 seulement si l'attente dit elle-même que le mail est resté en brouillon : la mémoire ne voit ni les envois
   // par un site (impots.gouv), ni les lettres, ni tous les mails envoyés (rattrapage du 04/12 : 3 attentes fermées à tort)
   const parMail = /brouillon|pas (encore )?envoy|jamais envoy|non envoy/i.test(`${r.notes || ''} ${r.dossier || ''}`)
@@ -270,7 +273,7 @@ export async function verifierAttentes({ ouvertes, chercher, agir, aujourdhui, m
       if (e.etat === 'coche') bilan.cochees.push(`${r.dossier} › ${e.libelle}`);
       else { await agir.tache(r, e); bilan.taches.push(e.titre); }
     }
-    if (v.nouveaux.length) await agir.noter(r, v.nouveaux.map(ligneNote));
+    if (v.nouveaux.length) await agir.noter(r, v.nouveaux.map(ligneNote), v.elements);
     if (v.fermer) {
       await agir.fermer(r, v.elements.map((e) => `${e.libelle} : ${e.etat === 'coche' ? (e.preuve ? e.preuve.texte : 'déjà noté') : 'tâche'}`).join(' ; '));
       bilan.fermees.push(r.dossier);
@@ -290,8 +293,19 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000 } 
   const actif = coeurActif();
   const k = actif ? (await import('./_coeur/index.js')).coeur({ qui: 'fermeture' }) : null;
   const vues = k ? ((await k.base.etats('fermeture:vues').catch(() => ({})))[''] || {}) : {};
+  // Bascule (spec technique § 2.1, étapes 3, 5 et 6 ; api/_coeur/ecrire2.js attentesAVoir) : une attente copiée dans la base
+  // (même notion_id) a ses éléments lus et écrits dans qg_relances.elements (fusionnés avec le titre et les Notes : rien perdu),
+  // plus dans les Notes Notion ; tant que le drapeau « migration-elements » manque, une copie à `elements` vide est sautée.
+  // Une attente sans copie dans la base, ou un retour arrière en cours, passe comme avant par ses Notes.
+  let ouvertes = await openRelances(), versStocke = null;
+  if (k) {
+    const e2 = await import('./_coeur/ecrire2.js');
+    versStocke = e2.versStocke;
+    ouvertes = e2.attentesAVoir(ouvertes, await k.base.lire('qg_relances', { statut: 'ouverte' }), (await k.base.etats(e2.DRAPEAU))[''] || null);
+  }
   const agir = {
-    noter: (r, lignes) => withRetry(() => notion(`pages/${r.id}`, 'PATCH', { properties: { Notes: { rich_text: [{ text: { content: [String(r.notes || ''), ...lignes].filter(Boolean).join('\n').slice(-1990) } }] } } })),
+    // une écriture ratée (colonne absente, version changée) ne coupe pas le passage : l'attente sera revue au suivant
+    noter: (r, lignes, elements) => versStocke && k && r.rc_id ? k.base.modifier('qg_relances', r.rc_id, { elements: elements.map((e) => versStocke(e, jourJ)) }).catch((e) => console.error('fermeture : éléments non écrits', e.message)) : withRetry(() => notion(`pages/${r.id}`, 'PATCH', { properties: { Notes: { rich_text: [{ text: { content: [String(r.notes || ''), ...lignes].filter(Boolean).join('\n').slice(-1990) } }] } } })),
     fermer: async (r, resume) => {
       await reponseRecue(r, 'preuves', { sansCarte: true });
       if (k) { const { relanceModifiee } = await import('./_coeur/pont.js'); await relanceModifiee(r.id, 'repondu'); }
@@ -317,7 +331,7 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000 } 
           mail_lien: (q.preuve && q.preuve.lien) || null, echeance: rc.prochaine || null } });
     }
   };
-  const bilan = await verifierAttentes({ ouvertes: await openRelances(), chercher, agir, aujourdhui: jourJ, max, vues, finA: Date.now() + budgetMs });
+  const bilan = await verifierAttentes({ ouvertes, chercher, agir, aujourdhui: jourJ, max, vues, finA: Date.now() + budgetMs });
   if (k) await k.base.etatEcrire('fermeture:vues', vues).catch(() => {});
   if (journal && (bilan.fermees.length || bilan.taches.length)) {
     const { noterJournal } = await import('./_coeur/guichetProd.js');

@@ -351,7 +351,8 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       dossier_id: d.dossier_id || null,
       source: d.source || qui
     };
-    const { ligne: r, cree } = await insererOuRetrouver('qg_relances', ligne);
+    const { ligne: r0, cree } = await insererOuRetrouver('qg_relances', ligne);
+    const r = cree ? await (await import('./ecrire2.js')).remplirElements(base, r0) : r0; // éléments de l'attente (spec technique § 2.1)
     if (cree) await trace('qg_relances', r.id, 'creee', null, { objet: r.objet, prochaine: r.prochaine });
     return { action: cree ? 'cree' : 'maj', relance: r };
   }

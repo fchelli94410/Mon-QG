@@ -51,8 +51,10 @@ create table if not exists qg_relances (
   notion_id text,
   version int not null default 1,
   cree_le timestamptz not null default now(),
-  maj timestamptz
+  maj timestamptz,
+  elements jsonb -- 07/12 (refonte agenda, spec technique § 2.1) : choses attendues, chacune réglée ou non, avec sa preuve et sa date
 );
+alter table qg_relances add column if not exists elements jsonb;
 create unique index if not exists qg_relances_source on qg_relances (source_id) where source_id is not null;
 create unique index if not exists qg_relances_cle_ouverte on qg_relances (cle) where statut = 'ouverte';
 create index if not exists qg_relances_statut on qg_relances (statut, prochaine);

@@ -1,0 +1,47 @@
+name: Migration des éléments des attentes
+# 07/12 (refonte agenda, spec technique § 2.1) : les éléments des attentes passent des Notes Notion à la base (qg_relances.elements).
+# Lancé à la main, une fois, après la mise en ligne du lot 1a (api/_coeur/ecrire2.js, migrationServeur) :
+#   essai        : rapport seul, rien écrit (porte 1 du lot 1a) ;
+#   ecrire       : paquets de 20 attentes par appel jusqu'au bout, relançable sans dégât ; refusé si la sauvegarde a plus de 26 h ;
+#                  drapeau « migration-elements » posé seulement si la comparaison avant / après est bonne ;
+#   retour-essai : liste ce que le retour arrière recopierait dans les Notes Notion ;
+#   retour       : retour arrière (éléments réglés recopiés dans les Notes, elements vidé, la fermeture repasse par les Notes),
+#                  puis remettre l'ancien api/_fermeture.js (retour du commit).
+# ORDRE (relecture du 07/12) : 1. coller la ligne SQL de la colonne elements (tâche « Ajouter la colonne elements ») ; 2. mise en
+# ligne du lot 1a ; 3. ce robot en « essai », puis « ecrire » le jour même (entre 2 et 3, la fermeture saute les attentes copiées).
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'essai, ecrire, retour-essai ou retour'
+        required: true
+        default: essai
+        type: choice
+        options: [essai, ecrire, retour-essai, retour]
+permissions:
+  id-token: write
+  contents: read
+concurrency:
+  group: migration-elements
+  cancel-in-progress: false
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Migration (${{ inputs.mode }})
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -eo pipefail
+          for P in $(seq 1 100); do
+            JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+            R=$(curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=migration-elements --data-urlencode "mode=$MODE") || R="{\"ok\":false,\"message\":\"appel raté\"}"
+            echo "$R" | jq -c 'del(.detail)' 2>/dev/null || { echo "réponse illisible : $(echo "$R" | head -c 400)"; exit 1; }
+            [ "$(echo "$R" | jq -r '(.erreurs // []) | length')" != "0" ] && [ "$(echo "$R" | jq -r '.ecrites // 0')" = "0" ] && { echo "écritures en échec sans progrès : arrêt (voir erreurs ci-dessus)"; exit 1; }
+            [ "$(echo "$R" | jq -r .ok)" = "true" ] || { echo "migration refusée : $(echo "$R" | jq -r ".message // empty")"; exit 1; }
+            [ "$(echo "$R" | jq -r '.arret // false')" = "true" ] && { echo "comparaison avant / après pas bonne : arrêt, drapeau non posé"; exit 1; }
+            [ "$MODE" = ecrire ] && [ "$(echo "$R" | jq -r '.restantes // 0')" != "0" ] && continue
+            exit 0
+          done
+          echo "plus de 100 paquets : arrêt"; exit 1
