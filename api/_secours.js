@@ -11,20 +11,22 @@ const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim(
 const dayParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(d);
 const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_text || '').join('').trim();
 
-export async function gemini(texte, maxTokens = 2000) {
+// 07/12 (point 1) : diag (facultatif) reçoit la raison de chaque échec (« modèle code »), pour la noter dans la fiche
+/** @param {string} texte @param {number} [maxTokens] @param {string[]} [diag] */
+export async function gemini(texte, maxTokens = 2000, diag) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
-  if (!key) return null;
+  if (!key) { if (diag) diag.push('gemini sans clé'); return null; }
   for (const model of [...new Set([process.env.GEMINI_TRI_MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'] /* audit 03/12 : gemini-2.5-flash retiré (404) */.filter(Boolean))]) {
     try {
       const r = await Promise.race([fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: texte }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxTokens, responseMimeType: 'application/json' } })
       }), new Promise((ok) => setTimeout(() => ok(null), 25000))]);
-      if (!r || !r.ok) continue;
+      if (!r || !r.ok) { if (diag) diag.push(`${model} ${r ? r.status : 'délai'}`); continue; }
       const d = await r.json();
       const t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');
       return { out: JSON.parse(t.replace(/^```(json)?|```$/g, '').trim()), model };
-    } catch (e) { console.warn('secours gemini', model, e.message); }
+    } catch (e) { console.warn('secours gemini', model, e.message); if (diag) diag.push(`${model} erreur`); }
   }
   return null;
 }
