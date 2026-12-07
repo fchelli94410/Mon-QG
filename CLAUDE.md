@@ -5,6 +5,11 @@
 - Connexion aux comptes de Franck (Airbnb, Booking, opérateurs, assureurs…) = le robot de son PC (SEC4, DC20, pc/factures.mjs, pc/sites-factures.json) : son propre Chrome, mots de passe du coffre de Windows, Franck ne fait que les codes SMS, la double authentification et les captchas. Interdits inchangés : impots.gouv, FranceConnect, connexion par Google, Apple, Facebook ou Microsoft, paiement, virement. Banques : lecture seule, avec la validation de Franck.
 - Claude dans le cloud ne se connecte pas lui-même : il fait passer la demande par le robot du PC, jamais « je ne peux pas ».
 
+## Quand un point est « fini » (décision de Franck du 07/12/2026)
+- Un point n'est fini que quand on l'a vu marcher de bout en bout en production, sur les vraies données (cahier des charges § 3).
+- Ce qui tourne sur le PC de Franck est lancé avec lui. Les tests et la lecture des fichiers depuis le serveur ne suffisent pas.
+- Sans essai réel vu : « codé, essai réel à faire le … », jamais « fini » ni « fait ».
+
 ## Mise en ligne (décision de Franck du 04/12/2026)
 - Vercel gratuit : 100 mises en ligne par jour au plus, sinon tout est bloqué 24 h.
 - Pendant le travail : commits et envois seulement sur la branche `claude/...` (elle ne se construit pas, voir vercel.json).
