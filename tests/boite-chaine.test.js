@@ -38,7 +38,7 @@ test('point 2 : fiche perso lue avec l’ancienne liste (seul groupe), sans case
   const large = { ...f, docs: [{ id: 'avis' }, { id: 'justificatifs|per' }] };
   assert.equal(aRelire({ ...base, source: 'contenu', type_doc: null, confiance: 0.2 }, large, MAINTENANT), true);
   assert.equal(aRelire({ ...base, source: 'contenu', type_doc: 'avis', confiance: 0.95 }, large, MAINTENANT), false, 'case sûre : gardée');
-  assert.equal(aRelire({ ...base, source: 'contenu-societe', type_doc: null, confiance: 0.2 }, large, MAINTENANT), false);
+  assert.equal(aRelire({ ...base, source: 'contenu', lu_le: '2026-12-07T22:00:00Z', type_doc: null, confiance: 0.2 }, large, MAINTENANT), false, 'lue après la liste large : jamais en boucle');
   assert.equal(aRelire({ ...base, source: 'contenu', type_doc: null, confiance: 0.2 }, { ...f, docs: [{ id: 'loyer' }] }, MAINTENANT), false, 'LMNP : inchangé');
   assert.equal(aRelire({ ...base, source: 'franck', type_doc: null }, large, MAINTENANT), false);
 });
@@ -153,4 +153,11 @@ test('point 2 : étape de nuit légère à part (une société, une année), bra
   const gestion = readFileSync(new URL('../api/_gestion.js', import.meta.url), 'utf8');
   const leger = gestion.slice(gestion.indexOf('export async function etatClassement'), gestion.indexOf('export async function etatClassement') + 2500);
   assert.doesNotMatch(leger, /relevesComptes|debitsSociete|mailsEnvoyes|fichiersDesAnnees/, 'ni banque, ni mails, ni recherche partout');
+});
+
+test('07/12 soir : une fiche lue avec les cases de la société garde source « contenu » (la base refuse toute autre valeur, erreur 23514)', async () => {
+  const { lireUneFiche } = await import('../api/_pieces.js');
+  const f = { id: 'Z', nom: '2026-02 - Releve - FCI.pdf', dossier: 'x', bien: 'fci:banque', docs: [{ id: 'releve' }, { id: 'frais|note' }] };
+  const fi = await lireUneFiche(f, { lire: async () => ({ texte: 'Relevé de compte du mois de février 2026, solde 100,00 EUR' }), ia: async () => ({ out: '{"type_doc":"releve","periode":"2026-02","confiance":0.9}' }) });
+  assert.ok(['contenu', 'nom', 'franck'].includes(fi.source), `source ${fi.source} refusée par la base`);
 });
