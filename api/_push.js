@@ -97,6 +97,7 @@ export async function opPush(req, res, d = {}) {
   if (!adresseValide(adresse)) return send(res, 400, { erreur: 'adresse de notification refusée (service inconnu)' });
   const liste = listeDe(await s.etatLire(CLE_ABONNEMENTS)).filter((x) => x && x.adresse !== adresse);
   if (!corps.retirer) liste.push({ adresse, depuis: new Date().toISOString() });
-  await s.etatEcrire(CLE_ABONNEMENTS, liste.slice(-5)); // 5 appareils au plus
-  return send(res, 200, { ok: true, abonnes: liste.length });
+  const gardes = liste.slice(-5); // 5 appareils au plus
+  await s.etatEcrire(CLE_ABONNEMENTS, gardes);
+  return send(res, 200, { ok: true, abonnes: gardes.length });
 }

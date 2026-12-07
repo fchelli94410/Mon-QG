@@ -138,27 +138,28 @@ export function statutDeControle(lecture, { attendu, clos = false, verifiable = 
 /** @param {any} c case ; @param {{ lu_le?: string, panne?: boolean, clos?: boolean }} [o] */
 export function statutDeCase(c, { lu_le, panne = false, clos = false } = {}) {
   const preuve = c.etat === 'ok' && ((Array.isArray(c.fichiers) && c.fichiers.length > 0) || !!(c.preuve && c.preuve.type === 'pointage'));
-  const tranche = c.decision === 'sansobjet' || c.decision === 'introuvable' || c.etat === 'introuvable';
+  const tranche = !c.banque && !(c.connu && c.connu.prouve) && (c.decision === 'sansobjet' || c.decision === 'introuvable' || c.etat === 'introuvable'); // décision de Franck seulement (pas une preuve du code)
   const due = preuve || c.etat === 'manque' || c.etat === 'a_reverifier';
   if (!due && !tranche && !clos) return statutDeControle(null);
   const lecture = panne && !preuve ? { ok: false, erreur: 'dossier non lu' } : { ok: true, valeur: preuve ? 'reçu' : 'absent', lu_le };
   return statutDeControle(lecture, { attendu: due ? 'reçu' : undefined, clos, verifiable: !tranche });
 }
-/** Pose le statut de chaque case et rend les deux chiffres (V4) : vérifiées / non vérifiables (cases dues ou tranchées sans preuve
- * automatique), à revérifier à part (rouges). Cases « à venir » hors des deux chiffres. Pur.
- * @param {any[]} groupes biens LMNP ou groupes d'une société ; @param {string} lu_le @param {{ clos?: boolean }} [o] */
-export function poserStatuts(groupes, lu_le, { clos = false } = {}) {
-  const tot = { verifiees: 0, nonVerifiables: 0, aReverifier: 0, le: lu_le };
+/** Pose le statut de chaque case et rend les deux chiffres (V4) : vérifiées / non vérifiables (cases dues sans preuve automatique),
+ * à revérifier (rouges) et tranchées par Franck (sans objet, introuvable : décision du 04/12, ne font pas baisser le %) à part.
+ * Cases « à venir » hors compte. panne : une source de l'écran n'a pas été lue (case sans pièce = contrôle impossible). Pur.
+ * @param {any[]} groupes biens LMNP ou groupes d'une société ; @param {string} lu_le @param {{ clos?: boolean, panne?: boolean }} [o] */
+export function poserStatuts(groupes, lu_le, { clos = false, panne: panneEcran = false } = {}) {
+  const tot = { verifiees: 0, nonVerifiables: 0, aReverifier: 0, tranchees: 0, le: lu_le };
   for (const g of groupes || []) {
-    const n = { verifiees: 0, nonVerifiables: 0, aReverifier: 0, le: lu_le };
-    const panne = Array.isArray(g.dossiersAbsents) && g.dossiersAbsents.length > 0;
+    const n = { verifiees: 0, nonVerifiables: 0, aReverifier: 0, tranchees: 0, le: lu_le };
+    const panne = panneEcran || (Array.isArray(g.dossiersAbsents) && g.dossiersAbsents.length > 0);
     for (const d of g.docs || []) for (const c of d.cases || []) {
       c.statut = statutDeCase(c, { lu_le, panne, clos });
       if (c.etat === 'a_venir') continue;
-      if (c.statut === 'vérifié') n.verifiees++; else if (c.statut === 'à revérifier') n.aReverifier++; else n.nonVerifiables++;
+      if (c.statut === 'vérifié') n.verifiees++; else if (c.statut === 'à revérifier') n.aReverifier++; else if (c.statut === 'non vérifiable') n.tranchees++; else n.nonVerifiables++;
     }
     g.controle = n;
-    tot.verifiees += n.verifiees; tot.nonVerifiables += n.nonVerifiables; tot.aReverifier += n.aReverifier;
+    for (const k of ['verifiees', 'nonVerifiables', 'aReverifier', 'tranchees']) tot[k] += n[k];
   }
   return tot;
 }
