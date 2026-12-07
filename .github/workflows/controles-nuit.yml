@@ -118,7 +118,7 @@ jobs:
         run: |
           JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=seance" || true)
-          echo "$R" | jq -c '{ok, seance, sources, papiers, action, fermees}' 2>/dev/null || echo "seance : réponse illisible : $(echo "$R" | head -c 200)"
+          echo "$R" | jq -c '{ok, seances, retirees, inactif}' 2>/dev/null || echo "seance : réponse illisible : $(echo "$R" | head -c 200)"
           [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::Séance codes : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; exit 1; }
       - name: Texte des fonctions de la base = docs/fonctions-memoire.sql
         if: ${{ !cancelled() }}

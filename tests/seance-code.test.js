@@ -2,7 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { prochaineSeance, tacheSeance, seanceNuit, AVANCE_JOURS } from '../api/_seance_code.js';
+import { prochaineSeance, tacheSeance, seanceNuit, AVANCE_JOURS, MARQUE_RETIREE } from '../api/_seance_code.js';
+import { baseMemoire } from '../api/_coeur/base.js';
+import { coeur } from '../api/_coeur/index.js';
 import { agendaCollecte } from '../api/_agenda_collecte.js';
 
 const agendaFaux = { jours: [
@@ -12,14 +14,6 @@ const agendaFaux = { jours: [
     { seance: true, ou: 'Booking (extranet, code SMS)', module: 'LMNP › B', nom: 'Relevé de réservations', periode: '2026-12' },
     { ou: 'Free (mail)', module: 'LMNP › B', nom: 'Facture box', periode: '2026-12' }] }
 ] };
-
-function faux(taches = []) {
-  const k = { creees: [], fermees: [], modifs: [],
-    base: { lire: async () => taches.filter((t) => t.statut === 'ouverte'), modifier: async (_t, id, x) => k.modifs.push({ id, ...x }) },
-    terminerTache: async (id) => { k.fermees.push(id); },
-    creerTache: async (d) => { const deja = taches.find((t) => t.source_id === d.source_id); if (deja) return { action: 'maj', tache: deja }; k.creees.push(d); return { action: 'cree', tache: { id: 'n', ...d } }; } };
-  return k;
-}
 
 test('séance : seules les sources à code du jour, triées, papiers avec leur source', () => {
   const s = prochaineSeance(agendaFaux, '2027-01-01');
@@ -41,22 +35,75 @@ test(`séance : rien si elle tombe après ${AVANCE_JOURS} jours ou est passée`,
   assert.equal(prochaineSeance(agendaFaux, '2027-01-07'), null);
 });
 
-test('nuit : une seule tâche par séance, une séance déplacée ferme l’ancienne rappel à venir', async () => {
-  let k = faux();
-  let r = await seanceNuit({ agenda: agendaFaux, auj: '2027-01-02', k });
-  assert.equal(r.ok, true); assert.equal(k.creees.length, 1); assert.equal(k.creees[0].source, 'garde');
-  // 2e nuit : déjà là, rien de neuf
-  k = faux([{ id: 't1', statut: 'ouverte', source_id: 'seance:2027-01-06', titre: k.creees[0].titre, detail: k.creees[0].detail }]);
-  r = await seanceNuit({ agenda: agendaFaux, auj: '2027-01-03', k });
-  assert.equal(k.creees.length, 0); assert.equal(k.modifs.length, 0); assert.equal(r.action, 'maj');
-  // séance déplacée au 06 alors qu'un rappel du 08 restait ouvert : fermé ; un rappel passé reste (Franck le ferme)
-  k = faux([{ id: 'vieux', statut: 'ouverte', source_id: 'seance:2027-01-08' }, { id: 'passe', statut: 'ouverte', source_id: 'seance:2026-12-06' }]);
-  await seanceNuit({ agenda: agendaFaux, auj: '2027-01-02', k });
-  assert.deepEqual(k.fermees, ['vieux']);
-  // tâche faite par Franck : jamais réécrite ni recréée
-  k = faux([{ id: 'f', statut: 'faite', source_id: 'seance:2027-01-06', titre: 'x' }]);
-  await seanceNuit({ agenda: agendaFaux, auj: '2027-01-02', k });
-  assert.equal(k.creees.length, 0); assert.equal(k.modifs.length, 0);
+async function monter() {
+  const base = baseMemoire();
+  const k = coeur({ base, aujourdhui: () => '2027-01-02', qui: 'garde' });
+  const copies = [];
+  const copier = async (t, quoi) => { copies.push([t && t.source_id, quoi]); return quoi === 'creee' ? { id: 'notion-' + copies.length } : null; };
+  return { base, k, copies, copier, taches: () => base.tables.qg_taches };
+}
+const agendaSans = { jours: agendaFaux.jours.filter((j) => !j.seance) };
+const agendaDeux = { jours: [...agendaFaux.jours, { date: '2027-01-08', seance: true, passages: [{ seance: true, ou: 'LCL (code SMS)', module: 'LMNP › A', nom: 'Relevé', periode: '2026-12' }] }] };
+
+test('nuit (vrai cœur) : une tâche par séance de la semaine, copiée dans Notion, jamais deux', async () => {
+  const m = await monter();
+  let r = await seanceNuit({ agenda: agendaDeux, auj: '2027-01-02', k: m.k, copier: m.copier });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.seances.map((x) => [x.date, x.action]), [['2027-01-06', 'cree'], ['2027-01-08', 'cree']]);
+  assert.equal(m.taches().length, 2);
+  assert.ok(m.taches().every((t) => t.notion_id && t.source === 'garde' && t.statut === 'ouverte'));
+  r = await seanceNuit({ agenda: agendaDeux, auj: '2027-01-03', k: m.k, copier: m.copier });
+  assert.deepEqual(r.seances.map((x) => x.action), ['deja', 'deja']);
+  assert.equal(m.taches().length, 2);
+});
+
+test('nuit (vrai cœur) : texte changé dans l’agenda = tâche ouverte mise à jour', async () => {
+  const m = await monter();
+  await seanceNuit({ agenda: agendaFaux, auj: '2027-01-02', k: m.k, copier: m.copier });
+  const plus = JSON.parse(JSON.stringify(agendaFaux));
+  plus.jours[1].passages.push({ seance: true, ou: 'LCL (code SMS)', module: 'LMNP › C', nom: 'Relevé', periode: '2026-12' });
+  const r = await seanceNuit({ agenda: plus, auj: '2027-01-03', k: m.k, copier: m.copier });
+  assert.equal(r.seances[0].action, 'maj');
+  assert.match(m.taches()[0].titre, /Booking, BRED, LCL$/);
+});
+
+test('nuit (vrai cœur) : séance retirée = rappel supprimé et marqué, rouvert si elle revient ; une séance plus lointaine n’est pas touchée', async () => {
+  const m = await monter();
+  await seanceNuit({ agenda: agendaFaux, auj: '2027-01-02', k: m.k, copier: m.copier });
+  // la séance du 06 est toujours dans l'agenda mais hors fenêtre (auj bien avant) : jamais retirée
+  let r = await seanceNuit({ agenda: agendaFaux, auj: '2026-12-01', k: m.k, copier: m.copier });
+  assert.equal(r.retirees, 0);
+  r = await seanceNuit({ agenda: agendaSans, auj: '2027-01-03', k: m.k, copier: m.copier });
+  assert.equal(r.retirees, 1);
+  assert.equal(m.taches()[0].statut, 'supprimee');
+  assert.ok(m.taches()[0].detail.startsWith(MARQUE_RETIREE));
+  assert.deepEqual(m.copies.at(-1), ['seance:2027-01-06', 'supprimee']);
+  r = await seanceNuit({ agenda: agendaFaux, auj: '2027-01-04', k: m.k, copier: m.copier });
+  assert.equal(r.seances[0].action, 'rouverte');
+  assert.equal(m.taches()[0].statut, 'ouverte');
+  assert.ok(!m.taches()[0].detail.startsWith(MARQUE_RETIREE));
+  assert.equal(m.taches().length, 1);
+});
+
+test('nuit (vrai cœur) : tâche faite ou supprimée par Franck jamais rouverte ni réécrite', async () => {
+  for (const fin of ['terminerTache', 'supprimerTache']) {
+    const m = await monter();
+    await seanceNuit({ agenda: agendaFaux, auj: '2027-01-02', k: m.k, copier: m.copier });
+    const avant = m.taches()[0];
+    await m.k[fin](avant.id);
+    const plus = JSON.parse(JSON.stringify(agendaFaux));
+    plus.jours[1].passages.push({ seance: true, ou: 'LCL (code SMS)', module: 'LMNP › C', nom: 'Relevé', periode: '2026-12' });
+    const r = await seanceNuit({ agenda: plus, auj: '2027-01-03', k: m.k, copier: m.copier });
+    assert.equal(r.seances[0].action, 'deja');
+    assert.notEqual(m.taches()[0].statut, 'ouverte');
+    assert.equal(m.taches()[0].titre, avant.titre);
+    assert.equal(m.taches().length, 1);
+  }
+});
+
+test('écran LMNP : plus aucune « séance du 10 » à date fixe', () => {
+  const txt = readFileSync(new URL('../public/lmnp.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(txt, /séance codes du 10|séance du 10/i);
 });
 
 test('vraie config : la séance de janvier tombe avant toute limite et n’a que des sources à code', () => {

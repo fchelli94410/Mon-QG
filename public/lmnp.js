@@ -618,7 +618,7 @@
         <div class="tuile" style="--c:var(--verif)"><div class="nb">${sansAcces}</div><div class="nom">Sites sans mot de passe</div></div>
         <div class="tuile" style="--c:var(--venir)"><div class="nb">${regl.ajouts.length + Object.keys(regl.methodes).length}</div><div class="nom">Réglages changés par toi</div></div></div>
       <section class="bloc"><h2>1. Tes automatismes</h2><p class="sous">Un voyant par automatisme. « Tester maintenant » le lance tout de suite : le résultat arrive ici en 3 à 5 minutes (bouton Actualiser).</p>${cartesAuto}</section>
-      <section class="bloc"><h2>2. Les sites et leurs mots de passe</h2><p class="phrase">Mets l'identifiant et le mot de passe une seule fois, puis « Tester ce site ». Les mots de passe sont chiffrés et ne s'affichent plus jamais. Les sites qui envoient un code par SMS (banques, Booking, Amazon, impots.gouv) ne peuvent pas avoir de robot : ils passent par la séance codes du 10.</p></section>
+      <section class="bloc"><h2>2. Les sites et leurs mots de passe</h2><p class="phrase">Mets l'identifiant et le mot de passe une seule fois, puis « Tester ce site ». Les mots de passe sont chiffrés et ne s'affichent plus jamais. Les sites qui envoient un code par SMS (banques, Booking, Amazon, impots.gouv) ne peuvent pas avoir de robot : ils passent par la séance des codes SMS (date dans l’onglet Agenda des sites).</p></section>
       ${sitesHtml}
       <section class="bloc"><h2>3. Chaque document et comment il arrive</h2><p class="sous">Change la méthode ou l'endroit si quelque chose change (nouvel opérateur, nouvelle agence), puis « Enregistrer » sur la ligne.</p></section>
       ${docsHtml}
