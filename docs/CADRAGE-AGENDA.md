@@ -39,6 +39,9 @@ personne n'a répondu et prépare le brouillon ; tu l'envoies. Après 2 relances
 **Choix faits à ta place** (tu peux les changer) : Idées derrière un lien ; Métriques caché ; micro et Siri gardés ;
 une tâche avec date limite reste dans ta journée ; ton ordre passe avant le retard ; « terminé » et les dates.
 
+**Les coûts** (ta règle) : gratuit d'abord, sinon le moins cher ; si un outil payant a du sens, je te le présente et
+c'est toi qui tranches (G56).
+
 **Ce qui reste ouvert.** La revue du dimanche et le bilan du soir, quand l'appli sera fiable. La ligne
 « N'oublie pas », après ton essai. Les exemples réels de relances restées à tort, à étudier au début de l'étape 2.
 
@@ -146,6 +149,9 @@ proposé au moment d'effacer ; sans appui, l'élément compte comme « non class
   par lot, par `recette`.
 - GitHub : 2 000 minutes par mois (d'où le tri des mails toutes les 3 h depuis le 07/12, complété par les alertes en
   direct).
+- Coûts (G56) : gratuit d'abord, sinon le moins cher ; tout outil payant est présenté à Franck (prix par mois, raison,
+  option gratuite) et il tranche ; rien de payant sans son accord. Facturation Google (Gemini) et formule Supabase à
+  vérifier à l'étape 2.
 - Outlook est le seul agenda (G31) ; l'iPhone suit l'heure de l'appareil.
 - Très mauvaise vue de Franck : tout très grand, une chose par écran, gros boutons (règles du 03/11, `CLAUDE.md`).
 
@@ -164,6 +170,7 @@ proposé au moment d'effacer ; sans appui, l'élément compte comme « non class
 | Collision avec la discussion compta sur `recette` et sur les fichiers partagés (`home.js`, `sauvegarde.yml`) | fusion de `origin/main` avant chaque envoi ; aucun fichier compta touché |
 | Écran redessiné moins lisible | comparatif du marché, maquette validée par Franck avant le code, test d'une semaine (G25) |
 | Quota Vercel dépassé | une seule mise en ligne par lot |
+| Un coût apparaît sans que Franck le sache (Gemini, Supabase, abonnement Claude) | règle G56 ; relevé des formules et des factures à l'étape 2 |
 
 ## 8. Planning (proposé)
 
