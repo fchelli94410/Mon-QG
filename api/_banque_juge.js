@@ -217,7 +217,7 @@ export function alertesOuverture(releves, comptes) {
 /** @param {any[]|null|undefined} lignes @param {number} [maintenant] @param {{ attendue?: boolean, an?: number|string|null, couverture?: { compte?: string, du?: string, au?: string }[]|null, comptes?: any[]|null, nonLus?: { compte?: string, nom?: string, raison?: string }[], releves?: any[]|null }} [o] */
 export function jugerBanque(lignes, maintenant = Date.now(), { attendue = false, an = null, couverture = null, comptes = null, nonLus = [], releves = null } = {}) {
   const parStatut = { 'justifié': 0, 'décidé': 0, 'sans facture': 0, 'à justifier': 0 };
-  const enRetard = [], sansStatut = [], sansPapier = [], aConfirmer = [], aVerifierControle = [];
+  const enRetard = [], sansStatut = [], sansPapier = [], aConfirmer = [], aVerifierControle = [], reglesAValider = [], attendus = [];
   let total = 0;
   for (const l of lignes || []) {
     if (!l || l.sens === 'credit') continue;
@@ -226,13 +226,17 @@ export function jugerBanque(lignes, maintenant = Date.now(), { attendue = false,
     const statut = statutJuge(l);
     if (statut !== l.statut) sansPapier.push(resume(l));
     parStatut[statut] = (parStatut[statut] || 0) + 1;
+    // point 3 (07/12) : « sans facture » par une règle des réglages pas encore validée par la personne = jamais vert
+    if (l.regleAValider) reglesAValider.push({ ...resume(l), raison: l.raison, regle: l.regleAValider });
     if (statut === A_CONFIRMER) { aConfirmer.push(resume(l)); continue; }
     if (statut === A_VERIFIER_CONTROLE) { aVerifierControle.push(resume(l)); continue; }
     if (statut !== 'à justifier') continue;
-    const t = Date.parse(String(l.date || '') + 'T12:00:00Z');
-    if (Number.isNaN(t) || (maintenant - t) / JOUR > DELAI_JUSTIFIER + 0.5) enRetard.push(resume(l));
+    // point 3 (07/12) : papier annuel qui sort l'année suivante (attestation de cotisations) : attendu jusqu'à sa date, puis en retard
+    if (/^\d{4}-\d\d-\d\d$/.test(String(l.attenduLe || '')) && maintenant <= Date.parse(l.attenduLe + 'T23:59:59Z')) { attendus.push({ ...resume(l), attenduLe: l.attenduLe }); continue; }
+    const t = Date.parse(String(l.attenduLe || l.date || '') + 'T12:00:00Z');
+    if (Number.isNaN(t) || (maintenant - t) / JOUR > (l.attenduLe ? 0.5 : DELAI_JUSTIFIER + 0.5)) enRetard.push(resume(l));
   }
-  const base = { total, parStatut, enRetard, sansStatut, sansPapier, ...(aConfirmer.length ? { aConfirmer } : {}), ...(aVerifierControle.length ? { aVerifierControle } : {}) };
+  const base = { total, parStatut, enRetard, sansStatut, sansPapier, ...(aConfirmer.length ? { aConfirmer } : {}), ...(aVerifierControle.length ? { aVerifierControle } : {}), ...(reglesAValider.length ? { reglesAValider } : {}), ...(attendus.length ? { attendus } : {}) };
   if (attendue) {
     const annee = an != null ? Number(an) : Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric' }).format(new Date(maintenant)));
     const manquants = comptesManquants({ couverture: couverture || couvertureDesLignes(lignes), comptes, an: annee, maintenant });
@@ -253,9 +257,9 @@ export function jugerBanque(lignes, maintenant = Date.now(), { attendue = false,
       const raison = [...ouv.map((x) => x.texte), ...fin.map((x) => x.texte), ...manquants.map(dire), ...nl.map((r) => `relevé non lu : ${[r.compte, r.nom].filter(Boolean).join(' ')}${r.raison ? ` (${r.raison})` : ''}`)].join(' ; ');
       return { ...base, moisManquants, comptesManquants: manquants, nonLus: nl, ...(ouv.length ? { alertesOuverture: ouv } : {}), ...(fin.length ? { alertesFin: fin } : {}), etat: 'contrôle impossible', raison, bloquant: true };
     }
-    return { ...base, moisManquants: [], comptesManquants: [], ...(enRetard.length || sansStatut.length || aConfirmer.length || aVerifierControle.length ? { etat: 'bloquant', bloquant: true } : { etat: 'ok', bloquant: false }) };
+    return { ...base, moisManquants: [], comptesManquants: [], ...(enRetard.length || sansStatut.length || aConfirmer.length || aVerifierControle.length || reglesAValider.length ? { etat: 'bloquant', bloquant: true } : { etat: 'ok', bloquant: false }) };
   }
-  const bloquant = enRetard.length > 0 || sansStatut.length > 0 || aConfirmer.length > 0 || aVerifierControle.length > 0;
+  const bloquant = enRetard.length > 0 || sansStatut.length > 0 || aConfirmer.length > 0 || aVerifierControle.length > 0 || reglesAValider.length > 0;
   return { ...base, etat: bloquant ? 'bloquant' : 'ok', bloquant };
 }
 

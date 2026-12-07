@@ -5,7 +5,7 @@
 
 // 06/12 (V6) : les écritures de Franck (décisions, charges, reports) sont dans api/_lmnp_decisions.js (porte d'écriture, file, versions)
 export { deciderPointage, deciderDoc, ajouterChargeLMNP, majReportLMNP } from './_lmnp_decisions.js';
-import { appliquerAuPointage } from './_lmnp_decisions.js';
+import { appliquerAuPointage } from './_lmnp_decisions.js'; import { fusionnerReglesAnterieures } from './_marchands.js'; // point 3
 import { docDeLAnnee } from './_doc_annee.js';
 import { enFile } from './_porte.js'; // même file que les décisions sur « Pointage bancaire.json »
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
@@ -285,7 +285,8 @@ export async function sourcesPointage(at, an, { debut = Date.now() } = {}) {
   }
   const { fichiers } = await fichiersDe(at, LMNP);
   const justifs = fichiers.map((f) => `${f.dossier.slice(LMNP.length + 1)}/${f.nom}`.replace(/^\//, ''));
-  const decisions = (await contenuJson(at, decisionsChemin(an))) || {};
+  // point 3 (07/12) : décisions par marchand et règles validées l'an dernier valent encore (api/_marchands.js)
+  const decisions = fusionnerReglesAnterieures((await contenuJson(at, decisionsChemin(an))) || {}, (await contenuJson(at, decisionsChemin(an - 1))) || {});
   // justificatifs des sociétés (factures et notes de frais), chemin « FCI/… » ou « Chelsy/… »
   const justifsSocietes = {};
   for (const { nom, dossiers: modeles } of CONFIG_LMNP.pointageSocietes.justificatifs) {
