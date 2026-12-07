@@ -473,6 +473,9 @@ export function empreinteIdentifiant(v, sel) {
   const n = normeCase(v);
   return n ? `scrypt:${scryptSync(n, Buffer.from(String(sel), 'hex'), 16, { N: 4096, r: 8, p: 1 }).toString('hex')}` : '';
 }
+/** Empreinte d'un nom de site (moyen 3 de la relecture du 07/12) : le nom du Word ne sort pas du PC ; « (compte clos le …) » retiré. @param {any} v @param {string} sel */
+export const empreinteSite = (v, sel) => empreinteIdentifiant(nomSansClos(v), sel);
+const EMPREINTE = /^scrypt:[0-9a-f]{32}$/;
 
 /**
  * Compare un Word relu à l'outil (point 32) : l'outil fait foi, toute cellule différente est un écart signalé. Colonnes lues
@@ -482,9 +485,10 @@ export function empreinteIdentifiant(v, sel) {
  * comparé par empreinte quand le Word donne une empreinte (relevé du PC). Compte clos : même ligne que le nom sans
  * « (compte clos le …) ». Noms en double : appariés un à un, aucun perdu. Case null = colonne absente de ce tableau du Word.
  * @param {(string | null)[][]} lignesWord en-tête puis lignes @param {{ colonnes: string[], lignes: string[][] }} ex extraction de l'outil
- * @param {{ sel?: string, sansAbsentsDuWord?: boolean }} [o]
+ * Site en empreinte (relevé du PC, avec sel) : une ligne absente de l'outil est dite par sa place (« tableau X, ligne Y »), jamais par son nom.
+ * @param {{ sel?: string, sansAbsentsDuWord?: boolean, refs?: string[] }} [o]
  */
-export function ecartsWord(lignesWord, ex, { sel = '', sansAbsentsDuWord = false } = {}) {
+export function ecartsWord(lignesWord, ex, { sel = '', sansAbsentsDuWord = false, refs = [] } = {}) {
   const [entete = [], ...corps] = lignesWord;
   const titres = entete.map((t) => TITRE_COMPARE.get(normeTitre(t)) || null);
   const iSite = titres.indexOf('Site');
@@ -495,13 +499,15 @@ export function ecartsWord(lignesWord, ex, { sel = '', sansAbsentsDuWord = false
   for (const x of comparees) if (x.iw < 0 || !corps.some((l) => l[x.iw] != null)) ecarts.push({ colonne: x.c, quoi: 'colonne absente du Word' });
   /** @type {Map<string, string[][]>} */
   const parSite = new Map();
-  for (const l of ex.lignes) { const k = nomSansClos(l[0]); parSite.set(k, [...(parSite.get(k) || []), l]); }
-  for (const l of corps) {
+  const cleOutil = (n) => (sel ? empreinteSite(n, sel) : nomSansClos(n));
+  for (const l of ex.lignes) { const k = cleOutil(l[0]); parSite.set(k, [...(parSite.get(k) || []), l]); }
+  for (const [il, l] of corps.entries()) {
     const nomWord = String(l[iSite] ?? '').trim();
     if (!nomWord) continue;
-    const file = parSite.get(nomSansClos(nomWord));
+    const enEmpreinte = nomWord.startsWith('scrypt:');
+    const file = parSite.get(enEmpreinte ? nomWord : cleOutil(nomWord));
     const outil = file && file.shift();
-    if (!outil) { ecarts.push({ site: sansSecret(nomWord), quoi: 'ligne absente de l’outil' }); continue; }
+    if (!outil) { ecarts.push(enEmpreinte ? { quoi: `${refs[il] || 'une ligne du Word'} absente de l’outil` } : { site: sansSecret(nomWord), quoi: 'ligne absente de l’outil' }); continue; }
     const site = String(outil[0]);
     for (const x of comparees) {
       const w = x.iw >= 0 ? l[x.iw] : null;
@@ -533,16 +539,22 @@ export function comparaisonWord(releve, liste, auj = aujParis()) {
   const pasRelu = (/** @type {string} */ raison, texte = 'Word pas relu') => ({ relu: false, texte, raison });
   if (!releve || typeof releve !== 'object') return pasRelu('aucun relevé du Word par le robot du PC (pc/passage-sites.bat)');
   if (releve.erreur) return pasRelu(String(releve.erreur));
-  if (releve.version !== VERSION_RELEVE || !Array.isArray(releve.colonnes) || !Array.isArray(releve.lignes) || !/^[0-9a-f]{32}$/.test(String(releve.sel)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(releve.jour))) return pasRelu('relevé du Word illisible (format inconnu : relancer pc/passage-sites.bat)');
+  if (releve.version !== VERSION_RELEVE || !Array.isArray(releve.colonnes) || !Array.isArray(releve.lignes) || !Array.isArray(releve.erreurs) || !/^[0-9a-f]{32}$/.test(String(releve.sel)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(releve.jour))) return pasRelu('relevé du Word illisible (format inconnu : relancer pc/passage-sites.bat)');
+  if (String(releve.jour) > auj) return pasRelu('relevé du Word daté dans le futur : non valide (relancer pc/passage-sites.bat)');
   const fiche = { fichier: String(releve.fichier || ''), dateFichier: String(releve.dateFichier || ''), luParis: String(releve.luParis || '') };
   const age = (Date.parse(`${auj}T00:00:00Z`) - Date.parse(`${releve.jour}T00:00:00Z`)) / 86400000;
   if (!(age <= JOURS_RELEVE)) return { ...pasRelu(`relevé de plus de ${JOURS_RELEVE} jours : relancer pc/passage-sites.bat`, `Word pas relu (relevé du ${jjmm(releve.jour)})`), ...fiche };
   const idx = releve.colonnes.map((c, i) => (TITRE_COMPARE.has(normeTitre(c)) ? i : -1)).filter((i) => i >= 0);
-  const lignes = [idx.map((i) => TITRE_COMPARE.get(normeTitre(releve.colonnes[i])) || ''), ...releve.lignes.filter(Array.isArray).map((l) => idx.map((i) => (l[i] == null ? null : String(l[i]))))];
-  const erreurs = Array.isArray(releve.erreurs) ? releve.erreurs.map(String) : [];
+  const titres = idx.map((i) => TITRE_COMPARE.get(normeTitre(releve.colonnes[i])) || '');
+  // Site et Identifiant : seulement des empreintes ; toute autre valeur (relevé ancien ou trafiqué) ne correspond à rien et n'est jamais renvoyée
+  const propre = (t, v) => (v == null ? null : (t === 'Site' || t === 'Identifiant') && v !== '' && !EMPREINTE.test(String(v)) ? 'scrypt:invalide' : String(v));
+  const garde = releve.lignes.map((l, i) => [l, i]).filter(([l]) => Array.isArray(l));
+  const lignes = [titres, ...garde.map(([l]) => idx.map((i, k) => propre(titres[k], l[i])))];
+  const refs = garde.map(([, i]) => { const r = Array.isArray(releve.positions) ? String(releve.positions[i] ?? '') : ''; return /^tableau \d+, ligne \d+$/.test(r) ? r : 'une ligne du Word'; });
+  const erreurs = releve.erreurs.map(String);
   const ex = extractionWord(liste, {});
-  if (erreurs.length) return { ...pasRelu(`relevé partiel : ${erreurs.slice(0, 10).join(' ; ')}${erreurs.length > 10 ? ` ; et ${erreurs.length - 10} autre(s)` : ''}`), ...fiche, partiel: true, ecarts: ecartsWord(lignes, ex, { sel: releve.sel, sansAbsentsDuWord: true }) };
-  return { relu: true, texte: 'Word relu', ...fiche, lignes: lignes.length - 1, ecarts: ecartsWord(lignes, ex, { sel: releve.sel }) };
+  if (erreurs.length) return { ...pasRelu(`relevé partiel : ${erreurs.slice(0, 10).join(' ; ')}${erreurs.length > 10 ? ` ; et ${erreurs.length - 10} autre(s)` : ''}`), ...fiche, partiel: true, ecarts: ecartsWord(lignes, ex, { sel: releve.sel, sansAbsentsDuWord: true, refs }) };
+  return { relu: true, texte: 'Word relu', ...fiche, lignes: lignes.length - 1, ecarts: ecartsWord(lignes, ex, { sel: releve.sel, refs }) };
 }
 /** Lit le relevé dans OneDrive : null s'il n'existe pas (404) ; une autre erreur est levée. @param {string} at */
 export async function lireReleveWord(at) {
