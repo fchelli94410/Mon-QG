@@ -56,13 +56,20 @@ export async function signerDeclaration({ decl, an, qui = 'Franck', jeton, lire,
   if (!f) throw Object.assign(new Error('feuille absente (chiffres illisibles)'), { status: 409 });
   let sig;
   try { sig = signer(f, { qui, quand: maintenant }); } catch (e) { throw Object.assign(e, { status: 409 }); }
+  // 07/12 (L5, DC24) : registre 39 C calculé avant toute écriture ; un bien sans date de mise en location refuse la signature
+  let reg39 = null;
+  if (decl === 'lmnp' && f.e39) {
+    const r = await import('./_registre39c.js');
+    reg39 = r.registreDe(f.e39, an, await r.datesMiseEnLocation(), await r.cumulDuRegistre(an, lire).catch(() => ({}))); // 06/12 (L6) : cumul déduit par bien
+    if (reg39.sansDate.length) throw Object.assign(new Error(`registre 39 C : date de mise en location à fournir pour ${reg39.sansDate.join(', ')} (config/lmnp.json › cumulOuverture.parBien[].debutAmortissement)`), { status: 409 });
+  }
   const ecrit = ecrire || (await import('./_souvenirs.js')).etatEcrire;
   await ecrit(`feuille:${decl}:${an}:${f.empreinte.slice(0, 12)}`, { lignes: f.lignes, totaux: f.totaux, empreinte: f.empreinte, creee: f.version });
   await ecrit(`signature:${decl}:${an}`, sig);
   const note = journal || (async (l) => (await import('./_coeur/guichetProd.js')).noterJournal(l));
   await note({ type: 'Décision', titre: `H4 : feuille ${f.titre} ${an} signée par ${qui}`, resume: `Empreinte ${f.empreinte.slice(0, 12)} ; ${f.lignes.length} cases. Un chiffre qui change annule la signature.` }).catch(() => {});
   // L5 : feuille LMNP signée = registre 39 C de l'année gardé (B de l'an prochain par bien)
-  if (decl === 'lmnp' && f.e39) { const r = await import('./_registre39c.js'); await ecrit(`registre39c:${an}`, r.registreDe(f.e39, an, await r.datesMiseEnLocation(), await r.cumulDuRegistre(an, lire).catch(() => ({})))); } // 06/12 (L6) : cumul déduit par bien
+  if (reg39) await ecrit(`registre39c:${an}`, reg39);
   // S2 : feuille d'une société signée pour un exercice passé = clôture (instantané signé, sans écraser)
   let cloture = null;
   if (['fci', 'chelsy'].includes(decl) && an < new Date().getFullYear()) {

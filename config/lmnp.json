@@ -2009,6 +2009,11 @@
    "bunq",
    "bunq"
   ],
+  { "dossier": "bunq", "compte": "bunq principal", "ouvertAvant": "2026-01-01", "preuveOuverture": "ouvert avant 2026 : relevé annuel 2025 du compte principal (03 - Finances personnelles/31 - Impôts/Revenus 2025/Banques/2025 - bunq - Releve annuel 2025 compte principal (solde 0, pour 3916) - Perso.pdf) ; attendu dès janvier 2026 (07/12/2026)" },
+  { "dossier": "bunq", "compte": "bunq Arles", "ouvert": "2026-07-06", "preuveOuverture": "première opération : virement d'ouverture « apport » de 1 000,00 € le 06/07/2026 depuis le compte de Franck, solde au 06/07/2026 de 0,00 € (relevé « 2026-10-26 - Releve bunq Arles (2026-07-06 au 26-10).pdf », lu le 07/12/2026)" },
+  { "dossier": "bunq", "compte": "bunq Courbevoie", "ouvert": "2026-07-06", "preuveOuverture": "première opération : virement d'ouverture « apport » de 1 000,00 € le 06/07/2026 depuis le compte de Franck, solde au 06/07/2026 de 0,00 € (relevé « 2026-10-26 - Releve bunq Courbevoie (2026-07-06 au 26-10).pdf », lu le 07/12/2026)" },
+  { "dossier": "bunq", "compte": "bunq LeHavre", "ouvert": "2026-07-06", "preuveOuverture": "première opération : virement d'ouverture « apport » de 1 000,00 € le 06/07/2026 depuis le compte de Franck, solde au 06/07/2026 de 0,00 € (relevé « 2026-10-26 - Releve bunq LeHavre (2026-07-06 au 26-10).pdf », lu le 07/12/2026)" },
+  { "dossier": "bunq", "compte": "bunq Montevrain", "ouvert": "2026-07-06", "preuveOuverture": "première opération : virement d'ouverture « apport » de 2 000,00 € le 06/07/2026 depuis le compte de Franck, solde au 06/07/2026 de 0,00 € (relevé « 2026-10-26 - Releve bunq Montevrain (2026-07-06 au 26-10).pdf », lu le 07/12/2026)" },
   [
    "N26",
    "N26"

@@ -4,7 +4,7 @@
 //  - L8 : chaque ligne « Mixte x % » recalculée au centime avec la quote-part du bien (config : biens[].quotePart).
 //  - L14 : grand livre ↔ FEC, compte par compte ; un écart non nul doit être expliqué (config : ecartsGrandLivreFEC).
 // Jamais de faux vert : sans donnée, l'état est « a_venir », « a_renseigner » ou « inconnu », et ok = false.
-// Chaque ligne rendue : { exigence, code, etat, ok, bloquant, nom, … }. etat : ok, explique, ecart, a_renseigner, a_venir, inconnu.
+// Chaque ligne rendue : { exigence, code, etat, ok, bloquant, nom, … }. etat : ok, explique, ecart, a_renseigner, a_venir, inconnu, sans_objet (07/12, DC24 : plaquette dès 2026, D01).
 // Règles pures, sans réseau. Montants de l'outil et du FEC en centimes ; montants de la config en euros.
 import { LMNP } from './_config.js';
 import { quotePart } from './_controles.js';
@@ -19,6 +19,8 @@ const nomBien = (b) => b.nomCourt || b.nom;
 const explique = (x, ecart, marge = 0) => !!(x && String(x.raison || '').trim() && enCentimes(x.ecart) !== null && Math.abs(ecart - /** @type {number} */ (enCentimes(x.ecart))) <= marge);
 
 // ---------- L2 ----------
+/** D01 (03/12/2026) : plus d'expert-comptable dès l'exercice 2026 (ni plaquette, ni grand livre du cabinet). */
+export const PREMIERE_ANNEE_SANS_CABINET = 2026;
 const PARTIES = ['a', 'b', 'c', 'd', 'd2031'];
 /**
  * Liasse de l'outil ↔ plaquette du cabinet de l'année `an`. Plaquette absente = « à venir » (pas bloquant, jamais vert).
@@ -27,6 +29,9 @@ const PARTIES = ['a', 'b', 'c', 'd', 'd2031'];
  */
 export function recouperPlaquette(an, liasse, plaquettes) {
   const p = (plaquettes || {})[String(an)];
+  // 07/12 (DC24, D01) : plus de plaquette du cabinet à partir de 2026 : case sans objet, jamais « à venir » à vie ; la liasse
+  // 2026 est recoupée par la relecture de l'expert (D07, D15)
+  if ((!p || typeof p !== 'object') && an >= PREMIERE_ANNEE_SANS_CABINET) return [{ exigence: 'L2', code: 'plaquette_sans_objet', etat: 'sans_objet', ok: false, bloquant: false, nom: `Plaquette ${an} du cabinet : sans objet (D01 : plus d'expert-comptable dès 2026) ; liasse ${an} recoupée par la relecture de l'expert (D07)` }];
   if (!p || typeof p !== 'object') return [{ exigence: 'L2', code: 'plaquette_a_venir', etat: 'a_venir', ok: false, bloquant: false, nom: `Plaquette ${an} du cabinet : à venir, liasse ${an} pas encore recoupée` }];
   const res = [];
   for (const partie of PARTIES) {

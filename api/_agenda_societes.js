@@ -73,3 +73,148 @@ export function developper(e, { aujourdhui, societes = SOCIETES, dateLiasse, jou
   else lignes.push(...[[2, 6], [3, 9], [4, 12]].map(([n, m]) => acompte(n, m, an1, is1)));
   return { lignes, alertes };
 }
+
+// =====================================================================
+// 07/12 (T12, DC24) : une applicabilité « sans objet » se recalcule à partir des données de l'année, jamais d'une estimation.
+//  - DAS2        : FEC de l'année, comptes 6221, 6222, 6226, 6228 (commissions, honoraires) par bénéficiaire (compte de tiers 401 de la même écriture, montant
+//                  TTC de la facture ; sinon libellé auxiliaire du 6226) : un bénéficiaire au-dessus de 2 400 € = « s'applique » ;
+//  - 2777 et IFU : FEC de l'année, comptes 455 (intérêts de compte courant crédités, contrepartie 66) et 457 (dividendes
+//                  payés, débits) : un versement = « s'applique » ;
+//  - acompte CFE : avis de CFE de l'année d'avant (case « Avis de CFE » de config/gestion.json, montant recopié après double
+//                  lecture) : 3 000 € ou plus = « s'applique » ;
+//  - rémunération du gérant et Urssaf : FEC de l'année, comptes 644 et 646 : une rémunération = « à confirmer » (échéances à recopier).
+// « sans objet » seulement si le FEC de l'année est complet (exercice clos) et ne montre rien, ou si l'avis est sous le seuil.
+// Sans donnée de l'année, une ligne « sans objet » écrite d'après une estimation devient « à confirmer » (raison gardée).
+/** Seuils en centimes. */
+export const SEUIL_DAS2 = 240000; // CGI art. 240 ; BOI-BIC-DECLA-30-70-20-20250212 § 140 (2 400 € par bénéficiaire)
+export const SEUIL_ACOMPTE_CFE = 300000; // CGI art. 1679 quinquies
+/** Obligations dont l'applicabilité est recalculée. */
+export const OBLIGATIONS_RECALCULEES = new Set(['das2', '2777', 'ifu', 'acompteCFE', 'urssaf', 'revenusGerant']);
+/** @type {Record<string, string>} */
+const SOURCE_ATTENDUE = {
+  das2: 'FEC de l\'année, comptes 6221, 6222, 6226 et 6228 par ligne 401',
+  2777: 'FEC de l\'année, comptes 455 et 457', ifu: 'FEC de l\'année, comptes 455 et 457',
+  acompteCFE: 'avis de CFE de l\'année d\'avant (espace professionnel)',
+  urssaf: 'FEC de l\'année, comptes 644 et 646', revenusGerant: 'FEC de l\'année, comptes 644 et 646'
+};
+const eur = (/** @type {number} */ c) => `${(c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+
+/**
+ * Données de l'agenda tirées du texte d'un FEC (tabulation, « | » ou « ; »), en centimes.
+ * @param {string} texte @param {{ complet?: boolean }} [o] complet : exercice clos (toute l'année est dans le FEC)
+ * @returns {{ das2: Record<string, number>, das2Noms: Record<string, string>, das2SansNom: number, dividendes: number, interets: number, remuneration: number, premierVersement: string|null, complet: boolean, erreurs: string[] }}
+ */
+export function donneesAgendaFEC(texte, { complet = false } = {}) {
+  const out = { das2: /** @type {Record<string, number>} */ ({}), das2Noms: /** @type {Record<string, string>} */ ({}), das2SansNom: 0, dividendes: 0, interets: 0, remuneration: 0, premierVersement: /** @type {string|null} */ (null), complet: !!complet, erreurs: /** @type {string[]} */ ([]) };
+  const lignes = String(texte || '').replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim());
+  if (!lignes.length) { out.erreurs.push('FEC vide'); out.complet = false; return out; }
+  const sep = lignes[0].includes('\t') ? '\t' : lignes[0].includes('|') ? '|' : ';';
+  const en = lignes[0].split(sep).map((x) => x.trim()), ix = Object.fromEntries(en.map((k, i) => [k, i]));
+  if (!['EcritureNum', 'CompteNum', 'Debit', 'Credit'].every((k) => k in ix)) { out.erreurs.push('colonnes du FEC introuvables'); out.complet = false; return out; }
+  const cts = (/** @type {any} */ v) => { const s = String(v ?? '').replace(/[\s ]/g, '').replace(',', '.'); if (s === '') return 0; return /^-?\d+(\.\d{1,2})?$/.test(s) ? Math.round(Number(s) * 100) : null; };
+  /** @type {Map<string, any[]>} */ const ecr = new Map();
+  lignes.slice(1).forEach((l, i) => {
+    const c = l.split(sep), d = cts(c[ix.Debit]), k = cts(c[ix.Credit]);
+    if (d === null || k === null) { out.erreurs.push(`ligne ${i + 2} : montant illisible`); return; }
+    const cle = `${c[ix.JournalCode] ?? ''}|${c[ix.EcritureNum]}`;
+    if (!ecr.has(cle)) ecr.set(cle, []);
+    /** @type {any[]} */ (ecr.get(cle)).push({ compte: String(c[ix.CompteNum] || '').trim(), aux: String(c[ix.CompAuxLib] ?? '').trim(), num: String(c[ix.CompAuxNum] ?? '').trim(), piece: String(c[ix.PieceRef] ?? '').trim(), date: String(c[ix.EcritureDate] ?? '').trim(), d, k });
+  });
+  const vers = (/** @type {string} */ date) => { const iso = /^\d{8}$/.test(date) ? `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}` : date; if (/^\d{4}-\d\d-\d\d$/.test(iso) && (!out.premierVersement || iso < out.premierVersement)) out.premierVersement = iso; };
+  /** @type {Set<string>} */ const parLibelle = new Set(); // clés venues d'un libellé seul (pas de CompAuxNum)
+  for (const ls of ecr.values()) {
+    // 07/12 (M7) : DAS2 = commissions, courtages, honoraires et autres rémunérations d'intermédiaires (6221, 6222, 6226, 6228),
+    // réparties par ligne 401 (un bénéficiaire par ligne, montant TTC) ; une facture qui mêle d'autres charges n'en compte que la part
+    // de ces comptes (au prorata des charges de l'écriture, arrondi au centime).
+    // 07/12 (F5, 2e relecture) : le bénéficiaire est identifié par son numéro de compte auxiliaire (CompAuxNum, à défaut son libellé) ;
+    // chaque honoraire est relié à SA ligne 401 par la pièce (PieceRef) : une écriture à plusieurs factures ne mélange pas les fournisseurs
+    /** @type {Map<string, any[]>} */ const parPiece = new Map();
+    for (const x of ls) { const p = x.piece || ''; if (!parPiece.has(p)) parPiece.set(p, []); /** @type {any[]} */ (parPiece.get(p)).push(x); }
+    const groupes = parPiece.size > 1 && !parPiece.has('') ? [...parPiece.values()] : [ls];
+    for (const g of groupes) {
+      const hono = g.filter((x) => /^622[1268]/.test(x.compte));
+      if (!hono.length) continue;
+      const tiers = g.filter((x) => x.compte.startsWith('401'));
+      const partHono = hono.reduce((t, x) => t + x.d - x.k, 0), charges = g.filter((x) => x.compte.startsWith('6')).reduce((t, x) => t + x.d - x.k, 0);
+      const ajoute = (/** @type {any} */ l, /** @type {number} */ m) => {
+        const cle = (l && (l.num || l.aux)) || '';
+        if (!cle) { out.das2SansNom += m; return; }
+        out.das2[cle] = (out.das2[cle] || 0) + m;
+        if (!l.num) parLibelle.add(cle);
+        if (l.aux && !out.das2Noms[cle]) out.das2Noms[cle] = l.aux;
+      };
+      if (tiers.length && charges) for (const t of tiers) ajoute(t, Math.round(((t.k - t.d) * partHono) / charges));
+      else ajoute(hono.find((x) => x.num || x.aux), partHono);
+    }
+    for (const x of ls) {
+      if (x.compte.startsWith('457') && x.d > 0) { out.dividendes += x.d; vers(x.date); }
+      if (x.compte.startsWith('455') && x.k > 0 && ls.some((y) => y.compte.startsWith('66') && y.d > 0)) { out.interets += x.k; vers(x.date); }
+      if (x.compte.startsWith('644') || x.compte.startsWith('646')) out.remuneration += x.d - x.k;
+    }
+  }
+  // 3e relecture (faible 5) : une facture sans numéro auxiliaire, au libellé d'un seul bénéficiaire numéroté, lui est rattachée
+  // (« Cabinet X » sans numéro + « 401X Cabinet X » = un seul bénéficiaire) ; deux numéros au même libellé : laissée à part
+  const norme = (/** @type {string} */ x) => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  for (const lib of parLibelle) {
+    const nums = Object.keys(out.das2).filter((k) => !parLibelle.has(k) && norme(out.das2Noms[k]) === norme(lib));
+    if (nums.length !== 1) continue;
+    out.das2[nums[0]] += out.das2[lib]; delete out.das2[lib]; delete out.das2Noms[lib];
+  }
+  if (out.erreurs.length) out.complet = false; // un FEC aux lignes illisibles ne prouve jamais une absence
+  return out;
+}
+
+/** Année des données qui décident d'une échéance (id « …-AAAA » ; acompte de CFE : CFE de l'année d'avant). */
+const anDonnees = (/** @type {any} */ e) => { const an = Number(e.annee ?? (/-(\d{4})$/.exec(String(e.id)) || [])[1]); return e.obligation === 'acompteCFE' ? an - 1 : an; };
+
+/**
+ * Applicabilité recalculée d'une échéance (das2, 2777, ifu, acompteCFE, urssaf, revenusGerant) ; les autres sont rendues telles quelles.
+ * @param {any} e échéance de config/calendrier.json
+ * @param {Record<string, Record<string, { fec?: ReturnType<typeof donneesAgendaFEC>, cfeAvis?: { montant: number, source: string } }>>} [donnees] par société puis année
+ * @param {(iso: string) => string} [jourOuvre]
+ */
+export function applicabiliteRecalculee(e, donnees = {}, jourOuvre = (x) => x) {
+  if (!OBLIGATIONS_RECALCULEES.has(e.obligation) || e.regle) return e;
+  const soc = e.societe || (e.qui || []).find((/** @type {string} */ q) => q in SOCIETES) || (e.qui || [])[0];
+  const an = anDonnees(e), d = ((donnees || {})[soc] || {})[an] || {}, fec = d.fec, avis = d.cfeAvis;
+  const sourceDonnee = (/** @type {string} */ s) => `${e.source ? `${e.source} ; ` : ''}donnée de l'année : ${s}`;
+  const dateDue = () => {
+    if (e.date) return e.date;
+    if (e.obligation === 'das2') { let t = Date.UTC(an + 1, 0, 31); while ([0, 6].includes(new Date(t).getUTCDay())) t -= 86400000; return new Date(t).toISOString().slice(0, 10); }
+    if (e.obligation === 'ifu') return jourOuvre(`${an + 1}-02-15`);
+    if (e.obligation === 'acompteCFE') return jourOuvre(`${an + 1}-06-15`);
+    if (e.obligation === '2777' && fec && fec.premierVersement) { const [y, m] = fec.premierVersement.split('-').map(Number); return jourOuvre(ISO_MOIS(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1, 15)); }
+    return null;
+  };
+  const sapplique = (/** @type {string} */ raison, /** @type {string} */ s) => { const date = dateDue(); return date ? { ...e, date, applicabilite: "s'applique", raison, source: sourceDonnee(s) } : { ...e, applicabilite: 'à confirmer', raison: `${raison} : date à poser`, source: sourceDonnee(s) }; };
+  const aConfirmer = (/** @type {string} */ raison, /** @type {string} */ s = "") => ({ ...e, applicabilite: 'à confirmer', raison, ...(s ? { source: sourceDonnee(s) } : {}) });
+  const sansObjet = (/** @type {string} */ raison, /** @type {string} */ s) => ({ ...e, applicabilite: 'sans objet', raison, source: sourceDonnee(s) });
+  if (e.obligation === 'acompteCFE') {
+    if (avis && Number.isInteger(avis.montant)) return avis.montant >= SEUIL_ACOMPTE_CFE
+      ? sapplique(`CFE ${an} de ${soc} = ${eur(avis.montant)} (3 000 € ou plus) : acompte de 50 % au 15/06`, `avis de CFE ${an} (${avis.source})`)
+      : sansObjet(`CFE ${an} de ${soc} = ${eur(avis.montant)} (sous 3 000 €) d'après l'avis`, `avis de CFE ${an} (${avis.source})`);
+  } else if (fec && !(fec.erreurs || []).length) {
+    const s = `FEC ${an} de ${soc}${fec.complet ? ' (exercice clos)' : ' (année pas close)'}`;
+    if (e.obligation === 'das2') {
+      const dessus = Object.entries(fec.das2).filter(([, m]) => m > SEUIL_DAS2), s6 = `${s}, comptes 6221, 6222, 6226, 6228`;
+      if (dessus.length) return sapplique(`honoraires ${an} au-dessus de 2 400 € : ${dessus.map(([n, m]) => { const nom = (fec.das2Noms || {})[n]; return `${nom && nom !== n ? `${nom} (${n})` : n} ${eur(m)}`; }).join(', ')}`, s6);
+      if (fec.das2SansNom) return aConfirmer(`${eur(fec.das2SansNom)} d'honoraires ou commissions (622x) sans fournisseur lisible dans le FEC ${an} : bénéficiaire à trouver`, s6);
+      const max = Math.max(0, ...Object.values(fec.das2));
+      if (fec.complet) return sansObjet(`FEC ${an} clos : aucun bénéficiaire d'honoraires au-dessus de 2 400 € (le plus haut : ${eur(max)})`, s6);
+      return aConfirmer(`FEC ${an} pas clos : ${eur(max)} au plus pour un bénéficiaire à ce jour (seuil 2 400 €)`, s6);
+    }
+    if (e.obligation === '2777' || e.obligation === 'ifu') {
+      const total = fec.dividendes + fec.interets, s5 = `${s}, comptes 455 et 457`;
+      if (total > 0) return sapplique(`versés en ${an} : dividendes ${eur(fec.dividendes)}, intérêts de compte courant ${eur(fec.interets)}`, s5);
+      if (fec.complet) return sansObjet(`FEC ${an} clos : aucun dividende (457) ni intérêt de compte courant (455) versé`, s5);
+      return aConfirmer(`FEC ${an} pas clos : aucun versement à ce jour (comptes 455 et 457)`, s5);
+    }
+    const s4 = `${s}, comptes 644 et 646`;
+    if (fec.remuneration > 0) return aConfirmer(`rémunération du gérant trouvée en ${an} : ${eur(fec.remuneration)} (comptes 644 et 646) : échéances à recopier`, s4);
+    if (fec.complet) return sansObjet(`FEC ${an} clos : aucune rémunération du gérant (comptes 644 et 646)`, s4);
+    return aConfirmer(`FEC ${an} pas clos : aucune rémunération du gérant à ce jour (comptes 644 et 646)`, s4);
+  }
+  // aucune donnée de l'année : une estimation ne donne jamais « sans objet »
+  if (e.applicabilite === 'sans objet') return aConfirmer(`pas encore de donnée de l'année (${SOURCE_ATTENDUE[e.obligation]}) ; estimation : ${e.raison || 'aucune'}`);
+  return e;
+}

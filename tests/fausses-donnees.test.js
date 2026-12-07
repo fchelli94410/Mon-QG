@@ -501,7 +501,8 @@ test('V3 r4 constat 5 : fichier « bunq » sans sous-compte à côté des sous-c
   const { compteBunq, comptesAttendus } = await import('../api/_banque_juge.js');
   assert.equal(compteBunq('2026-03 bunq.pdf', SOUS_BUNQ), 'bunq');
   assert.equal(compteBunq('2026-03 bunq Montévrain.pdf', SOUS_BUNQ), 'bunq Montevrain');
-  const cov = [...SOUS_BUNQ.flatMap((c) => MOIS10.map((m) => ({ compte: c, du: `${m}-01`, au: `${m}-28` }))), { compte: 'bunq', du: '2026-03-01', au: '2026-03-28' }];
+  // 07/12 (G2) : le compte principal bunq est attendu aussi (config/lmnp.json › comptesPointes) : couvert ici, sinon « contrôle impossible »
+  const cov = [...[...SOUS_BUNQ, 'bunq principal'].flatMap((c) => MOIS10.map((m) => ({ compte: c, du: `${m}-01`, au: `${m}-28` }))), { compte: 'bunq', du: '2026-03-01', au: '2026-03-28' }];
   const comptes = comptesAttendus(LMNP_CFG.comptesPointes, PT.biensCompte).filter((c) => c.compte.startsWith('bunq'));
   assert.deepEqual([jugerBanque([], T3, { attendue: true, an: 2026, couverture: cov, comptes }).etat], ['ok']);
 });
