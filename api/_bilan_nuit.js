@@ -6,6 +6,7 @@
 //    H4 (signer, saisir, envoyer, payer) ou « défaut » (demande qu'il n'aurait pas dû avoir), avec sa cause.
 //  - SUI4 : les 3 feux en haut de « Mes comptes » : Ligne d'arrivée, 30 nuits, Franck seulement H1-H4.
 import { listeEtat, valeurEtat } from './_etat.js';
+import { IDS_SOCIETES } from './_config.js';
 
 export const NUITS_VISEES = 30;
 export const HISTORIQUE_NUITS = 60;
@@ -169,6 +170,6 @@ export async function feuxEcran({ arrivee, vieuxManques = 0, an = null, lire, ec
   const [compteur, demandes] = await Promise.all([lit('compteur-nuits').then(valeurEtat).catch(() => null), listeEtat('demandes-defaut', lit)]);
   if (arrivee.length && arrivee.every((a) => a.pct !== null)) await ecrit('arrivee', { lignes: arrivee, vieuxManques, quand: new Date(maintenant).toISOString() }).catch(() => {});
   // T9 : signatures de l'année en cours (la Ligne d'arrivée n'est à 100 % que si la feuille est signée)
-  const signatures = an ? Object.fromEntries(await Promise.all(['lmnp', 'perso', 'fci', 'chelsy'].map(async (d) => [d, await lit(`signature:${d}:${an}`).then(valeurEtat).catch(() => null)]))) : {};
+  const signatures = an ? Object.fromEntries(await Promise.all(['lmnp', 'perso', ...IDS_SOCIETES].map(async (d) => [d, await lit(`signature:${d}:${an}`).then(valeurEtat).catch(() => null)]))) : {};
   return { feux: feux({ arrivee, vieuxManques, compteur, demandes: demandes.liste, maintenant }), nuits: (compteur && compteur.nuits) || [], signatures };
 }

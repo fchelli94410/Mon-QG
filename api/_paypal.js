@@ -31,7 +31,7 @@
 //   dans son nom, un reçu = un don (sauf reçu annuel), montant du nom vérifié au centime ; dossier des reçus non lu = don
 //   « à justifier » (jamais vert sans avoir regardé, bloquant après 45 jours comme tout débit).
 // Règle pure, sans réseau (tests/paypal.test.js, tests/paypal-relecture.test.js).
-import { POINTAGE, PERSO, destinationParDefaut, dossierProfil } from './_config.js';
+import { POINTAGE, PERSO, destinationParDefaut, dossierProfil, RE_ID_SOCIETE } from './_config.js';
 import { jugerBanque, statutJuge } from './_banque_juge.js';
 
 const plat = (s) => String(s || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -245,7 +245,7 @@ export function jugerPaypal(depenses, { pointage = null, decisions = {}, regles 
   }
   // don payé pour une société (décidé « fci: … », « chelsy: … », hérité du débit bancaire ou par défaut) : charge de la société,
   // jamais aussi réduction d'impôt perso (contre-relecture du 06/12)
-  const pourSociete = (x) => x.statut === 'décidé' && /^(fci|chelsy)\b/i.test(String(x.destination || x.raison || ''));
+  const pourSociete = (x) => x.statut === 'décidé' && RE_ID_SOCIETE.test(String(x.destination || x.raison || ''));
   const horsReçu = new Set(lignes.filter(pourSociete).map((x) => x.cle));
   // reçus attribués un pour un (dons « sans reçu » décidés par Franck ou payés pour une société exclus : ils ne prennent le reçu d'aucun autre don)
   const attribues = recus ? attribuerRecus(depenses.filter((d) => d.don && !horsReçu.has(d.cle) && !(decisions[d.cle] && SANS_RECU.test(decisions[d.cle]))), recus) : new Map();

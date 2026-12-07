@@ -4,7 +4,7 @@
 // chaque pièce jointe est lue (texte du PDF, sinon Gemini), renommée « AAAA-MM-JJ - Émetteur - Objet - montant - Entité »
 // et rangée dans le bon dossier OneDrive. Le mail est marqué « Rangé Mon QG » ; le Journal dit où est chaque fichier.
 // Jamais de doute rangé au hasard : sans entité reconnue, le fichier va dans « 00 - Claude/À classer » avec une question.
-import { LMNP as CONFIG_LMNP, COMMUN, BOITES } from './_config.js'; import { nomRange } from './_nom_range.js'; // 06/12 (COL19)
+import { LMNP as CONFIG_LMNP, COMMUN, BOITES, SOCIETES_TENUES } from './_config.js'; import { nomRange } from './_nom_range.js'; // 06/12 (COL19)
 
 const G = 'https://graph.microsoft.com/v1.0';
 // 07/12 (T13) : adresse et arborescence lues dans config/boites.json › rangement (jamais écrites ici)
@@ -19,6 +19,8 @@ const dossierDe = (e, nat, v) => `${e.racine}/${gabarit((e.natures || {})[nat] |
 export const racineFrais = (entite) => { const e = ENTITES.find((x) => x.entite === entite); return e && e.frais ? `${e.racine}/${e.frais}` : null; };
 export const dossierFraisDu = (entite, jour) => { const e = ENTITES.find((x) => x.entite === entite); return e ? dossierDe(e, 'frais', { an: jour.slice(0, 4), aa: jour.slice(2, 4), mm: jour.slice(5, 7) }) : null; };
 export const CATEGORIE = 'Rangé Mon QG';
+// 07/12 (T13) : mots d'entité ôtés d'un commentaire : sociétés de config/gestion.json (nom puis id, plus long d'abord), lmnp, perso, pour
+const MOTS_ENTITES = new RegExp(`\\b(${['lmnp', 'perso', 'pour', ...new Set(SOCIETES_TENUES.flatMap((x) => [x.nom.toLowerCase(), x.id]))].sort((a, b) => b.length - a.length).map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b`, 'gi');
 
 const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const p2 = (n) => String(n).padStart(2, '0');
@@ -83,7 +85,7 @@ export const nomDoc = ({ jour, emetteur, objet, montant, entite, ext }) => nomRa
 
 // Objet = le commentaire de Franck sans les mots qui ne servent qu'à dire l'entité
 export function objetDe(commentaire, lu) {
-  const o = String(commentaire || '').replace(/\b(lmnp|fci|chelsy( invest)?|perso|pour)\b/gi, ' ').replace(/[,;:]+/g, ' ').replace(/\s+/g, ' ').trim()
+  const o = String(commentaire || '').replace(MOTS_ENTITES, ' ').replace(/[,;:]+/g, ' ').replace(/\s+/g, ' ').trim()
     .replace(/^(-\s*)+|(\s*-)+$/g, '').trim();
   const sansBien = BIENS.reduce((s, [, re]) => s.replace(re, ''), o).replace(/\s+/g, ' ').trim().replace(/^(-\s*)+|(\s*-)+$/g, '').trim();
   const r = sansBien || (lu && (lu.type || lu.resume) ? String(lu.type || lu.resume).slice(0, 60) : 'document');
@@ -135,7 +137,7 @@ export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
       if ((deja.value || []).some((f) => f.size === buf.length)) continue;
       const envoye = await envoyerOneDrive(at, d.dossier, nom, buf);
       ranges.push({ nom: envoye.nom, dossier: d.dossier, lien: envoye.webUrl, entite: d.entite });
-      if (!d.entite) questions.push(`${envoye.nom} : c'est pour quoi (FCI, Chelsy, un bien LMNP, perso) ?`);
+      if (!d.entite) questions.push(`${envoye.nom} : c'est pour quoi (${SOCIETES_TENUES.map((x) => x.court).join(', ')}, un bien LMNP, perso) ?`);
     }
     // rangé (ou sans pièce jointe) : catégorie + lu, le mail reste retrouvable ; pas fini (trop de pièces jointes) : suite au prochain passage
     if (faits < pjs.length) break;

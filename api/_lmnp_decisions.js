@@ -13,6 +13,7 @@ import { dateRegistre, isoRegistre } from './_lmnp_calculs.js';
 import { refuserHorsFormat, montantEnNombre } from './_formats.js'; // V8
 import * as L from './_lmnp.js';
 import { statutJuge } from './_banque_juge.js'; // V3 : un « justifié » sans papier se décide aussi
+import { SOCIETES_TENUES, IDS_SOCIETES } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 
@@ -62,7 +63,8 @@ export function appliquerAuPointage(p, cle, decision) {
       l.statut = 'décidé';
       l.raison = decision;
       delete l.parDefaut;
-      l.societe = /^fci/i.test(decision) ? 'FCI' : /^chelsy/i.test(decision) ? 'Chelsy' : 'hors sociétés';
+      const soc = SOCIETES_TENUES.find((x) => decision.toLowerCase().startsWith(x.id.toLowerCase())); // 07/12 (T13)
+      l.societe = soc ? soc.court : 'hors sociétés';
     }
   }
   p.compte = {};
@@ -78,7 +80,7 @@ export async function deciderPointage(at, an, cle, decision, { motif } = /** @ty
   an = anValide(an);
   if (!an) return { erreur: 'année illisible' };
   const cleLue = /^[^|]+\|20\d\d-\d\d-\d\d\|\d+,\d\d(\|r\d{1,2})?$/.test(String(cle || '')); // 06/12 : « |r2 » = 2e paiement PayPal identique du jour
-  const decisionLue = /^(perso|lmnp.{0,40}|(?:fci|chelsy)(?:: ?[^|]{1,80})?)$/i.test(String(decision || ''));
+  const decisionLue = new RegExp(`^(perso|lmnp.{0,40}|(?:${IDS_SOCIETES.join('|') || '(?!)'})(?:: ?[^|]{1,80})?)$`, 'i').test(String(decision || ''));
   if (!cleLue || !decisionLue) return { erreur: 'décision illisible' };
   const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an }, motif }); // SEC1 ; V6 : année validée = motif écrit
   const cheminDec = L.decisionsChemin(an), cheminPointage = L.pointageChemin(an);

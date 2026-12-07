@@ -18,9 +18,9 @@ import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffr
 import { etatGestion, deciderGestion, verifierLotGestion } from './_gestion.js';
 import { etatPerso, estimerAnnee, anneeEstimee } from './_perso.js';
 import { BASE as BASE_COMMUNE, baseAffichee, lireCommun, modifierCommun, vueCommun } from './_commun.js';
-import { etatChelsy } from './_chelsy.js';
-import { etatFci } from './_fci.js';
+import { etatSociete } from './_societes_modules.js';
 import { entryIdHex, pageOuvrir } from './_outlookpc.js';
+import { SOCIETES_TENUES } from './_config.js';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
 // 05/11 : le jeton Outlook est gardé 40 min (il vaut environ 1 h) : plus de renouvellement à chaque ouverture,
@@ -393,26 +393,25 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
   }
   // Outil Chelsy Invest (page /chelsy, 20/11) : bilan 2025 vérifié, estimation 2026 (chiffres partagés lus dans la base commune)
   // 26/11 : dépenses du mois et note de frais d'une société (onglet « Dépenses du mois » de FCI et de Chelsy)
-  if ((op === 'chelsy' || op === 'fci') && new URL(req.url, 'http://x').searchParams.get('vue') === 'depenses') {
+  const societeOutil = SOCIETES_TENUES.find((x) => x.id === op) || null; // 07/12 (T13) : sociétés de config/gestion.json
+  if (societeOutil && new URL(req.url, 'http://x').searchParams.get('vue') === 'depenses') {
     if (!guard(req, res)) return;
     try {
       const at = await jetonServeur('Files.Read.All offline_access');
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible.' });
       const an = anValide(new URL(req.url, 'http://x').searchParams.get('an')) || new Date().getFullYear();
-      return send(res, 200, await lireDepenses(at, an, op === 'fci' ? 'FCI' : 'Chelsy'));
+      return send(res, 200, await lireDepenses(at, an, societeOutil.court));
     } catch (e) { const r = reponseErreur(e, 'Lecture impossible.'); return send(res, r.status, r.corps); }
   }
-  if ((op === 'chelsy' || op === 'fci') && new URL(req.url, 'http://x').searchParams.get('vue') === 'declaration') { if (!guard(req, res)) return; try { return send(res, 200, await (await import('./_liasse_is.js')).declarationSociete(op, new URL(req.url, 'http://x').searchParams.get('an'), () => jetonServeur('Files.Read.All offline_access'))); } catch (e) { const r = reponseErreur(e, 'Lecture impossible.'); return send(res, r.status, r.corps); } } // 05/12 (A02, A04) : liasse 2033/2065 case par case
-  if (op === 'chelsy') {
+  if (societeOutil && new URL(req.url, 'http://x').searchParams.get('vue') === 'declaration') { if (!guard(req, res)) return; try { return send(res, 200, await (await import('./_liasse_is.js')).declarationSociete(op, new URL(req.url, 'http://x').searchParams.get('an'), () => jetonServeur('Files.Read.All offline_access'))); } catch (e) { const r = reponseErreur(e, 'Lecture impossible.'); return send(res, r.status, r.corps); } } // 05/12 (A02, A04) : liasse 2033/2065 case par case
+  // Outil d'une société tenue (pages /fci et /chelsy, 20/11) : bilan vérifié de l'année close, estimation (chiffres partagés lus dans la base commune)
+  // 07/12 (T13) : sociétés lues dans config/gestion.json, calculs par api/_societes_modules.js
+  if (societeOutil) {
     if (!guard(req, res)) return;
     const { base, etat } = await baseAffichee(() => jetonServeur('Files.Read.All offline_access')); // 04/12 (audit M3)
-    return send(res, 200, { ...etatChelsy(base), ...etat });
-  }
-  // Outil FCI (page /fci, 20/11) : bilan 2025 vérifié, estimation 2026 (chiffres partagés lus dans la base commune)
-  if (op === 'fci') {
-    if (!guard(req, res)) return;
-    const { base, etat } = await baseAffichee(() => jetonServeur('Files.Read.All offline_access')); // 04/12 (audit M3)
-    return send(res, 200, { ...etatFci(base), ...etat });
+    const e = await etatSociete(op, base);
+    if (!e) return send(res, 404, { erreur: `calculs non disponibles pour ${societeOutil.nom}` });
+    return send(res, 200, { ...e, ...etat });
   }
   // Base commune des 4 outils (20/11) : lire les chiffres partagés, ou en corriger un (tous les outils suivent)
   if (op === 'commun') {

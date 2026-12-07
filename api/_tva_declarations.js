@@ -67,7 +67,7 @@ export const tacheSIE = (t, op, nom = '') => ({ source_id: `tva-sie:${op}`, titr
 //  - lignes du FEC : exercice avant config › fec › premierExercice = FEC du cabinet (mails reçus de Fideliance, puis OneDrive ;
 //    Fideliance seulement si introuvable) ; à partir de premierExercice = écritures tenues par Mon QG (S1), rien à demander.
 /** @param {any} cfg @param {number} an @param {string} op */
-export function sourceFEC(cfg, an, op = 'fci') {
+export function sourceFEC(cfg, an, op = '') {
   const premier = cfg && cfg.fec && Number.isInteger(cfg.fec.premierExercice) ? cfg.fec.premierExercice : null;
   if (premier === null) return { quoi: `lignes du FEC ${an}`, source: 'inconnue', ou: 'premier exercice tenu par Mon QG inconnu (config › fec › premierExercice)', demander: false };
   if (an >= premier) return { quoi: `écritures ${an}`, source: 'Mon QG', ou: `tenues par Mon QG (FEC ${an} produit par l’outil, exigence S1)`, demander: false };
@@ -124,7 +124,7 @@ export function periodiciteTVA(t, an, declarations = []) {
  * @param {any[]} declarations
  * @param {{ an: number, op?: string, nom?: string }} o
  */
-export function rapprocherTVA(cfg, fecTexte, declarations, { an, op = 'fci', nom = '' }) {
+export function rapprocherTVA(cfg, fecTexte, declarations, { an, op = '', nom = '' }) {
   const t = (cfg && cfg.tva) || null;
   if (!t) return { etat: 'inconnu', ok: null, lignes: [], taches: [], points: [{ titre: 'TVA : règle absente de la configuration', detail: 'bloc « tva » manquant' }] };
   if (t.assujettie === false) {
@@ -209,8 +209,9 @@ export function formulaireDansPiece(fiche, f) {
  */
 export async function importerDeclarationTVA(a, { lire, ecrire, maintenant = new Date().toISOString(), config } = {}) {
   const op = String(a.op || '').toLowerCase(), an = Number(a.an), periode = String(a.periode || '').trim().toUpperCase();
-  if (!['fci', 'chelsy'].includes(op)) return { erreur: 'société inconnue (fci ou chelsy)' };
-  const cfg = config || (await import('./_config.js'))[op === 'fci' ? 'FCI' : 'CHELSY'];
+  const C = await import('./_config.js'); // 07/12 (T13) : sociétés et chiffres lus dans les réglages
+  if (!C.SOCIETES_TENUES.some((x) => x.id === op)) return { erreur: `société inconnue (${C.SOCIETES_TENUES.map((x) => x.id).join(' ou ')})` };
+  const cfg = config || C.chiffresSociete(op);
   if (!cfg || !cfg.tva || cfg.tva.assujettie !== true) return { erreur: `${op.toUpperCase()} n'est pas assujettie à la TVA (config › tva › assujettie) : aucune déclaration à charger` };
   const formulaire = String(a.formulaire || '').trim().toUpperCase().replace(/\s+/g, '');
   if (formulaire !== 'CA3' && formulaire !== 'CA12') return { erreur: 'formulaire manquant : CA3 ou CA12, tel qu’écrit sur la déclaration lue' };

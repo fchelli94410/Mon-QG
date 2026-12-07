@@ -4,7 +4,7 @@
 // Chiffres lus dans les documents OneDrive (avis et déclarations), règles fiscales écrites ici. Aucun calcul par l'IA.
 
 import { BASE as BASE_COMMUNE, repartir, valeur, lireMontantFr } from './_commun.js';
-import { PERSO as CONFIG_PERSO, FISCALITE, CALENDRIER } from './_config.js';
+import { PERSO as CONFIG_PERSO, FISCALITE, CALENDRIER, SOCIETE_GERANT } from './_config.js';
 import { echeances } from './_calendrier.js';
 import { avantDepot } from './_avant_depot.js';
 import { declarations2044 } from './_foncier.js';
@@ -41,6 +41,7 @@ export const DONNEES_CLOSE = CONFIG_PERSO[`annee${ANNEE_CLOSE}`]; // config/pers
 // Loyers nets de la location nue (config/perso.json › foncier ; ex. Montévrain F2 + parking) d'une année : ceux de 2025 (15 €, déclaration), corrigés de l'écart des frais du prêt LCL.
 // Les frais du prêt viennent de la base commune (api/_commun.js) : un chiffre corrigé là change aussi ce calcul.
 // 2025 : seule la part du F2 a été déduite (5 226 € d'intérêts + 808 € d'assurance) ; la part du parking (3,17 %) ne l'a pas été.
+const GC = /** @type {any} */ (CONFIG_PERSO).gerantCommun || {}, SG = SOCIETE_GERANT ? SOCIETE_GERANT.court : 'la société'; // 07/12 (T13) : lignes de la base (config/perso.json) et société du gérant (config/gestion.json)
 const FONCIER = /** @type {any} */ (CONFIG_PERSO).foncier || {}; // 07/12 (T13) : config/perso.json (libellé, lignes du prêt, lots)
 const fraisPret = (base, a, lots, ids = [FONCIER.pretInterets, FONCIER.pretAssurance].filter(Boolean)) =>
   ids.reduce((s, id) => { const r = repartir(base, id, a) || {}; return s + lots.reduce((t, q) => t + (r[q] || 0), 0); }, 0);
@@ -69,7 +70,7 @@ export function anneeEstimee(base = BASE_COMMUNE) {
       { libelle: `${FONCIER.libelle} (estimation : comme ${ANNEE_CLOSE}, mais presque sans intérêts d’emprunt en ${ANNEE_ESTIMEE})`, montant: loyersFonciers(base, ANNEE_ESTIMEE), abattement: false, interetsEmprunt: interetsFonciers(base, ANNEE_ESTIMEE), loyersBruts: Number(/** @type {any} */ (P26).loyersBrutsFonciersClos) || 0 }
     ],
     // 20/11 : en 2025, FCI a versé 2 578 € de salaire mais 26 439 € de cotisations, comptées aussi dans le revenu de gérant (27 655 €)
-    noteGerant: `Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En ${ANNEE_CLOSE} : ${valeur(base, 'gerant_fci_salaire', ANNEE_CLOSE).toLocaleString('fr-FR')} € de salaire et ${valeur(base, 'gerant_fci_cotisations', ANNEE_CLOSE).toLocaleString('fr-FR')} € de cotisations payées par FCI, pour ${String(P26.revenuGerantDeclareClos).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} € déclarés (écart de ${(valeur(base, 'gerant_fci_salaire', ANNEE_CLOSE) + valeur(base, 'gerant_fci_cotisations', ANNEE_CLOSE) - P26.revenuGerantDeclareClos).toLocaleString('fr-FR')} €, une partie des cotisations étant déductible). Sans salaire en ${ANNEE_ESTIMEE}, il resterait environ ${fr(P26.revenuGerantSansSalaire)} € de revenu de gérant après le plan retraite (cotisations non déductibles), soit ${fr(P26.revenuGerantSansSalaire + per)} € avant.`,
+    noteGerant: `Les cotisations payées par ${SG} (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En ${ANNEE_CLOSE} : ${valeur(base, GC.salaire, ANNEE_CLOSE).toLocaleString('fr-FR')} € de salaire et ${valeur(base, GC.cotisations, ANNEE_CLOSE).toLocaleString('fr-FR')} € de cotisations payées par ${SG}, pour ${String(P26.revenuGerantDeclareClos).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} € déclarés (écart de ${(valeur(base, GC.salaire, ANNEE_CLOSE) + valeur(base, GC.cotisations, ANNEE_CLOSE) - P26.revenuGerantDeclareClos).toLocaleString('fr-FR')} €, une partie des cotisations étant déductible). Sans salaire en ${ANNEE_ESTIMEE}, il resterait environ ${fr(P26.revenuGerantSansSalaire)} € de revenu de gérant après le plan retraite (cotisations non déductibles), soit ${fr(P26.revenuGerantSansSalaire + per)} € avant.`,
     revenuGerantSansSalaire: P26.revenuGerantSansSalaire, // audit FCI du 20/11 : CSG non déductible + prévoyance et mutuelle au-delà du plafond Madelin (APRÈS PER)
     per,
     pinel: P26.pinel,

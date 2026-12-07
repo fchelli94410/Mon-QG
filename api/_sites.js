@@ -21,6 +21,7 @@ import { lireZip } from './_zip.js';
 import { valeurEtat } from './_etat.js';
 import { refuserStatutSaisi, statutDeControle, alerteControleImpossible } from './_verite.js'; // V1, V2 : code de contrôle commun
 import { contientSecret, secretDeSaisie, masquerTelephones } from './_secret.js';
+import { IDS_SOCIETES } from './_config.js';
 export { contientSecret };
 import { identifiantHorsFormat, normaliser, comparerChamp } from './_formats.js';
 import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
@@ -47,7 +48,7 @@ export const STATUTS = ['non vérifié', 'vérifié', 'à revérifier', 'contrô
 export const titreWord = (an = new Date().getFullYear()) => `Collecte compta ${an} - sites et sources`; // 07/12 (T13) : année du jour
 export const TITRE_WORD = titreWord();
 export const CLE_LISTE = 'sites:liste', CLE_DESCRIPTIONS = 'sites:descriptions', CLE_RELEVES = 'sites:releves';
-const MODULES_FIXES = ['fci', 'chelsy', 'perso', 'autre'];
+const MODULES_FIXES = [...IDS_SOCIETES, 'perso', 'autre']; // 07/12 (T13) : config/gestion.json
 const LONGUEUR = { site: 80, connexion: 300, identifiant: 120, mode: 80, module: 40, paiement: 120 };
 // contientSecret : règle partagée avec les notes de mémoire (api/_secret.js, V3 du 06/12) ; ré-exportée ici pour l'écran des sites.
 const PARAMS_SECRETS = new Set(['password', 'passwd', 'pwd', 'mdp', 'pin', 'otp', 'secret', 'pass', 'motdepasse', 'mot_de_passe']);

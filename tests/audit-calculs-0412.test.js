@@ -24,7 +24,7 @@ test('M3 : base commune illisible ou sans jeton → état « incomplet » / « h
 });
 test('M3 : les réponses perso / fci / chelsy portent l’état de lecture, les 3 écrans affichent le bandeau', () => {
   const home = lire('api/home.js');
-  for (const f of ['etatPerso(base), ...etat', 'etatChelsy(base), ...etat', 'etatFci(base), ...etat']) assert.ok(home.includes(f), f);
+  for (const f of ['etatPerso(base), ...etat', 'const e = await etatSociete(op, base);', 'return send(res, 200, { ...e, ...etat });']) assert.ok(home.includes(f), f); // 07/12 (T13) : FCI et Chelsy par le même chemin (api/_societes_modules.js)
   assert.doesNotMatch(home, /if \(at\) base = \(await lireCommun\(at\)\)\.base/);
   for (const f of ['public/perso.js', 'public/fci.js', 'public/chelsy.js']) {
     const js = lire(f);

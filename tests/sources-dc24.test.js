@@ -229,7 +229,7 @@ test('2e relecture (F4) : FEC FCI clos seulement si l’outil a enregistré la c
   const src = await (await import('node:fs/promises')).readFile(new URL('../api/_lmnp.js', import.meta.url), 'utf8');
   const corps = src.slice(src.indexOf('async function fecFCIDe'), src.indexOf('export function calculerChiffres'));
   assert.match(corps, /let clos = false;/);
-  assert.match(corps, /etatLire\(`cloture:fci:\$\{an\}`\)/);
+  assert.match(corps, /etatLire\(`cloture:\$\{G\.id\}:\$\{an\}`\)/); // 07/12 (T13) : société du gérant lue dans config/gestion.json (« fci »)
   assert.doesNotMatch(corps, /clos\s*=\s*[^;]*\bnom\b/, 'le nom du fichier ne prouve jamais la clôture');
   assert.equal(origineAutresRevenus({ fecFCI: { comptes: { 644000: { debit: 1, credit: 0 } }, clos: false }, revenus: [] }).origine, 'à confirmer');
 });

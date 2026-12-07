@@ -140,6 +140,6 @@ export async function chercherDocument(requetes) {
     sources,
     a_fouiller_aussi_par_claude: [INDEX_PC],
     ne_jamais_fouiller: "Gmail et Google Drive : Franck ne s'en sert pas",
-    consigne: "Commence par « CARTE.md → bon dossier », puis « Mémoire : tous les fichiers OneDrive » : si le document y est, réponds avec, sans fouiller plus loin. Si les mots de la demande ne sont pas ceux du rangement (ex. « holdings » pour FCI), relis lignes_de_la_carte et rappelle avec le nom de la société ou du bien. Sinon montre à Franck une ligne par source (jamais Gmail ni Google Drive). Si une source est en erreur ou pas fouillée, tu n'as PAS le droit de lui demander le document. Ne demande que s'il est introuvable partout ET indispensable."
+    consigne: "Commence par « CARTE.md → bon dossier », puis « Mémoire : tous les fichiers OneDrive » : si le document y est, réponds avec, sans fouiller plus loin. Si les mots de la demande ne sont pas ceux du rangement (ex. « holding » pour le nom de la société), relis lignes_de_la_carte et rappelle avec le nom de la société ou du bien. Sinon montre à Franck une ligne par source (jamais Gmail ni Google Drive). Si une source est en erreur ou pas fouillée, tu n'as PAS le droit de lui demander le document. Ne demande que s'il est introuvable partout ET indispensable."
   };
 }

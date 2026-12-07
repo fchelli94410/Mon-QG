@@ -5,7 +5,7 @@
 // (réintégrations, déductions, pertes d'avant) : config/<société>.json, bloc « liasse », car elles ne sont pas dans le FEC.
 // Montants calculés en centimes, cases rendues en euros arrondis. Un compte non classé ou un écart = signalé, jamais un zéro caché.
 import { LIASSE_IS, FISCALITE } from './_config.js';
-import { impotSocietes, reporterDeficits } from './_chelsy.js';
+import { impotSocietes, reporterDeficits } from './_societe_commun.js';
 import { ecartN1Societe } from './_ecart_n1.js'; // 06/12 (DC4) : écart N/N-1
 
 const euros = (c) => Math.round(c / 100);
@@ -279,7 +279,7 @@ function liasseSocieteBrute(cfg, an, fec, tenue) {
 
 /**
  * Route « Déclaration » de FCI ou Chelsy : FEC de l'année lu sur OneDrive s'il y a un jeton, sinon la balance de la config.
- * @param {'fci'|'chelsy'} op
+ * @param {string} op identifiant d'une société de config/gestion.json
  * @param {string|null} texteAn année demandée (par défaut l'année dernière)
  * @param {() => Promise<string|null>} jeton
  */
@@ -287,15 +287,16 @@ export async function declarationSociete(op, texteAn, jeton) {
   const { anValide } = await import('./_lmnp_dates.js');
   const an = anValide(texteAn) || new Date().getFullYear() - 1;
   const { fecAnnee, fecTrouve } = await import('./_compta.js');
-  const { FCI, CHELSY } = await import('./_config.js');
+  const { chiffresSociete, societeTenue } = await import('./_config.js'); // 07/12 (T13) : société et chiffres lus dans les réglages
+  const soc = societeTenue(op), cfgOp = /** @type {any} */ (chiffresSociete(op));
+  if (!soc || !cfgOp) return { erreur: `société inconnue : ${op}` };
   const at = await jeton();
   // 05/12 (audit 10, M2) : sans connexion OneDrive, le FEC n'est pas lu (≠ absent)
-  const entite = op === 'fci' ? 'FCI' : 'Chelsy';
-  const cfgSiren = /** @type {any} */ (op === 'fci' ? FCI : CHELSY).siren; // 06/12 (S3) : FEC au nom officiel SIRENFEC… trouvés aussi
+  const entite = soc.court;
+  const cfgSiren = cfgOp.siren; // 06/12 (S3) : FEC au nom officiel SIRENFEC… trouvés aussi
   // 06/12 (DC4) : FEC N-1 lu en même temps, pour comparer chaque poste à l'an dernier (en panne : balance N-1 de la configuration)
   const [fec, fecN1] = /** @type {any[]} */ (at ? await Promise.all([fecAnnee(at, an, { entite, siren: cfgSiren }), fecAnnee(at, an - 1, { entite, siren: cfgSiren }).catch((e) => ({ nonLu: true, erreur: e.message }))]) : [{ nonLu: true, erreur: 'pas de connexion OneDrive : Réglages > Reconnecter Outlook' }, null]);
   // 05/12 (A01, A03, A17) : année en cours : écritures de l'outil, depuis les relevés réels s'ils sont dans OneDrive
-  const cfgOp = /** @type {any} */ (op === 'fci' ? FCI : CHELSY);
   // 06/12 (S3) : FEC des années d'origine des déficits cherchés en même temps que les relevés (celui de l'année déjà lu n'est pas relu)
   const S = await import('./_societes_suivi.js');
   const [releves, fecPresents] = await Promise.all([
@@ -304,7 +305,7 @@ export async function declarationSociete(op, texteAn, jeton) {
     at ? S.fecDesDeficits(cfgOp, (a) => fecTrouve(at, a, { entite, siren: cfgSiren }), { [String(an)]: fec, [String(an - 1)]: fecN1 }) : {}
   ]);
   const tenue = await (await import('./_ecritures.js')).comptaTenue(op, an, { releves }); // null hors année en cours
-  const cfg = op === 'fci' ? FCI : CHELSY;
+  const cfg = cfgOp;
   const precedent = fecN1 && fecN1.comptes && !fecN1.rejete && !fecN1.nonLu ? liasseSociete(cfg, an - 1, fecN1, null, { sansN1: true }) : null;
   const raisonN1 = !fecN1 ? null : fecN1.nonLu ? fecN1.erreur || 'erreur inconnue' : fecN1.rejete ? `refusé : ${(fecN1.anomalies || []).map((x) => x.detail).join(' ; ')}` : null;
   const r = /** @type {any} */ (liasseSociete(cfg, an, fec, tenue, { entite, precedent, raisonN1 }));

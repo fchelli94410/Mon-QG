@@ -2,40 +2,11 @@
 // Étape 1 = bilan 2025 vérifié (Fideliance, 27/04/2026), étape 2 = estimation 2026, étape 3 = au fil de l'eau.
 // Chiffres lus dans les documents ; règles écrites ici ; les chiffres partagés viennent de la base commune (api/_commun.js).
 import { BASE as BASE_COMMUNE, valeur } from './_commun.js';
-import { CHELSY as CONFIG_CHELSY, FISCALITE } from './_config.js';
+import { CHELSY as CONFIG_CHELSY } from './_config.js';
 
-// Impôt sur les sociétés : 15 % jusqu'à 42 500 € de bénéfice (PME), 25 % au-delà
-export function impotSocietes(resultatFiscal) {
-  const t = FISCALITE.impotSocietes; // config/fiscalite.json
-  const r = Math.max(0, Math.round(resultatFiscal));
-  return Math.round(Math.min(r, t.plafondTauxReduit) * t.tauxReduit + Math.max(0, r - t.plafondTauxReduit) * t.tauxNormal);
-}
-
-// 04/12 (audit B1/B2) : report des pertes (déficits) d'impôt sur les sociétés, commun à FCI et Chelsy.
-// stock = pertes à reporter au début de l'année ; resultat = résultat fiscal de l'année.
-// Perte : elle s'ajoute au stock. Bénéfice : le stock l'efface jusqu'à 1 M€ + 50 % de la part au-delà (CGI art. 209),
-// jamais plus que le stock (le stock ne devient jamais négatif). Rend { imputes, imposable, fin }.
-export function reporterDeficits(stock, resultat) {
-  const s = Math.max(0, Math.round(stock || 0)), r = Math.round(resultat || 0);
-  if (r <= 0) return { imputes: 0, imposable: 0, fin: s - r };
-  const t = FISCALITE.reportDeficitsIS; // config/fiscalite.json
-  const plafond = t.franchise + t.tauxAuDela * Math.max(0, r - t.franchise);
-  const imputes = Math.round(Math.min(s, r, plafond));
-  return { imputes, imposable: r - imputes, fin: s - imputes };
-}
-
-// 04/12 (audit M10/B11) : années lues dans la configuration (clé « annee2025 » = année clôturée), jamais écrites en dur ;
-// mois de loyer connus (estimation.moisLoyerConnus) : la même valeur sert au calcul ET au libellé affiché.
-// (Garder le nombre de mois à côté du montant dans la base commune demanderait de migrer config/commun.json : pas fait.)
-export const anneeDe = (config) => Math.max(0, ...Object.keys(config).filter((k) => /^annee\d{4}$/.test(k)).map((k) => Number(k.slice(5)))); // 07/12 (T13) : la plus récente
-const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-export const moisConnus = (n) => (n >= 12 ? '12 mois' : n <= 1 ? MOIS[0] : `${MOIS[0]} à ${MOIS[n - 1]}`);
-export const moisRestants = (n) => (n >= 12 ? '' : n === 11 ? MOIS[11] : n === 10 ? `${MOIS[10]} et ${MOIS[11]}` : `${/^[aeiou]/.test(MOIS[n]) ? 'd’' : 'de '}${MOIS[n]} à ${MOIS[11]}`);
-
-// Exigence C3 : la part de Chelsy dans chaque SCI se calcule depuis les comptes de la SCI
-// (résultat de l'exercice × parts détenues / parts totales, arrondi à l'euro comme la 2072-AN2).
-export const quotePartSCI = (s) => Math.round(s.resultat * s.parts / s.totalParts);
-export const quotesPartsSCI = (sci) => Object.fromEntries(Object.entries(sci).map(([id, s]) => [id, quotePartSCI(s)]));
+// 07/12 (T13) : règles communes aux sociétés (impôt, report des pertes, années, mois, parts de SCI) dans api/_societe_commun.js
+import { impotSocietes, reporterDeficits, anneeDe, moisConnus, moisRestants, quotePartSCI, quotesPartsSCI } from './_societe_commun.js';
+export { impotSocietes, reporterDeficits, anneeDe, moisConnus, moisRestants, quotePartSCI, quotesPartsSCI };
 export const ANNEE_CLOSE = anneeDe(CONFIG_CHELSY), ANNEE_ESTIMEE = ANNEE_CLOSE + 1;
 const BRUT_CLOS = CONFIG_CHELSY[`annee${ANNEE_CLOSE}`]; // 07/12 (T13) : plus « annee2025 » écrit en dur
 export const DONNEES_CLOSE = { ...BRUT_CLOS, quotesPartsClos: quotesPartsSCI(BRUT_CLOS.sci || {}) }; // config/chelsy.json (bilan de l'année close lu dans les documents)

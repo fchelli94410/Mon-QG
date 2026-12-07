@@ -10,6 +10,7 @@
 // lireControles (qg_etat) et controlerAnciennes (relecture légère des pièces déjà lues, sans IA, op pieces-controle).
 import { createRequire } from 'node:module';
 import { lireEcheancier } from './_echeancier_texte.js'; // V5 fin : échéancier ou contrat lu (montant de chaque prélèvement)
+import { IDS_SOCIETES } from './_config.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */
 export const CONFIG = req('../config/factures.json');
@@ -343,7 +344,7 @@ export async function controlerAnciennes(fichiers, { depot, lire, budgetMs = 400
 
 /** Passage du robot (op pieces-controle) : un lot de relecture pour une société et une année (liste des fichiers en cache 30 min).
  * @param {any} at @param {{ domaine?: string, an?: any }} [o] */
-export async function passerControles(at, { domaine = 'fci', an } = {}) {
+export async function passerControles(at, { domaine = IDS_SOCIETES[0], an } = {}) {
   if (!CONFIG.societes[domaine]) throw new Error('société inconnue : ' + domaine);
   const P = await import('./_pieces.js');
   await (await import('./_porte.js')).porteEcriture();

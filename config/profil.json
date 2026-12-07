@@ -15,7 +15,28 @@
     "nom": "Fideliance",
     "motif": {
       "re": "crowe-fideliance\\.fr|fideliance"
-    }
+    },
+    "factures": [
+      {
+        "motif": {
+          "re": "pour\\s+FCI\\b"
+        },
+        "societe": "fci"
+      },
+      {
+        "motif": {
+          "re": "pour\\s+CHELSY|\\bCHELS\\b"
+        },
+        "societe": "chelsy"
+      },
+      {
+        "motif": {
+          "re": "pour\\s+CHELLI\\b"
+        },
+        "societe": "lmnp"
+      }
+    ],
+    "_factures": "Société nommée dans le sujet des factures du cabinet (« Facture n°… pour FCI ») : id d'une société de config/gestion.json, ou lmnp"
   },
   "gestionnaires": "Cabinet Poulet au Havre, 15 rue Raspail ; conciergeries ; Paris Attitude…",
   "domainesPerso": [

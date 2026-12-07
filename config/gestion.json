@@ -384,6 +384,9 @@
   },
   "fci": {
    "id": "fci",
+   "court": "FCI",
+    "payeAbonnements": true,
+    "remunereGerant": true,
    "nom": "FCI",
    "titre": "Gestion FCI",
    "couleur": "#1E3A8A",
@@ -851,6 +854,7 @@
   },
   "chelsy": {
    "id": "chelsy",
+   "court": "Chelsy",
    "nom": "Chelsy Invest",
    "titre": "Gestion Chelsy Invest",
    "couleur": "#7C2D12",

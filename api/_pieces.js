@@ -11,6 +11,7 @@
 import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
 import { cleRegistre } from './_conservation.js'; // 06/12 (CON1) : empreinte et date de chaque pièce
 import { controleDePiece, CLE_CONTROLE } from './_facture_controle.js'; // 06/12 (COL21) : client, devise, TVA autoliquidée
+import { IDS_SOCIETES } from './_config.js';
 
 export const TABLE = 'qg_pieces';
 export const COLONNES = ['id', 'nom', 'dossier', 'modifie', 'fournisseur', 'type_doc', 'periode', 'montant_centimes', 'bien', 'confiance', 'source', 'lu_le', 'erreur', 'date_piece'];
@@ -362,7 +363,7 @@ export async function fichiersGestion(at, societe, an) {
   }
   return out;
 }
-export const SOURCES = { lmnp: (at, an) => fichiersLMNP(at, an), fci: (at, an) => fichiersGestion(at, 'fci', an), chelsy: (at, an) => fichiersGestion(at, 'chelsy', an), perso: (at, an) => fichiersGestion(at, 'perso', an) };
+export const SOURCES = { lmnp: (at, an) => fichiersLMNP(at, an), ...Object.fromEntries(IDS_SOCIETES.map((id) => [id, (at, an) => fichiersGestion(at, id, an)])), perso: (at, an) => fichiersGestion(at, 'perso', an) }; // 07/12 (T13) : sociétés de config/gestion.json
 
 // Lecture d'un fichier OneDrive par son id : téléchargement puis texte du PDF / OCR (lireContenu, gratuit)
 export async function lireFichierParId(at, f) {

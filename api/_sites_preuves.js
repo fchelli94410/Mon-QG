@@ -2,7 +2,7 @@
 // masque des libellés de relevé, « Mail qui reçoit » prouvé par un mail reçu, cases sûres (vert) et compteur. Fonctions pures,
 // ré-exportées par api/_sites.js (tests/tableau-sites.test.js).
 import { createRequire } from 'node:module';
-import { LMNP, GESTION, PROFIL } from './_config.js';
+import { LMNP, GESTION, PROFIL, SOCIETES_TENUES, SOCIETE_ABONNEMENTS } from './_config.js';
 import { controlerEnregistrement } from './_verite.js';
 import { normaliser } from './_formats.js';
 
@@ -45,7 +45,8 @@ export const EXCLUS_RELEVE = Object.freeze([
 /** Premier mot du marchand d'une ligne de la table (clé du catalogue d'abord). @param {any} r */
 function premierMotMarchand(r) {
   const cle = String(r.cle || '');
-  if (/^fci-/.test(cle)) { const id = cle.slice(4); return { mot: ALIAS_CATALOGUE[id] || id, catalogue: true }; }
+  const pre = SOCIETE_ABONNEMENTS ? `${norm(SOCIETE_ABONNEMENTS.id)}-` : null; // clé du catalogue des abonnements (api/_moyen_paiement.js)
+  if (pre && cle.startsWith(pre)) { const id = cle.slice(pre.length); return { mot: ALIAS_CATALOGUE[id] || id, catalogue: true }; }
   return { mot: norm(cle || r.marchand).split(/[^a-z0-9+]+/).filter(Boolean)[0] || '', catalogue: false };
 }
 // IBAN (règle générale, 3e et 4e relectures du 07/12) : 2 lettres, 2 chiffres, puis des blocs de 4 caractères (lettres et
@@ -80,7 +81,7 @@ export function masquerLibelle(t) {
     .replace(/[\d*](?:[\s.\-]*[\d*]){10,}[\s.\-]*\d/g, (m) => `•••• ${m.replace(/\D/g, '').slice(-4)}`);
 }
 // Qui doit payer d'après le module du site (même vocabulaire que doit_payer de api/_moyen_paiement.js)
-const payeurDuModule = (m) => { const x = norm(m); return x === 'fci' ? 'FCI' : x === 'chelsy' ? 'Chelsy' : x === 'perso' ? 'perso' : /^lmnp/.test(x) ? 'LMNP' : null; };
+const payeurDuModule = (m) => { const x = norm(m), s = SOCIETES_TENUES.find((y) => norm(y.id) === x); return s ? s.court : x === 'perso' ? 'perso' : /^lmnp/.test(x) ? 'LMNP' : null; }; // 07/12 (T13)
 /**
  * Moyen de paiement lu dans les relevés pour un site, ou null (aucun marchand reconnu).
  * @param {any} s site @param {any[]} table lignes de moyensDePaiement (cle, marchand, moyen, dernier { date, montant, libelle }, frequence)

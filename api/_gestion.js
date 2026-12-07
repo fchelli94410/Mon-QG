@@ -12,7 +12,7 @@ import { refuserHorsFormat, montantEnNombre } from './_formats.js'; // V8
 import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
-import { GESTION as CONFIG_GESTION, PERSO } from './_config.js';
+import { GESTION as CONFIG_GESTION, PERSO, IDS_SOCIETES } from './_config.js';
 import { appliquerFiches, fichesPour, messageFiches } from './_pieces.js'; // 05/12 (COL2) : papiers des sociétés et du perso lus par leur contenu
 import { classerParRegle, regleDepuisDecision } from './_boite_arrivee.js'; import { retirerDoublons } from './_doublons.js'; // 06/12 (COL19) // 05/12 (COL4) : réponse retenue par fournisseur
 import { cases, docDeLAnnee, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs, periodeDuDocument, anneesDemandees } from './_lmnp.js';
@@ -82,9 +82,9 @@ export function decisionGestionValide(cle, decision, soc = null) {
   if (m) return /^(sansobjet|introuvable|depose)$/.test(decision) && existe(m[1], m[2]);
   // 05/12 (COL5) : un débit de la banque tranché (raison écrite : « sans facture : … », « perso », « papier : … »)
   // 06/12 (COL12) : + une entrée d'argent tranchée, clé terminée par « |c » (2e, 3e entrée identique du jour : « |c2 », « |c3 »)
-  if (/^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d(\|c([2-9]|[1-9]\d)?)?$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || ['fci', 'chelsy'].includes(/** @type {any} */ (soc).id));
+  if (/^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d(\|c([2-9]|[1-9]\d)?)?$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || IDS_SOCIETES.includes(/** @type {any} */ (soc).id));
   // 07/12 (COL21) : facture en devise sans débit libre (déjà couvert ailleurs) fermée par Franck, raison écrite
-  if (/^devise\|[\w!.-]{4,200}$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || ['fci', 'chelsy'].includes(/** @type {any} */ (soc).id));
+  if (/^devise\|[\w!.-]{4,200}$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || IDS_SOCIETES.includes(/** @type {any} */ (soc).id));
   if (/^fic\|[\w!.-]{4,200}$/.test(cle)) {
     if (decision === 'ignore' || decision === 'doublon' || decision === 'suivre') return true; // 05/12 (COL4) : doublon = ce fichier seul, rien appris
     const v = /^([a-z0-9]+)\|([a-z0-9]+)$/i.exec(decision);

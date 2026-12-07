@@ -20,7 +20,7 @@ import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites, fondsTravauxEnCharge } from './_controles.js'; import { seuilsLMNP } from './_controles_compta.js'; // 06/12 (L13)
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC, reglesFEC } from './_fec.js';
-import { LMNP as CONFIG_LMNP, FISCALITE, PERSO, EFI, POINTAGE, CABINET } from './_config.js';
+import { LMNP as CONFIG_LMNP, FISCALITE, PERSO, EFI, POINTAGE, CABINET, SOCIETE_GERANT, chiffresSociete } from './_config.js';
 import { construireFeuille } from './_feuille.js'; // 05/12 (FC1, FC2) : feuille de contrôle
 import { dateDuNom, dateModif, nfc, anneeDuNom, anneesDuNom, periodeDuDocument, moisCouvert, exerciceDe, anValide } from './_lmnp_dates.js';
 import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, horsTotaux, dateVide, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
@@ -603,17 +603,18 @@ const A_VERIFIER = /à vérifier|à confirmer|non comptée|pr[ée]vision|estimat
  *  @param {any} at @param {number} an @param {string[]} sourcesNonLues */
 async function fecFCIDe(at, an, sourcesNonLues) {
   try {
-    const { fecAnnee } = await import('./_compta.js'); const { FCI } = await import('./_config.js');
-    const f = /** @type {any} */ (await fecAnnee(at, an, { entite: 'FCI', siren: /** @type {any} */ (FCI).siren }));
-    if (f && f.nonLu) sourcesNonLues.push(`FEC ${an} FCI non lu (${f.erreur || 'erreur'}) : revenus de gérant (644, 646) non recalculés`);
+    const { fecAnnee } = await import('./_compta.js');
+    const G = SOCIETE_GERANT; if (!G) return null; // 07/12 (T13) : société qui verse la rémunération du gérant (config/gestion.json)
+    const f = /** @type {any} */ (await fecAnnee(at, an, { entite: G.court, siren: /** @type {any} */ (chiffresSociete(G.id) || {}).siren }));
+    if (f && f.nonLu) sourcesNonLues.push(`FEC ${an} ${G.court} non lu (${f.erreur || 'erreur'}) : revenus de gérant (644, 646) non recalculés`);
     if (!(f && f.comptes && !f.rejete && !f.nonLu)) return null;
     // 07/12 (M8 ; 2e relecture F4) : clos seulement si l'outil a enregistré la clôture (qg_etat cloture:fci:<an>)
     let clos = false;
-    try { const { etatLire } = await import('./_souvenirs.js'); const { valeurEtat } = await import('./_etat.js'); clos = !!valeurEtat(await etatLire(`cloture:fci:${an}`)); } catch (e) { if (e && /** @type {any} */ (e).reconnect) throw e; }
+    try { const { etatLire } = await import('./_souvenirs.js'); const { valeurEtat } = await import('./_etat.js'); clos = !!valeurEtat(await etatLire(`cloture:${G.id}:${an}`)); } catch (e) { if (e && /** @type {any} */ (e).reconnect) throw e; }
     return { comptes: f.comptes, nom: f.nom, clos };
   } catch (e) {
     if (e && /** @type {any} */ (e).reconnect) throw e;
-    sourcesNonLues.push(`FEC ${an} FCI non lu (${(e && /** @type {any} */ (e).message) || e}) : revenus de gérant (644, 646) non recalculés`); return null;
+    sourcesNonLues.push(`FEC ${an} ${SOCIETE_GERANT ? SOCIETE_GERANT.court : ''} non lu (${(e && /** @type {any} */ (e).message) || e}) : revenus de gérant (644, 646) non recalculés`); return null;
   }
 }
 

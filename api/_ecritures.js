@@ -3,7 +3,8 @@
 // → FEC conforme (genererFEC) → relu par parseFEC → liasse (liasseIS). Tout en centimes entiers.
 // Jamais de valeur inventée : un compte illisible, un montant illisible ou une écriture déséquilibrée = erreur signalée.
 import { genererFEC, parseFEC } from './_fec.js';
-import { FISCALITE } from './_config.js';
+import { FISCALITE, chiffresSociete } from './_config.js';
+import { moduleSociete } from './_societes_modules.js';
 
 const cts = (/** @type {any} */ v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) : null);
 const eur = (/** @type {number} */ c) => c / 100;
@@ -178,13 +179,14 @@ const derniere0 = (c) => c.map((x) => x.jusquau).sort().slice(-1)[0];
  * Comptabilité de l'année en cours (année estimée) tenue par l'outil pour FCI ou Chelsy : balance de clôture de l'an
  * dernier (config liasse) + opérations de l'estimation. Provisoire tant que les opérations réelles ne sont pas saisies.
  * null si l'année n'est pas l'année estimée ou si la clôture de l'an dernier manque.
- * @param {'fci'|'chelsy'} op
+ * @param {string} op identifiant d'une société de config/gestion.json
  * @param {number} an
  */
 export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) } = {}) {
-  const { FCI, CHELSY } = await import('./_config.js');
-  const cfg = op === 'fci' ? FCI : CHELSY;
-  const mod = op === 'fci' ? await import('./_fci.js') : await import('./_chelsy.js');
+  const cfg = /** @type {any} */ (chiffresSociete(op)); // 07/12 (T13) : chiffres et module de la société lus par son identifiant
+  if (!cfg) return null;
+  const mod = await moduleSociete(op);
+  if (!mod) return null;
   const prec = cfg.liasse && cfg.liasse.annees && cfg.liasse.annees[String(an - 1)];
   if (!prec || !prec.balance || mod.ANNEE_ESTIMEE !== an || !cfg.estimation.ecritures) return null;
   const est = mod.estimerAnnee();

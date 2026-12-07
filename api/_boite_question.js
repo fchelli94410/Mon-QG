@@ -17,8 +17,9 @@
 
 import { normFournisseur } from './_boite_arrivee.js';
 import { relancerTemps } from './_papiers_demandes.js'; // 07/12 (4e relecture) : « temps dépassé » jamais avalé
+import { IDS_SOCIETES } from './_config.js';
 
-export const SOCIETES_BOITE = ['fci', 'chelsy', 'perso'];
+export const SOCIETES_BOITE = [...IDS_SOCIETES, 'perso']; // 07/12 (T13) : config/gestion.json
 export const AGE_MIN_JOURS = 7;
 export const MAX_PAR_SOCIETE = 5; // questions au plus par société et par nuit (la file en montre une à la fois)
 export const CONFIANCE_PAQUET = 0.7; // fiche assez sûre pour regrouper des fichiers dans une même question

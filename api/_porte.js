@@ -4,6 +4,7 @@
 // restauration vérifiée (api/_garde.js sauvegardeFaite). Sans base branchée (tests, machine de travail), rien à sauvegarder :
 // la porte laisse passer. Base illisible = refus (on ne sait pas). tests/porte-ecriture.test.js.
 
+import { IDS_SOCIETES } from './_config.js';
 export const SAUVEGARDE_MAX_H = 26;
 
 /** @param {string|null|undefined} derniere @param {number} [maintenant] */
@@ -329,7 +330,7 @@ function lecteurNuit(at) {
 export async function reconcilierNuit(at, an = new Date().getFullYear()) {
   const valeurDe = lecteurNuit(at);
   const out = {};
-  for (const decl of ['lmnp', 'fci', 'chelsy', 'perso']) {
+  for (const decl of ['lmnp', ...IDS_SOCIETES, 'perso']) {
     for (const y of [an - 3, an - 2, an - 1, an]) {
       const r = /** @type {any} */ (await reconcilierVersions({ decl, an: y, valeur: valeurDe(decl, y) }).catch((e) => ({ erreur: e.message })));
       if (r.erreur || r.confirmees || r.retirees || r.divergentes || r.taches) out[`${decl}:${y}`] = r;

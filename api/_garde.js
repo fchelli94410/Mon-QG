@@ -5,7 +5,7 @@
 //  - quoi=compte : total recompté ; quoi=signaler : tâche unique mise à jour (secret trouvé, longues chaînes à vérifier).
 //  - quoi=alerte : un robot a échoué (ou l'appli ne répond plus après une mise en ligne) → une tâche du jour pour
 //    Franck, une seule par robot et par jour, avec le lien du passage raté, + une ligne de journal.
-import { DEMANDES } from './_config.js';
+import { DEMANDES, SOCIETES_TENUES } from './_config.js';
 import { dernierRecoursDe } from './_papiers_demandes.js'; // 07/12 (2e relecture F-e)
 export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat', 'qg_pieces']; // 05/12 : + fiches des pièces (choix de Franck dedans)
 export const PAGE = 1000;
@@ -465,8 +465,7 @@ export async function controle({ partie = 0, finA = Date.now() + (partie ? LIMIT
     let base = BASE;
     if (at) await essai('base commune', async () => { const r = await lireCommun(at); base = r.base; return r.incomplet ? { erreur: 'corrections non lues' } : r; });
     await essai('calculs perso', async () => (await import('./_perso.js')).etatPerso(base));
-    await essai('calculs FCI', async () => (await import('./_fci.js')).etatFci(base));
-    await essai('calculs Chelsy', async () => (await import('./_chelsy.js')).etatChelsy(base));
+    for (const s of SOCIETES_TENUES) await essai(`calculs ${s.court}`, async () => (await import('./_societes_modules.js')).etatSociete(s.id, base)); // 07/12 (T13) : sociétés de config/gestion.json
   }
   if (at) {
     const { etatLMNP, resumeEtatLMNP, registreLMNP } = await import('./_lmnp.js');

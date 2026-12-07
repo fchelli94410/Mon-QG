@@ -4,7 +4,7 @@
 // Les modules qui touchent au réseau sont chargés à l'appel : la logique pure se teste sans eux.
 import { lireZip } from './_zip.js';
 import { fetchEssais } from './_jsonsur.js';
-import { LMNP } from './_config.js';
+import { LMNP, IDS_SOCIETES } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 export const MAX_LIGNES = 150;
@@ -107,7 +107,7 @@ export function texteXlsx(buf, { colonnes = false } = {}) {
 
 // 04/12 (audit) : « immobili » ramassait aussi « 01 - Immobilier/13.SCI & SAS » (compta d'une SCI prise pour celle du LMNP)
 const ENTITES = { lmnp: LMNP.motsCompta || /lmnp|meubl/, // 07/12 (T13) : config/lmnp.json
-   fci: /\bfci\b/, chelsy: /chelsy/, perso: /perso/, sci: /\bsci\b/ };
+   ...Object.fromEntries(IDS_SOCIETES.map((id) => [id, new RegExp(`\\b${id}\\b`)])), perso: /perso/, sci: /\bsci\b/ }; // 07/12 (T13) : sociétés de config/gestion.json
 const EXCLURE = { lmnp: /\bsci\b|\bsas\b/ };
 // 04/12 (audit) : nom officiel du FEC « SIRENFECAAAAMMJJ » (812345678FEC20251231.txt) reconnu
 export const FEC_NOM = /\bfec\b|\d{9}fec\d{8}/;

@@ -7,17 +7,19 @@
 /** @typedef {{ nom: string, ok: boolean }} Controle */
 /** @typedef {{ titre: string, detail: string }} Point */
 import { disparus3916 } from './_controles_compta.js'; // 05/12 (P5, CP29) : compte de l'an passé disparu = bloquant
+import { SOCIETE_GERANT, nomsSocietes } from './_config.js';
 /** @param {any} d @param {{ nom: string, ok: boolean }[]} ds */
 const avecDisparus = (d, ds) => ({ ...d, controles: [...d.controles, ...ds.map((c) => ({ nom: c.nom, ok: c.ok }))] });
 // 07/12 (P4) : d'où viennent DSEC et DSAA. FCI : SARL à gérant majoritaire, affilié aux indépendants, sans fiche de paie
 // (docs/CONFIGURATION.md) ; plus de comptable dès 2026 (décision D01) : rien n'est demandé à Fideliance.
+const G = SOCIETE_GERANT ? SOCIETE_GERANT.court : 'la société', GID = SOCIETE_GERANT ? SOCIETE_GERANT.id : 'societe'; // 07/12 (T13) : config/gestion.json
 export const SOURCES_DRI = {
   DSEC: [
-    { case: 'perso|justificatifs|gerant', quoi: 'rémunération de gérant et cotisations payées par FCI', ou: 'comptes FCI de l’année tenus par Mon QG (salaire et cotisations payés par FCI)' },
-    { case: 'fci|social|attestation', quoi: 'cotisations du gérant versées dans l’année', ou: 'attestation annuelle des cotisations (urssaf.fr, compte indépendant)' }
+    { case: 'perso|justificatifs|gerant', quoi: `rémunération de gérant et cotisations payées par ${G}`, ou: `comptes ${G} de l’année tenus par Mon QG (salaire et cotisations payés par ${G})` },
+    { case: `${GID}|social|attestation`, quoi: 'cotisations du gérant versées dans l’année', ou: 'attestation annuelle des cotisations (urssaf.fr, compte indépendant)' }
   ],
   DSAA: [
-    { case: null, quoi: 'dividendes versés par FCI et Chelsy dans l’année', ou: 'décisions d’affectation du résultat de FCI et de Chelsy Invest (écran Déclaration des sociétés, S5) et relevés bancaires' }
+    { case: null, quoi: `dividendes versés par ${nomsSocietes('court')} dans l’année`, ou: `décisions d’affectation du résultat de ${nomsSocietes('nom', 'et de')} (écran Déclaration des sociétés, S5) et relevés bancaires` }
   ]
 };
 const premierMot = (s) => String(s || '').trim().split(/[\s(]/)[0].toLowerCase();
@@ -55,8 +57,8 @@ export function caseDRI(dri, { revenuGerant1GB, distributions } = {}) {
   if (!dri) { res.points.push({ titre: 'DRI', detail: `Pas encore remplie : DSEC = rémunération de gérant brute de cotisations (${SOURCES_DRI.DSEC.map((x) => x.ou).join(' ; ')}), DSAA = dividendes au-delà de 10 % du capital (${SOURCES_DRI.DSAA.map((x) => x.ou).join(' ; ')}).` }); return res; }
   if (res.cases.DSEC == null) res.points.push({ titre: 'DRI : case DSEC', detail: 'Rémunération brute de cotisations à remplir (jamais 0 sans le dire).' });
   if (res.cases.DSEC != null && revenuGerant1GB != null) res.controles.push({ nom: 'DSEC (brut de cotisations) ≥ revenu de gérant 1GB', ok: res.cases.DSEC >= revenuGerant1GB });
-  if (distributions === 0 && res.cases.DSAA != null) res.controles.push({ nom: 'DSAA = 0 : aucun dividende versé par FCI ni Chelsy', ok: res.cases.DSAA === 0 });
-  if (distributions == null) res.points.push({ titre: 'DRI : dividendes', detail: `Dividendes versés par FCI et Chelsy inconnus : la case DSAA ne peut pas être contrôlée (${SOURCES_DRI.DSAA[0].ou}).` });
+  if (distributions === 0 && res.cases.DSAA != null) res.controles.push({ nom: `DSAA = 0 : aucun dividende versé par ${nomsSocietes('court', 'ni')}`, ok: res.cases.DSAA === 0 });
+  if (distributions == null) res.points.push({ titre: 'DRI : dividendes', detail: `Dividendes versés par ${nomsSocietes('court')} inconnus : la case DSAA ne peut pas être contrôlée (${SOURCES_DRI.DSAA[0].ou}).` });
   if (!res.cases.DSAE) res.controles.push({ nom: 'DSAE cochée (gérant majoritaire affilié aux indépendants)', ok: false });
   return res;
 }

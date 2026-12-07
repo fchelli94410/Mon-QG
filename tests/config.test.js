@@ -55,6 +55,7 @@ function instantane() {
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) margeVoulue(d);
   for (const b of out.BIENS) for (const d of b.docs || []) { margeVoulue(d); if (d.limiteAnSuivant) { delete d.limiteAnSuivant; d.limite = 12; } }
   for (const g of (out.SOCIETES.participations || {}).groupes || []) for (const d of g.docs || []) delete d.memeQue; // 06/12 : memeQue côté contrôle, testé dans tests/papiers-demandes.test.js
+  for (const so of Object.values(out.SOCIETES)) { delete so.court; delete so.payeAbonnements; delete so.remunereGerant; } // 07/12 (T13) : champs des sociétés dans les réglages, testés dans tests/valeurs-en-dur.test.js
   delete out.bareme.source;
   delete out.bareme.verifieLe; delete out.bareme.annees; delete out.bareme.controle; // 05/12 (faille A10 ; controle = source relue)
   return out;

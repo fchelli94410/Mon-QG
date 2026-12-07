@@ -2,7 +2,7 @@
 // Étape 1 = bilan 2025 vérifié (Fideliance, 27/04/2026), étape 2 = estimation 2026.
 // Chiffres lus dans le bilan ; les chiffres partagés (loyer du bureau, salaire et cotisations du gérant, PER) viennent de la base commune.
 import { BASE as BASE_COMMUNE, valeur } from './_commun.js';
-import { impotSocietes, reporterDeficits, anneeDe, moisConnus } from './_chelsy.js';
+import { impotSocietes, reporterDeficits, anneeDe, moisConnus } from './_societe_commun.js';
 import { FCI as CONFIG_FCI } from './_config.js';
 
 

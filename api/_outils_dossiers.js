@@ -5,6 +5,7 @@ import {
   relanceCreee, relanceModifiee, tacheModifiee, reglerParClaude, dayParis, allItems, norm, referencesDe, ajouterReferences, trouverDossier,
   MAIL_PARAM, avecMail, findProject, clip
 } from './_outils_aides.js';
+import { SOCIETES_TENUES } from './_config.js';
 import { avecSecretsMasques } from './_secret.js'; // V3 : mot de passe, code ou n° de carte masqué dans une note (titre de fiche refusé)
 
 export const OUTILS = [
@@ -23,7 +24,7 @@ export const OUTILS = [
     inputSchema: { type: 'object', required: ['mots'], properties: {
       mots: { type: 'string', description: 'Mots qui doivent tous être sur la ligne (ex. « nom du bien booking », « électricité »).' },
       annee: { type: 'integer', description: "Exercice comptable (par défaut : l'année dernière)." },
-      entite: { type: 'string', enum: ['LMNP', 'FCI', 'Chelsy', 'Perso'], description: 'Entité dont on lit la compta.' }
+      entite: { type: 'string', enum: ['LMNP', ...SOCIETES_TENUES.map((x) => x.court), 'Perso'], description: 'Entité dont on lit la compta.' }
     } },
     annotations: { readOnlyHint: true },
     async run(a) { return verifierCompta(a); }

@@ -11,6 +11,7 @@
 import { exportComplet, fusionRegistres, PREFIXE } from './_conservation.js';
 import { exportPDF, verifierPDF } from './_export_pdf.js';
 import { valeurEtat } from './_etat.js';
+import { SOCIETES_TENUES } from './_config.js';
 
 export const DOSSIER = 'Exports Mon QG';
 const moisParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(d).slice(0, 7);
@@ -46,7 +47,7 @@ export async function donneesReelles(at, an, { fin = Infinity, horloge = Date.no
     const r = await G.lireDecisions(at, c.chemin).catch((e) => ({ decisions: {}, erreur: message(e) }));
     if (r.erreur) pannes.push(`décisions ${c.source} non lues (${r.erreur})`); else if (Object.keys(r.decisions).length) decisions.push({ source: c.source, decisions: r.decisions });
   }
-  for (const [societe, entite] of [['lmnp', 'LMNP'], ['fci', 'FCI'], ['chelsy', 'Chelsy']]) {
+  for (const [societe, entite] of [['lmnp', 'LMNP'], ...SOCIETES_TENUES.map((x) => [x.id, x.court])]) { // 07/12 (T13) : config/gestion.json
     if (horloge() > fin) { pannes.push('arrêté à 40 s pendant la lecture des FEC : à reprendre'); break; }
     const f = /** @type {any} */ (await C.fecAnnee(at, an - 1, { entite, garderTexte: true }).catch((e) => ({ nonLu: true, erreur: message(e) })));
     if (f && f.texte) fec.push({ societe, an: an - 1, texte: f.texte });

@@ -1,10 +1,6 @@
 {
  "note": "Fuites connues (07/12/2026, exigence T13) : valeurs de Franck encore fournies par le code quand les réglages sont ceux d'une autre personne. À corriger par les points 2 à 5 ; la liste ne fait que baisser.",
  "fuites": {
-  "_dri3916.js|SOURCES_DRI": [
-   "chelsy",
-   "fci"
-  ],
   "_echanges.js|CONSIGNE_ECHANGES": [
    "franck"
   ],
@@ -35,17 +31,6 @@
   "_lmnp_entrees.js|CONSIGNE_HISTORIQUES_LMNP": [
    "franck"
   ],
-  "_lmnp_mails.js|FACTURES": [
-   "chelli",
-   "chelsy",
-   "fci"
-  ],
-  "_lmnp_mails.js|FRAIS": [
-   "fci"
-  ],
-  "_moyen_paiement.js|CATALOGUE": [
-   "fci"
-  ],
   "_outils_aides.js|MOI_MAIL": [
    "altedis"
   ],
@@ -56,8 +41,6 @@
    "franck"
   ],
   "_outils_dossiers.js|OUTILS": [
-   "chelsy",
-   "fci",
    "franck"
   ],
   "_outils_journee.js|OUTILS": [
@@ -65,13 +48,8 @@
    "frederic"
   ],
   "_outils_notes.js|OUTILS": [
-   "chelsy",
-   "fci",
    "franck",
    "sylvain"
-  ],
-  "_perso.js|DONNEES_ESTIMEE": [
-   "fci"
   ],
   "_reglees.js|REGLES_INITIALES": [
    "franck"

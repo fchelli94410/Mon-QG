@@ -3,11 +3,12 @@
 // 2 à 5) sans bloquer ; tout NOUVEAU cas fait échouer ce test, avec le fichier et la ligne.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { releve, comptes, lireConnus, ecarts, total, motsDesReglages, MOTS_FIXES } from './_valeurs_en_dur.mjs';
 
 // Nombre de cas de la liste le 07/12/2026 (1 074 au point 1 ; années corrigées au point 2 ; arborescence OneDrive ajoutée
 // au relevé au point 3). La liste ne peut que baisser : la remonter demande de changer ce nombre ici, et la relecture le refuse.
-const PLAFOND = 704;
+const PLAFOND = 508;
 
 const liste = releve();
 const actuel = comptes(liste);
@@ -57,4 +58,16 @@ test('T13 : les mots cherchés viennent des réglages (une autre personne aura l
   const r = motsDesReglages();
   assert.ok(r.lieu.size >= 1 && r.societe.size >= 1, 'biens et sociétés lus dans config/');
   assert.ok(MOTS_FIXES.personne.length && MOTS_FIXES.cabinet.length);
+});
+
+test('T13 : sociétés tenues, société des abonnements et du gérant lues dans config/gestion.json (court, payeAbonnements, remunereGerant)', async () => {
+  const C = await import('../api/_config.js');
+  const g = JSON.parse(fs.readFileSync(new URL('../config/gestion.json', import.meta.url), 'utf8'));
+  const tenues = Object.values(g.societes).filter((s) => s && s.comptable);
+  assert.deepEqual(C.IDS_SOCIETES, tenues.map((s) => s.id));
+  assert.deepEqual(C.SOCIETES_TENUES.map((s) => s.court), tenues.map((s) => s.court || s.nom));
+  assert.equal(C.SOCIETE_ABONNEMENTS && C.SOCIETE_ABONNEMENTS.id, (tenues.find((s) => s.payeAbonnements) || {}).id);
+  assert.equal(C.SOCIETE_GERANT && C.SOCIETE_GERANT.id, (tenues.find((s) => s.remunereGerant) || {}).id);
+  for (const s of tenues) { assert.ok(C.RE_DEBUT_SOCIETE.test(`${s.court || s.nom} compte`)); assert.equal(C.societeTenue(s.id).id, s.id); }
+  assert.equal(C.societeDuCompte('Compte inconnu'), null);
 });
