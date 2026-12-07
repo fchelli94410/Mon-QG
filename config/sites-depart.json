@@ -1,5 +1,5 @@
 {
- "_note": "Liste de départ des sites (tableau de Franck v7 du 06/12/2026, sans aucun mot de passe). Chargée une seule fois, tant que la liste de l'outil est vide ; ensuite seule l'outil fait foi. EDF (n°4) et Matera (n°14) retirés le 06/12 ; Bolt (48-49) et Uber (50-51) regroupés.",
+ "_note": "Liste de départ des sites (tableau de Franck v7 du 06/12/2026, sans aucun mot de passe). Chargée une seule fois, tant que la liste de l'outil est vide ; ensuite seule l'outil fait foi. EDF (n°4) et Matera (n°14) retirés le 06/12 ; Bolt (48-49) et Uber (50-51) regroupés. 07/12 : 14 adresses de connexion vides remplies d'après les pages officielles (champ « sources.connexion » : valeur, source = lecture de site datée, date, méthode, règle V1), Bolt laissé vide avec sa raison (« sources.connexion_vide »).",
  "sites": [
   {
    "n": 1,
@@ -149,25 +149,49 @@
    "n": 16,
    "fiche": {
     "site": "Crédit Agricole Perso",
-    "connexion": "",
+    "connexion": "https://espace-client.credit-agricole.fr/ca-paris/particulier",
     "identifiant": "44552960001",
     "mode": "Validation tel",
     "module": "perso",
     "paiement": ""
    },
-   "description": "Compte perso"
+   "description": "Compte perso",
+   "sources": {
+    "connexion": {
+     "valeur": "https://espace-client.credit-agricole.fr/ca-paris/particulier",
+     "source": {
+      "type": "site",
+      "site": "https://www.credit-agricole.fr/ca-paris/particulier.html",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "bouton « Me connecter » de la page Particulier du Crédit Agricole d’Ile-de-France (ca-paris, caisse du relevé FCI), lu le 07/12/2026"
+    }
+   }
   },
   {
    "n": 17,
    "fiche": {
     "site": "Crédit Agricole Chelsy Invest",
-    "connexion": "",
+    "connexion": "https://espace-client.credit-agricole.fr/ca-paris/professionnel",
     "identifiant": "60305135245",
     "mode": "Validation tel",
     "module": "chelsy",
     "paiement": ""
    },
-   "description": "Compte Chelsy Invest"
+   "description": "Compte Chelsy Invest",
+   "sources": {
+    "connexion": {
+     "valeur": "https://espace-client.credit-agricole.fr/ca-paris/professionnel",
+     "source": {
+      "type": "site",
+      "site": "https://www.credit-agricole.fr/ca-paris/professionnel.html",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "bouton « Me connecter » de la page Professionnel du Crédit Agricole d’Ile-de-France, lu le 07/12/2026 ; espace professionnel supposé pour une société : à vérifier au passage"
+    }
+   }
   },
   {
    "n": 18,
@@ -281,25 +305,49 @@
    "n": 27,
    "fiche": {
     "site": "Impôts pro",
-    "connexion": "",
+    "connexion": "https://cfspro.impots.gouv.fr/mire/accueil.do",
     "identifiant": "fchelli@altedis.com",
     "mode": "Jamais par le robot (SEC3)",
     "module": "fci",
     "paiement": ""
    },
-   "description": "Impôts FCI / Chelsy"
+   "description": "Impôts FCI / Chelsy",
+   "sources": {
+    "connexion": {
+     "valeur": "https://cfspro.impots.gouv.fr/mire/accueil.do",
+     "source": {
+      "type": "site",
+      "site": "https://www.impots.gouv.fr/accueil",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "lien « Votre espace professionnel » de l’accueil impots.gouv.fr, lu le 07/12/2026 ; affichée seulement, le robot ne s’y connecte jamais (SEC3)"
+    }
+   }
   },
   {
    "n": 28,
    "fiche": {
     "site": "Impôts particulier",
-    "connexion": "",
+    "connexion": "https://cfspart.impots.gouv.fr/",
     "identifiant": "0866665206008",
     "mode": "Jamais par le robot (SEC3)",
     "module": "perso",
     "paiement": ""
    },
-   "description": "Impôts perso"
+   "description": "Impôts perso",
+   "sources": {
+    "connexion": {
+     "valeur": "https://cfspart.impots.gouv.fr/",
+     "source": {
+      "type": "site",
+      "site": "https://www.impots.gouv.fr/accueil",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "lien « Votre espace particulier » de l’accueil impots.gouv.fr, lu le 07/12/2026 ; affichée seulement, le robot ne s’y connecte jamais (SEC3)"
+    }
+   }
   },
   {
    "n": 29,
@@ -329,13 +377,25 @@
    "n": 31,
    "fiche": {
     "site": "Fideliance",
-    "connexion": "",
+    "connexion": "https://customer.mycompanyfiles.fr/Auth/Login",
     "identifiant": "",
     "mode": "Reçu par mail",
     "module": "fci",
     "paiement": ""
    },
-   "description": "Cabinet comptable"
+   "description": "Cabinet comptable",
+   "sources": {
+    "connexion": {
+     "valeur": "https://customer.mycompanyfiles.fr/Auth/Login",
+     "source": {
+      "type": "site",
+      "site": "https://www.fideliance.fr/portail-de-connexion-mycompanyfiles/",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "lien « client » du portail MyFideliance de fideliance.fr (l’espace client est hébergé par MyCompanyFiles), lu le 07/12/2026"
+    }
+   }
   },
   {
    "n": 32,
@@ -377,37 +437,73 @@
    "n": 35,
    "fiche": {
     "site": "Anthropic",
-    "connexion": "",
+    "connexion": "https://claude.ai/login",
     "identifiant": "chellifranck@gmail.com",
     "mode": "Reçu par mail",
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": "Abonnement Claude"
+   "description": "Abonnement Claude",
+   "sources": {
+    "connexion": {
+     "valeur": "https://claude.ai/login",
+     "source": {
+      "type": "site",
+      "site": "https://support.claude.com/en/articles/8325618-paid-plan-billing-faqs",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "aide officielle Claude : factures de l’abonnement dans claude.ai › Réglages › Facturation ; page de connexion claude.ai/login, lu le 07/12/2026"
+    }
+   }
   },
   {
    "n": 36,
    "fiche": {
     "site": "Vercel",
-    "connexion": "",
+    "connexion": "https://vercel.com/login",
     "identifiant": "chellifranck@gmail.com",
     "mode": "Mot de passe (code sur mail)",
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": "Hébergement Mon QG"
+   "description": "Hébergement Mon QG",
+   "sources": {
+    "connexion": {
+     "valeur": "https://vercel.com/login",
+     "source": {
+      "type": "site",
+      "site": "https://vercel.com/docs/pricing/understanding-my-invoice",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "page « Log in to Vercel » et aide officielle des factures Vercel, lues le 07/12/2026"
+    }
+   }
   },
   {
    "n": 37,
    "fiche": {
     "site": "GitHub",
-    "connexion": "",
+    "connexion": "https://github.com/login",
     "identifiant": "fchelli@altedis.com",
     "mode": "Mot de passe",
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": "Code Mon QG"
+   "description": "Code Mon QG",
+   "sources": {
+    "connexion": {
+     "valeur": "https://github.com/login",
+     "source": {
+      "type": "site",
+      "site": "https://docs.github.com/billing/managing-your-github-billing-settings/adding-or-editing-a-payment-method",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "page « Sign in to GitHub » et aide officielle (Payment history, reçus), lues le 07/12/2026"
+    }
+   }
   },
   {
    "n": 38,
@@ -449,37 +545,73 @@
    "n": 41,
    "fiche": {
     "site": "Supabase",
-    "connexion": "",
+    "connexion": "https://supabase.com/dashboard/sign-in",
     "identifiant": "github",
     "mode": "Via GitHub",
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": ""
+   "description": "",
+   "sources": {
+    "connexion": {
+     "valeur": "https://supabase.com/dashboard/sign-in",
+     "source": {
+      "type": "site",
+      "site": "https://supabase.com/auth",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "lien « Sign in » du site Supabase (page « Sign in | Supabase Dashboard »), lu le 07/12/2026"
+    }
+   }
   },
   {
    "n": 42,
    "fiche": {
     "site": "Make",
-    "connexion": "",
+    "connexion": "https://www.make.com/login",
     "identifiant": "chellifranck@gmail.com",
     "mode": "Mot de passe",
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": ""
+   "description": "",
+   "sources": {
+    "connexion": {
+     "valeur": "https://www.make.com/login",
+     "source": {
+      "type": "site",
+      "site": "https://www.make.com/login",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "page « Sign in | Make HQ » du site officiel, lue le 07/12/2026"
+    }
+   }
   },
   {
    "n": 43,
    "fiche": {
     "site": "Airtable",
-    "connexion": "",
+    "connexion": "https://airtable.com/login",
     "identifiant": "chellifranck@gmail.com",
     "mode": "Compte Google",
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": ""
+   "description": "",
+   "sources": {
+    "connexion": {
+     "valeur": "https://airtable.com/login",
+     "source": {
+      "type": "site",
+      "site": "https://airtable.com/login",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "page « Sign in » du site officiel Airtable, lue le 07/12/2026"
+    }
+   }
   },
   {
    "n": 44,
@@ -497,25 +629,49 @@
    "n": 45,
    "fiche": {
     "site": "Amazon",
-    "connexion": "",
+    "connexion": "https://www.amazon.fr/gp/css/order-history",
     "identifiant": "fchelli@altedis.com",
     "mode": "—",
     "module": "fci",
     "paiement": ""
    },
-   "description": ""
+   "description": "",
+   "sources": {
+    "connexion": {
+     "valeur": "https://www.amazon.fr/gp/css/order-history",
+     "source": {
+      "type": "site",
+      "site": "https://www.amazon.fr/gp/help/customer/display.html?nodeId=GRPUHK7RCNVRBURD",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "aide Amazon « Imprimer une facture » : page « Vos commandes », qui demande la connexion (Amazon n’a pas d’adresse de connexion stable sans paramètres), lue le 07/12/2026"
+    }
+   }
   },
   {
    "n": 46,
    "fiche": {
     "site": "Navigo / IDF Mobilités",
-    "connexion": "",
+    "connexion": "https://mon-espace.iledefrance-mobilites.fr/",
     "identifiant": "fchelli@altedis.com",
     "mode": "Reçu par mail",
     "module": "fci",
     "paiement": ""
    },
-   "description": "Titres de transport FCI"
+   "description": "Titres de transport FCI",
+   "sources": {
+    "connexion": {
+     "valeur": "https://mon-espace.iledefrance-mobilites.fr/",
+     "source": {
+      "type": "site",
+      "site": "https://www.iledefrance-mobilites.fr/mon-compte",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "lien « Se connecter à mon compte Île-de-France Mobilités Connect » de la page officielle, lu le 07/12/2026"
+    }
+   }
   },
   {
    "n": 47,
@@ -539,19 +695,38 @@
     "module": "fci",
     "paiement": "Prélèvement SG (perso) ; CA FCI (pro)"
    },
-   "description": "Courses perso et pro"
+   "description": "Courses perso et pro",
+   "sources": {
+    "connexion_vide": {
+     "raison": "aucune page web passager : l’aide Bolt donne les reçus dans l’appli seulement (Activité › trajet › reçu) ; adresse laissée vide",
+     "source": "https://bolt.eu/fr-be/support/articles/115002906933/",
+     "date": "2026-12-07"
+    }
+   }
   },
   {
    "n": 50,
    "fiche": {
     "site": "Uber",
-    "connexion": "",
+    "connexion": "https://riders.uber.com/trips",
     "identifiant": "cf@fci-consulting.fr",
     "mode": "Appli seulement : mail sur cf@fci-consulting.fr",
     "module": "fci",
     "paiement": ""
    },
-   "description": "Courses perso et pro"
+   "description": "Courses perso et pro",
+   "sources": {
+    "connexion": {
+     "valeur": "https://riders.uber.com/trips",
+     "source": {
+      "type": "site",
+      "site": "https://help.uber.com/fr-FR/riders/article/comment-obtenir-un-re%C3%A7u-pour-un-trajet?nodeId=846f6cad-6f27-492a-9e0b-d2f056e1298e",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "aide Uber « Comment obtenir un reçu » : se connecter sur riders.uber.com/trips (écrit en http dans l’aide, https ici), lu le 07/12/2026"
+    }
+   }
   }
  ]
 }

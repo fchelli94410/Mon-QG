@@ -413,3 +413,119 @@ test('liste de départ : tableau de Franck chargé tant que la liste de l’outi
   const deja = await lireSites(async (k) => (k === 'sites:liste' ? { sites: [], version: 3 } : null));
   assert.equal(deja.liste.length, 0);
 });
+
+// ---------- 07/12 : fiches complètes (adresses de connexion avec source, « payé par » lu dans les relevés, complétion) ----------
+test('07/12 V1 : chaque adresse de connexion remplie le 07/12 a sa source (valeur, lecture de site datée, date, méthode) ; Bolt vide avec sa raison', async () => {
+  const { listeDeDepart } = await import('../api/_sites.js');
+  const { controlerEnregistrement } = await import('../api/_verite.js');
+  const dep = JSON.parse(lire('config/sites-depart.json'));
+  const QUINZE = ['Crédit Agricole Perso', 'Crédit Agricole Chelsy Invest', 'Impôts pro', 'Impôts particulier', 'Fideliance', 'Anthropic', 'Vercel', 'GitHub', 'Supabase', 'Make', 'Airtable', 'Amazon', 'Navigo / IDF Mobilités', 'Bolt', 'Uber'];
+  for (const nom of QUINZE) {
+    const x = dep.sites.find((s) => s.fiche.site === nom);
+    assert.ok(x, nom);
+    if (x.fiche.connexion) {
+      const c = controlerEnregistrement(x.sources && x.sources.connexion);
+      assert.ok('enregistrement' in c, `${nom} : ${/** @type {any} */ (c).erreur}`);
+      assert.equal(x.sources.connexion.valeur, x.fiche.connexion, nom);
+      assert.match(x.fiche.connexion, /^https:\/\//, nom);
+      assert.equal(x.sources.connexion.date, '2026-12-07');
+    } else assert.ok(x.sources && x.sources.connexion_vide && x.sources.connexion_vide.raison && x.sources.connexion_vide.source, `${nom} : vide sans raison`);
+  }
+  // aucune adresse de connexion n'est restée vide sans raison
+  for (const x of dep.sites) if (!x.fiche.connexion) assert.ok(x.sources && x.sources.connexion_vide, `${x.fiche.site} : adresse vide sans raison`);
+  // les modes de connexion n'ont pas bougé (Google, GitHub… restent « à faire par Franck »)
+  const avant = { Supabase: 'Via GitHub', Airtable: 'Compte Google', 'Impôts pro': 'Jamais par le robot (SEC3)' };
+  for (const [nom, mode] of Object.entries(avant)) assert.equal(dep.sites.find((s) => s.fiche.site === nom).fiche.mode, mode);
+  // la source suit la fiche dans l'outil ; les Impôts gardent leur adresse affichée mais le robot ne la reçoit jamais
+  const { liste } = listeDeDepart();
+  const amazon = liste.find((s) => s.site === 'Amazon');
+  assert.equal(amazon.sources.connexion.valeur, amazon.connexion);
+  const { accesRobot } = await import('../api/_fiche_passage.js');
+  for (const nom of ['Impôts pro', 'Impôts particulier', 'Supabase', 'Airtable']) assert.equal(accesRobot(liste.find((s) => s.site === nom)).acces, 'franck', nom);
+});
+
+test('07/12 V1 : une source dont la valeur n’est pas celle de la fiche, ou sans date, n’est pas gardée ; une modification à la main retire la source', async () => {
+  const { listeDeDepart } = await import('../api/_sites.js');
+  const src = { type: 'site', site: 'https://faux.invalid/aide', lu_le: '2026-12-07' };
+  const r = listeDeDepart({ sites: [
+    { fiche: { ...FICHE, site: 'Bonne' }, sources: { connexion: { valeur: FICHE.connexion, source: src, date: '2026-12-07', methode: 'lu' } } },
+    { fiche: { ...FICHE, site: 'Autre valeur' }, sources: { connexion: { valeur: 'https://autre.invalid/', source: src, date: '2026-12-07', methode: 'lu' } } },
+    { fiche: { ...FICHE, site: 'Sans date' }, sources: { connexion: { valeur: FICHE.connexion, source: src, methode: 'lu' } } },
+    { fiche: { ...FICHE, site: 'Note libre' }, sources: { connexion: { valeur: FICHE.connexion, source: 'vu sur Internet', date: '2026-12-07', methode: 'lu' } } }
+  ] });
+  assert.deepEqual(r.liste.map((s) => !!(s.sources && s.sources.connexion)), [true, false, false, false]);
+  const m = modifierSite(r.liste, r.liste[0].id, { connexion: 'https://nouvelle.invalid/login' }, LE);
+  assert.ok(!('erreur' in m));
+  assert.equal(/** @type {any} */ (m).site.sources.connexion, undefined, 'la source de l’ancienne adresse ne prouve pas la nouvelle');
+  const m2 = modifierSite(r.liste, r.liste[0].id, { paiement: 'autre carte' }, LE);
+  assert.ok(/** @type {any} */ (m2).site.sources.connexion, 'un autre champ changé : la source de l’adresse reste');
+});
+
+test('07/12 : liste déjà en base : changer config/sites-depart.json ne la change pas ; l’action « completer » remplit les seuls champs vides, avec leur source', async () => {
+  const { completerDepuisDepart, listeDeDepart } = await import('../api/_sites.js');
+  const src = { type: 'site', site: 'https://faux.invalid/aide', lu_le: '2026-12-07' };
+  const depart = listeDeDepart({ sites: [
+    { fiche: { ...FICHE, site: 'Vide en base' }, sources: { connexion: { valeur: FICHE.connexion, source: src, date: '2026-12-07', methode: 'lu' } } },
+    { fiche: { ...FICHE, site: 'Rempli en base' }, sources: { connexion: { valeur: FICHE.connexion, source: src, date: '2026-12-07', methode: 'lu' } } },
+    { fiche: { ...FICHE, site: 'Sans source' } }
+  ] }).liste;
+  let base = /** @type {any} */ (ajouterSite([], { ...FICHE, site: 'Vide en base', connexion: '' }, LE)).liste;
+  base = /** @type {any} */ (ajouterSite(base, { ...FICHE, site: 'Rempli en base', connexion: 'https://choix-de-franck.invalid/' }, LE)).liste;
+  base = /** @type {any} */ (ajouterSite(base, { ...FICHE, site: 'Sans source', connexion: '' }, LE)).liste;
+  base = /** @type {any} */ (noterPassage(base, base[0].id, { identifiant: FICHE.identifiant, mode: FICHE.mode }, LE)).liste;
+  assert.equal(statutSite(base[0], AUJ), 'vérifié');
+  const r = completerDepuisDepart(base, depart, '2026-12-07T08:00:00.000Z');
+  assert.deepEqual(r.completes.map((c) => [c.site, c.champs]), [['Vide en base', ['connexion']]]);
+  assert.equal(r.liste[0].connexion, FICHE.connexion);
+  assert.equal(r.liste[0].sources.connexion.source.site, 'https://faux.invalid/aide');
+  assert.equal(statutSite(r.liste[0], '2026-12-07'), 'à revérifier', 'un site vérifié complété repasse à revérifier');
+  assert.equal(r.liste[1].connexion, 'https://choix-de-franck.invalid/', 'jamais une valeur écrasée');
+  assert.equal(r.liste[2].connexion, '', 'champ de départ sans source : pas recopié');
+  assert.equal(completerDepuisDepart(r.liste, depart, LE).completes.length, 0, 'deuxième passage : rien');
+  // par l'op `sites` : la vraie liste de départ complète la base ; la Description n'est jamais touchée
+  const { etat, appel } = serveur();
+  const amazon = /** @type {any} */ (ajouterSite([], { site: 'Amazon', module: 'fci' }, LE)).liste;
+  etat.set(CLE_LISTE, { sites: amazon, version: 1 });
+  etat.set(CLE_DESCRIPTIONS, { textes: { [amazon[0].id]: 'texte de Franck' }, version: 1 });
+  const rep = await appel('POST', '/api/home?op=sites', { action: 'completer', version: 1 });
+  assert.equal(rep.status, 200, JSON.stringify(rep.body));
+  assert.deepEqual(rep.body.completes.map((c) => c.champs), [['connexion']]);
+  assert.equal(etat.get(CLE_LISTE).sites[0].connexion, 'https://www.amazon.fr/gp/css/order-history');
+  assert.equal(etat.get(CLE_DESCRIPTIONS).textes[amazon[0].id], 'texte de Franck');
+  const rien = await appel('POST', '/api/home?op=sites', { action: 'completer', version: 2 });
+  assert.deepEqual(rien.body.completes, []);
+  assert.equal(etat.get(CLE_LISTE).version, 2, 'rien à compléter : rien écrit');
+});
+
+test('07/12 COL14 : « payé par » lu dans la table des paiements des relevés, jamais écrit dans la fiche ; rien trouvé = rien affiché', async () => {
+  const { payeParReleve, motsDuSite } = await import('../api/_sites.js');
+  const table = [
+    { marchand: 'Free', moyen: 'prélèvement FCI CA', doit_payer: 'FCI', frequence: 'mensuel', dernier: { date: '2026-11-05', montant: -29.99, libelle: 'Prlv Free Telecom' } },
+    { marchand: 'Orange', moyen: 'prélèvement Bunq courbevoie', frequence: 'mensuel', dernier: { date: '2026-11-10', montant: -39.99, libelle: 'PRLV SEPA ORANGE' } },
+    { marchand: 'Assurance', moyen: 'prélèvement LCL', dernier: { date: '2026-11-02', montant: -12, libelle: 'Prlv Assurance LCL' } }
+  ];
+  assert.deepEqual(motsDuSite('RED by SFR (Arles)'), ['red', 'sfr']);
+  assert.deepEqual(motsDuSite('OHM Énergie - Arles'), ['ohm']);
+  const free = payeParReleve({ site: 'Free (Freebox et Free Mobile)' }, table);
+  assert.equal(free.moyen, 'prélèvement FCI CA');
+  assert.equal(free.date, '2026-11-05');
+  assert.deepEqual(free.source, { type: 'releve', releve: 'Pointage bancaire (table des paiements récurrents)', ligne: '2026-11-05 Prlv Free Telecom -29.99' });
+  const { controlerEnregistrement } = await import('../api/_verite.js');
+  assert.ok('enregistrement' in controlerEnregistrement({ valeur: free.moyen, source: free.source, date: free.date, methode: free.methode }), 'c’est une preuve V1');
+  assert.equal(payeParReleve({ site: 'LCL' }, table), null, 'une banque n’est pas un marchand');
+  assert.equal(payeParReleve({ site: 'Crédit Agricole Perso' }, table), null);
+  assert.equal(payeParReleve({ site: 'Saur (Arles)' }, table), null, 'rien dans les relevés : rien inventé');
+  assert.match(payeParReleve({ site: 'Orange' }, [...table, { marchand: 'Orange Bank', moyen: 'carte', dernier: { date: '2026-10-01', montant: -1, libelle: 'ORANGE BANK' } }]).aVerifier, /plusieurs marchands/);
+  // dans le tableau : à côté de la fiche, la colonne de Franck reste celle de la fiche
+  const liste = /** @type {any} */ (ajouterSite([], { site: 'Free (box)', module: 'fci', paiement: '' }, LE)).liste;
+  const t = tableauSites(liste, {}, AUJ, table)[0];
+  assert.equal(t.paiement, '');
+  assert.equal(t.payeParReleve.moyen, 'prélèvement FCI CA');
+  assert.equal(tableauSites(liste, {}, AUJ)[0].payeParReleve, null, 'table absente : rien affiché');
+  // op `sites` : la table gardée la nuit (qg_etat « moyens-paiement ») est lue
+  const { etat, appel } = serveur();
+  etat.set(CLE_LISTE, { sites: liste, version: 1 });
+  etat.set('moyens-paiement', { table });
+  const rep = await appel('GET', '/api/home?op=sites');
+  assert.equal(rep.body.sites[0].payeParReleve.moyen, 'prélèvement FCI CA');
+});

@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { saisieInterdite } from '../pc/seance.mjs';
 import { lireZip } from './_zip.js';
 import { valeurEtat } from './_etat.js';
-import { refuserStatutSaisi, statutDeControle, alerteControleImpossible } from './_verite.js'; // V1, V2 : code de contrôle commun
+import { refuserStatutSaisi, statutDeControle, alerteControleImpossible, controlerEnregistrement } from './_verite.js'; // V1, V2 : code de contrôle commun
 import { contientSecret, secretDeSaisie, masquerTelephones } from './_secret.js';
 export { contientSecret };
 import { identifiantHorsFormat, normaliser, memeValeur } from './_formats.js';
@@ -137,7 +137,9 @@ export function modifierSite(liste, id, entree, le, o = {}) {
   if (c.valeurs.site && liste.some((x) => x.id !== id && plat(x.site) === plat(c.valeurs.site))) return { erreur: `le nom « ${c.valeurs.site} » est déjà pris par un autre site` };
   const changes = Object.keys(c.valeurs).filter((k) => c.valeurs[k] !== s[k]);
   if (!changes.length) return { liste, site: s };
-  const site = { ...s, ...c.valeurs, modifie_le: le, historique: historique(s, le, `modifié à la main : ${changes.map((k) => `${k} « ${s[k]} » → « ${c.valeurs[k]} »`).join(', ')} (à revérifier)`) };
+  // 07/12 (V1) : la source d'un champ changé à la main ne prouve plus la nouvelle valeur : elle est retirée
+  const sources = s.sources ? Object.fromEntries(Object.entries(s.sources).filter(([k]) => !changes.includes(k))) : null;
+  const site = { ...s, ...c.valeurs, ...(sources ? { sources } : {}), modifie_le: le, historique: historique(s, le, `modifié à la main : ${changes.map((k) => `${k} « ${s[k]} » → « ${c.valeurs[k]} »`).join(', ')} (à revérifier)`) };
   return { liste: liste.map((x) => (x.id === id ? site : x)), site };
 }
 
@@ -244,9 +246,37 @@ export function statutSite(s, auj) {
 
 const manquants = (s) => CINQ_CHAMPS.filter((k) => !String(s[k] || '').trim());
 
+// ---------- « Payé par » lu dans les relevés (07/12, COL14 › COL17) ----------
+// Source : la table des paiements récurrents gardée la nuit (qg_etat « moyens-paiement », api/_moyen_paiement.js : débits du
+// pointage bancaire de tous les comptes et dépenses PayPal jugées ; dernier moyen, date, libellé de la ligne). Jamais écrite
+// dans la fiche : affichée à côté de la colonne « Source de paiement » de Franck, avec sa ligne de relevé (V1).
+// Rapprochement par mot entier du nom du site (avant la parenthèse ou le tiret) dans le marchand ou le libellé de la ligne ;
+// mots trop communs ignorés ; deux marchands trouvés = « à vérifier » (jamais un choix au hasard).
+const MOTS_COMMUNS = new Set(['the', 'les', 'des', 'and', 'credit', 'agricole', 'societe', 'generale', 'banque', 'energie', 'gestion', 'impots', 'pro', 'perso', 'particulier', 'france', 'mobile', 'invest', 'chelsy', 'fci', 'arles', 'courbevoie', 'saint', 'maurice', 'idf', 'mobilites', 'travail', 'par', 'compte', 'carte', 'prlv', 'sepa',
+  'lcl', 'bred', 'bunq', 'n26', 'binance', 'paypal', 'trade', 'republic']); // banques : un prélèvement « Assurance LCL » ne dit pas qui paie la banque
+const motsDe = (t) => norm(t).split(/[^a-z0-9+]+/).filter((w) => w.length >= 3 && !MOTS_COMMUNS.has(w));
+/** Mots qui désignent le site : nom avant « ( » ou « - », 3 lettres et plus, mots communs ôtés. @param {string} nom */
+export const motsDuSite = (nom) => [...new Set(motsDe(String(nom || '').split(/\s[-–]\s|\(/)[0]))];
+/**
+ * Moyen de paiement lu dans les relevés pour un site, ou null (aucun marchand reconnu).
+ * @param {any} s site @param {any[]} table lignes de moyensDePaiement (marchand, moyen, dernier { date, montant, libelle }, frequence)
+ */
+export function payeParReleve(s, table) {
+  const mots = motsDuSite(s.site);
+  if (!mots.length || !Array.isArray(table)) return null;
+  const lignes = table.filter((r) => r && r.dernier && motsDe(`${r.marchand} ${r.dernier.libelle}`).some((w) => mots.includes(w)));
+  if (!lignes.length) return null;
+  const r = [...lignes].sort((a, b) => String(b.dernier.date).localeCompare(String(a.dernier.date)))[0];
+  return { moyen: r.moyen, date: r.dernier.date, marchand: r.marchand, frequence: r.frequence || null, doit_payer: r.doit_payer || null,
+    source: { type: 'releve', releve: 'Pointage bancaire (table des paiements récurrents)', ligne: `${r.dernier.date} ${r.dernier.libelle} ${r.dernier.montant}` },
+    methode: `mot « ${mots.find((w) => motsDe(`${r.marchand} ${r.dernier.libelle}`).includes(w))} » du nom du site trouvé dans le marchand du relevé`,
+    ...(new Set(lignes.map((x) => x.marchand)).size > 1 ? { aVerifier: `plusieurs marchands du relevé correspondent : ${[...new Set(lignes.map((x) => x.marchand))].join(', ')}` } : {}) };
+}
+
 /** Tableau de l'écran : une ligne par site (ouverts d'abord), 6 champs de l'outil + statut ; la Description est jointe telle quelle pour l'affichage. */
-export function tableauSites(liste, descriptions, auj) {
+export function tableauSites(liste, descriptions, auj, paiements = null) {
   return [...liste].sort((a, b) => Number(!!a.clos) - Number(!!b.clos) || a.site.localeCompare(b.site, 'fr')).map((s) => ({
+    sources: s.sources || {}, payeParReleve: paiements ? payeParReleve(s, paiements) : null,
     id: s.id, ...Object.fromEntries(CHAMPS_OUTIL.map((k) => [k, s[k] || ''])), description: Object.prototype.hasOwnProperty.call(descriptions || {}, s.id) ? descriptions[s.id] : '',
     statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), controleImpossibleDepuis: s.impossible_depuis || null, ecartEtPanne: ecartOuvert(s) && !!s.impossible_depuis, champsManquants: manquants(s), robot: (({ acces, raisons }) => ({ acces, raisons }))(accesRobot(s)), verifie_le: s.verifie_le, confirme_le: s.confirme_le || null, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
   }));
@@ -480,9 +510,52 @@ export function listeDeDepart(depart = req('../config/sites-depart.json')) {
   for (const x of depart.sites || []) {
     const r = ajouterSite(liste, x.fiche, '2026-12-06T19:00:00.000Z');
     if ('erreur' in r) continue;
-    liste = r.liste; if (x.description) descriptions[r.site.id] = x.description;
+    const sources = sourcesDeDepart(x, r.site);
+    liste = Object.keys(sources).length ? r.liste.map((s) => (s.id === r.site.id ? { ...s, sources } : s)) : r.liste;
+    if (x.description) descriptions[r.site.id] = x.description;
   }
   return { liste, descriptions };
+}
+
+/**
+ * 07/12 (V1) : sources des champs d'une fiche de départ (« sources.<champ> » : valeur, source = lecture de site datée, date,
+ * méthode). Gardée seulement si c'est une preuve (controlerEnregistrement) ET si sa valeur est celle du champ de la fiche.
+ * @param {any} x entrée de config/sites-depart.json @param {any} site site mis dans l'outil
+ * @returns {Record<string, { valeur: string, source: any, date: string, methode: string }>}
+ */
+export function sourcesDeDepart(x, site) {
+  /** @type {Record<string, any>} */
+  const out = {};
+  for (const [k, e] of Object.entries((x && x.sources) || {})) {
+    if (!CHAMPS_OUTIL.includes(k)) continue; // « connexion_vide » (raison d'un champ laissé vide) : gardée dans le fichier seulement
+    const c = controlerEnregistrement(e);
+    if ('enregistrement' in c && String(c.enregistrement.valeur) === String(site[k] || '')) out[k] = c.enregistrement;
+  }
+  return out;
+}
+
+/**
+ * 07/12 : la liste de départ n'est chargée que tant que la base est vide (lireSites). Pour qu'un champ rempli plus tard dans
+ * config/sites-depart.json arrive dans la liste déjà en base : action « completer » (Franck). Règles : site de même nom
+ * seulement, champ VIDE dans l'outil seulement (jamais une valeur écrasée), champ de départ avec sa source (V1) seulement,
+ * jamais la Description ni un compte clos ; le site complété repasse « à revérifier » s'il était vérifié (modifie_le).
+ * @param {any[]} liste @param {any[]} depart liste rendue par listeDeDepart().liste @param {string} le
+ * @returns {{ liste: any[], completes: { id: string, site: string, champs: string[] }[] }}
+ */
+export function completerDepuisDepart(liste, depart, le) {
+  const completes = [];
+  const nouvelle = liste.map((s) => {
+    if (s.clos) return s;
+    const d = depart.find((x) => plat(x.site) === plat(s.site));
+    if (!d || !d.sources) return s;
+    const champs = Object.keys(d.sources).filter((k) => CHAMPS_OUTIL.includes(k) && k !== 'site' && !String(s[k] || '').trim() && String(d[k] || '').trim() && d.sources[k].valeur === d[k]);
+    if (!champs.length) return s;
+    completes.push({ id: s.id, site: s.site, champs });
+    const valeurs = Object.fromEntries(champs.map((k) => [k, d[k]]));
+    return { ...s, ...valeurs, sources: { ...(s.sources || {}), ...Object.fromEntries(champs.map((k) => [k, d.sources[k]])) }, modifie_le: le,
+      historique: historique(s, le, `complété depuis la liste de départ : ${champs.map((k) => `${k} « ${d[k]} » (source ${typeof d.sources[k].source === 'object' ? d.sources[k].source.site : d.sources[k].source}, ${d.sources[k].date})`).join(', ')}`) };
+  });
+  return { liste: nouvelle, completes };
 }
 
 export async function lireSites(lire, { depart = true } = {}) {
@@ -515,7 +588,8 @@ export async function etatsParDefaut(an, jetonServeur) {
 
 /**
  * Op `sites` de api/home.js. GET vue=tableau (défaut) | chercher (&an=) | passage (fiches de passage, V7 ; robot GitHub permis) | agenda (COL13) | word ; POST { action, … } :
- * ajouter, modifier, retirer, rattacher, document, description (Franck), passage (robot GitHub seulement).
+ * ajouter, modifier, retirer, rattacher, document, description (Franck), completer (Franck : champs vides remplis depuis
+ * config/sites-depart.json, avec leur source), passage (robot GitHub seulement).
  * @param {any} req @param {any} res @param {{ guard: any, send: any, vientDeGithub?: any, jetonServeur?: any, lire?: any, ecrire?: any, etats?: any, aujourdhui?: () => string, maintenant?: () => string }} d
  */
 export async function traiterSites(req, res, d) {
@@ -553,8 +627,10 @@ export async function traiterSites(req, res, d) {
       }
       // COL13 › COL14 : prochain passage de chaque site (agenda de collecte) et nombre de cases sans date de passage (alertes)
       const ag = agendaCollecte({ auj }), cs = casesDeCollecte(Number(auj.slice(0, 4)));
+      // 07/12 : « payé par » lu dans les relevés (table gardée la nuit par api/_moyen_paiement.js) ; table absente = rien affiché
+      const paiements = (valeurEtat(await Promise.resolve().then(() => lire('moyens-paiement')).catch(() => null)) || {}).table || null;
       const prochains = prochainsPassagesParSite(liste, ag.prochains, cs, (c) => { const l = siteDeCase(c, liste); return l ? l.site : null; });
-      return send(res, 200, { version, versionDescriptions, aujourdhui: auj, colonnes: COLONNES.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: tableauSites(liste, descriptions, auj).map((s) => ({ ...s, prochainPassage: prochains[s.id] ?? null })), casesSansSite: cs.filter((c) => !siteDeCase(c, liste)).length, casesSansDate: ag.total.casesSansDate });
+      return send(res, 200, { version, versionDescriptions, aujourdhui: auj, colonnes: COLONNES.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: tableauSites(liste, descriptions, auj, paiements).map((s) => ({ ...s, prochainPassage: prochains[s.id] ?? null })), casesSansSite: cs.filter((c) => !siteDeCase(c, liste)).length, casesSansDate: ag.total.casesSansDate });
     }
     const a = corps.action;
     if (a === 'description') {
@@ -568,7 +644,8 @@ export async function traiterSites(req, res, d) {
       return send(res, 200, { ok: true });
     }
     if (a === 'passage' && !robot) return send(res, 403, { erreur: 'le passage est noté par le robot seulement (statut posé par le code, V2)' });
-    const r = a === 'ajouter' ? ajouterSite(liste, corps.fiche, le)
+    const r = a === 'completer' ? completerDepuisDepart(liste, listeDeDepart().liste, le)
+      : a === 'ajouter' ? ajouterSite(liste, corps.fiche, le)
       : a === 'modifier' ? modifierSite(liste, corps.id, corps.fiche, le)
         : a === 'retirer' ? retirerSite(liste, corps.id, corps.raison, le)
           : a === 'rattacher' ? rattacherCase(liste, corps.id, corps.cle, le)
@@ -576,6 +653,7 @@ export async function traiterSites(req, res, d) {
               : a === 'passage' ? noterPassage(liste, corps.id, corps.vu, le)
                 : { erreur: 'action inconnue' };
     if ('erreur' in r) return send(res, 400, r);
+    if ('completes' in r && !r.completes.length) return send(res, 200, { ok: true, completes: [] }); // rien à compléter : rien écrit
     // V6 point 27 : écriture refusée si la liste a changé depuis la page (version envoyée) ou pendant ce calcul (relue)
     const vFraiche = (await lireS(lire)).version;
     if (vFraiche !== version || (corps.version != null && Number(corps.version) !== vFraiche)) return send(res, 409, { erreur: 'la liste des sites a changé ailleurs : recharge la page, rien n’a été écrit' });
@@ -585,6 +663,6 @@ export async function traiterSites(req, res, d) {
     if (a === 'passage') await ecrire(CLE_RELEVES, noterReleve(valeurEtat(await lire(CLE_RELEVES)) || {}, corps.id, corps.vu, le));
     // V7 : même règle d'accès du robot qu'à la fiche de passage ; un mode qui n'est pas une connexion propre est marqué « à faire par Franck »
     const acces = 'site' in r && r.site ? accesRobot(r.site) : null;
-    return send(res, 200, { ok: true, ...('site' in r && r.site && acces ? { site: { id: r.site.id, statut: statutSite(r.site, auj), robot: { acces: acces.acces, raisons: acces.raisons } } } : {}), ...(acces && acces.acces === 'franck' && /^(ajouter|modifier)$/.test(a) ? { avertissement: `à faire par Franck : ${acces.raisons.join(' ; ')}` } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}) });
+    return send(res, 200, { ok: true, ...('site' in r && r.site && acces ? { site: { id: r.site.id, statut: statutSite(r.site, auj), robot: { acces: acces.acces, raisons: acces.raisons } } } : {}), ...(acces && acces.acces === 'franck' && /^(ajouter|modifier)$/.test(a) ? { avertissement: `à faire par Franck : ${acces.raisons.join(' ; ')}` } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}), ...('completes' in r ? { completes: r.completes } : {}) });
   } catch (e) { return send(res, 500, { error: 'serveur', message: e && e.message }); }
 }

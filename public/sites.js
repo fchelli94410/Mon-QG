@@ -16,17 +16,22 @@
       <button class="bouton" type="submit">Enregistrer</button></form><p id="message"></p></section>`;
   }
 
+  // 07/12 (V1) : source d'une valeur de la fiche (page lue et date) ; « payé par » lu dans les relevés, à côté de la colonne de Franck
+  const jjmm = (d) => String(d || '').slice(0, 10).split('-').reverse().join('/');
+  const sourceDe = (s, k) => { const e = s.sources && s.sources[k]; if (!e) return ''; const u = e.source && e.source.site; return `<br><small>source : ${/^https:\/\//.test(String(u)) ? `<a class="lien" href="${esc(u)}" target="_blank" rel="noopener">page lue</a>` : esc(u)} le ${esc(jjmm(e.date))}</small>`; };
+  const releve = (p) => (p ? `<br><small>relevé : ${esc(p.moyen)} le ${esc(jjmm(p.date))} (${esc(p.source.ligne)})${p.aVerifier ? ` — <b>à vérifier</b> : ${esc(p.aVerifier)}` : ''}</small>` : '');
+
   /** @param {any} t réponse de /api/home?op=sites */
   function html(t) {
     const lignes = t.sites.map((s) => `<tr data-id="${esc(s.id)}"${s.clos ? ' class="barre"' : ''}>
       <td class="txt"><b>${esc(s.site)}</b><br>${pastille(s.statut)}${s.ecartEtPanne ? `<br><small class="erreur">écart + contrôle impossible depuis le ${esc(String(s.controleImpossibleDepuis).slice(0, 10).split('-').reverse().join('/'))}</small>` : ''}${s.alerte ? '<br><small class="erreur">alerte : contrôle impossible depuis plus de 7 jours</small>' : ''}${s.robot && s.robot.acces === 'franck' ? `<br><small>robot : à faire par Franck (${esc(s.robot.raisons.join(' ; '))})</small>` : ''}${s.champsManquants.length ? `<br><small>à remplir : ${esc(s.champsManquants.join(', '))}</small>` : ''}${s.clos ? `<br><small>clos le ${esc(String(s.clos.le).slice(0, 10))} : ${esc(s.clos.raison)}</small>` : ''}${!s.clos && s.prochainPassage ? `<br><small>prochain passage : ${esc(jj(s.prochainPassage))}</small>` : ''}</td>
-      <td class="txt">${s.connexion ? `<a class="lien" href="${esc(s.connexion)}" target="_blank" rel="noopener">${esc(s.connexion)}</a>` : ''}</td><td class="txt">${esc(s.identifiant)}</td><td class="txt">${esc(s.mode)}</td><td class="txt">${esc(s.module)}</td><td class="txt">${esc(s.paiement)}</td>
+      <td class="txt">${s.connexion ? `<a class="lien" href="${esc(s.connexion)}" target="_blank" rel="noopener">${esc(s.connexion)}</a>` : ''}${sourceDe(s, 'connexion')}</td><td class="txt">${esc(s.identifiant)}</td><td class="txt">${esc(s.mode)}</td><td class="txt">${esc(s.module)}</td><td class="txt">${esc(s.paiement)}${releve(s.payeParReleve)}</td>
       <td class="txt desc"><textarea data-description="${esc(s.id)}">\n${esc(s.description)}</textarea><button class="bouton" data-enregistrer="${esc(s.id)}">Garder ma description</button></td>
       <td class="txt">${s.clos ? '' : `<button class="bouton" data-modifier="${esc(s.id)}">Modifier</button> <button class="bouton" data-retirer="${esc(s.id)}">Retirer</button>`}</td></tr>`).join('');
     const tete = t.colonnes.map((c) => `<th class="txt">${esc(c.titre)}</th>`).join('');
     return `<header class="haut"><h1>Sites et sources</h1><p>Une ligne par site. Le Word « Collecte compta 2026 - sites et sources » est une extraction de ce tableau ; ta colonne « Description » y est recopiée telle quelle.</p></header>
       ${onglets('sites')}<section class="carte2"><h3>${t.sites.filter((s) => !s.clos).length} site(s) ouverts</h3>
-      <p>${t.casesSansSite ? `${t.casesSansSite} case(s) de collecte n’ont pas encore de site (voir « Ce qu’on va chercher »).` : 'Chaque case de collecte a son site.'}${t.casesSansDate ? ` <b>${t.casesSansDate} case(s) sans date de passage</b> (voir « Agenda »).` : ''} <button class="bouton" data-word="1">Extraire le Word</button></p>
+      <p>${t.casesSansSite ? `${t.casesSansSite} case(s) de collecte n’ont pas encore de site (voir « Ce qu’on va chercher »).` : 'Chaque case de collecte a son site.'}${t.casesSansDate ? ` <b>${t.casesSansDate} case(s) sans date de passage</b> (voir « Agenda »).` : ''} <button class="bouton" data-word="1">Extraire le Word</button> <button class="bouton" data-completer="1">Compléter les cases vides depuis la liste de départ</button></p>
       <div class="defile"><table class="chiffres liste"><thead><tr>${tete}<th></th></tr></thead><tbody>${lignes || '<tr><td class="txt" colspan="8">Aucun site pour l’instant.</td></tr>'}</tbody></table></div></section>
       ${formulaire(t)}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
   }
@@ -103,6 +108,7 @@
   }
   const agir = (corps) => api(corps.action === 'description' ? corps : { ...corps, version: donnees && donnees.version }).then(lire).then((j) => {
     if (j && j.avertissement) alert(`Site enregistré. ${j.avertissement}`); // V7 : mode qui n’est pas une connexion propre
+    if (j && Array.isArray(j.completes)) alert(j.completes.length ? `Complété : ${j.completes.map((c) => `${c.site} (${c.champs.join(', ')})`).join(' ; ')}` : 'Rien à compléter : aucune case vide n’a de valeur avec sa source dans la liste de départ.');
     if (corps.action === 'description') { delete brouillons[corps.id]; const s = donnees.sites.find((x) => x.id === corps.id); if (s) s.description = corps.texte; }
     if (corps.fiche) fiche = null;
     afficher();
@@ -114,6 +120,7 @@
   app.addEventListener('click', (ev) => {
     const b = /** @type {HTMLElement} */ (ev.target);
     if (b.dataset.onglet) { vue = b.dataset.onglet; afficher(); return; }
+    if (b.dataset.completer) { agir({ action: 'completer' }); return; } // 07/12 : champs vides seulement, avec leur source ; jamais la Description
     if (b.dataset.retirer) { const raison = prompt('Raison du retrait (le site passera « compte clos », son historique reste) :'); if (raison) agir({ action: 'retirer', id: b.dataset.retirer, raison }); return; }
     if (b.dataset.enregistrer) {
       // Description à l'octet : le texte d'origine (\r\n compris) est gardé ; rien n'est envoyé si Franck n'a rien changé
