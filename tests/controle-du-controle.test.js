@@ -245,6 +245,10 @@ test('V8 robots de nuit : restauration en pipefail, bout en bout et V8 jamais sa
   // le contrôle du contrôle lit la restauration de la nuit : il tourne après la sauvegarde (heure UTC du cron)
   const heure = (t) => { const [mi, h] = t.match(/cron: '(\d+) (\d+) \* \* \*'/).slice(1).map(Number); return h * 60 + mi; };
   assert.ok(heure(c) - heure(y) >= 60, 'contrôles au moins 1 h après la sauvegarde');
+  // relecture du 07/12 : après le robot « Fiches des pièces » (les papiers lisent les fiches de la nuit), avant le bilan de nuit
+  assert.equal(heure(c), 3 * 60 + 37);
+  assert.ok(heure(c) > heure(lire('.github/workflows/pieces.yml')), 'après les fiches des pièces');
+  assert.ok(heure(c) < heure(lire('.github/workflows/bilan-nuit.yml')), 'avant le bilan de nuit');
 });
 
 // ---------- 4e relecture ----------

@@ -3,10 +3,11 @@ name: Contrôles de nuit
 # la sauvegarde marchait (copie, restauration identique, artefact) mais le robot était rouge chaque nuit à cause de ces
 # contrôles compta. Ici, chaque contrôle a son étape ; un contrôle raté, illisible ou coupé rend CE robot rouge (jamais vert
 # en silence) ; le robot de surveillance (surveillance.yml) prévient Franck.
-# Une heure et demie après la sauvegarde : le contrôle du contrôle (V8) lit la date de la dernière restauration réussie.
+# Après la sauvegarde (1 h 41 UTC) et le robot « Fiches des pièces » (2 h 23 UTC) : le contrôle du contrôle (V8) lit la date
+# de la dernière restauration réussie ; les papiers lisent les fiches des pièces de la nuit.
 on:
   schedule:
-    - cron: '7 3 * * *' # vers 4 h 07 / 5 h 07 (heure de Paris), après la sauvegarde (1 h 41 UTC) et avant le bilan de nuit (5 h 10 UTC)
+    - cron: '37 3 * * *' # vers 4 h 37 / 5 h 37 (heure de Paris), après la sauvegarde et les fiches des pièces, avant le bilan de nuit (5 h 10 UTC)
   workflow_dispatch:
 permissions:
   id-token: write
@@ -36,7 +37,7 @@ jobs:
         run: |
           OK=1
           # 07/12 : une partie par étape lourde (1 = écrans et calculs, 2-3 = LMNP, 4-7 = une société chacune), chacune dans ses
-          # 60 s Vercel ; étape coupée à 50 s = ratée ; plus de 20 s = « lente », avertissement visible (api/_garde.js)
+          # 60 s Vercel ; étape coupée à 45 s = ratée ; plus de 20 s = « lente », avertissement visible (api/_garde.js)
           for P in 1 2 3 4 5 6 7; do
             JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
             R=$(curl -sS --max-time 65 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=controle&partie=$P" || true)
@@ -56,6 +57,7 @@ jobs:
             # 07/12 : réponse « lent » (coupée à 55 s) ou lecture incomplète = rouge, avec ce qui n'a pas été lu (avant : vert)
             echo "$R" | jq -c '{ok, papiers, erreur, versions}' 2>/dev/null || echo "papiers $A : réponse illisible : $(echo "$R" | head -c 200)"
             echo "$R" | jq -r '.incomplet[]? | "  pas lu : \(.)"' 2>/dev/null || true
+            echo "$R" | jq -r '.erreurs[]? | "  en échec : \(.)"' 2>/dev/null || true
             [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::papiers $A : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; OK=0; }
           done
           [ "$OK" = 1 ]

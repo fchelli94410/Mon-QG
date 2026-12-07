@@ -218,8 +218,10 @@ export async function ribNuit({ at, an, lirePointage, lirePaypal, ecrire, coeur,
   await (ecrire || (await import('./_souvenirs.js')).etatEcrire)(CLE_ETAT, r).catch(() => {});
   let k = coeur;
   if (k === undefined) { const { coeurActif } = await import('./_coeur/robots.js'); k = coeurActif() ? (await import('./_coeur/index.js')).coeur({ qui: 'garde' }) : null; }
-  const base = { ok: true, rib: r.rib_a_changer.length, liste: r.rib_a_changer.map((x) => x.texte), erreurs: r.erreurs, manques: r.manques };
-  if (!k) return { ...base, creees: 0, majs: 0, fermees: 0, ms: Date.now() - t0 };
+  // 07/12 (relecture) : une lecture en panne (erreurs) ou un cœur inactif (aucune tâche possible) = ok: false, robot de nuit
+  // rouge (.github/workflows/controles-nuit.yml) ; « manques » (pointage pas encore déposé, à venir) ne sont pas des pannes
+  const base = { ok: !r.erreurs.length, rib: r.rib_a_changer.length, liste: r.rib_a_changer.map((x) => x.texte), erreurs: r.erreurs, manques: r.manques };
+  if (!k) return { ...base, ok: false, erreur: 'cœur inactif : tâches « RIB à changer » ni créées ni fermées', creees: 0, majs: 0, fermees: 0, ms: Date.now() - t0 };
   const s = synchroRib(r.rib_a_changer, await k.base.lire('qg_taches', { statut: 'ouverte' }), { fermer: !r.erreurs.length });
   const miroir = coeur === undefined ? await import('./_coeur/miroir.js') : null;
   for (const t of s.fermer) { const x = await k.terminerTache(t.id); if (miroir) await miroir.copierTache(x && x.tache, 'faite').catch(() => {}); }
@@ -230,7 +232,7 @@ export async function ribNuit({ at, an, lirePointage, lirePaypal, ecrire, coeur,
     if (x && x.action === 'cree') creees++;
     if (miroir && x && x.action === 'cree' && x.tache) { const n = await miroir.copierTache(x.tache, 'creee').catch(() => null); if (n && n.id) await k.base.modifier('qg_taches', x.tache.id, { notion_id: n.id }).catch(() => {}); }
   }
-  return { ...base, creees, majs: s.maj.length, fermees: s.fermer.length, ms: Date.now() - t0 };
+  return { ...base, ...(base.ok ? {} : { erreur: r.erreurs.join(' ; ').slice(0, 300) }), creees, majs: s.maj.length, fermees: s.fermer.length, ms: Date.now() - t0 };
 }
 /** Étape de nuit (op garde, quoi=rib) : jeton OneDrive du serveur, année en cours (heure de Paris). */
 export async function ribServeur() {

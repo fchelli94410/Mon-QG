@@ -291,8 +291,19 @@ export async function tacheGarde(t, quand) {
     }
   } catch (e) { console.warn('tâche garde', e.message); }
 }
+// 07/12 (relecture) : papiers() a sa propre limite de temps, sous les 55 s du filet de api/_lib.js et les 60 s de Vercel :
+// trop long = réponse « ok: false » lisible (avant : réponse « lent » de Vercel, prise pour un succès par le robot)
+export const LIMITE_PAPIERS_MS = 50000;
+/** Erreurs des suites de la nuit (demandes, boîte, rien en trop, versions) : une seule = ok: false. @param {Record<string, any>} suites */
+export function erreursSuites(suites) {
+  return Object.entries(suites).filter(([, v]) => v && v.erreur).map(([k, v]) => `${k} : ${String(v.erreur).slice(0, 160)}`);
+}
+/** @param {{ annee?: string | number | null, limite?: number, faire?: (o: { annee?: any }) => Promise<any> }} [o] */
+export async function papiers({ annee, limite = LIMITE_PAPIERS_MS, faire = papiersSansLimite } = {}) {
+  return borne(faire({ annee }), limite).catch((e) => ({ ok: false, erreur: `papiers ${annee || ''} : ${String(e && e.message).slice(0, 160)}`.replace(/ {2}/, ' ') }));
+}
 /** @param {{ annee?: string | number | null }} [o] */
-export async function papiers({ annee } = {}) {
+async function papiersSansLimite({ annee } = {}) {
   const quand = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const { jetonServeur } = await import('./_tri.js');
   const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
@@ -303,9 +314,10 @@ export async function papiers({ annee } = {}) {
   // 06/12 (V6) : AVANT tout le reste (une lecture incomplète plus bas ne l'empêche plus) : versions « en attente », « à confirmer »
   // ou « divergentes » comparées aux fichiers de décisions et au registre réels, alertes « année validée » réessayées
   const versions = an === y ? await (await import('./_porte.js')).reconcilierNuit(at, y).catch((e) => ({ erreur: e.message })) : null;
-  // 07/12 (papiers de l'année en cours coupés à 55 s deux nuits de suite, réponse « lent » prise pour un succès) : les 4
-  // sociétés lues en même temps (avant : l'une après l'autre) ; même ordre, même résultat
-  etats.push(...await Promise.all(Object.keys(SOCIETES).map((s) => etatGestion(at, { societe: s, an }))));
+  // 07/12 (papiers de l'année en cours coupés à 55 s deux nuits de suite, réponse « lent » prise pour un succès) : les
+  // sociétés lues 2 par 2 (avant : l'une après l'autre ; 4 à la fois chargeait trop OneDrive) ; même ordre, même résultat
+  const ids = Object.keys(SOCIETES);
+  for (let i = 0; i < ids.length; i += 2) etats.push(...await Promise.all(ids.slice(i, i + 2).map((s) => etatGestion(at, { societe: s, an }))));
   const incomplet = lecturesIncompletes(etats);
   if (incomplet.length) return { ok: false, erreur: 'lecture incomplète : tâche non créée', incomplet, versions };
   const liste = papiersJamaisDemandes(etats, quand).map((x) => `${an} · ${x}`);
@@ -321,7 +333,9 @@ export async function papiers({ annee } = {}) {
   const boite = await questionsBoiteNuit(etats, an).catch((e) => ({ erreur: e.message }));
   // 06/12 (COL18) : rien en trop : facture rangée de l'année en cours sans paiement (ou payée de ta poche hors note de frais) = question
   const rien = an === y ? await (await import('./_rien_en_trop.js')).rienEnTropNuit(an, { at }).catch((e) => ({ erreur: e.message })) : null;
-  return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher, demandes: seules, boite, rien_en_trop: rien, versions };
+  // 07/12 (relecture) : une suite en échec n'est plus un « ok » (robot rouge, erreurs affichées par controles-nuit.yml)
+  const erreurs = erreursSuites({ demandes: seules, boite, rien_en_trop: rien, versions });
+  return { ok: !erreurs.length, ...(erreurs.length ? { erreur: erreurs.join(' ; '), erreurs } : {}), papiers: liste.length, liste, a_trancher: trancher.length, trancher, demandes: seules, boite, rien_en_trop: rien, versions };
 }
 async function questionsBoiteNuit(etats, an) {
   const { coeurActif } = await import('./_coeur/robots.js');
@@ -355,15 +369,17 @@ async function demandesSeules(etats, quand, anneePassee) {
 // les calculs des 4 outils et « ce qui manque » (LMNP 2025 et 2026, sociétés) répondent sans erreur et en temps réel.
 // 07/12 (robot de sauvegarde rouge chaque nuit : « ce qui manque LMNP 2025 » et « participations » coupés à 20 s, partie 3
 // coupée à 60 s le 06/12) : une étape est coupée (ratée) seulement quand elle ne tiendrait plus dans les 60 s de Vercel
-// (maxDuration de api/home.js, LIMITE_ETAPE_MS = 50 s, 10 s de marge) ; au-delà de 20 s (TEMPS_REEL_MS) elle reste
+// (maxDuration de api/home.js, LIMITE_ETAPE_MS = 45 s, 15 s de marge) ; au-delà de 20 s (TEMPS_REEL_MS) elle reste
 // signalée « lente » (champ lents, avertissement GitHub dans .github/workflows/controles-nuit.yml), jamais muette.
-// Chaque étape lourde a sa propre partie (son propre appel), donc vraiment ses 50 s : 1 = schéma, écrans, base commune,
+// Chaque étape lourde a sa propre partie (son propre appel), donc vraiment ses 45 s : 1 = schéma, écrans, base commune,
 // calculs ; 2 et 3 = LMNP année passée et année en cours ; 4 et suivantes = une société chacune (PARTIES_CONTROLE en tout).
 export const TEMPS_REEL_MS = 20000;
-export const LIMITE_ETAPE_MS = 50000;
-export function bilanControle(controles) {
-  const rates = controles.filter((c) => !c.ok || c.ms > LIMITE_ETAPE_MS);
-  const lents = controles.filter((c) => c.ok && c.ms > TEMPS_REEL_MS && c.ms <= LIMITE_ETAPE_MS);
+export const LIMITE_ETAPE_MS = 45000;
+// 07/12 (relecture) : contrôle après mise en ligne (sans partie, surveillance.yml) : 20 s par étape, comme avant (limite = TEMPS_REEL_MS)
+/** @param {any[]} controles @param {{ limite?: number }} [o] */
+export function bilanControle(controles, { limite = LIMITE_ETAPE_MS } = {}) {
+  const rates = controles.filter((c) => !c.ok || c.ms > limite);
+  const lents = controles.filter((c) => c.ok && c.ms > TEMPS_REEL_MS && c.ms <= limite);
   return {
     ok: !rates.length,
     rates: rates.map((c) => `${c.nom} : ${c.ok ? `trop lent (${Math.round(c.ms / 1000)} s)` : c.erreur}`),
@@ -376,13 +392,13 @@ export function bilanControle(controles) {
 export const borne = (p, ms) => Promise.race([p, new Promise((_, ko) => { const t = setTimeout(() => ko(new Error(`trop lent (coupé à ${Math.round(ms / 1000)} s)`)), ms); t.unref?.(); })]);
 /** Nombre de parties du contrôle de nuit (1 + 2 années LMNP + une par société). */
 export const partiesControle = (nbSocietes) => 3 + nbSocietes;
-// sans partie (0, robot de surveillance après mise en ligne) = tout, dans 45 s ; avec partie = une partie, dans 52 s
+// sans partie (0, robot de surveillance après mise en ligne) = tout, dans 45 s, 20 s par étape ; avec partie = une partie, dans 47 s
 export async function controle({ partie = 0, finA = Date.now() + (partie ? LIMITE_ETAPE_MS + 2000 : 45000) } = {}) {
-  const controles = [];
+  const controles = [], limite = partie ? LIMITE_ETAPE_MS : TEMPS_REEL_MS;
   const essai = async (nom, fn) => {
     if (Date.now() > finA - 1000) return controles.push({ nom, ok: false, ms: 0, erreur: 'pas eu le temps (sauté)' });
     const a = Date.now();
-    try { const r = await borne(Promise.resolve().then(fn), Math.min(LIMITE_ETAPE_MS, finA - a)); controles.push({ nom, ok: !(r && (r.erreur || r.error)), ms: Date.now() - a, ...(r && (r.erreur || r.error) ? { erreur: String(r.erreur || r.message || r.error).slice(0, 120) } : {}) }); }
+    try { const r = await borne(Promise.resolve().then(fn), Math.min(limite, finA - a)); controles.push({ nom, ok: !(r && (r.erreur || r.error)), ms: Date.now() - a, ...(r && (r.erreur || r.error) ? { erreur: String(r.erreur || r.message || r.error).slice(0, 120) } : {}) }); }
     catch (e) { controles.push({ nom, ok: false, ms: Date.now() - a, erreur: String(e.message).slice(0, 120) }); }
   };
   const { etatGestion, SOCIETES, CHRONO } = await import('./_gestion.js');
@@ -428,7 +444,7 @@ export async function controle({ partie = 0, finA = Date.now() + (partie ? LIMIT
       if (c && CHRONO[s]) c.erreur = `${c.erreur || ''} [chrono ${Object.entries(CHRONO[s]).map(([k, v]) => `${k} ${v} ms`).join(', ')}]`.trim();
     }
   }
-  return bilanControle(controles);
+  return bilanControle(controles, { limite });
 }
 
 // 05/12 (SEC1, ST2) : la sauvegarde de nuit, restauration vérifiée, note sa date : la porte d'écriture compta (api/_porte.js)

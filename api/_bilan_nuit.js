@@ -124,7 +124,7 @@ export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, 
   controles.push(...await enCours);
   const temoin = await cq.verifierTemoin({ lire: lit, date });
   if (!temoin.ok && !controles.some((c) => c.decl === 'contrôle quotidien' && c.bloquant && /n’a pas tourné|témoin/.test(c.message))) controles.push({ decl: 'contrôle quotidien', message: temoin.raison, bloquant: temoin.lecture });
-  // V8 : contrôle du contrôle du mois absent ou pas bon = ligne visible (la tâche du mois est créée par le robot de sauvegarde)
+  // V8 : contrôle du contrôle du mois absent ou pas bon = ligne visible (la tâche du mois est créée par le robot « Contrôles de nuit », .github/workflows/controles-nuit.yml, depuis le 07/12)
   controles.push(...await Promise.all([lit('controle-du-controle'), import('./_controle_controle.js')]).then(([j, c]) => { const m = c.alerteDuMois(valeurEtat(j), date); return m ? [{ decl: 'contrôle du contrôle', message: m, bloquant: false }] : []; }, (e) => [{ decl: 'contrôle du contrôle', message: `trace illisible : ${e.message}`, bloquant: false }]));
   const nuit = jugerNuit({ sauvegarde, robotsEnPanne: robots, echeances: ech, arrivee, controles, maintenant });
   const ancien = await lit('compteur-nuits').then(valeurEtat).catch(() => null);

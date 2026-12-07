@@ -56,11 +56,19 @@ test('contrôle de bout en bout : raté si une étape échoue ou ne tient plus d
   assert.equal(b.ok, false);
   assert.deepEqual(b.rates, ['calculs FCI : écart 0,02 €']);
   assert.deepEqual(b.lents, ['ce qui manque LMNP 2026 : lent (20 s, plus de 20 s)'], 'lenteur jamais muette');
-  // 07/12 : coupée (ratée) seulement au-delà de 50 s, sous les 60 s de api/home.js (maxDuration)
+  // 07/12 : coupée (ratée) seulement au-delà de 45 s, sous les 60 s de api/home.js (maxDuration)
+  assert.equal(LIMITE_ETAPE_MS, 45000);
   const maxDuration = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')).functions['api/home.js'].maxDuration;
-  assert.ok(LIMITE_ETAPE_MS + 5000 <= maxDuration * 1000, 'une étape coupée laisse le temps de répondre avant Vercel');
-  assert.deepEqual(bilanControle([{ nom: 'x', ok: true, ms: LIMITE_ETAPE_MS + 1 }]).rates, ['x : trop lent (50 s)']);
-  assert.match(bilanControle([{ nom: 'ce qui manque participations', ok: false, ms: LIMITE_ETAPE_MS, erreur: 'trop lent (coupé à 50 s)' }]).rates[0], /coupé à 50 s/);
+  assert.ok(LIMITE_ETAPE_MS + 10000 <= maxDuration * 1000, 'une étape coupée laisse le temps de répondre avant Vercel');
+  assert.deepEqual(bilanControle([{ nom: 'x', ok: true, ms: LIMITE_ETAPE_MS + 1 }]).rates, ['x : trop lent (45 s)']);
+  assert.match(bilanControle([{ nom: 'ce qui manque participations', ok: false, ms: LIMITE_ETAPE_MS, erreur: 'trop lent (coupé à 45 s)' }]).rates[0], /coupé à 45 s/);
+  // relecture du 07/12 : contrôle après mise en ligne (sans partie) : 20 s par étape, plus de 20 s = raté (comme avant)
+  const apres = bilanControle([{ nom: 'ce qui manque LMNP 2026', ok: true, ms: TEMPS_REEL_MS + 1 }], { limite: TEMPS_REEL_MS });
+  assert.equal(apres.ok, false); assert.deepEqual(apres.rates, ['ce qui manque LMNP 2026 : trop lent (20 s)']); assert.deepEqual(apres.lents, []);
+  const gs = readFileSync(new URL('../api/_garde.js', import.meta.url), 'utf8');
+  assert.match(gs, /limite = partie \? LIMITE_ETAPE_MS : TEMPS_REEL_MS/); assert.match(gs, /borne\(Promise\.resolve\(\)\.then\(fn\), Math\.min\(limite, finA - a\)\)/);
+  assert.match(gs, /return bilanControle\(controles, \{ limite \}\);/);
+  assert.match(readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8'), /quoi=controle" /, 'surveillance : contrôle sans partie');
   // une partie par étape lourde : le robot de nuit appelle exactement toutes les parties ; partie inconnue = ratée
   const { SOCIETES } = await import('../api/_gestion.js');
   const n = partiesControle(Object.keys(SOCIETES).length);
@@ -84,7 +92,7 @@ test('recette : une correction ne va dans l’appli de Franck (main) qu’après
 });
 
 test('07/12 lenteur de nuit : un dossier suivi dans un autre est pris dans la lecture du parent, même résultat (5 niveaux sous chacun)', async () => {
-  const { lecturesDossiers, restreindreLecture, SOCIETES, cheminsGroupe } = await import('../api/_gestion.js');
+  const { lecturesDossiers, restreindreLecture, lireDossiers, SOCIETES, cheminsGroupe } = await import('../api/_gestion.js');
   const P = 'A/131.Othenys (SAS)', E = `${P}/Administratif`;
   const l = lecturesDossiers([P, E, 'B/215 - Banque', `${P}/Archive 2020/x`, 'C/1/2/3/4/5/6/7', 'C/1']);
   assert.deepEqual(l, [
@@ -107,23 +115,64 @@ test('07/12 lenteur de nuit : un dossier suivi dans un autre est pris dans la le
   assert.ok(!parent.fichiers.some((f) => f.dossier === `${E}/${prof(5)}`), 'parent : Administratif/… à 6 niveaux exclu');
   assert.ok(enfant.dossiers.includes(`${E}/${prof(5)}`) && !enfant.dossiers.includes(`${E}/${prof(6)}`), 'enfant : 5 niveaux sous lui');
   assert.ok(enfant.fichiers.every((f) => f.dossier.startsWith(E)) && enfant.absent === false);
-  assert.deepEqual(restreindreLecture({ fichiers: [], dossiers: [P], absent: false }, P, E), { fichiers: [], dossiers: [], absent: true }, 'sous-dossier introuvable = absent');
+  assert.equal(restreindreLecture({ fichiers: [], dossiers: [P], absent: false }, P, E), null, 'sous-dossier pas retrouvé chez le parent : à relire seul, jamais « absent »');
+  assert.equal(restreindreLecture({ fichiers: [], dossiers: [], absent: true }, P, E), null, 'parent absent : sous-dossier relu seul');
+  assert.deepEqual(restreindreLecture({ fichiers: [], dossiers: [], absent: true }, P, P), { fichiers: [], dossiers: [], absent: true }, 'parent lui-même absent');
   assert.deepEqual(restreindreLecture({ fichiers: [], erreur: 'OneDrive ne répond pas' }, P, E), { fichiers: [], erreur: 'OneDrive ne répond pas' }, 'erreur du parent = erreur du sous-dossier (lecture incomplète dite)');
-  assert.deepEqual(restreindreLecture({ fichiers: [], dossiers: [], absent: true }, P, E).absent, true);
+  // relecture du 07/12 (GRAVE) : sous-dossier écrit autrement sur OneDrive (majuscules, accents en NFD) : retrouvé, chemins
+  // rendus comme une lecture à part (à partir du chemin suivi)
+  const maj = restreindreLecture({ fichiers: [{ id: 'm', nom: 'statuts.pdf', dossier: `${P}/ADMINISTRATIF/2025` }], dossiers: [P, `${P}/ADMINISTRATIF`, `${P}/ADMINISTRATIF/2025`], absent: false }, P, E);
+  assert.deepEqual(maj, { fichiers: [{ id: 'm', nom: 'statuts.pdf', dossier: `${E}/2025` }], dossiers: [E, `${E}/2025`], absent: false });
+  const Q = 'B/Société', D = `${Q}/Comptabilité`, nfd = `${Q}/${'Comptabilité'.normalize('NFD')}`;
+  assert.notEqual(nfd, D);
+  const acc = restreindreLecture({ fichiers: [{ id: 'a', nom: 'bilan.pdf', dossier: nfd }], dossiers: [Q, nfd], absent: false }, Q, D);
+  assert.deepEqual(acc, { fichiers: [{ id: 'a', nom: 'bilan.pdf', dossier: D }], dossiers: [D], absent: false });
+  // lireDossiers : lu par le parent quand il y est (ADMINISTRATIF, accent NFD), relu seul sinon ; jamais « absent » conclu
+  const appels = [];
+  const arbre = {
+    [P]: { fichiers: [{ id: 'x', nom: 'x.pdf', dossier: `${P}/ADMINISTRATIF` }], dossiers: [P, `${P}/ADMINISTRATIF`], absent: false },
+    [Q]: { fichiers: [], dossiers: [Q], absent: false }, // « Comptabilité » pas vu chez le parent (droits, déplacé pendant la lecture)
+    [D]: { fichiers: [{ id: 'y', nom: 'y.pdf', dossier: D }], dossiers: [D], absent: false }
+  };
+  const m = await lireDossiers([P, E, Q, D], async (c, o) => { appels.push([c, o.niveaux]); return arbre[c]; });
+  assert.deepEqual(appels, [[P, 6], [Q, 6], [D, 5]], 'Administratif pris chez le parent ; Comptabilité introuvable chez le parent = relu seul');
+  assert.deepEqual(m.get(E).fichiers.map((f) => f.dossier), [E]); assert.equal(m.get(D).absent, false); assert.deepEqual(m.get(D).fichiers.map((f) => f.id), ['y']);
+  const panne = await lireDossiers([P, E], async () => { throw new Error('OneDrive ne répond pas'); });
+  assert.deepEqual([...panne.values()].map((x) => x.erreur), ['OneDrive ne répond pas', 'OneDrive ne répond pas']);
+  await assert.rejects(lireDossiers([P], async () => { throw Object.assign(new Error('Accès OneDrive refusé'), { reconnect: true }); }), /refusé/);
   const g = readFileSync(new URL('../api/_gestion.js', import.meta.url), 'utf8');
-  assert.match(g, /fichiersDe\(at, l\.chemin, \{ niveaux: l\.niveaux \}\)/);
+  assert.match(g, /lireDossiers\(chemins, \(ch, o\) => fichiersDe\(at, ch, o\)\)/);
   assert.match(readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8'), /d\.niveau < niveaux && !\/archive\/i/);
 });
 
-test('07/12 papiers : les 4 sociétés lues en même temps ; OneDrive qui demande d’attendre (429) : attente suivie, 5 s au plus', async () => {
+test('07/12 papiers : 2 sociétés à la fois, limite de temps (ok: false), suites en échec = ok: false ; OneDrive 429 : attente suivie, 5 s au plus', async () => {
+  const { papiers, erreursSuites, LIMITE_PAPIERS_MS } = await import('../api/_garde.js');
   const garde = readFileSync(new URL('../api/_garde.js', import.meta.url), 'utf8');
-  const i = garde.indexOf('export async function papiers(');
-  assert.match(garde.slice(i, i + 2500), /Promise\.all\(Object\.keys\(SOCIETES\)\.map\(\(s\) => etatGestion\(at, \{ societe: s, an \}\)\)\)/);
+  const i = garde.indexOf('async function papiersSansLimite(');
+  assert.match(garde.slice(i, i + 2500), /for \(let i = 0; i < ids\.length; i \+= 2\) etats\.push\(\.\.\.await Promise\.all\(ids\.slice\(i, i \+ 2\)\.map\(\(s\) => etatGestion\(at, \{ societe: s, an \}\)\)\)\);/);
+  // limite de temps : sous les 55 s du filet de api/_lib.js, réponse ok: false lisible au lieu de la coupure de Vercel
+  assert.ok(LIMITE_PAPIERS_MS < 55000);
+  const lent = await papiers({ annee: 2026, limite: 20, faire: () => new Promise((ok) => setTimeout(() => ok({ ok: true }), 300)) });
+  assert.equal(lent.ok, false); assert.match(lent.erreur, /papiers 2026 : trop lent/);
+  assert.deepEqual(await papiers({ annee: 2026, limite: 1000, faire: async () => ({ ok: true, papiers: 0 }) }), { ok: true, papiers: 0 });
+  // suites : une seule en échec = ok: false avec son erreur
+  assert.deepEqual(erreursSuites({ demandes: { brouillons: 2 }, boite: null, rien_en_trop: { erreur: 'OneDrive 503' }, versions: { erreur: 'registre illisible' } }), ['rien_en_trop : OneDrive 503', 'versions : registre illisible']);
+  assert.deepEqual(erreursSuites({ demandes: {}, boite: {}, rien_en_trop: null, versions: null }), []);
+  assert.match(garde, /const erreurs = erreursSuites\(\{ demandes: seules, boite, rien_en_trop: rien, versions \}\);\n\s+return \{ ok: !erreurs\.length,/);
+  const y = readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8');
+  assert.match(y, /\.erreurs\[\]\? \| "  en échec : \\\(\.\)"/, 'erreurs des suites affichées par le robot');
+  // OneDrive qui demande d'attendre : délai suivi (5 s au plus), aucune attente après le dernier essai
   const { g } = await import('../api/_jsonsur.js');
-  const avant = globalThis.fetch, attentes = [], st = globalThis.setTimeout;
-  let n = 0;
-  globalThis.fetch = /** @type {any} */ (async () => (++n < 3 ? { status: 429, ok: false, headers: new Headers({ 'retry-after': n === 1 ? '2' : '30' }) } : { status: 200, ok: true, headers: new Headers(), json: async () => ({ v: 1 }) }));
+  const avant = globalThis.fetch, st = globalThis.setTimeout;
+  let attentes = [], n = 0;
   globalThis.setTimeout = /** @type {any} */ ((f, ms) => { attentes.push(ms); return st(f, 0); });
-  try { assert.deepEqual(await g('jeton', '/me/drive/x'), { v: 1 }); } finally { globalThis.fetch = avant; globalThis.setTimeout = st; }
-  assert.deepEqual(attentes, [2000, 5000]);
+  try {
+    globalThis.fetch = /** @type {any} */ (async () => (++n < 3 ? { status: 429, ok: false, headers: new Headers({ 'retry-after': n === 1 ? '2' : '30' }) } : { status: 200, ok: true, headers: new Headers(), json: async () => ({ v: 1 }) }));
+    assert.deepEqual(await g('jeton', '/me/drive/x'), { v: 1 });
+    assert.deepEqual(attentes, [2000, 5000]);
+    attentes = []; n = 0;
+    globalThis.fetch = /** @type {any} */ (async () => { n++; return { status: 503, ok: false, headers: new Headers() }; });
+    await assert.rejects(g('jeton', '/me/drive/x'), /OneDrive ne répond pas/);
+    assert.deepEqual([n, attentes], [3, [600, 1200]], '3 essais, 2 attentes : rien après le dernier');
+  } finally { globalThis.fetch = avant; globalThis.setTimeout = st; }
 });
