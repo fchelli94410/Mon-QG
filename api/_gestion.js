@@ -413,7 +413,7 @@ export async function paypalJugees(at, an, lire = null, deps = {}) {
 const CONSIGNE_ENTREES = 'Chaque entrée de entrees.questions est une question obligatoire : demande à Franck ce que c’est (ou prouve-le sur un papier), puis decider_gestion avec cle = entrees.questions[].cle et la réponse.';
 /** 05/12 (COL5) : débits des relevés de FCI ou Chelsy jugés contre les fichiers de la société ; null = pas de relevés configurés
  * @param {any} at @param {any} soc @param {number} an @param {Map<string, any>} lus @param {Record<string, string>} decisions @param {any} [lire] */
-export async function debitsSociete(at, soc, an, lus, decisions, lire = null, deps = /** @type {{ paypal?: () => Promise<any>, aujourdhui?: string, decisionsLmnp?: any, recusDons?: any }} */ ({})) {
+export async function debitsSociete(at, soc, an, lus, decisions, lire = null, deps = /** @type {{ paypal?: () => Promise<any>, aujourdhui?: string, decisionsLmnp?: any, recusDons?: any, controles?: () => Promise<any[]> }} */ ({})) {
   // 06/12 (COL5 perso) : relevés perso déjà pointés par le robot LMNP ; on reprend son résultat (lire = contenu du pointage, tests)
   if (soc.id === 'perso') {
     if (!PERSO.releves) return { juge: null, erreurs: [] };
@@ -457,7 +457,8 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
   const { jugerDebitsSociete } = await import('./_banque_societe.js');
   const fichiers = [...lus.values()].flatMap((v) => (v && v.fichiers) || []).filter((f, i, t) => t.findIndex((y) => y.id === f.id) === i);
   // règles propres au compte d'abord (compte-titres), puis celles de la société
-  const juge = jugerDebitsSociete({ operations, fichiers, regles: [...regles, ...(rcfg.regles || [])], decisions, attendue: true, an, couverture, comptes: rcfg.comptes || [{ compte: rcfg.compte }], nonLus, ...(deps.aujourdhui ? { maintenant: Date.parse(deps.aujourdhui + 'T12:00:00Z') } : {}) }); // V3 : un mois attendu sans relevé lu, compte par compte, ou un relevé illisible
+  const controles = !deps.controles ? null : await Promise.resolve().then(deps.controles).catch((e) => { if (e.reconnect) throw e; erreurs.push(`factures en devise non rapprochées : contrôles des factures non lus (${e.message})`); return null; }); // 07/12 (COL21) : factures en devise et fichiers disparus (etatGestion passe deps.controles)
+  const juge = jugerDebitsSociete({ operations, fichiers, regles: [...regles, ...(rcfg.regles || [])], decisions, attendue: true, an, couverture, comptes: rcfg.comptes || [{ compte: rcfg.compte }], nonLus, controles, listeComplete: ![...lus.values()].some((v) => v && v.erreur), ...(deps.aujourdhui ? { maintenant: Date.parse(deps.aujourdhui + 'T12:00:00Z') } : {}) }); // V3 : un mois attendu sans relevé lu, compte par compte, ou un relevé illisible
   // 06/12 (COL12) : les entrées d'argent aussi : reconnue = classée, inconnue = question obligatoire, mois vide = sans objet
   const { jugerEntrees } = await import('./_banque_entrees.js');
   const e = jugerEntrees({ operations, regles: [...regles, ...(rcfg.regles || [])], familles: (CONFIG_GESTION.entrees && CONFIG_GESTION.entrees.familles) || [], decisions, couverture });
@@ -551,7 +552,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   // 06/12 : les deux en même temps (lisent les fichiers sans les changer)
   const [{ banque, erreurs: erreursBanque }, { juge: jugeBanque, erreurs: erreursDebits }] = await Promise.all([
     fini('relevés (COL12)', relevesPourBanque(at, soc, an, lus)),
-    fini('débits jugés (COL5)', debitsSociete(at, soc, an, lus, decisions, pReleves ? () => pReleves : null))
+    fini('débits jugés (COL5)', debitsSociete(at, soc, an, lus, decisions, pReleves ? () => pReleves : null, { controles: () => import('./_facture_controle.js').then((m) => m.controlesDeSociete(soc.id)) }))
   ]);
   const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, persoNotes, fiches, banque), ...(jugeBanque ? { banque: jugeBanque } : {}), ...(doublons.length ? { doublons } : {}), fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches ? fiches.size : 0 }, ...(fichesErreur ? { sourcesNonLues: [messageFiches(fichesErreur)], fiable: false } : {}), verifDemandes: { mails: envois.length, erreur: envoisErreur, ...(envoisCoupe ? { coupe: true } : {}) }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, ...(notesErreur ? { verifNotes: { erreur: notesErreur } } : {}) });
   if (soc.id === 'perso') {

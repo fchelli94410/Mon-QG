@@ -256,7 +256,7 @@ export async function lireUneFiche(f, { lire, ia, maintenant = () => new Date().
   let r = null;
   try { r = await ia(consigneIA({ nom: f.nom, dossier: f.dossier, texte, docs: f.docs, biens: f.biens })); } catch (e) { r = null; console.warn('pieces ia', (e && e.message) || e); }
   // 06/12 (COL21) : facture d'une société : client, devise et TVA autoliquidée lus (api/_facture_controle.js), gardés à part
-  const ctl = (fi) => { const c = controleDePiece(f, texte, { facture: lu.facture, fournisseur: fi.fournisseur, annee: String(fi.periode || '').slice(0, 4) || null }); return c ? { controle: c } : {}; };
+  const ctl = (fi) => { const c = controleDePiece(f, texte, { facture: lu.facture, fournisseur: fi.fournisseur, annee: String(fi.periode || '').slice(0, 4) || null, periode: fi.periode || null }); return c ? { controle: c } : {}; };
   if (!r || !r.out) { const fi = { ...vide, ...ficheFacture(vide, lu.facture) }; return { ...base, date_piece: dateDePiece(f.nom, lu.facture), ...fi, erreur: 'ia indisponible', ...emp, ...ctl(fi) }; }
   const fiche = ficheDepuisIA(r.out, { docs: f.docs, biens: f.biens, bienSource: f.bien || null });
   const fi = { ...fiche, ...ficheFacture(fiche, lu.facture) };

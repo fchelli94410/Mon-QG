@@ -9,11 +9,16 @@
 //   06/12 (COL9) : ou une facture pour 2 à 3 débits (montant du fichier = leur somme), ou 2 fichiers pour 1 débit (somme des 2
 //   = le débit) ; chaque fois daté à 45 jours au plus de chaque débit et avec un mot du fournisseur commun ; un fichier ne sert qu'une fois ;
 // - à justifier : rien de tout cela.
+// 07/12 (COL21) : facture en devise (contrôle lu sur la facture, api/_facture_controle.js) : rapprochée seulement si UN seul débit
+// en euros resté à justifier correspond au taux moyen de l'année à ±3 %, daté dans la fenêtre de la facture, même tiers ;
+// plusieurs débits possibles (ou un débit visé par plusieurs factures) = question, jamais un choix deviné ; aucun = manque ;
+// taux estimé (moyenne BCE pas encore publiée) = « à confirmer ». Fichier contrôlé qui n'existe plus = « fichier disparu ».
 // Règle pure, sans réseau (tests/banque-societe.test.js).
 import { jugerBanque, STATUTS_BANQUE, statutJuge, couvertureDesLignes, couverturePointage } from './_banque_juge.js';
 // V5 (06/12) : règles uniques du rapprochement relevé ↔ pièce : montant au centime, fenêtre écrite par type de pièce, tiers
 // concordant, somme exacte, une pièce pour une ligne au plus (api/_rapprochement.js)
 import { dansFenetre, typePiece, tiersConcorde, tiersDuNom, sommeExacteCentimes, FENETRES, dateDuNom } from './_rapprochement.js';
+import { rapprocherDevise } from './_facture_controle.js';
 
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const jour = (d) => Date.parse(`${d}T12:00:00Z`) / 86400000;
@@ -91,8 +96,46 @@ function rapprocherGroupes(lignes, fs, pris, prendre) {
   }
 }
 
+/**
+ * 07/12 (COL21) : factures en devise ↔ débits en euros restés « à justifier » (lignes modifiées sur place).
+ * factures = [{ f: fichier (fichierBanque), c: contrôle gardé ({ devise, montant_devise, annee, fournisseur, date, periode }) }].
+ * Rend un statut par facture : « rapprochée » (un seul débit possible, et visé par cette seule facture), « question » (plusieurs
+ * débits possibles, débit visé par plusieurs factures, montant ou date non lus), « manque » (aucun débit). Jamais de choix deviné.
+ * @param {any[]} lignes @param {{ f: any, c: any }[]} factures
+ */
+export function rapprocherFacturesDevise(lignes, factures) {
+  const tol = (r) => `${r.attendu.toFixed(2).replace('.', ',')} € attendus`;
+  const vus = factures.map(/** @returns {any} */ ({ f, c }) => {
+    const base = { fichier: f.nom, devise: c.devise, montant: Number(c.montant_devise) > 0 ? Number(c.montant_devise) : null };
+    if (!base.montant) return { ...base, statut: 'question', raison: `montant en ${c.devise} non lu sur la facture : rapprochement impossible, à vérifier` };
+    const mois = /^\d{4}-\d\d$/.test(String(c.periode || '')) ? String(c.periode) : null;
+    const periode = f.paye || (f.date ? periodeDe(f) : c.date || (mois ? { du: `${mois}-01`, au: finDuMois(`${mois}-01`) } : null));
+    if (!periode) return { ...base, statut: 'question', raison: 'date de la facture non lue : rapprochement impossible, à vérifier' };
+    const annee = c.annee || Number(String(typeof periode === 'string' ? periode : periode.du).slice(0, 4));
+    const tiers = c.fournisseur || tiersDuNom(f.nom), type = f.paye ? 'paye' : typePiece(f.nom);
+    const candidats = lignes.filter((l) => l.statut === 'à justifier' && dansFenetre(type, periode, l.date) && tiersConcorde(tiers, l.libelle))
+      .map((l) => ({ l, r: rapprocherDevise({ montant: Number(base.montant), devise: c.devise, annee }, l.montant) })).filter((x) => x.r.ok);
+    return { ...base, annee, candidats };
+  });
+  const vise = new Map();
+  for (const x of vus) for (const k of x.candidats || []) vise.set(k.l, (vise.get(k.l) || 0) + 1);
+  return vus.map((x) => {
+    if (!x.candidats) return x;
+    const { candidats, ...b } = x;
+    if (!candidats.length) return { ...b, statut: 'manque', raison: 'aucun débit resté à justifier à 3 % près du montant converti, même fournisseur, à une date proche de la facture' };
+    if (candidats.length > 1 || vise.get(candidats[0].l) > 1) {
+      const raison = candidats.length > 1 ? `${candidats.length} débits possibles : lequel paie cette facture ?` : 'ce débit correspond aussi à une autre facture en devise : laquelle paie-t-il ?';
+      return { ...b, statut: 'question', raison, debits: candidats.map(({ l, r }) => ({ cle: l.cle, date: l.date, montant: l.montant, attendu: r.attendu, ecart: r.ecart, estime: r.estime })) };
+    }
+    const { l, r } = candidats[0], i = lignes.indexOf(l), { compteProbable: _c, lib: _l, ...lb } = l;
+    const devise = { montant: b.montant, devise: b.devise, taux: r.taux, source: r.source, attendu: r.attendu, ecart: r.ecart };
+    lignes[i] = { ...lb, statut: 'justifié', justif: b.fichier, devise, ...(r.estime ? { approx: true, raisonApprox: `${r.source} : moyenne BCE de l'année pas encore publiée, à confirmer (${tol(r)})` } : {}) };
+    return { ...b, statut: 'rapprochée', debit: l.cle, attendu: r.attendu, ecart: r.ecart, taux: r.source, ...(r.estime ? { aConfirmer: true } : {}) };
+  });
+}
+
 // papier lu par son nom : montants, date (jour connu ou non), date de paiement, nom collé, mots du fournisseur
-/** @param {{ nom: string }} f */
+/** @param {{ nom: string, id?: string }} f @returns {any} */
 export function fichierBanque(f) {
   const sansExt = String(f.nom).replace(/\.\w{2,4}$/, '');
   // colle : nom aplati sans espaces ni signes, pour le 1 fichier / 1 débit (« OVHcloud », « GoogleWorkspace », « Freemobile »)
@@ -100,13 +143,20 @@ export function fichierBanque(f) {
 }
 
 /**
- * @param {{ operations: any[], fichiers: { nom: string, lien?: string }[], regles?: any[], decisions?: Record<string, string>, maintenant?: number, attendue?: boolean, an?: number|string|null, couverture?: { compte?: string, du?: string, au?: string }[]|null, comptes?: any[]|null, nonLus?: any[] }} o
+ * @param {{ operations: any[], fichiers: { nom: string, lien?: string, id?: string }[], regles?: any[], decisions?: Record<string, string>, maintenant?: number, attendue?: boolean, an?: number|string|null, couverture?: { compte?: string, du?: string, au?: string }[]|null, comptes?: any[]|null, nonLus?: any[], controles?: any[]|null, listeComplete?: boolean }} o
  * operations : [{ compte, date, libelle, montant, sens }] lues sur les relevés ; regles : règles « releves » de la société (première qui répond gagne)
+ * controles : contrôles gardés des factures de la société (COL21) ; listeComplete : tous les dossiers de l'année lus sans erreur
  */
-export function jugerDebitsSociete({ operations, fichiers, regles = [], decisions = {}, maintenant = Date.now(), attendue = false, an = null, couverture = null, comptes = null, nonLus = [] }) {
+export function jugerDebitsSociete({ operations, fichiers, regles = [], decisions = {}, maintenant = Date.now(), attendue = false, an = null, couverture = null, comptes = null, nonLus = [], controles = null, listeComplete = false }) {
   const debits = (operations || []).filter((o) => o && o.sens === 'debit').sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const fs = (fichiers || []).map(fichierBanque);
   const pris = new Set(), servis = new Set(), lignes = [];
+  // 07/12 (COL21) : facture en devise = rapprochée par sa devise seulement (jamais par son nom, jamais lue comme des euros) ;
+  // contrôle d'un fichier qui n'est plus dans les dossiers de l'année (tous lus) = « fichier disparu »
+  const parId = new Map(fs.filter((f) => f.id).map((f) => [f.id, f])), ctl = (controles || []).filter((c) => c && c.id);
+  const enDevise = ctl.filter((c) => parId.has(c.id) && c.devise && c.devise !== 'EUR').map((c) => ({ f: parId.get(c.id), c }));
+  for (const { f } of enDevise) pris.add(f);
+  const disparues = listeComplete && an != null ? ctl.filter((c) => !parId.has(c.id) && Number(c.annee) === Number(an)).map((c) => ({ id: c.id, nom: c.nom })) : [];
   const prendre = (f) => { for (const x of fs) if (memePapier(f, x)) pris.add(x); };
   const regleDe = (o) => regles.find((r) => r && r.re && (!r.comptes || r.comptes.includes(o.compte)) && (!r.sens || r.sens === 'debit') && (r.re instanceof RegExp ? r.re : new RegExp(r.re, 'i')).test(o.libelle));
   for (const o of debits) {
@@ -141,10 +191,11 @@ export function jugerDebitsSociete({ operations, fichiers, regles = [], decision
     if (parNom) { prendre(parNom); lignes.push({ ...base, statut: 'justifié', justif: parNom.nom, approx: true }); continue; }
     lignes.push({ ...base, statut: 'à justifier', ...(r ? { compteProbable: r.compte, lib: r.lib } : {}) });
   }
+  const facturesDevise = rapprocherFacturesDevise(lignes, enDevise);
   rapprocherGroupes(lignes, fs.filter((f) => !servis.has(f)), pris, prendre);
   // V3 : un mois attendu sans relevé lu = contrôle impossible (couverture des relevés, sinon déduite des opérations, crédits compris)
   const juge = jugerBanque(lignes, maintenant, { attendue, an, couverture: couverture || couvertureDesLignes(operations), comptes, nonLus });
-  return { ...juge, aJustifier: lignes.filter((l) => statutJuge(l) === 'à justifier'), lignes };
+  return { ...juge, aJustifier: lignes.filter((l) => statutJuge(l) === 'à justifier'), lignes, ...(facturesDevise.length ? { facturesDevise } : {}), ...(disparues.length ? { facturesDisparues: disparues } : {}) };
 }
 
 // 06/12 (COL5 perso) : les relevés perso (BRED, compte courant Crédit Agricole) sont déjà lus et pointés débit par débit par le robot

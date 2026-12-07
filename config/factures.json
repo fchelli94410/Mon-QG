@@ -46,7 +46,7 @@
  ],
  "devises": {
   "toleranceRapprochement": 0.03,
-  "//taux": "Taux moyen de l'année : 1 unité de la devise = taux € (moyenne BCE ; 2026 estimé, à remplacer par la moyenne réelle). Un taux lu sur la facture ou donné passe avant.",
+  "//taux": "Taux ESTIMÉS (1 unité de la devise = taux €), utilisés seulement quand l'année n'a pas sa moyenne officielle dans config/taux-bce.json (année en cours, ou pas encore publiée) : tout rapprochement fondé dessus reste « à confirmer ». Un taux lu sur la facture ou donné passe avant.",
   "taux": {
    "USD": {
     "2024": 0.924,
@@ -107,10 +107,7 @@
     "€"
    ]
   },
-  "//tolerance": "±3 % comme l'exigence COL21 du cahier ; un passage à 5 % (frais de change de la carte) demande l'accord de Franck.",
-  "tauxEstimes": [
-   "2026"
-  ]
+  "//tolerance": "±3 % comme l'exigence COL21 du cahier ; un passage à 5 % (frais de change de la carte) demande l'accord de Franck."
  },
  "paysUE": {
   "AT": [
