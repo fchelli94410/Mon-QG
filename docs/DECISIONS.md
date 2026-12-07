@@ -39,8 +39,8 @@ une ancienne raye l'ancienne ici, dans le même changement. Rien ne se décide h
 
 Réponses déjà trouvées, à ne pas redemander : régime réel simplifié pour les 3 (liasses 2025 déposées en série 2033 ;
 plafonds contrôlés par `api/_regime.js`, T8) ; forme : FCI = SARL à associé unique à l'IS, Chelsy Invest = société
-civile à l'IS (`config/gestion.json`) ; dépôt par ressaisie gratuite (D06) ; plateforme agréée : choix Kolecto ou
-Pennylane en cours, avant le 15/12/2026 (fiche « Fideliance : FCI, questions, visio 25/11 ») ; facture électronique
+civile à l'IS (`config/gestion.json`) ; dépôt par ressaisie gratuite (D06) ; plateforme agréée : Tiime, offre gratuite,
+choisie par Franck le 07/12/2026 (docs/ETUDE-TIIME.md ; ni Pennylane ni Kolecto) ; facture électronique
 de la LMNP : question écrite au SIE à préparer par Claude, envoyée par Franck (H4). Q-a tranchée le 05/12 (D14), Q-e le 05/12 (D15), Q-g le 05/12 (D16).
 TVA (Q-c, trouvée seul) : FCI est assujettie (comptes 445 dans sa balance, `config/fci.json`) ; Chelsy Invest n'a
 aucun compte de TVA dans sa balance 2025 tenue par Fideliance (`config/chelsy.json`) : traitée comme non assujettie,

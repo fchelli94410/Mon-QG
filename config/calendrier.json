@@ -413,10 +413,10 @@
       "date": "2026-09-01",
       "confirmee": false,
       "source": "CGI art. 289 bis ; impots.gouv.fr/depliant-la-facturation-electronique-en-4-questions et guide pratique du 1er septembre 2026 (réception obligatoire pour toutes les entreprises assujetties au 01/09/2026)",
-      "fait": null,
-      "applicabilite": "à confirmer",
+      "fait": "2026-12-07",
+      "applicabilite": "oui",
       "condition": "plateforme agréée de réception choisie pour FCI",
-      "raison": "question à Franck : « As-tu déjà choisi la plateforme agréée qui reçoit les factures électroniques de FCI (Kolecto, Pennylane ou une autre) ? Si oui, laquelle et depuis quand ? » ; remplir « fait » avec la date du choix"
+      "raison": "Tiime, offre gratuite (Free), choisie par Franck le 07/12/2026 (docs/ETUDE-TIIME.md)"
     },
     {
       "id": "emission-fci-2027",

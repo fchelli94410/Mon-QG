@@ -34,6 +34,7 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/fonctions-memoire.sql` | Fonctions SQL de la mémoire | en vigueur |
 | `docs/LMNP-GUIDE-EXPLOITATION.md` | Guide d'exploitation de l'outil LMNP (tests, commandes) | en partie périmé ; remplacé à l'étape 10 |
 | `docs/PROMPT-CADRAGE-COMPTA.md` | Consigne de la méthode compta en 10 étapes | en vigueur |
+| `docs/ETUDE-TIIME.md` | Étude : récupérer les factures reçues par Tiime (plateforme agréée de FCI, offre gratuite), avec sources | en vigueur |
 | `docs/ETUDE-NUITEES.md` | Étude des meilleures méthodes pour compter les nuits de courte durée (Booking, Airbnb, Abritel, Smoobu, Cleerz, DAC7), avec sources | en vigueur |
 | `docs/LISTE-100.md` | Liste figée des points restants pour finir l'application à 100 % (rien n'est ajouté sans Franck) | en vigueur |
 | `docs/POINT-ETAPE.md` | Où on en est, nouvelle façon de travailler (un sujet à la fois), ordre des sujets | en vigueur |

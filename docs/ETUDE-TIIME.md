@@ -24,7 +24,7 @@ Seule FCI est clairement concernée (assujettie à la TVA) ; LMNP et Chelsy pré
 Offres (ma-facture-electronique.org, comparateur-efacturation.fr) : Free = plateforme agréée incluse (réception,
 émission Factur-X) ; Smart 17,99 € HT/mois (0 à 1 salarié), facturé à l'année.
 
-## Option retenue (sous réserve de l'offre choisie par Franck)
+## Option retenue (offre gratuite choisie par Franck le 07/12/2026)
 1. Les factures reçues dans Tiime vont dans `FRAIS {an}` de FCI : export du mois (Smart) ou téléchargement une à une (Free,
    à vérifier sur la 1re vraie facture) ; Mon QG les lit comme les autres (XML si présent, sinon PDF par le robot des pièces).
 2. Rappel mensuel « factures reçues dans Tiime » dans la case du mois de FCI, et COL10 passé « fait » seulement après une
@@ -39,5 +39,5 @@ Offres (ma-facture-electronique.org, comparateur-efacturation.fr) : Free = plate
 - « L'API libre de Make » : non documentée et connexion par mot de passe : écartée.
 
 ## À fournir par Franck
-- L'offre Tiime choisie (Free ou Smart) et la date d'ouverture du compte FCI.
+- Offre : gratuite (Franck, 07/12/2026). Reste : la date d'ouverture du compte FCI.
 - La 1re vraie facture reçue dans Tiime (pour le test sur données réelles).
