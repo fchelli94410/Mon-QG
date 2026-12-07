@@ -25,6 +25,7 @@
 | `api/_tva_declarations.js` | Déclarations de TVA de FCI comparées aux lignes du FEC (S7) : 4457x net et 4452, 4456x, liquidations 44551 (écart « à vérifier ») au centime ; inconnu sans déclaration ; tâche SIE pour Chelsy (06/12) |
 | `api/_societes_annuel.js` | Exercice d'une société pour l'écran « Déclaration » (S1, S5, S7) : FEC contrôlé (échec bloquant), comptes annuels, décision, TVA, tâches de Franck ; tâches fixes créées la nuit par le robot « papiers » (06/12) |
 | `api/_releves.js` | Relevés du Crédit Agricole (comptes courants et comptes excédent de FCI et Chelsy) lus dans OneDrive, contrôlés au centime, enchaînés mois par mois et classés en écritures par règles (compte d'attente 471000 sinon) (05/12, failles A17, A18) |
+| `api/_mails_envoyes.js` | Mails envoyés de l'année lus une fois (pages de 1 000, 15 s par page), gardés 10 min et partagés par les 4 sociétés pour savoir quel papier a déjà été demandé (06/12, lenteur de nuit) |
 | `api/_foncier.js` | Déclaration des revenus fonciers 2044 : lignes par immeuble, résultat, répartition du déficit et cases 4BA à 4BD de la 2042 |
 | `api/_dri3916.js` | Déclaration des revenus des indépendants (DSAE, DSEC, DSAA) et comptes à l'étranger à déclarer (3916, case 8UU), avec contrôle sur ce qui a été déposé |
 | `api/_comparer_cases.js` | Cases de la déclaration d'une année sur l'autre : disparues (signalées sauf cause écrite), nouvelles, montants très différents ; déficits LMNP 5GA à 5GJ comparés par année d'origine (06/12) |
