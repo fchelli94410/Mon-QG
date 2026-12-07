@@ -246,7 +246,13 @@ test('V8 robots de nuit : restauration en pipefail, bout en bout et V8 jamais sa
   const heure = (t) => { const [mi, h] = t.match(/cron: '(\d+) (\d+) \* \* \*'/).slice(1).map(Number); return h * 60 + mi; };
   assert.ok(heure(c) - heure(y) >= 60, 'contrôles au moins 1 h après la sauvegarde');
   // relecture du 07/12 : après le robot « Fiches des pièces » (les papiers lisent les fiches de la nuit), avant le bilan de nuit
-  assert.equal(heure(c), 4 * 60 + 7, '4 h 07 UTC : 1 h 44 après le début des fiches des pièces');
+  assert.equal(heure(c), 4 * 60 + 7, '4 h 07 UTC : horaire de secours');
+  // 3e relecture : lancé à la fin des fiches des pièces ; le secours ne refait rien si un passage d'après les fiches a réussi
+  const nomPieces = lire('.github/workflows/pieces.yml').match(/^name: (.*)$/m)[1].trim();
+  assert.match(c, new RegExp(`workflow_run:\\n\\s+workflows: \\['${nomPieces.replace(/[()]/g, '\\$&')}'\\]\\n\\s+types: \\[completed\\]`));
+  assert.match(c, /event=workflow_run&status=success&created=>=/, 'secours : seulement les passages RÉUSSIS comptent (un échec est refait)');
+  assert.match(c, /controles:\n\s+needs: deja\n\s+if: \$\{\{ needs\.deja\.outputs\.passe != '1' \}\}/);
+  assert.match(c, /actions: read/);
   assert.ok(heure(c) - heure(lire('.github/workflows/pieces.yml')) >= 90, 'marge d’au moins 1 h 30 après le début des fiches des pièces');
   assert.ok(heure(c) > heure(lire('.github/workflows/pieces.yml')), 'après les fiches des pièces');
   assert.ok(heure(c) < heure(lire('.github/workflows/bilan-nuit.yml')), 'avant le bilan de nuit');

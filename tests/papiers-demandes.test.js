@@ -524,3 +524,19 @@ test('2e relecture 4 et 5 : pub jamais « connue », en-têtes lus pour un mail 
   assert.equal(poses.at(-1), 'veille:mail:tard@nouveau.fr');
   assert.deepEqual(st.kv.get('veille-expediteurs').attente, [], 'mis de côté : repris une fois');
 });
+
+test('3e relecture du 07/12 : brouillons lents commencés avant la marge : rien écrit après l’heure de fin de papiers()', async () => {
+  const { avantEcriture, MARGE_ECRITURE_MS } = await import('../api/_garde.js');
+  const etats = etatsVrais('2025', '2026-03-31');
+  const o = fauxOutlook(), st = fauxEtat(), ecritures = [], poses = [];
+  const finA = Date.now() + MARGE_ECRITURE_MS + 60;
+  // chaque appel Outlook prend 40 ms : le 1er brouillon démarre avant la marge, les suivants arriveraient trop tard
+  const f = /** @type {any} */ (async (url, x = {}) => { await new Promise((ok) => setTimeout(ok, 40)); const r = await o.f(url, x); if (x.method === 'POST') ecritures.push(Date.now()); return r; });
+  const etatEcrire = async (k, v) => { ecritures.push(Date.now()); return st.etatEcrire(k, v); };
+  const r = await demandesSeules(etats, '2026-12-06', true, { ...st, etatEcrire, jeton: async () => 'jeton', f, poser: async (q) => { poses.push(Date.now()); return q; }, tache: async () => { ecritures.push(Date.now()); }, avant: avantEcriture(finA) }).catch((e) => ({ erreurs: [e.message] })); // arrêt levé = { erreur } dans papiers()
+  assert.ok(o.posts.length >= 1 && o.posts.length < 5, `brouillons commencés avant la marge seulement (${o.posts.length})`);
+  assert.ok([...ecritures, ...poses].every((t) => t < finA), 'aucune écriture après l’heure de fin');
+  assert.ok(r.erreurs.some((e) => /temps dépassé avant « (brouillon de demande|tâche des papiers|question des papiers) »/.test(e)), 'arrêt dit (robot rouge)');
+  // les clés « en cours » des brouillons créés sont bien finies (aucun brouillon créé sans sa clé)
+  assert.ok(Object.values(st.kv.get('brouillons-papiers')).every((v) => v.id), 'clé finie pour chaque brouillon créé');
+});

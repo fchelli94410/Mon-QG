@@ -70,14 +70,31 @@ test('contrôle de bout en bout : raté si une étape échoue ou ne tient plus d
   assert.match(gs, /return bilanControle\(controles, \{ limite \}\);/);
   // 2e relecture du 07/12 : après mise en ligne aussi, les 7 parties (tout d'un coup = rouge à chaque mise en ligne)
   const sv = readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8');
-  assert.match(sv, /for P in 1 2 3 4 5 6 7; do\n[^\n]*\n[^\n]*quoi=controle&partie=\$P/); assert.doesNotMatch(sv, /quoi=controle"/);
+  assert.doesNotMatch(sv, /quoi=controle"/);
   assert.match(sv, /\|\| \{ TOUT=0; RATES=/); assert.match(sv, /if \[ "\$TOUT" = 1 \]; then curl[^\n]*quoi=retabli/);
-  assert.ok(Number(sv.match(/timeout-minutes: (\d+) # 07\/12 : 3 min d'attente \+ 7 parties/)[1]) * 60 >= 180 + 7 * 65 + 120, 'temps pour 7 parties');
+  // 3e relecture : délai du job compté sur le pire cas, vérifications comprises (lues dans le yml)
+  const job = sv.slice(sv.indexOf('  mise-en-ligne:'));
+  const maxT = (re) => Number(job.match(re)[1]);
+  const essais = job.match(/for essai in ([\d ]+); do/)[1].trim().split(' ').length;
+  const verifs = (job.match(/\bverifier [/'"]/g) || []).length;
+  const parties = job.match(/for P in ([\d ]+); do/)[1].trim().split(' ').length;
+  const jeton = maxT(/JWT=\$\(curl -sS --max-time (\d+) /);
+  assert.equal((job.match(/JWT=\$\(curl -sS -H/g) || []).length, 0, 'chaque appel de jeton a son --max-time');
+  const pire = maxT(/sleep (\d+)/) + essais * verifs * maxT(/verifier\(\) \{[^\n]*--max-time (\d+)/) + (essais - 1) * maxT(/\[ \$ok = 1 \] && break; sleep (\d+)/)
+    + parties * (jeton + maxT(/--max-time (\d+) -H "Authorization: Bearer \$JWT" "https:\/\/mon-qg\.vercel\.app\/api\/home\?op=garde&quoi=controle&partie/)) + jeton + 70;
+  assert.equal(verifs, 6); assert.equal(essais, 3);
+  assert.ok(maxT(/timeout-minutes: (\d+)\n    steps:\n      - name: Vérifier l'appli en ligne/) * 60 >= pire, `délai du job ≥ pire cas (${pire} s)`);
+  // 3e relecture : jamais deux contrôles après mise en ligne en même temps
+  assert.match(job, /concurrency:\n\s+group: mise-en-ligne\n\s+cancel-in-progress: false/);
   // une partie par étape lourde : le robot de nuit appelle exactement toutes les parties ; partie inconnue = ratée
   const { SOCIETES } = await import('../api/_gestion.js');
   const n = partiesControle(Object.keys(SOCIETES).length);
   const c = readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8');
-  assert.equal(c.match(/for P in ([\d ]+); do\n[^\n]*\n[^\n]*quoi=controle&partie/)[1].trim(), Array.from({ length: n }, (_, i) => i + 1).join(' '));
+  const toutes = Array.from({ length: n }, (_, i) => i + 1).join(' ');
+  assert.equal(c.match(/for P in ([\d ]+); do\n[^\n]*\n[^\n]*quoi=controle&partie/)[1].trim(), toutes);
+  // 3e relecture : après mise en ligne aussi, exactement toutes les parties (même nombre que le serveur)
+  const sv0 = readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8');
+  assert.equal(sv0.match(/for P in ([\d ]+); do\n[^\n]*\n[^\n]*quoi=controle&partie=\$P/)[1].trim(), toutes);
   const inconnue = await controle({ partie: n + 1 });
   assert.equal(inconnue.ok, false); assert.match(inconnue.rates[0], /partie inconnue/);
   const v = readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8');
@@ -171,11 +188,12 @@ test('07/12 papiers : 2 sociétés à la fois, limite de temps (ok: false), suit
   }), ['boite : FCI : base 503', 'rien_en_trop : PayPal : relevé illisible', 'rien_en_trop › questions : question refusée', 'versions › lmnp:2026 : décisions illisibles', 'versions › alertes : base 500']);
   // réponse de papiers() avec { erreurs: ['connexion Outlook indisponible'] } dans les demandes : ok: false
   const pi = garde.indexOf('const erreurs = erreursSuites(');
-  const fin = new Function('erreursSuites', 'seules', 'boite', 'rien', 'versions', 'liste', 'trancher', garde.slice(pi, garde.indexOf('\n}', pi)).replace(/^\s*\/\/.*$/gm, ''));
-  const rep = fin(erreursSuites, { erreurs: ['connexion Outlook indisponible'] }, {}, null, null, [], []);
+  const fin = new Function('erreursSuites', 'taches', 'seules', 'boite', 'rien', 'versions', 'liste', 'trancher', garde.slice(pi, garde.indexOf('\n}', pi)).replace(/^\s*\/\/.*$/gm, ''));
+  const rep = fin(erreursSuites, { erreurs: [] }, { erreurs: ['connexion Outlook indisponible'] }, {}, null, null, [], []);
   assert.equal(rep.ok, false); assert.deepEqual(rep.erreurs, ['demandes : connexion Outlook indisponible']);
-  assert.equal(fin(erreursSuites, { erreurs: [] }, {}, null, null, [], []).ok, true);
-  assert.match(garde, /const erreurs = erreursSuites\(\{ demandes: seules, boite, rien_en_trop: rien, versions \}\);\n\s+return \{ ok: !erreurs\.length,/);
+  assert.equal(fin(erreursSuites, { erreurs: [] }, { erreurs: [] }, {}, null, null, [], []).ok, true);
+  assert.equal(fin(erreursSuites, { erreurs: ['cœur de Mon QG éteint : tâche « x » non créée'] }, { erreurs: [] }, {}, null, null, [], []).ok, false, 'tâche non créée : ok: false');
+  assert.match(garde, /const erreurs = erreursSuites\(\{ taches, demandes: seules, boite, rien_en_trop: rien, versions \}\);\n\s+return \{ ok: !erreurs\.length,/);
   const y = readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8');
   assert.match(y, /\.erreurs\[\]\? \| "  en échec : \\\(\.\)"/, 'erreurs des suites affichées par le robot');
   // OneDrive qui demande d'attendre : délai suivi (5 s au plus), aucune attente après le dernier essai
@@ -209,4 +227,30 @@ test('2e relecture du 07/12 : papiers() arrêté avant chaque étape qui écrit 
     const i = corps.indexOf(ecrit), j = corps.lastIndexOf(`avant('${etape}')`, i);
     assert.ok(i > 0 && j > 0 && j < i, `contrôle de l'heure avant ${etape}`);
   }
+});
+
+test('3e relecture du 07/12 : tâche de garde en échec ou cœur inactif = erreur rendue, lue par erreursSuites (plus de faux vert)', async () => {
+  const { tacheGarde, erreursSuites, gardee, avantEcriture, MARGE_ECRITURE_MS } = await import('../api/_garde.js');
+  const t = { titre: '2025 : 3 papiers à demander', detail: 'x', source_id: 'papiers:2025:2026-12-07' };
+  assert.match((await tacheGarde(t, '2026-12-07', { actif: () => false })).erreur, /cœur de Mon QG éteint : tâche « 2025 : 3 papiers à demander » non créée/);
+  const casse = { creerTache: async () => { throw new Error('base 503'); }, base: { modifier: async () => {} } };
+  assert.match((await tacheGarde(t, '2026-12-07', { actif: () => true, coeur: casse })).erreur, /non créée : base 503/);
+  const notes = [];
+  const bon = { creerTache: async () => ({ action: 'cree', tache: { id: 1 } }), base: { modifier: async (tb, id, p) => { notes.push(p); } } };
+  assert.deepEqual(await tacheGarde(t, '2026-12-07', { actif: () => true, coeur: bon, copier: async () => ({ id: 'n1' }) }), { action: 'cree' });
+  assert.deepEqual(notes, [{ notion_id: 'n1' }]);
+  assert.deepEqual(erreursSuites({ taches: { erreurs: ['cœur de Mon QG éteint : tâche « x » non créée'] } }), ['taches : cœur de Mon QG éteint : tâche « x » non créée']);
+  const g = readFileSync(new URL('../api/_garde.js', import.meta.url), 'utf8');
+  assert.match(g, /noter\(await tacheGarde\(textePapiers/); assert.match(g, /noter\(await tacheGarde\(texteATrancher/); assert.match(g, /noter\(await tacheGarde\(t, t\.date/);
+  assert.match(g, /erreursSuites\(\{ taches, demandes: seules/);
+  assert.match(g, /tache: async \(t\) => \{ const r = await tacheGarde\(t, quand\); if \(r\.erreur\) throw new Error\(r\.erreur\)/, 'tâche 2072 en échec : dite');
+  // écritures gardées (boîte) : contrôle juste avant l'appel, rien appelé après l'heure de fin
+  const appels = [];
+  const poser = gardee(avantEcriture(Date.now() + MARGE_ECRITURE_MS + 20), 'question de la boîte', async (q) => { appels.push(q); });
+  await poser('a');
+  await new Promise((ok) => setTimeout(ok, 40)); // étape lente entre deux questions
+  await assert.rejects(poser('b'), /temps dépassé avant « question de la boîte »/);
+  assert.deepEqual(appels, ['a']); assert.equal(gardee(() => {}, 'x', null), null);
+  assert.match(g, /poserQuestionsBoite\(etats, an, \{ poser: gardee\(avant, 'question de la boîte'/);
+  assert.match(g, /rienEnTropNuit\(an, \{ at, avant \}\)/); assert.match(g, /demandesSeules\(etats, quand, an === y - 1, avant\)/); assert.match(g, /questionsBoiteNuit\(etats, an, avant\)/);
 });

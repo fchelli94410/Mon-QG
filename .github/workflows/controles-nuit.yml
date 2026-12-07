@@ -3,21 +3,45 @@ name: Contrôles de nuit
 # la sauvegarde marchait (copie, restauration identique, artefact) mais le robot était rouge chaque nuit à cause de ces
 # contrôles compta. Ici, chaque contrôle a son étape ; un contrôle raté, illisible ou coupé rend CE robot rouge (jamais vert
 # en silence) ; le robot de surveillance (surveillance.yml) prévient Franck.
-# Après la sauvegarde (1 h 41 UTC) et le robot « Fiches des pièces » (2 h 23 UTC, 1 h 44 de marge) : le contrôle du contrôle
-# (V8) lit la date de la dernière restauration réussie ; les papiers lisent les fiches des pièces de la nuit.
+# 07/12 (3e relecture) : lancé à la FIN du robot « Fiches des pièces » (workflow_run, vers 2 h 23 UTC + sa durée), donc après
+# la sauvegarde (1 h 41 UTC) : le contrôle du contrôle (V8) lit la date de la dernière restauration réussie ; les papiers lisent
+# les fiches des pièces de la nuit. Secours : l'horaire de 4 h 07 UTC (avant le bilan de nuit de 5 h 10), qui ne refait rien
+# si un passage lancé après les fiches a déjà réussi ce jour-là (job « deja ») ; s'il a échoué, le secours refait les contrôles.
 on:
+  workflow_run:
+    workflows: ['Fiches des pièces (lecture du contenu)']
+    types: [completed]
   schedule:
-    - cron: '7 4 * * *' # vers 5 h 07 / 6 h 07 (heure de Paris), après la sauvegarde et les fiches des pièces, avant le bilan de nuit (5 h 10 UTC)
+    - cron: '7 4 * * *' # secours : vers 5 h 07 / 6 h 07 (heure de Paris), avant le bilan de nuit (5 h 10 UTC)
   workflow_dispatch:
 permissions:
   id-token: write
   contents: read
+  actions: read # job « deja » : passages de ce robot déjà faits aujourd'hui
 # 06/12 (relecture) : jamais deux passages en même temps (la demande des papiers écrit des brouillons : pas de passage double)
 concurrency:
   group: controles-nuit
   cancel-in-progress: false
 jobs:
+  deja:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      passe: ${{ steps.vu.outputs.passe }}
+    steps:
+      - name: Contrôles déjà réussis aujourd'hui après les fiches des pièces ? (horaire de secours seulement)
+        id: vu
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # lecture en échec = « non » : les contrôles tournent (jamais sautés sur un doute)
+        run: |
+          N=$(gh api "repos/${{ github.repository }}/actions/workflows/controles-nuit.yml/runs?event=workflow_run&status=success&created=>=$(date -u +%Y-%m-%d)" --jq '.total_count' 2>/dev/null || echo 0)
+          echo "passages réussis après les fiches aujourd'hui : $N"
+          [ "${N:-0}" -gt 0 ] 2>/dev/null && echo "passe=1" >> "$GITHUB_OUTPUT" || echo "passe=0" >> "$GITHUB_OUTPUT"
   controles:
+    needs: deja
+    if: ${{ needs.deja.outputs.passe != '1' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -58,6 +82,7 @@ jobs:
             echo "$R" | jq -c '{ok, papiers, erreur, versions}' 2>/dev/null || echo "papiers $A : réponse illisible : $(echo "$R" | head -c 200)"
             echo "$R" | jq -r '.incomplet[]? | "  pas lu : \(.)"' 2>/dev/null || true
             echo "$R" | jq -r '.erreurs[]? | "  en échec : \(.)"' 2>/dev/null || true
+            echo "$R" | jq -r '.rien_en_trop.manque? // empty | "  manque (à venir, pas une panne) : \(.)"' 2>/dev/null || true
             [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::papiers $A : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; OK=0; }
           done
           [ "$OK" = 1 ]
