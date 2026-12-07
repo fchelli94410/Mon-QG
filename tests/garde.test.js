@@ -68,7 +68,11 @@ test('contrôle de bout en bout : raté si une étape échoue ou ne tient plus d
   const gs = readFileSync(new URL('../api/_garde.js', import.meta.url), 'utf8');
   assert.match(gs, /limite = partie \? LIMITE_ETAPE_MS : TEMPS_REEL_MS/); assert.match(gs, /borne\(Promise\.resolve\(\)\.then\(fn\), Math\.min\(limite, finA - a\)\)/);
   assert.match(gs, /return bilanControle\(controles, \{ limite \}\);/);
-  assert.match(readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8'), /quoi=controle" /, 'surveillance : contrôle sans partie');
+  // 2e relecture du 07/12 : après mise en ligne aussi, les 7 parties (tout d'un coup = rouge à chaque mise en ligne)
+  const sv = readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8');
+  assert.match(sv, /for P in 1 2 3 4 5 6 7; do\n[^\n]*\n[^\n]*quoi=controle&partie=\$P/); assert.doesNotMatch(sv, /quoi=controle"/);
+  assert.match(sv, /\|\| \{ TOUT=0; RATES=/); assert.match(sv, /if \[ "\$TOUT" = 1 \]; then curl[^\n]*quoi=retabli/);
+  assert.ok(Number(sv.match(/timeout-minutes: (\d+) # 07\/12 : 3 min d'attente \+ 7 parties/)[1]) * 60 >= 180 + 7 * 65 + 120, 'temps pour 7 parties');
   // une partie par étape lourde : le robot de nuit appelle exactement toutes les parties ; partie inconnue = ratée
   const { SOCIETES } = await import('../api/_gestion.js');
   const n = partiesControle(Object.keys(SOCIETES).length);
@@ -156,8 +160,21 @@ test('07/12 papiers : 2 sociétés à la fois, limite de temps (ok: false), suit
   assert.equal(lent.ok, false); assert.match(lent.erreur, /papiers 2026 : trop lent/);
   assert.deepEqual(await papiers({ annee: 2026, limite: 1000, faire: async () => ({ ok: true, papiers: 0 }) }), { ok: true, papiers: 0 });
   // suites : une seule en échec = ok: false avec son erreur
-  assert.deepEqual(erreursSuites({ demandes: { brouillons: 2 }, boite: null, rien_en_trop: { erreur: 'OneDrive 503' }, versions: { erreur: 'registre illisible' } }), ['rien_en_trop : OneDrive 503', 'versions : registre illisible']);
-  assert.deepEqual(erreursSuites({ demandes: {}, boite: {}, rien_en_trop: null, versions: null }), []);
+  assert.deepEqual(erreursSuites({ demandes: { brouillons: 2, erreurs: [] }, boite: null, rien_en_trop: { erreur: 'OneDrive 503' }, versions: { erreur: 'registre illisible' } }), ['rien_en_trop : OneDrive 503', 'versions : registre illisible']);
+  assert.deepEqual(erreursSuites({ demandes: { erreurs: [] }, boite: { posees: 0, erreurs: [] }, rien_en_trop: { manque: 'pointage 2026 pas encore déposé' }, versions: {} }), [], 'manque (à venir) et listes vides : pas une panne');
+  // 2e relecture du 07/12 (GRAVE) : pannes rangées dans « erreurs » ou un niveau plus bas : lues aussi
+  assert.deepEqual(erreursSuites({ demandes: { brouillons: 0, erreurs: ['connexion Outlook indisponible : brouillons non préparés'] } }), ['demandes : connexion Outlook indisponible : brouillons non préparés']);
+  assert.deepEqual(erreursSuites({
+    boite: { posees: 1, erreurs: ['FCI : base 503'] },
+    rien_en_trop: { compte: {}, questions: { posees: 0, erreurs: ['question refusée'] }, erreurs: ['PayPal : relevé illisible'] },
+    versions: { 'lmnp:2026': { erreur: 'décisions illisibles' }, 'fci:2025': { confirmees: 1 }, alertes: { erreur: 'base 500' } }
+  }), ['boite : FCI : base 503', 'rien_en_trop : PayPal : relevé illisible', 'rien_en_trop › questions : question refusée', 'versions › lmnp:2026 : décisions illisibles', 'versions › alertes : base 500']);
+  // réponse de papiers() avec { erreurs: ['connexion Outlook indisponible'] } dans les demandes : ok: false
+  const pi = garde.indexOf('const erreurs = erreursSuites(');
+  const fin = new Function('erreursSuites', 'seules', 'boite', 'rien', 'versions', 'liste', 'trancher', garde.slice(pi, garde.indexOf('\n}', pi)).replace(/^\s*\/\/.*$/gm, ''));
+  const rep = fin(erreursSuites, { erreurs: ['connexion Outlook indisponible'] }, {}, null, null, [], []);
+  assert.equal(rep.ok, false); assert.deepEqual(rep.erreurs, ['demandes : connexion Outlook indisponible']);
+  assert.equal(fin(erreursSuites, { erreurs: [] }, {}, null, null, [], []).ok, true);
   assert.match(garde, /const erreurs = erreursSuites\(\{ demandes: seules, boite, rien_en_trop: rien, versions \}\);\n\s+return \{ ok: !erreurs\.length,/);
   const y = readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8');
   assert.match(y, /\.erreurs\[\]\? \| "  en échec : \\\(\.\)"/, 'erreurs des suites affichées par le robot');
@@ -175,4 +192,21 @@ test('07/12 papiers : 2 sociétés à la fois, limite de temps (ok: false), suit
     await assert.rejects(g('jeton', '/me/drive/x'), /OneDrive ne répond pas/);
     assert.deepEqual([n, attentes], [3, [600, 1200]], '3 essais, 2 attentes : rien après le dernier');
   } finally { globalThis.fetch = avant; globalThis.setTimeout = st; }
+});
+
+test('2e relecture du 07/12 : papiers() arrêté avant chaque étape qui écrit quand l’heure de fin est passée (rien écrit derrière la réponse)', async () => {
+  const { avantEcriture, MARGE_ECRITURE_MS, papiers } = await import('../api/_garde.js');
+  avantEcriture(Date.now() + MARGE_ECRITURE_MS + 1000)('tâche des papiers'); // encore le temps : rien
+  assert.throws(() => avantEcriture(Date.now() + MARGE_ECRITURE_MS - 1)('brouillons de demande'), /temps dépassé avant « brouillons de demande » : arrêté, rien écrit de plus/);
+  // l'heure de fin passée au travail est celle de la limite
+  let vu = 0; const t0 = Date.now();
+  await papiers({ annee: 2026, limite: 5000, faire: async (o) => { vu = o.finA; return { ok: true }; } });
+  assert.ok(vu >= t0 + 5000 && vu <= Date.now() + 5000);
+  // chaque écriture de papiersSansLimite est précédée du contrôle
+  const g = readFileSync(new URL('../api/_garde.js', import.meta.url), 'utf8');
+  const corps = g.slice(g.indexOf('async function papiersSansLimite('), g.indexOf('async function questionsBoiteNuit('));
+  for (const [ecrit, etape] of [['tacheGarde(textePapiers', 'tâche des papiers'], ['tacheGarde(texteATrancher', 'tâche à trancher'], ['tacheGarde(t, t.date', 'tâches annuelles'], ['demandesSeules(etats', 'brouillons de demande'], ['questionsBoiteNuit(etats', 'questions de la boîte'], ['rienEnTropNuit(an', 'rien en trop']]) {
+    const i = corps.indexOf(ecrit), j = corps.lastIndexOf(`avant('${etape}')`, i);
+    assert.ok(i > 0 && j > 0 && j < i, `contrôle de l'heure avant ${etape}`);
+  }
 });

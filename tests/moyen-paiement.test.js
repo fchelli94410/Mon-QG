@@ -178,6 +178,9 @@ test('robot de nuit : vraie panne = aucune fermeture ; export PayPal ou pointage
   // cœur inactif : aucune tâche possible = ok: false (jamais vert sans avoir rien créé ni fermé)
   const sans = await ribNuit({ an: 2026, lirePointage: async (a) => (a === 2026 ? { lignes: CLAUDE_TR } : null), lirePaypal: async () => ({ lignes: [] }), ecrire, coeur: null });
   assert.equal(sans.ok, false); assert.match(sans.erreur, /cœur inactif/);
+  // 2e relecture du 07/12 : écriture de l'état en échec = dite dans erreurs, ok: false (avant : avalée)
+  const ecr = await ribNuit({ an: 2026, lirePointage: async (a) => (a === 2026 ? { lignes: [] } : null), lirePaypal: async () => ({ lignes: [] }), ecrire: async () => { throw new Error('base 503'); }, coeur });
+  assert.equal(ecr.ok, false); assert.match(ecr.erreurs.join(), /non écrit : base 503/); assert.match(ecr.erreur, /base 503/);
   const y = (await import('node:fs')).readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8');
   const i = y.indexOf('quoi=rib'), etape = y.slice(y.lastIndexOf('- name:', i), y.indexOf('- name:', i));
   assert.match(etape, /\[ "\$\(echo "\$R" \| jq -r \.ok 2>\/dev\/null\)" = "true" \] \|\| \{[^}]*exit 1; \}/, 'robot rouge si ok n’est pas true');

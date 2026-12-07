@@ -246,7 +246,8 @@ test('V8 robots de nuit : restauration en pipefail, bout en bout et V8 jamais sa
   const heure = (t) => { const [mi, h] = t.match(/cron: '(\d+) (\d+) \* \* \*'/).slice(1).map(Number); return h * 60 + mi; };
   assert.ok(heure(c) - heure(y) >= 60, 'contrôles au moins 1 h après la sauvegarde');
   // relecture du 07/12 : après le robot « Fiches des pièces » (les papiers lisent les fiches de la nuit), avant le bilan de nuit
-  assert.equal(heure(c), 3 * 60 + 37);
+  assert.equal(heure(c), 4 * 60 + 7, '4 h 07 UTC : 1 h 44 après le début des fiches des pièces');
+  assert.ok(heure(c) - heure(lire('.github/workflows/pieces.yml')) >= 90, 'marge d’au moins 1 h 30 après le début des fiches des pièces');
   assert.ok(heure(c) > heure(lire('.github/workflows/pieces.yml')), 'après les fiches des pièces');
   assert.ok(heure(c) < heure(lire('.github/workflows/bilan-nuit.yml')), 'avant le bilan de nuit');
 });

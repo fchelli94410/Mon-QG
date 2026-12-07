@@ -19,7 +19,8 @@
 //    n'est rouverte que si l'ensemble des écarts ouverts change ; + une ligne du bilan de nuit (api/_bilan_nuit.js).
 //  - Hors tirage (pas de second moyen indépendant lisible la nuit sans réseau) : chiffres relus deux fois (noter_chiffre),
 //    cases « reçu » LMNP et des sociétés ; écrit dans le « reste » de la ligne V8 de la matrice.
-// Fonctions pures testées par tests/controle-du-controle.test.js ; op garde quoi=controle-du-controle (robot de sauvegarde).
+// Fonctions pures testées par tests/controle-du-controle.test.js ; op garde quoi=controle-du-controle (robot « Contrôles de
+// nuit », .github/workflows/controles-nuit.yml, sorti du robot de sauvegarde le 07/12).
 import { webcrypto } from 'node:crypto';
 import { statutSite, dateParis, derniereConfirmation, CLE_RELEVES } from './_sites.js';
 import { valeurEtat } from './_etat.js';

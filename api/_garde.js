@@ -294,16 +294,36 @@ export async function tacheGarde(t, quand) {
 // 07/12 (relecture) : papiers() a sa propre limite de temps, sous les 55 s du filet de api/_lib.js et les 60 s de Vercel :
 // trop long = réponse « ok: false » lisible (avant : réponse « lent » de Vercel, prise pour un succès par le robot)
 export const LIMITE_PAPIERS_MS = 50000;
-/** Erreurs des suites de la nuit (demandes, boîte, rien en trop, versions) : une seule = ok: false. @param {Record<string, any>} suites */
+/**
+ * Erreurs des suites de la nuit (demandes, boîte, rien en trop, versions) : une seule = ok: false.
+ * 07/12 (2e relecture) : les pannes ne sont pas toutes dans « erreur » : listes « erreurs » (demandes, boîte, rien en trop,
+ * questions de rien en trop) et un niveau plus bas (versions['lmnp:2026'].erreur, versions.alertes.erreur) : tout est lu,
+ * jusqu'à 3 niveaux. @param {Record<string, any>} suites @returns {string[]}
+ */
 export function erreursSuites(suites) {
-  return Object.entries(suites).filter(([, v]) => v && v.erreur).map(([k, v]) => `${k} : ${String(v.erreur).slice(0, 160)}`);
+  const out = [];
+  const voir = (chemin, v, n) => {
+    if (!v || typeof v !== 'object' || n > 3) return;
+    if (v.erreur) out.push(`${chemin} : ${String(v.erreur).slice(0, 160)}`);
+    if (Array.isArray(v.erreurs)) for (const e of v.erreurs) out.push(`${chemin} : ${String(e && typeof e === 'object' ? e.message || JSON.stringify(e) : e).slice(0, 160)}`);
+    for (const [k, x] of Object.entries(v)) if (k !== 'erreur' && k !== 'erreurs' && x && typeof x === 'object' && !Array.isArray(x)) voir(`${chemin} › ${k}`, x, n + 1);
+  };
+  for (const [k, v] of Object.entries(suites)) voir(k, v, 1);
+  return out;
 }
-/** @param {{ annee?: string | number | null, limite?: number, faire?: (o: { annee?: any }) => Promise<any> }} [o] */
+// 07/12 (2e relecture) : la limite répond à 50 s, mais le travail continuait d'écrire derrière (tâches, brouillons,
+// questions) : avant chaque étape qui écrit, l'heure de fin est contrôlée ; trop tard = arrêt, rien de plus n'est écrit.
+export const MARGE_ECRITURE_MS = 3000;
+/** @param {number} finA @returns {(etape: string) => void} */
+export const avantEcriture = (finA) => (etape) => { if (Date.now() > finA - MARGE_ECRITURE_MS) throw new Error(`temps dépassé avant « ${etape} » : arrêté, rien écrit de plus`); };
+/** @param {{ annee?: string | number | null, limite?: number, faire?: (o: { annee?: any, finA: number }) => Promise<any> }} [o] */
 export async function papiers({ annee, limite = LIMITE_PAPIERS_MS, faire = papiersSansLimite } = {}) {
-  return borne(faire({ annee }), limite).catch((e) => ({ ok: false, erreur: `papiers ${annee || ''} : ${String(e && e.message).slice(0, 160)}`.replace(/ {2}/, ' ') }));
+  const finA = Date.now() + limite;
+  return borne(faire({ annee, finA }), limite).catch((e) => ({ ok: false, erreur: `papiers ${annee || ''} : ${String(e && e.message).slice(0, 160)}`.replace(/ {2}/, ' ') }));
 }
-/** @param {{ annee?: string | number | null }} [o] */
-async function papiersSansLimite({ annee } = {}) {
+/** @param {{ annee?: string | number | null, finA?: number }} [o] */
+async function papiersSansLimite({ annee, finA = Date.now() + LIMITE_PAPIERS_MS } = {}) {
+  const avant = avantEcriture(finA);
   const quand = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const { jetonServeur } = await import('./_tri.js');
   const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
@@ -322,16 +342,19 @@ async function papiersSansLimite({ annee } = {}) {
   if (incomplet.length) return { ok: false, erreur: 'lecture incomplète : tâche non créée', incomplet, versions };
   const liste = papiersJamaisDemandes(etats, quand).map((x) => `${an} · ${x}`);
   const trancher = aTrancherGestion(etats).map((x) => `${an} · ${x}`);
-  if (liste.length) await tacheGarde(textePapiers(liste, quand, an), quand);
-  if (trancher.length) await tacheGarde(texteATrancher(trancher, quand, an), quand);
+  if (liste.length) { avant('tâche des papiers'); await tacheGarde(textePapiers(liste, quand, an), quand); }
+  if (trancher.length) { avant('tâche à trancher'); await tacheGarde(texteATrancher(trancher, quand, an), quand); }
   // 06/12 (S1, S7) : tâches manuelles (Test Compta Demat du FEC de l'exercice clos l'an dernier, créée seulement après la
   // clôture et à partir du premier FEC produit par Mon QG ; SIE pour Chelsy) : une seule fois chacune (source_id unique),
   // jamais cochées par l'outil
-  for (const t of (await import('./_societes_annuel.js')).tachesAnnuelles(y - 1, { aujourdhui: quand })) await tacheGarde(t, t.date || quand);
+  for (const t of (await import('./_societes_annuel.js')).tachesAnnuelles(y - 1, { aujourdhui: quand })) { avant('tâches annuelles'); await tacheGarde(t, t.date || quand); }
+  avant('brouillons de demande');
   const seules = await demandesSeules(etats, quand, an === y - 1).catch((e) => ({ erreur: e.message }));
+  avant('questions de la boîte');
   // 06/12 (COL4) : fichier à classer depuis plus de 7 jours (FCI, Chelsy, perso) = question « c'est quoi ? » (api/_boite_question.js)
   const boite = await questionsBoiteNuit(etats, an).catch((e) => ({ erreur: e.message }));
   // 06/12 (COL18) : rien en trop : facture rangée de l'année en cours sans paiement (ou payée de ta poche hors note de frais) = question
+  if (an === y) avant('rien en trop');
   const rien = an === y ? await (await import('./_rien_en_trop.js')).rienEnTropNuit(an, { at }).catch((e) => ({ erreur: e.message })) : null;
   // 07/12 (relecture) : une suite en échec n'est plus un « ok » (robot rouge, erreurs affichées par controles-nuit.yml)
   const erreurs = erreursSuites({ demandes: seules, boite, rien_en_trop: rien, versions });

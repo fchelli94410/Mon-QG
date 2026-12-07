@@ -200,7 +200,7 @@ test('nuit : lectures en parallèle, pointage passé au jugement PayPal, quota d
   assert.ok(['pointage', 'fiches', 'paypal', 'total'].every((k) => typeof r.ms[k] === 'number'));
   assert.deepEqual(etat.get('veille-quota'), { jour: AUJ, n: 3 });
   assert.deepEqual(await R.rienEnTropNuit(2026, { aujourdhui: AUJ, closes: {}, pointage: async () => null, decisionsPointage: async () => ({}), fiches: async () => ({ fiches: [] }), etatLire: async () => ({}), etatEcrire: async () => {} }),
-    { erreur: 'pointage 2026 pas encore déposé (robot lmnp-pointage) : factures non vérifiées' });
+    { manque: 'pointage 2026 pas encore déposé (robot lmnp-pointage) : factures non vérifiées' }, '07/12 : un manque, pas une panne (robot de nuit pas rouge pour ça)');
 });
 
 test('branchements : la réponse du guichet passe par l’action « rien_en_trop » ; la nuit appelle l’année en cours', async () => {

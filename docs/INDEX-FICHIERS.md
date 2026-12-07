@@ -256,7 +256,7 @@
 | `.github/workflows/regroupement-mails.yml` | Regroupement des anciens dossiers mails, à la main |
 | `.github/workflows/robot-ohm.yml` | Factures OHM Énergie, le 8 du mois |
 | `.github/workflows/robots-sites.yml` | Robots des sites LMNP, le 8 du mois |
-| `.github/workflows/controles-nuit.yml` | 07/12 : contrôles de nuit sortis de la sauvegarde (3 h 37 UTC, après les fiches des pièces) : contrôle du contrôle (V8), bout en bout en 7 parties (une par étape lourde, coupée à 45 s, « lente » signalée au-delà de 20 s), papiers jamais demandés, RIB (COL17), texte des fonctions ; tout échec, réponse coupée ou lecture incomplète = robot rouge, surveillé par surveillance.yml |
+| `.github/workflows/controles-nuit.yml` | 07/12 : contrôles de nuit sortis de la sauvegarde (4 h 07 UTC, après les fiches des pièces) : contrôle du contrôle (V8), bout en bout en 7 parties (une par étape lourde, coupée à 45 s, « lente » signalée au-delà de 20 s), papiers jamais demandés, RIB (COL17), texte des fonctions ; tout échec, réponse coupée ou lecture incomplète = robot rouge, surveillé par surveillance.yml |
 | `.github/workflows/sauvegarde.yml` | Sauvegarde nocturne des tables du cœur, gardée 90 jours ; 07/12 : export complet lisible sans service (mémoire et discussions comprises, op `garde` quoi=export), artefact « export-complet-… » gardé 90 jours (CON2) ; 07/12 : ne fait plus que copie, restauration et artefacts (contrôles dans controles-nuit.yml) |
 | `.github/workflows/secours-gemini.yml` | Brief du matin de secours par Gemini si Claude n'a pas pu |
 | `.github/workflows/surveillance.yml` | Robot raté ou appli muette : tâche « le faire réparer par Claude » |

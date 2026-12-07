@@ -3,11 +3,11 @@ name: Contrôles de nuit
 # la sauvegarde marchait (copie, restauration identique, artefact) mais le robot était rouge chaque nuit à cause de ces
 # contrôles compta. Ici, chaque contrôle a son étape ; un contrôle raté, illisible ou coupé rend CE robot rouge (jamais vert
 # en silence) ; le robot de surveillance (surveillance.yml) prévient Franck.
-# Après la sauvegarde (1 h 41 UTC) et le robot « Fiches des pièces » (2 h 23 UTC) : le contrôle du contrôle (V8) lit la date
-# de la dernière restauration réussie ; les papiers lisent les fiches des pièces de la nuit.
+# Après la sauvegarde (1 h 41 UTC) et le robot « Fiches des pièces » (2 h 23 UTC, 1 h 44 de marge) : le contrôle du contrôle
+# (V8) lit la date de la dernière restauration réussie ; les papiers lisent les fiches des pièces de la nuit.
 on:
   schedule:
-    - cron: '37 3 * * *' # vers 4 h 37 / 5 h 37 (heure de Paris), après la sauvegarde et les fiches des pièces, avant le bilan de nuit (5 h 10 UTC)
+    - cron: '7 4 * * *' # vers 5 h 07 / 6 h 07 (heure de Paris), après la sauvegarde et les fiches des pièces, avant le bilan de nuit (5 h 10 UTC)
   workflow_dispatch:
 permissions:
   id-token: write

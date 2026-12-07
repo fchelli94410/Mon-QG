@@ -322,7 +322,8 @@ export async function rienEnTropNuit(an, deps = {}) {
     chrono('fiches', Promise.resolve().then(deps.fiches || (() => fichesDeLAnnee(an)))), // { fiches, factures }
     chrono('decisions', Promise.resolve().then(() => etatLire(CLE_DECISIONS)))
   ]);
-  if (!pointage || !Array.isArray(pointage.lignes)) return { erreur: `pointage ${an} pas encore déposé (robot lmnp-pointage) : factures non vérifiées` };
+  // 07/12 (2e relecture) : pointage pas encore déposé = un manque (à venir), pas une panne : jamais rouge pour lui seul
+  if (!pointage || !Array.isArray(pointage.lignes)) return { manque: `pointage ${an} pas encore déposé (robot lmnp-pointage) : factures non vérifiées` };
   const decisionsPointage = dp && typeof dp === 'object' && !Array.isArray(dp) ? dp : {};
   const pp = await chrono('paypal', Promise.resolve().then(() => (deps.paypal || paypalJuge)(pointage, decisionsPointage, { at, an, auj }))).catch((e) => { if (e && e.reconnect) throw e; return { lignes: [], erreur: e.message }; });
   if (pp.erreur) erreurs.push(`PayPal : ${pp.erreur} (factures payées par PayPal cherchées dans la banque seulement)`);
