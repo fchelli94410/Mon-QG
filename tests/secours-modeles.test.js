@@ -43,3 +43,22 @@ test('fiches : une réponse IA en tableau de plusieurs objets n’est jamais pri
   const ok = iaPieces({ gemini: async () => ({ out: [{ type_doc: 'a' }], model: 'gemma-9-it' }), claude: async () => null });
   assert.deepEqual((await ok('x')).out, { type_doc: 'a' });
 });
+
+test('accélération : chaque outil part d’un modèle gratuit différent (quotas séparés)', async () => {
+  const { decalageDe } = await import('../api/_pieces.js');
+  const d = ['lmnp', 'fci', 'chelsy', 'perso'].map(decalageDe);
+  assert.equal(new Set(d).size, 4);
+  process.env.GEMINI_API_KEY = 'cle-test'; oublierModeles();
+  const premier = async (decalage) => {
+    const vus = [];
+    await gemini('x', 10, [], async (url) => {
+      if (url.includes('/models?')) return { ok: true, json: async () => ({ models: ['gemma-a', 'gemma-b', 'gemini-c-flash'].map((n) => ({ name: 'models/' + n, supportedGenerationMethods: ['generateContent'] })) }) };
+      vus.push(url.split('/models/')[1].split(':')[0]); return { ok: false, status: 429 };
+    }, decalage);
+    return vus.filter((m) => !/3\.8|3\.5/.test(m))[0];
+  };
+  assert.equal(await premier(0), 'gemma-a');
+  assert.equal(await premier(1), 'gemma-b');
+  assert.equal(await premier(2), 'gemini-c-flash');
+  delete process.env.GEMINI_API_KEY; oublierModeles();
+});
