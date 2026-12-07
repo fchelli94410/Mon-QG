@@ -20,7 +20,10 @@
 // - dates : aaaa-mm-jj, aaaa/mm/jj, « 12 mars 2026 », « Mar 15, 2026 », jj/mm/aa (20aa) ; jj/mm ou mm/jj seulement si le
 //   fichier le prouve (un nombre > 12 en 1re ou 2e place), sinon non lu ;
 // - aucun versement lu = non lu. Appariement des entrées aux versements : pairesSures (bas du fichier).
-// Pur (tests/col12-historique-versements.test.js).
+// LISTES BLANCHES (4e relecture du 07/12, tests/col12-listes-blanches.test.js) : ce qui n'est pas permis rend le fichier
+// « non lu » : caractères autour d'un nombre (lireNombres), mots d'une ligne de versement (NEUTRES + nom du logement), statut
+// (payé / versé / paid / sent / completed / effectué) ; comptes masqués retirés avec leurs chiffres ; en-têtes de colonnes ignorés.
+// Pur (tests/col12-historique-versements.test.js, tests/col12-listes-blanches.test.js).
 
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const MOIS = { janv: 1, janvier: 1, jan: 1, january: 1, fevr: 2, fevrier: 2, fev: 2, feb: 2, february: 2, mars: 3, mar: 3, march: 3,
@@ -33,17 +36,15 @@ const iso = (a, m, j) => (valide(a, m, j) ? `${a}-${p2(m)}-${p2(j)}` : null);
 const MOT_VERSEMENT = /\bverse(e|s|es)?\b|versement|payout|paid out|virement|transfer/;
 const MOT_ANNULE = /annul|rembours|refund|cancel|reversal|contre-?passation/;
 const MOT_PREVU = /prevu|a venir|en attente|planifie|programme|pending|scheduled|upcoming|estime/;
-const MOT_AUTRE = /frais|reservation|commission|ajustement|\bfees?\b|taxe|\btax\b|adjust|resolution/;
+const MOT_AUTRE = /frais|reservation|commission|ajustement|\bfees?\b|taxe|\btax\b|adjust|loyers?/; // « Resolution Payout » Airbnb : un vrai versement
 const MOT_DEBIT = /\bdebit/;
-const MOT_TOTAL = /\b(total|totaux|sous-total|somme)\b/;
-const TITRE = /historique|releve|recapitulatif|edit|genere|export|imprime|etabli|periode|liste/; // en-tête daté (« édité le 31/12/2026 »)
-const MOT_SOLDE = /\b(solde|cumul)\b/;
+const TITRE = /historique|releve|recapitulatif|edit|genere|export|imprime|etabli|liste/; // en-tête daté (« édité le 31/12/2026 »)
 const AUTRE_DEVISE = /\b(usd|gbp|chf|cad|aud|jpy)\b|\$|£/;
 const MONNAIE_MOT = /€|\beuros?\b|\beur\b/;
 
 // Montant (une cellule ou un jeton) → centimes signés, ou null s'il ne se lit pas sans deviner
 export function montantVerse(v) {
-  let t = plat(v).replace(/[\s  ]/g, '').replace(/[–—−]/g, '-');
+  let t = plat(v).replace(/[\s\u00a0\u202f]/g, '').replace(/[–—−]/g, '-');
   if (!t) return null;
   if (/(cr|db)$/.test(t)) return null; // crédit / débit : signe incertain
   let neg = false;
@@ -72,16 +73,18 @@ export function montantVerse(v) {
 }
 
 // Dates d'un texte aplati → { dates: [{ iso } | { a, x, y }], reste: texte sans les dates }
-function datesDe(s) {
+/** @param {string} s @param {string} [marque] remplace chaque date */
+function datesDe(s, marque = ' ') {
+  const M = ` ${marque} `;
   const dates = [];
   let reste = ` ${s} `;
   const mois = (m) => MOIS[String(m).replace(/\.$/, '')];
-  const surIso = (_, a, m, j) => { dates.push({ iso: iso(+a, +m, +j) }); return ' '; };
+  const surIso = (_, a, m, j) => { dates.push({ iso: iso(+a, +m, +j) }); return M; };
   reste = reste.replace(/(?<!\d)(20\d\d)-(\d\d)-(\d\d)(?:t\d\d:\d\d(?::\d\d)?)?(?!\d)/g, surIso);
   reste = reste.replace(/(?<!\d)(20\d\d)\/(\d\d)\/(\d\d)(?!\d)/g, surIso);
-  reste = reste.replace(/(?<![\d.,])(\d{1,2})([/.-])(\d{1,2})\2(20\d\d|\d\d)(?![\d.,]\d)/g, (_, x, _s, y, a) => { dates.push({ a: a.length === 2 ? 2000 + +a : +a, x: +x, y: +y }); return ' '; });
-  reste = reste.replace(/\b(\d{1,2})(?:er)? ([a-z]{3,9}\.?) (20\d\d)\b/g, (t, j, m, a) => { if (!mois(m)) return t; dates.push({ iso: iso(+a, mois(m), +j) }); return ' '; });
-  reste = reste.replace(/\b([a-z]{3,9}\.?) (\d{1,2}),? (20\d\d)\b/g, (t, m, j, a) => { if (!mois(m)) return t; dates.push({ iso: iso(+a, mois(m), +j) }); return ' '; });
+  reste = reste.replace(/(?<![\d.,])(\d{1,2})([/.-])(\d{1,2})\2(20\d\d|\d\d)(?![\d.,]\d)/g, (_, x, _s, y, a) => { dates.push({ a: a.length === 2 ? 2000 + +a : +a, x: +x, y: +y }); return M; });
+  reste = reste.replace(/\b(\d{1,2})(?:er)? ([a-z]{3,9}\.?) (20\d\d)\b/g, (t, j, m, a) => { if (!mois(m)) return t; dates.push({ iso: iso(+a, mois(m), +j) }); return M; });
+  reste = reste.replace(/\b([a-z]{3,9}\.?) (\d{1,2}),? (20\d\d)\b/g, (t, m, j, a) => { if (!mois(m)) return t; dates.push({ iso: iso(+a, mois(m), +j) }); return M; });
   return { dates, reste };
 }
 const resoudre = (d, ordre) => (d.iso !== undefined ? d.iso : ordre === 'mj' ? iso(d.a, d.x, d.y) : iso(d.a, d.y, d.x));
@@ -94,56 +97,6 @@ function ordreDe(dates) {
   if (mj && !jm) return 'mj';
   if (!jm && !mj && barres.every((d) => d.x === d.y)) return 'jm';
   return null;
-}
-
-// IBAN / RIB masqués avant toute lecture ; nombres qui ne sont jamais des montants ; comptes (« 3 nuits », « 12 versements »)
-const IBAN = /\b[a-z]{2}\d{2}(?:[ \u00a0]?[a-z0-9*]{4}){2,7}(?:[ \u00a0]?[a-z0-9*]{1,3})?(?![\w*]|[.,]\d)/g;
-const COMPTES = /(?<![\w.,])\d+\s+(nuits?|nights?|versements?|payouts?|reservations?|personnes?|voyageurs?|guests?|jours?|days?|transactions?|lignes?|sejours?)\b/g;
-const JAMAIS = [
-  /(?<![\w.,])t?\d{1,2}\s?[:h]\s?\d{2}(?::\d{2})?(?![\d.,]?\d)/g, // heures : 10:32, 9 h 30
-  /[-+]?\d+(?:[.,]\d+)?\s?%/g,
-  /(?<![\d.,])\d+\s?\/\s?\d+(?![\d])/g, // 2/3
-  /(?:\bn°|\bno\.?(?=\s*\d)|#|\blot\b|\bpage\b|\bp\.(?=\s*\d)|\bref\b\.?|\breference\b|\bcode\b|\bid\b)\s*:?\s*[a-z0-9-]+(?:\s+sur\s+\d+)?/g
-];
-const LIBRES = /(?:versements?|verse(?:e|s|es)?|payout|out|virement|transfer|montant|net|brut|de|du|d|total|totaux|somme)$/; // « total » étiquette un montant, ce n'est pas une quantité
-const SEP = /[ \u00a0\u202f]/;
-/**
- * Une ligne de texte aplatie (sans ses dates) → montants stricts (signés, incertains), présence d'un nombre douteux, d'un
- * chiffre hors comptes, d'un montant en lettres, d'une autre devise.
- * @param {string} reste @param {{ anneesLibres?: boolean }} [o] anneesLibres : ligne sans date, une année seule n'est pas douteuse
- */
-function analyser(reste, { anneesLibres = false } = {}) {
-  const sansComptes = ` ${reste} `.replace(JAMAIS[0], ' ').replace(COMPTES, ' ');
-  const chiffres = /\d/.test(anneesLibres ? sansComptes.replace(/(?<![\w.,])(19|20)\d\d(?![\w.,]?\d)/g, ' ') : sansComptes); // IBAN compris : un en-tête n'a aucun nombre
-  let t = sansComptes.replace(IBAN, ' ');
-  for (const re of JAMAIS) t = t.replace(re, ' ');
-  t = t.replace(/\b(?!eur\d)[a-z]+-?\d[a-z0-9-]*\b/g, ' '); // codes (hm4501, g-4512) ; « x450,00 » laisse « ,00 » : douteux
-  t = t.replace(/(€|\beur)(?=[\d(+\-–—−])/g, '$1 ').replace(/(\d)(€|eur\b|euros?\b|cr\b|db\b|k€|k\b)/g, '$1 $2');
-  const strict = [];
-  let douteux = false;
-  const reperes = [];
-  for (const m of t.matchAll(/(?<![\w.,])\d(?:[\d.,\u00a0\u202f ]*\d)?(?![\w])/g)) {
-    const run = m[0], i = /** @type {number} */ (m.index), avant = t.slice(0, i), apres = t.slice(i + run.length);
-    reperes.push([i, i + run.length]);
-    if (anneesLibres && /^(19|20)\d\d$/.test(run) && !/^\s?(€|eur)/.test(apres) && !/(€|eur)\s?$/.test(avant)) continue; // « Historique 2026 »
-    const mb = /(\(|[-–—−+])?\s?((?:€|eur)\s?)?(\(|[-–—−+])?\s?$/.exec(avant) || [];
-    const ma = /^\s?(?:(€|eur\b|euros?\b)\s?)?(\)|[-–—−](?!\s?\d)|cr\b|db\b|k€|k\b)?/.exec(apres) || [];
-    const monnaie = !!(mb[2] || ma[1]), signes = [mb[1], mb[3]].filter(Boolean), fin = ma[2] || '';
-    const fr = /^\d{1,3}(?:[ \u00a0\u202f.]\d{3})*,\d{2}$|^\d+,\d{2}$/.test(run);
-    const en = /^\d{1,3}(?:,\d{3})*\.\d{2}$|^\d+\.\d{2}$/.test(run), entier = /^\d{1,3}(?:[ \u00a0\u202f]\d{3})*$|^\d+$/.test(run);
-    let ok = fr || ((en || entier) && monnaie);
-    if (ok && /^k/.test(fin)) ok = false; // 0,45 k€
-    if (ok && SEP.test(run)) { const mot = /([a-z]+)\s*$/.exec(avant.replace(/[(\-–—−+€]|\beur\b/g, ' ')); if (mot && !LIBRES.test(mot[1])) ok = false; } // « Studio 2 450,00 »
-    if (!ok) { douteux = true; continue; }
-    const v = /** @type {number} */ (montantVerse(run.replace(/[ \u00a0\u202f]/g, '')));
-    const neg = signes.some((x) => x !== '+') || fin === ')' || /^[-–—−]$/.test(fin);
-    strict.push({ c: v, neg, incertain: /^(cr|db)$/.test(fin) || (signes.includes('(') !== (fin === ')')) });
-  }
-  let r = t;
-  for (const [a, b] of reperes.reverse()) r = r.slice(0, a) + ' ' + r.slice(b);
-  r = r.replace(/\b[a-z]+[-_]?\d[a-z0-9-]*\b/g, ' ').replace(/\b\d+[a-z][a-z0-9]*\b/g, ' '); // codes (hm4501, g-4512)
-  if (/\d/.test(anneesLibres ? r.replace(/(?<![\w.,])(19|20)\d\d(?![\w.,]?\d)/g, ' ') : r)) douteux = true;
-  return { strict, douteux, chiffres, lettres: MONNAIE_MOT.test(t) && !strict.length, devise: AUTRE_DEVISE.test(t) };
 }
 
 /** @returns {{ versements: { date: string, centimes: number }[], total: number, totalAnnonce: number|null, source: string } | { erreur: string }} */
@@ -181,8 +134,10 @@ function cellules(ligne, sep) {
 }
 
 const COL_DATE_VERS = /^(date (du |de )?(versement|virement|paiement)|payout date|date of payout|paid out date|date versee?)$/;
-const COL_MONTANT = /^(versee?s?|paid out|payout|montant (du |net )?(versement|verse|vire)|payout amount|amount paid out|montant net verse|net verse)$/;
+const COL_MONTANT = /^(versee?s?|paid out|payout|montant (du |net )?(versement|verse|vire)|payout amount|amount paid out|montant net verse|net verse|net amount|net payout|montant net)$/; // Booking « Net amount », « Net versé »
 const COL_DEVISE = /^(devise|currency|monnaie)$/;
+const COL_STATUT = /^(statut|status|etat|state)$/;
+const STATUT_PAYE = /^(paye|payee|verse|versee|paid|sent|completed|effectue|effectuee)$/; // liste blanche : tout autre statut = pas versé
 const COL_DESCRIPTION = /^(description|details|detail|libelle|objet|nature|operation)$/;
 
 function lireCSV(lignes, sep) {
@@ -192,7 +147,7 @@ function lireCSV(lignes, sep) {
   if (iDate < 0) iDate = tete.findIndex((h) => h === 'date');
   if (iMontant < 0 || iDate < 0) return { erreur: 'colonnes de date et de montant versé introuvables' };
   const iType = tete.findIndex((h) => h === 'type'), iDevise = tete.findIndex((h) => COL_DEVISE.test(h)), iDesc = tete.findIndex((h) => COL_DESCRIPTION.test(h));
-  const iGenre = iType >= 0 ? iType : iDesc;
+  const iGenre = iType >= 0 ? iType : iDesc, iStatut = tete.findIndex((h) => COL_STATUT.test(h));
   const rangs = [], totaux = [], toutes = [];
   for (let k = 1; k < lignes.length; k++) {
     const c = cellules(lignes[k], sep);
@@ -201,10 +156,10 @@ function lireCSV(lignes, sep) {
     const montant = String(c[iMontant] || '').trim();
     // relecture 3 : total / somme / solde / cumul : dans le type, la 1re cellule ou la date = ligne de total (jamais un versement) ;
     // dans une autre colonne de texte (« Studio Total Confort ») = non lu
-    const tetes = [c[0], c[iDate], iGenre >= 0 ? c[iGenre] : ''].map(plat), autres = c.filter((_, j) => ![0, iDate, iGenre, iMontant, iDevise].includes(j)).map(plat);
-    if (tetes.some((x) => MOT_SOLDE.test(x))) continue;
-    if (tetes.some((x) => MOT_TOTAL.test(x))) { const t = montantVerse(montant); if (t == null) return { erreur: `ligne ${k + 1} : total illisible` }; totaux.push(t); continue; }
-    if (autres.some((x) => MOT_TOTAL.test(x) || MOT_SOLDE.test(x))) return { erreur: `ligne ${k + 1} : « total », « solde » ou « cumul » hors des colonnes de type : ligne ambiguë` };
+    const tetes = [c[0], c[iDate], iGenre >= 0 ? c[iGenre] : ''].map(plat), autres = c.filter((_, j) => ![0, iDate, iGenre, iMontant, iDevise, iStatut].includes(j)).map(plat);
+    if (tetes.some((x) => CUMUL.test(x))) continue;
+    if (tetes.some((x) => TOTAL.test(x))) { const t = montantVerse(montant); if (t == null) return { erreur: `ligne ${k + 1} : total illisible` }; totaux.push(t); continue; }
+    if (autres.some((x) => TOTAL.test(x) || CUMUL.test(x))) return { erreur: `ligne ${k + 1} : « total », « solde » ou « cumul » hors des colonnes de type : ligne ambiguë` };
     if (iGenre >= 0 && plat(c[iGenre])) {
       const t = plat(c[iGenre]), v = MOT_VERSEMENT.test(t), a = MOT_AUTRE.test(t);
       if (MOT_ANNULE.test(t) || MOT_PREVU.test(t) || (a && !v)) continue; // annulé, remboursé, prévu, frais, réservation, commission : jamais un versement
@@ -213,10 +168,12 @@ function lireCSV(lignes, sep) {
       if (!v) { if (montant && iType >= 0) return { erreur: `ligne ${k + 1} : type « ${c[iType]} » inconnu avec un montant versé` }; if (!montant) continue; }
     } else if (iType >= 0) { if (montant) return { erreur: `ligne ${k + 1} : type vide avec un montant versé` }; continue; }
     else if (!montant) continue;
+    if (iStatut >= 0 && !STATUT_PAYE.test(plat(c[iStatut]))) continue; // statut hors liste blanche (en attente, échoué…) : pas versé
     if (iDevise >= 0 && !/^(eur|€|euro|euros)$/.test(plat(c[iDevise]))) return { erreur: `ligne ${k + 1} : devise « ${c[iDevise]} » (seul l'euro se lit)` };
     if (AUTRE_DEVISE.test(plat(montant))) return { erreur: `ligne ${k + 1} : montant en autre devise` };
     const d = datesDe(plat(c[iDate] || '')).dates, m = montantVerse(montant);
     if (d.length !== 1) return { erreur: `ligne ${k + 1} : date du versement illisible` };
+    if (m === 0) continue; // « 0,00 » : jamais un versement
     if (m == null || m <= 0) return { erreur: `ligne ${k + 1} : montant du versement illisible, négatif ou de signe incertain` };
     rangs.push({ d: d[0], m, k });
   }
@@ -224,40 +181,149 @@ function lireCSV(lignes, sep) {
   return 'erreur' in r ? r : fin(r.versements, totaux, 'csv');
 }
 
-function lireTexte(lignes) {
+// LISTES BLANCHES (4e relecture du 07/12) : seul ce qui est permis compte, tout le reste rend la ligne douteuse (« non lu »).
+// Masques de compte (****1234, •••• 4512, IBAN même masqué) retirés AVEC leurs chiffres avant toute lecture, sans rendre la ligne
+// douteuse ; « (EUR) » est une étiquette ; codes (HM4501XYZ, HA-1234AB, G-4512), références (n°, réf, id) et heures sont neutres.
+// seuls blancs admis autour d'un nombre : espace ordinaire, insécable, fine insécable
+const INVISIBLES = /[\u00ad\u200b-\u200f\u2060\ufeff]/;
+const MASQUE = /[*•●]{2,}(?:[ \u00a0]?[*•●]{2,})*[ \u00a0]?(\d*)/g; // fin de compte : 0 ou 4 chiffres, rien de collé après, sinon douteux
+const IBAN = /\b[a-z]{2}\d{2}(?:[ \u00a0]?[a-z0-9*]{4}){2,7}(?:[ \u00a0]?[a-z0-9*]{1,3})?(?![\w*]|[.,]\d)/g;
+const HEURE = /(?<![\w.,])\d{1,2} ?[:h] ?\d{2}(?::\d{2})?(?![\d.,]?\d)/g;
+const REFERENCE = /(?:\bn°|\bno\.?(?= ?\d)|#|\bref\b\.?|\breference\b|\bnumero\b|\bid\b|\bcode\b) ?:? ?[a-z0-9-]+/g;
+const CODE = /(?<![\w.,])(?:[a-z]+[-_]?\d[a-z0-9-]*|\d+[a-z][a-z0-9-]*)(?![\w])/g; // hm4501xyz, g-4512 ; « 450,00cr » laisse « 450, » : douteux
+const LONG = /(?<![\w.,])\d{7,}(?![\w.,])/g; // numéro de réservation ou de virement (7 chiffres et plus, sans signe ni décimale)
+const DATE_MARQUE = '';
+const MOT_VERSE = /\b(versements?|verse(?:e|s|es)?|vire(?:e|s|es)?|virements?|payouts?|paid|sent|transferts?|transfers?|payee?s?)\b/;
+const NEUTRES = new Set(("lundi mardi mercredi jeudi vendredi samedi dimanche monday tuesday wednesday thursday friday saturday sunday "
+  + 'du de des d le la l les au aux a en sur vers to on your votre vos compte account bancaire banque bank iban rib '
+  + 'transfert transferts transfer virement virements versement versements verse versee verses versees vire viree vires virees payout '
+  + 'payouts paid out sent completed effectue effectuee effectues effectuees emis emise paye payee resolution net montant amount date '
+  + 'ref reference numero no n id eur euro euros par of for the et and').split(' '));
+const CUMUL = /cumul|\bsoldes?\b|\bbalance\b|\bytd\b|year to date|\bsub-?total|sous-?total/;
+const TOTAL = /total|totaux|\bsommes?\b|\bsum\b/;
+const PAS_VERSE = /annul|rembours|refund|cancel|reversal|contre-?passation|prevu|a venir|en attente|attendu|futur|planifie|programme|pending|scheduled|upcoming|estime|expected|in transit|en cours|on hold|failed|echou|rejet|retourn|returned|rejected/;
+const STATUT = /\b(statut|status|etat|state)\b/;
+const PAYE = /\b(paye|payee|verse|versee|paid|sent|completed|effectue|effectuee)\b/;
+const COMPTES = /(?<![\w.,])\d+ (nuits?|nights?|versements?|payouts?|reservations?|personnes?|voyageurs?|guests?|jours?|days?|transactions?|lignes?|sejours?)\b/g;
+const JOUR_MOIS = /\b\d{1,2}(?:er)? (?:janv|janvier|fevr|fevrier|mars|avr|avril|mai|juin|juil|juillet|aout|sept|septembre|oct|octobre|nov|novembre|dec|decembre|jan|feb|mar|apr|may|jun|jul|aug|sep|nov|dec)\b\.?/g;
+const PAGE = /\b(?:page|p\.) ?\d+(?: ?(?:sur|of|\/) ?\d+)?|(?<![\w.,])\d+ ?(?:sur|of|\/) ?\d+(?![\w.,])/g;
+
+/**
+ * Une ligne aplatie, dates remplacées par DATE_MARQUE → montants stricts et doutes, par listes blanches.
+ * @param {string} t @param {{ anneesLibres?: boolean }} [o] ligne sans date : une année seule (« Historique 2026 ») n'est rien
+ * @returns {{ montants: { c: number, neg: boolean, incertain: boolean }[], douteux: string, mots: string[], presque: number }}
+ */
+function lireNombres(t, { anneesLibres = false } = {}) {
+  const montants = [];
+  let douteux = '', presque = 0; // presque : nombres en forme de montant écartés (décimales, devise, milliers ambigus, signe)
+  const reperes = [];
+  for (const m of t.matchAll(/\d(?:[\d.,]|[ \u00a0\u202f](?=\d))*/g)) {
+    const run = m[0], brut = run, i = /** @type {number} */ (m.index);
+    reperes.push([i, i + brut.length]);
+    if (anneesLibres && /^(19|20)\d\d$/.test(run) && !/(€|\beur)[ \u00a0\u202f]*$/.test(t.slice(0, i)) && !/^[ \u00a0\u202f]*(€|eur\b|euros?\b)/.test(t.slice(i + run.length))) continue;
+    // avant : blancs admis, puis € / EUR facultatif, puis : début, marque de date, lettre, « : » ou « ( » (négatif) ; rien d'autre
+    let av = t.slice(0, i).replace(/[ \u00a0\u202f]+$/, '');
+    const monnaieAvant = /(€|\beur)$/.test(av);
+    if (monnaieAvant) av = av.replace(/(€|eur)$/, '').replace(/[ \u00a0\u202f]+$/, '');
+    const c0 = av.slice(-1);
+    let neg = false, incertain = false;
+    if (c0 === '(') neg = true;
+    else if (c0 && c0 !== DATE_MARQUE && c0 !== ':' && !/[a-z0-9]/.test(c0)) {
+      douteux ||= /[-–—−‐‑‒﹣－⁻+]/.test(c0) ? `montant du versement négatif ou de signe incertain : « ${c0} » devant le nombre`
+        : `versement sans montant strict lisible : caractère « ${c0} » devant le nombre`;
+      if (/[.,]\d/.test(run) || monnaieAvant) presque++;
+      continue;
+    }
+    if (/\bmoins$/.test(av)) neg = true;
+    // après : blancs, € / EUR facultatif, puis fin, lettre, chiffre ou marque de date ; « ) », tiret = négatif ; D, DB, CR = incertain
+    let ap = t.slice(i + brut.length);
+    ap = ap.replace(/^[ \u00a0\u202f]+/, '');
+    const monnaieApres = /^(€|eur\b|euros?\b)/.test(ap);
+    if (monnaieApres) ap = ap.replace(/^(€|eur|euros?)/, '').replace(/^[ \u00a0\u202f]+/, '');
+    const c1 = ap.charAt(0);
+    if (c1 === ')' || /^[-–—−‐‑‒﹣－⁻]/.test(ap)) neg = true;
+    else if (/^(d|db|cr|debit)\b/.test(ap)) incertain = true;
+    else if (c1 && c1 !== DATE_MARQUE && !/[a-z0-9]/.test(c1)) { douteux ||= `versement sans montant strict lisible : caractère « ${c1} » après le nombre`; if (/[.,]\d/.test(run)) presque++; continue; }
+    const monnaie = monnaieAvant || monnaieApres;
+    const fr = /^\d{1,3}(?:[ \u00a0\u202f.]\d{3})*,\d{2}$|^\d+,\d{2}$/.test(run);
+    const en = /^\d{1,3}(?:,\d{3})*\.\d{2}$|^\d+\.\d{2}$/.test(run), entier = /^\d{1,3}(?:[ \u00a0\u202f]\d{3})*$|^\d+$/.test(run);
+    if (!(fr || ((en || entier) && monnaie)) || /^k/.test(ap)) { douteux ||= `versement sans montant strict lisible : « ${run} » (virgule et 2 décimales, ou € attaché)`; if (/[.,]\d/.test(run) || monnaie) presque++; continue; }
+    // milliers par espace ordinaire derrière un mot ou une devise (« Versement 4 450,00 ») : 4 450 ou 450 ? ambigu
+    if (/ /.test(run) && (monnaieAvant || (c0 && c0 !== DATE_MARQUE && c0 !== ':'))) { douteux ||= `« ${run} » derrière un mot : milliers ou deux nombres ? ambigu`; presque++; continue; }
+    montants.push({ c: /** @type {number} */ (montantVerse(run.replace(/[ \u00a0\u202f]/g, ''))), neg, incertain });
+  }
+  let r = t;
+  for (const [a, b] of reperes.reverse()) r = r.slice(0, a) + ' ' + r.slice(b);
+  const mots = (r.replace(/€|\(?\beuros?\b\)?|\beur\b/g, ' ').match(/[a-z]+/g) || []).filter((w) => !/^(cr|db|d|debit|moins)$/.test(w));
+  return { montants, douteux, mots, presque };
+}
+
+/** Ligne de texte → { dates, nb (lireNombres), s (aplatie), sansDate, invisible, entete (aucun nombre hors années, comptes, pages, jours) } */
+function ligneTexte(brute) {
+  const s0 = plat(brute);
+  const invisible = INVISIBLES.test(s0);
+  let masqueDouteux = false;
+  const s = s0.replace(MASQUE, (m, d, i, tout) => { if (![0, 4].includes(d.length) || /^[\d.,]/.test(tout.slice(i + m.length))) masqueDouteux = true; return ' '; })
+    .replace(IBAN, ' ').replace(/\(\s*(eur|euros?|€)\s*\)/g, ' ');
+  const dd = datesDe(s, DATE_MARQUE);
+  // « réf 4 450,00 » : référence 4 et 450,00, ou référence et 4 450,00 ? ambigu
+  const surRef = (m, i, tout) => { if (/\d$/.test(m) && /^[ \u00a0]\d{3}(?![\d])/.test(tout.slice(i + m.length))) masqueDouteux = true; return ' '; };
+  const t = dd.reste.replace(HEURE, ' ').replace(REFERENCE, surRef).replace(LONG, ' ').replace(/(€|\beur)(?=\d)/g, '$1 ').replace(/(\d)(€|eur\b|euros?\b)/g, '$1 $2').replace(CODE, ' ');
+  const nb = lireNombres(t, { anneesLibres: !dd.dates.length });
+  const nbTotal = lireNombres(t.replace(COMPTES, ' '), { anneesLibres: true }); // « Total (12 versements) : 450,00 »
+  const reste = t.split(DATE_MARQUE).join(' ').replace(COMPTES, ' ').replace(JOUR_MOIS, ' ').replace(PAGE, ' ').replace(/(?<![\w.,])(19|20)\d\d(?![\w.,]?\d)/g, ' ');
+  if (masqueDouteux) nb.douteux ||= 'chiffres collés à un numéro de compte masqué ou à une référence : montant impossible à isoler';
+  return { s, dates: dd.dates, nb, nbTotal, invisible, sansNombre: !/\d/.test(reste), vide: !/[a-z0-9]/.test(dd.reste.split(DATE_MARQUE).join('')) };
+}
+
+/** @param {string[]} lignes @param {string[]} neutres mots neutres en plus (nom du logement connu) */
+function lireTexte(lignes, neutres = []) {
   const rangs = [], totaux = [], toutes = [];
+  const permis = new Set([...NEUTRES, ...neutres.flatMap((n) => plat(n).match(/[a-z]+/g) || [])]);
   let dateSeule = null; // ligne précédente qui ne porte qu'une date (PDF : date et opération sur deux lignes)
   const non = (k, pourquoi) => ({ erreur: `ligne ${k + 1} : ${pourquoi}` });
   for (let k = 0; k < lignes.length; k++) {
-    const s = plat(lignes[k]), dd = datesDe(s);
-    let { dates } = dd;
+    const L = ligneTexte(lignes[k]), { s, nb } = L;
+    let { dates } = L;
     toutes.push(...dates);
-    const a = analyser(dd.reste, { anneesLibres: !dates.length });
     const precedente = dateSeule;
-    dateSeule = dates.length === 1 && !/[a-z0-9]/.test(dd.reste) ? { d: dates[0], k } : null;
+    dateSeule = dates.length === 1 && L.vide ? { d: dates[0], k } : null;
     if (dateSeule) continue;
-    const v = MOT_VERSEMENT.test(s), unSeul = a.strict.length === 1 && !a.douteux && !a.devise && !a.strict[0].neg && !a.strict[0].incertain;
-    if (MOT_SOLDE.test(s)) continue; // solde, cumul : jamais un versement
-    if (MOT_TOTAL.test(s)) { if (unSeul) { totaux.push(a.strict[0].c); continue; } if (a.strict.length || a.douteux) return non(k, 'total illisible'); continue; }
-    if (MOT_ANNULE.test(s) || MOT_PREVU.test(s)) continue; // annulé, remboursé, prévu, à venir, en attente : pas versé
+    if (L.invisible && /\d/.test(s)) return non(k, 'caractère invisible sur une ligne chiffrée : signe ou montant impossible à lire sans deviner');
+    const n = nb.montants.length, propre = n === 1 && !nb.douteux && !nb.montants[0].neg && !nb.montants[0].incertain;
+    if (CUMUL.test(s)) continue; // cumul, solde, balance, sous-total, depuis le début de l'année : jamais un versement
+    if (TOTAL.test(s) || s.replace(/[^a-z]/g, '').includes('total')) { // « Total », « T O T A L », « totalisé », « somme », « sum »
+      const T = L.nbTotal, m0 = T.montants[0];
+      if (T.montants.length === 1 && !T.douteux && !m0.neg && !m0.incertain) { totaux.push(m0.c); continue; }
+      if (T.montants.length || T.presque) return non(k, `total illisible${T.douteux ? ` (${T.douteux})` : ''}`);
+      continue;
+    }
+    if (STATUT.test(s) && !PAYE.test(s) && (PAS_VERSE.test(s) || /\d/.test(s))) return non(k, 'statut qui ne dit pas « payé / versé » : versement peut-être pas effectué');
+    if (PAS_VERSE.test(s)) continue; // annulé, prévu, en attente, échoué, rejeté : pas versé
+    const v = MOT_VERSE.test(s);
+    const titre = TITRE.test(s) || (dates.length === 2 && /\bdu\b.*\bau\b/.test(s));
+    // en-tête (« Montant brut Frais Net versé », « Versements effectués du 1 janv. au 31 déc. ») : aucun montant, aucun nombre
+    // hors années / comptes / pages / jours, aucune date d'opération, aucun montant en lettres
+    if (!n && L.sansNombre && !MONNAIE_MOT.test(s) && (!dates.length || titre)) continue;
     if (!v) {
       if (MOT_AUTRE.test(s)) continue; // frais, réservation, commission : jamais un versement
-      if (a.strict.length) return non(k, dates.length ? "opération datée qu'on ne sait pas classer (aucun mot de versement)" : 'montant orphelin (sans date ni mot de versement)');
+      if (n || nb.presque) return non(k, dates.length ? "opération datée qu'on ne sait pas classer (aucun mot de versement)" : 'montant orphelin (sans date ni mot de versement)');
       continue;
     }
     if (MOT_AUTRE.test(s)) return non(k, 'versement et frais sur la même ligne, montant versé impossible à isoler sans deviner');
     if (MOT_DEBIT.test(s)) return non(k, 'versement « débité » : sens incertain');
-    if (!a.strict.length && !a.douteux && !a.chiffres && !a.lettres) { // en-tête sans aucun nombre (« Historique des versements »)
-      if (dates.length && !TITRE.test(s)) return non(k, 'versement daté sans montant lisible'); // « 15/04/2026 Versement du jour » : jamais sauté
-      continue;
-    }
     if (!dates.length && precedente) dates = [precedente.d];
+    if (!n && !nb.douteux && !MONNAIE_MOT.test(s) && dates.length) return non(k, 'versement daté sans montant lisible');
     if (!dates.length) return non(k, 'versement sans date');
-    if (a.devise) return non(k, 'versement en autre devise');
-    if (!a.strict.length) return non(k, 'versement sans montant strict lisible (virgule et 2 décimales, ou € attaché)');
-    if (dates.length > 1 || a.strict.length > 1 || a.douteux) return non(k, 'plusieurs dates ou montants, ou nombre douteux sur la ligne : versement impossible à isoler sans deviner');
-    if (!unSeul) return non(k, 'montant du versement négatif ou de signe incertain');
-    rangs.push({ d: dates[0], m: a.strict[0].c, k });
+    if (AUTRE_DEVISE.test(s)) return non(k, 'versement en autre devise');
+    if (nb.douteux) return non(k, nb.douteux);
+    if (!n) return non(k, 'versement sans montant strict lisible (virgule et 2 décimales, ou € attaché)');
+    if (dates.length > 1 || n > 1) return non(k, 'plusieurs dates ou montants sur la ligne : versement impossible à isoler sans deviner');
+    if (!propre) return non(k, 'montant du versement négatif ou de signe incertain');
+    const inconnu = nb.mots.find((w) => !permis.has(w));
+    if (inconnu) return non(k, `mot « ${inconnu} » hors de la liste des mots permis sur une ligne de versement`);
+    if (nb.montants[0].c === 0) continue; // « 0,00 » : jamais un versement
+    rangs.push({ d: dates[0], m: nb.montants[0].c, k });
   }
   const r = dater(rangs, toutes);
   return 'erreur' in r ? r : fin(r.versements, totaux, 'texte');
@@ -265,35 +331,44 @@ function lireTexte(lignes) {
 
 /**
  * @param {string|null|undefined} texte texte du fichier (texteDe) ; absent = non lu
+ * @param {{ neutres?: string[] }} [o] neutres : noms permis sur une ligne de versement (nom du logement connu)
  * @returns {{ versements: { date: string, centimes: number }[], total: number, totalAnnonce: number|null, source: string } | { erreur: string }}
  */
-export function lireHistoriqueVersements(texte) {
+export function lireHistoriqueVersements(texte, { neutres = [] } = {}) {
   if (texte == null || !String(texte).trim()) return { erreur: 'fichier vide ou non lu' };
-  const lignes = String(texte).replace(/^﻿/, '').split(/\r?\n/).filter((l) => !/^=== (Page|Feuille) /.test(l)).filter((l) => l.trim());
+  const lignes = String(texte).replace(/^\ufeff/, '').split(/\r?\n/).filter((l) => !/^=== (Page|Feuille) /.test(l)).filter((l) => l.trim());
   if (!lignes.length) return { erreur: 'fichier vide' };
   const sep = separateur(lignes[0]);
   if (sep) { const tete = cellules(lignes[0], sep).map(plat); if (tete.some((h) => COL_MONTANT.test(h)) && tete.some((h) => h === 'date' || COL_DATE_VERS.test(h))) return lireCSV(lignes, sep); }
-  return lireTexte(lignes);
+  return lireTexte(lignes, neutres);
 }
 
 /**
- * Appariement d'entrées bancaires et de versements DE MÊME MONTANT (3e relecture : jamais départagé au plus petit écart).
- * Une entrée est SÛRE seulement si elle a un seul versement à ±marge jours ET que ce versement n'a qu'elle pour entrée possible ;
- * dès qu'une entrée a plusieurs versements possibles ou un versement plusieurs entrées, toutes les entrées concernées sont
- * ambiguës (question), sans recherche exhaustive. Tri et recherche dichotomique : O(n log n) (1000 × 1000 bien sous 1 s).
- * @param {number[]} jE jours des entrées @param {number[]} jV jours des versements @param {{ marge?: number }} [o]
+ * Appariement d'entrées bancaires et de versements DE MÊME MONTANT (jamais départagé au plus petit écart).
+ * Une entrée est SÛRE seulement si elle a un seul versement possible à ±marge jours ET que ce versement n'a qu'elle pour entrée
+ * possible ; dès qu'une entrée a plusieurs versements possibles ou un versement plusieurs entrées, toutes les entrées concernées
+ * sont ambiguës (question). ok(i, j) (facultatif) : l'entrée i peut-elle aller avec le versement j (4e relecture : un seul
+ * appariement pour TOUS les historiques et toutes les années, l'entrée devant être rattachée au bien du fichier). Tri, recherche
+ * dichotomique, arrêt au 2e candidat : 1000 × 1000 bien sous 1 s.
+ * @param {number[]} jE jours des entrées @param {number[]} jV jours des versements
+ * @param {{ marge?: number, ok?: ((i: number, j: number) => boolean) | null }} [o]
  * @returns {{ sures: Map<number, number>, ambigues: Set<number> }}
  */
-export function pairesSures(jE, jV, { marge = 5 } = {}) {
+export function pairesSures(jE, jV, { marge = 5, ok = null } = {}) {
   const tri = (xs) => xs.map((j, i) => ({ j, i })).sort((a, b) => a.j - b.j);
   const E = tri(jE), V = tri(jV);
   const borne = (T, x) => { let lo = 0, hi = T.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (T[mid].j < x) lo = mid + 1; else hi = mid; } return lo; };
-  const fenetre = (T, j) => [borne(T, j - marge), borne(T, j + marge + 1)];
+  /** au plus 2 candidats de T à ±marge du jour j qui passent f */
+  const candidats = (T, j, f) => {
+    const out = [];
+    for (let k = borne(T, j - marge); k < T.length && T[k].j <= j + marge && out.length < 2; k++) if (f(T[k].i)) out.push(T[k].i);
+    return out;
+  };
   const sures = new Map(), ambigues = new Set();
   jE.forEach((j, i) => {
-    const [a, b] = fenetre(V, j);
-    if (b - a === 0) return;
-    if (b - a === 1) { const [c, d] = fenetre(E, V[a].j); if (d - c === 1) { sures.set(i, V[a].i); return; } }
+    const vs = candidats(V, j, (jj) => !ok || ok(i, jj));
+    if (!vs.length) return;
+    if (vs.length === 1 && candidats(E, jV[vs[0]], (ii) => !ok || ok(ii, vs[0])).length === 1) { sures.set(i, vs[0]); return; }
     ambigues.add(i);
   });
   return { sures, ambigues };

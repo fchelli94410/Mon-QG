@@ -167,8 +167,8 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   }
   // 4 bis) historique annuel des versements de la plateforme rangé dans le dossier d'un bien payé par ce compte, RELU (07/12, COL12) :
   //    versements lus dans le fichier (api/_historique_versements.js) ; une entrée = un versement de l'historique (même montant au
-  //    centime, date à ±5 jours, à cheval sur l'année compris) sans départage (3e relecture : sûre seulement si un seul
-  //    versement possible et ce versement une seule entrée possible ; sinon tout le groupe en question) ; entrée sans versement dans un historique lu =
+  //    centime, date à ±5 jours, à cheval sur l'année compris) sans départage et UNIQUE sur tous les historiques et toutes les années (3e et 4e
+  //    relectures : sûre seulement si un seul versement possible et ce versement une seule entrée possible ; sinon question) ; entrée sans versement dans un historique lu =
   //    question obligatoire ; compte qui paie plusieurs biens : l'entrée doit être rattachée au bien de l'historique (libellé),
   //    sinon question « quel bien ? » ; total de l'historique ≠ entrées du bien reçues pour l'année = écart signalé, bloquant ;
   //    fichier illisible = « non lu », bloquant, il ne classe rien. Relecture du 06/12 : un relevé de versement du mois n'est
@@ -176,25 +176,23 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   const annuels = historiquesAnnuels(versements).map((x) => {
     const bien = bienDuChemin(x.v);
     if (!bien) return { ...x, nonLu: 'bien du fichier introuvable dans son chemin (aucun ou plusieurs biens)' };
-    const r = lireHistoriqueVersements((historiques || {})[x.v]);
+    const r = lireHistoriqueVersements((historiques || {})[x.v], { neutres: [bien.nom] });
     return 'erreur' in r ? { ...x, bien, nonLu: r.erreur } : { ...x, bien, versements: r.versements.filter((v) => v.date.slice(0, 4) === x.an) };
   });
   const dansFenetre = (l, x) => jour(l.date) >= jour(`${x.an}-01-01`) - MARGE_HISTORIQUE && jour(l.date) <= jour(`${x.an}-12-31`) + MARGE_HISTORIQUE;
   // candidat : même plateforme, période, fichier rangé dans un bien payé par ce compte ; applicable : entrée rattachée à ce bien
   const candidat = (l, x) => { const re = bienDuCompte(l.compte); return !!re && pfDe(l) === x.pf && dansFenetre(l, x) && re.test(x.v); };
   const vaAvec = (l, x) => candidat(l, x) && !!x.bien && bienDeEntree(l) === x.bien.id;
-  const pairesDe = new Map(); // historique → { sures: Map(ligne → versement), ambigues: Set(ligne) }
-  for (const x of annuels.filter((h) => h.versements)) {
-    // relecture 2 : par montant au centime (seuls les mêmes montants s'apparient), appariement par dates en temps quasi linéaire
-    const ls = lignes.filter((l) => vaAvec(l, x)), vs = /** @type {{ date: string, centimes: number }[]} */ (x.versements);
-    const p = { sures: new Map(), ambigues: new Set() }; // clé : la ligne est remplacée quand elle est classée
-    for (const c of new Set(ls.map((l) => cents(l.montant)))) {
-      const le = ls.filter((l) => cents(l.montant) === c), ve = vs.filter((v) => v.centimes === c);
-      const { sures, ambigues } = pairesSures(le.map((l) => jour(l.date)), ve.map((v) => jour(v.date)), { marge: MARGE_HISTORIQUE });
-      for (const [i, j] of sures) p.sures.set(le[i].cle, ve[j]);
-      for (const i of ambigues) p.ambigues.add(le[i].cle);
-    }
-    pairesDe.set(x, p);
+  // 4e relecture : UN appariement pour tous les historiques et toutes les années (une entrée du 02/01 ne sert jamais deux fichiers) ;
+  // par montant au centime, dates à ±5 jours ; deux versements possibles, ou un versement à deux entrées possibles = question
+  const tous = annuels.flatMap((x) => (x.versements || []).map((v) => ({ x, v })));
+  const sures = new Map(), ambigues = new Set(); // clé : la ligne est remplacée quand elle est classée
+  const lsH = lignes.filter((l) => annuels.some((x) => x.versements && vaAvec(l, x)));
+  for (const c of new Set(lsH.map((l) => cents(l.montant)))) {
+    const le = lsH.filter((l) => cents(l.montant) === c), ve = tous.filter((t) => t.v.centimes === c);
+    const r = pairesSures(le.map((l) => jour(l.date)), ve.map((t) => jour(t.v.date)), { marge: MARGE_HISTORIQUE, ok: (i, j) => vaAvec(le[i], ve[j].x) });
+    for (const [i, j] of r.sures) sures.set(le[i].cle, ve[j]);
+    for (const i of r.ambigues) ambigues.add(le[i].cle);
   }
   for (const l of ouvertes()) {
     const lus = annuels.filter((x) => x.versements && candidat(l, x)), nonLus = annuels.filter((x) => x.nonLu && candidat(l, x));
@@ -203,19 +201,18 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     const q = (texte) => { lignes[lignes.indexOf(l)] = { ...l, horsHistorique: true, question: `Entrée de ${euros(cents(l.montant))} le ${fr(l.date)} sur le compte ${l.compte} (« ${l.libelle} ») : ${texte} Réponse : decider_lmnp.` }; };
     const applic = lus.filter((x) => vaAvec(l, x));
     if (lus.length && !applic.length && !bienDeEntree(l)) { q(`le compte paie plusieurs biens (${biensDuCompte(l.compte).map((b) => b.nom).join(', ')}) et rien ne rattache cette entrée au bien de l'historique ${pfDe(l)} rangé (${lus.map((x) => x.v).join(', ')}) : quel bien ?`); continue; }
-    const sur = applic.map((x) => ({ x, v: /** @type {any} */ (pairesDe.get(x)).sures.get(l.cle) })).find((c) => c.v);
+    const sur = sures.get(l.cle);
     if (sur) { classer(l, { lib: `versement ${sur.x.pf} du ${fr(sur.v.date)} (${euros(sur.v.centimes)}) lu dans l'historique ${sur.x.an} rangé (${sur.x.v})`, sorte: 'versement' }); continue; }
-    if (applic.some((x) => /** @type {any} */ (pairesDe.get(x)).ambigues.has(l.cle))) { q(`plusieurs versements ${pfDe(l)} de ce montant à ±${MARGE_HISTORIQUE} jours dans l'historique relu (${applic.map((x) => x.v).join(', ')}), aucun ne lui revient à coup sûr : lequel est-ce ?`); continue; }
+    if (ambigues.has(l.cle)) { q(`plusieurs versements ${pfDe(l)} de ce montant à ±${MARGE_HISTORIQUE} jours dans l'historique relu (${applic.map((x) => x.v).join(', ')}), aucun ne lui revient à coup sûr : lequel est-ce ?`); continue; }
     if (applic.length) { q(`aucun versement ${pfDe(l)} de ce montant à ±${MARGE_HISTORIQUE} jours dans l'historique ${applic[0].an} relu (${applic.map((x) => x.v).join(', ')}) : c'est quoi ?`); continue; }
     if (nonLus.length) lignes[lignes.indexOf(l)] = { ...l, historiqueNonLu: nonLus.map((x) => `${x.v} (${x.nonLu})`).join(' ; ') };
   }
   // total : entrées du bien reçues pour l'année de l'historique (celles de l'année, sauf celles servies par un historique d'une
   // autre année, plus celles d'à côté servies par celui-ci : versement du 30/12 reçu le 03/01)
-  const servieAilleurs = (l, x) => [...pairesDe].some(([y, p]) => y !== x && y.an !== x.an && p.sures.has(l.cle));
+  const servieAilleurs = (l, x) => { const t = sures.get(l.cle); return !!t && t.x !== x && t.x.an !== x.an; };
   const historiquesLus = annuels.map((x) => {
     if (!x.versements) return { chemin: x.v, plateforme: x.pf, an: x.an, lu: false, raison: x.nonLu };
-    const p = /** @type {any} */ (pairesDe.get(x));
-    const recues = lignes.filter((l) => vaAvec(l, x) && (p.sures.has(l.cle) || (l.date.slice(0, 4) === x.an && !servieAilleurs(l, x))));
+    const recues = lignes.filter((l) => vaAvec(l, x) && ((sures.get(l.cle) || {}).x === x || (l.date.slice(0, 4) === x.an && !servieAilleurs(l, x))));
     const totalHistorique = somme(x.versements, (v) => v.centimes), recu = somme(recues, (l) => cents(l.montant)), comptes = [...new Set(recues.map((l) => l.compte))];
     const sur = comptes.length ? comptes.join(', ') : 'ses comptes';
     const sens = recu > totalHistorique ? 'reçu en trop' : 'versements pas reçus';
