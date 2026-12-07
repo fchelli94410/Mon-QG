@@ -2,7 +2,7 @@
 
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
-| 0.2 | 07/12/2026 | **à valider par Franck** (relue deux fois par un second agent : 1er passage 6 GRAVE, 14 MOYEN, 5 FAIBLE, 24 corrigés et 1 reporté à l'étape 2 (cas réels de relances) ; 2e passage 0 GRAVE, ses 10 remarques corrigées) | partie organisation de `docs/CAHIER-DES-CHARGES.md` (26/11) et de `docs/REGLES.md` (04/12), `docs/REFONTE-PHASE1.md` | — |
+| 1.0 | 07/12/2026 | **validée par Franck le 07/12/2026, figée** (relue deux fois par un second agent : 1er passage 6 GRAVE, 14 MOYEN, 5 FAIBLE, 24 corrigés et 1 reporté à l'étape 2 (cas réels de relances) ; 2e passage 0 GRAVE, ses 10 remarques corrigées) | partie organisation de `docs/CAHIER-DES-CHARGES.md` (26/11) et de `docs/REGLES.md` (04/12), `docs/REFONTE-PHASE1.md` | — |
 
 Écrite à partir de l'existant : relevé du 06/12 (OneDrive « 00 - Claude/Cadrage refonte agenda - regles, contradictions
 et questions (06-12-2026).md »), inventaire du 06/12, réponses de Franck du 07/12. Aucune ligne de code dans cette étape.
@@ -50,7 +50,7 @@ une question à la fois, aucun oubli, un accueil de 7 lignes au plus, aucun robo
 1 fois sur 100 au plus. **Dates visées** :
 premier lot en ligne le 19/12, ta semaine de test jusqu'au 27/12, « terminé » fin février 2027.
 
-Validation de Franck : _en attente_.
+Validation de Franck : « Validé », le 07/12/2026 (avec la règle des coûts G56).
 
 ---
 
@@ -191,7 +191,7 @@ proposé au moment d'effacer ; sans appui, l'élément compte comme « non class
 
 | Document | Devient |
 |---|---|
-| `docs/CAHIER-DES-CHARGES.md` (26/11) | `docs/archives/`, en tête « remplacé par `CADRAGE-AGENDA.md` et le cahier des charges de l'organisation » |
+| `docs/CAHIER-DES-CHARGES.md` (26/11) | `docs/archives/`, en tête « remplacé par le cahier des charges de l'organisation » (à la validation de l'étape 2) |
 | `docs/REFONTE-PHASE1.md` (26/11) | `docs/archives/`, « remplacé par `CADRAGE-AGENDA.md` » (migration terminée) |
 | `docs/REGLES.md`, partie organisation | les règles reprises dans le cahier des charges de l'organisation ; la ligne de `REGLES.md` renvoie vers lui |
 | `docs/CARTOGRAPHIE.md` § 2, § 4.1, § 9 | corrigés (mise en ligne par `recette`, plus de Coach) |
