@@ -214,7 +214,8 @@ test('S7 : liquidation de décembre passée en janvier N+1 : écart sur le net �
 });
 
 test('S7 : périodicité inconnue ou période manquante = à compléter ; montant illisible = refusé', () => {
-  const p = rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodicite: null } }, fecTVA(), decl, { an: 2026 });
+  const sansLue = { 2024: FCI.tva.periodiciteLue['2024'] }; // 08/12 : périodicité 2026 de Franck retirée pour simuler une année sans source
+  const p = rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodicite: null, periodiciteLue: sansLue } }, fecTVA(), decl, { an: 2026 });
   assert.equal(p.etat, 'a_completer', 'une période « 2026 » sans formulaire lu ne prouve pas une CA12 : périodicité jamais devinée');
   assert.equal(p.ok, false);
   assert.ok(p.aCollecter.some((x) => x.qui === 'Franck' && /périodicité/.test(x.quoi)));

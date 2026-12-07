@@ -6,7 +6,7 @@ const sourcesTemoin = async () => JSON.parse(JSON.stringify(TEMOIN)); // V4 : co
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { echeances } from '../api/_calendrier.js';
-import { SEUIL_ACOMPTES_IS } from '../api/_agenda_societes.js';
+import { SEUIL_ACOMPTES_IS, developper } from '../api/_agenda_societes.js';
 import { CALENDRIER, PERSO } from '../api/_config.js';
 import { jugerNuit, bilanNuit } from '../api/_bilan_nuit.js';
 import { readFileSync } from 'node:fs';
@@ -148,4 +148,25 @@ test('T12 : chaque échéance (développée) a une source et dit si elle est con
   }
   for (const e of [...r.sansObjet, ...r.aConfirmer]) assert.ok(e.source, `${e.id} : source`);
   for (const e of CALENDRIER.echeances.filter((x) => x.obligation)) assert.ok(ob.liste.includes(e.obligation), `${e.id} : obligation connue`);
+});
+
+test('points 27 et 29 (07/12, relu le 08/12) : « TVA au trimestre » de Franck : 2026 ferme avec sa source ; 2027 « à confirmer », jamais ferme', () => {
+  // 2026 : périodicité lue (message de Franck) : 4 CA3 fermes, chacune avec la source de la périodicité
+  const a = echeances({ echeances: [{ ...regle('tva-fci-2027')[0], id: 'tva-fci-2026', annee: 2026 }] }, '2026-01-02');
+  const t26 = a.echeances.filter((e) => e.obligation === 'tva');
+  assert.deepEqual(t26.map((e) => e.date), ['2026-01-15', '2026-04-15', '2026-07-15', '2026-10-15']);
+  assert.ok(t26.every((e) => e.applicabilite === "s'applique"));
+  assert.ok(t26.every((e) => /TVA au trimestre/.test(e.sourcePeriodicite)), 'source de la périodicité gardée jusqu’à la sortie');
+  const d26 = developper({ ...regle('tva-fci-2027')[0], id: 'tva-fci-2026', annee: 2026 }, { aujourdhui: '2026-01-02', dateLiasse: () => '2026-05-15', jourOuvre: (x) => x });
+  assert.ok(d26.lignes.every((l) => /Franck, message du 07\/12\/2026.*TVA au trimestre/.test(l.sourcePeriodicite)));
+  // 2027 : rien d'écrit pour l'année : dates du régime 2026 montrées « à confirmer », avec la raison, et alerte bloquante dès le 01/01/2027
+  const r = echeances({ echeances: regle('tva-fci-2027') }, '2026-12-08');
+  const t27 = r.echeances.filter((e) => e.obligation === 'tva');
+  assert.deepEqual(t27.map((e) => e.date), ['2027-01-15', '2027-04-15', '2027-07-15', '2027-10-15']);
+  assert.ok(t27.every((e) => e.etat === 'à confirmer' && /en 2026 : trimestrielle.*à confirmer pour 2027/.test(e.aConfirmer)));
+  const d27 = developper(regle('tva-fci-2027')[0], { aujourdhui: '2027-01-01', dateLiasse: () => '2027-05-15', jourOuvre: (x) => x });
+  assert.equal(d27.alertes.length, 1); assert.equal(d27.alertes[0].bloquante, true);
+  // aucune périodicité connue (ni l'année, ni l'année d'avant) : aucune date inventée
+  const s = echeances({ echeances: regle('tva-fci-2027') }, '2026-12-08', { societes: avec({ tva: { assujettie: true, periodicite: null, periodiciteLue: { 2024: { valeur: 'trimestrielle', source: 'x' } } } }) });
+  assert.deepEqual(s.aConfirmer.map((e) => e.id), ['tva-fci-2027']);
 });
