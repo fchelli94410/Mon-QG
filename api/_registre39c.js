@@ -126,5 +126,8 @@ export async function cumulAvecAnnee(an, e39, lire, ouv) {
   const o = ouv === undefined ? await cumulOuverture().catch(() => null) : ouv;
   const gardes = await registresGardes(an, lire).catch(() => []);
   const courant = e39 ? [registreDe(e39, an, {}, await cumulDuRegistre(an, async (/** @type {string} */ k) => gardes.find((g) => `registre39c:${g.an}` === k) ?? null, o))] : [];
-  return { ...cumulAmortissements([...gardes, ...courant], o), depuis: gardes.length ? Math.min(...gardes.map((g) => g.an)) : an, ouverture: o ? { au: `${o.an}-12-31`, total: o.total } : null };
+  // 07/12 (L6) : suivi à part par bien et par année (calculé, déduit, ARD ; vérifié seulement sur liasse déposée), avec la config réelle
+  const suivi = ouv === undefined ? await (await import('./_suivi_deduits.js')).suiviAvecConfig(an, [...gardes, ...courant]).catch(() => null) : null;
+  const c = cumulAmortissements([...gardes, ...courant], o); // constats du suivi (liasse ≠ calcul, chaîne ARD rompue) : à vérifier
+  return { ...c, constats: [...c.constats, ...(suivi ? suivi.constats : [])], depuis: gardes.length ? Math.min(...gardes.map((g) => g.an)) : an, ouverture: o ? { au: `${o.an}-12-31`, total: o.total } : null, suivi };
 }
