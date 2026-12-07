@@ -2,7 +2,8 @@
 // extrait le texte (pdftotext -layout), pointe chaque débit contre les justificatifs OneDrive, dépose le résultat.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { lireColonnes, lireBunq, lireN26, lireTradeRepublic, pointer, periodeDuReleve } from './pointage.mjs';
+import { lireColonnes, lireBunq, lireN26, lireTradeRepublic, pointer } from './pointage.mjs';
+import { jugerReleve } from './releves_lecture.mjs';
 import { ventiler, ajouterPaypal, noteDeFrais, ecarts } from './depenses.mjs';
 import { POINTAGE } from '../api/_config.js';
 import { statutJuge } from '../api/_banque_juge.js';
@@ -23,6 +24,7 @@ let ops = [];
 // V3 (relecture du 06/12) : chaque relevé lu ou non est dit au serveur (couverture compte par compte ; un relevé non téléchargé ou
 // illisible n'est plus sauté en silence : « contrôle impossible » à l'écran, avec son nom)
 const relevesLus = [], relevesNonLus = [];
+const SOUS_BUNQ = (POINTAGE.biensCompte || []).map(([re]) => (/^\^(bunq [A-Za-z]+)/.exec(String(re.source || re)) || [])[1]).filter(Boolean);
 for (const rel of releves) {
   const pdf = `rel/${rel.nom}`;
   const r = await fetch(rel.url);
@@ -32,23 +34,14 @@ for (const rel of releves) {
   try { texte = execFileSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'utf8', maxBuffer: 50e6 }); } catch (e) { console.log('ÉCHEC lecture', rel.nom); relevesNonLus.push({ compte: rel.compte, nom: rel.nom, raison: 'PDF illisible' }); continue; }
   if (process.env.DUMP && rel.compte === process.env.DUMP) { console.log('=== ' + rel.nom); console.log(texte.split('\n').slice(0, 90).join('\n')); }
   const m = /^(20\d\d)-(\d\d)/.exec(rel.nom) || [];
-  // V3 : fichier « bunq » sans sous-compte dans le nom : rangé par son contenu, sinon dit « à renommer » (les autres sous-comptes restent justes)
-  if (rel.bunq && rel.compte === 'bunq') {
-    const sous = (POINTAGE.biensCompte || []).map(([re]) => (/^\^(bunq [A-Za-z]+)/.exec(String(re.source || re)) || [])[1]).filter(Boolean);
-    const trouve = sous.filter((c) => new RegExp(c.slice(5), 'i').test(texte.slice(0, 5000)));
-    if (trouve.length === 1) rel.compte = trouve[0];
-    else { relevesNonLus.push({ compte: 'bunq', nom: rel.nom, raison: 'fichier bunq sans sous-compte : à renommer « … bunq Arles … » (ou Courbevoie, LeHavre, Montevrain)' }); continue; }
-  }
-  const periode = periodeDuReleve(rel.nom, texte);
   const lues = rel.bunq ? lireBunq(texte) : rel.compte === 'N26' ? lireN26(texte) : rel.compte === 'Trade Republic' ? lireTradeRepublic(texte) : lireColonnes(texte, { an: Number(m[1]) || an, moisFin: Number(m[2]) || 12 });
-  console.log(`${rel.compte} | ${rel.nom} | ${lues.length} opérations`);
-  // V3 : texte vide (PDF scanné) ou sans période ni mois = illisible ; lisible avec une période ou un solde mais sans opération :
-  // « lu, 0 opération », son mois est couvert
-  if (!lues.length && (!texte.trim() || !(periode || (m[1] && /solde/i.test(texte))))) { relevesNonLus.push({ compte: rel.compte, nom: rel.nom, raison: texte.trim() ? 'aucune opération ni période lue (format inconnu ?)' : 'PDF illisible (scanné, texte vide)' }); continue; }
-  ops.push(...lues.map((o) => ({ ...o, compte: rel.compte })));
-  // couverture : la période écrite dans le relevé (ou l'export cumulé), sinon le mois du nom ; jamais les dates des lignes
-  if (periode || m[1]) relevesLus.push({ compte: rel.compte, nom: rel.nom, ...(periode || { mois: `${m[1]}-${m[2]}` }), operations: lues.length });
-  else relevesNonLus.push({ compte: rel.compte, nom: rel.nom, raison: `période introuvable (ni dans le texte ni dans le nom), ${lues.length} opérations lues` });
+  // V3 (5e relecture) : décision pure (robots/releves_lecture.mjs) : sous-compte bunq par l'en-tête ou l'IBAN, période écrite en haut
+  // du texte, 0 opération lu seulement si soldes égaux ou « aucune opération » ; sinon « non lu », mois manquant
+  const j = jugerReleve({ rel, texte, lues, sousComptes: SOUS_BUNQ, ibans: POINTAGE.bunqIbans || {} });
+  console.log(`${j.lu ? j.lu.compte : j.nonLu.compte} | ${rel.nom} | ${lues.length} opérations${j.nonLu ? ' | NON LU' : ''}`);
+  if (j.nonLu) { relevesNonLus.push(j.nonLu); continue; }
+  ops.push(...lues.map((o) => ({ ...o, compte: j.lu.compte })));
+  relevesLus.push(j.lu);
 }
 for (const x of relevesNonLus) console.log(`RELEVÉ NON LU | ${x.compte} | ${x.nom} | ${x.raison}`);
 // un même débit peut figurer sur deux relevés (bunq cumulés) : une seule fois

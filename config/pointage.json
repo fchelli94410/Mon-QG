@@ -290,6 +290,8 @@
    }
   ]
  ],
+ "bunqIbans_note": "V3 (5e relecture) : IBAN de chaque sous-compte bunq (« bunq Arles »: \"NL..\"), pour ranger un fichier bunq sans sous-compte dans son nom ; vide = rangement par l'en-tête seulement (robots/releves_lecture.mjs).",
+ "bunqIbans": {},
  "pasJustificatif": {
   "re": "\\bpv\\b|pouvoir|proc[èe]s.verbal|pas une facture|relev[ée] compteur|\\bperso\\b|devis|historique"
  },

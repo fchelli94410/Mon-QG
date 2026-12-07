@@ -163,6 +163,7 @@
 | `robots/package.json` | Dépendances des robots |
 | `robots/pointage-run.mjs` | Passage mensuel du pointage bancaire : relevés, extraction du texte, dépôt du résultat |
 | `robots/pointage.mjs` | Règles du pointage : chaque débit doit avoir un justificatif (aucune IA) |
+| `robots/releves_lecture.mjs` | V3 : lecture d'un relevé par le robot du pointage (période écrite en haut du texte, 0 opération accepté seulement si soldes égaux ou « aucune opération », sous-compte bunq par l'en-tête ou l'IBAN), règles pures |
 | `robots/pointage_plusieurs.mjs` | Pointage LMNP : un papier pour plusieurs débits (COL9, 06/12) : facture payée en plusieurs fois, appel de fonds en 2 prélèvements ; jamais plus que le montant du papier |
 | `robots/sites.mjs` | Robots des autres sites LMNP (une fiche par site) |
 

@@ -54,7 +54,7 @@ export function adresseAvecSecret(u) {
   for (const k of new URLSearchParams(x.hash.replace(/^#/, '')).keys()) if (PARAMS_SECRETS.has(k.toLowerCase())) return 'secret';
   return null;
 }
-const SECRET_VALEUR = { test: secretDeSaisie }; // 4e relecture : un nom de site seul après « mot de passe » est un mode, pas un secret
+const SECRET_VALEUR = { test: secretDeSaisie }; // 5e relecture : après « mot de passe / mdp / code », seule une indication de la liste fermée passe (api/_secret.js)
 
 const norm = (s) => normaliser(s); // règle de comparaison unique (api/_formats.js)
 const plat = (s) => norm(s).replace(/[^a-z0-9]+/g, '');
