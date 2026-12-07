@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { montantsDuTexte, contextesDuTexte, montantDansPiece, conflitDe, clePiece } from '../api/_verite.js';
+import { trancher } from '../api/_trancher.js';
 import { noterChiffre, marquerConnuEtDemande, avecNotes, chiffresARelire, chiffresAFaireVoir, impotsNonLus, valeurConnue, SOCIETES } from '../api/_gestion.js';
 
 const SHA = '3'.repeat(64), AUTRE = '4'.repeat(64), TIERS = '5'.repeat(64);
@@ -14,14 +15,9 @@ const dans = (texte, montant, q) => montantDansPiece(fiche(texte), montant, q);
 const RFR = { cle: 'avis.rfr', libelle: 'Revenu fiscal de référence' }, AVANCE = { cle: 'avis.avance', libelle: 'Avance de janvier' };
 const avance = () => SOCIETES.perso.groupes.flatMap((g) => g.docs).find((d) => d.id === 'avance');
 const manque = () => ({ periode: '2026', libelle: '2026', etat: 'manque' });
-const MAIL1 = 'AAMkADQ5ZTgxYz', MAIL2 = 'AAMkAGI2THVSAAA', MAIL3 = 'AAMkRFR2604AAA', ENTREE = '1f0a2b3c4d5e6f708192a3b4c5d6e7f8';
-const MAILS = { [MAIL1]: { objet: 'Re: avance 2025', texte: 'Garde le rectificatif : avance de janvier 2 700 €.', de: 'fchelli@altedis.com' }, [MAIL2]: { objet: 'Re: avance 2025', texte: 'Finalement le premier avis : avance de janvier 2 604 €.', de: 'fchelli@altedis.com' }, [MAIL3]: { objet: 'RFR', texte: 'Revenu fiscal de référence : 2 604 €', de: 'fchelli@altedis.com' } };
-const JOURNAL = { [ENTREE]: { titre: 'Décision avance 2025', texte: 'Avance de janvier : 2 800 € (second rectificatif)', ecritParFranck: true } };
 function depot(pieces) {
   const etat = new Map(Object.entries(pieces));
-  // journal et boîte mail simulés (6e relecture : la référence d'une décision de Franck doit se relire)
-  const lireMail = async (id) => MAILS[id] || null, lireJournal = async (id) => JOURNAL[id] || null;
-  return { m: { etatLire: async (k) => structuredClone(etat.get(k) || {}), etatEcrire: async (k, v) => { etat.set(k, structuredClone(v)); }, lireMail, lireJournal }, chiffres: () => etat.get('chiffres_connus') || {} };
+  return { m: { etatLire: async (k) => structuredClone(etat.get(k) || {}), etatEcrire: async (k, v) => { etat.set(k, structuredClone(v)); }}, chiffres: () => etat.get('chiffres_connus') || {} };
 }
 const noter = (d, x) => noterChiffre({ an: 2025, ...AVANCE, montant_relu: x.montant, source: AVIS, empreinte: SHA, ...x }, d.m);
 
@@ -67,15 +63,16 @@ test('4e relecture 3 : 2e lecture « hors libellé » de la même pièce → « 
   assert.deepEqual(impotsNonLus([{ nom: '2026 - Avis impot 2026 sur revenus 2025.pdf', dossier: D }], perso), []);
 });
 
-test('4e relecture 4 : une décision écrite de Franck (avec sa source) lève un conflit entre deux valeurs prouvées', async () => {
+test('4e et 8e relectures 4 : seul le clic de Franck dans l’appli lève un conflit entre deux valeurs prouvées', async () => {
   const d = depot({ [clePiece(SHA)]: fiche('Avance de janvier : 2 604 €'), [clePiece(AUTRE)]: fiche('Avance de janvier : 2 700 €', [RECTIF]) });
   await noter(d, { montant: 2604 });
   assert.equal((await noter(d, { montant: 2700, source: RECTIF, empreinte: AUTRE })).a_reverifier, true);
   // sans conflit ou valeur hors du conflit : refusé
-  assert.match((await noterChiffre({ an: 2025, ...AVANCE, montant: 2800, source: RECTIF, decision_franck: `mail:${MAIL1}` }, d.m)).erreur, /decision_franck refusée/);
-  assert.match((await noterChiffre({ an: 2025, cle: 'avis.rfr', libelle: 'RFR', montant: 2604, source: AVIS, decision_franck: `mail:${MAIL3}` }, d.m)).erreur, /decision_franck refusée.*aucun conflit/);
-  const r = await noterChiffre({ an: 2025, ...AVANCE, montant: 2700, source: RECTIF, decision_franck: `mail:${MAIL1}` }, d.m);
-  assert.equal(r.prouve, true); assert.equal(r.decision.par, 'Franck'); assert.deepEqual(r.decision.ecarte, [2604]);
+  assert.match((await noterChiffre({ an: 2025, ...AVANCE, montant: 2800, source: RECTIF, decision_franck: 'Franck garde 2800' }, d.m)).erreur, /decision_franck refusée/);
+  assert.match((await noterChiffre({ an: 2025, cle: 'avis.rfr', libelle: 'RFR', montant: 2604, source: AVIS, decision_franck: 'Franck' }, d.m)).erreur, /decision_franck refusée.*aucun conflit/);
+  assert.match((await trancher({ an: 2025, ...AVANCE, montant: 2800 }, d.m)).erreur, /hors du choix/);
+  const r = await trancher({ an: 2025, ...AVANCE, montant: 2700 }, d.m, '2026-12-07T10:00:00.000Z');
+  assert.equal(r.ok, true); assert.equal(r.decision.par, 'Franck'); assert.deepEqual(r.decision.ecarte, [2604]);
   const n = d.chiffres().annee2025[0];
   assert.equal(n.montant, 2700); assert.equal(n.conflit, undefined); assert.equal(n.preuve.empreinte, AUTRE, 'la valeur choisie garde sa propre preuve');
   assert.equal(marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, avecNotes({}, d.chiffres())).etat, 'ok');
@@ -136,7 +133,7 @@ test('5e relecture 3 : un montant déjà écarté par Franck, relu plus tard, ne
   const d = depot({ [clePiece(SHA)]: fiche('Avance de janvier : 2 604 €'), [clePiece(AUTRE)]: fiche('Avance de janvier : 2 700 €', [RECTIF]) });
   await noter(d, { montant: 2604 });
   await noter(d, { montant: 2700, source: RECTIF, empreinte: AUTRE });
-  await noterChiffre({ an: 2025, ...AVANCE, montant: 2700, source: RECTIF, decision_franck: 'mail:AAMkADQ5ZTgxYz' }, d.m);
+  await trancher({ an: 2025, ...AVANCE, montant: 2700 }, d.m);
   const r = await noter(d, { montant: 2604 });
   assert.equal(r.deja_tranche, true); assert.match(r.consigne, /Déjà tranché par Franck/);
   const n = d.chiffres().annee2025[0];
@@ -146,19 +143,6 @@ test('5e relecture 3 : un montant déjà écarté par Franck, relu plus tard, ne
   const { noterChiffreDans } = await import('../api/_gestion.js');
   const p = /** @type {any} */ ({ an: 2025, ...AVANCE, montant: 2604, source: AVIS, relu: true, preuve: n.preuve, methode: 'double lecture' });
   assert.equal(noterChiffreDans(d.chiffres(), p, '2026-12-08').annee2025[0].conflit, undefined);
-});
-
-test('5e et 6e relectures 4 (D) : decision_franck exige une référence qui existe vraiment (mail ou journal relus)', async () => {
-  const { verifierReference } = await import('../api/_chiffres_connus.js');
-  const d = depot({});
-  for (const r of ['inventé', 'mail', 'oui', '07/12/2026 « garde le rectificatif »', '2026-12-07 : Franck garde 2700', 'journal:', 'journal:2026-12-07-3']) assert.match(String((await verifierReference(r, d.m)).erreur), /référence non vérifiable/, r);
-  assert.equal((await verifierReference(`mail:${MAIL1}`, d.m)).ok, true);
-  assert.equal((await verifierReference(`journal:${ENTREE}`, d.m)).ok, true);
-  assert.match(String((await verifierReference('mail:AAMkINVENTE0000', d.m)).erreur), /mail .* introuvable/, 'mail de pure forme');
-  assert.match(String((await verifierReference(`journal:${'0'.repeat(32)}`, d.m)).erreur), /introuvable/, 'entrée de pure forme');
-  assert.match(String((await verifierReference(`mail:${MAIL1}`, { lireMail: null })).erreur), /pas de jeton Outlook/, 'sans jeton : non vérifiable');
-  assert.match(String((await verifierReference(`mail:${MAIL1}`, { lireMail: async () => { throw new Error('Graph 503'); } })).erreur), /non vérifiable : Graph 503/);
-  assert.match((await noterChiffre({ an: 2025, ...AVANCE, montant: 2700, source: RECTIF, decision_franck: 'inventé' }, d.m)).erreur, /decision_franck refusée : référence non vérifiable/);
 });
 
 test('5e relecture 5 : « case 1 GB : 2 604 » : le code espacé est reconnu ; « 1 GB » n’est pas un montant', () => {

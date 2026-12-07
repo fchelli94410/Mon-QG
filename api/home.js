@@ -1,7 +1,7 @@
 // GET /api/home -> ce que Claude a noté pour l'écran d'accueil (mails à valider, activité, tâches automatiques,
 // bilan, objectif). Tout vient du tableau Notion « Journal Mon QG » : une ligne par élément.
 // + les relances en cours (base Notion « Relances ») pour le bloc « Mes relances ». Lecture seule.
-import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL, avantCoupure } from './_lib.js';
+import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL, avantCoupure, isLoggedIn } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL, estConnexion, inventaireDossiers, regrouperTout, jetonServeur, lignesDesMails, apprendreImportant } from './_tri.js';
 import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from './_direct.js';
@@ -433,6 +433,7 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
     } catch (e) { console.warn('commun', e.message); const r = reponseErreur(e, 'OneDrive ne répond pas, réessaie.'); return send(res, r.status, r.corps); }
   }
   // Outils de gestion FCI, Chelsy Invest et Compta perso (page /gestion) : documents attendus vs OneDrive, réponses de Franck
+  if (op === 'trancher') return (await import('./_trancher.js')).opTrancher(req, res, { send, guard, isLoggedIn }); // 8e relecture V1 : conflit levé par le seul clic de Franck (session connectée)
   if (op === 'gestion' || op === 'gestion-decision') {
     if (!guard(req, res)) return;
     try {

@@ -3,8 +3,7 @@
 // d'impôt à (re)lire. Règles V1 (api/_verite.js) : rien n'est vert sans preuve (pièce à vrai texte, relue, montant trouvé).
 // Fonctions pures, ré-exportées par api/_gestion.js.
 import { PERSO } from './_config.js';
-import { noteProuvee, noteAFaireVoir, chiffresDePerso, traiteParNote, memeChiffre, montantsDuTexte, centimes, LIBELLES_AVIS } from './_verite.js';
-import { A_MOI } from './_liens.js';
+import { noteProuvee, noteAFaireVoir, chiffresDePerso, traiteParNote, memeChiffre } from './_verite.js';
 
 // doc.connu : « 1GB » (mot cherché dans les revenus de l'année) ou { cle: "avis.avance", mot, libelle, decalage }
 //   (decalage -1 : l'avance de janvier AAAA figure sur l'avis des revenus AAAA-1). Cherché dans config/perso.json,
@@ -74,6 +73,9 @@ export function avecNotes(perso, notes, erreur = null) {
 // (decision = { source, reference }), qui choisit l'une des valeurs prouvées, lève le conflit ; la valeur choisie garde sa preuve.
 // 6e relecture : une nouvelle décision valide remplace l'ancienne (historique_decisions garde les deux) ; une nouvelle preuve
 // d'un montant ni gardé ni écarté (avis rectificatif) rouvre un conflit visible, jamais un ok silencieux.
+// 8e relecture : on ne devine plus l'auteur d'un mail ou du journal. Seul un clic de Franck dans l'appli (api/_trancher.js,
+// route de l'écran à session connectée, hors de portée des outils MCP) passe une décision (par Franck, via l’écran, quand) ;
+// noter_chiffre avec decision_franck ne fait que ranger une proposition (proposerDans), « à faire voir à Franck ».
 /** @param {any} notes @param {any} entree @param {string} date */
 export function noterChiffreDans(notes, { an, cle, libelle, montant, source, relu, preuve, methode, a_faire_voir, hors_libelle, decision }, date) {
   const k = `annee${an}`;
@@ -84,13 +86,13 @@ export function noterChiffreDans(notes, { an, cle, libelle, montant, source, rel
   const l = tous.filter((x) => !meme(x));
   const deux = avant && avant.conflit && avant.conflit.prouve ? avant.conflit : null;
   const egal = (x) => Math.abs(x) === Math.abs(montant);
-  const garde = avant ? { decision: avant.decision, historique_decisions: avant.historique_decisions } : {};
+  const garde = avant ? { decision: avant.decision, historique_decisions: avant.historique_decisions, proposition: avant.proposition } : {};
   const sansVide = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
-  const choix = decision && String(decision.source || '').trim() && avant && valeursAuChoix(avant).some(egal) ? valeurChoisie(avant, montant) : null;
+  const choix = decision && decision.par === 'Franck' && decision.via === 'écran' && avant && valeursAuChoix(avant).some(egal) ? valeurChoisie(avant, montant) : null;
   if (choix) {
     const ecartees = valeursPrises(avant).filter((x) => !egal(x.montant)).filter((x, i, t) => t.findIndex((y) => Math.abs(y.montant) === Math.abs(x.montant)) === i);
     const histo = avant.decision ? [...(avant.historique_decisions || []), avant.decision].slice(-10) : null;
-    l.push({ ...choix, ...(cle ? { cle } : {}), libelle, decision: { par: 'Franck', source: String(decision.source).trim().slice(0, 200), ...(decision.reference ? { reference: decision.reference } : {}), date, ecarte: ecartees.map((x) => x.montant), ecartees }, ...(histo ? { historique_decisions: histo } : {}) });
+    l.push({ ...choix, ...(cle ? { cle } : {}), libelle, decision: { par: 'Franck', via: 'écran Mon QG (session connectée)', quand: String(decision.quand || date), date, montant: choix.montant, ecarte: ecartees.map((x) => x.montant), ecartees }, ...(histo ? { historique_decisions: histo } : {}) });
   } else if (avant && avant.decision && !deux && (avant.decision.ecarte || []).some(egal)) {
     l.push(avant); // 5e relecture : montant déjà écarté par une décision écrite de Franck : la note reste, aucun conflit relancé
   } else if (avant && !noteProuvee(nouvelle)) {
@@ -108,7 +110,7 @@ export function noterChiffreDans(notes, { an, cle, libelle, montant, source, rel
 export const valeursEnConflit = (n) => (n ? [n.montant, ...(n.conflit ? [n.conflit.montant, ...(n.conflit.autres || []).map((x) => x.montant)] : [])] : []);
 /** Valeurs prouvées connues d'une note (gardée, en conflit, écartées par une décision), chacune avec sa preuve. @param {any} n */
 function valeursPrises(n) {
-  const { conflit: _c, decision: _d, historique_decisions: _h, ...ici } = n;
+  const { conflit: _c, decision: _d, historique_decisions: _h, proposition: _p, ...ici } = n;
   return [ici, ...(n.conflit ? [n.conflit, ...(n.conflit.autres || [])] : []), ...((n.decision && n.decision.ecartees) || [])].filter((x) => x && Number.isFinite(x.montant));
 }
 /** Montants entre lesquels Franck peut choisir : ceux d'un conflit, ou ceux d'une décision déjà prise (pour la remplacer). @param {any} n */
@@ -117,7 +119,7 @@ export const valeursAuChoix = (n) => (n && n.conflit && n.conflit.prouve ? valeu
 function valeurChoisie(n, montant) {
   const x = valeursPrises(n).find((c) => Math.abs(c.montant) === Math.abs(montant));
   if (!x) return null;
-  if (x.montant === n.montant && x.preuve === n.preuve) { const { conflit: _c, decision: _d, historique_decisions: _h, ...ici } = n; return ici; }
+  if (x.montant === n.montant && x.preuve === n.preuve) { const { conflit: _c, decision: _d, historique_decisions: _h, proposition: _p, ...ici } = n; return ici; }
   return { montant: x.montant, source: x.source, date: x.date, relu: x.relu !== false, ...(x.preuve ? { preuve: x.preuve } : {}), ...(x.methode ? { methode: x.methode } : {}) };
 }
 // 04/12 (avance de janvier 2025 loupée : l'avis 2025 était rangé depuis octobre, jamais lu) : tout avis d'impôt ou toute
@@ -143,74 +145,14 @@ export function impotsNonLus(fichiers, perso = PERSO) {
     return true;
   }).map((f) => ({ nom: f.nom, dossier: f.dossier, lien: f.lien, an: Number(anDe(f)), raison: etatAn(anDe(f)) }));
 }
-// 6e relecture : la référence d'une décision de Franck doit EXISTER : journal:<id> se relit dans le journal Mon QG (Notion),
-// mail:<id> se relit par Graph quand le jeton est là ; sinon « référence non vérifiable ». Aucune référence de pure forme.
-// 7e relecture : le texte relu doit contenir le montant choisi ET la clé ou le libellé de la case ; une entrée du journal
-// n'est acceptée que si une personne l'a écrite et modifiée en dernier dans Notion (tout ce qu'écrit Mon QG, noter_journal
-// compris, passe par l'intégration : refusé) ; un mail seulement s'il vient d'une adresse de Franck et n'est pas un brouillon.
-const plat = (x) => String(x ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-/** Le texte relu parle-t-il de cette case et de ce montant ? @param {any} texte @param {{ montant?: any, cle?: any, libelle?: any }} att */
-export function texteDeDecision(texte, att = {}) {
-  if (att.montant == null) return null;
-  if (!montantsDuTexte(texte).includes(centimes(att.montant))) return `le texte relu ne contient pas le montant ${att.montant} €`;
-  const t = ` ${plat(texte)} `, lib = String(att.libelle || '').replace(/\([^)]*\)/g, ' ');
-  const noms = [att.cle, ...((/** @type {any} */ (LIBELLES_AVIS))[att.cle] || []), lib, ...(String(att.libelle || '').match(/\b\d\s?[A-Z]{2}\b/g) || [])].map(plat).filter((x) => x.length >= 3);
-  return noms.some((n) => t.includes(` ${n} `)) ? null : `le texte relu ne nomme pas la case (${noms[0] || att.cle || att.libelle})`;
-}
 /**
- * @param {any} ref @param {{ lireJournal?: (id: string) => Promise<any>, lireMail?: ((id: string) => Promise<any>) | null }} [outils]
- * @param {{ montant?: any, cle?: any, libelle?: any }} [attendu] case et montant choisis
- * @returns {Promise<{ ok?: boolean, type?: string, id?: string, titre?: string, erreur?: string }>}
+ * Proposition de Claude (noter_chiffre avec decision_franck) rangée sur la note prouvée, « à faire voir à Franck » : aucune
+ * valeur ne change, le conflit reste ; seul Franck tranche d'un clic dans l'appli.
+ * @param {any} notes @param {{ an: number, cle?: any, libelle: string, montant: number, texte: string, date: string }} p
  */
-export async function verifierReference(ref, outils = {}, attendu = {}) {
-  const r = String(ref ?? '').trim(), non = (x) => ({ erreur: `référence non vérifiable : ${x}` });
-  const j = /^journal\s*:\s*([0-9a-f-]{32,36})$/i.exec(r), m = /^mail\s*:\s*([A-Za-z0-9+/=_-]{8,})$/.exec(r);
-  if (!j && !m) return non('donne mail:<identifiant du mail> ou journal:<identifiant de l’entrée du journal Mon QG>, que Mon QG relit');
-  try {
-    let e, type, id;
-    if (j) {
-      type = 'journal'; id = j[1];
-      e = await (outils.lireJournal || lireJournalNotion)(id);
-      if (!e) return non(`entrée du journal ${id} introuvable`);
-      if (e.ecritParFranck !== true) return non('cette entrée du journal n’a pas été écrite par Franck (Claude, robot ou noter_journal)');
-    } else {
-      type = 'mail'; id = String(m && m[1]);
-      const lire = outils.lireMail !== undefined ? outils.lireMail : await lecteurMailGraph();
-      if (!lire) return non('pas de jeton Outlook pour relire le mail');
-      e = await lire(id);
-      if (!e) return non(`mail ${id.slice(0, 20)}… introuvable`);
-      if (e.brouillon || !A_MOI.test(String(e.de || '').trim())) return non('ce mail ne vient pas de Franck (son adresse), ou c’est un brouillon');
-    }
-    const pb = texteDeDecision(`${e.titre || e.objet || ''}\n${e.texte || ''}`, attendu);
-    if (pb) return non(pb);
-    return { ok: true, type, id, titre: String(e.titre || e.objet || '').slice(0, 120) };
-  } catch (x) { return non(String((x && /** @type {any} */ (x).message) || x).slice(0, 120)); }
-}
-/** Entrée du journal Mon QG (page Notion de la base du journal), ou null. @param {string} id */
-async function lireJournalNotion(id) {
-  const { notion } = await import('./_lib.js');
-  const { journalDs } = await import('./_outils_aides.js');
-  let p;
-  try { p = await notion(`pages/${id}`); } catch (e) { if (/404|object_not_found|validation/i.test(String((e && /** @type {any} */ (e).message) || ''))) return null; throw e; }
-  if (!p || p.archived || p.in_trash) return null;
-  const sans = (x) => String(x || '').replace(/-/g, ''), par = p.parent || {}, ds = sans(journalDs());
-  if (sans(par.data_source_id) !== ds && sans(par.database_id) !== ds) return null;
-  const props = Object.values(p.properties || {});
-  const txt = (x) => (x.title || x.rich_text || []).map((y) => y.plain_text).join('');
-  const t = props.find((x) => x && x.type === 'title');
-  const personne = (u) => !!u && u.type === 'person';
-  return { titre: t ? txt(t) : '', texte: props.filter((x) => x && (x.type === 'title' || x.type === 'rich_text')).map(txt).join('\n'), ecritParFranck: personne(p.created_by) && personne(p.last_edited_by) };
-}
-/** Lecteur de mail par Graph (boîte de Franck), ou null sans jeton. */
-async function lecteurMailGraph() {
-  const { jetonServeur } = await import('./_tri_boite.js');
-  const at = await jetonServeur().catch(() => null);
-  if (!at) return null;
-  return async (/** @type {string} */ id) => {
-    const r = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}?$select=id,subject,from,isDraft,body,receivedDateTime`, { headers: { Authorization: `Bearer ${at}`, Prefer: 'outlook.body-content-type="text"' }, signal: AbortSignal.timeout(8000) });
-    if (r.status === 404 || r.status === 400) return null;
-    if (!r.ok) throw new Error(`Graph ${r.status}`);
-    const x = await r.json();
-    return { objet: x.subject, le: x.receivedDateTime, de: x.from && x.from.emailAddress && x.from.emailAddress.address, brouillon: x.isDraft === true, texte: String((x.body && x.body.content) || '').slice(0, 20000) };
-  };
+export function proposerDans(notes, { an, cle, libelle, montant, texte, date }) {
+  const k = `annee${an}`, meme = (x) => x && (cle ? x.cle === cle : String(x.libelle).toLowerCase() === String(libelle).toLowerCase());
+  const l = (Array.isArray((notes || {})[k]) ? notes[k] : []).map((x) => (meme(x) && noteProuvee(x) ? { ...x, proposition: { montant, texte: String(texte).slice(0, 200), par: 'Claude', date } } : x));
+  const { _maj, ...reste } = notes || {};
+  return { ...reste, [k]: l };
 }

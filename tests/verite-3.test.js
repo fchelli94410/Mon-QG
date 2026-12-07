@@ -80,7 +80,8 @@ test('3e relecture 2 (GRAVE, faux vert) : un nombre de la pièce ne prouve que s
   assert.equal(montantDansPiece(f, 26749, { cle: 'avis.avance', libelle: 'Avance de janvier' }), 'hors contexte', 'montant d’une autre case');
   assert.equal(montantDansPiece(f, 2025, { libelle: 'Revenus 2025' }), 'hors contexte', 'une année n’est pas un montant');
   assert.equal(montantDansPiece(f, 94410, { libelle: 'Revenus' }), 'hors contexte', 'un code postal n’est pas un montant');
-  assert.equal(montantDansPiece(fiche('Case 1GB salaires 27 655'), 27655, { libelle: 'Revenus de gérant (case 1GB)' }), 'oui', 'le code de la case suffit');
+  assert.equal(montantDansPiece(fiche('Case 1GB : 27 655'), 27655, { libelle: 'Revenus de gérant (case 1GB)' }), 'oui', 'le code de la case suffit');
+  assert.equal(montantDansPiece(fiche('Case 1GB salaires 27 655'), 27655, { libelle: 'Revenus de gérant (case 1GB)' }), 'hors contexte', '8e relecture : « salaires », autre libellé connu, après le code');
   assert.equal(montantDansPiece(f, 9999, { libelle: 'Avance de janvier' }), 'non');
   // noter_chiffre : hors contexte = noté « non vérifié », sans refus ; jamais vert
   const d = depot({ [clePiece(SHA)]: f });

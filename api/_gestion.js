@@ -5,7 +5,7 @@
 
 import { porteEcriture, avecVersion, enFile, anneesGestion } from './_porte.js'; // 05/12 (SEC1, ST2) ; 06/12 (V6) : période validée = motif + nouvelle version
 import { raisonSource, refuserStatutSaisi, raisonEmpreinte, montantDansPiece, clePiece, noteProuvee, noteAFaireVoir, chiffresDePerso, chiffresARelire, chiffresAFaireVoir } from './_verite.js';
-import { valeurConnue, avecNotes, noterChiffreDans, impotsNonLus, valeursEnConflit, valeursAuChoix, verifierReference } from './_chiffres_connus.js'; // 06/12 : chiffres connus (V1), sortis pour la taille
+import { valeurConnue, avecNotes, noterChiffreDans, impotsNonLus, valeursEnConflit, valeursAuChoix, proposerDans } from './_chiffres_connus.js'; // 06/12 : chiffres connus (V1), sortis pour la taille
 export { valeurConnue, avecNotes, noterChiffreDans, impotsNonLus };
 export { noteProuvee, noteAFaireVoir, chiffresDePerso, chiffresARelire, chiffresAFaireVoir }; // règles V1 des chiffres notés (api/_verite.js)
 import { refuserHorsFormat, montantEnNombre } from './_formats.js'; // V8
@@ -339,6 +339,7 @@ async function attendusMonQG(soc) {
 }
 
 const caches = new Map(); // société|an → { t, data }
+export const viderCaches = () => caches.clear(); // après un choix de Franck (api/_trancher.js)
 const CACHE_DECEMBRE = new Map(); // compte|année d'avant → { t, l } : relevé de décembre lu (COL20)
 // 20/11 (audit) : Object.hasOwn → « __proto__ », « constructor », « toString » sont des sociétés inconnues (pas une erreur 500)
 export const societeDe = (id) => (typeof id === 'string' && Object.hasOwn(SOCIETES, id) ? SOCIETES[id] : null);
@@ -608,12 +609,10 @@ export async function noterChiffre(a, souvenirs = null) {
     preuve = { type: 'piece', nom: source, empreinte: e, lu_le: fiche.le, texte: !aFaireVoir, montant_trouve: dans === 'oui', ...(dans === 'hors contexte' ? { hors_libelle: true } : {}) };
     if (raisonSource(preuve)) return { erreur: `empreinte refusée : ${raisonSource(preuve)}` };
   }
-  // 4e relecture : decision_franck = source de la décision écrite de Franck (mail, note datée) qui choisit l'une des valeurs
-  // prouvées d'un conflit ; seule façon de lever un conflit entre deux pièces prouvées
+  // 8e relecture : decision_franck ne tranche plus rien : la proposition est rangée « à faire voir à Franck » ; seul son clic
+  // dans l'appli (api/_trancher.js, session connectée) lève un conflit entre pièces prouvées
   const decisionF = String(a.decision_franck || '').trim().slice(0, 200);
-  const ref = decisionF ? await verifierReference(decisionF, /** @type {any} */ (souvenirs || {}), { montant, cle, libelle }) : null; // 6e relecture : la référence doit exister
-  if (ref && ref.erreur) return { erreur: `decision_franck refusée : ${ref.erreur}` };
-  const entree = { an, cle, libelle, montant, source, relu: relu != null, preuve, methode: relu != null ? 'double lecture' : 'lecture simple', a_faire_voir: aFaireVoir, ...(decisionF ? { decision: { source: decisionF, reference: ref } } : {}) };
+  const entree = { an, cle, libelle, montant, source, relu: relu != null, preuve, methode: relu != null ? 'double lecture' : 'lecture simple', a_faire_voir: aFaireVoir };
   const memeCle = (x) => x && (cle ? x.cle === cle : String(x.libelle).toLowerCase() === libelle.toLowerCase());
   // 04/12 (audit) : 3 chiffres notés en même temps se perdaient (lire-modifier-écrire) : file d'attente dans ce serveur,
   // puis relecture après écriture (autre serveur) : on recommence, 3 fois au plus, tant que le chiffre n'y est pas
@@ -622,8 +621,9 @@ export async function noterChiffre(a, souvenirs = null) {
       const avant = await m.etatLire('chiffres_connus'), sansSigne = (x) => Math.abs(Number(x));
       const notesAn = (avant || {})[`annee${an}`] || [];
       const prouveeAvant = notesAn.find((x) => memeCle(x) && noteProuvee(x));
-      if (!decisionF && prouveeAvant && prouveeAvant.decision && !(prouveeAvant.conflit && prouveeAvant.conflit.prouve) && (prouveeAvant.decision.ecarte || []).some((x) => sansSigne(x) === sansSigne(montant))) return { ok: true, an, libelle, montant, cle, prouve: false, deja_tranche: true, garde: prouveeAvant.montant, consigne: `Déjà tranché par Franck (${prouveeAvant.decision.source}) : ${prouveeAvant.montant} € gardé, ${montant} € écarté. Rien n’est changé.` };
-      if (decisionF && !(prouveeAvant && valeursAuChoix(prouveeAvant).some((x) => sansSigne(x) === sansSigne(montant)))) return { erreur: `decision_franck refusée : elle sert seulement à choisir l’une des valeurs prouvées d’un conflit ou d’une décision (${prouveeAvant && valeursAuChoix(prouveeAvant).length ? valeursAuChoix(prouveeAvant).join(' € / ') + ' €' : 'aucun conflit'})` };
+      if (!decisionF && prouveeAvant && prouveeAvant.decision && !(prouveeAvant.conflit && prouveeAvant.conflit.prouve) && (prouveeAvant.decision.ecarte || []).some((x) => sansSigne(x) === sansSigne(montant))) return { ok: true, an, libelle, montant, cle, prouve: false, deja_tranche: true, garde: prouveeAvant.montant, consigne: `Déjà tranché par Franck dans l’appli (${prouveeAvant.decision.date}) : ${prouveeAvant.montant} € gardé, ${montant} € écarté. Rien n’est changé.` };
+      if (decisionF && !(prouveeAvant && valeursAuChoix(prouveeAvant).some((x) => sansSigne(x) === sansSigne(montant)))) return { erreur: `decision_franck refusée : elle sert seulement à proposer l’une des valeurs prouvées d’un conflit ou d’une décision (${prouveeAvant && valeursAuChoix(prouveeAvant).length ? valeursAuChoix(prouveeAvant).join(' € / ') + ' €' : 'aucun conflit'})` };
+      if (decisionF) { await m.etatEcrire('chiffres_connus', proposerDans(avant, { an, cle, libelle, montant, texte: decisionF, date: aujourdhuiParis() })); return { ok: true, an, libelle, montant, cle, prouve: false, propose: true, a_faire_voir: true, consigne: 'Proposition rangée dans « à faire voir à Franck » : rien n’est tranché. Seul Franck choisit, d’un clic dans l’appli (page Gestion, « Deux valeurs prouvées »).' }; }
       // 4e relecture : 2e lecture « hors libellé » de la même pièce → « à faire voir à Franck », plus relancée
       const e2 = preuve && preuve.hors_libelle && notesAn.some((x) => memeCle(x) && sansSigne(x.montant) === sansSigne(montant) && x.preuve && x.preuve.hors_libelle && x.preuve.empreinte === preuve.empreinte) ? { ...entree, a_faire_voir: true, hors_libelle: true } : entree;
       // 06/12 (V1, relectures) : une écriture non prouvée ne remplace jamais une valeur prouvée d'un autre montant : refusée
@@ -636,8 +636,7 @@ export async function noterChiffre(a, souvenirs = null) {
         const gardee = ((relue || {})[`annee${an}`] || []).find(memeCle);
         const prouve = noteProuvee(gardee); // ce qui est vraiment gardé (preuve d'avant conservée pour le même montant)
         // 3e et 4e relectures : pièces prouvées en désaccord (2 ou plus) : rien n'est écrasé, la case passe « à revérifier »
-        if (gardee && gardee.conflit && gardee.conflit.prouve) { const v = valeursEnConflit(gardee); return { ok: true, an, libelle, montant, cle, prouve: false, a_reverifier: true, conflit: { valeurs: v, garde: gardee.montant, source: gardee.source }, consigne: `${v.length} pièces prouvées disent ${v.join(' € / ')} € : rien n’est écrasé, la case est « à revérifier ». Fais-le voir à Franck ; sa décision écrite se note avec noter_chiffre (montant choisi, decision_franck = sa source).` }; }
-        if (gardee && gardee.decision && decisionF) return { ok: true, an, libelle, montant, cle, prouve, decision: gardee.decision };
+        if (gardee && gardee.conflit && gardee.conflit.prouve) { const v = valeursEnConflit(gardee); return { ok: true, an, libelle, montant, cle, prouve: false, a_reverifier: true, conflit: { valeurs: v, garde: gardee.montant, source: gardee.source }, consigne: `${v.length} pièces prouvées disent ${v.join(' € / ')} € : rien n’est écrasé, la case est « à revérifier ». Fais-le voir à Franck : il choisit d’un clic dans l’appli (page Gestion) ; noter_chiffre avec decision_franck ne fait que proposer.` }; }
         if (noteAFaireVoir(gardee)) return { ok: true, an, libelle, montant, cle, prouve: false, decision_proposee: gardee.hors_libelle ? 'montant trouvé hors de son libellé (2 lectures), à faire voir à Franck' : 'illisible, à faire voir à Franck', consigne: 'Le chiffre ne peut pas être prouvé par Mon QG. Dis à Franck de le vérifier sur la pièce ; il n’est plus relancé à la relecture.' };
         const consigne = prouve ? null : !(gardee && gardee.relu) ? CONSIGNE_RELIRE : gardee.preuve && gardee.preuve.hors_libelle ? `Montant trouvé dans la pièce mais pas à côté du code de la case ni du libellé « ${libelle} » : gardé « non vérifié ». Donne le libellé exact de la pièce (ou le code de la case, ex. 1GB) ; une 2e lecture hors libellé le passe « à faire voir à Franck ».` : 'Chiffre gardé « non vérifié » (V1) : rappelle noter_chiffre avec source = nom de la pièce et empreinte rendue par lire_piece_jointe, sinon il ne met aucune case au vert.';
         return { ok: true, an, libelle, montant, cle, prouve, ...(gardee && gardee.relu ? { relu: true } : { a_relire: true }), ...(consigne ? { consigne } : {}) };

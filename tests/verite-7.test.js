@@ -4,9 +4,7 @@
 // Un test par scénario (TZ=Europe/Paris, npm test).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { montantsDuTexte, contextesDuTexte, montantDansPiece, clePiece, libelleDeCle, chiffresARelire } from '../api/_verite.js';
-import { verifierReference } from '../api/_chiffres_connus.js';
 import { noterChiffre } from '../api/_gestion.js';
 
 const AVIS = 'Avis impot 2025 sur revenus 2024.pdf', RECTIF = 'Avis rectificatif 2025.pdf', SHA = '9'.repeat(64), AUTRE = 'a'.repeat(64);
@@ -36,35 +34,8 @@ test('7e relecture 2 (GRAVE) : la ligne du dessus seulement si rien n’est écr
   assert.equal(dans('Revenu fiscal de référence\n: 26 749 €', 26749, RFR), 'oui');
 });
 
-const FRANCK = 'fchelli@altedis.com', M = 'AAMkDECISION01', J = '2f0a2b3c4d5e6f708192a3b4c5d6e7f8';
-const AV = { montant: 2700, cle: 'avis.avance', libelle: 'Montant de votre avance' };
-test('7e relecture 3 : decision_franck : le texte relu nomme le montant et la case ; journal écrit par Franck ; mail venu de Franck', async () => {
-  const mail = (x) => ({ lireMail: async () => ({ objet: 'avance', de: FRANCK, texte: 'Garde 2 700 € pour le montant de votre avance', ...x }) });
-  assert.equal((await verifierReference(`mail:${M}`, mail({}), AV)).ok, true);
-  assert.equal((await verifierReference(`mail:${M}`, mail({ texte: 'garde avis.avance = 2700' }), AV)).ok, true, 'la clé suffit');
-  assert.match(String((await verifierReference(`mail:${M}`, mail({ texte: 'Garde le rectificatif' }), AV)).erreur), /non vérifiable.*montant 2700/);
-  assert.match(String((await verifierReference(`mail:${M}`, mail({ texte: 'Garde 2 700 €' }), AV)).erreur), /non vérifiable.*ne nomme pas la case/);
-  assert.match(String((await verifierReference(`mail:${M}`, mail({ de: 'claude@robot.fr' }), AV)).erreur), /non vérifiable.*ne vient pas de Franck/);
-  assert.match(String((await verifierReference(`mail:${M}`, mail({ brouillon: true }), AV)).erreur), /non vérifiable.*brouillon/, 'un brouillon (brouillon_mail) n’est pas un mail de Franck');
-  const journal = (x) => ({ lireJournal: async () => ({ titre: 'Décision', texte: 'Montant de votre avance : 2 700 €', ...x }) });
-  assert.equal((await verifierReference(`journal:${J}`, journal({ ecritParFranck: true }), AV)).ok, true);
-  assert.match(String((await verifierReference(`journal:${J}`, journal({ ecritParFranck: false }), AV)).erreur), /non vérifiable.*pas été écrite par Franck/, 'noter_journal ou robot');
-  assert.match(String((await verifierReference(`journal:${J}`, journal({}), AV)).erreur), /non vérifiable/);
-  assert.match(String((await verifierReference(`journal:${J}`, journal({ ecritParFranck: true, texte: 'Décision : avance 2 800 €' }), AV)).erreur), /non vérifiable/);
-  // de bout en bout : un mail qui ne nomme pas le montant choisi ne tranche rien
-  const etat = new Map([[clePiece(SHA), fiche('Montant de votre avance 2 604 €')], [clePiece(AUTRE), fiche('Montant de votre avance 2 700 €', [RECTIF])]]);
-  const m = { etatLire: async (k) => structuredClone(etat.get(k) || {}), etatEcrire: async (k, v) => { etat.set(k, structuredClone(v)); }, lireMail: async () => ({ objet: 'avance', de: FRANCK, texte: 'Garde 2 604 € pour le montant de votre avance' }) };
-  await noterChiffre({ an: 2025, ...AVANCE, montant: 2604, montant_relu: 2604, source: AVIS, empreinte: SHA }, m);
-  await noterChiffre({ an: 2025, ...AVANCE, montant: 2700, montant_relu: 2700, source: RECTIF, empreinte: AUTRE }, m);
-  assert.match((await noterChiffre({ an: 2025, ...AVANCE, montant: 2700, source: RECTIF, decision_franck: `mail:${M}` }, m)).erreur, /decision_franck refusée : référence non vérifiable.*2700/);
-  assert.equal((await noterChiffre({ an: 2025, ...AVANCE, montant: 2604, source: AVIS, decision_franck: `mail:${M}` }, m)).prouve, true);
-});
-
-test('7e relecture 4 : la lecture Graph d’un mail de décision a un délai de 8 s', () => {
-  const src = readFileSync(new URL('../api/_chiffres_connus.js', import.meta.url), 'utf8');
-  const f = src.slice(src.indexOf('async function lecteurMailGraph'));
-  assert.match(f, /fetch\([^;]*signal: AbortSignal\.timeout\(8000\)/);
-});
+// 7e relecture 3 et 4 (texte relu d'un mail ou du journal, délai Graph) : retirées à la 8e relecture (plus de preuve par mail
+// ni par journal ; seul le clic de Franck dans l'appli tranche, tests/verite-8.test.js).
 
 test('7e relecture 5 : note non prouvée et même chiffre de perso.json au même montant : une seule ligne à relire', () => {
   const perso = { annee2024: { avis: { rfr: 26749, avance: 2604 } } };

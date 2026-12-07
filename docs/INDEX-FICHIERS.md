@@ -88,6 +88,7 @@
 | `api/_sites.js` | Tableau des sites (COL14, V7, 06/12) : une ligne par site, 7 colonnes (Site, adresse de connexion, identifiant, mode, module, source de paiement, Description de Franck), aucun mot de passe ; statuts posés par le code ; onglet « Ce qu'on va chercher » branché sur les cases de collecte ; extraction Word (.docx écrit à la main) ; op `sites` |
 | `api/_verite.js` | Règle de vérité (V1, V2, 06-07/12) : enregistrement valeur + source + date + méthode (note libre jamais preuve), refus de tout statut saisi à la main, code de contrôle fixe statutDeControle (7 statuts, seul « vérifié » vert, source en panne = « contrôle impossible »), alerte au-delà de 7 jours ; pièces lues gardées une clé par pièce (noms, vrai texte, montants du texte et libellé qui précède chacun : preuve seulement à côté du code de la case ou du libellé) ; règles des chiffres notés (prouvé, à faire voir, à relire) ; file d'attente commune enFile |
 | `api/_chiffres_connus.js` | Chiffres connus du pointage (sortis de api/_gestion.js le 07/12) : valeur connue d'une case (perso.json et noter_chiffre), conflit perso.json / pièce, écriture d'un chiffre noté sans écraser une valeur prouvée, avis d'impôt à relire |
+| `api/_trancher.js` | V1, 8e relecture (07/12) : seul le clic de Franck dans l'appli lève un conflit entre pièces prouvées (route /api/home?op=trancher : GET liste, POST choix avec la session connectée) ; historique qui, quand, valeur ; hors de portée des outils MCP |
 | `api/_feuille.js` | Feuille de contrôle (FC1, FC2, 05/12) : une ligne par case dans l’ordre de config/efi.json, pièce source, contrôles, empreinte, signature refusée ou annulée |
 | `api/_pieces.js` | Fiche d’identité de chaque fichier suivi (table `qg_pieces`) : lue dans le contenu (texte du PDF / OCR puis Gemini), une fois par fichier ; le moteur des cases la prend si elle est sûre, sinon le nom ; base en panne = orange (05/12, plan collecte sans trou) |
 | `api/_pieces_taux.js` | Taux de fichiers lisibles avec fiche d’identité, pour les 4 outils (COL2, 06/12) : mesuré chaque nuit (op `pieces-taux`), gardé dans `qg_etat`, montré par etat_lmnp et etat_gestion ; sous 100 % = alerte avec la liste ; scans illisibles comptés à part avec leur raison, quarantaine = sans fiche ; jusqu’au 30/06, l’année précédente aussi |
@@ -157,6 +158,7 @@
 | `public/lmnp-suivi-deduits.js` | Écran Les chiffres du LMNP (L6, 07/12) : suivi à part par bien (calculé, déduit, ARD restant, preuve, montant à retirer du prix d'achat en cas de vente) |
 | `public/manifest.webmanifest` | Déclaration de l'appli installable (PWA) |
 | `public/ou-trouver.js` | Onglet « Collecte » commun à Perso et Chelsy : où trouver chaque document |
+| `public/trancher.js` | Page Gestion, « Deux valeurs prouvées » (8e relecture V1) : valeurs, pièces et un bouton par valeur ; POST /api/home?op=trancher avec la session de Franck |
 
 ## robots/ — GitHub Actions
 | Fichier | Rôle |
@@ -248,6 +250,7 @@
 | Fichier | Rôle |
 |---|---|
 | `tests/verite-3.test.js` | V1/V2, 3e relecture (07/12) : « à revérifier » compté partout (bout en bout par etatGestion), preuve à côté du libellé, deux preuves en désaccord = conflit, conflit avec perso.json à faire voir à Franck, lecteur de montants, notes non lues, scan sur une case de perso.json |
+| `tests/verite-8.test.js` | V1, 8e relecture (07/12) : autre libellé connu après un code refusé, decision_franck = simple proposition, clic de Franck (session connectée, hors MCP, graphe des imports), historique, une seule année entre libellé et montant |
 | `tests/verite-7.test.js` | V1, 7e relecture (07/12) : règle d'adjacence libellé-montant, ligne du dessus sans texte à gauche, decision_franck relue (montant et case, Franck seul), délai Graph, liste à relire sans doublon, libellé coupé et numéro de page |
 | `tests/verite-6.test.js` | V1, 6e relecture (07/12) : libellé connu le plus proche (dictionnaire unique), avis réaliste 2025, liste à relire avec le vrai libellé, decision_franck relue (journal, Graph), nouvelle décision avec historique, rectificatif contraire en conflit |
 | `tests/verite-4.test.js` | V1, 4e relecture (07/12) : preuve par le libellé (mots faibles, code exigé et le plus proche, arrêt au montant précédent, tableau), code postal sur la ligne, 2e lecture hors libellé à faire voir, décision écrite de Franck sur un conflit, 3e valeur prouvée, règle des parts, « Avance : 2000 », même correspondance memeChiffre |
