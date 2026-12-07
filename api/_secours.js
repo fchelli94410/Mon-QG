@@ -39,8 +39,8 @@ export function modelesLus(key, fe = fetch) {
   return lus;
 }
 export const oublierModeles = () => { lus = null; lusLe = 0; };
-/** @param {string} texte @param {number} [maxTokens] @param {string[]} [diag] @param {any} [fe] */
-export async function gemini(texte, maxTokens = 2000, diag, fe = fetch) {
+/** @param {string} texte @param {number} [maxTokens] @param {string[]} [diag] @param {any} [fe] @param {number} [decalage] */
+export async function gemini(texte, maxTokens = 2000, diag, fe = fetch, decalage = 0) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) { if (diag) diag.push('gemini sans clé'); return null; }
   const essayer = async (model, delai = 25000) => {
@@ -62,7 +62,11 @@ export async function gemini(texte, maxTokens = 2000, diag, fe = fetch) {
   const fixes = [...new Set([process.env.GEMINI_TRI_MODEL, ...FIXES].filter(Boolean))];
   for (const model of fixes) { const g = await essayer(model); if (g) return g; }
   let n = 0;
-  for (const model of await modelesLus(key, fe)) {
+  // 07/12 soir : décalage = point de départ dans la liste lue ; chaque outil (FCI, Chelsy, perso) part d'un modèle différent,
+  // donc d'un quota différent, et ils peuvent tourner en même temps
+  const liste = (await modelesLus(key, fe)).filter((m) => !fixes.includes(m));
+  const k = liste.length ? Math.abs(Math.trunc(decalage)) % liste.length : 0;
+  for (const model of [...liste.slice(k), ...liste.slice(0, k)]) {
     if (fixes.includes(model) || n >= 2) continue;
     n++;
     const g = await essayer(model, 10000); if (g) return g;
