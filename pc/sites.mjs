@@ -16,7 +16,7 @@ export const ETATS = {
 };
 
 // Champs permis dans une fiche de site : aucun champ de secret (identifiant, mot de passe, code, numéro de compte).
-const CHAMPS = ['n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source'];
+const CHAMPS = ['n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine
 const SELECTEURS = ['identifiant', 'motDePasse', 'bouton', 'suivant'];
 const TYPES = ['operateur', 'energie', 'plateforme', 'copropriete', 'assurance', 'administration', 'logiciel', 'banque'];
 const EXCLUS_TOUJOURS = /impots\.gouv|franceconnect/i; // SEC3
@@ -31,6 +31,7 @@ export function validerConfig(conf) {
     const n = s.id || '(sans id)';
     if (!/^[a-z0-9]+$/.test(s.id || '')) pb.push(`${n} : id en minuscules et chiffres seulement`);
     if (vus.has(s.id)) pb.push(`${n} : id en double`);
+    if (s.id === 'clepc') pb.push(`${n} : id réservé (case du coffre de la clé du PC, MonQG:clepc)`);
     vus.add(s.id);
     for (const k of Object.keys(s)) if (!CHAMPS.includes(k)) pb.push(`${n} : champ « ${k} » non permis`);
     if (!s.nom) pb.push(`${n} : nom manquant`);
@@ -44,6 +45,7 @@ export function validerConfig(conf) {
     }
     if (EXCLUS_TOUJOURS.test(`${s.id} ${s.nom} ${(s.domaines || []).join(' ')}`)) pb.push(`${n} : impots.gouv et FranceConnect sont exclus (SEC3)`);
     if (s.domaines !== undefined && (!Array.isArray(s.domaines) || !s.domaines.every((d) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)))) pb.push(`${n} : domaines = liste de noms de domaine`);
+    if (s.qg !== undefined && !/^s-[a-z0-9-]{1,60}$/.test(String(s.qg))) pb.push(`${n} : qg = id d'un site de Mon QG (s-…)`);
     if (s.deconnecte) { try { new RegExp(s.deconnecte, 'i'); } catch { pb.push(`${n} : motif « déconnecté » illisible`); } }
     for (const [k, v] of Object.entries(s.selecteurs || {})) {
       if (!SELECTEURS.includes(k)) pb.push(`${n} : sélecteur « ${k} » non permis`);

@@ -12,7 +12,8 @@
 // Usage : node pc/factures.mjs --connecter   (Chrome visible sur tous les sites : réglage ou connexion à la main)
 //         node pc/factures.mjs               (passage normal, fenêtre hors de l'écran)
 //         node pc/factures.mjs --voir        (passage visible, pour régler)
-//         node pc/factures.mjs --passage     (relevé : connexion, texte des pages paiement et profil, masqué)
+//         node pc/factures.mjs --passage     (relevé : connexion, texte des pages paiement et profil, masqué ; identifiant
+//                                             et mode vus envoyés à Mon QG, signés par la clé du PC : pc/LISEZ-MOI.txt)
 //         option --seul=<idSite>
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,6 +26,7 @@ import { unEssai, essaiDuJour, bilanSeance } from './seance.mjs';
 import { validerConfig, avecDefauts, lienPermis, boutonPermis, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS } from './sites.mjs';
 import { lireCoffre } from './coffre.mjs';
 import { totp } from './totp.mjs';
+import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; // V8 : passage signé envoyé à Mon QG
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const INDEX = path.join(os.homedir(), 'IndexDocs');
@@ -61,6 +63,9 @@ const essais = lireJson(ESSAIS_F);
 const demandes = lireJson(DEMANDES_F);
 const propre = (s) => String(s).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 90);
 const JOUR = heureParis().jour;
+// V8 : clé du PC (coffre de Windows « MonQG:clepc ») lue une fois, seulement pour le passage ; jamais écrite ni affichée
+const CLE_PC = PASSAGE ? lireClePc() : null;
+if (PASSAGE && !CLE_PC) log('Mon QG : contrôle impossible : clé du PC absente (double-clic sur pc\\cle-pc.bat, pc/LISEZ-MOI.txt) ; relevé fait quand même');
 const ecrireBilan = (contenu) => fs.writeFileSync(path.join(SORTIE, 'bilan.json'), JSON.stringify({ quand: new Date().toISOString(), ...contenu }, null, 1));
 
 // --- A. Vrai Chrome du robot
@@ -161,6 +166,7 @@ async function connecterSeul(page, s, fin) {
   if (demandes[s.id]) return { resultat: demandes[s.id].raison, mode: 'demande déjà faite à Franck : aucun nouvel essai' };
   let acces = lireCoffre(s.id) || (s.n ? lireCoffre(`n${s.n}`) : null);
   if (!acces) return { resultat: 'absent', mode: 'mot de passe pas encore rangé' };
+  let identifiant = ''; // V8 : identifiant TAPÉ dans un champ trouvé (envoyé à Mon QG si le site l'accepte, jamais dans le journal)
   if (!essai(s.id) || !essaiDuJour(essais, s.id, JOUR)) { acces = null; return { resultat: 'franck', mode: 'essai du jour déjà fait' }; }
   fs.writeFileSync(ESSAIS_F, JSON.stringify(essais, null, 1));
   let mode = 'identifiant et mot de passe du coffre';
@@ -174,6 +180,7 @@ async function connecterSeul(page, s, fin) {
     if (champId && acces.identifiant) {
       if (horsDomaine(page, s)) return HORS_DOMAINE;
       await champId.fill(acces.identifiant);
+      identifiant = acces.identifiant;
     }
     if (!champMdp || s.deuxEtapes) {
       mode = 'identifiant puis mot de passe (deux écrans)';
@@ -206,7 +213,7 @@ async function connecterSeul(page, s, fin) {
     if (b) return { resultat: b, mode };
     // resté sur la page de connexion (adresse de connexion ET champ mot de passe visible) : mot de passe refusé, plus d'essai jusqu'au nouveau rangement
     if (s.deconnecte.test(page.url()) && (await visiblePremier(page, s.selecteurs.motDePasse))) return { resultat: 'refuse', mode };
-    return { resultat: 'seul', mode };
+    return { resultat: 'seul', mode, identifiant };
   } finally { acces = null; }
 }
 
@@ -340,22 +347,26 @@ async function apprendreLesSites() {
 async function releve(page, s, connexion, mode, connecte) {
   const dossier = path.join(PASSAGES, JOUR);
   fs.mkdirSync(dossier, { recursive: true });
+  let texteProfil = '';
   const morceaux = [enTetePassage({ site: s, url: page.url() === 'about:blank' ? s.connexion : page.url(), connexion, mode })];
   for (const [nom, url] of [['Moyen de paiement / prélèvement / RIB', s.paiement], ['Profil / identifiant', s.profil]]) {
     if (!url) { morceaux.push(`## ${nom}\n(adresse inconnue dans pc/sites-factures.json)\n`); continue; }
     if (!connecte) { morceaux.push(`## ${nom}\n(pas lue : pas connecté)\n`); continue; }
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
     await attendre(page);
-    morceaux.push(`## ${nom}\nAdresse : ${page.url()}\n${await texteDe(page)}\n`);
+    const texte = await texteDe(page);
+    if (nom.startsWith('Profil')) texteProfil = texte;
+    morceaux.push(`## ${nom}\nAdresse : ${page.url()}\n${texte}\n`);
   }
   fs.writeFileSync(path.join(dossier, `${s.id}.txt`), masquer(morceaux.join('\n')));
+  return { texteProfil }; // gardé en mémoire seulement : sert à voir si l'identifiant est écrit sur le profil (V8)
 }
 
 // Tous les sites, puis bilan. Appelé dans le try/finally qui ferme Chrome.
 async function passerLesSites() {
   const bilan = {};
   for (const s of LISTE) {
-    const b = bilan[s.id] = { pris: 0, deja: 0, erreur: '', etat: '', connexion: '', mode: '' };
+    const b = bilan[s.id] = { pris: 0, deja: 0, erreur: '', etat: '', connexion: '', mode: '', ...(PASSAGE ? { qg: '' } : {}) };
     const fin = Date.now() + TEMPS_MAX_SITE; // délai global du site : connexion comprise
     const avant = new Set(ctx.pages());
     const page = await ctx.newPage();
@@ -376,7 +387,21 @@ async function passerLesSites() {
       if (['code', 'captcha', 'refuse'].includes(r.resultat) && !demandes[s.id]) demandes[s.id] = { nom: s.nom, depuis: new Date().toISOString(), raison: r.resultat };
       if (r.resultat === 'franck') b.erreur = `reconnexion : ${r.mode} (pc/connecter-sites.bat)`;
       log(`[${s.id}] connexion : ${b.connexion} — ${b.mode}`);
-      if (PASSAGE) await releve(page, s, b.connexion, b.mode, ['seul', 'deja'].includes(r.resultat));
+      if (PASSAGE) {
+        const connecte = ['seul', 'deja'].includes(r.resultat);
+        const lu = await releve(page, s, b.connexion, b.mode, connecte);
+        // V8 : identifiant et mode vus envoyés à Mon QG (signé, action « passage » seulement) ; pas connecté = envoi quand même,
+        // identifiant et mode vides : le site passe en « contrôle impossible », jamais vert. Site « à faire par Franck »
+        // (connexionSeule false) : envoi seulement si quelque chose a été vu pendant sa séance, sinon rien (état gardé)
+        let coffre = '';
+        if (connecte && lu.texteProfil) { try { coffre = (lireCoffre(s.id) || (s.n ? lireCoffre(`n${s.n}`) : null) || {}).identifiant || ''; } catch { coffre = ''; } }
+        const vu = vuDuPassage({ resultat: r.resultat, mode: r.mode, identifiantTape: r.identifiant, identifiantCoffre: coffre, texteProfil: lu.texteProfil });
+        coffre = '';
+        const e = doitEnvoyer({ aFaireParFranck: s.connexionSeule === false, vu }) ? await envoyerPassage({ cle: CLE_PC, connexion: s.connexion, id: s.qg, vu }) : { etat: 'gardé' };
+        b.qg = e.etat === 'gardé' ? 'rien envoyé : site à faire par Franck, rien vu pendant sa séance (état gardé dans Mon QG)'
+          : e.etat !== 'noté' ? `contrôle impossible : ${e.raison}` : connecte ? 'passage noté dans Mon QG' : 'passage noté dans Mon QG : pas connecté, rien de lu (contrôle impossible)';
+        log(`[${s.id}] Mon QG : ${b.qg}`);
+      }
       else if (['seul', 'deja'].includes(r.resultat)) await telecharger(page, s, b, fin);
     } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${sansRequete(b.erreur)}`); }
     for (const p of ctx.pages()) if (!avant.has(p)) await p.close().catch(() => {}); // onglets du site, ceux ouverts par target=_blank compris

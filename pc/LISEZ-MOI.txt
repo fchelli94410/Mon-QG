@@ -1,0 +1,17 @@
+LISEZ-MOI : la clé du PC (à faire une seule fois)
+
+À quoi ça sert : chaque mois, Mon QG revérifie tes comptes de sites. Pour ça, le robot de ton PC doit pouvoir
+dire à Mon QG « j'ai vu tel identifiant sur tel site ». Il signe ce message avec une clé secrète qui ne quitte
+jamais ton PC. Mon QG garde seulement la « clé publique » : elle sert à vérifier, pas à signer (pas secrète).
+Sans ça, le contrôle des sites dit « contrôle impossible » chaque mois.
+
+Étape 1 (sur le PC) :
+  Double-clic sur pc\cle-pc.bat.
+  Il range la clé secrète dans le coffre de Windows et copie une longue ligne (la clé publique).
+
+Étape 2 (sur vercel.com, projet mon-qg) :
+  Settings > Environment Variables > Add : nom QG_PC_CLE, valeur Ctrl+V, puis Save.
+  Elle marche à la prochaine mise en ligne de Mon QG.
+
+C'est tout. Si tu as perdu la ligne : relance pc\cle-pc.bat, il la réaffiche (la clé n'est pas changée).
+Nouveau PC ou clé à changer : lancer « node pc\cle-pc.mjs --nouvelle », puis refaire l'étape 2.

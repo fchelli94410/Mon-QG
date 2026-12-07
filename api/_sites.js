@@ -22,8 +22,9 @@ import { valeurEtat } from './_etat.js';
 import { refuserStatutSaisi, statutDeControle, alerteControleImpossible } from './_verite.js'; // V1, V2 : code de contrôle commun
 import { contientSecret, secretDeSaisie, masquerTelephones } from './_secret.js';
 export { contientSecret };
-import { identifiantHorsFormat, normaliser, memeValeur } from './_formats.js';
+import { identifiantHorsFormat, normaliser, comparerChamp } from './_formats.js';
 import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
+import { verifierPc, CLE_DERNIER_PC } from './_cle_pc.js'; // V8 : robot du PC, action « passage » seulement (signature Ed25519)
 import { accesRobot } from './_fiche_passage.js'; // V7 : même règle d'accès du robot à la saisie et dans la fiche de passage
 
 const req = createRequire(import.meta.url);
@@ -194,7 +195,11 @@ export function noterPassage(liste, id, vu, le) {
   const statuts = ['identifiant', 'mode'].map((k) => {
     const v = lu ? normaliser(vu[k]) : '', f = normaliser(s[k]);
     const st = statutDeControle(lu ? { valeur: v } : { ok: false }, { attendu: f });
-    return [k, st === 'à revérifier' && memeValeur(v, f) ? 'vérifié' : st];
+    if (st !== 'à revérifier' && st !== 'vérifié') return [k, st];
+    // V8 (07/12) : comparaison par champ (api/_formats.js comparerChamp) ; un mode hors de la liste fermée des modes
+    // équivalents = « contrôle impossible », jamais vert ni rouge
+    const c = comparerChamp(k, v, f);
+    return [k, c === 'même' ? 'vérifié' : c === 'différent' ? 'à revérifier' : 'contrôle impossible'];
   });
   const ecarts = statuts.filter(([, st]) => st !== 'vérifié').map(([k]) => k); // champs non vérifiés (quelle qu'en soit la raison)
   const ecartsReels = statuts.filter(([, st]) => st === 'à revérifier').map(([k]) => k);
@@ -203,12 +208,30 @@ export function noterPassage(liste, id, vu, le) {
   const site = ecartsReels.length
     ? { ...s, ecart_le: le, impossible_depuis: null, historique: historique(s, le, `passage : écart sur ${ecartsReels.join(' et ')} (à revérifier)`) }
     : impossible
-      ? { ...s, impossible_le: le, impossible_depuis: s.impossible_depuis || le, historique: historique(s, le, `passage : ${statuts.filter(([, st]) => st === 'contrôle impossible').map(([k]) => k).join(' et ')} non lu (contrôle impossible)`) }
+      ? { ...s, impossible_le: le, impossible_depuis: s.impossible_depuis || le, historique: historique(s, le, `passage : ${statuts.filter(([, st]) => st === 'contrôle impossible').map(([k]) => k).join(' et ')} non lu ou pas comparable (contrôle impossible)`) }
       : ficheVide.length
         ? { ...s, impossible_depuis: null, historique: historique(s, le, `passage : ${ficheVide.join(' et ')} vide sur la fiche, rien à comparer (non vérifié)`) }
         : dejaVerifie(s) ? { ...s, confirme_le: le, impossible_depuis: null, historique: historique(s, le, `passage : identifiant et mode de connexion confirmés (vérifiés depuis le ${dateParis(s.verifie_le)})`) }
           : { ...s, verifie_le: le, confirme_le: null, impossible_depuis: null, historique: historique(s, le, 'passage : identifiant et mode de connexion vérifiés') };
   return { liste: liste.map((x) => (x.id === id ? site : x)), site, ecarts, ecartsReels, ...(impossible ? { impossible: true } : {}) };
+}
+
+/** Domaine d'une adresse, sans « www. » (comparaison des adresses de connexion) ; illisible = ''. @param {any} u */
+const domaine = (u) => { try { return new URL(String(u)).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
+/**
+ * V8 : site de la liste visé par un passage du PC, d'après le domaine de son adresse de connexion : un seul site ouvert sur ce
+ * domaine, sinon refus (aucun, ou plusieurs : le PC doit alors donner l'id). Jamais choisi d'après l'identifiant (sinon aucun
+ * écart ne serait jamais vu). @param {any[]} liste @param {any} connexion @param {string | null} [id]
+ */
+export function siteParAdresse(liste, connexion, id = null) {
+  const d = domaine(connexion);
+  if (!d) return { erreur: 'adresse de connexion illisible' };
+  if (id) { // id donné (champ qg du PC) : refusé si le domaine du site n'est pas celui de l'adresse signée
+    const s = liste.find((x) => x.id === id);
+    return s && domaine(s.connexion) === d ? { id } : { erreur: s ? 'domaine du site différent de l’adresse signée' : 'site inconnu' };
+  }
+  const t = liste.filter((s) => !s.clos && domaine(s.connexion) === d);
+  return t.length === 1 ? { id: t[0].id } : { erreur: t.length ? 'plusieurs sites sur ce domaine : id à donner' : 'aucun site ouvert sur ce domaine' };
 }
 
 /**
@@ -515,8 +538,8 @@ export async function etatsParDefaut(an, jetonServeur) {
 
 /**
  * Op `sites` de api/home.js. GET vue=tableau (défaut) | chercher (&an=) | passage (fiches de passage, V7 ; robot GitHub permis) | agenda (COL13) | word ; POST { action, … } :
- * ajouter, modifier, retirer, rattacher, document, description (Franck), passage (robot GitHub seulement).
- * @param {any} req @param {any} res @param {{ guard: any, send: any, vientDeGithub?: any, jetonServeur?: any, lire?: any, ecrire?: any, etats?: any, aujourdhui?: () => string, maintenant?: () => string }} d
+ * ajouter, modifier, retirer, rattacher, document, description (Franck), passage (robot GitHub, ou robot du PC signé : api/_cle_pc.js).
+ * @param {any} req @param {any} res @param {{ guard: any, send: any, vientDeGithub?: any, jetonServeur?: any, env?: Record<string, any>, lire?: any, ecrire?: any, etats?: any, aujourdhui?: () => string, maintenant?: () => string }} d
  */
 export async function traiterSites(req, res, d) {
   const { send } = d;
@@ -524,12 +547,30 @@ export async function traiterSites(req, res, d) {
   const vueGet = req.method !== 'POST' ? new URL(req.url, 'http://x').searchParams.get('vue') : null;
   // le robot de séance (GitHub) note un passage et lit les fiches de passage (V7) ; rien d'autre sans connexion de Franck
   const robot = (corps.action === 'passage' || vueGet === 'passage') && d.vientDeGithub ? await d.vientDeGithub(req) : false;
-  if (!robot && !d.guard(req, res)) return;
+  // V8 : envoi signé du robot du PC (api/_cle_pc.js) : POST action « passage » seulement, aucune lecture ; tout autre cas refusé
+  const pcSigne = !robot && req.method === 'POST' && corps.pc != null;
+  if (!robot && !pcSigne && !d.guard(req, res)) return;
   try {
     const { lire, ecrire } = d.lire && d.ecrire ? d : await etatParDefaut();
     const lireS = (/** @type {any} */ l) => lireSites(l, { depart: !d.lire }); // liste de départ : vraie base seulement
     const auj = (d.aujourdhui || aujParis)(), le = d.maintenant ? d.maintenant() : new Date().toISOString(); // le : instant (modification et passage du même jour départagés)
+    if (pcSigne) {
+      // signature vérifiée d'abord (sans rien lire), puis l'heure comparée au dernier envoi accepté (rejeu)
+      const s1 = verifierPc(corps, { env: d.env, maintenant: Date.parse(le) });
+      const v = s1.ok ? verifierPc(corps, { env: d.env, maintenant: Date.parse(le), dernier: Number((valeurEtat(await lire(CLE_DERNIER_PC)) || {}).ts) }) : s1;
+      if (!v.ok) { console.warn('passage du PC refusé :', v.raison); return send(res, v.raison.startsWith('action') ? 403 : 401, { erreur: v.raison }); }
+      await ecrire(CLE_DERNIER_PC, { ts: v.ts }); // anti-rejeu : noté avant tout effet, un même envoi rejoué est refusé
+    }
     const { liste, descriptions, version, versionDescriptions } = await lireS(lire);
+    if (pcSigne) { // le PC ne lit pas la liste : site retrouvé par l'adresse de connexion signée (un seul site ouvert sur ce domaine)
+      const t = siteParAdresse(liste, corps.connexion, corps.id);
+      if ('erreur' in t) return send(res, 400, { erreur: t.erreur });
+      corps.id = t.id;
+      // site « à faire par Franck » (accesRobot) et rien vu : son statut vient de la séance de Franck ; rien n'est écrit,
+      // l'état actuel est gardé (jamais vert à cause de ce silence : aucune date de vérification posée)
+      const vu = corps.vu && typeof corps.vu === 'object' ? corps.vu : {}, cible = liste.find((x) => x.id === corps.id);
+      if (cible && !String(vu.identifiant ?? '').trim() && !String(vu.mode ?? '').trim() && accesRobot(cible).acces === 'franck') return send(res, 200, { ok: true, garde: true });
+    }
     if (req.method !== 'POST') {
       const q = new URL(req.url, 'http://x').searchParams, vue = q.get('vue') || 'tableau';
       if (vue === 'word') {
@@ -567,7 +608,7 @@ export async function traiterSites(req, res, d) {
       await ecrire(CLE_DESCRIPTIONS, { textes: { ...frais.descriptions, [corps.id]: corps.texte }, version: frais.versionDescriptions + 1 });
       return send(res, 200, { ok: true });
     }
-    if (a === 'passage' && !robot) return send(res, 403, { erreur: 'le passage est noté par le robot seulement (statut posé par le code, V2)' });
+    if (a === 'passage' && !robot && !pcSigne) return send(res, 403, { erreur: 'le passage est noté par le robot seulement (statut posé par le code, V2)' });
     const r = a === 'ajouter' ? ajouterSite(liste, corps.fiche, le)
       : a === 'modifier' ? modifierSite(liste, corps.id, corps.fiche, le)
         : a === 'retirer' ? retirerSite(liste, corps.id, corps.raison, le)
@@ -584,6 +625,7 @@ export async function traiterSites(req, res, d) {
     // après le contrôle de version (un passage refusé en 409 ne laisse aucun relevé)
     if (a === 'passage') await ecrire(CLE_RELEVES, noterReleve(valeurEtat(await lire(CLE_RELEVES)) || {}, corps.id, corps.vu, le));
     // V7 : même règle d'accès du robot qu'à la fiche de passage ; un mode qui n'est pas une connexion propre est marqué « à faire par Franck »
+    if (pcSigne) return send(res, 200, { ok: true }); // le PC n'apprend rien de la base (aucune lecture)
     const acces = 'site' in r && r.site ? accesRobot(r.site) : null;
     return send(res, 200, { ok: true, ...('site' in r && r.site && acces ? { site: { id: r.site.id, statut: statutSite(r.site, auj), robot: { acces: acces.acces, raisons: acces.raisons } } } : {}), ...(acces && acces.acces === 'franck' && /^(ajouter|modifier)$/.test(a) ? { avertissement: `à faire par Franck : ${acces.raisons.join(' ; ')}` } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}) });
   } catch (e) { return send(res, 500, { error: 'serveur', message: e && e.message }); }
