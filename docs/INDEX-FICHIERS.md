@@ -16,6 +16,8 @@
 | `api/_push.js` | Point 34 (07/12) : notification sur le téléphone après le bilan de nuit (Web Push sans contenu, clés VAPID dans QG_VAPID_PUBLIC / QG_VAPID_PRIVE saisies par Franck) ; op=push : clé publique, abonnement, résumé lu par le téléphone |
 | `public/notifications.html` | Point 34 (07/12) : page pour abonner le téléphone (iPhone : appli ajoutée à l'écran d'accueil) aux notifications de nuit |
 | `scripts/cles-vapid.mjs` | Point 34 (07/12) : fabrique la paire de clés VAPID à recopier dans Vercel (rien n'est écrit sur le disque) |
+| `api/_imap.js` | Point 9 (07/12) : client IMAP minimal sans bibliothèque, LECTURE SEULE (EXAMINE, BODY.PEEK) ; lecture des pièces jointes PDF, XML, ZIP d'un mail ; mot de passe jamais renvoyé dans une erreur |
+| `api/_imap_nuit.js` | Point 9 (07/12) : étape de nuit op=garde&quoi=imap : boîtes « imap » de config/boites.json (cf@fci-consulting.fr), pièces jointes rangées dans OneDrive (dossier de l'entité), passage noté seulement si tout est traité ; mot de passe dans la variable Vercel saisie par Franck |
 | `api/_formats.js` | Formats contrôlés (V8, 06/12) : SIRET, IBAN, e-mail, date, montant au centime ; hors format = refusé avec sa raison ; branché au registre LMNP, à noter_chiffre et à l'identifiant des sites |
 | `api/_controles.js` | Contrôles comptables en centimes entiers, second regard indépendant du moteur, tolérance zéro ; même objet amorti deux fois (L9), même recette sur deux biens (L10), fonds de travaux en charge (L12) (06/12) |
 | `api/_echanges.js` | Garde-fou des brouillons : derniers échanges avec le destinataire avant de proposer un mail |
