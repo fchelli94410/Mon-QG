@@ -2,7 +2,7 @@
 
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
-| 0.2 | 07/12/2026 | **à valider par Franck** (relue deux fois par un second agent : v0.1 6 GRAVE corrigés ; v0.2 0 GRAVE, ses remarques corrigées) | `docs/CAHIER-DES-CHARGES.md` (26/11), archivé à la validation (§ 6) | — |
+| 1.0 | 07/12/2026 | **validée par Franck le 07/12/2026, figée** (tout changement passe par une demande de changement ; relue deux fois par un second agent : v0.1 6 GRAVE corrigés ; v0.2 0 GRAVE, ses remarques corrigées) | `docs/archives/CAHIER-DES-CHARGES.md` (26/11), archivé le 07/12 (§ 6) | — |
 
 Cadre : `docs/CADRAGE-AGENDA.md` v1.0 (validée le 07/12/2026). Décisions : `docs/DECISIONS-AGENDA.md` (codes G et C).
 **Rien ne se code s'il n'est pas écrit ici.** Toute idée nouvelle reçoit un numéro et une priorité ici, puis suit le cycle.
@@ -42,7 +42,7 @@ plus ; une animation quand tu finis ; les mails ouverts dans Outlook de l'iPhone
 l'étape 4, avant tout code, tu ouvriras une fois ces deux pages pour que je les lise (seul geste en plus). Les heures du tri des mails (heure de Paris ou de Thaïlande) :
 étape 4.
 
-Signature de Franck : _en attente_.
+Signature de Franck : « Validé », le 07/12/2026.
 
 ---
 
@@ -282,5 +282,5 @@ L'ancien `docs/CAHIER-DES-CHARGES.md` (26/11) a été relu le 07/12 : toutes ses
 Ses règles encore valables sont reprises ici (GAR, et le registre G/C). Les règles d'organisation de `docs/REGLES.md`
 (M1-M6, T1-T6, R1-R8, F1-F6, Q5, E1-E9, P1-P5) ont chacune leur verdict dans le relevé du 06/12 (92 règles, 78 gardées) ;
 la table de passage « règle → GAR / exigence / G / remplacée » est écrite au début de l'étape 3, avant les écrans ; ses parties techniques (§ 5 données et
-migration, § 6 spécifications techniques, § 7 points à confirmer) seront reprises à l'étape 4. À la signature, il part
+migration, § 6 spécifications techniques, § 7 points à confirmer) seront reprises à l'étape 4. Archivé le 07/12/2026
 dans `docs/archives/`, en tête « remplacé par `CAHIER-DES-CHARGES-AGENDA.md` (et l'étape 4 pour la technique) ».

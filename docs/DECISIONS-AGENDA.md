@@ -7,7 +7,8 @@ source. Une décision nouvelle qui en contredit une ancienne raye l'ancienne ici
 Point de départ : relevé OneDrive « 00 - Claude/Cadrage refonte agenda - regles, contradictions et questions
 (06-12-2026).md » (questions numérotées Q1 à Q56 ci-dessous = partie D du relevé).
 
-État : note de cadrage `CADRAGE-AGENDA.md` v1.0 validée par Franck le 07/12/2026 (« Validé »).
+État : note de cadrage `CADRAGE-AGENDA.md` v1.0 et cahier des charges `CAHIER-DES-CHARGES-AGENDA.md` v1.0 validés par
+Franck le 07/12/2026 (« Validé »). Ancien `CAHIER-DES-CHARGES.md` archivé le 07/12.
 
 ## 1. Décisions en vigueur
 
