@@ -182,11 +182,14 @@
     const juge = m && m.pointage && m.pointage.juge, sig = feuxEtat && feuxEtat.signatures ? feuxEtat.signatures[o.id] : undefined;
     // 06/12 (COL12) : banque d'une société ou du LMNP (pointage.juge) : débits à justifier et entrées d'argent à expliquer dits à part
     const b = m && (m.banque || juge), entrees = b && b.entrees && b.entrees.questions ? b.entrees.questions.length : 0, nonJugees = !!(b && b.entrees && (b.entrees.erreur || b.entrees.absent || b.entrees.alerte));
-    const debits = b && (b.bloquantDebits !== undefined ? b.bloquantDebits : b.bloquant && !entrees && !nonJugees);
+    // 07/12 (COL21) : débits à confirmer (taux estimé), factures en devise en question ou en manque, fichiers disparus : dits à part, jamais 100 %
+    const aConf = b && Array.isArray(b.aConfirmer) ? b.aConfirmer.length : 0, aCtl = b && Array.isArray(b.aVerifierControle) ? b.aVerifierControle.length : 0, fdv = (b && Array.isArray(b.facturesDevise) ? b.facturesDevise : []).filter((x) => x.statut !== 'rapprochée' && x.statut !== 'fermée').length;
+    const disp = Array.isArray(m.facturesDisparues) ? m.facturesDisparues.length : 0, dispNj = !!m.facturesDisparuesNonJugees, seulDevise = (aConf || aCtl || fdv) && b && b.etat === 'bloquant' && !(b.enRetard || []).length && !(b.sansStatut || []).length;
+    const debits = b && !seulDevise && (b.bloquantDebits !== undefined ? b.bloquantDebits : b.bloquant && !entrees && !nonJugees);
     const paypal = b && b.paypal && b.paypal.du && b.paypal.etat !== 'lu' ? `banque : ${b.paypal.etat === 'à fournir' ? 'relevé PayPal à fournir' : b.paypal.etat === 'partiel' ? 'relevé PayPal partiel' : 'relevé PayPal non vérifié'}` : ''; // 06/12 (COL5 perso) : demandé à partir du 15/01/N+1 seulement (paypal.du)
     // 06/12 (COL12, relecture) : versements de plateforme dont la pièce est attendue (pas encore bloquants) : comptés aussi
     const pieces = b && b.entrees && Array.isArray(b.entrees.piecesAttendues) ? b.entrees.piecesAttendues.length : 0;
-    const autres = [debits ? 'banque : débits à justifier' : '', entrees ? 'banque : entrées à expliquer' : '', pieces ? `banque : ${pieces} pièce${pieces > 1 ? 's' : ''} de plateforme attendue${pieces > 1 ? 's' : ''}` : '', nonJugees ? 'banque : entrées non jugées' : '', paypal, sig === null ? 'feuille à signer' : ''].filter(Boolean);
+    const autres = [debits ? 'banque : débits à justifier' : '', entrees ? 'banque : entrées à expliquer' : '', pieces ? `banque : ${pieces} pièce${pieces > 1 ? 's' : ''} de plateforme attendue${pieces > 1 ? 's' : ''}` : '', nonJugees ? 'banque : entrées non jugées' : '', paypal, aConf ? `banque : ${aConf} débit${aConf > 1 ? 's' : ''} à confirmer (taux estimé)` : '', aCtl ? `banque : ${aCtl} débit${aCtl > 1 ? 's' : ''} à vérifier (contrôle non lu)` : '', fdv ? `banque : ${fdv} facture${fdv > 1 ? 's' : ''} en devise sans débit sûr` : '', disp ? `${disp} facture${disp > 1 ? 's' : ''} : fichier disparu` : '', dispNj ? 'fichiers disparus non vérifiés' : '', sig === null ? 'feuille à signer' : ''].filter(Boolean);
     return { ...a, pct: autres.length ? Math.min(a.pct, 99) : a.pct, autres };
   }
   function blocArrivee() {

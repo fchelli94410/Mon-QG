@@ -14,7 +14,7 @@
 // etatGestion) et api/_papiers_demandes.js (demandesSeules, chaque nuit, année en cours seulement).
 import { fournisseurDuLibelle, questionVeille, resteQuota, MAX_QUESTIONS } from './_papiers_demandes.js';
 import { couvert } from './_banque_entrees.js';
-import { DELAI_JUSTIFIER, statutJuge } from './_banque_juge.js';
+import { DELAI_JUSTIFIER, statutJuge, A_CONFIRMER, A_VERIFIER_CONTROLE } from './_banque_juge.js';
 
 export const estGenerique = (doc) => !!doc && /^\/\.\/i?$/.test(String(doc.mots));
 const finDuMois = (m) => { const [a, n] = m.split('-').map(Number); return `${m}-${String(new Date(Date.UTC(a, n, 0)).getUTCDate()).padStart(2, '0')}`; };
@@ -57,7 +57,8 @@ export function resumeGenerique({ lignes, operations = [], couverture, rcfg, doc
     const presumes = okPrincipal ? etats.filter(([, e]) => e === 'présumé sans mouvement').map(([c]) => c) : [];
     const ici = debits.filter((l) => String(l.date).slice(0, 7) === m);
     const aj = ici.filter((l) => statutJuge(l) === 'à justifier'), vieux = aj.filter((l) => enRetard(l, maintenant));
-    mois[m] = { couvert: okPrincipal && !nonCouverts.length, ...(nonCouverts.length ? { nonCouverts } : {}), ...(presumes.length ? { presumes } : {}), total: ici.length, aJustifier: vieux.length, recents: aj.length - vieux.length,
+    mois[m] = { couvert: okPrincipal && !nonCouverts.length, ...(nonCouverts.length ? { nonCouverts } : {}), ...(presumes.length ? { presumes } : {}), total: ici.length, aJustifier: vieux.length, recents: aj.length - vieux.length, aConfirmer: ici.filter((l) => l.statut === A_CONFIRMER).length, aVerifierControle: ici.filter((l) => l.statut === A_VERIFIER_CONTROLE).length, // 07/12 (COL21) : taux estimé, jamais vert
+     
       ...(aj.length ? { exemples: (vieux.length ? vieux : aj).slice(0, 3).map((l) => `${l.libelle} ${euros(l.montant)} le ${fr(l.date)}`) } : {}) };
   }
   // décembre d'avant : seuls ses débits du mois de décembre de l'année précédente comptent (jamais ses mois dans le résumé)
@@ -112,6 +113,8 @@ export function appliquerCaseGenerique(etat, generique, ids) {
     if (c.etat === 'a_venir') return c;
     if (!m) return { ...c, etat: 'a_verifier', generique: true, motif: 'débits du mois non jugés (relevés de la société non lus) : case jamais verte sur un simple fichier' };
     if (!m.couvert) return { ...c, etat: 'a_verifier', generique: true, motif: `débits du mois pas tous lus : relevé du mois manquant (compte${(m.nonCouverts || []).length > 1 ? 's' : ''} ${(m.nonCouverts || []).join(', ') || '?'})` };
+    if (m.aConfirmer) return { ...c, etat: 'a_verifier', generique: true, motif: `${m.aConfirmer} débit${m.aConfirmer > 1 ? 's' : ''} rapproché${m.aConfirmer > 1 ? 's' : ''} d'une facture en devise au taux estimé : à confirmer quand la moyenne BCE de l'année sera publiée` };
+    if (m.aVerifierControle) return { ...c, etat: 'a_verifier', generique: true, motif: `${m.aVerifierControle} débit${m.aVerifierControle > 1 ? 's' : ''} pris par le nom d'un papier dont le contrôle n'est pas lu (montant non vérifié)` };
     if (m.recents) return { ...c, etat: 'a_verifier', generique: true, motif: `${m.recents} débit${m.recents > 1 ? 's' : ''} à justifier depuis moins de ${DELAI_JUSTIFIER} jours (pas encore rouge) : ${m.exemples.join(' ; ')}` };
     const pres = m.presumes ? ` ; compte${m.presumes.length > 1 ? 's' : ''} ${m.presumes.join(', ')} : présumé sans mouvement (pas de relevé, aucun virement avec ce compte ce mois)` : '';
     return { ...c, etat: 'ok', generique: true, preuve: preuve(m), motif: (m.total ? `${m.total} débit${m.total > 1 ? 's' : ''} du mois, tous jugés (papier, règle ou décision)` : 'aucun débit ce mois sur les relevés') + pres };
