@@ -78,6 +78,8 @@ function lancerChrome(exe, { visible, port = null, urls = [] }) {
   const args = [`--user-data-dir=${PROFIL}`, '--no-first-run', '--no-default-browser-check'];
   if (port) args.push(`--remote-debugging-port=${port}`);
   if (!visible) args.push('--window-position=-32000,-32000', '--window-size=1280,900'); // vrai Chrome, hors de l'écran
+  // 07/12 : Chrome garde dans le profil la dernière place de sa fenêtre (hors écran après un passage caché) : visible = remis à l'écran
+  else args.push('--window-position=0,0', '--start-maximized');
   return spawn(exe, [...args, ...urls], { stdio: 'ignore' });
 }
 async function attendreChrome(port, ms = 30000) {
