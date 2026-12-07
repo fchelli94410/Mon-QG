@@ -156,6 +156,7 @@ test('points 27 et 29 (07/12, relu le 08/12) : « TVA au trimestre » de Franck 
   const t26 = a.echeances.filter((e) => e.obligation === 'tva');
   assert.deepEqual(t26.map((e) => e.date), ['2026-01-15', '2026-04-15', '2026-07-15', '2026-10-15']);
   assert.ok(t26.every((e) => e.applicabilite === "s'applique"));
+  assert.ok(t26.every((e) => /TVA au trimestre/.test(e.sourcePeriodicite)), 'source de la périodicité gardée jusqu’à la sortie');
   const d26 = developper({ ...regle('tva-fci-2027')[0], id: 'tva-fci-2026', annee: 2026 }, { aujourdhui: '2026-01-02', dateLiasse: () => '2026-05-15', jourOuvre: (x) => x });
   assert.ok(d26.lignes.every((l) => /Franck, message du 07\/12\/2026.*TVA au trimestre/.test(l.sourcePeriodicite)));
   // 2027 : rien d'écrit pour l'année : dates du régime 2026 montrées « à confirmer », avec la raison, et alerte bloquante dès le 01/01/2027
