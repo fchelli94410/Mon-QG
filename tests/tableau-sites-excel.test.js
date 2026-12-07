@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, existsSync, statSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, existsSync, statSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tableauSites, listeDeDepart, compteurCases, CASES_COMPTEES } from '../api/_sites.js';
@@ -32,7 +32,10 @@ w = load_workbook(sys.argv[1]); s = w['Sites']; t = [c.value for c in s[3]]
 def ligne(n): return next(l for l in s.iter_rows(min_row=4) if l[0].value == n)
 ${code}
 w.save(sys.argv[1])`, f);
-const dossier = () => mkdtempSync(join(tmpdir(), 'sites-xlsx-'));
+// F-7 : dossiers temporaires supprimés à la fin
+const DOSSIERS = [];
+const dossier = () => { const d = mkdtempSync(join(tmpdir(), 'sites-xlsx-')); DOSSIERS.push(d); return d; };
+test.after(() => { for (const d of DOSSIERS) rmSync(d, { recursive: true, force: true }); });
 
 test('Excel : aucun fichier actuel lu = rien écrit (sauf --premier) ; fichier illisible = rien écrit', { skip: !OK && 'python3 + openpyxl absents' }, () => {
   const d = dossier(), f = join(d, 'tableau.xlsx');
@@ -48,13 +51,18 @@ test('Excel : aucun fichier actuel lu = rien écrit (sauf --premier) ; fichier i
 test('Excel : la Description (valeur ET style) est gardée à l’identique ; ancien titre lu ; jamais reprise de config ni verte', { skip: !OK && 'python3 + openpyxl absents' }, () => {
   const d = dossier(), f = join(d, 'tableau.xlsx');
   assert.equal(lancer(f, '--premier').status, 0);
+  // M-F : --premier = Description de la liste de départ, recopiée telle quelle ; ensuite seul le fichier de Franck compte
+  const dep = JSON.parse(readFileSync(new URL('../config/sites-depart.json', import.meta.url), 'utf8')).sites;
+  const r0 = lire(f);
+  for (const x of dep) assert.equal(r0.d[String(x.n)], x.description || null, `n° ${x.n}`);
+  ecrire(f, `ligne(6)[t.index('Description')].value = None`);
   ecrire(f, `c = ligne(5)[t.index('Description')]; c.value = 'Ma note  « é » \\nligne 2'
 c.font = Font(bold=True, color='FFC00000'); c.fill = PatternFill('solid', fgColor='FFFFFF00')`);
   assert.equal(lancer(f).status, 0);
   let r = lire(f);
   assert.equal(r.d['5'], 'Ma note  « é » \nligne 2');
   assert.deepEqual(r.style5, { gras: true, couleur: 'FFC00000', fond: 'FFFFFF00' }, 'style de Franck gardé');
-  assert.equal(r.d['6'], null, 'aucune Description reprise de config');
+  assert.equal(r.d['6'], null, 'case vidée par Franck : aucune Description reprise de config');
   assert.ok(r.tete.includes('Description') && !r.tete.includes('Description (Franck)') && r.tete.includes('Mail qui reçoit'));
   const col = String.fromCharCode(64 + r.tete.indexOf('Description') + 1);
   assert.ok(!r.vert.some((c) => c.replace(/\d+$/, '') === col), 'Description jamais verte');
@@ -91,9 +99,10 @@ test('Excel : mêmes cases sûres et même compteur que l’écran ; Payeur masq
   const ecran = compteurCases(tableauSites(listeDeDepart().liste, {}, '2026-12-07'));
   assert.deepEqual({ sures, total }, ecran, 'même X et même Y qu’à l’écran');
   assert.equal(total, Object.keys(r.cel).length * CASES_COMPTEES.length);
-  // M4 : IBAN de RED by SFR masqué ; aucune suite de 12 chiffres dans la colonne Payeur
+  // M4 : aucune suite de 12 chiffres dans la colonne Payeur
   const PAYEUR = 'Payeur (compte, carte, PayPal, IBAN)';
-  assert.match(r.cel['7'][PAYEUR], /IBAN …4242/); assert.doesNotMatch(r.cel['7'][PAYEUR], /2763|FR76/);
+  // 4e relecture : le payeur est celui de l'écran (fiche, masquée) ; l'ancien IBAN de la table codée en dur n'est plus affiché
+  assert.doesNotMatch(r.cel['7'][PAYEUR], /2763|FR76/);
   for (const [n, c] of Object.entries(r.cel)) assert.doesNotMatch(String(c[PAYEUR] || ''), /\d(?:[ .*-]?\d){11}/, `n° ${n}`);
   // G3 : adresses « à vérifier » (n° 17, 50) blanches ; G2 : mails douteux (n° 11, 27, 30, 40) blancs, avec leur raison
   for (const n of ['17', '50']) assert.ok(!r.verts[n].includes('Adresse de connexion'), `n° ${n}`);
@@ -115,7 +124,7 @@ test('Excel (3e relecture, M3, M5) : chaque case verte est celle de l’écran, 
   for (const x of dep) {
     const l = lignes.find((y) => y.site === x.fiche.site.normalize('NFC').trim());
     assert.ok(l, `n° ${x.n}`);
-    const attendu = CASES_COMPTEES.filter((k) => l.surete[k].sure && (k === 'mail' || k === 'paiement' ? true : String(r.cel[String(x.n)][TITRE[k]] ?? '') === String(l[k]))).map((k) => TITRE[k]).sort();
+    const attendu = CASES_COMPTEES.filter((k) => l.surete[k].sure && (k === 'mail' ? true : String(r.cel[String(x.n)][TITRE[k]] ?? '') === String(l[k]))).map((k) => TITRE[k]).sort();
     assert.deepEqual([...r.verts[String(x.n)]].sort(), attendu, `n° ${x.n} : mêmes cases vertes qu’à l’écran`);
   }
   // le module de l'écran masque les payeurs (aucune copie Python de la règle)
@@ -151,4 +160,47 @@ s = load_workbook(sys.argv[1])['Sites']; t = [c.value for c in s[3]]; i = t.inde
 l = next(l for l in s.iter_rows(min_row=4) if l[0].value == 8)
 print(json.dumps({'v': l[i].value, 'com': l[i].comment.text if l[i].comment else None, 'lien': l[i].hyperlink.target if l[i].hyperlink else None, 'h': s.row_dimensions[l[0].row].height}))`, f));
   assert.deepEqual(r, { v: 'voir le contrat', com: 'note cachée de Franck', lien: 'https://exemple.invalid/contrat', h: 63 });
+});
+
+test('Excel (4e relecture, M-A, M-B, F-6) : les 6 champs et le mail sont ceux de l’écran (payeur masqué compris)', { skip: !OK && 'python3 + openpyxl absents' }, () => {
+  const d = dossier(), f = join(d, 'tableau.xlsx');
+  assert.equal(lancer(f, '--premier').status, 0);
+  const r = lire(f);
+  const dep = JSON.parse(readFileSync(new URL('../config/sites-depart.json', import.meta.url), 'utf8')).sites;
+  const lignes = tableauSites(listeDeDepart().liste, {}, '2026-12-07');
+  const TITRE = { site: 'Site', connexion: 'Adresse de connexion', identifiant: 'Identifiant', mode: 'Mode de connexion', module: 'Module', paiement: 'Payeur (compte, carte, PayPal, IBAN)' };
+  for (const x of dep) {
+    const l = lignes.find((y) => y.site === x.fiche.site.normalize('NFC').trim()), c = r.cel[String(x.n)];
+    for (const [k, t] of Object.entries(TITRE)) assert.equal(String(c[t] ?? ''), String(l[k] ?? ''), `n° ${x.n} ${t}`);
+    assert.equal(c['Mail qui reçoit'], l.mail ? l.mail.valeur + (l.mail.boite.lue ? '' : ' (boîte non lue par l’outil)') : l.mailVide, `n° ${x.n} mail`);
+  }
+  // M-B : « boite » est un booléen (lue ou non), jamais l'objet de boiteLue
+  const p = spawnSync('node', [new URL('../scripts/preuves-sites.mjs', import.meta.url).pathname], { input: '{}', encoding: 'utf8' });
+  assert.equal(p.status, 0, p.stderr);
+  const sites = JSON.parse(p.stdout).sites;
+  for (const [n, s] of Object.entries(sites)) assert.equal(typeof s.boite, 'boolean', `n° ${n}`);
+  assert.ok(Object.values(sites).some((s) => s.mail && s.boite === true));
+});
+
+test('Excel (4e relecture, M-H) : case hors colonnes, commentaire hors Mon QG, ligne sans N°, onglet Documents modifié = rien écrit', { skip: !OK && 'python3 + openpyxl absents' }, () => {
+  for (const [nom, code, motif] of [
+    ['case hors colonnes', `s.cell(row=10, column=len(t) + 2).value = 'note à droite'`, /case remplie hors des colonnes connues/],
+    ['case au-dessus du titre', `s['D1'].value = 'note en haut'`, /case remplie hors des colonnes connues/],
+    ['commentaire de Franck sur une case', `from openpyxl.comments import Comment
+ligne(9)[t.index('Identifiant')].comment = Comment('à changer', 'Franck')`, /commentaire hors des cases de Mon QG/],
+    ['ligne sans N°', `s.append([None, 'Nouveau site'] + [None] * (len(t) - 2))`, /ligne remplie sans N°/],
+    ['onglet Documents modifié', `w['Documents'].cell(row=3, column=6).value = 'note de Franck'`, /onglet Documents modifié/],
+    ['ligne ajoutée aux Documents', `w['Documents'].append([1, 'OHM', 'Facture', 'Décembre', 'Manque', ''])`, /onglet Documents modifié/]]) {
+    const d = dossier(), f = join(d, 'tableau.xlsx');
+    assert.equal(lancer(f, '--premier').status, 0);
+    ecrire(f, code);
+    const avant = statSync(f).mtimeMs, taille = statSync(f).size;
+    const res = lancer(f);
+    assert.notEqual(res.status, 0, nom); assert.match(res.stdout, motif, nom); assert.match(res.stdout, /rien n’est écrit/, nom);
+    assert.equal(statSync(f).mtimeMs, avant, nom); assert.equal(statSync(f).size, taille, nom);
+  }
+  // le fichier tel que sorti par Mon QG (commentaires « Mon QG » des cases vertes) se relit sans erreur
+  const d = dossier(), f = join(d, 'tableau.xlsx');
+  assert.equal(lancer(f, '--premier').status, 0);
+  assert.equal(lancer(f).status, 0);
 });

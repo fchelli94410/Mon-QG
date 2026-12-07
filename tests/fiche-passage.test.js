@@ -260,7 +260,7 @@ test('décision du 07/12 : une banque, une crypto ou un courtage n’est jamais 
   const VAL = /validation de Franck sur son téléphone \(SMS ou appli\), en lecture seule/;
   const banque = (site, mode, connexion = 'https://banque.invalid/connexion', module = 'perso', docs = []) => accesRobot({ site, connexion, mode, module }, docs);
   for (const [site, mode] of [['LCL', 'Validation tel'], ['Crédit Agricole Perso', 'Validation tel'], ['BRED', 'Code SMS'], ['bunq', 'Validation tél'], ['Binance', 'Mot de passe + 2FA'],
-    ['N26', 'code reçu'], ['Trade Republic', 'Mot de passe'], ['Banque Fausse', 'Mot de passe seul'], ['PayPal', 'Reçu par mail'], ['BoursoBank', 'mdp'], ['ING', 'mot de passe'],
+    ['N26', 'code reçu'], ['Trade Republic', 'Mot de passe'], ['Banque Fausse', 'Mot de passe seul'], ['PayPal', 'Mot de passe'], ['BoursoBank', 'mdp'], ['ING', 'mot de passe'],
     ['Monabanq', 'mdp'], ['eToro', 'mdp'], ['Wise', 'mdp'], ['Compte Nickel', 'mdp'], ['Ledger', 'mdp'], ['Bitstack', 'mdp'], ['Shine', 'mdp']]) {
     const a = banque(site, mode);
     assert.equal(a.acces, 'validation', `${site} (${mode})`);

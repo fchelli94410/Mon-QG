@@ -26,7 +26,7 @@ for (const x of depart.sites || []) {
     valeurs: Object.fromEntries(CASES_COMPTEES.filter((k) => k !== 'mail').map((k) => [k, k === 'paiement' ? masquerLibelle(s[k] || '') : String(s[k] || '')])),
     surete: casesSures(s, null),
     mail: s.mail ? s.mail.valeur : null,
-    boite: s.mail ? boiteLue(s.mail.valeur) : false,
+    boite: s.mail ? boiteLue(s.mail.valeur).lue === true : false,
     mailVide: s.mail ? null : String(s.mail_vide || 'aucun mail trouvé')
   };
 }

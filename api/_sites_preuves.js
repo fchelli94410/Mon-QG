@@ -41,18 +41,17 @@ function premierMotMarchand(r) {
   if (/^fci-/.test(cle)) { const id = cle.slice(4); return { mot: ALIAS_CATALOGUE[id] || id, catalogue: true }; }
   return { mot: norm(cle || r.marchand).split(/[^a-z0-9+]+/).filter(Boolean)[0] || '', catalogue: false };
 }
-// IBAN (règle générale, 3e relecture du 07/12) : 2 lettres, 2 chiffres, puis 11 à 30 caractères (lettres et chiffres, avec
-// espaces, points, tirets ou caractères de masque « … • * ») ; les mots sans chiffre qui suivent (« LOYER ») ne sont pas pris.
-const IBAN = /\b([a-z]{2})(\d{2})([a-z0-9 .\-…•*]{11,90})/gi;
+// IBAN (règle générale, 3e et 4e relectures du 07/12) : 2 lettres, 2 chiffres, puis des blocs de 4 caractères (lettres et
+// chiffres, collés ou séparés par une espace, un point ou un tiret), le dernier bloc de 1 à 4 ; 11 à 30 caractères après la clé.
+// Ce qui suit l'IBAN (« du 05 12 2026 », « LOYER », « et carte … ») n'est jamais pris dans l'IBAN.
+const IBAN = /\b([a-z]{2})(\d{2})[ .-]?([a-z0-9]{4}(?:[ .-]?[a-z0-9]{4}){1,6}(?:[ .-]?[a-z0-9]{1,3})?)\b/gi;
 function masquerIban(m, pays, _cle, corps) {
-  const morceaux = corps.split(/(\s+)/);
-  let reste = '';
-  while (morceaux.length && (/^\s*$/.test(morceaux[morceaux.length - 1]) || !/\d/.test(morceaux[morceaux.length - 1]))) reste = morceaux.pop() + reste;
-  const garde = morceaux.join(''), car = garde.replace(/[^a-z0-9]/gi, '');
+  const car = corps.replace(/[^a-z0-9]/gi, '');
   if (car.length < 11 || car.length > 30 || (car.match(/\d/g) || []).length < 4) return m;
-  const fin = car.slice(-4).toUpperCase();
-  return `${/[…•*]/.test(garde) ? `…${fin}` : `${pays.toUpperCase()}•• •••• ${fin}`}${reste}`;
+  return `${pays.toUpperCase()}•• •••• ${car.slice(-4).toUpperCase()}`;
 }
+// IBAN déjà abrégé (« FR76 2763 …4242 », « FR76 3000 ….. 7890 189 ») : « … » + les 4 DERNIERS caractères de tout ce qui suit le masque
+const IBAN_ABREGE = /\b[a-z]{2}\d{2}(?:[ .-]?[a-z0-9]{1,4})*[ .-]*[…•*]+[ .…•*-]*([a-z0-9]{1,4}(?:[ .-]?[a-z0-9]{4})*(?:[ .-]?\d[a-z0-9]{0,2})?)\b/gi;
 /**
  * Masque d'un libellé de relevé ou d'un payeur avant l'envoi à l'écran (relecture du 07/12) : tout IBAN, entier (« FR•• •••• »
  * + 4 derniers caractères) ou abrégé (« …4242 ») ; toute suite de 12 chiffres ou plus (carte, compte, RIB, référence), avec
@@ -63,7 +62,9 @@ export function masquerLibelle(t) {
   return String(t ?? '')
     .replace(IBAN, masquerIban)
     // IBAN abrégé plus court (« FR76 2763 …4242 ») : seulement « …4242 »
-    .replace(/\b[a-z]{2}\d{2}(?:[ .-]?[a-z0-9]{1,4})*[ .-]*[…•*]+[ .-]*([a-z0-9]{4})\b/gi, (_m, fin) => `…${fin.toUpperCase()}`)
+    .replace(IBAN_ABREGE, (m, fin) => { const c = fin.replace(/[^a-z0-9]/gi, ''); return c.length >= 4 ? `…${c.slice(-4).toUpperCase()}` : m; })
+    // carte en partie masquée par des X (« 4970 12XX XXXX 9012 »)
+    .replace(/\b\d{4}[ .-]?[\dx*]{4}[ .-]?[\dx*]{4}[ .-]?(\d{4})\b/gi, (_m, fin) => `•••• ${fin}`)
     .replace(/[\d*](?:[ .\-]?[\d*]){10,}[ .\-]?\d/g, (m) => `•••• ${m.replace(/\D/g, '').slice(-4)}`);
 }
 // Qui doit payer d'après le module du site (même vocabulaire que doit_payer de api/_moyen_paiement.js)
@@ -116,18 +117,23 @@ const TRANSFERT = /(^|[^a-z])(re|tr|fw|fwd)\s*:|transf[eé]r|en-t[eê]te .*recop
 // expéditeurs d'envoi en masse ou publicitaires (sous-domaines infos., e., email., mk.… ; mk-abritel.fr)
 const PUB = /(^|\.)(mk|marketing|news|newsletter|promo|promotions?|offres?|mailing|campaigns?|infos?|e|email|emails)\.|(^|\.)mk-[a-z0-9-]+\./i;
 // domaines de Franck : un mail venu de chez lui ne prouve rien sur le service
+// début d'adresse publicitaire (offres@, promo@, news@…)
+const PUB_ADRESSE = /^(mk|marketing|news|newsletters?|promo|promos|promotions?|offres?|offers?|deals?|mailing|campaigns?|bonsplans|bons-plans)([._+-]|$)/i;
+// domaines partagés par des milliers de comptes : un mot du site dans le sous-domaine ne prouve rien
+const DOMAINES_PARTAGES = /(^|\.)(vercel\.app|github\.io|netlify\.app|herokuapp\.com|pages\.dev|web\.app|firebaseapp\.com|azurewebsites\.net|blogspot\.com|wordpress\.com|wixsite\.com|gmail\.com|googlemail\.com|outlook\.com|hotmail\.[a-z.]+|yahoo\.[a-z.]+|icloud\.com|sendgrid\.net|mailchimp\.com|mcsv\.net|amazonses\.com)$/i;
 const DOMAINES_FRANCK = /(^|\.)(saintam\.fr|altedis\.com|fci-consulting\.fr)$/i;
 // alerte de connexion reçue depuis les essais du robot (06 et 07/12) : peut venir de nos propres connexions, jamais une preuve
 const ESSAIS_ROBOT_DEPUIS = '2026-12-06';
 // mots qui ne désignent pas un service : villes, « saint », mots vides
 const MOTS_VIDES = new Set(['the', 'les', 'des', 'and', 'par', 'pro', 'perso', 'mail', 'site', 'www', 'compte', 'energie', 'gestion', 'login', 'auth', 'app', 'espace', 'client',
-  'saint', 'sainte', 'maurice', 'arles', 'courbevoie', 'montevrain', 'havre', 'lehavre', 'paris', 'lyon', 'france', 'idf']);
+  'saint', 'sainte', 'maurice', 'arles', 'courbevoie', 'montevrain', 'havre', 'lehavre', 'paris', 'lyon', 'france', 'idf',
+  'credit', 'agricole', 'mobile', 'invest', 'bank', 'banque', 'info', 'infos', 'societe', 'generale', 'particulier', 'professionnel']); // 4e relecture : mots communs à plusieurs services
 const sansAcc = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 /** L'expéditeur est-il du service du site ? (jamais par une ville ni « saint » ; exclusions EXCLUS_RELEVE) @param {string} de @param {any} site fiche (site, connexion) */
 export function expediteurDuSite(de, site) {
-  const dom = norm(String(de || '').split('@')[1] || ''), labels = dom.split('.').slice(0, -1).filter(Boolean);
+  const dom = norm(String(de || '').split('@')[1] || ''), parts = dom.split('.').slice(0, -1), labels = [...parts.map((l) => l.replace(/-/g, '')), ...parts.flatMap((l) => l.split('-'))].filter((l) => l && !MOTS_VIDES.has(l));
   let hote = ''; try { hote = new URL(String(site.connexion || '')).hostname; } catch { hote = ''; }
-  const racines = [...norm(site.site).split(/[^a-z0-9]+/), norm(hote).split('.').slice(-2)[0] || ''].filter((w) => w.length >= 3 && !MOTS_VIDES.has(w));
+  const racines = [...norm(site.site).split(/[^a-z0-9]+/), ...(norm(hote).split('.').slice(-2)[0] || '').split('-'), (norm(hote).split('.').slice(-2)[0] || '').replace(/-/g, '')].filter((w) => w.length >= 3 && !MOTS_VIDES.has(w));
   const texte = sansAcc(de).replace(/[@._-]/g, ' ');
   if (EXCLUS_RELEVE.some(([m, re]) => racines.some((r) => r === m || r.startsWith(String(m))) && /** @type {RegExp} */ (re).test(texte))) return false;
   return labels.some((l) => racines.some((r) => l.includes(r) || (l.length >= 4 && r.includes(l))));
@@ -147,8 +153,9 @@ export function controlerMail(e, site = null) {
   if (src.transfert || TRANSFERT.test(String(src.objet || '')) || TRANSFERT.test(String(e.methode || ''))) return { erreur: 'réponse, mail transféré ou en-tête recopié : `de` doit être l’expéditeur réel du mail qui porte l’id' };
   if (!NATURES_MAIL.includes(String(src.nature || ''))) return { erreur: `mail non lié au compte (nature « ${String(src.nature || 'inconnue').slice(0, 40)} ») : il faut une facture, un reçu, un relevé, un avis, une alerte de connexion ou un document disponible` };
   if (!OBJET_NATURE[src.nature].test(objet)) return { erreur: `l’objet du mail (« ${String(src.objet || '').slice(0, 60)} ») ne dit pas « ${src.nature} »` };
-  if (PUB.test(dom)) return { erreur: 'publicité ou envoi en masse (adresse d’envoi marketing) : pas un mail du compte' };
+  if (PUB.test(dom) || PUB_ADRESSE.test(String(src.de || '').split('@')[0])) return { erreur: 'publicité ou envoi en masse (adresse d’envoi marketing) : pas un mail du compte' };
   if (DOMAINES_FRANCK.test(dom)) return { erreur: 'mail venu d’un domaine de Franck : ne prouve rien sur le service' };
+  if (DOMAINES_PARTAGES.test(dom)) return { erreur: `domaine partagé (${dom}) : ne prouve pas que le mail vient du service` };
   if (src.nature === 'alerte de connexion' && String(src.recu_le) >= ESSAIS_ROBOT_DEPUIS) return { erreur: 'alerte de connexion des jours d’essais du robot (depuis le 06/12) : peut venir de nos propres connexions' };
   if (site && !expediteurDuSite(src.de, site)) return { erreur: `expéditeur ${src.de} d’un autre service que le site « ${String(site.site || '').slice(0, 40)} »` };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e.valeur)) || norm(e.valeur) !== norm(src.a)) return { erreur: 'la valeur doit être l’adresse destinataire du mail reçu' };

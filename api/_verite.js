@@ -25,6 +25,14 @@ export const couleur = (/** @type {string} */ statut) => (statut === 'vérifié'
 
 const DATE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2})?)?$/;
 const dateValide = (d) => typeof d === 'string' && DATE.test(d) && !Number.isNaN(Date.parse(d.slice(0, 10) + 'T12:00:00Z'));
+// 4e relecture du 07/12 : une date de preuve dans le futur (au-delà de demain, marge des fuseaux) n'est pas une preuve
+const pasFutur = (d) => String(d).slice(0, 10) <= new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+const datePreuve = (d) => dateValide(d) && pasFutur(d);
+// champs permis dans la source, selon son type (4e relecture du 07/12) : tout autre champ = refusé
+export const CHAMPS_SOURCE = Object.freeze({
+  releve: ['type', 'releve', 'ligne', 'compte', 'date'], piece: ['type', 'nom', 'empreinte', 'lu_le', 'texte', 'montant_trouve', 'hors_libelle'],
+  site: ['type', 'site', 'lu_le', 'adresse_lue'], mail: ['type', 'id', 'de', 'a', 'recu_le', 'objet', 'nature', 'transfert']
+});
 const plein = (v) => v != null && String(v).trim() !== '';
 
 /**
@@ -41,8 +49,8 @@ export function raisonSource(s) {
   if (typeof s !== 'object' || Array.isArray(s)) return 'une note libre n’est pas une preuve (V1) : source = ligne de relevé, pièce avec empreinte ou lecture de site datée';
   if (s.type === 'releve') return plein(s.releve) && plein(s.ligne) ? null : 'ligne de relevé incomplète : il faut le relevé et la ligne';
   if (s.type === 'piece') return /^[0-9a-f]{64}$/i.test(String(s.empreinte || '')) ? null : 'pièce sans empreinte SHA-256 : pas une preuve';
-  if (s.type === 'site') return plein(s.site) && dateValide(s.lu_le) ? null : 'lecture de site sans site ou sans date';
-  if (s.type === 'mail') return plein(s.id) && /@/.test(String(s.de || '')) && /@/.test(String(s.a || '')) && dateValide(s.recu_le) ? null : 'mail sans id, expéditeur, destinataire ou date : pas une preuve';
+  if (s.type === 'site') return plein(s.site) && datePreuve(s.lu_le) ? null : 'lecture de site sans site ou sans date (ou date dans le futur)';
+  if (s.type === 'mail') return plein(s.id) && /@/.test(String(s.de || '')) && /@/.test(String(s.a || '')) && datePreuve(s.recu_le) ? null : 'mail sans id, expéditeur, destinataire ou date (ou date dans le futur) : pas une preuve';
   return `type de source « ${String(s.type || '').slice(0, 30)} » inconnu (releve, piece, site ou mail)`;
 }
 
@@ -78,7 +86,13 @@ export function controlerEnregistrement(e) {
   if (manquent.length) return { erreur: `écriture refusée (V1) : il manque ${manquent.join(', ')}` };
   const src = raisonSource(e.source);
   if (src) return { erreur: src };
+  const autres = Object.keys(e.source).filter((k) => !(CHAMPS_SOURCE[e.source.type] || []).includes(k));
+  if (autres.length) return { erreur: `champ inconnu dans la source « ${e.source.type} » : ${autres.join(', ').slice(0, 80)} (permis : ${CHAMPS_SOURCE[e.source.type].join(', ')})` };
   if (!dateValide(e.date)) return { erreur: 'date illisible (AAAA-MM-JJ)' };
+  if (!pasFutur(e.date)) return { erreur: 'date dans le futur : pas une preuve' };
+  // le doute se lit aussi dans les textes de la source (objet, ligne, nom…), pas seulement dans la méthode
+  const douteux = Object.entries(e.source).filter(([k, v]) => typeof v === 'string' && !['type', 'id', 'empreinte', 'de', 'a'].includes(k) && DOUTE.test(v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())).map(([k]) => k);
+  if (douteux.length) return { erreur: `source qui doute (${douteux.join(', ')}) : pas une preuve (mettre le doute dans aVerifier)` };
   // relecture du 07/12 (G3) : une méthode qui dit « supposé », « à vérifier » ou que la valeur a été retouchée n'est pas une preuve
   // source « site » d'une adresse : la valeur est l'adresse lue, sur la page lue (même domaine) ou donnée par la page (source.adresse_lue)
   if (e.source.type === 'site' && /^https?:\/\//i.test(String(e.valeur)) && !(String(e.valeur) === String(e.source.site) || (plein(e.source.adresse_lue) && String(e.valeur) === String(e.source.adresse_lue))
