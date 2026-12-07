@@ -255,3 +255,25 @@ test('V7 relecture : la liste est lue après les sources (jamais deux grosses le
   const m = new Map([[CLE_LISTE, { sites: unSite(), version: 1 }]]), arret = new AbortController(); arret.abort();
   await assert.rejects(attendusDuJour({ lire: async (k) => m.get(k) ?? null, auj: AUJ, etats: async () => ({}), signal: arret.signal }), /arrêtée par le délai/);
 });
+
+test('relecture du 07/12 : une banque qui demande un SMS, une validation par téléphone ou un code n’est jamais « robot » ; la règle ne touche que les banques', async () => {
+  const banque = (site, mode, connexion = 'https://banque.invalid/connexion', module = 'perso') => accesRobot({ site, connexion, mode, module });
+  for (const [site, mode] of [['LCL', 'Validation tel'], ['Crédit Agricole Perso', 'Validation tel'], ['BRED', 'Code SMS'], ['bunq', 'Validation tél'], ['Binance', 'Mot de passe + 2FA'], ['N26', 'code reçu']]) {
+    const a = banque(site, mode);
+    assert.equal(a.acces, 'franck', site);
+    assert.ok(a.raisons.includes('banque avec SMS : jamais par le robot'), site);
+  }
+  // reconnue aussi par le module des banques, même avec un nom inconnu
+  assert.equal(banque('Néo Fausse', 'Code SMS', 'https://neo.invalid/', 'lmnp:banques').acces, 'franck');
+  // site non bancaire avec code SMS : la règle bancaire ne s'applique pas (connexion propre au site)
+  const nb = accesRobot({ site: 'Booking', connexion: 'https://admin.booking.com/', mode: 'Code SMS', module: 'lmnp:saintmaurice' });
+  assert.equal(nb.acces, 'robot');
+  assert.equal(nb.banque, false);
+  // banque avec mot de passe seul : lecture seule, pas de raison « SMS »
+  assert.ok(!banque('Banque Fausse', 'Mot de passe seul').raisons.includes('banque avec SMS : jamais par le robot'));
+  // la liste de départ (config/sites-depart.json) : aucune banque à SMS ou validation n'est « robot »
+  const { listeDeDepart } = await import('../api/_sites.js');
+  const banques = listeDeDepart().liste.filter((x) => /credit agricole|lcl|bred|societe generale|bunq|n26|binance/i.test(x.site.normalize('NFD').replace(/[̀-ͯ]/g, '')));
+  assert.ok(banques.length >= 9);
+  for (const s of banques) assert.equal(accesRobot(s).acces, 'franck', s.site);
+});

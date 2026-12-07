@@ -25,6 +25,8 @@ export { contientSecret };
 import { identifiantHorsFormat, normaliser, memeValeur } from './_formats.js';
 import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
 import { accesRobot } from './_fiche_passage.js'; // V7 : même règle d'accès du robot à la saisie et dans la fiche de passage
+import { payeParReleve, motsDuSite, masquerLibelle, EXCLUS_RELEVE, controlerMail, mailDeDepart, boiteLue, casesSures, compteurCases, CASES_COMPTEES } from './_sites_preuves.js'; // 07/12 : preuves (relevés, mails reçus, cases sûres)
+export { payeParReleve, motsDuSite, masquerLibelle, EXCLUS_RELEVE, controlerMail, mailDeDepart, boiteLue, casesSures, compteurCases, CASES_COMPTEES };
 
 const req = createRequire(import.meta.url);
 const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
@@ -33,6 +35,8 @@ export const COLONNES = /** @type {const} */ ([
   ['site', 'Site'], ['connexion', 'Adresse de connexion'], ['identifiant', 'Identifiant'], ['mode', 'Mode de connexion'],
   ['module', 'Module concerné'], ['paiement', 'Source de paiement'], ['description', 'Description']
 ]);
+// Écran /sites : les 7 colonnes du Word + « Mail qui reçoit » (07/12) avant la Description de Franck
+export const COLONNES_ECRAN = /** @type {const} */ ([...COLONNES.slice(0, 6), ['mail', 'Mail qui reçoit'], COLONNES[6]]);
 export const CHAMPS_OUTIL = ['site', 'connexion', 'identifiant', 'mode', 'module', 'paiement']; // tenus par l'outil
 export const CINQ_CHAMPS = ['connexion', 'identifiant', 'mode', 'module', 'paiement']; // à remplir pour qu'un site soit complet
 export const STATUTS = ['non vérifié', 'vérifié', 'à revérifier', 'contrôle impossible', 'compte clos'];
@@ -246,37 +250,12 @@ export function statutSite(s, auj) {
 
 const manquants = (s) => CINQ_CHAMPS.filter((k) => !String(s[k] || '').trim());
 
-// ---------- « Payé par » lu dans les relevés (07/12, COL14 › COL17) ----------
-// Source : la table des paiements récurrents gardée la nuit (qg_etat « moyens-paiement », api/_moyen_paiement.js : débits du
-// pointage bancaire de tous les comptes et dépenses PayPal jugées ; dernier moyen, date, libellé de la ligne). Jamais écrite
-// dans la fiche : affichée à côté de la colonne « Source de paiement » de Franck, avec sa ligne de relevé (V1).
-// Rapprochement par mot entier du nom du site (avant la parenthèse ou le tiret) dans le marchand ou le libellé de la ligne ;
-// mots trop communs ignorés ; deux marchands trouvés = « à vérifier » (jamais un choix au hasard).
-const MOTS_COMMUNS = new Set(['the', 'les', 'des', 'and', 'credit', 'agricole', 'societe', 'generale', 'banque', 'energie', 'gestion', 'impots', 'pro', 'perso', 'particulier', 'france', 'mobile', 'invest', 'chelsy', 'fci', 'arles', 'courbevoie', 'saint', 'maurice', 'idf', 'mobilites', 'travail', 'par', 'compte', 'carte', 'prlv', 'sepa',
-  'lcl', 'bred', 'bunq', 'n26', 'binance', 'paypal', 'trade', 'republic']); // banques : un prélèvement « Assurance LCL » ne dit pas qui paie la banque
-const motsDe = (t) => norm(t).split(/[^a-z0-9+]+/).filter((w) => w.length >= 3 && !MOTS_COMMUNS.has(w));
-/** Mots qui désignent le site : nom avant « ( » ou « - », 3 lettres et plus, mots communs ôtés. @param {string} nom */
-export const motsDuSite = (nom) => [...new Set(motsDe(String(nom || '').split(/\s[-–]\s|\(/)[0]))];
-/**
- * Moyen de paiement lu dans les relevés pour un site, ou null (aucun marchand reconnu).
- * @param {any} s site @param {any[]} table lignes de moyensDePaiement (marchand, moyen, dernier { date, montant, libelle }, frequence)
- */
-export function payeParReleve(s, table) {
-  const mots = motsDuSite(s.site);
-  if (!mots.length || !Array.isArray(table)) return null;
-  const lignes = table.filter((r) => r && r.dernier && motsDe(`${r.marchand} ${r.dernier.libelle}`).some((w) => mots.includes(w)));
-  if (!lignes.length) return null;
-  const r = [...lignes].sort((a, b) => String(b.dernier.date).localeCompare(String(a.dernier.date)))[0];
-  return { moyen: r.moyen, date: r.dernier.date, marchand: r.marchand, frequence: r.frequence || null, doit_payer: r.doit_payer || null,
-    source: { type: 'releve', releve: 'Pointage bancaire (table des paiements récurrents)', ligne: `${r.dernier.date} ${r.dernier.libelle} ${r.dernier.montant}` },
-    methode: `mot « ${mots.find((w) => motsDe(`${r.marchand} ${r.dernier.libelle}`).includes(w))} » du nom du site trouvé dans le marchand du relevé`,
-    ...(new Set(lignes.map((x) => x.marchand)).size > 1 ? { aVerifier: `plusieurs marchands du relevé correspondent : ${[...new Set(lignes.map((x) => x.marchand))].join(', ')}` } : {}) };
-}
-
 /** Tableau de l'écran : une ligne par site (ouverts d'abord), 6 champs de l'outil + statut ; la Description est jointe telle quelle pour l'affichage. */
 export function tableauSites(liste, descriptions, auj, paiements = null) {
-  return [...liste].sort((a, b) => Number(!!a.clos) - Number(!!b.clos) || a.site.localeCompare(b.site, 'fr')).map((s) => ({
-    sources: s.sources || {}, payeParReleve: paiements ? payeParReleve(s, paiements) : null,
+  return [...liste].sort((a, b) => Number(!!a.clos) - Number(!!b.clos) || a.site.localeCompare(b.site, 'fr')).map((s) => ({ s, paye: paiements ? payeParReleve(s, paiements) : null })).map(({ s, paye }) => ({
+    sources: s.sources || {}, payeParReleve: paye, surete: casesSures(s, paye),
+    // « Mail qui reçoit » : prouvé par un mail reçu (avec la boîte lue ou non par l'outil), sinon vide avec la raison
+    mail: s.mail && 'enregistrement' in controlerMail(s.mail) ? { ...s.mail, boite: boiteLue(s.mail.valeur) } : null, mailVide: s.mail && 'enregistrement' in controlerMail(s.mail) ? null : String(s.mail_vide || 'aucun mail trouvé'),
     id: s.id, ...Object.fromEntries(CHAMPS_OUTIL.map((k) => [k, s[k] || ''])), description: Object.prototype.hasOwnProperty.call(descriptions || {}, s.id) ? descriptions[s.id] : '',
     statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), controleImpossibleDepuis: s.impossible_depuis || null, ecartEtPanne: ecartOuvert(s) && !!s.impossible_depuis, champsManquants: manquants(s), robot: (({ acces, raisons }) => ({ acces, raisons }))(accesRobot(s)), verifie_le: s.verifie_le, confirme_le: s.confirme_le || null, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
   }));
@@ -510,8 +489,9 @@ export function listeDeDepart(depart = req('../config/sites-depart.json')) {
   for (const x of depart.sites || []) {
     const r = ajouterSite(liste, x.fiche, '2026-12-06T19:00:00.000Z');
     if ('erreur' in r) continue;
-    const sources = sourcesDeDepart(x, r.site);
-    liste = Object.keys(sources).length ? r.liste.map((s) => (s.id === r.site.id ? { ...s, sources } : s)) : r.liste;
+    const sources = sourcesDeDepart(x, r.site), m = mailDeDepart(x);
+    const plus = { ...(Object.keys(sources).length ? { sources } : {}), ...('mail' in m ? { mail: m.mail } : { mail_vide: m.mailVide }) };
+    liste = r.liste.map((s) => (s.id === r.site.id ? { ...s, ...plus } : s));
     if (x.description) descriptions[r.site.id] = x.description;
   }
   return { liste, descriptions };
@@ -547,13 +527,17 @@ export function completerDepuisDepart(liste, depart, le) {
   const nouvelle = liste.map((s) => {
     if (s.clos) return s;
     const d = depart.find((x) => plat(x.site) === plat(s.site));
-    if (!d || !d.sources) return s;
-    const champs = Object.keys(d.sources).filter((k) => CHAMPS_OUTIL.includes(k) && k !== 'site' && !String(s[k] || '').trim() && String(d[k] || '').trim() && d.sources[k].valeur === d[k]);
-    if (!champs.length) return s;
-    completes.push({ id: s.id, site: s.site, champs });
+    if (!d) return s;
+    const champs = Object.keys(d.sources || {}).filter((k) => CHAMPS_OUTIL.includes(k) && k !== 'site' && !String(s[k] || '').trim() && String(d[k] || '').trim() && d.sources[k].valeur === d[k]);
+    // « Mail qui reçoit » : rempli seulement s'il est vide dans l'outil et prouvé par un mail reçu dans la liste de départ
+    const mail = !(s.mail && 'enregistrement' in controlerMail(s.mail)) && d.mail && 'enregistrement' in controlerMail(d.mail) ? d.mail : null;
+    if (!champs.length && !mail) return s;
+    completes.push({ id: s.id, site: s.site, champs: [...champs, ...(mail ? ['mail'] : [])] });
     const valeurs = Object.fromEntries(champs.map((k) => [k, d[k]]));
-    return { ...s, ...valeurs, sources: { ...(s.sources || {}), ...Object.fromEntries(champs.map((k) => [k, d.sources[k]])) }, modifie_le: le,
-      historique: historique(s, le, `complété depuis la liste de départ : ${champs.map((k) => `${k} « ${d[k]} » (source ${typeof d.sources[k].source === 'object' ? d.sources[k].source.site : d.sources[k].source}, ${d.sources[k].date})`).join(', ')}`) };
+    const quoi = [...champs.map((k) => `${k} « ${d[k]} » (source ${typeof d.sources[k].source === 'object' ? d.sources[k].source.site : d.sources[k].source}, ${d.sources[k].date})`), ...(mail ? [`mail qui reçoit « ${mail.valeur} » (mail de ${mail.source.de} reçu le ${mail.source.recu_le})`] : [])];
+    const sansVide = mail ? (({ mail_vide: _v, ...r }) => r)(s) : s;
+    return { ...sansVide, ...valeurs, ...(champs.length ? { sources: { ...(s.sources || {}), ...Object.fromEntries(champs.map((k) => [k, d.sources[k]])) } } : {}), ...(mail ? { mail } : {}), modifie_le: le,
+      historique: historique(s, le, `complété depuis la liste de départ : ${quoi.join(', ')}`) };
   });
   return { liste: nouvelle, completes };
 }
@@ -630,7 +614,8 @@ export async function traiterSites(req, res, d) {
       // 07/12 : « payé par » lu dans les relevés (table gardée la nuit par api/_moyen_paiement.js) ; table absente = rien affiché
       const paiements = (valeurEtat(await Promise.resolve().then(() => lire('moyens-paiement')).catch(() => null)) || {}).table || null;
       const prochains = prochainsPassagesParSite(liste, ag.prochains, cs, (c) => { const l = siteDeCase(c, liste); return l ? l.site : null; });
-      return send(res, 200, { version, versionDescriptions, aujourdhui: auj, colonnes: COLONNES.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: tableauSites(liste, descriptions, auj, paiements).map((s) => ({ ...s, prochainPassage: prochains[s.id] ?? null })), casesSansSite: cs.filter((c) => !siteDeCase(c, liste)).length, casesSansDate: ag.total.casesSansDate });
+      const lignes = tableauSites(liste, descriptions, auj, paiements);
+      return send(res, 200, { version, versionDescriptions, aujourdhui: auj, colonnes: COLONNES_ECRAN.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: lignes.map((s) => ({ ...s, prochainPassage: prochains[s.id] ?? null })), cases: compteurCases(lignes), casesSansSite: cs.filter((c) => !siteDeCase(c, liste)).length, casesSansDate: ag.total.casesSansDate });
     }
     const a = corps.action;
     if (a === 'description') {

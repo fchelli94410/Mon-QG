@@ -7,7 +7,8 @@
 //    ressemble à un secret est masquée (même règle que la saisie, api/_secret.js) ;
 //  - Impôts (impots.gouv, FranceConnect) : la ligne reste, le robot ne s'y connecte jamais (« à faire par Franck », sans adresse) ;
 //  - connexion via Google, Apple, Facebook, Microsoft ou FranceConnect : jamais par le robot (« à faire par Franck ») ;
-//  - banques : lecture seule stricte (jamais « Valider ») ; ailleurs, lecture seule aussi (seulement des téléchargements de PDF).
+//  - banques : lecture seule stricte (jamais « Valider ») ; ailleurs, lecture seule aussi (seulement des téléchargements de PDF) ;
+//  - banque (ou crypto, courtage) dont le mode demande un SMS, une validation par téléphone ou un code : jamais par le robot.
 // Jamais de faux vert : un site « non vérifié » (ou à revérifier, contrôle impossible) n'est jamais vert ; un document non lu
 // (contrôle impossible) ou non vérifié est à chercher, jamais compté trouvé. Fonctions pures (tests/fiche-passage.test.js).
 import { ADRESSES_INTERDITES, TIERS } from '../pc/sites.mjs';
@@ -16,7 +17,7 @@ import { secretDeSaisie } from './_secret.js';
 // Texte comparé sans majuscules ni accents (« Impôts », « FRANCE-CONNECT », « via France Connect + » se lisent pareil).
 const sansAccents = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export const IMPOTS = /impot|dgfip|franceconnect/;
-export const BANQUE = /banque|\bbank\b|credit agricole|\blcl\b|\bbred\b|societe generale|\bbunq\b|\bn26\b|trade republic|boursorama|fortuneo|qonto|revolut|caisse d.epargne|credit mutuel|\bbnp\b|banque postale|\bcic\b|hello ?bank|shine|binance|paypal/;
+export const BANQUE = /banque|\bbank\b|credit agricole|\blcl\b|\bbred\b|societe generale|\bsg\b|\bbunq\b|\bn26\b|trade republic|boursorama|fortuneo|qonto|revolut|caisse d.epargne|credit mutuel|\bbnp\b|banque postale|\bcic\b|hello ?bank|shine|binance|paypal|coinbase|kraken|bitpanda|crypto|degiro|bourse direct|saxo|interactive brokers|courtage/;
 // Connexion par un autre compte (relecture du 07/12) : cherchée dans le mode collé (sans espaces, tirets ni ponctuation, « + »
 // gardé) pour les noms longs, et mot par mot pour les noms courts (« Live », « Meta », « FC+ », « SSO ») ; en plus de TIERS
 // (pc/sites.mjs, règle du robot des factures).
@@ -50,7 +51,13 @@ export function modeConnexion(mode) {
   return { tiers: null, propre: propreAuSite, raison: propreAuSite ? null : `mode « ${String(mode || '').trim() || 'vide'} » non reconnu comme connexion propre au site (identifiant et mot de passe) : jamais par le robot` };
 }
 
-const HOTES_TIERS = /(^|\.)(google\.[a-z.]+|apple\.com|icloud\.com|facebook\.com|microsoft(online)?\.com|live\.com|outlook\.com|office\.com|franceconnect\.gouv\.fr)$/;
+// Banque, plateforme crypto ou de courtage : nom du site (BANQUE), module « …:banques » (lmnp:banques) ou case de collecte
+// « banque » rattachée au site (docs).
+export const estBanque = (s, docs = []) => BANQUE.test(sansAccents(s.site)) || /(^|:)banques?$/.test(sansAccents(s.module))
+  || docs.some((d) => String(d.cle || '').split('|')[1] === 'banque');
+// Mode qui demande un code à Franck (SMS, validation par téléphone ou dans l'appli, code, double authentification)
+export const BANQUE_CODE = /sms|valid|\btel\b|telephone|phone|appli|\bcode|2fa|otp|double auth|authentification forte|cle digitale|securipass/;
+const HOTES_TIERS =/(^|\.)(google\.[a-z.]+|apple\.com|icloud\.com|facebook\.com|microsoft(online)?\.com|live\.com|outlook\.com|office\.com|franceconnect\.gouv\.fr)$/;
 /**
  * Accès du robot à un site : 'robot' ou 'franck' (avec les raisons). @param {any} s fiche du site @param {any[]} docs lignes de la liste
  * @returns {{ acces: 'robot' | 'franck', raisons: string[], impots: boolean, banque: boolean }}
@@ -65,7 +72,10 @@ export function accesRobot(s, docs = []) {
   if (m.raison) raisons.push(m.raison);
   if (HOTES_TIERS.test(hote)) raisons.push(`adresse d’un autre compte (${hote}) : jamais par le robot`);
   if (!/^https:\/\/[^\s]+$/i.test(adr) || !hote) raisons.push(adr ? 'adresse de connexion pas en https : jamais par le robot' : 'pas d’adresse de connexion https sur la fiche');
-  const banque = BANQUE.test(sansAccents(s.site)) || docs.some((d) => String(d.cle || '').split('|')[1] === 'banque');
+  const banque = estBanque(s, docs);
+  // règle absolue de Franck (relecture du 07/12) : banques en lecture seule et le robot ne tape jamais un code SMS pour lui ;
+  // une banque (ou plateforme crypto ou de courtage) qui demande un SMS, une validation par téléphone ou un code = Franck
+  if (banque && BANQUE_CODE.test(sansAccents(s.mode))) raisons.push('banque avec SMS : jamais par le robot');
   return { acces: raisons.length ? 'franck' : 'robot', raisons, impots, banque };
 }
 

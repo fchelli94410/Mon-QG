@@ -31,7 +31,8 @@ const plein = (v) => v != null && String(v).trim() !== '';
  * Contrôle d'une source (V1). Renvoie null si c'est une preuve, sinon la raison du refus.
  *  - { type: 'releve', releve, ligne } : une ligne d'un relevé nommé ;
  *  - { type: 'piece', empreinte } : une pièce avec son empreinte SHA-256 (64 caractères hexadécimaux) ;
- *  - { type: 'site', site, lu_le } : une lecture de site datée.
+ *  - { type: 'site', site, lu_le } : une lecture de site datée ;
+ *  - { type: 'mail', id, de, a, recu_le } : un mail réellement reçu (id du mail, expéditeur, adresse destinataire, date).
  * Tout le reste (texte libre, objet sans type) est une note libre : refusée comme preuve.
  * @param {any} s
  */
@@ -41,7 +42,8 @@ export function raisonSource(s) {
   if (s.type === 'releve') return plein(s.releve) && plein(s.ligne) ? null : 'ligne de relevé incomplète : il faut le relevé et la ligne';
   if (s.type === 'piece') return /^[0-9a-f]{64}$/i.test(String(s.empreinte || '')) ? null : 'pièce sans empreinte SHA-256 : pas une preuve';
   if (s.type === 'site') return plein(s.site) && dateValide(s.lu_le) ? null : 'lecture de site sans site ou sans date';
-  return `type de source « ${String(s.type || '').slice(0, 30)} » inconnu (releve, piece ou site)`;
+  if (s.type === 'mail') return plein(s.id) && /@/.test(String(s.de || '')) && /@/.test(String(s.a || '')) && dateValide(s.recu_le) ? null : 'mail sans id, expéditeur, destinataire ou date : pas une preuve';
+  return `type de source « ${String(s.type || '').slice(0, 30)} » inconnu (releve, piece, site ou mail)`;
 }
 
 /**
