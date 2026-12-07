@@ -168,6 +168,16 @@ test('T12 (F5) : chaque honoraire est relié à SA ligne 401 par la pièce ; mê
     ['HA', '3', '20260302', '622600', 'Honoraires', '', '', 'F3', '20260302', 'x', '2000,00', ''],
     ['HA', '3', '20260302', '401000', 'Fournisseurs', 'DUP2', 'Dupont', 'F3', '20260302', 'x', '', '2000,00']]), { complet: true });
   assert.deepEqual(d.das2, { A: 100000, DUP1: 200000, DUP2: 200000 });
+  // 3e relecture (faible 5) : facture sans numéro, au libellé d'un seul bénéficiaire numéroté : rattachée à lui
+  const x = donneesAgendaFEC(fec([
+    ['HA', '1', '20261010', '622600', 'H', '', '', 'F1', '20261010', 'x', '1500,00', ''], ['HA', '1', '20261010', '401000', 'F', '401X', 'Cabinet X', 'F1', '20261010', 'x', '', '1500,00'],
+    ['HA', '2', '20261011', '622600', 'H', '', 'Cabinet X', 'F2', '20261011', 'x', '1500,00', ''], ['HA', '2', '20261011', '512000', 'B', '', '', 'F2', '20261011', 'x', '', '1500,00']]), { complet: true });
+  assert.deepEqual(x.das2, { '401X': 300000 });
+  const homonymes = donneesAgendaFEC(fec([
+    ['HA', '1', '20261010', '622600', 'H', '', '', 'F1', '20261010', 'x', '100,00', ''], ['HA', '1', '20261010', '401000', 'F', 'D1', 'Dupont', 'F1', '20261010', 'x', '', '100,00'],
+    ['HA', '2', '20261010', '622600', 'H', '', '', 'F2', '20261010', 'x', '100,00', ''], ['HA', '2', '20261010', '401000', 'F', 'D2', 'Dupont', 'F2', '20261010', 'x', '', '100,00'],
+    ['HA', '3', '20261011', '622600', 'H', '', 'Dupont', 'F3', '20261011', 'x', '100,00', ''], ['HA', '3', '20261011', '512000', 'B', '', '', 'F3', '20261011', 'x', '', '100,00']]), { complet: true });
+  assert.deepEqual(homonymes.das2, { D1: 10000, D2: 10000, Dupont: 10000 }, 'deux numéros au même libellé : laissée à part');
   assert.equal(applicabiliteRecalculee(ligne('das2-chelsy-2026'), { Chelsy: { 2026: { fec: d } } }).applicabilite, 'sans objet', 'deux Dupont à 2 000 € : aucun au-dessus de 2 400 €');
 });
 
@@ -194,8 +204,25 @@ test('2e relecture (M3) : la paie de gérant FCI n’est jamais comptée deux fo
   const reel = JSON.stringify(perso).match(/Revenus de g[ée]rant \(case 1GB\)/);
   assert.ok(reel, 'libellé réel présent dans config/perso.json');
   const comptes = { 644000: { debit: 1200000, credit: 0 } };
-  const revenus = [{ libelle: reel[0], montant: 27655 }, { libelle: 'Revenus de gérant (autre société)', montant: 500 }, { libelle: 'Rémunération de gérant SARL Dupont', montant: 300 }, { libelle: 'Salaires', montant: 1000 }];
-  assert.equal(autresRevenusActivite({ fecFCI: { comptes, clos: true }, revenus }), 1200000 + 30000 + 100000, '« case 1GB » et gérant sans autre société écartés ; gérant SARL Dupont gardé');
+  const revenus = [{ libelle: reel[0], montant: 27655 }, { libelle: 'Rémunération de gérant SARL Dupont', montant: 300 }];
+  const p = { fecFCI: { comptes, clos: true }, revenus };
+  assert.equal(autresRevenusActivite(p), 1200000 + 30000, '« case 1GB » écarté ; gérant SARL Dupont gardé');
+  assert.equal(origineAutresRevenus(p).origine, 'fec');
+});
+
+test('3e relecture (M3) : seules les lignes connues de FCI sont retirées ; une ligne « gérant / salaire » douteuse est gardée et « à confirmer »', () => {
+  const fecFCI = { comptes: { 644000: { debit: 2765500, credit: 0 } }, clos: true };
+  const un = (libelle, extra = {}) => ({ fecFCI, revenus: [{ libelle, montant: 1000 }], ...extra });
+  const attendu = { 'Revenus de gérant (case 1GB)': ['fec', 2765500], 'Salaire président FCI (1AJ)': ['fec', 2765500], 'gérant sarl dupont': ['fec', 2865500], 'Gérant de la société dupont': ['fec', 2865500], 'Gérant SCI Les Pins': ['fec', 2865500],
+    'Gérant de Dupont Conseil': ['à confirmer', 2865500], 'Revenus de gérant SA 2025': ['à confirmer', 2865500], 'Revenus de gérant (autre société)': ['à confirmer', 2865500], 'Salaires': ['à confirmer', 2865500] };
+  for (const [lib, [origine, total]] of Object.entries(attendu)) {
+    assert.equal(autresRevenusActivite(un(lib)), total, lib);
+    assert.equal(origineAutresRevenus(un(lib)).origine, origine, lib);
+  }
+  assert.match(origineAutresRevenus(un('Gérant de Dupont Conseil')).raison, /« Gérant de Dupont Conseil ».*comptée/);
+  assert.equal(autresRevenusActivite(un('Gérant de Dupont Conseil', { libellesGerantFCI: ['Gérant de Dupont Conseil'] })), 2765500, 'libellé de FCI écrit dans perso.json : retiré');
+  const s = seuilsLMNP(2400000, [], { annee2026: un('Salaires') }, 2026, []);
+  assert.match(s.find((c) => c.code === 'autres_revenus_a_confirmer').nom, /« Salaires »/);
 });
 
 test('2e relecture (F4) : FEC FCI clos seulement si l’outil a enregistré la clôture (cloture:fci:<an>), jamais par son nom', async () => {
@@ -250,7 +277,9 @@ test('M1 : période du nom non prouvée (opération hors période, première tro
   assert.match(tard.lu.partiel, /première opération le 2026-02-15, 45 jours ou plus/);
   assert.ok(juge('bunq principal', '2026-10-26 - Releve bunq principal (2026-01-01 au 26-10).pdf', opsDe('2026-02-14', '2026-10-20')).lu.du, '44 jours : prouvée');
   const vide = juge('bunq Arles', '2026-10-26 - Releve bunq Arles (2026-07-06 au 26-10).pdf', [], 'bunq\nAucune opération');
-  assert.deepEqual([vide.lu.du, vide.lu.au], ['2026-07-06', '2026-10-26'], '2e relecture (M2) : compte qui dort, « aucune opération » écrit : période du nom prise');
+  assert.match(vide.lu.partiel, /aucune opération datée/, '3e relecture (M1) : 0 opération sur 4 mois sans soldes datés : partiel');
+  const dort = juge('bunq Arles', '2026-10-26 - Releve bunq Arles (2026-07-06 au 26-10).pdf', [], 'bunq\nSolde au 2026-07-06: 0,00 €\nAucune opération\nSolde au 2026-10-26: 0,00 €');
+  assert.deepEqual([dort.lu.du, dort.lu.au], ['2026-07-06', '2026-10-26'], 'compte qui dort : soldes de début et de fin datés aux bornes');
   assert.match(hors.lu.couvre, /^aucun mois : relevé partiel \(1 opération/, 'F1 : la raison est dite');
   for (const r of [hors, tard]) assert.deepEqual(BJ.couvertureDesReleves([r.lu]), [], 'partiel : aucun mois');
   const m = BJ.comptesManquants({ couverture: BJ.couvertureDesReleves([hors.lu]), comptes: ATTENDUS.filter((c) => c.compte === 'bunq Arles'), an: 2026, maintenant: T });
@@ -284,7 +313,7 @@ test('G2 : bunq principal attendu (ouvert avant 2026) ; manque réel du 27/10 di
   const plusTard = BJ.jugerBanque([], Date.parse('2026-12-11T10:00:00Z'), { attendue: true, an: 2026, couverture: BJ.couvertureDesReleves(releves), comptes: bunq, releves });
   for (const c of [...SOUS, 'bunq principal']) assert.match(plusTard.raison, new RegExp(`${c} : aucun relevé lu pour 2026-11 ; relevé lu du 01 au 26/10/2026`), c);
   // relevé principal à 0 opération (« Aucune opération ») : même jugement, sans opération inventée
-  const zero = juge('bunq principal', '2026-10-26 - Releve bunq principal (2026-01-01 au 26-10).pdf', [], 'bunq\nSolde au 2026-01-01: 0,00 €\nAucune opération').lu;
+  const zero = juge('bunq principal', '2026-10-26 - Releve bunq principal (2026-01-01 au 26-10).pdf', [], 'bunq\nSolde au 2026-01-01: 0,00 €\nAucune opération\nSolde au 2026-10-26: 0,00 €').lu;
   assert.deepEqual([zero.du, zero.au, zero.operations], ['2026-01-01', '2026-10-26', 0]);
   const rz = [...releves.filter((r) => r.compte !== 'bunq principal'), zero];
   const jz = BJ.jugerBanque([], T, { attendue: true, an: 2026, couverture: BJ.couvertureDesReleves(rz), comptes: bunq, releves: rz });
@@ -339,6 +368,43 @@ test('2e relecture (M2) : compte qui dort prouvé par le solde daté au début (
   assert.equal(RL.soldeAuDebut('Balance on 01/01/2026 : 0,00', '2026-01-01'), true);
   assert.equal(RL.soldeAuDebut('Solde au 2026-02-01: 0,00 €', '2026-01-01'), false, 'solde à une autre date : non');
   assert.match(juge('bunq principal', nom, opsDe('2026-07-06', '2026-10-20')).lu.partiel, /45 jours ou plus/);
+});
+
+test('3e relecture (M1) : 0 opération sur une période du nom : un seul mois, ou soldes de début et de fin datés du bon compte', () => {
+  const nom = '2026-10-26 - Releve bunq Arles (2026-01-01 au 26-10).pdf';
+  const j = (texte) => RL.jugerReleve({ rel: { compte: 'bunq Arles', nom, bunq: true }, texte, lues: [], sousComptes: SOUS, aujourdhui: AUJ }).lu;
+  assert.match(RL.jugerReleve({ rel: { compte: 'bunq Arles', nom, bunq: true }, texte: 'bunq Arles\nAucune opération en attente\n05/01/2026\nAchat\n-12,00', lues: [], sousComptes: SOUS, aujourdhui: AUJ }).nonLu.raison, /aucune opération lue/, '« en attente » ne prouve rien');
+  assert.equal(RL.zeroOperationAccepte('bunq\nAucune opération en attente'), false);
+  assert.match(j('bunq Arles\nAucune opération').partiel, /aucune opération datée/, '10 mois sans soldes datés');
+  assert.deepEqual([j('bunq Arles\nSolde au 2026-01-01: 0,00\nAucune opération\nSolde au 2026-10-26: 0,00').du], ['2026-01-01']);
+  assert.match(j('bunq Arles\nbunq LeHavre Solde au 2026-01-01: 0,00\nAucune opération\nbunq LeHavre Solde au 2026-10-26: 0,00').partiel, /aucune opération datée/, 'soldes d’un autre sous-compte');
+  const mois = RL.jugerReleve({ rel: { compte: 'bunq Arles', nom: '2026-09-30 - Releve bunq Arles (2026-09-01 au 30-09).pdf', bunq: true }, texte: 'bunq Arles\nAucune opération', lues: [], sousComptes: SOUS, aujourdhui: AUJ }).lu;
+  assert.deepEqual([mois.du, mois.au], ['2026-09-01', '2026-09-30'], 'un seul mois : accepté');
+});
+
+test('3e relecture (M2) : solde de début seulement « solde (d’ouverture|initial|au) <date> », ni clôture, ni autre sous-compte, ni date ambiguë', () => {
+  assert.equal(RL.soldeAuDebut('Solde au 2026-01-01: 0,00 €', '2026-01-01'), true);
+  assert.equal(RL.soldeAuDebut("Solde d'ouverture 01/03/2026 : 0,00", '2026-03-01'), true, 'français : jj/mm');
+  assert.equal(RL.soldeAuDebut('Solde de clôture au 2026-10-26 ; ouverture 2026-01-01', '2026-01-01'), false, 'ligne de clôture');
+  assert.equal(RL.soldeAuDebut('bunq LeHavre Solde au 2026-01-01: 500,00', '2026-01-01', ['bunq LeHavre']), false, 'autre sous-compte');
+  assert.equal(RL.soldeAuDebut('Balance on 01/03/2026: 0.00', '2026-03-01'), false, 'ambiguë');
+  assert.equal(RL.soldeAuDebut('Balance on 01/03/2026: 0.00', '2026-01-03'), false, 'ambiguë');
+  assert.equal(RL.soldeAuDebut('Opening balance on 25/03/2026: 0.00', '2026-03-25'), true, '25/03 : sans ambiguïté');
+  assert.equal(RL.soldeAuDebut('Ouverture le 2026-01-01, solde 0,00', '2026-01-01'), false, 'date pas juste après « solde »');
+  // dans jugerReleve : le solde d'un autre sous-compte ne prouve pas un compte qui dort
+  const r = RL.jugerReleve({ rel: { compte: 'bunq Arles', nom: '2026-10-26 - Releve bunq Arles (2026-01-01 au 26-10).pdf', bunq: true }, texte: 'bunq Arles\nbunq LeHavre Solde au 2026-01-01: 500,00\n', lues: opsDe('2026-06-05', '2026-10-20'), sousComptes: SOUS, aujourdhui: AUJ }).lu;
+  assert.match(r.partiel, /45 jours ou plus/);
+});
+
+test('3e relecture (faible 4) : export cumulé jusqu’au 26/10 dont les opérations s’arrêtent bien avant : alerte « fin non prouvée »', () => {
+  const nom = '2026-10-26 - Releve bunq Arles (2026-07-06 au 26-10).pdf';
+  const r = juge('bunq Arles', nom, opsDe('2026-07-06', '2026-08-05'));
+  assert.match(r.lu.alerteFin, /fin non prouvée : dernière opération le 2026-08-05/);
+  const j = BJ.jugerBanque([], T, { attendue: true, an: 2026, couverture: BJ.couvertureDesReleves([r.lu]), comptes: ATTENDUS.filter((c) => c.compte === 'bunq Arles'), releves: [r.lu] });
+  assert.equal(j.etat, 'contrôle impossible');
+  assert.match(j.raison, /bunq Arles : fin non prouvée/);
+  assert.equal(juge('bunq Arles', nom, opsDe('2026-07-06', '2026-08-05'), 'bunq\nSolde au 2026-10-26: 12,00 €').lu.alerteFin, undefined, 'solde de fin daté : prouvée');
+  assert.equal(juge('bunq Arles', nom, opsDe('2026-07-06', '2026-10-11')).lu.alerteFin, undefined);
 });
 
 test('F5 : une seule règle des exports cumulés, insensible aux majuscules (robot et écran)', () => {

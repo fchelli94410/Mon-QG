@@ -238,7 +238,9 @@ export function jugerBanque(lignes, maintenant = Date.now(), { attendue = false,
     const manquants = comptesManquants({ couverture: couverture || couvertureDesLignes(lignes), comptes, an: annee, maintenant });
     const moisManquants = [...new Set(manquants.flatMap((x) => x.mois))].sort();
     const nl = (nonLus || []).filter(Boolean), ouv = alertesOuverture(releves, comptes); // M5
-    if (manquants.length || nl.length || ouv.length) {
+    // 3e relecture (faible 4) : export cumulé gardé jusqu'à sa date d'export, mais sans opération ni solde de fin pour le prouver
+    const fin = (releves || []).filter((r) => r && r.alerteFin).map((r) => ({ compte: r.compte, nom: r.nom, texte: `${r.compte} : ${r.alerteFin} (${r.nom})` }));
+    if (manquants.length || nl.length || ouv.length || fin.length) {
       // dit une seule fois par compte (une année entière sans relevé = une phrase, jamais 12 rouges)
       // 07/12 (F1) : mois en partie couvert : « relevé lu du 20 au 31/07/2026, manque du 06 au 19/07/2026 »
       const fr = (/** @type {string} */ d) => d.split('-').reverse().join('/');
@@ -248,8 +250,8 @@ export function jugerBanque(lignes, maintenant = Date.now(), { attendue = false,
         const morceaux = [...(pleins.length ? [pleins.length === 12 ? `aucun relevé lu pour ${annee}` : `aucun relevé lu pour ${plages(pleins)}`] : []), ...Object.values(p).map((/** @type {any} */ x) => `relevé lu ${x.lu.map(morceau).join(', ')}, manque ${x.manque.map(morceau).join(', ')}`)];
         return `${x.compte || 'banque'} : ${morceaux.join(' ; ')}`;
       };
-      const raison = [...ouv.map((x) => x.texte), ...manquants.map(dire), ...nl.map((r) => `relevé non lu : ${[r.compte, r.nom].filter(Boolean).join(' ')}${r.raison ? ` (${r.raison})` : ''}`)].join(' ; ');
-      return { ...base, moisManquants, comptesManquants: manquants, nonLus: nl, ...(ouv.length ? { alertesOuverture: ouv } : {}), etat: 'contrôle impossible', raison, bloquant: true };
+      const raison = [...ouv.map((x) => x.texte), ...fin.map((x) => x.texte), ...manquants.map(dire), ...nl.map((r) => `relevé non lu : ${[r.compte, r.nom].filter(Boolean).join(' ')}${r.raison ? ` (${r.raison})` : ''}`)].join(' ; ');
+      return { ...base, moisManquants, comptesManquants: manquants, nonLus: nl, ...(ouv.length ? { alertesOuverture: ouv } : {}), ...(fin.length ? { alertesFin: fin } : {}), etat: 'contrôle impossible', raison, bloquant: true };
     }
     return { ...base, moisManquants: [], comptesManquants: [], ...(enRetard.length || sansStatut.length || aConfirmer.length || aVerifierControle.length ? { etat: 'bloquant', bloquant: true } : { etat: 'ok', bloquant: false }) };
   }

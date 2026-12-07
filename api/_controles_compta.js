@@ -107,16 +107,31 @@ const CASES_ACTIVITE = ['1AJ', '1BJ', '1GB', '1HB', '5KC', '5KO', '5KP', '5HQ', 
 // 07/12 (L13, DC24 ; relecture M8) : revenus de gérant de FCI CALCULÉS sur le FEC FCI de l'année (perso.fecFCI = { comptes, clos },
 // posé par chiffresLMNP), seulement s'il est CLOS (exercice arrêté) : compte 644 seul (rémunération ; les cotisations 646 sont
 // déductibles), sauf source fiscale écrite (perso.comptesRevenusGerant = { comptes: ['644', '646'], source }) ; les lignes saisies
-// « gérant » sont alors écartées (même revenu : « Revenus de gérant (case 1GB) », 2e relecture), sauf celles qui nomment une AUTRE
-// société (« gérant SARL Dupont ») ; toutes les autres restent. FEC pas clos : la saisie est gardée, « à confirmer ».
-const AUTRE_SOCIETE = /\b(?:soci[ée]t[ée]|SAS|SASU|SARL|EURL|SCI|SA)\s+(?!FCI\b)[A-Z0-9][\w&.'-]*/;
-const GERANT_FCI = { test: (/** @type {string} */ l) => /g[ée]rant/i.test(l) && !AUTRE_SOCIETE.test(l) };
+// « gérant » de FCI sont alors écartées (même revenu, jamais compté deux fois). 3e relecture (M3) : seules les lignes CONNUES de FCI
+// sont écartées (« case 1GB », le mot FCI, ou un libellé de perso.libellesGerantFCI) ; une ligne qui nomme une AUTRE société
+// (« gérant SARL Dupont », « Gérant SCI Les Pins ») est gardée ; toute autre ligne « gérant / président / salaire / rémunération »
+// est gardée mais « à confirmer » (FCI ou autre activité ?), jamais retirée ni comptée en silence. FEC pas clos : saisie gardée,
+// « à confirmer ».
+const AUTRE_SOCIETE = /\b(?:soci[ée]t[ée]|SAS|SASU|SARL|EURL|SCI|SA)\s+(?:de\s+|d['’])?(?!FCI\b)(?!\d+\b)(?!(?:de|du|sa|son|ses|soci[ée]t[ée])\b)[a-z0-9][\w&.'-]*/i;
+const TYPE_GERANT = /g[ée]rant|pr[ée]sident|salaire|r[ée]mun[ée]ration/i;
+/** Ligne de revenu de type gérant : « fci » (connue de FCI), « autre » (autre société nommée), « douteux », ou null.
+ * @param {string} l @param {any} perso */
+function classeGerant(l, perso) {
+  if (!TYPE_GERANT.test(l)) return null;
+  const connus = (perso && Array.isArray(perso.libellesGerantFCI) ? perso.libellesGerantFCI : []).map((x) => String(x).trim().toLowerCase());
+  if (/case\s*1GB/i.test(l) || /\bFCI\b/i.test(l) || connus.includes(l.trim().toLowerCase())) return 'fci';
+  return AUTRE_SOCIETE.test(l) ? 'autre' : 'douteux';
+}
 /** Comptes du revenu de gérant : 644 seul, sauf source fiscale écrite. @param {any} perso */
 const comptesGerant = (perso) => { const c = perso && perso.comptesRevenusGerant; return c && Array.isArray(c.comptes) && c.comptes.length && String(c.source || '').trim() ? c.comptes.map(String) : ['644']; };
 /** Origine des autres revenus d'activité : « fec » (FEC FCI clos), « saisie », « à confirmer » (FEC pas clos : saisie gardée). @param {any} perso */
 export function origineAutresRevenus(perso) {
   const f = perso && perso.fecFCI;
-  if (f && f.comptes && f.clos) return { origine: 'fec', comptes: comptesGerant(perso) };
+  if (f && f.comptes && f.clos) {
+    const douteux = (perso.revenus || []).map((l) => String((l && l.libelle) || '')).filter((l) => ACTIVITE.test(l) && !PAS_ACTIVITE.test(l) && classeGerant(l, perso) === 'douteux');
+    if (douteux.length) return { origine: 'à confirmer', comptes: comptesGerant(perso), douteux, raison: `ligne(s) saisie(s) à vérifier (rémunération de FCI, déjà prise dans le FEC, ou d'une autre activité ?) : ${douteux.map((l) => `« ${l} »`).join(', ')} ; comptée(s) en attendant` };
+    return { origine: 'fec', comptes: comptesGerant(perso) };
+  }
   if (f && f.comptes) return { origine: 'à confirmer', raison: `FEC FCI de l'année pas clos : revenus de gérant à confirmer à la clôture (saisie gardée : ${autresRevenusActivite(perso) == null ? 'aucune' : euros(/** @type {number} */ (autresRevenusActivite(perso)))})` };
   return { origine: 'saisie' };
 }
@@ -126,7 +141,7 @@ export function autresRevenusActivite(perso) {
   const fec = perso.fecFCI && perso.fecFCI.comptes && perso.fecFCI.clos ? perso.fecFCI.comptes : null;
   const cg = comptesGerant(perso);
   const gerant = fec ? Object.entries(fec).filter(([n]) => cg.some((x) => n.startsWith(x))).reduce((s, [, c]) => s + (c.debit - c.credit), 0) : null;
-  const lignes = (perso.revenus || []).filter((l) => ACTIVITE.test(l.libelle || '') && !PAS_ACTIVITE.test(l.libelle || '') && nombre(l.montant) && Number(l.montant) >= 0 && !(gerant != null && GERANT_FCI.test(l.libelle || '')));
+  const lignes = (perso.revenus || []).filter((l) => ACTIVITE.test(l.libelle || '') && !PAS_ACTIVITE.test(l.libelle || '') && nombre(l.montant) && Number(l.montant) >= 0 && !(gerant != null && classeGerant(String(l.libelle || ''), perso) === 'fci'));
   if (gerant != null) return gerant + lignes.reduce((s, l) => s + Math.round(Number(l.montant) * 100), 0);
   if (lignes.length) return lignes.reduce((s, l) => s + Math.round(Number(l.montant) * 100), 0);
   const c = (perso.cases2042 && perso.cases2042.cases) || {};

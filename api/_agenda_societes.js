@@ -121,6 +121,7 @@ export function donneesAgendaFEC(texte, { complet = false } = {}) {
     /** @type {any[]} */ (ecr.get(cle)).push({ compte: String(c[ix.CompteNum] || '').trim(), aux: String(c[ix.CompAuxLib] ?? '').trim(), num: String(c[ix.CompAuxNum] ?? '').trim(), piece: String(c[ix.PieceRef] ?? '').trim(), date: String(c[ix.EcritureDate] ?? '').trim(), d, k });
   });
   const vers = (/** @type {string} */ date) => { const iso = /^\d{8}$/.test(date) ? `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}` : date; if (/^\d{4}-\d\d-\d\d$/.test(iso) && (!out.premierVersement || iso < out.premierVersement)) out.premierVersement = iso; };
+  /** @type {Set<string>} */ const parLibelle = new Set(); // clés venues d'un libellé seul (pas de CompAuxNum)
   for (const ls of ecr.values()) {
     // 07/12 (M7) : DAS2 = commissions, courtages, honoraires et autres rémunérations d'intermédiaires (6221, 6222, 6226, 6228),
     // réparties par ligne 401 (un bénéficiaire par ligne, montant TTC) ; une facture qui mêle d'autres charges n'en compte que la part
@@ -139,6 +140,7 @@ export function donneesAgendaFEC(texte, { complet = false } = {}) {
         const cle = (l && (l.num || l.aux)) || '';
         if (!cle) { out.das2SansNom += m; return; }
         out.das2[cle] = (out.das2[cle] || 0) + m;
+        if (!l.num) parLibelle.add(cle);
         if (l.aux && !out.das2Noms[cle]) out.das2Noms[cle] = l.aux;
       };
       if (tiers.length && charges) for (const t of tiers) ajoute(t, Math.round(((t.k - t.d) * partHono) / charges));
@@ -149,6 +151,14 @@ export function donneesAgendaFEC(texte, { complet = false } = {}) {
       if (x.compte.startsWith('455') && x.k > 0 && ls.some((y) => y.compte.startsWith('66') && y.d > 0)) { out.interets += x.k; vers(x.date); }
       if (x.compte.startsWith('644') || x.compte.startsWith('646')) out.remuneration += x.d - x.k;
     }
+  }
+  // 3e relecture (faible 5) : une facture sans numéro auxiliaire, au libellé d'un seul bénéficiaire numéroté, lui est rattachée
+  // (« Cabinet X » sans numéro + « 401X Cabinet X » = un seul bénéficiaire) ; deux numéros au même libellé : laissée à part
+  const norme = (/** @type {string} */ x) => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  for (const lib of parLibelle) {
+    const nums = Object.keys(out.das2).filter((k) => !parLibelle.has(k) && norme(out.das2Noms[k]) === norme(lib));
+    if (nums.length !== 1) continue;
+    out.das2[nums[0]] += out.das2[lib]; delete out.das2[lib]; delete out.das2Noms[lib];
   }
   if (out.erreurs.length) out.complet = false; // un FEC aux lignes illisibles ne prouve jamais une absence
   return out;
