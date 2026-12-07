@@ -20,7 +20,7 @@
     const liasse = `<tr class="tot"><td class="doc">Liasse (tous biens)</td>${ans.map((y) => { const l = L[y]; return !l ? '<td></td>' : `<td>déduit ${ou(l.deduit)}<br><span class="sous">différé fin ${ou(l.H)}</span><br><span class="sous">${e(MOT39[l.statut] || l.statut)}${l.origine && l.statut !== 'lu' ? ' : ' + e(l.origine) : ''}</span></td>`; }).join('')}</tr>`;
     const p = h.proposition, dec = h.repartitionDecidee;
     const prop = !p || p.impossible ? (p && p.impossible ? `<p class="sous">Proposition impossible : ${e(p.impossible)}</p>` : '')
-      : `<h3>${dec ? 'Répartition décidée par Franck' : 'Proposition, à décider par Franck (non appliquée)'}</h3><p class="sous">${e(p.methode)}.</p>
+      : `<h3>${dec ? `Répartition retenue le ${e(String(dec.date || '').split('-').reverse().join('/'))}` : 'Proposition, à décider par Franck (non appliquée)'}</h3><p class="sous">${e(p.methode)}.</p>
       <div class="defile"><table class="chiffres"><thead><tr><th class="doc"></th>${Object.keys(p.annees).map((y) => `<th>${e(y)}</th>`).join('')}<th>Différé au ${e(String(p.au).split('-').reverse().join('/'))}</th></tr></thead><tbody>
       ${Object.keys(p.ardFin).map((n) => `<tr><td class="doc">${e(n)}</td>${Object.keys(p.annees).map((y) => { const x = p.annees[y][n]; return `<td>${x ? `déduit ${m(x.deduit)}` : ''}</td>`; }).join('')}<td>${m(p.ardFin[n])}</td></tr>`).join('')}
       </tbody></table></div><p class="sous">Total liasse au ${e(String(p.au).split('-').reverse().join('/'))} : ${ou(p.hLiasse)}${p.ecartLiasse ? ` (écart d'arrondi ${m(p.ecartLiasse)})` : ''}. Rien n'est appliqué au suivi tant que Franck n'a pas décidé.</p>`;

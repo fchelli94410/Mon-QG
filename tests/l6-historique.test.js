@@ -7,7 +7,7 @@ import { historiqueDeduits, suiviAvecConfig, propositionRepartition, questionRep
 import { LMNP } from '../api/_config.js';
 
 const L = /** @type {any} */ (LMNP);
-const copie = () => JSON.parse(JSON.stringify(L.deduitsHistorique));
+const copie = () => ({ ...JSON.parse(JSON.stringify(L.deduitsHistorique)), repartitionDecidee: null }); // cas « pas encore décidé »
 
 test('L6 historique : vraies données chargées sans aucun constat (cumuls, totaux de liasse, chaîne 39 C, ouverture 2025)', async () => {
   const s = await suiviAvecConfig(2026, []);
@@ -86,9 +86,11 @@ test('L6 historique : proposition au prorata = proposition seulement, sommes jus
   const q = questionRepartition(copie(), hist, p);
   assert.equal(q.a_decider_par, 'Franck'); assert.match(q.consigne, /ne rien appliquer sans la décision de Franck/);
   assert.equal(questionRepartition({ ...copie(), repartitionDecidee: { methode: 'prorata', date: '2026-12-08' } }, hist, p), null, 'décidé : plus de question');
-  assert.equal((await questionsHistorique()).length, 1);
+  // vraies données : répartition retenue le 07/12/2026 (prorata), donc plus de question ; le suivi n'est toujours pas rempli par la proposition
+  assert.equal((await questionsHistorique()).length, 0);
   const s = await suiviAvecConfig(2026, []);
-  assert.equal(s.historique.proposition.appliquee, false); assert.equal(s.historique.repartitionDecidee, null);
+  assert.equal(s.historique.proposition.appliquee, false); assert.equal(s.historique.repartitionDecidee.date, '2026-12-07');
+  for (const [b, v] of Object.entries(s.historique.repartitionDecidee.differeFin2025)) assert.ok(Math.abs(Math.round(v * 100) - s.historique.proposition.ardFin[b]) <= 1, `${b} : montant retenu = proposition`);
 });
 
 test('L6 historique : affichage à l’écran LMNP (fichier à part, esc partout, non trouvé jamais 0, proposition non appliquée)', async () => {
@@ -96,7 +98,9 @@ test('L6 historique : affichage à l’écran LMNP (fichier à part, esc partout
   const s = await suiviAvecConfig(2026, []);
   const html = window.LMNPHistorique(s.historique, { esc: (x) => String(x).replace(/</g, '&lt;'), eur: (c) => `${c / 100} €` });
   assert.match(html, /id="lmnp-historique"/); assert.match(html, /non trouvé/); assert.match(html, /déduit de la chaîne/);
-  assert.match(html, /Proposition, à décider par Franck \(non appliquée\)/);
+  assert.match(html, /Répartition retenue/);
+  const h0 = JSON.parse(JSON.stringify(s.historique)); h0.repartitionDecidee = null;
+  assert.match(window.LMNPHistorique(h0, { esc: String, eur: String }), /Proposition, à décider par Franck \(non appliquée\)/);
   const h = JSON.parse(JSON.stringify(s.historique)); h.parBien['<img>'] = h.parBien.Arles;
   assert.ok(!window.LMNPHistorique(h, { esc: (x) => String(x).replace(/</g, '&lt;'), eur: String }).includes('<img>'), 'nom de bien échappé');
   assert.equal(window.LMNPHistorique(null, {}), '');
