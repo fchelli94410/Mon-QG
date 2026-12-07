@@ -240,7 +240,8 @@ export async function attendusMonQG() {
 let cache = null; // { cle, t, data }
 // ---------- Pointage bancaire (robot GitHub lmnp-pointage, chaque mois) ----------
 // Relevés des comptes des biens + noms de tous les justificatifs LMNP + décisions de Franck → le robot pointe, puis dépose le résultat.
-const COMPTES_POINTES = CONFIG_LMNP.comptesPointes; // [dossier sous {BANQUES}, nom du compte] : config/lmnp.json
+// [dossier sous {BANQUES}, nom du compte] ou { dossier, compte, ouvert, ferme } (V3 : dates d'ouverture et de fermeture) : config/lmnp.json
+const COMPTES_POINTES = (CONFIG_LMNP.comptesPointes || []).map((x) => (Array.isArray(x) ? [x[0], x[1], x[2] || {}] : [x.dossier || x.compte, x.compte, x]));
 export const pointageChemin = (an) => `${COMPTA(an)}/Pointage bancaire.json`;
 export const decisionsChemin = (an) => `${COMPTA(an)}/Pointage décisions.json`;
 export const reglesChemin = (an) => `${COMPTA(an)}/Points réglés.json`; // 03/12 : registre des points réglés (s'ajoute à REGLES_INITIALES)
@@ -299,7 +300,7 @@ export async function lireDepenses(at, an, societe) {
   if (!p) return { an: Number(an), societe, absent: true, lignes: [], ndf: [], ecarts: [] };
   const d = p.depenses || { lignes: [], ndf: [], ecarts: [] };
   const de = (l) => String(l.societe || '').startsWith(societe);
-  return { an: Number(an), societe, maj: p.maj, robotAncien: !p.depenses, lignes: d.lignes.filter(de), ndf: d.ndf.filter((n) => n.societe === societe), ecarts: d.ecarts.filter(de) };
+  return { an: Number(an), societe, maj: p.maj, robotAncien: !p.depenses, lignes: d.lignes.filter(de).map((l) => ({ ...l, statutJuge: statutJuge(l) })) /* V3 : « justifié » sans papier = à justifier à l'écran */, ndf: d.ndf.filter((n) => n.societe === societe), ecarts: d.ecarts.filter(de) };
 }
 export async function deciderPointage(at, an, cle, decision) {
   await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
@@ -470,7 +471,7 @@ async function lirePointage(at, an) {
   const { aJustifier, parMois } = resumePointage(p.lignes);
   // 06/12 (COL12) : entrées d'argent jugées avec l'onglet Recettes et les décisions du moment (api/_lmnp_entrees.js)
   const close = !!(/** @type {any} */ (CONFIG_LMNP.anneesCloses || {})[an]); // V3 : année close = relevés plus attendus (comme banqueExemptee)
-  const juge = jugerBanque(p.lignes, Date.now(), { attendue: !close, an, couverture: couverturePointage(p), comptes: (CONFIG_LMNP.comptesPointes || []).map((c) => c[0]), nonLus: p.relevesNonLus || [] }), entrees = await (await import('./_lmnp_entrees.js')).entreesDuPointage(p, { registre: async () => { const [recettes, charges] = await Promise.all(['Recettes', 'Charges'].map((o) => lireOnglet(at, registreChemin(an), o))); return { recettes, charges }; }, decisions: () => contenuJson(at, decisionsChemin(an)) }); // onglets lus une fois
+  const juge = jugerBanque(p.lignes, Date.now(), { attendue: !close, an, couverture: couverturePointage(p), comptes: COMPTES_POINTES.map(([, compte, o]) => ({ ouvert: o.ouvert, ferme: o.ferme, compte })), nonLus: p.relevesNonLus || [] }), entrees = await (await import('./_lmnp_entrees.js')).entreesDuPointage(p, { registre: async () => { const [recettes, charges] = await Promise.all(['Recettes', 'Charges'].map((o) => lireOnglet(at, registreChemin(an), o))); return { recettes, charges }; }, decisions: () => contenuJson(at, decisionsChemin(an)) }); // onglets lus une fois
   return { maj: p.maj, compte: p.compte, aJustifier, parMois, juge: { ...juge, entrees, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || !!entrees.bloquant } };
 }
 

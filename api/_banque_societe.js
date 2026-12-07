@@ -157,7 +157,8 @@ export function jugerDebitsSociete({ operations, fichiers, regles = [], decision
 // voirLmnp, il reste jugé et tranché dans l'outil LMNP.
 /** @param {any} pointage contenu de « Pointage bancaire.json » @param {any} rcfg @param {number} [maintenant] @param {{ attendue?: boolean, an?: number|string|null }} [o] */
 export function jugerDebitsPerso(pointage, rcfg, maintenant = Date.now(), { attendue = false, an = null } = {}) {
-  const comptes = (rcfg && rcfg.comptes) || [];
+  // comptes : nom, ou { compte, ouvert, ferme } (config/perso.json › releves.comptes) ; le nom sert au tri des lignes
+  const declares = (rcfg && rcfg.comptes) || [], comptes = declares.map((c) => (typeof c === 'string' ? c : String((c && c.compte) || '')));
   const raisonPerso = rcfg && rcfg.perso ? (rcfg.perso instanceof RegExp ? rcfg.perso : new RegExp(rcfg.perso, 'i')) : /^$/;
   const duCompte = (l) => comptes.some((c) => String(l.compte || '') === c || String(l.compte || '').startsWith(c + ' '));
   const lignes = [], voirLmnp = { total: 0, aJustifier: 0, enRetard: 0 }, autres = [];
@@ -177,6 +178,6 @@ export function jugerDebitsPerso(pointage, rcfg, maintenant = Date.now(), { atte
   // un relevé perso que le robot n'a pas pu lire est dit (relevesNonLus)
   const couverture = couverturePointage(pointage).filter((c) => duCompte(c));
   const nonLus = ((pointage && pointage.relevesNonLus) || []).filter((r) => r && duCompte(r));
-  const juge = jugerBanque(lignes, maintenant, { attendue, an, couverture, comptes, nonLus });
+  const juge = jugerBanque(lignes, maintenant, { attendue, an, couverture, comptes: declares, nonLus });
   return { ...juge, bloquant: juge.bloquant || voirLmnp.enRetard > 0, aJustifier: [], voirLmnp, nonRepris, maj: (pointage && pointage.maj) || null, source: 'pointage LMNP', lignes };
 }

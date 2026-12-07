@@ -7,6 +7,7 @@
 //   3. ce qui reste incertain devient une question (« FCI ? Chelsy ? un bien ? perso ? »), jamais rangé au hasard.
 // La note de frais d'un mois est « définitive » quand chaque ligne a son justificatif et qu'aucune question ne reste.
 // Pur (aucun accès réseau) : testé par tests/depenses.test.js.
+import { statutJuge } from '../api/_banque_juge.js'; // V3 : « justifié » sans papier = MANQUANT
 import { destinationParDefaut } from '../api/_config.js'; // 06/12 : course Bolt ou Uber = FCI par défaut
 import { centimes, nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom, dateDuNom } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
 
@@ -176,7 +177,7 @@ export function ajouterPaypal(lignes, paypal, justifsSocietes = {}, { suivants =
 export function noteDeFrais(lignes, societe, mois) {
   const du = lignes.filter((l) => l.date.startsWith(mois));
   const items = du.filter((l) => l.societe === societe && l.paye === 'perso')
-    .map((l) => ({ date: l.date, fournisseur: l.fournisseur || l.libelle.slice(0, 40), objet: l.objet || '', paye: l.compte, montant: l.montant, justificatif: l.statut === 'justifié' ? 'OK' : 'MANQUANT', lien: l.justif || null }));
+    .map((l) => ({ date: l.date, fournisseur: l.fournisseur || l.libelle.slice(0, 40), objet: l.objet || '', paye: l.compte, montant: l.montant, justificatif: statutJuge(l) === 'justifié' ? 'OK' : 'MANQUANT', lien: l.justif || null }));
   const questions = du.filter((l) => l.statut === 'à classer' && String(l.societe).startsWith(societe)).length;
   const manquants = items.filter((x) => x.justificatif !== 'OK').length;
   const total = Math.round(items.reduce((s, x) => s + x.montant, 0) * 100) / 100;

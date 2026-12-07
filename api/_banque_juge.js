@@ -49,7 +49,8 @@ export function moisCouverts(couverture) {
 export const couvertureDesLignes = (lignes) => (lignes || []).filter((l) => l && /^\d{4}-\d\d-\d\d/.test(String(l.date || ''))).map((l) => ({ compte: l.compte, du: l.date, au: l.date }));
 
 /** Couverture des relevés lus par le robot (pointage › releves : { compte, mois?, du?, au?, ok }) ; un relevé non lu n'en donne aucune. @param {any[]|null|undefined} releves */
-export const couvertureDesReleves = (releves) => (releves || []).filter((r) => r && r.ok !== false).map((r) => (r.mois ? { compte: r.compte, du: `${r.mois}-01`, au: `${r.mois}-28` } : { compte: r.compte, du: r.du, au: r.au })).filter((c) => c.du && c.au);
+// le mois du nom ET les mois de ses lignes (un relevé « 2026-06 » qui reprend avril à juin couvre les 3 mois)
+export const couvertureDesReleves = (releves) => (releves || []).filter((r) => r && r.ok !== false).flatMap((r) => [...(r.mois ? [{ compte: r.compte, du: `${r.mois}-01`, au: `${r.mois}-28` }] : []), ...(r.du && r.au ? [{ compte: r.compte, du: r.du, au: r.au }] : [])]);
 
 /** Couverture d'un pointage (« Pointage bancaire.json ») : relevés lus par le robot s'il les dit (releves), sinon ses lignes
  *  (débits) et ses entrées (crédits). @param {any} p */
@@ -64,8 +65,9 @@ const plages = (mois) => { // « 2026-01 à 2026-03, 2026-07 »
 /**
  * Mois attendus sans relevé lu, COMPTE PAR COMPTE (jamais en union : un compte lu ne couvre pas un autre).
  * comptes : comptes configurés ({ compte, ouvert?, ferme?, mouvementsSeulement? } ou nom) ; absents = ceux vus dans la couverture.
- * Un mois n'est attendu pour un compte qu'à partir de sa date d'ouverture connue (config), sinon de son premier relevé lu ;
- * un compte configuré dont aucun relevé n'est lu est attendu toute l'année ; un relevé émis seulement s'il y a des mouvements
+ * Un compte est attendu dès janvier, sauf date d'ouverture déclarée (config : { compte, ouvert, ferme }) ; un compte fermé
+ * ne l'est plus après sa date de fermeture. Compte EXACT : « bunq Arles » ne couvre pas « bunq Montevrain » ; un compte configuré
+ * « bunq » dont les relevés sont nommés par sous-compte (« bunq Arles »…) est attendu sous-compte par sous-compte ; un relevé émis seulement s'il y a des mouvements
  * (mouvementsSeulement, ou « virements » dans la config des sociétés) n'est jamais attendu chaque mois ; jusqu'à sa fermeture.
  * @param {{ couverture: { compte?: string, du?: string, au?: string }[], comptes?: any[]|null, an: number, maintenant: number }} o
  * @returns {{ compte: string, mois: string[] }[]}
@@ -74,13 +76,18 @@ export function comptesManquants({ couverture, comptes = null, an, maintenant })
   const attendus = moisAttendus(an, maintenant);
   const vus = [...new Set((couverture || []).map((c) => String((c && c.compte) || '')))];
   // aucun compte configuré ni relevé lu : la banque entière est attendue (« banque : aucun relevé lu »), jamais verte
-  const liste = (comptes && comptes.length ? comptes : vus.length ? vus : ['']).map((c) => (typeof c === 'string' ? { compte: c } : c));
-  const deCompte = (nom, c) => !c.compte || nom === c.compte || nom.startsWith(c.compte + ' ');
+  const liste0 = (comptes && comptes.length ? comptes : vus.length ? vus : ['']).map((c) => (typeof c === 'string' ? { compte: c } : c));
+  const declares = new Set(liste0.map((c) => String(c.compte || '')));
+  const liste = liste0.flatMap((c) => {
+    const sous = c.compte && !vus.includes(c.compte) ? vus.filter((v) => v.startsWith(c.compte + ' ') && !declares.has(v)) : [];
+    return sous.length ? sous.map((v) => ({ ...c, compte: v })) : [c];
+  });
+  const deCompte = (nom, c) => !c.compte || nom === c.compte;
   const out = [];
   for (const c of liste) {
     if (c.mouvementsSeulement || c.virements) continue;
     const cov = moisCouverts((couverture || []).filter((x) => x && deCompte(String(x.compte || ''), c)));
-    const debut = c.ouvert ? String(c.ouvert).slice(0, 7) : cov.size ? [...cov].sort()[0] : '';
+    const debut = c.ouvert ? String(c.ouvert).slice(0, 7) : '';
     const fin = c.ferme ? String(c.ferme).slice(0, 7) : '9999-12';
     const mois = attendus.filter((m) => m >= debut && m <= fin && !cov.has(m));
     if (mois.length) out.push({ compte: String(c.compte || ''), mois });

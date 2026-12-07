@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { lireColonnes, lireBunq, lireN26, lireTradeRepublic, pointer } from './pointage.mjs';
 import { ventiler, ajouterPaypal, noteDeFrais, ecarts } from './depenses.mjs';
 import { POINTAGE } from '../api/_config.js';
+import { statutJuge } from '../api/_banque_juge.js';
 
 const QG = 'https://mon-qg.vercel.app/api/home';
 const an = Number(process.env.AN) || new Date().getFullYear();
@@ -33,10 +34,12 @@ for (const rel of releves) {
   const m = /^(20\d\d)-(\d\d)/.exec(rel.nom) || [];
   const lues = rel.bunq ? lireBunq(texte) : rel.compte === 'N26' ? lireN26(texte) : rel.compte === 'Trade Republic' ? lireTradeRepublic(texte) : lireColonnes(texte, { an: Number(m[1]) || an, moisFin: Number(m[2]) || 12 });
   console.log(`${rel.compte} | ${rel.nom} | ${lues.length} opérations`);
+  // V3 : 0 opération extraite (PDF scanné, texte vide) = relevé illisible, jamais « lu »
+  if (!lues.length) { relevesNonLus.push({ compte: rel.compte, nom: rel.nom, raison: texte.trim() ? 'aucune opération lue (format inconnu ?)' : 'PDF illisible (scanné, texte vide)' }); continue; }
   ops.push(...lues.map((o) => ({ ...o, compte: rel.compte })));
   const dates = lues.map((o) => o.date).filter(Boolean).sort();
-  if (m[1]) relevesLus.push({ compte: rel.compte, nom: rel.nom, mois: `${m[1]}-${m[2]}` });
-  else if (dates.length) relevesLus.push({ compte: rel.compte, nom: rel.nom, du: dates[0], au: dates[dates.length - 1] });
+  // couverture : le mois du nom ET les mois de ses lignes (un relevé « 2026-06 » qui reprend avril à juin couvre les 3)
+  relevesLus.push({ compte: rel.compte, nom: rel.nom, ...(m[1] ? { mois: `${m[1]}-${m[2]}` } : {}), ...(dates.length ? { du: dates[0], au: dates[dates.length - 1] } : {}) });
 }
 for (const x of relevesNonLus) console.log(`RELEVÉ NON LU | ${x.compte} | ${x.nom} | ${x.raison}`);
 // un même débit peut figurer sur deux relevés (bunq cumulés) : une seule fois
@@ -45,9 +48,9 @@ const vusTous = new Set(), tousOps = ops.filter((o) => !vusTous.has(`${o.compte}
 ops = ops.filter((o) => o.date.startsWith(String(an)) && !vus.has(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`) && vus.add(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`));
 const lignes = pointer(ops, justifs, decisions);
 const compte = {};
-for (const l of lignes) compte[l.statut] = (compte[l.statut] || 0) + 1;
+for (const l of lignes) compte[statutJuge(l)] = (compte[statutJuge(l)] || 0) + 1; // V3 : « justifié » sans papier compté à justifier
 console.log(JSON.stringify(compte));
-for (const l of lignes.filter((x) => x.statut === 'à justifier')) console.log(`À JUSTIFIER | ${l.compte} | ${l.date} | ${l.montant.toFixed(2)} | ${l.libelle.slice(0, 70)}`);
+for (const l of lignes.filter((x) => statutJuge(x) === 'à justifier')) console.log(`À JUSTIFIER | ${l.compte} | ${l.date} | ${l.montant.toFixed(2)} | ${l.libelle.slice(0, 70)}`);
 
 // 26/11 : dépenses de FCI et de Chelsy (comptes des sociétés + dépenses pro payées en perso) et note de frais du mois
 // 06/12 : dépenses PayPal décidées FCI (ou course Bolt/Uber par défaut) ajoutées à la note de frais, une seule fois

@@ -27,18 +27,26 @@ const RE_IBAN = /(?<![a-z0-9])[a-z]{2}\d{2}(?:\s?[a-z0-9]{4}){2,7}(?:\s?[a-z0-9]
 const AP = '\\s*[\'’]?\\s*';
 const MOTS_FORTS = ['mot[\\s-]*de[\\s-]*passe', 'motdepasse', 'mdp', 'password', 'passwd', 'pwd', 'p@ssw0rd', 'passw0rd', 'passphrase',
   'code\\s*pin', `code\\s*d${AP}acces`, `code\\s*d${AP}immeuble`, 'code\\s*(?:cb|carte(?:\\s+(?:bleue|bancaire))?|wifi|secret|confidentiel|de\\s+la\\s+porte|porte)',
+  'codes?\\s+de\\s+(?:recuperation|secours|verification|connexion)', `codes?\\s*d${AP}activation`, 'codes?\\s+a\\s+usage\\s+unique',
   'cle\\s+wifi', 'digicode', 'otp', 'pin', 'secret'];
+// « secret » seul n'est un mot-clé que suivi d'un séparateur (« secret bancaire », « secret professionnel » : pas de valeur)
+const SEUL_AVEC_SEP = new Set(['secret']);
 const RE_FORT = new RegExp(`(?<![a-z0-9_.@-])(?:${MOTS_FORTS.join('|')})(?![a-z0-9_@-])`, 'g');
-const RE_SEP = new RegExp(`^((?:\\s*[^\\s:=—–>]+){0,6}?)\\s*(?:[:=—–]|->|=>|\\s-\\s|\\s(?:est|is|was|etait|c${AP}est)(?=\\s))`);
+const RE_SEP = new RegExp(`^((?:\\s*[^\\s:=—–>]+){0,6}?)\\s*(?:=>|->|[:=—–]|\\s-\\s|\\s(?:est|is|was|etait|c${AP}est)(?=\\s))`);
 const CODES_PUBLICS = 'postal|naf|ape|insee|commune|banque|guichet|client|promo|article|produit|ean|siret|siren|tva|dossier|contrat|reference|ref|pays';
-const RE_CODE = new RegExp(`(?<![a-z0-9_.@-])code(?:\\s+(?!(?:${CODES_PUBLICS})(?![a-z]))[a-z0-9]+)?\\s*[:=]?\\s*(\\d{4,8})(?![\\d]|[.,]\\d)`, 'g');
+const RE_CODE = new RegExp(`(?<![a-z0-9_.@-])code(?:\\s+(?!(?:${CODES_PUBLICS})(?![a-z]))[a-z0-9]+)?\\s*[:=]?\\s*(\\d(?:[ .-]?\\d){3,7})(?![\\d]|[.,]\\d)`, 'g');
+// formulaires fiscaux (« code 2042 C PRO », « formulaire code 2044 ») : numéros publics, jamais des secrets
+const FORMULAIRES = new Set(['2031', '2033', '2035', '2042', '2044', '2047', '2061', '2065', '2066', '2069', '2072', '2074', '2079', '2083', '2086', '2573']);
 // une valeur qui n'est pas un secret : lieu, action à faire (en entier, sans chiffre)
-const LIEU = /^(?:(?:range|note|garde|enregistre|stocke|memorise|mis|se\s+trouve)\s+)?(?:(?:dans|voir|chez|sur)\s+)?(?:(?:le|la|les|l'|l’|mon|ma|mes|un|une|du|de|des|son|sa)\s*)*(?:gestionnaire|coffre|trousseau|bitwarden|keepass\w*|1password|icloud|lastpass|dashlane|proton\s*pass)(?:[\s'’a-z-]*)$/;
+const LIEU = /^(?:(?:range|note|garde|enregistre|stocke|memorise|mis|se\s+trouve)\s+)?(?:(?:dans|voir|chez|sur)\s+)?(?:(?:le|la|les|l'|l’|mon|ma|mes|un|une|du|de|des|son|sa)\s*)*(?:gestionnaire|coffre|trousseau|bitwarden|keepass\w*|1password|icloud|lastpass|dashlane|proton\s*pass)(?![a-z0-9])[^0-9]*$/;
 const A_FAIRE = /^(?:a\s+(?:demander|changer|reinitialiser|refaire|recuperer|creer|definir|mettre\s+a\s+jour|retrouver)|oublie|perdu|change|modifie|expire|reinitialise|bloque|inconnu|perime)(?![a-z])[^0-9]*$/;
 // sans séparateur : description du moyen de connexion (« Mot de passe Google », « mot de passe + 2FA », « secret professionnel »)
 const DESCRIPTION = new Set(['google', 'apple', 'icloud', 'microsoft', 'outlook', 'hotmail', 'facebook', 'franceconnect', 'france', 'connect', 'amazon', 'free', 'orange', 'sfr', 'bouygues', 'ameli', 'impots', 'netflix', 'paypal',
   'wifi', 'box', 'windows', 'banque', 'bancaire', 'compte', 'session', 'mail', 'du', 'de', 'la', 'le', 'l', 'des', 'en', 'ligne', 'mon', 'ma', 'seul', 'unique', 'fort', 'faible', 'provisoire', 'temporaire',
+  'site', 'sites', 'internet', 'web', 'code', 'qonto', 'airbnb', 'booking', 'leboncoin', 'linkedin', 'instagram', 'whatsapp', 'gmail', 'yahoo', 'laposte', 'edf', 'engie', 'urssaf', 'caf', 'bred', 'lcl', 'bnp', 'boursorama', 'n26', 'bunq', 'revolut', 'shine', 'vercel', 'github', 'notion', 'onedrive', 'dropbox', 'doctolib', 'navigo', 'sncf', 'uber', 'spotify', 'deezer', 'canal', 'disney', 'ovh', 'stripe', 'swile', 'alan', 'mutuelle', 'credit', 'agricole', 'societe', 'generale', 'caisse', 'epargne', 'postale', 'banquepopulaire', 'popular', 'cic', 'axa', 'maif', 'macif', 'matmut',
   'habituel', 'actuel', 'nouveau', 'ancien', 'perso', 'personnel', 'professionnel', 'defense', 'medical', 'affaires', 'trop', 'court', 'long', 'valide', 'invalide', 'incorrect', 'errone', 'refuse', 'sms', 'application', 'appli']);
+// sans séparateur : verbes, participes et mots de liaison qui disent ce qu'on fait du mot de passe, pas sa valeur
+const VERBES = /^(?:changer|change|changes|changee|modifier|modifie|modifiee|renouveler|renouvele|reinitialiser|reinitialise|recevoir|recu|recue|envoyer|envoye|envoyee|reste|restera|est|sera|etait|oublie|oubliee|perdu|perdue|bloque|bloquee|expire|expiree|demander|demande|retrouver|retrouve|creer|cree|definir|defini|saisir|saisi|taper|tape|entrer|entre|noter|note|range|garde|stocke|enregistre|mis|mettre|utiliser|utilise|partager|partage|donner|donne|fournir|fourni|valide|invalide|requis|obligatoire|necessaire|incorrect|errone|refuse|faux|dans|par|pour|sur|voir|chez|via|avec|sans|de|du|des|a|au|aux|en|le|la|les|l|et|ou|qui|que|ne|n|pas|plus|deja|toujours|encore|il|elle|on|je|tu|nous|vous|ils|doit|faut|peut|va|vient|a|ont|avoir|etre|trop|tres|bien|mal)$/;
 const description = (v) => /^[+&/]|^(?:et|ou|avec|par|via|puis)\s/.test(v) || v.split(/[^a-z0-9]+/).filter(Boolean).every((w) => DESCRIPTION.has(w));
 
 /** Clé de Luhn d'une suite de chiffres. @param {string} d */
@@ -53,21 +61,46 @@ export function passagesSecrets(t) {
   const n = norm1(t).replace(RE_MAIL, blanc).replace(RE_IBAN, blanc);
   /** @type {{ debut: number, fin: number }[]} */
   const out = [];
+  const finPhrase = (i) => { const e = /[;\n]|[.!?](?=\s|$)/.exec(n.slice(i)); if (!e) return n.length; const f = i + e.index; return /[!?]/.test(n[f]) && f > i && /\S/.test(n[f - 1]) ? f + (/^[!?]+/.exec(n.slice(f)) || [''])[0].length : f; };
   for (const m of n.matchAll(RE_FORT)) {
     const apres = Number(m.index) + m[0].length;
-    const fin = apres + (() => { const e = /[;\n]|[.!?](?=\s|$)/.exec(n.slice(apres)); return e ? e.index : n.length - apres; })();
+    let fin = finPhrase(apres);
     const seg = n.slice(apres, fin), sep = RE_SEP.exec(seg);
-    const debutV = apres + (sep ? sep[0].length : 0);
+    if (!sep && SEUL_AVEC_SEP.has(m[0])) continue;
+    let debutV = apres + (sep ? sep[0].length : 0);
+    // « mot de passe : » puis la valeur sur la ligne suivante
+    if (sep && !n.slice(debutV, fin).trim() && n[fin] === '\n') { debutV = fin + 1; fin = finPhrase(debutV); }
     const brut = n.slice(debutV, fin);
-    const v = brut.trim().replace(/^["'«“\s]+|["'»”\s]+$/g, '').trim();
-    if (!v || v === MASQUE || LIEU.test(v) || A_FAIRE.test(v) || (!sep && description(v))) continue;
+    const v = brut.trim().replace(/^["'«“(\s]+|["'»”)\s]+$/g, '').trim();
+    if (!v || v === MASQUE || LIEU.test(v) || A_FAIRE.test(v)) continue;
+    if (!sep) {
+      // sans séparateur : la suite n'est une valeur que si elle ressemble à un mot de passe (chiffre, symbole, ou mot unique hors
+      // dictionnaire) ; les mots de description (Google, Free, site…) qui la précèdent ne sont pas masqués
+      if (description(v)) continue;
+      const mots = [...brut.matchAll(/[^\s,;()\/+&«»"“”]+/g)];
+      let k = 0;
+      while (k < mots.length && DESCRIPTION.has(mots[k][0].replace(/[^a-z0-9]/g, ''))) k++;
+      const reste = mots.slice(k);
+      if (!reste.length || VERBES.test(reste[0][0].replace(/[^a-z0-9]/g, ''))) continue;
+      const motPasse = /[^a-z]/.test(reste[0][0]) || (reste.length === 1 && !VERBES.test(reste[0][0]));
+      if (!motPasse) continue;
+      out.push({ debut: debutV + Number(reste[0].index), fin: debutV + brut.trimEnd().length });
+      continue;
+    }
     const d = debutV + (brut.length - brut.trimStart().length);
     out.push({ debut: d, fin: debutV + brut.trimEnd().length });
   }
-  for (const m of n.matchAll(RE_CODE)) { const fin = Number(m.index) + m[0].length; out.push({ debut: fin - m[1].length, fin }); }
+  for (const m of n.matchAll(RE_CODE)) {
+    if (FORMULAIRES.has(m[1])) continue;
+    const fin = Number(m.index) + m[0].length; out.push({ debut: fin - m[1].length, fin });
+  }
+  // n° de carte : valide par Luhn ET dit comme tel (carte, CB, Visa, Mastercard juste avant) ou 16 chiffres groupés par 4 ;
+  // jamais un numéro fiscal (13 chiffres) ni un n° de sécurité sociale
   for (const m of n.matchAll(/\d(?:[ -]?\d){12,22}/g)) {
-    const d = m[0].replace(/\D/g, '');
-    if (d.length >= 13 && d.length <= 19 && d.length !== 14 && luhn(d)) out.push({ debut: Number(m.index), fin: Number(m.index) + m[0].length });
+    const d = m[0].replace(/\D/g, ''), i = Number(m.index);
+    const dite = /(?:carte|cb|visa|mastercard|master\s*card|amex|american\s+express)(?![a-z])[^.;\n\d]{0,25}$/.test(n.slice(Math.max(0, i - 40), i));
+    const groupee = /^\d{4}([ -])\d{4}\1\d{4}\1\d{4}$/.test(m[0]);
+    if (d.length >= 13 && d.length <= 19 && luhn(d) && (dite || groupee)) out.push({ debut: i, fin: i + m[0].length });
   }
   return out.sort((a, b) => a.debut - b.debut);
 }
