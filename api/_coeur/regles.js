@@ -1,7 +1,7 @@
 // Cœur de Mon QG — les règles, écrites une seule fois, sans IA, toutes testées (tests/coeur.test.js).
 // Chaque règle répond à une exigence de Franck (cahier des charges du 26/11/2026) rappelée en commentaire.
 
-import { ajouterJours, ajouterJoursOuvres, ecartJours, jourSemaine } from './dates.js';
+import { ajouterJours, ajouterJoursOuvres, joursOuvres, jourParis, ecartJours, jourSemaine } from './dates.js';
 
 export const DELAI_RELANCE_JOURS = 5; // « relance sans date : 5 jours par défaut après un mail envoyé »
 export const RELANCES_AVANT_DECISION = 2; // « après plusieurs relances sans réponse, Mon QG me demande de décider »
@@ -101,9 +101,11 @@ export function unJourAReproposer(taches, aujourdhui) {
 }
 
 // ---------- Relances ----------
-// Date de la prochaine relance quand Franck n'en donne pas : 5 jours après l'envoi (jours ouvrés : jamais un dimanche).
+// Date de la prochaine relance quand Franck n'en donne pas (REL5) : 5 jours ouvrés après l'envoi ou la relance
+// précédente (apresRelanceEnvoyee), week-ends et jours fériés sautés (joursOuvres, dates.js). Jamais null : une date
+// d'envoi vide ou illisible compte comme aujourd'hui (jour de Paris), pour qu'aucune attente ne reste sans date de relance.
 export function prochaineRelanceParDefaut(envoyeLe) {
-  return ajouterJoursOuvres(envoyeLe, DELAI_RELANCE_JOURS);
+  return joursOuvres(envoyeLe, DELAI_RELANCE_JOURS) || joursOuvres(jourParis(), DELAI_RELANCE_JOURS);
 }
 
 // Une réponse ferme-t-elle la relance ? « certain » seulement si la preuve est dans le fil du mail :

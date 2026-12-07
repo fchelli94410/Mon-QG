@@ -5,7 +5,7 @@
 
 import { baseSupabase } from './base.js';
 import { empreinte, comparer, contactCle, hash, mots } from './texte.js';
-import { jourParis, ajouterJours } from './dates.js';
+import { jourParis, ajouterJours, joursOuvres } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement, relancesADecider } from './regles.js';
 import { jugerDoublon, choisirDossier } from './juge.js';
 import { lireReponse, titreRepondre, echecLecture, lectureRatee } from './lecteur.js';
@@ -292,9 +292,9 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     const objet = String(d.objet || '').trim();
     if (!objet) throw new Error('objet vide');
     const genre = d.genre === 'echeance' ? 'echeance' : 'attente';
-    const envoye = d.envoye_le || aujourdhui();
-    const prochaine = d.prochaine || (genre === 'attente' ? prochaineRelanceParDefaut(envoye) : null);
-    if (genre === 'echeance' && !prochaine) throw new Error('une échéance a une date butoir');
+    const envoye = joursOuvres(d.envoye_le, 0) || aujourdhui(); // jour de Paris, sans heure (REL5)
+    const prochaine = joursOuvres(d.prochaine, 0) || (genre === 'attente' ? prochaineRelanceParDefaut(envoye) : null);
+    if (!prochaine) throw new Error(genre === 'echeance' ? 'une échéance a une date butoir' : 'une attente a toujours une date de relance (REL5)');
     const sourceId = d.source_id ? String(d.source_id) : d.mail_internet_id ? 'envoi:' + String(d.mail_internet_id).replace(/^<|>$/g, '').toLowerCase() : null;
 
     if (sourceId) {
