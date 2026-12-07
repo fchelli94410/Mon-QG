@@ -187,7 +187,7 @@ test('V3 suite 1 : mot de passe dans une note → masqué jusqu’à la fin de l
   assert.doesNotMatch(envois.join('\n'), /Xx-faux-123/, 'ni envoyée');
   const ps = /** @type {any} */ (preparerRetenir({ titre: 'mot de passe : Xx-faux-123', resume: 'accès banque' }));
   assert.deepEqual([ps.a.titre, ps.a.resume, ps.masques], ['mot de passe : ••••', 'accès banque', 1]);
-  assert.match(ps.attention, /masqués \(••••\), titre compris/);
+  assert.match(ps.attention, /masqués \(••••\) : après « mot de passe », « mdp », « code »…, jusqu'à la fin de la ligne .*, titre compris/);
   // ailleurs (résumé du journal, références d'une fiche) : la valeur entière est masquée, le reste part, la réponse le dit
   const { avecSecretsMasques } = await import('../api/_secret.js');
   let recu = null;
@@ -272,19 +272,19 @@ test('V3 suite 3 : aucune banque, aucun relevé → pas de plantage ; banque att
 });
 
 test('V3 suite 4 : règle du secret → valeur après un mot-clé fort bloquée jusqu’à la fin de la phrase ; Pass Navigo, IBAN, code postal passent', async () => {
-  const { contientSecret, masquerTexte } = await import('../api/_secret.js');
+  const { contientSecret, masquerSecrets } = await import('../api/_secret.js');
   const bloquees = ['mot de passe Soleil', 'mdp Free soleil94', 'mdp — Soleil94', 'my password is sunshine', 'P@ssw0rd: Soleil', 'mdp : Le Chat 94', 'mdp: ma fille Léa 2010',
     'mot de passe : Mon chien Rex', 'code : 482913', 'Code PIN : 2025', 'code d’accès 1990', 'Le PIN est 1234', 'code CB 1234', 'code wifi : Soleil2024', 'secret : Soleil',
     'mot de passe : Soleil Levant 94', 'carte 4970 1012 3456 7893', 'mot de passe Free : Soleil', 'identifiant franck94, mot de passe Soleil', 'le mot de passe est soleil', 'Mot-de-passe: Soleil', 'pin 2026'];
-  const passent = ['Pass Navigo : 86,40 €', 'Pass Navigo : n° 12345678', 'pass culture : 300 euros', 'pass : 2 adultes', 'Mon pass est valable jusqu’en 2027', 'code postal 94410', 'code NAF 6820A',
+  const passent = ['Pass Navigo : 86,40 €', 'Pass Navigo : n° 12345678', 'pass culture : 300 euros', 'Mon pass est valable jusqu’en 2027', 'code postal 94410', 'code NAF 6820A',
     'IBAN FR76 3000 6000 0112 3456 7890 189', 'le loyer est 650', 'statut : payé', 'RDV : lundi', 'Mot de passe : dans Bitwarden', 'MDP : Keepass', 'Mot de passe : voir le trousseau iCloud',
     'Mot de passe : à demander', 'mot de passe + 2FA', 'secret professionnel', 'code : 403 sur le robot', 'code SIRET 12345678900012', 'carte 4970 1012 3456 7890 (clé de Luhn fausse)'];
   for (const t of bloquees) assert.equal(contientSecret(t), true, `raté : ${t}`);
   for (const t of passent) assert.equal(contientSecret(t), false, `faux refus : ${t}`);
-  assert.equal(masquerTexte('mot de passe : Soleil Levant 94. Rappeler lundi.').texte, 'mot de passe : ••••. Rappeler lundi.', 'toute la valeur, pas un seul mot');
-  assert.equal(masquerTexte('carte 4970 1012 3456 7893 expire en 2028').texte, 'carte •••• expire en 2028');
+  assert.equal(masquerSecrets('mot de passe : Soleil Levant 94. Rappeler lundi.\nAppeler la banque.').texte, 'mot de passe : ••••. Rappeler lundi.\nAppeler la banque.', 'la valeur entière ; « Rappeler lundi » (verbe d’action) et la ligne suivante gardés');
+  assert.equal(masquerSecrets('carte 4970 1012 3456 7893 expire en 2028').texte, 'carte •••• expire en 2028');
   // tolérés : masqués, jamais un refus complet (le reste de la note est gardé)
-  for (const t of ['le mdp est trop court', 'mot de passe : il faut le changer', 'Mot de passe Google']) assert.ok(!/^••••$/.test(masquerTexte(t).texte), t);
+  for (const t of ['le mdp est trop court', 'mot de passe : il faut le changer', 'Mot de passe Google']) assert.ok(!/^••••$/.test(masquerSecrets(t).texte), t);
   // aucune régression sur l'écran des sites : les secrets que refusait l'ancienne règle le restent
   for (const mode of ['mot de passe Secret123', 'mdp: azerty12', 'code SMS 123456', 'PIN 1234', 'faux mdp: abc123', 'code SMS : 123456', 'carte PIN 1234', 'franck mot de passe Secret123', 'faux mdp abc123']) {
     assert.match(/** @type {any} */ (S.controlerSaisie({ ...FICHE_SITE, mode })).erreur, /mot de passe ou un code/, mode);
@@ -298,13 +298,14 @@ test('V3 suite 5 : retenir masque (••••) tout sauf le titre, garde le re
   const corps = [];
   globalThis.fetch = async (_u, o) => { corps.push(String((o && o.body) || '')); return /** @type {any} */ ({ ok: true, status: 201, text: async () => '' }); };
   try {
-    const r = await retenirDiscussion({ titre: 'banque', franck: 'le mdp c’est soleil ; et rappelle la banque lundi', claude: 'noté : rappeler la banque lundi', faits: ['rappeler la banque lundi', 'code wifi : Soleil2024'] });
+    const r = await retenirDiscussion({ titre: 'banque', franck: 'le mdp c’est soleil ; rappeler la banque lundi', claude: 'noté : rappeler la banque lundi', faits: ['rappeler la banque lundi', 'code wifi : Soleil2024'] });
     assert.equal(r.ok, true);
     assert.equal(r.masques, 2);
     assert.match(r.attention, /masqués/);
     const tout = corps.join('\n');
     assert.doesNotMatch(tout, /soleil/i, 'la valeur n’est jamais envoyée');
-    assert.match(tout, /•••• ; et rappelle la banque lundi/, 'le reste de l’échange est gardé');
+    assert.match(tout, /le mdp c’est •••• ; rappeler la banque lundi/, 'le texte de Franck : la valeur masquée, la suite d’action gardée (7e relecture)');
+    assert.match(tout, /noté : rappeler la banque lundi/, 'le reste de l’échange est gardé');
   } finally {
     globalThis.fetch = avant;
     if (env.u === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = env.u;
@@ -385,8 +386,6 @@ test('V3 constat 2 : relevé sans opération ni période = illisible ; couvertur
   const { couvertureDesReleves, comptesManquants } = await import('../api/_banque_juge.js');
   const cov = couvertureDesReleves([{ compte: 'BRED', nom: 'export.pdf', du: '2026-04-01', au: '2026-06-30' }]);
   assert.deepEqual(comptesManquants({ couverture: cov, comptes: [{ compte: 'BRED', ouvert: '2026-04-01' }], an: 2026, maintenant: T3 }).map((x) => x.mois[0]), ['2026-07'], 'période d’avril à juin couverte');
-  const robot = lire('robots/pointage-run.mjs');
-  assert.match(robot, /if \(!lues\.length && \(!texte\.trim\(\) \|\| !\(periode \|\| \(m\[1\] && \/solde\/i\.test\(texte\)\)\)\)\) \{ relevesNonLus\.push/, 'texte vide ou sans période = non lu, dit');
 });
 
 test('V3 constat 3 : comptes { compte, ouvert, ferme } (perso et LMNP), fermé plus attendu, compte exact (bunq Arles ≠ bunq Montevrain)', async () => {
@@ -406,23 +405,23 @@ test('V3 constat 3 : comptes { compte, ouvert, ferme } (perso et LMNP), fermé p
 });
 
 test('V3 constat 4 : sans valeur donnée, rien n’est masqué (verbes, lieux ; « secret » seulement suivi d’un séparateur) ; un nom de site peut l’être', async () => {
-  const { contientSecret, masquerTexte } = await import('../api/_secret.js');
+  const { contientSecret, masquerSecrets } = await import('../api/_secret.js');
   for (const t of ['Secret bancaire et succession', 'Le secret professionnel s’applique aux notaires.', 'mdp reçu par SMS le 12/11', 'mot de passe envoyé par courrier',
     'Le mot de passe reste dans le trousseau iCloud', 'mot de passe : voir Bitwarden, entrée Free', 'mode : mot de passe (Bitwarden)']) {
     assert.equal(contientSecret(t), false, t);
-    assert.equal(masquerTexte(t).texte, t);
+    assert.equal(masquerSecrets(t).texte, t);
   }
   // nom de site masqué par prudence : accepté (4e relecture)
-  for (const t of ['Changer le mot de passe Qonto', 'mot de passe Airbnb', 'Mot de passe Free changé']) assert.match(masquerTexte(t).texte, /^(?:Changer le )?[Mm]ot de passe (?:••••)$/, t);
+  for (const t of ['Changer le mot de passe Qonto', 'mot de passe Airbnb', 'Mot de passe Free changé']) assert.match(masquerSecrets(t).texte, /^(?:Changer le )?[Mm]ot de passe (?:••••)$/, t);
   assert.equal(S.listeDeDepart().liste.length, 46, 'les fiches de départ « Mot de passe seul / site », « Mot de passe (code sur mail) » passent');
   for (const t of ['mot de passe Soleil', 'mdp Free soleil94', 'secret : Soleil']) assert.equal(contientSecret(t), true, t);
 });
 
 test('V3 constat 5 : valeur sur la ligne suivante, codes de récupération / vérification / connexion / activation / à usage unique, chiffres groupés', async () => {
-  const { contientSecret, masquerTexte } = await import('../api/_secret.js');
-  assert.equal(masquerTexte('mot de passe :\nSoleil94\nRappeler lundi').texte, 'mot de passe :\n••••\nRappeler lundi');
+  const { contientSecret, masquerSecrets } = await import('../api/_secret.js');
+  assert.equal(masquerSecrets('mot de passe :\nSoleil94\nRappeler lundi').texte, 'mot de passe :\n••••\nRappeler lundi');
   for (const t of ['codes de récupération : abcd-efgh', 'code de secours 99887766', 'code de vérification : 551122', 'code de connexion Xx-faux', 'code d’activation : AB12CD', 'code à usage unique : 887766']) assert.equal(contientSecret(t), true, t);
-  assert.equal(masquerTexte('code: 48 29 13 reçu').texte, 'code: •••• reçu');
+  assert.equal(masquerSecrets('code: 48 29 13 reçu').texte, 'code: •••• reçu');
 });
 
 test('V3 constat 6 : carte masquée seulement si dite (carte, CB, Visa, Mastercard) ou 16 chiffres par 4 ; n° fiscal et n° de sécu passent', async () => {
@@ -432,11 +431,11 @@ test('V3 constat 6 : carte masquée seulement si dite (carte, CB, Visa, Masterca
 });
 
 test('V3 constat 7 : « ! » et « ? » finaux masqués, « => » gardé, « PIN code 1234 », formulaires 2042 C PRO et 2044 passent', async () => {
-  const { contientSecret, masquerTexte } = await import('../api/_secret.js');
-  assert.equal(masquerTexte('mdp : Soleil94! Rappeler lundi').texte, 'mdp : •••• Rappeler lundi');
-  assert.equal(masquerTexte('mot de passe : Rex? Voir demain').texte, 'mot de passe : •••• Voir demain');
-  assert.equal(masquerTexte('MDP Qonto => Xx-faux-1').texte, 'MDP Qonto => ••••');
-  assert.doesNotMatch(masquerTexte('PIN code 1234').texte, /1234/);
+  const { contientSecret, masquerSecrets } = await import('../api/_secret.js');
+  assert.equal(masquerSecrets('mdp : Soleil94! Rappeler lundi').texte, 'mdp : •••• Rappeler lundi', '« ! » collé masqué, suite d’action gardée (7e relecture)');
+  assert.equal(masquerSecrets('mot de passe : Rex? Voir demain').texte, 'mot de passe : •••• Voir demain');
+  assert.equal(masquerSecrets('MDP Qonto => Xx-faux-1').texte, 'MDP Qonto => ••••');
+  assert.doesNotMatch(masquerSecrets('PIN code 1234').texte, /1234/);
   for (const t of ['code 2042 C PRO', 'formulaire code 2044']) assert.equal(contientSecret(t), false, t);
 });
 
@@ -480,9 +479,9 @@ test('V3 r4 constat 2 : sous-comptes bunq attendus d’après config/pointage.js
 test('V3 r4 constat 3 : exports cumulés = période lue (texte ou nom) ; sous-compte déclaré { dossier: "bunq", compte, ouvert } lu par lireBunq et attendu dès son ouverture', async () => {
   const { periodeDuReleve } = await import('../robots/pointage.mjs');
   const { comptesAttendus, familleBunq, comptesManquants, couvertureDesReleves } = await import('../api/_banque_juge.js');
-  assert.deepEqual(periodeDuReleve('bunq Arles 2026-01-01_2026-06-30.pdf', ''), { du: '2026-01-01', au: '2026-06-30' });
-  assert.deepEqual(periodeDuReleve('N26 export.pdf', 'Relevé de compte 01.01.2026 - 30.06.2026'), { du: '2026-01-01', au: '2026-06-30' });
-  assert.deepEqual(periodeDuReleve('Trade Republic.pdf', 'Période du 1er janvier 2026 au 30 juin 2026'), { du: '2026-01-01', au: '2026-06-30' });
+  assert.deepEqual(periodeDuReleve('bunq Arles 2026-01-01_2026-06-30.pdf', '', { cumule: true }), { du: '2026-01-01', au: '2026-06-30' });
+  assert.deepEqual(periodeDuReleve('N26 export.pdf', 'Relevé de compte 01.01.2026 - 30.06.2026', { cumule: true }), { du: '2026-01-01', au: '2026-06-30' });
+  assert.deepEqual(periodeDuReleve('Trade Republic.pdf', 'Période du 1er janvier 2026 au 30 juin 2026', { cumule: true }), { du: '2026-01-01', au: '2026-06-30' });
   const cfg = [...LMNP_CFG.comptesPointes, { dossier: 'bunq', compte: 'bunq Montevrain', ouvert: '2026-05' }];
   assert.equal(familleBunq('bunq', 'bunq Montevrain'), true, 'lecteur choisi sur la famille, pas sur le nom exact');
   assert.match(lire('api/_lmnp.js'), /familleBunq\(d, c\) \? 'bunq' : c/, 'sourcesPointage : dossier bunq lu une fois, en famille bunq');
@@ -492,10 +491,7 @@ test('V3 r4 constat 3 : exports cumulés = période lue (texte ou nom) ; sous-co
   assert.deepEqual(comptesManquants({ couverture: cov, comptes: [mtv], an: 2026, maintenant: T3 }), [], 'rien avant mai');
 });
 
-test('V3 r4 constat 4 : relevé lisible avec période ou solde mais 0 opération = « lu, 0 opération », mois couvert', async () => {
-  const robot = lire('robots/pointage-run.mjs');
-  assert.match(robot, /if \(!lues\.length && \(!texte\.trim\(\) \|\| !\(periode \|\| \(m\[1\] && \/solde\/i\.test\(texte\)\)\)\)\)/, 'seul un texte vide ou sans période est illisible');
-  assert.match(robot, /if \(periode \|\| m\[1\]\) relevesLus\.push\(\{ compte: rel\.compte, nom: rel\.nom, \.\.\.\(periode \|\| \{ mois: `\$\{m\[1\]\}-\$\{m\[2\]\}` \}\), operations: lues\.length \}\)/);
+test('V3 r4 constat 4 : relevé lu avec 0 opération (accepté par la règle du robot) : son mois est couvert', async () => {
   const { jugerDebitsPerso } = await import('../api/_banque_societe.js');
   const rel = MOIS10.map((m) => ({ compte: 'BRED', nom: `${m} BRED.pdf`, mois: m, operations: m === '2026-08' ? 0 : 4 }));
   assert.equal(jugerDebitsPerso({ lignes: [], releves: rel }, { comptes: ['BRED'] }, T3, { attendue: true, an: 2026 }).etat, 'ok', 'août sans opération : couvert');
@@ -508,23 +504,172 @@ test('V3 r4 constat 5 : fichier « bunq » sans sous-compte à côté des sous-c
   const cov = [...SOUS_BUNQ.flatMap((c) => MOIS10.map((m) => ({ compte: c, du: `${m}-01`, au: `${m}-28` }))), { compte: 'bunq', du: '2026-03-01', au: '2026-03-28' }];
   const comptes = comptesAttendus(LMNP_CFG.comptesPointes, PT.biensCompte).filter((c) => c.compte.startsWith('bunq'));
   assert.deepEqual([jugerBanque([], T3, { attendue: true, an: 2026, couverture: cov, comptes }).etat], ['ok']);
-  assert.match(lire('robots/pointage-run.mjs'), /if \(trouve\.length === 1\) rel\.compte = trouve\[0\];\n\s*else \{ relevesNonLus\.push\(\{ compte: 'bunq', nom: rel\.nom, raison: 'fichier bunq sans sous-compte : à renommer/);
 });
 
 test('V3 r4 constat 6 : après un mot-clé fort tout est masqué sauf une indication sans valeur ; titre masqué, plus refusé ; « codes secours »', async () => {
-  const { contientSecret, masquerTexte, preparerNote } = await import('../api/_secret.js');
+  const { contientSecret, masquerSecrets, preparerNote } = await import('../api/_secret.js');
   // 4 faux négatifs de la relecture : masqués
   for (const t of ['mdp Fortuneo Soleil94', 'mdp Malt Azerty', 'mdp France Travail Paris75!', 'codes secours 1234 5678']) {
     assert.equal(contientSecret(t), true, t);
-    assert.doesNotMatch(masquerTexte(t).texte, /Soleil94|Azerty|Paris75|1234/, t);
+    assert.doesNotMatch(masquerSecrets(t).texte, /Soleil94|Azerty|Paris75|1234/, t);
   }
-  assert.equal(masquerTexte('mdp France Travail Paris75!').texte, 'mdp ••••');
+  assert.equal(masquerSecrets('mdp France Travail Paris75!').texte, 'mdp ••••');
   // 10 faux positifs : rien de masqué
   for (const t of ['mot de passe Doctolib : réinitialisé le 12/11', 'mot de passe : voir carnet rouge', 'secret : rien de spécial', 'Secret bancaire et succession', 'Le secret professionnel s’applique aux notaires.',
-    'mdp reçu par SMS le 12/11', 'mot de passe envoyé par courrier', 'Le mot de passe reste dans le trousseau iCloud', 'mot de passe : voir Bitwarden, entrée Free', 'mode : mot de passe (Bitwarden)']) assert.equal(masquerTexte(t).texte, t, t);
-  for (const t of ['mot de passe oublié', 'mot de passe à changer', 'mot de passe géré par Franck', 'mot de passe changé le 3 novembre', 'mot de passe expiré']) assert.equal(contientSecret(t), false, t);
-  assert.equal(masquerTexte('mot de passe Fortuneo').texte, 'mot de passe ••••', 'nom de site masqué par prudence : accepté');
+    'mdp reçu par SMS le 12/11', 'mot de passe envoyé par courrier', 'Le mot de passe reste dans le trousseau iCloud', 'mot de passe : voir Bitwarden, entrée Free', 'mode : mot de passe (Bitwarden)']) assert.equal(masquerSecrets(t).texte, t, t);
+  for (const t of ['mot de passe oublié', 'mot de passe à changer', 'mot de passe changé le 3 novembre', 'mot de passe expiré']) assert.equal(contientSecret(t), false, t);
+  assert.equal(masquerSecrets('mot de passe Fortuneo').texte, 'mot de passe ••••', 'nom de site masqué par prudence : accepté');
   const r = /** @type {any} */ (preparerNote({ titre: 'Banque mdp Xx-faux-123', objectif: 'x' }));
   assert.deepEqual([r.a.titre, 'erreur' in r], ['Banque mdp ••••', false]);
   assert.match(r.attention, /titre compris/);
+});
+
+// 5e relecture (07/12) : chaque scénario vérifié sur le RÉSULTAT des vraies fonctions (robots/releves_lecture.mjs, api/_secret.js)
+const RL = await import('../robots/releves_lecture.mjs');
+const BRED_TETE = (corps) => `BRED BANQUE POPULAIRE\nRELEVE DE COMPTE du 28/04/2026 au 27/05/2026\nCompte courant 626021896\n${corps}`;
+
+test('V3 r5 constat 1 : 0 opération lue = « non lu » (mois manquant) sauf soldes égaux ou « aucune opération » ; même règle pour un export bunq ou N26', async () => {
+  const rel = { compte: 'BRED', nom: '2026-05 BRED.pdf' };
+  const change = RL.jugerReleve({ rel, texte: BRED_TETE('Ancien solde au 27/04/2026   1 234,56\nNOUVELLE MISE EN PAGE ...\nNouveau solde au 27/05/2026   987,10'), lues: [] });
+  assert.ok(change.nonLu && /mise en page changée/.test(change.nonLu.raison), 'mise en page changée : non lu');
+  assert.ok(RL.jugerReleve({ rel, texte: BRED_TETE('Ancien solde au 27/04/2026   1 234,56\nNouveau solde au 27/05/2026   1 234,56'), lues: [] }).lu, 'soldes égaux : lu, 0 opération');
+  assert.ok(RL.jugerReleve({ rel, texte: BRED_TETE('Aucune opération sur la période'), lues: [] }).lu);
+  assert.ok(RL.jugerReleve({ rel: { compte: 'bunq Arles', nom: '2026-05 bunq Arles.pdf', bunq: true }, texte: 'bunq\nStatement May 1, 2026 - May 31, 2026\nOpening balance 10,00\nClosing balance 12,00', lues: [] }).nonLu, 'export bunq');
+  assert.ok(RL.jugerReleve({ rel: { compte: 'N26', nom: '2026-05 N26.pdf' }, texte: 'N26\nRelevé de compte 01.05.2026 - 31.05.2026\nSolde', lues: [] }).nonLu, 'export N26');
+  // et le juge de la banque : le mois de ce relevé manque
+  const { jugerDebitsPerso } = await import('../api/_banque_societe.js');
+  const releves = MOIS10.map((m) => ({ compte: 'BRED', nom: `${m} BRED.pdf`, mois: m })).filter((r) => r.mois !== '2026-05');
+  const r = jugerDebitsPerso({ lignes: [], releves, relevesNonLus: [change.nonLu] }, { comptes: ['BRED'] }, T3, { attendue: true, an: 2026 });
+  assert.deepEqual([r.etat, r.comptesManquants], ['contrôle impossible', [{ compte: 'BRED', mois: ['2026-05'] }]]);
+});
+
+test('V3 r5 constat 2 : période cherchée près de « relevé / période / arrêté » en haut du texte ; plage sans mot-clé, hors du mois du nom ou de plus de 95 jours refusée', () => {
+  assert.equal(RL.periodeDuReleve('2026-05 BRED.pdf', 'BRED\nCompte courant\n12/05 COTISATION OFFRE du 01/01/2026 au 31/12/2026   45,00'), null, 'plage sans mot-clé');
+  assert.equal(RL.periodeDuReleve('2026-05 BRED.pdf', 'RELEVE DE COMPTE n° 5\nCOTISATION OFFRE du 01/01/2026 au 31/12/2026'), null, 'plus de 95 jours');
+  assert.equal(RL.periodeDuReleve('2026-05 BRED.pdf', 'Relevé de compte du 28/02/2026 au 27/03/2026'), null, 'ne contient pas mai');
+  assert.equal(RL.periodeDuReleve('2026-05 BRED.pdf', ['RELEVE', ...Array(45).fill('ligne'), 'Relevé du 28/04/2026 au 27/05/2026'].join('\n')), null, 'pas en haut du texte');
+  const j = RL.jugerReleve({ rel: { compte: 'BRED', nom: '2026-05 BRED.pdf' }, texte: 'RELEVE DE COMPTE n° 5\nCOTISATION OFFRE du 01/01/2026 au 31/12/2026', lues: [{ date: '2026-05-12' }] });
+  assert.deepEqual(j.lu && [j.lu.mois, j.lu.du], ['2026-05', undefined], 'le mois du nom, jamais l’année entière');
+  assert.deepEqual(RL.periodeDuReleve('bunq Arles 2026-01-01_2026-06-30.pdf', '', { cumule: true }), { du: '2026-01-01', au: '2026-06-30' }, 'export cumulé : plus de 95 jours accepté');
+});
+
+test('V3 r5 constat 3 : fuites fermées (liste fermée d’indications) ; « mot de passe » + ligne suivante, « mdp ; valeur », « pass : valeur » masqués', async () => {
+  const { contientSecret, masquerSecrets } = await import('../api/_secret.js');
+  for (const t of ['mdp : voir chaton', 'mdp : chez moi chaton', 'mdp : rien chaton', 'mdp : et soleil', 'mot de passe + soleil', 'mot de passe ou chaton', 'mot de passe avec chaton',
+    'mot de passe gestionnaire chaton', 'mdp perdu chaton', 'mdp a reinitialiser chaton', 'mot de passe expiré, nouveau chaton', 'mot de passe dans Bitwarden mais c’est chaton',
+    'mot de passe\nchaton', 'mdp ; chaton', 'pass : chaton']) {
+    assert.equal(contientSecret(t), true, t);
+    assert.doesNotMatch(masquerSecrets(t).texte, /chaton|soleil/i, t);
+  }
+  for (const t of ['mot de passe : voir Bitwarden, entrée Free', 'Le mot de passe reste dans le trousseau iCloud', 'mot de passe + Certicode Plus', 'mot de passe et SecurPass', 'mot de passe + 2FA',
+    'mdp reçu par SMS le 12/11', 'mot de passe Doctolib : réinitialisé le 12/11', 'secret : rien de spécial', 'mot de passe : voir carnet rouge', 'Pass Navigo : 86,40 €', 'pass culture : 300 euros']) assert.equal(masquerSecrets(t).texte, t, t);
+});
+
+test('V3 r5 constat 4 : écran des sites : « Mot de passe soleil » refusé ; modes de la liste (connexion Google, code SMS, Code Microsoft…) acceptés', () => {
+  for (const mode of ['Mot de passe soleil', 'mdp chaton', 'code chaton', 'Mot de passe Fortuneo']) assert.match(/** @type {any} */ (S.controlerSaisie({ ...FICHE_SITE, mode })).erreur, /mot de passe ou un code/, mode);
+  for (const mode of ['Mot de passe Google', 'code SMS', 'Code Microsoft', 'Mot de passe seul / site', 'Mot de passe (code sur mail)', 'mot de passe + application Authenticator', 'code envoyé par SMS au 06']) assert.ok('valeurs' in S.controlerSaisie({ ...FICHE_SITE, mode }), mode);
+  assert.equal(S.listeDeDepart().liste.length, 46);
+});
+
+test('V3 r5 constat 5 : fichier bunq sans sous-compte rangé par l’en-tête ou l’IBAN, jamais par un nom du corps ; « Le Havre » = « LeHavre »', async () => {
+  const { compteBunq } = await import('../api/_banque_juge.js');
+  const rel = { compte: 'bunq', nom: '2026-05 bunq.pdf', bunq: true };
+  const corps = '2026-05-03 2026-05-03 Virement vers Arles - 10,00 €\nloyer';
+  assert.ok(RL.jugerReleve({ rel, texte: `bunq\nStatement May 1, 2026 - May 31, 2026\n${corps}`, lues: [{ date: '2026-05-03' }], sousComptes: SOUS_BUNQ }).nonLu, 'nom dans le corps : à renommer');
+  const tete = RL.jugerReleve({ rel, texte: `bunq\nCompte Le Havre\nStatement May 1, 2026 - May 31, 2026\n${corps}`, lues: [{ date: '2026-05-03' }], sousComptes: SOUS_BUNQ });
+  assert.equal(tete.lu && tete.lu.compte, 'bunq LeHavre');
+  const iban = RL.jugerReleve({ rel, texte: `bunq\nIBAN NL12 BUNQ 0000 1111 22\nStatement May 1, 2026 - May 31, 2026\n${corps}`, lues: [{ date: '2026-05-03' }], sousComptes: SOUS_BUNQ, ibans: { 'bunq Montevrain': 'NL12BUNQ0000111122' } });
+  assert.equal(iban.lu && iban.lu.compte, 'bunq Montevrain');
+  assert.equal(compteBunq('2026-05 bunq Le Havre.pdf', SOUS_BUNQ), 'bunq LeHavre');
+});
+
+test('V3 r5 constat 6 : formats de période (« du 1 au 31 mai 2026 », « May 1, 2026 - May 31, 2026 », « du 28/04 au 27/05 » sans année) ; une date américaine n’arrête pas la recherche', () => {
+  assert.deepEqual(RL.periodeDuReleve('2026-05 X.pdf', 'Relevé du 1 au 31 mai 2026'), { du: '2026-05-01', au: '2026-05-31' });
+  assert.deepEqual(RL.periodeDuReleve('2026-05 bunq Arles.pdf', 'Statement May 1, 2026 - May 31, 2026', { cumule: true }), { du: '2026-05-01', au: '2026-05-31' });
+  assert.deepEqual(RL.periodeDuReleve('2026-05 BRED.pdf', 'Relevé de compte arrêté du 28/04 au 27/05'), { du: '2026-04-28', au: '2026-05-27' });
+  assert.deepEqual(RL.periodeDuReleve('2026-01 BRED.pdf', 'Relevé du 28/12 au 27/01'), { du: '2025-12-28', au: '2026-01-27' }, 'à cheval sur deux années');
+  assert.deepEqual(RL.periodeDuReleve('2026-05 X.pdf', 'Statement period 05/31/2026 - 06/30/2026\nRelevé du 01/05/2026 au 31/05/2026'), { du: '2026-05-01', au: '2026-05-31' });
+});
+
+// 6e relecture (07/12) : règles de principe, vérifiées sur le résultat
+test('V3 r6 A : lu = au moins une opération lue ; sinon aucune ligne d’opération ET (soldes égaux ou « aucune opération » en haut, ligne courte)', () => {
+  const rel = { compte: 'BRED', nom: '2026-05 BRED.pdf' };
+  const basDePage = BRED_TETE('Ancien solde au 27/04/2026   1 234,56\n12/05/2026  CB CARREFOUR 12/05   42,10\n' + Array(30).fill('').join('\n') + '\nAucune opération n’est réalisée sans votre accord, conformément aux conditions générales de la banque.');
+  assert.ok(RL.jugerReleve({ rel, texte: basDePage, lues: [] }).nonLu, 'mention de bas de page + achat CB : non lu');
+  const deux50 = BRED_TETE('Ancien solde au 27/04/2026   1 234,56\n03/05/2026  PRLV FREE   50,00\n05/05/2026  VIR RECU   50,00\nNouveau solde au 27/05/2026   1 234,56');
+  assert.ok(RL.jugerReleve({ rel, texte: deux50, lues: [] }).nonLu, 'soldes égaux mais deux lignes de 50,00 : non lu');
+  assert.ok(RL.jugerReleve({ rel, texte: BRED_TETE('Aucune opération\nAncien solde au 27/04/2026   1 234,56'), lues: [] }).lu, 'mention courte en haut, aucune ligne d’opération : lu');
+  assert.ok(RL.jugerReleve({ rel, texte: deux50, lues: [{ date: '2026-05-03' }] }).lu, 'une opération lue : lu');
+});
+
+test('V3 r6 B : période près d’un mot-clé sans le mois du nom = « non lu (période contraire au nom) » ; seul « plus de 95 jours » retombe sur le mois du nom', () => {
+  const lues = [{ date: '2026-05-10' }];
+  const a = RL.jugerReleve({ rel: { compte: 'BNP', nom: '2026-05 BNP.pdf' }, texte: 'BNP PARIBAS\nRelevé de compte du 01/05/2025 au 31/05/2025', lues });
+  const b = RL.jugerReleve({ rel: { compte: 'BNP', nom: '2026-06 BNP.pdf' }, texte: 'BNP PARIBAS\nRelevé de compte du 01/05/2026 au 31/05/2026', lues });
+  for (const j of [a, b]) assert.match(j.nonLu ? j.nonLu.raison : '', /période contraire au nom/);
+  const long = RL.jugerReleve({ rel: { compte: 'BNP', nom: '2026-05 BNP.pdf' }, texte: 'Relevé n° 5\nCOTISATION du 01/01/2026 au 31/12/2026', lues });
+  assert.equal(long.lu && long.lu.mois, '2026-05');
+});
+
+test('V3 r6 C : export cumulé couvert au plus jusqu’au mois de sa dernière opération lue ; sans opération, aucun mois ; fin bornée à aujourd’hui', async () => {
+  const { couvertureDesReleves } = await import('../api/_banque_juge.js');
+  const rel = { compte: 'bunq Arles', nom: 'bunq Arles 2026-01-01_2026-12-31.pdf', bunq: true };
+  const j = RL.jugerReleve({ rel, texte: 'bunq\nStatement', lues: [{ date: '2026-02-03' }, { date: '2026-04-20' }], aujourdhui: '2026-12-07' });
+  assert.deepEqual([j.lu.du, j.lu.au], ['2026-01-01', '2026-04-30']);
+  assert.deepEqual(couvertureDesReleves([j.lu]).map((c) => c.du.slice(0, 7)), ['2026-01', '2026-02', '2026-03', '2026-04']);
+  const vide = RL.jugerReleve({ rel, texte: 'bunq\nStatement\nAucune opération', lues: [], aujourdhui: '2026-12-07' });
+  assert.deepEqual(couvertureDesReleves([vide.lu]), [], 'sans opération : aucun mois');
+  const futur = RL.jugerReleve({ rel: { compte: 'BRED', nom: '2026-12 BRED.pdf' }, texte: 'Relevé de compte du 01/12/2026 au 31/12/2026', lues: [{ date: '2026-12-02' }], aujourdhui: '2026-12-07' });
+  assert.equal(futur.lu.au, '2026-12-07', 'fin bornée à aujourd’hui');
+});
+
+test('V3 r6 D : nom d’entrée avec chiffre masqué et refusé ; masque jusqu’à la fin de la ligne ; valeur seule à la ligne suivante masquée', async () => {
+  const { masquerSecrets } = await import('../api/_secret.js');
+  assert.equal(masquerSecrets('mdp : Bitwarden entrée Free').texte, 'mdp : Bitwarden entrée Free');
+  assert.doesNotMatch(masquerSecrets('mdp : Bitwarden entrée Chaton2026').texte, /Chaton2026/);
+  assert.match(S.controlerSaisie({ ...FICHE_SITE, mode: 'mot de passe : Bitwarden entrée Chaton2026' }).erreur || '', /mot de passe ou un code/);
+  assert.equal(masquerSecrets('mdp : SMS. Chaton2026').texte, 'mdp : SMS. ••••');
+  assert.equal(masquerSecrets('mdp : SMS\nchaton\nRappeler la banque lundi').texte, 'mdp : SMS\n••••\nRappeler la banque lundi');
+});
+
+test('V3 r6 E : écran des sites : mots-clés composés + indication, « par SMS », « Microsoft / Google Authenticator », « géré par Bitwarden », téléphone masqué', () => {
+  for (const mode of ['code PIN : par SMS', 'code d’accès : Microsoft Authenticator', 'codes de secours : dans Bitwarden', 'code wifi : géré par Bitwarden', 'code secret : par mail', 'mot de passe + Google Authenticator', 'mot de passe géré par Bitwarden']) {
+    assert.ok('valeurs' in S.controlerSaisie({ ...FICHE_SITE, mode }), mode);
+  }
+  const r = /** @type {any} */ (S.controlerSaisie({ ...FICHE_SITE, mode: 'code : envoyé par SMS au 06 12 34 56 78' }));
+  assert.equal(r.valeurs && r.valeurs.mode, 'code : envoyé par SMS au ••••');
+  assert.match(/** @type {any} */ (S.controlerSaisie({ ...FICHE_SITE, mode: 'code PIN : 4589' })).erreur, /mot de passe ou un code/);
+});
+
+test('V3 r6 F : IBAN bunq cherché dans l’en-tête seulement', () => {
+  const rel = { compte: 'bunq', nom: '2026-05 bunq.pdf', bunq: true }, ibans = { 'bunq Montevrain': 'NL12BUNQ0000111122' };
+  const corps = 'bunq\nStatement May 1, 2026 - May 31, 2026\n2026-05-03 2026-05-03 Virement vers NL12 BUNQ 0000 1111 22 - 10,00 €';
+  assert.ok(RL.jugerReleve({ rel, texte: corps, lues: [{ date: '2026-05-03' }], sousComptes: SOUS_BUNQ, ibans }).nonLu, 'IBAN dans une opération : ignoré');
+});
+
+// 7e relecture (07/12) : dernières retouches, vérifiées sur le résultat
+test('V3 r7 1 : lecture partielle (lignes date + montant vues > 2 × lues et au moins 2 de plus) = « non lu »', () => {
+  const rel = { compte: 'BRED', nom: '2026-05 BRED.pdf' };
+  const texte = BRED_TETE(['03/05/2026  PRLV FREE   30,00', '05/05/2026  CB FNAC   42,00', '07/05/2026  CB SNCF   55,00', '09/05/2026  VIR LOYER   650,00'].join('\n'));
+  const j = RL.jugerReleve({ rel, texte, lues: [{ date: '2026-05-03' }] });
+  assert.equal(j.nonLu && j.nonLu.raison, 'lecture partielle : 4 vues, 1 lues');
+  assert.ok(RL.jugerReleve({ rel, texte, lues: [1, 2, 3].map(() => ({ date: '2026-05-05' })) }).lu, '4 vues, 3 lues : lu');
+});
+
+test('V3 r7 2-4 : suite d’action ou date gardée ; ligne suivante masquée seulement si un seul mot ; « . » sans espace ne coupe pas', async () => {
+  const { masquerSecrets } = await import('../api/_secret.js');
+  assert.equal(masquerSecrets('mdp : Soleil94! Rappeler lundi').texte, 'mdp : •••• Rappeler lundi');
+  assert.equal(masquerSecrets('mot de passe : Soleil, RDV le 12/11').texte, 'mot de passe : ••••, RDV le 12/11');
+  assert.equal(masquerSecrets('mdp : Soleil ; 12/11 payer le loyer').texte, 'mdp : •••• ; 12/11 payer le loyer');
+  assert.equal(masquerSecrets('mdp : Soleil, chat').texte, 'mdp : ••••', 'pas un verbe d’action : masqué');
+  assert.equal(masquerSecrets('mdp : dans Bitwarden\nAppeler le notaire demain').texte, 'mdp : dans Bitwarden\nAppeler le notaire demain');
+  for (const t of ['mot de passe : voir Bitwarden, entrée free.fr', 'mot de passe : dans Bitwarden, entrée impots.gouv.fr', 'mot de passe : Bitwarden entrée amazon.fr']) assert.equal(masquerSecrets(t).texte, t, t);
+});
+
+test('V3 r7 5 : année d’une période sans année (contraire au nom), « + code SMS », « code personnel à 6 chiffres », « +33 6… » masqué', () => {
+  const j = RL.jugerReleve({ rel: { compte: 'BRED', nom: '2027-01 BRED.pdf' }, texte: 'Relevé de compte du 28/11 au 27/12', lues: [{ date: '2026-12-02' }] });
+  assert.equal(j.nonLu && j.nonLu.raison, 'période contraire au nom (2026-11-28 au 2026-12-27)');
+  for (const mode of ['mot de passe + code SMS', 'code personnel à 6 chiffres']) assert.ok('valeurs' in S.controlerSaisie({ ...FICHE_SITE, mode }), mode);
+  const r = /** @type {any} */ (S.controlerSaisie({ ...FICHE_SITE, mode: 'code envoyé par SMS au +33 6 12 34 56 78' }));
+  assert.equal(r.valeurs && r.valeurs.mode, 'code envoyé par SMS au ••••');
 });

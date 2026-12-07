@@ -2,7 +2,7 @@
 // La même facture reçue par mail ET téléchargée à la main ne compte qu'une fois, quel que soit son nom ou son dossier.
 // Même pièce : même entité (bien LMNP, ou société FCI / Chelsy / perso : début de fiche.bien avant « : »), même fournisseur
 // (normFournisseur de _boite_arrivee.js), même montant au centime, périodes de fiche jamais différentes, et :
-//   - jour écrit dans les DEUX noms (date séparée par tirets ou espaces, jamais un n° de facture ni un « AAAAMMJJ ») à un jour près ;
+//   - jour connu des DEUX pièces (07/12 : date de la fiche, date_piece, d'abord ; sinon jour écrit dans le nom) (date séparée par tirets ou espaces, jamais un n° de facture ni un « AAAAMMJJ ») à un jour près ;
 //   - sinon même période au mois (« AAAA-MM ») ; une période trimestrielle ou annuelle exige le jour dans les deux noms.
 // Laquelle garder (relecture du 06/12) : celle qui remplit une case (classée par Franck, puis nom rangé « AAAA-MM… - … »,
 // puis fiche sûre), l'âge seulement en dernier ; l'autre est le doublon.
@@ -26,6 +26,16 @@ export function jourDuNom(nom) {
   m = /(?:^|[\s_(])(\d\d)([- ])(\d\d)\2(20\d\d)(?=$|[\s_)])/.exec(s);
   return m ? ok(+m[4], +m[3], +m[1]) : null;
 }
+// 07/12 (COL19) : jour de la pièce : d'abord la date gardée dans sa fiche (date_piece, api/_pieces.js : facture électronique ou
+// nom donné au rangement), sinon le jour lu dans le nom actuel (fichier renommé, fiche d'avant la colonne)
+export function jourDe(fiche) { return jourSource(fiche).t; }
+// → { t, source } : source 'xml' (date de la facture électronique, nom sans ce jour), 'nom' (jour du nom ou date de fiche venue du nom)
+function jourSource(fiche) {
+  const n = jourDuNom(fiche && fiche.nom);
+  const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String((fiche && fiche.date_piece) || '').slice(0, 10));
+  if (m) { const t = Date.UTC(+m[1], +m[2] - 1, +m[3]); if (new Date(t).getUTCDate() === +m[3]) return { t, source: n === t ? 'nom' : 'xml' }; }
+  return { t: n, source: 'nom' };
+}
 const entiteDe = (fiche) => String((fiche && fiche.bien) || '').split(':')[0] || null;
 const utilisable = (fiche) => !!fiche && !fiche.erreur && Number.isInteger(fiche.montant_centimes) && fiche.montant_centimes !== 0 && !!normFournisseur(fiche.fournisseur) && !!entiteDe(fiche);
 const MOIS = /^\d{4}-\d\d$/;
@@ -35,7 +45,10 @@ export function memePiece(a, b) {
   if (!utilisable(a) || !utilisable(b) || a.id === b.id) return null;
   if (entiteDe(a) !== entiteDe(b) || a.montant_centimes !== b.montant_centimes || normFournisseur(a.fournisseur) !== normFournisseur(b.fournisseur)) return null;
   if (a.periode && b.periode && a.periode !== b.periode) return null; // factures Free d'octobre et de novembre : jamais
-  const ja = jourDuNom(a.nom), jb = jourDuNom(b.nom);
+  const sa = jourSource(a), sb = jourSource(b), ja = sa.t, jb = sb.t;
+  // 07/12 (relecture) : jours venus de sources différentes (date du XML d'un côté, jour du nom de l'autre : date d'envoi du mail) :
+  // comparés au mois (PDF reçu le 05/11 et Factur-X daté du 01/11 = même pièce)
+  if (ja != null && jb != null && sa.source !== sb.source) return new Date(ja).toISOString().slice(0, 7) === new Date(jb).toISOString().slice(0, 7) ? 'periode' : null;
   if (ja != null && jb != null) return Math.abs(ja - jb) <= JOUR_MS ? 'jour' : null;
   if (!a.periode || a.periode !== b.periode || !MOIS.test(a.periode)) return null;
   const j = ja != null ? ja : jb;

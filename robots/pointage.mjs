@@ -243,26 +243,5 @@ export function pointer(ops, justifs, decisions = {}) {
 
 export { euros };
 
-// V3 (4e relecture du 07/12) : période couverte par un relevé ou un export cumulé (bunq, N26, Trade Republic), lue dans son texte
-// (« du 28/04/2026 au 27/05/2026 », « du 1 janvier 2026 au 30 juin 2026 », « 2026-01-01 - 2026-06-30 ») sinon dans son nom ;
-// null : pas de période (le mois du nom fera foi). Jamais déduite des dates de la première et de la dernière ligne.
-const MOIS_FR = ['janv', 'fev', 'mars', 'avr', 'mai', 'juin', 'juil', 'aout', 'sept', 'oct', 'nov', 'dec'];
-const MOIS_EN = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const an4 = (a) => (String(a).length === 2 ? `20${a}` : String(a));
-const iso = (a, m, j) => `${an4(a)}-${String(m).padStart(2, '0')}-${String(j).padStart(2, '0')}`;
-const moisMot = (w) => { const x = String(w).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\.$/, ''); const i = MOIS_FR.findIndex((p) => x.startsWith(p)); return i >= 0 ? i + 1 : MOIS_EN.findIndex((p) => x.startsWith(p)) + 1; };
-/** @param {string} nom @param {string} texte @returns {{ du: string, au: string } | null} */
-export function periodeDuReleve(nom, texte = '') {
-  const ok = (du, au) => (/^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(du) && /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(au) && du <= au ? { du, au } : null);
-  const t = String(texte || '').slice(0, 20000);
-  let m = /\b(?:du|from|p[ée]riode\s*:?)\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\s*(?:au|to|-|–|—)\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/i.exec(t);
-  if (m) return ok(iso(m[3], m[2], m[1]), iso(m[6], m[5], m[4]));
-  m = /(?<![\d/.-])(\d{2})[/.](\d{2})[/.](20\d\d)\s+(?:au|to|-|–|—)\s+(\d{2})[/.](\d{2})[/.](20\d\d)(?![\d/.])/i.exec(t); // export N26 « 01.01.2026 - 30.06.2026 »
-  if (m) return ok(iso(m[3], m[2], m[1]), iso(m[6], m[5], m[4]));
-  m = /\b(?:du|from|p[ée]riode\s*:?)?\s*(\d{1,2})(?:er)?\s+([a-zéû]{3,9}\.?)\s+(20\d\d)\s*(?:au|to|-|–|—)\s*(\d{1,2})(?:er)?\s+([a-zéû]{3,9}\.?)\s+(20\d\d)/i.exec(t);
-  if (m && moisMot(m[2]) && moisMot(m[5])) return ok(iso(m[3], moisMot(m[2]), m[1]), iso(m[6], moisMot(m[5]), m[4]));
-  m = /(20\d\d)-(\d\d)-(\d\d)\s*(?:au|to|-|–|—|_)\s*(20\d\d)-(\d\d)-(\d\d)/.exec(t) || /(20\d\d)-?(\d\d)-?(\d\d)\D{1,5}(20\d\d)-?(\d\d)-?(\d\d)/.exec(String(nom || ''));
-  if (m) return ok(iso(m[1], m[2], m[3]), iso(m[4], m[5], m[6]));
-  m = /(\d\d)[-.](\d\d)[-.](20\d\d)\D{1,5}(\d\d)[-.](\d\d)[-.](20\d\d)/.exec(String(nom || ''));
-  return m ? ok(iso(m[3], m[2], m[1]), iso(m[6], m[5], m[4])) : null;
-}
+// V3 : période d'un relevé et jugement d'un relevé lu (lu, 0 opération accepté, non lu) : robots/releves_lecture.mjs
+export { periodeDuReleve } from './releves_lecture.mjs';

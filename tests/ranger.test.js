@@ -21,7 +21,7 @@ test('dateRegle : date de facture EDF, pas la période de consommation', () => {
 });
 test('dateRegle : mois en lettres, année sur 2 chiffres, rien trouvé = null', () => {
   const r = { date: [String.raw`p[ée]riode : (?<mois>janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (?<a>20\d\d)`] };
-  assert.deepEqual(dateRegle(r, 'Rapport de gestion mensuel Période : Octobre 2026'), { an: 2026, mois: 10, jour: 1 });
+  assert.deepEqual(dateRegle(r, 'Rapport de gestion mensuel Période : Octobre 2026'), { an: 2026, mois: 10, jour: 1, sansJour: true });
   assert.deepEqual(dateRegle({ date: [String.raw`date de facture : (?<j>\d{2})/(?<m>\d{2})/(?<a>\d{2})\b`] }, 'date de facture : 20/05/25'), { an: 2025, mois: 5, jour: 20 });
   assert.equal(dateRegle(r, 'reçu le 05/02/2026'), null);
 });

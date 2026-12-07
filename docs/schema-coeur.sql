@@ -145,8 +145,11 @@ create table if not exists qg_pieces (
   confiance real check (confiance is null or (confiance >= 0 and confiance <= 1)),
   source text not null default 'contenu' check (source in ('contenu', 'nom', 'franck')),
   lu_le timestamptz not null default now(),
-  erreur text
+  erreur text,
+  date_piece date -- 07/12 (COL19) : date exacte de la pièce (facture électronique ou nom donné au rangement), lue d'abord par les doublons
 );
+-- base déjà créée avant le 07/12 : ajouter la colonne (sans elle, api/_pieces.js écrit les fiches sans la date et le signale)
+alter table qg_pieces add column if not exists date_piece date;
 create index if not exists qg_pieces_bien on qg_pieces (bien, type_doc);
 
 -- Sécurité : personne d'autre que le serveur de Mon QG (clé de service) ne peut lire ou écrire ces tables.

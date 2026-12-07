@@ -125,8 +125,9 @@
       if (!r.ok || d.erreur) throw new Error(d.erreur || d.message);
       donnees.pointage.aJustifier = donnees.pointage.aJustifier.filter((l) => l.cle !== cle);
       rendu();
-    } catch (e) { bouton.disabled = false; bouton.textContent = 'Réessayer'; }
+    } catch (e) { echecDecision(bouton, e); }
   }
+  const echecDecision = (bouton, e) => window.QG_echecDecision(bouton, e); // 06/12 (V6) : public/decision-erreur.js
 
   // « À classer » : fichiers rangés dans le dossier d'un bien que l'outil ne reconnaît pas ; Franck dit ce que c'est
   function aClasser(d) {
@@ -150,7 +151,7 @@
       const d = await r.json();
       if (!r.ok || d.erreur) throw new Error(d.erreur || d.message);
       charger(true);
-    } catch (e) { bouton.disabled = false; bouton.textContent = 'Réessayer'; }
+    } catch (e) { echecDecision(bouton, e); }
   }
 
   function caseHtml(c, span) {
@@ -391,7 +392,7 @@
     const ou = (/** @type {number|null} */ v) => (v == null ? 'inconnu' : eur(v)); // null = inconnu, jamais « 0 € »
     const tot = t ? `<p class="sous">Tous biens au ${esc(o.au.split('-').reverse().join('/'))} : ${ou(t.deduit)} déduits depuis ${esc(String(t.depuis ?? 'inconnu'))} (${ou(t.comptabilise)} comptabilisés − ${ou(t.differes)} différés art. 39 C).</p>` : '';
     return !p || !Object.keys(p).length ? '' : `<section class="bloc"><h2>Amortissements réellement déduits (cumul depuis ${esc(String(c.cumulAmortissements.depuis))})</h2><p class="sous">Somme des années, bien par bien ; sert au calcul de la plus-value en cas de vente.</p>${tot}<div class="defile"><table class="chiffres"><thead><tr><th class="doc"></th>${avecOuv ? `<th>Avant ${esc(String(Number(o.au.slice(0, 4)) + 1))}</th>` : ''}${ans.map((a) => `<th>${esc(a)}</th>`).join('')}<th>Cumul</th></tr></thead>
-      <tbody>${Object.entries(p).map(([nom, x]) => `<tr><td class="doc">${esc(nom)}</td>${avecOuv ? `<td>${!('ouverture' in x) ? '' : x.ouverture == null ? 'inconnu' : eur(x.ouverture)}</td>` : ''}${ans.map((a) => `<td>${!(a in x.parAn) ? '' : x.parAn[a] == null ? 'inconnu' : eur(x.parAn[a])}</td>`).join('')}<td>${x.cumul == null ? 'à reprendre' : eur(x.cumul) + (x.complet ? '' : ` (partiel depuis ${esc(String(x.depuis))})`)}</td></tr>`).join('')}</tbody></table></div></section>`;
+      <tbody>${Object.entries(p).map(([nom, x]) => `<tr><td class="doc">${esc(nom)}</td>${avecOuv ? `<td>${!('ouverture' in x) ? '' : x.ouverture == null ? 'inconnu' : eur(x.ouverture)}</td>` : ''}${ans.map((a) => `<td>${!(a in x.parAn) ? '' : x.parAn[a] == null ? 'inconnu' : eur(x.parAn[a])}</td>`).join('')}<td>${x.cumul == null ? 'à reprendre' : eur(x.cumul) + (x.complet ? '' : ` (partiel depuis ${esc(String(x.depuis))})`)}</td></tr>`).join('')}</tbody></table></div></section>${typeof window !== 'undefined' && window.LMNPSuiviDeduits ? window.LMNPSuiviDeduits(c.cumulAmortissements.suivi, { esc, eur }) : ''}`; // 07/12 (L6) : suivi à part
   }
   function vueChiffres() {
     const c = chiffres;

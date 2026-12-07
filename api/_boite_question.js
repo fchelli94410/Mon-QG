@@ -91,11 +91,20 @@ function question(etat, { g, k, lot, homogene, fichiers, fiches }, an) {
  * Pose les questions de la nuit. etats : états etatGestion ; poser(q) : guichet du cœur (null = cœur éteint) ;
  * fiches(ids) : { fiches, erreur } (fichesPour) ; ajouter(ancienne, q) : complète une question encore ouverte (même clé) avec ses
  * nouvelles pièces. → { posees, completees, erreurs } ou { erreur }
- * @param {any[]} etats @param {number} an @param {{ poser: ((q: any) => Promise<any>) | null, ajouter?: ((ancienne: any, q: any) => Promise<any>) | null, fiches?: (ids: string[]) => Promise<{ fiches: Map<string, any>, erreur: string | null }>, maintenant?: number }} o
+ * 06/12 (V6) : société dont l'année est signée (signee) = aucune question (la réponse écrirait dans l'année signée et la
+ * question tournerait en boucle) : une alerte unique à la place (alerter). Signature illisible = questions posées.
+ * @param {any[]} etats @param {number} an @param {{ poser: ((q: any) => Promise<any>) | null, ajouter?: ((ancienne: any, q: any) => Promise<any>) | null, fiches?: (ids: string[]) => Promise<{ fiches: Map<string, any>, erreur: string | null }>, maintenant?: number, signee?: (societe: string, an: number) => Promise<boolean>, alerter?: (a: any) => Promise<any> }} o
  */
-export async function poserQuestionsBoite(etats, an, { poser, ajouter = null, fiches, maintenant = Date.now() }) {
+export async function poserQuestionsBoite(etats, an, { poser, ajouter = null, fiches, maintenant = Date.now(), signee, alerter }) {
   if (!poser) return { erreur: 'cœur de Mon QG éteint : questions de la boîte non posées' };
-  const lus = (etats || []).filter((e) => e && !e.erreur && SOCIETES_BOITE.includes(e.societe));
+  const P = signee && alerter ? null : await import('./_porte.js');
+  const estSignee = signee || ((soc, a) => /** @type {any} */ (P).anneesSignees(soc, [a]).then((x) => x.length > 0));
+  const alerte = alerter || ((x) => /** @type {any} */ (P).alerteVerrou(x));
+  const validees = [];
+  for (const e of (etats || []).filter((x) => x && !x.erreur && SOCIETES_BOITE.includes(x.societe))) {
+    if (await estSignee(e.societe, an).catch(() => false)) { validees.push(e.societe); await alerte({ decl: e.societe, an, sujet: 'boite', genre: 'fichier', pieces: (e.groupes || []).flatMap((g) => (g.aClasser || []).map((f) => ({ id: f.id, nom: f.nom }))) }).catch(() => {}); } // une alerte par lot de fichiers (nouveau fichier = nouvelle alerte)
+  }
+  const lus = (etats || []).filter((e) => e && !e.erreur && SOCIETES_BOITE.includes(e.societe) && !validees.includes(e.societe));
   const ids = lus.flatMap((e) => (e.groupes || []).flatMap((g) => (g.aClasser || []).map((f) => f.id))).filter(Boolean);
   const lire = fiches || (async (x) => (await import('./_pieces.js')).fichesPour(x));
   const { fiches: map, erreur } = await lire(ids);
@@ -112,13 +121,15 @@ export async function poserQuestionsBoite(etats, an, { poser, ajouter = null, fi
       } catch (err) { r.erreurs.push(`${e.nom} : ${(err && err.message) || err}`); }
     }
   }
+  if (validees.length) r.anneeValidee = validees; // V6 : sociétés sans question (année signée), alerte unique posée
   return r;
 }
 
 /**
  * Réponse de Franck (action « boite_quoi »). deps remplaçables (tests) : jeton(), lireDecisions(at, societe, an), decider(at, …).
  * La règle du fournisseur n'est apprise (deciderGestion, apprendre) que si la question était homogène (action.regle).
- * @param {any} action @param {string} choix @param {{ jeton?: () => Promise<any>, lireDecisions?: (at: any, societe: string, an: number) => Promise<{ decisions: Record<string, any>, erreur?: string | null }>, decider?: (at: any, societe: string, an: number, cle: string, decision: string, o: { apprendre: boolean }) => Promise<any> }} [deps]
+ * 06/12 (V6) : année signée (refus 423 « verrou ») = rien écrit, alerte unique ; la question est close (jamais rouverte en boucle).
+ * @param {any} action @param {string} choix @param {{ jeton?: () => Promise<any>, lireDecisions?: (at: any, societe: string, an: number) => Promise<{ decisions: Record<string, any>, erreur?: string | null }>, decider?: (at: any, societe: string, an: number, cle: string, decision: string, o: { apprendre: boolean }) => Promise<any>, alerter?: (a: any) => Promise<any> }} [deps]
  */
 export async function repondreBoite(action, choix, deps = {}) {
   const oui = choix === 'Oui', fichiers = (action && action.fichiers) || [];
@@ -134,7 +145,19 @@ export async function repondreBoite(action, choix, deps = {}) {
   let ranges = 0, deja = 0;
   for (const id of fichiers) {
     if (decisions && decisions[`fic|${id}`]) { deja++; continue; } // tranché entre-temps (écran, Claude) : jamais réécrit
-    const r = await decider(at, action.societe, action.an, `fic|${id}`, decision, { apprendre: action.regle === true });
+    let r;
+    try { r = await decider(at, action.societe, action.an, `fic|${id}`, decision, { apprendre: action.regle === true }); }
+    catch (e) {
+      if (!(e && e.verrou)) throw e;
+      const alerter = deps.alerter || (async (a) => (await import('./_porte.js')).alerteVerrou(a));
+      const reponse = { choix, outil: 'decider_gestion', societe: action.societe, an: Number(action.an), decision, cles: fichiers.map((id) => `fic|${id}`), apprendre: action.regle === true }; // V6 : dans la tâche, la correction avec motif ne redemande rien
+      const al = await alerter({ decl: action.societe, an: Number(action.an), sujet: 'boite', genre: 'fichier', pieces: fichiers.map((id) => ({ id })), reponse })
+        .catch((err) => { // V6 : une alerte en échec ne fait jamais échouer la réponse (réessayée la nuit si elle a été gardée)
+          console.warn('alerte verrou (boîte)', (err && err.message) || err);
+          return null;
+        });
+      return { decision, ranges, deja_tranches: deja, annee_validee: true, alerte: al && al.texte };
+    }
     if (r && r.erreur) throw new Error(r.erreur);
     ranges++;
   }

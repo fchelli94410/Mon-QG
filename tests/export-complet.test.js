@@ -115,7 +115,7 @@ test('CON2 : aucun mot de passe, jeton, clé ni variable d’environnement dans 
     assert.deepEqual(secretsRestants(t, { formes: true }).bloquants, [], f);
   }
   const mem = lireCSVTest(readFileSync(join(sortie, 'tables/qg_memoire.csv'), 'utf8'));
-  assert.equal(mem[0].texte, `Votre mot de passe : ${MASQUE} ; jeton ${MASQUE} ; clé ${MASQUE}`);
+  assert.equal(mem[0].texte, `Votre mot de passe : ${MASQUE}`, "règle finale de V3 : masqué jusqu’à la fin de la ligne, jeton et clé compris");
   assert.equal(mem[1].texte, JEU.qg_memoire[1].texte, 'texte sans secret intact');
   const etat = lireCSVTest(readFileSync(join(sortie, 'tables/qg_etat.csv'), 'utf8'));
   assert.deepEqual(JSON.parse(etat.find((e) => e.cle === 'onedrive:curseur').valeur), { refresh_token: '[retiré]', lien: `https://x/y?access_token=${MASQUE}&z=1` });

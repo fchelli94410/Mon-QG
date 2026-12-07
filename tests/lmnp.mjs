@@ -301,7 +301,7 @@ assert.equal(repartirParMois('2026-05', 'Loyers (3 x 100)', 29900).mois.length, 
 const fid = (sujet) => ({ subject: sujet, from: { emailAddress: { address: 'contact-serris@crowe-fideliance.fr', name: 'Contact-serris' } }, receivedDateTime: '2026-11-13T14:58:52Z' });
 const fFCI = factureConnue(fid('FIDELIANCE SERRIS - Facture n°00406342 à la date du 13/11/2026 pour FCI'));
 assert.equal(fFCI.dossier, '02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS 2026/1126');
-assert.equal(nomFacture(fid('x'), fFCI, { nom: 'FCI Facture N° 00406342 13_11_2026.pdf' }), '2026-11-13 - Facture Fideliance 00406342 - FCI.pdf');
+assert.equal(nomFacture(fid('x'), fFCI, { nom: 'FCI Facture N° 00406342 13_11_2026.pdf' }), '2026-11-13 - Fideliance - Facture 00406342 - FCI.pdf'); // 07/12 (COL19) : nom unique
 assert.equal(factureConnue(fid('FIDELIANCE SERRIS - Facture n°00406301 à la date du 13/11/2026 pour CHELSY INVEST')).dossier, '02 - Activités Professionnelles/22.Chelsy Invest/224 - Factures et frais');
 assert.equal(factureConnue(fid('FIDELIANCE SERRIS - Facture n°00406300 à la date du 13/11/2026 pour CHELLI')).dossier, '01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP26/Commun');
 assert.equal(factureConnue(fid('RE: LMNP 2025 – vérification loyers')), null); // pas une facture : pas touché

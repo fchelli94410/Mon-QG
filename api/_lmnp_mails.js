@@ -4,6 +4,7 @@
 // En cas de doute : « LMNPaa/Justificatifs à classer » (rien n'est perdu, rien n'est jamais supprimé ni écrasé).
 import crypto from 'node:crypto';
 import { listerPJ, envoyerOneDrive, lireContenu } from './_pj.js';
+import { nomRange } from './_nom_range.js'; // 07/12 (COL19) : nom unique « AAAA-MM-JJ - Émetteur - Type - 12,34 EUR - Entité »
 import { LMNP as CONFIG_LMNP, BOITES } from './_config.js';
 // empreinte courte d'un mail (l'état du tri est gardé dans Notion : il doit rester petit)
 const cleMail = (m) => crypto.createHash('sha1').update(String(m.internetMessageId || m.id)).digest('base64').slice(0, 10);
@@ -403,13 +404,17 @@ export function montantMail(texte) {
   const apres = /\bTTC\b|\btotal\b(?!\s*HT)/i.exec(t0);
   return lire(apres && suivi(apres.index) ? t0.slice(apres.index) : t0);
 }
-// « AAAA-MM-JJ - Navigo - justificatif d'achat - FCI.eml » ; abonnements : « AAAA-MM-JJ - OVH - 4,79 EUR - FCI.pdf »
+// 07/12 (COL19) : nom unique (api/_nom_range.js) : « AAAA-MM-JJ - Navigo - Justificatif d'achat - FCI.eml » ;
+// abonnements : « AAAA-MM-JJ - OVH - Facture - 4,79 EUR - FCI.pdf » (devise gardée : « 20,00 USD »). Montant illisible dans le
+// mail : pas de montant dans le nom (jamais un montant deviné). Anciens noms (« AAAA-MM-JJ - OVH - 4,79 EUR - FCI.pdf ») lus par lireNomRange.
+const extDe = (pj) => (/\.[a-z0-9]+$/i.exec(pj.nom || '') || ['.pdf'])[0].toLowerCase();
+const sansExt = (nom) => String(nom || '').replace(/\.[a-z0-9]+$/i, '');
 export function nomFrais(m, pj, f, detail = /** @type {any} */ (null)) {
-  const ext = (/\.[a-z0-9]+$/i.exec(pj.nom || '') || ['.pdf'])[0].toLowerCase();
-  if (!f.pj) return `${jourParis(m.receivedDateTime)} - ${f.libelle} - justificatif d'achat - ${f.societe}${ext}`;
+  const date = jourParis(m.receivedDateTime), ext = extDe(pj);
+  if (!f.pj) return nomRange({ date, emetteur: f.libelle, type: "Justificatif d'achat", entite: f.societe, ext });
   const montant = montantMail(`${m.subject || ''} ${m.bodyPreview || ''}`);
-  const d = detail ? ` (${String(detail.nom || '').replace(/\.[a-z0-9]+$/i, '').replace(/[\\/:*?"<>|#%]/g, '-').slice(0, 30)})` : '';
-  return `${jourParis(m.receivedDateTime)} - ${f.libelle}${montant ? ' - ' + montant : ''}${d} - ${f.societe}${ext}`;
+  const d = detail ? ` (${sansExt(detail.nom).slice(0, 30)})` : '';
+  return nomRange({ date, emetteur: f.libelle, type: 'Facture' + d, montant, entite: f.societe, ext });
 }
 
 // 14/11 : factures de fournisseurs connus rangées directement chez la bonne société (plus de passage par « Pièces jointes reçues »).
@@ -434,30 +439,35 @@ export function factureConnue(m, texte = '') {
   if (!s) return null;
   return { fournisseur: f.fournisseur, numero: n[1], societe: s.societe, dossier: s.dossier(jourParis(m.receivedDateTime)) };
 }
-// « AAAA-MM-JJ - Facture Fideliance 00406342 - FCI.pdf »
+// 07/12 (COL19) : « AAAA-MM-JJ - Fideliance - Facture 00406342 - FCI.pdf ». Montant dans le nom SEULEMENT s'il est dit
+// « TTC », « total », « montant à payer » ou « net à payer » dans le mail (relecture du 07/12 : jamais un HT, une TVA, une pénalité).
+export function montantExplicite(texte) {
+  const t = String(texte || '').slice(0, 5000);
+  const apres = new RegExp(`(?:\\btotal\\b(?!\\s*(?:HT|hors))(?:\\s*TTC)?|montant\\s+(?:TTC|[àa]\\s+payer)|net\\s+[àa]\\s+payer|\\bTTC\\b)\\s*:?\\s*${NOMBRE}\\s*(?:€|eur\\b)`, 'i').exec(t);
+  const avant = new RegExp(`(?<![\\d.,])${NOMBRE}\\s*(?:€|eur\\b)\\s*TTC\\b`, 'i').exec(t);
+  const x = apres || avant;
+  return x ? `${x[1].slice(0, -3).replace(/\D/g, '')},${x[1].slice(-2)} EUR` : null;
+}
 export function nomFacture(m, fac, pj) {
-  const ext = (/\.[a-z0-9]+$/i.exec(pj.nom || '') || ['.pdf'])[0].toLowerCase();
-  return `${jourParis(m.receivedDateTime)} - Facture ${fac.fournisseur} ${fac.numero} - ${fac.societe}${ext}`;
+  const montant = montantExplicite(`${m.subject || ''} ${m.bodyPreview || ''}`);
+  return nomRange({ date: jourParis(m.receivedDateTime), emetteur: fac.fournisseur, type: `Facture ${fac.numero}`, montant, entite: fac.societe, ext: extDe(pj) });
 }
 
-// Nom d'une pièce jointe hors LMNP : « AAAA-MM-JJ - Expéditeur - Sujet (nom d'origine).ext »
+// Nom d'une pièce jointe hors LMNP (07/12, COL19, nom unique) : « AAAA-MM-JJ - Expéditeur - Sujet (nom d'origine).ext ».
+// Entité inconnue (pièce à classer) : pas d'entité, jamais une entité devinée ; pas de montant (pièce pas encore lue).
+const morceau = (x, n) => String(x || '').replace(/[\\/:*?"<>|#%]/g, '-').replace(/\s+-+\s+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim();
+const expediteur = (m, adresseAussi) => ((m.from || {}).emailAddress || {}).name || (adresseAussi && ((m.from || {}).emailAddress || {}).address) || 'Inconnu';
 export function nomRecu(m, pj) {
-  const net = (x, n) => String(x || '').replace(/[\\/:*?"<>|#%]/g, '-').replace(/\s+/g, ' ').trim().slice(0, n);
-  const ext = (/\.[a-z0-9]+$/i.exec(pj.nom || '') || ['.pdf'])[0].toLowerCase();
-  const de = ((m.from || {}).emailAddress || {}).name || ((m.from || {}).emailAddress || {}).address || 'Inconnu';
-  const sujet = net(String(m.subject || '').replace(/^((re|tr|fwd?)\s*:\s*)+/i, ''), 50) || 'Sans objet';
-  return `${jourParis(m.receivedDateTime)} - ${net(de, 30)} - ${sujet} (${net(String(pj.nom || '').replace(/\.[a-z0-9]+$/i, ''), 40)})${ext}`;
+  const sujet = morceau(String(m.subject || '').replace(/^((re|tr|fwd?)\s*:\s*)+/i, ''), 40) || 'Sans objet';
+  return nomRange({ date: jourParis(m.receivedDateTime), emetteur: morceau(expediteur(m, true), 30), type: `${sujet} (${morceau(sansExt(pj.nom), 26)})`, ext: extDe(pj) });
 }
 
-// 20/11 (Franck) : un document lu est nommé d'après ce qu'il EST, pas d'après le nom abrégé choisi par l'expéditeur
-// (ex. « gd livre.pdf » -> « AAAA-MM-JJ - Grand livre comptable - LMNP - Expéditeur (gd livre).pdf »),
-// pour être retrouvé ensuite avec des mots de tous les jours.
+// 20/11 (Franck) : un document lu est nommé d'après ce qu'il EST, pas d'après le nom abrégé choisi par l'expéditeur, pour être
+// retrouvé ensuite avec des mots de tous les jours. 07/12 (COL19, nom unique) : « gd livre.pdf » →
+// « AAAA-MM-JJ - Expéditeur - Grand livre comptable (gd livre) - LMNP.pdf » (le sujet lu, LMNP, FCI…, en dernier comme entité).
 export function nomCompta(m, pj, typeLu, quoi) {
-  const net = (x, n) => String(x || '').replace(/[\\/:*?"<>|#%]/g, '-').replace(/\s+/g, ' ').trim().slice(0, n);
-  const ext = (/\.[a-z0-9]+$/i.exec(pj.nom || '') || ['.pdf'])[0].toLowerCase();
-  const de = ((m.from || {}).emailAddress || {}).name || 'Inconnu';
-  const t = net(String(typeLu).replace(/-/g, ' '), 50);
-  return `${jourParis(m.receivedDateTime)} - ${t.charAt(0).toUpperCase() + t.slice(1)}${quoi ? ' - ' + quoi : ''} - ${net(de, 30)} (${net(String(pj.nom || '').replace(/\.[a-z0-9]+$/i, ''), 40)})${ext}`;
+  const t = morceau(String(typeLu).replace(/-/g, ' '), 40);
+  return nomRange({ date: jourParis(m.receivedDateTime), emetteur: morceau(expediteur(m, false), 30), type: `${t.charAt(0).toUpperCase() + t.slice(1)} (${morceau(sansExt(pj.nom), 26)})`, entite: quoi || '', ext: extDe(pj) });
 }
 
 // 20/11 — « Mes comptes perso », étape 3 (accord de Franck) : les papiers utiles à la déclaration de revenus

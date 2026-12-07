@@ -71,8 +71,9 @@ export const familleBunq = (dossier, compte) => /^bunq\b/i.test(String(dossier |
 /** Compte d'un relevé de la famille bunq d'après son nom (« 2026-03 bunq Arles.pdf » → « bunq Arles ») ; sans sous-compte : « bunq »
  *  (fichier à renommer). @param {string} nom @param {string[]} sousComptes noms attendus (« bunq Arles »…) */
 export function compteBunq(nom, sousComptes = []) {
-  const n = String(nom || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const connu = sousComptes.find((c) => n.includes(c.slice(5).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()));
+  const serre = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); // « Le Havre » = « LeHavre »
+  const n = serre(nom);
+  const connu = sousComptes.find((c) => n.includes(serre(c.slice(5))));
   if (connu) return connu;
   const sous = (/bunq[ _-]+([a-z]{3,})/i.exec(String(nom || '')) || [])[1];
   return sous && !/^(?:releve|export|statement|compte|20\d\d)$/i.test(sous) ? `bunq ${sous}` : 'bunq';

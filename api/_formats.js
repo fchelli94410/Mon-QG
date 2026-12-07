@@ -3,7 +3,7 @@
 // longueur du pays, espaces ou tirets admis), e-mail, date (vraie date du calendrier, AAAA-MM-JJ ou JJ/MM/AAAA), montant
 // (centimes au plus : « 1 840,00 € », « 12,5 », « +12,30 », « −12,30 », 1234.5 en nombre). Une valeur hors format est REFUSÉE avec
 // sa raison, jamais corrigée en silence. Branché aux points de saisie : identifiant des sites (api/_sites.js), registre
-// LMNP (api/_lmnp.js ligneChargeValide, majReportLMNP), chiffres notés (api/_gestion.js noterChiffre).
+// LMNP (api/_lmnp.js ligneChargeValide, api/_lmnp_decisions.js majReportLMNP), chiffres notés (api/_gestion.js noterChiffre).
 // Tests : tests/controle-du-controle.test.js.
 
 const luhn = (ch) => { let s = 0; for (let i = 0; i < ch.length; i++) { let d = Number(ch[ch.length - 1 - i]); if (i % 2) { d *= 2; if (d > 9) d -= 9; } s += d; } return s % 10 === 0; };
