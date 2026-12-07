@@ -32,6 +32,7 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/SPECIFICATIONS-AGENDA.md` | Spécifications fonctionnelles de l’organisation (étape 3 sur 10) : comparatif du marché, écrans, règles de calcul, cas particuliers, maquettes, table de passage de REGLES.md | v1.0 validée (07/12/2026) |
 | `docs/SPECIFICATIONS-TECHNIQUES-AGENDA.md` | Spécifications techniques de l’organisation (étape 4 sur 10) : données, fuseau, relances, questions, écrans, robots, sécurité et coûts, retraits, lots | v1.0 validée (07/12/2026) |
 | `docs/PLAN-TESTS-AGENDA.md` | Plan de tests et de recette de l’organisation (étape 5 sur 10) : niveaux, règles, critères des lots, un test par exigence (80), scénario de recette, planning rechiffré, points ouverts | v1.0 validé le 07/12/2026 |
+| `docs/MATRICE-EXIGENCES-AGENDA.md` | Matrice exigence → code → test des 80 exigences de l’organisation, avec la colonne Réel (lue par `tests/matrice-agenda.test.js`) | v1 du 07/12/2026, à jour à chaque point du lot |
 | `docs/DECISIONS-AGENDA.md` | Registre des décisions de l'organisation (G01 à G61, C01 à C10) | en vigueur |
 | `docs/REFONTE-PHASE1.md` | Plan de migration vers le cœur Supabase (26/11) | historique de la refonte |
 | `docs/schema-coeur.sql` | Structure du cœur des données Supabase | en vigueur |

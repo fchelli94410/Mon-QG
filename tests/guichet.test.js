@@ -175,7 +175,7 @@ test('C : deux questions pour la même attente (mêmes mails de Vanessa) = une s
   } finally { brancherGuichet(null); }
 });
 
-// ---------- D, E : affichage ----------
+// ---------- D, E : affichage (exigence QUE1 du cahier agenda : une seule question à la fois) ----------
 test('D, E : une seule question visible, la plus urgente, avec qui / objet / date et ce que Oui et Non déclenchent', async () => {
   monde({ filsAvances: new Set() });
   const api = await import('../api/_coeur/api.js');

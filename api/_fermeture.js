@@ -90,6 +90,17 @@ export function memeSociete(adresse, ctx) {
   const morceaux = (d.split('.').slice(-2, -1)[0] || '').split('-');
   return (ctx.motsSociete || []).some((w) => w.length >= 5 && morceaux.includes(w));
 }
+// Sous-adresse du domaine écrit dans le champ Contact (equipe@support.exemple.fr pour support@exemple.fr ; défaut vu sur de vrais
+// mails le 07/12). Un tiers peut aussi écrire depuis un sous-domaine (autre office, autre caisse : la liste des domaines
+// « parapluie » ne sera jamais complète, 2e relecture du 07/12) : un tel mail ne coche jamais rien et ne vaut pas demande faite,
+// il donne seulement une question.
+export function sousAdresse(adresse, ctx) {
+  const a = String(adresse || '').toLowerCase();
+  const d = domaine(a);
+  if (!a || !d || estMoi(a) || memeSociete(a, ctx)) return false;
+  const parapluie = (x) => C.domainesParapluie.some((p) => x === p || x.endsWith(`.${p}`));
+  return (ctx.domainesContact || []).some((x) => d.endsWith(`.${x}`) && !parapluie(x));
+}
 // Contexte d'une attente : adresses et noms du contact (contact « Vanessa Soubrier (Fideliance) <v.s@x.fr> » + qui du titre).
 export function contexteAttente(r, qui = '') {
   const texte = `${r.contact || ''} ${r.notes || ''}`;
@@ -100,7 +111,8 @@ export function contexteAttente(r, qui = '') {
   const motsSociete = [...jetons(paren || qui)].filter((w) => !VIDES.has(w) && !/^\d+$/.test(w));
   // sigles en capitales du contact (« Mme Martin (LCL) ») : liens courts mais sûrs (2e relecture du 07/12) ; formes de société écartées
   const sigles = [...new Set((String(r.contact || '').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig, ' ').match(/\b[A-Z]{2,3}\b/g) || []).filter((w) => !C.formesSociete.includes(w)))];
-  return { adresses, domaines, motsContact, motsSociete, sigles, conv: r.conversation_id || null };
+  const domainesContact = [...new Set((String(r.contact || '').match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig) || []).map((x) => domaine(x.toLowerCase())).filter((x) => domaines.includes(x)))];
+  return { adresses, domaines, domainesContact, motsContact, motsSociete, sigles, conv: r.conversation_id || null };
 }
 
 // Le texte propre d'un mail : sans la partie citée (« De : … », « Le … a écrit »), où sont souvent les mots de la question de Franck.
@@ -163,13 +175,13 @@ export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]
   const fil = (m) => !!(ctx.conv && m.conv && m.conv === ctx.conv);
   const personne = (m) => (ctx.adresses || []).includes(String(m.de || '').toLowerCase());
   const rang = (m) => (fil(m) ? 0 : personne(m) ? 1 : 2);
-  for (const m of recus.filter((x) => fil(x) || memeSociete(x.de, ctx)).sort((a, b) => rang(a) - rang(b))) {
+  for (const m of recus.filter((x) => fil(x) || memeSociete(x.de, ctx) || sousAdresse(x.de, ctx)).sort((a, b) => rang(a) - rang(b))) {
     const pj = piecesUtiles(m);
     const bonneAnnee = memesAnnees(el, `${pj.join(' ')} ${texteMail(m)}`);
     const cvPj = el.type === 'document' && pj.length ? couverture(el.mots, pj.join(' ')) : { trouves: 0, total: -1, part: 0 }; // total -1 : sans pièce jointe, jamais « assez »
     const cvTx = couverture(el.mots, texteMail(m));
     const ok = el.type === 'document' ? assez(cvPj, el) || (pj.length > 0 && assez(cvTx, el) && !estAccuse(m)) : assez(cvTx, el) && !estAccuse(m);
-    if (ok && bonneAnnee) return { etat: 'coche', preuve: preuveMail(m), etape: fil(m) ? 1 : 2 };
+    if (ok && bonneAnnee && (fil(m) || memeSociete(m.de, ctx))) return { etat: 'coche', preuve: preuveMail(m), etape: fil(m) ? 1 : 2 };
     garder(cvPj.part > cvTx.part ? cvPj : cvTx, preuveMail(m));
   }
   // 3. fichier rangé (documents seulement), daté d'après l'envoi

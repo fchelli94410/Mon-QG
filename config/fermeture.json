@@ -177,5 +177,6 @@
     "re": "\\b(avis de r[ée]ception|accus[ée] de r[ée]ception|lettre recommand[ée]e|recommand[ée]e? avec)\\b",
     "f": "i"
   },
+  "domainesParapluie": ["gouv.fr", "notaires.fr", "avocat.fr", "leboncoin.fr", "doctolib.fr"],
   "formesSociete": ["SA", "SAS", "SNC", "SCI", "SEL", "EI", "MME", "MR", "M"]
 }

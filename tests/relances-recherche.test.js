@@ -6,7 +6,7 @@
 // mémoire le rend pour les mots de l'élément ou le nom du contact.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluerAttente, depuisMemoire } from '../api/_fermeture.js';
+import { evaluerAttente, depuisMemoire, demandeEnvoyee, contexteAttente } from '../api/_fermeture.js';
 import { elementsInitiaux } from '../api/_coeur/ecrire2.js';
 
 const ENVOI = '2026-11-20';
@@ -120,4 +120,36 @@ test('2e relecture 1 : un sigle court du contact (LCL, AXA) suffit comme lien', 
   assert.equal(r.etat, 'coche');
   const r2 = un(attente('Attestation habitation 2025', { contact: 'Service clients (AXA)' }), { fichiers: [{ nom: '2026-11-24 - AXA - attestation habitation 2025.pdf', quand: '2026-11-24' }] });
   assert.equal(r2.etat, 'coche');
+});
+test('essai réel 4 (défaut vu sur de vrais mails le 07/12, rejoué en données inventées) : une sous-adresse du contact donne une question, jamais une coche', () => {
+  // contact dont le domaine ne porte pas le nom de la société : seule la règle du domaine connu joue
+  const r0 = attente('Toitures Durand : devis toiture', { contact: 'Paul Martin <paul@pm-conseil.fr>' });
+  const vu = (r, de) => un(r, { mails: [mail({ de, conv: 'FIL-9', pieces: ['devis toiture.pdf'] })] });
+  const sous = vu(r0, 'equipe@support.pm-conseil.fr');
+  assert.deepEqual([sous.etat, sous.fermer, sous.preuve.genre], ['probable', false, 'mail']);
+  assert.equal(vu(r0, 'compta@pm-conseil.fr').etat, 'coche', 'même domaine exact : coche comme avant');
+  assert.equal(vu(r0, 'Equipe@Support.PM-Conseil.FR').etat, 'probable', 'majuscules');
+  assert.equal(vu(r0, 'equipe@xpm-conseil.fr').etat, 'ouvert');
+  assert.equal(vu(r0, 'equipe@pm-conseil.fr.autre.com').etat, 'ouvert');
+  // plusieurs adresses dans le contact : chacune compte
+  const r2 = attente('Toitures Durand : devis toiture', { contact: 'Paul <paul@pm-conseil.fr>, Léa <lea@autre-cabinet.fr>' });
+  assert.equal(vu(r2, 'x@support.autre-cabinet.fr').etat, 'probable');
+  // domaine lu seulement dans les Notes : pas de sous-adresse (relecture du 07/12)
+  const rNotes = attente('Toitures Durand : devis toiture', { contact: 'Paul Martin', notes: 'écrit aussi à paul@pm-conseil.fr' });
+  assert.equal(vu(rNotes, 'equipe@support.pm-conseil.fr').etat, 'ouvert');
+  // domaine « parapluie » : un tiers écrit depuis un sous-domaine (autre office, préfecture) : rien, pas même une question
+  for (const [contact, de] of [['Office A <contact@notaires.fr>', 'x@paris.notaires.fr'], ['Service <bureau@interieur.gouv.fr>', 'x@prefecture.interieur.gouv.fr']]) {
+    assert.equal(vu(attente('Toitures Durand : devis toiture', { contact }), de).etat, 'ouvert', de);
+  }
+  // parapluie absent de la liste (autre office) : au pire une question, jamais une coche (2e relecture du 07/12)
+  assert.equal(vu(attente('Toitures Durand : devis toiture', { contact: 'Étude <s@commissaires-exemple.fr>' }), 'y@etude1.commissaires-exemple.fr').etat, 'probable');
+});
+test('essai réel 4 bis : un mail envoyé à une sous-adresse ne vaut pas demande faite (F4) ; à l’adresse exacte, si', () => {
+  const r = attente('Toitures Durand : devis toiture', { contact: 'Paul Martin <paul@pm-conseil.fr>' });
+  const ctx = contexteAttente(r);
+  const el = r.elements[0];
+  const envoye = (a) => demandeEnvoyee(el, { envoyes: [{ a: [a], objet: 'devis toiture', quand: '2026-11-21' }], depuisEnvoi: ENVOI, ctx });
+  assert.equal(envoye('paul@pm-conseil.fr'), true);
+  assert.equal(envoye('equipe@support.pm-conseil.fr'), false);
+  assert.equal(envoye('equipe@xpm-conseil.fr'), false);
 });
