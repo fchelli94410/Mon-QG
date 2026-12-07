@@ -4,7 +4,7 @@
 // Aucun calcul par l'IA : uniquement des règles écrites ici. Premier bloc = l'écran « Ce qui manque » ; les chiffres viendront ensuite.
 
 import { porteEcriture, avecVersion, enFile, anneesGestion } from './_porte.js'; // 05/12 (SEC1, ST2) ; 06/12 (V6) : période validée = motif + nouvelle version
-import { raisonSource, refuserStatutSaisi, raisonEmpreinte, montantDansPiece, clePiece, noteProuvee, noteAFaireVoir, chiffresDePerso, chiffresARelire, chiffresAFaireVoir } from './_verite.js';
+import { raisonSource, refuserStatutSaisi, raisonEmpreinte, montantDansPiece, clePiece, noteProuvee, noteAFaireVoir, chiffresDePerso, chiffresARelire, chiffresAFaireVoir, poserStatuts } from './_verite.js';
 import { valeurConnue, avecNotes, noterChiffreDans, impotsNonLus, valeursEnConflit, valeursAuChoix, proposerDans } from './_chiffres_connus.js'; // 06/12 : chiffres connus (V1), sortis pour la taille
 export { valeurConnue, avecNotes, noterChiffreDans, impotsNonLus };
 export { noteProuvee, noteAFaireVoir, chiffresDePerso, chiffresARelire, chiffresAFaireVoir }; // règles V1 des chiffres notés (api/_verite.js)
@@ -317,7 +317,7 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
   });
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
   for (const gr of groupes) { for (const k of Object.keys(gr.compte)) total[k] = (total[k] || 0) + gr.compte[k]; total.a_classer += gr.aClasser.length; }
-  return { societe: soc.id, nom: soc.nom, titre: soc.titre, resume: soc.resume, couleur: soc.couleur, an, aujourdhui: auj, total, groupes };
+  return { societe: soc.id, nom: soc.nom, titre: soc.titre, resume: soc.resume, couleur: soc.couleur, an, aujourdhui: auj, total, groupes, controle: poserStatuts(groupes, auj) }; // points 32 à 34 : statut V2 de chaque case, deux chiffres
 }
 
 // ---------- OneDrive ----------

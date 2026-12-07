@@ -31,7 +31,7 @@ import { voyant, voyantRobot, TACHES_ROBOT, bilanSuivant } from './_collecte_voy
 export { voyant, bilanSuivant };
 import { empreinteRegistre, ecartsCopieTest } from './_copie_test.js'; import { refuserHorsFormat, montantEnNombre } from './_formats.js'; // V8
 export { liasseLMNP };
- import { fermerAnnee } from './_annee_close.js';
+ import { fermerAnnee } from './_annee_close.js'; import { poserStatuts } from './_verite.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const LMNP = CONFIG_LMNP.chemins.LMNP;
@@ -551,7 +551,8 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   const boites = await import('./_boites.js').then((x) => x.boitesDeLEcran(null, biens, { an })).catch((e) => ({ etats: [], trous: [], erreur: e.message })); if (boites.erreur) erreursLecture.push(boites.erreur); // COL15 : boîte de facturation non lue = cases en manque « non vérifié » (à vérifier), source dans boites.trous ; année close jamais touchée
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
   for (const b of biens) { for (const k of Object.keys(b.compte)) total[k] += b.compte[k]; total.a_classer += (b.aClasser || []).length; }
-  const data = /** @type {any} */ ({ an, premiereAnnee: CONFIG_LMNP.premiereAnnee || null, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions, verifPartout: { fichiers: partout.length, erreur: partoutErreur, ms: msPartout }, erreursLecture, boites, doublons, fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches.size } });
+  const majCalc = new Date().toISOString(), controle = poserStatuts(biens, majCalc); // points 32 à 34 : statut V2 de chaque case, deux chiffres
+  const data = /** @type {any} */ ({ an, premiereAnnee: CONFIG_LMNP.premiereAnnee || null, aujourdhui: auj, maj: majCalc, controle, total, biens, attendus, pointage, questions, verifPartout: { fichiers: partout.length, erreur: partoutErreur, ms: msPartout }, erreursLecture, boites, doublons, fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches.size } });
   if (fichesErreur) { data.sourcesNonLues = [messageFiches(fichesErreur)]; data.fiable = false; }
   // 03/12 : l'écran se vérifie lui-même à chaque calcul ; un point déjà réglé (registre) ne ressort pas, et on dit pourquoi
   const ac = autocontroleEtat(data);

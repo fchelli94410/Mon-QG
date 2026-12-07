@@ -2,6 +2,7 @@
 // Les règles sont côté serveur (api/_gestion.js) ; ici on affiche et on enregistre les réponses de Franck.
 (function () {
   const app = document.getElementById('app');
+  const ligneControle = (d) => { const k = d && d.controle; const t = d && d.maj && !isNaN(new Date(d.maj)) ? new Date(d.maj) : null; if (!t) return ''; const o = { timeZone: 'Europe/Paris' }; const quand = `Dernière vérification le ${t.toLocaleDateString('fr-FR', { ...o, day: '2-digit', month: '2-digit', year: 'numeric' })} à ${t.toLocaleTimeString('fr-FR', { ...o, hour: '2-digit', minute: '2-digit' })} (heure de Paris)`; return `<span title="Statut posé par le contrôle automatique (liste des dossiers lue à ce calcul), jamais à la main">${quand}${k ? ` · ${k.verifiees} vérifiées / ${k.nonVerifiables} non vérifiables${k.aReverifier ? ` · ${k.aReverifier} à revérifier` : ''}` : ''}</span>`; }; // points 32 à 34 (V4)
   const MOIS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const ETATS = { ok: 'Reçu', manque: 'Manquant', a_verifier: 'À vérifier', a_reverifier: 'À revérifier (deux valeurs)', a_venir: 'À venir', introuvable: 'Introuvable' };
   // 07/12 (T13) : sociétés tenues lues dans public/reglages.js (écrit depuis config/gestion.json)
@@ -42,12 +43,11 @@
   }
 
   function entete() {
-    const maj = donnees ? new Date(donnees.maj).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
     const ans = [an - 1, an, an + 1].filter((x) => x >= ((donnees && donnees.premiereAnnee) || 0) && x <= new Date().getFullYear()); // 07/12 (T13) : première année lue dans les réglages
     return `<header class="entete"><h1>Gestion</h1>
       <div class="societes">${SOCIETES.map(([id, nom]) => `<button data-soc="${id}" class="${id === societe ? 'actif' : ''}">${esc(nom)}</button>`).join('')}</div>
       <div class="an">${ans.map((x) => `<button data-an="${x}" class="${x === an ? 'actif' : ''}">${x}</button>`).join('')}</div>
-      <div class="droite">${maj ? `<span>Vérifié à ${maj}</span>` : ''}${window.LMNPJeu && window.LMNPJeu.alerte ? window.LMNPJeu.alerte(donnees) : ''}<button class="btn" id="actu">Actualiser</button></div></header>`;
+      <div class="droite">${ligneControle(donnees)}${window.LMNPJeu && window.LMNPJeu.alerte ? window.LMNPJeu.alerte(donnees) : ''}<button class="btn" id="actu">Actualiser</button></div></header>`;
   }
 
   function changer(fn) { fn(); donnees = null; history.replaceState(null, '', '/gestion?s=' + societe); app.innerHTML = entete() + '<p class="charge">Lecture de OneDrive…</p>'; brancher(); charger(); }
@@ -159,7 +159,7 @@
   }
   function carteGroupe(gr) {
     const attendus = gr.compte.ok + gr.compte.manque + gr.compte.a_verifier + (gr.compte.a_reverifier || 0); // 04/12 : un document tranché « introuvable » (ex. contrat Cleerz) ne fait plus baisser le %
-    const pct = attendus ? Math.round((gr.compte.ok / attendus) * 100) : 100;
+    const nv = gr.controle ? gr.controle.nonVerifiables : 0, pct0 = attendus ? Math.round((gr.compte.ok / attendus) * 100) : 100, pct = nv > 0 && pct0 >= 100 ? 99 : pct0; // V4 : jamais 100 % tant qu'une case n'est pas vérifiée
     const alerte = gr.dossiersAbsents.length ? `<p class="alerte">Dossier introuvable dans OneDrive : ${gr.dossiersAbsents.map(esc).join(', ')}</p>` : '';
     return `<section class="bien-carte"><div class="bien-tete"><h3>${esc(gr.nom)}</h3><span class="gestion">${esc(gr.gestion)}</span>
       <span class="jauge" style="color:var(${pct === 100 ? '--ok' : gr.compte.manque ? '--manque' : '--verif'})">${pct} % reçu</span></div>${alerte}
