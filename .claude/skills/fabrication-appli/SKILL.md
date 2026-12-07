@@ -69,6 +69,13 @@ Une exigence sans ces 4 réponses n'est pas signable.
 
 - Rien n'est deviné. Toute information affichée est un enregistrement : valeur + source (ligne de relevé, pièce avec
   empreinte, mail reçu, page datée) + date + méthode. Sans source, la case reste blanche avec la raison.
+- Deviner, c'est aussi déduire : comparer plusieurs fichiers pour en tirer une valeur, conclure d'après des mots
+  (« ce doit être un parking »), d'après un nom de fichier ou d'après ce qui manque. C'est interdit. Une valeur
+  est « vérifiée » seulement si elle est lue telle quelle dans une source, ou si deux sources indépendantes
+  donnent la même. Sinon : « incomplet » ou « à vérifier », avec ce qu'il faut fournir.
+- Chaque consigne donnée à un agent recopie cette règle. Chaque relecture classe GRAVE toute valeur devinée ou
+  déduite au lieu d'être lue. Si les relectures trouvent sans cesse de nouveaux cas rares, c'est le signe qu'on
+  devine : on change de méthode (source lue ou « à vérifier »), on n'ajoute pas de nouvelles exceptions.
 - Une information sûre à 100 % se voit (par exemple case verte) ; le reste non.
 - En cas de doute : on demande à Franck, une question à la fois.
 - Contrôles croisés obligatoires : chaque total recoupé avec une source externe (banque, récapitulatif des
