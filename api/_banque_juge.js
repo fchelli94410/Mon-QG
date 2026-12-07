@@ -8,7 +8,10 @@ export const DELAI_JUSTIFIER = 45;
 // 07/12 (COL21, relecture) : débit rapproché d'une facture en devise au taux ESTIMÉ (moyenne BCE de l'année pas encore publiée) :
 // jamais « justifié » ; compté à part (aConfirmer), bloquant, jamais 100 % ; redevient « justifié » dès que la moyenne est connue.
 export const A_CONFIRMER = 'à confirmer (taux estimé)';
-export const STATUTS_BANQUE = new Set(['justifié', 'décidé', 'sans facture', 'à justifier', A_CONFIRMER]);
+// 07/12 (COL21, 2e relecture) : débit d'une société pris par le nom d'un papier sans contrôle lu (devise ou montant non lus, contrôles
+// non lus) : jamais « justifié » ; compté à part (aVerifierControle), bloquant, jamais 100 %.
+export const A_VERIFIER_CONTROLE = 'à vérifier (contrôle non lu)';
+export const STATUTS_BANQUE = new Set(['justifié', 'décidé', 'sans facture', 'à justifier', A_CONFIRMER, A_VERIFIER_CONTROLE]);
 
 const JOUR = 86400000;
 const resume = (l) => ({ cle: l.cle, compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, statut: l.statut });
@@ -146,7 +149,7 @@ export function comptesManquants({ couverture, comptes = null, an, maintenant })
 /** @param {any[]|null|undefined} lignes @param {number} [maintenant] @param {{ attendue?: boolean, an?: number|string|null, couverture?: { compte?: string, du?: string, au?: string }[]|null, comptes?: any[]|null, nonLus?: { compte?: string, nom?: string, raison?: string }[] }} [o] */
 export function jugerBanque(lignes, maintenant = Date.now(), { attendue = false, an = null, couverture = null, comptes = null, nonLus = [] } = {}) {
   const parStatut = { 'justifié': 0, 'décidé': 0, 'sans facture': 0, 'à justifier': 0 };
-  const enRetard = [], sansStatut = [], sansPapier = [], aConfirmer = [];
+  const enRetard = [], sansStatut = [], sansPapier = [], aConfirmer = [], aVerifierControle = [];
   let total = 0;
   for (const l of lignes || []) {
     if (!l || l.sens === 'credit') continue;
@@ -156,11 +159,12 @@ export function jugerBanque(lignes, maintenant = Date.now(), { attendue = false,
     if (statut !== l.statut) sansPapier.push(resume(l));
     parStatut[statut] = (parStatut[statut] || 0) + 1;
     if (statut === A_CONFIRMER) { aConfirmer.push(resume(l)); continue; }
+    if (statut === A_VERIFIER_CONTROLE) { aVerifierControle.push(resume(l)); continue; }
     if (statut !== 'à justifier') continue;
     const t = Date.parse(String(l.date || '') + 'T12:00:00Z');
     if (Number.isNaN(t) || (maintenant - t) / JOUR > DELAI_JUSTIFIER + 0.5) enRetard.push(resume(l));
   }
-  const base = { total, parStatut, enRetard, sansStatut, sansPapier, ...(aConfirmer.length ? { aConfirmer } : {}) };
+  const base = { total, parStatut, enRetard, sansStatut, sansPapier, ...(aConfirmer.length ? { aConfirmer } : {}), ...(aVerifierControle.length ? { aVerifierControle } : {}) };
   if (attendue) {
     const annee = an != null ? Number(an) : Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric' }).format(new Date(maintenant)));
     const manquants = comptesManquants({ couverture: couverture || couvertureDesLignes(lignes), comptes, an: annee, maintenant });
@@ -172,9 +176,9 @@ export function jugerBanque(lignes, maintenant = Date.now(), { attendue = false,
       const raison = [...manquants.map(dire), ...nl.map((r) => `relevé non lu : ${[r.compte, r.nom].filter(Boolean).join(' ')}${r.raison ? ` (${r.raison})` : ''}`)].join(' ; ');
       return { ...base, moisManquants, comptesManquants: manquants, nonLus: nl, etat: 'contrôle impossible', raison, bloquant: true };
     }
-    return { ...base, moisManquants: [], comptesManquants: [], ...(enRetard.length || sansStatut.length || aConfirmer.length ? { etat: 'bloquant', bloquant: true } : { etat: 'ok', bloquant: false }) };
+    return { ...base, moisManquants: [], comptesManquants: [], ...(enRetard.length || sansStatut.length || aConfirmer.length || aVerifierControle.length ? { etat: 'bloquant', bloquant: true } : { etat: 'ok', bloquant: false }) };
   }
-  const bloquant = enRetard.length > 0 || sansStatut.length > 0 || aConfirmer.length > 0;
+  const bloquant = enRetard.length > 0 || sansStatut.length > 0 || aConfirmer.length > 0 || aVerifierControle.length > 0;
   return { ...base, etat: bloquant ? 'bloquant' : 'ok', bloquant };
 }
 

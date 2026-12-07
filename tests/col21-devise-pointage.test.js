@@ -4,11 +4,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { jugerDebitsSociete, rapprocherFacturesDevise, fichierBanque } from '../api/_banque_societe.js';
-import { tauxInfo, rapprocherDevise, marquerDisparus, controlerFacture, facturesDisparues, BCE, CONFIG } from '../api/_facture_controle.js';
-import { A_CONFIRMER } from '../api/_banque_juge.js';
+import { tauxInfo, rapprocherDevise, marquerDisparus, controlerFacture, facturesDisparues, rappelTauxBce, BCE, CONFIG } from '../api/_facture_controle.js';
+import { A_CONFIRMER, A_VERIFIER_CONTROLE } from '../api/_banque_juge.js';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { debitsSociete, SOCIETES } from '../api/_gestion.js';
+import { debitsSociete, SOCIETES, decisionGestionValide } from '../api/_gestion.js';
 
 const MAINTENANT = Date.parse('2026-12-07T12:00:00Z');
 const op = (date, libelle, montant) => ({ compte: '512001', date, libelle, montant, sens: 'debit' });
@@ -60,7 +60,7 @@ test('aucun débit à ±3 % : manque, et la facture en devise n’est jamais pri
   const r = juger([op('2025-03-06', 'Carte Anthropic', 18.4)], [FACT], [ctl('a1')], { an: 2025 }); // 18,40 € = +3,96 %
   assert.equal(r.facturesDevise[0].statut, 'manque');
   assert.equal(ligne(r, 'Carte Anthropic').statut, 'à justifier', 'sans le contrôle, le nom « Anthropic » l’aurait justifié « approx »');
-  const sans = juger([op('2025-03-06', 'Carte Anthropic', 18.4)], [FACT], null, { an: 2025 });
+  const sans = juger([op('2025-03-06', 'Carte Anthropic', 18.4)], [FACT], undefined, { an: 2025 });
   assert.equal(ligne(sans, 'Carte Anthropic').statut, 'justifié', 'témoin : rapprochement par le nom sans contrôle');
   const loin = juger([op('2025-06-30', 'Carte Anthropic', 17.7)], [FACT], [ctl('a1')], { an: 2025 });
   assert.equal(loin.facturesDevise[0].statut, 'manque', 'débit hors de la fenêtre de la facture (7 j avant, 45 j après)');
@@ -157,9 +157,9 @@ test('fichier disparu : retiré des contrôles listés, rendu à part avec le st
 test('MINEUR 7 : les fichiers disparus sont jugés hors du pointage bancaire (société sans relevés configurés comprise)', () => {
   const src = fs.readFileSync(new URL('../api/_gestion.js', import.meta.url), 'utf8');
   const etat = src.slice(src.indexOf('export async function etatGestion'));
-  assert.match(etat, /facturesDisparues\(await pCtl/, 'appelé dans etatGestion, pas dans debitsSociete (qui s’arrête sans relevés)');
+  assert.match(etat, /constatsFactures\(pCtl/, 'appelé dans etatGestion, pas dans debitsSociete (qui s’arrête sans relevés)');
   const deb = src.slice(src.indexOf('export async function debitsSociete'), src.indexOf('export async function etatGestion'));
-  assert.doesNotMatch(deb, /facturesDisparues\(/);
+  assert.doesNotMatch(deb, /constatsFactures\(|facturesDisparues\(/);
 });
 
 test('MOYEN 3 : la copie .msg d’une facture en devise ne justifie jamais par son nom un débit en euros ; deux copies contrôlées = une facture', () => {
@@ -225,4 +225,97 @@ test('pointage des sociétés : contrôles non lus = dit, jamais tu', async () =
   const lire = async () => ({ 512001: [{ nom: '2026-07 cc.pdf', texte }] });
   const { erreurs } = await debitsSociete('t', fci, 2026, new Map(), {}, lire, { controles: async () => { throw new Error('Supabase a répondu 503'); } });
   assert.ok(erreurs.some((e) => /factures en devise non rapprochées.*503/.test(e)), erreurs.join(' | '));
+});
+
+// ---------- 2e relecture du 07/12 ----------
+test('2e relecture GRAVE : pièce « pas une facture » (devis, en dollars ou non) ou en devise : jamais un justificatif par son nom', () => {
+  const devis = { id: 'q1', nom: '2025-03-05 Anthropic quote.pdf' };
+  const pasFacture = { id: 'q1', nom: devis.nom, societe: 'fci', alertes: [], infos: ['pas une facture'], annee: 2025 };
+  const r = juger([op('2025-03-06', 'Carte Anthropic', 17.85)], [devis], [pasFacture], { an: 2025 });
+  assert.equal(r.lignes[0].statut, 'à justifier', 'le devis ne justifie pas le débit par son nom');
+  const enDollars = juger([op('2025-03-06', 'Carte Anthropic', 17.85)], [devis], [{ ...pasFacture, devise: 'USD', montant_devise: 20 }], { an: 2025 });
+  assert.equal(enDollars.lignes[0].statut, 'à justifier');
+  assert.equal(enDollars.facturesDevise, undefined, 'un devis n’est pas une facture à rapprocher');
+});
+
+test('2e relecture MOYEN : papier pris par le nom sans contrôle lu = « à vérifier (contrôle non lu) », compté à part, jamais vert', () => {
+  const recu = { id: 'r1', nom: '2025-03-06 Anthropic recu.pdf' }, d = [op('2025-03-06', 'Carte Anthropic', 17.85)];
+  for (const [controles, raison] of [[[], /sans contrôle lu/], [[ctl('r1', { devise: null, montant_devise: null })], /sans contrôle lu/], [null, /contrôles des factures non lus/]]) {
+    const r = juger(d, [recu], controles, { an: 2025 });
+    assert.equal(r.lignes[0].statut, A_VERIFIER_CONTROLE, JSON.stringify(controles));
+    assert.match(r.lignes[0].raison, raison);
+    assert.equal(r.aVerifierControle.length, 1);
+    assert.equal(r.parStatut['justifié'], 0);
+    assert.equal(r.bloquant, true);
+  }
+});
+
+test('2e relecture MOYEN : pointage en euros des factures contrôlées intact (montant lu = débit au centime), autre montant refusé', () => {
+  const recu = { id: 'r1', nom: '2025-03-06 Anthropic recu.pdf' }, d = [op('2025-03-06', 'Carte Anthropic', 17.85)];
+  const ok = juger(d, [recu], [ctl('r1', { devise: 'EUR', montant_devise: 17.85 })], { an: 2025 });
+  assert.equal(ok.lignes[0].statut, 'justifié');
+  assert.equal(ok.lignes[0].montantLu, true);
+  assert.equal(juger(d, [recu], [ctl('r1', { devise: 'EUR', montant_devise: 18.85 })], { an: 2025 }).lignes[0].statut, 'à justifier', 'montant lu différent : jamais pris par le nom');
+  assert.equal(juger(d, [{ id: 'r2', nom: '2025-03-06 Anthropic 17,85 €.pdf' }], [], { an: 2025 }).lignes[0].statut, 'justifié', 'montant au centime dans le nom (V5) : inchangé');
+  assert.equal(juger(d, [recu], undefined, { an: 2025 }).lignes[0].statut, 'justifié', 'société sans contrôles : inchangé');
+});
+
+test('2e relecture MOYEN : débit déjà décidé, couvert par une règle ou justifié : la vraie raison est dite, et Franck peut fermer', () => {
+  const d = [op('2025-03-06', 'Carte Anthropic', 17.7)], cle = 'banque|512001|2025-03-06|17.70';
+  const decide = juger(d, [FACT], [ctl('a1')], { an: 2025, decisions: { [cle]: 'perso : payé par erreur' } });
+  assert.equal(decide.facturesDevise[0].statut, 'déjà couvert');
+  assert.match(decide.facturesDevise[0].raison, /déjà décidé \(perso : payé par erreur\)/);
+  assert.equal(decide.facturesDevise[0].cle, 'devise|a1');
+  const regle = juger(d, [FACT], [ctl('a1')], { an: 2025, regles: [{ re: 'Anthropic', piece: false, raison: 'abonnement perso' }] });
+  assert.match(regle.facturesDevise[0].raison, /sans facture par règle \(abonnement perso\)/);
+  const recu = juger(d, [FACT, { nom: '2025-03-06 Anthropic 17,70 €.pdf' }], [ctl('a1')], { an: 2025 });
+  assert.match(recu.facturesDevise[0].raison, /justifié par 2025-03-06 Anthropic 17,70 €\.pdf/);
+  assert.equal(recu.bloquant, true, 'ouverte tant que Franck n’a pas tranché');
+  const ferme = juger(d, [FACT, { nom: '2025-03-06 Anthropic 17,70 €.pdf' }], [ctl('a1')], { an: 2025, decisions: { 'devise|a1': 'payée par ce débit, reçu en euros' } });
+  assert.equal(ferme.facturesDevise[0].statut, 'fermée');
+  assert.equal(ferme.bloquant, false);
+  const fci = Object.values(SOCIETES).find((s) => s.id === 'fci');
+  assert.equal(decisionGestionValide('devise|01ABCDEF!123', 'payée par ce débit', fci), true);
+  assert.equal(decisionGestionValide('devise|01ABCDEF!123', 'x', fci), false);
+});
+
+test('2e relecture MINEUR : un homonyme rangé chez une autre société ne cache pas une facture disparue', () => {
+  const lus = new Map([['02 - Activités Professionnelles/21.FCI/2025', { fichiers: [] }]]);
+  const c = [ctl('zz', { devise: 'EUR', nom: 'Facture 2025-03.pdf' })];
+  const ailleurs = facturesDisparues(c, { lus, partout: [{ nom: 'Facture 2025-03.pdf', dossier: '02 - Activités Professionnelles/22.Chelsy Invest/2025' }], an: 2025 });
+  assert.deepEqual(ailleurs.facturesDisparues, [{ id: 'zz', nom: 'Facture 2025-03.pdf' }]);
+  const chezSoi = facturesDisparues(c, { lus, partout: [{ nom: 'Facture 2025-03.pdf', dossier: '02 - Activités Professionnelles/21.FCI/2026/Archive' }], an: 2025 });
+  assert.deepEqual(chezSoi, {});
+});
+
+test('2e relecture MINEUR : devise sans taux (SEK) = « taux inconnu », pas « aucun débit »', () => {
+  const r = juger([op('2025-03-06', 'Carte Anthropic', 17.7)], [FACT], [ctl('a1', { devise: 'SEK', montant_devise: 200 })], { an: 2025 });
+  assert.equal(r.facturesDevise[0].statut, 'taux inconnu');
+  assert.match(r.facturesDevise[0].raison, /taux SEK inconnu/);
+});
+
+test('2e relecture MINEUR : copie sans date et d’un autre nom : même empreinte = une facture ; sinon une seule question pour les deux', () => {
+  const copie = { id: 'a1c', nom: 'Anthropic copie.msg' }, d = [op('2025-03-06', 'Carte Anthropic', 17.7)];
+  const doute = juger(d, [FACT, copie], [ctl('a1'), ctl('a1c', { nom: copie.nom })], { an: 2025 });
+  assert.equal(doute.facturesDevise.length, 1, 'une seule question pour les deux pièces');
+  assert.equal(doute.facturesDevise[0].statut, 'question');
+  assert.deepEqual(doute.facturesDevise[0].fichiers, [FACT.nom, copie.nom]);
+  assert.equal(doute.lignes[0].statut, 'à justifier');
+  const emp = juger(d, [{ ...FACT, empreinte: 'H1' }, { ...copie, empreinte: 'H1' }], [ctl('a1'), ctl('a1c', { nom: copie.nom })], { an: 2025 });
+  assert.deepEqual(emp.facturesDevise.map((x) => [x.fichier, x.statut]), [[FACT.nom, 'rapprochée']]);
+});
+
+test('2e relecture MINEUR : rappel daté en janvier pour ajouter la moyenne BCE de l’année écoulée', () => {
+  assert.match(rappelTauxBce('2027-01-05'), /moyenne BCE 2026 à ajouter dans config\/taux-bce\.json/);
+  assert.equal(rappelTauxBce('2026-12-07'), null, '2025 déjà dans le fichier');
+  const src = fs.readFileSync(new URL('../api/_outils_notes.js', import.meta.url), 'utf8');
+  assert.match(src, /rappel_taux_bce: d\.rappelTauxBce/, 'montré par etat_gestion');
+});
+
+test('2e relecture MINEUR : api/_gestion.js sans lignes entassées : morceaux sortis dans api/_gestion_debits.js', () => {
+  const src = fs.readFileSync(new URL('../api/_gestion.js', import.meta.url), 'utf8');
+  assert.ok(!src.split('\n').some((l) => /;\s*;/.test(l)), 'aucun « ;; »');
+  assert.ok(!src.split('\n').some((l) => /COL21/.test(l) && l.length > 200), 'lignes COL21 courtes');
+  const deb = fs.readFileSync(new URL('../api/_gestion_debits.js', import.meta.url), 'utf8');
+  for (const f of ['releveDecembre', 'controlesSociete', 'controlesOuErreur', 'constatsFactures']) assert.match(deb, new RegExp(`export async function ${f}`));
 });

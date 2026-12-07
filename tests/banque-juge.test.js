@@ -8,7 +8,7 @@ const now = Date.parse('2026-12-05T12:00:00Z');
 
 test('délai : 45 jours, statuts connus', () => {
   assert.equal(DELAI_JUSTIFIER, 45);
-  assert.deepEqual([...STATUTS_BANQUE].sort(), ['décidé', 'justifié', 'sans facture', 'à justifier', 'à confirmer (taux estimé)'].sort());
+  assert.deepEqual([...STATUTS_BANQUE].sort(), ['décidé', 'justifié', 'sans facture', 'à justifier', 'à confirmer (taux estimé)', 'à vérifier (contrôle non lu)'].sort());
 });
 
 test('bornes 45 / 46 jours : seul le débit de plus de 45 jours bloque', () => {

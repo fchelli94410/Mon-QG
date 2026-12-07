@@ -81,6 +81,8 @@ export function decisionGestionValide(cle, decision, soc = null) {
   // 05/12 (COL5) : un débit de la banque tranché (raison écrite : « sans facture : … », « perso », « papier : … »)
   // 06/12 (COL12) : + une entrée d'argent tranchée, clé terminée par « |c » (2e, 3e entrée identique du jour : « |c2 », « |c3 »)
   if (/^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d(\|c([2-9]|[1-9]\d)?)?$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || ['fci', 'chelsy'].includes(/** @type {any} */ (soc).id));
+  // 07/12 (COL21) : facture en devise sans débit libre (déjà couvert ailleurs) fermée par Franck, raison écrite
+  if (/^devise\|[\w!.-]{4,200}$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || ['fci', 'chelsy'].includes(/** @type {any} */ (soc).id));
   if (/^fic\|[\w!.-]{4,200}$/.test(cle)) {
     if (decision === 'ignore' || decision === 'doublon' || decision === 'suivre') return true; // 05/12 (COL4) : doublon = ce fichier seul, rien appris
     const v = /^([a-z0-9]+)\|([a-z0-9]+)$/i.exec(decision);
@@ -341,7 +343,6 @@ async function attendusMonQG(soc) {
 
 const caches = new Map(); // société|an → { t, data }
 export const viderCaches = () => caches.clear(); // après un choix de Franck (api/_trancher.js)
-const CACHE_DECEMBRE = new Map(); // compte|année d'avant → { t, l } : relevé de décembre lu (COL20)
 // 20/11 (audit) : Object.hasOwn → « __proto__ », « constructor », « toString » sont des sociétés inconnues (pas une erreur 500)
 export const societeDe = (id) => (typeof id === 'string' && Object.hasOwn(SOCIETES, id) ? SOCIETES[id] : null);
 // 05/12 soir : chronomètre par étape (ms depuis le début), lu par le contrôle de nuit même quand l'écran est coupé (lenteur à trouver)
@@ -457,41 +458,15 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
   const { jugerDebitsSociete } = await import('./_banque_societe.js');
   const fichiers = [...lus.values()].flatMap((v) => (v && v.fichiers) || []).filter((f, i, t) => t.findIndex((y) => y.id === f.id) === i);
   // règles propres au compte d'abord (compte-titres), puis celles de la société
-  const juge = jugerDebitsSociete({ operations, fichiers, regles: [...regles, ...(rcfg.regles || [])], decisions, attendue: true, an, couverture, comptes: rcfg.comptes || [{ compte: rcfg.compte }], nonLus, controles: !deps.controles ? null : await Promise.resolve().then(deps.controles).catch((e) => { if (e.reconnect) throw e; erreurs.push(`factures en devise non rapprochées : contrôles des factures non lus (${e.message})`); return null; }), ...(deps.aujourdhui ? { maintenant: Date.parse(deps.aujourdhui + 'T12:00:00Z') } : {}) }); // V3 : un mois attendu sans relevé lu, compte par compte, ou un relevé illisible
+  const controles = await (await import('./_gestion_debits.js')).controlesOuErreur(deps, erreurs); // 07/12 (COL21) : null = non lus (dit)
+  const juge = jugerDebitsSociete({ operations, fichiers, regles: [...regles, ...(rcfg.regles || [])], decisions, attendue: true, an, couverture, comptes: rcfg.comptes || [{ compte: rcfg.compte }], nonLus, controles, ...(deps.aujourdhui ? { maintenant: Date.parse(deps.aujourdhui + 'T12:00:00Z') } : {}) }); // V3 : un mois attendu sans relevé lu, compte par compte, ou un relevé illisible
   // 06/12 (COL12) : les entrées d'argent aussi : reconnue = classée, inconnue = question obligatoire, mois vide = sans objet
   const { jugerEntrees } = await import('./_banque_entrees.js');
   const e = jugerEntrees({ operations, regles: [...regles, ...(rcfg.regles || [])], familles: (CONFIG_GESTION.entrees && CONFIG_GESTION.entrees.familles) || [], decisions, couverture });
   const entrees = { ...e, lignes: undefined, ...(e.questions.length ? { consigne: CONSIGNE_ENTREES } : {}) };
   // 06/12 (COL20) : débits par mois pour la case générique « Factures et justificatifs du mois », débits récurrents sans case
-  // récurrence décembre → janvier : s'il y a des débits en janvier, le dernier relevé du compte principal de l'année d'avant est lu
-  // (un seul PDF) ; ses débits de décembre, jugés par les règles seules, ne servent qu'à la paire décembre-janvier
-  const principal = ((rcfg.comptes || [])[0] || { compte: rcfg.compte }).compte;
-  let precedent = /** @type {{ debits: any[], lu: boolean, erreur?: string } | null} */ (null);
-  if (operations.some((o) => o.sens === 'debit' && o.compte === principal && String(o.date).startsWith(`${an}-01`))) {
-    precedent = { debits: [], lu: false };
-    const av = Number(an) - 1;
-    try {
-      // 06/12 (revue COL20) : le relevé de décembre ne change plus ; gardé 6 h en mémoire (lecture OneDrive réelle seulement)
-      const cleDec = `${principal}|${av}|${JSON.stringify(rcfg.dossier || '')}`;
-      const c = lire ? null : CACHE_DECEMBRE.get(cleDec);
-      const l = c && Date.now() - c.t < 6 * 3600000 ? c.l : (await (lire || relevesComptes)(at, rcfg, av, { dernier: true, seulPrincipal: true }))[principal];
-      if (!Array.isArray(l)) precedent.erreur = l ? `relevé de décembre ${av} non lu : ${l.erreur}` : `relevé de décembre ${av} absent : récurrence décembre → janvier non vérifiée`;
-      else if (!l.length) precedent.erreur = `relevé de décembre ${av} absent : récurrence décembre → janvier non vérifiée`;
-      else {
-        // revue COL20 : seul un relevé vraiment lu ET qui va jusqu'en décembre compte (scan illisible ou relevé de novembre = dit)
-        const ops = [], lus = [];
-        for (const r of l) { const x = /** @type {any} */ (lireReleveCA(r.texte, { an: av })); if (x.du) { lus.push({ nom: r.nom, au: String(x.au) }); ops.push(...x.operations.filter((o) => String(o.date).startsWith(`${av}-12`)).map((o) => ({ ...o, compte: principal }))); } }
-        const finAu = lus.map((x) => x.au).sort().pop() || '';
-        if (!lus.length) precedent.erreur = `relevé de décembre ${av} illisible (${l.map((r) => r.nom).join(', ')}) : récurrence décembre → janvier non vérifiée`;
-        else if (finAu < `${av}-12`) precedent.erreur = `relevé de décembre ${av} absent (dernier relevé rangé : ${lus.map((x) => x.nom).join(', ')}, jusqu'au ${finAu}) : récurrence décembre → janvier non vérifiée`;
-        else {
-          precedent.lu = true;
-          precedent.debits = jugerDebitsSociete({ operations: ops, fichiers: [], regles: [...regles, ...(rcfg.regles || [])], decisions }).lignes;
-          if (!lire) CACHE_DECEMBRE.set(cleDec, { t: Date.now(), l });
-        }
-      }
-    } catch (e) { if (/** @type {any} */ (e).reconnect) throw e; precedent.erreur = `relevé de décembre ${av} non lu : ${/** @type {any} */ (e).message}`; }
-  }
+  // récurrence décembre → janvier (COL20) : api/_gestion_debits.js › releveDecembre
+  const precedent = await (await import('./_gestion_debits.js')).releveDecembre({ at, rcfg, an, operations, regles: [...regles, ...(rcfg.regles || [])], decisions, lire });
   const generique = (await import('./_case_generique.js')).resumeGenerique({ lignes: juge.lignes, operations, couverture, rcfg, docs: soc.groupes.flatMap((gr) => gr.docs), an, societe: soc.nom, maintenant: deps.aujourdhui ? Date.parse(deps.aujourdhui + 'T12:00:00Z') : Date.now(), precedent });
   return { juge: { ...juge, lignes: undefined, entrees, generique, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || e.bloquant, consigne: juge.aJustifier.length ? 'Chaque débit « à justifier » : cherche son papier (chercher_document), sinon demande-le à Franck ; débit sans facture possible : decider_gestion avec cle = aJustifier[].cle et la raison prouvée.' : undefined }, erreurs };
 }
@@ -537,7 +512,9 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   const rcfg = soc.id === 'perso' ? null : await import('./_config.js').then((m) => /** @type {any} */ ({ fci: m.FCI, chelsy: m.CHELSY })[soc.id]?.releves);
   const pReleves = rcfg ? import('./_releves.js').then((m) => m.relevesComptes(at, rcfg, an)) : null;
   if (pReleves) pReleves.catch(() => {}); // attendu plus bas ; jamais de rejet « non suivi » si une autre lecture casse avant
-  const pCtl = import('./_facture_controle.js').then((m) => (m.CONFIG.societes[soc.id] ? m.controlesDeSociete(soc.id) : undefined)); pCtl.catch(() => {}); // 07/12 (COL21) : contrôles des factures (devise, fichiers disparus)
+  // 07/12 (COL21) : contrôles des factures (devise, fichiers disparus), lus pendant le reste
+  const pCtl = import('./_gestion_debits.js').then((m) => m.controlesSociete(soc.id));
+  pCtl.catch(() => {});
   let erreursAnciens = null;
   const pAnciens = soc.id !== 'perso' ? null : import('./_souvenirs.js').then((m) => Promise.all([1, 2, 3, 4, 5].map((k) => m.fichiersDesAnnees([an - k])))).then((l) => l.flat()).catch((e) => { erreursAnciens = `avis d'impôt des années passées non vérifiés : ${e.message}`; return []; }); // audit 9
   const [, [decisionsAn, autresDec, attendus], partout, envois, notes] = await Promise.all([pDossiers, pDec, pPartout, pEnvois, pNotes]);
@@ -564,7 +541,10 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
     data.chiffresAFaireVoir = notesErreur ? [] : chiffresAFaireVoir(notes, PERSO);
     if (notesErreur) data.chiffresNonLus = `notes non lues : ${notesErreur}`;
   }
-  Object.assign(data, (await import('./_facture_controle.js')).facturesDisparues(await pCtl.catch(() => null), { lus, partout, partoutErreur, an, autresIds: doublons.map((d) => d.id) }));; top('calcul et années passées'); // 07/12 (COL21) : fichiers disparus, toute société à contrôles (relevés configurés ou non)
+  // 07/12 (COL21) : fichiers disparus (toute société à contrôles, relevés configurés ou non) et rappel de la moyenne BCE
+  const fd = { lus, partout, partoutErreur, an, autresIds: doublons.map((d) => d.id), aujourdhui: auj };
+  Object.assign(data, await (await import('./_gestion_debits.js')).constatsFactures(pCtl, fd));
+  top('calcul et années passées');
   data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`).concat(erreursDecisions, erreursBanque, erreursDebits, data.erreursLectureAnciens || []);
   delete data.erreursLectureAnciens;
   Object.assign(data, await import('./_case_generique.js').then((m) => m.appliquerCaseGenerique(data, jugeBanque && /** @type {any} */ (jugeBanque).generique, m.idsGeneriques(soc)))); // COL20 : jamais verte seule

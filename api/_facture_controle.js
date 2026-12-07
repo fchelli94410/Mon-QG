@@ -268,9 +268,24 @@ export function facturesDisparues(controles, { lus, partout = [], partoutErreur 
   const pas = trou ? `dossier ${trou[1] && trou[1].absent ? 'absent ou renommé' : 'non lu'} : ${trou[0]}` : partoutErreur ? `recherche partout en échec (${partoutErreur})` : !Array.isArray(partout) || /** @type {any} */ (partout).coupee || /** @type {any} */ (partout).pas_branchee ? 'recherche partout incomplète' : null;
   if (pas) return { facturesDisparuesNonJugees: `fichiers disparus non jugés : ${pas}` };
   const fs = [...lus.values()].flatMap((v) => v.fichiers || []), ids = new Set([...fs.map((f) => f.id), ...autresIds]), // autresIds : doublons sortis des dossiers (même contenu), pas disparus
-    noms = new Set([...fs, ...partout].map((f) => plat(f && f.nom)));
+    // 2e relecture : un homonyme d'une AUTRE société ne cache pas une facture disparue : dans la recherche partout, seul un fichier
+    // rangé sous un dossier racine de la société (2 premiers niveaux des dossiers lus : « 02 - …/21.FCI ») compte
+    racines = [...new Set([...lus.keys()].map((k) => plat(String(k).split('/').slice(0, 2).join('/'))))],
+    chezSoi = (f) => racines.some((r) => plat(f && f.dossier).startsWith(r)),
+    noms = new Set([...fs, ...partout.filter(chezSoi)].map((f) => plat(f && f.nom)));
   const d = ctl.filter((c) => !ids.has(c.id) && !noms.has(plat(c.nom))).map((c) => ({ id: c.id, nom: c.nom }));
   return d.length ? { facturesDisparues: d } : {};
+}
+
+/**
+ * 07/12 (COL21, 2e relecture) : rappel daté : à partir du 1er janvier, tant que la moyenne BCE de l'année écoulée n'est pas dans
+ * config/taux-bce.json, etat_gestion le dit (les rapprochements en devise de cette année restent « à confirmer »).
+ * @param {string} aujourdhui AAAA-MM-JJ (Paris) @param {any} [bce]
+ */
+export function rappelTauxBce(aujourdhui, bce = BCE) {
+  const an = Number(String(aujourdhui || '').slice(0, 4)) - 1;
+  if (!(an > 2000) || (bce.annees && bce.annees[String(an)])) return null;
+  return `moyenne BCE ${an} à ajouter dans config/taux-bce.json (série EXR A.<devise>.EUR.SP00.A, publiée début janvier ${an + 1}) : d'ici là, les débits rapprochés d'une facture en devise de ${an} restent « à confirmer (taux estimé) »`;
 }
 
 /**
