@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { saisieInterdite } from '../pc/seance.mjs';
 import { lireZip } from './_zip.js';
 import { valeurEtat } from './_etat.js';
-import { contientSecret, secretDeSaisie } from './_secret.js';
+import { contientSecret, secretDeSaisie, masquerTelephones } from './_secret.js';
 export { contientSecret };
 import { identifiantHorsFormat, normaliser, memeValeur } from './_formats.js';
 import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
@@ -85,7 +85,7 @@ export function controlerSaisie(entree, { partiel = false, modules = modulesPerm
     const t = String(v ?? '').normalize('NFC').trim(); // V8 : même écriture des accents partout (contrôle et comparaison)
     if (t.length > LONGUEUR[k]) return { erreur: `champ « ${k} » trop long (${LONGUEUR[k]} caractères au plus)` };
     if (k !== 'connexion' && SECRET_VALEUR.test(t)) return { erreur: `champ « ${k} » refusé : il contient un mot de passe ou un code (SEC3), à garder dans un gestionnaire de mots de passe` };
-    valeurs[k] = t;
+    valeurs[k] = k === 'mode' ? masquerTelephones(t) : t; // 6e relecture : n° de téléphone d'un mode (« code envoyé par SMS au 06… ») masqué
   }
   if (!partiel && !valeurs.site) return { erreur: 'il manque le nom du site' };
   if ('site' in valeurs && !valeurs.site) return { erreur: 'le nom du site ne peut pas être vide' };

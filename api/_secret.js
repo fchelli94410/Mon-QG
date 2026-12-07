@@ -50,8 +50,9 @@ const FORMULAIRES = new Set(['2031', '2033', '2035', '2042', '2044', '2047', '20
 const DET = '(?:(?:le|la|les|l|mon|ma|mes|un|une|du|de|des|son|sa|mon)\\s+)*';
 const GEST = '(?:gestionnaire(?:\\s+de\\s+mots?\\s+de\\s+passe)?|coffre(?:[\\s-]*fort)?|trousseau(?:\\s+(?:icloud|apple|google))?|bitwarden|keepass(?:xc)?|1password|lastpass|dashlane|proton\\s*pass|icloud|carnet(?:\\s+(?:rouge|noir|bleu|vert|papier|de\\s+mots?\\s+de\\s+passe))?)';
 const RANGE = '(?:(?:il\\s+|elle\\s+)?(?:reste|est|range|rangee|note|notee|garde|gardee|stocke|stockee|enregistre|enregistree|memorise|mis|mise|se\\s+trouve)\\s+)?';
-const RE_GEST = new RegExp(`^${RANGE}(?:(?:voir|dans|chez|sur|sous)\\s+)?${DET}${GEST}(?:\\s*,?\\s*(?:entree|fiche|element)\\s+[a-z0-9-]+(?:\\s+[a-z0-9-]+)?)?$`);
-const MODE1 = '(?:2fa|double\\s+authentification|authentification\\s+(?:forte|a\\s+deux\\s+facteurs)|certicode(?:\\s+plus)?|securpass|sms|code\\s+(?:sur|par)\\s+(?:e-?mail|mail|sms)|(?:l\\s*)?appli(?:cation)?(?:\\s+(?:authenticator|bancaire|mobile))?|authenticator|seule?|site|(?:connexion\\s+)?(?:google|apple|franceconnect|france\\s+connect)|cle\\s+de\\s+securite|face\\s+id|touch\\s+id|empreinte)';
+// nom d'entrée : un nom de site (lettres, point, tiret ; 2 mots au plus) ; un chiffre = une valeur, masquée (6e relecture)
+const RE_GEST = new RegExp(`^${RANGE}(?:(?:voir|dans|chez|sur|sous|(?:gere|geree)\\s+(?:par|dans|avec))\\s+)?${DET}${GEST}(?:\\s*,?\\s*(?:entree|fiche|element)\\s+[a-z][a-z.-]{1,19}(?:\\s+[a-z][a-z.-]{1,19})?)?$`);
+const MODE1 = '(?:2fa|double\\s+authentification|authentification\\s+(?:forte|a\\s+deux\\s+facteurs)|certicode(?:\\s+plus)?|securpass|sms|code\\s+(?:sur|par)\\s+(?:e-?mail|mail|sms)|(?:l\\s*)?appli(?:cation)?(?:\\s+(?:authenticator|bancaire|mobile))?|authenticator|seule?|site|(?:microsoft|google)\\s+authenticator|par\\s+(?:sms|e-?mail|mail)|(?:connexion\\s+)?(?:google|apple|franceconnect|france\\s+connect)|cle\\s+de\\s+securite|face\\s+id|touch\\s+id|empreinte)';
 const RE_MODE = new RegExp(`^(?:(?:\\+|&|et|ou|avec|puis)\\s*)?${MODE1}(?:\\s*(?:\\+|&|\\/|et|ou|avec|puis)\\s*${MODE1})*$`);
 const VERBE = '(?:a\\s+(?:changer|reinitialiser|demander|refaire|recuperer|creer|definir|renouveler|mettre\\s+a\\s+jour)|changee?s?|change|reinitialisee?|oubliee?|recue?|envoyee?|perdue?|expiree?|geree?|modifiee?|bloquee?|renouvelee?|inconnue?|perimee?)';
 const DATE = '(?:(?:le|du|depuis|en|au)\\s+)?(?:\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?|\\d{1,2}(?:er)?\\s+(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?:\\s+20\\d\\d)?|20\\d\\d|hier|aujourd\\s*[\'’]?\\s*hui)';
@@ -75,21 +76,34 @@ export function passagesSecrets(t) {
   const n = norm1(t).replace(RE_MAIL, blanc).replace(RE_IBAN, blanc);
   /** @type {{ debut: number, fin: number }[]} */
   const out = [];
-  const finPhrase = (i) => { const e = /[;\n]|[.!?](?=\s|$)/.exec(n.slice(i)); if (!e) return n.length; const f = i + e.index; return /[!?]/.test(n[f]) && f > i && /\S/.test(n[f - 1]) ? f + (/^[!?]+/.exec(n.slice(f)) || [''])[0].length : f; };
+  // 6e relecture : après un mot-clé fort, le masque court jusqu'à la fin de la LIGNE, sauf les phrases de tête reconnues comme
+  // indication ; une valeur seule (un mot) à la ligne suivante d'une indication ou d'un mot-clé sans valeur est masquée aussi
+  const finLigne = (i) => { const k = n.indexOf('\n', i); return k < 0 ? n.length : k; };
+  const valeurSeule = (i) => { const l = n.slice(i, finLigne(i)), v = l.trim(); return v && !/\s/.test(v) && v.length <= 40 && !/[:=]$/.test(v) && !indication(v) ? { debut: i + l.indexOf(v), fin: i + l.indexOf(v) + v.length } : null; };
   for (const m of n.matchAll(RE_FORT)) {
     const apres = Number(m.index) + m[0].length;
-    let fin = finPhrase(apres);
+    let fin = finLigne(apres);
     const seg = n.slice(apres, fin), sep = RE_SEP.exec(seg);
     if (!sep && SEUL_AVEC_SEP.has(m[0])) continue;
     if (m[0] === 'pass' && (!sep || sep[1].trim())) continue; // « pass : valeur » seulement (Pass Navigo, pass culture : pas des mots de passe)
     let debutV = apres + (sep ? sep[0].length : 0);
-    // « mot de passe : » (ou « mot de passe », « mdp ; ») puis la valeur sur la ligne ou le morceau suivant
-    if (!n.slice(debutV, fin).trim() && (n[fin] === '\n' || n[fin] === ';')) { debutV = fin + 1; fin = finPhrase(debutV); }
-    const brut = n.slice(debutV, fin);
-    const v = brut.trim().replace(/^["'«“(\s]+|["'»”)\s]+$/g, '').trim();
-    if (!v || indication(v)) continue;
-    const d = debutV + (brut.length - brut.trimStart().length), f = debutV + brut.trimEnd().length;
-    out.push({ debut: d, fin: f });
+    const pv = /^\s*;/.exec(n.slice(debutV, fin)); // « mdp ; valeur »
+    if (pv) debutV += pv[0].length;
+    if (!n.slice(debutV, fin).trim()) { // « mot de passe : » (ou « mot de passe ») puis la valeur à la ligne suivante
+      if (n[fin] !== '\n') continue;
+      debutV = fin + 1; fin = finLigne(debutV);
+    }
+    // phrases de tête qui ne sont qu'une indication : gardées ; tout le reste de la ligne est masqué
+    let k = debutV;
+    for (const ph of n.slice(debutV, fin).matchAll(/[^.!?;]*(?:[.!?;]+(?=\s|$)|$)/g)) {
+      if (!ph[0]) break;
+      const v = ph[0].trim().replace(/^["'«“(\s]+|["'»”)\s.!?;]+$/g, '').trim();
+      if (v && !indication(v)) break;
+      k = debutV + Number(ph.index) + ph[0].length;
+    }
+    const reste = n.slice(k, fin);
+    if (!reste.trim()) { if (n[fin] === '\n') { const vs = valeurSeule(fin + 1); if (vs) out.push(vs); } continue; }
+    out.push({ debut: k + (reste.length - reste.trimStart().length), fin: k + reste.trimEnd().length });
   }
   for (const m of n.matchAll(RE_CODE)) {
     if (FORMULAIRES.has(m[1])) continue;
@@ -113,8 +127,10 @@ export function contientSecret(t) {
 
 // écran des sites : « code » seul suivi d'une façon de le recevoir (« code SMS », « code personnel », « code à 6 chiffres »,
 // « code envoyé par SMS au 06 », « Code Microsoft » de l'appli d'authentification) ; tout autre mot après « code » y est refusé (5e relecture)
-const RE_CODE_MOT = new RegExp(`(?<![a-z0-9_.@-])codes?(?![a-z0-9_@-])(?!\\s+(?:${CODES_PUBLICS})(?![a-z]))`, 'g');
-const RE_CODE_MODE = /^(?:(?:par\s+|via\s+)?(?:sms|e-?mail|mail|appli(?:cation)?|telephone|microsoft|google|apple|authenticator)|personnel|perso|unique|temporaire|provisoire|de\s+(?:connexion|verification|confirmation)\s+par\s+(?:sms|e-?mail|mail)|a\s+\d{1,2}\s+chiffres|(?:envoye|recu)\s+par\s+(?:sms|e-?mail|mail|courrier)(?:\s+au\s+0\d)?|(?:sur|par)\s+(?:e-?mail|mail|sms))$/;
+// mots-clés composés (code PIN, code d'accès, codes de secours, code wifi, code secret…) : jugés par contientSecret avec indication()
+const COMPOSES = `pin|d${AP}acces|d${AP}immeuble|(?:de\\s+)?(?:recuperation|secours|verification|connexion)|d${AP}activation|a\\s+usage|cb|carte|wifi|secret|confidentiel|de\\s+la\\s+porte|porte`;
+const RE_CODE_MOT = new RegExp(`(?<![a-z0-9_.@-])codes?(?![a-z0-9_@-])(?!\\s+(?:${CODES_PUBLICS})(?![a-z]))(?!\\s*(?:${COMPOSES})(?![a-z]))`, 'g');
+const RE_CODE_MODE = /^(?:(?:par\s+|via\s+)?(?:sms|e-?mail|mail|appli(?:cation)?|telephone|microsoft|google|apple|authenticator)|personnel|perso|unique|temporaire|provisoire|de\s+(?:connexion|verification|confirmation)\s+par\s+(?:sms|e-?mail|mail)|a\s+\d{1,2}\s+chiffres|(?:envoye|recu)\s+par\s+(?:sms|e-?mail|mail|courrier)(?:\s+au\s+(?:0\d(?:[ .-]?\d\d){0,4}|\+33(?:[ .-]?\d){9}))?|(?:sur|par)\s+(?:e-?mail|mail|sms))$/;
 /** Écran des sites (champ refusé, pas masqué) : tout ce qui suit « mot de passe / mdp / code » et n'est pas une indication de la
  *  liste fermée est refusé (« Mot de passe soleil » n'est plus enregistré en clair ; « Mot de passe Google » = connexion Google).
  *  @param {any} t */
@@ -179,3 +195,6 @@ export function avecSecretsMasques(run, o = {}) {
     return ps.masques && r && typeof r === 'object' ? { ...r, masques: ps.masques, attention: ps.attention } : r;
   };
 }
+
+/** Numéros de téléphone masqués (« envoyé par SMS au 06 12 34 56 78 » → « au •••• ») : écran des sites, champ mode. @param {string} t */
+export const masquerTelephones = (t) => String(t ?? '').replace(/(?<![\d+])(?:\+33[ .-]?[1-9]|0[1-9])(?:[ .-]?\d\d){4}(?!\d)/g, MASQUE);
