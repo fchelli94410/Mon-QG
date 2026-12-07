@@ -3,7 +3,7 @@
 // Un document compte pour une période si son nom commence par AAAA-MM (règle de nommage de Franck) et contient les bons mots.
 // Aucun calcul par l'IA : uniquement des règles écrites ici. Premier bloc = l'écran « Ce qui manque » ; les chiffres viendront ensuite.
 
-import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
+import { porteEcriture, avecVersion, enFile, anneesGestion } from './_porte.js'; // 05/12 (SEC1, ST2) ; 06/12 (V6) : période validée = motif + nouvelle version
 import { refuserHorsFormat, montantEnNombre } from './_formats.js'; // V8
 import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
@@ -390,7 +390,7 @@ async function attendusMonQG(soc) {
 const caches = new Map(); // société|an → { t, data }
 const CACHE_DECEMBRE = new Map(); // compte|année d'avant → { t, l } : relevé de décembre lu (COL20)
 // 20/11 (audit) : Object.hasOwn → « __proto__ », « constructor », « toString » sont des sociétés inconnues (pas une erreur 500)
-const societeDe = (id) => (typeof id === 'string' && Object.hasOwn(SOCIETES, id) ? SOCIETES[id] : null);
+export const societeDe = (id) => (typeof id === 'string' && Object.hasOwn(SOCIETES, id) ? SOCIETES[id] : null);
 // 05/12 soir : chronomètre par étape (ms depuis le début), lu par le contrôle de nuit même quand l'écran est coupé (lenteur à trouver)
 export const CHRONO = /** @type {Record<string, Record<string, number>>} */ ({});
 // 06/12 : lecture des mails envoyés de l'année sortie dans api/_mails_envoyes.js (plafond de taille du fichier)
@@ -648,13 +648,9 @@ export async function noterChiffre(a, souvenirs = null) {
     return { erreur: 'chiffre pas enregistré (écritures en même temps) : réessaie' };
   });
 }
-// File d'attente par nom : une écriture après l'autre dans ce serveur (pure, testable)
-const files = new Map();
-export function enFile(nom, fn) {
-  const p = (files.get(nom) || Promise.resolve()).then(fn, fn);
-  files.set(nom, p.catch(() => {}));
-  return p;
-}
+// File d'attente par nom : une écriture après l'autre dans ce serveur (pure, testable) ; 06/12 (V6) : la même pour toutes les
+// écritures compta (api/_porte.js) : LMNP et sociétés partagent la file d'un même fichier
+export { enFile } from './_porte.js';
 export const chiffrePresent = (notes, { an, cle, libelle, montant }) => ((notes || {})[`annee${an}`] || [])
   .some((x) => x && (cle ? x.cle === cle : String(x.libelle).toLowerCase() === String(libelle).toLowerCase()) && x.montant === montant);
 // 06/12 (2e relecture, COL12) : une décision sur une entrée (clé …|c, …|c2) garde le libellé de l'entrée (clé libelle|<clé>) :
@@ -665,27 +661,38 @@ export function libelleDecision(cle, libelle) {
   if (!l || l.length > 200) return { erreur: 'libellé de l’entrée obligatoire (banque.entrees.questions[].libelle)' };
   return { cle: `libelle|${cle}`, valeur: l };
 }
+// 06/12 (V6) : années touchées et vérification du lot de l'écran : api/_porte.js (anneesGestion, verifierLotGestion)
+export { verifierLotGestion } from './_porte.js';
 /** 06/12 (COL4) : apprendre = faux → la règle du fournisseur n'est pas retenue (réponse sur un fichier à fiche douteuse) */
-export async function deciderGestion(at, societe, an, cle, decision, { libelle = '', apprendre = true } = {}) {
-  await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
+/** 06/12 (V6) : motif = écrit obligatoire si la période (société, année) est validée par Franck ; l'ancienne décision est gardée.
+ * @returns {Promise<any>} */
+export async function deciderGestion(at, societe, an, cle, decision, { libelle = '', apprendre = true, motif = '' } = {}) {
   const soc = societeDe(societe);
   if (!soc || !decisionGestionValide(cle, decision, soc)) return { erreur: 'décision illisible' };
   const lib = libelleDecision(cle, libelle);
   if (lib && lib.erreur) return { erreur: lib.erreur };
   if (!(an = anValide(an))) return { erreur: 'année illisible' };
+  const { verrou } = await porteEcriture({ periode: { decl: soc.id, an, ans: anneesGestion(cle, an) }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : période validée = motif écrit
   const chemin = soc.decisions(an);
   const valeur = decision === 'depose' || decision === 'suivre' ? `${decision}|${aujourdhuiParis()}` : decision;
   // 04/12 (audit) : même file d'attente que noter_chiffre (2 réponses de Franck en même temps : l'une effaçait l'autre)
   return enFile(`decisions|${chemin}`, async () => {
     // 20/11 (audit) : seul un fichier absent permet de partir de zéro ; une lecture en échec refuse l'écriture (lireJsonStrict)
     const decisions = await lireJsonStrict(at, chemin);
+    const avantV = decisions[cle];
     decisions[cle] = valeur;
     if (lib && lib.cle) decisions[lib.cle] = lib.valeur;
     // 05/12 (COL4) : la réponse sur un fichier est retenue pour son fournisseur (fichiers suivants rangés seuls)
-    if (apprendre && /^fic\|/.test(cle)) { const { fiches } = await fichesPour([cle.slice(4)]).catch(() => ({ fiches: null })); const rg = regleDepuisDecision(cle, decision, fiches && fiches.get(cle.slice(4))); if (rg) decisions[rg.cle] = rg.valeur; }
-    const r = await fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
-    if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
+    if (apprendre && /^fic\|/.test(cle)) {
+      const { fiches } = await fichesPour([cle.slice(4)]).catch(() => ({ fiches: null }));
+      const rg = regleDepuisDecision(cle, decision, fiches && fiches.get(cle.slice(4)));
+      if (rg) decisions[rg.cle] = rg.valeur;
+    }
+    const { version } = await avecVersion({ verrou, cle, avant: avantV, apres: valeur }, async () => { // V6 : l'ancienne décision reste lisible ; version confirmée seulement si OneDrive accepte
+      const r = await fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
+      if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
+    });
     caches.delete(`${soc.id}|${an}`);
-    return { ok: true };
+    return version ? { ok: true, version } : { ok: true };
   });
 }
