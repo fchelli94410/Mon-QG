@@ -34,6 +34,7 @@
 | `api/_avant_depot.js` | Contrôle avant dépôt : feu rouge, orange ou vert par déclaration du foyer, et changements depuis l'an dernier (faille A15) |
 | `api/_copie_test.js` | Empreinte du registre LMNP (lignes, montants par onglet) ; écarts entre le vrai registre et la copie de test (faille A13) |
 | `api/_calendrier.js` | Dates limites des déclarations (règle des liasses, jours fériés), échéances en retard ou proches à rappeler (faille A12) |
+| `api/_agenda_collecte.js` | Agenda 1 (COL13, DC6) : date de passage de chaque case de collecte de config/lmnp.json et config/gestion.json (hors « unique ») = sortie du papier + délai de sa source (banque : lendemain du relevé ; Cleerz : du 8 au 10 ; facture : lendemain ; échéance), périodes et limites lues dans le moteur des cases (casesGestion), passages groupés par jour, séances groupées des sources à code jamais après la limite d'une case couverte, relevé annuel d'un robot pris après la fin de l'année (limite en janvier N + 1), passage après la limite ou échéance impossible = alerte, rattrapage selon les bilans des robots, une séance à code par mois (marge propre par document), case sans date = alerte ; prochain passage par site (COL14) ; robots du jour avec passage mensuel (config/lmnp.json › robots.passageMensuel) ; calculé à la volée (heure de Paris), op `sites` vue `agenda` |
 | `api/_agenda_societes.js` | Agenda 2 (T12) : échéances de FCI et de Chelsy calculées depuis leur config (TVA selon la périodicité, alerte si inconnue ; acomptes d'IS seulement si l'IS de référence dépasse 3 000 €) |
 | `api/_veille.js` | Règles fiscales à revérifier : sans source, contrôle de plus d'un an, année de revenus non confirmée (faille A10) ; suivi de la loi de finances en discussion (faille A11) |
 | `api/_regime.js` | Réel simplifié ou non : le chiffre d'affaires reste-t-il sous le plafond (dépôt gratuit en ligne possible), s'en approche (80 %) ou le dépasse |
@@ -138,7 +139,7 @@
 | `public/suivi.html` | Page « Tableau d’avancement » (`/suivi`, SUI1, 06/12), ouverte depuis « Mes comptes » |
 | `public/suivi.js` | Écran du tableau d'avancement : montre les nombres calculés par le serveur (op suivi), choix de l'année |
 | `public/sites.html` | Page « Sites et sources » (`/sites`, COL14, V7, 06/12), ouverte depuis « Mes comptes » |
-| `public/sites.js` | Écran des sites : tableau, ajout / modification / retrait, Description de Franck, onglet « Ce qu'on va chercher », bouton « Extraire le Word » (op sites) |
+| `public/sites.js` | Écran des sites : tableau, ajout / modification / retrait, Description de Franck, onglet « Ce qu'on va chercher » (avec le prochain passage), onglet « Agenda » (COL13), bouton « Extraire le Word » (op sites) |
 | `public/feuille.js` | Feuille de contrôle à l’écran et bouton « Je signe » (FC1, 05/12) : remplit chaque <div class="feuille-ctrl"> des pages LMNP, perso, FCI, Chelsy |
 | `public/apres-depot.js` | Sous la feuille de contrôle (06/12) : formulaire des montants relus sur impots.gouv comparés case par case (FC3) ; perso : déficits LMNP préremplis (P7) et archives de la déclaration et de l'avis (P9) |
 | `public/etat.js` | Mémoire des changements « en vol » : une tâche cochée ne revient pas au rechargement |
@@ -153,6 +154,7 @@
 |---|---|
 | `robots/commun.mjs` | Outils communs : jeton GitHub → Mon QG, fichiers déjà rangés, dépôt d'une facture, traces |
 | `robots/ecran.mjs` | Robot d'écran en lecture seule : ouvre l'appli en ligne, rapporte erreurs et débordements |
+| `robots/agenda-du-jour.mjs` | Robots du jour d'après l'agenda de collecte (COL13) : sites et OHM à lancer aujourd'hui, lu par les workflows `robots-sites` et `robot-ohm` ; agenda en panne = repli sur le 8 du mois et panne dite (tâche « alerte »), jamais d'arrêt du script |
 | `robots/ohm.mjs` | Robot OHM Énergie : factures d'électricité des contrats |
 | `robots/package.json` | Dépendances des robots |
 | `robots/pointage-run.mjs` | Passage mensuel du pointage bancaire : relevés, extraction du texte, dépôt du résultat |

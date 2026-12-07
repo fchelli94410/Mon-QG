@@ -12,7 +12,7 @@ import { sansBalises, dernierMessage } from './journal.js';
 import { regrouper, resumer } from './_resume.js';
 import { reponsesSecours, briefSecours } from './_secours.js';
 import { retirerMail, garderMail, effacerNotif, CAT_VU, cleCourte, texteVersLiens } from './_mailtache.js';
-import { etatLMNP, chiffresLMNP, projeter, deciderPointage, lireDepenses, deciderDoc, etatCollecte, lancerAutomatisme, enregistrerBilanRobot, modifierReglages, anValide } from './_lmnp.js';
+import { etatLMNP, chiffresLMNP, projeter, deciderPointage, lireDepenses, deciderDoc, etatCollecte, lancerAutomatisme, enregistrerBilanRobot, modifierReglages, anValide, contenuJson, bilansChemin } from './_lmnp.js';
 import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
 import { etatGestion, deciderGestion } from './_gestion.js';
@@ -359,6 +359,7 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
     try {
       const at = await jetonServeur('Files.ReadWrite offline_access');
       if (!at) return send(res, 503, { error: 'onedrive' });
+      if (req.method === 'GET') return send(res, 200, await (await import('./_collecte_voyants.js')).bilansFusionnes((a) => contenuJson(at, bilansChemin(a)), new Date().getFullYear())); // COL13 : bilans lus par l'agenda (rattrapage)
       const b = (req.body && typeof req.body === 'object') ? req.body : {};
       return send(res, 200, await enregistrerBilanRobot(at, Number(b.an) || new Date().getFullYear(), b.site, b));
     } catch (e) { console.warn('bilan robot', e.message); const r = reponseErreur(e, 'Enregistrement impossible.'); return send(res, r.status, r.corps); }

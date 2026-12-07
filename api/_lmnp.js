@@ -22,7 +22,7 @@ import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisations
 export * from './_lmnp_dates.js';
 export * from './_lmnp_calculs.js';
 import { liasseLMNP } from './_lmnp_liasse.js';
-import { voyant, bilanSuivant } from './_collecte_voyants.js'; // 06/12 : sortis d'ici (fichier au plafond)
+import { voyant, voyantRobot, TACHES_ROBOT, bilanSuivant } from './_collecte_voyants.js'; // 06/12 : sortis d'ici (fichier au plafond)
 export { voyant, bilanSuivant };
 import { empreinteRegistre, ecartsCopieTest } from './_copie_test.js'; import { refuserHorsFormat, montantEnNombre } from './_formats.js'; // V8
 export { liasseLMNP };
@@ -114,6 +114,7 @@ export function cases(doc, fichiers, an, auj) {
     if (auj <= limite) return { etat: 'a_venir', limite };
     return { etat: doc.activite ? 'a_verifier' : 'manque', limite };
   };
+  const marge = Number.isFinite(doc.marge) ? doc.marge : MARGE_JOURS; // COL13 (06/12) : marge propre au document (« marge » en jours, config)
   if (doc.freq === 'mois') {
     return doc.mois.map((m) => {
       // couvrePrecedent et moisSuivant : voir moisCouvert (même règle que la recherche partout)
@@ -121,20 +122,20 @@ export function cases(doc, fichiers, an, auj) {
       // moisSuivant : document du mois m qui arrive le mois d'après (relevé de gérance de novembre reçu début décembre)
       const [ah, mh] = doc.moisSuivant ? (m === 12 ? [an + 1, 1] : [an, m + 1]) : [an, m];
       const habituel = `${ah}-${p2(mh)}-${p2(Math.min(doc.jour || 5, 28))}`;
-      return { periode: `${an}-${p2(m)}`, libelle: MOIS_NOMS[m - 1], ...etat(t, ajoute(habituel, MARGE_JOURS)) };
+      return { periode: `${an}-${p2(m)}`, libelle: MOIS_NOMS[m - 1], ...etat(t, ajoute(habituel, marge)) };
     });
   }
   if (doc.freq === 'trimestre') {
     return [1, 2, 3, 4].map((q) => {
       const ms = [q * 3 - 2, q * 3 - 1, q * 3];
       const t = bons.filter((f) => f.p && f.p.annee === an && f.p.trimestre === q);
-      return { periode: `${an}-T${q}`, libelle: `T${q}`, mois: ms, ...etat(t, ajoute(finMois(an, q * 3 - 1), MARGE_JOURS)) };
+      return { periode: `${an}-T${q}`, libelle: `T${q}`, mois: ms, ...etat(t, ajoute(finMois(an, q * 3 - 1), marge)) };
     });
   }
   if (doc.freq === 'an') {
     // papier de clôture (exerciceVu : appelé avec an = exercice + 1) : exercice an - 1
     const t = bons.filter((f) => f.p && f.p.annee === (doc.exerciceVu ? an - 1 : an));
-    return [{ periode: String(an), libelle: String(an), ...etat(t, finMois(an, doc.limite || 12)) }];
+    return [{ periode: String(an), libelle: String(an), ...etat(t, finMois(an + (doc.limiteAnSuivant && !doc.exerciceVu ? 1 : 0), doc.limite || 12)) }]; // limiteAnSuivant (COL13) : relevé annuel pris en janvier N + 1
   }
   if (doc.freq === 'unique') { // document à avoir une fois (acte, bail, tableau du prêt) : peu importe sa date
     // 04/12 (audit LMNP-M8) : les mots sont cherchés dans le nom du fichier ; le nom du dossier ne compte que si le document
@@ -899,7 +900,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
 
 // =====================================================================
 // Onglet « Collecte » : comment chaque document arrive, état des robots, bouton « Tester », réglages de Franck.
-// Réglages et bilans gardés dans OneDrive (LMNPaa) ; état des passages lu sur GitHub (mêmes robots que le 8 du mois).
+// Réglages et bilans gardés dans OneDrive (LMNPaa) ; état des passages lu sur GitHub (robots lancés aux dates de l'agenda, COL13).
 // =====================================================================
 const REPO_GH = 'fchelli94410/Mon-QG';
 export const reglagesChemin = (an) => `${COMPTA(an)}/Collecte - réglages.json`;
@@ -907,8 +908,8 @@ export const bilansChemin = (an) => `${COMPTA(an)}/Collecte - bilans des robots.
 // Automatismes suivis : un workflow GitHub chacun (le robot des sites passe tous les sites ; on peut en tester un seul)
 export const AUTOMATISMES = [
   { id: 'tri', nom: 'Tri des mails', detail: 'Range tout seul les pièces jointes des agences, syndics et fournisseurs', workflow: 'tri-mails.yml', rythme: 'Toutes les 2 heures', testable: false },
-  { id: 'ohm', nom: 'Robot OHM Énergie', detail: "Factures d'électricité de " + CONFIG_LMNP.robots.ohm.map((c) => c.bien).join(', ').replace(/, ([^,]*)$/, ' et $1'), workflow: 'robot-ohm.yml', rythme: 'Le 8 de chaque mois', testable: true },
-  { id: 'sites', nom: 'Robots des sites', detail: CONFIG_LMNP.robots.ecran.filter((x) => x.id !== 'ohm').map((x) => x.nom).join(', '), workflow: 'robots-sites.yml', rythme: 'Le 8 de chaque mois', testable: true },
+  { id: 'ohm', nom: 'Robot OHM Énergie', detail: "Factures d'électricité de " + CONFIG_LMNP.robots.ohm.map((c) => c.bien).join(', ').replace(/, ([^,]*)$/, ' et $1'), workflow: 'robot-ohm.yml', rythme: 'Aux dates de l’agenda de collecte (factures OHM) et le 8 de chaque mois', testable: true },
+  { id: 'sites', nom: 'Robots des sites', detail: CONFIG_LMNP.robots.ecran.filter((x) => x.id !== 'ohm').map((x) => x.nom).join(', '), workflow: 'robots-sites.yml', rythme: 'Aux dates de l’agenda de collecte (Cleerz du 8 au 10) et le 8 de chaque mois (Airbnb, Abritel, ETC)', testable: true },
   { id: 'pointage', nom: 'Pointage bancaire', detail: 'Vérifie que chaque paiement a son justificatif', workflow: 'lmnp-pointage.yml', rythme: 'Le 10 de chaque mois', testable: true }
 ];
 const METHODES = /^(mail|toi|seance|pointage|api:[a-z]+|robot:[a-z]+)$/;
@@ -929,13 +930,13 @@ export async function etatCollecte(at, an) {
   const [reglages, bilans, runs] = await Promise.all([
     contenuJson(at, reglagesChemin(an)).then((x) => x || { methodes: {}, ajouts: [] }),
     contenuJson(at, bilansChemin(an)).then((x) => x || {}),
-    Promise.all(AUTOMATISMES.map((a) => gh(`/repos/${REPO_GH}/actions/workflows/${a.workflow}/runs?per_page=5`).catch(() => null)))
+    Promise.all(AUTOMATISMES.map((a) => gh(`/repos/${REPO_GH}/actions/workflows/${a.workflow}/runs?per_page=${a.workflow in TACHES_ROBOT ? 40 : 5}`).catch(() => null)))
   ]);
-  const automatismes = AUTOMATISMES.map((a, i) => {
-    const r = runs[i];
-    const v = !ghTok() ? { etat: 'inconnu', texte: 'État non lisible (clé GitHub absente)' } : !r || r.erreur ? { etat: 'inconnu', texte: 'GitHub ne répond pas' + (r && r.erreur ? ' (' + r.erreur + ')' : '') } : voyant(r.workflow_runs);
+  const automatismes = await Promise.all(AUTOMATISMES.map(async (a, i) => {
+    const r = runs[i]; // COL13 : robots lancés chaque jour, seuls les runs où le robot a tourné comptent (voyantRobot)
+    const v = !ghTok() ? { etat: 'inconnu', texte: 'État non lisible (clé GitHub absente)' } : !r || r.erreur ? { etat: 'inconnu', texte: 'GitHub ne répond pas' + (r && r.erreur ? ' (' + r.erreur + ')' : '') } : await voyantRobot(a.workflow, r.workflow_runs, (id) => gh(`/repos/${REPO_GH}/actions/runs/${id}/jobs`));
     return { ...a, ...v };
-  });
+  }));
   return { an, automatismes, bilans, reglages: { methodes: reglages.methodes || {}, ajouts: reglages.ajouts || [] }, peutTester: !!ghTok() };
 }
 // « Tester » : lance tout de suite le robot (un seul site si demandé)
