@@ -67,8 +67,9 @@
       const d = await r.json().catch(() => ({}));
       if (!r.ok || d.erreur) throw new Error(d.erreur || d.message);
       charger(true);
-    } catch (e) { bouton.disabled = false; bouton.textContent = 'Réessayer'; }
+    } catch (e) { echecDecision(bouton, e); }
   }
+  const echecDecision = (bouton, e) => window.QG_echecDecision(bouton, e); // 06/12 (V6) : public/decision-erreur.js
   const decider = (cles, decision, bouton) => envoyer({ cles, decision }, bouton);
   function classer(id, bouton) {
     const choix = (document.getElementById('cl-' + id) || {}).value;

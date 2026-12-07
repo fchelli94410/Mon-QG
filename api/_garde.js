@@ -220,9 +220,12 @@ export async function papiers({ annee } = {}) {
   const { etatGestion, SOCIETES } = await import('./_gestion.js');
   // 04/12 : le robot appelle l'année passée puis l'année en cours (les papiers pas encore dus restent « à venir », hors liste)
   const y = Number(quand.slice(0, 4)), an = Number(annee) === y ? y : y - 1, etats = [];
+  // 06/12 (V6) : AVANT tout le reste (une lecture incomplète plus bas ne l'empêche plus) : versions « en attente », « à confirmer »
+  // ou « divergentes » comparées aux fichiers de décisions et au registre réels, alertes « année validée » réessayées
+  const versions = an === y ? await (await import('./_porte.js')).reconcilierNuit(at, y).catch((e) => ({ erreur: e.message })) : null;
   for (const s of Object.keys(SOCIETES)) etats.push(await etatGestion(at, { societe: s, an }));
   const incomplet = lecturesIncompletes(etats);
-  if (incomplet.length) return { ok: false, erreur: 'lecture incomplète : tâche non créée', incomplet };
+  if (incomplet.length) return { ok: false, erreur: 'lecture incomplète : tâche non créée', incomplet, versions };
   const liste = papiersJamaisDemandes(etats, quand).map((x) => `${an} · ${x}`);
   const trancher = aTrancherGestion(etats).map((x) => `${an} · ${x}`);
   if (liste.length) await tacheGarde(textePapiers(liste, quand, an), quand);
@@ -236,7 +239,7 @@ export async function papiers({ annee } = {}) {
   const boite = await questionsBoiteNuit(etats, an).catch((e) => ({ erreur: e.message }));
   // 06/12 (COL18) : rien en trop : facture rangée de l'année en cours sans paiement (ou payée de ta poche hors note de frais) = question
   const rien = an === y ? await (await import('./_rien_en_trop.js')).rienEnTropNuit(an, { at }).catch((e) => ({ erreur: e.message })) : null;
-  return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher, demandes: seules, boite, rien_en_trop: rien };
+  return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher, demandes: seules, boite, rien_en_trop: rien, versions };
 }
 async function questionsBoiteNuit(etats, an) {
   const { coeurActif } = await import('./_coeur/robots.js');

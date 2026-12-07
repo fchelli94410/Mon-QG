@@ -12,6 +12,7 @@
 // Banque (V3, api/_banque_juge.js) : « justifié » sans papier ni décision = « à justifier », banque attendue vide = « contrôle
 // impossible » : mêmes règles, gardées là-bas (pas doublées ici). Secrets écrits : api/_secret.js.
 
+import { enFile } from './_porte.js';
 export const STATUTS = /** @type {const} */ (['vérifié', 'à revérifier', 'non vérifiable', 'contrôle impossible', 'non vérifié', 'compte clos', 'aucun document attendu']);
 export const STATUT_DEFAUT = 'non vérifié';
 export const JOURS_ALERTE = 7; // « contrôle impossible » depuis plus de 7 jours = alerte
@@ -254,14 +255,9 @@ export function montantDansPiece(fiche, montant, q = {}) {
   return vus.some((x) => !x.faible && (avantParleDe(x.avant, q) || (x.dessus && avantParleDe(x.dessus, q)))) ? 'oui' : 'hors contexte';
 }
 
-// File d'attente par nom : une écriture après l'autre dans ce serveur (pure, testable) ; utilisée aussi par api/_gestion.js.
-const files = new Map();
-/** @param {string} nom @param {() => Promise<any>} fn @returns {Promise<any>} */
-export function enFile(nom, fn) {
-  const p = (files.get(nom) || Promise.resolve()).then(fn, fn);
-  files.set(nom, p.catch(() => {}));
-  return p;
-}
+// File d'attente par nom : UNE seule file pour tout le serveur, celle de api/_porte.js (V6), ré-exportée ici (5e relecture) :
+// jamais deux files pour les mêmes clés.
+export { enFile };
 
 /**
  * Garde chaque pièce d'une réponse de lire_piece_jointe (lectures réussies seulement) : une clé par pièce, lue et écrite seule,

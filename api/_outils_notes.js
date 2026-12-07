@@ -248,7 +248,7 @@ export const OUTILS = [
     name: 'ajouter_charge_lmnp',
     title: 'Ajouter une dépense au registre LMNP',
     description: "Ajoute UNE dépense oubliée à l'onglet Charges du registre LMNP de l'année (OneDrive LMNPaa/« LMNP AAAA - Registre.xlsx »), à la ligne qui suit la dernière remplie. Rien n'est effacé ni remplacé ; refus si la même ligne (date, bien, objet) existe déjà. bien : Le Havre, Montévrain, Saint-Maurice, Arles ou Courbevoie. date : AAAA-MM-JJ (ou AAAA-MM). montant = TTC payé ; deductible = part déductible (par défaut = montant). Seulement des faits lus dans un document (le dire dans justificatif et remarque).",
-    inputSchema: { type: 'object', properties: { date: { type: 'string' }, bien: { type: 'string' }, categorie: { type: 'string', description: 'Ex. Prêt, Copropriété, Énergie, Équipement…' }, fournisseur: { type: 'string' }, objet: { type: 'string' }, montant: { type: 'number' }, deductible: { type: 'number' }, traitement: { type: 'string', description: 'Charge (par défaut), À amortir, Perso, Exclu, À venir.' }, justificatif: { type: 'string' }, remarque: { type: 'string' } }, required: ['date', 'bien', 'fournisseur', 'objet', 'montant'] },
+    inputSchema: { type: 'object', properties: { date: { type: 'string' }, bien: { type: 'string' }, categorie: { type: 'string', description: 'Ex. Prêt, Copropriété, Énergie, Équipement…' }, fournisseur: { type: 'string' }, objet: { type: 'string' }, montant: { type: 'number' }, deductible: { type: 'number' }, traitement: { type: 'string', description: 'Charge (par défaut), À amortir, Perso, Exclu, À venir.' }, justificatif: { type: 'string' }, remarque: { type: 'string' }, motif: { type: 'string', description: 'Obligatoire si l’année est validée (feuille signée par Franck) : pourquoi on change, en clair (10 caractères au moins). Crée une nouvelle version ; l’ancienne reste lisible.' } }, required: ['date', 'bien', 'fournisseur', 'objet', 'montant'] },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
       const at = await jetonServeur('Files.ReadWrite offline_access');
@@ -261,12 +261,12 @@ export const OUTILS = [
     name: 'maj_report_lmnp',
     title: 'Mettre à jour un report du registre LMNP',
     description: "Met à jour UNE ligne de l'onglet Reports du registre LMNP de l'année (« Déficits antérieurs 2019 », « Déficits antérieurs 2020 » ou « Amortissements reportés ») : écrit le Montant et la Remarque (source du chiffre, ex. « Liasse 2025 corrigée Fideliance du 02/12/2026 »). La ligne est trouvée par sa nature ; rien n'est créé ni effacé ; renvoie l'ancienne valeur. Seulement un chiffre lu dans un document de Fideliance.",
-    inputSchema: { type: 'object', properties: { an: { type: 'number', description: 'Année du registre (ex. 2026).' }, nature: { type: 'string', description: 'Texte exact de la colonne Nature.' }, montant: { type: 'number' }, remarque: { type: 'string', description: 'Source du chiffre.' } }, required: ['an', 'nature', 'montant', 'remarque'] },
+    inputSchema: { type: 'object', properties: { an: { type: 'number', description: 'Année du registre (ex. 2026).' }, nature: { type: 'string', description: 'Texte exact de la colonne Nature.' }, montant: { type: 'number' }, remarque: { type: 'string', description: 'Source du chiffre.' }, motif: { type: 'string', description: 'Obligatoire si l’année est validée (feuille signée par Franck) : pourquoi on change, en clair (10 caractères au moins). Crée une nouvelle version ; l’ancienne reste lisible.' } }, required: ['an', 'nature', 'montant', 'remarque'] },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
       const at = await jetonServeur('Files.ReadWrite offline_access');
       if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
-      try { return await majReportLMNP(at, a.an, a.nature, a.montant, a.remarque); }
+      try { return await majReportLMNP(at, a.an, a.nature, a.montant, a.remarque, { motif: a.motif }); }
       catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
     }
   },
@@ -288,7 +288,7 @@ export const OUTILS = [
     name: 'decider_lmnp',
     title: "Enregistrer une décision de Franck sur l'écran LMNP",
     description: "Fait à la place de Franck le clic de l'écran LMNP, SEULEMENT pour une décision qu'il a prise ou validée dans la discussion (dit_par_franck = ses mots). cle vient de etat_lmnp : banque.enRetard[].cle (débit : decision « perso », « lmnp <bien ou commun> », « fci: <quoi> » ou « chelsy: <quoi> ») ou a_classer[].cle (fichier : « ignore », « doublon », « suivre » ou « <bien>|<doc> ») ou banque.entrees.questions[].cle ou banque.entrees.piecesAttendues[].cle (entrée d'argent, clé banque|…|c : decision = ce que c'est en clair, ex. « caution du locataire, à rendre » ; libelle = le libelle de cette entrée, obligatoire). Rien n'est effacé ; refusé sans sauvegarde de moins de 26 h.",
-    inputSchema: { type: 'object', required: ['cle', 'decision', 'dit_par_franck'], properties: { cle: { type: 'string' }, decision: { type: 'string' }, dit_par_franck: { type: 'string', description: 'Les mots de Franck qui valent cette décision.' }, libelle: { type: 'string', description: 'Entrée d’argent (cle …|c) : son libellé tel que donné par etat_lmnp.' }, an: { type: 'number' } } },
+    inputSchema: { type: 'object', required: ['cle', 'decision', 'dit_par_franck'], properties: { cle: { type: 'string' }, decision: { type: 'string' }, dit_par_franck: { type: 'string', description: 'Les mots de Franck qui valent cette décision.' }, libelle: { type: 'string', description: 'Entrée d’argent (cle …|c) : son libellé tel que donné par etat_lmnp.' }, motif: { type: 'string', description: 'Obligatoire si l’année est validée (feuille signée par Franck) : pourquoi on change, en clair (10 caractères au moins). Crée une nouvelle version ; l’ancienne reste lisible.' }, an: { type: 'number' } } },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
       if (!String(a.dit_par_franck || '').trim()) return { erreur: 'Décision de Franck absente : demande-lui avant.' };
@@ -297,9 +297,9 @@ export const OUTILS = [
       const an = Number(a.an) || Number(dayParis(new Date()).slice(0, 4));
       try {
         // 06/12 (COL12) : entrée d'argent (clé banque|…|c) : décision et libellé gardés ensemble (api/_lmnp_entrees.js)
-        if (/^banque\|.*\|c\d*$/.test(String(a.cle))) { const { deciderEntreeLMNP } = await import('./_lmnp_entrees.js'); return await deciderEntreeLMNP(at, an, a.cle, a.decision, a.libelle); }
+        if (/^banque\|.*\|c\d*$/.test(String(a.cle))) { const { deciderEntreeLMNP } = await import('./_lmnp_entrees.js'); return await deciderEntreeLMNP(at, an, a.cle, a.decision, a.libelle, { motif: a.motif }); }
         const { deciderDoc, deciderPointage } = await import('./_lmnp.js');
-        return /^(doc|fic)\|/.test(String(a.cle)) ? await deciderDoc(at, an, a.cle, a.decision) : await deciderPointage(at, an, a.cle, a.decision);
+        return /^(doc|fic)\|/.test(String(a.cle)) ? await deciderDoc(at, an, a.cle, a.decision, { motif: a.motif }) : await deciderPointage(at, an, a.cle, a.decision, { motif: a.motif });
       } catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
     }
   },
@@ -339,14 +339,14 @@ export const OUTILS = [
     name: 'decider_gestion',
     title: "Enregistrer une décision sur l'écran « Ce qui manque » (FCI, Chelsy, perso, participations)",
     description: "Fait le clic de l'écran « Ce qui manque » d'une société. cle vient de etat_gestion : a_verifier[].cle ou manquants[].cle (doc|… : decision « sansobjet », « introuvable » ou « depose ») ou a_classer[].cle (fic|… : « ignore », « doublon », « suivre » ou « <groupe>|<doc> ») ou banque.aJustifier[].cle ou banque.entrees.questions[].cle (banque|… : la raison en clair, ex. « sans facture : remboursement de frais à Franck », « entrée : remboursement d'un trop-perçu EDF » ; FCI et Chelsy ; pour une entrée, libelle = entrees.questions[].libelle, obligatoire). preuve = ce qui prouve la décision (ex. relevé PayPal : aucun paiement OpenAI en juin) ou les mots de Franck. Rien n'est effacé ; refusé sans sauvegarde de moins de 26 h.",
-    inputSchema: { type: 'object', required: ['societe', 'cle', 'decision', 'preuve'], properties: { societe: { type: 'string', enum: ['fci', 'chelsy', 'perso', 'participations'] }, cle: { type: 'string' }, decision: { type: 'string' }, preuve: { type: 'string', description: 'Pièce ou mots de Franck qui justifient la décision.' }, libelle: { type: 'string', description: 'Entrée d’argent (cle …|c) : son libellé tel que donné par etat_gestion.' }, an: { type: 'number' } } },
+    inputSchema: { type: 'object', required: ['societe', 'cle', 'decision', 'preuve'], properties: { societe: { type: 'string', enum: ['fci', 'chelsy', 'perso', 'participations'] }, cle: { type: 'string' }, decision: { type: 'string' }, preuve: { type: 'string', description: 'Pièce ou mots de Franck qui justifient la décision.' }, libelle: { type: 'string', description: 'Entrée d’argent (cle …|c) : son libellé tel que donné par etat_gestion.' }, motif: { type: 'string', description: 'Obligatoire si l’année est validée (feuille signée par Franck) : pourquoi on change, en clair (10 caractères au moins). Crée une nouvelle version ; l’ancienne reste lisible.' }, an: { type: 'number' } } },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
       if (!String(a.preuve || '').trim()) return { erreur: 'Preuve absente : dis ce qui justifie la décision.' };
       const at = await jetonServeur('Files.ReadWrite offline_access');
       if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
       const an = Number(a.an) || Number(dayParis(new Date()).slice(0, 4));
-      try { const { deciderGestion } = await import('./_gestion.js'); return await deciderGestion(at, a.societe, an, a.cle, a.decision, { libelle: a.libelle }); }
+      try { const { deciderGestion } = await import('./_gestion.js'); return await deciderGestion(at, a.societe, an, a.cle, a.decision, { libelle: a.libelle, motif: a.motif }); }
       catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
     }
   },
