@@ -1,6 +1,6 @@
 // Garde l'appli disponible même avec un réseau faible.
 // Les données (/api) passent toujours par internet, jamais par le cache.
-const VERSION = 'qg-v230';
+const VERSION = 'qg-v231';
 // 27/11 refonte : le nouvel écran (jour.js) est l'accueil ; l'ancien écran a été retiré le 03/12
 const SHELL = ['/', '/index.html', '/jour.css?v=25', '/jour.js?v=27', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 
@@ -24,4 +24,16 @@ self.addEventListener('fetch', (e) => {
       })
       .catch(() => caches.match(e.request).then((r) => r || caches.match('/')))
   );
+});
+
+// Point 34 (07/12/2026) : résumé du jour en notification. La notification arrive SANS contenu (le service d'Apple ne voit
+// rien) : le téléphone relit le texte dans l'appli (session de l'utilisateur), puis l'affiche ; un toucher ouvre l'appli.
+self.addEventListener('push', (e) => {
+  e.waitUntil(fetch('/api/home?op=push&quoi=resume', { credentials: 'same-origin', cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    .then((t) => self.registration.showNotification((t && t.titre) || 'Mon QG', { body: (t && t.corps) || 'Résumé du jour : ouvrir l’appli (session à rouvrir).', icon: '/icons/icon-192.png', tag: 'resume-du-jour' })));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((l) => (l.length ? l[0].focus() : self.clients.openWindow('/'))));
 });

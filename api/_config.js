@@ -99,7 +99,7 @@ export function verifierBoites(c) {
     ids.add(b.id);
     if (!LECTURES.has(b.lecture)) erreurs.push(`boites.json › ${b.id} : lecture « ${b.lecture} » inconnue`);
     if ((b.lecture === 'tri' || b.lecture === 'imap') && !(Array.isArray(b.dossiers) && b.dossiers.length)) erreurs.push(`boites.json › ${b.id} : dossiers lus obligatoires`);
-    if (b.lecture === 'imap') { const i = b.imap || {}; if (!i.serveur || !(Number(i.port) > 0) || !/^[A-Z][A-Z0-9_]+$/.test(String(i.variableMdp || '')) || !/^20\d\d-\d\d-\d\d$/.test(String(i.depuis || ''))) erreurs.push(`boites.json › ${b.id} : bloc imap incomplet (serveur, port, variableMdp, depuis)`); if (i.motDePasse || i.mdp || i.password) erreurs.push(`boites.json › ${b.id} : mot de passe interdit dans la config`); }
+    if (b.lecture === 'imap') { const i = b.imap || {}; if (!i.serveur || !(Number(i.port) > 0) || !/^[A-Za-z][A-Za-z0-9_]+$/.test(String(i.variableMdp || '')) || !/^20\d\d-\d\d-\d\d$/.test(String(i.depuis || ''))) erreurs.push(`boites.json › ${b.id} : bloc imap incomplet (serveur, port, variableMdp, depuis)`); if (i.motDePasse || i.mdp || i.password) erreurs.push(`boites.json › ${b.id} : mot de passe interdit dans la config`); }
   }
   if (!ids.has(c.principale)) erreurs.push('boites.json : boîte principale inconnue');
   if (!(Number(c.delaiHeures) > 0)) erreurs.push('boites.json : delaiHeures invalide');
