@@ -26,7 +26,7 @@ const parNom = (o, nom) => { const k = Object.keys(o || {}).find((x) => cleBien(
 /** Vraie date AAAA-MM-JJ (le 31/02 est refusé) ; null sinon. @param {any} d */
 const vraieDate = (d) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(d || '')); if (!m) return null; const t = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return t.getUTCMonth() === +m[2] - 1 && t.getUTCDate() === +m[3] ? String(d) : null; };
 /** Années citées dans le nom du fichier, hors date de rangement en tête (« AAAA-MM-JJ - … »). @param {string} f */
-const anneesDuFichier = (f) => [...String(f).split('/').pop().replace(/^\d{4}-\d\d-\d\d\s*-\s*/, '').matchAll(/(?<!\d)(19|20)\d\d(?!\d)/g)].map((m) => Number(m[0]));
+const anneesDuFichier = (f) => [...String(String(f).split('/').pop()).replace(/^\d{4}-\d\d-\d\d\s*-\s*/, '').matchAll(/(?<!\d)(19|20)\d\d(?!\d)/g)].map((m) => Number(m[0]));
 /** Preuve de dépôt utilisable pour l'année `an` : fichier, page, vraie date de dépôt après le 31/12/an, aucune autre année dans le nom du fichier.
  * @param {any} p @param {number} an */
 export const preuveValide = (p, an) => {
@@ -103,7 +103,7 @@ export function suiviDeduits({ an, registres, ouverture = null, preuves = {}, de
     const enReg = regs.map(duBien).find((b) => b && b.miseEnLocation); // date gardée au registre 39 C (L5)
     const debut = anDe(parNom(debuts, nom) || (o && o.debutAmortissement) || (enReg && enReg.miseEnLocation));
     const avantOuv = ouvAn != null && (debut == null ? !!o : debut <= ouvAn);
-    if (o && !avantOuv) constats.push(constatDe('ouverture_ignoree', nom, ouvAn, `${nom} : cumul d'ouverture au 31/12/${ouvAn} ignoré (amortissement commencé en ${debut}, après)`));
+    if (o && !avantOuv) constats.push(constatDe('ouverture_ignoree', nom, /** @type {number} */ (ouvAn), `${nom} : cumul d'ouverture au 31/12/${ouvAn} ignoré (amortissement commencé en ${debut}, après)`));
     const ouv = avantOuv ? ouvertureDe(o, /** @type {number} */ (ouvAn), nom, constats) : null;
     const premier = avantOuv ? /** @type {number} */ (ouvAn) + 1 : debut;
     /** @type {Record<string, any>} */ const parAn = {}; const manquantes = [], sansControle = [];
