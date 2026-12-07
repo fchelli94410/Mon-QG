@@ -56,19 +56,25 @@ export function refuserStatutSaisi(entree) {
   return null;
 }
 
+// Doute écrit dans la méthode (relecture du 07/12) : la valeur n'est pas prouvée telle quelle
+export const DOUTE = /suppos|a verifier|a confirmer|a revoir|probabl|sans doute|peut-etre|retouch|corrige|devenu|ecrit en http|\bhttps ici\b/;
 /**
  * Contrôle d'un enregistrement (V1) : valeur, source (preuve), date, méthode ; aucun statut saisi (V2).
  * @param {any} e @returns {{ erreur: string } | { enregistrement: { valeur: any, source: any, date: string, methode: string } }}
  */
 export function controlerEnregistrement(e) {
   if (!e || typeof e !== 'object' || Array.isArray(e)) return { erreur: 'enregistrement illisible' };
-  const statut = refuserStatutSaisi(e);
+  // relecture du 07/12 (G3) : « aVerifier » est le seul champ de doute permis ; rempli, la valeur n'est jamais une preuve
+  if (plein(e.aVerifier)) return { erreur: `à vérifier : ${String(e.aVerifier).trim().slice(0, 160)} (pas une preuve)` };
+  const statut = refuserStatutSaisi((({ aVerifier: _a, ...r }) => r)(e));
   if (statut) return { erreur: statut };
   const manquent = ['valeur', 'source', 'date', 'methode'].filter((k) => !plein(e[k]));
   if (manquent.length) return { erreur: `écriture refusée (V1) : il manque ${manquent.join(', ')}` };
   const src = raisonSource(e.source);
   if (src) return { erreur: src };
   if (!dateValide(e.date)) return { erreur: 'date illisible (AAAA-MM-JJ)' };
+  // relecture du 07/12 (G3) : une méthode qui dit « supposé », « à vérifier » ou que la valeur a été retouchée n'est pas une preuve
+  if (DOUTE.test(String(e.methode).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())) return { erreur: 'méthode qui dit « supposé », « à vérifier » ou une valeur retouchée : pas une preuve (mettre le doute dans aVerifier)' };
   return { enregistrement: { valeur: e.valeur, source: e.source, date: e.date, methode: String(e.methode).trim().slice(0, 120) } };
 }
 

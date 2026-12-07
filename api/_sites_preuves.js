@@ -27,11 +27,12 @@ const ALIAS_CATALOGUE = /** @type {Record<string, string>} */ ({ claude: 'anthro
  * Exclusions : [mot du site, motif lu dans « marchand libellé moyen »] ; la ligne n'est jamais rapprochée de ce site.
  * FREE NOW (VTC) n'est pas Free ; jus d'orange ou Orange Bank ne sont pas l'opérateur ; MAKE UP FOR EVER n'est pas Make ;
  * Xbox n'est pas Microsoft 365 ; Uber Eats n'est pas une course Uber ; Prime Video n'est pas un achat Amazon ; un hôtel payé sur
- * Booking.com (par carte, ou « hôtel » dans le libellé) n'est pas l'extranet Booking des locations.
+ * Booking.com (par carte, ou « hôtel » dans le libellé) n'est pas l'extranet Booking des locations ; AWS (Amazon Web Services)
+ * n'est pas un achat Amazon ; Bolt Food n'est pas une course Bolt.
  */
 export const EXCLUS_RELEVE = Object.freeze([
   ['free', /\bfree ?now\b/], ['orange', /\bjus\b|orange ?bank/], ['make', /make ?up|\bfor ?ever\b/], ['microsoft', /xbox|game ?pass|minecraft|\bstore\b/],
-  ['uber', /\beats\b/], ['amazon', /prime ?video/], ['booking', /hotel|\bcarte\b|\bcb\b/]
+  ['uber', /\beats\b/], ['amazon', /prime ?video|\baws\b|web ?services/], ['booking', /hotel|\bcarte\b|\bcb\b/], ['bolt', /bolt ?food|\bfood\b/]
 ]);
 /** Premier mot du marchand d'une ligne de la table (clé du catalogue d'abord). @param {any} r */
 function premierMotMarchand(r) {
@@ -40,14 +41,19 @@ function premierMotMarchand(r) {
   return { mot: norm(cle || r.marchand).split(/[^a-z0-9+]+/).filter(Boolean)[0] || '', catalogue: false };
 }
 /**
- * Masque d'un libellé de relevé avant l'envoi à l'écran (relecture du 07/12) : IBAN et suites de 12 à 19 chiffres (carte,
- * compte, référence) réduits à leurs 4 derniers caractères. @param {string} t
+ * Masque d'un libellé de relevé ou d'un payeur avant l'envoi à l'écran (relecture du 07/12) : IBAN abrégé (« FR76 2763 …4242 »)
+ * réduit à « …4242 » ; IBAN entier réduit à « FR•• •••• » + 4 derniers caractères ; toute suite de 12 chiffres ou plus (carte,
+ * compte, RIB, référence), avec espaces, points, tirets ou * entre les chiffres (carte déjà en partie masquée comprise), réduite à
+ * « •••• » + ses 4 derniers chiffres. Même règle dans scripts/tableau-sites-excel.py (masquer). @param {string} t
  */
 export function masquerLibelle(t) {
   return String(t ?? '')
+    .replace(/\b[a-z]{2}\d{2}(?:[ .-]?[a-z0-9]{1,4})*[ .-]*[…•*]+[ .-]*([a-z0-9]{4})\b/gi, (_m, fin) => `…${fin.toUpperCase()}`)
     .replace(/\b([a-z]{2})\d{2}(?:[ .-]?(?=[a-z]{0,3}\d)[a-z0-9]{1,4}){3,8}\b/gi, (m, pays) => { const c = m.replace(/[\s.-]/g, ''); return c.length >= 14 && c.length <= 34 && /\d{6}/.test(c) ? `${pays.toUpperCase()}•• •••• ${c.slice(-4).toUpperCase()}` : m; })
-    .replace(/\b\d{4}(?:[ -]\d{4}){2}[ -]\d{1,7}\b|\d{12,19}/g, (m) => { const n = m.replace(/\D/g, ''); return n.length >= 12 && n.length <= 19 ? `•••• ${n.slice(-4)}` : m; });
+    .replace(/[\d*](?:[ .\-]?[\d*]){10,}[ .\-]?\d/g, (m) => `•••• ${m.replace(/\D/g, '').slice(-4)}`);
 }
+// Qui doit payer d'après le module du site (même vocabulaire que doit_payer de api/_moyen_paiement.js)
+const payeurDuModule = (m) => { const x = norm(m); return x === 'fci' ? 'FCI' : x === 'chelsy' ? 'Chelsy' : x === 'perso' ? 'perso' : /^lmnp/.test(x) ? 'LMNP' : null; };
 /**
  * Moyen de paiement lu dans les relevés pour un site, ou null (aucun marchand reconnu).
  * @param {any} s site @param {any[]} table lignes de moyensDePaiement (cle, marchand, moyen, dernier { date, montant, libelle }, frequence)
@@ -64,8 +70,11 @@ export function payeParReleve(s, table) {
   });
   if (!lignes.length) return null;
   const r = [...lignes].sort((a, b) => String(b.dernier.date).localeCompare(String(a.dernier.date)))[0];
-  const p = premierMotMarchand(r), marchands = [...new Set(lignes.map((x) => x.marchand))];
-  const aVerifier = [marchands.length > 1 ? `plusieurs marchands du relevé correspondent : ${marchands.join(', ')}` : '', p.catalogue ? '' : 'marchand hors du catalogue des abonnements : rapproché par son nom seulement'].filter(Boolean).join(' ; ');
+  const p = premierMotMarchand(r), marchands = [...new Set(lignes.map((x) => x.marchand))], attendu = payeurDuModule(s.module);
+  const aVerifier = [marchands.length > 1 ? `plusieurs marchands du relevé correspondent : ${marchands.join(', ')}` : '',
+    marchands.length === 1 && lignes.length > 1 ? `plusieurs paiements du relevé (contrats) visent ce site : ${lignes.length} lignes « ${marchands[0]} »` : '',
+    p.catalogue ? '' : 'marchand hors du catalogue des abonnements : rapproché par son nom seulement',
+    attendu && r.doit_payer === attendu ? '' : `doit payer « ${r.doit_payer || 'inconnu'} » ≠ module du site « ${s.module || '?'} »${attendu ? ` (attendu « ${attendu} »)` : ''}`].filter(Boolean).join(' ; ');
   return { moyen: r.moyen, date: r.dernier.date, marchand: r.marchand, frequence: r.frequence || null, doit_payer: r.doit_payer || null,
     // libellé masqué ici, avant l'envoi (numéros de carte, de compte, IBAN : 4 derniers caractères seulement)
     source: { type: 'releve', releve: 'Pointage bancaire (table des paiements récurrents)', ligne: `${r.dernier.date} ${masquerLibelle(r.dernier.libelle)} ${r.dernier.montant}` },
@@ -78,21 +87,43 @@ export function payeParReleve(s, table) {
 // destinataire d'un mail réellement reçu (source de type « mail » : id du mail, expéditeur, destinataire, date ; règle V1).
 // Sans mail sûr : vide, avec la raison (« aucun mail trouvé »), jamais devinée. Une adresse qu'aucun robot ne lit
 // (config/boites.json, COL15 : boîte non connectée, jamais lue, ou inconnue) est signalée « boîte non lue par l'outil ».
+// Relecture du 07/12 : un mail ne prouve l'adresse que s'il vient du compte lui-même (NATURES_MAIL : facture, reçu, relevé, avis,
+// alerte de connexion, document disponible), si `de` est l'expéditeur réel du mail qui porte l'id (jamais un transfert ni un
+// en-tête recopié) et, quand le site est connu, si l'expéditeur est du même service (domaine qui porte un mot du nom du site ou
+// de son adresse de connexion). Publicités (mk., marketing., news.…) et mails d'un autre service : refusés.
+export const NATURES_MAIL = Object.freeze(['facture', 'reçu', 'relevé', 'avis d’échéance', 'avis de versement', 'alerte de connexion', 'document disponible']);
+const TRANSFERT = /^\s*(tr|fw|fwd|transf[eé]r[eé]?)\s*:|transf[eé]r|en-t[eê]te .*recopi|mail d.origine/i;
+const PUB = /(^|\.)(mk|marketing|news|newsletter|promo|promotions?|offres?|mailing|campaigns?)\./i;
+const MOTS_VIDES = new Set(['the', 'les', 'des', 'and', 'par', 'pro', 'perso', 'mail', 'site', 'www', 'compte', 'energie', 'gestion', 'login', 'auth', 'app', 'espace', 'client']);
+/** L'expéditeur est-il du service du site ? @param {string} de @param {any} site fiche (site, connexion) */
+export function expediteurDuSite(de, site) {
+  const dom = norm(String(de || '').split('@')[1] || ''), labels = dom.split('.').slice(0, -1).filter(Boolean);
+  let hote = ''; try { hote = new URL(String(site.connexion || '')).hostname; } catch { hote = ''; }
+  const racines = [...norm(site.site).split(/[^a-z0-9]+/), norm(hote).split('.').slice(-2)[0] || ''].filter((w) => w.length >= 3 && !MOTS_VIDES.has(w));
+  return labels.some((l) => racines.some((r) => l.includes(r) || (l.length >= 4 && r.includes(l))));
+}
 /**
- * Contrôle d'un « mail qui reçoit » (V1) : enregistrement complet, source = mail reçu, valeur = son destinataire.
- * @param {any} e @returns {{ erreur: string } | { enregistrement: { valeur: any, source: any, date: string, methode: string } }}
+ * Contrôle d'un « mail qui reçoit » (V1) : enregistrement complet, source = mail reçu du compte (nature connue), jamais un
+ * transfert ni une publicité, expéditeur du service du site (si le site est donné), valeur = son destinataire.
+ * @param {any} e @param {any} [site] fiche du site (site, connexion)
+ * @returns {{ erreur: string } | { enregistrement: { valeur: any, source: any, date: string, methode: string } }}
  */
-export function controlerMail(e) {
+export function controlerMail(e, site = null) {
   const c = controlerEnregistrement(e);
   if ('erreur' in c) return c;
-  if (!e.source || e.source.type !== 'mail') return { erreur: 'le mail qui reçoit vient d’un mail réellement reçu (source « mail »), jamais de l’identifiant ni d’une autre source' };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e.valeur)) || norm(e.valeur) !== norm(e.source.a)) return { erreur: 'la valeur doit être l’adresse destinataire du mail reçu' };
+  const src = e.source || {};
+  if (src.type !== 'mail') return { erreur: 'le mail qui reçoit vient d’un mail réellement reçu (source « mail »), jamais de l’identifiant ni d’une autre source' };
+  if (src.transfert || TRANSFERT.test(String(src.objet || '')) || TRANSFERT.test(String(e.methode || ''))) return { erreur: 'mail transféré ou en-tête recopié : `de` doit être l’expéditeur réel du mail qui porte l’id' };
+  if (!NATURES_MAIL.includes(String(src.nature || ''))) return { erreur: `mail non lié au compte (nature « ${String(src.nature || 'inconnue').slice(0, 40)} ») : il faut une facture, un reçu, un relevé, un avis, une alerte de connexion ou un document disponible` };
+  if (PUB.test(String(src.de).split('@')[1] || '')) return { erreur: 'publicité (adresse d’envoi marketing) : pas un mail du compte' };
+  if (site && !expediteurDuSite(src.de, site)) return { erreur: `expéditeur ${src.de} d’un autre service que le site « ${String(site.site || '').slice(0, 40)} »` };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e.valeur)) || norm(e.valeur) !== norm(src.a)) return { erreur: 'la valeur doit être l’adresse destinataire du mail reçu' };
   return c;
 }
 /** Mail qui reçoit d'une entrée de config/sites-depart.json : { mail } (preuve) ou { mailVide } (raison). @param {any} x */
 export function mailDeDepart(x) {
   if (!x || !x.mail) return { mailVide: String((x && x.mail_vide) || 'aucun mail trouvé') };
-  const c = controlerMail(x.mail);
+  const c = controlerMail(x.mail, x.fiche || null);
   return 'enregistrement' in c ? { mail: c.enregistrement } : { mailVide: `aucun mail sûr (${c.erreur})` };
 }
 /** Boîte lue par l'outil ? (config/boites.json, COL15) @param {string} adresse @returns {{ lue: boolean, note: string | null }} */
@@ -116,7 +147,7 @@ export function casesSures(s, paye = null) {
   const out = {};
   for (const k of CASES_COMPTEES) {
     let e = null;
-    if (k === 'mail') e = s.mail && 'enregistrement' in controlerMail(s.mail) ? s.mail : null;
+    if (k === 'mail') e = s.mail && 'enregistrement' in controlerMail(s.mail, s) ? s.mail : null;
     else {
       const x = s.sources && s.sources[k], c = x ? controlerEnregistrement(x) : null;
       e = c && 'enregistrement' in c && String(x.valeur) === String(s[k] || '') && String(s[k] || '').trim() ? x : null;

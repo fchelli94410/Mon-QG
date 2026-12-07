@@ -25,8 +25,8 @@ export { contientSecret };
 import { identifiantHorsFormat, normaliser, memeValeur } from './_formats.js';
 import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
 import { accesRobot } from './_fiche_passage.js'; // V7 : même règle d'accès du robot à la saisie et dans la fiche de passage
-import { payeParReleve, motsDuSite, masquerLibelle, EXCLUS_RELEVE, controlerMail, mailDeDepart, boiteLue, casesSures, compteurCases, CASES_COMPTEES } from './_sites_preuves.js'; // 07/12 : preuves (relevés, mails reçus, cases sûres)
-export { payeParReleve, motsDuSite, masquerLibelle, EXCLUS_RELEVE, controlerMail, mailDeDepart, boiteLue, casesSures, compteurCases, CASES_COMPTEES };
+import { payeParReleve, motsDuSite, masquerLibelle, EXCLUS_RELEVE, controlerMail, NATURES_MAIL, expediteurDuSite, mailDeDepart, boiteLue, casesSures, compteurCases, CASES_COMPTEES } from './_sites_preuves.js'; // 07/12 : preuves (relevés, mails reçus, cases sûres)
+export { payeParReleve, motsDuSite, masquerLibelle, EXCLUS_RELEVE, controlerMail, NATURES_MAIL, expediteurDuSite, mailDeDepart, boiteLue, casesSures, compteurCases, CASES_COMPTEES };
 
 const req = createRequire(import.meta.url);
 const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
@@ -255,9 +255,9 @@ export function tableauSites(liste, descriptions, auj, paiements = null) {
   return [...liste].sort((a, b) => Number(!!a.clos) - Number(!!b.clos) || a.site.localeCompare(b.site, 'fr')).map((s) => ({ s, paye: paiements ? payeParReleve(s, paiements) : null })).map(({ s, paye }) => ({
     sources: s.sources || {}, payeParReleve: paye, surete: casesSures(s, paye),
     // « Mail qui reçoit » : prouvé par un mail reçu (avec la boîte lue ou non par l'outil), sinon vide avec la raison
-    mail: s.mail && 'enregistrement' in controlerMail(s.mail) ? { ...s.mail, boite: boiteLue(s.mail.valeur) } : null, mailVide: s.mail && 'enregistrement' in controlerMail(s.mail) ? null : String(s.mail_vide || 'aucun mail trouvé'),
+    mail: s.mail && 'enregistrement' in controlerMail(s.mail, s) ? { ...s.mail, boite: boiteLue(s.mail.valeur) } : null, mailVide: s.mail && 'enregistrement' in controlerMail(s.mail, s) ? null : String(s.mail_vide || 'aucun mail trouvé'),
     id: s.id, ...Object.fromEntries(CHAMPS_OUTIL.map((k) => [k, s[k] || ''])), description: Object.prototype.hasOwnProperty.call(descriptions || {}, s.id) ? descriptions[s.id] : '',
-    statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), controleImpossibleDepuis: s.impossible_depuis || null, ecartEtPanne: ecartOuvert(s) && !!s.impossible_depuis, champsManquants: manquants(s), robot: (({ acces, raisons }) => ({ acces, raisons }))(accesRobot(s)), verifie_le: s.verifie_le, confirme_le: s.confirme_le || null, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
+    statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), controleImpossibleDepuis: s.impossible_depuis || null, ecartEtPanne: ecartOuvert(s) && !!s.impossible_depuis, champsManquants: manquants(s), robot: (({ acces, libelle, validation, raisons }) => ({ acces, libelle, validation, raisons }))(accesRobot(s, (s.cases || []).map((cle) => ({ cle })))), verifie_le: s.verifie_le, confirme_le: s.confirme_le || null, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
   }));
 }
 
@@ -530,7 +530,7 @@ export function completerDepuisDepart(liste, depart, le) {
     if (!d) return s;
     const champs = Object.keys(d.sources || {}).filter((k) => CHAMPS_OUTIL.includes(k) && k !== 'site' && !String(s[k] || '').trim() && String(d[k] || '').trim() && d.sources[k].valeur === d[k]);
     // « Mail qui reçoit » : rempli seulement s'il est vide dans l'outil et prouvé par un mail reçu dans la liste de départ
-    const mail = !(s.mail && 'enregistrement' in controlerMail(s.mail)) && d.mail && 'enregistrement' in controlerMail(d.mail) ? d.mail : null;
+    const mail = !(s.mail && 'enregistrement' in controlerMail(s.mail, s)) && d.mail && 'enregistrement' in controlerMail(d.mail, d) ? d.mail : null;
     if (!champs.length && !mail) return s;
     completes.push({ id: s.id, site: s.site, champs: [...champs, ...(mail ? ['mail'] : [])] });
     const valeurs = Object.fromEntries(champs.map((k) => [k, d[k]]));
@@ -647,7 +647,7 @@ export async function traiterSites(req, res, d) {
     // après le contrôle de version (un passage refusé en 409 ne laisse aucun relevé)
     if (a === 'passage') await ecrire(CLE_RELEVES, noterReleve(valeurEtat(await lire(CLE_RELEVES)) || {}, corps.id, corps.vu, le));
     // V7 : même règle d'accès du robot qu'à la fiche de passage ; un mode qui n'est pas une connexion propre est marqué « à faire par Franck »
-    const acces = 'site' in r && r.site ? accesRobot(r.site) : null;
-    return send(res, 200, { ok: true, ...('site' in r && r.site && acces ? { site: { id: r.site.id, statut: statutSite(r.site, auj), robot: { acces: acces.acces, raisons: acces.raisons } } } : {}), ...(acces && acces.acces === 'franck' && /^(ajouter|modifier)$/.test(a) ? { avertissement: `à faire par Franck : ${acces.raisons.join(' ; ')}` } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}), ...('completes' in r ? { completes: r.completes } : {}) });
+    const acces = 'site' in r && r.site ? accesRobot(r.site, (r.site.cases || []).map((/** @type {string} */ cle) => ({ cle }))) : null;
+    return send(res, 200, { ok: true, ...('site' in r && r.site && acces ? { site: { id: r.site.id, statut: statutSite(r.site, auj), robot: { acces: acces.acces, libelle: acces.libelle, validation: acces.validation, raisons: acces.raisons } } } : {}), ...(acces && acces.acces === 'franck' && /^(ajouter|modifier)$/.test(a) ? { avertissement: `à faire par Franck : ${acces.raisons.join(' ; ')}` } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}), ...('completes' in r ? { completes: r.completes } : {}) });
   } catch (e) { return send(res, 500, { error: 'serveur', message: e && e.message }); }
 }

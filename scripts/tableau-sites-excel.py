@@ -8,8 +8,16 @@ et rien n'est lu dans le Word de Franck. Usage : python3 scripts/tableau-sites-e
   par son titre et par le n° de la ligne (colonne « N° »). Si ce fichier existe mais ne se lit pas : rien n'est écrit.
 - case sûre (valeur avec sa source vérifiée et sa date, règle V1) = vert clair #E2F0D9 et commentaire avec la source ;
   toute autre case reste blanche ; ligne de légende et compteur « X cases sûres sur Y » sous le titre.
-- « Mail qui reçoit » : destinataire d'un mail réellement reçu (config/sites-depart.json, champ « mail »), jamais l'identifiant."""
-import json, sys, os, re
+- « Mail qui reçoit » : destinataire d'un mail réellement reçu (config/sites-depart.json, champ « mail »), jamais l'identifiant.
+Relecture du 07/12 :
+- mêmes règles que l'écran (api/_verite.js, api/_sites_preuves.js) : source « aVerifier » ou méthode qui doute = jamais verte ;
+  mail transféré, publicité ou d'un autre service = jamais vert ; mêmes 7 colonnes comptées (CASES_COMPTEES) ;
+- colonne Payeur masquée (IBAN, carte, RIB : 4 derniers chiffres), même règle que masquerLibelle ;
+- Description : ancien titre « Description (Franck) » accepté en lecture ; valeur ET style recopiés ; une Description sans ligne
+  correspondante (N° absent de la liste ou ligne ajoutée) = erreur, rien n'est écrit ; aucun fichier existant lu = rien n'est
+  écrit, sauf --premier (tout premier fichier, Description vide voulue)."""
+import json, sys, os, re, unicodedata
+from copy import copy
 from openpyxl import Workbook, load_workbook
 from openpyxl.comments import Comment
 from openpyxl.styles import Font, PatternFill, Alignment
@@ -20,10 +28,26 @@ depart = json.load(open(f'{RACINE}/config/sites-depart.json', encoding='utf8'))[
 robot = {s['n']: s for s in json.load(open(f'{RACINE}/pc/sites-factures.json', encoding='utf8'))['sites']}
 boites = json.load(open(f'{RACINE}/config/boites.json', encoding='utf8'))['boites']
 TITRE_DESCRIPTION = 'Description'
+TITRES_DESCRIPTION_LUS = (TITRE_DESCRIPTION, 'Description (Franck)')  # ancien titre accepté en lecture seulement
 VERT = PatternFill('solid', fgColor='E2F0D9')
 DATE = re.compile(r'^\d{4}-\d{2}-\d{2}')
 
 def plein(v): return v is not None and str(v).strip() != ''
+def sans_accents(v): return ''.join(c for c in unicodedata.normalize('NFD', str(v or '')) if unicodedata.category(c) != 'Mn').lower()
+# même motif que DOUTE (api/_verite.js)
+DOUTE = re.compile(r'suppos|a verifier|a confirmer|a revoir|probabl|sans doute|peut-etre|retouch|corrige|devenu|ecrit en http|\bhttps ici\b')
+NATURES_MAIL = ('facture', 'reçu', 'relevé', 'avis d’échéance', 'avis de versement', 'alerte de connexion', 'document disponible')
+TRANSFERT = re.compile(r'^\s*(tr|fw|fwd|transf[eé]r[eé]?)\s*:|transf[eé]r|en-t[eê]te .*recopi|mail d.origine', re.I)
+PUB = re.compile(r'(^|\.)(mk|marketing|news|newsletter|promo|promotions?|offres?|mailing|campaigns?)\.', re.I)
+MOTS_VIDES = {'the', 'les', 'des', 'and', 'par', 'pro', 'perso', 'mail', 'site', 'www', 'compte', 'energie', 'gestion', 'login', 'auth', 'app', 'espace', 'client'}
+def masquer(v):
+  """Même règle que masquerLibelle (api/_sites_preuves.js)."""
+  v = re.sub(r'\b[a-z]{2}\d{2}(?:[ .-]?[a-z0-9]{1,4})*[ .-]*[…•*]+[ .-]*([a-z0-9]{4})\b', lambda m: '…' + m.group(1).upper(), str(v or ''), flags=re.I)
+  def iban(m):
+    c = re.sub(r'[\s.-]', '', m.group(0))
+    return f"{m.group(1).upper()}•• •••• {c[-4:].upper()}" if 14 <= len(c) <= 34 and re.search(r'\d{6}', c) else m.group(0)
+  v = re.sub(r'\b([a-z]{2})\d{2}(?:[ .-]?(?=[a-z]{0,3}\d)[a-z0-9]{1,4}){3,8}\b', iban, v, flags=re.I)
+  return re.sub(r'[\d*](?:[ .\-]?[\d*]){10,}[ .\-]?\d', lambda m: '•••• ' + re.sub(r'\D', '', m.group(0))[-4:], v)
 def source_ok(src):
   """Même règle que api/_verite.js (raisonSource) : relevé, pièce avec empreinte, lecture de site datée, mail reçu."""
   if not isinstance(src, dict): return False
@@ -34,12 +58,24 @@ def source_ok(src):
   if t == 'mail': return plein(src.get('id')) and '@' in str(src.get('de', '')) and '@' in str(src.get('a', '')) and bool(DATE.match(str(src.get('recu_le', ''))))
   return False
 def enregistrement_ok(e, valeur=None):
-  """Valeur + source vérifiée + date + méthode ; la valeur doit être celle affichée."""
-  if not isinstance(e, dict) or not all(plein(e.get(k)) for k in ('valeur', 'source', 'date', 'methode')): return False
-  if not source_ok(e['source']) or not DATE.match(str(e['date'])): return False
-  return valeur is None or str(e['valeur']) == str(valeur)
-def mail_ok(e):
-  return enregistrement_ok(e) and e['source'].get('type') == 'mail' and str(e['valeur']).strip().lower() == str(e['source'].get('a', '')).strip().lower()
+  """Valeur + source vérifiée + date + méthode, sans « aVerifier » ni doute dans la méthode ; la valeur doit être celle affichée."""
+  if not isinstance(e, dict) or plein(e.get('aVerifier')) or not all(plein(e.get(k)) for k in ('valeur', 'source', 'date', 'methode')): return False
+  if not source_ok(e['source']) or not DATE.match(str(e['date'])) or DOUTE.search(sans_accents(e['methode'])): return False
+  return valeur is None or (plein(valeur) and str(e['valeur']) == str(valeur))
+def expediteur_du_site(de, fiche):
+  dom = sans_accents(str(de).split('@')[1] if '@' in str(de) else '')
+  labels = [l for l in dom.split('.')[:-1] if l]
+  hote = re.sub(r'^https?://', '', str(fiche.get('connexion') or '')).split('/')[0].lower()
+  racines = [w for w in re.split(r'[^a-z0-9]+', sans_accents(fiche.get('site'))) + [(hote.split('.')[-2:] or [''])[0]] if len(w) >= 3 and w not in MOTS_VIDES]
+  return any(r in l or (len(l) >= 4 and l in r) for l in labels for r in racines)
+def mail_ok(e, fiche):
+  """Même règle que controlerMail (api/_sites_preuves.js)."""
+  if not enregistrement_ok(e) or e['source'].get('type') != 'mail': return False
+  s = e['source']
+  if s.get('transfert') or TRANSFERT.search(str(s.get('objet') or '')) or TRANSFERT.search(str(e.get('methode') or '')): return False
+  if s.get('nature') not in NATURES_MAIL or PUB.search(str(s.get('de', '')).split('@')[-1]): return False
+  if not expediteur_du_site(s.get('de', ''), fiche): return False
+  return str(e['valeur']).strip().lower() == str(s.get('a', '')).strip().lower()
 def texte_source(src):
   t = src.get('type')
   if t == 'site': return f"page {src['site']} lue le {src['lu_le']}"
@@ -50,19 +86,22 @@ def boite_lue(adresse):
   return any(b['adresse'].lower() == str(adresse).lower() and b.get('lecture') == 'tri' for b in boites)
 
 def descriptions_existantes(chemin):
-  """{n° : Description} lue dans le fichier actuel de Franck ; None si la lecture échoue (alors on n'écrit rien)."""
+  """(Descriptions, orphelines) lues dans le fichier actuel de Franck : {n° : (valeur, cellule)} et la liste des Descriptions
+  sans ligne (N° illisible ou ligne ajoutée) ; None si la lecture échoue (alors on n'écrit rien)."""
   try:
     f = load_workbook(chemin)
     ws = f['Sites']
     for ligne in ws.iter_rows(min_row=1, max_row=10):
       titres = [c.value for c in ligne]
-      if 'N°' in titres and TITRE_DESCRIPTION in titres:
-        i_n, i_d, r0 = titres.index('N°'), titres.index(TITRE_DESCRIPTION), ligne[0].row
-        out = {}
+      titre = next((x for x in TITRES_DESCRIPTION_LUS if x in titres), None)
+      if 'N°' in titres and titre:
+        i_n, i_d, r0 = titres.index('N°'), titres.index(titre), ligne[0].row
+        out, orphelines = {}, []
         for l in ws.iter_rows(min_row=r0 + 1):
-          n = l[i_n].value
-          if isinstance(n, (int, float)) or (isinstance(n, str) and n.strip().isdigit()): out[int(n)] = l[i_d].value
-        return out
+          n, cel = l[i_n].value, l[i_d]
+          if isinstance(n, (int, float)) or (isinstance(n, str) and n.strip().isdigit()): out[int(n)] = (cel.value, cel)
+          elif plein(cel.value): orphelines.append(f'ligne {cel.row} (N° « {n} ») : {str(cel.value)[:60]}')
+        return out, orphelines
     return None
   except Exception:
     return None
@@ -148,10 +187,20 @@ def prochain(freq):
 SORTIE = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else 'sites.xlsx'
 EXISTANT = sys.argv[sys.argv.index('--existant') + 1] if '--existant' in sys.argv else SORTIE
 DESC = {}
-if os.path.exists(EXISTANT):
-  DESC = descriptions_existantes(EXISTANT)
-  if DESC is None:
+if not os.path.exists(EXISTANT):
+  if '--premier' not in sys.argv:
+    print(f'Aucun fichier actuel lu ({EXISTANT}) : rien n’est écrit (la colonne « {TITRE_DESCRIPTION} » sortirait vide). Donner --existant <fichier de Franck>, ou --premier pour le tout premier fichier.')
+    sys.exit(1)
+else:
+  lu = descriptions_existantes(EXISTANT)
+  if lu is None:
     print(f'Lecture impossible de la colonne « {TITRE_DESCRIPTION} » dans {EXISTANT} : rien n’est écrit (sa colonne ne doit jamais être perdue).')
+    sys.exit(1)
+  DESC, orphelines = lu
+  connus = {s['n'] for s in depart}
+  orphelines += [f'N° {n} (absent de la liste) : {str(v)[:60]}' for n, (v, _c) in sorted(DESC.items()) if n not in connus and plein(v)]
+  if orphelines:
+    print(f'Descriptions sans ligne correspondante dans {EXISTANT} : rien n’est écrit (elles seraient effacées).\n- ' + '\n- '.join(orphelines))
     sys.exit(1)
 
 wb = Workbook()
@@ -159,7 +208,10 @@ ws = wb.active; ws.title = 'Sites'
 TETE = ['N°', 'Site', 'Adresse de connexion', 'Identifiant', 'Mode de connexion', 'Module', 'Arrivée des factures',
         'Mail qui reçoit', 'Payeur (compte, carte, PayPal, IBAN)', 'Documents attendus', 'Fréquence', 'Prochain passage',
         'Page des factures (robot)', 'État au 06/12/2026', TITRE_DESCRIPTION]
-COMPTEES = [k for k in TETE if k not in ('N°', TITRE_DESCRIPTION)]  # la Description de Franck n'est jamais comptée
+# mêmes cases comptées que l'écran (CASES_COMPTEES de api/_sites_preuves.js) : la Description de Franck n'est jamais comptée
+COMPTEES = {'Site': 'site', 'Adresse de connexion': 'connexion', 'Identifiant': 'identifiant', 'Mode de connexion': 'mode', 'Module': 'module',
+            'Payeur (compte, carte, PayPal, IBAN)': 'paiement', 'Mail qui reçoit': 'mail'}
+I_DESC = TETE.index(TITRE_DESCRIPTION)
 ws.append(['Collecte compta 2026 - tableau des sites'])
 ws.append(['vert = information vérifiée avec sa source'])
 ws.append(TETE)
@@ -169,18 +221,25 @@ for s in sorted(depart, key=lambda x: x['n']):
   # _rec : ancien constat de l'adresse de réception, sans source : plus affiché (07/12), remplacé par « Mail qui reçoit » prouvé
   arr, _rec, payeur, etat = C.get(n, ('À relever', '—', 'À relever', ''))
   if f.get('paiement') and payeur == 'À relever': payeur = f['paiement']
+  payeur = masquer(payeur)
   docs, freq = FAMILLE[famille(n)]
   if n in (41, 42, 43): docs, freq = 'Aucun (plan gratuit)', 'Aucune'
   r = robot.get(n, {})
   m = s.get('mail')
-  if mail_ok(m): mail = m['valeur'] + ('' if boite_lue(m['valeur']) else ' (boîte non lue par l’outil)')
+  if mail_ok(m, f): mail = m['valeur'] + ('' if boite_lue(m['valeur']) else ' (boîte non lue par l’outil)')
   else: mail = s.get('mail_vide') or 'aucun mail trouvé'
   ws.append([n, f['site'], f['connexion'], f['identifiant'], f['mode'], f['module'], arr, mail, payeur, docs, freq,
-             '—' if freq == 'Aucune' else prochain(freq), r.get('documents') or '', etat, DESC.get(n)])
-  # cases sûres : seulement une valeur avec sa source vérifiée et sa date (adresse de connexion lue sur la page officielle, mail reçu)
-  preuves = {'Adresse de connexion': (s.get('sources') or {}).get('connexion') if enregistrement_ok((s.get('sources') or {}).get('connexion'), f['connexion']) and plein(f['connexion']) else None,
-             'Mail qui reçoit': m if mail_ok(m) else None}
+             '—' if freq == 'Aucune' else prochain(freq), r.get('documents') or '', etat, (DESC.get(n) or (None, None))[0]])
   ligne = ws[ws.max_row]
+  # Description : valeur ET style de la cellule de Franck, recopiés tels quels
+  ancienne = (DESC.get(n) or (None, None))[1]
+  if ancienne is not None and ancienne.has_style:
+    d = ligne[I_DESC]
+    d.font, d.fill, d.border, d.alignment = copy(ancienne.font), copy(ancienne.fill), copy(ancienne.border), copy(ancienne.alignment)
+    d.number_format, d.protection = ancienne.number_format, copy(ancienne.protection)
+  # cases sûres : seulement une valeur avec sa source vérifiée et sa date, égale à la valeur affichée (mêmes règles que l'écran)
+  sources = s.get('sources') or {}
+  preuves = {titre: (m if mail_ok(m, f) else None) if cle == 'mail' else (sources.get(cle) if enregistrement_ok(sources.get(cle), ligne[TETE.index(titre)].value) else None) for titre, cle in COMPTEES.items()}
   for i, titre in enumerate(TETE):
     if titre not in COMPTEES: continue
     total += 1
@@ -221,7 +280,9 @@ for feuille, tete in ((ws, 3), (wd, 1)):
   for c in feuille[tete]:
     c.font = Font(bold=True, color='FFFFFF', name='Century Gothic'); c.fill = PatternFill('solid', fgColor='305496')
   for ligne in feuille.iter_rows(min_row=tete + 1):
-    for c in ligne: c.font = Font(name='Century Gothic', size=10); c.alignment = Alignment(wrap_text=True, vertical='top')
+    for c in ligne:
+      if feuille is ws and c.column == I_DESC + 1 and c.row > tete: continue  # Description : style de Franck gardé
+      c.font = Font(name='Century Gothic', size=10); c.alignment = Alignment(wrap_text=True, vertical='top')
   for i, col in enumerate(feuille.columns, 1):
     feuille.column_dimensions[get_column_letter(i)].width = min(45, max(8, max(len(str(c.value or '')) for c in col if c.row >= tete) * 0.9))
   feuille.freeze_panes = f'C{tete + 1}'; feuille.auto_filter.ref = f'A{tete}:{get_column_letter(feuille.max_column)}{feuille.max_row}'
