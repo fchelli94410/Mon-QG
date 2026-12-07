@@ -21,8 +21,8 @@ exit /b 0
 :tour
 if not exist "%ORDRE%" exit /b 0
 set "VERROU=%USERPROFILE%\IndexDocs\veilleur-en-cours.txt"
-rem un tour bloque depuis plus de 40 minutes ne bloque plus les suivants
-if exist "%VERROU%" powershell -NoProfile -Command "if (((Get-Date) - (Get-Item '%VERROU%').LastWriteTime).TotalMinutes -gt 40) { Remove-Item '%VERROU%' }"
+rem un tour bloque depuis plus de 3 h ne bloque plus les suivants (07/12 : le robot de nuit prend le meme verrou, son tour du mois peut durer 90 min)
+if exist "%VERROU%" powershell -NoProfile -Command "if (((Get-Date) - (Get-Item '%VERROU%').LastWriteTime).TotalMinutes -gt 180) { Remove-Item '%VERROU%' }"
 if exist "%VERROU%" (
   echo %date% %time% ordre vu, mais un tour est deja en cours >> "%E%"
   exit /b 0
@@ -37,8 +37,10 @@ echo %date% %time% debut du tour, dossier %CD% > "%E%"
 where node >> "%E%" 2>&1
 node pc\coffre.mjs --importer-auto --encore >> "%J%" 2>&1
 echo %date% %time% import fini, code %errorlevel% >> "%E%"
+echo %date% %time% > "%VERROU%"
 node pc\factures.mjs --apprendre >> "%J%" 2>&1
 echo %date% %time% recherche des pages finie, code %errorlevel% >> "%E%"
+echo %date% %time% > "%VERROU%"
 node pc\factures.mjs --passage >> "%J%" 2>&1
 echo %date% %time% passage fini, code %errorlevel% >> "%E%"
 powershell -NoProfile -Command "Get-Content -Path '%J%' -Tail 200 | Set-Content -Path '%C%\veilleur-journal.txt' -Encoding UTF8"

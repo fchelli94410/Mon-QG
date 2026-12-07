@@ -1,0 +1,2 @@
+# 07/12 : fichiers .bat gardés tels quels (fins de ligne CRLF, lues correctement par cmd.exe)
+*.bat -text

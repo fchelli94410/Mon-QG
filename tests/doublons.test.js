@@ -140,11 +140,16 @@ test('dossier d’arrivée unique : écrit une seule fois (config/commun.json), 
   assert.equal(R.ARRIVEE, commun.dossierArrivee);
   const ecrits = ['api/_boite.js', 'pc/ranger.mjs', 'api/_lmnp.js', 'api/_gestion.js', 'api/_tri_pieces.js'].filter((f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').includes("'00 - Claude/À classer'"));
   assert.deepEqual(ecrits, [], 'le chemin n’est écrit en dur nulle part ailleurs');
-  const s = R.sourcesDuRobot({ sources: ['~/Downloads'] }, commun.dossierArrivee);
+  const s = R.sourcesDuRobot({ sources: ['~/Downloads'] }, commun.dossierArrivee, null);
   assert.equal(s.length, 2);
+  // 07/12 (B1) : par défaut, le dossier des factures du robot du PC est toujours lu, une seule fois
+  const d = R.sourcesDuRobot({ sources: ['~/Downloads'] }, commun.dossierArrivee);
+  assert.equal(d.length, 3);
+  assert.equal(d[2], R.FACTURES_SITES);
+  assert.equal(R.sourcesDuRobot({ sources: [R.FACTURES_SITES] }, null).length, 1);
   assert.match(s[1], /00 - Claude.À classer$/);
-  assert.equal(R.sourcesDuRobot({ sources: ['{ONEDRIVE}/00 - Claude/À classer'] }, commun.dossierArrivee).length, 1, 'jamais lu deux fois');
-  assert.equal(R.sourcesDuRobot({ sources: ['{ONEDRIVE}/00 - claude/à classer'.normalize('NFD')] }, commun.dossierArrivee).length, 1, 'accents NFD et casse indifférents');
+  assert.equal(R.sourcesDuRobot({ sources: ['{ONEDRIVE}/00 - Claude/À classer'] }, commun.dossierArrivee, null).length, 1, 'jamais lu deux fois');
+  assert.equal(R.sourcesDuRobot({ sources: ['{ONEDRIVE}/00 - claude/à classer'.normalize('NFD')] }, commun.dossierArrivee, null).length, 1, 'accents NFD et casse indifférents');
   const { destination } = await import('../api/_boite.js');
   assert.equal(destination('', '', '2026-11-23').dossier, commun.dossierArrivee);
 });

@@ -10,10 +10,13 @@
 // - Chaque envoi signe : version, action « passage », id, adresse de connexion, identifiant et mode vus, heure (ms) et
 //   nombre au hasard. Refus par défaut : pas de clé publique, autre action, signature fausse, heure à plus de 5 min,
 //   heure pas plus récente que le dernier envoi accepté (rejeu), empreinte de clé différente (comparée en temps constant).
-// - Portée : action `passage` en POST seulement ; aucune lecture (la réponse ne dit que ok ou la raison du refus).
+// - Portée : action `passage` en POST (la réponse ne dit que ok ou la raison du refus) ; 07/12 (point 8, accord de Franck) :
+//   action `liste` en POST, lecture STRICTEMENT limitée à la liste des sites où le robot peut aller seul (id, nom, adresse de
+//   connexion) : jamais d'identifiant, de mot de passe, de description, de document ni de statut (api/_sites.js › listePourPc).
 import crypto from 'node:crypto';
 
 export const VERSION_PC = 'mon-qg-pc-v1';
+export const ACTIONS_PC = ['passage', 'liste']; // rien d'autre n'est jamais accepté du PC
 export const FENETRE_MS = 5 * 60 * 1000;
 export const CLE_DERNIER_PC = 'sites:pc-dernier'; // qg_etat : heure du dernier envoi accepté (anti-rejeu)
 const NONCE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -22,7 +25,8 @@ const SIG = /^[A-Za-z0-9_-]{80,100}$/; // signature Ed25519 = 64 octets = 86 car
 /** Texte signé : un tableau JSON (aucune ambiguïté possible entre champs, même avec un retour à la ligne dedans). */
 export function messagePc(corps, ts, nonce) {
   const c = corps && typeof corps === 'object' ? corps : {}, vu = c.vu && typeof c.vu === 'object' ? c.vu : {};
-  return JSON.stringify([VERSION_PC, 'passage', String(c.id ?? ''), String(c.connexion ?? ''), String(vu.identifiant ?? ''), String(vu.mode ?? ''), Number(ts), String(nonce)]);
+  // l'action fait partie du texte signé : une signature de « liste » ne vaut jamais pour un « passage » (et l'inverse)
+  return JSON.stringify([VERSION_PC, String(c.action ?? 'passage'), String(c.id ?? ''), String(c.connexion ?? ''), String(vu.identifiant ?? ''), String(vu.mode ?? ''), Number(ts), String(nonce)]);
 }
 
 /** Clé publique Ed25519 lue de QG_PC_CLE (base 64 SPKI DER) ; absente ou illisible = null (refus). @param {Record<string, any>} [env] */
@@ -50,7 +54,7 @@ export function verifierPc(corps, o = {}) {
   if (!cle) return { ok: false, raison: 'clé du PC absente sur Vercel (QG_PC_CLE) : contrôle impossible' };
   const p = corps && typeof corps === 'object' && corps.pc && typeof corps.pc === 'object' ? corps.pc : null;
   if (!p) return { ok: false, raison: 'signature absente' };
-  if (corps.action !== 'passage') return { ok: false, raison: 'action non permise au PC' };
+  if (!ACTIONS_PC.includes(corps.action)) return { ok: false, raison: 'action non permise au PC' };
   if (!egal(p.kid, empreintePc(cle))) return { ok: false, raison: 'clé inconnue' };
   const ts = p.ts, maint = o.maintenant ?? Date.now();
   if (!Number.isSafeInteger(ts) || Math.abs(maint - ts) > FENETRE_MS) return { ok: false, raison: 'heure hors délai (5 min)' };
@@ -65,6 +69,7 @@ export function verifierPc(corps, o = {}) {
 /** Signe un envoi (utilisé par le PC, pc/passage-qg.mjs, et par les tests). @param {crypto.KeyObject} prive */
 export function signerPc(corps, prive, { maintenant = Date.now(), nonce = crypto.randomBytes(18).toString('base64url') } = {}) {
   const pub = crypto.createPublicKey(prive);
-  const sig = crypto.sign(null, Buffer.from(messagePc(corps, maintenant, nonce)), prive).toString('base64url');
-  return { ...corps, action: 'passage', pc: { v: 1, kid: empreintePc(pub), ts: maintenant, nonce, sig } };
+  const c = { ...corps, action: ACTIONS_PC.includes(corps && corps.action) ? corps.action : 'passage' };
+  const sig = crypto.sign(null, Buffer.from(messagePc(c, maintenant, nonce)), prive).toString('base64url');
+  return { ...c, pc: { v: 1, kid: empreintePc(pub), ts: maintenant, nonce, sig } };
 }

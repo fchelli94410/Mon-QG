@@ -13,7 +13,7 @@
 | Robot bunq | 1 erreur grave restante |
 | Robot relevés de toutes les banques | 2 erreurs graves restantes |
 | Robot Cleerz | 2 erreurs graves restantes |
-| Robot factures des sites | 3 erreurs graves restantes |
+| Robot factures des sites | 07/12 soir : relu en entier, 11 erreurs graves corrigées, 2e relecture, pas encore lancé sur le vrai PC |
 | Robot exports Airbnb / Booking | corrigé, pas revérifié |
 | Lecture des actes d'achat | à refaire : prix validé seulement s'il est égal à la liasse |
 | Comparaison du Word (suite) | corrigé, pas revérifié |

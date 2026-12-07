@@ -322,7 +322,7 @@ Tous les trous BLOQUANT ouverts dépendent d'une donnée ou d'un choix que Claud
 
 | Morceau | Trous | État au 07/12 soir | Ce qu'il faut |
 |---|---|---|---|
-| 1. Robot du PC en passage normal | B1, puis B2, B3, B4, B5, B6, B8, B9 | Mis de côté : le robot des factures a encore 3 erreurs graves (POINT-ETAPE) ; le lancer seul chaque mois sans les corriger risque de mauvais rangements | Avis de Franck : corriger d'abord les 3 erreurs, puis planifier `node pc/factures.mjs` (mensuel) ; relevés bancaires avec validation de Franck (SEC5) |
+| 1. Robot du PC en passage normal | B1, puis B2, B3, B4, B5, B6, B8, B9 | B1 codé le 07/12 soir : relecture complète (11 graves trouvées), corrigées, 2e relecture ; passage normal mensuel dans pc/lancer-ranger.bat ; sites lus dans Mon QG (point 8). Pas encore lancé sur le vrai PC | 1er vrai passage après mise en ligne ; banques (B2, B3, B4) toujours avec la validation de Franck (SEC5), hors passage normal |
 | 2. Récapitulatifs DAC7 | B7 | Vérifié dans Outlook (recherche « DAC7 ») : aucun récapitulatif reçu, seulement l'avis Airbnb du 15/09/2022 | Un exemple de mail de récapitulatif (expéditeur réel) avant d'écrire la règle de tri ; rien deviné |
 | 3. Dates et prix des biens | B10 | Dates de mise en location vérifiées sur le tableau des dotations (point 14) ; contrôle « composants = prix hors terrain » déjà codé (L7) | Prix hors terrain de chaque bien : lecture de l'acte, double lecture, validation de Franck |
 | 4. Boîte cf@ | B11 | = point 9 : compte Hostinger à récupérer par Franck | auth.hostinger.com/account-recovery puis transfert vers altedis |

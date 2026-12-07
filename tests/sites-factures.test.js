@@ -307,7 +307,7 @@ test('mineurs 6 et 7 : ranger un mot de passe efface la demande et l’essai du 
 });
 
 test('mineurs 8 et 9 : journal sans requête et limité à 20 éléments ; délai global par site, onglets en plus fermés', () => {
-  assert.match(FACTURES, /log\(`\[\$\{s\.id\}\] page \$\{sansRequete\(page\.url\(\)\)\}/);
+  assert.match(FACTURES, /log\(masquer\(`\[\$\{s\.id\}\] page \$\{sansRequete\(page\.url\(\)\)\}/);
   assert.match(FACTURES, /els\.slice\(0, 20\)/);
   assert.match(FACTURES, /const fin = Date\.now\(\) \+ TEMPS_MAX_SITE;/);
   assert.match(FACTURES, /await connecterSeul\(page, s, fin\)/);

@@ -26,11 +26,15 @@ const REGLES_F = path.join(DOSSIER, 'regles.json');
 export const REGLES = fs.existsSync(REGLES_F) ? JSON.parse(fs.readFileSync(REGLES_F, 'utf8')) : { sources: [], ignorer: [], regles: [] };
 // 06/12 (COL19) : dossier d'arrivée unique, écrit une seule fois (config/commun.json), ajouté aux sources s'il n'y est pas
 export const ARRIVEE = (() => { try { return JSON.parse(fs.readFileSync(new URL('../config/commun.json', import.meta.url), 'utf8')).dossierArrivee || null; } catch { return null; } })();
-export function sourcesDuRobot(regles = REGLES, arrivee = ARRIVEE) {
+// 07/12 (point 38, B1) : le dossier où le robot des factures du PC dépose ses PDF (pc/factures.mjs › SORTIE) est toujours lu,
+// qu'il soit ou non dans regles.json (fichier hors du dépôt, non vérifiable) : une facture téléchargée n'est jamais oubliée.
+export const FACTURES_SITES = path.join(os.homedir(), 'IndexDocs', 'Factures sites');
+export function sourcesDuRobot(regles = REGLES, arrivee = ARRIVEE, factures = FACTURES_SITES) {
   const s = (regles.sources || []).map(remplace);
-  const a = arrivee ? path.join(ONEDRIVE, ...arrivee.split('/')) : null;
   const pareil = (x) => path.resolve(x).normalize('NFC').toLowerCase(); // OneDrive et Windows : accents (NFC/NFD) et casse indifférents
-  return a && !s.some((x) => pareil(x) === pareil(a)) ? [...s, a] : s;
+  const out = [...s];
+  for (const x of [arrivee ? path.join(ONEDRIVE, ...arrivee.split('/')) : null, factures]) if (x && !out.some((y) => pareil(y) === pareil(x))) out.push(x);
+  return out;
 }
 const JOURNAL_F = path.join(DOSSIER, 'journal.json');
 const journal = fs.existsSync(JOURNAL_F) ? JSON.parse(fs.readFileSync(JOURNAL_F, 'utf8')) : {};

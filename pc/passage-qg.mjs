@@ -57,3 +57,24 @@ export async function envoyerPassage({ cle, connexion, id, vu, fetch = globalThi
     return { etat: 'contrôle impossible', raison: r.status === 401 && /QG_PC_CLE|clé inconnue/.test(raison) ? `${raison} (clé publique du PC pas encore sur Vercel ? pc/LISEZ-MOI.txt)` : raison };
   } catch (e) { return { etat: 'contrôle impossible', raison: `Mon QG injoignable (${String(e && e.name || 'erreur')})` }; }
 }
+
+/**
+ * 07/12 (point 8, accord de Franck) : le robot lit dans Mon QG la liste des sites où il peut aller seul (id, nom, adresse de
+ * connexion : rien d'autre n'est renvoyé, api/_sites.js › listePourPc). Envoi signé (action « liste »), même clé que le passage.
+ * Ne lève jamais : { ok: true, sites } ou { ok: false, raison }.
+ * @param {{ cle: string | null, fetch?: any, url?: string, maintenant?: number }} o
+ */
+export async function lireListeQg({ cle, fetch = globalThis.fetch, url = URL_QG, maintenant = Date.now() }) {
+  if (!cle) return { ok: false, raison: 'clé du PC absente : double-clic sur pc\\cle-pc.bat (pc/LISEZ-MOI.txt)' };
+  let prive;
+  try { prive = crypto.createPrivateKey({ key: Buffer.from(cle, 'base64'), format: 'der', type: 'pkcs8' }); } catch { return { ok: false, raison: 'clé du PC illisible : relancer pc\\cle-pc.bat' }; }
+  const corps = signerPc({ action: 'liste' }, prive, { maintenant });
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), signal: AbortSignal.timeout(30000) });
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, raison: String(b.erreur || b.error || `réponse ${r.status}`).slice(0, 160) };
+    if (!b || !Array.isArray(b.sites)) return { ok: false, raison: 'réponse de Mon QG illisible' };
+    const sites = b.sites.filter((x) => x && typeof x.id === 'string' && /^https:\/\//i.test(String(x.connexion || ''))).map((x) => ({ id: x.id, nom: String(x.nom || ''), connexion: String(x.connexion) }));
+    return { ok: true, sites };
+  } catch (e) { return { ok: false, raison: `Mon QG injoignable (${String(e && e.name || 'erreur')})` }; }
+}

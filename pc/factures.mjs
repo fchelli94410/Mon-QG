@@ -23,10 +23,10 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { unEssai, essaiDuJour, bilanSeance } from './seance.mjs';
-import { validerConfig, avecDefauts, lienPermis, boutonPermis, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS } from './sites.mjs';
+import { validerConfig, avecDefauts, lienPermis, boutonPermis, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS, nomLibre, clePris, horsPassageNormal, resumeFactures, sitesAVisiter } from './sites.mjs';
 import { lireCoffre } from './coffre.mjs';
 import { totp } from './totp.mjs';
-import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; // V8 : passage signé envoyé à Mon QG
+import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer, lireListeQg } from './passage-qg.mjs'; // V8 : passage signé envoyé à Mon QG
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const INDEX = path.join(os.homedir(), 'IndexDocs');
@@ -44,6 +44,9 @@ const APPRENDRE = process.argv.includes('--apprendre'); // Franck montre les pag
 const PASSAGE = process.argv.includes('--passage');
 const VOIR = process.argv.includes('--voir') || CONNECTER || APPRENDRE;
 const SEUL = (process.argv.find((a) => a.startsWith('--seul=')) || '').slice(7) || null;
+// 07/12 (point 38, B1) : passage normal = téléchargement des factures (planifié une fois par mois, pc/lancer-ranger.bat)
+const NORMAL = !CONNECTER && !APPRENDRE && !PASSAGE;
+const TEMPS_MAX_TOUR = 90 * 60 * 1000; // tour entier : au-delà, les sites restants sont notés « pas faits » et le bilan est écrit
 
 const CONF = JSON.parse(fs.readFileSync(path.join(ICI, 'sites-factures.json'), 'utf8'));
 const PB = validerConfig(CONF);
@@ -51,9 +54,13 @@ if (PB.length) { console.log(`Configuration des sites à corriger (pc/sites-fact
 // Pages apprises sur ce PC (pc/apprendre-sites.bat) : complètent les adresses vides de la configuration.
 const APPRISES_F = path.join(INDEX, 'pages-apprises.json');
 const APPRISES = fs.existsSync(APPRISES_F) ? JSON.parse(fs.readFileSync(APPRISES_F, 'utf8')) : {};
-for (const s of CONF.sites) for (const k of ['documents', 'paiement', 'profil']) if (!s[k] && APPRISES[s.id]?.[k]) s[k] = APPRISES[s.id][k];
+// 07/12 (B1, rien n'est deviné) : une page apprise est trouvée par des mots-clés, jamais validée : le passage normal (qui
+// télécharge) n'utilise que les pages écrites dans pc/sites-factures.json ; les pages apprises servent au relevé seulement.
+for (const s of CONF.sites) for (const k of ['documents', 'paiement', 'profil']) if (!s[k] && APPRISES[s.id]?.[k] && !NORMAL) s[k] = APPRISES[s.id][k];
 export const SITES = Object.fromEntries(CONF.sites.map((s) => [s.id, avecDefauts(s)]));
-const LISTE = Object.values(SITES).filter((s) => !SEUL || s.id === SEUL);
+// 07/12 (B1, SEC5) : le passage normal ne va jamais sur une banque ni sur un site « à faire par Franck » (connexionSeule
+// false) : relevés bancaires seulement avec la validation de Franck ; les 3 Crédit Agricole partagent une adresse.
+let LISTE = Object.values(SITES).filter((s) => (!SEUL || s.id === SEUL) && !(NORMAL && horsPassageNormal(s)));
 
 fs.mkdirSync(SORTIE, { recursive: true });
 const log = (...a) => { const l = `${new Date().toISOString().slice(0, 16).replace('T', ' ')} ${a.join(' ')}`; console.log(l); fs.appendFileSync(JOURNAL, l + '\n'); };
@@ -61,11 +68,28 @@ const lireJson = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8'
 const pris = lireJson(PRIS_F);
 const essais = lireJson(ESSAIS_F);
 const demandes = lireJson(DEMANDES_F);
-const propre = (s) => String(s).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 90);
+const propre = (s) => masquer(String(s)).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 90); // B1 : IBAN, carte, compte masqués
+
 const JOUR = heureParis().jour;
 // V8 : clé du PC (coffre de Windows « MonQG:clepc ») lue une fois, seulement pour le passage ; jamais écrite ni affichée
-const CLE_PC = PASSAGE ? lireClePc() : null;
+const CLE_PC = PASSAGE || NORMAL ? lireClePc() : null;
 if (PASSAGE && !CLE_PC) log('Mon QG : contrôle impossible : clé du PC absente (double-clic sur pc\\cle-pc.bat, pc/LISEZ-MOI.txt) ; relevé fait quand même');
+// 07/12 (point 8, accord de Franck) : passage normal : la liste des sites à visiter vient de Mon QG (sites où le robot peut aller
+// seul) ; un site du PC absent de cette liste n'est pas visité. Liste illisible : réglages du PC seuls, et le bilan le dit.
+let LISTE_QG = { lue: false, raison: '' };
+if (NORMAL) {
+  const r = await lireListeQg({ cle: CLE_PC });
+  if (r.ok) {
+    const v = sitesAVisiter(LISTE, r.sites);
+    LISTE = v.visiter;
+    LISTE_QG = { lue: true, horsListe: v.horsListe, ambigus: v.ambigus, sansReglage: v.sansReglage };
+    log(`Liste de Mon QG lue : ${r.sites.length} site(s) pour le robot ; ${v.visiter.length} visité(s)${v.horsListe.length ? ` ; pas dans la liste de Mon QG : ${v.horsListe.join(', ')}` : ''}${v.ambigus.length ? ` ; plusieurs sites de Mon QG sur le même domaine (qg à donner) : ${v.ambigus.join(', ')}` : ''}${v.sansReglage.length ? ` ; dans Mon QG sans réglage sur le PC : ${v.sansReglage.join(', ')}` : ''}`);
+  } else {
+    // 07/12 (relecture) : liste illisible = aucun site visité (rien deviné), code 1 : la nuit suivante réessaie (marque du mois non posée)
+    LISTE_QG = { lue: false, raison: r.raison }; LISTE = [];
+    log(`Liste de Mon QG non lue (${r.raison}) : aucun site visité, nouvel essai la nuit suivante`);
+  }
+}
 const ecrireBilan = (contenu) => fs.writeFileSync(path.join(SORTIE, 'bilan.json'), JSON.stringify({ quand: new Date().toISOString(), ...contenu }, null, 1));
 
 // --- A. Vrai Chrome du robot
@@ -224,24 +248,31 @@ const ETAT_DE = { seul: ETATS.seul, code: ETATS.code, captcha: ETATS.code, refus
 async function telecharger(page, s, b, fin) {
   const tous = page.locator('a, button');
   const els = await tous.evaluateAll((l) => l.map((e) => ({ texte: (e.innerText || e.getAttribute('aria-label') || e.getAttribute('title') || '').trim().replace(/\s+/g, ' ').slice(0, 120), href: e.getAttribute('href') || '', download: e.getAttribute('download') }))).catch(() => []);
-  log(`[${s.id}] page ${sansRequete(page.url())} — ${els.slice(0, 20).map((e) => `${e.texte.slice(0, 50)}${e.href ? ' → ' + sansRequete(e.href).slice(0, 100) : ''}`).join(' ; ').slice(0, 1500)}`);
+  log(masquer(`[${s.id}] page ${sansRequete(page.url())} — ${els.slice(0, 20).map((e) => `${e.texte.slice(0, 50)}${e.href ? ' → ' + sansRequete(e.href).slice(0, 100) : ''}`).join(' ; ').slice(0, 1500)}`));
   const candidats = els.map((e, i) => ({ ...e, i })).filter(lienPermis);
   log(`[${s.id}] ${candidats.length} lien(s) de PDF permis`);
   for (const c of candidats) {
     if (b.pris >= MAX_PAR_SITE || Date.now() > fin) break;
     const el = tous.nth(c.i);
     const ligne = (await el.evaluate((e) => (e.closest('tr, li, article, [class*="row" i], [class*="card" i], [class*="item" i], [class*="facture" i]') || e.parentElement || e).innerText).catch(() => '')).replace(/\s+/g, ' ').trim();
-    const cle = `${s.id}|${ligne.slice(0, 80)}|${c.href}`;
+    const cle = clePris(s.id, ligne, c.href, c.i, page.url());
     if (pris[cle]) { b.deja++; continue; }
-    const enregistrer = (nomSite) => { const nom = propre(`${s.id} - ${ligne.slice(0, 40)} - ${nomSite}`).replace(/(\.pdf)?$/i, '.pdf'); pris[cle] = JOUR; b.pris++; log(`[${s.id}] pris : ${nom}`); return path.join(SORTIE, nom); };
+    // chemin libre choisi d'abord ; « pris » noté seulement APRÈS un enregistrement réussi (07/12, B1)
+    const chemin = (nomSite) => nomLibre(SORTIE, propre(`${s.id} - ${ligne.slice(0, 40)} - ${nomSite}`).replace(/(\.pdf)?$/i, '.pdf'), fs.existsSync);
+    const noterPris = (f) => { pris[cle] = JOUR; b.pris++; log(`[${s.id}] pris : ${path.basename(f)}`); fs.writeFileSync(PRIS_F, JSON.stringify(pris, null, 1)); };
     try {
       const [d] = await Promise.all([page.waitForEvent('download', { timeout: 25000 }), el.click({ timeout: 10000 })]);
-      await d.saveAs(enregistrer(d.suggestedFilename()));
+      const f = chemin(d.suggestedFilename());
+      await d.saveAs(f);
+      noterPris(f);
     } catch (e) {
-      // repli : lien direct vers un PDF, lu avec les cookies du profil
-      const r = /\.pdf(\?|#|$)/i.test(c.href) ? await ctx.request.get(new URL(c.href, page.url()).href).catch(() => null) : null;
-      if (r && r.ok() && /pdf/i.test(r.headers()['content-type'] || '')) fs.writeFileSync(enregistrer(path.basename(new URL(c.href, page.url()).pathname)), await r.body());
-      else log(`[${s.id}] lien ${c.i} (${ligne.slice(0, 40)}) : ${e.message.split('\n')[0]}`);
+      // repli : lien direct, lu avec les cookies du profil ; pris seulement si la réponse est un PDF (07/12 : plus seulement « .pdf » dans l'adresse)
+      // seulement une adresse https du domaine du site (jamais ailleurs avec les cookies du profil)
+      const cible = c.href && !/^(javascript|#)/i.test(c.href) ? (() => { try { return new URL(c.href, page.url()).href; } catch { return ''; } })() : '';
+      const r = cible && adressePermise(cible, s.domaines) ? await ctx.request.get(cible).catch(() => null) : null;
+      const corps = r && r.ok() ? await r.body().catch(() => null) : null;
+      if (corps && (/pdf/i.test(r.headers()['content-type'] || '') || corps.subarray(0, 5).toString() === '%PDF-')) { const f = chemin(path.basename(new URL(c.href, page.url()).pathname) || 'facture'); fs.writeFileSync(f, corps); noterPris(f); }
+      else log(masquer(`[${s.id}] lien ${c.i} (${ligne.slice(0, 40)}) : ${e.message.split('\n')[0]}`));
     }
     if (!page.url().startsWith(s.documents)) await page.goto(s.documents, { waitUntil: 'domcontentloaded', timeout: 45000 }).then(() => attendre(page)).catch(() => {});
   }
@@ -365,8 +396,10 @@ async function releve(page, s, connexion, mode, connecte) {
 // Tous les sites, puis bilan. Appelé dans le try/finally qui ferme Chrome.
 async function passerLesSites() {
   const bilan = {};
+  const finTour = Date.now() + TEMPS_MAX_TOUR;
   for (const s of LISTE) {
     const b = bilan[s.id] = { pris: 0, deja: 0, erreur: '', etat: '', connexion: '', mode: '', ...(PASSAGE ? { qg: '' } : {}) };
+    if (Date.now() > finTour) { b.erreur = 'pas fait : temps maximum du tour (90 min) dépassé'; b.etat = 'erreur'; log(`[${s.id}] ${b.erreur}`); continue; }
     const fin = Date.now() + TEMPS_MAX_SITE; // délai global du site : connexion comprise
     const avant = new Set(ctx.pages());
     const page = await ctx.newPage();
@@ -402,9 +435,16 @@ async function passerLesSites() {
           : e.etat !== 'noté' ? `contrôle impossible : ${e.raison}` : connecte ? 'passage noté dans Mon QG' : 'passage noté dans Mon QG : pas connecté, rien de lu (contrôle impossible)';
         log(`[${s.id}] Mon QG : ${b.qg}`);
       }
-      else if (['seul', 'deja'].includes(r.resultat)) await telecharger(page, s, b, fin);
+      else if (['seul', 'deja'].includes(r.resultat)) {
+        await telecharger(page, s, b, fin);
+        // 07/12 (B1) : connecté mais aucun PDF ni pris ni déjà pris = erreur du site, jamais « OK » en silence
+        if (!b.pris && !b.deja) { b.erreur = 'connecté mais aucune facture trouvée sur la page des documents (page ou liens à régler)'; b.etat = ETATS.page; }
+      }
     } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${sansRequete(b.erreur)}`); }
     for (const p of ctx.pages()) if (!avant.has(p)) await p.close().catch(() => {}); // onglets du site, ceux ouverts par target=_blank compris
+    // 07/12 (B1) : écrits après chaque site : un arrêt brutal ne fait rien reprendre en double
+    fs.writeFileSync(PRIS_F, JSON.stringify(pris, null, 1));
+    fs.writeFileSync(DEMANDES_F, JSON.stringify(demandes, null, 1));
   }
   fs.writeFileSync(PRIS_F, JSON.stringify(pris, null, 1));
   fs.writeFileSync(DEMANDES_F, JSON.stringify(demandes, null, 1));
@@ -420,6 +460,19 @@ function copierOneDrive() {
   // fin du journal du robot (aucun mot de passe n'y est écrit) : Claude voit pourquoi un site n'a pas marché
   if (fs.existsSync(JOURNAL)) fs.writeFileSync(path.join(d, 'Passages sites', JOUR, 'journal-robot.txt'), fs.readFileSync(JOURNAL, 'utf8').split('\n').slice(-400).join('\n'));
   return `relevé copié dans OneDrive : 00 - Claude/Passages sites/${JOUR}`;
+}
+
+// 07/12 (B1) : bilan du téléchargement gardé à part (bilan.json est réécrit par --passage) et copié dans OneDrive
+// « 00 - Claude/Passages sites/bilan-factures-<jour>.json » : Claude voit chaque mois ce qui a été pris ou pas.
+function copierBilanFactures(bilan, seance) {
+  const nom = `bilan-factures-${JOUR}.json`;
+  const contenu = JSON.stringify({ quand: new Date().toISOString(), ...resumeFactures(bilan), listeMonQg: LISTE_QG, seance: seance.texte }, null, 1);
+  fs.writeFileSync(path.join(SORTIE, nom), contenu);
+  const d = dossierOneDrive(process.env, fs.existsSync);
+  if (!d) return `bilan des factures gardé sur le PC seulement (${nom}) : dossier OneDrive « 00 - Claude » introuvable`;
+  fs.mkdirSync(path.join(d, 'Passages sites'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'Passages sites', nom), contenu);
+  return `bilan des factures copié dans OneDrive : 00 - Claude/Passages sites/${nom}`;
 }
 
 // --- A. Lancement de Chrome ; tout le travail est dans try/finally : Chrome est toujours fermé.
@@ -444,6 +497,13 @@ try {
   const seance = bilanSeance(Object.fromEntries(Object.entries(bilan).map(([id, b]) => [id, { nom: SITES[id].nom, erreur: b.erreur, etat: b.etat || undefined, ouverte: !b.erreur }])));
   const demande = prochaineDemande(demandes);
   ecrireBilan({ bilan, seance, demandeFranck: demande ? demande.texte : null, ...(onedrive ? { onedrive } : {}) });
+  if (NORMAL) {
+    const r = copierBilanFactures(bilan, seance); log(r);
+    // code 1 = tour à refaire la nuit suivante (pc/lancer-ranger.bat ne pose pas la marque du mois) : liste illisible, ou
+    // aucune facture prise ni déjà prise alors qu'au moins un site est en erreur
+    const res = resumeFactures(bilan);
+    if (!LISTE_QG.lue || (!res.pris && !res.sites.some((l) => l.deja) && res.erreurs)) process.exitCode = 1;
+  }
   log('Séance : ' + seance.texte);
   if (demande) log(demande.texte + (demande.enAttente ? ` (${demande.enAttente} autre(s) ensuite)` : ''));
   log('Bilan : ' + Object.entries(bilan).map(([s, b]) => `${s} ${b.pris} pris, ${b.deja} déjà pris${b.erreur ? ' — ' + b.erreur : ''}`).join(' | '));

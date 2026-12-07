@@ -187,3 +187,54 @@ export function dossierOneDrive(env = {}, existe = () => false) {
   }
   return null;
 }
+
+// --- 07/12 (point 38, B1) : passage normal (téléchargement des factures), fonctions testées dans tests/robot-factures-pc.test.js
+export const horsPassageNormal = (s) => s.banque || s.connexionSeule === false;
+// 07/12 (B1) : jamais d'écrasement : « nom (2).pdf », « nom (3).pdf »… si le nom existe déjà dans le dossier
+export function nomLibre(dossier, nom, existe) {
+  const ext = path.extname(nom), base = ext ? nom.slice(0, -ext.length) : nom;
+  for (let i = 1; i <= 99; i++) { const n = i === 1 ? nom : `${base} (${i})${ext}`; if (!existe(path.join(dossier, n))) return path.join(dossier, n); }
+  throw new Error(`plus de nom libre pour ${nom}`);
+}
+// 07/12 (B1) : clé « déjà prise » = ligne entière + adresse sans requête ni fragment (jeton de session) ; sans adresse, rang du lien en plus
+// base = adresse de la page : une adresse relative (« /dl?id=1&token=… ») est d'abord rendue complète, puis sa requête retirée
+export function clePris(id, ligne, href, rang, base = 'https://site.invalid/') {
+  let a = '';
+  if (href && !/^(javascript:|#)/i.test(href)) {
+    try {
+      // paramètres de session retirés (jeton, signature, expiration…) ; les autres (id de facture) gardés : deux factures ne se
+      // confondent jamais, et la même facture garde sa clé d'un mois à l'autre
+      const u = new URL(href, base); u.hash = '';
+      for (const k of [...u.searchParams.keys()]) if (/token|session|sid|jwt|sig|expir|auth|nonce|key|amz|state|^t$|^ts$/i.test(k)) u.searchParams.delete(k);
+      a = u.href;
+    } catch { a = ''; }
+  }
+  // ligne : un bloc trop long (toute la liste des factures) changerait à chaque nouvelle facture : alors seulement l'adresse
+  const l = String(ligne || '');
+  return `${id}|${l.length <= 300 ? masquer(l) : ''}|${a || `#${rang}`}`;
+}
+export function resumeFactures(bilan) {
+  // 07/12 (3e relecture) : un site en captcha, mot de passe refusé, code demandé ou sans page des documents (etat non vide)
+  // compte comme une erreur, même si b.erreur est vide : jamais « 0 pris, rien à dire »
+  const lignes = Object.entries(bilan).map(([id, b]) => ({ site: id, pris: b.pris, deja: b.deja, etat: b.etat || '', erreur: masquer(b.erreur || (b.etat ? `${b.etat} : ${b.connexion || ''} ${b.mode || ''}`.trim() : '')) }));
+  return { pris: lignes.reduce((n, l) => n + l.pris, 0), erreurs: lignes.filter((l) => l.erreur).length, sites: lignes };
+}
+
+/**
+ * 07/12 (point 8) : sites du PC à visiter selon la liste lue dans Mon QG (sites où le robot peut aller seul). Un site du PC
+ * est visité seulement s'il correspond à UN site de Mon QG : par son champ qg (id Mon QG), sinon par le domaine de l'adresse
+ * de connexion. Rien n'est deviné : plusieurs sites de Mon QG sur le même domaine sans qg = site non visité, dit.
+ * @param {any[]} pc sites du PC (avecDefauts) @param {{ id: string, nom: string, connexion: string }[]} qg
+ * @returns {{ visiter: any[], horsListe: string[], ambigus: string[], sansReglage: string[] }}
+ */
+export function sitesAVisiter(pc, qg) {
+  const visiter = [], horsListe = [], ambigus = [], pris = new Set();
+  for (const s of pc) {
+    // sans qg : même hôte EXACT que l'adresse de connexion du PC (jamais un domaine parent : un autre site du même groupe
+    // classé « robot » ne fait jamais visiter un site que Mon QG garde pour Franck)
+    const hote = (u) => { try { return new URL(u).hostname.toLowerCase(); } catch { return ''; } };
+    const t = s.qg ? qg.filter((q) => q.id === s.qg) : qg.filter((q) => hote(q.connexion) && hote(q.connexion) === hote(s.connexion));
+    if (t.length === 1) { visiter.push(s); pris.add(t[0].id); } else if (t.length > 1) ambigus.push(s.id); else horsListe.push(s.id);
+  }
+  return { visiter, horsListe, ambigus, sansReglage: qg.filter((q) => !pris.has(q.id)).map((q) => q.nom || q.id) };
+}

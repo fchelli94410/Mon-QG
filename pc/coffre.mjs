@@ -266,10 +266,13 @@ function importer(auto = false) {
   if (auto && !process.argv.includes('--encore') && fs.existsSync(marque)) { console.log(`Deja fait le ${fs.readFileSync(marque, 'utf8')} : mots de passe deja ranges dans le coffre.`); return; }
   const cmd = commandeCoffre('importer', 'MonQG:import');
   // chemins des Word (pas un secret) par une variable d'environnement : la console reste libre pour la validation de Franck
-  const env = { ...process.env, QG_AUTO: auto ? '1' : '', QG_IMPORT: JSON.stringify({ chemins: cheminsTableau(), exclus: EXCLUS_IMPORT, ids: identifiantsConnus() }) };
+  const env = { ...process.env, QG_AUTO: auto ? '1' : '', QG_IMPORT: JSON.stringify({ chemins: cheminsTableau(), exclus: EXCLUS_IMPORT, ids: identifiantsConnus() } /* décision DC21 de Franck (06/12) : identifiant pris dans la liste de l'appli quand le tableau n'en a pas */) };
   const r = spawnSync(cmd.exe, auto ? cmd.args.filter((a) => a !== '-NonInteractive') : cmd.args, { env, stdio: auto ? ['ignore', 'inherit', 'inherit'] : 'inherit' });
   if (auto && r.status === 0) fs.writeFileSync(marque, new Date().toISOString());
-  for (const nom of ['demandes-franck.json', 'essais-connexion.json']) {
+  // 07/12 (point 38, B1) : l'import AUTOMATIQUE (nuit, veilleur) n'efface plus rien : un seul essai par site et par jour (un mot
+  // de passe refusé réessayé plusieurs fois peut bloquer le compte). Seul un import lancé par Franck (importer-tableau.bat) et
+  // réussi efface la demande et l'essai du jour : il vient de changer ses mots de passe (mineur 6).
+  if (!auto && r.status === 0) for (const nom of ['demandes-franck.json', 'essais-connexion.json']) {
     const f = path.join(os.homedir(), 'IndexDocs', 'Factures sites', nom);
     if (fs.existsSync(f)) fs.writeFileSync(f, '{}');
   }

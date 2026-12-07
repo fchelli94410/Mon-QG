@@ -29,7 +29,9 @@ import { docCollecteEn } from './_doc_annee.js';
 import { verifierPc, CLE_DERNIER_PC } from './_cle_pc.js'; // V8 : robot du PC, action « passage » seulement (signature Ed25519)
 import { listeDeDepart, sourcesDeDepart, completerDepuisDepart } from './_sites_depart.js'; // 07/12 : liste de départ et « completer »
 export { listeDeDepart, sourcesDeDepart, completerDepuisDepart };
-import { accesRobot } from './_fiche_passage.js'; // V7 : même règle d'accès du robot à la saisie et dans la fiche de passage
+import { accesRobot } from './_fiche_passage.js';
+import { listePourPc } from './_liste_pc.js'; // point 8 : seule lecture permise au PC
+export { listePourPc }; // V7 : même règle d'accès du robot à la saisie et dans la fiche de passage
 import { payeParReleve, motsDuSite, masquerLibelle, EXCLUS_RELEVE, controlerMail, NATURES_MAIL, expediteurDuSite, mailDeDepart, boiteLue, casesSures, compteurCases, CASES_COMPTEES } from './_sites_preuves.js'; // 07/12 : preuves (relevés, mails reçus, cases sûres)
 export { payeParReleve, motsDuSite, masquerLibelle, EXCLUS_RELEVE, controlerMail, NATURES_MAIL, expediteurDuSite, mailDeDepart, boiteLue, casesSures, compteurCases, CASES_COMPTEES };
 
@@ -229,6 +231,7 @@ export function noterPassage(liste, id, vu, le) {
 
 /** Domaine d'une adresse, sans « www. » (comparaison des adresses de connexion) ; illisible = ''. @param {any} u */
 const domaine = (u) => { try { return new URL(String(u)).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
+
 /**
  * V8 : site de la liste visé par un passage du PC, d'après le domaine de son adresse de connexion : un seul site ouvert sur ce
  * domaine, sinon refus (aucun, ou plusieurs : le PC doit alors donner l'id). Jamais choisi d'après l'identifiant (sinon aucun
@@ -596,7 +599,9 @@ export async function traiterSites(req, res, d) {
       await ecrire(CLE_DERNIER_PC, { ts: v.ts }); // anti-rejeu : noté avant tout effet, un même envoi rejoué est refusé
     }
     const { liste, descriptions, version, versionDescriptions } = await lireS(lire);
-    if (pcSigne) { // le PC ne lit pas la liste : site retrouvé par l'adresse de connexion signée (un seul site ouvert sur ce domaine)
+    // 07/12 (point 8, accord de Franck) : le PC lit la liste des sites où il peut aller seul, et rien d'autre
+    if (pcSigne && corps.action === 'liste') return send(res, 200, { sites: listePourPc(liste) });
+    if (pcSigne) { // passage : site retrouvé par l'adresse de connexion signée (un seul site ouvert sur ce domaine)
       const t = siteParAdresse(liste, corps.connexion, corps.id);
       if ('erreur' in t) return send(res, 400, { erreur: t.erreur });
       corps.id = t.id;
