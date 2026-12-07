@@ -66,7 +66,7 @@ jobs:
           done
           if [ -n "$SECRETS" ]; then
             JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-            curl -sS --max-time 30 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=signaler --data-urlencode sujet=secret-sauvegarde --data-urlencode "detail=$SECRETS" | jq -c '{ok, action, titre}' || true
+            curl -sS --max-time 30 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=signaler --data-urlencode sujet=secret-sauvegarde --data-urlencode "detail=$SECRETS" | jq -c '{ok, action, titre}' || echo "::warning::tâche « secret-sauvegarde » non créée"
           fi
           [ -s sauvegarde/qg_taches.jsonl ] || { echo 'sauvegarde vide : échec'; exit 1; }
           # aucun secret ne doit sortir (jeton OAuth, clé) : sinon la sauvegarde échoue et n'est pas gardée
@@ -87,6 +87,10 @@ jobs:
         run: |
           set -o pipefail
           { cat sauvegarde/lecture.txt; bash scripts/restaurer-sauvegarde.sh sauvegarde; } | tee sauvegarde/restauration.txt
+      # 07/12 (3e relecture CON2) : relecture des secrets AVANT de noter la sauvegarde réussie : une sauvegarde qui ne partira pas
+      # (secret trouvé) n'ouvre jamais la porte d'écriture compta ; la relecture finale avant l'envoi reste (fichiers ajoutés après)
+      - name: Aucun secret dans la sauvegarde avant de la noter réussie
+        run: node scripts/verifier-secrets.mjs sauvegarde
       - name: Noter la sauvegarde réussie (porte d'écriture compta, 26 h au plus ; SEC1)
         run: |
           set -o pipefail
@@ -170,7 +174,7 @@ jobs:
           N=$(jq -r '.n' signalements.json)
           if [ "$N" -gt 0 ]; then
             JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-            curl -sS --max-time 30 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=signaler --data-urlencode sujet=longues-chaines --data-urlencode "detail=$N longue(s) chaîne(s) : $(jq -r '.exemples | join(" ; ")' signalements.json)" | jq -c '{ok, action, titre}' || true
+            curl -sS --max-time 30 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=signaler --data-urlencode sujet=longues-chaines --data-urlencode "detail=$N longue(s) chaîne(s) : $(jq -r '.exemples | join(" ; ")' signalements.json)" | jq -c '{ok, action, titre}' || echo "::warning::tâche « longues-chaines » non créée"
           fi
       - uses: actions/upload-artifact@v4
         if: always() && steps.export.outcome == 'success'
