@@ -403,7 +403,7 @@
      "dossiers": ["{FCI}/215 - Banque"],
      "docs": [
       {
-       "id": "releve",
+       "id": "releve", "marge": 11,
        "nom": "Relevé du compte courant",
        "freq": "mois",
        "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -455,7 +455,7 @@
        "ou": "Crédit Agricole Pro (février-mars)"
       },
       {
-       "id": "especes",
+       "id": "especes", "marge": 11,
        "nom": "Relevé du compte espèces du compte-titres",
        "freq": "mois",
        "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -473,7 +473,7 @@
        "ou": "Crédit Agricole Pro (compte-titres ; seulement les mois avec des mouvements)"
       },
       {
-       "id": "comptetitres",
+       "id": "comptetitres", "marge": 11,
        "nom": "Relevé trimestriel du compte-titres",
        "freq": "trimestre",
        "mots": {
@@ -483,7 +483,7 @@
        "ou": "Crédit Agricole Pro (compte-titres)"
       },
       {
-       "id": "coupons",
+       "id": "coupons", "marge": 11,
        "nom": "Avis de couponnement (coupons reçus)",
        "freq": "mois",
        "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -850,7 +850,7 @@
      "dossiers": ["{CI}/222 - Banque"],
      "docs": [
       {
-       "id": "releve",
+       "id": "releve", "marge": 11,
        "nom": "Relevé du compte courant",
        "freq": "mois",
        "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
@@ -862,7 +862,7 @@
        "ou": "Crédit Agricole Pro (code SMS)"
       },
       {
-       "id": "frais",
+       "id": "frais", "marge": 11,
        "nom": "E-relevé des frais bancaires",
        "freq": "mois",
        "mois": [1, 4, 7, 10],
@@ -880,7 +880,7 @@
        }
       },
       {
-       "id": "excedent",
+       "id": "excedent", "marge": 11,
        "nom": "Relevé du compte excédent",
        "freq": "trimestre",
        "mots": {
