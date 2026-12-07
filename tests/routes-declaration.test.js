@@ -157,3 +157,19 @@ test('écran : sous chaque feuille, formulaire des montants relus (FC3) ; perso 
   assert.match(lireF('public/feuille.js'), /window\.apresDepot\(el, j\.feuille, decl, String\(j\.an\)\)/);
   for (const h of ['perso', 'lmnp', 'societe']) assert.match(lireF(`public/${h}.html`), /<script src="\/apres-depot\.js\?v=\d+"><\/script>\s*<script src="\/feuille\.js/);
 });
+
+test('point 35 (07/12) : saisie d’une déclaration signée : 1re saisie libre ; la REMPLACER exige un motif, version gardée', () => coupe(async () => {
+  const memoire = new Map([['sauvegarde', { quand: new Date().toISOString() }], ['signature:perso:2025', { declaration: 'perso', an: 2025, qui: 'Franck', quand: '2026-06-01T10:00:00Z', empreinte: 'abc123def4567890' }]]);
+  const deps = { jeton: async () => 'at', aujourdhui: '2026-12-06', lire: async (k) => memoire.get(k) || {}, ecrire: async (k, v) => { memoire.set(k, v); }, chiffres: async () => ({}) };
+  const post = async (body) => { const res = resDe(); await traiter('saisie', reqDe('/api/home?op=saisie&an=2025', { method: 'POST', body }), res, deps); return { code: res.statusCode, j: JSON.parse(res.corps || '{}') }; };
+  const s1 = await post({ decl: 'perso', cases: { '1GB': 27565 } });
+  assert.equal(s1.code, 200, JSON.stringify(s1.j));
+  const s2 = await post({ decl: 'perso', cases: { '1GB': 27655 } });
+  assert.equal(s2.code, 423, JSON.stringify(s2.j));
+  assert.equal(memoire.get('saisie:perso:2025').manuel.cases['1GB'], 27565, 'rien n’est remplacé sans motif');
+  const s3 = await post({ decl: 'perso', cases: { '1GB': 27655 }, motif: 'erreur de recopie de la case 1GB' });
+  assert.equal(s3.code, 200, JSON.stringify(s3.j));
+  const v = memoire.get('versions:perso:2025');
+  const liste = Array.isArray(v) ? v : Object.values(v || {}).flat().filter((x) => x && x.cle);
+  assert.ok(liste.some((x) => x.cle === 'saisie|manuel' && x.motif === 'erreur de recopie de la case 1GB'), JSON.stringify(v));
+}));

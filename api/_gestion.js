@@ -580,10 +580,11 @@ export { etatClassement } from './_boite_classement.js'; // 07/12 (point 2) : é
 export async function noterChiffre(a, souvenirs = null) {
   const hf = refuserHorsFormat(a || {}, { montant: 'montant', montant_relu: 'montant' }, { facultatifs: ['montant_relu'] }); // V8 : hors format = refusé
   if ('erreur' in hf) return { erreur: hf.erreur };
-  await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
   const an = anValide(a.an), montant = a.montant == null || a.montant === '' ? NaN : montantEnNombre(a.montant);
   const libelle = String(a.libelle || '').trim().slice(0, 120), cle = String(a.cle || '').trim().slice(0, 60) || null;
   if (!an || !libelle || !Number.isFinite(montant)) return { erreur: 'il faut an (année des revenus), libelle et montant' };
+  // SEC1 : sauvegarde de moins de 26 h ; 07/12 (V6, point 35) : déclaration perso signée = motif écrit et version gardée
+  const { verrou } = await porteEcriture({ periode: { decl: 'perso', an }, motif: a.motif });
   // 06/12 (V1, V2) : écriture sans source refusée ; aucun statut posé à la main
   const statut = refuserStatutSaisi(a);
   if (statut) return { erreur: statut };
@@ -630,7 +631,8 @@ export async function noterChiffre(a, souvenirs = null) {
       // 06/12 (V1, relectures) : une écriture non prouvée ne remplace jamais une valeur prouvée d'un autre montant : refusée
       const nouvelle = noterChiffreDans({}, e2, aujourdhuiParis())[`annee${an}`][0];
       if (!decisionF && prouveeAvant && sansSigne(prouveeAvant.montant) !== sansSigne(montant) && !noteProuvee(nouvelle)) return { erreur: `valeur prouvée ${prouveeAvant.montant} € (pièce « ${prouveeAvant.source} ») : une lecture sans preuve (${montant} €) ne la remplace pas ; si la pièce dit autre chose, donne sa source et son empreinte`, conflit: { prouve: prouveeAvant.montant, propose: montant } };
-      await m.etatEcrire('chiffres_connus', noterChiffreDans(avant, e2, aujourdhuiParis()));
+      const ancienne = notesAn.find(memeCle);
+      const ecrireChiffre = () => m.etatEcrire('chiffres_connus', noterChiffreDans(avant, e2, aujourdhuiParis())); if (essai === 0) await avecVersion({ verrou, cle: `chiffre|${cle || libelle}`, avant: ancienne ? ancienne.montant : null, apres: montant }, ecrireChiffre); else await ecrireChiffre(); // une seule version par appel
       const relue = await m.etatLire('chiffres_connus');
       if (chiffrePresent(relue, e2)) {
         for (const k of [...caches.keys()]) caches.delete(k);
