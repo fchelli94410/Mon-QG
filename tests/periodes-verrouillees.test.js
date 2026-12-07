@@ -246,7 +246,7 @@ test('constat 1 : écriture réussie mais confirmation en échec = pas d’erreu
   // « en attente » restée (serveur arrêté) : fichier différent et plus d'une heure = retirée ; « à confirmer » différente = divergente
   e.m.set('versions:fci:2025', [{ id: 'x1', cle: 'k2', etat: 'en attente', apres: 'z', quand: '2026-12-06T08:00:00Z', signature: SIG.empreinte }, { id: 'x2', cle: 'k3', etat: 'à confirmer', apres: 'z', quand: '2026-12-06T08:00:00Z', signature: SIG.empreinte }]);
   const n2 = await reconcilierVersions({ decl: 'fci', an: 2025, valeur: async () => 'autre', maintenant: now, lireEtat: e.lire, ecrireEtat: e.ecrire });
-  assert.deepEqual(n2, { confirmees: 0, retirees: 1, divergentes: 1 });
+  assert.deepEqual(n2, { confirmees: 0, retirees: 1, divergentes: 1, taches: 0 });
   assert.deepEqual((await versionsDe('fci', 2025, null, e.lire)).map((v) => [v.cle, v.etat]), [['k3', 'divergente']]);
 });
 
@@ -351,4 +351,162 @@ test('rien en trop : pas de question « note de frais » sur une année LMNP sig
     alerter: async (a) => { alertes.push(a); return { texte: 'LMNP 2025 : année validée : à corriger avec un motif via Claude' }; } });
   assert.match(rep.decision, /année validée/);
   assert.equal(alertes.length, 2);
+});
+
+// ---------- 3e relecture ----------
+test('relecture 3, constat 1 : base en panne à la confirmation puis correction de la même clé = la 1re est confirmée, pas retirée', async () => {
+  const e = faussesCles({ 'signature:fci:2025': SIG });
+  let panne = false;
+  const ecrire = async (k, v) => { if (panne) throw new Error('mémoire 500'); return e.ecrire(k, v); };
+  const verrou = await verrouPeriode({ decl: 'fci', an: 2025, motif: MOTIF, lireEtat: e.lire });
+  const deps = { lireEtat: e.lire, ecrireEtat: ecrire };
+  await avecVersion({ verrou, cle: 'k', avant: 'a', apres: 'b', quand: '2026-12-06T08:00:00Z', ...deps }, async () => { panne = true; });
+  assert.deepEqual((await versionsDe('fci', 2025, 'k', e.lire)).map((v) => v.etat), ['en attente'], 'ni confirmée ni « à confirmer » : base en panne');
+  panne = false;
+  await avecVersion({ verrou, cle: 'k', avant: 'b', apres: 'c', quand: '2026-12-06T08:30:00Z', ...deps }, async () => {});
+  const n = await reconcilierVersions({ decl: 'fci', an: 2025, valeur: async () => 'c', maintenant: now, lireEtat: e.lire, ecrireEtat: e.ecrire, tache: null });
+  assert.equal(n.retirees, 0);
+  assert.equal(n.confirmees, 1);
+  assert.deepEqual((await versionsDe('fci', 2025, 'k', e.lire)).map((v) => [v.apres, v.etat]), [['b', 'confirmée'], ['c', 'confirmée']]);
+  // écriture vraiment pas faite : la version suivante part de l'ancienne valeur → la version restée en attente est retirée
+  e.m.set('versions:fci:2025', [
+    { id: 'y1', cle: 'k', etat: 'en attente', avant: 'a', apres: 'b', quand: '2026-12-06T08:00:00Z', signature: SIG.empreinte },
+    { id: 'y2', cle: 'k', etat: 'confirmée', version: 1, avant: 'a', apres: 'c', quand: '2026-12-06T08:30:00Z', signature: SIG.empreinte }
+  ]);
+  const n2 = await reconcilierVersions({ decl: 'fci', an: 2025, valeur: async () => 'c', maintenant: now, lireEtat: e.lire, ecrireEtat: e.ecrire, tache: null });
+  assert.equal(n2.retirees, 1);
+});
+
+test('relecture 3, constat 2 : correction suivante légitime ≠ divergence ; vraie divergence = une tâche par clé, réessayée', async () => {
+  const e = faussesCles({ 'signature:fci:2025': SIG });
+  const v = (id, cle, etat, avant, apres, quand) => ({ id, cle, etat, avant, apres, quand, motif: MOTIF, signature: SIG.empreinte });
+  e.m.set('versions:fci:2025', [
+    v('a1', 'k', 'à confirmer', 'a', 'b', '2026-12-06T08:00:00Z'),
+    v('a2', 'k', 'confirmée', 'b', 'c', '2026-12-06T08:30:00Z'),
+    v('d1', 'k3', 'à confirmer', 'p', 'y', '2026-12-06T08:00:00Z'),
+    v('d2', 'k3', 'à confirmer', 'q', 'z', '2026-12-06T08:10:00Z')
+  ]);
+  const taches = [];
+  let panne = true;
+  const tache = async (t) => {
+    if (panne) throw new Error('cœur en panne');
+    taches.push(t);
+    return { action: 'cree' };
+  };
+  const valeur = async (x) => (x.cle === 'k' ? 'c' : 'autre');
+  const o = { decl: 'fci', an: 2025, valeur, maintenant: now, lireEtat: e.lire, ecrireEtat: e.ecrire, tache };
+  const n1 = await reconcilierVersions(o);
+  assert.deepEqual(n1, { confirmees: 1, retirees: 0, divergentes: 2, taches: 0 });
+  assert.equal((await versionsDe('fci', 2025, 'k', e.lire))[0].etat, 'confirmée', 'la correction suivante confirme la 1re');
+  const k3 = (await versionsDe('fci', 2025, 'k3', e.lire)).map((x) => [x.etat, x.tacheFaite, x.reel]);
+  assert.deepEqual(k3, [['divergente', false, 'autre'], ['divergente', false, 'autre']]);
+  panne = false;
+  const n2 = await reconcilierVersions(o);
+  assert.equal(n2.taches, 1, 'tâche réessayée la nuit suivante, une seule pour la clé');
+  assert.match(taches[0].titre, /FCI 2025 : année validée, valeur changée hors Mon QG \(k3\)/);
+  assert.equal(taches[0].source_id, 'versions-divergente:fci:2025:k3');
+  await reconcilierVersions(o);
+  assert.equal(taches.length, 1, 'jamais deux tâches pour la même clé');
+});
+
+test('relecture 3, constat 2 : versions du registre (charge, report) relues dans la cellule ; réconciliation au début de papiers()', async () => {
+  const { valeurRegistre } = await import('../api/_lmnp_decisions.js');
+  const charges = { address: 'Charges!A1:J2', values: [['Date', 'Bien', 'Catégorie', 'Fournisseur', 'Objet'], ['2025-06-01', 'Arles', 'Divers', 'Leroy', 'Ampoules']] };
+  const reports = { address: 'Reports!A1:C2', values: [['Nature', 'Montant', 'Remarque'], ['Amortissements reportés', 1200, 'liasse corrigée']] };
+  const fichiers = { "worksheets('Charges')/usedRange": charges, "worksheets('Reports')/usedRange": reports };
+  await avecFaux({}, fichiers, async () => {
+    const apres = ['2025-06-01', 'Arles', 'Divers', 'Leroy', 'ampoules', 12, 12, 'Charge', '', ''];
+    assert.deepEqual(await valeurRegistre('t', { cle: 'charge|2025-06-01|Arles|ampoules', ecritDans: 2025, apres }), apres);
+    const absente = { cle: 'charge|2025-07-01|Arles|peinture', ecritDans: 2025, apres: ['2025-07-01', 'Arles', '', '', 'peinture'] };
+    assert.equal(await valeurRegistre('t', absente), undefined);
+    const report = await valeurRegistre('t', { cle: 'report|amortissements reportés', ecritDans: 2025, apres: null });
+    assert.deepEqual(report, { montant: 1200, remarque: 'liasse corrigée' });
+    const e = faussesCles();
+    e.m.set('versions:lmnp:2025', [{
+      id: 'r1', cle: 'report|amortissements reportés', etat: 'à confirmer', decl: 'lmnp', ecritDans: 2025, quand: '2026-12-06T08:00:00Z',
+      avant: { montant: 1000, remarque: 'liasse 2024' }, apres: { montant: 1200, remarque: 'liasse corrigée' }
+    }]);
+    const n = await reconcilierVersions({ decl: 'lmnp', an: 2025, valeur: (x) => valeurRegistre('t', x), lireEtat: e.lire, ecrireEtat: e.ecrire, tache: null });
+    assert.equal(n.confirmees, 1);
+  });
+  const { readFileSync } = await import('node:fs');
+  const garde = readFileSync(new URL('../api/_garde.js', import.meta.url), 'utf8');
+  const i = garde.indexOf('export async function papiers(');
+  assert.ok(garde.indexOf('reconcilierNuit(', i) < garde.indexOf('etatGestion(at', i), 'réconciliation avant la lecture des papiers');
+  assert.match(readFileSync(new URL('../.github/workflows/sauvegarde.yml', import.meta.url), 'utf8'), /\{ok, papiers, erreur, versions\}/);
+});
+
+test('relecture 3, constat 3 : alerte déjà là : la nouvelle réponse de Franck est ajoutée à l’alerte et à la tâche (une 2e aussi)', async () => {
+  const e = faussesCles({ 'signature:fci:2025': SIG }), taches = [];
+  const tache = async (t) => {
+    taches.push(t);
+    return { action: taches.length > 1 ? 'maj' : 'cree' };
+  };
+  const deps = { lireEtat: e.lire, ecrireEtat: e.ecrire, tache };
+  const a = { decl: 'fci', an: 2025, sujet: 'boite', pieces: [{ id: 'V1', nom: 'scan.pdf' }] };
+  await alerteVerrou(a, deps); // question de la nuit : pas de réponse
+  const r1 = { choix: 'Oui', outil: 'decider_gestion', decision: 'banque|releve', cles: ['fic|V1'] };
+  const r2 = { ...r1, choix: 'Non', decision: 'ignore' };
+  await alerteVerrou({ ...a, reponse: r1 }, deps);
+  await alerteVerrou({ ...a, reponse: r1 }, deps);
+  await alerteVerrou({ ...a, reponse: r2 }, deps);
+  assert.equal(taches.length, 3, 'création, puis une mise à jour par réponse différente');
+  assert.equal(new Set(taches.map((t) => t.source_id)).size, 1, 'toujours la même tâche');
+  assert.match(taches[1].detail, /Réponse de Franck : .*banque\|releve/);
+  assert.match(taches[2].detail, /Réponses de Franck : .*banque\|releve.*ignore/);
+  const [vue] = await alertesVerrou(e.lire);
+  assert.deepEqual(vue.reponses.map((x) => x.choix), ['Oui', 'Non']);
+  assert.equal(vue.faite, true);
+});
+
+test('relecture 3, constat 4 : marquage « faite » ou alerte en échec = la réponse ne lève jamais ; la nuit réessaie', async () => {
+  const { relancerAlertes } = await import('../api/_porte.js');
+  const e = faussesCles({ 'signature:fci:2025': SIG }), taches = [];
+  let ecrituresAlertes = 0;
+  const ecrire = async (k, v) => {
+    if (k === 'verrou-alertes' && ++ecrituresAlertes === 2) throw new Error('mémoire 500');
+    return e.ecrire(k, v);
+  };
+  const tache = async (t) => {
+    taches.push(t);
+    return { action: 'cree' };
+  };
+  const a = await alerteVerrou({ decl: 'fci', an: 2025, sujet: 'boite', pieces: [{ id: 'V1' }] }, { lireEtat: e.lire, ecrireEtat: ecrire, tache });
+  assert.equal(a.faite, true, 'tâche créée, marquage perdu : pas d’erreur');
+  assert.equal((await alertesVerrou(e.lire))[0].faite, false);
+  const n = await relancerAlertes({ lireEtat: e.lire, ecrireEtat: e.ecrire, tache });
+  assert.deepEqual(n, { faites: 1, restantes: 0 });
+  assert.equal((await alertesVerrou(e.lire))[0].faite, true);
+  assert.equal(new Set(taches.map((t) => t.source_id)).size, 1, 'même tâche (même source) : pas de doublon');
+  // alerte qui lève : repondreBoite et repondreRienEnTrop répondent quand même (question close, rien écrit)
+  const verrouille = async () => { throw Object.assign(new Error(MESSAGE_VERROU), { status: 423, verrou: true }); };
+  const casse = async () => { throw new Error('base en panne'); };
+  const boite = { type: 'boite_quoi', societe: 'fci', an: 2025, groupe: 'banque', doc: null, fichiers: ['V1'] };
+  const rb = await repondreBoite(boite, 'Oui', { jeton: async () => 't', lireDecisions: async () => ({ decisions: {} }), decider: verrouille, alerter: casse });
+  assert.equal(rb.annee_validee, true);
+  const etat = new Map();
+  const action = { type: 'rien_en_trop', genre: 'ndf', piece: 'P1', an: 2025, dest: 'FCI', debit: 'BRED|2025-05-02|12,00', objet: 'facture OVH' };
+  const rr = await repondreRienEnTrop(action, 'Oui', {
+    etatLire: async (k) => etat.get(k) || {},
+    etatEcrire: async (k, v) => { etat.set(k, v); },
+    jeton: async () => 't',
+    decisionsPointage: async () => ({}),
+    aujourdhui: '2026-12-06',
+    deciderPointage: verrouille,
+    alerter: casse
+  });
+  assert.match(rr.decision, /année validée/);
+});
+
+test('relecture 3, constat 5 : deux deciderPointage en même temps = les deux lignes « décidé » dans le pointage', async () => {
+  const pointage = { lignes: [{ cle: 'BRED|2026-05-02|12,00', statut: 'à justifier' }, { cle: 'BRED|2026-05-03|15,00', statut: 'à justifier' }] };
+  await avecFaux({}, { 'bancaire.json': pointage }, async ({ ecrits }) => {
+    await Promise.all([
+      deciderPointage('t', 2026, 'BRED|2026-05-02|12,00', 'perso'),
+      deciderPointage('t', 2026, 'BRED|2026-05-03|15,00', 'perso')
+    ]);
+    const fin = JSON.parse(ecrits.filter((x) => /bancaire\.json/.test(x.url)).pop().body);
+    assert.deepEqual(fin.lignes.map((l) => l.statut), ['décidé', 'décidé']);
+    assert.deepEqual(fin.compte, { 'décidé': 2 });
+  });
 });

@@ -280,9 +280,16 @@ export async function repondreRienEnTrop(action, choix, deps = {}) {
       try { r = await decider(at, Number(action.an), action.debit, `${String(action.dest).toLowerCase()}: ${action.objet || 'facture'}`); }
       catch (e) {
         if (!(e && e.verrou)) throw e;
-        const al = await (deps.alerter || (async (a) => (await import('./_porte.js')).alerteVerrou(a)))({ decl: 'lmnp', an: Number(action.an), sujet: 'rien-en-trop-ndf', genre: 'débit', pieces: [{ id: action.debit, nom: `${action.nom || action.piece} (${action.debit})` }],
-          reponse: { choix, outil: 'decider_lmnp', an: Number(action.an), cle: action.debit, decision: `${String(action.dest).toLowerCase()}: ${action.objet || 'facture'}`, fichier: action.nom || action.piece } }); // V6 : réponse de Franck gardée dans la tâche
-        decision = 'année validée : à corriger avec un motif via Claude'; deja = al && al.texte ? al.texte : decision;
+        const alerter = deps.alerter || (async (a) => (await import('./_porte.js')).alerteVerrou(a));
+        const reponse = { choix, outil: 'decider_lmnp', an: Number(action.an), cle: action.debit, decision: `${String(action.dest).toLowerCase()}: ${action.objet || 'facture'}`, fichier: action.nom || action.piece }; // V6 : gardée dans la tâche
+        const pieces = [{ id: action.debit, nom: `${action.nom || action.piece} (${action.debit})` }];
+        const al = await alerter({ decl: 'lmnp', an: Number(action.an), sujet: 'rien-en-trop-ndf', genre: 'débit', pieces, reponse })
+          .catch((err) => { // V6 : une alerte en échec ne fait jamais échouer la réponse
+            console.warn('alerte verrou (rien en trop)', (err && err.message) || err);
+            return null;
+          });
+        decision = 'année validée : à corriger avec un motif via Claude';
+        deja = al && al.texte ? al.texte : decision;
       }
       if (r && r.erreur) throw new Error(r.erreur);
     }

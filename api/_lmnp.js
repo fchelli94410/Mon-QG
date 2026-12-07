@@ -3,12 +3,13 @@
 // (lecture seule) si chaque document est là. Aucun calcul par l'IA : uniquement des règles écrites ici.
 // Un document compte pour un mois si son nom commence par AAAA-MM (règle de nommage de Franck) et contient les bons mots.
 
-import { porteEcriture, avecVersion, anneesTouchees, verrouPeriode, enFile } from './_porte.js'; // 05/12 (SEC1, ST2) ; 06/12 (V6) : période validée = motif + nouvelle version
+// 06/12 (V6) : les écritures de Franck (décisions, charges, reports) sont dans api/_lmnp_decisions.js (porte d'écriture, file, versions)
+export { deciderPointage, deciderDoc, ajouterChargeLMNP, majReportLMNP } from './_lmnp_decisions.js';
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { coherenceCommune, jsonFacultatif, lireFECsLMNP, ecartN1Apres } from './_lmnp_sources.js'; // 05/12 (audit 8) : sources non lues = alerte
 import { appliquerFiches, aClasserDouteux, fichesPour, messageFiches } from './_pieces.js'; // 05/12 : fiches d'identité des pièces (contenu lu)
-import { classerParRegle, regleDepuisDecision, ageBoite } from './_boite_arrivee.js'; import { retirerDoublons } from './_doublons.js'; // 06/12 (COL19)
+import { classerParRegle, ageBoite } from './_boite_arrivee.js'; import { retirerDoublons } from './_doublons.js'; // 06/12 (COL19)
 import { jugerBanque } from './_banque_juge.js'; // 05/12 (COL5) : chaque débit a un statut, « à justifier » > 45 jours bloque // 05/12 (COL4) : réponse retenue par fournisseur
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
@@ -301,25 +302,6 @@ export async function lireDepenses(at, an, societe) {
   const de = (l) => String(l.societe || '').startsWith(societe);
   return { an: Number(an), societe, maj: p.maj, robotAncien: !p.depenses, lignes: d.lignes.filter(de), ndf: d.ndf.filter((n) => n.societe === societe), ecarts: d.ecarts.filter(de) };
 }
-export async function deciderPointage(at, an, cle, decision, { motif } = /** @type {{ motif?: string }} */ ({})) {
-  an = anValide(an);
-  if (!an) return { erreur: 'année illisible' };
-  if (!/^[^|]+\|20\d\d-\d\d-\d\d\|\d+,\d\d(\|r\d{1,2})?$/.test(String(cle || '')) /* 06/12 : « |r2 » = 2e paiement PayPal identique du jour */ || !/^(perso|lmnp.{0,40}|(?:fci|chelsy)(?:: ?[^|]{1,80})?)$/i.test(String(decision || ''))) return { erreur: 'décision illisible' };
-  const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : période validée = motif écrit
-  const ecrire = (chemin, obj) => fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(obj) }).then((r) => { if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')'); });
-  // V6 : même file que les autres écritures du fichier ; version « en attente » puis confirmée seulement si OneDrive a accepté
-  const { version } = await enFile(`decisions|${decisionsChemin(an)}`, async () => { const decisions = await lireJsonStrict(at, decisionsChemin(an)); return avecVersion({ verrou, cle, avant: decisions[cle], apres: decision }, async () => { decisions[cle] = decision; await ecrire(decisionsChemin(an), decisions); }); });
-  const p = await contenuJson(at, pointageChemin(an)).catch((e) => { if (e.reconnect) throw e; return null; }); // décision déjà gardée : mise à jour au prochain passage
-  if (p && Array.isArray(p.lignes)) {
-    for (const l of p.lignes) if (l.cle === cle && (l.statut === 'à justifier' || l.parDefaut)) { l.statut = 'décidé'; l.raison = decision; delete l.parDefaut; delete l.destination; } // 06/12 : remplace aussi un défaut (course Bolt ou Uber)
-    // dépenses des sociétés : la question disparaît tout de suite ; la ligne est refaite au prochain passage du robot
-    if (p.depenses) { p.depenses.ecarts = (p.depenses.ecarts || []).filter((x) => x.cle !== cle); for (const l of p.depenses.lignes || []) if (l.cle === cle) { l.statut = 'décidé'; l.raison = decision; delete l.parDefaut; l.societe = /^fci/i.test(decision) ? 'FCI' : /^chelsy/i.test(decision) ? 'Chelsy' : 'hors sociétés'; } }
-    p.compte = {}; for (const l of p.lignes) p.compte[l.statut] = (p.compte[l.statut] || 0) + 1;
-    await ecrire(pointageChemin(an), p);
-  }
-  cache = null;
-  return version ? { ok: true, version } : { ok: true };
-}
 // Mode « On en est où ? » : réponse de Franck sur un document manquant.
 // cle = doc|<bien>|<doc>|<période>  ;  decision = 'sansobjet' (n'existe pas cette fois), 'introuvable' (il existe mais Franck ne l'a pas)
 //   ou 'depose' (mis dans A TRAITER, le rangement le classe)
@@ -330,32 +312,6 @@ export function decisionValide(cle, decision) {
   if (/^doc\|[a-z]+\|[a-z0-9]+\|[\w-]+$/i.test(cle)) return /^(sansobjet|introuvable|depose)$/.test(decision);
   if (/^fic\|[\w!.-]{4,200}$/.test(cle)) return /^(ignore|doublon|suivre|[a-z]+\|[a-z0-9]+)$/i.test(decision); // 05/12 (COL4) : « doublon », « suivre » (nouveau papier à suivre) = ce fichier seul, rien appris
   return false;
-}
-/** @returns {Promise<any>} */
-export async function deciderDoc(at, an, cle, decision, { motif } = /** @type {{ motif?: string }} */ ({})) {
-  an = anValide(an);
-  if (!an) return { erreur: 'année illisible' };
-  if (!decisionValide(cle, decision)) return { erreur: 'décision illisible' };
-  const ans = anneesTouchees(cle, decision, an);
-  let { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an, ans }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : période validée (et années voisines touchées) = motif écrit
-  return enFile(`decisions|${decisionsChemin(an)}`, async () => { // V6 : une réponse après l'autre sur ce fichier (aucune perdue)
-  const decisions = await lireJsonStrict(at, decisionsChemin(an));
-  const valeur = decision === 'depose' || decision === 'suivre' ? `${decision}|${aujourdhuiParis()}` : decision;
-  const avantV = decisions[cle], ans2 = anneesTouchees(cle, decision, an, avantV); if (ans2.length > ans.length) verrou = await verrouPeriode({ decl: 'lmnp', an, ans: ans2, motif }); // V6 : retirer un « ignore » touche aussi les années voisines
-  decisions[cle] = valeur;
-  // 05/12 (COL4) : la réponse sur un fichier est retenue pour son fournisseur (fiche lue) ; fiche absente ou base en panne = rien appris
-  if (cle.startsWith('fic|')) {
-    const { fiches } = await fichesPour([cle.slice(4)]).catch(() => ({ fiches: null }));
-    const regle = regleDepuisDecision(cle, decision, fiches && fiches.get(cle.slice(4)));
-    if (regle) decisions[regle.cle] = regle.valeur;
-  }
-  const { version } = await avecVersion({ verrou, cle, avant: avantV, apres: valeur }, async () => { // V6 : version confirmée seulement si OneDrive accepte
-    const r = await fetch(`${G}${cheminApi(decisionsChemin(an))}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
-    if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
-  });
-  cache = null;
-  return version ? { ok: true, version } : { ok: true };
-  });
 }
 // Applique les réponses de Franck aux cases d'un document (pur, testable) :
 // « sans objet » → la case compte comme réglée (le document n'existe pas) ;
@@ -801,54 +757,6 @@ export function ligneChargeValide(l) {
   if (!String(l.objet || '').trim() || !String(l.fournisseur || '').trim()) return { erreur: 'Fournisseur et objet obligatoires.' };
   return { valeurs: [String(l.date), l.bien, String(l.categorie || 'Divers'), String(l.fournisseur), String(l.objet), ttc, ded, traitement, String(l.justificatif || ''), String(l.remarque || '')] };
 }
-export async function ajouterChargeLMNP(at, an, l) {
-  const v = /** @type {{ erreur?: string, valeurs: any[] }} */ (ligneChargeValide(l)); // valeurs présent dès qu'il n'y a pas d'erreur
-  if (v.erreur) return v;
-  const anR = Number(an) || Number(String(l.date).slice(0, 4));
-  const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an: anR }, motif: l.motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : année validée = motif écrit
-  const chemin = registreChemin(anR);
-  return enFile(`registre|${chemin}|Charges`, async () => { // V6 : deux ajouts en même temps n'écrivent plus sur la même ligne
-  const ws = `${G}${cheminApi(chemin)}:/workbook/worksheets('Charges')`;
-  const u = await fetch(`${ws}/usedRange(valuesOnly=true)?$select=address,values`, { headers: { Authorization: 'Bearer ' + at } });
-  if (u.status === 404) return { erreur: 'Registre introuvable : ' + chemin };
-  if (!u.ok) throw new Error('OneDrive a répondu ' + u.status);
-  const used = await u.json();
-  const deja = (used.values || []).some((r) => String(r[0]) === v.valeurs[0] && r[1] === v.valeurs[1] && String(r[4]).trim().toLowerCase() === v.valeurs[4].trim().toLowerCase());
-  if (deja) return { erreur: 'Cette ligne existe déjà dans le registre.' };
-  const derniere = Number((/(\d+)$/.exec(/** @type {string} */ (String(used.address || '').split(':').pop())) || [])[1]) || (used.values || []).length;
-  const n = derniere + 1;
-  const { version } = await avecVersion({ verrou, cle: `charge|${v.valeurs[0]}|${v.valeurs[1]}|${v.valeurs[4]}`, avant: null, apres: v.valeurs }, async () => { // V6 : confirmée seulement si Excel accepte
-    const r = await fetch(`${ws}/range(address='A${n}:J${n}')`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [v.valeurs] }) }); if (!r.ok) throw new Error('Écriture du registre refusée (' + r.status + ')'); });
-  cacheChiffres = null;
-  return { ok: true, registre: chemin, ligne: n, valeurs: v.valeurs, ...(version ? { version } : {}) };
-  });
-}
-
-// 03/12 : Claude met à jour UNE ligne de l'onglet Reports (déficits ou amortissements reportés) quand Fideliance renvoie sa liasse.
-// Seules les colonnes Montant et Remarque de la ligne trouvée par sa Nature sont écrites ; aucune ligne n'est créée ni effacée.
-export async function majReportLMNP(at, an, nature, montant, remarque, { motif = '' } = {}) {
-  const m = typeof montant === 'number' ? montant : Number(String(montant ?? '').replace(/\s|€/g, '').replace(',', '.'));
-  if (!isFinite(m) || m < 0) return { erreur: 'Montant illisible.' };
-  if (!String(nature || '').trim() || !String(remarque || '').trim()) return { erreur: 'Nature et remarque (source du chiffre) obligatoires.' };
-  const anR = Number(an) || Number(aujourdhuiParis().slice(0, 4));
-  const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an: anR }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : année validée = motif écrit
-  const chemin = registreChemin(anR);
-  const ws = `${G}${cheminApi(chemin)}:/workbook/worksheets('Reports')`;
-  const u = await fetch(`${ws}/usedRange(valuesOnly=true)?$select=address,values`, { headers: { Authorization: 'Bearer ' + at } });
-  if (u.status === 404) return { erreur: 'Registre introuvable : ' + chemin };
-  if (!u.ok) throw new Error('OneDrive a répondu ' + u.status);
-  const used = await u.json();
-  const cle = String(nature).trim().toLowerCase();
-  const idx = (used.values || []).findIndex((r, i) => i > 0 && String(r[0]).trim().toLowerCase() === cle);
-  if (idx < 0) return { erreur: 'Ligne introuvable dans Reports : ' + nature };
-  const n = idx + 1;
-  const avant = { montant: used.values[idx][1], remarque: used.values[idx][2] };
-  const { version } = await avecVersion({ verrou, cle: `report|${cle}`, avant, apres: { montant: m, remarque: String(remarque) } }, async () => { // V6 : l'ancien report reste lisible ; confirmée seulement si Excel accepte
-    const r = await fetch(`${ws}/range(address='B${n}:C${n}')`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [[m, String(remarque)]] }) }); if (!r.ok) throw new Error('Écriture du registre refusée (' + r.status + ')'); });
-  cacheChiffres = null;
-  return { ok: true, registre: chemin, ligne: n, avant, apres: { montant: m, remarque: String(remarque) }, ...(version ? { version } : {}) };
-}
-
 let cacheChiffres = null;
 /** @param {any} at @param {{ an?: any, frais?: boolean }} [opts] @returns {Promise<any>} */
 export async function chiffresLMNP(at, { an, frais = false } = {}) {

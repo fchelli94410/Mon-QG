@@ -149,8 +149,13 @@ export async function repondreBoite(action, choix, deps = {}) {
     try { r = await decider(at, action.societe, action.an, `fic|${id}`, decision, { apprendre: action.regle === true }); }
     catch (e) {
       if (!(e && e.verrou)) throw e;
-      const al = await (deps.alerter || (async (a) => (await import('./_porte.js')).alerteVerrou(a)))({ decl: action.societe, an: Number(action.an), sujet: 'boite', genre: 'fichier', pieces: fichiers.map((id) => ({ id })),
-        reponse: { choix, outil: 'decider_gestion', societe: action.societe, an: Number(action.an), decision, cles: fichiers.map((id) => `fic|${id}`), apprendre: action.regle === true } }); // V6 : la réponse de Franck est dans la tâche : la correction avec motif ne redemande rien
+      const alerter = deps.alerter || (async (a) => (await import('./_porte.js')).alerteVerrou(a));
+      const reponse = { choix, outil: 'decider_gestion', societe: action.societe, an: Number(action.an), decision, cles: fichiers.map((id) => `fic|${id}`), apprendre: action.regle === true }; // V6 : dans la tâche, la correction avec motif ne redemande rien
+      const al = await alerter({ decl: action.societe, an: Number(action.an), sujet: 'boite', genre: 'fichier', pieces: fichiers.map((id) => ({ id })), reponse })
+        .catch((err) => { // V6 : une alerte en échec ne fait jamais échouer la réponse (réessayée la nuit si elle a été gardée)
+          console.warn('alerte verrou (boîte)', (err && err.message) || err);
+          return null;
+        });
       return { decision, ranges, deja_tranches: deja, annee_validee: true, alerte: al && al.texte };
     }
     if (r && r.erreur) throw new Error(r.erreur);

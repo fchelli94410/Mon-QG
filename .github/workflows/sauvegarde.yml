@@ -79,7 +79,7 @@ jobs:
         run: |
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           for A in $(( $(date +%Y) - 1 )) $(date +%Y); do
-            curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=papiers&an=$A" | jq -c '{ok, papiers, erreur}' || true
+            curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=papiers&an=$A" | jq -c '{ok, papiers, erreur, versions}' || true
           done
       - name: Abonnements FCI payés hors moyen FCI → tâches « RIB à changer » (COL17)
         if: always()

@@ -3,7 +3,7 @@
 // Un document compte pour une période si son nom commence par AAAA-MM (règle de nommage de Franck) et contient les bons mots.
 // Aucun calcul par l'IA : uniquement des règles écrites ici. Premier bloc = l'écran « Ce qui manque » ; les chiffres viendront ensuite.
 
-import { porteEcriture, avecVersion, enFile } from './_porte.js'; // 05/12 (SEC1, ST2) ; 06/12 (V6) : période validée = motif + nouvelle version
+import { porteEcriture, avecVersion, enFile, anneesGestion } from './_porte.js'; // 05/12 (SEC1, ST2) ; 06/12 (V6) : période validée = motif + nouvelle version
 import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
@@ -389,7 +389,7 @@ async function attendusMonQG(soc) {
 const caches = new Map(); // société|an → { t, data }
 const CACHE_DECEMBRE = new Map(); // compte|année d'avant → { t, l } : relevé de décembre lu (COL20)
 // 20/11 (audit) : Object.hasOwn → « __proto__ », « constructor », « toString » sont des sociétés inconnues (pas une erreur 500)
-const societeDe = (id) => (typeof id === 'string' && Object.hasOwn(SOCIETES, id) ? SOCIETES[id] : null);
+export const societeDe = (id) => (typeof id === 'string' && Object.hasOwn(SOCIETES, id) ? SOCIETES[id] : null);
 // 05/12 soir : chronomètre par étape (ms depuis le début), lu par le contrôle de nuit même quand l'écran est coupé (lenteur à trouver)
 export const CHRONO = /** @type {Record<string, Record<string, number>>} */ ({});
 // 06/12 : lecture des mails envoyés de l'année sortie dans api/_mails_envoyes.js (plafond de taille du fichier)
@@ -658,20 +658,8 @@ export function libelleDecision(cle, libelle) {
   if (!l || l.length > 200) return { erreur: 'libellé de l’entrée obligatoire (banque.entrees.questions[].libelle)' };
   return { cle: `libelle|${cle}`, valeur: l };
 }
-// 06/12 (V6) : « doc|…|unique » vaut aussi pour les années qui lisent celle-ci (decisionsAvecUniques : an-3 à an+1)
-/** @param {string} cle @param {number} an */
-export const anneesGestion = (cle, an) => (/^doc\|.*\|unique$/.test(String(cle)) ? [an - 1, an, an + 1, an + 2, an + 3] : [an]);
-/** 06/12 (V6) : lot de l'écran (plusieurs clés) vérifié EN ENTIER avant la première écriture : une clé illisible, ou une année
- * signée (toutes les années touchées par toutes les clés) sans motif = tout est refusé, rien n'est écrit.
- * @param {string} societe @param {any} an @param {string[]} cles @param {string} decision @param {{ motif?: string, lire?: () => Promise<any>, lireEtat?: (k: string) => Promise<any> }} [o] */
-export async function verifierLotGestion(societe, an, cles, decision, { motif = '', lire, lireEtat } = {}) {
-  const soc = societeDe(societe);
-  if (!(an = anValide(an))) return { erreur: 'année illisible' };
-  const mauvaise = (cles || []).find((c) => !soc || !decisionGestionValide(c, decision, soc) || (libelleDecision(c, '') || {}).erreur);
-  if (!soc || !cles || !cles.length || mauvaise !== undefined) return { erreur: `décision illisible${mauvaise ? ` (${String(mauvaise).slice(0, 60)})` : ''} : rien n'est écrit` };
-  await porteEcriture({ periode: { decl: soc.id, an, ans: cles.flatMap((c) => anneesGestion(c, an)) }, motif, ...(lire ? { lire } : {}), ...(lireEtat ? { lireEtat } : {}) });
-  return { ok: true };
-}
+// 06/12 (V6) : années touchées et vérification du lot de l'écran : api/_porte.js (anneesGestion, verifierLotGestion)
+export { verifierLotGestion } from './_porte.js';
 /** 06/12 (COL4) : apprendre = faux → la règle du fournisseur n'est pas retenue (réponse sur un fichier à fiche douteuse) */
 /** 06/12 (V6) : motif = écrit obligatoire si la période (société, année) est validée par Franck ; l'ancienne décision est gardée.
  * @returns {Promise<any>} */
@@ -692,7 +680,11 @@ export async function deciderGestion(at, societe, an, cle, decision, { libelle =
     decisions[cle] = valeur;
     if (lib && lib.cle) decisions[lib.cle] = lib.valeur;
     // 05/12 (COL4) : la réponse sur un fichier est retenue pour son fournisseur (fichiers suivants rangés seuls)
-    if (apprendre && /^fic\|/.test(cle)) { const { fiches } = await fichesPour([cle.slice(4)]).catch(() => ({ fiches: null })); const rg = regleDepuisDecision(cle, decision, fiches && fiches.get(cle.slice(4))); if (rg) decisions[rg.cle] = rg.valeur; }
+    if (apprendre && /^fic\|/.test(cle)) {
+      const { fiches } = await fichesPour([cle.slice(4)]).catch(() => ({ fiches: null }));
+      const rg = regleDepuisDecision(cle, decision, fiches && fiches.get(cle.slice(4)));
+      if (rg) decisions[rg.cle] = rg.valeur;
+    }
     const { version } = await avecVersion({ verrou, cle, avant: avantV, apres: valeur }, async () => { // V6 : l'ancienne décision reste lisible ; version confirmée seulement si OneDrive accepte
       const r = await fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
       if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');

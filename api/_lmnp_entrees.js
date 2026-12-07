@@ -222,15 +222,19 @@ export async function deciderEntreeLMNP(at, an, cle, decision, libelle, { motif 
   const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : période validée = motif écrit
   const chemin = L.decisionsChemin(an);
   return enFile(`decisions|${chemin}`, async () => { // V6 : même file que deciderDoc et deciderPointage sur ce fichier
-  const decisions = await L.lireJsonStrict(at, chemin);
-  const avantV = decisions[cle];
-  decisions[cle] = d;
-  decisions[cleLibelle(cle)] = l;
-  const { version } = await avecVersion({ verrou, cle, avant: avantV, apres: d }, async () => { // V6 : l'ancienne décision reste lisible ; confirmée seulement si OneDrive accepte
-    const r = await fetch(`https://graph.microsoft.com/v1.0${L.cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
-    if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
-  });
-  L.oublierCaches();
-  return version ? { ok: true, version } : { ok: true };
+    const decisions = await L.lireJsonStrict(at, chemin);
+    const avantV = decisions[cle];
+    decisions[cle] = d;
+    decisions[cleLibelle(cle)] = l;
+    const { version } = await avecVersion({ verrou, cle, avant: avantV, apres: d }, async () => { // V6 : l'ancienne décision reste lisible ; confirmée seulement si OneDrive accepte
+      const r = await fetch(`https://graph.microsoft.com/v1.0${L.cheminApi(chemin)}:/content`, {
+        method: 'PUT',
+        headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' },
+        body: JSON.stringify(decisions)
+      });
+      if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
+    });
+    L.oublierCaches();
+    return version ? { ok: true, version } : { ok: true };
   });
 }
