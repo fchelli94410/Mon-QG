@@ -478,7 +478,9 @@ export function iaPieces({ gemini, claude: cl = claude, horloge = Date.now }) {
   let pauseGemini = 0;
   return async (/** @type {string} */ t) => {
     const diag = [];
-    if (horloge() >= pauseGemini) { const g = await gemini(t, 600, diag); if (g) return g; pauseGemini = horloge() + 60e3; } else diag.push('gemini en pause');
+    // 07/12 soir (relecture) : une réponse qui n'est pas UN objet (tableau, texte) n'est jamais prise pour une fiche (fiche vide gardée sans erreur)
+    const objet = (g) => { if (!g) return null; const o = Array.isArray(g.out) && g.out.length === 1 ? g.out[0] : g.out; if (o && typeof o === 'object' && !Array.isArray(o)) return { ...g, out: o }; diag.push(`${g.model} réponse non objet`); return null; };
+    if (horloge() >= pauseGemini) { const g = objet(await gemini(t, 600, diag)); if (g) return g; pauseGemini = horloge() + 60e3; } else diag.push('gemini en pause');
     const c = await cl(t, { diag });
     return c || { raison: diag.join(', ') || 'aucune réponse' };
   };
