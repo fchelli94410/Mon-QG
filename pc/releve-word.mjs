@@ -1,52 +1,172 @@
 // Relevé du Word de Franck « Collecte compta 2026 - sites et sources » (COL14, 07/12/2026) pour la comparaison Word / outil
 // de l'écran /sites (l'outil fait foi). Lu sur ce PC (OneDrive synchronisé), écrit dans OneDrive
 // « 00 - Claude/Passages sites/releve-word.json » où le serveur le lit (api/_sites.js › comparaisonWord).
+// Fichier lu (M2 de la relecture du 07/12) : le même Word que pc/coffre.mjs, celui qui a une colonne MDP, version la plus
+// récente (aucun plafond) ; l'extraction de l'outil (nom sans numéro de version) est écartée ; .xlsx non lus.
 // Règles (SEC3, SEC4) :
-//  - seules les 6 colonnes tenues par l'outil sont gardées, par leur titre exact (Site, Adresse de connexion, Identifiant,
-//    Mode de connexion, Module concerné, Source de paiement) : la colonne mot de passe et la colonne « Description » de Franck
-//    ne sont jamais décodées en texte, jamais écrites, jamais envoyées ; on écrit seulement combien de colonnes sont laissées ;
-//  - une cellule gardée qui ressemble à un secret (même règle que la saisie, api/_secret.js) est remplacée par « [masqué : secret] » ;
+//  - tous les tableaux du Word ; titres normalisés comme pc/coffre.mjs (espaces, casse) ; lignes de titres répétées sautées ;
+//  - cellules fusionnées (w:gridSpan, w:gridBefore, w:gridAfter, w:hMerge) remises à leur vraie colonne (G1) ; une ligne qui
+//    n'a pas autant de colonnes que ses titres, une cellule fusionnée sur une colonne comparée, ou une cellule qui contient un
+//    tableau : la ligne n'est PAS relevée et le relevé dit l'erreur (n° de tableau et de ligne, jamais le texte) → l'écran dit
+//    « Word pas relu » ; un en-tête fusionné sur une colonne comparée : tout le tableau n'est pas relevé ;
+//  - seules les cellules des 6 colonnes de l'outil sont décodées en texte : la colonne mot de passe, « Description » et
+//    « Description 2 » ne sont jamais décodées, écrites ni envoyées ; on écrit seulement combien de colonnes sont laissées ;
+//  - Identifiant (M1) : seule son empreinte (scrypt, sel tiré au hasard à chaque relevé) sort du PC, jamais la valeur ;
+//  - autre cellule gardée qui ressemble à un secret (même règle que la saisie, api/_secret.js) : « [masqué : secret] » ;
 //  - aucun Word trouvé ou illisible : le relevé le dit (« erreur ») et l'écran affiche « Word pas relu », jamais « aucun écart ».
 // Lancé à la fin de pc/passage-sites.bat (node pc/factures.mjs --passage), ou seul : node pc/releve-word.mjs
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { lireTableauDocx, enteteDocx, COLONNES_COMPAREES } from '../api/_sites.js';
+import { lireZip } from '../api/_zip.js';
+import { texteCelluleDocx, COLONNES_COMPAREES, TITRE_COMPARE, normeTitre, empreinteIdentifiant, VERSION_RELEVE } from '../api/_sites.js';
 import { secretDeSaisie } from '../api/_secret.js';
-import { dossierOneDrive } from './sites.mjs';
-import { cheminsTableau } from './coffre.mjs';
+import { dossierOneDrive, heureParis } from './sites.mjs';
+import { racinesTableau, rechercheTableaux } from './coffre.mjs';
+
+// titres connus (une ligne de titres en a au moins deux) ; colonnes « mot de passe » de Franck, comme pc/coffre.mjs
+const TITRES_MDP = ['mdp', 'homonyme', 'note perso franck', 'description 2'];
+const TITRES_CONNUS = new Set([...TITRE_COMPARE.keys(), 'n°', 'no', 'description', ...TITRES_MDP]);
+const val = (xml, balise) => { const m = xml.match(new RegExp(`<w:${balise}\\b[^>]*?w:val="(\\d+)"`)); return m ? Number(m[1]) : 0; };
 
 /**
- * Relevé sans secret d'un Word (contenu .docx). @param {Buffer} buf @param {{ fichier?: string, lu?: string }} [o]
- * @returns {{ lu: string, fichier: string, colonnes: string[], lignes: string[][], colonnesLaissees: number }}
+ * Tableaux d'un document.xml, imbrication comprise : [{ rangs: [{ avant, apres, cellules: [{ xml, debut, largeur, fusion, imbrique }] }] }].
+ * debut et largeur en colonnes de la grille (w:gridBefore, w:gridSpan) ; seul le XML est gardé, aucun texte n'est décodé ici.
+ * @param {string} xml
  */
-export function releveDuWord(buf, { fichier = '', lu = new Date().toISOString() } = {}) {
-  const [colonnes = [], ...lignes] = lireTableauDocx(buf, COLONNES_COMPAREES);
+export function tableauxDocx(xml) {
+  const tableaux = [];
+  let prof = 0, tab = null, rang = null, cel = null;
+  for (const m of xml.matchAll(/<(\/?)w:(tbl|tr|tc)(?=[\s>/])[^>]*?(\/?)>/g)) {
+    const ferme = m[1] === '/', vide = m[3] === '/', fin = Number(m.index) + m[0].length;
+    if (m[2] === 'tbl') {
+      if (vide) continue;
+      if (!ferme) { prof++; if (prof === 1) tableaux.push(tab = { rangs: [] }); else if (prof === 2 && cel) cel.imbrique = true; } else prof--;
+      continue;
+    }
+    if (prof !== 1) continue;
+    if (m[2] === 'tr') {
+      if (!ferme) { rang = { debutXml: fin, cellules: [] }; if (vide) rang = null; else tab.rangs.push(rang); } else if (rang) { rang.finXml = Number(m.index); rang = null; }
+      continue;
+    }
+    if (!rang) continue;
+    if (!ferme) { cel = { debutXml: fin, finXml: fin, imbrique: false }; rang.cellules.push(cel); if (vide) cel = null; } else if (cel) { cel.finXml = Number(m.index); cel = null; }
+  }
+  for (const t of tableaux) for (const r of t.rangs) {
+    const tete = xml.slice(r.debutXml, r.cellules.length ? r.cellules[0].debutXml : r.finXml);
+    const trPr = (tete.match(/<w:trPr>[\s\S]*?<\/w:trPr>/) || [''])[0];
+    let pos = val(trPr, 'gridBefore');
+    for (const c of r.cellules) {
+      c.xml = xml.slice(c.debutXml, c.finXml);
+      const tcPr = (c.xml.match(/^\s*<w:tcPr>[\s\S]*?<\/w:tcPr>/) || [''])[0];
+      c.largeur = Math.max(1, val(tcPr, 'gridSpan') || 1); c.fusion = c.largeur > 1 || /<w:hMerge\b/.test(tcPr); c.debut = pos;
+      pos += c.largeur;
+    }
+    r.total = pos + val(trPr, 'gridAfter');
+  }
+  return tableaux;
+}
+
+/**
+ * Lit tous les tableaux du Word et rend les lignes des 6 colonnes de l'outil (en texte), sans jamais décoder une autre cellule.
+ * @param {string} xml document.xml
+ * @returns {{ lignes: (string | null)[][], laissees: Set<string>, erreurs: string[], aColonneMdp: boolean }}
+ */
+export function lignesDuWord(xml) {
+  const lignes = [], laissees = new Set(), erreurs = [];
+  let aColonneMdp = false;
+  tableauxDocx(xml).forEach((t, it) => {
+    const nt = it + 1;
+    let tete = null, cleTete = '', teteOk = false, signale = false;
+    t.rangs.forEach((r, ir) => {
+      const nr = ir + 1, premiere = r.cellules[0];
+      // ligne de titres possible : 1re ligne du tableau, ou 1re cellule « N° » / « Site » (seule la 1re cellule est lue pour le savoir)
+      const candidate = ir === 0 || (premiere && !premiere.imbrique && ['n°', 'no', 'site'].includes(normeTitre(texteCelluleDocx(premiere.xml))));
+      if (candidate && r.cellules.every((c) => !c.imbrique)) {
+        const titres = r.cellules.map((c) => normeTitre(texteCelluleDocx(c.xml)));
+        if (titres.filter((x) => TITRES_CONNUS.has(x)).length >= 2) {
+          if (titres.some((x) => TITRES_MDP.includes(x))) aColonneMdp = true;
+          const cle = `${r.total}|${titres.join('|')}`;
+          if (cle === cleTete) return; // ligne de titres répétée (nouvelle page, nouvelle section)
+          cleTete = cle; tete = { total: r.total, colonnes: new Map() }; teteOk = true;
+          for (const [i, c] of r.cellules.entries()) {
+            const canon = TITRE_COMPARE.get(titres[i]);
+            if (!canon) { if (titres[i]) laissees.add(titres[i]); continue; }
+            if (c.fusion) { teteOk = false; erreurs.push(`tableau ${nt}, ligne ${nr} : titre « ${canon} » sur une cellule fusionnée, tableau pas relevé`); break; }
+            if ([...tete.colonnes.values()].includes(canon)) { teteOk = false; erreurs.push(`tableau ${nt}, ligne ${nr} : deux colonnes « ${canon} », tableau pas relevé`); break; }
+            tete.colonnes.set(c.debut, canon);
+          }
+          return;
+        }
+      }
+      if (!tete) { if (!signale) { signale = true; erreurs.push(`tableau ${nt} : pas de ligne de titres avant la ligne ${nr}, lignes pas relevées`); } return; }
+      if (!teteOk) return;
+      if (r.cellules.some((c) => c.imbrique)) { erreurs.push(`tableau ${nt}, ligne ${nr} : une cellule contient un tableau, ligne pas relevée`); return; }
+      if (r.total !== tete.total) { erreurs.push(`tableau ${nt}, ligne ${nr} : ${r.total} colonnes au lieu de ${tete.total} (cellule fusionnée ?), ligne pas relevée`); return; }
+      const sur = r.cellules.find((c) => c.fusion && [...tete.colonnes.keys()].some((p) => p >= c.debut && p < c.debut + c.largeur));
+      if (sur) { erreurs.push(`tableau ${nt}, ligne ${nr} : cellule fusionnée sur la colonne « ${tete.colonnes.get([...tete.colonnes.keys()].find((p) => p >= sur.debut && p < sur.debut + sur.largeur))} », ligne pas relevée`); return; }
+      const ligne = COLONNES_COMPAREES.map(() => /** @type {string | null} */ (null));
+      for (const [p, canon] of tete.colonnes) {
+        const c = r.cellules.find((x) => x.debut === p);
+        ligne[COLONNES_COMPAREES.indexOf(canon)] = c ? texteCelluleDocx(c.xml) : '';
+      }
+      if (String(ligne[0] ?? '').trim()) lignes.push(ligne);
+    });
+  });
+  return { lignes, laissees, erreurs, aColonneMdp };
+}
+
+/**
+ * Relevé sans secret d'un Word (contenu .docx). @param {Buffer} buf
+ * @param {{ fichier?: string, dateFichier?: Date | null, quand?: Date, sel?: string }} [o]
+ */
+export function releveDuWord(buf, { fichier = '', dateFichier = null, quand = new Date(), sel = crypto.randomBytes(16).toString('hex') } = {}) {
+  const f = lireZip(buf).find((x) => x.nom === 'word/document.xml');
+  if (!f) throw new Error('pas un fichier Word');
+  const { lignes, laissees, erreurs } = lignesDuWord(f.donnees.toString('utf8'));
+  const iId = COLONNES_COMPAREES.indexOf('Identifiant');
+  const h = heureParis(quand);
   return {
-    lu, fichier: path.basename(fichier), colonnes,
-    lignes: lignes.map((l) => l.map((v) => (secretDeSaisie(v) ? '[masqué : secret]' : v))),
-    colonnesLaissees: Math.max(0, enteteDocx(buf).length - colonnes.length)
+    version: VERSION_RELEVE, lu: quand.toISOString(), jour: h.jour, luParis: h.texte,
+    fichier: path.win32.basename(path.posix.basename(fichier)), dateFichier: dateFichier ? heureParis(dateFichier).texte : '',
+    sel, colonnes: COLONNES_COMPAREES,
+    lignes: lignes.map((l) => l.map((v, i) => (v == null ? null : i === iId ? empreinteIdentifiant(v, sel) : secretDeSaisie(v) ? '[masqué : secret]' : v))),
+    colonnesLaissees: laissees.size, erreurs
   };
 }
 
-/** Premier Word du tableau trouvé sur ce PC (les .xlsx ne sont pas lus ici). @param {string[]} chemins @param {(p: string) => boolean} existe */
-export function premierWord(chemins, existe = fs.existsSync) {
-  return chemins.find((c) => /\.docx$/i.test(c) && existe(c)) || null;
+/** Le Word a-t-il une colonne MDP (titre « MDP », « Homonyme », « Note perso Franck » ou « Description 2 ») ? @param {Buffer} buf */
+export function aColonneMdp(buf) {
+  const f = lireZip(buf).find((x) => x.nom === 'word/document.xml');
+  return !!f && lignesDuWord(f.donnees.toString('utf8')).aColonneMdp;
+}
+
+/**
+ * Choix du Word (M2) : .docx avec un numéro de version (l'extraction de l'outil, sans numéro, est écartée), le plus récent
+ * (version, puis date) qui a une colonne MDP. @param {{ chemin: string, version: number, date: number }[]} fichiers
+ * @param {(chemin: string) => boolean} aMdp
+ */
+export function choisirWord(fichiers, aMdp) {
+  return [...fichiers].filter((f) => /\.docx$/i.test(f.chemin) && f.version > 0).sort((a, b) => b.version - a.version || b.date - a.date).find((f) => aMdp(f.chemin)) || null;
 }
 
 /** Écrit le relevé dans OneDrive ; rend une phrase pour le journal. */
-export function ecrireReleveWord({ env = process.env, chemins = cheminsTableau(env) } = {}) {
+export function ecrireReleveWord({ env = process.env } = {}) {
   const d = dossierOneDrive(env, fs.existsSync);
   if (!d) return 'relevé du Word : dossier OneDrive « 00 - Claude » introuvable sur ce PC';
-  const f = premierWord(chemins);
+  const quand = new Date(), h = heureParis(quand);
+  const fichiers = rechercheTableaux([...racinesTableau(env), ...['Downloads', 'Documents', 'Desktop'].map((x) => path.join(os.homedir(), x))]);
   let releve;
-  if (!f) releve = { lu: new Date().toISOString(), erreur: 'aucun Word « Collecte compta 2026 - sites et sources » trouvé sur le PC' };
-  else {
-    try { releve = releveDuWord(fs.readFileSync(f), { fichier: f }); } catch (e) { releve = { lu: new Date().toISOString(), fichier: path.basename(f), erreur: `Word illisible : ${String(e && e.message).split('\n')[0]}` }; }
-  }
+  try {
+    const f = choisirWord(fichiers, (c) => { try { return aColonneMdp(fs.readFileSync(c)); } catch { return false; } });
+    releve = f ? releveDuWord(fs.readFileSync(f.chemin), { fichier: f.chemin, dateFichier: new Date(f.date), quand })
+      : { version: VERSION_RELEVE, lu: quand.toISOString(), jour: h.jour, luParis: h.texte, erreur: 'aucun Word « Collecte compta 2026 - sites et sources vN » avec une colonne MDP trouvé sur le PC' };
+  } catch (e) { releve = { version: VERSION_RELEVE, lu: quand.toISOString(), jour: h.jour, luParis: h.texte, erreur: `Word illisible : ${String(e && e.message).split('\n')[0].slice(0, 200)}` }; }
   fs.mkdirSync(path.join(d, 'Passages sites'), { recursive: true });
   fs.writeFileSync(path.join(d, 'Passages sites', 'releve-word.json'), JSON.stringify(releve, null, 1));
-  return releve.erreur ? `relevé du Word : ${releve.erreur}` : `relevé du Word (${releve.lignes.length} ligne(s), ${releve.colonnes.length} colonne(s) comparées, ${releve.colonnesLaissees} laissée(s) sur le PC) copié dans OneDrive : 00 - Claude/Passages sites/releve-word.json`;
+  return releve.erreur ? `relevé du Word : ${releve.erreur}` : `relevé du Word ${releve.fichier} (${releve.lignes.length} ligne(s), ${releve.colonnesLaissees} colonne(s) laissée(s) sur le PC${releve.erreurs.length ? `, ${releve.erreurs.length} erreur(s) : relevé partiel` : ''}) copié dans OneDrive : 00 - Claude/Passages sites/releve-word.json`;
 }
 
 const lanceIci = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);

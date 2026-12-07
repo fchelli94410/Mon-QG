@@ -211,8 +211,12 @@ async function ranger() {
 // (OneDrive synchronisé), range identifiant + mot de passe de chaque ligne dans « MonQG:n<numéro> », et n'affiche que
 // le tableau à l'écran du PC pour validation, puis range. Le mot de passe ne passe ni par Node, ni par Claude, ni par un fichier. Impôts (27, 28) jamais rangés (SEC3).
 export const EXCLUS_IMPORT = [4, 14, 48, 49, 50, 51];
+/** Racines OneDrive du PC où vit le tableau de Franck (aussi lues par pc/releve-word.mjs). */
+export function racinesTableau(env = process.env) {
+  return [...new Set([env.QG_BUREAU && path.dirname(path.resolve(env.QG_BUREAU)), env.OneDriveCommercial, env.OneDrive, path.join(os.homedir(), 'Onedrive_FC', 'OneDrive - ALTEDIS')].filter(Boolean))];
+}
 export function cheminsTableau(env = process.env) {
-  const racines = [...new Set([env.QG_BUREAU && path.dirname(path.resolve(env.QG_BUREAU)), env.OneDriveCommercial, env.OneDrive, path.join(os.homedir(), 'Onedrive_FC', 'OneDrive - ALTEDIS')].filter(Boolean))];
+  const racines = racinesTableau(env);
   const v = Array.from({ length: 15 }, (_, i) => 15 - i);
   const dossiers = ['Bureau', path.join('Bureau', 'Anciennes versions sites')];
   const word = racines.flatMap((r) => dossiers.flatMap((dos) => v.map((n) => path.join(r, dos, `Collecte compta 2026 - sites et sources v${n}.docx`))))
