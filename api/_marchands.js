@@ -51,10 +51,10 @@ export function dateDecision(v, sorte) {
   return m ? m[1] : null;
 }
 
-/** Ajoute aux décisions de l'année les décisions « marchand| » et « regle| » de l'année précédente (celles de l'année gagnent). */
+/** Ajoute aux décisions de l'année les décisions « marchand| », « regle| » et « emetteur| » (point 6) de l'année précédente (celles de l'année gagnent). */
 export function fusionnerReglesAnterieures(decisions, precedentes) {
   const out = { ...(decisions || {}) };
-  for (const [k, v] of Object.entries(precedentes || {})) if (/^(marchand|regle)\|/.test(k) && !(k in out)) out[k] = v;
+  for (const [k, v] of Object.entries(precedentes || {})) if (/^(marchand|regle|emetteur)\|/.test(k) && !(k in out)) out[k] = v;
   return out;
 }
 

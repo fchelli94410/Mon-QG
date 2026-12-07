@@ -457,7 +457,8 @@ async function lirePointage(at, an) {
   const LE = await import('./_lmnp_entrees.js');
   const lire = { // onglets Recettes et Charges lus une fois
     registre: async () => { const [recettes, charges] = await Promise.all(['Recettes', 'Charges'].map((o) => lireOnglet(at, registreChemin(an), o))); return { recettes, charges }; },
-    decisions: () => contenuJson(at, decisionsChemin(an)),
+    // point 6 (07/12) : décisions par émetteur de l'an dernier valent encore (comme les marchands du point 3)
+    decisions: async () => fusionnerReglesAnterieures((await contenuJson(at, decisionsChemin(an))) || {}, (await contenuJson(at, decisionsChemin(an - 1))) || {}),
     // 07/12 (COL12) : historiques annuels de plateforme relus, avec leur date de modification (mémoire de texteDe invalidée)
     texte: (/** @type {string} */ c) => LE.texteHistorique(LMNP, c, { meta: (f) => g(at, cheminApi(f) + '?$select=lastModifiedDateTime'), texteDe: async (f) => (await import('./_compta.js')).texteDe(at, f) })
   };

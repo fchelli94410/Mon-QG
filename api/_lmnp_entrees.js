@@ -9,8 +9,9 @@
 //   ce bien (config/pointage.json › biensCompte) ; ligne « Compté : Non » (caution, dépôt…) : question obligatoire qui cite la
 //   ligne (même montant à ±3 jours ne prouve pas que c'est elle : un loyer du même montant serait passé « hors recettes » sans
 //   que personne ne le voie ; relecture du 06/12), marqueur nonComptee ; réponse decider_lmnp (« caution, hors recettes ») ;
-//   virement entre tes comptes (même règle que les débits) ; compte mixte (N26, Société Générale, Trade Republic) : entrée de
-//   300 € au plus sans piste LMNP = perso probable (au-delà : question) ;
+//   virement entre tes comptes (même règle que les débits) ; compte mixte (config/pointage.json › comptesMixtes) : entrée de
+//   seuilMixte € au plus sans piste LMNP = perso seulement si la personne l'a décidé pour son émetteur (point 6, 07/12 : avant,
+//   « perso probable » deviné au montant), sinon question ; au-delà : question ;
 // - plateforme (Airbnb, Booking, Abritel, Cleerz : le registre note le brut et les commissions à part, relecture du 06/12) :
 //   rapprochée de ses versements seulement, jamais d'une recette directe : ligne de même montant ; versements du mois = brut du
 //   mois moins commissions du mois (onglet Charges, au centime) ; versements de l'année = brut moins commissions notées, par bien et
@@ -32,6 +33,10 @@ import { TOLERANCE_EUROS_CENTIMES } from './_rapprochement.js'; // V5 : aucune t
 import { porteEcriture, avecVersion, enFile } from './_porte.js';
 import { anValide } from './_lmnp_dates.js';
 import { lireHistoriqueVersements, pairesSures } from './_historique_versements.js';
+import { cleMarchand, dateDecision } from './_marchands.js'; // point 6 (07/12) : décision par émetteur
+
+export const cleDecisionEmetteur = (/** @type {string} */ em) => `emetteur|${em}`;
+export const raisonEmetteur = (/** @type {string} */ em, /** @type {string} */ d) => `perso (décidé pour les entrées de « ${em} » le ${d.split('-').reverse().join('/')})`;
 
 const E = POINTAGE.entrees;
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -249,14 +254,23 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     if (String(auj) <= limite) lignes[lignes.indexOf(l)] = { ...l, statut: 'pièce attendue', question: undefined, raison, piece, limite, ...detail };
     else lignes[lignes.indexOf(l)] = { ...l, piece, enRetard: `${raison} ; attendu depuis le ${fr(limite)} : ${piece}. Sinon : c'est quoi ?` };
   }
-  // 6) règles du relevé (virement entre tes comptes), puis compte mixte : petite entrée sans piste LMNP = perso probable ;
-  //    au-delà du seuil, question. Le reste : question.
+  // 6) règles du relevé (virement entre tes comptes), puis compte mixte : petite entrée sans piste LMNP = décision par émetteur
+  //    ou question (point 6, plus rien de deviné) ; au-delà du seuil, question. Le reste : question.
   for (const l of ouvertes()) {
     const lib = plat(l.libelle), regle = POINTAGE.sansFacture.find(([re]) => re.test(lib));
     if (regle && /entre tes comptes/.test(regle[1])) { classer(l, { lib: regle[1], sorte: 'virement interne', piece: undefined, enRetard: undefined }); continue; }
     if (l.enRetard) { lignes[lignes.indexOf(l)] = { ...l, question: `Entrée de ${euros(cents(l.montant))} le ${fr(l.date)} sur le compte ${l.compte} (« ${l.libelle} ») : ${l.enRetard}`, enRetard: undefined }; continue; }
     const mixte = !regle && POINTAGE.comptesMixtes.test(l.compte) && !E.pisteMixte.test(lib);
-    if (mixte && cents(l.montant) <= E.seuilMixte * 100) { classer(l, { lib: 'perso probable (compte mixte)', sorte: 'perso' }); continue; }
+    // point 6 (07/12) : plus de « perso probable » deviné au montant. Petite entrée d'un compte mixte sans mot LMNP : classée
+    // seulement par une décision de la personne pour son émetteur (clé « emetteur|<émetteur> » = « perso|AAAA-MM-JJ », de
+    // l'année ou de la précédente) ; sinon question, avec la réponse groupée possible (une fois pour toutes ses entrées).
+    const petite = mixte && cents(l.montant) <= E.seuilMixte * 100, em = petite ? cleMarchand(l.libelle) : null;
+    const dEm = em ? dateDecision(decisions[cleDecisionEmetteur(em)], 'perso') : null;
+    if (em && dEm) { classer(l, { lib: raisonEmetteur(em, dEm), sorte: 'perso', emetteur: em }); continue; }
+    if (petite) {
+      lignes[lignes.indexOf(l)] = { ...l, ...(em ? { emetteur: em } : {}), question: `Entrée de ${euros(cents(l.montant))} le ${fr(l.date)} sur le compte ${l.compte} (« ${l.libelle} ») : compte mixte, aucun mot LMNP et aucune recette de ce montant à ±${MARGE} jours dans l'onglet Recettes du registre LMNP : c'est quoi ?${em ? ` Si c'est perso, une seule réponse vaut pour toutes les entrées de « ${em} » de ${E.seuilMixte} € au plus (cle ${cleDecisionEmetteur(em)}).` : ''}` };
+      continue;
+    }
     const pourquoi = mixte ? `compte mixte, plus de ${E.seuilMixte} € sans mot LMNP, et aucune recette de ce montant à ±${MARGE} jours dans l'onglet Recettes du registre LMNP`
       : regle ? `libellé connu seulement en débit (${regle[1]}) et aucune recette de ce montant à ±${MARGE} jours dans l'onglet Recettes du registre LMNP`
         : `aucune recette de ce montant à ±${MARGE} jours dans l'onglet Recettes du registre LMNP`;
@@ -267,7 +281,7 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     total: lignes.length,
     classees: lignes.filter((l) => l.statut === 'classée').length,
     decidees: lignes.filter((l) => l.statut === 'décidée').length,
-    questions: questions.map(({ cle, compte, date, montant, libelle, question, piece, nonComptee }) => ({ cle, compte, date, montant, libelle, question, ...(piece ? { piece } : {}), ...(nonComptee ? { nonComptee } : {}) })),
+    questions: questions.map(({ cle, compte, date, montant, libelle, question, piece, nonComptee, emetteur }) => ({ cle, compte, date, montant, libelle, question, ...(piece ? { piece } : {}), ...(nonComptee ? { nonComptee } : {}), ...(emetteur ? { emetteur, cleEmetteur: cleDecisionEmetteur(emetteur) } : {}) })),
     // 06/12 (COL12) : plus de « à vérifier » : chaque entrée de plateforme pas encore rapprochée a sa pièce nommée et sa date limite
     piecesAttendues: lignes.filter((l) => l.statut === 'pièce attendue').map(({ cle, compte, date, montant, libelle, raison, piece, limite, nom, nomHistorique, dossiers }) => ({ cle, compte, date, montant, libelle, raison, piece, limite, nom, nomHistorique, dossiers })),
     // 07/12 (COL12) : historiques annuels relus : versements lus, total comparé aux entrées reçues ; écart signalé ; non lu dit
@@ -284,7 +298,7 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   };
 }
 
-export const CONSIGNE_ENTREES_LMNP = `Chaque entrée « c'est quoi ? » : cherche-la (onglet Recettes du registre, relevé de la plateforme, mails) ; sinon demande à ${PRENOM}. Réponse : decider_lmnp avec cle = banque.entrees.questions[].cle, decision = ce que c'est en clair (ex. « caution du locataire, à rendre »), libelle = banque.entrees.questions[].libelle.`;
+export const CONSIGNE_ENTREES_LMNP = `Chaque entrée « c'est quoi ? » : cherche-la (onglet Recettes du registre, relevé de la plateforme, mails) ; sinon demande à ${PRENOM}. Réponse : decider_lmnp avec cle = banque.entrees.questions[].cle, decision = ce que c'est en clair (ex. « caution du locataire, à rendre »), libelle = banque.entrees.questions[].libelle. Si la question a un cleEmetteur et que ${PRENOM} dit que c'est perso : decider_lmnp avec cle = cleEmetteur, decision « perso » (vaut pour toutes les petites entrées de cet émetteur, cette année et la suivante).`;
 export const CONSIGNE_PIECES_LMNP = "Chaque entrée de banque.entrees.piecesAttendues : télécharge la pièce nommée (piece) sur le site de la plateforme et range-la dans le dossier LMNP du bien, nom comme indiqué ; ou, si tu sais ce que c'est, decider_lmnp (cle, decision, libelle). Après la date limite, elle devient une question obligatoire.";
 // 8e relecture : où télécharger l'export CSV de chaque plateforme (consigne donnée à Franck pour un historique non lu).
 // Chemins relevés le 07/12/2026 dans les pages d'aide officielles : Airbnb (airbnb.com/help/article/3632),
@@ -338,6 +352,31 @@ export async function texteHistorique(racine, chemin, { meta, texteDe }) {
   const m = await meta(`${dossier}/${nom}`);
   if (!m || !m.lastModifiedDateTime) throw new Error('fichier introuvable dans OneDrive');
   return texteDe({ dossier, nom, modifie: m.lastModifiedDateTime, colonnes: /\.xlsx$/i.test(nom) }); // classeur : cellules à leur colonne
+}
+
+const CLE_EMETTEUR = /^emetteur\|[^|\n]{1,60}$/;
+/**
+ * Point 6 (07/12) : « perso » pour toutes les petites entrées (seuilMixte) d'un émetteur sur un compte mixte, décidé par la personne
+ * (decider_lmnp, cle banque.entrees.questions[].cleEmetteur, decision « perso »). Gardé « perso|AAAA-MM-JJ » dans « Pointage
+ * décisions.json » de l'année ; vaut aussi l'année suivante. Rien n'est effacé ; refusé sans sauvegarde de moins de 26 h.
+ */
+export async function deciderEmetteurLMNP(at, an, cle, decision, { motif = '', jour = aujParis() } = {}) {
+  if (!CLE_EMETTEUR.test(String(cle || '')) || !/^perso$/i.test(String(decision || '').trim())) return { erreur: 'décision illisible : cle emetteur|… et decision « perso » seulement' };
+  const L = await import('./_lmnp.js');
+  if (!(an = anValide(an))) return { erreur: 'année illisible' };
+  const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an }, motif });
+  const chemin = L.decisionsChemin(an), d = `perso|${jour}`;
+  return enFile(`decisions|${chemin}`, async () => {
+    const decisions = await L.lireJsonStrict(at, chemin);
+    const avantV = decisions[cle];
+    decisions[cle] = d;
+    const { version } = await avecVersion({ verrou, cle, avant: avantV, apres: d }, async () => {
+      const r = await fetch(`https://graph.microsoft.com/v1.0${L.cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
+      if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
+    });
+    L.oublierEtat();
+    return version ? { ok: true, version } : { ok: true };
+  });
 }
 
 const CLE_ENTREE = /^banque\|[^|]{1,60}\|20\d\d-\d\d-\d\d\|\d+\.\d\d\|c([2-9]|[1-9]\d)?$/;
