@@ -13,7 +13,7 @@ Cadre : `docs/CADRAGE-AGENDA.md` v1.0 (validée le 07/12/2026). Décisions : `do
 ## Synthèse d'une page (c'est elle que Franck signe)
 
 **Ce qui a été fait.** Tes décisions (celles du 07/12 et les plus anciennes, toujours valables) sont devenues
-**78 points**, une idée chacun, avec d'où vient l'information, le chiffre qui dit « c'est bon » et son test.
+**80 points** (78 signés + 2 ajoutés par DC01), une idée chacun, avec d'où vient l'information, le chiffre qui dit « c'est bon » et son test.
 **13 sont déjà faits**. On a aussi étudié **4 vraies relances ratées**.
 
 **Les 4 ratés et leur cause.**
@@ -28,7 +28,7 @@ Cadre : `docs/CADRAGE-AGENDA.md` v1.0 (validée le 07/12/2026). Décisions : `do
 claire à la fois, **5 par jour au plus** ; un accueil de 7 lignes avec tes 3 tâches d'abord ; le micro qui ne coupe
 plus ; une animation quand tu finis ; les mails ouverts dans Outlook de l'iPhone ou du PC.
 
-**L'indispensable = 44 % du travail** (la règle dit 60 % au plus). C'est ce qui permet d'atteindre « terminé ».
+**L'indispensable = 48 % du travail** (44 % avant DC01) (la règle dit 60 % au plus). C'est ce qui permet d'atteindre « terminé ».
 
 **Choix faits à ta place** (tu peux les changer) :
 - tes 3 tâches du matin = les 3 premières de ta liste : ton ordre à toi, puis le retard, puis la date limite ;
@@ -243,13 +243,6 @@ Colonnes : N° · Exigence · Prio · Source · Critère d'acceptation · Donné
 | SEC2 | Aucun mot de passe écrit ni montré dans le dépôt ni à l'écran ; jamais Gmail ni Google Drive | M | Cad. § 2 | 0 secret trouvé par un test de recherche | — | à écrire (étape 5) | partiel | 0,25 |
 | SEC3 | Coûts : gratuit d'abord ; tout outil payant présenté à Franck, qui tranche ; facture Google (Gemini) et formule Supabase lues à l'étape 4, avant tout code, sur les pages ouvertes par Franck | M | G56 | 0 € de plus sans accord écrit de Franck ; coûts réels notés | D7 | revue à l'étape 4 | à faire | 0,25 |
 
-### 4.15 Appli indépendante (IND) — ajoutée par DC01
-
-| N° | Exigence | Prio | Source | Critère | Donnée | Test | État | Effort |
-|---|---|---|---|---|---|---|---|---|
-| IND1 | Aucune donnée de l'utilisateur dans le code de l'organisation : ni prénom, nom, société, bien, lieu, adresse, fournisseur, année fixe, montant ni décision de Franck ; tout vient des données lues ou du fichier de réglages `config/organisation.json` qu'une autre personne remplit avec les siennes ; l'année par défaut vient de la date du jour | M | skill `fabrication-appli` § 2 (07/12), DC01 | test de détection : 0 valeur de l'utilisateur dans les fichiers de l'organisation (hors tests et réglages) | D3, réglages | à écrire **au lot 1a, avant tout code** ; relevé complet par outil, puis correction famille par famille | à faire | 3 (provisoire : 209 lignes trouvées le 07/12 par un premier relevé sur 21 motifs ; revu après le relevé complet) |
-| IND2 | L'organisation marche pour une autre personne et une autre année | M | idem | les tests tournent avec des réglages vides, une autre année et les mails et attentes d'une autre personne (jeu de test inventé) | jeu de test | à écrire (étape 5) | à faire | 0,5 |
-
 ### 4.14 Pas maintenant (W)
 
 | N° | Exigence | Source |
@@ -257,6 +250,13 @@ Colonnes : N° · Exigence · Prio · Source · Critère d'acceptation · Donné
 | W1 | Revue du dimanche | G10 : quand l'appli sera fiable |
 | W2 | Bilan du soir | G10 |
 | W3 | Brief du matin | G50 : retiré (RET1) |
+
+### 4.15 Appli indépendante (IND) — ajoutée par DC01
+
+| N° | Exigence | Prio | Source | Critère | Donnée | Test | État | Effort |
+|---|---|---|---|---|---|---|---|---|
+| IND1 | Aucune donnée de l'utilisateur dans le code de l'organisation : ni prénom, nom de personne, société, bien, lieu, adresse, fournisseur, compte, année fixe, montant ni décision de Franck ; tout vient des données lues ou du fichier de réglages `config/organisation.json` qu'une autre personne remplit avec les siennes ; l'année par défaut vient de la date du jour et aucun texte d'écran ne cite une année fixe ; les vrais papiers et mails de Franck servent seulement à tester, jamais à écrire le code | M | skill `fabrication-appli` § 2 (07/12), DC01 | test de détection : 0 valeur de l'utilisateur dans les fichiers de l'organisation (hors tests et réglages), suivi famille par famille (1 prénom et noms, 2 sociétés, lieux et fournisseurs, 3 années, 4 adresses mail) ; chaque famille corrigée retire ses lignes de l'exception | D3, réglages | à écrire **au lot 1a, avant tout code** ; relevé complet par outil, puis correction famille par famille | à faire | 3 (provisoire : 209 lignes trouvées le 07/12 par un premier relevé (18 mots et une année, recomptés par le relecteur, casse respectée, lignes `//` sautées) ; revu après le relevé complet) |
+| IND2 | L'organisation marche pour une autre personne et une autre année | M | idem | les tests tournent avec des réglages vides, une autre année et les mails et attentes d'une autre personne (jeu de test inventé) ; les relevés bancaires cités par le skill relèvent de la compta, hors périmètre | jeu de test | à écrire (étape 5) | à faire | 0,5 |
 
 ## 5. Bilan chiffré
 
@@ -281,9 +281,9 @@ Colonnes : N° · Exigence · Prio · Source · Critère d'acceptation · Donné
 
 Déjà faites : 13 (GAR1 à GAR6, GAR8 à GAR11, QUE1, ORA3, SEC1 ; SEC1 change encore avec RET2).
 
-**Planning corrigé** (le cadrage § 8 prévoyait tout l'indispensable le 18/12, ce qui ne tient pas avec 19,25 jours) :
-lot 1a = relances et questions (REL1-4, REL6, REL9, QUE1-5) + micro (ORA1), en ligne le 19/12 ; lot 1b = le reste de
-l'indispensable (TAC, ECR, DON, MES, SEC), en ligne le 15/01/2027 ; « terminé » (semaine de test puis 30 jours verts) visé fin février, sans marge : un ajustement le repousse à mars.
+**Planning corrigé** (le cadrage § 8 prévoyait tout l'indispensable le 18/12, ce qui ne tient pas avec 19,25 jours d'indispensable, 22,75 avec DC01) :
+lot 1a = relances et questions (REL1-4, REL6, REL9, QUE1-5) + micro (ORA1) + test de détection IND1 écrit en premier, avec les familles prénom et années si le temps le permet, en ligne le 19/12 ; lot 1b = le reste de
+l'indispensable (TAC, ECR, DON, MES, SEC, familles IND restantes, IND2), en ligne le 15/01/2027 ; « terminé » (semaine de test puis 30 jours verts) visé fin février, sans marge : un ajustement le repousse à mars. Les 3,5 jours de DC01 mangent cette marge : le planning est rechiffré à l'étape 5, et « terminé » glisse à mars si rien n'est retiré.
 
 ## 6. Rangement à la signature
 
@@ -298,4 +298,4 @@ dans `docs/archives/`, en tête « remplacé par `CAHIER-DES-CHARGES-AGENDA.md` 
 
 | N° | Date | Faille vue | Changement | Exigences créées | État |
 |---|---|---|---|---|---|
-| DC01 | 07/12/2026 | Le skill `fabrication-appli` (mis à jour le 07/12) exige « aucune donnée de l'utilisateur dans le code » ; un premier relevé trouve 209 lignes dans les fichiers de l'organisation (prénom de Franck dans les consignes, lieux, fournisseurs, années) | famille IND ; test de détection écrit au lot 1a avant tout code ; corrections par famille aux lots 1a et 1b ; réglages dans `config/organisation.json` | IND1, IND2 | demandée par Franck le 07/12 ; à valider |
+| DC01 | 07/12/2026 | Le skill `fabrication-appli` (mis à jour le 07/12) exige « aucune donnée de l'utilisateur dans le code » ; un premier relevé (casse respectée, lignes `//` sautées) trouve 209 lignes dans les fichiers de l'organisation (prénom de Franck dans les consignes, lieux, fournisseurs, années) | famille IND ; test de détection écrit au lot 1a avant tout code ; corrections par famille aux lots 1a et 1b ; réglages dans `config/organisation.json` | IND1, IND2 | demandée par Franck le 07/12 ; à valider |

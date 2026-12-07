@@ -3,8 +3,8 @@
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
 | 0.2 | 07/12/2026 | relue deux fois : 0 GRAVE | — | — |
-| 1.0 | 07/12/2026 | **validée par Franck** (« Validé » ; choix A+ du § 3 et 3 suppressions du § 10 accordés) | — | — |
-| 1.1 | 07/12/2026 | DC01 : § 14 « Appli indépendante » ajouté, lot 1a complété ; à valider | parties techniques de l'ancien cahier des charges (`docs/archives/CAHIER-DES-CHARGES.md` § 5, 6, 7) | — |
+| 1.0 | 07/12/2026 | **validée par Franck** (« Validé » ; choix A+ du § 3 et 3 suppressions du § 10 accordés) | parties techniques de l'ancien cahier des charges (`docs/archives/CAHIER-DES-CHARGES.md` § 5, 6, 7) | — |
+| 1.1 | 07/12/2026 | DC01 : § 14 « Appli indépendante » ajouté, lot 1a complété ; à valider | v1.0 | — |
 
 Cadre : `docs/SPECIFICATIONS-AGENDA.md` v1.0 (le « quoi », validé le 07/12/2026). Ici : **où vivent les données, quel
 fichier calcule quoi, quel robot tourne quand, comment les interdits sont tenus**. Chaque paragraphe cite ce qu'il
@@ -312,10 +312,11 @@ Aucun mot de passe écrit ni montré ; jamais Gmail ni Google Drive (SEC2).
   ce qu'une autre personne remplit.
 - **Test de détection** (`tests/independance.test.js`, au lot 1a, avant tout code) : il lit les fichiers de
   l'organisation (§ 1) et échoue s'il y trouve une valeur de l'utilisateur. Les valeurs cherchées sont **lues dans les
-  réglages et les données de test**, jamais écrites dans le test. Au départ, les lignes déjà présentes sont listées
+  réglages et les données de test**, jamais écrites dans le test. Les vrais papiers et mails de Franck servent seulement à tester, jamais à écrire le code. Au départ, les lignes déjà présentes sont listées
   dans une exception datée qui ne peut que rétrécir ; chaque famille corrigée la retire.
-- **Relevé complet par outil** au lot 1a (pas d'estimation à l'œil) : un premier relevé du 07/12 sur 21 motifs trouve
-  209 lignes, dont 70 dans `api/_outils_notes.js`, 31 dans `api/_tri.js`, 21 dans `api/_outils_journee.js` ; le
+- **Relevé complet par outil** au lot 1a (pas d'estimation à l'œil) : un premier relevé du 07/12 trouve 209 lignes
+  (commande : recherche des 18 mots du relevé et d'une année dans les fichiers du § 1, casse respectée,
+  lignes commençant par `//` sautées), dont 70 dans `api/_outils_notes.js`, 31 dans `api/_tri.js`, 21 dans `api/_outils_journee.js` ; le
   relevé complet ajoutera les noms des personnes et les adresses.
 - **Corrections par famille**, une famille = un point à part : 1) prénom et noms ; 2) sociétés, lieux et fournisseurs ;
   3) années fixes (l'année vient de la date du jour) ; 4) adresses mail. Familles 1 et 3 au lot 1a si le temps le
