@@ -102,6 +102,10 @@ Une exigence sans ces 4 réponses n'est pas signable.
   Microsoft ou FranceConnect ; aucun accès automatique aux impôts.
 - L'accord de Franck est nécessaire seulement pour envoyer, supprimer ou payer. Les mails partent en brouillon.
 - Les interdits sont bloqués techniquement (tests, permissions), pas seulement écrits.
+- Coûts : on choisit toujours d'abord une solution gratuite, sinon la moins chère. Si un outil payant est
+  nécessaire pour que la solution marche bien, reste à jour ou ait du sens, Claude le présente à Franck : ce
+  que c'est, le prix par mois, pourquoi, et l'option gratuite avec ce qu'elle perd. C'est Franck qui tranche ;
+  rien de payant n'est activé sans son accord.
 
 ## 7. Parler avec Franck
 
