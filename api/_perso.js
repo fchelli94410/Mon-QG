@@ -38,22 +38,23 @@ export function avecReduction(impotNet, reduction) {
 export const DONNEES_CLOSE = CONFIG_PERSO[`annee${ANNEE_CLOSE}`]; // config/perso.json (déclaration et avis lus dans les documents)
 
 // ---------- 2026 : revenus connus au 20/11/2026 ----------
-// Loyers nets Montévrain (F2 + parking) d'une année : ceux de 2025 (15 €, déclaration), corrigés de l'écart des frais du prêt LCL.
+// Loyers nets de la location nue (config/perso.json › foncier ; ex. Montévrain F2 + parking) d'une année : ceux de 2025 (15 €, déclaration), corrigés de l'écart des frais du prêt LCL.
 // Les frais du prêt viennent de la base commune (api/_commun.js) : un chiffre corrigé là change aussi ce calcul.
 // 2025 : seule la part du F2 a été déduite (5 226 € d'intérêts + 808 € d'assurance) ; la part du parking (3,17 %) ne l'a pas été.
-const fraisPret = (base, a, lots, ids = ['lcl_montevrain_interets', 'lcl_montevrain_assurance']) =>
+const FONCIER = /** @type {any} */ (CONFIG_PERSO).foncier || {}; // 07/12 (T13) : config/perso.json (libellé, lignes du prêt, lots)
+const fraisPret = (base, a, lots, ids = [FONCIER.pretInterets, FONCIER.pretAssurance].filter(Boolean)) =>
   ids.reduce((s, id) => { const r = repartir(base, id, a) || {}; return s + lots.reduce((t, q) => t + (r[q] || 0), 0); }, 0);
-export function loyersMontevrain(base, an) {
-  return Math.round(P26.loyersMontevrainClos + fraisPret(base, ANNEE_CLOSE, ['f2']) - fraisPret(base, an, ['f2', 'parking']));
+export function loyersFonciers(base, an) {
+  return Math.round(P26.loyersFonciersClos + fraisPret(base, ANNEE_CLOSE, FONCIER.lotsClos || []) - fraisPret(base, an, FONCIER.lots || []));
 }
-// Intérêts d'emprunt déduits des loyers Montévrain de l'année : sert à isoler la part « intérêts » d'un déficit foncier (CGI art. 156, I, 3°)
-export const interetsMontevrain = (base, an) => Math.round(fraisPret(base, an, ['f2', 'parking'], ['lcl_montevrain_interets']));
+// Intérêts d'emprunt déduits des loyers de la location nue de l'année : sert à isoler la part « intérêts » d'un déficit foncier (CGI art. 156, I, 3°)
+export const interetsFonciers = (base, an) => Math.round(fraisPret(base, an, FONCIER.lots || [], [FONCIER.pretInterets].filter(Boolean)));
 const fr = (n) => Math.round(n).toLocaleString('fr-FR');
 // 04/12 (audit 2, CGI art. 1736) : amende d'un compte à l'étranger non déclaré : 1 500 € (banque), 750 € (actifs numériques, 1 500 € au-delà de 50 000 €)
 const AMENDES = FISCALITE.amendesComptesEtranger;
 const amendeCompte = (c) => (c.crypto ? `${fr(AMENDES.compteActifsNumeriques)} € d’amende sinon, ${fr(AMENDES.compteActifsNumeriquesGros)} € si le compte dépasse ${fr(AMENDES.seuilGros)} €` : `${fr(AMENDES.compteBancaire)} € d’amende sinon`);
 export function anneeEstimee(base = BASE_COMMUNE) {
-  const per = valeur(base, 'per_ag2r', ANNEE_ESTIMEE); // AG2R, payé par FCI, déduit du revenu de gérant
+  const per = valeur(base, /** @type {any} */ (CONFIG_PERSO).perCommun, ANNEE_ESTIMEE); // 07/12 (T13) : ligne lue dans config/perso.json ; plan retraite payé par FCI, déduit du revenu de gérant
   // 04/12 (audit M12) : revenus financiers (intérêts, dividendes, plus-values) de l'année, taxés au PFU.
   // Lignes « revenusCapitaux » (intérêts, dividendes) et « plusValuesCapitaux » (plus-values, crypto) de config/perso.json (annee2026),
   // 0 tant qu'elles ne sont pas remplies : jamais de montant inventé.
@@ -65,13 +66,14 @@ export function anneeEstimee(base = BASE_COMMUNE) {
   return {
     connus: [
       { ...P26.allocation },
-      { libelle: `Loyers Montévrain F2 et parking (estimation : comme ${ANNEE_CLOSE}, mais presque sans intérêts d’emprunt en ${ANNEE_ESTIMEE})`, montant: loyersMontevrain(base, ANNEE_ESTIMEE), abattement: false, interetsEmprunt: interetsMontevrain(base, ANNEE_ESTIMEE), loyersBruts: Number(/** @type {any} */ (P26).loyersBrutsMontevrainClos) || 0 }
+      { libelle: `${FONCIER.libelle} (estimation : comme ${ANNEE_CLOSE}, mais presque sans intérêts d’emprunt en ${ANNEE_ESTIMEE})`, montant: loyersFonciers(base, ANNEE_ESTIMEE), abattement: false, interetsEmprunt: interetsFonciers(base, ANNEE_ESTIMEE), loyersBruts: Number(/** @type {any} */ (P26).loyersBrutsFonciersClos) || 0 }
     ],
     // 20/11 : en 2025, FCI a versé 2 578 € de salaire mais 26 439 € de cotisations, comptées aussi dans le revenu de gérant (27 655 €)
     noteGerant: `Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En ${ANNEE_CLOSE} : ${valeur(base, 'gerant_fci_salaire', ANNEE_CLOSE).toLocaleString('fr-FR')} € de salaire et ${valeur(base, 'gerant_fci_cotisations', ANNEE_CLOSE).toLocaleString('fr-FR')} € de cotisations payées par FCI, pour ${String(P26.revenuGerantDeclareClos).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} € déclarés (écart de ${(valeur(base, 'gerant_fci_salaire', ANNEE_CLOSE) + valeur(base, 'gerant_fci_cotisations', ANNEE_CLOSE) - P26.revenuGerantDeclareClos).toLocaleString('fr-FR')} €, une partie des cotisations étant déductible). Sans salaire en ${ANNEE_ESTIMEE}, il resterait environ ${fr(P26.revenuGerantSansSalaire)} € de revenu de gérant après le plan retraite (cotisations non déductibles), soit ${fr(P26.revenuGerantSansSalaire + per)} € avant.`,
     revenuGerantSansSalaire: P26.revenuGerantSansSalaire, // audit FCI du 20/11 : CSG non déductible + prévoyance et mutuelle au-delà du plafond Madelin (APRÈS PER)
     per,
     pinel: P26.pinel,
+    conseil: P26.conseil || null, // 07/12 (T13) : conseil de l'année, écrit dans les réglages
     revenusCapitaux,
     plusValuesCapitaux,
     comptesEtranger,

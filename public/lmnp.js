@@ -227,7 +227,7 @@
       <ul class="points">${ko.map((x) => `<li>${esc(x.bien)} — ${esc(x.libelle)} : base ${eur(x.attendu)}, registre ${eur(x.registre)} (écart ${eur(x.ecart)}, sans cause écrite)</li>`).join('')}</ul>
       <p class="sous">En cours d'année, un écart partiel peut être normal (dépense pas encore saisie). <a href="/perso?o=commun">Voir ou corriger la base</a></p></section>` : '';
     const expl = [...(a.ecarts_fec_info || []).map((x) => x.detail || x.code), ...(a.ecarts_fec_info ? (coherence || []).filter((x) => x.ok && x.cause).map((x) => `${x.libelle} : écart ${eur(x.ecart)}`) : [])];
-    const gris = expl.length ? `<section class="bloc" style="color:#666"><p class="sous">ℹ Écarts avec la liasse Fideliance expliqués : ${expl.map(esc).join(' ; ')}.${a.cause ? ' ' + esc(a.cause) : ''}</p></section>` : '';
+    const gris = expl.length ? `<section class="bloc" style="color:#666"><p class="sous">ℹ Écarts avec la liasse du cabinet expliqués : ${expl.map(esc).join(' ; ')}.${a.cause ? ' ' + esc(a.cause) : ''}</p></section>` : '';
     return orange + gris;
   }
   function bandeauNePasDeclarer(c) {
@@ -244,7 +244,7 @@
     if (!c || !c.reportsProvisoires) return '';
     const f = c.fiscal;
     return `<section class="bloc alerte"><h2>⚠ Chiffres de départ provisoires</h2>
-      <p class="phrase">Les reports au 1er janvier ${c.an} (${eur(f.reportsDebut.deficits)} de déficits et ${eur(f.reportsDebut.ard)} d'amortissements) viennent de la liasse ${c.an - 1} de Fideliance, qui contient des erreurs signalées et pas encore corrigées : ${esc(c.reportsProvisoires.replace(/\.?\s*Retirer.*$/i, '').replace(/^[^(]*\(/, '').replace(/\)\s*$/, ''))}.</p>
+      <p class="phrase">Les reports au 1er janvier ${c.an} (${eur(f.reportsDebut.deficits)} de déficits et ${eur(f.reportsDebut.ard)} d'amortissements) viennent de la liasse ${c.an - 1} du cabinet, qui contient des erreurs signalées et pas encore corrigées : ${esc(c.reportsProvisoires.replace(/\.?\s*Retirer.*$/i, '').replace(/^[^(]*\(/, '').replace(/\)\s*$/, ''))}.</p>
       <p class="sous">Les chiffres ${c.an} eux-mêmes (loyers, dépenses, intérêts) viennent de tes documents ${c.an} et ne sont pas touchés. Quand la liasse corrigée arrive, on met à jour l'onglet « Reports » du registre et tout se recalcule ; cet avertissement disparaît alors.</p></section>`;
   }
 
@@ -306,7 +306,7 @@
       [270, 'Résultat d\'exploitation', b[270]], [294, 'Charges financières (intérêts d\'emprunt)', b[294]],
       [310, 'Bénéfice ou perte comptable', b[310], 'tot'],
       [318, 'À réintégrer : amortissements non déductibles cette année (art. 39 C)', b[318]],
-      [350, 'À déduire : amortissements des années passées utilisés (à confirmer avec Fideliance)', b[350]],
+      [350, 'À déduire : amortissements des années passées utilisés (à confirmer avec le cabinet)', b[350]],
       [352, 'Résultat fiscal avant déficits passés — bénéfice', b[352], 'tot'], [354, 'Résultat fiscal avant déficits passés — déficit', b[354]],
       [360, 'Déficits passés imputés', b[360]], [370, 'Résultat fiscal final — bénéfice', b[370], 'tot'], [372, 'Résultat fiscal final — déficit', b[372]]
     ];
@@ -344,7 +344,7 @@
       <tr><td>Amortissements reportés au début</td><td>${eur(L.d.ard.debut)}</td></tr><tr><td>— utilisés cette année</td><td>${eur(L.d.ard.utilises)}</td></tr>
       <tr><td>— nouveaux (non déduits cette année)</td><td>${eur(L.d.ard.nouveaux)}</td></tr><tr class="tot"><td>Amortissements reportés à la fin</td><td>${eur(L.d.ard.fin)}</td></tr></tbody></table></section>
       ${L.e39 ? window.LMNPEtat39C(L.e39, { esc, eur }) : ''}
-      ${(L.points || []).length || c.biens.some((x) => x.aVerifier.length) ? `<section class="bloc"><h2>Points à trancher avec Fideliance</h2><ul class="points">${(L.points || []).map((p) => `<li>${esc(p)}</li>`).join('')}${c.biens.flatMap((x) => x.aVerifier.map((p) => `<li>${esc(x.nom)} — ${esc(p)}</li>`)).join('')}</ul></section>` : ''}
+      ${(L.points || []).length || c.biens.some((x) => x.aVerifier.length) ? `<section class="bloc"><h2>Points à trancher avec le comptable</h2><ul class="points">${(L.points || []).map((p) => `<li>${esc(p)}</li>`).join('')}${c.biens.flatMap((x) => x.aVerifier.map((p) => `<li>${esc(x.nom)} — ${esc(p)}</li>`)).join('')}</ul></section>` : ''}
       <section class="bloc"><h2>Contrôles de cohérence</h2><ul class="points">${L.controles.map((x) => `<li>${x.ok ? '✅' : '❌'} ${esc(x.libelle)}</li>`).join('')}</ul></section>
       <p class="sous">Mêmes numéros de lignes que la liasse officielle (2033). Source : ${esc(c.registre)}</p>`;
   }
@@ -373,7 +373,7 @@
     const ou = l.flatMap((x) => x.ou || []);
     if (!l.length) return '';
     const cent = (n) => (n / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' €';
-    return `<section class="bloc"><h2>Écart avec le FEC de Fideliance</h2>${a.cause ? `<p class="sous">${esc(a.cause)}</p>` : ''}<ul class="points">${l.map((x) => `<li>${esc(String(x.detail).split(' — dont ')[0])}</li>`).join('')}</ul>
+    return `<section class="bloc"><h2>Écart avec le FEC du cabinet</h2>${a.cause ? `<p class="sous">${esc(a.cause)}</p>` : ''}<ul class="points">${l.map((x) => `<li>${esc(String(x.detail).split(' — dont ')[0])}</li>`).join('')}</ul>
       ${ou.length ? `<div class="defile"><table class="chiffres"><thead><tr><th class="doc">D'où vient l'écart</th><th>FEC</th><th>Outil</th><th>Écart</th><th class="txt">Comptes du FEC</th></tr></thead><tbody>${ou.map((o) => `<tr><td class="doc">${esc(o.poste)}</td><td>${cent(o.fec)}</td><td>${cent(o.outil)}</td><td class="neg">${cent(o.ecart)}</td><td class="txt">${esc(o.comptes.map((k) => `${k.num} ${k.lib}`).join(', '))}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`;
   }
   function blocCoherence(c) {
@@ -478,7 +478,7 @@
       <tr><td>Impôt sur le revenu (tranche ${c.tmi} %)</td><td>${eur(c.impot.ir)}</td></tr><tr><td>Prélèvements sociaux (${String(c.ps).replace('.', ',')} %)</td><td>${eur(c.impot.ps)}</td></tr>
       <tr class="tot"><td>Impôt LMNP prévu</td><td>${eur(c.impot.total)}</td></tr></tbody></table></section>
       <section class="bloc"><h2>L'œil de l'expert</h2><ul class="points">
-      <li><b>Statut LMNP à confirmer.</b> Tes recettes prévues (${eur(recettesLMP)}) dépassent 23 000 €. Tu restes LMNP seulement si les revenus professionnels de ton foyer (rémunération de gérant de FCI, salaires…) sont plus élevés que ces recettes. Sinon, tu passes LMP (cotisations sociales, autres règles). Question à poser à Fideliance le 16/11.</li>
+      <li><b>Statut LMNP à confirmer.</b> Tes recettes prévues (${eur(recettesLMP)}) dépassent 23 000 €. Tu restes LMNP seulement si les revenus professionnels de ton foyer (rémunération de gérant de FCI, salaires…) sont plus élevés que ces recettes. Sinon, tu passes LMP (cotisations sociales, autres règles). Question à poser au comptable.</li>
       <li><b>En cas de vente d'un bien</b> (sauf ta résidence principale) : depuis la loi de finances 2025, les amortissements déduits augmentent la plus-value imposable. À intégrer avant de décider une revente.</li>
       <li><b>Reports ${an - 1}</b> (${eur(c.actuel.reportsDebut.deficits)} de déficits, ${eur(c.actuel.reportsDebut.ard)} d'amortissements) : repris de l'onglet « Reports » du registre (liasse ${an - 1} du comptable). Les amortissements reportés passent avant les déficits.</li>
       <li>Calcul de l'impôt simplifié : on applique ta tranche au résultat LMNP. Le calcul exact avec tous tes revenus viendra avec le module « impôts perso ».</li></ul></section>`;

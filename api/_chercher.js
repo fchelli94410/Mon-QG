@@ -6,6 +6,7 @@ import { notion, withRetry } from './_lib.js';
 import { jetonServeur } from './_tri.js';
 import { chercher } from './_souvenirs.js';
 import { lienPC } from './_outlookpc.js';
+import { dossierProfil } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const net = (s) => String(s || '').replace(/['"]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -39,10 +40,10 @@ async function notionCherche(q) {
 
 // 17/11 (raté « bilans FCI ») : CARTE.md (OneDrive 00 - Claude) dit où vit chaque sujet. Elle est lue AVANT toute fouille,
 // et le dossier qu'elle indique est fouillé en premier : plus de recherche large à l'aveugle.
-const CARTE = '00 - Claude/CARTE.md';
+const CARTE = `${dossierProfil('claude')}/CARTE.md`; // 07/12 (T13) : config/profil.json
 // L'index des documents (texte des scans, lu par OCR) vit sur le PC de Franck, pas dans le nuage : Mon QG ne peut pas le lire d'ici.
 // 04/12 : le texte des scans du portable arrive aussi chaque nuit dans la mémoire (api/_scans.js) : « Mémoire » le trouve déjà.
-export const INDEX_PC = "Index des documents du PC : son texte arrive chaque nuit dans la mémoire (source Mémoire ci-dessus) ; pour un scan de la veille, sur le portable, python -I cherche.py \"%LOCALAPPDATA%\\IndexDocs\\index.db\" <mots> (mode d'emploi : 00 - Claude/Index documents/LISEZ-MOI.md) ; ailleurs, dis en une ligne qu'il n'est pas joignable d'ici";
+export const INDEX_PC = "Index des documents du PC : son texte arrive chaque nuit dans la mémoire (source Mémoire ci-dessus) ; pour un scan de la veille, sur le portable, python -I cherche.py \"%LOCALAPPDATA%\\IndexDocs\\index.db\" <mots> (mode d'emploi : dossier Claude/Index documents/LISEZ-MOI.md) ; ailleurs, dis en une ligne qu'il n'est pas joignable d'ici";
 // Pure : un fichier de la mémoire (source document) -> ligne de résultat
 export const ligneFichier = (x) => ({ nom: x.titre, dossier: (x.infos && x.infos.dossier) || '', lien: x.lien, modifie: String(x.quand || '').slice(0, 10) });
 const sansAccent = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

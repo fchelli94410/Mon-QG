@@ -5,9 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { releve, comptes, lireConnus, ecarts, total, motsDesReglages, MOTS_FIXES } from './_valeurs_en_dur.mjs';
 
-// Nombre de cas relevés le 07/12/2026 à la création de la liste. La liste ne peut que baisser : la remonter demande de
-// changer ce nombre ici, dans le même changement, et la relecture le refuse.
-const PLAFOND = 1074;
+// Nombre de cas de la liste le 07/12/2026 (1 074 au point 1 ; années corrigées au point 2 ; arborescence OneDrive ajoutée
+// au relevé au point 3). La liste ne peut que baisser : la remonter demande de changer ce nombre ici, et la relecture le refuse.
+const PLAFOND = 704;
 
 const liste = releve();
 const actuel = comptes(liste);

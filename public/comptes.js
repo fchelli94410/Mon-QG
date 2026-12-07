@@ -29,7 +29,7 @@
     if (/cr[ée]dit agricole pro/i.test(t)) return 'Crédit Agricole Pro (sociétés)';
     if (/cr[ée]dit agricole/i.test(t)) return 'Crédit Agricole (perso)';
     if (/impots\.gouv/i.test(t)) return 'impots.gouv';
-    if (/fideliance/i.test(t)) return 'Fideliance (à demander)';
+    if (/\bcabinet\b|expert-comptable/i.test(t)) return 'cabinet (à demander)'; // 07/12 (T13) : plus le nom du cabinet écrit en dur
     return t || 'Autre';
   };
   function aPrendre() {

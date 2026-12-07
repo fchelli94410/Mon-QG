@@ -79,7 +79,7 @@
       <section class="bloc"><h2>Points vérifiés</h2>${points}</section>
       <section class="bloc"><h2>Charges ${anC()}</h2>${tableau(a.charges, 'Total des charges', a.totalCharges)}</section>
       <section class="bloc"><h2>Produits ${anC()}</h2>${tableau(a.produits, 'Total des produits', a.totalProduits)}
-      <p class="sous">${a.controleOk && a.controleFiscal ? '✅ Les totaux redonnent exactement la perte et le résultat fiscal du bilan.' : '❌ Écart avec le bilan : à vérifier.'} Source : bilan ${anC()} de Fideliance (OneDrive, 217 - Bilans et impôts).</p></section>
+      <p class="sous">${a.controleOk && a.controleFiscal ? '✅ Les totaux redonnent exactement la perte et le résultat fiscal du bilan.' : '❌ Écart avec le bilan : à vérifier.'} Source : bilan ${anC()} du cabinet (dossier des bilans dans OneDrive).</p></section>
       <section class="bloc"><h2>Argent et dettes au 31/12/${anC()}</h2><table class="calcul"><tbody>
       ${ligne('Dépôt à terme', b.dat)}${ligne('Compte courant Crédit Agricole', b.caCourant)}${ligne('Compte excédent Crédit Agricole', b.caExcedent)}${ligne('Compte titres', b.titres)}
       ${ligne('Avancé à Othenys', b.ccOthenys)}${ligne('Avancé à Les Freeriders', b.ccFreeriders)}${ligne('Avancé à Boost Invest', b.ccBoost)}${ligne('Avancé à Dormez Bien Chez Nous', b.ccDbcn)}${ligne('Avancé à Les 5 Fantastiques', b.cc5F)}

@@ -115,7 +115,7 @@ export async function revueDimanche(c, { lecteurs = {}, forcer = false } = {}) {
 export async function proposerObjectif(p) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) return null;
-  const consigne = `Propose l'objectif de fin de ce projet de Franck, en UNE phrase courte au passé composé ou en résultat observable (ex. « Appartement Suffren vendu et acte signé », « Contrat signé avec Cleerz »). Pas de verbe à l'infinitif, pas de conseil. Projet : « ${p.titre} »${p.detail ? ` — où on en est : ${p.detail}` : ''}. Réponds UNIQUEMENT en JSON : {"objectif":"..."}`;
+  const consigne = `Propose l'objectif de fin de ce projet de Franck, en UNE phrase courte au passé composé ou en résultat observable (ex. « Appartement vendu et acte signé », « Contrat signé avec la conciergerie »). Pas de verbe à l'infinitif, pas de conseil. Projet : « ${p.titre} »${p.detail ? ` — où on en est : ${p.detail}` : ''}. Réponds UNIQUEMENT en JSON : {"objectif":"..."}`;
   for (const model of [...new Set([process.env.GEMINI_TEXT_MODEL, 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'].filter(Boolean))]) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: consigne }] }], generationConfig: { temperature: 0, maxOutputTokens: 120, responseMimeType: 'application/json' } }) });

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "_note": "T13 (07/12/2026) : qui est l'utilisateur de Mon QG. Le code ne l'écrit jamais lui-même : prénom, présentation pour l'IA, cabinet comptable. Une autre personne change ce fichier.",
+  "prenom": "Franck",
+  "nomComplet": "Franck Chelli",
+  "presentation": "entrepreneur français : locations meublées Airbnb/Booking, immobilier locatif, sociétés FCI et Chelsy Invest, SCI, formation IA, vie perso",
+  "dossiers": {
+    "_note": "Arborescence OneDrive de l'utilisateur. Gabarit <an> = année.",
+    "claude": "00 - Claude",
+    "recues": "04 - Quotidien/Pièces jointes reçues",
+    "impots": "03 - Finances personnelles/31 - Impôts/Revenus <an>",
+    "reglesMails": "05 - Projets/56.Mon QG appli/passages/mails.md"
+  },
+  "cabinet": {
+    "nom": "Fideliance",
+    "motif": {
+      "re": "crowe-fideliance\\.fr|fideliance"
+    }
+  },
+  "gestionnaires": "Cabinet Poulet au Havre, 15 rue Raspail ; conciergeries ; Paris Attitude…",
+  "domainesPerso": [
+    "saintam.fr",
+    "altedis.com",
+    "fci-consulting.fr"
+  ]
+}

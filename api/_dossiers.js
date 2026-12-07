@@ -7,6 +7,7 @@
 // - Nombre de relances : nombre de « Non » d'affilée ; Envoyé le : date du dernier fait nouveau.
 // Jamais de suppression : un sujet clos = case Archivé cochée.
 import { notion, withRetry, config, DEFAULT_JOURNAL } from './_lib.js';
+import { GESTION, LMNP } from './_config.js';
 import * as F from './_coeur/fiches.js'; // 04/12 : fiches lues et écrites dans le cœur, copie Notion ensuite
 
 const TZ = 'Europe/Paris';
@@ -106,7 +107,11 @@ export function etatDocuments(f) {
 }
 // Audit 04/12 (M7) : sociétés et biens de Franck. « Attestation Urssaf 2025 - Chelsy Invest.pdf » cochait aussi la ligne
 // « Attestation Urssaf FCI » d'une autre fiche (mêmes mots « attestation urssaf »).
-export const ENTITES = [['fci'], ['chelsy'], ['havre'], ['montevrain'], ['maurice'], ['arles'], ['courbevoie']];
+// 07/12 (T13) : liste lue dans les réglages : sociétés tenues par un comptable (config/gestion.json) et dernier mot du nom court de chaque bien (config/lmnp.json).
+export const ENTITES = [
+  ...Object.values(GESTION.societes || {}).filter((x) => x && x.comptable).map((x) => [String(x.id)]),
+  ...(LMNP.biens || []).filter((b) => b.type === 'bien' && b.nomCourt).map((b) => [sansAcc(b.nomCourt).split(/[^a-z0-9]+/).filter(Boolean).pop()])
+];
 export const entitesDe = (s) => { const t = ' ' + sansAcc(s).replace(/[^a-z0-9]+/g, ' ') + ' '; return ENTITES.filter((e) => e.some((w) => t.includes(' ' + w + ' '))).map((e) => e[0]); };
 // Un fichier coche une ligne s'il porte tous ses mots et n'est pas plus vieux que « depuis ».
 // Société ou bien nommé dans la ligne (ex. « … FCI ») : le fichier (nom ou dossier) doit le nommer aussi.

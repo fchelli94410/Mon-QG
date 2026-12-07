@@ -44,11 +44,12 @@ export const DONNEES_CLOSE = { ...BRUT_CLOS, quotesPartsClos: quotesPartsSCI(BRU
 // (inconnues : on reprend celles de 2025, donc pas d'écart). loyerToutLAnnee : le loyer continue jusqu'en décembre.
 export function estimerAnnee(base = BASE_COMMUNE, { loyerToutLAnnee = true } = {}) {
   const qp = DONNEES_CLOSE.quotesPartsClos;
-  const loyerConnu = valeur(base, 'loyer_bureau_sm_chelsy', ANNEE_ESTIMEE); // mois connus : est.moisLoyerConnus
+  const xLoyer = /** @type {any} */ (CONFIG_CHELSY.estimation.charges.find((x) => x.calcul === 'loyer') || {}); // 07/12 (T13) : libellé et ligne de la base lus dans config/chelsy.json
+  const loyerConnu = valeur(base, xLoyer.commun, ANNEE_ESTIMEE); // mois connus : est.moisLoyerConnus
   const est = CONFIG_CHELSY.estimation; // hypothèses de l'estimation : config/chelsy.json
   const loyer = loyerToutLAnnee ? Math.round(loyerConnu / est.moisLoyerConnus * 12) : loyerConnu;
   const calcul = {
-    loyer: () => ({ libelle: `Loyer du bureau de Saint-Maurice (${loyerToutLAnnee ? '12 mois' : moisConnus(est.moisLoyerConnus)})`, montant: loyer }),
+    loyer: () => ({ libelle: `${xLoyer.libelle} (${loyerToutLAnnee ? '12 mois' : moisConnus(est.moisLoyerConnus)})`, montant: loyer }),
     partsSCI: () => ({ libelle: `Parts de bénéfice des SCI ${ANNEE_CLOSE} (Les 3M ${qp.les3m}, Les Freeriders ${qp.freeriders}, Le Trident ${qp.trident})`, montant: qp.les3m + qp.freeriders + qp.trident })
   };
   const ligne = (x) => (x.calcul ? calcul[x.calcul]() : { libelle: x.libelle, montant: x.montant });

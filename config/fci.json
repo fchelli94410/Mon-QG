@@ -135,6 +135,8 @@
   "charges": [
    {
     "calcul": "loyer",
+    "libelle": "Loyer du bureau de Saint-Maurice",
+    "commun": "loyer_bureau_sm_fci",
     "compte": "613200"
    },
    {

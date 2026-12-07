@@ -51,6 +51,8 @@ export const MOTS_FIXES = {
 
 // Faux positifs vérifiés à la main (07/12) : versions d'interfaces techniques, pas des années de l'utilisateur.
 export const EXEMPTES = new Set(['2023-06-01', '2026-03-11', '2025-06-18']);
+// Arborescence OneDrive de l'utilisateur (« 02 - Activités Professionnelles/21.FCI ») : la sienne, pas celle d'un autre.
+const DOSSIER = /(?<![0-9])[0-9]{2,3} ?- [a-z][^/]{1,60}\//g;
 const ADRESSE = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi;
 const ADRESSES_NEUTRES = /^(no-?reply|noreply|exemple|example|test|nom|prenom|vous|toi)@|@(example|exemple)\./i;
 const ANNEE = /(?<![0-9])20(?:2[3-9]|30)(?![0-9])/g;
@@ -88,6 +90,7 @@ export function releve(racine = RACINE, dossierConfig = path.join(RACINE, 'confi
       const t = plier(texte);
       for (const m of t.replace(LOI, ' ').match(ANNEE) || []) out.push({ fichier: rel, ligne, cat: 'annee', mot: m, texte: texte.slice(0, 120), nature });
       for (const [cat, w, re] of M) { re.lastIndex = 0; const n = (t.match(re) || []).length; for (let i = 0; i < n; i++) out.push({ fichier: rel, ligne, cat, mot: w, texte: texte.slice(0, 120), nature }); }
+      for (const d of t.match(DOSSIER) || []) out.push({ fichier: rel, ligne, cat: 'dossier', mot: d.replace(/\/$/, ''), texte: texte.slice(0, 120), nature });
       for (const a of texte.match(ADRESSE) || []) if (!ADRESSES_NEUTRES.test(a)) out.push({ fichier: rel, ligne, cat: 'contact', mot: plier(a), texte: texte.slice(0, 120), nature });
     };
     if (f.endsWith('.html')) {

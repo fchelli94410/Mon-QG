@@ -5,6 +5,7 @@
 import { scryptSync, createHash } from 'node:crypto';
 import { COLONNES, extractionWord } from './_sites.js';
 import { secretDeSaisie } from './_secret.js';
+import { dossierProfil } from './_config.js';
 
 const aujParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 // Colonnes du Word comparées à l'outil : les 6 tenues par l'outil. « Description », « Description 2 » (colonnes de Franck)
@@ -136,7 +137,7 @@ export function ecartsWord(lignesWord, ex, { sel = '', sansAbsentsDuWord = false
 
 // Relevé du Word de Franck écrit par le robot du PC (pc/releve-word.mjs) dans OneDrive : les 6 colonnes de l'outil en empreinte,
 // jamais le mot de passe ni la Description.
-export const RELEVE_WORD = '00 - Claude/Passages sites/releve-word.json';
+export const RELEVE_WORD = `${dossierProfil('claude')}/Passages sites/releve-word.json`; // 07/12 (T13) : config/profil.json
 export const VERSION_RELEVE = 6, JOURS_RELEVE = 8;
 /** Clé (état) des éléments connus validés par Franck : [{ empreinte, sel, le, par }], jamais de texte en clair. */
 export const CLE_NOTES_WORD = 'sites:notes-word';

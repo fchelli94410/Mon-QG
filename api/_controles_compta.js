@@ -81,7 +81,7 @@ export function controlesSeuils(x) {
   }
   else if (r > autres) res.push({ code: 'lmp', nom: `Passage en LMP : recettes meublées ${euros(r)} > 23 000 € et > autres revenus d'activité ${euros(autres)} (CGI art. 155, IV) : autre régime, ne pas déclarer en LMNP`, ok: false, bloquant: true });
   else res.push({ code: 'lmnp', nom: `LMNP : recettes meublées ${euros(r)} > 23 000 € mais ≤ autres revenus d'activité ${euros(autres)}`, ok: true, bloquant: true });
-  const bien = x.bienRP || 'Saint-Maurice', n = x.nuitsResidencePrincipale, avant = res.length;
+  const bien = x.bienRP || 'la résidence principale', n = x.nuitsResidencePrincipale, avant = res.length;
   const lu = Number(String(x.nuitsMax ?? '').trim()), max = String(x.nuitsMax ?? '').trim() !== '' && Number.isInteger(lu) && lu > 0 ? lu : NUITS_MAX, alerte = Math.max(0, max - NUITS_MARGE); // « 90 » écrit en texte = 90
   const commune = x.nuitsMaxConfirme ? '' : ` ; à vérifier : la commune a-t-elle abaissé la limite à 90 nuits (loi du 19/11/2024) ?`;
   if (n == null || String(n).trim() === '' || !Number.isFinite(Number(n))) res.push({ code: 'nuits_a_renseigner', nom: `${bien} : nombre de nuits louées de l'année à renseigner (${max} au plus${commune})`, ok: false, bloquant: false });
@@ -176,7 +176,7 @@ export function nuitsDuBien(recettes, bienRe) {
  * @param {number} recettesMeublees @param {any[]} recettes lignes du registre @param {any} perso PERSO @param {number} an @param {any[]} [biens]
  */
 export function seuilsLMNP(recettesMeublees, recettes, perso, an, biens = []) {
-  const p = perso || {}, rp = (biens || []).find((b) => b.residencePrincipale), nom = rp ? rp.nomCourt || rp.nom : 'Saint-Maurice';
+  const p = perso || {}, rp = (biens || []).find((b) => b.residencePrincipale), nom = rp ? rp.nomCourt || rp.nom : 'la résidence principale';
   const re = new RegExp(nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[- ]/g, '[- ]?'), 'i');
   const lignes = (recettes || []).map((r) => ({ ...r, Bien: String(r.Bien || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '') }));
   const res = controlesSeuils({ recettesMeublees, autresRevenusActivite: autresRevenusActivite(p[`annee${an}`]), autresRevenusAnPasse: autresRevenusActivite(p[`annee${an - 1}`]), nuitsResidencePrincipale: nuitsDuBien(lignes, re), bienRP: nom, nuitsMax: rp && rp.nuitsMax, nuitsMaxConfirme: !!(rp && rp.nuitsMaxConfirme) });

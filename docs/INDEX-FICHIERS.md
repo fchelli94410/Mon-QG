@@ -235,6 +235,8 @@
 |---|---|
 | `config/suivi.json` | Préalables du tableau d'avancement (espace pro par SIREN, plateforme de factures, relecteur) : échéance par année, SIREN, ce qui est fait et quand |
 | `config/boites.json` | Boîtes mail des adresses de facturation (COL15, 06/12) : boîte principale lue par le tri (avec Indésirables), cf@fci-consulting.fr non connectée, Gmail jamais lu, délai de 48 h, sources connues hors catalogue |
+| `config/profil.json` | Profil de l'utilisateur (T13, 07/12) : prénom, nom, présentation pour l'IA, dossiers OneDrive (Claude, pièces reçues, impôts par année avec <an>, règles des mails), nom et motif du cabinet comptable ; lu par api/_config.js (PROFIL, dossierProfil, CABINET) |
+| `config/tri.json` | Rangement des mails (T13, 07/12) : règles de secours (expéditeurs → Immobilier, Sociétés, Pro et projets, Perso) quand le fichier des règles OneDrive est illisible, expéditeurs sans intérêt, mots des anciens dossiers Outlook à regrouper ; lu par api/_config.js (TRI), utilisé par api/_tri.js et api/_tri_boite.js |
 | `config/demandes.json` | Demandes de papiers préparées seules : quels papiers sont « sans paiement », délai avant relance, adresse du comptable, gérants des SCI pour la 2072, réglages de la veille |
 | `config/calendrier.json` | Dates limites des déclarations (date fixe ou règle), source, confirmée ou estimée, fait le ; obligations de FCI et de Chelsy (T12) avec « s'applique », « sans objet » ou « à confirmer », condition et raison |
 | `config/chelsy.json` | Chelsy Invest : bilan 2025 (source, charges) et références |

@@ -31,7 +31,7 @@
 //   dans son nom, un reçu = un don (sauf reçu annuel), montant du nom vérifié au centime ; dossier des reçus non lu = don
 //   « à justifier » (jamais vert sans avoir regardé, bloquant après 45 jours comme tout débit).
 // Règle pure, sans réseau (tests/paypal.test.js, tests/paypal-relecture.test.js).
-import { POINTAGE, PERSO, destinationParDefaut } from './_config.js';
+import { POINTAGE, PERSO, destinationParDefaut, dossierProfil } from './_config.js';
 import { jugerBanque, statutJuge } from './_banque_juge.js';
 
 const plat = (s) => String(s || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -140,7 +140,7 @@ export function depensesPaypal(rows, an) {
 /** Règles « sans facture » du pointage qui valent pour un nom de marchand PayPal (raisons listées dans la config). */
 const cfgDons = () => /** @type {any} */ ((PERSO.releves && PERSO.releves.dons) || {});
 /** Dossier des reçus fiscaux des dons de l'année `an` (revenus de l'année). */
-export const dossierRecusDons = (an) => { const d = cfgDons().dossier; return typeof d === 'function' ? d(Number(an)) : String(d || '03 - Finances personnelles/31 - Impôts/Revenus {an}').replace('{an}', String(an)); }; // la config change « {an} » en fonction
+export const dossierRecusDons = (an) => { const d = cfgDons().dossier; return typeof d === 'function' ? d(Number(an)) : (d ? String(d).replace('{an}', String(an)) : dossierProfil('impots', an)); }; // la config change « {an} » en fonction
 /** Mots distinctifs du nom d'un organisme (4 lettres ou plus, hors mots communs de la config). */
 const motsOrganisme = (nom, c) => {
   const communs = new Set((c.motsCommuns || []).map(plat)), mots = plat(nom).replace(/[^a-z0-9]+/g, ' ').split(' ').filter((m) => m && !communs.has(m));

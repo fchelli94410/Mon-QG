@@ -71,7 +71,7 @@ export function sourceFEC(cfg, an, op = 'fci') {
   const premier = cfg && cfg.fec && Number.isInteger(cfg.fec.premierExercice) ? cfg.fec.premierExercice : null;
   if (premier === null) return { quoi: `lignes du FEC ${an}`, source: 'inconnue', ou: 'premier exercice tenu par Mon QG inconnu (config › fec › premierExercice)', demander: false };
   if (an >= premier) return { quoi: `écritures ${an}`, source: 'Mon QG', ou: `tenues par Mon QG (FEC ${an} produit par l’outil, exigence S1)`, demander: false };
-  return { quoi: `FEC ${an} du cabinet`, source: 'cabinet', case: `${op}|comptes|fec`, ou: 'mails reçus de Fideliance (pièce jointe), puis OneDrive', demander: 'Fideliance seulement si introuvable' };
+  return { quoi: `FEC ${an} du cabinet`, source: 'cabinet', case: `${op}|comptes|fec`, ou: 'mails reçus du cabinet (pièce jointe), puis OneDrive', demander: 'le cabinet seulement si introuvable' };
 }
 const SOURCE_DECLARATIONS = (/** @type {string} */ op, /** @type {number} */ an) => ({ quoi: `déclarations de TVA ${an}`, source: 'impots.gouv', case: `${op}|comptes|tva`, ou: 'impots.gouv (espace professionnel, déclarations de TVA déposées)', demander: false });
 // 07/12 (S7) : le robot ne se connecte jamais à impots.gouv. La périodicité se lit dans ce qui est déjà là (periodiciteTVA) ;

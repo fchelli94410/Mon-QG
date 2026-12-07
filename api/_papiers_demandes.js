@@ -10,7 +10,7 @@
 // Réutilise : les cases du moteur « Ce qui manque » (limite, aDemander, demande), le style des relances
 // (api/_coeur/relanceBrouillon.js), le nom de fournisseur comparable (api/_boite_arrivee.js), le guichet des questions (clé unique).
 
-import { DEMANDES } from './_config.js';
+import { DEMANDES, LMNP } from './_config.js';
 import { texteParDefaut, enHtml } from './_coeur/relanceBrouillon.js';
 import { normFournisseur } from './_boite_arrivee.js';
 
@@ -287,7 +287,10 @@ export async function creerBrouillons(at, brouillons, { deja = {}, f = fetch, no
 
 const BRUIT = /^(vers|prlv|prelevement|prelvt|sepa|europeen|carte|cb|vir|virement|inst|instantane|recu|emis|de|du|des|le|la|les|from|pour|par|ech|web|paiement|paiements|achat|facture|fact|ref|mandat|retrait|dab|fr|france|cedex|x\d+|\d+.*)$/;
 // 06/12 (relecture) : villes et lieux des libellés de carte (« CB SNCF CONNECT 06/11 PARIS ») : retirés du nom
-const VILLES = /^(paris|lyon|marseille|toulouse|nice|nantes|strasbourg|montpellier|bordeaux|lille|rennes|reims|toulon|grenoble|dijon|angers|nimes|villeurbanne|clermont|ferrand|aix|provence|brest|tours|amiens|limoges|annecy|perpignan|metz|besancon|orleans|rouen|mulhouse|caen|nancy|avignon|cannes|antibes|versailles|boulogne|billancourt|montreuil|creteil|vincennes|nanterre|courbevoie|neuilly|levallois|issy|moulineaux|saint|st|ste|sainte|maurice|denis|montevrain|chessy|serris|marne|vallee|roissy|orly|cdg|idf|london|londres|bruxelles|amsterdam|dublin|luxembourg|internet|online|www|com|net)$/;
+const VILLES_FR = /^(paris|lyon|marseille|toulouse|nice|nantes|strasbourg|montpellier|bordeaux|lille|rennes|reims|toulon|grenoble|dijon|angers|nimes|villeurbanne|clermont|ferrand|aix|provence|brest|tours|amiens|limoges|annecy|perpignan|metz|besancon|orleans|rouen|mulhouse|caen|nancy|avignon|cannes|antibes|versailles|boulogne|billancourt|montreuil|creteil|vincennes|nanterre|neuilly|levallois|issy|moulineaux|saint|st|ste|sainte|denis|chessy|serris|marne|vallee|roissy|orly|cdg|idf|london|londres|bruxelles|amsterdam|dublin|luxembourg|internet|online|www|com|net)$/;
+// 07/12 (T13) : villes des biens de l'utilisateur lues dans config/lmnp.json (mots du nom court), plus les grandes villes ci-dessus
+const VILLES_BIENS = new Set((LMNP.biens || []).filter((b) => b.type === 'bien').flatMap((b) => String(b.nomCourt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3)));
+const VILLES = { test: (/** @type {string} */ w) => VILLES_FR.test(w) || VILLES_BIENS.has(w) };
 // Fournisseur lu dans un libellé de relevé (« PRLV SEPA OHM ENERGIE REF 123 » → « ohm energie »). Le libellé est coupé aux dates
 // (jj/mm) : le premier morceau qui garde un mot utile donne le nom (« CB SNCF CONNECT 06/11 PARIS » et « CARTE X1234 SNCF CONNECT »
 // → « sncf connect » ; « CARTE X1234 12/03 ZORGLUB SARL » → « zorglub »).

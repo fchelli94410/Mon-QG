@@ -115,9 +115,9 @@ export function liasseLMNP(ch, { immobilisations = [], bilan = [], bilanN = [], 
   // Points comptables à trancher avec le comptable (pas des erreurs de calcul)
   const points = [];
   if (f.reportsDebut.ard > 0 && f.reportsDebut.deficits > 0) points.push("Ordre d'utilisation des reports : l'outil applique la règle du Conseil d'État (15/04/2015) — d'abord les amortissements reportés, ensuite les déficits. Si le cabinet a fait l'inverse l'an passé (déficits d'abord), le total reporté est le même, mais les déficits disparaissent au bout de 10 ans : à confirmer avec le cabinet.");
-  if (ch.acquisitions.some((a) => a.dotation > 0)) points.push(`Achats à amortir : ${ch.acquisitions.filter((a) => a.dotation > 0).map((a) => `${a.objet} (${a.bien}, ${a.duree} ans à partir de ${a.date})`).join(' ; ')}. Durée et date de mise en service à confirmer avec Fideliance.`);
+  if (ch.acquisitions.some((a) => a.dotation > 0)) points.push(`Achats à amortir : ${ch.acquisitions.filter((a) => a.dotation > 0).map((a) => `${a.objet} (${a.bien}, ${a.duree} ans à partir de ${a.date})`).join(' ; ')}. Durée et date de mise en service à confirmer avec le cabinet.`);
   if (D.perdus) points.push(`Déficits perdus en fin d'année (règle des 10 ans) : ${(D.perdus / 100).toLocaleString('fr-FR')} €, hors du restant à reporter (ligne 870).`);
-  if (l[350] > 0) points.push('Ligne 350 : la déduction des amortissements reportés est placée en « déductions diverses » ; à confirmer avec Fideliance.');
+  if (l[350] > 0) points.push('Ligne 350 : la déduction des amortissements reportés est placée en « déductions diverses » ; à confirmer avec le cabinet.');
   if (e39.prorata && (e39.total.B || e39.total.C)) points.push(`État 39 C par bien : ${e39.sourceB === 'onglet Reports (colonne Bien)' ? 'reports par bien lus dans l\'onglet Reports' : 'reports anciens répartis au prorata des dotations'} ; amortissements non déduits de l'année au prorata des dotations. Le total (une seule activité) est sûr ; la répartition par bien est à confirmer avec l'expert qui relit l'année.`);
   if (A.manque.length) points.push(`Bilan 2033-A à compléter dans l'onglet « Bilan N » du registre : ${A.manque.join(' ; ')}.`);
   points.push(...(ch.infos || []));

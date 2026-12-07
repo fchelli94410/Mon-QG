@@ -15,11 +15,13 @@ export const DONNEES_CLOSE = CONFIG_FCI[`annee${ANNEE_CLOSE}`]; // config/fci.js
 // 04/12 (audit B11) : le nombre de mois connus (estimation.moisLoyerConnus) sert au calcul ET au libellé.
 export function estimerAnnee(base = BASE_COMMUNE, { loyerToutLAnnee = false, missions = 0 } = {}) {
   const est = CONFIG_FCI.estimation; // hypothèses de l'estimation : config/fci.json
-  const loyerConnu = valeur(base, 'loyer_bureau_sm_fci', ANNEE_ESTIMEE); // est.moisLoyerConnus mois de loyer
+  const xLoyer = /** @type {any} */ (CONFIG_FCI.estimation.charges.find((x) => x.calcul === 'loyer') || {}); // 07/12 (T13) : libellé et ligne de la base lus dans config/fci.json
+  const loyerConnu = valeur(base, xLoyer.commun, ANNEE_ESTIMEE); // est.moisLoyerConnus mois de loyer
   const loyer = loyerToutLAnnee ? Math.round(loyerConnu / est.moisLoyerConnus * 12) : loyerConnu;
-  const per = Math.round(valeur(base, 'per_ag2r', ANNEE_ESTIMEE) || 0);
+  const xPer = /** @type {any} */ (CONFIG_FCI.estimation.charges.find((x) => x.calcul === 'per') || {}); // 07/12 (T13) : ligne de la base lue dans config/fci.json
+  const per = Math.round(valeur(base, xPer.commun, ANNEE_ESTIMEE) || 0);
   const calcul = {
-    loyer: () => ({ libelle: `Loyer du bureau de Saint-Maurice (${loyerToutLAnnee ? '12 mois' : moisConnus(est.moisLoyerConnus)})`, montant: loyer }),
+    loyer: () => ({ libelle: `${xLoyer.libelle} (${loyerToutLAnnee ? '12 mois' : moisConnus(est.moisLoyerConnus)})`, montant: loyer }),
     per: (x) => ({ libelle: x.libelle, montant: per, commun: x.commun }),
     missions: (x) => ({ libelle: x.libelle, montant: missions })
   };

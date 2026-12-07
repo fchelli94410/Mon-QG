@@ -18,7 +18,8 @@ const FICHIERS = {
   'fermeture.json': () => req('../config/fermeture.json'), 'liasse_is.json': () => req('../config/liasse_is.json'),
   'calendrier.json': () => req('../config/calendrier.json'), 'efi.json': () => req('../config/efi.json'),
   'planb.json': () => req('../config/planb.json'), 'demandes.json': () => req('../config/demandes.json'),
-  'boites.json': () => req('../config/boites.json')
+  'boites.json': () => req('../config/boites.json'), 'profil.json': () => req('../config/profil.json'),
+  'tri.json': () => req('../config/tri.json')
 };
 const lire = (f) => FICHIERS[f]();
 
@@ -136,6 +137,28 @@ function charger(fichier, verifier) {
   if (e.length) throw new Error('Configuration invalide : ' + e.join(' ; '));
   return c;
 }
+/** T13 (07/12/2026) : qui est l'utilisateur (prénom, présentation, cabinet) : config/profil.json, jamais écrit dans le code. */
+export function verifierProfil(c) {
+  const e = [];
+  if (!c.prenom || !String(c.prenom).trim()) e.push('profil.json : prénom de l’utilisateur à remplir');
+  if (c.cabinet && c.cabinet.motif && !(c.cabinet.motif instanceof RegExp)) e.push('profil.json › cabinet.motif : expression attendue');
+  return e;
+}
+export const PROFIL = charger('profil.json', verifierProfil);
+/** Dossier OneDrive de l'utilisateur (config/profil.json › dossiers), gabarit <an> rempli.
+ * @param {string} cle @param {string|number} [an] */
+export const dossierProfil = (cle, an = '') => String(((PROFIL.dossiers || {})[cle]) || '').replace(/<an>/g, String(an));
+/** Le cabinet comptable de l'utilisateur, ou « le cabinet » s'il n'en a pas. */
+export function verifierTri(c) {
+  const e = [];
+  if (!Array.isArray(c.regles)) e.push('tri.json › regles : liste attendue');
+  for (const r of c.regles || []) if (!['IMMO', 'SOC', 'PRO', 'PERSO'].includes(r.dossier)) e.push(`tri.json : dossier inconnu « ${r.dossier} »`);
+  for (const [k, v] of Object.entries(c.anciensDossiers || {})) if (!(v instanceof RegExp)) e.push(`tri.json › anciensDossiers.${k} : expression attendue`);
+  return e;
+}
+/** Rangement des mails (règles de secours, sans intérêt, anciens dossiers) : config/tri.json (T13, 07/12). */
+export const TRI = charger('tri.json', verifierTri);
+export const CABINET = { nom: (PROFIL.cabinet && PROFIL.cabinet.nom) || 'le cabinet', motif: (PROFIL.cabinet && PROFIL.cabinet.motif) || /(?!)/ };
 export const BOITES = charger('boites.json', verifierBoites); // COL15 : avant LMNP et GESTION (leurs documents citent une boîte)
 export const LMNP = charger('lmnp.json', verifierLmnp);
 export const GESTION = charger('gestion.json', verifierGestion);

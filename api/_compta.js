@@ -4,6 +4,7 @@
 // Les modules qui touchent au réseau sont chargés à l'appel : la logique pure se teste sans eux.
 import { lireZip } from './_zip.js';
 import { fetchEssais } from './_jsonsur.js';
+import { LMNP } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 export const MAX_LIGNES = 150;
@@ -105,7 +106,8 @@ export function texteXlsx(buf, { colonnes = false } = {}) {
 }
 
 // 04/12 (audit) : « immobili » ramassait aussi « 01 - Immobilier/13.SCI & SAS » (compta d'une SCI prise pour celle du LMNP)
-const ENTITES = { lmnp: /lmnp|meubl|maurice/, fci: /\bfci\b/, chelsy: /chelsy/, perso: /perso/, sci: /\bsci\b/ };
+const ENTITES = { lmnp: LMNP.motsCompta || /lmnp|meubl/, // 07/12 (T13) : config/lmnp.json
+   fci: /\bfci\b/, chelsy: /chelsy/, perso: /perso/, sci: /\bsci\b/ };
 const EXCLURE = { lmnp: /\bsci\b|\bsas\b/ };
 // 04/12 (audit) : nom officiel du FEC « SIRENFECAAAAMMJJ » (812345678FEC20251231.txt) reconnu
 export const FEC_NOM = /\bfec\b|\d{9}fec\d{8}/;
@@ -216,7 +218,7 @@ async function telecharger(at, f, cle) {
 /** @param {{ mots?: any, annee?: any, entite?: string }} [opts] @param {() => Promise<string|null>} [jeton] (tests : jeton OneDrive simulé) */
 export async function verifierCompta({ mots, annee, entite } = {}, jeton) {
   const ws = motsCompta(mots);
-  if (!ws.length) return { erreur: 'Donne les mots à chercher (ex. « maurice booking »).' };
+  if (!ws.length) return { erreur: 'Donne les mots à chercher (ex. « nom du bien booking »).' };
   const an = Number(annee) || new Date().getFullYear() - 1;
   const at = await (jeton || (async () => (await import('./_tri.js')).jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access')))().catch(() => null);
   if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };

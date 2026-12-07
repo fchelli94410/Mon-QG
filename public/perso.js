@@ -127,7 +127,7 @@
       <tr class="tot"><td>Revenu imposable</td><td>${eur(a.revenuImposable)}</td></tr>
       <tr><td>Impôt (barème, après décote)</td><td>${eur(a.avis.impot)}</td></tr>
       <tr><td>Avec la réduction Pinel</td><td>${eur(a.avecPinel.reste)}</td></tr></tbody></table>
-      <p class="sous">${a.controleOk && a.rejoue && !a.rejoue.ecarts.length ? `✅ Refait depuis les cases de ta déclaration (1GB, 4BA, 6DE) : revenu ${eur(a.rejoue.revenuImposable)}, impôt ${eur(a.rejoue.impot)}, exactement ton avis.` : `❌ Écart avec l’avis : ${esc(((a.rejoue && a.rejoue.ecarts) || []).join(' ; ') || 'à vérifier')}.`} Sources : avis et déclaration ${anC()} (OneDrive, 31 - Impôts).</p></section>${vueAvantDepot(anC())}${vue2044((d.d2044 || []).find((x) => x.annee === anC()))}${vueDri3916(anC())}${vueComparaison((d.comparaisons || []).find((x) => x.annee === anC()))}`;
+      <p class="sous">${a.controleOk && a.rejoue && !a.rejoue.ecarts.length ? `✅ Refait depuis les cases de ta déclaration (1GB, 4BA, 6DE) : revenu ${eur(a.rejoue.revenuImposable)}, impôt ${eur(a.rejoue.impot)}, exactement ton avis.` : `❌ Écart avec l’avis : ${esc(((a.rejoue && a.rejoue.ecarts) || []).join(' ; ') || 'à vérifier')}.`} Sources : avis et déclaration ${anC()} (OneDrive, dossier des impôts).</p></section>${vueAvantDepot(anC())}${vue2044((d.d2044 || []).find((x) => x.annee === anC()))}${vueDri3916(anC())}${vueComparaison((d.comparaisons || []).find((x) => x.annee === anC()))}`;
   }
 
   // 05/12 (faille A06) : déclaration des revenus fonciers 2044, chaque ligne à recopier sur impots.gouv
@@ -164,7 +164,7 @@
     const anS = anE() + 1; // la déclaration des revenus de l'année estimée se fait au printemps suivant
     // 04/12 (audit M4) : le champ = revenu de gérant AVANT plan retraite ; premier affichage et « Calculer » donnent le même résultat
     return `${alerteOneDrive(estimation || d)}${vueAvantDepot(anE())}<section class="bloc"><h2>Ton impôt ${anE()} (estimation)</h2>
-      <p class="sous">Revenus connus : ${a.connus.map((c) => `${esc(c.libelle)} ${eur(c.montant)}`).join(' ; ')}. Plan retraite AG2R : ${eur(a.per)}, déduit du revenu de gérant. Barème ${d.bareme}${d.bareme < anE() ? ` en attendant celui de ${anE()}` : ''}.</p>
+      <p class="sous">Revenus connus : ${a.connus.map((c) => `${esc(c.libelle)} ${eur(c.montant)}`).join(' ; ')}. Plan retraite : ${eur(a.per)}, déduit du revenu de gérant. Barème ${d.bareme}${d.bareme < anE() ? ` en attendant celui de ${anE()}` : ''}.</p>
       <form id="f-gerant" class="champ"><label>Revenu de gérant ${anE()} (après cotisations, avant plan retraite) <input inputmode="decimal" value="${String(e.revenuGerant).replace('.', ',')}"></label><button class="btn">Calculer</button></form>
       ${erreurGerant ? `<p class="erreur">${esc(erreurGerant)}</p>` : ''}
       <table class="calcul"><tbody>
@@ -265,7 +265,7 @@
       const c = doc.cases.filter((x) => x.etat === 'manque');
       if (c.length) lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span>${esc(doc.nom)}<br><span class="ou">${esc(doc.ou)}</span></span><span class="quand">${esc(c.map((x) => x.libelle).join(', '))}</span></li>`);
     }
-    return `${window.LMNPJeu && window.LMNPJeu.alerte ? '<p>' + window.LMNPJeu.alerte(manque) + '</p>' : ''}<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants ${AN}</h2><p class="sous">Comparés à ton OneDrive (31 - Impôts).</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
+    return `${window.LMNPJeu && window.LMNPJeu.alerte ? '<p>' + window.LMNPJeu.alerte(manque) + '</p>' : ''}<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants ${AN}</h2><p class="sous">Comparés à ton OneDrive (dossier des impôts).</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
   }
 
   // Étape 3 (20/11) : les papiers de la déclaration du printemps suivant, reçus ou attendus, et l'impôt de l'année estimé
@@ -273,8 +273,8 @@
   function vueCourant() {
     const e = d.anEstime.sansSalaire;
     // 04/12 (audit M10) : la mention datée de la relance disparaît après sa date ; la phrase entière, après l'année estimée
-    const conseil = new Date().getFullYear() <= anE() ? ` Ne pas te rémunérer en ${anE()} : à faire confirmer par Fideliance.` : '';
-    const tete = `${alerteOneDrive(d)}<section class="bloc"><h2>Au fil de l’eau</h2><p class="sous">Chaque papier fiscal qui arrive par mail (relevé fiscal des banques, attestation PER, intérêts d’emprunt, reçu de don) est rangé tout seul dans « 31 - Impôts/Revenus ${anE()} », avec un nom clair. Les autres sont à télécharger : la liste dit où.</p>
+    const conseil = new Date().getFullYear() <= anE() && d.anEstime.conseil ? ` ${esc(d.anEstime.conseil)}` : ''; // 07/12 (T13) : conseil lu dans config/perso.json
+    const tete = `${alerteOneDrive(d)}<section class="bloc"><h2>Au fil de l’eau</h2><p class="sous">Chaque papier fiscal qui arrive par mail (relevé fiscal des banques, attestation PER, intérêts d’emprunt, reçu de don) est rangé tout seul dans le dossier des impôts « Revenus ${anE()} », avec un nom clair. Les autres sont à télécharger : la liste dit où.</p>
       <p class="phrase">Impôt ${anE()} estimé sans salaire de FCI : <b>${eur(e.impotFinal)}</b> (Pinel perdu : ${eur(e.pinelPerdu)}).${conseil}</p></section>`;
     if (!manque) return tete + '<p class="charge">Lecture de OneDrive…</p>';
     if (manque.erreur) return tete + `<div class="bloc"><p class="erreur">${esc(manque.erreur)}</p></div>`;

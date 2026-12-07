@@ -229,7 +229,7 @@ export function textePapiers(liste, quand, an = '') {
   // 04/12 (audit) : plus de coupure au milieu d'une ligne : on s'arrête à une ligne entière et on dit « … et N autres »
   // 07/12 (relecture G4) : un papier « à retrouver » se cherche d'abord (chercher_document : mails, OneDrive) ; jamais poussé à la demande
   const aRetrouver = liste.some((l) => / : à retrouver \(/.test(l));
-  const fin = aRetrouver ? '. Dire à Claude : « cherche les papiers à retrouver (mails, OneDrive), puis prépare les demandes des autres papiers manquants » ; Fideliance seulement en dernier recours.' : '. Dire à Claude : « prépare les demandes des papiers manquants ».', MAX = 1000, pris = [];
+  const fin = aRetrouver ? '. Dire à Claude : « cherche les papiers à retrouver (mails, OneDrive), puis prépare les demandes des autres papiers manquants » ; le cabinet seulement en dernier recours.' : '. Dire à Claude : « prépare les demandes des papiers manquants ».', MAX = 1000, pris = [];
   for (let i = 0; i < liste.length; i++) {
     const reste = liste.length - i - 1;
     if (([...pris, liste[i]].join(' ; ') + (reste ? ` ; … et ${reste} autres` : '') + fin).length > MAX) break;

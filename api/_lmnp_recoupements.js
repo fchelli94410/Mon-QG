@@ -187,7 +187,7 @@ export function collecteGrandLivreFEC(pieces, an, cabinet = LMNP.cabinet) {
   const nom = (/** @type {string} */ p) => (p === 'fec' ? 'FEC' : 'Grand livre');
   return pieces.map((p) => {
     if (!Number.isInteger(an) || dernier === null) return { piece: nom(p), source: 'inconnue', ou: 'année ou dernier exercice du cabinet inconnus (config/lmnp.json › cabinet) : source à trouver', demander: false };
-    if (/** @type {number} */ (an) <= dernier) return { piece: `${nom(p)} ${an}`, source: 'cabinet', case: 'lmnp|fiscal|grandlivre', ou: p === 'fec' ? cabinet.ouFEC : cabinet.ouGrandLivre, demander: 'Fideliance seulement si introuvable dans ses mails et OneDrive' };
+    if (/** @type {number} */ (an) <= dernier) return { piece: `${nom(p)} ${an}`, source: 'cabinet', case: 'lmnp|fiscal|grandlivre', ou: p === 'fec' ? cabinet.ouFEC : cabinet.ouGrandLivre, demander: 'le cabinet seulement si introuvable dans ses mails et OneDrive' };
     return { piece: `${nom(p)} ${an}`, source: 'Mon QG', ou: 'produit par Mon QG à partir des écritures de l’année (plus de cabinet : décision D01)', demander: false };
   });
 }

@@ -2,10 +2,17 @@
 // masque des libellés de relevé, « Mail qui reçoit » prouvé par un mail reçu, cases sûres (vert) et compteur. Fonctions pures,
 // ré-exportées par api/_sites.js (tests/tableau-sites.test.js).
 import { createRequire } from 'node:module';
+import { LMNP, GESTION, PROFIL } from './_config.js';
 import { controlerEnregistrement } from './_verite.js';
 import { normaliser } from './_formats.js';
 
 const req = createRequire(import.meta.url);
+// 07/12 (T13) : villes des biens et noms des sociétés lus dans les réglages (jamais un service) : mots du nom court de chaque bien, id et nom des sociétés
+const motsReglage = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+const MOTS_REGLAGES = [...new Set([
+  ...(LMNP.biens || []).filter((b) => b.type === 'bien').flatMap((b) => [...motsReglage(b.nomCourt), String(b.id || '')]),
+  ...Object.values(GESTION.societes || {}).filter((x) => x && x.comptable).flatMap((x) => [String(x.id), ...motsReglage(x.nom)])
+])].filter(Boolean);
 const norm = (s) => normaliser(s); // même règle de comparaison que api/_sites.js
 
 // ---------- « Payé par » lu dans les relevés (07/12, COL14 › COL17) ----------
@@ -16,7 +23,7 @@ const norm = (s) => normaliser(s); // même règle de comparaison que api/_sites
 // du marchand lu par marchandDe) doit être un mot du nom du site (avant la parenthèse ou le tiret) ; un mot trouvé ailleurs dans
 // le libellé ne suffit plus (« JUS ORANGE » n'est pas Orange). Exclusions connues (EXCLUS_RELEVE) ; mots trop communs ignorés.
 // Rapprochement hors catalogue ou plusieurs marchands = toujours « à vérifier » (jamais un choix au hasard).
-const MOTS_COMMUNS = new Set(['the', 'les', 'des', 'and', 'credit', 'agricole', 'societe', 'generale', 'banque', 'energie', 'gestion', 'impots', 'pro', 'perso', 'particulier', 'france', 'mobile', 'invest', 'chelsy', 'fci', 'arles', 'courbevoie', 'saint', 'maurice', 'idf', 'mobilites', 'travail', 'par', 'compte', 'carte', 'prlv', 'sepa',
+const MOTS_COMMUNS = new Set(['the', 'les', 'des', 'and', 'credit', 'agricole', 'societe', 'generale', 'banque', 'energie', 'gestion', 'impots', 'pro', 'perso', 'particulier', 'france', 'mobile', 'invest', ...MOTS_REGLAGES, 'saint', 'idf', 'mobilites', 'travail', 'par', 'compte', 'carte', 'prlv', 'sepa',
   'lcl', 'bred', 'bunq', 'n26', 'binance', 'paypal', 'trade', 'republic']); // banques : un prélèvement « Assurance LCL » ne dit pas qui paie la banque
 const motsDe = (t) => norm(t).split(/[^a-z0-9+]+/).filter((w) => w.length >= 3 && !MOTS_COMMUNS.has(w));
 /** Mots qui désignent le site : nom avant « ( » ou « - », 3 lettres et plus, mots communs ôtés. @param {string} nom */
@@ -126,12 +133,12 @@ const PUB = /(^|\.)(mk|marketing|news|newsletter|promo|promotions?|offres?|maili
 const PUB_ADRESSE = /^(mk|marketing|news|newsletters?|promo|promos|promotions?|offres?|offers?|deals?|mailing|campaigns?|bonsplans|bons-plans)([._+-]|$)/i;
 // domaines partagés par des milliers de comptes : un mot du site dans le sous-domaine ne prouve rien
 const DOMAINES_PARTAGES = /(^|\.)(vercel\.app|github\.io|netlify\.app|herokuapp\.com|pages\.dev|web\.app|firebaseapp\.com|azurewebsites\.net|blogspot\.com|wordpress\.com|wixsite\.com|gmail\.com|googlemail\.com|outlook\.com|hotmail\.[a-z.]+|yahoo\.[a-z.]+|icloud\.com|sendgrid\.net|mailchimp\.com|mcsv\.net|amazonses\.com)$/i;
-const DOMAINES_FRANCK = /(^|\.)(saintam\.fr|altedis\.com|fci-consulting\.fr)$/i;
+const DOMAINES_FRANCK = new RegExp(`(^|\\.)(${(PROFIL.domainesPerso || []).map((d) => String(d).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '(?!)'})$`, 'i'); // 07/12 (T13) : config/profil.json
 // alerte de connexion reçue depuis les essais du robot (06 et 07/12) : peut venir de nos propres connexions, jamais une preuve
 const ESSAIS_ROBOT_DEPUIS = req('../config/sites-depart.json').essaisRobotDepuis || '9999'; // 07/12 (T13) : config/sites-depart.json
 // mots qui ne désignent pas un service : villes, « saint », mots vides
 const MOTS_VIDES = new Set(['the', 'les', 'des', 'and', 'par', 'pro', 'perso', 'mail', 'site', 'www', 'compte', 'energie', 'gestion', 'login', 'auth', 'app', 'espace', 'client',
-  'saint', 'sainte', 'maurice', 'arles', 'courbevoie', 'montevrain', 'havre', 'lehavre', 'paris', 'lyon', 'france', 'idf',
+  'saint', 'sainte', ...MOTS_REGLAGES, 'paris', 'lyon', 'france', 'idf',
   'credit', 'agricole', 'mobile', 'invest', 'bank', 'banque', 'info', 'infos', 'societe', 'generale', 'particulier', 'professionnel']); // 4e relecture : mots communs à plusieurs services
 const sansAcc = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 /** L'expéditeur est-il du service du site ? (jamais par une ville ni « saint » ; exclusions EXCLUS_RELEVE) @param {string} de @param {any} site fiche (site, connexion) */

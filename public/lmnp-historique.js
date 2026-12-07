@@ -26,7 +26,7 @@
       </tbody></table></div><p class="sous">Total liasse au ${e(String(p.au).split('-').reverse().join('/'))} : ${ou(p.hLiasse)}${p.ecartLiasse ? ` (écart d'arrondi ${m(p.ecartLiasse)})` : ''}. Rien n'est appliqué au suivi tant que Franck n'a pas décidé.</p>`;
     const n = (h.constats || []).length;
     return `<section class="bloc" id="lmnp-historique"><h2>Historique des amortissements par bien (2019-${e(ans[ans.length - 1] || '')})</h2>
-      <p class="sous">Relevé dans les pièces déjà reçues le ${e(String(h.releveLe || 'inconnu').split('-').reverse().join('/'))}. Chaque case : amorti dans l'année, cumul, et ce qui a vraiment baissé le bénéfice (déduit). « Non trouvé » : Fideliance a tenu un seul état 39 C pour tous les biens.</p>
+      <p class="sous">Relevé dans les pièces déjà reçues le ${e(String(h.releveLe || 'inconnu').split('-').reverse().join('/'))}. Chaque case : amorti dans l'année, cumul, et ce qui a vraiment baissé le bénéfice (déduit). « Non trouvé » : le cabinet a tenu un seul état 39 C pour tous les biens.</p>
       ${n ? `<p class="erreur">⚠ ${n} contrôle(s) en écart : ${(h.constats || []).map((c) => e(c.detail || c.code)).join(' ; ')}</p>` : '<p class="sous">Contrôles passés : cumuls, totaux de la liasse, chaîne 39 C.</p>'}
       <div class="defile"><table class="chiffres"><thead><tr><th class="doc"></th>${ans.map((y) => `<th>${e(y)}</th>`).join('')}</tr></thead><tbody>${lignes}${liasse}</tbody></table></div>${prop}</section>`;
   }

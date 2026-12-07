@@ -47,6 +47,7 @@ function instantane() {
   delete out.etatPerso.comparaisons; delete out.etatPerso.anClos.cases2042; // 05/12 (faille A08) : testé dans tests/comparer-cases.test.js
   delete out.etatPerso.anClos.rejoue; delete out.etatPerso.anClos.rejoueAvecPinel; // 05/12 (exigence P1) : testés dans tests/perso.mjs
   delete out.etatPerso.aVerifier; delete out.etatPerso.anClos.aVerifier; // 06/12 (P7) : points « à vérifier », testés dans tests/avant-depot.test.js
+  delete out.etatPerso.anEstime.conseil; // 07/12 (T13) : conseil de l'année lu dans config/perso.json, testé ci-dessous
   delete out.etatChelsy.anClos.sci; // 05/12 (exigence C3) : comptes des SCI, testés dans tests/participations.test.js
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) delete d.banque; // 05/12 (COL12) : testé dans tests/banque-juge-entrees.test.js
   // 06/12 (COL13, 2e relecture) : marge propre et limite en janvier N + 1 (avant : 12 de l'année N), testées dans tests/agenda-collecte.test.js
@@ -125,4 +126,10 @@ test('aucun nom de bien ni montant de Franck écrit en dur dans le code des comp
     for (const n of noms) assert.ok(!code.includes(`'${n}'`) && !code.includes(`"${n}"`), `${f} : nom de bien « ${n} » écrit en dur (le mettre dans config/)`);
     for (const m of montants) assert.ok(!new RegExp(`(?<![\\d.])${m.replace(/[ ,]/g, (c) => '\\' + c)}(?![\\d])`).test(code), `${f} : montant ${m} écrit en dur (le mettre dans config/)`);
   }
+});
+
+test("T13 : le conseil de l'année estimée vient des réglages (config/perso.json), pas du code", () => {
+  const cfg = JSON.parse(fs.readFileSync(new URL('../config/perso.json', import.meta.url), 'utf8'));
+  const an = Object.keys(cfg).filter((k) => /^annee\d{4}$/.test(k)).sort().pop();
+  assert.equal(P.etatPerso().anEstime.conseil, cfg[an].conseil || null);
 });

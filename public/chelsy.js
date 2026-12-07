@@ -78,7 +78,7 @@
       <section class="bloc"><h2>Points vérifiés</h2>${points}</section>
       <section class="bloc"><h2>Charges ${anC()}</h2>${tableau(a.charges, 'Total des charges', a.totalCharges)}</section>
       <section class="bloc"><h2>Produits ${anC()}</h2>${tableau(a.produits, 'Total des produits', a.totalProduits)}
-      <p class="sous">${a.controleOk && a.controleFiscal ? '✅ Les totaux redonnent exactement le bénéfice et le résultat fiscal du bilan.' : '❌ Écart avec le bilan : à vérifier.'} Source : bilan ${anC()} de Fideliance (OneDrive, 223 - Bilans et impôts).</p></section>
+      <p class="sous">${a.controleOk && a.controleFiscal ? '✅ Les totaux redonnent exactement le bénéfice et le résultat fiscal du bilan.' : '❌ Écart avec le bilan : à vérifier.'} Source : bilan ${anC()} du cabinet (dossier des bilans dans OneDrive).</p></section>
       <section class="bloc"><h2>Argent et dettes au 31/12/${anC()}</h2><table class="calcul"><tbody>
       <tr><td>Dépôt à terme</td><td>${eur(a.bilan.dat)}</td></tr><tr><td>Compte courant Crédit Agricole</td><td>${eur(a.bilan.caCourant)}</td></tr>
       <tr><td>Compte excédent Crédit Agricole</td><td>${eur(a.bilan.caExcedent)}</td></tr><tr><td>Avancé à la SCI Le Trident</td><td>${eur(a.bilan.ccTrident)}</td></tr>

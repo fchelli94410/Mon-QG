@@ -6,6 +6,7 @@
 import { lireZip } from './_zip.js';
 import { empreinte } from './_conservation.js'; // 06/12 (V1) : empreinte de la pièce lue, preuve pour noter_chiffre
 import { montantsDuTexte, contextesDuTexte, formulairesDuTexte, periodesDuTexte } from './_verite.js'; // 06/12 (V1) : montants du vrai texte (PDF à texte, XML), jamais d'un OCR
+import { CABINET } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const PETIT = 4 * 1024 * 1024; // jusqu'à 4 Mo : envoi en une fois
@@ -320,7 +321,7 @@ const MOIS = { janvier: 1, fevrier: 2, février: 2, mars: 3, avril: 4, mai: 5, j
 const EMETTEURS = [[/cr[ée]dit agricole|ca-paris/i, 'Crédit Agricole'], [/\bbred\b/i, 'BRED'], [/\blcl\b/i, 'LCL'], [/soci[ée]t[ée] g[ée]n[ée]rale/i, 'Société Générale'],
   [/\bcic\b/i, 'CIC'], [/\bbnp\b/i, 'BNP Paribas'], [/\bedf\b/i, 'EDF'], [/\bengie\b/i, 'Engie'], [/\baxa\b/i, 'AXA'], [/ag2r/i, 'AG2R'], [/\borange\b/i, 'Orange'],
   [/\bsfr\b/i, 'SFR'], [/bouygues/i, 'Bouygues'], [/\bfree\b/i, 'Free'], [/dgfip|imp[ôo]ts\.gouv|finances publiques/i, 'Finances publiques'], [/urssaf/i, 'URSSAF'],
-  [/elsan/i, 'ELSAN'], [/\bsaur\b/i, 'Saur'], [/veolia/i, 'Veolia'], [/booking/i, 'Booking'], [/airbnb/i, 'Airbnb'], [/fideliance/i, 'Fideliance'], [/\bamende|antai\b/i, 'ANTAI']];
+  [/elsan/i, 'ELSAN'], [/\bsaur\b/i, 'Saur'], [/veolia/i, 'Veolia'], [/booking/i, 'Booking'], [/airbnb/i, 'Airbnb'], [CABINET.motif, CABINET.nom], [/\bamende|antai\b/i, 'ANTAI']];
 export function champs(t) {
   const s = String(t || '');
   let date = '';

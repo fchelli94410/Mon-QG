@@ -1,15 +1,6 @@
 {
  "note": "Fuites connues (07/12/2026, exigence T13) : valeurs de Franck encore fournies par le code quand les réglages sont ceux d'une autre personne. À corriger par les points 2 à 5 ; la liste ne fait que baisser.",
  "fuites": {
-  "_boite.js|ADRESSE": [
-   "altedis"
-  ],
-  "_boite.js|ADRESSE_RE": [
-   "altedis"
-  ],
-  "_controle_quotidien.js|TEMOIN": [
-   "arles"
-  ],
   "_dri3916.js|SOURCES_DRI": [
    "chelsy",
    "fci"
@@ -38,9 +29,6 @@
   "_lmnp.js|BIENS": [
    "montevrain"
   ],
-  "_lmnp_coffre.js|SITES": [
-   "maurice"
-  ],
   "_lmnp_entrees.js|CONSIGNE_ENTREES_LMNP": [
    "franck"
   ],
@@ -50,8 +38,7 @@
   "_lmnp_mails.js|FACTURES": [
    "chelli",
    "chelsy",
-   "fci",
-   "fideliance"
+   "fci"
   ],
   "_lmnp_mails.js|FRAIS": [
    "fci"
@@ -71,37 +58,23 @@
   "_outils_dossiers.js|OUTILS": [
    "chelsy",
    "fci",
-   "franck",
-   "maurice"
+   "franck"
   ],
   "_outils_journee.js|OUTILS": [
-   "anais",
-   "arles",
    "franck",
    "frederic"
   ],
   "_outils_notes.js|OUTILS": [
-   "arles",
    "chelsy",
-   "courbevoie",
    "fci",
-   "fideliance",
    "franck",
-   "havre",
-   "maurice",
-   "montevrain",
    "sylvain"
   ],
   "_perso.js|DONNEES_ESTIMEE": [
-   "fci",
-   "montevrain"
+   "fci"
   ],
   "_reglees.js|REGLES_INITIALES": [
-   "courbevoie",
-   "fideliance",
-   "franck",
-   "havre",
-   "maurice"
+   "franck"
   ],
   "_regles.js|RAPPEL": [
    "franck"

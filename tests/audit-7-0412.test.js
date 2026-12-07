@@ -73,7 +73,7 @@ test('M2 : cas réel 2025 (année close) — écarts expliqués = note grise, au
   assert.equal(projeter(d, { plus: zeros(ch) }).fiable, true);
   const h = alerteCommun(d.coherence, d.autocontrole);
   assert.doesNotMatch(h, /bloc alerte|⛔|c0392b/);
-  assert.match(h, /Écarts avec la liasse Fideliance expliqués : Charges : FEC 2 119,31 €/);
+  assert.match(h, /Écarts avec la liasse du cabinet expliqués : Charges : FEC 2 119,31 €/);
   assert.match(h, /Intérêts du prêt LCL \(part du studio\) : écart -1\s015,75\s€/);
 });
 

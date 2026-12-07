@@ -316,7 +316,7 @@ export function questionRepartition(h, hist, prop) {
   return {
     cle: 'lmnp|repartition-differe-39c', a_decider_par: 'Franck', annees: ans,
     question: `Comment répartir entre les biens l'amortissement différé (art. 39 C) de ${ans[0]} à ${ans[ans.length - 1]} ?`,
-    pourquoi: 'Fideliance a tenu un seul état 39 C pour tous les biens ensemble : aucune pièce ne dit quel bien a différé ou imputé quoi. Sans cette répartition, le déduit par bien (qui baisse le prix d’achat en cas de vente, art. 150 VB III du CGI) reste inconnu.',
+    pourquoi: 'Le cabinet a tenu un seul état 39 C pour tous les biens ensemble : aucune pièce ne dit quel bien a différé ou imputé quoi. Sans cette répartition, le déduit par bien (qui baisse le prix d’achat en cas de vente, art. 150 VB III du CGI) reste inconnu.',
     proposition: { methode: prop.methode, deduitParAn: Object.fromEntries(ans.map((y) => [y, Object.fromEntries(Object.entries(prop.annees[y]).map(([n, x]) => [n, e(/** @type {any} */ (x).deduit)]))])), ecartLiasse: prop.ecartLiasse == null ? null : e(prop.ecartLiasse), ardFin: Object.fromEntries(Object.entries(prop.ardFin).map(([n, c]) => [n, e(c)])), au: prop.au, totalLiasse: prop.hLiasse == null ? null : e(prop.hLiasse) },
     consigne: 'PROPOSITION seulement : ne rien appliquer sans la décision de Franck ; sa réponse s’écrit dans config/lmnp.json › deduitsHistorique.repartitionDecidee (méthode, date, ses mots), puis noter_journal.'
   };
