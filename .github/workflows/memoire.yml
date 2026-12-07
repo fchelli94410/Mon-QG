@@ -5,7 +5,7 @@ name: Mémoire totale (mails, Notion, OneDrive)
 # documents) : seulement les compteurs, et le NOM des erreurs (jamais leur détail).
 on:
   schedule:
-    - cron: '7 5-22 * * *' # 03/12 : de 6 h à minuit seulement (heure de Paris), pour rester sous les 2 000 minutes gratuites
+    - cron: '7 5-22/2 * * *' # 07/12 : 1 fois toutes les 2 h, de 6 h à minuit (économie des 2 000 minutes gratuites)
   workflow_dispatch:
 permissions:
   id-token: write
