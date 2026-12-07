@@ -31,7 +31,8 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/CAHIER-DES-CHARGES-AGENDA.md` | Cahier des charges de l’organisation (étape 2 sur 10) : 80 exigences numérotées et priorisées (dont 11 gardées, 13 déjà faites, 2 ajoutées par DC01), 4 ratés réels de relances | v1.0 validée le 07/12/2026, figée ; v1.1 (DC01) validée le 07/12/2026 |
 | `docs/SPECIFICATIONS-AGENDA.md` | Spécifications fonctionnelles de l’organisation (étape 3 sur 10) : comparatif du marché, écrans, règles de calcul, cas particuliers, maquettes, table de passage de REGLES.md | v1.0 validée (07/12/2026) |
 | `docs/SPECIFICATIONS-TECHNIQUES-AGENDA.md` | Spécifications techniques de l’organisation (étape 4 sur 10) : données, fuseau, relances, questions, écrans, robots, sécurité et coûts, retraits, lots | v1.0 validée (07/12/2026) |
-| `docs/DECISIONS-AGENDA.md` | Registre des décisions de l'organisation (G01 à G56, C01 à C10) | en vigueur |
+| `docs/PLAN-TESTS-AGENDA.md` | Plan de tests et de recette de l’organisation (étape 5 sur 10) : niveaux, règles, critères des lots, un test par exigence (80), scénario de recette, planning rechiffré, points ouverts | v0.3 à relire |
+| `docs/DECISIONS-AGENDA.md` | Registre des décisions de l'organisation (G01 à G61, C01 à C10) | en vigueur |
 | `docs/REFONTE-PHASE1.md` | Plan de migration vers le cœur Supabase (26/11) | historique de la refonte |
 | `docs/schema-coeur.sql` | Structure du cœur des données Supabase | en vigueur |
 | `docs/schema-memoire.sql` | Table de la mémoire | en vigueur |
