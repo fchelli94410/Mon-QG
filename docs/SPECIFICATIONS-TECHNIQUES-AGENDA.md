@@ -3,7 +3,8 @@
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
 | 0.2 | 07/12/2026 | relue deux fois : 0 GRAVE | — | — |
-| 1.0 | 07/12/2026 | **validée par Franck** (« Validé » ; choix A+ du § 3 et 3 suppressions du § 10 accordés) | parties techniques de l'ancien cahier des charges (`docs/archives/CAHIER-DES-CHARGES.md` § 5, 6, 7) | — |
+| 1.0 | 07/12/2026 | **validée par Franck** (« Validé » ; choix A+ du § 3 et 3 suppressions du § 10 accordés) | — | — |
+| 1.1 | 07/12/2026 | DC01 : § 14 « Appli indépendante » ajouté, lot 1a complété ; à valider | parties techniques de l'ancien cahier des charges (`docs/archives/CAHIER-DES-CHARGES.md` § 5, 6, 7) | — |
 
 Cadre : `docs/SPECIFICATIONS-AGENDA.md` v1.0 (le « quoi », validé le 07/12/2026). Ici : **où vivent les données, quel
 fichier calcule quoi, quel robot tourne quand, comment les interdits sont tenus**. Chaque paragraphe cite ce qu'il
@@ -281,7 +282,7 @@ Aucun mot de passe écrit ni montré ; jamais Gmail ni Google Drive (SEC2).
 ## 12. Lots et tests
 
 - **Lot 1a, le 19/12** : relances et questions (REL1 à REL4, REL6, REL9, QUE1 à QUE5), micro (ORA1), et ce dont ils
-  dépendent : colonnes et migration du § 2, horaires du § 3, jours ouvrés. Essai réel des liens Outlook et agenda sur
+  dépendent : colonnes et migration du § 2, horaires du § 3, jours ouvrés ; **le test de détection IND1 (§ 14) est écrit en premier, avant tout code**. Essai réel des liens Outlook et agenda sur
   l'iPhone. Point d'étape le 15/12 : si le lot ne tient pas, la migration passe au lot 1b et les relances restent sur
   Notion jusque-là.
 - **Lot 1b, le 15/01/2027** : tâches, écrans É1 à É9, heure dictée, données manquantes, mesures, sécurité, REL10.
@@ -301,3 +302,25 @@ Aucun mot de passe écrit ni montré ; jamais Gmail ni Google Drive (SEC2).
 | § 5 cas particuliers | § 3 (tri en panne), § 4 (documents, brouillon), § 7 (liens, données manquantes) |
 | § 8 exigences « étape 4 » | § 2.1 (REL4, REL10), § 3 (MAI2, MAI3), § 6 (TAC1, TAC2, TAC9, GAR7, DOS5), § 7 (ECR4, DON1), § 8 (AGE2, ORA2, CLA1), § 9 (MES2 à MES4), § 10 (SEC1 à SEC3), § 11 (RET) |
 | § 9 renvoyé à l'étape 4 | § 3, § 7, § 10, § 11 |
+| § 8, ligne IND (DC01) | § 14 |
+
+## 14. Appli indépendante (IND1, IND2 ; DC01)
+
+- **Réglages** : `config/organisation.json` (déjà prévu au § 3) reçoit tout ce qui est propre à l'utilisateur : son
+  prénom (consignes à Claude et à Gemini), ses adresses mail, sa catégorie Outlook, ses lieux et fournisseurs connus,
+  ses robots connus (TAC1), les heures du tri. Un fichier d'exemple vide (`config/organisation.exemple.json`) montre
+  ce qu'une autre personne remplit.
+- **Test de détection** (`tests/independance.test.js`, au lot 1a, avant tout code) : il lit les fichiers de
+  l'organisation (§ 1) et échoue s'il y trouve une valeur de l'utilisateur. Les valeurs cherchées sont **lues dans les
+  réglages et les données de test**, jamais écrites dans le test. Au départ, les lignes déjà présentes sont listées
+  dans une exception datée qui ne peut que rétrécir ; chaque famille corrigée la retire.
+- **Relevé complet par outil** au lot 1a (pas d'estimation à l'œil) : un premier relevé du 07/12 sur 21 motifs trouve
+  209 lignes, dont 70 dans `api/_outils_notes.js`, 31 dans `api/_tri.js`, 21 dans `api/_outils_journee.js` ; le
+  relevé complet ajoutera les noms des personnes et les adresses.
+- **Corrections par famille**, une famille = un point à part : 1) prénom et noms ; 2) sociétés, lieux et fournisseurs ;
+  3) années fixes (l'année vient de la date du jour) ; 4) adresses mail. Familles 1 et 3 au lot 1a si le temps le
+  permet, sinon au lot 1b.
+- **Test de l'autre personne** (IND2, étape 5) : réglages vides, autre année, jeu de mails et d'attentes inventé ;
+  l'organisation tourne sans erreur et n'affiche rien de Franck.
+- Les fichiers compta ne sont pas concernés ici (hors périmètre) ; le même travail leur revient dans leur propre
+  discussion.

@@ -74,6 +74,7 @@ Franck le 07/12/2026 (« Validé ») ; spécifications fonctionnelles `SPECIFICA
 | G57 | 07/12/2026 | Mon QG se sert sur l'iPhone **et** sur l'ordinateur : mêmes écrans, deux colonnes sur grand écran (responsive) ; maquettes des deux dès l'étape 3 | oubli de l'ordinateur relevé par Franck | — | question de Franck, 07/12 ; spec É9 |
 | G58 | 07/12/2026 | Jour de Mon QG = jour de Paris ; robots décalés pour couvrir le matin en Thaïlande (tri `5 0-18/3`, recherche `7 0-21/3`) ; heure dictée = heure de l'appareil, convertie pour Outlook (choix A+) | le choix B (jour de l'appareil) touchait environ 100 lignes dans 34 fichiers pour un gain la nuit seulement | B | spec technique § 3, signée le 07/12 |
 | G59 | 07/12/2026 | Suppressions accordées en plus de P3 (vers « Éléments supprimés ») : copie en double d'un mail archivé, dossier de mails vide, rendez-vous posé par Mon QG quand Franck touche « Annuler » ; toute autre suppression refusée par un test | liste fermée demandée par la relecture | — | spec technique § 10, signée le 07/12 |
+| G60 | 07/12/2026 | Demande de changement DC01 : aucune donnée de l'utilisateur dans le code de l'organisation (IND1, IND2) ; test de détection au lot 1a avant tout code | skill `fabrication-appli` mis à jour par Franck le 07/12 | — | demande de Franck, 07/12 |
 
 ## 2. Questions tranchées par Claude (analyse ou technique)
 

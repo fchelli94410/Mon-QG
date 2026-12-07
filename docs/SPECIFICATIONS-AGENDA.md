@@ -3,7 +3,8 @@
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
 | 0.1 | 07/12/2026 | relue (0 GRAVE) |
-| 1.0 | 07/12/2026 | **validée par Franck** (« accord ») | partie organisation de `docs/REGLES.md` (table de passage § 7) | — |
+| 1.0 | 07/12/2026 | **validée par Franck** (« accord ») |
+| 1.1 | 07/12/2026 | DC01 : ligne IND ajoutée au § 8 (aucun écran ne change) ; à valider | partie organisation de `docs/REGLES.md` (table de passage § 7) | — |
 
 Cadre : `docs/CADRAGE-AGENDA.md` v1.0 et `docs/CAHIER-DES-CHARGES-AGENDA.md` v1.0 (validés le 07/12/2026). Chaque écran
 et chaque règle cite les exigences qu'il sert (REL1, TAC8…). Décisions : `docs/DECISIONS-AGENDA.md`.
@@ -405,6 +406,7 @@ gardées telles quelles (GAR, QUE1, SEC1…).
 | MES2, MES3 | étape 4 (compteurs de nuit, tirage mensuel) |
 | MES4 (robot rouge) | ligne 5 de l'accueil, comme une alerte de donnée manquante (rang 1, É1) ; détail à l'étape 4 |
 | SEC1-SEC3 | § 2, É3 (brouillon jamais envoyé ni supprimé) ; SEC2 à l'étape 4 ; SEC3 : coûts à l'étape 4 |
+| IND1, IND2 (DC01) | aucun écran ne change ; les textes d'écran et de questions ne citent ni prénom, ni lieu, ni année fixe : ils viennent des réglages ou des données ; spécifications techniques § 14 |
 | W1-W3 | non faites cette fois (revue du dimanche, bilan du soir, brief) : rien à l'écran |
 
 ## 9. Renvoyé à l'étape 4 (spécifications techniques)

@@ -3,6 +3,7 @@
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
 | 1.0 | 07/12/2026 | **validée par Franck le 07/12/2026, figée** (tout changement passe par une demande de changement ; relue deux fois par un second agent : v0.1 6 GRAVE corrigés ; v0.2 0 GRAVE, ses remarques corrigées) | `docs/archives/CAHIER-DES-CHARGES.md` (26/11), archivé le 07/12 (§ 6) | — |
+| 1.1 | 07/12/2026 | demande de changement DC01 (§ 7) : famille IND ajoutée, à la demande de Franck (skill `fabrication-appli` mis à jour le 07/12) ; à valider | v1.0 | — |
 
 Cadre : `docs/CADRAGE-AGENDA.md` v1.0 (validée le 07/12/2026). Décisions : `docs/DECISIONS-AGENDA.md` (codes G et C).
 **Rien ne se code s'il n'est pas écrit ici.** Toute idée nouvelle reçoit un numéro et une priorité ici, puis suit le cycle.
@@ -242,6 +243,13 @@ Colonnes : N° · Exigence · Prio · Source · Critère d'acceptation · Donné
 | SEC2 | Aucun mot de passe écrit ni montré dans le dépôt ni à l'écran ; jamais Gmail ni Google Drive | M | Cad. § 2 | 0 secret trouvé par un test de recherche | — | à écrire (étape 5) | partiel | 0,25 |
 | SEC3 | Coûts : gratuit d'abord ; tout outil payant présenté à Franck, qui tranche ; facture Google (Gemini) et formule Supabase lues à l'étape 4, avant tout code, sur les pages ouvertes par Franck | M | G56 | 0 € de plus sans accord écrit de Franck ; coûts réels notés | D7 | revue à l'étape 4 | à faire | 0,25 |
 
+### 4.15 Appli indépendante (IND) — ajoutée par DC01
+
+| N° | Exigence | Prio | Source | Critère | Donnée | Test | État | Effort |
+|---|---|---|---|---|---|---|---|---|
+| IND1 | Aucune donnée de l'utilisateur dans le code de l'organisation : ni prénom, nom, société, bien, lieu, adresse, fournisseur, année fixe, montant ni décision de Franck ; tout vient des données lues ou du fichier de réglages `config/organisation.json` qu'une autre personne remplit avec les siennes ; l'année par défaut vient de la date du jour | M | skill `fabrication-appli` § 2 (07/12), DC01 | test de détection : 0 valeur de l'utilisateur dans les fichiers de l'organisation (hors tests et réglages) | D3, réglages | à écrire **au lot 1a, avant tout code** ; relevé complet par outil, puis correction famille par famille | à faire | 3 (provisoire : 209 lignes trouvées le 07/12 par un premier relevé sur 21 motifs ; revu après le relevé complet) |
+| IND2 | L'organisation marche pour une autre personne et une autre année | M | idem | les tests tournent avec des réglages vides, une autre année et les mails et attentes d'une autre personne (jeu de test inventé) | jeu de test | à écrire (étape 5) | à faire | 0,5 |
+
 ### 4.14 Pas maintenant (W)
 
 | N° | Exigence | Source |
@@ -268,7 +276,8 @@ Colonnes : N° · Exigence · Prio · Source · Critère d'acceptation · Donné
 | DON | 2 | 0,75 | 0,5 |
 | MES | 4 | 3,5 | 3,5 |
 | SEC | 3 | 0,5 | 0,5 |
-| **Total** | **78** | **43,5** | **19,25 (44 %)** |
+| IND (DC01) | 2 | 3,5 | 3,5 |
+| **Total** | **80** | **47** | **22,75 (48 %)** |
 
 Déjà faites : 13 (GAR1 à GAR6, GAR8 à GAR11, QUE1, ORA3, SEC1 ; SEC1 change encore avec RET2).
 
@@ -284,3 +293,9 @@ Ses règles encore valables sont reprises ici (GAR, et le registre G/C). Les rè
 la table de passage « règle → GAR / exigence / G / remplacée » est écrite au début de l'étape 3, avant les écrans ; ses parties techniques (§ 5 données et
 migration, § 6 spécifications techniques, § 7 points à confirmer) seront reprises à l'étape 4. Archivé le 07/12/2026
 dans `docs/archives/`, en tête « remplacé par `CAHIER-DES-CHARGES-AGENDA.md` (et l'étape 4 pour la technique) ».
+
+## 7. Demandes de changement
+
+| N° | Date | Faille vue | Changement | Exigences créées | État |
+|---|---|---|---|---|---|
+| DC01 | 07/12/2026 | Le skill `fabrication-appli` (mis à jour le 07/12) exige « aucune donnée de l'utilisateur dans le code » ; un premier relevé trouve 209 lignes dans les fichiers de l'organisation (prénom de Franck dans les consignes, lieux, fournisseurs, années) | famille IND ; test de détection écrit au lot 1a avant tout code ; corrections par famille aux lots 1a et 1b ; réglages dans `config/organisation.json` | IND1, IND2 | demandée par Franck le 07/12 ; à valider |
