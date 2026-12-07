@@ -7,6 +7,7 @@ import {
 } from './_outils_aides.js';
 
 import { noterPointRegle } from './_reglees_ecrire.js';
+import { avecSecretsMasques } from './_secret.js'; // V3 : mot de passe, code ou n° de carte masqué dans une note (titre de fiche refusé)
 import { chercherEchanges, CONSIGNE_ECHANGES } from './_echanges.js';
 
 // 04/12 : une déclaration de revenus ou un avis d'impôt lu → Claude note ses chiffres (noter_chiffre), le pointage les connaît ensuite
@@ -436,3 +437,8 @@ export const OUTILS = [
     }
   }
 ];
+
+// V3 (2e relecture du 06/12) : un secret écrit est masqué (••••) jusqu'à la fin de sa phrase, la réponse le dit ; refus complet
+// seulement pour le titre d'une fiche. retenir : même règle dans retenirDiscussion (api/_souvenirs.js).
+for (const o of OUTILS) if (o.name === 'noter_journal') o.run = avecSecretsMasques(o.run.bind(o), { refuser: [] });
+for (const o of OUTILS) if (o.name === 'retenir') o.run = avecSecretsMasques(o.run.bind(o), { refuser: [] });

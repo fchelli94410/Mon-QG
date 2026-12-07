@@ -12,7 +12,7 @@
 
 import { enCSV, lireCSV, montantCSV, dateFR, eurosCSV, ecrituresCSV, debitCredit, exportComplet, relireExport, fusionRegistres, PREFIXE } from './_conservation.js';
 import { exportPDF, pdfDepuisLignes, verifierPDF, euros } from './_export_pdf.js';
-import { masquerSecrets, secretsRestants } from './_secret.js';
+import { masquerObjet, secretsRestants } from './_secret.js';
 
 export const CELLULE_MAX = 32000; // Excel : 32 767 caractères au plus par case
 export const TABLES = /** @type {Record<string, string>} */ ({
@@ -49,7 +49,7 @@ export function caseRelue(c, fichiers) {
 
 /** Une table → { csv, colonnes, lignes, longs, propres } (propres = lignes avec secrets masqués, ce qui est exporté). @param {string} nom @param {any[]} lignes */
 export function tableCSV(nom, lignes) {
-  const propres = (lignes || []).map((l) => masquerSecrets(l));
+  const propres = (lignes || []).map((l) => masquerObjet(l));
   const vues = new Set();
   for (const l of propres) for (const k of Object.keys(l || {})) vues.add(k);
   const base = [...['id', 'cle'].filter((k) => vues.has(k)), ...[...vues].filter((k) => k !== 'id' && k !== 'cle')];
@@ -162,7 +162,7 @@ export function recapitulatifs({ fec = [], fiches = [], registre = {}, chiffres 
 export function exportTout({ tables = {}, fec = [], decisions = [], racines = {}, manques = [], version = 'inconnue', le = new Date().toISOString() }) {
   const etat = tables.qg_etat || [];
   const registre = fusionRegistres(etat.filter((l) => String(l.cle || '').startsWith(PREFIXE)).map((l) => l.valeur));
-  const fiches = (tables.qg_pieces || []).map((l) => masquerSecrets(l)), decs = decisions.map((p) => masquerSecrets(p));
+  const fiches = (tables.qg_pieces || []).map((l) => masquerObjet(l)), decs = decisions.map((p) => masquerObjet(p));
   const compta = exportComplet({ fec, fiches, registre, decisions: decs, le });
   const fichiers = /** @type {Record<string, any>} */ ({}), propres = /** @type {Record<string, any[]>} */ ({}), lignes = /** @type {Record<string, number>} */ ({});
   for (const [n, t] of Object.entries(compta.fichiers)) if (n !== 'LISEZ-MOI.txt') { fichiers[`compta/${n}`] = t; lignes[`compta/${n}`] = compta.attendu[n].lignes; }

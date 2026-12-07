@@ -8,10 +8,10 @@ import { DEMANDES } from './_config.js';
 export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat', 'qg_pieces']; // 05/12 : + fiches des pièces (choix de Franck dedans)
 export const PAGE = 1000;
 // 07/12 (CON2) : règles des secrets dans api/_secret.js (partagées avec l'export complet, scripts/export-compta.mjs)
-import { SECRET, sansSecrets, masquerSecrets } from './_secret.js';
+import { nomSecret, sansSecrets, masquerObjet } from './_secret.js';
 export { sansSecrets };
 // qg_etat : une ligne dont la clé parle d'un jeton est retirée entière.
-export const ligneGardee = (table, l) => !(table === 'qg_etat' && SECRET.test(String(l.cle || '')));
+export const ligneGardee = (table, l) => !(table === 'qg_etat' && nomSecret(String(l.cle || '')));
 
 export async function pageSauvegarde(table, page = 0, lire = lireSupabase) {
   if (!TABLES_SAUVEGARDE.includes(table)) throw new Error('table inconnue : ' + table);
@@ -22,7 +22,7 @@ export async function pageSauvegarde(table, page = 0, lire = lireSupabase) {
 
 // 07/12 (CON2) : tables lues seulement pour l'export complet (pas restaurées par scripts/restaurer-sauvegarde.sh) ;
 // petites pages (textes longs : réponse sous la limite de Vercel), colonne de recherche tsv laissée de côté,
-// et tout ce qui ressemble à un secret masqué jusque dans les textes (masquerSecrets).
+// et tout ce qui ressemble à un secret masqué jusque dans les textes (masquerObjet).
 export const TABLES_EXPORT = /** @type {Record<string, { select: string, page: number }>} */ ({
   qg_memoire: { select: 'id,source,titre,personnes,texte,quand,lien,meta,refs,fiche_id,lien_score,maj', page: 50 },
   qg_discussions: { select: '*', page: 25 }
@@ -32,7 +32,7 @@ export async function pageExport(table, page = 0, lire = lireSupabase) {
   if (!t) throw new Error('table inconnue : ' + table);
   const n = Math.max(0, Math.floor(Number(page) || 0));
   const lignes = await lire(table, n * t.page, t.page, t.select);
-  return { table, page: n, lignes: lignes.map((/** @type {any} */ l) => masquerSecrets(l)), fin: lignes.length < t.page };
+  return { table, page: n, lignes: lignes.map((/** @type {any} */ l) => masquerObjet(l)), fin: lignes.length < t.page };
 }
 
 async function lireSupabase(table, debut, nombre, select = '*') {

@@ -19,6 +19,8 @@ import { createRequire } from 'node:module';
 import { saisieInterdite } from '../pc/seance.mjs';
 import { lireZip } from './_zip.js';
 import { valeurEtat } from './_etat.js';
+import { contientSecret, secretDeSaisie } from './_secret.js';
+export { contientSecret };
 import { identifiantHorsFormat, normaliser, memeValeur } from './_formats.js';
 import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
 
@@ -36,29 +38,7 @@ export const TITRE_WORD = 'Collecte compta 2026 - sites et sources';
 export const CLE_LISTE = 'sites:liste', CLE_DESCRIPTIONS = 'sites:descriptions', CLE_RELEVES = 'sites:releves';
 const MODULES_FIXES = ['fci', 'chelsy', 'perso', 'autre'];
 const LONGUEUR = { site: 80, connexion: 300, identifiant: 120, mode: 80, module: 40, paiement: 120 };
-// Valeur qui contient un secret écrit (2e contre-relecture du 06/12). Texte libre : un mot-clé (mot de passe, mdp, password,
-// pwd, code, PIN, OTP, secret) suivi d'une valeur QUI RESSEMBLE à un secret : chiffres seuls (4 et plus), suite de 4 caractères
-// et plus qui mêle lettres ET chiffres, ou n'importe quel mot juste après « : » ou « = » (sauf mot ordinaire : « Code : SMS »).
-// Passent : « code personnel », « code à 6 chiffres », « Mot de passe Google », « mot de passe + 2FA », « code envoyé par SMS
-// au 06 », « FR-PIN-2026 » (mot-clé collé à un tiret, un point ou @). Une adresse e-mail n'est jamais passée au contrôle de mots
-// (pin.franck@…, code@…, mdp@…).
-const MOTS_SECRETS = 'mot\\s*de\\s*passe|motdepasse|password|passwd|mdp|pwd|code|pin|otp|secret';
-const MOTS_ORDINAIRES = new Set(['sms', 'mail', 'email', 'courriel', 'application', 'appli', 'telephone', 'oui', 'non', 'aucun', 'aucune', 'unique', 'temporaire', 'personnel', 'perso']);
-const RE_MOT_CLE = new RegExp(`(?<![a-z0-9_.@-])(?:${MOTS_SECRETS})(?![a-z0-9_.@-])`, 'g');
-const RE_MAIL = /[^\s()<>,;:"'[\]]+@[^\s()<>,;:"'[\]]+\.[a-z]{2,}/gi;
-const ressembleSecret = (mot) => /^\d{4,}$/.test(mot) || (mot.length >= 4 && /[a-z]/.test(mot) && /\d/.test(mot));
-/** Vrai si le texte écrit un secret (règle ci-dessus). @param {string} t */
-export function contientSecret(t) {
-  const n = norm(t).replace(RE_MAIL, ' ');
-  for (const m of n.matchAll(RE_MOT_CLE)) {
-    const reste = n.slice(Number(m.index) + m[0].length);
-    const apresDeuxPoints = /^\s*[:=]\s*([^\s]+)/.exec(reste);
-    if (apresDeuxPoints) { const mot = apresDeuxPoints[1].replace(/[.,;)!?]+$/, ''); if (mot && !MOTS_ORDINAIRES.has(mot)) return true; }
-    const mots = reste.split(/\s+/).map((x) => x.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')).filter(Boolean).slice(0, 3);
-    if (mots.some(ressembleSecret)) return true;
-  }
-  return false;
-}
+// contientSecret : règle partagée avec les notes de mémoire (api/_secret.js, V3 du 06/12) ; ré-exportée ici pour l'écran des sites.
 const PARAMS_SECRETS = new Set(['password', 'passwd', 'pwd', 'mdp', 'pin', 'otp', 'secret', 'pass', 'motdepasse', 'mot_de_passe']);
 /**
  * Contrôle d'une adresse https : 'secret' si elle porte un utilisateur (https://nom@ ou nom:secret@) ou un paramètre au nom de
@@ -74,7 +54,7 @@ export function adresseAvecSecret(u) {
   for (const k of new URLSearchParams(x.hash.replace(/^#/, '')).keys()) if (PARAMS_SECRETS.has(k.toLowerCase())) return 'secret';
   return null;
 }
-const SECRET_VALEUR = { test: contientSecret };
+const SECRET_VALEUR = { test: secretDeSaisie }; // 4e relecture : un nom de site seul après « mot de passe » est un mode, pas un secret
 
 const norm = (s) => normaliser(s); // règle de comparaison unique (api/_formats.js)
 const plat = (s) => norm(s).replace(/[^a-z0-9]+/g, '');
