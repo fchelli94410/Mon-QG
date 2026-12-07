@@ -213,6 +213,7 @@ export function chiffresDePerso(a) {
 export const traiteParNote = (notes, montant) => (notes || []).some((n) => n && n.montant === montant && (noteProuvee(n) || noteAFaireVoir(n)));
 // 06/12 (V1, relectures) : à relire = toute note non prouvée (sauf scan décidé « à faire voir ») et, si perso est donné, tout
 // chiffre de perso.json sans note prouvée du même montant.
+/** @param {any} notes @param {any} [perso] config/perso.json (ses chiffres non prouvés sont listés aussi) */
 export function chiffresARelire(notes, perso = null) {
   const out = [];
   for (const [k, l] of Object.entries(notes || {})) if (/^annee20\d\d$/.test(k) && Array.isArray(l)) {

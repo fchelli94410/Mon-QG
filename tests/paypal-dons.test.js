@@ -123,11 +123,13 @@ test('rien en trop (nuit) : panne du dossier des reçus dite dans les erreurs', 
 test('outil perso : reçus lus (deps.recusDons) ou liste en panne (non vérifié, don « à justifier »)', async () => {
   const perso = Object.values(SOCIETES).find((s) => s.id === 'perso');
   const p = { etat: 'lu', depenses: don(), annulees: [] };
-  const ok = await debitsSociete('t', perso, 2026, new Map(), {}, async () => ({ lignes: [] }), { paypal: async () => ({ ...p }), decisionsLmnp: {}, recusDons: [RECU], aujourdhui: '2026-12-06' });
+  // V3 (fusion du 07/12) : un pointage perso vide = « contrôle impossible » (bloquant) : un débit perso décidé y est mis
+  const pointage = async () => ({ lignes: [{ compte: 'BRED', sens: 'debit', date: '2026-11-02', montant: 12, libelle: 'CB courses', statut: 'décidé', raison: 'perso : courses' }] });
+  const ok = await debitsSociete('t', perso, 2026, new Map(), {}, pointage, { paypal: async () => ({ ...p }), decisionsLmnp: {}, recusDons: [RECU], aujourdhui: '2026-12-06' });
   assert.equal(ok.juge.paypal.juge.caseDons.centimes, 2500);
   assert.equal(ok.juge.paypal.juge.lignes[0].statut, 'justifié');
   assert.equal(ok.juge.bloquantDebits, false);
-  const ko = await debitsSociete('t', perso, 2026, new Map(), {}, async () => ({ lignes: [] }), { paypal: async () => ({ ...p }), decisionsLmnp: {}, recusDons: async () => { throw new Error('OneDrive a répondu 500'); }, aujourdhui: '2026-12-06' });
+  const ko = await debitsSociete('t', perso, 2026, new Map(), {}, pointage, { paypal: async () => ({ ...p }), decisionsLmnp: {}, recusDons: async () => { throw new Error('OneDrive a répondu 500'); }, aujourdhui: '2026-12-06' });
   assert.equal(ko.juge.paypal.juge.dons[0].recuFiscal, 'non vérifié');
   assert.match(ko.juge.paypal.juge.dons[0].texte, /OneDrive a répondu 500/);
   assert.equal(ko.juge.paypal.juge.lignes[0].statut, 'à justifier');
