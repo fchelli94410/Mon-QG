@@ -1,4 +1,4 @@
-// POST /api/event { title, start, end, invites } (connexion Outlook lue dans les cookies de l'appareil)
+// POST /api/event { title, start, end } (sans invités : G63) (connexion Outlook lue dans les cookies de l'appareil)
 // -> crée le rendez-vous directement dans l'agenda Outlook de Franck (rien dans Notion).
 import { guard, send, readBody } from './_lib.js';
 import './_souvenirs.js'; // 17/11 : toute page écrite part tout de suite dans l'index (mémoire)
@@ -15,11 +15,8 @@ export default async function handler(req, res) {
   const start = String(b.start || '');
   if (!title) return send(res, 400, { error: 'input', message: 'Donne un titre.' });
   if (!/^\d{4}-\d{2}-\d{2}/.test(start)) return send(res, 400, { error: 'input', message: 'Choisis une date.' });
-  const invites = (Array.isArray(b.invites) ? b.invites : []).map((x) => String(x).trim()).filter(Boolean);
-  if (invites.length > 20) return send(res, 400, { error: 'input', message: '20 invités maximum.' });
-  const bad = invites.find((x) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
-  if (bad) return send(res, 400, { error: 'input', message: `Adresse e-mail incorrecte : ${bad}` });
-  const ev = { title, start, end: b.end ? String(b.end) : null, invites };
+  if (Array.isArray(b.invites) && b.invites.length) return send(res, 400, { error: 'input', message: 'Mon QG n’invite personne : ajoute les invités dans Outlook.' });
+  const ev = { title, start, end: b.end ? String(b.end) : null };
 
   const ck = readMsCookies(req);
   let r = ck.access ? await createMsEvent(ck.access, ev) : { expired: true };

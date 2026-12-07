@@ -189,16 +189,14 @@ const ENVOI = [
   ['service d’envoi', /nodemailer|\bsmtps?:\/\/|\bsmtp\.[a-z]|api\.(sendgrid|mailgun|resend|postmarkapp|brevo|sendinblue)\.|gmail\.users\.(messages|drafts)\.send/i],
   ['invitation', /\battendees\b\s*[:=](?!=)|\.attendees\s*=(?!=)/],
 ];
-const ENVOIS_PERMIS = [ // plafond : 2 entrées, 2 lignes
+const ENVOIS_PERMIS = [ // plafond : 1 entrée, 1 ligne (invitations aux invités d'un rendez-vous retirées le 07/12, G63)
   { fichier: 'api/_direct.js', motif: /\/me\/messages\/\$\{encodeURIComponent\(r\.did\)\}\/send`, \{ method: 'POST', headers: \{ Authorization: 'Bearer ' \+ atEnvoi,/, n: 1,
     source: 'SEC1, bouton « Envoyer » appuyé par l’utilisateur (spec technique § 10) ; retiré avec RET2' },
-  { fichier: 'api/_ms.js', motif: /if \(invites\.length\) body\.attendees = invites\.map\(/, n: 1,
-    source: 'invitations Outlook aux invités d’un rendez-vous (api/event.js) : dormant, aucun appel ; à retirer ou à garder sur décision de Franck' },
 ];
-const ENVOIS_ATTENDUS = ['api/_direct.js × 1', 'api/_ms.js × 1'];
+const ENVOIS_ATTENDUS = ['api/_direct.js × 1'];
 
-test('SEC1 : aucun envoi de mail dans tout le code, hors la liste fermée (bouton « Envoyer », invitations dormantes)', () => {
-  assert.ok(ENVOIS_PERMIS.length <= 2 && somme(ENVOIS_PERMIS) <= 2, 'la liste des envois ne fait que rétrécir (2 au plus)');
+test('SEC1 : aucun envoi de mail dans tout le code, hors la liste fermée (bouton « Envoyer » seulement)', () => {
+  assert.ok(ENVOIS_PERMIS.length <= 1 && somme(ENVOIS_PERMIS) <= 1, 'la liste des envois ne fait que rétrécir (1 au plus)');
   assert.deepEqual(figer(ENVOIS_PERMIS), ENVOIS_ATTENDUS);
   assert.deepEqual(confronter(releve(tout, ENVOI), ENVOIS_PERMIS), []);
 });
