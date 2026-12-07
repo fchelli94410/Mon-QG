@@ -16,6 +16,7 @@
 // question reste ouverte). Un fichier déjà tranché entre-temps n'est jamais réécrit. Le LMNP a son propre écran (« C'est quel document ? »).
 
 import { normFournisseur } from './_boite_arrivee.js';
+import { relancerTemps } from './_papiers_demandes.js'; // 07/12 (4e relecture) : « temps dépassé » jamais avalé
 
 export const SOCIETES_BOITE = ['fci', 'chelsy', 'perso'];
 export const AGE_MIN_JOURS = 7;
@@ -102,7 +103,7 @@ export async function poserQuestionsBoite(etats, an, { poser, ajouter = null, fi
   const alerte = alerter || ((x) => /** @type {any} */ (P).alerteVerrou(x));
   const validees = [];
   for (const e of (etats || []).filter((x) => x && !x.erreur && SOCIETES_BOITE.includes(x.societe))) {
-    if (await estSignee(e.societe, an).catch(() => false)) { validees.push(e.societe); await alerte({ decl: e.societe, an, sujet: 'boite', genre: 'fichier', pieces: (e.groupes || []).flatMap((g) => (g.aClasser || []).map((f) => ({ id: f.id, nom: f.nom }))) }).catch(() => {}); } // une alerte par lot de fichiers (nouveau fichier = nouvelle alerte)
+    if (await estSignee(e.societe, an).catch(() => false)) { validees.push(e.societe); await alerte({ decl: e.societe, an, sujet: 'boite', genre: 'fichier', pieces: (e.groupes || []).flatMap((g) => (g.aClasser || []).map((f) => ({ id: f.id, nom: f.nom }))) }).catch(relancerTemps); } // une alerte par lot de fichiers (nouveau fichier = nouvelle alerte)
   }
   const lus = (etats || []).filter((e) => e && !e.erreur && SOCIETES_BOITE.includes(e.societe) && !validees.includes(e.societe));
   const ids = lus.flatMap((e) => (e.groupes || []).flatMap((g) => (g.aClasser || []).map((f) => f.id))).filter(Boolean);

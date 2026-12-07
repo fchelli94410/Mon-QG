@@ -651,3 +651,15 @@ test('relecture 5, scénario 6 : deposerPointage réapplique les décisions du f
     assert.deepEqual(fin.lignes.map((l) => [l.statut, l.raison || null]), [['décidé', 'perso'], ['à justifier', null]]);
   });
 });
+
+test('4e relecture du 07/12 : alerte ratée sans effet, mais « temps dépassé » n’est jamais avalé (boîte, rien en trop)', async () => {
+  const etatFci = { societe: 'fci', nom: 'FCI', groupes: [{ id: 'banque', nom: 'Banque', docs: [], aClasser: [{ id: 'V1', nom: 'scan.pdf', dossier: 'FCI', modifie: '2026-01-01T10:00:00Z' }] }] };
+  const base = { poser: async () => ({ nouvelle: true }), fiches: async () => ({ fiches: new Map(), erreur: null }), maintenant: now, signee: async () => true };
+  const r = await poserQuestionsBoite([etatFci], 2025, { ...base, alerter: async () => { throw new Error('mémoire 500'); } });
+  assert.deepEqual(r.anneeValidee, ['fci'], 'autre panne : sans effet, comme avant');
+  await assert.rejects(poserQuestionsBoite([etatFci], 2025, { ...base, alerter: async () => { throw new Error('temps dépassé avant « alerte de la boîte »'); } }), /temps dépassé/);
+  const verdicts = [{ statut: 'hors note de frais', id: 'P1', nom: 'f.pdf', dest: 'FCI', fournisseur: 'OVH', preuve: { cle: 'BRED|2025-05-02|12,00', date: '2025-05-02', compte: 'BRED' } }];
+  const o = { an: 2025, auj: '2026-12-06', etatLire: async () => ({}), etatEcrire: async () => {}, poser: async () => {}, signee: true };
+  assert.equal((await poserRienEnTrop(verdicts, { ...o, alerter: async () => { throw new Error('mémoire 500'); } })).anneeValidee, 1);
+  await assert.rejects(poserRienEnTrop(verdicts, { ...o, alerter: async () => { throw new Error('temps dépassé avant « alerte rien en trop »'); } }), /temps dépassé/);
+});

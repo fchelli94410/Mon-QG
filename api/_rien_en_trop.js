@@ -21,7 +21,7 @@
 // Pur sauf rienEnTropNuit et repondreRienEnTrop (réseau passé en paramètre dans les tests : tests/rien-en-trop.test.js).
 
 import { tiersConcorde, dansFenetre, montantRapproche, FENETRES } from './_rapprochement.js'; // V5 : règles uniques du rapprochement
-import { MAX_QUESTIONS, resteQuota } from './_papiers_demandes.js';
+import { MAX_QUESTIONS, resteQuota, relancerTemps } from './_papiers_demandes.js';
 import { POINTAGE } from './_config.js';
 
 export const JOURS_RECENT = 45, JOURS_AVANT = FENETRES.facture.avant, JOURS_APRES = FENETRES.facture.apres; // V5 : fenêtre « facture »
@@ -228,7 +228,7 @@ export async function poserRienEnTrop(verdicts, { an, auj, etatLire, etatEcrire,
   const memo = (await etatLire(CLE_POSEES)) || {}, deja = new Set(Array.isArray(memo.cles) ? memo.cles : []);
   const toutes = questionsRienEnTrop(verdicts, an).filter((q) => !deja.has(q.cle));
   const bloquees = signee ? toutes.filter((q) => q.action.genre === 'ndf') : [];
-  if (bloquees.length && alerter) await alerter({ decl: 'lmnp', an, sujet: 'rien-en-trop-ndf', genre: 'débit', pieces: bloquees.map((q) => ({ id: q.action.debit, nom: `${q.action.nom} (${q.action.debit})` })) }).catch(() => {}); // une alerte par lot de débits
+  if (bloquees.length && alerter) await alerter({ decl: 'lmnp', an, sujet: 'rien-en-trop-ndf', genre: 'débit', pieces: bloquees.map((q) => ({ id: q.action.debit, nom: `${q.action.nom} (${q.action.debit})` })) }).catch(relancerTemps); // une alerte par lot de débits ; « temps dépassé » remonte (4e relecture)
   const qs = toutes.filter((q) => !bloquees.includes(q));
   if (!qs.length) return { posees: 0, enAttente: 0, ...(bloquees.length ? { anneeValidee: bloquees.length } : {}) };
   const quota = (await etatLire(CLE_QUOTA)) || {}, place = resteQuota(quota, auj, max);
@@ -236,6 +236,8 @@ export async function poserRienEnTrop(verdicts, { an, auj, etatLire, etatEcrire,
   for (const q of qs.slice(0, place)) {
     try { await poser(q); faites.push(q.cle); } catch (e) { erreurs.push(String((e && e.message) || e)); }
   }
+  // 07/12 (4e relecture) : quota et mémoire écrits APRÈS la dernière question, même si l'heure est passée entre-temps :
+  // ils comptent des questions déjà posées ; sans eux, la nuit suivante les reposerait (doublons). Pas de contrôle avant ici.
   if (faites.length) {
     await etatEcrire(CLE_QUOTA, { jour: auj, n: (quota.jour === auj ? Number(quota.n) || 0 : 0) + faites.length });
     await etatEcrire(CLE_POSEES, { cles: [...deja, ...faites].slice(-5000) });

@@ -14,6 +14,10 @@ import { DEMANDES } from './_config.js';
 import { texteParDefaut, enHtml } from './_coeur/relanceBrouillon.js';
 import { normFournisseur } from './_boite_arrivee.js';
 
+// 07/12 (4e relecture) : « temps dépassé » (avantEcriture d'api/_garde.js) n'est jamais avalé : il remonte jusqu'au bilan
+export const tempsDepasse = (/** @type {any} */ e) => /^temps dépassé/.test(String((e && e.message) || e));
+export const relancerTemps = (/** @type {any} */ e) => { if (tempsDepasse(e)) throw e; };
+
 const G = 'https://graph.microsoft.com/v1.0';
 const fr = (d) => String(d || '').slice(0, 10).split('-').reverse().join('/');
 const jours = (a, b) => Math.round((Date.parse(`${String(a).slice(0, 10)}T12:00:00Z`) - Date.parse(`${String(b).slice(0, 10)}T12:00:00Z`)) / 864e5);
@@ -423,20 +427,23 @@ export async function memoriserVeille(inbox, { etatLire, etatEcrire }) {
 // Veille de la banque (COL8) : une seule fois par nuit (qg_etat « veille-banque », le = jour), fournisseurs déjà vus ou déjà
 // demandés retirés AVANT le plafond, plafond du jour partagé avec les mails ; 1er passage : mémoire remplie sans question.
 /** @param {any[]} etats @param {string} quand
- *  @param {{ etatLire: (k: string) => Promise<any>, etatEcrire: (k: string, v: any) => Promise<any>, poser: (q: any) => Promise<any>, connus?: any[], max?: number }} o */
-export async function veilleBanque(etats, quand, { etatLire, etatEcrire, poser, connus = [], max = MAX_QUESTIONS }) {
+ *  @param {{ etatLire: (k: string) => Promise<any>, etatEcrire: (k: string, v: any) => Promise<any>, poser: (q: any) => Promise<any>, connus?: any[], max?: number, avant?: (etape: string) => void }} o */
+// 07/12 (4e relecture) : avant(étape) juste avant chaque écriture d'état ; « temps dépassé » remonte (jamais un simple avertissement)
+export async function veilleBanque(etats, quand, { etatLire, etatEcrire, poser, connus = [], max = MAX_QUESTIONS, avant = (/** @type {string} */ _e) => {} }) {
   const m = (await etatLire('veille-banque')) || {};
   if (m.le === quand) return { deja: true, questions: 0 };
   const ops = (etats || []).flatMap((d) => ((d && d.banque && d.banque.aJustifier) || []));
   const vus = Array.isArray(m.fournisseurs) ? m.fournisseurs : null;
   if (!vus) {
+    avant('veille de la banque');
     await etatEcrire('veille-banque', { le: quand, fournisseurs: nouveauxFournisseurs(ops, { connus }).map((x) => x.fournisseur) });
     return { premier: true, questions: 0 };
   }
   const nv = nouveauxFournisseurs(ops, { connus, deja: vus });
   const q = nv.length ? (await etatLire('veille-quota')) || {} : {};
   const poses = [];
-  for (const x of nv.slice(0, nv.length ? resteQuota(q, quand, max) : 0)) { try { await poser(questionVeille(x)); poses.push(x.fournisseur); } catch (e) { console.warn('question veille', e.message); } }
+  for (const x of nv.slice(0, nv.length ? resteQuota(q, quand, max) : 0)) { try { await poser(questionVeille(x)); poses.push(x.fournisseur); } catch (e) { relancerTemps(e); console.warn('question veille', e.message); } }
+  avant('veille de la banque'); // quota et mémoire de la veille
   if (poses.length) await etatEcrire('veille-quota', { jour: quand, n: (q.jour === quand ? Number(q.n) || 0 : 0) + poses.length });
   await etatEcrire('veille-banque', { le: quand, fournisseurs: [...vus, ...poses].slice(-20000) });
   return { questions: poses.length, enAttente: nv.length - poses.length };
@@ -497,7 +504,8 @@ export async function demandesSeules(etats, quand, anneePassee, { etatLire, etat
       bilan.brouillons = r.crees.length; bilan.reste = r.reste; bilan.erreurs.push(...r.erreurs);
     }
   }
-  if (s2072.alerte) await tache(alerte2072(s2072, deja));
+  // 07/12 (4e relecture) : tâche 2072 ratée = dite dans bilan.erreurs (le reste du passage continue) ; « temps dépassé » remonte
+  if (s2072.alerte) { try { await tache(alerte2072(s2072, deja)); } catch (e) { relancerTemps(e); bilan.erreurs.push('tâche 2072 : ' + /** @type {any} */ (e).message); } }
   if (poser) {
     const qs = [...(s2072.regimeInconnu || []).map((x) => questionRegime(x, illisibles[x.groupe] || null)), ...(questionJanvier(quand) ? [questionVeille(/** @type {any} */ (questionJanvier(quand)))] : [])];
     for (const q of qs) { try { await poser(q); bilan.questions++; } catch (e) { bilan.erreurs.push('question : ' + e.message); } }
@@ -505,7 +513,7 @@ export async function demandesSeules(etats, quand, anneePassee, { etatLire, etat
       // 06/12 (COL20) : débit qui revient 2 mois de suite sans case de collecte → « nouveau papier à suivre ? » (clé et quota de la veille)
       const rec = await import('./_case_generique.js').then((m) => m.poserRecurrents(etats, { poser, etatLire, etatEcrire, quand })).catch((e) => ({ questions: 0, erreurs: [e.message] }));
       bilan.questions += rec.questions || 0; bilan.erreurs.push(...(rec.erreurs || []).map((x) => 'débits récurrents : ' + x));
-      const v = await veilleBanque(etats, quand, { etatLire, etatEcrire, poser, connus: connusBanque }).catch((e) => { bilan.erreurs.push('veille banque : ' + e.message); return { questions: 0 }; });
+      const v = await veilleBanque(etats, quand, { etatLire, etatEcrire, poser, connus: connusBanque, avant }).catch((e) => { bilan.erreurs.push('veille banque : ' + e.message); return { questions: 0 }; });
       bilan.questions += v.questions || 0; bilan.veille = v;
     }
   }
