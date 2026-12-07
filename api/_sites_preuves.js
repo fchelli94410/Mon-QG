@@ -42,16 +42,17 @@ function premierMotMarchand(r) {
   return { mot: norm(cle || r.marchand).split(/[^a-z0-9+]+/).filter(Boolean)[0] || '', catalogue: false };
 }
 // IBAN (règle générale, 3e et 4e relectures du 07/12) : 2 lettres, 2 chiffres, puis des blocs de 4 caractères (lettres et
-// chiffres, collés ou séparés par une espace, un point ou un tiret), le dernier bloc de 1 à 4 ; 11 à 30 caractères après la clé.
+// chiffres, collés ou séparés par des espaces (insécables comprises), points ou tirets), le dernier bloc de 1 à 4 ; 11 à 30 caractères après la clé.
 // Ce qui suit l'IBAN (« du 05 12 2026 », « LOYER », « et carte … ») n'est jamais pris dans l'IBAN.
-const IBAN = /\b([a-z]{2})(\d{2})[ .-]?([a-z0-9]{4}(?:[ .-]?[a-z0-9]{4}){1,6}(?:[ .-]?[a-z0-9]{1,3})?)\b/gi;
+const IBAN = /\b([a-z]{2})(\d{2})[\s.-]*([a-z0-9]{4}(?:[\s.-]*[a-z0-9]{4}){1,6}(?:[\s.-]*[a-z0-9]{1,3})?)\b/gi;
 function masquerIban(m, pays, _cle, corps) {
-  const car = corps.replace(/[^a-z0-9]/gi, '');
+  const brut = corps.replace(/[^a-z0-9]/gi, ''), colle = (brut.match(/\d([a-z]{3,})$/i) || ['', ''])[1]; // « 189LOYER » : mot collé gardé à part
+  const car = colle ? brut.slice(0, -colle.length) : brut;
   if (car.length < 11 || car.length > 30 || (car.match(/\d/g) || []).length < 4) return m;
-  return `${pays.toUpperCase()}•• •••• ${car.slice(-4).toUpperCase()}`;
+  return `${pays.toUpperCase()}•• •••• ${car.slice(-4).toUpperCase()}${colle}`;
 }
 // IBAN déjà abrégé (« FR76 2763 …4242 », « FR76 3000 ….. 7890 189 ») : « … » + les 4 DERNIERS caractères de tout ce qui suit le masque
-const IBAN_ABREGE = /\b[a-z]{2}\d{2}(?:[ .-]?[a-z0-9]{1,4})*[ .-]*[…•*]+[ .…•*-]*([a-z0-9]{1,4}(?:[ .-]?[a-z0-9]{4})*(?:[ .-]?\d[a-z0-9]{0,2})?)\b/gi;
+const IBAN_ABREGE = /\b[a-z]{2}\d{2}(?:[\s.-]*[a-z0-9]{1,4})*[\s.-]*[…•*]+[\s.…•*-]*([a-z0-9]{1,4}(?:[\s.-]*[a-z0-9]{4})*(?:[\s.-]*\d[a-z0-9]{0,2})?)\b/gi;
 /**
  * Masque d'un libellé de relevé ou d'un payeur avant l'envoi à l'écran (relecture du 07/12) : tout IBAN, entier (« FR•• •••• »
  * + 4 derniers caractères) ou abrégé (« …4242 ») ; toute suite de 12 chiffres ou plus (carte, compte, RIB, référence), avec
@@ -62,10 +63,14 @@ export function masquerLibelle(t) {
   return String(t ?? '')
     .replace(IBAN, masquerIban)
     // IBAN abrégé plus court (« FR76 2763 …4242 ») : seulement « …4242 »
-    .replace(IBAN_ABREGE, (m, fin) => { const c = fin.replace(/[^a-z0-9]/gi, ''); return c.length >= 4 ? `…${c.slice(-4).toUpperCase()}` : m; })
+    .replace(IBAN_ABREGE, (m, fin) => {
+      const brut = fin.replace(/[^a-z0-9]/gi, ''), colle = (brut.match(/\d([a-z]{3,})$/i) || ['', ''])[1], c = colle ? brut.slice(0, -colle.length) : brut;
+      return c.length >= 4 ? `…${c.slice(-4).toUpperCase()}${colle}` : m;
+    })
     // carte en partie masquée par des X (« 4970 12XX XXXX 9012 »)
-    .replace(/\b\d{4}[ .-]?[\dx*]{4}[ .-]?[\dx*]{4}[ .-]?(\d{4})\b/gi, (_m, fin) => `•••• ${fin}`)
-    .replace(/[\d*](?:[ .\-]?[\d*]){10,}[ .\-]?\d/g, (m) => `•••• ${m.replace(/\D/g, '').slice(-4)}`);
+    .replace(/\b\d{4}[\s.-]*[\dx*]{4}[\s.-]*[\dx*]{4}[\s.-]*(\d{4})\b/gi, (_m, fin) => `•••• ${fin}`)
+    // séparateurs : espaces (doubles, insécables U+00A0 et U+202F comprises), points, tirets
+    .replace(/[\d*](?:[\s.\-]*[\d*]){10,}[\s.\-]*\d/g, (m) => `•••• ${m.replace(/\D/g, '').slice(-4)}`);
 }
 // Qui doit payer d'après le module du site (même vocabulaire que doit_payer de api/_moyen_paiement.js)
 const payeurDuModule = (m) => { const x = norm(m); return x === 'fci' ? 'FCI' : x === 'chelsy' ? 'Chelsy' : x === 'perso' ? 'perso' : /^lmnp/.test(x) ? 'LMNP' : null; };

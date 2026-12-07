@@ -26,7 +26,9 @@ Relecture du 07/12 :
 - les 6 champs de la fiche (site, adresse, identifiant, mode, module, payeur) et le mail sont ceux de l'écran (ps['valeurs'],
   payeur déjà masqué), plus la table C codée en dur ; --premier : Description = celle de la liste de départ, recopiée telle quelle ;
 - fichier de Franck refusé (rien n'est écrit, avec le message) aussi pour : une case remplie hors des colonnes connues, un
-  commentaire hors des cases Mon QG (vertes) et de sa Description, une ligne remplie sans N°, un onglet Documents modifié."""
+  commentaire hors des cases Mon QG (vertes) et de sa Description, une ligne remplie sans N°, un onglet Documents modifié.
+5e relecture du 07/12 : refusé aussi pour un commentaire « Mon QG » sur une case comptée non verte et pour une case « Arrivée des
+factures » ou « État » changée à la main ; payeur vide = « À relever » (comme l'écran), jamais vert."""
 import json, sys, os, subprocess
 from copy import copy
 from openpyxl import Workbook, load_workbook
@@ -38,6 +40,8 @@ RACINE = __file__.rsplit('/scripts/', 1)[0]
 depart = json.load(open(f'{RACINE}/config/sites-depart.json', encoding='utf8'))['sites']
 robot = {s['n']: s for s in json.load(open(f'{RACINE}/pc/sites-factures.json', encoding='utf8'))['sites']}
 TITRE_DESCRIPTION = 'Description'
+TITRE_ETAT = 'État au 06/12/2026'
+NUMEROS = {x['n'] for x in depart}
 TITRES_DESCRIPTION_LUS = (TITRE_DESCRIPTION, 'Description (Franck)')  # ancien titre accepté en lecture seulement
 VERT = PatternFill('solid', fgColor='E2F0D9')
 
@@ -85,18 +89,25 @@ def descriptions_existantes(chemin):
           i = c.column - 1
           if plein(c.value) and (i > dernier or (c.row < r0 and not (c.row <= 2 and i == 0))): hors.append(c.coordinate)
           if c.comment is not None and not (c.row > r0 and (i == i_d or (i in verts and c.comment.author == 'Mon QG'))): comms.append(c.coordinate)
+          # 5e relecture : commentaire « Mon QG » sur une case comptée qui n'est pas verte = posé ou déplacé à la main
+          if c.comment is not None and c.row > r0 and i in verts and c.comment.author == 'Mon QG' and not str(c.fill.fgColor.rgb or '').endswith('E2F0D9'): comms.append(c.coordinate)
       if hors: raise FichierRefuse(f'case remplie hors des colonnes connues : {", ".join(hors[:10])}')
       if comms: raise FichierRefuse(f'commentaire hors des cases de Mon QG et de la Description : {", ".join(comms[:10])}')
-      out, orphelines, doublons, sans_n = {}, [], [], []
+      out, orphelines, doublons, sans_n, modifiees = {}, [], [], [], []
       for l in ws.iter_rows(min_row=r0 + 1):
         n, cel = l[i_n].value, l[i_d]
         if isinstance(n, (int, float)) or (isinstance(n, str) and n.strip().isdigit()):
           if int(n) in out: doublons.append(str(int(n)))
           out[int(n)] = (cel.value, cel, ws.row_dimensions[cel.row].height)
+          # 5e relecture : « Arrivée des factures » et « État » viennent de Mon QG (table C) : une case changée par Franck serait écrasée
+          arr, _r, _p, etat = C.get(int(n), ('À relever', '—', 'À relever', ''))
+          for titre_c, attendu in ((('Arrivée des factures', arr), (TITRE_ETAT, etat)) if int(n) in NUMEROS else ()):
+            if titre_c in titres and str(l[titres.index(titre_c)].value or '') != str(attendu or ''): modifiees.append(f'{l[titres.index(titre_c)].coordinate} ({titre_c})')
         elif plein(cel.value): orphelines.append(f'ligne {cel.row} (N° « {n} ») : {str(cel.value)[:60]}')
         elif any(plein(c.value) for c in l): sans_n.append(str(cel.row))
       if doublons: raise FichierRefuse(f'N° en double : {", ".join(doublons)}')
       if sans_n: raise FichierRefuse(f'ligne remplie sans N° : ligne {", ".join(sans_n[:10])}')
+      if modifiees: raise FichierRefuse(f'case de Mon QG modifiée à la main (elle serait écrasée ; à écrire dans la Description) : {", ".join(modifiees[:10])}')
       return out, orphelines
   return None
 
@@ -180,7 +191,7 @@ def prochain(freq):
 
 TETE = ['N°', 'Site', 'Adresse de connexion', 'Identifiant', 'Mode de connexion', 'Module', 'Arrivée des factures',
         'Mail qui reçoit', 'Payeur (compte, carte, PayPal, IBAN)', 'Documents attendus', 'Fréquence', 'Prochain passage',
-        'Page des factures (robot)', 'État au 06/12/2026', TITRE_DESCRIPTION]
+        'Page des factures (robot)', TITRE_ETAT, TITRE_DESCRIPTION]
 ONGLETS = ('Sites', 'Documents')
 # mêmes cases comptées que l'écran (CASES_COMPTEES de api/_sites_preuves.js) : la Description de Franck n'est jamais comptée
 COMPTEES = {'Site': 'site', 'Adresse de connexion': 'connexion', 'Identifiant': 'identifiant', 'Mode de connexion': 'mode', 'Module': 'module',
@@ -259,7 +270,7 @@ for s in sorted(depart, key=lambda x: x['n']):
   r = robot.get(n, {})
   mail = ps['mail'] + ('' if ps['boite'] else ' (boîte non lue par l’outil)') if ps['mail'] else ps['mailVide']  # boite : lue ou non (booléen)
   desc = (s.get('description') or None) if PREMIER else (DESC.get(n) or (None,))[0]  # --premier : celle de la liste de départ
-  ws.append([n, v['site'], v['connexion'], v['identifiant'], v['mode'], v['module'], arr, mail, v['paiement'], docs, freq,
+  ws.append([n, v['site'], v['connexion'], v['identifiant'], v['mode'], v['module'], arr, mail, v['paiement'] or 'À relever', docs, freq,
              '—' if freq == 'Aucune' else prochain(freq), r.get('documents') or '', etat, desc])
   ligne = ws[ws.max_row]
   # Description : valeur ET style de la cellule de Franck, recopiés tels quels
