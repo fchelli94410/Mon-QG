@@ -179,9 +179,12 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   const annuels = historiquesAnnuels(versements).map((x) => {
     const bien = bienDuChemin(x.v);
     if (!bien) return { ...x, nonLu: 'bien du fichier introuvable dans son chemin (aucun ou plusieurs biens)' };
-    const r = lireHistoriqueVersements((historiques || {})[x.v], { neutres: [bien.nom] });
-    return 'erreur' in r ? { ...x, bien, nonLu: r.erreur } : { ...x, bien, source: r.source, versements: r.versements.filter((v) => v.date.slice(0, 4) === x.an) };
-  }).filter((x, _, tous) => !(x.bien && /\.pdf$/i.test(x.v) && tous.some((y) => y !== x && y.versements && y.source === 'csv' && memeHistorique(x, y))))
+    const autres = CONFIG_LMNP.biens.filter((b) => b.type === 'bien' && b.id !== bien.id).map((b) => b.nom);
+    const r = lireHistoriqueVersements((historiques || {})[x.v], { neutres: [bien.nom], autres });
+    return 'erreur' in r ? { ...x, bien, nonLu: r.erreur } : { ...x, bien, source: r.source, mentions: r.mentions, versements: r.versements.filter((v) => v.date.slice(0, 4) === x.an) };
+  // 6e relecture : un CSV sans aucun versement de l'année n'écarte pas le PDF (lu ou non lu selon ses propres règles)
+  }).filter((x, _, tous) => !(x.bien && /\.pdf$/i.test(x.v) && tous.some((y) => y !== x && y.versements && y.versements.length && y.source === 'csv' && memeHistorique(x, y)))
+    && !(x.versements && !x.versements.length && tous.some((y) => y !== x && y.versements && y.versements.length && memeHistorique(x, y)))) // fichier vide pour l'année : l'autre compte
     .map((x, _, tous) => (x.versements && tous.some((y) => y !== x && y.versements && y.source === x.source && memeHistorique(x, y))
       ? { ...x, versements: undefined, nonLu: 'deux fichiers lus pour le même historique (même bien, plateforme et année) : garde un seul fichier' } : x));
   const dansFenetre = (l, x) => jour(l.date) >= jour(`${x.an}-01-01`) - MARGE_HISTORIQUE && jour(l.date) <= jour(`${x.an}-12-31`) + MARGE_HISTORIQUE;
@@ -224,7 +227,7 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     const message = `historique ${x.an} des versements ${x.pf} (${x.v}) : ${euros(totalHistorique)} versés selon le fichier, `
       + `${euros(recu)} reçus pour ${x.bien.nom} sur ${sur} : écart de ${euros(Math.abs(recu - totalHistorique))} (${sens})`;
     return { chemin: x.v, plateforme: x.pf, an: x.an, bien: x.bien.nom, lu: true, versements: x.versements.length, totalHistorique, recu,
-      ecart: recu - totalHistorique, comptes, ...(recu !== totalHistorique ? { message } : {}) };
+      ecart: recu - totalHistorique, comptes, ...(x.mentions && x.mentions.length ? { mentions: x.mentions } : {}), ...(recu !== totalHistorique ? { message } : {}) };
   });
   // 5) plateforme pas rapprochée : « pièce attendue » (pièce nommée), non bloquante jusqu'au 15 du mois M+2 ; ensuite elle
   //    passe par les règles du relevé (6) et, sinon, devient une question obligatoire qui nomme la pièce

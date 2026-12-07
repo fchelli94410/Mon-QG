@@ -25,10 +25,15 @@
 // (payé / versé / paid / sent / completed / effectué) ; comptes masqués retirés avec leurs chiffres ; en-têtes de colonnes ignorés.
 // 5e RELECTURE (07/12, tests/col12-relecture5.test.js) : un fichier TEXTE n'est « lu » que si la somme des versements lus égale
 // AU CENTIME son total annoncé (ou chacun de ses totaux par mois) ; sans total ou somme différente = non lu « range le CSV de la
-// plateforme » : c'est ce contrôle qui tranche les milliers à espace (« 2 450,00 » : le « 2 » peut être une colonne nuits) ;
-// Total brut / frais / commission ignorés (seul le total versé contrôle) ; « + » positif ; Paiement, Payment sent, Reversement,
+// plateforme » ; Total brut / frais / commission ignorés (seul le total versé contrôle) ; « + » positif ; Paiement, Payment sent, Reversement,
 // Transfer to <nom> lus ; CSV : cellules ≠ en-tête ou ni Type ni colonne de versement = non lu ; cellule xlsx « nombre:… »
 // (api/_compta.js, mode colonnes) et date Excel en n° de série lues ; plus de 200 nombres ou 5000 caractères sur une ligne = non lu.
+// 6e RELECTURE (07/12, tests/col12-relecture6.test.js) : en texte (PDF), un montant à milliers par espace (normal, insécable, fin)
+// est TOUJOURS ambigu (« Versement 2 100,00 » : 2 nuits et 100,00 ? le total peut additionner aussi les nuits) : non lu, range le
+// CSV ; seuls ≤ 999,99 ou milliers par point collés (« 2.450,00 ») ; le total reste contrôlé en plus. Date seule sur sa ligne :
+// rattachée seulement si toute la mise en page le prouve (chaque date seule suivie de son versement, aucun versement daté sur
+// sa ligne) ; « Total <autre bien connu> » = non lu. CSV : Type à mots permis seuls, mots d'échec / d'attente (failed, returned,
+// reversed, rejeté, échoué, retourné, on hold, in transit, en cours, pending, en attente) = ligne ignorée avec mention (mentions).
 // Pur (tests/col12-historique-versements.test.js, tests/col12-listes-blanches.test.js).
 
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -148,6 +153,10 @@ const ENTETE_VERSEMENT = /vers|vire|paid|payout|paiement|payment/; // colonne qu
 const court = (x) => { const t = String(x == null ? '' : x); return t.length > 100 ? t.slice(0, 100) + '…' : t; }; // texte recopié dans un message
 const NOMBRE_XLSX = /^nombre:(-?\d+(?:\.\d+)?(?:e-?\d+)?)$/; // cellule numérique d'un classeur (api/_compta.js texteXlsx, colonnes)
 const COL_DESCRIPTION = /^(description|details|detail|libelle|objet|nature|operation)$/;
+// 6e relecture : versement non effectué (échec, retour, attente) : ligne ignorée avec mention, jamais un versement
+const ECHEC = /fail|return|revers(?!ement)|rejet|reject|echou|retourn|on hold|in transit|en cours|pending|en attente|attente|bloque|suspend|partiel|partial/;
+const TYPE_PERMIS = new Set(('versement versements payout payouts paid out virement virements transfer transfert resolution reversement reversements '
+  + 'paiement paiements payment payments sent completed effectue effectuee verse versee proprietaire owner host hote de du au aux a vers to bancaire bank').split(' '));
 
 function lireCSV(lignes, sep) {
   const tete = cellules(lignes[0], sep).map(plat);
@@ -159,7 +168,8 @@ function lireCSV(lignes, sep) {
   const iGenre = iType >= 0 ? iType : iDesc, iStatut = tete.findIndex((h) => COL_STATUT.test(h));
   // 5e relecture : ni colonne Type / Description, ni colonne qui dise « versement » (liste de réservations « Montant net ») : pas un historique
   if (iGenre < 0 && !ENTETE_VERSEMENT.test(tete[iMontant]) && !COL_DATE_VERS.test(tete[iDate])) return { erreur: "pas un historique de versements (ni colonne Type, ni colonne de versement) : range l'historique des versements de la plateforme" };
-  const rangs = [], totaux = [], toutes = [];
+  const rangs = [], totaux = [], toutes = [], mentions = [];
+  const ignorer = (k, quoi) => { if (mentions.length < 50) mentions.push(`ligne ${k + 1} : ${quoi} : pas versé, ligne ignorée`); };
   for (let k = 1; k < lignes.length; k++) {
     const c = cellules(lignes[k], sep);
     if (c.every((x) => !x)) continue;
@@ -178,13 +188,16 @@ function lireCSV(lignes, sep) {
     if (autres.some((x) => TOTAL.test(x) || CUMUL.test(x))) return { erreur: `ligne ${k + 1} : « total », « solde » ou « cumul » hors des colonnes de type : ligne ambiguë` };
     if (iGenre >= 0 && plat(c[iGenre])) {
       const t = plat(c[iGenre]), v = MOT_VERSEMENT.test(t), a = MOT_AUTRE.test(t);
+      if (ECHEC.test(t)) { ignorer(k, `« ${court(c[iGenre])} » (versement non effectué)`); continue; }
+      // 6e relecture : colonne Type : versement seulement si TOUS ses mots sont permis (« Versement partiel » : pas versé)
+      if (v && iGenre === iType && (t.match(/[a-z]+/g) || []).some((w) => !TYPE_PERMIS.has(w)) && !a && !MOT_ANNULE.test(t) && !MOT_PREVU.test(t)) { ignorer(k, `type « ${court(c[iType])} » hors de la liste des versements`); continue; }
       if (MOT_ANNULE.test(t) || MOT_PREVU.test(t) || (a && !v)) continue; // annulé, remboursé, prévu, frais, réservation, commission : jamais un versement
       if (v && MOT_DEBIT.test(t)) { if (montant) return { erreur: `ligne ${k + 1} : « ${court(c[iGenre])} » : versement débité` }; continue; }
       if (v && a) { if (montant) return { erreur: `ligne ${k + 1} : « ${court(c[iGenre])} » : versement et frais mêlés` }; continue; }
       if (!v) { if (montant && iType >= 0) return { erreur: `ligne ${k + 1} : type « ${court(c[iType])} » inconnu avec un montant versé` }; if (!montant) continue; }
     } else if (iType >= 0) { if (montant) return { erreur: `ligne ${k + 1} : type vide avec un montant versé` }; continue; }
     else if (!montant) continue;
-    if (iStatut >= 0 && !STATUT_PAYE.test(plat(c[iStatut]))) continue; // statut hors liste blanche (en attente, échoué…) : pas versé
+    if (iStatut >= 0 && (!STATUT_PAYE.test(plat(c[iStatut])) || ECHEC.test(plat(c[iStatut])))) { ignorer(k, `statut « ${court(c[iStatut])} »`); continue; } // hors liste blanche : pas versé
     if (iDevise >= 0 && !/^(eur|€|euro|euros)$/.test(plat(c[iDevise]))) return { erreur: `ligne ${k + 1} : devise « ${court(c[iDevise])} » (seul l'euro se lit)` };
     if (AUTRE_DEVISE.test(plat(montant))) return { erreur: `ligne ${k + 1} : montant en autre devise` };
     const xm = nx(iMontant), cx = xm ? Math.round(Number(xm[1]) * 100) : null; // cellule numérique : « 450.5 » = 450,50 €
@@ -196,7 +209,10 @@ function lireCSV(lignes, sep) {
     rangs.push({ d: d[0], m, k });
   }
   const r = dater(rangs, toutes);
-  return 'erreur' in r ? r : fin(r.versements, totaux, 'csv');
+  if ('erreur' in r) return r;
+  const f = fin(r.versements, totaux, 'csv');
+  if ('erreur' in f) return mentions.length ? { erreur: `${f.erreur} (${mentions[0]}${mentions.length > 1 ? ` et ${mentions.length - 1} autre(s)` : ''})` } : f;
+  return { ...f, mentions };
 }
 
 // LISTES BLANCHES (4e relecture du 07/12) : seul ce qui est permis compte, tout le reste rend la ligne douteuse (« non lu »).
@@ -273,8 +289,9 @@ function lireNombres(t, { anneesLibres = false } = {}) {
     const fr = /^\d{1,3}(?:[ \u00a0\u202f.]\d{3})*,\d{2}$|^\d+,\d{2}$/.test(run);
     const en = /^\d{1,3}(?:,\d{3})*\.\d{2}$|^\d+\.\d{2}$/.test(run), entier = /^\d{1,3}(?:[ \u00a0\u202f]\d{3})*$|^\d+$/.test(run);
     if (!(fr || ((en || entier) && monnaie)) || /^k/.test(ap)) { douteux ||= `versement sans montant strict lisible : « ${run} » (virgule et 2 décimales, ou € attaché)`; if (/[.,]\d/.test(run) || monnaie) presque++; continue; }
-    // milliers par espace (« Versement 2 450,00 », « Studio 2 450,00 ») : acceptés, mais un fichier texte n'est lu que si la somme
-    // des versements égale au centime son total annoncé (lireTexte) : « 2 » pris pour des milliers ne passe pas ce contrôle
+    // 6e relecture : milliers par espace (normal, insécable, fin : « Versement 2 100,00 ») TOUJOURS ambigus : colonne nuits ou
+    // milliers ? le total ne tranche pas (il peut additionner aussi les nuits) ; seuls « 2.450,00 » ou ≤ 999,99 se lisent
+    if (/[ \u00a0\u202f]/.test(run)) { douteux ||= `« ${run} » : milliers par espace, ou nombre puis montant ? ambigu : range le CSV de la plateforme`; presque++; continue; }
     montants.push({ c: /** @type {number} */ (montantVerse(run.replace(/[ \u00a0\u202f]/g, ''))), neg, incertain });
   }
   let r = t;
@@ -304,9 +321,14 @@ function ligneTexte(brute) {
   return { s, dates: dd.dates, nb, nbTotal, invisible, mois, sansNombre: !/\d/.test(reste), vide: !/[a-z0-9]/.test(dd.reste.split(DATE_MARQUE).join('')) };
 }
 
-/** @param {string[]} lignes @param {string[]} neutres mots neutres en plus (nom du logement connu) */
-function lireTexte(lignes, neutres = []) {
+const motsDe = (n) => plat(n).match(/[a-z0-9]+/g) || [];
+/** @param {string[]} lignes @param {string[]} neutres mots neutres en plus (nom du logement connu) @param {string[]} autres noms des autres biens */
+function lireTexte(lignes, neutres = [], autres = []) {
   const rangs = [], totaux = [], toutes = [], mensuels = [];
+  const seules = [], liees = new Set(); // 6e relecture : dates seules sur leur ligne, et celles rattachées à la ligne suivante
+  let datees = 0;
+  const propres = new Set(neutres.flatMap(motsDe)), nommes = autres.map(motsDe).filter((m) => m.length && m.some((w) => !propres.has(w)));
+  const nommeAutre = (s) => { const w = new Set(s.match(/[a-z0-9]+/g) || []); return nommes.some((m) => m.every((x) => w.has(x))); };
   const permis = new Set([...NEUTRES, ...neutres.flatMap((n) => plat(n).match(/[a-z]+/g) || [])]);
   let dateSeule = null; // ligne précédente qui ne porte qu'une date (PDF : date et opération sur deux lignes)
   const non = (k, pourquoi) => ({ erreur: `ligne ${k + 1} : ${pourquoi}` });
@@ -316,12 +338,13 @@ function lireTexte(lignes, neutres = []) {
     toutes.push(...dates);
     const precedente = dateSeule;
     dateSeule = dates.length === 1 && L.vide ? { d: dates[0], k } : null;
-    if (dateSeule) continue;
+    if (dateSeule) { seules.push(k); continue; }
     if (L.invisible && /\d/.test(s)) return non(k, 'caractère invisible sur une ligne chiffrée : signe ou montant impossible à lire sans deviner');
     const n = nb.montants.length, propre = n === 1 && !nb.douteux && !nb.montants[0].neg && !nb.montants[0].incertain;
     if (CUMUL.test(s)) continue; // cumul, solde, balance, sous-total, depuis le début de l'année : jamais un versement
     if (TOTAL.test(s) || s.replace(/[^a-z]/g, '').includes('total')) { // « Total », « T O T A L », « totalisé », « somme », « sum »
       if (TOTAL_AUTRE.test(s)) continue; // « Total brut », « Total frais » : pas le total des versements, ignoré
+      if (nommeAutre(s)) return non(k, `total qui nomme un autre bien : pas le total de ce fichier${' : range le CSV de la plateforme'}`);
       const T = L.nbTotal, m0 = T.montants[0];
       if (T.montants.length === 1 && !T.douteux && !m0.neg && !m0.incertain) { if (L.mois && !dates.length) mensuels.push([L.mois, m0.c]); else totaux.push(m0.c); continue; }
       if (T.montants.length || T.presque) return non(k, `total illisible${T.douteux ? ` (${T.douteux})` : ''}`);
@@ -341,7 +364,8 @@ function lireTexte(lignes, neutres = []) {
     }
     if (MOT_AUTRE.test(s)) return non(k, 'versement et frais sur la même ligne, montant versé impossible à isoler sans deviner');
     if (MOT_DEBIT.test(s)) return non(k, 'versement « débité » : sens incertain');
-    if (!dates.length && precedente) dates = [precedente.d];
+    if (dates.length) datees++;
+    else if (precedente) { dates = [precedente.d]; liees.add(precedente.k); }
     if (!n && !nb.douteux && !MONNAIE_MOT.test(s) && dates.length) return non(k, 'versement daté sans montant lisible');
     if (!dates.length) return non(k, 'versement sans date');
     if (AUTRE_DEVISE.test(s)) return non(k, 'versement en autre devise');
@@ -354,6 +378,12 @@ function lireTexte(lignes, neutres = []) {
     if (nb.montants[0].c === 0) continue; // « 0,00 » : jamais un versement
     rangs.push({ d: dates[0], m: nb.montants[0].c, k });
   }
+  // 6e relecture : une date seule n'est rattachée au versement de la ligne suivante que si la mise en page le prouve : chaque date
+  // seule suivie de son versement, et aucun versement daté sur sa propre ligne ; sinon (date orpheline, en fin de fichier, avant
+  // un total, schéma mêlé) : non lu
+  const orpheline = seules.find((k) => !liees.has(k));
+  if (orpheline !== undefined) return non(orpheline, 'date seule sur sa ligne sans versement juste après : rattachement impossible sans deviner : range le CSV de la plateforme');
+  if (liees.size && datees) return non(seules[0], 'dates tantôt seules sur leur ligne, tantôt sur la ligne du versement : mise en page qui ne prouve pas le rattachement : range le CSV de la plateforme');
   const r = dater(rangs, toutes);
   if ('erreur' in r) return r;
   // 5e relecture : un fichier texte (PDF) n'est lu que si la somme des versements lus égale AU CENTIME son total annoncé
@@ -376,16 +406,17 @@ function lireTexte(lignes, neutres = []) {
 
 /**
  * @param {string|null|undefined} texte texte du fichier (texteDe) ; absent = non lu
- * @param {{ neutres?: string[] }} [o] neutres : noms permis sur une ligne de versement (nom du logement connu)
- * @returns {{ versements: { date: string, centimes: number }[], total: number, totalAnnonce: number|null, source: string } | { erreur: string }}
+ * @param {{ neutres?: string[], autres?: string[] }} [o] neutres : noms permis sur une ligne de versement (nom du logement connu) ;
+ *   autres : noms des autres biens (« Total <autre bien> » = non lu)
+ * @returns {{ versements: { date: string, centimes: number }[], total: number, totalAnnonce: number|null, source: string, mentions?: string[] } | { erreur: string }}
  */
-export function lireHistoriqueVersements(texte, { neutres = [] } = {}) {
+export function lireHistoriqueVersements(texte, { neutres = [], autres = [] } = {}) {
   if (texte == null || !String(texte).trim()) return { erreur: 'fichier vide ou non lu' };
   const lignes = String(texte).replace(/^\ufeff/, '').split(/\r?\n/).filter((l) => !/^=== (Page|Feuille) /.test(l)).filter((l) => l.trim());
   if (!lignes.length) return { erreur: 'fichier vide' };
   const sep = separateur(lignes[0]);
   if (sep) { const tete = cellules(lignes[0], sep).map(plat); if (tete.some((h) => COL_MONTANT.test(h)) && tete.some((h) => h === 'date' || COL_DATE_VERS.test(h))) return lireCSV(lignes, sep); }
-  return lireTexte(lignes, neutres);
+  return lireTexte(lignes, neutres, autres);
 }
 
 /**

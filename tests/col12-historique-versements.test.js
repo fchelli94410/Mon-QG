@@ -60,13 +60,13 @@ test('lecteur (relecture 7) : montant entier « 450 » lu ; montant à deviner o
   assert.match(lireHistoriqueVersements('Date;Type;Devise;Versé\n2026-03-20;Versement;USD;450\n').erreur, /devise « USD »/);
   assert.match(lireHistoriqueVersements(H + 'Versement du 20/03/2026 450,00 USD').erreur, /autre devise/);
   assert.match(lireHistoriqueVersements(H + '06/03/2026 Brut 1 302,40 Net 1 100,00').erreur, /ne sait pas classer/);
-  assert.match(lireHistoriqueVersements(H + 'Versement du 06/03/2026 brut 1 302,40 net 1 100,00').erreur, /plusieurs dates ou montants/);
+  assert.match(lireHistoriqueVersements(H + 'Versement du 06/03/2026 brut 1 302,40 net 1 100,00').erreur, /milliers par espace.*range le CSV de la plateforme/);
   assert.match(lireHistoriqueVersements(H + 'Versement du 06/03/2026 : 302,40 € 100,00 €').erreur, /plusieurs dates ou montants/);
   assert.match(lireHistoriqueVersements('').erreur, /vide/);
 });
 
 test('lecteur : PDF (texte par pages) : en-tête et date « 6 août 2026 » lus, total annoncé vérifié', () => {
-  const r = lireHistoriqueVersements('=== Page 1 ===\nHistorique des versements Booking 2026\nVersement du 13/03/2026 1 100,00 €\nVersement du 6 août 2026 640,50 €\nTotal : 1 740,50 €');
+  const r = lireHistoriqueVersements('=== Page 1 ===\nHistorique des versements Booking 2026\nVersement du 13/03/2026 1.100,00 €\nVersement du 6 août 2026 640,50 €\nTotal : 1.740,50 €');
   assert.deepEqual(r.versements, [{ date: '2026-03-13', centimes: 110000 }, { date: '2026-08-06', centimes: 64050 }]);
 });
 
@@ -305,7 +305,7 @@ const CAS = [
   ['D texte : « Cumul des versements » = jamais un versement', '21/04/2026 Versement 450,00 €\n30/06/2026 Cumul des versements 450,00 €', LUS(['2026-04-21', 45000])],
   ['E « Versement prévu » = pas versé', '21/04/2026 Versement 450,00 €\n30/12/2026 Versement prévu 300,00 €', LUS(['2026-04-21', 45000])],
   ['E2 « à venir », « en attente » = pas versés', '21/04/2026 Versement 450,00 €\n30/12/2026 Versement à venir 300,00 €\n31/12/2026 Versement en attente 10,00 €', LUS(['2026-04-21', 45000])],
-  ['F espace fine insécable dans les milliers', '21/04/2026 Versement 1\u202f234,56 €', LUS(['2026-04-21', 123456])],
+  ['F espace fine insécable dans les milliers : ambigu, non lu (6e relecture)', '21/04/2026 Versement 1\u202f234,56 €', NON(/milliers par espace.*range le CSV de la plateforme/)],
   ['G montant orphelin sous une ligne de versement', '21/04/2026 Versement exporté vers votre banque\n450,00 €\n' + B, NON(/ligne 2 : montant orphelin/)],
   ['H CSV mm/jj prouvé par la date 04/21', 'Date,Type,Paid Out,Currency\n04/21/2026,Payout,450.00,EUR\n04/05/2026,Payout,300.00,EUR', LUS(['2026-04-21', 45000], ['2026-04-05', 30000])],
   ['I montant en lettres = non lu', '21/04/2026 Versement de quatre cent cinquante euros\n' + B, NON(/ligne 1 : versement sans montant strict/)],
@@ -345,13 +345,13 @@ const CAS = [
   ['ISO avec heure « 2026-04-21T10:00:00 »', B + '2026-04-21T10:00:00 Versement 450,00', LUS(['2026-04-25', 30000], ['2026-04-21', 45000])],
   ['ISO à barres « 2026/04/21 »', B + '2026/04/21 Versement 450,00', LUS(['2026-04-25', 30000], ['2026-04-21', 45000])],
   ['anglais « 21 Apr 2026 Payout €450.00 »', B + '21 Apr 2026 Payout €450.00', LUS(['2026-04-25', 30000], ['2026-04-21', 45000])],
-  ['« Studio 2 450,00 » : 2 450 ou 450 ? ambigu = non lu', B + '21/04/2026 Versement Studio 2 450,00', NON(/ligne 2 : mot « studio » hors de la liste/)],
-  ['« appartement 12 450,00 » : ambigu = non lu', B + '21/04/2026 Versement appartement 12 450,00', NON(/mot « appartement » hors de la liste/)],
+  ['« Studio 2 450,00 » : 2 450 ou 450 ? ambigu = non lu', B + '21/04/2026 Versement Studio 2 450,00', NON(/ligne 2 : « 2 450,00 » : milliers par espace/)],
+  ['« appartement 12 450,00 » : ambigu = non lu', B + '21/04/2026 Versement appartement 12 450,00', NON(/« 12 450,00 » : milliers par espace/)],
   ['« TOTAL: 450,00 » collé = total annoncé', '21/04/2026 Versement 450,00\nTOTAL: 450,00', { versements: [['2026-04-21', 45000]], totalAnnonce: 45000 }],
   ['« Totaux 900,00 » différent des versements = non lu', '21/04/2026 Versement 450,00\nTotaux 900,00', NON(/total annoncé \(900\.00 €\) différent/)],
   ['« Somme des versements 900,00 » différente = non lu', '21/04/2026 Versement 450,00\nSomme des versements 900,00', NON(/total annoncé \(900\.00 €\) différent/)],
-  ['« Total 1 740,50 € » (espace ordinaire) : total accepté (5e relecture)', '21/04/2026 1 740,50 € Versement\nTotal 1 740,50 €', LUS(['2026-04-21', 174050])],
-  ['« Total : 1 740,50 € » : total annoncé', '21/04/2026 1 740,50 € Versement\nTotal : 1 740,50 €', { versements: [['2026-04-21', 174050]], totalAnnonce: 174050 }],
+  ['« 1 740,50 € » (espace ordinaire) : ambigu, non lu (6e relecture)', '21/04/2026 1 740,50 € Versement\nTotal 1 740,50 €', NON(/milliers par espace.*range le CSV de la plateforme/)],
+  ['« Total : 1.740,50 € » : total annoncé', '21/04/2026 1.740,50 € Versement\nTotal : 1.740,50 €', { versements: [['2026-04-21', 174050]], totalAnnonce: 174050 }],
   ['deux montants stricts sur une ligne = non lu', '21/04/2026 Versement 450,00 € 12,00 €', NON(/plusieurs dates ou montants/)],
   ['« 15/04/2026 Versement du jour » daté sans montant = non lu', B + '2026-04-15 Versement du jour', NON(/ligne 2 : versement daté sans montant lisible/)],
 ];

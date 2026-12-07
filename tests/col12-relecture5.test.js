@@ -5,7 +5,7 @@
 // 2. CSV : nombre de cellules d'une ligne ≠ en-tête = non lu (« 1 450,50 » non protégé dans un CSV à virgules) ; liste de
 //    réservations (ni Type ni colonne de versement) = pas un historique ; textes recopiés tronqués à 100 caractères ;
 // 3. un seul historique par bien, plateforme et année : CSV lu = PDF ignoré ; deux fichiers lus du même type = non lu ;
-// 4. « Total 1 740,50 € » accepté ; Total brut / frais ignorés ; « + 450,00 » positif ; Paiement, Payment sent,
+// 4. (6e relecture : tout montant à milliers par espace est ambigu en PDF, tests/col12-relecture6.test.js) ; Total brut / frais ignorés ; « + 450,00 » positif ; Paiement, Payment sent,
 //    Reversement, Transfer to <nom> ; xlsx lu par colonnes (« nombre: » des cellules numériques, dates Excel en n° de série).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,25 +19,20 @@ const CSV = /range le CSV de la plateforme/;
 const nonLu = (t, re, o) => { const r = L(t, o); assert.match(r.erreur || `lu : ${JSON.stringify(r)}`, re); assert.match(r.erreur, CSV); };
 
 // ---------- 1. texte : le total annoncé décide ----------
-test('relecture 5 : « 15/03/2026 2 450,00 € Versement » sans total = non lu, avec le message « range le CSV »', () => {
-  nonLu(H + '15/03/2026 2 450,00 € Versement', /aucun total annoncé/);
+test('relecture 5 : « 15/03/2026 450,00 € Versement » sans total = non lu, avec le message « range le CSV »', () => {
+  nonLu(H + '15/03/2026 450,00 € Versement', /aucun total annoncé/);
 });
-test('relecture 5 : « 15/03/2026 2 450,00 € Versement » avec « Total : 2 450,00 € » = lu 2 450,00', () => {
-  assert.deepEqual(V(L(H + '15/03/2026 2 450,00 € Versement\nTotal : 2 450,00 €')), [['2026-03-15', 245000]]);
+test('relecture 5 : « 15/03/2026 2.450,00 € Versement » avec « Total : 2.450,00 € » = lu 2 450,00', () => {
+  assert.deepEqual(V(L(H + '15/03/2026 2.450,00 € Versement\nTotal : 2.450,00 €')), [['2026-03-15', 245000]]);
 });
-test('relecture 5 : « 15/03/2026 2 450,00 € Versement » avec « Total : 450,00 € » (le 2 était les nuits) = non lu', () => {
-  nonLu(H + '15/03/2026 2 450,00 € Versement\nTotal : 450,00 €', /total annoncé \(450\.00 €\) différent/);
+test('relecture 5 : « 15/03/2026 2.450,00 € Versement » avec « Total : 450,00 € » = non lu', () => {
+  nonLu(H + '15/03/2026 2.450,00 € Versement\nTotal : 450,00 €', /total annoncé \(450\.00 €\) différent/);
 });
-test('relecture 5 : « Versement du 15/03/2026 : 2 450,00 € » sans total = non lu', () => {
-  nonLu(H + 'Versement du 15/03/2026 : 2 450,00 €', /aucun total annoncé/);
-});
-test('relecture 5 : « Studio 2 450,00 » (espace insécable, logement « Studio ») : sans total non lu, total différent non lu', () => {
-  const t = H + 'Versement 15/03/2026 Studio 2\u00a0450,00 €';
-  nonLu(t, /aucun total annoncé/, { neutres: ['Studio'] });
-  nonLu(t + '\nTotal : 450,00 €', /différent/, { neutres: ['Studio'] });
+test('relecture 5 : « Versement du 15/03/2026 : 450,00 € » sans total = non lu', () => {
+  nonLu(H + 'Versement du 15/03/2026 : 450,00 €', /aucun total annoncé/);
 });
 test('relecture 5 : PDF à plusieurs versements sans total = non lu (jamais lu à moitié)', () => {
-  nonLu(H + 'Versement du 13/03/2026 1 100,00 €\nVersement du 06/08/2026 640,50 €', /aucun total annoncé/);
+  nonLu(H + 'Versement du 13/03/2026 100,00 €\nVersement du 06/08/2026 640,50 €', /aucun total annoncé/);
 });
 test('relecture 5 : totaux par mois égaux aux versements du mois = lu', () => {
   const t = H + 'Versement 15/03/2026 450,00 €\nVersement 20/03/2026 50,00 €\nTotal mars 2026 : 500,00 €\nVersement 20/04/2026 300,00 €\nTotal avril 2026 : 300,00 €';
@@ -49,8 +44,8 @@ test('relecture 5 : total d’un mois différent de ses versements = non lu', ()
 test('relecture 5 : mois avec versements mais sans total quand les autres mois en ont un = non lu', () => {
   nonLu(H + 'Versement 15/03/2026 450,00 €\nTotal mars 2026 : 450,00 €\nVersement 20/04/2026 300,00 €', /versements de 2026-04 sans total du mois/);
 });
-test('relecture 5 : « Total 1 740,50 € » (espace ordinaire après « Total ») accepté comme total', () => {
-  const r = L(H + 'Versement 15/03/2026 1 740,50 €\nTotal 1 740,50 €');
+test('relecture 5 : « Total 1.740,50 € » (espace ordinaire après « Total ») accepté comme total', () => {
+  const r = L(H + 'Versement 15/03/2026 1.740,50 €\nTotal 1.740,50 €');
   assert.deepEqual(V(r), [['2026-03-15', 174050]]);
   assert.equal(r.totalAnnonce, 174050);
 });
@@ -72,7 +67,7 @@ test('relecture 5 : Vrbo « Payment sent » = mot de versement', () => {
   assert.deepEqual(V(L(H + 'Payment sent Mar 15, 2026 €450.00\nTotal : 450,00 €')), [['2026-03-15', 45000]]);
 });
 test('relecture 5 : Cleerz « Reversement propriétaire » = mot de versement', () => {
-  assert.deepEqual(V(L(H + 'Cleerz - Reversement propriétaire 31/03/2026 1 234,56 €\nTotal : 1 234,56 €')), [['2026-03-31', 123456]]);
+  assert.deepEqual(V(L(H + 'Cleerz - Reversement propriétaire 31/03/2026 1.234,56 €\nTotal : 1.234,56 €')), [['2026-03-31', 123456]]);
 });
 test('relecture 5 : Airbnb « Transfer to <nom du titulaire> » : le nom n’empêche pas la lecture', () => {
   assert.deepEqual(V(L(H + 'Mar 15, 2026 Payout Transfer to Jean Martin, IBAN ****1234 (EUR) €450.00\nTotal : 450,00 €')), [['2026-03-15', 45000]]);
