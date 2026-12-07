@@ -66,6 +66,7 @@
 | `api/_locataires.js` | Quarantaine locataires (SEC2, 05/12) : pièce d’identité, dossier de location, garant, avis d’impôt dans 11.LMNP… jamais lus ni envoyés à l’IA (règles dans config/lmnp.json « locataires ») |
 | `api/_porte.js` | Porte d’écriture compta (SEC1, 05/12) : toute écriture compta refusée (423) si la dernière sauvegarde vérifiée a plus de 26 h |
 | `api/_registre39c.js` | Registre 39 C par bien (L5, 05/12) : H de chaque bien gardé à la signature LMNP, devient B l’an prochain ; date de mise en location ; stock = total de l’état 39 C ; cumul des amortissements réellement déduits par bien (L6, 06/12) |
+| `api/_suivi_deduits.js` | Suivi à part des amortissements LMNP (L6, 07/12) : par bien et par année, en centimes, calculé / déduit / ARD (39 C) ; « vérifié » seulement sur liasse déposée (config/lmnp.json › preuvesDepot), année absente = manquante ; minoration du prix d'acquisition à la vente (art. 150 VB III, loi de finances 2025) chiffrée seulement si tout est vérifié |
 | `api/_regles_gel.js` | Règles par année et gel (R1, R2, 05/12) : règles d’une année = celles qui la couvrent ; empreinte gelée dans config/fiscalite.json › gels ; règle gelée modifiée = test rouge et alerte bloquante |
 | `api/_signature.js` | « Je signe » (FCR3, 05/12) : feuille recalculée côté serveur, refus si rouge ou sans sauvegarde, signature et version gardées, ligne H4 au journal ; feuille perso |
 | `api/_ops_compta.js` | Opérations écran compta sorties de home.js (05/12) : feux, feuille, signer ; 06/12 : suivi (tableau d'avancement), saisie relue (FC3), déficits préremplis (P7), archives (P9), plan B (FC4) |
@@ -143,6 +144,7 @@
 | `public/lmnp.css` | Styles de l'écran LMNP |
 | `public/lmnp-afaire.js` | Onglet « À faire » du LMNP sur téléphone : bandeau d'état, un seul bouton, manquants, tri replié, une ligne par bien |
 | `public/lmnp-etat39c.js` | Écran Déclaration du LMNP : annexe 2031 bis et état de suivi des amortissements écartés (art. 39 C), total et par bien |
+| `public/lmnp-suivi-deduits.js` | Écran Les chiffres du LMNP (L6, 07/12) : suivi à part par bien (calculé, déduit, ARD restant, preuve, montant à retirer du prix d'achat en cas de vente) |
 | `public/manifest.webmanifest` | Déclaration de l'appli installable (PWA) |
 | `public/ou-trouver.js` | Onglet « Collecte » commun à Perso et Chelsy : où trouver chaque document |
 
