@@ -515,7 +515,7 @@ test('COL14 Word (6e relecture) : tableau sans titres reconnus, colonne N°, par
   assert.equal(cp.relu, false);
   assert.match(cp.raison, /1 paragraphe\(s\) hors tableau à vérifier dans le Word/);
   assert.match(page(cp), /paragraphe\(s\) hors tableau/);
-  const rt = releve(corps('<w:p><w:pPr><w:pStyle w:val="Titre"/></w:pPr><w:r><w:t>Collecte compta 2026</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">  </w:t></w:r></w:p>'));
+  const rt = releve(corps('<w:p><w:pPr><w:pStyle w:val="Titre"/></w:pPr><w:r><w:t>Collecte compta 2026 - sites et sources v13</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">  </w:t></w:r></w:p>'));
   assert.equal(rt.horsTableaux, 0);
   assert.equal(/** @type {any} */ (cw(rt, liste, AUJ)).relu, true);
   // F1 : Site vide ('') dans un relevé : refusé (il faut une empreinte)
@@ -551,7 +551,7 @@ test('COL14 Word (7e relecture) : titres en liste fermée quel que soit le style
   assert.equal(/** @type {any} */ (cw(ok, liste, AUJ)).relu, true);
   // G-b : un saut de section au milieu ne coupe pas la suite du document
   const SB = '<w:p><w:pPr><w:sectPr><w:pgSz w:orient="landscape"/></w:sectPr></w:pPr></w:p>';
-  const rs = releve(corps(P('Collecte compta 2026') + SB, P('Qonto franck@x.fr')));
+  const rs = releve(corps(P('Collecte compta 2026 - sites et sources') + SB, P('Qonto franck@x.fr')));
   assert.equal(rs.horsTableaux, 1);
   assert.equal(/** @type {any} */ (cw(rs, liste, AUJ)).relu, false);
   // G-c : titre N° fusionné sur 2 colonnes : la 2e colonne n'est plus cachée
@@ -586,7 +586,7 @@ test('COL14 Word (7e relecture) : « c’est une note, pas un site » validé pa
   const r1 = releve(doc(NOTE, 'Qonto pro perso franck'), { selNotes: SN });
   rien(r1);
   assert.ok(!JSON.stringify(r1).includes('Qonto') && !JSON.stringify(r1).includes('penser'));
-  assert.deepEqual(r1.aVerifier.map((x) => `${x.quoi}|${x.ou}`), ['ligne|tableau 1, ligne 3', 'paragraphe|paragraphe 1']);
+  assert.deepEqual(r1.aVerifier.map((x) => `${x.quoi}|${x.ou}`), ['ligne|tableau 1, ligne 3', 'paragraphe|avant le tableau 1, 1er paragraphe non vide']);
   // même texte, autre relevé (autre sel des identifiants, même sel des notes) : même empreinte
   const r1b = releve(doc(NOTE, 'Qonto pro perso franck'), { selNotes: SN });
   assert.notEqual(r1b.sel, r1.sel);
@@ -601,13 +601,14 @@ test('COL14 Word (7e relecture) : « c’est une note, pas un site » validé pa
   assert.equal(w1.relu, false);
   assert.equal(w1.aVerifier.length, 2);
   const h1 = page(w1);
-  assert.equal((h1.match(/data-note-word="scrypt:[0-9a-f]{32}"/g) || []).length, 2);
+  assert.equal((h1.match(/data-note-word="(?:tableau 1, ligne 3|avant le tableau 1, 1er paragraphe non vide)"/g) || []).length, 2);
+  assert.ok(!h1.includes('scrypt:'), 'aucune empreinte envoyée au navigateur');
   assert.match(h1, /C’est une note, pas un site/);
   // refus : empreinte ou sel illisible
-  assert.equal((await appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', empreinte: '<b>x</b>', sel: SN } })).code, 400);
-  assert.equal((await appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', empreinte: w1.aVerifier[0].empreinte, sel: 'x' } })).code, 400);
+  assert.equal((await appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', ou: '<b>x</b>' } })).code, 400);
+  assert.equal((await appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', ou: 'tableau 9, ligne 9' } })).code, 400);
   // Franck valide les deux : relu, « 2 élément(s) ignoré(s) » ; seule l'empreinte est gardée, avec la date et « validé par Franck »
-  for (const x of w1.aVerifier) assert.equal((await appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', empreinte: x.empreinte, sel: w1.selNotes } })).code, 200);
+  for (const x of w1.aVerifier) assert.equal((await appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', ou: x.ou } })).code, 200);
   const garde = etat.get('sites:notes-word');
   assert.equal(garde.notes.length, 2);
   assert.deepEqual(Object.keys(garde.notes[0]).sort(), ['empreinte', 'le', 'par', 'sel']);
@@ -622,11 +623,79 @@ test('COL14 Word (7e relecture) : « c’est une note, pas un site » validé pa
   releveCourant = releve(doc(`${NOTE} (bis)`, 'Qonto pro perso franck'), { selNotes: SN });
   const w3 = await voir();
   assert.equal(w3.relu, false);
-  assert.deepEqual(w3.aVerifier.map((x) => x.ou), ['paragraphe 1']);
+  assert.deepEqual(w3.aVerifier.map((x) => x.ou), ['avant le tableau 1, 1er paragraphe non vide']);
   assert.equal(w3.ignores, 1);
   // autre sel des notes (fichier sel-notes.txt perdu) : rien n'est reconnu, tout redevient à vérifier
   releveCourant = releve(doc(NOTE, 'Qonto pro perso franck'), { selNotes: 'cd'.repeat(16) });
   assert.equal((await voir()).aVerifier.length, 2);
   // relevé trafiqué (élément mal formé ou compte faux) : pas relu
   for (const av of [[...r1.aVerifier, { quoi: 'ligne', ou: 'x', empreinte: 'scrypt:00' }], r1.aVerifier.slice(1), 'x']) assert.match(/** @type {any} */ (cw({ ...r1, aVerifier: av }, liste, AUJ)).raison, /mal formés/);
+});
+
+test('COL14 Word (8e relecture) : titre exact seulement, titre sans texte masqué, éléments masqués ou illisibles jamais validés, repères, sel des notes', async () => {
+  const T = FORMES.vraie.titres, L = FORMES.vraie.ligne, liste = liste1(), SN = 'ef'.repeat(16);
+  const P = (s, style = '') => `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}<w:r><w:t xml:space="preserve">${s}</w:t></w:r></w:p>`;
+  const TAB = `<w:tbl>${[T, L(1, FICHE)].map(tr).join('')}</w:tbl>`;
+  const doc = (x) => zipStocke([{ nom: 'word/document.xml', donnees: Buffer.from(`<w:document xmlns:w="x" xmlns:m="m"><w:body>${x}<w:sectPr/></w:body></w:document>`, 'utf8') }]);
+  const hors = (x) => releve(doc(x), { selNotes: SN });
+  // G1 : seul le titre exact du document est laissé ; « Collecte compta » suivi de données, ou d'un retour à la ligne, compte
+  assert.equal(hors(P('Collecte compta 2026 - sites et sources v13', 'Titre') + TAB).horsTableaux, 0);
+  assert.equal(hors(P('Collecte compta 2026 – sites et sources') + TAB).horsTableaux, 0);
+  for (const x of [P('Collecte compta : Boursorama identifiant 12345678', 'Titre'), `<w:p><w:r><w:t>Collecte compta 2026 - sites et sources</w:t><w:br/><w:t>Qonto franck@x.fr</w:t></w:r></w:p>`, P('Collecte compta')]) {
+    const r = hors(x + TAB);
+    rien(r);
+    assert.equal(r.horsTableaux, 1, x);
+  }
+  // G2 : « Banques » suivi d'un morceau masqué : pas un titre, compté, marqué masqué
+  const rm = hors(`<w:p><w:r><w:t>Banques</w:t></w:r><w:r><w:rPr><w:vanish/></w:rPr><w:t>Qonto franck@x.fr</w:t></w:r></w:p>${TAB}`);
+  rien(rm);
+  assert.equal(rm.horsTableaux, 1);
+  assert.equal(rm.aVerifier[0].masque, true);
+  // F2 : texte d'équation (m:t) seul : compté ; F1 : texte en CDATA : compté, marqué illisible
+  assert.equal(hors(`<w:p><m:oMath><m:r><m:t>Qonto 12345678</m:t></m:r></m:oMath></w:p>${TAB}`).horsTableaux, 1);
+  const rc = hors(`<w:p><w:r><w:t><![CDATA[Qonto franck@x.fr]]></w:t></w:r></w:p>${TAB}`);
+  assert.equal(rc.horsTableaux, 1);
+  assert.equal(rc.aVerifier[0].vide, true);
+  // M2 : repères que Franck retrouve : avant / après le tableau N, Ke paragraphe non vide (titres comptés comme Franck les voit)
+  const rr = hors(`${P('Collecte compta 2026 - sites et sources v13')}${P('Note 1')}${TAB}<w:p/>${P('Note 2')}${P('Note 3')}${TAB}${P('Note 4')}`);
+  assert.deepEqual(rr.aVerifier.map((x) => x.ou), ['avant le tableau 1, 2e paragraphe non vide', 'après le tableau 1, 1er paragraphe non vide', 'après le tableau 1, 2e paragraphe non vide', 'après le tableau 2, 1er paragraphe non vide']);
+  assert.deepEqual(hors(P('Note seule')).aVerifier.map((x) => x.ou), ['1er paragraphe non vide']);
+  // F3 : morceaux collés sans espace pour l'empreinte (« Qon » + « to » = « Qonto »)
+  const coupe = hors(`<w:p><w:r><w:t>Qon</w:t></w:r><w:r><w:t>to</w:t></w:r></w:p>${TAB}`), entier = hors(`${P('Qonto')}${TAB}`);
+  assert.equal(coupe.aVerifier[0].empreinte, entier.aVerifier[0].empreinte);
+  // M1, F1, F5 : le serveur relit l'empreinte dans le relevé (le navigateur n'envoie que la place) ; masqué ou illisible : refusé
+  const r = hors(`${P('Note ordinaire')}<w:p><w:r><w:t>Banques</w:t></w:r><w:r><w:rPr><w:vanish/></w:rPr><w:t>cache</w:t></w:r></w:p><w:p><w:r><w:t><![CDATA[x]]></w:t></w:r></w:p>${TAB}`);
+  assert.deepEqual(r.aVerifier.map((x) => `${x.masque}|${x.vide}`), ['false|false', 'true|false', 'false|true']);
+  const etat = new Map([[CLE_LISTE, { sites: liste, version: 1 }]]);
+  const d = { guard: () => true, lire: async (k) => etat.get(k) ?? null, ecrire: async (k, v) => { etat.set(k, v); }, aujourdhui: () => AUJ, maintenant: () => '2026-12-07T09:00:00.000Z' };
+  const appel = async (req) => { let code = 0, corps = null; await traiterSites(req, {}, { ...d, send: (_r, c, j) => { code = c; corps = j; }, releveWord: async () => r, dateWord: async (x) => x.modifieLe }); return { code, corps: /** @type {any} */ (corps) }; };
+  const note = (ou) => appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', ou, empreinte: 'scrypt:' + '0'.repeat(32) } });
+  const [a1, a2, a3] = r.aVerifier;
+  const m = await note(a2.ou);
+  assert.equal(m.code, 400);
+  assert.equal(m.corps.erreur, 'contient du texte masqué : affiche-le dans Word');
+  assert.equal((await note(a3.ou)).code, 400);
+  assert.equal((await note(a1.ou)).code, 200);
+  assert.deepEqual(etat.get('sites:notes-word').notes.map((n) => n.empreinte), [a1.empreinte], 'empreinte relue dans le relevé, pas celle envoyée');
+  const w = (await appel({ method: 'GET', url: '/api/home?op=sites' })).corps.word;
+  assert.equal(w.relu, false);
+  assert.equal(w.ignores, 1);
+  const h = page(w);
+  assert.match(h, /contient du texte masqué : affiche-le dans Word/);
+  assert.equal((h.match(/data-note-word=/g) || []).length, 0, 'aucun bouton pour un élément masqué ou illisible');
+  // même validée (relevé trafiqué), une empreinte d'élément masqué n'est jamais ignorée
+  assert.equal(/** @type {any} */ (cw(r, liste, AUJ, { notesValidees: r.aVerifier.map((x) => ({ empreinte: x.empreinte, sel: SN })) })).aVerifier.length, 2);
+});
+
+test('COL14 Word (8e relecture) : sel-notes.txt recréé seulement s’il n’existe pas', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const { selDesNotes } = await import('../pc/releve-word.mjs');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'col14-'));
+  const s1 = selDesNotes(d);
+  assert.match(s1, /^[0-9a-f]{32}$/);
+  assert.equal(selDesNotes(d), s1);
+  fs.writeFileSync(path.join(d, 'Passages sites', 'sel-notes.txt'), 'abîmé');
+  assert.throws(() => selDesNotes(d), /abîmé/);
+  assert.equal(fs.readFileSync(path.join(d, 'Passages sites', 'sel-notes.txt'), 'utf8'), 'abîmé', 'jamais écrasé');
+  fs.rmSync(d, { recursive: true, force: true });
 });

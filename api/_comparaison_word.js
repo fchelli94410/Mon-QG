@@ -140,10 +140,18 @@ export const RELEVE_WORD = '00 - Claude/Passages sites/releve-word.json';
 export const VERSION_RELEVE = 6, JOURS_RELEVE = 8;
 /** Clé (état) des éléments connus validés par Franck : [{ empreinte, sel, le, par }], jamais de texte en clair. */
 export const CLE_NOTES_WORD = 'sites:notes-word';
-const AVERIF_OU = /^(?:tableau \d+, ligne \d+|paragraphe \d+)$/;
-/** Ajoute un élément « c'est une note, pas un site » validé par Franck. @param {any} etat @param {any} empreinte @param {any} sel @param {string} le */
-export function validerNote(etat, empreinte, sel, le) {
-  if (!EMPREINTE.test(String(empreinte)) || !/^[0-9a-f]{32}$/.test(String(sel))) return { erreur: 'élément illisible' };
+const AVERIF_OU = /^(?:tableau \d+, ligne \d+|(?:(?:avant|après) le tableau \d+, )?\d+(?:er|e) paragraphe non vide)$/;
+/**
+ * Ajoute un élément « c'est une note, pas un site » validé par Franck. Le navigateur n'envoie que sa place (ou) ; l'empreinte
+ * est relue dans le relevé. Refusé : élément inconnu, avec du texte masqué (Franck ne le voit pas) ou au texte illisible.
+ * @param {any} etat @param {any} releve relevé du Word en cours @param {any} ou @param {string} le
+ */
+export function validerNote(etat, releve, ou, le) {
+  const x = releve && Array.isArray(releve.aVerifier) ? releve.aVerifier.find((e) => e && e.ou === ou) : null;
+  const sel = releve && releve.selNotes, empreinte = x && x.empreinte;
+  if (!x || !EMPREINTE.test(String(empreinte)) || !/^[0-9a-f]{32}$/.test(String(sel))) return { erreur: 'élément inconnu dans le dernier relevé du Word : recharge la page' };
+  if (x.masque !== false) return { erreur: 'contient du texte masqué : affiche-le dans Word' };
+  if (x.vide !== false) return { erreur: 'texte illisible pour le robot : vérifie cet élément dans Word' };
   const notes = Array.isArray(etat && etat.notes) ? etat.notes : [];
   if (notes.some((n) => n.empreinte === empreinte && n.sel === sel)) return { notes, deja: true };
   return { notes: [...notes, { empreinte: String(empreinte), sel: String(sel), le, par: 'validé par Franck' }].slice(-1000) };
@@ -189,10 +197,11 @@ export function comparaisonWord(releve, liste, auj = aujParis(), { modifieLe = n
   const refs = garde.map(([, i]) => { const r = Array.isArray(releve.positions) ? String(releve.positions[i] ?? '') : ''; return /^tableau \d+, ligne \d+$/.test(r) ? r : 'une ligne du Word'; });
   const clos = garde.map(([, i]) => { const c = Array.isArray(releve.clos) ? releve.clos[i] : false; return c === true || c === 'illisible' || (typeof c === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c)) ? c : false; });
   const av = releve.aVerifier;
-  if (!Array.isArray(av) || !/^[0-9a-f]{32}$/.test(String(releve.selNotes)) || av.some((x) => !x || !['ligne', 'paragraphe'].includes(x.quoi) || !AVERIF_OU.test(String(x.ou)) || !EMPREINTE.test(String(x.empreinte)))
+  if (!Array.isArray(av) || !/^[0-9a-f]{32}$/.test(String(releve.selNotes)) || av.some((x) => !x || !['ligne', 'paragraphe'].includes(x.quoi) || !AVERIF_OU.test(String(x.ou)) || !EMPREINTE.test(String(x.empreinte)) || typeof x.masque !== 'boolean' || typeof x.vide !== 'boolean')
     || av.filter((x) => x.quoi === 'ligne').length !== releve.unesCellules || av.filter((x) => x.quoi === 'paragraphe').length !== releve.horsTableaux) return { ...pasRelu('relevé du Word illisible (éléments à vérifier mal formés) : relancer pc/passage-sites.bat'), ...fiche };
   const connues = new Set((Array.isArray(notesValidees) ? notesValidees : []).filter((n) => n && n.sel === releve.selNotes).map((n) => n.empreinte));
-  const aVerifier = av.filter((x) => !connues.has(x.empreinte)).map((x) => ({ quoi: x.quoi, ou: String(x.ou), empreinte: x.empreinte }));
+  // texte masqué ou illisible : jamais ignoré, même si son empreinte a été validée
+  const aVerifier = av.filter((x) => x.masque || x.vide || !connues.has(x.empreinte)).map((x) => ({ quoi: x.quoi, ou: String(x.ou), masque: x.masque, vide: x.vide }));
   const ignores = av.length - aVerifier.length, selNotes = String(releve.selNotes);
   const unesCellules = aVerifier.filter((x) => x.quoi === 'ligne').length, horsTableaux = aVerifier.filter((x) => x.quoi === 'paragraphe').length, infos = [];
   // colonnes de l'outil absentes d'au moins un tableau du Word : dites, jamais comptées en erreur ni en écart

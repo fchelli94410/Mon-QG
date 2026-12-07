@@ -506,6 +506,15 @@ export async function etatsParDefaut(an, jetonServeur) {
   return { gestion, lmnp: lmnpLu ? /** @type {any} */ (x).value : null, erreurs };
 }
 
+/** Relevé du Word en cours (COL14) : { releve, at } ou { raison }. @param {any} d */
+async function releveCourant(d) {
+  if (d.releveWord) return { releve: await d.releveWord(), at: '' };
+  if (!d.jetonServeur) return { raison: 'lecture OneDrive non branchée' };
+  const at = await d.jetonServeur('Files.Read.All offline_access').catch(() => null);
+  if (!at) return { raison: 'OneDrive non joignable' };
+  return { releve: await (await import('./_comparaison_word.js')).lireReleveWord(at), at };
+}
+
 /**
  * Op `sites` de api/home.js. GET vue=tableau (défaut) | chercher (&an=) | passage (fiches de passage, V7 ; robot GitHub permis) | agenda (COL13) | word ; POST { action, … } :
  * ajouter, modifier, retirer, rattacher, document, description (Franck), noteWord (Franck, COL14), passage (robot GitHub seulement).
@@ -550,15 +559,13 @@ export async function traiterSites(req, res, d) {
       // COL14 : comparaison avec le Word de Franck relu par le robot du PC ; sans relevé lisible = « Word pas relu »
       const word = await (async () => {
         try {
-          const { comparaisonWord, lireReleveWord, lireDateWord, CLE_NOTES_WORD } = await import('./_comparaison_word.js');
+          const { comparaisonWord, lireDateWord, CLE_NOTES_WORD } = await import('./_comparaison_word.js');
           const n = valeurEtat(await lire(CLE_NOTES_WORD)), notesValidees = n && Array.isArray(n.notes) ? n.notes : []; // validés par Franck
+          const lu = await releveCourant(d);
+          if ('raison' in lu) return { relu: false, texte: 'Word pas relu', raison: lu.raison };
           // date d'enregistrement actuelle du Word dans OneDrive : « Word modifié depuis la relecture » s'il est plus récent
-          if (d.releveWord) { const r = await d.releveWord(); return comparaisonWord(r, liste, auj, { notesValidees, modifieLe: d.dateWord ? await d.dateWord(r) : null }); }
-          if (!d.jetonServeur) return { relu: false, texte: 'Word pas relu', raison: 'lecture OneDrive non branchée' };
-          const at = await d.jetonServeur('Files.Read.All offline_access').catch(() => null);
-          if (!at) return { relu: false, texte: 'Word pas relu', raison: 'OneDrive non joignable' };
-          const r = await lireReleveWord(at);
-          return comparaisonWord(r, liste, auj, { notesValidees, modifieLe: r && r.cheminOneDrive ? await lireDateWord(at, r.cheminOneDrive).catch(() => null) : null });
+          const r = lu.releve, modifieLe = d.releveWord ? (d.dateWord ? await d.dateWord(r) : null) : r && r.cheminOneDrive ? await lireDateWord(lu.at, r.cheminOneDrive).catch(() => null) : null;
+          return comparaisonWord(r, liste, auj, { notesValidees, modifieLe });
         } catch (e) { return { relu: false, texte: 'Word pas relu', raison: String((e && e.message) || e) }; }
       })();
       return send(res, 200, { word, version, versionDescriptions, aujourdhui: auj, colonnes: COLONNES.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: tableauSites(liste, descriptions, auj).map((s) => ({ ...s, prochainPassage: prochains[s.id] ?? null })), casesSansSite: cs.filter((c) => !siteDeCase(c, liste)).length, casesSansDate: ag.total.casesSansDate });
@@ -577,7 +584,9 @@ export async function traiterSites(req, res, d) {
     if (a === 'noteWord') {
       // COL14 : « c'est une note, pas un site » (Franck) : seule l'empreinte est gardée, avec la date ; jamais le texte
       const { validerNote, CLE_NOTES_WORD } = await import('./_comparaison_word.js');
-      const r = validerNote(valeurEtat(await lire(CLE_NOTES_WORD)), corps.empreinte, corps.sel, le);
+      const lu = await releveCourant(d);
+      if ('raison' in lu) return send(res, 400, { erreur: `relevé du Word illisible : ${lu.raison}` });
+      const r = validerNote(valeurEtat(await lire(CLE_NOTES_WORD)), lu.releve, corps.ou, le);
       if ('erreur' in r) return send(res, 400, r);
       if (!r.deja) await ecrire(CLE_NOTES_WORD, { notes: r.notes });
       return send(res, 200, { ok: true });
