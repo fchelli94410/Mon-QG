@@ -313,3 +313,19 @@ totaux après saisie ; papiers uniques (actes, offres, diagnostics, règlements,
 tickets papier ; rangement des mots de passe dans le coffre (une fois, puis import automatique).
 
 **Total : 11 BLOQUANT ouverts + 5 BLOQUANT en cours, 19 MOYEN, 8 FAIBLE.**
+
+---
+
+## 4. Découpage et suivi (point 38 de LISTE-100, soir du 07/12)
+
+Tous les trous BLOQUANT ouverts dépendent d'une donnée ou d'un choix que Claude ne peut pas trouver seul. Découpage :
+
+| Morceau | Trous | État au 07/12 soir | Ce qu'il faut |
+|---|---|---|---|
+| 1. Robot du PC en passage normal | B1, puis B2, B3, B4, B5, B6, B8, B9 | Mis de côté : le robot des factures a encore 3 erreurs graves (POINT-ETAPE) ; le lancer seul chaque mois sans les corriger risque de mauvais rangements | Avis de Franck : corriger d'abord les 3 erreurs, puis planifier `node pc/factures.mjs` (mensuel) ; relevés bancaires avec validation de Franck (SEC5) |
+| 2. Récapitulatifs DAC7 | B7 | Vérifié dans Outlook (recherche « DAC7 ») : aucun récapitulatif reçu, seulement l'avis Airbnb du 15/09/2022 | Un exemple de mail de récapitulatif (expéditeur réel) avant d'écrire la règle de tri ; rien deviné |
+| 3. Dates et prix des biens | B10 | Dates de mise en location vérifiées sur le tableau des dotations (point 14) ; contrôle « composants = prix hors terrain » déjà codé (L7) | Prix hors terrain de chaque bien : lecture de l'acte, double lecture, validation de Franck |
+| 4. Boîte cf@ | B11 | = point 9 : compte Hostinger à récupérer par Franck | auth.hostinger.com/account-recovery puis transfert vers altedis |
+| 5. Branches en cours | E1 à E5 | Non fusionnées | Finir chaque branche (banques, exports plateformes, nuits, Cleerz) |
+| 6. Fideliance | (L14, report 39 C) | Brouillon Outlook prêt, non envoyé : détail par bien des 23 361 € (39 C) depuis 2019 ; FEC 2025 du 03/12 final ou non | Franck relit et envoie |
+| 7. MOYEN et FAIBLE | M1 à M19, F1 à F8 | Non commencés ; M14 = point 5 (plateforme), M16 sans objet après Fideliance | Un par un après les BLOQUANT |
