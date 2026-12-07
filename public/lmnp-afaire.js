@@ -27,6 +27,7 @@
     return `${bandeau(t, o.nJeu, o.ligneClose, d.sourcesNonLues || [])}
       ${t.manque || (d.attendus || []).length ? `<section class="bloc"><h2>À récupérer${t.manque ? ` (${t.manque})` : ''}</h2>${o.aRecuperer(d)}</section>` : ''}
       ${pay ? `<section class="bloc"><h2>Paiements sans justificatif (${d.pointage.aJustifier.length})</h2>${o.paiements(d)}</section>` : ''}
+      ${!d.close && d.pointage && d.pointage.juge && typeof window.LMNPPiecesAttendues === 'function' ? window.LMNPPiecesAttendues(d.pointage.juge.entrees, { esc: o.esc }) : ''}
       ${classer ? `<details class="bloc replie"><summary><h2>À reconnaître (${nClasser})</h2><span class="sous">Fichiers rangés que je ne reconnais pas à leur nom. Touche pour les trier.</span></summary>${classer.replace(/^<section class="bloc"><h2>[^<]*<\/h2><p class="sous">[^<]*<\/p>/, '').replace(/<\/section>$/, '')}</details>` : ''}
       <section class="bloc"><h2>Par bien</h2>${d.biens.map((b) => ligneBien(b, o.esc, o.carteBien)).join('')}
       <p class="sous pb-aide">Touche un bien pour voir sa grille mois par mois.</p>

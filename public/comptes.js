@@ -186,7 +186,8 @@
     const paypal = b && b.paypal && b.paypal.du && b.paypal.etat !== 'lu' ? `banque : ${b.paypal.etat === 'à fournir' ? 'relevé PayPal à fournir' : b.paypal.etat === 'partiel' ? 'relevé PayPal partiel' : 'relevé PayPal non vérifié'}` : ''; // 06/12 (COL5 perso) : demandé à partir du 15/01/N+1 seulement (paypal.du)
     // 06/12 (COL12, relecture) : versements de plateforme dont la pièce est attendue (pas encore bloquants) : comptés aussi
     const pieces = b && b.entrees && Array.isArray(b.entrees.piecesAttendues) ? b.entrees.piecesAttendues.length : 0;
-    const autres = [debits ? 'banque : débits à justifier' : '', entrees ? 'banque : entrées à expliquer' : '', pieces ? `banque : ${pieces} pièce${pieces > 1 ? 's' : ''} de plateforme attendue${pieces > 1 ? 's' : ''}` : '', nonJugees ? 'banque : entrées non jugées' : '', paypal, sig === null ? 'feuille à signer' : ''].filter(Boolean);
+    const histo = b && b.entrees ? (Array.isArray(b.entrees.ecarts) ? b.entrees.ecarts.length : 0) + (Array.isArray(b.entrees.historiquesNonLus) ? b.entrees.historiquesNonLus.length : 0) : 0; // 07/12 (COL12) : écart ou historique non lu
+    const autres = [debits ? 'banque : débits à justifier' : '', entrees ? 'banque : entrées à expliquer' : '', pieces ? `banque : ${pieces} pièce${pieces > 1 ? 's' : ''} de plateforme attendue${pieces > 1 ? 's' : ''}` : '', nonJugees ? 'banque : entrées non jugées' : '', histo ? `banque : ${histo} historique${histo > 1 ? 's' : ''} de plateforme à revoir (écart ou non lu)` : '', paypal, sig === null ? 'feuille à signer' : ''].filter(Boolean);
     return { ...a, pct: autres.length ? Math.min(a.pct, 99) : a.pct, autres };
   }
   function blocArrivee() {

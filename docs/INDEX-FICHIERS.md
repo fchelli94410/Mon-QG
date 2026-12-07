@@ -66,6 +66,7 @@
 | `api/_case_generique.js` | Case générique FCI « Factures et justificatifs du mois » (COL20, 06/12) : jamais verte seule, jugée sur les débits du mois (à justifier = rouge, mois non couvert = à vérifier) ; débit qui revient 2 mois de suite sans case = question « nouveau papier à suivre ? » |
 | `api/_lmnp_decisions.js` | Écritures LMNP de Franck (V6, 06/12, sorties de api/_lmnp.js) : décision sur un débit du pointage, réponse sur un document ou un fichier, dépense ajoutée et report mis à jour au registre ; porte d'écriture, file d'attente par fichier, nouvelle version si l'année est validée ; relecture des cellules du registre pour la réconciliation de nuit |
 | `api/_lmnp_entrees.js` | La banque LMNP juge aussi les entrées d'argent (COL12, 06/12) : recette de l'onglet Recettes (même montant à ±3 jours) ou versement d'une plateforme rapproché = classée ; virement entre tes comptes classé ; inconnue = question « c'est quoi ? » (decider_lmnp, libellé gardé) |
+| `api/_historique_versements.js` | Historique annuel des versements d'une plateforme relu (COL12, 07/12) : texte du PDF, CSV ou tableur → versements (date, montant) et total ; date ou montant à deviner, plusieurs montants sur une ligne, total annoncé différent = « non lu » |
 | `api/_facturx.js` | Factures électroniques reçues (COL10, 06/12) : lit le XML d'un PDF Factur-X, d'un UBL ou d'un CII (fournisseur, n°, date, HT, TVA, TTC, SIREN), sans plateforme ni abonnement ; le fichier d'origine n'est jamais modifié |
 | `api/_facture_controle.js` | Contrôles d'une facture de société (COL21, 06/12) : nom du client (Altedis ou autre = « à refaire au nom de FCI » ; illisible = « client non lu »), devise et rapprochement du débit en euros à 3 % près, fournisseur hors UE sans TVA = « TVA autoliquidée à vérifier » ; listes dans config/factures.json ; lancé par le robot des pièces à chaque lecture, pièces déjà lues relues sans IA (op `pieces-controle`, job « controle » de pieces.yml), montré par etat_gestion |
 | `api/_cloture.js` | Verrou des écritures, option B (S2, 05/12) : à la signature d’un exercice passé, instantané déposé dans OneDrive sans écraser et empreinte gardée ; recalculé chaque nuit, un centime de différence = alerte bloquante |
@@ -154,6 +155,7 @@
 | `public/lmnp-afaire.js` | Onglet « À faire » du LMNP sur téléphone : bandeau d'état, un seul bouton, manquants, tri replié, une ligne par bien |
 | `public/lmnp-etat39c.js` | Écran Déclaration du LMNP : annexe 2031 bis et état de suivi des amortissements écartés (art. 39 C), total et par bien |
 | `public/lmnp-suivi-deduits.js` | Écran Les chiffres du LMNP (L6, 07/12) : suivi à part par bien (calculé, déduit, ARD restant, preuve, montant à retirer du prix d'achat en cas de vente) |
+| `public/lmnp-pieces-attendues.js` | Onglet À faire du LMNP (COL12, 07/12) : pièces de plateforme attendues une à une (nom exact, dossier, date limite), écarts des historiques relus, historiques non lus |
 | `public/manifest.webmanifest` | Déclaration de l'appli installable (PWA) |
 | `public/ou-trouver.js` | Onglet « Collecte » commun à Perso et Chelsy : où trouver chaque document |
 
