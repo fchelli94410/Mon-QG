@@ -3,7 +3,7 @@
   const app = document.getElementById('app');
   const MOIS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const ETATS = { ok: 'Reçu', manque: 'Manquant', a_verifier: 'À vérifier', a_venir: 'À venir', introuvable: 'Introuvable' };
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); const PRENOM = esc((window.QG_REGLAGES || {}).prenom || ''); // 07/12 (T13) : lu dans public/reglages.js
   const GERANT = (((window.QG_REGLAGES || {}).societes || []).find((x) => x.gerant) || {}).court || ''; // 07/12 (T13) : société dont l’utilisateur est gérant (public/reglages.js)
   let an = new Date().getFullYear();
   let donnees = null;
@@ -159,7 +159,7 @@
     // Case réglée par une décision de Franck (« sans objet ») : pas de fichier à ouvrir
     if (c.etat === 'ok' && !(c.fichiers || []).length) {
       const sp0 = span > 1 ? ` colspan="${span}"` : '';
-      return `<td class="c ok"${sp0} title="Sans objet (décidé par Franck)"><span>${span > 1 ? '✓ Sans objet' : '✓'}</span></td>`;
+      return `<td class="c ok"${sp0} title="Sans objet (décidé par ${PRENOM})"><span>${span > 1 ? '✓ Sans objet' : '✓'}</span></td>`;
     }
     const titre = c.etat === 'ok' ? c.fichiers.map((f) => f.nom).join('\n') : `${ETATS[c.etat]}${c.limite ? ' (attendu avant le ' + c.limite.split('-').reverse().join('/') + ')' : ''}`;
     const sp = span > 1 ? ` colspan="${span}"` : '';

@@ -19,6 +19,7 @@ import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, etatDocuments, 
 import * as Fiches from './_coeur/fiches.js'; // 04/12 : fiches dossiers dans le cœur, copie Notion ensuite
 import * as QG from './_coeur/claude.js'; // 03/12 phase 2 : Claude lit et écrit d'abord dans le cœur
 import { verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes, repondreQuestion, demandesPourClaude, demandeFaite, reglerParClaude, poserParClaude } from './_coeur/pont.js';
+import { RE_SOI } from './_config.js';
 
 export {
   config, notion, notionErrorMessage, toItem, toProperties, patchItem, assurerNoublie, withRetry, readBody, DEFAULT_JOURNAL, DOMAINS,
@@ -102,7 +103,7 @@ export async function contexteRdv(atCal, evs) {
     if (!id) return;
     const d = await g(atCal, `/me/events/${encodeURIComponent(id)}?$select=organizer,attendees,bodyPreview,location`).catch(() => null);
     if (!d) return;
-    const gens = [d.organizer, ...(d.attendees || [])].map((x) => (x && x.emailAddress) || {}).filter((x) => x.address && !/altedis\.com$|chelli/i.test(x.address + ' ' + (x.name || '')));
+    const gens = [d.organizer, ...(d.attendees || [])].map((x) => (x && x.emailAddress) || {}).filter((x) => x.address && !RE_SOI.test(x.address + ' ' + (x.name || '')));
     const vus = new Set();
     // 18/11 (audit) : les invités en même temps (avant : un par un, jusqu'à ~17 s pour 5 invités)
     const uniques = gens.filter((p) => { const k = String(p.address).toLowerCase(); if (vus.has(k)) return false; vus.add(k); return true; });

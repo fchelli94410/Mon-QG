@@ -199,7 +199,7 @@ test('CON2 : le module et le script d’export n’appellent ni Vercel, ni Supab
   for (const f of ['../api/_conservation.js', '../api/_export_pdf.js', '../api/_export_tables.js', '../api/_secret.js', '../scripts/export-compta.mjs']) {
     const s = readFileSync(new URL(f, import.meta.url), 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
     assert.doesNotMatch(s, /supabase|notion|vercel|fetch\(|https?:\/\/|process\.env/i, f);
-    assert.deepEqual([...s.matchAll(/from '([^']+)'/g)].map((m) => m[1]).filter((m) => !m.startsWith('node:') && !['./_conservation.js', './_export_pdf.js', './_secret.js', '../api/_export_tables.js', '../api/_secret.js'].includes(m)), [], f);
+    assert.deepEqual([...s.matchAll(/from '([^']+)'/g)].map((m) => m[1]).filter((m) => !m.startsWith('node:') && !['./_conservation.js', './_export_pdf.js', './_secret.js', '../api/_export_tables.js', '../api/_secret.js', './_config.js'].includes(m)), [], f); // 07/12 (T13) : _config.js lit seulement config/ sur le disque
   }
 });
 

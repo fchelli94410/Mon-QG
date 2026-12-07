@@ -11,7 +11,7 @@ export function reglagesClient() {
     const g = GESTION.societes[s.id] || {}, e = entites.find((x) => x.entite === s.nom);
     return { id: s.id, nom: s.nom, court: s.court, principale: s.payeAbonnements, gerant: s.remunereGerant, dossier: e ? String(e.racine).split('/').pop() : '', ecran: g.ecran || {}, carte: g.carte || {} };
   });
-  return { prenom: String(PROFIL.prenom || ''), societes };
+  return { prenom: String(PROFIL.prenom || ''), nomComplet: String(PROFIL.nomComplet || ''), societes };
 }
 export const texteReglages = () => `// Fichier écrit par scripts/reglages-client.mjs depuis config/ : ne pas modifier à la main (T13).\nwindow.QG_REGLAGES = ${JSON.stringify(reglagesClient(), null, 1)};\n`;
 

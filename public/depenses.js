@@ -2,7 +2,7 @@
 // Données : /api/home?op=<société>&vue=depenses (rapprochement fait par le robot du pointage, robots/depenses.mjs).
 // D'abord les écarts à régler (une question à la fois, gros boutons), puis les notes de frais du mois, prêtes à imprimer.
 (function () {
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); const NOM_COMPLET = esc((window.QG_REGLAGES || {}).nomComplet || 'à remplir dans les réglages'); // 07/12 (T13) : lu dans public/reglages.js
   const eur = (n) => (n == null ? '–' : n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €');
   const date = (iso) => String(iso || '').split('-').reverse().join('/');
   const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -52,7 +52,7 @@
       body{font-family:Arial,sans-serif;margin:32px;color:#222}h1{font-size:20px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
       th,td{border:1px solid #999;padding:6px;text-align:left}td:nth-child(5){text-align:right;white-space:nowrap}.tot td{font-weight:bold}.sig{margin-top:40px;display:flex;justify-content:space-between}
       </style></head><body><h1>Note de frais ${esc(n.numero)}</h1>
-      <p>Société : <b>${esc(NOMS[n.societe] || n.societe)}</b><br>Bénéficiaire : Franck Chelli, gérant<br>Période : ${esc(nomMois(n.mois))}</p>
+      <p>Société : <b>${esc(NOMS[n.societe] || n.societe)}</b><br>Bénéficiaire : ${NOM_COMPLET}, gérant<br>Période : ${esc(nomMois(n.mois))}</p>
       ${tableNote(n)}
       <p>Dépenses engagées dans l’intérêt de la société, payées personnellement par le bénéficiaire. Justificatifs joints (copies fiables).<br>
       Remboursement par virement de la société, libellé « ${esc(n.numero)} ».</p>

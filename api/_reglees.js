@@ -3,7 +3,7 @@
 // Un point réglé n'est masqué que s'il porte exactement sur la même chose (empreinte = bien + document + période + code + montant).
 // Si le montant ou la période change, l'empreinte change : le constat réapparaît, avec la raison (« ce qui a changé »).
 // Jamais masquables : les erreurs d'intégrité de l'outil (totaux faux, centimes non entiers, état inconnu...).
-import { LMNP } from './_config.js';
+import { LMNP, PRENOM } from './_config.js';
 
 export const NON_MASQUABLES = new Set(['total_faux', 'compteur_bien_faux', 'etat_inconnu', 'ecart_somme', 'centimes_non_entiers', 'lecture_incomplete', 'ligne_registre_illisible', 'case_sans_periode', 'deduit_liasse_ecart', 'deduit_hors_bornes', 'calcul_impossible', 'bien_ambigu', 'avant_debut', 'liasse_doublon', 'registre_doublon']); // 07/12 (L6) : liasse ≠ calcul, déduit hors bornes, calcul impossible, deux biens sous un nom
 export const STATUTS = ['regle', 'clos'];
@@ -24,7 +24,7 @@ export function normaliserEntree(e = {}) {
   if (!e.empreinte && !(Array.isArray(e.mots) && e.mots.length)) erreurs.push('ni empreinte ni mots-clés');
   if (e.statut && !STATUTS.includes(e.statut)) erreurs.push('statut inconnu');
   if (erreurs.length) return { erreurs };
-  return { entree: { id: e.id || `pr-${norm(e.sujet).replace(/[^a-z0-9]+/g, '-').slice(0, 40)}-${e.date}`, empreinte: e.empreinte || null, mots: (e.mots || []).map(norm), sujet: e.sujet, decision: e.decision || '', par: e.par || 'Franck', date: e.date, preuve: e.preuve, statut: e.statut || 'regle' } };
+  return { entree: { id: e.id || `pr-${norm(e.sujet).replace(/[^a-z0-9]+/g, '-').slice(0, 40)}-${e.date}`, empreinte: e.empreinte || null, mots: (e.mots || []).map(norm), sujet: e.sujet, decision: e.decision || '', par: e.par || `${PRENOM}`, date: e.date, preuve: e.preuve, statut: e.statut || 'regle' } };
 }
 
 // 04/12 (audit LMNP-M3) : un mot-clé chiffré (« 120 », « 23 361 ») ne compte que comme nombre entier : « 120 » ne reconnaît

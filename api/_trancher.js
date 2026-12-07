@@ -6,6 +6,7 @@
 import { enFile } from './_porte.js';
 import { noteProuvee } from './_verite.js';
 import { noterChiffreDans, valeursAuChoix } from './_chiffres_connus.js';
+import { PRENOM } from './_config.js';
 
 const jourParis = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(t));
 /** Valeurs prouvées d'une note, chacune avec sa pièce (nom, empreinte), sans doublon de montant. @param {any} n */
@@ -41,7 +42,7 @@ export async function trancher(b, m, quand = new Date().toISOString()) {
       if (!n) return { erreur: 'chiffre introuvable' };
       if (!valeursAuChoix(n).some((x) => Math.abs(x) === Math.abs(montant))) return { erreur: `valeur hors du choix (${valeursAuChoix(n).join(' € / ') || 'aucun conflit'})` };
       const c = n.cle || cle; // 9e relecture : la note garde toujours sa clé, même pour un POST sans clé
-      await m.etatEcrire('chiffres_connus', noterChiffreDans(notes, { an, cle: c, libelle: n.libelle, montant, decision: { par: 'Franck', via: 'écran', quand } }, jourParis(quand)));
+      await m.etatEcrire('chiffres_connus', noterChiffreDans(notes, { an, cle: c, libelle: n.libelle, montant, decision: { par: `${PRENOM}`, via: 'écran', quand } }, jourParis(quand)));
       const relu = ((await m.etatLire('chiffres_connus')) || {})[`annee${an}`] || [];
       const g = relu.find((x) => x && (c ? x.cle === c : String(x.libelle).toLowerCase() === String(n.libelle).toLowerCase()) && x.decision && x.decision.quand === quand);
       if (g) return { ok: true, an, libelle: g.libelle, montant: g.montant, decision: g.decision };
@@ -55,7 +56,7 @@ export async function trancher(b, m, quand = new Date().toISOString()) {
  */
 export async function opTrancher(req, res, { send, guard, isLoggedIn, depot }) {
   if (req.method === 'POST') {
-    if (!isLoggedIn(req)) return send(res, 401, { error: 'login', message: 'Seul Franck, connecté à l’appli, peut trancher.' });
+    if (!isLoggedIn(req)) return send(res, 401, { error: 'login', message: `Seul ${PRENOM}, connecté à l’appli, peut trancher.` });
   } else if (!guard(req, res)) return;
   const m = depot || (await import('./_souvenirs.js'));
   try {

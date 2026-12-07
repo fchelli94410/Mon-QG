@@ -9,7 +9,7 @@ import { jourParis, ajouterJours } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement, relancesADecider } from './regles.js';
 import { jugerDoublon, choisirDossier } from './juge.js';
 import { lireReponse, titreRepondre, echecLecture, lectureRatee } from './lecteur.js';
-import { guichet, brancheCoach, choixReel } from './guichet.js';
+import { guichet, brancheCoach, choixReel } from './guichet.js'; import { PRENOM } from '../_config.js';
 
 export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg', juge = jugerDoublon, choisir = choisirDossier, lire = lireReponse } = {}) {
   const trace = async (table, element, action, avant, apres, par = qui) => {
@@ -55,7 +55,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       const resultat = await executer(q.action, choix);
       await trace('qg_questions', q.id, 'repondue', null, { choix });
       // F : réponse notée tout de suite au journal et sur la fiche du sujet ; vaut aussi pour les questions rattachées
-      await leGuichet().apresReponse(prise, choix, { par: qui === 'claude' ? 'Franck (via Claude)' : 'Franck' }).catch((e) => console.warn('après réponse', e.message));
+      await leGuichet().apresReponse(prise, choix, { par: qui === 'claude' ? `${PRENOM} (via Claude)` : `${PRENOM}` }).catch((e) => console.warn('après réponse', e.message));
       return { question: prise, resultat, avant: avantRes };
     } catch (e) {
       // l'action a échoué : la question est rendue, Franck pourra répondre à nouveau

@@ -2,7 +2,7 @@
 // Les règles et les chiffres sont côté serveur (api/_perso.js) ; « Ce qui manque » vient de api/_gestion.js (catalogue perso).
 (function () {
   const app = document.getElementById('app');
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); const PRENOM = esc((window.QG_REGLAGES || {}).prenom || ''); // 07/12 (T13) : lu dans public/reglages.js
   const eur = (n) => (n == null ? '–' : Math.round(n).toLocaleString('fr-FR') + ' €');
   const dateFr = (iso) => String(iso || '').split('-').reverse().join('/');
   let onglet = new URLSearchParams(location.search).get('o') || 'manque';
@@ -229,7 +229,7 @@
     return `<section class="bloc"><h2>Loi de finances de l’an prochain : ${esc(l.statut || '')}</h2>
       ${(l.alertes || []).map((a) => `<p>⚠ ${esc(a)}</p>`).join('')}
       ${l.etape ? `<p class="sous">${esc(l.etape)}</p>` : ''}
-      <ul class="points">${(l.mesures || []).map((m) => `<li>${m.applicable ? '✅' : '⏳'} <b>${esc(m.sujet)}</b> : ${esc(m.texte)}${m.effet ? `<br><span class="sous">Pour Franck : ${esc(m.effet)}</span>` : ''}</li>`).join('')}</ul>
+      <ul class="points">${(l.mesures || []).map((m) => `<li>${m.applicable ? '✅' : '⏳'} <b>${esc(m.sujet)}</b> : ${esc(m.texte)}${m.effet ? `<br><span class="sous">Pour ${PRENOM} : ${esc(m.effet)}</span>` : ''}</li>`).join('')}</ul>
       <p class="sous">Suivi du ${esc(l.verifieLe || '?')} — ${esc(l.source || '')}</p></section>`;
   }
 
@@ -276,7 +276,7 @@
   function vueCourant() {
     const e = d.anEstime.sansSalaire;
     // 04/12 (audit M10) : la mention datée de la relance disparaît après sa date ; la phrase entière, après l'année estimée
-    const conseil = new Date().getFullYear() <= anE() && d.anEstime.conseil ? ` ${esc(d.anEstime.conseil)}` : ''; // 07/12 (T13) : conseil lu dans config/perso.json
+    const rel = d.anEstime.conseilRelance && new Date() <= new Date(d.anEstime.conseilRelance + 'T23:59:59') ? ` (relance du ${String(d.anEstime.conseilRelance).split('-').reverse().join('/')})` : ''; const conseil = new Date().getFullYear() <= anE() && d.anEstime.conseil ? ` ${esc(String(d.anEstime.conseil).replace(/\.?$/, rel + '.'))}` : ''; // 07/12 (T13) : conseil lu dans config/perso.json
     const tete = `${alerteOneDrive(d)}<section class="bloc"><h2>Au fil de l’eau</h2><p class="sous">Chaque papier fiscal qui arrive par mail (relevé fiscal des banques, attestation PER, intérêts d’emprunt, reçu de don) est rangé tout seul dans le dossier des impôts « Revenus ${anE()} », avec un nom clair. Les autres sont à télécharger : la liste dit où.</p>
       <p class="phrase">Impôt ${anE()} estimé sans salaire de ${esc(GERANT)} : <b>${eur(e.impotFinal)}</b> (Pinel perdu : ${eur(e.pinelPerdu)}).${conseil}</p></section>`;
     if (!manque) return tete + '<p class="charge">Lecture de OneDrive…</p>';

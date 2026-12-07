@@ -5,7 +5,7 @@
 import { scryptSync, createHash } from 'node:crypto';
 import { COLONNES, extractionWord } from './_sites.js';
 import { secretDeSaisie } from './_secret.js';
-import { dossierProfil } from './_config.js';
+import { dossierProfil, PRENOM } from './_config.js';
 
 const aujParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 // Colonnes du Word comparées à l'outil : les 6 tenues par l'outil. « Description », « Description 2 » (colonnes de Franck)
@@ -158,7 +158,7 @@ export function validerNote(etat, releve, ou, releveLu, le) {
   if (x.vide !== false) return { erreur: 'texte illisible pour le robot : vérifie cet élément dans Word' };
   const notes = Array.isArray(etat && etat.notes) ? etat.notes : [];
   if (notes.some((n) => n.empreinte === empreinte && n.sel === sel)) return { notes, deja: true };
-  return { notes: [...notes, { empreinte: String(empreinte), sel: String(sel), le, par: 'validé par Franck' }].slice(-1000) };
+  return { notes: [...notes, { empreinte: String(empreinte), sel: String(sel), le, par: `validé par ${PRENOM}` }].slice(-1000) };
 }
 const jjmm = (j) => `${j.slice(8, 10)}/${j.slice(5, 7)}`;
 /**

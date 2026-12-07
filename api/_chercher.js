@@ -6,7 +6,7 @@ import { notion, withRetry } from './_lib.js';
 import { jetonServeur } from './_tri.js';
 import { chercher } from './_souvenirs.js';
 import { lienPC } from './_outlookpc.js';
-import { dossierProfil } from './_config.js';
+import { dossierProfil, PRENOM } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const net = (s) => String(s || '').replace(/['"]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -103,7 +103,7 @@ const fouilleur = (qs) => async (nom, fn, plein = 0) => fusionner(nom, qs, await
 // (avant : erreur seulement si TOUS échouaient, sinon « 0 trouvé » sans rien dire et Claude pouvait demander le document).
 export async function sourceCarte(at, qs) {
   const nomC = 'CARTE.md → bon dossier';
-  if (!at) return { source: nomC, erreur: 'connexion OneDrive à refaire dans Mon QG : lis CARTE.md (00 - Claude) avec ton connecteur avant de chercher ailleurs', trouve: null };
+  if (!at) return { source: nomC, erreur: `connexion OneDrive à refaire dans Mon QG : lis CARTE.md (${dossierProfil('claude')}) avec ton connecteur avant de chercher ailleurs`, trouve: null };
   try {
     const plan = dossiersDeLaCarte(await lireCarte(at), qs);
     const rates = new Map();
@@ -116,7 +116,7 @@ export async function sourceCarte(at, qs) {
     const res = /** @type {any} */ (plan.dossiers.length ? await fouilleur(qs)(nomC, dansLaCarte, 25) : { source: nomC, trouve: 0, resultats: [] });
     if (rates.size) res.erreur = [res.erreur, 'dossier(s) de la carte pas fouillé(s) : ' + [...rates].map(([d, m]) => `${d} (${m})`).join(', ')].filter(Boolean).join(' ; ');
     return { ...res, lu: CARTE, lignes_de_la_carte: plan.lignes, dossiers: plan.dossiers, ...(plan.dossiers.length ? {} : { note: 'aucun thème de la carte ne correspond à ces mots : reformule avec le nom de la société, du bien ou de la personne' }) };
-  } catch (e) { return { source: nomC, erreur: e.message + ' : lis CARTE.md (00 - Claude) avec ton connecteur avant de chercher ailleurs', trouve: null }; }
+  } catch (e) { return { source: nomC, erreur: e.message + ` : lis CARTE.md (${dossierProfil('claude')}) avec ton connecteur avant de chercher ailleurs`, trouve: null }; }
 }
 // requetes : 1 à 4 formulations (ex. ["facture eau ACCM", "ACCM", "Saur"]) — chaque source est fouillée avec chacune
 export async function chercherDocument(requetes) {
@@ -139,7 +139,7 @@ export async function chercherDocument(requetes) {
     cherche: qs,
     sources,
     a_fouiller_aussi_par_claude: [INDEX_PC],
-    ne_jamais_fouiller: "Gmail et Google Drive : Franck ne s'en sert pas",
-    consigne: "Commence par « CARTE.md → bon dossier », puis « Mémoire : tous les fichiers OneDrive » : si le document y est, réponds avec, sans fouiller plus loin. Si les mots de la demande ne sont pas ceux du rangement (ex. « holding » pour le nom de la société), relis lignes_de_la_carte et rappelle avec le nom de la société ou du bien. Sinon montre à Franck une ligne par source (jamais Gmail ni Google Drive). Si une source est en erreur ou pas fouillée, tu n'as PAS le droit de lui demander le document. Ne demande que s'il est introuvable partout ET indispensable."
+    ne_jamais_fouiller: `Gmail et Google Drive : ${PRENOM} ne s'en sert pas`,
+    consigne: `Commence par « CARTE.md → bon dossier », puis « Mémoire : tous les fichiers OneDrive » : si le document y est, réponds avec, sans fouiller plus loin. Si les mots de la demande ne sont pas ceux du rangement (ex. « holding » pour le nom de la société), relis lignes_de_la_carte et rappelle avec le nom de la société ou du bien. Sinon montre à ${PRENOM} une ligne par source (jamais Gmail ni Google Drive). Si une source est en erreur ou pas fouillée, tu n'as PAS le droit de lui demander le document. Ne demande que s'il est introuvable partout ET indispensable.`
   };
 }

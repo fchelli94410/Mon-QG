@@ -10,7 +10,7 @@
 // Réutilise : les cases du moteur « Ce qui manque » (limite, aDemander, demande), le style des relances
 // (api/_coeur/relanceBrouillon.js), le nom de fournisseur comparable (api/_boite_arrivee.js), le guichet des questions (clé unique).
 
-import { DEMANDES, LMNP } from './_config.js';
+import { DEMANDES, LMNP, PRENOM } from './_config.js';
 import { texteParDefaut, enHtml } from './_coeur/relanceBrouillon.js';
 import { normFournisseur } from './_boite_arrivee.js';
 
@@ -131,7 +131,7 @@ export function brouillonDemande(p) {
   const tete = pourMoi ? `${A_TRANSFERER}${qui ? ` (${qui})` : ''} : mets son adresse à la place de la tienne avant d'envoyer.\n\n` : '';
   const finObjet = pourMoi ? ` (${minuscule(A_TRANSFERER)})` : '';
   if (p.type === 'dernier-recours') {
-    const corps = `Bonjour,\n\nPouvez-vous me renvoyer ${quoi} ?\nJe ne le retrouve ni dans mes mails ni dans mes dossiers${p.limite ? ` (attendu au plus tard le ${fr(p.limite)})` : ''}.\n\nSincères Salutations.\nFranck`;
+    const corps = `Bonjour,\n\nPouvez-vous me renvoyer ${quoi} ?\nJe ne le retrouve ni dans mes mails ni dans mes dossiers${p.limite ? ` (attendu au plus tard le ${fr(p.limite)})` : ''}.\n\nSincères Salutations.\n${PRENOM}`;
     return { a: p.a || '', objet: `Demande (dernier recours) : ${p.doc} ${p.libelle}${qui ? ` – ${qui}` : ''}`.slice(0, 200), corps };
   }
   if (p.type === 'relance') {
@@ -139,7 +139,7 @@ export function brouillonDemande(p) {
     // la date de la demande dans l'objet : deux relances du même papier n'ont jamais le même objet (recherche par objet)
     return { a: p.a || '', objet: `Relance : ${p.doc} ${p.libelle}${qui ? ` – ${qui}` : ''} (demande du ${fr(p.demandeLe)})${finObjet}`.slice(0, 200), corps: tete + corps };
   }
-  const corps = `Bonjour,\n\nPouvez-vous m'envoyer ${quoi} ?\nJe ne l'ai pas encore reçu${p.limite ? ` et je l'attendais au plus tard le ${fr(p.limite)}` : ''}.\n\nSincères Salutations.\nFranck`;
+  const corps = `Bonjour,\n\nPouvez-vous m'envoyer ${quoi} ?\nJe ne l'ai pas encore reçu${p.limite ? ` et je l'attendais au plus tard le ${fr(p.limite)}` : ''}.\n\nSincères Salutations.\n${PRENOM}`;
   return { a: p.a || '', objet: `Demande : ${p.doc} ${p.libelle}${qui ? ` – ${qui}` : ''}${finObjet}`.slice(0, 200), corps: tete + corps };
 }
 
@@ -186,7 +186,7 @@ export function brouillon2072(s, an) {
   return {
     a: s.a || '',
     objet: `Déclaration 2072 ${an} – ${s.nom}`,
-    corps: `${prenom ? `Bonjour ${prenom},` : 'Bonjour,'}\n\nPouvez-vous m'envoyer la déclaration 2072 de ${s.nom} pour ${an}, avec l'annexe des associés (2072-A) ?\nJ'en ai besoin pour les déclarations de mai.\n\nSincères Salutations.\nFranck`
+    corps: `${prenom ? `Bonjour ${prenom},` : 'Bonjour,'}\n\nPouvez-vous m'envoyer la déclaration 2072 de ${s.nom} pour ${an}, avec l'annexe des associés (2072-A) ?\nJ'en ai besoin pour les déclarations de mai.\n\nSincères Salutations.\n${PRENOM}`
   };
 }
 

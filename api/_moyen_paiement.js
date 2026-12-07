@@ -19,7 +19,7 @@
 //   PayPal jugé avec ce pointage (pas relu). La table est gardée (qg_etat « moyens-paiement ») et rendue par etat_gestion,
 //   filtrée par société (futur tableau des sites, COL14).
 // Règles pures + robot à dépendances injectables (tests/moyen-paiement.test.js).
-import { POINTAGE, SOCIETES_TENUES, SOCIETE_ABONNEMENTS, RE_DEBUT_SOCIETE, societeDuCompte } from './_config.js';
+import { POINTAGE, SOCIETES_TENUES, SOCIETE_ABONNEMENTS, RE_DEBUT_SOCIETE, societeDuCompte, PRENOM } from './_config.js';
 import { fournisseurDuLibelle } from './_papiers_demandes.js';
 import { valeurEtat } from './_etat.js';
 import { statutJuge } from './_banque_juge.js';
@@ -257,5 +257,5 @@ export async function moyensPourEtat({ at, an, lire, societe } = /** @type {any}
   const v = valeurEtat(await (lire || (await import('./_souvenirs.js')).etatLire)(CLE_ETAT).catch(() => null));
   const r = v || await calculerMoyens({ at, an: an || new Date().getFullYear() });
   const { _maj, ...m } = /** @type {any} */ (r), f = DE_SOCIETE[String(societe || '')];
-  return { ...m, ...(f ? { table: (m.table || []).filter(f), rib_a_changer: SOCIETE_ABONNEMENTS && societe === SOCIETE_ABONNEMENTS.id ? m.rib_a_changer || [] : [] } : {}), ...(v ? {} : { calcule: 'en direct (le robot de nuit ne l’a pas encore gardé)' }), consigne: `rib_a_changer : à dire à Franck (H4 : mettre la carte ou le RIB de ${S_ABO} sur le site) ; doit_payer « à trancher » : decider_lmnp ou decider_gestion.` };
+  return { ...m, ...(f ? { table: (m.table || []).filter(f), rib_a_changer: SOCIETE_ABONNEMENTS && societe === SOCIETE_ABONNEMENTS.id ? m.rib_a_changer || [] : [] } : {}), ...(v ? {} : { calcule: 'en direct (le robot de nuit ne l’a pas encore gardé)' }), consigne: `rib_a_changer : à dire à ${PRENOM} (H4 : mettre la carte ou le RIB de ${S_ABO} sur le site) ; doit_payer « à trancher » : decider_lmnp ou decider_gestion.` };
 }

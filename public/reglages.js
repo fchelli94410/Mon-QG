@@ -1,6 +1,7 @@
 // Fichier écrit par scripts/reglages-client.mjs depuis config/ : ne pas modifier à la main (T13).
 window.QG_REGLAGES = {
  "prenom": "Franck",
+ "nomComplet": "Franck Chelli",
  "societes": [
   {
    "id": "fci",

@@ -8,7 +8,7 @@ import { releve, comptes, lireConnus, ecarts, total, motsDesReglages, MOTS_FIXES
 
 // Nombre de cas de la liste le 07/12/2026 (1 074 au point 1 ; années corrigées au point 2 ; arborescence OneDrive ajoutée
 // au relevé au point 3). La liste ne peut que baisser : la remonter demande de changer ce nombre ici, et la relecture le refuse.
-const PLAFOND = 414;
+const PLAFOND = 59;
 
 const liste = releve();
 const actuel = comptes(liste);
@@ -70,4 +70,26 @@ test('T13 : sociétés tenues, société des abonnements et du gérant lues dans
   assert.equal(C.SOCIETE_GERANT && C.SOCIETE_GERANT.id, (tenues.find((s) => s.remunereGerant) || {}).id);
   for (const s of tenues) { assert.ok(C.RE_DEBUT_SOCIETE.test(`${s.court || s.nom} compte`)); assert.equal(C.societeTenue(s.id).id, s.id); }
   assert.equal(C.societeDuCompte('Compte inconnu'), null);
+});
+
+// Point 5 (07/12) : prénom, nom, signature et adresses mail lus dans config/profil.json ; mêmes résultats qu'avant sur SES adresses.
+test('T13 point 5 : adresses de l’utilisateur lues dans les réglages, mêmes réponses qu’avant', async () => {
+  const C = await import('../api/_config.js');
+  const { A_MOI } = await import('../api/_liens.js');
+  const { estMoi } = await import('../api/_coeur/regles.js');
+  const { MOI_MAIL } = await import('../api/_tri.js');
+  const ANCIEN_A_MOI = /^(fchelli(\+[^@]*)?@altedis\.com|chellifranck@gmail\.com|.*@fci-consulting\.fr|ancien-compte\.fchelli@altedis\.com)$/i;
+  const ANCIEN_MOI_MAIL = /fchelli@altedis\.com|@fci-consulting\.fr|^\/o=/i;
+  const essais = ['fchelli@altedis.com', 'fchelli+ranger@altedis.com', 'FChelli@Altedis.com', 'chellifranck@gmail.com', 'cf@fci-consulting.fr',
+    'ancien-compte.fchelli@altedis.com', 'bob@altedis.com', 'afchelli@altedis.com.evil.fr', 'contact@fideliance.fr', '/O=EXCHANGELABS/OU=X', ''];
+  for (const a of essais) {
+    assert.equal(A_MOI.test(a), ANCIEN_A_MOI.test(a), `A_MOI ${a}`);
+    assert.equal(MOI_MAIL.test(a), ANCIEN_MOI_MAIL.test(a), `MOI_MAIL ${a}`);
+  }
+  assert.equal(estMoi('fchelli+justif@altedis.com'), true);
+  assert.equal(estMoi('quelquun@exemple.fr'), false);
+  assert.equal(C.PRENOM, JSON.parse(fs.readFileSync(new URL('../config/profil.json', import.meta.url), 'utf8')).prenom);
+  for (const f of ['api/_coeur/regles.js', 'api/_liens.js', 'api/_tri.js', 'api/_coeur/relanceBrouillon.js', 'api/_dossiers.js']) {
+    assert.doesNotMatch(fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''), /fchelli@|chellifranck|fci-consulting|06\.50/, `${f} : adresse ou téléphone écrit dans le code`);
+  }
 });

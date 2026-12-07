@@ -9,6 +9,7 @@ import { LMNP } from '../api/_config.js';
 const L = /** @type {any} */ (LMNP);
 const copie = () => ({ ...JSON.parse(JSON.stringify(L.deduitsHistorique)), repartitionDecidee: null }); // cas « pas encore décidé »
 
+const REGLAGES = (() => { const w = {}; new Function('window', readFileSync(new URL('../public/reglages.js', import.meta.url), 'utf8'))(w); return w.QG_REGLAGES; })(); // 07/12 (T13) : réglages des écrans
 test('L6 historique : vraies données chargées sans aucun constat (cumuls, totaux de liasse, chaîne 39 C, ouverture 2025)', async () => {
   const s = await suiviAvecConfig(2026, []);
   assert.deepEqual(s.historique.constats, []);
@@ -94,7 +95,7 @@ test('L6 historique : proposition au prorata = proposition seulement, sommes jus
 });
 
 test('L6 historique : affichage à l’écran LMNP (fichier à part, esc partout, non trouvé jamais 0, proposition non appliquée)', async () => {
-  const window = /** @type {any} */ ({}); new Function('window', readFileSync(new URL('../public/lmnp-historique.js', import.meta.url), 'utf8'))(window);
+  const window = /** @type {any} */ ({ QG_REGLAGES: REGLAGES }); new Function('window', readFileSync(new URL('../public/lmnp-historique.js', import.meta.url), 'utf8'))(window);
   const s = await suiviAvecConfig(2026, []);
   const html = window.LMNPHistorique(s.historique, { esc: (x) => String(x).replace(/</g, '&lt;'), eur: (c) => `${c / 100} €` });
   assert.match(html, /id="lmnp-historique"/); assert.match(html, /non trouvé/); assert.match(html, /déduit de la chaîne/);

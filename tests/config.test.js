@@ -47,7 +47,7 @@ function instantane() {
   delete out.etatPerso.comparaisons; delete out.etatPerso.anClos.cases2042; // 05/12 (faille A08) : testé dans tests/comparer-cases.test.js
   delete out.etatPerso.anClos.rejoue; delete out.etatPerso.anClos.rejoueAvecPinel; // 05/12 (exigence P1) : testés dans tests/perso.mjs
   delete out.etatPerso.aVerifier; delete out.etatPerso.anClos.aVerifier; // 06/12 (P7) : points « à vérifier », testés dans tests/avant-depot.test.js
-  delete out.etatPerso.anEstime.conseil; // 07/12 (T13) : conseil de l'année lu dans config/perso.json, testé ci-dessous
+  delete out.etatPerso.anEstime.conseil; delete out.etatPerso.anEstime.conseilRelance; // 07/12 (T13) : conseil de l'année lu dans config/perso.json, testé ci-dessous
   delete out.etatFci.anClos.argent; delete out.etatChelsy.anClos.argent; delete out.etatChelsy.anClos.sciNoms; // 07/12 (T13) : lignes « Argent et dettes » (libellés de config/<id>.json), testées dans tests/valeurs-en-dur.test.js
   delete out.etatChelsy.anClos.sci; // 05/12 (exigence C3) : comptes des SCI, testés dans tests/participations.test.js
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) delete d.banque; // 05/12 (COL12) : testé dans tests/banque-juge-entrees.test.js

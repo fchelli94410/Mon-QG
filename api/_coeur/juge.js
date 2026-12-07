@@ -4,6 +4,7 @@
 // seule que si elle est sûre à 90 % ou plus ; sinon la question Oui/Non reste posée à Franck.
 // Rien n'est supprimé : une réunion range l'une des deux lignes et garde son texte dans l'autre (historique).
 
+import { PRENOM } from '../_config.js';
 export const CERTITUDE_MIN = 90;
 
 const decrire = (x) => [
@@ -13,7 +14,7 @@ const decrire = (x) => [
   x.date || x.prochaine ? `date : ${x.date || x.prochaine}` : ''
 ].filter(Boolean).join(' · ');
 
-const CONSIGNE = (genre) => `Tu aides Franck à ne pas avoir deux fois la même ${genre === 'relance' ? 'attente (réponse attendue de quelqu’un)' : 'tâche'} dans sa liste.
+const CONSIGNE = (genre) => `Tu aides ${PRENOM} à ne pas avoir deux fois la même ${genre === 'relance' ? 'attente (réponse attendue de quelqu’un)' : 'tâche'} dans sa liste.
 Deux lignes sont « la même » si faire l'une rend l'autre inutile (même but, même personne ou organisme), même formulées autrement
 (ex. « Retire tes actifs de Binance avant le 31/12 » et « Vider le compte Binance avant le 29/11 » = même chose).
 Elles sont « différentes » si ce sont deux actions distinctes, même dans le même dossier (ex. « Payer la taxe d'habitation Arles » et
@@ -59,7 +60,7 @@ export async function appelIA(texte, { maxTokens = 200 } = {}) {
 export async function choisirDossier(el, dossiers, { ia = appelIA } = {}) {
   if (!dossiers || !dossiers.length) return { verdict: 'doute', choix: [] };
   const liste = dossiers.map((d, i) => `${i + 1}. ${d.titre}${d.ou ? ' — ' + String(d.ou).slice(0, 120) : ''}${d.contact ? ' (contact : ' + String(d.contact).slice(0, 60) + ')' : ''}`).join('\n');
-  const texte = `Franck suit ses affaires par dossiers. Dis à quel dossier appartient la ${el.objet ? 'attente' : 'tâche'} ci-dessous.
+  const texte = `${PRENOM} suit ses affaires par dossiers. Dis à quel dossier appartient la ${el.objet ? 'attente' : 'tâche'} ci-dessous.
 Réponds « 0 » si elle n'appartient à aucun dossier (petite action isolée).
 Réponds UNIQUEMENT en JSON : {"numero": n, "certitude": 0-100, "autres": [n, n]} (autres = 2 autres dossiers possibles, s'il y en a).
 

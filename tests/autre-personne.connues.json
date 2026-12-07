@@ -1,68 +1,20 @@
 {
  "note": "Fuites connues (07/12/2026, exigence T13) : valeurs de Franck encore fournies par le code quand les réglages sont ceux d'une autre personne. À corriger par les points 2 à 5 ; la liste ne fait que baisser.",
  "fuites": {
-  "_echanges.js|CONSIGNE_ECHANGES": [
-   "franck"
-  ],
-  "_export_tables.js|TABLES": [
-   "franck"
-  ],
-  "_fiche_passage.js|LIBELLE_VALIDATION": [
-   "franck"
-  ],
-  "_fiche_passage.js|MODE_FRANCK": [
-   "franck"
-  ],
-  "_fiche_passage.js|REGLES": [
-   "franck"
-  ],
   "_gestion.js|SOCIETES": [
    "trident"
-  ],
-  "_liens.js|A_MOI": [
-   "altedis"
   ],
   "_lmnp.js|BIENS": [
    "montevrain"
   ],
-  "_lmnp_entrees.js|CONSIGNE_ENTREES_LMNP": [
-   "franck"
-  ],
-  "_lmnp_entrees.js|CONSIGNE_HISTORIQUES_LMNP": [
-   "franck"
-  ],
-  "_outils_aides.js|MOI_MAIL": [
-   "altedis"
-  ],
   "_outils_aides.js|RAPPEL": [
    "franck"
   ],
-  "_outils_aides.js|REGLES": [
-   "franck"
-  ],
-  "_outils_dossiers.js|OUTILS": [
-   "franck"
-  ],
-  "_outils_journee.js|OUTILS": [
-   "franck",
-   "frederic"
-  ],
   "_outils_notes.js|OUTILS": [
-   "franck",
-   "sylvain"
-  ],
-  "_reglees.js|REGLES_INITIALES": [
    "franck"
   ],
   "_regles.js|RAPPEL": [
    "franck"
-  ],
-  "_tri.js|MOI": [
-   "altedis",
-   "chelli"
-  ],
-  "_tri.js|MOI_MAIL": [
-   "altedis"
   ]
  }
 }

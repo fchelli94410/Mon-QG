@@ -27,7 +27,7 @@
 import { jugerEntrees, cleLibelle } from './_banque_entrees.js';
 import { fichierBanque } from './_banque_societe.js';
 import { dateRegistre, centimes } from './_lmnp_calculs.js';
-import { POINTAGE, LMNP as CONFIG_LMNP } from './_config.js';
+import { POINTAGE, LMNP as CONFIG_LMNP, PRENOM } from './_config.js';
 import { TOLERANCE_EUROS_CENTIMES } from './_rapprochement.js'; // V5 : aucune tolérance en euros
 import { porteEcriture, avecVersion, enFile } from './_porte.js';
 import { anValide } from './_lmnp_dates.js';
@@ -284,7 +284,7 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   };
 }
 
-export const CONSIGNE_ENTREES_LMNP = "Chaque entrée « c'est quoi ? » : cherche-la (onglet Recettes du registre, relevé de la plateforme, mails) ; sinon demande à Franck. Réponse : decider_lmnp avec cle = banque.entrees.questions[].cle, decision = ce que c'est en clair (ex. « caution du locataire, à rendre »), libelle = banque.entrees.questions[].libelle.";
+export const CONSIGNE_ENTREES_LMNP = `Chaque entrée « c'est quoi ? » : cherche-la (onglet Recettes du registre, relevé de la plateforme, mails) ; sinon demande à ${PRENOM}. Réponse : decider_lmnp avec cle = banque.entrees.questions[].cle, decision = ce que c'est en clair (ex. « caution du locataire, à rendre »), libelle = banque.entrees.questions[].libelle.`;
 export const CONSIGNE_PIECES_LMNP = "Chaque entrée de banque.entrees.piecesAttendues : télécharge la pièce nommée (piece) sur le site de la plateforme et range-la dans le dossier LMNP du bien, nom comme indiqué ; ou, si tu sais ce que c'est, decider_lmnp (cle, decision, libelle). Après la date limite, elle devient une question obligatoire.";
 // 8e relecture : où télécharger l'export CSV de chaque plateforme (consigne donnée à Franck pour un historique non lu).
 // Chemins relevés le 07/12/2026 dans les pages d'aide officielles : Airbnb (airbnb.com/help/article/3632),
@@ -298,11 +298,11 @@ const OU_CSV = {
 };
 export const ouCSV = (pf) => `télécharge l'export CSV de la plateforme (${OU_CSV[/** @type {keyof typeof OU_CSV} */ (pf)] || `${pf} : export CSV ou tableur des versements de l'année`}) et range-le dans le même dossier`;
 export const CONSIGNE_HISTORIQUES_LMNP = "banque.entrees.ecarts : total d'un historique annuel de plateforme différent des entrées reçues : "
-  + "cherche le versement manquant ou en trop (autre compte, relevé pas encore pointé) et dis-le à Franck. "
+  + `cherche le versement manquant ou en trop (autre compte, relevé pas encore pointé) et dis-le à ${PRENOM}. `
   + "banque.entrees.historiquesNonLus : fichier illisible, il ne classe rien : télécharge l'export CSV (ou tableur) de la plateforme et range-le dans le même dossier "
   + "(où le trouver : dit dans chaque ligne ; Airbnb : Revenus > Historique des transactions > Exporter en CSV ; Booking : Extranet > Comptabilité > relevés de versement ; Abritel : Paiements > Relevés et rapports > Versements) ; un PDF ne se lit que si ses montants restent sous 1 000 € (sans milliers) et qu'il annonce son total. "
   + "banque.entrees.historiquesIgnores : fichier écarté parce qu'un autre fichier lu couvre le même historique (ex. CSV lu, PDF ignoré) : rien à faire. "
-  + "banque.entrees.mentions : lignes d'historique ignorées (versement non effectué ou non prouvé), à dire à Franck si une entrée reste en question.";
+  + `banque.entrees.mentions : lignes d'historique ignorées (versement non effectué ou non prouvé), à dire à ${PRENOM} si une entrée reste en question.`;
 /**
  * Entrées du pointage déposé, jugées avec le registre et les décisions du moment (résumé pour l'écran et etat_lmnp).
  * Onglets Recettes et Charges lus une seule fois par calcul (lire.registre). Entrées au-delà de la coupure du dépôt : alerte.

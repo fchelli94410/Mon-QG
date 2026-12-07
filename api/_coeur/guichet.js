@@ -13,7 +13,7 @@
 
 import { classerDemande } from '../_bilan_nuit.js';
 import { empreinte, sansAccents } from './texte.js';
-import { MOTS_UTILISATEUR } from '../_config.js';
+import { MOTS_UTILISATEUR, PRENOM } from '../_config.js';
 
 // ---------- Branchements (production par défaut ; remplacés dans les tests) ----------
 const PROD = {
@@ -499,7 +499,7 @@ export function guichet(k) {
 
   // F : la réponse de Franck est enregistrée tout de suite (journal + fiche « RÉGLÉ jj/mm » + étape retirée), et vaut
   // pour les questions fusionnées avec elle. Appelé par le cœur après repondre().
-  async function apresReponse(q, choix, { par = 'Franck' } = {}) {
+  async function apresReponse(q, choix, { par = `${PRENOM}` } = {}) {
     const ctx = q.contexte || {};
     // questions rattachées (même mail / fil / attente) : la même réponse s'applique
     for (const a of ctx.autres || []) {
@@ -537,7 +537,7 @@ export function guichet(k) {
         const memeSujet = dossier && fiche && id(fiche.id) === id(dossier);
         if (memeSujet && clos) raison = 'dossier clos dans une discussion avec Claude';
         // « ne plus demander » sur ce sujet (Franck, 04/12) : toutes ses questions se ferment
-        else if (memeSujet && /ne plus (me )?(le )?(demander|poser)|plus (aucune|de) question/i.test(norm(texte).replace(/[̀-ͯ]/g, ''))) raison = 'Franck : ne plus demander sur ce dossier';
+        else if (memeSujet && /ne plus (me )?(le )?(demander|poser)|plus (aucune|de) question/i.test(norm(texte).replace(/[̀-ͯ]/g, ''))) raison = `${PRENOM} : ne plus demander sur ce dossier`;
         else if ((memeSujet || !dossier) && CONCLU.test(texte) && couvre(texte, themeSens(q, fiche), { strict: !memeSujet })) raison = 'réponse donnée à Claude';
       }
       if (!raison) continue;

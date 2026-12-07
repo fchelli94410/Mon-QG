@@ -17,7 +17,7 @@ import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, objetN
 export const cleLien = (titre, ficheId) => 'lien:' + String(ficheId || '').replace(/-/g, '').slice(0, 32) + ':' + objetNu(titre).slice(0, 80);
 import { waitUntil } from '@vercel/functions';
 import { fichierTechnique, garderOcr } from './_scans.js'; export { fichierTechnique }; // 04/12 : règle des fichiers techniques dans _scans.js
-import { ligneFichier, syncOneDrive, reecrireRefus, garderRefus } from './_memoire_onedrive.js'; export { ligneFichier };
+import { ligneFichier, syncOneDrive, reecrireRefus, garderRefus } from './_memoire_onedrive.js'; export { ligneFichier }; import { PRENOM } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const base = () => (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
@@ -176,7 +176,7 @@ export async function etatMemoire() {
 const nouvelId = () => 'd' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 8);
 export function ligneDiscussion(d) {
   const faits = (d.faits || []).map((f) => '- ' + f).join('\n');
-  const echanges = (d.echanges || []).slice(-30).map((e) => `[${String(e.quand || '').slice(0, 16)}] Franck : ${e.franck || ''}\nClaude : ${e.claude || ''}`).join('\n');
+  const echanges = (d.echanges || []).slice(-30).map((e) => `[${String(e.quand || '').slice(0, 16)}] ${PRENOM} : ${e.franck || ''}\nClaude : ${e.claude || ''}`).join('\n');
   return { id: 'discussion:' + d.id, source: 'discussion', titre: d.titre || 'Discussion', personnes: d.sujets || '', texte: coupe([d.resume, faits, echanges].filter(Boolean).join('\n'), 12000), quand: d.maj || new Date().toISOString(), lien: null, meta: { discussion_id: d.id, debut: d.debut } };
 }
 export async function retenirDiscussion(a) {

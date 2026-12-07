@@ -5,14 +5,14 @@ import {
   relanceCreee, relanceModifiee, tacheModifiee, reglerParClaude, dayParis, allItems, norm, referencesDe, ajouterReferences, trouverDossier,
   MAIL_PARAM, avecMail, findProject, clip
 } from './_outils_aides.js';
-import { SOCIETES_TENUES } from './_config.js';
+import { SOCIETES_TENUES, PRENOM, dossierProfil } from './_config.js';
 import { avecSecretsMasques } from './_secret.js'; // V3 : mot de passe, code ou n° de carte masqué dans une note (titre de fiche refusé)
 
 export const OUTILS = [
   {
     name: 'chercher_document',
     title: 'Chercher un document partout',
-    description: "Trouve un document : lit d'abord CARTE.md (OneDrive 00 - Claude, où vit chaque dossier) et fouille le dossier qu'elle indique, cherche dans la liste de tous les fichiers OneDrive de la mémoire (1 s), puis fouille en un appel OneDrive, Outlook (mails et pièces jointes) et Notion (tâches, relances, journal), avec 1 à 4 formulations. Renvoie le résultat source par source. Ne fouille JAMAIS Gmail ni Google Drive : Franck ne s'en sert pas. Lecture seule.",
+    description: `Trouve un document : lit d'abord CARTE.md (OneDrive ${dossierProfil('claude')}, où vit chaque dossier) et fouille le dossier qu'elle indique, cherche dans la liste de tous les fichiers OneDrive de la mémoire (1 s), puis fouille en un appel OneDrive, Outlook (mails et pièces jointes) et Notion (tâches, relances, journal), avec 1 à 4 formulations. Renvoie le résultat source par source. Ne fouille JAMAIS Gmail ni Google Drive : ${PRENOM} ne s'en sert pas. Lecture seule.`,
     inputSchema: { type: 'object', required: ['requetes'], properties: { requetes: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 4, description: "Formulations à chercher, du plus précis au plus large (ex. [\"facture eau AAAA\", \"eau\", \"nom du fournisseur\"])" } } },
     annotations: { readOnlyHint: true },
     async run(a) { return chercherDocument(a.requetes); }
@@ -32,7 +32,7 @@ export const OUTILS = [
   {
     name: 'mon_dossier',
     title: 'Un dossier en détail',
-    description: "Pour « où en est X ? » : fiche complète d'un dossier de Franck + ses tâches ouvertes, relances, derniers mails reçus ET envoyés reliés, lignes du journal et discussions passées, lus dans l'index tenu à jour à chaque changement (moins d'une seconde). Recherche par mots du titre, nom ou adresse du contact, projet ou référence (n° de dossier, facture, réservation). Contenu de la fiche : où on en est, ce qu'on attend et de qui, prochaine étape, échéance, prochain point du Coach, historique daté, RÉFÉRENCES (n° client, contrats, téléphones, adresses, identifiants), tâches ouvertes. La fiche est un résumé écrit par Claude : si un fait paraît douteux, le mail fait foi (memoire), puis corrige la fiche avec maj_dossier. Donne l'id (vu dans le sommaire de lire_en_premier) ou des mots du titre. Cherche aussi dans les dossiers clos (archivés) si rien n'est ouvert. Lecture seule.",
+    description: `Pour « où en est X ? » : fiche complète d'un dossier de ${PRENOM} + ses tâches ouvertes, relances, derniers mails reçus ET envoyés reliés, lignes du journal et discussions passées, lus dans l'index tenu à jour à chaque changement (moins d'une seconde). Recherche par mots du titre, nom ou adresse du contact, projet ou référence (n° de dossier, facture, réservation). Contenu de la fiche : où on en est, ce qu'on attend et de qui, prochaine étape, échéance, prochain point du Coach, historique daté, RÉFÉRENCES (n° client, contrats, téléphones, adresses, identifiants), tâches ouvertes. La fiche est un résumé écrit par Claude : si un fait paraît douteux, le mail fait foi (memoire), puis corrige la fiche avec maj_dossier. Donne l'id (vu dans le sommaire de lire_en_premier) ou des mots du titre. Cherche aussi dans les dossiers clos (archivés) si rien n'est ouvert. Lecture seule.`,
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre, nom ou adresse du contact, projet ou référence (ex. « nom du contact », « nom de l’agence », « 5037839052 »).' } } },
     annotations: { readOnlyHint: true },
     async run(a) {
@@ -74,7 +74,7 @@ export const OUTILS = [
   {
     name: 'maj_dossier',
     title: 'Mettre à jour un dossier',
-    description: "Crée ou met à jour la fiche d'un dossier de Franck (info nouvelle, décision, démarche faite, réponse attendue). Champs : ou (où on en est, une phrase), attend (ce qu'on attend et de qui ; chaîne vide si plus rien), etape (la prochaine étape), question (la question Oui/Non que le Coach posera au prochain point, ex. « Documents de l'assureur reçus ? »), contact (nom + adresse mail : le robot repère alors seul ses mails), echeance (AAAA-MM-JJ, seulement une vraie date imposée ; '' pour retirer), long (objectif lointain), note (une ligne pour l'historique), clos (dossier terminé : la fiche est archivée, rien n'est supprimé). DOCUMENTS (liste cochable, 23/11) : chaque document attendu = une ligne dans documents_attendus ({libelle, mots}) ; mots = 2 à 4 mots que le nom du fichier portera (ex. « attestation interets bred AAAA ») ; le robot coche seul quand un fichier rangé porte TOUS ces mots et date d'après l'ajout ; cocher = [{libelle, fichier}] quand Claude a VU le fichier (nom en preuve) ; retirer_documents = [libellés]. Ne jamais dire « reçu » sans case cochée. Le prochain point est calculé tout seul selon l'urgence. Dossier nouveau : nouveau=true + titre + domaine + objectif (un dossier = un OBJECTIF à atteindre avec plusieurs étapes ; une seule chose à faire ou à attendre — un mail, une facture, une démarche — est une tâche : ajouter_tache ou ajouter_relance, jamais un dossier).",
+    description: `Crée ou met à jour la fiche d'un dossier de ${PRENOM} (info nouvelle, décision, démarche faite, réponse attendue). Champs : ou (où on en est, une phrase), attend (ce qu'on attend et de qui ; chaîne vide si plus rien), etape (la prochaine étape), question (la question Oui/Non que le Coach posera au prochain point, ex. « Documents de l'assureur reçus ? »), contact (nom + adresse mail : le robot repère alors seul ses mails), echeance (AAAA-MM-JJ, seulement une vraie date imposée ; '' pour retirer), long (objectif lointain), note (une ligne pour l'historique), clos (dossier terminé : la fiche est archivée, rien n'est supprimé). DOCUMENTS (liste cochable, 23/11) : chaque document attendu = une ligne dans documents_attendus ({libelle, mots}) ; mots = 2 à 4 mots que le nom du fichier portera (ex. « attestation interets bred AAAA ») ; le robot coche seul quand un fichier rangé porte TOUS ces mots et date d'après l'ajout ; cocher = [{libelle, fichier}] quand Claude a VU le fichier (nom en preuve) ; retirer_documents = [libellés]. Ne jamais dire « reçu » sans case cochée. Le prochain point est calculé tout seul selon l'urgence. Dossier nouveau : nouveau=true + titre + domaine + objectif (un dossier = un OBJECTIF à atteindre avec plusieurs étapes ; une seule chose à faire ou à attendre — un mail, une facture, une démarche — est une tâche : ajouter_tache ou ajouter_relance, jamais un dossier).`,
     inputSchema: { type: 'object', properties: {
       id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre, si pas d’id.' },
       nouveau: { type: 'boolean' }, titre: { type: 'string', maxLength: 60 }, domaine: { type: 'string', enum: DOMAINS },
@@ -134,7 +134,7 @@ export const OUTILS = [
   {
     name: 'mes_relances',
     title: 'Mes relances',
-    description: "Attentes (Franck attend une réponse) et échéances (date butoir) en cours : celles à relancer aujourd'hui ou en retard d'abord, puis les autres. Lecture seule. Avant d'en parler à Franck : cherche les éléments de l'attente (chercher_document, memoire), coche ce que tu trouves (modifier_relance avec la preuve) et ne lui demande que ce qui reste introuvable.",
+    description: `Attentes (${PRENOM} attend une réponse) et échéances (date butoir) en cours : celles à relancer aujourd'hui ou en retard d'abord, puis les autres. Lecture seule. Avant d'en parler à ${PRENOM} : cherche les éléments de l'attente (chercher_document, memoire), coche ce que tu trouves (modifier_relance avec la preuve) et ne lui demande que ce qui reste introuvable.`,
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     async run() {
@@ -147,12 +147,12 @@ export const OUTILS = [
   {
     name: 'ajouter_relance',
     title: 'Suivre une relance',
-    description: "Ajoute une attente (Franck attend une réponse de quelqu'un, ou veut retenter plus tard). Par défaut : envoyé aujourd'hui, prochaine relance dans 5 jours ouvrés. Si la relance remplace une tâche (Franck en parle depuis la carte de la tâche, ou dit « relance-moi demain » pour une tâche du jour), donne son id dans tache : la tâche est rangée (pas comptée faite) et sort de sa journée, la relance prend le relais. ÉCHÉANCE (Franck doit agir avant une date butoir, ex. « je dois vider Binance avant le 31/12 ») : donne date_limite ; elle entre dans sa journée la veille, « Continuer » ou « Finir ». ÉLÉMENTS : écris dossier « Qui : A, B et C » (une chose attendue par élément) ; chaque élément reçu (fichier rangé, mail de la même société, autre fil compris) se coche seul et l'attente se ferme quand tout est coché. Signer ou payer = ajouter_tache, pas une attente. Jamais d'attente sur un mail non envoyé (brouillon) : tâche « envoyer ».",
+    description: `Ajoute une attente (${PRENOM} attend une réponse de quelqu'un, ou veut retenter plus tard). Par défaut : envoyé aujourd'hui, prochaine relance dans 5 jours ouvrés. Si la relance remplace une tâche (${PRENOM} en parle depuis la carte de la tâche, ou dit « relance-moi demain » pour une tâche du jour), donne son id dans tache : la tâche est rangée (pas comptée faite) et sort de sa journée, la relance prend le relais. ÉCHÉANCE (${PRENOM} doit agir avant une date butoir, ex. « je dois vider Binance avant le 31/12 ») : donne date_limite ; elle entre dans sa journée la veille, « Continuer » ou « Finir ». ÉLÉMENTS : écris dossier « Qui : A, B et C » (une chose attendue par élément) ; chaque élément reçu (fichier rangé, mail de la même société, autre fil compris) se coche seul et l'attente se ferme quand tout est coché. Signer ou payer = ajouter_tache, pas une attente. Jamais d'attente sur un mail non envoyé (brouillon) : tâche « envoyer ».`,
     inputSchema: {
       type: 'object', required: ['dossier'],
       properties: { mail: MAIL_PARAM,
-        dossier: { type: 'string', description: 'Ce qu’on attend, court (pour une échéance : ce que Franck doit faire, verbe + objet).' },
-        date_limite: { type: 'string', description: 'AAAA-MM-JJ : date butoir. Seulement pour une échéance (Franck doit agir avant cette date), jamais pour une simple attente.' },
+        dossier: { type: 'string', description: `Ce qu’on attend, court (pour une échéance : ce que ${PRENOM} doit faire, verbe + objet).` },
+        date_limite: { type: 'string', description: `AAAA-MM-JJ : date butoir. Seulement pour une échéance (${PRENOM} doit agir avant cette date), jamais pour une simple attente.` },
         contact: { type: 'string' },
         envoye_le: { type: 'string', description: 'AAAA-MM-JJ, par défaut aujourd’hui.' },
         prochaine_relance: { type: 'string', description: 'AAAA-MM-JJ, par défaut dans 5 jours ouvrés.' },
@@ -160,7 +160,7 @@ export const OUTILS = [
         projet: { type: 'string' },
         notes: { type: 'string' },
         tache: { type: 'string', description: "id de la tâche que cette relance remplace (vu dans ma_journee ou mon_dossier) : elle est rangée, pas comptée faite." },
-        forcer: { type: 'boolean', description: 'À mettre à true seulement si Franck confirme que c’est une AUTRE attente qu’une relance proche déjà suivie.' }
+        forcer: { type: 'boolean', description: `À mettre à true seulement si ${PRENOM} confirme que c’est une AUTRE attente qu’une relance proche déjà suivie.` }
       }
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
@@ -170,13 +170,13 @@ export const OUTILS = [
         if (!QG.actif()) return { cree: false, raison: 'Les échéances demandent le cœur de Mon QG, inactif en ce moment : crée plutôt une tâche datée de la veille (ajouter_tache).' };
         const p = a.projet ? await findProject(a.projet).catch(() => null) : null;
         const n = await QG.creerRelance({ objet: a.dossier, contact: a.contact || null, prochaine: a.date_limite, dossier_id: p ? p.id : null, genre: 'echeance', forcer: !!a.forcer });
-        if (!n.cree) return { cree: false, deja: true, raison: n.question ? 'Une échéance proche existe : une question Oui/Non est posée à Franck dans Mon QG.' : 'Cette échéance est déjà suivie. Dis à Franck : « Déjà suivie. »', ...(n.relance ? { existante: QG.courteRelance(n.relance) } : {}) };
+        if (!n.cree) return { cree: false, deja: true, raison: n.question ? `Une échéance proche existe : une question Oui/Non est posée à ${PRENOM} dans Mon QG.` : `Cette échéance est déjà suivie. Dis à ${PRENOM} : « Déjà suivie. »`, ...(n.relance ? { existante: QG.courteRelance(n.relance) } : {}) };
         return avecMail(a, { cree: true, ...QG.courteRelance(n.relance), ...(p ? { rattachee_a: p.title } : {}) });
       }
       // 27/11 refonte : jamais deux relances pour la même attente (cas des 3 relances TH Arles)
       const v = a.forcer ? null : await verdictRelance({ dossier: a.dossier, contact: a.contact });
-      if (v && v.verdict === 'meme') return { cree: false, deja: true, raison: 'Cette attente est déjà suivie : ne la recrée pas. Pour changer sa date, modifier_relance avec son id. Dis à Franck : « Déjà suivie. »', existante: v.proche };
-      if (v && v.verdict === 'doute') return { cree: false, doublon_possible: true, raison: 'Une attente proche existe déjà (même personne ou même dossier). Pose UNE question Oui/Non à Franck : « C’est la même attente que « … » ? ». Oui = modifier_relance sur celle-ci. Non = renvoie avec forcer=true.', proches: [v.proche] };
+      if (v && v.verdict === 'meme') return { cree: false, deja: true, raison: `Cette attente est déjà suivie : ne la recrée pas. Pour changer sa date, modifier_relance avec son id. Dis à ${PRENOM} : « Déjà suivie. »`, existante: v.proche };
+      if (v && v.verdict === 'doute') return { cree: false, doublon_possible: true, raison: `Une attente proche existe déjà (même personne ou même dossier). Pose UNE question Oui/Non à ${PRENOM} : « C’est la même attente que « … » ? ». Oui = modifier_relance sur celle-ci. Non = renvoie avec forcer=true.`, proches: [v.proche] };
       const envoye = isDay(a.envoye_le) ? a.envoye_le : dayParis(new Date());
       const props = {
         Dossier: { title: [{ text: { content: clip(a.dossier) } }] },
@@ -194,7 +194,7 @@ export const OUTILS = [
       if (QG.actif()) {
         const p = a.projet ? await findProject(a.projet).catch(() => null) : null;
         const n = await QG.creerRelance({ objet: a.dossier, contact: a.contact || null, envoye_le: envoye, prochaine: isDay(a.prochaine_relance) ? a.prochaine_relance : null, dossier_id: p ? p.id : null });
-        if (!n.cree) return { cree: false, deja: true, raison: 'Cette attente est déjà suivie. Dis à Franck : « Déjà suivie. »', existante: QG.courteRelance(n.relance) };
+        if (!n.cree) return { cree: false, deja: true, raison: `Cette attente est déjà suivie. Dis à ${PRENOM} : « Déjà suivie. »`, existante: QG.courteRelance(n.relance) };
         let note;
         try { const pg = await pageNotion(); await QG.lierNotion('qg_relances', n.relance.id, pg.id); }
         catch (e) { note = 'Attente enregistrée ; la copie Notion a échoué (sans effet sur Mon QG).'; }
@@ -226,7 +226,7 @@ export const OUTILS = [
   {
     name: 'modifier_relance',
     title: 'Mettre à jour une relance',
-    description: "Met à jour une attente : action « relance » (Franck vient de relancer : compteur +1, prochaine relance dans 5 jours ouvrés sauf date donnée), « repondu » (la réponse est arrivée), « clos » (abandonné), ou simplement une nouvelle date. Donne l'id (vu dans mes_relances) ou des mots du dossier ; si plusieurs correspondent, demande lequel.",
+    description: `Met à jour une attente : action « relance » (${PRENOM} vient de relancer : compteur +1, prochaine relance dans 5 jours ouvrés sauf date donnée), « repondu » (la réponse est arrivée), « clos » (abandonné), ou simplement une nouvelle date. Donne l'id (vu dans mes_relances) ou des mots du dossier ; si plusieurs correspondent, demande lequel.`,
     inputSchema: {
       type: 'object',
       properties: {

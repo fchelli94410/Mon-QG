@@ -13,7 +13,7 @@
 // impossible » : mêmes règles, gardées là-bas (pas doublées ici). Secrets écrits : api/_secret.js.
 
 import { enFile } from './_porte.js';
-import { PERSO } from './_config.js'; // libellés de config/perso.json dans le dictionnaire des libellés (6e relecture)
+import { PERSO, PRENOM } from './_config.js'; // libellés de config/perso.json dans le dictionnaire des libellés (6e relecture)
 export const STATUTS = /** @type {const} */ (['vérifié', 'à revérifier', 'non vérifiable', 'contrôle impossible', 'non vérifié', 'compte clos', 'aucun document attendu']);
 export const STATUT_DEFAUT = 'non vérifié';
 export const JOURS_ALERTE = 7; // « contrôle impossible » depuis plus de 7 jours = alerte
@@ -550,18 +550,18 @@ export function chiffresAFaireVoir(notes, perso = null) {
   for (const [k, l] of Object.entries(notes || {})) if (/^annee20\d\d$/.test(k) && Array.isArray(l)) {
     const an = Number(k.slice(5));
     for (const x of l) {
-      if (noteAFaireVoir(x)) out.push({ an, libelle: x.libelle, montant: x.montant, source: x.source || '', decision: x.hors_libelle ? 'montant trouvé hors de son libellé (2 lectures), à faire voir à Franck' : 'illisible, à faire voir à Franck' });
+      if (noteAFaireVoir(x)) out.push({ an, libelle: x.libelle, montant: x.montant, source: x.source || '', decision: x.hors_libelle ? `montant trouvé hors de son libellé (2 lectures), à faire voir à ${PRENOM}` : `illisible, à faire voir à ${PRENOM}` });
       else if (x && x.conflit && x.conflit.prouve && noteProuvee(x)) {
         const toutes = [x, x.conflit, ...(x.conflit.autres || [])];
-        out.push({ an, libelle: x.libelle, montant: x.montant, source: x.source || '', autre: { montant: x.conflit.montant, source: x.conflit.source }, ...(x.conflit.autres ? { autres: x.conflit.autres.map((c) => ({ montant: c.montant, source: c.source })) } : {}), decision: `${toutes.length > 2 ? `${toutes.length} pièces prouvées disent` : 'deux pièces prouvées disent'} ${toutes.map((c) => `${fr(c.montant)} (${c.source})`).join(' et ')} : à faire voir à Franck, qui choisit d’un clic dans l’appli${x.proposition ? ` (proposé : ${fr(x.proposition.montant)}, « ${x.proposition.texte} »)` : ''}`, ...(x.proposition ? { proposition: x.proposition } : {}) });
-      } else if (x && x.proposition && noteProuvee(x)) out.push({ an, ...(x.cle ? { cle: x.cle } : {}), libelle: x.libelle, montant: x.montant, source: x.source || '', proposition: x.proposition, decision: `proposé : ${fr(x.proposition.montant)} au lieu de ${fr(x.montant)} (« ${x.proposition.texte} ») : à faire voir à Franck, qui choisit d’un clic dans l’appli` });
+        out.push({ an, libelle: x.libelle, montant: x.montant, source: x.source || '', autre: { montant: x.conflit.montant, source: x.conflit.source }, ...(x.conflit.autres ? { autres: x.conflit.autres.map((c) => ({ montant: c.montant, source: c.source })) } : {}), decision: `${toutes.length > 2 ? `${toutes.length} pièces prouvées disent` : 'deux pièces prouvées disent'} ${toutes.map((c) => `${fr(c.montant)} (${c.source})`).join(' et ')} : à faire voir à ${PRENOM}, qui choisit d’un clic dans l’appli${x.proposition ? ` (proposé : ${fr(x.proposition.montant)}, « ${x.proposition.texte} »)` : ''}`, ...(x.proposition ? { proposition: x.proposition } : {}) });
+      } else if (x && x.proposition && noteProuvee(x)) out.push({ an, ...(x.cle ? { cle: x.cle } : {}), libelle: x.libelle, montant: x.montant, source: x.source || '', proposition: x.proposition, decision: `proposé : ${fr(x.proposition.montant)} au lieu de ${fr(x.montant)} (« ${x.proposition.texte} ») : à faire voir à ${PRENOM}, qui choisit d’un clic dans l’appli` });
     }
   }
   for (const [k, a] of Object.entries(perso || {})) if (/^annee20\d\d$/.test(k)) {
     const ns = Array.isArray((notes || {})[k]) ? notes[k] : [];
     for (const c of chiffresDePerso(a)) {
       const n = conflitDe(ns, c);
-      if (n && !(n.conflit && n.conflit.prouve)) out.push({ an: Number(k.slice(5)), ...(c.cle ? { cle: c.cle } : {}), libelle: c.libelle, montant: n.montant, source: n.source || '', perso: c.montant, decision: `perso.json dit ${fr(c.montant)}, la pièce dit ${fr(n.montant)} (${n.source}) : à faire voir à Franck` });
+      if (n && !(n.conflit && n.conflit.prouve)) out.push({ an: Number(k.slice(5)), ...(c.cle ? { cle: c.cle } : {}), libelle: c.libelle, montant: n.montant, source: n.source || '', perso: c.montant, decision: `perso.json dit ${fr(c.montant)}, la pièce dit ${fr(n.montant)} (${n.source}) : à faire voir à ${PRENOM}` });
     }
   }
   return out;

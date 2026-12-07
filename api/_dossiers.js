@@ -7,7 +7,7 @@
 // - Nombre de relances : nombre de « Non » d'affilée ; Envoyé le : date du dernier fait nouveau.
 // Jamais de suppression : un sujet clos = case Archivé cochée.
 import { notion, withRetry, config, DEFAULT_JOURNAL } from './_lib.js';
-import { GESTION, LMNP } from './_config.js';
+import { GESTION, LMNP, PRENOM, SIGNATURE } from './_config.js';
 import * as F from './_coeur/fiches.js'; // 04/12 : fiches lues et écrites dans le cœur, copie Notion ensuite
 
 const TZ = 'Europe/Paris';
@@ -307,7 +307,7 @@ export async function questionsDuJour({ k = null } = {}) {
 // Autre chose : Franck en parle à Claude ; la fiche revient demain si rien n'a changé.
 export function texteRelance(d) {
   const quoi = d.fiche.attend || d.titre;
-  return `Bonjour,\n\nJe reviens vers vous au sujet de : ${quoi}.\nPouvez-vous me dire où en est ce dossier ?\n\nMerci par avance.\n\nSincères salutations.\n\nFranck CHELLI\n06.50.86.95.10`;
+  return `Bonjour,\n\nJe reviens vers vous au sujet de : ${quoi}.\nPouvez-vous me dire où en est ce dossier ?\n\nMerci par avance.\n\nSincères salutations.\n\n${SIGNATURE}`;
 }
 export function effetReponse(d, reponse, aujourdhui = dayParis()) {
   let f = { ...d.fiche };

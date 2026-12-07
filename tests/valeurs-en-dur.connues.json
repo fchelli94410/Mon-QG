@@ -4,121 +4,34 @@
   "api/_agenda_collecte.js": {
    "fournisseur:cleerz": 3
   },
-  "api/_banque_perso.js": {
-   "personne:franck": 1
-  },
-  "api/_bilan_nuit.js": {
-   "personne:franck": 1
-  },
   "api/_boite.js": {
-   "fournisseur:ag2r": 1,
-   "personne:chelli": 1,
-   "personne:franck": 1
-  },
-  "api/_boites.js": {
-   "personne:franck": 1
-  },
-  "api/_calendrier.js": {
-   "personne:franck": 1
-  },
-  "api/_cascade.js": {
-   "personne:franck": 1
-  },
-  "api/_chercher.js": {
-   "personne:franck": 2
-  },
-  "api/_chiffres_connus.js": {
-   "personne:franck": 3
-  },
-  "api/_coeur/brief.js": {
-   "personne:franck": 1
-  },
-  "api/_coeur/guichet.js": {
-   "personne:franck": 2
-  },
-  "api/_coeur/index.js": {
-   "personne:franck": 2
+   "fournisseur:ag2r": 1
   },
   "api/_coeur/juge.js": {
-   "lieu:arles": 2,
-   "personne:franck": 2
-  },
-  "api/_coeur/lecteur.js": {
-   "personne:franck": 5
-  },
-  "api/_coeur/oral.js": {
-   "personne:franck": 4
-  },
-  "api/_coeur/regles.js": {
-   "societe:altedis": 1
-  },
-  "api/_coeur/relanceBrouillon.js": {
-   "personne:chelli": 2,
-   "personne:franck": 13
-  },
-  "api/_coeur/revue.js": {
-   "personne:franck": 1
+   "lieu:arles": 2
   },
   "api/_coeur/sites.js": {
    "fournisseur:ag2r": 3
   },
-  "api/_coeur/texte.js": {
-   "personne:franck": 1
-  },
   "api/_collecte_voyants.js": {
    "fournisseur:ohm": 2
-  },
-  "api/_comparaison_word.js": {
-   "personne:franck": 1
-  },
-  "api/_compta.js": {
-   "personne:franck": 2
-  },
-  "api/_comptes_annuels.js": {
-   "personne:franck": 3
   },
   "api/_config.js": {
    "societe:chelsy": 3,
    "societe:fci": 3
   },
-  "api/_conservation.js": {
-   "personne:franck": 1
-  },
-  "api/_dicte.js": {
-   "personne:chelli": 1,
-   "personne:franck": 5
-  },
-  "api/_dossiers.js": {
-   "personne:chelli": 1,
-   "personne:franck": 1
-  },
-  "api/_echanges.js": {
-   "personne:franck": 2
-  },
-  "api/_export_tables.js": {
-   "personne:franck": 2
-  },
   "api/_fiche_passage.js": {
-   "personne:franck": 18
+   "personne:franck": 4
   },
   "api/_gestion.js": {
-   "personne:chelli": 1,
-   "personne:franck": 14,
-   "societe:altedis": 1
+   "personne:franck": 2
   },
   "api/_historique_versements.js": {
    "fournisseur:cleerz": 1
   },
-  "api/_liens.js": {
-   "personne:chelli": 1,
-   "personne:franck": 1,
-   "societe:altedis": 2,
-   "societe:fci": 1
-  },
   "api/_lmnp.js": {
    "fournisseur:cleerz": 1,
-   "fournisseur:ohm": 5,
-   "personne:franck": 1
+   "fournisseur:ohm": 5
   },
   "api/_lmnp_coffre.js": {
    "fournisseur:cleerz": 1,
@@ -126,41 +39,13 @@
    "fournisseur:ohm": 1
   },
   "api/_lmnp_entrees.js": {
-   "fournisseur:cleerz": 2,
-   "personne:franck": 3
+   "fournisseur:cleerz": 2
   },
   "api/_lmnp_mails.js": {
    "fournisseur:ag2r": 1
   },
-  "api/_moyen_paiement.js": {
-   "personne:franck": 1
-  },
-  "api/_ms.js": {
-   "personne:franck": 2
-  },
-  "api/_outils_aides.js": {
-   "personne:chelli": 1,
-   "societe:altedis": 1
-  },
-  "api/_outils_dossiers.js": {
-   "personne:franck": 17
-  },
-  "api/_outils_journee.js": {
-   "personne:franck": 28,
-   "personne:frederic": 1
-  },
   "api/_outils_notes.js": {
-   "personne:franck": 73,
-   "personne:sylvain": 1
-  },
-  "api/_outlookpc.js": {
-   "personne:franck": 1
-  },
-  "api/_papiers_demandes.js": {
-   "personne:franck": 3
-  },
-  "api/_paypal.js": {
-   "personne:franck": 1
+   "personne:franck": 4
   },
   "api/_pieces.js": {
    "personne:franck": 3
@@ -169,131 +54,30 @@
    "fournisseur:ag2r": 2,
    "fournisseur:saur": 1
   },
-  "api/_porte.js": {
-   "personne:franck": 2
-  },
-  "api/_proposer.js": {
-   "personne:chelli": 1,
-   "personne:franck": 6,
-   "societe:chelsy": 1,
-   "societe:fci": 1
-  },
-  "api/_ranger.js": {
-   "personne:franck": 1,
-   "societe:chelsy": 1,
-   "societe:fci": 1
-  },
-  "api/_reglees.js": {
-   "personne:franck": 1
-  },
   "api/_regles.js": {
-   "personne:franck": 5
-  },
-  "api/_relances.js": {
-   "personne:franck": 1
-  },
-  "api/_resume.js": {
-   "cabinet:fideliance": 1,
-   "personne:chelli": 1,
-   "personne:franck": 6,
-   "personne:vanessa": 1,
-   "societe:chelsy": 1,
-   "societe:fci": 1
-  },
-  "api/_saisie_relue.js": {
-   "personne:franck": 1
-  },
-  "api/_secours.js": {
-   "personne:chelli": 2,
-   "personne:franck": 8
-  },
-  "api/_signature.js": {
    "personne:franck": 1
   },
   "api/_sites.js": {
-   "personne:franck": 3
+   "personne:franck": 1
   },
   "api/_sites_preuves.js": {
-   "fournisseur:saur": 1,
-   "personne:franck": 1
+   "fournisseur:saur": 1
   },
   "api/_societes_modules.js": {
    "societe:chelsy": 1,
    "societe:fci": 1
   },
-  "api/_societes_suivi.js": {
-   "personne:franck": 1
-  },
-  "api/_souvenirs.js": {
-   "personne:franck": 1
-  },
-  "api/_suivi_deduits.js": {
-   "personne:franck": 3
-  },
-  "api/_titres.js": {
-   "personne:franck": 1
-  },
-  "api/_trancher.js": {
-   "personne:franck": 2
-  },
-  "api/_tri.js": {
-   "personne:chelli": 2,
-   "personne:franck": 16,
-   "societe:altedis": 3,
-   "societe:chelsy": 1,
-   "societe:fci": 3
-  },
-  "api/_tri_envois.js": {
-   "personne:chelli": 3,
-   "personne:franck": 4
-  },
-  "api/_tva_declarations.js": {
-   "personne:franck": 4
-  },
-  "api/_verite.js": {
-   "personne:franck": 5
-  },
-  "api/journal.js": {
-   "personne:franck": 6
-  },
-  "api/mcp.js": {
-   "personne:franck": 5
-  },
-  "api/relance.js": {
-   "personne:chelli": 1,
-   "personne:franck": 4
-  },
-  "public/depenses.js": {
-   "personne:chelli": 1,
-   "personne:franck": 1
-  },
-  "public/jour.js": {
-   "personne:vanessa": 1
-  },
-  "public/lmnp-historique.js": {
-   "personne:franck": 2
-  },
   "public/lmnp.js": {
    "fournisseur:cleerz": 1,
    "fournisseur:etc gestion": 1,
-   "fournisseur:ohm": 3,
-   "personne:franck": 1
+   "fournisseur:ohm": 3
   },
   "public/ou-trouver.js": {
    "fournisseur:ag2r": 1
   },
-  "public/perso.js": {
-   "personne:franck": 1
-  },
-  "public/siri.html": {
-   "personne:vanessa": 1
-  },
-  "public/sites.html": {
-   "personne:franck": 1
-  },
   "public/sites.js": {
    "fournisseur:cleerz": 1,
-   "personne:franck": 8
+   "personne:franck": 1
   }
  }
 }

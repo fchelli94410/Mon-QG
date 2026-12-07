@@ -21,7 +21,7 @@ import { lireZip } from './_zip.js';
 import { valeurEtat } from './_etat.js';
 import { refuserStatutSaisi, statutDeControle, alerteControleImpossible } from './_verite.js'; // V1, V2 : code de contrôle commun
 import { contientSecret, secretDeSaisie, masquerTelephones } from './_secret.js';
-import { IDS_SOCIETES } from './_config.js';
+import { IDS_SOCIETES, PRENOM } from './_config.js';
 export { contientSecret };
 import { identifiantHorsFormat, normaliser, comparerChamp } from './_formats.js';
 import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
@@ -90,7 +90,7 @@ export function controlerSaisie(entree, { partiel = false, modules = modulesPerm
   /** @type {Record<string, string>} */
   const valeurs = {};
   for (const [k, v] of Object.entries(entree)) {
-    if (k === 'description') return { erreur: 'la colonne « Description » est à Franck : elle s’écrit seule, par son action « description »' };
+    if (k === 'description') return { erreur: `la colonne « Description » est à ${PRENOM} : elle s’écrit seule, par son action « description »` };
     const st = refuserStatutSaisi({ [k]: v }); // V2 : règle commune (api/_verite.js)
     if (st) return { erreur: st };
     if (!CHAMPS_OUTIL.includes(k)) return { erreur: saisieInterdite({ name: k }) ? `champ « ${k} » refusé : aucun mot de passe ni code n’est gardé (SEC3)` : `champ « ${k} » inconnu` };
@@ -688,6 +688,6 @@ export async function traiterSites(req, res, d) {
     // V7 : même règle d'accès du robot qu'à la fiche de passage ; un mode qui n'est pas une connexion propre est marqué « à faire par Franck »
     if (pcSigne) return send(res, 200, { ok: true }); // le PC n'apprend rien de la base (aucune lecture)
     const acces = 'site' in r && r.site ? accesRobot(r.site, (r.site.cases || []).map((/** @type {string} */ cle) => ({ cle }))) : null;
-    return send(res, 200, { ok: true, ...('site' in r && r.site && acces ? { site: { id: r.site.id, statut: statutSite(r.site, auj), robot: { acces: acces.acces, libelle: acces.libelle, validation: acces.validation, raisons: acces.raisons } } } : {}), ...(acces && acces.acces === 'franck' && /^(ajouter|modifier)$/.test(a) ? { avertissement: `à faire par Franck : ${acces.raisons.join(' ; ')}` } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}), ...('completes' in r ? { completes: r.completes } : {}) });
+    return send(res, 200, { ok: true, ...('site' in r && r.site && acces ? { site: { id: r.site.id, statut: statutSite(r.site, auj), robot: { acces: acces.acces, libelle: acces.libelle, validation: acces.validation, raisons: acces.raisons } } } : {}), ...(acces && acces.acces === 'franck' && /^(ajouter|modifier)$/.test(a) ? { avertissement: `à faire par ${PRENOM} : ${acces.raisons.join(' ; ')}` } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}), ...('completes' in r ? { completes: r.completes } : {}) });
   } catch (e) { return send(res, 500, { error: 'serveur', message: e && e.message }); }
 }

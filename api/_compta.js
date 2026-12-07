@@ -4,7 +4,7 @@
 // Les modules qui touchent au réseau sont chargés à l'appel : la logique pure se teste sans eux.
 import { lireZip } from './_zip.js';
 import { fetchEssais } from './_jsonsur.js';
-import { LMNP, IDS_SOCIETES } from './_config.js';
+import { LMNP, IDS_SOCIETES, PRENOM } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 export const MAX_LIGNES = 150;
@@ -221,13 +221,13 @@ export async function verifierCompta({ mots, annee, entite } = {}, jeton) {
   if (!ws.length) return { erreur: 'Donne les mots à chercher (ex. « nom du bien booking »).' };
   const an = Number(annee) || new Date().getFullYear() - 1;
   const at = await (jeton || (async () => (await import('./_tri.js')).jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access')))().catch(() => null);
-  if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
+  if (!at) return { erreur: `OneDrive pas autorisé : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` };
   const e = entite ? ' ' + entite : '';
   const requetes = [`grand livre ${an}${e}`, `gd livre ${an}${e}`, `FEC ${an}${e}`, `registre ${an}${e}`, `plaquette ${an}${e}`];
   let docs;
   let nonLus = 0, pannes = [];
   try { const trouves = await trouverFichiers(at, requetes); pannes = trouves.pannes || []; const tous = documentsCompta(trouves, { annee: an, entite }); docs = tous.slice(0, 6); nonLus = tous.length - docs.length; }
-  catch (err) { return { erreur: err.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : err.message }; }
+  catch (err) { return { erreur: err.reconnect ? `OneDrive refuse : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` : err.message }; }
   // 05/12 (audit 9) : recherche OneDrive en panne et rien trouvé → jamais « introuvable »
   if (!docs.length && pannes.length) return { annee: an, entite: entite || null, documents_lus: [], lignes: [], recherches_en_panne: pannes, erreur: `Recherche OneDrive en panne (${pannes[0]}) : dis « OneDrive ne répond pas, réessaie dans une minute », jamais « introuvable » ni « pas déduit ».` };
   // 05/12 (audit 14, M2) : une recherche en panne est TOUJOURS dite, même si d'autres documents ont été lus (avant : « pas trouvé

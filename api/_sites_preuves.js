@@ -2,7 +2,7 @@
 // masque des libellés de relevé, « Mail qui reçoit » prouvé par un mail reçu, cases sûres (vert) et compteur. Fonctions pures,
 // ré-exportées par api/_sites.js (tests/tableau-sites.test.js).
 import { createRequire } from 'node:module';
-import { LMNP, GESTION, PROFIL, SOCIETES_TENUES, SOCIETE_ABONNEMENTS } from './_config.js';
+import { LMNP, GESTION, PROFIL, SOCIETES_TENUES, SOCIETE_ABONNEMENTS, PRENOM } from './_config.js';
 import { controlerEnregistrement } from './_verite.js';
 import { normaliser } from './_formats.js';
 
@@ -167,7 +167,7 @@ export function controlerMail(e, site = null) {
   if (!NATURES_MAIL.includes(String(src.nature || ''))) return { erreur: `mail non lié au compte (nature « ${String(src.nature || 'inconnue').slice(0, 40)} ») : il faut une facture, un reçu, un relevé, un avis, une alerte de connexion ou un document disponible` };
   if (!OBJET_NATURE[src.nature].test(objet)) return { erreur: `l’objet du mail (« ${String(src.objet || '').slice(0, 60)} ») ne dit pas « ${src.nature} »` };
   if (PUB.test(dom) || PUB_ADRESSE.test(String(src.de || '').split('@')[0])) return { erreur: 'publicité ou envoi en masse (adresse d’envoi marketing) : pas un mail du compte' };
-  if (DOMAINES_FRANCK.test(dom)) return { erreur: 'mail venu d’un domaine de Franck : ne prouve rien sur le service' };
+  if (DOMAINES_FRANCK.test(dom)) return { erreur: `mail venu d’un domaine de ${PRENOM} : ne prouve rien sur le service` };
   if (DOMAINES_PARTAGES.test(dom)) return { erreur: `domaine partagé (${dom}) : ne prouve pas que le mail vient du service` };
   if (src.nature === 'alerte de connexion' && String(src.recu_le) >= ESSAIS_ROBOT_DEPUIS) return { erreur: `alerte de connexion des jours d’essais du robot (depuis le ${ESSAIS_ROBOT_DEPUIS.split('-').reverse().join('/')}) : peut venir de nos propres connexions` };
   if (site && !expediteurDuSite(src.de, site)) return { erreur: `expéditeur ${src.de} d’un autre service que le site « ${String(site.site || '').slice(0, 40)} »` };

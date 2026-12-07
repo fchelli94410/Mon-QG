@@ -4,7 +4,7 @@
 // chaque pièce jointe est lue (texte du PDF, sinon Gemini), renommée « AAAA-MM-JJ - Émetteur - Objet - montant - Entité »
 // et rangée dans le bon dossier OneDrive. Le mail est marqué « Rangé Mon QG » ; le Journal dit où est chaque fichier.
 // Jamais de doute rangé au hasard : sans entité reconnue, le fichier va dans « 00 - Claude/À classer » avec une question.
-import { LMNP as CONFIG_LMNP, COMMUN, BOITES, SOCIETES_TENUES } from './_config.js'; import { nomRange } from './_nom_range.js'; // 06/12 (COL19)
+import { LMNP as CONFIG_LMNP, COMMUN, BOITES, SOCIETES_TENUES, NOM_COMPLET } from './_config.js'; import { nomRange } from './_nom_range.js'; // 06/12 (COL19)
 
 const G = 'https://graph.microsoft.com/v1.0';
 // 07/12 (T13) : adresse et arborescence lues dans config/boites.json › rangement (jamais écrites ici)
@@ -94,9 +94,11 @@ export function objetDe(commentaire, lu) {
 
 // Le mot de Franck : l'objet du mail (sans « TR : », « Fwd : ») et le début du texte, sans signature ni mail transféré
 // (essai du 26/11 : « Sincères Salutations. Franck CHELLI De … Envoyé … » était entré dans le nom du fichier)
+// 07/12 (T13) : la signature de l'utilisateur (config/profil.json › nomComplet) coupe aussi le texte
+const FIN_TEXTE = new RegExp(['sinc[èe]res salutations', 'cordialement', '(?:^|\\s)--(?:\\s|$)', 'envoy[ée] (de|avec)', 'de\\s*:', 'from\\s*:', NOM_COMPLET && String(NOM_COMPLET).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, ' ')].filter(Boolean).join('|'), 'i');
 export function commentaireDe(sujet, texte) {
   const s = String(sujet || '').replace(/^\s*((tr|fwd?|re|transf[ée]r[ée])\s*:\s*)+/i, '').replace(/^\[scan\][\d\s:-]*/i, '').trim();
-  const t = String(texte || '').split(/sinc[èe]res salutations|cordialement|(?:^|\s)--(?:\s|$)|envoy[ée] (de|avec)|de\s*:|from\s*:|franck chelli/i)[0].replace(/\s+/g, ' ').trim();
+  const t = String(texte || '').split(FIN_TEXTE)[0].replace(/\s+/g, ' ').trim();
   return `${s} ${t}`.replace(/\s+/g, ' ').trim().slice(0, 200);
 }
 

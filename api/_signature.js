@@ -6,7 +6,7 @@
 import { signer, etatSignature } from './_feuille.js';
 import { porteEcriture } from './_porte.js';
 import { valeurEtat } from './_etat.js';
-import { IDS_SOCIETES } from './_config.js';
+import { IDS_SOCIETES, PRENOM } from './_config.js';
 
 export const DECLARATIONS = ['lmnp', ...IDS_SOCIETES, 'perso']; // 07/12 (T13) : config/gestion.json
 
@@ -50,7 +50,7 @@ export async function avecSignature(feuille, decl, an, lire) {
 /**
  * @param {{ decl: string, an: number, qui?: string, jeton: () => Promise<string|null>, lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, journal?: (l: any) => Promise<any>, feuille?: any, maintenant?: string }} o
  */
-export async function signerDeclaration({ decl, an, qui = 'Franck', jeton, lire, ecrire, journal, feuille, maintenant = new Date().toISOString() }) {
+export async function signerDeclaration({ decl, an, qui = `${PRENOM}`, jeton, lire, ecrire, journal, feuille, maintenant = new Date().toISOString() }) {
   if (!DECLARATIONS.includes(decl)) throw Object.assign(new Error(`déclaration inconnue : ${decl}`), { status: 400 });
   await porteEcriture(lire ? { lire: () => lire('sauvegarde') } : {});
   const f = feuille || (await feuilleDe(decl, an, jeton));

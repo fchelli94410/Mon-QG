@@ -3,6 +3,7 @@
 import { notion, withRetry } from './_lib.js';
 import { lienPC } from './_outlookpc.js';
 import { prochaineRelanceParDefaut } from './_coeur/regles.js'; // R3 : 5 jours ouvrés, la même règle partout
+import { PRENOM } from './_config.js';
 
 export const DEFAULT_RELANCES = '6ec5c175-87f2-42dd-bfdb-7a022f097dec'; // base « Relances » (Notion > Mon QG 2026)
 export const relancesDs = () => (process.env.NOTION_RELANCES_ID || DEFAULT_RELANCES).trim();
@@ -115,7 +116,7 @@ export async function creerRelance(a) {
 // la carte est créée AVANT le statut « Répondu » (avant : si la carte ratait, elle n'était jamais recréée).
 const marquerRepondu = async (row) => { const { changerRelance } = await import('./_cascade.js'); return changerRelance(row.id, 'recu', { row }); };
 export async function reponseRecue(row, via = 'Reçu', { sansCarte = false, mail = /** @type {any} */ (null) } = {}) {
-  if (sansCarte) { const r = await marquerRepondu(row); console.log('réponse reçue, Franck a déjà répondu :', row.dossier); return { carte: false, effets: r.effets }; }
+  if (sansCarte) { const r = await marquerRepondu(row); console.log(`réponse reçue, ${PRENOM} a déjà répondu :`, row.dossier); return { carte: false, effets: r.effets }; }
   let projet = null;
   try { projet = projetDe(row.projet, await projetsListe()); } catch (e) { console.warn('reçu projets', e.message); }
   const ds = (process.env.NOTION_DATA_SOURCE_ID || '53bab60e-ece1-4f9e-b5fd-c5f0b4957d0f').trim();

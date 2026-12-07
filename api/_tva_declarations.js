@@ -15,6 +15,7 @@
 import { listeEtat } from './_etat.js';
 import { COLONNES_FEC, montantCentimes } from './_fec.js';
 import { FORMULAIRES_TVA as FORMULAIRES } from './_verite.js';
+import { PRENOM } from './_config.js';
 
 /** @param {string} op @param {number} an @param {(k: string) => Promise<any>} [lire] */
 export function declarationsTVA(op, an, lire) {
@@ -76,7 +77,7 @@ export function sourceFEC(cfg, an, op = '') {
 const SOURCE_DECLARATIONS = (/** @type {string} */ op, /** @type {number} */ an) => ({ quoi: `déclarations de TVA ${an}`, source: 'impots.gouv', case: `${op}|comptes|tva`, ou: 'impots.gouv (espace professionnel, déclarations de TVA déposées)', demander: false });
 // 07/12 (S7) : le robot ne se connecte jamais à impots.gouv. La périodicité se lit dans ce qui est déjà là (periodiciteTVA) ;
 // sinon « inconnu » et une ligne « À collecter » pour Franck (il la recopie de son espace professionnel). Rien de deviné.
-const SOURCE_PERIODICITE = { quoi: 'périodicité des déclarations de TVA', source: 'Franck', qui: 'Franck', ou: 'cherchée d’abord dans ce qui est déjà là (déclarations de TVA chargées, mails « Télé déclaration TVA » ou « EDI-TVA » du cabinet, OneDrive, relevés : TVA1-MMAAAA-3310CA3) ; sinon Franck la recopie depuis son espace professionnel impots.gouv (le robot ne s’y connecte jamais) dans la configuration (tva › periodiciteLue › année, avec sa source)', demander: false };
+const SOURCE_PERIODICITE = { quoi: 'périodicité des déclarations de TVA', source: `${PRENOM}`, qui: `${PRENOM}`, ou: `cherchée d’abord dans ce qui est déjà là (déclarations de TVA chargées, mails « Télé déclaration TVA » ou « EDI-TVA » du cabinet, OneDrive, relevés : TVA1-MMAAAA-3310CA3) ; sinon ${PRENOM} la recopie depuis son espace professionnel impots.gouv (le robot ne s’y connecte jamais) dans la configuration (tva › periodiciteLue › année, avec sa source)`, demander: false };
 const FORME_PERIODE = (/** @type {string} */ p) => (/^\d{4}-T[1-4]$/.test(p) ? 'trimestrielle' : /^\d{4}-(0[1-9]|1[0-2])$/.test(p) ? 'mensuelle' : /^\d{4}$/.test(p) ? 'annuelle' : null);
 // 07/12 (relecture G2) : formulaire et période doivent aller ensemble : CA12 = période AAAA (annuelle) ; CA3 = mois ou trimestre.
 /** périodicité prouvée par une déclaration (formulaire lu + période), sinon null @param {any} d */
@@ -149,7 +150,7 @@ export function rapprocherTVA(cfg, fecTexte, declarations, { an, op = '', nom = 
   const points = lignes.filter((l) => !l.ok).map((l) => ({ titre: `${l.nom} ${an} : déclarations ≠ écritures${l.aVerifier ? ' (à vérifier)' : ''}`,
     detail: `déclaré ${e2(l.declare)} €, écritures ${e2(l.ecritures)} € (${l.comptes}), écart ${e2(l.ecart)} €${l.aVerifier ? ' : une liquidation est datée après sa période (décembre liquidé en janvier N+1) ; rapprocher déclaration par déclaration' : ''}` }));
   let complet = null;
-  if (!attendues) points.push({ titre: `Périodicité des déclarations de TVA ${an} inconnue`, detail: `Introuvable dans les documents déjà là : à collecter (Franck, tva › periodiciteLue › ${an}, avec sa source) ; sans elle, rien ne prouve que toutes les déclarations sont là${per.contradiction ? ` (${per.contradiction})` : ''}${per.indice ? ` (${per.indice})` : ''}.` });
+  if (!attendues) points.push({ titre: `Périodicité des déclarations de TVA ${an} inconnue`, detail: `Introuvable dans les documents déjà là : à collecter (${PRENOM}, tva › periodiciteLue › ${an}, avec sa source) ; sans elle, rien ne prouve que toutes les déclarations sont là${per.contradiction ? ` (${per.contradiction})` : ''}${per.indice ? ` (${per.indice})` : ''}.` });
   else { complet = periodes.length >= attendues; if (!complet) points.push({ titre: `TVA ${an} : ${periodes.length} déclaration(s) sur ${attendues}`, detail: `périodes chargées : ${periodes.join(', ') || 'aucune'}` }); }
   // 2e relecture M-a : déclaration chargée avant le contrôle de la ligne (montant « hors contexte ») : jamais vert, à vérifier
   const douteuses = decl.filter((d) => Array.isArray(d.horsContexte) && d.horsContexte.length);

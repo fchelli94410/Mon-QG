@@ -3,7 +3,7 @@
 // Fichier à part : public/lmnp.js est au plafond de lignes. Il ne le touche pas : il garde la réponse « vue=chiffres » que lmnp.js demande déjà
 // (aucune lecture de plus) et ajoute son bloc quand l'écran Les chiffres est affiché. Tout texte passe par esc ; inconnu = « non trouvé », jamais 0.
 (function () {
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); const PRENOM = esc((window.QG_REGLAGES || {}).prenom || ''); // 07/12 (T13) : lu dans public/reglages.js
   const eur = (c) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const MOT = { prouve: 'prouvé', deduit: 'déduit de la chaîne', non_trouve: 'non trouvé' };
   const MOT39 = { lu: 'état 39 C lu', deduit: 'déduit (39 C non lu)' };
@@ -20,10 +20,10 @@
     const liasse = `<tr class="tot"><td class="doc">Liasse (tous biens)</td>${ans.map((y) => { const l = L[y]; return !l ? '<td></td>' : `<td>déduit ${ou(l.deduit)}<br><span class="sous">différé fin ${ou(l.H)}</span><br><span class="sous">${e(MOT39[l.statut] || l.statut)}${l.origine && l.statut !== 'lu' ? ' : ' + e(l.origine) : ''}</span></td>`; }).join('')}</tr>`;
     const p = h.proposition, dec = h.repartitionDecidee;
     const prop = !p || p.impossible ? (p && p.impossible ? `<p class="sous">Proposition impossible : ${e(p.impossible)}</p>` : '')
-      : `<h3>${dec ? `Répartition retenue le ${e(String(dec.date || '').split('-').reverse().join('/'))}` : 'Proposition, à décider par Franck (non appliquée)'}</h3><p class="sous">${e(p.methode)}.</p>
+      : `<h3>${dec ? `Répartition retenue le ${e(String(dec.date || '').split('-').reverse().join('/'))}` : `Proposition, à décider par ${PRENOM} (non appliquée)`}</h3><p class="sous">${e(p.methode)}.</p>
       <div class="defile"><table class="chiffres"><thead><tr><th class="doc"></th>${Object.keys(p.annees).map((y) => `<th>${e(y)}</th>`).join('')}<th>Différé au ${e(String(p.au).split('-').reverse().join('/'))}</th></tr></thead><tbody>
       ${Object.keys(p.ardFin).map((n) => `<tr><td class="doc">${e(n)}</td>${Object.keys(p.annees).map((y) => { const x = p.annees[y][n]; return `<td>${x ? `déduit ${m(x.deduit)}` : ''}</td>`; }).join('')}<td>${m(p.ardFin[n])}</td></tr>`).join('')}
-      </tbody></table></div><p class="sous">Total liasse au ${e(String(p.au).split('-').reverse().join('/'))} : ${ou(p.hLiasse)}${p.ecartLiasse ? ` (écart d'arrondi ${m(p.ecartLiasse)})` : ''}. Rien n'est appliqué au suivi tant que Franck n'a pas décidé.</p>`;
+      </tbody></table></div><p class="sous">Total liasse au ${e(String(p.au).split('-').reverse().join('/'))} : ${ou(p.hLiasse)}${p.ecartLiasse ? ` (écart d'arrondi ${m(p.ecartLiasse)})` : ''}. Rien n'est appliqué au suivi tant que ${PRENOM} n'a pas décidé.</p>`;
     const n = (h.constats || []).length;
     return `<section class="bloc" id="lmnp-historique"><h2>Historique des amortissements par bien (2019-${e(ans[ans.length - 1] || '')})</h2>
       <p class="sous">Relevé dans les pièces déjà reçues le ${e(String(h.releveLe || 'inconnu').split('-').reverse().join('/'))}. Chaque case : amorti dans l'année, cumul, et ce qui a vraiment baissé le bénéfice (déduit). « Non trouvé » : le cabinet a tenu un seul état 39 C pour tous les biens.</p>

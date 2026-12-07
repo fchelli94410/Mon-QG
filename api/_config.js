@@ -141,10 +141,40 @@ function charger(fichier, verifier) {
 export function verifierProfil(c) {
   const e = [];
   if (!c.prenom || !String(c.prenom).trim()) e.push('profil.json : prénom de l’utilisateur à remplir');
+  if (!c.presentation || !String(c.presentation).trim()) e.push('profil.json : présentation de l’utilisateur (pour l’IA) à remplir');
   if (c.cabinet && c.cabinet.motif && !(c.cabinet.motif instanceof RegExp)) e.push('profil.json › cabinet.motif : expression attendue');
   return e;
 }
 export const PROFIL = charger('profil.json', verifierProfil);
+/** Prénom et nom de l'utilisateur (config/profil.json), pour les textes affichés et les consignes de l'IA (T13, point 5). */
+export const PRENOM = String(PROFIL.prenom || '').trim();
+export const NOM_COMPLET = String(PROFIL.nomComplet || [PROFIL.prenom, PROFIL.nom].filter(Boolean).join(' ')).trim();
+const ADR = PROFIL.adresses || {};
+const echRe = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Boîte mail lue par le tri (config/profil.json › adresses.boite). */
+export const BOITE = String(ADR.boite || '').toLowerCase();
+const AJAMAIS = '(?!)';
+const locales = (ADR.moi || []).map((a) => { const [l, dmn] = String(a).toLowerCase().split('@'); return `${echRe(l)}(\\+[^@]*)?@${echRe(dmn)}`; });
+const domaines = (ADR.domaines || []).map((x) => echRe(String(x).toLowerCase()));
+/** Adresse exacte de l'utilisateur (alias +mot compris, ou tout son domaine). */
+export const RE_MES_ADRESSES = new RegExp(`^(${[...locales, ...domaines.map((x) => `[^@\\s]*@${x}`)].join('|') || AJAMAIS})$`, 'i');
+/** Texte qui contient la boîte lue par le tri. */
+export const RE_BOITE = new RegExp(BOITE ? echRe(BOITE) : AJAMAIS, 'i');
+/** Texte qui contient la boîte lue par le tri ou un domaine de l'utilisateur. */
+export const RE_BOITE_DANS = new RegExp([BOITE && echRe(BOITE), ...domaines.map((x) => '@' + x)].filter(Boolean).join('|') || AJAMAIS, 'i');
+/** Nom de famille de l'utilisateur (config/profil.json › nom). */
+export const NOM = String(PROFIL.nom || '').trim();
+export const RE_NOM = new RegExp(NOM ? echRe(NOM) : AJAMAIS, 'i');
+/** Dépôt GitHub de l'appli (config/profil.json › depot), pour lancer ses robots. */
+export const DEPOT = String(PROFIL.depot || '');
+/** Signature des mails écrits pour l'utilisateur (config/profil.json › signature, une ligne par élément). */
+export const SIGNATURE = (Array.isArray(PROFIL.signature) ? PROFIL.signature : [NOM_COMPLET]).filter(Boolean).join('\n');
+/** Adresse ou nom qui désigne l'utilisateur lui-même : son nom ou un de ses domaines (config/profil.json › nom, domainesPerso). */
+export const RE_SOI = new RegExp([NOM && echRe(NOM), ...(PROFIL.domainesPerso || []).map((x) => echRe(String(x).toLowerCase()))].filter(Boolean).join('|') || AJAMAIS, 'i');
+/** Prénom et nom en minuscules sans accents (pour comparer à un texte plié). */
+export const MOTS_UTILISATEUR_PLIES = [PRENOM, NOM].filter(Boolean).map((x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+/** Adresse qui contient un repère de l'utilisateur (morceau d'adresse, ex. son nom). */
+export const RE_REPERES_MOI = new RegExp((ADR.reperes || []).map(echRe).join('|') || AJAMAIS, 'i');
 /** Dossier OneDrive de l'utilisateur (config/profil.json › dossiers), gabarit <an> rempli.
  * @param {string} cle @param {string|number} [an] */
 export const dossierProfil = (cle, an = '') => String(((PROFIL.dossiers || {})[cle]) || '').replace(/<an>/g, String(an));

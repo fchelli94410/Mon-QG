@@ -74,7 +74,7 @@ export function anneeEstimee(base = BASE_COMMUNE) {
     revenuGerantSansSalaire: P26.revenuGerantSansSalaire, // audit FCI du 20/11 : CSG non déductible + prévoyance et mutuelle au-delà du plafond Madelin (APRÈS PER)
     per,
     pinel: P26.pinel,
-    conseil: P26.conseil || null, // 07/12 (T13) : conseil de l'année, écrit dans les réglages
+    conseil: P26.conseil || null, conseilRelance: P26.conseilRelance || null, // 07/12 (T13) : conseil de l'année et date de relance, écrits dans les réglages
     revenusCapitaux,
     plusValuesCapitaux,
     comptesEtranger,

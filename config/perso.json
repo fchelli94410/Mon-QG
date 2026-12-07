@@ -314,6 +314,7 @@
  },
  "annee2026": {
   "conseil": "Ne pas te rémunérer en 2026 : à faire confirmer par Fideliance.",
+  "conseilRelance": "2026-12-08",
   "allocation": {
    "libelle": "Allocation France Travail (travailleur indépendant), versée le 23/03/2026",
    "montant": 4787,

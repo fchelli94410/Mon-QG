@@ -4,6 +4,7 @@
 // autre chose (on crée). Aucune IA ici : le résultat est toujours le même pour les mêmes mots.
 
 import crypto from 'node:crypto';
+import { PRENOM } from '../_config.js';
 
 export const SEUIL_MEME = 0.8; // à partir d'ici : c'est la même chose, on met à jour
 export const SEUIL_DOUTE = 0.5; // entre les deux : question Oui/Non
@@ -106,7 +107,7 @@ export function nomsPropres(s) {
   });
   return out;
 }
-const VIDES_PROPRES = new Set(['franck', 'mon', 'qg', 'claude', 'eur', 'ttc', 'mail']);
+const VIDES_PROPRES = new Set([sansAccents(PRENOM).toLowerCase(), 'mon', 'qg', 'claude', 'eur', 'ttc', 'mail']);
 export function nomPropreCommun(a, b) {
   const B = nomsPropres(b);
   return [...nomsPropres(a)].some((m) => B.has(m) && !VIDES_PROPRES.has(m));

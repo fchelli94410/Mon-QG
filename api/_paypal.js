@@ -31,7 +31,7 @@
 //   dans son nom, un reçu = un don (sauf reçu annuel), montant du nom vérifié au centime ; dossier des reçus non lu = don
 //   « à justifier » (jamais vert sans avoir regardé, bloquant après 45 jours comme tout débit).
 // Règle pure, sans réseau (tests/paypal.test.js, tests/paypal-relecture.test.js).
-import { POINTAGE, PERSO, destinationParDefaut, dossierProfil, RE_ID_SOCIETE } from './_config.js';
+import { POINTAGE, PERSO, destinationParDefaut, dossierProfil, RE_ID_SOCIETE, PRENOM } from './_config.js';
 import { jugerBanque, statutJuge } from './_banque_juge.js';
 
 const plat = (s) => String(s || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -261,7 +261,7 @@ export function jugerPaypal(depenses, { pointage = null, decisions = {}, regles 
   const dons = lignes.filter((x) => x.don && x.montant !== null).map((x) => {
     const dec = decisions[x.cle], recu = attribues.get(parOrigine.get(x.cle)) || null, caseD = caseDuDon(x.nom);
     const recuFiscal = horsReçu.has(x.cle) ? 'société' : dec && SANS_RECU.test(dec) ? 'sans reçu' : recu ? 'trouvé' : recus ? 'à fournir' : 'non vérifié';
-    const quoi = { 'trouvé': `reçu fiscal trouvé (${recu && recu.nom}), compté en case ${caseD}`, 'sans reçu': `sans reçu décidé par Franck : hors case ${caseD}`, 'société': `payé pour la société (${String(x.destination || x.raison || '').split(':')[0].trim()}) : hors case ${caseD}`, 'à fournir': `reçu fiscal à fournir (à ranger dans « ${dossierRecusDons(String(x.date).slice(0, 4)).split('/').pop()} ») pour la case ${caseD}`, 'non vérifié': `reçu fiscal non vérifié${erreurRecus ? ` (${erreurRecus})` : ''}` }[recuFiscal];
+    const quoi = { 'trouvé': `reçu fiscal trouvé (${recu && recu.nom}), compté en case ${caseD}`, 'sans reçu': `sans reçu décidé par ${PRENOM} : hors case ${caseD}`, 'société': `payé pour la société (${String(x.destination || x.raison || '').split(':')[0].trim()}) : hors case ${caseD}`, 'à fournir': `reçu fiscal à fournir (à ranger dans « ${dossierRecusDons(String(x.date).slice(0, 4)).split('/').pop()} ») pour la case ${caseD}`, 'non vérifié': `reçu fiscal non vérifié${erreurRecus ? ` (${erreurRecus})` : ''}` }[recuFiscal];
     return { cle: x.cle, date: x.date, nom: x.nom, montant: x.montant, case: caseD, recuFiscal, ...(recu && recuFiscal === 'trouvé' ? { recu: recu.nom } : {}), texte: `don ${x.nom} ${euros(x.montant)} € le ${fr(x.date)} : ${quoi}` };
   });
   // totaux par case (7UF, 7UD) en centimes (jamais de flottants additionnés) ; seulement les dons au reçu trouvé
