@@ -143,6 +143,10 @@ const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 // mots qui ne disent rien du tiers (forme juridique, moyen de paiement, banque)
 // et mots génériques qui ne désignent personne seuls (« Orange Mobile » ≠ « FREE MOBILE », « Veolia Eau » ≠ « EAU DE PARIS »)
 const BRUIT_TIERS = /^(sas|sasu|sarl|eurl|sa|sca|ltd|llc|inc|gmbh|bv|pty|plc|the|les|des|and|de|du|la|le|et|france|europe|european|international|services?|company|limited|paypal|prlv|sepa|carte|cb|vir|virement|facture|payment|payments|www|com|net|fr|mobile|mobiles|eau|eaux|societe|generale|general|assurances?|group|groupe|invest|investissement|telecom|energie|energy|banque|bank|credit|paris|holding|solutions?|hotel|hotels|restaurant|resto|pharmacie|mairie|cabinet|syndic|agence|taxi|parking|garage|boulangerie|cafe|bar|brasserie|centre|clinique|laboratoire|eats|digital|online|store|shop|market|gestion|conseil|immobilier|distribution|systems?|technologies|software|cloud|pro)$/;
+// V4 (4e relecture du 07/12) : mots de catégorie ou de paiement, jamais un nom de tiers (« Assureur du prêt » ≠ « ECHEANCE PRET »,
+// « Loyer parking » ≠ « LOYER GARAGE DUPONT »). Repris de api/_banque_societe.js › MOTS_VIDES et MOTS_CATEGORIE (qui importe ce
+// fichier : pas d'import en sens inverse), plus taxe, foncière, travaux, copro, échéance, charges, mois, parking, garage.
+const BRUIT_CATEGORIE = /^(carte|prlv|prelevement|europeen|sepa|virement|vers|inst|instantane|web|facture|frais|paiement|cb|achat|from|pour|sarl|fci|sas|ste|des|les|the|com|prl|vir|gs|sg|eur|chelli|franck|ech|pret|prets|avec|sur|paypal|france|mobile|services|service|payments|payment|europe|online|store|recu|pdf|msg|assurance|assurances|abonnement|abonnements|loyer|loyers|commande|cotisation|cotisations|echeance|echeances|mensualite|mensualites|factures|ttc|location|charges|charge|reglement|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|jan|janv|fev|fevr|avr|juil|aou|sep|sept|oct|nov|dec|taxe|taxes|fonciere|foncieres|travaux|copro|copropriete|mois|parking|garage|immo|immobilier|immobiliere)$/;
 // alias d'UNE même entreprise : libellé bancaire ↔ fournisseur de la facture (repris des entreprises seules de FOURNISSEURS_FCI,
 // robots/depenses.mjs, qui ne peut pas être importé ici : il entrerait dans la vérification des types de api/)
 /** @type {[RegExp, RegExp][]} */
@@ -150,13 +154,14 @@ const ALIAS = [[/anthropic|claude\.ai/, /anthropic|claude/i], [/openai|chatgpt/,
 // V4 (3e relecture du 06/12) : les noms des biens ne disent rien du tiers. Les vrais noms de pièces finissent par l'entité
 // (« 2026-05-10 - Castorama - 80,00 € - Arles.pdf », api/_nom_range.js) et les libellés citent la ville du magasin
 // (« CASTORAMA ARLES ») : « Arles » ne fait jamais concorder deux tiers. Mots retirés : ceux des noms courts des biens
-// (config/lmnp.json › biens › nomCourt) et leurs variantes reconnues par `reconnaitre` qui contiennent ces mots (« stmaurice »).
+// (config/lmnp.json › biens › nomCourt : « havre », « saint », « maurice »…) et les mots collés reconnus par `reconnaitre` qui
+// contiennent l'un d'eux (« saintmaurice », « lehavre »). « St Maurice » est coupé en « st » (trop court) et « maurice » (retiré).
 // Les fournisseurs listés dans `reconnaitre` (Citya, Cleerz…) restent des tiers : ce sont de vrais fournisseurs.
 const MOTS_BIENS = new Set((CONFIG_LMNP.biens || []).filter((b) => b.type === 'bien').flatMap((b) => plat(b.nomCourt).split(/[^a-z0-9]+/)).filter((w) => w.length >= 3));
 const RE_BIENS = (CONFIG_LMNP.biens || []).filter((b) => b.type === 'bien' && b.reconnaitre).map((b) => b.reconnaitre);
 /** Mot qui nomme un bien (« arles », « courbevoie », « stmaurice »…). @param {string} w */
 export const motDeBien = (w) => MOTS_BIENS.has(w) || (RE_BIENS.some((re) => re.test(w)) && [...MOTS_BIENS].some((m) => w.includes(m)));
-const motsTiers = (s) => (normFournisseur(s) || '').split(' ').filter((w) => w.length >= 3 && !BRUIT_TIERS.test(w) && !motDeBien(plat(w)));
+const motsTiers = (s) => (normFournisseur(s) || '').split(' ').filter((w) => w.length >= 3 && !BRUIT_TIERS.test(w) && !BRUIT_CATEGORIE.test(plat(w)) && !motDeBien(plat(w)));
 /** Le tiers de la ligne (libellé bancaire ou nom PayPal) est-il le fournisseur de la pièce (V5 : tiers concordant) ?
  *  Un mot significatif du fournisseur (ni forme juridique ni mot générique) retrouvé ENTIER dans le libellé, ou un alias connu
  *  (ALIAS : libellé « CLAUDE.AI » ↔ fournisseur « Anthropic »). */

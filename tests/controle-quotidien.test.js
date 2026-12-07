@@ -304,7 +304,7 @@ test('V4 3e relecture 4 (c05, c07, c08) : la fenêtre vient du type de la pièce
   const c05 = cas({ ops: [DB('2026-03-30', 1500, 'VIR SEPA MARTIN RENOV')], justifs: [Jv('2026-01-10 - Acompte travaux Martin Renov - 1 500,00 € - Arles.pdf')], outil: [L('2026-01-10', '1500,00', 'Martin Renov', { Objet: 'salle de bain', Traitement: 'À amortir' })] });
   assert.equal(c05.r.verifiees, 1); sansEcart(c05.r);
   const c07 = cas({ ops: [DB('2026-02-01', 2000, 'VIR SEPA MARTIN RENOV'), DB('2026-03-20', 3000, 'VIR SEPA MARTIN RENOV')], justifs: [Jv('2026-03-25 - Travaux Martin Renov - 5 000,00 € - Arles.pdf')], outil: [L('2026-03-25', '5000,00', 'Martin Renov', { Objet: 'travaux', Traitement: 'À amortir' })] });
-  assert.equal(c07.r.verifiees, 1); sansEcart(c07.r);
+  sansEcart(c07.r); assert.equal(c07.r.nonVerifiables.length, 1, "deux débits pour une facture : « approx » au pointage (pointage_plusieurs), donc à confirmer (4e relecture)");
   const c08 = cas({ ops: [DB('2026-10-27', 300, 'VIR SEPA MARTIN RENOV')], justifs: [Jv('2026-08-01 - Martin Renov - 300,00 € - PAYEE 27-10-2026 - Arles.pdf')], outil: [L('2026-08-01', '300,00', 'Martin Renov')] });
   assert.equal(c08.r.verifiees, 1); sansEcart(c08.r);
 });
@@ -346,4 +346,67 @@ test('V4 3e relecture 8 (c17) : la date de la pièce est comparée à celle de l
   assert.equal(r.verifiees, 0);
   assert.equal(r.ecarts.length, 1);
   assert.match(r.ecarts[0].raison, /aucun débit libre/);
+});
+
+// ---------- Quatrième relecture (07/12) ----------
+test('V4 4e relecture 1 : un mot de catégorie (prêt, loyer, parking, garage…) ne fait jamais concorder deux tiers', async () => {
+  const { tiersConcorde } = await import('../api/_rapprochement.js');
+  assert.equal(tiersConcorde('Assureur du prêt', 'ECHEANCE PRET 0012345'), false);
+  assert.equal(tiersConcorde('Prêt Arles', 'PRET IMMOBILIER 99'), false);
+  assert.equal(tiersConcorde('Loyer parking', 'PRLV LOYER GARAGE DUPONT'), false);
+  assert.equal(tiersConcorde('Garage Dupont', 'PRLV LOYER GARAGE DUPONT'), true, 'le vrai nom reste reconnu');
+  const pret = cas({ ops: [DB('2026-05-05', 410, 'ECHEANCE PRET 0012345')], outil: [L('2026-05-05', '410,00', 'Assureur du prêt')] });
+  assert.equal(pret.banque.find((l) => l.montant === 410).statut, 'sans facture');
+  assert.equal(pret.r.verifiees, 0); sansEcart(pret.r);
+  const pret2 = cas({ ops: [DB('2026-05-05', 99, 'PRET IMMOBILIER 99')], outil: [L('2026-05-05', '99,00', 'Prêt Arles')] });
+  assert.equal(pret2.r.verifiees, 0);
+  const loyer = cas({ ops: [DB('2026-05-05', 80, 'PRLV LOYER GARAGE DUPONT')], decisions: { 'bunq Arles|2026-05-05|80,00': 'LMNP Arles' }, outil: [L('2026-05-05', '80,00', 'Loyer parking')] });
+  assert.equal(loyer.r.verifiees, 0);
+});
+
+test('V4 4e relecture 2 : rapprochement « approx » du pointage et pièce sans date = au plus non vérifiable', () => {
+  const nom = '2026-03-02 - Leroy Merlin - 12,50 € - Arles.pdf';
+  const approx = comparer({ outil: [L('2026-03-02', '12,50', 'Leroy Merlin')], banque: [...bornes, D('2026-03-02', 12.5, 'CARTE LEROY MERLIN', { statut: 'justifié', justif: Jv(nom), approx: true })], pieces: [], fichiers: listeDe([Jv(nom)]), racine: RACINE });
+  assert.equal(approx.verifiees, 0); assert.equal(approx.nonVerifiables.length, 1); sansEcart(approx);
+  const sansDate = 'Leroy Merlin - 12,50 € - Arles.pdf';
+  const r = comparer({ outil: [L('2026-03-02', '12,50', 'Leroy Merlin')], banque: [...bornes, D('2026-03-02', 12.5, 'CARTE LEROY MERLIN', { statut: 'justifié', justif: Jv(sansDate) })], pieces: [], fichiers: listeDe([Jv(sansDate)]), racine: RACINE });
+  assert.equal(r.verifiees, 0); assert.equal(r.nonVerifiables.length, 1); sansEcart(r);
+});
+
+test('V4 4e relecture 3 : un échéancier EDF qui couvre plusieurs prélèvements prend la fenêtre de V5, pas 35 jours', () => {
+  const ech = Jv('2026-03-10 - EDF - Echéancier - Arles.pdf');
+  const ops = ['03', '04', '05'].map((m) => DB(`2026-${m}-15`, 60, 'PRLV SEPA EDF CLIENTS PARTICULIERS'));
+  const outil = ['03', '04', '05'].map((m) => L(`2026-${m}-15`, '60,00', 'EDF', { Objet: 'électricité (échéancier)', Justificatif: '2026-03-10 - EDF - Echéancier - Arles.pdf' }));
+  const { banque, r } = cas({ ops, justifs: [ech], outil });
+  assert.ok(banque.filter((l) => l.montant === 60).every((l) => l.statut === 'justifié' && l.approx), JSON.stringify(banque));
+  sansEcart(r);
+  assert.equal(r.nonVerifiables.length, 3, 'échéancier commun et « approx » : à confirmer, jamais un écart');
+});
+
+test('V4 4e relecture 4 : « Syndic Le Havre » et « Mairie d’Arles » ne sont jamais un tiers (approx ou non vérifiable)', async () => {
+  const { tiersConcorde } = await import('../api/_rapprochement.js');
+  assert.equal(tiersConcorde('Syndic Le Havre', 'VIR SYNDIC COPRO LE HAVRE'), false);
+  assert.equal(tiersConcorde('Mairie d’Arles', 'VIR MAIRIE ARLES'), false);
+  const havre = pointer([{ compte: 'LCL Le Havre', date: '2026-02-03', montant: 300, libelle: 'VIR SYNDIC COPRO LE HAVRE', sens: 'debit' }], ['LMNP/LMNP26/Le Havre/2026-02-01 - Syndic Le Havre - Appel de fonds - 300,00 EUR - Le Havre.pdf'], {})[0];
+  assert.ok(havre.statut !== 'justifié' || havre.approx, JSON.stringify(havre));
+  const { banque, r } = cas({ ops: [DB('2026-03-02', 120, 'VIR MAIRIE ARLES')], justifs: [Jv('2026-03-01 - Mairie d Arles - Taxe séjour - 120,00 € - Arles.pdf')], outil: [L('2026-03-01', '120,00', 'Mairie d’Arles')] });
+  const d = banque.find((l) => l.montant === 120);
+  assert.ok(d.statut !== 'justifié' || d.approx, JSON.stringify(d));
+  assert.equal(r.verifiees, 0); assert.equal(graves(r).length, 0);
+});
+
+test('V4 4e relecture 5 : un dossier lu cette nuit mais vide décide seul ; la fiche Supabase restée ne compte pas', () => {
+  const nom = '2026-03-02 - Leroy Merlin - 12,50 € - Arles.pdf';
+  const banque = pointer([...bornesV, DB('2026-03-02', 12.5, 'CARTE 02/03 LEROY MERLIN ARLES')], [Jv(nom)], {});
+  const r = comparer({ outil: [L('2026-03-02', '12,50', 'Leroy Merlin')], banque, pieces: [{ nom, dossier: `${RACINE}/${DOSSIER}` }], fichiers: [], dossiersLus: [RACINE, `${RACINE}/113-Arles`, `${RACINE}/${DOSSIER}`], racine: RACINE });
+  assert.equal(r.verifiees, 0);
+  assert.equal(graves(r).length, 1); assert.match(graves(r)[0].raison, /absente de son dossier/);
+  const pasLu = comparer({ outil: [L('2026-03-02', '12,50', 'Leroy Merlin')], banque, pieces: [{ nom, dossier: `${RACINE}/${DOSSIER}` }], fichiers: null, racine: RACINE });
+  assert.equal(pasLu.verifiees, 1, 'dossier pas lu cette nuit : la fiche Supabase sert');
+});
+
+test('V4 4e relecture 6 : un débit présent dans N-1 et N garde la version du pointage N', () => {
+  const v = (statut) => ({ compte: 'bunq Arles', date: '2027-01-05', montant: 9, libelle: 'CARTE GIFI', sens: 'debit', statut });
+  const f = fusionnerPointages([[v('à justifier')], [v('justifié')]]);
+  assert.equal(f.length, 1); assert.equal(f[0].statut, 'justifié');
 });

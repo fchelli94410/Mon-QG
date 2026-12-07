@@ -57,8 +57,8 @@ export { g, cheminApi, lireJsonStrict };
 // Liste tous les fichiers d'un dossier et de ses sous-dossiers (jusqu'à 5 niveaux), 6 dossiers lus à la fois.
 export async function fichiersDe(at, dossier) {
   const racine = await g(at, cheminApi(dossier) + '?$select=id,name,folder');
-  if (!racine || !racine.folder) return { fichiers: [], absent: true };
-  const fichiers = [];
+  if (!racine || !racine.folder) return { fichiers: [], dossiers: [], absent: true };
+  const fichiers = [], dossiers = [dossier]; // V4 : dossiers lus, même vides (un dossier lu vide décide seul : la pièce est absente)
   let file = [{ id: racine.id, niveau: 0, chemin: dossier }];
   while (file.length) {
     const lot = file.splice(0, 6);
@@ -75,12 +75,12 @@ export async function fichiersDe(at, dossier) {
     }));
     for (const { d, out } of res) {
       for (const it of out) {
-        if (it.folder) { if (d.niveau < 5 && !/archive/i.test(it.name)) file.push({ id: it.id, niveau: d.niveau + 1, chemin: d.chemin + '/' + it.name }); }
+        if (it.folder) { if (d.niveau < 5 && !/archive/i.test(it.name)) { file.push({ id: it.id, niveau: d.niveau + 1, chemin: d.chemin + '/' + it.name }); dossiers.push(d.chemin + '/' + it.name); } }
         else if (it.file) fichiers.push({ id: it.id, nom: it.name, lien: it.webUrl, dossier: d.chemin, modifie: it.lastModifiedDateTime, taille: it.size, ...(it.file.hashes && it.file.hashes.quickXorHash ? { empreinte: it.file.hashes.quickXorHash } : {}) }); // COL19 : empreinte OneDrive (doublon de même contenu)
       }
     }
   }
-  return { fichiers, absent: false };
+  return { fichiers, dossiers, absent: false };
 }
 
 // ---------- Règles ----------

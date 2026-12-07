@@ -25,7 +25,7 @@ import { valeurEtat } from './_etat.js';
 import { sertDeJustif } from './_rien_en_trop.js';
 // V5 (relecture du 06/12) : UNE règle de rapprochement, la même que le pointage (tiers sans les noms des biens, fenêtres par type
 // de pièce, date écrite dans le nom, sommes exactes, une pièce = une ligne)
-import { tiersConcorde, tiersDuNom, typePiece, dansFenetre, dateDuNom, FENETRES, sommeExacteCentimes, registrePieces } from './_rapprochement.js';
+import { tiersConcorde, tiersDuNom, typePiece, dansFenetre, dateDuNom, FENETRES, sommeExacteCentimes, registrePieces, papierCouvrant } from './_rapprochement.js';
 import { montantsDuNom } from './_banque_societe.js';
 import { POINTAGE, LMNP as CONFIG_LMNP } from './_config.js';
 
@@ -91,10 +91,11 @@ function compteDuBien(compte, bien) {
  * un débit ne sert qu'une fois, chaque écart n'est dit qu'une fois.
  * fichiers : liste du dossier LMNP lue cette nuit ({ nom, dossier } en chemins complets) ; racine : chemin du dossier LMNP (les
  * pièces citées par le pointage lui sont relatives). Quand le dossier exact d'une pièce a été lu, cette liste décide seule.
- * @param {{ outil?: any[], banque?: any[], pieces?: any[], fichiers?: any[] | null, racine?: string }} s
+ * dossiersLus : dossiers lus cette nuit, même vides (chemins complets).
+ * @param {{ outil?: any[], banque?: any[], pieces?: any[], fichiers?: any[] | null, dossiersLus?: string[] | null, racine?: string }} s
  * @returns {{ lignes: number, verifiees: number, nonVerifiables: { ou: string, libelle: string, raison: string }[], ecarts: { gravite: string, ou: string, libelle: string, raison: string }[] }}
  */
-export function comparer({ outil = [], banque = [], pieces = [], fichiers = null, racine = '' } = {}) {
+export function comparer({ outil = [], banque = [], pieces = [], fichiers = null, dossiersLus = null, racine = '' } = {}) {
   const debits = (banque || []).filter((l) => l && l.sens !== 'credit' && /^\d{4}-\d\d-\d\d$/.test(String(l.date || '')))
     .map((l, k) => ({ ...l, k, c: Math.round(Math.abs(Number(l.montant)) * 100) }));
   const fs = (pieces || []).map(fiche), liste = Array.isArray(fichiers) ? fichiers.map(fiche) : null;
@@ -105,9 +106,9 @@ export function comparer({ outil = [], banque = [], pieces = [], fichiers = null
   const etatPiece = (p) => {
     const complet = racine ? `${sansFin(racine)}/${p}` : '';
     const dossier = complet && complet.slice(0, complet.lastIndexOf('/'));
-    if (liste && dossier && liste.some((f) => sansFin(f.dossier) === dossier)) {
-      if (liste.some((f) => chemin(f) === complet)) return 'présente';
-      return liste.some((f) => base(f.nom) === base(p)) ? 'ailleurs' : 'absente';
+    if (dossier && ((liste && liste.some((f) => sansFin(f.dossier) === dossier)) || (dossiersLus || []).some((x) => sansFin(x) === dossier))) {
+      if ((liste || []).some((f) => chemin(f) === complet)) return 'présente';
+      return (liste || []).some((f) => base(f.nom) === base(p)) ? 'ailleurs' : 'absente';
     }
     const ici = (f) => (complet ? chemin(f) === complet : sertDeJustif(p, f));
     if ((liste || []).some(ici) || fs.some(ici)) return 'présente';
@@ -124,12 +125,20 @@ export function comparer({ outil = [], banque = [], pieces = [], fichiers = null
   const periode = (l) => (l.du === l.au ? l.du : { du: l.du, au: l.au });
   // type de la ligne sans pièce : celui de sa pièce (colonne Justificatif) si elle est écrite, sinon de son texte
   const typeDe = (l, d) => typePiece(l.justificatif || `${l.fournisseur} ${l.objet}`, d ? d.libelle || '' : '');
-  const fenetre = (l, d) => dansFenetre(typeDe(l, d), periode(l), d.date);
+  // V5, exception écrite (config/pointage.json › 5e élément) : échéancier, contrat ou mensualisation qui couvre plusieurs
+  // prélèvements (EDF, Ohm, eau ACCM, AXA, Pacifica) : fenêtre du fournisseur (70 à 365 jours), comme le pointage
+  const couvrantDe = (d) => (POINTAGE.fournisseurs || []).find((f) => f[4] === true && f[0].test(plat(d.libelle || '')));
+  const ecartJ = (l, iso) => (jourDe(iso) < jourDe(l.du) ? jourDe(l.du) - jourDe(iso) : Math.max(0, jourDe(iso) - jourDe(l.au)));
+  const ligneCouvrante = (l, d) => papierCouvrant(`${l.justificatif} ${l.fournisseur} ${l.objet}`) || parts(d.justif).some((p) => papierCouvrant(base(p)));
+  const fenetre = (l, d) => { const f = couvrantDe(d); return f && ligneCouvrante(l, d) ? ecartJ(l, d.date) <= f[2] : dansFenetre(typeDe(l, d), periode(l), d.date); };
   const memeFichier = (l, p) => Boolean(l.justificatif) && base(l.justificatif) === base(p);
   // date de la pièce (écrite dans son nom) comparée à la ligne, dans la fenêtre de son type (« PAYEE » : date de la facture)
-  const dateOk = (l, p) => {
+  // une pièce sans date lisible ne passe jamais (au mieux « non vérifiable », voir lien)
+  const dateOk = (l, p, d) => {
     const dd = dateDuNom(base(p));
-    if (!dd.date) return true;
+    if (!dd.date) return false;
+    const f = d && papierCouvrant(base(p)) && couvrantDe(d);
+    if (f) return ecartJ(l, dd.jourConnu ? dd.date : `${dd.date.slice(0, 7)}-15`) <= f[2] + (dd.jourConnu ? 0 : 15);
     const per = dd.jourConnu ? dd.date : { du: `${dd.date.slice(0, 7)}-01`, au: finDuMois(Number(dd.date.slice(0, 4)), Number(dd.date.slice(5, 7))) };
     const t = typePiece(base(p)), type = t === 'paye' ? 'facture' : t;
     return dansFenetre(type, per, l.du) || dansFenetre(type, per, l.au);
@@ -140,9 +149,11 @@ export function comparer({ outil = [], banque = [], pieces = [], fichiers = null
     const ps = parts(d.justif);
     if (d.statut !== 'justifié' || !ps.length) return 'autre';
     if (ps.every((p) => memeFichier(l, p))) return 'ligne';
-    if (!ps.every((p) => dateOk(l, p))) return 'autre';
+    const sansDate = ps.some((p) => !dateDuNom(base(p)).date);
+    if (!sansDate && !ps.every((p) => dateOk(l, p, d))) return 'autre';
     const parNom = ps.every((p) => tiersConcorde(l.fournisseur, tiersDuNom(p))), parLibelle = tiersConcorde(l.fournisseur, d.libelle || '');
     if (!parNom && !parLibelle) return 'autre';
+    if (sansDate) return 'incertaine'; // pièce sans date lisible : jamais « c'est sa pièce »
     if (ps.length > 1) return 'incertaine';
     const m = montantsDuNom(base(ps[0]))[0];
     if (m == null) return parNom ? 'ligne' : 'incertaine';
@@ -163,8 +174,9 @@ export function comparer({ outil = [], banque = [], pieces = [], fichiers = null
       const li = lien(l, d);
       if (li === 'autre') return 'non';
       const e = parts(d.justif).map(etatPiece);
-      if (li === 'incertaine') return 'incertain';
-      return e.includes('absente') ? 'absente' : e.every((x) => x === 'présente') ? 'ok' : 'incertain';
+      if (e.includes('absente')) return 'absente';
+      if (li === 'incertaine' || d.approx) return 'incertain'; // rapprochement « approx » du pointage (à confirmer) : au plus non vérifiable
+      return e.every((x) => x === 'présente') ? 'ok' : 'incertain';
     }
     if (d.statut === 'décidé') { const b = bienDecision(d); return b === null ? 'non' : b === '' ? 'incertain' : plat(b) === plat(l.bien) ? 'ok' : 'non'; }
     const sf = sansFacture(d);
@@ -316,27 +328,28 @@ async function sourcesParDefaut({ an }) {
   let mt; const borne = new Promise((ok) => { mt = setTimeout(() => ok(null), 12000); mt.unref?.(); });
   const [pointage, charges, pieces, liste] = await Promise.all([L.contenuJson(at, L.pointageChemin(an)), L.lireOnglet(at, L.registreChemin(an), 'Charges'),
     (await import('./_pieces.js')).depotSupabase().toutes(), Promise.race([L.fichiersDe(at, CONFIG_LMNP.chemins.LMNP).catch(() => null), borne]).finally(() => clearTimeout(mt))]);
-  return { outil: charges, banque: pointage && Array.isArray(pointage.lignes) ? pointage.lignes : null, pieces: pieces || [], fichiers: liste && !liste.absent ? liste.fichiers : null, racine: CONFIG_LMNP.chemins.LMNP };
+  return { outil: charges, banque: pointage && Array.isArray(pointage.lignes) ? pointage.lignes : null, pieces: pieces || [], fichiers: liste && !liste.absent ? liste.fichiers : null, dossiersLus: liste && !liste.absent ? liste.dossiers || null : null, racine: CONFIG_LMNP.chemins.LMNP };
 }
 
 /**
  * Débits des pointages de N-1 et N mis ensemble : un débit présent dans les deux fichiers (janvier N+1 relu) ne compte qu'une
  * fois, mais deux achats identiques le même jour restent deux débits (on garde, par clé, le plus grand nombre d'occurrences d'un
- * même fichier).
+ * même fichier) ; la version gardée est celle du pointage N (fichiers donnés de N-1 à N).
  * @param {any[][]} fichiers @returns {any[]}
  */
 export function fusionnerPointages(fichiers) {
   const cle = (l) => `${l.compte}|${l.date}|${l.montant}|${l.libelle}`;
   const max = new Map();
   for (const f of fichiers) { const n = new Map(); for (const l of f) n.set(cle(l), (n.get(cle(l)) || 0) + 1); for (const [k, v] of n) max.set(k, Math.max(max.get(k) || 0, v)); }
+  // version gardée : celle du fichier le plus récent (pointage N, donné en dernier)
   const vus = new Map(), out = [];
-  for (const f of fichiers) for (const l of f) { const k = cle(l), n = vus.get(k) || 0; if (n < (max.get(k) || 0)) { vus.set(k, n + 1); out.push(l); } }
+  for (const f of [...fichiers].reverse()) for (const l of f) { const k = cle(l), n = vus.get(k) || 0; if (n < (max.get(k) || 0)) { vus.set(k, n + 1); out.push(l); } }
   return out;
 }
 
 /**
  * Contrôle du jour : compare (N, et N-1 jusqu'au 31 mai), écrit LE résumé du jour, rend les signaux pour le bilan de nuit.
- * @param {{ lire: (k: string) => Promise<any>, ecrire: (k: string, v: any) => Promise<any>, sources?: (o: { an: number }) => Promise<{ outil: any[] | null, banque: any[] | null, pieces?: any[], fichiers?: any[] | null, racine?: string }>, comparerFn?: typeof comparer, delaiMs?: number, maintenant?: number }} o
+ * @param {{ lire: (k: string) => Promise<any>, ecrire: (k: string, v: any) => Promise<any>, sources?: (o: { an: number }) => Promise<{ outil: any[] | null, banque: any[] | null, pieces?: any[], fichiers?: any[] | null, dossiersLus?: string[] | null, racine?: string }>, comparerFn?: typeof comparer, delaiMs?: number, maintenant?: number }} o
  * @returns {Promise<{ rapport: any, signaux: { decl: string, message: string, bloquant: boolean }[] }>}
  */
 export async function controleQuotidien({ lire, ecrire, sources, comparerFn = comparer, delaiMs = DELAI_CONTROLE_MS, maintenant = Date.now() }) {
@@ -361,9 +374,10 @@ export async function controleQuotidien({ lire, ecrire, sources, comparerFn = co
   const pieces = (lus.find((x) => x.s && Array.isArray(x.s.pieces)) || { s: { pieces: [] } }).s?.pieces || [];
   const fichiers = (lus.find((x) => x.s && Array.isArray(x.s.fichiers)) || { s: null }).s?.fichiers || null;
   const racine = (lus.find((x) => x.s && x.s.racine) || { s: null }).s?.racine || '';
+  const dossiersLus = (lus.find((x) => x.s && Array.isArray(x.s.dossiersLus)) || { s: null }).s?.dossiersLus || null;
   // UNE comparaison pour toutes les années : un débit (janvier N+1 compris) ne paie qu'une ligne, chaque écart dit une fois
   const outil = lus.flatMap(({ y, s }) => (s && Array.isArray(s.outil) ? s.outil.map((c, i) => ({ ...c, _ou: `${y} Charges ligne ${i + 2}` })) : []));
-  const total = outil.length && banque.length ? comparerFn({ outil, banque, pieces, fichiers, racine }) : { lignes: 0, verifiees: 0, nonVerifiables: [], ecarts: [] };
+  const total = outil.length && banque.length ? comparerFn({ outil, banque, pieces, fichiers, dossiersLus, racine }) : { lignes: 0, verifiees: 0, nonVerifiables: [], ecarts: [] };
   const impossible = total.lignes || total.ecarts.length ? '' : (manques.join(' ; ') || 'aucune ligne de l’outil à contrôler');
   const rapport = { date, quand: new Date(maintenant).toISOString(), annees, dureeMs: Date.now() - debut, verifiees: total.verifiees, nonVerifiables: total.nonVerifiables.length,
     ecarts: total.ecarts.slice(0, 200), detailNonVerifiables: total.nonVerifiables.slice(0, 200), texte: texteResume({ ...total, impossible }), temoin, ...(impossible ? { impossible } : {}), ...(manques.length ? { manques } : {}) };
