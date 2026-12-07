@@ -286,18 +286,21 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
 
 export const CONSIGNE_ENTREES_LMNP = "Chaque entrée « c'est quoi ? » : cherche-la (onglet Recettes du registre, relevé de la plateforme, mails) ; sinon demande à Franck. Réponse : decider_lmnp avec cle = banque.entrees.questions[].cle, decision = ce que c'est en clair (ex. « caution du locataire, à rendre »), libelle = banque.entrees.questions[].libelle.";
 export const CONSIGNE_PIECES_LMNP = "Chaque entrée de banque.entrees.piecesAttendues : télécharge la pièce nommée (piece) sur le site de la plateforme et range-la dans le dossier LMNP du bien, nom comme indiqué ; ou, si tu sais ce que c'est, decider_lmnp (cle, decision, libelle). Après la date limite, elle devient une question obligatoire.";
-// 8e relecture : où télécharger l'export CSV de chaque plateforme (consigne donnée à Franck pour un historique non lu)
+// 8e relecture : où télécharger l'export CSV de chaque plateforme (consigne donnée à Franck pour un historique non lu).
+// Chemins relevés le 07/12/2026 dans les pages d'aide officielles : Airbnb (airbnb.com/help/article/3632),
+// Booking (partner.booking.com, « Recevoir des versements par virement »), Abritel (aide.abritel.fr, « Télécharger votre rapport de versements »).
+// Cleerz : aucune aide publique trouvée, donc pas de chemin inventé.
 const OU_CSV = {
-  Airbnb: 'Airbnb : Menu > Revenus (ou Comptes > Paiements) > Paiements effectués > Exporter en CSV, filtre sur l\'année',
-  Booking: 'Booking : Extranet > Finances > Versements (ou Relevés financiers) > Télécharger en CSV / Excel, année entière',
-  Abritel: 'Abritel : Tableau de bord propriétaire > Finances > Rapport des paiements > Exporter (CSV)',
-  Cleerz: 'Cleerz : espace propriétaire > Relevés / reversements > export tableur de l\'année (sinon le demander à Cleerz)'
+  Airbnb: 'Airbnb : Revenus > Historique des transactions > Versements effectués > Exporter en CSV, sur l\'année entière',
+  Booking: 'Booking : Extranet > Comptabilité > relevés de versement > Télécharger en CSV (ou XLS), sur l\'année entière',
+  Abritel: 'Abritel : Espace Propriétaire > Paiements > Relevés et rapports > onglet Versements > télécharger, sur l\'année entière',
+  Cleerz: 'Cleerz : demander à Cleerz le tableau des reversements de l\'année (aucun export public connu)'
 };
 export const ouCSV = (pf) => `télécharge l'export CSV de la plateforme (${OU_CSV[/** @type {keyof typeof OU_CSV} */ (pf)] || `${pf} : export CSV ou tableur des versements de l'année`}) et range-le dans le même dossier`;
 export const CONSIGNE_HISTORIQUES_LMNP = "banque.entrees.ecarts : total d'un historique annuel de plateforme différent des entrées reçues : "
   + "cherche le versement manquant ou en trop (autre compte, relevé pas encore pointé) et dis-le à Franck. "
   + "banque.entrees.historiquesNonLus : fichier illisible, il ne classe rien : télécharge l'export CSV (ou tableur) de la plateforme et range-le dans le même dossier "
-  + "(où le trouver : dit dans chaque ligne ; Airbnb : Revenus > Paiements effectués > Exporter en CSV ; Booking : Extranet > Finances > Versements ; Abritel : Finances > Rapport des paiements) ; un PDF ne se lit que si ses montants restent sous 1 000 € (sans milliers) et qu'il annonce son total. "
+  + "(où le trouver : dit dans chaque ligne ; Airbnb : Revenus > Historique des transactions > Exporter en CSV ; Booking : Extranet > Comptabilité > relevés de versement ; Abritel : Paiements > Relevés et rapports > Versements) ; un PDF ne se lit que si ses montants restent sous 1 000 € (sans milliers) et qu'il annonce son total. "
   + "banque.entrees.historiquesIgnores : fichier écarté parce qu'un autre fichier lu couvre le même historique (ex. CSV lu, PDF ignoré) : rien à faire. "
   + "banque.entrees.mentions : lignes d'historique ignorées (versement non effectué ou non prouvé), à dire à Franck si une entrée reste en question.";
 /**

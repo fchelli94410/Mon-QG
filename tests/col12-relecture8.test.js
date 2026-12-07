@@ -19,17 +19,17 @@ const ecran = (r) => {
 };
 const PDF_SANS_TOTAL = H + 'Versement du 15/03/2026 300,00 €';
 
-test('relecture 8 : PDF Booking non lu : la ligne dit de télécharger l’export CSV et où (Extranet > Finances > Versements)', () => {
+test('relecture 8 : PDF Booking non lu : la ligne dit de télécharger l’export CSV et où (Extranet > Comptabilité > relevés de versement)', () => {
   const r = juger({ [chemin('Booking', 'pdf')]: PDF_SANS_TOTAL });
-  assert.match(r.historiquesNonLus[0], /non lu \(aucun total annoncé.*\) : télécharge l'export CSV de la plateforme \(Booking : Extranet > Finances > Versements/);
+  assert.match(r.historiquesNonLus[0], /non lu \(aucun total annoncé.*\) : télécharge l'export CSV de la plateforme \(Booking : Extranet > Comptabilité > relevés de versement > Télécharger en CSV/);
 });
-test('relecture 8 : PDF Airbnb non lu : où trouver l’export CSV Airbnb (Revenus > Paiements effectués > Exporter en CSV)', () => {
+test('relecture 8 : PDF Airbnb non lu : où trouver l’export CSV Airbnb (Revenus > Historique des transactions > Exporter en CSV)', () => {
   const r = juger({ [chemin('Airbnb', 'pdf')]: PDF_SANS_TOTAL });
-  assert.match(r.historiquesNonLus[0], /télécharge l'export CSV de la plateforme \(Airbnb : Menu > Revenus.*Paiements effectués > Exporter en CSV/);
+  assert.match(r.historiquesNonLus[0], /télécharge l'export CSV de la plateforme \(Airbnb : Revenus > Historique des transactions > Versements effectués > Exporter en CSV/);
 });
-test('relecture 8 : PDF Abritel non lu : où trouver l’export Abritel (Finances > Rapport des paiements)', () => {
+test('relecture 8 : PDF Abritel non lu : où trouver l’export Abritel (Paiements > Relevés et rapports > Versements)', () => {
   const r = juger({ [chemin('Abritel', 'pdf')]: PDF_SANS_TOTAL });
-  assert.match(r.historiquesNonLus[0], /\(Abritel : Tableau de bord propriétaire > Finances > Rapport des paiements > Exporter \(CSV\)\)/);
+  assert.match(r.historiquesNonLus[0], /\(Abritel : Espace Propriétaire > Paiements > Relevés et rapports > onglet Versements/);
 });
 test('relecture 8 : plateforme sans chemin connu : consigne générale d’export CSV ou tableur', () => {
   assert.match(ouCSV('Vrbo'), /télécharge l'export CSV de la plateforme \(Vrbo : export CSV ou tableur des versements de l'année\)/);
@@ -37,7 +37,7 @@ test('relecture 8 : plateforme sans chemin connu : consigne générale d’expor
 test('relecture 8 : historique non lu à l’écran : la consigne d’export CSV est affichée', () => {
   const html = ecran(juger({ [chemin('Booking', 'pdf')]: PDF_SANS_TOTAL }));
   assert.match(html, /Historiques de plateforme non lus \(1\)/);
-  assert.match(html, /télécharge l'export CSV de la plateforme \(Booking : Extranet &gt; Finances &gt; Versements/);
+  assert.match(html, /télécharge l'export CSV de la plateforme \(Booking : Extranet &gt; Comptabilité &gt; relevés de versement/);
 });
 test('relecture 8 : CSV lu + PDF illisible du même historique : PDF dit « ignoré : CSV lu » (et sa raison), pas non lu', () => {
   const P = chemin('Booking', 'pdf'), C = chemin('Booking', 'csv');
@@ -68,7 +68,7 @@ test('relecture 8 : aucun fichier écarté : liste vide, rien d’affiché', () 
 });
 test('relecture 8 : consigne générale : « télécharge l’export CSV (ou tableur) de la plateforme », avec où pour Airbnb, Booking, Abritel', () => {
   assert.match(CONSIGNE_HISTORIQUES_LMNP, /télécharge l'export CSV \(ou tableur\) de la plateforme/);
-  assert.match(CONSIGNE_HISTORIQUES_LMNP, /Airbnb : Revenus > Paiements effectués > Exporter en CSV ; Booking : Extranet > Finances > Versements ; Abritel : Finances > Rapport des paiements/);
+  assert.match(CONSIGNE_HISTORIQUES_LMNP, /Airbnb : Revenus > Historique des transactions > Exporter en CSV ; Booking : Extranet > Comptabilité > relevés de versement ; Abritel : Paiements > Relevés et rapports > Versements/);
   assert.match(CONSIGNE_HISTORIQUES_LMNP, /historiquesIgnores.*rien à faire/);
   assert.doesNotMatch(CONSIGNE_HISTORIQUES_LMNP, /CSV ou PDF/);
 });
