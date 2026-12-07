@@ -1,0 +1,11 @@
+{
+ "//": "07/12/2026 (COL21) : moyennes annuelles officielles de la BCE, telles que publiées (1 euro = x unités de la devise ; le taux vers l'euro est 1/x, calculé sans arrondi). Une année n'entre ici qu'une fois FINIE et publiée par la BCE ; tant qu'elle n'y est pas (ou tant que l'année court), le taux de config/factures.json est dit « estimé » et un rapprochement fondé dessus n'est jamais sûr (« à confirmer »). Pour ajouter une année : même série, valeur recopiée sans arrondi, date du relevé.",
+ "source": "BCE, ECB Data Portal, série EXR A.<devise>.EUR.SP00.A (moyenne annuelle des taux de référence de 14 h 15)",
+ "url": "https://data-api.ecb.europa.eu/service/data/EXR/A.USD+GBP+CHF+CAD+AUD.EUR.SP00.A?format=jsondata&startPeriod=2023&endPeriod=2026",
+ "releveLe": "2026-12-07",
+ "annees": {
+  "2023": { "USD": 1.081268627451, "GBP": 0.8697865098039, "CHF": 0.971797254902, "CAD": 1.459468627451, "AUD": 1.6288007843137 },
+  "2024": { "USD": 1.08238046875, "GBP": 0.8466166015625, "CHF": 0.95262578125, "CAD": 1.482110546875, "AUD": 1.63970703125 },
+  "2025": { "USD": 1.1299831372549, "GBP": 0.8567923137255, "CHF": 0.9370309803922, "CAD": 1.5787262745098, "AUD": 1.75176 }
+ }
+}

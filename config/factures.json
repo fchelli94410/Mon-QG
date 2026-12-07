@@ -46,7 +46,7 @@
  ],
  "devises": {
   "toleranceRapprochement": 0.03,
-  "//taux": "Taux moyen de l'année : 1 unité de la devise = taux € (moyenne BCE ; 2026 estimé, à remplacer par la moyenne réelle). Un taux lu sur la facture ou donné passe avant.",
+  "//taux": "Taux ESTIMÉS (1 unité de la devise = taux €), utilisés seulement quand l'année n'a pas sa moyenne officielle dans config/taux-bce.json (année en cours, ou pas encore publiée) : tout rapprochement fondé dessus reste « à confirmer ». Un taux lu sur la facture ou donné passe avant.",
   "taux": {
    "USD": {
     "2024": 0.924,
@@ -107,10 +107,7 @@
     "€"
    ]
   },
-  "//tolerance": "±3 % comme l'exigence COL21 du cahier ; un passage à 5 % (frais de change de la carte) demande l'accord de Franck.",
-  "tauxEstimes": [
-   "2026"
-  ]
+  "//tolerance": "±3 % comme l'exigence COL21 du cahier ; un passage à 5 % (frais de change de la carte) demande l'accord de Franck."
  },
  "paysUE": {
   "AT": [
@@ -312,5 +309,93 @@
   "AG",
   "SL",
   "SRL"
- ]
+ ],
+ "//servicesParMarque": "07/12 (COL21, relecture) : marques à plusieurs services. Une facture en devise d'une de ces marques n'est rapprochée que d'un débit dont le libellé dit LE service de la facture (libelles) ; marque seule (« AMAZON MKTPLACE » pour une facture AWS, « GOOGLE*ADS » pour Workspace) ou service non reconnu sur la facture = question, jamais rapprochée. Motifs sur le texte aplati (sans accents, minuscules).",
+ "servicesParMarque": [
+  {
+   "marque": "amazon|amzn|\\baws\\b",
+   "services": [
+    {
+     "service": "AWS",
+     "fournisseur": "amazon web services|\\baws\\b",
+     "libelles": [
+      "\\baws\\b",
+      "amazon web services"
+     ]
+    },
+    {
+     "service": "Amazon (achats)",
+     "fournisseur": "amazon (?:eu|europe core|marketplace|mktplace|business|payments)|amazon\\.(?:fr|com|de)",
+     "libelles": [
+      "amazon mktpl|amazon marketplace|amzn mktp|amazon\\.fr|amazon eu|amazon payments|amazon business"
+     ]
+    },
+    {
+     "service": "Amazon Prime",
+     "fournisseur": "\\bprime\\b",
+     "libelles": [
+      "\\bprime\\b"
+     ]
+    }
+   ]
+  },
+  {
+   "marque": "google",
+   "services": [
+    {
+     "service": "Google Workspace",
+     "fournisseur": "workspace|g ?suite",
+     "libelles": [
+      "google ?\\*? ?workspace",
+      "g ?suite"
+     ]
+    },
+    {
+     "service": "Google Ads",
+     "fournisseur": "google ads|adwords",
+     "libelles": [
+      "google ?\\*? ?ads\\b",
+      "adwords"
+     ]
+    },
+    {
+     "service": "Google Cloud",
+     "fournisseur": "google cloud|\\bgcp\\b",
+     "libelles": [
+      "google ?\\*? ?cloud",
+      "\\bgcp\\b"
+     ]
+    },
+    {
+     "service": "Google One",
+     "fournisseur": "google one",
+     "libelles": [
+      "google ?\\*? ?one\\b"
+     ]
+    }
+   ]
+  },
+  {
+   "marque": "microsoft|msft",
+   "services": [
+    {
+     "service": "Microsoft 365",
+     "fournisseur": "microsoft 365|office 365|m365",
+     "libelles": [
+      "microsoft ?365|office ?365|msft ?\\*? ?(?:365|office)"
+     ]
+    },
+    {
+     "service": "Azure",
+     "fournisseur": "azure",
+     "libelles": [
+      "azure"
+     ]
+    }
+   ]
+  }
+ ],
+ "//justificatifsSansFacture": "07/12 (COL21, 3e relecture) : pièces qui ne sont pas des factures mais justifient un débit (règle V5 : montant au centime dans le nom) : liste blanche. Toute autre pièce « pas une facture » est mise de côté ; un devis, proforma, quote, estimation ou bon de commande ne justifie JAMAIS un débit, même avec un montant au centime dans le nom.",
+ "justificatifsSansFacture": "quittance|re[cç]u|receipt|avis d.?[ée]ch[ée]ance|[ée]ch[ée]ancier|attestation de (?:paiement|r[eè]glement|versement)|appel de (?:loyer|fonds|cotisation)",
+ "jamaisJustificatif": "\\bdevis\\b|pro ?-?forma|\\bquote\\b|\\bquotation\\b|\\bestimat(?:e|ion)\\b|bon de commande|purchase order"
 }

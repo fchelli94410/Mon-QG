@@ -3,7 +3,8 @@
 //  1. au nom de qui ? FCI Consulting (ou Chelsy Invest) attendu ; Altedis, un nom perso ou une autre société clairement nommée =
 //     « à refaire au nom de la société » (la TVA n'est déductible que sur une facture au nom de l'assujetti) ; les deux cités =
 //     « à vérifier » ; nom illisible, adresse ou en-tête de tableau = « client non lu », jamais une fausse alarme ;
-//  2. en quelle devise ? dollars (ou autre) : information, et rapprochement du débit en euros (rapprocherDevise, ±5 % en config) ;
+//  2. en quelle devise ? dollars (ou autre) : rapprochée du débit en euros par le pointage bancaire des sociétés (rapprocherDevise,
+//     ±3 % en config, au taux moyen BCE de l'année : config/taux-bce.json ; année en cours = taux estimé, jamais sûr) ;
 //  3. fournisseur hors UE sans TVA = « TVA autoliquidée à vérifier » ; pays non lu = information « pays non lu », pas d'alerte.
 // Listes (noms, étiquettes, formes de société, pays, taux, tolérance) : config/factures.json. Pur et testable sans réseau, sauf
 // lireControles (qg_etat) et controlerAnciennes (relecture légère des pièces déjà lues, sans IA, op pieces-controle).
@@ -11,6 +12,8 @@ import { createRequire } from 'node:module';
 const req = createRequire(import.meta.url);
 /** @type {any} */
 export const CONFIG = req('../config/factures.json');
+/** @type {any} */
+export const BCE = req('../config/taux-bce.json'); // 07/12 (COL21) : moyennes annuelles officielles, datées, avec leur source
 export const CLE_CONTROLE = 'controle:'; // détail gardé dans qg_etat (clé controle:<id OneDrive>), à côté de la fiche qg_pieces
 
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -106,14 +109,23 @@ export function lireDevise(texte, { facture = null, cfg = CONFIG } = {}) {
   return { devise, montant, source: 'texte' };
 }
 
-/** Taux d'une devise vers l'euro pour une année (config/factures.json › devises.taux), 1 pour l'euro, null si inconnu. */
-export function tauxEuro(devise, annee, cfg = CONFIG) {
-  if (!devise || devise === 'EUR') return 1;
-  const t = cfg.devises.taux[devise];
-  if (!t) return null;
-  return t[String(annee)] ?? t.defaut ?? null;
+const anParis = () => Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()).slice(0, 4));
+/**
+ * Taux d'une devise vers l'euro pour une année, et sa nature (07/12, COL21) : moyenne officielle BCE (config/taux-bce.json,
+ * 1 € = x devise, taux = 1/x sans arrondi) seulement pour une année FINIE et publiée ; sinon taux estimé de config/factures.json
+ * (estime: true) ; null si inconnu.
+ * @param {string|null} devise @param {any} annee @param {{ cfg?: any, bce?: any, anCourant?: number }} [o]
+ * @returns {{ taux: number|null, estime: boolean, source: string|null }}
+ */
+export function tauxInfo(devise, annee, { cfg = CONFIG, bce = BCE, anCourant = anParis() } = {}) {
+  if (!devise || devise === 'EUR') return { taux: 1, estime: false, source: 'euro' };
+  const a = String(annee || ''), q = Number(bce && bce.annees && bce.annees[a] && bce.annees[a][devise]);
+  if (q > 0 && Number(a) < anCourant) return { taux: 1 / q, estime: false, source: `moyenne BCE ${a} (relevée le ${bce.releveLe})` };
+  const t = cfg.devises.taux[devise], v = t ? (t[a] ?? t.defaut ?? null) : null;
+  return { taux: v, estime: v != null, source: v != null ? `taux estimé ${a || 'sans année'} (config/factures.json)` : null };
 }
-const tauxEstime = (annee, cfg) => !annee || (cfg.devises.tauxEstimes || []).includes(String(annee)) || !Object.values(cfg.devises.taux).some((t) => /** @type {any} */ (t)[String(annee)] != null);
+/** Taux d'une devise vers l'euro pour une année (tauxInfo), 1 pour l'euro, null si inconnu. */
+export const tauxEuro = (devise, annee, cfg = CONFIG) => tauxInfo(devise, annee, { cfg }).taux;
 
 /**
  * Montant d'une facture en devise rapproché d'un débit en euros : convertit au taux de l'année (ou au taux donné) et accepte
@@ -121,12 +133,12 @@ const tauxEstime = (annee, cfg) => !annee || (cfg.devises.tauxEstimes || []).inc
  * @param {{ montant: number, devise: string, annee?: number|string|null, taux?: number|null }} piece @param {number} debitEuros
  */
 export function rapprocherDevise(piece, debitEuros, cfg = CONFIG) {
-  const taux = piece.taux || tauxEuro(piece.devise, piece.annee, cfg);
-  const debit = Math.abs(Number(debitEuros));
+  const ti = piece.taux ? { taux: piece.taux, estime: false, source: 'taux donné' } : tauxInfo(piece.devise, piece.annee, { cfg });
+  const taux = ti.taux, debit = Math.abs(Number(debitEuros));
   if (!taux || !(piece.montant > 0) || !(debit > 0)) return { ok: false, taux: taux || null, attendu: null, ecart: null, raison: !taux ? `taux ${piece.devise} inconnu` : 'montant manquant' };
   const attendu = Math.round(piece.montant * taux * 100) / 100;
-  const ecart = (debit - attendu) / attendu;
-  return { ok: Math.abs(ecart) <= cfg.devises.toleranceRapprochement, taux, attendu, ecart: Math.round(ecart * 10000) / 10000, estime: !piece.taux && tauxEstime(piece.annee, cfg) };
+  const ecart = (debit - attendu) / attendu; // jugé sur l'écart exact ; arrondi seulement pour l'affichage
+  return { ok: Math.abs(ecart) <= cfg.devises.toleranceRapprochement, taux, attendu, ecart: Math.round(ecart * 10000) / 10000, estime: ti.estime, source: ti.source };
 }
 
 /** Parmi des débits ({ montant, date, ... } en euros), ceux qui collent à la facture en devise, le plus proche d'abord. */
@@ -181,9 +193,9 @@ export function lireTva(texte, facture = null) {
 // ---------- Contrôle complet d'une pièce ----------
 /**
  * Contrôles d'une facture de société. null si la pièce n'est pas d'une société (FCI, Chelsy) ou n'est pas une facture.
- * @param {{ texte: string, bien?: string|null, facture?: any, fournisseur?: string|null, annee?: number|string|null }} p
+ * @param {{ texte: string, bien?: string|null, facture?: any, fournisseur?: string|null, annee?: number|string|null, periode?: string|null }} p
  */
-export function controlerFacture({ texte, bien, facture = null, fournisseur = null, annee = null }, cfg = CONFIG) {
+export function controlerFacture({ texte, bien, facture = null, fournisseur = null, annee = null, periode = null }, cfg = CONFIG) {
   const societe = societeDuBien(bien, cfg);
   if (!societe || (!facture && !estFacture(texte, cfg))) return null;
   const fourn = fournisseur || (facture && facture.fournisseur) || null;
@@ -197,25 +209,27 @@ export function controlerFacture({ texte, bien, facture = null, fournisseur = nu
   if (client.statut === 'a_verifier') alertes.push(`client à vérifier : ${client.attendu} et ${client.nom} cités sur la facture`);
   if (client.statut === 'non_lu') infos.push('client non lu');
   if (dv.devise && dv.devise !== 'EUR') {
-    // information tant que le rapprochement n'est pas branché dans le pointage bancaire
-    const taux = tauxEuro(dv.devise, an, cfg), estime = tauxEstime(an, cfg);
-    const conv = dv.montant != null && taux ? `, environ ${(Math.round(dv.montant * taux * 100) / 100).toFixed(2).replace('.', ',')} €${estime ? ' (taux estimé)' : ''}` : '';
-    infos.push(`facture en ${dv.devise}${dv.montant != null ? ` (${dv.montant} ${dv.devise}${conv})` : ''} : à rapprocher du débit en euros à ${Math.round(cfg.devises.toleranceRapprochement * 100)} % près`);
+    // 07/12 : rapprochée du débit en euros par le pointage bancaire de la société (api/_banque_societe.js › rapprocherFacturesDevise)
+    const { taux, estime } = tauxInfo(dv.devise, an, { cfg });
+    const conv = dv.montant != null && taux ? `, environ ${(Math.round(dv.montant * taux * 100) / 100).toFixed(2).replace('.', ',')} €${estime ? ' (taux estimé)' : ' (moyenne BCE)'}` : '';
+    infos.push(`facture en ${dv.devise}${dv.montant != null ? ` (${dv.montant} ${dv.devise}${conv})` : ''} : rapprochée du débit en euros à ${Math.round(cfg.devises.toleranceRapprochement * 100)} % près par le pointage bancaire`);
   }
   if (!dv.devise) infos.push('devise non lue');
   if (pays.ue == null) infos.push('pays du fournisseur non lu');
   if (pays.ue === false && tva !== 'positive') alertes.push(`TVA autoliquidée à vérifier (fournisseur ${pays.pays} hors UE, sans TVA sur la facture)`);
-  return { societe, client, devise: dv.devise, montant_devise: dv.montant, pays: pays.pays, pays_ue: pays.ue, tva, annee: an ? Number(an) : null, alertes, infos };
+  // 07/12 : fournisseur, date (XML) et période (fiche) gardés pour le rapprochement bancaire de la facture en devise
+  const date = facture && /^\d{4}-\d\d-\d\d/.test(String(facture.date || '')) ? String(facture.date).slice(0, 10) : null;
+  return { societe, client, devise: dv.devise, montant_devise: dv.montant, pays: pays.pays, pays_ue: pays.ue, tva, annee: an ? Number(an) : null, fournisseur: fourn, date, periode: /^\d{4}-\d\d$/.test(String(periode || '')) ? periode : null, alertes, infos };
 }
 
 /** Contrôle gardé pour une pièce de société : le contrôle, ou une marque « pas une facture » (pas relue). null hors société.
- * @param {any} f @param {string} texte @param {{ facture?: any, fournisseur?: string|null, annee?: string|number|null }} [o] */
-export function controleDePiece(f, texte, { facture = null, fournisseur = null, annee = null } = {}) {
+ * @param {any} f @param {string} texte @param {{ facture?: any, fournisseur?: string|null, annee?: string|number|null, periode?: string|null }} [o] */
+export function controleDePiece(f, texte, { facture = null, fournisseur = null, annee = null, periode = null } = {}) {
   const societe = societeDuBien(f.bien);
   if (!societe) return null;
   const base = { id: f.id, nom: f.nom, modifie: f.modifie || null };
   try {
-    const c = controlerFacture({ texte, bien: f.bien, facture, fournisseur, annee });
+    const c = controlerFacture({ texte, bien: f.bien, facture, fournisseur, annee, periode });
     return { ...(c || { societe, alertes: [], infos: ['pas une facture'], annee: annee ? Number(annee) : null }), ...base };
   } catch (e) { return { societe, alertes: [], infos: ['contrôle impossible : ' + String((e && e.message) || e).slice(0, 120)], ...base, erreur: true }; }
 }
@@ -226,8 +240,63 @@ export async function lireControles(societe, depot, an = null) {
     const d = depot || (await import('./_pieces.js')).depotSupabase();
     const tous = await d.etatPrefixe(CLE_CONTROLE);
     return tous.filter((c) => c && c.societe === societe && c.alertes && c.alertes.length && (!an || c.annee == null || Number(c.annee) === Number(an)))
-      .map((c) => ({ fichier: c.nom, alertes: c.alertes }));
+      .map((c) => ({ id: c.id || null, fichier: c.nom, alertes: c.alertes }));
   } catch (e) { return [{ fichier: null, alertes: ['contrôles des factures non lus : ' + String((e && e.message) || e).slice(0, 120)] }]; }
+}
+
+/** Tous les contrôles gardés d'une société (qg_etat), pour le pointage bancaire (factures en devise, fichiers disparus). Lève en cas d'échec. */
+export async function controlesDeSociete(societe, depot = null) {
+  const d = depot || (await import('./_pieces.js')).depotSupabase();
+  return (await d.etatPrefixe(CLE_CONTROLE)).filter((c) => c && c.id && c.societe === societe);
+}
+
+/**
+ * 07/12 (COL21, relecture) : factures de l'année dont le fichier n'est trouvé NULLE PART : ni par son identifiant dans les dossiers
+ * lus de l'année, ni par son nom dans ces dossiers ni dans la recherche partout (tous les dossiers d'années, Archive comprise :
+ * une facture de décembre 2024 rangée dans 2025 est trouvée). Jugé seulement si tout a été lu : un dossier absent ou renommé
+ * (absent), une lecture en erreur, une recherche partout en échec ou coupée = « non jugé », personne déclaré disparu. Les pièces
+ * marquées « pas une facture » sont ignorées ; un doublon retiré de la liste (autresIds) n'est pas disparu. controles = null (non lus) : non jugé.
+ * @param {any[]|null|undefined} controles @param {{ lus: Map<string, any>, partout?: any, partoutErreur?: string|null, an: number|string, autresIds?: string[] }} o
+ * @returns {{ facturesDisparues?: { id: string, nom: string }[], facturesDisparuesNonJugees?: string }}
+ */
+export function facturesDisparues(controles, { lus, partout = [], partoutErreur = null, an, autresIds = [] }) {
+  if (controles === undefined) return {};
+  if (controles === null) return { facturesDisparuesNonJugees: 'fichiers disparus non jugés : contrôles des factures non lus' };
+  const ctl = controles.filter((c) => c && c.id && Number(c.annee) === Number(an) && !(c.infos || []).includes('pas une facture'));
+  if (!ctl.length) return {};
+  const trou = [...lus.entries()].find(([, v]) => !v || v.erreur || v.absent);
+  const pas = trou ? `dossier ${trou[1] && trou[1].absent ? 'absent ou renommé' : 'non lu'} : ${trou[0]}` : partoutErreur ? `recherche partout en échec (${partoutErreur})` : !Array.isArray(partout) || /** @type {any} */ (partout).coupee || /** @type {any} */ (partout).pas_branchee ? 'recherche partout incomplète' : null;
+  if (pas) return { facturesDisparuesNonJugees: `fichiers disparus non jugés : ${pas}` };
+  const fs = [...lus.values()].flatMap((v) => v.fichiers || []), ids = new Set([...fs.map((f) => f.id), ...autresIds]), // autresIds : doublons sortis des dossiers (même contenu), pas disparus
+    // 2e relecture : un homonyme d'une AUTRE société ne cache pas une facture disparue : dans la recherche partout, seul un fichier
+    // rangé sous un dossier racine de la société (2 premiers niveaux des dossiers lus : « 02 - …/21.FCI ») compte
+    racines = [...new Set([...lus.keys()].map((k) => plat(String(k).split('/').slice(0, 2).join('/'))))],
+    chezSoi = (f) => racines.some((r) => plat(f && f.dossier).startsWith(r)),
+    noms = new Set([...fs, ...partout.filter(chezSoi)].map((f) => plat(f && f.nom)));
+  const d = ctl.filter((c) => !ids.has(c.id) && !noms.has(plat(c.nom))).map((c) => ({ id: c.id, nom: c.nom }));
+  return d.length ? { facturesDisparues: d } : {};
+}
+
+/**
+ * 07/12 (COL21, 2e relecture) : rappel daté : à partir du 1er janvier, tant que la moyenne BCE de l'année écoulée n'est pas dans
+ * config/taux-bce.json, etat_gestion le dit (les rapprochements en devise de cette année restent « à confirmer »).
+ * @param {string} aujourdhui AAAA-MM-JJ (Paris) @param {any} [bce]
+ */
+export function rappelTauxBce(aujourdhui, bce = BCE) {
+  const an = Number(String(aujourdhui || '').slice(0, 4)) - 1;
+  if (!(an > 2000) || (bce.annees && bce.annees[String(an)])) return null;
+  return `moyenne BCE ${an} à ajouter dans config/taux-bce.json (série EXR A.<devise>.EUR.SP00.A, publiée début janvier ${an + 1}) : d'ici là, les débits rapprochés d'une facture en devise de ${an} restent « à confirmer (taux estimé) »`;
+}
+
+/**
+ * 07/12 (COL21) : une facture dont le fichier n'existe plus n'est plus listée comme contrôlée : retirée des contrôles et
+ * rendue à part avec le statut « fichier disparu ». disparues = [{ id, nom }] (pointage bancaire, api/_banque_societe.js).
+ * @param {any[]} controles @param {{ id: string, nom: string }[] | null | undefined} disparues
+ */
+export function marquerDisparus(controles, disparues) {
+  const ids = new Set((disparues || []).map((x) => x.id));
+  if (!ids.size) return { controles, disparues: [] };
+  return { controles: controles.filter((c) => !c.id || !ids.has(c.id)), disparues: (disparues || []).map((x) => ({ fichier: x.nom, statut: 'fichier disparu' })) };
 }
 
 /**
@@ -257,7 +326,7 @@ export async function controlerAnciennes(fichiers, { depot, lire, budgetMs = 400
           erreurs++;
           return { id: f.id, facture: { societe: societeDuBien(f.bien), id: f.id, nom: f.nom, modifie: f.modifie || null, alertes: [], infos: ['texte non relu'] } };
         }
-        const c = controleDePiece(f, texte, { facture: lu.facture, fournisseur: fi.fournisseur, annee: String(fi.periode || '').slice(0, 4) || null });
+        const c = controleDePiece(f, texte, { facture: lu.facture, fournisseur: fi.fournisseur, annee: String(fi.periode || '').slice(0, 4) || null, periode: fi.periode || null });
         return c ? { id: f.id, facture: c } : null;
       } catch (e) { if (e && e.reconnect) throw e; erreurs++; return null; }
     }));
