@@ -176,16 +176,23 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   // 5e relecture : un seul historique par bien, plateforme et année : un CSV (ou classeur) lu écarte le PDF du même historique
   //    (ni bloquant ni doublon) ; deux fichiers lus du même type = non lu, « garde un seul fichier »
   const memeHistorique = (x, y) => !!x.bien && !!y.bien && x.bien.id === y.bien.id && x.pf === y.pf && x.an === y.an;
-  const annuels = historiquesAnnuels(versements).map((x) => {
+  const lus0 = historiquesAnnuels(versements).map((x) => {
     const bien = bienDuChemin(x.v);
     if (!bien) return { ...x, nonLu: 'bien du fichier introuvable dans son chemin (aucun ou plusieurs biens)' };
     const autres = CONFIG_LMNP.biens.filter((b) => b.type === 'bien' && b.id !== bien.id).map((b) => b.nom);
     const r = lireHistoriqueVersements((historiques || {})[x.v], { neutres: [bien.nom], autres });
     return 'erreur' in r ? { ...x, bien, nonLu: r.erreur } : { ...x, bien, source: r.source, mentions: r.mentions, versements: r.versements.filter((v) => v.date.slice(0, 4) === x.an) };
-  // 6e relecture : un CSV sans aucun versement de l'année n'écarte pas le PDF (lu ou non lu selon ses propres règles)
-  }).filter((x, _, tous) => !(x.bien && /\.pdf$/i.test(x.v) && tous.some((y) => y !== x && y.versements && y.versements.length && y.source === 'csv' && memeHistorique(x, y)))
-    && !(x.versements && !x.versements.length && tous.some((y) => y !== x && y.versements && y.versements.length && memeHistorique(x, y)))) // fichier vide pour l'année : l'autre compte
-    .map((x, _, tous) => (x.versements && tous.some((y) => y !== x && y.versements && y.source === x.source && memeHistorique(x, y))
+  });
+  // 6e relecture : un CSV sans aucun versement de l'année n'écarte pas le PDF (lu ou non lu selon ses propres règles) ;
+  // 8e : chaque fichier écarté est dit à l'écran (« CSV lu, PDF ignoré »), jamais écarté en silence
+  const remplacant = (x) => (x.bien && /\.pdf$/i.test(x.v) && lus0.find((y) => y !== x && y.versements && y.versements.length && y.source === 'csv' && memeHistorique(x, y)))
+    || (x.versements && !x.versements.length && lus0.find((y) => y !== x && y.versements && y.versements.length && memeHistorique(x, y))) || null;
+  const ignores = [];
+  const annuels = lus0.filter((x) => {
+    const y = remplacant(x);
+    if (y) ignores.push(`${x.v} : ignoré : ${/\.pdf$/i.test(x.v) && y.source === 'csv' ? 'CSV lu' : 'autre fichier lu'} pour le même historique (${y.v})${x.nonLu ? ` ; il était non lu (${x.nonLu})` : ''}`);
+    return !y;
+  }).map((x, _, tous) => (x.versements && tous.some((y) => y !== x && y.versements && y.source === x.source && memeHistorique(x, y))
       ? { ...x, versements: undefined, nonLu: 'deux fichiers lus pour le même historique (même bien, plateforme et année) : garde un seul fichier' } : x));
   const dansFenetre = (l, x) => jour(l.date) >= jour(`${x.an}-01-01`) - MARGE_HISTORIQUE && jour(l.date) <= jour(`${x.an}-12-31`) + MARGE_HISTORIQUE;
   // candidat : même plateforme, période, fichier rangé dans un bien payé par ce compte ; applicable : entrée rattachée à ce bien
@@ -266,7 +273,9 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     // 07/12 (COL12) : historiques annuels relus : versements lus, total comparé aux entrées reçues ; écart signalé ; non lu dit
     historiques: historiquesLus,
     ecarts: historiquesLus.filter((h) => h.message).map((h) => h.message),
-    historiquesNonLus: historiquesLus.filter((h) => !h.lu).map((h) => `${h.chemin} : non lu (${h.raison})`),
+    historiquesNonLus: historiquesLus.filter((h) => !h.lu).map((h) => `${h.chemin} : non lu (${h.raison}) : ${ouCSV(h.plateforme)}`),
+    // 8e : fichiers écartés parce qu'un autre fichier lu couvre le même historique (« CSV lu, PDF ignoré »), dits à l'écran
+    historiquesIgnores: ignores,
     // 7e relecture : lignes ignorées (versement non effectué ou non prouvé), montrées à l'écran
     mentions: historiquesLus.flatMap((h) => (h.mentions || []).map((m) => `${h.chemin} : ${m}`)),
     lignes,
@@ -277,9 +286,19 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
 
 export const CONSIGNE_ENTREES_LMNP = "Chaque entrée « c'est quoi ? » : cherche-la (onglet Recettes du registre, relevé de la plateforme, mails) ; sinon demande à Franck. Réponse : decider_lmnp avec cle = banque.entrees.questions[].cle, decision = ce que c'est en clair (ex. « caution du locataire, à rendre »), libelle = banque.entrees.questions[].libelle.";
 export const CONSIGNE_PIECES_LMNP = "Chaque entrée de banque.entrees.piecesAttendues : télécharge la pièce nommée (piece) sur le site de la plateforme et range-la dans le dossier LMNP du bien, nom comme indiqué ; ou, si tu sais ce que c'est, decider_lmnp (cle, decision, libelle). Après la date limite, elle devient une question obligatoire.";
+// 8e relecture : où télécharger l'export CSV de chaque plateforme (consigne donnée à Franck pour un historique non lu)
+const OU_CSV = {
+  Airbnb: 'Airbnb : Menu > Revenus (ou Comptes > Paiements) > Paiements effectués > Exporter en CSV, filtre sur l\'année',
+  Booking: 'Booking : Extranet > Finances > Versements (ou Relevés financiers) > Télécharger en CSV / Excel, année entière',
+  Abritel: 'Abritel : Tableau de bord propriétaire > Finances > Rapport des paiements > Exporter (CSV)',
+  Cleerz: 'Cleerz : espace propriétaire > Relevés / reversements > export tableur de l\'année (sinon le demander à Cleerz)'
+};
+export const ouCSV = (pf) => `télécharge l'export CSV de la plateforme (${OU_CSV[/** @type {keyof typeof OU_CSV} */ (pf)] || `${pf} : export CSV ou tableur des versements de l'année`}) et range-le dans le même dossier`;
 export const CONSIGNE_HISTORIQUES_LMNP = "banque.entrees.ecarts : total d'un historique annuel de plateforme différent des entrées reçues : "
   + "cherche le versement manquant ou en trop (autre compte, relevé pas encore pointé) et dis-le à Franck. "
-  + "banque.entrees.historiquesNonLus : fichier illisible, il ne classe rien : range l'export CSV (ou tableur) de la plateforme, une date et un montant par versement ; un PDF ne se lit que si ses montants restent sous 1 000 € (sans milliers) et qu'il annonce son total. "
+  + "banque.entrees.historiquesNonLus : fichier illisible, il ne classe rien : télécharge l'export CSV (ou tableur) de la plateforme et range-le dans le même dossier "
+  + "(où le trouver : dit dans chaque ligne ; Airbnb : Revenus > Paiements effectués > Exporter en CSV ; Booking : Extranet > Finances > Versements ; Abritel : Finances > Rapport des paiements) ; un PDF ne se lit que si ses montants restent sous 1 000 € (sans milliers) et qu'il annonce son total. "
+  + "banque.entrees.historiquesIgnores : fichier écarté parce qu'un autre fichier lu couvre le même historique (ex. CSV lu, PDF ignoré) : rien à faire. "
   + "banque.entrees.mentions : lignes d'historique ignorées (versement non effectué ou non prouvé), à dire à Franck si une entrée reste en question.";
 /**
  * Entrées du pointage déposé, jugées avec le registre et les décisions du moment (résumé pour l'écran et etat_lmnp).
