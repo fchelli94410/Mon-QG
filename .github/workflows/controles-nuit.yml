@@ -1,0 +1,102 @@
+name: Contrôles de nuit
+# 07/12 : sortis du robot « Sauvegarde de la base » (sauvegarde.yml), qui ne fait plus que copie, restauration et artefacts :
+# la sauvegarde marchait (copie, restauration identique, artefact) mais le robot était rouge chaque nuit à cause de ces
+# contrôles compta. Ici, chaque contrôle a son étape ; un contrôle raté, illisible ou coupé rend CE robot rouge (jamais vert
+# en silence) ; le robot de surveillance (surveillance.yml) prévient Franck.
+# 07/12 (3e relecture) : lancé à la FIN du robot « Fiches des pièces » (workflow_run, vers 2 h 23 UTC + sa durée), donc après
+# la sauvegarde (1 h 41 UTC) : le contrôle du contrôle (V8) lit la date de la dernière restauration réussie ; les papiers lisent
+# les fiches des pièces de la nuit. Secours : l'horaire de 4 h 07 UTC (avant le bilan de nuit de 5 h 10), qui ne refait rien
+# si un passage lancé après les fiches a déjà réussi ce jour-là (job « deja ») ; s'il a échoué, le secours refait les contrôles.
+on:
+  workflow_run:
+    workflows: ['Fiches des pièces (lecture du contenu)']
+    types: [completed]
+  schedule:
+    - cron: '7 4 * * *' # secours : vers 5 h 07 / 6 h 07 (heure de Paris), avant le bilan de nuit (5 h 10 UTC)
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+  actions: read # job « deja » : passages de ce robot déjà faits aujourd'hui
+# 06/12 (relecture) : jamais deux passages en même temps (la demande des papiers écrit des brouillons : pas de passage double)
+concurrency:
+  group: controles-nuit
+  cancel-in-progress: false
+jobs:
+  deja:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      passe: ${{ steps.vu.outputs.passe }}
+    steps:
+      - name: Contrôles déjà réussis aujourd'hui après les fiches des pièces ? (horaire de secours seulement)
+        id: vu
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # lecture en échec = « non » : les contrôles tournent (jamais sautés sur un doute)
+        run: |
+          N=$(gh api "repos/${{ github.repository }}/actions/workflows/controles-nuit.yml/runs?event=workflow_run&status=success&created=>=$(date -u +%Y-%m-%d)" --jq '.total_count' 2>/dev/null || echo 0)
+          echo "passages réussis après les fiches aujourd'hui : $N"
+          [ "${N:-0}" -gt 0 ] 2>/dev/null && echo "passe=1" >> "$GITHUB_OUTPUT" || echo "passe=0" >> "$GITHUB_OUTPUT"
+  controles:
+    needs: deja
+    if: ${{ needs.deja.outputs.passe != '1' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Contrôle du contrôle (V8), tirage du mois tracé, alerte du mois si pas bon
+        if: ${{ !cancelled() }}
+        run: |
+          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          set -o pipefail
+          # échec de l'appel ou réponse illisible = robot rouge ; tirage pas « ok » = une tâche du mois pour Franck (côté serveur)
+          # 07/12 : la réponse d'erreur est montrée (avant : HTTP 500 sans la raison)
+          R=$(curl -sS --fail-with-body --max-time 60 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=controle-du-controle") || { echo "contrôle du contrôle en échec : $R"; exit 1; }
+          echo "$R" | jq -c '{deja, mois, population, ecarts, non_reverifiables, ok, problemes}'
+          echo "$R" | jq -e 'has("mois") and has("ok")' > /dev/null
+      - name: Contrôle de bout en bout (écrans, calculs, ce qui manque)
+        if: ${{ !cancelled() }} # 06/12 (V8) : jamais sauté si l'étape d'avant échoue (le robot reste rouge quand même)
+        run: |
+          OK=1
+          # 07/12 : une partie par étape lourde (1 = écrans et calculs, 2-3 = LMNP, 4-7 = une société chacune), chacune dans ses
+          # 60 s Vercel ; étape coupée à 45 s = ratée ; plus de 20 s = « lente », avertissement visible (api/_garde.js)
+          for P in 1 2 3 4 5 6 7; do
+            JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+            R=$(curl -sS --max-time 65 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=controle&partie=$P" || true)
+            echo "$R" | jq -e '.controles' >/dev/null 2>&1 || R='{"ok":false,"rates":["partie '"$P"' : réponse illisible ou coupée : '"$(echo "$R" | head -c 200 | tr -d '"\\\n')"'"]}'
+            echo "$R" | jq -r '.controles[]? | "\(.nom) : \(if .ok then "ok " + (.erreur // "") else "RATÉ " + (.erreur // "") end) (\(.ms) ms)"'
+            echo "$R" | jq -r '.lents[]? | "::warning::\(.)"'
+            [ "$(echo "$R" | jq -r .ok)" = "true" ] || { echo "::error::contrôle raté : $(echo "$R" | jq -r '.rates // [] | join(" ; ")')"; OK=0; }
+          done
+          [ "$OK" = 1 ]
+      - name: Papiers attendus jamais demandés → une tâche du jour
+        if: ${{ !cancelled() }}
+        run: |
+          OK=1
+          for A in $(( $(date +%Y) - 1 )) $(date +%Y); do
+            JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+            R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=papiers&an=$A" || true)
+            # 07/12 : réponse « lent » (coupée à 55 s) ou lecture incomplète = rouge, avec ce qui n'a pas été lu (avant : vert)
+            echo "$R" | jq -c '{ok, papiers, erreur, versions}' 2>/dev/null || echo "papiers $A : réponse illisible : $(echo "$R" | head -c 200)"
+            echo "$R" | jq -r '.incomplet[]? | "  pas lu : \(.)"' 2>/dev/null || true
+            echo "$R" | jq -r '.erreurs[]? | "  en échec : \(.)"' 2>/dev/null || true
+            echo "$R" | jq -r '.rien_en_trop.manque? // empty | "  manque (à venir, pas une panne) : \(.)"' 2>/dev/null || true
+            [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::papiers $A : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; OK=0; }
+          done
+          [ "$OK" = 1 ]
+      - name: Abonnements FCI payés hors moyen FCI → tâches « RIB à changer » (COL17)
+        if: ${{ !cancelled() }}
+        run: |
+          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=rib" || true)
+          echo "$R" | jq -c '{ok, rib, creees, fermees, majs, ms, erreurs}' 2>/dev/null || echo "rib : réponse illisible : $(echo "$R" | head -c 200)"
+          [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::RIB : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; exit 1; }
+      - name: Texte des fonctions de la base = docs/fonctions-memoire.sql
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p controle
+          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          curl -sS --fail --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=definitions" > controle/fonctions.json
+          node scripts/comparer-fonctions.mjs controle/fonctions.json

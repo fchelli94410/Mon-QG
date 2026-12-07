@@ -19,7 +19,8 @@
 //    n'est rouverte que si l'ensemble des écarts ouverts change ; + une ligne du bilan de nuit (api/_bilan_nuit.js).
 //  - Hors tirage (pas de second moyen indépendant lisible la nuit sans réseau) : chiffres relus deux fois (noter_chiffre),
 //    cases « reçu » LMNP et des sociétés ; écrit dans le « reste » de la ligne V8 de la matrice.
-// Fonctions pures testées par tests/controle-du-controle.test.js ; op garde quoi=controle-du-controle (robot de sauvegarde).
+// Fonctions pures testées par tests/controle-du-controle.test.js ; op garde quoi=controle-du-controle (robot « Contrôles de
+// nuit », .github/workflows/controles-nuit.yml, sorti du robot de sauvegarde le 07/12).
 import { webcrypto } from 'node:crypto';
 import { statutSite, dateParis, derniereConfirmation, CLE_RELEVES } from './_sites.js';
 import { valeurEtat } from './_etat.js';
@@ -259,8 +260,10 @@ async function uneNuit({ lire, ecrire, lireSites, graine, maintenant = new Date(
   const essais = journal.essais && typeof journal.essais === 'object' ? journal.essais : {};
   const avant = tirages[mois];
   const ecrireJournal = (o) => ecrire(CLE_TRACE, { ...journal, tirages, essais, ...o }, majAvant); // refusé si écrit entre-temps
-  const noterEssai = async (probleme) => {
-    await ecrireJournal({ essais: garder24({ ...essais, [mois]: { n: ((essais[mois] && essais[mois].n) || 0) + 1, dernier: quand, probleme } }) });
+  // 07/12 (robot rouge, HTTP 500) : UNE seule écriture par nuit sur la version lue. Population vide : les écarts revus et
+  // l'essai partaient en deux écritures sur la même version (la 2e refusée « journal écrit entre-temps », 2 fois = 500).
+  const noterEssai = async (probleme, autres = {}) => {
+    await ecrireJournal({ ...autres, essais: garder24({ ...essais, [mois]: { n: ((essais[mois] && essais[mois].n) || 0) + 1, dernier: quand, probleme } }) });
     return { deja: false, ok: false, mois, trace: false, problemes: [probleme] };
   };
   let sites, releves, restauration;
@@ -281,10 +284,7 @@ async function uneNuit({ lire, ecrire, lireSites, graine, maintenant = new Date(
     return { deja: true, ...garde, ecarts_ouverts: rev.restent };
   }
   const t = tirageMensuel({ sites, auj, quand, graine: avant ? avant.graine : graine ?? graineAleatoire(), restauration, releves, tirees: avant ? avant.tirees : null, ecartsOuverts: rev.restent });
-  if (!avant && !t.tirees.length) {
-    await ecrireJournal({ ecarts_ouverts: rev.restent, ecarts_resolus: resolus });
-    return noterEssai('aucune information « vérifiée » à tirer : contrôle impossible');
-  }
+  if (!avant && !t.tirees.length) return noterEssai('aucune information « vérifiée » à tirer : contrôle impossible', { ecarts_ouverts: rev.restent, ecarts_resolus: resolus });
   const trace = { ...t, ...bilanCorriges, tire_le: avant ? avant.tire_le : quand, revu_le: quand, revues: ((avant && avant.revues) || 0) + 1 };
   await ecrireJournal({ tirages: garder24({ ...tirages, [mois]: trace }), ecarts_ouverts: t.ecarts_ouverts, ecarts_resolus: resolus });
   return { deja: false, ...trace };

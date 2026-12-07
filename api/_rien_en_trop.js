@@ -305,7 +305,7 @@ export async function repondreRienEnTrop(action, choix, deps = {}) {
  * aussi au jugement PayPal. deps remplaçables (tests). Renvoie la durée de chaque étape (ms).
  * @param {number} an @param {{ at?: any, aujourdhui?: string, pointage?: () => Promise<any>, decisionsPointage?: () => Promise<any>, fiches?: () => Promise<{ fiches: any[], factures?: Map<string, any> }>,
  *   paypal?: (pointage: any, decisionsPointage: any, o: { at: any, an: number, auj: string }) => Promise<{ lignes: any[], erreur?: string | null, erreurRecus?: string | null }>,
- *   etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, poser?: ((q: any) => Promise<any>) | null, closes?: Record<string, string>, signee?: boolean, alerter?: (a: any) => Promise<any> }} [deps]
+ *   etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, poser?: ((q: any) => Promise<any>) | null, closes?: Record<string, string>, signee?: boolean, alerter?: (a: any) => Promise<any>, avant?: (etape: string) => void }} [deps]
  */
 export async function rienEnTropNuit(an, deps = {}) {
   const t0 = Date.now(), at = deps.at, erreurs = [], ms = /** @type {Record<string, number>} */ ({});
@@ -322,7 +322,10 @@ export async function rienEnTropNuit(an, deps = {}) {
     chrono('fiches', Promise.resolve().then(deps.fiches || (() => fichesDeLAnnee(an)))), // { fiches, factures }
     chrono('decisions', Promise.resolve().then(() => etatLire(CLE_DECISIONS)))
   ]);
-  if (!pointage || !Array.isArray(pointage.lignes)) return { erreur: `pointage ${an} pas encore déposé (robot lmnp-pointage) : factures non vérifiées` };
+  // 07/12 (2e relecture) : pointage pas encore déposé (fichier absent, null) = un manque (à venir), pas une panne ;
+  // 3e relecture : un fichier présent mais abîmé (sans liste de lignes) reste une erreur (robot rouge)
+  if (pointage === null || pointage === undefined) return { manque: `pointage ${an} pas encore déposé (robot lmnp-pointage) : factures non vérifiées` };
+  if (!Array.isArray(pointage.lignes)) return { erreur: `pointage ${an} abîmé (pas de liste de lignes) : factures non vérifiées` };
   const decisionsPointage = dp && typeof dp === 'object' && !Array.isArray(dp) ? dp : {};
   const pp = await chrono('paypal', Promise.resolve().then(() => (deps.paypal || paypalJuge)(pointage, decisionsPointage, { at, an, auj }))).catch((e) => { if (e && e.reconnect) throw e; return { lignes: [], erreur: e.message }; });
   if (pp.erreur) erreurs.push(`PayPal : ${pp.erreur} (factures payées par PayPal cherchées dans la banque seulement)`);
@@ -334,10 +337,15 @@ export async function rienEnTropNuit(an, deps = {}) {
     const { coeurActif } = await import('./_coeur/robots.js');
     if (coeurActif()) { const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); poser = (q) => k.poserQuestion(q); } else poser = null;
   }
+  // 07/12 (3e relecture) : heure de fin de papiers() contrôlée juste avant chaque question et chaque alerte (deps.avant)
+  const avant = deps.avant || (() => {});
+  const poserBrut = poser;
+  if (poserBrut) poser = async (q) => { avant('question rien en trop'); return poserBrut(q); };
   // 06/12 (V6) : année LMNP signée = pas de question qui écrirait dedans (alerte unique) ; base illisible = questions posées
   const P = await import('./_porte.js');
   const signee = deps.signee !== undefined ? deps.signee : await P.anneesSignees('lmnp', [an]).then((x) => x.length > 0, () => false);
-  const q = await poserRienEnTrop(r.verdicts, { an, auj, etatLire: async (k) => { const { _maj: _m, ...v } = (await etatLire(k)) || {}; return v; }, etatEcrire, poser, signee, alerter: deps.alerter || ((a) => P.alerteVerrou(a)) });
+  avant('questions rien en trop'); // 07/12 (3e relecture) : juste avant d'écrire (questions, mémoire des questions posées)
+  const q = await poserRienEnTrop(r.verdicts, { an, auj, etatLire: async (k) => { const { _maj: _m, ...v } = (await etatLire(k)) || {}; return v; }, etatEcrire, poser, signee, alerter: async (a) => { avant('alerte rien en trop'); return (deps.alerter || ((x) => P.alerteVerrou(x)))(a); } });
   ms.total = Date.now() - t0;
   return { compte: r.compte, questions: q, ms, ...(erreurs.length ? { erreurs } : {}) };
 }

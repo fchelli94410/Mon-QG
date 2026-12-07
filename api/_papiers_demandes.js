@@ -465,8 +465,12 @@ export function brouillonsDuPassage(etats, quand, anneePassee, cfg = DEMANDES, r
 // COL6, COL8, COL11 en une fois (appelé par papiers() dans api/_garde.js, chaque nuit).
 /** @param {any[]} etats @param {string} quand @param {boolean} anneePassee
  *  @param {{ etatLire: (k: string) => Promise<any>, etatEcrire: (k: string, v: any) => Promise<any>, jeton: () => Promise<string | null>,
- *    f?: typeof fetch, poser?: ((q: any) => Promise<any>) | null, tache?: (t: any) => Promise<any>, connusBanque?: any[], cfg?: any, max?: number }} o */
-export async function demandesSeules(etats, quand, anneePassee, { etatLire, etatEcrire, jeton, f = fetch, poser = null, tache = async () => {}, connusBanque = [], cfg = DEMANDES, max = MAX_BROUILLONS }) {
+ *    f?: typeof fetch, poser?: ((q: any) => Promise<any>) | null, tache?: (t: any) => Promise<any>, connusBanque?: any[], cfg?: any, max?: number, avant?: (etape: string) => void }} o */
+// 07/12 (3e relecture) : avant(étape) contrôle l'heure de fin de papiers() juste avant chaque écriture (chaque brouillon,
+// chaque question, la tâche 2072) ; trop tard = erreur dite, rien de plus n'est écrit (api/_garde.js avantEcriture)
+export async function demandesSeules(etats, quand, anneePassee, { etatLire, etatEcrire, jeton, f = fetch, poser: poserBrut = null, tache: tacheBrute = async () => {}, connusBanque = [], cfg = DEMANDES, max = MAX_BROUILLONS, avant = (/** @type {string} */ _e) => {} }) {
+  const poser = poserBrut && (async (/** @type {any} */ q) => { avant('question des papiers'); return poserBrut(q); });
+  const tache = async (/** @type {any} */ t) => { avant('tâche des papiers'); return tacheBrute(t); };
   const bilan = /** @type {any} */ ({ brouillons: 0, reste: 0, erreurs: [], questions: 0 });
   const regimes = /** @type {Record<string, string | null>} */ ({}), illisibles = /** @type {Record<string, string>} */ ({});
   for (const s of cfg.sci2072 || []) {
@@ -484,6 +488,7 @@ export async function demandesSeules(etats, quand, anneePassee, { etatLire, etat
       // chaque clé écrite tout de suite (en cours, puis faite) : une coupure ne refait jamais un brouillon déjà créé.
       // 06/12 (2e relecture) : écriture par fusion (relue juste avant) : un autre passage ne perd jamais ses clés
       const noter = async (cle, v) => {
+        if (v && v.etat === 'en_cours') avant('brouillon de demande'); // juste avant de commencer un brouillon (jamais après sa création)
         const { _maj: _m, ...cur } = (await etatLire('brouillons-papiers')) || {};
         if (v) cur[cle] = v; else delete cur[cle];
         await etatEcrire('brouillons-papiers', cur);

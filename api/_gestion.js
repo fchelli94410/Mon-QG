@@ -349,6 +349,8 @@ export const societeDe = (id) => (typeof id === 'string' && Object.hasOwn(SOCIET
 export const CHRONO = /** @type {Record<string, Record<string, number>>} */ ({});
 // 06/12 : lecture des mails envoyés de l'année sortie dans api/_mails_envoyes.js (plafond de taille du fichier)
 import { mailsEnvoyes, ENVOIS } from './_mails_envoyes.js';
+import { lecturesDossiers, restreindreLecture, lireDossiers } from './_lectures_dossiers.js'; // 07/12 : dossier suivi dans un autre lu une fois
+export { lecturesDossiers, restreindreLecture, lireDossiers };
 export { mailsEnvoyes, ENVOIS };
 /** 05/12 (COL12) : Map(doc.id → relevés décodés) pour les documents qui ont « banque » ; relevés pris parmi les fichiers déjà lus
  * @param {any} at @param {any} soc @param {number} an @param {Map<string, any>} lus @param {any} [lire] */
@@ -487,13 +489,11 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   // années passées) partent en même temps (avant : l'une après l'autre, 10 s d'attente avant tout calcul). Même résultat ;
   // le chronomètre donne l'heure d'arrivée de chaque lecture (ms depuis le début).
   const fini = (k, p) => p.finally(() => top(k));
-  const pDossiers = fini(`dossiers OneDrive (${chemins.length})`, (async () => {
-    for (let i = 0; i < chemins.length; i += 8) { // 05/12 soir : 8 dossiers OneDrive à la fois (4 : 8 à 12 s)
-      const lot = chemins.slice(i, i + 8);
-      const r = await Promise.all(lot.map((ch) => fichiersDe(at, ch).catch((e) => { if (e.reconnect) throw e; return { fichiers: [], erreur: e.message }; })));
-      lot.forEach((ch, k) => lus.set(ch, r[k]));
-    }
-  })());
+  // 07/12 (« ce qui manque participations » coupé à 20 s chaque nuit) : un dossier suivi DANS un autre dossier suivi
+  // (« 131.Othenys (SAS)/Administratif » dans « 131.Othenys (SAS) ») était lu deux fois : il est pris dans la lecture du
+  // parent (même résultat : 5 niveaux sous chacun, dossiers « Archive » jamais lus). Participations : 14 lectures → 7.
+  // Sous-dossier pas retrouvé chez le parent (majuscules, accents) : relu seul (api/_lectures_dossiers.js), jamais « absent ».
+  const pDossiers = fini(`dossiers OneDrive (${chemins.length})`, lireDossiers(chemins, (ch, o) => fichiersDe(at, ch, o)).then((m) => { for (const c of chemins) lus.set(c, m.get(c)); }));
   // 04/12 (audit) : seul un fichier absent (404) vaut « aucune décision » ; une lecture en échec est dite (erreursLecture).
   // Les décisions « une fois » (…|unique) des autres années valent aussi pour celle-ci (comme decisionsCorrigees du LMNP).
   const erreursDecisions = [];

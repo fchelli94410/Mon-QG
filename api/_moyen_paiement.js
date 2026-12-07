@@ -15,7 +15,7 @@
 //   tâche par marchand dans la liste de Franck (H4, tâches du robot « garde »), fermée toute seule au premier débit par un
 //   moyen FCI. Destination « par défaut » (Bolt/Uber) : jamais de « RIB à changer » (la note de frais FCI suffit, COL16).
 //   Vraie panne d'une source : aucune tâche fermée ; source pas encore là (pointage ou export PayPal « à venir ») : rien bloqué.
-// - Étape de nuit séparée (op garde, quoi=rib, .github/workflows/sauvegarde.yml) : pointage des 2 années lu en parallèle,
+// - Étape de nuit séparée (op garde, quoi=rib, .github/workflows/controles-nuit.yml) : pointage des 2 années lu en parallèle,
 //   PayPal jugé avec ce pointage (pas relu). La table est gardée (qg_etat « moyens-paiement ») et rendue par etat_gestion,
 //   filtrée par société (futur tableau des sites, COL14).
 // Règles pures + robot à dépendances injectables (tests/moyen-paiement.test.js).
@@ -215,11 +215,15 @@ export async function calculerMoyens({ at, an, lirePointage, lirePaypal, aujourd
  */
 export async function ribNuit({ at, an, lirePointage, lirePaypal, ecrire, coeur, aujourdhui }) {
   const t0 = Date.now(), r = await calculerMoyens({ at, an, lirePointage, lirePaypal, aujourdhui });
-  await (ecrire || (await import('./_souvenirs.js')).etatEcrire)(CLE_ETAT, r).catch(() => {});
+  // 07/12 (2e relecture) : écriture de l'état en échec = dite dans erreurs (avant : avalée) ; les fermetures restent permises
+  const erreursEcriture = await (ecrire || (await import('./_souvenirs.js')).etatEcrire)(CLE_ETAT, r).then(() => [], (e) => [`état « ${CLE_ETAT} » non écrit : ${String((e && e.message) || e).slice(0, 120)}`]);
   let k = coeur;
   if (k === undefined) { const { coeurActif } = await import('./_coeur/robots.js'); k = coeurActif() ? (await import('./_coeur/index.js')).coeur({ qui: 'garde' }) : null; }
-  const base = { ok: true, rib: r.rib_a_changer.length, liste: r.rib_a_changer.map((x) => x.texte), erreurs: r.erreurs, manques: r.manques };
-  if (!k) return { ...base, creees: 0, majs: 0, fermees: 0, ms: Date.now() - t0 };
+  // 07/12 (relecture) : une lecture en panne (erreurs) ou un cœur inactif (aucune tâche possible) = ok: false, robot de nuit
+  // rouge (.github/workflows/controles-nuit.yml) ; « manques » (pointage pas encore déposé, à venir) ne sont pas des pannes
+  const erreurs = [...r.erreurs, ...erreursEcriture];
+  const base = { ok: !erreurs.length, rib: r.rib_a_changer.length, liste: r.rib_a_changer.map((x) => x.texte), erreurs, manques: r.manques };
+  if (!k) return { ...base, ok: false, erreur: 'cœur inactif : tâches « RIB à changer » ni créées ni fermées', creees: 0, majs: 0, fermees: 0, ms: Date.now() - t0 };
   const s = synchroRib(r.rib_a_changer, await k.base.lire('qg_taches', { statut: 'ouverte' }), { fermer: !r.erreurs.length });
   const miroir = coeur === undefined ? await import('./_coeur/miroir.js') : null;
   for (const t of s.fermer) { const x = await k.terminerTache(t.id); if (miroir) await miroir.copierTache(x && x.tache, 'faite').catch(() => {}); }
@@ -230,7 +234,7 @@ export async function ribNuit({ at, an, lirePointage, lirePaypal, ecrire, coeur,
     if (x && x.action === 'cree') creees++;
     if (miroir && x && x.action === 'cree' && x.tache) { const n = await miroir.copierTache(x.tache, 'creee').catch(() => null); if (n && n.id) await k.base.modifier('qg_taches', x.tache.id, { notion_id: n.id }).catch(() => {}); }
   }
-  return { ...base, creees, majs: s.maj.length, fermees: s.fermer.length, ms: Date.now() - t0 };
+  return { ...base, ...(base.ok ? {} : { erreur: erreurs.join(' ; ').slice(0, 300) }), creees, majs: s.maj.length, fermees: s.fermer.length, ms: Date.now() - t0 };
 }
 /** Étape de nuit (op garde, quoi=rib) : jeton OneDrive du serveur, année en cours (heure de Paris). */
 export async function ribServeur() {

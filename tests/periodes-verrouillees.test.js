@@ -434,7 +434,7 @@ test('relecture 3, constat 2 : versions du registre (charge, report) relues dans
   const garde = readFileSync(new URL('../api/_garde.js', import.meta.url), 'utf8');
   const i = garde.indexOf('export async function papiers(');
   assert.ok(garde.indexOf('reconcilierNuit(', i) < garde.indexOf('etatGestion(at', i), 'réconciliation avant la lecture des papiers');
-  assert.match(readFileSync(new URL('../.github/workflows/sauvegarde.yml', import.meta.url), 'utf8'), /\{ok, papiers, erreur, versions\}/);
+  assert.match(readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8'), /\{ok, papiers, erreur, versions\}/);
 });
 
 test('relecture 3, constat 3 : alerte déjà là : la nouvelle réponse de Franck est ajoutée à l’alerte et à la tâche (une 2e aussi)', async () => {

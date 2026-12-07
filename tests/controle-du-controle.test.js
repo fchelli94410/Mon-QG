@@ -230,15 +230,32 @@ test('V8 point 5 : tâche rouverte seulement si l’ensemble des écarts change 
   assert.equal(typeof controleDuControleServeur, 'function'); assert.match(lire('api/_bilan_nuit.js'), /alerteDuMois/);
 });
 
-test('V8 robot de sauvegarde : restauration en pipefail, bout en bout et V8 jamais sautés (sauf annulation), V8 jamais muet', () => {
+test('V8 robots de nuit : restauration en pipefail, bout en bout et V8 jamais sautés (sauf annulation), V8 jamais muet', () => {
   assert.match(lire('api/home.js'), /'controle-du-controle'.*controleDuControleServeur/);
-  const y = lire('.github/workflows/sauvegarde.yml');
-  const etape = (motif) => { const i = y.indexOf(motif); const f = y.indexOf('- name:', i); return y.slice(y.lastIndexOf('- name:', i), f > 0 ? f : undefined); };
-  assert.match(etape('restaurer-sauvegarde.sh sauvegarde'), /set -o pipefail/);
-  const v8 = etape('quoi=controle-du-controle');
+  // 07/12 : les contrôles sont sortis de la sauvegarde (rouge chaque nuit à cause d'eux) dans controles-nuit.yml
+  const y = lire('.github/workflows/sauvegarde.yml'), c = lire('.github/workflows/controles-nuit.yml');
+  const etape = (t, motif) => { const i = t.indexOf(motif); assert.ok(i >= 0, `étape « ${motif} » absente`); const f = t.indexOf('- name:', i); return t.slice(t.lastIndexOf('- name:', i), f > 0 ? f : undefined); };
+  assert.match(etape(y, 'restaurer-sauvegarde.sh sauvegarde'), /set -o pipefail/);
+  assert.ok(y.indexOf('restaurer-sauvegarde.sh') < y.indexOf('quoi=sauvegarde-faite'), 'sauvegarde notée seulement après la restauration');
+  for (const q of ['quoi=controle-du-controle', 'quoi=controle&partie', 'quoi=papiers', 'quoi=rib', 'comparer-fonctions']) assert.ok(!y.includes(q), `${q} encore dans la sauvegarde`);
+  const v8 = etape(c, 'quoi=controle-du-controle');
   assert.match(v8, /set -o pipefail/); assert.match(v8, /curl -sS --fail/); assert.match(v8, /jq -e/); assert.doesNotMatch(v8, /\|\| true/);
-  assert.match(v8, /if: \$\{\{ !cancelled\(\) \}\}/); assert.match(etape('quoi=controle&partie'), /if: \$\{\{ !cancelled\(\) \}\}/);
-  assert.ok(y.indexOf('restaurer-sauvegarde.sh') < y.indexOf('quoi=sauvegarde-faite') && y.indexOf('quoi=sauvegarde-faite') < y.indexOf('quoi=controle-du-controle'));
+  assert.match(v8, /\|\| \{ echo "contrôle du contrôle en échec : \$R"; exit 1; \}/, 'raison de l’échec montrée, robot rouge');
+  for (const m of ['quoi=controle-du-controle', 'quoi=controle&partie', 'quoi=papiers', 'quoi=rib', 'comparer-fonctions']) assert.match(etape(c, m), /if: \$\{\{ !cancelled\(\) \}\}/, `${m} jamais sauté`);
+  // le contrôle du contrôle lit la restauration de la nuit : il tourne après la sauvegarde (heure UTC du cron)
+  const heure = (t) => { const [mi, h] = t.match(/cron: '(\d+) (\d+) \* \* \*'/).slice(1).map(Number); return h * 60 + mi; };
+  assert.ok(heure(c) - heure(y) >= 60, 'contrôles au moins 1 h après la sauvegarde');
+  // relecture du 07/12 : après le robot « Fiches des pièces » (les papiers lisent les fiches de la nuit), avant le bilan de nuit
+  assert.equal(heure(c), 4 * 60 + 7, '4 h 07 UTC : horaire de secours');
+  // 3e relecture : lancé à la fin des fiches des pièces ; le secours ne refait rien si un passage d'après les fiches a réussi
+  const nomPieces = lire('.github/workflows/pieces.yml').match(/^name: (.*)$/m)[1].trim();
+  assert.match(c, new RegExp(`workflow_run:\\n\\s+workflows: \\['${nomPieces.replace(/[()]/g, '\\$&')}'\\]\\n\\s+types: \\[completed\\]`));
+  assert.match(c, /event=workflow_run&status=success&created=>=/, 'secours : seulement les passages RÉUSSIS comptent (un échec est refait)');
+  assert.match(c, /controles:\n\s+needs: deja\n\s+if: \$\{\{ needs\.deja\.outputs\.passe != '1' \}\}/);
+  assert.match(c, /actions: read/);
+  assert.ok(heure(c) - heure(lire('.github/workflows/pieces.yml')) >= 90, 'marge d’au moins 1 h 30 après le début des fiches des pièces');
+  assert.ok(heure(c) > heure(lire('.github/workflows/pieces.yml')), 'après les fiches des pièces');
+  assert.ok(heure(c) < heure(lire('.github/workflows/bilan-nuit.yml')), 'avant le bilan de nuit');
 });
 
 // ---------- 4e relecture ----------
@@ -316,4 +333,18 @@ test('V8 4e relecture point 5 : écart fermé (compte clos ou autre valeur) comp
   assert.equal(n2.ecarts_ouverts.length, 0); assert.equal(n2.ecarts_corriges, 1); assert.equal(n2.bilan, '1 écart trouvé puis corrigé');
   assert.equal(s.e.get(CLE_TRACE).ecarts_resolus[0].comment, 'site retiré ou compte clos');
   assert.ok(n2.tirees.some((x) => x.resultat === 'écart résolu'));
+});
+
+test('V8 robot rouge du 07/12 (HTTP 500) : population vide = UNE écriture sur la version lue, jamais « journal écrit entre-temps »', async () => {
+  // magasin à version stricte, comme ecrireSiInchange en ligne (2e écriture sur la même version = refusée)
+  const e = new Map(); let n = 0, ecritures = 0;
+  const lireV = async (k) => (e.has(k) ? { ...e.get(k).v, _maj: e.get(k).maj } : {});
+  const ecrireV = async (k, v, majAvant) => { const cur = e.get(k); if ((cur ? cur.maj : null) !== (majAvant ?? null)) throw Object.assign(new Error('journal écrit entre-temps'), { conflitVersion: true }); ecritures++; e.set(k, { v: JSON.parse(JSON.stringify(v)), maj: `m${++n}` }); };
+  for (const [i, jour] of ['2026-12-07T01:46:52.000Z', '2026-12-08T01:46:52.000Z'].entries()) {
+    const r = await controleDuControle({ lire: lireV, ecrire: ecrireV, lireSites: async () => [], maintenant: new Date(jour) });
+    assert.equal(r.trace, false); assert.deepEqual(r.problemes, ['aucune information « vérifiée » à tirer : contrôle impossible']);
+    assert.equal(e.get(CLE_TRACE).v.essais['2026-12'].n, i + 1); assert.equal(ecritures, i + 1, 'une seule écriture par nuit');
+  }
+  assert.deepEqual(e.get(CLE_TRACE).v.ecarts_ouverts, []); assert.equal(e.get(CLE_TRACE).v.tirages['2026-12'], undefined);
+  assert.match(String(alerteDuMois(e.get(CLE_TRACE).v, '2026-12-08')), /impossible : aucune information « vérifiée »/);
 });

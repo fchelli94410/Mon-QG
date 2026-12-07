@@ -143,6 +143,7 @@ test('robot de nuit (vrai comportement du cœur) : tâche créée, détail mis �
   let r = await ribNuit({ an: 2026, lirePointage, lirePaypal, ecrire, coeur });
   assert.deepEqual([r.rib, r.creees, r.fermees], [1, 1, 0]);
   assert.deepEqual(r.manques, ['pointage 2025 pas encore déposé (robot lmnp-pointage)']);
+  assert.equal(r.ok, true, 'pointage pas encore déposé : un manque, pas une panne');
   assert.equal(ecrit['moyens-paiement'].table[0].moyen, 'carte Trade Republic');
   r = await ribNuit({ an: 2026, lirePointage, lirePaypal, ecrire, coeur });
   assert.deepEqual([r.creees, r.fermees, r.majs], [0, 0, 0], 'nuit suivante : pas de doublon');
@@ -168,10 +169,22 @@ test('robot de nuit : vraie panne = aucune fermeture ; export PayPal ou pointage
   let r = await ribNuit({ an: 2026, lirePointage: async () => { throw new Error('OneDrive 500'); }, lirePaypal: async () => ({ lignes: [] }), ecrire, coeur });
   assert.equal(r.fermees, 0);
   assert.match(r.erreurs.join(), /pointage 2026 non lu/);
+  assert.equal(r.ok, false, '07/12 (relecture) : panne = ok: false, robot rouge'); assert.match(r.erreur, /pointage 2026 non lu/);
   r = await ribNuit({ an: 2026, lirePointage: async (a) => (a === 2026 ? { lignes: [] } : null), lirePaypal: async () => ({ lignes: [], erreur: 'relevé PayPal non vérifié : OneDrive 503' }), ecrire, coeur });
   assert.equal(r.fermees, 0, 'PayPal en panne : rien fermé');
   r = await ribNuit({ an: 2026, lirePointage: async (a) => (a === 2026 ? { lignes: [] } : null), lirePaypal: async () => ({ lignes: [], erreur: 'PayPal non jugé (à venir)' }), ecrire, coeur });
   assert.deepEqual([r.erreurs, r.fermees], [[], 1], 'PayPal à venir : pas une panne');
+  assert.equal(r.ok, true);
+  // cœur inactif : aucune tâche possible = ok: false (jamais vert sans avoir rien créé ni fermé)
+  const sans = await ribNuit({ an: 2026, lirePointage: async (a) => (a === 2026 ? { lignes: CLAUDE_TR } : null), lirePaypal: async () => ({ lignes: [] }), ecrire, coeur: null });
+  assert.equal(sans.ok, false); assert.match(sans.erreur, /cœur inactif/);
+  // 2e relecture du 07/12 : écriture de l'état en échec = dite dans erreurs, ok: false (avant : avalée)
+  const ecr = await ribNuit({ an: 2026, lirePointage: async (a) => (a === 2026 ? { lignes: [] } : null), lirePaypal: async () => ({ lignes: [] }), ecrire: async () => { throw new Error('base 503'); }, coeur });
+  assert.equal(ecr.ok, false); assert.match(ecr.erreurs.join(), /non écrit : base 503/); assert.match(ecr.erreur, /base 503/);
+  const y = (await import('node:fs')).readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8');
+  const i = y.indexOf('quoi=rib'), etape = y.slice(y.lastIndexOf('- name:', i), y.indexOf('- name:', i));
+  assert.match(etape, /\[ "\$\(echo "\$R" \| jq -r \.ok 2>\/dev\/null\)" = "true" \] \|\| \{[^}]*exit 1; \}/, 'robot rouge si ok n’est pas true');
+  assert.match(etape, /\.erreur \/\/ \.message/, 'erreur affichée');
 });
 
 test('robot de nuit : pointage passé à PayPal (pas relu), lectures en parallèle, durée sur les données de test', async () => {
