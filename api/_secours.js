@@ -13,21 +13,67 @@ const dayParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Par
 const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_text || '').join('').trim();
 
 // 07/12 (point 1) : diag (facultatif) reçoit la raison de chaque échec (« modèle code »), pour la noter dans la fiche
-/** @param {string} texte @param {number} [maxTokens] @param {string[]} [diag] */
-export async function gemini(texte, maxTokens = 2000, diag) {
+const FIXES = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+// 07/12 soir (point 1) : chaque modèle gratuit a SON quota ; quand les modèles fixes refusent (429, 404), la liste des modèles
+// est LUE chez Google (GET /v1beta/models, une fois par instance) et les autres modèles gratuits « flash » ou « gemma » qui
+// savent générer du texte sont essayés à leur tour (aucun nom de modèle deviné). Gemma : sans mode JSON (non pris en charge).
+let lus = null, lusLe = 0;
+/** @param {string} key @param {any} [fe] @returns {Promise<string[]>} */
+export function modelesLus(key, fe = fetch) {
+  // une seule lecture partagée (appels en parallèle), gardée 1 h ; échec gardé 5 min (pas de relecture à chaque appel)
+  if (lus && Date.now() - lusLe < 3600e3) return lus;
+  lusLe = Date.now();
+  lus = (async () => {
+    try {
+      const r = await fe('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+      if (!r || !r.ok) { lusLe = Date.now() - 3300e3; return []; }
+      const d = await r.json();
+      const noms = (d.models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+        .map((m) => String(m.name || '').replace(/^models\//, ''))
+        // alias et variantes (latest, -001, preview) partagent souvent le quota du modèle refusé : écartés
+        .filter((n) => /flash|gemma/i.test(n) && !/image|tts|audio|live|embed|latest|preview|exp|-\d{3}$/i.test(n));
+      // Gemma d'abord (quota à part, gratuit seulement)
+      return [...noms.filter((n) => /gemma/i.test(n)), ...noms.filter((n) => !/gemma/i.test(n))];
+    } catch { lusLe = Date.now() - 3300e3; return []; }
+  })();
+  return lus;
+}
+// 07/12 soir (relecture) : modèle qui a répondu 429 = quota vide : plus essayé pendant 10 min (évite 2 refus par fiche)
+const vides = new Map();
+export const oublierModeles = () => { lus = null; lusLe = 0; vides.clear(); };
+/** @param {string} texte @param {number} [maxTokens] @param {string[]} [diag] @param {any} [fe] @param {number} [decalage] */
+export async function gemini(texte, maxTokens = 2000, diag, fe = fetch, decalage = 0) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) { if (diag) diag.push('gemini sans clé'); return null; }
-  for (const model of [...new Set([process.env.GEMINI_TRI_MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'] /* audit 03/12 : gemini-2.5-flash retiré (404) */.filter(Boolean))]) {
+  const essayer = async (model, delai = 25000) => {
     try {
-      const r = await Promise.race([fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      const json = /gemma/i.test(model) ? {} : { responseMimeType: 'application/json' };
+      const r = await Promise.race([fe(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: texte }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxTokens, responseMimeType: 'application/json' } })
-      }), new Promise((ok) => setTimeout(() => ok(null), 25000))]);
-      if (!r || !r.ok) { if (diag) diag.push(`${model} ${r ? r.status : 'délai'}`); continue; }
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: texte }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxTokens, ...json } })
+      }), new Promise((ok) => setTimeout(() => ok(null), delai))]);
+      if (!r || !r.ok) { if (r && r.status === 429) vides.set(model, Date.now() + 600e3); if (diag) diag.push(`${model} ${r ? r.status : 'délai'}`); return null; }
       const d = await r.json();
       const t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');
-      return { out: JSON.parse(t.replace(/^```(json)?|```$/g, '').trim()), model };
-    } catch (e) { console.warn('secours gemini', model, e.message); if (diag) diag.push(`${model} erreur`); }
+      const brut = t.replace(/^```(json)?|```$/g, '').trim();
+      let out; try { out = JSON.parse(brut); } catch { const m = brut.match(/\{[\s\S]*\}/) || brut.match(/\[[\s\S]*\]/); if (m) try { out = JSON.parse(m[0]); } catch { /* lu plus bas */ } }
+      if (out == null) { if (diag) diag.push(`${model} sans JSON`); return null; }
+      return { out, model };
+    } catch (e) { console.warn('secours gemini', model, e.message); if (diag) diag.push(`${model} erreur`); return null; }
+  };
+  const fixes = [...new Set([process.env.GEMINI_TRI_MODEL, ...FIXES].filter(Boolean))];
+  const libre = (m) => !(vides.get(m) > Date.now());
+  for (const model of fixes.filter(libre)) { const g = await essayer(model, 15000); if (g) return g; }
+  let n = 0;
+  // 07/12 soir : décalage = point de départ dans la liste lue ; chaque outil (FCI, Chelsy, perso) part d'un modèle différent,
+  // donc d'un quota différent, et ils peuvent tourner en même temps
+  const liste = (await modelesLus(key, fe)).filter((m) => !fixes.includes(m));
+  // départs espacés de 2 (chaque outil essaie 2 modèles) : pas de modèle partagé entre deux outils voisins
+  const k = liste.length ? (Math.abs(Math.trunc(decalage)) * 2) % liste.length : 0;
+  for (const model of [...liste.slice(k), ...liste.slice(0, k)].filter(libre)) {
+    if (n >= 2) break;
+    n++;
+    const g = await essayer(model, 10000); if (g) return g;
   }
   return null;
 }
