@@ -16,7 +16,7 @@
 // du papier (echeanciers[papier], api/_echeanciers.js) ; sinon question « paiement en plusieurs fois ? reste dû X € ».
 // Un papier candidat d'une question (ligne « à justifier » avec candidat) ne sert pas non plus. Règle pure (tests/banque-lmnp-plusieurs.test.js).
 import { fichierBanque, unPourPlusieurs, memePapier, motsDe } from '../api/_banque_societe.js';
-import { FENETRES, tiersConcorde, tiersDuNom, question } from '../api/_rapprochement.js'; // V5 : fenêtre « travaux » (100 jours) écrite une fois
+import { FENETRES, tiersConcorde, tiersDuNom, question, echeanceExacte, registrePieces } from '../api/_rapprochement.js'; // V5 : fenêtre « travaux » (100 jours) écrite une fois
 
 export const FENETRE = FENETRES.travaux.apres, SERRE = 62, ECART_ECHEANCES = 45, ECHEANCES_MAX = 12;
 const jour = (d) => Date.parse(`${d}T12:00:00Z`) / 86400000;
@@ -47,9 +47,14 @@ export function unPapierPlusieursDebits(resultat, justifs, { accepte = () => tru
     if (pris.has(f) || !(f.paye || f.date)) continue;
     const m = Math.max(...f.montants), ref = jour(f.paye || f.date);
     const cands = resultat.filter((l) => l.statut === 'à justifier' && Math.abs(jour(l.date) - ref) <= FENETRE && accepte(f.nom, l) && motsDe(l.libelle).some((w) => f.mots.has(w)) && tiersConcorde(tiersDuNom(f.nom), l.libelle)); // V5 fin : tiers obligatoire
-    const ech = echeanciers[f.nom], nLu = ech ? (ech.nombre || (ech.echeances?.length >= 2 ? ech.echeances.length : null)) : null;
+    const ech = echeanciers[f.nom];
     let choix = null;
     for (const a of new Set(cands.map((l) => cents(l.montant)))) {
+      // relecture du 07/12 (M-A) : nombre lu = échéances lues de CE montant au centime (et chaque débit doit tomber sur l'une
+      // d'elles, echeanceExacte), sinon « en N fois », « nombre de mensualités : N » ou « N mensualités de X € » avec X = a
+      const ecDeA = ech ? (ech.echeances || []).filter((e) => e.centimes === a) : [];
+      const parEcheances = ecDeA.length >= 2;
+      const nLu = !ech ? null : parEcheances ? ecDeA.length : ech.nombre || (ech.nombreDe && ech.nombreDe.centimes === a ? ech.nombreDe.n : null);
       const n = a > 0 && m % a === 0 ? m / a : 0;
       if (n < 2 || n > ECHEANCES_MAX || (nLu && nLu !== n)) continue;
       const suite = [];
@@ -57,7 +62,9 @@ export function unPapierPlusieursDebits(resultat, justifs, { accepte = () => tru
         if (suite.length && jour(l.date) - jour(suite[suite.length - 1].date) > ECART_ECHEANCES) break;
         if (suite.length < n) suite.push(l);
       }
-      if (suite.length >= 2 && (!choix || suite.length > choix.suite.length)) choix = { suite, n, a, lu: nLu === n };
+      let lu = nLu === n;
+      if (lu && parEcheances) { const reg = registrePieces(); lu = suite.every((l) => echeanceExacte({ echeances: ecDeA }, l, f.nom, reg)); }
+      if (suite.length >= 2 && (!choix || suite.length > choix.suite.length)) choix = { suite, n, a, lu };
     }
     if (!choix) continue;
     prendre(f);

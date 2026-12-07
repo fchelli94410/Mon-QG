@@ -77,10 +77,60 @@ test('attestation d’artisan : plusieurs virements seulement si leur somme est 
   assert.deepEqual(r.map((x) => x.statut), ['à justifier', 'à justifier', 'à justifier']);
   assert.match(r[0].question, /plusieurs groupes/);
   // chaque virement va au papier de l'artisan dont la date est la plus proche, pas au premier trouvé
-  const deux = ['LMNP26/Arles/2026-01-05 - Attestation Bidjad Bendjeddou - 100,00 € - Arles.pdf', 'LMNP26/Arles/2026-06-01 - Attestation Bidjad Bendjeddou - 250,00 € - Arles.pdf'];
+  // (relecture F-1 : un papier daté compte à 150 jours au plus ; celui de 2025-11 est hors fenêtre, celui sans date passe après)
+  const deux = ['LMNP26/Arles/2025-11-01 - Attestation Bidjad Bendjeddou - 100,00 € - Arles.pdf', 'LMNP26/Arles/Attestation Bidjad Bendjeddou - 300,00 € - Arles.pdf', 'LMNP26/Arles/2026-06-01 - Attestation Bidjad Bendjeddou - 250,00 € - Arles.pdf'];
   r = pointer([v('2026-05-20', 150), v('2026-06-03', 100)], deux, {});
   assert.deepEqual(r.map((x) => x.statut), ['justifié', 'justifié'], JSON.stringify(r));
-  assert.ok(r.every((x) => x.justif === deux[1]));
+  assert.ok(r.every((x) => x.justif === deux[2]));
+  // relecture du 07/12 (F-1) : virement dans la fenêtre de deux papiers datés du même artisan : question
+  r = pointer([v('2026-05-20', 150)], ['LMNP26/Arles/2026-02-01 - Attestation Bidjad Bendjeddou - 400,00 € - Arles.pdf', 'LMNP26/Arles/2026-06-01 - Attestation Bidjad Bendjeddou - 250,00 € - Arles.pdf'], {});
+  assert.equal(r[0].statut, 'à justifier');
+  assert.match(r[0].question, /fenêtre de 2 papiers/);
+  // papier daté à 151 jours : hors fenêtre (151 n'est qu'une clé de tri des papiers sans date)
+  r = pointer([v('2026-07-01', 150)], ['LMNP26/Arles/2026-01-31 - Attestation Bidjad Bendjeddou - 300,00 € - Arles.pdf'], {});
+  assert.equal(r[0].candidat, undefined, JSON.stringify(r));
+});
+
+test('relecture du 07/12 (M-A) : paiement en plusieurs fois jamais vert sur un nombre mal lu', () => {
+  const v = (date, montant) => op('bunq Arles', date, montant, 'MARTIN RENOV / FR76');
+  // échéancier de 3 × 500 € aux 15/01, 15/02, 15/03 ; virements des 01/01 et 08/01 : hors de la fenêtre de leurs échéances
+  const ech = 'LMNP26/Arles/2026-01-01 - Martin Renov - Echeancier - 1 500,00 € - Arles.pdf';
+  let r = pointer([v('2026-01-01', 500), v('2026-01-08', 500)], [ech], {}, { echeanciers: { [ech]: lireEcheancier('15/01/2026 500,00 €\n15/02/2026 500,00 €\n15/03/2026 500,00 €') } });
+  assert.deepEqual(r.map((x) => x.statut), ['à justifier', 'à justifier'], JSON.stringify(r));
+  assert.match(r[0].question, /paiement en plusieurs fois/);
+  // aux bonnes dates (15/01 et 16/02) : 2/3 justifié, chaque débit sur son échéance
+  r = pointer([v('2026-01-15', 500), v('2026-02-16', 500)], [ech], {}, { echeanciers: { [ech]: lireEcheancier('15/01/2026 500,00 €\n15/02/2026 500,00 €\n15/03/2026 500,00 €') } });
+  assert.deepEqual(r.map((x) => x.statut), ['justifié', 'justifié'], JSON.stringify(r));
+  // « garantie pendant les 12 mensualités suivant la réception » ne dit pas un paiement en 12 fois
+  const ctr = 'LMNP26/Arles/2026-01-01 - Contrat Martin Renov - 1 200,00 € - Arles.pdf';
+  const texte = 'Contrat de travaux\nGarantie pendant les 12 mensualités suivant la réception';
+  assert.equal(lireEcheancier(texte).nombre, null);
+  r = pointer([v('2026-01-05', 100), v('2026-02-05', 100)], [ctr], {}, { echeanciers: { [ctr]: lireEcheancier(texte) } });
+  assert.deepEqual(r.map((x) => x.statut), ['à justifier', 'à justifier'], JSON.stringify(r));
+  // « 12 mensualités de 100,00 € » : nombre lu pour CE montant ; « 12 mensualités de 90,00 € » : non
+  assert.deepEqual(lireEcheancier('12 mensualités de 100,00 €').nombreDe, { n: 12, centimes: 10000 });
+  r = pointer([v('2026-01-05', 100), v('2026-02-05', 100)], [ctr], {}, { echeanciers: { [ctr]: lireEcheancier('12 mensualités de 100,00 €') } });
+  assert.deepEqual(r.map((x) => x.statut), ['justifié', 'justifié'], JSON.stringify(r));
+  r = pointer([v('2026-01-05', 100), v('2026-02-05', 100)], [ctr], {}, { echeanciers: { [ctr]: lireEcheancier('12 mensualités de 90,00 €') } });
+  assert.deepEqual(r.map((x) => x.statut), ['à justifier', 'à justifier']);
+});
+
+test('relecture du 07/12 (F-4) : texte d’un PDF lu sur un nombre de pages borné, sans OCR', async () => {
+  const fs = await import('node:fs');
+  const { textePDFPages, PAGES_MAX } = await import('../api/_echeanciers.js');
+  const buf = fs.readFileSync(new URL('./donnees/factures/facture-facturx.pdf', import.meta.url));
+  const t = await textePDFPages(buf);
+  assert.ok(t && t.length > 40, String(t));
+  assert.equal(await textePDFPages(buf, 0), null, '0 page lue : rien');
+  assert.equal(PAGES_MAX, 6);
+  assert.equal(await textePDFPages(Buffer.from('pas un pdf')), null);
+});
+
+test('relecture du 07/12 (F-2) : avoir, montant négatif et date jj.mm.aa ne donnent pas d’échéance', () => {
+  assert.deepEqual(lireEcheancier('05/03/2026 Avoir -54,00 €').echeances, []);
+  assert.deepEqual(lireEcheancier('05/03/2026 -54,00 €').echeances, [], 'montant précédé d’un « - »');
+  assert.deepEqual(lireEcheancier('05.03.26').echeances, [], '« 05.03 » n’est pas un montant');
+  assert.deepEqual(lireEcheancier('05.03.26 54,00 €').echeances, [{ date: '2026-03-05', mois: '2026-03', centimes: 5400 }]);
 });
 
 test('relecture du 07/12 (M2) : lecture d’échéancier : montant collé au mot-clé, jamais sur une ligne de total, de contrat, de TVA ; dates retirées', () => {

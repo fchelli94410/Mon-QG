@@ -242,6 +242,12 @@ test('groupes : facture PAYEE à 10 jours au plus ; HT et TTC : seul le plus gra
   const lu = jugerDebitsSociete({ operations: [opx('2026-05-02', 100, 'Prlv Mutuelle Alan'), opx('2026-05-03', 100, 'Prlv Mutuelle Alan'), opx('2026-06-02', 100, 'Prlv Mutuelle Alan')], fichiers: [{ nom: alan }], regles, maintenant: MAINTENANT, echeanciers: { [alan]: lireEcheancier('Cotisation mensuelle : 100,00 €') } }).lignes;
   assert.deepEqual(lu.map((l) => l.statut), ['justifié', 'à justifier', 'justifié']);
   assert.match(lu[1].question, /double/);
+  // relecture du 07/12 (M-B) : échéancier daté 01/04, 01/05, 01/06 ; débits 01/04, 30/04, 01/06 : le 30/04 prend l'échéance du
+  // 01/05 (même mois que le 1er débit, mais pas un double) : tout vert, aucun « prélèvement en double »
+  const datee = jugerDebitsSociete({ operations: ['2026-04-01', '2026-04-30', '2026-06-01'].map((d) => opx(d, 100, 'Prlv Mutuelle Alan')), fichiers: [{ nom: alan }], regles, maintenant: MAINTENANT, echeanciers: { [alan]: lireEcheancier('01/04/2026 100,00 €\n01/05/2026 100,00 €\n01/06/2026 100,00 €') } }).lignes;
+  assert.deepEqual(datee.map((l) => l.statut), ['justifié', 'justifié', 'justifié'], JSON.stringify(datee));
+  assert.deepEqual(datee.map((l) => l.echeance), ['2026-04-01', '2026-05-01', '2026-06-01']);
+  assert.ok(datee.every((l) => !/double/.test(l.question || '')));
 });
 
 test('deux factures pour un débit (somme) ; un papier et son double (.pdf et .msg) ne s’additionnent pas', () => {

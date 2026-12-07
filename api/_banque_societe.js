@@ -252,21 +252,21 @@ export function jugerDebitsSociete({ operations, fichiers, regles = [], decision
   // V5 fin : montant d'un prélèvement lu sur un papier annuel ou de contrat : son échéance (échéancier lu, une échéance = un débit),
   // la mensualité du contrat lu dans sa période, le montant de son contrôle lu en euros ou un montant de son nom, au centime
   const echeancesPrises = registrePieces();
-  // relecture du 07/12 (G2) : le vert est réservé au montant lu dans le TEXTE (échéance ou mensualité), une fois par mois au plus
-  // (clé `${f.nom}#${mois}` dans echeancesPrises) ; un montant pris dans le nom du fichier ou dans le contrôle = question
+  // relecture du 07/12 (G2) : le vert est réservé au montant lu dans le TEXTE (échéance ou mensualité) ; un montant pris dans le
+  // nom du fichier ou dans le contrôle = question
+  // relecture du 07/12 (M-B) : échéance datée = registre `${f.nom}#n` d'echeanceExacte (un débit du 30/04 prend l'échéance du
+  // 01/05, pas un « double ») ; mensualité sans tableau = clé `${f.nom}#${mois}` (echeanceExacte aussi). Le doublon = un débit
+  // qui aurait pris une échéance si un autre débit ne l'avait pas déjà prise.
   const montantLuSur = (f, o, du, au) => {
     const c = f.id ? ctlDe.get(f.id) : null, e = (f.id && echeanciers[f.id]) || echeanciers[f.nom] || (c && c.echeancier) || null;
-    const mois = String(o.date).slice(0, 7), cleMois = `${f.nom}#${mois}`;
     if (!e) return null;
-    if (echeancesPrises.pris(cleMois)) return { doublon: true };
     const x = echeanceExacte({ ...e, du, au }, o, f.nom, echeancesPrises);
-    if (!x) return null;
-    echeancesPrises.prendre(cleMois);
-    return { echeance: x.date };
+    if (x) return { echeance: x.date };
+    return echeanceExacte({ ...e, du, au }, o, f.nom, registrePieces()) ? { doublon: true } : null;
   };
   const sansMontant = (f, quoi, o, lu) => {
     const m = cents(o.montant), c = f.id ? ctlDe.get(f.id) : null;
-    if (lu && lu.doublon) return question(`${quoi} : un prélèvement de ce mois est déjà justifié par ce papier ; prélèvement en double ?`, f.nom);
+    if (lu && lu.doublon) return question(`${quoi} : l’échéance de ce prélèvement est déjà justifiée par un autre débit ; prélèvement en double ?`, f.nom);
     if (f.montants.includes(m) || (c && c.devise === 'EUR' && cents(c.montant_devise) === m)) return question(`${quoi} : le montant n’est lu que dans le nom du fichier ou son contrôle, pas dans un échéancier ; est-ce bien ce papier ?`, f.nom);
     return question(`${quoi} : le montant de ce prélèvement n’est pas lu sur le papier (échéancier ou mensualité) ; est-ce bien ce papier ?`, f.nom);
   };

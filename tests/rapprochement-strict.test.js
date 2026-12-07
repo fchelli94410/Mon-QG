@@ -224,7 +224,7 @@ test('V5 fin : lecture d’un échéancier dans son texte (dates, mois, mensuali
   const e = RP.lireEcheancier('ÉCHÉANCIER 2026\nDate      Montant\n05/01/2026   190,00 €\n2026-02-05  1 190,50 EUR\nmars 2026  190,00\nSolde 0,00 €\nTotal 1 570,50 €\nRégularisation au 31/12/2026 37,41 €\nMensualité : 190,00 €');
   assert.deepEqual(e.echeances, [{ date: '2026-01-05', mois: '2026-01', centimes: 19000 }, { date: '2026-02-05', mois: '2026-02', centimes: 119050 }, { date: null, mois: '2026-03', centimes: 19000 }]);
   assert.equal(e.mensualite, 19000);
-  assert.deepEqual(RP.lireEcheancier(''), { echeances: [], mensualite: null, nombre: null });
+  assert.deepEqual(RP.lireEcheancier(''), { echeances: [], mensualite: null, nombre: null, nombreDe: null });
   assert.deepEqual(RP.lireEcheancier('Contrat signé le 01/03/2026 à Arles').echeances, [], 'une date sans montant n’est pas une échéance');
 });
 

@@ -221,8 +221,12 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {})
     const pour = /pour: ?([a-z][a-z' -]{3,40}?)(?: \/|$)/.exec(lib);
     const noms = pour ? pour[1].split(/[ -]+/).filter((w) => w.length > 3 && !/^(chelli|franck)$/.test(w)) : [];
     // relecture du 07/12 (M1) : le papier de l'artisan dont la date est la plus proche du virement (papier sans date en dernier)
+    // relecture du 07/12 (F-1) : papier daté à 150 jours au plus ; 151 n'est que la clé de tri d'un papier sans date (en dernier) ;
+    // un virement dans la fenêtre de deux papiers datés du même artisan : question, on ne choisit pas
     const ecartNom = (j) => (dateNom(j) ? Math.abs(jour(dateNom(j)) - jour(o.date)) : 151);
-    const parNom = noms.length && justifs.filter((j) => !pris.has(j) && noms.some((w) => norm(j).includes(w)) && bienRe.test(j) && !PAS_JUSTIF.test(j) && ecartNom(j) <= 151).sort((a, b) => ecartNom(a) - ecartNom(b))[0];
+    const papiersNom = noms.length ? justifs.filter((j) => !pris.has(j) && noms.some((w) => norm(j).includes(w)) && bienRe.test(j) && !PAS_JUSTIF.test(j) && (!dateNom(j) || ecartNom(j) <= 150)).sort((a, b) => ecartNom(a) - ecartNom(b)) : [];
+    const parNom = papiersNom[0];
+    if (papiersNom.filter((j) => dateNom(j)).length > 1) { resultat.push({ ...o, cle, ...question(`virement dans la fenêtre de ${papiersNom.filter((j) => dateNom(j)).length} papiers de cet artisan : lequel paie-t-il ?`, parNom) }); continue; }
     if (parNom) { const l = { ...o, cle, statut: 'à justifier', candidat: parNom }; resultat.push(l); parAttestation.set(parNom, [...(parAttestation.get(parNom) || []), l]); continue; }
     const ref = /\bR\d{9}\b/.exec(o.libelle);
     const parRef = ref && justifs.find((j) => !pris.has(j) && j.includes(ref[0]) && !reserveAutre(j, cle)); // V5 : une pièce pour une ligne au plus

@@ -5,10 +5,10 @@
 // garder ceux où une échéance, une mensualité ou un nombre de fois est lu. Un papier non lu, illisible ou sans échéance n'est pas
 // gardé : ses prélèvements restent des questions, jamais verts.
 // Relecture du 07/12 (M3) : budget = min(15 s, temps restant de la requête sur 60 s depuis son début) ; 3 lectures à la fois au
-// plus ; lecture par défaut (lireTexteEcheancier) : PDF à texte seulement, sans OCR, texte complet.
+// plus ; lecture par défaut (lireTexteEcheancier) : PDF à texte seulement, sans OCR, 6 premières pages au plus (F-4).
 import { papierCouvrant, lireEcheancier, dateDuNom } from './_rapprochement.js';
 
-export const BUDGET_MS = 15000, LIMITE_REQUETE_MS = 60000, MARGE_MS = 5000, EN_MEME_TEMPS = 3;
+export const BUDGET_MS = 15000, LIMITE_REQUETE_MS = 60000, MARGE_MS = 5000, EN_MEME_TEMPS = 3, PAGES_MAX = 6;
 
 /** Budget de lecture : min(15 s, ce qui reste de la requête de 60 s, moins une marge pour répondre). */
 export const budgetLecture = (debut = Date.now(), maintenant = Date.now()) => Math.max(0, Math.min(BUDGET_MS, LIMITE_REQUETE_MS - MARGE_MS - (maintenant - debut)));
@@ -22,10 +22,31 @@ export async function lireTexteEcheancier(at, f) {
   if (!/\.pdf$/i.test(String(f.nom || ''))) return null;
   const { estLocataire } = await import('./_locataires.js');
   if (estLocataire({ nom: f.nom, dossier: f.dossier || '' })) return null;
-  const { telechargerParId } = await import('./_pieces.js'), { textePDF } = await import('./_pj.js');
+  const { telechargerParId } = await import('./_pieces.js');
   const { contenu } = await telechargerParId(at, f);
-  const pages = await textePDF(contenu);
-  return pages ? { texte_complet: pages.join('\n') } : null;
+  const texte = await textePDFPages(contenu);
+  return texte ? { texte_complet: texte } : null;
+}
+
+/**
+ * Relecture du 07/12 (F-4) : texte d'un PDF, PAGES_MAX premières pages au plus (un échéancier tient en 1 ou 2 pages ; un contrat
+ * de 80 pages n'est pas lu en entier) ; une page sans vrai texte (scan) = null (pas d'OCR) ; lignes gardées (fin de ligne du PDF).
+ * @param {Buffer|Uint8Array} buf @param {number} [max]
+ * @returns {Promise<string|null>}
+ */
+export async function textePDFPages(buf, max = PAGES_MAX) {
+  try {
+    const { getDocumentProxy } = await import('unpdf'), { texteVrai } = await import('./_pj.js');
+    const doc = await getDocumentProxy(new Uint8Array(buf));
+    const pages = [];
+    for (let i = 1; i <= Math.min(doc.numPages, max); i++) {
+      const { items } = await (await doc.getPage(i)).getTextContent();
+      const t = items.map((x) => ('str' in x ? x.str + (x.hasEOL ? '\n' : '') : '')).join('').replace(/[ \t]+/g, ' ').trim();
+      if (!texteVrai(t)) return null;
+      pages.push(t);
+    }
+    return pages.length ? pages.join('\n') : null;
+  } catch { return null; }
 }
 
 /**
@@ -47,7 +68,7 @@ export async function echeanciersLus(fichiers, chemin, lire, { an = new Date().g
         const lu = await lire(f);
         if (fini) return; // budget dépassé : rien d'ajouté après la réponse
         const e = lireEcheancier(String((lu && (lu.texte_complet || lu.texte)) || ''));
-        if (e.echeances.length || e.mensualite || e.nombre) echeanciers[chemin(f)] = e;
+        if (e.echeances.length || e.mensualite || e.nombre || e.nombreDe) echeanciers[chemin(f)] = e;
       } catch { /* non lu : aucune échéance, les prélèvements restent des questions */ }
     }
   };
