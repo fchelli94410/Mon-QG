@@ -1587,7 +1587,7 @@
   }
  },
  "preuvesDepot": {
-  "_note": "L6 (07/12/2026) : preuve qu'un amortissement a été réellement déduit, par année : { \"2026\": { \"fichier\": chemin de la liasse déposée, \"page\": page de l'état 39 C par bien, \"depot\": date de dépôt AAAA-MM-JJ (accusé de réception), \"parBien\": { \"Arles\": déduit de l'année en euros, lu dans la liasse } } }. Année sans entrée complète = « non vérifié » ; rien n'est rempli tant qu'une liasse déposée n'a pas été lue (api/_suivi_deduits.js). La source du cumul d'ouverture (cumulOuverture › parBien › source) devient vérifiée quand elle porte aussi \"depot\"."
+  "_note": "L6 (07/12/2026) : preuve qu'un amortissement a été réellement déduit, par année : { \"2026\": { \"fichier\": chemin de la liasse déposée, \"page\": page de l'état 39 C par bien, \"depot\": date de dépôt AAAA-MM-JJ (accusé de réception), \"parBien\": { \"Arles\": déduit de l'année en euros, lu dans la liasse } } }. Date de dépôt réelle et après le 31/12 de l'année ; le nom du fichier ne cite pas d'autre année (date de rangement en tête mise à part) ; montant ≥ 0 à 2 décimales au plus. Année sans entrée valable = « non vérifié » ; liasse ≠ calcul = « vérifié, écart » (pas de minoration chiffrée). Rien n'est rempli tant qu'une liasse déposée n'a pas été lue (api/_suivi_deduits.js). Le cumul d'ouverture d'un bien (cumulOuverture › parBien) devient vérifié quand sa source porte aussi \"depot\" et \"deduitLiasse\" (montant de la liasse, égal à \"deduit\")."
  },
  "ecartsGrandLivreFEC": {
   "_note": "L14 (06/12/2026) : écarts grand livre − FEC expliqués, par année puis par compte : { \"2026\": { \"606100\": { \"ecart\": grand livre − FEC en euros, \"raison\": \"…\" } } }. Un écart non nul sans explication du même montant bloque."

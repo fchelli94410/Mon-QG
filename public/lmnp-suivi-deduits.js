@@ -4,7 +4,7 @@
 window.LMNPSuiviDeduits = function (s, { esc, eur }) {
   if (!s || !s.parBien || !Object.keys(s.parBien).length) return '';
   const ou = (v) => (v == null ? 'inconnu' : eur(v)); // eur de lmnp.js : centimes → euros
-  const mot = { verifie: '✅ vérifié (liasse déposée)', non_verifie: '❔ non vérifié', incomplet: '⚠ incomplet', debut_inconnu: '⚠ date de début inconnue' };
+  const mot = { verifie: '✅ vérifié (liasse déposée)', ecart: '⚠ vérifié, écart avec la liasse à régler', pas_commence: 'pas encore commencé', non_verifie: '❔ non vérifié', incomplet: '⚠ incomplet', debut_inconnu: '⚠ date de début inconnue' };
   const lignes = Object.entries(s.parBien).map(([nom, b]) => `<tr><td class="doc">${esc(nom)}</td><td>${ou(b.cumulCalcule)}</td><td>${ou(b.cumulDeduit)}</td><td>${ou(b.ardRestant)}</td><td>${esc(mot[b.statut] || b.statut)}</td>
     <td>${b.plusValue.minoration == null ? `non chiffrée<br><span class="sous">${esc(b.plusValue.raison)}</span>` : ou(b.plusValue.minoration)}</td></tr>`).join('');
   return `<section class="bloc"><h2>Suivi à part pour la plus-value (jusqu'à ${esc(String(s.an))})</h2>
