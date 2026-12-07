@@ -1048,8 +1048,14 @@
         "re": "\\brbe\\b|b[ée]n[ée]ficiaires? effectifs?",
         "f": "i"
        },
-       "collecte": "comptable",
-       "ou": "Fideliance"
+       "collecte": "mail",
+       "ou": "récépissé de dépôt du RBE : mails reçus (greffe, Fideliance), puis OneDrive, puis infogreffe.fr (espace dirigeant gratuit avec monidenum) ; Fideliance seulement si introuvable",
+       "aPartirDe": {
+        "2026": {
+         "collecte": "outil",
+         "ou": "Mon QG : toute modification du RBE dès 2026 préparée par l’outil et déposée par toi sur le guichet unique (formalites.entreprises.gouv.fr) ; plus de comptable (D01)"
+        }
+       }
       },
       {
        "id": "convention",
@@ -1229,9 +1235,14 @@
         "re": "les ?3 ?m\\b.{0,40}(plaquette|bilan|comptes)|(plaquette|bilan|comptes).{0,40}les ?3 ?m\\b",
         "f": "i"
        },
-       "collecte": "comptable",
+       "collecte": "mail",
        "memeQue": "les3m|bilan",
-       "ou": "Fideliance"
+       "ou": "plaquette Les 3M : mails reçus (gérant de la société, Fideliance), puis OneDrive ; seulement si introuvable : le gérant ou l’expert-comptable de Les 3M (Fideliance en dernier recours)",
+       "aPartirDe": {
+        "2026": {
+         "ou": "plaquette Les 3M : envoyée par le gérant ou l’expert-comptable de Les 3M (mails reçus, puis OneDrive) ; jamais produite par Mon QG (ses comptes ne sont pas tenus par l’outil) ni demandée à Fideliance (D01)"
+        }
+       }
       },
       {
        "id": "cc3m",
@@ -1242,9 +1253,15 @@
         "re": "^(?=.*les ?3 ?m\\b)(?=.*(?:compte courant.{0,30}chelsy|\\bcc\\b.{0,10}chelsy))",
         "f": "i"
        },
-       "collecte": "comptable",
+       "collecte": "mail",
        "memeQue": "les3m|cc",
-       "ou": "Fideliance"
+       "ou": "compte courant de Chelsy Invest dans Les 3M : grand livre ou plaquette 2025 de Chelsy (mails reçus de Fideliance), puis OneDrive ; Fideliance seulement si introuvable",
+       "aPartirDe": {
+        "2026": {
+         "collecte": "outil",
+         "ou": "Mon QG : solde lu dans le FEC de Chelsy Invest tenu par l’outil (compte courant Les 3M), comparé à la plaquette de Les 3M ; plus de comptable (D01)"
+        }
+       }
       },
       {
        "id": "freeriders",
@@ -1255,9 +1272,14 @@
         "re": "^(?!.*compte courant)(?=.*free ?riders)(?=.*(?:bilan|plaquette|\\bcomptes\\b))",
         "f": "i"
        },
-       "collecte": "comptable",
+       "collecte": "mail",
        "memeQue": "freeriders|bilan",
-       "ou": "Fideliance"
+       "ou": "plaquette Les Freeriders : mails reçus (gérant de la société, Fideliance), puis OneDrive ; seulement si introuvable : le gérant ou l’expert-comptable de Les Freeriders (Fideliance en dernier recours)",
+       "aPartirDe": {
+        "2026": {
+         "ou": "plaquette Les Freeriders : envoyée par le gérant ou l’expert-comptable de Les Freeriders (mails reçus, puis OneDrive) ; jamais produite par Mon QG (ses comptes ne sont pas tenus par l’outil) ni demandée à Fideliance (D01)"
+        }
+       }
       },
       {
        "id": "trident",
@@ -1268,9 +1290,14 @@
         "re": "^(?!.*compte courant)(?=.*trident)(?=.*(?:bilan|plaquette|\\bcomptes\\b))",
         "f": "i"
        },
-       "collecte": "comptable",
+       "collecte": "mail",
        "memeQue": "letrident|bilan",
-       "ou": "Fideliance"
+       "ou": "plaquette Le Trident : mails reçus (gérant de la société, Fideliance), puis OneDrive ; seulement si introuvable : le gérant ou l’expert-comptable de Le Trident (Fideliance en dernier recours)",
+       "aPartirDe": {
+        "2026": {
+         "ou": "plaquette Le Trident : envoyée par le gérant ou l’expert-comptable de Le Trident (mails reçus, puis OneDrive) ; jamais produite par Mon QG (ses comptes ne sont pas tenus par l’outil) ni demandée à Fideliance (D01)"
+        }
+       }
       },
       {
        "id": "ccfreeriders",
@@ -1281,9 +1308,15 @@
         "re": "^(?=.*free ?riders)(?=.*(?:compte courant|\\bcca?\\b))",
         "f": "i"
        },
-       "collecte": "comptable",
+       "collecte": "mail",
        "memeQue": "freeriders|cc",
-       "ou": "Fideliance"
+       "ou": "compte courant de Chelsy Invest dans Les Freeriders : grand livre ou plaquette 2025 de Chelsy (mails reçus de Fideliance), puis OneDrive ; Fideliance seulement si introuvable",
+       "aPartirDe": {
+        "2026": {
+         "collecte": "outil",
+         "ou": "Mon QG : solde lu dans le FEC de Chelsy Invest tenu par l’outil (compte courant Les Freeriders), comparé à la plaquette de Les Freeriders ; plus de comptable (D01)"
+        }
+       }
       },
       {
        "id": "cctrident",
@@ -1294,9 +1327,15 @@
         "re": "^(?=.*trident)(?=.*(?:compte courant|\\bcca?\\b))",
         "f": "i"
        },
-       "collecte": "comptable",
+       "collecte": "mail",
        "memeQue": "letrident|cc",
-       "ou": "Fideliance"
+       "ou": "compte courant de Chelsy Invest dans Le Trident : grand livre ou plaquette 2025 de Chelsy (mails reçus de Fideliance), puis OneDrive ; Fideliance seulement si introuvable",
+       "aPartirDe": {
+        "2026": {
+         "collecte": "outil",
+         "ou": "Mon QG : solde lu dans le FEC de Chelsy Invest tenu par l’outil (compte courant Le Trident), comparé à la plaquette de Le Trident ; plus de comptable (D01)"
+        }
+       }
       }
      ]
     },
@@ -1535,8 +1574,14 @@
         "re": "\\brbe\\b|b[ée]n[ée]ficiaires? effectifs?",
         "f": "i"
        },
-       "collecte": "comptable",
-       "ou": "Fideliance"
+       "collecte": "mail",
+       "ou": "récépissé de dépôt du RBE : mails reçus (greffe, Fideliance), puis OneDrive, puis infogreffe.fr (espace dirigeant gratuit avec monidenum) ; Fideliance seulement si introuvable",
+       "aPartirDe": {
+        "2026": {
+         "collecte": "outil",
+         "ou": "Mon QG : toute modification du RBE dès 2026 préparée par l’outil et déposée par toi sur le guichet unique (formalites.entreprises.gouv.fr) ; plus de comptable (D01)"
+        }
+       }
       },
       {
        "id": "cession",
@@ -1546,8 +1591,14 @@
         "re": "cession de parts|cession.{0,20}parts",
         "f": "i"
        },
-       "collecte": "comptable",
-       "ou": "Fideliance"
+       "collecte": "mail",
+       "ou": "mails reçus (Fideliance, cédants, avocat : actes signés en pièce jointe), puis OneDrive, puis impots.gouv (actes enregistrés, formulaire 2759) ; Fideliance seulement si introuvable",
+       "aPartirDe": {
+        "2026": {
+         "collecte": "outil",
+         "ou": "Mon QG : toute cession dès 2026 suivie par l’outil (acte signé par les parties, enregistré par toi sur impots.gouv, écriture passée par Mon QG) ; plus de comptable (D01)"
+        }
+       }
       },
       {
        "id": "convention",

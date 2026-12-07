@@ -219,3 +219,55 @@ test('S5 : état réel de l’exercice 2026 de FCI : bilan, FEC et décision « 
     for (const c of cs(id).cases) { assert.ok(!c.aDemander && !c.demande, id); if (c.etat === 'manque') assert.ok(c.aProduire, id); }
   }
 });
+
+// ---------- 07/12, suite : RBE, cession, SCI de Chelsy, périodicité de TVA de FCI ----------
+test('RBE et cession : 2025 cherchés (mails, OneDrive, infogreffe, impots.gouv), Fideliance en dernier recours ; dès 2026 produits par l’outil', () => {
+  for (const [s, g, id] of [['fci', 'juridique', 'rbe'], ['chelsy', 'juridique', 'rbe'], ['chelsy', 'juridique', 'cession']]) {
+    const d = doc(s, g, id), d25 = docDeLAnnee(d, 2025), d26 = docDeLAnnee(d, 2026);
+    assert.notEqual(d25.collecte, 'comptable', `${s} ${id} 2025 : plus de brouillon direct au comptable`);
+    assert.equal(destinataire(d25, { etat: 'manque' }, undefined, s), null, `${s} ${id} : aucun brouillon à Fideliance`);
+    assert.match(d25.ou, /mails reçus.*OneDrive.*(infogreffe|impots\.gouv).*Fideliance seulement si introuvable/);
+    assert.equal(d26.collecte, 'outil');
+    assert.doesNotMatch(d26.ou, /Fideliance/);
+    assert.ok(marquerConnuEtDemande(d26, { etat: 'manque' }, 2026, [], s).aProduire);
+  }
+});
+
+test('SCI de Chelsy : plaquette jamais à Fideliance ni produite par Mon QG ; compte courant lu dans le FEC de Chelsy dès 2026', () => {
+  for (const id of ['les3m', 'freeriders', 'trident']) {
+    const d = doc('chelsy', 'sci', id), d25 = docDeLAnnee(d, 2025), d26 = docDeLAnnee(d, 2026);
+    assert.equal(d25.collecte, 'mail');
+    assert.match(d25.ou, /mails reçus.*OneDrive.*seulement si introuvable : le gérant ou l’expert-comptable/);
+    assert.equal(d26.collecte, 'mail', `${id} : les comptes de la SCI ne sont pas tenus par Mon QG`);
+    assert.match(d26.ou, /gérant ou l’expert-comptable.*ni demandée à Fideliance/);
+    assert.equal(destinataire(d26, { etat: 'manque' }, undefined, 'chelsy'), null);
+  }
+  for (const id of ['cc3m', 'ccfreeriders', 'cctrident']) {
+    const d = doc('chelsy', 'sci', id);
+    assert.notEqual(docDeLAnnee(d, 2025).collecte, 'comptable');
+    assert.equal(docDeLAnnee(d, 2026).collecte, 'outil');
+    assert.match(docDeLAnnee(d, 2026).ou, /FEC de Chelsy Invest/);
+  }
+  const reste = Object.values(SOCIETES).filter((s) => ['fci', 'chelsy'].includes(s.id)).flatMap((s) => s.groupes.flatMap((g) => g.docs.map((x) => [s.id, g.id, x])))
+    .filter(([, , x]) => docDeLAnnee(x, 2026).collecte === 'comptable').map(([s, g, x]) => `${s}|${g}|${x.id}`);
+  assert.deepEqual(reste, [], 'aucun papier FCI ou Chelsy demandé au comptable pour 2026 (D01)');
+});
+
+test('S7 : périodicité de TVA de FCI lue dans les documents déjà là (CA3 du 1er trimestre 2024), jamais devinée pour 2026', async () => {
+  const { periodiciteTVA } = await import('../api/_tva_declarations.js');
+  assert.equal(FCI.tva.periodicite, null, 'aucune valeur pour toutes les années');
+  const p24 = periodiciteTVA(FCI.tva, 2024, []);
+  assert.equal(p24.valeur, 'trimestrielle');
+  assert.match(p24.source, /01\/01\/2024 au 31\/03\/2024.*EDI-TVA 03 2024.*empreinte [0-9a-f]{64}/);
+  const p26 = periodiciteTVA(FCI.tva, 2026, []);
+  assert.equal(p26.valeur, null, '2024 ne vaut pas pour 2026');
+  assert.match(p26.indice, /trimestrielle en 2024.*ne vaut pas pour 2026/);
+  const r = rapprocherTVA(FCI, null, [], { an: 2026 });
+  const per = r.aCollecter.find((x) => /périodicité/.test(x.quoi));
+  assert.equal(per.qui, 'Franck');
+  assert.match(per.ou, /jamais/);
+  assert.doesNotMatch(JSON.stringify(per), /Fideliance/);
+  // une déclaration 2026 chargée (noter_tva) prouve la périodicité de 2026, avec sa source
+  const q = periodiciteTVA(FCI.tva, 2026, [{ periode: '2026-T1', source: '2026-04 CA3 FCI.pdf' }]);
+  assert.deepEqual([q.valeur, /2026-T1.*CA3/.test(q.source)], ['trimestrielle', true]);
+});

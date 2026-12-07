@@ -73,7 +73,32 @@ export function sourceFEC(cfg, an, op = 'fci') {
   return { quoi: `FEC ${an} du cabinet`, source: 'cabinet', case: `${op}|comptes|fec`, ou: 'mails reçus de Fideliance (pièce jointe), puis OneDrive', demander: 'Fideliance seulement si introuvable' };
 }
 const SOURCE_DECLARATIONS = (/** @type {string} */ op, /** @type {number} */ an) => ({ quoi: `déclarations de TVA ${an}`, source: 'impots.gouv', case: `${op}|comptes|tva`, ou: 'impots.gouv (espace professionnel, déclarations de TVA déposées)', demander: false });
-const SOURCE_PERIODICITE = { quoi: 'périodicité des déclarations de TVA', source: 'impots.gouv', ou: 'impots.gouv (espace professionnel, compte fiscal : obligations, régime de TVA), à recopier dans la configuration (tva › periodicite)', demander: false };
+// 07/12 (S7) : le robot ne se connecte jamais à impots.gouv. La périodicité se lit dans ce qui est déjà là (periodiciteTVA) ;
+// sinon « inconnu » et une ligne « À collecter » pour Franck (il la recopie de son espace professionnel). Rien de deviné.
+const SOURCE_PERIODICITE = { quoi: 'périodicité des déclarations de TVA', source: 'Franck', qui: 'Franck', ou: 'cherchée d’abord dans ce qui est déjà là (déclarations de TVA chargées, mails « Télé déclaration TVA » ou « EDI-TVA » du cabinet, OneDrive, relevés : TVA1-MMAAAA-3310CA3) ; sinon Franck la recopie depuis son espace professionnel impots.gouv (le robot ne s’y connecte jamais) dans la configuration (tva › periodiciteLue › année, avec sa source)', demander: false };
+const FORME_PERIODE = (/** @type {string} */ p) => (/^\d{4}-T[1-4]$/.test(p) ? 'trimestrielle' : /^\d{4}-(0[1-9]|1[0-2])$/.test(p) ? 'mensuelle' : /^\d{4}$/.test(p) ? 'annuelle' : null);
+/**
+ * Périodicité de TVA de l'année, avec sa source, sans jamais deviner :
+ * 1. configuration (tva › periodicite) ; 2. déclarations de l'année déjà chargées (une CA3 trimestrielle, mensuelle ou une CA12
+ * le prouvent ; formes mêlées = inconnue) ; 3. lue dans un document de cette année-là (tva › periodiciteLue › AAAA = { valeur,
+ * source }) ; sinon null. Une autre année ne sert que d'indice (le régime peut changer).
+ * @param {any} t bloc tva @param {number} an @param {any[]} [declarations]
+ * @returns {{ valeur: string | null, source: string | null, indice?: string }}
+ */
+export function periodiciteTVA(t, an, declarations = []) {
+  if (!t) return { valeur: null, source: null };
+  if (ATTENDUES[/** @type {keyof typeof ATTENDUES} */ (t.periodicite)]) return { valeur: t.periodicite, source: 'configuration (tva › periodicite)' };
+  const formes = [...new Set((declarations || []).filter((d) => d && String(d.periode || '').startsWith(String(an))).map((d) => FORME_PERIODE(String(d.periode).toUpperCase())))];
+  if (formes.length === 1 && formes[0]) {
+    const d = (declarations || []).find((x) => x && String(x.periode || '').startsWith(String(an)));
+    return { valeur: formes[0], source: `déclaration de TVA chargée (période ${d.periode}${d.source ? `, ${d.source}` : ''})` };
+  }
+  const lue = t.periodiciteLue && t.periodiciteLue[String(an)];
+  if (lue && ATTENDUES[/** @type {keyof typeof ATTENDUES} */ (lue.valeur)] && lue.source) return { valeur: lue.valeur, source: lue.source };
+  const autres = Object.keys(t.periodiciteLue || {}).filter((k) => /^\d{4}$/.test(k)).sort();
+  const der = autres.length ? autres[autres.length - 1] : null;
+  return { valeur: null, source: null, ...(der ? { indice: `dernière connue : ${t.periodiciteLue[der].valeur} en ${der} (${t.periodiciteLue[der].source}) ; ne vaut pas pour ${an}` } : {}) };
+}
 
 /**
  * @param {any} cfg config de la société (bloc tva)
@@ -89,7 +114,7 @@ export function rapprocherTVA(cfg, fecTexte, declarations, { an, op = 'fci', nom
     return { etat: confirme ? 'non_assujettie' : 'non_assujettie_a_confirmer', ok: confirme ? true : null, lignes: [], taches: confirme ? [] : [tacheSIE(t, op, nom)], points: confirme ? [] : [{ titre: 'Non-assujettissement à la TVA : à confirmer au SIE', detail: t.aConfirmer || '' }] };
   }
   const decl = declarations || [];
-  if (!decl.length) return { etat: 'inconnu', ok: null, lignes: [], taches: [tacheCharger(op, an, nom)], aCollecter: [SOURCE_DECLARATIONS(op, an), ...(t.periodicite ? [] : [SOURCE_PERIODICITE])], points: [{ titre: `TVA ${an} : aucune déclaration chargée`, detail: 'Comparaison avec les écritures impossible : état inconnu (pas vert).' }] };
+  if (!decl.length) return { etat: 'inconnu', ok: null, lignes: [], taches: [tacheCharger(op, an, nom)], aCollecter: [SOURCE_DECLARATIONS(op, an), ...(periodiciteTVA(t, an, []).valeur ? [] : [SOURCE_PERIODICITE])], points: [{ titre: `TVA ${an} : aucune déclaration chargée`, detail: 'Comparaison avec les écritures impossible : état inconnu (pas vert).' }] };
   const illisibles = decl.filter((d) => !d || !d.periode || POSTES.some((p) => cts(d[p.champ]) === null));
   if (illisibles.length) return { etat: 'illisible', ok: false, lignes: [], taches: [], points: [{ titre: `TVA ${an} : ${illisibles.length} déclaration(s) illisible(s)`, detail: 'période ou montant manquant ou non chiffré : rien n’est compté à zéro' }] };
   const fec = lignesTVA(fecTexte);
@@ -100,17 +125,18 @@ export function rapprocherTVA(cfg, fecTexte, declarations, { an, op = 'fci', nom
     const ecart = declare - ecritures;
     return { id: p.id, nom: p.nom, comptes: p.comptes, declare, ecritures, ecart, ok: ecart === 0, aVerifier: ecart !== 0 && !!p.periodeIncertaine };
   });
-  const attendues = ATTENDUES[/** @type {keyof typeof ATTENDUES} */ (t.periodicite)] || null;
+  const per = periodiciteTVA(t, an, decl);
+  const attendues = ATTENDUES[/** @type {keyof typeof ATTENDUES} */ (per.valeur)] || null;
   const periodes = [...new Set(decl.map((d) => String(d.periode)))].filter((p) => p.startsWith(String(an)));
   const points = lignes.filter((l) => !l.ok).map((l) => ({ titre: `${l.nom} ${an} : déclarations ≠ écritures${l.aVerifier ? ' (à vérifier)' : ''}`,
     detail: `déclaré ${e2(l.declare)} €, écritures ${e2(l.ecritures)} € (${l.comptes}), écart ${e2(l.ecart)} €${l.aVerifier ? ' : une liquidation est datée après sa période (décembre liquidé en janvier N+1) ; rapprocher déclaration par déclaration' : ''}` }));
   let complet = null;
-  if (!attendues) points.push({ titre: 'Périodicité des déclarations de TVA inconnue', detail: 'À écrire dans la configuration (tva › periodicite : mensuelle, trimestrielle ou annuelle) : sans elle, rien ne prouve que toutes les déclarations sont là.' });
+  if (!attendues) points.push({ titre: `Périodicité des déclarations de TVA ${an} inconnue`, detail: `Introuvable dans les documents déjà là : à collecter (Franck, tva › periodiciteLue › ${an}, avec sa source) ; sans elle, rien ne prouve que toutes les déclarations sont là${per.indice ? ` (${per.indice})` : ''}.` });
   else { complet = periodes.length >= attendues; if (!complet) points.push({ titre: `TVA ${an} : ${periodes.length} déclaration(s) sur ${attendues}`, detail: `périodes chargées : ${periodes.join(', ') || 'aucune'}` }); }
   const ecartProuve = lignes.some((l) => !l.ok && !l.aVerifier), aVerifier = lignes.some((l) => l.aVerifier);
   const etat = ecartProuve ? 'ecart' : aVerifier ? 'a_verifier' : complet ? 'egal' : 'a_completer';
   const aCollecter = [...(attendues ? [] : [SOURCE_PERIODICITE]), ...(complet === false ? [SOURCE_DECLARATIONS(op, an)] : [])];
-  return { etat, ok: etat === 'egal', lignes, periodes, attendues, taches: complet ? [] : [tacheCharger(op, an, nom)], aCollecter, points };
+  return { etat, ok: etat === 'egal', lignes, periodes, attendues, periodicite: per, taches: complet ? [] : [tacheCharger(op, an, nom)], aCollecter, points };
 }
 
 // 07/12 (S7, DC24) : chemin d'import des déclarations de TVA déposées (CA3 ou CA12, case de collecte FCI « Déclarations de TVA
