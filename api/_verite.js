@@ -241,14 +241,22 @@ const estCode = (x) => /^\d[a-z]{2}$/i.test(x) || /^\d [A-Z]{2}$/.test(x);
 /** Codes de case d'un texte, dans l'ordre, sans espace et en majuscules (« 1 GB » → « 1GB »). @param {any} t */
 function codesDe(t) { return (String(t ?? '').match(RE_CODE) || []).filter(estCode).map((x) => x.replace(' ', '').toUpperCase()); }
 // 9e relecture : libellé officiel de la déclaration 2042 de chaque code de case : après le code, ses mots sont admis quelle que
-// soit leur longueur (« 1GB Revenus des gérants et associés (art. 62) 27 655 ») ; les autres mots restent limités à 3.
+// soit leur longueur (« 1GB Revenus des associés et gérants article 62 du CGI 27 655 ») ; les autres mots restent limités à 3.
+// Textes vérifiés le 07/12/2026, mot pour mot, sur les formulaires officiels impots.gouv.fr (revenus 2024, millésime 2025) :
+// 2042 (www.impots.gouv.fr/sites/default/files/formulaires/2042/2025/2042_5180.pdf) et, pour 5GF (location meublée non
+// professionnelle, déficit de 2019), 2042-C-PRO (…/2042/2025/2042_5124.pdf). Les mentions en italique qui portent un montant
+// ou un mot de montant (« n'excédant pas 15 000 € », « maximum 1 000 € », « Abattement de 40 % si option barème ») sont omises.
 export const LIBELLES_2042 = {
-  '1AJ': 'Salaires et assimilés (traitements, salaires)', '1BJ': 'Salaires et assimilés (traitements, salaires)', '1AK': 'Frais réels', '1BK': 'Frais réels',
-  '1GB': 'Revenus des gérants et associés (art. 62 du CGI)', '1HB': 'Revenus des gérants et associés (art. 62 du CGI)',
-  '1AS': 'Pensions, retraites, rentes', '1BS': 'Pensions, retraites, rentes', '1AP': 'Allocations chômage et préretraite', '1BP': 'Allocations chômage et préretraite',
-  '2TR': 'Intérêts et autres revenus assimilés', '2DC': 'Revenus des actions et parts', '2CK': 'Crédit d’impôt prélèvement déjà versé',
-  '4BA': 'Revenus fonciers imposables (régime réel)', '4BE': 'Micro-foncier : recettes brutes', '4BB': 'Déficit foncier imputable sur les revenus fonciers', '4BC': 'Déficit foncier imputable sur le revenu global',
-  '5GF': 'Déficits des années antérieures non encore déduits', '6DE': 'CSG déductible', '7UF': 'Dons aux œuvres d’intérêt général', '7UD': 'Dons aux organismes d’aide aux personnes en difficulté', '8HV': 'Prélèvement à la source : retenue sur salaires et pensions'
+  '1AJ': 'Traitements et salaires', '1BJ': 'Traitements et salaires', '1AK': 'Frais réels', '1BK': 'Frais réels',
+  '1GB': 'Revenus des associés et gérants article 62 du CGI', '1HB': 'Revenus des associés et gérants article 62 du CGI',
+  '1AS': 'Pensions, retraites et rentes', '1BS': 'Pensions, retraites et rentes',
+  '1AP': 'Autres revenus imposables (chômage, préretraite)', '1BP': 'Autres revenus imposables (chômage, préretraite)',
+  '2TR': 'Intérêts et autres produits de placement à revenu fixe', '2DC': 'Revenus des actions et parts', '2CK': 'Prélèvement forfaitaire non libératoire déjà versé',
+  '4BA': 'Revenus fonciers imposables', '4BE': 'Recettes brutes sans abattement', '4BB': 'Déficit imputable sur les revenus fonciers', '4BC': 'Déficit imputable sur le revenu global',
+  '5GF': 'Déficits des années antérieures non encore déduits', '6DE': 'CSG déductible, calculée sur les revenus du patrimoine',
+  '7UF': 'Dons versés à d’autres organismes d’intérêt général, aux associations d’utilité publique, aux candidats aux élections',
+  '7UD': 'Dons versés à des organismes d’aide aux personnes en difficulté',
+  '8HV': 'Prélèvement à la source déjà payé : retenue à la source sur les salaires et pensions'
 };
 /** Libellés réels de l'avis d'impôt, par clé (le premier est celui affiché). */
 export const LIBELLES_AVIS = {

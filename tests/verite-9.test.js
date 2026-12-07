@@ -16,11 +16,11 @@ const GB = { libelle: 'Revenus de gérant (case 1GB)' }, AVANCE = { cle: 'avis.a
 
 test('9e relecture 1 : après le code, les mots du libellé officiel 2042 de la case sont admis ; les autres limités à 3', () => {
   assert.equal(dans('1GB Revenus des gérants et associés 27 655', 27655, GB), 'oui');
-  assert.equal(dans('1GB Revenus des gérants et associés (art. 62 du CGI) 27 655 €', 27655, GB), 'oui', '« art. 62 » n’est pas un montant');
+  assert.equal(dans('1GB Revenus des associés et gérants (article 62 du CGI) 27 655 €', 27655, GB), 'oui', '« article 62 » n’est pas un montant');
   assert.equal(dans('Case 1GB salaires 27 655', 27655, GB), 'hors contexte', 'autre libellé connu');
   assert.equal(dans('1GB Total imposable 27 655', 27655, GB), 'hors contexte', 'mots de montant');
   assert.equal(dans('1GB Revenus des gérants et associés montant brut 27 655', 27655, GB), 'hors contexte');
-  assert.equal(dans('1AJ Salaires et assimilés traitements salaires 31 200', 31200, { libelle: 'Salaires (case 1AJ)' }), 'oui');
+  assert.equal(dans('1AJ Traitements et salaires 31 200', 31200, { libelle: 'Salaires (case 1AJ)' }), 'oui');
   assert.equal(dans('1AJ Revenus des gérants et associés 31 200', 31200, { libelle: 'Salaires (case 1AJ)' }), 'hors contexte', 'libellé officiel d’une AUTRE case : plus de 3 mots');
 });
 
