@@ -15,11 +15,14 @@ import { exportTout, relireTout, racinesDe } from '../api/_export_tables.js';
 
 const args = process.argv.slice(2);
 const pris = (nom) => args.flatMap((a, i) => (a === nom && args[i + 1] ? [args[i + 1]] : []));
-const sauvegarde = pris('--sauvegarde')[0], sortie = pris('--sortie')[0];
+const sauvegardes = pris('--sauvegarde'), sortie = pris('--sortie')[0]; // 07/12 : plusieurs dossiers (sauvegarde + export-brut)
 if (!sortie) { console.error('--sortie <dossier> manquant'); process.exit(2); }
 const jsonl = (f) => readFileSync(f, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
 const tables = {};
-if (sauvegarde) for (const f of readdirSync(sauvegarde).filter((x) => /^qg_[a-z_]+\.jsonl$/.test(x)).sort()) tables[f.slice(0, -6)] = jsonl(join(sauvegarde, f));
+for (const d of sauvegardes) for (const f of readdirSync(d).filter((x) => /^qg_[a-z_]+\.jsonl$/.test(x)).sort()) {
+  if (tables[f.slice(0, -6)]) { console.error(`${f} présent dans deux dossiers`); process.exit(2); }
+  tables[f.slice(0, -6)] = jsonl(join(d, f));
+}
 const fec = pris('--fec').map((x) => { const [societe, an, ...f] = x.split(':'); return { societe, an: Number(an), texte: readFileSync(f.join(':'), 'utf8') }; });
 const decisions = pris('--decisions').map((x) => { const [source, ...f] = x.split(':'); return { source, decisions: JSON.parse(readFileSync(f.join(':'), 'utf8')) }; });
 // entités des récapitulatifs : racines OneDrive de config/gestion.json (chemins)
@@ -36,5 +39,8 @@ const lus = Object.fromEntries(Object.keys(r.fichiers).map((nom) => [nom, nom.en
 const disque = relireTout(lus, r.pourRelire);
 console.log(Object.entries(r.resume.lignes).map(([n, l]) => `${n} : ${l} lignes`).join('\n'));
 console.log(r.resume.recapitulatifs.map((x) => `${x.fichier} : ${x.ecritures} écritures, ${x.pieces} pièces`).join('\n'));
+// recherche large : signalée, ne bloque pas
+const signal = [...new Set([...(r.relu.signalements || []), ...(disque.signalements || [])])];
+if (signal.length) console.log(`à vérifier (sans bloquer) : ${signal.length} longue(s) chaîne(s)\n` + signal.slice(0, 20).join('\n'));
 if (!r.relu.ok || !disque.ok) { console.error('relecture fausse :\n' + [...r.relu.ecarts, ...disque.ecarts].slice(0, 60).join('\n')); process.exit(1); }
 console.log('export relu : ok');

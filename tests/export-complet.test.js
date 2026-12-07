@@ -11,8 +11,8 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { extractText, getDocumentProxy } from 'unpdf';
 import * as T from '../api/_export_tables.js';
-import { masquerTexte, secretsRestants } from '../api/_secret.js';
-import { pageExport, TABLES_EXPORT } from '../api/_garde.js';
+import { masquerTexte, masquerObjet, secretsRestants, nomSecret, sansSecrets, MASQUE } from '../api/_secret.js';
+import { pageExport, pageSauvegarde, TABLES_EXPORT } from '../api/_garde.js';
 
 const RACINE = new URL('..', import.meta.url).pathname;
 const sha = (t) => createHash('sha256').update(t).digest('hex');
@@ -23,7 +23,7 @@ const FEC = ['JournalCode\tJournalLib\tEcritureNum\tEcritureDate\tCompteNum\tCom
   'BQ\tBanque\t1\t20260105\t512000\tBanque\t\t\tF1\t20260105\tFrais « Société Générale » été\t0,00\t1234,56'].join('\n');
 const JEU = {
   qg_taches: [
-    { id: 't1', cle: 'a', titre: 'Appeler l’expert-comptable : « bilan » déjà prêt ? ça presse', detail: 'ligne 1\nligne 2 ; avec « ; » et "guillemets"', date: '2026-03-05', statut: 'ouverte', ordre: 1.5, version: 2, cree_le: '2026-07-01T10:00:00Z', maj: null },
+    { id: 't1', cle: 'a', titre: 'Appeler l’expert-comptable : « bilan » déjà prêt ? ça presse', detail: 'ligne 1\nligne 2 ; avec « ; » et "guillemets"', date: '2026-03-05', ref: '2026-03-05', note: "'=déjà une apostrophe", statut: 'ouverte', ordre: 1.5, version: 2, cree_le: '2026-07-01T10:00:00Z', maj: null },
     { id: 't2', cle: 'b', titre: '=SOMME(A1:A3) piège', detail: '-12,50 rendu', date: null, statut: 'faite', ordre: null, version: 1, cree_le: '2026-01-15T23:30:00.123Z', maj: '2026-01-16T08:00:00+00:00' },
     { id: 't3', cle: 'c', titre: 'Émoji 🙂 et œ Œ ß', detail: LONG, date: '2026-12-31', statut: 'ouverte', ordre: -2, version: 1, cree_le: '2026-12-07T00:00:00Z', maj: null }
   ],
@@ -33,7 +33,7 @@ const JEU = {
     { id: 'P2', nom: 'Taxe foncière Arlès 2026.pdf', dossier: '01 - Immobilier/11.LMNP/Arles', modifie: '2026-10-01T00:00:00Z', type_doc: 'taxe_fonciere', periode: '2026', montant_centimes: -7, bien: 'arles', confiance: 1, source: 'franck', lu_le: '2026-12-01T02:00:00Z', erreur: null }
   ],
   qg_etat: [
-    { cle: 'chiffres_connus', valeur: { annee2025: [{ cle: 'salaire', libelle: 'Salaire net imposable (déclaré)', montant: 45678.9, source: 'bulletin décembre', date: '2026-12-05' }, { cle: 'frais', libelle: 'Frais réels', montant: 0.07, source: 'Claude', date: '2026-12-06' }] }, maj: '2026-12-06T10:00:00Z' },
+    { cle: 'chiffres_connus', valeur: { annee2025: [{ cle: 'salaire', libelle: 'Salaire net imposable (déclaré)', montant: 45678.9, source: 'bulletin décembre', date: '2026-12-05' }, { cle: 'frais', libelle: 'Frais réels', montant: 0.07, source: 'Claude', date: '2026-12-06' }, { cle: 'loyers_lmnp', libelle: 'Loyers LMNP encaissés', montant: 1200, source: 'relevés', date: '2026-12-06' }] }, maj: '2026-12-06T10:00:00Z' },
     { cle: 'decide:att-1', valeur: { choix: 'rien à faire', par: 'Franck', le: '2026-12-02' }, maj: '2026-12-02T18:00:00Z' },
     { cle: 'empreintes:lmnp:2026:0-1', valeur: { P1: { sha256: sha('p1'), taille: 10, le: '2026-12-06T02:00:00Z' } }, maj: '2026-12-06T02:00:00Z' },
     { cle: 'onedrive:curseur', valeur: { refresh_token: 'NE-DOIT-PAS-SORTIR', lien: 'https://x/y?access_token=ABCDEF123456&z=1' }, maj: '2026-12-06T02:00:00Z' }
@@ -97,7 +97,9 @@ test('CON2 : export complet relu depuis le disque : aucune ligne perdue, accents
   const ecr = lireCSVTest(readFileSync(join(sortie, 'compta/ecritures-fci-2026.csv'), 'utf8'));
   assert.deepEqual([ecr.length, ecr[0].EcritureDate, ecr[0].EcritureLib, centimes(ecr[0].Debit), centimes(ecr[1].Credit)], [2, '05/01/2026', 'Frais « Société Générale » été', 123456, 123456]);
   const ch = lireCSVTest(readFileSync(join(sortie, 'chiffres-connus.csv'), 'utf8'));
-  assert.deepEqual(ch.map((c) => [c.annee, c.libelle, centimes(c.montant_euros), c.date]), [['2025', 'Salaire net imposable (déclaré)', 4567890, '05/12/2026'], ['2025', 'Frais réels', 7, '06/12/2026']]);
+  assert.deepEqual(ch.map((c) => [c.annee, c.entite, c.libelle, centimes(c.montant_euros), c.date]), [['2025', 'perso', 'Salaire net imposable (déclaré)', 4567890, '05/12/2026'], ['2025', 'perso', 'Frais réels', 7, '06/12/2026'], ['2025', 'lmnp', 'Loyers LMNP encaissés', 120000, '06/12/2026']]);
+  // relecture du 07/12 : un texte libre n'est jamais converti en date (seulement un champ de date) ; « '= » déjà là relu à l'identique
+  assert.deepEqual([taches[0].ref, taches[0].note], ['2026-03-05', "''=déjà une apostrophe"]);
   const dec = lireCSVTest(readFileSync(join(sortie, 'decisions-base.csv'), 'utf8'));
   assert.deepEqual(dec.map((d) => [d.cle, JSON.parse(d.valeur).choix]), [['decide:att-1', 'rien à faire']]);
   const hist = lireCSVTest(readFileSync(join(sortie, 'tables/qg_historique.csv'), 'utf8'));
@@ -107,39 +109,62 @@ test('CON2 : export complet relu depuis le disque : aucune ligne perdue, accents
 
 test('CON2 : aucun mot de passe, jeton, clé ni variable d’environnement dans l’export', () => {
   const { sortie, env } = exporter();
-  const fichiers = tous(sortie);
-  for (const f of fichiers) {
+  for (const f of tous(sortie)) {
     const t = readFileSync(join(sortie, f)).toString(f.endsWith('.pdf') ? 'latin1' : 'utf8');
     for (const interdit of ['NE-DOIT-PAS-SORTIR', 'ABCDEF123456', 'Zz9!secret', JWT, 'sk-ant-abcdefghijklmnopqrstuv', env.SUPABASE_SERVICE_KEY, env.NOTION_TOKEN]) assert.ok(!t.includes(interdit), `${f} contient un secret (${interdit.slice(0, 6)}…)`);
-    assert.deepEqual(secretsRestants(t), [], f);
+    assert.deepEqual(secretsRestants(t, { formes: true }).bloquants, [], f);
   }
   const mem = lireCSVTest(readFileSync(join(sortie, 'tables/qg_memoire.csv'), 'utf8'));
-  assert.match(mem[0].texte, /mot de passe : \[retiré\] ; jeton \[retiré\] ; clé \[retiré\]/);
+  assert.equal(mem[0].texte, `Votre mot de passe : ${MASQUE} ; jeton ${MASQUE} ; clé ${MASQUE}`);
   assert.equal(mem[1].texte, JEU.qg_memoire[1].texte, 'texte sans secret intact');
   const etat = lireCSVTest(readFileSync(join(sortie, 'tables/qg_etat.csv'), 'utf8'));
-  assert.deepEqual(JSON.parse(etat.find((e) => e.cle === 'onedrive:curseur').valeur), { refresh_token: '[retiré]', lien: 'https://x/y?access_token=[retiré]&z=1' });
-  assert.equal(masquerTexte('Bearer abcdefghijklmnopqrstu'), 'Bearer [retiré]');
-  assert.equal(masquerTexte('mot de passe oublié ?'), 'mot de passe oublié ?', 'phrase sans secret non touchée');
+  assert.deepEqual(JSON.parse(etat.find((e) => e.cle === 'onedrive:curseur').valeur), { refresh_token: '[retiré]', lien: `https://x/y?access_token=${MASQUE}&z=1` });
+  assert.match(readFileSync(join(sortie, 'LISEZ-MOI.txt'), 'utf8'), /IBAN sont gardés tels quels/);
+});
+
+test('CON2 (relecture 07/12) : fuites fermées - phrases, codes, JSON écrit en texte, JWT coupé, clés et jetons, carte et cvv', () => {
+  const cas = [
+    ['Le mot de passe Free est Xk29pq', 'Xk29pq'], ['mot de passe du wifi : Xk29pq', 'Xk29pq'], ['digicode 4512B', '4512B'], ['code d’accès : 123456', '123456'],
+    ['{"password":"Xk29pq"}', 'Xk29pq'], ['"access_token":"abcdefghij12345"', 'abcdefghij12345'], ['{\\"refresh_token\\":\\"abcdefghij12345\\"}', 'abcdefghij12345'],
+    ['jeton eyJhbGciOiJIUzI1\nNiJ9.eyJzdWIiOiJm\ncmFuY2sifQ.abcdefghijk', 'NiJ9'], ['clé AIzaSyA1234567890abcdefghijklmnopqrst', 'AIzaSyA1234567890'],
+    ['sb_secret_Ab12Cd34Ef56Gh78', 'sb_secret_Ab12'], ['jeton 0.AXoAbcdefghijklmnopqrstuvwxyz0123456789', '0.AXoAbcdef'], ['M.C540_BAY.0.U.-Cabcdefghijklmnopqrstuv', 'M.C540_BAY'],
+    ['carte 4970 1012 3456 7893 cvv 123', '7893'], ['carte 4970 1012 3456 7893 cvv 123', 'cvv 123'], ['cryptogramme : 456', '456'],
+    ['https://login.microsoftonline.com/t/oauth2/authorize?code=Ab12', 'Ab12'], ['https://x.fr/r?code=Ab12Cd34Ef56Gh78Ij90Kl', 'Ab12Cd34']
+  ];
+  for (const [t, secret] of cas) assert.ok(!masquerTexte(t).texte.includes(secret), `fuite : ${t}`);
+  // pas d'effacement à tort
+  for (const t of ['https://x.fr/dossier?code=FR-2026-001', 'IBAN FR76 3000 6000 0112 3456 7890 189', 'mot de passe oublié ?', 'Facture n° 2026-001 du 05/03/2026']) assert.equal(masquerTexte(t).texte, t);
+  assert.deepEqual(['accessible', 'refresh_le', 'acces', 'tokenisation_le'].map(nomSecret), [false, false, false, false], 'nom de champ entier');
+  assert.deepEqual(['refresh_token', 'accessToken', 'graph:jeton', 'client_secret', 'api_key', 'mot_de_passe', 'cvv'].map(nomSecret), [true, true, true, true, true, true, true]);
+  assert.deepEqual(sansSecrets({ accessible: true, refresh_le: '2026-12-01', refresh_token: 'x' }), { accessible: true, refresh_le: '2026-12-01', refresh_token: '[retiré]' });
+  assert.deepEqual(masquerObjet({ note: 'digicode 4512B', accessible: 'oui' }), { note: `digicode ${MASQUE}`, accessible: 'oui' });
+  // relecture : règles = bloquant ; recherche large = signalement seulement (hors chemins, fichiers, clés, empreintes)
+  assert.equal(secretsRestants('code wifi : Xk29pq').bloquants.length, 1);
+  const r = secretsRestants(`note Zq81Lm02Np93Kr74Ts65Vu56 et 01ABCDEFGHIJ1234567890XY.pdf, a/b/C1234567890123456789012345, empreintes:lmnp:2026:0-1x2y3z4w5v, ${'a1'.repeat(32)}`);
+  assert.deepEqual(r, { bloquants: [], signalements: ['Zq81Lm02Np93Kr74Ts65Vu56'] });
 });
 
 test('CON2 : LISEZ-MOI dit quoi est où ; un PDF récapitulatif par année et par société, lisible, accents gardés', async () => {
   const { sortie } = exporter();
   const lm = readFileSync(join(sortie, 'LISEZ-MOI.txt'), 'utf8');
   for (const f of tous(sortie).filter((x) => !x.startsWith('longs/') && x !== 'LISEZ-MOI.txt')) assert.ok(lm.includes(f), `LISEZ-MOI ne dit pas où est ${f}`);
-  assert.match(lm, /JJ\/MM\/AAAA/); assert.match(lm, /« ; »/); assert.match(lm, /version du code abc1234/); assert.match(lm, /longs\//); assert.match(lm, /tables\/qg_taches\.csv \(3 lignes\)/);
-  assert.deepEqual(readdirSync(join(sortie, 'recapitulatifs')).sort(), ['recap-2025-perso.pdf', 'recap-2026-fci.pdf', 'recap-2026-lmnp.pdf']);
+  assert.match(lm, /JJ\/MM\/AAAA/); assert.match(lm, /« ; »/); assert.match(lm, /version du logiciel abc1234/); assert.match(lm, /longs\//); assert.match(lm, /tables\/qg_taches\.csv \(3 lignes\)/);
+  assert.deepEqual(readdirSync(join(sortie, 'recapitulatifs')).sort(), ['recap-2025-lmnp.pdf', 'recap-2025-perso.pdf', 'recap-2026-fci.pdf', 'recap-2026-lmnp.pdf']); // 07/12 : chiffres LMNP dans le récap lmnp
   const fci = await textePDF(readFileSync(join(sortie, 'recapitulatifs/recap-2026-fci.pdf')));
   for (const a of ['RÉCAPITULATIF 2026 : FCI', 'débit 1 234,56 €', '(équilibré)', '627000', 'Pièces : 1', '« Société » €']) assert.ok(fci.includes(a), `« ${a} » absent du récapitulatif FCI`);
   const lmnp = await textePDF(readFileSync(join(sortie, 'recapitulatifs/recap-2026-lmnp.pdf')));
   assert.ok(lmnp.includes('Taxe foncière Arlès 2026.pdf (sans empreinte)') && lmnp.includes('-0,07'), 'pièce LMNP, montant négatif et « sans empreinte » dits');
   const perso = await textePDF(readFileSync(join(sortie, 'recapitulatifs/recap-2025-perso.pdf')));
-  assert.ok(perso.includes('Salaire net imposable (déclaré)') && perso.includes('45678,90'));
+  assert.ok(perso.includes('Salaire net imposable (déclaré)') && perso.includes('45678,90') && !perso.includes('Loyers LMNP'));
+  assert.ok((await textePDF(readFileSync(join(sortie, 'recapitulatifs/recap-2025-lmnp.pdf')))).includes('Loyers LMNP encaissés'));
+  const x = await textePDF(T.recapitulatifs({ fiches: [{ id: 'E', nom: 'Émoji 🙂 et 👍🏽 œ Œ ß © €.pdf', periode: '2026-01' }] }).fichiers['recapitulatifs/recap-2026-autres.pdf']);
+  assert.ok(x.includes('Émoji et œ Œ ß © €.pdf') && !x.includes('?'), 'émoji retiré proprement du PDF, sans « ? »');
   assert.ok((await textePDF(readFileSync(join(sortie, 'export-compta.pdf')))).includes('Frais « Société Générale » été'));
 });
 
 test('CON2 : un export abîmé sur le disque est vu (ligne perdue, centime changé, accent cassé, secret glissé, PDF tronqué)', () => {
   const r = T.exportTout({ tables: JEU, fec: [{ societe: 'fci', an: 2026, texte: FEC }], le: '2026-12-07T03:00:00Z' });
-  assert.deepEqual(r.relu, { ok: true, ecarts: [] });
+  assert.deepEqual([r.relu.ok, r.relu.ecarts], [true, []]);
   const abime = (nom, f) => T.relireTout({ ...r.fichiers, [nom]: f(r.fichiers[nom]) }, r.pourRelire);
   assert.match(abime('tables/qg_pieces.csv', (t) => t.split('\r\n').filter((l) => !l.startsWith('P2')).join('\r\n')).ecarts.join(' '), /1 lignes relues au lieu de 2/);
   assert.match(abime('tables/qg_pieces.csv', (t) => t.replace('1234,56', '1234,57')).ecarts.join(' '), /faux au centime/);
@@ -150,18 +175,37 @@ test('CON2 : un export abîmé sur le disque est vu (ligne perdue, centime chang
   assert.match(abime('compta/ecritures-fci-2026.csv', (t) => t.replace('1234,56', '1234,50')).ecarts.join(' '), /compta\/ecritures/);
 });
 
-test('CON2 : mémoire et discussions lues pour l’export par petites pages, secrets masqués dans les textes ; robot de nuit branché', async () => {
+test('CON2 : mémoire lue par clé croissante, total compté par la base comparé ; secrets masqués ; robot de nuit sans envoi d’un export refusé', async () => {
   const vus = [];
-  const r = await pageExport('qg_memoire', 3, async (t, debut, n, select) => { vus.push([t, debut, n, select]); return [{ id: 'mail:1', texte: `jeton ${JWT}`, meta: { access_token: 'x' } }]; });
-  assert.deepEqual(vus[0].slice(0, 3), ['qg_memoire', 150, 50]);
-  assert.doesNotMatch(vus[0][3], /tsv/, 'colonne de recherche laissée de côté');
-  assert.deepEqual(r.lignes, [{ id: 'mail:1', texte: 'jeton [retiré]', meta: { access_token: '[retiré]' } }]);
-  assert.equal(r.fin, true);
-  await assert.rejects(pageExport('qg_secrets', 0, async () => []), /table inconnue/);
+  const lire = async (t, debut, n, select, apres) => { vus.push([t, n, select, apres]); return Object.assign([{ id: 'mail:1', texte: `jeton ${JWT}`, meta: { access_token: 'x' } }], { total: 7 }); };
+  const r = await pageExport('qg_memoire', '', lire);
+  assert.deepEqual([vus[0][0], vus[0][1], vus[0][3]], ['qg_memoire', 50, '']);
+  assert.doesNotMatch(vus[0][2], /tsv/, 'colonne de recherche laissée de côté');
+  assert.deepEqual(r.lignes, [{ id: 'mail:1', texte: `jeton ${MASQUE}`, meta: { access_token: '[retiré]' } }]);
+  assert.deepEqual([r.lues, r.dernier, r.total, r.fin], [1, 'mail:1', 7, true]);
+  const r2 = await pageExport('qg_memoire', 'mail:1', lire);
+  assert.deepEqual([vus[1][3], r2.total], ['mail:1', null], 'page suivante : id > dernier lu ; total compté à la 1re page');
+  await assert.rejects(pageExport('qg_secrets', '', async () => []), /table inconnue/);
   assert.deepEqual(Object.keys(TABLES_EXPORT).sort(), ['qg_discussions', 'qg_memoire']);
+  const s = await pageSauvegarde('qg_etat', 0, async () => Object.assign([{ cle: 'graph:jeton', valeur: {} }, { cle: 'a', valeur: { accessible: 1 } }], { total: 2 }));
+  assert.deepEqual([s.lignes.length, s.lues, s.total, s.lignes[0].valeur.accessible], [1, 2, 2, 1], 'lignes lues (avant retrait) comparées au total');
   const y = readFileSync(join(RACINE, '.github/workflows/sauvegarde.yml'), 'utf8');
-  assert.match(y, /quoi=export&table=\$T/);
-  assert.match(y, /node scripts\/export-compta\.mjs --sauvegarde sauvegarde --sortie export/);
-  assert.match(y, /name: export-complet-\$\{\{ github\.run_id \}\}\n\s+path: export\/\n\s+retention-days: 90/);
-  assert.match(readFileSync(join(RACINE, 'api/home.js'), 'utf8'), /quoi'\) === 'export' \? await g\.pageExport/);
+  assert.match(y, /--data-urlencode quoi=export --data-urlencode "table=\$T" --data-urlencode "apres=\$APRES"/);
+  assert.match(y, /--sauvegarde sauvegarde --sauvegarde export-brut --sortie export-tmp/);
+  assert.match(y, /mv export-tmp export/, 'export renommé seulement après une relecture bonne (set -e)');
+  assert.match(y, /if: always\(\) && steps\.export\.outcome == 'success'\n\s+with:\n\s+name: export-complet-\$\{\{ github\.run_id \}\}\n\s+path: export\/\n\s+retention-days: 90/);
+  assert.match(y, /if: always\(\) && steps\.copie\.outcome == 'success'\n\s+with:\n\s+name: sauvegarde-/, 'sauvegarde avec un secret jamais envoyée');
+  assert.doesNotMatch(y, /if: always\(\)\n\s+with:\n\s+name: (export-complet|sauvegarde)-/);
+  for (const plafond of [/plus de 500 pages, sauvegarde incomplète/, /plus de 8000 pages, export incomplet/, /lignes lues pour \$TOTAL dans la base, sauvegarde incomplète/, /lignes lues pour \$TOTAL dans la base, export incomplet/]) assert.match(y, plafond);
+  assert.match(readFileSync(join(RACINE, 'api/home.js'), 'utf8'), /quoi'\) === 'export' \? await g\.pageExport\(u\.get\('table'\), u\.get\('apres'\)/);
+  const m = readFileSync(join(RACINE, 'docs/MATRICE-EXIGENCES.md'), 'utf8').split('\n').find((l) => l.startsWith('| CON2 |'));
+  assert.match(m, /^\| CON2 \| [^|]+ \| partiel \|/, 'le robot n’a jamais tourné : partiel');
+});
+
+test('CON2 : un export où un secret reste est refusé par la relecture ; le script s’arrête en code 1', () => {
+  const r = T.exportTout({ tables: { qg_taches: [{ id: 'a', titre: 'ok' }] } });
+  const pire = T.relireTout({ ...r.fichiers, 'tables/qg_taches.csv': r.fichiers['tables/qg_taches.csv'] + 'b;mot de passe wifi : Xk29pq\r\n' }, r.pourRelire);
+  assert.equal(pire.ok, false);
+  assert.match(pire.ecarts.join(' '), /secret trouvé/);
+  assert.match(readFileSync(join(RACINE, 'scripts/export-compta.mjs'), 'utf8'), /if \(!r\.relu\.ok \|\| !disque\.ok\) \{[^}]*process\.exit\(1\)/);
 });

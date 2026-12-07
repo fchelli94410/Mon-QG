@@ -13,37 +13,47 @@ export { sansSecrets };
 // qg_etat : une ligne dont la clé parle d'un jeton est retirée entière.
 export const ligneGardee = (table, l) => !(table === 'qg_etat' && nomSecret(String(l.cle || '')));
 
+// 07/12 (relecture CON2) : chaque page dit combien de lignes la base a rendues (lues, avant le retrait des lignes de jeton) et,
+// à la 1re page, le total compté par la base (Prefer: count=exact) : le robot compare la somme des « lues » au total, un écart
+// = sauvegarde incomplète, en échec.
 export async function pageSauvegarde(table, page = 0, lire = lireSupabase) {
   if (!TABLES_SAUVEGARDE.includes(table)) throw new Error('table inconnue : ' + table);
   const n = Math.max(0, Math.floor(Number(page) || 0));
   const lignes = await lire(table, n * PAGE, PAGE);
-  return { table, page: n, lignes: lignes.filter((l) => ligneGardee(table, l)).map((l) => sansSecrets(l)), fin: lignes.length < PAGE };
+  return { table, page: n, lignes: lignes.filter((l) => ligneGardee(table, l)).map((l) => sansSecrets(l)), lues: lignes.length, total: /** @type {any} */ (lignes).total ?? null, fin: lignes.length < PAGE };
 }
 
 // 07/12 (CON2) : tables lues seulement pour l'export complet (pas restaurées par scripts/restaurer-sauvegarde.sh) ;
 // petites pages (textes longs : réponse sous la limite de Vercel), colonne de recherche tsv laissée de côté,
-// et tout ce qui ressemble à un secret masqué jusque dans les textes (masquerObjet).
+// et tout ce qui ressemble à un secret masqué jusque dans les textes (masquerObjet). Lu par CLÉ croissante (id > dernier lu),
+// pas par position : une ligne ajoutée ou retirée pendant la lecture ne décale rien ; total compté à la 1re page.
 export const TABLES_EXPORT = /** @type {Record<string, { select: string, page: number }>} */ ({
   qg_memoire: { select: 'id,source,titre,personnes,texte,quand,lien,meta,refs,fiche_id,lien_score,maj', page: 50 },
   qg_discussions: { select: '*', page: 25 }
 });
-export async function pageExport(table, page = 0, lire = lireSupabase) {
+export async function pageExport(table, apres = '', lire = lireSupabase) {
   const t = TABLES_EXPORT[table];
   if (!t) throw new Error('table inconnue : ' + table);
-  const n = Math.max(0, Math.floor(Number(page) || 0));
-  const lignes = await lire(table, n * t.page, t.page, t.select);
-  return { table, page: n, lignes: lignes.map((/** @type {any} */ l) => masquerObjet(l)), fin: lignes.length < t.page };
+  const lignes = await lire(table, 0, t.page, t.select, String(apres || ''));
+  return { table, apres: apres || null, lignes: lignes.map((/** @type {any} */ l) => masquerObjet(l)), lues: lignes.length, dernier: lignes.length ? lignes[lignes.length - 1].id : null, total: apres ? null : /** @type {any} */ (lignes).total ?? null, fin: lignes.length < t.page };
 }
 
-async function lireSupabase(table, debut, nombre, select = '*') {
+// apres (texte, '' = depuis le début) : lecture par clé (id > apres, ordre des id) ; absent : par position (Range).
+// total : compté par la base (count=exact).
+/** @param {string} table @param {number} debut @param {number} nombre @param {string} [select] @param {string} [apres] */
+async function lireSupabase(table, debut, nombre, select = '*', apres = undefined) {
   const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const cle = (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
   if (!url || !cle) throw new Error('base pas branchée');
-  const r = await fetch(`${url}/rest/v1/${table}?select=${select}&order=${table === 'qg_etat' ? 'cle' : 'id'}.asc`, {
-    headers: { apikey: cle, Authorization: 'Bearer ' + cle, Range: `${debut}-${debut + nombre - 1}`, 'Range-Unit': 'items' }
+  const ordre = table === 'qg_etat' ? 'cle' : 'id';
+  const parCle = apres !== undefined;
+  const r = await fetch(`${url}/rest/v1/${table}?select=${select}&order=${ordre}.asc${parCle ? `${apres ? `&${ordre}=gt.${encodeURIComponent(String(apres))}` : ''}&limit=${nombre}` : ''}`, {
+    headers: { apikey: cle, Authorization: 'Bearer ' + cle, Prefer: 'count=exact', ...(parCle ? {} : { Range: `${debut}-${debut + nombre - 1}`, 'Range-Unit': 'items' }) }
   });
   if (!r.ok && r.status !== 206 && r.status !== 416) throw new Error(`base ${r.status}`);
-  return r.status === 416 ? [] : r.json();
+  const m = /\/(\d+)\s*$/.exec(r.headers.get('content-range') || '');
+  const lignes = r.status === 416 ? [] : await r.json();
+  return Object.assign(Array.isArray(lignes) ? lignes : [], { total: m ? Number(m[1]) : null });
 }
 
 // Vrai schéma de la base (tables qg_*, colonnes, fonctions rpc et paramètres), lu dans la description OpenAPI publiée par la base.

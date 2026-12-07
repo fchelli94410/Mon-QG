@@ -12,10 +12,12 @@ const LARGEUR = 100, LIGNES_PAGE = 72, TAILLE = 8, INTERLIGNE = 10, MARGE = 40, 
 const WINANSI = { '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87, 'ˆ': 0x88, '‰': 0x89, 'Š': 0x8a, '‹': 0x8b, 'Œ': 0x8c, 'Ž': 0x8e,
   '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '˜': 0x98, '™': 0x99, 'š': 0x9a, '›': 0x9b, 'œ': 0x9c, 'ž': 0x9e, 'Ÿ': 0x9f };
 
+const EMOJI = / ?(?:(?![\u00a9\u00ae\u2122])\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|[\u200d\ufe0e\ufe0f\u20e3])+/gu;
 // Texte → une ligne d'opérateur PDF : caractères WinAnsi (hors ASCII en octal), ( ) \ échappés, le reste « ? »
 function chaine(s) {
   let o = '';
-  for (const c of String(s).normalize('NFC').replace(/[  \t]/g, ' ')) {
+  // 07/12 (relecture) : émoji (et ses liants, variantes, teintes, avec l'espace qui le précède) retiré proprement, pas « ? »
+  for (const c of String(s).normalize('NFC').replace(EMOJI, '').replace(/[  \t]/g, ' ')) {
     const n = c.codePointAt(0) || 0;
     const b = n >= 0x20 && n < 0x7f ? n : WINANSI[c] || (n >= 0xa0 && n <= 0xff ? n : 0x3f);
     o += b === 0x28 || b === 0x29 || b === 0x5c ? '\\' + String.fromCharCode(b) : b < 0x7f ? String.fromCharCode(b) : '\\' + b.toString(8).padStart(3, '0');

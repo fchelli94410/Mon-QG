@@ -243,11 +243,11 @@ export function masquerObjet(v, profondeur = 0) {
   return o;
 }
 // Recherche large (signale sans bloquer) : chaîne sans espace de 24 signes et plus, lettres ET chiffres mêlés ; hors chemins,
-// noms de fichiers, adresses, e-mails, empreintes hexadécimales et identifiants UUID.
+// noms de fichiers, clés « a:b », adresses, e-mails, empreintes hexadécimales et identifiants UUID.
 const LARGE = /[A-Za-z0-9_\-+/=.:@\\]{24,}/g;
 /** @param {string} c */
 export function ressembleSecret(c) {
-  if (!/[A-Za-z]/.test(c) || !/\d/.test(c) || /[/\\@]/.test(c) || /\.[A-Za-z][A-Za-z0-9]{1,4}$/.test(c) || /^https?:/i.test(c)) return false;
+  if (!/[A-Za-z]/.test(c) || !/\d/.test(c) || /[/\\@:]/.test(c) || /\.[A-Za-z][A-Za-z0-9]{1,4}$/.test(c) || /^https?:/i.test(c)) return false;
   return !/^[0-9a-f]{32,}$/i.test(c) && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c);
 }
 /**

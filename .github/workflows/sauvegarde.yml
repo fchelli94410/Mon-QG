@@ -31,18 +31,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Copier les tables
+        id: copie
         run: |
           set -e
           mkdir -p sauvegarde
+          # 07/12 (relecture CON2) : plafond de pages (dépassé = incomplet) ; lignes lues comparées au total compté par la base
           for T in qg_taches qg_relances qg_questions qg_dossiers qg_historique qg_mails_suivis qg_etat qg_pieces; do
             : > "sauvegarde/$T.jsonl"
+            LUES=0; TOTAL=''; FINI=0
             for P in $(seq 0 500); do
               JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
               R=$(curl -sS --fail --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=sauvegarde&table=$T&page=$P")
               echo "$R" | jq -c '.lignes[]' >> "sauvegarde/$T.jsonl"
-              [ "$(echo "$R" | jq -r .fin)" = "true" ] && break
+              LUES=$(( LUES + $(echo "$R" | jq -r '.lues // 0') ))
+              [ "$P" = 0 ] && TOTAL=$(echo "$R" | jq -r '.total // empty')
+              [ "$(echo "$R" | jq -r .fin)" = "true" ] && { FINI=1; break; }
             done
-            echo "$T : $(wc -l < sauvegarde/$T.jsonl) lignes"
+            [ "$FINI" = 1 ] || { echo "$T : plus de 500 pages, sauvegarde incomplète"; exit 1; }
+            [ -n "$TOTAL" ] || { echo "$T : total non compté par la base, sauvegarde non vérifiable"; exit 1; }
+            [ "$LUES" -ge "$TOTAL" ] || { echo "$T : $LUES lignes lues pour $TOTAL dans la base, sauvegarde incomplète"; exit 1; }
+            echo "$T : $(wc -l < sauvegarde/$T.jsonl) lignes gardées ($LUES lues, $TOTAL comptées)"
           done
           [ -s sauvegarde/qg_taches.jsonl ] || { echo 'sauvegarde vide : échec'; exit 1; }
           # aucun secret ne doit sortir (jeton OAuth, clé) : sinon la sauvegarde échoue et n'est pas gardée
@@ -107,32 +115,45 @@ jobs:
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           curl -sS --fail --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=definitions" > sauvegarde/fonctions.json
           node scripts/comparer-fonctions.mjs sauvegarde/fonctions.json
+      # 07/12 (relecture CON2) : mémoire et discussions lues par clé croissante dans export-brut/ (jamais gardé tel quel) ; export
+      # écrit dans export-tmp/ et renommé export/ seulement après une relecture bonne (aucun secret, aucune ligne perdue) :
+      # un export refusé n'est jamais envoyé.
       - name: Export complet lisible sans aucun service (CON2) - CSV, PDF par année et société, LISEZ-MOI, relu
-        if: always()
+        id: export
+        if: always() && steps.copie.outcome == 'success'
         run: |
           set -e
-          [ -s sauvegarde/qg_taches.jsonl ] || { echo 'pas de sauvegarde : export impossible'; exit 1; }
+          rm -rf export export-tmp export-brut; mkdir -p export-brut
           for T in qg_memoire qg_discussions; do
-            : > "sauvegarde/$T.jsonl"
+            : > "export-brut/$T.jsonl"
+            LUES=0; TOTAL=''; FINI=0; APRES=''
             for P in $(seq 0 8000); do
               JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-              R=$(curl -sS --fail --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=export&table=$T&page=$P")
-              echo "$R" | jq -c '.lignes[]' >> "sauvegarde/$T.jsonl"
-              [ "$(echo "$R" | jq -r .fin)" = "true" ] && break
-              [ "$P" = 8000 ] && { echo "$T : plus de 8000 pages, export incomplet"; exit 1; }
+              R=$(curl -sS --fail --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=export --data-urlencode "table=$T" --data-urlencode "apres=$APRES")
+              echo "$R" | jq -c '.lignes[]' >> "export-brut/$T.jsonl"
+              LUES=$(( LUES + $(echo "$R" | jq -r '.lues // 0') ))
+              [ "$P" = 0 ] && TOTAL=$(echo "$R" | jq -r '.total // empty')
+              [ "$(echo "$R" | jq -r .fin)" = "true" ] && { FINI=1; break; }
+              APRES=$(echo "$R" | jq -r '.dernier')
             done
-            echo "$T : $(wc -l < sauvegarde/$T.jsonl) lignes"
+            [ "$FINI" = 1 ] || { echo "$T : plus de 8000 pages, export incomplet"; exit 1; }
+            [ -n "$TOTAL" ] || { echo "$T : total non compté par la base, export non vérifiable"; exit 1; }
+            [ "$LUES" -ge "$TOTAL" ] || { echo "$T : $LUES lignes lues pour $TOTAL dans la base, export incomplet"; exit 1; }
+            echo "$T : $LUES lignes lues ($TOTAL comptées au début)"
           done
-          node scripts/export-compta.mjs --sauvegarde sauvegarde --sortie export --version "$(git rev-parse --short HEAD)" \
+          node scripts/export-compta.mjs --sauvegarde sauvegarde --sauvegarde export-brut --sortie export-tmp --version "$(git rev-parse --short HEAD)" \
             --manque 'FEC des sociétés : pas dans cet export de nuit ; ils sont avec leurs écritures et récapitulatifs dans OneDrive « Exports Mon QG/AAAA-MM » (export mensuel)'
+          mv export-tmp export
+          rm -rf export-brut
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.export.outcome == 'success'
         with:
           name: export-complet-${{ github.run_id }}
           path: export/
           retention-days: 90
+      # 07/12 (relecture CON2) : sauvegarde envoyée seulement si la copie a réussi (secret trouvé ou copie incomplète = rien n'est gardé)
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.copie.outcome == 'success'
         with:
           name: sauvegarde-${{ github.run_id }}
           path: sauvegarde/

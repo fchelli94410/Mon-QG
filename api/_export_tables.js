@@ -32,19 +32,22 @@ const sur = (/** @type {string} */ s) => String(s).normalize('NFD').replace(/[̀
 const enTexte = (/** @type {any} */ v) => (v == null ? null : typeof v === 'object' ? JSON.stringify(v) : v);
 const euroDe = (/** @type {string} */ k) => k.replace(/_centimes$/, '_euros');
 
-/** Texte attendu dans la case relue pour une valeur d'origine (même règle que enCSV). @param {any} v */
-export function texteAttendu(v) {
-  const t = enTexte(v);
+// 07/12 (relecture) : un texte n'est écrit JJ/MM/AAAA que dans un champ de date (nom de la colonne), jamais un texte libre
+export const CHAMP_DATE = /(?:^|_)(?:date|dates|quand|maj|debut|jour|depuis|echeance|cree|modifie|le|at|vu|envoye|recu)(?:_|$)/i;
+const enCase = (/** @type {any} */ v, /** @type {string} */ k) => (typeof v === 'string' && CHAMP_DATE.test(k) ? dateFR(v) : v);
+/** Texte attendu dans la case relue pour une valeur d'origine (même règle que enCSV). @param {any} v @param {string} [k] colonne */
+export function texteAttendu(v, k = '') {
+  const t = enCase(enTexte(v), k);
   if (t == null) return '';
   if (typeof t === 'number') return String(t).replace('.', ',');
   if (typeof t === 'boolean') return String(t);
-  return String(dateFR(t));
+  return String(t);
 }
 /** Case relue → texte (apostrophe anti-formule retirée, texte long relu dans son fichier). @param {string} c @param {Record<string, any>} fichiers */
 export function caseRelue(c, fichiers) {
   const m = /^\[texte long : (longs\/[^\]]+)\]$/.exec(c);
   if (m) return String(fichiers[m[1]] ?? `(fichier ${m[1]} absent)`).replace(/^﻿/, '');
-  return /^'[=+\-@\t\r]/.test(c) ? c.slice(1) : c;
+  return /^'+[=+\-@\t\r]/.test(c) ? c.slice(1) : c; // une seule apostrophe retirée (« '=x » d'origine relu « '=x »)
 }
 
 /** Une table → { csv, colonnes, lignes, longs, propres } (propres = lignes avec secrets masqués, ce qui est exporté). @param {string} nom @param {any[]} lignes */
@@ -58,7 +61,7 @@ export function tableCSV(nom, lignes) {
   const sortie = propres.map((l, i) => {
     const o = /** @type {Record<string, any>} */ ({});
     for (const k of base) {
-      let v = enTexte(l[k]);
+      let v = enCase(enTexte(l[k]), k);
       if (typeof v === 'string' && v.length > CELLULE_MAX) {
         const f = `longs/${sur(nom)}/${i + 1}-${sur(k)}.txt`;
         longs[f] = '﻿' + v; v = `[texte long : ${f}]`;
@@ -80,7 +83,7 @@ export function relireTable(fichiers, fichier, propres) {
   propres.forEach((p, i) => {
     const r = lignes[i] || {};
     for (const [k, v] of Object.entries(p || {})) {
-      if (caseRelue(r[k] ?? '', fichiers) !== texteAttendu(v)) ecarts.push(`${fichier} ligne ${i + 2}, colonne ${k} : case différente`);
+      if (caseRelue(r[k] ?? '', fichiers) !== texteAttendu(v, k)) ecarts.push(`${fichier} ligne ${i + 2}, colonne ${k} : case différente`);
       if (/_centimes$/.test(k) && v != null && Number.isFinite(Number(v)) && euroDe(k) in r && montantCSV(r[euroDe(k)]) !== Math.round(Number(v))) ecarts.push(`${fichier} ligne ${i + 2} : ${euroDe(k)} faux au centime`);
     }
   });
@@ -92,9 +95,18 @@ export function lignesChiffres(valeur) {
   const out = [];
   for (const [k, l] of Object.entries(valeur || {})) {
     if (!/^annee20\d\d$/.test(k) || !Array.isArray(l)) continue;
-    for (const c of l) out.push({ annee: Number(k.slice(5)), cle: c.cle ?? null, libelle: c.libelle ?? null, montant_euros: Number.isFinite(Number(c.montant)) && c.montant != null ? eurosCSV(Math.round(Number(c.montant) * 100)) : null, source: c.source ?? null, date: c.date ?? null, relu: c.relu ?? null, _centimes: Number.isFinite(Number(c.montant)) && c.montant != null ? Math.round(Number(c.montant) * 100) : null });
+    for (const c of l) out.push({ annee: Number(k.slice(5)), entite: entiteChiffre(c), cle: c.cle ?? null, libelle: c.libelle ?? null, montant_euros: Number.isFinite(Number(c.montant)) && c.montant != null ? eurosCSV(Math.round(Number(c.montant) * 100)) : null, source: c.source ?? null, date: c.date ?? null, relu: c.relu ?? null, _centimes: Number.isFinite(Number(c.montant)) && c.montant != null ? Math.round(Number(c.montant) * 100) : null });
   }
   return out;
+}
+
+// 07/12 (relecture) : un chiffre LMNP va dans le récapitulatif lmnp (champ domaine/societe s'il existe, sinon ses mots)
+const MOTS_LMNP = /lmnp|meubl|loueur|\b5n[a-z]\b|\bbic\b|amortissement|loyers?\b|location|2031|2033/i;
+/** @param {any} c */
+export function entiteChiffre(c) {
+  const d = String((c && (c.domaine || c.societe || c.entite)) || '').toLowerCase();
+  if (d) return sur(d).toLowerCase();
+  return MOTS_LMNP.test([c && c.cle, c && c.libelle, c && c.source].filter(Boolean).join(' ')) ? 'lmnp' : 'perso';
 }
 
 /** Entité d'une pièce : LMNP si rattachée à un bien, sinon la racine OneDrive (racines : entité → chemin) qui la contient. @param {any} p @param {Record<string, string>} racines */
@@ -122,7 +134,7 @@ export function recapitulatifs({ fec = [], fiches = [], registre = {}, chiffres 
   };
   for (const f of fec) g(f.an, sur(f.societe).toLowerCase()).fec.push(f);
   for (const p of fiches) g(anDe(p), entiteDe(p, racines)).pieces.push(p);
-  for (const c of chiffres) g(c.annee, 'perso').chiffres.push(c);
+  for (const c of chiffres) g(c.annee, c.entite || 'perso').chiffres.push(c);
   const fichiers = /** @type {Record<string, Buffer>} */ ({}), resume = [];
   for (const x of [...groupes.values()].sort((a, b) => (a.an + a.entite).localeCompare(b.an + b.entite))) {
     const l = [`RÉCAPITULATIF ${x.an} : ${x.entite.toUpperCase()} (Mon QG)`, `Fait le ${dateFR(le)}. Lisible sans aucun service en ligne. Détail ligne par ligne : fichiers CSV de l’export.`, ''];
@@ -185,12 +197,13 @@ export function exportTout({ tables = {}, fec = [], decisions = [], racines = {}
 }
 
 function lisezMoi({ fichiers, lignes, rec, manques, version, le }) {
-  const l = ['﻿EXPORT COMPLET DE MON QG : LISEZ-MOI', '', `Fait le ${dateFR(le)} (heure de Paris), version du code ${version}.`,
+  const l = ['﻿EXPORT COMPLET DE MON QG : LISEZ-MOI', '', `Fait le ${dateFR(le)} (heure de Paris), version du logiciel ${version}.`,
     'Tout se lit sans internet et sans aucun service en ligne : un tableur (Excel, LibreOffice) pour les .csv, un lecteur PDF pour les .pdf, un bloc-notes pour les .txt.',
     'Format des CSV : UTF-8 avec BOM, colonnes séparées par « ; », dates JJ/MM/AAAA (heure de Paris), montants avec une virgule (colonnes *_euros : 2 chiffres après la virgule).',
     'Une case qui commence par une apostrophe (\'=…, \'+…) est du texte : l’apostrophe empêche le tableur d’en faire une formule.',
     `Une case « [texte long : longs/…] » : le texte dépassait la limite d’Excel (${CELLULE_MAX} caractères) ; il est entier dans ce fichier .txt.`,
-    'Aucun mot de passe, jeton ni clé : ce qui y ressemble est remplacé par « [retiré] ».',
+    'Les secrets (codes, jetons, clés, numéros de carte) sont remplacés par « •••• » ; un champ secret par son nom entier par « [retiré] ».',
+    'Les IBAN sont gardés tels quels : ce n’est pas un secret (il figure sur tout RIB) ; règle unique de api/_secret.js.',
     'À garder 10 ans (art. L123-22 du Code de commerce ; 6 ans au sens fiscal, art. L102 B du LPF).', '', 'QUOI EST OÙ', ''];
   const n = (/** @type {string} */ f) => (f in lignes ? ` (${lignes[f]} lignes)` : '');
   l.push('compta/ : la comptabilité');
@@ -218,10 +231,24 @@ export function relireTout(fichiers, { compta, propres, chiffres }) {
   for (const [f, p] of Object.entries(propres)) ecarts.push(...relireTable(fichiers, f, p));
   const rel = lireCSV(fichiers['chiffres-connus.csv'] || '').lignes;
   chiffres.forEach((x, i) => { if (x._centimes != null && montantCSV((rel[i] || {}).montant_euros) !== x._centimes) ecarts.push(`chiffres-connus.csv ligne ${i + 2} : montant faux au centime`); });
+  // secrets : chaque case d'un CSV (et chaque texte d'une case JSON), chaque .txt entier, chaque PDF par les formes de jeton ;
+  // règles de api/_secret.js = bloquant ; recherche large (longues chaînes) = signalement, sans bloquer
+  const signalements = [];
+  const voir = (/** @type {string} */ f, /** @type {string} */ t, o = {}) => {
+    const r = secretsRestants(t, o);
+    if (r.bloquants.length) ecarts.push(`${f} : secret trouvé (${r.bloquants.join(', ')})`);
+    signalements.push(...r.signalements.map((x) => `${f} : longue chaîne à vérifier (${x.slice(0, 4)}…, ${x.length} signes)`));
+  };
   for (const [f, t] of Object.entries(fichiers)) {
-    if (f.endsWith('.pdf')) { const v = verifierPDF(t); if (!v.ok) ecarts.push(...v.ecarts.map((e) => `${f} : ${e}`)); }
-    const s = secretsRestants(Buffer.isBuffer(t) ? t.toString('latin1') : String(t));
-    if (s.length) ecarts.push(`${f} : secret trouvé (${s.join(', ')})`);
+    if (f.endsWith('.pdf')) { const v = verifierPDF(t); if (!v.ok) ecarts.push(...v.ecarts.map((e) => `${f} : ${e}`)); voir(f, Buffer.isBuffer(t) ? t.toString('latin1') : String(t), { formes: true }); continue; }
+    if (!f.endsWith('.csv')) { voir(f, String(t)); continue; }
+    const textes = [];
+    for (const l of lireCSV(String(t)).lignes) for (const c of Object.values(l)) {
+      let j = null;
+      if (/^[[{]/.test(c)) try { j = JSON.parse(c); } catch { j = null; }
+      if (j && typeof j === 'object') { (function tous(/** @type {any} */ x, p = 0) { if (typeof x === 'string') textes.push(x); else if (x && typeof x === 'object' && p < 12) for (const [k, y] of Object.entries(x)) { textes.push(k); tous(y, p + 1); } })(j); } else textes.push(c);
+    }
+    for (const x of textes) voir(f, x);
   }
-  return { ok: !ecarts.length, ecarts };
+  return { ok: !ecarts.length, ecarts, signalements: [...new Set(signalements)].slice(0, 200) };
 }

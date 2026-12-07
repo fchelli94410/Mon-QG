@@ -138,8 +138,10 @@ export function dateFR(v, { fec = false } = {}) {
 }
 const cellule = (/** @type {any} */ v) => {
   if (v == null) return '';
-  const t = typeof v === 'string' ? dateFR(v) : v;
-  const s = typeof t === 'number' ? String(t).replace('.', ',') : /^-\d[\d ]*(,\d+)?$/.test(String(t)) ? String(t) : /^[=+\-@\t\r]/.test(String(t)) ? `'${t}` : String(t);
+  // 07/12 (relecture) : plus de conversion de date ici (seulement pour les champs de date, par l'appelant) ; un texte qui commence
+  // déjà par « '= » reçoit aussi son apostrophe (relu à l'identique : une seule apostrophe retirée)
+  const t = v;
+  const s = typeof t === 'number' ? String(t).replace('.', ',') : /^-\d[\d ]*(,\d+)?$/.test(String(t)) ? String(t) : /^'*[=+\-@\t\r]/.test(String(t)) ? `'${t}` : String(t);
   return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 /** Tableau d'objets → CSV (UTF-8 avec BOM pour Excel, « ; », fins de ligne CRLF, nombres à virgule) @param {any[]} lignes @param {string[]} colonnes */
@@ -211,7 +213,7 @@ export const COLONNES_PIECES = ['id', 'nom', 'dossier', 'modifie', 'bien', 'type
 export function piecesCSV(fiches, registre = {}) {
   const lignes = (fiches || []).map((f) => {
     const e = registre[f.id] || {};
-    return { ...f, montant_euros: f.montant_centimes == null ? null : eurosCSV(f.montant_centimes), sha256: e.sha256 || null, taille: e.taille ?? null, empreinte_le: e.le || null };
+    return { ...f, modifie: dateFR(f.modifie), lu_le: dateFR(f.lu_le), montant_euros: f.montant_centimes == null ? null : eurosCSV(f.montant_centimes), sha256: e.sha256 || null, taille: e.taille ?? null, empreinte_le: e.le ? dateFR(e.le) : null };
   });
   return { csv: enCSV(lignes, COLONNES_PIECES), lignes: lignes.length, avecEmpreinte: lignes.filter((l) => l.sha256).length };
 }
