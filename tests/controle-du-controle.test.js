@@ -348,3 +348,17 @@ test('V8 robot rouge du 07/12 (HTTP 500) : population vide = UNE écriture sur l
   assert.deepEqual(e.get(CLE_TRACE).v.ecarts_ouverts, []); assert.equal(e.get(CLE_TRACE).v.tirages['2026-12'], undefined);
   assert.match(String(alerteDuMois(e.get(CLE_TRACE).v, '2026-12-08')), /impossible : aucune information « vérifiée »/);
 });
+
+test('4e relecture du 07/12 : contrôles de nuit lancés seulement par les fiches sur main ; jetons bornés à 15 s', () => {
+  const c = readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8');
+  assert.match(c, /types: \[completed\]\n\s+branches: \[main\]/);
+  const jetons = c.split('\n').filter((l) => l.includes('ACTIONS_ID_TOKEN_REQUEST_URL'));
+  assert.ok(jetons.length >= 5);
+  for (const l of jetons) assert.match(l, /curl -sS --max-time 15 /, l.trim());
+});
+
+test('4e relecture du 07/12 : quota et mémoire écrits après la dernière question : choix écrit dans le code', () => {
+  for (const f of ['../api/_rien_en_trop.js', '../api/_case_generique.js']) {
+    assert.match(readFileSync(new URL(f, import.meta.url), 'utf8'), /quota et mémoire écrits APRÈS la dernière question[^\n]*\n[^\n]*déjà posées ; sans eux, la nuit suivante les reposerait/, f);
+  }
+});

@@ -154,6 +154,8 @@ export async function poserRecurrents(etats, { poser, etatLire = async () => nul
     } catch (e) { bilan.erreurs.push(`question ${r.fournisseur} : ${/** @type {any} */ (e).message}`); }
   }
   bilan.reste = qs.length - Math.min(qs.length, permis);
+  // 07/12 (4e relecture) : quota et mémoire écrits APRÈS la dernière question, même si l'heure est passée entre-temps :
+  // ils comptent des questions déjà posées ; sans eux, la nuit suivante les reposerait (doublons).
   if (bilan.questions) await etatEcrire('veille-quota', { jour: quand, n: (q.jour === quand ? Number(q.n) || 0 : 0) + bilan.questions });
   const mv = (await etatLire('veille-banque')) || {};
   if (vues.length && Array.isArray(mv.fournisseurs)) await etatEcrire('veille-banque', { ...mv, fournisseurs: [...new Set([...mv.fournisseurs, ...vues])].slice(-20000) });

@@ -540,3 +540,33 @@ test('3e relecture du 07/12 : brouillons lents commencés avant la marge : rien 
   // les clés « en cours » des brouillons créés sont bien finies (aucun brouillon créé sans sa clé)
   assert.ok(Object.values(st.kv.get('brouillons-papiers')).every((v) => v.id), 'clé finie pour chaque brouillon créé');
 });
+
+test('4e relecture du 07/12 : veille banque : avant() juste avant chaque écriture, « temps dépassé » remonte (jamais avalé)', async () => {
+  const op = (l) => ({ date: '2026-12-01', libelle: l, montant: 10 });
+  const etats = (ops) => [{ societe: 'fci', banque: { aJustifier: ops } }];
+  const trop = (e) => { throw new Error(`temps dépassé avant « ${e} » : arrêté, rien écrit de plus`); };
+  // 1er passage : l'heure est passée → rien écrit, erreur levée
+  const st0 = fauxEtat();
+  await assert.rejects(veilleBanque(etats([op('PRLV ZORGLUB')]), '2026-12-05', { ...st0, poser: async () => {}, avant: trop }), /temps dépassé avant « veille de la banque »/);
+  assert.equal(st0.kv.get('veille-banque'), undefined, 'rien écrit');
+  // passage normal : la question lève « temps dépassé » (poser gardé) → remonte, mémoire et quota non écrits
+  const st = fauxEtat(); st.kv.set('veille-banque', { le: '2026-12-05', fournisseurs: [] });
+  const ecrits = [];
+  const deps = { ...st, etatEcrire: async (k, v) => { ecrits.push(k); return st.etatEcrire(k, v); }, poser: async () => trop('question des papiers') };
+  await assert.rejects(veilleBanque(etats([op('PRLV ZORGLUB'), op('PRLV GLOUBI')]), '2026-12-06', deps), /temps dépassé/);
+  assert.deepEqual(ecrits, [], 'aucune écriture après l’heure');
+  // avant() refuse juste avant l'écriture de fin (questions posées à temps) : pas d'écriture, erreur levée
+  let n = 0;
+  await assert.rejects(veilleBanque(etats([op('PRLV ZORGLUB')]), '2026-12-06', { ...deps, poser: async () => {}, avant: (e) => { if (++n >= 1) trop(e); } }), /veille de la banque/);
+  assert.deepEqual(ecrits, []);
+  // dans demandesSeules : l'erreur va dans bilan.erreurs (robot rouge), pas dans un simple avertissement
+  const r = await demandesSeules([], '2026-12-06', false, { ...st, jeton: async () => null, poser: async () => ({}), avant: (e) => { if (e === 'veille de la banque') trop(e); } });
+  assert.ok(r.erreurs.some((e) => /^veille banque : temps dépassé avant « veille de la banque »/.test(e)), JSON.stringify(r.erreurs));
+});
+
+test('4e relecture du 07/12 : tâche 2072 ratée = dite dans bilan.erreurs ; « temps dépassé » remonte', async () => {
+  const part = [etat([{ id: 'letrident', nom: 'Le Trident (SCI)', docs: [{ id: 'bilan', nom: 'Bilan et liasse', collecte: 'toi', cases: [{ periode: '2026', etat: 'manque' }] }] }], 'participations', 'Sociétés (contrôle)')];
+  const r = await demandesSeules(part, '2027-05-02', true, { ...fauxEtat(), jeton: async () => null, tache: async () => { throw new Error('cœur de Mon QG éteint : tâche « 2072 » non créée'); } });
+  assert.ok(r.erreurs.some((e) => /^tâche 2072 : cœur de Mon QG éteint/.test(e)), JSON.stringify(r.erreurs));
+  await assert.rejects(demandesSeules(part, '2027-05-02', true, { ...fauxEtat(), jeton: async () => null, tache: async () => {}, avant: (e) => { if (e === 'tâche des papiers') throw new Error(`temps dépassé avant « ${e} »`); } }), /temps dépassé avant « tâche des papiers »/);
+});
