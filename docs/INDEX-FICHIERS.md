@@ -184,6 +184,7 @@
 | `robots/agenda-du-jour.mjs` | Robots du jour d'après l'agenda de collecte (COL13) : sites et OHM à lancer aujourd'hui, lu par les workflows `robots-sites` et `robot-ohm` ; agenda en panne = repli sur le 8 du mois et panne dite (tâche « alerte »), jamais d'arrêt du script |
 | `robots/ohm.mjs` | Robot OHM Énergie : factures d'électricité des contrats |
 | `robots/package.json` | Dépendances des robots |
+| `robots/pieces-lent.mjs` | Voie lente des fiches des pièces (07/12, point 1, COL2) : longs scans téléchargés par un lien OneDrive court, texte du PDF ou OCR des 3 premières pages sur la machine GitHub, texte renvoyé au serveur qui fait la fiche ; jamais un papier de locataire ; journal en compteurs |
 | `robots/pointage-run.mjs` | Passage mensuel du pointage bancaire : relevés, extraction du texte, dépôt du résultat |
 | `robots/pointage.mjs` | Règles du pointage : chaque débit doit avoir un justificatif (aucune IA) |
 | `robots/releves_lecture.mjs` | V3 : lecture d'un relevé par le robot du pointage (période écrite en haut du texte, 0 opération accepté seulement si soldes égaux ou « aucune opération », sous-compte bunq par l'en-tête ou l'IBAN), règles pures |
