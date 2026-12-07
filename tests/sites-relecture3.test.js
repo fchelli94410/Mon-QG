@@ -32,8 +32,8 @@ test('M1 : objet du mail = nature déclarée ; RE/TR/FW/Fwd n’importe où refu
 
 test('M1 : expéditeur du site sans nom de ville ni « saint » ; exclusions du relevé reprises (freenow, orangebank, ubereats, aws, edf)', () => {
   // ville et « saint » ne relient plus un expéditeur au site
-  assert.equal(expediteurDuSite('compta@saint-gobain-faux.invalid', { site: 'Bail Saint-Maurice', connexion: 'https://bail-faux.invalid/' }), false);
-  assert.equal(expediteurDuSite('facture@paris-faux.invalid', { site: 'Parking Paris', connexion: 'https://parking-faux.invalid/' }), false);
+  assert.equal(expediteurDuSite('compta@saint-gobain.invalid', { site: 'Bail Saint-Maurice', connexion: 'https://immo-bail.invalid/' }), false);
+  assert.equal(expediteurDuSite('facture@paris-mairie.invalid', { site: 'Parking Paris', connexion: 'https://parking-zen.invalid/' }), false);
   assert.equal(expediteurDuSite('mairie@arles.invalid', { site: 'OHM Arles', connexion: 'https://ohm-energie.com/' }), false);
   // exclusions
   for (const [de, site, connexion] of [['noreply@free-now.com', 'Free', 'https://subscribe.free.fr/'], ['info@freenow.com', 'Free', 'https://subscribe.free.fr/'],

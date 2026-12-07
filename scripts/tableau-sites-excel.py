@@ -21,7 +21,12 @@ Relecture du 07/12 :
   qui appelle les fonctions de l'écran (casesSures, controlerMail, controlerEnregistrement, masquerLibelle) ; s'il échoue, rien
   n'est écrit ;
 - fichier de Franck : un N° en double, une colonne ou un onglet inconnu = erreur, rien n'est écrit ; Description : commentaire et
-  lien recopiés avec la valeur et le style ; hauteur des lignes gardée (par N°)."""
+  lien recopiés avec la valeur et le style ; hauteur des lignes gardée (par N°).
+4e relecture du 07/12 :
+- les 6 champs de la fiche (site, adresse, identifiant, mode, module, payeur) et le mail sont ceux de l'écran (ps['valeurs'],
+  payeur déjà masqué), plus la table C codée en dur ; --premier : Description = celle de la liste de départ, recopiée telle quelle ;
+- fichier de Franck refusé (rien n'est écrit, avec le message) aussi pour : une case remplie hors des colonnes connues, un
+  commentaire hors des cases Mon QG (vertes) et de sa Description, une ligne remplie sans N°, un onglet Documents modifié."""
 import json, sys, os, subprocess
 from copy import copy
 from openpyxl import Workbook, load_workbook
@@ -60,6 +65,11 @@ def descriptions_existantes(chemin):
   if inconnus: raise FichierRefuse(f'onglet inconnu : {", ".join(inconnus)}')
   if 'Sites' not in f.sheetnames: return None
   ws = f['Sites']
+  if 'Documents' in f.sheetnames:
+    vu = [[('' if c is None else c) for c in l] for l in f['Documents'].iter_rows(values_only=True) if any(plein(c) for c in l)]
+    attendu = [list(TETE_DOCUMENTS)] + [list(t) for t in TROUS]
+    if [l[:len(TETE_DOCUMENTS)] for l in vu] != attendu or any(plein(c) for l in vu for c in l[len(TETE_DOCUMENTS):]):
+      raise FichierRefuse('onglet Documents modifié (il ne garde que la liste des trous de Mon QG ; une note de Franck y serait perdue)')
   for ligne in ws.iter_rows(min_row=1, max_row=10):
     titres = [c.value for c in ligne]
     titre = next((x for x in TITRES_DESCRIPTION_LUS if x in titres), None)
@@ -67,14 +77,26 @@ def descriptions_existantes(chemin):
       autres = [str(t) for t in titres if plein(t) and t not in TITRES_CONNUS]
       if autres: raise FichierRefuse(f'colonne inconnue : {", ".join(autres)}')
       i_n, i_d, r0 = titres.index('N°'), titres.index(titre), ligne[0].row
-      out, orphelines, doublons = {}, [], []
+      dernier = max(i for i, t in enumerate(titres) if plein(t))
+      verts = {i for i, t in enumerate(titres) if t in COMPTEES}
+      hors, comms = [], []
+      for l in ws.iter_rows():
+        for c in l:
+          i = c.column - 1
+          if plein(c.value) and (i > dernier or (c.row < r0 and not (c.row <= 2 and i == 0))): hors.append(c.coordinate)
+          if c.comment is not None and not (c.row > r0 and (i == i_d or (i in verts and c.comment.author == 'Mon QG'))): comms.append(c.coordinate)
+      if hors: raise FichierRefuse(f'case remplie hors des colonnes connues : {", ".join(hors[:10])}')
+      if comms: raise FichierRefuse(f'commentaire hors des cases de Mon QG et de la Description : {", ".join(comms[:10])}')
+      out, orphelines, doublons, sans_n = {}, [], [], []
       for l in ws.iter_rows(min_row=r0 + 1):
         n, cel = l[i_n].value, l[i_d]
         if isinstance(n, (int, float)) or (isinstance(n, str) and n.strip().isdigit()):
           if int(n) in out: doublons.append(str(int(n)))
           out[int(n)] = (cel.value, cel, ws.row_dimensions[cel.row].height)
         elif plein(cel.value): orphelines.append(f'ligne {cel.row} (N° « {n} ») : {str(cel.value)[:60]}')
+        elif any(plein(c.value) for c in l): sans_n.append(str(cel.row))
       if doublons: raise FichierRefuse(f'N° en double : {", ".join(doublons)}')
+      if sans_n: raise FichierRefuse(f'ligne remplie sans N° : ligne {", ".join(sans_n[:10])}')
       return out, orphelines
   return None
 
@@ -160,12 +182,41 @@ TETE = ['N°', 'Site', 'Adresse de connexion', 'Identifiant', 'Mode de connexion
         'Mail qui reçoit', 'Payeur (compte, carte, PayPal, IBAN)', 'Documents attendus', 'Fréquence', 'Prochain passage',
         'Page des factures (robot)', 'État au 06/12/2026', TITRE_DESCRIPTION]
 ONGLETS = ('Sites', 'Documents')
+# mêmes cases comptées que l'écran (CASES_COMPTEES de api/_sites_preuves.js) : la Description de Franck n'est jamais comptée
+COMPTEES = {'Site': 'site', 'Adresse de connexion': 'connexion', 'Identifiant': 'identifiant', 'Mode de connexion': 'mode', 'Module': 'module',
+            'Payeur (compte, carte, PayPal, IBAN)': 'paiement', 'Mail qui reçoit': 'mail'}
 TITRES_CONNUS = set(TETE) | set(TITRES_DESCRIPTION_LUS) | {'Adresse de réception'}  # ancien titre de colonne (avant le 07/12)
+
+TROUS = [
+  (33, 'AG2R', 'Avis d\'échéance (284,36 € et 123,35 €)', 'Janvier à novembre 2026', 'Manque', 'Débits sur Crédit Agricole FCI sans papier'),
+  (33, 'AG2R', 'Relevé annuel et attestation fiscale', '2026', 'Manque', ''),
+  (32, 'AXA', 'Avis d\'échéance (46,14 à 69,42 €)', '11 prélèvements 2026', 'Manque', 'Débits sur Crédit Agricole FCI'),
+  (7, 'RED by SFR', 'Factures', 'Mars à août 2026', 'Manque', 'Mars 40,90 ; avril 38,17 ; mai 38,17 ; juin 103,59 ; août 1,89 €'),
+  (8, 'Free', 'Factures', 'Septembre à novembre 2026', 'Manque', '19,99 ; 15,99 ; 22,23 ; 33,93 ; 62,20 €'),
+  (5, 'Saur', 'Facture', 'Novembre 2026', 'Manque', 'Mail envoyé'),
+  (12, 'Cleerz', 'Relevé de gestion', 'Novembre 2026', 'Manque', ''),
+  (21, 'bunq', 'Export', '26/10 au 30/11/2026', 'Manque', ''),
+  (24, 'PayPal', 'Justificatifs La Poste, Apple, OpenAI, OVH', '2026', 'À justifier', 'Factures à prendre sur chaque site'),
+  (34, 'OpenAI', 'Facture', 'Novembre 2026', 'À vérifier', ''),
+  (46, 'Navigo', 'Justificatifs', 'Janvier, juillet, août, octobre 2026', 'À vérifier', 'Probablement aucun achat'),
+  (47, 'Canal+', 'Notes de facturation', 'Juin, octobre, novembre 2026', 'Manque', 'Absentes du site : à demander à Canal+'),
+  (40, 'Hostinger', 'Factures', '2023 à 2026', 'Manque', 'Compte propriétaire à retrouver'),
+  (44, 'Notion', 'Factures', 'Octobre et novembre 2026', 'Reçu', 'Rangées FCI\\FRAIS 2026'),
+  (9, 'Booking', 'Commissions', 'Février, mai, septembre 2026', 'Reçu', '56,45 ; 313,73 ; 490,01 €'),
+  (10, 'Airbnb', 'Rapports de gains', 'Janvier, février, avril 2026', 'Reçu', ''),
+  (37, 'GitHub', 'Reçus', 'Septembre à novembre 2026', 'Reçu', ''),
+  (39, 'OVH', 'Factures', '2026 sauf septembre', 'Reçu', '13 factures'),
+  (0, 'Loyer du bureau', 'Bail ou quittances (799 €)', '6 virements 2026', 'Manque', 'Pas de site : à demander au bailleur'),
+  (0, 'Capex', 'Facture 2 409,60 €', '10/08/2026', 'Manque', 'Pas de site'),
+]
+TETE_DOCUMENTS = ['N°', 'Site', 'Document', 'Période', 'Statut', 'Détail']
 
 SORTIE = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else 'sites.xlsx'
 EXISTANT = sys.argv[sys.argv.index('--existant') + 1] if '--existant' in sys.argv else SORTIE
 DESC = {}
+PREMIER = False
 if not os.path.exists(EXISTANT):
+  PREMIER = True
   if '--premier' not in sys.argv:
     print(f'Aucun fichier actuel lu ({EXISTANT}) : rien n’est écrit (la colonne « {TITRE_DESCRIPTION} » sortirait vide). Donner --existant <fichier de Franck>, ou --premier pour le tout premier fichier.')
     sys.exit(1)
@@ -187,18 +238,12 @@ else:
 
 wb = Workbook()
 ws = wb.active; ws.title = 'Sites'
-# mêmes cases comptées que l'écran (CASES_COMPTEES de api/_sites_preuves.js) : la Description de Franck n'est jamais comptée
-COMPTEES = {'Site': 'site', 'Adresse de connexion': 'connexion', 'Identifiant': 'identifiant', 'Mode de connexion': 'mode', 'Module': 'module',
-            'Payeur (compte, carte, PayPal, IBAN)': 'paiement', 'Mail qui reçoit': 'mail'}
 I_DESC = TETE.index(TITRE_DESCRIPTION)
 ws.append(['Collecte compta 2026 - tableau des sites'])
 ws.append(['vert = information vérifiée avec sa source'])
 ws.append(TETE)
-def payeur_brut(x):
-  payeur = C.get(x['n'], ('', '', 'À relever', ''))[2]
-  return x['fiche']['paiement'] if x['fiche'].get('paiement') and payeur == 'À relever' else payeur
 try:
-  P = preuves({str(x['n']): payeur_brut(x) for x in depart})
+  P = preuves({})
 except Exception as e:
   print(f'Preuves des sites illisibles (scripts/preuves-sites.mjs) : rien n’est écrit.\n{e}')
   sys.exit(1)
@@ -207,13 +252,15 @@ for s in sorted(depart, key=lambda x: x['n']):
   n, f = s['n'], s['fiche']
   # _rec : ancien constat de l'adresse de réception, sans source : plus affiché (07/12), remplacé par « Mail qui reçoit » prouvé
   arr, _rec, _p, etat = C.get(n, ('À relever', '—', 'À relever', ''))
-  payeur, ps = P['payeurs'][str(n)], P['sites'][str(n)]
+  ps = P['sites'][str(n)]
+  v = ps['valeurs']  # mêmes valeurs que l'écran (paiement déjà masqué)
   docs, freq = FAMILLE[famille(n)]
   if n in (41, 42, 43): docs, freq = 'Aucun (plan gratuit)', 'Aucune'
   r = robot.get(n, {})
-  mail = ps['mail'] + ('' if ps['boite'] else ' (boîte non lue par l’outil)') if ps['mail'] else ps['mailVide']
-  ws.append([n, f['site'], f['connexion'], f['identifiant'], f['mode'], f['module'], arr, mail, payeur, docs, freq,
-             '—' if freq == 'Aucune' else prochain(freq), r.get('documents') or '', etat, (DESC.get(n) or (None, None))[0]])
+  mail = ps['mail'] + ('' if ps['boite'] else ' (boîte non lue par l’outil)') if ps['mail'] else ps['mailVide']  # boite : lue ou non (booléen)
+  desc = (s.get('description') or None) if PREMIER else (DESC.get(n) or (None,))[0]  # --premier : celle de la liste de départ
+  ws.append([n, v['site'], v['connexion'], v['identifiant'], v['mode'], v['module'], arr, mail, v['paiement'], docs, freq,
+             '—' if freq == 'Aucune' else prochain(freq), r.get('documents') or '', etat, desc])
   ligne = ws[ws.max_row]
   # Description : valeur ET style de la cellule de Franck, recopiés tels quels
   _v, ancienne, hauteur = DESC.get(n) or (None, None, None)
@@ -238,29 +285,7 @@ for s in sorted(depart, key=lambda x: x['n']):
 ws['A2'] = f'vert = information vérifiée avec sa source — {sures} cases sûres sur {total} (sans la colonne {TITRE_DESCRIPTION})'
 
 wd = wb.create_sheet('Documents')
-wd.append(['N°', 'Site', 'Document', 'Période', 'Statut', 'Détail'])
-TROUS = [
-  (33, 'AG2R', 'Avis d\'échéance (284,36 € et 123,35 €)', 'Janvier à novembre 2026', 'Manque', 'Débits sur Crédit Agricole FCI sans papier'),
-  (33, 'AG2R', 'Relevé annuel et attestation fiscale', '2026', 'Manque', ''),
-  (32, 'AXA', 'Avis d\'échéance (46,14 à 69,42 €)', '11 prélèvements 2026', 'Manque', 'Débits sur Crédit Agricole FCI'),
-  (7, 'RED by SFR', 'Factures', 'Mars à août 2026', 'Manque', 'Mars 40,90 ; avril 38,17 ; mai 38,17 ; juin 103,59 ; août 1,89 €'),
-  (8, 'Free', 'Factures', 'Septembre à novembre 2026', 'Manque', '19,99 ; 15,99 ; 22,23 ; 33,93 ; 62,20 €'),
-  (5, 'Saur', 'Facture', 'Novembre 2026', 'Manque', 'Mail envoyé'),
-  (12, 'Cleerz', 'Relevé de gestion', 'Novembre 2026', 'Manque', ''),
-  (21, 'bunq', 'Export', '26/10 au 30/11/2026', 'Manque', ''),
-  (24, 'PayPal', 'Justificatifs La Poste, Apple, OpenAI, OVH', '2026', 'À justifier', 'Factures à prendre sur chaque site'),
-  (34, 'OpenAI', 'Facture', 'Novembre 2026', 'À vérifier', ''),
-  (46, 'Navigo', 'Justificatifs', 'Janvier, juillet, août, octobre 2026', 'À vérifier', 'Probablement aucun achat'),
-  (47, 'Canal+', 'Notes de facturation', 'Juin, octobre, novembre 2026', 'Manque', 'Absentes du site : à demander à Canal+'),
-  (40, 'Hostinger', 'Factures', '2023 à 2026', 'Manque', 'Compte propriétaire à retrouver'),
-  (44, 'Notion', 'Factures', 'Octobre et novembre 2026', 'Reçu', 'Rangées FCI\\FRAIS 2026'),
-  (9, 'Booking', 'Commissions', 'Février, mai, septembre 2026', 'Reçu', '56,45 ; 313,73 ; 490,01 €'),
-  (10, 'Airbnb', 'Rapports de gains', 'Janvier, février, avril 2026', 'Reçu', ''),
-  (37, 'GitHub', 'Reçus', 'Septembre à novembre 2026', 'Reçu', ''),
-  (39, 'OVH', 'Factures', '2026 sauf septembre', 'Reçu', '13 factures'),
-  (0, 'Loyer du bureau', 'Bail ou quittances (799 €)', '6 virements 2026', 'Manque', 'Pas de site : à demander au bailleur'),
-  (0, 'Capex', 'Facture 2 409,60 €', '10/08/2026', 'Manque', 'Pas de site'),
-]
+wd.append(TETE_DOCUMENTS)
 for t in TROUS: wd.append(list(t))
 
 for feuille, tete in ((ws, 3), (wd, 1)):

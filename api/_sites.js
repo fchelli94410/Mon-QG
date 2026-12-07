@@ -146,7 +146,7 @@ export function modifierSite(liste, id, entree, le, o = {}) {
   if (!changes.length) return { liste, site: s };
   // 07/12 (V1) : la source d'un champ changé à la main ne prouve plus la nouvelle valeur : elle est retirée
   const sources = s.sources ? Object.fromEntries(Object.entries(s.sources).filter(([k]) => !changes.includes(k))) : null;
-  const site = { ...s, ...c.valeurs, ...(sources ? { sources } : {}), modifie_le: le, historique: historique(s, le, `modifié à la main : ${changes.map((k) => `${k} « ${s[k]} » → « ${c.valeurs[k]} »`).join(', ')} (à revérifier)`) };
+  const site = { ...s, ...c.valeurs, ...(sources ? { sources } : {}), modifie_le: le, historique: historique(s, le, `modifié à la main : ${changes.map((k) => (k === 'paiement' ? `${k} « ${masquerLibelle(s[k])} » → « ${masquerLibelle(c.valeurs[k])} »` : `${k} « ${s[k]} » → « ${c.valeurs[k]} »`)).join(', ')} (à revérifier)`) };
   return { liste: liste.map((x) => (x.id === id ? site : x)), site };
 }
 
@@ -282,7 +282,7 @@ export function tableauSites(liste, descriptions, auj, paiements = null) {
     // « Mail qui reçoit » : prouvé par un mail reçu (avec la boîte lue ou non par l'outil), sinon vide avec la raison
     mail: s.mail && 'enregistrement' in controlerMail(s.mail, s) ? { ...s.mail, boite: boiteLue(s.mail.valeur) } : null, mailVide: s.mail && 'enregistrement' in controlerMail(s.mail, s) ? null : String(s.mail_vide || 'aucun mail trouvé'),
     id: s.id, ...Object.fromEntries(CHAMPS_OUTIL.map((k) => [k, k === 'paiement' ? masquerLibelle(s[k] || '') : s[k] || ''])), description: Object.prototype.hasOwnProperty.call(descriptions || {}, s.id) ? descriptions[s.id] : '',
-    statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), controleImpossibleDepuis: s.impossible_depuis || null, ecartEtPanne: ecartOuvert(s) && !!s.impossible_depuis, champsManquants: manquants(s), robot: (({ acces, libelle, validation, raisons }) => ({ acces, libelle, validation, raisons }))(accesRobot(s, (s.cases || []).map((cle) => ({ cle })))), verifie_le: s.verifie_le, confirme_le: s.confirme_le || null, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
+    statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), controleImpossibleDepuis: s.impossible_depuis || null, ecartEtPanne: ecartOuvert(s) && !!s.impossible_depuis, champsManquants: manquants(s), robot: (({ acces, libelle, validation, raisons }) => ({ acces, libelle, validation, raisons }))(accesRobot(s, (s.cases || []).map((cle) => ({ cle })))), verifie_le: s.verifie_le, confirme_le: s.confirme_le || null, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10).map((h) => ({ ...h, quoi: masquerLibelle(h.quoi) })) // 4e relecture : ancien paiement entier masqué à l'envoi
   }));
 }
 

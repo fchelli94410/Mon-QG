@@ -72,6 +72,9 @@ export const MODE_CODE = /sms|valid|\btel\b|telephone|phone|appli|\bcode|2fa|otp
 // Mode qui réserve le site à Franck (jamais, appli seule, pas de site, courrier papier, vide) : « à faire par Franck », même banque
 export const MODE_FRANCK = /jamais|franck seul|seul(ement)? (par )?franck|appli(cation)? seule(ment)?|seulement (par |sur )?l?.?appli|uniquement (par |sur )?l?.?appli|pas de site|sans site|courrier|papier/;
 export const BANQUE_CODE = MODE_CODE; // ancien nom (07/12)
+// 4e relecture du 07/12 : sur une banque, liste blanche des modes permis (connexion propre reconnue par modeConnexion, ou
+// moyen bancaire connu) ; tout autre mode (« Reçu par mail », « Espace client »…) = « à faire par Franck »
+export const MODE_BANQUE_PERMIS = /cle digitale|securipass|clavier virtuel|validation (sur |dans |par )?(l.?)?appli/;
 export const LIBELLE_VALIDATION = 'robot + validation de Franck';
 const HOTES_TIERS =/(^|\.)(google\.[a-z.]+|apple\.com|icloud\.com|facebook\.com|microsoft(online)?\.com|live\.com|outlook\.com|office\.com|franceconnect\.gouv\.fr)$/;
 /**
@@ -88,9 +91,10 @@ export function accesRobot(s, docs = []) {
   const impots = IMPOTS.test(sansAccents(s.site)) || ADRESSES_INTERDITES.test(adr) || /impots\.gouv|franceconnect/i.test(adr);
   if (impots) raisons.push('impôts : le robot ne s’y connecte jamais');
   const m = modeConnexion(s.mode), banque = estBanque(s, docs);
-  // une banque passe toujours par la validation de Franck : un mode non reconnu (sans autre compte) ne la bloque pas
-  const dejaRefuse = Boolean(m.raison && (m.tiers || !banque));
-  if (dejaRefuse) raisons.push(String(m.raison));
+  // une banque passe par la validation de Franck seulement avec un mode de la liste blanche (4e relecture) ; sinon à faire par Franck
+  const permisBanque = banque && (m.propre || MODE_BANQUE_PERMIS.test(sansAccents(s.mode)));
+  const dejaRefuse = Boolean(m.raison && (m.tiers || !permisBanque));
+  if (dejaRefuse) raisons.push(banque && !m.tiers ? `banque : mode « ${String(s.mode || '').trim() || 'vide'} » hors de la liste des modes permis (identifiant et mot de passe, code ou validation) : à faire par Franck` : String(m.raison));
   const modeVide = !String(s.mode || '').replace(/[\s—–\-.]/g, '');
   if (!dejaRefuse && (modeVide || MODE_FRANCK.test(sansAccents(s.mode)))) raisons.push(`mode « ${String(s.mode || '').trim() || 'vide'} » : à faire par Franck (le robot n’y va pas, même pour une banque)`);
   if (HOTES_TIERS.test(hote)) raisons.push(`adresse d’un autre compte (${hote}) : jamais par le robot`);
