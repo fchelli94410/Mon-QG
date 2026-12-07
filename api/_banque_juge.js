@@ -48,9 +48,49 @@ export function moisCouverts(couverture) {
  *  « entrees ») : chaque ligne datée couvre son mois, pour son compte. @param {any[]|null|undefined} lignes */
 export const couvertureDesLignes = (lignes) => (lignes || []).filter((l) => l && /^\d{4}-\d\d-\d\d/.test(String(l.date || ''))).map((l) => ({ compte: l.compte, du: l.date, au: l.date }));
 
-/** Couverture des relevés lus par le robot (pointage › releves : { compte, mois?, du?, au?, ok }) ; un relevé non lu n'en donne aucune. @param {any[]|null|undefined} releves */
-// le mois du nom ET les mois de ses lignes (un relevé « 2026-06 » qui reprend avril à juin couvre les 3 mois)
-export const couvertureDesReleves = (releves) => (releves || []).filter((r) => r && r.ok !== false).flatMap((r) => [...(r.mois ? [{ compte: r.compte, du: `${r.mois}-01`, au: `${r.mois}-28` }] : []), ...(r.du && r.au ? [{ compte: r.compte, du: r.du, au: r.au }] : [])]);
+/** Mois d'une période écrite (« du 28/04 au 27/05 ») : ceux dont elle couvre au moins 15 jours (le relevé BRED du 28/04 au 27/05
+ *  est celui de mai ; il ne couvre pas avril). Jamais « tous les mois entre la première et la dernière ligne ». @param {string} du @param {string} au */
+export function moisDeLaPeriode(du, au) {
+  const out = [], j = (d) => Date.parse(`${d}T12:00:00Z`) / 86400000, a = j(du), b = j(au);
+  if (!(b >= a)) return out;
+  let [y, m] = du.slice(0, 7).split('-').map(Number);
+  for (let i = 0; i < 400 && moisIso(y, m) <= au.slice(0, 7); i++) {
+    const d0 = Date.UTC(y, m - 1, 1) / 86400000 + 0.5, d1 = Date.UTC(y, m, 0) / 86400000 + 0.5;
+    if (Math.min(b, d1) - Math.max(a, d0) + 1 >= 15) out.push(moisIso(y, m));
+    if (++m > 12) { m = 1; y++; }
+  }
+  return out;
+}
+/** Couverture des relevés lus par le robot (pointage › releves : { compte, mois?, du?, au?, ok }) : la période écrite dans le relevé
+ *  (du, au : relevé, ou période d'un export cumulé bunq, N26, Trade Republic) s'il y en a une, sinon le mois de son nom ; un relevé
+ *  non lu n'en donne aucune. @param {any[]|null|undefined} releves */
+export const couvertureDesReleves = (releves) => (releves || []).filter((r) => r && r.ok !== false).flatMap((r) => (r.du && r.au ? moisDeLaPeriode(String(r.du), String(r.au)) : r.mois ? [r.mois] : []).map((m) => ({ compte: r.compte, du: `${m}-01`, au: `${m}-28` })));
+
+/** Famille d'un compte pointé : « bunq » (export par sous-compte, lu par lireBunq) d'après son dossier OU son nom. @param {any} dossier @param {any} compte */
+export const familleBunq = (dossier, compte) => /^bunq\b/i.test(String(dossier || '')) || /^bunq\b/i.test(String(compte || ''));
+/** Compte d'un relevé de la famille bunq d'après son nom (« 2026-03 bunq Arles.pdf » → « bunq Arles ») ; sans sous-compte : « bunq »
+ *  (fichier à renommer). @param {string} nom @param {string[]} sousComptes noms attendus (« bunq Arles »…) */
+export function compteBunq(nom, sousComptes = []) {
+  const n = String(nom || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const connu = sousComptes.find((c) => n.includes(c.slice(5).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()));
+  if (connu) return connu;
+  const sous = (/bunq[ _-]+([a-z]{3,})/i.exec(String(nom || '')) || [])[1];
+  return sous && !/^(?:releve|export|statement|compte|20\d\d)$/i.test(sous) ? `bunq ${sous}` : 'bunq';
+}
+/** Comptes attendus du pointage : config/lmnp.json › comptesPointes ([dossier, compte, { ouvert, ferme }]) où « bunq » se lit
+ *  sous-compte par sous-compte (config/pointage.json › biensCompte : « ^bunq Arles »…) ; un sous-compte écrit lui-même en config
+ *  ({ dossier: "bunq", compte: "bunq Montevrain", ouvert }) garde ses dates. @param {any[]} comptesPointes @param {any[]} biensCompte */
+export function comptesAttendus(comptesPointes, biensCompte = []) {
+  comptesPointes = (comptesPointes || []).map((x) => (Array.isArray(x) ? x : [x.dossier || x.compte, x.compte, x]));
+  const sous = (biensCompte || []).map(([re]) => /^\^(bunq [A-Za-z]+)/.exec(String((re && re.source) || re || ''))).filter(Boolean).map((m) => /** @type {RegExpExecArray} */ (m)[1]);
+  const ecrits = new Map((comptesPointes || []).map(([, compte, o]) => [String(compte), { ouvert: (o || {}).ouvert, ferme: (o || {}).ferme, compte: String(compte) }]));
+  const out = new Map();
+  for (const [dossier, compte, o] of comptesPointes || []) {
+    const c = String(compte);
+    if (familleBunq(dossier, c) && c.toLowerCase() === 'bunq') { for (const x of sous) if (!out.has(x)) out.set(x, ecrits.get(x) || { ouvert: (o || {}).ouvert, ferme: (o || {}).ferme, compte: x }); } else out.set(c, { ouvert: (o || {}).ouvert, ferme: (o || {}).ferme, compte: c });
+  }
+  return [...out.values()].map((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined)));
+}
 
 /** Couverture d'un pointage (« Pointage bancaire.json ») : relevés lus par le robot s'il les dit (releves), sinon ses lignes
  *  (débits) et ses entrées (crédits). @param {any} p */
@@ -131,4 +171,21 @@ export function jugerBanque(lignes, maintenant = Date.now(), { attendue = false,
   }
   const bloquant = enRetard.length > 0 || sansStatut.length > 0;
   return { ...base, etat: bloquant ? 'bloquant' : 'ok', bloquant };
+}
+
+/** Résumé pur d'un pointage (V3) : débits « à justifier » (un « justifié » sans papier y est, statutJuge) et compteurs par mois,
+ *  égaux à parStatut de jugerBanque. bienDe : bien LMNP d'un libellé (api/_lmnp.js). @param {any[]} lignes @param {(t: string) => any} [bienDe] */
+export function resumeDuPointage(lignes, bienDe = () => null) {
+  const aJustifier = (lignes || []).filter((l) => l && l.sens !== 'credit' && statutJuge(l) === 'à justifier').map((l) => ({ cle: l.cle, compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, bien: bienDe(`${l.compte} ${l.libelle}`) }));
+  // 03/12 : preuve du pointage, mois par mois (chaque case « ok » des dépenses renvoie à ces comptes, jamais à rien)
+  const parMois = {};
+  for (const l of lignes || []) {
+    const m = String((l && l.date) || '').slice(0, 7);
+    if (!/^\d{4}-\d\d$/.test(m) || l.sens === 'credit') continue;
+    const x = parMois[m] || (parMois[m] = { lignes: 0, justifiees: 0, decidees: 0, sans_facture: 0, a_justifier: 0 });
+    x.lignes++;
+    const st = statutJuge(l); // V3 : « justifié » sans papier compté à justifier, comme jugerBanque
+    if (st === 'justifié') x.justifiees++; else if (st === 'décidé') x.decidees++; else if (st === 'sans facture') x.sans_facture++; else if (st === 'à justifier') x.a_justifier++;
+  }
+  return { aJustifier, parMois };
 }

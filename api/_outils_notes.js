@@ -441,4 +441,4 @@ export const OUTILS = [
 // V3 (2e relecture du 06/12) : un secret écrit est masqué (••••) jusqu'à la fin de sa phrase, la réponse le dit ; refus complet
 // seulement pour le titre d'une fiche. retenir : même règle dans retenirDiscussion (api/_souvenirs.js).
 for (const o of OUTILS) if (o.name === 'noter_journal') o.run = avecSecretsMasques(o.run.bind(o), { refuser: [] });
-for (const o of OUTILS) if (o.name === 'retenir') o.run = avecSecretsMasques(o.run.bind(o), { refuser: ['titre'] });
+for (const o of OUTILS) if (o.name === 'retenir') o.run = avecSecretsMasques(o.run.bind(o), { refuser: [] });

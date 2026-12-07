@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { saisieInterdite } from '../pc/seance.mjs';
 import { lireZip } from './_zip.js';
 import { valeurEtat } from './_etat.js';
-import { contientSecret } from './_secret.js';
+import { contientSecret, secretDeSaisie } from './_secret.js';
 export { contientSecret };
 import { identifiantHorsFormat, normaliser, memeValeur } from './_formats.js';
 import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
@@ -54,7 +54,7 @@ export function adresseAvecSecret(u) {
   for (const k of new URLSearchParams(x.hash.replace(/^#/, '')).keys()) if (PARAMS_SECRETS.has(k.toLowerCase())) return 'secret';
   return null;
 }
-const SECRET_VALEUR = { test: contientSecret };
+const SECRET_VALEUR = { test: secretDeSaisie }; // 4e relecture : un nom de site seul après « mot de passe » est un mode, pas un secret
 
 const norm = (s) => normaliser(s); // règle de comparaison unique (api/_formats.js)
 const plat = (s) => norm(s).replace(/[^a-z0-9]+/g, '');

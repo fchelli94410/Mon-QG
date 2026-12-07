@@ -22,7 +22,9 @@ const pointage = { maj: '2026-12-05T03:00:00Z', lignes: [
 // V3 (relecture du 06/12) : relevés lus chaque mois de 2026 sur chaque compte perso configuré, au vrai format du pointage :
 // les crédits sont dans « entrees » (robots/pointage-run.mjs). Sans eux, un mois attendu sans relevé lu sur un compte rend la
 // banque « contrôle impossible » (api/_banque_juge.js, comptesManquants).
-const COUVRE = PERSO.releves.comptes.flatMap((c) => Array.from({ length: 12 }, (_, i) => ({ compte: c, date: `2026-${String(i + 1).padStart(2, '0')}-28`, libelle: 'Vir salaire', montant: 100, sens: 'credit' })));
+// V3 (4e relecture) : un compte s'écrit par son nom ou en objet { compte, ouvert, ferme } (perso) / { dossier, compte, … } ou [dossier, compte] (LMNP)
+const nomCompte = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c[1] : c.compte);
+const COUVRE = PERSO.releves.comptes.map(nomCompte).flatMap((c) => Array.from({ length: 12 }, (_, i) => ({ compte: c, date: `2026-${String(i + 1).padStart(2, '0')}-28`, libelle: 'Vir salaire', montant: 100, sens: 'credit' })));
 const PAYPAL_LU = { etat: 'lu', releve: '03 - Finances personnelles/Banques/PayPal/2026 - PayPal relevé.csv', operations: 12, debits: 0, depenses: [] }; // 06/12 : dépenses de l'export CSV, jugées (tests/paypal.test.js)
 const APRES = '2027-02-01', AVANT = '2026-12-06'; // relevé PayPal 2026 demandé à partir du 15/01/2027
 // relevé PayPal perso de 2026 : titulaire Franck, une opération par mois (12 mois couverts)
@@ -34,11 +36,11 @@ const lister1 = async () => [{ nom: 'Relevé PayPal 2026.csv', dossier: 'P' }];
 const CFG2026 = { ...PERSO, annee2026: { ...PERSO.annee2026, cases2042: { ...PERSO.annee2025.cases2042, source: 'cases préparées par Mon QG (pas encore déposées)' } } };
 
 test('LCL et bunq : chaque compte pointé est soit repris côté perso, soit « non repris » avec sa raison', () => {
-  const comptes = LMNP.comptesPointes.map(([, c]) => c);
+  const comptes = LMNP.comptesPointes.map(nomCompte);
   const nonRepris = PERSO.releves.nonRepris || [];
   for (const c of comptes) {
-    const n = nonRepris.find((x) => x.compte === c);
-    assert.ok(PERSO.releves.comptes.includes(c) || (n && n.raison.length > 20), `${c} ni repris ni listé « non repris » avec sa raison`);
+    const n = nonRepris.find((x) => x.compte === c || c.startsWith(x.compte + ' ')); // « bunq Montevrain » : famille « bunq »
+    assert.ok(PERSO.releves.comptes.map(nomCompte).includes(c) || (n && n.raison.length > 20), `${c} ni repris ni listé « non repris » avec sa raison`);
   }
   assert.deepEqual(nonRepris.map((x) => x.compte).sort(), ['LCL', 'bunq']);
   const r = jugerDebitsPerso(pointage, PERSO.releves, MAINTENANT);
@@ -180,4 +182,9 @@ test('écran : la feuille perso affiche la ligne banque, PayPal et les comptes n
   assert.match(js, /f\.banque/);
   assert.match(js, /non repris/);
   assert.match(js, /exemptee/);
+});
+
+test('V3 (4e relecture) : les comptes écrits en objet sont acceptés (perso { compte, ouvert }, LMNP { dossier, compte, ouvert })', () => {
+  assert.deepEqual([{ compte: 'N26', ouvert: '2026-04-02' }, ['bunq', 'bunq'], { dossier: 'bunq', compte: 'bunq Montevrain', ouvert: '2026-05' }, 'BRED'].map(nomCompte), ['N26', 'bunq', 'bunq Montevrain', 'BRED']);
+  for (const c of LMNP.comptesPointes.map(nomCompte)) assert.equal(typeof c, 'string');
 });

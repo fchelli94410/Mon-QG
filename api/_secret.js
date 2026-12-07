@@ -3,16 +3,16 @@
 // Aucun mot de passe ni code n'est gardé : il se range dans un gestionnaire de mots de passe. Le message ne recopie jamais la valeur.
 //
 // Règle (pas de liste d'exceptions au cas par cas) :
-//  1. Mot-clé fort : mot de passe, mdp, password, passwd, pwd, P@ssw0rd, passphrase, secret, PIN, code PIN, code d'accès,
-//     code CB / carte, code wifi, clé wifi, code secret, code confidentiel, code de la porte, digicode, OTP.
-//     La valeur est TOUT ce qui suit jusqu'à la fin de la phrase (« . », « ; », « ! », « ? », retour à la ligne), quel que soit
-//     le séparateur (« : », « = », « — », « -> », « est », « is », « c'est », ou aucun). Elle n'est pas un secret seulement si
-//     c'est, en entier : une indication de lieu (« dans Bitwarden », « voir le trousseau iCloud », « Keepass »), une action à
-//     faire (« à demander », « à changer », « oublié par mail »), ou, sans séparateur, une description (« Google », « + 2FA »,
-//     « professionnel »). Une année n'est jamais exemptée (« PIN 2026 » est un secret).
-//  2. « code » seul (ou « code SMS », « code fiscal »…) suivi de 4 à 8 chiffres est un secret, sauf code postal, NAF/APE et
-//     autres codes publics (INSEE, banque, guichet, client, promo, SIRET…). « code : 403 » (3 chiffres) n'en est pas un.
-//  3. Numéro de carte bancaire : 13 à 19 chiffres (sauf 14 : SIRET) valides par la clé de Luhn, même avec espaces.
+//  1. Mot-clé fort (et pluriels) : mot de passe, mdp, password, passwd, pwd, P@ssw0rd, passphrase, secret, PIN, code PIN, code
+//     d'accès, code CB / carte, code wifi, clé wifi, code secret, code confidentiel, codes (de) récupération / secours /
+//     vérification / connexion, code d'activation, code à usage unique, digicode, OTP. TOUT le reste de la phrase est masqué
+//     (« . », « ; », « ! » ou « ? » suivis d'un blanc, retour à la ligne ; valeur sur la ligne suivante après « : » comprise),
+//     sauf s'il n'est qu'une indication sans valeur (voir indication() : rien, lieu, verbe de la liste avec date, façon de se
+//     connecter). Les mots avant un séparateur (« mot de passe Free : … ») restent lisibles. « secret » seul n'est un mot-clé
+//     que suivi d'un séparateur. Une année n'est jamais exemptée (« PIN 2026 » est un secret).
+//  2. « code(s) » seul (ou « code SMS », « codes secours »…) suivi de 4 à 8 chiffres, même groupés, est un secret, sauf code
+//     postal, NAF/APE, codes publics (INSEE, banque, SIRET…) et formulaires fiscaux (2042, 2044…). « code : 403 » n'en est pas un.
+//  3. Numéro de carte bancaire : 13 à 19 chiffres valides par la clé de Luhn, dit (carte, CB, Visa, Mastercard) ou groupé 4 par 4.
 //     Un IBAN n'est pas un secret (il figure sur tout RIB).
 //  4. « pass » seul n'est pas un mot-clé (Pass Navigo, pass culture). Une adresse e-mail n'est jamais lue (pin.franck@…).
 
@@ -25,29 +25,41 @@ const blanc = (x) => ' '.repeat(x.length);
 const RE_MAIL = /[^\s()<>,;:"'[\]]+@[^\s()<>,;:"'[\]]+\.[a-z]{2,}/g;
 const RE_IBAN = /(?<![a-z0-9])[a-z]{2}\d{2}(?:\s?[a-z0-9]{4}){2,7}(?:\s?[a-z0-9]{1,4})?(?![a-z0-9])/g;
 const AP = '\\s*[\'’]?\\s*';
-const MOTS_FORTS = ['mot[\\s-]*de[\\s-]*passe', 'motdepasse', 'mdp', 'password', 'passwd', 'pwd', 'p@ssw0rd', 'passw0rd', 'passphrase',
-  'code\\s*pin', `code\\s*d${AP}acces`, `code\\s*d${AP}immeuble`, 'code\\s*(?:cb|carte(?:\\s+(?:bleue|bancaire))?|wifi|secret|confidentiel|de\\s+la\\s+porte|porte)',
-  'codes?\\s+de\\s+(?:recuperation|secours|verification|connexion)', `codes?\\s*d${AP}activation`, 'codes?\\s+a\\s+usage\\s+unique',
+const MOTS_FORTS = ['mots?[\\s-]*de[\\s-]*passe', 'motdepasse', 'mdps?', 'passwords?', 'passwd', 'pwd', 'p@ssw0rd', 'passw0rd', 'passphrase',
+  'codes?\\s*pin', `codes?\\s*d${AP}acces`, `codes?\\s*d${AP}immeuble`, 'codes?\\s*(?:cb|carte(?:\\s+(?:bleue|bancaire))?|wifi|secret|confidentiel|de\\s+la\\s+porte|porte)',
+  'codes?\\s+(?:de\\s+)?(?:recuperation|secours|verification|connexion)', `codes?\\s*d${AP}activation`, 'codes?\\s+a\\s+usage\\s+unique',
   'cle\\s+wifi', 'digicode', 'otp', 'pin', 'secret'];
 // « secret » seul n'est un mot-clé que suivi d'un séparateur (« secret bancaire », « secret professionnel » : pas de valeur)
 const SEUL_AVEC_SEP = new Set(['secret']);
 const RE_FORT = new RegExp(`(?<![a-z0-9_.@-])(?:${MOTS_FORTS.join('|')})(?![a-z0-9_@-])`, 'g');
 const RE_SEP = new RegExp(`^((?:\\s*[^\\s:=—–>]+){0,6}?)\\s*(?:=>|->|[:=—–]|\\s-\\s|\\s(?:est|is|was|etait|c${AP}est)(?=\\s))`);
 const CODES_PUBLICS = 'postal|naf|ape|insee|commune|banque|guichet|client|promo|article|produit|ean|siret|siren|tva|dossier|contrat|reference|ref|pays';
-const RE_CODE = new RegExp(`(?<![a-z0-9_.@-])code(?:\\s+(?!(?:${CODES_PUBLICS})(?![a-z]))[a-z0-9]+)?\\s*[:=]?\\s*(\\d(?:[ .-]?\\d){3,7})(?![\\d]|[.,]\\d)`, 'g');
+const RE_CODE = new RegExp(`(?<![a-z0-9_.@-])codes?(?:\\s+(?!(?:${CODES_PUBLICS})(?![a-z]))[a-z0-9]+)?\\s*[:=]?\\s*(\\d(?:[ .-]?\\d){3,7})(?![\\d]|[.,]\\d)`, 'g');
 // formulaires fiscaux (« code 2042 C PRO », « formulaire code 2044 ») : numéros publics, jamais des secrets
 const FORMULAIRES = new Set(['2031', '2033', '2035', '2042', '2044', '2047', '2061', '2065', '2066', '2069', '2072', '2074', '2079', '2083', '2086', '2573']);
 // une valeur qui n'est pas un secret : lieu, action à faire (en entier, sans chiffre)
 const LIEU = /^(?:(?:range|note|garde|enregistre|stocke|memorise|mis|se\s+trouve)\s+)?(?:(?:dans|voir|chez|sur)\s+)?(?:(?:le|la|les|l'|l’|mon|ma|mes|un|une|du|de|des|son|sa)\s*)*(?:gestionnaire|coffre|trousseau|bitwarden|keepass\w*|1password|icloud|lastpass|dashlane|proton\s*pass)(?![a-z0-9])[^0-9]*$/;
 const A_FAIRE = /^(?:a\s+(?:demander|changer|reinitialiser|refaire|recuperer|creer|definir|mettre\s+a\s+jour|retrouver)|oublie|perdu|change|modifie|expire|reinitialise|bloque|inconnu|perime)(?![a-z])[^0-9]*$/;
-// sans séparateur : description du moyen de connexion (« Mot de passe Google », « mot de passe + 2FA », « secret professionnel »)
-const DESCRIPTION = new Set(['google', 'apple', 'icloud', 'microsoft', 'outlook', 'hotmail', 'facebook', 'franceconnect', 'france', 'connect', 'amazon', 'free', 'orange', 'sfr', 'bouygues', 'ameli', 'impots', 'netflix', 'paypal',
-  'wifi', 'box', 'windows', 'banque', 'bancaire', 'compte', 'session', 'mail', 'du', 'de', 'la', 'le', 'l', 'des', 'en', 'ligne', 'mon', 'ma', 'seul', 'unique', 'fort', 'faible', 'provisoire', 'temporaire',
-  'site', 'sites', 'internet', 'web', 'code', 'qonto', 'airbnb', 'booking', 'leboncoin', 'linkedin', 'instagram', 'whatsapp', 'gmail', 'yahoo', 'laposte', 'edf', 'engie', 'urssaf', 'caf', 'bred', 'lcl', 'bnp', 'boursorama', 'n26', 'bunq', 'revolut', 'shine', 'vercel', 'github', 'notion', 'onedrive', 'dropbox', 'doctolib', 'navigo', 'sncf', 'uber', 'spotify', 'deezer', 'canal', 'disney', 'ovh', 'stripe', 'swile', 'alan', 'mutuelle', 'credit', 'agricole', 'societe', 'generale', 'caisse', 'epargne', 'postale', 'banquepopulaire', 'popular', 'cic', 'axa', 'maif', 'macif', 'matmut',
-  'habituel', 'actuel', 'nouveau', 'ancien', 'perso', 'personnel', 'professionnel', 'defense', 'medical', 'affaires', 'trop', 'court', 'long', 'valide', 'invalide', 'incorrect', 'errone', 'refuse', 'sms', 'application', 'appli']);
-// sans séparateur : verbes, participes et mots de liaison qui disent ce qu'on fait du mot de passe, pas sa valeur
-const VERBES = /^(?:changer|change|changes|changee|modifier|modifie|modifiee|renouveler|renouvele|reinitialiser|reinitialise|recevoir|recu|recue|envoyer|envoye|envoyee|reste|restera|est|sera|etait|oublie|oubliee|perdu|perdue|bloque|bloquee|expire|expiree|demander|demande|retrouver|retrouve|creer|cree|definir|defini|saisir|saisi|taper|tape|entrer|entre|noter|note|range|garde|stocke|enregistre|mis|mettre|utiliser|utilise|partager|partage|donner|donne|fournir|fourni|valide|invalide|requis|obligatoire|necessaire|incorrect|errone|refuse|faux|dans|par|pour|sur|voir|chez|via|avec|sans|de|du|des|a|au|aux|en|le|la|les|l|et|ou|qui|que|ne|n|pas|plus|deja|toujours|encore|il|elle|on|je|tu|nous|vous|ils|doit|faut|peut|va|vient|a|ont|avoir|etre|trop|tres|bien|mal)$/;
-const description = (v) => /^[+&/]|^(?:et|ou|avec|par|via|puis)\s/.test(v) || v.split(/[^a-z0-9]+/).filter(Boolean).every((w) => DESCRIPTION.has(w));
+// 4e relecture : plus de liste de sites. Après un mot-clé fort, tout le reste de la phrase est masqué, SAUF une indication sans
+// valeur : rien ; un lieu (voir…, dans…, chez…, trousseau, Bitwarden, carnet) ; un verbe ou participe de la liste, avec date
+// éventuelle (« réinitialisé le 12/11 », « reçu par SMS ») ; ou la façon de se connecter de l'écran des sites (« seul / site »,
+// « (code sur mail) », « + 2FA »). Masquer un nom de site par prudence est accepté (« mot de passe •••• »).
+const LIEU_G = /^(?:(?:il\s+|elle\s+)?(?:reste|est|range|rangee|note|notee|garde|gardee|stocke|stockee|enregistre|enregistree|memorise|mis|mise|se\s+trouve)\s+)?(?:dans|voir|chez)(?![a-z0-9])[^0-9]*$|^(?:(?:le|la|les|l|mon|ma|mes|un|une|du|de|des|son|sa)\s+)*(?:carnet|trousseau|bitwarden|keepass|coffre|gestionnaire)(?![a-z0-9])[^0-9]*$/;
+const VERBES = new Set(['changer', 'change', 'changee', 'changes', 'reinitialiser', 'reinitialise', 'reinitialisee', 'oublie', 'oubliee', 'recu', 'recue', 'envoye', 'envoyee', 'perdu', 'perdue',
+  'expire', 'expiree', 'gere', 'geree', 'modifie', 'modifiee', 'renouvele', 'renouvelee', 'bloque', 'bloquee']);
+const LIAISON = new Set(['a', 'le', 'la', 'les', 'l', 'par', 'du', 'de', 'des', 'en', 'au', 'sur', 'depuis', 'via', 'et', 'ou', 'sms', 'mail', 'email', 'courrier', 'telephone', 'poste', 'appli', 'application',
+  'hier', 'aujourd', 'hui', 'janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre', 'franck', 'moi']);
+const MODE = new Set(['seul', 'seule', 'unique', 'site', 'code', 'sur', 'par', 'mail', 'sms', 'email', '2fa', 'double', 'authentification', 'application', 'appli', 'et', 'ou', 'avec']);
+const DATE = /^(?:\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|20\d\d|\d{1,2}(?:er)?)$/;
+/** Vrai si la valeur n'est qu'une indication sans valeur (règle ci-dessus). @param {string} v */
+function indication(v) {
+  const mots = v.split(/[\s,;:()+&'’!?«»"“”]+/).filter(Boolean);
+  if (!mots.length || v === MASQUE || LIEU_G.test(v) || A_FAIRE.test(v)) return true;
+  if (/^(?:rien|aucun|aucune|neant|pas\s+de)(?![a-z])/.test(v) && !/\d/.test(v)) return true;
+  if (/^(?:[+&/]|(?:et|ou|avec|puis)\s)/.test(v) && !/\d/.test(v)) return true; // méthode combinée : « mot de passe + Certicode Plus », « et SecurPass »
+  if ((VERBES.has(mots[0]) || (mots[0] === 'a' && VERBES.has(mots[1] || ''))) && mots.every((w) => VERBES.has(w) || LIAISON.has(w) || DATE.test(w))) return true;
+  return mots.every((w) => MODE.has(w) || w === '/');
+}
 
 /** Clé de Luhn d'une suite de chiffres. @param {string} d */
 function luhn(d) {
@@ -59,7 +71,7 @@ function luhn(d) {
 /** Passages secrets du texte : [{ debut, fin }] (positions dans le texte d'origine), triés. @param {any} t */
 export function passagesSecrets(t) {
   const n = norm1(t).replace(RE_MAIL, blanc).replace(RE_IBAN, blanc);
-  /** @type {{ debut: number, fin: number }[]} */
+  /** @type {{ debut: number, fin: number, ressemble: boolean }[]} */
   const out = [];
   const finPhrase = (i) => { const e = /[;\n]|[.!?](?=\s|$)/.exec(n.slice(i)); if (!e) return n.length; const f = i + e.index; return /[!?]/.test(n[f]) && f > i && /\S/.test(n[f - 1]) ? f + (/^[!?]+/.exec(n.slice(f)) || [''])[0].length : f; };
   for (const m of n.matchAll(RE_FORT)) {
@@ -72,27 +84,14 @@ export function passagesSecrets(t) {
     if (sep && !n.slice(debutV, fin).trim() && n[fin] === '\n') { debutV = fin + 1; fin = finPhrase(debutV); }
     const brut = n.slice(debutV, fin);
     const v = brut.trim().replace(/^["'«“(\s]+|["'»”)\s]+$/g, '').trim();
-    if (!v || v === MASQUE || LIEU.test(v) || A_FAIRE.test(v)) continue;
-    if (!sep) {
-      // sans séparateur : la suite n'est une valeur que si elle ressemble à un mot de passe (chiffre, symbole, ou mot unique hors
-      // dictionnaire) ; les mots de description (Google, Free, site…) qui la précèdent ne sont pas masqués
-      if (description(v)) continue;
-      const mots = [...brut.matchAll(/[^\s,;()\/+&«»"“”]+/g)];
-      let k = 0;
-      while (k < mots.length && DESCRIPTION.has(mots[k][0].replace(/[^a-z0-9]/g, ''))) k++;
-      const reste = mots.slice(k);
-      if (!reste.length || VERBES.test(reste[0][0].replace(/[^a-z0-9]/g, ''))) continue;
-      const motPasse = /[^a-z]/.test(reste[0][0]) || (reste.length === 1 && !VERBES.test(reste[0][0]));
-      if (!motPasse) continue;
-      out.push({ debut: debutV + Number(reste[0].index), fin: debutV + brut.trimEnd().length });
-      continue;
-    }
-    const d = debutV + (brut.length - brut.trimStart().length);
-    out.push({ debut: d, fin: debutV + brut.trimEnd().length });
+    if (!v || LIEU.test(v) || indication(v)) continue;
+    const d = debutV + (brut.length - brut.trimStart().length), f = debutV + brut.trimEnd().length;
+    // ressemble : après un séparateur, ou avec chiffre ou symbole (sert à l'écran des sites, où un nom de site seul est un mode)
+    out.push({ debut: d, fin: f, ressemble: !!sep || /[^a-z\s'’-]/.test(n.slice(d, f)) });
   }
   for (const m of n.matchAll(RE_CODE)) {
     if (FORMULAIRES.has(m[1])) continue;
-    const fin = Number(m.index) + m[0].length; out.push({ debut: fin - m[1].length, fin });
+    const fin = Number(m.index) + m[0].length; out.push({ debut: fin - m[1].length, fin, ressemble: true });
   }
   // n° de carte : valide par Luhn ET dit comme tel (carte, CB, Visa, Mastercard juste avant) ou 16 chiffres groupés par 4 ;
   // jamais un numéro fiscal (13 chiffres) ni un n° de sécurité sociale
@@ -100,7 +99,7 @@ export function passagesSecrets(t) {
     const d = m[0].replace(/\D/g, ''), i = Number(m.index);
     const dite = /(?:carte|cb|visa|mastercard|master\s*card|amex|american\s+express)(?![a-z])[^.;\n\d]{0,25}$/.test(n.slice(Math.max(0, i - 40), i));
     const groupee = /^\d{4}([ -])\d{4}\1\d{4}\1\d{4}$/.test(m[0]);
-    if (d.length >= 13 && d.length <= 19 && luhn(d) && (dite || groupee)) out.push({ debut: i, fin: i + m[0].length });
+    if (d.length >= 13 && d.length <= 19 && luhn(d) && (dite || groupee)) out.push({ debut: i, fin: i + m[0].length, ressemble: true });
   }
   return out.sort((a, b) => a.debut - b.debut);
 }
@@ -108,6 +107,12 @@ export function passagesSecrets(t) {
 /** Vrai si le texte écrit un secret (règle ci-dessus). @param {any} t */
 export function contientSecret(t) {
   return passagesSecrets(t).length > 0;
+}
+
+/** Écran des sites (champ refusé, pas masqué) : secret seulement si un passage ressemble à une valeur (après « : », « = », « est »…,
+ *  ou avec chiffre ou symbole) ; « Mot de passe Google » y décrit le mode de connexion. @param {any} t */
+export function secretDeSaisie(t) {
+  return passagesSecrets(t).some((p) => p.ressemble);
 }
 
 /** Texte avec chaque passage secret remplacé par •••• ; n = nombre de passages masqués. @param {any} t */
@@ -137,19 +142,19 @@ export function masquerDans(v, profondeur = 0) {
 }
 
 /**
- * Entrée d'une note de Claude : un secret dans un champ « refuser » (le titre d'une fiche ou d'une discussion) = refus complet ;
- * ailleurs, la valeur entière est masquée (••••) jusqu'à la fin de la phrase, le reste est gardé et la réponse le dit.
+ * Entrée d'une note de Claude : tout passage secret est masqué (••••) jusqu'à la fin de la phrase, titre compris (4e relecture) ; le
+ * reste est gardé et la réponse le dit. Un champ « refuser » (vide par défaut) garde un refus complet pour qui le demande.
  * @param {any} a @param {{ refuser?: string[] }} [o] @returns {{ erreur: string } | { a: any, masques: number, attention?: string }}
  */
-export function preparerNote(a, { refuser = ['titre'] } = {}) {
+export function preparerNote(a, { refuser = [] } = {}) {
   if (secretDans(refuser.map((k) => a && a[k]))) return { erreur: MESSAGE_SECRET };
   const m = masquerDans(a || {});
   if (!m.n) return { a, masques: 0 };
-  return { a: m.v, masques: m.n, attention: `${m.n} passage(s) qui ressemblaient à un mot de passe, un code ou un n° de carte ont été masqués (${MASQUE}) ; le reste est enregistré.` };
+  return { a: m.v, masques: m.n, attention: `${m.n} passage(s) qui ressemblaient à un mot de passe, un code ou un n° de carte ont été masqués (${MASQUE})${secretDans(a && a.titre) ? ', titre compris' : ''} ; le reste est enregistré.` };
 }
 
-/** retenir (mémoire des discussions) : titre refusé, tout le reste masqué. @param {any} a */
-export const preparerRetenir = (a) => preparerNote(a, { refuser: ['titre'] });
+/** retenir (mémoire des discussions) : tout est masqué, titre compris, et la réponse le dit. @param {any} a */
+export const preparerRetenir = (a) => preparerNote(a, { refuser: [] }); // 4e relecture : titre masqué aussi, plus refusé
 
 /** Enveloppe le run d'un outil de notes : entrée masquée (ou refusée pour un titre), réponse qui le dit.
  * @param {(a: any) => Promise<any>} run @param {{ refuser?: string[] }} [o] */

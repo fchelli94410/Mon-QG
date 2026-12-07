@@ -170,32 +170,28 @@ test('V3 : les 10 cas sont dans ce fichier, et un seul raté bloque la mise en l
 
 // Suites demandées à la relecture du 06/12 : mot de passe dans une note de mémoire (vrai chemin retenir / noter_journal /
 // maj_dossier), « justifié » posé sans papier, banque vide. Valeurs inventées (« Xx-faux-123 »), jamais un vrai secret.
-test('V3 suite 1 : mot de passe dans une note → titre de fiche ou de discussion refusé sans rien envoyer ; ailleurs masqué jusqu’à la fin de la phrase et dit', async () => {
-  const { retenirDiscussion } = await import('../api/_souvenirs.js');
+test('V3 suite 1 : mot de passe dans une note → masqué jusqu’à la fin de la phrase, titre compris (4e relecture : plus de refus), et dit', async () => {
   const { OUTILS: NOTES } = await import('../api/_outils_notes.js');
   const { OUTILS: DOSSIERS } = await import('../api/_outils_dossiers.js');
+  const { preparerRetenir } = await import('../api/_secret.js');
   const run = (liste, nom) => liste.find((o) => o.name === nom).run;
   const avant = globalThis.fetch;
-  let appels = 0;
-  globalThis.fetch = async () => { appels++; throw new Error('aucun envoi attendu'); };
+  const envois = [];
+  globalThis.fetch = async (_u, o) => { envois.push(String((o && o.body) || '')); throw new Error('arrêt du test'); };
   try {
-    const essais = [
-      () => retenirDiscussion({ titre: 'mot de passe : Xx-faux-123', resume: 'accès banque' }),
-      () => run(NOTES, 'retenir')({ titre: 'mdp=Xx-faux-123' }),
-      () => run(DOSSIERS, 'maj_dossier')({ titre: 'Banque mdp Xx-faux-123', nouveau: true, objectif: 'x' })
-    ];
-    for (const [i, e] of essais.entries()) {
-      const r = await e();
-      assert.equal(r.ok, false, `essai ${i}`);
-      assert.match(r.erreur, /mot de passe ou un code/, `essai ${i}`);
-      assert.doesNotMatch(JSON.stringify(r), /Xx-faux-123/, `essai ${i} : la valeur n’est jamais recopiée`);
+    for (const e of [() => run(NOTES, 'retenir')({ titre: 'mdp=Xx-faux-123', resume: 'accès banque' }), () => run(DOSSIERS, 'maj_dossier')({ titre: 'Banque mdp Xx-faux-123', nouveau: true, objectif: 'x' })]) {
+      const r = await Promise.resolve().then(e).catch((x) => ({ ok: false, erreur: x.message }));
+      assert.doesNotMatch(JSON.stringify(r), /Xx-faux-123/, 'la valeur n’est jamais recopiée');
     }
-    assert.equal(appels, 0, 'refusé avant toute écriture (Supabase, Notion)');
   } finally { globalThis.fetch = avant; }
+  assert.doesNotMatch(envois.join('\n'), /Xx-faux-123/, 'ni envoyée');
+  const ps = /** @type {any} */ (preparerRetenir({ titre: 'mot de passe : Xx-faux-123', resume: 'accès banque' }));
+  assert.deepEqual([ps.a.titre, ps.a.resume, ps.masques], ['mot de passe : ••••', 'accès banque', 1]);
+  assert.match(ps.attention, /masqués \(••••\), titre compris/);
   // ailleurs (résumé du journal, références d'une fiche) : la valeur entière est masquée, le reste part, la réponse le dit
   const { avecSecretsMasques } = await import('../api/_secret.js');
   let recu = null;
-  const enveloppe = avecSecretsMasques(async (a) => { recu = a; return { ok: true }; }, { refuser: ['titre'] });
+  const enveloppe = avecSecretsMasques(async (a) => { recu = a; return { ok: true }; });
   const r = await enveloppe({ titre: 'Banque fausse', references: 'identifiant : faux.client\nmot de passe : Soleil Levant 94\nn° client : 123' });
   assert.deepEqual([r.ok, r.masques], [true, 1]);
   assert.match(r.attention, /masqués/);
@@ -282,13 +278,13 @@ test('V3 suite 4 : règle du secret → valeur après un mot-clé fort bloquée 
     'mot de passe : Soleil Levant 94', 'carte 4970 1012 3456 7893', 'mot de passe Free : Soleil', 'identifiant franck94, mot de passe Soleil', 'le mot de passe est soleil', 'Mot-de-passe: Soleil', 'pin 2026'];
   const passent = ['Pass Navigo : 86,40 €', 'Pass Navigo : n° 12345678', 'pass culture : 300 euros', 'pass : 2 adultes', 'Mon pass est valable jusqu’en 2027', 'code postal 94410', 'code NAF 6820A',
     'IBAN FR76 3000 6000 0112 3456 7890 189', 'le loyer est 650', 'statut : payé', 'RDV : lundi', 'Mot de passe : dans Bitwarden', 'MDP : Keepass', 'Mot de passe : voir le trousseau iCloud',
-    'Mot de passe : à demander', 'Mot de passe Google', 'mot de passe + 2FA', 'secret professionnel', 'code : 403 sur le robot', 'code SIRET 12345678900012', 'carte 4970 1012 3456 7890 (clé de Luhn fausse)'];
+    'Mot de passe : à demander', 'mot de passe + 2FA', 'secret professionnel', 'code : 403 sur le robot', 'code SIRET 12345678900012', 'carte 4970 1012 3456 7890 (clé de Luhn fausse)'];
   for (const t of bloquees) assert.equal(contientSecret(t), true, `raté : ${t}`);
   for (const t of passent) assert.equal(contientSecret(t), false, `faux refus : ${t}`);
   assert.equal(masquerSecrets('mot de passe : Soleil Levant 94. Rappeler lundi.').texte, 'mot de passe : ••••. Rappeler lundi.', 'toute la valeur, pas un seul mot');
   assert.equal(masquerSecrets('carte 4970 1012 3456 7893 expire en 2028').texte, 'carte •••• expire en 2028');
   // tolérés : masqués, jamais un refus complet (le reste de la note est gardé)
-  for (const t of ['le mdp est trop court', 'mot de passe : il faut le changer']) assert.ok(!/^••••$/.test(masquerSecrets(t).texte), t);
+  for (const t of ['le mdp est trop court', 'mot de passe : il faut le changer', 'Mot de passe Google']) assert.ok(!/^••••$/.test(masquerSecrets(t).texte), t);
   // aucune régression sur l'écran des sites : les secrets que refusait l'ancienne règle le restent
   for (const mode of ['mot de passe Secret123', 'mdp: azerty12', 'code SMS 123456', 'PIN 1234', 'faux mdp: abc123', 'code SMS : 123456', 'carte PIN 1234', 'franck mot de passe Secret123', 'faux mdp abc123']) {
     assert.match(/** @type {any} */ (S.controlerSaisie({ ...FICHE_SITE, mode })).erreur, /mot de passe ou un code/, mode);
@@ -385,13 +381,12 @@ test('V3 constat 1 : compte sans date d’ouverture attendu dès janvier (BRED l
   assert.match(r.raison, /BRED : aucun relevé lu pour 2026-01 à 2026-03/);
 });
 
-test('V3 constat 2 : relevé sans opération = illisible ; couverture = mois du nom ET mois des lignes', async () => {
+test('V3 constat 2 : relevé sans opération ni période = illisible ; couverture = période écrite, sinon mois du nom (4e relecture)', async () => {
   const { couvertureDesReleves, comptesManquants } = await import('../api/_banque_juge.js');
-  const cov = couvertureDesReleves([releve('BRED', '2026-06', { du: '2026-04-03', au: '2026-06-29' })]);
-  assert.deepEqual(comptesManquants({ couverture: cov, comptes: [{ compte: 'BRED', ouvert: '2026-04-01' }], an: 2026, maintenant: T3 }).map((x) => x.mois[0]), ['2026-07'], 'avril à juin couverts');
+  const cov = couvertureDesReleves([{ compte: 'BRED', nom: 'export.pdf', du: '2026-04-01', au: '2026-06-30' }]);
+  assert.deepEqual(comptesManquants({ couverture: cov, comptes: [{ compte: 'BRED', ouvert: '2026-04-01' }], an: 2026, maintenant: T3 }).map((x) => x.mois[0]), ['2026-07'], 'période d’avril à juin couverte');
   const robot = lire('robots/pointage-run.mjs');
-  assert.match(robot, /if \(!lues\.length\) \{ relevesNonLus\.push\(\{ compte: rel\.compte, nom: rel\.nom, raison: texte\.trim\(\) \? 'aucune opération lue/, '0 opération = non lu, dit');
-  assert.match(robot, /\.\.\.\(m\[1\] \? \{ mois: .*\.\.\.\(dates\.length \? \{ du: dates\[0\], au: dates\[dates\.length - 1\] \}/, 'mois du nom et dates des lignes');
+  assert.match(robot, /if \(!lues\.length && \(!texte\.trim\(\) \|\| !\(periode \|\| \(m\[1\] && \/solde\/i\.test\(texte\)\)\)\)\) \{ relevesNonLus\.push/, 'texte vide ou sans période = non lu, dit');
 });
 
 test('V3 constat 3 : comptes { compte, ouvert, ferme } (perso et LMNP), fermé plus attendu, compte exact (bunq Arles ≠ bunq Montevrain)', async () => {
@@ -407,16 +402,18 @@ test('V3 constat 3 : comptes { compte, ouvert, ferme } (perso et LMNP), fermé p
   assert.deepEqual(comptesManquants({ couverture: bunq, comptes: ['bunq'], an: 2026, maintenant: T3 }), [{ compte: 'bunq Montevrain', mois: ['2026-09', '2026-10'] }], 'Arles ne couvre pas Montevrain');
   assert.deepEqual(comptesManquants({ couverture: bunq, comptes: ['bunq Arles'], an: 2026, maintenant: T3 }), [], 'compte exact');
   assert.match(lire('api/_lmnp.js'), /Array\.isArray\(x\) \? \[x\[0\], x\[1\], x\[2\] \|\| \{\}\] : \[x\.dossier \|\| x\.compte, x\.compte, x\]/, 'LMNP : objet { dossier, compte, ouvert, ferme } accepté');
-  assert.match(lire('api/_lmnp.js'), /comptes: COMPTES_POINTES\.map\(\(\[, compte, o\]\) => \(\{ ouvert: o\.ouvert, ferme: o\.ferme, compte \}\)\)/);
+  assert.match(lire('api/_lmnp.js'), /comptes: comptesAttendus\(COMPTES_POINTES, POINTAGE\.biensCompte\)/);
 });
 
-test('V3 constat 4 : sans valeur donnée, rien n’est masqué (verbes, sites, lieux ; « secret » seulement suivi d’un séparateur)', async () => {
+test('V3 constat 4 : sans valeur donnée, rien n’est masqué (verbes, lieux ; « secret » seulement suivi d’un séparateur) ; un nom de site peut l’être', async () => {
   const { contientSecret, masquerSecrets } = await import('../api/_secret.js');
-  for (const t of ['Changer le mot de passe Qonto', 'mot de passe Airbnb', 'Secret bancaire et succession', 'Le secret professionnel s’applique aux notaires.', 'Mot de passe Free changé',
-    'mdp reçu par SMS le 12/11', 'mot de passe envoyé par courrier', 'Le mot de passe reste dans le trousseau iCloud', 'mot de passe : voir Bitwarden, entrée Free', 'mode : mot de passe (Bitwarden)']) {
+  for (const t of ['Secret bancaire et succession', 'Le secret professionnel s’applique aux notaires.', 'mdp reçu par SMS le 12/11', 'mot de passe envoyé par courrier',
+    'Le mot de passe reste dans le trousseau iCloud', 'mot de passe : voir Bitwarden, entrée Free', 'mode : mot de passe (Bitwarden)']) {
     assert.equal(contientSecret(t), false, t);
     assert.equal(masquerSecrets(t).texte, t);
   }
+  // nom de site masqué par prudence : accepté (4e relecture)
+  for (const t of ['Changer le mot de passe Qonto', 'mot de passe Airbnb', 'Mot de passe Free changé']) assert.match(masquerSecrets(t).texte, /^(?:Changer le )?[Mm]ot de passe (?:••••)$/, t);
   assert.equal(S.listeDeDepart().liste.length, 46, 'les fiches de départ « Mot de passe seul / site », « Mot de passe (code sur mail) » passent');
   for (const t of ['mot de passe Soleil', 'mdp Free soleil94', 'secret : Soleil']) assert.equal(contientSecret(t), true, t);
 });
@@ -439,7 +436,7 @@ test('V3 constat 7 : « ! » et « ? » finaux masqués, « => » gardé, « PIN
   assert.equal(masquerSecrets('mdp : Soleil94! Rappeler lundi').texte, 'mdp : •••• Rappeler lundi');
   assert.equal(masquerSecrets('mot de passe : Rex? Voir demain').texte, 'mot de passe : •••• Voir demain');
   assert.equal(masquerSecrets('MDP Qonto => Xx-faux-1').texte, 'MDP Qonto => ••••');
-  assert.equal(masquerSecrets('PIN code 1234').texte, 'PIN code ••••');
+  assert.doesNotMatch(masquerSecrets('PIN code 1234').texte, /1234/);
   for (const t of ['code 2042 C PRO', 'formulaire code 2044']) assert.equal(contientSecret(t), false, t);
 });
 
@@ -452,4 +449,82 @@ test('V3 constat 8 : statutJuge dans le robot du pointage, la note de frais et l
   assert.match(lire('robots/pointage-run.mjs'), /lignes\.filter\(\(x\) => statutJuge\(x\) === 'à justifier'\)/);
   assert.match(lire('public/depenses.js'), /surCompte\.filter\(\(l\) => statutJuge\(l\) !== 'à justifier'\)/);
   assert.match(lire('api/_lmnp.js'), /statutJuge: statutJuge\(l\)/, 'le serveur donne le statut jugé à l’écran');
+});
+
+// 4e relecture (07/12) : un test par constat
+const LMNP_CFG = JSON.parse(lire('config/lmnp.json'));
+const { POINTAGE: PT } = await import('../api/_config.js');
+const SOUS_BUNQ = ['bunq Arles', 'bunq Courbevoie', 'bunq LeHavre', 'bunq Montevrain'];
+const parMoisPeriode = (compte, mois) => mois.map((m) => { const [a, n] = m.split('-').map(Number), p = n === 1 ? `${a - 1}-12` : `${a}-${String(n - 1).padStart(2, '0')}`; return { compte, nom: `${m} ${compte}.pdf`, du: `${p}-28`, au: `${m}-27`, operations: 3 }; });
+
+test('V3 r4 constat 1 : relevé « du 28 au 27 » = son mois, jamais tous les mois entre ses lignes ; sans celui de mai, mai manque', async () => {
+  const { jugerDebitsPerso } = await import('../api/_banque_societe.js');
+  const { moisDeLaPeriode, couvertureDesReleves } = await import('../api/_banque_juge.js');
+  assert.deepEqual(moisDeLaPeriode('2026-04-28', '2026-05-27'), ['2026-05']);
+  const r = jugerDebitsPerso({ lignes: [], releves: parMoisPeriode('BRED', MOIS10.filter((m) => m !== '2026-05')) }, { comptes: ['BRED'] }, T3, { attendue: true, an: 2026 });
+  assert.deepEqual([r.etat, r.comptesManquants], ['contrôle impossible', [{ compte: 'BRED', mois: ['2026-05'] }]]);
+  assert.deepEqual(couvertureDesReleves([{ compte: 'BRED', mois: '2026-06' }]).map((c) => c.du), ['2026-06-01'], 'sans période : le mois du nom');
+});
+
+test('V3 r4 constat 2 : sous-comptes bunq attendus d’après config/pointage.json, pas seulement ceux déjà vus', async () => {
+  const { comptesAttendus } = await import('../api/_banque_juge.js');
+  const attendus = comptesAttendus(LMNP_CFG.comptesPointes, PT.biensCompte).map((c) => c.compte);
+  for (const c of SOUS_BUNQ) assert.ok(attendus.includes(c), c);
+  assert.ok(!attendus.includes('bunq'));
+  const cov = SOUS_BUNQ.slice(0, 3).flatMap((c) => MOIS10.map((m) => ({ compte: c, du: `${m}-01`, au: `${m}-28` })));
+  const r = jugerBanque([], T3, { attendue: true, an: 2026, couverture: cov, comptes: comptesAttendus(LMNP_CFG.comptesPointes, PT.biensCompte).filter((c) => c.compte.startsWith('bunq')) });
+  assert.equal(r.etat, 'contrôle impossible');
+  assert.match(r.raison, /bunq Montevrain : aucun relevé lu pour 2026/);
+});
+
+test('V3 r4 constat 3 : exports cumulés = période lue (texte ou nom) ; sous-compte déclaré { dossier: "bunq", compte, ouvert } lu par lireBunq et attendu dès son ouverture', async () => {
+  const { periodeDuReleve } = await import('../robots/pointage.mjs');
+  const { comptesAttendus, familleBunq, comptesManquants, couvertureDesReleves } = await import('../api/_banque_juge.js');
+  assert.deepEqual(periodeDuReleve('bunq Arles 2026-01-01_2026-06-30.pdf', ''), { du: '2026-01-01', au: '2026-06-30' });
+  assert.deepEqual(periodeDuReleve('N26 export.pdf', 'Relevé de compte 01.01.2026 - 30.06.2026'), { du: '2026-01-01', au: '2026-06-30' });
+  assert.deepEqual(periodeDuReleve('Trade Republic.pdf', 'Période du 1er janvier 2026 au 30 juin 2026'), { du: '2026-01-01', au: '2026-06-30' });
+  const cfg = [...LMNP_CFG.comptesPointes, { dossier: 'bunq', compte: 'bunq Montevrain', ouvert: '2026-05' }];
+  assert.equal(familleBunq('bunq', 'bunq Montevrain'), true, 'lecteur choisi sur la famille, pas sur le nom exact');
+  assert.match(lire('api/_lmnp.js'), /familleBunq\(d, c\) \? 'bunq' : c/, 'sourcesPointage : dossier bunq lu une fois, en famille bunq');
+  const mtv = comptesAttendus(cfg, PT.biensCompte).find((c) => c.compte === 'bunq Montevrain');
+  assert.deepEqual(mtv, { compte: 'bunq Montevrain', ouvert: '2026-05' });
+  const cov = couvertureDesReleves([{ compte: 'bunq Montevrain', nom: 'export.pdf', du: '2026-05-01', au: '2026-10-31' }]);
+  assert.deepEqual(comptesManquants({ couverture: cov, comptes: [mtv], an: 2026, maintenant: T3 }), [], 'rien avant mai');
+});
+
+test('V3 r4 constat 4 : relevé lisible avec période ou solde mais 0 opération = « lu, 0 opération », mois couvert', async () => {
+  const robot = lire('robots/pointage-run.mjs');
+  assert.match(robot, /if \(!lues\.length && \(!texte\.trim\(\) \|\| !\(periode \|\| \(m\[1\] && \/solde\/i\.test\(texte\)\)\)\)\)/, 'seul un texte vide ou sans période est illisible');
+  assert.match(robot, /if \(periode \|\| m\[1\]\) relevesLus\.push\(\{ compte: rel\.compte, nom: rel\.nom, \.\.\.\(periode \|\| \{ mois: `\$\{m\[1\]\}-\$\{m\[2\]\}` \}\), operations: lues\.length \}\)/);
+  const { jugerDebitsPerso } = await import('../api/_banque_societe.js');
+  const rel = MOIS10.map((m) => ({ compte: 'BRED', nom: `${m} BRED.pdf`, mois: m, operations: m === '2026-08' ? 0 : 4 }));
+  assert.equal(jugerDebitsPerso({ lignes: [], releves: rel }, { comptes: ['BRED'] }, T3, { attendue: true, an: 2026 }).etat, 'ok', 'août sans opération : couvert');
+});
+
+test('V3 r4 constat 5 : fichier « bunq » sans sous-compte à côté des sous-comptes : rangé par contenu ou « à renommer », aucun faux rouge sur les autres', async () => {
+  const { compteBunq, comptesAttendus } = await import('../api/_banque_juge.js');
+  assert.equal(compteBunq('2026-03 bunq.pdf', SOUS_BUNQ), 'bunq');
+  assert.equal(compteBunq('2026-03 bunq Montévrain.pdf', SOUS_BUNQ), 'bunq Montevrain');
+  const cov = [...SOUS_BUNQ.flatMap((c) => MOIS10.map((m) => ({ compte: c, du: `${m}-01`, au: `${m}-28` }))), { compte: 'bunq', du: '2026-03-01', au: '2026-03-28' }];
+  const comptes = comptesAttendus(LMNP_CFG.comptesPointes, PT.biensCompte).filter((c) => c.compte.startsWith('bunq'));
+  assert.deepEqual([jugerBanque([], T3, { attendue: true, an: 2026, couverture: cov, comptes }).etat], ['ok']);
+  assert.match(lire('robots/pointage-run.mjs'), /if \(trouve\.length === 1\) rel\.compte = trouve\[0\];\n\s*else \{ relevesNonLus\.push\(\{ compte: 'bunq', nom: rel\.nom, raison: 'fichier bunq sans sous-compte : à renommer/);
+});
+
+test('V3 r4 constat 6 : après un mot-clé fort tout est masqué sauf une indication sans valeur ; titre masqué, plus refusé ; « codes secours »', async () => {
+  const { contientSecret, masquerSecrets, preparerNote } = await import('../api/_secret.js');
+  // 4 faux négatifs de la relecture : masqués
+  for (const t of ['mdp Fortuneo Soleil94', 'mdp Malt Azerty', 'mdp France Travail Paris75!', 'codes secours 1234 5678']) {
+    assert.equal(contientSecret(t), true, t);
+    assert.doesNotMatch(masquerSecrets(t).texte, /Soleil94|Azerty|Paris75|1234/, t);
+  }
+  assert.equal(masquerSecrets('mdp France Travail Paris75!').texte, 'mdp ••••');
+  // 10 faux positifs : rien de masqué
+  for (const t of ['mot de passe Doctolib : réinitialisé le 12/11', 'mot de passe : voir carnet rouge', 'secret : rien de spécial', 'Secret bancaire et succession', 'Le secret professionnel s’applique aux notaires.',
+    'mdp reçu par SMS le 12/11', 'mot de passe envoyé par courrier', 'Le mot de passe reste dans le trousseau iCloud', 'mot de passe : voir Bitwarden, entrée Free', 'mode : mot de passe (Bitwarden)']) assert.equal(masquerSecrets(t).texte, t, t);
+  for (const t of ['mot de passe oublié', 'mot de passe à changer', 'mot de passe géré par Franck', 'mot de passe changé le 3 novembre', 'mot de passe expiré']) assert.equal(contientSecret(t), false, t);
+  assert.equal(masquerSecrets('mot de passe Fortuneo').texte, 'mot de passe ••••', 'nom de site masqué par prudence : accepté');
+  const r = /** @type {any} */ (preparerNote({ titre: 'Banque mdp Xx-faux-123', objectif: 'x' }));
+  assert.deepEqual([r.a.titre, 'erreur' in r], ['Banque mdp ••••', false]);
+  assert.match(r.attention, /titre compris/);
 });
