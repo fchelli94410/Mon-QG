@@ -319,3 +319,23 @@ test('2e relecture MINEUR : api/_gestion.js sans lignes entassées : morceaux so
   const deb = fs.readFileSync(new URL('../api/_gestion_debits.js', import.meta.url), 'utf8');
   for (const f of ['releveDecembre', 'controlesSociete', 'controlesOuErreur', 'constatsFactures']) assert.match(deb, new RegExp(`export async function ${f}`));
 });
+
+// ---------- 3e relecture du 07/12 : exception V5 seulement pour les vrais justificatifs ----------
+const pasFact = (id, nom) => ({ id, nom, societe: 'fci', alertes: [], infos: ['pas une facture'], annee: 2025 });
+test('3e relecture : quittance, reçu, avis d’échéance « pas une facture » : justifient toujours au centime (règle V5)', () => {
+  const q = { id: 'q1', nom: '2025-03-01 Quittance loyer Dupont 500,00 €.pdf' };
+  const r = juger([op('2025-03-03', 'Prlv Dupont loyer', 500)], [q], [pasFact('q1', q.nom)], { an: 2025 });
+  assert.equal(r.lignes[0].statut, 'justifié');
+  assert.equal(r.lignes[0].justif, q.nom);
+  const recu = { id: 'q2', nom: '2025-03-05 Reçu Dupont 120,00 €.pdf' };
+  assert.equal(juger([op('2025-03-06', 'Vir Dupont', 120)], [recu], [pasFact('q2', recu.nom)], { an: 2025 }).lignes[0].statut, 'justifié');
+});
+test('3e relecture : devis, proforma, quote, bon de commande ou autre « pas une facture » : jamais un justificatif, même au centime', () => {
+  const d = [op('2025-03-06', 'Vir Dupont', 120)];
+  for (const nom of ['2025-03-05 Devis Dupont 120,00 €.pdf', '2025-03-05 Proforma Dupont 120,00 €.pdf', '2025-03-05 Dupont quote 120,00 €.pdf', '2025-03-05 Bon de commande Dupont 120,00 €.pdf']) {
+    assert.equal(juger(d, [{ id: 'd1', nom }], [pasFact('d1', nom)], { an: 2025 }).lignes[0].statut, 'à justifier', nom);
+    assert.equal(juger(d, [{ nom }], undefined, { an: 2025 }).lignes[0].statut, 'à justifier', `${nom} sans contrôle`);
+  }
+  const contrat = '2025-03-05 Dupont contrat 120,00 €.pdf';
+  assert.equal(juger(d, [{ id: 'c1', nom: contrat }], [pasFact('c1', contrat)], { an: 2025 }).lignes[0].statut, 'à justifier', 'hors liste blanche : mis de côté');
+});

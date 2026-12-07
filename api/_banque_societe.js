@@ -102,6 +102,7 @@ function rapprocherGroupes(lignes, fs, pris, prendre) {
  *   Amazon, Workspace ou Ads Google…), le libellé doit dire LE service de la facture, sinon question (jamais rapprochée) ;
  * - taux estimé (moyenne BCE de l'année pas encore publiée) : débit « à confirmer (taux estimé) », jamais « justifié ».
  */
+const JUSTIFIANTS = new RegExp(CONFIG_FACTURES.justificatifsSansFacture, 'i'), JAMAIS = new RegExp(CONFIG_FACTURES.jamaisJustificatif, 'i');
 const SERVICES = (CONFIG_FACTURES.servicesParMarque || []).map((m) => ({ marque: new RegExp(m.marque, 'i'), services: m.services.map((s) => ({ nom: s.service, fournisseur: new RegExp(s.fournisseur, 'i'), libelles: s.libelles.map((x) => new RegExp(x, 'i')) })) }));
 /** Marque à plusieurs services de la facture, et son service s'il est reconnu. @param {any} f @param {any} c */
 export function serviceDe(f, c) {
@@ -236,6 +237,11 @@ export function jugerDebitsSociete({ operations, fichiers, regles = [], decision
   const aCote = (f) => { prendre(f); pris.add(f); for (const x of fs) if (nomSans(x) === nomSans(f)) pris.add(x); };
   for (const c of ctl) if (parId.has(c.id) && c.devise && c.devise !== 'EUR') aCote(parId.get(c.id));
   const horsNom = new Set(ctl.filter((c) => parId.has(c.id) && pasFacture(c)).map((c) => parId.get(c.id)));
+  // 3e relecture : seuls les vrais justificatifs (quittance, reçu, avis d'échéance, attestation de paiement : liste blanche de
+  // config/factures.json) gardent la règle V5 du montant au centime ; tout autre « pas une facture » est mis de côté ; un devis,
+  // proforma, quote, estimation ou bon de commande ne justifie jamais un débit (contrôlé ou non)
+  for (const f of horsNom) if (!JUSTIFIANTS.test(plat(f.nom))) aCote(f);
+  for (const f of fs) if (JAMAIS.test(plat(f.nom))) pris.add(f);
   const viseDevise = new Set(enDevise.flatMap((x) => { const k = candidatsDevise(x, debits); return [...(k.precis || []), ...(k.imprecis || [])].map((y) => y.l); }));
   const regleDe = (o) => regles.find((r) => r && r.re && (!r.comptes || r.comptes.includes(o.compte)) && (!r.sens || r.sens === 'debit') && (r.re instanceof RegExp ? r.re : new RegExp(r.re, 'i')).test(o.libelle));
   for (const o of debits) {

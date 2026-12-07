@@ -394,5 +394,8 @@
     }
    ]
   }
- ]
+ ],
+ "//justificatifsSansFacture": "07/12 (COL21, 3e relecture) : pièces qui ne sont pas des factures mais justifient un débit (règle V5 : montant au centime dans le nom) : liste blanche. Toute autre pièce « pas une facture » est mise de côté ; un devis, proforma, quote, estimation ou bon de commande ne justifie JAMAIS un débit, même avec un montant au centime dans le nom.",
+ "justificatifsSansFacture": "quittance|re[cç]u|receipt|avis d.?[ée]ch[ée]ance|[ée]ch[ée]ancier|attestation de (?:paiement|r[eè]glement|versement)|appel de (?:loyer|fonds|cotisation)",
+ "jamaisJustificatif": "\\bdevis\\b|pro ?-?forma|\\bquote\\b|\\bquotation\\b|\\bestimat(?:e|ion)\\b|bon de commande|purchase order"
 }
