@@ -567,7 +567,7 @@
   }
   const quandFr = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(' ', ' à ') : '');
   const VOY = { ok: '🟢', panne: '🔴', jamais: '⚪', encours: '🔵', inconnu: '⚪' };
-  const methodesChoix = () => [['mail', 'Arrive par mail (rangé tout seul)'], ...SITES_ROBOTS.map((s) => ['robot:' + s.id, 'Robot du site ' + s.nom]), ['seance', 'Séance codes du 10 (code SMS)'], ['toi', 'À fournir par toi'], ['pointage', 'Contrôlé sur les relevés bancaires']];
+  const methodesChoix = () => [['mail', 'Arrive par mail (rangé tout seul)'], ...SITES_ROBOTS.map((s) => ['robot:' + s.id, 'Robot du site ' + s.nom]), ['seance', 'Séance codes SMS (date calculée, onglet Agenda des sites)'], ['toi', 'À fournir par toi'], ['pointage', 'Contrôlé sur les relevés bancaires']];
   function vueCollecte() {
     const c = collecteEtat;
     if (!c || c.charge) return '<p class="charge">Lecture des automatismes…</p>';
@@ -639,7 +639,7 @@
     if (c.startsWith('robot:')) return { auto: 'robot', texte: `Robot du site ${NOMS_SITES[c.slice(6)] || c.slice(6)}` };
     if (c === 'pointage') return { auto: 'robot', texte: `Contrôlé chaque mois sur les relevés bancaires : ${doc.ou}` };
     if (c.startsWith('api:')) return { auto: 'robot', texte: `${doc.ou} — à brancher` };
-    if (c === 'seance') return { auto: 'seance', texte: `Séance codes du 10 (toi tu tapes le code SMS, Claude télécharge) : ${doc.ou}` };
+    if (c === 'seance') return { auto: 'seance', texte: `Séance codes SMS, à la date de l'agenda (toi tu tapes le code SMS, Claude télécharge) : ${doc.ou}` };
     return { auto: 'non', texte: `À télécharger par toi : ${doc.ou}` };
   }
   const QUAND = { mois: 'Chaque mois', trimestre: 'Chaque trimestre', an: 'Chaque année', 'an+1': "Chaque année (reçu l'année suivante)", 'an-1': "Chaque année (exercice précédent)", unique: 'Une fois' };
