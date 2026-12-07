@@ -251,7 +251,7 @@ test('1re relecture 4 et 2e relecture 5 : relance tant qu’un chiffre de l’av
   assert.deepEqual(chiffresARelire({ annee2025: [prouvee(26749)] }), []);
   // perso.json : listé tant que pas prouvé par une note du même montant
   const perso = { annee2025: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 27655 }], avis: { rfr: 26749, tmi: 11, rembourseLe: '2026-07-24' } } };
-  assert.deepEqual(chiffresARelire({}, perso).map((c) => [c.libelle, c.montant, c.source]), [['Revenus de gérant (case 1GB)', 27655, 'config/perso.json'], ['avis.rfr', 26749, 'config/perso.json']]);
+  assert.deepEqual(chiffresARelire({}, perso).map((c) => [c.libelle, c.montant, c.source]), [['Revenus de gérant (case 1GB)', 27655, 'config/perso.json'], ['Revenu fiscal de référence', 26749, 'config/perso.json']]);
   assert.deepEqual(chiffresARelire({ annee2025: [prouvee(26749)] }, perso).map((c) => c.montant), [27655]);
   // avis : relancé tant qu'un seul chiffre de l'année n'est pas prouvé
   const f = [{ nom: '2026 - Avis impot 2026 sur revenus 2025.pdf', dossier: D }];

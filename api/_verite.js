@@ -13,6 +13,7 @@
 // impossible » : mêmes règles, gardées là-bas (pas doublées ici). Secrets écrits : api/_secret.js.
 
 import { enFile } from './_porte.js';
+import { PERSO } from './_config.js'; // libellés de config/perso.json dans le dictionnaire des libellés (6e relecture)
 export const STATUTS = /** @type {const} */ (['vérifié', 'à revérifier', 'non vérifiable', 'contrôle impossible', 'non vérifié', 'compte clos', 'aucun document attendu']);
 export const STATUT_DEFAUT = 'non vérifié';
 export const JOURS_ALERTE = 7; // « contrôle impossible » depuis plus de 7 jours = alerte
@@ -126,7 +127,7 @@ const ESP = '[ \\u00a0\\u202f]';
 const RE_MONTANT = new RegExp(`(?<![\\d,.])(?:(\\d{1,3}(?:,\\d{3})+)\\.(\\d{2})|(\\d{1,3}(?:(?:${ESP}|\\.)\\d{3})+|\\d+)(?:[,.](\\d{1,2}))?)(?!\\d)(?![A-Za-z]{2}\\b)`, 'g');
 const EURO = /^\s*(€|eur\b|euros?\b)/i;
 const PARTS = /(nombre\s+de\s+parts?|\bparts?\s*:)\s*$/i;
-/** Nombres d'un texte, dans l'ordre : [{ c (centimes), i (début), fin, faible }]. @param {any} texte */
+/** Nombres d'un texte, dans l'ordre : [{ c (centimes), i (début), fin, faible (false ou son genre) }]. @param {any} texte @returns {{ c: number, i: number, fin: number, faible: any }[]} */
 function lireNombres(texte) {
   const s = String(texte ?? ''), out = [];
   for (const m of s.matchAll(RE_MONTANT)) {
@@ -137,12 +138,12 @@ function lireNombres(texte) {
     let groupes = m[3].split(new RegExp(ESP)), debut = i, fin = finMatch;
     if (groupes.length > 1 && !m[4] && /^\s*%/.test(apres)) { // dernier groupe = pourcentage
       const der = String(groupes[groupes.length - 1]), j = i + m[3].lastIndexOf(der);
-      out.push({ c: Number(der) * 100, i: j, fin: finMatch, faible: true });
+      out.push({ c: Number(der) * 100, i: j, fin: finMatch, faible: 'pourcent' });
       groupes = groupes.slice(0, -1); fin = j;
     }
     const avantLigne = s.slice(s.lastIndexOf('\n', i - 1) + 1, i);
     if (groupes.length > 1 && groupes[0].length <= 2 && PARTS.test(avantLigne.slice(-30))) { // nombre de parts, puis le montant
-      out.push({ c: Number(groupes[0]) * 100, i, fin: i + groupes[0].length, faible: true });
+      out.push({ c: Number(groupes[0]) * 100, i, fin: i + groupes[0].length, faible: 'parts' });
       debut = i + groupes[0].length + 1; groupes = groupes.slice(1);
     }
     const brut = groupes.join(''), entier = Number(brut.replace(/\./g, ''));
@@ -152,7 +153,7 @@ function lireNombres(texte) {
     const postal = seul && /^\d{5}$/.test(brut) && /^[ \t]+[A-ZÀ-Ý][A-Za-zÀ-ÿ'-]{2,}/.test(apres);
     const pourcent = !m[4] && groupes.length === 1 && /^\s*%/.test(apres);
     const parts = groupes.length === 1 && brut.length <= 2 && debut === i && PARTS.test(avantLigne.slice(-30));
-    out.push({ c: entier * 100 + dec, i: debut, fin, faible: annee || postal || pourcent || parts });
+    out.push({ c: entier * 100 + dec, i: debut, fin, faible: annee ? 'annee' : postal ? 'postal' : pourcent ? 'pourcent' : parts ? 'parts' : false });
   }
   return out.sort((a, b) => a.i - b.i);
 }
@@ -161,8 +162,9 @@ export function montantsDuTexte(texte) {
   return [...new Set(lireNombres(texte).filter((x) => !x.faible).map((x) => x.c))].sort((a, b) => a - b);
 }
 /**
- * Chaque nombre avec son libellé : le texte qui le précède sur sa ligne (60 caractères au plus), arrêté au montant précédent
- * (4e relecture) ; si ce texte n'a aucune lettre, le libellé de la ligne au-dessus (tableau) : [{ c, avant, dessus?, faible? }].
+ * Chaque nombre avec son libellé : avant = le texte qui le précède sur sa ligne (200 caractères au plus), arrêté au montant
+ * précédent ; dessus = toute la ligne du dessus, seulement si la ligne du nombre ne porte qu'un seul nombre (faibles compris,
+ * 6e relecture). faible : 'annee', 'postal', 'pourcent' ou 'parts'. [{ c, avant, dessus?, faible? }]
  * @param {any} texte
  */
 export function contextesDuTexte(texte) {
@@ -171,17 +173,14 @@ export function contextesDuTexte(texte) {
   const borne = (deb, jusqua) => ns.reduce((b, p) => (!p.faible && p.fin <= jusqua && p.fin > b ? p.fin : b), deb);
   return ns.slice(0, 500).map((x) => {
     const ligne = s.lastIndexOf('\n', x.i - 1) + 1;
-    const avant = net(Math.max(borne(ligne, x.i), x.i - 60), x.i);
+    const finLigne = s.indexOf('\n', x.i) < 0 ? s.length : s.indexOf('\n', x.i);
+    const avant = net(Math.max(borne(ligne, x.i), x.i - 200), x.i);
     let dessus = '';
-    // 5e relecture (faux verts) : le libellé du dessus ne vaut que si la ligne du montant n'a qu'UN montant (non faible) et si
-    // la ligne du dessus n'a qu'un seul bloc (découpé sur 2 espaces ou plus) et au plus un code de case ; sinon « hors contexte »
-    if (!/[a-z]/i.test(avant) && ligne > 0) {
-      const finLigne = s.indexOf('\n', x.i) < 0 ? s.length : s.indexOf('\n', x.i);
-      const seulMontant = ns.filter((p) => !p.faible && p.i >= ligne && p.i < finLigne).length === 1;
-      const finPrec = ligne - 1, debPrec = s.lastIndexOf('\n', finPrec - 1) + 1, brute = s.slice(debPrec, finPrec).trim();
-      if (seulMontant && brute.split(/\s{2,}/).length === 1 && codesDe(brute).length <= 1) dessus = net(Math.max(borne(debPrec, finPrec), finPrec - 60), finPrec).trim();
+    if (ligne > 0 && ns.filter((p) => p.i >= ligne && p.i < finLigne).length === 1) {
+      const finPrec = ligne - 1, debPrec = s.lastIndexOf('\n', finPrec - 1) + 1;
+      dessus = net(Math.max(debPrec, finPrec - 300), finPrec).trim();
     }
-    return { c: x.c, avant, ...(dessus ? { dessus } : {}), ...(x.faible ? { faible: true } : {}) };
+    return { c: x.c, avant, ...(dessus ? { dessus } : {}), ...(x.faible ? { faible: x.faible } : {}) };
   });
 }
 /** Montant noté → centimes sans signe. @param {any} montant */
@@ -217,11 +216,14 @@ export function raisonEmpreinte(fiche, empreinte, source) {
   if (!n || !fiche.noms.some((x) => nomDePiece(x) === n)) return `cette empreinte est celle de « ${fiche.noms.join(' », « ')} », pas de « ${String(source).slice(0, 120)} » : source = nom de la pièce lue`;
   return null;
 }
-// Preuve par le libellé (3e et 4e relectures, faux verts) : un nombre de la pièce ne prouve un chiffre que si son libellé (texte
-// qui le précède sur la ligne, arrêté au montant précédent, ou ligne au-dessus) désigne CETTE case :
-//  - la case a un code (1GB, 7UF…) : ce code est exigé, et c'est le code le plus proche du montant ; les mots ne comptent pas ;
-//  - sinon : la phrase du libellé, ou au moins 2 mots distinctifs (4 lettres au moins, hors mots vides : revenu, impôt, net,
-//    mois…). Une année, un code postal, un pourcentage ne prouvent jamais rien. Sinon « hors contexte » : « non vérifié ».
+// Preuve par le libellé (6e relecture : nouvelle méthode, dictionnaire unique). Un nombre de la pièce ne prouve un chiffre que
+// si LE libellé connu le plus proche est celui de la case notée :
+//  - d'abord à gauche du montant sur sa ligne (arrêté au montant précédent) : le libellé connu qui finit le plus près ;
+//  - sinon sur la ligne du dessus, seulement si la ligne du montant ne porte qu'un seul nombre (années, %, codes postaux
+//    compris) et que toute la ligne du dessus ne contient qu'un seul libellé connu.
+// Libellés connus : tous les codes de case (1AJ, 1GB…), les libellés réels de l'avis d'impôt (LIBELLES_AVIS), ceux de
+// config/perso.json et celui de la case notée. Un autre libellé connu, ou aucun, donne « hors contexte » (non vérifié).
+// Seul repli gardé (anciens cas) : aucun libellé connu à gauche et case sans code → phrase ou 2 mots distinctifs du libellé.
 const sansAccents = (x) => String(x ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const libNet = (x) => sansAccents(x).replace(/[^a-z0-9]+/g, ' ').trim();
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
@@ -229,29 +231,92 @@ const MOTS_VIDES = new Set(['pour', 'dans', 'avec', 'case', 'montant', 'total', 
   'revenu', 'revenus', 'impot', 'impots', 'net', 'nets', 'nette', 'nettes', ...MOIS]);
 // 5e relecture : « 1GB » ou « 1 GB » (espace, 2 majuscules) ; jamais « 12 000 HT »
 const RE_CODE = /\b\d[a-z]{2}\b|\b\d (?!HT\b)[A-Z]{2}\b/gi;
+const estCode = (x) => /^\d[a-z]{2}$/i.test(x) || /^\d [A-Z]{2}$/.test(x);
 /** Codes de case d'un texte, dans l'ordre, sans espace et en majuscules (« 1 GB » → « 1GB »). @param {any} t */
-function codesDe(t) { return (String(t ?? '').match(RE_CODE) || []).filter((x) => /^\d[a-z]{2}$/i.test(x) || /^\d [A-Z]{2}$/.test(x)).map((x) => x.replace(' ', '').toUpperCase()); }
-/** Codes de case (1GB, 7UF), mots distinctifs et phrase d'un libellé (et de sa clé). @param {{ cle?: any, libelle?: any }} q */
+function codesDe(t) { return (String(t ?? '').match(RE_CODE) || []).filter(estCode).map((x) => x.replace(' ', '').toUpperCase()); }
+/** Libellés réels de l'avis d'impôt, par clé (le premier est celui affiché). */
+export const LIBELLES_AVIS = {
+  'avis.rfr': ['Revenu fiscal de référence'],
+  'avis.parts': ['Nombre de parts'],
+  'avis.revenuImposable': ['Revenu net imposable', 'Revenu imposable'],
+  'avis.impot': ['Impôt sur le revenu net', 'Impôt net'],
+  'avis.prelevementsSociaux': ['Prélèvements sociaux'],
+  'avis.retenueSource': ['Retenue à la source', 'Prélèvement à la source'],
+  'avis.acomptes': ['Acomptes'],
+  'avis.avance': ['Montant de votre avance', 'Avance de janvier', 'Avance'],
+  'avis.solde': ['Reste à payer', 'Solde à payer', 'Solde'],
+  'avis.rembourse': ['Montant remboursé', 'Somme à rembourser', 'Remboursement']
+};
+/** Libellé réel d'une clé (avis.rfr → « Revenu fiscal de référence »), sinon la clé. @param {string} cle */
+export const libelleDeCle = (cle) => ((/** @type {any} */ (LIBELLES_AVIS))[cle] || [cle])[0];
+const sansParentheses = (x) => String(x ?? '').replace(/\([^)]*\)/g, ' ');
+/** Entrée du dictionnaire : id et expression accent-insensible sur le texte normalisé (même longueur que le brut). */
+const entree = (id, phrase) => { const mots = libNet(phrase).split(' ').filter(Boolean); return mots.length ? { id, phrase: mots.join(' '), re: new RegExp(`(?<![a-z0-9])${mots.join('\\s+')}(?![a-z0-9])`, 'g') } : null; };
+let DICO = null;
+/** Dictionnaire unique (construit une fois) : libellés de l'avis et de config/perso.json (un libellé à code ne compte que par son code). */
+function dictionnaire() {
+  if (DICO) return DICO;
+  const l = Object.entries(LIBELLES_AVIS).flatMap(([id, ps]) => ps.map((p) => entree(id, p)));
+  for (const [k, a] of Object.entries(/** @type {Record<string, any>} */ (PERSO || {}))) if (/^annee20\d\d$/.test(k) && a && Array.isArray(a.revenus)) {
+    for (const r of a.revenus) if (r && r.libelle && !codesDe(r.libelle).length) l.push(entree(`perso:${libNet(sansParentheses(r.libelle))}`, sansParentheses(r.libelle)));
+  }
+  const vus = new Set();
+  DICO = /** @type {any[]} */ (l.filter((e) => e && !vus.has(e.id + '|' + e.phrase) && vus.add(e.id + '|' + e.phrase)));
+  return DICO;
+}
+/** Texte normalisé caractère par caractère (même longueur) : minuscules sans accents, le reste en espaces. @param {string} s */
+const normal = (s) => { let o = ''; for (let i = 0; i < s.length; i++) { const n = sansAccents(s[i])[0] || ' '; o += /[a-z0-9]/.test(n) ? n : ' '; } return o; };
+/** Libellés connus trouvés dans un texte : [{ id, debut, fin }] (un libellé contenu dans un plus long est écarté). */
+function libellesDans(texte, extra = []) {
+  const s = String(texte ?? ''), n = normal(s), out = [];
+  for (const e of [...dictionnaire(), ...extra]) for (const m of n.matchAll(e.re)) out.push({ id: e.id, debut: /** @type {number} */ (m.index), fin: /** @type {number} */ (m.index) + m[0].length });
+  for (const m of s.matchAll(RE_CODE)) if (estCode(m[0])) out.push({ id: `case:${m[0].replace(' ', '').toUpperCase()}`, debut: /** @type {number} */ (m.index), fin: /** @type {number} */ (m.index) + m[0].length });
+  return out.filter((x) => !out.some((y) => y !== x && y.debut <= x.debut && y.fin >= x.fin && y.fin - y.debut > x.fin - x.debut));
+}
+/** Identifiants de la case notée (son code, sinon sa clé et les libellés connus qu'elle contient) et son libellé à ajouter. @param {{ cle?: any, libelle?: any }} q */
+function casesDe(q) {
+  const codes = codesDe(`${(q && q.libelle) || ''} ${String((q && q.cle) || '').replace(/[._]/g, ' ')}`);
+  if (codes.length) return { ids: codes.map((c) => `case:${c}`), extra: [], code: true };
+  const ids = new Set(), ln = ` ${libNet(sansParentheses(q && q.libelle))} `;
+  if (q && q.cle && (/** @type {any} */ (LIBELLES_AVIS))[q.cle]) ids.add(q.cle);
+  for (const e of dictionnaire()) if (ln.includes(` ${e.phrase} `)) ids.add(e.id);
+  const id = [...ids][0] || 'case:notee';
+  const propre = entree(id, sansParentheses(q && q.libelle));
+  return { ids: [...ids.add(id)], extra: propre ? [propre] : [], code: false };
+}
+/** Codes de case, mots distinctifs et phrase d'un libellé (repli des anciens cas). @param {{ cle?: any, libelle?: any }} q */
 export function reperesDe(q) {
   const t = `${(q && q.libelle) || ''} ${String((q && q.cle) || '').replace(/[._]/g, ' ')}`;
   const codes = [...new Set(codesDe(t))];
   const mots = [...new Set(sansAccents(t).split(/[^a-z]+/).filter((m) => m.length >= 4 && !MOTS_VIDES.has(m)))];
-  return { codes, mots, phrase: libNet(String((q && q.libelle) || '').replace(/\([^)]*\)/g, ' ')) };
-}
-/** Le libellé d'un nombre désigne-t-il ce chiffre ? @param {any} texte @param {{ cle?: any, libelle?: any }} q */
-export function avantParleDe(texte, q) {
-  const { codes, mots, phrase } = reperesDe(q);
-  if (codes.length) {
-    const vus = codesDe(texte);
-    return vus.length > 0 && codes.includes(vus[vus.length - 1]); // le code le plus proche du montant est le bon
-  }
-  const a = ` ${libNet(texte)} `;
-  if (phrase && a.includes(` ${phrase} `)) return true;
-  return mots.filter((m) => new RegExp(`\\b${m}`).test(a)).length >= 2;
+  return { codes, mots, phrase: libNet(sansParentheses(q && q.libelle)) };
 }
 /**
- * Le montant figure-t-il dans la pièce, à côté de son libellé ? 'oui' (preuve), 'hors contexte' (présent mais pas à côté du code
- * ou du libellé : non vérifié), 'non' (absent : refusé), ou 'sans texte' (scan : jamais prouvé).
+ * Libellé d'un nombre (contexte gardé : avant = sa ligne à gauche, dessus = ligne du dessus si sa ligne n'a qu'un nombre) :
+ * 'oui' si c'est le libellé de la case notée, 'autre' si c'est un autre libellé connu, null si aucun.
+ * @param {{ avant?: any, dessus?: any }} x @param {{ cle?: any, libelle?: any }} q
+ */
+export function libelleDuNombre(x, q) {
+  const { ids, extra, code } = casesDe(q);
+  const tous = libellesDans(x.avant, extra).sort((a, b) => a.fin - b.fin || (a.fin - a.debut) - (b.fin - b.debut));
+  // case à code : le code le plus proche décide (les mots autour d'un code ne le masquent pas : « Case 1GB salaires 27 655 »)
+  const g = code && tous.some((y) => y.id.startsWith('case:')) ? tous.filter((y) => y.id.startsWith('case:')) : tous;
+  if (g.length) return ids.includes(g[g.length - 1].id) ? 'oui' : 'autre';
+  if (x.dessus) {
+    const d = [...new Set(libellesDans(x.dessus, extra).map((y) => y.id))];
+    if (d.length === 1) return ids.includes(d[0]) ? 'oui' : 'autre';
+    if (d.length > 1) return 'autre';
+  }
+  if (code) return null;
+  const { mots, phrase } = reperesDe(q), a = ` ${libNet(x.avant)} `; // repli : aucun libellé connu à gauche
+  return (phrase && a.includes(` ${phrase} `)) || mots.filter((m) => new RegExp(`\\b${m}`).test(a)).length >= 2 ? 'oui' : null;
+}
+/** Le libellé avant un nombre désigne-t-il ce chiffre ? (texte seul, sans ligne du dessus) @param {any} texte @param {{ cle?: any, libelle?: any }} q */
+export const avantParleDe = (texte, q) => libelleDuNombre({ avant: texte }, q) === 'oui';
+/**
+ * Le montant figure-t-il dans la pièce, à côté de son libellé ? 'oui' (preuve), 'hors contexte' (présent mais pas à côté de son
+ * libellé : non vérifié), 'non' (absent : refusé), ou 'sans texte' (scan : jamais prouvé). Un nombre faible (année, %, code
+ * postal) ne prouve jamais rien ; le nombre de parts seulement pour la case des parts.
  * @param {any} fiche @param {any} montant @param {{ cle?: any, libelle?: any }} [q]
  */
 export function montantDansPiece(fiche, montant, q = {}) {
@@ -260,7 +325,8 @@ export function montantDansPiece(fiche, montant, q = {}) {
   if (!Array.isArray(fiche.contextes)) return (fiche.montants || []).includes(c) ? 'hors contexte' : 'non'; // pièce gardée avant le 07/12
   const vus = fiche.contextes.filter((x) => x && x.c === c);
   if (!vus.length) return 'non';
-  return vus.some((x) => !x.faible && (avantParleDe(x.avant, q) || (x.dessus && avantParleDe(x.dessus, q)))) ? 'oui' : 'hors contexte';
+  const parts = casesDe(q).ids.includes('avis.parts');
+  return vus.some((x) => (!x.faible || (x.faible === 'parts' && parts)) && libelleDuNombre(x, q) === 'oui') ? 'oui' : 'hors contexte';
 }
 
 // File d'attente par nom : UNE seule file pour tout le serveur, celle de api/_porte.js (V6), ré-exportée ici (5e relecture) :
@@ -300,7 +366,7 @@ export function chiffresDePerso(a) {
   if (!a || typeof a !== 'object') return [];
   const avis = a.avis && typeof a.avis === 'object' ? a.avis : {};
   return [...(Array.isArray(a.revenus) ? a.revenus : []).filter((x) => x && Number.isFinite(x.montant)).map((x) => ({ libelle: String(x.libelle), montant: x.montant })),
-    ...Object.entries(avis).filter(([c, v]) => Number.isFinite(v) && c !== 'tmi').map(([c, v]) => ({ cle: `avis.${c}`, libelle: `avis.${c}`, montant: v }))];
+    ...Object.entries(avis).filter(([c, v]) => Number.isFinite(v) && c !== 'tmi').map(([c, v]) => ({ cle: `avis.${c}`, libelle: libelleDeCle(`avis.${c}`), montant: v }))]; // 6e relecture : clé ET libellé réel
 }
 // 3e relecture (points 4, 5) : une note ne traite un chiffre que si c'est le MÊME chiffre (même clé, sinon même libellé ou même
 // code de case, comme valeurConnue) ; montants comparés sans le signe (CSG -163 lue « 163 »).
@@ -330,11 +396,11 @@ const fr = (m) => `${m} €`;
 export function chiffresARelire(notes, perso = null) {
   const out = [];
   for (const [k, l] of Object.entries(notes || {})) if (/^annee20\d\d$/.test(k) && Array.isArray(l)) {
-    for (const x of l) if (x && !noteProuvee(x) && !noteAFaireVoir(x)) out.push({ an: Number(k.slice(5)), libelle: x.libelle, montant: x.montant, source: x.source || '' });
+    for (const x of l) if (x && !noteProuvee(x) && !noteAFaireVoir(x)) out.push({ an: Number(k.slice(5)), ...(x.cle ? { cle: x.cle } : {}), libelle: x.libelle, montant: x.montant, source: x.source || '' });
   }
   for (const [k, a] of Object.entries(perso || {})) if (/^annee20\d\d$/.test(k)) {
     const ns = Array.isArray((notes || {})[k]) ? notes[k] : [];
-    for (const c of chiffresDePerso(a)) if (!traiteParNote(ns, c)) out.push({ an: Number(k.slice(5)), libelle: c.libelle, montant: c.montant, source: 'config/perso.json' });
+    for (const c of chiffresDePerso(a)) if (!traiteParNote(ns, c)) out.push({ an: Number(k.slice(5)), ...(c.cle ? { cle: c.cle } : {}), libelle: c.libelle, montant: c.montant, source: 'config/perso.json' });
   }
   return out;
 }
@@ -358,7 +424,7 @@ export function chiffresAFaireVoir(notes, perso = null) {
     const ns = Array.isArray((notes || {})[k]) ? notes[k] : [];
     for (const c of chiffresDePerso(a)) {
       const n = conflitDe(ns, c);
-      if (n && !(n.conflit && n.conflit.prouve)) out.push({ an: Number(k.slice(5)), libelle: c.libelle, montant: n.montant, source: n.source || '', perso: c.montant, decision: `perso.json dit ${fr(c.montant)}, la pièce dit ${fr(n.montant)} (${n.source}) : à faire voir à Franck` });
+      if (n && !(n.conflit && n.conflit.prouve)) out.push({ an: Number(k.slice(5)), ...(c.cle ? { cle: c.cle } : {}), libelle: c.libelle, montant: n.montant, source: n.source || '', perso: c.montant, decision: `perso.json dit ${fr(c.montant)}, la pièce dit ${fr(n.montant)} (${n.source}) : à faire voir à Franck` });
     }
   }
   return out;

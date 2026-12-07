@@ -5,7 +5,7 @@
 
 import { porteEcriture, avecVersion, enFile, anneesGestion } from './_porte.js'; // 05/12 (SEC1, ST2) ; 06/12 (V6) : période validée = motif + nouvelle version
 import { raisonSource, refuserStatutSaisi, raisonEmpreinte, montantDansPiece, clePiece, noteProuvee, noteAFaireVoir, chiffresDePerso, chiffresARelire, chiffresAFaireVoir } from './_verite.js';
-import { valeurConnue, avecNotes, noterChiffreDans, impotsNonLus, valeursEnConflit, referenceVerifiable } from './_chiffres_connus.js'; // 06/12 : chiffres connus (V1), sortis pour la taille
+import { valeurConnue, avecNotes, noterChiffreDans, impotsNonLus, valeursEnConflit, valeursAuChoix, verifierReference } from './_chiffres_connus.js'; // 06/12 : chiffres connus (V1), sortis pour la taille
 export { valeurConnue, avecNotes, noterChiffreDans, impotsNonLus };
 export { noteProuvee, noteAFaireVoir, chiffresDePerso, chiffresARelire, chiffresAFaireVoir }; // règles V1 des chiffres notés (api/_verite.js)
 import { refuserHorsFormat, montantEnNombre } from './_formats.js'; // V8
@@ -611,8 +611,9 @@ export async function noterChiffre(a, souvenirs = null) {
   // 4e relecture : decision_franck = source de la décision écrite de Franck (mail, note datée) qui choisit l'une des valeurs
   // prouvées d'un conflit ; seule façon de lever un conflit entre deux pièces prouvées
   const decisionF = String(a.decision_franck || '').trim().slice(0, 200);
-  if (decisionF && !referenceVerifiable(decisionF)) return { erreur: 'decision_franck refusée : il faut une référence vérifiable (mail:<identifiant du mail>, journal:<entrée du journal>, ou une date JJ/MM/AAAA avec le texte de Franck, plus de 10 caractères)' };
-  const entree = { an, cle, libelle, montant, source, relu: relu != null, preuve, methode: relu != null ? 'double lecture' : 'lecture simple', a_faire_voir: aFaireVoir, ...(decisionF ? { decision: { source: decisionF } } : {}) };
+  const ref = decisionF ? await verifierReference(decisionF, /** @type {any} */ (souvenirs || {})) : null; // 6e relecture : la référence doit exister
+  if (ref && ref.erreur) return { erreur: `decision_franck refusée : ${ref.erreur}` };
+  const entree = { an, cle, libelle, montant, source, relu: relu != null, preuve, methode: relu != null ? 'double lecture' : 'lecture simple', a_faire_voir: aFaireVoir, ...(decisionF ? { decision: { source: decisionF, reference: ref } } : {}) };
   const memeCle = (x) => x && (cle ? x.cle === cle : String(x.libelle).toLowerCase() === libelle.toLowerCase());
   // 04/12 (audit) : 3 chiffres notés en même temps se perdaient (lire-modifier-écrire) : file d'attente dans ce serveur,
   // puis relecture après écriture (autre serveur) : on recommence, 3 fois au plus, tant que le chiffre n'y est pas
@@ -621,8 +622,8 @@ export async function noterChiffre(a, souvenirs = null) {
       const avant = await m.etatLire('chiffres_connus'), sansSigne = (x) => Math.abs(Number(x));
       const notesAn = (avant || {})[`annee${an}`] || [];
       const prouveeAvant = notesAn.find((x) => memeCle(x) && noteProuvee(x));
-      if (prouveeAvant && prouveeAvant.decision && (prouveeAvant.decision.ecarte || []).some((x) => sansSigne(x) === sansSigne(montant))) return { ok: true, an, libelle, montant, cle, prouve: false, deja_tranche: true, garde: prouveeAvant.montant, consigne: `Déjà tranché par Franck (${prouveeAvant.decision.source}) : ${prouveeAvant.montant} € gardé, ${montant} € écarté. Rien n’est changé.` };
-      if (decisionF && !(prouveeAvant && prouveeAvant.conflit && prouveeAvant.conflit.prouve && valeursEnConflit(prouveeAvant).some((x) => sansSigne(x) === sansSigne(montant)))) return { erreur: `decision_franck refusée : elle sert seulement à choisir l’une des valeurs prouvées d’un conflit (${prouveeAvant ? valeursEnConflit(prouveeAvant).join(' € / ') + ' €' : 'aucun conflit'})` };
+      if (!decisionF && prouveeAvant && prouveeAvant.decision && !(prouveeAvant.conflit && prouveeAvant.conflit.prouve) && (prouveeAvant.decision.ecarte || []).some((x) => sansSigne(x) === sansSigne(montant))) return { ok: true, an, libelle, montant, cle, prouve: false, deja_tranche: true, garde: prouveeAvant.montant, consigne: `Déjà tranché par Franck (${prouveeAvant.decision.source}) : ${prouveeAvant.montant} € gardé, ${montant} € écarté. Rien n’est changé.` };
+      if (decisionF && !(prouveeAvant && valeursAuChoix(prouveeAvant).some((x) => sansSigne(x) === sansSigne(montant)))) return { erreur: `decision_franck refusée : elle sert seulement à choisir l’une des valeurs prouvées d’un conflit ou d’une décision (${prouveeAvant && valeursAuChoix(prouveeAvant).length ? valeursAuChoix(prouveeAvant).join(' € / ') + ' €' : 'aucun conflit'})` };
       // 4e relecture : 2e lecture « hors libellé » de la même pièce → « à faire voir à Franck », plus relancée
       const e2 = preuve && preuve.hors_libelle && notesAn.some((x) => memeCle(x) && sansSigne(x.montant) === sansSigne(montant) && x.preuve && x.preuve.hors_libelle && x.preuve.empreinte === preuve.empreinte) ? { ...entree, a_faire_voir: true, hors_libelle: true } : entree;
       // 06/12 (V1, relectures) : une écriture non prouvée ne remplace jamais une valeur prouvée d'un autre montant : refusée

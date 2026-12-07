@@ -70,7 +70,7 @@ test('3e relecture 1 (GRAVE, bout en bout) : un conflit passe par etatGestion, l
   assert.deepEqual(d.autocontrole.anomalies.filter((x) => /etat_inconnu|compteur_bien_faux|total_faux/.test(x.code)), []);
   // conflit avec perso.json : à faire voir à Franck, jamais relancé
   assert.ok(d.chiffresAFaireVoir.some((x) => x.perso === 2604 && x.montant === 2640), JSON.stringify(d.chiffresAFaireVoir));
-  assert.equal(d.chiffresARelire.some((x) => x.an === 2025 && x.libelle === 'avis.avance'), false);
+  assert.equal(d.chiffresARelire.some((x) => x.an === 2025 && x.cle === 'avis.avance'), false);
 });
 
 test('3e relecture 2 (GRAVE, faux vert) : un nombre de la pièce ne prouve que s’il est à côté du code de la case ou du libellé', async () => {
@@ -128,7 +128,7 @@ test('3e relecture 5 : traiteParNote compare aussi la clé ou le libellé (une n
   assert.equal(traiteParNote([rfr], { cle: 'avis.avance', libelle: 'avis.avance', montant: 2604 }), false, 'même montant, autre case');
   assert.equal(traiteParNote([rfr], { cle: 'avis.rfr', libelle: 'avis.rfr', montant: 2604 }), true);
   assert.equal(traiteParNote([prouvee({ cle: undefined, libelle: 'Salaires 1GB', montant: 27655 })], { libelle: 'Revenus de gérant (case 1GB)', montant: 27655 }), true, 'même code de case');
-  assert.deepEqual(chiffresARelire({ annee2025: [rfr] }, { annee2025: { avis: { avance: 2604 } } }).map((c) => c.libelle), ['avis.avance']);
+  assert.deepEqual(chiffresARelire({ annee2025: [rfr] }, { annee2025: { avis: { avance: 2604 } } }).map((c) => [c.cle, c.libelle]), [['avis.avance', 'Montant de votre avance']], '6e relecture : clé ET libellé réel');
 });
 
 test('3e relecture 6 : le lecteur de montants ne colle pas deux nombres et lit « 2,604.00 »', () => {

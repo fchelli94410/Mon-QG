@@ -70,7 +70,9 @@ export function avecNotes(perso, notes, erreur = null) {
 // date) est gardée ; autre montant → la valeur prouvée est gardée et le conflit noté (à revérifier).
 // 3e relecture : deux valeurs prouvées différentes = conflit (rouge), jamais un écrasement ; ni une relecture ni une 3e valeur
 // prouvée (gardée dans conflit.autres, 4e relecture) ne l'effacent. 4e relecture : seule une décision écrite de Franck
-// (decision = { source }), qui choisit l'une des valeurs prouvées, lève le conflit ; la valeur choisie garde sa propre preuve.
+// (decision = { source, reference }), qui choisit l'une des valeurs prouvées, lève le conflit ; la valeur choisie garde sa preuve.
+// 6e relecture : une nouvelle décision valide remplace l'ancienne (historique_decisions garde les deux) ; une nouvelle preuve
+// d'un montant ni gardé ni écarté (avis rectificatif) rouvre un conflit visible, jamais un ok silencieux.
 /** @param {any} notes @param {any} entree @param {string} date */
 export function noterChiffreDans(notes, { an, cle, libelle, montant, source, relu, preuve, methode, a_faire_voir, hors_libelle, decision }, date) {
   const k = `annee${an}`;
@@ -81,31 +83,41 @@ export function noterChiffreDans(notes, { an, cle, libelle, montant, source, rel
   const l = tous.filter((x) => !meme(x));
   const deux = avant && avant.conflit && avant.conflit.prouve ? avant.conflit : null;
   const egal = (x) => Math.abs(x) === Math.abs(montant);
-  const choix = deux && decision && String(decision.source || '').trim() ? valeurChoisie(avant, montant) : null;
+  const garde = avant ? { decision: avant.decision, historique_decisions: avant.historique_decisions } : {};
+  const sansVide = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+  const choix = decision && String(decision.source || '').trim() && avant && valeursAuChoix(avant).some(egal) ? valeurChoisie(avant, montant) : null;
   if (choix) {
-    const ecarte = valeursEnConflit(avant).filter((m) => !egal(m));
-    l.push({ ...choix, ...(cle ? { cle } : {}), libelle, decision: { par: 'Franck', source: String(decision.source).trim().slice(0, 200), date, ecarte } });
-  } else if (avant && avant.decision && (avant.decision.ecarte || []).some(egal)) {
+    const ecartees = valeursPrises(avant).filter((x) => !egal(x.montant)).filter((x, i, t) => t.findIndex((y) => Math.abs(y.montant) === Math.abs(x.montant)) === i);
+    const histo = avant.decision ? [...(avant.historique_decisions || []), avant.decision].slice(-10) : null;
+    l.push({ ...choix, ...(cle ? { cle } : {}), libelle, decision: { par: 'Franck', source: String(decision.source).trim().slice(0, 200), ...(decision.reference ? { reference: decision.reference } : {}), date, ecarte: ecartees.map((x) => x.montant), ecartees }, ...(histo ? { historique_decisions: histo } : {}) });
+  } else if (avant && avant.decision && !deux && (avant.decision.ecarte || []).some(egal)) {
     l.push(avant); // 5e relecture : montant déjà écarté par une décision écrite de Franck : la note reste, aucun conflit relancé
   } else if (avant && !noteProuvee(nouvelle)) {
-    const { conflit: _c, ...garde } = avant;
-    l.push(egal(avant.montant) ? { ...garde, libelle, ...(cle ? { cle } : {}), ...(deux ? { conflit: deux } : {}) } : { ...avant, conflit: deux || { montant, source: nouvelle.source, date } });
+    const { conflit: _c, ...reste } = avant;
+    l.push(egal(avant.montant) ? { ...reste, libelle, ...(cle ? { cle } : {}), ...(deux ? { conflit: deux } : {}) } : { ...avant, conflit: deux || { montant, source: nouvelle.source, date } });
   } else if (avant && !egal(avant.montant)) {
     const autre = { montant, source: nouvelle.source, date, prouve: true, preuve, methode, relu: nouvelle.relu };
     const conflit = !deux ? autre : valeursEnConflit(avant).some(egal) ? deux : { ...deux, autres: [...(deux.autres || []), autre] };
     l.push({ ...avant, conflit });
-  } else l.push({ ...nouvelle, ...(deux ? { conflit: deux } : {}) }); // 05/12 (A09) ; 06/12 (V1) preuve, méthode
+  } else l.push({ ...nouvelle, ...(deux ? { conflit: deux } : {}), ...sansVide(garde) }); // 05/12 (A09) ; 06/12 (V1) preuve, méthode
   const { _maj, ...reste } = notes || {};
   return { ...reste, [k]: l };
 }
 /** Montants d'une note en conflit : la valeur gardée, l'autre valeur prouvée, et les suivantes. @param {any} n */
 export const valeursEnConflit = (n) => (n ? [n.montant, ...(n.conflit ? [n.conflit.montant, ...(n.conflit.autres || []).map((x) => x.montant)] : [])] : []);
-/** Note rebâtie pour la valeur choisie par Franck parmi celles d'un conflit (avec sa propre preuve), ou null. @param {any} n */
+/** Valeurs prouvées connues d'une note (gardée, en conflit, écartées par une décision), chacune avec sa preuve. @param {any} n */
+function valeursPrises(n) {
+  const { conflit: _c, decision: _d, historique_decisions: _h, ...ici } = n;
+  return [ici, ...(n.conflit ? [n.conflit, ...(n.conflit.autres || [])] : []), ...((n.decision && n.decision.ecartees) || [])].filter((x) => x && Number.isFinite(x.montant));
+}
+/** Montants entre lesquels Franck peut choisir : ceux d'un conflit, ou ceux d'une décision déjà prise (pour la remplacer). @param {any} n */
+export const valeursAuChoix = (n) => (n && n.conflit && n.conflit.prouve ? valeursEnConflit(n) : n && n.decision ? [n.montant, ...(n.decision.ecarte || [])] : []).concat(n && n.conflit && n.conflit.prouve && n.decision ? n.decision.ecarte || [] : []);
+/** Note rebâtie pour la valeur choisie par Franck (avec sa propre preuve), ou null. @param {any} n */
 function valeurChoisie(n, montant) {
-  const egal = (x) => Math.abs(x) === Math.abs(montant);
-  if (egal(n.montant)) { const { conflit: _c, ...garde } = n; return garde; }
-  const x = [n.conflit, ...(n.conflit.autres || [])].find((c) => c && egal(c.montant));
-  return x ? { montant: x.montant, source: x.source, date: x.date, relu: x.relu !== false, ...(x.preuve ? { preuve: x.preuve } : {}), ...(x.methode ? { methode: x.methode } : {}) } : null;
+  const x = valeursPrises(n).find((c) => Math.abs(c.montant) === Math.abs(montant));
+  if (!x) return null;
+  if (x.montant === n.montant && x.preuve === n.preuve) { const { conflit: _c, decision: _d, historique_decisions: _h, ...ici } = n; return ici; }
+  return { montant: x.montant, source: x.source, date: x.date, relu: x.relu !== false, ...(x.preuve ? { preuve: x.preuve } : {}), ...(x.methode ? { methode: x.methode } : {}) };
 }
 // 04/12 (avance de janvier 2025 loupée : l'avis 2025 était rangé depuis octobre, jamais lu) : tout avis d'impôt ou toute
 // déclaration de revenus rangé dans « 31 - Impôts » dont l'année n'a aucun chiffre connu devient « à lire par Claude »,
@@ -130,7 +142,50 @@ export function impotsNonLus(fichiers, perso = PERSO) {
     return true;
   }).map((f) => ({ nom: f.nom, dossier: f.dossier, lien: f.lien, an: Number(anDe(f)), raison: etatAn(anDe(f)) }));
 }
-// 5e relecture : decision_franck vérifiable : identifiant de mail, entrée du journal, ou date + texte de plus de 10 caractères
-const DATE_REF = /\b(\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2})\b/;
-/** @param {string} r */
-export const referenceVerifiable = (r) => /^mail\s*:\s*\S{8,}/i.test(r) || /^journal\s*:\s*\S{4,}/i.test(r) || (DATE_REF.test(r) && r.replace(DATE_REF, '').replace(/\s+/g, ' ').trim().length > 10);
+// 6e relecture : la référence d'une décision de Franck doit EXISTER : journal:<id> se relit dans le journal Mon QG (Notion),
+// mail:<id> se relit par Graph quand le jeton est là ; sinon « référence non vérifiable ». Aucune référence de pure forme.
+/**
+ * @param {any} ref @param {{ lireJournal?: (id: string) => Promise<any>, lireMail?: ((id: string) => Promise<any>) | null }} [outils]
+ * @returns {Promise<{ ok?: boolean, type?: string, id?: string, titre?: string, erreur?: string }>}
+ */
+export async function verifierReference(ref, outils = {}) {
+  const r = String(ref ?? '').trim();
+  const j = /^journal\s*:\s*([0-9a-f-]{32,36})$/i.exec(r), m = /^mail\s*:\s*([A-Za-z0-9+/=_-]{8,})$/.exec(r);
+  if (!j && !m) return { erreur: 'référence non vérifiable : donne mail:<identifiant du mail> ou journal:<identifiant de l’entrée du journal Mon QG>, que Mon QG relit' };
+  try {
+    if (j) {
+      const e = await (outils.lireJournal || lireJournalNotion)(j[1]);
+      return e ? { ok: true, type: 'journal', id: j[1], titre: String(e.titre || '').slice(0, 120) } : { erreur: `référence non vérifiable : entrée du journal ${j[1]} introuvable` };
+    }
+    const idMail = String(m && m[1]);
+    const lire = outils.lireMail !== undefined ? outils.lireMail : await lecteurMailGraph();
+    if (!lire) return { erreur: 'référence non vérifiable : pas de jeton Outlook pour relire le mail' };
+    const e = await lire(idMail);
+    return e ? { ok: true, type: 'mail', id: idMail, titre: String(e.objet || e.subject || '').slice(0, 120) } : { erreur: `référence non vérifiable : mail ${idMail.slice(0, 20)}… introuvable` };
+  } catch (x) { return { erreur: `référence non vérifiable : ${String((x && /** @type {any} */ (x).message) || x).slice(0, 120)}` }; }
+}
+/** Entrée du journal Mon QG (page Notion de la base du journal), ou null. @param {string} id */
+async function lireJournalNotion(id) {
+  const { notion } = await import('./_lib.js');
+  const { journalDs } = await import('./_outils_aides.js');
+  let p;
+  try { p = await notion(`pages/${id}`); } catch (e) { if (/404|object_not_found|validation/i.test(String((e && /** @type {any} */ (e).message) || ''))) return null; throw e; }
+  if (!p || p.archived || p.in_trash) return null;
+  const sans = (x) => String(x || '').replace(/-/g, ''), par = p.parent || {}, ds = sans(journalDs());
+  if (sans(par.data_source_id) !== ds && sans(par.database_id) !== ds) return null;
+  const t = Object.values(p.properties || {}).find((x) => x && x.type === 'title');
+  return { titre: t ? (t.title || []).map((x) => x.plain_text).join('') : '' };
+}
+/** Lecteur de mail par Graph (boîte de Franck), ou null sans jeton. */
+async function lecteurMailGraph() {
+  const { jetonServeur } = await import('./_tri_boite.js');
+  const at = await jetonServeur().catch(() => null);
+  if (!at) return null;
+  return async (/** @type {string} */ id) => {
+    const r = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}?$select=id,subject,receivedDateTime`, { headers: { Authorization: `Bearer ${at}` } });
+    if (r.status === 404 || r.status === 400) return null;
+    if (!r.ok) throw new Error(`Graph ${r.status}`);
+    const x = await r.json();
+    return { objet: x.subject, le: x.receivedDateTime };
+  };
+}

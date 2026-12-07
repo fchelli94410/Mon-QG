@@ -33,7 +33,7 @@ test('une seule lecture : noté mais signalé « à relire » jusqu’à la seco
   const s = memoire();
   const r = await noterChiffre({ an: 2025, cle: 'avis.rfr', libelle: 'Revenu fiscal de référence', montant: 26749, source: 'avis 2026' }, s.m);
   assert.equal(r.a_relire, true);
-  assert.deepEqual(chiffresARelire(s.lire()), [{ an: 2025, libelle: 'Revenu fiscal de référence', montant: 26749, source: 'avis 2026' }]);
+  assert.deepEqual(chiffresARelire(s.lire()), [{ an: 2025, cle: 'avis.rfr', libelle: 'Revenu fiscal de référence', montant: 26749, source: 'avis 2026' }]);
   await noterChiffre({ an: 2025, cle: 'avis.rfr', libelle: 'Revenu fiscal de référence', montant: 26749, montant_relu: 26749, source: 'avis 2026', empreinte: SHA }, s.m);
   assert.deepEqual(chiffresARelire(s.lire()), []);
   // les anciens chiffres notés avant la règle (sans « relu ») sont à relire
