@@ -149,6 +149,10 @@ export function soldesGrandLivre(texte) {
   if (!t.trim()) return { lu: false, comptes: {}, erreurs: [] };
   /** @type {Record<string, any>} */ const comptes = {};
   const erreurs = [];
+  // 07/12 (vrai grand livre 2025 « après modifs » du 25/11/2026) : colonne Solde dans l'en-tête (« Crédit Solde ») = chaque total finit
+  // par le solde (débit − crédit, signé) ; débit et crédit peuvent être collés par le PDF (« 241 388,01147 556,14 -93 831,87 ») et
+  // dans n'importe quel ordre : on garde la seule lecture où débit − crédit = solde, sinon illisible (jamais deviné).
+  const avecSolde = /cr[ée]dit\s*solde/i.test(t);
   let num = null, lib = '';
   for (const l of t.split(/\r?\n/)) {
     if (TOTAL.test(l)) {
@@ -156,8 +160,20 @@ export function soldesGrandLivre(texte) {
       const m = /^\s*totaux?\s*(?:du\s+|de\s+)?(?:compte\s*)?:?\s*(\d{3,10})?/i.exec(l) || ['', undefined];
       const n = m[1] || num;
       if (!n) continue;
-      const reste = l.slice(m[0].length), trouves = [...reste.matchAll(MONTANT)], a = trouves.map((x) => lireMontant(x[0]));
+      const brut = l.slice(m[0].length), reste = avecSolde ? brut.replace(/(,\d{2})(?=\d)/g, '$1 ') : brut;
+      const trouves = [...reste.matchAll(MONTANT)], a = trouves.map((x) => lireMontant(x[0]));
       const nomC = n === num ? lib : '';
+      // relecture du 07/12 : solde suivi de « D »/« C » = format à sens écrit (ancien chemin) ; plus de 3 montants = illisible
+      const dernier = trouves[trouves.length - 1], sensEcrit = !!dernier && SENS.test(reste.slice(/** @type {number} */ (dernier.index) + dernier[0].length));
+      if (avecSolde && !sensEcrit && a.length > 3) { erreurs.push(`compte ${n} : total « ${l.trim()} » illisible (plus de 3 montants)`); num = null; continue; }
+      if (avecSolde && !sensEcrit && (a.length === 2 || a.length === 3)) {
+        const s = a[a.length - 1], dc = a.slice(0, -1);
+        const lecture = dc.length === 1 ? (s === dc[0] ? [dc[0], 0] : s === -dc[0] ? [0, dc[0]] : null)
+          : dc[0] - dc[1] === s ? [dc[0], dc[1]] : dc[1] - dc[0] === s ? [dc[1], dc[0]] : null;
+        if (lecture && dc.every((x) => x >= 0)) comptes[n] = { lib: nomC, debit: lecture[0], credit: lecture[1] };
+        else erreurs.push(`compte ${n} : total « ${l.trim()} » incohérent (débit − crédit ≠ solde)`);
+        num = null; continue;
+      }
       if (!a.length) erreurs.push(`compte ${n} : total sans montant lisible (« ${l.trim()} »)`);
       else if (a.length === 2 && a[1] < 0) { // Fideliance : « Total crédit solde » (débit vide, solde créditeur signé « − »)
         if (Math.abs(a[1]) === a[0]) comptes[n] = { lib: nomC, debit: 0, credit: a[0] };
