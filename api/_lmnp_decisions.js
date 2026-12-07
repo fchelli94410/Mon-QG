@@ -12,6 +12,7 @@ import { anValide } from './_lmnp_dates.js';
 import { dateRegistre, isoRegistre } from './_lmnp_calculs.js';
 import { refuserHorsFormat, montantEnNombre } from './_formats.js'; // V8
 import * as L from './_lmnp.js';
+import { statutJuge } from './_banque_juge.js'; // V3 : un « justifié » sans papier se décide aussi
 
 const G = 'https://graph.microsoft.com/v1.0';
 
@@ -47,7 +48,7 @@ const onglet = (chemin, nom) => `${G}${cheminApi(chemin)}:/workbook/worksheets('
 /** La ligne du pointage passe « décidé » tout de suite (la question disparaît) ; refaite au prochain passage du robot. */
 export function appliquerAuPointage(p, cle, decision) {
   for (const l of p.lignes) {
-    if (l.cle === cle && (l.statut === 'à justifier' || l.parDefaut)) { // 06/12 : remplace aussi un défaut (course Bolt ou Uber)
+    if (l.cle === cle && (statutJuge(l) === 'à justifier' || l.parDefaut)) { // 06/12 : remplace aussi un défaut (course Bolt ou Uber)
       l.statut = 'décidé';
       l.raison = decision;
       delete l.parDefaut;
@@ -65,7 +66,7 @@ export function appliquerAuPointage(p, cle, decision) {
     }
   }
   p.compte = {};
-  for (const l of p.lignes) p.compte[l.statut] = (p.compte[l.statut] || 0) + 1;
+  for (const l of p.lignes) { const st = statutJuge(l); p.compte[st] = (p.compte[st] || 0) + 1; }
 }
 
 /**

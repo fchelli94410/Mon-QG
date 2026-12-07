@@ -10,10 +10,32 @@ export const TABLES = {
   qg_mails_suivis: ['id', 'internet_id', 'sens', 'conversation_id', 'decision', 'version', 'cree_le', 'maj'],
   qg_historique: ['id', 'table_nom', 'element_id', 'action', 'avant', 'apres', 'par', 'quand', 'version', 'cree_le', 'maj'],
   qg_etat: ['cle', 'valeur', 'maj'],
-  qg_pieces: ['id', 'nom', 'dossier', 'modifie', 'fournisseur', 'type_doc', 'periode', 'montant_centimes', 'bien', 'confiance', 'source', 'lu_le', 'erreur'], // 05/12 : fiches des pièces (api/_pieces.js)
+  qg_pieces: ['id', 'nom', 'dossier', 'modifie', 'fournisseur', 'type_doc', 'periode', 'montant_centimes', 'bien', 'confiance', 'source', 'lu_le', 'erreur', 'date_piece'], // 05/12 : fiches des pièces (api/_pieces.js) ; 07/12 (COL19) : date_piece
   qg_memoire: ['id', 'source', 'titre', 'personnes', 'texte', 'quand', 'lien', 'meta', 'refs', 'fiche_id', 'lien_score', 'maj', 'tsv'],
   qg_discussions: ['id', 'titre', 'resume', 'faits', 'echanges', 'sujets', 'debut', 'maj', 'origine']
 };
+// 07/12 (COL19) : colonnes attendues plus tard : écrites dans le dépôt (et dans TABLES) mais pas encore créées dans la vraie base.
+// Absentes : pas un écart (le contrôle « schéma de la base » reste vert), mais UNE tâche Mon QG avec la ligne SQL à coller dans le
+// SQL Editor de Supabase (api/_garde.js › suivreColonnes : mise à jour, jamais en double, fermée seule quand la colonne existe).
+export const PLUS_TARD = {
+  qg_pieces: { date_piece: 'alter table qg_pieces add column if not exists date_piece date;' }
+};
+// Colonnes « plus tard » absentes de la vraie base → [{ table, colonne, sql }]
+export function colonnesPlusTard(vu, plusTard = PLUS_TARD) {
+  const out = [];
+  for (const [t, cols] of Object.entries(plusTard)) for (const [c, sql] of Object.entries(cols)) {
+    const v = (vu && vu.tables && vu.tables[t]) || null;
+    if (v && !v.includes(c)) out.push({ table: t, colonne: c, sql });
+  }
+  return out;
+}
+// Tâche pour une colonne à ajouter (pure, testée) : même source_id à chaque nuit = jamais en double
+export const tacheColonne = ({ table, colonne, sql }) => ({
+  titre: `Ajouter la colonne ${colonne}`,
+  detail: `Supabase › SQL Editor : coller puis lancer « ${sql} » (table ${table}). La tâche se ferme seule quand la colonne existe.`.slice(0, 200),
+  source_id: `colonne:${table}.${colonne}`
+});
+
 // Fonctions de la base (rpc/…) et leurs paramètres, dans l'ordre alphabétique ('' = paramètre sans nom).
 export const FONCTIONS = {
   qg_chercher: ['depuis', 'jusqua', 'limite', 'q', 'sources'], qg_sujet: ['fid', 'q'],
@@ -34,14 +56,14 @@ export function schemaDepuisOpenapi(doc) {
 }
 
 // Écarts entre le schéma attendu (dépôt) et le vrai (base). Une table de la base absente du dépôt est un écart aussi.
-export function ecartsSchema(vu, attendu = { tables: TABLES, fonctions: FONCTIONS }) {
+export function ecartsSchema(vu, attendu = { tables: TABLES, fonctions: FONCTIONS }, plusTard = PLUS_TARD) {
   const e = [];
   const noms = new Set([...Object.keys(attendu.tables), ...Object.keys(vu.tables || {})]);
   for (const t of noms) {
     const a = attendu.tables[t], v = (vu.tables || {})[t];
     if (!v) { e.push(`table ${t} absente de la base`); continue; }
     if (!a) { e.push(`table ${t} pas décrite dans le dépôt`); continue; }
-    const manque = a.filter((c) => !v.includes(c)), plus = v.filter((c) => !a.includes(c));
+    const manque = a.filter((c) => !v.includes(c) && !(plusTard[t] && plusTard[t][c])), plus = v.filter((c) => !a.includes(c));
     if (manque.length) e.push(`${t} : colonnes absentes de la base (${manque.join(', ')})`);
     if (plus.length) e.push(`${t} : colonnes pas décrites dans le dépôt (${plus.join(', ')})`);
   }

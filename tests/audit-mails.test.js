@@ -12,12 +12,12 @@ const DOSSIER = '02 - Activités Professionnelles/21.FCI/214 - Factures fourniss
 
 test('les 5 fournisseurs (et leurs reçus PayPal) sont reconnus, rangés dans FRAIS 2026/1126, nommés pour l’outil FCI', () => {
   const cas = [
-    [mail('invoice+statements@mail.anthropic.com', 'Anthropic, PBC', 'Your receipt from Anthropic, PBC #2345-6789', { bodyPreview: 'Amount paid €21.60' }), 'claude', '2026-11-14 - Anthropic (abonnement Claude) - 21,60 EUR - FCI.pdf'],
-    [mail('noreply@tm.openai.com', 'OpenAI', 'Your ChatGPT receipt', { bodyPreview: 'Total $20.00' }), 'openai', '2026-11-14 - OpenAI (ChatGPT) - 20,00 USD - FCI.pdf'],
-    [mail('noreply@ovh.com', 'OVHcloud', 'Votre facture FR12345 - 4,79 €'), 'ovh', '2026-11-14 - OVH - 4,79 EUR - FCI.pdf'],
-    [mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Votre facture Microsoft 365 Business Standard'), 'microsoft', '2026-11-14 - Microsoft 365 - FCI.pdf'],
-    [mail('billing@hostinger.com', 'Hostinger', 'Invoice H_123456 paid'), 'hostinger', '2026-11-14 - Hostinger - FCI.pdf'],
-    [mail('service@paypal.fr', 'PayPal', 'Reçu de votre paiement à Hostinger International', { bodyPreview: 'Vous avez envoyé un paiement de 35,88 € EUR à Hostinger' }), 'hostinger', '2026-11-14 - Hostinger - 35,88 EUR - FCI.pdf']
+    [mail('invoice+statements@mail.anthropic.com', 'Anthropic, PBC', 'Your receipt from Anthropic, PBC #2345-6789', { bodyPreview: 'Amount paid €21.60' }), 'claude', '2026-11-14 - Anthropic (abonnement Claude) - Facture - 21,60 EUR - FCI.pdf'],
+    [mail('noreply@tm.openai.com', 'OpenAI', 'Your ChatGPT receipt', { bodyPreview: 'Total $20.00' }), 'openai', '2026-11-14 - OpenAI (ChatGPT) - Facture - 20,00 USD - FCI.pdf'],
+    [mail('noreply@ovh.com', 'OVHcloud', 'Votre facture FR12345 - 4,79 €'), 'ovh', '2026-11-14 - OVH - Facture - 4,79 EUR - FCI.pdf'],
+    [mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Votre facture Microsoft 365 Business Standard'), 'microsoft', '2026-11-14 - Microsoft 365 - Facture - FCI.pdf'],
+    [mail('billing@hostinger.com', 'Hostinger', 'Invoice H_123456 paid'), 'hostinger', '2026-11-14 - Hostinger - Facture - FCI.pdf'],
+    [mail('service@paypal.fr', 'PayPal', 'Reçu de votre paiement à Hostinger International', { bodyPreview: 'Vous avez envoyé un paiement de 35,88 € EUR à Hostinger' }), 'hostinger', '2026-11-14 - Hostinger - Facture - 35,88 EUR - FCI.pdf']
   ];
   for (const [m, id, nom] of cas) {
     const f = fraisConnu(m);
@@ -27,9 +27,9 @@ test('les 5 fournisseurs (et leurs reçus PayPal) sont reconnus, rangés dans FR
     assert.ok(doc(id).mots.test(nom), `${nom} reconnu comme ${id}`);
     assert.ok(!doc('note').mots.test(nom) || FRAIS_FCI.docs.some((d) => d.id !== 'note' && d.mots.test(nom)));
   }
-  // Navigo : nom inchangé
+  // Navigo : nom unique (07/12, COL19), sans montant (le reçu n'en donne pas dans le sujet)
   const nav = mail('noreply@iledefrance-mobilites.fr', 'IDFM', 'Votre reçu Navigo');
-  assert.equal(nomFrais(nav, { nom: 'mail.eml' }, fraisConnu(nav)), "2026-11-14 - Navigo - justificatif d'achat - FCI.eml");
+  assert.equal(nomFrais(nav, { nom: 'mail.eml' }, fraisConnu(nav)), "2026-11-14 - Navigo - Justificatif d'achat - FCI.eml");
 });
 
 test('les autres mails de ces expéditeurs ne sont pas pris pour des factures', () => {
@@ -59,5 +59,5 @@ test('tri : la facture PDF d’OVH va dans FRAIS AAAA/MMAA de FCI, pas dans « P
   } finally { globalThis.fetch = avant; }
   const j = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(m.receivedDateTime));
   assert.equal(deposes.length, 1);
-  assert.ok(deposes[0].includes(`21.FCI/214 - Factures fournisseurs et frais/FRAIS ${j.slice(0, 4)}/${j.slice(5, 7)}${j.slice(2, 4)}/${j} - OVH - 4,79 EUR - FCI.pdf`), deposes[0]);
+  assert.ok(deposes[0].includes(`21.FCI/214 - Factures fournisseurs et frais/FRAIS ${j.slice(0, 4)}/${j.slice(5, 7)}${j.slice(2, 4)}/${j} - OVH - Facture - 4,79 EUR - FCI.pdf`), deposes[0]);
 });

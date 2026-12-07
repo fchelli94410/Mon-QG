@@ -8,11 +8,11 @@ const m = { receivedDateTime: '2026-11-18T16:54:56Z', from: { emailAddress: { na
 
 test('document de comptable lu : nommé d\'après son contenu', () => {
   const n = nomCompta(m, { nom: 'gd livre Mr X.pdf' }, 'grand-livre comptable', 'LMNP');
-  assert.equal(n, '2026-11-18 - Grand livre comptable - LMNP - Comptable Test (gd livre Mr X).pdf');
+  assert.equal(n, '2026-11-18 - Comptable Test - Grand livre comptable (gd livre Mr X) - LMNP.pdf');
 });
 
 test('sans sujet reconnu : pas de tiret vide', () => {
-  assert.equal(nomCompta(m, { nom: 'a.PDF' }, 'bilan', null), '2026-11-18 - Bilan - Comptable Test (a).pdf');
+  assert.equal(nomCompta(m, { nom: 'a.PDF' }, 'bilan', null), '2026-11-18 - Comptable Test - Bilan (a).pdf');
 });
 
 test('rangement à la main : nom clair donné, extension d\'origine gardée', () => {

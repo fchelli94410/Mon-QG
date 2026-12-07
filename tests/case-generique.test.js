@@ -29,7 +29,7 @@ const debit = (date, libelle, montant, statut, plus = {}) => ({ compte: '512001'
 test('critère COL20 : un mois avec un ticket et un débit « à justifier » reste rouge (avant : vert sur le seul ticket)', () => {
   const avant = etatDepuisFichiers(fci, lus(ticket), 2026, AUJ);
   assert.equal(note(avant, '2026-10').etat, 'ok', 'DC13 : le ticket seul suffisait');
-  const g = resume([debit('2026-10-12', 'Carte X1 12/10 Brasserie', 18.5, 'justifié'), debit('2026-10-20', 'Carte X1 20/10 Leroy Merlin', 61.2, 'à justifier')]);
+  const g = resume([debit('2026-10-12', 'Carte X1 12/10 Brasserie', 18.5, 'justifié', { justif: 'ticket brasserie.pdf' }), debit('2026-10-20', 'Carte X1 20/10 Leroy Merlin', 61.2, 'à justifier')]);
   const apres = appliquerCaseGenerique(avant, g, idsGeneriques(fci));
   const c = note(apres, '2026-10');
   assert.equal(c.etat, 'manque');
@@ -49,7 +49,7 @@ test('verte seulement quand tous les débits du mois sont jugés ; mois non couv
   const etat = etatDepuisFichiers(fci, lus(ticket), 2026, AUJ);
   const ids = idsGeneriques(fci);
   assert.deepEqual([...ids], ['frais|note']);
-  const lignes = [debit('2026-09-03', 'Prlv Sfr', 30, 'justifié'), debit('2026-09-05', 'Ech Pret 1 Capital', 800, 'sans facture'), debit('2026-09-09', 'Carte Fnac', 42, 'décidé')];
+  const lignes = [debit('2026-09-03', 'Prlv Sfr', 30, 'justifié', { justif: 'facture sfr.pdf' }), debit('2026-09-05', 'Ech Pret 1 Capital', 800, 'sans facture'), debit('2026-09-09', 'Carte Fnac', 42, 'décidé')];
   const g = resume(lignes);
   const e = appliquerCaseGenerique(etat, g, ids);
   assert.equal(note(e, '2026-09').etat, 'ok'); // sans aucun fichier : les débits sont tous jugés

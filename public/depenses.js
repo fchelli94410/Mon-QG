@@ -8,6 +8,8 @@
   const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const nomMois = (m) => `${MOIS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
   const NOMS = { FCI: 'FCI', Chelsy: 'Chelsy Invest' };
+  // V3 : statut jugé par le serveur (statutJuge de api/_banque_juge.js : « justifié » sans papier = à justifier)
+  const statutJuge = (l) => l.statutJuge || l.statut;
   // 26/11 (Franck) : raccourci vers SON tableau de frais km (il le tient lui-même et le fournit chaque mois si besoin)
   const KM_FCI = 'https://altedisio-my.sharepoint.com/personal/fchelli_altedis_com/_layouts/15/Doc.aspx?sourcedoc=%7B7185398B-2882-44A7-AA73-5D40F0CD5F63%7D&file=Outil%20calcul%20frais%20km%20-%20FCI.xlsx&action=default&mobileredirect=true';
   const COULEUR = { 'remboursée': 'var(--ok)', 'remboursée avec un écart': 'var(--manque)', 'définitive': 'var(--verif)', 'en attente': 'var(--manque)', 'faite à la main (tableur)': 'var(--verif)' };
@@ -35,7 +37,7 @@
         ${n.items.length ? tableNote(n) : '<p class="vide">Aucune dépense payée en perso ce mois-ci.</p>'}
         ${/définitive|remboursée/.test(n.etat) ? `<p><button class="btn" data-imprimer="${esc(n.mois)}">Imprimer la note ${esc(n.numero)}</button></p>` : ''}</details>`).join('') : '<p class="vide">Aucune note de frais pour l’instant.</p>'}</section>`;
     const surCompte = (dep.lignes || []).filter((l) => l.paye === 'société');
-    const ok = surCompte.filter((l) => l.statut !== 'à justifier').length;
+    const ok = surCompte.filter((l) => statutJuge(l) !== 'à justifier').length;
     const blocCompte = `<section class="bloc"><h2>Compte de ${esc(nom)}</h2><p>${ok} dépense${ok > 1 ? 's' : ''} sur ${surCompte.length} ont leur facture ou n’en ont pas besoin.</p></section>`;
     return intro + blocEcarts + blocNotes + blocCompte;
   }

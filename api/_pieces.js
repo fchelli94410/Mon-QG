@@ -13,7 +13,7 @@ import { cleRegistre } from './_conservation.js'; // 06/12 (CON1) : empreinte et
 import { controleDePiece, CLE_CONTROLE } from './_facture_controle.js'; // 06/12 (COL21) : client, devise, TVA autoliquidée
 
 export const TABLE = 'qg_pieces';
-export const COLONNES = ['id', 'nom', 'dossier', 'modifie', 'fournisseur', 'type_doc', 'periode', 'montant_centimes', 'bien', 'confiance', 'source', 'lu_le', 'erreur'];
+export const COLONNES = ['id', 'nom', 'dossier', 'modifie', 'fournisseur', 'type_doc', 'periode', 'montant_centimes', 'bien', 'confiance', 'source', 'lu_le', 'erreur', 'date_piece'];
 export const CLE_FACTURE = 'facture:'; // 06/12 (COL10) : détail d'une facture électronique dans qg_etat
 export const SEUIL_CONFIANCE = 0.8; // sous ce seuil, la fiche n'est qu'une proposition (« à classer »), jamais une case « ok »
 export const LISIBLE = /\.(pdf|jpe?g|png|webp|heic|xml)$/i; // 06/12 (COL10) : + factures XML (UBL, CII)
@@ -31,6 +31,17 @@ export function periodeFiche(periode) {
   return { d: { an: annee }, p: { annee } };
 }
 export const periodeNormale = (p) => { const m = PERIODE.exec(String(p || '').trim().toUpperCase()); return m ? `${m[1]}${m[2] ? '-' + m[2] : m[3] ? '-Q' + m[3] : ''}` : null; };
+
+// 07/12 (COL19) : date exacte de la pièce (« AAAA-MM-JJ »), gardée dans la fiche (colonne date_piece) pour la détection des
+// doublons (api/_doublons.js la lit avant le nom). Seulement une date SÛRE : celle d'une facture électronique (XML), sinon le jour
+// écrit en tête du nom donné au rangement par les robots (« AAAA-MM-JJ - … », nom unique ou anciens noms des mails).
+// Jamais une date devinée par l'IA ; pas de jour lisible → null (la détection retombe sur le nom, puis sur la période).
+const JOUR_ISO = /^(20\d\d|19\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?=$| - )/;
+const jourReel = (m) => { if (!m) return null; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return d.getUTCDate() === +m[3] ? `${m[1]}-${m[2]}-${m[3]}` : null; };
+/** @param {string} nom @param {{ date?: string } | null} [facture] */
+export function dateDePiece(nom, facture = null) {
+  return (facture && jourReel(/^(\d{4})-(\d\d)-(\d\d)$/.exec(String(facture.date || '')))) || jourReel(JOUR_ISO.exec(String(nom || '').replace(/\.[a-z0-9]{2,5}$/i, '')));
+}
 
 // Montant lu par l'IA (nombre en euros, ou texte « 1 234,56 € ») → centimes entiers, ou null
 export function enCentimes(v) {
@@ -151,6 +162,7 @@ export function depotSupabase(opts = {}) {
     if (!r.ok) throw new Error(`base ${r.status} ${t.slice(0, 160)}`);
     return t ? JSON.parse(t) : null;
   };
+  let sansDatePiece = false;
   return {
     async lire(ids) {
       const out = new Map(), liste = [...new Set(ids.filter(Boolean))];
@@ -165,7 +177,15 @@ export function depotSupabase(opts = {}) {
     },
     async ecrire(lignes) {
       if (!lignes.length) return;
-      await appel(`${TABLE}?on_conflict=id`, { method: 'POST', body: JSON.stringify(lignes), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+      const envoi = (l) => appel(`${TABLE}?on_conflict=id`, { method: 'POST', body: JSON.stringify(l), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+      // 07/12 (COL19) : tant que la colonne date_piece n'est pas créée dans la vraie base (docs/schema-coeur.sql), la fiche est
+      // écrite sans elle (signalé dans les journaux) : jamais une fiche perdue pour une colonne manquante
+      if (sansDatePiece) return envoi(lignes.map(({ date_piece: _d, ...x }) => x));
+      try { await envoi(lignes); } catch (e) {
+        if (!/date_piece/.test(String((e && e.message) || '')) || !lignes.some((x) => 'date_piece' in x)) throw e;
+        sansDatePiece = true; console.warn('qg_pieces : colonne date_piece absente, fiches écrites sans la date (docs/schema-coeur.sql)');
+        await envoi(lignes.map(({ date_piece: _d, ...x }) => x));
+      }
     },
     // 05/12 : liste des fichiers gardée 30 min (qg_etat) : 6 robots ne relistent pas OneDrive à chaque lot (OneDrive saturait)
     async facturesEcrire(l, prefixe = CLE_FACTURE) { await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify(l.map((x) => ({ cle: prefixe + x.id, valeur: x.facture, maj: new Date().toISOString() }))), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }); },
@@ -222,7 +242,7 @@ export async function fichesPour(ids, depot = depotSupabase()) {
 // ---------- Remplissage par lots (étape 1) ----------
 // Un fichier → sa fiche. lire(f) : { texte } ou { erreur } (téléchargement + texte du PDF / OCR) ; ia(consigne) : { out } ou null.
 export async function lireUneFiche(f, { lire, ia, maintenant = () => new Date().toISOString() }) {
-  const base = { id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, source: 'contenu', lu_le: maintenant() };
+  const base = { id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, source: 'contenu', lu_le: maintenant(), date_piece: dateDePiece(f.nom) };
   const vide = { fournisseur: null, type_doc: null, periode: null, montant_centimes: null, bien: f.bien || null, confiance: 0 };
   // 05/12 (SEC2, CP36) : papier de locataire : ni lu ni envoyé à l'IA ; mis en quarantaine (jamais relu tout seul)
   const { estLocataire, REFUS_LOCATAIRE } = await import('./_locataires.js');
@@ -237,10 +257,10 @@ export async function lireUneFiche(f, { lire, ia, maintenant = () => new Date().
   try { r = await ia(consigneIA({ nom: f.nom, dossier: f.dossier, texte, docs: f.docs, biens: f.biens })); } catch (e) { r = null; console.warn('pieces ia', (e && e.message) || e); }
   // 06/12 (COL21) : facture d'une société : client, devise et TVA autoliquidée lus (api/_facture_controle.js), gardés à part
   const ctl = (fi) => { const c = controleDePiece(f, texte, { facture: lu.facture, fournisseur: fi.fournisseur, annee: String(fi.periode || '').slice(0, 4) || null }); return c ? { controle: c } : {}; };
-  if (!r || !r.out) { const fi = { ...vide, ...ficheFacture(vide, lu.facture) }; return { ...base, ...fi, erreur: 'ia indisponible', ...emp, ...ctl(fi) }; }
+  if (!r || !r.out) { const fi = { ...vide, ...ficheFacture(vide, lu.facture) }; return { ...base, date_piece: dateDePiece(f.nom, lu.facture), ...fi, erreur: 'ia indisponible', ...emp, ...ctl(fi) }; }
   const fiche = ficheDepuisIA(r.out, { docs: f.docs, biens: f.biens, bienSource: f.bien || null });
   const fi = { ...fiche, ...ficheFacture(fiche, lu.facture) };
-  return { ...base, ...fi, erreur: null, ...emp, ...ctl(fi) };
+  return { ...base, date_piece: dateDePiece(f.nom, lu.facture), ...fi, erreur: null, ...emp, ...ctl(fi) };
 }
 
 // 06/12 (COL10) : facture électronique (Factur-X, UBL, CII) : fournisseur, TTC et date viennent du XML, jamais de l'IA.
@@ -262,7 +282,7 @@ export function ficheFacture(fiche, facture) {
 
 // Lecture bornée : trop gros = quarantaine sans téléchargement ; plus de limiteMs = « trop long N » (repris une fois, puis quarantaine)
 async function lireBornee(f, { lire, ia, limiteMs, essai }) {
-  const base = { id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, bien: f.bien || null, source: 'contenu', confiance: 0, fournisseur: null, type_doc: null, periode: null, montant_centimes: null, lu_le: new Date().toISOString() };
+  const base = { id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, bien: f.bien || null, source: 'contenu', confiance: 0, fournisseur: null, type_doc: null, periode: null, montant_centimes: null, lu_le: new Date().toISOString(), date_piece: dateDePiece(f.nom) };
   if (Number(f.taille) > TAILLE_MAX) return { ...base, erreur: `quarantaine : trop gros (${Math.round(Number(f.taille) / 1e6)} Mo)` };
   let minuteur;
   const delai = new Promise((resolve) => { minuteur = setTimeout(() => resolve(null), limiteMs); });

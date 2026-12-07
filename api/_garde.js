@@ -106,6 +106,31 @@ export async function alerte({ robot, lien }) {
   return { ok: true, ...t };
 }
 
+// 07/12 (COL19) : colonnes « plus tard » (api/_schema.js › PLUS_TARD) : une tâche par colonne absente, avec la ligne SQL ;
+// tâche déjà ouverte : texte mis à jour (jamais une 2e) ; colonne créée : tâche fermée. k : { taches, creer, modifier, terminer }.
+/** @param {Array<{ table: string, colonne: string, sql: string }>} manques @param {any} [k] */
+export async function suivreColonnes(manques, k = null) {
+  const { PLUS_TARD, tacheColonne } = await import('./_schema.js');
+  if (!k) {
+    const { coeurActif } = await import('./_coeur/robots.js');
+    if (!coeurActif()) return { creees: 0, maj: 0, fermees: 0 };
+    const c = (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
+    k = { taches: () => c.base.lire('qg_taches', { statut: 'ouverte' }), creer: (t) => c.creerTache({ ...t, date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()), source: 'garde', forcer: true }), modifier: (id, x) => c.base.modifier('qg_taches', id, x), terminer: (id) => c.terminerTache(id) };
+  }
+  const ouvertes = ((await k.taches()) || []).filter((t) => t.statut === 'ouverte' && t.source === 'garde' && /^colonne:/.test(String(t.source_id || '')));
+  const n = { creees: 0, maj: 0, fermees: 0 };
+  const voulues = manques.map(tacheColonne);
+  for (const t of voulues) {
+    const deja = ouvertes.filter((o) => o.source_id === t.source_id);
+    if (!deja.length) { await k.creer(t); n.creees++; continue; }
+    if (deja[0].detail !== t.detail || deja[0].titre !== t.titre) { await k.modifier(deja[0].id, { titre: t.titre, detail: t.detail }); n.maj++; }
+    for (const x of deja.slice(1)) { await k.terminer(x.id); n.fermees++; } // une 2e venue d'ailleurs : fermée
+  }
+  const suivies = new Set(Object.entries(PLUS_TARD).flatMap(([t, cols]) => Object.keys(cols).map((c) => `colonne:${t}.${c}`)));
+  for (const o of ouvertes) if (suivies.has(o.source_id) && !voulues.some((t) => t.source_id === o.source_id)) { await k.terminer(o.id); n.fermees++; }
+  return n;
+}
+
 // 04/12 (récépissé du greffe jamais demandé pendant 1 mois) : chaque nuit, les papiers attendus qu'on n'a jamais
 // demandés (aucun mail envoyé qui en parle) deviennent UNE tâche du jour pour Franck, avec la liste.
 /** @param {any[]} etats états etatGestion @returns {string[]} */
@@ -290,7 +315,12 @@ export async function controle({ finA = Date.now() + 45000, partie = 0 } = {}) {
   };
   // 04/12 : la liste des fichiers OneDrive (recherche partout) se charge pendant les autres contrôles (sinon 60 s dépassées)
   import('./_souvenirs.js').then((m) => { const y = new Date().getFullYear(); for (const a of [y - 1, y, y + 1]) m.fichiersDesAnnees([a]).catch(() => {}); }).catch(() => {});
-  if (partie < 2) await essai('schéma de la base', async () => { const { ecartsSchema } = await import('./_schema.js'); const e = ecartsSchema(await schemaEnLigne()); return e.length ? { erreur: e.join(' ; ') } : {}; });
+  if (partie < 2) await essai('schéma de la base', async () => {
+    const { ecartsSchema, colonnesPlusTard } = await import('./_schema.js');
+    const vu = await schemaEnLigne();
+    await suivreColonnes(colonnesPlusTard(vu)).catch((x) => console.warn('colonnes plus tard', x.message)); // 07/12 (COL19) : tâche, pas un rouge
+    const e = ecartsSchema(vu); return e.length ? { erreur: e.join(' ; ') } : {};
+  });
   const { lireVue } = await import('./_coeur/api.js');
   if (partie < 2) for (const vue of ['jour', 'programme', 'projets', 'idees', 'metriques']) await essai(`écran ${vue}`, () => lireVue(vue, {}));
   const { jetonServeur } = await import('./_tri.js');

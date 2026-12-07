@@ -5,7 +5,7 @@
 //   - OneDrive : nom et dossier de chaque fichier ;
 //   - chaque discussion avec Claude (un « dossier » par discussion : résumé, faits retenus, échanges). Elle se met à jour toute seule : à chaque mail reçu (alerte Outlook), à chaque début de discussion (lire_en_premier),
 // et toutes les heures de 6 h à minuit (GitHub Actions, .github/workflows/memoire.yml). La recherche répond en moins d'une seconde (outil « memoire »). Lecture seule sur Outlook, OneDrive et Notion : rien n'y est modifié ni supprimé.
-import { secretDans, MESSAGE_SECRET } from './_secret.js'; // V3 : aucun mot de passe dans la mémoire (refus en tête de retenirDiscussion)
+import { preparerRetenir } from './_secret.js'; // V3 : aucun mot de passe dans la mémoire (refus ou masquage en tête de retenirDiscussion)
 import { notion, withRetry, config, DEFAULT_JOURNAL, surPageEcrite } from './_lib.js';
 import { jetonServeur } from './_tri.js';
 import { relancesDs } from './_relances.js';
@@ -180,7 +180,7 @@ export function ligneDiscussion(d) {
   return { id: 'discussion:' + d.id, source: 'discussion', titre: d.titre || 'Discussion', personnes: d.sujets || '', texte: coupe([d.resume, faits, echanges].filter(Boolean).join('\n'), 12000), quand: d.maj || new Date().toISOString(), lien: null, meta: { discussion_id: d.id, debut: d.debut } };
 }
 export async function retenirDiscussion(a) {
-  if (secretDans([a.titre, a.resume, a.sujets, a.faits, a.franck, a.claude])) return { ok: false, erreur: MESSAGE_SECRET };
+  const ps = preparerRetenir(a); if ('erreur' in ps) return { ok: false, erreur: ps.erreur }; a = ps.a; const { masques, attention } = ps; // V3 : secret refusé, ou masqué (••••) dans les échanges
   const maintenant = new Date().toISOString();
   let d = null;
   if (a.discussion_id) { const r = await sb('qg_discussions?select=*&id=eq.' + encodeURIComponent(a.discussion_id)); d = r && r[0]; }
@@ -195,7 +195,7 @@ export async function retenirDiscussion(a) {
   if (!d.titre) d.titre = coupe(a.franck || d.resume || 'Discussion', 80);
   await sb('qg_discussions?on_conflict=id', { method: 'POST', body: [d], prefer: 'resolution=merge-duplicates,return=minimal' });
   await ecrire([ligneDiscussion(d)]);
-  return { ok: true, discussion_id: d.id, titre: d.titre, faits_retenus: d.faits.length, echanges: d.echanges.length };
+  return { ok: true, discussion_id: d.id, titre: d.titre, faits_retenus: d.faits.length, echanges: d.echanges.length, ...(masques ? { masques, attention } : {}) };
 }
 export async function dernieresDiscussions(n = 8) {
   const r = await sb(`qg_discussions?select=id,titre,resume,maj&order=maj.desc&limit=${n}`);

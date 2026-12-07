@@ -79,8 +79,9 @@ const pointage = { maj: '2026-12-05T03:00:00Z', lignes: [
 test('perso : débits des comptes BRED et Crédit Agricole repris du pointage ; ce qui est LMNP reste « voir LMNP »', async () => {
   const { jugerDebitsPerso } = await import('../api/_banque_societe.js');
   const { PERSO } = await import('../api/_config.js');
-  assert.deepEqual(PERSO.releves.comptes.slice(0, 2), ['BRED', 'Crédit Agricole']);
-  assert.ok(!PERSO.releves.comptes.includes('LCL')); // comptes des biens LMNP : pas repris
+  const noms = PERSO.releves.comptes.map((c) => (typeof c === 'string' ? c : c.compte)); // nom ou { compte, ouvert, ferme }
+  assert.deepEqual(noms.slice(0, 2), ['BRED', 'Crédit Agricole']);
+  assert.ok(!noms.includes('LCL')); // comptes des biens LMNP : pas repris
   const r = jugerDebitsPerso(pointage, PERSO.releves, MAINTENANT);
   assert.deepEqual(r.lignes.map((l) => l.libelle), ['Ech Pret 0123', 'Cotisation Carte', 'Vir Inst vers Franck Chelli', 'Carte Fnac']);
   assert.equal(r.total, 4);
@@ -244,7 +245,7 @@ test('perso : comptes mixtes N26, Société Générale, Trade Republic repris (�
   const { jugerDebitsPerso } = await import('../api/_banque_societe.js');
   const { PERSO, POINTAGE } = await import('../api/_config.js');
   for (const c of ['N26', 'Société Générale', 'Trade Republic']) {
-    assert.ok(PERSO.releves.comptes.includes(c), c);
+    assert.ok(PERSO.releves.comptes.some((x) => (typeof x === 'string' ? x : x.compte) === c), c);
     assert.ok(POINTAGE.comptesMixtes.test(c), c); // bien un compte mixte du pointage
   }
   const p = { lignes: [
