@@ -9,7 +9,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { jugerEntreesLMNP, entreesDuPointage, deciderEntreeLMNP } from '../api/_lmnp_entrees.js';
+import { entreesDuPointage, deciderEntreeLMNP } from '../api/_lmnp_entrees.js';
+import { jugerAvecTotaux as jugerEntreesLMNP } from './historiques-aide.js'; // 5e relecture : historiques texte avec leur total
 
 const j = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
 const [tete, ...rangs] = j.Recettes;

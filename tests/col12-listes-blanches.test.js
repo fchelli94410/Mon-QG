@@ -12,7 +12,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lireHistoriqueVersements, pairesSures } from '../api/_historique_versements.js';
-import { jugerEntreesLMNP } from '../api/_lmnp_entrees.js';
+import { jugerAvecTotaux as jugerEntreesLMNP, avecTotal, avecTotalAttendu } from './historiques-aide.js'; // 5e relecture : historiques texte avec leur total
 
 const H = 'Historique des versements, édité le 31/12/2026\n';
 const NON = (re) => ({ erreur: re });
@@ -54,9 +54,9 @@ const CAS = [
   ['« Grand total versé » = total annoncé', H + 'Versement 15/03/2026 450,00 €\nGrand total versé 450,00 €', { versements: [['2026-03-15', 45000]], totalAnnonce: 45000 }],
   ['« Versements TOTAL: » = total annoncé', H + 'Versement 15/03/2026 450,00 €\nVersements TOTAL: 450,00 €', { versements: [['2026-03-15', 45000]], totalAnnonce: 45000 }],
   ['« Payouts sum » = total annoncé', H + 'Versement 15/03/2026 450,00 €\nPayouts sum 450,00 €', { versements: [['2026-03-15', 45000]], totalAnnonce: 45000 }],
-  ['« subtotal » daté = jamais un versement', H + 'Versement 15/03/2026 450,00 €\nPayouts subtotal 15/03/2026 450,00 €', { versements: [['2026-03-15', 45000]], totalAnnonce: null }],
-  ['« balance » datée = jamais un versement', H + 'Versement 15/03/2026 450,00 €\nPayout balance 15/03/2026 900,00 €', { versements: [['2026-03-15', 45000]], totalAnnonce: null }],
-  ['« year to date » = jamais un versement', H + 'Versement 15/03/2026 450,00 €\nPayouts year to date 31/03/2026 900,00 €', { versements: [['2026-03-15', 45000]], totalAnnonce: null }],
+  ['« subtotal » daté = jamais un versement', H + 'Versement 15/03/2026 450,00 €\nPayouts subtotal 15/03/2026 450,00 €\nTotal : 450,00 €', { versements: [['2026-03-15', 45000]], totalAnnonce: 45000 }],
+  ['« balance » datée = jamais un versement', H + 'Versement 15/03/2026 450,00 €\nPayout balance 15/03/2026 900,00 €', { versements: [['2026-03-15', 45000]], totalAnnonce: 45000 }],
+  ['« year to date » = jamais un versement', H + 'Versement 15/03/2026 450,00 €\nPayouts year to date 31/03/2026 900,00 €', { versements: [['2026-03-15', 45000]], totalAnnonce: 45000 }],
   ['« T O T A L » espacé = total (900 ≠ 450 : non lu)', H + 'Versement 15/03/2026 450,00 €\nT O T A L versements 31/03/2026 900,00 €', NON(/total annoncé \(900\.00 €\) différent/)],
   ['« Versements cumulés » = jamais un versement', H + 'Versement 15/03/2026 450,00 €\nVersements cumulés 31/03/2026 900,00 €', v450],
   ['« Versé totalisé » = total (900 ≠ 450 : non lu)', H + 'Versement 15/03/2026 450,00 €\nVersé totalisé 31/03/2026 900,00 €', NON(/total annoncé \(900\.00 €\) différent/)],
@@ -69,7 +69,7 @@ const CAS = [
   ['IBAN masqué « XXXX » retiré', H + 'Versement du 15/03/2026 sur FR76 XXXX XXXX XXXX XXXX XXX4 512 450,00 €', v450],
   ['compte masqué « •••• 4512 » retiré', H + 'Versement du 15/03/2026 compte •••• 4512 450,00 €', v450],
   ['« ****4512,00 € » : chiffres collés au compte masqué = non lu', H + 'Versement du 15/03/2026 compte ****4512,00 €', NON(/caractère « , » devant le nombre|compte masqué/)],
-  ['« compte se terminant par 1 234,56 » = ambigu', H + 'Versement du 15/03/2026 compte se terminant par 1 234,56', NON(/derrière un mot : milliers ou deux nombres/)],
+  ['« compte se terminant par 1 234,56 » = ambigu', H + 'Versement du 15/03/2026 compte se terminant par 1 234,56', NON(/mot « se » hors de la liste/)],
   ['deux versements sur une ligne = non lu', H + 'Versement du 15/03/2026 450,00 € Versement du 16/03/2026 300,00 €', NON(/plusieurs dates ou montants/)],
   ['montant sur la ligne d\'après = non lu', H + 'Versement du 15/03/2026\n450,00 €', NON(/ligne 2 : versement daté sans montant lisible/)],
   ['pied « Page 1 sur 3 » ignoré', H + 'Versement du 15/03/2026 450,00 €\nPage 1 sur 3', v450],
@@ -107,7 +107,7 @@ const CAS = [
   ['Booking CSV : colonne « Net amount »', 'Payout date;Payout ID;Reservation number;Gross amount;Commission;Payments service fee;Net amount;Currency\n2026-03-15;PO123;4512345678;500.00;75.00;6.00;419.00;EUR\n', un(41900)],
   ['Abritel : en-tête et code de réservation', 'Abritel / Vrbo\nPayout history 2026\nPayout date Reservation Amount\n2026-03-15 Payout HA-1234AB 450,00 €', v450],
   ['Cleerz : ligne de mois à 3 montants sans mot de versement = non lu', 'Cleerz - Relevé propriétaire\nAnnée 2026\nMois Loyers encaissés Commission Virement propriétaire\nMars 2026 500,00 € 100,00 € 400,00 €\nVirement du 05/04/2026 400,00 €', NON(/ligne 4 : montant orphelin/)],
-  ['titre « total en bas de page » sans montant : ignoré', 'Historique des versements 2026 — total en bas de page\n15/03/2026 Versement 450,00 €', v450],
+  ['titre « total en bas de page » sans montant : ignoré', 'Historique des versements 2026 — total en bas de page\n15/03/2026 Versement 450,00 €\nTotal : 450,00 €', v450],
   ['titre « 12 versements » ignoré', 'Historique 2026 : 12 versements\n15/03/2026 Versement 450,00 €', v450],
   ['titre « édité le 31/12/2026 à 10:32 » ignoré', 'Historique des versements, édité le 31/12/2026 à 10:32\n15/03/2026 Versement 450,00 €', v450],
   ['pied « Page 1 / 3 » ignoré', 'Historique des versements 2026\n15/03/2026 Versement 450,00 €\nPage 1 / 3', v450],
@@ -123,18 +123,18 @@ const CAS = [
   ['« ****451 2,00 € » : 3 chiffres au compte, puis 2,00 = non lu', H + '15/03/2026 Versement compte ****451 2,00 €', NON(/compte masqué/)],
   ['code « FR761234 » retiré', H + '15/03/2026 Versement FR761234 450,00 €', v450],
   ['« de 1 2 450,00 » = non lu', H + '15/03/2026 Versement de 1 2 450,00 €', NON(/« 1 2 450,00 »/)],
-  ['« net 1 450,00 » = ambigu', H + '15/03/2026 Versement net 1 450,00 €', NON(/« 1 450,00 » derrière un mot/)],
-  ['« de 12 450,00 » = ambigu', H + '15/03/2026 Versement de 12 450,00 €', NON(/« 12 450,00 » derrière un mot/)],
+  ['« net 1 450,00 » = ambigu sans total annoncé = non lu', H + '15/03/2026 Versement net 1 450,00 €', NON(/aucun total annoncé.*range le CSV de la plateforme/)],
+  ['« de 12 450,00 » = ambigu sans total annoncé = non lu', H + '15/03/2026 Versement de 12 450,00 €', NON(/aucun total annoncé.*range le CSV de la plateforme/)],
   ['« Versement total 450,00 » = ligne de total, aucun versement', H + '15/03/2026 Versement total 450,00 €', NON(/aucun versement lu/)],
-  ['« N°4 1 450,00 » = ambigu', H + '15/03/2026 Versement N°4 1 450,00 €', NON(/« 1 450,00 » derrière un mot/)],
+  ['« N°4 1 450,00 » = ambigu sans total annoncé = non lu', H + '15/03/2026 Versement N°4 1 450,00 €', NON(/aucun total annoncé.*range le CSV de la plateforme/)],
   ['« réf 4 450,00 » = ambigu (référence collée au montant)', H + '15/03/2026 Versement réf 4 450,00 €', NON(/référence/)],
-  ['« Versement 4 450,00 » = ambigu', H + '15/03/2026 Versement 4 450,00 €', NON(/« 4 450,00 » derrière un mot/)],
-  ['« du 4 450,00 » = ambigu', H + '15/03/2026 Versement du 4 450,00 €', NON(/« 4 450,00 » derrière un mot/)],
-  ['« versé 4 450,00 » = ambigu', H + '15/03/2026 Versement versé 4 450,00 €', NON(/« 4 450,00 » derrière un mot/)],
-  ['« montant 7 450,00 » = ambigu', H + '15/03/2026 Versement montant 7 450,00 €', NON(/« 7 450,00 » derrière un mot/)],
-  ['« EUR 1 450,00 » = ambigu', H + '15/03/2026 Versement EUR 1 450,00', NON(/« 1 450,00 » derrière un mot/)],
-  ['« € 7 450,00 » = ambigu', H + '15/03/2026 Versement € 7 450,00', NON(/« 7 450,00 » derrière un mot/)],
-  ['« (EUR) 7 450,00 » = ambigu', H + '15/03/2026 Versement (EUR) 7 450,00', NON(/« 7 450,00 » derrière un mot/)],
+  ['« Versement 4 450,00 » = ambigu sans total annoncé = non lu', H + '15/03/2026 Versement 4 450,00 €', NON(/aucun total annoncé.*range le CSV de la plateforme/)],
+  ['« du 4 450,00 » = ambigu sans total annoncé = non lu', H + '15/03/2026 Versement du 4 450,00 €', NON(/aucun total annoncé.*range le CSV de la plateforme/)],
+  ['« versé 4 450,00 » = ambigu sans total annoncé = non lu', H + '15/03/2026 Versement versé 4 450,00 €', NON(/aucun total annoncé.*range le CSV de la plateforme/)],
+  ['« montant 7 450,00 » = ambigu sans total annoncé = non lu', H + '15/03/2026 Versement montant 7 450,00 €', NON(/aucun total annoncé.*range le CSV de la plateforme/)],
+  ['« EUR 1 450,00 » = ambigu sans total annoncé = non lu', H + '15/03/2026 Versement EUR 1 450,00', NON(/aucun total annoncé.*range le CSV de la plateforme/)],
+  ['« € 7 450,00 » = ambigu sans total annoncé = non lu', H + '15/03/2026 Versement € 7 450,00', NON(/aucun total annoncé.*range le CSV de la plateforme/)],
+  ['« (EUR) 7 450,00 » = ambigu sans total annoncé = non lu', H + '15/03/2026 Versement (EUR) 7 450,00', NON(/aucun total annoncé.*range le CSV de la plateforme/)],
   // n5 : caractères autour du nombre
   ['« Versement - 15/03/2026 - 450,00 € » = non lu', H + 'Versement - 15/03/2026 - 450,00 €', NON(/négatif ou de signe incertain : « - »/)],
   ['« (EUR) 450,00 » : étiquette de devise', H + '15/03/2026 Versement (EUR) 450,00', v450],
@@ -149,7 +149,7 @@ const CAS = [
   ['tiret conditionnel invisible (U+00AD) = non lu', H + '15/03/2026 Payout \u00ad-450,00 €', NON(/caractère invisible/)],
   ['espace de largeur nulle après « - » = non lu', H + '15/03/2026 Versement -\u200b450,00 €', NON(/caractère invisible/)],
   ['espace de largeur nulle dans le nombre = non lu', H + '15/03/2026 Versement 4\u200b50,00 €', NON(/caractère invisible/)],
-  ['« Versement 45 000,00 » = ambigu', H + '15/03/2026 Versement 45 000,00 €', NON(/« 45 000,00 » derrière un mot/)],
+  ['« Versement 45 000,00 » = ambigu sans total annoncé = non lu', H + '15/03/2026 Versement 45 000,00 €', NON(/aucun total annoncé.*range le CSV de la plateforme/)],
   ['« 45.000,00 » : milliers par point, strict', H + '15/03/2026 Versement 45.000,00 €', un(4500000)],
   ['« 1 2345,00 » = non lu', H + '15/03/2026 Versement 1 2345,00 €', NON(/« 1 2345,00 »/)],
   ['« 0,00 € » : jamais un versement', H + '15/03/2026 Versement 0,00 €', NON(/aucun versement lu/)],
@@ -160,7 +160,7 @@ const CAS = [
 ];
 for (const [nom, texte, attendu] of CAS) {
   test(`relecture 4 : ${nom}`, () => {
-    const r = lireHistoriqueVersements(texte);
+    const r = lireHistoriqueVersements(avecTotalAttendu(texte, attendu.versements));
     if (attendu.erreur) return assert.match(r.erreur || `lu : ${JSON.stringify(r)}`, attendu.erreur);
     assert.equal(r.erreur, undefined, r.erreur);
     assert.deepEqual(V(r), attendu.versements);
@@ -169,7 +169,7 @@ for (const [nom, texte, attendu] of CAS) {
 }
 
 test('relecture 4 : nom du logement connu = mot permis sur une ligne de versement (et seulement lui)', () => {
-  const t = H + '15/03/2026 Versement Saint-Maurice 450,00 €';
+  const t = H + '15/03/2026 Versement Saint-Maurice 450,00 €\nTotal : 450,00 €';
   assert.match(lireHistoriqueVersements(t).erreur, /mot « saint » hors de la liste/);
   assert.deepEqual(V(lireHistoriqueVersements(t, { neutres: ['Saint-Maurice'] })), [['2026-03-15', 45000]]);
 });

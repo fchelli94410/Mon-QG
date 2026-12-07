@@ -61,14 +61,37 @@ export function lignesCompta(texte, mots, { document = '' } = {}) {
   return res;
 }
 
-// Pure : texte d'un classeur xlsx (Buffer) → « === Feuille N === » puis une ligne par rangée, cellules séparées par des espaces
-export function texteXlsx(buf) {
+// Pure : texte d'un classeur xlsx (Buffer) → « === Feuille N === » puis une ligne par rangée, cellules séparées par des espaces.
+// 07/12 (COL12, 5e relecture) : colonnes = true : cellules à leur colonne (référence « B2 »), séparées par « ; » (vides gardées,
+// guillemets si besoin), cellule numérique notée « nombre:450.5 » (date Excel = numéro de série) : l'historique des versements
+// d'un classeur se lit alors comme un CSV, sans texte collé.
+/** @param {Buffer} buf @param {{ colonnes?: boolean }} [o] */
+export function texteXlsx(buf, { colonnes = false } = {}) {
   const fichiers = lireZip(buf);
   const xml = (n) => { const f = fichiers.find((x) => x.nom === n); return f ? f.donnees.toString('utf8') : ''; };
   const ent = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
   const partages = [...xml('xl/sharedStrings.xml').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => ent([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]).join('')));
   const noms = [...xml('xl/workbook.xml').matchAll(/<sheet [^>]*name="([^"]*)"/g)].map((m) => ent(m[1]));
   const feuilles = fichiers.filter((f) => /^xl\/worksheets\/sheet\d+\.xml$/.test(f.nom)).sort((a, b) => parseInt(/** @type {RegExpMatchArray} */ (a.nom.match(/\d+/))[0]) - parseInt(/** @type {RegExpMatchArray} */ (b.nom.match(/\d+/))[0]));
+  const col = (ref) => { let n = 0; for (const ch of String(ref || '').replace(/\d+$/, '').toUpperCase()) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+  const cel = (x) => (/[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
+  if (colonnes) return feuilles.map((f, i) => {
+    const rangees = [...f.donnees.toString('utf8').matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map((r) => {
+      const ligne = [];
+      for (const c of r[1].matchAll(/<c([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const attrs = c[1] || '', corps = c[2] || '', ref = /\br="([A-Z]+\d+)"/.exec(attrs), j = ref ? col(ref[1]) : ligne.length;
+        const v = corps.match(/<v>([^<]*)<\/v>/);
+        let x = '';
+        if (/t="s"/.test(attrs)) x = v ? partages[+v[1]] || '' : '';
+        else if (/t="inlineStr"/.test(attrs)) x = ent([...corps.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]).join(''));
+        else if (v) x = /t="(str|e|b)"/.test(attrs) ? ent(v[1]) : `nombre:${v[1]}`;
+        if (j >= 0 && j < 200) { while (ligne.length < j) ligne.push(''); ligne[j] = cel(x); }
+      }
+      return ligne;
+    }).filter((l) => l.some((x) => x));
+    const large = Math.max(0, ...rangees.map((l) => l.length)); // même nombre de cellules partout (le lecteur refuse sinon)
+    return `=== Feuille ${noms[i] || i + 1} ===\n` + rangees.map((l) => [...l, ...Array(large - l.length).fill('')].join(';')).join('\n');
+  }).join('\n');
   return feuilles.map((f, i) => {
     const rangees = [...f.donnees.toString('utf8').matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map((r) =>
       [...r[1].matchAll(/<c([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)].map((c) => {
@@ -163,7 +186,7 @@ export function urlContenu(f) {
 const EN_COURS = new Map();
 export async function texteDe(at, f) {
   const chemin = (f.dossier ? f.dossier + '/' : '') + f.nom;
-  const cle = chemin + '|' + (f.modifie || '');
+  const cle = chemin + '|' + (f.modifie || '') + (f.colonnes ? '|colonnes' : '');
   if (CACHE.has(cle)) return CACHE.get(cle);
   if (EN_COURS.has(cle)) return EN_COURS.get(cle);
   const p = telecharger(at, f, cle).finally(() => EN_COURS.delete(cle));
@@ -182,7 +205,7 @@ async function telecharger(at, f, cle) {
     const pages = await textePDF(buf);
     if (!pages) throw new Error('PDF scanné sans texte : lis-le avec lire_piece_jointe (complet = true)');
     t = pages.map((p, i) => `=== Page ${i + 1} ===\n${p}`).join('\n');
-  } else if (/\.xlsx$/i.test(f.nom)) t = texteXlsx(buf);
+  } else if (/\.xlsx$/i.test(f.nom)) t = texteXlsx(buf, { colonnes: !!f.colonnes });
   else { t = buf.toString('utf8'); if (t.includes('�')) t = buf.toString('latin1'); }
   // 06/12 (lenteur de nuit) : 60 textes gardés (avant 20 : les relevés FCI et Chelsy de l'année, ~30 PDF, se chassaient l'un l'autre)
   if (CACHE.size > 60) CACHE.delete(CACHE.keys().next().value);

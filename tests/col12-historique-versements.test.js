@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { lireHistoriqueVersements, montantVerse, pairesSures } from '../api/_historique_versements.js';
-import { jugerEntreesLMNP, entreesDuPointage, dossiersDuCompte, texteHistorique } from '../api/_lmnp_entrees.js';
+import { jugerEntreesLMNP as jugerBrut, entreesDuPointage, dossiersDuCompte, texteHistorique } from '../api/_lmnp_entrees.js';
+import { jugerAvecTotaux as jugerEntreesLMNP, avecTotal, avecTotalAttendu } from './historiques-aide.js'; // 5e relecture : historiques texte avec leur total
 
 const e = (compte, date, montant, libelle) => ({ compte, date, montant, libelle, sens: 'credit' });
 const SM = 'LMNP26/Saint-Maurice/2026 - Booking - Historique des versements - Saint-Maurice.pdf';
@@ -25,7 +26,7 @@ test('lecteur : CSV Airbnb en français : seules les lignes « Versement » comp
 });
 
 test('lecteur (relecture 1) : texte : réservation et frais (même entre parenthèses) jamais des versements ; ligne datée sans mot = non lu', () => {
-  const r = lireHistoriqueVersements(H + '15/03/2026 Réservation 120,00 €\n16/03/2026 Frais de service (18,00)\nVersement du 20/03/2026 102,00 €');
+  const r = lireHistoriqueVersements(H + '15/03/2026 Réservation 120,00 €\n16/03/2026 Frais de service (18,00)\nVersement du 20/03/2026 102,00 €\nTotal : 102,00 €');
   assert.deepEqual(r.versements, [{ date: '2026-03-20', centimes: 10200 }]);
   assert.match(lireHistoriqueVersements(H + '15/03/2026 Opération 120,00 €\nVersement du 20/03/2026 102,00 €').erreur, /ligne 2 : opération datée qu'on ne sait pas classer/);
   assert.match(lireHistoriqueVersements(H + 'Versement du 20/03/2026 (102,00)').erreur, /négatif ou de signe incertain/);
@@ -50,7 +51,7 @@ test('lecteur (relecture 3) : CSV : jj/mm seulement sur preuve du fichier (jour 
 });
 
 test('lecteur (relecture 7) : montant entier « 450 » lu ; montant à deviner ou opération illisible = non lu ; devise autre que l’euro = non lu', () => {
-  assert.deepEqual(lireHistoriqueVersements(H + 'Versement du 20/03/2026 450 €').versements, [{ date: '2026-03-20', centimes: 45000 }]);
+  assert.deepEqual(lireHistoriqueVersements(H + 'Versement du 20/03/2026 450 €\nTotal : 450,00 €').versements, [{ date: '2026-03-20', centimes: 45000 }]);
   assert.deepEqual(lireHistoriqueVersements('Date;Type;Versé\n2026-03-20;Versement;450\n').versements, [{ date: '2026-03-20', centimes: 45000 }]);
   assert.equal(montantVerse('1,234'), null);
   assert.equal(montantVerse('1 234,56 €'), 123456);
@@ -59,7 +60,7 @@ test('lecteur (relecture 7) : montant entier « 450 » lu ; montant à deviner o
   assert.match(lireHistoriqueVersements('Date;Type;Devise;Versé\n2026-03-20;Versement;USD;450\n').erreur, /devise « USD »/);
   assert.match(lireHistoriqueVersements(H + 'Versement du 20/03/2026 450,00 USD').erreur, /autre devise/);
   assert.match(lireHistoriqueVersements(H + '06/03/2026 Brut 1 302,40 Net 1 100,00').erreur, /ne sait pas classer/);
-  assert.match(lireHistoriqueVersements(H + 'Versement du 06/03/2026 brut 1 302,40 net 1 100,00').erreur, /derrière un mot : milliers ou deux nombres \? ambigu/);
+  assert.match(lireHistoriqueVersements(H + 'Versement du 06/03/2026 brut 1 302,40 net 1 100,00').erreur, /plusieurs dates ou montants/);
   assert.match(lireHistoriqueVersements(H + 'Versement du 06/03/2026 : 302,40 € 100,00 €').erreur, /plusieurs dates ou montants/);
   assert.match(lireHistoriqueVersements('').erreur, /vide/);
 });
@@ -154,7 +155,7 @@ test('entreesDuPointage : lire.texte appelé pour l’historique ; lecture en pa
   assert.match(panne.consigne, /historiquesNonLus/);
   const vus = [];
   const t = await texteHistorique('RACINE', CSV, { meta: async (c) => (vus.push(c), { lastModifiedDateTime: '2026-12-01T10:00:00Z' }), texteDe: async (f) => JSON.stringify(f) });
-  assert.deepEqual(JSON.parse(t), { dossier: 'RACINE/LMNP26/Arles', nom: 'Airbnb - transactions 2026 - Arles.csv', modifie: '2026-12-01T10:00:00Z' });
+  assert.deepEqual(JSON.parse(t), { dossier: 'RACINE/LMNP26/Arles', nom: 'Airbnb - transactions 2026 - Arles.csv', modifie: '2026-12-01T10:00:00Z', colonnes: false });
   await assert.rejects(texteHistorique('RACINE', CSV, { meta: async () => null, texteDe: async () => 'x' }), /introuvable/);
 });
 
@@ -204,13 +205,13 @@ test('ligne d’arrivée : historique de plateforme en écart ou non lu compté 
 });
 
 // ---------- 2e relecture du 07/12 ----------
-const T = (texte) => lireHistoriqueVersements(texte);
+const T = (texte) => lireHistoriqueVersements(avecTotal(texte));
 const V = (texte) => (T(texte).versements || []).map((v) => [v.date, v.centimes]);
 
 test('relecture 2.1 : ligne datée de versement au montant non reconnu = non lu (plus de ligne sautée) ; « 2000 » sans € = non lu ; « 300,00EUR », « EUR450.00 » lus', () => {
   assert.match(T('2026-04-15 Versement 2000\n').erreur, /sans montant strict lisible/, 'entier sans € ni décimales : pas un montant strict');
-  assert.deepEqual(V('2026-04-15 Versement 300,00EUR\n'), [['2026-04-15', 30000]]);
-  assert.deepEqual(V('2026-04-15 Versement EUR450.00\n'), [['2026-04-15', 45000]]);
+  assert.deepEqual(V('2026-04-15 Versement 300,00EUR\nTotal : 300,00 €\n'), [['2026-04-15', 30000]]);
+  assert.deepEqual(V('2026-04-15 Versement EUR450.00\nTotal : 450,00 €\n'), [['2026-04-15', 45000]]);
   assert.match(T('2026-03-15 Versement 450,00 €\n2026-04-15 Versement x450,00\n').erreur, /ligne 2 : versement sans montant strict lisible/);
   assert.match(T('2026-03-15 Versement 450,00 €\n2026-04-15 Versement du jour\n').erreur, /ligne 2 : versement daté sans montant lisible/);
   assert.match(T('2026-04-15 Versement 2026\n').erreur, /sans montant strict lisible/, 'année sans € : jamais prise pour un montant');
@@ -237,7 +238,7 @@ test('relecture 2.3 : négatifs « –450,00 », « 450,00- », « €-450,00 »
 });
 
 test('relecture 2.4 : versement annulé, annulation, refund, remboursé = jamais un versement', () => {
-  assert.deepEqual(V('2026-03-15 Versement annulé 450,00\n2026-03-16 Versement 100,00\n'), [['2026-03-16', 10000]]);
+  assert.deepEqual(V('2026-03-15 Versement annulé 450,00\n2026-03-16 Versement 100,00\nTotal : 100,00 €\n'), [['2026-03-16', 10000]]);
   assert.deepEqual(V('Date;Type;Versé\n2026-03-15;Annulation versement;450,00\n2026-03-16;Payout refund;12,00\n2026-03-17;Versement;100,00\n'), [['2026-03-17', 10000]]);
   assert.match(T('2026-03-15 Versement remboursé 450,00\n').erreur, /aucun versement/);
 });
@@ -256,12 +257,12 @@ test('relecture 2.6 : rattachement au bien par mot entier : « CHARLES » ne nom
 test('relecture 2.7 (revue en 4) : « 12 versements », « Total (12 versements) », « Mar 15, 2026 », « 15/03/26 », heure, n°3, 3 nuits, 3 %, date sur la ligne au-dessus : lus sans deviner', () => {
   assert.deepEqual(V('Historique 2026\n12 versements\n2026-03-15 Versement 450,00 €\nTotal (12 versements) : 450,00\n'), [['2026-03-15', 45000]]);
   assert.equal(T('2026-03-15 Versement 450,00 €\nTotal (12 versements) : 450,00\n').totalAnnonce, 45000);
-  assert.deepEqual(V('Mar 15, 2026 Payout 450.00 €\n'), [['2026-03-15', 45000]]);
+  assert.deepEqual(V('Mar 15, 2026 Payout 450.00 €\nTotal : 450,00 €\n'), [['2026-03-15', 45000]]);
   assert.match(T('Mar 15, 2026 Payout 450.00\n').erreur, /sans montant strict/, 'forme anglaise sans € : pas strict');
-  assert.deepEqual(V('15/03/26 Versement 450,00\n'), [['2026-03-15', 45000]]);
+  assert.deepEqual(V('15/03/26 Versement 450,00\nTotal : 450,00 €\n'), [['2026-03-15', 45000]]);
   assert.deepEqual(V('2026-03-15 10:32 Versement n°3 : 450,00 €\n'), [['2026-03-15', 45000]], 'heure et n° : neutres');
   assert.match(T('2026-03-15 Versement n°3 : 3 nuits 450,00 € 3%\n').erreur, /sans montant strict/, '4e relecture : « 3 nuits », « 3 % » hors liste blanche');
-  assert.deepEqual(V('2026-03-15\nVersement 450,00\n'), [['2026-03-15', 45000]]);
+  assert.deepEqual(V('2026-03-15\nVersement 450,00\nTotal : 450,00 €\n'), [['2026-03-15', 45000]]);
   assert.match(T('Versement 450,00\n2026-03-15 Versement 450,00\n').erreur, /versement sans date/, 'pas de date au-dessus : non lu');
 });
 
@@ -279,7 +280,7 @@ test('relecture 2.9 (revue en 3) : CSV : « Total » dans une autre colonne de t
 
 test('relecture 2.10 : année close : écarts et historiques non lus ne bloquent ni ne s’affichent (gardés pour mémoire)', async () => {
   const p = { entrees: [bk('2026-03-06', 500)], versements: [SM] };
-  const lire = { registre: async () => ({ recettes: [], charges: [] }), decisions: async () => ({}), texte: async () => H + 'Versement du 06/03/2026 500,00 €\nVersement du 06/09/2026 300,00 €' };
+  const lire = { registre: async () => ({ recettes: [], charges: [] }), decisions: async () => ({}), texte: async () => avecTotal(H + 'Versement du 06/03/2026 500,00 €\nVersement du 06/09/2026 300,00 €') };
   const ouverte = await entreesDuPointage(p, lire);
   assert.equal(ouverte.ecarts.length, 1);
   assert.equal(ouverte.bloquant, true);
@@ -317,7 +318,7 @@ const CAS = [
   ['P « 2026 » seul = non lu', '21/04/2026 Versement 2026', NON(/sans montant strict/)],
   ['Q « 450.5 » = non lu', '21/04/2026 Versement 450.5', NON(/sans montant strict/)],
   ['R « 450,00CR » = signe incertain', '21/04/2026 Versement 450,00CR', NON(/négatif ou de signe incertain/)],
-  ['S « + 450,00 EUR » : « + » hors liste blanche des signes = non lu', '21/04/2026 Versement + 450,00 EUR', NON(/« \+ » devant le nombre/)],
+  ['S « + 450,00 EUR » : « + » accepté, positif (5e relecture)', '21/04/2026 Versement + 450,00 EUR', LUS(['2026-04-21', 45000])],
   ['T « ( 450,00 ) » : parenthèses espacées = négatif', '21/04/2026 Versement ( 450,00 )', NON(/négatif ou de signe incertain/)],
   ['U date à 2 chiffres d’année', '21/04/26 Versement 450,00', LUS(['2026-04-21', 45000])],
   ['V code « HM4501 » : pas un montant', '21/04/2026 Versement HM4501 450,00', LUS(['2026-04-21', 45000])],
@@ -344,22 +345,22 @@ const CAS = [
   ['ISO avec heure « 2026-04-21T10:00:00 »', B + '2026-04-21T10:00:00 Versement 450,00', LUS(['2026-04-25', 30000], ['2026-04-21', 45000])],
   ['ISO à barres « 2026/04/21 »', B + '2026/04/21 Versement 450,00', LUS(['2026-04-25', 30000], ['2026-04-21', 45000])],
   ['anglais « 21 Apr 2026 Payout €450.00 »', B + '21 Apr 2026 Payout €450.00', LUS(['2026-04-25', 30000], ['2026-04-21', 45000])],
-  ['« Studio 2 450,00 » : 2 450 ou 450 ? ambigu = non lu', B + '21/04/2026 Versement Studio 2 450,00', NON(/ligne 2 : « 2 450,00 » derrière un mot : milliers ou deux nombres \? ambigu/)],
-  ['« appartement 12 450,00 » : ambigu = non lu', B + '21/04/2026 Versement appartement 12 450,00', NON(/« 12 450,00 » derrière un mot/)],
+  ['« Studio 2 450,00 » : 2 450 ou 450 ? ambigu = non lu', B + '21/04/2026 Versement Studio 2 450,00', NON(/ligne 2 : mot « studio » hors de la liste/)],
+  ['« appartement 12 450,00 » : ambigu = non lu', B + '21/04/2026 Versement appartement 12 450,00', NON(/mot « appartement » hors de la liste/)],
   ['« TOTAL: 450,00 » collé = total annoncé', '21/04/2026 Versement 450,00\nTOTAL: 450,00', { versements: [['2026-04-21', 45000]], totalAnnonce: 45000 }],
   ['« Totaux 900,00 » différent des versements = non lu', '21/04/2026 Versement 450,00\nTotaux 900,00', NON(/total annoncé \(900\.00 €\) différent/)],
   ['« Somme des versements 900,00 » différente = non lu', '21/04/2026 Versement 450,00\nSomme des versements 900,00', NON(/total annoncé \(900\.00 €\) différent/)],
-  ['« Total 1 740,50 € » : milliers derrière un mot = total illisible, non lu', '21/04/2026 1 740,50 € Versement\nTotal 1 740,50 €', NON(/ligne 2 : total illisible/)],
+  ['« Total 1 740,50 € » (espace ordinaire) : total accepté (5e relecture)', '21/04/2026 1 740,50 € Versement\nTotal 1 740,50 €', LUS(['2026-04-21', 174050])],
   ['« Total : 1 740,50 € » : total annoncé', '21/04/2026 1 740,50 € Versement\nTotal : 1 740,50 €', { versements: [['2026-04-21', 174050]], totalAnnonce: 174050 }],
   ['deux montants stricts sur une ligne = non lu', '21/04/2026 Versement 450,00 € 12,00 €', NON(/plusieurs dates ou montants/)],
   ['« 15/04/2026 Versement du jour » daté sans montant = non lu', B + '2026-04-15 Versement du jour', NON(/ligne 2 : versement daté sans montant lisible/)],
 ];
 for (const [nom, texte, attendu] of CAS) {
   test(`relecture 3 : ${nom}`, () => {
-    const r = T(texte);
+    const t = avecTotalAttendu(texte, attendu.versements), r = lireHistoriqueVersements(t);
     if (attendu.erreur) return assert.match(r.erreur || `lu : ${JSON.stringify(r)}`, attendu.erreur);
-    assert.equal(r.erreur, undefined);
-    assert.deepEqual(V(texte), attendu.versements);
+    assert.equal(r.erreur, undefined, r.erreur);
+    assert.deepEqual((r.versements || []).map((v) => [v.date, v.centimes]), attendu.versements);
     if ('totalAnnonce' in attendu) assert.equal(r.totalAnnonce, attendu.totalAnnonce);
   });
 }

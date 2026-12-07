@@ -173,12 +173,17 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   //    sinon question « quel bien ? » ; total de l'historique ≠ entrées du bien reçues pour l'année = écart signalé, bloquant ;
   //    fichier illisible = « non lu », bloquant, il ne classe rien. Relecture du 06/12 : un relevé de versement du mois n'est
   //    jamais pris pour l'historique de l'année ; compte sans bien attitré (biensCompte) : l'historique d'un bien ne couvre rien
+  // 5e relecture : un seul historique par bien, plateforme et année : un CSV (ou classeur) lu écarte le PDF du même historique
+  //    (ni bloquant ni doublon) ; deux fichiers lus du même type = non lu, « garde un seul fichier »
+  const memeHistorique = (x, y) => !!x.bien && !!y.bien && x.bien.id === y.bien.id && x.pf === y.pf && x.an === y.an;
   const annuels = historiquesAnnuels(versements).map((x) => {
     const bien = bienDuChemin(x.v);
     if (!bien) return { ...x, nonLu: 'bien du fichier introuvable dans son chemin (aucun ou plusieurs biens)' };
     const r = lireHistoriqueVersements((historiques || {})[x.v], { neutres: [bien.nom] });
-    return 'erreur' in r ? { ...x, bien, nonLu: r.erreur } : { ...x, bien, versements: r.versements.filter((v) => v.date.slice(0, 4) === x.an) };
-  });
+    return 'erreur' in r ? { ...x, bien, nonLu: r.erreur } : { ...x, bien, source: r.source, versements: r.versements.filter((v) => v.date.slice(0, 4) === x.an) };
+  }).filter((x, _, tous) => !(x.bien && /\.pdf$/i.test(x.v) && tous.some((y) => y !== x && y.versements && y.source === 'csv' && memeHistorique(x, y))))
+    .map((x, _, tous) => (x.versements && tous.some((y) => y !== x && y.versements && y.source === x.source && memeHistorique(x, y))
+      ? { ...x, versements: undefined, nonLu: 'deux fichiers lus pour le même historique (même bien, plateforme et année) : garde un seul fichier' } : x));
   const dansFenetre = (l, x) => jour(l.date) >= jour(`${x.an}-01-01`) - MARGE_HISTORIQUE && jour(l.date) <= jour(`${x.an}-12-31`) + MARGE_HISTORIQUE;
   // candidat : même plateforme, période, fichier rangé dans un bien payé par ce compte ; applicable : entrée rattachée à ce bien
   const candidat = (l, x) => { const re = bienDuCompte(l.compte); return !!re && pfDe(l) === x.pf && dansFenetre(l, x) && re.test(x.v); };
@@ -304,7 +309,7 @@ export async function texteHistorique(racine, chemin, { meta, texteDe }) {
   const i = chemin.lastIndexOf('/'), dossier = `${racine}${i > 0 ? '/' + chemin.slice(0, i) : ''}`, nom = chemin.slice(i + 1);
   const m = await meta(`${dossier}/${nom}`);
   if (!m || !m.lastModifiedDateTime) throw new Error('fichier introuvable dans OneDrive');
-  return texteDe({ dossier, nom, modifie: m.lastModifiedDateTime });
+  return texteDe({ dossier, nom, modifie: m.lastModifiedDateTime, colonnes: /\.xlsx$/i.test(nom) }); // classeur : cellules à leur colonne
 }
 
 const CLE_ENTREE = /^banque\|[^|]{1,60}\|20\d\d-\d\d-\d\d\|\d+\.\d\d\|c([2-9]|[1-9]\d)?$/;
