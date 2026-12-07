@@ -96,6 +96,9 @@ export function aRelire(fiche, f, maintenant = Date.now()) {
   // 05/12 (fichier « poison ») : « en cours N » = lecture commencée et jamais finie (plantage), « trop long N » = plus de 20 s.
   // Repris une fois, après les autres et 2 minutes plus tard ; au 2e échec, quarantaine : plus jamais relu tout seul.
   const essai = /^(en cours|trop long) (\d+)/.exec(e);
+  // 07/12 soir (relecture 2e agent) : fiche de société restée « en cours N » parce que la base refusait la fiche (erreur 23514)
+  // avant la correction (config/gestion.json › reprendreSocietesAvant) : reprise une fois, sans compter ces essais ratés
+  if (essai && sourceLecture(f) === 'contenu-societe' && (instant(fiche.lu_le) || 0) < REPRENDRE_SOCIETES_AVANT) return true;
   if (essai) return Number(essai[2]) < ESSAIS_MAX && maintenant - (instant(fiche.lu_le) || 0) > 2 * 60e3;
   if (/^(illisible|quarantaine)/.test(e)) return false;
   if (/\(lecture lente/.test(e)) return false; // 07/12 (point 1) : laissé à la voie lente (robot GitHub)
@@ -244,6 +247,7 @@ export const sourceLecture = (f) => ((f && f.docs) || []).some((d) => String(d.i
 // erreur 23514 : AUCUNE fiche FCI, Chelsy ou perso n'était gardée). On garde « contenu » ; « lue avec la liste large » = lue après
 // la mise en ligne du point 2 (config/gestion.json › listeLargeDepuis).
 export const LISTE_LARGE_DEPUIS = Date.parse(/** @type {any} */ (GESTION).listeLargeDepuis || '') || 0;
+export const REPRENDRE_SOCIETES_AVANT = Date.parse(/** @type {any} */ (GESTION).reprendreSocietesAvant || '') || 0;
 
 // Lecture des fiches pour l'écran : jamais d'exception (la panne est rendue, l'appelant la signale : fiable = false, bandeau orange)
 /** @returns {Promise<{ fiches: Map<string, any>, erreur: string | null }>} */
@@ -421,7 +425,11 @@ export async function claude(texte, { fetch: f = fetch, modele = process.env.PIE
       method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({ model: modele, max_tokens: 600, messages: [{ role: 'user', content: texte + '\n\nRéponds UNIQUEMENT par l\'objet JSON demandé, sans texte autour.' }] })
     });
-    if (!r.ok) { console.warn('pieces claude', r.status); if (diag) diag.push('claude ' + r.status); return null; }
+    if (!r.ok) {
+      // 07/12 soir : la raison donnée par Claude (ex. « credit balance is too low ») est notée, jamais la clé
+      let raison = ''; try { const j = await r.json(); raison = String((j && j.error && (j.error.message || j.error.type)) || '').replace(/sk-[\w-]+/g, '…').slice(0, 60); } catch { /* corps illisible */ }
+      console.warn('pieces claude', r.status, raison); if (diag) diag.push('claude ' + r.status + (raison ? ` ${raison}` : '')); return null;
+    }
     const d = await r.json();
     const t = (d.content || []).map((c) => c.text || '').join('');
     const m = t.match(/\{[\s\S]*\}/);

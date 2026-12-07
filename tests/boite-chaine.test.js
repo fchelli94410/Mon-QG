@@ -161,3 +161,14 @@ test('07/12 soir : une fiche lue avec les cases de la société garde source « 
   const fi = await lireUneFiche(f, { lire: async () => ({ texte: 'Relevé de compte du mois de février 2026, solde 100,00 EUR' }), ia: async () => ({ out: '{"type_doc":"releve","periode":"2026-02","confiance":0.9}' }) });
   assert.ok(['contenu', 'nom', 'franck'].includes(fi.source), `source ${fi.source} refusée par la base`);
 });
+
+test('07/12 soir : dates lues dans les réglages ; fiche de société bloquée « en cours 2 » par l’erreur 23514 reprise une fois', async () => {
+  const P = await import('../api/_pieces.js');
+  assert.ok(P.LISTE_LARGE_DEPUIS > 0 && P.REPRENDRE_SOCIETES_AVANT > P.LISTE_LARGE_DEPUIS, 'les deux heures sont lues dans config/gestion.json');
+  const f = { id: 'B', bien: 'chelsy:banque', modifie: '2026-11-02T10:00:00Z', docs: [{ id: 'releve' }, { id: 'frais|note' }] };
+  const fiche = { id: 'B', modifie: '2026-11-02T10:00:00Z', source: 'contenu', erreur: 'en cours 2', lu_le: '2026-12-07T21:55:00Z' };
+  const apres = Date.parse('2026-12-07T23:00:00Z');
+  assert.equal(P.aRelire(fiche, f, apres), true, 'bloquée par la base : reprise');
+  assert.equal(P.aRelire({ ...fiche, lu_le: '2026-12-07T22:30:00Z' }, f, apres), false, 'échec après la correction : règle normale (quarantaine)');
+  assert.equal(P.aRelire(fiche, { ...f, docs: [{ id: 'loyer' }] }, apres), false, 'LMNP : inchangé');
+});

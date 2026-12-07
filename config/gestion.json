@@ -1476,7 +1476,9 @@
    ]
   }
  },
- "//listeLargeDepuis": "07/12/2026 (point 2) : heure de mise en ligne de la lecture avec toutes les cases de la société ; une fiche FCI, Chelsy ou perso lue AVANT, sans case sûre, est relue une fois (api/_pieces.js aRelire).",
- "listeLargeDepuis": "2026-12-07T21:19:00Z",
+ "//listeLargeDepuis": "07/12/2026 (point 2) : heure de mise en ligne de la lecture avec toutes les cases de la société (source : Vercel, déploiement de production dpl_3PXAbp91bW6c9tz3pcQgK84mectY du commit 1d08433, créé à 21:19:53 UTC) ; une fiche FCI, Chelsy ou perso lue AVANT, sans case sûre, est relue une fois (api/_pieces.js aRelire).",
+ "listeLargeDepuis": "2026-12-07T21:19:53Z",
+ "//reprendreSocietesAvant": "07/12/2026 : mise en ligne de la correction de l'erreur 23514 (source : Vercel, déploiement dpl_Gati55BgtTRpwT3Frw6rKVQim55W du commit 7fc4d26, créé à 22:04:39 UTC). Une fiche FCI, Chelsy ou perso restée « en cours N » ou « trop long N » avant cette heure est reprise une fois.",
+ "reprendreSocietesAvant": "2026-12-07T22:04:39Z",
  "premiereAnnee": 2025
 }
