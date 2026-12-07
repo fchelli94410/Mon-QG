@@ -2,6 +2,7 @@
 // M-H, F-6, F-7) est testé dans tests/tableau-sites-excel.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { ajouterSite, modifierSite, tableauSites, controlerMail, masquerLibelle, expediteurDuSite } from '../api/_sites.js';
 import { controlerEnregistrement } from '../api/_verite.js';
 import { accesRobot } from '../api/_fiche_passage.js';
@@ -92,4 +93,30 @@ test('F-1 à F-3 : mots communs, publicité par le début de l’adresse, domain
   for (const de of ['facture@banque-fausse.vercel.app', 'noreply@banque-fausse.github.io', 'banque.fausse@gmail.com']) {
     assert.match(err(controlerMail({ ...bon, source: { ...src, de } }, { site: 'Banque Fausse', connexion: 'https://banque-fausse.invalid/' })), /domaine partagé/, de);
   }
+});
+
+test('5e relecture : IBAN et carte avec espaces doubles ou insécables masqués ; mot collé à l’IBAN hors des 4 derniers ; date future du relevé ou de la pièce refusée', () => {
+  for (const [t, attendu] of [['FR76  3000  6000  0112  3456  7890  189', 'FR•• •••• 0189'], ['FR76 3000 6000 0112 3456 7890 189', 'FR•• •••• 0189'],
+    ['FR76 3000 6000 0112 3456 7890 189', 'FR•• •••• 0189'], ['Carte 4970 1234 5678 9012', 'Carte •••• 9012'],
+    ['Carte 4970 1234 5678 9012', 'Carte •••• 9012'], ['Carte 4970  1234  5678  9012', 'Carte •••• 9012'],
+    ['FR76 3000 ….. 7890 189LOYER', '…0189LOYER'], ['FR76 3000 6000 0112 3456 7890 189LOYER', 'FR•• •••• 0189LOYER']]) {
+    assert.equal(masquerLibelle(t), attendu, JSON.stringify(t));
+    assert.equal(masquerLibelle(attendu), attendu, `deux passages : ${JSON.stringify(t)}`);
+  }
+  assert.equal(masquerLibelle('Montant 1 234,56 € le 12/11/2026'), 'Montant 1 234,56 € le 12/11/2026');
+  const e = { valeur: 'Bunq', date: '2026-12-07', methode: 'ligne du relevé' };
+  assert.ok('enregistrement' in controlerEnregistrement({ ...e, source: { type: 'releve', releve: 'Relevé Bunq', ligne: 4, date: '2026-11-30' } }));
+  assert.match(err(controlerEnregistrement({ ...e, source: { type: 'releve', releve: 'Relevé Bunq', ligne: 4, date: '2027-03-01' } })), /futur/);
+  const SHA = 'a'.repeat(64);
+  assert.ok('enregistrement' in controlerEnregistrement({ ...e, source: { type: 'piece', nom: 'f.pdf', empreinte: SHA, lu_le: '2026-12-06T10:00:00.000Z' } }));
+  assert.match(err(controlerEnregistrement({ ...e, source: { type: 'piece', nom: 'f.pdf', empreinte: SHA, lu_le: '2030-01-01' } })), /futur/);
+});
+
+test('5e relecture (F-7) : payeur vide = « À relever » à l’écran, jamais en vert', () => {
+  const src = readFileSync(new URL('../public/sites.js', import.meta.url), 'utf8');
+  assert.match(src, /esc\(s\.paiement \|\| \(s\.surete && s\.surete\.paiement && s\.surete\.paiement\.sure \? '' : 'À relever'\)\)/);
+  const r = /** @type {any} */ (ajouterSite([], { site: 'Faux Site', module: 'fci' }, LE));
+  const l = tableauSites(r.liste, {}, '2026-12-07')[0];
+  assert.equal(l.paiement, '', 'la valeur envoyée reste vide (le formulaire ne recopie jamais « À relever »)');
+  assert.equal(l.surete.paiement.sure, false);
 });

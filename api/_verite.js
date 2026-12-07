@@ -47,6 +47,8 @@ const plein = (v) => v != null && String(v).trim() !== '';
 export function raisonSource(s) {
   if (!plein(s)) return 'écriture sans source refusée (V1)';
   if (typeof s !== 'object' || Array.isArray(s)) return 'une note libre n’est pas une preuve (V1) : source = ligne de relevé, pièce avec empreinte ou lecture de site datée';
+  // 5e relecture du 07/12 : date du relevé ou de lecture de la pièce dans le futur = pas une preuve
+  if ((s.type === 'releve' && dateValide(s.date) && !pasFutur(s.date)) || (s.type === 'piece' && dateValide(s.lu_le) && !pasFutur(s.lu_le))) return `${s.type === 'releve' ? 'relevé' : 'pièce'} daté dans le futur : pas une preuve`;
   if (s.type === 'releve') return plein(s.releve) && plein(s.ligne) ? null : 'ligne de relevé incomplète : il faut le relevé et la ligne';
   if (s.type === 'piece') return /^[0-9a-f]{64}$/i.test(String(s.empreinte || '')) ? null : 'pièce sans empreinte SHA-256 : pas une preuve';
   if (s.type === 'site') return plein(s.site) && datePreuve(s.lu_le) ? null : 'lecture de site sans site ou sans date (ou date dans le futur)';

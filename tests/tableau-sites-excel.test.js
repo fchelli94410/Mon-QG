@@ -171,7 +171,7 @@ test('Excel (4e relecture, M-A, M-B, F-6) : les 6 champs et le mail sont ceux de
   const TITRE = { site: 'Site', connexion: 'Adresse de connexion', identifiant: 'Identifiant', mode: 'Mode de connexion', module: 'Module', paiement: 'Payeur (compte, carte, PayPal, IBAN)' };
   for (const x of dep) {
     const l = lignes.find((y) => y.site === x.fiche.site.normalize('NFC').trim()), c = r.cel[String(x.n)];
-    for (const [k, t] of Object.entries(TITRE)) assert.equal(String(c[t] ?? ''), String(l[k] ?? ''), `n° ${x.n} ${t}`);
+    for (const [k, t] of Object.entries(TITRE)) assert.equal(String(c[t] ?? ''), String(l[k] || (k === 'paiement' ? 'À relever' : '')), `n° ${x.n} ${t}`); // payeur vide = « À relever » (5e relecture)
     assert.equal(c['Mail qui reçoit'], l.mail ? l.mail.valeur + (l.mail.boite.lue ? '' : ' (boîte non lue par l’outil)') : l.mailVide, `n° ${x.n} mail`);
   }
   // M-B : « boite » est un booléen (lue ou non), jamais l'objet de boiteLue
@@ -203,4 +203,37 @@ ligne(9)[t.index('Identifiant')].comment = Comment('à changer', 'Franck')`, /co
   const d = dossier(), f = join(d, 'tableau.xlsx');
   assert.equal(lancer(f, '--premier').status, 0);
   assert.equal(lancer(f).status, 0);
+});
+
+test('Excel (5e relecture, F-6) : commentaire « Mon QG » sur une case comptée non verte, « Arrivée des factures » ou « État » changés = rien écrit', { skip: !OK && 'python3 + openpyxl absents' }, () => {
+  for (const [nom, code, motif] of [
+    ['commentaire Mon QG sur une case blanche', `from openpyxl.comments import Comment
+ligne(9)[t.index('Identifiant')].comment = Comment('source : faux', 'Mon QG')`, /commentaire hors des cases de Mon QG/],
+    ['Arrivée des factures changée', `ligne(6)[t.index('Arrivée des factures')].value = 'Par courrier maintenant'`, /case de Mon QG modifiée à la main.*Arrivée des factures/],
+    ['État changé', `ligne(6)[t.index('État au 06/12/2026')].value = 'Réglé avec le service client'`, /case de Mon QG modifiée à la main.*État/]]) {
+    const d = dossier(), f = join(d, 'tableau.xlsx');
+    assert.equal(lancer(f, '--premier').status, 0);
+    ecrire(f, code);
+    const avant = statSync(f).mtimeMs, taille = statSync(f).size;
+    const res = lancer(f);
+    assert.notEqual(res.status, 0, nom); assert.match(res.stdout, motif, nom); assert.match(res.stdout, /rien n’est écrit/, nom);
+    assert.equal(statSync(f).mtimeMs, avant, nom); assert.equal(statSync(f).size, taille, nom);
+  }
+});
+
+test('Excel (5e relecture, F-7) : payeur vide = « À relever », jamais vert, comme l’écran', { skip: !OK && 'python3 + openpyxl absents' }, () => {
+  const d = dossier(), f = join(d, 'tableau.xlsx');
+  assert.equal(lancer(f, '--premier').status, 0);
+  const r = lire(f), PAYEUR = 'Payeur (compte, carte, PayPal, IBAN)';
+  const lignes = tableauSites(listeDeDepart().liste, {}, '2026-12-07');
+  const dep = JSON.parse(readFileSync(new URL('../config/sites-depart.json', import.meta.url), 'utf8')).sites;
+  let vides = 0;
+  for (const x of dep) {
+    const l = lignes.find((y) => y.site === x.fiche.site.normalize('NFC').trim());
+    if (l.paiement) continue;
+    vides += 1;
+    assert.equal(r.cel[String(x.n)][PAYEUR], 'À relever', `n° ${x.n}`);
+    assert.ok(!r.verts[String(x.n)].includes(PAYEUR), `n° ${x.n} jamais vert`);
+  }
+  assert.ok(vides > 0, 'la liste de départ a des payeurs vides');
 });
