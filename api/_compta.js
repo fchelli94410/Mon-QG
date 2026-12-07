@@ -139,8 +139,11 @@ export function documentsCompta(liste, { annee, entite, lisible = LISIBLE, siren
     const aSonSiren = !!siren && n.includes(String(siren) + 'fec');
     if (ent && !aSonSiren && (!ent.test(tout) || (EXCLURE[sansAccent(entite)] && EXCLURE[sansAccent(entite)].test(tout)))) return false;
     vus.add(k); return true;
-  }).sort((a, b) => ordre(sansAccent(a.nom)) - ordre(sansAccent(b.nom)));
+  }).sort((a, b) => ordre(sansAccent(a.nom)) - ordre(sansAccent(b.nom)) || dateNom(b.nom).localeCompare(dateNom(a.nom)));
 }
+// 07/12 : deux versions d'une même pièce (grand livre du 18/11 puis « après modifs » du 25/11) : la plus récente d'abord, d'après la
+// date de rangement en tête du nom (règle de nommage AAAA-MM-JJ) ; sans date = après les datées.
+const dateNom = (/** @type {string} */ n) => (/^(\d{4}-\d{2}(?:-\d{2})?)\s*-/.exec(String(n || '')) || ['', ''])[1];
 
 async function graphJson(at, url) {
   const r = await fetch(G + url, { headers: { Authorization: 'Bearer ' + at } });
