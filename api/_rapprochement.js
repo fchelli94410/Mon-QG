@@ -162,6 +162,8 @@ const RE_BIENS = (CONFIG_LMNP.biens || []).filter((b) => b.type === 'bien' && b.
 /** Mot qui nomme un bien (« arles », « courbevoie », « stmaurice »…). @param {string} w */
 export const motDeBien = (w) => MOTS_BIENS.has(w) || (RE_BIENS.some((re) => re.test(w)) && [...MOTS_BIENS].some((m) => w.includes(m)));
 const motsTiers = (s) => (normFournisseur(s) || '').split(' ').filter((w) => w.length >= 3 && !BRUIT_TIERS.test(w) && !BRUIT_CATEGORIE.test(plat(w)) && !motDeBien(plat(w)));
+/** Le fournisseur a-t-il au moins un mot qui désigne un tiers (pas seulement des mots de catégorie ou de bien) ? */
+export const aUnTiers = (fournisseur) => motsTiers(fournisseur).length > 0 || ALIAS.some(([, justif]) => justif.test(plat(fournisseur)));
 /** Le tiers de la ligne (libellé bancaire ou nom PayPal) est-il le fournisseur de la pièce (V5 : tiers concordant) ?
  *  Un mot significatif du fournisseur (ni forme juridique ni mot générique) retrouvé ENTIER dans le libellé, ou un alias connu
  *  (ALIAS : libellé « CLAUDE.AI » ↔ fournisseur « Anthropic »). */
