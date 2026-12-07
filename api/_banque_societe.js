@@ -3,13 +3,17 @@
 // banque LMNP, api/_banque_juge.js) :
 // - décidé : Franck (ou Claude avec preuve) a tranché, clé banque|<compte>|<date>|<montant> ;
 // - sans facture : la règle du relevé dit que le papier n'est pas une facture (prêt, virement interne, frais de banque…) ;
-// - justifié : papier annuel du contrat (r.annuel, 06/12) ; ou un fichier de la société porte ce montant dans son nom, daté à 45 jours au plus (un fichier = un débit) ;
+// - justifié : papier annuel du contrat (r.annuel, 06/12) ; ou un fichier de la société porte ce montant au centime dans son nom, même tiers,
+//   daté dans la fenêtre de son type (V5, api/_rapprochement.js ; un fichier = un débit) ;
 //   ou, à défaut, porte le nom du fournisseur, daté à 31 jours au plus (approx) ;
 //   06/12 (COL9) : ou une facture pour 2 à 3 débits (montant du fichier = leur somme), ou 2 fichiers pour 1 débit (somme des 2
 //   = le débit) ; chaque fois daté à 45 jours au plus de chaque débit et avec un mot du fournisseur commun ; un fichier ne sert qu'une fois ;
 // - à justifier : rien de tout cela.
 // Règle pure, sans réseau (tests/banque-societe.test.js).
 import { jugerBanque, STATUTS_BANQUE } from './_banque_juge.js';
+// V5 (06/12) : règles uniques du rapprochement relevé ↔ pièce : montant au centime, fenêtre écrite par type de pièce, tiers
+// concordant, somme exacte, une pièce pour une ligne au plus (api/_rapprochement.js)
+import { dansFenetre, typePiece, tiersConcorde, tiersDuNom, sommeExacteCentimes, FENETRES, dateDuNom } from './_rapprochement.js';
 
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const jour = (d) => Date.parse(`${d}T12:00:00Z`) / 86400000;
@@ -18,11 +22,8 @@ export const cleBanque = (o) => `banque|${o.compte}|${o.date}|${Number(o.montant
 // montants écrits dans un nom de fichier : « 23,00 € », « 1 234,56 EUR », « 23.00€ »
 // montant avec centimes (« 23,00 € ») ou rond (« 1000 € », 06/12 : reçu de don)
 export const montantsDuNom = (nom) => [...String(nom).matchAll(/(?<![\d,.-])(\d{1,3}(?:[  .]\d{3})*|\d+)(?:[,.](\d{2}))?\s*(?:€|eur\b)/gi)].map((m) => Number(m[1].replace(/[  .]/g, '')) * 100 + Number(m[2] || 0));
-// date de paiement écrite dans le nom (« PAYEE 27-10-2026 ») : une facture payée longtemps après sa date
-const payeDuNom = (nom) => { const m = /pay[ée]e?\s*(\d\d)[-_. ](\d\d)[-_. ](20\d\d)/i.exec(String(nom)); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
-const dateDuNom = (nom) => { const m = /(20\d\d)[-_. ]?(\d\d)(?:[-_. ]?(\d\d))?/.exec(String(nom)); return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? `${m[1]}-${m[2]}-${m[3] && Number(m[3]) >= 1 && Number(m[3]) <= 31 ? m[3] : '15'}` : null; };
-// le nom porte-t-il le jour (« 2026-06-08 ») ou seulement le mois (« 2026-06 », jour mis au 15) ?
-const jourDuNom = (nom) => { const m = /(20\d\d)[-_. ]?(\d\d)[-_. ]?(\d\d)/.exec(String(nom)); return !!m && Number(m[3]) >= 1 && Number(m[3]) <= 31; };
+// date du papier (jour connu ou mois seul) et date de paiement « PAYEE jj-mm-aaaa » : lecteur unique api/_rapprochement.js › dateDuNom
+// (relecture V5 du 06/12 : même date pour le même papier dans le pointage LMNP, les notes de frais et les sociétés)
 // 06/12 (relecture COL9) : mots trop courants pour désigner un fournisseur (PayPal, « France », « Services »…)
 const MOTS_VIDES = /^(carte|prlv|prelevement|europeen|sepa|virement|vers|inst|instantane|web|facture|frais|paiement|cb|achat|from|pour|sarl|fci|sas|ste|des|les|the|com|prl|vir|web|gs|sg|eur|chelli|franck|ech|pret|avec|sur|paypal|france|mobile|services|service|payments|payment|europe|online|store|recu|pdf|msg)$/;
 
@@ -33,6 +34,11 @@ export const motsDe = (lib) => (plat(lib).match(/[a-z]{3,}/g) || []).filter((w) 
 const motsCommuns = (f, ls) => [...f.mots].filter((w) => ls.every((l) => motsDe(l.libelle).includes(w)));
 const commun = (f, l) => motsCommuns(f, [l]).length > 0;
 const dateRef = (f) => f.paye || f.date;
+// V5 : tiers du papier (nom du fichier sans date ni montant) retrouvé dans le libellé du débit
+const tiersOk = (f, l) => tiersConcorde(tiersDuNom(f.nom), l.libelle);
+// V5 : période du papier (jour connu, ou mois entier) pour la fenêtre de son type
+const finDuMois = (d) => { const [a, m] = d.split('-').map(Number); return `${d.slice(0, 7)}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, '0')}`; };
+const periodeDe = (f) => (f.paye ? f.paye : f.jourConnu ? f.date : { du: `${f.date.slice(0, 7)}-01`, au: finDuMois(f.date) });
 // fichier « PAYEE jj-mm-aaaa » : 10 jours autour du paiement ; sinon 45 jours autour de sa date
 const proche = (f, l, fenetre = 45) => !!dateRef(f) && Math.abs(jour(dateRef(f)) - jour(l.date)) <= (f.paye ? 10 : fenetre);
 const grand = (f) => Math.max(...f.montants); // HT et TTC dans le nom : seul le plus grand (TTC) compte
@@ -48,17 +54,17 @@ const justifierDans = (lignes) => (l, extra) => { const i = lignes.indexOf(l); c
 // pointage LMNP (robots/pointage_plusieurs.mjs) avec ses propres bornes : fenetre (jours papier-débit), serre (jours entre les
 // débits du groupe), accepte(f, l) (papier rangé dans un bien payé par ce compte). Par défaut : bornes des sociétés.
 /** @param {any[]} lignes @param {any[]} fs @param {Set<any>} pris @param {(f: any) => void} prendre @param {{ fenetre?: number, serre?: number, accepte?: (f: any, l: any) => boolean }} [o] */
-export function unPourPlusieurs(lignes, fs, pris, prendre, { fenetre = 45, serre = 10, accepte = () => true } = {}) {
+export function unPourPlusieurs(lignes, fs, pris, prendre, { fenetre = FENETRES.groupe.apres, serre = 10, accepte = () => true } = {}) {
   const justifier = justifierDans(lignes);
   for (const f of fs.filter((x) => x.montants.length)) {
     if (pris.has(f)) continue;
-    const c = lignes.filter((l) => l.statut === 'à justifier' && proche(f, l, fenetre) && commun(f, l) && accepte(f, l)).slice(0, 30), m = grand(f);
+    const c = lignes.filter((l) => l.statut === 'à justifier' && proche(f, l, fenetre) && commun(f, l) && tiersOk(f, l) && accepte(f, l)).slice(0, 30), m = grand(f);
     let trouve = null;
     for (let a = 0; a < c.length && !trouve; a++) for (let b = a + 1; b < c.length && !trouve; b++) {
-      if (cents(c[a].montant) + cents(c[b].montant) === m && serres([c[a], c[b]], serre) && motsCommuns(f, [c[a], c[b]]).length) trouve = [c[a], c[b]];
+      if (sommeExacteCentimes([cents(c[a].montant), cents(c[b].montant)], m) && serres([c[a], c[b]], serre) && motsCommuns(f, [c[a], c[b]]).length) trouve = [c[a], c[b]];
     }
     for (let a = 0; a < c.length && !trouve; a++) for (let b = a + 1; b < c.length && !trouve; b++) for (let d = b + 1; d < c.length && !trouve; d++) {
-      if (cents(c[a].montant) + cents(c[b].montant) + cents(c[d].montant) === m && serres([c[a], c[b], c[d]], serre) && motsCommuns(f, [c[a], c[b], c[d]]).length) trouve = [c[a], c[b], c[d]];
+      if (sommeExacteCentimes([cents(c[a].montant), cents(c[b].montant), cents(c[d].montant)], m) && serres([c[a], c[b], c[d]], serre) && motsCommuns(f, [c[a], c[b], c[d]]).length) trouve = [c[a], c[b], c[d]];
     }
     if (!trouve) continue;
     prendre(f);
@@ -74,10 +80,10 @@ function rapprocherGroupes(lignes, fs, pris, prendre) {
   // 2) un débit = somme de 2 fichiers (jamais un papier et son double)
   for (const l of restants()) {
     const m = cents(l.montant);
-    const c = libres.filter((f) => !pris.has(f) && proche(f, l) && commun(f, l));
+    const c = libres.filter((f) => !pris.has(f) && proche(f, l) && commun(f, l) && tiersOk(f, l));
     let paire = null;
     for (let a = 0; a < c.length && !paire; a++) for (let b = a + 1; b < c.length && !paire; b++) {
-      if (!memePapier(c[a], c[b]) && grand(c[a]) + grand(c[b]) === m && motsCommuns(c[a], [l]).some((w) => c[b].mots.has(w))) paire = [c[a], c[b]];
+      if (!memePapier(c[a], c[b]) && sommeExacteCentimes([grand(c[a]), grand(c[b])], m) && motsCommuns(c[a], [l]).some((w) => c[b].mots.has(w))) paire = [c[a], c[b]];
     }
     if (!paire) continue;
     paire.forEach(prendre);
@@ -90,7 +96,7 @@ function rapprocherGroupes(lignes, fs, pris, prendre) {
 export function fichierBanque(f) {
   const sansExt = String(f.nom).replace(/\.\w{2,4}$/, '');
   // colle : nom aplati sans espaces ni signes, pour le 1 fichier / 1 débit (« OVHcloud », « GoogleWorkspace », « Freemobile »)
-  return { ...f, montants: montantsDuNom(f.nom), date: dateDuNom(f.nom), jourConnu: jourDuNom(f.nom), paye: payeDuNom(f.nom), colle: plat(sansExt).replace(/[^a-z0-9]/g, ''), mots: new Set(motsDe(sansExt)) };
+  return { ...f, montants: montantsDuNom(f.nom), ...dateDuNom(f.nom), colle: plat(sansExt).replace(/[^a-z0-9]/g, ''), mots: new Set(motsDe(sansExt)) };
 }
 
 /**
@@ -123,9 +129,13 @@ export function jugerDebitsSociete({ operations, fichiers, regles = [], decision
     }
     const m = cents(o.montant);
     const ecart = (f) => (f.paye ? Math.abs(jour(f.paye) - jour(o.date)) : f.date ? Math.abs(jour(f.date) - jour(o.date)) : 46);
-    const parMontant = fs.filter((f) => !pris.has(f) && f.montants.length && grand(f) === m && (f.paye ? ecart(f) <= 10 : ecart(f) <= 45))
+    // V5 : même montant au centime, date dans la fenêtre du type de papier (facture, loyer, prélèvement, « PAYEE »), même tiers ;
+    // chèque : le relevé ne dit pas le tiers, justifié « approx » (à confirmer), jamais sûr
+    const cheque = /^ch[eè]que\b/i.test(String(o.libelle || '').trim());
+    const parMontant = fs.filter((f) => !pris.has(f) && f.montants.length && grand(f) === m && f.date
+      && dansFenetre(f.paye ? 'paye' : typePiece(f.nom, o.libelle), periodeDe(f), o.date) && (cheque || tiersOk(f, o)))
       .sort((a, b) => ecart(a) - ecart(b))[0];
-    if (parMontant) { prendre(parMontant); lignes.push({ ...base, statut: 'justifié', justif: parMontant.nom }); continue; }
+    if (parMontant) { prendre(parMontant); lignes.push({ ...base, statut: 'justifié', justif: parMontant.nom, ...(cheque ? { approx: true, raisonApprox: 'chèque : tiers absent du relevé' } : {}) }); continue; }
     const mots = motsDe(o.libelle);
     const parNom = mots.length && fs.find((f) => !pris.has(f) && !f.montants.length && f.date && Math.abs(jour(f.date) - jour(o.date)) <= 31 && mots.some((w) => f.colle.includes(w)));
     if (parNom) { prendre(parNom); lignes.push({ ...base, statut: 'justifié', justif: parNom.nom, approx: true }); continue; }

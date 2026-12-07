@@ -9,7 +9,7 @@
 // - 06/12 (suite) : l'export CSV d'activité PayPal est lu au format réel et chaque dépense est jugée (api/_paypal.js) ;
 //   période du relevé prise dans son nom (« (2026-01-03 au 2026-12-01) ») : un mois pas couvert en entier manque (« partiel »).
 import { PERSO, LMNP } from './_config.js';
-import { lireCsvPaypal, depensesPaypal, textePaypalJuge } from './_paypal.js';
+import { lireCsvPaypal, depensesPaypal, textePaypalJuge, dossierRecusDons } from './_paypal.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const LISIBLE = /\.(pdf|csv|xlsx|txt)$/i;
@@ -157,6 +157,22 @@ export function paypalOneDrive(at, an) {
     },
     lire: async (f) => (await import('./_compta.js')).texteDe(at, f)
   };
+}
+
+/** 06/12 (COL5, règle perso des dons) : fichiers du dossier des reçus fiscaux de l'année (« 31 - Impôts/Revenus AAAA »,
+ * sous-dossiers compris sur un niveau). Dossier absent = aucun reçu ; OneDrive en panne = erreur (reçus « non vérifié »). */
+export async function recusDonsOneDrive(at, an) {
+  const lister = async (chemin) => {
+    const r = await fetch(`${G}/me/drive/root:/${chemin.split('/').map(encodeURIComponent).join('/')}:/children?$top=999&$select=name,folder,file`, { headers: { Authorization: 'Bearer ' + at } });
+    if (r.status === 404) return [];
+    if (r.status === 401 || r.status === 403) throw Object.assign(new Error('accès OneDrive refusé'), { reconnect: true });
+    if (!r.ok) throw new Error('OneDrive a répondu ' + r.status);
+    return /** @type {{ name: string, folder?: any, file?: any }[]} */ ((await r.json()).value || []);
+  };
+  const dossier = dossierRecusDons(an), haut = await lister(dossier);
+  const out = haut.filter((x) => x.file).map((x) => ({ nom: x.name, dossier }));
+  for (const d of haut.filter((x) => x.folder)) out.push(...(await lister(`${dossier}/${d.name}`)).filter((x) => x.file).map((x) => ({ nom: x.name, dossier: `${dossier}/${d.name}` })));
+  return out;
 }
 
 const s = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
