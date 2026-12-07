@@ -277,6 +277,17 @@ test('S1 : FEC 2026 réel de FCI et de Chelsy conforme (PieceRef et CompteLib re
       assert.ok(lignes.some((c) => c[0] === 'BQ' && c[8] === '2026-10 - Releve CA - FCI'), 'pièce = relevé d’octobre');
       assert.ok(lignes.some((c) => c[0] === 'OD' && c[8] === 'Bilan 2025'), 'extourne : bilan 2025');
     }
+    // un seul libellé par compte, celui de la balance 2025 quand le compte y est (relecture 2e agent)
+    const vus = new Map(); for (const c of lignes) { if (vus.has(c[4])) assert.equal(c[5], vus.get(c[4]), `${op} : compte ${c[4]} avec deux libellés`); vus.set(c[4], c[5]); }
+    for (const b of cfg.liasse.annees['2025'].balance) if (b.lib && vus.has(String(b.num))) assert.equal(vus.get(String(b.num)), b.lib, `${op} : libellé de ${b.num} = balance`);
     assert.ok(lignes.filter((c) => c[0] === 'EST').every((c) => c[8] === 'Estimation 2026'), `${op} : lignes estimées dites estimées`);
   }
+});
+
+test('S1 : relevé sans nom de fichier → pièce « à vérifier » et point écrit, jamais « relevé » muet', async () => {
+  const { readFileSync } = await import('node:fs');
+  const texte = readFileSync(new URL('./donnees/releves-fci-2026/2026-01.txt', import.meta.url), 'utf8');
+  const t = await comptaTenue('fci', 2026, { releves: { '512001': [{ nom: '', texte }] } });
+  assert.ok(t.texte.includes('relevé sans nom (à vérifier)'));
+  assert.ok(t.points.some((p) => /sans nom de fichier/.test(p.titre)));
 });
