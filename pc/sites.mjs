@@ -172,11 +172,13 @@ export function heureParis(d = new Date()) {
 }
 
 // En-tête d'un fichier de passage : date et heure de Paris, site, adresse, résultat et mode de connexion.
+/** @param {{ quand?: Date, site?: any, url?: string, connexion?: string, mode?: string }} [o] */
 export function enTetePassage({ quand = new Date(), site = {}, url = '', connexion = '', mode = '' } = {}) {
   return [`Passage du ${heureParis(quand).texte}`, `Site : ${site.nom || site.id} (${site.id})`, `Adresse : ${sansRequete(url) || 'aucune'}`, `Connexion : ${connexion}`, `Mode de connexion constaté : ${mode || 'inconnu'}`, '---', ''].join('\n');
 }
 
 // Dossier OneDrive « 00 - Claude » du PC (QG_ONEDRIVE, puis OneDriveCommercial, puis OneDrive), ou null s'il n'existe pas.
+/** @param {Record<string, string | undefined>} [env] @param {(p: string) => boolean} [existe] */
 export function dossierOneDrive(env = {}, existe = () => false) {
   for (const racine of [env.QG_ONEDRIVE, env.OneDriveCommercial, env.OneDrive]) {
     if (racine && existe(path.join(racine, '00 - Claude'))) return path.join(racine, '00 - Claude');
