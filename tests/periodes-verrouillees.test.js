@@ -663,3 +663,20 @@ test('4e relecture du 07/12 : alerte ratée sans effet, mais « temps dépassé 
   assert.equal((await poserRienEnTrop(verdicts, { ...o, alerter: async () => { throw new Error('mémoire 500'); } })).anneeValidee, 1);
   await assert.rejects(poserRienEnTrop(verdicts, { ...o, alerter: async () => { throw new Error('temps dépassé avant « alerte rien en trop »'); } }), /temps dépassé/);
 });
+
+test('point 35 (07/12) : noter_chiffre sur une déclaration perso signée : sans motif refusé avant écriture ; avec motif = version', async () => {
+  const { noterChiffre } = await import('../api/_gestion.js');
+  const SIGP = { ...SIG, declaration: 'perso' };
+  await avecFaux({ 'signature:perso:2025': SIGP }, {}, async ({ etat }) => {
+    const a = { an: 2025, libelle: 'Revenus de gérant (case 1GB)', cle: 'revenus.1GB', montant: 27655, source: 'avis 2026.pdf' };
+    await assert.rejects(noterChiffre(a), (x) => x.status === 423 && x.message.startsWith(MESSAGE_VERROU));
+    assert.equal(etat.has('chiffres_connus'), false, 'rien n’est écrit sans motif');
+    const r = await noterChiffre({ ...a, motif: MOTIF });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const h = await versionsDe('perso', 2025, 'chiffre|revenus.1GB');
+    assert.deepEqual(h.map((v) => [v.avant, v.apres, v.motif]), [[null, 27655, MOTIF]]);
+    // année non signée : aucun motif demandé, aucune version
+    assert.equal((await noterChiffre({ ...a, an: 2026 })).ok, true);
+    assert.equal(etat.has('versions:perso:2026'), false);
+  });
+});

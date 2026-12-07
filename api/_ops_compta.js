@@ -96,7 +96,11 @@ export async function traiter(op, req, res, deps = {}) {
       if (!feuille) return send(res, 409, { error: 'feuille absente (chiffres illisibles)' });
       let gardee = await etatLire(`saisie:${decl}:${an}`).catch(() => null);
       if (saisie) {
-        await (await import('./_porte.js')).porteEcriture(deps.lire ? { lire: () => etatLire('sauvegarde') } : {});
+        // 07/12 (V6, point 35) : la 1re saisie d'une source (recopie ou PDF) est un relevé, pas une modification ; REMPLACER une
+        // saisie déjà gardée d'une période signée exige un motif écrit, et la version (avant, après, motif, qui, quand) est gardée
+        const porte = await import('./_porte.js');
+        const remplace = gardee && (saisie.depuisPdf ? gardee.pdf : gardee.manuel);
+        const { verrou } = await porte.porteEcriture({ ...(deps.lire ? { lire: () => etatLire('sauvegarde') } : {}), ...(remplace ? { periode: { decl, an }, motif: corps && corps.motif, lireEtat: etatLire } : {}) });
         let ajout = /** @type {any} */ ({ cases: saisie.cases, totaux: saisie.totaux });
         if (saisie.depuisPdf) {
           if (decl !== 'perso') return send(res, 400, { error: 'lecture du PDF : déclaration perso seulement' });
@@ -105,8 +109,10 @@ export async function traiter(op, req, res, deps = {}) {
           const lu = await casesDuPdf(at, an, await codesPdf(feuille));
           ajout = { pdf: lu.pdf, cases: lu.cases, nonTrouvees: lu.nonTrouvees };
         }
+        const avantS = gardee ? (saisie.depuisPdf ? gardee.pdf : gardee.manuel) : null;
         gardee = sr.fusionnerSaisie(gardee, ajout);
-        await etatEcrire(`saisie:${decl}:${an}`, gardee);
+        const g = gardee;
+        await porte.avecVersion({ verrou, cle: `saisie|${saisie.depuisPdf ? 'pdf' : 'manuel'}`, avant: avantS || null, apres: saisie.depuisPdf ? g.pdf : g.manuel, lireEtat: etatLire, ecrireEtat: etatEcrire }, () => etatEcrire(`saisie:${decl}:${an}`, g));
       }
       const eff = sr.saisieEffective(gardee);
       if (!eff) return send(res, 200, { an, saisie: null, message: 'Rien de relu sur impots.gouv pour cette déclaration.' });
