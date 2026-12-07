@@ -18,7 +18,7 @@ const normeCase = (v) => String(v ?? '').normalize('NFC').replace(/\s+/g, ' ').t
 // nom apparié sans la marque de clôture : « (compte clos le …) » de l'outil, « (compte clos …) », « (clos le …) » ou « - compte clos … » écrits par Franck
 // marque = « compte clos » ou « clos le » suivi d'une date (chiffre ou mois écrit), en fin de nom : « Le Clos Le Pin »,
 // « Banque, clos le jardin » ne sont pas clos
-const DEBUT_DATE = String.raw`(?:\d|(?:janv|f[eé]v|mars|avr|mai|juin|juil|ao[uû]t|sept|oct|nov|d[eé]c)[a-zéû]*\.?\s+\d)`;
+const DEBUT_DATE = String.raw`(?:\d|(?:janv|f[eé]v|mar|avr|mai|juin|juil|ao[uû]t|sept|oct|nov|d[eé]c)[a-zéû]*\.?\s+\d)`;
 const MARQUE_CLOS = new RegExp(String.raw`\s*(?:\([^()]*?\b(?:compte clos\b|clos le\s+${DEBUT_DATE})[^()]*\)|[-–—,:]\s*(?:compte clos\b|clos le\s+${DEBUT_DATE}).*)\s*$`, 'i');
 const nomSansClos = (v) => normeCase(String(v ?? '').replace(MARQUE_CLOS, ''));
 /**
@@ -43,9 +43,9 @@ export function dateDe(t) {
   const s = String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   /** @type {number[][]} */
   const vues = [];
-  for (const m of s.matchAll(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/g)) vues.push([Number(m[1]), Number(m[2]), Number(m[3])]);
+  for (const m of s.matchAll(/(?<!\d)(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/g)) vues.push([Number(m[1]), Number(m[2]), Number(m[3])]);
   for (const m of s.matchAll(/(?<![\d/.-])(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})(?![\d/.-])/g)) vues.push([m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), Number(m[2]), Number(m[1])]);
-  for (const m of s.matchAll(/\b(\d{1,2})(?:er)?\s+(janv(?:ier)?|fevr?(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|aout|sept?(?:embre)?|oct(?:obre)?|nov(?:embre)?|dec(?:embre)?)\.?\s+(\d{4})\b/g)) {
+  for (const m of s.matchAll(/(?<!\d)(\d{1,2})(?:er)?\s+(janv(?:ier)?|fevr?(?:ier)?|mars?|avr(?:il)?|mai|juin|juil(?:let)?|aout|sept?(?:embre)?|oct(?:obre)?|nov(?:embre)?|dec(?:embre)?)\.?\s+(\d{4})(?!\d)/g)) {
     const mo = (MOIS.find(([p]) => m[2].startsWith(p)) || ['', 0])[1];
     vues.push([Number(m[3]), mo || 0, Number(m[1])]);
   }
@@ -137,7 +137,17 @@ export function ecartsWord(lignesWord, ex, { sel = '', sansAbsentsDuWord = false
 // Relevé du Word de Franck écrit par le robot du PC (pc/releve-word.mjs) dans OneDrive : les 6 colonnes de l'outil en empreinte,
 // jamais le mot de passe ni la Description.
 export const RELEVE_WORD = '00 - Claude/Passages sites/releve-word.json';
-export const VERSION_RELEVE = 5, JOURS_RELEVE = 8;
+export const VERSION_RELEVE = 6, JOURS_RELEVE = 8;
+/** Clé (état) des éléments connus validés par Franck : [{ empreinte, sel, le, par }], jamais de texte en clair. */
+export const CLE_NOTES_WORD = 'sites:notes-word';
+const AVERIF_OU = /^(?:tableau \d+, ligne \d+|paragraphe \d+)$/;
+/** Ajoute un élément « c'est une note, pas un site » validé par Franck. @param {any} etat @param {any} empreinte @param {any} sel @param {string} le */
+export function validerNote(etat, empreinte, sel, le) {
+  if (!EMPREINTE.test(String(empreinte)) || !/^[0-9a-f]{32}$/.test(String(sel))) return { erreur: 'élément illisible' };
+  const notes = Array.isArray(etat && etat.notes) ? etat.notes : [];
+  if (notes.some((n) => n.empreinte === empreinte && n.sel === sel)) return { notes, deja: true };
+  return { notes: [...notes, { empreinte: String(empreinte), sel: String(sel), le, par: 'validé par Franck' }].slice(-1000) };
+}
 const jjmm = (j) => `${j.slice(8, 10)}/${j.slice(5, 7)}`;
 /**
  * Comparaison Word / outil pour l'écran /sites (COL14). Jamais « aucun écart » sans relevé lisible, complet, récent et non vide :
@@ -149,12 +159,15 @@ const jjmm = (j) => `${j.slice(8, 10)}/${j.slice(5, 7)}`;
  * @param {any} releve contenu de releve-word.json (ou null) @param {any[]} liste sites de l'outil @param {string} [auj] AAAA-MM-JJ (Paris)
  * Date de modification non vérifiable (non donnée, Word introuvable ou renommé dans OneDrive) : « Word pas relu (modification
  * non vérifiable) ». Paragraphes non vides hors tableau (horsTableaux) : « Word pas relu », à vérifier dans le Word.
- * @param {{ modifieLe?: string | null }} [o] date d'enregistrement actuelle du Word dans OneDrive
+ * Éléments à vérifier (aVerifier) dont l'empreinte a été validée par Franck (notesValidees, même selNotes) : ignorés, comptés
+ * à part (« N élément(s) ignoré(s), validés par Franck ») ; texte changé = nouvelle empreinte = de nouveau à vérifier.
+ * @param {{ modifieLe?: string | null, notesValidees?: any[] }} [o] date d'enregistrement actuelle du Word dans OneDrive
  */
-export function comparaisonWord(releve, liste, auj = aujParis(), { modifieLe = null } = {}) {
+export function comparaisonWord(releve, liste, auj = aujParis(), { modifieLe = null, notesValidees = [] } = {}) {
   const pasRelu = (/** @type {string} */ raison, texte = 'Word pas relu') => ({ relu: false, texte, raison });
   if (!releve || typeof releve !== 'object') return pasRelu('aucun relevé du Word par le robot du PC (pc/passage-sites.bat)');
   if (releve.erreur) return pasRelu(String(releve.erreur));
+  if (typeof releve.version === 'number' && releve.version < VERSION_RELEVE) return pasRelu('relevé du Word d’une ancienne version : relance le relevé (pc/passage-sites.bat)');
   if (releve.version !== VERSION_RELEVE || !Array.isArray(releve.colonnes) || !Array.isArray(releve.lignes) || !Array.isArray(releve.erreurs) || !/^[0-9a-f]{32}$/.test(String(releve.sel)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(releve.jour))) return pasRelu('relevé du Word illisible (format inconnu : relancer pc/passage-sites.bat)');
   if (String(releve.jour) > auj) return pasRelu('relevé du Word daté dans le futur : non valide (relancer pc/passage-sites.bat)');
   const fiche = { fichier: String(releve.fichier || ''), dateFichier: String(releve.dateFichier || ''), luParis: String(releve.luParis || '') };
@@ -175,7 +188,13 @@ export function comparaisonWord(releve, liste, auj = aujParis(), { modifieLe = n
   const lignes = [titres, ...garde.map(([l]) => idx.map((i) => propre(l[i])))];
   const refs = garde.map(([, i]) => { const r = Array.isArray(releve.positions) ? String(releve.positions[i] ?? '') : ''; return /^tableau \d+, ligne \d+$/.test(r) ? r : 'une ligne du Word'; });
   const clos = garde.map(([, i]) => { const c = Array.isArray(releve.clos) ? releve.clos[i] : false; return c === true || c === 'illisible' || (typeof c === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c)) ? c : false; });
-  const unesCellules = Math.max(0, Math.floor(Number(releve.unesCellules) || 0)), horsTableaux = Math.max(0, Math.floor(Number(releve.horsTableaux) || 0)), infos = [];
+  const av = releve.aVerifier;
+  if (!Array.isArray(av) || !/^[0-9a-f]{32}$/.test(String(releve.selNotes)) || av.some((x) => !x || !['ligne', 'paragraphe'].includes(x.quoi) || !AVERIF_OU.test(String(x.ou)) || !EMPREINTE.test(String(x.empreinte)))
+    || av.filter((x) => x.quoi === 'ligne').length !== releve.unesCellules || av.filter((x) => x.quoi === 'paragraphe').length !== releve.horsTableaux) return { ...pasRelu('relevé du Word illisible (éléments à vérifier mal formés) : relancer pc/passage-sites.bat'), ...fiche };
+  const connues = new Set((Array.isArray(notesValidees) ? notesValidees : []).filter((n) => n && n.sel === releve.selNotes).map((n) => n.empreinte));
+  const aVerifier = av.filter((x) => !connues.has(x.empreinte)).map((x) => ({ quoi: x.quoi, ou: String(x.ou), empreinte: x.empreinte }));
+  const ignores = av.length - aVerifier.length, selNotes = String(releve.selNotes);
+  const unesCellules = aVerifier.filter((x) => x.quoi === 'ligne').length, horsTableaux = aVerifier.filter((x) => x.quoi === 'paragraphe').length, infos = [];
   // colonnes de l'outil absentes d'au moins un tableau du Word : dites, jamais comptées en erreur ni en écart
   const nonComparees = COLONNES_COMPAREES.filter((c) => !titres.includes(c) || lignes.slice(1).some((l) => l[titres.indexOf(c)] == null) || (Array.isArray(releve.nonComparees) && releve.nonComparees.includes(c)));
   const erreurs = releve.erreurs.map(String);
@@ -184,10 +203,10 @@ export function comparaisonWord(releve, liste, auj = aujParis(), { modifieLe = n
   // lignes d'une cellule à vérifier dans le Word : jamais « aucun écart »
   if (unesCellules) erreurs.push(`${unesCellules} ligne(s) d’une cellule à vérifier dans le Word`);
   if (horsTableaux) erreurs.push(`${horsTableaux} paragraphe(s) hors tableau à vérifier dans le Word`);
-  if (erreurs.length) { const ecarts = ecartsWord(lignes, ex, { ...o, sansAbsentsDuWord: true }); return { ...pasRelu(`relevé partiel : ${erreurs.slice(0, 10).join(' ; ')}${erreurs.length > 10 ? ` ; et ${erreurs.length - 10} autre(s)` : ''}`), ...fiche, nonComparees, unesCellules, horsTableaux, datesNonComparees: infos, partiel: true, ecarts }; }
+  if (erreurs.length) { const ecarts = ecartsWord(lignes, ex, { ...o, sansAbsentsDuWord: true }); return { ...pasRelu(`relevé partiel : ${erreurs.slice(0, 10).join(' ; ')}${erreurs.length > 10 ? ` ; et ${erreurs.length - 10} autre(s)` : ''}`), ...fiche, nonComparees, unesCellules, horsTableaux, aVerifier, ignores, selNotes, datesNonComparees: infos, partiel: true, ecarts }; }
   if (lignes.length === 1) return { ...pasRelu('aucune ligne de site relevée dans le Word'), ...fiche };
   const ecarts = ecartsWord(lignes, ex, o);
-  return { relu: true, texte: 'Word relu', ...fiche, nonComparees, unesCellules, datesNonComparees: infos, lignes: lignes.length - 1, ecarts };
+  return { relu: true, texte: 'Word relu', ...fiche, nonComparees, unesCellules, ignores, datesNonComparees: infos, lignes: lignes.length - 1, ecarts };
 }
 /** Date d'enregistrement du Word dans OneDrive (chemin relatif écrit par le PC), ou null. @param {string} at @param {string} chemin */
 export async function lireDateWord(at, chemin) {

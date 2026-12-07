@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { ajouterSite, retirerSite, extractionWord, traiterSites, zipStocke, COLONNES, CLE_LISTE } from '../api/_sites.js';
 import { ecartsWord, comparaisonWord, empreinteIdentifiant, empreinteSite, marqueClos, dateDe } from '../api/_comparaison_word.js';
-import { releveDuWord, choisirWord, aColonneMdp, titreDeSection, cheminDansOneDrive } from '../pc/releve-word.mjs';
+import { releveDuWord, choisirWord, aColonneMdp, titreDeSection, cheminDansOneDrive, titreCase } from '../pc/releve-word.mjs';
 
 const lire = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const LE = '2026-12-06T10:00:00.000Z', AUJ = '2026-12-07', QUAND = new Date('2026-12-07T07:30:00.000Z');
@@ -533,4 +533,100 @@ test('COL14 Word (6e relecture) : tableau sans titres reconnus, colonne N°, par
   const ri = releve(docx([T, L(1, FICHE), L(2, { ...AUTRE, site: 'Box Fausse (clos le 12/2026)', identifiant: 'box-faux' })]));
   assert.deepEqual(ri.clos, [false, 'illisible']);
   assert.deepEqual(/** @type {any} */ (cw(ri, l2, AUJ)).ecarts.map((e) => e.quoi), ['date de clôture illisible dans le Word (l’outil fait foi)']);
+});
+
+test('COL14 Word (7e relecture) : titres en liste fermée quel que soit le style, sauts de section, N° fusionné, N° à 3 chiffres, version, dates', () => {
+  const T = FORMES.vraie.titres, L = FORMES.vraie.ligne, liste = liste1();
+  const corps = (avant, apres = '') => zipStocke([{ nom: 'word/document.xml', donnees: Buffer.from(`<w:document xmlns:w="x"><w:body>${avant}<w:tbl>${[T, L(1, FICHE)].map(tr).join('')}</w:tbl>${apres}<w:sectPr/></w:body></w:document>`, 'utf8') }]);
+  const P = (s, style = '') => `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}<w:r><w:t xml:space="preserve">${s}</w:t></w:r></w:p>`;
+  // G-a : un titre (Heading, Titre, TOC) avec des données compte ; seuls les titres de la liste fermée et « Collecte compta… » sont laissés
+  for (const style of ['Heading2', 'Titre1', 'TOC1', 'Title', '']) {
+    const r = releve(corps('', P('Qonto franck@x.fr', style)));
+    rien(r);
+    assert.equal(r.horsTableaux, 1, style);
+    assert.equal(/** @type {any} */ (cw(r, liste, AUJ)).relu, false, style);
+  }
+  const ok = releve(corps(P('Collecte compta 2026 - sites et sources v13', 'Titre') + P('Banques', 'Heading1') + P('Énergie :')));
+  assert.equal(ok.horsTableaux, 0);
+  assert.equal(/** @type {any} */ (cw(ok, liste, AUJ)).relu, true);
+  // G-b : un saut de section au milieu ne coupe pas la suite du document
+  const SB = '<w:p><w:pPr><w:sectPr><w:pgSz w:orient="landscape"/></w:sectPr></w:pPr></w:p>';
+  const rs = releve(corps(P('Collecte compta 2026') + SB, P('Qonto franck@x.fr')));
+  assert.equal(rs.horsTableaux, 1);
+  assert.equal(/** @type {any} */ (cw(rs, liste, AUJ)).relu, false);
+  // G-c : titre N° fusionné sur 2 colonnes : la 2e colonne n'est plus cachée
+  const rn = releve(docx([[{ t: 'N°', span: 2 }, 'Site', 'Identifiant'], ['1', 'Qonto franck@x.fr', '', ''], ['2', 'x', FICHE.site, FICHE.identifiant]]));
+  rien(rn);
+  assert.deepEqual(rn.erreurs, ['tableau 1, ligne 2 : du texte dans une autre colonne mais ni « Site » ni « Identifiant », ligne pas relevée']);
+  // suite de fusion vers le bas avec son propre texte (N° ou autre) : refusée
+  assert.match(releve(docx([T, L(1, FICHE), [{ t: 'Qonto', tcPr: '<w:vMerge/>' }, '', '', '', '']])).erreurs[0], /tableau 1, ligne 3 : cellule fusionnée vers le bas avec son propre texte/);
+  // M-a : N° à 3 chiffres au plus
+  assert.deepEqual(releve(docx([T, L(1, FICHE), ['123', '', '', '', ''], ['12.', '', '', '', '']])).erreurs, []);
+  for (const n of ['1234', '12345678', '06 12 34 56 78']) assert.match(releve(docx([T, L(1, FICHE), [n, '', '', '', '']])).erreurs[0], /N° » n’accepte que des chiffres/, n);
+  // F-a : relevé d'une ancienne version : « relance le relevé »
+  const bon = releve(docx([T, L(1, FICHE)]));
+  const vieux = /** @type {any} */ (cw({ ...bon, version: 5 }, liste, AUJ));
+  assert.equal(vieux.relu, false);
+  assert.match(vieux.raison, /relance le relevé/);
+  // F-b : « mar. » et date suivie d'une heure
+  assert.equal(dateDe('clos le 1 mar. 2026'), '2026-03-01');
+  assert.equal(dateDe('clos le 2026-03-01T00:00'), '2026-03-01');
+  assert.equal(marqueClos('Banque (compte clos le 1 mar. 2026)').le, '2026-03-01');
+  // F-e : une case n'est décodée pour son titre que si elle est courte avec les lettres d'un titre connu
+  assert.equal(titreCase('<w:p><w:r><w:t>Site</w:t></w:r></w:p>'), 'site');
+  assert.equal(titreCase(`<w:p><w:r><w:t>${MDP}</w:t></w:r></w:p>`), '?');
+  assert.equal(titreCase(`<w:p><w:r><w:t>Site ${'x'.repeat(80)}</w:t></w:r></w:p>`), '?');
+  assert.equal(titreCase('<w:p/>'), '');
+});
+
+test('COL14 Word (7e relecture) : « c’est une note, pas un site » validé par Franck (empreinte seule, texte changé = de nouveau à vérifier)', async () => {
+  const T = FORMES.vraie.titres, L = FORMES.vraie.ligne, liste = liste1(), SN = 'ab'.repeat(16);
+  const NOTE = 'Note : penser à Qonto franck@x.fr';
+  const doc = (note, ligne) => zipStocke([{ nom: 'word/document.xml', donnees: Buffer.from(`<w:document xmlns:w="x"><w:body><w:p><w:r><w:t>${note}</w:t></w:r></w:p><w:tbl>${[T, L(1, FICHE), [{ t: ligne, span: 5 }]].map(tr).join('')}</w:tbl><w:sectPr/></w:body></w:document>`, 'utf8') }]);
+  const r1 = releve(doc(NOTE, 'Qonto pro perso franck'), { selNotes: SN });
+  rien(r1);
+  assert.ok(!JSON.stringify(r1).includes('Qonto') && !JSON.stringify(r1).includes('penser'));
+  assert.deepEqual(r1.aVerifier.map((x) => `${x.quoi}|${x.ou}`), ['ligne|tableau 1, ligne 3', 'paragraphe|paragraphe 1']);
+  // même texte, autre relevé (autre sel des identifiants, même sel des notes) : même empreinte
+  const r1b = releve(doc(NOTE, 'Qonto pro perso franck'), { selNotes: SN });
+  assert.notEqual(r1b.sel, r1.sel);
+  assert.deepEqual(r1b.aVerifier, r1.aVerifier);
+  // l'écran : pas relu, un bouton par élément
+  const etat = new Map([[CLE_LISTE, { sites: liste, version: 1 }]]);
+  const d = { guard: () => true, lire: async (k) => etat.get(k) ?? null, ecrire: async (k, v) => { etat.set(k, v); }, aujourdhui: () => AUJ, maintenant: () => '2026-12-07T09:00:00.000Z' };
+  let releveCourant = r1;
+  const appel = async (req) => { let code = 0, corps = null; await traiterSites(req, {}, { ...d, send: (_r, c, j) => { code = c; corps = j; }, releveWord: async () => releveCourant, dateWord: async (r) => r.modifieLe }); return { code, corps: /** @type {any} */ (corps) }; };
+  const voir = async () => (await appel({ method: 'GET', url: '/api/home?op=sites' })).corps.word;
+  const w1 = await voir();
+  assert.equal(w1.relu, false);
+  assert.equal(w1.aVerifier.length, 2);
+  const h1 = page(w1);
+  assert.equal((h1.match(/data-note-word="scrypt:[0-9a-f]{32}"/g) || []).length, 2);
+  assert.match(h1, /C’est une note, pas un site/);
+  // refus : empreinte ou sel illisible
+  assert.equal((await appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', empreinte: '<b>x</b>', sel: SN } })).code, 400);
+  assert.equal((await appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', empreinte: w1.aVerifier[0].empreinte, sel: 'x' } })).code, 400);
+  // Franck valide les deux : relu, « 2 élément(s) ignoré(s) » ; seule l'empreinte est gardée, avec la date et « validé par Franck »
+  for (const x of w1.aVerifier) assert.equal((await appel({ method: 'POST', url: '/api/home?op=sites', body: { action: 'noteWord', empreinte: x.empreinte, sel: w1.selNotes } })).code, 200);
+  const garde = etat.get('sites:notes-word');
+  assert.equal(garde.notes.length, 2);
+  assert.deepEqual(Object.keys(garde.notes[0]).sort(), ['empreinte', 'le', 'par', 'sel']);
+  assert.equal(garde.notes[0].par, 'validé par Franck');
+  assert.ok(!JSON.stringify(garde).includes('Qonto') && !JSON.stringify(garde).includes('penser'));
+  const w2 = await voir();
+  assert.equal(w2.relu, true);
+  assert.equal(w2.ignores, 2);
+  assert.deepEqual(w2.ecarts, []);
+  assert.match(page(w2), /2 élément\(s\) ignoré\(s\) \(validés par Franck/);
+  // texte de la note changé : nouvelle empreinte, de nouveau à vérifier (l'autre reste ignoré)
+  releveCourant = releve(doc(`${NOTE} (bis)`, 'Qonto pro perso franck'), { selNotes: SN });
+  const w3 = await voir();
+  assert.equal(w3.relu, false);
+  assert.deepEqual(w3.aVerifier.map((x) => x.ou), ['paragraphe 1']);
+  assert.equal(w3.ignores, 1);
+  // autre sel des notes (fichier sel-notes.txt perdu) : rien n'est reconnu, tout redevient à vérifier
+  releveCourant = releve(doc(NOTE, 'Qonto pro perso franck'), { selNotes: 'cd'.repeat(16) });
+  assert.equal((await voir()).aVerifier.length, 2);
+  // relevé trafiqué (élément mal formé ou compte faux) : pas relu
+  for (const av of [[...r1.aVerifier, { quoi: 'ligne', ou: 'x', empreinte: 'scrypt:00' }], r1.aVerifier.slice(1), 'x']) assert.match(/** @type {any} */ (cw({ ...r1, aVerifier: av }, liste, AUJ)).raison, /mal formés/);
 });
