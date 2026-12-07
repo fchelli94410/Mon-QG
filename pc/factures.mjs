@@ -166,7 +166,7 @@ async function connecterSeul(page, s, fin) {
   if (demandes[s.id]) return { resultat: demandes[s.id].raison, mode: 'demande déjà faite à Franck : aucun nouvel essai' };
   let acces = lireCoffre(s.id) || (s.n ? lireCoffre(`n${s.n}`) : null);
   if (!acces) return { resultat: 'absent', mode: 'mot de passe pas encore rangé' };
-  const identifiant = acces.identifiant || ''; // V8 : identifiant que le site aura accepté (envoyé à Mon QG, jamais dans le journal)
+  let identifiant = ''; // V8 : identifiant TAPÉ dans un champ trouvé (envoyé à Mon QG si le site l'accepte, jamais dans le journal)
   if (!essai(s.id) || !essaiDuJour(essais, s.id, JOUR)) { acces = null; return { resultat: 'franck', mode: 'essai du jour déjà fait' }; }
   fs.writeFileSync(ESSAIS_F, JSON.stringify(essais, null, 1));
   let mode = 'identifiant et mot de passe du coffre';
@@ -180,6 +180,7 @@ async function connecterSeul(page, s, fin) {
     if (champId && acces.identifiant) {
       if (horsDomaine(page, s)) return HORS_DOMAINE;
       await champId.fill(acces.identifiant);
+      identifiant = acces.identifiant;
     }
     if (!champMdp || s.deuxEtapes) {
       mode = 'identifiant puis mot de passe (deux écrans)';
@@ -389,15 +390,13 @@ async function passerLesSites() {
       if (PASSAGE) {
         const connecte = ['seul', 'deja'].includes(r.resultat);
         const lu = await releve(page, s, b.connexion, b.mode, connecte);
-        // V8 : identifiant et mode vus envoyés à Mon QG (signé, action « passage » seulement) ; pas connecté = rien de lu, rien envoyé
-        if (!connecte) b.qg = 'contrôle impossible : pas connecté, rien de lu';
-        else {
-          let ident = r.identifiant || '';
-          if (!ident) { try { ident = (lireCoffre(s.id) || (s.n ? lireCoffre(`n${s.n}`) : null) || {}).identifiant || ''; } catch { ident = ''; } }
-          const e = await envoyerPassage({ cle: CLE_PC, connexion: s.connexion, id: s.qg, vu: vuDuPassage({ resultat: r.resultat, mode: r.mode, identifiant: ident, texteProfil: lu.texteProfil }) });
-          ident = '';
-          b.qg = e.etat === 'noté' ? 'passage noté dans Mon QG' : `contrôle impossible : ${e.raison}`;
-        }
+        // V8 : identifiant et mode vus envoyés à Mon QG (signé, action « passage » seulement) ; pas connecté = envoi quand même,
+        // identifiant et mode vides : le site passe en « contrôle impossible », jamais vert
+        let coffre = '';
+        if (connecte && lu.texteProfil) { try { coffre = (lireCoffre(s.id) || (s.n ? lireCoffre(`n${s.n}`) : null) || {}).identifiant || ''; } catch { coffre = ''; } }
+        const e = await envoyerPassage({ cle: CLE_PC, connexion: s.connexion, id: s.qg, vu: vuDuPassage({ resultat: r.resultat, mode: r.mode, identifiantTape: r.identifiant, identifiantCoffre: coffre, texteProfil: lu.texteProfil }) });
+        coffre = '';
+        b.qg = e.etat !== 'noté' ? `contrôle impossible : ${e.raison}` : connecte ? 'passage noté dans Mon QG' : 'passage noté dans Mon QG : pas connecté, rien de lu (contrôle impossible)';
         log(`[${s.id}] Mon QG : ${b.qg}`);
       }
       else if (['seul', 'deja'].includes(r.resultat)) await telecharger(page, s, b, fin);

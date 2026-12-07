@@ -10,6 +10,10 @@ import { readFileSync } from 'node:fs';
 import { ajouterSite, statutSite, traiterSites, siteParAdresse, CLE_LISTE, CLE_RELEVES } from '../api/_sites.js';
 import { signerPc, verifierPc, messagePc, CLE_DERNIER_PC, FENETRE_MS } from '../api/_cle_pc.js';
 import { vuDuPassage, envoyerPassage, lireClePc, MODE_MDP_SEUL } from '../pc/passage-qg.mjs';
+import { comparerChamp, MODES_EQUIVALENTS } from '../api/_formats.js';
+import { noterPassage } from '../api/_sites.js';
+import { secondMoyen } from '../api/_controle_controle.js';
+import { validerConfig } from '../pc/sites.mjs';
 import { nouvellePaire, publiqueDe } from '../pc/cle-pc.mjs';
 
 const LE = '2026-12-07T10:00:00.000Z', AUJ = '2026-12-07', T = Date.parse(LE);
@@ -18,9 +22,9 @@ const PAIRE = nouvellePaire(), AUTRE = nouvellePaire();
 const prive = (p) => crypto.createPrivateKey({ key: Buffer.from(p.prive, 'base64'), format: 'der', type: 'pkcs8' });
 const VU = { identifiant: FICHE.identifiant, mode: MODE_MDP_SEUL };
 
-function serveur({ env = { QG_PC_CLE: PAIRE.publique }, maintenant = LE } = {}) {
+function serveur({ env = { QG_PC_CLE: PAIRE.publique }, maintenant = LE, fiche = FICHE } = {}) {
   const etat = new Map(), gardes = [];
-  const liste = /** @type {any} */ (ajouterSite([], FICHE, '2026-12-01T10:00:00.000Z')).liste;
+  const liste = /** @type {any} */ (ajouterSite([], fiche, '2026-12-01T10:00:00.000Z')).liste;
   etat.set(CLE_LISTE, { sites: liste, version: 1 });
   const d = { guard: (req) => { gardes.push(req.method); return false; }, send: (res, status, body) => { res.status = status; res.body = body; return res; }, vientDeGithub: async () => false, env,
     lire: async (k) => (etat.has(k) ? { ...etat.get(k), _maj: 'x' } : {}), ecrire: async (k, v) => { etat.set(k, JSON.parse(JSON.stringify(v))); },
@@ -132,20 +136,39 @@ test('V8 PC : de bout en bout, pc/passage-qg.mjs signe et Mon QG note ; site ret
   assert.match(/** @type {any} */ (siteParAdresse(deux, 'https://x.invalid/login')).erreur, /plusieurs/);
   assert.deepEqual(siteParAdresse([deux[0], { ...deux[1], clos: true }], 'https://x.invalid/login'), { id: 's-a' });
   assert.match(/** @type {any} */ (siteParAdresse(deux, 'https://y.invalid/')).erreur, /aucun site/);
+  // id donné : refusé si le domaine du site n'est pas celui de l'adresse signée
+  assert.deepEqual(siteParAdresse(deux, 'https://x.invalid/login', 's-b'), { id: 's-b' });
+  assert.match(/** @type {any} */ (siteParAdresse(deux, 'https://y.invalid/login', 's-b')).erreur, /domaine du site différent/);
+  assert.match(/** @type {any} */ (siteParAdresse(deux, 'https://x.invalid/login', 's-zz')).erreur, /site inconnu/);
+  const avant = JSON.stringify(s.etat.get(CLE_LISTE));
+  const r = await s.appel(signe(PAIRE, { id: s.id, connexion: 'https://autre-domaine.invalid/' }, { maintenant: T + 5 }));
+  assert.equal(r.status, 400);
+  assert.equal(JSON.stringify(s.etat.get(CLE_LISTE)), avant, 'rien noté sur un site d’un autre domaine');
   assert.equal(publiqueDe(PAIRE.prive), PAIRE.publique);
 });
 
 test('V8 PC : ce que le robot envoie est ce qu’il a vu (jamais la fiche)', () => {
-  assert.deepEqual(vuDuPassage({ resultat: 'seul', mode: 'identifiant et mot de passe du coffre', identifiant: 'a@b.invalid' }), { identifiant: 'a@b.invalid', mode: MODE_MDP_SEUL });
-  assert.deepEqual(vuDuPassage({ resultat: 'seul', mode: 'identifiant puis mot de passe (deux écrans) + code d’appli calculé (TOTP)', identifiant: 'a@b.invalid' }), { identifiant: 'a@b.invalid', mode: '' }, 'code demandé : mode non affirmé');
-  assert.deepEqual(vuDuPassage({ resultat: 'deja', mode: 'session gardée', identifiant: 'a@b.invalid', texteProfil: 'Bonjour, compte A@B.invalid' }), { identifiant: 'a@b.invalid', mode: '' }, 'session gardée : identifiant lu sur le profil');
-  assert.deepEqual(vuDuPassage({ resultat: 'deja', mode: 'session gardée', identifiant: 'a@b.invalid', texteProfil: 'Bonjour' }), { identifiant: '', mode: '' }, 'rien vu = vide = contrôle impossible côté serveur');
+  assert.deepEqual(vuDuPassage({ resultat: 'seul', mode: 'identifiant et mot de passe du coffre', identifiantTape: 'a@b.invalid' }), { identifiant: 'a@b.invalid', mode: MODE_MDP_SEUL });
+  assert.deepEqual(vuDuPassage({ resultat: 'seul', mode: 'identifiant puis mot de passe (deux écrans) + code d’appli calculé (TOTP)', identifiantTape: 'a@b.invalid' }), { identifiant: 'a@b.invalid', mode: '' }, 'code demandé : mode non affirmé');
+  // connexion seule sans champ identifiant trouvé (rien tapé) : identifiant du coffre jamais compté comme vu, sauf écrit sur le profil
+  assert.deepEqual(vuDuPassage({ resultat: 'seul', mode: 'identifiant et mot de passe du coffre', identifiantCoffre: 'a@b.invalid' }), { identifiant: '', mode: MODE_MDP_SEUL });
+  assert.deepEqual(vuDuPassage({ resultat: 'seul', mode: 'identifiant et mot de passe du coffre', identifiantCoffre: 'a@b.invalid', texteProfil: 'Compte : a@b.invalid' }), { identifiant: 'a@b.invalid', mode: MODE_MDP_SEUL });
+  assert.deepEqual(vuDuPassage({ resultat: 'deja', mode: 'session gardée', identifiantCoffre: 'a@b.invalid', texteProfil: 'Bonjour, compte A@B.invalid' }), { identifiant: 'a@b.invalid', mode: '' }, 'session gardée : identifiant lu sur le profil');
+  assert.deepEqual(vuDuPassage({ resultat: 'deja', mode: 'session gardée', identifiantCoffre: 'a@b.invalid', texteProfil: 'Bonjour' }), { identifiant: '', mode: '' }, 'rien vu = vide = contrôle impossible côté serveur');
+  for (const resultat of ['refuse', 'code', 'captcha', 'page', 'franck', 'absent']) {
+    assert.deepEqual(vuDuPassage({ resultat, mode: 'x', identifiantTape: 'a@b.invalid', identifiantCoffre: 'a@b.invalid', texteProfil: 'a@b.invalid' }), { identifiant: '', mode: '' }, `${resultat} : pas connecté = rien vu`);
+  }
+  assert.ok(validerConfig({ sites: [{ id: 'clepc', nom: 'x', type: 'logiciel', source: 'x', connexion: 'https://x.invalid/' }] }).some((p) => /réservé/.test(p)), 'id « clepc » interdit');
+  assert.ok(validerConfig({ sites: [{ id: 'abc', nom: 'x', type: 'logiciel', source: 'x', connexion: 'https://x.invalid/', qg: 'pas un id' }] }).some((p) => /qg/.test(p)));
 });
 
 test('V8 PC : aucune clé privée dans le dépôt ni dans les journaux du serveur', async () => {
   // préfixe base 64 d'une clé privée Ed25519 PKCS8 et en-tête PEM : absents des fichiers suivis par git
   const suivis = execSync('git ls-files', { encoding: 'utf8' }).split('\n').filter((f) => f && !/\.(png|jpe?g|pdf|docx|xlsx|zip|ico)$/i.test(f));
-  const avec = suivis.filter((f) => { try { const t = readFileSync(f, 'utf8'); return t.includes('MC4CAQAwBQYDK2VwBCIE') || /-----BEGIN (ED25519 |)PRIVATE KEY-----/.test(t); } catch { return false; } });
+  // motifs construits à l'exécution (deux morceaux collés) : ce fichier ne se trouve pas lui-même
+  const prefixe = 'MC4CAQAw' + 'BQYDK2VwBCIE', pem = '-----BEGIN ' + 'PRIVATE KEY-----', pemEd = '-----BEGIN ' + 'ED25519 PRIVATE KEY-----';
+  assert.ok(PAIRE.prive.startsWith(prefixe), 'le motif est bien celui d’une vraie clé privée Ed25519');
+  const avec = suivis.filter((f) => { try { const t = readFileSync(f, 'utf8'); return t.includes(prefixe) || t.includes(pem) || t.includes(pemEd); } catch { return false; } });
   assert.deepEqual(avec, []);
   const journal = [], warn = console.warn;
   console.warn = (...a) => journal.push(a.join(' '));
@@ -155,4 +178,50 @@ test('V8 PC : aucune clé privée dans le dépôt ni dans les journaux du serveu
   // le texte signé lie action, site, identifiant, mode, heure et nombre au hasard
   assert.equal(messagePc({ id: 'a', connexion: 'b', vu: { identifiant: 'c', mode: 'd' } }, 1, 'n'), '["mon-qg-pc-v1","passage","a","b","c","d",1,"n"]');
   assert.equal(verifierPc({ action: 'passage' }, { env: { QG_PC_CLE: PAIRE.publique } }).ok, false, 'sans signature : refus');
+});
+
+// GRAVE 2 de la relecture : liste fermée des modes équivalents ; un mode non comparable = « contrôle impossible »
+const PAGE_FREE = ['Mot de passe seul / site', 'Mot de passe', 'mot de passe seul/site', 'MOT DE PASSE SEUL'];
+test('V8 PC : modes équivalents (Free, ETC Gestion, Urssaf, France Travail, Infogreffe) : plus d’écart quand le robot se connecte seul', async () => {
+  for (const m of PAGE_FREE) assert.equal(comparerChamp('mode', MODE_MDP_SEUL, m), 'même', m);
+  assert.equal(comparerChamp('mode', MODE_MDP_SEUL, 'Code SMS'), 'non comparable');
+  assert.equal(comparerChamp('mode', MODE_MDP_SEUL, 'Validation tel'), 'non comparable');
+  assert.equal(comparerChamp('mode', 'code SMS', 'Code sms'), 'même', 'même texte : règle unique memeValeur');
+  assert.equal(comparerChamp('identifiant', 'a@b.invalid', 'c@d.invalid'), 'différent');
+  assert.ok(MODES_EQUIVALENTS.every((g) => g.every((x) => x === x.toLowerCase())));
+  // vrais modes des fiches de départ des 5 sites cités : le robot connecté seul donne « vérifié »
+  const depart = JSON.parse(readFileSync(new URL('../config/sites-depart.json', import.meta.url), 'utf8')).sites;
+  for (const n of [8, 13, 26, 29, 30]) {
+    const f = depart.find((x) => x.n === n).fiche;
+    const s = serveur({ fiche: { ...FICHE, mode: f.mode } });
+    const r = await s.appel(signe(PAIRE, {}));
+    assert.equal(r.status, 200);
+    assert.equal(statutSite(s.site(), AUJ), 'vérifié', `${f.site} (« ${f.mode} »)`);
+  }
+});
+
+test('V8 PC : mode non comparable = « contrôle impossible », jamais vert ni rouge (passage et second moyen)', async () => {
+  for (const mode of ['Code SMS', 'Validation tel', 'Site et code mail']) {
+    const s = serveur({ fiche: { ...FICHE, mode } });
+    assert.equal((await s.appel(signe(PAIRE, {}))).status, 200);
+    assert.equal(statutSite(s.site(), AUJ), 'contrôle impossible', mode);
+    assert.ok(!s.site().ecart_le && !s.site().verifie_le, 'ni écart ni vérifié');
+  }
+  const liste = /** @type {any} */ (ajouterSite([], { ...FICHE, mode: 'Mot de passe' }, '2026-12-01T10:00:00.000Z')).liste;
+  const p = /** @type {any} */ (noterPassage(liste, liste[0].id, VU, LE));
+  assert.equal(statutSite(p.site, AUJ), 'vérifié');
+  const info = { id: 'x', site: liste[0].id, champ: 'mode', valeur: 'Mot de passe', verifie_le: '2026-11-01T10:00:00.000Z' };
+  assert.equal(secondMoyen(info, { releves: { [liste[0].id]: [{ le: LE, identifiant: '', mode: MODE_MDP_SEUL }] } }).resultat, 'confirmé', 'second moyen : même liste fermée');
+  assert.equal(secondMoyen({ ...info, valeur: 'Code SMS' }, { releves: { [liste[0].id]: [{ le: LE, mode: MODE_MDP_SEUL }] } }).resultat, 'non revérifiable', 'non comparable : jamais un écart');
+});
+
+test('V8 PC : robot pas connecté = passage signé envoyé vide, site en « contrôle impossible », jamais vert', async () => {
+  const s = serveur();
+  assert.equal((await s.appel(signe(PAIRE, {}))).status, 200);
+  assert.equal(statutSite(s.site(), AUJ), 'vérifié');
+  for (const [i, resultat] of ['refuse', 'code', 'captcha', 'page'].entries()) {
+    const vu = vuDuPassage({ resultat, mode: 'identifiant et mot de passe du coffre', identifiantTape: FICHE.identifiant });
+    assert.deepEqual(await envoyerPassage({ cle: PAIRE.prive, connexion: FICHE.connexion, vu, maintenant: T + 10 + i, fetch: pont(s) }), { etat: 'noté' });
+    assert.equal(statutSite(s.site(), AUJ), 'contrôle impossible', `${resultat} : le vert d'avant ne reste pas`);
+  }
 });

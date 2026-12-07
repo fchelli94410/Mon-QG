@@ -99,3 +99,21 @@ export const identifiantHorsFormat = (t) => { const x = String(t || '').normaliz
 export const normaliser = (v) => String(v ?? '').normalize('NFC').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 /** Vrai si deux valeurs sont les mêmes selon la règle unique. @param {any} a @param {any} b */
 export const memeValeur = (a, b) => normaliser(a) === normaliser(b);
+
+/** V8 (07/12) : liste FERMÉE des modes de connexion équivalents (écrits en forme normalisée). Le robot du PC n'affirme que
+ * « Mot de passe seul » ; la fiche peut dire « Mot de passe seul / site » ou « Mot de passe » : même mode. */
+export const MODES_EQUIVALENTS = [['mot de passe seul', 'mot de passe seul / site', 'mot de passe']];
+const cleMode = (v) => normaliser(v).replace(/\s*\/\s*/g, ' / ').replace(/\s+/g, ' ');
+/**
+ * Comparaison d'une valeur vue à la fiche, par champ. Identifiant : règle unique memeValeur (« même » ou « différent »).
+ * Mode : « même » si memeValeur ou même groupe de la liste fermée ; « différent » seulement si les deux modes sont dans la
+ * liste fermée et dans deux groupes différents ; sinon « non comparable » (= contrôle impossible, jamais vert ni rouge).
+ * @param {string} champ @param {any} vu @param {any} fiche @returns {'même' | 'différent' | 'non comparable'}
+ */
+export function comparerChamp(champ, vu, fiche) {
+  if (memeValeur(vu, fiche)) return 'même';
+  if (champ !== 'mode') return 'différent';
+  const g = (v) => MODES_EQUIVALENTS.findIndex((l) => l.includes(cleMode(v)));
+  const a = g(vu), b = g(fiche);
+  return a < 0 || b < 0 ? 'non comparable' : a === b ? 'même' : 'différent';
+}

@@ -6,6 +6,7 @@
 //   variable QG_PC_CLE sur Vercel.
 // Clé déjà rangée : elle est gardée et sa clé publique réaffichée (--nouvelle pour la remplacer).
 import crypto from 'node:crypto';
+import readline from 'node:readline/promises';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { lireCoffre, ecrireCoffre } from './coffre.mjs';
@@ -21,7 +22,14 @@ export const publiqueDe = (prive) => crypto.createPublicKey(crypto.createPrivate
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (process.platform !== 'win32') { console.log('À lancer sur le PC de Franck (coffre de Windows).'); process.exit(1); }
-  let prive = process.argv.includes('--nouvelle') ? null : lireClePc(lireCoffre);
+  const nouvelle = process.argv.includes('--nouvelle');
+  if (nouvelle && lireClePc(lireCoffre)) {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    const rep = (await rl.question('Remplacer la clé du PC ? L’ancienne ne marchera plus et il faudra refaire l’étape 2 (Vercel). Tape OUI : ')).trim();
+    rl.close();
+    if (rep !== 'OUI') { console.log('Rien changé.'); process.exit(1); }
+  }
+  let prive = nouvelle ? null : lireClePc(lireCoffre);
   const deja = !!prive;
   if (!prive) { const p = nouvellePaire(); ecrireCoffre(CASE_CLE, 'cle-pc', p.prive); prive = lireClePc(lireCoffre); }
   if (!prive) { console.log('Le coffre de Windows n’a pas gardé la clé : rien fait. Dis-le à Claude.'); process.exit(1); }

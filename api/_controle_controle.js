@@ -23,7 +23,7 @@
 import { webcrypto } from 'node:crypto';
 import { statutSite, dateParis, derniereConfirmation, CLE_RELEVES } from './_sites.js';
 import { valeurEtat } from './_etat.js';
-import { identifiantHorsFormat, normaliser, memeValeur } from './_formats.js';
+import { identifiantHorsFormat, normaliser, memeValeur, comparerChamp } from './_formats.js';
 
 export const CLE_TRACE = 'controle-du-controle';
 export { CLE_RELEVES };
@@ -79,7 +79,9 @@ export function secondMoyen(info, { releves = {} } = {}) {
   const r = releveApres(releves, info.site, info.champ, info.verifie_le);
   if (!r) return { resultat: 'non revérifiable', source: null, valeur_source: null, le_source: null, raison: 'aucune seconde lecture du robot au moins 20 h après la vérification' };
   const base = { source: 'seconde lecture du robot', valeur_source: String(r[info.champ]), le_source: String(r.le) };
-  if (!egal(r[info.champ], info.valeur)) return { resultat: 'écart', ...base, raison: `${info.champ} « ${info.valeur} » marqué vérifié, mais la seconde lecture du robot du ${jour(r.le)} dit « ${r[info.champ]} »` };
+  const c = comparerChamp(info.champ, r[info.champ], info.valeur); // V8 (07/12) : même règle que noterPassage (modes équivalents)
+  if (c === 'non comparable') return { resultat: 'non revérifiable', ...base, raison: `${info.champ} relu « ${r[info.champ]} » le ${jour(r.le)} : pas comparable à « ${info.valeur} » (hors de la liste des modes équivalents)` };
+  if (c === 'différent') return { resultat: 'écart', ...base, raison: `${info.champ} « ${info.valeur} » marqué vérifié, mais la seconde lecture du robot du ${jour(r.le)} dit « ${r[info.champ]} »` };
   return { resultat: 'confirmé', ...base, raison: `même valeur relue par le robot le ${jour(r.le)}` };
 }
 
@@ -107,7 +109,7 @@ export function reverifierEcarts(ouverts, { sites, quand, releves = {} }) {
     if (!egal(s[e.champ], e.valeur)) { resolus.push({ ...e, resolu_le: quand, comment: `valeur corrigée sur la fiche (« ${s[e.champ] || ''} »)` }); continue; }
     const f = e.champ === 'identifiant' ? identifiantHorsFormat(e.valeur) : null;
     const r = releveApres(releves, e.site, e.champ, e.trouve_le);
-    if (!f && r && egal(r[e.champ], e.valeur)) { resolus.push({ ...e, resolu_le: quand, comment: `valeur relue par le robot le ${jour(r.le)}` }); continue; }
+    if (!f && r && comparerChamp(e.champ, r[e.champ], e.valeur) === 'même') { resolus.push({ ...e, resolu_le: quand, comment: `valeur relue par le robot le ${jour(r.le)}` }); continue; }
     restent.push({ ...e, revu_le: quand });
   }
   return { restent, resolus };

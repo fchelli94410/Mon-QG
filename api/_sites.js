@@ -22,7 +22,7 @@ import { valeurEtat } from './_etat.js';
 import { refuserStatutSaisi, statutDeControle, alerteControleImpossible } from './_verite.js'; // V1, V2 : code de contrôle commun
 import { contientSecret, secretDeSaisie, masquerTelephones } from './_secret.js';
 export { contientSecret };
-import { identifiantHorsFormat, normaliser, memeValeur } from './_formats.js';
+import { identifiantHorsFormat, normaliser, comparerChamp } from './_formats.js';
 import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
 import { verifierPc, CLE_DERNIER_PC } from './_cle_pc.js'; // V8 : robot du PC, action « passage » seulement (signature Ed25519)
 import { accesRobot } from './_fiche_passage.js'; // V7 : même règle d'accès du robot à la saisie et dans la fiche de passage
@@ -195,7 +195,11 @@ export function noterPassage(liste, id, vu, le) {
   const statuts = ['identifiant', 'mode'].map((k) => {
     const v = lu ? normaliser(vu[k]) : '', f = normaliser(s[k]);
     const st = statutDeControle(lu ? { valeur: v } : { ok: false }, { attendu: f });
-    return [k, st === 'à revérifier' && memeValeur(v, f) ? 'vérifié' : st];
+    if (st !== 'à revérifier' && st !== 'vérifié') return [k, st];
+    // V8 (07/12) : comparaison par champ (api/_formats.js comparerChamp) ; un mode hors de la liste fermée des modes
+    // équivalents = « contrôle impossible », jamais vert ni rouge
+    const c = comparerChamp(k, v, f);
+    return [k, c === 'même' ? 'vérifié' : c === 'différent' ? 'à revérifier' : 'contrôle impossible'];
   });
   const ecarts = statuts.filter(([, st]) => st !== 'vérifié').map(([k]) => k); // champs non vérifiés (quelle qu'en soit la raison)
   const ecartsReels = statuts.filter(([, st]) => st === 'à revérifier').map(([k]) => k);
@@ -204,7 +208,7 @@ export function noterPassage(liste, id, vu, le) {
   const site = ecartsReels.length
     ? { ...s, ecart_le: le, impossible_depuis: null, historique: historique(s, le, `passage : écart sur ${ecartsReels.join(' et ')} (à revérifier)`) }
     : impossible
-      ? { ...s, impossible_le: le, impossible_depuis: s.impossible_depuis || le, historique: historique(s, le, `passage : ${statuts.filter(([, st]) => st === 'contrôle impossible').map(([k]) => k).join(' et ')} non lu (contrôle impossible)`) }
+      ? { ...s, impossible_le: le, impossible_depuis: s.impossible_depuis || le, historique: historique(s, le, `passage : ${statuts.filter(([, st]) => st === 'contrôle impossible').map(([k]) => k).join(' et ')} non lu ou pas comparable (contrôle impossible)`) }
       : ficheVide.length
         ? { ...s, impossible_depuis: null, historique: historique(s, le, `passage : ${ficheVide.join(' et ')} vide sur la fiche, rien à comparer (non vérifié)`) }
         : dejaVerifie(s) ? { ...s, confirme_le: le, impossible_depuis: null, historique: historique(s, le, `passage : identifiant et mode de connexion confirmés (vérifiés depuis le ${dateParis(s.verifie_le)})`) }
@@ -217,11 +221,15 @@ const domaine = (u) => { try { return new URL(String(u)).hostname.toLowerCase().
 /**
  * V8 : site de la liste visé par un passage du PC, d'après le domaine de son adresse de connexion : un seul site ouvert sur ce
  * domaine, sinon refus (aucun, ou plusieurs : le PC doit alors donner l'id). Jamais choisi d'après l'identifiant (sinon aucun
- * écart ne serait jamais vu). @param {any[]} liste @param {any} connexion
+ * écart ne serait jamais vu). @param {any[]} liste @param {any} connexion @param {string | null} [id]
  */
-export function siteParAdresse(liste, connexion) {
+export function siteParAdresse(liste, connexion, id = null) {
   const d = domaine(connexion);
   if (!d) return { erreur: 'adresse de connexion illisible' };
+  if (id) { // id donné (champ qg du PC) : refusé si le domaine du site n'est pas celui de l'adresse signée
+    const s = liste.find((x) => x.id === id);
+    return s && domaine(s.connexion) === d ? { id } : { erreur: s ? 'domaine du site différent de l’adresse signée' : 'site inconnu' };
+  }
   const t = liste.filter((s) => !s.clos && domaine(s.connexion) === d);
   return t.length === 1 ? { id: t[0].id } : { erreur: t.length ? 'plusieurs sites sur ce domaine : id à donner' : 'aucun site ouvert sur ce domaine' };
 }
@@ -554,8 +562,8 @@ export async function traiterSites(req, res, d) {
       await ecrire(CLE_DERNIER_PC, { ts: v.ts }); // anti-rejeu : noté avant tout effet, un même envoi rejoué est refusé
     }
     const { liste, descriptions, version, versionDescriptions } = await lireS(lire);
-    if (pcSigne && !corps.id) { // le PC ne lit pas la liste : site retrouvé par l'adresse de connexion (un seul site ouvert sur ce domaine)
-      const t = siteParAdresse(liste, corps.connexion);
+    if (pcSigne) { // le PC ne lit pas la liste : site retrouvé par l'adresse de connexion signée (un seul site ouvert sur ce domaine)
+      const t = siteParAdresse(liste, corps.connexion, corps.id);
       if ('erreur' in t) return send(res, 400, { erreur: t.erreur });
       corps.id = t.id;
     }

@@ -31,6 +31,7 @@ export function validerConfig(conf) {
     const n = s.id || '(sans id)';
     if (!/^[a-z0-9]+$/.test(s.id || '')) pb.push(`${n} : id en minuscules et chiffres seulement`);
     if (vus.has(s.id)) pb.push(`${n} : id en double`);
+    if (s.id === 'clepc') pb.push(`${n} : id réservé (case du coffre de la clé du PC, MonQG:clepc)`);
     vus.add(s.id);
     for (const k of Object.keys(s)) if (!CHAMPS.includes(k)) pb.push(`${n} : champ « ${k} » non permis`);
     if (!s.nom) pb.push(`${n} : nom manquant`);

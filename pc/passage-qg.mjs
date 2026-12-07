@@ -12,16 +12,18 @@ export const MODE_MDP_SEUL = 'Mot de passe seul'; // même mot que la colonne «
 
 /**
  * Ce que le robot a vraiment vu (jamais déduit de la fiche, qu'il ne lit pas) :
- * - identifiant : celui du coffre, seulement si le site vient de l'accepter (connexion seule réussie) ou s'il est écrit
- *   sur la page profil du site ; sinon vide (non lu) ;
+ * - identifiant : celui que le robot a TAPÉ dans un champ trouvé de la page de connexion, si le site l'a accepté
+ *   (connexion seule réussie) ; ou celui du coffre s'il est écrit sur la page profil du site ; sinon vide (non lu) ;
  * - mode : « Mot de passe seul » seulement si le robot vient de se connecter avec le seul mot de passe (sans code) ; sinon vide.
- * @param {{ resultat?: string, mode?: string, identifiant?: string, texteProfil?: string }} o
+ * Pas connecté : tout vide (Mon QG note « contrôle impossible », jamais vert).
+ * @param {{ resultat?: string, mode?: string, identifiantTape?: string, identifiantCoffre?: string, texteProfil?: string }} o
  */
-export function vuDuPassage({ resultat = '', mode = '', identifiant = '', texteProfil = '' } = {}) {
-  const id = String(identifiant || '').trim();
-  const surProfil = id.length >= 3 && String(texteProfil || '').toLowerCase().includes(id.toLowerCase());
+export function vuDuPassage({ resultat = '', mode = '', identifiantTape = '', identifiantCoffre = '', texteProfil = '' } = {}) {
+  const connecte = resultat === 'seul' || resultat === 'deja';
+  const tape = String(identifiantTape || '').trim(), coffre = String(identifiantCoffre || '').trim();
+  const surProfil = connecte && coffre.length >= 3 && String(texteProfil || '').toLowerCase().includes(coffre.toLowerCase());
   const seulSansCode = resultat === 'seul' && !/code/i.test(mode);
-  return { identifiant: (resultat === 'seul' && id) || surProfil ? id : '', mode: seulSansCode ? MODE_MDP_SEUL : '' };
+  return { identifiant: resultat === 'seul' && tape ? tape : surProfil ? coffre : '', mode: seulSansCode ? MODE_MDP_SEUL : '' };
 }
 
 /** Clé privée du PC (base 64 PKCS8) lue du coffre ; absente, illisible ou PC sans Windows = null. */
