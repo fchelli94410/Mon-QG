@@ -125,8 +125,9 @@
       if (!r.ok || d.erreur) throw new Error(d.erreur || d.message);
       donnees.pointage.aJustifier = donnees.pointage.aJustifier.filter((l) => l.cle !== cle);
       rendu();
-    } catch (e) { bouton.disabled = false; bouton.textContent = 'Réessayer'; }
+    } catch (e) { echecDecision(bouton, e); }
   }
+  const echecDecision = (bouton, e) => window.QG_echecDecision(bouton, e); // 06/12 (V6) : public/decision-erreur.js
 
   // « À classer » : fichiers rangés dans le dossier d'un bien que l'outil ne reconnaît pas ; Franck dit ce que c'est
   function aClasser(d) {
@@ -150,7 +151,7 @@
       const d = await r.json();
       if (!r.ok || d.erreur) throw new Error(d.erreur || d.message);
       charger(true);
-    } catch (e) { bouton.disabled = false; bouton.textContent = 'Réessayer'; }
+    } catch (e) { echecDecision(bouton, e); }
   }
 
   function caseHtml(c, span) {
