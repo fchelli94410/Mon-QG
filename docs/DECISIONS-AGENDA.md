@@ -9,7 +9,7 @@ Point de départ : relevé OneDrive « 00 - Claude/Cadrage refonte agenda - regl
 
 État : note de cadrage `CADRAGE-AGENDA.md` v1.0 et cahier des charges `CAHIER-DES-CHARGES-AGENDA.md` v1.0 validés par
 Franck le 07/12/2026 (« Validé ») ; spécifications fonctionnelles `SPECIFICATIONS-AGENDA.md` v1.0 validées le 07/12/2026
-(« accord »). Ancien `CAHIER-DES-CHARGES.md` archivé le 07/12.
+(« accord ») ; spécifications techniques `SPECIFICATIONS-TECHNIQUES-AGENDA.md` v1.0 validées le 07/12/2026 (« Validé »). Ancien `CAHIER-DES-CHARGES.md` archivé le 07/12.
 
 ## 1. Décisions en vigueur
 
@@ -72,6 +72,8 @@ Franck le 07/12/2026 (« Validé ») ; spécifications fonctionnelles `SPECIFICA
 | G55 | 07/12/2026 | Claude répond en 3 lignes au plus **avec le lien** du document ou du mail dont il parle. Un mail s'ouvre dans l'appli Outlook : Outlook de l'iPhone sur l'iPhone, Outlook du bureau sur l'ordinateur ; **jamais Outlook web** | Franck veut voir la pièce sans chercher | lien Outlook web (`lien` de `memoire`) | réponse de Franck à Q56, 07/12 ; demande du 05/12 |
 | G56 | 07/12/2026 | Coûts : on choisit d'abord une solution gratuite, sinon la moins chère. Si un outil payant est nécessaire pour que la solution marche bien, reste à jour ou ait du sens, Claude le présente à Franck (quoi, combien par mois, pourquoi, l'option gratuite et ce qu'elle perd) et **c'est Franck qui tranche** ; rien de payant n'est activé sans son accord. À vérifier au cahier des charges : la facturation Google de Gemini et la formule Supabase | Franck ne veut pas de coût caché | — | demande de Franck, 07/12 |
 | G57 | 07/12/2026 | Mon QG se sert sur l'iPhone **et** sur l'ordinateur : mêmes écrans, deux colonnes sur grand écran (responsive) ; maquettes des deux dès l'étape 3 | oubli de l'ordinateur relevé par Franck | — | question de Franck, 07/12 ; spec É9 |
+| G58 | 07/12/2026 | Jour de Mon QG = jour de Paris ; robots décalés pour couvrir le matin en Thaïlande (tri `5 0-18/3`, recherche `7 0-21/3`) ; heure dictée = heure de l'appareil, convertie pour Outlook (choix A+) | le choix B (jour de l'appareil) touchait environ 100 lignes dans 34 fichiers pour un gain la nuit seulement | B | spec technique § 3, signée le 07/12 |
+| G59 | 07/12/2026 | Suppressions accordées en plus de P3 (vers « Éléments supprimés ») : copie en double d'un mail archivé, dossier de mails vide, rendez-vous posé par Mon QG quand Franck touche « Annuler » ; toute autre suppression refusée par un test | liste fermée demandée par la relecture | — | spec technique § 10, signée le 07/12 |
 
 ## 2. Questions tranchées par Claude (analyse ou technique)
 

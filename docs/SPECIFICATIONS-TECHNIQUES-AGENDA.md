@@ -2,7 +2,8 @@
 
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
-| 0.2 | 07/12/2026 | **à valider par Franck** (relue deux fois : 0 GRAVE) | parties techniques de l'ancien cahier des charges (`docs/archives/CAHIER-DES-CHARGES.md` § 5, 6, 7) | — |
+| 0.2 | 07/12/2026 | relue deux fois : 0 GRAVE | — | — |
+| 1.0 | 07/12/2026 | **validée par Franck** (« Validé » ; choix A+ du § 3 et 3 suppressions du § 10 accordés) | parties techniques de l'ancien cahier des charges (`docs/archives/CAHIER-DES-CHARGES.md` § 5, 6, 7) | — |
 
 Cadre : `docs/SPECIFICATIONS-AGENDA.md` v1.0 (le « quoi », validé le 07/12/2026). Ici : **où vivent les données, quel
 fichier calcule quoi, quel robot tourne quand, comment les interdits sont tenus**. Chaque paragraphe cite ce qu'il
@@ -35,7 +36,7 @@ Hors périmètre, jamais modifiés : les fichiers compta (`api/_lmnp*`, `api/_co
 7. **Risque** : le 1er lot (19/12) est chargé (relances, questions, micro, migration, jours fériés). S'il ne tient pas,
    on retire la migration du lot et on la passe au lot suivant ; je te le dis le 15/12 au plus tard.
 
-Signature de Franck : _en attente_.
+Signature de Franck : « Validé », le 07/12/2026.
 
 ---
 
