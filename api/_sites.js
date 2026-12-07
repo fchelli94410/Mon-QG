@@ -16,7 +16,6 @@
 // Données réelles dans qg_etat (« sites:liste », « sites:descriptions »), jamais dans git. Fonctions pures testées par
 // tests/tableau-sites.test.js ; op `sites` de api/home.js (écran public/sites.html).
 import { createRequire } from 'node:module';
-import { scryptSync } from 'node:crypto';
 import { saisieInterdite } from '../pc/seance.mjs';
 import { lireZip } from './_zip.js';
 import { valeurEtat } from './_etat.js';
@@ -441,127 +440,20 @@ export function enDocx(ex) {
 }
 
 const sansXml = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+// texte déplacé (w:moveFrom, sa copie est dans w:moveTo) ou supprimé (w:del) en suivi des modifications : jamais compté
+const sansAncien = (/** @type {string} */ x) => x.replace(/<w:moveFrom\b[^>]*\/>|<w:moveFrom\b[\s\S]*?<\/w:moveFrom>|<w:del\b[^>]*\/>|<w:del\b[\s\S]*?<\/w:del>/g, '');
 /** Texte d'une cellule Word (XML du contenu de <w:tc>) : paragraphes séparés par un retour à la ligne, <w:br/> = retour à la ligne. @param {string} tc */
 export function texteCelluleDocx(tc) {
-  return [...tc.matchAll(/<w:p[ >][\s\S]*?<\/w:p>|<w:p\/>/g)].map((p) => [...p[0].matchAll(/<w:t(?: [^>]*)?>([\s\S]*?)<\/w:t>|<w:br\/>|<w:tab\/>|<w:cr\/>/g)].map((m) => (m[0] === '<w:br/>' || m[0] === '<w:cr/>' ? '\n' : m[0] === '<w:tab/>' ? '\t' : sansXml(m[1]))).join('')).join('\n');
+  return [...sansAncien(tc).matchAll(/<w:p[ >][\s\S]*?<\/w:p>|<w:p\/>/g)].map((p) => [...p[0].matchAll(/<w:t(?: [^>]*)?>([\s\S]*?)<\/w:t>|<w:br\/>|<w:tab\/>|<w:cr\/>/g)].map((m) => (m[0] === '<w:br/>' || m[0] === '<w:cr/>' ? '\n' : m[0] === '<w:tab/>' ? '\t' : sansXml(m[1]))).join('')).join('\n');
 }
+/** La cellule a-t-elle du texte visible ? (oui / non seulement : le texte n'est pas rendu) @param {string} tc */
+export const celluleATexte = (tc) => /<w:t(?: [^>]*)?>[^<]*[^\s<][^<]*<\/w:t>/.test(sansAncien(tc));
 /** Relit le 1er tableau d'un .docx écrit par l'outil (enDocx) : lignes de cellules en texte. Le Word de Franck est relu par pc/releve-word.mjs (cellules fusionnées). */
 export function lireTableauDocx(buf) {
   const f = lireZip(buf).find((x) => x.nom === 'word/document.xml');
   if (!f) throw new Error('pas un fichier Word');
   const tbl = (f.donnees.toString('utf8').match(/<w:tbl>[\s\S]*?<\/w:tbl>/) || [''])[0];
   return [...tbl.matchAll(/<w:tr[ >][\s\S]*?<\/w:tr>/g)].map((tr) => [...tr[0].matchAll(/<w:tc[ >][\s\S]*?<\/w:tc>/g)].map((tc) => texteCelluleDocx(tc[0])));
-}
-
-// ---------- Comparaison Word / outil (COL14, point 32 ; branchée le 07/12, relecture du 07/12) ----------
-// Colonnes du Word comparées à l'outil : les 6 tenues par l'outil. « Description », « Description 2 » (colonnes de Franck)
-// et toute autre colonne (mot de passe compris) ne sont jamais lues, comparées, recopiées ni renvoyées.
-export const COLONNES_COMPAREES = COLONNES.filter(([k]) => k !== 'description').map(([, t]) => String(t));
-/** Titre de colonne normalisé comme pc/coffre.mjs : espaces réduits, bords coupés, minuscules. @param {any} t */
-export const normeTitre = (t) => String(t ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
-/** Titre normalisé → titre de l'outil (seulement les 6 colonnes comparées). */
-export const TITRE_COMPARE = new Map(COLONNES_COMPAREES.map((t) => [normeTitre(t), t]));
-const normeCase = (v) => String(v ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
-const nomSansClos = (v) => normeCase(String(v ?? '').replace(/\s*\(compte clos le \d{4}-\d{2}-\d{2}\)\s*$/, ''));
-const sansSecret = (v) => (secretDeSaisie(String(v ?? '')) ? '[masqué : secret]' : String(v ?? ''));
-/**
- * Empreinte d'un identifiant (M1 de la relecture du 07/12) : l'identifiant du Word ne quitte jamais le PC, seule son empreinte
- * (scrypt, sel tiré au hasard à chaque relevé) est écrite ; le serveur calcule celle de l'outil avec le même sel et compare.
- * Casse et espaces ignorés. Une case vide reste vide. @param {any} v @param {string} sel
- */
-export function empreinteIdentifiant(v, sel) {
-  const n = normeCase(v);
-  return n ? `scrypt:${scryptSync(n, Buffer.from(String(sel), 'hex'), 16, { N: 4096, r: 8, p: 1 }).toString('hex')}` : '';
-}
-/** Empreinte d'un nom de site (moyen 3 de la relecture du 07/12) : le nom du Word ne sort pas du PC ; « (compte clos le …) » retiré. @param {any} v @param {string} sel */
-export const empreinteSite = (v, sel) => empreinteIdentifiant(nomSansClos(v), sel);
-const EMPREINTE = /^scrypt:[0-9a-f]{32}$/;
-
-/**
- * Compare un Word relu à l'outil (point 32) : l'outil fait foi, toute cellule différente est un écart signalé. Colonnes lues
- * par leur titre normalisé (casse, espaces) : seules les 6 colonnes de l'outil sont comparées, valeurs comparées sans la casse
- * ni les espaces ; « Description » n'est JAMAIS comparée ni signalée, une autre colonne (mot de passe…) est ignorée et jamais
- * renvoyée ; une colonne de l'outil absente du Word = écart. Identifiant : jamais de valeur du Word renvoyée (« différent ») ;
- * comparé par empreinte quand le Word donne une empreinte (relevé du PC). Compte clos : même ligne que le nom sans
- * « (compte clos le …) ». Noms en double : appariés un à un, aucun perdu. Case null = colonne absente de ce tableau du Word.
- * @param {(string | null)[][]} lignesWord en-tête puis lignes @param {{ colonnes: string[], lignes: string[][] }} ex extraction de l'outil
- * Site en empreinte (relevé du PC, avec sel) : une ligne absente de l'outil est dite par sa place (« tableau X, ligne Y »), jamais par son nom.
- * @param {{ sel?: string, sansAbsentsDuWord?: boolean, refs?: string[] }} [o]
- */
-export function ecartsWord(lignesWord, ex, { sel = '', sansAbsentsDuWord = false, refs = [] } = {}) {
-  const [entete = [], ...corps] = lignesWord;
-  const titres = entete.map((t) => TITRE_COMPARE.get(normeTitre(t)) || null);
-  const iSite = titres.indexOf('Site');
-  if (iSite < 0) return [{ quoi: 'colonne « Site » absente du Word : rien ne peut être comparé' }];
-  /** @type {any[]} */
-  const ecarts = [];
-  const comparees = ex.colonnes.map((c, io) => ({ c, io, iw: titres.indexOf(c) })).filter((x) => COLONNES_COMPAREES.includes(x.c) && x.c !== 'Site');
-  for (const x of comparees) if (x.iw < 0 || !corps.some((l) => l[x.iw] != null)) ecarts.push({ colonne: x.c, quoi: 'colonne absente du Word' });
-  /** @type {Map<string, string[][]>} */
-  const parSite = new Map();
-  const cleOutil = (n) => (sel ? empreinteSite(n, sel) : nomSansClos(n));
-  for (const l of ex.lignes) { const k = cleOutil(l[0]); parSite.set(k, [...(parSite.get(k) || []), l]); }
-  for (const [il, l] of corps.entries()) {
-    const nomWord = String(l[iSite] ?? '').trim();
-    if (!nomWord) continue;
-    const enEmpreinte = nomWord.startsWith('scrypt:');
-    const file = parSite.get(enEmpreinte ? nomWord : cleOutil(nomWord));
-    const outil = file && file.shift();
-    if (!outil) { ecarts.push(enEmpreinte ? { quoi: `${refs[il] || 'une ligne du Word'} absente de l’outil` } : { site: sansSecret(nomWord), quoi: 'ligne absente de l’outil' }); continue; }
-    const site = String(outil[0]);
-    for (const x of comparees) {
-      const w = x.iw >= 0 ? l[x.iw] : null;
-      if (w == null) continue;
-      if (x.c === 'Identifiant') {
-        const pareil = String(w).startsWith('scrypt:') ? (sel && w === empreinteIdentifiant(outil[x.io], sel)) : normeCase(w) === normeCase(outil[x.io]);
-        if (!pareil) ecarts.push({ site, colonne: x.c, quoi: 'identifiant différent de l’outil (l’outil fait foi)' });
-        continue;
-      }
-      if (normeCase(w) !== normeCase(outil[x.io])) ecarts.push({ site, colonne: x.c, word: sansSecret(w), outil: sansSecret(outil[x.io]), quoi: 'cellule différente de l’outil (l’outil fait foi)' });
-    }
-  }
-  if (!sansAbsentsDuWord) for (const file of parSite.values()) for (const l of file) ecarts.push({ site: String(l[0]), quoi: 'ligne absente du Word' });
-  return ecarts;
-}
-
-// Relevé du Word de Franck écrit par le robot du PC (pc/releve-word.mjs) dans OneDrive : seulement les 6 colonnes de l'outil,
-// identifiant en empreinte, jamais le mot de passe ni la Description (filtrés sur le PC, puis encore ici).
-export const RELEVE_WORD = '00 - Claude/Passages sites/releve-word.json';
-export const VERSION_RELEVE = 2, JOURS_RELEVE = 8;
-const jjmm = (j) => `${j.slice(8, 10)}/${j.slice(5, 7)}`;
-/**
- * Comparaison Word / outil pour l'écran /sites (COL14). Jamais « aucun écart » sans relevé lisible, complet et récent :
- * « Word pas relu » (avec la raison) ; relevé de plus de 8 jours : « Word pas relu (relevé du JJ/MM) » ; relevé partiel (un
- * tableau ou une ligne du Word illisible) : « Word pas relu » + les écarts de la partie lue (sans « ligne absente du Word »).
- * @param {any} releve contenu de releve-word.json (ou null) @param {any[]} liste sites de l'outil @param {string} [auj] AAAA-MM-JJ (Paris)
- */
-export function comparaisonWord(releve, liste, auj = aujParis()) {
-  const pasRelu = (/** @type {string} */ raison, texte = 'Word pas relu') => ({ relu: false, texte, raison });
-  if (!releve || typeof releve !== 'object') return pasRelu('aucun relevé du Word par le robot du PC (pc/passage-sites.bat)');
-  if (releve.erreur) return pasRelu(String(releve.erreur));
-  if (releve.version !== VERSION_RELEVE || !Array.isArray(releve.colonnes) || !Array.isArray(releve.lignes) || !Array.isArray(releve.erreurs) || !/^[0-9a-f]{32}$/.test(String(releve.sel)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(releve.jour))) return pasRelu('relevé du Word illisible (format inconnu : relancer pc/passage-sites.bat)');
-  if (String(releve.jour) > auj) return pasRelu('relevé du Word daté dans le futur : non valide (relancer pc/passage-sites.bat)');
-  const fiche = { fichier: String(releve.fichier || ''), dateFichier: String(releve.dateFichier || ''), luParis: String(releve.luParis || '') };
-  const age = (Date.parse(`${auj}T00:00:00Z`) - Date.parse(`${releve.jour}T00:00:00Z`)) / 86400000;
-  if (!(age <= JOURS_RELEVE)) return { ...pasRelu(`relevé de plus de ${JOURS_RELEVE} jours : relancer pc/passage-sites.bat`, `Word pas relu (relevé du ${jjmm(releve.jour)})`), ...fiche };
-  const idx = releve.colonnes.map((c, i) => (TITRE_COMPARE.has(normeTitre(c)) ? i : -1)).filter((i) => i >= 0);
-  const titres = idx.map((i) => TITRE_COMPARE.get(normeTitre(releve.colonnes[i])) || '');
-  // Site et Identifiant : seulement des empreintes ; toute autre valeur (relevé ancien ou trafiqué) ne correspond à rien et n'est jamais renvoyée
-  const propre = (t, v) => (v == null ? null : (t === 'Site' || t === 'Identifiant') && v !== '' && !EMPREINTE.test(String(v)) ? 'scrypt:invalide' : String(v));
-  const garde = releve.lignes.map((l, i) => [l, i]).filter(([l]) => Array.isArray(l));
-  const lignes = [titres, ...garde.map(([l]) => idx.map((i, k) => propre(titres[k], l[i])))];
-  const refs = garde.map(([, i]) => { const r = Array.isArray(releve.positions) ? String(releve.positions[i] ?? '') : ''; return /^tableau \d+, ligne \d+$/.test(r) ? r : 'une ligne du Word'; });
-  const erreurs = releve.erreurs.map(String);
-  const ex = extractionWord(liste, {});
-  if (erreurs.length) return { ...pasRelu(`relevé partiel : ${erreurs.slice(0, 10).join(' ; ')}${erreurs.length > 10 ? ` ; et ${erreurs.length - 10} autre(s)` : ''}`), ...fiche, partiel: true, ecarts: ecartsWord(lignes, ex, { sel: releve.sel, sansAbsentsDuWord: true, refs }) };
-  return { relu: true, texte: 'Word relu', ...fiche, lignes: lignes.length - 1, ecarts: ecartsWord(lignes, ex, { sel: releve.sel, refs }) };
-}
-/** Lit le relevé dans OneDrive : null s'il n'existe pas (404) ; une autre erreur est levée. @param {string} at */
-export async function lireReleveWord(at) {
-  const r = await fetch(`https://graph.microsoft.com/v1.0/me/drive/root:/${RELEVE_WORD.split('/').map(encodeURIComponent).join('/')}:/content`, { headers: { Authorization: `Bearer ${at}` } });
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error(`relevé du Word illisible (${r.status})`);
-  return JSON.parse(await r.text());
 }
 
 // ---------- Stockage et op `sites` ----------
@@ -651,6 +543,7 @@ export async function traiterSites(req, res, d) {
       // COL14 : comparaison avec le Word de Franck relu par le robot du PC ; sans relevé lisible = « Word pas relu »
       const word = await (async () => {
         try {
+          const { comparaisonWord, lireReleveWord } = await import('./_comparaison_word.js');
           if (d.releveWord) return comparaisonWord(await d.releveWord(), liste, auj);
           if (!d.jetonServeur) return { relu: false, texte: 'Word pas relu', raison: 'lecture OneDrive non branchée' };
           const at = await d.jetonServeur('Files.Read.All offline_access').catch(() => null);

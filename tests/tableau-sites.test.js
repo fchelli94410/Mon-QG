@@ -9,8 +9,9 @@ import vm from 'node:vm';
 import {
   COLONNES, CINQ_CHAMPS, controlerSaisie, ajouterSite, modifierSite, retirerSite, rattacherCase, ajouterDocSite, noterPassage, statutSite,
   tableauSites, casesDeCollecte, siteDeCase, trouvesDepuisEtats, ceQuOnVaChercher, attendusAn, extractionWord, enDocx, lireTableauDocx,
-  ecartsWord, traiterSites, CLE_LISTE, CLE_DESCRIPTIONS, TITRE_WORD
+  traiterSites, CLE_LISTE, CLE_DESCRIPTIONS, TITRE_WORD
 } from '../api/_sites.js';
+import { ecartsWord } from '../api/_comparaison_word.js';
 import { lireZip } from '../api/_zip.js';
 
 const lire = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');

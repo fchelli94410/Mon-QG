@@ -1,13 +1,15 @@
 // COL14 (07/12/2026) : comparaison du Word de Franck « Collecte compta 2026 - sites et sources » avec l'outil (l'outil fait
-// foi), branchée sur l'écran /sites. Le Word est relu par le robot du PC (pc/releve-word.mjs) : seules les 6 colonnes de
-// l'outil sortent du PC, l'identifiant en empreinte seulement ; la colonne mot de passe et la colonne « Description » ne sont
-// jamais lues en texte ni comparées ; cellules fusionnées remises à leur colonne ou ligne pas relevée (relecture du 07/12).
-// Sans relevé lisible, complet et récent, l'écran dit « Word pas relu », jamais « aucun écart ». Données FAUSSES. Aucun réseau.
+// foi), branchée sur l'écran /sites. Le Word est relu par le robot du PC (pc/releve-word.mjs) : les 6 colonnes de l'outil ne
+// sortent qu'en empreinte ; mot de passe et « Description » jamais lus en texte ; toute ligne douteuse (fusion, décalage,
+// suivi des modifications, contenu alternatif, tableau imbriqué) refusée. Sans relevé lisible, complet, récent et non vide,
+// l'écran dit « Word pas relu », jamais « aucun écart ». Chaque cas est joué avec la vraie forme du Word de Franck (N°, Site,
+// Identifiant, MDP, Description) et avec la forme complète (6 colonnes de l'outil). Données FAUSSES. Aucun réseau.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { ajouterSite, retirerSite, extractionWord, ecartsWord, comparaisonWord, traiterSites, zipStocke, empreinteIdentifiant, empreinteSite, COLONNES, CLE_LISTE } from '../api/_sites.js';
+import { ajouterSite, retirerSite, extractionWord, traiterSites, zipStocke, COLONNES, CLE_LISTE } from '../api/_sites.js';
+import { ecartsWord, comparaisonWord, empreinteIdentifiant, empreinteSite } from '../api/_comparaison_word.js';
 import { releveDuWord, choisirWord, aColonneMdp } from '../pc/releve-word.mjs';
 
 const lire = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -18,104 +20,132 @@ const MDP = 'FauxMdp-Zz9876', ID_WORD = 'autre.identifiant@exemple.invalid', DES
 const liste1 = () => /** @type {any} */ (ajouterSite([], FICHE, LE)).liste;
 const liste2 = () => /** @type {any} */ (ajouterSite(liste1(), AUTRE, LE)).liste;
 
-// --- petit fabricant de Word (document.xml à la main) : cellule = texte, ou { t, span, tableau } ; ligne = cellules ou { cellules, avant, apres }
+// --- fabricant de Word : cellule = texte ou { t, span, tableau, tcPr, xml } ; ligne = cellules, { cellules, avant, apres, trPr } ou { brut }
 const xe = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const tc = (c) => {
   const o = typeof c === 'string' ? { t: c } : c;
-  return `<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/>${o.span ? `<w:gridSpan w:val="${o.span}"/>` : ''}${o.tcPr || ''}</w:tcPr>${o.tableau ? `<w:tbl><w:tr><w:tc><w:p><w:r><w:t>${xe(MDP)}</w:t></w:r></w:p></w:tc></w:tr></w:tbl>` : ''}<w:p><w:r><w:t xml:space="preserve">${xe(o.t || '')}</w:t></w:r></w:p></w:tc>`;
+  return `<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/>${o.span ? `<w:gridSpan w:val="${o.span}"/>` : ''}${o.tcPr || ''}</w:tcPr>${o.tableau ? `<w:tbl><w:tr><w:tc><w:p><w:r><w:t>${xe(MDP)}</w:t></w:r></w:p></w:tc></w:tr></w:tbl>` : ''}${o.xml ?? `<w:p><w:r><w:t xml:space="preserve">${xe(o.t || '')}</w:t></w:r></w:p>`}</w:tc>`;
 };
-const tr = (l) => { const o = Array.isArray(l) ? { cellules: l } : l; const pr = (o.avant ? `<w:gridBefore w:val="${o.avant}"/>` : '') + (o.apres ? `<w:gridAfter w:val="${o.apres}"/>` : '') + (o.trPr || ''); return `<w:tr>${pr ? `<w:trPr>${pr}</w:trPr>` : ''}${o.cellules.map(tc).join('')}</w:tr>`; };
-const docx = (...tableaux) => zipStocke([{ nom: 'word/document.xml', donnees: Buffer.from(`<?xml version="1.0"?><w:document xmlns:w="x"><w:body>${tableaux.map((t) => `<w:tbl><w:tblPr/>${t.map(tr).join('')}</w:tbl><w:p/>`).join('')}</w:body></w:document>`, 'utf8') }]);
-// titres comme le Word de Franck (casse et espaces différents de l'outil), colonne MDP, Description et Description 2
-const TITRES = ['N°', 'site', 'IDENTIFIANT', 'MDP', 'Adresse  de connexion', 'Mode de connexion', 'module concerné', 'Source de paiement', 'Description', 'Description 2'];
-const ligneDe = (n, s, o = {}) => [String(n), o.site ?? s.site, o.identifiant ?? s.identifiant, MDP, s.connexion, o.mode ?? s.mode, s.module, s.paiement, DESC, `${DESC} 2`];
+const tr = (l) => {
+  if (l.brut) return l.brut;
+  const o = Array.isArray(l) ? { cellules: l } : l;
+  const pr = (o.avant ? `<w:gridBefore w:val="${o.avant}"/>` : '') + (o.apres ? `<w:gridAfter w:val="${o.apres}"/>` : '') + (o.trPr || '');
+  return `<w:tr>${pr ? `<w:trPr>${pr}</w:trPr>` : ''}${o.cellules.map(tc).join('')}</w:tr>`;
+};
+const docx = (...tableaux) => zipStocke([{ nom: 'word/document.xml', donnees: Buffer.from(`<?xml version="1.0"?><w:document xmlns:w="x" xmlns:mc="y"><w:body>${tableaux.map((t) => `<w:tbl><w:tblPr/>${t.map(tr).join('')}</w:tbl><w:p/>`).join('')}</w:body></w:document>`, 'utf8') }]);
+
+// deux formes : la vraie du Word de Franck (5 colonnes) et la complète (titres en casse et espaces libres, MDP, Description 2)
+const FORMES = {
+  vraie: { titres: ['N°', 'Site', 'Identifiant', 'MDP', 'Description'], ligne: (n, s, o = {}) => [String(n), o.site ?? s.site, o.identifiant ?? s.identifiant, o.mdp ?? MDP, DESC] },
+  complete: {
+    titres: ['N°', 'site', 'IDENTIFIANT', 'MDP', 'Adresse  de connexion', 'Mode de connexion', 'module concerné', 'Source de paiement', 'Description', 'Description 2'],
+    ligne: (n, s, o = {}) => [String(n), o.site ?? s.site, o.identifiant ?? s.identifiant, o.mdp ?? MDP, s.connexion, o.mode ?? s.mode, s.module, s.paiement, DESC, `${DESC} 2`]
+  }
+};
+const NON_COMPAREES = ['Adresse de connexion', 'Mode de connexion', 'Module concerné', 'Source de paiement'];
 const releve = (buf, o = {}) => releveDuWord(buf, { fichier: 'C:\\Users\\x\\OneDrive\\Bureau\\Collecte compta 2026 - sites et sources v16.docx', dateFichier: new Date('2026-12-06T18:05:00Z'), quand: QUAND, ...o });
 const page = (word) => {
   const ctx = { globalThis: {} };
   vm.runInNewContext(lire('public/sites.js'), ctx);
   return ctx.globalThis.QGSites.html({ colonnes: COLONNES.map(([cle, titre]) => ({ cle, titre })), modules: ['fci'], sites: [], casesSansSite: 0, word });
 };
-// rien ne sort : ni mot de passe, ni Description, ni (dans un relevé) l'empreinte du mot de passe sous Site ou Identifiant
+// rien ne sort : ni mot de passe, ni Description, ni identifiant en clair ; dans un relevé, ni site ni autre valeur en clair,
+// ni l'empreinte du mot de passe
+const EN_CLAIR = [FICHE.site, AUTRE.site, FICHE.connexion, AUTRE.connexion, FICHE.mode, FICHE.paiement, 'Box Fausse'];
 const rien = (o) => {
   const j = JSON.stringify(o);
   assert.ok(!j.includes(MDP), 'aucun mot de passe');
   assert.ok(!j.includes('remarque de Franck'), 'aucune Description');
-  if (o && o.sel) for (const e of [empreinteIdentifiant(MDP, o.sel), empreinteSite(MDP, o.sel)]) assert.ok(!j.includes(e), 'aucune empreinte du mot de passe');
+  for (const v of [FICHE.identifiant, AUTRE.identifiant, ID_WORD, 'box-faux']) assert.ok(!j.toLowerCase().includes(v), `aucun identifiant en clair (${v})`);
+  if (o && o.sel) {
+    for (const v of EN_CLAIR) assert.ok(!j.toLowerCase().includes(v.toLowerCase()), `aucune valeur en clair dans le relevé (${v})`);
+    for (const e of [empreinteIdentifiant(MDP, o.sel), empreinteSite(MDP, o.sel)]) assert.ok(!j.includes(e), 'aucune empreinte du mot de passe');
+  }
 };
 
-test('COL14 Word : un écart est signalé, l’outil fait foi ; l’identifiant du Word ne sort jamais (« différent »)', () => {
-  const liste = liste1();
-  const r = releve(docx([TITRES, ligneDe(1, FICHE, { mode: 'mode changé à la main', identifiant: ID_WORD })]));
-  rien(r);
-  assert.ok(!JSON.stringify(r).includes(ID_WORD), 'identifiant du Word jamais dans le relevé (empreinte seulement)');
-  assert.ok(!JSON.stringify(r).includes(FICHE.site), 'nom de site du Word jamais dans le relevé (empreinte seulement)');
-  assert.deepEqual(r.positions, ['tableau 1, ligne 2']);
-  const c = /** @type {any} */ (comparaisonWord(r, liste, AUJ));
-  assert.equal(c.relu, true);
-  assert.deepEqual(c.ecarts.map((e) => e.colonne), ['Identifiant', 'Mode de connexion']);
-  assert.equal(c.ecarts[0].quoi, 'identifiant différent de l’outil (l’outil fait foi)');
-  assert.ok(!('word' in c.ecarts[0]) && !('outil' in c.ecarts[0]));
-  assert.deepEqual([c.ecarts[1].word, c.ecarts[1].outil], ['mode changé à la main', 'code SMS']);
-  const h = page(c);
-  assert.match(h, /2 écart\(s\) avec l’outil/);
-  assert.match(h, /identifiant différent/);
-  assert.ok(!h.includes(ID_WORD));
-  // relevé trafiqué avec un identifiant en clair : jamais renvoyé ni affiché
-  const clair = { ...r, lignes: r.lignes.map((l) => l.map((v, i) => (i === 2 ? ID_WORD : v))) };
-  assert.ok(!JSON.stringify(comparaisonWord(clair, liste, AUJ)).includes(ID_WORD));
-  // ligne en plus dans le Word, ligne absente du Word ; nom venu du Word échappé à l'affichage
-  // ligne en plus dans le Word : dite par sa place, jamais par son nom (le nom peut contenir un secret)
-  const rAutre = releve(docx([TITRES, ligneDe(1, FICHE, { site: `Banque Fausse (${MDP})` })]));
-  rien(rAutre);
-  const autre = /** @type {any} */ (comparaisonWord(rAutre, liste, AUJ));
-  rien(autre);
-  assert.deepEqual(autre.ecarts.map((e) => e.quoi), ['tableau 1, ligne 2 absente de l’outil', 'ligne absente du Word']);
-  assert.ok(!page(autre).includes(MDP));
-  // relevé trafiqué avec un nom de site en clair : jamais renvoyé ni affiché ; position trafiquée remplacée
-  const nomClair = { ...rAutre, lignes: rAutre.lignes.map((l) => l.map((v, i) => (i === 0 ? 'Site Inconnu <i>' : v))), positions: ['<b>x</b>'] };
-  const cc = /** @type {any} */ (comparaisonWord(nomClair, liste, AUJ));
-  assert.ok(!JSON.stringify(cc).includes('Site Inconnu'));
-  assert.equal(cc.ecarts[0].quoi, 'une ligne du Word absente de l’outil');
-});
+for (const [nom, F] of Object.entries(FORMES)) {
+  test(`COL14 Word (${nom}) : un écart est signalé sans la valeur du Word, l’outil fait foi`, () => {
+    const liste = liste1();
+    const r = releve(docx([F.titres, F.ligne(1, FICHE, { mode: 'mode changé à la main', identifiant: ID_WORD })]));
+    rien(r);
+    assert.deepEqual(r.erreurs, []);
+    assert.deepEqual(r.positions, ['tableau 1, ligne 2']);
+    const c = /** @type {any} */ (comparaisonWord(r, liste, AUJ));
+    rien(c);
+    assert.equal(c.relu, true);
+    assert.deepEqual(c.ecarts.map((e) => e.colonne), nom === 'vraie' ? ['Identifiant'] : ['Identifiant', 'Mode de connexion']);
+    assert.ok(c.ecarts.every((e) => e.quoi === 'différent de l’outil (l’outil fait foi)' && !('word' in e)));
+    assert.deepEqual(c.nonComparees, nom === 'vraie' ? NON_COMPAREES : []);
+    const h = page(c);
+    assert.match(h, new RegExp(`${c.ecarts.length} écart\\(s\\) avec l’outil`));
+    if (nom === 'vraie') assert.match(h, /Colonnes non comparées \(absentes du Word\) : Adresse de connexion, Mode de connexion, Module concerné, Source de paiement/);
+    // ligne en plus dans le Word : dite par sa place, jamais par son nom (le nom peut contenir un secret)
+    const rAutre = releve(docx([F.titres, F.ligne(1, FICHE, { site: `Banque Fausse (${MDP})` })]));
+    rien(rAutre);
+    const autre = /** @type {any} */ (comparaisonWord(rAutre, liste, AUJ));
+    rien(autre);
+    assert.deepEqual(autre.ecarts.map((e) => e.quoi), ['tableau 1, ligne 2 absente de l’outil', 'ligne absente du Word']);
+    // relevé trafiqué (valeurs en clair, place trafiquée) : rien renvoyé
+    const clair = { ...rAutre, lignes: rAutre.lignes.map((l) => l.map((v) => (v == null ? v : ID_WORD))), positions: ['<b>x</b>'] };
+    const cc = /** @type {any} */ (comparaisonWord(clair, liste, AUJ));
+    rien(cc);
+    assert.equal(cc.ecarts[0].quoi, 'une ligne du Word absente de l’outil');
+  });
 
-test('COL14 Word : pas d’écart = « aucun écart » seulement si tout le Word est relu (tous les tableaux, titres répétés, casse, clos, doublons)', () => {
-  let liste = liste2();
-  liste = /** @type {any} */ (ajouterSite(liste, { ...AUTRE, site: 'Box Fausse', identifiant: 'box-faux' }, LE)).liste;
-  liste = /** @type {any} */ (retirerSite(liste, liste[2].id, 'résilié (faux)', LE)).liste; // compte clos : « Box Fausse (compte clos le …) » dans l'outil
-  liste = [...liste, { ...liste[0], id: 'double' }]; // même nom deux fois (aucun perdu)
-  const buf = docx(
-    [TITRES, ligneDe(1, FICHE, { site: 'BANQUE  fausse', mode: 'Code sms' }), TITRES, ligneDe(2, FICHE)],
-    [TITRES, ligneDe(3, AUTRE), ligneDe(4, { ...AUTRE, site: 'Box Fausse', identifiant: 'BOX-FAUX' })]
-  );
-  const r = releve(buf);
-  rien(r);
-  assert.equal(r.erreurs.length, 0);
-  assert.equal(r.lignes.length, 4, 'ligne de titres répétée sautée, les deux tableaux lus');
-  const c = /** @type {any} */ (comparaisonWord(r, liste, AUJ));
-  assert.equal(c.relu, true);
-  assert.deepEqual(c.ecarts, []);
-  // un doublon de moins dans le Word : signalé une fois, l'autre gardé
-  const moins = /** @type {any} */ (comparaisonWord(releve(docx([TITRES, ligneDe(1, FICHE), ligneDe(3, AUTRE), ligneDe(4, { ...AUTRE, site: 'Box Fausse', identifiant: 'box-faux' })])), liste, AUJ));
-  assert.deepEqual(moins.ecarts.map((e) => `${e.site}|${e.quoi}`), ['Banque Fausse|ligne absente du Word']);
-  const h = page(c);
-  assert.match(h, /aucun écart avec l’outil/);
-  assert.match(h, /Collecte compta 2026 - sites et sources v16\.docx/);
-  assert.match(h, /enregistré le 06\/12\/2026 19:05 \(heure de Paris\)/);
-  assert.match(h, /relu le 07\/12\/2026 08:30 \(heure de Paris\)/);
-  // colonnes de l'outil absentes du Word : écart (jamais « aucun écart » sur une comparaison incomplète)
-  const court = releve(docx([['N°', 'Site', 'Identifiant', 'MDP', 'Description'], ['1', FICHE.site, FICHE.identifiant, MDP, DESC]]));
+  test(`COL14 Word (${nom}) : « aucun écart » seulement si tout le Word est relu (tableaux, titres répétés, casse, clos, doublons)`, () => {
+    let liste = liste2();
+    liste = /** @type {any} */ (ajouterSite(liste, { ...AUTRE, site: 'Box Fausse', identifiant: 'box-faux' }, LE)).liste;
+    liste = /** @type {any} */ (retirerSite(liste, liste[2].id, 'résilié (faux)', LE)).liste; // « Box Fausse (compte clos le …) » dans l'outil
+    liste = [...liste, { ...liste[0], id: 'double' }]; // même nom deux fois (aucun perdu)
+    const box = { ...AUTRE, site: 'Box Fausse (compte clos)', identifiant: 'BOX-FAUX' };
+    const r = releve(docx(
+      [F.titres, F.ligne(1, FICHE, { site: 'BANQUE  fausse', mode: 'Code sms' }), F.titres, F.ligne(2, FICHE)],
+      [[{ t: 'Assurances', span: F.titres.length }], F.titres, F.ligne(3, AUTRE), F.ligne(4, box), ['5', '', '', '', '', '', '', '', '', ''].slice(0, F.titres.length)]
+    ));
+    rien(r);
+    assert.deepEqual(r.erreurs, []);
+    assert.equal(r.lignes.length, 4, 'titres répétés, titre de section et ligne avec seulement un N° sautés');
+    assert.deepEqual(r.clos, [false, false, false, true]);
+    const c = /** @type {any} */ (comparaisonWord(r, liste, AUJ));
+    assert.equal(c.relu, true);
+    assert.deepEqual(c.ecarts, []);
+    const h = page(c);
+    assert.match(h, /aucun écart avec l’outil/);
+    assert.match(h, /Collecte compta 2026 - sites et sources v16\.docx/);
+    assert.match(h, /enregistré le 06\/12\/2026 19:05 \(heure de Paris\)/);
+    assert.match(h, /relu le 07\/12\/2026 08:30 \(heure de Paris\)/);
+    // un doublon de moins dans le Word : signalé une fois, l'autre gardé
+    const moins = /** @type {any} */ (comparaisonWord(releve(docx([F.titres, F.ligne(1, FICHE), F.ligne(3, AUTRE), F.ligne(4, box)])), liste, AUJ));
+    assert.deepEqual(moins.ecarts.map((e) => `${e.site}|${e.quoi}`), ['Banque Fausse|ligne absente du Word']);
+    // M3 : clos dans l'outil mais ouvert dans le Word, et ouvert dans l'outil mais clos dans le Word : écart dans les deux sens
+    const sens = /** @type {any} */ (comparaisonWord(releve(docx([F.titres, F.ligne(1, FICHE), F.ligne(2, FICHE), F.ligne(3, AUTRE, { site: 'Assurance Fausse - clos le 01/11' }), F.ligne(4, { ...box, site: 'Box Fausse' })])), liste, AUJ));
+    assert.deepEqual(sens.ecarts.map((e) => `${e.site}|${e.quoi}`), ['Assurance Fausse|compte ouvert dans l’outil, clos dans le Word (l’outil fait foi)', 'Box Fausse (compte clos le 2026-12-06)|compte clos dans l’outil, ouvert dans le Word (l’outil fait foi)']);
+  });
+}
+
+test('COL14 Word : vraie forme à 5 colonnes = colonnes non comparées, ni erreur ni écart ; Site et Identifiant obligatoires', () => {
+  const court = releve(docx([FORMES.vraie.titres, FORMES.vraie.ligne(1, FICHE)]));
   rien(court);
-  assert.deepEqual(court.erreurs, ['tableau 1 : colonne(s) absente(s) du Word : Adresse de connexion, Mode de connexion, Module concerné, Source de paiement']);
-  const cCourt = /** @type {any} */ (comparaisonWord(court, liste1(), AUJ));
-  assert.equal(cCourt.relu, false, 'colonnes manquantes dans un tableau = relevé partiel, « Word pas relu »');
-  assert.deepEqual(cCourt.ecarts.map((e) => e.colonne), ['Adresse de connexion', 'Mode de connexion', 'Module concerné', 'Source de paiement']);
-  // tableau avec des titres connus mais sans « Site » : erreur pour ce tableau
+  assert.deepEqual(court.erreurs, []);
+  assert.deepEqual(court.nonComparees, NON_COMPAREES);
+  const c = /** @type {any} */ (comparaisonWord(court, liste1(), AUJ));
+  assert.equal(c.relu, true);
+  assert.deepEqual(c.ecarts, [], 'aucun faux écart « colonne absente »');
+  assert.match(page(c), /aucun écart avec l’outil/);
+  // tableau sans « Identifiant » (renommé) ou sans « Site » : pas relevé (jamais un faux « aucun écart »)
+  const sansId = releve(docx([['N°', 'Site', 'Login', 'MDP', 'Description'], ['1', FICHE.site, FICHE.identifiant, MDP, DESC]]));
+  rien(sansId);
+  assert.match(sansId.erreurs[0], /pas de colonne « Identifiant », tableau pas relevé/);
+  assert.equal(/** @type {any} */ (comparaisonWord(sansId, liste1(), AUJ)).relu, false);
   assert.match(releve(docx([['N°', 'Identifiant', 'MDP'], ['1', FICHE.identifiant, MDP]])).erreurs[0], /pas de colonne « Site », tableau pas relevé/);
+  // texte déplacé (w:moveFrom) jamais compté deux fois
+  const deplace = FORMES.vraie.ligne(1, FICHE); deplace[1] = { xml: `<w:p><w:moveFrom w:id="1"><w:r><w:t>${FICHE.site}</w:t></w:r></w:moveFrom><w:moveTo w:id="2"><w:r><w:t>${FICHE.site}</w:t></w:r></w:moveTo></w:p>` };
+  assert.deepEqual(/** @type {any} */ (comparaisonWord(releve(docx([FORMES.vraie.titres, deplace])), liste1(), AUJ)).ecarts, []);
 });
 
-test('COL14 Word : Word absent, illisible, ancien ou partiel = « Word pas relu », jamais « aucun écart »', async () => {
-  const liste = liste1(), bon = releve(docx([TITRES, ligneDe(1, FICHE)]));
-  const cas = [null, undefined, { version: 2, jour: AUJ, erreur: 'aucun Word trouvé sur le PC' }, { lu: 'x', colonnes: ['Site'], lignes: [] }, { ...bon, sel: 'abc' }];
+test('COL14 Word : Word absent, illisible, ancien, futur, vide ou partiel = « Word pas relu », jamais « aucun écart »', async () => {
+  const liste = liste1(), bon = releve(docx([FORMES.vraie.titres, FORMES.vraie.ligne(1, FICHE)]));
+  const cas = [null, undefined, { version: 3, jour: AUJ, erreur: 'aucun Word trouvé sur le PC' }, { lu: 'x', colonnes: ['Site'], lignes: [] }, { ...bon, sel: 'abc' }, { ...bon, version: 2 }, { ...bon, erreurs: 'aucune' }, { ...bon, jour: '2026-12-09' }];
   for (const r of cas) {
     const c = /** @type {any} */ (comparaisonWord(r, liste, AUJ));
     assert.equal(c.relu, false);
@@ -125,13 +155,16 @@ test('COL14 Word : Word absent, illisible, ancien ou partiel = « Word pas relu 
     assert.doesNotMatch(page(c), /aucun écart/);
   }
   assert.match(page(undefined), /Word pas relu/, 'réponse sans champ word : pas relu');
-  // M3 : relevé de plus de 8 jours
+  // relevé à 0 ligne (titres seuls)
+  const vide = /** @type {any} */ (comparaisonWord(releve(docx([FORMES.vraie.titres])), liste, AUJ));
+  assert.equal(vide.relu, false);
+  assert.match(vide.raison, /aucune ligne de site relevée/);
+  // relevé de plus de 8 jours
   assert.equal(/** @type {any} */ (comparaisonWord(bon, liste, '2026-12-15')).relu, true, '8 jours : encore bon');
   const vieux = /** @type {any} */ (comparaisonWord(bon, liste, '2026-12-16'));
   assert.equal(vieux.texte, 'Word pas relu (relevé du 07/12)');
-  assert.match(page(vieux), /Word pas relu \(relevé du 07\/12\)/);
   assert.doesNotMatch(page(vieux), /aucun écart/);
-  // op `sites` : relevé absent, OneDrive non branché, OneDrive en panne, relevé bon
+  // op `sites`
   const base = { guard: () => true, lire: async (k) => (k === CLE_LISTE ? { sites: liste, version: 1 } : null), ecrire: async () => {}, aujourdhui: () => AUJ };
   const appel = async (extra) => { let corps = null; await traiterSites({ method: 'GET', url: '/api/home?op=sites' }, {}, { ...base, send: (_r, _c, j) => { corps = j; }, ...extra }); return /** @type {any} */ (corps); };
   assert.equal((await appel({ releveWord: async () => null })).word.texte, 'Word pas relu');
@@ -141,145 +174,124 @@ test('COL14 Word : Word absent, illisible, ancien ou partiel = « Word pas relu 
   const ok = await appel({ releveWord: async () => bon });
   assert.equal(ok.word.relu, true);
   assert.deepEqual(ok.word.ecarts, []);
-  // M2 : même Word que pc/coffre.mjs (colonne MDP), version la plus récente sans plafond, extraction de l'outil écartée
+  // choix du Word : même Word que pc/coffre.mjs, le plus récent, sans plafond ; sans colonne MDP = signalé
   const f = (chemin, version, date = 0) => ({ chemin, version, date });
   const choix = choisirWord([f('Collecte compta 2026 - sites et sources.docx', 0, 9), f('… v15.docx', 15), f('… v16.docx', 16), f('… v20.xlsx', 20)], () => true);
-  assert.equal(choix.choisi && choix.choisi.chemin, '… v16.docx', 'v16 > v15 (aucun plafond), .xlsx et extraction de l’outil écartés');
+  assert.equal(choix.choisi && choix.choisi.chemin, '… v16.docx');
   const sans = choisirWord([f('… v16.docx', 16), f('… v17.docx', 17)], (c) => !c.includes('v17'));
-  assert.deepEqual([sans.choisi, sans.sansMdp], [null, '… v17.docx'], 'le plus récent sans colonne MDP est signalé, la v16 n’est pas lue en silence');
+  assert.deepEqual([sans.choisi, sans.sansMdp], [null, '… v17.docx']);
   assert.deepEqual(choisirWord([f('Collecte compta 2026 - sites et sources.docx', 0)], () => true), { choisi: null, sansMdp: null });
-  // relevé non valide : erreurs qui ne sont pas une liste, date dans le futur
-  assert.equal(/** @type {any} */ (comparaisonWord({ ...bon, erreurs: 'aucune' }, liste, AUJ)).relu, false);
-  const futur = /** @type {any} */ (comparaisonWord({ ...bon, jour: '2026-12-09' }, liste, AUJ));
-  assert.equal(futur.relu, false);
-  assert.match(futur.raison, /futur/);
-  assert.equal(aColonneMdp(docx([TITRES, ligneDe(1, FICHE)])), true);
+  assert.equal(aColonneMdp(docx([FORMES.vraie.titres, FORMES.vraie.ligne(1, FICHE)])), true);
   assert.equal(aColonneMdp(docx([['Site', 'Identifiant', 'Description'], [FICHE.site, FICHE.identifiant, DESC]])), false);
 });
 
-test('COL14 Word : le mot de passe ne sort jamais, même avec des cellules fusionnées (en-tête ou corps) ou un tableau dans une cellule', () => {
-  const liste = liste2();
-  const r = releve(docx([TITRES, ligneDe(1, FICHE), ligneDe(2, AUTRE)]));
-  rien(r);
-  assert.equal(r.colonnesLaissees, 4, 'N°, MDP, Description et Description 2 laissées sur le PC (seulement comptées)');
-  assert.ok(!/mdp|mot de passe/i.test(JSON.stringify(r)), 'même pas le titre de la colonne');
-  // corps fusionné : « Identifiant » sur 2 colonnes, le mot de passe glisse dans « Adresse de connexion » si on compte mal
-  const corpsFusionne = releve(docx([TITRES, ligneDe(1, FICHE), ['2', AUTRE.site, { t: MDP, span: 2 }, AUTRE.connexion, AUTRE.mode, AUTRE.module, AUTRE.paiement, DESC, DESC]]));
-  rien(corpsFusionne);
-  assert.equal(corpsFusionne.lignes.length, 1);
-  assert.match(corpsFusionne.erreurs[0], /tableau 1, ligne 3 : cellule fusionnée sur la colonne « Identifiant », ligne pas relevée/);
-  // fusion avant les colonnes comparées (N° + Site) : même règle
-  const avantFusion = releve(docx([TITRES, [{ t: '1', span: 2 }, FICHE.identifiant, MDP, FICHE.connexion, FICHE.mode, FICHE.module, FICHE.paiement, DESC, DESC]]));
-  rien(avantFusion);
-  assert.equal(avantFusion.lignes.length, 0);
-  // fusion seulement sur des colonnes laissées (MDP + Description) : colonnes remises à leur place, ligne relevée, rien ne sort
-  const fusionLaissee = releve(docx([TITRES, ['1', FICHE.site, FICHE.identifiant, MDP, FICHE.connexion, FICHE.mode, FICHE.module, FICHE.paiement, { t: `${MDP} ${DESC}`, span: 2 }]]));
-  rien(fusionLaissee);
-  assert.deepEqual(fusionLaissee.erreurs, []);
-  assert.deepEqual(/** @type {any} */ (comparaisonWord(fusionLaissee, liste1(), AUJ)).ecarts, []);
-  // ligne trop courte (cellule MDP manquante) : décalage refusé
-  const court = releve(docx([TITRES, ['1', FICHE.site, FICHE.identifiant, FICHE.connexion, FICHE.mode, FICHE.module, FICHE.paiement, DESC, DESC]]));
-  assert.match(court.erreurs[0], /9 colonnes au lieu de 10/);
-  // gridBefore : la ligne commence une colonne plus loin, même nombre de colonnes que les titres → relevée à la bonne place
-  const decalee = releve(docx([TITRES, { avant: 1, cellules: [FICHE.site, FICHE.identifiant, MDP, FICHE.connexion, FICHE.mode, FICHE.module, FICHE.paiement, DESC, DESC] }]));
-  rien(decalee);
-  assert.deepEqual(/** @type {any} */ (comparaisonWord(decalee, liste1(), AUJ)).ecarts, []);
-  // en-tête fusionné : « Identifiant » couvre Identifiant + MDP → tout le tableau pas relevé
-  const tete = [...TITRES]; tete.splice(2, 2, { t: 'Identifiant', span: 2 });
-  const enteteFusionne = releve(docx([tete, ligneDe(1, FICHE), ligneDe(2, AUTRE)]));
-  rien(enteteFusionne);
-  assert.equal(enteteFusionne.lignes.length, 0);
-  assert.match(enteteFusionne.erreurs[0], /titre « Identifiant » sur une cellule fusionnée, tableau pas relevé/);
-  // tableau dans une cellule (le faux mot de passe est dans le tableau intérieur)
-  const imbrique = releve(docx([TITRES, ligneDe(1, FICHE), ['2', AUTRE.site, { t: AUTRE.identifiant, tableau: true }, MDP, AUTRE.connexion, AUTRE.mode, AUTRE.module, AUTRE.paiement, DESC, DESC]]));
-  rien(imbrique);
-  assert.match(imbrique.erreurs[0], /une cellule contient un tableau, ligne pas relevée/);
-  // relevé partiel : « Word pas relu » à l'écran, écarts de la partie lue sans « ligne absente du Word », rien ne sort
-  for (const p of [corpsFusionne, enteteFusionne, imbrique, court]) {
-    const c = /** @type {any} */ (comparaisonWord(p, liste, AUJ));
-    rien(c);
-    assert.equal(c.relu, false);
-    assert.equal(c.texte, 'Word pas relu');
-    assert.match(c.raison, /^relevé partiel : tableau 1/);
-    assert.ok(c.ecarts.every((e) => e.quoi !== 'ligne absente du Word'));
-    const h = page(c);
-    assert.match(h, /Word pas relu/);
-    assert.doesNotMatch(h, /aucun écart/);
-    assert.ok(!h.includes(MDP));
-  }
-  // relevé trafiqué avec une colonne mot de passe : ignorée par le serveur aussi, jamais renvoyée
-  const trafique = { ...r, colonnes: [...r.colonnes, 'MDP'], lignes: r.lignes.map((l) => [...l, MDP]) };
-  rien(comparaisonWord(trafique, liste, AUJ));
-  // cellule gardée qui ressemble à un secret : masquée sur le PC
-  const fuite = releve(docx([TITRES, ligneDe(1, FICHE, { mode: `mot de passe : ${MDP}` })]));
-  rien(fuite);
-});
+for (const [nom, F] of Object.entries(FORMES)) {
+  test(`COL14 Word (${nom}) : le mot de passe ne sort jamais (fusions, décalages, contenu alternatif, tableau imbriqué)`, () => {
+    const liste = liste2(), T = F.titres, n = T.length;
+    const sansMdp = (l) => l.filter((_, i) => i !== 3); // cellule MDP supprimée
+    const partiels = [];
+    const verifie = (r, motif, lignes = 0) => { rien(r); assert.equal(r.lignes.length, lignes, motif.source); assert.ok(r.erreurs.some((e) => motif.test(e)), `${motif.source} : ${r.erreurs.join(' | ')}`); partiels.push(r); };
+    // corps fusionné : Identifiant sur 2 colonnes (Identifiant + MDP)
+    const fus = F.ligne(2, AUTRE); fus.splice(2, 2, { t: MDP, span: 2 });
+    verifie(releve(docx([T, F.ligne(1, FICHE), fus])), /ligne 3 : cellule fusionnée sur la colonne « Identifiant »/, 1);
+    // fusion seulement sur des colonnes laissées (MDP + Description en fin de forme vraie, Description + Description 2 en complète)
+    const laissee = F.ligne(1, FICHE); laissee.splice(n - 2, 2, { t: `${MDP} ${DESC}`, span: 2 });
+    if (nom === 'vraie') laissee.splice(2, 1, FICHE.identifiant);
+    const rl = releve(docx([T, laissee]));
+    rien(rl);
+    if (nom === 'complete') { assert.deepEqual(rl.erreurs, []); assert.deepEqual(/** @type {any} */ (comparaisonWord(rl, liste1(), AUJ)).ecarts, []); }
+    // ligne trop courte (cellule MDP supprimée)
+    verifie(releve(docx([T, sansMdp(F.ligne(1, FICHE))])), new RegExp(`${n - 1} colonnes au lieu de ${n}`));
+    // cellule supprimée « décaler à gauche » : gridAfter=1, même total que les titres → refusée (le MDP serait sous Identifiant)
+    verifie(releve(docx([T, { apres: 1, cellules: sansMdp(F.ligne(1, FICHE)).map((v, i) => (i === 2 ? MDP : v)) }])), /cellules décalées/);
+    // gridBefore=1 : refusée aussi
+    verifie(releve(docx([T, { avant: 1, cellules: F.ligne(1, FICHE).slice(1) }])), /cellules décalées/);
+    // en-tête fusionné : « Identifiant » couvre Identifiant + MDP → tout le tableau pas relevé
+    const tete = [...T]; tete.splice(2, 2, { t: 'Identifiant', span: 2 });
+    verifie(releve(docx([tete, F.ligne(1, FICHE)])), /titre « Identifiant » sur une cellule fusionnée, tableau pas relevé/);
+    // tableau dans une cellule
+    const imb = F.ligne(1, FICHE); imb[2] = { t: FICHE.identifiant, tableau: true };
+    verifie(releve(docx([T, imb])), /une cellule contient un tableau/);
+    // ligne d'une cellule sur toute la largeur avec un tableau dedans : refusée (pas sautée)
+    verifie(releve(docx([T, F.ligne(1, FICHE), [{ t: 'Section', span: n, tableau: true }]])), /ligne d’une cellule avec un tableau/, 1);
+    // mc:AlternateContent autour des cellules (Choice et Fallback comptés deux fois) : ligne refusée
+    const cel = F.ligne(1, FICHE).map(tc).join('');
+    verifie(releve(docx([T, { brut: `<w:tr><mc:AlternateContent><mc:Choice Requires="w14">${cel}</mc:Choice><mc:Fallback>${cel}</mc:Fallback></mc:AlternateContent></w:tr>` }])), /contenu alternatif/);
+    // mc:AlternateContent autour des lignes : tableau refusé
+    const lg = tr(F.ligne(1, FICHE));
+    verifie(releve(docx([T, { brut: `<mc:AlternateContent><mc:Choice Requires="w14">${lg}</mc:Choice><mc:Fallback>${lg}</mc:Fallback></mc:AlternateContent>` }])), /contenu alternatif \(mc:AlternateContent\) entre les lignes, tableau pas relevé/);
+    // Site et Identifiant vides mais MDP ou Description remplis : signalé sans lire le texte
+    verifie(releve(docx([T, F.ligne(1, FICHE), F.ligne(2, FICHE, { site: '', identifiant: '' }).map((v, i) => (nom === 'complete' && i > 3 && i < 8 ? '' : v))])), /du texte dans une autre colonne mais ni « Site » ni « Identifiant »/, 1);
+    // relevé partiel : « Word pas relu », écarts de la partie lue sans « ligne absente du Word », rien ne sort
+    for (const p of partiels) {
+      const c = /** @type {any} */ (comparaisonWord(p, liste, AUJ));
+      rien(c);
+      assert.equal(c.relu, false);
+      assert.match(c.raison, /^relevé partiel : tableau 1/);
+      assert.ok(c.ecarts.every((e) => e.quoi !== 'ligne absente du Word'));
+      const h = page(c);
+      assert.match(h, /Word pas relu/);
+      assert.doesNotMatch(h, /aucun écart/);
+      assert.ok(!h.includes(MDP));
+    }
+  });
+
+  test(`COL14 Word (${nom}) : suivi des modifications et fusion vers le bas`, () => {
+    const T = F.titres;
+    const vieux = (balise) => `<w:trPrChange w:id="1" w:author="x" w:date="2026-12-01T00:00:00Z"><w:trPr>${balise}</w:trPr></w:trPrChange>`;
+    // en-tête avec un ancien gridBefore=1 et ligne avec un ancien gridAfter=1 → refusés, rien ne sort
+    const r1 = releve(docx([{ cellules: T, trPr: vieux('<w:gridBefore w:val="1"/>') }, { cellules: F.ligne(1, FICHE), trPr: vieux('<w:gridAfter w:val="1"/>') }]));
+    rien(r1);
+    assert.equal(r1.lignes.length, 0);
+    assert.match(r1.erreurs[0], /titres en suivi des modifications/);
+    const r2 = releve(docx([T, F.ligne(1, FICHE), { cellules: F.ligne(2, AUTRE), trPr: vieux('<w:gridAfter w:val="1"/>') }]));
+    rien(r2);
+    assert.equal(r2.lignes.length, 1);
+    assert.match(r2.erreurs[0], /tableau 1, ligne 3 : ligne en suivi des modifications/);
+    for (const m of ['<w:del w:id="2" w:author="x" w:date="2026-12-01T00:00:00Z"/>', '<w:ins w:id="3" w:author="x" w:date="2026-12-01T00:00:00Z"/>']) {
+      const r = releve(docx([T, { cellules: F.ligne(1, FICHE), trPr: m }]));
+      rien(r);
+      assert.equal(r.lignes.length, 0);
+    }
+    const cel = F.ligne(1, FICHE); cel[2] = { t: FICHE.identifiant, tcPr: '<w:tcPrChange w:id="4" w:author="x" w:date="2026-12-01T00:00:00Z"><w:tcPr><w:gridSpan w:val="2"/></w:tcPr></w:tcPrChange>' };
+    const r3 = releve(docx([T, cel]));
+    rien(r3);
+    assert.equal(r3.lignes.length, 0);
+    const ins = F.ligne(1, FICHE); ins[3] = { t: MDP, tcPr: '<w:cellIns w:id="5" w:author="x" w:date="2026-12-01T00:00:00Z"/>' };
+    assert.equal(releve(docx([T, ins])).lignes.length, 0);
+    // <w:vMerge/> sur Site et Identifiant = valeur de la cellule du dessus
+    const suite = F.ligne(2, FICHE); suite[1] = { t: '', tcPr: '<w:vMerge/>' }; suite[2] = { t: '', tcPr: '<w:vMerge w:val="continue"/>' };
+    const debut = F.ligne(1, FICHE); debut[1] = { t: FICHE.site, tcPr: '<w:vMerge w:val="restart"/>' };
+    const r4 = releve(docx([T, debut, suite]));
+    rien(r4);
+    assert.deepEqual(r4.erreurs, []);
+    assert.equal(r4.lignes[1][0], r4.lignes[0][0], 'Site repris du dessus');
+    assert.equal(r4.lignes[1][2], r4.lignes[0][2], 'Identifiant repris du dessus');
+    assert.equal(r4.lignes[0][0], empreinteSite(FICHE.site, r4.sel));
+    // fusion vers le bas sans ligne au-dessus, ou juste après une ligne de titres répétée : erreur
+    for (const t of [[T, suite], [T, debut, T, suite]]) {
+      const r = releve(docx(t));
+      rien(r);
+      assert.match(r.erreurs[0], /fusionnée vers le bas sur la colonne « Site » sans ligne lue au-dessus/);
+    }
+    // du texte mais un Site vide : erreur
+    const r6 = releve(docx([T, F.ligne(1, FICHE), F.ligne(2, AUTRE, { site: '' })]));
+    rien(r6);
+    assert.match(r6.erreurs[0], /tableau 1, ligne 3 : du texte mais pas de « Site »/);
+  });
+}
 
 test('COL14 Word : « Description » et « Description 2 » ne sont jamais lues ni comparées', () => {
   const liste = liste1();
-  // ecartsWord sur l'extraction de l'outil (7 colonnes) : Description différente = aucun écart
   const ex = extractionWord(liste, { [liste[0].id]: 'Description de l’outil' });
   assert.deepEqual(ecartsWord([ex.colonnes, ...ex.lignes.map((l) => [...l.slice(0, 6), 'autre remarque dans le Word'])], ex), []);
-  // Word de Franck : Description et Description 2 jamais dans le relevé
-  const r = releve(docx([TITRES, ligneDe(1, FICHE)]));
-  rien(r);
-  assert.ok(!r.colonnes.some((c) => /description/i.test(c)));
-  // relevé trafiqué avec des colonnes Description : jamais comparées ni renvoyées
-  const avecDesc = { ...r, colonnes: [...r.colonnes, 'Description', 'description 2'], lignes: r.lignes.map((l) => [...l, 'remarque très différente', 'encore autre']) };
-  const c = /** @type {any} */ (comparaisonWord(avecDesc, liste, AUJ));
-  assert.deepEqual(c.ecarts, []);
-  assert.ok(!JSON.stringify(c).includes('remarque très différente') && !JSON.stringify(c).includes('encore autre'));
-});
-
-test('COL14 Word : suivi des modifications, fusion vers le bas, Site vide et titres de section (relecture du 07/12)', () => {
-  const liste = liste2();
-  const vieux = (balise) => `<w:trPrChange w:id="1" w:author="x" w:date="2026-12-01T00:00:00Z"><w:trPr>${balise}</w:trPr></w:trPrChange>`;
-  // grave 1 : en-tête avec un ancien gridBefore=1 et ligne avec un ancien gridAfter=1 (suivi des modifications) → refusés, rien ne sort
-  const r1 = releve(docx([{ cellules: TITRES, trPr: vieux('<w:gridBefore w:val="1"/>') }, { cellules: ligneDe(1, FICHE), trPr: vieux('<w:gridAfter w:val="1"/>') }]));
-  rien(r1);
-  assert.equal(r1.lignes.length, 0);
-  assert.match(r1.erreurs[0], /titres en suivi des modifications, tableau pas relevé/);
-  const r2 = releve(docx([TITRES, ligneDe(1, FICHE), { cellules: ligneDe(2, AUTRE), trPr: vieux('<w:gridAfter w:val="1"/>') }]));
-  rien(r2);
-  assert.equal(r2.lignes.length, 1);
-  assert.match(r2.erreurs[0], /tableau 1, ligne 3 : ligne en suivi des modifications/);
-  // ligne supprimée ou insérée en suivi : pas relevée
-  for (const m of ['<w:del w:id="2" w:author="x" w:date="2026-12-01T00:00:00Z"/>', '<w:ins w:id="3" w:author="x" w:date="2026-12-01T00:00:00Z"/>']) {
-    const r = releve(docx([TITRES, { cellules: ligneDe(1, FICHE), trPr: m }]));
+  for (const F of Object.values(FORMES)) {
+    const r = releve(docx([F.titres, F.ligne(1, FICHE)]));
     rien(r);
-    assert.equal(r.lignes.length, 0);
+    assert.ok(!r.colonnes.some((c) => /description/i.test(c)));
+    const avecDesc = { ...r, colonnes: [...r.colonnes, 'Description', 'description 2'], lignes: r.lignes.map((l) => [...l, 'remarque très différente', 'encore autre']) };
+    const c = /** @type {any} */ (comparaisonWord(avecDesc, liste, AUJ));
+    assert.deepEqual(c.ecarts, []);
+    assert.ok(!JSON.stringify(c).includes('remarque très différente') && !JSON.stringify(c).includes('encore autre'));
   }
-  // tcPrChange (ancienne largeur de cellule) et cellIns : ligne refusée
-  const cel = ligneDe(1, FICHE); cel[2] = { t: FICHE.identifiant, tcPr: '<w:tcPrChange w:id="4" w:author="x" w:date="2026-12-01T00:00:00Z"><w:tcPr><w:gridSpan w:val="2"/></w:tcPr></w:tcPrChange>' };
-  const r3 = releve(docx([TITRES, cel]));
-  rien(r3);
-  assert.equal(r3.lignes.length, 0);
-  const ins = ligneDe(1, FICHE); ins[3] = { t: MDP, tcPr: '<w:cellIns w:id="5" w:author="x" w:date="2026-12-01T00:00:00Z"/>' };
-  assert.equal(releve(docx([TITRES, ins])).lignes.length, 0);
-  // grave 2 : <w:vMerge/> sur Site et Identifiant = valeur de la cellule du dessus (même colonne)
-  const suite = ligneDe(2, FICHE); suite[1] = { t: '', tcPr: '<w:vMerge/>' }; suite[2] = { t: '', tcPr: '<w:vMerge w:val="continue"/>' };
-  const debut = ligneDe(1, FICHE); debut[1] = { t: FICHE.site, tcPr: '<w:vMerge w:val="restart"/>' };
-  const r4 = releve(docx([TITRES, debut, suite]));
-  rien(r4);
-  assert.deepEqual(r4.erreurs, []);
-  assert.equal(r4.lignes.length, 2);
-  assert.equal(r4.lignes[1][0], r4.lignes[0][0], 'Site repris du dessus');
-  assert.equal(r4.lignes[1][2], r4.lignes[0][2], 'Identifiant repris du dessus');
-  assert.equal(r4.lignes[0][0], empreinteSite(FICHE.site, r4.sel));
-  // fusion vers le bas sans ligne lue au-dessus : erreur
-  const r5 = releve(docx([TITRES, suite]));
-  rien(r5);
-  assert.equal(r5.lignes.length, 0);
-  assert.match(r5.erreurs[0], /fusionnée vers le bas sur la colonne « Site » sans ligne lue au-dessus/);
-  // du texte mais un Site vide : erreur, jamais jetée en silence (jamais « aucun écart »)
-  const r6 = releve(docx([TITRES, ligneDe(1, FICHE), ligneDe(2, AUTRE, { site: '' })]));
-  rien(r6);
-  assert.match(r6.erreurs[0], /tableau 1, ligne 3 : du texte mais pas de « Site »/);
-  assert.equal(/** @type {any} */ (comparaisonWord(r6, liste1(), AUJ)).relu, false);
-  // moyen 5 : titre de section d'une cellule fusionnée avant les titres (« Banques »), et sur toute la largeur après : sautés
-  const r7 = releve(docx([[{ t: 'Banques', span: 10 }], TITRES, ligneDe(1, FICHE), [{ t: 'Assurances', span: 10 }], ligneDe(2, AUTRE)]));
-  rien(r7);
-  assert.deepEqual(r7.erreurs, []);
-  assert.deepEqual(/** @type {any} */ (comparaisonWord(r7, liste, AUJ)).ecarts, []);
-  assert.deepEqual(r7.positions, ['tableau 1, ligne 3', 'tableau 1, ligne 5']);
 });
