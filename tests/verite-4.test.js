@@ -68,7 +68,7 @@ test('4e relecture 4 : une décision écrite de Franck (avec sa source) lève un
   assert.equal((await noter(d, { montant: 2700, source: RECTIF, empreinte: AUTRE })).a_reverifier, true);
   // sans conflit ou valeur hors du conflit : refusé
   assert.match((await noterChiffre({ an: 2025, ...AVANCE, montant: 2800, source: RECTIF, decision_franck: 'mail de Franck du 07/12' }, d.m)).erreur, /decision_franck refusée/);
-  assert.match((await noterChiffre({ an: 2025, cle: 'avis.rfr', libelle: 'RFR', montant: 2604, source: AVIS, decision_franck: 'mail' }, d.m)).erreur, /decision_franck refusée.*aucun conflit/);
+  assert.match((await noterChiffre({ an: 2025, cle: 'avis.rfr', libelle: 'RFR', montant: 2604, source: AVIS, decision_franck: 'mail du 07/12/2026 « garde le rectificatif »' }, d.m)).erreur, /decision_franck refusée.*aucun conflit/);
   const r = await noterChiffre({ an: 2025, ...AVANCE, montant: 2700, source: RECTIF, decision_franck: 'mail de Franck du 07/12/2026 « garde le rectificatif »' }, d.m);
   assert.equal(r.prouve, true); assert.equal(r.decision.par, 'Franck'); assert.deepEqual(r.decision.ecarte, [2604]);
   const n = d.chiffres().annee2025[0];
@@ -109,4 +109,61 @@ test('4e relecture 7 : valeurConnue et conflitDe suivent la même correspondance
     assert.equal(!!(v && v.conflit), attendu, `valeurConnue ${note.libelle}`);
     assert.equal(!!conflitDe([note], ligne), attendu, `conflitDe ${note.libelle}`);
   }
+});
+
+// ---------- 5e relecture (07/12/2026) ----------
+test('5e relecture 1 (GRAVE) : libellé du dessus refusé si la ligne a plusieurs montants ou le dessus plusieurs blocs', () => {
+  assert.equal(dans('Salaires 1AJ   Pensions 1AS\n  2 604      1 200', 2604, { libelle: 'Pensions (case 1AS)' }), 'hors contexte');
+  assert.equal(dans('Salaires 1AJ   Pensions 1AS\n  2 604      1 200', 1200, { libelle: 'Pensions (case 1AS)' }), 'hors contexte');
+  assert.equal(dans('Salaires versés   Pensions versées\n  2 604      1 200', 2604, { libelle: 'Pensions versées' }), 'hors contexte', 'même chose en mots');
+  assert.equal(dans('Avance de janvier     Reste à payer\n   2 604          500', 500, AVANCE), 'hors contexte');
+  assert.equal(dans('Avance de janvier     Reste à payer\n   2 604          500', 2604, AVANCE), 'hors contexte', 'dessus à 2 blocs : jamais une preuve');
+  assert.equal(dans('Pensions 1AS\n  1 200', 1200, { libelle: 'Pensions (case 1AS)' }), 'oui', 'un seul bloc, un seul montant : accepté');
+  assert.equal(dans('Salaires 1AJ Pensions 1AS\n  1 200', 1200, { libelle: 'Pensions (case 1AS)' }), 'hors contexte', 'deux codes au-dessus');
+});
+
+test('5e relecture 2 (GRAVE) : deux montants sur la ligne : le libellé du dessus ne prouve pas le second', () => {
+  assert.equal(dans('Avance de janvier\n2026 : 2 604   2025 : 2 500', 2500, AVANCE), 'hors contexte');
+  assert.equal(dans('Avance de janvier\n2026 : 2 604   2025 : 2 500', 2604, AVANCE), 'hors contexte');
+});
+
+test('5e relecture 3 : un montant déjà écarté par Franck, relu plus tard, ne relance pas le conflit', async () => {
+  const d = depot({ [clePiece(SHA)]: fiche('Avance de janvier : 2 604 €'), [clePiece(AUTRE)]: fiche('Avance de janvier : 2 700 €', [RECTIF]) });
+  await noter(d, { montant: 2604 });
+  await noter(d, { montant: 2700, source: RECTIF, empreinte: AUTRE });
+  await noterChiffre({ an: 2025, ...AVANCE, montant: 2700, source: RECTIF, decision_franck: 'mail:AAMkADQ5ZTgxYz' }, d.m);
+  const r = await noter(d, { montant: 2604 });
+  assert.equal(r.deja_tranche, true); assert.match(r.consigne, /Déjà tranché par Franck/);
+  const n = d.chiffres().annee2025[0];
+  assert.equal(n.montant, 2700); assert.equal(n.conflit, undefined);
+  assert.equal(marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, avecNotes({}, d.chiffres())).etat, 'ok');
+  // pur : noterChiffreDans garde la note telle quelle
+  const { noterChiffreDans } = await import('../api/_gestion.js');
+  const p = /** @type {any} */ ({ an: 2025, ...AVANCE, montant: 2604, source: AVIS, relu: true, preuve: n.preuve, methode: 'double lecture' });
+  assert.equal(noterChiffreDans(d.chiffres(), p, '2026-12-08').annee2025[0].conflit, undefined);
+});
+
+test('5e relecture 4 : decision_franck exige une référence vérifiable', async () => {
+  const { referenceVerifiable } = await import('../api/_chiffres_connus.js');
+  for (const r of ['inventé', 'mail', 'oui', '07/12/2026', 'journal:']) assert.equal(referenceVerifiable(r), false, r);
+  for (const r of ['mail:AAMkADQ5ZTgxYz', 'journal:2026-12-07-3', '07/12/2026 « garde le rectificatif »', '2026-12-07 : Franck garde 2700']) assert.equal(referenceVerifiable(r), true, r);
+  const d = depot({});
+  assert.match((await noterChiffre({ an: 2025, ...AVANCE, montant: 2700, source: RECTIF, decision_franck: 'inventé' }, d.m)).erreur, /référence vérifiable/);
+});
+
+test('5e relecture 5 : « case 1 GB : 2 604 » : le code espacé est reconnu ; « 1 GB » n’est pas un montant', () => {
+  assert.equal(dans('case 1 GB : 2 604', 2604, { libelle: 'Revenus de gérant (case 1GB)' }), 'oui');
+  assert.deepEqual(montantsDuTexte('case 1 GB : 2 604'), [260400]);
+  assert.deepEqual(montantsDuTexte('Montant 12 000 HT'), [1200000], '« HT » n’est pas un code');
+  assert.equal(dans('case 1 AJ : 2 604', 2604, { libelle: 'Revenus de gérant (case 1GB)' }), 'hors contexte');
+});
+
+test('5e relecture 6 : seule une 2e lecture hors libellé du MÊME montant passe « à faire voir »', async () => {
+  const d = depot({ [clePiece(SHA)]: fiche('Revenu fiscal de référence : 26 749 €\nAvance de janvier : 2 604 €\nAutre : 1 500') });
+  await noter(d, { ...RFR, montant: 2604 });
+  const autre = await noter(d, { ...RFR, montant: 1500 });
+  assert.equal(autre.decision_proposee, undefined, 'autre montant : encore à relire');
+  assert.equal(chiffresARelire(d.chiffres()).length, 1);
+  const meme = await noter(d, { ...RFR, montant: 1500 });
+  assert.match(meme.decision_proposee, /à faire voir à Franck/);
 });

@@ -132,6 +132,7 @@ function lireNombres(texte) {
   for (const m of s.matchAll(RE_MONTANT)) {
     const i = /** @type {number} */ (m.index), finMatch = i + m[0].length, apres = s.slice(finMatch, finMatch + 40);
     if (m[1]) { out.push({ c: Number(m[1].replace(/,/g, '')) * 100 + Number(m[2]), i, fin: finMatch, faible: false }); continue; }
+    if (/^\d$/.test(m[0]) && /^ (?!HT\b)[A-Z]{2}\b/.test(apres)) continue; // « 1 GB » : code de case (5e relecture)
     const dec = m[4] ? Number(m[4].padEnd(2, '0')) : 0;
     let groupes = m[3].split(new RegExp(ESP)), debut = i, fin = finMatch;
     if (groupes.length > 1 && !m[4] && /^\s*%/.test(apres)) { // dernier groupe = pourcentage
@@ -172,9 +173,13 @@ export function contextesDuTexte(texte) {
     const ligne = s.lastIndexOf('\n', x.i - 1) + 1;
     const avant = net(Math.max(borne(ligne, x.i), x.i - 60), x.i);
     let dessus = '';
+    // 5e relecture (faux verts) : le libellé du dessus ne vaut que si la ligne du montant n'a qu'UN montant (non faible) et si
+    // la ligne du dessus n'a qu'un seul bloc (découpé sur 2 espaces ou plus) et au plus un code de case ; sinon « hors contexte »
     if (!/[a-z]/i.test(avant) && ligne > 0) {
-      const finPrec = ligne - 1, debPrec = s.lastIndexOf('\n', finPrec - 1) + 1;
-      dessus = net(Math.max(borne(debPrec, finPrec), finPrec - 60), finPrec).trim();
+      const finLigne = s.indexOf('\n', x.i) < 0 ? s.length : s.indexOf('\n', x.i);
+      const seulMontant = ns.filter((p) => !p.faible && p.i >= ligne && p.i < finLigne).length === 1;
+      const finPrec = ligne - 1, debPrec = s.lastIndexOf('\n', finPrec - 1) + 1, brute = s.slice(debPrec, finPrec).trim();
+      if (seulMontant && brute.split(/\s{2,}/).length === 1 && codesDe(brute).length <= 1) dessus = net(Math.max(borne(debPrec, finPrec), finPrec - 60), finPrec).trim();
     }
     return { c: x.c, avant, ...(dessus ? { dessus } : {}), ...(x.faible ? { faible: true } : {}) };
   });
@@ -222,11 +227,14 @@ const libNet = (x) => sansAccents(x).replace(/[^a-z0-9]+/g, ' ').trim();
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
 const MOTS_VIDES = new Set(['pour', 'dans', 'avec', 'case', 'montant', 'total', 'avis', 'annee', 'cette', 'sans', 'des', 'les', 'sur',
   'revenu', 'revenus', 'impot', 'impots', 'net', 'nets', 'nette', 'nettes', ...MOIS]);
-const RE_CODE = /\b\d[a-z]{2}\b/gi;
+// 5e relecture : « 1GB » ou « 1 GB » (espace, 2 majuscules) ; jamais « 12 000 HT »
+const RE_CODE = /\b\d[a-z]{2}\b|\b\d (?!HT\b)[A-Z]{2}\b/gi;
+/** Codes de case d'un texte, dans l'ordre, sans espace et en majuscules (« 1 GB » → « 1GB »). @param {any} t */
+function codesDe(t) { return (String(t ?? '').match(RE_CODE) || []).filter((x) => /^\d[a-z]{2}$/i.test(x) || /^\d [A-Z]{2}$/.test(x)).map((x) => x.replace(' ', '').toUpperCase()); }
 /** Codes de case (1GB, 7UF), mots distinctifs et phrase d'un libellé (et de sa clé). @param {{ cle?: any, libelle?: any }} q */
 export function reperesDe(q) {
   const t = `${(q && q.libelle) || ''} ${String((q && q.cle) || '').replace(/[._]/g, ' ')}`;
-  const codes = [...new Set((t.match(RE_CODE) || []).map((x) => x.toUpperCase()))];
+  const codes = [...new Set(codesDe(t))];
   const mots = [...new Set(sansAccents(t).split(/[^a-z]+/).filter((m) => m.length >= 4 && !MOTS_VIDES.has(m)))];
   return { codes, mots, phrase: libNet(String((q && q.libelle) || '').replace(/\([^)]*\)/g, ' ')) };
 }
@@ -234,7 +242,7 @@ export function reperesDe(q) {
 export function avantParleDe(texte, q) {
   const { codes, mots, phrase } = reperesDe(q);
   if (codes.length) {
-    const vus = (String(texte ?? '').match(RE_CODE) || []).map((x) => x.toUpperCase());
+    const vus = codesDe(texte);
     return vus.length > 0 && codes.includes(vus[vus.length - 1]); // le code le plus proche du montant est le bon
   }
   const a = ` ${libNet(texte)} `;

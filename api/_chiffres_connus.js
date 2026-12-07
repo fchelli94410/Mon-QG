@@ -85,6 +85,8 @@ export function noterChiffreDans(notes, { an, cle, libelle, montant, source, rel
   if (choix) {
     const ecarte = valeursEnConflit(avant).filter((m) => !egal(m));
     l.push({ ...choix, ...(cle ? { cle } : {}), libelle, decision: { par: 'Franck', source: String(decision.source).trim().slice(0, 200), date, ecarte } });
+  } else if (avant && avant.decision && (avant.decision.ecarte || []).some(egal)) {
+    l.push(avant); // 5e relecture : montant déjà écarté par une décision écrite de Franck : la note reste, aucun conflit relancé
   } else if (avant && !noteProuvee(nouvelle)) {
     const { conflit: _c, ...garde } = avant;
     l.push(egal(avant.montant) ? { ...garde, libelle, ...(cle ? { cle } : {}), ...(deux ? { conflit: deux } : {}) } : { ...avant, conflit: deux || { montant, source: nouvelle.source, date } });
@@ -128,3 +130,7 @@ export function impotsNonLus(fichiers, perso = PERSO) {
     return true;
   }).map((f) => ({ nom: f.nom, dossier: f.dossier, lien: f.lien, an: Number(anDe(f)), raison: etatAn(anDe(f)) }));
 }
+// 5e relecture : decision_franck vérifiable : identifiant de mail, entrée du journal, ou date + texte de plus de 10 caractères
+const DATE_REF = /\b(\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2})\b/;
+/** @param {string} r */
+export const referenceVerifiable = (r) => /^mail\s*:\s*\S{8,}/i.test(r) || /^journal\s*:\s*\S{4,}/i.test(r) || (DATE_REF.test(r) && r.replace(DATE_REF, '').replace(/\s+/g, ' ').trim().length > 10);
