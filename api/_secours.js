@@ -38,7 +38,9 @@ export function modelesLus(key, fe = fetch) {
   })();
   return lus;
 }
-export const oublierModeles = () => { lus = null; lusLe = 0; };
+// 07/12 soir (relecture) : modèle qui a répondu 429 = quota vide : plus essayé pendant 10 min (évite 2 refus par fiche)
+const vides = new Map();
+export const oublierModeles = () => { lus = null; lusLe = 0; vides.clear(); };
 /** @param {string} texte @param {number} [maxTokens] @param {string[]} [diag] @param {any} [fe] @param {number} [decalage] */
 export async function gemini(texte, maxTokens = 2000, diag, fe = fetch, decalage = 0) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
@@ -50,7 +52,7 @@ export async function gemini(texte, maxTokens = 2000, diag, fe = fetch, decalage
         method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: texte }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxTokens, ...json } })
       }), new Promise((ok) => setTimeout(() => ok(null), delai))]);
-      if (!r || !r.ok) { if (diag) diag.push(`${model} ${r ? r.status : 'délai'}`); return null; }
+      if (!r || !r.ok) { if (r && r.status === 429) vides.set(model, Date.now() + 600e3); if (diag) diag.push(`${model} ${r ? r.status : 'délai'}`); return null; }
       const d = await r.json();
       const t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');
       const brut = t.replace(/^```(json)?|```$/g, '').trim();
@@ -60,14 +62,16 @@ export async function gemini(texte, maxTokens = 2000, diag, fe = fetch, decalage
     } catch (e) { console.warn('secours gemini', model, e.message); if (diag) diag.push(`${model} erreur`); return null; }
   };
   const fixes = [...new Set([process.env.GEMINI_TRI_MODEL, ...FIXES].filter(Boolean))];
-  for (const model of fixes) { const g = await essayer(model); if (g) return g; }
+  const libre = (m) => !(vides.get(m) > Date.now());
+  for (const model of fixes.filter(libre)) { const g = await essayer(model, 15000); if (g) return g; }
   let n = 0;
   // 07/12 soir : décalage = point de départ dans la liste lue ; chaque outil (FCI, Chelsy, perso) part d'un modèle différent,
   // donc d'un quota différent, et ils peuvent tourner en même temps
   const liste = (await modelesLus(key, fe)).filter((m) => !fixes.includes(m));
-  const k = liste.length ? Math.abs(Math.trunc(decalage)) % liste.length : 0;
-  for (const model of [...liste.slice(k), ...liste.slice(0, k)]) {
-    if (fixes.includes(model) || n >= 2) continue;
+  // départs espacés de 2 (chaque outil essaie 2 modèles) : pas de modèle partagé entre deux outils voisins
+  const k = liste.length ? (Math.abs(Math.trunc(decalage)) * 2) % liste.length : 0;
+  for (const model of [...liste.slice(k), ...liste.slice(0, k)].filter(libre)) {
+    if (n >= 2) break;
     n++;
     const g = await essayer(model, 10000); if (g) return g;
   }
