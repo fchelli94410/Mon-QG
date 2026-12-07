@@ -134,18 +134,18 @@ export function statutDeControle(lecture, { attendu, clos = false, verifiable = 
 // Chaque case des écrans LMNP, sociétés et perso reçoit son statut V2 par statutDeControle, jamais à la main :
 // la « lecture » est la liste du dossier OneDrive lue à ce calcul (source = pièce rangée, date = maj de l'écran,
 // méthode = liste du dossier) ; « reçu » attendu seulement pour une case due. Pas due (à venir, selon l'activité) = non vérifié ;
-// tranchée par Franck (sans objet, introuvable) = non vérifiable (aucune source ne peut le confirmer) ; dossier non lu = contrôle impossible.
+// tranchée par l’utilisateur (sans objet, introuvable) = non vérifiable (aucune source ne peut le confirmer) ; dossier non lu = contrôle impossible.
 /** @param {any} c case ; @param {{ lu_le?: string, panne?: boolean, clos?: boolean }} [o] */
 export function statutDeCase(c, { lu_le, panne = false, clos = false } = {}) {
   const preuve = c.etat === 'ok' && !c.presume && ((Array.isArray(c.fichiers) && c.fichiers.length > 0) || !!(c.preuve && c.preuve.type === 'pointage')); // présumé sans mouvement (pas de relevé lu) : jamais vert
-  const tranche = !c.banque && !(c.connu && c.connu.prouve) && (c.decision === 'sansobjet' || c.decision === 'introuvable' || c.etat === 'introuvable'); // décision de Franck seulement (pas une preuve du code)
+  const tranche = !c.banque && !(c.connu && c.connu.prouve) && (c.decision === 'sansobjet' || c.decision === 'introuvable' || c.etat === 'introuvable'); // décision de l’utilisateur seulement (pas une preuve du code)
   const due = preuve || c.etat === 'manque' || c.etat === 'a_reverifier';
   if (!due && !tranche && !clos) return statutDeControle(null);
   const lecture = panne && !preuve ? { ok: false, erreur: 'dossier non lu' } : { ok: true, valeur: preuve ? 'reçu' : 'absent', lu_le };
   return statutDeControle(lecture, { attendu: due ? 'reçu' : undefined, clos, verifiable: !tranche });
 }
 /** Pose le statut de chaque case et rend les deux chiffres (V4) : vérifiées / non vérifiables (cases dues sans preuve automatique),
- * à revérifier (rouges) et tranchées par Franck (sans objet, introuvable : décision du 04/12, ne font pas baisser le %) à part.
+ * à revérifier (rouges) et tranchées par l’utilisateur (sans objet, introuvable : décision du 04/12, ne font pas baisser le %) à part.
  * Cases « à venir » hors compte. panne : une source de l'écran n'a pas été lue (case sans pièce = contrôle impossible). Pur.
  * @param {any[]} groupes biens LMNP ou groupes d'une société ; @param {string} lu_le @param {{ clos?: boolean, panne?: boolean }} [o] */
 export function poserStatuts(groupes, lu_le, { clos = false, panne: panneEcran = false } = {}) {
