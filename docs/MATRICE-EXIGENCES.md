@@ -97,6 +97,7 @@ d'acceptation pour tout ce qui n'est pas `fait`.
 | SUI2 | Compteur des nuits sans alerte bloquante (vers 30), dernière alerte et sa cause | fait | tests/bilan-nuit.test.js | alerte bloquante = compteur à 0, mineure non | api/_bilan_nuit.js, .github/workflows/bilan-nuit.yml | M |
 | SUI3 | Mesure du critère 3 : toute demande faite à Franck est classée H1 à H4 ou « défaut » | fait | tests/bilan-nuit.test.js | demande hors H1-H4 enregistrée « défaut » | api/_bilan_nuit.js, api/_coeur/guichet.js | M |
 | SUI4 | Les 3 critères de « terminé » en haut de l'écran Ligne d'arrivée | fait | tests/bilan-nuit.test.js | les 3 feux visibles en haut de « Mes comptes » | api/_bilan_nuit.js, public/comptes.js | M |
+| SUI5 | Chaque écran marche sur ordinateur et sur téléphone (responsive design, ou une version adaptée à chaque appareil), vérifié en 390 px et 1440 px avant chaque mise en ligne | manque |  | demandé par Franck le 07/12 |  | M |
 | DOC1 | Index des documents (`docs/INDEX-DOCUMENTS.md`), contrôlé par `tests/cartographie.test.js` | fait | tests/cartographie.test.js |  | docs/INDEX-DOCUMENTS.md | S |
 | DOC2 | Carte de la compta : par déclaration, papier → collecte → fiche → calcul → contrôle → case | fait | tests/plan-tests.test.js, tests/cartographie.test.js |  | docs/CARTOGRAPHIE.md | S |
 | DOC3 | Matrice exigence → code → test, à jour à chaque lot | fait | tests/matrice.test.js |  | docs/MATRICE-EXIGENCES.md | S |

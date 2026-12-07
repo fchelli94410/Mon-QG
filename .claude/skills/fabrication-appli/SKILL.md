@@ -93,6 +93,9 @@ Une exigence sans ces 4 réponses n'est pas signable.
 - Une remise au propre ne change aucun résultat : tous les tests restent verts.
 - Index des fichiers, index des documents et cartographie tenus à jour (un test échoue si un fichier n'est pas décrit).
 - Jamais « fait » ou « tout passe » sans la commande lancée et son résultat.
+- Chaque écran marche sur ordinateur ET sur téléphone (responsive design, ou une version adaptée à chaque appareil) : avant toute mise en ligne, capture
+  automatique de chaque écran touché en largeur téléphone (390 px) et ordinateur (1440 px) ; rien ne dépasse, rien
+  n'est coupé, tout se touche du doigt. Un écran qui ne passe pas sur les deux n'est pas « fait ».
 
 ## 5. Mettre en ligne (étape 9)
 
