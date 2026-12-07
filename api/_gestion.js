@@ -413,7 +413,7 @@ export async function paypalJugees(at, an, lire = null, deps = {}) {
 const CONSIGNE_ENTREES = 'Chaque entrée de entrees.questions est une question obligatoire : demande à Franck ce que c’est (ou prouve-le sur un papier), puis decider_gestion avec cle = entrees.questions[].cle et la réponse.';
 /** 05/12 (COL5) : débits des relevés de FCI ou Chelsy jugés contre les fichiers de la société ; null = pas de relevés configurés
  * @param {any} at @param {any} soc @param {number} an @param {Map<string, any>} lus @param {Record<string, string>} decisions @param {any} [lire] */
-export async function debitsSociete(at, soc, an, lus, decisions, lire = null, deps = /** @type {{ paypal?: () => Promise<any>, aujourdhui?: string, decisionsLmnp?: any, recusDons?: any, controles?: () => Promise<any[]> }} */ ({})) {
+export async function debitsSociete(at, soc, an, lus, decisions, lire = null, deps = /** @type {{ paypal?: () => Promise<any>, aujourdhui?: string, decisionsLmnp?: any, recusDons?: any, controles?: () => Promise<any[] | undefined> }} */ ({})) {
   // 06/12 (COL5 perso) : relevés perso déjà pointés par le robot LMNP ; on reprend son résultat (lire = contenu du pointage, tests)
   if (soc.id === 'perso') {
     if (!PERSO.releves) return { juge: null, erreurs: [] };
@@ -457,8 +457,7 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
   const { jugerDebitsSociete } = await import('./_banque_societe.js');
   const fichiers = [...lus.values()].flatMap((v) => (v && v.fichiers) || []).filter((f, i, t) => t.findIndex((y) => y.id === f.id) === i);
   // règles propres au compte d'abord (compte-titres), puis celles de la société
-  const controles = !deps.controles ? null : await Promise.resolve().then(deps.controles).catch((e) => { if (e.reconnect) throw e; erreurs.push(`factures en devise non rapprochées : contrôles des factures non lus (${e.message})`); return null; }); // 07/12 (COL21) : factures en devise et fichiers disparus (etatGestion passe deps.controles)
-  const juge = jugerDebitsSociete({ operations, fichiers, regles: [...regles, ...(rcfg.regles || [])], decisions, attendue: true, an, couverture, comptes: rcfg.comptes || [{ compte: rcfg.compte }], nonLus, controles, listeComplete: ![...lus.values()].some((v) => v && v.erreur), ...(deps.aujourdhui ? { maintenant: Date.parse(deps.aujourdhui + 'T12:00:00Z') } : {}) }); // V3 : un mois attendu sans relevé lu, compte par compte, ou un relevé illisible
+  const juge = jugerDebitsSociete({ operations, fichiers, regles: [...regles, ...(rcfg.regles || [])], decisions, attendue: true, an, couverture, comptes: rcfg.comptes || [{ compte: rcfg.compte }], nonLus, controles: !deps.controles ? null : await Promise.resolve().then(deps.controles).catch((e) => { if (e.reconnect) throw e; erreurs.push(`factures en devise non rapprochées : contrôles des factures non lus (${e.message})`); return null; }), ...(deps.aujourdhui ? { maintenant: Date.parse(deps.aujourdhui + 'T12:00:00Z') } : {}) }); // V3 : un mois attendu sans relevé lu, compte par compte, ou un relevé illisible
   // 06/12 (COL12) : les entrées d'argent aussi : reconnue = classée, inconnue = question obligatoire, mois vide = sans objet
   const { jugerEntrees } = await import('./_banque_entrees.js');
   const e = jugerEntrees({ operations, regles: [...regles, ...(rcfg.regles || [])], familles: (CONFIG_GESTION.entrees && CONFIG_GESTION.entrees.familles) || [], decisions, couverture });
@@ -527,7 +526,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   const pDec = fini('décisions et attendus', Promise.all([lireDec(an), Promise.all([an - 3, an - 2, an - 1, an + 1].map(lireDec)), attendusMonQG(soc)]));
   // 03/12 : une recherche « partout » qui échoue ne se tait plus (avant : .catch(() => []) → faux « introuvable » sans le dire)
   let partoutErreur = null;
-  const pPartout = fini('recherche partout', import('./_souvenirs.js').then((m) => Promise.all([an, an + 1].map((a) => m.fichiersDesAnnees([a]))).then((l) => l.flat())).catch((e) => { partoutErreur = e.message; return []; }));
+  const pPartout = fini('recherche partout', import('./_souvenirs.js').then((m) => Promise.all([an, an + 1].map((a) => m.fichiersDesAnnees([a]))).then((l) => Object.assign(l.flat(), { coupee: l.some((x) => x.coupee || x.pas_branchee) }))).catch((e) => { partoutErreur = e.message; return []; }));
   // 04/12 : mails envoyés depuis le début de l'année (mémoire) pour savoir ce qui a déjà été demandé ; en échec, on le dit
   let envoisErreur = null, envoisCoupe = false;
   const pEnvois = fini('mails envoyés', mailsEnvoyes(an).then((r) => { envoisCoupe = r.coupe; return r.l; }, (e) => { envoisErreur = e.message; return []; }));
@@ -538,6 +537,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   const rcfg = soc.id === 'perso' ? null : await import('./_config.js').then((m) => /** @type {any} */ ({ fci: m.FCI, chelsy: m.CHELSY })[soc.id]?.releves);
   const pReleves = rcfg ? import('./_releves.js').then((m) => m.relevesComptes(at, rcfg, an)) : null;
   if (pReleves) pReleves.catch(() => {}); // attendu plus bas ; jamais de rejet « non suivi » si une autre lecture casse avant
+  const pCtl = import('./_facture_controle.js').then((m) => (m.CONFIG.societes[soc.id] ? m.controlesDeSociete(soc.id) : undefined)); pCtl.catch(() => {}); // 07/12 (COL21) : contrôles des factures (devise, fichiers disparus)
   let erreursAnciens = null;
   const pAnciens = soc.id !== 'perso' ? null : import('./_souvenirs.js').then((m) => Promise.all([1, 2, 3, 4, 5].map((k) => m.fichiersDesAnnees([an - k])))).then((l) => l.flat()).catch((e) => { erreursAnciens = `avis d'impôt des années passées non vérifiés : ${e.message}`; return []; }); // audit 9
   const [, [decisionsAn, autresDec, attendus], partout, envois, notes] = await Promise.all([pDossiers, pDec, pPartout, pEnvois, pNotes]);
@@ -552,7 +552,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   // 06/12 : les deux en même temps (lisent les fichiers sans les changer)
   const [{ banque, erreurs: erreursBanque }, { juge: jugeBanque, erreurs: erreursDebits }] = await Promise.all([
     fini('relevés (COL12)', relevesPourBanque(at, soc, an, lus)),
-    fini('débits jugés (COL5)', debitsSociete(at, soc, an, lus, decisions, pReleves ? () => pReleves : null, { controles: () => import('./_facture_controle.js').then((m) => m.controlesDeSociete(soc.id)) }))
+    fini('débits jugés (COL5)', debitsSociete(at, soc, an, lus, decisions, pReleves ? () => pReleves : null, { controles: () => pCtl }))
   ]);
   const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, persoNotes, fiches, banque), ...(jugeBanque ? { banque: jugeBanque } : {}), ...(doublons.length ? { doublons } : {}), fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches ? fiches.size : 0 }, ...(fichesErreur ? { sourcesNonLues: [messageFiches(fichesErreur)], fiable: false } : {}), verifDemandes: { mails: envois.length, erreur: envoisErreur, ...(envoisCoupe ? { coupe: true } : {}) }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, ...(notesErreur ? { verifNotes: { erreur: notesErreur } } : {}) });
   if (soc.id === 'perso') {
@@ -564,7 +564,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
     data.chiffresAFaireVoir = notesErreur ? [] : chiffresAFaireVoir(notes, PERSO);
     if (notesErreur) data.chiffresNonLus = `notes non lues : ${notesErreur}`;
   }
-  top('calcul et années passées');
+  Object.assign(data, (await import('./_facture_controle.js')).facturesDisparues(await pCtl.catch(() => null), { lus, partout, partoutErreur, an, autresIds: doublons.map((d) => d.id) }));; top('calcul et années passées'); // 07/12 (COL21) : fichiers disparus, toute société à contrôles (relevés configurés ou non)
   data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`).concat(erreursDecisions, erreursBanque, erreursDebits, data.erreursLectureAnciens || []);
   delete data.erreursLectureAnciens;
   Object.assign(data, await import('./_case_generique.js').then((m) => m.appliquerCaseGenerique(data, jugeBanque && /** @type {any} */ (jugeBanque).generique, m.idsGeneriques(soc)))); // COL20 : jamais verte seule

@@ -251,6 +251,29 @@ export async function controlesDeSociete(societe, depot = null) {
 }
 
 /**
+ * 07/12 (COL21, relecture) : factures de l'année dont le fichier n'est trouvé NULLE PART : ni par son identifiant dans les dossiers
+ * lus de l'année, ni par son nom dans ces dossiers ni dans la recherche partout (tous les dossiers d'années, Archive comprise :
+ * une facture de décembre 2024 rangée dans 2025 est trouvée). Jugé seulement si tout a été lu : un dossier absent ou renommé
+ * (absent), une lecture en erreur, une recherche partout en échec ou coupée = « non jugé », personne déclaré disparu. Les pièces
+ * marquées « pas une facture » sont ignorées ; un doublon retiré de la liste (autresIds) n'est pas disparu. controles = null (non lus) : non jugé.
+ * @param {any[]|null|undefined} controles @param {{ lus: Map<string, any>, partout?: any, partoutErreur?: string|null, an: number|string, autresIds?: string[] }} o
+ * @returns {{ facturesDisparues?: { id: string, nom: string }[], facturesDisparuesNonJugees?: string }}
+ */
+export function facturesDisparues(controles, { lus, partout = [], partoutErreur = null, an, autresIds = [] }) {
+  if (controles === undefined) return {};
+  if (controles === null) return { facturesDisparuesNonJugees: 'fichiers disparus non jugés : contrôles des factures non lus' };
+  const ctl = controles.filter((c) => c && c.id && Number(c.annee) === Number(an) && !(c.infos || []).includes('pas une facture'));
+  if (!ctl.length) return {};
+  const trou = [...lus.entries()].find(([, v]) => !v || v.erreur || v.absent);
+  const pas = trou ? `dossier ${trou[1] && trou[1].absent ? 'absent ou renommé' : 'non lu'} : ${trou[0]}` : partoutErreur ? `recherche partout en échec (${partoutErreur})` : !Array.isArray(partout) || /** @type {any} */ (partout).coupee || /** @type {any} */ (partout).pas_branchee ? 'recherche partout incomplète' : null;
+  if (pas) return { facturesDisparuesNonJugees: `fichiers disparus non jugés : ${pas}` };
+  const fs = [...lus.values()].flatMap((v) => v.fichiers || []), ids = new Set([...fs.map((f) => f.id), ...autresIds]), // autresIds : doublons sortis des dossiers (même contenu), pas disparus
+    noms = new Set([...fs, ...partout].map((f) => plat(f && f.nom)));
+  const d = ctl.filter((c) => !ids.has(c.id) && !noms.has(plat(c.nom))).map((c) => ({ id: c.id, nom: c.nom }));
+  return d.length ? { facturesDisparues: d } : {};
+}
+
+/**
  * 07/12 (COL21) : une facture dont le fichier n'existe plus n'est plus listée comme contrôlée : retirée des contrôles et
  * rendue à part avec le statut « fichier disparu ». disparues = [{ id, nom }] (pointage bancaire, api/_banque_societe.js).
  * @param {any[]} controles @param {{ id: string, nom: string }[] | null | undefined} disparues

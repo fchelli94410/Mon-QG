@@ -4,7 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { jugerDebitsSociete, rapprocherFacturesDevise, fichierBanque } from '../api/_banque_societe.js';
-import { tauxInfo, rapprocherDevise, marquerDisparus, controlerFacture, BCE, CONFIG } from '../api/_facture_controle.js';
+import { tauxInfo, rapprocherDevise, marquerDisparus, controlerFacture, facturesDisparues, BCE, CONFIG } from '../api/_facture_controle.js';
+import { A_CONFIRMER } from '../api/_banque_juge.js';
+import fs from 'node:fs';
+import vm from 'node:vm';
 import { debitsSociete, SOCIETES } from '../api/_gestion.js';
 
 const MAINTENANT = Date.parse('2026-12-07T12:00:00Z');
@@ -71,14 +74,19 @@ test('un débit visé par deux factures en devise : question pour chacune, débi
   assert.equal(r.lignes[0].statut, 'à justifier');
 });
 
-test('taux estimé (année en cours) : rapproché à ±3 % mais « à confirmer », jamais au-delà de ±3 %', () => {
+test('GRAVE 1 : taux estimé (année en cours) : débit « à confirmer (taux estimé) », jamais justifié, banque jamais ok ; jamais au-delà de ±3 %', () => {
   const f = { id: 'b1', nom: '2026-03-05 OpenAI invoice.pdf' };
   const c = ctl('b1', { annee: 2026, fournisseur: 'OpenAI' }); // 20 $ × 0,86 (estimé) = 17,20 €
   const r = juger([op('2026-03-06', 'Carte Openai', 17.5)], [f], [c], { an: 2026 });
   assert.equal(r.facturesDevise[0].statut, 'rapprochée');
   assert.equal(r.facturesDevise[0].aConfirmer, true);
-  assert.equal(r.lignes[0].approx, true);
-  assert.match(r.lignes[0].raisonApprox, /estimé.*à confirmer/);
+  assert.equal(r.lignes[0].statut, A_CONFIRMER, 'jamais « justifié » sur un taux estimé');
+  assert.match(r.lignes[0].raison, /estimé.*à confirmer/);
+  assert.equal(r.parStatut[A_CONFIRMER], 1, 'compté à part');
+  assert.equal(r.parStatut['justifié'], 0);
+  assert.equal(r.aConfirmer.length, 1);
+  assert.equal(r.bloquant, true, 'banque jamais « ok » tant qu’un débit est à confirmer');
+  assert.notEqual(r.etat, 'ok');
   const hors = juger([op('2026-03-06', 'Carte Openai', 17.75)], [f], [c], { an: 2026 }); // +3,2 %
   assert.equal(hors.facturesDevise[0].statut, 'manque');
   assert.equal(hors.lignes[0].statut, 'à justifier');
@@ -104,14 +112,111 @@ test('le contrôle garde fournisseur, date du XML et mois de la fiche pour le po
   assert.ok(c.infos.some((i) => /moyenne BCE.*pointage bancaire/.test(i)), c.infos.join(' | '));
 });
 
-test('fichier disparu : contrôle d’un fichier absent des dossiers de l’année (tous lus) = « fichier disparu », plus listé comme contrôlé', () => {
-  const controles = [ctl('a1', { devise: 'EUR' }), ctl('zz', { devise: 'EUR', nom: 'vieille facture.pdf', alertes: ['à refaire au nom de FCI Consulting'] }), ctl('autre-an', { annee: 2024 })];
-  const r = juger([], [FACT], controles, { an: 2025, listeComplete: true });
-  assert.deepEqual(r.facturesDisparues, [{ id: 'zz', nom: 'vieille facture.pdf' }], 'seulement l’année jugée');
-  assert.equal(juger([], [FACT], controles, { an: 2025, listeComplete: false }).facturesDisparues, undefined, 'un dossier non lu : rien n’est déclaré disparu');
-  const m = marquerDisparus([{ id: 'zz', fichier: 'vieille facture.pdf', alertes: ['à refaire'] }, { id: 'a1', fichier: 'x', alertes: ['y'] }], r.facturesDisparues);
+test('GRAVE 1 : dès que la moyenne BCE de l’année est connue, le débit « à confirmer » repasse justifié s’il tient à ±3 %', () => {
+  const garde = BCE.annees['2025'];
+  try {
+    delete BCE.annees['2025']; // moyenne 2025 pas encore publiée : taux estimé (config/factures.json)
+    const avant = juger([op('2025-03-06', 'Carte Anthropic', 17.75)], [FACT], [ctl('a1')], { an: 2025 }); // 20 $ × 0,885 = 17,70 €
+    assert.equal(avant.lignes[0].statut, A_CONFIRMER);
+  } finally { BCE.annees['2025'] = garde; }
+  const apres = juger([op('2025-03-06', 'Carte Anthropic', 17.75)], [FACT], [ctl('a1')], { an: 2025 });
+  assert.equal(apres.lignes[0].statut, 'justifié');
+  assert.equal(apres.facturesDevise[0].aConfirmer, undefined);
+});
+
+test('GRAVE 2 : fichier disparu seulement s’il n’est trouvé nulle part (identifiant, nom dans les dossiers, recherche partout)', () => {
+  const lus = new Map([['FCI/2025', { fichiers: [{ id: 'a1', nom: 'facture.pdf' }] }]]);
+  const c = (id, o = {}) => ctl(id, { devise: 'EUR', nom: `${id}.pdf`, ...o });
+  const r = facturesDisparues([c('a1'), c('zz'), c('autre-an', { annee: 2024 })], { lus, partout: [], an: 2025 });
+  assert.deepEqual(r.facturesDisparues, [{ id: 'zz', nom: 'zz.pdf' }], 'seulement l’année jugée');
+  // décembre 2024 rangée dans 2025, ou dans un dossier Archive : trouvée par la recherche partout (tous les dossiers d'années)
+  assert.deepEqual(facturesDisparues([c('d1', { annee: 2024, nom: '2024-12-20 Anthropic.pdf' })], { lus, partout: [{ nom: '2024-12-20 Anthropic.pdf', dossier: 'FCI/2025/Archive' }], an: 2024 }), {});
+  // déplacée (autre identifiant) mais même nom dans les dossiers lus : pas disparue
+  assert.deepEqual(facturesDisparues([c('vieux-id', { nom: 'facture.pdf' })], { lus, an: 2025 }), {});
+  // pièce « pas une facture » ignorée ; doublon retiré des dossiers (même contenu) : pas disparu
+  assert.deepEqual(facturesDisparues([c('p1', { infos: ['pas une facture'] }), c('dbl')], { lus, an: 2025, autresIds: ['dbl'] }), {});
+});
+
+test('GRAVE 2 : lecture incomplète (dossier absent ou renommé, dossier en erreur, recherche partout en échec ou coupée) : personne déclaré disparu', () => {
+  const c = [ctl('zz', { devise: 'EUR' })];
+  const absent = facturesDisparues(c, { lus: new Map([['FCI/2025', { fichiers: [] }], ['FCI/2025/Achats', { fichiers: [], absent: true }]]), an: 2025 });
+  assert.equal(absent.facturesDisparues, undefined);
+  assert.match(absent.facturesDisparuesNonJugees, /absent ou renommé : FCI\/2025\/Achats/);
+  assert.match(facturesDisparues(c, { lus: new Map([['FCI/2025', { fichiers: [], erreur: '503' }]]), an: 2025 }).facturesDisparuesNonJugees, /non lu/);
+  assert.match(facturesDisparues(c, { lus: new Map(), partoutErreur: 'coupure', an: 2025 }).facturesDisparuesNonJugees, /recherche partout en échec/);
+  assert.match(facturesDisparues(c, { lus: new Map(), partout: Object.assign([], { coupee: true }), an: 2025 }).facturesDisparuesNonJugees, /incomplète/);
+  assert.match(facturesDisparues(null, { lus: new Map(), an: 2025 }).facturesDisparuesNonJugees, /contrôles des factures non lus/);
+});
+
+test('fichier disparu : retiré des contrôles listés, rendu à part avec le statut « fichier disparu »', () => {
+  const m = marquerDisparus([{ id: 'zz', fichier: 'vieille facture.pdf', alertes: ['à refaire'] }, { id: 'a1', fichier: 'x', alertes: ['y'] }], [{ id: 'zz', nom: 'vieille facture.pdf' }]);
   assert.deepEqual(m.controles.map((c) => c.id), ['a1']);
   assert.deepEqual(m.disparues, [{ fichier: 'vieille facture.pdf', statut: 'fichier disparu' }]);
+});
+
+test('MINEUR 7 : les fichiers disparus sont jugés hors du pointage bancaire (société sans relevés configurés comprise)', () => {
+  const src = fs.readFileSync(new URL('../api/_gestion.js', import.meta.url), 'utf8');
+  const etat = src.slice(src.indexOf('export async function etatGestion'));
+  assert.match(etat, /facturesDisparues\(await pCtl/, 'appelé dans etatGestion, pas dans debitsSociete (qui s’arrête sans relevés)');
+  const deb = src.slice(src.indexOf('export async function debitsSociete'), src.indexOf('export async function etatGestion'));
+  assert.doesNotMatch(deb, /facturesDisparues\(/);
+});
+
+test('MOYEN 3 : la copie .msg d’une facture en devise ne justifie jamais par son nom un débit en euros ; deux copies contrôlées = une facture', () => {
+  const msg = { id: 'a1m', nom: '2025-03-05 Anthropic invoice.msg' };
+  const r = juger([op('2025-03-06', 'Carte Anthropic', 18.4)], [FACT, msg], [ctl('a1')], { an: 2025 });
+  assert.equal(r.lignes[0].statut, 'à justifier', 'le .msg reste de côté comme le .pdf');
+  const deux = juger([op('2025-03-06', 'Carte Anthropic', 17.7)], [FACT, msg], [ctl('a1'), ctl('a1m', { nom: msg.nom })], { an: 2025 });
+  assert.deepEqual(deux.facturesDevise.map((x) => [x.fichier, x.statut]), [[FACT.nom, 'rapprochée']], 'le PDF et sa copie : une seule facture, pas de fausse question');
+});
+
+test('MOYEN 4 : marque à plusieurs services : le libellé doit dire le service (AWS ≠ AMAZON MKTPLACE, Workspace ≠ GOOGLE*ADS), sinon question', () => {
+  const aws = { id: 's1', nom: '2025-03-02 AWS invoice.pdf' }, cAws = ctl('s1', { fournisseur: 'Amazon Web Services EMEA SARL' });
+  const mkt = juger([op('2025-03-03', 'CB AMAZON MKTPLACE PMTS', 17.7)], [aws], [cAws], { an: 2025 });
+  assert.equal(mkt.facturesDevise[0].statut, 'question');
+  assert.match(mkt.facturesDevise[0].raison, /ne dit pas le service.*AWS/);
+  assert.equal(mkt.lignes[0].statut, 'à justifier');
+  assert.equal(juger([op('2025-03-03', 'CB AWS EMEA', 17.7)], [aws], [cAws], { an: 2025 }).facturesDevise[0].statut, 'rapprochée');
+  const gw = { id: 's2', nom: '2025-03-01 Google Workspace.pdf' }, cGw = ctl('s2', { fournisseur: 'Google Workspace' });
+  assert.equal(juger([op('2025-03-02', 'CB GOOGLE*ADS123', 17.7)], [gw], [cGw], { an: 2025 }).facturesDevise[0].statut, 'question');
+  assert.equal(juger([op('2025-03-02', 'CB GOOGLE*WORKSPACE', 17.7)], [gw], [cGw], { an: 2025 }).facturesDevise[0].statut, 'rapprochée');
+  const sansService = juger([op('2025-03-02', 'CB GOOGLE*WORKSPACE', 17.7)], [{ id: 's3', nom: '2025-03-01 facture.pdf' }], [ctl('s3', { fournisseur: 'Google Ireland Limited' })], { an: 2025 });
+  assert.equal(sansService.facturesDevise[0].statut, 'question', 'service non reconnu sur la facture : jamais rapprochée');
+});
+
+test('MOYEN 5 : le pointage par le nom ne prend pas un débit qu’une facture en devise du même fournisseur peut payer', () => {
+  const recu = { nom: '2025-03-06 Anthropic recu.pdf' };
+  const r = juger([op('2025-03-06', 'Carte Anthropic', 17.85)], [FACT, recu], [ctl('a1')], { an: 2025 });
+  assert.equal(r.lignes[0].statut, 'justifié');
+  assert.equal(r.lignes[0].justif, FACT.nom, 'la facture en devise, pas le papier pris par le nom');
+  assert.equal(r.facturesDevise[0].statut, 'rapprochée');
+});
+
+test('MINEUR 6 : question, manque, débit à confirmer : banque bloquante ; ligne d’arrivée jamais à 100 %, chaque cause dite', async () => {
+  const q = juger([op('2025-03-06', 'Carte Anthropic', 17.85), op('2025-03-20', 'Carte Anthropic', 17.6)], [FACT], [ctl('a1')], { an: 2025 });
+  assert.equal(q.bloquant, true);
+  const m = juger([], [FACT], [ctl('a1')], { an: 2025 });
+  assert.equal(m.facturesDevise[0].statut, 'manque');
+  assert.equal(m.bloquant, true);
+  const AN = new Date().getFullYear();
+  const app = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [] };
+  const page = async (fci) => {
+    const rep = (u) => (u === `/api/gestion?s=fci&an=${AN}` ? { groupes: [{ docs: [{ cases: [{ etat: 'ok' }] }] }], ...fci } : { erreur: 'x' });
+    const ctx = { document: { getElementById: () => app }, window: { QG_lisible: (x) => x }, fetch: async (u) => ({ status: 200, ok: true, json: async () => rep(u) }), console, Date, URL, setTimeout };
+    vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8'), ctx);
+    await new Promise((r) => setTimeout(r, 100));
+    const i = app.innerHTML.indexOf('<span class="arr-nom">FCI</span>');
+    return app.innerHTML.slice(i, app.innerHTML.indexOf('</a>', i));
+  };
+  const conf = await page({ banque: { etat: 'bloquant', bloquant: true, bloquantDebits: true, enRetard: [], sansStatut: [], aConfirmer: [{ cle: 'x' }] } });
+  assert.match(conf, /1 débit à confirmer \(taux estimé\)/);
+  assert.doesNotMatch(conf, /débits à justifier/);
+  assert.match(conf, /99 %/);
+  assert.match(await page({ banque: { etat: 'bloquant', bloquant: true, bloquantDebits: true, enRetard: [], sansStatut: [], facturesDevise: [{ statut: 'question' }, { statut: 'manque' }, { statut: 'rapprochée' }] } }), /2 factures en devise sans débit sûr.*99 %|99 %.*2 factures en devise sans débit sûr/s);
+  const disp = await page({ facturesDisparues: [{ id: 'z', nom: 'z.pdf' }] });
+  assert.match(disp, /1 facture : fichier disparu/);
+  assert.match(disp, /99 %/);
+  assert.match(await page({ facturesDisparuesNonJugees: 'fichiers disparus non jugés : dossier absent' }), /fichiers disparus non vérifiés/);
 });
 
 test('pointage des sociétés : contrôles non lus = dit, jamais tu', async () => {

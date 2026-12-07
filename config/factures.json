@@ -309,5 +309,90 @@
   "AG",
   "SL",
   "SRL"
+ ],
+ "//servicesParMarque": "07/12 (COL21, relecture) : marques à plusieurs services. Une facture en devise d'une de ces marques n'est rapprochée que d'un débit dont le libellé dit LE service de la facture (libelles) ; marque seule (« AMAZON MKTPLACE » pour une facture AWS, « GOOGLE*ADS » pour Workspace) ou service non reconnu sur la facture = question, jamais rapprochée. Motifs sur le texte aplati (sans accents, minuscules).",
+ "servicesParMarque": [
+  {
+   "marque": "amazon|amzn|\\baws\\b",
+   "services": [
+    {
+     "service": "AWS",
+     "fournisseur": "amazon web services|\\baws\\b",
+     "libelles": [
+      "\\baws\\b",
+      "amazon web services"
+     ]
+    },
+    {
+     "service": "Amazon (achats)",
+     "fournisseur": "amazon (?:eu|europe core|marketplace|mktplace|business|payments)|amazon\\.(?:fr|com|de)",
+     "libelles": [
+      "amazon mktpl|amazon marketplace|amzn mktp|amazon\\.fr|amazon eu|amazon payments|amazon business"
+     ]
+    },
+    {
+     "service": "Amazon Prime",
+     "fournisseur": "\\bprime\\b",
+     "libelles": [
+      "\\bprime\\b"
+     ]
+    }
+   ]
+  },
+  {
+   "marque": "google",
+   "services": [
+    {
+     "service": "Google Workspace",
+     "fournisseur": "workspace|g ?suite",
+     "libelles": [
+      "google ?\\*? ?workspace",
+      "g ?suite"
+     ]
+    },
+    {
+     "service": "Google Ads",
+     "fournisseur": "google ads|adwords",
+     "libelles": [
+      "google ?\\*? ?ads\\b",
+      "adwords"
+     ]
+    },
+    {
+     "service": "Google Cloud",
+     "fournisseur": "google cloud|\\bgcp\\b",
+     "libelles": [
+      "google ?\\*? ?cloud",
+      "\\bgcp\\b"
+     ]
+    },
+    {
+     "service": "Google One",
+     "fournisseur": "google one",
+     "libelles": [
+      "google ?\\*? ?one\\b"
+     ]
+    }
+   ]
+  },
+  {
+   "marque": "microsoft|msft",
+   "services": [
+    {
+     "service": "Microsoft 365",
+     "fournisseur": "microsoft 365|office 365|m365",
+     "libelles": [
+      "microsoft ?365|office ?365|msft ?\\*? ?(?:365|office)"
+     ]
+    },
+    {
+     "service": "Azure",
+     "fournisseur": "azure",
+     "libelles": [
+      "azure"
+     ]
+    }
+   ]
+  }
  ]
 }
