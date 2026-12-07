@@ -55,7 +55,11 @@ et son test.
 **Règle de la donnée d'entrée (obligatoire, ajoutée le 07/12/2026 après l'oubli des nuits Booking) :** pour CHAQUE
 chiffre, date ou fait dont l'exigence a besoin, écris :
 1. d'où vient la donnée (mail, relevé, site, export, fichier, API, Franck) ;
-2. comment l'outil la récupère, à quel rythme, et à partir de quelle date elle existe ;
+2. **qui la récupère et comment** : robot, serveur (API, mail, OneDrive) ou Franck. Par défaut, c'est l'outil
+   qui va la chercher tout seul (site + validation de Franck par code si besoin, API officielle, mail, export) ;
+   « Franck la dépose à la main » seulement si c'est vraiment impossible autrement, avec la raison écrite.
+   Préciser le rythme, la date à partir de laquelle elle existe, et le fichier de code qui la récupère : une
+   donnée « attendue dans un dossier » sans code qui l'y dépose est un trou ;
 3. que cette source existe vraiment : va la regarder (ouvre un vrai fichier, un vrai mail) avant de signer ;
 4. ce que l'outil affiche si elle manque : « incomplet », « à fournir », « non vérifié » — jamais un faux 0 ni un
    faux vert.
