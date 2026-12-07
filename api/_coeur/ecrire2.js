@@ -201,7 +201,7 @@ export function attentesAVoir(ouvertes, baseOuvertes, drapeau) {
     if (vide(rc.elements) && !migre(drapeau)) return [];
     const titre = elementsDepuisNotion(r).elements, cites = new Set(titre.map((e) => sansAcc(e.libelle)));
     const els = fusionner((rc.elements || []).filter((e) => REGLES.has(e.etat) || cites.has(sansAcc(e.libelle))), titre);
-    return [{ ...r, elements: els.length ? els : null, rc_id: rc.id }];
+    return [{ ...r, elements: els.length ? els : null, elements_base: Array.isArray(rc.elements) ? rc.elements : null, rc_id: rc.id, conversation_id: rc.conversation_id || null }]; // fil : étape 1 de REL1
   });
 }
 
@@ -224,4 +224,21 @@ export async function migrationServeur({ mode = 'essai', porte = null } = {}) {
     return { ok: true, mode, ...(await retourElements({ base: k.base, lireNotion: openRelances, ecrireNotes, ecrire: mode === 'retour', porte, aujourdhui: jourParis() })) };
   }
   throw Object.assign(new Error('mode inconnu : essai, ecrire, retour-essai ou retour'), { status: 400 });
+}
+
+// REL3 (spec § 4.10) : « Oui » à la question sur UN élément d'une attente qui en a plusieurs → cet élément seul est coché
+// (preuve « confirmé à la question ») ; l'attente se ferme (fermer) seulement quand tous ses éléments sont réglés.
+// Relecture du 07/12 : jamais « Oui sur A » = toute l'attente fermée. Base sans éléments (retour arrière, remplissage raté) :
+// les éléments sont repris du titre ; un élément absent de la base (titre changé) y est ajouté, coché : le Oui n'est jamais perdu.
+export async function cocherElement({ base, action, jour, fermer }) {
+  const rc = await base.un('qg_relances', 'id', action.relance);
+  if (!rc || rc.statut !== 'ouverte') return { rien: true };
+  const els = Array.isArray(rc.elements) && rc.elements.length ? rc.elements : elementsInitiaux(rc.objet || '');
+  const cle = sansAcc(action.element).trim();
+  const coche = (e) => ({ ...e, etat: 'coche', preuve: 'confirmé à la question', le: jour || null });
+  const trouve = els.some((e) => sansAcc(e.libelle).trim() === cle);
+  const neufs = trouve ? els.map((e) => (sansAcc(e.libelle).trim() === cle ? coche(e) : e))
+    : [...els, coche({ libelle: String(action.element), mots: [], type: 'reponse' })];
+  await base.modifier('qg_relances', rc.id, { elements: neufs }, rc.version);
+  return neufs.every((e) => REGLES.has(e.etat)) ? fermer() : { coche: action.element };
 }

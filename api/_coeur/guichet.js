@@ -120,6 +120,7 @@ export function liens(action = {}, contexte = {}) {
   const ajouter = (k, v) => { if (v && !l[k].includes(String(v))) l[k].push(String(v)); };
   if (a.type === 'meme_relance') ajouter('relances', a.existant);
   if (typeof a.relance === 'string') ajouter('relances', a.relance);
+  if (a.element) l.element = String(a.element); // REL3 : une question par élément d'une attente
   if (a.type === 'reunir_relances') { ajouter('relances', a.garder); ajouter('relances', a.retirer); }
   if (a.type === 'meme_tache') ajouter('taches', a.existant);
   if (a.type === 'reunir_taches') { ajouter('taches', a.garder); ajouter('taches', a.retirer); }
@@ -136,7 +137,7 @@ export function liens(action = {}, contexte = {}) {
 const FUSIONNABLES = new Set(['meme_relance', 'fermer_relance', 'creer_relance', 'envoi_regle_tache', 'decider_relance', 'coach_lien']);
 export function clesFusion(type, l) {
   if (!FUSIONNABLES.has(type)) return [];
-  return [...l.relances.map((x) => 'attente:' + x), ...l.mails.map((x) => 'mail:' + norm(x)), ...l.fils.map((x) => 'fil:' + x)];
+  return [...l.relances.map((x) => 'attente:' + x + (l.element ? ':' + l.element : '')), ...l.mails.map((x) => 'mail:' + norm(x)), ...l.fils.map((x) => 'fil:' + x)];
 }
 // Thème : la même question sur le même sujet et le même mail (règle B4 : déjà répondue = jamais reposée)
 export function themeDe(q) {

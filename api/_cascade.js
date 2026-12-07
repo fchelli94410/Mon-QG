@@ -158,6 +158,8 @@ export async function changerRelance(id, action, opts = {}) {
     if (isDay(a.envoye_le)) props['Envoyé le'] = { date: { start: a.envoye_le } };
     if (isDay(a.prochaine_relance)) props['Prochaine relance'] = { date: { start: a.prochaine_relance } };
     if (Number.isInteger(a.nombre_relances) && a.nombre_relances >= 0) props['Nombre de relances'] = { number: a.nombre_relances };
+    // REL2 (api/_coeur/faitSeul.js) : Annuler d'une fermeture seule remet les Notes d'avant (la preuve écrite s'en va)
+    if (typeof opts.remettreNotes === 'string') props.Notes = { rich_text: opts.remettreNotes ? [{ text: { content: fin(opts.remettreNotes) } }] : [] };
   } else if (action !== 'notes') throw Object.assign(new Error('Action inconnue.'), { status: 400 });
   if (opts.notes) props.Notes = { rich_text: [{ text: { content: fin((avant.notes ? avant.notes + '\n' : '') + today + ' : ' + opts.notes) } }] };
   if (isDay(opts.prochaine) && action !== 'relance' && !props['Prochaine relance']) props['Prochaine relance'] = { date: { start: opts.prochaine } };

@@ -121,8 +121,10 @@ test('doute vrai (une partie des mots) : une question qui cite le fichier trouv�
   const v = evaluerAttente(r, { fichiers: [{ nom: '2026-12-01 - BRED - attestation 2024.pdf', quand: '2026-12-01' }], mails: [], aujourdhui: '2026-12-04' });
   assert.equal(v.fermer, false);
   assert.ok(v.question, 'une question est posée');
-  assert.match(v.question.texte, /BRED - attestation 2024/);
-  assert.match(v.question.texte, /01\/12/);
+  // REL3 (spec § 4.10) : « Tu as déjà reçu A de X ? » ; le fichier trouvé et sa date vont avec la question (preuve → contexte, lien)
+  assert.equal(v.question.texte, 'Tu as déjà reçu « attestation intérêts prêt BRED 2025 » de Vanessa Soubrier ?');
+  assert.match(v.question.preuve.nom, /BRED - attestation 2024/);
+  assert.equal(v.question.preuve.quand, '2026-12-01');
   assert.doesNotMatch(v.question.texte, /même attente/);
 });
 

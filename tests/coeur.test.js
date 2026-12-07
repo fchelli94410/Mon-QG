@@ -446,8 +446,9 @@ test('Question « réponse reçue » : dit le mail et l’attente ; inutile si l
   const { presenter } = await import('../api/_coeur/api.js');
   const q = { texte: 'noreply@ca-paris.fr a écrit « Votre virement est effectué » : c\'est la réponse pour « CA : virement » ?', action: { type: 'fermer_relance', relance: 'r1' } };
   const p = presenter(q, { relances: [{ id: 'r1', objet: 'CA : virement' }] });
-  assert.ok(p.sous.includes('« Votre virement est effectué »'), 'le mail cité');
-  assert.ok(p.sous.includes('CA : virement'));
+  // REL3 (spec § 4.10) : le texte est « Ce mail de X du 3/12 est la réponse pour A ? » ; le mail est cité dans l'objet de la carte
+  assert.equal(p.objet, 'Votre virement est effectué', 'le mail cité');
+  assert.equal(p.sous, 'Ce mail de noreply@ca-paris.fr est la réponse pour « virement » ?');
   assert.equal(presenter(q, { relances: [] }).inutile, true);
 });
 
@@ -455,7 +456,9 @@ test('Question de la fermeture seule : montre la preuve trouvée (fichier ou mai
   const { presenter } = await import('../api/_coeur/api.js');
   const texte = 'Fichier « 2026-11-24 - La Poste - Avis de réception » le 24/11 : ça règle « Accusé réception réclamation amende » ?';
   const p = presenter({ texte, action: { type: 'fermer_relance', relance: 'r1' }, contexte: { preuve: true, titre: 'Accusé réception réclamation amende', sous: texte } }, { relances: [{ id: 'r1', objet: 'Accusé réception réclamation amende' }] });
-  assert.equal(p.sous, 'Un fichier est arrivé le 24/11 : « 2026-11-24 - La Poste - Avis de réception ». Est-ce ce que tu attendais : « Accusé réception réclamation amende » ?');
+  assert.equal(p.sous, 'Tu as déjà reçu « Accusé réception réclamation amende » ?'); // REL3 (spec § 4.10)
+  assert.equal(p.objet, '2026-11-24 - La Poste - Avis de réception', 'le fichier trouvé reste cité sur la carte');
+  assert.equal(p.titre, 'Fichier reçu le 24/11');
   assert.ok(!/Un contact/.test(p.titre));
 });
 
@@ -1233,7 +1236,7 @@ test('Questions claires : mots simples, jamais de jargon ; une question pas clai
   const q = { id: 'q1', cree_le: '2026-12-05T10:09:00Z', choix: ['Oui', 'Non'], texte: 'Vanessa Soubrier a écrit « Votre déclaration » : c\'est la réponse pour « Correction » ?', action: { type: 'fermer_relance', relance: 'r1' }, contexte: { quand: '2026-12-04T09:00:00Z' } };
   const p = presenter(q, { relances, taches: [] });
   assert.ok(!p.inutile, JSON.stringify(p));
-  assert.match(p.sous, /^Vanessa Soubrier t’a écrit le 04\/12 : « Votre déclaration »\. Est-ce ce que tu attendais : « Correction déclaration 2025/);
+  assert.equal(p.sous, 'Ce mail de Vanessa Soubrier du 04/12 est la réponse pour « Correction déclaration 2025 (Pinel oublié) faite » ?'); // REL3 (spec § 4.10)
   for (const x of [p.sous, p.oui, p.non]) assert.doesNotMatch(x, /attente|close|\(Oui =/i);
   assert.equal(questionClaire({ titre: 'Mail', sous: 'Ce mail répond-il à ton attente « X » ? (Oui = attente close)' }), false);
   const vieille = presenter({ id: 'q2', choix: ['Oui', 'Non'], texte: 'x', contexte: { titre: 'Sujet', sous: 'Rattacher au guichet ?' }, action: { type: 'coach_claude' } }, {});
@@ -1249,7 +1252,8 @@ test('Question « réponse reçue » : cite le vrai document, jamais « un conta
   const f = presenter({ ...base, texte: 'Fichier « 2026-12-02 - Comptes annuels - Impôts perso.pdf » le 02/12 : ça règle « Correction » (attente « Correction… ») ?',
     contexte: { document: { genre: 'fichier', nom: '2026-12-02 - Comptes annuels - Impôts perso.pdf', quand: '2026-12-02' }, attendu: 'Correction déclaration 2025 (Pinel oublié)', qui: null } }, { relances });
   assert.equal(f.titre, 'Fichier reçu le 02/12');
-  assert.match(f.sous, /^Un fichier est arrivé le 02\/12 : « 2026-12-02 - Comptes annuels/);
+  assert.equal(f.sous, 'Tu as déjà reçu « Correction déclaration 2025 (Pinel oublié) » ?'); // REL3 (spec § 4.10)
+  assert.match(f.objet, /^2026-12-02 - Comptes annuels/);
   assert.equal(f.qui, null);
   assert.equal(f.quand, '02/12');
   assert.doesNotMatch(`${f.titre} ${f.sous}`, /Un contact|mail|11 h 09/i);
@@ -1259,7 +1263,8 @@ test('Question « réponse reçue » : cite le vrai document, jamais « un conta
   // mail : expéditeur et date du mail
   const m = presenter({ ...base, texte: 'Marie SOUBISE a écrit « RE: Dernières Questions 2025 » : c\'est la réponse pour « Correction » ?', contexte: { qui: 'Marie SOUBISE', quand: '2026-11-30T12:59:57Z' } }, { relances });
   assert.match(m.titre, /^Mail de Marie SOUBISE le 30\/11/);
-  assert.match(m.sous, /^Marie SOUBISE t’a écrit le 30\/11 : « RE: Dernières Questions 2025 »\. Est-ce ce que tu attendais/);
+  assert.match(m.sous, /^Ce mail de Marie SOUBISE du 30\/11 est la réponse pour « Correction déclaration 2025/);
+  assert.equal(m.objet, 'RE: Dernières Questions 2025');
   // document inconnu : pas de question
   assert.equal(presenter({ ...base, texte: 'Est-ce réglé ?' }, { relances }).inutile, true);
 });

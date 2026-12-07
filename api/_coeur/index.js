@@ -84,7 +84,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       case 'reunir_relances':
         return oui ? reunirRelances(action.garder, action.retirer) : { rien: true };
       case 'fermer_relance':
-        return oui ? fermerRelance(action.relance, 'reponse', action.mail || null) : { rien: true };
+        return !oui ? { rien: true } : action.element ? (await import('./ecrire2.js')).cocherElement({ base, action, jour: aujourdhui(), fermer: () => fermerRelance(action.relance, 'reponse', action.mail || null) }) : fermerRelance(action.relance, 'reponse', action.mail || null);
       case 'creer_relance':
         return oui ? creerRelance({ ...action.donnees, forcer: true }) : { rien: true };
       case 'etape_dossier': {
