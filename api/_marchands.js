@@ -13,17 +13,19 @@
 // chaque année, et une nouvelle personne part de zéro.
 import { fournisseurDuLibelle } from './_papiers_demandes.js';
 
-/** Débit dont le libellé n'a aucun mot lisible avant le premier « / » : ligne mal lue. @param {any} libelle */
+/** Débit dont le libellé n'a aucune lettre avant le premier séparateur « / » des relevés (libellé vide, « / N° ADEME … »,
+ * « / *** SOLDE AU … ») : ligne mal lue. Relecture du 07/12 : une date « 12/03 » n'est pas un séparateur (« CB 12/03 AMAZON »
+ * est lisible), et un libellé court mais écrit (« M.S », « N26 / ATM Withdrawal Fee ») non plus. @param {any} libelle */
 export function ligneMalLue(libelle) {
-  const avant = String(libelle || '').split('/')[0];
-  return !/\p{L}{3}/u.test(avant.normalize('NFD').replace(/[̀-ͯ]/g, ''));
+  const avant = String(libelle || '').split(/^\s*\/|\s\/\s/)[0];
+  return !/\p{L}/u.test(avant);
 }
 
 /** Marchand d'un débit (minuscules, sans accents), ou null si aucun nom lisible. @param {any} libelle */
 export function cleMarchand(libelle) {
   const s = String(libelle || '');
   if (ligneMalLue(s)) return null;
-  if (/retrait dab|distributeur automatique|atm withdrawal|\bret(rait)? dab\b/i.test(s)) return 'retrait d’espèces';
+  if (/retrait dab|distributeur automatique|atm withdrawal(?! fee)|\bret(rait)? dab\b/i.test(s)) return 'retrait d’espèces';
   const de = /\bDE ?: ?([^/]+)/i.exec(s); // prélèvement SEPA : « … / DE: NOM DU CRÉANCIER / ID: … »
   const m = fournisseurDuLibelle(de ? de[1] : s);
   return m ? String(m).trim().slice(0, 60) || null : null;
@@ -61,7 +63,7 @@ export const raisonMarchand = (/** @type {string} */ m, /** @type {string} */ da
 
 /**
  * Ce que l'écran montre : débits à rattacher par marchand, règles à valider. Lu dans le dernier pointage, rien n'est recalculé.
- * @param {any} p pointage de l'année @returns {{ marchands: any[], malLues: any[], regles: any[] }}
+ * @param {any} p pointage de l'année @returns {{ marchands: any[], malLues: any[], sansMarchand: any[], regles: any[] }}
  */
 export function aDeciderDuPointage(p) {
   const lignes = (p && Array.isArray(p.lignes) ? p.lignes : []).filter((l) => l && l.sens !== 'credit');
@@ -83,6 +85,8 @@ export function aDeciderDuPointage(p) {
   return {
     marchands: [...parM.values()].map(fin).sort((a, b) => b.n - a.n || b.total - a.total || a.marchand.localeCompare(b.marchand)),
     malLues: lignes.filter((l) => l.malLue && l.statut === 'à justifier').map(ex),
+    // relecture du 07/12 (M8) : à rattacher sans marchand lisible : montré, à trancher débit par débit
+    sansMarchand: lignes.filter((l) => l.statut === 'à justifier' && l.piste === 'à rattacher' && !l.marchand).map(ex),
     regles: [...parR.values()].map(fin).sort((a, b) => b.n - a.n)
   };
 }

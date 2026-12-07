@@ -10,7 +10,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleMarchand, ligneMalLue, cleDecisionRegle, fusionnerReglesAnterieures, aDeciderDuPointage, dateDecision, raisonMarchand } from '../api/_marchands.js';
-import { appliquerDecisions, vueMarchands } from '../api/_marchands_op.js';
+import { appliquerDecisions, vueMarchands, reappliquerDecisions } from '../api/_marchands_op.js';
 import { jugerBanque } from '../api/_banque_juge.js';
 import { jugerDebitsSociete } from '../api/_banque_societe.js';
 import { pointer } from '../robots/pointage.mjs';
@@ -24,6 +24,10 @@ test('marchand lu dans le libellé ; ligne sans libellé lisible = mal lue', () 
   assert.ok(ligneMalLue(''));
   assert.equal(cleMarchand(''), null);
   assert.equal(ligneMalLue('CARTE X1234 MONOPRIX'), false);
+  // relecture du 07/12 : une date « 12/03 » n'est pas un séparateur ; un libellé court mais écrit est lisible
+  for (const x of ['CB 12/03 AMAZON PAYMENTS', '12/03 CARREFOUR', 'CB H&M 12/03', 'M.S / Mastercard', 'N26 / ATM Withdrawal Fee']) assert.equal(ligneMalLue(x), false, x);
+  for (const x of [' / N° ADEME : FR23', '/ *** SOLDE AU 30/09/2026 ***', '   ']) assert.equal(ligneMalLue(x), true, x);
+  assert.notEqual(cleMarchand('N26 / ATM Withdrawal Fee'), 'retrait d’espèces', 'des frais ne sont pas un retrait');
 });
 
 test('clé de règle : change si le motif change (une règle modifiée redemande sa validation)', () => {
@@ -146,4 +150,18 @@ test('autre personne, 2027 : mêmes règles avec SES réglages, rien de Franck d
   assert.match(par(d2, 6.1).raison, /décidé pour .* le 01\/03\/2027/);
   assert.equal(par(d2, 2).regleAValider, undefined);
   assert.equal(par(d2, 59.99).statut, 'à justifier', 'un autre marchand reste à décider');
+});
+
+test('dépôt du robot : décisions par marchand et règles validées réappliquées avec LEUR date', () => {
+  const p = { lignes: [
+    { cle: 'a', compte: 'A', date: '2027-02-01', montant: 4, sens: 'debit', libelle: 'CB DUPONT', statut: 'à justifier', piste: 'à rattacher', marchand: 'dupont' },
+    { cle: 'b', compte: 'A', date: '2027-02-02', montant: 5, sens: 'debit', libelle: 'CB AUTRE', statut: 'à justifier', piste: 'à rattacher', marchand: 'autre' },
+    { cle: 'c', compte: 'A', date: '2027-02-03', montant: 6, sens: 'debit', libelle: '', statut: 'à justifier', piste: 'à rattacher' },
+    { cle: 'd', compte: 'A', date: '2027-02-04', montant: 2, sens: 'debit', libelle: 'FRAIS', statut: 'sans facture', raison: 'frais', regleAValider: 'regle|frais|z' }
+  ] };
+  assert.equal(reappliquerDecisions(p, { 'marchand|dupont': 'perso|2027-02-20', 'regle|frais|z': 'valide|2027-02-21', 'marchand|autre': 'perso' }), 2);
+  assert.equal(p.lignes[0].raison, raisonMarchand('dupont', '2027-02-20'));
+  assert.equal(p.lignes[1].statut, 'à justifier', 'valeur sans date = pas une décision de l’écran');
+  assert.equal(p.lignes[3].regleAValider, undefined);
+  assert.equal(vueMarchands(p, {}).sansMarchand.length, 1, 'à rattacher sans marchand lisible : montré');
 });

@@ -17,15 +17,22 @@ const MARCHAND = /^[\p{L}\p{N}’' .&*+-]{2,60}$/u;
 
 /** Applique au pointage les décisions de ce clic (pur). @param {any} p @param {string[]} perso @param {string[]} regles @param {string} jour */
 export function appliquerDecisions(p, perso, regles, jour) {
-  const ps = new Set(perso), rs = new Set(regles);
+  const dec = /** @type {Record<string, string>} */ ({});
+  for (const m of perso) dec[cleDecisionMarchand(m)] = `perso|${jour}`;
+  for (const k of regles) dec[k] = `valide|${jour}`;
+  return reappliquerDecisions(p, dec);
+}
+/** Relecture du 07/12 (G2) : décisions par marchand et règles validées (fichier de décisions) appliquées au pointage, chacune avec
+ * SA date ; aussi au dépôt du robot (api/_lmnp.js › deposerPointage) : un clic pendant le passage du robot n'est pas perdu.
+ * @param {any} p @param {Record<string, any>} decisions */
+export function reappliquerDecisions(p, decisions) {
   let n = 0;
   for (const l of (p && p.lignes) || []) {
-    if (l.statut === 'à justifier' && l.piste === 'à rattacher' && l.marchand && ps.has(l.marchand)) {
-      l.statut = 'décidé'; l.raison = raisonMarchand(l.marchand, jour); delete l.piste; n++;
-    }
-    if (l.regleAValider && rs.has(l.regleAValider)) { delete l.regleAValider; n++; }
+    const d = l.statut === 'à justifier' && l.piste === 'à rattacher' && l.marchand ? dateDecision(decisions[cleDecisionMarchand(l.marchand)], 'perso') : null;
+    if (d) { l.statut = 'décidé'; l.raison = raisonMarchand(l.marchand, d); delete l.piste; n++; }
+    if (l.regleAValider && dateDecision(decisions[l.regleAValider], 'valide')) { delete l.regleAValider; n++; }
   }
-  if (p && Array.isArray(p.lignes)) { p.compte = {}; for (const l of p.lignes) { const st = statutJuge(l); p.compte[st] = (p.compte[st] || 0) + 1; } }
+  if (n && p && Array.isArray(p.lignes)) { p.compte = {}; for (const l of p.lignes) { const st = statutJuge(l); p.compte[st] = (p.compte[st] || 0) + 1; } }
   return n;
 }
 
@@ -37,7 +44,7 @@ export function vueMarchands(p, decisions) {
     const le = dateDecision((decisions || {})[r.cle], 'valide');
     return { cle: r.cle, raison: r.raison, valideLe: le, n: x ? x.n : 0, total: x ? x.total : 0, exemples: x ? x.exemples : [] };
   });
-  return { maj: (p && p.maj) || null, marchands: a.marchands, malLues: a.malLues, regles };
+  return { maj: (p && p.maj) || null, marchands: a.marchands, malLues: a.malLues, sansMarchand: a.sansMarchand, regles };
 }
 
 /**
@@ -70,21 +77,23 @@ export async function deciderMarchands(at, b, L) {
     const apres = { ...decisions };
     for (const m of perso) apres[cleDecisionMarchand(m)] = `perso|${jour}`;
     for (const k of regles) apres[k] = `valide|${jour}`;
-    return avecVersion({ verrou, cle: 'marchands', avant: null, apres: { perso, regles, jour } }, async () => {
+    return avecVersion({ verrou, cle: 'marchands', avant: { perso: perso.map((m) => decisions[cleDecisionMarchand(m)] ?? null), regles: regles.map((k) => decisions[k] ?? null) }, apres: { perso, regles, jour } }, async () => {
       await ecrire(cheminDec, apres);
       const relu = await lireJsonStrict(at, cheminDec);
       if (perso.some((m) => relu[cleDecisionMarchand(m)] !== `perso|${jour}`) || regles.some((k) => relu[k] !== `valide|${jour}`)) throw new Error('décision pas relue après écriture');
     });
   });
-  let appliquees = 0;
+  // relecture du 07/12 (M5) : la décision est écrite et relue ; si le pointage ne se met pas à jour maintenant, elle est gardée
+  // et le robot l'applique à son passage (jamais « réessaie » pour une décision déjà enregistrée)
+  let appliquees = 0, plusTard = false;
   await enFile(`fichier|${cheminPointage}`, async () => {
     const p = await L.contenuJson(at, cheminPointage);
     if (!p || !Array.isArray(p.lignes)) return;
     appliquees = appliquerDecisions(p, perso, regles, jour);
     await ecrire(cheminPointage, p);
-  });
+  }).catch((e) => { if (e.reconnect) throw e; console.warn('marchands : pointage pas mis à jour', e.message); plusTard = true; });
   if (L.oublierEtat) L.oublierEtat();
-  return { ok: true, jour, perso: perso.length, regles: regles.length, lignes: appliquees, ...(version ? { version } : {}) };
+  return { ok: true, jour, perso: perso.length, regles: regles.length, lignes: appliquees, ...(plusTard ? { message: 'Décision enregistrée ; la liste se met à jour au prochain passage du robot.' } : {}), ...(version ? { version } : {}) };
 }
 
 /** Route. @param {any} req @param {any} res @param {{ send: Function, guard: Function, isLoggedIn: Function, jetonServeur: Function }} o */
@@ -100,12 +109,12 @@ export async function opMarchands(req, res, { send, guard, isLoggedIn, jetonServ
       const r = await deciderMarchands(at, (req.body && typeof req.body === 'object') ? req.body : {}, L);
       return send(res, r.erreur ? 400 : 200, r);
     }
-    const an = anValide(new URL(req.url, 'http://x').searchParams.get('an') || new Date().getFullYear());
+    const an = anValide(new URL(req.url, 'http://x').searchParams.get('an') || jourParis().slice(0, 4)); // relecture du 07/12 : année de Paris
     if (!an) return send(res, 400, { erreur: 'année illisible' });
     const at = await jetonServeur('Files.Read.All offline_access');
     if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible.' });
     const p = await L.contenuJson(at, L.pointageChemin(an));
-    if (!p) return send(res, 200, { an, absent: true, marchands: [], malLues: [], regles: [] });
+    if (!p) return send(res, 200, { an, absent: true, marchands: [], malLues: [], sansMarchand: [], regles: [] });
     const decisions = fusionnerReglesAnterieures((await L.contenuJson(at, L.decisionsChemin(an))) || {}, (await L.contenuJson(at, L.decisionsChemin(an - 1))) || {});
     return send(res, 200, { an, ...vueMarchands(p, decisions) });
   } catch (e) {

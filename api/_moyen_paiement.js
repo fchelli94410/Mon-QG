@@ -110,7 +110,7 @@ function doitPayer(paiements, cat, depParCle) {
   if (paiements.every((p) => estCompteFci(p.compte))) return { societe: 'FCI', pourquoi: 'toujours payé par le compte de FCI' };
   if (paiements.every((p) => /^Chelsy\b/.test(String(p.compte)))) return { societe: 'Chelsy', pourquoi: 'toujours payé par le compte de Chelsy Invest' };
   if (paiements.some((p) => statutJuge(p) === 'justifié' && p.compte !== 'PayPal' && !/^(FCI|Chelsy)\b/.test(String(p.compte)))) return { societe: 'LMNP', pourquoi: 'justifié par une facture des biens LMNP' };
-  if (paiements.some((p) => /personnel|perso probable|^perso \(décidé pour/i.test(String(p.raison || '')))) return { societe: 'perso', pourquoi: 'dépense personnelle (règle du pointage)' };
+  if (paiements.some((p) => /^perso\b|personnel|perso probable/i.test(String(p.raison || '')))) return { societe: 'perso', pourquoi: 'dépense personnelle (règle du pointage)' };
   return { societe: 'à trancher', pourquoi: 'aucune décision ni règle : à trancher (decider_lmnp ou decider_gestion)' };
 }
 

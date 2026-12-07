@@ -316,6 +316,7 @@ export async function deposerPointage(at, an, data) {
     });
     const aRefaire = Object.keys(decisions).filter((cle) => p.lignes.some((l) => l.cle === cle && (statutJuge(l) === 'à justifier' || l.parDefaut)));
     for (const cle of aRefaire) appliquerAuPointage(p, cle, decisions[cle]);
+    (await import('./_marchands_op.js')).reappliquerDecisions(p, decisions); // point 3 : décisions par marchand et règles validées
     const r = await fetch(`${G}${cheminApi(pointageChemin(an))}:/content`, {
       method: 'PUT',
       headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' },
