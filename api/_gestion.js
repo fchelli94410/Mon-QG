@@ -611,7 +611,7 @@ export async function noterChiffre(a, souvenirs = null) {
   // 4e relecture : decision_franck = source de la décision écrite de Franck (mail, note datée) qui choisit l'une des valeurs
   // prouvées d'un conflit ; seule façon de lever un conflit entre deux pièces prouvées
   const decisionF = String(a.decision_franck || '').trim().slice(0, 200);
-  const ref = decisionF ? await verifierReference(decisionF, /** @type {any} */ (souvenirs || {})) : null; // 6e relecture : la référence doit exister
+  const ref = decisionF ? await verifierReference(decisionF, /** @type {any} */ (souvenirs || {}), { montant, cle, libelle }) : null; // 6e relecture : la référence doit exister
   if (ref && ref.erreur) return { erreur: `decision_franck refusée : ${ref.erreur}` };
   const entree = { an, cle, libelle, montant, source, relu: relu != null, preuve, methode: relu != null ? 'double lecture' : 'lecture simple', a_faire_voir: aFaireVoir, ...(decisionF ? { decision: { source: decisionF, reference: ref } } : {}) };
   const memeCle = (x) => x && (cle ? x.cle === cle : String(x.libelle).toLowerCase() === libelle.toLowerCase());

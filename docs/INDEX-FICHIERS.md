@@ -244,6 +244,7 @@
 | Fichier | Rôle |
 |---|---|
 | `tests/verite-3.test.js` | V1/V2, 3e relecture (07/12) : « à revérifier » compté partout (bout en bout par etatGestion), preuve à côté du libellé, deux preuves en désaccord = conflit, conflit avec perso.json à faire voir à Franck, lecteur de montants, notes non lues, scan sur une case de perso.json |
+| `tests/verite-7.test.js` | V1, 7e relecture (07/12) : règle d'adjacence libellé-montant, ligne du dessus sans texte à gauche, decision_franck relue (montant et case, Franck seul), délai Graph, liste à relire sans doublon, libellé coupé et numéro de page |
 | `tests/verite-6.test.js` | V1, 6e relecture (07/12) : libellé connu le plus proche (dictionnaire unique), avis réaliste 2025, liste à relire avec le vrai libellé, decision_franck relue (journal, Graph), nouvelle décision avec historique, rectificatif contraire en conflit |
 | `tests/verite-4.test.js` | V1, 4e relecture (07/12) : preuve par le libellé (mots faibles, code exigé et le plus proche, arrêt au montant précédent, tableau), code postal sur la ligne, 2e lecture hors libellé à faire voir, décision écrite de Franck sur un conflit, 3e valeur prouvée, règle des parts, « Avance : 2000 », même correspondance memeChiffre |
 | `tests/fausses-donnees.test.js` | V3 : jeu permanent de 10 fausses données (centime, date d'un jour, mauvaise société, doublon, pièce modifiée, source vide, note périmée, statut à la main, mot de passe dans une note, écriture sans source) passées au vrai code ; un raté = npm test rouge = pas de mise en ligne |

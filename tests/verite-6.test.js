@@ -13,10 +13,12 @@ const dans = (texte, montant, q) => montantDansPiece(fiche(texte), montant, q);
 const q = (cle) => ({ cle, libelle: libelleDeCle(cle) });
 const RFR = q('avis.rfr'), IMPOT = q('avis.impot'), AVANCE = q('avis.avance');
 const MAIL1 = 'AAMkADQ5ZTgxYz', MAIL2 = 'AAMkAGI2THVSAAA', ENTREE = '1f0a2b3c4d5e6f708192a3b4c5d6e7f8';
-const MAILS = { [MAIL1]: 'garde le rectificatif', [MAIL2]: 'finalement le premier avis' };
+const FRANCK = 'fchelli@altedis.com';
+const MAILS = { [MAIL1]: { objet: 'avance 2025', texte: 'Garde le rectificatif : montant de votre avance 2 700 €', de: FRANCK }, [MAIL2]: { objet: 'avance 2025', texte: 'Finalement le premier avis, avis.avance = 2 604 €', de: FRANCK } };
+const JOURNAL = { [ENTREE]: { titre: 'Décision avance 2025', texte: 'Avance de janvier : 2 700 €', ecritParFranck: true } };
 function depot(pieces) {
   const etat = new Map(Object.entries(pieces));
-  const lireMail = async (id) => (MAILS[id] ? { objet: MAILS[id] } : null), lireJournal = async (id) => (id === ENTREE ? { titre: 'décision' } : null);
+  const lireMail = async (id) => MAILS[id] || null, lireJournal = async (id) => JOURNAL[id] || null;
   return { m: { etatLire: async (k) => structuredClone(etat.get(k) || {}), etatEcrire: async (k, v) => { etat.set(k, structuredClone(v)); }, lireMail, lireJournal }, chiffres: () => etat.get('chiffres_connus') || {} };
 }
 const avance = () => SOCIETES.perso.groupes.flatMap((g) => g.docs).find((d) => d.id === 'avance');

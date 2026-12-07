@@ -14,13 +14,13 @@ const dans = (texte, montant, q) => montantDansPiece(fiche(texte), montant, q);
 const RFR = { cle: 'avis.rfr', libelle: 'Revenu fiscal de référence' }, AVANCE = { cle: 'avis.avance', libelle: 'Avance de janvier' };
 const avance = () => SOCIETES.perso.groupes.flatMap((g) => g.docs).find((d) => d.id === 'avance');
 const manque = () => ({ periode: '2026', libelle: '2026', etat: 'manque' });
-const MAIL1 = 'AAMkADQ5ZTgxYz', MAIL2 = 'AAMkAGI2THVSAAA', ENTREE = '1f0a2b3c4d5e6f708192a3b4c5d6e7f8';
-const MAILS = { [MAIL1]: 'Re: avance 2025 : garde le rectificatif', [MAIL2]: 'Re: avance 2025 : finalement le premier avis' };
-const JOURNAL = { [ENTREE]: 'Décision : avance 2025 = 2 800 € (second rectificatif)' };
+const MAIL1 = 'AAMkADQ5ZTgxYz', MAIL2 = 'AAMkAGI2THVSAAA', MAIL3 = 'AAMkRFR2604AAA', ENTREE = '1f0a2b3c4d5e6f708192a3b4c5d6e7f8';
+const MAILS = { [MAIL1]: { objet: 'Re: avance 2025', texte: 'Garde le rectificatif : avance de janvier 2 700 €.', de: 'fchelli@altedis.com' }, [MAIL2]: { objet: 'Re: avance 2025', texte: 'Finalement le premier avis : avance de janvier 2 604 €.', de: 'fchelli@altedis.com' }, [MAIL3]: { objet: 'RFR', texte: 'Revenu fiscal de référence : 2 604 €', de: 'fchelli@altedis.com' } };
+const JOURNAL = { [ENTREE]: { titre: 'Décision avance 2025', texte: 'Avance de janvier : 2 800 € (second rectificatif)', ecritParFranck: true } };
 function depot(pieces) {
   const etat = new Map(Object.entries(pieces));
   // journal et boîte mail simulés (6e relecture : la référence d'une décision de Franck doit se relire)
-  const lireMail = async (id) => (MAILS[id] ? { objet: MAILS[id] } : null), lireJournal = async (id) => (JOURNAL[id] ? { titre: JOURNAL[id] } : null);
+  const lireMail = async (id) => MAILS[id] || null, lireJournal = async (id) => JOURNAL[id] || null;
   return { m: { etatLire: async (k) => structuredClone(etat.get(k) || {}), etatEcrire: async (k, v) => { etat.set(k, structuredClone(v)); }, lireMail, lireJournal }, chiffres: () => etat.get('chiffres_connus') || {} };
 }
 const noter = (d, x) => noterChiffre({ an: 2025, ...AVANCE, montant_relu: x.montant, source: AVIS, empreinte: SHA, ...x }, d.m);
@@ -73,7 +73,7 @@ test('4e relecture 4 : une décision écrite de Franck (avec sa source) lève un
   assert.equal((await noter(d, { montant: 2700, source: RECTIF, empreinte: AUTRE })).a_reverifier, true);
   // sans conflit ou valeur hors du conflit : refusé
   assert.match((await noterChiffre({ an: 2025, ...AVANCE, montant: 2800, source: RECTIF, decision_franck: `mail:${MAIL1}` }, d.m)).erreur, /decision_franck refusée/);
-  assert.match((await noterChiffre({ an: 2025, cle: 'avis.rfr', libelle: 'RFR', montant: 2604, source: AVIS, decision_franck: `mail:${MAIL1}` }, d.m)).erreur, /decision_franck refusée.*aucun conflit/);
+  assert.match((await noterChiffre({ an: 2025, cle: 'avis.rfr', libelle: 'RFR', montant: 2604, source: AVIS, decision_franck: `mail:${MAIL3}` }, d.m)).erreur, /decision_franck refusée.*aucun conflit/);
   const r = await noterChiffre({ an: 2025, ...AVANCE, montant: 2700, source: RECTIF, decision_franck: `mail:${MAIL1}` }, d.m);
   assert.equal(r.prouve, true); assert.equal(r.decision.par, 'Franck'); assert.deepEqual(r.decision.ecarte, [2604]);
   const n = d.chiffres().annee2025[0];

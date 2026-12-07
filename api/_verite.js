@@ -134,6 +134,7 @@ function lireNombres(texte) {
     const i = /** @type {number} */ (m.index), finMatch = i + m[0].length, apres = s.slice(finMatch, finMatch + 40);
     if (m[1]) { out.push({ c: Number(m[1].replace(/,/g, '')) * 100 + Number(m[2]), i, fin: finMatch, faible: false }); continue; }
     if (/^\d$/.test(m[0]) && /^ (?!HT\b)[A-Z]{2}\b/.test(apres)) continue; // « 1 GB » : code de case (5e relecture)
+    if (/\bpages?\s*(\d{1,3}\s*\/\s*)?$/i.test(s.slice(Math.max(0, i - 20), i)) && /^\d{1,3}$/.test(m[0])) continue; // « Page 1/2 » : numéro de page (7e relecture)
     const dec = m[4] ? Number(m[4].padEnd(2, '0')) : 0;
     let groupes = m[3].split(new RegExp(ESP)), debut = i, fin = finMatch;
     if (groupes.length > 1 && !m[4] && /^\s*%/.test(apres)) { // dernier groupe = pourcentage
@@ -174,13 +175,17 @@ export function contextesDuTexte(texte) {
   return ns.slice(0, 500).map((x) => {
     const ligne = s.lastIndexOf('\n', x.i - 1) + 1;
     const finLigne = s.indexOf('\n', x.i) < 0 ? s.length : s.indexOf('\n', x.i);
-    const avant = net(Math.max(borne(ligne, x.i), x.i - 200), x.i);
-    let dessus = '';
-    if (ligne > 0 && ns.filter((p) => p.i >= ligne && p.i < finLigne).length === 1) {
+    const b = borne(ligne, x.i), avant = net(Math.max(b, x.i - 200), x.i);
+    const seul = ns.filter((p) => p.i >= ligne && p.i < finLigne).length === 1;
+    let dessus = '', suite = '';
+    if (ligne > 0 && seul) {
       const finPrec = ligne - 1, debPrec = s.lastIndexOf('\n', finPrec - 1) + 1;
       dessus = net(Math.max(debPrec, finPrec - 300), finPrec).trim();
     }
-    return { c: x.c, avant, ...(dessus ? { dessus } : {}), ...(x.faible ? { faible: x.faible } : {}) };
+    // 7e relecture : libellé coupé APRÈS le montant (« Revenu fiscal de   34 567\nréférence ») : début de la ligne suivante,
+    // seulement si le montant est seul sur sa ligne et que rien d'autre qu'un séparateur ne le suit
+    if (seul && finLigne < s.length && !/[A-Za-z0-9À-ÿ]/.test(s.slice(x.fin, finLigne).replace(/€|\beur(os?)?\b/gi, ''))) suite = net(finLigne + 1, Math.min(s.length, finLigne + 81)).split('\n')[0].trim();
+    return { c: x.c, avant, ...(b > ligne && b > x.i - 200 ? { colle: true } : {}), ...(dessus ? { dessus } : {}), ...(suite ? { suite } : {}), ...(x.faible ? { faible: x.faible } : {}) };
   });
 }
 /** Montant noté → centimes sans signe. @param {any} montant */
@@ -239,13 +244,13 @@ export const LIBELLES_AVIS = {
   'avis.rfr': ['Revenu fiscal de référence'],
   'avis.parts': ['Nombre de parts'],
   'avis.revenuImposable': ['Revenu net imposable', 'Revenu imposable'],
-  'avis.impot': ['Impôt sur le revenu net', 'Impôt net'],
+  'avis.impot': ['Impôt sur le revenu net'],
   'avis.prelevementsSociaux': ['Prélèvements sociaux'],
   'avis.retenueSource': ['Retenue à la source', 'Prélèvement à la source'],
   'avis.acomptes': ['Acomptes'],
-  'avis.avance': ['Montant de votre avance', 'Avance de janvier', 'Avance'],
-  'avis.solde': ['Reste à payer', 'Solde à payer', 'Solde'],
-  'avis.rembourse': ['Montant remboursé', 'Somme à rembourser', 'Remboursement']
+  'avis.avance': ['Montant de votre avance', 'Avance de janvier'],
+  'avis.solde': ['Reste à payer', 'Solde à payer'],
+  'avis.rembourse': ['Montant remboursé', 'Somme à rembourser']
 };
 /** Libellé réel d'une clé (avis.rfr → « Revenu fiscal de référence »), sinon la clé. @param {string} cle */
 export const libelleDeCle = (cle) => ((/** @type {any} */ (LIBELLES_AVIS))[cle] || [cle])[0];
@@ -291,25 +296,54 @@ export function reperesDe(q) {
   const mots = [...new Set(sansAccents(t).split(/[^a-z]+/).filter((m) => m.length >= 4 && !MOTS_VIDES.has(m)))];
   return { codes, mots, phrase: libNet(sansParentheses(q && q.libelle)) };
 }
+// 7e relecture (règle d'adjacence) : entre la fin du libellé et le montant, seulement des séparateurs (espaces, « : », « . »,
+// « € », « = ») et ces mots de liaison (et une année) ; tout autre mot (« avant crédits d'impôt », « Revenu brut global »…) donne « autre ».
+const LIAISON = /(?<![a-z0-9])(du foyer|de l annee|en euros|(?:19|20)\d\d)(?![a-z0-9])/g; // une année (« Avance de janvier 2026 : ») qualifie le libellé
+const SEPARATEURS = /^[\s:.€=]*$/;
+/** @param {string} t texte entre le libellé et le montant */
+const adjacent = (t) => !/[a-z0-9]/.test(normal(String(t ?? '')).replace(LIAISON, ' '));
+/** Rien d'écrit (aucune lettre hors mots de liaison) : @param {string} t */
+const sansLettre = (t) => !/[a-z]/.test(normal(t).replace(LIAISON, ' '));
+/** Après un code : au plus 3 mots, sans libellé connu (désignation de la case, « Case 1GB salaires 27 655 »). @param {string} t */
+const courteDesignation = (t) => adjacent(t) || (normal(t).trim().split(/\s+/).length <= 3 && !/\d/.test(t));
 /**
  * Libellé d'un nombre (contexte gardé : avant = sa ligne à gauche, dessus = ligne du dessus si sa ligne n'a qu'un nombre) :
  * 'oui' si c'est le libellé de la case notée, 'autre' si c'est un autre libellé connu, null si aucun.
- * @param {{ avant?: any, dessus?: any }} x @param {{ cle?: any, libelle?: any }} q
+ * @param {{ avant?: any, dessus?: any, suite?: any, colle?: boolean }} x @param {{ cle?: any, libelle?: any }} q
  */
 export function libelleDuNombre(x, q) {
   const { ids, extra, code } = casesDe(q);
-  const tous = libellesDans(x.avant, extra).sort((a, b) => a.fin - b.fin || (a.fin - a.debut) - (b.fin - b.debut));
-  // case à code : le code le plus proche décide (les mots autour d'un code ne le masquent pas : « Case 1GB salaires 27 655 »)
-  const g = code && tous.some((y) => y.id.startsWith('case:')) ? tous.filter((y) => y.id.startsWith('case:')) : tous;
-  if (g.length) return ids.includes(g[g.length - 1].id) ? 'oui' : 'autre';
-  if (x.dessus) {
+  const avant = String(x.avant ?? ''), verdict = (id) => (ids.includes(id) ? 'oui' : 'autre');
+  const tous = libellesDans(avant, extra).sort((a, b) => a.fin - b.fin || (a.fin - a.debut) - (b.fin - b.debut));
+  // case à code : le code le plus proche décide (les mots autour d'un code ne le masquent pas : « Case 1GB salaires 27 655 ») ;
+  // un code est sans ambiguïté, quelques mots (sa désignation) peuvent le suivre
+  const codes = tous.filter((y) => y.id.startsWith('case:'));
+  if (code && codes.length) { const d = codes[codes.length - 1]; return verdict(d.id) === 'oui' && courteDesignation(avant.slice(d.fin)) ? 'oui' : 'autre'; }
+  if (tous.length) { // 7e relecture : le libellé doit toucher le montant (séparateurs et mots de liaison seulement)
+    const d = tous[tous.length - 1];
+    if (!adjacent(avant.slice(d.fin))) return 'autre';
+    if (x.colle && adjacent(avant.slice(0, d.debut))) return 'autre'; // « 2 604 € Montant de votre avance 1 000 € » : libellé collé au montant d'avant
+    return verdict(d.id);
+  }
+  // libellé coupé après le montant : « Revenu fiscal de   34 567 » puis « référence »
+  if (x.suite) {
+    const t = `${avant.trimEnd()} ${x.suite}`, coupe = avant.trimEnd().length;
+    const l = [...new Set(libellesDans(t, extra).filter((y) => y.debut < coupe && y.fin > coupe + 1).map((y) => y.id))];
+    if (l.length === 1) return verdict(l[0]);
+  }
+  if (x.dessus && sansLettre(avant)) { // 7e relecture : la ligne du dessus seulement si rien d'écrit à gauche du montant
     const d = [...new Set(libellesDans(x.dessus, extra).map((y) => y.id))];
-    if (d.length === 1) return ids.includes(d[0]) ? 'oui' : 'autre';
+    if (d.length === 1) return verdict(d[0]);
     if (d.length > 1) return 'autre';
   }
   if (code) return null;
-  const { mots, phrase } = reperesDe(q), a = ` ${libNet(x.avant)} `; // repli : aucun libellé connu à gauche
-  return (phrase && a.includes(` ${phrase} `)) || mots.filter((m) => new RegExp(`\\b${m}`).test(a)).length >= 2 ? 'oui' : null;
+  // repli (aucun libellé connu à gauche) : la phrase du libellé, ou 2 mots distinctifs dont le dernier touche le montant
+  const { mots, phrase } = reperesDe(q), n = normal(avant);
+  const finDe = (re) => { let f = -1; for (const m of n.matchAll(re)) f = /** @type {number} */ (m.index) + m[0].length; return f; };
+  const fp = phrase ? finDe(new RegExp(`(?<![a-z0-9])${phrase.split(' ').join('\\s+')}(?![a-z0-9])`, 'g')) : -1;
+  if (fp >= 0) return adjacent(avant.slice(fp)) ? 'oui' : 'autre';
+  const fins = mots.map((m) => finDe(new RegExp(`(?<![a-z0-9])${m}[a-z]*`, 'g'))).filter((f) => f >= 0);
+  return fins.length >= 2 && adjacent(avant.slice(Math.max(...fins))) ? 'oui' : null;
 }
 /** Le libellé avant un nombre désigne-t-il ce chiffre ? (texte seul, sans ligne du dessus) @param {any} texte @param {{ cle?: any, libelle?: any }} q */
 export const avantParleDe = (texte, q) => libelleDuNombre({ avant: texte }, q) === 'oui';
@@ -400,7 +434,9 @@ export function chiffresARelire(notes, perso = null) {
   }
   for (const [k, a] of Object.entries(perso || {})) if (/^annee20\d\d$/.test(k)) {
     const ns = Array.isArray((notes || {})[k]) ? notes[k] : [];
-    for (const c of chiffresDePerso(a)) if (!traiteParNote(ns, c)) out.push({ an: Number(k.slice(5)), ...(c.cle ? { cle: c.cle } : {}), libelle: c.libelle, montant: c.montant, source: 'config/perso.json' });
+    // 7e relecture : une note non prouvée du même chiffre et du même montant est déjà listée : une seule ligne
+    const dejaListe = (c) => ns.some((n) => n && !noteProuvee(n) && !noteAFaireVoir(n) && memeChiffre(n, c) && memeMontant(n.montant, c.montant));
+    for (const c of chiffresDePerso(a)) if (!traiteParNote(ns, c) && !dejaListe(c)) out.push({ an: Number(k.slice(5)), ...(c.cle ? { cle: c.cle } : {}), libelle: c.libelle, montant: c.montant, source: 'config/perso.json' });
   }
   return out;
 }
