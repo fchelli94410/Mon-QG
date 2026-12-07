@@ -3,8 +3,7 @@
 # jusqu'à la nuit. Coût : environ 2 minutes GitHub par push sur main (offre gratuite, 2 000 min/mois).
 name: Tests à la mise en ligne
 on:
-  push:
-    branches: [main]
+  # 07/12 : plus de lancement à chaque push sur main (doublon avec « Recette », qui a déjà passé les mêmes tests juste avant). Franck a validé. Reste lançable à la main.
   workflow_dispatch:
 permissions:
   contents: read

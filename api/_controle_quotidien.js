@@ -30,6 +30,8 @@ import { montantsDuNom } from './_banque_societe.js';
 import { POINTAGE, LMNP as CONFIG_LMNP } from './_config.js';
 
 export const FIN_ANNEE_PRECEDENTE = '05-31'; // l'année N-1 est contrôlée jusqu'à la date limite de déclaration (mai)
+/** Années contrôlées un jour donné : N-1 jusqu'à la date limite de déclaration (fin mai), puis N seule. @param {string} date AAAA-MM-JJ */
+export const anneesControlees = (date) => { const an = Number(String(date).slice(0, 4)); return String(date).slice(5) <= FIN_ANNEE_PRECEDENTE ? [an - 1, an] : [an]; };
 export const DELAI_CONTROLE_MS = 25000; // le bilan entier reste sous 60 s (contrôle en parallèle des archives, 20 s)
 export const GRAVITES = ['grave', 'moyenne'];
 // « sans facture » posé par une règle automatique du pointage (config/pointage.json › sansFacture) : le relevé (ou le tableau
@@ -248,12 +250,13 @@ export function comparer({ outil = [], banque = [], pieces = [], fichiers = null
   return { lignes: lignes.length, verifiees, nonVerifiables, ecarts };
 }
 
-/** Texte du résumé : jamais « 100 % » tant qu'il reste une ligne non vérifiable ou un écart. @param {{ verifiees: number, nonVerifiables: any[], ecarts: any[], impossible?: string, sansLecture?: boolean }} r */
+/** Texte du résumé : jamais « 100 % » tant qu'il reste une ligne non vérifiable, un écart ou un document attendu pas vert. @param {{ verifiees: number, nonVerifiables: any[], ecarts: any[], impossible?: string, sansLecture?: boolean, attendus?: { texte: string, vert: boolean } | null }} r */
 export function texteResume(r) {
   if (r.impossible) return `contrôle impossible : ${r.impossible}`;
-  const lecture = r.sansLecture ? ' ; OneDrive non lu cette nuit' : '';
+  const lecture = (r.sansLecture ? ' ; OneDrive non lu cette nuit' : '') + (r.attendus ? ` ; ${r.attendus.texte}` : '');
   const nv = r.nonVerifiables.length, graves = r.ecarts.filter((e) => e.gravite === 'grave').length;
-  const tout = !nv && !r.ecarts.length && r.verifiees > 0 && !r.sansLecture;
+  // V7 : LA liste des documents attendus par site (si lue) doit être verte elle aussi pour « 100 % »
+  const tout = !nv && !r.ecarts.length && r.verifiees > 0 && !r.sansLecture && (!r.attendus || r.attendus.vert);
   return `${r.verifiees} vérifiée${r.verifiees > 1 ? 's' : ''} / ${nv} non vérifiable${nv > 1 ? 's' : ''}${r.ecarts.length ? ` ; ${r.ecarts.length} écart${r.ecarts.length > 1 ? 's' : ''} (dont ${graves} grave${graves > 1 ? 's' : ''})` : ''}${lecture}${tout ? ' : 100 % vérifié' : ''}`;
 }
 
@@ -355,16 +358,20 @@ export function fusionnerPointages(fichiers) {
 
 /**
  * Contrôle du jour : compare (N, et N-1 jusqu'au 31 mai), écrit LE résumé du jour, rend les signaux pour le bilan de nuit.
- * @param {{ lire: (k: string) => Promise<any>, ecrire: (k: string, v: any) => Promise<any>, sources?: (o: { an: number }) => Promise<{ outil: any[] | null, banque: any[] | null, pieces?: any[], fichiers?: any[] | null, dossiersLus?: string[] | null, racine?: string }>, comparerFn?: typeof comparer, delaiMs?: number, maintenant?: number }} o
+ * @param {{ lire: (k: string) => Promise<any>, ecrire: (k: string, v: any) => Promise<any>, attendus?: ((o: { date: string, annees: number[], signal: AbortSignal }) => Promise<any>) | null, sources?: (o: { an: number }) => Promise<{ outil: any[] | null, banque: any[] | null, pieces?: any[], fichiers?: any[] | null, dossiersLus?: string[] | null, racine?: string }>, comparerFn?: typeof comparer, delaiMs?: number, maintenant?: number }} o
  * @returns {Promise<{ rapport: any, signaux: { decl: string, message: string, bloquant: boolean }[] }>}
  */
-export async function controleQuotidien({ lire, ecrire, sources, comparerFn = comparer, delaiMs = DELAI_CONTROLE_MS, maintenant = Date.now() }) {
+export async function controleQuotidien({ lire, ecrire, sources, attendus, comparerFn = comparer, delaiMs = DELAI_CONTROLE_MS, maintenant = Date.now() }) {
   const debut = Date.now(), date = dateParis(maintenant), an = Number(date.slice(0, 4));
-  const annees = date.slice(5) <= FIN_ANNEE_PRECEDENTE ? [an - 1, an] : [an];
+  const annees = anneesControlees(date);
   const signaux = [];
   const temoin = lancerTemoin(comparerFn);
   if (!temoin.ok) signaux.push({ decl: 'contrôle quotidien', message: temoin.raison, bloquant: true });
   const lireAn = (y) => Promise.resolve({ an: y }).then(sources || sourcesParDefaut);
+  // V7 : LA liste des documents attendus par site (même source que l'onglet « Ce qu'on va chercher » et les fiches de passage),
+  // mêmes années que ce contrôle. Lue APRÈS les sources (jamais deux grosses lectures OneDrive en même temps), dans ce qui reste
+  // de la même limite de temps ; au délai, la lecture est arrêtée (AbortController) entre deux années. Essais sans liste : rien.
+  const lireListe = attendus || (sources ? null : (o) => import('./_fiche_passage.js').then((F) => F.attendusDuJour({ lire, auj: o.date, annees: o.annees, signal: o.signal })));
   let minuterie;
   const delai = new Promise((_, non) => { minuterie = setTimeout(() => non(new Error(`délai de ${Math.round(delaiMs / 1000)} s dépassé`)), delaiMs); });
   // une source en panne d'un instant : un nouvel essai, dans la même limite de temps
@@ -387,12 +394,18 @@ export async function controleQuotidien({ lire, ecrire, sources, comparerFn = co
   const outil = lus.flatMap(({ y, s }) => (s && Array.isArray(s.outil) ? s.outil.map((c, i) => ({ ...c, _ou: `${y} Charges ligne ${i + 2}` })) : []));
   const total = outil.length && banque.length ? comparerFn({ outil, banque, pieces, fichiers, dossiersLus, racine }) : { lignes: 0, verifiees: 0, nonVerifiables: [], ecarts: [] };
   const impossible = total.lignes || total.ecarts.length ? '' : (manques.join(' ; ') || 'aucune ligne de l’outil à contrôler');
+  let mListe;
+  const arret = new AbortController(), reste = Math.max(0, debut + delaiMs - Date.now());
+  const liste = lireListe ? await Promise.race([Promise.resolve({ date, annees, signal: arret.signal }).then(lireListe), new Promise((_, non) => { mListe = setTimeout(() => { arret.abort(); non(new Error(`délai de ${Math.round(delaiMs / 1000)} s dépassé`)); }, reste); })])
+    .then((o) => ({ o, erreur: '' }), (e) => ({ o: null, erreur: (e && e.message) || 'erreur inconnue' })).finally(() => clearTimeout(mListe)) : null;
+  const docs = liste && liste.o ? (await import('./_fiche_passage.js')).resumeAttendus(liste.o) : liste ? { vert: false, impossible: liste.erreur, texte: `documents attendus par site : contrôle impossible (${liste.erreur})` } : null;
   const rapport = { date, quand: new Date(maintenant).toISOString(), annees, dureeMs: Date.now() - debut, verifiees: total.verifiees, nonVerifiables: total.nonVerifiables.length,
-    ecarts: total.ecarts.slice(0, 200), detailNonVerifiables: total.nonVerifiables.slice(0, 200), texte: texteResume({ ...total, impossible, sansLecture }), temoin, ...(impossible ? { impossible } : {}), ...(manques.length ? { manques } : {}) };
+    ecarts: total.ecarts.slice(0, 200), detailNonVerifiables: total.nonVerifiables.slice(0, 200), texte: texteResume({ ...total, impossible, sansLecture, attendus: docs }), temoin, ...(impossible ? { impossible } : {}), ...(manques.length ? { manques } : {}), ...(docs ? { attendus: docs } : {}) };
   await ecrire(`controle-quotidien:${date}`, rapport); // un seul résumé par jour : relancé le même jour, il est remplacé
   await ecrire('controle-quotidien:dernier', { date, quand: rapport.quand });
   if (impossible) signaux.push({ decl: 'contrôle quotidien', message: `contrôle impossible : ${impossible}`, bloquant: false });
   else if (manques.length) signaux.push({ decl: 'contrôle quotidien', message: `en partie seulement : ${manques.join(' ; ')}`, bloquant: false });
+  if (docs && !docs.vert) signaux.push({ decl: 'documents attendus', message: docs.texte, bloquant: false }); // V7 : jamais vert en silence
   for (const g of GRAVITES) {
     const ls = total.ecarts.filter((e) => e.gravite === g);
     if (ls.length) signaux.push({ decl: 'contrôle quotidien', message: `${ls.length} écart${ls.length > 1 ? 's' : ''} ${g}${ls.length > 1 ? 's' : ''} (${ls.slice(0, 3).map((e) => `${e.ou} : ${e.raison}`).join(' ; ')}${ls.length > 3 ? ' ; …' : ''})`, bloquant: false });

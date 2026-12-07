@@ -24,6 +24,7 @@ import { contientSecret, secretDeSaisie, masquerTelephones } from './_secret.js'
 export { contientSecret };
 import { identifiantHorsFormat, normaliser, memeValeur } from './_formats.js';
 import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
+import { accesRobot } from './_fiche_passage.js'; // V7 : même règle d'accès du robot à la saisie et dans la fiche de passage
 
 const req = createRequire(import.meta.url);
 const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
@@ -247,7 +248,7 @@ const manquants = (s) => CINQ_CHAMPS.filter((k) => !String(s[k] || '').trim());
 export function tableauSites(liste, descriptions, auj) {
   return [...liste].sort((a, b) => Number(!!a.clos) - Number(!!b.clos) || a.site.localeCompare(b.site, 'fr')).map((s) => ({
     id: s.id, ...Object.fromEntries(CHAMPS_OUTIL.map((k) => [k, s[k] || ''])), description: Object.prototype.hasOwnProperty.call(descriptions || {}, s.id) ? descriptions[s.id] : '',
-    statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), controleImpossibleDepuis: s.impossible_depuis || null, ecartEtPanne: ecartOuvert(s) && !!s.impossible_depuis, champsManquants: manquants(s), verifie_le: s.verifie_le, confirme_le: s.confirme_le || null, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
+    statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), controleImpossibleDepuis: s.impossible_depuis || null, ecartEtPanne: ecartOuvert(s) && !!s.impossible_depuis, champsManquants: manquants(s), robot: (({ acces, raisons }) => ({ acces, raisons }))(accesRobot(s)), verifie_le: s.verifie_le, confirme_le: s.confirme_le || null, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
   }));
 }
 
@@ -348,6 +349,33 @@ export function ceQuOnVaChercher(liste, cases, trouves, an, prochains = {}) {
     else { total.trouves += Math.min(d.trouves, d.attendus); total.aVenir += Math.min(d.aVenir || 0, d.attendus); total.manquants += d.manquants || 0; total.nonVerifies += d.nonVerifies || 0; total.introuvables += d.introuvables || 0; }
   }
   return { an, total, sites, sansSite };
+}
+
+/**
+ * V7 (07/12) : LA liste des documents attendus par site, source unique de l'onglet « Ce qu'on va chercher », du contrôle quotidien
+ * (api/_controle_quotidien.js) et des fiches de passage (api/_fiche_passage.js) : un site ajouté, retiré ou modifié change les trois.
+ * Chaque site porte son statut calculé (statutSite) : un site « non vérifié » n'est jamais vert.
+ * @param {{ liste: any[], an: number, auj: string, etats?: any, prochains?: Record<string, any>, cases?: any[] }} o
+ */
+export function listeAttendue({ liste, an, auj, etats = {}, prochains = {}, cases = casesDeCollecte(an) }) {
+  const o = ceQuOnVaChercher(liste, cases, trouvesDepuisEtats(etats), an, prochains);
+  const parId = new Map(liste.map((s) => [s.id, s]));
+  return { ...o, annees: [an], sites: o.sites.map((x) => ({ ...x, statut: statutSite(parId.get(x.id), auj), docs: x.docs.map((d) => ({ ...d, an })) })), sansSite: o.sansSite.map((d) => ({ ...d, an })), erreurs: (etats && etats.erreurs) || [] };
+}
+
+/**
+ * V7 (relecture du 07/12) : LA liste sur plusieurs années (N-1 et N de janvier à fin mai, comme le contrôle quotidien) : chaque
+ * année lue avec ses propres états ; le prochain passage d'un document n'est donné qu'à l'année de sa période ; totaux additionnés,
+ * détail par année dans total.parAn. Jamais vert si une année a un manque. @param {{ liste: any[], annees: number[], auj: string, etatsParAn?: Record<number, any>, prochains?: Record<string, any>, casesParAn?: Record<number, any[]> }} o
+ */
+export function listeAttendueAnnees({ liste, annees, auj, etatsParAn = {}, prochains = {}, casesParAn = {} }) {
+  const os = annees.map((an) => listeAttendue({ liste, an, auj, etats: etatsParAn[an] || {}, ...(casesParAn[an] ? { cases: casesParAn[an] } : {}),
+    prochains: annees.length === 1 ? prochains : Object.fromEntries(Object.entries(prochains).filter(([, p]) => String((p && p.periode) || '').startsWith(String(an)))) }));
+  if (os.length === 1) return os[0];
+  const sites = os[0].sites.map((x) => ({ ...x, docs: os.flatMap((o) => (o.sites.find((y) => y.id === x.id) || { docs: [] }).docs) }));
+  const total = { ...os[0].total, an: annees[annees.length - 1], parAn: Object.fromEntries(os.map((o) => [o.an, o.total])) };
+  for (const k of Object.keys(os[0].total)) if (k !== 'an' && k !== 'sitesIncomplets') total[k] = os.reduce((n, o) => n + (o.total[k] || 0), 0);
+  return { an: annees[annees.length - 1], annees, total, sites, sansSite: os.flatMap((o) => o.sansSite), erreurs: [...new Set(os.flatMap((o) => o.erreurs.map((e) => `${o.an} : ${e}`)))] };
 }
 
 // ---------- Extraction Word « Collecte compta 2026 - sites et sources » ----------
@@ -471,7 +499,7 @@ export async function lireSites(lire, { depart = true } = {}) {
 const aujParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 
 /** États des outils pour les trouvés (lecture OneDrive, déjà en cache 5 min dans chaque outil) ; un module en panne = absent. */
-async function etatsParDefaut(an, jetonServeur) {
+export async function etatsParDefaut(an, jetonServeur) {
   const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
   if (!at) return { gestion: {}, lmnp: null, erreurs: ['OneDrive non joignable : trouvés non contrôlés'] };
   const [G, L] = await Promise.all([import('./_gestion.js'), import('./_lmnp.js')]);
@@ -486,14 +514,16 @@ async function etatsParDefaut(an, jetonServeur) {
 }
 
 /**
- * Op `sites` de api/home.js. GET vue=tableau (défaut) | chercher (&an=) | agenda (COL13) | word ; POST { action, … } :
+ * Op `sites` de api/home.js. GET vue=tableau (défaut) | chercher (&an=) | passage (fiches de passage, V7 ; robot GitHub permis) | agenda (COL13) | word ; POST { action, … } :
  * ajouter, modifier, retirer, rattacher, document, description (Franck), passage (robot GitHub seulement).
  * @param {any} req @param {any} res @param {{ guard: any, send: any, vientDeGithub?: any, jetonServeur?: any, lire?: any, ecrire?: any, etats?: any, aujourdhui?: () => string, maintenant?: () => string }} d
  */
 export async function traiterSites(req, res, d) {
   const { send } = d;
   const corps = req.method === 'POST' && req.body && typeof req.body === 'object' ? req.body : {};
-  const robot = corps.action === 'passage' && d.vientDeGithub ? await d.vientDeGithub(req) : false;
+  const vueGet = req.method !== 'POST' ? new URL(req.url, 'http://x').searchParams.get('vue') : null;
+  // le robot de séance (GitHub) note un passage et lit les fiches de passage (V7) ; rien d'autre sans connexion de Franck
+  const robot = (corps.action === 'passage' || vueGet === 'passage') && d.vientDeGithub ? await d.vientDeGithub(req) : false;
   if (!robot && !d.guard(req, res)) return;
   try {
     const { lire, ecrire } = d.lire && d.ecrire ? d : await etatParDefaut();
@@ -507,14 +537,19 @@ export async function traiterSites(req, res, d) {
         return send(res, 200, { nom: w.nom, base64: w.contenu.toString('base64'), lignes: liste.length, omis: w.omis });
       }
       if (vue === 'agenda') return send(res, 200, agendaCollecte({ auj })); // COL13 : passages de collecte groupés par jour, alertes
-      if (vue === 'chercher') {
+      if (vue === 'chercher' || vue === 'passage') {
         const an = Number(q.get('an')) || Number(auj.slice(0, 4));
         if (an < 2020 || an > 2100) return send(res, 400, { erreur: 'année illisible' });
         const etats = await (d.etats ? d.etats(an) : etatsParDefaut(an, d.jetonServeur || (await import('./_tri.js')).jetonServeur));
         // colonne « Prochain passage » : année en cours = à partir d'aujourd'hui ; autre année = premier passage de ses papiers
         const enCours = an === Number(auj.slice(0, 4)), passages = enCours ? agendaCollecte({ auj }).prochains : premiersPassagesDeLAnnee(an);
-        const o = ceQuOnVaChercher(liste, casesDeCollecte(an), trouvesDepuisEtats(etats), an, passages);
-        return send(res, 200, { an, total: o.total, parSite: o.sites, sansSite: o.sansSite, sitesOuverts: liste.filter((s) => !s.clos).map((s) => ({ id: s.id, site: s.site })), erreurs: etats.erreurs || [], passages: enCours ? { depuis: auj, titre: 'Prochain passage (à partir d’aujourd’hui)' } : { depuis: `${an}-01-01`, titre: `Passage des papiers de ${an}` } });
+        if (vue === 'passage') { // V7 : mêmes années que le contrôle quotidien (N-1 jusqu'à fin mai) sauf année demandée
+          const annees = q.get('an') ? [an] : (await import('./_controle_quotidien.js')).anneesControlees(auj);
+          const etatsParAn = Object.fromEntries(await Promise.all(annees.map(async (y) => [y, y === an ? etats : await (d.etats ? d.etats(y) : etatsParDefaut(y, d.jetonServeur || (await import('./_tri.js')).jetonServeur))])));
+          return send(res, 200, (await import('./_fiche_passage.js')).fichesDePassage(listeAttendueAnnees({ liste, annees, auj, etatsParAn, prochains: enCours ? passages : agendaCollecte({ auj }).prochains }), liste));
+        }
+        const o = listeAttendue({ liste, an, auj, etats, prochains: passages }); // V7 : même liste que le contrôle quotidien et les fiches
+        return send(res, 200, { an, total: o.total, parSite: o.sites, sansSite: o.sansSite, sitesOuverts: liste.filter((s) => !s.clos).map((s) => ({ id: s.id, site: s.site })), erreurs: o.erreurs, passages: enCours ? { depuis: auj, titre: 'Prochain passage (à partir d’aujourd’hui)' } : { depuis: `${an}-01-01`, titre: `Passage des papiers de ${an}` } });
       }
       // COL13 › COL14 : prochain passage de chaque site (agenda de collecte) et nombre de cases sans date de passage (alertes)
       const ag = agendaCollecte({ auj }), cs = casesDeCollecte(Number(auj.slice(0, 4)));
@@ -548,6 +583,8 @@ export async function traiterSites(req, res, d) {
     // V8 : ce que le robot a vu est gardé à part (second moyen du contrôle du contrôle), même s'il y a un écart ; seulement
     // après le contrôle de version (un passage refusé en 409 ne laisse aucun relevé)
     if (a === 'passage') await ecrire(CLE_RELEVES, noterReleve(valeurEtat(await lire(CLE_RELEVES)) || {}, corps.id, corps.vu, le));
-    return send(res, 200, { ok: true, ...('site' in r && r.site ? { site: { id: r.site.id, statut: statutSite(r.site, auj) } } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}) });
+    // V7 : même règle d'accès du robot qu'à la fiche de passage ; un mode qui n'est pas une connexion propre est marqué « à faire par Franck »
+    const acces = 'site' in r && r.site ? accesRobot(r.site) : null;
+    return send(res, 200, { ok: true, ...('site' in r && r.site && acces ? { site: { id: r.site.id, statut: statutSite(r.site, auj), robot: { acces: acces.acces, raisons: acces.raisons } } } : {}), ...(acces && acces.acces === 'franck' && /^(ajouter|modifier)$/.test(a) ? { avertissement: `à faire par Franck : ${acces.raisons.join(' ; ')}` } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}) });
   } catch (e) { return send(res, 500, { error: 'serveur', message: e && e.message }); }
 }

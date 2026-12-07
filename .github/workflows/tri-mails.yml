@@ -2,7 +2,7 @@
 name: Tri des mails
 on:
   schedule:
-    - cron: '*/30 6-21 * * *'
+    - cron: '5 6-20/3 * * *' # 07/12 : 1 fois toutes les 3 h pour économiser les minutes gratuites
   workflow_dispatch:
 jobs:
   tri:
