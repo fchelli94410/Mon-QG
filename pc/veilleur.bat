@@ -10,14 +10,15 @@ set "C=%D%\00 - Claude"
 set "ORDRE=%C%\ordre-robot.txt"
 set "E=%C%\veilleur-etat.txt"
 rem Second ordre : ordre-connexion.txt = Chrome visible du robot sur tous les sites, Franck se connecte (codes SMS, appli), puis ferme Chrome
-if exist "%C%\ordre-connexion.txt" (
-  del "%C%\ordre-connexion.txt"
-  echo %date% %time% Chrome ouvert pour les connexions de Franck >> "%E%"
-  cd /d "%~dp0.."
-  node pc\factures.mjs --connecter >> "%USERPROFILE%\IndexDocs\ranger-journal.txt" 2>&1
-  echo %date% %time% Chrome ferme par Franck, connexions gardees >> "%E%"
-  exit /b 0
-)
+rem 07/12 : hors d'un bloc ( ), sinon %time% est lu une seule fois et l'heure de fermeture recopiait celle d'ouverture
+if not exist "%C%\ordre-connexion.txt" goto tour
+del "%C%\ordre-connexion.txt"
+echo %date% %time% Chrome ouvert pour les connexions de Franck >> "%E%"
+cd /d "%~dp0.."
+node pc\factures.mjs --connecter >> "%USERPROFILE%\IndexDocs\ranger-journal.txt" 2>&1
+echo %date% %time% Chrome ferme par Franck, connexions gardees >> "%E%"
+exit /b 0
+:tour
 if not exist "%ORDRE%" exit /b 0
 set "VERROU=%USERPROFILE%\IndexDocs\veilleur-en-cours.txt"
 rem un tour bloque depuis plus de 40 minutes ne bloque plus les suivants
