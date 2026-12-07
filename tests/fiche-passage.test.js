@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { ajouterSite, noterPassage, rattacherCase, listeAttendue, traiterSites, casesDeCollecte, CLE_LISTE } from '../api/_sites.js';
-import { fichePassage, fichesDePassage, accesRobot, resumeAttendus, attendusDuJour, REGLES } from '../api/_fiche_passage.js';
-import { controleQuotidien, texteResume, TEMOIN } from '../api/_controle_quotidien.js';
+import { fichePassage, fichesDePassage, accesRobot, resumeAttendus, attendusDuJour, modeConnexion, REGLES } from '../api/_fiche_passage.js';
+import { controleQuotidien, texteResume, anneesControlees, TEMOIN } from '../api/_controle_quotidien.js';
 
 const LE = '2026-12-06T10:00:00.000Z', AUJ = '2026-12-06', T = Date.parse('2026-12-06T05:10:00Z');
 const FICHE = { site: 'Fournisseur Faux', connexion: 'https://faux.invalid/connexion', identifiant: 'faux.client@exemple.invalid', mode: 'mot de passe seul', module: 'fci', paiement: 'carte fausse' };
@@ -180,4 +180,78 @@ test('V7 op `sites` vue=passage : Franck connecté ou robot GitHub seulement ; a
   assert.match(page, /Fiches de passage 2026/); assert.match(page, /Fournisseur Faux/); assert.match(page, /Jamais de connexion via Google/);
   assert.match(page, /pas vérifiés \(jamais verts\)/);
   assert.doesNotMatch(page, /<script/);
+});
+
+// ---------- Relecture du 07/12 ----------
+test('V7 relecture : connexion par un tiers reconnue quelle que soit l’écriture (majuscules, accents, tirets, espaces, +)', () => {
+  for (const mode of ['via France Connect', 'France-Connect', 'France Connect +', 'FC+', 'FRANCECONNECT', 'Gmail', 'Hotmail', 'Outlook', 'Office 365', 'Live', 'Live ID', 'Se connecter avec Google', 'SSO Microsoft', 'iCloud', 'Meta', 'Azure AD', 'Via GitHub']) {
+    const m = modeConnexion(mode);
+    assert.ok(m.tiers, mode); assert.equal(m.propre, false, mode);
+    const f = fiches(unSite({ ...FICHE, mode })).fiches[0];
+    assert.equal(f.acces, 'franck', mode); assert.equal(f.connexion, null, `${mode} : aucune adresse donnée au robot`);
+  }
+});
+
+test('V7 relecture : mode qui n’est pas une connexion propre au site = à faire par Franck (règle sûre)', () => {
+  for (const mode of ['Mot de passe seul', 'Mot de passe (code sur mail)', 'Code SMS', 'Validation tél', 'Site et code mail']) assert.equal(modeConnexion(mode).propre, true, mode);
+  for (const mode of ['', '—', 'Reçu par mail', 'Espace client', 'Appli seulement', 'Connexion LinkedIn']) {
+    assert.equal(modeConnexion(mode).propre, false, mode);
+    assert.equal(fiches(unSite().map((s) => ({ ...s, mode }))).fiches[0].aFaireParFranck, true, mode);
+  }
+});
+
+test('V7 relecture : adresse en http:// (ou d’un autre compte) = à faire par Franck, https seul pour le robot', () => {
+  const http = fiches(unSite({ ...FICHE, connexion: 'http://faux.invalid/connexion' })).fiches[0];
+  assert.equal(http.acces, 'franck'); assert.equal(http.connexion, null);
+  assert.ok(http.raisons.some((r) => /pas en https/.test(r)));
+  assert.equal(accesRobot({ site: 'X', connexion: 'https://accounts.google.com/x', mode: 'mot de passe' }).acces, 'franck');
+  assert.equal(accesRobot({ site: 'Microsoft', connexion: 'https://login.microsoftonline.com/', mode: 'mot de passe' }).acces, 'franck', 'le site Microsoft lui-même reste à Franck (prudent)');
+});
+
+test('V7 relecture : même règle à la saisie : le site est marqué « à faire par Franck » (réponse et tableau)', async () => {
+  const s = serveur();
+  const a = await s.appel('POST', '/api/home?op=sites', { action: 'ajouter', fiche: { ...FICHE, mode: 'via France Connect' } });
+  assert.equal(a.status, 200);
+  assert.equal(a.body.site.robot.acces, 'franck'); assert.match(a.body.avertissement, /à faire par Franck : connexion via franceconnect/);
+  const t = await s.appel('GET', '/api/home?op=sites');
+  assert.equal(t.body.sites[0].robot.acces, 'franck');
+  const b = await s.appel('POST', '/api/home?op=sites', { action: 'ajouter', fiche: { ...FICHE, site: 'Autre Faux' } });
+  assert.equal(b.body.site.robot.acces, 'robot'); assert.equal(b.body.avertissement, undefined);
+});
+
+test('V7 relecture : au 15/01, la liste couvre N-1 et N comme le contrôle ; jamais 100 % si N-1 a des manques', async () => {
+  assert.deepEqual(anneesControlees('2027-01-15'), [2026, 2027]);
+  assert.deepEqual(anneesControlees('2027-06-01'), [2027]);
+  // une vraie case annuelle de la configuration (attendusDuJour lit config/gestion.json), rattachée au site
+  const vraie = casesDeCollecte(2027).find((c) => !c.cle.startsWith('lmnp|') && c.attendus === 1 && casesDeCollecte(2026).some((x) => x.cle === c.cle && x.attendus === 1));
+  assert.ok(vraie, 'case annuelle trouvée dans la configuration');
+  let l = /** @type {any} */ (ajouterSite([], FICHE, LE)).liste;
+  l = verifie(/** @type {any} */ (rattacherCase(l, l[0].id, vraie.cle, LE, { cles: new Set([vraie.cle]) })).liste);
+  const m = new Map([[CLE_LISTE, { sites: l, version: 1 }]]), lire = async (k) => m.get(k) ?? null;
+  const etats = async (an) => casesLues({ [vraie.cle]: an === 2026 ? [{ etat: 'manque' }] : [{ etat: 'a_venir' }] });
+  const vus = [];
+  const o = await attendusDuJour({ lire, auj: '2027-01-15', etats: async (an) => { vus.push(an); return etats(an); } });
+  assert.deepEqual(vus, [2026, 2027]);
+  const r = resumeAttendus(o);
+  assert.equal(r.vert, false); assert.match(r.texte, /documents attendus 2026 et 2027/); assert.match(r.texte, /2026 : 1 manquant/);
+  const f = fichesDePassage(o, l);
+  assert.deepEqual(f.annees, [2026, 2027]);
+  assert.ok(f.fiches[0].aChercher.some((d) => d.an === 2026 && d.pourquoi === 'manquant'), 'la fiche de passage va chercher le papier 2026');
+  const { rapport } = await controleQuotidien({ lire, ecrire: async () => {}, sources: async () => JSON.parse(JSON.stringify(TEMOIN)), comparerFn: () => ({ lignes: 1, verifiees: 1, nonVerifiables: [], ecarts: [] }),
+    attendus: (x) => attendusDuJour({ lire, auj: x.date, annees: x.annees, etats }), maintenant: Date.parse('2027-01-15T05:00:00Z') });
+  assert.doesNotMatch(rapport.texte, /100 %/); assert.match(rapport.texte, /2026 : 1 manquant/);
+});
+
+test('V7 relecture : la liste est lue après les sources (jamais deux grosses lectures ensemble) et arrêtée au délai', async () => {
+  const ordre = [];
+  let signal = null;
+  const b = { lire: async () => null, ecrire: async () => {} };
+  await controleQuotidien({ ...b, sources: async () => { ordre.push('sources début'); await new Promise((r) => setTimeout(r, 20)); ordre.push('sources fin'); return JSON.parse(JSON.stringify(TEMOIN)); },
+    attendus: async () => { ordre.push('liste'); return listeAttendue({ liste: unSite(), an: 2026, auj: AUJ, cases: CASES }); }, maintenant: T });
+  assert.deepEqual(ordre, ['sources début', 'sources fin', 'liste']);
+  const lent = await controleQuotidien({ ...b, sources: async () => JSON.parse(JSON.stringify(TEMOIN)), attendus: (x) => { signal = x.signal; return new Promise(() => {}); }, delaiMs: 30, maintenant: T });
+  assert.match(lent.rapport.attendus.texte, /délai/);
+  assert.equal(signal && signal.aborted, true, 'la lecture est prévenue de s’arrêter');
+  const m = new Map([[CLE_LISTE, { sites: unSite(), version: 1 }]]), arret = new AbortController(); arret.abort();
+  await assert.rejects(attendusDuJour({ lire: async (k) => m.get(k) ?? null, auj: AUJ, etats: async () => ({}), signal: arret.signal }), /arrêtée par le délai/);
 });
