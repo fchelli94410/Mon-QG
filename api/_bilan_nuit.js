@@ -84,9 +84,9 @@ export function feux({ arrivee, vieuxManques = 0, compteur = null, demandes = []
 // ---------- Robot (op garde, quoi=bilan-nuit) ----------
 /**
  * Lit l'état, juge la nuit, écrit `nuit:<date>` et `compteur-nuits`. Dépendances injectables (tests).
- * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, robotsEnPanne?: () => Promise<any[]>, echeancesDuJour?: () => Promise<any[]>, archivesImpots?: () => Promise<{ nom: string, dossier: string }[]>, alertesAgenda?: () => Promise<{ quoi: string, bloquante: boolean }[]>, boites?: () => Promise<{ decl: string, message: string, bloquant: boolean }[]>, delaiArchivesMs?: number, maintenant?: number }} [o]
+ * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, robotsEnPanne?: () => Promise<any[]>, echeancesDuJour?: () => Promise<any[]>, archivesImpots?: () => Promise<{ nom: string, dossier: string }[]>, alertesAgenda?: () => Promise<{ quoi: string, bloquante: boolean }[]>, boites?: () => Promise<{ decl: string, message: string, bloquant: boolean }[]>, sourcesControle?: (o: { an: number }) => Promise<any>, controle?: (o: any) => Promise<any>, delaiArchivesMs?: number, delaiControleMs?: number, maintenant?: number }} [o]
  */
-export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, archivesImpots, alertesAgenda, boites, delaiArchivesMs = 20000, maintenant = Date.now() } = {}) {
+export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, archivesImpots, alertesAgenda, boites, sourcesControle, controle, delaiArchivesMs = 20000, delaiControleMs, maintenant = Date.now() } = {}) {
   const s = await import('./_souvenirs.js');
   const lit = lire || s.etatLire, ecrit = ecrire || s.etatEcrire;
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(maintenant));
@@ -104,7 +104,14 @@ export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, 
   const arrivee = (await lit('arrivee').catch(() => null))?.lignes || [];
   // R2 (CP32) : une règle gelée modifiée = alerte bloquante
   const { FISCALITE_BRUT } = await import('./_config.js'); const { gelsRompus } = await import('./_regles_gel.js');
-  const controles = gelsRompus(/** @type {any} */ (FISCALITE_BRUT)).map((g) => ({ decl: `règles ${g.an}`, message: `règle modifiée après le gel du ${g.date}`, bloquant: true }));
+  // V4 (06/12) : contrôle quotidien sans connexion aux sites (outil ↔ banque ↔ pièces rangées). Le jour sans rapport est vu ICI,
+  // par le passage suivant (rapport de la veille), avant que le contrôle du jour n'écrive le sien ; le contrôle tourne en parallèle
+  // des archives (bilan entier sous 60 s) ; son témoin est vérifié APRÈS coup.
+  const cq = await import('./_controle_quotidien.js');
+  const veille = await cq.rapportVeille({ lire: lit, date });
+  const enCours = Promise.resolve().then(() => (controle || cq.controleQuotidien)({ lire: lit, ecrire: ecrit, sources: sourcesControle, maintenant, ...(delaiControleMs ? { delaiMs: delaiControleMs } : {}) }))
+    .then((x) => (x && x.signaux) || [], (e) => [{ decl: 'contrôle quotidien', message: `n’a pas tourné : ${e.message}`, bloquant: true }]);
+  const controles = [...veille, ...gelsRompus(/** @type {any} */ (FISCALITE_BRUT)).map((g) => ({ decl: `règles ${g.an}`, message: `règle modifiée après le gel du ${g.date}`, bloquant: true }))];
   // S2 (CP27) : exercice clos recalculé ; un centime de différence = alerte bloquante
   controles.push(...await (await import('./_cloture.js')).verifierClotures({ lire: lit }).catch((e) => [{ decl: 'clôtures', message: `vérification impossible : ${e.message}`, bloquant: false }]));
   controles.push(...await archivesNuit({ lit, ecrit, archivesImpots, delaiArchivesMs, date }));
@@ -113,6 +120,10 @@ export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, 
     .then((al) => al.map((a) => ({ decl: 'agenda', message: a.quoi, bloquant: Boolean(a.bloquante) })), (e) => [{ decl: 'agenda', message: `calendrier illisible : ${e.message}`, bloquant: false }]));
   // COL15 (06/12) : boîte de facturation non lue depuis plus de 48 h, ou jamais connectée (cf@, Gmail) = alerte bloquante
   controles.push(...await (boites ? boites() : import('./_boites.js').then((b) => b.controlesBoitesNuit({ lire: lit, ecrire: ecrit, maintenant }))).catch((e) => [{ decl: 'boîtes mail', message: `contrôle impossible : ${e.message}`, bloquant: true }]));
+  // témoin : rapport du jour absent (contrôle pas lancé), témoin raté ou sources vides = bloquant ; état illisible = mineure (nouvel essai)
+  controles.push(...await enCours);
+  const temoin = await cq.verifierTemoin({ lire: lit, date });
+  if (!temoin.ok && !controles.some((c) => c.decl === 'contrôle quotidien' && c.bloquant && /n’a pas tourné|témoin/.test(c.message))) controles.push({ decl: 'contrôle quotidien', message: temoin.raison, bloquant: temoin.lecture });
   // V8 : contrôle du contrôle du mois absent ou pas bon = ligne visible (la tâche du mois est créée par le robot de sauvegarde)
   controles.push(...await Promise.all([lit('controle-du-controle'), import('./_controle_controle.js')]).then(([j, c]) => { const m = c.alerteDuMois(valeurEtat(j), date); return m ? [{ decl: 'contrôle du contrôle', message: m, bloquant: false }] : []; }, (e) => [{ decl: 'contrôle du contrôle', message: `trace illisible : ${e.message}`, bloquant: false }]));
   const nuit = jugerNuit({ sauvegarde, robotsEnPanne: robots, echeances: ech, arrivee, controles, maintenant });
