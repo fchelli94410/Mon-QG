@@ -19,9 +19,8 @@ on:
 permissions:
   id-token: write
   contents: read
-# 07/12 soir : UN seul passage à la fois, quel que soit l'outil (avant : un lancement par outil tournait en parallèle et saturait l'IA)
 concurrency:
-  group: pieces
+  group: pieces-${{ inputs.domaine || 'tous' }}
   cancel-in-progress: false
 jobs:
   fiches:
