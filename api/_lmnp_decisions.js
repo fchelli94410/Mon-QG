@@ -45,7 +45,7 @@ async function lignesOnglet(at, ws) {
 const onglet = (chemin, nom) => `${G}${cheminApi(chemin)}:/workbook/worksheets('${nom}')`;
 
 /** La ligne du pointage passe « décidé » tout de suite (la question disparaît) ; refaite au prochain passage du robot. */
-function appliquerAuPointage(p, cle, decision) {
+export function appliquerAuPointage(p, cle, decision) {
   for (const l of p.lignes) {
     if (l.cle === cle && (l.statut === 'à justifier' || l.parDefaut)) { // 06/12 : remplace aussi un défaut (course Bolt ou Uber)
       l.statut = 'décidé';
@@ -136,6 +136,9 @@ export async function ajouterChargeLMNP(at, an, l) {
   if (v.erreur) return v;
   const anR = Number(an) || Number(String(l.date).slice(0, 4));
   const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an: anR }, motif: l.motif }); // SEC1 ; V6
+  if (verrou && verrou.verrouillee && !/^\d{4}-\d\d-\d\d$/.test(String(v.valeurs[0]))) {
+    return { erreur: 'Année validée : la date doit avoir le jour (AAAA-MM-JJ).' }; // un mois seul ne se compare pas sûrement
+  }
   const chemin = L.registreChemin(anR), ws = onglet(chemin, 'Charges');
   return enFile(`registre|${chemin}|Charges`, async () => { // deux ajouts en même temps n'écrivent plus sur la même ligne
     const used = await lignesOnglet(at, ws);
@@ -146,13 +149,17 @@ export async function ajouterChargeLMNP(at, an, l) {
     const cle = `charge|${v.valeurs[0]}|${v.valeurs[1]}|${v.valeurs[4]}`;
     const { version } = await avecVersion({ verrou, cle, avant: null, apres: v.valeurs }, () => ecrirePlage(at, ws, `A${n}:J${n}`, [v.valeurs]));
     L.oublierChiffres();
+    L.oublierEtat(); // les commissions classent les entrées de l'état LMNP
     return { ok: true, registre: chemin, ligne: n, valeurs: v.valeurs, ...(version ? { version } : {}) };
   });
 }
-/** Même date : Excel peut rendre un numéro de série (45809 = 2025-06-01) ; les deux sont lues par dateRegistre. */
+/** Même date : Excel peut rendre un numéro de série (45809 = 2025-06-01) ; les deux sont lues par dateRegistre. Une date
+ * sans jour (« 2025-06 ») ou sans mois se compare au mois ou à l'année. */
 function memeDate(a, b) {
   const x = isoRegistre(dateRegistre(a)), y = isoRegistre(dateRegistre(b));
-  return x ? x === y : String(a) === String(b);
+  if (!x || !y) return String(a) === String(b);
+  const n = Math.min(x.length, y.length);
+  return x.slice(0, n) === y.slice(0, n);
 }
 const memeTexte = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 /** Ligne du registre qui a la même date, le même bien et le même objet. */
@@ -192,7 +199,8 @@ export async function majReportLMNP(at, an, nature, montant, remarque, { motif =
 
 /**
  * V6 (nuit) : valeur réelle d'une version du registre LMNP, relue dans la cellule (réconciliation, api/_porte.js).
- * charge|date|bien|objet : la ligne existe → sa valeur écrite ; report|nature : { montant, remarque } de la ligne.
+ * charge|date|bien|objet : la ligne relue (date lue par dateRegistre, montants en nombres), comparée telle quelle à « après »
+ * (un montant changé dans Excel = divergente) ; report|nature : { montant, remarque } de la ligne.
  * undefined = absente. @param {any} at @param {{ cle: string, ecritDans: number, apres: any }} v
  */
 export async function valeurRegistre(at, v) {
@@ -200,8 +208,15 @@ export async function valeurRegistre(at, v) {
   if (v.cle.startsWith('report|')) {
     const used = await lignesOnglet(at, onglet(chemin, 'Reports'));
     const r = ((used && used.values) || []).find((x, i) => i > 0 && String(x[0]).trim().toLowerCase() === v.cle.slice(7));
-    return r ? { montant: r[1], remarque: r[2] } : undefined;
+    return r ? { montant: Number(r[1]), remarque: String(r[2] ?? '') } : undefined;
   }
   const used = await lignesOnglet(at, onglet(chemin, 'Charges'));
-  return ligneDeCharge(used && used.values, v.apres) ? v.apres : undefined; // date ou montant relus en format Excel : la ligne trouvée suffit
+  const r = ligneDeCharge(used && used.values, v.apres);
+  return r ? ligneRelue(r, v.apres) : undefined;
+}
+/** Ligne Charges relue sous la forme écrite (ligneChargeValide) : date au format écrit si c'est la même, textes, nombres. */
+function ligneRelue(r, apres) {
+  const texte = (x) => String(x ?? '');
+  const date = memeDate(r[0], apres[0]) ? apres[0] : isoRegistre(dateRegistre(r[0])) || texte(r[0]);
+  return [date, r[1], texte(r[2]), texte(r[3]), texte(r[4]), Number(r[5]), Number(r[6]), texte(r[7]), texte(r[8]), texte(r[9])];
 }

@@ -234,7 +234,7 @@ export async function deciderEntreeLMNP(at, an, cle, decision, libelle, { motif 
       });
       if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
     });
-    L.oublierCaches();
+    L.oublierEtat(); // seul le cache de l'état LMNP (les points réglés restent)
     return version ? { ok: true, version } : { ok: true };
   });
 }

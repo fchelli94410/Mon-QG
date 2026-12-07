@@ -5,6 +5,7 @@
 
 // 06/12 (V6) : les écritures de Franck (décisions, charges, reports) sont dans api/_lmnp_decisions.js (porte d'écriture, file, versions)
 export { deciderPointage, deciderDoc, ajouterChargeLMNP, majReportLMNP } from './_lmnp_decisions.js';
+import { appliquerAuPointage } from './_lmnp_decisions.js';
 import { enFile } from './_porte.js'; // même file que les décisions sur « Pointage bancaire.json »
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
@@ -290,13 +291,21 @@ export async function deposerPointage(at, an, data) {
   an = Number(an);
   if (!data || !Array.isArray(data.lignes)) return { erreur: 'données illisibles' };
   const dep = data.depenses && typeof data.depenses === 'object' ? { lignes: (data.depenses.lignes || []).slice(0, 3000), ndf: (data.depenses.ndf || []).slice(0, 60), ecarts: (data.depenses.ecarts || []).slice(0, 500) } : undefined;
-  const corps = JSON.stringify({ an, maj: new Date().toISOString(), compte: data.compte || {}, lignes: data.lignes.slice(0, 3000), depenses: dep, ...(Array.isArray(data.entrees) ? { entrees: data.entrees.slice(0, 3000), entreesCoupees: Math.max(0, data.entrees.length - 3000), versements: (data.versements || []).slice(0, 1000) } : {}) }); // 06/12 (COL12) : entrées d'argent ; au-delà de 3000 : alerte, jamais tu
-  // 06/12 (V6) : dans la file du fichier (une décision de Franck en cours n'est ni effacée ni écrasée)
+  const p = /** @type {any} */ ({ an, maj: new Date().toISOString(), compte: data.compte || {}, lignes: data.lignes.slice(0, 3000), depenses: dep, ...(Array.isArray(data.entrees) ? { entrees: data.entrees.slice(0, 3000), entreesCoupees: Math.max(0, data.entrees.length - 3000), versements: (data.versements || []).slice(0, 1000) } : {}) }); // 06/12 (COL12) : entrées d'argent ; au-delà de 3000 : alerte, jamais tu
+  // 06/12 (V6) : dans la file du fichier ; les décisions du fichier sont réappliquées au moment du dépôt (une décision prise
+  // pendant le passage du robot n'est pas effacée). Décisions illisibles : dépôt tel quel, refait au prochain passage.
   await enFile(`fichier|${pointageChemin(an)}`, async () => {
+    const decisions = await lireJsonStrict(at, decisionsChemin(an)).catch((e) => {
+      if (e.reconnect) throw e;
+      console.warn('pointage : décisions non relues', e.message);
+      return {};
+    });
+    const aRefaire = Object.keys(decisions).filter((cle) => p.lignes.some((l) => l.cle === cle && (l.statut === 'à justifier' || l.parDefaut)));
+    for (const cle of aRefaire) appliquerAuPointage(p, cle, decisions[cle]);
     const r = await fetch(`${G}${cheminApi(pointageChemin(an))}:/content`, {
       method: 'PUT',
       headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' },
-      body: corps
+      body: JSON.stringify(p)
     });
     if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
   });

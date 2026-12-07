@@ -125,6 +125,33 @@ const confirmer = (l, id) => {
 const changerEtat = (id, champs) => (l) => ({ liste: l.map((x) => (x && x.id === id ? { ...x, ...champs } : x)) });
 const retirerId = (id) => (l) => ({ liste: l.filter((x) => !x || x.id !== id) });
 
+/** Ajoute une ligne (« AAAA : … ») au détail d'une tâche sans jamais la perdre : au-delà de `max` caractères, la ligne de la
+ * même année est remplacée, puis les plus anciennes sont retirées et résumées en tête (l'historique complet est dans les
+ * versions). La nouvelle ligne est toujours la dernière. @param {string} avant @param {string} ligne @param {number} [max] */
+export function ajouterLigne(avant, ligne, max = 1900) {
+  if (avant.includes(ligne)) return avant;
+  const RESUME = /^\((\d+) lignes? plus anciennes? retirées?/;
+  let lignes = avant ? avant.split(' · ') : [];
+  let retirees = 0;
+  if (lignes.length && RESUME.test(lignes[0])) retirees = Number(RESUME.exec(lignes[0])?.[1]) || 0;
+  lignes = lignes.filter((x) => !RESUME.test(x));
+  const texte = () => {
+    const resume = retirees ? [`(${retirees} ligne${retirees > 1 ? 's' : ''} plus ancienne${retirees > 1 ? 's' : ''} retirée${retirees > 1 ? 's' : ''} : historique complet dans les versions)`] : [];
+    return [...resume, ...lignes, ligne].join(' · ');
+  };
+  const annee = /^\d{4} : /.exec(ligne);
+  if (texte().length > max && annee) {
+    const avantFiltre = lignes.length;
+    lignes = lignes.filter((x) => !x.startsWith(annee[0]));
+    retirees += avantFiltre - lignes.length;
+  }
+  while (texte().length > max && lignes.length) {
+    lignes.shift();
+    retirees++;
+  }
+  return texte().slice(-max); // la nouvelle ligne (900 caractères au plus) reste entière
+}
+
 /** Tâche Mon QG du robot « garde » (null = cœur pas branché, à réessayer). Tâche déjà là (même source) : mode « remplacer » =
  * le nouveau détail la remplace (nouvelle réponse de Franck) ; mode « ajouter » = le détail est ajouté s'il n'y est pas
  * (autre année). Détail changé sur une tâche close : elle est rouverte (la nouvelle information reste visible).
@@ -141,7 +168,7 @@ export async function tacheGarde(t, mode = null, coeurTest = null) {
   if (!mode || !r || r.action !== 'maj' || !r.tache) return r;
   const avant = String(r.tache.detail || '');
   let detail = t.detail;
-  if (mode === 'ajouter') detail = avant.includes(t.detail) ? avant : [avant, t.detail].filter(Boolean).join(' · ').slice(0, 1900);
+  if (mode === 'ajouter') detail = ajouterLigne(avant, t.detail);
   if (detail === avant) return r;
   let tache = r.tache;
   if (tache.statut !== 'ouverte') tache = (await c.rouvrirTache(tache.id)).tache;
@@ -242,7 +269,7 @@ export async function reconcilierVersions({ decl, an, valeur, maintenant = Date.
   const r = { confirmees: 0, retirees: 0, divergentes: 0, taches: 0 };
   const creer = tache !== undefined ? tache : (t) => tacheGarde(t, 'ajouter');
   const toutes = await versionsDe(decl, an, null, lireEtat || null);
-  const clesAvecTache = new Set(toutes.filter((x) => x.etat === 'divergente' && x.tacheFaite).map((x) => x.cle));
+  const clesAvecTache = new Set(); // clés déjà signalées CETTE nuit (un appel par clé et par nuit)
   for (const v of toutes.filter((x) => ['en attente', 'à confirmer', 'divergente'].includes(x.etat))) {
     let reel;
     try {
@@ -264,7 +291,8 @@ export async function reconcilierVersions({ decl, an, valeur, maintenant = Date.
     }
     if (v.etat === 'divergente' && v.tacheFaite) continue; // déjà signalée
     if (v.etat === 'à confirmer') r.divergentes++;
-    let tacheFaite = !!v.tacheFaite || clesAvecTache.has(v.cle) || creer === null;
+    // chaque nouvelle divergence est signalée (tâche de la clé rouverte, ligne ajoutée), même si une ancienne l'a déjà été
+    let tacheFaite = clesAvecTache.has(v.cle) || creer === null;
     if (!tacheFaite && creer) {
       tacheFaite = await creer(tacheDivergence(decl, an, v, reel)).then((x) => Boolean(x), (e) => {
         console.warn('tâche version divergente', (e && e.message) || e);

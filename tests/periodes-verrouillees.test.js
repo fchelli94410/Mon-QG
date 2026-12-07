@@ -412,7 +412,7 @@ test('relecture 3, constat 2 : correction suivante légitime ≠ divergence ; vr
 
 test('relecture 3, constat 2 : versions du registre (charge, report) relues dans la cellule ; réconciliation au début de papiers()', async () => {
   const { valeurRegistre } = await import('../api/_lmnp_decisions.js');
-  const charges = { address: 'Charges!A1:J2', values: [['Date', 'Bien', 'Catégorie', 'Fournisseur', 'Objet'], ['2025-06-01', 'Arles', 'Divers', 'Leroy', 'Ampoules']] };
+  const charges = { address: 'Charges!A1:J2', values: [['Date', 'Bien', 'Catégorie', 'Fournisseur', 'Objet'], ['2025-06-01', 'Arles', 'Divers', 'Leroy', 'ampoules', 12, 12, 'Charge', '', '']] };
   const reports = { address: 'Reports!A1:C2', values: [['Nature', 'Montant', 'Remarque'], ['Amortissements reportés', 1200, 'liasse corrigée']] };
   const fichiers = { "worksheets('Charges')/usedRange": charges, "worksheets('Reports')/usedRange": reports };
   await avecFaux({}, fichiers, async () => {
@@ -523,7 +523,7 @@ test('relecture 4 : majReportLMNP refuse un montant hors format (V8), avant tout
 
 test('relecture 4 : date du registre rendue en numéro par Excel (45809 = 2025-06-01) : doublon vu, version confirmée', async () => {
   const { valeurRegistre } = await import('../api/_lmnp_decisions.js');
-  const charges = { address: 'Charges!A1:J2', values: [['Date', 'Bien', 'Catégorie', 'Fournisseur', 'Objet'], [45809, 'Arles', 'Divers', 'Leroy', 'Ampoules']] };
+  const charges = { address: 'Charges!A1:J2', values: [['Date', 'Bien', 'Catégorie', 'Fournisseur', 'Objet'], [45809, 'Arles', 'Divers', 'Leroy', 'ampoules', 12, 12, 'Charge', '', '']] };
   await avecFaux({}, { "worksheets('Charges')/usedRange": charges }, async ({ ecrits }) => {
     const apres = ['2025-06-01', 'Arles', 'Divers', 'Leroy', 'ampoules', 12, 12, 'Charge', '', ''];
     assert.deepEqual(await valeurRegistre('t', { cle: 'charge|2025-06-01|Arles|ampoules', ecritDans: 2025, apres }), apres);
@@ -563,4 +563,91 @@ test('relecture 4 : tâche « même source » close = rouverte et détail ajout�
   e.m.set('verrou-alertes', [{ id: 'lmnp:2025:rien-en-trop-ndf:abc:xyz', texte: 'LMNP 2025 : année validée', faite: false, pieces: [{ id: 'D1', nom: 'débit 1' }] }]);
   await relancerAlertes({ lireEtat: e.lire, ecrireEtat: e.ecrire, tache: async (t) => { taches.push(t); return { action: 'cree' }; } });
   assert.match(taches[0].detail, /Débits : débit 1\./);
+});
+
+// ---------- 5e relecture ----------
+test('relecture 5, scénario 1 : 2e divergence de la même clé (tâche déjà faite et close) = nouvel appel, une fois par nuit', async () => {
+  const e = faussesCles({ 'signature:fci:2025': SIG });
+  const v = (id, etat, apres, quand, plus = {}) => ({ id, cle: 'k', etat, avant: 'x' + id, apres, quand, motif: MOTIF, signature: SIG.empreinte, ...plus });
+  e.m.set('versions:fci:2025', [
+    v('d1', 'divergente', 'y', '2026-12-05T08:00:00Z', { tacheFaite: true, reel: 'autre' }),
+    v('d2', 'à confirmer', 'z', '2026-12-06T08:00:00Z'),
+    v('d3', 'à confirmer', 'w', '2026-12-06T08:10:00Z')
+  ]);
+  const taches = [];
+  const tache = async (t) => {
+    taches.push(t);
+    return { action: 'maj' };
+  };
+  const n = await reconcilierVersions({ decl: 'fci', an: 2025, valeur: async () => 'autre', maintenant: now, lireEtat: e.lire, ecrireEtat: e.ecrire, tache });
+  assert.equal(n.taches, 1, 'la nouvelle divergence est signalée malgré la tâche déjà faite');
+  assert.equal(taches.length, 1, 'un seul appel pour la clé cette nuit');
+  assert.match(taches[0].detail, /devait écrire "z"/);
+  assert.deepEqual((await versionsDe('fci', 2025, 'k', e.lire)).map((x) => x.tacheFaite), [true, true, true]);
+});
+
+test('relecture 5, scénario 2 : charge de 12 € changée en 999 dans Excel = divergente, pas confirmée', async () => {
+  const { valeurRegistre } = await import('../api/_lmnp_decisions.js');
+  const apres = ['2025-06-01', 'Arles', 'Divers', 'Leroy', 'ampoules', 12, 12, 'Charge', '', ''];
+  const ligne = (montant) => ({ address: 'Charges!A1:J2', values: [['Date'], [45809, 'Arles', 'Divers', 'Leroy', 'ampoules', montant, montant, 'Charge', '', '']] });
+  await avecFaux({}, { "worksheets('Charges')/usedRange": ligne(12) }, async () => {
+    assert.deepEqual(await valeurRegistre('t', { cle: 'charge|2025-06-01|Arles|ampoules', ecritDans: 2025, apres }), apres, 'même ligne : confirmée');
+  });
+  await avecFaux({}, { "worksheets('Charges')/usedRange": ligne(999) }, async () => {
+    const e = faussesCles();
+    e.m.set('versions:lmnp:2025', [{ id: 'c1', cle: 'charge|2025-06-01|Arles|ampoules', etat: 'à confirmer', avant: null, apres, ecritDans: 2025, decl: 'lmnp', quand: '2026-12-06T08:00:00Z', motif: MOTIF }]);
+    const n = await reconcilierVersions({ decl: 'lmnp', an: 2025, valeur: (x) => valeurRegistre('t', x), lireEtat: e.lire, ecrireEtat: e.ecrire, tache: null });
+    assert.deepEqual([n.confirmees, n.divergentes], [0, 1]);
+    assert.equal((await versionsDe('lmnp', 2025, null, e.lire))[0].reel[5], 999);
+  });
+});
+
+test('relecture 5, scénario 3 : mois seul contre date Excel = comparé au mois ; date sans jour refusée sur une année signée', async () => {
+  const charges = { address: 'Charges!A1:J2', values: [['Date'], [45809, 'Arles', 'Divers', 'Leroy', 'ampoules', 12, 12, 'Charge', '', '']] };
+  await avecFaux({}, { "worksheets('Charges')/usedRange": charges }, async ({ ecrits }) => {
+    const r = await ajouterChargeLMNP('t', 2025, { date: '2025-06', bien: 'Arles', fournisseur: 'Leroy', objet: 'ampoules', montant: 12 });
+    assert.match(r.erreur, /existe déjà/, 'pas de 3e ligne en doublon');
+    assert.equal(ecrits.length, 0);
+  });
+  await avecFaux({ 'signature:lmnp:2025': { ...SIG, declaration: 'lmnp' } }, { "worksheets('Charges')/usedRange": charges }, async ({ ecrits }) => {
+    const r = await ajouterChargeLMNP('t', 2025, { date: '2025-07', bien: 'Arles', fournisseur: 'Leroy', objet: 'peinture', montant: 30, motif: 'facture retrouvée après signature' });
+    assert.match(r.erreur, /jour/);
+    assert.equal(ecrits.length, 0);
+  });
+});
+
+test('relecture 5, scénario 4 : ajouterChargeLMNP vide aussi l’état ; deciderEntreeLMNP ne vide que l’état', async () => {
+  const { readFileSync } = await import('node:fs');
+  const dec = readFileSync(new URL('../api/_lmnp_decisions.js', import.meta.url), 'utf8');
+  const i = dec.indexOf('export async function ajouterChargeLMNP('), fin = dec.indexOf('\nexport ', i + 10);
+  assert.match(dec.slice(i, fin), /L\.oublierChiffres\(\);[\s\S]*L\.oublierEtat\(\);/);
+  const ent = readFileSync(new URL('../api/_lmnp_entrees.js', import.meta.url), 'utf8');
+  const j = ent.indexOf('export async function deciderEntreeLMNP(');
+  assert.match(ent.slice(j), /L\.oublierEtat\(\)/);
+  assert.doesNotMatch(ent.slice(j, ent.indexOf('\n}\n', j)), /oublierCaches/);
+});
+
+test('relecture 5, scénario 5 : détail au plafond = ligne de l’année remplacée, plus anciennes résumées, nouvelle ligne jamais perdue', async () => {
+  const { ajouterLigne } = await import('../api/_porte.js');
+  const long = (an, c) => `${an} : ${c.repeat(500)}`;
+  const avant = [long(2022, 'a'), long(2023, 'b'), long(2024, 'c')].join(' · ');
+  const r1 = ajouterLigne(avant, long(2023, 'n'));
+  assert.ok(r1.length <= 1900);
+  assert.ok(r1.endsWith(long(2023, 'n')), 'nouvelle ligne entière, à la fin');
+  assert.ok(!r1.includes(long(2023, 'b')), 'ligne de la même année remplacée');
+  const r2 = ajouterLigne(r1, long(2025, 'm'));
+  assert.ok(r2.length <= 1900);
+  assert.ok(r2.endsWith(long(2025, 'm')));
+  assert.match(r2, /^\(\d+ lignes? plus anciennes? retirées? : historique complet dans les versions\)/);
+  assert.equal(ajouterLigne(r2, long(2025, 'm')), r2, 'déjà là : rien ne change');
+});
+
+test('relecture 5, scénario 6 : deposerPointage réapplique les décisions du fichier au moment du dépôt', async () => {
+  const { deposerPointage } = await import('../api/_lmnp.js');
+  await avecFaux({}, { 'décisions.json': { 'BRED|2026-05-02|12,00': 'perso' } }, async ({ ecrits }) => {
+    const data = { compte: { 'à justifier': 2 }, lignes: [{ cle: 'BRED|2026-05-02|12,00', statut: 'à justifier' }, { cle: 'BRED|2026-05-03|15,00', statut: 'à justifier' }] };
+    assert.deepEqual(await deposerPointage('t', 2026, data), { ok: true });
+    const fin = JSON.parse(ecrits.filter((x) => /bancaire\.json/.test(x.url)).pop().body);
+    assert.deepEqual(fin.lignes.map((l) => [l.statut, l.raison || null]), [['décidé', 'perso'], ['à justifier', null]]);
+  });
 });
