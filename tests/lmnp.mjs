@@ -95,10 +95,10 @@ assert.deepEqual(controleQuotesParts(ch, BIENS).filter((x) => !x.ok).map((x) => 
 assert.equal(controleQuotesParts(ch, BIENS).filter((x) => x.ok).length, 21);
 assert.ok(controleQuotesParts(ch, BIENS).filter((x) => !x.ok).every((x) => x.etat === 'a_noter' && !x.bloquant));
 assert.equal(controleQuotesParts(ch, BIENS).filter((x) => /demi-centime exact/.test(x.nom)).length, 2);
-// 06/12 (L2, L7, L14) : liasse 2026 avec ses recoupements : plaquette 2026 et FEC 2026 « à venir », prix d'achat hors terrain à renseigner
+// 06/12 (L2, L7, L14) : liasse 2026 avec ses recoupements : prix d'achat hors terrain à renseigner
 // 07/12 (L14) : plus de grand livre du cabinet dès l'exercice 2026 (D01) : « sans objet », non bloquant
 const li26 = liasseLMNP(ch, { immobilisations: obj(j.Immobilisations), bilan: obj(j['Bilan N-1']), verifs: { an: 2026, fecPrec: null, fecAn: null, grandLivre: null } });
-assert.deepEqual([...new Set(li26.recoupements.filter((x) => !x.ok).map((x) => x.etat))].sort(), ['a_noter', 'a_venir', 'inconnu', 'sans_objet']); // 07/12 (DC24) : plaquette 2026 sans objet (D01)
+assert.deepEqual([...new Set(li26.recoupements.filter((x) => !x.ok).map((x) => x.etat))].sort(), ['a_noter', 'inconnu', 'sans_objet']); // 07/12 (DC24, D01) : plaquette et grand livre 2026 sans objet, plus rien « à venir »
 assert.equal(li26.points.filter((p) => /^À noter \(non bloquant\)/.test(p)).length, 5);
 assert.ok(li26.controles.some((x) => !x.ok && /prix d'achat hors terrain|composants/i.test(x.libelle)), 'composants non vérifiés = bloquant');
 assert.ok(!li26.controles.some((x) => /à venir/.test(x.libelle)), 'à venir : pas bloquant');
