@@ -137,7 +137,7 @@ export function statutDeControle(lecture, { attendu, clos = false, verifiable = 
 // tranchée par Franck (sans objet, introuvable) = non vérifiable (aucune source ne peut le confirmer) ; dossier non lu = contrôle impossible.
 /** @param {any} c case ; @param {{ lu_le?: string, panne?: boolean, clos?: boolean }} [o] */
 export function statutDeCase(c, { lu_le, panne = false, clos = false } = {}) {
-  const preuve = c.etat === 'ok' && ((Array.isArray(c.fichiers) && c.fichiers.length > 0) || !!(c.preuve && c.preuve.type === 'pointage'));
+  const preuve = c.etat === 'ok' && !c.presume && ((Array.isArray(c.fichiers) && c.fichiers.length > 0) || !!(c.preuve && c.preuve.type === 'pointage')); // présumé sans mouvement (pas de relevé lu) : jamais vert
   const tranche = !c.banque && !(c.connu && c.connu.prouve) && (c.decision === 'sansobjet' || c.decision === 'introuvable' || c.etat === 'introuvable'); // décision de Franck seulement (pas une preuve du code)
   const due = preuve || c.etat === 'manque' || c.etat === 'a_reverifier';
   if (!due && !tranche && !clos) return statutDeControle(null);

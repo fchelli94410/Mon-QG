@@ -117,7 +117,7 @@ export function appliquerCaseGenerique(etat, generique, ids) {
     if (m.aVerifierControle) return { ...c, etat: 'a_verifier', generique: true, motif: `${m.aVerifierControle} débit${m.aVerifierControle > 1 ? 's' : ''} pris par le nom d'un papier dont le contrôle n'est pas lu (montant non vérifié)` };
     if (m.recents) return { ...c, etat: 'a_verifier', generique: true, motif: `${m.recents} débit${m.recents > 1 ? 's' : ''} à justifier depuis moins de ${DELAI_JUSTIFIER} jours (pas encore rouge) : ${m.exemples.join(' ; ')}` };
     const pres = m.presumes ? ` ; compte${m.presumes.length > 1 ? 's' : ''} ${m.presumes.join(', ')} : présumé sans mouvement (pas de relevé, aucun virement avec ce compte ce mois)` : '';
-    return { ...c, etat: 'ok', generique: true, preuve: preuve(m), motif: (m.total ? `${m.total} débit${m.total > 1 ? 's' : ''} du mois, tous jugés (papier, règle ou décision)` : 'aucun débit ce mois sur les relevés') + pres };
+    return { ...c, etat: 'ok', generique: true, preuve: preuve(m), ...(m.presumes && m.presumes.length ? { presume: true } : {}), motif: (m.total ? `${m.total} débit${m.total > 1 ? 's' : ''} du mois, tous jugés (papier, règle ou décision)` : 'aucun débit ce mois sur les relevés') + pres };
   };
   let change = false;
   const groupes = etat.groupes.map((gr) => {

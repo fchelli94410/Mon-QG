@@ -196,7 +196,7 @@
       aConf ? `banque : ${aConf} débit${pl(aConf)} à confirmer (taux estimé)` : '', aCtl ? `banque : ${aCtl} débit${pl(aCtl)} à vérifier (contrôle non lu)` : '',
       fdv ? `banque : ${fdv} facture${pl(fdv)} en devise sans débit sûr` : '', disp ? `${disp} facture${pl(disp)} : fichier disparu` : '',
       dispNj ? 'fichiers disparus non vérifiés' : '', sig === null ? 'feuille à signer' : '',
-      m.controle && m.controle.nonVerifiables > 0 ? `${m.controle.nonVerifiables} case${pl(m.controle.nonVerifiables)} non vérifiable${pl(m.controle.nonVerifiables)} par le contrôle` : ''].filter(Boolean); // point 34 (V4) : jamais 100 % tant qu'une case n'est pas vérifiée
+      m.controle && m.controle.nonVerifiables > 0 ? `${m.controle.nonVerifiables} case${pl(m.controle.nonVerifiables)} non vérifiée${pl(m.controle.nonVerifiables)} par le contrôle` : ''].filter(Boolean); // point 34 (V4) : jamais 100 % tant qu'une case n'est pas vérifiée
     return { ...a, pct: autres.length ? Math.min(a.pct, 99) : a.pct, autres };
   }
   function blocArrivee() {

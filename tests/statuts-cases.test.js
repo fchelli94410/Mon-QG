@@ -64,7 +64,7 @@ test('les écrans affichent la date de dernière vérification (heure de Paris) 
     const s = readFileSync(p, 'utf8');
     assert.match(s, /Dernière vérification le/);
     assert.match(s, /timeZone: 'Europe\/Paris'/);
-    assert.match(s, /vérifiées \/ \$\{k\.nonVerifiables\} non vérifiables/);
+    assert.match(s, /vérifiées \/ \$\{k\.nonVerifiables\} non vérifiées/);
     assert.match(s, /pct0 >= 100 \? 99/);
     assert.doesNotMatch(s, /Vérifié à \$\{maj\}/);
   }
@@ -85,4 +85,8 @@ test('relecture : à l\'écran des sociétés, les statuts sont posés après la
   const i = s.indexOf('boitesDeLEcran(data'), j = s.indexOf('data.controle = poserStatuts(data.groupes'), k = s.indexOf('appliquerCaseGenerique(data');
   assert.ok(k > 0 && i > k && j > i, 'poserStatuts après appliquerCaseGenerique et boitesDeLEcran');
   assert.match(readFileSync('public/comptes.js', 'utf8'), /m\.controle\.nonVerifiables > 0/);
+});
+
+test('relecture 2 : mois « présumé sans mouvement » (pas de relevé lu) jamais vert', () => {
+  assert.equal(statutDeCase({ etat: 'ok', presume: true, preuve: { type: 'pointage' } }, { lu_le: LE }), 'non vérifié');
 });
