@@ -91,8 +91,16 @@
     let h = '';
     if (dem) { const d = dem.demande; const t = `Demandé${d.a ? ' à ' + d.a : ''} le ${jjmm(d.date)}${lib(demandees)}${dem.malAdresse ? ' ⚠ ' + dem.malAdresse : ''}`; h = `<br><span class="ou">${d.lien ? `<a href="${esc(d.lien)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t)}</span>`; }
     if (!reste.length) return h;
-    if (doc && doc.collecte === 'toi') return h + `<br><span class="ou">${esc('À récupérer toi-même' + (dem ? lib(reste) : ''))}</span>`;
-    return h + `<br><span class="ou" style="color:var(--manque)">${esc('Pas encore demandé' + (dem ? lib(reste) : ''))}</span>`;
+    // 07/12 : « à produire » (Mon QG le fabrique pour l'exercice), « à retrouver » (papier déjà envoyé ou établi : mails, OneDrive,
+    // infogreffe) : jamais « pas encore demandé ». Relecture F5 : une ligne qui mêle plusieurs cas les dit case par case
+    const produire = reste.filter((c) => c.aProduire), retrouver = reste.filter((c) => !c.aProduire && c.aRetrouver), autres = reste.filter((c) => !c.aProduire && !c.aRetrouver);
+    const melange = [produire, retrouver, autres].filter((l) => l.length).length > 1 || !!dem;
+    const lib2 = (l) => (melange && plusieurs && l.length ? ` (${l.map((c) => c.libelle).join(', ')})` : '');
+    if (produire.length) h += `<br><span class="ou">${esc('À produire par Mon QG' + lib2(produire))}</span>`;
+    if (retrouver.length) h += `<br><span class="ou">${esc('À retrouver (mails, OneDrive, infogreffe…)' + lib2(retrouver))}</span>`;
+    if (!autres.length) return h;
+    if (doc && doc.collecte === 'toi') return h + `<br><span class="ou">${esc('À récupérer toi-même' + lib2(autres))}</span>`;
+    return h + `<br><span class="ou" style="color:var(--manque)">${esc('Pas encore demandé' + lib2(autres))}</span>`;
   }
 
   // Liste « à récupérer » : un document manquant par ligne, périodes regroupées, avec les 2 réponses possibles

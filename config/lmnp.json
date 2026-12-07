@@ -1288,6 +1288,20 @@
      "ou": "Fideliance, puis calculé par l’outil"
     },
     {
+     "id": "grandlivre",
+     "nom": "Grand livre et FEC de l’exercice (cabinet), pour la comparaison compte par compte (L14)",
+     "freq": "an-1",
+     "limite": 6,
+     "mots": {
+      "re": "grand livre|gd livre|\\bfec|[ée]critures comptables"
+     },
+     "collecte": "mail",
+     "ou": "mails reçus de Fideliance (pièces jointes : grand livre 2025 du 25/11/2026, FEC 2025 du 02/12/2026), puis OneDrive ; leur demander seulement si introuvable",
+     "aPartirDe": {
+      "2026": { "absent": true, "absentRaison": "exercice 2026 et suivants : plus de cabinet (décision D01), grand livre et FEC produits par Mon QG à partir des écritures : rien à collecter" }
+     }
+    },
+    {
      "id": "siret",
      "nom": "Avis de situation SIRENE (n° SIRET de l’activité)",
      "freq": "unique",
@@ -1955,6 +1969,13 @@
  },
  "preuvesDepot": {
   "_note": "L6 (07/12/2026) : preuve qu'un amortissement a été réellement déduit, par année : { \"2026\": { \"fichier\": chemin de la liasse déposée, \"page\": page de l'état 39 C par bien, \"depot\": date de dépôt AAAA-MM-JJ (accusé de réception), \"parBien\": { \"Arles\": déduit de l'année en euros, lu dans la liasse } } }. Date de dépôt réelle et après le 31/12 de l'année ; le nom du fichier ne cite pas d'autre année (date de rangement en tête mise à part) ; montant ≥ 0 à 2 décimales au plus. Année sans entrée valable = « non vérifié » ; liasse ≠ calcul = « vérifié, écart » (pas de minoration chiffrée). Rien n'est rempli tant qu'une liasse déposée n'a pas été lue (api/_suivi_deduits.js). Le cumul d'ouverture d'un bien (cumulOuverture › parBien) devient vérifié quand sa source porte aussi \"depot\" et \"deduitLiasse\" (montant de la liasse, égal à \"deduit\")."
+ },
+ "cabinet": {
+  "_note": "07/12/2026 (L14, données d'entrée) : dernier exercice tenu par un cabinet (Fideliance). Jusqu'à lui, le grand livre et le FEC sont ceux du cabinet : cherchés d'abord dans ses mails reçus et dans OneDrive, demandés à Fideliance seulement s'ils sont introuvables (dernier recours). Après lui : produits par Mon QG, rien à demander.",
+  "dernierExercice": 2025,
+  "source": "docs/DECISIONS.md D01 (plus d'expert-comptable dès l'exercice 2026)",
+  "ouGrandLivre": "mails reçus de Fideliance (pièce jointe, ex. grand livre 2025 du 25/11/2026), puis OneDrive ; Fideliance seulement si introuvable",
+  "ouFEC": "mails reçus de Fideliance (pièce jointe, ex. FEC 2025 du 02/12/2026), puis OneDrive ; Fideliance seulement si introuvable"
  },
  "ecartsGrandLivreFEC": {
   "_note": "L14 (06/12/2026) : écarts grand livre − FEC expliqués, par année puis par compte : { \"2026\": { \"606100\": { \"ecart\": grand livre − FEC en euros, \"raison\": \"…\" } } }. Un écart non nul sans explication du même montant bloque."

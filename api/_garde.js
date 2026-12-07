@@ -6,6 +6,7 @@
 //  - quoi=alerte : un robot a échoué (ou l'appli ne répond plus après une mise en ligne) → une tâche du jour pour
 //    Franck, une seule par robot et par jour, avec le lien du passage raté, + une ligne de journal.
 import { DEMANDES } from './_config.js';
+import { dernierRecoursDe } from './_papiers_demandes.js'; // 07/12 (2e relecture F-e)
 export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat', 'qg_pieces']; // 05/12 : + fiches des pièces (choix de Franck dedans)
 export const PAGE = 1000;
 // 07/12 (CON2) : règles des secrets dans api/_secret.js (partagées avec l'export complet, scripts/export-compta.mjs)
@@ -205,6 +206,12 @@ export function papiersJamaisDemandes(etats, auj = new Date().toISOString().slic
       for (const c of doc.cases || []) {
         let suite = null;
         if (c.aDemander) suite = doc.collecte === 'toi' ? ` : à récupérer toi-même (${doc.ou || '?'})` : '';
+        else if (c.aRetrouver) {
+          // 07/12 (2e relecture F-e) : toujours introuvable 30 jours après la date attendue : demande au comptable en dernier recours
+          // (brouillon préparé par Claude, jamais envoyé), seulement si « ou » le nomme pour une société qu'il tient
+          const recours = c.limite && String(c.limite) < limite ? dernierRecoursDe(doc, DEMANDES, sid) : null;
+          suite = ` : à retrouver (${c.aRetrouver})${recours ? ` ; toujours introuvable 30 jours après le ${jj(c.limite)} : à demander à ${recours.nom} (dernier recours, brouillon seulement)` : ''}`;
+        }
         else if (c.malAdresse) suite = ` : demandé à ${c.demande.a || '?'} le ${jj(c.demande.date)}, mais ${c.malAdresse}`;
         else if ((c.etat === 'manque' || c.etat === 'introuvable') && c.demande && String(c.demande.date) < limite) suite = ` : demandé le ${jj(c.demande.date)}, pas reçu → relancer`;
         if (suite === null) continue;
@@ -220,7 +227,9 @@ export function papiersJamaisDemandes(etats, auj = new Date().toISOString().slic
 /** @param {string[]} liste @param {string} quand @param {string | number} [an] */
 export function textePapiers(liste, quand, an = '') {
   // 04/12 (audit) : plus de coupure au milieu d'une ligne : on s'arrête à une ligne entière et on dit « … et N autres »
-  const fin = '. Dire à Claude : « prépare les demandes des papiers manquants ».', MAX = 1000, pris = [];
+  // 07/12 (relecture G4) : un papier « à retrouver » se cherche d'abord (chercher_document : mails, OneDrive) ; jamais poussé à la demande
+  const aRetrouver = liste.some((l) => / : à retrouver \(/.test(l));
+  const fin = aRetrouver ? '. Dire à Claude : « cherche les papiers à retrouver (mails, OneDrive), puis prépare les demandes des autres papiers manquants » ; Fideliance seulement en dernier recours.' : '. Dire à Claude : « prépare les demandes des papiers manquants ».', MAX = 1000, pris = [];
   for (let i = 0; i < liste.length; i++) {
     const reste = liste.length - i - 1;
     if (([...pris, liste[i]].join(' ; ') + (reste ? ` ; … et ${reste} autres` : '') + fin).length > MAX) break;
@@ -228,7 +237,7 @@ export function textePapiers(liste, quand, an = '') {
   }
   const n = liste.length - pris.length;
   return {
-    titre: `${an ? an + ' : ' : ''}${liste.length} papier${liste.length > 1 ? 's' : ''} à demander, relancer ou récupérer (brouillons par Claude)`,
+    titre: `${an ? an + ' : ' : ''}${liste.length} papier${liste.length > 1 ? 's' : ''} à ${aRetrouver ? 'retrouver, ' : ''}demander, relancer ou récupérer (brouillons par Claude)`,
     detail: pris.join(' ; ') + (n ? `${pris.length ? ' ; ' : ''}… et ${n} autre${n > 1 ? 's' : ''}` : '') + fin,
     source_id: `papiers:${an ? an + ':' : ''}${String(quand || '').slice(0, 10)}`
   };

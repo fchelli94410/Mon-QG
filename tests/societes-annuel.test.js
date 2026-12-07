@@ -198,6 +198,10 @@ test('S7 : déclarations de FCI = écritures : 4457x en net (avoirs déduits), 4
   assert.equal(faux.lignes.find((l) => l.id === 'collectee').ecart, 1);
   // avoir oublié (TVA prise en crédits seulement) : 200 € déclarés ≠ 190 € nets
   assert.equal(rapprocherTVA(annuelle, fecTVA(), [{ ...decl[0], collectee: 200 }], { an: 2026 }).etat, 'ecart');
+  // 07/12 (2e relecture M-a) : déclaration ancienne avec un montant hors de la ligne de son libellé : jamais vert, « à vérifier »
+  const douteuse = rapprocherTVA(annuelle, fecTVA(), [{ ...decl[0], horsContexte: ['collectee'] }], { an: 2026 });
+  assert.equal(douteuse.etat, 'a_verifier');
+  assert.match(douteuse.points.find((p) => /à relire/.test(p.titre)).detail, /collectee.*pas sur la ligne/);
 });
 
 test('S7 : liquidation de décembre passée en janvier N+1 : écart sur le net à payer « à vérifier », pas « écart »', () => {
@@ -211,8 +215,15 @@ test('S7 : liquidation de décembre passée en janvier N+1 : écart sur le net �
 
 test('S7 : périodicité inconnue ou période manquante = à compléter ; montant illisible = refusé', () => {
   const p = rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodicite: null } }, fecTVA(), decl, { an: 2026 });
-  assert.equal(p.etat, 'a_completer');
+  assert.equal(p.etat, 'a_completer', 'une période « 2026 » sans formulaire lu ne prouve pas une CA12 : périodicité jamais devinée');
   assert.equal(p.ok, false);
+  assert.ok(p.aCollecter.some((x) => x.qui === 'Franck' && /périodicité/.test(x.quoi)));
+  // 07/12 (relecture G2) : CA12 lue = annuelle, sauf si l'indice de l'année (prélèvement 3310CA3 de 2026) dit CA3 : inconnue
+  const ca12 = [{ ...decl[0], formulaire: 'CA12' }];
+  assert.equal(rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodicite: null, indices: {} } }, fecTVA(), ca12, { an: 2026 }).etat, 'egal');
+  const contredit = rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodicite: null } }, fecTVA(), ca12, { an: 2026 });
+  assert.equal(contredit.etat, 'a_completer');
+  assert.match(contredit.periodicite.contradiction, /CA12.*3310CA3.*CA3/);
   const vide = genererFEC([E('OD1', '2026-01-10', [L('627500', 100, 0), L('512000', 0, 100)])], { an: 2026 }).texte;
   const m = Array.from({ length: 11 }, (_, i) => ({ periode: `2026-${String(i + 1).padStart(2, '0')}`, collectee: 0, deductible: 0, netAPayer: 0 }));
   assert.equal(rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodicite: 'mensuelle' } }, vide, m, { an: 2026 }).etat, 'a_completer');

@@ -177,7 +177,8 @@ test('recoupementsLMNP : 2026 sans plaquette ni FEC 2026 → plaquette sans obje
   const ch = chDe('Saint-Maurice', [ligne(157275, 100812)]);
   const r = recoupementsLMNP({ an: 2026, ch, liasse: LIASSE, fecPrec: FEC25, fecAn: null, grandLivre: null, cfg });
   const codes = new Set(r.map((x) => x.code));
-  for (const c of ['plaquette_sans_objet', 'gl_fec_a_venir', 'prix_a_renseigner', 'quote_part_a_noter']) assert.ok(codes.has(c), c);
+  // 07/12 (D01) : plaquette et grand livre du cabinet sans objet dès 2026
+  for (const c of ['plaquette_sans_objet', 'grand_livre_sans_objet', 'prix_a_renseigner', 'quote_part_a_noter']) assert.ok(codes.has(c), c);
   assert.ok(r.every((x) => x.exigence && ['L2', 'L7', 'L8', 'L14'].includes(x.exigence)));
   assert.ok(!r.some((x) => x.ok && !['ok', 'explique'].includes(x.etat)), 'vert seulement si vérifié');
   const close = recoupementsLMNP({ an: 2026, ch, liasse: LIASSE, fecPrec: FEC25, fecAn: null, grandLivre: null, cfg, close: true });

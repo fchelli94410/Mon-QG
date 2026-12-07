@@ -70,8 +70,18 @@ export function nomsCommuns(etats) {
 /** @param {any} [cfg] */
 export const groupesNonSuivis = (cfg = DEMANDES) => new Set((cfg.sci2072 || []).filter((s) => s.suivi === false).map((s) => s.groupe));
 
+// 07/12 (2e relecture F-e) : destinataire du dernier recours d'un papier « à retrouver » : le comptable déclaré si « ou » le nomme
+// et qu'il tient la société (Fideliance : FCI et Chelsy Invest) ; sinon personne (Claude cherche encore, ligne de la garde).
+/** @param {any} doc @param {any} [cfg] @param {string} [societe] */
+export function dernierRecoursDe(doc, cfg = DEMANDES, societe = '') {
+  const k = (cfg.contacts && cfg.contacts.comptable) || {};
+  const nom = String(k.nom || '').trim();
+  if (!nom || !(k.societes || []).includes(societe)) return null; // adresse absente de la config : brouillon sans destinataire, à compléter
+  return new RegExp(nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(String(doc.ou || '')) ? { a: k.mail || '', nom, vers: 'comptable' } : null;
+}
+
 // Préférence quand un même papier sort deux fois : relance > demande à une vraie personne > brouillon à Franck lui-même.
-const poids = (p) => (p.type === 'relance' ? 3 : p.vers === 'moi' ? 1 : 2);
+const poids = (p) => (p.type === 'relance' ? 3 : p.vers === 'moi' ? 1 : 2); // dernier recours : 2 (au comptable)
 
 // Papiers sans paiement en retard, dans les états du moteur (etatGestion de chaque société).
 // → [{ cle, commun, type: 'demande' | 'relance', societe, groupe, doc, periode, libelle, limite, retard, a, contact, vers, ou }]
@@ -85,12 +95,17 @@ export function papiersEnRetard(etats, auj, cfg = DEMANDES) {
     if (!d || d.erreur) continue;
     for (const g of d.groupes || []) for (const doc of g.docs || []) {
       if (d.societe === 'participations' && nonSuivis.has(g.id)) continue; // société que Franck ne suit plus (Boost Invest)
-      if (!estSansPaiement(doc, cfg)) continue;
+      const sansPaiement = estSansPaiement(doc, cfg);
       for (const c of doc.cases || []) {
         if (c.etat !== 'manque' || (c.limite && c.limite >= auj)) continue;
-        const type = c.aDemander ? 'demande' : c.demande && !c.malAdresse && String(c.demande.date) < relanceAvant ? 'relance' : null;
+        // 07/12 (2e relecture F-e) : papier « à retrouver » toujours introuvable 30 jours (relanceApresJours) après sa date attendue :
+        // demande en dernier recours, au comptable seulement si « ou » le nomme (Fideliance) pour une société qu'il tient ;
+        // brouillon seulement, jamais envoyé (creerBrouillons) ; vaut aussi pour un papier payé (le paiement ne prouve pas le papier)
+        const dernierRecours = c.aRetrouver && c.limite && String(c.limite) < relanceAvant ? dernierRecoursDe(doc, cfg, d.societe) : null;
+        if (!sansPaiement && !dernierRecours) continue;
+        const type = dernierRecours ? 'dernier-recours' : c.aDemander ? 'demande' : c.demande && !c.malAdresse && String(c.demande.date) < relanceAvant ? 'relance' : null;
         if (!type) continue;
-        const qui = destinataire(doc, c, cfg, d.societe);
+        const qui = dernierRecours || destinataire(doc, c, cfg, d.societe);
         if (!qui) continue;
         const nc = commun(d, g, doc);
         const cle = `papier:${nc}|${c.periode}|${type}${type === 'relance' ? '|' + c.demande.date : ''}`;
@@ -115,6 +130,10 @@ export function brouillonDemande(p) {
   const pourMoi = p.vers === 'moi';
   const tete = pourMoi ? `${A_TRANSFERER}${qui ? ` (${qui})` : ''} : mets son adresse à la place de la tienne avant d'envoyer.\n\n` : '';
   const finObjet = pourMoi ? ` (${minuscule(A_TRANSFERER)})` : '';
+  if (p.type === 'dernier-recours') {
+    const corps = `Bonjour,\n\nPouvez-vous me renvoyer ${quoi} ?\nJe ne le retrouve ni dans mes mails ni dans mes dossiers${p.limite ? ` (attendu au plus tard le ${fr(p.limite)})` : ''}.\n\nSincères Salutations.\nFranck`;
+    return { a: p.a || '', objet: `Demande (dernier recours) : ${p.doc} ${p.libelle}${qui ? ` – ${qui}` : ''}`.slice(0, 200), corps };
+  }
   if (p.type === 'relance') {
     const corps = texteParDefaut({ contact: p.contact, objet: `${quoi}, demandé le ${fr(p.demandeLe)}`, nb_relances: 1 });
     // la date de la demande dans l'objet : deux relances du même papier n'ont jamais le même objet (recherche par objet)

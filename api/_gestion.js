@@ -21,6 +21,8 @@ const G = 'https://graph.microsoft.com/v1.0';
 // 04/12 : sociétés, groupes, dossiers OneDrive et documents attendus (FCI, Chelsy Invest, perso, sociétés en contrôle) :
 // config/gestion.json (décision de Franck : n'importe quelles sociétés et quels chiffres, sans toucher au code). Format : docs/CONFIGURATION.md.
 export const SOCIETES = CONFIG_GESTION.societes;
+/** 07/12 (relecture G4) : dernier exercice tenu par le cabinet (config/gestion.json › cabinet) */
+export const CABINET = /** @type {any} */ (CONFIG_GESTION).cabinet || null;
 
 // ---------- Règles (pures, testables) ----------
 const p2 = (n) => String(n).padStart(2, '0');
@@ -203,6 +205,7 @@ export function demandeDe(doc, c, envois, entite) {
 // 04/12 (attestation Urssaf demandée à Fideliance alors qu'elle se télécharge sur urssaf.fr) : demande au mauvais endroit
 export function malAdresse(doc, d, comptable) {
   if (!d) return null;
+  if (doc.collecte === 'outil') return null; // 07/12 (S5, P4) : produit par Mon QG (aPartirDe) : rien à demander, à personne
   if (doc.collecte === 'toi') return `ce papier se récupère toi-même : ${doc.ou || '?'}`;
   if (doc.collecte === 'comptable' && comptable instanceof RegExp && !comptable.test(sansAcc(d.a))) return `demandé à ${d.a || '?'}, pas au comptable`;
   return null;
@@ -222,7 +225,21 @@ export function marquerConnuEtDemande(doc, c, an, envois, entite, perso = PERSO,
     if (doc.connu && perso && /** @type {any} */ (perso)._notesNonLues && c.etat === 'manque') return { ...c, etat: 'a_verifier', motif: 'à vérifier (notes non lues)' };
   }
   if (c.etat !== 'manque') return c;
+  // 07/12 (S5, P4, D01) : papier produit par Mon QG (collecte « outil », dès l'exercice 2026 par aPartirDe) : « à produire », jamais « à demander »
+  if (doc.collecte === 'outil') return { ...c, aProduire: doc.ou || 'Mon QG' };
   const d = demandeDe(doc, c, envois, entite);
+  // 07/12 : papier unique déjà établi (RBE, acte de cession…) qui manque : « à retrouver » (mails, OneDrive, infogreffe…), jamais
+  // « à produire » ni « pas encore demandé » ; le demander n'est que le dernier recours écrit dans « ou »
+  if (!d && doc.freq === 'unique' && doc.collecte === 'mail') return { ...c, aRetrouver: doc.ou || '?' };
+  // 07/12 (relecture G4, F-d) : TOUT papier « mail » (quel que soit l'expéditeur : Fideliance, Microsoft, Free…) d'un exercice
+  // ≤ cabinet.dernierExercice (2025 : avant le suivi par Mon QG, décision D01) qui manque est arrivé par mail avant que Mon QG ne
+  // le suive : il est « à retrouver » (mails reçus, puis OneDrive), jamais « pas encore demandé » ; toujours introuvable 30 jours
+  // après sa date attendue : demande en dernier recours (papiersEnRetard, brouillon seulement)
+  const exo = Number(String(c.periode || '').slice(0, 4)), dernier = CABINET && Number(CABINET.dernierExercice);
+  if (!d && doc.collecte === 'mail' && Number.isInteger(exo) && Number.isInteger(dernier) && exo <= dernier) {
+    const ou = doc.ou || '?'; // F-c : « mails reçus, puis OneDrive » n'est ajouté que si « ou » ne le dit pas déjà
+    return { ...c, aRetrouver: /mail/i.test(ou) && /onedrive/i.test(ou) ? ou : `mails reçus, puis OneDrive : ${ou}` };
+  }
   const mal = malAdresse(doc, d, comptable);
   return d ? { ...c, demande: d, ...(mal ? { malAdresse: mal } : {}) } : { ...c, aDemander: true };
 }

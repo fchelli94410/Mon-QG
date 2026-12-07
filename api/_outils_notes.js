@@ -48,7 +48,7 @@ export async function lirePieceJointe(at, a, depot = null) {
 // Audit 04/12 (M11) : mail retenu par une recherche (un seul candidat) : toujours montré, jamais pris en silence
 const mailVu = (m) => ({ sujet: m.subject, recu: m.receivedDateTime, de: m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address) });
 // Lignes de etat_gestion pour un état de case (pure, testée) ; 04/12 (audit) : mal_adresse transmis à Claude
-export const lignesEtatGestion = (d, etat) => (d.groupes || []).flatMap((g) => g.docs.flatMap((doc) => doc.cases.filter((c) => c.etat === etat).map((c) => ({ groupe: g.nom, document: doc.nom, periode: c.periode, cle: `doc|${g.id}|${doc.id}|${c.periode}`, libelle: c.libelle, ou: doc.ou, ...(c.demande ? { deja_demande: `à ${c.demande.a || '?'} le ${c.demande.date} (« ${c.demande.objet} »)` } : c.aDemander ? { pas_encore_demande: true } : {}), ...(c.malAdresse ? { mal_adresse: c.malAdresse } : {}), ...(c.connu ? { deja_connu: c.connu.texte || `${c.connu.libelle} : ${c.connu.montant} €` } : {}), ...(c.motif ? { motif: c.motif } : {}) }))));
+export const lignesEtatGestion = (d, etat) => (d.groupes || []).flatMap((g) => g.docs.flatMap((doc) => doc.cases.filter((c) => c.etat === etat).map((c) => ({ groupe: g.nom, document: doc.nom, periode: c.periode, cle: `doc|${g.id}|${doc.id}|${c.periode}`, libelle: c.libelle, ou: doc.ou, ...(c.demande ? { deja_demande: `à ${c.demande.a || '?'} le ${c.demande.date} (« ${c.demande.objet} »)` } : c.aDemander ? { pas_encore_demande: true } : {}), ...(c.aRetrouver ? { a_retrouver: c.aRetrouver } : {}), ...(c.aProduire ? { a_produire: c.aProduire } : {}), ...(c.malAdresse ? { mal_adresse: c.malAdresse } : {}), ...(c.connu ? { deja_connu: c.connu.texte || `${c.connu.libelle} : ${c.connu.montant} €` } : {}), ...(c.motif ? { motif: c.motif } : {}) }))));
 export const OUTILS = [
   {
     name: 'noter_bilan',
@@ -360,6 +360,19 @@ export const OUTILS = [
     async run(a) {
       try { const { noterChiffre } = await import('./_gestion.js'); return await noterChiffre(a); }
       catch (e) { return { erreur: e.message }; }
+    }
+  },
+  {
+    name: 'noter_tva',
+    title: 'Charger une déclaration de TVA déposée (CA3 ou CA12)',
+    description: "07/12 (S7) : charge dans Mon QG une déclaration de TVA déposée de FCI (seule société assujettie ; Chelsy refusée). Lis d'abord la déclaration avec lire_piece_jointe (elle rend l'empreinte). formulaire : CA3 ou CA12, tel qu'écrit sur la pièce (vérifié dans son nom ou son texte). periode : AAAA-MM ou AAAA-T1 à T4 pour une CA3, AAAA pour une CA12, et la même que les dates « du … au … » écrites sur la pièce (une pièce = une seule période). Montants en euros, chacun sur la ligne de son libellé dans la pièce : TVA brute due (collectee), Total TVA déductible (deductible), TVA nette due ou Total à payer (netAPayer), et s'il y en a crédit antérieur imputé (creditReporte) et crédit dégagé (creditDegage) ; collectée − déductible − crédit reporté doit égaler net − crédit dégagé. Double lecture en DEUX appels : le 1er garde ta lecture, relis la pièce avec lire_piece_jointe (obligatoire), puis rappelle avec les mêmes montants ; « relu » dans le même appel ne compte pas.",
+    inputSchema: { type: 'object', required: ['societe', 'an', 'periode', 'formulaire', 'collectee', 'deductible', 'netAPayer', 'source', 'empreinte'], properties: { societe: { type: 'string', enum: ['fci'] }, an: { type: 'number' }, periode: { type: 'string' }, formulaire: { type: 'string', enum: ['CA3', 'CA12'] }, collectee: { type: 'number' }, deductible: { type: 'number' }, netAPayer: { type: 'number' }, creditReporte: { type: 'number' }, creditDegage: { type: 'number' }, source: { type: 'string', description: 'Nom exact de la déclaration lue.' }, empreinte: { type: 'string', description: 'Empreinte SHA-256 rendue par lire_piece_jointe.' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      try {
+        const { porteEcriture } = await import('./_porte.js'); await porteEcriture(); // SEC1 : pas d'écriture compta sans sauvegarde de moins de 26 h
+        return await (await import('./_tva_declarations.js')).importerDeclarationTVA({ ...a, op: a.societe });
+      } catch (e) { return { erreur: e.message }; }
     }
   },
   {

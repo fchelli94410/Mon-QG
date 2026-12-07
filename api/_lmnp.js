@@ -6,6 +6,7 @@
 // 06/12 (V6) : les écritures de Franck (décisions, charges, reports) sont dans api/_lmnp_decisions.js (porte d'écriture, file, versions)
 export { deciderPointage, deciderDoc, ajouterChargeLMNP, majReportLMNP } from './_lmnp_decisions.js';
 import { appliquerAuPointage } from './_lmnp_decisions.js';
+import { docDeLAnnee } from './_doc_annee.js';
 import { enFile } from './_porte.js'; // même file que les décisions sur « Pointage bancaire.json »
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
@@ -94,7 +95,10 @@ export async function fichiersDe(at, dossier, { niveaux = 5 } = {}) {
 // parAn : le rythme d'un document peut changer d'une année à l'autre (ex. EDF tous les 2 mois en 2025, OHM chaque mois en 2026).
 // 05/12 (audit 16, m2) : UNE seule règle « document effectif pour l'année », lue par cases(), casesGestion, nonReconnus (« à classer »),
 // trouverAilleurs / fichierCouvreCase et les demandes : un même fichier n'est plus « ok » dans la case et « à classer » à côté
-export const docDeLAnnee = (doc, an) => (doc && doc.parAn && doc.parAn[an] ? { ...doc, ...doc.parAn[an] } : doc);
+// 07/12 (audit des données d'entrée, S5, S6, P4) : aPartirDe = changement durable à partir d'une année (clé = premier exercice ou première année
+// des cases concernée ; la plus grande clé ≤ an l'emporte), ex. papiers faits par Fideliance jusqu'à l'exercice 2025, par Mon QG ensuite (D01).
+// parAn (année exacte) passe ensuite par-dessus. Rien ne s'applique : le même objet est rendu.
+export { docDeLAnnee } from './_doc_annee.js'; // 07/12 (relecture F7) : une seule règle, partagée
 // Pour un document du catalogue et une liste de fichiers, renvoie une case par période attendue.
 export function cases(doc, fichiers, an, auj) {
   doc = docDeLAnnee(doc, an);
@@ -102,7 +106,7 @@ export function cases(doc, fichiers, an, auj) {
   // 26/11 (Franck) : une année = un EXERCICE. Les papiers de clôture (bilan, liasse, approbation, greffe, IS, honoraires du bilan)
   // arrivent l'année suivante mais sont rangés sous l'exercice qu'ils concernent ; pour l'année en cours ils sont « à venir ».
   if ((doc.freq === 'an-1' || doc.cloture) && !doc.exerciceVu) {
-    const suivant = { ...doc, cloture: false, exerciceVu: true, parAn: undefined };
+    const suivant = { ...doc, cloture: false, exerciceVu: true, parAn: undefined, aPartirDe: undefined }; // 07/12 : aPartirDe déjà appliqué à l’exercice an
     return cases(suivant, fichiers, an + 1, auj).map((c) => ({ ...c, periode: String(an), libelle: `exercice ${an}` }));
   }
   // f.pour : fichier classé à la main par Franck (« À classer ») : il compte même si son nom n'a pas les bons mots

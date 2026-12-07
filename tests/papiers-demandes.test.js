@@ -176,7 +176,9 @@ test('relecture 1 : même papier suivi deux fois (VRAIE config) → un seul brou
     assert.equal(l.filter((p) => p.commun === `${sci}|${quoi}|2025`).length, 1, `${sci} ${quoi} : une seule demande`);
   assert.ok(!l.some((p) => /^papier:participations\|(les3m|freeriders|letrident)\|(bilan|cc)\|/.test(p.cle)), 'plus de clé participations|… pour un papier suivi aussi côté Chelsy');
   const b3m = l.find((p) => p.commun === 'les3m|bilan|2025');
-  assert.equal(b3m.vers, 'comptable', 'côté Chelsy (Fideliance) préféré au brouillon à transférer');
+  // 07/12 (audit des données d'entrée) : plaquette d'une SCI de Chelsy cherchée d'abord dans les mails et OneDrive ; en dernier
+  // recours, le gérant ou l'expert-comptable de la SCI (brouillon à Franck, à transférer), jamais Fideliance
+  assert.equal(b3m.vers, 'moi', 'expert-comptable de la société, pas Fideliance');
   const { brouillons } = brouillonsDuPassage(etats, '2026-08-15', true);
   const sur3m = brouillons.filter((b) => /Les 3M/.test(b.objet) && /bilan|2072/i.test(b.objet));
   assert.equal(sur3m.length, 1, 'bilan Les 3M + 2072 Les 3M : un seul brouillon (avant : 3)');
@@ -204,10 +206,13 @@ test('relecture 3 : papier « comptable » d’une société sans comptable déc
   assert.equal(b.a, 'fchelli@altedis.com');
   assert.match(b.objet, /^Demande : Bilan et liasse de l’exercice exercice 2025 – Othenys \(SAS\) \(à envoyer à l’expert-comptable de la société\)$/);
   assert.match(b.corps, /^À envoyer à l’expert-comptable de la société \(Othenys \(SAS\)\)/);
-  const fci = l.find((p) => p.commun === 'fci|comptes|bilan|2025');
-  assert.equal(brouillonDemande(fci).a, 'compta@fideliance.fr');
-  const chelsy = l.find((p) => p.commun === 'chelsy|comptes|bilan|2025');
-  assert.equal(brouillonDemande(chelsy).a, 'compta@fideliance.fr');
+  // 07/12 (S5) : bilans 2025 de FCI et Chelsy : déjà envoyés par mail (27/04/2026) et sur impots.gouv : aucun brouillon à Fideliance
+  assert.equal(l.find((p) => p.commun === 'fci|comptes|bilan|2025'), undefined);
+  assert.equal(l.find((p) => p.commun === 'chelsy|comptes|bilan|2025'), undefined);
+  // 07/12 (G4) : FEC 2025 de FCI et Chelsy = papier « mail » (à retrouver dans les mails puis OneDrive) : aucun brouillon à Fideliance
+  assert.equal(l.find((p) => p.commun === 'fci|comptes|fec|2025'), undefined, 'FEC 2025 FCI : à retrouver, pas à demander');
+  assert.equal(l.find((p) => p.commun === 'chelsy|comptes|fec|2025'), undefined, 'FEC 2025 Chelsy : à retrouver, pas à demander');
+  assert.ok(!l.filter((p) => /fci|chelsy/.test(p.commun)).some((p) => brouillonDemande(p).a === 'compta@fideliance.fr'), 'FCI et Chelsy : aucun brouillon à Fideliance');
   assert.ok(!l.filter((p) => p.societe === 'Sociétés (contrôle)').some((p) => p.a === 'compta@fideliance.fr'), 'jamais Fideliance pour une société de « Sociétés (contrôle) »');
 });
 
@@ -470,10 +475,10 @@ test('2e relecture 2 : la sauvegarde (qui demande les papiers) ne tourne jamais 
 
 test('2e relecture 6 : 2072 déjà demandée en avril → pas remise dans le brouillon du bilan', () => {
   const etats = etatsVrais('2025', '2026-07-31');
-  const avant = brouillonsDuPassage(etats, '2026-08-15', true).brouillons.find((b) => /Les 3M : bilan/.test(b.objet));
+  const avant = brouillonsDuPassage(etats, '2026-08-15', true).brouillons.find((b) => /Bilan.*Les 3M/.test(b.objet));
   assert.match(avant.corps, /2072/);
   const { brouillons } = brouillonsDuPassage(etats, '2026-08-15', true, DEMANDES, {}, { '2072:les3m:2025': { le: '2026-04-01', id: 'A' } });
-  const apres = brouillons.find((b) => /Les 3M : bilan/.test(b.objet));
+  const apres = brouillons.find((b) => /Bilan.*Les 3M/.test(b.objet));
   assert.doesNotMatch(apres.corps, /2072/, 'la 2072 a déjà son brouillon d’avril');
 });
 

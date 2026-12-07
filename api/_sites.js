@@ -24,6 +24,7 @@ import { contientSecret, secretDeSaisie, masquerTelephones } from './_secret.js'
 export { contientSecret };
 import { identifiantHorsFormat, normaliser, comparerChamp } from './_formats.js';
 import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
+import { docCollecteEn } from './_doc_annee.js';
 import { verifierPc, CLE_DERNIER_PC } from './_cle_pc.js'; // V8 : robot du PC, action « passage » seulement (signature Ed25519)
 import { listeDeDepart, sourcesDeDepart, completerDepuisDepart } from './_sites_depart.js'; // 07/12 : liste de départ et « completer »
 export { listeDeDepart, sourcesDeDepart, completerDepuisDepart };
@@ -288,9 +289,10 @@ export function tableauSites(liste, descriptions, auj, paiements = null) {
 
 // ---------- Cases de collecte de la configuration ----------
 const FREQ = { mois: 'mensuel', trimestre: 'trimestriel', an: 'annuel', 'an+1': 'annuel (année suivante)', 'an-1': 'annuel (année précédente)', unique: 'une fois', cumul: 'cumul' };
-/** Nombre attendu sur l'année `an` d'après la fréquence (parAn compris). unique et cumul : 0 (pas un papier de l'année). */
+/** Nombre attendu sur l'année de calendrier `an` d'après la fréquence (parAn compris). unique et cumul : 0 (pas un papier de l'année).
+ * 07/12 (relecture G1) : un papier de clôture ou des revenus passés (an-1, cloture, apres) suit la règle de l'exercice an - 1. */
 export function attendusAn(doc, an) {
-  const d = doc.parAn && doc.parAn[an] ? { ...doc, ...doc.parAn[an] } : doc;
+  const d = docCollecteEn(doc, an); // aPartirDe puis parAn, de l'exercice collecté en an
   if (d.absent) return 0;
   if (d.freq === 'mois') return (Array.isArray(d.mois) ? d.mois : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).length;
   if (d.freq === 'trimestre') return 4;
@@ -303,12 +305,16 @@ export const besoinSite = (collecte) => collecte === 'toi' || collecte === 'mail
 export function casesDeCollecte(an, config = CONFIG()) {
   const l = [];
   for (const [sid, soc] of Object.entries(config.gestion.societes)) {
-    for (const gr of /** @type {any} */ (soc).groupes) for (const d of gr.docs) {
-      l.push({ cle: `${sid}|${gr.id}|${d.id}`, module: MODULES_FIXES.includes(sid) ? sid : 'autre', moduleNom: `${/** @type {any} */ (soc).nom} › ${gr.nom}`, nom: d.nom, freq: d.freq, frequence: FREQ[d.freq] || d.freq, collecte: d.collecte || '', ou: d.ou || '', attendus: attendusAn(d, an), activite: !!d.activite });
+    for (const gr of /** @type {any} */ (soc).groupes) for (const d0 of gr.docs) {
+      const d = docCollecteEn(d0, an); // 07/12 (relecture G1) : règle de l'exercice collecté en an (bilan 2025 collecté en 2026 : Fideliance ; exercice 2026 : Mon QG)
+      if (d.absent) continue; // 07/12 (relecture F4) : papier sans objet cette année-là (greffe de Chelsy, grand livre LMNP dès l'exercice 2026)
+      l.push({ cle: `${sid}|${gr.id}|${d.id}`, module: MODULES_FIXES.includes(sid) ? sid : 'autre', moduleNom: `${/** @type {any} */ (soc).nom} › ${gr.nom}`, nom: d.nom, freq: d.freq, frequence: FREQ[d.freq] || d.freq, collecte: d.collecte || '', ou: d.ou || '', attendus: attendusAn(d0, an), activite: !!d.activite });
     }
   }
-  for (const b of config.lmnp.biens) for (const d of b.docs) {
-    l.push({ cle: `lmnp|${b.id}|${d.id}`, module: `lmnp:${b.id}`, moduleNom: `LMNP › ${b.nom}`, nom: d.nom, freq: d.freq, frequence: FREQ[d.freq] || d.freq, collecte: d.collecte || '', ou: d.ou || '', attendus: attendusAn(d, an), activite: !!d.activite });
+  for (const b of config.lmnp.biens) for (const d0 of b.docs) {
+    const d = docCollecteEn(d0, an);
+    if (d.absent) continue; // 07/12 (relecture F4)
+    l.push({ cle: `lmnp|${b.id}|${d.id}`, module: `lmnp:${b.id}`, moduleNom: `LMNP › ${b.nom}`, nom: d.nom, freq: d.freq, frequence: FREQ[d.freq] || d.freq, collecte: d.collecte || '', ou: d.ou || '', attendus: attendusAn(d0, an), activite: !!d.activite });
   }
   return l.filter((c) => besoinSite(c.collecte));
 }
