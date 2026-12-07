@@ -31,7 +31,7 @@ import { POINTAGE, LMNP as CONFIG_LMNP } from './_config.js';
 import { TOLERANCE_EUROS_CENTIMES } from './_rapprochement.js'; // V5 : aucune tolérance en euros
 import { porteEcriture, avecVersion, enFile } from './_porte.js';
 import { anValide } from './_lmnp_dates.js';
-import { lireHistoriqueVersements } from './_historique_versements.js';
+import { lireHistoriqueVersements, pairesSures } from './_historique_versements.js';
 
 const E = POINTAGE.entrees;
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -45,7 +45,12 @@ const bienDuCompte = (compte) => (POINTAGE.biensCompte.find(([re]) => re.test(co
 const MARGE = 3, MARGE_HISTORIQUE = 5;
 // 07/12 (COL12) : dossiers des biens payés par ce compte (config/lmnp.json › biens[].dossiers, déjà résolus : le premier sous le
 // dossier LMNP) ; compte sans bien attitré : []
-export const dossiersDuCompte = (compte) => { const re = bienDuCompte(compte); return re ? CONFIG_LMNP.biens.filter((b) => b.type === 'bien' && re.test(b.nom)).map((b) => (b.dossiers || []).find((d) => typeof d === 'string' && d.startsWith(CONFIG_LMNP.chemins.LMNP + '/'))).filter(Boolean) : []; };
+export const dossiersDuCompte = (compte) => biensDuCompte(compte).map((b) => (b.dossiers || []).find((d) => typeof d === 'string' && d.startsWith(CONFIG_LMNP.chemins.LMNP + '/'))).filter(Boolean);
+// 07/12 (relecture) : biens (config/lmnp.json) payés par ce compte ; bien d'une entrée : le seul bien du compte, sinon le seul
+// dont les mots (reconnaitre) sont dans le libellé, sinon aucun ; bien d'un historique : le seul bien nommé dans son chemin
+const biensDuCompte = (compte) => { const re = bienDuCompte(compte); return re ? CONFIG_LMNP.biens.filter((b) => b.type === 'bien' && re.test(b.nom)) : []; };
+const bienDeEntree = (l) => { const bs = biensDuCompte(l.compte); if (bs.length === 1) return bs[0].id; const m = bs.filter((b) => b.reconnaitre && b.reconnaitre.test(String(l.libelle || ''))); return m.length === 1 ? m[0].id : null; };
+const bienDuChemin = (chemin) => { const m = CONFIG_LMNP.biens.filter((b) => b.type === 'bien' && b.reconnaitre && b.reconnaitre.test(String(chemin))); return m.length === 1 ? m[0] : null; };
 // Historiques annuels rangés (nom : plateforme + année seule + historique/annuel/transactions, sans montant ni date de mois ou de jour,
 // jamais un « relevé de versement ») → [{ v: chemin, nom, pf, an }]
 export const historiquesAnnuels = (versements) => (versements || []).map((v) => { const nom = String(v).split('/').pop() || ''; const an = /(?:^|\D)(20\d\d)(?:\D|$)/.exec(nom); return { v: String(v), nom, pf: plateformeDe(v), an: an && an[1], f: fichierBanque({ nom }) }; })
@@ -152,29 +157,51 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   }
   // 4 bis) historique annuel des versements de la plateforme rangé dans le dossier d'un bien payé par ce compte, RELU (07/12, COL12) :
   //    versements lus dans le fichier (api/_historique_versements.js) ; une entrée = un versement de l'historique (même montant au
-  //    centime, date à ±5 jours, un versement sert une fois) ; entrée sans versement dans un historique lu = question obligatoire ;
-  //    total de l'historique ≠ entrées reçues de l'année sur les comptes du bien = écart signalé ; fichier illisible = « non lu »,
-  //    il ne classe rien. Relecture du 06/12 : un relevé de versement du mois n'est jamais pris pour l'historique de l'année ;
-  //    compte sans bien attitré (biensCompte) : l'historique d'un bien ne couvre pas ses entrées
-  const annuels = historiquesAnnuels(versements).map((x) => { const r = lireHistoriqueVersements((historiques || {})[x.v]); return 'erreur' in r ? { ...x, nonLu: r.erreur } : { ...x, versements: r.versements.filter((v) => v.date.slice(0, 4) === x.an) }; });
-  const vaAvec = (l, x) => { const re = bienDuCompte(l.compte); return !!re && pfDe(l) === x.pf && l.date.slice(0, 4) === x.an && re.test(x.v); };
-  const pairs = [];
-  annuels.forEach((x) => { if (x.versements) for (const l of lignes) for (const v of x.versements) { const ec = Math.abs(jour(v.date) - jour(l.date)); if (vaAvec(l, x) && v.centimes === cents(l.montant) && ec <= MARGE_HISTORIQUE) pairs.push({ l, v, x, ec }); } });
-  const pairDe = new Map(), vPris = new Set();
-  for (const c of pairs.sort((a, b) => a.ec - b.ec || a.l.date.localeCompare(b.l.date))) if (!pairDe.has(c.l) && !vPris.has(c.v)) { pairDe.set(c.l, c); vPris.add(c.v); }
-  for (const l of ouvertes()) {
-    const c = pairDe.get(l);
-    if (c) { classer(l, { lib: `versement ${c.x.pf} du ${fr(c.v.date)} (${euros(c.v.centimes)}) lu dans l'historique ${c.x.an} rangé (${c.x.v})`, sorte: 'versement' }); continue; }
-    const lus = annuels.filter((x) => x.versements && vaAvec(l, x)), nonLus = annuels.filter((x) => x.nonLu && vaAvec(l, x));
-    const regle = POINTAGE.sansFacture.find(([re]) => re.test(plat(l.libelle)));
-    if (lus.length && !(regle && /entre tes comptes/.test(regle[1]))) lignes[lignes.indexOf(l)] = { ...l, horsHistorique: true, question: `Entrée de ${euros(cents(l.montant))} le ${fr(l.date)} sur le compte ${l.compte} (« ${l.libelle} ») : aucun versement ${pfDe(l)} de ce montant à ±${MARGE_HISTORIQUE} jours dans l'historique ${lus[0].an} relu (${lus.map((x) => x.v).join(', ')}) : c'est quoi ? Réponse : decider_lmnp.` };
-    else if (nonLus.length) lignes[lignes.indexOf(l)] = { ...l, historiqueNonLu: nonLus.map((x) => `${x.v} (${x.nonLu})`).join(' ; ') };
+  //    centime, date à ±5 jours, à cheval sur l'année compris) par appariement complet (le plus de paires, puis le plus petit écart ;
+  //    une entrée qu'un autre appariement optimal placerait ailleurs = question) ; entrée sans versement dans un historique lu =
+  //    question obligatoire ; compte qui paie plusieurs biens : l'entrée doit être rattachée au bien de l'historique (libellé),
+  //    sinon question « quel bien ? » ; total de l'historique ≠ entrées du bien reçues pour l'année = écart signalé, bloquant ;
+  //    fichier illisible = « non lu », bloquant, il ne classe rien. Relecture du 06/12 : un relevé de versement du mois n'est
+  //    jamais pris pour l'historique de l'année ; compte sans bien attitré (biensCompte) : l'historique d'un bien ne couvre rien
+  const annuels = historiquesAnnuels(versements).map((x) => {
+    const bien = bienDuChemin(x.v);
+    if (!bien) return { ...x, nonLu: 'bien du fichier introuvable dans son chemin (aucun ou plusieurs biens)' };
+    const r = lireHistoriqueVersements((historiques || {})[x.v]);
+    return 'erreur' in r ? { ...x, bien, nonLu: r.erreur } : { ...x, bien, versements: r.versements.filter((v) => v.date.slice(0, 4) === x.an) };
+  });
+  const dansFenetre = (l, x) => jour(l.date) >= jour(`${x.an}-01-01`) - MARGE_HISTORIQUE && jour(l.date) <= jour(`${x.an}-12-31`) + MARGE_HISTORIQUE;
+  // candidat : même plateforme, période, fichier rangé dans un bien payé par ce compte ; applicable : entrée rattachée à ce bien
+  const candidat = (l, x) => { const re = bienDuCompte(l.compte); return !!re && pfDe(l) === x.pf && dansFenetre(l, x) && re.test(x.v); };
+  const vaAvec = (l, x) => candidat(l, x) && !!x.bien && bienDeEntree(l) === x.bien.id;
+  const pairesDe = new Map(); // historique → { sures: Map(ligne → versement), ambigues: Set(ligne) }
+  for (const x of annuels.filter((h) => h.versements)) {
+    const ls = lignes.filter((l) => vaAvec(l, x)), vs = /** @type {{ date: string, centimes: number }[]} */ (x.versements), aretes = [];
+    ls.forEach((l, i) => vs.forEach((v, j) => { const c = Math.abs(jour(v.date) - jour(l.date)); if (v.centimes === cents(l.montant) && c <= MARGE_HISTORIQUE) aretes.push({ i, j, c }); }));
+    const { sures, ambigues } = pairesSures(ls.length, vs.length, aretes);
+    pairesDe.set(x, { sures: new Map([...sures].map(([i, j]) => [ls[i].cle, vs[j]])), ambigues: new Set([...ambigues].map((i) => ls[i].cle)) }); // clé : la ligne est remplacée quand elle est classée
   }
+  for (const l of ouvertes()) {
+    const lus = annuels.filter((x) => x.versements && candidat(l, x)), nonLus = annuels.filter((x) => x.nonLu && candidat(l, x));
+    const regle = POINTAGE.sansFacture.find(([re]) => re.test(plat(l.libelle)));
+    if (regle && /entre tes comptes/.test(regle[1])) continue; // virement de Franck vers lui-même : règle du relevé (6)
+    const q = (texte) => { lignes[lignes.indexOf(l)] = { ...l, horsHistorique: true, question: `Entrée de ${euros(cents(l.montant))} le ${fr(l.date)} sur le compte ${l.compte} (« ${l.libelle} ») : ${texte} Réponse : decider_lmnp.` }; };
+    const applic = lus.filter((x) => vaAvec(l, x));
+    if (lus.length && !applic.length && !bienDeEntree(l)) { q(`le compte paie plusieurs biens (${biensDuCompte(l.compte).map((b) => b.nom).join(', ')}) et rien ne rattache cette entrée au bien de l'historique ${pfDe(l)} rangé (${lus.map((x) => x.v).join(', ')}) : quel bien ?`); continue; }
+    const sur = applic.map((x) => ({ x, v: /** @type {any} */ (pairesDe.get(x)).sures.get(l.cle) })).find((c) => c.v);
+    if (sur) { classer(l, { lib: `versement ${sur.x.pf} du ${fr(sur.v.date)} (${euros(sur.v.centimes)}) lu dans l'historique ${sur.x.an} rangé (${sur.x.v})`, sorte: 'versement' }); continue; }
+    if (applic.some((x) => /** @type {any} */ (pairesDe.get(x)).ambigues.has(l.cle))) { q(`plusieurs versements ${pfDe(l)} de ce montant à ±${MARGE_HISTORIQUE} jours dans l'historique relu (${applic.map((x) => x.v).join(', ')}), aucun ne lui revient à coup sûr : lequel est-ce ?`); continue; }
+    if (applic.length) { q(`aucun versement ${pfDe(l)} de ce montant à ±${MARGE_HISTORIQUE} jours dans l'historique ${applic[0].an} relu (${applic.map((x) => x.v).join(', ')}) : c'est quoi ?`); continue; }
+    if (nonLus.length) lignes[lignes.indexOf(l)] = { ...l, historiqueNonLu: nonLus.map((x) => `${x.v} (${x.nonLu})`).join(' ; ') };
+  }
+  // total : entrées du bien reçues pour l'année de l'historique (celles de l'année, sauf celles servies par un historique d'une
+  // autre année, plus celles d'à côté servies par celui-ci : versement du 30/12 reçu le 03/01)
+  const servieAilleurs = (l, x) => [...pairesDe].some(([y, p]) => y !== x && y.an !== x.an && p.sures.has(l.cle));
   const historiquesLus = annuels.map((x) => {
     if (!x.versements) return { chemin: x.v, plateforme: x.pf, an: x.an, lu: false, raison: x.nonLu };
-    const recues = lignes.filter((l) => vaAvec(l, x)), totalHistorique = somme(x.versements, (v) => v.centimes), recu = somme(recues, (l) => cents(l.montant));
-    const comptes = [...new Set(recues.map((l) => l.compte))];
-    return { chemin: x.v, plateforme: x.pf, an: x.an, lu: true, versements: x.versements.length, totalHistorique, recu, ecart: recu - totalHistorique, comptes, ...(recu !== totalHistorique ? { message: `historique ${x.an} des versements ${x.pf} (${x.v}) : ${euros(totalHistorique)} versés selon le fichier, ${euros(recu)} reçus sur ${comptes.length ? comptes.join(', ') : 'les comptes de ce bien'} : écart de ${euros(Math.abs(recu - totalHistorique))} (${recu > totalHistorique ? 'reçu en trop' : 'versements pas reçus'})` } : {}) };
+    const p = /** @type {any} */ (pairesDe.get(x));
+    const recues = lignes.filter((l) => vaAvec(l, x) && (p.sures.has(l.cle) || (l.date.slice(0, 4) === x.an && !servieAilleurs(l, x))));
+    const totalHistorique = somme(x.versements, (v) => v.centimes), recu = somme(recues, (l) => cents(l.montant)), comptes = [...new Set(recues.map((l) => l.compte))];
+    return { chemin: x.v, plateforme: x.pf, an: x.an, bien: x.bien.nom, lu: true, versements: x.versements.length, totalHistorique, recu, ecart: recu - totalHistorique, comptes, ...(recu !== totalHistorique ? { message: `historique ${x.an} des versements ${x.pf} (${x.v}) : ${euros(totalHistorique)} versés selon le fichier, ${euros(recu)} reçus pour ${x.bien.nom} sur ${comptes.length ? comptes.join(', ') : 'ses comptes'} : écart de ${euros(Math.abs(recu - totalHistorique))} (${recu > totalHistorique ? 'reçu en trop' : 'versements pas reçus'})` } : {}) };
   });
   // 5) plateforme pas rapprochée : « pièce attendue » (pièce nommée), non bloquante jusqu'au 15 du mois M+2 ; ensuite elle
   //    passe par les règles du relevé (6) et, sinon, devient une question obligatoire qui nomme la pièce
@@ -215,7 +242,8 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     ecarts: historiquesLus.filter((h) => h.message).map((h) => h.message),
     historiquesNonLus: historiquesLus.filter((h) => !h.lu).map((h) => `${h.chemin} : non lu (${h.raison})`),
     lignes,
-    bloquant: questions.length > 0
+    // 07/12 (relecture) : écart de total ou historique non lu = banque bloquante (pas seulement 99 % à l'écran)
+    bloquant: questions.length > 0 || historiquesLus.some((h) => !h.lu || h.message)
   };
 }
 
@@ -242,6 +270,15 @@ export async function entreesDuPointage(p, lire) {
   const r = jugerEntreesLMNP({ entrees: p.entrees, recettes: reg.recettes, charges: reg.charges || [], versements: p.versements || [], historiques, decisions: decisions || {} });
   const coupees = Number(p.entreesCoupees) || 0;
   return { ...r, lignes: undefined, ...(coupees ? { alerte: `entrées non jugées : ${coupees} (au-delà de la coupure du dépôt)`, bloquant: true } : {}), ...(r.questions.length || r.piecesAttendues.length || r.ecarts.length || r.historiquesNonLus.length ? { consigne: [r.questions.length ? CONSIGNE_ENTREES_LMNP : '', r.piecesAttendues.length ? CONSIGNE_PIECES_LMNP : '', r.ecarts.length || r.historiquesNonLus.length ? CONSIGNE_HISTORIQUES_LMNP : ''].filter(Boolean).join(' ') } : {}) };
+}
+
+// 07/12 (relecture) : texte d'un historique rangé, lu avec sa date de modification (mémoire de texteDe invalidée s'il change)
+// @param {string} racine dossier LMNP @param {string} chemin relatif @param {{ meta: (p: string) => Promise<any>, texteDe: (f: any) => Promise<string> }} deps
+export async function texteHistorique(racine, chemin, { meta, texteDe }) {
+  const i = chemin.lastIndexOf('/'), dossier = `${racine}${i > 0 ? '/' + chemin.slice(0, i) : ''}`, nom = chemin.slice(i + 1);
+  const m = await meta(`${dossier}/${nom}`);
+  if (!m || !m.lastModifiedDateTime) throw new Error('fichier introuvable dans OneDrive');
+  return texteDe({ dossier, nom, modifie: m.lastModifiedDateTime });
 }
 
 const CLE_ENTREE = /^banque\|[^|]{1,60}\|20\d\d-\d\d-\d\d\|\d+\.\d\d\|c([2-9]|[1-9]\d)?$/;

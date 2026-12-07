@@ -1,106 +1,163 @@
 // 07/12 (COL12, fin côté code) : l'historique annuel des versements d'une plateforme est RELU (api/_historique_versements.js) :
-// une entrée bancaire n'est classée que par un versement de l'historique (même montant au centime, date à ±5 jours, un versement
-// sert une fois) ; entrée sans versement = question obligatoire ; total ≠ entrées reçues = écart signalé ; fichier illisible =
-// « non lu », jamais classé. Pièces attendues listées une à une (nom, dossier, date limite) dans l'état et à l'écran LMNP.
+// une entrée bancaire n'est classée que par un versement de l'historique (même montant au centime, date à ±5 jours, appariement
+// complet, jamais ambigu) ; entrée sans versement = question obligatoire ; compte à plusieurs biens : entrée rattachée au bien ;
+// total ≠ entrées reçues = écart bloquant ; fichier illisible = « non lu », bloquant, jamais classé. Pièces attendues listées une
+// à une (nom, dossier, date limite) dans l'état et à l'écran LMNP. 1re relecture du 07/12 : un test par cas relevé.
 // Aucun historique réel dans tests/donnees : fichiers écrits ici.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { lireHistoriqueVersements, montantVerse } from '../api/_historique_versements.js';
-import { jugerEntreesLMNP, entreesDuPointage, dossiersDuCompte } from '../api/_lmnp_entrees.js';
+import { lireHistoriqueVersements, montantVerse, pairesSures } from '../api/_historique_versements.js';
+import { jugerEntreesLMNP, entreesDuPointage, dossiersDuCompte, texteHistorique } from '../api/_lmnp_entrees.js';
 
 const e = (compte, date, montant, libelle) => ({ compte, date, montant, libelle, sens: 'credit' });
 const SM = 'LMNP26/Saint-Maurice/2026 - Booking - Historique des versements - Saint-Maurice.pdf';
 const CSV = 'LMNP26/Arles/Airbnb - transactions 2026 - Arles.csv';
+const H = 'Historique des versements, édité le 31/12/2026\n'; // une date dont le jour > 12 : jj/mm prouvé
 const booking = (texte, entrees, auj = '2026-12-06') => jugerEntreesLMNP({ entrees, recettes: [], versements: [SM], historiques: { [SM]: texte }, auj });
+const bk = (date, montant) => e('BRED', date, montant, 'VIR BOOKING.COM BV');
 
 test('lecteur : CSV Airbnb en français : seules les lignes « Versement » comptent, colonne « Versé »', () => {
-  const r = lireHistoriqueVersements('Date;Type;Code de confirmation;Montant;Versé\n06/03/2026;Versement;;;1100,00\n01/03/2026;Réservation;HM123;1 200,00;\n06/08/2026;Versement;;;"640,50"\n');
+  const r = lireHistoriqueVersements('Date;Type;Code de confirmation;Montant;Versé\n06/03/2026;Versement;;;1100,00\n13/03/2026;Réservation;HM123;1 200,00;\n06/08/2026;Versement;;;"640,50"\n');
   assert.deepEqual(r.versements, [{ date: '2026-03-06', centimes: 110000 }, { date: '2026-08-06', centimes: 64050 }]);
   assert.equal(r.total, 174050);
 });
 
-test('lecteur : CSV anglais : mm/jj reconnu par un jour > 12 ; toutes les dates ambiguës = non lu (jamais deviné)', () => {
+test('lecteur (relecture 1) : texte : réservation et frais (même entre parenthèses) jamais des versements ; ligne datée sans mot = non lu', () => {
+  const r = lireHistoriqueVersements(H + '15/03/2026 Réservation 120,00 €\n16/03/2026 Frais de service (18,00)\nVersement du 20/03/2026 102,00 €');
+  assert.deepEqual(r.versements, [{ date: '2026-03-20', centimes: 10200 }]);
+  assert.match(lireHistoriqueVersements(H + '15/03/2026 Opération 120,00 €\nVersement du 20/03/2026 102,00 €').erreur, /ligne 2 : opération datée qu'on ne sait pas classer/);
+  assert.match(lireHistoriqueVersements(H + 'Versement du 20/03/2026 (102,00)').erreur, /illisible ou négatif/);
+  assert.match(lireHistoriqueVersements(H + 'Versement du 20/03/2026 -102,00').erreur, /illisible ou négatif/);
+  assert.match(lireHistoriqueVersements(H + 'Versement après frais du 20/03/2026 102,00').erreur, /ne sait pas classer/);
+  assert.equal(montantVerse('(18,00)'), -1800);
+});
+
+test('lecteur (relecture 2) : « Montant total versé au 31/12/2026 : 450,00 » = total annoncé, jamais un versement', () => {
+  const ok = lireHistoriqueVersements('Historique\nVersement du 20/03/2026 450,00 €\nMontant total versé au 31/12/2026 : 450,00');
+  assert.deepEqual(ok.versements, [{ date: '2026-03-20', centimes: 45000 }]);
+  assert.equal(ok.totalAnnonce, 45000);
+  assert.match(lireHistoriqueVersements('Historique\nVersement du 20/03/2026 400,00 €\nMontant total versé au 31/12/2026 : 450,00').erreur, /total annoncé \(450\.00 €\) différent/);
+});
+
+test('lecteur (relecture 3) : CSV : jj/mm seulement sur preuve du fichier (jour > 12 ou ISO) ; sans preuve = non lu, même en-têtes français', () => {
+  assert.match(lireHistoriqueVersements('Date;Type;Versé\n06/03/2026;Versement;100,00\n04/02/2026;Versement;50,00\n').erreur, /aucune date du fichier ne permet de trancher/);
+  assert.deepEqual(lireHistoriqueVersements('Date;Type;Versé\n06/03/2026;Versement;100,00\n14/02/2026;Réservation;\n').versements, [{ date: '2026-03-06', centimes: 10000 }]);
+  assert.deepEqual(lireHistoriqueVersements('Date;Type;Versé\n2026-03-06;Versement;100,00\n').versements, [{ date: '2026-03-06', centimes: 10000 }]);
   assert.deepEqual(lireHistoriqueVersements('Date,Type,Confirmation Code,Amount,Paid Out\n03/15/2026,Payout,,,"1,100.00"\n04/02/2026,Payout,,,640.50\n').versements, [{ date: '2026-03-15', centimes: 110000 }, { date: '2026-04-02', centimes: 64050 }]);
-  assert.match(lireHistoriqueVersements('Date,Type,Paid Out\n03/05/2026,Payout,100.00\n04/02/2026,Payout,640.50\n').erreur, /ambiguës/);
+  assert.match(lireHistoriqueVersements('Date,Type,Paid Out\n03/15/2026,Payout,1.00\n15/03/2026,Payout,2.00\n').erreur, /trancher/, 'preuves contraires = non lu');
 });
 
-test('lecteur : montant illisible ou à deviner (« 1,234 », plusieurs montants sur la ligne, total annoncé différent, fichier vide) = non lu', () => {
+test('lecteur (relecture 7) : montant entier « 450 » lu ; montant à deviner ou opération illisible = non lu ; devise autre que l’euro = non lu', () => {
+  assert.deepEqual(lireHistoriqueVersements(H + 'Versement du 20/03/2026 450 €').versements, [{ date: '2026-03-20', centimes: 45000 }]);
+  assert.deepEqual(lireHistoriqueVersements('Date;Type;Versé\n2026-03-20;Versement;450\n').versements, [{ date: '2026-03-20', centimes: 45000 }]);
   assert.equal(montantVerse('1,234'), null);
-  assert.equal(montantVerse('1.234'), null);
   assert.equal(montantVerse('1 234,56 €'), 123456);
-  assert.equal(montantVerse('1,234.56'), 123456);
-  assert.match(lireHistoriqueVersements('Date;Type;Versé\n06/03/2026;Versement;1,234\n').erreur, /ligne 2 : montant/);
-  assert.match(lireHistoriqueVersements('Historique des versements\n06/03/2026 Brut 1 302,40 Commission 202,40 Net 1 100,00').erreur, /plusieurs dates ou montants/);
-  assert.match(lireHistoriqueVersements('Historique des versements\nVersement du 06/03/2026 1 100,00 €\nTotal 1 000,00 €').erreur, /total annoncé/);
+  assert.match(lireHistoriqueVersements(H + 'Versement du 20/03/2026 1,234').erreur, /illisible/);
+  assert.match(lireHistoriqueVersements('Date;Type;Versé\n2026-03-20;Ajustement;12,00\n2026-03-21;Bonus;5,00\n').erreur, /type « Bonus » inconnu/);
+  assert.match(lireHistoriqueVersements('Date;Type;Devise;Versé\n2026-03-20;Versement;USD;450\n').erreur, /devise « USD »/);
+  assert.match(lireHistoriqueVersements(H + 'Versement du 20/03/2026 450,00 USD').erreur, /autre devise/);
+  assert.match(lireHistoriqueVersements(H + '06/03/2026 Brut 1 302,40 Net 1 100,00').erreur, /ne sait pas classer/);
+  assert.match(lireHistoriqueVersements(H + 'Versement du 06/03/2026 brut 1 302,40 net 1 100,00').erreur, /plusieurs dates ou montants/);
   assert.match(lireHistoriqueVersements('').erreur, /vide/);
-  assert.match(lireHistoriqueVersements(null).erreur, /non lu/);
 });
 
-test('lecteur : PDF (texte par pages) : une date et un montant par ligne, total annoncé vérifié', () => {
-  const r = lireHistoriqueVersements('=== Page 1 ===\nHistorique des versements Booking 2026\nVersement du 06/03/2026 1 100,00 €\nVersement du 6 août 2026 640,50 €\nTotal 1 740,50 €');
-  assert.deepEqual(r.versements, [{ date: '2026-03-06', centimes: 110000 }, { date: '2026-08-06', centimes: 64050 }]);
-  assert.equal(r.totalAnnonce, 174050);
+test('lecteur : PDF (texte par pages) : en-tête et date « 6 août 2026 » lus, total annoncé vérifié', () => {
+  const r = lireHistoriqueVersements('=== Page 1 ===\nHistorique des versements Booking 2026\nVersement du 13/03/2026 1 100,00 €\nVersement du 6 août 2026 640,50 €\nTotal 1 740,50 €');
+  assert.deepEqual(r.versements, [{ date: '2026-03-13', centimes: 110000 }, { date: '2026-08-06', centimes: 64050 }]);
 });
 
-test('entrée = versement de l’historique relu : même montant au centime et date à ±5 jours = classée ; à 6 jours ou 1 centime d’écart = question obligatoire', () => {
-  const texte = 'Historique des versements\nVersement du 01/03/2026 1 100,00 €\nVersement du 01/08/2026 640,51 €';
-  const r = booking(texte, [e('BRED', '2026-03-06', 1100, 'VIR BOOKING.COM BV'), e('BRED', '2026-08-01', 640.5, 'VIR BOOKING.COM BV')]);
+test('entrée = versement de l’historique relu : même montant au centime et date à ±5 jours = classée ; 6 jours ou 1 centime d’écart = question', () => {
+  const texte = H + 'Versement du 01/03/2026 1 100,00 €\nVersement du 01/08/2026 640,51 €';
+  const r = booking(texte, [bk('2026-03-06', 1100), bk('2026-08-01', 640.5)]);
   assert.equal(r.lignes[0].statut, 'classée');
   assert.match(r.lignes[0].lib, /versement Booking du 01\/03\/2026 \(1100,00 €\) lu dans l'historique 2026/);
-  assert.equal(r.lignes[1].statut, 'question', '1 centime d’écart : pas ce versement');
+  assert.equal(r.lignes[1].statut, 'question');
   assert.match(r.questions[0].question, /aucun versement Booking de ce montant à ±5 jours dans l'historique 2026 relu.*c'est quoi \?/);
-  assert.equal(r.bloquant, true);
-  const loin = booking(texte, [e('BRED', '2026-03-07', 1100, 'VIR BOOKING.COM BV')]);
-  assert.equal(loin.lignes[0].statut, 'question', '6 jours : trop loin');
+  assert.equal(booking(texte, [bk('2026-03-07', 1100)]).lignes[0].statut, 'question', '6 jours : trop loin');
 });
 
-test('un versement de l’historique ne sert qu’une fois : deux entrées identiques, un seul versement = une classée, une question', () => {
-  const r = booking('Historique des versements\nVersement du 06/03/2026 500,00 €', [e('BRED', '2026-03-06', 500, 'VIR BOOKING.COM BV'), e('BRED', '2026-03-08', 500, 'VIR BOOKING.COM BV')]);
+test('un versement ne sert qu’une fois : deux entrées identiques, un seul versement = une classée (la plus proche), une question', () => {
+  const r = booking(H + 'Versement du 06/03/2026 500,00 €', [bk('2026-03-06', 500), bk('2026-03-08', 500)]);
   assert.deepEqual(r.lignes.map((l) => l.statut), ['classée', 'question']);
 });
 
-test('total de l’historique comparé aux entrées reçues de l’année : différent = écart signalé ; égal = aucun écart', () => {
-  const egal = booking('Historique des versements\nVersement du 06/03/2026 500,00 €', [e('BRED', '2026-03-06', 500, 'VIR BOOKING.COM BV')]);
+test('appariement complet (relecture 4) : là où le glouton laisserait une entrée seule, les deux sont classées ; appariement ambigu = question', () => {
+  // A (06/03) est à 0 jour de X (06/03) et 4 jours de Y (10/03) ; B (07/03) n'est qu'à 1 jour de X : le glouton prendrait A-X
+  const r = booking(H + 'Versement du 06/03/2026 500,00 €\nVersement du 10/03/2026 500,00 €', [bk('2026-03-06', 500), bk('2026-03-01', 500)]);
+  assert.deepEqual(r.lignes.map((l) => l.statut), ['classée', 'classée']);
+  const g = pairesSures(2, 2, [{ i: 0, j: 0, c: 0 }, { i: 1, j: 0, c: 1 }, { i: 0, j: 1, c: 4 }]);
+  assert.deepEqual([...g.sures], [[0, 1], [1, 0]]);
+  // une entrée à égale distance de deux versements du même montant : ni l'un ni l'autre ne lui revient à coup sûr
+  const amb = booking(H + 'Versement du 04/03/2026 500,00 €\nVersement du 08/03/2026 500,00 €', [bk('2026-03-06', 500)]);
+  assert.equal(amb.lignes[0].statut, 'question');
+  assert.match(amb.questions[0].question, /plusieurs versements Booking.*lequel est-ce \?/);
+});
+
+test('compte qui paie plusieurs biens (relecture 5) : entrée non rattachée = « quel bien ? » ; total comparé aux seules entrées du bien', () => {
+  const v = [CSV], historiques = { [CSV]: 'Date;Type;Versé\n18/11/2026;Versement;5000,00\n' };
+  const sans = jugerEntreesLMNP({ entrees: [e('Crédit Agricole', '2026-11-20', 5000, 'VIR AIRBNB PAYMENTS')], recettes: [], versements: v, historiques, auj: '2026-12-06' });
+  assert.equal(sans.lignes[0].statut, 'question');
+  assert.match(sans.questions[0].question, /paie plusieurs biens \(.*Arles.*\).*quel bien \?/);
+  const r = jugerEntreesLMNP({ entrees: [e('Crédit Agricole', '2026-11-20', 5000, 'VIR AIRBNB ARLES'), e('Crédit Agricole', '2026-10-02', 900, 'VIR AIRBNB COURBEVOIE')], recettes: [], versements: v, historiques, auj: '2026-12-06' });
+  assert.equal(r.lignes.find((l) => l.montant === 5000).statut, 'classée');
+  assert.notEqual(r.lignes.find((l) => l.montant === 900).statut, 'classée', 'Courbevoie : pas classée sur l’historique d’Arles');
+  assert.ok(!r.questions.some((q) => /quel bien/.test(q.question)), 'rattachée à Courbevoie : pas de « quel bien ? »');
+  assert.deepEqual(r.ecarts, [], 'l’Airbnb de Courbevoie ne fait pas d’écart sur l’historique d’Arles');
+  assert.equal(r.historiques[0].recu, 500000);
+});
+
+test('écart de total (relecture 6) : signalé et bloquant ; égal = aucun écart', () => {
+  const egal = booking(H + 'Versement du 06/03/2026 500,00 €', [bk('2026-03-06', 500)]);
   assert.deepEqual(egal.ecarts, []);
-  assert.equal(egal.historiques[0].totalHistorique, 50000);
-  const manque = booking('Historique des versements\nVersement du 06/03/2026 500,00 €\nVersement du 06/09/2026 300,00 €', [e('BRED', '2026-03-06', 500, 'VIR BOOKING.COM BV')]);
-  assert.equal(manque.ecarts.length, 1);
-  assert.match(manque.ecarts[0], /800,00 € versés selon le fichier, 500,00 € reçus sur BRED : écart de 300,00 € \(versements pas reçus\)/);
+  assert.equal(egal.bloquant, false);
+  const manque = booking(H + 'Versement du 06/03/2026 500,00 €\nVersement du 06/09/2026 300,00 €', [bk('2026-03-06', 500)]);
+  assert.match(manque.ecarts[0], /800,00 € versés selon le fichier, 500,00 € reçus pour Saint-Maurice sur BRED : écart de 300,00 € \(versements pas reçus\)/);
+  assert.equal(manque.questions.length, 0);
+  assert.equal(manque.bloquant, true);
 });
 
-test('historique illisible : « non lu », il ne classe rien (pièce attendue puis question après la date limite)', () => {
-  const r = booking('Historique des versements\n06/03/2026 Brut 1 302,40 Net 1 100,00', [e('BRED', '2026-03-06', 1100, 'VIR BOOKING.COM BV')], '2026-04-01');
+test('historique illisible (relecture 6) : « non lu », ne classe rien, banque bloquante', () => {
+  const r = booking(H + '06/03/2026 Brut 1 302,40 Net 1 100,00', [bk('2026-03-06', 1100)], '2026-04-01');
   assert.equal(r.lignes[0].statut, 'pièce attendue');
-  assert.match(r.piecesAttendues[0].raison, /historique rangé mais non lu : .*Historique des versements - Saint-Maurice\.pdf/);
-  assert.match(r.historiquesNonLus[0], /non lu \(ligne 2 : plusieurs dates ou montants/);
-  assert.equal(r.historiques[0].lu, false);
-  const absent = booking(undefined, [e('BRED', '2026-03-06', 1100, 'VIR BOOKING.COM BV')], '2026-06-01');
-  assert.equal(absent.lignes[0].statut, 'question');
-  assert.equal(absent.classees, 0);
+  assert.match(r.piecesAttendues[0].raison, /historique rangé mais non lu : .*Saint-Maurice\.pdf/);
+  assert.match(r.historiquesNonLus[0], /non lu \(ligne 2 : opération datée/);
+  assert.equal(r.bloquant, true);
+  assert.equal(booking(undefined, [bk('2026-03-06', 1100)], '2026-06-01').classees, 0);
 });
 
-test('historique relu sans le versement, mais virement de Franck vers lui-même (règle « entre tes comptes ») : classé virement interne, pas de question', () => {
-  const r = booking('Historique des versements\nVersement du 06/01/2026 10,00 €', [e('BRED', '2026-03-06', 120, 'VIR SEPA FRANCK CHELLI REMB BOOKING')]);
+test('versement de décembre N-1 reçu en janvier N : rapproché à ±5 jours à cheval sur l’année, compté pour l’historique N-1', () => {
+  const H25 = 'LMNP26/Saint-Maurice/2025 - Booking - Historique des versements - Saint-Maurice.pdf';
+  const r = jugerEntreesLMNP({ entrees: [bk('2026-01-03', 300)], recettes: [], versements: [H25], historiques: { [H25]: 'Historique, édité le 31/12/2025\nVersement du 30/12/2025 300,00 €' }, auj: '2026-01-10' });
   assert.equal(r.lignes[0].statut, 'classée');
+  assert.deepEqual(r.ecarts, []);
+});
+
+test('historique relu sans le versement, mais virement de Franck vers lui-même (« entre tes comptes ») : virement interne', () => {
+  const r = booking(H + 'Versement du 06/01/2026 10,00 €', [e('BRED', '2026-03-06', 120, 'VIR SEPA FRANCK CHELLI REMB BOOKING')]);
   assert.equal(r.lignes[0].sorte, 'virement interne');
 });
 
-test('CSV d’historique relu avec entreesDuPointage : lire.texte appelé pour l’historique ; lecture en panne = non lu', async () => {
-  const p = { entrees: [e('Crédit Agricole', '2026-11-20', 5000, 'VIR AIRBNB PAYMENTS')], versements: [CSV] };
+test('entreesDuPointage : lire.texte appelé pour l’historique ; lecture en panne = non lu ; texteHistorique passe la date de modification', async () => {
+  const p = { entrees: [e('Crédit Agricole', '2026-11-20', 5000, 'VIR AIRBNB ARLES')], versements: [CSV] };
   const lus = [];
-  const ok = await entreesDuPointage(p, { registre: async () => ({ recettes: [], charges: [] }), decisions: async () => ({}), texte: async (c) => { lus.push(c); return 'Date;Type;Versé\n18/11/2026;Versement;5000,00\n'; } });
+  const base = { registre: async () => ({ recettes: [], charges: [] }), decisions: async () => ({}) };
+  const ok = await entreesDuPointage(p, { ...base, texte: async (c) => { lus.push(c); return 'Date;Type;Versé\n18/11/2026;Versement;5000,00\n'; } });
   assert.deepEqual(lus, [CSV]);
   assert.equal(ok.classees, 1);
-  const panne = await entreesDuPointage(p, { registre: async () => ({ recettes: [], charges: [] }), decisions: async () => ({}), texte: async () => { throw new Error('OneDrive a répondu 503'); } });
+  const panne = await entreesDuPointage(p, { ...base, texte: async () => { throw new Error('OneDrive a répondu 503'); } });
   assert.equal(panne.classees, 0);
-  assert.equal(panne.historiquesNonLus.length, 1);
+  assert.equal(panne.bloquant, true);
   assert.match(panne.consigne, /historiquesNonLus/);
+  const vus = [];
+  const t = await texteHistorique('RACINE', CSV, { meta: async (c) => (vus.push(c), { lastModifiedDateTime: '2026-12-01T10:00:00Z' }), texteDe: async (f) => JSON.stringify(f) });
+  assert.deepEqual(JSON.parse(t), { dossier: 'RACINE/LMNP26/Arles', nom: 'Airbnb - transactions 2026 - Arles.csv', modifie: '2026-12-01T10:00:00Z' });
+  await assert.rejects(texteHistorique('RACINE', CSV, { meta: async () => null, texteDe: async () => 'x' }), /introuvable/);
 });
 
 test('pièces attendues listées une à une : nom exact à donner, dossier(s) du bien payé par le compte, date limite', () => {
-  const r = jugerEntreesLMNP({ entrees: [e('BRED', '2026-11-06', 1100, 'VIR BOOKING.COM BV'), e('Compte inconnu', '2026-11-07', 80, 'VIR AIRBNB PAYMENTS')], recettes: [], auj: '2026-12-06' });
+  const r = jugerEntreesLMNP({ entrees: [bk('2026-11-06', 1100), e('Compte inconnu', '2026-11-07', 80, 'VIR AIRBNB PAYMENTS')], recettes: [], auj: '2026-12-06' });
   const [bred, libre] = r.piecesAttendues;
   assert.equal(bred.nom, '2026-11-06 - Booking - Relevé de versement - 1100,00 €.pdf');
   assert.equal(bred.nomHistorique, '2026 - Booking - Historique des versements.pdf');
@@ -114,7 +171,7 @@ test('écran LMNP : chaque pièce attendue affichée (nom, dossier, date limite)
   const window = /** @type {any} */ ({});
   new Function('window', fs.readFileSync(new URL('../public/lmnp-pieces-attendues.js', import.meta.url), 'utf8'))(window);
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const r = jugerEntreesLMNP({ entrees: [e('BRED', '2026-11-06', 1100, 'VIR BOOKING.COM BV')], recettes: [], auj: '2026-12-06' });
+  const r = jugerEntreesLMNP({ entrees: [bk('2026-11-06', 1100)], recettes: [], auj: '2026-12-06' });
   const html = window.LMNPPiecesAttendues({ ...r, ecarts: ['historique 2026 : écart de 300,00 €'], historiquesNonLus: ['x.pdf : non lu (vide)'] }, { esc });
   assert.match(html, /Pièces de plateforme attendues \(1\)/);
   assert.match(html, /Range « 2026-11-06 - Booking - Relevé de versement - 1100,00 €\.pdf »/);
@@ -123,7 +180,6 @@ test('écran LMNP : chaque pièce attendue affichée (nom, dossier, date limite)
   assert.match(html, /Écarts des historiques de plateforme \(1\)/);
   assert.match(html, /non lus \(1\).*ne classe aucune entrée/);
   assert.equal(window.LMNPPiecesAttendues({ piecesAttendues: [], ecarts: [], historiquesNonLus: [] }, { esc }), '');
-  // onglet « À faire » : la liste y est rendue
   new Function('window', fs.readFileSync(new URL('../public/lmnp-afaire.js', import.meta.url), 'utf8'))(window);
   const d = { total: { ok: 1 }, biens: [], pointage: { aJustifier: [], juge: { entrees: r } } };
   const vue = window.LMNPAFaire.vue(d, { esc, aRecuperer: () => '', aClasser: () => '', paiements: () => '', carteBien: () => '', legende: '', nJeu: 0, ligneClose: '' });
