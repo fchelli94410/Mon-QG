@@ -481,34 +481,27 @@ export function enDocx(ex) {
 }
 
 const sansXml = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
-/** Relit le 1er tableau d'un .docx (le nôtre ou celui enregistré par Word) : lignes de cellules en texte (<w:br/> = retour à la ligne). */
+// texte déplacé (w:moveFrom, sa copie est dans w:moveTo) ou supprimé (w:del) en suivi des modifications : jamais compté
+// texte masqué (w:vanish dans les propriétés du morceau) : jamais compté non plus
+const sansAncien = (/** @type {string} */ x) => x.replace(/<w:moveFrom\b[^>]*\/>|<w:moveFrom\b[\s\S]*?<\/w:moveFrom>|<w:del\b[^>]*\/>|<w:del\b[\s\S]*?<\/w:del>/g, '')
+  .replace(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g, (r) => (MASQUE.test(r) ? '' : r));
+// morceau masqué : <w:vanish/> sauf w:val="0", "false" ou "off" (texte visible)
+const MASQUE = /<w:vanish\b(?![^>]*w:val="(?:0|false|off)")/;
+const AVEC_TEXTE = /<w:t(?: [^>]*)?>[^<]*[^\s<][^<]*<\/w:t>/;
+/** La cellule a-t-elle du texte masqué (w:vanish) ? Jamais traitée comme vide par le relevé du Word. @param {string} tc */
+export const celluleTexteMasque = (tc) => [...tc.matchAll(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g)].some((m) => MASQUE.test(m[0]) && AVEC_TEXTE.test(m[0]));
+/** Texte d'une cellule Word (XML du contenu de <w:tc>) : paragraphes séparés par un retour à la ligne, <w:br/> = retour à la ligne. @param {string} tc */
+export function texteCelluleDocx(tc) {
+  return [...sansAncien(tc).matchAll(/<w:p[ >][\s\S]*?<\/w:p>|<w:p\/>/g)].map((p) => [...p[0].matchAll(/<w:t(?: [^>]*)?>([\s\S]*?)<\/w:t>|<w:br\/>|<w:tab\/>|<w:cr\/>/g)].map((m) => (m[0] === '<w:br/>' || m[0] === '<w:cr/>' ? '\n' : m[0] === '<w:tab/>' ? '\t' : sansXml(m[1]))).join('')).join('\n');
+}
+/** La cellule a-t-elle du texte visible ? (oui / non seulement : le texte n'est pas rendu) @param {string} tc */
+export const celluleATexte = (tc) => AVEC_TEXTE.test(sansAncien(tc));
+/** Relit le 1er tableau d'un .docx écrit par l'outil (enDocx) : lignes de cellules en texte. Le Word de Franck est relu par pc/releve-word.mjs (cellules fusionnées). */
 export function lireTableauDocx(buf) {
   const f = lireZip(buf).find((x) => x.nom === 'word/document.xml');
   if (!f) throw new Error('pas un fichier Word');
   const tbl = (f.donnees.toString('utf8').match(/<w:tbl>[\s\S]*?<\/w:tbl>/) || [''])[0];
-  return [...tbl.matchAll(/<w:tr[ >][\s\S]*?<\/w:tr>/g)].map((tr) => [...tr[0].matchAll(/<w:tc[ >][\s\S]*?<\/w:tc>/g)].map((tc) => {
-    const paras = [...tc[0].matchAll(/<w:p[ >][\s\S]*?<\/w:p>|<w:p\/>/g)].map((p) => [...p[0].matchAll(/<w:t(?: [^>]*)?>([\s\S]*?)<\/w:t>|<w:br\/>|<w:tab\/>|<w:cr\/>/g)].map((m) => (m[0] === '<w:br/>' || m[0] === '<w:cr/>' ? '\n' : m[0] === '<w:tab/>' ? '\t' : sansXml(m[1]))).join(''));
-    return paras.join('\n');
-  }));
-}
-
-/**
- * Compare un Word relu à l'outil (point 32) : l'outil fait foi, toute cellule différente est un écart signalé. La colonne
- * « Description » n'est JAMAIS comparée ni signalée (règle de Franck). Fonction prête, pas encore branchée (pas de lecture
- * du Word dans OneDrive dans ce lot).
- */
-export function ecartsWord(lignesWord, ex) {
-  const [entete = [], ...corps] = lignesWord;
-  if (entete.join('|') !== ex.colonnes.join('|')) return [{ quoi: 'colonnes du Word différentes de l’outil', word: entete.join(' | ') }];
-  const parSite = new Map(ex.lignes.map((l) => [l[0], l]));
-  const ecarts = [];
-  for (const l of corps) {
-    const outil = parSite.get(l[0]);
-    if (!outil) { ecarts.push({ site: l[0], quoi: 'ligne absente de l’outil' }); continue; }
-    ex.colonnes.forEach((c, i) => { if (c !== 'Description' && (l[i] ?? '') !== outil[i]) ecarts.push({ site: l[0], colonne: c, quoi: 'cellule différente de l’outil (l’outil fait foi)' }); });
-  }
-  for (const s of parSite.keys()) if (!corps.some((l) => l[0] === s)) ecarts.push({ site: s, quoi: 'ligne absente du Word' });
-  return ecarts;
+  return [...tbl.matchAll(/<w:tr[ >][\s\S]*?<\/w:tr>/g)].map((tr) => [...tr[0].matchAll(/<w:tc[ >][\s\S]*?<\/w:tc>/g)].map((tc) => texteCelluleDocx(tc[0])));
 }
 
 // ---------- Stockage et op `sites` ----------
@@ -542,11 +535,20 @@ export async function etatsParDefaut(an, jetonServeur) {
   return { gestion, lmnp: lmnpLu ? /** @type {any} */ (x).value : null, erreurs };
 }
 
+/** Relevé du Word en cours (COL14) : { releve, at } ou { raison }. @param {any} d */
+async function releveCourant(d) {
+  if (d.releveWord) return { releve: await d.releveWord(), at: '' };
+  if (!d.jetonServeur) return { raison: 'lecture OneDrive non branchée' };
+  const at = await d.jetonServeur('Files.Read.All offline_access').catch(() => null);
+  if (!at) return { raison: 'OneDrive non joignable' };
+  return { releve: await (await import('./_comparaison_word.js')).lireReleveWord(at), at };
+}
+
 /**
  * Op `sites` de api/home.js. GET vue=tableau (défaut) | chercher (&an=) | passage (fiches de passage, V7 ; robot GitHub permis) | agenda (COL13) | word ; POST { action, … } :
- * ajouter, modifier, retirer, rattacher, document, description (Franck), completer (Franck : champs vides remplis depuis
- * config/sites-depart.json, avec leur source), passage (robot GitHub, ou robot du PC signé : api/_cle_pc.js).
- * @param {any} req @param {any} res @param {{ guard: any, send: any, vientDeGithub?: any, jetonServeur?: any, env?: Record<string, any>, lire?: any, ecrire?: any, etats?: any, aujourdhui?: () => string, maintenant?: () => string }} d
+ * ajouter, modifier, retirer, rattacher, document, description (Franck), noteWord (Franck, COL14), completer (Franck : champs
+ * vides remplis depuis config/sites-depart.json, avec leur source), passage (robot GitHub, ou robot du PC signé : api/_cle_pc.js).
+ * @param {any} req @param {any} res @param {{ guard: any, send: any, vientDeGithub?: any, jetonServeur?: any, env?: Record<string, any>, releveWord?: () => Promise<any>, dateWord?: (releve: any) => Promise<string | null>, lire?: any, ecrire?: any, etats?: any, aujourdhui?: () => string, maintenant?: () => string }} d
  */
 export async function traiterSites(req, res, d) {
   const { send } = d;
@@ -604,8 +606,20 @@ export async function traiterSites(req, res, d) {
       // 07/12 : « payé par » lu dans les relevés (table gardée la nuit par api/_moyen_paiement.js) ; table absente = rien affiché
       const paiements = (valeurEtat(await Promise.resolve().then(() => lire('moyens-paiement')).catch(() => null)) || {}).table || null;
       const prochains = prochainsPassagesParSite(liste, ag.prochains, cs, (c) => { const l = siteDeCase(c, liste); return l ? l.site : null; });
+      // COL14 : comparaison avec le Word de Franck relu par le robot du PC ; sans relevé lisible = « Word pas relu »
+      const word = await (async () => {
+        try {
+          const { comparaisonWord, lireDateWord, CLE_NOTES_WORD } = await import('./_comparaison_word.js');
+          const n = valeurEtat(await lire(CLE_NOTES_WORD)), notesValidees = n && Array.isArray(n.notes) ? n.notes : []; // validés par Franck
+          const lu = await releveCourant(d);
+          if ('raison' in lu) return { relu: false, texte: 'Word pas relu', raison: lu.raison };
+          // date d'enregistrement actuelle du Word dans OneDrive : « Word modifié depuis la relecture » s'il est plus récent
+          const r = lu.releve, modifieLe = d.releveWord ? (d.dateWord ? await d.dateWord(r) : null) : r && r.cheminOneDrive ? await lireDateWord(lu.at, r.cheminOneDrive).catch(() => null) : null;
+          return comparaisonWord(r, liste, auj, { notesValidees, modifieLe });
+        } catch (e) { return { relu: false, texte: 'Word pas relu', raison: String((e && e.message) || e) }; }
+      })();
       const lignes = tableauSites(liste, descriptions, auj, paiements);
-      return send(res, 200, { version, versionDescriptions, aujourdhui: auj, colonnes: COLONNES_ECRAN.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: lignes.map((s) => ({ ...s, prochainPassage: prochains[s.id] ?? null })), cases: compteurCases(lignes), casesSansSite: cs.filter((c) => !siteDeCase(c, liste)).length, casesSansDate: ag.total.casesSansDate });
+      return send(res, 200, { word, version, versionDescriptions, aujourdhui: auj, colonnes: COLONNES_ECRAN.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: lignes.map((s) => ({ ...s, prochainPassage: prochains[s.id] ?? null })), cases: compteurCases(lignes), casesSansSite: cs.filter((c) => !siteDeCase(c, liste)).length, casesSansDate: ag.total.casesSansDate });
     }
     const a = corps.action;
     if (a === 'description') {
@@ -616,6 +630,16 @@ export async function traiterSites(req, res, d) {
       const frais = await lireS(lire), actuelle = Object.prototype.hasOwnProperty.call(frais.descriptions, corps.id) ? frais.descriptions[corps.id] : '';
       if (typeof corps.avant === 'string' && corps.avant !== actuelle) return send(res, 409, { erreur: 'ta description a changé ailleurs depuis l’ouverture de la page : recharge (copie d’abord ton texte, rien n’a été écrit)' });
       await ecrire(CLE_DESCRIPTIONS, { textes: { ...frais.descriptions, [corps.id]: corps.texte }, version: frais.versionDescriptions + 1 });
+      return send(res, 200, { ok: true });
+    }
+    if (a === 'noteWord') {
+      // COL14 : « c'est une note, pas un site » (Franck) : seule l'empreinte est gardée, avec la date ; jamais le texte
+      const { validerNote, CLE_NOTES_WORD } = await import('./_comparaison_word.js');
+      const lu = await releveCourant(d);
+      if ('raison' in lu) return send(res, 400, { erreur: `relevé du Word illisible : ${lu.raison}` });
+      const r = validerNote(valeurEtat(await lire(CLE_NOTES_WORD)), lu.releve, corps.ou, le);
+      if ('erreur' in r) return send(res, 400, r);
+      if (!r.deja) await ecrire(CLE_NOTES_WORD, { notes: r.notes });
       return send(res, 200, { ok: true });
     }
     if (a === 'passage' && !robot && !pcSigne) return send(res, 403, { erreur: 'le passage est noté par le robot seulement (statut posé par le code, V2)' });

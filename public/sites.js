@@ -32,12 +32,26 @@
       <td class="txt desc"><textarea data-description="${esc(s.id)}">\n${esc(s.description)}</textarea><button class="bouton" data-enregistrer="${esc(s.id)}">Garder ma description</button></td>
       <td class="txt">${s.clos ? '' : `<button class="bouton" data-modifier="${esc(s.id)}">Modifier</button> <button class="bouton" data-retirer="${esc(s.id)}">Retirer</button>`}</td></tr>`).join('');
     const tete = t.colonnes.map((c) => `<th class="txt">${esc(c.titre)}</th>`).join('');
+    // COL14 : comparaison avec le Word de Franck (l'outil fait foi) ; « aucun écart » seulement si le Word a été relu en entier et récemment
+    const tw = t.word || { relu: false, texte: 'Word pas relu', raison: 'aucun relevé du Word' };
+    const nonComp = tw.nonComparees && tw.nonComparees.length ? `<p><small>Colonnes non comparées (absentes du Word) : ${esc(tw.nonComparees.join(', '))}</small></p>` : '';
+    const sautees = tw.unesCellules ? `<p><small>${esc(tw.unesCellules)} ligne(s) d’une seule cellule sur toute la largeur, qui ne sont pas des titres de section connus, pas relevée(s) : à vérifier dans ton Word</small></p>` : '';
+    const noteBouton = (x) => `<li>${esc(x.ou)} (${x.quoi === 'paragraphe' ? 'paragraphe hors tableau' : 'ligne d’une seule cellule'}) ${x.masque ? '<b>contient du texte masqué : affiche-le dans Word</b>' : x.vide ? '<b>texte illisible pour le robot : vérifie-le dans Word</b>' : `<button class="bouton" data-note-word="${esc(x.ou)}">C’est une note, pas un site</button>`}</li>`;
+    const aVerif = tw.aVerifier && tw.aVerifier.length ? `<p>À vérifier dans ton Word (le texte reste sur le PC) :</p><ul>${tw.aVerifier.map(noteBouton).join('')}</ul>` : '';
+    const ignores = tw.ignores ? `<p><small>${esc(tw.ignores)} élément(s) ignoré(s) (validés par Franck : « c’est une note, pas un site »)</small></p>` : '';
+    const nonVerif = tw.horsTableaux ? `<p><small>${esc(tw.horsTableaux)} paragraphe(s) hors tableau, pas relu(s) : à vérifier dans ton Word</small></p>` : '';
+    const sansDate = tw.datesNonComparees && tw.datesNonComparees.length ? `<p><small>Date de clôture non comparée (absente du Word) : ${esc(tw.datesNonComparees.join(', '))}</small></p>` : '';
+    const fichierLu = tw.fichier ? `<p><small>Fichier : ${esc(tw.fichier)}${tw.dateFichier ? `, enregistré le ${esc(tw.dateFichier)}` : ''}${tw.luParis ? ` · relu le ${esc(tw.luParis)}` : ''}</small></p>` : '';
+    const ecart = (e) => `<li>${e.site ? `<b>${esc(e.site)}</b>` : ''}${e.colonne ? ` · ${esc(e.colonne)}` : ''} : ${esc(e.quoi)}${'word' in e ? ` <small>(Word : « ${esc(e.word)} » ; outil : « ${esc(e.outil)} »)</small>` : ''}</li>`;
+    const listeEcarts = (ecarts) => (ecarts && ecarts.length ? `<ul>${ecarts.map(ecart).join('')}</ul>` : '');
+    const word = !tw.relu ? `<section class="carte2"><h3 class="erreur">${esc(tw.texte || 'Word pas relu')}</h3><p>${esc(tw.raison || 'aucun relevé du Word')}. Rien n’est dit « sans écart » tant que le robot du PC n’a pas relu tout ton Word (pc/passage-sites.bat).</p>${fichierLu}${nonComp}${sautees}${sansDate}${nonVerif}${aVerif}${ignores}${tw.partiel && tw.ecarts && tw.ecarts.length ? `<p>Écarts déjà vus dans la partie lue (${tw.ecarts.length}) :</p>${listeEcarts(tw.ecarts)}` : ''}</section>`
+      : `<section class="carte2"><h3${tw.ecarts.length ? ' class="erreur"' : ''}>Word relu : ${tw.ecarts.length ? `${tw.ecarts.length} écart(s) avec l’outil` : 'aucun écart avec l’outil'}</h3>${fichierLu}${nonComp}${sautees}${sansDate}${nonVerif}${ignores}<p>L’outil fait foi. Ta colonne « Description » n’est jamais comparée ; le mot de passe ne quitte jamais le PC, et les autres cases du Word seulement en empreinte (« différent », sans la valeur).</p>${listeEcarts(tw.ecarts)}</section>`;
     return `<header class="haut"><h1>Sites et sources</h1><p>Une ligne par site. Le Word « Collecte compta 2026 - sites et sources » est une extraction de ce tableau ; ta colonne « Description » y est recopiée telle quelle.</p></header>
       ${onglets('sites')}<section class="carte2"><h3>${t.sites.filter((s) => !s.clos).length} site(s) ouverts</h3>
       ${t.cases ? `<p><b>${t.cases.sures} cases sûres sur ${t.cases.total}</b> (vert = information vérifiée avec sa source ; ta colonne « Description » n’est jamais comptée)</p>` : ''}
       <p>${t.casesSansSite ? `${t.casesSansSite} case(s) de collecte n’ont pas encore de site (voir « Ce qu’on va chercher »).` : 'Chaque case de collecte a son site.'}${t.casesSansDate ? ` <b>${t.casesSansDate} case(s) sans date de passage</b> (voir « Agenda »).` : ''} <button class="bouton" data-word="1">Extraire le Word</button> <button class="bouton" data-completer="1">Compléter les cases vides depuis la liste de départ</button></p>
       <div class="defile"><table class="chiffres liste"><thead><tr>${tete}<th></th></tr></thead><tbody>${lignes || '<tr><td class="txt" colspan="9">Aucun site pour l’instant.</td></tr>'}</tbody></table></div></section>
-      ${formulaire(t)}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
+      ${word}${formulaire(t)}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
   }
 
   /** @param {any} c réponse de /api/home?op=sites&vue=chercher */
@@ -125,6 +139,7 @@
     const b = /** @type {HTMLElement} */ (ev.target);
     if (b.dataset.onglet) { vue = b.dataset.onglet; afficher(); return; }
     if (b.dataset.completer) { agir({ action: 'completer' }); return; } // 07/12 : champs vides seulement, avec leur source ; jamais la Description
+    if (b.dataset.noteWord) { if (confirm('Cet élément du Word est une note, pas un site ? Il ne bloquera plus la comparaison tant que son texte ne change pas.')) agir({ action: 'noteWord', ou: b.dataset.noteWord }); return; }
     if (b.dataset.retirer) { const raison = prompt('Raison du retrait (le site passera « compte clos », son historique reste) :'); if (raison) agir({ action: 'retirer', id: b.dataset.retirer, raison }); return; }
     if (b.dataset.enregistrer) {
       // Description à l'octet : le texte d'origine (\r\n compris) est gardé ; rien n'est envoyé si Franck n'a rien changé
