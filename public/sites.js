@@ -24,11 +24,16 @@
       <td class="txt desc"><textarea data-description="${esc(s.id)}">\n${esc(s.description)}</textarea><button class="bouton" data-enregistrer="${esc(s.id)}">Garder ma description</button></td>
       <td class="txt">${s.clos ? '' : `<button class="bouton" data-modifier="${esc(s.id)}">Modifier</button> <button class="bouton" data-retirer="${esc(s.id)}">Retirer</button>`}</td></tr>`).join('');
     const tete = t.colonnes.map((c) => `<th class="txt">${esc(c.titre)}</th>`).join('');
+    const w = t.word && t.word.relu ? t.word : null;
+    const quand = w && w.lu ? ` le ${esc(jj(String(w.lu).slice(0, 10)))}` : '';
+    const ecart = (e) => `<li>${e.site ? `<b>${esc(e.site)}</b>` : ''}${e.colonne ? ` · ${esc(e.colonne)}` : ''} : ${esc(e.quoi)}${'word' in e ? ` <small>(Word : « ${esc(e.word)} » ; outil : « ${esc(e.outil)} »)</small>` : ''}</li>`;
+    const word = !w ? `<section class="carte2"><h3 class="erreur">${esc((t.word && t.word.texte) || 'Word pas relu')}</h3><p>${esc((t.word && t.word.raison) || 'aucun relevé du Word')}. Rien n’est comparé tant que le robot du PC n’a pas relu ton Word (pc/passage-sites.bat).</p></section>`
+      : `<section class="carte2"><h3${w.ecarts.length ? ' class="erreur"' : ''}>Word relu${quand}${w.fichier ? ` (${esc(w.fichier)})` : ''} : ${w.ecarts.length ? `${w.ecarts.length} écart(s) avec l’outil` : 'aucun écart avec l’outil'}</h3><p>L’outil fait foi. Ta colonne « Description » n’est jamais comparée ; le mot de passe ne quitte jamais le PC.</p>${w.ecarts.length ? `<ul>${w.ecarts.map(ecart).join('')}</ul>` : ''}</section>`;
     return `<header class="haut"><h1>Sites et sources</h1><p>Une ligne par site. Le Word « Collecte compta 2026 - sites et sources » est une extraction de ce tableau ; ta colonne « Description » y est recopiée telle quelle.</p></header>
       ${onglets('sites')}<section class="carte2"><h3>${t.sites.filter((s) => !s.clos).length} site(s) ouverts</h3>
       <p>${t.casesSansSite ? `${t.casesSansSite} case(s) de collecte n’ont pas encore de site (voir « Ce qu’on va chercher »).` : 'Chaque case de collecte a son site.'}${t.casesSansDate ? ` <b>${t.casesSansDate} case(s) sans date de passage</b> (voir « Agenda »).` : ''} <button class="bouton" data-word="1">Extraire le Word</button></p>
       <div class="defile"><table class="chiffres liste"><thead><tr>${tete}<th></th></tr></thead><tbody>${lignes || '<tr><td class="txt" colspan="8">Aucun site pour l’instant.</td></tr>'}</tbody></table></div></section>
-      ${formulaire(t)}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
+      ${word}${formulaire(t)}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
   }
 
   /** @param {any} c réponse de /api/home?op=sites&vue=chercher */

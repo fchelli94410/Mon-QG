@@ -413,6 +413,8 @@ try {
   const bilan = await passerLesSites();
   const onedrive = PASSAGE ? copierOneDrive() : null;
   if (onedrive) log(onedrive);
+  // COL14 : Word de Franck relu sans mot de passe ni Description ; import à part : une panne ici n'arrête jamais le passage
+  if (PASSAGE) { try { log((await import('./releve-word.mjs')).ecrireReleveWord()); } catch (e) { log(`relevé du Word pas fait : ${String(e.message).split('\n')[0]}`); } }
   // G. Bilan : états de séance + une seule demande à Franck (la plus ancienne)
   const seance = bilanSeance(Object.fromEntries(Object.entries(bilan).map(([id, b]) => [id, { nom: SITES[id].nom, erreur: b.erreur, etat: b.etat || undefined, ouverte: !b.erreur }])));
   const demande = prochaineDemande(demandes);
