@@ -8,7 +8,8 @@ Point de départ : relevé OneDrive « 00 - Claude/Cadrage refonte agenda - regl
 (06-12-2026).md » (questions numérotées Q1 à Q56 ci-dessous = partie D du relevé).
 
 État : note de cadrage `CADRAGE-AGENDA.md` v1.0 et cahier des charges `CAHIER-DES-CHARGES-AGENDA.md` v1.0 validés par
-Franck le 07/12/2026 (« Validé »). Ancien `CAHIER-DES-CHARGES.md` archivé le 07/12.
+Franck le 07/12/2026 (« Validé ») ; spécifications fonctionnelles `SPECIFICATIONS-AGENDA.md` v1.0 validées le 07/12/2026
+(« accord »). Ancien `CAHIER-DES-CHARGES.md` archivé le 07/12.
 
 ## 1. Décisions en vigueur
 
@@ -70,6 +71,7 @@ Franck le 07/12/2026 (« Validé »). Ancien `CAHIER-DES-CHARGES.md` archivé le
 | G54 | 07/12/2026 | Franck n'ouvre plus Notion : Mon QG arrête d'y recopier tâches et attentes (`miroir.js`, `_cascade.js`, `public/dominos.js`, `_relances.js` Notion, `_rappels.js`) ; une fiche changée à la main dans Notion n'est plus recopiée dans le cœur (M3b). Avant de couper : vérifier ce que Claude lit encore dans Notion (journal Mon QG, fiches des dossiers, mémoire) et le déplacer dans le cœur, sans rien perdre | moins de pannes et de doublons ; une seule vérité (P1) | copie vers Notion ; REGLES:16 (M3b) | réponse de Franck à Q55, 07/12 ; relevé B13, C14 |
 | G55 | 07/12/2026 | Claude répond en 3 lignes au plus **avec le lien** du document ou du mail dont il parle. Un mail s'ouvre dans l'appli Outlook : Outlook de l'iPhone sur l'iPhone, Outlook du bureau sur l'ordinateur ; **jamais Outlook web** | Franck veut voir la pièce sans chercher | lien Outlook web (`lien` de `memoire`) | réponse de Franck à Q56, 07/12 ; demande du 05/12 |
 | G56 | 07/12/2026 | Coûts : on choisit d'abord une solution gratuite, sinon la moins chère. Si un outil payant est nécessaire pour que la solution marche bien, reste à jour ou ait du sens, Claude le présente à Franck (quoi, combien par mois, pourquoi, l'option gratuite et ce qu'elle perd) et **c'est Franck qui tranche** ; rien de payant n'est activé sans son accord. À vérifier au cahier des charges : la facturation Google de Gemini et la formule Supabase | Franck ne veut pas de coût caché | — | demande de Franck, 07/12 |
+| G57 | 07/12/2026 | Mon QG se sert sur l'iPhone **et** sur l'ordinateur : mêmes écrans, deux colonnes sur grand écran (responsive) ; maquettes des deux dès l'étape 3 | oubli de l'ordinateur relevé par Franck | — | question de Franck, 07/12 ; spec É9 |
 
 ## 2. Questions tranchées par Claude (analyse ou technique)
 

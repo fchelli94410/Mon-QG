@@ -2,7 +2,8 @@
 
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
-| 0.1 | 07/12/2026 | **à valider par Franck** | partie organisation de `docs/REGLES.md` (table de passage § 7) | — |
+| 0.1 | 07/12/2026 | relue (0 GRAVE) |
+| 1.0 | 07/12/2026 | **validée par Franck** (« accord ») | partie organisation de `docs/REGLES.md` (table de passage § 7) | — |
 
 Cadre : `docs/CADRAGE-AGENDA.md` v1.0 et `docs/CAHIER-DES-CHARGES-AGENDA.md` v1.0 (validés le 07/12/2026). Chaque écran
 et chaque règle cite les exigences qu'il sert (REL1, TAC8…). Décisions : `docs/DECISIONS-AGENDA.md`.
@@ -44,7 +45,7 @@ l'iPhone sait ouvrir un mail précis dans Outlook et l'agenda depuis Mon QG. Une
 
 À ta signature, la partie organisation de `docs/REGLES.md` est remplacée par la table du § 7.
 
-Signature de Franck : _en attente_.
+Signature de Franck : « accord », le 07/12/2026.
 
 ---
 

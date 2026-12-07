@@ -7,6 +7,10 @@ Outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) : règles communes en sect
 
 ## 1. Règles en vigueur
 
+> **Organisation (tâches, attentes, questions, mails, rendez-vous)** : depuis le 07/12/2026, la référence est
+> `docs/SPECIFICATIONS-AGENDA.md` (v1.0), dont le § 7 donne le sort de chaque règle M, T, R, F, Q, E et P ci-dessous.
+> Ces règles restent écrites ici jusqu'à la mise en ligne de chaque lot ; en cas d'écart, la spécification gagne.
+
 ### Modèle (03/12)
 | # | Règle | Où dans le code |
 |---|---|---|
