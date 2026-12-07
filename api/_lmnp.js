@@ -439,7 +439,15 @@ async function lirePointage(at, an) {
   const { aJustifier, parMois } = resumePointage(p.lignes);
   // 06/12 (COL12) : entrées d'argent jugées avec l'onglet Recettes et les décisions du moment (api/_lmnp_entrees.js)
   const close = !!(/** @type {any} */ (CONFIG_LMNP.anneesCloses || {})[an]); // V3 : année close = relevés plus attendus (comme banqueExemptee)
-  const juge = jugerBanque(p.lignes, Date.now(), { attendue: !close, an, couverture: couverturePointage(p), comptes: comptesAttendus(COMPTES_POINTES, POINTAGE.biensCompte), nonLus: p.relevesNonLus || [] }), entrees = await (await import('./_lmnp_entrees.js')).entreesDuPointage(p, { registre: async () => { const [recettes, charges] = await Promise.all(['Recettes', 'Charges'].map((o) => lireOnglet(at, registreChemin(an), o))); return { recettes, charges }; }, decisions: () => contenuJson(at, decisionsChemin(an)) }); // onglets lus une fois
+  const juge = jugerBanque(p.lignes, Date.now(), { attendue: !close, an, couverture: couverturePointage(p), comptes: comptesAttendus(COMPTES_POINTES, POINTAGE.biensCompte), nonLus: p.relevesNonLus || [] });
+  const LE = await import('./_lmnp_entrees.js');
+  const lire = { // onglets Recettes et Charges lus une fois
+    registre: async () => { const [recettes, charges] = await Promise.all(['Recettes', 'Charges'].map((o) => lireOnglet(at, registreChemin(an), o))); return { recettes, charges }; },
+    decisions: () => contenuJson(at, decisionsChemin(an)),
+    // 07/12 (COL12) : historiques annuels de plateforme relus, avec leur date de modification (mémoire de texteDe invalidée)
+    texte: (/** @type {string} */ c) => LE.texteHistorique(LMNP, c, { meta: (f) => g(at, cheminApi(f) + '?$select=lastModifiedDateTime'), texteDe: async (f) => (await import('./_compta.js')).texteDe(at, f) })
+  };
+  const entrees = await LE.entreesDuPointage(p, lire, { close });
   return { maj: p.maj, compte: p.compte, aJustifier, parMois, juge: { ...juge, entrees, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || !!entrees.bloquant } };
 }
 
