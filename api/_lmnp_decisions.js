@@ -9,6 +9,8 @@ import { fichesPour } from './_pieces.js';
 import { regleDepuisDecision } from './_boite_arrivee.js';
 import { cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { anValide } from './_lmnp_dates.js';
+import { dateRegistre, isoRegistre } from './_lmnp_calculs.js';
+import { refuserHorsFormat, montantEnNombre } from './_formats.js'; // V8
 import * as L from './_lmnp.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
@@ -93,7 +95,7 @@ export async function deciderPointage(at, an, cle, decision, { motif } = /** @ty
     appliquerAuPointage(p, cle, decision);
     await ecrireJson(at, cheminPointage, p);
   });
-  L.oublierCaches();
+  L.oublierEtat();
   return version ? { ok: true, version } : { ok: true };
 }
 
@@ -123,7 +125,7 @@ export async function deciderDoc(at, an, cle, decision, { motif } = /** @type {{
       if (regle) decisions[regle.cle] = regle.valeur;
     }
     const { version } = await avecVersion({ verrou, cle, avant, apres: valeur }, () => ecrireJson(at, chemin, decisions));
-    L.oublierCaches();
+    L.oublierEtat();
     return version ? { ok: true, version } : { ok: true };
   });
 }
@@ -143,12 +145,20 @@ export async function ajouterChargeLMNP(at, an, l) {
     const n = derniere + 1;
     const cle = `charge|${v.valeurs[0]}|${v.valeurs[1]}|${v.valeurs[4]}`;
     const { version } = await avecVersion({ verrou, cle, avant: null, apres: v.valeurs }, () => ecrirePlage(at, ws, `A${n}:J${n}`, [v.valeurs]));
-    L.oublierCaches();
+    L.oublierChiffres();
     return { ok: true, registre: chemin, ligne: n, valeurs: v.valeurs, ...(version ? { version } : {}) };
   });
 }
+/** Même date : Excel peut rendre un numéro de série (45809 = 2025-06-01) ; les deux sont lues par dateRegistre. */
+function memeDate(a, b) {
+  const x = isoRegistre(dateRegistre(a)), y = isoRegistre(dateRegistre(b));
+  return x ? x === y : String(a) === String(b);
+}
+const memeTexte = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 /** Ligne du registre qui a la même date, le même bien et le même objet. */
-const ligneDeCharge = (/** @type {any[]} */ lignes, /** @type {any[]} */ [date, bien, , , objet]) => (lignes || []).find((r) => String(r[0]) === String(date) && r[1] === bien && String(r[4]).trim().toLowerCase() === String(objet).trim().toLowerCase()) || null;
+function ligneDeCharge(/** @type {any[]} */ lignes, /** @type {any[]} */ [date, bien, , , objet]) {
+  return (lignes || []).find((r) => memeDate(r[0], date) && r[1] === bien && memeTexte(r[4], objet)) || null;
+}
 
 /**
  * 03/12 : UNE ligne de l'onglet Reports (déficits ou amortissements reportés) quand Fideliance renvoie sa liasse. Seules les
@@ -157,7 +167,9 @@ const ligneDeCharge = (/** @type {any[]} */ lignes, /** @type {any[]} */ [date, 
  * @returns {Promise<any>}
  */
 export async function majReportLMNP(at, an, nature, montant, remarque, { motif = '' } = {}) {
-  const m = typeof montant === 'number' ? montant : Number(String(montant ?? '').replace(/\s|€/g, '').replace(',', '.'));
+  const hf = refuserHorsFormat({ montant }, { montant: 'montant' }); // V8 : hors format = refusé, jamais corrigé en silence
+  if ('erreur' in hf) return { erreur: hf.erreur };
+  const m = montantEnNombre(montant);
   if (!isFinite(m) || m < 0) return { erreur: 'Montant illisible.' };
   if (!String(nature || '').trim() || !String(remarque || '').trim()) return { erreur: 'Nature et remarque (source du chiffre) obligatoires.' };
   const anR = Number(an) || Number(L.aujourdhuiParis().slice(0, 4));
@@ -173,7 +185,7 @@ export async function majReportLMNP(at, an, nature, montant, remarque, { motif =
     const avant = { montant: used.values[idx][1], remarque: used.values[idx][2] };
     const apres = { montant: m, remarque: String(remarque) };
     const { version } = await avecVersion({ verrou, cle: `report|${cle}`, avant, apres }, () => ecrirePlage(at, ws, `B${n}:C${n}`, [[m, String(remarque)]]));
-    L.oublierCaches();
+    L.oublierChiffres();
     return { ok: true, registre: chemin, ligne: n, avant, apres, ...(version ? { version } : {}) };
   });
 }

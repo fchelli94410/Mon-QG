@@ -1,15 +1,46 @@
 # Robot OHM Énergie : récupère les factures d'électricité (Courbevoie, Saint-Maurice, Arles) sur l'espace client
-# et les range dans OneDrive via Mon QG. Le 8 de chaque mois (factures émises vers le 5), ou à la demande.
+# et les range dans OneDrive via Mon QG. COL13 : chaque jour, mais seulement si une facture OHM a sa date de passage
+# aujourd'hui (agenda de collecte, robots/agenda-du-jour.mjs, rattrapage 2 jours) ou son passage mensuel du 8, ou à la demande.
+# Agenda en panne : repli sur le 8 du mois et tâche « alerte » en échec.
 name: Robot OHM Énergie
 on:
   schedule:
-    - cron: '23 6 8 * *'
+    - cron: '23 6 * * *'
   workflow_dispatch:
 permissions:
   contents: read
   id-token: write
 jobs:
+  agenda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      ohm: ${{ steps.a.outputs.ohm }}
+      panne: ${{ steps.a.outputs.panne }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: a
+        run: node robots/agenda-du-jour.mjs
+  # Agenda en panne (ou tâche « agenda » tombée) : les robots ont tourné en repli (le 8, comme avant) ; cette tâche échoue
+  # pour que le passage soit « En panne » sur l'écran Collecte et que GitHub prévienne (relecture du 06/12).
+  alerte:
+    needs: agenda
+    if: always() && github.event_name == 'schedule' && (needs.agenda.result != 'success' || needs.agenda.outputs.panne != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          PANNE: ${{ needs.agenda.outputs.panne }}
+        run: |
+          echo "::error::Agenda de collecte : ${PANNE:-tâche agenda en échec}"
+          exit 1
   ohm:
+    needs: agenda
+    # always() : un lancement à la main passe toujours, même si la tâche « agenda » a échoué (relecture du 06/12)
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.agenda.outputs.ohm == 'true' || (github.event_name == 'schedule' && needs.agenda.result != 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -17,11 +48,19 @@ jobs:
         working-directory: robots
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # Tâche « agenda » tombée (pas seulement l'agenda en panne, déjà repris par robots/agenda-du-jour.mjs) : le 8 du mois (heure de
+      # Paris), tous les robots tournent quand même, comme avant ; les autres jours, rien (la tâche « alerte » prévient).
+      - id: repli
+        if: github.event_name == 'schedule' && needs.agenda.result != 'success'
+        run: if [ "$(TZ=Europe/Paris date +%d)" = "08" ]; then echo "go=oui" >> "$GITHUB_OUTPUT"; else echo "go=non" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.repli.outputs.go != 'non'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - if: steps.repli.outputs.go != 'non'
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
       - name: Récupérer les factures
+        if: steps.repli.outputs.go != 'non'
         env:
           OHM_COMPTES: ${{ secrets.OHM_COMPTES }}
         run: node ohm.mjs

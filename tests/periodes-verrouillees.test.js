@@ -403,8 +403,9 @@ test('relecture 3, constat 2 : correction suivante légitime ≠ divergence ; vr
   panne = false;
   const n2 = await reconcilierVersions(o);
   assert.equal(n2.taches, 1, 'tâche réessayée la nuit suivante, une seule pour la clé');
-  assert.match(taches[0].titre, /FCI 2025 : année validée, valeur changée hors Mon QG \(k3\)/);
-  assert.equal(taches[0].source_id, 'versions-divergente:fci:2025:k3');
+  assert.match(taches[0].titre, /FCI : année validée, valeur changée hors Mon QG \(k3\)/);
+  assert.equal(taches[0].source_id, 'versions-divergente:fci:k3', 'une tâche par clé, toutes années confondues');
+  assert.match(taches[0].detail, /^2025 : /);
   await reconcilierVersions(o);
   assert.equal(taches.length, 1, 'jamais deux tâches pour la même clé');
 });
@@ -509,4 +510,57 @@ test('relecture 3, constat 5 : deux deciderPointage en même temps = les deux li
     assert.deepEqual(fin.lignes.map((l) => l.statut), ['décidé', 'décidé']);
     assert.deepEqual(fin.compte, { 'décidé': 2 });
   });
+});
+
+// ---------- 4e relecture ----------
+test('relecture 4 : majReportLMNP refuse un montant hors format (V8), avant toute écriture', async () => {
+  await avecFaux({}, {}, async ({ ecrits }) => {
+    const r = await majReportLMNP('t', 2025, 'Amortissements reportés', '12,345', 'liasse corrigée');
+    assert.ok(r.erreur, 'montant à 3 décimales refusé');
+    assert.equal(ecrits.length, 0);
+  });
+});
+
+test('relecture 4 : date du registre rendue en numéro par Excel (45809 = 2025-06-01) : doublon vu, version confirmée', async () => {
+  const { valeurRegistre } = await import('../api/_lmnp_decisions.js');
+  const charges = { address: 'Charges!A1:J2', values: [['Date', 'Bien', 'Catégorie', 'Fournisseur', 'Objet'], [45809, 'Arles', 'Divers', 'Leroy', 'Ampoules']] };
+  await avecFaux({}, { "worksheets('Charges')/usedRange": charges }, async ({ ecrits }) => {
+    const apres = ['2025-06-01', 'Arles', 'Divers', 'Leroy', 'ampoules', 12, 12, 'Charge', '', ''];
+    assert.deepEqual(await valeurRegistre('t', { cle: 'charge|2025-06-01|Arles|ampoules', ecritDans: 2025, apres }), apres);
+    const r = await ajouterChargeLMNP('t', 2025, { date: '2025-06-01', bien: 'Arles', fournisseur: 'Leroy', objet: 'ampoules', montant: 12 });
+    assert.match(r.erreur, /existe déjà/);
+    assert.equal(ecrits.length, 0);
+  });
+});
+
+test('relecture 4 : une correction écrite dans une autre année ne confirme pas la version restée en attente (scénario A)', async () => {
+  const e = faussesCles({ 'signature:fci:2025': SIG });
+  e.m.set('versions:fci:2025', [
+    { id: 'z1', cle: 'doc|juridique|statuts|unique', etat: 'en attente', avant: 'a', apres: 'b', ecritDans: 2025, quand: '2026-12-06T08:00:00Z', signature: SIG.empreinte },
+    { id: 'z2', cle: 'doc|juridique|statuts|unique', etat: 'confirmée', version: 1, avant: 'b', apres: 'c', ecritDans: 2026, quand: '2026-12-06T08:30:00Z', signature: SIG.empreinte }
+  ]);
+  const n = await reconcilierVersions({ decl: 'fci', an: 2025, valeur: async () => 'a', maintenant: now, lireEtat: e.lire, ecrireEtat: e.ecrire, tache: null });
+  assert.equal(n.retirees, 1, '2026 avait déjà « b » : rien ne prouve l’écriture dans 2025');
+  assert.equal(n.confirmees, 0);
+});
+
+test('relecture 4 : tâche « même source » close = rouverte et détail ajouté ; anciennes alertes sans genre = libellé lu dans le sujet', async () => {
+  const { tacheGarde, relancerAlertes } = await import('../api/_porte.js');
+  const appels = [];
+  const tacheClose = { id: 'T1', statut: 'faite', detail: '2025 : ancien', version: 3 };
+  const coeur = {
+    creerTache: async () => ({ action: 'maj', tache: tacheClose, raison: 'meme_source' }),
+    rouvrirTache: async (id) => { appels.push(['rouvrir', id]); return { tache: { ...tacheClose, statut: 'ouverte', version: 4 } }; },
+    base: { modifier: async (table, id, champs, version) => { appels.push(['modifier', id, champs.detail, version]); } }
+  };
+  await tacheGarde({ titre: 'x', detail: '2026 : nouveau', source_id: 's' }, 'ajouter', coeur);
+  assert.deepEqual(appels, [['rouvrir', 'T1'], ['modifier', 'T1', '2025 : ancien · 2026 : nouveau', 4]]);
+  appels.length = 0;
+  await tacheGarde({ titre: 'x', detail: '2025 : ancien', source_id: 's' }, 'ajouter', coeur);
+  assert.deepEqual(appels, [], 'déjà dans le détail : rien à changer');
+  // alerte gardée avant le 06/12 (sans genre ni sujet) : « débits » pour le rien en trop
+  const e = faussesCles(), taches = [];
+  e.m.set('verrou-alertes', [{ id: 'lmnp:2025:rien-en-trop-ndf:abc:xyz', texte: 'LMNP 2025 : année validée', faite: false, pieces: [{ id: 'D1', nom: 'débit 1' }] }]);
+  await relancerAlertes({ lireEtat: e.lire, ecrireEtat: e.ecrire, tache: async (t) => { taches.push(t); return { action: 'cree' }; } });
+  assert.match(taches[0].detail, /Débits : débit 1\./);
 });

@@ -125,16 +125,27 @@ const confirmer = (l, id) => {
 const changerEtat = (id, champs) => (l) => ({ liste: l.map((x) => (x && x.id === id ? { ...x, ...champs } : x)) });
 const retirerId = (id) => (l) => ({ liste: l.filter((x) => !x || x.id !== id) });
 
-/** Tâche Mon QG du robot « garde » (null = cœur pas branché, à réessayer). majDetail : une tâche déjà là (même source) reçoit
- * le nouveau détail (nouvelle réponse de Franck). */
-async function tacheGarde(t, majDetail = false) {
-  const { coeurActif } = await import('./_coeur/robots.js');
-  if (!coeurActif()) return null;
-  const c = (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
-  const r = await c.creerTache({ ...t, date: new Date().toISOString().slice(0, 10), source: 'garde', forcer: true });
-  if (majDetail && r && r.action === 'maj' && r.tache && r.tache.detail !== t.detail) {
-    await c.base.modifier('qg_taches', r.tache.id, { detail: t.detail }, r.tache.version);
+/** Tâche Mon QG du robot « garde » (null = cœur pas branché, à réessayer). Tâche déjà là (même source) : mode « remplacer » =
+ * le nouveau détail la remplace (nouvelle réponse de Franck) ; mode « ajouter » = le détail est ajouté s'il n'y est pas
+ * (autre année). Détail changé sur une tâche close : elle est rouverte (la nouvelle information reste visible).
+ * @param {{ titre: string, detail: string, source_id: string }} t @param {'remplacer' | 'ajouter' | null} [mode]
+ * @param {any} [coeurTest] cœur imposé (tests) */
+export async function tacheGarde(t, mode = null, coeurTest = null) {
+  let c = coeurTest;
+  if (!c) {
+    const { coeurActif } = await import('./_coeur/robots.js');
+    if (!coeurActif()) return null;
+    c = (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
   }
+  const r = await c.creerTache({ ...t, date: new Date().toISOString().slice(0, 10), source: 'garde', forcer: true });
+  if (!mode || !r || r.action !== 'maj' || !r.tache) return r;
+  const avant = String(r.tache.detail || '');
+  let detail = t.detail;
+  if (mode === 'ajouter') detail = avant.includes(t.detail) ? avant : [avant, t.detail].filter(Boolean).join(' · ').slice(0, 1900);
+  if (detail === avant) return r;
+  let tache = r.tache;
+  if (tache.statut !== 'ouverte') tache = (await c.rouvrirTache(tache.id)).tache;
+  await c.base.modifier('qg_taches', tache.id, { detail }, tache.version);
   return r;
 }
 
@@ -200,14 +211,20 @@ export async function versionsDe(decl, an, cle = null, lireEtat = null) {
 }
 
 /** Une version plus récente de la même clé est partie de la valeur que `v` écrivait : l'écriture de `v` a bien eu lieu. */
-const suivie = (v, toutes) => toutes.some((w) => w.id !== v.id && w.cle === v.cle && String(w.quand) > String(v.quand) && memeValeur(w.avant, v.apres));
+const suivie = (v, toutes) => toutes.some((w) => w.id !== v.id
+  && w.cle === v.cle
+  && w.ecritDans === v.ecritDans // même fichier (une même clé peut être écrite dans deux années)
+  && String(w.quand) > String(v.quand)
+  && memeValeur(w.avant, v.apres));
 
-/** Tâche « décision changée hors Mon QG » : une seule par clé (même source). */
+/** Tâche « décision changée hors Mon QG » : une seule par clé, toutes années confondues (même source) ; chaque année
+ * concernée ajoute sa ligne au détail. */
 function tacheDivergence(decl, an, v, reel) {
+  const ecrit = JSON.stringify(v.apres), lu = JSON.stringify(reel === undefined ? null : reel);
   return {
-    titre: `${decl.toUpperCase()} ${an} : année validée, valeur changée hors Mon QG (${String(v.cle).slice(0, 80)})`.slice(0, 160),
-    detail: `La modification du ${String(v.quand).slice(0, 10)} (motif : ${v.motif}) devait écrire ${JSON.stringify(v.apres)} ; le fichier contient ${JSON.stringify(reel === undefined ? null : reel)}. À regarder avec Claude.`.slice(0, 1900),
-    source_id: `versions-divergente:${decl}:${an}:${v.cle}`
+    titre: `${decl.toUpperCase()} : année validée, valeur changée hors Mon QG (${String(v.cle).slice(0, 80)})`.slice(0, 160),
+    detail: `${an} : la modification du ${String(v.quand).slice(0, 10)} (motif : ${v.motif}) devait écrire ${ecrit} ; le fichier contient ${lu}. À regarder avec Claude.`.slice(0, 900),
+    source_id: `versions-divergente:${decl}:${v.cle}`
   };
 }
 
@@ -223,7 +240,7 @@ function tacheDivergence(decl, an, v, reel) {
 export async function reconcilierVersions({ decl, an, valeur, maintenant = Date.now(), lireEtat, ecrireEtat, tache }) {
   const k = `versions:${decl}:${an}`;
   const r = { confirmees: 0, retirees: 0, divergentes: 0, taches: 0 };
-  const creer = tache !== undefined ? tache : (t) => tacheGarde(t);
+  const creer = tache !== undefined ? tache : (t) => tacheGarde(t, 'ajouter');
   const toutes = await versionsDe(decl, an, null, lireEtat || null);
   const clesAvecTache = new Set(toutes.filter((x) => x.etat === 'divergente' && x.tacheFaite).map((x) => x.cle));
   for (const v of toutes.filter((x) => ['en attente', 'à confirmer', 'divergente'].includes(x.etat))) {
@@ -299,7 +316,8 @@ export async function reconcilierNuit(at, an = new Date().getFullYear()) {
 const reponsesDe = (x) => x.reponses || (x.reponse ? [x.reponse] : []);
 /** Tâche d'une alerte : texte, pièces et toutes les réponses de Franck (la correction avec motif ne redemande rien). */
 function tacheAlerte(x) {
-  const genre = x.genre || 'fichier';
+  const sujet = x.sujet || String(x.id || '').split(':')[2] || ''; // anciennes alertes : sujet lu dans l'identifiant
+  const genre = x.genre || (/^rien-en-trop/.test(sujet) ? 'débit' : 'fichier');
   const noms = (x.pieces || []).map((p) => p.nom || p.id);
   const reps = reponsesDe(x);
   const morceaux = [`Une réponse ou une question touchait une année dont la feuille est signée : rien n'a été écrit. ${MESSAGE_VERROU}.`];
@@ -312,7 +330,7 @@ function tacheAlerte(x) {
  * @param {any} x @param {{ lireEtat?: (k: string) => Promise<any>, ecrireEtat?: (k: string, v: any) => Promise<any>, tache?: ((t: any) => Promise<any>) | null }} [deps]
  * @returns {Promise<boolean>} tâche créée ou à jour */
 async function envoyerAlerte(x, { lireEtat, ecrireEtat, tache } = {}) {
-  const creer = tache !== undefined ? tache : (t) => tacheGarde(t, true);
+  const creer = tache !== undefined ? tache : (t) => tacheGarde(t, 'remplacer');
   if (creer === null) return true; // aucune tâche voulue : rien à réessayer
   const faite = await creer(tacheAlerte(x)).then((r) => Boolean(r), (e) => {
     console.warn('alerte verrou', (e && e.message) || e);
@@ -347,12 +365,12 @@ export async function alerteVerrou({ decl, an, sujet, pieces = [], genre = 'fich
   const etat = await modifierListe('verrou-alertes', (l) => {
     const x = l.find((y) => y && y.id === id);
     if (!x) {
-      const n = { id, texte, le: new Date().toISOString(), faite: false, pieces, genre, reponses: reponse ? [reponse] : [] };
+      const n = { id, sujet, texte, le: new Date().toISOString(), faite: false, pieces, genre, reponses: reponse ? [reponse] : [] };
       return { liste: [...l, n].slice(-500), valeur: { nouvelle: true, entree: n } };
     }
     const reps = reponsesDe(x);
     if (!reponse || reps.some((rep) => memeValeur(rep, reponse))) return { liste: l, valeur: { nouvelle: false, entree: x } };
-    const n = { ...x, genre: x.genre || genre, reponses: [...reps, reponse], faite: false }; // nouvelle réponse : tâche à mettre à jour
+    const n = { ...x, reponses: [...reps, reponse], faite: false }; // nouvelle réponse : tâche à mettre à jour
     return { liste: l.map((y) => (y === x ? n : y)), valeur: { nouvelle: false, entree: n } };
   }, lireEtat, ecrireEtat);
   if (etat.entree.faite) return { nouvelle: false, faite: true, texte, id };
