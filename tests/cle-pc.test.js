@@ -9,7 +9,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { ajouterSite, statutSite, traiterSites, siteParAdresse, CLE_LISTE, CLE_RELEVES } from '../api/_sites.js';
 import { signerPc, verifierPc, messagePc, CLE_DERNIER_PC, FENETRE_MS } from '../api/_cle_pc.js';
-import { vuDuPassage, envoyerPassage, lireClePc, MODE_MDP_SEUL } from '../pc/passage-qg.mjs';
+import { vuDuPassage, envoyerPassage, lireClePc, doitEnvoyer, MODE_MDP_SEUL } from '../pc/passage-qg.mjs';
 import { comparerChamp, MODES_EQUIVALENTS } from '../api/_formats.js';
 import { noterPassage } from '../api/_sites.js';
 import { secondMoyen } from '../api/_controle_controle.js';
@@ -224,4 +224,38 @@ test('V8 PC : robot pas connecté = passage signé envoyé vide, site en « cont
     assert.deepEqual(await envoyerPassage({ cle: PAIRE.prive, connexion: FICHE.connexion, vu, maintenant: T + 10 + i, fetch: pont(s) }), { etat: 'noté' });
     assert.equal(statutSite(s.site(), AUJ), 'contrôle impossible', `${resultat} : le vert d'avant ne reste pas`);
   }
+});
+
+// Dernière retouche : site « à faire par Franck » (accesRobot) contre site où le robot se connecte seul
+test('V8 PC : site « à faire par Franck » pas connecté = rien envoyé, état gardé, jamais vert à cause du silence', async () => {
+  // côté PC : connexionSeule false et rien vu = aucun envoi
+  const rien = vuDuPassage({ resultat: 'franck', mode: 'connexion par Franck' });
+  assert.equal(doitEnvoyer({ aFaireParFranck: true, vu: rien }), false);
+  // Franck connecté pendant la séance (session gardée) et identifiant lu sur le profil : le PC envoie ce qu'il a vu
+  const vuProfil = vuDuPassage({ resultat: 'deja', mode: 'session gardée', identifiantCoffre: FICHE.identifiant, texteProfil: `Compte ${FICHE.identifiant}` });
+  assert.equal(doitEnvoyer({ aFaireParFranck: true, vu: vuProfil }), true);
+  // côté serveur : même un envoi vide signé ne change rien sur un site « à faire par Franck »
+  for (const mode of ['Code Microsoft', 'Appli seulement', 'Compte Google']) { // accesRobot = « franck »
+    const s = serveur({ fiche: { ...FICHE, mode } }), avant = JSON.stringify(s.etat.get(CLE_LISTE));
+    const r = await envoyerPassage({ cle: PAIRE.prive, connexion: FICHE.connexion, vu: rien, maintenant: T, fetch: pont(s) });
+    assert.deepEqual(r, { etat: 'gardé' });
+    assert.equal(JSON.stringify(s.etat.get(CLE_LISTE)), avant, `${mode} : état gardé, rien écrit`);
+    assert.equal(statutSite(s.site(), AUJ), 'non vérifié', 'jamais vert à cause du silence');
+    assert.ok(!s.etat.has(CLE_RELEVES), 'aucun relevé');
+    // ce qui a été vu pendant la séance de Franck est noté (identifiant lu ; mode non affirmé = contrôle impossible, pas vert)
+    assert.deepEqual(await envoyerPassage({ cle: PAIRE.prive, connexion: FICHE.connexion, vu: vuProfil, maintenant: T + 1, fetch: pont(s) }), { etat: 'noté' });
+    assert.equal(statutSite(s.site(), AUJ), 'contrôle impossible');
+    assert.equal(s.etat.get(CLE_RELEVES)[s.id].at(-1).identifiant, FICHE.identifiant);
+  }
+});
+
+test('V8 PC : site où le robot se connecte seul, pas connecté = envoi vide, « contrôle impossible »', async () => {
+  const s = serveur();
+  assert.equal((await s.appel(signe(PAIRE, {}))).status, 200);
+  assert.equal(statutSite(s.site(), AUJ), 'vérifié');
+  const vu = vuDuPassage({ resultat: 'refuse', mode: 'identifiant et mot de passe du coffre', identifiantTape: FICHE.identifiant });
+  assert.deepEqual(vu, { identifiant: '', mode: '' });
+  assert.equal(doitEnvoyer({ aFaireParFranck: false, vu }), true, 'envoi vide quand même');
+  assert.deepEqual(await envoyerPassage({ cle: PAIRE.prive, connexion: FICHE.connexion, vu, maintenant: T + 1, fetch: pont(s) }), { etat: 'noté' });
+  assert.equal(statutSite(s.site(), AUJ), 'contrôle impossible');
 });

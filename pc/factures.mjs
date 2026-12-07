@@ -26,7 +26,7 @@ import { unEssai, essaiDuJour, bilanSeance } from './seance.mjs';
 import { validerConfig, avecDefauts, lienPermis, boutonPermis, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS } from './sites.mjs';
 import { lireCoffre } from './coffre.mjs';
 import { totp } from './totp.mjs';
-import { lireClePc, vuDuPassage, envoyerPassage } from './passage-qg.mjs'; // V8 : passage signé envoyé à Mon QG
+import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; // V8 : passage signé envoyé à Mon QG
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const INDEX = path.join(os.homedir(), 'IndexDocs');
@@ -391,12 +391,15 @@ async function passerLesSites() {
         const connecte = ['seul', 'deja'].includes(r.resultat);
         const lu = await releve(page, s, b.connexion, b.mode, connecte);
         // V8 : identifiant et mode vus envoyés à Mon QG (signé, action « passage » seulement) ; pas connecté = envoi quand même,
-        // identifiant et mode vides : le site passe en « contrôle impossible », jamais vert
+        // identifiant et mode vides : le site passe en « contrôle impossible », jamais vert. Site « à faire par Franck »
+        // (connexionSeule false) : envoi seulement si quelque chose a été vu pendant sa séance, sinon rien (état gardé)
         let coffre = '';
         if (connecte && lu.texteProfil) { try { coffre = (lireCoffre(s.id) || (s.n ? lireCoffre(`n${s.n}`) : null) || {}).identifiant || ''; } catch { coffre = ''; } }
-        const e = await envoyerPassage({ cle: CLE_PC, connexion: s.connexion, id: s.qg, vu: vuDuPassage({ resultat: r.resultat, mode: r.mode, identifiantTape: r.identifiant, identifiantCoffre: coffre, texteProfil: lu.texteProfil }) });
+        const vu = vuDuPassage({ resultat: r.resultat, mode: r.mode, identifiantTape: r.identifiant, identifiantCoffre: coffre, texteProfil: lu.texteProfil });
         coffre = '';
-        b.qg = e.etat !== 'noté' ? `contrôle impossible : ${e.raison}` : connecte ? 'passage noté dans Mon QG' : 'passage noté dans Mon QG : pas connecté, rien de lu (contrôle impossible)';
+        const e = doitEnvoyer({ aFaireParFranck: s.connexionSeule === false, vu }) ? await envoyerPassage({ cle: CLE_PC, connexion: s.connexion, id: s.qg, vu }) : { etat: 'gardé' };
+        b.qg = e.etat === 'gardé' ? 'rien envoyé : site à faire par Franck, rien vu pendant sa séance (état gardé dans Mon QG)'
+          : e.etat !== 'noté' ? `contrôle impossible : ${e.raison}` : connecte ? 'passage noté dans Mon QG' : 'passage noté dans Mon QG : pas connecté, rien de lu (contrôle impossible)';
         log(`[${s.id}] Mon QG : ${b.qg}`);
       }
       else if (['seul', 'deja'].includes(r.resultat)) await telecharger(page, s, b, fin);

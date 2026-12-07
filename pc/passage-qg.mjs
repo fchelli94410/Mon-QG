@@ -26,13 +26,22 @@ export function vuDuPassage({ resultat = '', mode = '', identifiantTape = '', id
   return { identifiant: resultat === 'seul' && tape ? tape : surProfil ? coffre : '', mode: seulSansCode ? MODE_MDP_SEUL : '' };
 }
 
+/**
+ * Faut-il envoyer ? Site où le robot doit se connecter seul : toujours (vide si pas connecté = « contrôle impossible »).
+ * Site « à faire par Franck » (connexionSeule false : banques, Binance, Trade Republic, codes ou appli) : seulement si
+ * quelque chose a été vu (Franck connecté pendant la séance, identifiant lu sur le profil) ; sinon rien, Mon QG garde l'état.
+ * @param {{ aFaireParFranck?: boolean, vu: { identifiant?: string, mode?: string } }} o
+ */
+export const doitEnvoyer = ({ aFaireParFranck = false, vu }) => !aFaireParFranck || !!(String(vu?.identifiant ?? '').trim() || String(vu?.mode ?? '').trim());
+
 /** Clé privée du PC (base 64 PKCS8) lue du coffre ; absente, illisible ou PC sans Windows = null. */
 export function lireClePc(lire = lireCoffre) {
   try { const c = lire(CASE_CLE); return c && c.motDePasse ? c.motDePasse : null; } catch { return null; }
 }
 
 /**
- * Envoie un passage. Ne lève jamais : renvoie { etat: 'noté' } ou { etat: 'contrôle impossible', raison }.
+ * Envoie un passage. Ne lève jamais : renvoie { etat: 'noté' }, { etat: 'gardé' } (site « à faire par Franck », rien vu :
+ * état gardé par Mon QG) ou { etat: 'contrôle impossible', raison }.
  * @param {{ cle: string | null, connexion: string, id?: string, vu: { identifiant?: string, mode?: string }, fetch?: any, url?: string, maintenant?: number }} o
  */
 export async function envoyerPassage({ cle, connexion, id, vu, fetch = globalThis.fetch, url = URL_QG, maintenant = Date.now() }) {
@@ -42,7 +51,7 @@ export async function envoyerPassage({ cle, connexion, id, vu, fetch = globalThi
   const corps = signerPc({ action: 'passage', ...(id ? { id } : {}), connexion, vu: { identifiant: String(vu?.identifiant ?? ''), mode: String(vu?.mode ?? '') } }, prive, { maintenant });
   try {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), signal: AbortSignal.timeout(30000) });
-    if (r.ok) return { etat: 'noté' };
+    if (r.ok) { const b = await r.json().catch(() => ({})); return b && b.garde ? { etat: 'gardé' } : { etat: 'noté' }; }
     const b = await r.json().catch(() => ({}));
     const raison = String(b.erreur || b.error || `réponse ${r.status}`).slice(0, 160);
     return { etat: 'contrôle impossible', raison: r.status === 401 && /QG_PC_CLE|clé inconnue/.test(raison) ? `${raison} (clé publique du PC pas encore sur Vercel ? pc/LISEZ-MOI.txt)` : raison };
