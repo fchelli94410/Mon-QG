@@ -142,6 +142,19 @@ export function montantRegle(regle, texte) {
   return null;
 }
 
+// 07/12 (COL19) : place libre pour une copie : le nom voulu, sinon « nom (2).pdf », « nom (3).pdf »… ; un nom déjà pris par un
+// fichier de même taille = le même document (→ { deja }). tailleDe(chemin) : taille, ou null si rien à ce nom.
+const tailleDe = (p) => { try { return fs.statSync(p).size; } catch { return null; } };
+export function placeLibre(dossier, nom, taille, tailleA = tailleDe) {
+  const ext = path.extname(nom), base = ext ? nom.slice(0, -ext.length) : nom;
+  for (let i = 1; i <= 50; i++) {
+    const n = i === 1 ? nom : `${base} (${i})${ext}`, t = tailleA(path.join(dossier, n));
+    if (t == null) return { nom: n };
+    if (taille != null && t === taille) return { deja: path.join(dossier, n) };
+  }
+  return { erreur: 'plus de 50 documents sous ce nom' };
+}
+
 // Tous les PDF d'une source (zips ouverts dans un dossier temporaire)
 function lister(dir, profondeur = 0, out = []) {
   let ents = [];
@@ -206,6 +219,7 @@ function main() {
   const lignes = [['action', 'regle', 'source', 'cible']];
   const stats = { copies: 0, deja: 0, inconnus: 0, sansDate: 0 };
   const reconnus = new Map(); // fichier source → règle (pour l'inventaire)
+  const prevus = new Map(); // copies prévues dans ce passage : chemin → taille
   for (const src of sourcesDuRobot()) {
     for (const { f, source } of lister(src)) {
       let h; try { h = hash(f); } catch { continue; }
@@ -222,13 +236,15 @@ function main() {
       if (!formeRegle(r)) { lignes.push(['regle sans nom', r.id, source, '']); continue; } // ni « type » ni « nom » : rien n'est copié
       const c = cible(r, date, bien, formeRegle(r) === 'type' ? montantRegle(r, texte) : null);
       if (dejaDans(c.dossier, h)) { stats.deja++; lignes.push(['deja range', r.id, source, c.dossier]); if (GO) journal[h] = { source, deja: c.dossier, le: new Date().toISOString().slice(0, 10) }; continue; }
-      // même nom déjà rangé (un relevé par compte et par période) = déjà là, autre copie du même document
-      const nom = c.nom;
-      if (fs.existsSync(path.join(c.dossier, nom)) || lignes.some((l) => l[0] === 'copie' && l[3] === path.join(c.dossier, nom))) {
-        stats.deja++; lignes.push(['deja range (meme nom)', r.id, source, path.join(c.dossier, nom)]);
-        if (GO) journal[h] = { source, deja: path.join(c.dossier, nom), le: new Date().toISOString().slice(0, 10) };
+      // 07/12 (COL19) : même nom et même taille = même document, déjà là ; même nom, autre document (même mois sans jour) :
+      // suffixe « (2) », « (3) »… jamais rien d'écrasé
+      const place = placeLibre(c.dossier, c.nom, tailleDe(f), (p) => (prevus.has(p) ? prevus.get(p) : tailleDe(p)));
+      if (place.deja || place.erreur) {
+        stats.deja++; lignes.push([place.deja ? 'deja range (meme nom)' : 'nom pris', r.id, source, place.deja || c.dossier]);
+        if (GO && place.deja) journal[h] = { source, deja: place.deja, le: new Date().toISOString().slice(0, 10) };
         continue;
       }
+      const nom = place.nom; prevus.set(path.join(c.dossier, nom), tailleDe(f));
       lignes.push(['copie', r.id, source, path.join(c.dossier, nom)]);
       stats.copies++;
       if (GO) {

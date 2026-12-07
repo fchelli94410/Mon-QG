@@ -439,9 +439,17 @@ export function factureConnue(m, texte = '') {
   if (!s) return null;
   return { fournisseur: f.fournisseur, numero: n[1], societe: s.societe, dossier: s.dossier(jourParis(m.receivedDateTime)) };
 }
-// 07/12 (COL19) : « AAAA-MM-JJ - Fideliance - Facture 00406342 - FCI.pdf » (montant seulement s'il est écrit dans le mail)
+// 07/12 (COL19) : « AAAA-MM-JJ - Fideliance - Facture 00406342 - FCI.pdf ». Montant dans le nom SEULEMENT s'il est dit
+// « TTC », « total », « montant à payer » ou « net à payer » dans le mail (relecture du 07/12 : jamais un HT, une TVA, une pénalité).
+export function montantExplicite(texte) {
+  const t = String(texte || '').slice(0, 5000);
+  const apres = new RegExp(`(?:\\btotal\\b(?!\\s*(?:HT|hors))(?:\\s*TTC)?|montant\\s+(?:TTC|[àa]\\s+payer)|net\\s+[àa]\\s+payer|\\bTTC\\b)\\s*:?\\s*${NOMBRE}\\s*(?:€|eur\\b)`, 'i').exec(t);
+  const avant = new RegExp(`(?<![\\d.,])${NOMBRE}\\s*(?:€|eur\\b)\\s*TTC\\b`, 'i').exec(t);
+  const x = apres || avant;
+  return x ? `${x[1].slice(0, -3).replace(/\D/g, '')},${x[1].slice(-2)} EUR` : null;
+}
 export function nomFacture(m, fac, pj) {
-  const montant = montantMail(`${m.subject || ''} ${m.bodyPreview || ''}`);
+  const montant = montantExplicite(`${m.subject || ''} ${m.bodyPreview || ''}`);
   return nomRange({ date: jourParis(m.receivedDateTime), emetteur: fac.fournisseur, type: `Facture ${fac.numero}`, montant, entite: fac.societe, ext: extDe(pj) });
 }
 

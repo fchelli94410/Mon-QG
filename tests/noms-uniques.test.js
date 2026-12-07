@@ -90,8 +90,9 @@ test('date exacte : gardée dans la fiche (date_piece), sûre seulement, lue d�
   assert.ok(P.COLONNES.includes('date_piece'));
   // doublons : la date de la fiche passe avant le nom (fichier renommé « scan.pdf » : même pièce reconnue au jour)
   const f = (id, nom, extra = {}) => ({ id, nom, dossier: 'd', modifie: '2026-11-14T08:00:00Z', fournisseur: 'OVH', type_doc: 'ovh', periode: '2026-11', montant_centimes: 479, bien: 'fci:frais', confiance: 0.9, erreur: null, ...extra });
-  assert.equal(D.memePiece(f('A', 'scan.pdf', { date_piece: '2026-11-14' }), f('B', '2026-11-14 - OVH - Facture - 4,79 EUR - FCI.pdf')), 'jour');
-  assert.equal(D.memePiece(f('A', '2026-11-14 - OVH - Facture - 4,79 EUR - FCI.pdf', { date_piece: '2026-11-02' }), f('B', 'x 14-11-2026.pdf')), null, 'la fiche dit le 2 : pas le même jour que le 14');
+  assert.equal(D.memePiece(f('A', 'scan.pdf', { date_piece: '2026-11-14' }), f('B', '2026-11-14 - OVH - Facture - 4,79 EUR - FCI.pdf')), 'periode', 'date de fiche (pas dans le nom) contre jour du nom : comparés au mois');
+  assert.equal(D.memePiece(f('A', '2026-11-14 - OVH - Facture - 4,79 EUR - FCI.pdf', { date_piece: '2026-11-14' }), f('B', 'x 15-11-2026.pdf')), 'jour', 'même source (nom) : au jour près');
+  assert.equal(D.memePiece(f('A', '2026-11-14 - OVH - Facture - 4,79 EUR - FCI.pdf', { date_piece: '2026-10-30' }), f('B', 'x 14-11-2026.pdf')), null, 'la fiche dit le 30/10 : autre mois, jamais la même pièce');
   assert.equal(D.jourDe({ nom: '2026-11-14 - x.pdf', date_piece: 'n’importe quoi' }), Date.UTC(2026, 10, 14), 'date de fiche illisible : le nom');
 });
 
@@ -123,4 +124,64 @@ test('robot du PC : règle ancienne (« nom ») et règle au nom unique (« type
   const sansJour = R.dateRegle({ date: [String.raw`periode : (?<mois>juillet) (?<a>20\d\d)`] }, 'Periode : Juillet 2025');
   assert.equal(R.cible(nouvelle, sansJour, 'Le Havre', null).nom, '2025-07 - Poulet - Relevé de gérance - Le Havre.pdf', 'jour non lu : nom au mois');
   assert.equal(R.lireNom(R.cible(nouvelle, date, 'Le Havre', c).nom).centimes, 123456);
+});
+
+// ---------- Relecture du 07/12 ----------
+const S = await import('../api/_schema.js');
+const G = await import('../api/_garde.js');
+test('schéma : date_piece absente de la vraie base = contrôle vert + UNE tâche avec la ligne SQL, fermée quand la colonne existe', async () => {
+  const sans = { tables: Object.fromEntries(Object.entries(S.TABLES).map(([t, c]) => [t, c.filter((x) => !(t === 'qg_pieces' && x === 'date_piece'))])), fonctions: S.FONCTIONS };
+  assert.deepEqual(S.ecartsSchema(sans), [], 'pas un écart : le robot reste vert');
+  const manques = S.colonnesPlusTard(sans);
+  assert.deepEqual(manques.map((m) => m.colonne), ['date_piece']);
+  assert.match(S.tacheColonne(manques[0]).detail, /alter table qg_pieces add column if not exists date_piece date;/);
+  assert.equal(S.tacheColonne(manques[0]).titre, 'Ajouter la colonne date_piece');
+  // une autre colonne absente reste un écart (rouge)
+  const autre = { ...sans, tables: { ...sans.tables, qg_pieces: sans.tables.qg_pieces.filter((x) => x !== 'bien') } };
+  assert.ok(S.ecartsSchema(autre).some((e) => /bien/.test(e)));
+  // tâches : créée une fois, mise à jour (jamais en double), fermée quand la colonne existe
+  const taches = [];
+  const k = {
+    taches: async () => taches.filter((t) => t.statut === 'ouverte'),
+    creer: async (t) => taches.push({ ...t, id: 'T' + taches.length, statut: 'ouverte', source: 'garde' }),
+    modifier: async (id, x) => Object.assign(taches.find((t) => t.id === id), x),
+    terminer: async (id) => { taches.find((t) => t.id === id).statut = 'faite'; }
+  };
+  assert.deepEqual(await G.suivreColonnes(manques, k), { creees: 1, maj: 0, fermees: 0 });
+  assert.deepEqual(await G.suivreColonnes(manques, k), { creees: 0, maj: 0, fermees: 0 }, 'nuit suivante : rien en double');
+  taches[0].detail = 'ancien texte';
+  assert.deepEqual(await G.suivreColonnes(manques, k), { creees: 0, maj: 1, fermees: 0 }, 'texte mis à jour');
+  assert.equal(taches.length, 1);
+  assert.deepEqual(S.colonnesPlusTard({ tables: S.TABLES }), []);
+  assert.deepEqual(await G.suivreColonnes([], k), { creees: 0, maj: 0, fermees: 1 }, 'colonne créée : tâche fermée seule');
+  assert.equal(taches[0].statut, 'faite');
+});
+
+test('nomFacture : montant dans le nom seulement s’il est dit TTC, total, montant à payer ou net à payer', () => {
+  const fid = (apercu) => ({ subject: 'FIDELIANCE SERRIS - Facture n°00406342 à la date du 13/11/2026 pour FCI', bodyPreview: apercu, from: { emailAddress: { address: 'contact-serris@crowe-fideliance.fr', name: 'Contact' } }, receivedDateTime: '2026-11-13T14:58:52Z' });
+  const nom = (apercu) => M.nomFacture(fid(apercu), M.factureConnue(fid(apercu)), { nom: 'a.pdf' });
+  assert.equal(nom('Montant HT : 335,00 € ; TVA 67,00 €'), '2026-11-13 - Fideliance - Facture 00406342 - FCI.pdf');
+  assert.equal(nom('Pénalité de retard 40,00 €'), '2026-11-13 - Fideliance - Facture 00406342 - FCI.pdf');
+  assert.equal(nom('Total HT 335,00 € Total TTC : 402,00 €'), '2026-11-13 - Fideliance - Facture 00406342 - 402,00 EUR - FCI.pdf');
+  assert.equal(nom('Net à payer 1 840,00 €'), '2026-11-13 - Fideliance - Facture 00406342 - 1 840,00 EUR - FCI.pdf');
+  assert.equal(nom('Montant à payer : 12,00 €'), '2026-11-13 - Fideliance - Facture 00406342 - 12,00 EUR - FCI.pdf');
+});
+
+test('doublons : date du XML d’un côté, jour du nom de l’autre = comparés au mois', () => {
+  const f = (id, nom, extra = {}) => ({ id, nom, dossier: 'd', modifie: '2026-11-14T08:00:00Z', fournisseur: 'Fideliance', type_doc: 'fideliance', periode: '2026-11', montant_centimes: 40200, bien: 'fci:frais', confiance: 0.9, erreur: null, ...extra });
+  const mailPdf = f('A', '2026-11-05 - Fideliance - Facture 00406342 - 402,00 EUR - FCI.pdf', { date_piece: '2026-11-05' });
+  const facturx = f('B', 'facture-fideliance.xml', { date_piece: '2026-11-01', modifie: '2026-11-20T08:00:00Z' });
+  assert.equal(D.memePiece(mailPdf, facturx), 'periode', 'PDF par mail du 05/11 et Factur-X du 01/11 : même pièce');
+  assert.equal(D.memePiece(mailPdf, { ...facturx, date_piece: '2026-10-28' }), null, 'autre mois : jamais');
+  assert.equal(D.memePiece(f('C', 'x.xml', { date_piece: '2026-11-01' }), f('D', 'y.xml', { date_piece: '2026-11-20' })), null, 'deux XML : au jour près');
+});
+
+test('robot du PC : même nom pour deux documents différents = « (2) », jamais écrasé ; même taille = déjà rangé', () => {
+  const nom = '2025-07 - Poulet - Relevé de gérance - Le Havre.pdf', deux = '2025-07 - Poulet - Relevé de gérance - Le Havre (2).pdf';
+  const pris = new Map([['/d/' + nom, 1000], ['/d/' + deux, 2000]]);
+  const t = (p) => (pris.has(p) ? pris.get(p) : null);
+  assert.deepEqual(R.placeLibre('/d', nom, 1000, t), { deja: '/d/' + nom });
+  assert.deepEqual(R.placeLibre('/d', nom, 2000, t), { deja: '/d/' + deux });
+  assert.deepEqual(R.placeLibre('/d', nom, 3000, t), { nom: '2025-07 - Poulet - Relevé de gérance - Le Havre (3).pdf' });
+  assert.deepEqual(R.placeLibre('/vide', nom, 3000, t), { nom });
 });
