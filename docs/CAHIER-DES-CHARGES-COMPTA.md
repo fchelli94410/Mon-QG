@@ -40,6 +40,10 @@ Signature de Franck : « validé », le 05/12/2026 (décision D18 de `docs/DECIS
   une date ou un papier, ce n'est pas un défaut).
 - Effort : jours de travail de Claude **restants** (0 si fait). Sert seulement à la règle des 60 %.
 - **Collecte de chaque donnée (V9, 07/12/2026)** : pour chaque donnée d'entrée d'une exigence, écrire qui la récupère (robot PC, robot GitHub, serveur, ou Franck) et par quel code. Par défaut l'outil va la chercher seul (site avec validation de Franck par code si besoin, API, mail, export) ; « Franck à la main » seulement si c'est impossible autrement, raison écrite. Une donnée attendue sans code qui la récupère est un trou : elle n'est pas signable.
+- **Chercher d'abord dans l'appli (décision de Franck du 07/12/2026, reprend REGLES.md C7)** : avant de fouiller OneDrive, Outlook
+  ou Internet, et avant toute réponse sur un document ou un fait passé, Claude cherche d'abord avec `chercher_document`, les
+  fiches de l'appli (`etat_lmnp`, `etat_gestion`) et `memoire`. Jamais de réponse de mémoire. Une relecture classe GRAVE
+  toute réponse donnée sans cette recherche.
 - Test : fichier existant, ou « à écrire (étape 5) ». Le lien exigence → code → test complet est fait à l'étape 5.
 
 ## 2. Ce que Franck fait encore (H1 à H4)
