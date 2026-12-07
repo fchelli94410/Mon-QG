@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | 0.1 | 07/12/2026 | relue (0 GRAVE) | — | — |
 | 1.0 | 07/12/2026 | **validée par Franck** (« accord ») | partie organisation de `docs/REGLES.md` (table de passage § 7) | — |
-| 1.1 | 07/12/2026 | DC01 : ligne IND ajoutée au § 8 (aucun écran ne change) ; à valider | v1.0 | — |
+| 1.1 | 07/12/2026 | DC01 : ligne IND ajoutée au § 8 (aucun écran ne change) ; **validée par Franck le 07/12/2026** (« Validé ») | v1.0 | — |
 
 Cadre : `docs/CADRAGE-AGENDA.md` v1.0 et `docs/CAHIER-DES-CHARGES-AGENDA.md` v1.0 (validés le 07/12/2026). Chaque écran
 et chaque règle cite les exigences qu'il sert (REL1, TAC8…). Décisions : `docs/DECISIONS-AGENDA.md`.

@@ -28,7 +28,7 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/CONFIGURATION.md` | Biens, sociétés et chiffres en `config/*.json`, jamais dans le code | en vigueur |
 | `docs/BONNES-PRATIQUES.md` | Étude des bonnes pratiques, conforme / écart avec preuves | en vigueur ; reprise à l'étape 4 |
 | `docs/CADRAGE-AGENDA.md` | Note de cadrage de l'organisation (tâches, relances, agenda ; étape 1 sur 10) : objectif, périmètre, « terminé », planning, risques | v1.0 validée le 07/12/2026, figée |
-| `docs/CAHIER-DES-CHARGES-AGENDA.md` | Cahier des charges de l’organisation (étape 2 sur 10) : 80 exigences numérotées et priorisées (dont 11 gardées, 13 déjà faites, 2 ajoutées par DC01), 4 ratés réels de relances | v1.0 validée le 07/12/2026, figée ; v1.1 (DC01) à valider |
+| `docs/CAHIER-DES-CHARGES-AGENDA.md` | Cahier des charges de l’organisation (étape 2 sur 10) : 80 exigences numérotées et priorisées (dont 11 gardées, 13 déjà faites, 2 ajoutées par DC01), 4 ratés réels de relances | v1.0 validée le 07/12/2026, figée ; v1.1 (DC01) validée le 07/12/2026 |
 | `docs/SPECIFICATIONS-AGENDA.md` | Spécifications fonctionnelles de l’organisation (étape 3 sur 10) : comparatif du marché, écrans, règles de calcul, cas particuliers, maquettes, table de passage de REGLES.md | v1.0 validée (07/12/2026) |
 | `docs/SPECIFICATIONS-TECHNIQUES-AGENDA.md` | Spécifications techniques de l’organisation (étape 4 sur 10) : données, fuseau, relances, questions, écrans, robots, sécurité et coûts, retraits, lots | v1.0 validée (07/12/2026) |
 | `docs/DECISIONS-AGENDA.md` | Registre des décisions de l'organisation (G01 à G56, C01 à C10) | en vigueur |

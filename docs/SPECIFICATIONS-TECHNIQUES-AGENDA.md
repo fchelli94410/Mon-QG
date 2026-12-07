@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | 0.2 | 07/12/2026 | relue deux fois : 0 GRAVE | — | — |
 | 1.0 | 07/12/2026 | **validée par Franck** (« Validé » ; choix A+ du § 3 et 3 suppressions du § 10 accordés) | parties techniques de l'ancien cahier des charges (`docs/archives/CAHIER-DES-CHARGES.md` § 5, 6, 7) | — |
-| 1.1 | 07/12/2026 | DC01 : § 14 « Appli indépendante » ajouté, lot 1a complété ; à valider | v1.0 | — |
+| 1.1 | 07/12/2026 | DC01 : § 14 « Appli indépendante » ajouté, lot 1a complété ; **validée par Franck le 07/12/2026** (« Validé ») | v1.0 | — |
 
 Cadre : `docs/SPECIFICATIONS-AGENDA.md` v1.0 (le « quoi », validé le 07/12/2026). Ici : **où vivent les données, quel
 fichier calcule quoi, quel robot tourne quand, comment les interdits sont tenus**. Chaque paragraphe cite ce qu'il

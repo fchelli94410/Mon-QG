@@ -3,7 +3,7 @@
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
 | 1.0 | 07/12/2026 | **validée par Franck le 07/12/2026, figée** (tout changement passe par une demande de changement ; relue deux fois par un second agent : v0.1 6 GRAVE corrigés ; v0.2 0 GRAVE, ses remarques corrigées) | `docs/archives/CAHIER-DES-CHARGES.md` (26/11), archivé le 07/12 (§ 6) | — |
-| 1.1 | 07/12/2026 | demande de changement DC01 (§ 7) : famille IND ajoutée, à la demande de Franck (skill `fabrication-appli` mis à jour le 07/12) ; à valider | v1.0 | — |
+| 1.1 | 07/12/2026 | demande de changement DC01 (§ 7) : famille IND ajoutée, à la demande de Franck (skill `fabrication-appli` mis à jour le 07/12) ; **validée par Franck le 07/12/2026** (« Validé ») | v1.0 | — |
 
 Cadre : `docs/CADRAGE-AGENDA.md` v1.0 (validée le 07/12/2026). Décisions : `docs/DECISIONS-AGENDA.md` (codes G et C).
 **Rien ne se code s'il n'est pas écrit ici.** Toute idée nouvelle reçoit un numéro et une priorité ici, puis suit le cycle.
@@ -298,4 +298,4 @@ dans `docs/archives/`, en tête « remplacé par `CAHIER-DES-CHARGES-AGENDA.md` 
 
 | N° | Date | Faille vue | Changement | Exigences créées | État |
 |---|---|---|---|---|---|
-| DC01 | 07/12/2026 | Le skill `fabrication-appli` (mis à jour le 07/12) exige « aucune donnée de l'utilisateur dans le code » ; un premier relevé (casse respectée, lignes `//` sautées) trouve 209 lignes dans les fichiers de l'organisation (prénom de Franck dans les consignes, lieux, fournisseurs, années) | famille IND ; test de détection écrit au lot 1a avant tout code ; corrections par famille aux lots 1a et 1b ; réglages dans `config/organisation.json` | IND1, IND2 | demandée par Franck le 07/12 ; à valider |
+| DC01 | 07/12/2026 | Le skill `fabrication-appli` (mis à jour le 07/12) exige « aucune donnée de l'utilisateur dans le code » ; un premier relevé (casse respectée, lignes `//` sautées) trouve 209 lignes dans les fichiers de l'organisation (prénom de Franck dans les consignes, lieux, fournisseurs, années) | famille IND ; test de détection écrit au lot 1a avant tout code ; corrections par famille aux lots 1a et 1b ; réglages dans `config/organisation.json` | IND1, IND2 | demandée par Franck le 07/12 ; **validée par Franck le 07/12/2026** (« Validé ») |
