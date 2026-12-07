@@ -264,3 +264,13 @@ test('référence « R123456789 » : le papier reste à son débit, même si un 
   assert.equal(r[1].justif, papier);
   assert.equal(r[1].approx, undefined);
 });
+
+test('nom du bien à la fin du vrai nom de pièce (« … - Arles.pdf ») : jamais un tiers commun (3e relecture V4)', () => {
+  assert.equal(RP.tiersConcorde('Plomberie Arles', 'CARTE 11/05 CASTORAMA ARLES'), false);
+  assert.equal(RP.tiersConcorde('Castorama', 'CARTE 11/05 CASTORAMA ARLES'), true);
+  assert.equal(RP.tiersConcorde('Cleerz', 'PRLV SEPA CLEERZ'), true, 'un fournisseur cité dans « reconnaitre » d’un bien reste un tiers');
+  const piece = '113-Arles/Factures 2026/2026-05-10 - Castorama - 80,00 € - Arles.pdf';
+  const op = (libelle) => ({ compte: 'bunq Arles', date: '2026-05-11', montant: 80, libelle, sens: 'debit' });
+  assert.equal(pointer([op('CARTE 11/05 PLOMBERIE ARLES')], [piece], {})[0].statut, 'à justifier');
+  assert.equal(pointer([op('CARTE 11/05 CASTORAMA ARLES')], [piece], {})[0].statut, 'justifié');
+});

@@ -57,8 +57,8 @@ export { g, cheminApi, lireJsonStrict };
 // Liste tous les fichiers d'un dossier et de ses sous-dossiers (jusqu'à 5 niveaux), 6 dossiers lus à la fois.
 export async function fichiersDe(at, dossier) {
   const racine = await g(at, cheminApi(dossier) + '?$select=id,name,folder');
-  if (!racine || !racine.folder) return { fichiers: [], absent: true };
-  const fichiers = [];
+  if (!racine || !racine.folder) return { fichiers: [], dossiers: [], absent: true };
+  const fichiers = [], dossiers = []; // V4 : dossiers vraiment lus, même vides (un dossier lu vide décide seul : la pièce est absente)
   let file = [{ id: racine.id, niveau: 0, chemin: dossier }];
   while (file.length) {
     const lot = file.splice(0, 6);
@@ -74,13 +74,14 @@ export async function fichiersDe(at, dossier) {
       return { d, out };
     }));
     for (const { d, out } of res) {
+      dossiers.push(d.chemin); // lu en entier (Archive et plus de 5 niveaux : jamais listés, donc jamais « lus »)
       for (const it of out) {
         if (it.folder) { if (d.niveau < 5 && !/archive/i.test(it.name)) file.push({ id: it.id, niveau: d.niveau + 1, chemin: d.chemin + '/' + it.name }); }
         else if (it.file) fichiers.push({ id: it.id, nom: it.name, lien: it.webUrl, dossier: d.chemin, modifie: it.lastModifiedDateTime, taille: it.size, ...(it.file.hashes && it.file.hashes.quickXorHash ? { empreinte: it.file.hashes.quickXorHash } : {}) }); // COL19 : empreinte OneDrive (doublon de même contenu)
       }
     }
   }
-  return { fichiers, absent: false };
+  return { fichiers, dossiers, absent: false };
 }
 
 // ---------- Règles ----------
@@ -774,7 +775,7 @@ export function projeter(ch, { tmi = 30, plus = {} } = {}) {
   };
 }
 
-async function lireOnglet(at, chemin, onglet) {
+export async function lireOnglet(at, chemin, onglet) { // 06/12 (V4) : exportée pour le contrôle quotidien
   const r = await g(at, cheminApi(chemin) + `:/workbook/worksheets('${encodeURIComponent(onglet)}')/usedRange(valuesOnly=true)?$select=values`);
   if (!r) return null;
   return enObjets(r.values);
