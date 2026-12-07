@@ -305,14 +305,16 @@ export const OUTILS = [
   {
     name: 'etat_lmnp',
     title: "Ce qui manque (écran LMNP de l'appli)",
-    description: "Renvoie EXACTEMENT ce que l'écran « Ce qui manque » de l'outil LMNP affiche (même moteur, lecture OneDrive en direct, sans cache) : totaux reçus / manquants / à vérifier / à venir, la liste de chaque document manquant ou à vérifier (bien, document, période, où le trouver) et les fichiers « à classer », et fiches_pieces (taux de fichiers lisibles avec fiche d'identité, mesuré la nuit ; alerte = fichiers sans fiche listés). À appeler avant de dire « il manque » ou « tout est rangé » pour LMNP. Lecture seule.",
+    description: "Renvoie EXACTEMENT ce que l'écran « Ce qui manque » de l'outil LMNP affiche (même moteur, lecture OneDrive en direct, sans cache) : totaux reçus / manquants / à vérifier / à venir, la liste de chaque document manquant ou à vérifier (bien, document, période, où le trouver) et les fichiers « à classer », et fiches_pieces (taux de fichiers lisibles avec fiche d'identité, mesuré la nuit ; alerte = fichiers sans fiche listés). À appeler avant de dire « il manque » ou « tout est rangé » pour LMNP. a_decider_par_franck = questions que seul Franck tranche (ex. répartition par bien du différé 39 C) : poser la question avec la proposition chiffrée, ne jamais l'appliquer sans sa réponse. Lecture seule.",
     inputSchema: { type: 'object', properties: { an: { type: 'number', description: 'Année (par défaut : année en cours). 2025 = exercice déjà déposé.' } } },
     annotations: { readOnlyHint: true },
     async run(a) {
       const at = await jetonServeur('Files.ReadWrite offline_access');
       if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
       // 06/12 (COL2) : taux de fichiers lisibles avec fiche d'identité, mesuré chaque nuit (sous 100 % = alerte avec la liste)
-      try { const { lireTaux } = await import('./_pieces_taux.js'); const [d, fp] = await Promise.all([etatLMNP(at, { an: a.an, frais: true }), lireTaux('lmnp')]); return { ...resumeEtatLMNP(d), fiches_pieces: fp }; }
+      try { const { lireTaux } = await import('./_pieces_taux.js'); const [d, fp] = await Promise.all([etatLMNP(at, { an: a.an, frais: true }), lireTaux('lmnp')]); const r = resumeEtatLMNP(d), { questionsHistorique } = await import('./_suivi_deduits.js'), { peutPoserQuestion } = await import('./_reglees.js'), { registreLMNP } = await import('./_lmnp.js'); // 07/12 (L6) : répartition du différé 39 C par bien = question à Franck, proposition jamais appliquée seule
+        const qs = (await questionsHistorique().catch(() => [])).filter((q) => peutPoserQuestion({ texte: q.question }, registreLMNP(d && d.an)).poser);
+        return { ...r, ...(qs.length ? { a_decider_par_franck: qs } : {}), fiches_pieces: fp }; }
       catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
     }
   },

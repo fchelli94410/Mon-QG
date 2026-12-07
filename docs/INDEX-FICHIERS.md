@@ -159,6 +159,7 @@
 | `public/lmnp-afaire.js` | Onglet « À faire » du LMNP sur téléphone : bandeau d'état, un seul bouton, manquants, tri replié, une ligne par bien |
 | `public/lmnp-etat39c.js` | Écran Déclaration du LMNP : annexe 2031 bis et état de suivi des amortissements écartés (art. 39 C), total et par bien |
 | `public/lmnp-suivi-deduits.js` | Écran Les chiffres du LMNP (L6, 07/12) : suivi à part par bien (calculé, déduit, ARD restant, preuve, montant à retirer du prix d'achat en cas de vente) |
+| `public/lmnp-historique.js` | Écran Les chiffres du LMNP (L6, 07/12) : historique 2019-2025 des amortissements par bien (config › deduitsHistorique) et proposition de répartition du différé 39 C, à décider par Franck (jamais appliquée seule) |
 | `public/manifest.webmanifest` | Déclaration de l'appli installable (PWA) |
 | `public/ou-trouver.js` | Onglet « Collecte » commun à Perso et Chelsy : où trouver chaque document |
 | `public/trancher.js` | Page Gestion, « Deux valeurs prouvées » (8e relecture V1) : valeurs, pièces et un bouton par valeur ; POST /api/home?op=trancher avec la session de Franck |

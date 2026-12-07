@@ -1587,8 +1587,9 @@
   }
  },
  "deduitsHistorique": {
-  "_note": "L6 (07/12/2026) : amortissements par bien et par année 2019-2025, relevés dans les pièces déjà reçues (aucune demande à Fideliance, règle de Franck du 07/12). biens › bien › année : calcule = dotation de l'année, cumulFin = amortissements cumulés au 31/12 (euros ; à l'euro par compte jusqu'à 2023, au centime en 2024-2025), deduit = réellement déduit (euros) ou null = non trouvé (manque dit pourquoi). liasse › année : totaux de la liasse (2033-C) et état 39 C (B début, C né, G imputé, H restant). Lu par api/_suivi_deduits.js › historiqueDeduits (contrôles : cumul N = cumul N-1 + dotation N à 2 € près par bien, total des biens = liasse, chaîne 39 C B = H de l'an passé, H = B + C − G, déduit dans [0 ; dotation], total déduit = dotations − C + G). Déduit par bien connu pour 2019 et 2020 (0, tout a été différé) ; 2021 à 2025 non trouvé : chaque année l'état 39 C est servi pour un seul « bien » (dénomination 1, 100 %), aucune pièce ne répartit C ou G entre les biens. Ce n'est pas un document égaré : cette répartition n'a jamais été faite.",
+  "_note": "L6 (07/12/2026) : amortissements par bien et par année 2019-2025, relevés dans les pièces déjà reçues (aucune demande à Fideliance, règle de Franck du 07/12). biens › bien › année : calcule = dotation de l'année, cumulFin = amortissements cumulés au 31/12 (euros ; à l'euro par compte jusqu'à 2023, au centime en 2024-2025), deduit = réellement déduit (euros) ou null = non trouvé (manque dit pourquoi). liasse › année : totaux de la liasse (2033-C) et état 39 C (B début, C né, G imputé, H restant). Lu par api/_suivi_deduits.js › historiqueDeduits (contrôles : cumul N = cumul N-1 + dotation N à 2 € près par bien, total des biens = liasse, chaîne 39 C B = H de l'an passé, H = B + C − G, déduit dans [0 ; dotation], total déduit = dotations − C + G). Déduit par bien connu pour 2019 et 2020 (0, tout a été différé) ; 2021 à 2025 non trouvé : chaque année l'état 39 C est servi pour un seul « bien » (dénomination 1, 100 %), aucune pièce ne répartit C ou G entre les biens. Ce n'est pas un document égaré : cette répartition n'a jamais été faite. liasse › année › lu39C false = état 39 C non lu directement (statut « déduit », jamais « prouvé ») : 2019 lu sur N-1 de 2020, 2023 déduit de la chaîne. repartitionDecidee : null tant que Franck n'a pas décidé comment répartir le différé 2021-2025 entre les biens (question dans etat_lmnp, proposition au prorata jamais appliquée seule).",
   "releveLe": "2026-12-07",
+  "repartitionDecidee": null,
   "biens": {
    "Arles": {
     "2019": {
@@ -1863,6 +1864,8 @@
   },
   "liasse": {
    "2019": {
+    "lu39C": false,
+    "origine": "lu sur N-1 de 2020 (pas de plaquette 2019 relue : colonne 2019 de la plaquette 2020 et ligne B de l'état 39 C 2020)",
     "dotations": 6253,
     "cumulFin": 6253,
     "B": 0,
@@ -1918,6 +1921,7 @@
     "G": 0,
     "H": 16949,
     "lu39C": false,
+    "origine": "déduit de la chaîne (plaquette 2023 scannée, sans texte) : C = B 2024 − H 2022",
     "source": {
      "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2024 au 31 12 2024.pdf",
      "page": "compte de résultat colonne 2023 (dotations 31 455, résultat (4 653)) ; cumul fin = 128 628 − 28 066 ; état 39 C 2023 non relu (plaquette 2023 scannée sans texte) : C = B 2024 (16 949) − H 2022 (12 296) = 4 653 = déficit 2023"

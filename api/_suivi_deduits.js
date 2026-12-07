@@ -224,8 +224,8 @@ export function historiqueDeduits(h, { ouverture = null, cle = rapprocheur().cle
   if (!h || typeof h !== 'object' || !h.biens) return { parBien: {}, liasse: {}, constats, releveLe: null };
   const liasse = /** @type {Record<string, any>} */ ({});
   for (const [y, l] of Object.entries(h.liasse || {})) {
-    const v = { dotations: montantEuros(l.dotations), cumulFin: montantEuros(l.cumulFin), B: montantEuros(l.B), C: montantEuros(l.C), G: montantEuros(l.G), H: montantEuros(l.H), lu39C: l.lu39C !== false, source: l.source || null };
-    liasse[y] = { ...v, deduit: [v.dotations, v.C, v.G].every((x) => x != null) ? /** @type {number} */ (v.dotations) - /** @type {number} */ (v.C) + /** @type {number} */ (v.G) : null };
+    const v = { dotations: montantEuros(l.dotations), cumulFin: montantEuros(l.cumulFin), B: montantEuros(l.B), C: montantEuros(l.C), G: montantEuros(l.G), H: montantEuros(l.H), lu39C: l.lu39C !== false, origine: l.origine || null, source: l.source || null };
+    liasse[y] = { ...v, statut: v.lu39C ? 'lu' : 'deduit', deduit: [v.dotations, v.C, v.G].every((x) => x != null) ? /** @type {number} */ (v.dotations) - /** @type {number} */ (v.C) + /** @type {number} */ (v.G) : null };
     if ([v.B, v.C, v.G, v.H].some((x) => x == null)) constats.push(constatDe('historique_illisible', '', Number(y), `liasse ${y} : état 39 C illisible`));
     else if (Math.abs(/** @type {number} */ (v.B) + /** @type {number} */ (v.C) - /** @type {number} */ (v.G) - /** @type {number} */ (v.H)) > TOL_39C) constats.push(constatDe('historique_39c_faux', '', Number(y), `état 39 C ${y} : B + C − G ≠ H`));
     const p = liasse[String(Number(y) - 1)];
@@ -246,7 +246,7 @@ export function historiqueDeduits(h, { ouverture = null, cle = rapprocheur().cle
       const ok = deduit != null && deduit >= 0 && (calcule == null || deduit <= calcule);
       if (!ok) trou = true;
       if (!trou) { cumulDeduit = /** @type {number} */ (cumulDeduit) + /** @type {number} */ (deduit); jusqua = an; }
-      annees[y] = { calcule, cumulFin, deduit: ok ? deduit : null, statut: ok ? 'prouve' : 'non_trouve', source: e.source || null, preuve: e.preuveDeduit || null, manque: ok ? null : e.manque || 'déduit de ce bien non trouvé' };
+      annees[y] = { calcule, cumulFin, deduit: ok ? deduit : null, statut: !ok ? 'non_trouve' : h.liasse && h.liasse[y] && h.liasse[y].lu39C === false ? 'deduit' : 'prouve', source: e.source || null, preuve: e.preuveDeduit || null, manque: ok ? null : e.manque || 'déduit de ce bien non trouvé' };
       const s = (sommes[y] = sommes[y] || { cumul: 0, n: 0, deduits: [], inconnus: 0 });
       s.cumul += cumulFin ?? 0; s.n++; if (ok) s.deduits.push(/** @type {number} */ (deduit)); else s.inconnus++;
       prec = cumulFin; precAn = an;
@@ -265,6 +265,71 @@ export function historiqueDeduits(h, { ouverture = null, cle = rapprocheur().cle
   return { parBien, liasse, constats, releveLe: h.releveLe || null };
 }
 
+/** Partage d'un total (centimes) au prorata de poids ≥ 0, au plus fort reste : la somme des parts = le total. @param {number} total @param {Record<string, number>} poids */
+function partage(total, poids) {
+  const cles = Object.keys(poids).filter((k) => poids[k] > 0), somme = cles.reduce((s, k) => s + poids[k], 0);
+  /** @type {Record<string, number>} */ const parts = Object.fromEntries(Object.keys(poids).map((k) => [k, 0]));
+  if (!somme || !total) return parts;
+  const brut = cles.map((k) => ({ k, x: (total * poids[k]) / somme }));
+  for (const b of brut) parts[b.k] = Math.floor(b.x);
+  let reste = total - cles.reduce((s, k) => s + parts[k], 0);
+  for (const b of [...brut].sort((u, v) => (v.x - Math.floor(v.x)) - (u.x - Math.floor(u.x)))) { if (reste <= 0) break; parts[b.k]++; reste--; }
+  return parts;
+}
+
+/**
+ * PROPOSITION (jamais appliquée sans décision de Franck) de répartition par bien du différé art. 39 C des années où l'état 39 C est global
+ * (2021-2025) : différé né (C) au prorata des dotations de l'année ; différé imputé (G) au prorata du différé restant de chaque bien
+ * (au prorata des dotations, un bien pourrait imputer plus qu'il n'a de côté). Départ : différé par bien à la fin de la dernière année
+ * prouvée (ardFinConnu). Rien n'est écrit dans le suivi : c'est un calcul à montrer, à décider (deduitsHistorique.repartitionDecidee).
+ * @param {any} hist résultat de historiqueDeduits
+ */
+export function propositionRepartition(hist) {
+  if (!hist || !hist.parBien || !Object.keys(hist.parBien).length) return null;
+  const biens = Object.entries(/** @type {Record<string, any>} */ (hist.parBien));
+  const ans = [...new Set(biens.flatMap(([, b]) => Object.keys(b.annees).filter((y) => b.annees[y].statut === 'non_trouve')))].sort();
+  if (!ans.length) return null;
+  /** @type {Record<string, number>} */ const ard = Object.fromEntries(biens.map(([n, b]) => [n, b.ardFinConnu ?? 0]));
+  /** @type {Record<string, any>} */ const annees = {};
+  for (const y of ans) {
+    const l = hist.liasse && hist.liasse[y];
+    if (!l || l.C == null || l.G == null) return { statut: 'proposition', appliquee: false, impossible: `liasse ${y} : état 39 C absent ou illisible` };
+    const dot = Object.fromEntries(biens.map(([n, b]) => [n, (b.annees[y] && b.annees[y].calcule) || 0]));
+    const ne = partage(l.C, dot), impute = partage(l.G, { ...ard });
+    annees[y] = Object.fromEntries(biens.filter(([n]) => dot[n] || ard[n]).map(([n]) => {
+      ard[n] += ne[n] - impute[n];
+      return [n, { calcule: dot[n], differeNe: ne[n], differeImpute: impute[n], deduit: dot[n] - ne[n] + impute[n], ardFin: ard[n] }];
+    }));
+  }
+  const fin = ans[ans.length - 1], hFin = hist.liasse[fin] && hist.liasse[fin].H;
+  return {
+    statut: 'proposition', appliquee: false, aDeciderPar: 'Franck', annees, ardFin: { ...ard }, au: `${fin}-12-31`, hLiasse: hFin ?? null,
+    ecartLiasse: hFin == null ? null : Object.values(ard).reduce((s, x) => s + x, 0) - hFin, // arrondis à l'euro des plaquettes (1 € fin 2020)
+    methode: 'différé né (C) au prorata des dotations de chaque bien dans l’année ; différé imputé (G) au prorata du différé restant de chaque bien ; départ : différé par bien fin 2020 (prouvé)'
+  };
+}
+
+/** Question « à décider par Franck » (etat_lmnp) tant que deduitsHistorique.repartitionDecidee est vide. @param {any} h config @param {any} hist @param {any} prop */
+export function questionRepartition(h, hist, prop) {
+  if (!h || h.repartitionDecidee || !prop || prop.impossible) return null;
+  const ans = Object.keys(prop.annees), e = (/** @type {number} */ c) => `${(c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+  return {
+    cle: 'lmnp|repartition-differe-39c', a_decider_par: 'Franck', annees: ans,
+    question: `Comment répartir entre les biens l'amortissement différé (art. 39 C) de ${ans[0]} à ${ans[ans.length - 1]} ?`,
+    pourquoi: 'Fideliance a tenu un seul état 39 C pour tous les biens ensemble : aucune pièce ne dit quel bien a différé ou imputé quoi. Sans cette répartition, le déduit par bien (qui baisse le prix d’achat en cas de vente, art. 150 VB III du CGI) reste inconnu.',
+    proposition: { methode: prop.methode, deduitParAn: Object.fromEntries(ans.map((y) => [y, Object.fromEntries(Object.entries(prop.annees[y]).map(([n, x]) => [n, e(/** @type {any} */ (x).deduit)]))])), ecartLiasse: prop.ecartLiasse == null ? null : e(prop.ecartLiasse), ardFin: Object.fromEntries(Object.entries(prop.ardFin).map(([n, c]) => [n, e(c)])), au: prop.au, totalLiasse: prop.hLiasse == null ? null : e(prop.hLiasse) },
+    consigne: 'PROPOSITION seulement : ne rien appliquer sans la décision de Franck ; sa réponse s’écrit dans config/lmnp.json › deduitsHistorique.repartitionDecidee (méthode, date, ses mots), puis noter_journal.'
+  };
+}
+
+/** Questions de l'historique pour etat_lmnp (config réelle). */
+export async function questionsHistorique() {
+  const { LMNP } = await import('./_config.js');
+  const L = /** @type {any} */ (LMNP), hist = historiqueDeduits(L.deduitsHistorique, { ouverture: L.cumulOuverture || null, cle: rapprocheur(Array.isArray(L.biens) ? L.biens : []).cle });
+  const q = questionRepartition(L.deduitsHistorique, hist, propositionRepartition(hist));
+  return q ? [q] : [];
+}
+
 /** Suivi lu avec la config (cumulOuverture, preuvesDepot, biens) ; historique = deduitsHistorique 2019-2025 contrôlé, sans effet sur le calcul. @param {number} an @param {{ an: number, biens: any[] }[]} registres */
 export async function suiviAvecConfig(an, registres) {
   const { LMNP } = await import('./_config.js');
@@ -272,5 +337,6 @@ export async function suiviAvecConfig(an, registres) {
   const debuts = Object.fromEntries(biens.filter((b) => b.miseEnLocation).map((b) => [b.nom, b.miseEnLocation]));
   const preuves = Object.fromEntries(Object.entries(L.preuvesDepot || {}).filter(([k]) => /^\d{4}$/.test(k)));
   const suivi = suiviDeduits({ an, registres, ouverture: L.cumulOuverture || null, preuves, debuts, biens, exclus: biens.filter((b) => b.horsArt150VBIII === true).map((b) => b.nom) });
-  return { ...suivi, historique: historiqueDeduits(L.deduitsHistorique, { ouverture: L.cumulOuverture || null, cle: rapprocheur(biens).cle }) };
+  const historique = historiqueDeduits(L.deduitsHistorique, { ouverture: L.cumulOuverture || null, cle: rapprocheur(biens).cle }), proposition = propositionRepartition(historique);
+  return { ...suivi, historique: { ...historique, proposition, repartitionDecidee: (L.deduitsHistorique && L.deduitsHistorique.repartitionDecidee) || null } };
 }
