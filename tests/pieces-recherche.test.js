@@ -138,4 +138,6 @@ test('essai en production 08/12 : dates de modification comparées comme instant
   d.etat.set('pieces-liste:lmnp:2026', { fichiers: [{ id: 'M1', nom: 'a.pdf', modifie: '2026-01-01T10:00:00Z' }, { id: 'M1', nom: 'a.pdf' }, { id: 'X', nom: 'tableau.xlsx' }, { id: 'I1', nom: 'scan.pdf' }], biens: [], docs: {} });
   const r = await R.recherchePieces({ domaine: 'lmnp', an: 2026 }, { depot: d, ...AUJ });
   assert.deepEqual(r.compte, { suivis: 2, fiche: 1, 'à vérifier': 0, 'sans fiche': 0, 'protégé': 0, illisible: 1 });
+  assert.equal(r.incompletFichiers, 1, 'un scan illisible rend les totaux incomplets');
+  assert.deepEqual(r.sansFiche.map((x) => x.id), ['I1']);
 });

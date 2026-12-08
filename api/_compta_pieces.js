@@ -116,7 +116,7 @@ export async function recherchePieces(p = {}, { depot = depotSupabase(), aujourd
   return {
     domaine, an, outils, bornes, compte,
     // relecture du 08/12 : des fichiers pas encore lus = totaux incomplets (jamais présentés comme complets)
-    incompletFichiers: compte['sans fiche'],
+    incompletFichiers: compte['sans fiche'] + compte.illisible, // relecture : un scan illisible n'a pas de montant lu non plus
     filtres: { q: p.q || '', bien: p.bien || '', mois: p.mois || '', type: p.type || '' },
     choix: {
       biens: grouper(lues.filter((l) => l.bien), (l) => l.bien).map((g) => ({ id: g.cle, nom: (lues.find((l) => l.bien === g.cle) || {}).bien_nom || g.cle })),
@@ -129,7 +129,7 @@ export async function recherchePieces(p = {}, { depot = depotSupabase(), aujourd
     parBien: grouper(choisies, (l) => l.bien_nom || '(bien non lu)'),
     lignes: choisies.sort((a, b) => String(b.mois || '').localeCompare(String(a.mois || '')) || String(a.fournisseur || '').localeCompare(String(b.fournisseur || ''), 'fr')).slice(0, MAX_LIGNES),
     coupe: choisies.length > MAX_LIGNES ? choisies.length - MAX_LIGNES : 0,
-    sansFiche: toutes.filter((l) => l.etat === 'sans fiche').slice(0, 50),
+    sansFiche: toutes.filter((l) => l.etat === 'sans fiche' || l.etat === 'illisible').slice(0, 50),
     source: `Fiches lues sur les pièces par le robot de nuit (qg_pieces), liste des fichiers de son dernier passage. Montants = ceux lus sur la pièce ; « à vérifier » = lecture peu sûre (confiance sous ${SEUIL_CONFIANCE}).`
   };
 }
