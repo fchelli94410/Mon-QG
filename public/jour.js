@@ -4,7 +4,7 @@
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
 import { pageDossiers, lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=4';
-import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile } from './accueil.js?v=6'; import { basculerCarte, agirCarte } from './carte.js?v=2';
+import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile } from './accueil.js?v=7'; import { basculerCarte, agirCarte } from './carte.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
