@@ -17,9 +17,7 @@ import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, objetN
 export const cleLien = (titre, ficheId) => 'lien:' + String(ficheId || '').replace(/-/g, '').slice(0, 32) + ':' + objetNu(titre).slice(0, 80);
 import { waitUntil } from '@vercel/functions';
 import { fichierTechnique, garderOcr } from './_scans.js'; export { fichierTechnique }; // 04/12 : règle des fichiers techniques dans _scans.js
-import { ligneFichier, syncOneDrive, reecrireRefus, garderRefus } from './_memoire_onedrive.js'; export { ligneFichier }; import { PRENOM } from './_config.js';
-// 08/12 (IND1) : ce que l'utilisateur a dit est rangé sous « utilisateur » ; les échanges plus anciens l'avaient sous son prénom (profil).
-const ANCIEN_CHAMP = String(PRENOM || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+import { ligneFichier, syncOneDrive, reecrireRefus, garderRefus } from './_memoire_onedrive.js'; export { ligneFichier }; import { PRENOM } from './_config.js'; const ANCIEN_CHAMP = String(PRENOM || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); // 08/12 (IND1) : dit par l'utilisateur = « utilisateur » ; anciens échanges sous son prénom
 
 const G = 'https://graph.microsoft.com/v1.0';
 const base = () => (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
@@ -192,8 +190,7 @@ export async function retenirDiscussion(a) {
   if (a.sujets) d.sujets = coupe([d.sujets, a.sujets].filter(Boolean).join(' · '), 500);
   const faits = (Array.isArray(a.faits) ? a.faits : a.faits ? [a.faits] : []).map((f) => coupe(f, 400)).filter(Boolean);
   d.faits = [...(d.faits || []), ...faits.filter((f) => !(d.faits || []).includes(f))].slice(-120);
-  const ditUtilisateur = a.utilisateur ?? a[ANCIEN_CHAMP];
-  if (ditUtilisateur || a.claude) d.echanges = [...(d.echanges || []), { quand: maintenant, utilisateur: coupe(ditUtilisateur, 1500), claude: coupe(a.claude, 1500) }].slice(-200);
+  const ditUtilisateur = a.utilisateur ?? a[ANCIEN_CHAMP]; if (ditUtilisateur || a.claude) d.echanges = [...(d.echanges || []), { quand: maintenant, utilisateur: coupe(ditUtilisateur, 1500), claude: coupe(a.claude, 1500) }].slice(-200);
   d.maj = maintenant;
   if (!d.titre) d.titre = coupe(ditUtilisateur || d.resume || 'Discussion', 80);
   await sb('qg_discussions?on_conflict=id', { method: 'POST', body: [d], prefer: 'resolution=merge-duplicates,return=minimal' });
