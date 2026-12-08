@@ -36,3 +36,92 @@ test('MAI2 : l’en-tête de tri-mails.yml dit les mêmes heures que sa ligne cr
   assert.match(e, new RegExp(`toutes les ${pas} h de ${de} h à ${a} h UTC`), 'plage et pas');
   assert.equal(min, '5');
 });
+
+// ---------- MES4 (cahier agenda ; spec technique § 9 ; plan de tests § 4.2) ----------
+import { lireRobots, surveillerRobots, passageTri, etatEtape, ROBOTS as SUIVIS } from '../api/_orga_robots.js';
+import { baseMemoire } from '../api/_coeur/base.js';
+
+test('MES4 : tri-mails.yml prévient lui-même en cas d’échec (op=garde quoi=alerte), comme memoire.yml, et ferme l’alerte après un passage réussi', () => {
+  for (const n of ['tri-mails.yml', 'memoire.yml']) {
+    const y = lire('.github/workflows/' + n);
+    assert.match(y, /if: failure\(\)[\s\S]*quoi=alerte/, n);
+    assert.match(y, /if: success\(\)[\s\S]*quoi=retabli/, n);
+    assert.match(y, /id-token: write/, n);
+  }
+  const t = lire('.github/workflows/tri-mails.yml');
+  assert.match(t, /if \[ "\$E" = 28 \]; then exit 0; fi/, 'tri plus long que 15 s : normal, pas une panne');
+  assert.doesNotMatch(t, /api\/tri[^\n]*\|\| true/, 'l’appel au tri n’avale plus les échecs');
+});
+
+test('MES4 : seule l’étape « copie » de sauvegarde.yml est lue (fichier partagé non modifié, étapes compta exclues), aucun jeton de la compta', () => {
+  const s = lire('.github/workflows/sauvegarde.yml');
+  const copie = SUIVIS.find((r) => r.id === 'copie');
+  assert.match(s, new RegExp(`- name: ${copie.etapeNom}\\n\\s+id: ${copie.etape}\\n`));
+  const code = lire('api/_orga_robots.js');
+  assert.deepEqual([...code.matchAll(/process\.env\.(\w+)/g)].map((m) => m[1]), ['GITHUB_DISPATCH_TOKEN']);
+  assert.doesNotMatch(code, /_lmnp|_compta|_banque|_collecte_voyants|_sites/);
+  // une étape compta rouge ne rend pas la copie rouge
+  const jobs = { jobs: [{ steps: [{ name: 'Copier les tables', conclusion: 'success' }, { name: 'Export complet lisible', conclusion: 'failure' }] }] };
+  assert.equal(etatEtape(jobs, 'Copier les tables').etat, 'ok');
+});
+
+const T0 = Date.parse('2026-12-10T10:00:00Z');
+const run = (conclusion, id = 1, h = 1) => ({ id, status: 'completed', conclusion, created_at: new Date(T0 - h * 3600e3).toISOString(), html_url: 'https://exemple.test/run/' + id });
+function faux({ tri = 'success', memoire = 'success', copie = 'success', panne = false } = {}) {
+  return async (url) => {
+    if (panne) throw new Error('réseau');
+    if (url.includes('tri-mails.yml')) return { workflow_runs: [run(tri, 1)] };
+    if (url.includes('memoire.yml')) return { workflow_runs: [run('cancelled', 9), run(memoire, 2)] };
+    if (url.includes('sauvegarde.yml')) return { workflow_runs: [run('failure', 3, 8)] }; // run rouge à cause d'une étape compta
+    if (url.includes('/actions/runs/3/jobs')) return { jobs: [{ steps: [{ name: 'Copier les tables', conclusion: copie, completed_at: new Date(T0 - 8 * 3600e3).toISOString() }, { name: 'Contrôle compta', conclusion: 'failure' }] }] };
+    return { erreur: 404 };
+  };
+}
+const nuitOk = { quand: new Date(T0 - 11 * 3600e3).toISOString(), statut: 'OK' };
+
+test('MES4 : état des 4 robots lu (GitHub + passages notés par le serveur) ; rouge, vert, inconnu', async () => {
+  const ok = await lireRobots({ gh: faux(), nuit: nuitOk, tri: { statut: 'OK' }, maintenant: T0 });
+  assert.deepEqual(ok.map((r) => [r.id, r.etat]), [['tri', 'ok'], ['memoire', 'ok'], ['nuit', 'ok'], ['copie', 'ok']]);
+  const ko = await lireRobots({ gh: faux({ tri: 'failure', copie: 'failure' }), nuit: { quand: nuitOk.quand, statut: 'Raté' }, maintenant: T0 });
+  assert.deepEqual(ko.map((r) => [r.id, r.etat]), [['tri', 'rouge'], ['memoire', 'ok'], ['nuit', 'rouge'], ['copie', 'rouge']]);
+  const serveur = await lireRobots({ gh: faux(), nuit: nuitOk, tri: { quand: new Date(T0).toISOString(), statut: 'Raté' }, maintenant: T0 });
+  assert.equal(serveur[0].etat, 'rouge', 'tri raté sur le serveur alors que le robot GitHub est vert');
+  const vieilleNuit = await lireRobots({ gh: faux(), nuit: { quand: new Date(T0 - 30 * 3600e3).toISOString(), statut: 'OK' }, maintenant: T0 });
+  assert.equal(vieilleNuit[2].etat, 'rouge');
+  const sansGithub = await lireRobots({ gh: faux({ panne: true }), nuit: nuitOk, maintenant: T0 });
+  assert.deepEqual(sansGithub.map((r) => r.etat), ['inconnu', 'inconnu', 'ok', 'inconnu'], 'GitHub illisible = inconnu, jamais vert');
+});
+
+test('MES4 : à chaque passage du tri, l’état est gardé (rouges du jour pour T7) ; le rangement de nuit rouge devient une alerte le jour même', async () => {
+  const base = baseMemoire();
+  base.kv.set('tri:nuit', { quand: new Date(T0 - 2 * 3600e3).toISOString(), statut: 'Raté' });
+  const alertes = [], retablis = [];
+  const e = await surveillerRobots({ base, gh: faux({ copie: 'failure' }), alerter: async (o) => alertes.push(o.robot), retablir: async (o) => retablis.push(o.robot), maintenant: T0 });
+  assert.deepEqual(e.rouges_du_jour.sort(), ['Copie de la sauvegarde', 'Rangement de nuit des mails']);
+  assert.deepEqual(alertes, ['Rangement de nuit des mails'], 'les robots GitHub préviennent eux-mêmes ; le rangement de nuit (cron Vercel) non');
+  assert.equal(base.kv.get('robots:etat').rouges_du_jour.length, 2);
+  // plus tard le même jour, tout est vert : les rouges du jour restent comptés (T7), l'alerte de nuit est fermée
+  base.kv.set('tri:nuit', { quand: new Date(T0).toISOString(), statut: 'OK' });
+  const e2 = await surveillerRobots({ base, gh: faux(), alerter: async (o) => alertes.push(o.robot), retablir: async (o) => retablis.push(o.robot), maintenant: T0 + 3600e3 });
+  assert.equal(e2.rouges_du_jour.length, 2);
+  assert.deepEqual(retablis, ['Rangement de nuit des mails']);
+});
+
+test('MES4 / D1 : chaque passage du tri est noté (tri:dernier, tri:nuit) ; un tri qui plante est noté « Raté » puis l’erreur repart', async () => {
+  const base = baseMemoire();
+  let veille = 0;
+  const surveiller = async () => { veille++; };
+  const t = () => Date.parse('2026-12-10T09:06:00Z');
+  await passageTri(async () => ({ fait: true, statut: 'OK' }), { base, surveiller, maintenant: t });
+  assert.equal(base.kv.get('tri:dernier').ok_le, '2026-12-10T09:06:00.000Z'); assert.equal(veille, 1);
+  await assert.rejects(passageTri(async () => { throw new Error('coupé'); }, { base, surveiller, maintenant: () => t() + 60e3 }), /coupé/);
+  assert.equal(base.kv.get('tri:dernier').statut, 'Raté');
+  assert.equal(base.kv.get('tri:dernier').ok_le, '2026-12-10T09:06:00.000Z', 'le dernier passage réussi est gardé');
+  await passageTri(async () => ({ fait: true, statut: 'OK' }), { base, nuit: true, surveiller, maintenant: t });
+  assert.equal(base.kv.get('tri:nuit').statut, 'OK'); assert.equal(veille, 2, 'la nuit ne relit pas les robots');
+  // « trop tôt » : un passage vient d'avoir lieu (alerte d'Outlook) : il compte comme lecture des mails (sauf après un raté)
+  base.kv.set('tri:dernier', { quand: '2026-12-10T09:06:00.000Z', statut: 'OK', ok_le: '2026-12-10T09:06:00.000Z' });
+  await passageTri(async () => ({ fait: false, raison: 'trop tôt', dernier: new Date('2026-12-10T12:01:00Z') }), { base, surveiller, maintenant: t });
+  assert.equal(base.kv.get('tri:dernier').ok_le, '2026-12-10T12:01:00.000Z');
+  assert.match(lire('api/home.js'), /passageTri\(\(\) => trierMails\(\{ nuit \}\), \{ nuit \}\)/);
+});

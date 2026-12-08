@@ -34,6 +34,15 @@ jobs:
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=attentes" || echo '')
           if [ -z "$R" ]; then echo 'attentes : pas de réponse'; else echo "attentes : $(echo "$R" | jq -c '[to_entries[] | select(.value|type=="number" or type=="boolean") | {(.key): .value}] | add' 2>/dev/null || echo 'réponse illisible')"; fi
+      # 08/12 (MES2, MES3 ; spec technique § 9) : au dernier passage du jour (21 h UTC), les 8 compteurs T1 à T8 (gardés 30 jours) ;
+      # le premier jour du mois, le tirage de 10 relances fermées, écrit au journal. Seulement les compteurs dans le journal de GitHub.
+      - name: Compteurs de la nuit et tirage du mois
+        run: |
+          # passage de 21 h UTC, même lancé en retard par GitHub (avant minuit UTC) ; à la main : toujours
+          if [ "${{ github.event_name }}" = "schedule" ] && [ $((10#$(date -u +%H))) -lt 21 ]; then echo "pas le dernier passage du jour"; exit 0; fi
+          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          R=$(curl -sS --fail --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=mesures")
+          echo "mesures : $(echo "$R" | jq -c '{ok, jour, effaces, tirage, rates: .["ratés"]}' 2>/dev/null || echo 'réponse illisible')"
       # 07/12 : prévient elle-même (alerte ou alerte fermée) au lieu de déclencher la surveillance après chaque passage (1 job de moins par heure)
       - name: Prévenir Franck si la mémoire a échoué
         if: failure()
