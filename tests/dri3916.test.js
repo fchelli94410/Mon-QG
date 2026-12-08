@@ -74,12 +74,22 @@ test('DSEC : autres gérances ajoutées (sources écrites) ; cotisations inconnu
   assert.ok(inc.controles.every((k) => k.ok) && inc.points.some((p) => p.titre === 'DRI : DSEC incomplète' && /entre 200 € et 500 €/.test(p.detail)));
   const sous = caseDRI({ DSAE: true, DSEC: 2000, DSAA: 0, autresGerances: [A()] }, { calcul: c });
   assert.ok(sous.controles.some((k) => !k.ok && /part connue \(2500 €/.test(k.nom)));
-  const complet = caseDRI({ DSAE: true, DSEC: 3000, DSAA: 0, autresGerances: [A({ cotisations: 400 })] }, { calcul: c });
+  const complet = caseDRI({ DSAE: true, DSEC: 3000, DSAA: 0, autresGerances: [A({ cotisations: 400, sourceCotisations: 'attestation Y' })] }, { calcul: c });
   assert.deepEqual([complet.dsecTotal.bas, complet.dsecTotal.haut], [2900, 3200]);
   assert.ok(complet.controles.some((k) => k.ok && /comptes .* \+ Autre \(entre 2900 € et 3200 €\)/.test(k.nom)));
-  assert.ok(caseDRI({ DSAE: true, DSEC: 5000, DSAA: 0, autresGerances: [A({ cotisations: 400 })] }, { calcul: c }).controles.some((k) => !k.ok));
+  assert.ok(caseDRI({ DSAE: true, DSEC: 5000, DSAA: 0, autresGerances: [A({ cotisations: 400, sourceCotisations: 'attestation Y' })] }, { calcul: c }).controles.some((k) => !k.ok));
   const sansSource = caseDRI({ DSAE: true, DSEC: 1600, DSAA: 0, autresGerances: [A({ source: '' })] }, { calcul: c });
   assert.equal(sansSource.dsecTotal, null);
   assert.ok(sansSource.points.some((p) => p.titre === 'DRI : autre gérance ignorée'));
   assert.ok(sansSource.controles.every((k) => k.ok), 'sans source : comparé aux seuls comptes de la société');
+});
+
+test('DSEC autres gérances (relecture) : cotisations sans leur source, rémunération négative = ignorées ; reste jamais négatif ; sans balance, dit', async () => {
+  const { dsecCalculee } = await import('../api/_dri3916.js');
+  const c = dsecCalculee([{ num: '644000', solde: 1000 }], FCI.regleDSEC);
+  const A = (o) => ({ societe: 'Autre', remuneration: 100, cotisations: null, source: 'mail X', ...o });
+  for (const o of [{ cotisations: 0 }, { remuneration: -5000 }]) assert.equal(caseDRI({ DSAE: true, DSEC: 1000, DSAA: 0, autresGerances: [A(o)] }, { calcul: c }).dsecTotal, null);
+  const r = caseDRI({ DSAE: true, DSEC: 1099.5, DSAA: 0, autresGerances: [A()] }, { calcul: c });
+  assert.ok(r.points.some((p) => p.titre === 'DRI : DSEC incomplète' && /Reste 0 €/.test(p.detail) && !/-/.test(p.detail.match(/Reste[^:]*/)[0])));
+  assert.ok(caseDRI({ DSAE: true, DSEC: 1000, DSAA: 0, autresGerances: [A()] }, { calcul: null }).points.some((p) => /Autre non comptés/.test(p.detail)));
 });
