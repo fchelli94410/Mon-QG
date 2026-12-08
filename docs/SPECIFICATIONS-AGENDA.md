@@ -4,9 +4,25 @@
 |---|---|---|---|---|
 | 0.1 | 07/12/2026 | relue (0 GRAVE) | — | — |
 | 1.0 | 07/12/2026 | **validée par Franck** (« accord ») | partie organisation de `docs/REGLES.md` (table de passage § 7) | — |
-| 1.1 | 07/12/2026 | DC01 : ligne IND ajoutée au § 8 (aucun écran ne change) ; **validée par Franck le 07/12/2026** (« Validé ») | v1.0 | — |
+| 1.1 | 07/12/2026 | DC01 : ligne IND ajoutée au § 8 (aucun écran ne change) ; **validée par Franck le 07/12/2026** (« Validé ») | v1.0 | v1.2 |
+| 1.2 | 08/12/2026 | corrections de DC07 (cahier v1.5, § 4 de DC07) : encadré « Corrections DC07 » ci-dessous et lignes marquées « (DC07) » ; l'aspect des écrans suit la maquette v4 validée par Franck le 08/12/2026 | v1.1 | — |
 
-Cadre : `docs/CADRAGE-AGENDA.md` v1.0 et `docs/CAHIER-DES-CHARGES-AGENDA.md` v1.0 (validés le 07/12/2026). Chaque écran
+Cadre : `docs/CADRAGE-AGENDA.md` v1.0 et `docs/CAHIER-DES-CHARGES-AGENDA.md` v1.0 (validés le 07/12/2026), aujourd'hui v1.5.
+
+> **Corrections DC07 (cahier v1.5, validée par Franck le 08/12/2026) : elles l'emportent sur le texte ci-dessous.**
+> - Aspect de tous les écrans : maquette v4 (https://claude.ai/artifact/1YyWEeNx4htYznAXMEjc56), à la place des maquettes
+>   du 07/12. Accueil É1 : celui de la v4 (anneau « N/M faites », « Encore N à faire », 3 compteurs En retard / J'attends /
+>   Réponses prêtes, rendez-vous proche, « À faire », « Faites », question, accès, bouton + rond) ; **il défile** : le
+>   plafond de 7 lignes et le repli à 1 tâche sont retirés (cahier ECR2, ECR8, ECR11, ECR16, ECR17).
+> - § 2 : texte courant **19 pt**, 5 tailles (16, 19, 22, 26, 30, plus 34 et 44 pour les chiffres), **rien sous 16 pt**,
+>   jusqu'à 200 % ; fond crème #F8F5EF ; couleurs de la v4 (bleu #2A6FE0 actions, rouge retard, vert fait, jaune
+>   étoile) ; contrastes : texte et gris ≥ 7:1, bleu ≥ 4,5:1, contours ≥ 3:1, 7:1 partout en contraste renforcé ; mode
+>   sombre doux (cahier ECR4, ECR15, ECR20). Les tailles 22/28 pt, le plancher de 20 pt et les couleurs du § 2 sont remplacés.
+> - « Annuler » : 4 s par défaut, réglable à 8 ou 12 s (cahier MES1, ECR20). Gestes doublés d'un bouton : balayer à droite
+>   = Fait, à gauche = Plus tard ; Actualiser ; états vide, erreur, hors ligne, squelettes (ECR20).
+> - Alertes et pannes : ligne bleue « À savoir (n) » sous la carte des compteurs (DON1, MES4, ECR17).
+> - Ordinateur É9 : colonne de droite = question, réponses prêtes, « À savoir », accès (écran 17 de la v4, ECR19).
+> - Lignes corrigées sur place, marquées « (DC07) » : É1 lignes 1 et 6, É1 titre des tâches, § 4.10 DOS4. Chaque écran
 et chaque règle cite les exigences qu'il sert (REL1, TAC8…). Décisions : `docs/DECISIONS-AGENDA.md`.
 
 ---
@@ -97,14 +113,14 @@ demande de changement.
 ### É1 — Accueil (ECR1, ECR2, ECR4, QUE1, QUE5, AGE4, DON1)
 
 7 lignes au plus, dans cet ordre. **Une ligne = un bloc** : la question (texte + Oui/Non) et la barre du jour (texte +
-barre) comptent chacune pour une ligne ; une tâche = une ligne, son titre coupé à 2 rangées au plus.
+barre) comptent chacune pour une ligne ; une tâche = une ligne, son titre **entier, jamais coupé** (DC07 : ECR9, validée par Franck le 08/12, l'emporte sur ce texte du 07/12 et sur C33).
 
 | Ligne | Contenu | Quand elle n'a rien |
 |---|---|---|
-| 1 | Barre du jour : « 3 faites sur 8 » et une barre qui avance (ECR4) ; à droite du texte, le lien « Fait seul (3) » dès que Mon QG a fait une chose seule depuis la dernière ouverture (É7) | « Rien de prévu aujourd'hui » |
+| 1 | Barre du jour : « 3 faites sur 8 » et une barre qui avance (ECR4) ; à droite du texte, le lien « Fait seul (3) » dès que Mon QG a fait une chose seule **ces 7 derniers jours** (DC07, C30) (É7) | « Rien de prévu aujourd'hui » |
 | 2-4 | Les 3 premières tâches de la liste (ordre § 4.1) ; une relance due compte comme une tâche (TAC7). Case à gauche (56 pt) = Fait ; le reste de la ligne ouvre la fiche É3 | moins de lignes |
 | 5 | Un seul contenu, dans cet ordre de priorité : 1) alerte de donnée manquante (DON1) ; 2) rendez-vous dans moins d'1 h ; 3) la question du moment, **Oui** / **Non** (QUE1) ; 4) le prochain rendez-vous du jour ; 5) « Cette semaine » (AGE4) | « Cette semaine » |
-| 6 | « Tout voir (8) » · « Dossiers » · « Agenda (2) » (nombre de rendez-vous du jour, pour qu'ils ne disparaissent pas derrière une question) | — |
+| 6 | « Tout voir (8) » · « Dossiers (n) » (DC07 : ECR11, DOS1) · « Agenda (2) » (nombre de rendez-vous du jour, pour qu'ils ne disparaissent pas derrière une question) | — |
 | 7 | Gros bouton micro « Ajouter » (ORA1) | — |
 
 **Plafond de 7 lignes : confirmé** (T6, ECR2), avec cette mesure :
@@ -122,7 +138,7 @@ n'ajoute pas de ligne à l'accueil ; un réglage l'éteint après l'essai.
 Une seule liste : tâches du jour, retards, échéances de la veille (GAR3), relances dues. Une ligne par élément, gros
 texte, case à gauche. En bas : « Un jour (12) », « Idées » et « Fait seul (3) » (liens). Toucher la case = Fait ; toucher le reste de la ligne ouvre É3. Pour changer l'ordre (TAC8) : boutons **Monter** et
 **Descendre** dans É3, utilisables au clavier ; l'appui long n'est qu'un raccourci. Glisser à droite = Fait (raccourci).
-Après un Fait de Franck : « Annuler » pendant 4 s ; si l'enregistrement échoue, la case se décoche et l'écran le dit
+Après un Fait de Franck : « Annuler » pendant 4 s (réglable à 8 ou 12 s, DC07 : ECR20) ; si l'enregistrement échoue, la case se décoche et l'écran le dit
 (règle T6 : « Fait » seulement si réussi).
 
 ### É3 — Fiche d'un élément (REL6, REL9, MES1, TAC10, MAI1)
@@ -288,7 +304,7 @@ revient jamais, sauf mention. « Pas claire » : la question est retirée, compt
 | Après 2 relances (REL7) | « Tu appelles X pour A ? » | tâche du jour « Appeler X pour A » ; l'attente reste | rien ; l'attente reste, sans 3e brouillon | pas avant 14 jours |
 | Tâches ressemblantes (TAC9, § 4.7) | « Ces deux tâches sont la même chose : … et … ? » | réunies en une (titre et date la plus proche gardés) ; l'autre effacée, « Fait seul » avec Annuler | deux tâches gardées | jamais pour cette paire |
 | 30 jours dans « Un jour » (TAC6) | « Je remets T dans ta liste dans une semaine ? » | date = aujourd'hui + 7 jours | reste dans « Un jour » | non (une seule fois) |
-| Dossier sans prochaine étape (DOS4) | « On ajoute une étape au dossier D ? » | ouvre « Ajouter » (É6), rattaché au dossier D | rien | non (une fois) |
+| Dossier sans prochaine étape (DOS4) | « On ajoute une étape au dossier D ? » | tâche « Choisir la prochaine action » pour demain (DC07 : C24, DOS4) | rien | non (une fois) |
 
 ## 5. Cas particuliers
 

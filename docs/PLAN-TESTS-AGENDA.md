@@ -5,11 +5,22 @@
 | 0.1 | 07/12/2026 | relue par un second agent : 3 GRAVE, 15 MOYEN, 8 FAIBLE | — | v0.2 |
 | 0.2 | 07/12/2026 | contre-relue : 0 GRAVE, 6 MOYEN, 7 FAIBLE | v0.1 | v0.3 |
 | 0.3 | 07/12/2026 | corrections de la contre-relecture de la v0.2 | v0.2 | v1.0 |
-| 1.0 | 07/12/2026 | **validé par Franck le 07/12/2026** (« Validé »), calendrier et DC03 compris ; figé | v0.3 | — |
+| 1.0 | 07/12/2026 | **validé par Franck le 07/12/2026** (« Validé »), calendrier et DC03 compris ; figé | v0.3 | v1.1 |
+| 1.1 | 08/12/2026 | corrections de DC07 (cahier v1.5, validée par Franck le 08/12/2026) : encadré « Corrections DC07 » ci-dessous et lignes marquées « (DC07) » ; les tests des 7 exigences nouvelles (ECR15 à ECR20, AGE5) sont dans le cahier et la matrice, et s'écrivent avec chaque lot de `docs/PLAN-V4-AGENDA.md` | v1.0 | — |
 
 Cadre : `docs/CAHIER-DES-CHARGES-AGENDA.md` v1.1 (80 exigences, DC01 et DC02), `docs/SPECIFICATIONS-AGENDA.md` v1.1,
 `docs/SPECIFICATIONS-TECHNIQUES-AGENDA.md` v1.1, `docs/CADRAGE-AGENDA.md` v1.0, tous validés par Franck le 07/12/2026.
-Modèle de forme : `docs/PLAN-TESTS-COMPTA.md` (même plan de sections). Ce document dit **comment on prouve** que chaque
+Modèle de forme : `docs/PLAN-TESTS-COMPTA.md` (même plan de sections).
+
+> **Corrections DC07 (cahier v1.5, 94 exigences) : elles l'emportent sur le texte ci-dessous.**
+> - Calendrier (§ 7, synthèse, PO1) : remplacé selon C18 : la partie sans écran passe en ligne le 11/12/2026 à 12 h ; les
+>   écrans suivent la maquette v4 validée (ECR12), en 9 lots (`docs/PLAN-V4-AGENDA.md`), sans semaine de test entre les lots.
+> - ECR2 et RB-1 : l'accueil v4 **défile** ; plus de plafond de 7 lignes : on vérifie que l'anneau, les compteurs, le
+>   rendez-vous et les tâches à faire sont visibles sans défiler à la taille de base, et 0 titre coupé ni tâche cachée à
+>   100, 150 et 200 %. Contrastes : ceux d'ECR15 (texte et gris ≥ 7:1, bleu ≥ 4,5:1, contours ≥ 3:1), à la place de « ≥ 6,5:1 ».
+> - ECR3 : prouvé par le comparatif complet du 08/12 (vérifié par le 2e agent, 0 GRAVE, DC05) et la maquette v4 validée
+>   par Franck le 08/12/2026, et non plus par le comparatif du 07/12.
+> - Tests à écrire pour ECR15 à ECR20 et AGE5 : colonne « Test » du cahier v1.5 et matrice. Ce document dit **comment on prouve** que chaque
 exigence est tenue : par un test automatique (code) et par un contrôle sur les vraies données (recette, étape 8).
 **Rien n'est deviné** : chaque affirmation cite sa source (document § ou fichier:ligne) ; une estimation de ce plan est
 écrite « estimation » ; ce qui n'a pas de test faisable est un point ouvert (§ 9), jamais un test inventé.
@@ -36,7 +47,7 @@ La 2e mise en ligne garde seulement l'indispensable. Dossiers, animations et net
 2. La demande de changement DC03 : ce qui va dans chaque mise en ligne.
 3. Avant la 1re : ouvrir 2 pages de coûts. Sinon, me dire par écrit d'avancer quand même.
 
-**Calendrier.** 1re mise en ligne le **24/12** (prévue le 19/12, un samedi).
+**Calendrier (remplacé par DC07, voir l'encadré).** 1re mise en ligne le **24/12** (prévue le 19/12, un samedi).
 2e le **25/01** (prévue le 15/01). 3e le **03/03**, vérifiée 7 jours à part.
 « Terminé » au mieux le **04/03/2027**. Fin février ne tient plus.
 Risque : si mes jours ne comptaient pas les vérifications, plutôt mi-mars.
@@ -138,7 +149,7 @@ Colonnes : **N°** · **Test** (fichier proposé : ce qu'il vérifie, avec le ch
 | TAC8 | même fichier : **3 cas** (ordre à la main ; retards du plus ancien ; dates limites de la plus proche) → 3 bons ; une seule fonction pour l'écran et pour Claude | U | partiel : `tests/coeur.test.js:314` (ordre à la main gardé) ; à écrire |
 | TAC9 | `tests/doublons-taches.test.js` : paire à **0,50 → une question** (rang 4) au passage du soir ; à **0,49 → deux tâches, pas de question** ; paires de 50 à 90 % ouvertes **plus de 24 h** sans question = **0** ; une question à la fois | U | partiel : `tests/coeur.test.js:51`, `:817`, `:958` ; à écrire : délai de 24 h, bornes |
 | ECR1 | `tests/orga-ecran.test.js` (Chromium, fausse base, 390 × 844) : les 3 lignes de tâches de l'accueil = les **3 premières** de l'ordre TAC8 | E | à écrire |
-| ECR2 | même fichier : accueil **≤ 7 lignes** sans défiler à 390 × 844, police de la page réglée pour la taille normale, la plus grande normale et une taille « accessibilité » (repli à 5 lignes, rien caché) — approximation de Chromium ; à 999 px une colonne, à 1 000 px deux colonnes (G57, É9), Tab, Entrée, Échap ; contrastes **≥ 6,5:1** ; preuve sur l'iPhone : RB-1, RB-2 | E + R | à écrire |
+| ECR2 | (DC07 : remplacé, voir l'encadré) même fichier : accueil **≤ 7 lignes** sans défiler à 390 × 844, police de la page réglée pour la taille normale, la plus grande normale et une taille « accessibilité » (repli à 5 lignes, rien caché) — approximation de Chromium ; à 999 px une colonne, à 1 000 px deux colonnes (G57, É9), Tab, Entrée, Échap ; contrastes **≥ 6,5:1** ; preuve sur l'iPhone : RB-1, RB-2 | E + R | à écrire |
 | DON1 | `tests/donnees-manquantes.test.js` : **4 pannes** simulées (mails D1, base D3, agenda D4, robots D6) → 4 messages justes ; jamais une liste vide ni un faux zéro | I + E | à écrire |
 | MES1 | `tests/raisons.test.js` + écran : après Effacer, Abandonner, Reçu ou Fait sur un élément de Mon QG : **1 appui au plus**, jamais obligatoire, disparaît après 10 s ; les **5 raisons** du cahier : déjà répondu, en double, tâche fausse, pas claire, mauvais dossier (par type, spec É3) ; sans appui = « non classé » ; ligne `qg_historique` action `raison` | U + E | à écrire |
 | MES2 | `tests/mesures.test.js` : sur 31 jours inventés, les **8 compteurs** T1 à T8 calculés chaque nuit (`mesures:<jour>`), gardés 30 jours glissants (le 31e efface le 1er), lisibles par l'outil Claude | U | à écrire |
@@ -170,7 +181,7 @@ Colonnes : **N°** · **Test** (fichier proposé : ce qu'il vérifie, avec le ch
 | TAC6 | même fichier : question le **31e** jour (pas le 30e), une seule fois ; rien jeté | U | partiel : `tests/coeur.test.js:156`, `:1034` (ancienne revue du dimanche) ; à écrire |
 | TAC10 | même fichier (lecture du code) : **0** « abandon » côté tâches (`modifier_tache`, `api/_outils_aides.js`, `api/_outils_dossiers.js`) ; « Effacer » marche | U | à écrire |
 | QUE6 | `tests/questions-forme.test.js` : une question qui parle d'un mail ou d'un document a son lien dans `contexte` (lien vers l'appli Outlook, jamais le web) → **100 %** | U | partiel : `tests/coeur.test.js:454`, `:1244` (preuve citée) ; à écrire |
-| ECR3 | revue : comparatif de 6 applis et maquettes signés par Franck (« accord », 07/12, `docs/SPECIFICATIONS-AGENDA.md` § 1, § 6, l. 49) ; la maquette ne dessine pas É7 ni É8 (spec § 6 : dessinés à l'étape 6 avec le code) | D | preuve existante, pas de test automatique (PO8) |
+| ECR3 | (DC07 : comparatif du 08/12 et maquette v4 validée le 08/12/2026, voir l'encadré) revue : comparatif de 6 applis et maquettes signés par Franck (« accord », 07/12, `docs/SPECIFICATIONS-AGENDA.md` § 1, § 6, l. 49) ; la maquette ne dessine pas É7 ni É8 (spec § 6 : dessinés à l'étape 6 avec le code) | D | preuve existante, pas de test automatique (PO8) |
 | ECR4 | `tests/orga-ecran.test.js` : animations **< 1 s** (durées CSS lues), jamais bloquantes, coupées sous `prefers-reduced-motion`, sans son | E | à écrire |
 | ECR5 | même fichier : **0** idée sur l'accueil ; lien « Idées » dans « Tout voir » | E | à écrire |
 | ECR6 | même fichier : **0** lien « Métriques » à l'écran ; les compteurs MES2 restent calculés | E | à écrire |
@@ -234,7 +245,7 @@ nettoyé après la recette.
 
 | N° | Qui, où, écran | Geste | Durée | Attendu | Preuve |
 |---|---|---|---|---|---|
-| RB-1 | Franck, iPhone, accueil É1 | Réglages > Luminosité et affichage > Taille du texte au plus grand cran, puis ouvrir Mon QG (ECR1, ECR2) | 3 min | ≤ 7 lignes sans défiler ; les 3 tâches en tête | capture |
+| RB-1 | Franck, iPhone, accueil É1 | Réglages > Luminosité et affichage > Taille du texte au plus grand cran, puis ouvrir Mon QG (ECR1, ECR2) | 3 min | (DC07) anneau, compteurs, rendez-vous et tâches à faire lisibles, 0 titre coupé, l'accueil défile ; les 3 tâches en tête | capture |
 | RB-2 | Franck, iPhone, accueil É1 | taille « accessibilité » au plus grand (spec É1) | 2 min | 5 lignes, rien de caché | capture |
 | RB-3 | Franck, PC, É9 | fenêtre large ; Tab, Entrée, Échap ; puis Ctrl + deux fois (spec É9) | 4 min | deux colonnes ; tout se fait au clavier ; le texte grandit avec le zoom, rien ne se chevauche | captures |
 | RB-4 | Franck, iPhone, fiche É3 | effacer une tâche « [essai] », puis ne rien toucher 10 s (MES1) | 2 min | raison proposée en un appui, facultative ; sans appui « non classé » | journal |
