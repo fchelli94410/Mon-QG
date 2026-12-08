@@ -77,7 +77,7 @@ export async function pageExport(table, apres = '', lire = lireSupabase) {
 }
 
 // apres (texte, '' = depuis le début) : lecture par clé (id > apres, ordre des id) ; absent : par position (Range).
-// total : compté par la base (count=exact).
+// total : compté par la base (count=exact), seulement à la 1re page (apres vide) ou sans clé.
 /** @param {string} table @param {number} debut @param {number} nombre @param {string} [select] @param {string} [apres] */
 async function lireSupabase(table, debut, nombre, select = '*', apres = undefined) {
   const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
@@ -86,8 +86,8 @@ async function lireSupabase(table, debut, nombre, select = '*', apres = undefine
   const ordre = table === 'qg_etat' ? 'cle' : 'id';
   const parCle = apres !== undefined;
   const r = await fetch(`${url}/rest/v1/${table}?select=${select}&order=${ordre}.asc${parCle ? `${apres ? `&${ordre}=gt.${encodeURIComponent(String(apres))}` : ''}&limit=${nombre}` : ''}`, {
-    // 08/12 (n° 14, export de nuit : 500 deux fois de suite sur la page 1207 de qg_memoire, 133 009 lignes) : le total n'est lu
-    // qu'à la 1re page (apres vide) ; le compter à chaque page recomptait toute la table à chaque appel. Cause du 500 non lue.
+    // 08/12 (n° 14, export de nuit : 500 deux fois de suite sur la page 1207 de qg_memoire, essai 48016481084) : le total n'est
+    // demandé qu'à la 1re page (apres vide) ; avant, chaque page comptait aussi les lignes restantes (count filtré). Cause du 500 non lue.
     headers: { apikey: cle, Authorization: 'Bearer ' + cle, ...(parCle && apres ? {} : { Prefer: 'count=exact' }), ...(parCle ? {} : { Range: `${debut}-${debut + nombre - 1}`, 'Range-Unit': 'items' }) }
   });
   if (!r.ok && r.status !== 206 && r.status !== 416) throw new Error(`base ${r.status}`);
