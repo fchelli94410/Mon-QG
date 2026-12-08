@@ -1,0 +1,83 @@
+// Refonte agenda (lot 1a) — REL6 : le jour dû, et seulement si la recherche de la réponse (REL1, api/_fermeture.js) n'a rien
+// trouvé de sûr, le brouillon de relance est préparé seul dans Outlook (api/_coeur/relanceBrouillon.js : Century Gothic 12,
+// jamais envoyé). Doute = une question « Tu as déjà reçu A de X ? » ouverte sur l'attente → pas de brouillon tant qu'elle est
+// ouverte ; « Non » à cette question → le brouillon de CETTE attente, tout de suite (et d'aucune autre : raté R3).
+// Sources : cahier des charges agenda REL6 (G37, R2, R3) ; spécifications § 4.3 et § 4.10 ; spec technique § 4 ; plan de
+// tests REL6. Test : tests/relances-brouillon.test.js (20 attentes inventées sur 10 jours simulés, faux Outlook).
+//
+// Règles (pures, relancesAPreparer) : attente ouverte (pas une échéance), relance due (prochaine ≤ aujourd'hui), vue par REL1
+// aujourd'hui (verifiees), aucune question de doute ouverte dessus, moins de 2 relances déjà faites (REL7 : après 2, la question
+// « Tu l'appelles ? », jamais de 3e brouillon), pas déjà de brouillon pour cette échéance (qg_etat CLE + id : { prochaine }).
+// Quand l’utilisateur envoie la relance, le tri des mails la compte (prochaine change) : le cycle suivant aura son brouillon.
+// DON2 (spec § 4.3) : inventaire des documents de plus de 48 h → brouillon quand même, avec « Documents non vérifiés depuis le … »
+// gardé dans l'état (la fiche É3 le montrera, lot suivant).
+// NON COUVERT : une attente de la base sans copie Notion n'est pas vue par REL1 (passerAttentes lit Notion) : pas de brouillon
+// seul, le bouton « Préparer la relance » reste ; le mot « [plus utile] » sur un brouillon d'une attente fermée (spec É3).
+
+import { RELANCES_AVANT_DECISION } from './regles.js';
+
+export const CLE = 'relance-brouillon:';
+const jjmm = (j) => `${String(j).slice(8, 10)}/${String(j).slice(5, 7)}`;
+const heures = (de, a) => (+new Date(a + 'T12:00:00Z') - +new Date(String(de).slice(0, 10) + 'T12:00:00Z')) / 3600000;
+
+export const relanceDue = (r, aujourdhui) => !!(r && r.statut === 'ouverte' && r.genre !== 'echeance' && r.prochaine && r.prochaine <= aujourdhui);
+export const doutesOuverts = (questions) => new Set((questions || []).filter((q) => q.statut === 'ouverte' && q.action && q.action.type === 'fermer_relance').map((q) => String(q.action.relance)));
+const dejaPrete = (r, prepares) => !!(prepares && prepares[r.id] && prepares[r.id].prochaine === r.prochaine);
+
+/** @param {{ relances: any[], aujourdhui: string, verifiees: Set<string>, questions?: any[], prepares?: Record<string, any> }} o */
+export function relancesAPreparer({ relances, aujourdhui, verifiees, questions = [], prepares = {} }) {
+  const doutes = doutesOuverts(questions);
+  return (relances || []).filter((r) => relanceDue(r, aujourdhui) && (r.nb_relances || 0) < RELANCES_AVANT_DECISION
+    && verifiees.has(String(r.id)) && !doutes.has(String(r.id)) && !dejaPrete(r, prepares));
+}
+
+export const avertissementDe = (inventaireDu, aujourdhui) => (inventaireDu && heures(inventaireDu, aujourdhui) > 48 ? `Documents non vérifiés depuis le ${jjmm(inventaireDu)}` : null);
+
+async function outils({ at, preparer }) {
+  const prep = preparer || (await import('./relanceBrouillon.js')).preparerRelance;
+  const jeton = at !== undefined ? at : await (await import('../_tri.js')).jetonServeur().catch(() => null);
+  return { prep, jeton };
+}
+
+// Un brouillon pour une attente ; l'état garde l'échéance (pas deux brouillons pour la même) et le lien.
+/** @param {any} c @param {any} r @param {{ prep: Function, jeton: any, aujourdhui: string, avertissement?: string|null, par: string }} o
+ * @returns {Promise<{ ok: boolean, message?: string, lien?: string|null }>} */
+async function preparerUne(c, r, { prep, jeton, aujourdhui, avertissement = null, par }) {
+  const b = await prep(jeton, r);
+  if (!b || !b.ok) return { ok: false, message: (b && b.message) || 'Brouillon impossible' };
+  await c.base.etatEcrire(CLE + r.id, { prochaine: r.prochaine, le: aujourdhui, brouillon: b.id || null, lien: b.lien || null, par, avertissement });
+  if (c.commenter) await c.commenter('qg_relances', r.id, 'Relance préparée seule en brouillon dans Outlook').catch(() => {});
+  return { ok: true, lien: b.lien || null };
+}
+
+// Passage seul (après REL1, api/_fermeture.js passerAttentes) : verifiees = ids (base) des attentes vues par REL1 aujourd'hui.
+/** @param {any} c @param {{ aujourdhui: string, verifiees: Set<string>, at?: any, preparer?: Function, inventaireDu?: string|null, max?: number, finA?: number }} o */
+export async function preparerRelancesDues(c, { aujourdhui, verifiees, at, preparer, inventaireDu = null, max = 6, finA = Infinity }) {
+  const [relances, questions, prepares] = await Promise.all([c.base.lire('qg_relances', { statut: 'ouverte' }), c.base.lire('qg_questions', { statut: 'ouverte' }), c.base.etats(CLE)]);
+  const liste = relancesAPreparer({ relances, aujourdhui, verifiees, questions, prepares }).slice(0, max);
+  const bilan = { prepares: /** @type {string[]} */ ([]), echecs: /** @type {string[]} */ ([]) };
+  if (!liste.length) return bilan;
+  const { prep, jeton } = await outils({ at, preparer });
+  if (!jeton) return { ...bilan, echecs: liste.map((r) => r.objet), message: 'Outlook ne répond pas : brouillons au prochain passage' };
+  const avertissement = avertissementDe(inventaireDu, aujourdhui);
+  for (const r of liste) {
+    if (Date.now() > finA) break;
+    const x = await preparerUne(c, r, { prep, jeton, aujourdhui, avertissement, par: 'seul' }).catch((e) => ({ ok: false, message: e.message }));
+    (x.ok ? bilan.prepares : bilan.echecs).push(r.objet);
+  }
+  return bilan;
+}
+
+// « Non » à la question de doute (spec § 4.10) : le brouillon de cette attente seulement, si elle est due ; sinon il viendra
+// seul le jour dû (la question n'est plus ouverte). Jamais pour une autre attente.
+/** @param {any} c @param {string} id @param {{ aujourdhui: string, at?: any, preparer?: Function }} o */
+export async function brouillonApresNon(c, id, { aujourdhui, at, preparer }) {
+  const r = await c.base.un('qg_relances', 'id', id);
+  if (!relanceDue(r, aujourdhui)) return { ok: true, message: null };
+  if ((r.nb_relances || 0) >= RELANCES_AVANT_DECISION) return { ok: true, message: null }; // REL7 : jamais de 3e brouillon
+  if (dejaPrete(r, await c.base.etats(CLE))) return { ok: true, message: 'Relance déjà prête dans tes brouillons Outlook' };
+  const { prep, jeton } = await outils({ at, preparer });
+  if (!jeton) return { ok: false, message: 'Noté. Outlook ne répond pas : la relance sera préparée au prochain passage' };
+  const x = await preparerUne(c, r, { prep, jeton, aujourdhui, par: 'non' }).catch((e) => ({ ok: false, message: e.message, lien: null }));
+  return x.ok ? { ok: true, lien: x.lien, message: 'Noté. Relance prête dans tes brouillons Outlook' } : { ok: false, message: `Noté. ${x.message}` };
+}

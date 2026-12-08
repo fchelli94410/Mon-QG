@@ -360,6 +360,16 @@ export const texteRevue = (e) => ({ type: 'Activité',
   titre: `Mise en ligne : ${e.faites.length} attente(s) vérifiée(s), ${e.fermees.length} fermée(s) seule(s), ${e.taches.length} tâche(s), ${e.questions.length} question(s)`,
   resume: court([`Toutes les attentes ouvertes ont été vérifiées (du ${jjmm(e.debut)} au ${jjmm(e.fin || e.debut)}).`, ...e.fermees.map((x) => 'fermée : ' + x), ...e.taches.map((x) => 'tâche : ' + x), ...e.questions.map((x) => 'question : ' + x)].join('\n'), 1900) });
 
+// REL2 + REL9 : réponse sûre trouvée → le même « reçu » que le bouton et l'outil Claude (api/_coeur/recu.js), la ligne
+// « Fait seul » d'abord (sans elle, base en panne, pas de fermeture : 100 % des fermetures ont leur Annuler), puis le journal.
+// r = l'attente d'avant (Notion, rc_id et éléments) ; k = le cœur. Cœur absent : passerAttentes ferme Notion seul, comme avant.
+export async function fermerSeule(k, r, resume, elements) {
+  const h = (await (await import('./_coeur/recu.js')).recu(k, { id: r.rc_id || null, notionId: r.id, row: r, par: 'seul', faitSeul: { resume, elements } })).faitSeul;
+  const { noterJournal } = await import('./_coeur/guichetProd.js');
+  await noterJournal({ type: 'Activité', titre: `Attente fermée seule : ${court(r.dossier, 110)}`, resume: court(resume, 1400) + (h ? ` · Annuler : écran « Fait seul » (n° ${h.id})` : '') }).catch(() => {});
+  return h;
+}
+
 // Branchement réel : Notion (liste des attentes que Franck voit) + cœur (tâches, questions, copie de la fermeture).
 /** @param {{ max?: number, journal?: boolean, budgetMs?: number, revue?: boolean }} [opts] */
 export async function passerAttentes({ max, journal = false, budgetMs = 15000, revue = false } = {}) {
@@ -387,14 +397,7 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
     // une écriture ratée (colonne absente, version changée) ne coupe pas le passage : l'attente sera revue au suivant
     noter: (r, lignes, elements) => versStocke && k && r.rc_id ? k.base.modifier('qg_relances', r.rc_id, { elements: elements.map((e) => versStocke(e, jourJ)) }).catch((e) => console.error('fermeture : éléments non écrits', e.message)) : withRetry(() => notion(`pages/${r.id}`, 'PATCH', { properties: { Notes: { rich_text: [{ text: { content: [String(r.notes || ''), ...lignes].filter(Boolean).join('\n').slice(-1990) } }] } } })),
     // REL2 : r = l'attente d'avant (statut, dates, Notes, éléments) ; ligne « Fait seul » avec la preuve, Annuler la remet (faitSeul.js)
-    fermer: async (r, resume, elements) => {
-      // la ligne « Fait seul » d'abord : sans elle (base en panne), pas de fermeture (100 % des fermetures ont leur Annuler)
-      const h = k ? await (await import('./_coeur/faitSeul.js')).noterFaitSeul(k.base, r, { resume, elements }) : null;
-      await reponseRecue(r, 'preuves', { sansCarte: true });
-      if (k) { const { relanceModifiee } = await import('./_coeur/pont.js'); await relanceModifiee(r.id, 'repondu'); }
-      const { noterJournal } = await import('./_coeur/guichetProd.js');
-      await noterJournal({ type: 'Activité', titre: `Attente fermée seule : ${court(r.dossier, 110)}`, resume: court(resume, 1400) + (h ? ` · Annuler : écran « Fait seul » (n° ${h.id})` : '') }).catch(() => {});
-    },
+    fermer: async (r, resume, elements) => { if (k) await fermerSeule(k, r, resume, elements); else await reponseRecue(r, 'preuves', { sansCarte: true }); },
     tache: async (r, e) => {
       if (!k) return;
       const t = await k.creerTache({ titre: court(e.titre, 120), detail: `Attente « ${court(r.dossier, 80)} »${e.preuve ? ' · ' + e.preuve.texte : ''}`, date: jourJ, source: 'fermeture', source_id: `fermeture:${r.id}:${sansAcc(e.libelle).slice(0, 40)}`, forcer: true });
@@ -421,8 +424,16 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
     if (res.fini && !res.deja) { const { noterJournal } = await import('./_coeur/guichetProd.js'); await noterJournal(texteRevue(res.etat)).catch((e) => console.error('revue : journal', e.message)); }
     return { ok: true, revue: true, vues: res.etat.faites.length, restantes: res.restantes, fini: res.fini, deja: res.deja };
   }
-  const bilan = await verifierAttentes({ ouvertes, chercher, agir, aujourdhui: jourJ, max, vues, finA: Date.now() + budgetMs });
+  const finA = Date.now() + budgetMs;
+  const bilan = /** @type {any} */ (await verifierAttentes({ ouvertes, chercher, agir, aujourdhui: jourJ, max, vues, finA }));
   if (k) await k.base.etatEcrire('fermeture:vues', vues).catch(() => {});
+  // REL6 : brouillon des relances dues que REL1 a vues aujourd'hui sans rien trouver de sûr, ni doute ouvert (api/_coeur/relancesDues.js)
+  if (k) {
+    const auj = new Set(Object.entries(vues).filter(([, q]) => q && new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(String(q))) === jourJ).map(([id]) => id));
+    const verifiees = new Set((await k.base.lire('qg_relances', { statut: 'ouverte' })).filter((x) => auj.has(String(x.notion_id))).map((x) => String(x.id)));
+    const { preparerRelancesDues } = await import('./_coeur/relancesDues.js');
+    bilan.brouillons = await preparerRelancesDues(k, { aujourdhui: jourJ, verifiees, finA }).catch((e) => ({ erreur: e.message }));
+  }
   if (journal && (bilan.fermees.length || bilan.taches.length)) {
     const { noterJournal } = await import('./_coeur/guichetProd.js');
     await noterJournal({ type: 'Activité', titre: `Rattrapage des attentes : ${bilan.fermees.length} fermée(s) seule(s), ${bilan.taches.length} tâche(s), ${bilan.questions.length} question(s)`, resume: court([...bilan.fermees.map((x) => 'fermée : ' + x), ...bilan.taches.map((x) => 'tâche : ' + x), ...bilan.questions.map((x) => 'question : ' + x)].join('\n'), 1900) }).catch(() => {});

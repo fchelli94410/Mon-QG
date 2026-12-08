@@ -281,6 +281,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     a_decider: relancesADecider(d.relances, auj).length,
     un_jour_a_revoir: unJourAReproposer(d.taches, auj).length,
     projets, // 03/12 : le compteur « dossiers » = la page Dossiers (tous les dossiers ouverts)
+    fait_seul: await (await import('./faitSeul.js')).faitsSeulsVue(c.base, auj).catch(() => []), // REL2 : lignes « Fait seul » avec Annuler (DC03)
     ...q
   };
 }
@@ -392,13 +393,16 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       if (res && res.tache && res.action === 'faite') await copierTache(res.tache, 'faite').catch(() => {});
       if (res && res.relance && res.relance_action === 'cree') await copierRelance(res.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', res.relance.id, { notion_id: n.id }); }).catch(() => {});
       if (res && res.relance && res.action === 'cree') await copierRelance(res.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', res.relance.id, { notion_id: n.id }); });
-      if (res && res.relance && res.action === 'fermee') await copierRelance(res.relance, 'reponse');
+      // REL9 : Oui à un doute = le même « reçu » (copie Notion) ; REL6 : Non à un doute sur une relance due = son brouillon, et lui seul
+      if (res && res.relance && res.action === 'fermee') await (res.relance.ferme_raison === 'reponse' ? (await import('./recu.js')).recu(c, { id: res.relance.id, par: 'question' }) : copierRelance(res.relance, res.relance.ferme_raison === 'abandon' ? 'abandon' : 'reponse'));
+      if (res && res.brouillon_relance) return { ok: true, message: (await (await import('./relancesDues.js')).brouillonApresNon(c, res.brouillon_relance, { aujourdhui: auj }).catch((e) => ({ message: `Noté. Relance pas préparée (${e.message})` }))).message || message };
       return { ok: true, message };
     }
     // lignes « relance » de la journée
     case 'relance_reponse': {
-      const r0 = await c.base.un('qg_relances', 'id', a.id);
-      await rel(() => c.fermerRelance(a.id, 'reponse'), 'reponse');
+      const r0 = await c.base.un('qg_relances', 'id', a.id); // REL9 : le même « reçu » que la réponse trouvée et l'outil Claude
+      const x = await (await import('./recu.js')).recu(c, { id: a.id, par: 'bouton' });
+      if (!x.ok) return x;
       return { ok: true, message: r0 && r0.genre === 'echeance' ? 'Échéance réglée' : 'Réponse reçue : attente fermée' };
     }
     case 'relance_faite': await rel(() => c.relanceEnvoyee(a.id, auj), 'relancee'); return { ok: true, message: `Prochaine relance le ${fmt(prochaineRelanceParDefaut(auj))}` };

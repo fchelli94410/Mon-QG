@@ -1,0 +1,48 @@
+// Refonte agenda (lot 1a) — REL9 : UN seul mécanisme « reçu ». Le bouton « Réponse reçue » de l'écran (api/_coeur/api.js,
+// action relance_reponse), la réponse trouvée seule (api/_fermeture.js passerAttentes, REL2), le Oui à une question de doute
+// (api/_coeur/api.js, action repondre) et l'outil Claude modifier_relance « repondu » (api/_outils_dossiers.js) appellent tous
+// recu() : même état final (copie Notion « Répondu » avec ses dominos, attente de la base fermée « reponse »).
+// Sources : cahier des charges agenda REL9 (G47) ; spécifications É3 (« Reçu » est le même mécanisme que la réponse trouvée
+// seule) ; plan de tests REL9. Test : tests/recu-unique.test.js (faux Notion, fausse base, aucune vraie donnée).
+//
+// Ordre : 1. ligne « Fait seul » (seulement pour une fermeture seule : sans elle, pas de fermeture, REL2) ; 2. Notion
+// (api/_cascade.js changerRelance « recu » : jamais de PATCH direct) ; 3. base (fermerRelance du cœur). Déjà fermée = rien refait.
+// Une panne de Notion arrête une fermeture seule (elle sera refaite au passage suivant) ; pour un geste de l’utilisateur ou de Claude,
+// la base est fermée quand même et la panne est dite dans `note` (comme avant : la copie Notion est rattrapée par la synchro).
+// NON COUVERT : le tri des mails (api/_tri_envois.js, hors de ce lot) garde son propre appel (reponseRecue + reponseLue du
+// cœur) ; il donne le même état final, vérifié par tests/recu-unique.test.js sur l'état, pas sur la fonction appelée.
+
+const OUVERT = new Set(['En attente', 'Relancé']);
+
+/**
+ * @param {any} k cœur (api/_coeur/index.js) ou null si le cœur n'est pas branché
+ * @param {{ id?: string|null, notionId?: string|null, row?: any, par?: string, mail?: string|null,
+ *   faitSeul?: { resume: string, elements: any[] } | null, changer?: Function, lireNotion?: Function }} o
+ */
+export async function recu(k, { id = null, notionId = null, row = null, par = 'bouton', mail = null, faitSeul = null, changer, lireNotion } = {}) {
+  const base = k && k.base;
+  let rc = null;
+  if (base && id) rc = await base.un('qg_relances', 'id', id);
+  if (base && !rc && notionId) rc = await (await import('./robots.js')).relanceDuCoeur(base, notionId);
+  const nid = notionId || (rc && rc.notion_id) || null;
+  if (!rc && !nid) return { ok: false, message: 'Attente introuvable' };
+  const res = /** @type {any} */ ({ ok: true, par, effets: [] });
+  let r0 = row;
+  if (nid && !r0) {
+    const lire = lireNotion || (await import('../_relances.js')).getRelance;
+    r0 = await lire(nid).catch((e) => { if (faitSeul || !rc) throw e; res.note = `Copie Notion pas lue (${e.message})`; return null; });
+  }
+  // 1. REL2 : la ligne « Fait seul » avec la preuve et de quoi revenir en arrière (Annuler), avant toute écriture
+  if (faitSeul && base && r0) res.faitSeul = await (await import('./faitSeul.js')).noterFaitSeul(base, { ...r0, rc_id: r0.rc_id || (rc && rc.id) || null }, faitSeul);
+  // 2. Notion : statut « Répondu » et dominos (tâche « relancer X » rangée), seulement si elle est encore ouverte
+  if (nid && r0 && OUVERT.has(r0.statut)) {
+    const chg = changer || (await import('../_cascade.js')).changerRelance;
+    try { res.effets = (await chg(nid, 'recu', { row: r0 })).effets || []; }
+    catch (e) { if (faitSeul || !rc) throw e; res.note = `Copie Notion pas mise à jour (${e.message}) : rattrapée à la prochaine synchro`; }
+  }
+  // 3. la base : attente fermée, raison « reponse » (le mail qui l'a fermée gardé s'il est connu)
+  if (rc && rc.statut === 'ouverte') res.relance = (await k.fermerRelance(rc.id, 'reponse', mail)).relance;
+  else res.relance = rc;
+  res.deja = !!(rc ? rc.statut !== 'ouverte' : r0 && !OUVERT.has(r0.statut));
+  return res;
+}

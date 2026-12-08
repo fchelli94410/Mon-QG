@@ -49,6 +49,18 @@ export async function faitsSeuls(base) {
   return h.filter((x) => x.action === ACTION && !annules.has(String(x.id))).sort((a, b) => String(b.quand).localeCompare(String(a.quand)));
 }
 
+// Écran provisoire (lot 1a, DC03 point 2 ; spec É7) : les lignes « Fait seul » d'aujourd'hui et des 7 jours d'avant, en mots
+// simples, chacune avec son id pour « Annuler » (action annuler_fait_seul). Affichées sur l'accueil (public/jour.js).
+/** @param {any} base @param {string} aujourdhui AAAA-MM-JJ */
+export async function faitsSeulsVue(base, aujourdhui) {
+  const depuis = new Date(aujourdhui + 'T00:00:00Z'); depuis.setUTCDate(depuis.getUTCDate() - 7);
+  const jj = (q) => `${String(q).slice(8, 10)}/${String(q).slice(5, 7)}`;
+  return (await faitsSeuls(base)).filter((h) => String(h.quand || '') >= depuis.toISOString()).slice(0, 20).map((h) => {
+    const a = h.apres || {}, p = (a.preuves || [])[0] || {};
+    return { id: h.id, titre: `Réponse trouvée : ${String(a.objet || 'une attente').slice(0, 90)}`, preuve: p.texte ? `Preuve : ${String(p.texte).slice(0, 120)}` : '', le: h.quand ? jj(h.quand) : '' };
+  });
+}
+
 /** @param {any} base @param {string|number} id @param {{ changer?: Function, par?: string }} [o] */
 export async function annulerFaitSeul(base, id, { changer, par = 'ecran' } = {}) {
   const h = await base.un('qg_historique', 'id', id);

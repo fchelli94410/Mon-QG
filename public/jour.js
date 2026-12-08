@@ -101,6 +101,10 @@ const questionHTML = (q) => {
 const questions = (qs, enPlus) => qs.slice(0, 1).map(questionHTML).join('')
   + (enPlus ? `<p class="vide-l">${enPlus} autre${enPlus > 1 ? 's' : ''} en attente : la suivante viendra après ta réponse</p>` : '');
 
+// REL2 (refonte agenda, écran provisoire du lot 1a, DC03) : ce que Mon QG a fait seul ces 7 derniers jours, avec « Annuler »
+// (remet l'attente comme avant ; la preuve refusée ne revient plus). Remplacé par l'écran « Fait seul » (É7) au lot suivant.
+const faitSeul = (l) => (l.length ? bloc('Fait seul', l.length, `<ul class="liste-fs">${l.map((x) => `<li class="fs" data-fs="${esc(x.id)}"><span class="t">${esc(x.titre)}</span>${x.preuve ? `<span class="s">${esc(x.preuve)}${x.le ? ` · le ${esc(x.le)}` : ''}</span>` : ''}<button class="fs-annuler">Annuler</button></li>`).join('')}</ul>`, null, 'b-fs', 'c-rdv') : '');
+
 // Groupe repliable (onglets) : fermé par défaut, sauf le premier
 const groupe = (titre, n, corps, ouvert) => `<details class="groupe"${ouvert ? ' open' : ''}><summary><span class="g-t">${esc(titre)}</span><span class="nb">${n}</span></summary>${corps}</details>`;
 
@@ -138,6 +142,7 @@ const VUES = {
     return resume + (reperes ? `<div class="reperes">${reperes}</div>` : '')
       + bloc('À faire aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', 'programme', 'b-faire', 'c-faire')
       + (qs.length ? bloc('Question', 1 + (d.questions_en_attente || 0), questions(qs, d.questions_en_attente), null, 'b-q', 'c-q') : '')
+      + faitSeul(d.fait_seul || [])
       + '<p class="ancien"><a href="/siri.html">Parler avec Siri</a></p>';
   },
   // Pages ouvertes depuis les compteurs
@@ -466,6 +471,15 @@ function brancher() {
       q.classList.add('partie');
       q.querySelectorAll('button').forEach((x) => { x.disabled = true; });
       await action({ action: 'repondre', id: q.dataset.q, choix: b.dataset.choix });
+      charger();
+    };
+  });
+  document.querySelectorAll('.fs-annuler').forEach((b) => {
+    b.onclick = async () => {
+      if (b.disabled) return; // un seul appui compte
+      b.disabled = true;
+      const r = await action({ action: 'annuler_fait_seul', id: b.closest('.fs').dataset.fs });
+      if (!r || r.ok === false) { b.disabled = false; return; }
       charger();
     };
   });
