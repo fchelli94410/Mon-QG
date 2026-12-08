@@ -45,10 +45,10 @@ Coach ; GAR2 est partiel ; ORA2 a un test partiel. `tests/matrice-agenda.test.js
 | TAC9 | Tâches ressemblantes de 50 à 90 % : regroupement proposé dans les 24 h, une question à la fois | manque |  | paires de 50 à 90 % ouvertes plus de 24 h sans question = 0 |  | non mesuré | M |
 | TAC10 | « Effacer » remplace « abandon » sur les tâches (`modifier_tache`, `_outils_aides.js:306`, `_outils_dossiers.js:204`) | manque |  | 0 « abandon » côté tâches |  | non mesuré | S |
 | QUE1 | Une seule question affichée à la fois, toutes sources confondues (guichet unique) | fait | tests/guichet.test.js |  | api/_coeur/guichet.js | non mesuré | M |
-| QUE2 | Forme d'une question : Oui/Non, 20 mots au plus, sans abréviation | partiel |  | 100 % des modèles de question passent la règle |  | non mesuré | M |
-| QUE3 | Une question répondue n'est jamais reposée | partiel | tests/guichet.test.js | une question répondue n’est jamais reposée, toutes sources | api/_coeur/guichet.js | non mesuré | M |
-| QUE4 | Bouton facultatif « pas claire » sur chaque question | manque |  | bouton présent, compté par MES2 |  | non mesuré | M |
-| QUE5 | 5 questions par jour au plus, toutes sources (REL3, REL4, REL7, TAC6, TAC9, DOS4) ; le reste attend le lendemain | manque |  | ≤ 5 par jour |  | non mesuré | M |
+| QUE2 | Forme d'une question : Oui/Non, 20 mots au plus, sans abréviation | fait | tests/questions-forme.test.js, tests/guichet.test.js |  | api/_coeur/questionsForme.js, api/_coeur/guichet.js, api/_coeur/api.js | non mesuré | M |
+| QUE3 | Une question répondue n'est jamais reposée | fait | tests/guichet.test.js |  | api/_coeur/guichet.js, api/_coeur/questionsFile.js | non mesuré | M |
+| QUE4 | Bouton facultatif « pas claire » sur chaque question | fait | tests/questions-forme.test.js |  | public/jour.js, public/jour.css, api/_coeur/guichet.js, api/_coeur/api.js | non mesuré (le compte lui-même est fait par MES2 ; la donnée est gardée : réponse « pas claire » et historique) | M |
+| QUE5 | 5 questions par jour au plus, toutes sources (REL3, REL4, REL7, TAC6, TAC9, DOS4) ; le reste attend le lendemain | fait | tests/questions-file.test.js |  | api/_coeur/questionsFile.js, api/_coeur/guichet.js, api/_coeur/api.js, api/_coeur/pont.js | non mesuré | M |
 | QUE6 | Une question qui parle d'un mail ou d'un document en donne le lien | partiel |  | 100 % des questions concernées |  | non mesuré | S |
 | ECR1 | Le matin, l'accueil montre d'abord les 3 premières tâches de la liste (ordre TAC8) | manque |  | 3 tâches en tête |  | non mesuré | M |
 | ECR2 | L'accueil tient en 7 lignes au plus, iPhone de Franck, texte au plus grand, sans défiler | manque |  | ≤ 7 lignes (plafond provisoire, revu à l'étape 3) |  | non mesuré | M |
@@ -93,4 +93,4 @@ Coach ; GAR2 est partiel ; ORA2 a un test partiel. `tests/matrice-agenda.test.js
 | IND1 | Aucune donnée de l'utilisateur dans le code de l'organisation : ni prénom, nom de personne, société, bien, lieu, adresse, fournisseur, compte, année fixe, montant ni décision de Franck ; tout vient des données lues ou du fichier de réglages `config/organisation.json` qu'une autre personne remplit avec les siennes ; l'année par défaut vient de la date du jour et aucun texte d'écran ne cite une année fixe ; les vrais papiers et mails de Franck servent seulement à tester, jamais à écrire le code | partiel | tests/independance.test.js | liste d’exception vidée famille par famille (années, lieux et fournisseurs, sociétés, prénom) | config/organisation.json | non mesuré | M |
 | IND2 | L'organisation marche pour une autre personne et une autre année | manque |  | les tests tournent avec des réglages vides, une autre année et les mails et attentes d'une autre personne (jeu de test inventé) ; les relevés bancaires cités par le skill relèvent de la compta, hors périmètre |  | non mesuré | M |
 
-Total : 80 exigences ; fait 15, partiel 24, manque 41.
+Total : 80 exigences ; fait 19, partiel 22, manque 39.

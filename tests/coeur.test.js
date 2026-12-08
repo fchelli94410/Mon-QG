@@ -260,9 +260,9 @@ test('R8 : 2 relances sans réponse → une question (relancer, appeler, attendr
   assert.equal(await c.deciderRelances(), 1);
   const q = c.base.tables.qg_questions.find((x) => x.cle.startsWith('decider:'));
   assert.deepEqual(q.choix, ['Oui', 'Non'], 'Oui / Non seulement (04/12)');
-  assert.deepEqual(q.contexte.vrai, { Oui: 'Relancer encore', Non: 'Attendre 2 semaines' });
+  assert.deepEqual(q.contexte.vrai, { Oui: 'Appeler', Non: 'Attendre 2 semaines' }, 'QUE2 (spec § 4.10) : « Tu appelles X pour A ? »');
   await c.repondre(q.id, 'Appeler');
-  assert.ok(c.base.tables.qg_taches.some((t) => /^Appeler Toitures Martin : Devis toiture/.test(t.titre)));
+  assert.ok(c.base.tables.qg_taches.some((t) => /^Appeler Toitures Martin pour Devis toiture/.test(t.titre)));
   await c.base.modifier('qg_relances', r.relance.id, { prochaine: jp() }, c.base.tables.qg_relances[0].version);
   assert.equal(await c.deciderRelances(), 0, 'décidé il y a moins de 14 jours');
 });
@@ -1136,7 +1136,7 @@ test('Revue du dimanche : dossier que rien ne fait avancer → Mail / Appeler / 
   assert.equal(b.immobiles, 1, 'seul Elsan est immobile');
   const q = c.base.tables.qg_questions.find((x) => x.cle.startsWith('etape:P2'));
   assert.deepEqual(q.choix, ['Oui', 'Non']);
-  assert.deepEqual(q.contexte.vrai, { Oui: 'Dossier fini', Non: 'Autre action' });
+  assert.deepEqual(q.contexte.vrai, { Oui: 'Autre action', Non: 'Rien' }, 'QUE2 (spec § 4.10) : « On ajoute une étape au dossier D ? », Non = rien');
   await c.repondre(q.id, 'Appeler');
   const t = c.base.tables.qg_taches.find((x) => x.titre === 'Appeler : Hôpital Elsan');
   assert.ok(t && t.dossier_id === 'P2');

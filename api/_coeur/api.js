@@ -4,6 +4,8 @@
 
 import { coeur, preparerRendezVous, verifierRendezVous } from './index.js';
 import { effets, quandLisible, ouiNon } from './guichet.js';
+import { texteMemesTaches } from './questionsForme.js';
+import { PAS_CLAIRE } from './questionsFile.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
 import { texteDoute, estMoi } from '../_fermeture.js';
 import { estMonNom } from '../_config.js';
@@ -154,6 +156,11 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
     const auj = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
     if (jour && String(jour).slice(0, 10) < auj) return INUTILE;
   }
+  // QUE2 (08/12) : modèle TAC9 de la spec § 4.10 (20 mots au plus)
+  if (a.type === 'reunir_taches') {
+    const x = parId(taches, a.garder), y = parId(taches, a.retirer);
+    return { titre: court(y.titre, 70), sous: texteMemesTaches(y.titre, x.titre), oui: 'je garde une seule tâche', non: 'je garde les deux tâches' };
+  }
   if (a.type === 'meme_tache') {
     const autre = parId(taches, a.existant);
     return { titre: court(a.donnees && a.donnees.titre), sous: autre ? `Tu as déjà la tâche « ${court(autre.titre, 50)} ». C’est la même chose ?` : 'Tu as déjà cette tâche dans ta liste ?', oui: 'je n’ajoute rien', non: 'j’ajoute une nouvelle tâche' };
@@ -191,18 +198,21 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
 
 // La file des questions : vérifiée par le guichet (au plus toutes les 5 minutes en entier ; sinon simple rangement).
 let dernierTri = 0;
-export async function fileQuestions(c, d = /** @type {any} */ (null), { force = false, notion = false, budgetMs = 4000 } = {}) {
+// QUE5 (08/12) : plan = true (écran, Claude) → la file du jour, 5 questions par jour de Paris au plus (guichet.planifier) ;
+// plan = false (tri des mails) → toute la file vérifiée, sans rien compter.
+export async function fileQuestions(c, d = /** @type {any} */ (null), { force = false, notion = false, budgetMs = 4000, plan = false } = {}) {
   const dd = d || await donnees(c);
   const pres = (x) => presenter(x, dd);
+  const fin = (file) => (plan ? c.guichet().planifier(file) : file);
   if (force || Date.now() - dernierTri > 5 * 60000) {
     dernierTri = Date.now();
     try {
       const b = await c.guichet().trier({ notion, budgetMs, presenter: pres });
-      return b.ouvertes.filter((x) => !pres(x).inutile);
+      return fin(b.ouvertes.filter((x) => !pres(x).inutile));
     } catch (e) { console.warn('tri des questions', e.message); }
   }
   const ouvertes = (await c.base.lire('qg_questions', { statut: 'ouverte' })).filter((x) => !pres(x).inutile);
-  return ouvertes.sort(c.guichet().rang);
+  return fin(ouvertes.sort(c.guichet().rang));
 }
 export const remettreTriAZero = () => { dernierTri = 0; };
 
@@ -212,7 +222,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const d = await donnees(c);
   // 04/12 (règles B, C, D) : le guichet vérifie chaque question ouverte (réponse déjà écrite → « Traité », doublons réunis)
   // puis la file est rangée par urgence ; UNE seule question est montrée, la suivante vient après la réponse.
-  const file = ['notes', 'mois', 'metriques', 'programme', 'projets', 'idees'].includes(vue) ? [] : await fileQuestions(c, d);
+  const file = ['notes', 'mois', 'metriques', 'programme', 'projets', 'idees'].includes(vue) ? [] : await fileQuestions(c, d, { plan: true });
   const q = { questions: file.slice(0, MAX_QUESTIONS).map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, d) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS) };
   if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
   if (vue === 'mois') {
@@ -348,6 +358,8 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       return { ok: true, message: '' };
     }
     case 'repondre': {
+      // QUE4 (08/12) : « pas claire » retire la question sans rien exécuter (guichet.pasClaire)
+      if (a.choix === PAS_CLAIRE) { const r = await c.guichet().pasClaire(a.id); return { ok: true, message: r.deja ? 'Déjà répondu' : 'Merci, je la reformule plus simplement' }; }
       // A4 : un rendez-vous trouvé dans un mail n'est posé dans l'agenda qu'après le Oui de Franck.
       // La question est prise d'abord (deux appuis rapides n'agissent qu'une fois), puis le rendez-vous est posé.
       const poser = async (q, choix) => {

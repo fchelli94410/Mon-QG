@@ -14,6 +14,8 @@
 import { classerDemande } from '../_bilan_nuit.js';
 import { empreinte, sansAccents } from './texte.js';
 import { MOTS_UTILISATEUR, MOTS_COURANTS, PRENOM } from '../_config.js';
+import { texteAppel, texteUnJour, texteEtape } from './questionsForme.js';
+import { planDuJour, PAS_CLAIRE, sujetUnique } from './questionsFile.js';
 
 // ---------- Branchements (production par défaut ; remplacés dans les tests) ----------
 const PROD = {
@@ -191,15 +193,16 @@ export function ouiNon(q) {
       return { question: `« ${titre} » : ${sous || 'déplacé'}. Je le laisse à sa nouvelle place ?`, vrai: { Oui: 'OK', Non: 'Annuler' }, oui: 'il reste à sa nouvelle place', non: 'il revient à sa place d’avant' };
     case 'conflit_agenda':
       return { question: `« ${titre} » : ${sous || 'deux rendez-vous en même temps'}. Tu as vu ?`, vrai: { Oui: 'Vu', Non: 'Vu' }, oui: 'je ne bouge rien, tu t’en occupes', non: 'je ne bouge rien' };
+    // QUE2 (08/12) : textes des modèles de la spec § 4.10 (20 mots au plus) ; Non = le choix prudent, rien n'est jeté ni fermé
     case 'decider_relance':
-      return { question: `${a.qui || 'Ton contact'} n’a pas répondu à « ${court(a.objet, 50)} » malgré plusieurs relances. Tu veux le relancer aujourd’hui ?`,
-        vrai: { Oui: 'Relancer encore', Non: 'Attendre 2 semaines' }, oui: 'je te mets « relancer » dans ta liste du jour', non: 'j’attends encore 2 semaines' };
+      return { question: texteAppel(a.qui, a.objet),
+        vrai: { Oui: 'Appeler', Non: 'Attendre 2 semaines' }, oui: 'je mets « Appeler » dans ta liste du jour', non: 'rien ne change, je te redemande dans 2 semaines' };
     case 'un_jour':
-      return { question: `« ${titre} » attend dans « Un jour » depuis plus de 30 jours. Je la remets dans une semaine ?`,
-        vrai: { Oui: 'Dans une semaine', Non: 'Garder' }, oui: 'elle revient dans 7 jours', non: 'elle reste dans « Un jour »' };
+      return { question: texteUnJour(titre),
+        vrai: { Oui: 'Dans une semaine', Non: 'Garder' }, oui: 'elle revient dans ta liste dans 7 jours', non: 'elle reste dans « Un jour »' };
     case 'etape_dossier':
-      return { question: `Dossier « ${court(a.titre || titre, 60)} » : plus rien ne bouge. Il est fini ?`,
-        vrai: { Oui: 'Dossier fini', Non: 'Autre action' }, oui: 'le dossier est fermé (rien n’est supprimé)', non: 'tâche « Choisir la prochaine action » pour demain' };
+      return { question: texteEtape(a.titre || titre),
+        vrai: { Oui: 'Autre action', Non: 'Rien' }, oui: 'je mets « Choisir la prochaine action » dans ta liste de demain', non: 'rien ne change' };
     case 'rattacher': {
       const d = Object.keys(a.options || {})[0];
       if (!d) break;
@@ -346,10 +349,18 @@ export function guichet(k) {
     }
     // 4. La même question (même sujet + même mail) a déjà une réponse. Sauf les rendez-vous et les décisions qui reviennent
     //    exprès après un délai (R5 : attente relancée 2 fois, revue « Un jour », dossier immobile) : leur clé porte la date.
+    //    QUE3 (08/12) : la réponse « pas claire » ne compte pas (la question est réécrite par Claude, spec § 4.10).
+    //    QUE3 : même sujet (même tâche « Un jour », même dossier, même paire, même attente relancée 2 fois) déjà répondu :
+    //    jamais reposé, quelle que soit la clé (spec § 4.10, colonne « Revient ? »)
+    const su = sujetUnique(q, aujourdhui());
+    if (!su && PERIODIQUES.has(type)) return null;
+    const toutes = questions || await base.lire('qg_questions', { statut: 'repondue' }); // 05/12 (audit 9) : panne ≠ « jamais répondue »
+    const repondue = (x) => x.id !== q.id && x.statut === 'repondue' && x.reponse !== PAS_CLAIRE;
+    const memeSujet = su && toutes.find((x) => repondue(x) && (sujetUnique(x, aujourdhui()) || {}).cle === su.cle && (!su.depuis || String(x.repondu_le || '9999') >= su.depuis));
+    if (memeSujet) return { raison: 'même sujet déjà répondu', preuve: `${court(memeSujet.texte, 60)} → ${memeSujet.reponse}` };
     if (PERIODIQUES.has(type)) return null;
     const theme4 = themeDe(q);
-    const toutes = questions || await base.lire('qg_questions', { statut: 'repondue' }); // 05/12 (audit 9) : panne ≠ « jamais répondue »
-    const deja = toutes.find((x) => x.id !== q.id && x.statut === 'repondue' && themeDe(x) === theme4);
+    const deja = toutes.find((x) => repondue(x) && themeDe(x) === theme4);
     if (deja) return { raison: 'même question déjà répondue', preuve: `${court(deja.texte, 60)} → ${deja.reponse}` };
     return null;
   }
@@ -551,7 +562,39 @@ export function guichet(k) {
     return fermees;
   }
 
-  return { poser, trier, traiter, reponseExistante, apresReponse, fermerParClaude, preparer, rang };
+  // QUE4 (08/12) : « pas claire » : la question est retirée (statut repondue, réponse « pas claire »), rien n'est exécuté ;
+  // la donnée reste sur la question et dans l'historique pour le compte de MES2 et la réécriture par Claude.
+  async function pasClaire(id) {
+    const q = await base.un('qg_questions', 'id', id);
+    if (!q) throw new Error('question introuvable');
+    if (q.statut !== 'ouverte') return { deja: true, question: q };
+    let prise;
+    try { prise = await base.modifier('qg_questions', q.id, { statut: 'repondue', reponse: PAS_CLAIRE, repondu_le: aujourdhui(), contexte: { ...(q.contexte || {}), pas_claire: aujourdhui() } }, q.version); }
+    catch (e) { if (e.concurrence) return { deja: true, question: q }; throw e; }
+    await trace('qg_questions', q.id, 'pas_claire', null, { texte: q.texte });
+    return { question: prise, pas_claire: true };
+  }
+
+  // QUE5 (08/12) : 5 questions par jour de Paris au plus, toutes sources, dans l'ordre du § 4.5 (questionsFile.js).
+  // Une question entre dans la journée (contexte.posee_jour) quand elle est montrée ou donnée à Claude ; le reste attend demain.
+  async function planifier(ouvertes) {
+    const jour = aujourdhui();
+    const toutes = await base.lire('qg_questions').catch(() => null);
+    if (!toutes) return ouvertes.slice().sort(rang); // lecture en panne : rien n'est marqué, la file reste rangée
+    const p = planDuJour({ ouvertes, toutes, jour, ordre: rang });
+    for (const { id, posee_jour, reportee_le } of p.changements) {
+      const x = ouvertes.find((y) => y.id === id);
+      if (!x) continue;
+      const contexte = { ...(x.contexte || {}), posee_jour };
+      if (reportee_le) contexte.reportee_le = reportee_le;
+      const m = await base.modifier('qg_questions', id, { contexte }, x.version).catch(() => null);
+      if (m) Object.assign(x, m); else x.contexte = contexte;
+      if (reportee_le) await trace('qg_questions', id, 'reportee', null, { au: 'lendemain', raison: 'plafond de 5 questions, place prise par une question urgente' }).catch(() => {});
+    }
+    return p.file;
+  }
+
+  return { poser, trier, traiter, reponseExistante, apresReponse, fermerParClaude, preparer, rang, pasClaire, planifier };
 }
 
 // Ancienne question du Coach (ligne du Journal Notion) → demande au guichet.

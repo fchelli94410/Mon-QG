@@ -118,7 +118,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         if (choix === 'Attendre 2 semaines') return reporterRelance(action.relance, ajouterJours(aujourdhui(), 14));
         if (choix === 'Appeler') {
           await reporterRelance(action.relance, prochaineRelanceParDefaut(aujourdhui()));
-          return creerTache({ titre: `Appeler ${action.qui || ''} : ${action.objet || ''}`.replace(/\s+:/, ' :').slice(0, 120), date: ajouterJours(aujourdhui(), 1), dossier_id: action.dossier || null, source: 'decision', source_id: `appel:${action.relance}:${aujourdhui()}`, forcer: true });
+          return creerTache({ titre: `Appeler ${action.qui || 'ton contact'} pour ${action.objet || ''}`.trim().slice(0, 120), date: aujourdhui() /* REL7, spec § 4.10 : tâche du jour */, dossier_id: action.dossier || null, source: 'decision', source_id: `appel:${action.relance}:${aujourdhui()}`, forcer: true });
         }
         return { rien: true };
       // 28/11 : un mail envoyé règle une tâche (question posée par robots.js, questionEnvoiTache)
