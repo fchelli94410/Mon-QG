@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       domaine:
-        description: 'lmnp, fci, chelsy ou perso'
+        description: 'lmnp, fci, chelsy, perso, ou tous (= passage complet de la nuit, taux compris ; 08/12 : contrôle avancé à la demande de Franck)'
         required: false
         default: 'lmnp'
       an:
@@ -32,7 +32,7 @@ jobs:
       # « ia indisponible » par vagues, puis arrêt après 3 passages et 41 % des fichiers LMNP sans fiche)
       max-parallel: 1
       matrix:
-        domaine: ${{ fromJSON(inputs.domaine && format('["{0}"]', inputs.domaine) || '["lmnp","fci","chelsy","perso"]') }}
+        domaine: ${{ fromJSON(inputs.domaine && inputs.domaine != 'tous' && format('["{0}"]', inputs.domaine) || '["lmnp","fci","chelsy","perso"]') }}
     steps:
       - name: Lire les fichiers sans fiche
         env:
@@ -84,7 +84,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils tesseract-ocr tesseract-ocr-fra > /dev/null
       - name: Lire les longs scans
         env:
-          DOMAINES: ${{ inputs.domaine || 'lmnp fci chelsy perso' }}
+          DOMAINES: ${{ inputs.domaine && inputs.domaine != 'tous' && inputs.domaine || 'lmnp fci chelsy perso' }}
           AN: ${{ inputs.an }}
           MINUTES: '100'
         run: |
@@ -96,7 +96,7 @@ jobs:
   # Contenu changé avec une nouvelle date = « modifiée » (visible) ; pièce sans empreinte = empreinte posée.
   empreintes:
     needs: fiches
-    if: always() && !inputs.domaine
+    if: always() && (!inputs.domaine || inputs.domaine == 'tous')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -111,7 +111,7 @@ jobs:
   # Un fichier illisible (scan vide, quarantaine) est compté à part, avec sa raison : il ne rend pas le robot rouge.
   taux:
     needs: [fiches, lent]
-    if: always() && !inputs.domaine
+    if: always() && (!inputs.domaine || inputs.domaine == 'tous')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -131,7 +131,7 @@ jobs:
   # Jamais rouge pour une alerte (elle est montrée par etat_gestion) ; orange si le lot ne répond pas.
   controle:
     needs: fiches
-    if: always() && !inputs.domaine
+    if: always() && (!inputs.domaine || inputs.domaine == 'tous')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -151,7 +151,7 @@ jobs:
   # nuit du mois où il réussit (sinon refait la nuit suivante). Rouge : dépôt refusé ou export qui ne se relit pas.
   export:
     needs: empreintes
-    if: always() && !inputs.domaine
+    if: always() && (!inputs.domaine || inputs.domaine == 'tous')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
