@@ -216,6 +216,14 @@ export async function fileQuestions(c, d = /** @type {any} */ (null), { force = 
 }
 export const remettreTriAZero = () => { dernierTri = 0; };
 
+// DOS1 (spec É5) : un dossier est « en cours » s'il a au moins une tâche à faire, même s'il attend aussi quelqu'un ;
+// les dossiers en attente ou pas commencés ne vont jamais sur l'accueil.
+const idNet = (s) => String(s || '').replace(/-/g, '').toLowerCase();
+export function dossiersEnCours(projets, taches) {
+  const avecTache = new Set((taches || []).filter((t) => t.statut === 'ouverte' && t.dossier_id).map((t) => idNet(t.dossier_id)));
+  return (projets || []).filter((p) => avecTache.has(idNet(p.id)));
+}
+
 export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const auj = jourParis();
   const synchro = vue === 'jour' && params.attendre ? synchroSiBesoin(c, { attendre: params.attendre }) : null;
@@ -290,7 +298,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     fait: faitAujourdhui,
     a_decider: relancesADecider(d.relances, auj).length,
     un_jour_a_revoir: unJourAReproposer(d.taches, auj).length,
-    projets, // 03/12 : le compteur « dossiers » = la page Dossiers (tous les dossiers ouverts)
+    projets: dossiersEnCours(projets, d.taches), // DOS1 : seulement les dossiers en cours (spec É5 : au moins une tâche à faire)
     fait_seul: await (await import('./faitSeul.js')).faitsSeulsVue(c.base, auj).catch(() => []), // REL2 : lignes « Fait seul » avec Annuler (DC03)
     ...q
   };

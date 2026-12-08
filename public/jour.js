@@ -1,8 +1,8 @@
-// Mon QG — accueil de la refonte (cahier des charges § 2.1, revu avec Franck le 27/11).
-// Accueil = le coup d'œil : la carte des 3 compteurs (rendez-vous, à faire, dossiers en cours) et les questions.
-// Un appui sur un compteur ouvre sa page. Onglets en bas : Programme (actions, échéances, relances par semaine, mois,
-// année ou sans date), Dossiers et Idées (groupes repliables).
-// Lit et écrit uniquement par /api/home?op=coeur (le cœur).
+// Mon QG — écran de la refonte « organisation » (docs/SPECIFICATIONS-AGENDA.md).
+// Accueil É1 (ECR1, ECR2) : 7 lignes au plus — la barre du jour, les 3 premières tâches de la liste (ordre TAC8),
+// une ligne « du moment » (donnée manquante, rendez-vous proche, question, prochain rendez-vous ou « Cette semaine »),
+// les liens Tout voir · Dossiers · Agenda, et le gros bouton « Ajouter ». Idées derrière un lien (ECR5), plus de Métriques (ECR6).
+// Lit et écrit uniquement par /api/home?op=coeur (le cœur). Le rendu de l'accueil (accueil()) se lit aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
 
 const $ = (s) => document.querySelector(s);
@@ -17,16 +17,22 @@ const dateLongue = (j) => { const d = new Date(j + 'T12:00:00'); return majuscul
 const dateCourte = (j) => { if (!j) return ''; const d = new Date(j + 'T12:00:00'); return `${JOURS[d.getDay()].slice(0, 3)}. ${d.getDate()}/${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const heure = (iso) => { if (!iso || iso.length <= 10) return 'Journée'; const [h, m] = iso.slice(11, 16).split(':'); return `${Number(h)} h${m !== '00' ? ' ' + m : ''}`; };
 const plusJours = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const TITRES = { rdv: 'Rendez-vous', faire: 'À faire', jour: 'Aujourd’hui', programme: 'Programme', mois: 'Mois', metriques: 'Métriques', projets: 'Dossiers', idees: 'Idées' };
+const TITRES = { rdv: 'Agenda', faire: 'Tout voir', faitseul: 'Fait seul', jour: 'Aujourd’hui', programme: 'Programme', mois: 'Mois', projets: 'Dossiers', idees: 'Idées' };
+const DU_JOUR = ['rdv', 'faire', 'faitseul']; // pages qui lisent les mêmes données que l'accueil
 
 // ---------- Échanges avec le serveur ----------
 async function api(params = '', corps) {
   const r = await fetch(API + params, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin' } : { credentials: 'same-origin' });
   if (r.status === 401) { connexion(); throw new Error('connexion'); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.message || 'Erreur');
+  if (!r.ok) throw Object.assign(new Error(j.message || 'Erreur'), { manque: j.manque }); // DON1 : 503 avec « manque »
   return j;
 }
+
+// DON1 : une donnée manquante se dit en clair (« Mails non lus depuis 10 h ») ; { source, texte } ou texte seul
+const texteManque = (m) => (typeof m === 'string' ? m : (m && (m.texte || m.message || m.titre)) || (m && m.source ? `${m.source} : pas lu` : ''));
+const alertesDe = (d) => [...(Array.isArray(d.manque) ? d.manque : []), ...(Array.isArray(d.alertes_robots) ? d.alertes_robots : d.alertes_robots ? [d.alertes_robots] : [])].map(texteManque).filter(Boolean);
+export const messageErreur = (e) => (Array.isArray(e.manque) && e.manque.length ? e.manque.map(texteManque).filter(Boolean).join(' · ') : `Pas de réseau : ${e.message}`);
 
 async function action(corps, message) {
   try {
@@ -109,44 +115,62 @@ const faitSeul = (l) => (l.length ? bloc('Fait seul', l.length, `<ul class="list
 // Groupe repliable (onglets) : fermé par défaut, sauf le premier
 const groupe = (titre, n, corps, ouvert) => `<details class="groupe"${ouvert ? ' open' : ''}><summary><span class="g-t">${esc(titre)}</span><span class="nb">${n}</span></summary>${corps}</details>`;
 
+// ---------- Accueil É1 : 7 lignes au plus, une ligne = un bloc (data-ligne) ----------
+export const TACHES_ACCUEIL = 3; // ECR1 : les 3 premières de la liste, dans l'ordre TAC8 donné par le serveur
+const MICRO = '<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const minutes = (iso) => Number(iso.slice(11, 13)) * 60 + Number(iso.slice(14, 16));
+
+// Ligne 5 : UN seul contenu, par priorité (spec É1) : 1) donnée manquante ou alerte des robots (DON1) ; 2) rendez-vous
+// dans moins d'1 h ; 3) la question du moment, Oui / Non (QUE1) ; 4) le prochain rendez-vous du jour ; 5) « Cette semaine » (AGE4).
+function ligneCinq(d, maintenant) {
+  const alertes = alertesDe(d);
+  if (alertes.length) return `<button class="a-l a-alerte" data-ligne="5" data-alertes role="alert">${alertes.slice(0, 2).map((t) => `<span>${esc(t)}</span>`).join('')}${alertes.length > 2 ? `<span class="a-plus">et ${alertes.length - 2} autre${alertes.length > 3 ? 's' : ''}</span>` : ''}</button>`;
+  const now = maintenant.getHours() * 60 + maintenant.getMinutes();
+  const aVenir = (d.rendez_vous || []).filter((e) => e.debut && e.debut.length > 10 && !e.journee && minutes(e.debut) >= now);
+  const proche = aVenir.find((e) => minutes(e.debut) - now <= 60);
+  if (proche) return `<button class="a-l a-repere a-proche" data-ligne="5" data-vue="rdv"><span class="a-c">Dans ${minutes(proche.debut) - now} min</span><span class="a-t">${esc(heure(proche.debut))} · ${esc(proche.titre)}</span></button>`;
+  const q = (d.questions || [])[0];
+  if (q) return `<section class="a-l question a-question" data-ligne="5" data-q="${esc(q.id)}"><button class="a-qt" data-ouvrir-q>${esc(q.titre || q.texte)}</button><div class="choix">${(q.choix || ['Oui', 'Non']).map((c) => `<button data-choix="${esc(c)}">${esc(c)}</button>`).join('')}</div></section>`;
+  if (aVenir[0]) return `<button class="a-l a-repere" data-ligne="5" data-vue="rdv"><span class="a-c">Prochain rendez-vous</span><span class="a-t">${esc(heure(aVenir[0].debut))} · ${esc(aVenir[0].titre)}</span></button>`;
+  const s = d.semaine || [];
+  return `<button class="a-l a-repere" data-ligne="5" data-vue="programme"><span class="a-c">Cette semaine</span><span class="a-t">${s.length ? s.map(esc).join(' · ') : 'Rien d’autre de prévu'}</span></button>`;
+}
+
+// Une tâche de l'accueil = une ligne, 2 rangées au plus : « Relance · 12 j de retard · titre » ; le détail est dans « Tout voir »
+function ligneAccueil(l) {
+  const k = sorte(l);
+  const avant = [k !== 'action' ? `<span class="genre g-${k}">${GENRE[k]}</span>` : '', l.retard > 0 ? `<span class="rouge">${l.retard} j de retard</span>` : ''].filter(Boolean).join(' · ');
+  return `<li data-ligne="tache" class="ligne" data-id="${esc(l.id)}" data-genre="${l.genre}"${l.mail ? ` data-mail="${esc(l.mail)}"` : ''}><button class="rond r-${k}" aria-label="${l.genre === 'relance' ? 'Relance : que faire ?' : 'Fait'}"></button>`
+    + `<span class="corps">${avant ? `<span class="s">${avant} · </span>` : ''}<span class="t">${esc(l.genre === 'relance' ? (l.objet || l.titre) : l.titre)}</span></span></li>`;
+}
+
+// grand = taille de texte « accessibilité » de l'iPhone : les tâches 2 et 3 passent dans « Tout voir » (spec É1, repli à 5 lignes)
+export function accueil(d, { maintenant = new Date(), grand = false } = {}) {
+  const lignes = d.lignes || [];
+  const fait = d.fait || 0, total = lignes.length + fait, fs = (d.fait_seul || []).length;
+  const barre = `<section class="a-l a-barre" data-ligne="1"><p class="a-prog">${total ? `<b>${fait}</b> faite${fait > 1 ? 's' : ''} sur ${total}` : 'Rien de prévu aujourd’hui'}</p>`
+    + (total || fs ? `<div class="a-rang">${total ? `<div class="a-jauge"><i style="width:${Math.round((fait / total) * 100)}%"></i></div>` : ''}${fs ? `<button class="a-lien" data-vue="faitseul">Fait seul (${fs})</button>` : ''}</div>` : '') + '</section>';
+  const taches = lignes.slice(0, grand ? 1 : TACHES_ACCUEIL).map(ligneAccueil).join('');
+  const liens = `<nav class="a-l a-liens" data-ligne="6" aria-label="Plus"><button data-vue="faire">Tout voir (${lignes.length})</button><button data-vue="projets">Dossiers</button><button data-vue="rdv">Agenda (${(d.rendez_vous || []).length})</button></nav>`;
+  return barre + (taches ? `<ul class="liste a-taches">${taches}</ul>` : '') + ligneCinq(d, maintenant) + liens
+    + `<button class="a-l a-ajouter" data-ligne="7" data-ajouter>${MICRO}<span>Ajouter</span></button>`;
+}
+// É2 « Tout voir » (TAC7) : UNE seule liste (tâches, retards, échéances, relances dues), dans l'ordre TAC8 du serveur ;
+// en bas, les liens Un jour, Idées (ECR5) et Fait seul
+export function toutVoir(d) {
+  const lignes = d.lignes || [];
+  const fs = (d.fait_seul || []).length;
+  return bloc('Aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', null, null, 'c-faire')
+    + `<nav class="liens-bas"><button data-vue="programme" data-periode-lien="sansdate">Un jour</button><button data-vue="idees">Idées</button>${fs ? `<button data-vue="faitseul">Fait seul (${fs})</button>` : ''}</nav>`;
+}
+const texteGrand = () => parseFloat(getComputedStyle(document.documentElement).fontSize) > 25; // crans « accessibilité » : 28 pt et plus
+
 // ---------- Écrans ----------
 const VUES = {
-  jour(d) {
-    const rdvs = d.rendez_vous || [];
-    const lignes = d.lignes || [];
-    const projets = d.projets || [];
-    const qs = d.questions || [];
-    const agenda = d.agenda === 'absent' ? 'Agenda Outlook pas branché sur cette version de test.' : d.agenda === 'erreur' ? 'Agenda Outlook injoignable pour l’instant.' : 'Aucun rendez-vous aujourd’hui.';
-    // Page d'accueil = le coup d'œil (Franck, 27/11) : la carte des 3 compteurs, puis les questions.
-    // Un appui sur un compteur ouvre sa page : rendez-vous, tâches du jour, dossiers en cours.
-    const total = lignes.length + (d.fait || 0);
-    const pct = total ? Math.round(((d.fait || 0) / total) * 100) : 100;
-    const prochain = rdvs.find((e) => e.debut && e.debut.length > 10 && e.debut.slice(11, 16) >= new Date().toTimeString().slice(0, 5));
-    const resume = `<section class="resume">
-      <div class="tuiles">
-        <button class="tuile" data-vue="rdv"><b>${rdvs.length}</b><span>rendez-vous</span></button>
-        <button class="tuile forte" data-vue="faire"><b>${lignes.length}</b><span>à faire</span></button>
-        <button class="tuile" data-vue="projets"><b>${projets.length}</b><span>dossiers</span></button>
-      </div>
-      <div class="barre"><i style="width:${pct}%"></i></div>
-      <p class="prog"><b>${d.fait || 0}</b> fait sur ${total}${lignes.length ? '' : ' · journée terminée'}</p>
-    </section>`;
-    const reperes = [
-      prochain ? `<button class="repere" data-vue="rdv"><span class="rp-c c1">Prochain rendez-vous</span><span class="rp-t">${esc(heure(prochain.debut))} · ${esc(prochain.titre)}</span></button>` : '',
-      // rappel de la veille : les rendez-vous de demain sont annoncés sur l'accueil
-      (d.rendez_vous_demain || []).length ? `<button class="repere" data-vue="rdv"><span class="rp-c c3">Demain</span>${d.rendez_vous_demain.map((e) => `<span class="rp-t">${esc(heure(e.debut))} · ${esc(e.titre)}</span>`).join('')}</button>` : '',
-      // 28/11 : les 7 jours à venir (dates butoirs, rendez-vous) en une ligne
-      (d.semaine || []).length ? `<button class="repere" data-vue="programme"><span class="rp-c c4">Cette semaine</span>${d.semaine.map((x) => `<span class="rp-t">${esc(x)}</span>`).join('')}</button>` : '',
-''
-    ].join('');
-    // Le plus important, ce sont les tâches (Franck, 27/11) : la liste du jour est affichée tout de suite sur l'accueil
-    return resume + (reperes ? `<div class="reperes">${reperes}</div>` : '')
-      + bloc('À faire aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', 'programme', 'b-faire', 'c-faire')
-      + (qs.length ? bloc('Question', 1 + (d.questions_en_attente || 0), questions(qs, d.questions_en_attente), null, 'b-q', 'c-q') : '')
-      + faitSeul(d.fait_seul || [])
-      + '<p class="ancien"><a href="/siri.html">Parler avec Siri</a></p>';
-  },
-  // Pages ouvertes depuis les compteurs
+  jour: (d) => accueil(d, { grand: texteGrand() }),
+  // REL2 : la liste « Fait seul » avec Annuler, ouverte par le lien de la ligne 1 (spec É1)
+  faitseul: (d) => faitSeul(d.fait_seul || []) || '<p class="vide-l">Rien de fait seul ces 7 derniers jours.</p>',
+  // Pages ouvertes depuis les liens de l'accueil
   rdv(d) {
     const rdvs = d.rendez_vous || [];
     const agenda = d.agenda === 'absent' ? 'Agenda Outlook pas branché sur cette version de test.' : d.agenda === 'erreur' ? 'Agenda Outlook injoignable pour l’instant.' : 'Aucun rendez-vous aujourd’hui.';
@@ -154,10 +178,7 @@ const VUES = {
     return bloc('Aujourd’hui', rdvs.length, rdvs.length ? `<ul class="liste">${rdvs.map(rdv).join('')}</ul>` : `<p class="vide-l">${agenda}</p>`, null, null, 'c-rdv')
       + bloc('Demain', dem.length, dem.length ? `<ul class="liste">${dem.map(rdv).join('')}</ul>` : '<p class="vide-l">Aucun rendez-vous demain.</p>', null, null, 'c-rdv');
   },
-  faire(d) {
-    const lignes = d.lignes || [];
-    return bloc('Aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', 'programme', null, 'c-faire');
-  },
+  faire: (d) => toutVoir(d),
   // Programme : même présentation que l'accueil ; compteurs Actions / Échéances / Relances, période au choix
   programme(d) {
     const c = d.compteurs;
@@ -199,21 +220,7 @@ const VUES = {
       <div class="mois-grille"><div class="grille">${['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'].map((j) => `<span class="jsem">${j}</span>`).join('')}${cases.join('')}</div><div class="mois-detail">${detail}</div></div>`
       + (d.agenda && d.agenda !== 'ok' ? '<p class="vide-l">Agenda Outlook injoignable : rendez-vous absents.</p><button class="act outlook-co">Reconnecter Outlook</button>' : '');
   },
-  // Métriques (PC)
-  metriques(d) {
-    const max = Math.max(1, ...d.semaines.map((s) => s.faites));
-    const L = 560, H = 160, pas = L / d.semaines.length, larg = Math.min(36, pas - 14);
-    const barres = d.semaines.map((s, i) => {
-      const h = Math.round((s.faites / max) * (H - 24));
-      const x = Math.round(i * pas + (pas - larg) / 2);
-      return `<g class="barre-g"><rect class="zone" x="${Math.round(i * pas)}" y="0" width="${Math.round(pas)}" height="${H}"></rect>${s.faites ? `<path class="b" d="M${x},${H} v-${Math.max(0, h - 4)} q0,-4 4,-4 h${larg - 8} q4,0 4,4 v${Math.max(0, h - 4)} z"></path>` : ''}<text x="${x + larg / 2}" y="${H + 16}" class="ax">${s.debut.slice(8, 10)}/${s.debut.slice(5, 7)}</text>${s.faites ? `<text x="${x + larg / 2}" y="${H - h - 6}" class="val">${s.faites}</text>` : ''}<title>Semaine du ${s.debut.slice(8, 10)}/${s.debut.slice(5, 7)} : ${s.faites} tâche${s.faites > 1 ? 's' : ''} faite${s.faites > 1 ? 's' : ''}</title></g>`;
-    }).join('');
-    const tuile = (n, t) => `<div class="stat"><b>${n ?? '—'}</b><span>${t}</span></div>`;
-    return bloc('Tâches faites par semaine', null, `<svg class="graphe" viewBox="0 0 ${L} ${H + 24}" role="img" aria-label="Tâches faites par semaine, 8 dernières semaines"><line x1="0" y1="${H}" x2="${L}" y2="${H}" class="base"></line>${barres}</svg>
-        <table class="tableau-cache"><caption>Tâches faites par semaine</caption>${d.semaines.map((s) => `<tr><th>${s.debut}</th><td>${s.faites}</td></tr>`).join('')}</table>`, null, null, 'c-faire')
-      + bloc('En ce moment', null, `<div class="stats">${tuile(d.ouvertes, 'tâches ouvertes')}${tuile(d.attentes, 'attentes en cours')}${tuile(d.reponses_30j, 'réponses reçues (30 j)')}${tuile(d.delai_moyen_jours == null ? '—' : d.delai_moyen_jours + ' j', 'délai moyen de réponse')}</div>`, null, null, 'c-rdv')
-      + bloc('Fiabilité de Mon QG', null, `<div class="stats">${tuile(d.doublons_evites, 'doublons évités seuls')}${tuile(d.doublons_rates, 'doublons ratés (réunis à la main)')}${tuile(d.erreurs_pour_100 + ' %', 'erreurs pour 100 créations')}${tuile(d.questions_ouvertes, 'questions en attente')}</div>`, null, null, 'c-dossiers');
-  },
+  // ECR6 : plus d'écran « Métriques » ; les mesures restent calculées par le serveur (vue « metriques », MES2)
   // 03/12 (Franck) : il n'y a que des tâches et des DOSSIERS (un objectif de fin, plusieurs tâches). Plus de tri
   // « Projets / Suivis / À trier » (27/11, remplacé). Un dossier sans objectif de fin montre le bouton pour l'écrire.
   projets(d) {
@@ -234,20 +241,24 @@ const VUES = {
 
 async function charger(vue = etat.vue) {
   etat.vue = vue;
-  const onglet = vue === 'rdv' || vue === 'faire' ? 'jour' : vue;
+  const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
   document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === onglet)));
+  document.body.classList.toggle('v-jour', vue === 'jour'); // accueil : ni onglets ni bouton rond (la ligne 7 est « Ajouter »)
   $('#titre').textContent = TITRES[vue];
-  // les pages Rendez-vous et À faire lisent les mêmes données que l'accueil
-  const source = vue === 'rdv' || vue === 'faire' ? 'jour' : vue;
-  $('#retour').hidden = !(vue === 'rdv' || vue === 'faire');
+  // les pages Agenda, Tout voir et Fait seul lisent les mêmes données que l'accueil
+  const source = DU_JOUR.includes(vue) ? 'jour' : vue;
+  $('#retour').hidden = vue === 'jour';
   try {
     etat.donnees = await api('&vue=' + source + (vue === 'programme' ? '&periode=' + etat.periode : '') + (vue === 'mois' && etat.mois ? '&mois=' + etat.mois : ''));
   } catch (e) {
-    if (e.message !== 'connexion') $('#contenu').innerHTML = `<p class="vide-l">Pas de réseau : ${esc(e.message)}</p>`;
+    // DON1 : une réponse 503 qui dit ce qui manque est montrée seule, sans « Pas de réseau : »
+    if (e.message !== 'connexion') $('#contenu').innerHTML = `<p class="vide-l" role="alert">${esc(messageErreur(e))}</p>`;
     return;
   }
   const d = etat.donnees;
-  $('#date').textContent = dateLongue(d.aujourdhui);
+  // accueil : la date tient lieu de titre (une ligne de moins)
+  $('#date').textContent = vue === 'jour' ? '' : dateLongue(d.aujourdhui);
+  if (vue === 'jour') $('#titre').textContent = dateLongue(d.aujourdhui);
   $('#avance').innerHTML = '';
   $('#contenu').innerHTML = VUES[vue](d);
   brancher();
@@ -459,18 +470,28 @@ function reordonnable(liste) {
   liste.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
-function brancher() {
-  document.querySelectorAll('.question').forEach((q) => {
+function brancherQuestions(racine = document) {
+  racine.querySelectorAll('.question').forEach((q) => {
     q.onclick = async (e) => {
+      // accueil : toucher le texte ouvre la question en grand (qui, quoi, ce que font Oui et Non, « pas claire »)
+      if (e.target.closest('[data-ouvrir-q]')) { const d = etat.donnees; feuille(questions(d.questions || [], d.questions_en_attente)); brancherQuestions($('#feuille')); return; }
       const b = e.target.closest('[data-choix]');
       if (!b) return;
       if (q.classList.contains('partie')) return; // un seul appui compte
       q.classList.add('partie');
       q.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+      if (racine !== document) fermerFeuille();
       await action({ action: 'repondre', id: q.dataset.q, choix: b.dataset.choix });
       charger();
     };
   });
+}
+
+function brancher() {
+  brancherQuestions();
+  const al = document.querySelector('[data-alertes]');
+  if (al) al.onclick = () => feuille(`<p class="ft">À savoir</p><ul class="notes a-toutes">${alertesDe(etat.donnees).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`);
+  document.querySelectorAll('[data-ajouter]').forEach((b) => { b.onclick = ajouter; });
   document.querySelectorAll('.fs-annuler').forEach((b) => {
     b.onclick = async () => {
       if (b.disabled) return; // un seul appui compte
@@ -501,21 +522,13 @@ function brancher() {
       $('#fo').onsubmit = async (e) => { e.preventDefault(); const texte = $('#texte').value.trim(); if (!texte) return; fermerFeuille(); await action({ action: 'objectif', id: b.dataset.obj, texte }); charger('projets'); };
     };
   });
-  document.querySelectorAll('.voir').forEach((b) => { b.onclick = () => charger(b.dataset.vue); });
-  document.querySelectorAll('.tuile[data-vue], .repere').forEach((b) => { b.onclick = () => { window.scrollTo(0, 0); charger(b.dataset.vue); }; });
+  document.querySelectorAll('#contenu [data-vue]').forEach((b) => { b.onclick = () => { if (b.dataset.periodeLien) etat.periode = b.dataset.periodeLien; window.scrollTo(0, 0); charger(b.dataset.vue); }; });
   document.querySelectorAll('[data-filtre]').forEach((b) => { b.onclick = () => { etat.filtre = etat.filtre === b.dataset.filtre ? null : b.dataset.filtre; $('#contenu').innerHTML = VUES.programme(etat.donnees); brancher(); }; });
   document.querySelectorAll('[data-periode]').forEach((b) => { b.onclick = () => { etat.periode = b.dataset.periode; charger('programme'); }; });
   const l = $('#liste-jour');
   if (l) reordonnable(l);
 }
 
-// audit 03/12 : reconnecter Outlook depuis le nouvel écran (avant : seulement dans la version 2)
-document.addEventListener('click', (e) => {
-  if (!e.target.closest('.outlook-co')) return;
-  fetch('/api/auth/login', { credentials: 'same-origin' }).then((r) => r.json())
-    .then((d) => { if (d.authUrl) window.location.href = d.authUrl; else toast('Outlook : ' + (d.error || 'connexion impossible')); })
-    .catch(() => toast('Connexion Outlook impossible'));
-});
 // audit 03/12 : les erreurs de l'écran sont signalées (5 par jour au plus), comme dans la version 2
 function signalerErreur(msg, ou, pile) {
   try {
@@ -529,17 +542,28 @@ function signalerErreur(msg, ou, pile) {
       body: JSON.stringify({ msg: String(msg).slice(0, 300), ou: ou || '', pile: String(pile || '').slice(0, 1200), ecran: 'jour' }) }).catch(() => {});
   } catch { /* jamais bloquant */ }
 }
-window.addEventListener('error', (ev) => { if (ev && ev.message) signalerErreur(ev.message, (ev.filename || '').split('/').pop() + ':' + ev.lineno, ev.error && ev.error.stack); });
-window.addEventListener('unhandledrejection', (ev) => { const r = ev && ev.reason; const m = r && (r.message || String(r)); if (m && m !== 'connexion' && !/Failed to fetch|Load failed|NetworkError/i.test(m)) signalerErreur(m, 'promesse', r && r.stack); });
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 
-$('#onglets').onclick = (e) => { const b = e.target.closest('[data-vue]'); if (b) { window.scrollTo(0, 0); charger(b.dataset.vue); } };
-$('#fond').onclick = fermerFeuille;
-$('#retour').onclick = () => charger('jour');
-$('#ajouter').onclick = ajouter;
-// 28/11 : chaque ouverture de l'appli lance aussi le tri des mails (le serveur ignore un appel trop rapproché) :
-// la boîte se range même si les robots planifiés ne passent pas
-const trier = () => fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { charger(); trier(); } });
-charger('jour');
-trier();
+// Démarrage : seulement dans un navigateur (les tests lisent accueil() sans page)
+function demarrer() {
+  // audit 03/12 : reconnecter Outlook depuis le nouvel écran (avant : seulement dans la version 2)
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.outlook-co')) return;
+    fetch('/api/auth/login', { credentials: 'same-origin' }).then((r) => r.json())
+      .then((d) => { if (d.authUrl) window.location.href = d.authUrl; else toast('Outlook : ' + (d.error || 'connexion impossible')); })
+      .catch(() => toast('Connexion Outlook impossible'));
+  });
+  window.addEventListener('error', (ev) => { if (ev && ev.message) signalerErreur(ev.message, (ev.filename || '').split('/').pop() + ':' + ev.lineno, ev.error && ev.error.stack); });
+  window.addEventListener('unhandledrejection', (ev) => { const r = ev && ev.reason; const m = r && (r.message || String(r)); if (m && m !== 'connexion' && !/Failed to fetch|Load failed|NetworkError/i.test(m)) signalerErreur(m, 'promesse', r && r.stack); });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+  $('#onglets').onclick = (e) => { const b = e.target.closest('[data-vue]'); if (b) { window.scrollTo(0, 0); charger(b.dataset.vue); } };
+  $('#fond').onclick = fermerFeuille;
+  $('#retour').onclick = () => charger('jour');
+  $('#ajouter').onclick = ajouter;
+  // 28/11 : chaque ouverture de l'appli lance aussi le tri des mails (le serveur ignore un appel trop rapproché) :
+  // la boîte se range même si les robots planifiés ne passent pas
+  const trier = () => fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { charger(); trier(); } });
+  charger('jour');
+  trier();
+}
+if (typeof document !== 'undefined' && document.getElementById('contenu')) demarrer();
