@@ -8,6 +8,7 @@
 import { coeur } from './index.js';
 import { baseActive } from './base.js';
 import { reponseFerme } from './regles.js';
+import { jourParis } from './dates.js';
 
 let baseImposee = null; // tests : base en mémoire
 export const brancherBase = (b) => { baseImposee = b; };
@@ -63,13 +64,17 @@ export async function signalerChevauchement(ch, titreRdv, k = c()) {
   if (!ch) return;
   for (const d of ch.deplaces || []) {
     const sous = `Déplacé ${jourSem(d.apres.jour)} ${jj(d.apres.jour)} ${hm(d.apres.heure)}–${hm(d.apres.fin)} (place prise par « ${court(titreRdv, 30)} »)`;
+    // 08/12 (QUE5) : le jour du créneau (le plus tôt d'avant ou d'après) est gardé : demain = rang 1, montré aujourd'hui
+    const st = (d.avant || {}).start || {}, t0 = new Date(String(st.dateTime || '').slice(0, 19) + (st.timeZone === 'UTC' ? 'Z' : ''));
+    const avant = st.dateTime && !isNaN(t0.getTime()) ? (st.timeZone === 'UTC' ? jourParis(t0) : String(st.dateTime).slice(0, 10)) : ''; // jour de Paris
+    const jour = [d.apres.jour, avant].filter((x) => /^\d{4}-\d\d-\d\d$/.test(x)).sort()[0] || null;
     await k.poserQuestion({ cle: `deplace:${d.id}:${d.apres.jour}:${d.apres.heure}`, texte: `${d.titre} : ${sous}`, choix: ['OK', 'Annuler'],
-      action: { type: 'creneau_deplace', evenement: d.id, avant: d.avant }, contexte: { titre: court(d.titre), sous } });
+      action: { type: 'creneau_deplace', evenement: d.id, avant: d.avant, jour }, contexte: { titre: court(d.titre), sous, echeance: jour } });
   }
   for (const x of ch.conflits || []) {
     const sous = x.sans_place ? `Tombe sur « ${court(titreRdv, 30)} » et aucune place libre dans les 5 jours : à déplacer toi-même` : `En même temps que « ${court(titreRdv, 30)} » : un des deux à déplacer`;
     await k.poserQuestion({ cle: `conflit:${x.id}:${titreRdv}`, texte: `${x.titre} : ${sous}`, choix: ['Vu'],
-      action: { type: 'conflit_agenda', evenement: x.id }, contexte: { titre: court(x.titre), sous } });
+      action: { type: 'conflit_agenda', evenement: x.id, jour: x.jour || null }, contexte: { titre: court(x.titre), sous, echeance: x.jour || null } });
   }
 }
 

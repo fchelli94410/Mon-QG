@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { brancherGuichet, couvre, motsSens, morceauxFiche, depuisCoach } from '../api/_coeur/guichet.js';
@@ -19,14 +20,14 @@ function fichiers(dir, out = []) {
   }
   return out;
 }
-const RACINE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MODULES = ['api', 'pc', 'robots', 'outils', '.github'].map((d) => path.join(RACINE, d)).filter((d) => fs.existsSync(d)).flatMap((d) => fichiers(d));
 
 test('A : aucun module n’écrit une question sans passer par le guichet (qg_questions, Coach Notion)', () => {
   assert.ok(MODULES.length > 40, 'les modules sont bien parcourus');
   const fautes = [];
   for (const f of MODULES) {
-    const rel = path.relative(RACINE, f);
+    const rel = path.relative(RACINE, f).split(path.sep).join('/');
     const s = fs.readFileSync(f, 'utf8');
     const guichet = /api\/_coeur\/guichet(Prod)?\.js$/.test(rel);
     const lignes = s.split('\n');
@@ -45,7 +46,7 @@ test('A : aucun module n’écrit une question sans passer par le guichet (qg_qu
   assert.match(idx, /const poserQuestion = \(d\) => leGuichet\(\)\.poser\(d\)/);
   assert.equal((idx.match(/insererQuestion\(/g) || []).length, 1, 'insererQuestion n’est appelée que par le guichet (passée en paramètre)');
   // tous les générateurs connus passent par poserQuestion (donc par le guichet)
-  const generateurs = MODULES.filter((f) => /poserQuestion\(|questionCoach\(|poserParClaude\(/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(RACINE, f));
+  const generateurs = MODULES.filter((f) => /poserQuestion\(|questionCoach\(|poserParClaude\(/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(RACINE, f).split(path.sep).join('/'));
   for (const g of ['api/_coeur/robots.js', 'api/_coeur/revue.js', 'api/_coeur/brouillons.js', 'api/_coeur/index.js', 'api/_dossiers.js', 'api/_souvenirs.js', 'api/_outils_notes.js']) assert.ok(generateurs.includes(g), `${g} passe par le guichet`);
 });
 
@@ -391,5 +392,74 @@ test('B : attente déjà fermée (fermeture automatique) → sa question est tra
     const b = await c.guichet().trier({ notion: false, budgetMs: 60000 });
     assert.ok(b.fermees.some((x) => x.raison === 'attente déjà fermée'), JSON.stringify(b.fermees));
     assert.ok(!b.ouvertes.some((x) => x.id === question.id));
+  } finally { brancherGuichet(null); }
+});
+
+// ---------- QUE3 (08/12) : une question répondue n'est jamais reposée, pour chaque source, même après un nouveau tri ----------
+test('QUE3 : 0 question reposée après réponse, pour chaque source (relances, tâches, dossiers, compta), même après un nouveau passage du tri', async () => {
+  brancherGuichet({ fiches: async () => [], journal: async () => [], filAvance: async () => null, noterJournal: async () => null, noterFiche: async () => null });
+  const { revueDimanche } = await import('../api/_coeur/revue.js');
+  const { jourParis, ajouterJours } = await import('../api/_coeur/dates.js');
+  try {
+    let jour = JOUR;
+    const base = baseMemoire();
+    const c = coeur({ base, aujourdhui: () => jour });
+    const ouvertes = () => base.tables.qg_questions.filter((q) => q.statut === 'ouverte');
+    const tri = async () => (await c.guichet().trier({ notion: false, budgetMs: 2000 })).ouvertes;
+    const version = (table, id) => base.tables[table].find((x) => x.id === id).version;
+    const reposee = async (d, msg) => { const p = await c.poserQuestion(d); assert.ok(!p.nouvelle, msg); return p; };
+
+    // Relances : « Tu appelles X ? » (REL7), puis le générateur repasse (nouvelle date de relance = nouvelle clé)
+    const r = (await c.creerRelance({ objet: 'Devis du portail', contact: 'Atelier Duval', prochaine: JOUR, forcer: true })).relance;
+    await base.modifier('qg_relances', r.id, { nb_relances: 2 }, version('qg_relances', r.id));
+    assert.equal(await c.deciderRelances(), 1);
+    const qr = ouvertes().find((q) => q.action.type === 'decider_relance');
+    await c.repondre(qr.id, 'Non');
+    const encore = { cle: `decider:${r.id}:2026-12-18`, texte: 'Atelier Duval n’a pas répondu : on fait quoi ?', choix: ['Appeler', 'Attendre 2 semaines'], action: { ...qr.action } };
+    const ev = await reposee(encore, 'relance : pas reposée avant 14 jours, quelle que soit la clé');
+    assert.equal(ev.evitee.raison, 'même sujet déjà répondu');
+    // Relances : « est-ce la réponse ? » (REL3) répondu Non : le tri suivant ne la rouvre pas, la même question non plus
+    const r2 = (await c.creerRelance({ objet: 'Attestation d’assurance', contact: 'Paul Lenoir', prochaine: JOUR, forcer: true })).relance;
+    const doute = { cle: `fermeture:${r2.id}:attestation`, texte: 'Fichier « attestation » : ça règle « Attestation d’assurance » ?', source: 'fermeture', action: { type: 'fermer_relance', relance: r2.id }, contexte: { document: { genre: 'fichier', nom: 'attestation.pdf', quand: '2026-12-03' } } };
+    await c.repondre((await c.poserQuestion(doute)).question.id, 'Non');
+    await reposee(doute, 'même clé : jamais reposée');
+    await reposee({ ...doute, cle: `fermeture:${r2.id}:attestation:2` }, 'même question, autre clé : jamais reposée');
+
+    // Tâches : 30 jours dans « Un jour » (revue réelle), répondu Non ; 30 jours plus tard la revue repasse (nouvelle clé)
+    const t = (await c.creerTache({ titre: 'Ranger le grenier', forcer: true })).tache;
+    const vieux = ajouterJours(jourParis(), -40);
+    await base.modifier('qg_taches', t.id, { date: null, un_jour_depuis: vieux }, version('qg_taches', t.id));
+    await revueDimanche(c, { forcer: true });
+    const qu = ouvertes().find((q) => q.action.type === 'un_jour');
+    await c.repondre(qu.id, 'Non');
+    await base.modifier('qg_taches', t.id, { un_jour_depuis: ajouterJours(vieux, -1) }, version('qg_taches', t.id));
+    await revueDimanche(c, { forcer: true });
+    assert.ok(!ouvertes().some((q) => q.action.type === 'un_jour'), 'tâche « Un jour » : demandée une seule fois');
+    // Tâches : deux tâches qui se ressemblent, répondu Non (deux tâches gardées) : jamais reposé pour cette paire
+    const a = (await c.creerTache({ titre: 'Vider le grenier', date: JOUR, forcer: true })).tache;
+    const b = (await c.creerTache({ titre: 'Vider le grenier du haut', date: JOUR, forcer: true })).tache;
+    const paire = await c.poserQuestion({ cle: `reunir:${[a.id, b.id].sort().join(':')}`, texte: '« Vider le grenier du haut » : c’est la même chose ?', action: { type: 'reunir_taches', garder: a.id, retirer: b.id } });
+    await c.repondre(paire.question.id, 'Non');
+    await reposee({ cle: `reunir:nuit:${b.id}:${a.id}`, texte: 'Ces deux tâches se ressemblent encore ?', action: { type: 'reunir_taches', garder: b.id, retirer: a.id } }, 'même paire : jamais reposée');
+
+    // Dossiers : dossier sans prochaine étape (revue réelle), répondu Non ; la semaine suivante (nouvelle clé) : pas reposé
+    await revueDimanche(c, { lecteurs: { projets: async () => [{ id: 'D-JARDIN', titre: 'Jardin' }] }, forcer: true });
+    const qd = ouvertes().find((q) => q.action.type === 'etape_dossier');
+    await c.repondre(qd.id, 'Non');
+    await reposee({ cle: 'etape:D-JARDIN:semaine-suivante', texte: 'Dossier « Jardin » : rien ne le fait avancer. Prochaine étape ?', choix: ['Autre action', 'Rien'], action: { type: 'etape_dossier', dossier: 'D-JARDIN', titre: 'Jardin' } }, 'dossier : une fois');
+
+    // Compta (boîte à classer) : la même clé ou le même texte ne revient jamais une fois répondu
+    const compta = { cle: 'boite:essai:1', texte: 'Fichier « relevé de novembre » : c’est « relevé de banque » ?', source: 'boite', action: { type: 'boite_quoi' }, contexte: { source: 'boite' } };
+    const qc = (await c.poserQuestion(compta)).question;
+    await base.modifier('qg_questions', qc.id, { statut: 'repondue', reponse: 'Non', repondu_le: jour }, qc.version); // réponse notée comme repondre() (sans lancer la compta)
+    await reposee(compta, 'compta : même clé');
+    await reposee({ ...compta, cle: 'boite:essai:2' }, 'compta : même question, autre clé');
+
+    // Nouveau passage du tri : rien ne revient
+    assert.deepEqual((await tri()).map((q) => q.texte), []);
+    assert.equal(ouvertes().length, 0);
+    // « pas avant 14 jours » pour REL7 : le 14e jour, la question peut revenir (spec § 4.10)
+    jour = ajouterJours(JOUR, 14);
+    assert.equal((await c.poserQuestion({ ...encore, cle: `decider:${r.id}:2026-12-18:bis` })).nouvelle, true);
   } finally { brancherGuichet(null); }
 });
