@@ -334,8 +334,7 @@ test('SEC1 : aucune API de paiement ni de virement dans tout le code', () => {
 
 // ——— SEC2 (partie lot 1a) : jamais Gmail ni Google Drive, dans tout le code (hors tests et documents). Gemini
 // (generativelanguage.googleapis.com) et les adresses …@gmail.com reconnues dans les mails restent permis.
-// SEC2, reste au lot 1b (plan de tests § SEC2) : 0 secret dans le dépôt (motifs de clés, « password= ») et 0 secret montré
-// à l'écran (textes rendus par tests/orga-ecran.test.js) : à écrire au lot 1b, pas ici.
+// SEC2, reste (plan de tests § SEC2) : 0 secret dans le dépôt et 0 secret montré à l'écran : tests plus bas (08/12).
 const GOOGLE = [['Gmail ou Drive', /gmail\.googleapis\.com|googleapis\.com\/(upload\/)?(gmail|drive)\b|googleapis\.com\/auth\/(gmail|drive)|drive\.google\.com\/[^\s'"`]*api|\bgoogle\.(gmail|drive)\s*\(|@googleapis\/(gmail|drive)\b/i]];
 const HORS_SEC2 = new Set(['tests', 'docs', 'reports', 'research_notes', 'node_modules', '.git']);
 test('SEC2 (lot 1a) : aucun appel Gmail ni Google Drive dans tout le code (hors tests et documents)', () => {
@@ -347,4 +346,94 @@ test('SEC2 (lot 1a) : aucun appel Gmail ni Google Drive dans tout le code (hors 
   for (const c of ['https://gmail.googleapis.com/gmail/v1/users/me/messages', 'https://www.googleapis.com/drive/v3/files', 'https://www.googleapis.com/upload/drive/v3/files',
     "google.gmail({ version: 'v1' })", 'https://www.googleapis.com/auth/drive.readonly']) assert.ok(vu(c), c);
   for (const c of ['https://generativelanguage.googleapis.com/v1beta/models', "/@gmail\\.com$/", 'https://calendar.google.com']) assert.ok(!vu(c), c);
+});
+
+// ——— SEC2 (reste, 08/12/2026 ; plan de tests § 4.1 SEC2 ; spec technique § 10 « aucun mot de passe écrit ni montré ») :
+// 0 secret dans le dépôt. Lecture : TOUS les fichiers suivis par git (git ls-files ; à défaut, tout l'arbre hors .git et
+// node_modules), documents, réglages et tests compris, sur le texte brut (un secret dans un commentaire compte aussi).
+// Motifs : clés connues (sk-…, ghp_…/github_pat_…, AKIA…, AIza…, xox…-, jeton JWT long eyJ….eyJ….…, clé privée PEM) et
+// « password= / mot_de_passe: / mdp: » suivis d'une VALEUR écrite (pas une variable, un appel, un sélecteur « #password »,
+// un gabarit ${…} ni une lecture process.env).
+// Liste blanche nommée : seulement des fichiers de tests/, avec leurs faux secrets inventés (plafond par fichier, ne fait que
+// baisser) ; toute trouvaille hors de tests/ fait échouer. Les faux secrets de CE fichier sont fabriqués par morceaux.
+// NON COUVERT : un secret coupé en morceaux ('sk-' + …), encodé (base64) ou d'un format absent des motifs ; les fichiers
+// non suivis par git (.env, .env.local : hors dépôt, .gitignore) ; les fichiers binaires (images, zip, xlsx, pdf).
+const BINAIRE = /\.(png|jpe?g|gif|ico|webp|pdf|zip|xlsx|xls|docx|doc|woff2?|ttf|otf|mp3|mp4|wav|m4a)$/i;
+const fichiersDepot = () => {
+  const g = spawnSync('git', ['ls-files', '-z'], { cwd: racine, encoding: 'utf8', maxBuffer: 1 << 26 });
+  if (g.status === 0 && g.stdout) return g.stdout.split('\0').filter((p) => p && !BINAIRE.test(p) && existe(p));
+  const tous = (dir) => readdirSync(new URL(dir || '.', racine)).filter((n) => n !== '.git' && n !== 'node_modules').flatMap((n) => {
+    const p = dir ? `${dir}/${n}` : n;
+    return statSync(new URL(p, racine)).isDirectory() ? tous(p) : (BINAIRE.test(p) ? [] : [p]);
+  });
+  return tous('');
+};
+const SECRET = [
+  ['clé sk-', /\bsk-(?:ant-|proj-|live_|test_)?[A-Za-z0-9_-]{20,}/],
+  ['jeton GitHub', /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{30,}/],
+  ['clé AWS', /\bAKIA[0-9A-Z]{16}\b/],
+  ['clé Google', /\bAIza[0-9A-Za-z_-]{35}\b/],
+  ['jeton Slack', /\bxox[abprs]-[A-Za-z0-9-]{10,}/],
+  ['jeton JWT', /\beyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}/],
+  ['clé privée', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  ['mot de passe écrit', /(?<![a-z])(?:password|passwd|pwd|mot_de_passe|motdepasse|mdp)['"]?\s*[=:]\s*(?:(['"`])(?![#.[]|input\[)[^'"`\s$]{4,}\1|(?![\w$]+(?:\.[\w$]+)+(?=[\s,;)}]|$))(?!(?:null|undefined|true|false|process|env)\b)[^\s'"`,;)}([{$<%][^\s'"`,;)}([{]{3,}(?=[\s'"`,}]|$))/i], // valeur suivie de ; ou ) : variable de code
+];
+// Faux secrets des tests (valeurs inventées) : fichier → plafond de lignes et raison.
+const FAUX_SECRETS = [
+  { fichier: 'tests/comparaison-word.test.js', n: 2, raison: 'faux mot de passe du tableau Word (FauxMdp-…), vérifie qu’il est signalé' },
+  { fichier: 'tests/controle-du-controle.test.js', n: 1, raison: 'faux réglage de site refusé (motDePasse: \'secret\')' },
+  { fichier: 'tests/export-complet.test.js', n: 4, raison: 'faux jeton, fausse clé sk-ant-abcd… et faux mot de passe retirés de l’export' },
+  { fichier: 'tests/fausses-donnees.test.js', n: 21, raison: 'phrases inventées « mdp : … » masquées par api/_secret.js' },
+  { fichier: 'tests/fiche-passage.test.js', n: 1, raison: 'faux mot de passe refusé dans une fiche' },
+  { fichier: 'tests/coeur.test.js', n: 1, raison: 'faux APP_PASSWORD du test de la clé Siri' },
+  { fichier: 'tests/lecture-seule.test.js', n: 1, raison: 'faux APP_PASSWORD de la session lecture seule' },
+  { fichier: 'tests/push.test.js', n: 1, raison: 'faux APP_PASSWORD et faux jeton Notion' },
+  { fichier: 'tests/routes-declaration.test.js', n: 1, raison: 'faux APP_PASSWORD et faux jeton Notion' },
+  { fichier: 'tests/suivi.test.js', n: 1, raison: 'faux APP_PASSWORD du suivi' },
+  { fichier: 'tests/imap.test.js', n: 2, raison: 'faux mot de passe IMAP du faux serveur' },
+  { fichier: 'tests/sites-factures.test.js', n: 1, raison: 'faux réglage de site refusé (motDePasse: \'oups\')' },
+  { fichier: 'tests/tableau-sites.test.js', n: 2, raison: 'faux « mdp: … » du tableau des sites, refusé' },
+];
+const vuSecret = (l) => trouvailles(l, SECRET, { p: '', collections: new Set() }).occ;
+
+test('SEC2 : 0 secret écrit dans le dépôt (clés, jetons, mots de passe), hors faux secrets nommés des tests', () => {
+  const liste = fichiersDepot();
+  assert.ok(liste.length > 500 && liste.includes('api/_direct.js') && liste.includes('config/profil.json'), `dépôt lu en entier (${liste.length} fichiers)`);
+  assert.ok(FAUX_SECRETS.every((e) => e.fichier.startsWith('tests/') && e.raison && e.n >= 1), 'liste blanche : fichiers de tests/ seulement, avec raison');
+  assert.ok(FAUX_SECRETS.length <= 13 && FAUX_SECRETS.reduce((s, e) => s + e.n, 0) <= 39, 'liste blanche : ne fait que rétrécir');
+  const compte = new Map();
+  const fautes = [];
+  for (const p of liste) {
+    readFileSync(new URL(p, racine), 'utf8').split('\n').forEach((l, i) => {
+      if (!vuSecret(l)) return;
+      if (FAUX_SECRETS.some((e) => e.fichier === p)) compte.set(p, (compte.get(p) || 0) + 1);
+      else fautes.push(`${p}:${i + 1}`); // valeur jamais recopiée dans le message
+    });
+  }
+  assert.deepEqual(fautes, [], 'secret trouvé hors des faux secrets des tests (retirer la valeur, la mettre dans les variables de Vercel)');
+  for (const e of FAUX_SECRETS) assert.ok((compte.get(e.fichier) || 0) >= 1 && compte.get(e.fichier) <= e.n, `${e.fichier} : ${compte.get(e.fichier) || 0} ligne(s), plafond ${e.n}, au moins 1 (sinon retirer l’entrée)`);
+});
+
+test('SEC2 : le relevé des secrets voit les clés et valeurs écrites, pas les variables, sélecteurs ni lectures', () => {
+  const x = (n, c = 'a') => c.repeat(n);
+  for (const c of [`const k = '${'sk-' + 'ant-' + x(30)}';`, `token: "${'gh' + 'p_' + x(36, 'B')}"`, `id=${'AKI' + 'A' + x(16, 'Q')}`,
+    `key=${'AI' + 'za' + x(35, 'z')}`, `Authorization: Bearer ${'ey' + 'J' + x(20)}.${'ey' + 'J' + x(20)}.${x(20)}`, `${'-----BEGIN ' + 'PRIVATE KEY-----'}`,
+    `${'pass' + 'word'}=Soleil2026`, `${'mot_de_' + 'passe'}: 'Azerty123'`, `"${'motDe' + 'Passe'}": "Xx-faux-1"`, `${'APP_PASS' + 'WORD'}=Bonjour99`,
+    `${'md' + 'p'} : Soleil94!`]) assert.equal(vuSecret(c), 1, c);
+  for (const c of ["const mdp = env[im.variableMdp];", "let mdp = String(c.motdepasse || '');", '"motDePasse": "#password"', '"motDePasse": "input[name=pwd]"',
+    "password: f.querySelector('input').value,", 'motDePasse: sel.motDePasse,', "const mdp = (process.env.APP_PASSWORD || '').trim();", 'password: `${v}`',
+    "password: null,", "if (x.motDePasse || x.mdp) e.push('refusé');", 'https://generativelanguage.googleapis.com/v1beta/models?key=${CLE}',
+    'mdp: process.env.MDP', 'sk-court', 'else process.env.APP_PASSWORD = ancien;']) assert.equal(vuSecret(c), 0, c);
+});
+
+// ——— SEC2, à l'écran : tests/orga-ecran.test.js (plan de tests § 4.1) n'existe pas encore au 08/12 et tests/ecrans.mjs
+// (Playwright) ne tourne pas dans la suite : relevé sur le code des écrans (public/). Chaque champ de mot de passe est de
+// type « password » (masqué) et n'est jamais pré-rempli (pas d'attribut value). Le reste (texte rendu) : avec orga-ecran.
+const ECRANS = () => arbre('public').filter((p) => /\.(m?js|html?)$/i.test(p));
+test('SEC2 : à l’écran, un mot de passe n’est jamais montré (champ masqué, jamais pré-rempli)', () => {
+  const champs = ECRANS().flatMap((p) => [...readFileSync(new URL(p, racine), 'utf8').matchAll(/<input\b[^>]*>/gi)]
+    .filter((m) => /pass|mdp|mot de passe/i.test(m[0])).map((m) => ({ p, c: m[0] })));
+  assert.ok(champs.length >= 3, `champs de mot de passe trouvés (${champs.length}) : relevé vivant`);
+  const fautes = champs.filter(({ c }) => !/\btype=["']password["']/i.test(c) || /\bvalue\s*=/i.test(c)).map(({ p, c }) => `${p} : ${c.slice(0, 120)}`);
+  assert.deepEqual(fautes, []);
 });
