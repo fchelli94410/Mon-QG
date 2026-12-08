@@ -365,7 +365,7 @@
    "Trade Republic"
   ],
   "perso": {
-   "re": "virement entre tes comptes|[ée]ch[ée]ance de pr[êe]t|assurance emprunteur|frais bancaires|^personnel|perso probable"
+   "re": "virement entre tes comptes|[ée]ch[ée]ance de pr[êe]t|assurance emprunteur|frais bancaires|^personnel|perso probable|^perso par d[ée]faut"
   },
   "nonRepris": [
    {

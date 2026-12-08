@@ -44,6 +44,16 @@ export function reglesParRaison(sansFacture) {
   for (const [re, raison] of sansFacture || []) g.set(raison, [...(g.get(raison) || []), re]);
   return [...g].map(([raison, motifs]) => ({ raison, cle: cleDecisionRegle(raison, motifs) }));
 }
+/** 08/12 (décision de Franck : « beaucoup trop de choses, je peux cocher à peine 10 cases ») : réglage sansFactureMixte = raison
+ * d'une dépense sans papier d'un compte mixte ou d'un achat en ligne, perso PAR DÉFAUT tant qu'aucune facture
+ * n'est rangée (LMNP ou société). C'est une règle comme les autres : la personne la valide une fois (sa clé change si les comptes visés changent).
+ * Absent du réglage = pas de défaut : chaque marchand reste à décider. @param {any} P réglages du pointage */
+export function regleMixte(P) {
+  const raison = P && typeof P.sansFactureMixte === 'string' ? P.sansFactureMixte.trim() : '';
+  return raison ? { raison, cle: cleDecisionRegle(raison, [P.comptesMixtes, P.achatsEnLigne, P.comptesAchatsPerso].filter(Boolean)) } : null;
+}
+/** Toutes les règles à valider une fois : sansFacture, plus le défaut des comptes mixtes s'il est réglé. @param {any} P */
+export const toutesLesRegles = (P) => [...reglesParRaison(P && P.sansFacture), ...[regleMixte(P)].filter((x) => !!x)];
 
 /** Date d'une décision « perso|AAAA-MM-JJ » ou « valide|AAAA-MM-JJ » ; null si la valeur n'est pas de cette forme. @param {any} v @param {string} sorte */
 export function dateDecision(v, sorte) {
@@ -63,15 +73,15 @@ export const raisonMarchand = (/** @type {string} */ m, /** @type {string} */ da
 
 /**
  * Ce que l'écran montre : débits à rattacher par marchand, règles à valider. Lu dans le dernier pointage, rien n'est recalculé.
- * @param {any} p pointage de l'année @returns {{ marchands: any[], malLues: any[], sansMarchand: any[], regles: any[] }}
+ * @param {any} p pointage de l'année @returns {{ marchands: any[], malLues: any[], sansMarchand: any[], pro: string[], regles: any[] }}
  */
 export function aDeciderDuPointage(p) {
   const lignes = (p && Array.isArray(p.lignes) ? p.lignes : []).filter((l) => l && l.sens !== 'credit');
   const ex = (l) => ({ cle: l.cle, compte: l.compte, date: l.date, montant: l.montant, libelle: String(l.libelle || '').slice(0, 90) });
   const parM = new Map(), parR = new Map();
   for (const l of lignes) {
-    if (l.statut === 'à justifier' && l.piste === 'à rattacher' && l.marchand) {
-      const x = parM.get(l.marchand) || { marchand: l.marchand, n: 0, centimes: 0, comptes: new Set(), exemples: [] };
+    if (((l.statut === 'à justifier' && l.piste === 'à rattacher') || l.parDefautMixte) && l.marchand) {
+      const x = parM.get(l.marchand) || { marchand: l.marchand, n: 0, centimes: 0, comptes: new Set(), exemples: [], parDefaut: !!l.parDefautMixte };
       x.n++; x.centimes += Math.round(Number(l.montant) * 100); x.comptes.add(l.compte); if (x.exemples.length < 3) x.exemples.push(ex(l));
       parM.set(l.marchand, x);
     }
@@ -87,6 +97,24 @@ export function aDeciderDuPointage(p) {
     malLues: lignes.filter((l) => l.malLue && l.statut === 'à justifier').map(ex),
     // relecture du 07/12 (M8) : à rattacher sans marchand lisible : montré, à trancher débit par débit
     sansMarchand: lignes.filter((l) => l.statut === 'à justifier' && l.piste === 'à rattacher' && !l.marchand).map(ex),
+    // 08/12 : marchands que la personne a dits « pro » : papier attendu (rappel, jamais deviné)
+    pro: [...new Set(lignes.filter((l) => l.piste === 'papier attendu' && l.marchand).map((l) => l.marchand))].sort(),
     regles: [...parR.values()].map(fin).sort((a, b) => b.n - a.n)
   };
+}
+
+/** 08/12 : une dépense « perso par défaut » dont la facture est rangée chez une société des réglages (robots/depenses.mjs ›
+ * ventiler l'a justifiée) n'est plus perso : la ligne du pointage le dit, avec la facture lue. Lignes modifiées sur place.
+ * @param {any[]} lignes pointage LMNP @param {any[]} depenses dépenses des sociétés @returns {number} lignes reclassées */
+export function reclasserParSociete(lignes, depenses) {
+  const parCle = new Map((depenses || []).filter((d) => d && d.statut === 'justifié' && d.societe && !/\?$/.test(String(d.societe)) && d.paye === 'perso').map((d) => [d.cle, d]));
+  let n = 0;
+  for (const l of lignes || []) {
+    const d = l.parDefautMixte ? parCle.get(l.cle) : null;
+    if (!d) continue;
+    const { parDefautMixte: _p, regleAValider: _r, ...b } = l;
+    lignes[lignes.indexOf(l)] = { ...b, statut: 'sans facture', raison: `facture rangée chez ${d.societe}`, justif: d.justif };
+    n++;
+  }
+  return n;
 }
