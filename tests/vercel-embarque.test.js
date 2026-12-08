@@ -1,0 +1,42 @@
+// 08/12/2026 : garde-fou après la panne 500 de production (api/_mailtache.js). Vercel n'embarque un fichier
+// config/*.json que s'il le voit appelé sous la forme `req('../config/x.json')`, avec `const req = createRequire(import.meta.url)`
+// sur sa propre ligne (comme api/_config.js). La forme `createRequire(import.meta.url)('../config/x.json')` en une ligne
+// passait les tests locaux mais faisait planter toutes les routes en ligne (« Cannot find module »).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+function fichiersJs(dossier) {
+  const sortie = [];
+  for (const e of fs.readdirSync(dossier, { withFileTypes: true })) {
+    const p = path.join(dossier, e.name);
+    if (e.isDirectory()) sortie.push(...fichiersJs(p));
+    else if (e.name.endsWith('.js')) sortie.push(p);
+  }
+  return sortie;
+}
+
+test('Vercel : chaque config/*.json lu par le serveur l’est sous la forme req(\'../config/x.json\') (sinon panne 500 en ligne)', () => {
+  const fautes = [];
+  for (const f of fichiersJs(path.join(RACINE, 'api'))) {
+    const rel = path.relative(RACINE, f).split(path.sep).join('/');
+    fs.readFileSync(f, 'utf8').split(/\r?\n/).forEach((l, i) => {
+      if (/^\s*\/\//.test(l)) return;
+      if (/createRequire\([^)]*\)\s*\(/.test(l)) fautes.push(`${rel}:${i + 1} createRequire(…)(…) en une ligne`);
+      const m = l.match(/(\w+)\(\s*['"](\.\.\/)+config\/[^'"]+\.json['"]\s*\)/);
+      if (m && m[1] !== 'req' && m[1] !== 'import') fautes.push(`${rel}:${i + 1} lu par ${m[1]}(…) au lieu de req(…)`);
+      if (/readFileSync\([^)]*config\/[^)]*\.json/.test(l)) fautes.push(`${rel}:${i + 1} readFileSync d'un config/*.json`);
+    });
+  }
+  assert.deepEqual(fautes, []);
+});
+
+test('Vercel : le garde-fou voit bien la forme qui a cassé la production', () => {
+  const mauvaise = "const X = (createRequire(import.meta.url)('../config/organisation.json').a || []);";
+  assert.ok(/createRequire\([^)]*\)\s*\(/.test(mauvaise));
+  assert.ok(!/createRequire\([^)]*\)\s*\(/.test('const req = createRequire(import.meta.url);'));
+});

@@ -44,7 +44,7 @@ test('Claude : cocher, déplacer, renommer, effacer passent par le cœur', async
   t = await QG.modifierTache(t, { fait: true });
   assert.equal(t.statut, 'faite');
   const { tache: autre } = await QG.creerTache({ titre: 'Commander le parquet', date: '2026-12-04' });
-  assert.equal((await QG.modifierTache(autre, { abandon: true })).statut, 'supprimee');
+  assert.equal((await QG.modifierTache(autre, { effacer: true })).statut, 'supprimee');
   assert.ok(b.tables.qg_historique.length >= 4); // rien en silence
 });
 

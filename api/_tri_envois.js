@@ -236,7 +236,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
   // 16/11 23 h 45 : un mail ENVOYÉ par Franck à un contact d'une fiche = fait nouveau aussi (on attend la réponse)
   await suivreEnvoisDossiers(env).catch((e) => console.warn('envois des dossiers', e.message));
   // 1 bis. relance faite par Franck (décision du 04/11) : un mail envoyé dans la même conversation, ou à la même personne,
-  // le jour de l'échéance ou après -> la fiche passe « Relancé » toute seule (prochaine relance dans 7 jours) et sort du placard
+  // le jour de l'échéance ou après -> la fiche passe « Relancé » toute seule (prochaine relance dans 5 jours ouvrés, REL11) et sort du placard
   const jourP = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
   const aujP = jourP(new Date().toISOString());
   for (const r of ouvertes) {

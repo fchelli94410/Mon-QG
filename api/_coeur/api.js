@@ -357,7 +357,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
     case 'annuler': await tache(() => c.rouvrirTache(a.id), 'rouverte'); return { ok: true, message: 'Remis' };
     // REL2 : « Annuler » d'une attente fermée seule (ligne « Fait seul » de qg_historique) : rouverte comme avant, preuve retirée
     case 'annuler_fait_seul': return (await import('./faitSeul.js')).annulerFaitSeul(c.base, a.id);
-    case 'effacer': await tache(() => c.supprimerTache(a.id), 'supprimee'); return { ok: true, message: 'Abandonnée' };
+    case 'effacer': await tache(() => c.supprimerTache(a.id), 'supprimee'); return { ok: true, message: 'Effacée' };
     case 'deplacer': {
       const date = a.date === 'demain' ? ajouterJours(auj, 1) : a.date || null;
       await tache(() => c.deplacerTache(a.id, date), 'deplacee');
