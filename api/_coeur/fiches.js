@@ -29,8 +29,9 @@ export function normaliser(props) {
   }
   return out;
 }
-const versPage = (v) => (v ? { id: v.id, url: v.url || null, last_edited_time: v.edite || null, in_trash: false, properties: v.properties || {} } : null);
-const deLaPage = (pg) => ({ id: pg.id, url: pg.url || null, edite: pg.last_edited_time || new Date().toISOString(), properties: normaliser(pg.properties || {}) });
+// created_time gardé (DOS4 : départ des 8 jours d'un dossier sans étape)
+const versPage = (v) => (v ? { id: v.id, url: v.url || null, created_time: v.cree || null, last_edited_time: v.edite || null, in_trash: false, properties: v.properties || {} } : null);
+const deLaPage = (pg) => ({ id: pg.id, url: pg.url || null, cree: pg.created_time || null, edite: pg.last_edited_time || new Date().toISOString(), properties: normaliser(pg.properties || {}) });
 const estProjet = (v) => ((((v.properties || {}).Type || {}).select || {}).name) === 'Projet';
 const archivee = (v) => !!(((v.properties || {})['Archivé'] || {}).checkbox);
 

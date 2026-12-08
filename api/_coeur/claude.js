@@ -88,11 +88,12 @@ export async function tachesParDossier() {
 
 // Création par Claude : la vérification « déjà là ? » est faite avant (verdictTache / verdictRelance) ; ici on crée.
 // Une tâche identique ouverte au même instant est retrouvée (clé unique) : { cree: false, tache }.
-export async function creerTache({ titre, detail = null, date = null, heure = /** @type {string | null} */ (null), dossier_id = null, mail_lien = null }) {
+export async function creerTache({ titre, detail = null, date = null, heure = /** @type {string | null} */ (null), dossier_id = null, mail_lien = null, noublie = /** @type {string | null} */ (null) }) {
   const r = await k().creerTache({
     titre, detail: [detail, heure ? `Prévu à ${heure.replace(':', ' h ')}` : ''].filter(Boolean).join(' · ') || null,
     date: jour(date), dossier_id, mail_lien, source: 'claude', forcer: true
   });
+  if (r.action === 'cree' && typeof noublie === 'string' && noublie.trim()) await (await import('./noublie.js')).noterNoublie(k().base, r.tache.id, noublie); // ECR7
   return { cree: r.action === 'cree', tache: r.tache };
 }
 
@@ -114,10 +115,11 @@ export async function lierNotion(table, id, notionId) {
 // Modification par Claude : fait, effacer, date (null = « Un jour »), titre, détail.
 /**
  * @param {any} t
- * @param {{ fait?: boolean, effacer?: boolean, date?: string | null, titre?: string, detail?: string | null }} [modifs]
+ * @param {{ fait?: boolean, effacer?: boolean, date?: string | null, titre?: string, detail?: string | null, noublie?: string }} [modifs]
  */
-export async function modifierTache(t, { fait, effacer, date, titre, detail } = {}) {
+export async function modifierTache(t, { fait, effacer, date, titre, detail, noublie } = {}) {
   const c = k();
+  if (typeof noublie === 'string') await (await import('./noublie.js')).noterNoublie(c.base, t.id, noublie); // ECR7 (vide = effacé)
   if (effacer === true) return (await c.supprimerTache(t.id)).tache;
   if (fait === true) return (await c.terminerTache(t.id)).tache;
   if (fait === false && t.statut !== 'ouverte') await c.rouvrirTache(t.id);

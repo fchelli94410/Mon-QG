@@ -124,6 +124,7 @@
 | `api/_reglages_ecran.js` | Réglages d’écran de l’organisation lus dans config/organisation.json › ecran (ECR7 « N’oublie pas », fin des anciens noms d’outils) |
 | `api/_coeur/dossiersVue.js` | Page Dossiers calculée à l’affichage : 3 groupes, barre étapes faites / prévues, dossier sans étape depuis 8 jours → question DOS4, « Dossier fini » (DOS2, DOS3, DOS4, ECR4) |
 | `api/_coeur/lienQuestion.js` | QUE6 : lien du mail (appli Outlook via ouvrirmail) ou du document cité par une question, rangé dans contexte.lien_ouvrir |
+| `api/_coeur/noublie.js` | ECR7 : le « N’oublie pas » d’une tâche gardé dans qg_etat (noublie:<id>) et posé sur les tâches de la journée et du programme |
 | `api/_coeur/raisons.js` | MES1 : raison facultative après Effacer, Abandonner, Reçu ou Fait (« non classé » sans appui), lignes qg_historique lues par _mesures.js |
 | `public/jour-plus.js` | Morceaux d’écran de jour.js : page Dossiers en 3 groupes avec barres, animations douces (ECR4), ligne de raisons (MES1), lien de la question (QUE6), « N’oublie pas » (ECR7) |
 | `api/_proposer.js` | Bouton « Ajouter » : Gemini propose une fiche rangée à partir d'une phrase dite ou écrite |

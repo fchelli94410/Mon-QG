@@ -4,7 +4,7 @@
 // les liens Tout voir · Dossiers · Agenda, et le gros bouton « Ajouter ». Idées derrière un lien (ECR5), plus de Métriques (ECR6).
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Le rendu de l'accueil (accueil()) se lit aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
-import { pageDossiers, lienQuestion, nOubliePas, montrerRaisons, avancerJour, journeeFinie, motFin } from './jour-plus.js?v=1';
+import { pageDossiers, lienQuestion, nOubliePas, montrerRaisons, avancerJour, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
@@ -50,7 +50,7 @@ function toast(message, annuler) {
   t.classList.add('vu');
   clearTimeout(toast.minuterie);
   if (annuler) $('#t-annuler').onclick = () => { t.classList.remove('vu'); annuler(); };
-  toast.minuterie = setTimeout(() => t.classList.remove('vu'), annuler ? 5000 : Math.min(7000, 2600 + String(message).length * 30));
+  toast.minuterie = setTimeout(() => t.classList.remove('vu'), annuler ? DUREE_ANNULER : Math.min(7000, 2600 + String(message).length * 30));
 }
 
 function connexion() {
@@ -418,18 +418,19 @@ function actionsDe(li) {
   };
 }
 // MES1 : la raison facultative proposée par le serveur (un appui, 10 s ; sans appui = « non classé », déjà écrit)
-const raisonsApres = (r, id, genre) => { if (r && r.raisons) montrerRaisons(r.raisons, (raison) => action({ action: 'raison', id, genre, raison })); };
+const raisonsApres = (r, id, genre, o) => { if (r && r.raisons) montrerRaisons(r.raisons, (raison) => action({ action: 'raison', id, genre, raison }), o); };
 
 async function faite(li) {
   li.classList.add('cochee');
   const id = li.dataset.id;
   const r = await action({ action: 'faite', id }, null);
   if (!r || r.ok === false) { li.classList.remove('cochee'); return; } // audit 03/12 : jamais « Fait » si ça a échoué
-  toast('Fait', async () => { await action({ action: 'annuler', id }, 'Remis'); charger(); });
+  let annule = false;
+  toast('Fait', async () => { annule = true; await action({ action: 'annuler', id }, 'Remis'); charger(); });
   // ECR4 (É8) : le compteur et la barre du jour avancent (moins d'1 s) ; « Dossier fini », « Journée finie » une fois ; sans son
   if (r.dossier_fini) motFin('Dossier fini');
   if (avancerJour() && etat.donnees) { const j = etat.donnees.aujourdhui; setTimeout(() => journeeFinie(j), r.dossier_fini ? 1200 : 0); }
-  raisonsApres(r, id, 'tache');
+  raisonsApres(r, id, 'tache', { apres: DUREE_ANNULER, annule: () => annule }); // jamais par-dessus « Fait · Annuler » (relecture 08/12)
   setTimeout(() => charger(), 900);
 }
 

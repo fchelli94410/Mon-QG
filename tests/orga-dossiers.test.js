@@ -116,3 +116,30 @@ test('DOS5 : « dossier » partout dans les outils de Claude ; ancien nom et anc
   const page = pageDossiers({ groupes: grouperDossiers([dos('a', 'Maison')], [], [], J) }).replace(/<[^>]+>/g, ' ');
   assert.ok(!/projet|sujet/i.test(page));
 });
+
+// ---------- relecture de 78d564a7 (08/12) ----------
+test('DOS4 : au plus 3 nouvelles questions par jour ; une ancienne question « etape:<id>:<semaine> » ouverte bloque la nouvelle', async () => {
+  const { MAX_ETAPES_JOUR } = await import('../api/_coeur/dossiersVue.js');
+  assert.equal(MAX_ETAPES_JOUR, 3);
+  const vieux = ajouterJours(J, -20) + 'T08:00:00Z';
+  const projets = ['d1', 'd2', 'd3', 'd4', 'd5'].map((id) => dos(id, 'Dossier ' + id, { cree: vieux }));
+  const base = baseMemoire({ qg_questions: [{ id: 'q0', cle: 'etape:d1:2026-48', statut: 'ouverte', texte: 'Ancienne question', action: { type: 'etape_dossier', dossier: 'd1' }, contexte: {} }] });
+  const c = coeur({ base, aujourdhui: () => J });
+  assert.equal((await poserQuestionsEtape(c, { projets: async () => projets, aujourdhui: J })).posees, 3);
+  const cles = base.tables.qg_questions.map((q) => q.cle);
+  assert.ok(!cles.includes('etape:d1'), 'd1 a déjà sa question ouverte');
+  assert.deepEqual(cles.filter((k) => /^etape:d\d$/.test(k)), ['etape:d2', 'etape:d3', 'etape:d4']);
+  assert.equal((await poserQuestionsEtape(c, { projets: async () => projets, aujourdhui: ajouterJours(J, 1) })).posees, 1, 'le lendemain : d5');
+});
+
+test('ECR4 : « Dossier fini » même si les tâches écrivent l’id du dossier avec ou sans tirets', async () => {
+  const { agir } = await import('../api/_coeur/api.js');
+  const ID = '0123456789abcdef0123456789abcdef';
+  const AVEC = '01234567-89ab-cdef-0123-456789abcdef';
+  const base = baseMemoire();
+  const c = coeur({ base, qui: 'ecran' });
+  const a = (await c.creerTache({ titre: 'Étape une inventée', dossier_id: AVEC, forcer: true })).tache;
+  const b = (await c.creerTache({ titre: 'Étape deux inventée', dossier_id: ID, forcer: true })).tache;
+  assert.equal((await agir({ action: 'faite', id: a.id }, c)).dossier_fini, undefined, 'il reste l’étape deux');
+  assert.equal((await agir({ action: 'faite', id: b.id }, c)).dossier_fini, true);
+});

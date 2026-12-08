@@ -61,3 +61,61 @@ test('MES1 écran : la ligne de raisons part seule après 10 s, un bouton par ra
   assert.match(h, /data-raison="déjà répondu">Déjà répondu</);
   assert.match(h, /si tu veux/, 'facultatif');
 });
+
+// ---------- relecture de 78d564a7 (08/12) ----------
+import { montrerRaisons, DUREE_ANNULER } from '../public/jour-plus.js';
+import fs from 'node:fs';
+
+test('MES1 : après « Fait », jamais de raison pour une tâche reprise de Notion ou gardée des anciens robots', async () => {
+  const { base, c } = neuf();
+  for (const source of ['transfert-notion', 'garde']) {
+    const t = (await c.creerTache({ titre: `Tâche inventée ${source}`, source, forcer: true })).tache;
+    assert.equal((await agir({ action: 'faite', id: t.id }, c)).raisons, undefined, source);
+  }
+  assert.equal(lignes(base).length, 0);
+});
+
+// faux morceau de page : le toast « Fait · Annuler » (#toast.vu #t-annuler) et la bande #raisons
+function faussePage() {
+  const els = {};
+  const toast = { vu: false };
+  const doc = {
+    getElementById: (id) => els[id] || null,
+    querySelector: (s) => (s === '#toast.vu #t-annuler' && toast.vu ? {} : null),
+    createElement: () => ({ setAttribute() {}, hidden: true }),
+    body: { appendChild: (e) => { els[e.id] = e; } }
+  };
+  return { doc, els, toast };
+}
+
+test('MES1 : la bande des raisons ne recouvre jamais « Fait · Annuler » (elle attend que le toast parte) ; rien si Annuler', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const p = faussePage();
+  globalThis.document = p.doc;
+  try {
+    const visibles = () => !!(p.els.raisons && !p.els.raisons.hidden);
+    // « Fait » : le toast avec Annuler est visible 5 s
+    p.toast.vu = true;
+    montrerRaisons(RAISONS.qg_taches, () => {}, { apres: DUREE_ANNULER });
+    for (let ms = 0; ms < DUREE_ANNULER; ms += 250) { t.mock.timers.tick(250); assert.ok(!(visibles() && p.toast.vu), `superposés à ${ms} ms`); }
+    // le toast traîne un peu : la bande attend encore
+    t.mock.timers.tick(600);
+    assert.equal(visibles(), false);
+    p.toast.vu = false;
+    t.mock.timers.tick(600);
+    assert.equal(visibles(), true, 'la bande s’ouvre une fois Annuler parti');
+    t.mock.timers.tick(10000);
+    assert.equal(visibles(), false, 'partie seule après 10 s');
+    // Annuler touché : la bande ne vient jamais
+    let annule = false;
+    p.toast.vu = true;
+    montrerRaisons(RAISONS.qg_taches, () => {}, { apres: DUREE_ANNULER, annule: () => annule });
+    annule = true; p.toast.vu = false;
+    t.mock.timers.tick(DUREE_ANNULER + 2000);
+    assert.equal(visibles(), false);
+  } finally { delete globalThis.document; t.mock.timers.reset(); }
+  // jour.js : le toast « Fait » dure DUREE_ANNULER et la bande est demandée avec ce délai
+  const js = fs.readFileSync(new URL('../public/jour.js', import.meta.url), 'utf8');
+  assert.match(js, /annuler \? DUREE_ANNULER :/);
+  assert.match(js, /raisonsApres\(r, id, 'tache', \{ apres: DUREE_ANNULER, annule: \(\) => annule \}\)/);
+});

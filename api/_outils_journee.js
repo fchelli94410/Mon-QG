@@ -284,7 +284,7 @@ export const OUTILS = [
       // 03/12 phase 2 : la tâche naît dans le cœur (rattachée à son dossier) ; Notion ne reçoit qu'une copie
       if (input.type !== 'Agenda' && QG.actif()) {
         const d = a.date ? parisDate(a.date) : null;
-        const n = await QG.creerTache({ titre: a.titre, detail: a.detail, date: d ? d.slice(0, 10) : null, heure: d && d.length > 10 ? d.slice(11, 16) : null, dossier_id: input.parent || null });
+        const n = await QG.creerTache({ noublie: a.noublie || null, titre: a.titre, detail: a.detail, date: d ? d.slice(0, 10) : null, heure: d && d.length > 10 ? d.slice(11, 16) : null, dossier_id: input.parent || null });
         if (!n.cree) return { cree: false, deja: true, raison: `Cette tâche existe déjà : ne la recrée pas. Dis à ${PRENOM} : « Déjà dans ta liste. »`, existante: QG.courteTache(n.tache) };
         let copie = null;
         try { const it = toItem(await pageNotion()); await QG.lierNotion('qg_taches', n.tache.id, it.id); copie = it; }
@@ -339,7 +339,7 @@ export const OUTILS = [
           t = found[0] || null;
         }
         if (t) {
-          const apres = await QG.modifierTache(t, { fait: a.fait, effacer: a.effacer, date: typeof a.date === 'string' ? (a.date ? parisDate(a.date).slice(0, 10) : null) : undefined, titre: a.nouveau_titre, detail: a.detail });
+          const apres = await QG.modifierTache(t, { noublie: a.noublie, fait: a.fait, effacer: a.effacer, date: typeof a.date === 'string' ? (a.date ? parisDate(a.date).slice(0, 10) : null) : undefined, titre: a.nouveau_titre, detail: a.detail });
           const corps = {};
           if (typeof a.fait === 'boolean') { corps.archived = a.fait; corps.faitLe = a.fait ? dayParis(new Date()) : null; }
           if (a.effacer === true) { corps.archived = true; corps.faitLe = null; corps.effacer = true; }

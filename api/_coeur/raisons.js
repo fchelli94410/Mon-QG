@@ -12,7 +12,10 @@ export const RAISONS = {
 };
 // Ceux qui créent pour l'utilisateur quand il le dit (même liste que T8 dans api/_mesures.js) : un « Fait » sur leurs tâches ne demande rien
 const PAR_UTILISATEUR = new Set(['ecran', 'oral', 'siri', 'claude', 'mcp', 'utilisateur']);
-export const creeParMonQG = (el) => !!el && !PAR_UTILISATEUR.has(String(el.source || ''));
+// Jamais de raison après « Fait » pour les tâches reprises de Notion (transfert-notion) ou gardées des anciens robots (garde) :
+// elles viennent de l'utilisateur ou d'avant Mon QG, un « Fait » n'y corrige rien (relecture de 78d564a7, 08/12).
+const SANS_RAISON_FAIT = new Set(['transfert-notion', 'garde']);
+export const creeParMonQG = (el) => !!el && !PAR_UTILISATEUR.has(String(el.source || '')) && !SANS_RAISON_FAIT.has(String(el.source || ''));
 
 const ecrire = (base, table, id, apres, par) => base.inserer('qg_historique', { table_nom: table, element_id: id, action: 'raison', avant: null, apres, par, quand: new Date().toISOString() });
 

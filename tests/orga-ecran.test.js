@@ -182,17 +182,27 @@ test('ECR4 : animations douces sous 1 s, coupées si l’appareil demande moins 
   assert.equal(i.style.width, '100%');
 });
 
-test('ECR7 : « N’oublie pas » dans la fiche d’une tâche ; un seul réglage l’éteint ; rien de plus sur l’accueil', () => {
+test('ECR7 : « N’oublie pas » (champ noublie) dans la fiche d’une tâche ; jamais le détail ; un seul réglage l’éteint ; rien de plus sur l’accueil', async () => {
   assert.equal(reglageNOubliePas({ nOubliePas: false }), false);
   assert.equal(reglageNOubliePas({}), true, 'allumé par défaut (à l’essai)');
   const cfg = JSON.parse(lire('config/organisation.json'));
   assert.equal(typeof cfg.ecran.nOubliePas, 'boolean');
-  const l = { genre: 'tache', detail: 'Prendre le dossier bleu (paul@exemple.test) et la clé' };
+  const l = { genre: 'tache', detail: 'Détail long qui ne doit pas sortir', noublie: 'Prendre le dossier bleu (paul@exemple.test) et la clé' };
   assert.equal(nOubliePas(l, true), '<p class="noublie"><b>N’oublie pas :</b> Prendre le dossier bleu et la clé</p>', 'sans adresse');
   assert.equal(nOubliePas(l, false), '', 'éteint par le réglage');
   assert.equal(nOubliePas({ genre: 'attente', detail: 'x' }, true), '', 'tâches seulement');
-  assert.equal(nOubliePas({ genre: 'tache', detail: '' }, true), '');
-  const avec = pleine({ n_oublie_pas: true, lignes: maJournee({ taches: taches.map((x) => ({ ...x, detail: 'Penser au carnet' })), relances }, JOUR).lignes });
+  assert.equal(nOubliePas({ genre: 'tache', detail: 'Seulement un détail' }, true), '', 'sans champ noublie : rien (pas le détail)');
+  // le cœur garde le champ (qg_etat noublie:<id>) et la vue le pose sur les tâches
+  const { noterNoublie, avecNoublie } = await import('../api/_coeur/noublie.js');
+  const { baseMemoire } = await import('../api/_coeur/base.js');
+  const base = baseMemoire();
+  await noterNoublie(base, 't1', '  Les photos  d’identité ');
+  const items = [{ genre: 'tache', id: 't1' }, { genre: 'tache', id: 't2' }, { genre: 'relance', id: 't1' }];
+  await avecNoublie(base, items);
+  assert.deepEqual(items.map((x) => x.noublie), ['Les photos d’identité', undefined, undefined]);
+  await noterNoublie(base, 't1', '');
+  assert.equal((await avecNoublie(base, [{ genre: 'tache', id: 't1' }]))[0].noublie, undefined, 'vide = effacé');
+  const avec = pleine({ n_oublie_pas: true, lignes: maJournee({ taches: taches.map((x) => ({ ...x, detail: 'Penser au carnet', noublie: 'Le carnet' })), relances }, JOUR).lignes });
   const sans = pleine({ n_oublie_pas: false });
   assert.equal(nbLignes(accueil(avec, { maintenant: MATIN })), nbLignes(accueil(sans, { maintenant: MATIN })));
   assert.ok(!/noublie|N’oublie pas/.test(accueil(avec, { maintenant: MATIN })), 'jamais sur l’accueil');

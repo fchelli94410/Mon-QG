@@ -248,7 +248,9 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     return { aujourdhui: auj, agenda: rv.agenda, ...fabriquerBrief({ ...d, evenements: rv.evenements, questions: file }, auj) };
   }
   if (vue === 'programme') {
-    return { aujourdhui: auj, ...programme(d, auj, params.periode || 'semaine'), n_oublie_pas: (await import('../_reglages_ecran.js')).nOubliePas() };
+    const p = programme(d, auj, params.periode || 'semaine');
+    await (await import('./noublie.js')).avecNoublie(c.base, (p.groupes || []).flatMap((g) => g.cartes || [])); // ECR7
+    return { aujourdhui: auj, ...p, n_oublie_pas: (await import('../_reglages_ecran.js')).nOubliePas() };
   }
   if (vue === 'projets' || vue === 'dossiers') {
     let erreur = null;
@@ -277,6 +279,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     if (tache) doublonsRdv.set(e.id, tache);
   }
   const j = maJournee({ ...d, evenements: rv.evenements.filter((e) => !doublonsRdv.has(e.id)) }, auj);
+  await (await import('./noublie.js')).avecNoublie(c.base, j.lignes); // ECR7 : le champ « N'oublie pas » des tâches
   for (const [eid, tid] of doublonsRdv) {
     const e = rv.evenements.find((x) => x.id === eid);
     const ligne = j.lignes.find((l) => l.id === tid);
@@ -328,7 +331,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
   // MES1 : après Effacer, Abandonner, Reçu ou Fait (élément créé par Mon QG) : « non classé » écrit, raisons proposées 10 s
   const raisons = async (table, id, geste, element) => (await import('./raisons.js')).apresGeste(c.base, { table, id, geste, element }).then((l) => (l ? { raisons: l } : {})).catch(() => ({}));
   // ECR4 : la tâche finie était la dernière étape ouverte de son dossier (barre pleine) → l'écran dit « Dossier fini »
-  const finDossier = async (t) => { if (!t || !t.dossier_id) return {}; const f = (await import('./dossiersVue.js')).dossierFini(t.dossier_id, await c.base.lire('qg_taches', { dossier_id: t.dossier_id }), await c.base.lire('qg_relances', { dossier_id: t.dossier_id })); return f ? { dossier_fini: true } : {}; };
+  const finDossier = async (t) => { if (!t || !t.dossier_id) return {}; const { dossierFini, formesId } = await import('./dossiersVue.js'); const lireTout = async (table) => (await Promise.all(formesId(t.dossier_id).map((d) => c.base.lire(table, { dossier_id: d })))).flat(); const f = dossierFini(t.dossier_id, await lireTout('qg_taches'), await lireTout('qg_relances')); return f ? { dossier_fini: true } : {}; }; // id avec ou sans tirets
   switch (a.action) {
     // 03/12 (Franck) : « Préparer la relance (brouillon) » : l'IA l'écrit, elle est rangée en brouillon dans Outlook (jamais envoyée)
     case 'brouillon_relance': {

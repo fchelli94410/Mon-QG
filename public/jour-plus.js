@@ -39,12 +39,12 @@ export function pageDossiers(d) {
 export const lienQuestion = (q) => (q && q.lien_ouvrir
   ? `<a class="q-lien" href="${esc(q.lien_ouvrir)}" target="_blank" rel="noopener">${q.lien_genre === 'document' ? 'Ouvrir le document' : 'Ouvrir le mail'}</a>` : '');
 
-// ---------- ECR7 : « N'oublie pas » (fiche d'une tâche, jamais sur l'accueil) ----------
+// ---------- ECR7 : « N'oublie pas » (fiche d'une tâche, jamais sur l'accueil) : le champ noublie seul, jamais le détail ----------
 const sansAdresses = (t) => String(t || '').replace(/<[^>]*@[^>]*>/g, '').replace(/\([^)]*@[^)]*\)/g, '').replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '').replace(/\s+([:,;.])/g, '$1').replace(/\s+/g, ' ').trim().replace(/^[:,;\s]+/, '');
 /** La ligne « N'oublie pas » : seulement si le réglage est allumé et si la tâche a quelque chose à rappeler. */
 export function nOubliePas(l, allume) {
   if (!allume || !l || l.genre !== 'tache') return '';
-  const t = sansAdresses(l.detail);
+  const t = sansAdresses(l.noublie);
   return t ? `<p class="noublie"><b>N’oublie pas :</b> ${esc(t)}</p>` : '';
 }
 
@@ -52,17 +52,35 @@ export function nOubliePas(l, allume) {
 export const DUREE_RAISONS = 10000;
 export const raisonsHTML = (liste) => `<p class="r-t">Pourquoi ? (si tu veux)</p><div class="r-choix">${(liste || []).map((r) => `<button data-raison="${esc(r)}">${esc(r.charAt(0).toUpperCase() + r.slice(1))}</button>`).join('')}</div>`;
 
-/** Montre la ligne de raisons en bas de l'écran ; quand(raison) au premier appui ; rien après 10 s (= « non classé »). */
-export function montrerRaisons(liste, quand) {
+// « Fait · Annuler » reste 5 s en bas de l'écran (toast de jour.js) : la ligne de raisons ne s'ouvre jamais par-dessus.
+export const DUREE_ANNULER = 5000;
+const annulerVisible = () => !!document.querySelector('#toast.vu #t-annuler');
+
+/**
+ * Montre la ligne de raisons en bas de l'écran ; quand(raison) au premier appui ; rien après 10 s (= « non classé »).
+ * Elle attend « apres » ms, puis que le bouton « Annuler » soit parti ; rien si le geste a été annulé entre-temps.
+ * @param {string[]} liste @param {(r: string) => void} quand @param {{ apres?: number, annule?: () => boolean }} [o]
+ */
+export function montrerRaisons(liste, quand, { apres = 0, annule = () => false } = {}) {
   if (typeof document === 'undefined' || !liste || !liste.length) return;
+  clearTimeout(montrerRaisons.attente);
+  const essayer = () => {
+    if (annule()) return;
+    if (annulerVisible()) { montrerRaisons.attente = setTimeout(essayer, 500); return; }
+    ouvrir(liste, quand);
+  };
+  if (apres > 0 || annulerVisible()) montrerRaisons.attente = setTimeout(essayer, apres > 0 ? apres : 500); else ouvrir(liste, quand);
+}
+function ouvrir(liste, quand) {
   let b = document.getElementById('raisons');
   if (!b) { b = document.createElement('section'); b.id = 'raisons'; b.className = 'raisons'; b.setAttribute('role', 'group'); b.setAttribute('aria-label', 'Raison, facultative'); document.body.appendChild(b); }
-  b.innerHTML = raisonsHTML(liste);
-  b.hidden = false;
+  const bande = b;
+  bande.innerHTML = raisonsHTML(liste);
+  bande.hidden = false;
   clearTimeout(montrerRaisons.minuterie);
-  const fermer = () => { b.hidden = true; b.onclick = null; };
+  const fermer = () => { bande.hidden = true; bande.onclick = null; };
   montrerRaisons.minuterie = setTimeout(fermer, DUREE_RAISONS);
-  b.onclick = (e) => { const x = e.target.closest('[data-raison]'); if (!x) return; clearTimeout(montrerRaisons.minuterie); fermer(); quand(x.dataset.raison); };
+  bande.onclick = (e) => { const x = e.target.closest('[data-raison]'); if (!x) return; clearTimeout(montrerRaisons.minuterie); fermer(); quand(x.dataset.raison); };
 }
 
 // ---------- ECR4 / É8 : animations (moins d'1 s, jamais bloquantes, sans son) ----------

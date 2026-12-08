@@ -67,10 +67,13 @@ const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 // Microsoft, essai réel RA-6), repli « Ouvrir Outlook » (ms-outlook://) avec les mots à chercher ; PC : Outlook du bureau (outlook:EntryID).
 export const lienIphone = (id) => 'ms-outlook://emails/message/open?restID=' + encodeURIComponent(id);
 export const REPLI_IPHONE = 'ms-outlook://';
+export const REPLI_BUREAU = 'outlook:inbox'; // Outlook du bureau ouvert sur la boîte de réception (jamais ms-outlook:// sur un ordinateur)
+const BUREAU = /Windows|Macintosh|Mac OS X/i;
 
 // Page qui lance l'appli Outlook tout de suite, avec un gros bouton (plan B) ; sans lien précis : les mots à chercher dans Outlook.
 export function pageOuvrir(hex, objet = '', { lien = hex ? 'outlook:' + hex : '', repli = '' } = {}) {
   const o = lien;
+  if (!o && !repli) repli = REPLI_BUREAU; // toujours un gros bouton, même sans lien précis
   const cherche = objet ? `<p class="c">S’il ne s’ouvre pas sur le mail, cherche dans Outlook : « ${esc(objet)} »</p>` : '';
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ouvrir le mail</title><style>
@@ -111,6 +114,7 @@ export async function ouvrirMail(q, { ua = '', at = null, appel = fetch } = {}) 
     if (at && !id) { const r = await appel(G + "/me/messages?$select=id,subject&$top=1&$filter=internetMessageId eq '" + encodeURIComponent(msgid.replace(/'/g, "''")) + "'", H); m = r && r.ok ? ((await r.json()).value || [])[0] || null : null; id = (m && m.id) || ''; }
   } catch (e) { console.warn('ouvrir le mail :', e.message); }
   const objet = (m && m.subject) || '';
-  if (/Windows/i.test(ua) && !/Windows Phone/i.test(ua)) return { page: pageOuvrir(id ? await entryIdHex(at, id).catch(() => null) : null, objet) };
+  // ordinateur (Windows ou Mac) : Outlook du bureau (outlook:EntryID), sinon le gros bouton « Ouvrir Outlook » (outlook:inbox) et les mots à chercher
+  if (BUREAU.test(ua) && !/Windows Phone|iPhone|iPad|Android/i.test(ua)) return { page: pageOuvrir(id ? await entryIdHex(at, id).catch(() => null) : null, objet) }; // sans EntryID : bouton « Ouvrir Outlook » (outlook:inbox)
   return { page: pageOuvrir(null, objet, { lien: id ? lienIphone(id) : '', repli: REPLI_IPHONE }) };
 }

@@ -11,6 +11,12 @@ import { texteEtape } from './questionsForme.js';
 
 // l'id d'un dossier, avec ou sans tirets, en minuscules (C34 : « tirets ignorés »)
 export const cleDossier = (id) => String(id || '').replace(/-/g, '').toLowerCase();
+/** Les écritures possibles d'un même id de dossier (telle quelle, sans tirets, avec tirets), pour lire la base sans tout relire. */
+export function formesId(id) {
+  const k = cleDossier(id);
+  const tirets = /^[0-9a-f]{32}$/.test(k) ? k.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5') : k;
+  return [...new Set([String(id || ''), k, tirets].filter(Boolean))];
+}
 const jourDe = (iso) => (iso ? (String(iso).length > 10 ? jourParis(new Date(iso)) : String(iso).slice(0, 10)) : null);
 const nomSeul = (c) => String(c || '').replace(/<[^>]*>/g, '').replace(/\s*[(;–,].*$/, '').trim();
 
@@ -88,6 +94,7 @@ export function dossiersSansEtape(projets, taches, relances, auj, vus = {}) {
 
 const CLE_JOUR = 'dossiers-etape:jour';
 const CLE_VU = 'dossier-sans-etape:';
+export const MAX_ETAPES_JOUR = 3; // au plus 3 nouvelles questions « prochaine étape » par jour (relecture 08/12)
 const court = (s, n = 60) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 
 /**
@@ -105,8 +112,12 @@ export async function poserQuestionsEtape(c, { projets, aujourdhui = jourParis()
     const e = etapesDossier(p.id, taches, relances);
     if (!e.taches.length && !e.attentes.length && !e.derniere && !p.cree && !vus[cleDossier(p.id)]) await c.base.etatEcrire(CLE_VU + cleDossier(p.id), { le: aujourdhui });
   }
+  // une question « etape:<id> » déjà posée (même ancienne, « etape:<id>:<semaine> » de la revue du dimanche) et encore ouverte : pas de 2e
+  const ouvertes = new Set((await c.base.lire('qg_questions', { statut: 'ouverte' })).map((q) => /^etape:([^:]+)/.exec(q.cle || '')).filter(Boolean).map((m) => cleDossier(m[1])));
   let posees = 0;
   for (const d of dossiersSansEtape(liste, taches, relances, aujourdhui, vus)) {
+    if (posees >= MAX_ETAPES_JOUR) break;
+    if (ouvertes.has(cleDossier(d.id))) continue;
     const { nouvelle } = await c.poserQuestion({
       cle: 'etape:' + d.id,
       texte: texteEtape(court(d.titre)),
