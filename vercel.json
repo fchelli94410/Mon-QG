@@ -110,6 +110,10 @@
       "destination": "/suivi.html"
     },
     {
+      "source": "/pieces",
+      "destination": "/lmnp-pieces-recherche.html"
+    },
+    {
       "source": "/sites",
       "destination": "/sites.html"
     },

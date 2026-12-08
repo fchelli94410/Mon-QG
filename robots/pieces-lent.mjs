@@ -6,7 +6,8 @@
 //   3. texte : texte du PDF (pdftotext), sinon OCR français des 3 premières pages (pdftoppm + tesseract) ; image : OCR ;
 //   4. le texte seul part au serveur (op pieces-lent-fiche), qui fait la fiche avec la même consigne et la même IA.
 // Le journal n'affiche que des compteurs (jamais le nom ni le contenu d'un fichier). Fichiers temporaires effacés à chaque tour.
-// IA refusée : pause de 30 s ; 6 refus de suite = arrêt de l'outil (la suite la nuit suivante, rien n'est perdu).
+// IA refusée : pause de 30 s ; 2 refus de suite = arrêt de toute la voie lente, sans rouge (la suite la nuit suivante, rien n'est perdu).
+// 08/12 (étude indexation) : avant, 6 refus de suite par outil puis outil suivant : des minutes GitHub payées à attendre l'IA.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
@@ -15,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const QG = 'https://mon-qg.vercel.app/api/home';
-export const PAGES_OCR = 3, TEXTE_MAX = 30000, MIN_TEXTE = 200, REFUS_MAX = 6, PAUSE_IA_MS = 30000;
+export const PAGES_OCR = 3, TEXTE_MAX = 30000, MIN_TEXTE = 200, REFUS_MAX = 2, PAUSE_IA_MS = 30000;
 const run = promisify(execFile);
 
 /** Raison courte d'une réponse en échec, sans nom ni identifiant (suites de 12 caractères et plus masquées). @param {any} r */
@@ -77,11 +78,11 @@ export async function passerLent(domaine, { an = '', appel, telecharger, lireTex
         c.refusIA++; refusDeSuite++;
         const raison = (/: ([^)]*)\)/.exec(e) || [])[1] || 'sans raison';
         c.raisonsIA[raison] = (c.raisonsIA[raison] || 0) + 1;
-        if (refusDeSuite >= REFUS_MAX) { ecrireJournal(`${domaine} : ${REFUS_MAX} refus de l'IA de suite : arrêt, la suite au prochain tour`); break; }
+        if (refusDeSuite >= REFUS_MAX) { c.arretIA = true; ecrireJournal(`${domaine} : ${REFUS_MAX} refus de l'IA de suite : arrêt, la suite au prochain tour`); break; }
         await dormir(PAUSE_IA_MS);
         continue;
       }
-      erreur('fiche', r);
+      erreur('fiche', r); refusDeSuite = 0;
     } catch (e) { erreur('robot', { erreur: String((e && e.code) || (e && e.cause && e.cause.code) || (e && e.name) || 'inconnue') }); }
     finally { await fs.rm(dir, { recursive: true, force: true }); }
   }
@@ -104,13 +105,16 @@ async function principal() {
   };
   const telecharger = async (url) => { const r = await fetch(url, { signal: AbortSignal.timeout(300e3) }); if (!r.ok) throw Object.assign(new Error('téléchargement'), { code: 'HTTP ' + r.status }); return Buffer.from(await r.arrayBuffer()); };
   const finA = Date.now() + (Number(process.env.MINUTES) || 100) * 60e3;
-  let rouge = false;
+  let rouge = false, arretIA = false;
   const ans = String(process.env.ANS || '').split(/\s+/).filter(Boolean);
-  for (const d of String(process.env.DOMAINES || 'lmnp fci chelsy perso').split(/\s+/).filter(Boolean)) for (const an of (ans.length ? ans : [''])) {
+  tous: for (const d of String(process.env.DOMAINES || 'lmnp fci chelsy perso').split(/\s+/).filter(Boolean)) for (const an of (ans.length ? ans : [''])) {
     const c = await passerLent(d, { an, appel, telecharger, finA });
     console.log(JSON.stringify(c));
-    if (c.erreurs || c.refusIA) rouge = true;
+    if (c.erreurs) rouge = true;
+    if (c.arretIA) { arretIA = true; break tous; }
   }
-  if (rouge) { console.log('voie lente : erreurs ou refus de l’IA (compteurs ci-dessus) : alerte'); process.exitCode = 1; }
+  // 08/12 : un refus de l'IA n'est pas une panne du robot : avertissement seulement (le taux de fiches le montre à l'écran)
+  if (arretIA) console.log('::warning::voie lente : l’IA refuse, arrêt pour ne pas payer de minutes à attendre ; la suite la nuit suivante');
+  if (rouge) { console.log('voie lente : erreurs (compteurs ci-dessus) : alerte'); process.exitCode = 1; }
 }
 if (process.argv[1] && import.meta.url === new URL('file://' + path.resolve(process.argv[1])).href) await principal();
