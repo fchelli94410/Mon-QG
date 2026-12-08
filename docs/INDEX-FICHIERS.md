@@ -146,11 +146,13 @@
 | `api/_coeur/api.js` | Ce que l'écran « Ma journée » lit et écrit (route `/api/home?op=coeur`), toujours par le point d'écriture unique |
 | `api/_coeur/base.js` | Accès unique à la base ; index unique = anti-doublon physique |
 | `api/_coeur/brief.js` | Brief du matin fabriqué par Mon QG à partir du cœur et de l'agenda (8 lignes, sans IA) |
+| `api/_coeur/documentsAttente.js` | REL10 : les documents attendus d'un dossier deviennent une attente (un élément par document), appelé par maj_dossier et l'entretien de nuit |
 | `api/_coeur/brouillons.js` | Lien brouillon préparé par Claude ↔ tâche, réglée quand le brouillon part |
 | `api/_coeur/dates.js` | Dates à l'heure de Paris, jours ouvrés avec jours fériés (`joursOuvres`, REL5), lecture rapide des phrases courtes dites à l'oral (sans IA) |
 | `api/_coeur/ecrire2.js` | Refonte agenda (lot 1a, spec technique § 2.1) : éléments des attentes gardés dans la base (`qg_relances.elements`) : remplis à la création, migration des Notes Notion (essai à blanc, paquets de 20, drapeau `migration-elements`, comparaison avant / après, retour arrière), garde et forme stockée pour la fermeture (`api/_fermeture.js`) ; op `garde` quoi=migration-elements ; REL3 : `cocherElement` (Oui à la question sur un élément) |
 | `api/_coeur/faitSeul.js` | Refonte agenda (lot 1a, REL2) : ligne « Fait seul » (`qg_historique`, action fait_seul) avec la preuve à chaque attente fermée seule, liste des lignes non annulées (et celles des 7 derniers jours pour le bloc « Fait seul » de l’accueil), « Annuler » (attente rouverte côté Notion par `changerRelance` retour et côté base, éléments et Notes d'avant remis) ; action d'écran `annuler_fait_seul` |
 | `api/_coeur/juge.js` | Doublons : l'IA juge chaque ressemblance, seuil de certitude 90 % |
+| `api/_coeur/rdvHeure.js` | AGE1 : une heure précise devient un vrai rendez-vous Outlook (rappel 1 h avant), conversion de l'heure de l'appareil vers Paris |
 | `api/_coeur/regroupement.js` | Tâches ressemblantes (TAC3, TAC9) : ≥ 90 % réunies, 50 à 90 % une question par paire au passage du soir |
 | `api/_coeur/lecteur.js` | Avant de fermer une attente, l'IA lit la réponse (vraie réponse ou simple accusé) |
 | `api/_coeur/notion.js` | Lecture complète des bases Notion pour le transfert |
@@ -167,6 +169,7 @@
 | `api/_coeur/texte.js` | Reconnaître la même chose formulée autrement (empreinte de mots, similarité) |
 | `api/_coeur/technique.js` | Journal technique (TAC2) : tâches des robots pour eux-mêmes, hors liste (qg_etat journal-technique) |
 | `api/_coeur/transfert.js` | Transfert unique des fiches Notion vers le cœur, relançable sans risque |
+| `api/_coeur/unJour.js` | TAC4 et TAC6 : tâche en retard de plus de 7 jours mise dans « Un jour » (avec Annuler) ; question « Je la remets dans une semaine ? » après 30 jours |
 
 ## public/ — écrans
 | Fichier | Rôle |

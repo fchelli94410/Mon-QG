@@ -88,3 +88,109 @@ test('TAC10 : une attente qui remplace une tâche la range avec la note « effac
   assert.equal(code.split('{ archived: true, faitLe: null }').length - 1, 0, 'jamais rangée sans effacer: true');
   assert.equal(code.split('{ archived: true, faitLe: null, effacer: true }').length - 1, 2);
 });
+
+// ---------- TAC4, TAC5, TAC6 (spec § 4.4, § 4.10 ; G13, G27, G28) : « Un jour » ----------
+// Fausse base en mémoire, guichet sans réseau, aucune vraie donnée.
+const UJ = '2026-12-20';
+async function mondeUnJour(jourVoulu = UJ) {
+  const { brancherGuichet } = await import('../api/_coeur/guichet.js');
+  brancherGuichet({ fiches: async () => [], journal: async () => [], filAvance: async () => null, noterJournal: async () => null, noterFiche: async () => null });
+  const { coeur } = await import('../api/_coeur/index.js');
+  const { baseMemoire } = await import('../api/_coeur/base.js');
+  const base = baseMemoire();
+  const horloge = { jour: jourVoulu };
+  return { base, horloge, c: coeur({ base, aujourdhui: () => horloge.jour }) };
+}
+const sansCopie = async () => null;
+
+test('TAC4 : 5 cas (7e jour reste, 8e jour « Un jour », date limite reste, relance jamais, Annuler revient) → 5 bons, une ligne au journal', async () => {
+  const { passerUnJour } = await import('../api/_coeur/unJour.js');
+  const { annulerFaitSeul, faitsSeulsVue } = await import('../api/_coeur/faitSeul.js');
+  const { ajouterJours } = await import('../api/_coeur/dates.js');
+  const { base, c } = await mondeUnJour();
+  const t7 = (await c.creerTache({ titre: 'Rappeler le menuisier', date: ajouterJours(UJ, -7), forcer: true })).tache;
+  const t8 = (await c.creerTache({ titre: 'Trier les papiers du grenier', date: ajouterJours(UJ, -8), forcer: true })).tache;
+  await c.creerRelance({ objet: 'Taxe foncière à payer', genre: 'echeance', prochaine: ajouterJours(UJ, 5), dossier_id: 'D-TAXE', forcer: true });
+  const tLimite = (await c.creerTache({ titre: 'Préparer le paiement de la taxe', date: ajouterJours(UJ, -12), dossier_id: 'D-TAXE', forcer: true })).tache;
+  const tEcheance = (await c.creerTache({ titre: 'Payer la cantine', date: ajouterJours(UJ, -15), source_id: 'echeance:inventee-1', forcer: true })).tache;
+  const rel = (await c.creerRelance({ objet: 'Devis de la toiture', contact: 'Toitures Exemple', prochaine: ajouterJours(UJ, -20), forcer: true })).relance;
+  const bilan = await passerUnJour(c, { aujourdhui: UJ, copier: sansCopie });
+  const t = (id) => base.tables.qg_taches.find((x) => x.id === id);
+  let bons = 0;
+  assert.equal(t(t7.id).date, ajouterJours(UJ, -7), '7e jour de retard : reste'); bons++;
+  assert.equal(t(t8.id).date, null, '8e jour : « Un jour »'); assert.equal(t(t8.id).un_jour_depuis, UJ); bons++;
+  assert.ok(t(tLimite.id).date && t(tEcheance.id).date, 'date limite (échéance du dossier, tâche née d’une échéance) : reste en retard'); bons++;
+  const r = base.tables.qg_relances.find((x) => x.id === rel.id);
+  assert.equal(r.statut, 'ouverte'); assert.equal(r.prochaine, ajouterJours(UJ, -20), 'une relance ne va jamais dans « Un jour »'); bons++;
+  assert.deepEqual(bilan, { passees: 1, restantes: 0, titres: ['Trier les papiers du grenier'] });
+  const lignes = base.tables.qg_historique.filter((h) => h.action === 'fait_seul' && h.table_nom === 'qg_taches');
+  assert.equal(lignes.length, 1, 'une ligne « Fait seul » par tâche déplacée');
+  assert.deepEqual(lignes[0].avant, { date: ajouterJours(UJ, -8), un_jour_depuis: null });
+  const vue = await faitsSeulsVue(base, (await import('../api/_coeur/dates.js')).jourParis()); // la ligne est datée de l’instant réel
+  assert.match(vue[0].titre, /^Mise dans « Un jour » : Trier les papiers du grenier/);
+  // Annuler : la tâche revient à sa date ; le passage suivant ne la redéplace pas ; un 2e Annuler ne refait rien
+  const a = await annulerFaitSeul(base, lignes[0].id);
+  assert.equal(a.ok, true);
+  assert.equal(t(t8.id).date, ajouterJours(UJ, -8), 'Annuler : revient comme avant'); bons++;
+  assert.deepEqual((await passerUnJour(c, { aujourdhui: ajouterJours(UJ, 1), copier: sansCopie })).titres, ['Rappeler le menuisier'], 'le lendemain : le menuisier atteint son 8e jour ; la tâche refusée par Annuler n’est plus déplacée seule à cette date');
+  assert.equal((await annulerFaitSeul(base, lignes[0].id)).deja, true);
+  assert.equal(base.tables.qg_historique.filter((h) => h.action === 'fait_seul_annule').length, 1, 'une ligne pour Annuler');
+  assert.equal(base.tables.qg_taches.length, 4, 'rien supprimé (4 tâches créées, 4 gardées)');
+  assert.equal(bons, 5);
+});
+
+test('TAC4 : tâche d’un robot ou d’une attente jamais déplacée ; changée entre-temps = laissée ; au plus 25 par passage', async () => {
+  const { aPasserUnJour, lieeAEcheance, MAX_PAR_PASSAGE } = await import('../api/_coeur/unJour.js');
+  const vieux = '2026-11-01';
+  assert.equal(lieeAEcheance({ source_id: 'appel:rel-1:2026-11-01' }), true, 'tâche « Appeler X » née d’une attente');
+  assert.equal(lieeAEcheance({ source: 'robot' }), true);
+  assert.equal(lieeAEcheance({ source_id: 'mail:<abc@exemple.fr>' }), false, 'tâche venue d’un mail : déplaçable');
+  const taches = Array.from({ length: 30 }, (_, i) => ({ id: 'T' + i, statut: 'ouverte', date: vieux, titre: 'Tâche ' + i }));
+  assert.equal(aPasserUnJour(taches, [], UJ).length, 30);
+  assert.equal(MAX_PAR_PASSAGE, 25);
+  assert.equal(aPasserUnJour([{ id: 'X', statut: 'faite', date: vieux }], [], UJ).length, 0, 'faite : jamais');
+});
+
+test('TAC5 : 0 tâche sans date dans la journée (création, dictée sans date, passage du 8e jour)', async () => {
+  const { maJournee } = await import('../api/_coeur/regles.js');
+  const { comprendre } = await import('../api/_coeur/oral.js');
+  const { passerUnJour } = await import('../api/_coeur/unJour.js');
+  const { base, c } = await mondeUnJour();
+  await c.creerTache({ titre: 'Ranger la cave', date: null, forcer: true });
+  const dite = await comprendre('il faudra que je change les ampoules du couloir', UJ, { ia: async () => [{ genre: 'tache', titre: 'Changer les ampoules du couloir' }] });
+  assert.equal(dite.actions[0].date, null, 'dictée sans date : « Un jour » (avant : aujourd’hui)');
+  const auj = await comprendre('aujourd’hui je dois appeler la crèche', UJ, { ia: async () => [{ genre: 'tache', titre: 'Appeler la crèche', date: 'aujourdhui' }] });
+  assert.equal(auj.actions[0].date, UJ, '« aujourd’hui » dit : la journée');
+  await c.creerTache({ titre: dite.actions[0].titre, date: dite.actions[0].date, forcer: true });
+  await c.creerTache({ titre: 'Vieille tâche oubliée', date: '2026-12-01', forcer: true });
+  await passerUnJour(c, { aujourdhui: UJ, copier: sansCopie });
+  const j = maJournee({ taches: base.tables.qg_taches }, UJ);
+  const sansDate = new Set(base.tables.qg_taches.filter((t) => !t.date).map((t) => t.id));
+  assert.equal(sansDate.size, 3);
+  assert.equal(j.lignes.filter((l) => sansDate.has(l.id)).length, 0, '0 tâche sans date dans la journée');
+});
+
+test('TAC6 : question le 31e jour (pas le 30e), une seule fois ; Non = elle reste ; Oui = dans 7 jours ; rien jeté', async () => {
+  const { poserUnJour } = await import('../api/_coeur/unJour.js');
+  const { rangFile } = await import('../api/_coeur/questionsFile.js');
+  const { ouiNon } = await import('../api/_coeur/guichet.js');
+  const { ajouterJours } = await import('../api/_coeur/dates.js');
+  const { base, c, horloge } = await mondeUnJour();
+  const a = (await c.creerTache({ titre: 'Réparer le portillon', date: null, un_jour_depuis: ajouterJours(UJ, -30), forcer: true })).tache;
+  const b = (await c.creerTache({ titre: 'Trier les photos', date: null, un_jour_depuis: ajouterJours(UJ, -31), forcer: true })).tache;
+  assert.equal(await poserUnJour(c, UJ), 1, 'seule la tâche du 31e jour');
+  const q = base.tables.qg_questions.find((x) => x.action.tache === b.id);
+  assert.ok(q && !base.tables.qg_questions.some((x) => x.action.tache === a.id), 'pas le 30e jour');
+  assert.equal(rangFile(q, UJ), 7, 'rang 7 de la file (§ 4.5)');
+  assert.match(ouiNon(q).question, /^Je remets « Trier les photos » dans ta liste dans une semaine \?$/);
+  assert.equal(await poserUnJour(c, UJ), 0, 'jamais deux fois');
+  await c.repondre(q.id, 'Non');
+  const tb = () => base.tables.qg_taches.find((x) => x.id === b.id);
+  assert.equal(tb().statut, 'ouverte'); assert.equal(tb().date, null, 'Non : elle reste dans « Un jour »');
+  horloge.jour = ajouterJours(UJ, 40);
+  assert.equal(await poserUnJour(c, horloge.jour), 1, '40 jours plus tard : seule l’autre tâche (enfin au-delà de 30 jours) ; « Trier les photos » jamais redemandée');
+  const q2 = base.tables.qg_questions.find((x) => x.action.tache === a.id);
+  await c.repondre(q2.id, 'Oui');
+  assert.equal(base.tables.qg_taches.find((x) => x.id === a.id).date, ajouterJours(horloge.jour, 7), 'Oui : date = aujourd’hui + 7 jours');
+  assert.equal(base.tables.qg_taches.filter((x) => x.statut !== 'ouverte').length, 0, 'rien jeté');
+});

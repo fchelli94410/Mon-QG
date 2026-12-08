@@ -124,6 +124,8 @@ export const OUTILS = [
           const k = (await import('./_coeur/index.js')).coeur({ qui: 'claude' });
           if (String(a.objectif || '').trim()) await k.objectifDossier(n.id, a.objectif);
           if (a.clos) fin = await k.finirDossier(n.id, n.titre);
+          // REL10 (G47) : les documents attendus de la fiche = une attente du dossier, un élément par document
+          else if (a.documents_attendus || a.cocher) await (await import('./_coeur/documentsAttente.js')).attenteDuDossier(k, n);
         }
       } catch (e) { console.warn('dossier cœur :', e.message); }
       // 04/12 (règle F) : le point réglé sur la fiche (ou le sujet clos) ferme la question ouverte qui le concernait

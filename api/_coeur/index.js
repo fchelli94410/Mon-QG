@@ -750,7 +750,7 @@ export function preparerRendezVous({ titre, date, heure, duree_min = 60, lieu = 
       ...(lieu || infos.adresse ? { location: { displayName: lieu || infos.adresse } } : {}),
       body: { contentType: 'html', content: corpsRendezVous(infos) },
       isReminderOn: true,
-      reminderMinutesBeforeStart: rappelVeille(date, heure),
+      reminderMinutesBeforeStart: 60, // AGE2 (G42, C08) : un seul rappel, 1 h avant (avant : la veille à 19 h, rappelVeille)
       transactionId: uuidDepuis(cle),
       categories: [CATEGORIE_RDV],
       singleValueExtendedProperties: [{ id: PROP_CLE_RDV, value: cle }]

@@ -221,7 +221,7 @@ export const OUTILS = [
       properties: { mail: MAIL_PARAM, echeance: ECHEANCE_PARAM,
         titre: { type: 'string', maxLength: 60, description: `Ce qu’il faut faire : 60 caractères maximum, un verbe + quoi, en mots simples que ${PRENOM} comprend tout de suite (ex. « Demander à la conciergerie les recettes AAAA du studio »). Pas de jargon, pas de nom de fichier ni d’outil. Une courte précision entre parenthèses est permise (ex. « Appeler Paul (clé du studio) »). Tout le reste de ce que ${PRENOM} a dit va dans detail.` },
         detail: { type: 'string', description: `OBLIGATOIRE. Une phrase claire qui dit de quoi on parle (qui, quoi, pourquoi), affichée sur la carte dans Mon QG : ${PRENOM} doit comprendre sans rien ouvrir (ex. « L’agence demande si le technicien de la box peut passer le 17/11 et quand récupérer les clés »). Seulement des faits dits par ${PRENOM} ou lus dans un mail, jamais une évidence ni un conseil. Le contexte complet va aussi dans la fiche.` },
-        date: { type: 'string', description: 'AAAA-MM-JJ, ou AAAA-MM-JJTHH:MM pour une heure précise (heure de Paris).' },
+        date: { type: 'string', description: 'AAAA-MM-JJ, ou AAAA-MM-JJTHH:MM pour une heure précise (heure de Paris) : devient un vrai rendez-vous Outlook, pas une tâche.' },
         domaine: { type: 'string', enum: DOMAINS },
         case: { type: 'integer', minimum: 1, maximum: 4 },
         duree_min: { type: 'number', description: 'Durée estimée en minutes.' },
@@ -235,6 +235,10 @@ export const OUTILS = [
     async run(a) {
       if (String(a.detail || '').trim().length < 15) throw new Error(`Détail manquant : écris en une phrase de quoi parle la tâche (qui, quoi, pourquoi), pour que ${PRENOM} comprenne la carte sans rien ouvrir.`);
       if (String(a.titre || '').trim().length > 60) throw new Error('Titre trop long (' + String(a.titre).trim().length + ' caractères) : 60 maximum. Réécris-le en un verbe + quoi, en mots simples, puis réessaie.');
+      // AGE1 (G31) : une heure précise = un vrai rendez-vous Outlook (un seul rappel, 1 h avant : AGE2), plus une tâche avec heure ;
+      // Outlook injoignable ou refus : la tâche est gardée comme avant (rien n'est perdu)
+      const rdv = await (await import('./_coeur/rdvHeure.js')).rendezVousOutil(a).catch((e) => { console.warn('rendez-vous :', e.message); return null; });
+      if (rdv) return rdv.cree ? avecEcheance(a, String(rdv.date).slice(0, 10), rdv) : rdv;
       // 27/11 refonte : le cœur dit d'abord si la tâche existe déjà (mêmes règles que l'écran : même chose formulée
       // autrement = on ne recrée pas ; doute = une question Oui/Non à Franck). Sans réponse du cœur : ancienne vérification.
       const verdict = a.forcer || a.type === 'Agenda' ? null : await verdictTache(a.titre);

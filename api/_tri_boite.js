@@ -332,6 +332,13 @@ export async function entretienListe({ max = 40 } = {}) {
   // R8 : attente relancée 2 fois sans réponse → question « relancer, appeler, attendre ou abandonner ? »
   await import('./_coeur/index.js').then(({ coeur }) => coeur({ qui: 'nuit' }).deciderRelances())
     .then((n) => { bilan.decider = n; }).catch((e) => console.warn('relances à décider', e.message));
+  // TAC4 et TAC6 (refonte agenda, spec § 4.4) : premier passage du jour de Paris (0 h 17 l'hiver) : retard de plus de 7 jours →
+  // « Un jour » (ligne « Fait seul » avec Annuler) ; 31e jour dans « Un jour » → « Je la remets dans une semaine ? »
+  await import('./_coeur/unJour.js').then(async (U) => { const k = (await import('./_coeur/index.js')).coeur({ qui: 'nuit' }); bilan.unJour = await U.passerUnJour(k); bilan.unJourQuestions = await U.poserUnJour(k); })
+    .catch((e) => console.warn('un jour', e.message));
+  // REL10 : documents attendus des dossiers ouverts → une attente par dossier, un élément par document (idempotent)
+  await import('./_coeur/documentsAttente.js').then(async (D) => { bilan.documents = await D.attentesDesDossiers((await import('./_coeur/index.js')).coeur({ qui: 'nuit' })); })
+    .catch((e) => console.warn('documents attendus', e.message));
   // TAC2 (08/12/2026) : anciennes tâches des robots pour eux-mêmes sorties de la liste vers le journal technique
   await import('./_coeur/index.js').then(async ({ coeur }) => { bilan.versJournalTechnique = await (await import('./_coeur/technique.js')).sortirTachesRobots(coeur({ qui: 'nuit' })); })
     .catch((e) => console.warn('journal technique', e.message));
