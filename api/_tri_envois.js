@@ -122,7 +122,8 @@ async function classerEnvois(mails, dossiers) {
 }
 // REL8 (G38) : sûr → l'attente est créée seule ; doute (sur=false) → une question Oui/Non (rang 2) ; pas d'attente → rien.
 // « sur » absent (ancienne réponse) = sûr, comme avant (G38 : fonctionnement actuel gardé).
-export const decisionEnvoi = (x) => (!x || x.attente !== true ? 'rien' : x.sur === false ? 'question' : 'creer');
+// « sur » : false ou le texte "false" / "non" = pas sûr → une question (relecture du 08/12) ; absent = sûr (réponses d'avant)
+export const decisionEnvoi = (x) => (!x || (x.attente !== true && String(x.attente).toLowerCase() !== 'true') ? 'rien' : x.sur === false || ['false', 'non'].includes(String(x.sur).trim().toLowerCase()) ? 'question' : 'creer');
 const CID = /cid:(\S+)/;
 const ENVOI = /envoi:(\S+)/;
 // ---------- Réponse à une relance (règles fixes, décision du 05/11) ----------
@@ -290,7 +291,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
     const qui = [x.contact, dest.name, (dest.address || '').split('@')[1]].filter(Boolean).join(' ');
     // 27/11 refonte (M2) : l'attente passe par le cœur. Même attente = rien ; même personne déjà attendue = une question
     // Oui/Non ; nouvelle = créée dans le cœur, puis recopiée dans Notion (ancienne appli). Cœur muet = rien (réessai).
-    if (coeurActif() && decisionEnvoi(x) === 'question') { deja.add(m.conversationId); await questionAttenteEnvoi(m, x).catch((e) => console.warn('question attente', e.message)); continue; }
+    if (coeurActif() && decisionEnvoi(x) === 'question') { deja.add(m.conversationId); tentes++; await questionAttenteEnvoi(m, x).catch((e) => { console.warn('question attente', e.message); rates.push({ m, e }); }); continue; } // échec : relu au passage suivant
     if (coeurActif()) {
       deja.add(m.conversationId); tentes++;
       const res = await attenteDepuisEnvoi(m, x).catch((e) => { console.warn('attente cœur', e.message); rates.push({ m, e }); return null; }); // audit 3 : cœur en panne ≠ rien à faire

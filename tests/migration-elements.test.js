@@ -182,6 +182,7 @@ test('REL10 : 3 dossiers inventés → une attente par dossier, un élément par
   assert.deepEqual(b, { dossiers: 3, creees: 2, completees: 0, restants: 0 });
   const att = (id) => base.tables.qg_relances.filter((r) => r.dossier_id === id);
   assert.equal(att('D1').length, 1); assert.equal(att('D3').length, 1); assert.equal(att('D2').length, 0, 'tout reçu : pas d’attente');
+  assert.notEqual(att('D1')[0].prochaine, att('D3')[0].prochaine, 'relances de la même nuit étalées (pas toutes le même jour)');
   const a1 = att('D1')[0];
   assert.equal(a1.source_id, SOURCE + 'D1');
   assert.deepEqual(a1.elements.map((e) => [e.libelle, e.etat, e.type]), [['Diagnostic amiante', 'ouvert', 'document'], ['Relevé de charges 2026', 'ouvert', 'document'], ['Relevé de novembre', 'coche', 'document']]);

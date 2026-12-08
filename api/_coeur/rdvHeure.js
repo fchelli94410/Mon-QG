@@ -5,13 +5,16 @@
 //
 // Règles (déjà écrites dans le cœur, reprises ici, jamais réécrites) : preparerRendezVous (titre, corps, clé cachée, rappel 60 min)
 // et verifierRendezVous (même rendez-vous = rien de plus ; un autre rendez-vous sur le créneau = pas posé seul, règle P2).
-// Outlook injoignable : rien n'est posé et l'appelant garde la chose (une tâche), jamais de perte.
+// Outlook injoignable, refus ou créneau pris : pas de rendez-vous, l'appelant garde la chose (une tâche avec l'heure), jamais de
+// perte (relecture du 08/12, G2). Ne comptent pas pour le créneau : « toute la journée », « libre » (showAs free) et les événements
+// techniques de Mon QG (« Retiré : », « Tâche : »). forcer = l'utilisateur a dit Oui au chevauchement (P2).
 import { preparerRendezVous, verifierRendezVous } from './index.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const ZONE = 'Europe/Paris'; // le jour de Mon QG est celui de Paris (G58) ; l'heure dictée est convertie vers lui
 
 // Décalage (minutes) d'un fuseau à un instant donné.
+const TECHNIQUES = /^(Retiré|Tâche)\s*:/;
 const decalage = (zone, t) => (Date.parse(new Date(t).toLocaleString('en-US', { timeZone: zone })) - Date.parse(new Date(t).toLocaleString('en-US', { timeZone: 'UTC' }))) / 60000;
 
 /**
@@ -35,7 +38,7 @@ export function versParis(date, heure, fuseau = null) {
 /**
  * Pose le vrai rendez-vous dans Outlook. jeton et lire sont remplaçables dans les tests (faux Graph).
  * Renvoie { pose: true, titre, date, heure } | { pose: false, raison: 'existe' | 'chevauchement' | 'sans_heure' | 'outlook', ... }.
- * @param {{ titre: string, date: string, heure: string, duree_min?: number, fuseau?: string | null, detail?: string | null, lieu?: string | null }} d
+ * @param {{ titre: string, date: string, heure: string, duree_min?: number, fuseau?: string | null, detail?: string | null, lieu?: string | null, forcer?: boolean }} d
  * @param {{ jeton?: () => Promise<string | null>, lire?: typeof fetch }} [deps]
  */
 export async function poserRendezVous(d, { jeton, lire = fetch } = {}) {
@@ -49,17 +52,24 @@ export async function poserRendezVous(d, { jeton, lire = fetch } = {}) {
   if (!at) return { pose: false, raison: 'outlook', message: 'Agenda Outlook injoignable' };
   const h = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: `outlook.timezone="${ZONE}"` };
   // rendez-vous du jour (heure de Paris), pour ne jamais poser deux fois ni par-dessus un autre
-  const r = await lire(`${G}/me/calendarview?startDateTime=${date}T00:00:00&endDateTime=${date}T23:59:59&$top=100&$select=subject,start,end,isCancelled`, { headers: h }).catch(() => null);
+  const r = await lire(`${G}/me/calendarview?startDateTime=${date}T00:00:00${decParis(date)}&endDateTime=${date}T23:59:59${decParis(date)}&$top=100&$select=subject,start,end,isCancelled,isAllDay,showAs`, { headers: h }).catch(() => null);
   if (!r || !r.ok) return { pose: false, raison: 'outlook', message: 'Outlook ne répond pas' };
-  const existants = (((await r.json()) || {}).value || []).filter((e) => !e.isCancelled).map((e) => ({
+  const existants = (((await r.json()) || {}).value || []).filter((e) => !e.isCancelled && !e.isAllDay && e.showAs !== 'free' && !TECHNIQUES.test(String(e.subject || ''))).map((e) => ({
     titre: e.subject || '', debut: String((e.start || {}).dateTime || '').slice(0, 16), fin: String((e.end || {}).dateTime || '').slice(0, 16) || null
   }));
   const v = verifierRendezVous(existants, voulu);
   if (v.action === 'existe') return { pose: false, raison: 'existe', titre: v.evenement.titre, date, heure };
-  if (v.action === 'chevauchement') return { pose: false, raison: 'chevauchement', occupe: v.evenement.titre, libre: v.libre || null, date, heure };
+  if (v.action === 'chevauchement' && !d.forcer) return { pose: false, raison: 'chevauchement', occupe: v.evenement.titre, libre: v.libre || null, date, heure };
   const p = await lire(`${G}/me/events`, { method: 'POST', headers: h, body: JSON.stringify(prep.graph) }).catch(() => null);
   if (!p || !p.ok) return { pose: false, raison: 'outlook', message: `Outlook a refusé (${p ? p.status : 'réseau'})` };
   return { pose: true, titre: prep.titre, date, heure, cle: prep.cle };
+}
+
+// Décalage de Paris ce jour-là (« %2B01:00 » en hiver, « %2B02:00 » en été), pour la fenêtre calendarview.
+function decParis(date) {
+  const [a, m, j] = date.split('-').map(Number);
+  const mn = decalage(ZONE, Date.UTC(a, m - 1, j, 12));
+  return (mn < 0 ? '-' : '%2B') + String(Math.floor(Math.abs(mn) / 60)).padStart(2, '0') + ':' + String(Math.abs(mn) % 60).padStart(2, '0');
 }
 
 /**
@@ -87,21 +97,25 @@ export async function rendezVousDepuisNotion(titre, start, deps) {
 
 /**
  * Outil de Claude ajouter_tache (api/_outils_journee.js) : une date avec heure (AAAA-MM-JJTHH:MM, heure de Paris) devient un
- * vrai rendez-vous. Renvoie la réponse de l'outil, ou null quand la tâche doit être gardée comme avant (pas d'heure, Outlook
- * injoignable ou refus : rien n'est perdu).
- * @param {{ titre: string, date?: string, detail?: string, duree_min?: number, fuseau?: string }} a
+ * vrai rendez-vous. Renvoie la réponse de l'outil ; { garder: true, note, detail } quand le rendez-vous n'est pas posé (créneau
+ * pris sans accord, Outlook injoignable ou refus) : l'appelant crée la tâche avec l'heure dans le détail et dit pourquoi ;
+ * null sans heure (une tâche ordinaire).
+ * @param {{ titre: string, date?: string, detail?: string, duree_min?: number, fuseau?: string, forcer?: boolean }} a
  * @param {{ jeton?: () => Promise<string | null>, lire?: typeof fetch }} [deps]
  */
 export async function rendezVousOutil(a, deps) {
   const d = String((a && a.date) || '');
   if (d.length <= 10) return null;
-  const res = await poserRendezVous({ titre: a.titre, date: d.slice(0, 10), heure: d.slice(11, 16), duree_min: a.duree_min || 60, detail: a.detail || null, fuseau: a.fuseau || null }, deps);
+  const res = await poserRendezVous({ titre: a.titre, date: d.slice(0, 10), heure: d.slice(11, 16), duree_min: a.duree_min || 60, detail: a.detail || null, fuseau: a.fuseau || null, forcer: !!a.forcer }, deps);
   const quand = res.date ? `${res.date}T${res.heure}` : d;
   if (res.pose) return { cree: true, rendez_vous: true, titre: res.titre, date: quand, note: 'Vrai rendez-vous dans l’agenda Outlook, rappel 1 h avant (pas de tâche).' };
   if (res.raison === 'existe') return { cree: false, deja: true, rendez_vous: true, raison: `Déjà dans l’agenda : « ${res.titre} ». Dis : « Déjà dans ton agenda. »` };
-  if (res.raison === 'chevauchement') {
-    return { cree: false, rendez_vous: true, chevauchement: true, date: quand,
-      raison: `« ${res.occupe} » occupe déjà ce créneau${res.libre ? ` (libre à ${res.libre.replace(':', ' h ')})` : ''} : rien n’est posé seul. Pose UNE question Oui/Non : une autre heure ?` };
-  }
-  return null;
+  if (res.raison === 'sans_heure') return null;
+  const hh = String(res.heure || d.slice(11, 16)).replace(':', ' h ');
+  const pourquoi = res.raison === 'chevauchement' ? `« ${res.occupe} » occupe déjà ce créneau${res.libre ? ` (libre à ${res.libre.replace(':', ' h ')})` : ''}` : (res.message || 'Agenda Outlook injoignable');
+  const detail = `${String(a.detail || '').trim()} · Rendez-vous prévu à ${hh} (pas encore dans l’agenda Outlook : ${pourquoi})`.slice(0, 400);
+  return { garder: true, chevauchement: res.raison === 'chevauchement', detail,
+    note: res.raison === 'chevauchement'
+      ? `${pourquoi} : le rendez-vous n’est pas posé seul, la tâche est gardée avec l’heure. Pose UNE question Oui/Non : « Je pose quand même le rendez-vous ? ». Oui = renvoie ajouter_tache avec forcer=true, puis efface cette tâche (modifier_tache, effacer).`
+      : `${pourquoi} : rendez-vous pas posé, la tâche est gardée avec l’heure dans le détail. Dis-le.` };
 }

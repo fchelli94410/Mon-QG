@@ -9,7 +9,7 @@
 // ouvre une nouvelle attente (« docs:<id>:<jour> »). Un dossier dont tous les documents sont déjà reçus n'en crée aucune.
 // NON COUVERT : un document retiré de la fiche (retirer_documents) reste un élément de l'attente (jamais rien retiré seul).
 import { fusionner } from './ecrire2.js';
-import { jourParis } from './dates.js';
+import { jourParis, joursOuvres } from './dates.js';
 
 export const SOURCE = 'docs:';
 const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -36,9 +36,10 @@ export function documentsHorsAttente(documents, attentes) {
 
 /**
  * Une attente par dossier : créée, ou complétée. dossier = { id, titre, contact, fiche: { documents } } (versDossier, _dossiers.js).
- * @param {{ base: any, creerRelance: Function }} k @param {any} dossier @param {{ aujourdhui?: string }} [o]
+ * decale : jours ouvrés ajoutés aux 5 de REL5, pour étaler les relances d'une même nuit (relecture du 08/12).
+ * @param {{ base: any, creerRelance: Function }} k @param {any} dossier @param {{ aujourdhui?: string, decale?: number }} [o]
  */
-export async function attenteDuDossier(k, dossier, { aujourdhui = jourParis() } = {}) {
+export async function attenteDuDossier(k, dossier, { aujourdhui = jourParis(), decale = 0 } = {}) {
   const { base } = k;
   const docs = ((dossier && dossier.fiche) || {}).documents || [];
   const voulus = elementsDesDocuments(docs);
@@ -57,7 +58,7 @@ export async function attenteDuDossier(k, dossier, { aujourdhui = jourParis() } 
   if (!neufs.length) return { action: 'rien' };
   const source_id = siennes.length ? `${SOURCE}${dossier.id}:${aujourdhui}` : SOURCE + dossier.id;
   const r = await k.creerRelance({ objet: `Documents pour « ${court(dossier.titre, 70)} »`, contact: dossier.contact || null, dossier_id: dossier.id,
-    source_id, source: 'dossier', forcer: true });
+    source_id, source: 'dossier', forcer: true, prochaine: joursOuvres(aujourdhui, 5 + decale) || undefined });
   if (!r.relance) return { action: 'rien' };
   const frais = await base.un('qg_relances', 'id', r.relance.id);
   const elements = siennes.length ? elementsDesDocuments(neufs) : voulus;
@@ -74,7 +75,7 @@ export async function attentesDesDossiers(k, { lister, max = 40 } = {}) {
   const avec = (await lire()).filter((d) => ((d.fiche || {}).documents || []).length);
   const bilan = { dossiers: avec.length, creees: 0, completees: 0, restants: Math.max(0, avec.length - max) };
   for (const d of avec.slice(0, max)) {
-    const r = await attenteDuDossier(k, d).catch((e) => { console.warn('documents du dossier', e.message); return { action: 'erreur' }; });
+    const r = await attenteDuDossier(k, d, { decale: bilan.creees % 5 }).catch((e) => { console.warn('documents du dossier', e.message); return { action: 'erreur' }; });
     if (r.action === 'creee') bilan.creees++;
     if (r.action === 'completee') bilan.completees++;
   }

@@ -76,11 +76,15 @@ test('REL8 : sans avis « sur » (ancienne réponse de l’IA), l’attente est 
   assert.equal(decisionEnvoi({ attente: false, sur: true }), 'rien');
   assert.equal(decisionEnvoi(null), 'rien');
   assert.equal(decisionEnvoi({ attente: true, sur: false }), 'question');
+  assert.equal(decisionEnvoi({ attente: true, sur: 'false' }), 'question', 'relecture : « false » en texte = pas sûr');
+  assert.equal(decisionEnvoi({ attente: 'true', sur: 'non' }), 'question');
+  assert.equal(decisionEnvoi({ attente: true, sur: 'true' }), 'creer');
 });
 
 test('REL8 : branchement (lecture du code) : la consigne demande « sur », le doute pose la question avant toute création', () => {
   const code = fs.readFileSync(new URL('../api/_tri_envois.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   assert.match(code, /"attente":true,"sur":true/);
+  assert.ok(code.includes("console.warn('question attente', e.message); rates.push({ m, e });"), 'question qui échoue : retentée au passage suivant (comme une attente ratée)');
   const q = code.indexOf("decisionEnvoi(x) === 'question'"), cree = code.indexOf('attenteDepuisEnvoi(m, x)');
   assert.ok(q > 0 && cree > q, 'la question passe avant la création');
 });

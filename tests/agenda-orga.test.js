@@ -94,7 +94,7 @@ test('AGE1 : 10 choses à heure précise → 10 vrais rendez-vous Outlook, un se
   assert.equal(poses / cas.length, 1, '100 % des heures précises dans Outlook');
 });
 
-test('AGE1 : déjà dans l’agenda = rien de plus ; créneau pris = rien posé seul (P2) ; Outlook injoignable = la tâche est gardée', async () => {
+test('AGE1 : déjà dans l’agenda = rien de plus ; créneau pris = rien posé seul (P2), tâche gardée ; Outlook injoignable = la tâche est gardée', async () => {
   const { rendezVousOutil } = await import('../api/_coeur/rdvHeure.js');
   const deja = fauxAgenda([{ subject: 'Dentiste', start: { dateTime: '2026-12-11T09:30:00' }, end: { dateTime: '2026-12-11T10:30:00' } }]);
   const r1 = await rendezVousOutil({ titre: 'rdv dentiste', date: '2026-12-11T09:30' }, deja);
@@ -103,9 +103,36 @@ test('AGE1 : déjà dans l’agenda = rien de plus ; créneau pris = rien posé 
   const pris = fauxAgenda([{ subject: 'Réunion du club', start: { dateTime: '2026-12-11T09:00:00' }, end: { dateTime: '2026-12-11T10:00:00' } }]);
   const r2 = await rendezVousOutil({ titre: 'Appeler la banque', date: '2026-12-11T09:30' }, pris);
   assert.equal(r2.chevauchement, true);
-  assert.equal(pris.appels.filter((a) => a.method === 'POST').length, 0, 'jamais par-dessus un autre rendez-vous');
-  assert.equal(await rendezVousOutil({ titre: 'Appeler la banque', date: '2026-12-11T09:30' }, { jeton: async () => null, lire: pris.lire }), null, 'sans Outlook : null, la tâche est gardée');
+  assert.equal(r2.garder, true, 'créneau pris : la tâche est créée quand même');
+  assert.ok(r2.detail.includes('Rendez-vous prévu à 09 h 30 (pas encore dans l’agenda Outlook : « Réunion du club » occupe déjà ce créneau'), r2.detail);
+  assert.match(r2.note, /forcer=true/);
+  assert.equal(pris.appels.filter((a) => a.method === 'POST').length, 0, 'jamais par-dessus un autre rendez-vous sans accord');
+  const sans = await rendezVousOutil({ titre: 'Appeler la banque', date: '2026-12-11T09:30', detail: 'Pour le prêt' }, { jeton: async () => null, lire: pris.lire });
+  assert.equal(sans.garder, true, 'sans Outlook : la tâche est gardée');
+  assert.equal(sans.detail, 'Pour le prêt · Rendez-vous prévu à 09 h 30 (pas encore dans l’agenda Outlook : Agenda Outlook injoignable)');
   assert.equal(await rendezVousOutil({ titre: 'Appeler la banque', date: '2026-12-11' }, pris), null, 'sans heure : une tâche');
+});
+
+test('AGE1 (relecture G2) : « toute la journée », « libre » et événements techniques ne bloquent pas ; forcer = Oui au chevauchement ; fenêtre au décalage de Paris', async () => {
+  const { rendezVousOutil } = await import('../api/_coeur/rdvHeure.js');
+  const autour = fauxAgenda([
+    { subject: 'Congés', isAllDay: true, start: { dateTime: '2026-12-11T00:00:00' }, end: { dateTime: '2026-12-12T00:00:00' } },
+    { subject: 'Créneau libre', showAs: 'free', start: { dateTime: '2026-12-11T09:00:00' }, end: { dateTime: '2026-12-11T10:00:00' } },
+    { subject: 'Retiré : Tâche : arroser', start: { dateTime: '2026-12-11T09:00:00' }, end: { dateTime: '2026-12-11T09:30:00' } },
+    { subject: 'Tâche : payer la cantine', start: { dateTime: '2026-12-11T09:15:00' }, end: { dateTime: '2026-12-11T09:45:00' } }
+  ]);
+  const r = await rendezVousOutil({ titre: 'Appeler la banque', date: '2026-12-11T09:30' }, autour);
+  assert.equal(r.cree, true, 'rien de réel sur le créneau : posé');
+  const get = autour.appels.find((a) => a.method === 'GET').url;
+  assert.match(get, /startDateTime=2026-12-11T00:00:00%2B01:00&endDateTime=2026-12-11T23:59:59%2B01:00/, 'hiver : +01:00');
+  assert.match(get, /isAllDay,showAs/);
+  const ete = fauxAgenda();
+  await rendezVousOutil({ titre: 'Kiné', date: '2027-07-01T07:00' }, ete);
+  assert.match(ete.appels[0].url, /%2B02:00/, 'été : +02:00');
+  const pris = fauxAgenda([{ subject: 'Réunion du club', start: { dateTime: '2026-12-11T09:00:00' }, end: { dateTime: '2026-12-11T10:00:00' } }]);
+  const f = await rendezVousOutil({ titre: 'Appeler la banque', date: '2026-12-11T09:30', forcer: true }, pris);
+  assert.equal(f.cree, true, 'forcer (Oui de l’utilisateur) : posé malgré le chevauchement');
+  assert.equal(pris.appels.filter((a) => a.method === 'POST').length, 1);
 });
 
 test('AGE1 (PO10) : heure dite à l’heure de l’appareil convertie à l’heure de Paris, jour compris', async () => {
@@ -128,6 +155,9 @@ test('AGE1 : l’outil ajouter_tache et l’ancien écran posent le vrai rendez-
   const journee = fs.readFileSync(new URL('../api/_outils_journee.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const run = journee.slice(journee.indexOf("name: 'ajouter_tache'"), journee.indexOf("name: 'modifier_tache'"));
   assert.ok(run.indexOf('rendezVousOutil(a)') > 0 && run.indexOf('rendezVousOutil(a)') < run.indexOf('verdictTache(a.titre)'), 'le rendez-vous passe avant la création d’une tâche');
+  assert.ok(run.includes('if (rdv && !rdv.garder) return avecMail(a, '), 'le paramètre mail n’est pas ignoré sur le chemin du rendez-vous');
+  assert.ok(run.includes('if (rdv && rdv.detail) a = { ...a, detail: rdv.detail }'), 'pas posé : la tâche est créée avec l’heure dans le détail');
+  assert.equal(run.split('...rdvNote').length - 1, 2, 'les deux chemins de création disent pourquoi le rendez-vous n’est pas posé');
   assert.match(fs.readFileSync(new URL('../api/items.js', import.meta.url), 'utf8'), /rendezVousDepuisNotion\(input\.title, input\.date\.start\)/);
 });
 

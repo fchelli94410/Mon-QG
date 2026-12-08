@@ -9,50 +9,84 @@
 // même date n'est plus jamais déplacée seule (sinon le passage suivant la redéplacerait). Rien n'est supprimé.
 // Tâche « liée à une échéance » (G13 : jamais déplacée, elle reste en retard) — choix écrit dans DECISIONS-AGENDA.md (serveur2) :
 // tâche née d'une échéance, d'une attente ou d'un robot (source_id autre que mail:, outlook:, lire:, petit: ; source robot ou
-// garde), ou rangée dans un dossier qui a une échéance ouverte.
+// garde) ; tâche d'un mail avec date limite (échéance « echeance:outlook:<id> » ouverte, ou « date limite » écrite dans le détail
+// comme le fait _mailtache.js › tacheDuMail quand la limite est à 7 jours ou moins) ; tâche rangée dans un dossier qui a une
+// échéance ouverte ou une date butoir pas encore passée (_dossiers.js › versDossier, champ echeance). Dans le doute (dossiers
+// illisibles), une tâche de dossier n'est PAS déplacée (relecture du 08/12, G1).
 import { ecartJours, jourParis } from './dates.js';
 import { unJourAReproposer } from './regles.js';
 
 export const JOURS_RETARD = 7; // plus de 7 jours de retard (le 8e jour) → « Un jour »
-export const MAX_PAR_PASSAGE = 25; // copies Notion comprises, un passage reste sous les 60 s de Vercel ; le reste au passage suivant
+export const MAX_PAR_PASSAGE = 20; // pas plus que les lignes « Fait seul » visibles sur l'accueil (faitSeul.js › faitsSeulsVue : 20)
 export const ACTION = 'fait_seul';
 export const ANNULE = 'fait_seul_annule';
 export const REFUS = 'unjour:refus:'; // + id de la tâche : { date } remise par Annuler
 const ORDINAIRES = /^(mail|outlook|lire|petit):/;
 const court = (s, n = 48) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 
-/** La tâche est-elle liée à une échéance (ou à une attente, ou à un robot) ? Alors elle n'est jamais déplacée seule. */
-export function lieeAEcheance(t, dossiersEcheance = new Set()) {
-  if (t.source_id && !ORDINAIRES.test(String(t.source_id))) return true;
-  if (['robot', 'garde'].includes(String(t.source || ''))) return true;
-  return !!(t.dossier_id && dossiersEcheance.has(t.dossier_id));
+const idDossier = (x) => String(x || '').replace(/-/g, '').toLowerCase();
+const DATE_LIMITE = /date limite|dernier délai/i; // texte écrit par _mailtache.js (« · date limite le JJ/MM ») ou dicté
+
+/**
+ * Ce qui rend une tâche « liée à une échéance ». dossiers = fiches lues ({ id, echeance }) ou null si illisibles (doute).
+ * @param {any[]} relances @param {string} aujourdhui @param {{ id: string, echeance?: string | null }[] | null} [dossiers]
+ */
+export function contexteEcheances(relances, aujourdhui, dossiers = []) {
+  const ouvertes = (relances || []).filter((r) => r.statut === 'ouverte' && r.genre === 'echeance');
+  const dossiersEcheance = new Set(ouvertes.filter((r) => r.dossier_id).map((r) => idDossier(r.dossier_id)));
+  for (const d of dossiers || []) if (d && d.echeance && String(d.echeance).slice(0, 10) >= aujourdhui) dossiersEcheance.add(idDossier(d.id));
+  const mails = new Set(ouvertes.map((r) => String(r.source_id || '')).filter((s) => s.startsWith('echeance:')).map((s) => s.slice(9)));
+  return { dossiersEcheance, mails, dossiersInconnus: dossiers === null };
 }
 
-/** Tâches à passer dans « Un jour » aujourd'hui (pure). refus : { id: { date } } remis par Annuler. */
-export function aPasserUnJour(taches, relances, aujourdhui, refus = {}) {
-  const dossiersEcheance = new Set((relances || []).filter((r) => r.statut === 'ouverte' && r.genre === 'echeance' && r.dossier_id).map((r) => r.dossier_id));
-  return (taches || []).filter((t) => t.statut === 'ouverte' && t.date && ecartJours(t.date, aujourdhui) > JOURS_RETARD
-    && !lieeAEcheance(t, dossiersEcheance) && !(refus[t.id] && refus[t.id].date === t.date));
+/** La tâche est-elle liée à une échéance (ou à une attente, ou à un robot) ? Alors elle n'est jamais déplacée seule. */
+export function lieeAEcheance(t, ctx = contexteEcheances([], '')) {
+  if (ctx instanceof Set) ctx = { dossiersEcheance: new Set([...ctx].map(idDossier)), mails: new Set(), dossiersInconnus: false };
+  if (t.source_id && !ORDINAIRES.test(String(t.source_id))) return true;
+  if (['robot', 'garde'].includes(String(t.source || ''))) return true;
+  if (t.source_id && ctx.mails.has(String(t.source_id))) return true; // mail à date limite lointaine : son échéance est ouverte
+  if (DATE_LIMITE.test(String(t.detail || '')) || t.date_limite || t.echeance) return true;
+  if (t.dossier_id) return ctx.dossiersInconnus || ctx.dossiersEcheance.has(idDossier(t.dossier_id));
+  return false;
 }
+
+/**
+ * Tâches à passer dans « Un jour » aujourd'hui (pure). refus : { id: { date } } remis par Annuler ; dossiers : null = illisibles.
+ * @param {any[]} taches @param {any[]} relances @param {string} aujourdhui @param {Record<string, any>} [refus] @param {any[] | null} [dossiers]
+ */
+export function aPasserUnJour(taches, relances, aujourdhui, refus = {}, dossiers = []) {
+  const ctx = contexteEcheances(relances, aujourdhui, dossiers);
+  return (taches || []).filter((t) => t.statut === 'ouverte' && t.date && ecartJours(t.date, aujourdhui) > JOURS_RETARD
+    && !lieeAEcheance(t, ctx) && !(refus[t.id] && refus[t.id].date === t.date));
+}
+
+// Fiches des dossiers (date butoir) ; null si elles ne se lisent pas : alors aucune tâche de dossier n'est déplacée.
+const dossiersParDefaut = async () => (await import('../_dossiers.js')).dossiersOuverts().then((l) => (l || []).map((d) => ({ id: d.id, echeance: d.echeance || null }))).catch(() => null);
 
 /**
  * TAC4 : retard de plus de 7 jours → « Un jour », une ligne « Fait seul » chacun. copier = copie Notion (miroir.js).
  * @param {{ base: any }} k
- * @param {{ aujourdhui?: string, copier?: (t: any, quoi: string) => Promise<any>, max?: number }} [o]
+ * @param {{ aujourdhui?: string, copier?: (t: any, quoi: string) => Promise<any>, max?: number, dossiers?: () => Promise<any[] | null> }} [o]
  */
-export async function passerUnJour(k, { aujourdhui = jourParis(), copier, max = MAX_PAR_PASSAGE } = {}) {
+export async function passerUnJour(k, { aujourdhui = jourParis(), copier, max = MAX_PAR_PASSAGE, dossiers = dossiersParDefaut } = {}) {
   const { base } = k;
   const copie = copier || (async (t, quoi) => (await import('./miroir.js')).copierTache(t, quoi));
   const refus = await base.etats(REFUS).catch(() => ({}));
-  const tous = aPasserUnJour(await base.lire('qg_taches', { statut: 'ouverte' }), await base.lire('qg_relances', { statut: 'ouverte' }), aujourdhui, refus);
+  const tous = aPasserUnJour(await base.lire('qg_taches', { statut: 'ouverte' }), await base.lire('qg_relances', { statut: 'ouverte' }), aujourdhui, refus, await dossiers().catch(() => null));
   const bilan = { passees: 0, restantes: Math.max(0, tous.length - max), titres: /** @type {string[]} */ ([]) };
   for (const t of tous.slice(0, max)) {
-    let apres;
-    try { apres = await base.modifier('qg_taches', t.id, { date: null, un_jour_depuis: aujourdhui }, t.version); }
-    catch (e) { if (e.concurrence) continue; throw e; } // changée entre-temps : revue au passage suivant
-    await base.inserer('qg_historique', { table_nom: 'qg_taches', element_id: String(t.id), action: ACTION,
+    // la ligne « Fait seul » d'abord (relecture du 08/12) : une tâche n'est jamais déplacée sans sa ligne et son « Annuler »
+    const h = await base.inserer('qg_historique', { table_nom: 'qg_taches', element_id: String(t.id), action: ACTION,
       avant: { date: t.date, un_jour_depuis: t.un_jour_depuis || null },
       apres: { genre: 'un_jour', titre: t.titre, retard: ecartJours(t.date, aujourdhui), un_jour_depuis: aujourdhui }, par: 'nuit', quand: new Date().toISOString() });
+    let apres;
+    try { apres = await base.modifier('qg_taches', t.id, { date: null, un_jour_depuis: aujourdhui }, t.version); }
+    catch (e) { // changée entre-temps : laissée (revue au passage suivant), la ligne est retirée de l'accueil par une ligne « annulé »
+      await base.inserer('qg_historique', { table_nom: 'qg_taches', element_id: String(t.id), action: ANNULE, avant: null,
+        apres: { de: h && h.id, echec: String((e && e.message) || e).slice(0, 200) }, par: 'nuit', quand: new Date().toISOString() });
+      if (e && e.concurrence) continue;
+      throw e;
+    }
     await copie(apres, 'deplacee').catch(() => null);
     bilan.passees++; bilan.titres.push(court(t.titre, 60));
   }

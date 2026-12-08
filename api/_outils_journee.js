@@ -235,10 +235,13 @@ export const OUTILS = [
     async run(a) {
       if (String(a.detail || '').trim().length < 15) throw new Error(`Détail manquant : écris en une phrase de quoi parle la tâche (qui, quoi, pourquoi), pour que ${PRENOM} comprenne la carte sans rien ouvrir.`);
       if (String(a.titre || '').trim().length > 60) throw new Error('Titre trop long (' + String(a.titre).trim().length + ' caractères) : 60 maximum. Réécris-le en un verbe + quoi, en mots simples, puis réessaie.');
-      // AGE1 (G31) : une heure précise = un vrai rendez-vous Outlook (un seul rappel, 1 h avant : AGE2), plus une tâche avec heure ;
-      // Outlook injoignable ou refus : la tâche est gardée comme avant (rien n'est perdu)
-      const rdv = await (await import('./_coeur/rdvHeure.js')).rendezVousOutil(a).catch((e) => { console.warn('rendez-vous :', e.message); return null; });
-      if (rdv) return rdv.cree ? avecEcheance(a, String(rdv.date).slice(0, 10), rdv) : rdv;
+      // AGE1 (G31) : une heure précise = un vrai rendez-vous Outlook (un seul rappel, 1 h avant : AGE2), à la place d'une tâche ;
+      // pas posé (créneau pris sans accord, Outlook injoignable, refus) : la tâche est créée quand même, l'heure dans le détail (G2)
+      /** @type {any} */
+      const rdv = await (await import('./_coeur/rdvHeure.js')).rendezVousOutil(a).catch((e) => { console.warn('rendez-vous :', e.message); return { garder: true, note: 'Rendez-vous pas posé (erreur) : tâche gardée avec l’heure. Dis-le.' }; });
+      if (rdv && !rdv.garder) return avecMail(a, rdv.cree ? await avecEcheance(a, String(rdv.date).slice(0, 10), rdv) : rdv, { garder: true });
+      const rdvNote = rdv && rdv.garder ? { rendez_vous_non_pose: rdv.note } : {};
+      if (rdv && rdv.detail) a = { ...a, detail: rdv.detail };
       // 27/11 refonte : le cœur dit d'abord si la tâche existe déjà (mêmes règles que l'écran : même chose formulée
       // autrement = on ne recrée pas ; doute = une question Oui/Non à Franck). Sans réponse du cœur : ancienne vérification.
       const verdict = a.forcer || a.type === 'Agenda' ? null : await verdictTache(a.titre);
@@ -285,14 +288,14 @@ export const OUTILS = [
         catch (e) { console.warn('copie Notion de la tâche :', e.message); }
         if (d && d.length > 10) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
         return avecMail(a, await avecEcheance(a, n.tache.date, { cree: true, id: n.tache.id, titre: n.tache.titre, date: d, domaine: a.domaine || null,
-          projet: projetTrouve, projet_non_trouve: a.projet && !projetTrouve ? a.projet : undefined, ...(copie ? { lien: copie.url } : { note: 'Tâche enregistrée ; la copie Notion a échoué (sans effet sur Mon QG).' }) }), { garder: true });
+          projet: projetTrouve, projet_non_trouve: a.projet && !projetTrouve ? a.projet : undefined, ...rdvNote, ...(copie ? { lien: copie.url } : { note: 'Tâche enregistrée ; la copie Notion a échoué (sans effet sur Mon QG).' }) }), { garder: true });
       }
       const created = await pageNotion();
       const it = toItem(created);
       if (input.type !== 'Agenda') await tacheCreee(it, a); // inscrite aussi dans le cœur (liée par son id Notion)
       if (input.date && String(input.date.start || '').length > 10) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
       return avecMail(a, await avecEcheance(a, it.date ? String(it.date.start).slice(0, 10) : null, { cree: true, id: it.id, titre: it.title, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null,
-        projet: projetTrouve, projet_non_trouve: a.projet && !projetTrouve ? a.projet : undefined, lien: it.url }), { garder: !it.archived });
+        projet: projetTrouve, projet_non_trouve: a.projet && !projetTrouve ? a.projet : undefined, ...rdvNote, lien: it.url }), { garder: !it.archived });
     }
   },
   {

@@ -102,6 +102,7 @@ async function mondeUnJour(jourVoulu = UJ) {
   return { base, horloge, c: coeur({ base, aujourdhui: () => horloge.jour }) };
 }
 const sansCopie = async () => null;
+const sansDossier = async () => [];
 
 test('TAC4 : 5 cas (7e jour reste, 8e jour « Un jour », date limite reste, relance jamais, Annuler revient) → 5 bons, une ligne au journal', async () => {
   const { passerUnJour } = await import('../api/_coeur/unJour.js');
@@ -114,7 +115,7 @@ test('TAC4 : 5 cas (7e jour reste, 8e jour « Un jour », date limite reste, rel
   const tLimite = (await c.creerTache({ titre: 'Préparer le paiement de la taxe', date: ajouterJours(UJ, -12), dossier_id: 'D-TAXE', forcer: true })).tache;
   const tEcheance = (await c.creerTache({ titre: 'Payer la cantine', date: ajouterJours(UJ, -15), source_id: 'echeance:inventee-1', forcer: true })).tache;
   const rel = (await c.creerRelance({ objet: 'Devis de la toiture', contact: 'Toitures Exemple', prochaine: ajouterJours(UJ, -20), forcer: true })).relance;
-  const bilan = await passerUnJour(c, { aujourdhui: UJ, copier: sansCopie });
+  const bilan = await passerUnJour(c, { aujourdhui: UJ, copier: sansCopie, dossiers: sansDossier });
   const t = (id) => base.tables.qg_taches.find((x) => x.id === id);
   let bons = 0;
   assert.equal(t(t7.id).date, ajouterJours(UJ, -7), '7e jour de retard : reste'); bons++;
@@ -132,14 +133,14 @@ test('TAC4 : 5 cas (7e jour reste, 8e jour « Un jour », date limite reste, rel
   const a = await annulerFaitSeul(base, lignes[0].id);
   assert.equal(a.ok, true);
   assert.equal(t(t8.id).date, ajouterJours(UJ, -8), 'Annuler : revient comme avant'); bons++;
-  assert.deepEqual((await passerUnJour(c, { aujourdhui: ajouterJours(UJ, 1), copier: sansCopie })).titres, ['Rappeler le menuisier'], 'le lendemain : le menuisier atteint son 8e jour ; la tâche refusée par Annuler n’est plus déplacée seule à cette date');
+  assert.deepEqual((await passerUnJour(c, { aujourdhui: ajouterJours(UJ, 1), copier: sansCopie, dossiers: sansDossier })).titres, ['Rappeler le menuisier'], 'le lendemain : le menuisier atteint son 8e jour ; la tâche refusée par Annuler n’est plus déplacée seule à cette date');
   assert.equal((await annulerFaitSeul(base, lignes[0].id)).deja, true);
   assert.equal(base.tables.qg_historique.filter((h) => h.action === 'fait_seul_annule').length, 1, 'une ligne pour Annuler');
   assert.equal(base.tables.qg_taches.length, 4, 'rien supprimé (4 tâches créées, 4 gardées)');
   assert.equal(bons, 5);
 });
 
-test('TAC4 : tâche d’un robot ou d’une attente jamais déplacée ; changée entre-temps = laissée ; au plus 25 par passage', async () => {
+test('TAC4 : tâche d’un robot ou d’une attente jamais déplacée ; changée entre-temps = laissée ; au plus 20 par passage', async () => {
   const { aPasserUnJour, lieeAEcheance, MAX_PAR_PASSAGE } = await import('../api/_coeur/unJour.js');
   const vieux = '2026-11-01';
   assert.equal(lieeAEcheance({ source_id: 'appel:rel-1:2026-11-01' }), true, 'tâche « Appeler X » née d’une attente');
@@ -147,7 +148,7 @@ test('TAC4 : tâche d’un robot ou d’une attente jamais déplacée ; changée
   assert.equal(lieeAEcheance({ source_id: 'mail:<abc@exemple.fr>' }), false, 'tâche venue d’un mail : déplaçable');
   const taches = Array.from({ length: 30 }, (_, i) => ({ id: 'T' + i, statut: 'ouverte', date: vieux, titre: 'Tâche ' + i }));
   assert.equal(aPasserUnJour(taches, [], UJ).length, 30);
-  assert.equal(MAX_PAR_PASSAGE, 25);
+  assert.equal(MAX_PAR_PASSAGE, 20, 'pas plus que les 20 lignes « Fait seul » visibles');
   assert.equal(aPasserUnJour([{ id: 'X', statut: 'faite', date: vieux }], [], UJ).length, 0, 'faite : jamais');
 });
 
@@ -163,7 +164,7 @@ test('TAC5 : 0 tâche sans date dans la journée (création, dictée sans date, 
   assert.equal(auj.actions[0].date, UJ, '« aujourd’hui » dit : la journée');
   await c.creerTache({ titre: dite.actions[0].titre, date: dite.actions[0].date, forcer: true });
   await c.creerTache({ titre: 'Vieille tâche oubliée', date: '2026-12-01', forcer: true });
-  await passerUnJour(c, { aujourdhui: UJ, copier: sansCopie });
+  await passerUnJour(c, { aujourdhui: UJ, copier: sansCopie, dossiers: sansDossier });
   const j = maJournee({ taches: base.tables.qg_taches }, UJ);
   const sansDate = new Set(base.tables.qg_taches.filter((t) => !t.date).map((t) => t.id));
   assert.equal(sansDate.size, 3);
@@ -193,4 +194,50 @@ test('TAC6 : question le 31e jour (pas le 30e), une seule fois ; Non = elle rest
   await c.repondre(q2.id, 'Oui');
   assert.equal(base.tables.qg_taches.find((x) => x.id === a.id).date, ajouterJours(horloge.jour, 7), 'Oui : date = aujourd’hui + 7 jours');
   assert.equal(base.tables.qg_taches.filter((x) => x.statut !== 'ouverte').length, 0, 'rien jeté');
+});
+
+// Relecture du 08/12 (G1) : tâches nées d'un mail à date limite et tâches de dossier à date butoir, sur le vrai schéma
+// (source_id « outlook:<id> » et « echeance:outlook:<id> » écrits par _mailtache.js › tacheDuMail ; champ echeance de versDossier).
+test('TAC4 (G1) : mail à date limite (> 7 j : échéance ; ≤ 7 j : « date limite » dans le détail), dossier à date butoir, doute → jamais déplacées', async () => {
+  const { passerUnJour } = await import('../api/_coeur/unJour.js');
+  const { ajouterJours } = await import('../api/_coeur/dates.js');
+  const { base, c } = await mondeUnJour();
+  const vieux = ajouterJours(UJ, -10);
+  const loin = (await c.creerTache({ titre: 'Répondre à l’assurance', date: vieux, source_id: 'outlook:AAMkLOIN', detail: 'Mail de Assurance Exemple <contact@exemple.fr> : attestation', forcer: true })).tache;
+  await c.creerRelance({ genre: 'echeance', objet: 'Répondre à l’assurance', prochaine: ajouterJours(UJ, 3), source_id: 'echeance:outlook:AAMkLOIN', forcer: true });
+  const pres = (await c.creerTache({ titre: 'Envoyer le relevé', date: vieux, source_id: 'outlook:AAMkPRES', detail: 'Mail de Banque Exemple <info@exemple.fr> : relevé · date limite le 15/12', forcer: true })).tache;
+  const dossierButoir = (await c.creerTache({ titre: 'Choisir le carrelage', date: vieux, dossier_id: 'aaaa-bbbb', forcer: true })).tache;
+  const dossierPasse = (await c.creerTache({ titre: 'Ranger le garage', date: vieux, dossier_id: 'cccc-dddd', forcer: true })).tache;
+  const ordinaire = (await c.creerTache({ titre: 'Lire le mail du club', date: vieux, source_id: 'outlook:AAMkSIMPLE', detail: 'Mail du club : programme', forcer: true })).tache;
+  const dossiers = async () => [{ id: 'aaaabbbb', echeance: ajouterJours(UJ, 20) }, { id: 'ccccdddd', echeance: ajouterJours(UJ, -2) }];
+  const b = await passerUnJour(c, { aujourdhui: UJ, copier: sansCopie, dossiers });
+  const t = (x) => base.tables.qg_taches.find((y) => y.id === x.id);
+  assert.equal(t(loin).date, vieux, 'mail à date limite lointaine : son échéance est ouverte, la tâche reste');
+  assert.equal(t(pres).date, vieux, 'mail à date limite proche : « date limite » dans le détail, la tâche reste');
+  assert.equal(t(dossierButoir).date, vieux, 'dossier dont la date butoir n’est pas passée : reste');
+  assert.equal(t(dossierPasse).date, null, 'date butoir passée : déplaçable');
+  assert.equal(t(ordinaire).date, null, 'mail sans date limite : déplaçable');
+  assert.deepEqual(b.titres.sort(), ['Lire le mail du club', 'Ranger le garage']);
+  // fiches des dossiers illisibles : dans le doute, aucune tâche de dossier n'est déplacée
+  const autre = await mondeUnJour();
+  const td = (await autre.c.creerTache({ titre: 'Appeler le notaire', date: vieux, dossier_id: 'eeee', forcer: true })).tache;
+  await passerUnJour(autre.c, { aujourdhui: UJ, copier: sansCopie, dossiers: async () => null });
+  assert.equal(autre.base.tables.qg_taches.find((y) => y.id === td.id).date, vieux, 'doute : pas déplacée');
+});
+
+test('TAC4 (relecture) : la ligne « Fait seul » est écrite avant le déplacement ; tâche changée entre-temps = laissée, ligne retirée de l’accueil', async () => {
+  const { passerUnJour } = await import('../api/_coeur/unJour.js');
+  const { faitsSeuls } = await import('../api/_coeur/faitSeul.js');
+  const { ajouterJours } = await import('../api/_coeur/dates.js');
+  const { base, c } = await mondeUnJour();
+  const tc = (await c.creerTache({ titre: 'Tâche changée pendant le passage', date: ajouterJours(UJ, -9), forcer: true })).tache;
+  const ordre = [];
+  const inserer = base.inserer.bind(base), modifier = base.modifier.bind(base);
+  base.inserer = async (tb, l) => { if (tb === 'qg_historique') ordre.push(l.action); return inserer(tb, l); };
+  base.modifier = async (tb, id, p, v) => { if (tb === 'qg_taches') { ordre.push('deplace'); throw Object.assign(new Error('modifié entre-temps'), { concurrence: true }); } return modifier(tb, id, p, v); };
+  const b = await passerUnJour(c, { aujourdhui: UJ, copier: sansCopie, dossiers: sansDossier });
+  assert.deepEqual(ordre, ['fait_seul', 'deplace', 'fait_seul_annule'], 'ligne d’abord ; échec = ligne « annulé »');
+  assert.equal(b.passees, 0);
+  assert.equal(base.tables.qg_taches.find((x) => x.id === tc.id).date, ajouterJours(UJ, -9));
+  assert.equal((await faitsSeuls(base)).length, 0, 'rien à « Annuler » sur l’accueil');
 });
