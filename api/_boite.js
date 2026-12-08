@@ -108,9 +108,17 @@ async function g(at, url, opts = {}) {
   return r;
 }
 
+// En-tête Authentication-Results du mail : true si SPF, DMARC ou l’authentification composite d’Exchange a échoué net
+async function authentEchouee(at, id) {
+  const r = await g(at, `/me/messages/${encodeURIComponent(id)}?$select=internetMessageHeaders`).catch((e) => { if (e.reconnect) throw e; return null; });
+  if (!r || !r.ok) return false;
+  const h = ((await r.json()).internetMessageHeaders || []).filter((x) => /^authentication-results$/i.test(x.name)).map((x) => x.value).join(' ');
+  return /\b(?:spf|dmarc|compauth)=fail\b/i.test(h); // « softfail » (scanner, relais) ne suffit pas à refuser
+}
+
 // Un passage : les mails envoyés à l'adresse de rangement, pas encore rangés (au plus 4 pièces jointes par passage)
 export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
-  const { listerPJ, lireContenu, envoyerOneDrive } = await import('./_pj.js');
+  const { listerPJ, lireContenu, envoyerOneDrive, textePDF } = await import('./_pj.js');
   const r = await g(at, '/me/mailFolders/inbox/messages?$select=id,subject,from,toRecipients,ccRecipients,receivedDateTime,hasAttachments,categories,bodyPreview&$orderby=receivedDateTime desc&$top=60');
   if (!r.ok) throw new Error('Outlook ' + r.status);
   const mails = ((await r.json()).value || []).filter((m) => !(m.categories || []).includes(CATEGORIE)
@@ -123,7 +131,9 @@ export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
     // config/profil.json) : son mot décide du dossier, comme avant. Mail de quelqu'un d'autre : son sujet ne décide jamais
     // de rien, et seul un PDF ou une facture XML qui porte vendeur, date, montant et numéro est rangé (le reste est écarté, dit).
     const de = String(((m.from || {}).emailAddress || {}).address || '');
-    const deMoi = RE_MES_ADRESSES.test(de);
+    // relecture du 08/12 : l'adresse devient publique ; un expéditeur imité (« de Franck » refusé par SPF, DKIM ou DMARC) est
+    // traité comme un inconnu (en-tête Authentication-Results lu, jamais deviné)
+    const deMoi = RE_MES_ADRESSES.test(de) && !(await authentEchouee(at, m.id));
     const commentaire = deMoi ? commentaireDe(m.subject, m.bodyPreview) : '';
     const pjs = m.hasAttachments ? (await listerPJ(at, m.id)).filter((x) => !(x.image && x.taille_ko < 30) && (deMoi || !x.image)) : [];
     if (!deMoi && !pjs.length) ecartes.push(`${de} « ${String(m.subject || '').slice(0, 60)} » : pas de facture jointe (PDF ou XML)`);
@@ -136,12 +146,16 @@ export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
       const buf = Buffer.from(await rb.arrayBuffer());
       const lu = /** @type {any} */ (await lireContenu(x.type, buf, { fin: Date.now() + 25000, nom: x.nom || x.name || '' }).catch(() => ({})));
       const texte = [lu.emetteur, lu.bien_ou_sujet, lu.resume, lu.texte].filter(Boolean).join(' ');
+      // relecture du 08/12 : pour un inconnu, les mentions sont lues dans le TEXTE BRUT du PDF (jamais les champs devinés), le
+      // vendeur par un SIREN, SIRET ou n° de TVA écrit ; la pièce va toujours dans le dossier d'arrivée (« À classer ») avec la
+      // question : un inconnu ne range jamais rien lui-même dans la compta
       if (!deMoi) {
-        const p = mentionsPiece(`${lu.texte || ''} ${lu.date || ''} ${lu.montant || ''}`, { vendeur: lu.emetteur || '' });
-        if (!p.ok) { ecartes.push(`${de} « ${x.nom || ''} » : pas une facture (manque ${p.manque.join(', ')})`); continue; }
+        const brut = /pdf/i.test(String(x.type || '')) || /\.pdf$/i.test(x.nom || '') ? ((await textePDF(buf)) || []).join('\n') : '';
+        const p = mentionsPiece(brut);
+        if (!p.ok) { ecartes.push(`${de} « ${x.nom || ''} » : pas une facture lisible (manque ${p.manque.join(', ')})`); continue; }
       }
       const jour = dateDoc(lu, m.receivedDateTime);
-      const d = destination(commentaire, texte, jour);
+      const d = deMoi ? destination(commentaire, texte, jour) : { entite: null, dossier: COMMUN.dossierArrivee, nature: nature(texte) };
       const ext = (/\.[a-z0-9]{2,5}$/i.exec(x.nom || '') || [''])[0].toLowerCase();
       const nom = nomDoc({ jour, emetteur: lu.emetteur || '', objet: objetDe(commentaire, lu), montant: lu.montant, entite: d.entite, ext });
       // même document déjà rangé (envoyé puis transféré) : même taille dans le dossier = doublon, pas de 2e copie

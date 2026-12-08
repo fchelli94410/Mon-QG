@@ -2,7 +2,7 @@
 // et un mail ne compte comme pièce que s'il porte vendeur, date, montant et numéro.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { centimesDans, numeroDans, dateDans, mentionsPiece, motDeRecherche, cibles, bienDuCompte, dossierPour, nomPiece, ciblerNuit, ESSAIS_MAX } from '../api/_compta_cibler.js';
+import { centimesDans, numeroDans, dateDans, mentionsPiece, motDeRecherche, cibles, bienDuCompte, dossierPour, nomPiece, ciblerNuit, ESSAIS_MAX, totauxDans, datesDans, dateDeLaPiece, nomPasse } from '../api/_compta_cibler.js';
 import { lireNomRange } from '../api/_nom_range.js';
 
 test('montants lus au centime, jamais une date', () => {
@@ -15,6 +15,8 @@ test('numéro, date et mentions d’une vraie pièce', () => {
   assert.equal(numeroDans('Facture n° HST-2026-1234'), 'HST-2026-1234');
   assert.equal(numeroDans('Order #112-3456789-1234567'), '112-3456789-1234567');
   assert.equal(numeroDans('Votre facture est disponible'), null);
+  assert.equal(numeroDans('Paiement reçu 03/12/2026'), null); // relecture : jamais une date
+  assert.equal(numeroDans('Merci pour votre commande 2026'), null); // ni une année
   assert.ok(dateDans('le 3 décembre 2026') && dateDans('Dec 3, 2026') && dateDans('03/12/2026') && dateDans('2026-12-03'));
   assert.equal(dateDans('sans date'), false);
   const notif = mentionsPiece('Votre facture Hostinger est disponible. Connectez-vous à votre espace.', { vendeur: 'Hostinger' });
@@ -30,6 +32,26 @@ test('mot cherché : le mot utile le plus long du marchand', () => {
   assert.equal(motDeRecherche('amazon payments europe'), 'amazon');
   assert.equal(motDeRecherche('Leroy Merlin France'), 'leroy');
   assert.equal(motDeRecherche('sas'), null);
+  assert.equal(motDeRecherche('amzn mktp'), 'amazon'); // abrégé bancaire (config/pointage.json › rechercheMails)
+});
+
+test('total : seulement le montant écrit après un libellé de total (jamais HT, TVA, taux, ligne)', () => {
+  const t = 'Article 2 x 50,00 €\nTotal HT 100,00 €\nTVA 20,00 % 20,00 €\nTotal TTC 120,00 €';
+  assert.deepEqual([...totauxDans(t)], [12000]);
+  assert.deepEqual([...totauxDans('Montant payé : 45,00 €')], [4500]);
+  assert.deepEqual([...totauxDans('Amount paid €12.99')], [1299]);
+  assert.equal(totauxDans('Prix 45,00 €').size, 0);
+});
+
+test('date de la pièce : lue, étiquetée d’abord, et seulement si le pointage l’accepte', () => {
+  assert.deepEqual(datesDans('Facture du 12/03/2026, échéance 2026-04-11, 3 mars 2026').map((d) => d.date), ['2026-03-12', '2026-04-11', '2026-03-03']);
+  const c = { marchand: 'edf clients', montant: 45, entite: 'LMNP', libelle: 'CB EDF CLIENTS 10/03', date: '2026-03-10' };
+  const passe = (d) => nomPasse(c, nomPiece(c, d, { entite: 'Saint-Maurice' }));
+  assert.equal(passe('2026-03-05'), true);
+  assert.equal(passe('2026-03-25'), false); // pièce datée après le débit au-delà de la fenêtre facture
+  assert.equal(dateDeLaPiece('Date de facture : 05/03/2026. Période du 01/02/2026 au 28/02/2026', passe), '2026-03-05');
+  assert.equal(dateDeLaPiece('Émise le 05/03/2026 ; facture du 06/03/2026', passe), null); // deux dates étiquetées : à vérifier
+  assert.equal(dateDeLaPiece('Rien de daté', passe), null);
 });
 
 const L = (o) => ({ compte: 'BRED', date: '2026-03-10', montant: 45, libelle: 'CB EDF CLIENTS 10/03', statut: 'à justifier', ...o });
@@ -54,18 +76,21 @@ test('dossier : le bien seulement si le compte n’en paie qu’un (réglage lu)
   const ca = dossierPour({ entite: 'LMNP', compte: 'Crédit Agricole', date: '2026-03-10' }, fraisDu);
   assert.ok(ca.dossier.endsWith('LMNP26/Justificatifs à classer') && ca.sur === false);
   assert.deepEqual(dossierPour({ entite: 'FCI', compte: 'FCI', date: '2026-05-02' }, fraisDu), { dossier: 'FRAIS/FCI/2026-05', entite: 'FCI', sur: true });
-  const nom = nomPiece({ marchand: 'edf', montant: 45, entite: 'LMNP' }, '2026-03-12T08:00:00Z', { entite: 'Saint-Maurice' });
+  assert.equal(dossierPour({ entite: 'Chelsy', compte: 'Chelsy', date: '2026-05-02' }, fraisDu).entite, 'Chelsy Invest'); // relecture : nom court du pointage
+  const nom = nomPiece({ marchand: 'edf', montant: 45, entite: 'LMNP' }, '2026-03-12', { entite: 'Saint-Maurice' });
   const lu = lireNomRange(nom, ['Saint-Maurice']);
   assert.equal(lu.centimes, 4500);
   assert.match(nom, /^2026-03-12 - Edf - Facture - 45,00 EUR - Saint-Maurice\.pdf$/);
 });
 
 // Faux Outlook : messages, pièces jointes, corps ; OneDrive : envoyerOneDrive simulé
-function faux({ messages, pieces = {}, corps = {} }) {
+function faux({ messages, pieces = {}, corps = {}, drive = [] }) {
   const appels = [];
   globalThis.fetch = async (url, o = {}) => {
     const u = decodeURIComponent(String(url)); appels.push(u);
     const json = (v, status = 200) => ({ ok: status < 400, status, json: async () => v, arrayBuffer: async () => new ArrayBuffer(8) });
+    if (u.includes('/me/mailFolders/')) return json({ id: 'dossier-' + u.split('/me/mailFolders/')[1].split('?')[0] });
+    if (u.includes('/me/drive/root:')) return json({ value: drive });
     if (u.includes('/me/messages?$search=')) return json({ value: messages });
     const m = /\/me\/messages\/([^/?]+)\/attachments\/([^/]+)\/\$value/.exec(u);
     if (m) return { ok: true, status: 200, arrayBuffer: async () => Buffer.from(pieces[m[1]] || '') };
@@ -92,25 +117,25 @@ const deps = (pointage, etat = {}) => {
     }
   };
 };
-const mail = (id, recu, sujet = 'Votre facture EDF') => ({ id, subject: sujet, receivedDateTime: recu, hasAttachments: id.startsWith('pdf'), from: { emailAddress: { name: 'EDF', address: 'factures@edf.fr' } }, webLink: 'https://outlook/' + id });
+const mail = (id, recu, sujet = 'Votre facture EDF', dossier = 'inbox') => ({ id, parentFolderId: dossier, internetMessageId: '<' + id + '>', subject: sujet, receivedDateTime: recu, hasAttachments: id.startsWith('pdf'), from: { emailAddress: { name: 'EDF', address: 'factures@edf.fr' } }, webLink: 'https://outlook/' + id });
 
 test('une seule facture au montant exact : rangée dans le dossier du bien, nom relié par le pointage', async () => {
   const pointage = { lignes: [L({ cle: 'a' })] };
   faux({ messages: [mail('pdf1', '2026-03-12T08:00:00Z'), mail('pdf2', '2026-03-13T08:00:00Z'), mail('pdf3', '2026-06-30T08:00:00Z')],
-    pieces: { pdf1: 'EDF Facture n° 1234 du 12/03/2026 Total TTC 45,00 €', pdf2: 'EDF Facture n° 1299 du 13/03/2026 Total TTC 54,00 €', pdf3: 'EDF 45,00 €' } });
+    pieces: { pdf1: 'EDF Facture n° 1234 du 08/03/2026 Total TTC 45,00 €', pdf2: 'EDF Facture n° 1299 du 09/03/2026 Total TTC 54,00 €', pdf3: 'EDF Total 45,00 €' } });
   const d = deps(pointage);
   const r = await ciblerNuit(d.o);
   assert.equal(r.ok, true);
   assert.equal(r.ranges.length, 1);
   assert.equal(d.deposes.length, 1);
   assert.match(d.deposes[0].dossier, /LMNP26\/Saint-Maurice$/);
-  assert.match(d.deposes[0].nom, /^2026-03-12 - Edf Clients - Facture - 45,00 EUR - Saint-Maurice\.pdf$/);
+  assert.match(d.deposes[0].nom, /^2026-03-08 - Edf Clients - Facture - 45,00 EUR - Saint-Maurice\.pdf$/);
   assert.match(d.ecrit['cibler:2026'].a.range, /Saint-Maurice/);
 });
 
 test('deux pièces possibles : rien rangé, pistes gardées pour la revue finale', async () => {
   faux({ messages: [mail('pdf1', '2026-03-12T08:00:00Z'), mail('pdf2', '2026-03-20T08:00:00Z')],
-    pieces: { pdf1: 'EDF Facture 1 45,00 €', pdf2: 'EDF Facture 2 45,00 €' } });
+    pieces: { pdf1: 'EDF Facture du 05/03/2026 Total 45,00 €', pdf2: 'EDF Facture du 06/03/2026 Total 45,00 €' } });
   const d = deps({ lignes: [L({ cle: 'a' })] });
   const r = await ciblerNuit(d.o);
   assert.equal(r.ranges.length, 0);
@@ -127,7 +152,7 @@ test('mail sans PDF : une notification n’est jamais une pièce ; un reçu comp
   assert.equal(r.ranges.length, 0);
   assert.equal(r.rien, 1);
   assert.equal(d.ecrit['cibler:2026'].a.n, 1);
-  faux({ messages: [mail('m1', '2026-03-11T08:00:00Z', 'Reçu EDF')], corps: { m1: 'Reçu n° R-2026-881 du 11/03/2026. Montant payé : 45,00 €' } });
+  faux({ messages: [mail('m1', '2026-03-11T08:00:00Z', 'Reçu EDF')], corps: { m1: 'Reçu n° R-2026-881 du 09/03/2026. Montant payé : 45,00 €' } });
   d = deps({ lignes: [L({ cle: 'a' })] });
   r = await ciblerNuit(d.o);
   assert.equal(r.ranges.length, 1);
@@ -135,7 +160,7 @@ test('mail sans PDF : une notification n’est jamais une pièce ; un reçu comp
 });
 
 test('compte qui paie plusieurs biens : rangé dans « Justificatifs à classer », dit', async () => {
-  faux({ messages: [mail('pdf1', '2026-03-12T08:00:00Z')], pieces: { pdf1: 'EDF Facture n° 1234 du 12/03/2026 Total TTC 45,00 €' } });
+  faux({ messages: [mail('pdf1', '2026-03-12T08:00:00Z')], pieces: { pdf1: 'EDF Facture n° 1234 du 08/03/2026 Total TTC 45,00 €' } });
   const d = deps({ lignes: [L({ cle: 'a', compte: 'Crédit Agricole' })] });
   const r = await ciblerNuit(d.o);
   assert.equal(r.ranges[0].aClasser, true);
@@ -147,4 +172,36 @@ test('sans connexion : erreur dite, rien d’écrit ; sans pointage : message', 
   assert.equal((await ciblerNuit({ ...d.o, jeton: async () => null })).ok, false);
   assert.match((await ciblerNuit({ ...d.o, lmnp: { pointageChemin: () => 'p', contenuJson: async () => null } })).message, /pas de pointage/);
   assert.deepEqual(d.ecrit, {});
+});
+
+test('copie dans « Éléments envoyés » ou même mail en double : une seule pièce ; date hors fenêtre : piste « à vérifier »', async () => {
+  faux({ messages: [mail('pdf1', '2026-03-12T08:00:00Z'), mail('pdf2', '2026-03-12T09:00:00Z', 'TR: Votre facture EDF', 'dossier-sentitems')],
+    pieces: { pdf1: 'EDF Facture du 08/03/2026 Total 45,00 €', pdf2: 'EDF Facture du 08/03/2026 Total 45,00 €' } });
+  let d = deps({ lignes: [L({ cle: 'a' })] });
+  let r = await ciblerNuit(d.o);
+  assert.equal(r.ranges.length, 1);
+  faux({ messages: [mail('pdf1', '2026-03-15T08:00:00Z')], pieces: { pdf1: 'EDF Facture du 30/03/2026 Total 45,00 €' } });
+  d = deps({ lignes: [L({ cle: 'a' })] });
+  r = await ciblerNuit(d.o);
+  assert.equal(r.ranges.length, 0);
+  assert.match(r.pistes[0].pourquoi, /date de la pièce à vérifier/);
+});
+
+test('même pièce déjà dans le dossier (même taille) : pas de 2e copie', async () => {
+  const texte = 'EDF Facture du 08/03/2026 Total 45,00 €';
+  faux({ messages: [mail('pdf1', '2026-03-12T08:00:00Z')], pieces: { pdf1: texte }, drive: [{ name: 'facture edf.pdf', size: Buffer.from(texte).length }] });
+  const d = deps({ lignes: [L({ cle: 'a' })] });
+  const r = await ciblerNuit(d.o);
+  assert.equal(r.ranges[0].deja, true);
+  assert.equal(d.deposes.length, 0);
+});
+
+test('une panne sur un débit n’arrête pas les autres ; l’état est écrit', async () => {
+  faux({ messages: [mail('pdf1', '2026-03-12T08:00:00Z')], pieces: { pdf1: 'EDF Facture du 08/03/2026 Total 45,00 €' } });
+  const d = deps({ lignes: [L({ cle: 'a' }), L({ cle: 'b', date: '2026-03-11', montant: 46 })] });
+  d.o.pj.envoyerOneDrive = async () => { throw new Error('OneDrive 503'); };
+  const r = await ciblerNuit(d.o);
+  assert.equal(r.erreurs.length, 1);
+  assert.equal(d.ecrit['cibler:2026'].a.erreur, 'OneDrive 503');
+  assert.ok(d.ecrit['cibler:2026'].b);
 });
