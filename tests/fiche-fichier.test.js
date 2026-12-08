@@ -75,3 +75,14 @@ test('op robot pieces-fiche : réservée au robot GitHub, sans OneDrive', async 
   assert.equal(code, 200);
   assert.equal(jeton, 0, 'aucun jeton OneDrive demandé');
 });
+
+test('pieces.yml : entrée « fiche » = seul le job fiche tourne ; la nuit reste identique', async () => {
+  const { readFileSync } = await import('node:fs');
+  const y = readFileSync(new URL('../.github/workflows/pieces.yml', import.meta.url), 'utf8');
+  assert.match(y, /  fiche:\n(?:.*\n){0,2}    if: inputs\.fiche/);
+  assert.match(y, /  fiches:\n    if: \$\{\{ !inputs\.fiche \}\}/);
+  for (const job of ['lent', 'empreintes', 'taux', 'controle', 'export']) {
+    const bloc = y.split(`\n  ${job}:\n`)[1].split('\n  ')[0] + y.split(`\n  ${job}:\n`)[1].split('\n    steps:')[0];
+    assert.match(bloc, /!inputs\.fiche/, job);
+  }
+});
