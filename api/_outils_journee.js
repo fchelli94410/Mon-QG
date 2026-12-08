@@ -227,6 +227,7 @@ export const OUTILS = [
         duree_min: { type: 'number', description: 'Durée estimée en minutes.' },
         projet: { type: 'string', description: 'Nom (ou début du nom) du projet parent, si la tâche en fait partie.' },
         type: { type: 'string', enum: ['Tâche', 'Agenda'], description: 'Par défaut : Tâche.' },
+        forcer_creneau: { type: 'boolean', description: `Seulement si ${PRENOM} a dit Oui pour poser le rendez-vous par-dessus un autre déjà dans l’agenda (créneau pris).` },
         forcer: { type: 'boolean', description: `À mettre à true seulement si ${PRENOM} confirme que c’est une AUTRE tâche qu’une tâche proche déjà existante.` },
         noublie: { type: 'string', maxLength: 140, description: `Un seul rappel vraiment utile que ${PRENOM} a donné pour cette tâche (ex. « prendre les photos d'identité » pour le passeport), affiché sous la carte dans Mon QG. Jamais un rappel évident ; vide si rien d'utile.` }
       }
@@ -239,14 +240,15 @@ export const OUTILS = [
       // pas posé (créneau pris sans accord, Outlook injoignable, refus) : la tâche est créée quand même, l'heure dans le détail (G2)
       /** @type {any} */
       const rdv = await (await import('./_coeur/rdvHeure.js')).rendezVousOutil(a).catch((e) => { console.warn('rendez-vous :', e.message); return { garder: true, note: 'Rendez-vous pas posé (erreur) : tâche gardée avec l’heure. Dis-le.' }; });
-      if (rdv && !rdv.garder) return avecMail(a, rdv.cree ? await avecEcheance(a, String(rdv.date).slice(0, 10), rdv) : rdv, { garder: true });
+      // posé ou déjà dans l'agenda : le mail est rangé comme traité (même chemin qu'une tâche faite), il n'attend aucune tâche
+      if (rdv && !rdv.garder) return avecMail(a, rdv.cree ? await avecEcheance(a, String(rdv.date).slice(0, 10), rdv) : rdv);
       const rdvNote = rdv && rdv.garder ? { rendez_vous_non_pose: rdv.note } : {};
       if (rdv && rdv.detail) a = { ...a, detail: rdv.detail };
       // 27/11 refonte : le cœur dit d'abord si la tâche existe déjà (mêmes règles que l'écran : même chose formulée
       // autrement = on ne recrée pas ; doute = une question Oui/Non à Franck). Sans réponse du cœur : ancienne vérification.
       const verdict = a.forcer || a.type === 'Agenda' ? null : await verdictTache(a.titre);
-      if (verdict && verdict.verdict === 'meme') return { cree: false, deja: true, raison: `Cette tâche existe déjà : ne la recrée pas. Pour la déplacer ou la cocher, modifier_tache avec son id. Dis à ${PRENOM} : « Déjà dans ta liste. »`, existante: verdict.proche };
-      if (verdict && verdict.verdict === 'doute') return { cree: false, doublon_possible: true, raison: `Tâche proche déjà ouverte. Pose UNE question Oui/Non à ${PRENOM} : « C’est la même que « … » ? ». Oui = ne recrée pas. Non = renvoie avec forcer=true.`, proches: [verdict.proche] };
+      if (verdict && verdict.verdict === 'meme') return { ...rdvNote, cree: false, deja: true, raison: `Cette tâche existe déjà : ne la recrée pas. Pour la déplacer ou la cocher, modifier_tache avec son id. Dis à ${PRENOM} : « Déjà dans ta liste. »`, existante: verdict.proche };
+      if (verdict && verdict.verdict === 'doute') return { ...rdvNote, cree: false, doublon_possible: true, raison: `Tâche proche déjà ouverte. Pose UNE question Oui/Non à ${PRENOM} : « C’est la même que « … » ? ». Oui = ne recrée pas. Non = renvoie avec forcer=true.`, proches: [verdict.proche] };
       if (!a.forcer && !verdict) {
         // anti-doublon : une tâche ouverte avec 2 mots-clés en commun, ou un titre inclus dans l’autre
         const mots = (t) => norm(t).split(/[^a-z0-9]+/).filter((m) => m.length > 3);
@@ -257,7 +259,7 @@ export const OUTILS = [
           const com = mots(i.title).filter((m) => mien.includes(m));
           return (n && (n.includes(vu) || vu.includes(n))) || com.length >= 2;
         });
-        if (proches.length) return { cree: false, doublon_possible: true, raison: 'Tâche proche déjà ouverte. Si c’est la même, ne la recrée pas. Si c’est une autre, renvoie avec forcer=true.', proches: proches.slice(0, 5).map((i) => ({ id: i.id, titre: i.title, date: i.date ? i.date.start : null })) };
+        if (proches.length) return { ...rdvNote, cree: false, doublon_possible: true, raison: 'Tâche proche déjà ouverte. Si c’est la même, ne la recrée pas. Si c’est une autre, renvoie avec forcer=true.', proches: proches.slice(0, 5).map((i) => ({ id: i.id, titre: i.title, date: i.date ? i.date.start : null })) };
       }
       const input = { title: a.titre, type: a.type === 'Agenda' ? 'Agenda' : 'Tâche' };
       if (a.date) input.date = { start: parisDate(a.date) };

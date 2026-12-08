@@ -11,7 +11,7 @@
 // tâche née d'une échéance, d'une attente ou d'un robot (source_id autre que mail:, outlook:, lire:, petit: ; source robot ou
 // garde) ; tâche d'un mail avec date limite (échéance « echeance:outlook:<id> » ouverte, ou « date limite » écrite dans le détail
 // comme le fait _mailtache.js › tacheDuMail quand la limite est à 7 jours ou moins) ; tâche rangée dans un dossier qui a une
-// échéance ouverte ou une date butoir pas encore passée (_dossiers.js › versDossier, champ echeance). Dans le doute (dossiers
+// échéance ouverte ou une date butoir (passée ou future : un dossier en retard est urgent) (_dossiers.js › versDossier, champ echeance). Dans le doute (dossiers
 // illisibles), une tâche de dossier n'est PAS déplacée (relecture du 08/12, G1).
 import { ecartJours, jourParis } from './dates.js';
 import { unJourAReproposer } from './regles.js';
@@ -34,7 +34,7 @@ const DATE_LIMITE = /date limite|dernier délai/i; // texte écrit par _mailtach
 export function contexteEcheances(relances, aujourdhui, dossiers = []) {
   const ouvertes = (relances || []).filter((r) => r.statut === 'ouverte' && r.genre === 'echeance');
   const dossiersEcheance = new Set(ouvertes.filter((r) => r.dossier_id).map((r) => idDossier(r.dossier_id)));
-  for (const d of dossiers || []) if (d && d.echeance && String(d.echeance).slice(0, 10) >= aujourdhui) dossiersEcheance.add(idDossier(d.id));
+  for (const d of dossiers || []) if (d && d.echeance) dossiersEcheance.add(idDossier(d.id)); // passée ou future : un dossier en retard est urgent
   const mails = new Set(ouvertes.map((r) => String(r.source_id || '')).filter((s) => s.startsWith('echeance:')).map((s) => s.slice(9)));
   return { dossiersEcheance, mails, dossiersInconnus: dossiers === null };
 }

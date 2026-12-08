@@ -198,7 +198,7 @@ test('TAC6 : question le 31e jour (pas le 30e), une seule fois ; Non = elle rest
 
 // Relecture du 08/12 (G1) : tâches nées d'un mail à date limite et tâches de dossier à date butoir, sur le vrai schéma
 // (source_id « outlook:<id> » et « echeance:outlook:<id> » écrits par _mailtache.js › tacheDuMail ; champ echeance de versDossier).
-test('TAC4 (G1) : mail à date limite (> 7 j : échéance ; ≤ 7 j : « date limite » dans le détail), dossier à date butoir, doute → jamais déplacées', async () => {
+test('TAC4 (G1) : mail à date limite (> 7 j : échéance ; ≤ 7 j : « date limite » dans le détail), dossier à date butoir (passée ou future), doute → jamais déplacées', async () => {
   const { passerUnJour } = await import('../api/_coeur/unJour.js');
   const { ajouterJours } = await import('../api/_coeur/dates.js');
   const { base, c } = await mondeUnJour();
@@ -215,9 +215,9 @@ test('TAC4 (G1) : mail à date limite (> 7 j : échéance ; ≤ 7 j : « date li
   assert.equal(t(loin).date, vieux, 'mail à date limite lointaine : son échéance est ouverte, la tâche reste');
   assert.equal(t(pres).date, vieux, 'mail à date limite proche : « date limite » dans le détail, la tâche reste');
   assert.equal(t(dossierButoir).date, vieux, 'dossier dont la date butoir n’est pas passée : reste');
-  assert.equal(t(dossierPasse).date, null, 'date butoir passée : déplaçable');
+  assert.equal(t(dossierPasse).date, vieux, 'date butoir passée : reste aussi (un dossier en retard est urgent)');
   assert.equal(t(ordinaire).date, null, 'mail sans date limite : déplaçable');
-  assert.deepEqual(b.titres.sort(), ['Lire le mail du club', 'Ranger le garage']);
+  assert.deepEqual(b.titres, ['Lire le mail du club']);
   // fiches des dossiers illisibles : dans le doute, aucune tâche de dossier n'est déplacée
   const autre = await mondeUnJour();
   const td = (await autre.c.creerTache({ titre: 'Appeler le notaire', date: vieux, dossier_id: 'eeee', forcer: true })).tache;

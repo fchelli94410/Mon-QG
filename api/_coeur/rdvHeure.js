@@ -7,7 +7,8 @@
 // et verifierRendezVous (même rendez-vous = rien de plus ; un autre rendez-vous sur le créneau = pas posé seul, règle P2).
 // Outlook injoignable, refus ou créneau pris : pas de rendez-vous, l'appelant garde la chose (une tâche avec l'heure), jamais de
 // perte (relecture du 08/12, G2). Ne comptent pas pour le créneau : « toute la journée », « libre » (showAs free) et les événements
-// techniques de Mon QG (« Retiré : », « Tâche : »). forcer = l'utilisateur a dit Oui au chevauchement (P2).
+// techniques de Mon QG (« Retiré : », « Tâche : »). forcer = l'utilisateur a dit Oui au chevauchement (P2) : l'outil le reçoit par
+// forcer_creneau (forcer de l'outil sert au doublon de tâche, jamais au créneau).
 import { preparerRendezVous, verifierRendezVous } from './index.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
@@ -100,13 +101,13 @@ export async function rendezVousDepuisNotion(titre, start, deps) {
  * vrai rendez-vous. Renvoie la réponse de l'outil ; { garder: true, note, detail } quand le rendez-vous n'est pas posé (créneau
  * pris sans accord, Outlook injoignable ou refus) : l'appelant crée la tâche avec l'heure dans le détail et dit pourquoi ;
  * null sans heure (une tâche ordinaire).
- * @param {{ titre: string, date?: string, detail?: string, duree_min?: number, fuseau?: string, forcer?: boolean }} a
+ * @param {{ titre: string, date?: string, detail?: string, duree_min?: number, fuseau?: string, forcer_creneau?: boolean }} a
  * @param {{ jeton?: () => Promise<string | null>, lire?: typeof fetch }} [deps]
  */
 export async function rendezVousOutil(a, deps) {
   const d = String((a && a.date) || '');
   if (d.length <= 10) return null;
-  const res = await poserRendezVous({ titre: a.titre, date: d.slice(0, 10), heure: d.slice(11, 16), duree_min: a.duree_min || 60, detail: a.detail || null, fuseau: a.fuseau || null, forcer: !!a.forcer }, deps);
+  const res = await poserRendezVous({ titre: a.titre, date: d.slice(0, 10), heure: d.slice(11, 16), duree_min: a.duree_min || 60, detail: a.detail || null, fuseau: a.fuseau || null, forcer: a.forcer_creneau === true }, deps);
   const quand = res.date ? `${res.date}T${res.heure}` : d;
   if (res.pose) return { cree: true, rendez_vous: true, titre: res.titre, date: quand, note: 'Vrai rendez-vous dans l’agenda Outlook, rappel 1 h avant (pas de tâche).' };
   if (res.raison === 'existe') return { cree: false, deja: true, rendez_vous: true, raison: `Déjà dans l’agenda : « ${res.titre} ». Dis : « Déjà dans ton agenda. »` };
@@ -116,6 +117,6 @@ export async function rendezVousOutil(a, deps) {
   const detail = `${String(a.detail || '').trim()} · Rendez-vous prévu à ${hh} (pas encore dans l’agenda Outlook : ${pourquoi})`.slice(0, 400);
   return { garder: true, chevauchement: res.raison === 'chevauchement', detail,
     note: res.raison === 'chevauchement'
-      ? `${pourquoi} : le rendez-vous n’est pas posé seul, la tâche est gardée avec l’heure. Pose UNE question Oui/Non : « Je pose quand même le rendez-vous ? ». Oui = renvoie ajouter_tache avec forcer=true, puis efface cette tâche (modifier_tache, effacer).`
+      ? `${pourquoi} : le rendez-vous n’est pas posé seul, la tâche est gardée avec l’heure. Pose UNE question Oui/Non : « Je pose quand même le rendez-vous ? ». Oui = renvoie ajouter_tache avec forcer_creneau=true, puis efface cette tâche (modifier_tache, effacer).`
       : `${pourquoi} : rendez-vous pas posé, la tâche est gardée avec l’heure dans le détail. Dis-le.` };
 }
