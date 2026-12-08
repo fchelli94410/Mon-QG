@@ -108,7 +108,8 @@ export const OUTILS = [
         etape: { type: 'integer', minimum: 1, maximum: 4 },
         tour: { type: 'integer', minimum: 1, maximum: 3 },
         regle_coach: { type: 'array', items: { type: 'string' }, description: "Id des questions (question_du_moment de lire_en_premier) que cette ligne règle : elles passent « Traité » et quittent l'accueil tout de suite. Sans titre : ferme seulement ces questions." },
-        reponse: { type: 'string', enum: ['Oui', 'Non', 'Autre'], description: `Réponse claire de ${PRENOM} à ces questions, si elle existe.` }
+        reponse: { type: 'string', enum: ['Oui', 'Non', 'Autre'], description: `Réponse claire de ${PRENOM} à ces questions, si elle existe.` },
+        tirage: { type: 'string', pattern: '^\\d{4}-\\d{2}$', description: 'MES3 : mois du tirage (AAAA-MM, vu dans mon_journal › mesures.tirage) dont cette Activité donne le résultat de ta vérification contre la boîte mail ; écris dans le Résumé « N écart(s) » et lesquels.' }
       }
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
@@ -148,7 +149,8 @@ export const OUTILS = [
       props.Quand = { date: { start: new Date().toISOString() } };
       if (a.type === 'Objectif' && !a.statut) props.Statut = { select: { name: 'En cours' } };
       const created = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
-      return avecCoach({ ok: true, id: created.id, ligne: 'créée' });
+      const tirage = a.tirage ? await (await import('./_mesures.js')).resultatTirageServeur(String(a.tirage), [a.titre, a.resume].filter(Boolean).join(' — ')).catch((e) => ({ ok: false, message: e.message })) : null;
+      return avecCoach({ ok: true, id: created.id, ligne: 'créée', ...(tirage ? { tirage } : {}) });
     }
   },
   {

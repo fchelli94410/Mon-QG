@@ -182,12 +182,14 @@ export const OUTILS = [
   {
     name: 'mon_journal',
     title: 'Mon journal',
-    description: 'Dernières lignes du Journal Mon QG (bilans du soir, objectifs en cours, activité, mails à valider) des 8 derniers jours. Lecture seule.',
+    description: 'Dernières lignes du Journal Mon QG (bilans du soir, objectifs en cours, activité, mails à valider) des 8 derniers jours, et les mesures de « terminé » (compteurs T1 à T8 des 30 derniers jours, dernier tirage de relances à vérifier contre la boîte mail : résultat par noter_journal avec « tirage »). Lecture seule.',
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     async run() {
       const ds = journalDs();
       const since = dayParis(new Date(Date.now() - 8 * 86400000));
+      // MES2, MES3 (08/12) : compteurs de la nuit et tirage du mois, lus dans le cœur (jamais bloquant)
+      const mesuresP = import('./_mesures.js').then((m) => m.lireMesuresServeur()).catch((e) => ({ erreur: e.message }));
       const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', {
         page_size: 60,
         sorts: [{ property: 'Quand', direction: 'descending' }],
@@ -204,7 +206,8 @@ export const OUTILS = [
             titre: txt(p.Titre), resume: txt(p['Résumé']) || null, statut: sel(p.Statut) || null,
             serie: num(p['Série'])
           };
-        })
+        }),
+        mesures: await mesuresP
       };
     }
   },
