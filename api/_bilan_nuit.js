@@ -96,7 +96,8 @@ export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, 
     const { coeurActif } = await import('./_coeur/robots.js');
     if (!coeurActif()) return [];
     const k = (await import('./_coeur/index.js')).coeur({ qui: 'bilan-nuit' });
-    return (await k.base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => t.source === 'garde').map((t) => ({ titre: t.titre, date: t.date }));
+    const technique = await (await import('./_coeur/technique.js')).ouvertesTechniques(k.base); // TAC2 : alertes des robots, hors liste
+    return [...(await k.base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => t.source === 'garde'), ...technique].map((t) => ({ titre: t.titre, date: t.date }));
   })();
   const ech = echeancesDuJour ? await echeancesDuJour() : await (async () => {
     const { CALENDRIER } = await import('./_config.js'); const { echeances } = await import('./_calendrier.js');

@@ -332,7 +332,11 @@ export async function entretienListe({ max = 40 } = {}) {
   // R8 : attente relancée 2 fois sans réponse → question « relancer, appeler, attendre ou abandonner ? »
   await import('./_coeur/index.js').then(({ coeur }) => coeur({ qui: 'nuit' }).deciderRelances())
     .then((n) => { bilan.decider = n; }).catch((e) => console.warn('relances à décider', e.message));
-  // 03/12 (Franck) : doublons de tâches déjà dans la liste, réglés seuls quand l'IA est sûre, sinon une question
+  // TAC2 (08/12/2026) : anciennes tâches des robots pour eux-mêmes sorties de la liste vers le journal technique
+  await import('./_coeur/index.js').then(async ({ coeur }) => { bilan.versJournalTechnique = await (await import('./_coeur/technique.js')).sortirTachesRobots(coeur({ qui: 'nuit' })); })
+    .catch((e) => console.warn('journal technique', e.message));
+  // 03/12 (Franck) : doublons de tâches déjà dans la liste, réglés seuls quand l'IA est sûre, sinon une question ;
+  // TAC9 : toutes les paires de 50 à 90 % ont leur question au plus tard à ce passage du soir (api/_coeur/regroupement.js)
   const { rendezVous } = await import('./_coeur/api.js');
   const { jourParis, ajouterJours } = await import('./_coeur/dates.js');
   const aj = jourParis();

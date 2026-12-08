@@ -180,7 +180,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     const titre = String(d.titre || '').trim();
     if (!titre) throw new Error('titre vide');
     const date = d.date === undefined ? aujourdhui() : d.date;
-
+    if (d.source === 'robot') return (await import('./technique.js')).noterTechnique(base, { ...d, titre, date, par: qui }); // TAC2 : jamais dans la liste
     // 1. Même source (même mail) : jamais deux tâches, même si la première est faite.
     if (d.source_id) {
       const deja = await base.un('qg_taches', 'source_id', d.source_id);
@@ -602,38 +602,12 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   }
 
   async function nettoyerDoublons({ max = 20, evenements = [] } = {}) {
-    const ouvertes = (await base.lire('qg_taches', { statut: 'ouverte' })).sort((a, b) => String(a.cree_le || '').localeCompare(String(b.cree_le || '')));
-    const retirees = new Set();
-    const bilan = { reunies: /** @type {string[]} */ ([]), questions: 0, jugees: 0 };
+    // TAC9 (08/12/2026) : tâches ressemblantes, toutes les paires (api/_coeur/regroupement.js) ; puis attentes et rendez-vous
+    const bilan = await (await import('./regroupement.js')).regrouperTaches({ base, juge, poserQuestion, reunirTaches, trace, aujourdhui }, { max });
     // 03/12 : une paire déjà jugée (différentes, ou question déjà posée) n'est plus renvoyée à l'IA à chaque passage
     const vus = await base.etats('juge:').catch(() => ({}));
     const paire = (a, b) => [a, b].sort().join(':');
     const noter = (a, b, verdict) => base.etatEcrire('juge:' + paire(a, b), { verdict, le: aujourdhui() }).catch(() => {});
-    for (let i = 1; i < ouvertes.length && bilan.jugees < max; i++) {
-      const t = ouvertes[i];
-      if (retirees.has(t.id)) continue;
-      const avant = ouvertes.slice(0, i).filter((x) => !retirees.has(x.id));
-      const v = comparer(t.titre, avant);
-      if (v.verdict === 'nouveau' || vus[paire(t.id, v.element.id)]) continue;
-      bilan.jugees++;
-      const j = /** @type {{ verdict: string, raison?: string, certitude?: number }} */ (await juge(t, v.element, { genre: 'tache' }).catch(() => ({ verdict: 'doute' })));
-      if (j.verdict !== 'meme') await noter(t.id, v.element.id, j.verdict);
-      if (j.verdict === 'different') continue;
-      if (j.verdict === 'meme') {
-        await reunirTaches(v.element.id, t.id);
-        await trace('qg_taches', t.id, 'doublon-auto', null, { avec: v.element.id, raison: j.raison || '' });
-        retirees.add(t.id);
-        bilan.reunies.push(`${t.titre} → ${v.element.titre}`);
-        continue;
-      }
-      const { nouvelle } = await poserQuestion({
-        cle: `reunir:${[t.id, v.element.id].sort().join(':')}`,
-        texte: `« ${court(t.titre)} » : c'est la même chose que « ${court(v.element.titre)} » ?`,
-        action: { type: 'reunir_taches', garder: v.element.id, retirer: t.id },
-        contexte: { titre: court(t.titre), sous: `Même chose que « ${court(v.element.titre)} » ? (Oui = réunies en une)` }
-      });
-      if (nouvelle) bilan.questions++;
-    }
     // Attentes du même genre en double (ex. deux attentes « taxe d'habitation Arles »)
     const rel = (await base.lire('qg_relances', { statut: 'ouverte' })).sort((a, b) => String(a.cree_le || '').localeCompare(String(b.cree_le || '')));
     const closes = new Set();

@@ -6,7 +6,7 @@
 import crypto from 'node:crypto';
 import { PRENOM } from '../_config.js';
 
-export const SEUIL_MEME = 0.8; // à partir d'ici : c'est la même chose, on met à jour
+export const SEUIL_MEME = 0.9; // à partir d'ici : c'est la même chose, on met à jour (TAC3, 08/12/2026 : 0,8 → 0,9)
 export const SEUIL_DOUTE = 0.5; // entre les deux : question Oui/Non
 
 const VIDES = new Set(`le la les l un une des du de d au aux et ou a à en est sont pour par sur sous dans avec sans pas plus
