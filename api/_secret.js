@@ -22,7 +22,9 @@ export const MASQUE = '••••';
 // normalisation qui GARDE la longueur (un caractère UTF-16 → un caractère) : les positions trouvées servent au masquage
 const norm1 = (s) => String(s ?? '').split('').map((ch) => { const x = ch.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); return x.length === 1 ? x : (x[0] || ' '); }).join('');
 const blanc = (x) => ' '.repeat(x.length);
-const RE_MAIL = /[^\s()<>,;:"'[\]]+@[^\s()<>,;:"'[\]]+\.[a-z]{2,}/g;
+// 08/12 (n° 14, export de nuit coupé en 504) : longueurs bornées (partie locale 64, domaine 255, RFC 5321). Sans borne, une longue
+// suite sans espace ni « @ » (image en base64 d'un mail gardé en mémoire) coûtait un temps quadratique : 20 s pour 200 000 caractères.
+const RE_MAIL = /[^\s()<>,;:"'[\]@]{1,64}@[^\s()<>,;:"'[\]@]{1,255}\.[a-z]{2,}/g;
 const RE_IBAN = /(?<![a-z0-9])[a-z]{2}\d{2}(?:\s?[a-z0-9]{4}){2,7}(?:\s?[a-z0-9]{1,4})?(?![a-z0-9])/g;
 const AP = '\\s*[\'’]?\\s*';
 const MOTS_FORTS = ['mots?[\\s-]*de[\\s-]*passe', 'motdepasse', 'mdps?', 'passwords?', 'passwd', 'pwd', 'p@ssw0rd', 'passw0rd', 'passphrase',
