@@ -3,6 +3,7 @@
 // - case manquante ou à vérifier → « introuvable » grisée, marquée close (Claude la cherche et la clôt lui-même : etat_lmnp › a_clore)
 // - plus de fichiers « à classer », plus d'alerte « dossier introuvable », plus de paiement à justifier
 // Pur et testable (tests/annee-close.test.js).
+import { poserStatuts } from './_verite.js'; // points 32 à 34 : statuts reposés après fermeture (introuvable close = non vérifiable)
 const VIDE = () => ({ ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 });
 
 /** @param {any} data état calculé (etatLMNP ou etatGestion) @param {string|null|undefined} motif @returns {any} */
@@ -21,5 +22,6 @@ export function fermerAnnee(data, motif) {
     for (const k of Object.keys(b.compte)) total[k] = (total[k] || 0) + b.compte[k];
   }
   if (data.pointage) data.pointage = { ...data.pointage, aJustifier: [] };
-  return { ...data, total, close: motif };
+  const controle = poserStatuts(groupes, data.maj || (data.controle && data.controle.le) || new Date().toISOString());
+  return { ...data, total, controle, close: motif };
 }

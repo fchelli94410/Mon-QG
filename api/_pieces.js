@@ -438,6 +438,9 @@ export async function claude(texte, { fetch: f = fetch, modele = process.env.PIE
   } catch (e) { console.warn('pieces claude', (e && e.message) || e); if (diag) diag.push('claude erreur'); return null; }
 }
 
+// 07/12 soir : point de départ dans la liste des modèles gratuits, rang de l'outil dans SOURCES (lmnp 0, sociétés de config/gestion.json, perso)
+export const decalageDe = (domaine) => Math.max(0, Object.keys(SOURCES).indexOf(domaine));
+
 // Passage du robot (home.js, op=pieces, appelé seulement par GitHub) : un lot du domaine pour l'année
 /** @param {any} at @param {{ domaine?: string, an?: any, budgetMs?: number, max?: number, part?: number, parts?: number }} [o] */
 export async function passerPieces(at, { domaine = 'lmnp', an, budgetMs = 45000, max = 15, part = 0, parts = 1 } = {}) {
@@ -446,7 +449,7 @@ export async function passerPieces(at, { domaine = 'lmnp', an, budgetMs = 45000,
   const depot = depotSupabase();
   const { annee, fichiers } = await fichiersSuivis(at, { domaine, an, depot });
   const { gemini } = await import('./_secours.js');
-  const ia = iaPieces({ gemini });
+  const ia = iaPieces({ gemini, decalage: decalageDe(domaine) });
   // le temps passé à lister OneDrive est retiré du budget du lot (la fonction a 60 s au plus)
   const r = await remplirFiches(fichiers, { depot, lire: (f) => lireFichierParId(at, f), ia, budgetMs: budgetMs - (Date.now() - t0), max, part, parts });
   const empreintes = await noterEmpreintes(depot, cleRegistre(domaine, annee, part, parts), r.empreintes);
@@ -473,12 +476,14 @@ export async function fichiersSuivis(at, { domaine, an, depot }) {
 
 // 07/12 (point 1) : IA des pièces. Gemini (gratuit) d'abord ; refusé = mis en pause 60 s (avant : coupé pour tout le lot), Claude
 // prend le relais. Les deux en échec : { raison } (codes HTTP), noté dans la fiche « ia indisponible (…) » et dans le journal.
-/** @param {{ gemini: (t: string, n: number, diag?: string[]) => Promise<any>, claude?: (t: string, o?: any) => Promise<any>, horloge?: () => number }} o */
-export function iaPieces({ gemini, claude: cl = claude, horloge = Date.now }) {
+/** @param {{ gemini: (t: string, n: number, diag?: string[], fe?: any, decalage?: number) => Promise<any>, claude?: (t: string, o?: any) => Promise<any>, horloge?: () => number, decalage?: number }} o */
+export function iaPieces({ gemini, claude: cl = claude, horloge = Date.now, decalage = 0 }) {
   let pauseGemini = 0;
   return async (/** @type {string} */ t) => {
     const diag = [];
-    if (horloge() >= pauseGemini) { const g = await gemini(t, 600, diag); if (g) return g; pauseGemini = horloge() + 60e3; } else diag.push('gemini en pause');
+    // 07/12 soir (relecture) : une réponse qui n'est pas UN objet (tableau, texte) n'est jamais prise pour une fiche (fiche vide gardée sans erreur)
+    const objet = (g) => { if (!g) return null; const o = Array.isArray(g.out) && g.out.length === 1 ? g.out[0] : g.out; if (o && typeof o === 'object' && !Array.isArray(o)) return { ...g, out: o }; diag.push(`${g.model} réponse non objet`); return null; };
+    if (horloge() >= pauseGemini) { const g = objet(await gemini(t, 600, diag, undefined, decalage)); if (g) return g; pauseGemini = horloge() + 60e3; } else diag.push('gemini en pause');
     const c = await cl(t, { diag });
     return c || { raison: diag.join(', ') || 'aucune réponse' };
   };
@@ -541,7 +546,7 @@ export async function ficheLente(at, { domaine = 'lmnp', an, id, texte, sha256, 
   const { annee, pile } = await pileLente(at, { domaine, an, depot });
   const f = pile.find((x) => x.id === id);
   if (!f) return { erreur: 'fichier hors de la pile lente' };
-  if (!ia) { const { gemini } = await import('./_secours.js'); ia = iaPieces({ gemini }); }
+  if (!ia) { const { gemini } = await import('./_secours.js'); ia = iaPieces({ gemini, decalage: decalageDe(domaine) }); }
   const t = String(texte || '').slice(0, 200000).trim();
   const base = { id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, source: 'contenu', lu_le: new Date().toISOString(), date_piece: dateDePiece(f.nom) };
   const vide = { fournisseur: null, type_doc: null, periode: null, montant_centimes: null, bien: f.bien || null, confiance: 0 };

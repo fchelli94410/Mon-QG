@@ -4,7 +4,7 @@
 // Aucun calcul par l'IA : uniquement des règles écrites ici. Premier bloc = l'écran « Ce qui manque » ; les chiffres viendront ensuite.
 
 import { porteEcriture, avecVersion, enFile, anneesGestion } from './_porte.js'; // 05/12 (SEC1, ST2) ; 06/12 (V6) : période validée = motif + nouvelle version
-import { raisonSource, refuserStatutSaisi, raisonEmpreinte, montantDansPiece, clePiece, noteProuvee, noteAFaireVoir, chiffresDePerso, chiffresARelire, chiffresAFaireVoir } from './_verite.js';
+import { raisonSource, refuserStatutSaisi, raisonEmpreinte, montantDansPiece, clePiece, noteProuvee, noteAFaireVoir, chiffresDePerso, chiffresARelire, chiffresAFaireVoir, poserStatuts } from './_verite.js';
 import { valeurConnue, avecNotes, noterChiffreDans, impotsNonLus, valeursEnConflit, valeursAuChoix, proposerDans } from './_chiffres_connus.js'; // 06/12 : chiffres connus (V1), sortis pour la taille
 export { valeurConnue, avecNotes, noterChiffreDans, impotsNonLus };
 export { noteProuvee, noteAFaireVoir, chiffresDePerso, chiffresARelire, chiffresAFaireVoir }; // règles V1 des chiffres notés (api/_verite.js)
@@ -16,7 +16,6 @@ import { GESTION as CONFIG_GESTION, PERSO, IDS_SOCIETES, PRENOM, RE_SOI } from '
 import { appliquerFiches, fichesPour, messageFiches } from './_pieces.js'; // 05/12 (COL2) : papiers des sociétés et du perso lus par leur contenu
 import { classerParRegle, regleDepuisDecision } from './_boite_arrivee.js'; import { rangementsParFiche } from './_boite_classement.js'; import { retirerDoublons } from './_doublons.js'; // 06/12 (COL19) // 05/12 (COL4) : réponse retenue par fournisseur
 import { cases, docDeLAnnee, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs, periodeDuDocument, anneesDemandees } from './_lmnp.js';
-
 const G = 'https://graph.microsoft.com/v1.0';
 // 04/12 : sociétés, groupes, dossiers OneDrive et documents attendus (FCI, Chelsy Invest, perso, sociétés en contrôle) :
 // config/gestion.json (décision de Franck : n'importe quelles sociétés et quels chiffres, sans toucher au code). Format : docs/CONFIGURATION.md.
@@ -318,7 +317,7 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
   });
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
   for (const gr of groupes) { for (const k of Object.keys(gr.compte)) total[k] = (total[k] || 0) + gr.compte[k]; total.a_classer += gr.aClasser.length; }
-  return { societe: soc.id, nom: soc.nom, titre: soc.titre, resume: soc.resume, couleur: soc.couleur, an, aujourdhui: auj, total, groupes };
+  return { societe: soc.id, nom: soc.nom, titre: soc.titre, resume: soc.resume, couleur: soc.couleur, an, aujourdhui: auj, total, groupes, controle: poserStatuts(groupes, auj) }; // points 32 à 34 : statut V2 de chaque case, deux chiffres
 }
 
 // ---------- OneDrive ----------
@@ -566,7 +565,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`).concat(erreursDecisions, erreursBanque, erreursDebits, data.erreursLectureAnciens || []);
   delete data.erreursLectureAnciens;
   Object.assign(data, await import('./_case_generique.js').then((m) => m.appliquerCaseGenerique(data, jugeBanque && /** @type {any} */ (jugeBanque).generique, m.idsGeneriques(soc)))); // COL20 : jamais verte seule
-  data.boites = await import('./_boites.js').then((x) => x.boitesDeLEcran(data, data.groupes, { an })).catch((e) => ({ etats: [], trous: [], erreur: e.message })); if (data.boites.erreur) data.erreursLecture.push(data.boites.erreur); // COL15 : boîte de facturation non lue = cases en manque « non vérifié », source dans boites.trous ; année close jamais touchée
+  data.boites = await import('./_boites.js').then((x) => x.boitesDeLEcran(data, data.groupes, { an })).catch((e) => ({ etats: [], trous: [], erreur: e.message })); if (data.boites.erreur) data.erreursLecture.push(data.boites.erreur); data.controle = poserStatuts(data.groupes, data.maj, { panne: data.erreursLecture.length > 0 || !!partoutErreur || !!fichesErreur }); // points 32 à 34 : statuts posés APRÈS la case générique et les boîtes (relecture) // COL15 : boîte de facturation non lue = cases en manque « non vérifié », source dans boites.trous ; année close jamais touchée
   data.autocontrole = autocontroleGestion(data);
   // 05/12 (audit 9) : une source de vérité en panne (notes, recherche partout, mails envoyés) → pas de cache, relu au prochain appel
   if (!notesErreur && !partoutErreur && !envoisErreur && !fichesErreur && !data.erreursLecture.length) caches.set(cle, { t: Date.now(), data }); else caches.delete(cle);
@@ -580,10 +579,11 @@ export { etatClassement } from './_boite_classement.js'; // 07/12 (point 2) : é
 export async function noterChiffre(a, souvenirs = null) {
   const hf = refuserHorsFormat(a || {}, { montant: 'montant', montant_relu: 'montant' }, { facultatifs: ['montant_relu'] }); // V8 : hors format = refusé
   if ('erreur' in hf) return { erreur: hf.erreur };
-  await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
   const an = anValide(a.an), montant = a.montant == null || a.montant === '' ? NaN : montantEnNombre(a.montant);
   const libelle = String(a.libelle || '').trim().slice(0, 120), cle = String(a.cle || '').trim().slice(0, 60) || null;
   if (!an || !libelle || !Number.isFinite(montant)) return { erreur: 'il faut an (année des revenus), libelle et montant' };
+  // SEC1 : sauvegarde de moins de 26 h ; 07/12 (V6, point 35) : déclaration perso signée = motif écrit et version gardée
+  const { verrou } = await porteEcriture({ periode: { decl: 'perso', an }, motif: a.motif });
   // 06/12 (V1, V2) : écriture sans source refusée ; aucun statut posé à la main
   const statut = refuserStatutSaisi(a);
   if (statut) return { erreur: statut };
@@ -630,7 +630,8 @@ export async function noterChiffre(a, souvenirs = null) {
       // 06/12 (V1, relectures) : une écriture non prouvée ne remplace jamais une valeur prouvée d'un autre montant : refusée
       const nouvelle = noterChiffreDans({}, e2, aujourdhuiParis())[`annee${an}`][0];
       if (!decisionF && prouveeAvant && sansSigne(prouveeAvant.montant) !== sansSigne(montant) && !noteProuvee(nouvelle)) return { erreur: `valeur prouvée ${prouveeAvant.montant} € (pièce « ${prouveeAvant.source} ») : une lecture sans preuve (${montant} €) ne la remplace pas ; si la pièce dit autre chose, donne sa source et son empreinte`, conflit: { prouve: prouveeAvant.montant, propose: montant } };
-      await m.etatEcrire('chiffres_connus', noterChiffreDans(avant, e2, aujourdhuiParis()));
+      const ancienne = notesAn.find(memeCle);
+      const ecrireChiffre = () => m.etatEcrire('chiffres_connus', noterChiffreDans(avant, e2, aujourdhuiParis())); if (essai === 0) await avecVersion({ verrou, cle: `chiffre|${cle || libelle}`, avant: ancienne ? ancienne.montant : null, apres: montant }, ecrireChiffre); else await ecrireChiffre(); // une seule version par appel
       const relue = await m.etatLire('chiffres_connus');
       if (chiffrePresent(relue, e2)) {
         for (const k of [...caches.keys()]) caches.delete(k);

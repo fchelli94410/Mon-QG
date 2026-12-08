@@ -133,7 +133,10 @@ export function tenirAnnee({ an, balancePrecedente, decision = {}, operations = 
   // 06/12 (S1) : libellé de compte repris de la balance de l'an dernier quand l'opération n'en porte pas ; numéros continus
   // par journal, dans l'ordre des dates (Test Compta Demat refuse les trous) ; un compte sans libellé reste vide (signalé)
   const libs = new Map((balancePrecedente || []).map((x) => [String(x.num), x.lib || '']));
-  for (const e of ops.ecritures) for (const l of e.lignes) if (!l.compteLib && libs.get(l.compte)) l.compteLib = libs.get(l.compte);
+  // 08/12 (relecture 2e agent, GRAVE) : UN libellé par compte : celui de la balance d'abord (lu), sinon le premier libellé
+  // donné pour ce compte (règle de classement, plan comptable) ; jamais le libellé d'une opération à la place de celui du compte
+  for (const e of ops.ecritures) for (const l of e.lignes) if (!libs.get(l.compte) && l.compteLib) libs.set(l.compte, l.compteLib);
+  for (const e of ops.ecritures) for (const l of e.lignes) if (libs.get(l.compte)) l.compteLib = libs.get(l.compte);
   const fec = genererFEC(numeroter([ouv.ecriture, ...ops.ecritures]), { an });
   const lu = parseFEC(fec.texte);
   const erreurs = [...ouv.erreurs, ...ops.erreurs, ...fec.erreurs, ...(lu.erreurs || [])];
@@ -155,7 +158,7 @@ export function operationsEstimees(estimation, config, { an, banque }) {
     if (c.fiscal) { reintegrations.push({ case: c.fiscal, libelle: x.libelle, montant: x.montant }); return; }
     if (!c.compte) { erreurs.push(`« ${x.libelle} » : aucun compte dans la configuration`); return; }
     const autre = c.contrepartie || banque;
-    operations.push({ date: `${an}-12-31`, libelle: x.libelle, montant: x.montant, journal: 'EST', debit: charge ? c.compte : autre, credit: charge ? autre : c.compte });
+    operations.push({ date: `${an}-12-31`, libelle: x.libelle, montant: x.montant, journal: 'EST', piece: `Estimation ${an}`, debit: charge ? c.compte : autre, credit: charge ? autre : c.compte });
   };
   estimation.charges.forEach((x, i) => une(x, config.charges[i] || {}, true));
   estimation.produits.forEach((x, i) => une(x, config.produits[i] || {}, false));
@@ -172,6 +175,12 @@ export function acomptesDus(impotReference) {
   return impotReference > SEUIL_ACOMPTES_IS;
 }
 
+// 08/12 (S1) : libellés du plan comptable général (règlement ANC 2014-03) pour les comptes que Mon QG crée lui-même ; règle
+// générale, pas une donnée de Franck. PieceRef d'une opération de relevé = nom du fichier sans extension (sa source lue).
+const PCG = { '767': 'Produits nets sur cessions de valeurs mobilières de placement' };
+/** @param {any} nom */
+const pieceReleve = (nom) => String(nom || '').replace(/\.(pdf|txt|csv)$/i, '').replace(/[\t\r\n|]/g, ' ').trim() || RELEVE_SANS_NOM;
+const RELEVE_SANS_NOM = 'relevé sans nom (à vérifier)';
 /** dernière date de relevé lue, tous comptes confondus @param {any[]} c */
 const derniere0 = (c) => c.map((x) => x.jusquau).sort().slice(-1)[0];
 
@@ -211,7 +220,9 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
       const depart = (prec.balance.find((/** @type {any} */ x) => x.num === c.compte) || {}).solde;
       const ch = enchainer(lus.filter((l) => !l.erreurs.length), { soldeDepart: depart });
       erreursReleves.push(...ch.erreurs.map((e) => `compte ${c.compte} : ${e}`));
-      const cl = classerOperations(ch.releves.flatMap((r) => r.operations), c.regles || rcfg.regles, { banque: c.compte });
+      const cl = classerOperations(ch.releves.flatMap((r) => r.operations.map((/** @type {any} */ o) => ({ ...o, releve: pieceReleve(r.nom) }))), c.regles || rcfg.regles, { banque: c.compte });
+      const sansNom = ch.releves.filter((/** @type {any} */ r) => pieceReleve(r.nom) === RELEVE_SANS_NOM).length;
+      if (sansNom) pointsReleves.push({ titre: `Compte ${c.compte} : ${sansNom} relevé(s) sans nom de fichier`, detail: `Pièce du FEC « ${RELEVE_SANS_NOM} » : retrouver le fichier du relevé dans OneDrive.` });
       const dx = dansExercice(cl.operations, an);
       reels.push(...dx.operations); aClasser.push(...cl.aClasser);
       if (dx.decalees.length) pointsReleves.push({ titre: `Compte ${c.compte} : ${dx.decalees.length} opération(s) de décembre ${an - 1} sur le relevé de janvier`, detail: `Passées au 01/01/${an} (date réelle dans le libellé), pour que le solde du relevé tombe juste : ${dx.decalees.map((o) => o.libelle.slice(0, 60)).join(' ; ')}.` });
@@ -228,7 +239,7 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
     // intérêts courus au 31/12 de l'an dernier : extournés au 1er janvier (les relevés de l'année portent leur versement)
     const courus = (prec.balance.find((/** @type {any} */ x) => x.num === '518000') || {}).solde;
     if (remplace.has('768000') && courus > 0) {
-      operations.push({ date: `${an}-01-01`, libelle: `Extourne des intérêts courus au 31/12/${an - 1}`, montant: courus, debit: '768000', credit: '518000', journal: 'OD' });
+      operations.push({ date: `${an}-01-01`, libelle: `Extourne des intérêts courus au 31/12/${an - 1}`, montant: courus, debit: '768000', credit: '518000', journal: 'OD', piece: `Bilan ${an - 1}` });
       pointsReleves.push({ titre: 'Intérêts courus extournés', detail: `${courus} € courus au 31/12/${an - 1} repris au 1er janvier ; ceux du 31/12/${an} restent à passer à la clôture.` });
     }
     // titres vendus plus cher qu'achetés : le compte de titres finit créditeur → plus-value en 767000 (titres tous vendus)
@@ -238,7 +249,7 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
       const ouvT = Math.round(((prec.balance.find((/** @type {any} */ x) => x.num === num) || {}).solde || 0) * 100);
       if (ouvT + net < 0) {
         const pv = -(ouvT + net) / 100;
-        operations.push({ date: String(derniere0(comptesLus)), libelle: `Plus-value de cession des titres ${num}`, montant: pv, debit: num, credit: '767000', journal: 'OD' });
+        operations.push({ date: String(derniere0(comptesLus)), libelle: `Plus-value de cession des titres ${num}`, montant: pv, debit: num, credit: '767000', creditLib: PCG['767'], journal: 'OD', piece: `Relevés ${num} ${an} (à vérifier)` });
         pointsReleves.push({ titre: `Plus-value sur titres ${num} : ${pv} €`, detail: 'Ventes − achats − valeur au bilan, en supposant tous les titres vendus : à vérifier avec le relevé de titres de fin d’année.' });
       }
     }

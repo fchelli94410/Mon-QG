@@ -130,6 +130,40 @@ export function statutDeControle(lecture, { attendu, clos = false, verifiable = 
   return norm(lecture.valeur) === norm(attendu) ? 'vérifié' : 'à revérifier';
 }
 
+// ---------- Cases de collecte (points 32 à 34, 08/12) ----------
+// Chaque case des écrans LMNP, sociétés et perso reçoit son statut V2 par statutDeControle, jamais à la main :
+// la « lecture » est la liste du dossier OneDrive lue à ce calcul (source = pièce rangée, date = maj de l'écran,
+// méthode = liste du dossier) ; « reçu » attendu seulement pour une case due. Pas due (à venir, selon l'activité) = non vérifié ;
+// tranchée par l’utilisateur (sans objet, introuvable) = non vérifiable (aucune source ne peut le confirmer) ; dossier non lu = contrôle impossible.
+/** @param {any} c case ; @param {{ lu_le?: string, panne?: boolean, clos?: boolean }} [o] */
+export function statutDeCase(c, { lu_le, panne = false, clos = false } = {}) {
+  const preuve = c.etat === 'ok' && !c.presume && ((Array.isArray(c.fichiers) && c.fichiers.length > 0) || !!(c.preuve && c.preuve.type === 'pointage')); // présumé sans mouvement (pas de relevé lu) : jamais vert
+  const tranche = !c.banque && !(c.connu && c.connu.prouve) && (c.decision === 'sansobjet' || c.decision === 'introuvable' || c.etat === 'introuvable'); // décision de l’utilisateur seulement (pas une preuve du code)
+  const due = preuve || c.etat === 'manque' || c.etat === 'a_reverifier';
+  if (!due && !tranche && !clos) return statutDeControle(null);
+  const lecture = panne && !preuve ? { ok: false, erreur: 'dossier non lu' } : { ok: true, valeur: preuve ? 'reçu' : 'absent', lu_le };
+  return statutDeControle(lecture, { attendu: due ? 'reçu' : undefined, clos, verifiable: !tranche });
+}
+/** Pose le statut de chaque case et rend les deux chiffres (V4) : vérifiées / non vérifiables (cases dues sans preuve automatique),
+ * à revérifier (rouges) et tranchées par l’utilisateur (sans objet, introuvable : décision du 04/12, ne font pas baisser le %) à part.
+ * Cases « à venir » hors compte. panne : une source de l'écran n'a pas été lue (case sans pièce = contrôle impossible). Pur.
+ * @param {any[]} groupes biens LMNP ou groupes d'une société ; @param {string} lu_le @param {{ clos?: boolean, panne?: boolean }} [o] */
+export function poserStatuts(groupes, lu_le, { clos = false, panne: panneEcran = false } = {}) {
+  const tot = { verifiees: 0, nonVerifiables: 0, aReverifier: 0, tranchees: 0, le: lu_le };
+  for (const g of groupes || []) {
+    const n = { verifiees: 0, nonVerifiables: 0, aReverifier: 0, tranchees: 0, le: lu_le };
+    const panne = panneEcran || (Array.isArray(g.dossiersAbsents) && g.dossiersAbsents.length > 0);
+    for (const d of g.docs || []) for (const c of d.cases || []) {
+      c.statut = statutDeCase(c, { lu_le, panne, clos });
+      if (c.etat === 'a_venir') continue;
+      if (c.statut === 'vérifié') n.verifiees++; else if (c.statut === 'à revérifier') n.aReverifier++; else if (c.statut === 'non vérifiable') n.tranchees++; else n.nonVerifiables++;
+    }
+    g.controle = n;
+    for (const k of ['verifiees', 'nonVerifiables', 'aReverifier', 'tranchees']) tot[k] += n[k];
+  }
+  return tot;
+}
+
 /** Alerte quand le contrôle est impossible depuis plus de 7 jours (dates AAAA-MM-JJ ou ISO). */
 export function alerteControleImpossible(depuis, auj) {
   if (!dateValide(depuis) || !dateValide(auj)) return false;

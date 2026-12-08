@@ -114,7 +114,7 @@ export function periodiciteTVA(t, an, declarations = []) {
   }
   const lue = t.periodiciteLue && t.periodiciteLue[String(an)];
   if (lue && ATTENDUES[/** @type {keyof typeof ATTENDUES} */ (lue.valeur)] && lue.source) return contre(lue.valeur, lue.source) || { valeur: lue.valeur, source: lue.source };
-  const autres = Object.keys(t.periodiciteLue || {}).filter((k) => /^\d{4}$/.test(k)).sort();
+  const autres = Object.keys(t.periodiciteLue || {}).filter((k) => /^\d{4}$/.test(k) && Number(k) < Number(an)).sort(); // relecture 08/12 : dernière année AVANT celle demandée
   const der = autres.length ? autres[autres.length - 1] : null;
   return { valeur: null, source: null, ...(der ? { indice: `dernière connue : ${t.periodiciteLue[der].valeur} en ${der} (${t.periodiciteLue[der].source}) ; ne vaut pas pour ${an}` } : {}) };
 }
