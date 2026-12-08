@@ -4,7 +4,7 @@
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
 import { pageDossiers, lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=4';
-import { accueil, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile } from './accueil.js?v=4';
+import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile } from './accueil.js?v=6'; import { basculerCarte, agirCarte } from './carte.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
@@ -42,7 +42,7 @@ export const messageErreur = (e) => (Array.isArray(e.manque) && e.manque.length 
 
 async function action(corps, message) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false && mettreEnFile(corps)) {
-    if (message !== null) toast('Hors ligne : partira au retour du réseau');
+    if (message !== null) toast('Pas de réseau : partira à son retour');
     return { ok: true, horsligne: true };
   }
   try {
@@ -147,7 +147,7 @@ export function toutVoir(d) {
 
 // ---------- Écrans ----------
 const VUES = {
-  jour: (d) => accueil(enAttente.size ? { ...d, lignes: (d.lignes || []).filter((l) => !enAttente.has(l.id)) } : d, { luLe: etat.cache }), // échéance réglée pas encore envoyée ; M-2 : « Lu le … » sur la vue gardée
+  jour: (d) => accueil(enAttente.size ? { ...d, lignes: (d.lignes || []).filter((l) => !enAttente.has(l.id)) } : d, { luLe: etat.cache, retardOuvert: retardOuvertGarde() }), // échéance réglée pas encore envoyée ; M-2 : « Lu le … » sur la vue gardée
   // REL2 : la liste « Fait seul » avec Annuler, ouverte par l'accès « Fait seul (n) » de l'accueil
   faitseul: (d) => faitSeul(d.fait_seul || []) || '<p class="vide-l">Rien de fait seul ces 7 derniers jours.</p>',
   // Pages ouvertes depuis les liens de l'accueil
@@ -262,7 +262,7 @@ function montrer(vue, d) {
   $('#contenu').innerHTML = VUES[vue](d);
   brancher();
   const a4 = $('#contenu .a4');
-  if (a4) brancherAccueil(a4, { fait: faite, plusTard, actualiser: () => charger('jour') });
+  const oc = { action, toast, charger, fait: faite, plusTard, sortir, revenir, majJournee, raisonsApres, api, mail: ouvrirMail, donnees: () => etat.donnees, demain: () => demainReel(), DUREE_ANNULER }; if (a4) brancherAccueil(a4, { fait: faite, plusTard, actualiser: () => charger('jour'), carte: (li) => basculerCarte(li, oc), agirCarte: (b) => agirCarte(b, oc) });
 }
 
 // ---------- Feuille d'actions (appui sur une ligne) ----------
@@ -426,7 +426,7 @@ async function faite(li) {
 }
 
 // Une ligne qui quitte la liste (Plus tard, échéance réglée) : plus joignable au clavier ni par VoiceOver après l'animation
-const sortir = (li) => { li.classList.add('partie'); setTimeout(() => { if (li.classList.contains('partie')) li.inert = true; }, 450); };
+const sortir = (li) => { li.classList.remove('ouverte'); li.querySelector('.pli')?.remove(); li.classList.add('partie'); setTimeout(() => { if (li.classList.contains('partie')) li.inert = true; }, 450); };
 const revenir = (li) => { li.inert = false; li.classList.remove('partie', 'faite', 'glisse-g', 'glisse-d', 'arme'); li.querySelector('.tache-in').style.transform = ''; delete li.dataset.envoi; };
 
 // Accueil v4 : glisser à gauche = Plus tard (demain, date absolue : juste même partie hors ligne) ;

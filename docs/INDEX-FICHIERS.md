@@ -128,6 +128,7 @@
 | `api/_coeur/dossiersVue.js` | Page Dossiers calculée à l’affichage : 3 groupes, barre étapes faites / prévues, dossier sans étape depuis 8 jours → question DOS4, « Dossier fini » (DOS2, DOS3, DOS4, ECR4) |
 | `api/_coeur/lienQuestion.js` | QUE6 : lien du mail (appli Outlook via ouvrirmail) ou du document cité par une question, rangé dans contexte.lien_ouvrir |
 | `api/_coeur/noublie.js` | ECR7 : le « N’oublie pas » d’une tâche gardé dans qg_etat (noublie:<id>) et posé sur les tâches de la journée et du programme |
+| `api/_coeur/ligneInfos.js` | Liste « À faire » façon Things : heure et nom du dossier de chaque ligne (noms retenus par la page Dossiers, jamais Notion à l’accueil) ; changement de dossier depuis la carte dépliée (cœur puis _cascade.modifierItem) |
 | `api/_coeur/raisons.js` | MES1 : raison facultative après Effacer, Abandonner, Reçu ou Fait (« non classé » sans appui), lignes qg_historique lues par _mesures.js |
 | `public/jour-plus.js` | Morceaux d’écran de jour.js : page Dossiers en 3 groupes avec barres, animations douces (ECR4), ligne de raisons (MES1), lien de la question (QUE6), « N’oublie pas » (ECR7) |
 | `api/_proposer.js` | Bouton « Ajouter » : Gemini propose une fiche rangée à partir d'une phrase dite ou écrite |
@@ -199,7 +200,8 @@
 | `public/apres-depot.js` | Sous la feuille de contrôle (06/12) : formulaire des montants relus sur impots.gouv comparés case par case (FC3) ; perso : déficits LMNP préremplis (P7) et archives de la déclaration et de l'avis (P9) |
 | `public/decision-erreur.js` | Réponse refusée par le serveur (V6, 06/12), commune aux écrans LMNP et Gestion : bouton « Réessayer » et texte du refus à côté (ex. « Année validée : demande la correction à Claude avec un motif ») |
 | `public/etat.js` | Mémoire des changements « en vol » : une tâche cochée ne revient pas au rechargement |
-| `public/accueil.js` | Accueil v4 du téléphone (anneau, compteurs, À faire avec glisser, question, accès, animations, file hors ligne, réglages d'affichage) |
+| `public/accueil.js` | Accueil v4 du téléphone (anneau, compteurs, À faire façon Things : « En retard (n) » repliable, 8 tâches puis « Voir les N autres », glisser, question, accès, animations, file hors ligne, réglages d'affichage) |
+| `public/carte.js` | Carte dépliée d’une ligne « À faire » (façon Things) : note complète avec liens sûrs, dossier, contact, « Ouvrir le mail » ; Fait, Plus tard, Date, Dossier, Archiver (Annuler 4 s), Reçu, Réglé |
 | `public/v4.css` | Styles de l'accueil v4 (contraste, sombre, texte agrandi, mouvement réduit) |
 | `public/lmnp.css` | Styles de l'écran LMNP |
 | `public/lmnp-nuits.js` | Vue « Nuits » du LMNP, ouverte depuis « Chiffres » (point 19) : par bien, total de l'année (« au moins » si une source manque), 12 mois en tuiles (« ? » = pas encore couvert), alertes du calendrier, sources et réservations lues |

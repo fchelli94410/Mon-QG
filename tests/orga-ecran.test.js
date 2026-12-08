@@ -35,8 +35,10 @@ test('ECR1 : l’accueil montre toutes les tâches du jour, dans l’ordre TAC8 
   const v = pleine();
   const html = accueil(v, { maintenant: MATIN });
   const ids = [...html.matchAll(/<li class="ligne tache" data-id="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(ids, v.lignes.map((l) => l.id), 'toute la liste, même ordre');
-  assert.deepEqual(ids.slice(0, 3), ['t3', 't2', 'e1'], 'à la main, le retard, et l’échéance du jour gardée dans les 3 premières (GAR2)');
+  // 08/12 (modèle Things) : « En retard (n) » d'abord, puis le reste ; l'ordre TAC8 du serveur est gardé dans chaque groupe
+  const retard = (l) => Number(l.retard) > 0;
+  assert.deepEqual(ids, [...v.lignes.filter(retard), ...v.lignes.filter((l) => !retard(l))].map((l) => l.id), 'toute la liste, ordre du serveur dans chaque groupe');
+  assert.deepEqual(ids.filter((id) => !v.lignes.find((l) => l.id === id && retard(l))).slice(0, 2), ['t3', 'e1'], 'à la main, puis l’échéance du jour gardée en tête (GAR2)');
   assert.ok(html.indexOf('class="journee') < html.indexOf('afaire-liste'), 'la carte de la journée, puis les tâches');
   assert.ok(html.indexOf('afaire-liste') < html.indexOf('data-q="q1"'), 'la question après les tâches');
 });
@@ -48,7 +50,7 @@ test('ECR2 : l’accueil défile (maquette v4) : en-tête, carte de la journée,
     assert.doesNotMatch(html, /undefined|null|NaN/, 'champs absents : rien d’affiché');
   }
   const css = lire('public/v4.css');
-  assert.match(css, /font: -apple-system-body/, 'le texte suit la taille choisie dans l’iPhone');
+  assert.match(css, /html:has\(body\.v4\) \{[^}]*font-size: 17px/, '08/12 (Franck) : base fixe 17 px ; le grand texte vient du réglage de l’appli');
   assert.match(css, /@media \(max-width: 1099px\) \{ body\.v4 \.onglets \{ display: none; \} \}/, 'pas d’onglets sur l’accueil du téléphone');
   assert.match(lire('public/jour.css'), /body\.v-jour \.onglets \{ display: none; \}/);
   for (const sel of ['\\.a4 \\.a-ligne', '\\.a4 \\.ligne-bleue', '\\.a4 \\.plus-info']) {
