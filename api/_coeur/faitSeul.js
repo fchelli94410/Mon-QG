@@ -41,12 +41,31 @@ export async function noterFaitSeul(base, r, { resume, elements, par = 'fermetur
     apres: { statut: 'Répondu', objet: r.dossier || null, resume: String(resume || ''), preuves: preuvesDe(elements) }, par, quand: new Date().toISOString() });
 }
 
+// Relecture G2 : la fermeture qui suivait la ligne a échoué (Notion en panne) : la ligne est retirée de la liste (ligne
+// « fait_seul_annule », echec), SANS preuve refusée (la même preuve refermera l'attente au passage suivant, une seule ligne).
+/** @param {any} base @param {any} h la ligne « Fait seul » @param {string} raison */
+export async function annulerSansRefus(base, h, raison) {
+  return base.inserer('qg_historique', { table_nom: 'qg_relances', element_id: h.element_id, action: ANNULE, avant: h.apres || null, apres: { de: h.id, echec: String(raison || '').slice(0, 200) }, par: 'fermeture', quand: new Date().toISOString() });
+}
+
 // Lignes « Fait seul » pas encore annulées (pour l'écran provisoire et le journal), la plus récente d'abord.
 /** @param {any} base */
 export async function faitsSeuls(base) {
   const h = await base.lire('qg_historique', { action: [ACTION, ANNULE] });
   const annules = new Set(h.filter((x) => x.action === ANNULE).map((x) => String(x.apres && x.apres.de)));
   return h.filter((x) => x.action === ACTION && !annules.has(String(x.id))).sort((a, b) => String(b.quand).localeCompare(String(a.quand)));
+}
+
+// Écran provisoire (lot 1a, DC03 point 2 ; spec É7) : les lignes « Fait seul » d'aujourd'hui et des 7 jours d'avant, en mots
+// simples, chacune avec son id pour « Annuler » (action annuler_fait_seul). Affichées sur l'accueil (public/jour.js).
+/** @param {any} base @param {string} aujourdhui AAAA-MM-JJ */
+export async function faitsSeulsVue(base, aujourdhui) {
+  const depuis = new Date(aujourdhui + 'T00:00:00Z'); depuis.setUTCDate(depuis.getUTCDate() - 7);
+  const jj = (q) => `${String(q).slice(8, 10)}/${String(q).slice(5, 7)}`;
+  return (await faitsSeuls(base)).filter((h) => String(h.quand || '') >= depuis.toISOString()).slice(0, 20).map((h) => {
+    const a = h.apres || {}, p = (a.preuves || [])[0] || {};
+    return { id: h.id, titre: `Réponse trouvée : ${String(a.objet || 'une attente').slice(0, 90)}`, preuve: p.texte ? `Preuve : ${String(p.texte).slice(0, 120)}` : '', le: h.quand ? jj(h.quand) : '' };
+  });
 }
 
 /** @param {any} base @param {string|number} id @param {{ changer?: Function, par?: string }} [o] */
