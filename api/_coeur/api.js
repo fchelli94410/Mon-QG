@@ -5,7 +5,8 @@
 import { coeur, preparerRendezVous, verifierRendezVous } from './index.js';
 import { effets, quandLisible, ouiNon } from './guichet.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
-import { texteDoute } from '../_fermeture.js';
+import { texteDoute, estMoi } from '../_fermeture.js';
+import { estMonNom } from '../_config.js';
 import { tableau, programme, maJournee, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
 // Synchronisation de transition avec Notion, en arrière-plan, au plus une fois toutes les 10 minutes par serveur.
@@ -169,6 +170,8 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
     if (!r) return INUTILE;
     const doc = documentQuestion(q);
     if (!doc) return INUTILE;
+    const deMoi = (x) => estMoi(x) || estMonNom(x); // adresse, ou nom affiché gardé dans les questions déjà posées
+    if (deMoi((q.contexte || {}).qui) || (doc.genre === 'mail' && deMoi(doc.de))) return INUTILE; // 08/12 : un mail de l'utilisateur lui-même n'est jamais « la réponse » (revue REL4)
     const attendu = court((q.contexte && q.contexte.attendu) || r.objet, 70);
     const sous = texteDoute({ attendu: String(attendu).replace(/^[^:]{1,60}:\s*/, ''), contact: r.contact, preuve: doc.genre === 'fichier' ? { genre: 'fichier' } : { genre: 'mail', de: doc.de, quand: doc.quand } }); // REL3 (spec § 4.10)
     const jour = doc.quand ? jjmmCourt(doc.quand) : '';
