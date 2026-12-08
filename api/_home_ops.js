@@ -7,11 +7,12 @@
 //   (robots/pieces-lent.mjs) : pile à lire, lien OneDrive de courte durée d'un fichier de la pile, fiche faite ici depuis le texte rendu.
 // pieces-taux : taux de fichiers lisibles avec fiche, un outil par appel (COL2, robot pieces.yml ; api/_pieces_taux.js).
 // export-mensuel : export complet CSV + PDF déposé dans OneDrive « Exports Mon QG/AAAA-MM », une fois par mois (CON2 ; api/_export_mensuel.js).
+// pieces-retirer : retire la fiche d'un fichier supprimé de OneDrive (404 vérifié), avec sa facture et son contrôle (n° 2, 08/12).
 // pieces-fiche : fiche gardée d'un fichier (id ou morceau de nom), lecture seule, sans OneDrive (n° 2, 08/12 ; robot pieces.yml, entrée « fiche »).
 // lmnp-pointage-sources, lmnp-pointage-depot : pointage bancaire LMNP (robot GitHub) : sources à pointer, puis dépôt du résultat.
 import { send as sendLib } from './_lib.js';
 
-export const OPS_ROBOTS = ['pieces', 'pieces-lent-liste', 'pieces-lent-url', 'pieces-lent-fiche', 'empreintes', 'pieces-taux', 'pieces-controle', 'export-mensuel', 'lmnp-pointage-sources', 'lmnp-pointage-depot', 'pieces-fiche'];
+export const OPS_ROBOTS = ['pieces', 'pieces-lent-liste', 'pieces-lent-url', 'pieces-lent-fiche', 'empreintes', 'pieces-taux', 'pieces-controle', 'export-mensuel', 'lmnp-pointage-sources', 'lmnp-pointage-depot', 'pieces-fiche', 'pieces-retirer'];
 
 /**
  * @param {string} op @param {any} req @param {any} res
@@ -44,6 +45,8 @@ export async function opRobot(op, req, res, d = {}) {
     }
     if (op === 'empreintes') return send(res, 200, await (d.pieces || (await import('./_pieces.js'))).verifierEmpreintes(at));
     if (op === 'pieces-controle') return send(res, 200, await (await import('./_facture_controle.js')).passerControles(at, { domaine: q.get('domaine') || undefined, an: q.get('an') }));
+    // 08/12 (n° 2) : fiches de fichiers supprimés de OneDrive retirées (404 vérifié pour chacun), identifiants séparés par des virgules
+    if (op === 'pieces-retirer') return send(res, 200, await (await import('./_pieces_taux.js')).retirerFichesSupprimees(at, String(q.get('ids') || '').split(',')));
     if (op === 'pieces-taux') return send(res, 200, await (await import('./_pieces_taux.js')).mesurerDomaine(at, { domaine: q.get('domaine') || 'lmnp', an: q.get('an') }));
     if (op === 'export-mensuel') return send(res, 200, await (await import('./_export_mensuel.js')).exportMensuel(at));
     if (pointage) {

@@ -12,6 +12,7 @@
 // Sous 100 %, pas mesuré, mesure trop vieille ou illisible = alerte, jamais un vert inventé. Ne modifie pas api/_pieces.js.
 
 import { LISIBLE, SOURCES, depotSupabase, CLE_FACTURE } from './_pieces.js';
+import { porteEcriture } from './_porte.js';
 import { CLE_CONTROLE } from './_facture_controle.js';
 import { valeurEtat } from './_etat.js';
 import { estLocataire } from './_locataires.js';
@@ -143,4 +144,33 @@ export async function ficheDuFichier(a, depot = depotSupabase()) {
     };
   }));
   return { trouve: fiches.length, fiches, ...(reste ? { autres_non_montres: reste._reste } : {}), ...(fiches.length ? {} : { message: 'aucune fiche gardée pour ce fichier : pas encore lu par le robot des fiches' }) };
+}
+
+// 08/12 (n° 2, accord de Franck 13 h 50 : « supprime les 3 fichiers TEST et leurs fiches ») : retire la fiche d'un fichier
+// SUPPRIMÉ de OneDrive (404 vérifié pour chaque identifiant), avec sa facture et son contrôle ; un fichier encore présent est
+// refusé. Le registre des empreintes est gardé (historique de conservation, CON1). 10 identifiants au plus par appel.
+/** @param {any} at @param {string[]} ids @param {{ depot?: any, existe?: (id: string) => Promise<boolean> }} [o] */
+export async function retirerFichesSupprimees(at, ids, { depot = depotSupabase(), existe } = {}) {
+  await porteEcriture(); // SEC1 : écriture seulement avec une sauvegarde de moins de 26 h
+  // présence lue chez OneDrive : 404 = supprimé ; toute autre réponse que 200 = erreur (rien retiré, jamais deviné)
+  const voir = existe || (async (id) => {
+    const r = await fetch(`https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(id)}?$select=id`, { headers: { Authorization: 'Bearer ' + at } });
+    if (r.status === 404) return false;
+    if (r.ok) return true;
+    throw new Error('OneDrive a répondu ' + r.status);
+  });
+  const liste = [...new Set((ids || []).map((x) => String(x).trim()).filter(Boolean))];
+  if (!liste.length || liste.length > 10) return { erreur: 'donner 1 à 10 identifiants OneDrive' };
+  const retires = [], refuses = [];
+  // une panne en cours de route est dite, avec ce qui a déjà été retiré (jamais un 500 muet)
+  for (const id of liste) {
+    try {
+      if (await voir(id)) { refuses.push({ id, raison: 'fichier encore dans OneDrive : rien retiré' }); continue; }
+      const avant = (await depot.lire([id])).get(id);
+      const n = await depot.retirer(id); // nombre de lignes effacées LU dans la réponse de la base
+      if (!n || !n.fiches) { refuses.push({ id, raison: avant ? 'fiche non effacée par la base' : 'aucune fiche gardée', ...(n && n.etats ? { facture_controle_effaces: n.etats } : {}) }); continue; }
+      retires.push({ id, nom: (avant && avant.nom) || null, facture_controle_effaces: n.etats });
+    } catch (e) { refuses.push({ id, raison: 'erreur : ' + String((e && e.message) || e).slice(0, 120) }); }
+  }
+  return { retires, refuses };
 }

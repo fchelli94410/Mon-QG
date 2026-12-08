@@ -80,9 +80,60 @@ test('pieces.yml : entrée « fiche » = seul le job fiche tourne ; la nuit rest
   const { readFileSync } = await import('node:fs');
   const y = readFileSync(new URL('../.github/workflows/pieces.yml', import.meta.url), 'utf8');
   assert.match(y, /  fiche:\n(?:.*\n){0,2}    if: inputs\.fiche/);
-  assert.match(y, /  fiches:\n    if: \$\{\{ !inputs\.fiche \}\}/);
+  assert.match(y, /  fiches:\n    if: \$\{\{ !inputs\.fiche[ &!a-z.]*\}\}/);
   for (const job of ['lent', 'empreintes', 'taux', 'controle', 'export']) {
     const bloc = y.split(`\n  ${job}:\n`)[1].split('\n  ')[0] + y.split(`\n  ${job}:\n`)[1].split('\n    steps:')[0];
     assert.match(bloc, /!inputs\.fiche/, job);
   }
+});
+
+test('retirer : seulement un fichier supprimé de OneDrive ; fiche, facture et contrôle retirés', async () => {
+  const { retirerFichesSupprimees } = await import('../api/_pieces_taux.js');
+  const d = depotMemoire([fiche, { ...fiche, id: 'B2', nom: 'vrai.pdf' }]);
+  await d.etatEcrire(CLE_FACTURE + 'A1', { ttc: 14814 }); await d.etatEcrire(CLE_CONTROLE + 'A1', { alertes: [] });
+  await d.etatEcrire('empreintes:fci:2026:0-1', { A1: { sha256: 'x' } });
+  const presents = new Set(['B2']);
+  const r = await retirerFichesSupprimees('at', ['A1', 'B2', 'ZZ'], { depot: d, existe: async (id) => presents.has(id) });
+  assert.deepEqual(r.retires.map((x) => x.id), ['A1']);
+  assert.deepEqual(r.refuses.map((x) => x.id), ['B2', 'ZZ']);
+  assert.ok(!d.lignes.has('A1') && d.lignes.has('B2'));
+  assert.equal(await d.etatLire(CLE_FACTURE + 'A1'), null);
+  assert.equal(await d.etatLire(CLE_CONTROLE + 'A1'), null);
+  assert.ok(await d.etatLire('empreintes:fci:2026:0-1'), 'registre des empreintes gardé');
+  assert.ok((await retirerFichesSupprimees('at', [], { depot: d, existe: async () => false })).erreur);
+});
+
+test('pieces.yml : entrée « retirer » isolée', async () => {
+  const { readFileSync } = await import('node:fs');
+  const y = readFileSync(new URL('../.github/workflows/pieces.yml', import.meta.url), 'utf8');
+  assert.match(y, /  retirer:\n(?:.*\n){0,2}    if: inputs\.retirer/);
+  assert.match(y, /  fiches:\n    if: \$\{\{ !inputs\.fiche && !inputs\.retirer \}\}/);
+  assert.equal((y.match(/always\(\) && !inputs\.fiche && !inputs\.retirer/g) || []).length, 5);
+});
+
+test('retirer (base réelle simulée) : filtres exacts, contrôle avant fiche, lignes relues ; identifiant douteux refusé', async () => {
+  const appels = [];
+  process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://exemple.supabase.co';
+  const avaitCle = 'SUPABASE_SERVICE_KEY' in process.env; if (!avaitCle) process.env.SUPABASE_SERVICE_KEY = 'cle-test';
+  try {
+    const { depotSupabase } = await import('../api/_pieces.js');
+    const d = depotSupabase({ fetch: async (u, i) => { appels.push([decodeURIComponent(String(u)), i.method || 'GET']); return { ok: true, text: async () => (String(u).includes('select=') ? JSON.stringify([{}]) : '') }; } });
+    assert.deepEqual(await d.retirer('01ABC!X'), { fiches: 1, etats: 1 });
+    assert.deepEqual(appels.map(([u, m]) => m + ' ' + u.replace(/^.*\/rest\/v1\//, '')), [
+      'DELETE qg_etat?select=cle&cle=in.("facture:01ABC!X","controle:01ABC!X")',
+      'DELETE qg_pieces?select=id&id=eq.01ABC!X',
+      'DELETE qg_etat?cle=like.pieces-liste:*'
+    ]);
+    await assert.rejects(() => d.retirer('a,b)'), /refusé/);
+    await assert.rejects(() => d.retirer(''), /refusé/);
+  } finally { if (!avaitCle) delete process.env.SUPABASE_SERVICE_KEY; }
+});
+
+test('retirer : OneDrive en erreur = rien retiré, erreur dite', async () => {
+  const { retirerFichesSupprimees } = await import('../api/_pieces_taux.js');
+  const d = depotMemoire([fiche]);
+  const r = await retirerFichesSupprimees('at', ['A1'], { depot: d, existe: async () => { throw new Error('OneDrive a répondu 503'); } });
+  assert.equal(r.retires.length, 0);
+  assert.match(r.refuses[0].raison, /503/);
+  assert.ok(d.lignes.has('A1'));
 });
