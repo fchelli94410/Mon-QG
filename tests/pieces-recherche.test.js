@@ -29,7 +29,8 @@ const AUJ = { aujourdhui: '2026-12-08' };
 test('pièces : comptes justes (fiche, à vérifier, sans fiche, protégé) et totaux lus sur les pièces seulement', async () => {
   const r = await R.recherchePieces({ domaine: 'lmnp', an: 2026 }, { depot: depot(), ...AUJ });
   assert.deepEqual(r.compte, { suivis: 6, fiche: 2, 'à vérifier': 1, 'sans fiche': 2, 'protégé': 1 });
-  assert.deepEqual(r.total, { nombre: 3, total_centimes: 13050, sans_montant: 1 }, 'sans montant lu = pas compté à 0 €, signalé');
+  assert.deepEqual(r.total, { nombre: 3, total_centimes: 13050, sans_montant: 1, a_verifier_nombre: 0, a_verifier_centimes: 0 }, 'sans montant lu = pas compté à 0 €, signalé');
+  assert.equal(r.incompletFichiers, 2, 'fichiers pas encore lus : totaux incomplets');
   assert.equal(r.lignes.find((l) => l.id === 'B1').etat, 'à vérifier', 'confiance sous le seuil');
   assert.ok(!JSON.stringify(r).includes('Dupont'), 'papier de locataire jamais montré');
   assert.deepEqual(r.sansFiche.map((s) => s.id).sort(), ['B2', 'C1']);
@@ -43,7 +44,8 @@ test('pièces : filtres marchand (sans accents ni casse), bien, mois, année, ty
   assert.equal(elec.total.nombre, 2);
   assert.equal(elec.total.total_centimes, 13050);
   const fev = await R.recherchePieces({ domaine: 'lmnp', an: 2026, mois: '2026-02' }, { depot: d, ...AUJ });
-  assert.deepEqual(fev.lignes.map((l) => l.id).sort(), ['A2', 'B1'], 'mois = date de la pièce, sinon période mensuelle');
+  assert.deepEqual(fev.lignes.map((l) => l.id).sort(), ['A2', 'B1'], 'mois = période mensuelle lue, sinon date de la pièce');
+  assert.equal(R.moisDe({ periode: '2026-03', date_piece: '2026-05-02' }), '2026-03', 'la période lue passe avant la date du nom');
   assert.equal((await R.recherchePieces({ domaine: 'lmnp', an: 2026, bien: 'bb' }, { depot: d, ...AUJ })).total.nombre, 1);
   assert.equal((await R.recherchePieces({ domaine: 'lmnp', an: 2026, type: 'elec' }, { depot: d, ...AUJ })).total.nombre, 2);
   assert.equal((await R.recherchePieces({ domaine: 'lmnp', an: 2026, mois: '2026' }, { depot: d, ...AUJ })).total.nombre, 3);
@@ -101,4 +103,32 @@ test('pièces : page (public/lmnp-pieces-recherche.js) montre les nombres reçus
   assert.match(inc, /pas encore faite/);
   assert.match(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'), /"source": "\/pieces"/);
   assert.match(readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8'), /href="\/pieces"/);
+});
+
+test('relecture 08/12 : montant « à vérifier » hors du total sûr ; fichier changé, bien contredit, fiche de Franck', async () => {
+  const d = depotMemoire([
+    { id: 'X1', fournisseur: 'Eau', montant_centimes: 1000, periode: '2026-01', bien: 'ba', confiance: 0.95, modifie: '2026-01-01T00:00:00Z', erreur: null },
+    { id: 'X2', fournisseur: 'Eau', montant_centimes: 2000, periode: '2026-02', bien: 'ba', confiance: 0.95, modifie: '2026-01-01T00:00:00Z', erreur: null },
+    { id: 'X3', fournisseur: 'Eau', montant_centimes: 4000, periode: '2026-03', bien: 'bb', confiance: 0.95, erreur: null },
+    { id: 'X4', fournisseur: 'Eau', montant_centimes: 8000, periode: '2026-04', bien: 'ba', confiance: 0.2, source: 'franck', erreur: null }
+  ]);
+  d.etat.set('pieces-liste:lmnp:2026', { fichiers: [
+    { id: 'X1', nom: 'a.pdf', bien: 'ba', modifie: '2026-01-01T00:00:00Z' }, { id: 'X2', nom: 'b.pdf', bien: 'ba', modifie: '2026-06-01T00:00:00Z' },
+    { id: 'X3', nom: 'c.pdf', bien: 'ba' }, { id: 'X4', nom: 'd.pdf', bien: 'ba' }], biens: [], docs: {} });
+  const r = await R.recherchePieces({ domaine: 'lmnp', an: 2026 }, { depot: d, ...AUJ });
+  assert.equal(r.total.total_centimes, 9000, 'X1 + X4 (classée par Franck) seulement');
+  assert.equal(r.total.a_verifier_nombre, 2);
+  assert.equal(r.total.a_verifier_centimes, 6000);
+  assert.match(r.lignes.find((l) => l.id === 'X2').a_verifier, /fichier changé/);
+  assert.match(r.lignes.find((l) => l.id === 'X3').a_verifier, /bien lu différent/);
+  assert.match((await R.recherchePieces({ domaine: 'lmnp', an: '2026x' }, { depot: d, ...AUJ })).erreur, /année refusée/);
+});
+
+test('relecture 08/12 (SEC2) : jamais de lien vers un papier de locataire ni une quarantaine', async () => {
+  const d = depotMemoire([{ id: 'L1', nom: 'Bail.pdf', dossier: 'Immo/Bien A/Locataires/Dupont', erreur: 'quarantaine : fichier de locataire' }, { id: 'Q1', nom: 'x.pdf', dossier: 'Immo', erreur: 'quarantaine : trop long à lire' }]);
+  let appels = 0;
+  const fe = async () => { appels++; return { ok: true, json: async () => ({ webUrl: 'https://x' }) }; };
+  assert.deepEqual(await R.lienPiece('j', 'L1', { depot: d, fetch: fe }), { erreur: 'pièce protégée' });
+  assert.deepEqual(await R.lienPiece('j', 'Q1', { depot: d, fetch: fe }), { erreur: 'pièce protégée' });
+  assert.equal(appels, 0, 'OneDrive jamais appelé');
 });

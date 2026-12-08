@@ -109,7 +109,7 @@ jobs:
   # 07/12 (point 1) : voie lente. Les longs scans (actes, règlements de copropriété, offres de prêt) que le robot des fiches
   # n'arrive pas à lire en 20 s sont lus ici, sur la machine GitHub (texte du PDF, sinon OCR des 3 premières pages), et
   # le texte seul est renvoyé au serveur qui fait la fiche (robots/pieces-lent.mjs). Jamais un papier de locataire (SEC2).
-  # Journal : compteurs seulement. Rouge : erreur ou refus de l'IA (raisons comptées dans le journal).
+  # Journal : compteurs seulement. Rouge : erreur ; refus de l'IA = avertissement et arrêt (08/12), raisons comptées dans le journal.
   lent:
     needs: fiches
     if: always() && !inputs.fiche && !inputs.retirer

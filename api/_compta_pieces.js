@@ -22,12 +22,13 @@ export function nomOutil(d) {
   return s ? s.nom : d;
 }
 
-/** Mois d'une pièce : date exacte de la pièce, sinon période mensuelle lue ; sinon null (« sans mois »). @param {any} fi */
+/** Mois d'une pièce : période mensuelle lue dans le contenu d'abord ; sinon la date de la pièce (facture électronique, ou nom
+ * donné au rangement : relecture du 08/12, souvent la date du scan) ; sinon null (« sans mois »). @param {any} fi */
 export function moisDe(fi) {
   if (!fi) return null;
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(String(fi.periode || ''))) return String(fi.periode);
   const d = /^(\d{4}-\d{2})-\d{2}/.exec(String(fi.date_piece || ''));
-  if (d) return d[1];
-  return /^\d{4}-(0[1-9]|1[0-2])$/.test(String(fi.periode || '')) ? String(fi.periode) : null;
+  return d ? d[1] : null;
 }
 
 /** Une ligne de l'écran pour un fichier suivi et sa fiche (ou rien). @param {any} f @param {any} fi @param {any} v liste gardée */
@@ -36,11 +37,16 @@ export function lignePiece(f, fi, v) {
   if (estLocataire(f)) return { ...base, etat: 'protégé' };
   if (!fi || fi.erreur) return { ...base, etat: 'sans fiche', raison: fi && fi.erreur ? String(fi.erreur).slice(0, 120) : 'pas encore lu' };
   const bien = fi.bien || f.bien || null;
+  // relecture du 08/12 : « à vérifier » si la lecture est peu sûre, si le fichier a changé depuis (critère de aRelire), ou si le
+  // bien lu contredit le dossier (même rejet que verdict) ; une fiche classée par Franck est sûre
+  const raisons = [];
+  if (fi.source !== 'franck' && !(Number(fi.confiance) >= SEUIL_CONFIANCE)) raisons.push('lecture peu sûre');
+  if (fi.modifie && f.modifie && String(fi.modifie) !== String(f.modifie)) raisons.push('fichier changé depuis la lecture');
+  if (fi.bien && f.bien && fi.bien !== f.bien) raisons.push('bien lu différent du dossier');
   const biens = (v && v.biens) || [], docs = (v && v.docs && bien && v.docs[bien]) || [];
   const doc = docs.find((/** @type {any} */ x) => x.id === fi.type_doc);
-  const sure = Number(fi.confiance) >= SEUIL_CONFIANCE;
   return {
-    ...base, etat: sure ? 'fiche' : 'à vérifier',
+    ...base, etat: raisons.length ? 'à vérifier' : 'fiche', ...(raisons.length ? { a_verifier: raisons.join(', ') } : {}),
     fournisseur: fi.fournisseur || null,
     montant_centimes: fi.montant_centimes == null ? null : Number(fi.montant_centimes),
     mois: moisDe(fi), periode: fi.periode || null, date_piece: fi.date_piece || null,
@@ -55,9 +61,12 @@ function grouper(lignes, cle) {
   const m = new Map();
   for (const l of lignes) {
     const k = cle(l);
-    const g = m.get(k) || { cle: k, nombre: 0, total_centimes: 0, sans_montant: 0 };
+    const g = m.get(k) || { cle: k, nombre: 0, total_centimes: 0, sans_montant: 0, a_verifier_nombre: 0, a_verifier_centimes: 0 };
     g.nombre++;
-    if (l.montant_centimes == null) g.sans_montant++; else g.total_centimes += l.montant_centimes;
+    // relecture du 08/12 : un montant « à vérifier » n'entre jamais dans le total sûr, il est compté à part
+    if (l.montant_centimes == null) g.sans_montant++;
+    else if (l.etat === 'à vérifier') { g.a_verifier_nombre++; g.a_verifier_centimes += l.montant_centimes; }
+    else g.total_centimes += l.montant_centimes;
     m.set(k, g);
   }
   return [...m.values()].sort((a, b) => b.nombre - a.nombre || a.cle.localeCompare(b.cle, 'fr'));
@@ -82,27 +91,30 @@ export async function recherchePieces(p = {}, { depot = depotSupabase(), aujourd
   if (!DOMAINES.includes(domaine)) return { erreur: 'outil inconnu : ' + domaine };
   const jour = aujourdhui || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const anEnCours = Number(jour.slice(0, 4));
+  if (p.an != null && p.an !== '' && !/^\d{4}$/.test(String(p.an))) return { erreur: 'année refusée : ' + p.an };
   const an = Number(p.an) || anEnCours;
   if (an < 2000 || an > anEnCours + 1) return { erreur: 'année hors bornes : ' + p.an };
-  const outils = DOMAINES.map((id) => ({ id, nom: nomOutil(id) }));
+  const outils = DOMAINES.map((id) => ({ id, nom: nomOutil(id) })), bornes = { min: 2000, max: anEnCours + 1 };
   const v = await depot.etatLire(`pieces-liste:${domaine}:${an}`);
-  if (!v || !Array.isArray(v.fichiers)) return { domaine, an, outils, incomplet: true, message: `Liste des fichiers ${nomOutil(domaine)} ${an} pas encore faite par le robot de nuit des fiches : rien à montrer pour l'instant.` };
+  if (!v || !Array.isArray(v.fichiers)) return { domaine, an, outils, bornes, incomplet: true, message: `Liste des fichiers ${nomOutil(domaine)} ${an} pas encore faite par le robot de nuit des fiches : rien à montrer pour l'instant.` };
   const fiches = await depot.lire([...new Set(v.fichiers.map((/** @type {any} */ f) => f.id).filter(Boolean))]);
   const toutes = v.fichiers.map((/** @type {any} */ f) => lignePiece(f, fiches.get(f.id), v));
   const compte = { suivis: toutes.length, fiche: 0, 'à vérifier': 0, 'sans fiche': 0, 'protégé': 0 };
   for (const l of toutes) compte[/** @type {'fiche'} */ (l.etat)]++;
   const choisies = filtrer(toutes, p);
-  const total = grouper(choisies, () => 'total')[0] || { nombre: 0, total_centimes: 0, sans_montant: 0 };
+  const total = grouper(choisies, () => 'total')[0] || { nombre: 0, total_centimes: 0, sans_montant: 0, a_verifier_nombre: 0, a_verifier_centimes: 0 };
   const lues = toutes.filter((l) => l.etat === 'fiche' || l.etat === 'à vérifier');
   return {
-    domaine, an, outils, compte,
+    domaine, an, outils, bornes, compte,
+    // relecture du 08/12 : des fichiers pas encore lus = totaux incomplets (jamais présentés comme complets)
+    incompletFichiers: compte['sans fiche'],
     filtres: { q: p.q || '', bien: p.bien || '', mois: p.mois || '', type: p.type || '' },
     choix: {
       biens: grouper(lues.filter((l) => l.bien), (l) => l.bien).map((g) => ({ id: g.cle, nom: (lues.find((l) => l.bien === g.cle) || {}).bien_nom || g.cle })),
       mois: [...new Set(lues.map((l) => l.mois).filter(Boolean))].sort(),
       types: grouper(lues.filter((l) => l.type_doc), (l) => l.type_doc).map((g) => ({ id: g.cle, nom: (lues.find((l) => l.type_doc === g.cle) || {}).type_nom || g.cle }))
     },
-    total: { nombre: total.nombre, total_centimes: total.total_centimes, sans_montant: total.sans_montant },
+    total: { nombre: total.nombre, total_centimes: total.total_centimes, sans_montant: total.sans_montant, a_verifier_nombre: total.a_verifier_nombre, a_verifier_centimes: total.a_verifier_centimes },
     parFournisseur: grouper(choisies, (l) => l.fournisseur || '(émetteur non lu)').slice(0, 50),
     parMois: grouper(choisies, (l) => l.mois || 'sans mois').sort((a, b) => a.cle.localeCompare(b.cle)),
     parBien: grouper(choisies, (l) => l.bien_nom || '(bien non lu)'),
@@ -116,7 +128,10 @@ export async function recherchePieces(p = {}, { depot = depotSupabase(), aujourd
 /** Lien OneDrive d'une pièce suivie (op=pieces-ouvrir) : seulement un fichier qui a une ligne dans qg_pieces. @param {any} at @param {string} id */
 export async function lienPiece(at, id, { depot = depotSupabase(), fetch: f = fetch } = {}) {
   if (!/^[A-Za-z0-9!_-]{1,80}$/.test(String(id))) return { erreur: 'identifiant refusé' };
-  if (!(await depot.lire([id])).has(id)) return { erreur: 'pièce inconnue' };
+  const l = (await depot.lire([id])).get(id);
+  if (!l) return { erreur: 'pièce inconnue' };
+  // relecture du 08/12 (SEC2) : jamais un papier de locataire (sa ligne existe, en quarantaine), ni un fichier en quarantaine
+  if (estLocataire(l) || /^quarantaine/.test(String(l.erreur || ''))) return { erreur: 'pièce protégée' };
   const r = await f(`https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(id)}?$select=webUrl`, { headers: { Authorization: 'Bearer ' + at } });
   if (!r.ok) return { erreur: 'OneDrive a répondu ' + r.status };
   const j = await r.json();
@@ -130,6 +145,7 @@ export async function opPieces(op, req, res, { send, guard, jetonServeur, depot 
   const q = new URL(req.url, 'http://x').searchParams;
   try {
     if (op === 'pieces-ouvrir') {
+      if (!/^[A-Za-z0-9!_-]{1,80}$/.test(String(q.get('id') || ''))) return send(res, 400, { error: 'identifiant refusé' });
       const at = await jetonServeur('Files.Read.All offline_access');
       if (!at) return send(res, 503, { error: 'onedrive', message: 'OneDrive ne répond pas, réessaie.' });
       const r = await lienPiece(at, String(q.get('id') || ''), depot ? { depot } : {});

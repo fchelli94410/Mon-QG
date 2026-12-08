@@ -82,7 +82,7 @@ export async function passerLent(domaine, { an = '', appel, telecharger, lireTex
         await dormir(PAUSE_IA_MS);
         continue;
       }
-      erreur('fiche', r);
+      erreur('fiche', r); refusDeSuite = 0;
     } catch (e) { erreur('robot', { erreur: String((e && e.code) || (e && e.cause && e.cause.code) || (e && e.name) || 'inconnue') }); }
     finally { await fs.rm(dir, { recursive: true, force: true }); }
   }
