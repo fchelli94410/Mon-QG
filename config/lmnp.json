@@ -476,7 +476,8 @@
      }
     },
     {
-     "id": "airbnb", "limiteAnSuivant": true,
+     "id": "airbnb",
+     "limiteAnSuivant": true,
      "nom": "Export annuel Airbnb (revenus et frais)",
      "freq": "an",
      "limite": 1,
@@ -488,7 +489,8 @@
      "activite": true
     },
     {
-     "id": "abritel", "limiteAnSuivant": true,
+     "id": "abritel",
+     "limiteAnSuivant": true,
      "nom": "Export annuel Abritel (paiements)",
      "freq": "an",
      "limite": 1,
@@ -500,7 +502,8 @@
      "activite": true
     },
     {
-     "id": "elec", "limiteAnSuivant": true,
+     "id": "elec",
+     "limiteAnSuivant": true,
      "nom": "Électricité (échéancier OHM + régularisation annuelle)",
      "freq": "an",
      "limite": 1,
@@ -545,7 +548,8 @@
      "ou": "ETC Gestion (Orchestra)"
     },
     {
-     "id": "decompte", "limiteAnSuivant": true,
+     "id": "decompte",
+     "limiteAnSuivant": true,
      "nom": "Décompte annuel de copropriété",
      "freq": "an",
      "limite": 1,
@@ -673,6 +677,19 @@
    },
    "motsBoite": {
     "re": "saint.?maurice|st.?maurice|\\bstm\\b"
+   },
+   "nuits": {
+    "airbnb": [
+     "Cosy / Porte De Paris / Parc Floral / Parking"
+    ],
+    "booking": [
+     "6526564"
+    ],
+    "manque": [
+     "Abritel",
+     "locations directes"
+    ],
+    "note": "6526564 = Saint-Maurice (colonne City des relevés Booking). Abritel et locations directes 2026 : aucune source lue (08/12/2026)."
    }
   },
   {
@@ -727,7 +744,8 @@
      }
     },
     {
-     "id": "airbnb", "limiteAnSuivant": true,
+     "id": "airbnb",
+     "limiteAnSuivant": true,
      "nom": "Export annuel Airbnb (revenus et frais)",
      "freq": "an",
      "limite": 1,
@@ -744,7 +762,8 @@
      }
     },
     {
-     "id": "abritel", "limiteAnSuivant": true,
+     "id": "abritel",
+     "limiteAnSuivant": true,
      "nom": "Export annuel Abritel (paiements)",
      "freq": "an",
      "limite": 1,
@@ -843,10 +862,16 @@
      "nom": "Taxe d'habitation (meublé de tourisme)",
      "freq": "an",
      "limite": 12,
-     "mots": { "re": "taxe.{0,4}habitation" },
+     "mots": {
+      "re": "taxe.{0,4}habitation"
+     },
      "collecte": "toi",
      "ou": "impots.gouv (espace particulier)",
-     "parAn": { "2025": { "absent": true } }
+     "parAn": {
+      "2025": {
+       "absent": true
+      }
+     }
     },
     {
      "id": "assu",
@@ -949,6 +974,15 @@
    },
    "motsBoite": {
     "re": "arles|andre benoit"
+   },
+   "nuits": {
+    "booking": [
+     "6144915"
+    ],
+    "manque": [
+     "autres plateformes de la conciergerie d'Arles"
+    ],
+    "note": "6144915 = Arles (colonne City des relevés Booking). Airbnb et autres plateformes d'Arles : aucune source lue (08/12/2026)."
    }
   },
   {
@@ -1123,10 +1157,16 @@
      "nom": "Rapports de revenus Airbnb",
      "freq": "an",
      "limite": 12,
-     "mots": { "re": "airbnb" },
+     "mots": {
+      "re": "airbnb"
+     },
      "ou": "Airbnb (rapports de revenus)",
      "activite": true,
-     "parAn": { "2025": { "absent": true } }
+     "parAn": {
+      "2025": {
+       "absent": true
+      }
+     }
     },
     {
      "id": "assu",
@@ -1239,6 +1279,18 @@
    },
    "motsBoite": {
     "re": "courbevoie|\\bcbv\\b|boulevard de la paix"
+   },
+   "nuits": {
+    "airbnb": [
+     "Charmant T1 type loft Proche La Défense/Paris"
+    ],
+    "booking": [
+     "16012647"
+    ],
+    "conciergerie": {
+     "re": "^PRS - T1 Paix - Chelli( III)?$"
+    },
+    "note": "Deux annonces Cleerz « PRS - T1 Paix - Chelli » et « … III » = un seul logement (Franck, 07/12/2026). 16012647 = Courbevoie (nom de l'établissement)."
    }
   },
   {
@@ -1298,7 +1350,10 @@
      "collecte": "mail",
      "ou": "mails reçus de Fideliance (pièces jointes : grand livre 2025 du 25/11/2026, FEC 2025 du 02/12/2026), puis OneDrive ; leur demander seulement si introuvable",
      "aPartirDe": {
-      "2026": { "absent": true, "absentRaison": "exercice 2026 et suivants : plus de cabinet (décision D01), grand livre et FEC produits par Mon QG à partir des écritures : rien à collecter" }
+      "2026": {
+       "absent": true,
+       "absentRaison": "exercice 2026 et suivants : plus de cabinet (décision D01), grand livre et FEC produits par Mon QG à partir des écritures : rien à collecter"
+      }
      }
     },
     {
@@ -1404,7 +1459,8 @@
      "ou": "Crédit Agricole (code SMS)"
     },
     {
-     "id": "sg", "marge": 17,
+     "id": "sg",
+     "marge": 17,
      "nom": "Société Générale (recettes)",
      "freq": "mois",
      "mois": [
@@ -1502,10 +1558,32 @@
   "_note": "L2 (06/12/2026) : cases de la plaquette (liasse) du cabinet par année, en euros, recoupées avec la liasse de l'outil (écart d'1 € ou plus = bloquant, sauf écart expliqué dans ecartsExpliques : { \"b.310\": { \"ecart\": outil − plaquette en euros, \"raison\": \"…\" } }). Année absente = « à venir », jamais vert.",
   "2025": {
    "source": "Liasse 2025 déposée par Fideliance (bilan du 29/05/2026), version d'origine reprise par tests/lmnp.mjs ; la liasse corrigée du 25/11/2026 a d'autres chiffres (résultat −9 548 €) : à saisir ici à la place quand elle sera recoupée",
-   "b": { "218": 88955, "232": 88955, "242": 35113, "244": 3214, "254": 29926, "264": 68253, "270": 20702, "294": 6606, "310": 14096, "352": 14096, "360": 14096, "370": 0 },
-   "c": { "brutFin": 715194, "amortFin": 158553 },
-   "d": { "982": 21937, "983": 14096, "870": 7841 },
-   "d2031": { "benefice": 14096 }
+   "b": {
+    "218": 88955,
+    "232": 88955,
+    "242": 35113,
+    "244": 3214,
+    "254": 29926,
+    "264": 68253,
+    "270": 20702,
+    "294": 6606,
+    "310": 14096,
+    "352": 14096,
+    "360": 14096,
+    "370": 0
+   },
+   "c": {
+    "brutFin": 715194,
+    "amortFin": 158553
+   },
+   "d": {
+    "982": 21937,
+    "983": 14096,
+    "870": 7841
+   },
+   "d2031": {
+    "benefice": 14096
+   }
   }
  },
  "cumulOuverture": {
@@ -1603,7 +1681,18 @@
  "deduitsHistorique": {
   "_note": "L6 (07/12/2026) : amortissements par bien et par année 2019-2025, relevés dans les pièces déjà reçues (aucune demande à Fideliance, règle de Franck du 07/12). biens › bien › année : calcule = dotation de l'année, cumulFin = amortissements cumulés au 31/12 (euros ; à l'euro par compte jusqu'à 2023, au centime en 2024-2025), deduit = réellement déduit (euros) ou null = non trouvé (manque dit pourquoi). liasse › année : totaux de la liasse (2033-C) et état 39 C (B début, C né, G imputé, H restant). Lu par api/_suivi_deduits.js › historiqueDeduits (contrôles : cumul N = cumul N-1 + dotation N à 2 € près par bien, total des biens = liasse, chaîne 39 C B = H de l'an passé, H = B + C − G, déduit dans [0 ; dotation], total déduit = dotations − C + G). Déduit par bien connu pour 2019 et 2020 (0, tout a été différé) ; 2021 à 2025 non trouvé : chaque année l'état 39 C est servi pour un seul « bien » (dénomination 1, 100 %), aucune pièce ne répartit C ou G entre les biens. Ce n'est pas un document égaré : cette répartition n'a jamais été faite. liasse › année › lu39C false = état 39 C non lu directement (statut « déduit », jamais « prouvé ») : 2019 lu sur N-1 de 2020, 2023 déduit de la chaîne. repartitionDecidee : null tant que Franck n'a pas décidé comment répartir le différé 2021-2025 entre les biens (question dans etat_lmnp, proposition au prorata jamais appliquée seule).",
   "releveLe": "2026-12-07",
-  "repartitionDecidee": { "methode": "prorata : différé né au prorata des dotations de l'année, différé imputé au prorata du différé restant de chaque bien (proposition de l'outil L6)", "date": "2026-12-07", "decidePar": "Claude, sur la règle de Franck du 05/12/2026 (questions d'analyse tranchées par Claude), annoncé à Franck le 07/12/2026 qui a répondu « oui »", "differeFin2025": { "Arles": 5388.92, "Le Havre": 5625.59, "Courbevoie": 9589.81, "Montévrain": 1505.22, "Saint-Maurice": 1252.46 } },
+  "repartitionDecidee": {
+   "methode": "prorata : différé né au prorata des dotations de l'année, différé imputé au prorata du différé restant de chaque bien (proposition de l'outil L6)",
+   "date": "2026-12-07",
+   "decidePar": "Claude, sur la règle de Franck du 05/12/2026 (questions d'analyse tranchées par Claude), annoncé à Franck le 07/12/2026 qui a répondu « oui »",
+   "differeFin2025": {
+    "Arles": 5388.92,
+    "Le Havre": 5625.59,
+    "Courbevoie": 9589.81,
+    "Montévrain": 1505.22,
+    "Saint-Maurice": 1252.46
+   }
+  },
   "biens": {
    "Arles": {
     "2019": {
@@ -1979,21 +2068,70 @@
  },
  "ecartsGrandLivreFEC": {
   "_note": "L14 (06/12/2026) : écarts grand livre − FEC expliqués, par année puis par compte : { \"2026\": { \"606100\": { \"ecart\": grand livre − FEC en euros, \"raison\": \"…\" } } }. Un écart non nul sans explication du même montant bloque.",
-  "2025": {"_source": "FEC 2025 du cabinet (« 2026-12-02 - FEC 2025 LMNP - Fideliance (Vanessa SOUBRIER).txt », Échanges comptables) comparé au grand livre « 2026-11-25 - Grand livre comptable - LMNP - Vanessa SOUBRIER (GD LIVRE 2025 chelli après modifs).pdf » (édition provisoire du 25/11/2026 10:25) : lignes du FEC (ValidDate 20261202) absentes ou différentes au grand livre ; numéros de pièce = ceux du FEC (le grand livre en réutilise certains pour d'autres écritures). Relevé ligne par ligne le 07/12/2026.", "661100": {"ecart": -723.26, "raison": "FEC seul : 2512-OD-000006 « INTERETS EMPRUNT ST MAURICE 2199.91 120/365 » 723,26 au débit, absente du grand livre du 25/11"}, "622620": {"ecart": -416.4, "raison": "FEC seul : 2510-OD-000001 « BOOKING PERIODE SEPT 2025 » 216,33 + 2512-OD-000002 « LOYERS ARLES ABRITEL 2025 » 29,40 et « LOYERS st maurice ABRITEL 2025 » 170,67 au débit : honoraires absents du grand livre du 25/11 (ces écritures y figurent sans la ligne d'honoraires)"}, "706500": {"ecart": 618.47, "raison": "Cleerz février corrigé dans le FEC : 2502-AC-000001 annule 1 182,84 (débit) et 2502-AC-000002 passe 1 801,31 (crédit), au lieu de 1 182,84 au grand livre du 25/11"}, "606300": {"ecart": -15.84, "raison": "Cleerz février corrigé dans le FEC : 2502-AC-000002 « CLEERZ » 15,84 au débit en petit équipement, absent du grand livre du 25/11"}, "615200": {"ecart": 15.84, "raison": "Cleerz février corrigé dans le FEC : 2502-AC-000001 annule 195,84 (crédit) et 2502-AC-000002 passe 180,00 (débit), au lieu de 195,84 au grand livre du 25/11 (15,84 passés en 606300)"}, "108000": {"ecart": 521.19, "raison": "au compte 108000, par date (grand livre − FEC) : 04/02 CLEERZ 630,31 contre 1 248,78 net au FEC (−618,47) ; 30/09 « ST MAURICE BOOKING SEPTEMBRE » 1 175,73 au grand livre seul (+1 175,73) ; 03/10 2510-OD-000001 « BOOKING PERIODE SEPT 2025 » 959,40 au FEC seul (−959,40) ; 31/12 2512-OD-000006 « INTERETS EMPRUNT ST MAURICE » 723,26 au crédit au FEC seul et « LOYERS COURBEVOIE ABRITEL » 1 515,70 au crédit au grand livre contre 1 715,77 au FEC (+923,33) ; total 521,19"}}
+  "2025": {
+   "_source": "FEC 2025 du cabinet (« 2026-12-02 - FEC 2025 LMNP - Fideliance (Vanessa SOUBRIER).txt », Échanges comptables) comparé au grand livre « 2026-11-25 - Grand livre comptable - LMNP - Vanessa SOUBRIER (GD LIVRE 2025 chelli après modifs).pdf » (édition provisoire du 25/11/2026 10:25) : lignes du FEC (ValidDate 20261202) absentes ou différentes au grand livre ; numéros de pièce = ceux du FEC (le grand livre en réutilise certains pour d'autres écritures). Relevé ligne par ligne le 07/12/2026.",
+   "661100": {
+    "ecart": -723.26,
+    "raison": "FEC seul : 2512-OD-000006 « INTERETS EMPRUNT ST MAURICE 2199.91 120/365 » 723,26 au débit, absente du grand livre du 25/11"
+   },
+   "622620": {
+    "ecart": -416.4,
+    "raison": "FEC seul : 2510-OD-000001 « BOOKING PERIODE SEPT 2025 » 216,33 + 2512-OD-000002 « LOYERS ARLES ABRITEL 2025 » 29,40 et « LOYERS st maurice ABRITEL 2025 » 170,67 au débit : honoraires absents du grand livre du 25/11 (ces écritures y figurent sans la ligne d'honoraires)"
+   },
+   "706500": {
+    "ecart": 618.47,
+    "raison": "Cleerz février corrigé dans le FEC : 2502-AC-000001 annule 1 182,84 (débit) et 2502-AC-000002 passe 1 801,31 (crédit), au lieu de 1 182,84 au grand livre du 25/11"
+   },
+   "606300": {
+    "ecart": -15.84,
+    "raison": "Cleerz février corrigé dans le FEC : 2502-AC-000002 « CLEERZ » 15,84 au débit en petit équipement, absent du grand livre du 25/11"
+   },
+   "615200": {
+    "ecart": 15.84,
+    "raison": "Cleerz février corrigé dans le FEC : 2502-AC-000001 annule 195,84 (crédit) et 2502-AC-000002 passe 180,00 (débit), au lieu de 195,84 au grand livre du 25/11 (15,84 passés en 606300)"
+   },
+   "108000": {
+    "ecart": 521.19,
+    "raison": "au compte 108000, par date (grand livre − FEC) : 04/02 CLEERZ 630,31 contre 1 248,78 net au FEC (−618,47) ; 30/09 « ST MAURICE BOOKING SEPTEMBRE » 1 175,73 au grand livre seul (+1 175,73) ; 03/10 2510-OD-000001 « BOOKING PERIODE SEPT 2025 » 959,40 au FEC seul (−959,40) ; 31/12 2512-OD-000006 « INTERETS EMPRUNT ST MAURICE » 723,26 au crédit au FEC seul et « LOYERS COURBEVOIE ABRITEL » 1 515,70 au crédit au grand livre contre 1 715,77 au FEC (+923,33) ; total 521,19"
+   }
+  }
  },
  "fecComptes": {
   "_note": "Double contrôle avec le FEC de Fideliance (04/12/2026) : compte de produits (706…) rattaché au bien par son libellé (règle ci-dessous, sinon « reconnaitre » du bien, sinon son nom) ; compte de charges (6…) rattaché à une ligne de liasse par le début de son numéro (le plus long gagne) ; 68 (dotations) hors charges.",
   "recettes": {
-   "saintmaurice": { "re": "habitation principale" },
-   "montevrain": { "re": "studio mont[ée]vrain" }
+   "saintmaurice": {
+    "re": "habitation principale"
+   },
+   "montevrain": {
+    "re": "studio mont[ée]vrain"
+   }
   },
   "charges": [
-   { "prefixe": "63", "ligne": 244 },
-   { "prefixe": "661", "ligne": 294 },
-   { "prefixe": "6", "ligne": 242 }
+   {
+    "prefixe": "63",
+    "ligne": 244
+   },
+   {
+    "prefixe": "661",
+    "ligne": 294
+   },
+   {
+    "prefixe": "6",
+    "ligne": 242
+   }
   ],
-  "horsCharges": ["68"],
-  "composants": { "_note": "L7 (06/12/2026) : composants d'un bien = ses comptes d'immobilisations (inclure) hors terrain (exclure), rattachés au bien par le libellé (comme les recettes).", "inclure": ["21"], "exclure": ["211"] }
+  "horsCharges": [
+   "68"
+  ],
+  "composants": {
+   "_note": "L7 (06/12/2026) : composants d'un bien = ses comptes d'immobilisations (inclure) hors terrain (exclure), rattachés au bien par le libellé (comme les recettes).",
+   "inclure": [
+    "21"
+   ],
+   "exclure": [
+    "211"
+   ]
+  }
  },
  "anneesCloses": {
   "2025": "Franck a fourni tous les documents 2025 (dit le 04/12/2026) : ne plus rien lui demander pour 2025"
@@ -2031,11 +2169,36 @@
    "bunq",
    "bunq"
   ],
-  { "dossier": "bunq", "compte": "bunq principal", "ouvertAvant": "2026-01-01", "preuveOuverture": "ouvert avant 2026 : relevé annuel 2025 du compte principal (03 - Finances personnelles/31 - Impôts/Revenus 2025/Banques/2025 - bunq - Releve annuel 2025 compte principal (solde 0, pour 3916) - Perso.pdf) ; attendu dès janvier 2026 (07/12/2026)" },
-  { "dossier": "bunq", "compte": "bunq Arles", "ouvert": "2026-07-06", "preuveOuverture": "première opération : virement d'ouverture « apport » de 1 000,00 € le 06/07/2026 depuis le compte de Franck, solde au 06/07/2026 de 0,00 € (relevé « 2026-10-26 - Releve bunq Arles (2026-07-06 au 26-10).pdf », lu le 07/12/2026)" },
-  { "dossier": "bunq", "compte": "bunq Courbevoie", "ouvert": "2026-07-06", "preuveOuverture": "première opération : virement d'ouverture « apport » de 1 000,00 € le 06/07/2026 depuis le compte de Franck, solde au 06/07/2026 de 0,00 € (relevé « 2026-10-26 - Releve bunq Courbevoie (2026-07-06 au 26-10).pdf », lu le 07/12/2026)" },
-  { "dossier": "bunq", "compte": "bunq LeHavre", "ouvert": "2026-07-06", "preuveOuverture": "première opération : virement d'ouverture « apport » de 1 000,00 € le 06/07/2026 depuis le compte de Franck, solde au 06/07/2026 de 0,00 € (relevé « 2026-10-26 - Releve bunq LeHavre (2026-07-06 au 26-10).pdf », lu le 07/12/2026)" },
-  { "dossier": "bunq", "compte": "bunq Montevrain", "ouvert": "2026-07-06", "preuveOuverture": "première opération : virement d'ouverture « apport » de 2 000,00 € le 06/07/2026 depuis le compte de Franck, solde au 06/07/2026 de 0,00 € (relevé « 2026-10-26 - Releve bunq Montevrain (2026-07-06 au 26-10).pdf », lu le 07/12/2026)" },
+  {
+   "dossier": "bunq",
+   "compte": "bunq principal",
+   "ouvertAvant": "2026-01-01",
+   "preuveOuverture": "ouvert avant 2026 : relevé annuel 2025 du compte principal (03 - Finances personnelles/31 - Impôts/Revenus 2025/Banques/2025 - bunq - Releve annuel 2025 compte principal (solde 0, pour 3916) - Perso.pdf) ; attendu dès janvier 2026 (07/12/2026)"
+  },
+  {
+   "dossier": "bunq",
+   "compte": "bunq Arles",
+   "ouvert": "2026-07-06",
+   "preuveOuverture": "première opération : virement d'ouverture « apport » de 1 000,00 € le 06/07/2026 depuis le compte de Franck, solde au 06/07/2026 de 0,00 € (relevé « 2026-10-26 - Releve bunq Arles (2026-07-06 au 26-10).pdf », lu le 07/12/2026)"
+  },
+  {
+   "dossier": "bunq",
+   "compte": "bunq Courbevoie",
+   "ouvert": "2026-07-06",
+   "preuveOuverture": "première opération : virement d'ouverture « apport » de 1 000,00 € le 06/07/2026 depuis le compte de Franck, solde au 06/07/2026 de 0,00 € (relevé « 2026-10-26 - Releve bunq Courbevoie (2026-07-06 au 26-10).pdf », lu le 07/12/2026)"
+  },
+  {
+   "dossier": "bunq",
+   "compte": "bunq LeHavre",
+   "ouvert": "2026-07-06",
+   "preuveOuverture": "première opération : virement d'ouverture « apport » de 1 000,00 € le 06/07/2026 depuis le compte de Franck, solde au 06/07/2026 de 0,00 € (relevé « 2026-10-26 - Releve bunq LeHavre (2026-07-06 au 26-10).pdf », lu le 07/12/2026)"
+  },
+  {
+   "dossier": "bunq",
+   "compte": "bunq Montevrain",
+   "ouvert": "2026-07-06",
+   "preuveOuverture": "première opération : virement d'ouverture « apport » de 2 000,00 € le 06/07/2026 depuis le compte de Franck, solde au 06/07/2026 de 0,00 € (relevé « 2026-10-26 - Releve bunq Montevrain (2026-07-06 au 26-10).pdf », lu le 07/12/2026)"
+  },
   [
    "N26",
    "N26"
@@ -2083,7 +2246,8 @@
   ]
  },
  "collecteMails": {
-  "debut": "2026-11-09T00:00:00Z", "debutTout": "2026-11-09T11:00:00Z",
+  "debut": "2026-11-09T00:00:00Z",
+  "debutTout": "2026-11-09T11:00:00Z",
   "contrats": [
    [
     {
@@ -2377,7 +2541,16 @@
   ]
  },
  "robots": {
-  "passageMensuel": { "note": "COL13 (06/12) : robots dont les documents sortent chaque mois (rapports, versements, factures) alors que leur case est annuelle : un passage le jour donné de chaque mois, en plus des dates de l’agenda (robotsDuJour, api/_agenda_collecte.js)", "jour": 8, "robots": ["airbnb", "abritel", "etcgestion", "ohm"] },
+  "passageMensuel": {
+   "note": "COL13 (06/12) : robots dont les documents sortent chaque mois (rapports, versements, factures) alors que leur case est annuelle : un passage le jour donné de chaque mois, en plus des dates de l’agenda (robotsDuJour, api/_agenda_collecte.js)",
+   "jour": 8,
+   "robots": [
+    "airbnb",
+    "abritel",
+    "etcgestion",
+    "ohm"
+   ]
+  },
   "biensSites": [
    "Courbevoie",
    "Montévrain",
@@ -2593,10 +2766,138 @@
   "re": "guide|livret|book(let)?|annonce|affiche|manuel|version|m[ée]nage|info|arriv[ée]e|\\bcl[ée]\\b|keybox|entry|suivi|capture|devis|contrat|\\bbail\\b|employeur|cerfa|notice|pouvoir|preuves|liste d[ée]penses|attestation (de )?paiement|attestation tva|taxe d.?habitation|rejet|destination|annonce|vitrine|\\bjustif\\b|preuve d.achat|lit\\b|d[ée]pense|facturette|\\bticket|\\bachat\\b|facture (?!.*(cleerz|poulet|baltard|edf|ohm|free|orange|sfr|eau|syndic))",
   "f": "i"
  },
- "copieTest": {"note": "Faille A13 : empreinte de tests/registre-2026.json (lignes, somme des montants en centimes par onglet). Copie refaite = nouvelle empreinte et nouvelle date ; l'outil compare le vrai registre à chaque lecture.", "annee": 2026, "fichier": "tests/registre-2026.json", "extraiteLe": "2026-12-05", "empreinte": {"Charges": {"lignes": 177, "somme": 10454534}, "Recettes": {"lignes": 52, "somme": 7394459}, "Amortissements": {"lignes": 13, "somme": 2430300}, "Reports": {"lignes": 3, "somme": 4529800}, "Immobilisations": {"lignes": 4, "somme": 87374700}, "Bilan N-1": {"lignes": 3, "somme": 56618800}}},
- "locataires": {"note": "SEC2 (05/12/2026) : papiers des locataires, jamais envoyés à une IA (api/_locataires.js). Partout : identité, dossier de location, garant. Dans les dossiers LMNP seulement : avis d'impôt et bulletins de salaire (ceux de Franck sont rangés dans ses impôts).", "partout": ["locataires?\\b", "pi[eè]ce d.?identit", "carte d.?identit", "\\bcni\\b", "passeport", "titre de s[eé]jour", "dossier (de )?(location|candidature)", "\\bgarants?\\b", "caution solidaire", "acte de caution", "visale"], "dansLmnp": ["avis d.?(imp[oô]t|imposition)", "bulletins? de (salaire|paie)", "fiches? de paie", "attestation employeur"], "dossierLmnp": "11\\.LMNP"},
+ "copieTest": {
+  "note": "Faille A13 : empreinte de tests/registre-2026.json (lignes, somme des montants en centimes par onglet). Copie refaite = nouvelle empreinte et nouvelle date ; l'outil compare le vrai registre à chaque lecture.",
+  "annee": 2026,
+  "fichier": "tests/registre-2026.json",
+  "extraiteLe": "2026-12-05",
+  "empreinte": {
+   "Charges": {
+    "lignes": 177,
+    "somme": 10454534
+   },
+   "Recettes": {
+    "lignes": 52,
+    "somme": 7394459
+   },
+   "Amortissements": {
+    "lignes": 13,
+    "somme": 2430300
+   },
+   "Reports": {
+    "lignes": 3,
+    "somme": 4529800
+   },
+   "Immobilisations": {
+    "lignes": 4,
+    "somme": 87374700
+   },
+   "Bilan N-1": {
+    "lignes": 3,
+    "somme": 56618800
+   }
+  }
+ },
+ "locataires": {
+  "note": "SEC2 (05/12/2026) : papiers des locataires, jamais envoyés à une IA (api/_locataires.js). Partout : identité, dossier de location, garant. Dans les dossiers LMNP seulement : avis d'impôt et bulletins de salaire (ceux de Franck sont rangés dans ses impôts).",
+  "partout": [
+   "locataires?\\b",
+   "pi[eè]ce d.?identit",
+   "carte d.?identit",
+   "\\bcni\\b",
+   "passeport",
+   "titre de s[eé]jour",
+   "dossier (de )?(location|candidature)",
+   "\\bgarants?\\b",
+   "caution solidaire",
+   "acte de caution",
+   "visale"
+  ],
+  "dansLmnp": [
+   "avis d.?(imp[oô]t|imposition)",
+   "bulletins? de (salaire|paie)",
+   "fiches? de paie",
+   "attestation employeur"
+  ],
+  "dossierLmnp": "11\\.LMNP"
+ },
  "premiereAnnee": 2025,
- "motsCompta": { "re": "lmnp|meubl|maurice" },
+ "motsCompta": {
+  "re": "lmnp|meubl|maurice"
+ },
  "_motsCompta": "Mots d'un chemin OneDrive qui désignent la compta du LMNP (api/_compta.js, recherche des grands livres et FEC) ; T13 07/12",
- "reglesInitiales": [{"sujet": "Report 2026 des amortissements fixé à 23 361 € (liasse corrigée Fideliance du 02/12)", "mots": ["report", "23 361"], "date": "2026-12-03", "preuve": "fiche Notion « Outils Gestion LMNP » : RÉGLÉ 03/12", "decision": "réglé"}, {"sujet": "Chauffe-eau Le Havre : déjà amorti par Fideliance, ligne marquée « déjà compté »", "mots": ["chauffe-eau", "le havre"], "date": "2026-11-26", "preuve": "fiche Notion 26/11 + registre 2025 corrigé avec accord de Franck", "decision": "réglé"}, {"sujet": "Courbevoie 2025 : Cleerz 1 182,84 € passé deux fois et facture de janvier 1 801,31 € oubliée (écart −618,47 €)", "mots": ["cleerz", "courbevoie", "2025"], "date": "2026-11-26", "preuve": "fiche Notion 26/11 (grand livre Fideliance du 25/11, compte 706500)", "decision": "réglé"}, {"sujet": "Airbnb « T1 Paix » (~23 787 €) compté à la fois pour Courbevoie et Saint-Maurice en 2025", "mots": ["t1 paix", "2025"], "date": "2026-10-26", "preuve": "discussion « Suivi LMNP 2026 Courbevoie » du 26/10 : confirmé par Franck, correction demandée au comptable", "decision": "réglé"}, {"sujet": "Courbevoie : pas de contrat de gestion Cleerz, Franck l'assume (ne plus jamais le rappeler)", "mots": ["contrat de gestion cleerz"], "date": "2026-12-04", "preuve": "décision de Franck à l'oral, répétée depuis novembre, écrite le 04/12", "decision": "assumé"}, {"sujet": "Saint-Maurice : nuits et blocage des calendriers résolus", "mots": ["saint-maurice", "nuits"], "date": "2026-10-30", "preuve": "mémoire « saint-maurice-120-nuits » et discussion du 26/10", "decision": "réglé"}]
+ "reglesInitiales": [
+  {
+   "sujet": "Report 2026 des amortissements fixé à 23 361 € (liasse corrigée Fideliance du 02/12)",
+   "mots": [
+    "report",
+    "23 361"
+   ],
+   "date": "2026-12-03",
+   "preuve": "fiche Notion « Outils Gestion LMNP » : RÉGLÉ 03/12",
+   "decision": "réglé"
+  },
+  {
+   "sujet": "Chauffe-eau Le Havre : déjà amorti par Fideliance, ligne marquée « déjà compté »",
+   "mots": [
+    "chauffe-eau",
+    "le havre"
+   ],
+   "date": "2026-11-26",
+   "preuve": "fiche Notion 26/11 + registre 2025 corrigé avec accord de Franck",
+   "decision": "réglé"
+  },
+  {
+   "sujet": "Courbevoie 2025 : Cleerz 1 182,84 € passé deux fois et facture de janvier 1 801,31 € oubliée (écart −618,47 €)",
+   "mots": [
+    "cleerz",
+    "courbevoie",
+    "2025"
+   ],
+   "date": "2026-11-26",
+   "preuve": "fiche Notion 26/11 (grand livre Fideliance du 25/11, compte 706500)",
+   "decision": "réglé"
+  },
+  {
+   "sujet": "Airbnb « T1 Paix » (~23 787 €) compté à la fois pour Courbevoie et Saint-Maurice en 2025",
+   "mots": [
+    "t1 paix",
+    "2025"
+   ],
+   "date": "2026-10-26",
+   "preuve": "discussion « Suivi LMNP 2026 Courbevoie » du 26/10 : confirmé par Franck, correction demandée au comptable",
+   "decision": "réglé"
+  },
+  {
+   "sujet": "Courbevoie : pas de contrat de gestion Cleerz, Franck l'assume (ne plus jamais le rappeler)",
+   "mots": [
+    "contrat de gestion cleerz"
+   ],
+   "date": "2026-12-04",
+   "preuve": "décision de Franck à l'oral, répétée depuis novembre, écrite le 04/12",
+   "decision": "assumé"
+  },
+  {
+   "sujet": "Saint-Maurice : nuits et blocage des calendriers résolus",
+   "mots": [
+    "saint-maurice",
+    "nuits"
+   ],
+   "date": "2026-10-30",
+   "preuve": "mémoire « saint-maurice-120-nuits » et discussion du 26/10",
+   "decision": "réglé"
+  }
+ ],
+ "nuits": {
+  "note": "Point 19 (L17) : fichiers lus pour compter les nuits. airbnb = export « Montant payé - toutes dates » et « À venir » ; booking = « Relevé de versements » (CSV) ; conciergerie = rapports de gestion mensuels (PDF). Voir docs/ETUDE-NUITEES.md § 6.",
+  "airbnb": {
+   "re": "^Airbnb - (Montant pay[ée]|[ÀA] venir).*\\.csv$"
+  },
+  "booking": {
+   "re": "^Booking - Relev[ée] de versements.*\\.csv$"
+  },
+  "conciergerie": {
+   "re": "Rapport (de )?gestion Cleerz.*\\.pdf$"
+  }
+ }
 }

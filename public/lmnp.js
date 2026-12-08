@@ -9,8 +9,9 @@
   let an = new Date().getFullYear();
   let donnees = null;
   let onglet = new URLSearchParams(location.search).get('o') || 'manque'; // 20/11 : lien direct depuis « Mes comptes » (?o=collecte)
-  if (!['manque', 'chiffres', 'impot', 'tout', 'declaration', 'collecte', 'acces'].includes(onglet)) onglet = 'manque'; // 20/11 (audit) : onglet inconnu
+  if (!['manque', 'chiffres', 'impot', 'nuits', 'tout', 'declaration', 'collecte', 'acces'].includes(onglet)) onglet = 'manque'; // 20/11 (audit) : onglet inconnu
   let chiffres = null;
+  let nuits = null; // point 19 (L17) : compteur de nuits par bien et par mois
   let impot = null;
   let tmi = 30;
   const saisies = {};
@@ -54,6 +55,7 @@
       <nav class="onglets"><button data-o="manque" class="${onglet === 'manque' ? 'actif' : ''}">À faire</button>
       <button data-o="chiffres" class="${onglet === 'chiffres' || onglet === 'tout' ? 'actif' : ''}">Chiffres</button>
       <button data-o="impot" class="${onglet === 'impot' ? 'actif' : ''}">Impôt</button>
+      <button data-o="nuits" class="${onglet === 'nuits' ? 'actif' : ''}">Nuits</button>
       <button data-o="declaration" class="${onglet === 'declaration' ? 'actif' : ''}">Déclaration</button></nav>${onglet === 'collecte' || onglet === 'acces' ? '<p><button class="lien-reglages" data-o="manque">‹ Retour à « À faire »</button></p>' : ''}`; // 05/12 : 4 onglets ; « Tout voir » sous Chiffres, Collecte dans Réglages
   }
 
@@ -61,11 +63,11 @@
     app.querySelectorAll('[data-perso]').forEach((b) => { b.onclick = () => decider(b.dataset.perso, 'perso', b); });
     app.querySelectorAll('[data-classer]').forEach((b) => { b.onclick = () => classer(b.dataset.classer, b); });
     app.querySelectorAll('[data-an]').forEach((b) => { b.onclick = () => { an = +b.dataset.an; donnees = null; chiffres = null; impot = null; app.innerHTML = entete() + '<p class="charge">Lecture de OneDrive…</p>'; brancher(); charger(true); // 03/12 : toujours en direct. 26/11 : changer d'année recharge aussi les chiffres et l'impôt (avant : ceux de l'autre année restaient affichés)
-      if (avecChiffres(onglet)) chargerChiffres(); if (onglet === 'impot') chargerImpot(); }; });
+      if (avecChiffres(onglet)) chargerChiffres(); if (onglet === 'impot') chargerImpot(); if (onglet === 'nuits') { nuits = null; chargerNuits(); } }; });
     const avecChiffres = (o) => o === 'chiffres' || o === 'tout' || o === 'declaration';
-    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); if (avecChiffres(onglet) && (!chiffres || chiffres.an !== an)) chargerChiffres(); if (onglet === 'impot' && (!impot || impot.an !== an)) chargerImpot(); if (onglet === 'collecte') chargerCollecte(); }; });
+    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); if (avecChiffres(onglet) && (!chiffres || chiffres.an !== an)) chargerChiffres(); if (onglet === 'impot' && (!impot || impot.an !== an)) chargerImpot(); if (onglet === 'collecte') chargerCollecte(); if (onglet === 'nuits' && (!nuits || nuits.an !== an)) chargerNuits(); }; });
     const a = document.getElementById('actu');
-    if (a) a.onclick = () => (avecChiffres(onglet) ? chargerChiffres(true) : onglet === 'impot' ? chargerImpot(true) : onglet === 'collecte' ? (charger(true), chargerCollecte()) : charger(true));
+    if (a) a.onclick = () => (avecChiffres(onglet) ? chargerChiffres(true) : onglet === 'impot' ? chargerImpot(true) : onglet === 'nuits' ? chargerNuits() : onglet === 'collecte' ? (charger(true), chargerCollecte()) : charger(true));
     const jg = document.getElementById('jeu-go');
     if (jg && window.LMNPJeu) jg.onclick = () => window.LMNPJeu.ouvrir({ donnees, an, pref: 'lmnp|', recharger: () => charger(true) }); // 20/11 : mêmes clés « plus tard » que /comptes
     const fb = document.getElementById('filtre-bien');
@@ -425,6 +427,19 @@
       <p class="sous">Source : ${esc(c.registre)}</p><p><button class="lien-reglages" data-o="tout">Tout voir, ligne par ligne ›</button></p>`;
   }
 
+  async function chargerNuits() {
+    nuits = { an, charge: true };
+    if (onglet === 'nuits') rendu();
+    try {
+      const r = await fetch('/api/lmnp?vue=nuits&an=' + an, { credentials: 'same-origin' });
+      if (r.status === 401) return connexion();
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || 'Erreur ' + r.status);
+      nuits = d;
+    } catch (e) { nuits = { an, erreur: window.QG_lisible(e.message) }; }
+    if (onglet === 'nuits') rendu();
+  }
+
   async function chargerImpot(frais) {
     impot = { an, charge: true };
     rendu();
@@ -677,6 +692,8 @@
       corps = vueCollecte();
     } else if (onglet === 'impot') {
       corps = vueImpot();
+    } else if (onglet === 'nuits') {
+      corps = !nuits || nuits.charge ? '<p class="charge">Lecture des réservations…</p>' : nuits.erreur ? `<p class="erreur">${esc(nuits.erreur)}</p>` : window.LMNPNuits(nuits, esc);
     } else if (onglet === 'tout') {
       corps = vueTout();
     } else if (onglet === 'declaration') {
@@ -693,6 +710,7 @@
     if (onglet === 'collecte') chargerCollecte();
     else if (['chiffres', 'tout', 'declaration'].includes(onglet)) chargerChiffres();
     else if (onglet === 'impot') chargerImpot();
+    else if (onglet === 'nuits') chargerNuits();
   }
   charger(true); // 03/12 (Franck) : à chaque ouverture l’outil relit OneDrive, jamais le cache de 5 min
   chargerOnglet();
