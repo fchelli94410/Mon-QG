@@ -27,7 +27,11 @@ export async function suiviAnnuel(op, cfg, an, { r, comptes = null, lire = async
   if (fec.ok === false) bloquants.push(`FEC ${an} non conforme : ${fec.controles.filter((/** @type {any} */ c) => !c.ok).map((/** @type {any} */ c) => `${c.nom} (${c.detail})`).join(' ; ')}`);
   // S5
   const comptesA = comptesAnnuels(r);
-  const decision = valeurEtat(await lire(`affectation:${op}:${an}`).catch(() => null));
+  // 08/12 (S5, rejeu 2025) : exercice déjà décidé avant Mon QG : décision LUE dans le document signé (config › approbation ›
+  // decisionsLues › <an>, source écrite obligatoire) ; une décision notée dans l'outil passe devant
+  const notee = valeurEtat(await lire(`affectation:${op}:${an}`).catch(() => null));
+  const lue = cfg && cfg.approbation && cfg.approbation.decisionsLues && cfg.approbation.decisionsLues[String(an)];
+  const decision = notee || (lue && String(lue.source || '').trim() ? { ...lue, lue: true } : null);
   const approbation = projetDecision(cfg, an, { comptes: comptesA, balance: comptes, decision, fecOk: fec.ok, aujourdhui, nom });
   // S7
   const decl = await declarationsTVA(op, an, lire);

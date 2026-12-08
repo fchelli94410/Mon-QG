@@ -66,7 +66,20 @@
         <table class="calcul"><tbody>${ligne('982', 'Pertes restant à reporter de l’an dernier', x.d[982])}${ligne('983', 'Pertes imputées cette année', x.d[983])}${ligne('984', 'Pertes reportables', x.d[984])}${ligne('860', 'Perte de l’exercice', x.d[860])}${ligne('870', 'Total des pertes restant à reporter', x.d[870], 'tot')}</tbody></table></section>
       <section class="bloc"><h2>2033-F : capital (associés à 10 % ou plus)</h2>${f ? `<table class="calcul"><tbody>${f.associes.map((s) => `<tr><td class="txt">${esc(s.nom)} (${esc(s.type)})</td><td>${esc(s.parts)} parts</td><td>${String(s.pourcentage).replace('.', ',')} %</td></tr>`).join('')}<tr class="tot"><td>Total des parts</td><td>${esc(f.totalParts)}</td><td></td></tr></tbody></table>` : '<p class="sous">À compléter.</p>'}</section>
       <section class="bloc"><h2>2033-G : sociétés détenues</h2>${g ? `<table class="calcul"><tbody>${g.map((s) => `<tr><td class="txt">${esc(s.forme)} ${esc(s.nom)}</td><td>SIREN ${esc(s.siren)}</td><td>${String(s.pourcentage).replace('.', ',')} %</td></tr>`).join('')}</tbody></table>` : '<p class="sous">À compléter.</p>'}</section>
+      ${approbation(x)}
       ${points ? `<section class="bloc"><h2>À savoir</h2>${points}</section>` : ''}`;
+  }
+
+  // 08/12 (S5, rejeu 2025) : approbation des comptes et affectation du résultat : décision lue (document signé) ou à prendre
+  function approbation(x) {
+    const ap = x.annuel && x.annuel.approbation;
+    if (!ap || !ap.affectation) return '';
+    const af = ap.affectation;
+    const etat = af.erreurs.length ? `❌ ${af.erreurs.map(esc).join(' ; ')}` : af.decidee ? (af.source ? `✅ Décision lue : ${esc(af.source)}` : '✅ Décision notée dans Mon QG') : `⏳ À décider avant le ${esc(String(ap.pretAvant).split('-').reverse().join('/'))}`;
+    return `<section class="bloc"><h2>Approbation des comptes et affectation du résultat ${esc(x.an)}</h2>
+      <p>Résultat de l’exercice : ${ap.resultat == null ? '<small>non calculé</small>' : eur(ap.resultat)}</p>
+      ${af.lignes.length ? `<table class="calcul"><tbody>${af.lignes.map((l) => `<tr><td class="txt">${esc(l.libelle)} (compte ${esc(l.vers)})</td><td>${eur(l.montant)}</td></tr>`).join('')}</tbody></table>` : ''}
+      <p class="sous">${etat}</p>${(af.points || []).map((p) => `<p class="sous">• ${esc(p.titre)} : ${esc(p.detail)}</p>`).join('')}</section>`;
   }
 
   // Brancher le choix de l'exercice : recharger(an) relit la liasse de cette année

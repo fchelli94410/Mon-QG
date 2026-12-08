@@ -58,7 +58,7 @@ export function affecter(balance, decision = {}) {
     }
   } else if (r > 0) {
     const dest = decision.reste || '119000';
-    ajoute(dest, 'Report à nouveau (débiteur)', r); lignes.push({ vers: dest, montant: eur(r), libelle: 'Perte au report à nouveau' });
+    const ran = dest.startsWith('119'); ajoute(dest, ran ? 'Report à nouveau (débiteur)' : 'Autres réserves', r); lignes.push({ vers: dest, montant: eur(r), libelle: ran ? 'Perte au report à nouveau' : dest.startsWith('106') ? 'Perte imputée sur les réserves' : `Perte imputée sur le compte ${dest}` }); // 08/12 (S5) : libellé selon le compte choisi
   }
   return { resultat: eur(-r), lignes, soldes: [...soldes.values()].filter((x) => x.c !== 0).map((x) => ({ num: x.num, lib: x.lib, solde: eur(x.c) })), erreurs, points };
 }

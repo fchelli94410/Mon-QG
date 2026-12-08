@@ -1087,7 +1087,11 @@
   "organeSource": "societe.capital : un seul associé (CHELLI Franck, 1 800 parts sur 1 800) ; à passer en « ago » si un deuxième associé entre au capital",
   "echeance": "06-30",
   "pretAvant": "06-15",
-  "source": "Code de commerce, art. L223-26 (approbation dans les 6 mois de la clôture) et L223-31 (associé unique) ; dossier prêt au 15/06 : cahier des charges compta, exigence S5"
+  "source": "Code de commerce, art. L223-26 (approbation dans les 6 mois de la clôture) et L223-31 (associé unique) ; dossier prêt au 15/06 : cahier des charges compta, exigence S5",
+  "decisionsLues": {
+   "_note": "08/12/2026 (S5, rejeu 2025) : exercices décidés avant Mon QG, recopiés du document signé (jamais deviné). reste = compte qui reçoit le résultat ; resultat = montant écrit dans la décision, comparé au résultat des comptes.",
+   "2025": { "reste": "106800", "resultat": -41421.75, "date": "2026-06-04", "source": "2026-06-04 - FCI - Décision affectation résultat 2025.pdf (OneDrive 21.FCI/211 - Juridique) : « affecter la perte de l'exercice clos le 31 décembre 2025 s'élevant à -41 421,75 euros […] au compte « autres réserves »" }
+  }
  },
  "tva": {
   "note": "06/12/2026 (S7) : TVA de FCI suivie depuis la balance (FEC, écritures tenues ou balance de la configuration). Chaque compte 445 est rangé dans un poste ; le préfixe le plus long l'emporte. Total des postes = total des comptes 445 de la balance (api/_societes_suivi.js).",

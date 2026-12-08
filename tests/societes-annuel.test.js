@@ -292,3 +292,31 @@ test('S1 : relevé sans nom de fichier → pièce « à vérifier » et point é
   assert.ok(t.texte.includes('relevé sans nom (à vérifier)'));
   assert.ok(t.points.some((p) => /sans nom de fichier/.test(p.titre)));
 });
+
+test('rejeu 2025 (08/12) : affectation FCI 2025 lue dans la décision signée du 04/06/2026 = comptes (perte 41 421,75 € en autres réserves)', async () => {
+  const { balanceVersComptes } = await import('../api/_liasse_is.js');
+  const r = liasseSociete(FCI, 2025, null);
+  const comptes = balanceVersComptes(FCI.liasse.annees['2025'].balance).comptes;
+  const s = await suiviAnnuel('fci', FCI, 2025, { r, comptes, lire: async () => ({}), aujourdhui: '2026-12-08' });
+  const af = s.approbation.affectation;
+  assert.equal(s.approbation.resultat, -41422, 'comptes annuels en euros entiers ; la décision est comparée au centime au résultat de la balance');
+  assert.equal(af.decidee, true);
+  assert.deepEqual(af.erreurs, []);
+  assert.deepEqual(af.lignes, [{ vers: '106800', montant: 41421.75, libelle: 'Perte imputée sur les réserves' }]);
+  assert.match(af.source, /2026-06-04 - FCI - Décision affectation résultat 2025\.pdf/);
+  assert.ok(af.points.some((p) => /décidée le 04\/06\/2026/.test(p.titre)));
+  assert.ok(!s.taches.some((t) => /décider l’affectation/.test(t.titre)), 'plus de tâche « décider » pour 2025');
+});
+
+test('affectation lue : résultat différent des comptes, résultat absent ou source vide = pas de décision prise pour vraie', async () => {
+  const bal = { '101300': { debit: 0, credit: 100000 }, '512000': { debit: 90000, credit: 0 }, '606000': { debit: 10000, credit: 0 } };
+  const comptes = { compteResultat: { resultat: -100 }, bilan: {}, ok: true };
+  const cfg = (d) => ({ approbation: { ...FCI.approbation, decisionsLues: { 2025: d } } });
+  const run = async (d) => (await suiviAnnuel('fci', cfg(d), 2025, { r: null, comptes: bal, lire: async () => ({}) })).approbation.affectation;
+  assert.match((await run({ reste: '106800', resultat: -99, source: 'doc' })).erreurs[0], /≠ comptes/);
+  assert.match((await run({ reste: '106800', source: 'doc' })).erreurs[0], /sans le résultat/);
+  assert.equal((await run({ reste: '106800', resultat: -100, source: '' })).decidee, false);
+  const notee = (await suiviAnnuel('fci', cfg({ reste: '106800', resultat: -100, source: 'doc' }), 2025, { r: null, comptes: bal, lire: async () => ({ reste: '119000' }) })).approbation.affectation;
+  assert.equal(notee.lignes[0].vers, '119000', 'décision notée dans l’outil passe devant');
+  void comptes;
+});
