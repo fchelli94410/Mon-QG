@@ -1045,7 +1045,7 @@ test('Revue du dimanche : expéditeurs douteux → règle permanente ; « Un jou
   await c.base.etatEcrire('objectif:S1', { texte: 'Amende payée', le: '2026-11-01' });
   const lecteurs = { projets: async () => [{ id: 'P1', titre: 'Vente Suffren' }, { id: 'S1', titre: 'Amende' }], proposerObjectif: async () => 'Appartement Suffren vendu et acte signé' };
   const b = await revue.revueDimanche(c, { lecteurs, forcer: true });
-  assert.deepEqual(b, { expediteurs: 1, un_jour: 1, objectifs: 1, immobiles: 2 }, 'objectif proposé à tout dossier qui n’en a pas (S1 en a un)');
+  assert.deepEqual(b, { expediteurs: 1, un_jour: 1, objectifs: 1 }, 'objectif proposé à tout dossier qui n’en a pas (S1 en a un) ; dossiers sans étape : DOS4, plus le dimanche');
   assert.ok((await revue.revueDimanche(c, { lecteurs })).deja, 'une seule revue par semaine');
   const q = (k) => c.base.tables.qg_questions.find((x) => x.cle.startsWith(k));
   assert.deepEqual(q('unjour:').choix, ['Oui', 'Non']);
@@ -1129,20 +1129,22 @@ test('Site : avis « nouveau message dans votre espace » → tâche Lire ; atte
   assert.ok(c.base.tables.qg_relances.find((x) => x.id === b.id).prochaine > JOUR);
 });
 
-test('Revue du dimanche : dossier que rien ne fait avancer → Mail / Appeler / Me déplacer / Autre / Fini', async () => {
-  const revue = await import('../api/_coeur/revue.js');
+test('Dossier que rien ne fait avancer (DOS4, plus la revue du dimanche) → « On ajoute une étape ? », Oui = une tâche du dossier', async () => {
+  const { poserQuestionsEtape } = await import('../api/_coeur/dossiersVue.js');
+  const { ajouterJours } = await import('../api/_coeur/dates.js');
   const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR });
   await c.creerTache({ titre: 'Relire le compromis', date: JOUR, dossier_id: 'P1' });
-  const lecteurs = { projets: async () => [{ id: 'P1', titre: 'Vente Suffren' }, { id: 'P2', titre: 'Hôpital Elsan' }, { id: 'P3', titre: '· Petit truc' }, { id: 'P4', titre: 'Vieux', etat: 'Terminé' }] };
-  const b = await revue.revueDimanche(c, { lecteurs, forcer: true });
-  assert.equal(b.immobiles, 1, 'seul Elsan est immobile');
+  const projets = async () => [{ id: 'P1', titre: 'Vente Suffren' }, { id: 'P2', titre: 'Hôpital Elsan' }, { id: 'P3', titre: '· Petit truc' }, { id: 'P4', titre: 'Vieux', etat: 'Terminé' }];
+  await c.base.etatEcrire('dossier-sans-etape:p2', { le: ajouterJours(JOUR, -7) });
+  const b = await poserQuestionsEtape(c, { projets, aujourdhui: JOUR, forcer: true });
+  assert.equal(b.posees, 1, 'seul Elsan est sans étape depuis le 8e jour');
   const q = c.base.tables.qg_questions.find((x) => x.cle.startsWith('etape:P2'));
   assert.deepEqual(q.choix, ['Oui', 'Non']);
   assert.deepEqual(q.contexte.vrai, { Oui: 'Autre action', Non: 'Rien' }, 'QUE2 (spec § 4.10) : « On ajoute une étape au dossier D ? », Non = rien');
-  await c.repondre(q.id, 'Appeler');
-  const t = c.base.tables.qg_taches.find((x) => x.titre === 'Appeler : Hôpital Elsan');
+  await c.repondre(q.id, 'Oui');
+  const t = c.base.tables.qg_taches.find((x) => x.titre === 'Choisir la prochaine action : Hôpital Elsan');
   assert.ok(t && t.dossier_id === 'P2');
-  await revue.revueDimanche(c, { lecteurs, forcer: true });
+  await poserQuestionsEtape(c, { projets, aujourdhui: JOUR, forcer: true });
   assert.equal(c.base.tables.qg_questions.filter((x) => x.cle.startsWith('etape:')).length, 1, 'Elsan avance maintenant : pas de nouvelle question');
 });
 
@@ -1269,4 +1271,62 @@ test('Question « réponse reçue » : cite le vrai document, jamais « un conta
   assert.equal(m.objet, 'RE: Dernières Questions 2025');
   // document inconnu : pas de question
   assert.equal(presenter({ ...base, texte: 'Est-ce réglé ?' }, { relances }).inutile, true);
+});
+
+// ---------- Accueil v4 (lot 1) : la vue « jour » donne faites_jour, attends, reponses_pretes, prenom ; null si illisible ----------
+test('Accueil v4 : vue jour = faites du jour, attentes ouvertes, réponses prêtes (brouillons liés à une tâche ouverte), prénom de la config', async () => {
+  const { lireVue } = await import('../api/_coeur/api.js');
+  const { PRENOM } = await import('../api/_config.js');
+  const { jourParis, ajouterJours } = await import('../api/_coeur/dates.js');
+  const auj = jourParis();
+  const midi = (j) => `${j}T11:00:00Z`;
+  const base = baseMemoire({
+    qg_taches: [
+      { id: 'o1', statut: 'ouverte', titre: 'Ouverte inventée', date: auj },
+      { id: 'o2', statut: 'ouverte', titre: 'En retard inventée', date: ajouterJours(auj, -3) },
+      { id: 'f1', statut: 'faite', titre: 'Faite ce matin', date: auj, fait_le: midi(auj) },
+      { id: 'f2', statut: 'faite', titre: '', date: auj, fait_le: midi(auj) },
+      { id: 'f3', statut: 'faite', titre: 'Faite hier', date: ajouterJours(auj, -1), fait_le: midi(ajouterJours(auj, -1)) }
+    ],
+    qg_relances: [
+      { id: 'r1', statut: 'ouverte', genre: 'attente', objet: 'Attente inventée', prochaine: ajouterJours(auj, 4) },
+      { id: 'r2', statut: 'ouverte', genre: 'attente', objet: 'Autre attente', prochaine: ajouterJours(auj, 9) },
+      { id: 'r3', statut: 'fermee', genre: 'attente', objet: 'Fermée' },
+      { id: 'e1', statut: 'ouverte', genre: 'echeance', objet: 'Échéance inventée', prochaine: ajouterJours(auj, 20) }
+    ]
+  });
+  await base.etatEcrire('brouillon:b1', { tache: 'o1', titre: 'Re: a' });
+  await base.etatEcrire('brouillon:b2', { tache: 'o2', titre: 'Re: b' });
+  await base.etatEcrire('brouillon:b3', { tache: 'f1', titre: 'Re: tâche déjà faite' });
+  await base.etatEcrire('brouillon:b4', { tache: 'o1', titre: 'Re: envoyé', traite: true });
+  await base.etatEcrire('brouillon:b5', { tache: 'o2', titre: 'Re: abandonné', abandonne: true });
+  const v = await lireVue('jour', {}, coeur({ base, qui: 'ecran' }));
+  assert.deepEqual(v.faites_jour.map((t) => t.id).sort(), ['f1', 'f2'], 'seulement les faites d’aujourd’hui (heure de Paris)');
+  assert.ok(v.faites_jour.every((t) => Object.keys(t).sort().join() === 'id,titre'), 'id et titre seulement');
+  assert.equal(v.faites_jour.find((t) => t.id === 'f2').titre, 'Tâche sans titre');
+  assert.equal(v.fait, 2);
+  assert.equal(v.attends, 2, 'attentes ouvertes, sans les échéances ni les fermées');
+  assert.equal(v.reponses_pretes, 2, 'brouillons liés à une tâche encore ouverte, ni envoyés ni abandonnés');
+  assert.equal(v.en_retard, 1);
+  assert.equal(v.prenom, PRENOM || null, 'le prénom vient de config/profil.json');
+});
+
+test('Accueil v4 : une lecture qui échoue donne null (l’écran montre « ? »), jamais 0', async () => {
+  const { lireVue } = await import('../api/_coeur/api.js');
+  const { vueAccueil, reponsesPretes, attentesOuvertes, faitesDuJour, prenomAffiche } = await import('../api/_coeur/accueilVue.js');
+  const base = baseMemoire({ qg_taches: [{ id: 'o1', statut: 'ouverte', titre: 'Ouverte', date: '2099-01-01' }] });
+  const lire = base.lire.bind(base);
+  base.lire = async (table, filtre = {}) => { if (table === 'qg_taches' && filtre.statut === 'faite') throw new Error('base injoignable'); return lire(table, filtre); };
+  base.etats = async () => { throw new Error('état injoignable'); };
+  const v = await lireVue('jour', {}, coeur({ base, qui: 'ecran' }));
+  assert.equal(v.faites_jour, null);
+  assert.equal(v.fait, null);
+  assert.equal(v.reponses_pretes, null);
+  assert.equal(v.attends, 0, 'zéro attente lue = 0 (vrai zéro)');
+  assert.deepEqual(vueAccueil({}, '2026-12-08'), { faites_jour: null, fait: null, en_retard: null, attends: null, reponses_pretes: null, prenom: null });
+  assert.equal(reponsesPretes(null, []), null);
+  assert.equal(attentesOuvertes(undefined), null);
+  assert.equal(faitesDuJour('x', '2026-12-08'), null);
+  assert.equal(prenomAffiche('  '), null);
+  assert.equal(prenomAffiche(' Prénom   inventé '), 'Prénom inventé');
 });

@@ -19,7 +19,7 @@ import { etatGestion, deciderGestion, verifierLotGestion } from './_gestion.js';
 import { etatPerso, estimerAnnee, anneeEstimee } from './_perso.js';
 import { BASE as BASE_COMMUNE, baseAffichee, lireCommun, modifierCommun, vueCommun } from './_commun.js';
 import { etatSociete } from './_societes_modules.js';
-import { entryIdHex, pageOuvrir } from './_outlookpc.js';
+import { ouvrirMail } from './_outlookpc.js';
 import { SOCIETES_TENUES } from './_config.js';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
@@ -709,29 +709,13 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
         texte: dernierMessage(sansBalises(m.body && m.body.content)).slice(0, 8000), lien: m.webLink || null, msgid: m.internetMessageId || null });
     } catch (e) { return send(res, 502, { error: 'outlook', message: e.message }); }
   }
-  // 16/11 23 h : « Ouvrir le mail » d'une tâche venue d'un mail (colonne « Id Outlook ») : redirige vers le mail
-  // (appli Mail sur l'iPhone, Outlook web ailleurs). Lecture seule.
+  // 16/11 : « Ouvrir le mail » d'une tâche venue d'un mail. MAI1 (08/12) : l'appli Outlook (iPhone ms-outlook://, PC outlook:EntryID), jamais Outlook web ni l'appli Mail ; msgid = numéro <…@…> (QUE6). Lecture seule.
   if (op === 'ouvrirmail' && req.method === 'GET') {
-    const id = String(new URL(req.url, 'http://x').searchParams.get('id') || '');
-    if (!/^[A-Za-z0-9_=+\/-]{20,300}$/.test(id)) return send(res, 400, { error: 'input' });
     try {
-      const at = await jetonTri();
-      const ua = String(req.headers['user-agent'] || '');
-      const ios = /iPhone|iPad/i.test(ua);
-      // 26/11 : sur le PC Windows, le mail s'ouvre dans Outlook classique (EntryID), le web reste en secours
-      const pc = /Windows/i.test(ua) && !new URL(req.url, 'http://x').searchParams.get('web');
-      const [r, hex] = await Promise.all([
-        at ? graphUneFoisDePlus(() => fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(id) + '?$select=webLink,internetMessageId', { headers: { Authorization: `Bearer ${at}`, Prefer: 'IdType="ImmutableId"' } })) : null,
-        pc ? entryIdHex(at, id).catch(() => null) : null
-      ]);
-      const m = r && r.ok ? await r.json() : null;
-      if (hex) {
-        res.statusCode = 200; res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-store');
-        return res.end(pageOuvrir(hex, (m && m.webLink) || 'https://outlook.office.com/mail/'));
-      }
-      const vers = m ? (ios && m.internetMessageId ? 'message://' + encodeURIComponent(m.internetMessageId) : m.webLink) : 'https://outlook.office.com/mail/';
-      res.statusCode = 302; res.setHeader('Location', vers || 'https://outlook.office.com/mail/'); res.setHeader('Cache-Control', 'no-store');
-      return res.end();
+      const r = await ouvrirMail(new URL(req.url, 'http://x').searchParams, { ua: String(req.headers['user-agent'] || ''), at: await jetonTri().catch(() => null), appel: (u, o) => graphUneFoisDePlus(() => fetch(u, o)) });
+      if (!r.page) return send(res, r.statut || 400, { error: 'input' });
+      res.statusCode = 200; res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-store');
+      return res.end(r.page);
     } catch (e) { return send(res, 502, { error: 'outlook', message: e.message }); }
   }
   if (req.method !== 'GET') {

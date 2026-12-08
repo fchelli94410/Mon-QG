@@ -16,6 +16,7 @@ import { empreinte, sansAccents } from './texte.js';
 import { MOTS_UTILISATEUR, MOTS_COURANTS, PRENOM } from '../_config.js';
 import { texteAppel, texteUnJour, texteEtape } from './questionsForme.js';
 import { planDuJour, PAS_CLAIRE, sujetUnique } from './questionsFile.js';
+import { lienAOuvrir } from './lienQuestion.js';
 
 // ---------- Branchements (production par défaut ; remplacés dans les tests) ----------
 const PROD = {
@@ -382,6 +383,7 @@ export function guichet(k) {
     if (d.non) ctx.non = d.non;
     if (d.echeance || !ctx.echeance) ctx.echeance = d.echeance || (action.rdv && action.rdv.jour) || don.prochaine || null;
     if (d.source) ctx.source = d.source;
+    const lo = lienAOuvrir(action, ctx); if (lo) { ctx.lien_ouvrir = lo.url; ctx.lien_genre = lo.genre; } // QUE6 : lien de l'appli, jamais Outlook web
     ctx.fusion = clesFusion(action.type, l);
     const q = { cle: d.cle, texte: d.texte, action, choix: d.choix || ['Oui', 'Non'], contexte: ctx };
     const on = ouiNon(q);

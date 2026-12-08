@@ -1,13 +1,14 @@
 // Mon QG — écran de la refonte « organisation » (docs/SPECIFICATIONS-AGENDA.md).
-// Accueil É1 (ECR1, ECR2) : 7 lignes au plus — la barre du jour, les 3 premières tâches de la liste (ordre TAC8),
-// une ligne « du moment » (donnée manquante, rendez-vous proche, question, prochain rendez-vous ou « Cette semaine »),
-// les liens Tout voir · Dossiers · Agenda, et le gros bouton « Ajouter ». Idées derrière un lien (ECR5), plus de Métriques (ECR6).
-// Lit et écrit uniquement par /api/home?op=coeur (le cœur). Le rendu de l'accueil (accueil()) se lit aussi sans navigateur (tests).
+// Accueil v4 (maquette du 08/12, cahier v1.5) : dessiné par public/accueil.js ; ici, les échanges avec le cœur, les gestes
+// (Fait, Plus tard, Annuler, question, accès) et les autres pages. Idées derrière un lien (ECR5), plus de Métriques (ECR6).
+// Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
+import { pageDossiers, lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=4';
+import { accueil, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile } from './accueil.js?v=4';
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
-const etat = { vue: 'jour', donnees: null, periode: 'semaine', filtre: null, mois: null, jourChoisi: null };
+const etat = { vue: 'jour', donnees: null, periode: 'semaine', filtre: null, mois: null, jourChoisi: null, cache: null }; // cache : heure de lecture de la vue gardée affichée
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -17,24 +18,33 @@ const dateLongue = (j) => { const d = new Date(j + 'T12:00:00'); return majuscul
 const dateCourte = (j) => { if (!j) return ''; const d = new Date(j + 'T12:00:00'); return `${JOURS[d.getDay()].slice(0, 3)}. ${d.getDate()}/${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const heure = (iso) => { if (!iso || iso.length <= 10) return 'Journée'; const [h, m] = iso.slice(11, 16).split(':'); return `${Number(h)} h${m !== '00' ? ' ' + m : ''}`; };
 const plusJours = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+// M-1 : « demain » vrai même sur une vue d'un autre jour (vue gardée de la veille, onglet resté ouvert après minuit)
+const demainReel = () => { const a = plusJours(etat.donnees.aujourdhui, 1), b = plusJours(jourParis(), 1); return a > b ? a : b; };
 const TITRES = { rdv: 'Agenda', faire: 'Tout voir', faitseul: 'Fait seul', jour: 'Aujourd’hui', programme: 'Programme', mois: 'Mois', projets: 'Dossiers', idees: 'Idées' };
 const DU_JOUR = ['rdv', 'faire', 'faitseul']; // pages qui lisent les mêmes données que l'accueil
 
 // ---------- Échanges avec le serveur ----------
+// G-1 : jamais de délai maximal (un geste qui crée, coupé pendant que le serveur continue, serait recréé à chaque envoi)
 async function api(params = '', corps) {
   const r = await fetch(API + params, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin' } : { credentials: 'same-origin' });
-  if (r.status === 401) { connexion(); throw new Error('connexion'); }
+  if (r.status === 401) { oublierJour(); connexion(); throw Object.assign(new Error('connexion'), { status: 401 }); } // F-6 : la vue gardée part avec la session
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.message || 'Erreur'), { manque: j.manque }); // DON1 : 503 avec « manque »
+  if (!r.ok) throw Object.assign(new Error(j.message || 'Erreur'), { manque: j.manque, status: r.status }); // DON1 : 503 avec « manque »
   return j;
 }
 
 // DON1 : une donnée manquante se dit en clair (« Mails non lus depuis 10 h ») ; { source, texte } ou texte seul
 const texteManque = (m) => (typeof m === 'string' ? m : (m && (m.texte || m.message || m.titre)) || (m && m.source ? `${m.source} : pas lu` : ''));
 const alertesDe = (d) => [...(Array.isArray(d.manque) ? d.manque : []), ...(Array.isArray(d.alertes_robots) ? d.alertes_robots : d.alertes_robots ? [d.alertes_robots] : [])].map(texteManque).filter(Boolean);
-export const messageErreur = (e) => (Array.isArray(e.manque) && e.manque.length ? e.manque.map(texteManque).filter(Boolean).join(' · ') : `Pas de réseau : ${e.message}`);
+// « Pas de réseau » seulement quand le serveur n'a pas répondu ; une erreur du serveur (500…) se dit comme telle
+export const messageErreur = (e) => (Array.isArray(e.manque) && e.manque.length ? e.manque.map(texteManque).filter(Boolean).join(' · ')
+  : e.status ? `Le serveur de Mon QG a un souci (erreur ${e.status}). Ce n’est pas toi : réessaie dans un moment.` : `Pas de réseau : ${e.message}`);
 
 async function action(corps, message) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false && mettreEnFile(corps)) {
+    if (message !== null) toast('Hors ligne : partira au retour du réseau');
+    return { ok: true, horsligne: true };
+  }
   try {
     const r = await api('', corps);
     if (r.ok === false) toast(r.message || 'Impossible');
@@ -44,15 +54,18 @@ async function action(corps, message) {
 }
 
 function toast(message, annuler) {
+  if (annuler) cacherRaisons(); // MES1 : la bande « Pourquoi ? » ne cache jamais un bouton Annuler
   const t = $('#toast');
-  t.innerHTML = `<span>${esc(message)}</span>${annuler ? '<button id="t-annuler">Annuler</button>' : ''}`;
+  if (!t) return; // page de connexion affichée (F-5)
+  t.innerHTML = `<span>${esc(message)}</span>${annuler ? '<button id="t-annuler">Annuler</button><i class="decompte" aria-hidden="true"></i>' : ''}`;
   t.classList.add('vu');
   clearTimeout(toast.minuterie);
   if (annuler) $('#t-annuler').onclick = () => { t.classList.remove('vu'); annuler(); };
-  toast.minuterie = setTimeout(() => t.classList.remove('vu'), annuler ? 5000 : Math.min(7000, 2600 + String(message).length * 30));
+  toast.minuterie = setTimeout(() => t.classList.remove('vu'), annuler ? DUREE_ANNULER : Math.min(7000, 2600 + String(message).length * 30));
 }
 
 function connexion() {
+  if ($('main.connexion')) return; // M-c : déjà affichée, le mot de passe tapé reste
   document.body.innerHTML = `<main class="connexion"><h1>Mon QG</h1><form id="f"><input type="password" id="mdp" placeholder="Mot de passe" autocomplete="current-password" autofocus><button>Entrer</button></form><p id="err" class="vide-l"></p></main>`;
   $('#f').onsubmit = async (e) => {
     e.preventDefault();
@@ -103,7 +116,7 @@ const projet = (p) => `<li class="projet"><a href="${esc(p.lien)}" target="_blan
 const questionHTML = (q) => {
   const origine = [q.qui ? `De ${q.qui}` : 'Question de Mon QG', q.objet ? `« ${q.objet} »` : '', q.quand ? `le ${q.quand}` : ''].filter(Boolean).join(' · ');
   const eff = [q.oui ? `<b>${esc(q.choix_oui || 'Oui')}</b> : ${esc(q.oui)}` : '', q.non && q.choix_non ? `<b>${esc(q.choix_non)}</b> : ${esc(q.non)}` : ''].filter(Boolean).join('<br>');
-  return `<div class="question" data-q="${esc(q.id)}"><p class="qo">${esc(origine)}</p><p class="qt">${esc(q.titre || q.texte)}</p>${q.sous ? `<p class="qs">${esc(q.sous)}</p>` : ''}${eff ? `<p class="qe">${eff}</p>` : ''}<div class="choix">${(q.choix || ['Oui', 'Non']).map((c) => `<button data-choix="${esc(c)}">${esc(c)}</button>`).join('')}</div><button class="pas-claire" data-choix="pas claire">Question pas claire</button></div>`; // QUE4 (08/12) : facultatif, la question est retirée et réécrite
+  return `<div class="question" data-q="${esc(q.id)}"><p class="qo">${esc(origine)}</p><p class="qt">${esc(q.titre || q.texte)}</p>${q.sous ? `<p class="qs">${esc(q.sous)}</p>` : ''}${eff ? `<p class="qe">${eff}</p>` : ''}${lienQuestion(q)}<div class="choix">${(q.choix || ['Oui', 'Non']).map((c) => `<button data-choix="${esc(c)}">${esc(c)}</button>`).join('')}</div><button class="pas-claire" data-choix="pas claire">Question pas claire</button></div>`; // QUE4 (08/12) : facultatif, la question est retirée et réécrite
 };
 const questions = (qs, enPlus) => qs.slice(0, 1).map(questionHTML).join('')
   + (enPlus ? `<p class="vide-l">${enPlus} autre${enPlus > 1 ? 's' : ''} en attente : la suivante viendra après ta réponse</p>` : '');
@@ -115,38 +128,6 @@ const faitSeul = (l) => (l.length ? bloc('Fait seul', l.length, `<ul class="list
 // Groupe repliable (onglets) : fermé par défaut, sauf le premier
 const groupe = (titre, n, corps, ouvert) => `<details class="groupe"${ouvert ? ' open' : ''}><summary><span class="g-t">${esc(titre)}</span><span class="nb">${n}</span></summary>${corps}</details>`;
 
-// ---------- Accueil É1 : 7 lignes au plus, une ligne = un bloc (data-ligne) ----------
-export const TACHES_ACCUEIL = 3; // ECR1 : les 3 premières de la liste, dans l'ordre TAC8 donné par le serveur
-const MICRO = '<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
-const minutes = (iso) => Number(iso.slice(11, 13)) * 60 + Number(iso.slice(14, 16));
-// les heures des rendez-vous sont celles de Paris ; l'appareil peut être à une autre heure (iPhone en voyage)
-const HEURE_PARIS = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-export const minutesParis = (quand) => { const p = Object.fromEntries(HEURE_PARIS.formatToParts(quand).map((x) => [x.type, x.value])); return Number(p.hour) * 60 + Number(p.minute); };
-
-// Ligne 5 : UN seul bloc (spec É1). Ordre : 1) rendez-vous dans moins d'1 h, jamais caché ; 2) donnée manquante ou alerte des
-// robots pas encore montrée aujourd'hui (DON1, MES4) ; 3) la question du moment, Oui / Non (QUE1) ; 4) alerte déjà montrée ;
-// 5) le prochain rendez-vous du jour ; 6) « Cette semaine » (AGE4). La question reste toujours à un appui : sous le rendez-vous
-// proche (« Une question pour toi »), ou au bout de la fenêtre « À savoir » qu'ouvre l'alerte (décision C10 : le moins possible).
-function ligneCinq(d, maintenant, vues = []) {
-  const alertes = alertesDe(d);
-  const nouvelles = alertes.filter((t) => !vues.includes(t));
-  const q = (d.questions || [])[0];
-  const now = minutesParis(maintenant);
-  const aVenir = (d.rendez_vous || []).filter((e) => e.debut && e.debut.length > 10 && !e.journee && minutes(e.debut) >= now);
-  const proche = aVenir.find((e) => minutes(e.debut) - now <= 60);
-  const blocAlerte = () => `<button class="a-l a-alerte" data-ligne="5" data-alertes>${alertes.slice(0, 2).map((t) => `<span>${esc(t)}</span>`).join('')}${alertes.length > 2 ? `<span class="a-plus">et ${alertes.length - 2} autre${alertes.length > 3 ? 's' : ''}</span>` : ''}${q ? '<span class="a-plus">puis ta question</span>' : ''}</button>`;
-  if (proche) {
-    const aussi = nouvelles.length ? `<button class="a-aussi" data-alertes>À savoir (${alertes.length})${q ? ' et ta question' : ''}</button>` : q ? '<button class="a-aussi" data-ouvrir-q>Une question pour toi</button>' : '';
-    return `<section class="a-l a-repere a-proche" data-ligne="5"><button class="a-rdv" data-vue="rdv"><span class="a-c">Dans ${minutes(proche.debut) - now} min</span><span class="a-t">${esc(heure(proche.debut))} · ${esc(proche.titre)}</span></button>${aussi}</section>`;
-  }
-  if (nouvelles.length) return blocAlerte();
-  if (q) return `<section class="a-l question a-question" data-ligne="5" data-q="${esc(q.id)}"><button class="a-qt" data-ouvrir-q>${esc(q.titre || q.texte)}</button><div class="choix">${(q.choix || ['Oui', 'Non']).map((c) => `<button data-choix="${esc(c)}">${esc(c)}</button>`).join('')}</div></section>`;
-  if (alertes.length) return blocAlerte();
-  if (aVenir[0]) return `<button class="a-l a-repere" data-ligne="5" data-vue="rdv"><span class="a-c">Prochain rendez-vous</span><span class="a-t">${esc(heure(aVenir[0].debut))} · ${esc(aVenir[0].titre)}</span></button>`;
-  const sem = d.semaine || [];
-  return `<button class="a-l a-repere" data-ligne="5" data-vue="programme"><span class="a-c">Cette semaine</span><span class="a-t">${sem.length ? sem.map(esc).join(' · ') : 'Rien d’autre de prévu'}</span></button>`;
-}
-
 // Fenêtre « À savoir » : toutes les alertes en clair, « Reconnecter Outlook » si l'agenda n'est pas lu (D4), et la question au bout
 export function aSavoir(d) {
   const agenda = (Array.isArray(d.manque) ? d.manque : []).some((m) => m && m.source === 'D4');
@@ -155,30 +136,6 @@ export function aSavoir(d) {
     + ((d.questions || []).length ? questions(d.questions, d.questions_en_attente) : '');
 }
 
-// Mémoire de l'appareil : les alertes déjà montrées aujourd'hui passent derrière la question
-const CLE_VUES = 'qg_alertes_vues';
-function alertesVues(jour) { try { const v = JSON.parse(localStorage.getItem(CLE_VUES) || '{}'); return v.j === jour && Array.isArray(v.vus) ? v.vus : []; } catch { return []; } }
-function noterVues(d) { try { localStorage.setItem(CLE_VUES, JSON.stringify({ j: d.aujourdhui, vus: [...new Set([...alertesVues(d.aujourdhui), ...alertesDe(d)])].slice(-50) })); } catch { /* sans mémoire : on remontre */ } }
-
-// Une tâche de l'accueil = une ligne, 2 rangées au plus : « Relance · 12 j de retard · titre » ; le détail est dans « Tout voir »
-function ligneAccueil(l) {
-  const k = sorte(l);
-  const avant = [k !== 'action' ? `<span class="genre g-${k}">${GENRE[k]}</span>` : '', l.retard > 0 ? `<span class="rouge">${l.retard} j de retard</span>` : ''].filter(Boolean).join(' · ');
-  return `<li data-ligne="tache" class="ligne" data-id="${esc(l.id)}" data-genre="${l.genre}"${l.mail ? ` data-mail="${esc(l.mail)}"` : ''}><button class="rond r-${k}" aria-label="${l.genre === 'relance' ? 'Relance : que faire ?' : 'Fait'}"></button>`
-    + `<span class="corps">${avant ? `<span class="s">${avant} · </span>` : ''}<span class="t">${esc(l.genre === 'relance' ? (l.objet || l.titre) : l.titre)}</span></span></li>`;
-}
-
-// grand = taille de texte « accessibilité » de l'iPhone : les tâches 2 et 3 passent dans « Tout voir » (spec É1, repli à 5 lignes)
-export function accueil(d, { maintenant = new Date(), grand = false, vues = /** @type {string[]} */ ([]) } = {}) {
-  const lignes = d.lignes || [];
-  const fait = d.fait || 0, total = lignes.length + fait, fs = (d.fait_seul || []).length;
-  const barre = `<section class="a-l a-barre" data-ligne="1"><p class="a-prog">${total ? `<b>${fait}</b> faite${fait > 1 ? 's' : ''} sur ${total}` : 'Rien de prévu aujourd’hui'}</p>`
-    + (total || fs ? `<div class="a-rang">${total ? `<div class="a-jauge"><i style="width:${Math.round((fait / total) * 100)}%"></i></div>` : ''}${fs ? `<button class="a-lien" data-vue="faitseul">Fait seul (${fs})</button>` : ''}</div>` : '') + '</section>';
-  const taches = lignes.slice(0, grand ? 1 : TACHES_ACCUEIL).map(ligneAccueil).join('');
-  const liens = `<nav class="a-l a-liens" data-ligne="6" aria-label="Plus"><button data-vue="faire">Tout voir (${lignes.length})</button><button data-vue="projets">Dossiers</button><button data-vue="rdv">Agenda (${(d.rendez_vous || []).length})</button></nav>`;
-  return barre + (taches ? `<ul class="liste a-taches">${taches}</ul>` : '') + ligneCinq(d, maintenant, vues) + liens
-    + `<button class="a-l a-ajouter" data-ligne="7" data-ajouter>${MICRO}<span>Ajouter</span></button>`;
-}
 // É2 « Tout voir » (TAC7) : UNE seule liste (tâches, retards, échéances, relances dues), dans l'ordre TAC8 du serveur ;
 // en bas, les liens Un jour, Idées (ECR5) et Fait seul
 export function toutVoir(d) {
@@ -187,12 +144,11 @@ export function toutVoir(d) {
   return bloc('Aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', null, null, 'c-faire')
     + `<nav class="liens-bas"><button data-vue="programme" data-periode-lien="sansdate">Un jour</button><button data-vue="idees">Idées</button>${fs ? `<button data-vue="faitseul">Fait seul (${fs})</button>` : ''}<a class="lien-bas" href="/siri.html">Parler avec Siri</a></nav>`; // ORA2
 }
-const texteGrand = () => parseFloat(getComputedStyle(document.documentElement).fontSize) > 25; // crans « accessibilité » : 28 pt et plus
 
 // ---------- Écrans ----------
 const VUES = {
-  jour: (d) => accueil(d, { grand: texteGrand(), vues: alertesVues(d.aujourdhui) }),
-  // REL2 : la liste « Fait seul » avec Annuler, ouverte par le lien de la ligne 1 (spec É1)
+  jour: (d) => accueil(enAttente.size ? { ...d, lignes: (d.lignes || []).filter((l) => !enAttente.has(l.id)) } : d, { luLe: etat.cache }), // échéance réglée pas encore envoyée ; M-2 : « Lu le … » sur la vue gardée
+  // REL2 : la liste « Fait seul » avec Annuler, ouverte par l'accès « Fait seul (n) » de l'accueil
   faitseul: (d) => faitSeul(d.fait_seul || []) || '<p class="vide-l">Rien de fait seul ces 7 derniers jours.</p>',
   // Pages ouvertes depuis les liens de l'accueil
   rdv(d) {
@@ -245,14 +201,10 @@ const VUES = {
       + (d.agenda && d.agenda !== 'ok' ? '<p class="vide-l">Agenda Outlook injoignable : rendez-vous absents.</p><button class="act outlook-co">Reconnecter Outlook</button>' : '');
   },
   // ECR6 : plus d'écran « Métriques » ; les mesures restent calculées par le serveur (vue « metriques », MES2)
-  // 03/12 (Franck) : il n'y a que des tâches et des DOSSIERS (un objectif de fin, plusieurs tâches). Plus de tri
-  // « Projets / Suivis / À trier » (27/11, remplacé). Un dossier sans objectif de fin montre le bouton pour l'écrire.
-  projets(d) {
-    if (!d.projets) return `<p class="vide-l">${esc(d.erreur || '')}</p>`;
-    const ligne = (p) => projet({ ...p, detail: p.objectif ? `Fini quand : ${p.objectif}` : p.detail }).replace('</li>', p.objectif ? '</li>' : `<button class="ecrire-obj" data-obj="${esc(p.id)}" data-titre="${esc(p.titre)}">Écrire l’objectif de fin</button></li>`);
-    return groupe('Dossiers', d.projets.length, d.projets.length ? `<ul class="liste">${d.projets.map(ligne).join('')}</ul>` : '<p class="vide-l">Aucun.</p>', true)
-      + '<p class="vide-l">Outlook ne répond plus, ou Mon QG demande de nouveaux droits ?</p><button class="act outlook-co">Reconnecter Outlook</button>';
-  },
+  // 03/12 (Franck) : il n'y a que des tâches et des DOSSIERS (un objectif de fin, plusieurs tâches). Un dossier sans objectif
+  // de fin montre le bouton pour l'écrire. DOS2, DOS3 (08/12) : 3 groupes (En cours, En attente, Pas commencés), une barre chacun.
+  projets: (d) => pageDossiers(d)
+    + '<p class="vide-l">Outlook ne répond plus, ou Mon QG demande de nouveaux droits ?</p><button class="act outlook-co">Reconnecter Outlook</button>',
   idees(d) {
     if (!d.idees) return `<p class="vide-l">${esc(d.erreur || '')}</p>`;
     const business = d.idees.filter((i) => i.genre === 'Idée business');
@@ -263,11 +215,17 @@ const VUES = {
   }
 };
 
-async function charger(vue = etat.vue) {
+// M5 (ECR20) : la dernière vue « jour » lue est gardée sur l'appareil (3 jours au plus, public/accueil.js) pour l'ouverture hors ligne
+const accueilAffiche = () => !!$('#contenu .a4:not(.charge) .journee');
+
+async function charger(vue = etat.vue, { garder = false } = {}) {
+  if (!$('#contenu')) return; // page de connexion affichée (F-5)
   etat.vue = vue;
   const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
   document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === onglet)));
-  document.body.classList.toggle('v-jour', vue === 'jour'); // accueil : ni onglets ni bouton rond (la ligne 7 est « Ajouter »)
+  document.body.classList.toggle('v-jour', vue === 'jour'); // accueil : pas d'onglets sur le téléphone (ECR16)
+  document.body.classList.toggle('v4', vue === 'jour'); // accueil v4 : public/accueil.js et public/v4.css
+  if (vue === 'jour') { appliquerReglages(); if (!$('#contenu .a4')) $('#contenu').innerHTML = squeletteAccueil(); } // jamais un faux 0 pendant la lecture
   $('#titre').textContent = TITRES[vue];
   // les pages Agenda, Tout voir et Fait seul lisent les mêmes données que l'accueil
   const source = DU_JOUR.includes(vue) ? 'jour' : vue;
@@ -275,19 +233,36 @@ async function charger(vue = etat.vue) {
   try {
     etat.donnees = await api('&vue=' + source + (vue === 'programme' ? '&periode=' + etat.periode : '') + (vue === 'mois' && etat.mois ? '&mois=' + etat.mois : ''));
   } catch (e) {
+    if (e.message === 'connexion' || !$('#contenu')) return;
+    if (vue === 'jour') {
+      // retour sur l'appli (visibilitychange) qui échoue : l'accueil affiché reste, rien n'est effacé
+      if (garder && accueilAffiche()) { appliquerReglages(); return; }
+      // hors ligne à l'ouverture : la dernière journée lue, avec la bande « Hors ligne »
+      const vieux = navigator.onLine === false ? dernierJour() : null;
+      if (vieux) { etat.donnees = vieux.d; etat.cache = vieux.lu; montrer('jour', vieux.d); appliquerReglages(); return; }
+    }
     // DON1 : une réponse 503 qui dit ce qui manque est montrée seule, sans « Pas de réseau : »
-    if (e.message !== 'connexion') $('#contenu').innerHTML = `<p class="vide-l" role="alert">${esc(messageErreur(e))}</p>`;
+    $('#contenu').innerHTML = vue === 'jour' ? etatErreur(messageErreur(e)) : `<p class="vide-l" role="alert">${esc(messageErreur(e))}</p>`;
+    document.querySelectorAll('#contenu [data-reessayer]').forEach((b) => { b.onclick = () => charger('jour'); });
     return;
   }
   const d = etat.donnees;
+  if (source === 'jour') garderJour(d);
+  etat.cache = null;
+  montrer(vue, d);
+  // la synchronisation avec Notion tourne en arrière-plan : on réaffiche quand elle a eu le temps de finir
+  if (d.synchro === 'lancee') setTimeout(() => { if (etat.vue === vue) charger(vue); }, 8000);
+}
+function montrer(vue, d) {
+  if (!$('#contenu')) return; // la connexion a pris la page pendant la lecture (F-5)
   // accueil : la date tient lieu de titre (une ligne de moins)
   $('#date').textContent = vue === 'jour' ? '' : dateLongue(d.aujourdhui);
   if (vue === 'jour') $('#titre').textContent = dateLongue(d.aujourdhui);
   $('#avance').innerHTML = '';
   $('#contenu').innerHTML = VUES[vue](d);
   brancher();
-  // la synchronisation avec Notion tourne en arrière-plan : on réaffiche quand elle a eu le temps de finir
-  if (d.synchro === 'lancee') setTimeout(() => { if (etat.vue === vue) charger(vue); }, 8000);
+  const a4 = $('#contenu .a4');
+  if (a4) brancherAccueil(a4, { fait: faite, plusTard, actualiser: () => charger('jour') });
 }
 
 // ---------- Feuille d'actions (appui sur une ligne) ----------
@@ -304,15 +279,18 @@ function idMail(lien) {
   let id = m[1]; try { id = decodeURIComponent(id); } catch { /* tel quel */ }
   return id.replace(/\//g, '-').replace(/\+/g, '_');
 }
-function ouvrirMail(lien) {
+// MAI1 (08/12) : jamais Outlook web. Sans id lisible : l'appli Outlook s'ouvre (téléphone) ; sinon la page de Mon QG choisit.
+export function lienOuvrirMail(lien, ua = '') {
   const id = idMail(lien);
-  const ua = navigator.userAgent;
-  if (id && /Windows/.test(ua)) { window.open(location.origin + '/api/home?op=ouvrirmail&id=' + encodeURIComponent(id), '_blank', 'noopener'); return; }
-  if (/iPhone|iPad|iPod|Android/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
-    window.location.href = id ? 'ms-outlook://emails/message/open?restID=' + encodeURIComponent(id) : 'ms-outlook://';
-    return;
-  }
-  window.open(lien, '_blank', 'noopener');
+  if (/\/api\/home\?op=ouvrirmail/.test(String(lien || ''))) return lien;
+  if (/iPhone|iPad|iPod|Android/.test(ua)) return id ? 'ms-outlook://emails/message/open?restID=' + encodeURIComponent(id) : 'ms-outlook://';
+  return id ? '/api/home?op=ouvrirmail&id=' + encodeURIComponent(id) : null;
+}
+function ouvrirMail(lien) {
+  const ua = navigator.userAgent + (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 ? ' iPad' : '');
+  const vers = lienOuvrirMail(lien, ua);
+  if (!vers) { toast('Je n’arrive pas à ouvrir ce mail : cherche-le dans Outlook'); return; }
+  if (/^ms-outlook:/.test(vers)) window.location.href = vers; else window.open(vers, '_blank', 'noopener');
 }
 
 function actionsDe(li) {
@@ -327,7 +305,8 @@ function actionsDe(li) {
   // 03/12 (Franck) : une tâche ou relance venue d'un mail doit pouvoir ouvrir ce mail
   if (li.dataset.mail) choix.unshift(['ouvrir_mail', 'Ouvrir le mail']);
   if (li.dataset.mail && genre === 'tache') choix.splice(1, 0, ['brouillon_reponse', 'Préparer la réponse (brouillon)']);
-  feuille(`<p class="ft">${esc(titre)}</p><div id="notes"></div>${choix.map(([a, t, c]) => `<button class="act ${c || ''}" data-a="${a}">${t}</button>`).join('')}`);
+  const donnee = [...(etat.donnees.lignes || []), ...(Array.isArray(etat.donnees.groupes) ? etat.donnees.groupes : []).flatMap((g) => g.cartes || [])].find((x) => x.id === id); // ECR7
+  feuille(`<p class="ft">${esc(titre)}</p>${nOubliePas(donnee, etat.donnees.n_oublie_pas)}<div id="notes"></div>${choix.map(([a, t, c]) => `<button class="act ${c || ''}" data-a="${a}">${t}</button>`).join('')}`);
   // commentaires déjà notés sur cette tâche ou relance (les plus récents en bas)
   api('&vue=notes&id=' + encodeURIComponent(id)).then((r) => { const n = $('#notes'); if (n && r.notes && r.notes.length) n.innerHTML = `<ul class="notes">${r.notes.slice(-5).map((x) => `<li><b>${esc(x.jour ? x.jour.slice(8, 10) + '/' + x.jour.slice(5, 7) : '')}</b> ${esc(x.texte)}</li>`).join('')}</ul>`; }).catch(() => {});
   $('#feuille').onclick = async (e) => {
@@ -399,7 +378,7 @@ function actionsDe(li) {
       return;
     }
     if (a === 'date' || a === 'date-r') {
-      const demain = plusJours(etat.donnees.aujourdhui, 1);
+      const demain = demainReel();
       feuille(`<p class="ft">${esc(titre)}</p><input type="date" id="d" min="${demain}" value="${demain}"><button class="valider" id="ok">Valider</button>`);
       $('#ok').onclick = async () => { const date = $('#d').value; if (!date) return; fermerFeuille(); await action(a === 'date' ? { action: 'deplacer', id, date } : { action: 'relance_reporter', id, date }); charger(); };
       return;
@@ -411,18 +390,101 @@ function actionsDe(li) {
     if (act === 'deplacer') corps.date = val || null;
     if (act === 'relance_reporter') corps.date = val;
     li.classList.add('partie');
-    await action(corps);
+    const r = await action(corps);
     charger();
+    raisonsApres(r, id, genre); // MES1 : après Effacer, Abandonner, Reçu
   };
 }
+// MES1 : la raison facultative proposée par le serveur (un appui, 10 s ; sans appui = « non classé », déjà écrit)
+const raisonsApres = (r, id, genre, o) => { if (r && r.raisons) montrerRaisons(r.raisons, (raison) => action({ action: 'raison', id, genre, raison }), o); };
 
 async function faite(li) {
-  li.classList.add('cochee');
+  // un seul envoi par ligne : double appui ou balayage pendant l'animation ne repartent pas
+  if (li.classList.contains('faite') || li.dataset.envoi) return;
   const id = li.dataset.id;
+  const liste = li.parentElement;
+  // ECR4 : sur l'accueil v4, la case se coche tout de suite (rebond, volets, anneau, +1, étoile) ; ailleurs, la ligne se coche
+  const v4 = !!li.closest('.a4');
+  if (v4 && li.dataset.genre === 'echeance') return regler(li);
+  li.dataset.envoi = '1';
+  const reste = v4 ? cocher(li) : (li.classList.add('cochee'), null);
   const r = await action({ action: 'faite', id }, null);
-  if (!r || r.ok === false) { li.classList.remove('cochee'); return; } // audit 03/12 : jamais « Fait » si ça a échoué
-  toast('Fait', async () => { await action({ action: 'annuler', id }, 'Remis'); charger(); });
-  setTimeout(() => charger(), 700);
+  if (!r || r.ok === false) { delete li.dataset.envoi; if (v4) charger(); else li.classList.remove('cochee'); return; } // audit 03/12 : jamais « Fait » si ça a échoué
+  delete li.dataset.envoi; // la classe « faite » garde la ligne d'un 2e envoi ; dans « Faites », la case remet à faire
+  let annule = false;
+  toast(r.horsligne ? 'Fait. Partira au retour du réseau.' : reste === 0 ? 'Tout est fait. Bravo.' : reste ? `Fait. Encore ${reste} aujourd’hui.` : 'Fait', async () => {
+    annule = true;
+    if (v4) decocher(li, liste);
+    const r2 = await action({ action: 'annuler', id }, 'Remis');
+    if (!v4 || !li.isConnected || !r2 || r2.ok === false) charger(); // l'écran ne reste jamais faux
+  });
+  // ECR4 (É8) : « Dossier fini », « Journée finie » une fois par jour ; sans son
+  if (r.dossier_fini) motFin('Dossier fini');
+  if (reste === 0 && etat.donnees) { const j = etat.donnees.aujourdhui; setTimeout(() => journeeFinie(j), r.dossier_fini ? 1200 : 1500); }
+  raisonsApres(r, id, 'tache', { apres: DUREE_ANNULER, annule: () => annule }); // jamais par-dessus « Fait · Annuler » (relecture 08/12)
+  if (!v4) setTimeout(() => charger(), 900);
+}
+
+// Une ligne qui quitte la liste (Plus tard, échéance réglée) : plus joignable au clavier ni par VoiceOver après l'animation
+const sortir = (li) => { li.classList.add('partie'); setTimeout(() => { if (li.classList.contains('partie')) li.inert = true; }, 450); };
+const revenir = (li) => { li.inert = false; li.classList.remove('partie', 'faite', 'glisse-g', 'glisse-d', 'arme'); li.querySelector('.tache-in').style.transform = ''; delete li.dataset.envoi; };
+
+// Accueil v4 : glisser à gauche = Plus tard (demain, date absolue : juste même partie hors ligne) ;
+// « Annuler » 4 s remet la vraie date d'avant (data-date). Jamais pour une échéance : sa date butoir ne bouge pas d'un geste.
+async function plusTard(li) {
+  const id = li.dataset.id, genre = li.dataset.genre, retard = Number(li.dataset.retard) || 0;
+  if (genre === 'echeance' || li.classList.contains('faite') || li.dataset.envoi) return;
+  const auj = etat.donnees.aujourdhui, demain = demainReel();
+  const avant = li.dataset.date || plusJours(auj, -retard);
+  if (avant >= demain) return; // rien ne changerait : jamais « Reporté à demain » pour rien
+  li.dataset.envoi = '1';
+  const racine = li.closest('.a4');
+  sortir(li);
+  majJournee(racine, { totalEnMoins: 1, retardEnMoins: retard ? 1 : 0 });
+  const act = genre === 'tache' ? 'deplacer' : 'relance_reporter';
+  const r = await action({ action: act, id, date: demain }, null);
+  if (!r || r.ok === false) { charger(); return; }
+  toast(r.horsligne ? 'Reporté à demain. Partira au retour du réseau.' : 'Reporté à demain.', async () => {
+    revenir(li);
+    majJournee(racine, { totalEnMoins: -1, retardEnMoins: retard ? -1 : 0 });
+    const r2 = await action({ action: act, id, date: avant }, 'Remis');
+    if (!li.isConnected || !r2 || r2.ok === false) charger();
+  });
+}
+
+// M7 : échéance cochée = « Échéance réglée · Annuler » 4 s, envoyée après (pas de retour arrière côté serveur). Appli quittée
+// pendant les 4 s (M-4) : envoyée aussitôt en keepalive ; la file seulement si l'envoi échoue ou sans réseau, jamais les deux.
+const enAttente = new Map();
+let partis = Promise.resolve(); // au retour sur l'appli, la relecture attend ces envois (l'échéance ne réapparaît pas)
+export function partirEnAttente() {
+  if (!enAttente.size) return; // visibilitychange puis pagehide : le 2e appel n'écrase pas les envois en cours
+  $('#toast')?.classList.remove('vu'); // déjà envoyée : plus d'« Annuler »
+  partis = Promise.all([...enAttente.values()].map((x) => (clearTimeout(x.t), envoyerOuFile(API, x.corps)))); enAttente.clear();
+}
+function regler(li) {
+  const id = li.dataset.id, retard = Number(li.dataset.retard) > 0 ? 1 : 0;
+  const racine = li.closest('.a4');
+  li.dataset.envoi = '1';
+  li.querySelector('.case')?.setAttribute('aria-pressed', 'true');
+  sortir(li);
+  majJournee(racine, { totalEnMoins: 1, retardEnMoins: retard });
+  const corps = { action: 'relance_reponse', id };
+  const t = setTimeout(async () => {
+    enAttente.delete(id);
+    const r = await action(corps, null);
+    if (!r || r.ok === false) charger();
+  }, DUREE_ANNULER + 300); // après la fin du bandeau : « Annuler » ne peut pas arriver trop tard
+  enAttente.set(id, { corps, t });
+  toast('Échéance réglée.', () => {
+    const x = enAttente.get(id);
+    if (!x) { charger(); return; } // déjà partie
+    clearTimeout(x.t); enAttente.delete(id);
+    revenir(li);
+    li.querySelector('.case')?.setAttribute('aria-pressed', 'false');
+    majJournee(racine, { totalEnMoins: -1, retardEnMoins: -retard });
+    if (!li.isConnected) charger();
+    else toast('Remis');
+  });
 }
 
 function ajouter() {
@@ -516,10 +578,20 @@ function brancherQuestions(racine = document) {
 
 function brancher() {
   brancherQuestions();
-  // une alerte montrée en ligne 5 est notée « vue » pour aujourd'hui ; un appui ouvre « À savoir », qui finit par la question
-  if (document.querySelector('#contenu .a-alerte')) noterVues(etat.donnees);
-  document.querySelectorAll('#contenu [data-alertes]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); noterVues(etat.donnees); feuille(aSavoir(etat.donnees)); brancherQuestions($('#feuille')); }; });
-  document.querySelectorAll('#contenu .a-aussi[data-ouvrir-q]').forEach((b) => { b.onclick = () => { const d = etat.donnees; feuille(questions(d.questions || [], d.questions_en_attente)); brancherQuestions($('#feuille')); }; });
+  // « À savoir (n) » ouvre toutes les alertes en clair, qui finissent par la question (ECR17)
+  document.querySelectorAll('#contenu [data-alertes]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); feuille(aSavoir(etat.donnees)); brancherQuestions($('#feuille')); }; });
+  document.querySelectorAll('#contenu [data-attends]').forEach((b) => { b.onclick = () => { etat.filtre = 'relances'; etat.periode = 'tout'; window.scrollTo(0, 0); charger('programme'); }; });
+  document.querySelectorAll('#contenu [data-reponses]').forEach((b) => { b.onclick = reponsesPretes; });
+  document.querySelectorAll('#contenu .faites-liste').forEach((l) => {
+    l.onclick = async (e) => {
+      const c = e.target.closest('.case'), li = c && c.closest('[data-faite]');
+      if (!li || li.dataset.envoi) return;
+      li.dataset.envoi = '1';
+      const r = await action({ action: 'annuler', id: li.dataset.faite }, null);
+      delete li.dataset.envoi;
+      if (r && r.ok !== false) { toast('Remis à faire'); charger(); }
+    };
+  });
   document.querySelectorAll('[data-ajouter]').forEach((b) => { b.onclick = ajouter; });
   document.querySelectorAll('.fs-annuler').forEach((b) => {
     b.onclick = async () => {
@@ -537,7 +609,8 @@ function brancher() {
       if (!li) return;
       if (e.target.closest('.rond')) {
         if (li.dataset.genre === 'tache') return faite(li);
-        if (li.dataset.genre === 'echeance') { li.classList.add('cochee'); return action({ action: 'relance_reponse', id: li.dataset.id }, 'Réglé').then(() => charger()); }
+        // M7 : une échéance ne se ferme jamais en un appui sans « Annuler » : bandeau 4 s sur l'accueil, la fiche ailleurs
+        if (li.dataset.genre === 'echeance' && li.closest('.a4')) return faite(li);
       }
       actionsDe(li);
     };
@@ -572,7 +645,16 @@ function signalerErreur(msg, ou, pile) {
   } catch { /* jamais bloquant */ }
 }
 
-// Démarrage : seulement dans un navigateur (les tests lisent accueil() sans page)
+// Réponses prêtes (lot 6 : leur page) : les brouillons sont dans Outlook ; l'appli Outlook s'ouvre sur le téléphone (jamais Outlook web)
+function reponsesPretes() {
+  const n = etat.donnees && etat.donnees.reponses_pretes;
+  const ua = navigator.userAgent + (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 ? ' iPad' : '');
+  const vers = lienOuvrirMail('', ua);
+  feuille(`<p class="ft">Réponses prêtes</p><p class="exemple">${n == null ? 'Je n’arrive pas à compter les brouillons.' : n ? `${n} réponse${n > 1 ? 's' : ''} préparée${n > 1 ? 's' : ''} t’attend${n > 1 ? 'ent' : ''} dans Outlook, dans « Brouillons ».` : 'Aucune réponse préparée en ce moment.'}</p>`
+    + (vers ? `<a class="act principal" href="${esc(vers)}">Ouvrir Outlook</a>` : ''));
+}
+
+// Démarrage : seulement dans un navigateur (les tests lisent les rendus sans page)
 function demarrer() {
   // audit 03/12 : reconnecter Outlook depuis le nouvel écran (avant : seulement dans la version 2)
   document.addEventListener('click', (e) => {
@@ -588,11 +670,30 @@ function demarrer() {
   $('#fond').onclick = fermerFeuille;
   $('#retour').onclick = () => charger('jour');
   $('#ajouter').onclick = ajouter;
+  appliquerReglages();
+  // ECR20 : les gestes faits hors ligne partent au retour du réseau
+  // G3 : aussi au démarrage (avant la première lecture) et au retour sur l'appli, pas seulement à l'événement « online »
+  let enCours = null; // arrêt au 1er échec (ordre gardé, F-4) ; un seul vidage à la fois (un 2e appel attend le 1er) ; rien après un 401 (M-c)
+  const envoyerFile = async () => {
+    if (navigator.onLine === false || !$('#contenu')) return 0;
+    if (enCours) return enCours.then(() => 0);
+    const n = await (enCours = viderFile((corps) => api('', corps)).catch(() => 0).finally(() => { enCours = null; }));
+    if (n) toast(`${n} geste${n > 1 ? 's' : ''} envoyé${n > 1 ? 's' : ''}`);
+    return n;
+  };
+  // M-2 : au retour du réseau, une vue venue de l'appareil est toujours relue ; si la lecture échoue encore, elle reste (M-a)
+  window.addEventListener('online', () => envoyerFile().then((n) => { if (n || etat.cache) charger(etat.vue, { garder: true }); }));
   // 28/11 : chaque ouverture de l'appli lance aussi le tri des mails (le serveur ignore un appel trop rapproché) :
   // la boîte se range même si les robots planifiés ne passent pas
   const trier = () => fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { charger(); trier(); } });
-  charger('jour');
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { partirEnAttente(); return; } // une échéance réglée pendant les 4 s ne se perd pas
+    partis.then(envoyerFile).finally(() => { charger(etat.vue, { garder: true }); trier(); });
+  });
+  addEventListener('pagehide', partirEnAttente);
+  // M-3 : le squelette tout de suite, jamais un écran vide pendant l'envoi de la file
+  document.body.classList.add('v-jour', 'v4'); if (!$('#contenu').children.length) $('#contenu').innerHTML = squeletteAccueil();
+  envoyerFile().finally(() => charger('jour'));
   trier();
 }
 if (typeof document !== 'undefined' && document.getElementById('contenu')) demarrer();

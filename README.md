@@ -9,7 +9,7 @@ Assistant personnel de Franck (iPhone + ordinateur) : tâches, rendez-vous, rela
    `docs/AUDIT-FAILLES.md` : la liste des failles connues, par classe, reliées aux exigences ; `node scripts/compteur-failles.mjs` donne le compteur (objectif 0).
    `docs/INDEX-DOCUMENTS.md` : chaque document, son rôle, son état, et ce qui remplace les archives (`docs/archives/`) ; un test le vérifie.
 2. `docs/REGLES.md` : **les règles en vigueur et celles remplacées** (la plus récente gagne). À mettre à jour à chaque nouvelle règle, après avoir cherché l'ancienne partout.
-3. `docs/CAHIER-DES-CHARGES-AGENDA.md` : les exigences numérotées de l'organisation (validé le 07/12/2026 ; l'ancien cahier est dans `docs/archives/`). Dernier audit : `docs/AUDIT-2026-12-03.md`.
+3. `docs/CAHIER-DES-CHARGES-AGENDA.md` : les exigences numérotées de l'organisation (validé le 07/12/2026, v1.5 le 08/12/2026 avec la maquette v4 ; l'ancien cahier est dans `docs/archives/`) ; plan de code de la maquette v4 en 9 lots : `docs/PLAN-V4-AGENDA.md`. Dernier audit : `docs/AUDIT-2026-12-03.md`.
 4. `docs/REFONTE-PHASE1.md` et `docs/schema-coeur.sql` : plan de migration et base du cœur ; `docs/schema-memoire.sql` : table de la mémoire ; `docs/fonctions-memoire.sql` : fonctions SQL de la mémoire.
 5. `docs/BONNES-PRATIQUES.md` : étude des bonnes pratiques de A à Z (conforme / écart / non concerné, avec preuves).
 6. `docs/CONFIGURATION.md` : les biens, sociétés et chiffres sont dans `config/*.json`, jamais dans le code.

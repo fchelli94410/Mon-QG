@@ -1,0 +1,471 @@
+// Mon QG — accueil v4 (maquette validée le 08/12 ; cahier v1.5 : ECR1, ECR2, ECR4, ECR8 à ECR11, ECR15 à ECR18, ECR20, DON1, MES1, MES4, TAC8).
+// En haut : la date, « Aujourd'hui » et l'étoile, « Encore N à faire. » ; la carte de la journée (anneau N/M « faites »,
+// 3 compteurs : En retard, J'attends, Réponses prêtes) teintée selon le moment (heure de Paris), verte quand tout est fait ;
+// le prochain rendez-vous ; « À savoir (n) » en bleu (DON1, MES4) ; « À faire » (toutes les tâches du jour, ordre TAC8 du serveur),
+// puis « Faites » ; la question du jour, petite ; les accès ; le bouton + rond.
+// Une valeur illisible (null) s'affiche « ? », jamais 0 (ECR11). La série « N jours de suite » viendra au lot 7.
+// Rendu pur (lu par les tests sans navigateur) ; les effets (volets, anneau, +1, étoile, fête, balayage, tirer) ne tournent que dans une page.
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const dateLongue = (j) => { if (!j) return ''; const d = new Date(j + 'T12:00:00'); const t = `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}`; return t.charAt(0).toUpperCase() + t.slice(1); };
+const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
+/** Un chiffre lisible, ou « ? » quand la donnée n'a pas pu être lue (jamais un faux 0). */
+export const chiffre = (n) => (n == null || Number.isNaN(Number(n)) ? '?' : String(n));
+const connu = (n) => n != null && !Number.isNaN(Number(n));
+
+// ---------- icônes au trait (maquette) ----------
+const P = {
+  mail: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.6 7.2 12 13l8.4-5.8"/>',
+  attente: '<circle cx="12" cy="12" r="8.75"/><path d="M12 7.5V12l3 2"/>',
+  dossier: '<path d="M3.5 7.75A2.25 2.25 0 0 1 5.75 5.5h3.6l2 2h6.9a2.25 2.25 0 0 1 2.25 2.25v7.5a2.25 2.25 0 0 1-2.25 2.25H5.75a2.25 2.25 0 0 1-2.25-2.25Z"/>',
+  agenda: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.75"/><path d="M3.5 9.75h17M8 3v4M16 3v4"/>',
+  chevD: '<path d="m9 5 7 7-7 7"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  ok: '<path d="m6 12.5 4 4 8-9"/>',
+  liste: '<path d="M9.5 6.5h10M9.5 12h10M9.5 17.5h10"/><circle cx="5" cy="6.5" r=".9" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r=".9" fill="currentColor" stroke="none"/><circle cx="5" cy="17.5" r=".9" fill="currentColor" stroke="none"/>',
+  points: '<circle cx="6" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.2" fill="currentColor" stroke="none"/>',
+  actualiser: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>',
+  faitseul: '<circle cx="12" cy="12" r="8.75"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>',
+  alerte: '<path d="M12 8v5M12 16.5v.2"/><circle cx="12" cy="12" r="8.75"/>',
+  lever: '<path d="M4 18h16M7 14.5a5 5 0 0 1 10 0M12 4.5v3M5.2 8.2l1.6 1.6M18.8 8.2l-1.6 1.6"/>',
+  nuage: '<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.75 4.75 0 0 0 7 18.5Z"/><path d="M4 4.5l16 16"/>',
+  boite: '<path d="M3.5 13.5 6 6.5h12l2.5 7v4a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/><path d="M3.5 13.5h5l1 2h5l1-2h5"/>'
+};
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+const etoile = (cls = '') => `<svg class="i etoile ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7Z"/></svg>`;
+const pastille = (n) => `<span class="pastille">${ic(n)}</span>`;
+/** Ce que VoiceOver lit sur la case ronde (une échéance se « règle », une tâche se « coche »). */
+export const etiquetteCase = (titre, faite, genre) => (faite ? `Faite : ${titre}. Remettre à faire` : genre === 'echeance' ? `Régler l’échéance : ${titre}` : `Cocher : ${titre}`);
+const caseRonde = (titre, retard, faite, genre) => `<button class="rond case${retard ? ' retard' : ''}" aria-label="${esc(etiquetteCase(titre, faite, genre))}"${faite ? ' aria-pressed="true"' : ''}><span class="anneau-eclat"></span><svg viewBox="0 0 28 28" aria-hidden="true"><circle class="anneau-c" cx="14" cy="14" r="13"/><circle class="plein" cx="14" cy="14" r="14"/><path class="coche" d="M8.4 14.4l3.7 3.7 7.4-8"/></svg></button>`;
+/** Chiffre à volet : data-n = la valeur visée (compte de 0 à N à l'ouverture) ; « ? » sans data-n. */
+const volet = (n) => (connu(n) ? `<span class="volet" data-n="${Number(n)}" aria-hidden="true"><b class="av"></b><b class="nv">${Number(n)}</b></span>` : '<span class="volet" aria-hidden="true"><b class="av"></b><b class="nv">?</b></span>');
+
+// ---------- textes ----------
+/** ECR8 : la phrase de la journée, en 2 morceaux (le gras, puis la suite). 5 cas ; le prénom vient des données, jamais du code. */
+export function texteJournee(reste, faites, total, prenom) {
+  if (!connu(reste)) return ['', ''];
+  if (reste === 0 && total > 0) return ['Tout est fait.', prenom ? `Belle journée, ${prenom}.` : 'Belle journée.'];
+  if (reste === 0) return ['Rien à faire aujourd’hui.', ''];
+  if (reste === 1) return ['Plus qu’une !', ''];
+  const suite = !connu(faites) ? '' : faites === 0 ? 'On commence ?' : faites >= total / 2 ? 'La moitié est faite.' : 'Bon début.';
+  return [`Encore ${reste} à faire.`, suite];
+}
+
+const HEURE_PARIS = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+/** Minutes depuis minuit, heure de Paris (l'iPhone peut être à une autre heure). */
+export const minutesDeParis = (quand) => { const p = Object.fromEntries(HEURE_PARIS.formatToParts(quand).map((x) => [x.type, x.value])); return Number(p.hour) * 60 + Number(p.minute); };
+/** Teinte de la carte : matin 5 h – 12 h, après-midi 12 h – 18 h, soir sinon (heure de Paris). */
+export function momentParis(quand = new Date()) {
+  const h = Math.floor(minutesDeParis(quand) / 60);
+  return h >= 5 && h < 12 ? 'matin' : h >= 12 && h < 18 ? 'apres-midi' : 'soir';
+}
+const minutesIso = (iso) => Number(iso.slice(11, 13)) * 60 + Number(iso.slice(14, 16));
+const hhmm = (iso) => iso.slice(11, 16);
+const dans = (m) => (m < 60 ? `Dans ${m} min` : `Dans ${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`);
+
+// ---------- morceaux ----------
+const GENRE = { mail: 'Mail', relance: 'Relance', echeance: 'Échéance' };
+const sorte = (l) => (l.genre === 'tache' ? (l.sorte || 'action') : l.genre);
+function sousLigne(l) {
+  const bouts = [];
+  if (l.retard > 0) bouts.push(`<span class="retard">En retard de ${l.retard} ${pluriel(l.retard, 'jour')}</span>`);
+  const k = sorte(l);
+  if (GENRE[k]) bouts.push(GENRE[k]);
+  if (l.genre === 'relance' && l.contact) bouts.push(esc(l.contact));
+  else if (l.detail) bouts.push(esc(l.detail));
+  return bouts.join(' · ');
+}
+const titreDe = (l) => String((l.genre === 'relance' ? (l.objet || l.titre) : l.titre) || '').trim() || 'Sans titre';
+const FONDS = `<span class="fonds" aria-hidden="true"><span class="f-fait">${ic('ok')}Fait</span><span class="f-tard">Plus tard${ic('lever')}</span></span>`;
+// une échéance n'a pas de « Plus tard » par balayage : sa date butoir ne bouge jamais d'un geste (regles.js E3)
+const FONDS_FAIT = `<span class="fonds" aria-hidden="true"><span class="f-fait">${ic('ok')}Fait</span></span>`;
+/** Une tâche du jour : se lit en entier (ECR9), la case ronde coche, le texte ouvre la fiche, glisser = Fait / Plus tard. */
+export function ligneTache(l) {
+  const titre = titreDe(l), s = sousLigne(l);
+  const date = l.genre === 'tache' ? l.date : l.genre === 'relance' ? l.prochaine : l.echeance_le; // la vraie date d'avant, remise par « Annuler »
+  return `<li class="ligne tache" data-id="${esc(l.id)}" data-genre="${esc(l.genre)}" data-retard="${Number(l.retard) > 0 ? Number(l.retard) : 0}"${date ? ` data-date="${esc(date)}"` : ''}${l.mail ? ` data-mail="${esc(l.mail)}"` : ''}>${l.genre === 'echeance' ? FONDS_FAIT : FONDS}`
+    + `<span class="tache-in">${caseRonde(titre, l.retard > 0, false, l.genre)}<span class="corps"><span class="t">${esc(titre)}</span>${s ? `<span class="s">${s}</span>` : ''}</span></span></li>`;
+}
+const ligneFaite = (t) => `<li class="tache faite" data-faite="${esc(t.id)}"><span class="tache-in">${caseRonde(t.titre, false, true, 'tache')}<span class="corps"><span class="t">${esc(t.titre)}</span></span></span></li>`;
+
+const R = 52, C = 2 * Math.PI * R;
+/** Décalage du trait de l'anneau pour faites / total. */
+export const decalage = (faites, total) => (C * (1 - (total > 0 && connu(faites) ? Math.min(1, faites / total) : 0))).toFixed(1);
+const etiquetteAnneau = (faites, total) => (connu(faites) ? `${faites} ${pluriel(faites, 'tâche')} ${pluriel(faites, 'faite')} sur ${total}` : `Tâches faites : inconnu, ${total} au moins`);
+function anneau(faites, total) {
+  const complet = total > 0 && faites >= total;
+  return `<div class="anneau${complet ? ' complet' : ''}" data-anneau role="img" aria-label="${esc(etiquetteAnneau(faites, total))}">`
+    + `<svg viewBox="0 0 124 124" aria-hidden="true"><defs><linearGradient id="a4-bleu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5B9BFF"/><stop offset="1" stop-color="#2A6FE0"/></linearGradient></defs>`
+    + `<circle class="piste" cx="62" cy="62" r="${R}"/><circle class="jauge" cx="62" cy="62" r="${R}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}" data-cible="${decalage(faites, total)}"/></svg>`
+    + `<span class="plus-un" aria-hidden="true">+1</span><div class="centre" aria-hidden="true"><span class="frac">${volet(faites)}<span class="sur">/${connu(total) ? total : '?'}</span></span><small>faites</small></div>`
+    + `<div class="bravo" aria-hidden="true">${etoile()}</div></div>`;
+}
+const compteur = (cle, n, mot, parle) => `<div class="cpt ${cle}${n === 0 ? ' zero' : ''}" data-cpt="${cle}" role="img" aria-label="${esc(connu(n) ? parle(n) : `${mot} : inconnu`)}">${volet(n)}<span aria-hidden="true">${mot}</span></div>`;
+
+const JOUR_PARIS = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' });
+/** Le jour de Paris (AAAA-MM-JJ) à cet instant : sert aussi à « demain » quand la vue affichée est d'un autre jour (M-1). */
+export const jourParis = (quand = new Date()) => JOUR_PARIS.format(quand);
+/** Le prochain rendez-vous à heure fixe d'aujourd'hui (jour de Paris), pas encore commencé (heure de Paris). */
+export function prochainRdv(rdvs, maintenant = new Date()) {
+  const now = minutesDeParis(maintenant), jour = JOUR_PARIS.format(maintenant);
+  return (rdvs || []).filter((e) => e && e.debut && e.debut.length > 10 && !e.journee && e.debut.slice(0, 10) === jour && minutesIso(e.debut) >= now)
+    .sort((a, b) => minutesIso(a.debut) - minutesIso(b.debut))[0] || null;
+}
+function carteRdv(e, maintenant) {
+  if (!e) return '';
+  const m = minutesIso(e.debut) - minutesDeParis(maintenant);
+  return `<button class="rdv arrive" style="--d:2" data-vue="rdv" aria-label="${esc(`Prochain rendez-vous : ${e.titre}, à ${hhmm(e.debut)}, ${dans(m).toLowerCase()}`)}">${pastille('agenda')}<span class="rdv-txt"><b>${esc(e.titre)}</b><small>${dans(m)}</small></span><span class="h">${hhmm(e.debut)}</span></button>`;
+}
+
+// DON1, MES4 : les alertes en clair (donnée manquante, robot en panne) derrière « À savoir (n) »
+const texteManque = (m) => (typeof m === 'string' ? m : (m && (m.texte || m.message || m.titre)) || (m && m.source ? `${m.source} : pas lu` : ''));
+export const alertesDe = (d) => [...(Array.isArray(d.manque) ? d.manque : []), ...(Array.isArray(d.alertes_robots) ? d.alertes_robots : d.alertes_robots ? [d.alertes_robots] : [])].map(texteManque).filter(Boolean);
+
+/** ECR10 : sur l'accueil, qui (et l'objet) + la question ; Oui en bleu plein, Non en texte ; « En savoir plus » ouvre les 4 éléments en grand. */
+function questionDuJour(q) {
+  if (!q) return '';
+  const de = [q.qui || 'Mon QG', q.objet ? `« ${q.objet} »` : ''].filter(Boolean).join(' · ');
+  const choix = (q.choix || ['Oui', 'Non']).map((c, i) => `<button class="${i ? 'btn-texte' : 'btn-plein'}" data-choix="${esc(c)}">${esc(c)}</button>`).join('');
+  return `<div class="section petite arrive" style="--d:5"><h2>Question du jour</h2></div>`
+    + `<div class="carte question a4-q arrive" style="--d:5" data-q="${esc(q.id)}"><p class="q-de">${esc(de)}</p><p class="q-texte">${esc(q.titre || q.texte)}</p><div class="choix">${choix}</div><button class="plus-info" data-ouvrir-q>En savoir plus</button></div>`;
+}
+
+const ligneAcces = (attr, icone, nom, n) => `<button class="a-ligne" ${attr}>${pastille(icone)}<span class="nom">${nom}</span>${n === undefined ? '' : `<span class="nb">${esc(chiffre(n))}</span>`}${ic('chevD', 'chev')}</button>`;
+
+// ---------- l'accueil ----------
+/**
+ * @param {any} d la vue « jour » du cœur
+ * @param {{ maintenant?: Date }} [o]
+ */
+export function accueil(d, { maintenant = new Date(), luLe = null } = {}) {
+  d = d || {};
+  const lignes = Array.isArray(d.lignes) ? d.lignes : [];
+  const faitesJour = Array.isArray(d.faites_jour) ? d.faites_jour : null;
+  const fait = connu(d.fait) ? Number(d.fait) : faitesJour ? faitesJour.length : null;
+  const reste = lignes.length, total = reste + (fait || 0);
+  const [tb, tp] = texteJournee(reste, fait, total, d.prenom);
+  const fini = total > 0 && reste === 0;
+  const alertes = alertesDe(d), fs = (d.fait_seul || []).length;
+  const rdvAuj = Array.isArray(d.rendez_vous) && (!d.agenda || d.agenda === 'ok') ? d.rendez_vous.length : null;
+  const vide = total === 0
+    ? `<div class="tout-fait">${ic('boite')}<b>Rien à faire ici</b><p>Tout est à jour. Mon QG te prévient dès qu’il y a du nouveau.</p></div>`
+    : `<div class="tout-fait"><b>Tout est fait pour aujourd’hui</b><p>${total > 1 ? `Les ${total} tâches sont cochées.` : 'La tâche est cochée.'}</p></div>`;
+  return `<div class="a4${luLe ? ' vue-gardee' : ''}" data-aujourdhui="${esc(d.aujourdhui || '')}" data-fait="${connu(fait) ? fait : ''}" data-total="${total}" data-prenom="${esc(d.prenom || '')}">`
+    + `<div class="nav coin"><button class="rond-b ouvrir-menu" aria-label="Plus d’options" aria-expanded="false" aria-haspopup="menu">${ic('points')}</button>`
+    + `<div class="menu" role="menu"><button role="menuitem" data-actualiser>${ic('actualiser')}Actualiser</button><button role="menuitem" data-vue="faire">${ic('liste')}Tout voir</button></div></div>`
+    + `<div class="horsligne" role="status">${ic('nuage')}<span class="hl-hors">${luLe ? `Hors ligne · ${esc(luLeTexte(luLe))}. Tes gestes partiront au retour du réseau.` : 'Hors ligne : tes gestes partiront au retour du réseau.'}</span>`
+    + `${luLe ? `<span class="hl-maj">${esc(luLeTexte(luLe))} · mise à jour…</span>` : ''}</div>` // M-b : vue gardée, réseau revenu
+    + `<p class="date arrive">${esc(dateLongue(d.aujourdhui))}</p>`
+    + `<h1 class="titre arrive">${etoile()}<span>Aujourd’hui</span></h1>`
+    + `<p class="encourage arrive"><b data-jt>${esc(tb)}</b> <span data-jp>${esc(tp)}</span></p>`
+    + `<div class="journee arrive${fini ? ' fini' : ''}" style="--d:1" data-moment="${momentParis(maintenant)}"><div class="journee-haut">${anneau(fait, total)}<div class="compteurs">`
+    + compteur('retard', d.en_retard, 'En retard', (n) => `${n} en retard`)
+    + compteur('attends', d.attends, 'J’attends', (n) => `J’attends ${n} ${pluriel(n, 'réponse')}`)
+    + compteur('reponses', d.reponses_pretes, 'Réponses prêtes', (n) => `${n} ${pluriel(n, 'réponse')} ${pluriel(n, 'prête')}`)
+    + '</div></div></div>'
+    + carteRdv(prochainRdv(d.rendez_vous, maintenant), maintenant)
+    + (alertes.length ? `<button class="ligne-bleue arrive" style="--d:2" data-alertes>${ic('alerte')}<span>À savoir (${alertes.length})</span></button>` : '')
+    + '<div class="section arrive" style="--d:3"><h2>À faire</h2></div>'
+    + `<div class="carte taches arrive${reste === 0 ? ' vide' : ''}" style="--d:4">${vide}`
+    + `<ul class="liste afaire-liste" aria-label="À faire aujourd’hui">${lignes.map(ligneTache).join('')}</ul>`
+    + (faitesJour && faitesJour.length ? `<div class="faites-tete">${ic('faitseul')}<span>Faites</span></div>` : '<div class="faites-tete" hidden>' + ic('faitseul') + '<span>Faites</span></div>')
+    + `<ul class="faites-liste" aria-label="Faites aujourd’hui">${(faitesJour || []).map(ligneFaite).join('')}</ul></div>`
+    + questionDuJour((d.questions || [])[0])
+    + '<div class="section petite arrive" style="--d:6"><h2>Accès</h2></div>'
+    + '<nav class="carte acces arrive" style="--d:6" aria-label="Accès">'
+    + ligneAcces('data-reponses', 'mail', 'Réponses prêtes', d.reponses_pretes)
+    + ligneAcces('data-attends', 'attente', 'J’attends', d.attends)
+    + ligneAcces('data-vue="projets"', 'dossier', 'Dossiers') // le nombre de dossiers viendra au lot 5 (jamais un faux 0)
+    + ligneAcces('data-vue="rdv"', 'agenda', 'Agenda', rdvAuj)
+    + ligneAcces('data-vue="faire"', 'liste', 'Tout voir', reste)
+    + (fs ? ligneAcces('data-vue="faitseul"', 'faitseul', 'Fait seul', fs) : '')
+    + '</nav>'
+    + `<button class="plus" data-ajouter aria-label="Ajouter">${ic('plus')}</button>`
+    + '<div class="tirer" aria-hidden="true"><span class="roue"></span></div>'
+    + '<div class="annonce" role="status" aria-live="polite"></div></div>';
+}
+
+/** M-2 : « Lu le lundi 7 décembre à 9 h 05 » (heure de Paris), pour la vue gardée sur l'appareil. */
+export function luLeTexte(iso) {
+  const q = new Date(iso);
+  if (Number.isNaN(q.getTime())) return '';
+  const m = minutesDeParis(q);
+  return `Lu le ${dateLongue(jourParis(q)).toLowerCase()} à ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+}
+
+/** Chargement : la forme de l'accueil en gris pâle, sans chiffre (jamais un faux 0). */
+export function squeletteAccueil() {
+  const l = (w) => `<div class="sq-ligne"><span class="c"></span><span><span class="sq" style="width:${w}px;height:19px"></span><span class="sq" style="width:${w - 90}px;height:16px;margin-top:6px"></span></span></div>`;
+  return '<div class="a4 charge" aria-busy="true" aria-label="Chargement"><p class="date"><span class="sq" style="width:150px;height:19px"></span></p>'
+    + '<h1 class="titre"><span class="sq" style="width:210px;height:34px"></span></h1>'
+    + '<div class="journee"><div class="journee-haut"><span class="sq sq-anneau"></span><div class="compteurs">'
+    + [0, 1, 2].map(() => '<div class="cpt"><i class="sq sq-chiffre"></i><span class="sq" style="width:110px;height:16px"></span></div>').join('')
+    + '</div></div></div><div class="section"><span class="sq" style="width:96px;height:22px"></span></div>'
+    + `<div class="carte">${[200, 160, 220].map(l).join('')}</div></div>`;
+}
+/** Erreur de lecture : le message en clair (DON1) et « Réessayer ». */
+export const etatErreur = (message) => `<div class="a4"><div class="etat" role="alert"><span class="rond-etat">${ic('alerte')}</span><h2>Je n’arrive pas à lire tes données</h2><p>${esc(message || 'Ce n’est pas toi. Vérifie le réseau, puis réessaie.')}</p><button class="btn-plein reessayer" data-reessayer>${ic('actualiser')}Réessayer</button></div></div>`;
+
+// ---------- réglages de l'appareil (qg_reglages) ----------
+/** Classes posées sur <html> d'après qg_reglages et la taille du texte (grand dès 22 px de base, ECR15). */
+export function classesReglages(reg, taillePx) {
+  const r = reg || {};
+  return { grand: taillePx >= 22, contraste: !!r.contraste, sombre: r.apparence === 'sombre', clair: r.apparence === 'clair', reduit: r.anim === 'reduites' };
+}
+export function appliquerReglages(doc = document) {
+  let reg = {};
+  try { reg = JSON.parse(localStorage.getItem('qg_reglages') || '{}') || {}; } catch { reg = {}; }
+  const html = doc.documentElement;
+  html.style.fontSize = Number(reg.taille) > 100 ? `${Math.round(Math.min(200, Number(reg.taille)) * 17 / 100)}px` : ''; // retour à 100 % : la taille de l'iPhone
+  const taille = parseFloat(getComputedStyle(html).fontSize) || 17;
+  for (const [k, v] of Object.entries(classesReglages(reg, taille))) html.classList.toggle(k, v);
+  html.classList.toggle('hors-ligne', typeof navigator !== 'undefined' && navigator.onLine === false);
+}
+/** Les animations sont permises (ni l'iPhone ni l'appli ne demandent moins de mouvement). */
+export const doux = () => typeof matchMedia === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.documentElement.classList.contains('reduit');
+
+// ---------- gestes hors ligne : gardés sur l'appareil, envoyés au retour du réseau (ECR20) ----------
+const CLE_FILE = 'qg_file';
+export function mettreEnFile(corps, stockage = globalThis.localStorage) {
+  try { const f = JSON.parse(stockage.getItem(CLE_FILE) || '[]'); f.push(corps); stockage.setItem(CLE_FILE, JSON.stringify(f.slice(-50))); return true; } catch { return false; }
+}
+/** M-4 : envoi qui survit à la page (keepalive) ; la file seulement sans réseau, en panne, 401 ou 5xx (jamais envoyé ET en file). */
+export const envoyerOuFile = (url, corps) => (navigator.onLine === false ? Promise.resolve(mettreEnFile(corps))
+  : fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin', keepalive: true })
+    .then((r) => { if (r.status === 401 || r.status >= 500) mettreEnFile(corps); }, () => mettreEnFile(corps)));
+const lireFile = (stockage) => { try { const f = JSON.parse(stockage.getItem(CLE_FILE) || '[]'); return Array.isArray(f) ? f : []; } catch { return []; } };
+/**
+ * Envoie la file dans l'ordre. Un geste refusé par le serveur (4xx, sauf 401) en est retiré. Au premier 401, panne réseau
+ * ou 5xx, on s'arrête (F-4, F-5) : ce geste et les suivants restent, dans l'ordre, devant ceux ajoutés pendant l'envoi.
+ */
+export async function viderFile(envoyer, stockage = globalThis.localStorage) {
+  const f = lireFile(stockage);
+  if (!f.length) return 0;
+  stockage.setItem(CLE_FILE, '[]');
+  let n = 0;
+  for (let i = 0; i < f.length; i++) {
+    try { await envoyer(f[i]); n++; } catch (e) {
+      const st = Number(e && e.status);
+      if (st >= 400 && st < 500 && st !== 401) continue; // refusé pour de bon : on ne le renvoie plus
+      try { stockage.setItem(CLE_FILE, JSON.stringify([...f.slice(i), ...lireFile(stockage)].slice(-50))); } catch { /* plein */ }
+      break;
+    }
+  }
+  return n;
+}
+
+// ---------- M5, F-6 : la dernière vue « jour » lue, gardée 3 jours au plus avec sa date de lecture ----------
+const CLE_JOUR = 'qg_dernier_jour', TROIS_JOURS = 3 * 864e5;
+export const oublierJour = (stockage = globalThis.localStorage) => { try { stockage.removeItem(CLE_JOUR); } catch { /* rien */ } };
+export const garderJour = (d, stockage = globalThis.localStorage, lu = new Date()) => { try { stockage.setItem(CLE_JOUR, JSON.stringify({ lu: lu.toISOString(), d })); } catch { /* plein : tant pis */ } };
+/** { d, lu } ou null (absente, illisible, sans date ou lue il y a plus de 3 jours : alors effacée). */
+export function dernierJour(stockage = globalThis.localStorage, maintenant = Date.now()) {
+  let x = null;
+  try { x = JSON.parse(stockage.getItem(CLE_JOUR) || 'null'); } catch { x = null; }
+  const age = x && x.d && x.lu ? maintenant - new Date(x.lu).getTime() : NaN;
+  if (age >= 0 && age <= TROIS_JOURS) return x;
+  if (x) oublierJour(stockage);
+  return null;
+}
+
+// ---------- effets (dans une page seulement) ----------
+/** À l'ouverture : les chiffres comptent de 0 à N en 600 ms pendant que l'anneau se remplit. */
+export function compter(v, n) {
+  const b = v.querySelector('.nv');
+  if (!doux() || !n) { b.textContent = String(n); return; }
+  const t0 = performance.now();
+  const pas = (t) => { const k = Math.min(1, (t - t0) / 600); b.textContent = String(Math.max(1, Math.round(n * (1 - Math.pow(1 - k, 3))))); if (k < 1) requestAnimationFrame(pas); };
+  requestAnimationFrame(pas);
+}
+export function animerOuverture(racine) {
+  requestAnimationFrame(() => setTimeout(() => {
+    racine.querySelectorAll('[data-cible]').forEach((c) => { c.style.strokeDashoffset = c.dataset.cible; });
+    racine.querySelectorAll('.volet[data-n]').forEach((v) => compter(v, Number(v.dataset.n)));
+  }, doux() ? 250 : 0));
+}
+/** Un chiffre tourne comme un volet vers sa nouvelle valeur. */
+export function tourner(v, val) {
+  if (!v) return;
+  const nv = v.querySelector('.nv');
+  if (nv.textContent === String(val)) return;
+  v.querySelector('.av').textContent = nv.textContent; nv.textContent = String(val); v.dataset.n = String(val);
+  v.classList.remove('tourne'); void v.offsetWidth; if (doux()) v.classList.add('tourne');
+}
+/** Petite fête : étincelles fines autour de l'anneau, 1,5 s au plus, jamais sur le texte ; rien si moins d'animations. */
+export function fete(racine) {
+  if (!doux()) return;
+  const an = racine.querySelector('[data-anneau]');
+  if (!an) return;
+  const r = an.getBoundingClientRect(), x0 = r.left + r.width / 2 + scrollX, y0 = r.top + r.height / 2 + scrollY;
+  const coul = ['#F2A91A', '#2E9E62', '#2A6FE0'];
+  for (let i = 0, n = 22; i < n; i++) {
+    const c = document.createElement('span'); c.className = 'confetti'; c.setAttribute('aria-hidden', 'true');
+    c.style.background = coul[i % 3]; c.style.left = (x0 - 2) + 'px'; c.style.top = (y0 - 5) + 'px';
+    if (i % 3 === 0) { c.style.width = '6px'; c.style.height = '6px'; c.style.borderRadius = '50%'; }
+    document.body.appendChild(c);
+    const ang = (i / n) * Math.PI * 2, d1 = 54 + (i % 3) * 4, d2 = d1 + 6, rot = (i * 47) % 360;
+    c.animate([{ transform: 'translate(0,0) rotate(0) scale(.4)', opacity: 0 },
+      { transform: `translate(${Math.cos(ang) * d1}px,${Math.sin(ang) * d1}px) rotate(${rot}deg) scale(1)`, opacity: 1, offset: 0.45 },
+      { transform: `translate(${Math.cos(ang) * d2}px,${Math.sin(ang) * d2 + 10}px) rotate(${rot + 90}deg) scale(.8)`, opacity: 0 }],
+    { duration: 1300 + (i % 4) * 50, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }).onfinish = () => c.remove();
+  }
+}
+const annoncer = (racine, texte) => { const a = racine.querySelector('.annonce'); if (a) { a.textContent = ''; setTimeout(() => { a.textContent = texte; }, 30); } };
+
+/** Après un changement (Fait, Annuler, Plus tard) : anneau, volets, phrase, teinte verte ; renvoie le nombre restant. */
+export function majJournee(racine, { plus = 0, retardEnMoins = 0, totalEnMoins = 0 } = {}) {
+  const reste = racine.querySelectorAll('.afaire-liste > .tache:not(.faite):not(.partie)').length;
+  const faitAvant = racine.dataset.fait === '' ? null : Number(racine.dataset.fait);
+  const fait = faitAvant == null ? null : Math.max(0, faitAvant + plus);
+  const total = Math.max(0, Number(racine.dataset.total) - totalEnMoins);
+  racine.dataset.total = String(total);
+  if (fait != null) racine.dataset.fait = String(fait);
+  const an = racine.querySelector('[data-anneau]');
+  if (an) {
+    an.setAttribute('aria-label', etiquetteAnneau(fait, total));
+    const j = an.querySelector('.jauge'); j.style.strokeDashoffset = decalage(fait, total);
+    if (fait != null) tourner(an.querySelector('.volet'), fait);
+    const sur = an.querySelector('.sur'); if (sur) sur.textContent = '/' + total;
+    const complet = total > 0 && reste === 0;
+    j.classList.toggle('verte', complet);
+    clearTimeout(an._t); if (complet) an._t = setTimeout(() => an.classList.add('complet'), doux() ? 700 : 0); else an.classList.remove('complet');
+  }
+  racine.querySelector('.journee')?.classList.toggle('fini', total > 0 && reste === 0);
+  const [tb, tp] = texteJournee(reste, fait, total, racine.dataset.prenom);
+  const jt = racine.querySelector('[data-jt]'), jp = racine.querySelector('[data-jp]');
+  if (jt) jt.textContent = tb; if (jp) jp.textContent = tp;
+  const rt = racine.querySelector('[data-cpt="retard"]'), v = rt && rt.querySelector('.volet[data-n]');
+  if (v && retardEnMoins) { const n = Math.max(0, Number(v.dataset.n) - retardEnMoins); tourner(v, n); rt.classList.toggle('zero', n === 0); rt.setAttribute('aria-label', `${n} en retard`); }
+  racine.querySelector('.carte.taches')?.classList.toggle('vide', reste === 0);
+  return reste;
+}
+
+/** Cocher sur l'accueil : rebond, éclair vert, la ligne glisse dans « Faites », l'anneau et les chiffres avancent, +1, l'étoile saute. */
+export function cocher(li) {
+  const racine = li.closest('.a4'), c = li.querySelector('.case');
+  li.classList.add('faite', 'eclair');
+  c.classList.remove('rebond'); void c.offsetWidth; c.classList.add('rebond'); c.setAttribute('aria-pressed', 'true');
+  setTimeout(() => li.classList.remove('eclair'), 560);
+  const retard = Number(li.dataset.retard) > 0 ? 1 : 0;
+  const reste = racine.querySelectorAll('.afaire-liste > .tache:not(.faite):not(.partie)').length;
+  clearTimeout(li._t1); clearTimeout(li._t2);
+  // les minuteurs restent sur la ligne : « Annuler » les arrête (decocher) ; une ligne décochée entre-temps ne bouge plus
+  li._t1 = setTimeout(() => {
+    if (!li.classList.contains('faite')) return;
+    li.classList.add('part');
+    li._t2 = setTimeout(() => {
+      if (!li.classList.contains('faite')) return;
+      const faites = racine.querySelector('.faites-liste'), tete = racine.querySelector('.faites-tete');
+      li.classList.remove('part', 'glisse-d', 'glisse-g', 'arme'); li.querySelector('.tache-in').style.transform = '';
+      if (faites) { faites.prepend(li); if (tete) tete.hidden = false; }
+      // dans « Faites », la case remet à faire (même geste que les lignes déjà faites à l'ouverture)
+      li.dataset.faite = li.dataset.id; c.setAttribute('aria-label', etiquetteCase(li.querySelector('.t')?.textContent || '', true));
+      li._compte = true;
+      majJournee(racine, { plus: 1, retardEnMoins: retard });
+      if (doux()) {
+        racine.querySelector('.titre .etoile')?.animate([{ transform: 'scale(1) rotate(0)' }, { transform: 'scale(1.2) rotate(12deg)', offset: 0.45 }, { transform: 'scale(1) rotate(0)' }], { duration: 350, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+        racine.querySelector('.plus-un')?.animate([{ transform: 'translate(-50%,0)', opacity: 0 }, { transform: 'translate(-50%,-6px)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%,-16px)', opacity: 0 }], { duration: 700, easing: 'ease-out' });
+      }
+      if (reste === 0) setTimeout(() => fete(racine), 500);
+      annoncer(racine, reste === 0 ? 'Tout est fait.' : `Fait. Encore ${reste}.`);
+    }, doux() ? 420 : 0);
+  }, doux() ? 600 : 0);
+  return reste;
+}
+/** Annuler un Fait : la ligne revient dans « À faire », les chiffres reculent. */
+export function decocher(li, liste) {
+  const racine = liste && liste.closest('.a4');
+  if (!racine) return;
+  clearTimeout(li._t1); clearTimeout(li._t2);
+  const compte = !!li._compte; li._compte = false; // les chiffres n'avaient avancé que si la ligne était arrivée dans « Faites »
+  li.classList.remove('faite', 'part', 'eclair'); li.querySelector('.tache-in').style.transform = '';
+  delete li.dataset.faite; delete li.dataset.envoi;
+  const c = li.querySelector('.case');
+  if (c) { c.setAttribute('aria-pressed', 'false'); c.setAttribute('aria-label', etiquetteCase(li.querySelector('.t')?.textContent || '', false, li.dataset.genre)); }
+  if (li.parentElement !== liste) liste.prepend(li);
+  li.classList.add('revient');
+  const tete = racine.querySelector('.faites-tete'); if (tete && !racine.querySelector('.faites-liste > .tache')) tete.hidden = true;
+  majJournee(racine, compte ? { plus: -1, retardEnMoins: Number(li.dataset.retard) > 0 ? -1 : 0 } : {});
+}
+
+/**
+ * Gestes de l'accueil : menu « … », balayage d'une tâche (droite = Fait, gauche = Plus tard, seuil 35 % de la largeur),
+ * tirer vers le bas pour actualiser, réseau.
+ * @param {HTMLElement} racine @param {{ fait: (li: HTMLElement) => void, plusTard: (li: HTMLElement) => void, actualiser: () => Promise<void> | void }} f
+ */
+export function brancherAccueil(racine, f) {
+  const menu = racine.querySelector('.menu'), bouton = racine.querySelector('.ouvrir-menu');
+  const fermerMenu = () => { menu.classList.remove('vu'); bouton.setAttribute('aria-expanded', 'false'); };
+  bouton.onclick = (e) => { e.stopPropagation(); const vu = menu.classList.toggle('vu'); bouton.setAttribute('aria-expanded', String(vu)); if (vu) menu.querySelector('button')?.focus(); };
+  racine.addEventListener('click', (e) => { if (menu.classList.contains('vu') && !e.target.closest('.menu')) fermerMenu(); });
+  racine.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('vu')) { fermerMenu(); bouton.focus(); } });
+  menu.querySelector('[data-actualiser]').onclick = async () => { fermerMenu(); await actualiser(); };
+  const actualiser = async () => {
+    const ind = racine.querySelector('.tirer'); ind.style.opacity = '1'; ind.classList.add('tourne');
+    try { await f.actualiser(); } finally { ind.style.opacity = '0'; ind.classList.remove('tourne'); }
+  };
+  // balayage d'une ligne
+  let gl = null, glClic = false;
+  racine.addEventListener('pointerdown', (e) => {
+    const ti = e.target.closest('.afaire-liste .tache-in');
+    if (!ti || e.button > 0 || e.target.closest('.case')) return;
+    const li = ti.closest('.tache');
+    if (li.classList.contains('faite') || li.classList.contains('partie') || li.dataset.envoi) return; // un geste déjà parti ne repart pas
+    gl = { ti, li, x0: e.clientX, y0: e.clientY, dx: 0, actif: false, arme: false, id: e.pointerId };
+  });
+  racine.addEventListener('pointermove', (e) => {
+    if (!gl) return;
+    const dx = e.clientX - gl.x0, dy = e.clientY - gl.y0;
+    if (!gl.actif) {
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) { gl.actif = true; try { gl.ti.setPointerCapture(gl.id); } catch { /* rien */ } } else { if (Math.abs(dy) > 10) gl = null; return; }
+    }
+    gl.dx = dx;
+    const genre = gl.li.dataset.genre;
+    const droite = dx > 0 && (genre === 'tache' || genre === 'echeance'); // Fait par balayage : tâches et échéances (Annuler possible)
+    const gauche = dx < 0 && genre !== 'echeance'; // Plus tard : jamais pour une échéance (sa date butoir ne bouge pas)
+    gl.li.classList.toggle('glisse-d', droite); gl.li.classList.toggle('glisse-g', gauche);
+    const effectif = (dx > 0 && !droite) || (dx < 0 && !gauche) ? 0 : dx;
+    if (doux()) gl.ti.style.transform = `translateX(${effectif}px)`;
+    const arme = Math.abs(effectif) >= gl.ti.offsetWidth * 0.35;
+    if (arme !== gl.arme) { gl.arme = arme; gl.li.classList.toggle('arme', arme); if (arme && navigator.vibrate) navigator.vibrate(6); }
+    glClic = true;
+  });
+  const finGlisse = () => {
+    if (!gl) return;
+    const g = gl; gl = null;
+    if (!g.actif) return;
+    setTimeout(() => { glClic = false; }, 0);
+    const remettre = () => { g.li.classList.remove('glisse-d', 'glisse-g', 'arme'); g.ti.style.transform = ''; };
+    if (!g.arme) { g.ti.classList.add('retour-elastique'); g.ti.style.transform = ''; setTimeout(() => { g.ti.classList.remove('retour-elastique'); remettre(); }, doux() ? 360 : 0); return; }
+    const droite = g.dx > 0, w = g.ti.offsetWidth;
+    const agir = () => { if (droite) { remettre(); f.fait(g.li); } else f.plusTard(g.li); };
+    if (doux()) { g.ti.classList.add('retour-elastique'); g.ti.style.transform = `translateX(${droite ? w : -w}px)`; setTimeout(() => { g.ti.classList.remove('retour-elastique'); agir(); }, 260); } else agir();
+  };
+  racine.addEventListener('pointerup', finGlisse);
+  racine.addEventListener('pointercancel', () => { if (gl) { gl.li.classList.remove('glisse-d', 'glisse-g', 'arme'); gl.ti.style.transform = ''; gl = null; } });
+  racine.addEventListener('click', (e) => { if (glClic) { glClic = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  // tirer vers le bas pour actualiser (en haut de la page seulement)
+  let tir = null;
+  const ind = racine.querySelector('.tirer');
+  racine.addEventListener('touchstart', (e) => { if (scrollY <= 0 && !gl && !document.querySelector('#feuille:not([hidden])')) tir = { y0: e.touches[0].clientY, p: 0, arme: false }; }, { passive: true });
+  racine.addEventListener('touchmove', (e) => {
+    if (!tir || gl) return;
+    const dy = e.touches[0].clientY - tir.y0;
+    if (dy < 8 && tir.p === 0) return;
+    tir.p = Math.max(0, Math.min(110, dy * 0.5));
+    ind.style.opacity = String(Math.min(1, tir.p / 64));
+    if (doux()) ind.style.transform = `translateY(${tir.p}px)`;
+    if (tir.p >= 64 && !tir.arme) { tir.arme = true; if (navigator.vibrate) navigator.vibrate(6); }
+  }, { passive: true });
+  racine.addEventListener('touchend', async () => {
+    if (!tir) return;
+    const arme = tir.arme; tir = null; ind.style.transform = '';
+    if (arme) await actualiser(); else ind.style.opacity = '0';
+  });
+  const reseau = () => document.documentElement.classList.toggle('hors-ligne', navigator.onLine === false);
+  if (!brancherAccueil.reseau) { addEventListener('online', reseau); addEventListener('offline', reseau); brancherAccueil.reseau = true; }
+  reseau();
+  animerOuverture(racine);
+}
