@@ -36,14 +36,14 @@ test('déclaration pas encore préparée : orange, jamais vert', () => {
   assert.ok(r.blocs.filter((b) => b.feu === 'orange').length >= 4);
 });
 
-test('données réelles : 2025 en rouge sur la 2042 (déficits LMNP comparés par année), 2026 jamais vert tant que rien n’est préparé', () => {
+test('données réelles : 2025 plus en rouge sur la 2042 (corrective du 30/11/2026 lue le 08/12), 2026 jamais vert tant que rien n’est préparé', () => {
   const e = etatPerso();
   const a25 = e.avantDepot.find((x) => x.annee === e.anneeCloturee), a26 = e.avantDepot.find((x) => x.annee === e.annee);
-  assert.equal(a25.blocs[0].feu, 'rouge');
-  assert.ok(a25.blocs[0].points.some((p) => /Déficit LMNP de 20\d\d/.test(p.texte)));
+  assert.notEqual(a25.blocs[0].feu, 'rouge');
+  assert.ok(!a25.blocs[0].points.some((p) => /Déficit LMNP de 20\d\d/.test(p.texte)), 'déficits 5GE/5GF corrigés en ligne le 30/11/2026');
   assert.ok(!a25.blocs[0].points.some((p) => /Case 5GG/.test(p.texte)), '5GG de 2024 = 5GF de 2025 : plus d’alerte par nom de case');
   assert.ok(!a25.blocs[0].points.some((p) => /7JW|5RO|5RP|0VA/.test(p.texte)), 'causes écrites le 05/12');
-  assert.ok(a25.changements.some((c) => c.case === '7JW' && c.quoi === 'disparue'));
+  assert.ok(!a25.changements.some((c) => c.case === '7JW' && c.quoi === 'disparue'), '7JW remis par la corrective');
   assert.notEqual(a26.feu, 'vert');
   assert.ok(!a25.blocs.some((b) => b.points.some((p) => /Loi de finances|Étape du/.test(p.texte))), 'la loi 2027 ne concerne pas les revenus 2025');
 });
@@ -56,11 +56,9 @@ test('avant dépôt : règles nommées en clair et dates en jj/mm/aaaa (pas de c
   assert.doesNotMatch(textes, /baremeIR|2027-05-20/);
 });
 
-test('06/12 : point « à vérifier » écrit dans la configuration (déficits de la déclaration 2025) visible en orange', () => {
+test('06/12 : point « à vérifier » écrit dans la configuration visible en orange (08/12 : celui des déficits 2025 retiré, corrigé en ligne)', () => {
   const e = etatPerso();
   const a25 = e.avantDepot.find((x) => x.annee === 2025);
-  const b = a25.blocs.find((x) => x.nom === 'À vérifier');
-  assert.ok(b && b.feu === 'orange');
-  assert.match(b.points[0].texte, /14 219 €.*7 718 €.*5GF = 7 841 €.*pas de 5GE/);
+  assert.ok(!a25.blocs.some((x) => x.nom === 'À vérifier'), 'plus rien à vérifier écrit pour 2025');
   assert.equal(avantDepot({ ...etat({}), aVerifier: [{ annee: 2026, texte: 'x' }] }, 2026).feu, 'orange');
 });

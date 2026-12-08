@@ -20,11 +20,13 @@ export async function feuillePerso(an, banque = /** @type {any} */ (null), cfg =
   const { etatPerso } = await import('./_perso.js'); const { construireFeuille } = await import('./_feuille.js');
   const ad = (etatPerso().avantDepot || []).find((x) => x.annee === an);
   const controles = ad ? ad.blocs.flatMap((b) => b.points.filter((p) => p.niveau === 'rouge').map((p) => ({ nom: `${b.nom} : ${p.texte}`, ok: false }))) : [];
-  const cases = Object.fromEntries(Object.entries(a.cases2042.cases || {}).map(([k, v]) => [k, v === true ? 1 : v === false ? 0 : v])); // case cochée = 1
+  // 08/12 (n° 5) : cases EN VIGUEUR (déposée + dernière corrective lue) : la relecture sur impots.gouv montre la corrective
+  const { casesEnVigueur } = await import('./_comparer_cases.js');
+  const cases = Object.fromEntries(Object.entries(casesEnVigueur(a.cases2042)).map(([k, v]) => [k, v === true ? 1 : v === false ? 0 : v])); // case cochée = 1
   const bp = await import('./_banque_perso.js'), ex = bp.banqueExemptee(an, PERSO);
   const lb = bp.ligneBanquePerso(ex ? { exemptee: ex } : banque);
   if (lb.bloquant) controles.push({ nom: lb.texte.replace(/^Banque perso/, 'banque perso'), ok: false });
-  return { ...construireFeuille(/** @type {any} */ (EFI).perso, { cases, controles }, { an, sources: { declaration: [{ nom: a.cases2042.source }] } }), banque: lb };
+  return { ...construireFeuille(/** @type {any} */ (EFI).perso, { cases, controles }, { an, sources: { declaration: [{ nom: a.cases2042.source }, ...(a.cases2042.corrective ? [{ nom: a.cases2042.corrective.source }] : [])] } }), banque: lb };
 }
 
 /** Feuille de contrôle recalculée pour une déclaration et une année. */

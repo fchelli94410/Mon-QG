@@ -23,11 +23,11 @@
     return `<p class="sous">Relu le ${esc(new Date(j.saisie.quand).toLocaleString('fr-FR'))} (${esc(j.saisie.source)}) : ${c.nonRelues} case(s) non relue(s).</p>${liste(false, c.ecarts, c.complet ? 'Aucun écart de saisie.' : 'Aucun écart sur les cases relues (relu en partie).')}${non}`;
   }
 
-  const LETTRES_5G = 'ABCDEFGHIJ';
-  function formulaire(f, decl, an) {
+  // 08/12 (n° 5) : cases de déficits et leur année servies par l'API (config/fiscalite.json › casesDeficitsLMNP), jamais écrites ici
+  function formulaire(f, decl, an, casesDeficits) {
     const cle = (l) => `${l.formulaire} ${l.case}`, ligne = (k, clair, d) => `<tr><td>${esc(k)}</td><td class="txt"><small>${esc(clair)}</small></td><td><input data-case="${esc(k)}"${d ? ' data-deficit' : ''} inputmode="decimal" size="9"></td></tr>`;
     const deja = new Set(f.lignes.map(cle));
-    const deficits = decl === 'perso' ? [...LETTRES_5G].map((l, i) => [`2042 C PRO 5G${l}`, `déficit LMNP de ${Number(an) - 10 + i} restant`]).filter(([k]) => !deja.has(k)) : [];
+    const deficits = decl === 'perso' ? Object.entries(casesDeficits || {}).map(([c, y]) => [`2042 C PRO ${c}`, `déficit LMNP de ${y} restant`]).filter(([k]) => !deja.has(k)) : [];
     const lignes = f.lignes.filter((l) => l.montant != null).map((l) => ligne(cle(l), l.clair)).join('') + deficits.map(([k, c]) => ligne(k, c, true)).join('');
     const totaux = (f.totaux || []).map((t) => `<tr><td colspan="2">${esc(t.nom)}</td><td><input data-total="${esc(t.nom)}" inputmode="decimal" size="9"></td></tr>`).join('');
     return `<table class="calcul"><thead><tr><th>Case</th><th></th><th>Relu sur impots.gouv</th></tr></thead><tbody>${lignes}${totaux}</tbody></table>`;
@@ -41,11 +41,11 @@
     zone.innerHTML = `<h3>Déficits LMNP préremplis (P7)</h3>${p7}<h3>Déclaration et avis archivés (P9)</h3>${p9}`;
   }
 
-  window.apresDepot = async function (hote, f, decl, an) {
+  window.apresDepot = async function (hote, f, decl, an, casesDeficits) {
     const el = document.createElement('section');
     el.className = 'bloc apres-depot';
     el.innerHTML = `<h2>Après la saisie sur impots.gouv</h2>
-      <details><summary>Recopier les montants relus sur impots.gouv (contrôle case par case)</summary>${formulaire(f, decl, an)}
+      <details><summary>Recopier les montants relus sur impots.gouv (contrôle case par case)</summary>${formulaire(f, decl, an, casesDeficits)}
       <p><button class="plein" data-comparer>Comparer à la feuille</button>${decl === 'perso' ? ' <button data-pdf>Lire le PDF de la déclaration</button>' : ''}</p></details>
       <div data-resultat><p class="charge">…</p></div>${decl === 'perso' ? '<div data-perso><p class="charge">Déficits et archives…</p></div>' : ''}`;
     hote.appendChild(el);
