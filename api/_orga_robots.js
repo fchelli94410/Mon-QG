@@ -134,24 +134,34 @@ export async function lireRobots({ gh = ghLire, tri = null, nuit = null, mainten
 }
 
 /**
- * MES4, à chaque passage du tri : lit l'état, le garde (robots:etat, avec les robots rouges du jour pour T7) et prévient pour
- * le robot que personne d'autre ne surveille (rangement de nuit : alerte du jour, fermée quand il remarche).
+ * MES4, aux passages du tri lancés par un robot (GitHub ou cron, jamais par l'écran) : lit l'état, le garde (robots:etat, avec
+ * les robots rouges du jour pour T7) et prévient pour le robot que personne d'autre ne surveille (rangement de nuit).
+ * Relecture du 08/12 (GRAVE 1) : alerte et « rétabli » seulement quand l'état de ce robot CHANGE (sinon une ligne de journal
+ * à chaque passage) ; un seul passage à la fois (verrou) : deux passages simultanés ne préviennent jamais deux fois.
  * @param {{ base: any, gh?: (url: string) => Promise<any>, alerter?: (o: { robot: string, lien?: string }) => Promise<any>, retablir?: (o: { robot: string }) => Promise<any>, maintenant?: number }} o
+ * @returns {Promise<any>} l'état gardé, ou null si un autre passage le lit déjà
  */
 export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, maintenant = Date.now() }) {
-  const [tri, rob] = await Promise.all([base.etats('tri:'), base.etats('robots:')]);
-  const robots = await lireRobots({ gh, tri: tri.dernier || null, nuit: tri.nuit || null, maintenant });
-  const jour = jourParisDe(maintenant), avant = rob.etat || null;
-  const rouges = [...new Set([...(avant && avant.jour === jour ? avant.rouges_du_jour || [] : []), ...robots.filter((r) => r.etat === 'rouge').map((r) => r.nom)])];
-  const etat = { quand: new Date(maintenant).toISOString(), jour, robots, rouges_du_jour: rouges };
-  await base.etatEcrire('robots:etat', etat);
-  const g = alerter || retablir ? null : await import('./_garde.js');
-  for (const r of robots.filter((x) => ROBOTS.find((y) => y.id === x.id)?.alerteIci)) {
-    if (r.etat === 'rouge') await (alerter || /** @type {any} */ (g).alerte)({ robot: r.nom, lien: r.lien || '' }).catch(() => {});
-    else if (r.etat === 'ok') await (retablir || /** @type {any} */ (g).retabli)({ robot: r.nom }).catch(() => {});
-  }
-  return etat;
+  if (!(await base.prendreVerrou(VERROU_ROBOTS, 30000, maintenant))) return null;
+  try {
+    const [tri, rob] = await Promise.all([base.etats('tri:'), base.etats('robots:')]);
+    const robots = await lireRobots({ gh, tri: tri.dernier || null, nuit: tri.nuit || null, maintenant });
+    const jour = jourParisDe(maintenant), avant = rob.etat || null;
+    const rouges = [...new Set([...(avant && avant.jour === jour ? avant.rouges_du_jour || [] : []), ...robots.filter((r) => r.etat === 'rouge').map((r) => r.nom)])];
+    const etat = { quand: new Date(maintenant).toISOString(), jour, robots, rouges_du_jour: rouges };
+    await base.etatEcrire('robots:etat', etat);
+    const g = alerter || retablir ? null : await import('./_garde.js');
+    const ancien = (id) => ((avant && Array.isArray(avant.robots) ? avant.robots : []).find((x) => x.id === id) || {}).etat || null;
+    for (const r of robots.filter((x) => ROBOTS.find((y) => y.id === x.id)?.alerteIci)) {
+      const a = ancien(r.id);
+      if (r.etat === 'rouge' && a !== 'rouge') await (alerter || /** @type {any} */ (g).alerte)({ robot: r.nom, lien: r.lien || '' }).catch(() => {});
+      else if (r.etat === 'ok' && a === 'rouge') await (retablir || /** @type {any} */ (g).retabli)({ robot: r.nom }).catch(() => {});
+    }
+    return etat;
+  } finally { await base.lacherVerrou(VERROU_ROBOTS).catch(() => {}); }
 }
+export const VERROU_ROBOTS = 'verrou:robots-etat';
+export const VERROU_TRI_ETAT = 'verrou:tri-etat';
 
 /**
  * DON1 (D6) et MES4 pour l'écran : alertes des robots rouges, et « état des robots inconnu » si l'état n'est pas lu.
@@ -167,33 +177,44 @@ export function lectureRobots(v, maintenant = Date.now()) {
   return { alertes, manque: inconnus.length ? { source: 'D6', texte: `État des robots inconnu (${inconnus.join(', ')}) : à faire vérifier par Claude.` } : null };
 }
 
+/** Lecture-écriture de tri:dernier / tri:nuit sous verrou (deux passages du tri en même temps ne s'écrasent pas). */
+async function sousVerrouTri(b, fn) {
+  for (let i = 0; i < 5; i++) {
+    if (await b.prendreVerrou(VERROU_TRI_ETAT, 5000)) {
+      try { return await fn(await b.etats('tri:').catch(() => ({}))); } finally { await b.lacherVerrou(VERROU_TRI_ETAT).catch(() => {}); }
+    }
+    await new Promise((ok) => setTimeout(ok, 200));
+  }
+  return null; // un autre passage écrit déjà : il dit la même chose
+}
+
 /**
- * Passage du tri (route /api/tri, robot tri-mails.yml ou cron de nuit) : note tri:dernier / tri:nuit (D1, MES4) et, pour un
- * passage de jour, lit l'état des robots en même temps (D6, au plus 12 s, jamais bloquant). Une erreur du tri est notée puis relancée.
+ * Passage du tri (route /api/tri) : note tri:dernier / tri:nuit (D1, MES4). Si `robots` (passage lancé par le robot GitHub
+ * tri-mails.yml ou par le cron, jamais par l'ouverture de l'écran), lit aussi l'état des robots en même temps (D6, au plus 12 s,
+ * jamais bloquant). Une erreur du tri est notée puis relancée.
  * @template T
- * @param {() => Promise<T>} trier @param {{ nuit?: boolean, base?: any, surveiller?: () => Promise<any>, maintenant?: () => number }} [o]
+ * @param {() => Promise<T>} trier @param {{ nuit?: boolean, robots?: boolean, base?: any, surveiller?: () => Promise<any>, maintenant?: () => number }} [o]
  * @returns {Promise<T>}
  */
-export async function passageTri(trier, { nuit = false, base = null, surveiller, maintenant = Date.now } = {}) {
+export async function passageTri(trier, { nuit = false, robots = false, base = null, surveiller, maintenant = Date.now } = {}) {
   const b = base || await (async () => { const { coeurActif } = await import('./_coeur/robots.js'); return coeurActif() ? (await import('./_coeur/base.js')).baseSupabase() : null; })().catch(() => null);
   const borne = (p) => Promise.race([p, new Promise((ok) => { const t = setTimeout(ok, 12000); t.unref?.(); })]).catch(() => null);
-  const veille = nuit || !b ? null : borne(Promise.resolve().then(surveiller || (() => surveillerRobots({ base: b }))));
-  const cle = nuit ? 'tri:nuit' : 'tri:dernier';
-  const noter = async (statut, extra = {}) => {
-    if (!b) return;
-    const avant = (await b.etats('tri:').catch(() => ({})))[nuit ? 'nuit' : 'dernier'] || {};
+  const veille = nuit || !robots || !b ? null : borne(Promise.resolve().then(surveiller || (() => surveillerRobots({ base: b }))));
+  const cle = nuit ? 'tri:nuit' : 'tri:dernier', champ = nuit ? 'nuit' : 'dernier';
+  const noter = (statut) => (b ? sousVerrouTri(b, async (t) => {
     const quand = new Date(maintenant()).toISOString();
-    await b.etatEcrire(cle, { ...avant, quand, statut, ...(statut === 'OK' ? { ok_le: quand } : {}), ...extra }).catch(() => {});
-  };
+    await b.etatEcrire(cle, { ...(t[champ] || {}), quand, statut, ...(statut === 'OK' ? { ok_le: quand } : {}) });
+  }).catch(() => null) : null);
   /** @type {any} */
   let r;
   try { r = await trier(); } catch (e) { await noter('Raté'); await veille; throw e; }
   if (r && r.statut) await noter(r.statut === 'OK' ? 'OK' : 'Raté');
   // « trop tôt » : un passage vient d'avoir lieu (alerte d'Outlook à l'arrivée d'un mail) ; il compte comme lecture des mails
   else if (r && r.raison === 'trop tôt' && r.dernier && b) {
-    const v = (await b.etats('tri:').catch(() => ({}))).dernier || {};
-    const d = new Date(r.dernier).toISOString();
-    if (v.statut !== 'Raté' && (!v.ok_le || d > v.ok_le)) await b.etatEcrire(cle, { ...v, ok_le: d, quand: v.quand || d, statut: v.statut || 'OK' }).catch(() => {});
+    await sousVerrouTri(b, async (t) => {
+      const v = t.dernier || {}, d = new Date(r.dernier).toISOString();
+      if (v.statut !== 'Raté' && (!v.ok_le || d > v.ok_le)) await b.etatEcrire(cle, { ...v, ok_le: d, quand: v.quand || d, statut: v.statut || 'OK' });
+    }).catch(() => null);
   }
   await veille;
   return r;

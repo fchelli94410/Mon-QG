@@ -17,14 +17,18 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Lancer le tri
+        id: tri
         # 03/12 : on lance le tri et on n'attend pas la fin (le serveur continue seul) : 1 minute GitHub par passage au lieu de 2
-        # 08/12 (MES4) : délai de 15 s dépassé (code 28) = normal (le tri continue) ; serveur injoignable ou erreur 5xx = échec
+        # 08/12 (MES4) : délai de 15 s dépassé (code 28) = normal (le tri continue) mais pas une preuve de réussite : l'alerte
+        # n'est fermée que sur une vraie réponse 2xx ; serveur injoignable ou erreur 5xx = échec. « passage=robot » : le serveur
+        # lit aussi l'état des robots (jamais à l'ouverture de l'écran)
         run: |
           set +e
-          C=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 https://mon-qg.vercel.app/api/tri); E=$?
+          C=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 'https://mon-qg.vercel.app/api/tri?passage=robot'); E=$?
           echo "tri : code $C (curl $E)"
           if [ "$E" = 28 ]; then exit 0; fi
           if [ "$E" != 0 ] || [ "${C:0:1}" = 5 ]; then exit 1; fi
+          if [ "${C:0:1}" = 2 ]; then echo "reussi=1" >> "$GITHUB_OUTPUT"; fi
       - name: Prévenir si le tri a échoué
         if: failure()
         env:
@@ -33,7 +37,7 @@ jobs:
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=alerte" --data-urlencode "robot=${{ github.workflow }}" --data-urlencode "lien=$LIEN"
       - name: Fermer l'alerte du tri
-        if: success()
+        if: success() && steps.tri.outputs.reussi == '1'
         run: |
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=retabli" --data-urlencode "robot=${{ github.workflow }}" || true

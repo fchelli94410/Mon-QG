@@ -614,7 +614,7 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
       }
       // audit 03/12 (B11) : le rangement de nuit n'est lancé que par le robot Vercel ; sinon, tri ordinaire
       const nuit = (/[?&]nuit=1/.test(req.url || '') || String((req.query || {}).nuit || '') === '1') && /vercel-cron/i.test(String(req.headers['user-agent'] || ''));
-      const r = /** @type {any} */ (await (await import('./_orga_robots.js')).passageTri(() => trierMails({ nuit }), { nuit })); // 08/12 (DON1, MES4) : tri:dernier / tri:nuit notés, robots lus à chaque passage
+      const r = /** @type {any} */ (await (await import('./_orga_robots.js')).passageTri(() => trierMails({ nuit }), { nuit, robots: /[?&]passage=robot/.test(req.url || '') || /vercel-cron/i.test(String(req.headers['user-agent'] || '')) })); // 08/12 (DON1, MES4) : tri:dernier / tri:nuit notés ; robots lus aux passages des robots, jamais à l'ouverture de l'écran
       return send(res, 200, { ok: true, fait: r.fait, statut: r.statut || null, resume: r.resume || r.raison });
     } catch (e) {
       console.warn('tri :', e.message);

@@ -6,55 +6,94 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { baseMemoire } from '../api/_coeur/base.js';
-import { compteursDuJour, mesuresNuit, resumeMesures, lireMesures, raisonDe, tirer, tirageDuMois, noterResultatTirage, moisAvant, JOURS_GARDES } from '../api/_mesures.js';
+import { TABLES } from '../api/_schema.js';
+import { compteursDuJour, jourMesure, SANS_MOTIFS, mesuresNuit, resumeMesures, lireMesures, raisonDe, tirer, tirageDuMois, noterResultatTirage, moisAvant, JOURS_GARDES } from '../api/_mesures.js';
 import { ajouterJours } from '../api/_coeur/dates.js';
 
 const J = '2026-12-10';
 const midi = (j) => `${j}T11:00:00Z`;
 const hist = (table, id, action, apres, jour = J, par = 'tri') => ({ table_nom: table, element_id: id, action, apres, par, quand: midi(jour) });
 
-test('MES2 : chaque compteur T1 à T8 compte ce que dit le cadrage (jeu inventé)', () => {
+// Vrai schéma (api/_schema.js) : aucun champ inventé dans les lignes des tables.
+const verifierSchema = (table, lignes) => { for (const l of lignes) for (const k of Object.keys(l)) assert.ok(TABLES[table].includes(k), `${table}.${k} n’existe pas dans le schéma`); };
+
+const jeu = () => {
   const taches = [
     { id: 'a', titre: 'Appeler le plombier pour le devis', statut: 'ouverte', date: J, cree_le: '2026-12-01T08:00:00Z' },
     { id: 'b', titre: 'Appeler le plombier devis salle de bain', statut: 'ouverte', date: null, cree_le: '2026-12-01T09:00:00Z' },
-    { id: 'c', titre: 'Robot « Tri » en panne : le faire réparer par Claude', statut: 'ouverte', date: J, source: 'garde', cree_le: midi(J) },
+    { id: 'c', titre: 'Ajouter la colonne x', statut: 'ouverte', date: J, source: 'garde', source_id: 'colonne:qg_taches.x', cree_le: midi(J) },
+    { id: 'c2', titre: 'Note du robot', statut: 'ouverte', date: J, source: 'robot', source_id: 'robot:1', cree_le: midi(J) },
+    { id: 'c3', titre: 'Robot « Tri » en panne', statut: 'ouverte', date: J, source: 'garde', source_id: 'alerte:tri', cree_le: midi(J) },
     { id: 'd', titre: 'Payer la cantine', statut: 'ouverte', date: '2026-12-09', cree_le: midi('2026-12-09') }
   ];
   const relances = [
-    { id: 'r1', genre: 'attente', objet: 'Devis toiture', statut: 'ouverte', prochaine: '2026-12-09' },
-    { id: 'r2', genre: 'attente', objet: 'Attestation', statut: 'ouverte', prochaine: J, brouillon_le: midi(J) },
-    { id: 'r3', genre: 'attente', objet: 'Facture', statut: 'ouverte', prochaine: '2026-12-08' },
-    { id: 'r4', genre: 'attente', objet: 'Plus tard', statut: 'ouverte', prochaine: '2026-12-20' }
+    { id: 'r1', genre: 'attente', objet: 'Devis toiture', statut: 'ouverte', prochaine: '2026-12-09', nb_relances: 0 },
+    { id: 'r2', genre: 'attente', objet: 'Attestation', statut: 'ouverte', prochaine: J, nb_relances: 1 },
+    { id: 'r3', genre: 'attente', objet: 'Facture', statut: 'ouverte', prochaine: '2026-12-08', nb_relances: 0 },
+    { id: 'r4', genre: 'attente', objet: 'Plus tard', statut: 'ouverte', prochaine: '2026-12-20' },
+    { id: 'r5', genre: 'attente', objet: 'À décider', statut: 'ouverte', prochaine: '2026-12-01', nb_relances: 2 },
+    { id: 'r6', genre: 'attente', objet: 'Doute', statut: 'ouverte', prochaine: '2026-12-02', nb_relances: 0 },
+    { id: 'r7', genre: 'attente', objet: 'Brouillon d’une ancienne échéance', statut: 'ouverte', prochaine: J, nb_relances: 1 }
   ];
   const questions = [
     { id: 'q1', texte: 'Le devis est arrivé ?', statut: 'repondue', repondu_le: '2026-12-05', reponse: 'Oui' },
     { id: 'q2', texte: 'Le devis est arrivé ?', statut: 'ouverte', posee_le: J },
-    { id: 'q3', texte: 'Ranger ce papier ?', statut: 'repondue', repondu_le: J, reponse: 'pas claire' }
+    { id: 'q3', texte: 'Ranger ce papier ?', statut: 'repondue', repondu_le: J, reponse: 'pas claire' },
+    { id: 'q4', texte: 'Tu as déjà reçu le doc ?', statut: 'ouverte', posee_le: '2026-12-02', action: { type: 'fermer_relance', relance: 'r6' } }
   ];
+  // marques REL6 (qg_etat « relance-brouillon:<id> »), telles que les écrit api/_coeur/relancesDues.js
+  const prepares = { r2: { prochaine: J, le: J }, r3: { prochaine: '2026-12-08', le: '2026-12-08' }, r7: { prochaine: '2026-12-03', le: '2026-12-03' } };
+  return { taches, relances, questions, prepares };
+};
+
+test('MES2 : chaque compteur T1 à T8 compte ce que dit le cadrage (jeu inventé, vrai schéma)', () => {
+  const { taches, relances, questions, prepares } = jeu();
   const historique = [
     hist('qg_relances', 'x1', 'raison', { raison: 'Déjà répondu' }),
     hist('qg_taches', 'x2', 'raison', { raison: 'en double' }),
     hist('qg_taches', 'x3', 'raison', { raison: 'tâche fausse' }),
     hist('qg_taches', 'x4', 'raison', {}),
-    hist('qg_relances', 'r3', 'commentaire', { texte: 'Relance préparée en brouillon dans Outlook' }, '2026-12-08'),
     ...Array.from({ length: 98 }, (_, i) => hist('qg_taches', 'n' + i, 'creee', { titre: 'x' })),
-    hist('qg_taches', 'e1', 'creee', { titre: 'dit par Franck' }, J, 'ecran'),
+    hist('qg_taches', 'e1', 'creee', { titre: 'dit à l’écran' }, J, 'ecran'),
     hist('qg_taches', 'old', 'raison', { raison: 'en double' }, '2026-12-09')
   ];
+  verifierSchema('qg_taches', taches); verifierSchema('qg_relances', relances); verifierSchema('qg_questions', questions); verifierSchema('qg_historique', historique);
   const robots = { jour: J, rouges_du_jour: ['Copie de la sauvegarde'] };
-  const c = compteursDuJour({ taches, relances, questions, historique, robots }, J, { maintenant: Date.parse(`${J}T21:00:00Z`) });
+  const c = compteursDuJour({ taches, relances, questions, historique, robots, prepares }, J, { maintenant: Date.parse(`${J}T21:00:00Z`) });
   assert.deepEqual(c.T1, { valeur: 1, ok: false, detail: { deja_repondu: 1 } });
   assert.equal(c.T2.detail.effacees_en_double, 1, 'seulement ce jour-là');
   assert.equal(c.T2.detail.paires_sans_question, 1, 'a et b se ressemblent, ouvertes depuis plus de 24 h, sans question');
-  assert.equal(c.T3.valeur, 1, 'la tâche « garde » est dans la journée');
+  assert.equal(c.T3.valeur, 2, 'TAC2 : la tâche « robot » et l’ancienne tâche de colonne ; la panne (alerte:) reste visible exprès');
   assert.deepEqual(c.T4.detail, { affichees_en_meme_temps_max: 1, reposees: 1, pas_claires: 1 });
-  assert.deepEqual(c.T5.detail, { relances_non_preparees: 1, dues_absentes: 0 }, 'r1 due hier sans brouillon ; r2 et r3 préparées ; r4 pas due');
+  assert.deepEqual(c.T5.detail, { relances_non_preparees: 2, dues_absentes: 0 }, 'r1 sans marque, r7 marquée pour une ancienne échéance ; r2 r3 préparées ; r5 à décider, r6 en doute, r4 pas due');
   assert.deepEqual(c.T6, { valeur: null, ok: null, detail: { mesure: 'test d’écran ECR2 (lignes de l’accueil, iPhone, texte au plus grand)' } });
   assert.deepEqual(c.T7, { valeur: 1, ok: false, detail: { rouges: ['Copie de la sauvegarde'] } });
-  assert.deepEqual(c.T8.detail, { corrections: 3, creees: 98 }, 'déjà répondu, en double, tâche fausse ; ce que Franck crée ne compte pas');
+  assert.deepEqual(c.T8.detail, { corrections: 3, creees: 98 }, 'déjà répondu, en double, tâche fausse ; ce que l’utilisateur crée ne compte pas');
   assert.equal(c.T8.valeur, 3.1); assert.equal(c.T8.ok, false);
   // état des robots non lu ce jour-là : inconnu, jamais un faux zéro
   assert.equal(compteursDuJour({ robots: { jour: '2026-12-01', rouges_du_jour: [] } }, J).T7.valeur, null);
+});
+
+test('MES2 : tant que MES1 (motifs) n’existe pas, T1, les effacées de T2 et T8 ne sont pas mesurés (jamais un faux zéro)', () => {
+  const { taches, relances, questions, prepares } = jeu();
+  const historique = Array.from({ length: 5 }, (_, i) => hist('qg_taches', 'n' + i, 'creee', { titre: 'x' }));
+  const c = compteursDuJour({ taches, relances, questions, historique, prepares }, J);
+  assert.deepEqual(c.T1, { valeur: null, ok: null, detail: { mesure: SANS_MOTIFS } });
+  assert.deepEqual(c.T2.detail, { effacees_en_double: null, paires_sans_question: 1, mesure: SANS_MOTIFS });
+  assert.equal(c.T2.ok, false, 'les paires, elles, se mesurent sans MES1');
+  const seul = compteursDuJour({ taches: [taches[0]], historique }, J);
+  assert.equal(seul.T2.ok, null, 'pas de paire et effacées non mesurées : inconnu, pas « tenu »');
+  assert.deepEqual(c.T8, { valeur: null, ok: null, detail: { mesure: SANS_MOTIFS, creees: 5 } });
+  assert.match(c.T4.detail.mesure, /pas claire/);
+  assert.equal(c.T3.valeur, 2); assert.equal(c.T5.valeur, 2, 'T3 et T5 ne dépendent pas de MES1');
+  // le résumé de 30 jours les compte en « non mesurés », pas en jours tenus
+  assert.equal(resumeMesures({ [J]: c }).criteres.T1.jours_non_mesures, 1);
+});
+
+test('MES2 : un passage après minuit à Paris compte pour la veille', () => {
+  assert.equal(jourMesure(Date.parse('2026-12-10T21:07:00Z')), '2026-12-10', '22 h 07 à Paris');
+  assert.equal(jourMesure(Date.parse('2026-12-10T23:30:00Z')), '2026-12-10', '00 h 30 à Paris le 11 : compte pour le 10');
+  assert.equal(jourMesure(Date.parse('2026-07-10T22:30:00Z')), '2026-07-10', 'heure d’été : 00 h 30 à Paris');
 });
 
 test('MES2 : motifs MES1 reconnus quelle que soit l’écriture ; sans motif = non classé', () => {
@@ -88,6 +127,11 @@ test('MES2 : 31 nuits inventées → 30 jours gardés, le 31e efface le 1er, lis
   assert.deepEqual(lu.criteres.T7.jours_rates, []);
   assert.equal(lu.criteres.T6.jours_non_mesures, 30);
   assert.equal(lu.tirage, null);
+  // T5 : la nuit lit les marques REL6 (relance-brouillon:<id>) de qg_etat
+  const b2 = baseMemoire({ qg_relances: [{ id: 'r1', cle: 'r1', genre: 'attente', objet: 'Devis', statut: 'ouverte', prochaine: '2026-12-09', nb_relances: 0 }] });
+  assert.equal((await mesuresNuit({ base: b2, maintenant: Date.parse('2026-12-10T21:00:00Z') })).compteurs.T5.detail.relances_non_preparees, 1);
+  b2.kv.set('relance-brouillon:r1', { prochaine: '2026-12-09', le: '2026-12-09' });
+  assert.equal((await mesuresNuit({ base: b2, maintenant: Date.parse('2026-12-10T21:00:00Z') })).compteurs.T5.detail.relances_non_preparees, 0);
   // l'outil Claude les renvoie (mon_journal) ; le robot de nuit les calcule au dernier passage du jour
   assert.match(readFileSync(new URL('../api/_outils_journee.js', import.meta.url), 'utf8'), /mesures: await mesuresP/);
   const y = readFileSync(new URL('../.github/workflows/memoire.yml', import.meta.url), 'utf8');

@@ -17,6 +17,8 @@
  },
  "fuseau": "",
  "fuseauNote": "",
+ "expediteursRobots": [],
+ "expediteursRobotsNote": "TAC1 (spec technique § 6) : expéditeurs automatiques connus dont un mail ne crée jamais de tâche, en plus des adresses noreply / notification et des envois en masse : adresse entière (robot@exemple.fr) ou domaine (@exemple.fr).",
  "police": "",
  "robots": {
   "_note": "heures prévues des robots, en UTC, format cron de GitHub (le fichier du robot doit dire la même chose)",

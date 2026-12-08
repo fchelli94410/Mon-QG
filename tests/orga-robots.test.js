@@ -51,6 +51,8 @@ test('MES4 : tri-mails.yml prévient lui-même en cas d’échec (op=garde quoi=
   const t = lire('.github/workflows/tri-mails.yml');
   assert.match(t, /if \[ "\$E" = 28 \]; then exit 0; fi/, 'tri plus long que 15 s : normal, pas une panne');
   assert.doesNotMatch(t, /api\/tri[^\n]*\|\| true/, 'l’appel au tri n’avale plus les échecs');
+  assert.match(t, /if: success\(\) && steps\.tri\.outputs\.reussi == '1'/, 'un tri coupé à 15 s (code 28) ne ferme pas l’alerte');
+  assert.ok(t.indexOf('exit 0; fi') < t.indexOf('reussi=1'), 'reussi=1 seulement après une vraie réponse 2xx');
 });
 
 test('MES4 : seule l’étape « copie » de sauvegarde.yml est lue (fichier partagé non modifié, étapes compta exclues), aucun jeton de la compta', () => {
@@ -112,16 +114,41 @@ test('MES4 / D1 : chaque passage du tri est noté (tri:dernier, tri:nuit) ; un t
   let veille = 0;
   const surveiller = async () => { veille++; };
   const t = () => Date.parse('2026-12-10T09:06:00Z');
-  await passageTri(async () => ({ fait: true, statut: 'OK' }), { base, surveiller, maintenant: t });
+  await passageTri(async () => ({ fait: true, statut: 'OK' }), { base, robots: true, surveiller, maintenant: t });
   assert.equal(base.kv.get('tri:dernier').ok_le, '2026-12-10T09:06:00.000Z'); assert.equal(veille, 1);
-  await assert.rejects(passageTri(async () => { throw new Error('coupé'); }, { base, surveiller, maintenant: () => t() + 60e3 }), /coupé/);
+  await assert.rejects(passageTri(async () => { throw new Error('coupé'); }, { base, robots: true, surveiller, maintenant: () => t() + 60e3 }), /coupé/);
   assert.equal(base.kv.get('tri:dernier').statut, 'Raté');
   assert.equal(base.kv.get('tri:dernier').ok_le, '2026-12-10T09:06:00.000Z', 'le dernier passage réussi est gardé');
-  await passageTri(async () => ({ fait: true, statut: 'OK' }), { base, nuit: true, surveiller, maintenant: t });
+  await passageTri(async () => ({ fait: true, statut: 'OK' }), { base, nuit: true, robots: true, surveiller, maintenant: t });
   assert.equal(base.kv.get('tri:nuit').statut, 'OK'); assert.equal(veille, 2, 'la nuit ne relit pas les robots');
+  // ouverture de l'écran (public/jour.js appelle /api/tri) : le passage est noté, mais pas de lecture GitHub des robots
+  await passageTri(async () => ({ fait: true, statut: 'OK' }), { base, surveiller, maintenant: t });
+  assert.equal(veille, 2, 'pas de surveillance des robots pour un appel venu de l’écran');
   // « trop tôt » : un passage vient d'avoir lieu (alerte d'Outlook) : il compte comme lecture des mails (sauf après un raté)
   base.kv.set('tri:dernier', { quand: '2026-12-10T09:06:00.000Z', statut: 'OK', ok_le: '2026-12-10T09:06:00.000Z' });
   await passageTri(async () => ({ fait: false, raison: 'trop tôt', dernier: new Date('2026-12-10T12:01:00Z') }), { base, surveiller, maintenant: t });
   assert.equal(base.kv.get('tri:dernier').ok_le, '2026-12-10T12:01:00.000Z');
-  assert.match(lire('api/home.js'), /passageTri\(\(\) => trierMails\(\{ nuit \}\), \{ nuit \}\)/);
+  // home.js : surveillance seulement pour le robot GitHub (?passage=robot) et le cron Vercel
+  const h = lire('api/home.js');
+  assert.match(h, /passageTri\(\(\) => trierMails\(\{ nuit \}\), \{ nuit, robots: \/\[\?&\]passage=robot\/\.test\(req\.url \|\| ''\) \|\| \/vercel-cron\/i\.test/);
+  assert.match(lire('.github/workflows/tri-mails.yml'), /api\/tri\?passage=robot/);
+});
+
+test('MES4 : 10 passages avec le robot rouge → 1 seule alerte et 1 seule ligne de journal ; retour au vert → 1 seul « rétabli »', async () => {
+  const { alerte } = await import('../api/_garde.js');
+  const base = baseMemoire();
+  const journal = [], retablis = [];
+  const alerter = (o) => alerte(o, { noterJournal: async (x) => { journal.push(x.titre); } });
+  base.kv.set('tri:nuit', { quand: new Date(T0 - 2 * 3600e3).toISOString(), statut: 'Raté' });
+  for (let i = 0; i < 10; i++) await surveillerRobots({ base, gh: faux(), alerter, retablir: async (o) => retablis.push(o.robot), maintenant: T0 + i * 60e3 });
+  assert.equal(journal.length, 1, journal.join(' | '));
+  assert.match(journal[0], /Rangement de nuit des mails/);
+  base.kv.set('tri:nuit', { quand: new Date(T0 + 3600e3).toISOString(), statut: 'OK' });
+  for (let i = 0; i < 10; i++) await surveillerRobots({ base, gh: faux(), alerter, retablir: async (o) => retablis.push(o.robot), maintenant: T0 + 2 * 3600e3 + i * 60e3 });
+  assert.deepEqual(retablis, ['Rangement de nuit des mails']);
+  assert.equal(journal.length, 1);
+  // deux passages en même temps : le verrou n'en laisse passer qu'un (pas de 2e alerte)
+  base.kv.set('tri:nuit', { quand: new Date(T0 + 3 * 3600e3).toISOString(), statut: 'Raté' });
+  await Promise.all([1, 2, 3].map(() => surveillerRobots({ base, gh: faux(), alerter, retablir: async () => {}, maintenant: T0 + 4 * 3600e3 })));
+  assert.equal(journal.length, 2);
 });
