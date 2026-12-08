@@ -165,7 +165,7 @@
 ## public/ — écrans
 | Fichier | Rôle |
 |---|---|
-| `public/micro.js` | Dictée de l'accueil (ORA1, 08/12) : écoute jusqu'à « Fini », relancée seule quand Safari coupe après une pause, texte gardé ; Entrée ne valide pas une dictée. Module pur, testé par `tests/micro.test.js` |
+| `public/micro.js` | Dictée de l'accueil (ORA1, 08/12) : écoute jusqu'à « Fini », relancée seule quand Safari coupe après une pause, texte gardé ; une frappe au clavier arrête la dictée et garde le texte tapé ; Entrée ne valide pas une dictée. Module pur, testé par `tests/micro.test.js` |
 | `public/depenses.js` | Onglet « Dépenses du mois » des sociétés (écarts à régler, notes de frais) |
 | `public/reglages.js` | Réglages lus par les écrans (prénom, sociétés, noms, cartes, notes) : fichier ÉCRIT par `scripts/reglages-client.mjs` depuis config/, ne pas modifier à la main (T13, 07/12) |
 | `public/liasse-is.js` | Onglet « Déclaration » de FCI et Chelsy : chaque case de la liasse à recopier sur impots.gouv (05/12) |

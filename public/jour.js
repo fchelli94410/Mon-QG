@@ -3,7 +3,7 @@
 // Un appui sur un compteur ouvre sa page. Onglets en bas : Programme (actions, échéances, relances par semaine, mois,
 // année ou sans date), Dossiers et Idées (groupes repliables).
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur).
-import { creerDictee, entreeValide } from './micro.js?v=1';
+import { brancherChamp, entreeValide } from './micro.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
@@ -409,36 +409,18 @@ function champDicte(id, aide) {
 function brancherDicte(id, { auto = false, quandFini = null } = {}) {
   const champ = $('#' + id);
   const micro = $('#' + id + '-micro');
-  const boutonFini = $('#' + id + '-fini');
   setTimeout(() => champ.focus(), 50);
-  let dictee = null;
-  // Entrée ne valide pas une dictée (spec É9) ; hors dictée, Entrée valide comme avant
-  champ.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.shiftKey) return;
-    e.preventDefault();
-    if (entreeValide(e, dictee?.enCours)) champ.form.requestSubmit();
-  });
   const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Reco) { micro.onclick = () => { champ.focus(); toast('Touche le micro du clavier pour dicter'); }; return; }
-  let envoyerApres = false;
-  dictee = creerDictee({
-    Reco,
-    quandTexte: (t) => { champ.value = t; },
-    quandEcoute: (oui) => { micro.classList.toggle('ecoute', oui); boutonFini.hidden = !oui; },
-    quandFini: (t) => { champ.value = t; if ((quandFini || envoyerApres) && t.trim()) { if (quandFini) quandFini(); else champ.form.requestSubmit(); } envoyerApres = false; },
-    quandErreur: () => toast('Dictée indisponible : utilise le micro du clavier'),
+  if (!Reco) {
+    champ.addEventListener('keydown', (e) => { if (entreeValide(e, false)) { e.preventDefault(); champ.form.requestSubmit(); } });
+    micro.onclick = () => { champ.focus(); toast('Touche le micro du clavier pour dicter'); };
+    return;
+  }
+  // frappe = la dictée s'arrête et le texte tapé reste ; Entrée ne valide pas une dictée (spec É9) ; « Fini » (public/micro.js)
+  dicteeOuverte = brancherChamp({
+    champ, micro, boutonFini: $('#' + id + '-fini'), Reco, quandFini, message: (t) => toast(t),
     continuer: () => champ.isConnected && !$('#feuille').hidden, // feuille fermée : on n'écoute plus
   });
-  // le bouton du formulaire pendant la dictée = « Fini » (le dernier mot n'est pas perdu), puis la validation
-  champ.form.addEventListener('submit', (e) => {
-    if (!dictee.enCours) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    envoyerApres = true;
-    dictee.fini();
-  });
-  dicteeOuverte = dictee;
-  boutonFini.onclick = () => dictee.fini();
-  micro.onclick = () => { if (dictee.enCours) dictee.fini(); else dictee.demarrer(champ.value); };
   if (auto) micro.onclick();
 }
 
