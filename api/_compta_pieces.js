@@ -6,7 +6,7 @@
 // Liste des fichiers : celle que le robot des fiches garde chaque nuit (qg_etat « pieces-liste:<outil>:<année> »), sans OneDrive.
 // Papier de locataire (SEC2) : compté « protégé », jamais affiché avec un contenu (il n'est jamais lu par une IA).
 // Lecture seule : aucune écriture.
-import { depotSupabase, SEUIL_CONFIANCE } from './_pieces.js';
+import { depotSupabase, SEUIL_CONFIANCE, LISIBLE } from './_pieces.js';
 import { DOMAINES } from './_pieces_taux.js';
 import { SOCIETES_TENUES } from './_config.js';
 import { estLocataire } from './_locataires.js';
@@ -38,13 +38,17 @@ const parUtilisateur = (/** @type {any} */ fi) => !!fi.source && !['contenu', 'n
 export function lignePiece(f, fi, v) {
   const base = { id: f.id, nom: f.nom, dossier: f.dossier || '' };
   if (estLocataire(f)) return { ...base, etat: 'protégé' };
+  // même tri que le taux des fiches (api/_pieces_taux.js › tauxFiches) : scan illisible compté à part, pas « sans fiche »
+  if (fi && /^illisible/.test(String(fi.erreur || '')) && !/\(lecture lente|^illisible : trop gros/.test(String(fi.erreur))) return { ...base, etat: 'illisible', raison: String(fi.erreur).slice(0, 120) };
   if (!fi || fi.erreur) return { ...base, etat: 'sans fiche', raison: fi && fi.erreur ? String(fi.erreur).slice(0, 120) : 'pas encore lu' };
   const bien = fi.bien || f.bien || null;
   // relecture du 08/12 : « à vérifier » si la lecture est peu sûre, si le fichier a changé depuis (critère de aRelire), ou si le
   // bien lu contredit le dossier (même rejet que verdict) ; une fiche classée par l'utilisateur est sûre
   const raisons = [];
   if (!parUtilisateur(fi) && !(Number(fi.confiance) >= SEUIL_CONFIANCE)) raisons.push('lecture peu sûre');
-  if (fi.modifie && f.modifie && String(fi.modifie) !== String(f.modifie)) raisons.push('fichier changé depuis la lecture');
+  // essai en production du 08/12 : dates à comparer comme instants (formats différents entre la base et la liste), comme aRelire
+  const t1 = Date.parse(String(fi.modifie || '')), t2 = Date.parse(String(f.modifie || ''));
+  if (isFinite(t1) && isFinite(t2) && t1 !== t2) raisons.push('fichier changé depuis la lecture');
   if (fi.bien && f.bien && fi.bien !== f.bien) raisons.push('bien lu différent du dossier');
   const biens = (v && v.biens) || [], docs = (v && v.docs && bien && v.docs[bien]) || [];
   const doc = docs.find((/** @type {any} */ x) => x.id === fi.type_doc);
@@ -101,8 +105,10 @@ export async function recherchePieces(p = {}, { depot = depotSupabase(), aujourd
   const v = await depot.etatLire(`pieces-liste:${domaine}:${an}`);
   if (!v || !Array.isArray(v.fichiers)) return { domaine, an, outils, bornes, incomplet: true, message: `Liste des fichiers ${nomOutil(domaine)} ${an} pas encore faite par le robot de nuit des fiches : rien à montrer pour l'instant.` };
   const fiches = await depot.lire([...new Set(v.fichiers.map((/** @type {any} */ f) => f.id).filter(Boolean))]);
-  const toutes = v.fichiers.map((/** @type {any} */ f) => lignePiece(f, fiches.get(f.id), v));
-  const compte = { suivis: toutes.length, fiche: 0, 'à vérifier': 0, 'sans fiche': 0, 'protégé': 0 };
+  // essai en production du 08/12 : seulement les fichiers lisibles, une fois chacun (même périmètre que le taux des fiches)
+  const vus = new Set(), lisibles = v.fichiers.filter((/** @type {any} */ f) => f && f.id && LISIBLE.test(String(f.nom || '')) && !vus.has(f.id) && vus.add(f.id));
+  const toutes = lisibles.map((/** @type {any} */ f) => lignePiece(f, fiches.get(f.id), v));
+  const compte = { suivis: toutes.length, fiche: 0, 'à vérifier': 0, 'sans fiche': 0, 'protégé': 0, illisible: 0 };
   for (const l of toutes) compte[/** @type {'fiche'} */ (l.etat)]++;
   const choisies = filtrer(toutes, p);
   const total = grouper(choisies, () => 'total')[0] || { nombre: 0, total_centimes: 0, sans_montant: 0, a_verifier_nombre: 0, a_verifier_centimes: 0 };

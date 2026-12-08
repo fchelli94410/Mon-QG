@@ -31,7 +31,7 @@
       <label>Mois<select name="mois">${option('', 'Tous', f.mois)}${d.choix.mois.map((m) => option(m, moisFr(m), f.mois)).join('')}${option('sans', 'Sans mois', f.mois)}</select></label>
       <label>Type<select name="type">${option('', 'Tous', f.type)}${d.choix.types.map((t) => option(t.id, t.nom, f.type)).join('')}</select></label>
       <button type="submit">Chercher</button> ${f.q || f.bien || f.mois || f.type ? `<a class="lien" href="${esc(lien({ domaine: d.domaine, an: d.an }))}">Tout effacer</a>` : ''}</form>
-      <p>${c.suivis} fichiers suivis : ${c.fiche} avec fiche, ${c['à vérifier']} à vérifier, ${c['sans fiche']} sans fiche${c['protégé'] ? `, ${c['protégé']} papiers de locataire (jamais lus)` : ''}.</p></section>`;
+      <p>${c.suivis} fichiers suivis : ${c.fiche} avec fiche, ${c['à vérifier']} à vérifier, ${c['sans fiche']} sans fiche${c.illisible ? `, ${c.illisible} scans illisibles` : ''}${c['protégé'] ? `, ${c['protégé']} papiers de locataire (jamais lus)` : ''}.</p></section>`;
     const t = d.total || { nombre: 0, total_centimes: 0, sans_montant: 0 };
     const inc = d.incompletFichiers ? `<p><span class="etat rouge">Incomplet</span> ${d.incompletFichiers} fichier(s) pas encore lus : non comptés dans ces totaux (liste en bas).</p>` : '';
     const total = `<section class="carte2"><h3>Résultat</h3><div class="gros">${t.nombre} pièce${t.nombre > 1 ? 's' : ''} · ${eur(t.total_centimes)}</div>${inc}<p>${t.a_verifier_nombre ? `${t.a_verifier_nombre} pièce(s) à vérifier (${eur(t.a_verifier_centimes)}), hors du total sûr. ` : ''}${t.sans_montant ? `${t.sans_montant} pièce(s) sans montant lu, non comptée(s) dans le total. ` : ''}${esc(d.source)}</p></section>`;

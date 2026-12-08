@@ -28,7 +28,7 @@ const AUJ = { aujourdhui: '2026-12-08' };
 
 test('pièces : comptes justes (fiche, à vérifier, sans fiche, protégé) et totaux lus sur les pièces seulement', async () => {
   const r = await R.recherchePieces({ domaine: 'lmnp', an: 2026 }, { depot: depot(), ...AUJ });
-  assert.deepEqual(r.compte, { suivis: 6, fiche: 2, 'à vérifier': 1, 'sans fiche': 2, 'protégé': 1 });
+  assert.deepEqual(r.compte, { suivis: 6, fiche: 2, 'à vérifier': 1, 'sans fiche': 2, 'protégé': 1, illisible: 0 });
   assert.deepEqual(r.total, { nombre: 3, total_centimes: 13050, sans_montant: 1, a_verifier_nombre: 0, a_verifier_centimes: 0 }, 'sans montant lu = pas compté à 0 €, signalé');
   assert.equal(r.incompletFichiers, 2, 'fichiers pas encore lus : totaux incomplets');
   assert.equal(r.lignes.find((l) => l.id === 'B1').etat, 'à vérifier', 'confiance sous le seuil');
@@ -131,4 +131,11 @@ test('relecture 08/12 (SEC2) : jamais de lien vers un papier de locataire ni une
   assert.deepEqual(await R.lienPiece('j', 'L1', { depot: d, fetch: fe }), { erreur: 'pièce protégée' });
   assert.deepEqual(await R.lienPiece('j', 'Q1', { depot: d, fetch: fe }), { erreur: 'pièce protégée' });
   assert.equal(appels, 0, 'OneDrive jamais appelé');
+});
+
+test('essai en production 08/12 : dates de modification comparées comme instants ; fichier non lisible ou en double hors du compte ; illisible à part', async () => {
+  const d = depotMemoire([{ id: 'M1', fournisseur: 'Eau', montant_centimes: 100, periode: '2026-01', confiance: 0.9, modifie: '2026-01-01T10:00:00+00:00', erreur: null }, { id: 'I1', erreur: 'illisible : texte vide, lu par le robot GitHub' }]);
+  d.etat.set('pieces-liste:lmnp:2026', { fichiers: [{ id: 'M1', nom: 'a.pdf', modifie: '2026-01-01T10:00:00Z' }, { id: 'M1', nom: 'a.pdf' }, { id: 'X', nom: 'tableau.xlsx' }, { id: 'I1', nom: 'scan.pdf' }], biens: [], docs: {} });
+  const r = await R.recherchePieces({ domaine: 'lmnp', an: 2026 }, { depot: d, ...AUJ });
+  assert.deepEqual(r.compte, { suivis: 2, fiche: 1, 'à vérifier': 0, 'sans fiche': 0, 'protégé': 0, illisible: 1 });
 });
