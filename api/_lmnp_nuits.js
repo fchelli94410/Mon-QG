@@ -54,7 +54,7 @@ const STATUTS_AIRBNB_SEJOUR = ['ancien voyageur', 'sejour en cours', 'confirmee'
 const usDate = (s) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s || '').trim()); return m ? iso(m[3], m[1], m[2]) : null; };
 export function sejoursAirbnb(texte, fichier = '') {
   const lignes = lireCSV(texte), out = [], erreurs = [];
-  const manque = entetesManquantes(lignes.entetes, ['Type', 'Code de confirmation', 'Statut de la réservation', 'Date de début', 'Date de fin', 'Logement']);
+  const manque = entetesManquantes(lignes.entetes, ['Date', 'Type', 'Code de confirmation', 'Statut de la réservation', 'Date de début', 'Date de fin', 'Logement']);
   if (manque.length) return { sejours: [], erreurs: [`${fichier} : colonne(s) introuvable(s) : ${manque.join(', ')}`] };
   let ecartMax = 0; // plus grand écart lu entre l'arrivée et la date du versement (colonne « Date ») : marge de couverture
   for (const [i, l] of lignes.entries()) {
@@ -243,7 +243,8 @@ export function rattacher(biens, lus, an, regles = {}) {
       // Seul le plus récent export « Montant payé » (et le plus récent « À venir ») est lu : une réservation retirée d'un export
       // plus récent n'est jamais comptée depuis un ancien ; « À venir » ajoute des séjours, ne couvre jamais le passé
       const recent = (l) => l.sort((x, y) => String(y.exportLe || '').localeCompare(String(x.exportLe || '')))[0];
-      const paye = recent(lus.airbnb.filter((f) => !f.avenir)), avenir = recent(lus.airbnb.filter((f) => f.avenir));
+      const paye = recent(lus.airbnb.filter((f) => !f.avenir)), avenir0 = recent(lus.airbnb.filter((f) => f.avenir));
+      const avenir = avenir0 && (!paye || String(avenir0.exportLe || '') >= String(paye.exportLe || '')) ? avenir0 : null; // « À venir » plus ancien que « Montant payé » : périmé
       for (const f of [paye, avenir]) if (f && !f.erreur) sejours.push(...f.sejours.filter((s) => noms.includes(sansAccent(s.logement))));
       sources.push({ type: 'airbnb', nom: paye ? paye.nom : 'export Airbnb « Montant payé »', exportLe: paye ? paye.exportLe : null, erreur: paye ? paye.erreur : true, marge: paye ? paye.margeVersement : null,
         aFournir: !paye ? 'export Airbnb « Montant payé - toutes dates » (introuvable)' : paye.erreur ? `${paye.nom} : illisible, à refaire` : !paye.exportLe ? `${paye.nom} : date d'export absente du nom (« (export AAAA-MM-JJ) »)` : `export Airbnb « Montant payé » plus récent que le ${paye.exportLe.split('-').reverse().join('/')}`,
