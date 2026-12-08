@@ -15,7 +15,7 @@ const texteCourt = (s, n = 120) => String(s || '').replace(/\s+/g, ' ').trim().s
 
 export const CONSIGNE = (auj) => `Tu aides ${PRENOM} à noter ce qu'il dit, en français. Aujourd'hui : ${JOURS[jourSemaine(auj)]} ${auj}.
 Transforme sa phrase en une liste d'actions. Genres possibles :
-- "tache" : quelque chose à faire. Champs : titre (verbe + quoi, 60 caractères max), date (AAAA-MM-JJ, ou null si « un jour » ou aucune date dite : alors "date":"aujourdhui" s'il ne dit rien, null s'il dit « un jour »/« plus tard » sans date), detail (une phrase, facultatif).
+- "tache" : quelque chose à faire. Champs : titre (verbe + quoi, 60 caractères max), date (AAAA-MM-JJ si un jour est dit ; "aujourdhui" s'il dit aujourd'hui ou ce soir ; null s'il ne dit aucune date : la tâche va dans « Un jour »), detail (une phrase, facultatif).
 - "rdv" : un rendez-vous À HEURE PRÉCISE. Champs : titre (court, sans le mot rdv), date, heure (HH:MM), duree_min (60 par défaut), lieu (facultatif). Sans heure précise ce n'est PAS un rdv : c'est une tache.
 - "relance" : ${PRENOM} attend quelqu'un. Champs : objet (ce qu'il attend), contact (qui), date (quand relancer, facultatif).
 - "deplacer_rdv" : un rendez-vous EXISTANT change d'heure ou de jour. Champs : cible (mots pour le retrouver), date, heure.
@@ -32,7 +32,8 @@ export function valider(actions, auj) {
     const g = GENRES.includes(a && a.genre) ? a.genre : 'inconnu';
     if (g === 'tache') {
       const titre = texteCourt(a.titre, 60);
-      const date = a.date === 'aujourdhui' || a.date === undefined ? auj : a.date === null ? null : estJour(a.date) ? a.date : 'faux';
+      // TAC5 (G27, spec § 4.4) : sans date dite, la tâche va dans « Un jour », jamais dans la journée
+      const date = a.date === 'aujourdhui' ? auj : a.date === null || a.date === undefined ? null : estJour(a.date) ? a.date : 'faux';
       if (!titre || date === 'faux') { out.push({ genre: 'inconnu', raison: 'tâche mal comprise' }); continue; }
       out.push({ genre: g, titre, date, detail: texteCourt(a.detail, 300) || null });
     } else if (g === 'rdv') {
@@ -88,7 +89,7 @@ export async function comprendre(texte, auj = jourParis(), { ia = demanderIA } =
   if (p) {
     if (p.type === 'rdv') return { par: 'regles', actions: [{ genre: 'rdv', titre: (p.titre.replace(/^RDV\s*/, '') || 'Rendez-vous').replace(/^./, (x) => x.toUpperCase()), date: p.date, heure: p.heure, duree_min: 60, lieu: null }] };
     if (p.type === 'relance') return { par: 'regles', actions: [{ genre: 'relance', objet: p.titre, contact: p.titre, date: p.date }] };
-    return { par: 'regles', actions: [{ genre: 'tache', titre: p.titre, date: p.date || auj, detail: null }] };
+    return { par: 'regles', actions: [{ genre: 'tache', titre: p.titre, date: p.date || null /* TAC5 : sans date = « Un jour » */, detail: null }] };
   }
   const brut = await ia(t, auj);
   if (!brut) return { par: 'rien', actions: [{ genre: 'inconnu', raison: 'compréhension indisponible' }] };

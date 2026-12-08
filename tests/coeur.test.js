@@ -114,7 +114,7 @@ test('Agenda : jamais deux fois le même rendez-vous, jamais de chevauchement (c
   assert.equal(p1.cle, cleRendezVous({ titre: 'Dentiste', date: '2026-11-27', heure: '15:00' }));
 });
 
-test('Agenda : titre clair, infos utiles dans le corps, rappel la veille à 19 h, jamais caché', async () => {
+test('Agenda : titre clair, infos utiles dans le corps, rappel 1 h avant (AGE2), jamais caché', async () => {
   const { titreRendezVous, CATEGORIE_RDV } = await import('../api/_coeur/index.js');
   assert.equal(titreRendezVous('rdv avec le dentiste.'), 'Dentiste');
   const p = preparerRendezVous({ titre: 'Dr Fontanella', date: '2026-12-03', heure: '11:00', contact: 'Inès Fontanella', telephone: '01 23 45 67 89', adresse: '12 rue de Rivoli, Paris', notion: 'https://notion.so/x', detail: 'Devis dentaire et courrier pour l’hôpital' });
@@ -124,7 +124,7 @@ test('Agenda : titre clair, infos utiles dans le corps, rappel la veille à 19 h
   assert.match(corps, /maps\.apple\.com/);
   assert.match(corps, /notion\.so/);
   assert.equal(p.graph.location.displayName, '12 rue de Rivoli, Paris');
-  assert.equal(p.graph.reminderMinutesBeforeStart, 16 * 60, 'veille 19 h → 11 h = 16 h avant');
+  assert.equal(p.graph.reminderMinutesBeforeStart, 60, 'AGE2 (G42, PO12) : un seul rappel, 1 h avant (avant : la veille à 19 h)');
   assert.ok(!p.graph.categories.includes('Mon QG'), 'la catégorie « Mon QG » est cachée de l’écran : jamais pour un vrai rendez-vous');
   assert.equal(p.graph.categories[0], CATEGORIE_RDV);
 });

@@ -7,7 +7,6 @@
 // Questions fermées seulement, jamais en double (clé unique), une seule revue par semaine.
 
 import { jourParis, ajouterJours, jourSemaine } from './dates.js';
-import { unJourAReproposer } from './regles.js';
 import { PRENOM } from '../_config.js';
 
 const court = (s, n = 48) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
@@ -58,18 +57,9 @@ export async function revueDimanche(c, { lecteurs = {}, forcer = false } = {}) {
     if (nouvelle) bilan.expediteurs++;
   }
 
-  // T6 — « Un jour » depuis plus de 30 jours
+  // T6 — « Un jour » depuis plus de 30 jours : la même fonction que le passage de chaque jour (TAC6, unJour.js)
   const taches = await c.base.lire('qg_taches', { statut: 'ouverte' });
-  for (const t of unJourAReproposer(taches, auj)) {
-    const { nouvelle } = await c.poserQuestion({
-      cle: `unjour:${t.id}:${t.un_jour_depuis}`,
-      texte: `« ${court(t.titre)} » attend dans « Un jour » depuis plus de 30 jours : on la date, on la jette ou on la garde ?`,
-      choix: ['Demain', 'Dans une semaine', 'Poubelle', 'Garder'],
-      action: { type: 'un_jour', tache: t.id },
-      contexte: { titre: court(t.titre), sous: 'Dans « Un jour » depuis plus de 30 jours : on la date, on la jette ou on la garde ?' }
-    });
-    if (nouvelle) bilan.un_jour++;
-  }
+  bilan.un_jour = await (await import('./unJour.js')).poserUnJour(c, auj);
 
   // D1/D2 — tout dossier a un objectif de fin (03/12 : plus de tri Projets / Suivis) : 3 propositions au plus par semaine
   if (lecteurs.projets) {

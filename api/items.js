@@ -106,7 +106,7 @@ export default async function handler(req, res) {
         properties: toProperties(input)
       });
       if (input.type === 'Projet') await (await import('./_coeur/fiches.js')).recopier(created.id).catch((e) => console.warn('fiche cœur', e.message)); // 04/12
-      if (input.date && String(input.date.start || '').length > 10) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
+      if (input.date && String(input.date.start || '').length > 10 && input.type !== 'Projet') waitUntil(import('./_coeur/rdvHeure.js').then((m) => m.rendezVousDepuisNotion(input.title, input.date.start)).catch((e) => console.warn('rendez-vous :', e.message))); // AGE1 (G31) : heure précise = vrai rendez-vous Outlook
       return send(res, 201, { item: toItem(created) });
     }
 

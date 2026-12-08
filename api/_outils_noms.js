@@ -1,5 +1,5 @@
 // DOS5 (G48) : on dit « dossier » partout, jamais « projet » ni « sujet ». Les outils du connecteur Claude sont renommés ici,
-// à l'endroit où mcp.js les rassemble (les fichiers d'outils ne changent pas) :
+// à l'endroit où mcp.js les rassemble (filet : _outils_journee.js est déjà corrigé à la source, mes_dossiers et dans_dossier) :
 //   - l'outil « mes_projets » devient « mes_dossiers » (titre « Mes dossiers », réponse « dossiers » au lieu de « projets ») ;
 //   - le champ « projet » (dossier parent, dans ajouter_tache et ajouter_relance) devient « dans_dossier », en entrée comme en
 //     réponse (« dossier » est déjà pris dans ajouter_relance : c'est ce qu'on attend).

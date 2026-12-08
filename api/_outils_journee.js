@@ -1,4 +1,4 @@
-// Outils de Mon QG pour l'appli Claude : lecture du jour, projets, journal, tâches (04/12 : sortis de api/mcp.js, bonne pratique 3.4).
+// Outils de Mon QG pour l'appli Claude : lecture du jour, dossiers, journal, tâches (04/12 : sortis de api/mcp.js, bonne pratique 3.4).
 import {
   config, notion, toItem, toProperties, assurerNoublie, withRetry, DOMAINS, modifierItem, REGLES, waitUntil, syncRappels, jetonServeur, getMsEvents,
   memoireActive, synchroniser, dernieresDiscussions, dossiersRapides, journalRapide, dossiersOuverts, sommaire, Fiches, QG, verdictTache, tacheCreee,
@@ -49,7 +49,7 @@ export const OUTILS = [
       const dpc = await demandesPourClaude().catch(() => []);
       return {
         regles: REGLES.map((r, i) => `${i + 1}. ${r}`),
-        dossiers_du_jour: som ? dus.map((d) => ({ id: d.id, ligne: d.ligne })) : 'indisponible : utilise mes_projets',
+        dossiers_du_jour: som ? dus.map((d) => ({ id: d.id, ligne: d.ligne })) : 'indisponible : utilise mes_dossiers',
         autres_dossiers: autres,
         decisions_recentes: (dec || []).slice(0, 5).map((d) => d.quand + ' : ' + d.titre),
         discussions_recentes: (disc || []).slice(0, 5).map((d) => d.quand + ' : ' + d.titre + ' (' + d.id + ')'),
@@ -130,7 +130,7 @@ export const OUTILS = [
         id: i.id, titre: i.title, type: i.type, domaine: i.domain || null,
         date: i.date ? i.date.start : null,
         case: i.case ? `${i.case} ${CASE_NAMES[i.case]}` : null,
-        duree_min: i.duration, projet: i.parent ? (projets[i.parent] || null) : null, lien: i.url
+        duree_min: i.duration, dans_dossier: i.parent ? (projets[i.parent] || null) : null, lien: i.url
       });
       const dated = /** @type {any[]} */ (items.filter((i) => i.date && ['Tâche', 'Agenda', 'À trier'].includes(i.type)));
       const ofDay = dated.filter((i) => i.date.start.slice(0, 10) === day).sort((a, b) => (a.case || 9) - (b.case || 9));
@@ -152,8 +152,8 @@ export const OUTILS = [
     }
   },
   {
-    name: 'mes_projets',
-    title: 'Mes projets',
+    name: 'mes_dossiers', // DOS5 : ancien nom « mes_projets » encore accepté (api/_outils_noms.js, réglage ecran.finAliasOutils)
+    title: 'Mes dossiers',
     description: `Dossiers ouverts de ${PRENOM} (un dossier = un objectif, plusieurs tâches), avec leur état, leur domaine et leurs tâches restantes. Lecture seule.`,
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
@@ -168,7 +168,7 @@ export const OUTILS = [
       const items = await allItems();
       const projets = items.filter((i) => i.type === 'Projet');
       return {
-        projets: projets.map((p) => {
+        dossiers: projets.map((p) => {
           const taches = items.filter((t) => t.parent === p.id && t.type !== 'Projet');
           return {
             titre: p.title, etat: p.projState || null, domaine: p.domain || null, lien: p.url,
@@ -221,12 +221,13 @@ export const OUTILS = [
       properties: { mail: MAIL_PARAM, echeance: ECHEANCE_PARAM,
         titre: { type: 'string', maxLength: 60, description: `Ce qu’il faut faire : 60 caractères maximum, un verbe + quoi, en mots simples que ${PRENOM} comprend tout de suite (ex. « Demander à la conciergerie les recettes AAAA du studio »). Pas de jargon, pas de nom de fichier ni d’outil. Une courte précision entre parenthèses est permise (ex. « Appeler Paul (clé du studio) »). Tout le reste de ce que ${PRENOM} a dit va dans detail.` },
         detail: { type: 'string', description: `OBLIGATOIRE. Une phrase claire qui dit de quoi on parle (qui, quoi, pourquoi), affichée sur la carte dans Mon QG : ${PRENOM} doit comprendre sans rien ouvrir (ex. « L’agence demande si le technicien de la box peut passer le 17/11 et quand récupérer les clés »). Seulement des faits dits par ${PRENOM} ou lus dans un mail, jamais une évidence ni un conseil. Le contexte complet va aussi dans la fiche.` },
-        date: { type: 'string', description: 'AAAA-MM-JJ, ou AAAA-MM-JJTHH:MM pour une heure précise (heure de Paris).' },
+        date: { type: 'string', description: 'AAAA-MM-JJ, ou AAAA-MM-JJTHH:MM pour une heure précise (heure de Paris) : devient un vrai rendez-vous Outlook, pas une tâche.' },
         domaine: { type: 'string', enum: DOMAINS },
         case: { type: 'integer', minimum: 1, maximum: 4 },
         duree_min: { type: 'number', description: 'Durée estimée en minutes.' },
-        projet: { type: 'string', description: 'Nom (ou début du nom) du projet parent, si la tâche en fait partie.' },
+        dans_dossier: { type: 'string', description: 'Nom (ou début du nom) du dossier dont la tâche fait partie, s’il y en a un.' },
         type: { type: 'string', enum: ['Tâche', 'Agenda'], description: 'Par défaut : Tâche.' },
+        forcer_creneau: { type: 'boolean', description: `Seulement si ${PRENOM} a dit Oui pour poser le rendez-vous par-dessus un autre déjà dans l’agenda (créneau pris).` },
         forcer: { type: 'boolean', description: `À mettre à true seulement si ${PRENOM} confirme que c’est une AUTRE tâche qu’une tâche proche déjà existante.` },
         noublie: { type: 'string', maxLength: 140, description: `Un seul rappel vraiment utile que ${PRENOM} a donné pour cette tâche (ex. « prendre les photos d'identité » pour le passeport), affiché sous la carte dans Mon QG. Jamais un rappel évident ; vide si rien d'utile.` }
       }
@@ -235,11 +236,19 @@ export const OUTILS = [
     async run(a) {
       if (String(a.detail || '').trim().length < 15) throw new Error(`Détail manquant : écris en une phrase de quoi parle la tâche (qui, quoi, pourquoi), pour que ${PRENOM} comprenne la carte sans rien ouvrir.`);
       if (String(a.titre || '').trim().length > 60) throw new Error('Titre trop long (' + String(a.titre).trim().length + ' caractères) : 60 maximum. Réécris-le en un verbe + quoi, en mots simples, puis réessaie.');
+      // AGE1 (G31) : une heure précise = un vrai rendez-vous Outlook (un seul rappel, 1 h avant : AGE2), à la place d'une tâche ;
+      // pas posé (créneau pris sans accord, Outlook injoignable, refus) : la tâche est créée quand même, l'heure dans le détail (G2)
+      /** @type {any} */
+      const rdv = await (await import('./_coeur/rdvHeure.js')).rendezVousOutil(a).catch((e) => { console.warn('rendez-vous :', e.message); return { garder: true, note: 'Rendez-vous pas posé (erreur) : tâche gardée avec l’heure. Dis-le.' }; });
+      // posé ou déjà dans l'agenda : le mail est rangé comme traité (même chemin qu'une tâche faite), il n'attend aucune tâche
+      if (rdv && !rdv.garder) return avecMail(a, rdv.cree ? await avecEcheance(a, String(rdv.date).slice(0, 10), rdv) : rdv);
+      const rdvNote = rdv && rdv.garder ? { rendez_vous_non_pose: rdv.note } : {};
+      if (rdv && rdv.detail) a = { ...a, detail: rdv.detail };
       // 27/11 refonte : le cœur dit d'abord si la tâche existe déjà (mêmes règles que l'écran : même chose formulée
       // autrement = on ne recrée pas ; doute = une question Oui/Non à Franck). Sans réponse du cœur : ancienne vérification.
       const verdict = a.forcer || a.type === 'Agenda' ? null : await verdictTache(a.titre);
-      if (verdict && verdict.verdict === 'meme') return { cree: false, deja: true, raison: `Cette tâche existe déjà : ne la recrée pas. Pour la déplacer ou la cocher, modifier_tache avec son id. Dis à ${PRENOM} : « Déjà dans ta liste. »`, existante: verdict.proche };
-      if (verdict && verdict.verdict === 'doute') return { cree: false, doublon_possible: true, raison: `Tâche proche déjà ouverte. Pose UNE question Oui/Non à ${PRENOM} : « C’est la même que « … » ? ». Oui = ne recrée pas. Non = renvoie avec forcer=true.`, proches: [verdict.proche] };
+      if (verdict && verdict.verdict === 'meme') return { ...rdvNote, cree: false, deja: true, raison: `Cette tâche existe déjà : ne la recrée pas. Pour la déplacer ou la cocher, modifier_tache avec son id. Dis à ${PRENOM} : « Déjà dans ta liste. »`, existante: verdict.proche };
+      if (verdict && verdict.verdict === 'doute') return { ...rdvNote, cree: false, doublon_possible: true, raison: `Tâche proche déjà ouverte. Pose UNE question Oui/Non à ${PRENOM} : « C’est la même que « … » ? ». Oui = ne recrée pas. Non = renvoie avec forcer=true.`, proches: [verdict.proche] };
       if (!a.forcer && !verdict) {
         // anti-doublon : une tâche ouverte avec 2 mots-clés en commun, ou un titre inclus dans l’autre
         const mots = (t) => norm(t).split(/[^a-z0-9]+/).filter((m) => m.length > 3);
@@ -250,7 +259,7 @@ export const OUTILS = [
           const com = mots(i.title).filter((m) => mien.includes(m));
           return (n && (n.includes(vu) || vu.includes(n))) || com.length >= 2;
         });
-        if (proches.length) return { cree: false, doublon_possible: true, raison: 'Tâche proche déjà ouverte. Si c’est la même, ne la recrée pas. Si c’est une autre, renvoie avec forcer=true.', proches: proches.slice(0, 5).map((i) => ({ id: i.id, titre: i.title, date: i.date ? i.date.start : null })) };
+        if (proches.length) return { ...rdvNote, cree: false, doublon_possible: true, raison: 'Tâche proche déjà ouverte. Si c’est la même, ne la recrée pas. Si c’est une autre, renvoie avec forcer=true.', proches: proches.slice(0, 5).map((i) => ({ id: i.id, titre: i.title, date: i.date ? i.date.start : null })) };
       }
       const input = { title: a.titre, type: a.type === 'Agenda' ? 'Agenda' : 'Tâche' };
       if (a.date) input.date = { start: parisDate(a.date) };
@@ -261,8 +270,9 @@ export const OUTILS = [
       if (a.noublie) input.noublie = a.noublie;
       await assurerNoublie();
       let projetTrouve = null;
-      if (a.projet) {
-        const p = await findProject(a.projet);
+      const dansDossier = a.dans_dossier || a.projet; // DOS5 : « projet » = ancien nom du champ, encore accepté
+      if (dansDossier) {
+        const p = await findProject(dansDossier);
         if (p) { input.parent = p.id; projetTrouve = p.title; }
       }
       const { dataSource } = config();
@@ -281,20 +291,20 @@ export const OUTILS = [
         catch (e) { console.warn('copie Notion de la tâche :', e.message); }
         if (d && d.length > 10) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
         return avecMail(a, await avecEcheance(a, n.tache.date, { cree: true, id: n.tache.id, titre: n.tache.titre, date: d, domaine: a.domaine || null,
-          projet: projetTrouve, projet_non_trouve: a.projet && !projetTrouve ? a.projet : undefined, ...(copie ? { lien: copie.url } : { note: 'Tâche enregistrée ; la copie Notion a échoué (sans effet sur Mon QG).' }) }), { garder: true });
+          dans_dossier: projetTrouve, dans_dossier_non_trouve: dansDossier && !projetTrouve ? dansDossier : undefined, ...rdvNote, ...(copie ? { lien: copie.url } : { note: 'Tâche enregistrée ; la copie Notion a échoué (sans effet sur Mon QG).' }) }), { garder: true });
       }
       const created = await pageNotion();
       const it = toItem(created);
       if (input.type !== 'Agenda') await tacheCreee(it, a); // inscrite aussi dans le cœur (liée par son id Notion)
       if (input.date && String(input.date.start || '').length > 10) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
       return avecMail(a, await avecEcheance(a, it.date ? String(it.date.start).slice(0, 10) : null, { cree: true, id: it.id, titre: it.title, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null,
-        projet: projetTrouve, projet_non_trouve: a.projet && !projetTrouve ? a.projet : undefined, lien: it.url }), { garder: !it.archived });
+        dans_dossier: projetTrouve, dans_dossier_non_trouve: dansDossier && !projetTrouve ? dansDossier : undefined, ...rdvNote, lien: it.url }), { garder: !it.archived });
     }
   },
   {
     name: 'modifier_tache',
     title: 'Modifier ou cocher une tâche',
-    description: `Modifie une tâche existante de ${PRENOM} : la marquer faite (fait=true coche « Archivé », rien n'est supprimé), l'effacer (effacer=true, plus d'actualité), changer sa date, sa case, son domaine, son titre ou son rappel « N'oublie pas ». Donne l'id (vu dans ma_journee ou mes_projets) ; sinon donne le titre et l'outil cherche parmi les tâches non faites. Si plusieurs tâches correspondent, il renvoie la liste : demande alors laquelle à ${PRENOM}. Marche aussi pour un rendez-vous Outlook (id ms_… vu dans ma_journee, ou son titre) : fait=true le sort de Mon QG ; il reste dans l'agenda Outlook avec la catégorie « Fait (Mon QG) », rien n'est supprimé, donc pas besoin du connecteur Microsoft 365 ni de l'accord de ${PRENOM} pour ça.`,
+    description: `Modifie une tâche existante de ${PRENOM} : la marquer faite (fait=true coche « Archivé », rien n'est supprimé), l'effacer (effacer=true, plus d'actualité), changer sa date, sa case, son domaine, son titre ou son rappel « N'oublie pas ». Donne l'id (vu dans ma_journee ou mes_dossiers) ; sinon donne le titre et l'outil cherche parmi les tâches non faites. Si plusieurs tâches correspondent, il renvoie la liste : demande alors laquelle à ${PRENOM}. Marche aussi pour un rendez-vous Outlook (id ms_… vu dans ma_journee, ou son titre) : fait=true le sort de Mon QG ; il reste dans l'agenda Outlook avec la catégorie « Fait (Mon QG) », rien n'est supprimé, donc pas besoin du connecteur Microsoft 365 ni de l'accord de ${PRENOM} pour ça.`,
     inputSchema: {
       type: 'object',
       properties: { mail: MAIL_PARAM, echeance: ECHEANCE_PARAM,

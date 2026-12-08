@@ -140,3 +140,40 @@ test('relecture G1 : bouton « Préparer la relance » à 8 h puis passage seul 
   const bouton = api.slice(api.indexOf("case 'brouillon_relance'"), api.indexOf("case 'brouillon_reponse'"));
   assert.match(bouton, /preparerUne\(c, r, \{ prep: preparerRelance, jeton: at, aujourdhui: auj, par: 'bouton' \}\)/, 'le bouton écrit la marque de l’échéance');
 });
+
+// REL7 (G35, spec § 4.10, plan de tests REL7) : après 2 relances sans réponse → « Tu appelles X pour A ? » (rang 3), jamais de
+// 3e brouillon, pas reposée avant 14 jours (13e jour non, 15e oui). Fausse base, guichet sans réseau, données inventées.
+test('REL7 : 2 relances sans réponse → « Tu appelles X pour A ? » rang 3 ; 0 troisième brouillon ; 13e jour non, 15e oui', async () => {
+  const { brancherGuichet, ouiNon } = await import('../api/_coeur/guichet.js');
+  const { rangFile } = await import('../api/_coeur/questionsFile.js');
+  const { ajouterJours } = await import('../api/_coeur/dates.js');
+  brancherGuichet({ fiches: async () => [], journal: async () => [], filAvance: async () => null, noterJournal: async () => null, noterFiche: async () => null });
+  const J = '2026-12-10';
+  const horloge = { jour: J };
+  const base = baseMemoire();
+  const k = coeur({ base, aujourdhui: () => horloge.jour });
+  const r = (await k.creerRelance({ objet: 'Facture du chauffe-eau', contact: 'Atelier Exemple <atelier@exemple.fr>', prochaine: J, forcer: true })).relance;
+  const fiche = () => base.tables.qg_relances.find((x) => x.id === r.id);
+  await base.modifier('qg_relances', r.id, { nb_relances: 2 }, fiche().version);
+  // 0 troisième brouillon : l'attente relancée 2 fois n'est jamais à préparer, même due et vue
+  assert.deepEqual(relancesAPreparer({ relances: [fiche()], aujourdhui: J, verifiees: new Set([String(r.id)]) }), [], '0 troisième brouillon');
+  assert.equal(await k.deciderRelances(), 1);
+  const q = base.tables.qg_questions.find((x) => x.cle.startsWith('decider:'));
+  assert.equal(rangFile(q, J), 3, 'rang 3 de la file (§ 4.5)');
+  assert.equal(ouiNon(q).question, 'Tu appelles Atelier Exemple pour « Facture du chauffe-eau » ?');
+  assert.equal(await k.deciderRelances(), 0, 'question ouverte : pas une 2e');
+  await k.repondre(q.id, 'Non');
+  assert.equal(fiche().statut, 'ouverte', 'Non : l’attente reste');
+  assert.equal(fiche().prochaine, ajouterJours(J, 14), 'Non : rien avant 2 semaines');
+  const remettreDue = async (jour) => { horloge.jour = jour; await base.modifier('qg_relances', r.id, { prochaine: jour }, fiche().version); };
+  await remettreDue(ajouterJours(J, 13));
+  assert.equal(await k.deciderRelances(), 0, '13e jour : pas reposée');
+  await remettreDue(ajouterJours(J, 15));
+  assert.equal(await k.deciderRelances(), 1, '15e jour : reposée');
+  const q2 = base.tables.qg_questions.filter((x) => x.cle.startsWith('decider:') && x.statut === 'ouverte')[0];
+  await k.repondre(q2.id, 'Oui');
+  const appel = base.tables.qg_taches.find((t) => /^Appeler Atelier Exemple pour Facture du chauffe-eau/.test(t.titre));
+  assert.ok(appel && appel.date === horloge.jour, 'Oui : tâche du jour « Appeler X pour A »');
+  assert.equal(fiche().statut, 'ouverte', 'Oui : l’attente reste');
+  assert.deepEqual(relancesAPreparer({ relances: [fiche()], aujourdhui: fiche().prochaine, verifiees: new Set([String(r.id)]) }), [], 'toujours 0 troisième brouillon');
+});

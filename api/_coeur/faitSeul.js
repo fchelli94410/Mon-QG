@@ -64,6 +64,7 @@ export async function faitsSeulsVue(base, aujourdhui) {
   const jj = (q) => `${String(q).slice(8, 10)}/${String(q).slice(5, 7)}`;
   return (await faitsSeuls(base)).filter((h) => String(h.quand || '') >= depuis.toISOString()).slice(0, 20).map((h) => {
     const a = h.apres || {}, p = (a.preuves || [])[0] || {};
+    if (h.table_nom === 'qg_taches') return { id: h.id, titre: `Mise dans « Un jour » : ${String(a.titre || 'une tâche').slice(0, 90)}`, preuve: a.retard ? `En retard depuis ${a.retard} jours` : '', le: h.quand ? jj(h.quand) : '' }; // TAC4
     return { id: h.id, titre: `Réponse trouvée : ${String(a.objet || 'une attente').slice(0, 90)}`, preuve: p.texte ? `Preuve : ${String(p.texte).slice(0, 120)}` : '', le: h.quand ? jj(h.quand) : '' };
   });
 }
@@ -72,6 +73,7 @@ export async function faitsSeulsVue(base, aujourdhui) {
 export async function annulerFaitSeul(base, id, { changer, par = 'ecran' } = {}) {
   const h = await base.un('qg_historique', 'id', id);
   if (!h || h.action !== ACTION) return { ok: false, message: 'Rien à annuler' };
+  if (h.table_nom === 'qg_taches') return (await import('./unJour.js')).annulerUnJour(base, h, { par }); // TAC4 : tâche remise dans « Un jour »
   const deja = (await base.lire('qg_historique', { element_id: h.element_id })).some((x) => x.action === ANNULE && String(x.apres && x.apres.de) === String(h.id));
   if (deja) return { ok: true, deja: true, message: 'Déjà annulé' };
   const a = h.avant || {};
