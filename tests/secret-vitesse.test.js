@@ -1,7 +1,7 @@
 // 08/12/2026 (n° 14 de Franck, export de nuit coupé en 504 le 08/12 à 2 h 16) : la page d'export (50 lignes de la mémoire)
 // passait plus de 60 s dans le masquage des secrets. Cause : la recherche des adresses e-mail (non bornée) prenait un temps
 // quadratique sur une longue suite sans espace : 20 s pour 200 000 caractères. Cause probable, pas lue sur la vraie ligne
-// (2e relecture : RE_SEP pouvait aussi dépasser 60 s sur une seule ligne « mot de passe www.… » sans « : » ; corrigé aussi).
+// (2e relecture : RE_SEP prenait 11,5 s pour 100 caractères, des minutes au-delà, sur une seule ligne « mot de passe www.… » sans « : » ; corrigé aussi).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';

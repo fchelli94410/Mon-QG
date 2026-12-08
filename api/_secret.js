@@ -32,7 +32,7 @@ const MOTS_FORTS = ['mots?[\\s-]*de[\\s-]*passe', 'motdepasse', 'mdps?', 'passwo
   'codes?\\s+(?:de\\s+)?(?:recuperation|secours|verification|connexion)', `codes?\\s*d${AP}activation`, 'codes?\\s+a\\s+usage\\s+unique',
   'cle\\s+wifi', 'digicode', 'otp', 'pin', 'secret', 'pass(?=\\s*[:=])'];
 // 08/12 (n° 14, 2e relecture) : RE_SEP : un mot finit seulement devant une espace, un séparateur ou la fin (avant : un long mot sans
-// « : » pouvait être coupé de toutes les façons, temps exponentiel : plus de 60 s pour « mot de passe www.exemple.fr/… »).
+// « : » pouvait être coupé de toutes les façons, temps polynomial mesuré : 11,5 s pour « mot de passe www.exemple.fr/ » + 100 caractères, minutes au-delà).
 // « secret » seul n'est un mot-clé que suivi d'un séparateur (« secret bancaire », « secret professionnel » : pas de valeur)
 const SEUL_AVEC_SEP = new Set(['secret']);
 const RE_FORT = new RegExp(`(?<![a-z0-9_.@-])(?:${MOTS_FORTS.join('|')})(?![a-z0-9_@-])`, 'g');
