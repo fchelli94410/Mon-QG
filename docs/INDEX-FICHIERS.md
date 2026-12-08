@@ -114,6 +114,8 @@
 | `api/_pieces.js` | Fiche d’identité de chaque fichier suivi (table `qg_pieces`) : lue dans le contenu (texte du PDF / OCR puis Gemini), une fois par fichier ; le moteur des cases la prend si elle est sûre, sinon le nom ; base en panne = orange (05/12, plan collecte sans trou) |
 | `api/_pieces_taux.js` | Taux de fichiers lisibles avec fiche d’identité, pour les 4 outils (COL2, 06/12) : mesuré chaque nuit (op `pieces-taux`), gardé dans `qg_etat`, montré par etat_lmnp et etat_gestion ; sous 100 % = alerte avec la liste ; scans illisibles comptés à part avec leur raison, quarantaine = sans fiche ; jusqu’au 30/06, l’année précédente aussi |
 | `api/_mailtache.js` | Un mail devient une tâche (drapeau + catégorie) ; cocher la tâche règle le mail |
+| `api/_mesures.js` | Mesures de « terminé » de l’organisation (MES2, MES3, 08/12) : 8 compteurs T1 à T8 chaque nuit (op `garde` quoi `mesures`, robot memoire.yml à 21 h UTC), 30 jours dans `qg_etat` « mesures:jours » ; tirage du mois de 10 relances fermées, écrit au journal, résultat noté par Claude (noter_journal « tirage ») ; lus par mon_journal |
+| `api/_orga_robots.js` | Robots de l’organisation et sources (MES4, DON1, 08/12) : état du tri, de la mémoire, du rangement de nuit et de l’étape « copie » de la sauvegarde (API GitHub), lu à chaque passage du tri (`robots:etat`) ; `tri:dernier` / `tri:nuit` notés ; « mails non lus depuis … » et « état des robots inconnu » pour l’accueil |
 | `api/_memoire_onedrive.js` | Synchro OneDrive de la mémoire et file des lignes refusées (sorti de `_souvenirs.js` le 04/12) |
 | `api/_tri_pieces.js` | Étape « pièces jointes » du tri des mails (sortie de `_tri.js` le 06/12) : collecte LMNP et FCI, Indésirables lus en même temps qu'« Immobilier », passage de la boîte noté après succès (COL15), adresse de rangement |
 | `api/_tri_collecte.js` | Tri des mails : clé de collecte, mails retenus tant que leurs pièces jointes ne sont pas rangées, résumé de la collecte (sorti de `_tri.js` le 04/12) |
@@ -147,24 +149,29 @@
 | `api/_coeur/brouillons.js` | Lien brouillon préparé par Claude ↔ tâche, réglée quand le brouillon part |
 | `api/_coeur/dates.js` | Dates à l'heure de Paris, jours ouvrés avec jours fériés (`joursOuvres`, REL5), lecture rapide des phrases courtes dites à l'oral (sans IA) |
 | `api/_coeur/ecrire2.js` | Refonte agenda (lot 1a, spec technique § 2.1) : éléments des attentes gardés dans la base (`qg_relances.elements`) : remplis à la création, migration des Notes Notion (essai à blanc, paquets de 20, drapeau `migration-elements`, comparaison avant / après, retour arrière), garde et forme stockée pour la fermeture (`api/_fermeture.js`) ; op `garde` quoi=migration-elements ; REL3 : `cocherElement` (Oui à la question sur un élément) |
-| `api/_coeur/faitSeul.js` | Refonte agenda (lot 1a, REL2) : ligne « Fait seul » (`qg_historique`, action fait_seul) avec la preuve à chaque attente fermée seule, liste des lignes non annulées, « Annuler » (attente rouverte côté Notion par `changerRelance` retour et côté base, éléments et Notes d'avant remis) ; action d'écran `annuler_fait_seul` |
+| `api/_coeur/faitSeul.js` | Refonte agenda (lot 1a, REL2) : ligne « Fait seul » (`qg_historique`, action fait_seul) avec la preuve à chaque attente fermée seule, liste des lignes non annulées (et celles des 7 derniers jours pour le bloc « Fait seul » de l’accueil), « Annuler » (attente rouverte côté Notion par `changerRelance` retour et côté base, éléments et Notes d'avant remis) ; action d'écran `annuler_fait_seul` |
 | `api/_coeur/juge.js` | Doublons : l'IA juge chaque ressemblance, seuil de certitude 90 % |
+| `api/_coeur/regroupement.js` | Tâches ressemblantes (TAC3, TAC9) : ≥ 90 % réunies, 50 à 90 % une question par paire au passage du soir |
 | `api/_coeur/lecteur.js` | Avant de fermer une attente, l'IA lit la réponse (vraie réponse ou simple accusé) |
 | `api/_coeur/notion.js` | Lecture complète des bases Notion pour le transfert |
 | `api/_coeur/oral.js` | Comprendre une phrase dite ou écrite : règles d'abord, un seul appel IA ensuite |
 | `api/_coeur/petits.js` | Les petits dossiers « · » deviennent une tâche ou une attente |
 | `api/_coeur/pont.js` | Pont entre les outils de Claude et le cœur (anti-doublon avant d'écrire) |
 | `api/_coeur/relanceBrouillon.js` | Bouton « Préparer la relance » : brouillon Outlook Century Gothic 12, jamais envoyé |
+| `api/_coeur/relancesDues.js` | Refonte agenda (lot 1a, REL6) : le jour dû, après REL1 sans réponse sûre ni doute ouvert, brouillon de relance préparé seul (un par échéance, au plus 6 par passage, jamais après 2 relances) ; « Non » à un doute → brouillon de cette attente seule ; appelé par `api/_fermeture.js` passerAttentes et l'action `repondre` |
+| `api/_coeur/recu.js` | Refonte agenda (lot 1a, REL9) : la seule fonction « reçu » (bouton, réponse trouvée seule, Oui à un doute, outil Claude `modifier_relance`, ancien `PATCH /api/relance`) : ligne « Fait seul » si fermeture seule, Notion « Répondu » par `changerRelance`, attente de la base fermée |
 | `api/_coeur/revue.js` | Revue du dimanche soir : questions qui améliorent Mon QG |
 | `api/_coeur/robots.js` | Les robots du tri des mails passent par le cœur : rendez-vous = question Oui/Non, relance fermée seulement si la réponse est certaine |
 | `api/_coeur/siri.js` | Clé du raccourci Siri, tirée du mot de passe de l'appli |
 | `api/_coeur/sites.js` | Réponses déposées sur un site (impots.gouv, Ameli…) : tâche « aller voir », jamais en double |
 | `api/_coeur/texte.js` | Reconnaître la même chose formulée autrement (empreinte de mots, similarité) |
+| `api/_coeur/technique.js` | Journal technique (TAC2) : tâches des robots pour eux-mêmes, hors liste (qg_etat journal-technique) |
 | `api/_coeur/transfert.js` | Transfert unique des fiches Notion vers le cœur, relançable sans risque |
 
 ## public/ — écrans
 | Fichier | Rôle |
 |---|---|
+| `public/micro.js` | Dictée de l'accueil (ORA1, 08/12) : écoute jusqu'à « Fini », relancée seule quand Safari coupe après une pause, texte gardé ; une frappe au clavier arrête la dictée et garde le texte tapé ; Entrée ne valide pas une dictée. Module pur, testé par `tests/micro.test.js` |
 | `public/depenses.js` | Onglet « Dépenses du mois » des sociétés (écarts à régler, notes de frais) |
 | `public/reglages.js` | Réglages lus par les écrans (prénom, sociétés, noms, cartes, notes) : fichier ÉCRIT par `scripts/reglages-client.mjs` depuis config/, ne pas modifier à la main (T13, 07/12) |
 | `public/liasse-is.js` | Onglet « Déclaration » de FCI et Chelsy : chaque case de la liasse à recopier sur impots.gouv (05/12) |

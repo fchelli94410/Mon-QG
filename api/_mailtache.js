@@ -4,6 +4,7 @@
 // - « Retirer » : la ligne sort de la liste Mails ; le mail reste rangé dans Outlook. Rien n'est jamais supprimé.
 import { notion, withRetry } from './_lib.js';
 import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
 import { ajouterJours, ecartJours } from './_coeur/dates.js';
 
 // 16/11 23 h : clé courte d'un mail (12 caractères) pour relier « pièce jointe rangée » (Journal) et la ligne du journal des mails
@@ -63,6 +64,21 @@ export function titreTacheMail(action, de, sujet) {
 // Amazon »), son id va à la ligne suivante de la colonne « Id Outlook » (la 1re ligne reste le mail principal).
 const ADR_AUTO = /^(no-?reply|noreply|ne-?pas-?repondre|donotreply|do-not-reply|retours?|returns?|notifications?|notify|alertes?|info|infos|service|commande|commandes|orders?|shipment|expedition|livraison|auto|automated|mailer|support)([._+-]|@)/i;
 export const adresseAuto = (a) => ADR_AUTO.test(String(a || '').trim());
+// TAC1 (08/12/2026, spec technique § 6) : une tâche ne naît d'un mail que s'il vient d'une vraie personne : ni adresse
+// « noreply / no-reply / notification… », ni envoi en masse (lien de désabonnement, Precedence bulk), ni robot connu
+// (config/organisation.json › expediteursRobots : adresses entières ou « @domaine »). Un drapeau posé à la main ne passe pas ici.
+const ADR_MACHINE = /^(no[-_]?reply|ne[-_]?pas[-_]?repondre|do[-_]?not[-_]?reply|notifications?|notify|alertes?|alerts?|mailer-daemon|postmaster|newsletters?|bounces?)([._+-][^@]*)?@/i;
+// 08/12 : appel écrit comme api/_config.js (req('../config/…json')) : sous la forme createRequire(…)('…') en une ligne,
+// Vercel n'embarquait pas le fichier (production en panne : « Cannot find module '../config/organisation.json' »).
+const req = createRequire(import.meta.url);
+const ROBOTS_CONNUS = (req('../config/organisation.json').expediteursRobots || []).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
+/** @param {any} m mail Outlook @param {{ masse?: Set<string>, robots?: string[] }} [o] */
+export function expediteurPersonne(m, { masse = new Set(), robots = ROBOTS_CONNUS } = {}) {
+  const a = String((((m || {}).from || {}).emailAddress || {}).address || '').trim().toLowerCase();
+  if (!a || ADR_MACHINE.test(a)) return false;
+  if (masse.has(m.id) || (m.internetMessageHeaders || []).some((h) => /^list-unsubscribe$/i.test(h.name) || (/^precedence$/i.test(h.name) && /bulk|list|junk/i.test(h.value)))) return false;
+  return !robots.some((r) => (r.startsWith('@') ? a.endsWith(r) : a === r));
+}
 export const idsOutlook = (t) => String(t || '').split(/\s+/).filter((x) => MARQUE_ID.test(x));
 const marque = (de) => { const d = String(de.address || '').split('@')[1] || ''; const n = (d.split('.').slice(-2, -1)[0] || de.name || '').replace(/^./, (c) => c.toUpperCase()); return n || 'ce site'; };
 export function titreGroupe(n, de, sujets) {

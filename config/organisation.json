@@ -17,5 +17,12 @@
  },
  "fuseau": "Europe/Paris",
  "fuseauNote": "à trancher : spec technique § 3 dit Thaïlande pour l'heure dictée ; valeur reprise du code actuel, non tranchée",
- "police": "Century Gothic 12"
+ "expediteursRobots": [],
+ "expediteursRobotsNote": "TAC1 (spec technique § 6) : expéditeurs automatiques connus dont un mail ne crée jamais de tâche, en plus des adresses noreply / notification et des envois en masse : adresse entière (robot@exemple.fr) ou domaine (@exemple.fr).",
+ "police": "Century Gothic 12",
+ "robots": {
+  "_note": "MAI3 (G58, spec technique § 3) : heures prévues des robots de l'organisation, en UTC, au format cron de GitHub ; le fichier du robot doit dire la même chose (tests/orga-robots.test.js).",
+  "tri-mails.yml": "5 0-18/3 * * *",
+  "memoire.yml": "7 0-21/3 * * *"
+ }
 }

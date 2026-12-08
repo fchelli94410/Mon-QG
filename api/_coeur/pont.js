@@ -6,7 +6,7 @@
 
 import { coeur } from './index.js';
 import { baseActive } from './base.js';
-import { comparer, empreinte } from './texte.js';
+import { comparer, cleTexte } from './texte.js';
 import { jourParis } from './dates.js';
 import { relanceDuCoeur } from './robots.js';
 
@@ -50,7 +50,7 @@ export const tacheModifiee = (notionId, { fait, abandon, date, titre } = {}) => 
   if (fait === true) return k.terminerTache(t.id);
   if (fait === false && t.statut !== 'ouverte') await k.rouvrirTache(t.id);
   if (date !== undefined) await k.deplacerTache(t.id, jour(date));
-  if (titre) await k.base.modifier('qg_taches', t.id, { titre, cle: empreinte(titre) || t.cle });
+  if (titre) await k.base.modifier('qg_taches', t.id, { titre, cle: cleTexte(titre) || t.cle });
   return true;
 });
 
@@ -96,7 +96,7 @@ export const questionsOuvertes = (n = 1, { notion = false, budgetMs = 4000 } = {
   const { presenter, fileQuestions } = await import('./api.js');
   const k = c();
   const [taches, relances] = await Promise.all([k.base.lire('qg_taches', { statut: 'ouverte' }), k.base.lire('qg_relances', { statut: 'ouverte' })]);
-  const file = await fileQuestions(k, { taches, relances, questions: [] }, { force: true, notion, budgetMs });
+  const file = await fileQuestions(k, { taches, relances, questions: [] }, { force: true, notion, budgetMs, plan: true }); // QUE5 : une question donnée à Claude compte dans les 5 du jour
   const vue = (q) => { const p = presenter(q, { taches, relances }); return { id: q.id, titre: p.titre, question: p.sous || q.texte, de: p.qui || 'Mon QG', objet: p.objet || null, quand: p.quand || null, choix: ['Oui', 'Non'], si_oui: p.oui, si_non: p.non }; };
   return { liste: file.slice(0, n).map(vue), en_attente: Math.max(0, file.length - n) };
 }, { liste: [], en_attente: 0 });
@@ -113,7 +113,7 @@ export async function repondreQuestion(id, choix) {
   const q = await k.base.un('qg_questions', 'id', id);
   if (!q) return { ok: false, message: 'Question introuvable' };
   // Oui / Non seulement (04/12) ; l'ancien choix exact reste accepté
-  if (!['Oui', 'Non', ...(q.choix || [])].includes(choix)) return { ok: false, message: 'Réponds Oui ou Non' };
+  if (!['Oui', 'Non', 'pas claire', ...(q.choix || [])].includes(choix)) return { ok: false, message: 'Réponds Oui ou Non' };
   return agir({ action: 'repondre', id, choix }, k);
 }
 

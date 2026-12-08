@@ -14,9 +14,11 @@ process.env.NOTION_RELANCES_ID = RELANCES;
 
 let M = creerMonde();
 installer(M);
-const { getRelance, reponseRecue } = await import('../api/_relances.js');
+const { getRelance } = await import('../api/_relances.js');
+const { coeur } = await import('../api/_coeur/index.js');
 const { baseMemoire } = await import('../api/_coeur/base.js');
-const { verifierAttentes } = await import('../api/_fermeture.js');
+const { verifierAttentes, fermerSeule } = await import('../api/_fermeture.js');
+const coeurDe = (base) => coeur({ base, aujourdhui: () => '2026-12-07' });
 const { elementsInitiaux } = await import('../api/_coeur/ecrire2.js');
 const F = await import('../api/_coeur/faitSeul.js');
 const { agir: agirEcran } = await import('../api/_coeur/api.js');
@@ -35,11 +37,8 @@ const agirDe = (base) => ({
     const { changerRelance } = await import('../api/_cascade.js');
     return changerRelance(r.id, 'notes', { notes: lignes.join(' / '), dominos: false });
   },
-  fermer: async (r, resume, elements) => {
-    await reponseRecue(r, 'preuves', { sansCarte: true });
-    if (r.rc_id) await base.modifier('qg_relances', r.rc_id, { statut: 'fermee', ferme_raison: 'reponse', ferme_le: '2026-12-07' });
-    await F.noterFaitSeul(base, r, { resume, elements });
-  },
+  // le vrai geste de passerAttentes (REL9 : api/_fermeture.js fermerSeule → api/_coeur/recu.js)
+  fermer: (r, resume, elements) => fermerSeule(coeurDe(base), r, resume, elements),
   tache: async () => {}, question: async () => {}
 });
 
@@ -109,7 +108,7 @@ test('Annuler sur une ligne qui n’est pas « Fait seul » : refusé, rien ne b
 
 // ---------- REL3 : doute → une question par élément « probable », texte de la spec § 4.10, 0 fermeture ----------
 const { evaluerAttente, texteDoute } = await import('../api/_fermeture.js');
-const { coeur } = await import('../api/_coeur/index.js');
+// (coeur importé en tête)
 const DOUTE = { id: 'n7', dossier: 'Cabinet Martin : attestation prêt Alpha 2025 et relevé annuel Beta 2025', contact: 'Julie Martin (Cabinet Martin) <julie@cabinet-martin.fr>', envoye_le: '2026-11-20', notes: '' };
 const FICHIERS_DOUTE = [{ nom: '2026-12-01 - Alpha - attestation 2024.pdf', quand: '2026-12-01' }, { nom: '2026-12-01 - Beta - relevé 2024.pdf', quand: '2026-12-01' }];
 const mots = (s) => s.split(/\s+/).filter(Boolean).length;
@@ -197,4 +196,41 @@ test('2e relecture 2 : le refus vise CE document ; une nouvelle pièce du même 
   assert.equal(vieux.elements[0].etat, 'ouvert', 'le document refusé ne recoche pas');
   const neuf = evaluerAttente(r, { aujourdhui: '2026-12-07', mails: [], fichiers: [{ nom: '2026-12-02 - Devis toiture - Toitures Durand.pdf', quand: '2026-12-02' }] });
   assert.equal(neuf.elements[0].etat, 'coche', 'un autre document, plus tard, coche');
+});
+
+// ---------- REL2 : la ligne visible « Fait seul » avec Annuler sur l'écran actuel (écran provisoire du lot 1a, DC03 point 2) ----------
+test('REL2 écran : chaque fermeture seule du jeu a sa ligne visible (titre, preuve, Annuler) ; Annuler la retire et rouvre l’attente', async () => {
+  const base = baseMemoire();
+  const choses = ['Devis toiture', 'Attestation assurance', 'Bail signé'];
+  const jeu = choses.map((x, i) => ajouterRelance(M, { dossier: `Société ${i} : ${x}`, contact: `Société ${i}`, envoye_le: '2026-11-20', prochaine_relance: '2026-12-08' }));
+  const ouvertes = await Promise.all(jeu.map((id) => getRelance(id)));
+  await verifierAttentes({ ouvertes, chercher: chercher(choses.map((x, i) => `2026-11-24 - ${x} - Société ${i}.pdf`)), agir: agirDe(base), aujourdhui: '2026-12-07' });
+  const auj = new Date().toISOString().slice(0, 10);
+  const vue = await F.faitsSeulsVue(base, auj);
+  assert.equal(vue.length, 3, '100 % des fermetures ont leur ligne visible');
+  for (const l of vue) {
+    assert.match(l.titre, /^Réponse trouvée : Société \d/);
+    assert.match(l.preuve, /^Preuve : /, 'la preuve est montrée');
+    assert.ok(l.id, 'id pour Annuler');
+  }
+  // le bouton de l'écran envoie l'action annuler_fait_seul (même porte que le serveur)
+  assert.equal((await agirEcran({ action: 'annuler_fait_seul', id: vue[0].id }, { base })).ok, true);
+  assert.equal((await F.faitsSeulsVue(base, auj)).length, 2, 'la ligne annulée disparaît');
+  assert.equal(jeu.map(statut).filter((s) => s === 'En attente').length, 1, 'une seule attente rouverte');
+});
+
+test('REL2 écran : seulement les 7 derniers jours ; l’accueil (public/jour.js) montre le bloc « Fait seul » avec un bouton Annuler', async () => {
+  const base = baseMemoire({ qg_historique: [
+    { id: 'v1', table_nom: 'qg_relances', element_id: 'n1', action: 'fait_seul', apres: { objet: 'Vieux : devis', preuves: [{ texte: 'fichier' }] }, quand: '2026-11-20T08:00:00Z' },
+    { id: 'v2', table_nom: 'qg_relances', element_id: 'n2', action: 'fait_seul', apres: { objet: 'Récent : devis', preuves: [{ texte: 'fichier « devis.pdf »' }] }, quand: '2026-12-05T08:00:00Z' }] });
+  const vue = await F.faitsSeulsVue(base, '2026-12-08');
+  assert.deepEqual(vue.map((l) => l.id), ['v2']);
+  assert.equal(vue[0].le, '05/12');
+  const fs = await import('node:fs');
+  const ecran = fs.readFileSync(new URL('../public/jour.js', import.meta.url), 'utf8');
+  assert.match(ecran, /bloc\('Fait seul'/);
+  assert.match(ecran, /class="fs-annuler">Annuler<\/button>/);
+  assert.match(ecran, /action: 'annuler_fait_seul'/);
+  const api = fs.readFileSync(new URL('../api/_coeur/api.js', import.meta.url), 'utf8');
+  assert.match(api, /fait_seul: await \(await import\('\.\/faitSeul\.js'\)\)\.faitsSeulsVue/, 'la vue « jour » donne les lignes');
 });
