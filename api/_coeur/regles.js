@@ -68,7 +68,7 @@ export function maJournee({ taches = /** @type {any[]} */ ([]), relances = /** @
   const lignes = [];
   for (const t of taches) {
     if (t.statut !== 'ouverte' || !t.date || t.date > aujourdhui) continue;
-    lignes.push({ genre: 'tache', sorte: sorteTache(t), id: t.id, ordre: t.ordre ?? null, titre: t.titre, detail: t.detail || '', retard: ecartJours(t.date, aujourdhui), mail: lienMail(t), nb: t.nb_groupe || 1, cree_le: t.cree_le || null });
+    lignes.push({ genre: 'tache', sorte: sorteTache(t), id: t.id, ordre: t.ordre ?? null, titre: t.titre, detail: t.detail || '', date: t.date, retard: ecartJours(t.date, aujourdhui), mail: lienMail(t), nb: t.nb_groupe || 1, cree_le: t.cree_le || null });
   }
   const demain = ajouterJours(aujourdhui, 1);
   for (const r of relances) {
@@ -81,6 +81,7 @@ export function maJournee({ taches = /** @type {any[]} */ ([]), relances = /** @
       : [r.envoye_le ? `envoyé le ${r.envoye_le.slice(8, 10)}/${r.envoye_le.slice(5, 7)}` : '', r.nb_relances ? `déjà relancé ${r.nb_relances} fois` : ''].filter(Boolean).join(' · ');
     lignes.push({ genre: echeance ? 'echeance' : 'relance', id: r.id, titre: titreRelanceDuJour(r), detail, retard: Math.max(0, ecartJours(r.prochaine, aujourdhui)), mail: r.mail_lien || null,
       contact: r.contact ? r.contact.replace(/\s*[(;–,].*$/, '').trim() : '', objet: r.objet || '', echeance_le: echeance ? r.prochaine : null,
+      prochaine: r.prochaine, // la vraie date d'avant, remise telle quelle par « Annuler » de « Plus tard » (écran)
       attente_jours: r.envoye_le ? Math.max(0, ecartJours(r.envoye_le, aujourdhui)) : null, nb_relances: r.nb_relances || 0, cree_le: r.cree_le || null });
   }
   const triees = trierListe(lignes, aujourdhui); // TAC8 : la règle unique (écran et Claude)

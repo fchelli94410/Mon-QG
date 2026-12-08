@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PRENOM } from '../api/_config.js';
 import { maJournee } from '../api/_coeur/regles.js';
-import { accueil, texteJournee, momentParis, chiffre, prochainRdv, classesReglages, mettreEnFile, viderFile, squeletteAccueil, etatErreur, decalage } from '../public/accueil.js';
+import { accueil, texteJournee, momentParis, chiffre, prochainRdv, classesReglages, mettreEnFile, viderFile, squeletteAccueil, etatErreur, decalage, ligneTache, etiquetteCase } from '../public/accueil.js';
+import { manqueAccueil } from '../api/_coeur/accueilVue.js';
+import { messageErreur } from '../public/jour.js';
 
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const JOUR = '2026-12-08';
@@ -181,7 +183,7 @@ test('ECR20 : gestes hors ligne gardés puis envoyés au retour du réseau ; err
 
 test('jour.js et les versions : accueil v4 branché, fichiers dans sw.js, numéros montés', () => {
   const js = lire('public/jour.js'), sw = lire('public/sw.js'), html = lire('public/index.html');
-  assert.match(js, /jour: \(d\) => accueil\(d\)/);
+  assert.match(js, /jour: \(d\) => accueil\(/);
   const v = js.match(/from '\.\/accueil\.js\?v=(\d+)'/)?.[1];
   assert.ok(v && sw.includes(`'/accueil.js?v=${v}'`), 'accueil.js : même version dans jour.js et sw.js');
   const vc = html.match(/\/v4\.css\?v=(\d+)/)?.[1];
@@ -193,4 +195,79 @@ test('jour.js et les versions : accueil v4 branché, fichiers dans sw.js, numér
   assert.match(js, /journeeFinie\(j\)/);
   assert.ok(js.split('\n').length <= 700, 'jour.js sous 700 lignes');
   assert.ok(lire('public/accueil.js').split('\n').length <= 700, 'accueil.js sous 700 lignes');
+});
+
+// ---------- relecture du lot 1 (G2, M2, M6, M7, M9, F1, F4, F5, F10) ----------
+test('G2 : chaque ligne porte sa vraie date d’avant (tâche, relance, échéance) ; une échéance n’a pas de « Plus tard »', () => {
+  const relances = [
+    { id: 'r1', statut: 'ouverte', genre: 'attente', objet: 'Devis inventé', prochaine: '2026-12-07' },
+    { id: 'e1', statut: 'ouverte', genre: 'echeance', objet: 'Échéance inventée', prochaine: '2026-12-09' }
+  ];
+  const lignes = maJournee({ taches, relances }, JOUR).lignes;
+  const de = (id) => lignes.find((l) => l.id === id);
+  assert.equal(de('t2').date, '2026-12-06', 'tâche : sa date (pas aujourd’hui moins le retard)');
+  assert.equal(de('r1').prochaine, '2026-12-07');
+  assert.equal(de('e1').retard, 0, 'échéance de demain : retard 0 (E3)');
+  assert.match(ligneTache(de('t2')), /data-date="2026-12-06"/);
+  assert.match(ligneTache(de('r1')), /data-date="2026-12-07"/);
+  const e = ligneTache(de('e1'));
+  assert.match(e, /data-date="2026-12-09"/);
+  assert.doesNotMatch(e, /Plus tard/, 'pas de fond « Plus tard » sous une échéance');
+  assert.match(e, /aria-label="Régler l’échéance : Échéance inventée"/, 'M7 : la bonne étiquette');
+  assert.equal(etiquetteCase('Poster le colis', true), 'Faite : Poster le colis. Remettre à faire', 'M2 : étiquette dans « Faites »');
+});
+
+test('G1, M1, M3, M7, M8 : minuteurs gardés sur la ligne, un seul envoi, Annuler qui recharge si besoin', () => {
+  const a = lire('public/accueil.js'), j = lire('public/jour.js');
+  assert.match(a, /li\._t1 = setTimeout\(\(\) => \{\s*if \(!li\.classList\.contains\('faite'\)\) return;/);
+  assert.match(a, /li\._t2 = setTimeout\(\(\) => \{\s*if \(!li\.classList\.contains\('faite'\)\) return;/);
+  assert.match(a, /export function decocher[\s\S]*clearTimeout\(li\._t1\); clearTimeout\(li\._t2\);/);
+  assert.match(j, /async function faite\(li\) \{[\s\S]*?if \(li\.classList\.contains\('faite'\) \|\| li\.dataset\.envoi\) return;/);
+  assert.match(j, /if \(!v4 \|\| !li\.isConnected \|\| !r2 \|\| r2\.ok === false\) charger\(\)/);
+  assert.match(j, /date: demain \}, null\)/, 'M4 : Plus tard part avec une date absolue');
+  assert.doesNotMatch(j, /date: 'demain' \}, null\)/);
+  assert.match(j, /li\.inert = true/);
+  assert.doesNotMatch(j, /action\(\{ action: 'relance_reponse', id: li\.dataset\.id \}, 'Réglé'\)/, 'M7 : plus de fermeture en un appui');
+  assert.match(j, /envoyerFile\(\)\.finally\(\(\) => charger\('jour'\)\)/, 'G3 : la file part au démarrage');
+});
+
+test('F10 : un geste refusé (4xx) quitte la file ; 401 et panne réseau restent', async () => {
+  const m = new Map();
+  const st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) };
+  for (const id of ['a', 'b', 'c', 'd']) mettreEnFile({ action: 'faite', id }, st);
+  const err = { a: 404, b: 401, c: 422 };
+  const n = await viderFile(async (corps) => { if (corps.id in err) throw Object.assign(new Error('refus'), { status: err[corps.id] }); }, st);
+  assert.equal(n, 1);
+  assert.deepEqual(JSON.parse(m.get('qg_file')).map((x) => x.id), ['b'], '404 et 422 retirés, 401 gardé');
+});
+
+test('F1 : le prochain rendez-vous est celui du jour de Paris, pas encore commencé', () => {
+  const quand = new Date('2026-12-08T13:00:00Z'); // 14 h à Paris
+  const rdvs = [{ titre: 'Hier', debut: '2026-12-07T18:00' }, { titre: 'Passé', debut: '2026-12-08T09:00' }, { titre: 'Demain', debut: '2026-12-09T15:00' }, { titre: 'Bon', debut: '2026-12-08T16:00' }];
+  assert.equal(prochainRdv(rdvs, quand).titre, 'Bon');
+  assert.equal(prochainRdv([{ titre: 'Demain', debut: '2026-12-09T15:00' }], quand), null);
+});
+
+test('M6 : tâches faites ou réponses prêtes illisibles = une ligne dans « À savoir » ; F5 : une 500 n’est pas « Pas de réseau »', () => {
+  assert.deepEqual(manqueAccueil({ fait: 2, reponses_pretes: 0 }), []);
+  const m = manqueAccueil({ fait: null, reponses_pretes: null });
+  assert.equal(m.length, 1); assert.equal(m[0].source, 'D3'); assert.match(m[0].texte, /Tâches faites et réponses prêtes : illisibles/);
+  assert.match(texte(accueil(vue({ fait: null, faites_jour: null, manque: m }))), /À savoir \(1\)/);
+  assert.match(lire('api/_coeur/api.js'), /\.\.\.manqueAccueil\(accueil\)/);
+  assert.doesNotMatch(messageErreur({ message: 'boum', status: 500 }), /Pas de réseau/);
+  assert.match(messageErreur({ message: 'boum', status: 500 }), /erreur 500/);
+});
+
+test('M9, F4 : contrastes (corail des cases ≥ 3:1, gris ≥ 7:1 sur les cartes teintées, « 0 » ≥ 4,5:1, gris sombre ≥ 7:1)', () => {
+  const css = lire('public/v4.css');
+  const L = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const val = (nom, bloc = css.match(/body\.v4 \{([^}]*)\}/)[1]) => bloc.match(new RegExp(`${nom}: (#[0-9A-Fa-f]{6})`))[1];
+  const clairs = ['#FFFFFF', val('--fond'), val('--pale'), val('--teinte'), val('--teinte-matin'), val('--teinte-soir'), val('--vert-pale'), val('--accent-pale')];
+  assert.ok(ratio(val('--corail-trait'), '#FFFFFF') >= 3, 'corail des cases ≥ 3:1 sur blanc');
+  for (const f of clairs) assert.ok(ratio(val('--gris'), f) >= 7, `gris ≥ 7:1 sur ${f}`);
+  for (const f of clairs) assert.ok(ratio(val('--zero'), f) >= 4.5, `« 0 » ≥ 4,5:1 sur ${f}`);
+  const sombre = css.match(/:root\.sombre body\.v4 \{([^}]*)\}/)[1];
+  assert.ok(ratio(val('--gris', sombre), val('--surface', sombre)) >= 7, 'gris sombre ≥ 7:1 sur la surface');
+  assert.match(css, /\.a4 \.cpt\.zero \.volet b \{ color: var\(--zero\); \}/);
 });

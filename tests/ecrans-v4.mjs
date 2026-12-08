@@ -44,6 +44,8 @@ const dansDeuxHeures = new Date(Date.now() + 130 * 60000);
 const hParis = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(dansDeuxHeures);
 const RDV = dansDeuxHeures.getUTCDate() === new Date().getUTCDate() ? [{ id: 'v1', titre: 'Dentiste, cabinet inventé', debut: `${auj}T${hParis}`, journee: false }] : [];
 const QUESTION = { id: 'q1', titre: 'Le notaire a-t-il répondu pour la date de signature ?', qui: 'Cabinet inventé, notaire', choix: ['Oui', 'Non'] };
+// le « monde » servi par le faux serveur : changé par les tests de gestes (une base neuve par cas)
+let monde = { base, c, rdv: RDV, journal: [] };
 
 const s = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -52,8 +54,9 @@ const s = http.createServer(async (req, res) => {
       let corps = '';
       for await (const b of req) corps += b;
       const vue = u.searchParams.get('vue') || 'jour';
-      let r = req.method === 'POST' ? await agir(JSON.parse(corps || '{}'), c) : await lireVue(vue, Object.fromEntries(u.searchParams), c);
-      if (req.method !== 'POST' && vue === 'jour') r = { ...r, rendez_vous: RDV, agenda: 'ok', questions: [QUESTION], manque: [], alertes_robots: ['Robot des mails inventé : en retard'] };
+      if (req.method === 'POST') monde.journal.push(JSON.parse(corps || '{}'));
+      let r = req.method === 'POST' ? await agir(JSON.parse(corps || '{}'), monde.c) : await lireVue(vue, Object.fromEntries(u.searchParams), monde.c);
+      if (req.method !== 'POST' && vue === 'jour') r = { ...r, rendez_vous: monde.rdv, agenda: 'ok', questions: [QUESTION], manque: [], alertes_robots: ['Robot des mails inventé : en retard'] };
       res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(r));
     }
     if (u.pathname.startsWith('/api/')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{}'); }
@@ -139,6 +142,144 @@ try {
       verifier(!erreurs.length, `${nom} : aucune erreur JavaScript${erreurs.length ? ' — ' + erreurs.join(' | ') : ''}`);
       await ctx.close();
     }
+  }
+  // ---------- gestes (relecture du lot 1) : une base neuve par cas ----------
+  const nouveauMonde = (rdv = []) => {
+    const bm = baseMemoire({
+      qg_taches: [
+        { id: 't1', statut: 'ouverte', titre: 'Tâche inventée en retard', date: ajouterJours(auj, -2), cree_le: maintenant },
+        { id: 't2', statut: 'ouverte', titre: 'Rappeler le plombier inventé', date: auj, cree_le: maintenant },
+        { id: 't3', statut: 'ouverte', titre: 'Payer la facture inventée', date: auj, cree_le: maintenant }
+      ],
+      qg_relances: [
+        { id: 'r1', statut: 'ouverte', genre: 'attente', objet: 'Devis inventé', contact: 'Société Exemple', envoye_le: ajouterJours(auj, -9), prochaine: ajouterJours(auj, -1), cree_le: maintenant },
+        { id: 'e1', statut: 'ouverte', genre: 'echeance', objet: 'Échéance inventée', prochaine: ajouterJours(auj, 1), cree_le: maintenant }
+      ]
+    });
+    monde = { base: bm, c: coeur({ base: bm, qui: 'test', juge: async () => ({ verdict: 'different' }), choisir: async () => null }), rdv, journal: [] };
+    return monde;
+  };
+  const ouvrir = async (o = {}) => {
+    const cx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', timezoneId: o.tz || 'Europe/Paris' });
+    if (o.init) await cx.addInitScript(o.init.f, o.init.arg);
+    const pg = await cx.newPage();
+    const err = []; pg.on('pageerror', (e) => err.push(e.message));
+    await pg.route('**/api/tri', (r) => r.fulfill({ status: 200, body: '{}' }));
+    await pg.goto(URL_); await pg.waitForSelector('#contenu .a4 .journee', { timeout: 15000 }); await pg.waitForTimeout(1200);
+    return { cx, pg, err };
+  };
+  const ligneDe = (id) => `.a4 .afaire-liste > .tache[data-id="${id}"]`;
+  const glisserGauche = async (pg, id) => {
+    const r = await (await pg.$(ligneDe(id) + ' .tache-in')).boundingBox();
+    await pg.mouse.move(r.x + r.width - 30, r.y + r.height / 2); await pg.mouse.down();
+    for (let i = 1; i <= 10; i++) await pg.mouse.move(r.x + r.width - 30 - i * 25, r.y + r.height / 2);
+    await pg.mouse.up(); await pg.waitForTimeout(700);
+  };
+  const anneau = (pg) => pg.evaluate(() => document.querySelector('.a4 [data-anneau] .nv').textContent);
+  const actions = () => monde.journal.map((j) => j.action).join(',');
+  const tacheDe = (id) => monde.base.un('qg_taches', 'id', id);
+  const relanceDe = (id) => monde.base.un('qg_relances', 'id', id);
+  {
+    // G1 : « Annuler » touché dans la 1re seconde : la ligne reste dans « À faire », rien n'est compté deux fois
+    nouveauMonde(); const { cx, pg, err } = await ouvrir();
+    await pg.click(ligneDe('t2') + ' .case');
+    await pg.waitForSelector('#t-annuler');
+    const encoreLa = await pg.evaluate((s) => !!document.querySelector(s), ligneDe('t2'));
+    await pg.click('#t-annuler'); await pg.waitForTimeout(1800);
+    const ou = await pg.evaluate(() => document.querySelector('.a4 .tache[data-id="t2"]')?.parentElement?.classList.contains('afaire-liste'));
+    verifier(encoreLa && ou && (await anneau(pg)) === '0' && (await tacheDe('t2')).statut === 'ouverte' && actions() === 'faite,annuler',
+      `Annuler dans la 1re seconde : ligne dans « À faire », anneau ${await anneau(pg)}, serveur ${(await tacheDe('t2')).statut}, envois ${actions()}`);
+    verifier(!err.length, `Annuler rapide : aucune erreur JavaScript ${err.join(' | ')}`);
+    await cx.close();
+  }
+  {
+    // M1 : double appui = un seul envoi ; M2 : la case d'une ligne passée dans « Faites » remet à faire
+    nouveauMonde(); const { cx, pg } = await ouvrir();
+    // 2 appuis à 150 ms (pendant le rebond : Playwright attendrait la fin de l'animation, donc clics envoyés dans la page)
+    await pg.evaluate((s) => { const c = document.querySelector(s); c.click(); setTimeout(() => c.click(), 150); }, ligneDe('t2') + ' .case');
+    await pg.waitForTimeout(2000);
+    verifier(actions() === 'faite' && (await anneau(pg)) === '1', `double appui : un seul envoi (${actions()}), anneau ${await anneau(pg)}`);
+    const lab = await pg.evaluate(() => document.querySelector('.a4 .faites-liste > .tache[data-id="t2"] .case')?.getAttribute('aria-label'));
+    monde.journal.length = 0;
+    await pg.click('.a4 .faites-liste > .tache[data-id="t2"] .case'); await pg.waitForTimeout(900);
+    verifier(/^Faite : .*Remettre à faire$/.test(lab || '') && actions() === 'annuler' && (await tacheDe('t2')).statut === 'ouverte', `case dans « Faites » : « ${lab} », envoi ${actions()}`);
+    await cx.close();
+  }
+  {
+    // G2, M4 : « Plus tard » envoie une date absolue ; « Annuler » remet la vraie date d'avant (tâche en retard, relance) ;
+    // une échéance n'a pas de « Plus tard » par balayage (sa date butoir ne bouge pas)
+    nouveauMonde(); const { cx, pg, err } = await ouvrir();
+    const demain = ajouterJours(auj, 1);
+    await glisserGauche(pg, 't1');
+    const bandeau = await pg.evaluate(() => document.querySelector('#toast.vu')?.innerText || '');
+    await pg.waitForFunction((s) => document.querySelector(s)?.inert === true, ligneDe('t1'), { timeout: 2000 }).catch(() => {}); // après l'animation
+    const inert = await pg.evaluate((s) => document.querySelector(s)?.inert, ligneDe('t1'));
+    const envoi1 = monde.journal[0];
+    await pg.click('#t-annuler'); await pg.waitForTimeout(800);
+    verifier(/Reporté à demain/.test(bandeau) && envoi1 && envoi1.date === demain && (await tacheDe('t1')).date === ajouterJours(auj, -2) && inert === true,
+      `Plus tard puis Annuler (tâche en retard) : envoyé ${envoi1 && envoi1.date}, remis au ${(await tacheDe('t1')).date}, ligne inerte ${inert}`);
+    verifier(await pg.evaluate((s) => !document.querySelector(s).inert, ligneDe('t1')), 'Annuler : la ligne revient joignable (inert retiré)');
+    monde.journal.length = 0;
+    await glisserGauche(pg, 'r1');
+    await pg.click('#t-annuler'); await pg.waitForTimeout(800);
+    verifier(monde.journal[0]?.date === demain && (await relanceDe('r1')).prochaine === ajouterJours(auj, -1), `Plus tard puis Annuler (relance) : remise au ${(await relanceDe('r1')).prochaine}`);
+    monde.journal.length = 0;
+    await glisserGauche(pg, 'e1');
+    const t2 = await pg.evaluate(() => document.querySelector('#toast.vu')?.innerText || '');
+    verifier(!monde.journal.length && !/Reporté/.test(t2) && (await relanceDe('e1')).prochaine === demain, `échéance : pas de « Plus tard » par balayage (envois : ${actions() || 'aucun'}, butoir ${(await relanceDe('e1')).prochaine})`);
+    verifier(!err.length, `Plus tard : aucune erreur JavaScript ${err.join(' | ')}`);
+    await cx.close();
+  }
+  {
+    // M7 : la case d'une échéance passe par « Échéance réglée · Annuler » 4 s ; rien n'est envoyé avant la fin du bandeau
+    nouveauMonde(); const { cx, pg } = await ouvrir();
+    const lab = await pg.evaluate((s) => document.querySelector(s + ' .case').getAttribute('aria-label'), ligneDe('e1'));
+    await pg.click(ligneDe('e1') + ' .case'); await pg.waitForTimeout(400);
+    const bandeau = await pg.evaluate(() => document.querySelector('#toast.vu')?.innerText || '');
+    await pg.click('#t-annuler'); await pg.waitForTimeout(4800);
+    verifier(/^Régler l’échéance/.test(lab) && /Échéance réglée[\s\S]*Annuler/.test(bandeau) && !monde.journal.length && (await relanceDe('e1')).statut === 'ouverte'
+      && await pg.evaluate((s) => !!document.querySelector(s + ':not(.partie)'), ligneDe('e1')), `case d’une échéance + Annuler : rien envoyé (${actions() || 'aucun'}), échéance ${(await relanceDe('e1')).statut}`);
+    await pg.click(ligneDe('e1') + ' .case'); await pg.waitForTimeout(4900);
+    verifier(actions() === 'relance_reponse' && (await relanceDe('e1')).statut !== 'ouverte', `case d’une échéance sans Annuler : réglée après le bandeau (${actions()}, ${(await relanceDe('e1')).statut})`);
+    await cx.close();
+  }
+  {
+    // G3 : une file laissée par une séance hors ligne part au démarrage, avant la première lecture
+    nouveauMonde();
+    const { cx, pg } = await ouvrir({ init: { f: () => { if (!sessionStorage.getItem('x')) { sessionStorage.setItem('x', '1'); localStorage.setItem('qg_file', JSON.stringify([{ action: 'faite', id: 't3' }])); } } } });
+    verifier((await tacheDe('t3')).statut === 'faite' && (await pg.evaluate(() => localStorage.getItem('qg_file'))) === '[]' && !(await pg.$(ligneDe('t3'))),
+      `file hors ligne vidée au démarrage : t3 ${(await tacheDe('t3')).statut}, file ${await pg.evaluate(() => localStorage.getItem('qg_file'))}`);
+    // M5 : retour sur l'appli sans réseau : l'accueil affiché reste ; ouverture sans réseau : la dernière journée lue
+    await pg.route('**/api/home?op=coeur&vue=jour', (r) => r.abort());
+    await pg.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await pg.waitForTimeout(800);
+    verifier(!!(await pg.$('#contenu .a4 .journee')), 'retour sur l’appli, lecture ratée : l’accueil affiché reste');
+    await pg.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false }));
+    await pg.reload(); await pg.waitForTimeout(1500);
+    verifier(!!(await pg.$('#contenu .a4 .journee')) && await pg.evaluate(() => document.documentElement.classList.contains('hors-ligne')), 'ouverture hors ligne : dernière journée lue + bande « Hors ligne »');
+    await cx.close();
+  }
+  {
+    // F5 : une erreur 500 ne dit pas « Pas de réseau »
+    nouveauMonde();
+    const cx = await b.newContext({ viewport: { width: 390, height: 844 } }); const pg = await cx.newPage();
+    await pg.route('**/api/home?op=coeur&vue=jour', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boum"}' }));
+    await pg.route('**/api/tri', (r) => r.fulfill({ status: 200, body: '{}' }));
+    await pg.goto(URL_); await pg.waitForSelector('.a4 .etat', { timeout: 15000 });
+    const t = await pg.evaluate(() => document.querySelector('.a4 .etat').innerText);
+    verifier(!/Pas de réseau/.test(t) && /500/.test(t), `erreur 500 : « ${t.replace(/\s+/g, ' ').slice(0, 90)} »`);
+    await cx.close();
+  }
+  {
+    // AGE5 : téléphone à l'heure de Thaïlande : « Dans N min » compté à l'heure de Paris
+    const dans30 = new Date(Date.now() + 30 * 60000);
+    const jourP = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(dans30);
+    if (jourP === auj) {
+      nouveauMonde([{ id: 'v9', titre: 'Rendez-vous inventé', debut: `${auj}T${new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(dans30)}`, journee: false }]);
+      const { cx, pg } = await ouvrir({ tz: 'Asia/Bangkok' });
+      const t = await pg.evaluate(() => document.querySelector('.a4 .rdv small')?.textContent || '');
+      verifier(/^Dans (29|30) min$/.test(t), `Bangkok : rendez-vous « ${t} » (attendu Dans 30 min, heure de Paris)`);
+      await cx.close();
+    } else console.log('-- Bangkok : sauté (minuit à Paris dans moins de 30 min)');
   }
   // chargement : le squelette, jamais un faux 0
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });

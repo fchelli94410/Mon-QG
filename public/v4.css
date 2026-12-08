@@ -4,10 +4,10 @@
    Couleurs à leur place : corail = retard seulement, vert = fait seulement, jaune = l'étoile seulement, bleu = accent. */
 
 body.v4 {
-  --fond: #F8F5EF; --surface: #FFFFFF; --texte: #1F2328; --gris: #505359; --trait: #BFC2C7; --filet: #ECE7DF; --pale: #F2EEE7;
+  --fond: #F8F5EF; --surface: #FFFFFF; --texte: #1F2328; --gris: #4A4D53; --trait: #BFC2C7; --filet: #ECE7DF; --pale: #F2EEE7;
   --accent: #2463CF; --accent-fond: #2463CF; --accent-pale: #E8F0FD; --bleu-pale: #EEF3FC; --soleil: #F2A91A;
-  --corail-texte: #B3442B; --corail-trait: #E7A391; --vert: #2E9E62; --vert-fonce: #257F4F; --vert-pale: #E2F3E9;
-  --contour: #898D93; --verre: rgba(255, 255, 255, .92); --piste: #EBEFF6;
+  --corail-texte: #B3442B; --corail-trait: #C8705A; --vert: #2E9E62; --vert-fonce: #257F4F; --vert-pale: #E2F3E9;
+  --contour: #898D93; --zero: #64686F; --verre: rgba(255, 255, 255, .92); --piste: #EBEFF6;
   --teinte: #E6EFFF; --teinte-matin: #FFEFD9; --teinte-soir: #EEE8FF; --teinte-fin: #FFFFFF; --sq1: #ECE7DF; --sq2: #F6F3EE;
   --ombre: 0 1px 2px rgba(60, 40, 10, .04), 0 4px 14px rgba(60, 40, 10, .04); --calque: 36, 99, 207;
   --ressort: cubic-bezier(.3, 1.4, .5, 1);
@@ -84,7 +84,7 @@ body.v4 .haut, body.v4 .ajouter { display: none; }
 .a4 .cpt .volet b { font: 600 2rem/1.2 var(--police-titre); color: var(--texte); }
 .a4 .cpt span { font-size: 0.941rem; color: var(--gris); white-space: nowrap; }
 .a4 .cpt.retard:not(.zero) .volet b { color: var(--corail-texte); }
-.a4 .cpt.zero .volet b { color: var(--contour); }
+.a4 .cpt.zero .volet b { color: var(--zero); } /* « 0 » lisible : ≥ 4,5:1 sur toutes les teintes (ECR15) */
 
 /* chiffres qui tournent comme un volet */
 .a4 .volet { display: inline-grid; perspective: 320px; }
@@ -124,7 +124,7 @@ body.v4 .haut, body.v4 .ajouter { display: none; }
 .a4 .tache .s { display: block; margin-top: 2px; font-size: 0.941rem; line-height: 1.3; color: var(--gris); white-space: normal; overflow: visible; }
 .a4 .s .retard { color: var(--corail-texte); }
 .a4 .tache.faite .t, .a4 .tache.faite .s, .a4 .tache.faite .s .retard { color: var(--gris); text-decoration: none; }
-.a4 .tache.part, .a4 .tache.partie { opacity: 0; max-height: 0; }
+.a4 .tache.part, .a4 .tache.partie { opacity: 0; max-height: 0; pointer-events: none; } /* puis inert (jour.js) : hors du clavier et de VoiceOver */
 .a4 .tache.revient { animation: monte .45s cubic-bezier(.2, .8, .2, 1) both; }
 .a4 .tache.eclair .tache-in { background-color: var(--vert-pale); }
 .a4 .case { position: relative; display: block; width: 28px; height: 28px; margin: -2px 0 0; padding: 0; border: 0; border-radius: 50%; background: none; }
@@ -238,9 +238,9 @@ body.v4 :focus-visible { outline: 2px solid var(--accent) !important; outline-of
 }
 
 /* mode sombre doux : jamais de noir pur (réglage « sombre » de l'appli, ou iPhone en sombre sauf « clair » choisi) */
-:root.sombre body.v4 { color-scheme: dark; --fond: #1E1F22; --surface: #2A2C30; --texte: #ECEAE5; --gris: #B5B3AE; --trait: #5A5D63; --filet: #393B40; --pale: #33353A; --accent: #7AAAFF; --accent-fond: #2463CF; --accent-pale: #22324D; --bleu-pale: #25324A; --corail-texte: #F2937A; --corail-trait: #B5705E; --vert: #5BC48B; --vert-pale: #21382B; --contour: #80848C; --verre: rgba(42, 44, 48, .92); --teinte: #24314A; --teinte-matin: #3A3022; --teinte-soir: #2F2A45; --teinte-fin: #2A2C30; --sq1: #33353A; --sq2: #3D3F45; --piste: #3A3D44; --ombre: 0 1px 2px rgba(0, 0, 0, .25), 0 4px 14px rgba(0, 0, 0, .2); --calque: 122, 170, 255; }
+:root.sombre body.v4 { color-scheme: dark; --fond: #1E1F22; --surface: #2A2C30; --texte: #ECEAE5; --gris: #BDBBB6; --zero: #A3A7AE; --trait: #5A5D63; --filet: #393B40; --pale: #33353A; --accent: #7AAAFF; --accent-fond: #2463CF; --accent-pale: #22324D; --bleu-pale: #25324A; --corail-texte: #F2937A; --corail-trait: #B5705E; --vert: #5BC48B; --vert-pale: #21382B; --contour: #80848C; --verre: rgba(42, 44, 48, .92); --teinte: #24314A; --teinte-matin: #3A3022; --teinte-soir: #2F2A45; --teinte-fin: #2A2C30; --sq1: #33353A; --sq2: #3D3F45; --piste: #3A3D44; --ombre: 0 1px 2px rgba(0, 0, 0, .25), 0 4px 14px rgba(0, 0, 0, .2); --calque: 122, 170, 255; }
 @media (prefers-color-scheme: dark) {
-  :root:not(.clair) body.v4 { color-scheme: dark; --fond: #1E1F22; --surface: #2A2C30; --texte: #ECEAE5; --gris: #B5B3AE; --trait: #5A5D63; --filet: #393B40; --pale: #33353A; --accent: #7AAAFF; --accent-fond: #2463CF; --accent-pale: #22324D; --bleu-pale: #25324A; --corail-texte: #F2937A; --corail-trait: #B5705E; --vert: #5BC48B; --vert-pale: #21382B; --contour: #80848C; --verre: rgba(42, 44, 48, .92); --teinte: #24314A; --teinte-matin: #3A3022; --teinte-soir: #2F2A45; --teinte-fin: #2A2C30; --sq1: #33353A; --sq2: #3D3F45; --piste: #3A3D44; --ombre: 0 1px 2px rgba(0, 0, 0, .25), 0 4px 14px rgba(0, 0, 0, .2); --calque: 122, 170, 255; }
+  :root:not(.clair) body.v4 { color-scheme: dark; --fond: #1E1F22; --surface: #2A2C30; --texte: #ECEAE5; --gris: #BDBBB6; --zero: #A3A7AE; --trait: #5A5D63; --filet: #393B40; --pale: #33353A; --accent: #7AAAFF; --accent-fond: #2463CF; --accent-pale: #22324D; --bleu-pale: #25324A; --corail-texte: #F2937A; --corail-trait: #B5705E; --vert: #5BC48B; --vert-pale: #21382B; --contour: #80848C; --verre: rgba(42, 44, 48, .92); --teinte: #24314A; --teinte-matin: #3A3022; --teinte-soir: #2F2A45; --teinte-fin: #2A2C30; --sq1: #33353A; --sq2: #3D3F45; --piste: #3A3D44; --ombre: 0 1px 2px rgba(0, 0, 0, .25), 0 4px 14px rgba(0, 0, 0, .2); --calque: 122, 170, 255; }
   :root:not(.clair):not(.contraste) body.v4 .toast .decompte { background: rgba(255, 255, 255, .1); }
 }
 :root.sombre.contraste body.v4 { --texte: #FFFFFF; --gris: #D6D4CF; --accent: #9CC0FF; --accent-fond: #1A4FB0; --trait: #9A9EA6; --filet: #55585E; --contour: #9A9EA6; --pale: #2C2E33; --bleu-pale: #222C40; --corail-texte: #FFAD96; --accent-pale: #1B2539; --vert: #7FD9A6; }

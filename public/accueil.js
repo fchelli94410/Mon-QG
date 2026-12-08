@@ -36,7 +36,9 @@ const P = {
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 const etoile = (cls = '') => `<svg class="i etoile ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7Z"/></svg>`;
 const pastille = (n) => `<span class="pastille">${ic(n)}</span>`;
-const caseRonde = (titre, retard, faite) => `<button class="rond case${retard ? ' retard' : ''}" aria-label="${esc(faite ? `Faite : ${titre}. Remettre à faire` : `Cocher : ${titre}`)}"${faite ? ' aria-pressed="true"' : ''}><span class="anneau-eclat"></span><svg viewBox="0 0 28 28" aria-hidden="true"><circle class="anneau-c" cx="14" cy="14" r="13"/><circle class="plein" cx="14" cy="14" r="14"/><path class="coche" d="M8.4 14.4l3.7 3.7 7.4-8"/></svg></button>`;
+/** Ce que VoiceOver lit sur la case ronde (une échéance se « règle », une tâche se « coche »). */
+export const etiquetteCase = (titre, faite, genre) => (faite ? `Faite : ${titre}. Remettre à faire` : genre === 'echeance' ? `Régler l’échéance : ${titre}` : `Cocher : ${titre}`);
+const caseRonde = (titre, retard, faite, genre) => `<button class="rond case${retard ? ' retard' : ''}" aria-label="${esc(etiquetteCase(titre, faite, genre))}"${faite ? ' aria-pressed="true"' : ''}><span class="anneau-eclat"></span><svg viewBox="0 0 28 28" aria-hidden="true"><circle class="anneau-c" cx="14" cy="14" r="13"/><circle class="plein" cx="14" cy="14" r="14"/><path class="coche" d="M8.4 14.4l3.7 3.7 7.4-8"/></svg></button>`;
 /** Chiffre à volet : data-n = la valeur visée (compte de 0 à N à l'ouverture) ; « ? » sans data-n. */
 const volet = (n) => (connu(n) ? `<span class="volet" data-n="${Number(n)}" aria-hidden="true"><b class="av"></b><b class="nv">${Number(n)}</b></span>` : '<span class="volet" aria-hidden="true"><b class="av"></b><b class="nv">?</b></span>');
 
@@ -77,13 +79,16 @@ function sousLigne(l) {
 }
 const titreDe = (l) => String((l.genre === 'relance' ? (l.objet || l.titre) : l.titre) || '').trim() || 'Sans titre';
 const FONDS = `<span class="fonds" aria-hidden="true"><span class="f-fait">${ic('ok')}Fait</span><span class="f-tard">Plus tard${ic('lever')}</span></span>`;
+// une échéance n'a pas de « Plus tard » par balayage : sa date butoir ne bouge jamais d'un geste (regles.js E3)
+const FONDS_FAIT = `<span class="fonds" aria-hidden="true"><span class="f-fait">${ic('ok')}Fait</span></span>`;
 /** Une tâche du jour : se lit en entier (ECR9), la case ronde coche, le texte ouvre la fiche, glisser = Fait / Plus tard. */
 export function ligneTache(l) {
   const titre = titreDe(l), s = sousLigne(l);
-  return `<li class="ligne tache" data-id="${esc(l.id)}" data-genre="${esc(l.genre)}" data-retard="${Number(l.retard) > 0 ? Number(l.retard) : 0}"${l.mail ? ` data-mail="${esc(l.mail)}"` : ''}>${FONDS}`
-    + `<span class="tache-in">${caseRonde(titre, l.retard > 0, false)}<span class="corps"><span class="t">${esc(titre)}</span>${s ? `<span class="s">${s}</span>` : ''}</span></span></li>`;
+  const date = l.genre === 'tache' ? l.date : l.genre === 'relance' ? l.prochaine : l.echeance_le; // la vraie date d'avant, remise par « Annuler »
+  return `<li class="ligne tache" data-id="${esc(l.id)}" data-genre="${esc(l.genre)}" data-retard="${Number(l.retard) > 0 ? Number(l.retard) : 0}"${date ? ` data-date="${esc(date)}"` : ''}${l.mail ? ` data-mail="${esc(l.mail)}"` : ''}>${l.genre === 'echeance' ? FONDS_FAIT : FONDS}`
+    + `<span class="tache-in">${caseRonde(titre, l.retard > 0, false, l.genre)}<span class="corps"><span class="t">${esc(titre)}</span>${s ? `<span class="s">${s}</span>` : ''}</span></span></li>`;
 }
-const ligneFaite = (t) => `<li class="tache faite" data-faite="${esc(t.id)}"><span class="tache-in">${caseRonde(t.titre, false, true)}<span class="corps"><span class="t">${esc(t.titre)}</span></span></span></li>`;
+const ligneFaite = (t) => `<li class="tache faite" data-faite="${esc(t.id)}"><span class="tache-in">${caseRonde(t.titre, false, true, 'tache')}<span class="corps"><span class="t">${esc(t.titre)}</span></span></span></li>`;
 
 const R = 52, C = 2 * Math.PI * R;
 /** Décalage du trait de l'anneau pour faites / total. */
@@ -99,10 +104,11 @@ function anneau(faites, total) {
 }
 const compteur = (cle, n, mot, parle) => `<div class="cpt ${cle}${n === 0 ? ' zero' : ''}" data-cpt="${cle}" role="img" aria-label="${esc(connu(n) ? parle(n) : `${mot} : inconnu`)}">${volet(n)}<span aria-hidden="true">${mot}</span></div>`;
 
-/** Le prochain rendez-vous à heure fixe d'aujourd'hui, pas encore commencé (heure de Paris). */
+const JOUR_PARIS = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' });
+/** Le prochain rendez-vous à heure fixe d'aujourd'hui (jour de Paris), pas encore commencé (heure de Paris). */
 export function prochainRdv(rdvs, maintenant = new Date()) {
-  const now = minutesDeParis(maintenant);
-  return (rdvs || []).filter((e) => e && e.debut && e.debut.length > 10 && !e.journee && minutesIso(e.debut) >= now)
+  const now = minutesDeParis(maintenant), jour = JOUR_PARIS.format(maintenant);
+  return (rdvs || []).filter((e) => e && e.debut && e.debut.length > 10 && !e.journee && e.debut.slice(0, 10) === jour && minutesIso(e.debut) >= now)
     .sort((a, b) => minutesIso(a.debut) - minutesIso(b.debut))[0] || null;
 }
 function carteRdv(e, maintenant) {
@@ -201,7 +207,7 @@ export function appliquerReglages(doc = document) {
   let reg = {};
   try { reg = JSON.parse(localStorage.getItem('qg_reglages') || '{}') || {}; } catch { reg = {}; }
   const html = doc.documentElement;
-  if (Number(reg.taille) > 100) html.style.fontSize = `${Math.round(Math.min(200, Number(reg.taille)) * 17 / 100)}px`;
+  html.style.fontSize = Number(reg.taille) > 100 ? `${Math.round(Math.min(200, Number(reg.taille)) * 17 / 100)}px` : ''; // retour à 100 % : la taille de l'iPhone
   const taille = parseFloat(getComputedStyle(html).fontSize) || 17;
   for (const [k, v] of Object.entries(classesReglages(reg, taille))) html.classList.toggle(k, v);
   html.classList.toggle('hors-ligne', typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -214,13 +220,19 @@ const CLE_FILE = 'qg_file';
 export function mettreEnFile(corps, stockage = globalThis.localStorage) {
   try { const f = JSON.parse(stockage.getItem(CLE_FILE) || '[]'); f.push(corps); stockage.setItem(CLE_FILE, JSON.stringify(f.slice(-50))); return true; } catch { return false; }
 }
+/** Envoie la file ; un geste refusé par le serveur (4xx, sauf 401 connexion) en est retiré, une panne le garde pour plus tard. */
 export async function viderFile(envoyer, stockage = globalThis.localStorage) {
   let f = [];
   try { f = JSON.parse(stockage.getItem(CLE_FILE) || '[]'); } catch { f = []; }
-  if (!f.length) return 0;
+  if (!Array.isArray(f) || !f.length) return 0;
   stockage.setItem(CLE_FILE, '[]');
   let n = 0;
-  for (const corps of f) { try { await envoyer(corps); n++; } catch { mettreEnFile(corps, stockage); } }
+  for (const corps of f) {
+    try { await envoyer(corps); n++; } catch (e) {
+      const st = Number(e && e.status);
+      if (!(st >= 400 && st < 500 && st !== 401)) mettreEnFile(corps, stockage); // refusé pour de bon : on ne le renvoie plus
+    }
+  }
   return n;
 }
 
@@ -304,12 +316,19 @@ export function cocher(li) {
   setTimeout(() => li.classList.remove('eclair'), 560);
   const retard = Number(li.dataset.retard) > 0 ? 1 : 0;
   const reste = racine.querySelectorAll('.afaire-liste > .tache:not(.faite):not(.partie)').length;
-  setTimeout(() => {
+  clearTimeout(li._t1); clearTimeout(li._t2);
+  // les minuteurs restent sur la ligne : « Annuler » les arrête (decocher) ; une ligne décochée entre-temps ne bouge plus
+  li._t1 = setTimeout(() => {
+    if (!li.classList.contains('faite')) return;
     li.classList.add('part');
-    setTimeout(() => {
+    li._t2 = setTimeout(() => {
+      if (!li.classList.contains('faite')) return;
       const faites = racine.querySelector('.faites-liste'), tete = racine.querySelector('.faites-tete');
       li.classList.remove('part', 'glisse-d', 'glisse-g', 'arme'); li.querySelector('.tache-in').style.transform = '';
       if (faites) { faites.prepend(li); if (tete) tete.hidden = false; }
+      // dans « Faites », la case remet à faire (même geste que les lignes déjà faites à l'ouverture)
+      li.dataset.faite = li.dataset.id; c.setAttribute('aria-label', etiquetteCase(li.querySelector('.t')?.textContent || '', true));
+      li._compte = true;
       majJournee(racine, { plus: 1, retardEnMoins: retard });
       if (doux()) {
         racine.querySelector('.titre .etoile')?.animate([{ transform: 'scale(1) rotate(0)' }, { transform: 'scale(1.2) rotate(12deg)', offset: 0.45 }, { transform: 'scale(1) rotate(0)' }], { duration: 350, easing: 'cubic-bezier(.3,1.4,.5,1)' });
@@ -323,11 +342,18 @@ export function cocher(li) {
 }
 /** Annuler un Fait : la ligne revient dans « À faire », les chiffres reculent. */
 export function decocher(li, liste) {
-  const racine = liste.closest('.a4');
-  li.classList.remove('faite', 'part', 'eclair'); li.querySelector('.case')?.setAttribute('aria-pressed', 'false');
-  liste.prepend(li); li.classList.add('revient');
+  const racine = liste && liste.closest('.a4');
+  if (!racine) return;
+  clearTimeout(li._t1); clearTimeout(li._t2);
+  const compte = !!li._compte; li._compte = false; // les chiffres n'avaient avancé que si la ligne était arrivée dans « Faites »
+  li.classList.remove('faite', 'part', 'eclair'); li.querySelector('.tache-in').style.transform = '';
+  delete li.dataset.faite; delete li.dataset.envoi;
+  const c = li.querySelector('.case');
+  if (c) { c.setAttribute('aria-pressed', 'false'); c.setAttribute('aria-label', etiquetteCase(li.querySelector('.t')?.textContent || '', false, li.dataset.genre)); }
+  if (li.parentElement !== liste) liste.prepend(li);
+  li.classList.add('revient');
   const tete = racine.querySelector('.faites-tete'); if (tete && !racine.querySelector('.faites-liste > .tache')) tete.hidden = true;
-  majJournee(racine, { plus: -1, retardEnMoins: Number(li.dataset.retard) > 0 ? -1 : 0 });
+  majJournee(racine, compte ? { plus: -1, retardEnMoins: Number(li.dataset.retard) > 0 ? -1 : 0 } : {});
 }
 
 /**
@@ -351,7 +377,9 @@ export function brancherAccueil(racine, f) {
   racine.addEventListener('pointerdown', (e) => {
     const ti = e.target.closest('.afaire-liste .tache-in');
     if (!ti || e.button > 0 || e.target.closest('.case')) return;
-    gl = { ti, li: ti.closest('.tache'), x0: e.clientX, y0: e.clientY, dx: 0, actif: false, arme: false, id: e.pointerId };
+    const li = ti.closest('.tache');
+    if (li.classList.contains('faite') || li.classList.contains('partie') || li.dataset.envoi) return; // un geste déjà parti ne repart pas
+    gl = { ti, li, x0: e.clientX, y0: e.clientY, dx: 0, actif: false, arme: false, id: e.pointerId };
   });
   racine.addEventListener('pointermove', (e) => {
     if (!gl) return;
@@ -360,9 +388,11 @@ export function brancherAccueil(racine, f) {
       if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) { gl.actif = true; try { gl.ti.setPointerCapture(gl.id); } catch { /* rien */ } } else { if (Math.abs(dy) > 10) gl = null; return; }
     }
     gl.dx = dx;
-    const droite = dx > 0 && gl.li.dataset.genre === 'tache'; // Fait par balayage : les tâches seulement (Annuler possible)
-    gl.li.classList.toggle('glisse-d', droite); gl.li.classList.toggle('glisse-g', dx < 0);
-    const effectif = dx > 0 && !droite ? 0 : dx;
+    const genre = gl.li.dataset.genre;
+    const droite = dx > 0 && (genre === 'tache' || genre === 'echeance'); // Fait par balayage : tâches et échéances (Annuler possible)
+    const gauche = dx < 0 && genre !== 'echeance'; // Plus tard : jamais pour une échéance (sa date butoir ne bouge pas)
+    gl.li.classList.toggle('glisse-d', droite); gl.li.classList.toggle('glisse-g', gauche);
+    const effectif = (dx > 0 && !droite) || (dx < 0 && !gauche) ? 0 : dx;
     if (doux()) gl.ti.style.transform = `translateX(${effectif}px)`;
     const arme = Math.abs(effectif) >= gl.ti.offsetWidth * 0.35;
     if (arme !== gl.arme) { gl.arme = arme; gl.li.classList.toggle('arme', arme); if (arme && navigator.vibrate) navigator.vibrate(6); }

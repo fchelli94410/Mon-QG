@@ -9,7 +9,7 @@ import { PAS_CLAIRE } from './questionsFile.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
 import { texteDoute, estMoi } from '../_fermeture.js';
 import { estMonNom, PRENOM } from '../_config.js';
-import { vueAccueil } from './accueilVue.js';
+import { vueAccueil, manqueAccueil } from './accueilVue.js';
 import { lienAOuvrir } from './lienQuestion.js';
 import { tableau, programme, maJournee, codeOrdre, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
@@ -304,7 +304,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     a_decider: relancesADecider(d.relances, auj).length,
     un_jour_a_revoir: unJourAReproposer(d.taches, auj).length,
     // DON1 (08/12) : sources qui ne répondent pas (D1 mails, D4 agenda, D6 robots), dites en clair ; MES4 : robots en panne
-    manque: [...(rv.agenda !== 'ok' ? [{ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' }] : []), ...sources.manque],
+    manque: [...(rv.agenda !== 'ok' ? [{ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' }] : []), ...sources.manque, ...manqueAccueil(accueil)], // M6 : un « ? » se dit aussi
     alertes_robots: sources.alertes,
     fait_seul: await (await import('./faitSeul.js')).faitsSeulsVue(c.base, auj).catch(() => []), // REL2 : lignes « Fait seul » avec Annuler (DC03)
     n_oublie_pas: (await import('../_reglages_ecran.js')).nOubliePas(), // ECR7 : un seul réglage (config/organisation.json › ecran)

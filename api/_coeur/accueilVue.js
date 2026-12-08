@@ -41,6 +41,17 @@ export function reponsesPretes(liens, tachesOuvertes) {
 export const prenomAffiche = (p) => { const s = String(p ?? '').replace(/\s+/g, ' ').trim(); return s ? s.slice(0, 40) : null; };
 
 /**
+ * DON1, ECR11 : un chiffre de l'accueil illisible (« ? » à l'écran) est dit en clair dans « À savoir ».
+ * @param {{ fait?: any, reponses_pretes?: any }} a ce que renvoie vueAccueil
+ */
+export function manqueAccueil(a) {
+  const illisibles = [a.fait == null ? 'tâches faites' : '', a.reponses_pretes == null ? 'réponses prêtes' : ''].filter(Boolean);
+  if (!illisibles.length) return [];
+  const quoi = illisibles.join(' et ');
+  return [{ source: 'D3', texte: `${quoi.charAt(0).toUpperCase()}${quoi.slice(1)} : illisibles pour l’instant (« ? » à l’écran, jamais un faux 0).` }];
+}
+
+/**
  * Tous les champs ajoutés à la vue « jour » par le lot 1.
  * @param {{ faites?: any, lignes?: any, relances?: any, taches?: any, liens?: any, prenom?: any }} d
  * @param {string} aujourdhui AAAA-MM-JJ (jour de Paris)

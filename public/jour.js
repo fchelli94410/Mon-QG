@@ -4,7 +4,7 @@
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
 import { pageDossiers, lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=4';
-import { accueil, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile } from './accueil.js?v=1';
+import { accueil, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile } from './accueil.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
@@ -26,14 +26,16 @@ async function api(params = '', corps) {
   const r = await fetch(API + params, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin' } : { credentials: 'same-origin' });
   if (r.status === 401) { connexion(); throw new Error('connexion'); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.message || 'Erreur'), { manque: j.manque }); // DON1 : 503 avec « manque »
+  if (!r.ok) throw Object.assign(new Error(j.message || 'Erreur'), { manque: j.manque, status: r.status }); // DON1 : 503 avec « manque »
   return j;
 }
 
 // DON1 : une donnée manquante se dit en clair (« Mails non lus depuis 10 h ») ; { source, texte } ou texte seul
 const texteManque = (m) => (typeof m === 'string' ? m : (m && (m.texte || m.message || m.titre)) || (m && m.source ? `${m.source} : pas lu` : ''));
 const alertesDe = (d) => [...(Array.isArray(d.manque) ? d.manque : []), ...(Array.isArray(d.alertes_robots) ? d.alertes_robots : d.alertes_robots ? [d.alertes_robots] : [])].map(texteManque).filter(Boolean);
-export const messageErreur = (e) => (Array.isArray(e.manque) && e.manque.length ? e.manque.map(texteManque).filter(Boolean).join(' · ') : `Pas de réseau : ${e.message}`);
+// « Pas de réseau » seulement quand le serveur n'a pas répondu ; une erreur du serveur (500…) se dit comme telle
+export const messageErreur = (e) => (Array.isArray(e.manque) && e.manque.length ? e.manque.map(texteManque).filter(Boolean).join(' · ')
+  : e.status ? `Le serveur de Mon QG a un souci (erreur ${e.status}). Ce n’est pas toi : réessaie dans un moment.` : `Pas de réseau : ${e.message}`);
 
 async function action(corps, message) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false && mettreEnFile(corps)) {
@@ -140,7 +142,7 @@ export function toutVoir(d) {
 
 // ---------- Écrans ----------
 const VUES = {
-  jour: (d) => accueil(d),
+  jour: (d) => accueil(enAttente.size ? { ...d, lignes: (d.lignes || []).filter((l) => !enAttente.has(l.id)) } : d), // échéance réglée pas encore envoyée
   // REL2 : la liste « Fait seul » avec Annuler, ouverte par l'accès « Fait seul (n) » de l'accueil
   faitseul: (d) => faitSeul(d.fait_seul || []) || '<p class="vide-l">Rien de fait seul ces 7 derniers jours.</p>',
   // Pages ouvertes depuis les liens de l'accueil
@@ -208,7 +210,13 @@ const VUES = {
   }
 };
 
-async function charger(vue = etat.vue) {
+// M5 (ECR20) : la dernière vue « jour » lue, gardée sur l'appareil pour l'ouverture hors ligne
+const CLE_JOUR = 'qg_dernier_jour';
+const garderJour = (d) => { try { localStorage.setItem(CLE_JOUR, JSON.stringify(d)); } catch { /* plein : tant pis */ } };
+const dernierJour = () => { try { return JSON.parse(localStorage.getItem(CLE_JOUR) || 'null'); } catch { return null; } };
+const accueilAffiche = () => !!$('#contenu .a4:not(.charge) .journee');
+
+async function charger(vue = etat.vue, { garder = false } = {}) {
   etat.vue = vue;
   const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
   document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === onglet)));
@@ -222,12 +230,26 @@ async function charger(vue = etat.vue) {
   try {
     etat.donnees = await api('&vue=' + source + (vue === 'programme' ? '&periode=' + etat.periode : '') + (vue === 'mois' && etat.mois ? '&mois=' + etat.mois : ''));
   } catch (e) {
+    if (e.message === 'connexion') return;
+    if (vue === 'jour') {
+      // retour sur l'appli (visibilitychange) qui échoue : l'accueil affiché reste, rien n'est effacé
+      if (garder && accueilAffiche()) { appliquerReglages(); return; }
+      // hors ligne à l'ouverture : la dernière journée lue, avec la bande « Hors ligne »
+      const vieux = navigator.onLine === false ? dernierJour() : null;
+      if (vieux) { etat.donnees = vieux; montrer('jour', vieux); appliquerReglages(); return; }
+    }
     // DON1 : une réponse 503 qui dit ce qui manque est montrée seule, sans « Pas de réseau : »
-    if (e.message !== 'connexion') $('#contenu').innerHTML = vue === 'jour' ? etatErreur(messageErreur(e)) : `<p class="vide-l" role="alert">${esc(messageErreur(e))}</p>`;
+    $('#contenu').innerHTML = vue === 'jour' ? etatErreur(messageErreur(e)) : `<p class="vide-l" role="alert">${esc(messageErreur(e))}</p>`;
     document.querySelectorAll('#contenu [data-reessayer]').forEach((b) => { b.onclick = () => charger('jour'); });
     return;
   }
   const d = etat.donnees;
+  if (source === 'jour') garderJour(d);
+  montrer(vue, d);
+  // la synchronisation avec Notion tourne en arrière-plan : on réaffiche quand elle a eu le temps de finir
+  if (d.synchro === 'lancee') setTimeout(() => { if (etat.vue === vue) charger(vue); }, 8000);
+}
+function montrer(vue, d) {
   // accueil : la date tient lieu de titre (une ligne de moins)
   $('#date').textContent = vue === 'jour' ? '' : dateLongue(d.aujourdhui);
   if (vue === 'jour') $('#titre').textContent = dateLongue(d.aujourdhui);
@@ -236,8 +258,6 @@ async function charger(vue = etat.vue) {
   brancher();
   const a4 = $('#contenu .a4');
   if (a4) brancherAccueil(a4, { fait: faite, plusTard, actualiser: () => charger('jour') });
-  // la synchronisation avec Notion tourne en arrière-plan : on réaffiche quand elle a eu le temps de finir
-  if (d.synchro === 'lancee') setTimeout(() => { if (etat.vue === vue) charger(vue); }, 8000);
 }
 
 // ---------- Feuille d'actions (appui sur une ligne) ----------
@@ -374,19 +394,24 @@ function actionsDe(li) {
 const raisonsApres = (r, id, genre, o) => { if (r && r.raisons) montrerRaisons(r.raisons, (raison) => action({ action: 'raison', id, genre, raison }), o); };
 
 async function faite(li) {
+  // un seul envoi par ligne : double appui ou balayage pendant l'animation ne repartent pas
+  if (li.classList.contains('faite') || li.dataset.envoi) return;
   const id = li.dataset.id;
   const liste = li.parentElement;
   // ECR4 : sur l'accueil v4, la case se coche tout de suite (rebond, volets, anneau, +1, étoile) ; ailleurs, la ligne se coche
   const v4 = !!li.closest('.a4');
+  if (v4 && li.dataset.genre === 'echeance') return regler(li);
+  li.dataset.envoi = '1';
   const reste = v4 ? cocher(li) : (li.classList.add('cochee'), null);
   const r = await action({ action: 'faite', id }, null);
-  if (!r || r.ok === false) { if (v4) charger(); else li.classList.remove('cochee'); return; } // audit 03/12 : jamais « Fait » si ça a échoué
+  if (!r || r.ok === false) { delete li.dataset.envoi; if (v4) charger(); else li.classList.remove('cochee'); return; } // audit 03/12 : jamais « Fait » si ça a échoué
+  delete li.dataset.envoi; // la classe « faite » garde la ligne d'un 2e envoi ; dans « Faites », la case remet à faire
   let annule = false;
   toast(r.horsligne ? 'Fait. Partira au retour du réseau.' : reste === 0 ? 'Tout est fait. Bravo.' : reste ? `Fait. Encore ${reste} aujourd’hui.` : 'Fait', async () => {
     annule = true;
     if (v4) decocher(li, liste);
-    await action({ action: 'annuler', id }, 'Remis');
-    if (!v4) charger();
+    const r2 = await action({ action: 'annuler', id }, 'Remis');
+    if (!v4 || !li.isConnected || !r2 || r2.ok === false) charger(); // l'écran ne reste jamais faux
   });
   // ECR4 (É8) : « Dossier fini », « Journée finie » une fois par jour ; sans son
   if (r.dossier_fini) motFin('Dossier fini');
@@ -395,19 +420,60 @@ async function faite(li) {
   if (!v4) setTimeout(() => charger(), 900);
 }
 
-// Accueil v4 : glisser à gauche = Plus tard (demain) ; « Annuler » 4 s remet la date d'avant (aujourd'hui moins le retard)
+// Une ligne qui quitte la liste (Plus tard, échéance réglée) : plus joignable au clavier ni par VoiceOver après l'animation
+const sortir = (li) => { li.classList.add('partie'); setTimeout(() => { if (li.classList.contains('partie')) li.inert = true; }, 450); };
+const revenir = (li) => { li.inert = false; li.classList.remove('partie', 'faite', 'glisse-g', 'glisse-d', 'arme'); li.querySelector('.tache-in').style.transform = ''; delete li.dataset.envoi; };
+
+// Accueil v4 : glisser à gauche = Plus tard (demain, date absolue : juste même partie hors ligne) ;
+// « Annuler » 4 s remet la vraie date d'avant (data-date). Jamais pour une échéance : sa date butoir ne bouge pas d'un geste.
 async function plusTard(li) {
   const id = li.dataset.id, genre = li.dataset.genre, retard = Number(li.dataset.retard) || 0;
+  if (genre === 'echeance' || li.classList.contains('faite') || li.dataset.envoi) return;
+  const auj = etat.donnees.aujourdhui, demain = plusJours(auj, 1);
+  const avant = li.dataset.date || plusJours(auj, -retard);
+  if (avant >= demain) return; // rien ne changerait : jamais « Reporté à demain » pour rien
+  li.dataset.envoi = '1';
   const racine = li.closest('.a4');
-  li.classList.add('partie');
+  sortir(li);
   majJournee(racine, { totalEnMoins: 1, retardEnMoins: retard ? 1 : 0 });
   const act = genre === 'tache' ? 'deplacer' : 'relance_reporter';
-  const r = await action({ action: act, id, date: 'demain' }, null);
+  const r = await action({ action: act, id, date: demain }, null);
   if (!r || r.ok === false) { charger(); return; }
   toast(r.horsligne ? 'Reporté à demain. Partira au retour du réseau.' : 'Reporté à demain.', async () => {
-    li.classList.remove('partie', 'glisse-g', 'arme'); li.querySelector('.tache-in').style.transform = '';
+    revenir(li);
     majJournee(racine, { totalEnMoins: -1, retardEnMoins: retard ? -1 : 0 });
-    await action({ action: act, id, date: plusJours(etat.donnees.aujourdhui, -retard) }, 'Remis');
+    const r2 = await action({ action: act, id, date: avant }, 'Remis');
+    if (!li.isConnected || !r2 || r2.ok === false) charger();
+  });
+}
+
+// M7 : une échéance cochée sur l'accueil : « Échéance réglée · Annuler » 4 s ; elle n'est envoyée qu'après
+// (le serveur n'a pas de retour arrière pour une échéance fermée). Appli quittée pendant les 4 s : le geste part dans la file.
+const enAttente = new Map();
+export function partirEnAttente() { for (const x of enAttente.values()) { clearTimeout(x.t); mettreEnFile(x.corps); } enAttente.clear(); }
+function regler(li) {
+  const id = li.dataset.id, retard = Number(li.dataset.retard) > 0 ? 1 : 0;
+  const racine = li.closest('.a4');
+  li.dataset.envoi = '1';
+  li.querySelector('.case')?.setAttribute('aria-pressed', 'true');
+  sortir(li);
+  majJournee(racine, { totalEnMoins: 1, retardEnMoins: retard });
+  const corps = { action: 'relance_reponse', id };
+  const t = setTimeout(async () => {
+    enAttente.delete(id);
+    const r = await action(corps, null);
+    if (!r || r.ok === false) charger();
+  }, DUREE_ANNULER + 300); // après la fin du bandeau : « Annuler » ne peut pas arriver trop tard
+  enAttente.set(id, { corps, t });
+  toast('Échéance réglée.', () => {
+    const x = enAttente.get(id);
+    if (!x) { charger(); return; } // déjà partie
+    clearTimeout(x.t); enAttente.delete(id);
+    revenir(li);
+    li.querySelector('.case')?.setAttribute('aria-pressed', 'false');
+    majJournee(racine, { totalEnMoins: -1, retardEnMoins: -retard });
+    if (!li.isConnected) charger();
+    else toast('Remis');
   });
 }
 
@@ -533,7 +599,8 @@ function brancher() {
       if (!li) return;
       if (e.target.closest('.rond')) {
         if (li.dataset.genre === 'tache') return faite(li);
-        if (li.dataset.genre === 'echeance') { li.classList.add('cochee'); return action({ action: 'relance_reponse', id: li.dataset.id }, 'Réglé').then(() => charger()); }
+        // M7 : une échéance ne se ferme jamais en un appui sans « Annuler » : bandeau 4 s sur l'accueil, la fiche ailleurs
+        if (li.dataset.genre === 'echeance' && li.closest('.a4')) return faite(li);
       }
       actionsDe(li);
     };
@@ -595,12 +662,23 @@ function demarrer() {
   $('#ajouter').onclick = ajouter;
   appliquerReglages();
   // ECR20 : les gestes faits hors ligne partent au retour du réseau
-  window.addEventListener('online', () => viderFile((corps) => api('', corps)).then((n) => { if (n) { toast(`${n} geste${n > 1 ? 's' : ''} envoyé${n > 1 ? 's' : ''}`); charger(); } }));
+  // G3 : aussi au démarrage (avant la première lecture) et au retour sur l'appli, pas seulement à l'événement « online »
+  const envoyerFile = async () => {
+    if (navigator.onLine === false) return 0;
+    const n = await viderFile((corps) => api('', corps)).catch(() => 0);
+    if (n) toast(`${n} geste${n > 1 ? 's' : ''} envoyé${n > 1 ? 's' : ''}`);
+    return n;
+  };
+  window.addEventListener('online', () => envoyerFile().then((n) => { if (n) charger(); }));
   // 28/11 : chaque ouverture de l'appli lance aussi le tri des mails (le serveur ignore un appel trop rapproché) :
   // la boîte se range même si les robots planifiés ne passent pas
   const trier = () => fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { charger(); trier(); } });
-  charger('jour');
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { partirEnAttente(); return; } // une échéance réglée pendant les 4 s ne se perd pas
+    envoyerFile().finally(() => { charger(etat.vue, { garder: true }); trier(); });
+  });
+  addEventListener('pagehide', partirEnAttente);
+  envoyerFile().finally(() => charger('jour'));
   trier();
 }
 if (typeof document !== 'undefined' && document.getElementById('contenu')) demarrer();
