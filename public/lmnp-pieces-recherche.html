@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pièces : chercher et compter</title>
+<meta name="theme-color" content="#14532D">
+<link rel="icon" href="/icons/gestion.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/lmnp.css?v=8">
+<style>
+  /* Écran « Pièces » (08/12) : mêmes cartes et pastilles que le tableau d'avancement */
+  #app { max-width: 1120px; }
+  .haut h1 { margin: 8px 0 0; font-size: 30px; font-weight: 800; letter-spacing: -.6px; }
+  .haut p { margin: 6px 0 18px; color: var(--doux); font-size: 15px; }
+  .carte2 { background: var(--carte); border: 1px solid var(--trait); border-radius: 20px; padding: 18px 22px; margin-bottom: 16px; }
+  .carte2 h3 { margin: 0 0 4px; font-size: 19px; }
+  .carte2 p { margin: 0 0 12px; color: var(--doux); font-size: 14px; }
+  .feuille { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .feuille li { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14.5px; border-top: 1px solid var(--trait); padding-top: 8px; }
+  .feuille small, td small { color: var(--doux); font-weight: 400; }
+  .etat { white-space: nowrap; display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 700; }
+  .etat.rouge { background: var(--manque-fond); color: var(--manque); }
+  .etat.vert { background: var(--ok-fond); color: var(--ok); }
+  .etat.gris { background: var(--venir-fond); color: var(--doux); }
+  details summary { cursor: pointer; font-weight: 700; margin-bottom: 8px; }
+  a.lien { color: var(--accent); font-weight: 700; text-decoration: none; }
+  form.filtres { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+  form.filtres label { display: grid; gap: 4px; font-size: 13px; color: var(--doux); }
+  form.filtres input, form.filtres select { font: inherit; font-size: 15px; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); color: inherit; min-width: 140px; }
+  form.filtres button { font: inherit; font-weight: 700; padding: 9px 16px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; cursor: pointer; }
+  .gros { font-size: 28px; font-weight: 800; margin: 4px 0; }
+  .deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  td.txt, th.txt { text-align: left; }
+</style>
+</head>
+<body>
+<div id="app"><p class="charge">Chargement…</p></div>
+<script src="/lmnp-pieces-recherche.js?v=1"></script>
+</body>
+</html>

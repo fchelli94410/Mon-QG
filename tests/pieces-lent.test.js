@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import * as P from '../api/_pieces.js';
 import * as T from '../api/_pieces_taux.js';
 import { passerLent } from '../robots/pieces-lent.mjs';
+import { readFileSync } from 'node:fs';
 
 const MOD = '2026-11-02T00:00:00Z';
 const F = (id, nom = `${id}.pdf`, o = {}) => ({ id, nom, dossier: '01 - Immobilier/11.LMNP/115-Arles - André Benoît/1 - Achat, prêt et gros travaux', modifie: MOD, taille: 3e6, bien: 'arles', ...o });
@@ -105,7 +106,7 @@ test('point 1 : fiche faite depuis le texte rendu par le robot GitHub (empreinte
   assert.deepEqual(await P.ficheLente('jeton', { domaine: 'lmnp', an: 2026, id: 'LOC', texte, depot, ia: async () => { throw new Error('papier de locataire envoyé à une IA'); } }), { erreur: 'fichier hors de la pile lente' });
 });
 
-test('point 1 : robot de la voie lente : compteurs seulement dans le journal, pause sur refus de l’IA, arrêt après 6 refus de suite', async () => {
+test('point 1 : robot de la voie lente : compteurs seulement dans le journal, pause sur refus de l’IA, arrêt après 2 refus de suite (08/12 : moins de minutes payées)', async () => {
   const journal = [], pauses = [];
   const fichiers = Array.from({ length: 9 }, (_, i) => ({ id: 'f' + i, ext: 'pdf', taille: 1000 }));
   const reponses = ['ok', 'illisible', ...Array(7).fill('refus')];
@@ -121,9 +122,10 @@ test('point 1 : robot de la voie lente : compteurs seulement dans le journal, pa
   const c = await passerLent('lmnp', { an: '2026', appel, telecharger: async () => Buffer.from('%PDF-1.4 secret du client'), lireTexte: async () => ({ texte: 'texte', lu_par: 'texte du PDF' }), dormir: async (ms) => { pauses.push(ms); }, ecrireJournal: (l) => journal.push(l) });
   assert.equal(c.fiches, 1);
   assert.equal(c.illisibles, 1);
-  assert.equal(c.refusIA, 6, 'arrêt au 6e refus de suite');
-  assert.deepEqual(c.raisonsIA, { 'claude 429': 6 });
-  assert.equal(pauses.length, 5);
+  assert.equal(c.refusIA, 2, 'arrêt au 2e refus de suite');
+  assert.equal(c.arretIA, true, 'signale l’arrêt : les autres outils ne sont pas tentés');
+  assert.deepEqual(c.raisonsIA, { 'claude 429': 2 });
+  assert.equal(pauses.length, 1);
   assert.ok(journal.every((l) => !/secret|Coutant|\.pdf/.test(l)), 'jamais un nom ni un contenu dans le journal');
 });
 
@@ -176,4 +178,15 @@ test('08/12 : ancienne fiche « illisible : texte vide » relue une fois, la nou
   assert.equal(aLireLentement(nouvelle, { ...f, taille: 1000 }), true); // idée de Franck : un autre lecteur essaie
   assert.equal(aLireLentement({ ...nouvelle, erreur: 'illisible : texte vide, lu par le robot GitHub' }, { ...f, taille: 1000 }), false);
   assert.equal(aRelire({ id: 'B', modifie: f.modifie, erreur: 'illisible : texte vide, lu par le robot GitHub', lu_le: '2026-12-08T01:00:00Z', source: 'contenu' }, f), false);
+});
+
+test('08/12 (étude indexation) : pieces.yml s’arrête au 1er lot refusé par l’IA ou à 10 refus, sans rouge ni pause de 60 s', () => {
+  const y = readFileSync(new URL('../.github/workflows/pieces.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(y, /sleep 60/, 'plus de pause payée à attendre l’IA');
+  assert.match(y, /IA_TOT" -ge 10/);
+  assert.match(y, /STOP_IA=1; break/);
+  assert.match(y, /::warning::/);
+  const lent = readFileSync(new URL('../robots/pieces-lent.mjs', import.meta.url), 'utf8');
+  assert.match(lent, /if \(c\.arretIA\) \{ arretIA = true; break tous; \}/, 'voie lente : arrêt de tous les outils');
+  assert.doesNotMatch(lent, /c\.erreurs \|\| c\.refusIA/, 'un refus de l’IA ne met plus le robot en rouge');
 });

@@ -81,20 +81,25 @@ jobs:
           ANS="$AN"
           if [ -z "$AN" ]; then Y=$(TZ=Europe/Paris date +%Y); ANS="$Y"; [ "$(TZ=Europe/Paris date +%m%d)" -le 630 ] && ANS="$((Y-1)) $Y"; fi
           FIN=$(( $(date +%s) + 40*60 ))
+          # 08/12 (étude indexation) : du 05 au 08/12, 4 961 refus de l'IA sur 6 899 lectures et 765 minutes GitHub, surtout en
+          # attente (pause de 60 s, jusqu'à 10 lots refusés de suite). Désormais : un lot entièrement refusé, ou 10 refus dans le
+          # passage, = arrêt tout de suite, sans rouge (rien n'est perdu : la suite la nuit suivante). Rouge = vraie panne seulement.
+          IA_TOT=0; STOP_IA=0
           for A in $ANS; do
-          VIDE=0; REFUS=0
+          [ "$STOP_IA" = 1 ] && break
+          VIDE=0
           for i in $(seq 1 200); do
             [ "$(date +%s)" -ge "$FIN" ] && { echo "$A : 40 minutes écoulées : la suite au prochain tour"; break; }
             JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
             R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=pieces&domaine=$DOMAINE&an=$A" || echo '{}')
             echo "$A $i : $(echo "$R" | jq -c "$COMPTEURS" 2>/dev/null || echo 'réponse illisible')"
             [ "$(echo "$R" | jq -r '.fin // empty' 2>/dev/null)" = "true" ] && break
-            # 07/12 (point 1) : lot où l'IA a tout refusé = pause de 60 s, sans compter comme passage vide ; 10 de suite = arrêt (alerte)
-            if [ "$(echo "$R" | jq -r '(.lues // 0) > 0 and ([.erreurs[]? | select(.erreur | test("^ia indisponible"))] | length) == .lues' 2>/dev/null)" = "true" ]; then
-              REFUS=$((REFUS+1)); [ "$REFUS" -ge 10 ] && { echo "10 lots de suite refusés par l'IA : arrêt (alerte, raisons ci-dessus)"; exit 1; }
-              sleep 60; continue
+            N_IA=$(echo "$R" | jq -r '[.erreurs[]? | select(.erreur | test("^ia indisponible"))] | length' 2>/dev/null || echo 0)
+            IA_TOT=$((IA_TOT + ${N_IA:-0}))
+            if [ "$(echo "$R" | jq -r '(.lues // 0) > 0 and ([.erreurs[]? | select(.erreur | test("^ia indisponible"))] | length) == .lues' 2>/dev/null)" = "true" ] || [ "$IA_TOT" -ge 10 ]; then
+              echo "::warning::$DOMAINE $A : l'IA refuse ($IA_TOT refus dans ce passage, raisons ci-dessus) : arrêt pour ne pas payer de minutes à attendre, la suite la nuit suivante"
+              STOP_IA=1; break
             fi
-            REFUS=0
             # règle 5 : passage sans fiche nouvelle (réponse illisible, rien lu, ou tout le lot en échec hors scans) ; 3 de suite = arrêt et alerte
             if [ "$(echo "$R" | jq -r '(.lues // 0) > 0 and (([.erreurs[]? | select(.erreur | test("^(illisible|quarantaine)") | not)] | length) < .lues)' 2>/dev/null)" = "true" ]; then VIDE=0; else VIDE=$((VIDE+1)); fi
             [ "$VIDE" -ge 3 ] && { echo '3 passages de suite sans fiche nouvelle : arrêt (alerte)'; exit 1; }

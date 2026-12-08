@@ -1,0 +1,104 @@
+// Écran « Pièces » (08/12/2026, « go » de Franck après l'étude d'indexation) : chercher et compter les pièces lues
+// (api/_compta_pieces.js, public/lmnp-pieces-recherche.js). Rien deviné : montants lus sur la pièce, « à vérifier » sous le seuil,
+// sans fiche compté à part (jamais 0 €), papier de locataire jamais montré, lecture seule.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import * as R from '../api/_compta_pieces.js';
+import { depotMemoire } from '../api/_pieces.js';
+
+const fichiers = [
+  { id: 'A1', nom: '2026-01-12 - Facture électricité - Bien A.pdf', dossier: 'Immo/Bien A/Charges', bien: 'ba' },
+  { id: 'A2', nom: '2026-02-12 - Facture électricité - Bien A.pdf', dossier: 'Immo/Bien A/Charges', bien: 'ba' },
+  { id: 'B1', nom: '2026-02-03 - Assurance - Bien B.pdf', dossier: 'Immo/Bien B/Assurance', bien: 'bb' },
+  { id: 'B2', nom: 'scan.pdf', dossier: 'Immo/Bien B/Divers', bien: 'bb' },
+  { id: 'C1', nom: 'Acte notarié.pdf', dossier: 'Immo/Bien B/Achat', bien: 'bb' },
+  { id: 'L1', nom: 'Bail.pdf', dossier: 'Immo/Bien A/Locataires/Dupont', bien: 'ba' }
+];
+const fiches = [
+  { id: 'A1', nom: fichiers[0].nom, fournisseur: 'Électricité Énergie', montant_centimes: 6050, periode: '2026-01', date_piece: '2026-01-12', bien: 'ba', type_doc: 'elec', confiance: 0.95, erreur: null },
+  { id: 'A2', nom: fichiers[1].nom, fournisseur: 'Electricite Energie', montant_centimes: 7000, periode: '2026-02', date_piece: null, bien: 'ba', type_doc: 'elec', confiance: 0.9, erreur: null },
+  { id: 'B1', nom: fichiers[2].nom, fournisseur: 'Assureur Sûr', montant_centimes: null, periode: '2026', date_piece: '2026-02-03', bien: 'bb', type_doc: 'pno', confiance: 0.5, erreur: null },
+  { id: 'B2', nom: 'scan.pdf', erreur: 'ia indisponible (claude 429)' }
+];
+const liste = { fichiers, biens: [{ id: 'ba', nom: 'Bien A' }, { id: 'bb', nom: 'Bien B' }], docs: { ba: [{ id: 'elec', nom: 'Facture d’électricité' }], bb: [{ id: 'pno', nom: 'Assurance PNO' }] } };
+const depot = () => { const d = depotMemoire(fiches); d.etat.set('pieces-liste:lmnp:2026', liste); return d; };
+const AUJ = { aujourdhui: '2026-12-08' };
+
+test('pièces : comptes justes (fiche, à vérifier, sans fiche, protégé) et totaux lus sur les pièces seulement', async () => {
+  const r = await R.recherchePieces({ domaine: 'lmnp', an: 2026 }, { depot: depot(), ...AUJ });
+  assert.deepEqual(r.compte, { suivis: 6, fiche: 2, 'à vérifier': 1, 'sans fiche': 2, 'protégé': 1 });
+  assert.deepEqual(r.total, { nombre: 3, total_centimes: 13050, sans_montant: 1 }, 'sans montant lu = pas compté à 0 €, signalé');
+  assert.equal(r.lignes.find((l) => l.id === 'B1').etat, 'à vérifier', 'confiance sous le seuil');
+  assert.ok(!JSON.stringify(r).includes('Dupont'), 'papier de locataire jamais montré');
+  assert.deepEqual(r.sansFiche.map((s) => s.id).sort(), ['B2', 'C1']);
+  assert.equal(r.lignes.find((l) => l.id === 'A1').type_nom, 'Facture d’électricité');
+  assert.equal(r.lignes.find((l) => l.id === 'A1').bien_nom, 'Bien A');
+});
+
+test('pièces : filtres marchand (sans accents ni casse), bien, mois, année, type ; regroupements', async () => {
+  const d = depot();
+  const elec = await R.recherchePieces({ domaine: 'lmnp', an: 2026, q: 'electricite' }, { depot: d, ...AUJ });
+  assert.equal(elec.total.nombre, 2);
+  assert.equal(elec.total.total_centimes, 13050);
+  const fev = await R.recherchePieces({ domaine: 'lmnp', an: 2026, mois: '2026-02' }, { depot: d, ...AUJ });
+  assert.deepEqual(fev.lignes.map((l) => l.id).sort(), ['A2', 'B1'], 'mois = date de la pièce, sinon période mensuelle');
+  assert.equal((await R.recherchePieces({ domaine: 'lmnp', an: 2026, bien: 'bb' }, { depot: d, ...AUJ })).total.nombre, 1);
+  assert.equal((await R.recherchePieces({ domaine: 'lmnp', an: 2026, type: 'elec' }, { depot: d, ...AUJ })).total.nombre, 2);
+  assert.equal((await R.recherchePieces({ domaine: 'lmnp', an: 2026, mois: '2026' }, { depot: d, ...AUJ })).total.nombre, 3);
+  const tout = await R.recherchePieces({ domaine: 'lmnp', an: 2026 }, { depot: d, ...AUJ });
+  assert.deepEqual(tout.parMois.map((g) => [g.cle, g.nombre]), [['2026-01', 1], ['2026-02', 2]]);
+  assert.deepEqual(tout.choix.mois, ['2026-01', '2026-02']);
+});
+
+test('pièces : liste pas encore faite = incomplet (jamais « 0 pièce ») ; outil ou année refusés', async () => {
+  const r = await R.recherchePieces({ domaine: 'perso', an: 2026 }, { depot: depot(), ...AUJ });
+  assert.equal(r.incomplet, true);
+  assert.match(r.message, /pas encore faite/);
+  assert.match((await R.recherchePieces({ domaine: 'inconnu' }, { depot: depot(), ...AUJ })).erreur, /outil inconnu/);
+  assert.match((await R.recherchePieces({ domaine: 'lmnp', an: 1999 }, { depot: depot(), ...AUJ })).erreur, /hors bornes/);
+});
+
+test('pièces : lien OneDrive seulement pour une pièce suivie ; identifiant refusé', async () => {
+  const fe = async (u) => ({ ok: true, json: async () => ({ webUrl: 'https://onedrive.example/x?u=' + encodeURIComponent(u) }) });
+  assert.match((await R.lienPiece('jeton', 'A1', { depot: depot(), fetch: fe })).url, /^https:\/\/onedrive/);
+  assert.deepEqual(await R.lienPiece('jeton', 'ZZZZZ', { depot: depot(), fetch: fe }), { erreur: 'pièce inconnue' });
+  assert.deepEqual(await R.lienPiece('jeton', '../x', { depot: depot(), fetch: fe }), { erreur: 'identifiant refusé' });
+});
+
+test('pièces : route GET seulement, garde de session, écriture refusée', async () => {
+  const rep = () => { const r = { statusCode: 0, corps: null, entetes: {}, setHeader(k, v) { this.entetes[k] = v; }, end() {} }; return r; };
+  const send = (res, s, c) => { res.statusCode = s; res.corps = c; };
+  const r1 = rep();
+  await R.opPieces('pieces-recherche', { method: 'GET', url: '/api/home?op=pieces-recherche&domaine=lmnp&an=2026&q=assur' }, r1, { send, guard: () => true, depot: depot() });
+  assert.equal(r1.statusCode, 200);
+  assert.equal(r1.corps.total.nombre, 1);
+  const r2 = rep();
+  await R.opPieces('pieces-recherche', { method: 'POST', url: '/api/home?op=pieces-recherche' }, r2, { send, guard: () => true, depot: depot() });
+  assert.equal(r2.statusCode, 405);
+  const r3 = rep(); let garde = 0;
+  await R.opPieces('pieces-recherche', { method: 'GET', url: '/api/home?op=pieces-recherche' }, r3, { send, guard: () => { garde++; return false; }, depot: depot() });
+  assert.equal(garde, 1);
+  assert.equal(r3.statusCode, 0, 'sans session : la garde a déjà répondu');
+  const r4 = rep();
+  await R.opPieces('pieces-ouvrir', { method: 'GET', url: '/api/home?op=pieces-ouvrir&id=A1' }, r4, { send, guard: () => true, jetonServeur: async () => null, depot: depot() });
+  assert.equal(r4.statusCode, 503);
+});
+
+test('pièces : page (public/lmnp-pieces-recherche.js) montre les nombres reçus, échappe le texte, lie /pieces et Mes comptes', async () => {
+  const r = await R.recherchePieces({ domaine: 'lmnp', an: 2026 }, { depot: depot(), ...AUJ });
+  r.lignes[0].fournisseur = '<script>alert(1)</script>';
+  const ctx = { globalThis: {}, URLSearchParams };
+  vm.runInNewContext(readFileSync(new URL('../public/lmnp-pieces-recherche.js', import.meta.url), 'utf8'), ctx);
+  const page = ctx.globalThis.QGPieces.html(r);
+  assert.match(page, /3 pièces · 130,50/);
+  assert.match(page, /1 pièce\(s\) sans montant lu/);
+  assert.match(page, /6 fichiers suivis : 2 avec fiche, 1 à vérifier, 2 sans fiche, 1 papiers de locataire/);
+  assert.ok(!page.includes('<script>alert'), 'texte échappé');
+  assert.match(page, /op=pieces-ouvrir&id=/);
+  const inc = ctx.globalThis.QGPieces.html(await R.recherchePieces({ domaine: 'perso', an: 2026 }, { depot: depot(), ...AUJ }));
+  assert.match(inc, /pas encore faite/);
+  assert.match(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'), /"source": "\/pieces"/);
+  assert.match(readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8'), /href="\/pieces"/);
+});

@@ -243,6 +243,8 @@
       <section class="bas">
         <div class="carte2"><h3>Tableau d’avancement</h3><p>Les étapes de la méthode, les exigences (Code et Réel), les échéances, les lois et les préalables, tous calculés.</p>
           <a class="lien" href="/suivi">Voir le tableau d’avancement →</a></div>
+        <div class="carte2"><h3>Pièces : chercher et compter</h3><p>Toutes les pièces déjà lues, par marchand, bien et mois, avec le nombre et le total lu sur les pièces.</p>
+          <a class="lien" href="/pieces">Chercher une pièce →</a></div>
         <div class="carte2"><h3>Sites et sources</h3><p>Une ligne par site (adresse de connexion, identifiant, mode, module, paiement, ta description) et ce qu’on va chercher sur chacun.</p>
           <a class="lien" href="/sites">Voir les sites →</a></div>
         <div class="carte2"><h3>Chiffres communs</h3><p>Loyers, prêts, copropriété, salaire du gérant, PER : écrits une seule fois, partagés par les 4 outils.</p>
