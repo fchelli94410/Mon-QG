@@ -110,3 +110,30 @@ test('pieces.yml : entrée « retirer » isolée', async () => {
   assert.match(y, /  fiches:\n    if: \$\{\{ !inputs\.fiche && !inputs\.retirer \}\}/);
   assert.equal((y.match(/always\(\) && !inputs\.fiche && !inputs\.retirer/g) || []).length, 5);
 });
+
+test('retirer (base réelle simulée) : filtres exacts, contrôle avant fiche, lignes relues ; identifiant douteux refusé', async () => {
+  const appels = [];
+  process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://exemple.supabase.co';
+  const avaitCle = 'SUPABASE_SERVICE_KEY' in process.env; if (!avaitCle) process.env.SUPABASE_SERVICE_KEY = 'cle-test';
+  try {
+    const { depotSupabase } = await import('../api/_pieces.js');
+    const d = depotSupabase({ fetch: async (u, i) => { appels.push([decodeURIComponent(String(u)), i.method || 'GET']); return { ok: true, text: async () => (String(u).includes('select=') ? JSON.stringify([{}]) : '') }; } });
+    assert.deepEqual(await d.retirer('01ABC!X'), { fiches: 1, etats: 1 });
+    assert.deepEqual(appels.map(([u, m]) => m + ' ' + u.replace(/^.*\/rest\/v1\//, '')), [
+      'DELETE qg_etat?select=cle&cle=in.("facture:01ABC!X","controle:01ABC!X")',
+      'DELETE qg_pieces?select=id&id=eq.01ABC!X',
+      'DELETE qg_etat?cle=like.pieces-liste:*'
+    ]);
+    await assert.rejects(() => d.retirer('a,b)'), /refusé/);
+    await assert.rejects(() => d.retirer(''), /refusé/);
+  } finally { if (!avaitCle) delete process.env.SUPABASE_SERVICE_KEY; }
+});
+
+test('retirer : OneDrive en erreur = rien retiré, erreur dite', async () => {
+  const { retirerFichesSupprimees } = await import('../api/_pieces_taux.js');
+  const d = depotMemoire([fiche]);
+  const r = await retirerFichesSupprimees('at', ['A1'], { depot: d, existe: async () => { throw new Error('OneDrive a répondu 503'); } });
+  assert.equal(r.retires.length, 0);
+  assert.match(r.refuses[0].raison, /503/);
+  assert.ok(d.lignes.has('A1'));
+});

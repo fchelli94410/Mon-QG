@@ -162,11 +162,15 @@ export async function retirerFichesSupprimees(at, ids, { depot = depotSupabase()
   const liste = [...new Set((ids || []).map((x) => String(x).trim()).filter(Boolean))];
   if (!liste.length || liste.length > 10) return { erreur: 'donner 1 à 10 identifiants OneDrive' };
   const retires = [], refuses = [];
+  // une panne en cours de route est dite, avec ce qui a déjà été retiré (jamais un 500 muet)
   for (const id of liste) {
-    if (await voir(id)) { refuses.push({ id, raison: 'fichier encore dans OneDrive : rien retiré' }); continue; }
-    const avant = (await depot.lire([id])).get(id);
-    if (!avant) { refuses.push({ id, raison: 'aucune fiche gardée' }); continue; }
-    await depot.retirer(id); retires.push({ id, nom: avant.nom });
+    try {
+      if (await voir(id)) { refuses.push({ id, raison: 'fichier encore dans OneDrive : rien retiré' }); continue; }
+      const avant = (await depot.lire([id])).get(id);
+      const n = await depot.retirer(id); // nombre de lignes effacées LU dans la réponse de la base
+      if (!n || !n.fiches) { refuses.push({ id, raison: avant ? 'fiche non effacée par la base' : 'aucune fiche gardée', ...(n && n.etats ? { facture_controle_effaces: n.etats } : {}) }); continue; }
+      retires.push({ id, nom: (avant && avant.nom) || null, facture_controle_effaces: n.etats });
+    } catch (e) { refuses.push({ id, raison: 'erreur : ' + String((e && e.message) || e).slice(0, 120) }); }
   }
   return { retires, refuses };
 }
