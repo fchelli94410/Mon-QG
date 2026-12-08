@@ -6,7 +6,7 @@
 import crypto from 'node:crypto';
 import { PRENOM } from '../_config.js';
 
-export const SEUIL_MEME = 0.8; // à partir d'ici : c'est la même chose, on met à jour
+export const SEUIL_MEME = 0.9; // à partir d'ici : c'est la même chose, on met à jour (TAC3, 08/12/2026 : 0,8 → 0,9)
 export const SEUIL_DOUTE = 0.5; // entre les deux : question Oui/Non
 
 const VIDES = new Set(`le la les l un une des du de d au aux et ou a à en est sont pour par sur sous dans avec sans pas plus
@@ -113,6 +113,20 @@ export function nomPropreCommun(a, b) {
   return [...nomsPropres(a)].some((m) => B.has(m) && !VIDES_PROPRES.has(m));
 }
 
+// 08/12 (relecture G1) : marques qui distinguent deux choses du même nom (« loyer 1 » / « loyer 2 », « SCI A » / « SCI B »,
+// « n°1 » / « n°2 ») : nombres et lettres capitales isolées. mots() retire chiffre seul et lettre seule, la similarité ne les voit pas.
+export function marques(s) {
+  const out = [];
+  for (const w of String(s || '').replace(/(^|[^\p{L}])\p{L}[’'`]/gu, '$1 ').split(/[^\p{L}\p{N}]+/u)) {
+    if (/\d/.test(w)) out.push(w.toLowerCase().replace(/^0+(?=\d)/, ''));
+    else if (/^[A-Z]$/.test(w)) out.push(w.toLowerCase());
+  }
+  return out.sort().join(' ');
+}
+export const marquesDifferentes = (a, b) => marques(a) !== marques(b);
+// Clé unique d'une tâche ouverte : l'empreinte + les marques (« Payer loyer 2 » ne retombe plus sur « Payer loyer 1 »).
+export const cleTexte = (s) => [empreinte(s), marques(s)].filter(Boolean).join(' #');
+
 // Verdict pour une nouvelle chose face aux choses ouvertes du même genre.
 // Renvoie { verdict: 'meme' | 'doute' | 'nouveau', element, score }.
 export function comparer(texte, existants, lireTexte = (x) => x.titre) {
@@ -122,7 +136,7 @@ export function comparer(texte, existants, lireTexte = (x) => x.titre) {
     const s = similarite(texte, lireTexte(e));
     if (s > score) { score = s; meilleur = e; }
   }
-  if (meilleur && score >= SEUIL_MEME) return { verdict: 'meme', element: meilleur, score };
+  if (meilleur && score >= SEUIL_MEME && !marquesDifferentes(texte, lireTexte(meilleur))) return { verdict: 'meme', element: meilleur, score };
   if (meilleur && score >= SEUIL_DOUTE) return { verdict: 'doute', element: meilleur, score };
   // 03/12 : même nom propre (Binance, AG2R…) : doute, que l'IA tranche (juge.js) avant de déranger Franck
   const parNom = (existants || []).find((e) => nomPropreCommun(texte, lireTexte(e)));
