@@ -10,7 +10,7 @@ const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim(
 const cle = () => crypto.createHash('sha256').update('mon-qg-coffre-lmnp-v1|' + (process.env.MICROSOFT_CLIENT_SECRET || '') + '|' + (process.env.APP_PASSWORD || '')).digest();
 export const SITES = {
   ohm: 'OHM Énergie', orange: 'Orange', redsfr: 'RED by SFR', cleerz: 'Cleerz', airbnb: 'Airbnb', abritel: 'Abritel',
-  etcgestion: 'ETC Gestion (syndic Saint-Maurice)', axa: 'AXA'
+  etcgestion: 'ETC Gestion (syndic)', axa: 'AXA'
 };
 const BIENS = ['Tous', ...CONFIG_LMNP.biens.filter((b) => b.type === 'bien').map((b) => b.nomCourt)]; // config/lmnp.json // « Tous » = un seul compte pour plusieurs biens
 

@@ -2,7 +2,7 @@
 // Les règles et les chiffres sont côté serveur (api/_perso.js) ; « Ce qui manque » vient de api/_gestion.js (catalogue perso).
 (function () {
   const app = document.getElementById('app');
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); const PRENOM = esc((window.QG_REGLAGES || {}).prenom || ''); // 07/12 (T13) : lu dans public/reglages.js
   const eur = (n) => (n == null ? '–' : Math.round(n).toLocaleString('fr-FR') + ' €');
   const dateFr = (iso) => String(iso || '').split('-').reverse().join('/');
   let onglet = new URLSearchParams(location.search).get('o') || 'manque';
@@ -35,7 +35,7 @@
   }
   async function charger() {
     // 20/11 (audit) : le revenu de gérant affiché d'abord est celui « sans salaire » (environ 1 500 €), pas la cible pour tout utiliser le Pinel
-    try { d = await api('/api/perso'); gerant = d.a2026.sansSalaire.revenuGerant || 0; estimation = null; }
+    try { d = await api('/api/perso'); gerant = d.anEstime.sansSalaire.revenuGerant || 0; estimation = null; }
     catch (e) { if (e.message === 'connexion') return; d = { erreur: window.QG_lisible(e.message) }; }
     rendu();
   }
@@ -71,7 +71,10 @@
     try { commun = await api('/api/commun'); } catch (e) { if (e.message === 'connexion') return; commun = { erreur: window.QG_lisible(e.message) }; }
     if (onglet === 'commun') rendu();
   }
-  const OUTIL = { lmnp: 'LMNP', perso: 'Perso', fci: 'FCI', chelsy: 'Chelsy Invest' };
+  // 07/12 (T13) : noms des sociétés lus dans public/reglages.js (écrit depuis config/gestion.json)
+  const SOCS = (window.QG_REGLAGES || { societes: [] }).societes;
+  const GERANT = (SOCS.find((x) => x.gerant) || { court: 'ta société' }).court;
+  const OUTIL = Object.assign({ lmnp: 'LMNP', perso: 'Perso' }, Object.fromEntries(SOCS.map((x) => [x.id, x.nom])));
   function vueCommun() {
     if (!commun) return '<p class="charge">Lecture de la base commune…</p>';
     if (commun.erreur) return `<div class="bloc"><p class="erreur">${esc(commun.erreur)}</p></div>`;
@@ -111,8 +114,8 @@
     };
   }
 
-  function vue2025() {
-    const a = d.a2025;
+  function vueClose() {
+    const a = d.anClos;
     // 04/12 : un point réglé (« regle » dans config/perso.json) n'est plus compté dans « À faire »
     const points = a.points.filter((p) => !p.regle).map((p) => `<div class="point"><b>${esc(p.titre)}</b>${p.gain ? ` — <b>${eur(p.gain)}</b> à récupérer${p.id === 'per' ? ' (estimation)' : ''}` : ''}<br>
       <span class="sous">${esc(p.detail)}</span><br><span>➜ ${esc(p.action)}</span></div>`).join('');
@@ -127,7 +130,7 @@
       <tr class="tot"><td>Revenu imposable</td><td>${eur(a.revenuImposable)}</td></tr>
       <tr><td>Impôt (barème, après décote)</td><td>${eur(a.avis.impot)}</td></tr>
       <tr><td>Avec la réduction Pinel</td><td>${eur(a.avecPinel.reste)}</td></tr></tbody></table>
-      <p class="sous">${a.controleOk && a.rejoue && !a.rejoue.ecarts.length ? `✅ Refait depuis les cases de ta déclaration (1GB, 4BA, 6DE) : revenu ${eur(a.rejoue.revenuImposable)}, impôt ${eur(a.rejoue.impot)}, exactement ton avis.` : `❌ Écart avec l’avis : ${esc(((a.rejoue && a.rejoue.ecarts) || []).join(' ; ') || 'à vérifier')}.`} Sources : avis et déclaration ${anC()} (OneDrive, 31 - Impôts).</p></section>${vueAvantDepot(anC())}${vue2044((d.d2044 || []).find((x) => x.annee === anC()))}${vueDri3916(anC())}${vueComparaison((d.comparaisons || []).find((x) => x.annee === anC()))}`;
+      <p class="sous">${a.controleOk && a.rejoue && !a.rejoue.ecarts.length ? `✅ Refait depuis les cases de ta déclaration (1GB, 4BA, 6DE) : revenu ${eur(a.rejoue.revenuImposable)}, impôt ${eur(a.rejoue.impot)}, exactement ton avis.` : `❌ Écart avec l’avis : ${esc(((a.rejoue && a.rejoue.ecarts) || []).join(' ; ') || 'à vérifier')}.`} Sources : avis et déclaration ${anC()} (OneDrive, dossier des impôts).</p></section>${vueAvantDepot(anC())}${vue2044((d.d2044 || []).find((x) => x.annee === anC()))}${vueDri3916(anC())}${vueComparaison((d.comparaisons || []).find((x) => x.annee === anC()))}`;
   }
 
   // 05/12 (faille A06) : déclaration des revenus fonciers 2044, chaque ligne à recopier sur impots.gouv
@@ -159,12 +162,12 @@
       <table class="calcul"><tbody>${x.disparues.map((e) => ligne(e, e.explication ? '✓ Disparue' : '❌ Disparue')).join('')}${x.nouvelles.map((e) => ligne(e, '＋ Nouvelle')).join('')}${x.variations.map((e) => ligne(e, '≠ Montant très différent')).join('')}</tbody></table></section>`;
   }
 
-  function vue2026() {
-    const a = d.a2026, e = estimation || a.sansSalaire;
+  function vueEstimee() {
+    const a = d.anEstime, e = estimation || a.sansSalaire;
     const anS = anE() + 1; // la déclaration des revenus de l'année estimée se fait au printemps suivant
     // 04/12 (audit M4) : le champ = revenu de gérant AVANT plan retraite ; premier affichage et « Calculer » donnent le même résultat
     return `${alerteOneDrive(estimation || d)}${vueAvantDepot(anE())}<section class="bloc"><h2>Ton impôt ${anE()} (estimation)</h2>
-      <p class="sous">Revenus connus (mis à jour le 20/11/2026) : ${a.connus.map((c) => `${esc(c.libelle)} ${eur(c.montant)}`).join(' ; ')}. Plan retraite AG2R : ${eur(a.per)}, déduit du revenu de gérant. Barème ${d.bareme}${d.bareme < anE() ? ` en attendant celui de ${anE()}` : ''}.</p>
+      <p class="sous">Revenus connus : ${a.connus.map((c) => `${esc(c.libelle)} ${eur(c.montant)}`).join(' ; ')}. Plan retraite : ${eur(a.per)}, déduit du revenu de gérant. Barème ${d.bareme}${d.bareme < anE() ? ` en attendant celui de ${anE()}` : ''}.</p>
       <form id="f-gerant" class="champ"><label>Revenu de gérant ${anE()} (après cotisations, avant plan retraite) <input inputmode="decimal" value="${String(e.revenuGerant).replace('.', ',')}"></label><button class="btn">Calculer</button></form>
       ${erreurGerant ? `<p class="erreur">${esc(erreurGerant)}</p>` : ''}
       <table class="calcul"><tbody>
@@ -179,7 +182,7 @@
       <tr class="tot"><td>Impôt dû pour ${anE()}</td><td>${eur(e.totalAPayer)}</td></tr></tbody></table>
       <p class="sous">Impôt dû pour l’année, avant ce qui est déjà prélevé à la source ou versé en acompte : le solde à payer (ou rembourser) sera sur l’avis.</p>
       ${(a.aCompleter || []).map((t) => `<p class="erreur">⚠ ${esc(t)}</p>`).join('')}
-      <p class="phrase">Sans salaire de FCI (environ ${eur(a.revenuGerantSansSalaire)} de revenu de gérant après plan retraite, ${eur(a.sansSalaire.revenuGerant)} avant), tu perds ${eur(a.sansSalaire.pinelPerdu)} de Pinel. Il faudrait environ <b>${eur(a.cible)}</b> de revenu de gérant avant le 31/12 pour tout utiliser, mais les cotisations dépasseraient sans doute le gain.</p>
+      <p class="phrase">Sans salaire de ${esc(GERANT)} (environ ${eur(a.revenuGerantSansSalaire)} de revenu de gérant après plan retraite, ${eur(a.sansSalaire.revenuGerant)} avant), tu perds ${eur(a.sansSalaire.pinelPerdu)} de Pinel. Il faudrait environ <b>${eur(a.cible)}</b> de revenu de gérant avant le 31/12 pour tout utiliser, mais les cotisations dépasseraient sans doute le gain.</p>
       <p class="sous">${esc(a.noteGerant || '')}</p></section>
       <section class="bloc"><h2>Pour la déclaration de mai ${anS}</h2><ul class="points">
       ${a.comptesEtranger.map((c) => `<li>${c.aDeclarer ? '⚠' : '✓'} ${esc(c.nom)} : ${c.aDeclarer ? `${c.crypto ? 'compte d’actifs numériques' : 'compte'} à l’étranger à déclarer (${esc(c.amende || '')})` : 'rien à déclarer'}</li>`).join('')}
@@ -223,10 +226,10 @@
   function vueLoiFinances() {
     const l = d.loiFinances;
     if (!l) return '';
-    return `<section class="bloc"><h2>Loi de finances 2027 : ${esc(l.statut || '')}</h2>
+    return `<section class="bloc"><h2>Loi de finances de l’an prochain : ${esc(l.statut || '')}</h2>
       ${(l.alertes || []).map((a) => `<p>⚠ ${esc(a)}</p>`).join('')}
       ${l.etape ? `<p class="sous">${esc(l.etape)}</p>` : ''}
-      <ul class="points">${(l.mesures || []).map((m) => `<li>${m.applicable ? '✅' : '⏳'} <b>${esc(m.sujet)}</b> : ${esc(m.texte)}${m.effet ? `<br><span class="sous">Pour Franck : ${esc(m.effet)}</span>` : ''}</li>`).join('')}</ul>
+      <ul class="points">${(l.mesures || []).map((m) => `<li>${m.applicable ? '✅' : '⏳'} <b>${esc(m.sujet)}</b> : ${esc(m.texte)}${m.effet ? `<br><span class="sous">Pour ${PRENOM} : ${esc(m.effet)}</span>` : ''}</li>`).join('')}</ul>
       <p class="sous">Suivi du ${esc(l.verifieLe || '?')} — ${esc(l.source || '')}</p></section>`;
   }
 
@@ -247,13 +250,15 @@
     return `<section class="bloc"><h2>Indépendants (DRI) et comptes à l’étranger (3916) ${an}</h2><table class="calcul"><tbody>
       <tr><td>DSAE Affilié au régime des indépendants</td><td>${val(r.cases.DSAE)}</td></tr>
       <tr><td>DSEC Rémunération de gérant brute de cotisations</td><td>${val(r.cases.DSEC)}</td></tr>
+      ${r.dsecCalculee ? `<tr><td>DSEC d’après les comptes (${r.dsecCalculee.validee ? 'règle validée' : 'à vérifier'})</td><td>${r.dsecCalculee.bas === r.dsecCalculee.haut ? val(r.dsecCalculee.bas) : `${val(r.dsecCalculee.bas)} à ${val(r.dsecCalculee.haut)}`}</td></tr>` : ''}
+      ${r.dsecTotal ? `<tr><td>DSEC avec ${esc(r.dsecTotal.autres.map((a) => a.societe).join(', '))} (${r.dsecTotal.haut == null ? 'incomplet : cotisations inconnues' : 'à vérifier'})</td><td>${r.dsecTotal.haut == null ? `au moins ${val(r.dsecTotal.bas)}` : r.dsecTotal.bas === r.dsecTotal.haut ? val(r.dsecTotal.bas) : `${val(r.dsecTotal.bas)} à ${val(r.dsecTotal.haut)}`}</td></tr>` : ''}
       <tr><td>DSAA Dividendes soumis à cotisations</td><td>${val(r.cases.DSAA)}</td></tr>
       <tr><td>8UU Compte à l’étranger</td><td>${val(t.case8UU)}</td></tr>
       ${t.comptes.map((c) => `<tr><td>3916 : ${esc(c.nom)} (${esc(c.type)}${c.ouvert ? `, ouvert en ${c.ouvert}` : ''})</td><td>à déclarer</td></tr>`).join('')}</tbody></table>
       ${[...r.points, ...t.points].map((p) => `<p class="sous">• ${esc(p.titre)} : ${esc(p.detail)}</p>`).join('')}
       ${(r.aCollecter || []).map((c) => `<p class="sous">📥 À collecter : ${esc(c.quoi)} : ${esc(c.ou)}.</p>`).join('')}
       ${ko.length ? `<p class="sous">❌ ${ko.map((c) => esc(c.nom)).join(' ; ')}</p>` : ''}
-      ${!ko.length && r.controles.length ? `<p class="sous">DRI vraisemblable (${r.controles.map((c) => esc(c.nom)).join(' ; ')}) : les cases sont celles de la déclaration, aucun calcul indépendant à comparer (pas vert).</p>` : ''}
+      ${!ko.length && r.controles.length && !(r.dsecTotal && r.dsecTotal.haut == null) ? `<p class="sous">DRI vraisemblable (${r.controles.map((c) => esc(c.nom)).join(' ; ')}) : ${!r.dsecCalculee ? 'pas de calcul sur les comptes à comparer' : r.dsecCalculee.validee ? 'DSEC comparée aux comptes' : 'règle de calcul de la DSEC pas encore validée'} (pas vert).</p>` : ''}
       ${!ko.length && t.controles.length ? `<p class="sous">${t.source ? `✅ 3916 comparé : cases comparées : ${t.controles.map((c) => esc(c.nom)).join(' ; ')}.` : 'Pas encore de 3916 déposé à comparer (pas vert).'}</p>` : ''}</section>`;
   }
 
@@ -265,19 +270,17 @@
       const c = doc.cases.filter((x) => x.etat === 'manque');
       if (c.length) lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span>${esc(doc.nom)}<br><span class="ou">${esc(doc.ou)}</span></span><span class="quand">${esc(c.map((x) => x.libelle).join(', '))}</span></li>`);
     }
-    return `${window.LMNPJeu && window.LMNPJeu.alerte ? '<p>' + window.LMNPJeu.alerte(manque) + '</p>' : ''}<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants ${AN}</h2><p class="sous">Comparés à ton OneDrive (31 - Impôts).</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
+    return `${window.LMNPJeu && window.LMNPJeu.alerte ? '<p>' + window.LMNPJeu.alerte(manque) + '</p>' : ''}<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants ${AN}</h2><p class="sous">Comparés à ton OneDrive (dossier des impôts).</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
   }
 
   // Étape 3 (20/11) : les papiers de la déclaration du printemps suivant, reçus ou attendus, et l'impôt de l'année estimé
-  const RELANCE_FIDELIANCE = '2026-12-08'; // mention ponctuelle : n'est plus affichée après cette date
   const ICONE = { ok: '✅', a_venir: '⏳', manque: '⚠', a_verifier: '🔎', introuvable: '✖' };
   function vueCourant() {
-    const e = d.a2026.sansSalaire;
+    const e = d.anEstime.sansSalaire;
     // 04/12 (audit M10) : la mention datée de la relance disparaît après sa date ; la phrase entière, après l'année estimée
-    const relance = new Date() <= new Date(RELANCE_FIDELIANCE + 'T23:59:59') ? ` (relance du ${dateFr(RELANCE_FIDELIANCE)})` : '';
-    const conseil = new Date().getFullYear() <= anE() ? ` Ne pas te rémunérer en ${anE()} : à faire confirmer par Fideliance${relance}.` : '';
-    const tete = `${alerteOneDrive(d)}<section class="bloc"><h2>Au fil de l’eau</h2><p class="sous">Chaque papier fiscal qui arrive par mail (relevé fiscal des banques, attestation PER, intérêts d’emprunt, reçu de don) est rangé tout seul dans « 31 - Impôts/Revenus ${anE()} », avec un nom clair. Les autres sont à télécharger : la liste dit où.</p>
-      <p class="phrase">Impôt ${anE()} estimé sans salaire de FCI : <b>${eur(e.impotFinal)}</b> (Pinel perdu : ${eur(e.pinelPerdu)}).${conseil}</p></section>`;
+    const rel = d.anEstime.conseilRelance && new Date() <= new Date(d.anEstime.conseilRelance + 'T23:59:59') ? ` (relance du ${String(d.anEstime.conseilRelance).split('-').reverse().join('/')})` : ''; const conseil = new Date().getFullYear() <= anE() && d.anEstime.conseil ? ` ${esc(String(d.anEstime.conseil).replace(/\.?$/, rel + '.'))}` : ''; // 07/12 (T13) : conseil lu dans config/perso.json
+    const tete = `${alerteOneDrive(d)}<section class="bloc"><h2>Au fil de l’eau</h2><p class="sous">Chaque papier fiscal qui arrive par mail (relevé fiscal des banques, attestation PER, intérêts d’emprunt, reçu de don) est rangé tout seul dans le dossier des impôts « Revenus ${anE()} », avec un nom clair. Les autres sont à télécharger : la liste dit où.</p>
+      <p class="phrase">Impôt ${anE()} estimé sans salaire de ${esc(GERANT)} : <b>${eur(e.impotFinal)}</b> (Pinel perdu : ${eur(e.pinelPerdu)}).${conseil}</p></section>`;
     if (!manque) return tete + '<p class="charge">Lecture de OneDrive…</p>';
     if (manque.erreur) return tete + `<div class="bloc"><p class="erreur">${esc(manque.erreur)}</p></div>`;
     const lignes = [];
@@ -307,8 +310,8 @@
   function rendu() {
     let corps = '';
     ongletAnnee();
-    if (onglet === 'cloture') corps = chiffres(vue2025);
-    else if (onglet === 'encours') corps = chiffres(vue2026);
+    if (onglet === 'cloture') corps = chiffres(vueClose);
+    else if (onglet === 'encours') corps = chiffres(vueEstimee);
     else if (/^\d{4}$/.test(onglet)) corps = chiffres(() => ''); // ancien lien : en attente des chiffres pour choisir l'année
     else if (onglet === 'manque') corps = vueManque();
     else if (onglet === 'collecte') corps = window.OuTrouver.html(manque, 'de tes impôts perso');

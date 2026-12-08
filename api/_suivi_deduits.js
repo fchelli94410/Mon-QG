@@ -17,6 +17,7 @@
 // DÉDUIT minore le prix ; l'ARD pas encore imputé (stock H) ne le minore pas ; tant que les travaux ajoutés au prix à la vente ne
 // sont pas connus, la minoration chiffrée est un maximum.
 
+import { PRENOM } from './_config.js';
 /** @param {any} x */ const entier = (x) => Number.isInteger(x);
 /** @param {any} x */ const positif = (x) => entier(x) && x >= 0;
 const PLAFOND_EUROS = 1e13; // 1e15 centimes, sous Number.MAX_SAFE_INTEGER (≈ 9e15)
@@ -303,7 +304,7 @@ export function propositionRepartition(hist) {
   }
   const fin = ans[ans.length - 1], hFin = hist.liasse[fin] && hist.liasse[fin].H;
   return {
-    statut: 'proposition', appliquee: false, aDeciderPar: 'Franck', annees, ardFin: { ...ard }, au: `${fin}-12-31`, hLiasse: hFin ?? null,
+    statut: 'proposition', appliquee: false, aDeciderPar: `${PRENOM}`, annees, ardFin: { ...ard }, au: `${fin}-12-31`, hLiasse: hFin ?? null,
     ecartLiasse: hFin == null ? null : Object.values(ard).reduce((s, x) => s + x, 0) - hFin, // arrondis à l'euro des plaquettes (1 € fin 2020)
     methode: 'différé né (C) au prorata des dotations de chaque bien dans l’année ; différé imputé (G) au prorata du différé restant de chaque bien ; départ : différé par bien fin 2020 (prouvé)'
   };
@@ -314,11 +315,11 @@ export function questionRepartition(h, hist, prop) {
   if (!h || h.repartitionDecidee || !prop || prop.impossible) return null;
   const ans = Object.keys(prop.annees), e = (/** @type {number} */ c) => `${(c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
   return {
-    cle: 'lmnp|repartition-differe-39c', a_decider_par: 'Franck', annees: ans,
+    cle: 'lmnp|repartition-differe-39c', a_decider_par: `${PRENOM}`, annees: ans,
     question: `Comment répartir entre les biens l'amortissement différé (art. 39 C) de ${ans[0]} à ${ans[ans.length - 1]} ?`,
-    pourquoi: 'Fideliance a tenu un seul état 39 C pour tous les biens ensemble : aucune pièce ne dit quel bien a différé ou imputé quoi. Sans cette répartition, le déduit par bien (qui baisse le prix d’achat en cas de vente, art. 150 VB III du CGI) reste inconnu.',
+    pourquoi: 'Le cabinet a tenu un seul état 39 C pour tous les biens ensemble : aucune pièce ne dit quel bien a différé ou imputé quoi. Sans cette répartition, le déduit par bien (qui baisse le prix d’achat en cas de vente, art. 150 VB III du CGI) reste inconnu.',
     proposition: { methode: prop.methode, deduitParAn: Object.fromEntries(ans.map((y) => [y, Object.fromEntries(Object.entries(prop.annees[y]).map(([n, x]) => [n, e(/** @type {any} */ (x).deduit)]))])), ecartLiasse: prop.ecartLiasse == null ? null : e(prop.ecartLiasse), ardFin: Object.fromEntries(Object.entries(prop.ardFin).map(([n, c]) => [n, e(c)])), au: prop.au, totalLiasse: prop.hLiasse == null ? null : e(prop.hLiasse) },
-    consigne: 'PROPOSITION seulement : ne rien appliquer sans la décision de Franck ; sa réponse s’écrit dans config/lmnp.json › deduitsHistorique.repartitionDecidee (méthode, date, ses mots), puis noter_journal.'
+    consigne: `PROPOSITION seulement : ne rien appliquer sans la décision de ${PRENOM} ; sa réponse s’écrit dans config/lmnp.json › deduitsHistorique.repartitionDecidee (méthode, date, ses mots), puis noter_journal.`
   };
 }
 

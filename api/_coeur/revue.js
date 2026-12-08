@@ -7,7 +7,7 @@
 // Questions fermées seulement, jamais en double (clé unique), une seule revue par semaine.
 
 import { jourParis, ajouterJours, jourSemaine } from './dates.js';
-import { unJourAReproposer } from './regles.js';
+import { PRENOM } from '../_config.js';
 
 const court = (s, n = 48) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 
@@ -57,18 +57,9 @@ export async function revueDimanche(c, { lecteurs = {}, forcer = false } = {}) {
     if (nouvelle) bilan.expediteurs++;
   }
 
-  // T6 — « Un jour » depuis plus de 30 jours
+  // T6 — « Un jour » depuis plus de 30 jours : la même fonction que le passage de chaque jour (TAC6, unJour.js)
   const taches = await c.base.lire('qg_taches', { statut: 'ouverte' });
-  for (const t of unJourAReproposer(taches, auj)) {
-    const { nouvelle } = await c.poserQuestion({
-      cle: `unjour:${t.id}:${t.un_jour_depuis}`,
-      texte: `« ${court(t.titre)} » attend dans « Un jour » depuis plus de 30 jours : on la date, on la jette ou on la garde ?`,
-      choix: ['Demain', 'Dans une semaine', 'Poubelle', 'Garder'],
-      action: { type: 'un_jour', tache: t.id },
-      contexte: { titre: court(t.titre), sous: 'Dans « Un jour » depuis plus de 30 jours : on la date, on la jette ou on la garde ?' }
-    });
-    if (nouvelle) bilan.un_jour++;
-  }
+  bilan.un_jour = await (await import('./unJour.js')).poserUnJour(c, auj);
 
   // D1/D2 — tout dossier a un objectif de fin (03/12 : plus de tri Projets / Suivis) : 3 propositions au plus par semaine
   if (lecteurs.projets) {
@@ -115,7 +106,7 @@ export async function revueDimanche(c, { lecteurs = {}, forcer = false } = {}) {
 export async function proposerObjectif(p) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) return null;
-  const consigne = `Propose l'objectif de fin de ce projet de Franck, en UNE phrase courte au passé composé ou en résultat observable (ex. « Appartement Suffren vendu et acte signé », « Contrat 2027 signé avec Cleerz »). Pas de verbe à l'infinitif, pas de conseil. Projet : « ${p.titre} »${p.detail ? ` — où on en est : ${p.detail}` : ''}. Réponds UNIQUEMENT en JSON : {"objectif":"..."}`;
+  const consigne = `Propose l'objectif de fin de ce projet de ${PRENOM}, en UNE phrase courte au passé composé ou en résultat observable (ex. « Appartement vendu et acte signé », « Contrat signé avec la conciergerie »). Pas de verbe à l'infinitif, pas de conseil. Projet : « ${p.titre} »${p.detail ? ` — où on en est : ${p.detail}` : ''}. Réponds UNIQUEMENT en JSON : {"objectif":"..."}`;
   for (const model of [...new Set([process.env.GEMINI_TEXT_MODEL, 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'].filter(Boolean))]) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: consigne }] }], generationConfig: { temperature: 0, maxOutputTokens: 120, responseMimeType: 'application/json' } }) });

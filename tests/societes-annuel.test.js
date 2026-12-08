@@ -214,7 +214,8 @@ test('S7 : liquidation de décembre passée en janvier N+1 : écart sur le net �
 });
 
 test('S7 : périodicité inconnue ou période manquante = à compléter ; montant illisible = refusé', () => {
-  const p = rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodicite: null } }, fecTVA(), decl, { an: 2026 });
+  const sansLue = { 2024: FCI.tva.periodiciteLue['2024'] }; // 08/12 : périodicité 2026 de Franck retirée pour simuler une année sans source
+  const p = rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodicite: null, periodiciteLue: sansLue } }, fecTVA(), decl, { an: 2026 });
   assert.equal(p.etat, 'a_completer', 'une période « 2026 » sans formulaire lu ne prouve pas une CA12 : périodicité jamais devinée');
   assert.equal(p.ok, false);
   assert.ok(p.aCollecter.some((x) => x.qui === 'Franck' && /périodicité/.test(x.quoi)));
@@ -255,4 +256,77 @@ test('tâches de Franck : Test Compta Demat du FEC N seulement après la clôtur
   assert.ok(ids.includes('test-compta-demat:fci:2026') && ids.includes('test-compta-demat:chelsy:2026') && ids.includes('tva-sie:chelsy'));
   for (const x of t) assert.equal(x.faite, false);
   for (const x of t.filter((y) => /Test Compta Demat/.test(y.titre))) assert.ok(x.date >= '2027-01-01', 'datée après la clôture');
+});
+
+// 08/12 (S1, n° FEC de Franck) : FEC 2026 tenu sur les VRAIS relevés de FCI (compte courant janvier-octobre, excédent
+// janvier-avril) et sur l'estimation de Chelsy : tous les contrôles locaux verts. PieceRef = nom du relevé lu (pièce de
+// banque), « Bilan N-1 » pour l'extourne, « Estimation N » pour les lignes encore estimées ; CompteLib jamais vide.
+test('S1 : FEC 2026 réel de FCI et de Chelsy conforme (PieceRef et CompteLib remplis depuis leur source)', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const D = new URL('./donnees/releves-fci-2026/', import.meta.url);
+  const f = readdirSync(D);
+  const lit = (n) => ({ nom: `${n.replace('.txt', '')} - Releve CA - FCI.pdf`, texte: readFileSync(new URL(n, D), 'utf8') });
+  const releves = { '512001': f.filter((n) => /^2026-/.test(n)).map(lit), '512200': f.filter((n) => /^excedent-/.test(n)).map(lit) };
+  for (const [op, cfg, rel] of [['fci', FCI, releves], ['chelsy', CHELSY, null]]) {
+    const t = await comptaTenue(op, 2026, rel ? { releves: rel } : {});
+    assert.deepEqual(t.erreurs, [], op);
+    const r = controleConformiteFEC(t.texte, { an: 2026, siren: cfg.identite.siren, societe: op, op });
+    for (const c of r.controles) assert.ok(c.ok, `${op} ${c.id} : ${c.detail}`);
+    const lignes = t.texte.trim().split('\n').slice(1).map((l) => l.split('\t'));
+    assert.ok(lignes.every((c) => c[8] && c[8] !== 'relevé'), `${op} : chaque ligne porte sa pièce`);
+    if (op === 'fci') {
+      assert.ok(lignes.some((c) => c[0] === 'BQ' && c[8] === '2026-10 - Releve CA - FCI'), 'pièce = relevé d’octobre');
+      assert.ok(lignes.some((c) => c[0] === 'OD' && c[8] === 'Bilan 2025'), 'extourne : bilan 2025');
+    }
+    // un seul libellé par compte, celui de la balance 2025 quand le compte y est (relecture 2e agent)
+    const vus = new Map(); for (const c of lignes) { if (vus.has(c[4])) assert.equal(c[5], vus.get(c[4]), `${op} : compte ${c[4]} avec deux libellés`); vus.set(c[4], c[5]); }
+    for (const b of cfg.liasse.annees['2025'].balance) if (b.lib && vus.has(String(b.num))) assert.equal(vus.get(String(b.num)), b.lib, `${op} : libellé de ${b.num} = balance`);
+    assert.ok(lignes.filter((c) => c[0] === 'EST').every((c) => c[8] === 'Estimation 2026'), `${op} : lignes estimées dites estimées`);
+  }
+});
+
+test('S1 : relevé sans nom de fichier → pièce « à vérifier » et point écrit, jamais « relevé » muet', async () => {
+  const { readFileSync } = await import('node:fs');
+  const texte = readFileSync(new URL('./donnees/releves-fci-2026/2026-01.txt', import.meta.url), 'utf8');
+  const t = await comptaTenue('fci', 2026, { releves: { '512001': [{ nom: '', texte }] } });
+  assert.ok(t.texte.includes('relevé sans nom (à vérifier)'));
+  assert.ok(t.points.some((p) => /sans nom de fichier/.test(p.titre)));
+});
+
+test('rejeu 2025 (08/12) : affectation FCI 2025 lue dans la décision signée du 04/06/2026 = comptes (perte 41 421,75 € en autres réserves)', async () => {
+  const { balanceVersComptes } = await import('../api/_liasse_is.js');
+  const r = liasseSociete(FCI, 2025, null);
+  const comptes = balanceVersComptes(FCI.liasse.annees['2025'].balance).comptes;
+  const s = await suiviAnnuel('fci', FCI, 2025, { r, comptes, lire: async () => ({}), aujourdhui: '2026-12-08' });
+  const af = s.approbation.affectation;
+  assert.equal(s.approbation.resultat, -41422, 'comptes annuels en euros entiers ; la décision est comparée au centime au résultat de la balance');
+  assert.equal(af.decidee, true);
+  assert.deepEqual(af.erreurs, []);
+  assert.deepEqual(af.lignes, [{ vers: '106800', montant: 41421.75, libelle: 'Perte imputée sur les réserves' }]);
+  assert.match(af.source, /2026-06-04 - FCI - Décision affectation résultat 2025\.pdf/);
+  assert.ok(af.points.some((p) => /décidée le 04\/06\/2026/.test(p.titre)));
+  assert.ok(!s.taches.some((t) => /décider l’affectation/.test(t.titre)), 'plus de tâche « décider » pour 2025');
+});
+
+test('affectation lue : résultat différent des comptes, résultat absent ou source vide = pas de décision prise pour vraie', async () => {
+  const bal = { '101300': { debit: 0, credit: 100000 }, '512000': { debit: 90000, credit: 0 }, '606000': { debit: 10000, credit: 0 } };
+  const cfg = (d) => ({ approbation: { ...FCI.approbation, decisionsLues: { 2025: d } } });
+  const run = async (d) => (await suiviAnnuel('fci', cfg(d), 2025, { r: null, comptes: bal, lire: async () => ({}) })).approbation.affectation;
+  assert.match((await run({ reste: '106800', resultat: -99, source: 'doc' })).erreurs[0], /≠ comptes/);
+  assert.match((await run({ reste: '106800', source: 'doc' })).erreurs[0], /sans le résultat/);
+  assert.equal((await run({ reste: '106800', resultat: -100, source: '' })).decidee, false);
+  const notee = (await suiviAnnuel('fci', cfg({ reste: '106800', resultat: -100, source: 'doc' }), 2025, { r: null, comptes: bal, lire: async () => ({ reste: '119000' }) })).approbation.affectation;
+  assert.equal(notee.lignes[0].vers, '119000', 'décision notée dans l’outil passe devant');
+  assert.ok(notee.erreurs.some((e) => /différente de la décision signée/.test(e)), 'mais la contradiction est dite');
+});
+
+test('relecture (08/12) : l’à-nouveau 2026 de FCI suit la décision signée 2025 (perte en autres réserves, pas en report à nouveau)', async () => {
+  const { decisionOuverture, aNouveaux } = await import('../api/_ecritures.js');
+  assert.equal(decisionOuverture(FCI, 2026).reste, '106800');
+  const { affecter } = await import('../api/_ecritures.js');
+  const a = affecter(FCI.liasse.annees['2025'].balance, decisionOuverture(FCI, 2026));
+  const s = Object.fromEntries(a.soldes.map((x) => [x.num, x.solde]));
+  assert.equal(s['106800'], -130178.83);
+  assert.ok(!Object.keys(s).some((n) => n.startsWith('119')));
+  void aNouveaux;
 });

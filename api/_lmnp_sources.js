@@ -59,7 +59,7 @@ export async function lireFECs(at, an, { close = false } = {}) {
   const bon = (f) => (f && !f.rejete && !f.nonLu ? f : null);
   const alertes = [];
   if (prec && prec.nonLu) alertes.push(`FEC ${an - 1} non lu (${prec.erreur}) : provisions du 31/12/${an - 1} pas vérifiées (risque de charge déduite deux fois)`);
-  if (cour && cour.nonLu) alertes.push(`FEC ${an} non lu (${cour.erreur}) : comparaison au centime avec Fideliance pas faite`);
+  if (cour && cour.nonLu) alertes.push(`FEC ${an} non lu (${cour.erreur}) : comparaison au centime avec le cabinet pas faite`);
   const fecRejetes = [prec, cour].filter((f) => f && f.rejete).map((f) => ({ code: 'fec_rejete', detail: `${f.nom} pas utilisé : ${f.anomalies.slice(0, 3).map((a) => a.detail).join(' ; ')}` }));
   const notesFEC = [bon(prec), bon(cour)].filter(Boolean).flatMap((f) => (f.remarques || []).map((r) => (r === SEP_NON_REGLEMENTAIRE
     ? `FEC non conforme : séparateur ; — à redemander au cabinet (${f.nom})` : `${f.nom} : ${r}`)));

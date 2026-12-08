@@ -13,12 +13,13 @@
 import { enCSV, lireCSV, montantCSV, dateFR, eurosCSV, ecrituresCSV, debitCredit, exportComplet, relireExport, fusionRegistres, PREFIXE } from './_conservation.js';
 import { exportPDF, pdfDepuisLignes, verifierPDF, euros } from './_export_pdf.js';
 import { masquerObjet, secretsRestants } from './_secret.js';
+import { PRENOM } from './_config.js';
 
 export const CELLULE_MAX = 32000; // Excel : 32 767 caractères au plus par case
 export const TABLES = /** @type {Record<string, string>} */ ({
   qg_taches: 'tâches (ouvertes, faites, supprimées)',
   qg_relances: 'attentes et relances',
-  qg_questions: 'questions posées à Franck',
+  qg_questions: `questions posées à ${PRENOM}`,
   qg_dossiers: 'dossiers',
   qg_historique: 'journal des changements : versions avant / après de chaque modification, qui, quand',
   qg_mails_suivis: 'mails suivis',
@@ -211,7 +212,7 @@ function lisezMoi({ fichiers, lignes, rec, manques, version, le, signalements = 
     'À garder 10 ans (art. L123-22 du Code de commerce ; 6 ans au sens fiscal, art. L102 B du LPF).', '', 'QUOI EST OÙ', ''];
   const n = (/** @type {string} */ f) => (f in lignes ? ` (${lignes[f]} lignes)` : '');
   l.push('compta/ : la comptabilité');
-  for (const f of Object.keys(fichiers).filter((x) => x.startsWith('compta/')).sort()) l.push(`  ${f}${n(f)} : ${f.includes('ecritures-') ? 'toutes les lignes d’écriture du FEC (une société, une année)' : f.endsWith('pieces.csv') ? 'chaque pièce avec sa fiche et son empreinte SHA-256 (sha256sum ou Get-FileHash -Algorithm SHA256 redonnent la même)' : 'décisions de classement prises par Franck (fichiers de décisions)'}`);
+  for (const f of Object.keys(fichiers).filter((x) => x.startsWith('compta/')).sort()) l.push(`  ${f}${n(f)} : ${f.includes('ecritures-') ? 'toutes les lignes d’écriture du FEC (une société, une année)' : f.endsWith('pieces.csv') ? 'chaque pièce avec sa fiche et son empreinte SHA-256 (sha256sum ou Get-FileHash -Algorithm SHA256 redonnent la même)' : `décisions de classement prises par ${PRENOM} (fichiers de décisions)`}`);
   l.push('tables/ : une copie lisible de chaque table de la base');
   for (const f of Object.keys(fichiers).filter((x) => /^tables\//.test(x)).sort()) l.push(`  ${f}${n(f)} : ${TABLES[f.slice(7, -4)] || 'table'}`);
   l.push(`chiffres-connus.csv${n('chiffres-connus.csv')} : chiffres notés (année, libellé, montant, source, date)`,
@@ -247,13 +248,22 @@ export function relireTout(fichiers, { compta, propres, chiffres }) {
   };
   for (const [f, t] of Object.entries(fichiers)) {
     if (f.endsWith('.pdf')) { const v = verifierPDF(t); if (!v.ok) ecarts.push(...v.ecarts.map((e) => `${f} : ${e}`)); voir(f, Buffer.isBuffer(t) ? t.toString('latin1') : String(t), { formes: true }); continue; }
+    // 08/12 (n° 14, export du 08/12 refusé : « longs/qg_discussions/127-echanges.txt : secret trouvé », journal du robot ; la
+    // ligne 127 n'a pas été lue) : une case trop longue rangée dans longs/ est relue avec la MÊME règle que dans son CSV (texte
+    // JSON : chaque texte à part, comme masquerObjet l'a masqué). Lue en un seul texte, une liste d'échanges masquée champ par
+    // champ ressortait en « secret » (cause supposée, reproduite sur un exemple : « mot de passe :\n•••• » écrit en JSON sur une ligne).
+    const enCases = (/** @type {string[]} */ cases) => {
+      const textes = [];
+      for (const c of cases) {
+        let j = null;
+        if (/^[[{]/.test(c)) try { j = JSON.parse(c); } catch { j = null; }
+        if (j && typeof j === 'object') { (function tous(/** @type {any} */ x, p = 0) { if (typeof x === 'string') textes.push(x); else if (x && typeof x === 'object' && p < 12) for (const [k, y] of Object.entries(x)) { textes.push(k); tous(y, p + 1); } })(j); } else textes.push(c);
+      }
+      return textes;
+    };
+    if (f.startsWith('longs/') && f.endsWith('.txt')) { for (const x of enCases([String(t).replace(/^\uFEFF/, '')])) voir(f, x); continue; }
     if (!f.endsWith('.csv')) { voir(f, String(t)); continue; }
-    const textes = [];
-    for (const l of lireCSV(String(t)).lignes) for (const c of Object.values(l)) {
-      let j = null;
-      if (/^[[{]/.test(c)) try { j = JSON.parse(c); } catch { j = null; }
-      if (j && typeof j === 'object') { (function tous(/** @type {any} */ x, p = 0) { if (typeof x === 'string') textes.push(x); else if (x && typeof x === 'object' && p < 12) for (const [k, y] of Object.entries(x)) { textes.push(k); tous(y, p + 1); } })(j); } else textes.push(c);
-    }
+    const textes = enCases(lireCSV(String(t)).lignes.flatMap((l) => Object.values(l)));
     for (const x of textes) voir(f, x);
   }
   return { ok: !ecarts.length, ecarts, signalements: [...new Set(signalements)].slice(0, 200) };

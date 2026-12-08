@@ -19,7 +19,7 @@ raccourci. Rien ne se code tant que ce n'est pas écrit et validé.
 
 | N° | Étape | Livrable | Validé quand |
 |---|---|---|---|
-| 1 | Cadrage | Note de cadrage (objectif, périmètre, rôles, ce que Franck fait encore à la main, définition de « terminé », contraintes, risques, planning) | Franck la signe |
+| 1 | Cadrage | Note de cadrage (objectif, périmètre, rôles, ce que Franck fait encore à la main, définition de « terminé », contraintes, risques, planning, **budget mensuel maximum des services payants et compte qui paie chacun**) | Franck la signe |
 | 2 | Cahier des charges | Exigences numérotées, priorisées, testables | Franck le signe |
 | 3 | Spécifications fonctionnelles | Écrans, règles de calcul, cas particuliers | Franck les signe |
 | 4 | Spécifications techniques | Architecture, données, robots, sécurité | Franck valide la synthèse |
@@ -65,6 +65,30 @@ chiffre, date ou fait dont l'exigence a besoin, écris :
    faux vert.
 Une exigence sans ces 4 réponses n'est pas signable.
 
+**Règle du budget (obligatoire, décision de Franck du 03/11/2026, redite le 08/12/2026) :** le maximum se fait
+gratuitement, d'abord par l'abonnement Claude de Franck, puis par les offres gratuites. Une clé API payée à part
+(console.anthropic.com) n'est PAS l'abonnement : elle est payante. Un service payant n'est proposé que si le gratuit
+ne suffit pas, avec son coût mesuré par mois, ce qu'il apporte et ce que perd l'option gratuite ; rien de payant n'est
+activé sans l'accord de Franck. Le cadrage contient le tableau du budget (service, compte qui paie, coût mesuré,
+plafond mensuel, date de l'accord) ; budget par défaut des services payants en plus de l'abonnement : 0 €.
+
+**Règle du service extérieur (obligatoire, ajoutée le 08/12/2026 après la panne de la clé API Claude et du quota gratuit Gemini) :**
+le cahier des charges a UNE exigence numérotée par service extérieur (IA, clé API, hébergement, base, quota gratuit),
+qui écrit :
+1. qui paie, sur quel compte, et le coût mesuré par mois (lu sur une facture ou une console, sinon « à relever ») ;
+2. une méthode de secours essayée pour de vrai, qui ne dépend pas du même portefeuille ni du même quota ;
+3. une alerte à Franck AVANT que le crédit ou le quota soit vide, avec un seuil chiffré (par défaut : 80 % d'un quota
+   consommé ou premier refus « quota dépassé » du jour ; moins de 20 % du dernier rechargement ou moins de 7 jours
+   de crédit au rythme des 7 derniers jours) ;
+4. ce que l'outil affiche pendant la panne (« en panne : crédit vide depuis le … », travail en attente compté),
+   jamais un faux vert.
+
+**Règle du choix de méthode (obligatoire, ajoutée le 08/12/2026) :** avant chaque chantier, écris au moins 3 façons
+de faire, avec pour chacune la fiabilité, la vitesse, qui paie et combien par mois. Choisis dans l'ordre : la plus
+fiable, puis la plus rapide, puis la moins chère. Note le choix, les options écartées et le coût dans le journal des
+décisions et dis-le à Franck en une ligne. Dès qu'une méthode tombe en panne, refais cette comparaison avant de
+réparer. Toute nouvelle méthode ou tout changement de méthode demande l'accord de Franck avant d'être lancé.
+
 ## 3. Vérité des informations
 
 - Rien n'est deviné. Toute information affichée est un enregistrement : valeur + source (ligne de relevé, pièce avec
@@ -93,6 +117,9 @@ Une exigence sans ces 4 réponses n'est pas signable.
 - Une remise au propre ne change aucun résultat : tous les tests restent verts.
 - Index des fichiers, index des documents et cartographie tenus à jour (un test échoue si un fichier n'est pas décrit).
 - Jamais « fait » ou « tout passe » sans la commande lancée et son résultat.
+- Chaque écran marche sur ordinateur ET sur téléphone (responsive design, ou une version adaptée à chaque appareil) : avant toute mise en ligne, capture
+  automatique de chaque écran touché en largeur téléphone (390 px) et ordinateur (1440 px) ; rien ne dépasse, rien
+  n'est coupé, tout se touche du doigt. Un écran qui ne passe pas sur les deux n'est pas « fait ».
 
 ## 5. Mettre en ligne (étape 9)
 
@@ -109,7 +136,7 @@ Une exigence sans ces 4 réponses n'est pas signable.
   Microsoft ou FranceConnect ; aucun accès automatique aux impôts.
 - L'accord de Franck est nécessaire seulement pour envoyer, supprimer ou payer. Les mails partent en brouillon.
 - Les interdits sont bloqués techniquement (tests, permissions), pas seulement écrits.
-- Coûts : on choisit toujours d'abord une solution gratuite, sinon la moins chère. Si un outil payant est
+- Coûts : on choisit toujours d'abord une solution gratuite (l'abonnement Claude de Franck compris), sinon la moins chère. Si un outil payant est
   nécessaire pour que la solution marche bien, reste à jour ou ait du sens, Claude le présente à Franck : ce
   que c'est, le prix par mois, pourquoi, et l'option gratuite avec ce qu'elle perd. C'est Franck qui tranche ;
   rien de payant n'est activé sans son accord.

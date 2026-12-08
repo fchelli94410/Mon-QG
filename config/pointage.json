@@ -330,12 +330,26 @@
   ]
  ],
  "enseignes": ["amazon", "amzn", "ikea", "boulanger", "bricorama", "mr bricolage", "bricomarche", "leroy", "castorama", "cdiscount", "darty", "monoprix", "auchan", "carrefour", "intermarche", "gifi", "action", "foir", "marche aux affaires", "coffee", "sfr", "orange", "free", "edf", "ohm", "axa"],
+ "noteRechercheMails": "08/12 : mot cherché dans Outlook (api/_compta_cibler.js) quand le libellé bancaire abrège le marchand : abrégé → mot écrit dans les mails",
+ "rechercheMails": {"amzn": "amazon", "amz": "amazon"},
+ "noteRechercheMailsSans": "08/12 (Franck, « go » 19 h 38) : débits jamais cherchés dans les mails : ils se justifient par un contrat, un échéancier ou un avis (impôts, taxes, cotisations, prêts, assurances). Chèques et retraits d'espèces aussi (le relevé ne dit pas à qui). Les fournisseurs à contrat (5e élément true de fournisseurs) sont aussi écartés. Ils restent « à justifier » tant que le pointage ne lit pas leur échéancier.",
+ "rechercheMailsSans": {"re": "\\b(?:ch[eè]que|chq|cheq)(?=[\\s.:#n°]*\\d)|^\\s*(?:ch[eè]que|chq|cheq)\\b|\\bremise (?:de )?(?:ch[eè]ques?|chq)\\b|\\bretraits?\\b|\\bdab\\b|\\b(?:retrait|versement)s? (?:d.)?esp[eè]ces\\b|imp[oô]ts?|dgfip|tr[ée]sor public|finances publiques|urssaf|\\btaxes?\\b|cotisations? (?:sociales|urssaf|retraite|madelin)|[ée]ch[ée]ance pr[eê]t|pr[eê]t immo|remboursement pr[eê]t|assurance|mutuelle|pr[ée]voyance", "f": "i"},
  "comptesMixtes": {
   "re": "^(N26|Soci[ée]t[ée] G[ée]n[ée]rale|Trade Republic|FCI)",
   "f": ""
  },
  "pisteLmnp": {
   "re": "amazon|amzn|ikea|leroy|brico|castorama|boulanger|darty|gedimat|point p|conforama|maisons du monde|but |alloVoisins|yoojo|cleerz|conciergerie|airbnb|abritel|smoobu|edf|ohm|orange|sfr|free|accm|axa|matera|citya|sdc |syndic|cabinet poulet|baltard|fideliance|impots|dgfip|taxe|vir(ement)? (emis|instantane|sepa|web|inst)|virement (vers|emis)|^vir |plomb|serrur|electric|menage|linge|pressing"
+ },
+ "notePoint3": "07/12 (point 3) : achatsEnLigne = achats en ligne d'un compte mixte ou d'un compte de comptesAchatsPerso qui, sans facture rangée, sont à rattacher par marchand (décision de la personne, écran des marchands) ; avant, « perso probable » était écrit dans le code. Chaque règle de sansFacture est validée une fois par la personne sur cet écran.",
+ "noteMixte": "08/12, décision de Franck (« beaucoup trop de choses, je peux cocher à peine 10 cases ») : une dépense sans papier d'un compte mixte ou un achat en ligne compte en perso par défaut, avec cette raison, tant qu'aucune facture LMNP, FCI ou Chelsy n'est rangée. Règle à valider une fois sur l'écran des marchands. La personne ne coche « pro » que pour un marchand dont elle est sûre. Retirer ce réglage = plus de défaut (chaque marchand à décider).",
+ "sansFactureMixte": "perso par défaut (compte mixte, aucune facture rangée)",
+ "achatsEnLigne": {
+  "re": "amazon|amzn"
+ },
+ "comptesAchatsPerso": {
+  "re": "^Cr[ée]dit Agricole",
+  "f": ""
  },
  "villes": [
   [
@@ -360,9 +374,10 @@
   ]
  ],
  "entrees": {
-  "note": "06/12 (COL12) : entrées d'argent des comptes LMNP (api/_lmnp_entrees.js). plateformes : [nom, mots du libellé bancaire] ; pisteMixte : entrée d'un compte mixte qui ressemble à du LMNP (sinon perso probable jusqu'à seuilMixte euros, question au-delà) ; societes : comptes jugés par etat_gestion.",
+  "note": "06/12 (COL12) : entrées d'argent des comptes LMNP (api/_lmnp_entrees.js). emetteursGeneriques (point 6, 07/12) : mots d'intermédiaire ou génériques : un émetteur qui en contient un (ou d'un seul mot) n'a pas de décision groupée, question à l'unité. plateformes : [nom, mots du libellé bancaire] ; pisteMixte : entrée d'un compte mixte qui ressemble à du LMNP (sinon perso probable jusqu'à seuilMixte euros, question au-delà) ; societes : comptes jugés par etat_gestion.",
   "plateformes": [["Airbnb", { "re": "airbnb" }], ["Booking", { "re": "booking" }], ["Abritel", { "re": "abritel|homeaway|vrbo" }], ["Cleerz", { "re": "cleerz" }]],
   "seuilMixte": 300,
+  "emetteursGeneriques": { "re": "^(paypal|lydia|stripe|wise|revolut|sumup|paylib|wero|remb|rembt|remboursement|refund|retour|avoir|virement|vir|sepa|inst|instantane|re|recu|gutschrift|transfer|transfert|n26|bunq)$" },
   "pisteMixte": { "re": "airbnb|booking|abritel|homeaway|vrbo|loyer|caution|d[ée]p[oô]t de garantie|locataire|location|cleerz|conciergerie|smoobu|baltard|poulet" },
   "societes": { "re": "^(FCI|Chelsy)" }
  }

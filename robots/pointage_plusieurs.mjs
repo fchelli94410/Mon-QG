@@ -25,9 +25,9 @@ const cents = (x) => Math.round(Number(x) * 100);
 /**
  * @param {any[]} resultat lignes du pointage (débits), modifiées sur place
  * @param {string[]} justifs chemins des papiers LMNP (« LMNP26/Arles/2026-03-02 - … - 900,00 € - Arles.pdf »)
- * @param {{ accepte?: (papier: string, ligne: any) => boolean, exclu?: (papier: string) => boolean, echeanciers?: Record<string, any> }} [o]
+ * @param {{ accepte?: (papier: string, ligne: any) => boolean, exclu?: (papier: string) => boolean, echeanciers?: Record<string, any>, groupeOk?: (lignes: any[]) => boolean }} [o]
  */
-export function unPapierPlusieursDebits(resultat, justifs, { accepte = () => true, exclu = () => false, echeanciers = {} } = {}) {
+export function unPapierPlusieursDebits(resultat, justifs, { accepte = () => true, exclu = () => false, echeanciers = {}, groupeOk = () => true } = {}) {
   echeanciers = echeanciers || {};
   const servis = new Set(resultat.flatMap((l) => (l.statut === 'justifié' && l.justif ? String(l.justif).split(' + ') : l.candidat ? [l.candidat] : [])));
   const fs = (justifs || []).filter((j) => !exclu(j)).map((j) => {
@@ -41,7 +41,9 @@ export function unPapierPlusieursDebits(resultat, justifs, { accepte = () => tru
   // relecture du 06/12 : un papier déjà servi ET son double (.pdf et .msg du même papier : memePapier) ne servent plus
   for (const f of fs) if (servis.has(f.nom)) prendre(f);
   // 1) somme exacte de 2 ou 3 débits
-  unPourPlusieurs(resultat, fs, pris, prendre, { fenetre: FENETRE, serre: SERRE, accepte: (f, l) => accepte(f.nom, l) });
+  // point 3 (07/12) : les débits d'un groupe viennent du même compte (essai sur le vrai pointage : 3 achats Amazon de 2 comptes,
+  // étalés sur 2 mois, tombaient au centime sur une facture Amazon : hasard, pas un paiement en 3 fois)
+  unPourPlusieurs(resultat, fs, pris, prendre, { fenetre: FENETRE, serre: SERRE, accepte: (f, l) => accepte(f.nom, l), groupeOk: (ls) => new Set(ls.map((l) => l.compte)).size === 1 && groupeOk(ls) });
   // 2) échéances égales, paiement fini ou en cours
   for (const f of fs) {
     if (pris.has(f) || !(f.paye || f.date)) continue;
@@ -74,7 +76,7 @@ export function unPapierPlusieursDebits(resultat, justifs, { accepte = () => tru
     // dans le TEXTE du papier ; un n deviné (m % a === 0) avec un reste dû est une question, le papier en candidat.
     if (choix.suite.length === choix.n || choix.lu) {
       for (const l of choix.suite) {
-        const { question: _q, candidat: _c, ...propre } = l;
+        const { question: _q, candidat: _c, piste: _p, ...propre } = l;
         resultat[resultat.indexOf(l)] = { ...propre, statut: 'justifié', justif: f.nom, plusieursDebits: cles, echeances: `${choix.suite.length}/${choix.n}`,
           paye: paye / 100, total: m / 100, resteDu: resteDu / 100, raison: `paiement en ${choix.n} fois${choix.lu ? ' (lu dans le papier)' : ''} : ${eur(paye)} € payés sur ${eur(m)} € du papier${resteDu ? `, reste dû ${eur(resteDu)} €` : ''}` };
       }

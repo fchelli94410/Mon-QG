@@ -16,11 +16,11 @@ import { etatLMNP, chiffresLMNP, projeter, deciderPointage, lireDepenses, decide
 import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
 import { etatGestion, deciderGestion, verifierLotGestion } from './_gestion.js';
-import { etatPerso, estimer2026, annee2026 } from './_perso.js';
+import { etatPerso, estimerAnnee, anneeEstimee } from './_perso.js';
 import { BASE as BASE_COMMUNE, baseAffichee, lireCommun, modifierCommun, vueCommun } from './_commun.js';
-import { etatChelsy } from './_chelsy.js';
-import { etatFci } from './_fci.js';
+import { etatSociete } from './_societes_modules.js';
 import { entryIdHex, pageOuvrir } from './_outlookpc.js';
+import { SOCIETES_TENUES } from './_config.js';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
 // 05/11 : le jeton Outlook est gardé 40 min (il vaut environ 1 h) : plus de renouvellement à chaque ouverture,
@@ -389,30 +389,29 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
     const g = new URL(req.url, 'http://x').searchParams.get('gerant');
     if (g == null) return send(res, 200, { ...etatPerso(base), ...etat });
     // 04/12 (audit M5) : montant illisible ou ambigu : refusé avec un message, jamais calculé comme 0 €
-    try { return send(res, 200, { ...estimer2026(g, annee2026(base)), ...etat }); } catch (e) { if (e.illisible) return send(res, 400, { erreur: e.message }); throw e; }
+    try { return send(res, 200, { ...estimerAnnee(g, anneeEstimee(base)), ...etat }); } catch (e) { if (e.illisible) return send(res, 400, { erreur: e.message }); throw e; }
   }
   // Outil Chelsy Invest (page /chelsy, 20/11) : bilan 2025 vérifié, estimation 2026 (chiffres partagés lus dans la base commune)
   // 26/11 : dépenses du mois et note de frais d'une société (onglet « Dépenses du mois » de FCI et de Chelsy)
-  if ((op === 'chelsy' || op === 'fci') && new URL(req.url, 'http://x').searchParams.get('vue') === 'depenses') {
+  const societeOutil = SOCIETES_TENUES.find((x) => x.id === op) || null; // 07/12 (T13) : sociétés de config/gestion.json
+  if (societeOutil && new URL(req.url, 'http://x').searchParams.get('vue') === 'depenses') {
     if (!guard(req, res)) return;
     try {
       const at = await jetonServeur('Files.Read.All offline_access');
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible.' });
       const an = anValide(new URL(req.url, 'http://x').searchParams.get('an')) || new Date().getFullYear();
-      return send(res, 200, await lireDepenses(at, an, op === 'fci' ? 'FCI' : 'Chelsy'));
+      return send(res, 200, await lireDepenses(at, an, societeOutil.court));
     } catch (e) { const r = reponseErreur(e, 'Lecture impossible.'); return send(res, r.status, r.corps); }
   }
-  if ((op === 'chelsy' || op === 'fci') && new URL(req.url, 'http://x').searchParams.get('vue') === 'declaration') { if (!guard(req, res)) return; try { return send(res, 200, await (await import('./_liasse_is.js')).declarationSociete(op, new URL(req.url, 'http://x').searchParams.get('an'), () => jetonServeur('Files.Read.All offline_access'))); } catch (e) { const r = reponseErreur(e, 'Lecture impossible.'); return send(res, r.status, r.corps); } } // 05/12 (A02, A04) : liasse 2033/2065 case par case
-  if (op === 'chelsy') {
+  if (societeOutil && new URL(req.url, 'http://x').searchParams.get('vue') === 'declaration') { if (!guard(req, res)) return; try { return send(res, 200, await (await import('./_liasse_is.js')).declarationSociete(op, new URL(req.url, 'http://x').searchParams.get('an'), () => jetonServeur('Files.Read.All offline_access'))); } catch (e) { const r = reponseErreur(e, 'Lecture impossible.'); return send(res, r.status, r.corps); } } // 05/12 (A02, A04) : liasse 2033/2065 case par case
+  // Outil d'une société tenue (pages /fci et /chelsy, 20/11) : bilan vérifié de l'année close, estimation (chiffres partagés lus dans la base commune)
+  // 07/12 (T13) : sociétés lues dans config/gestion.json, calculs par api/_societes_modules.js
+  if (societeOutil) {
     if (!guard(req, res)) return;
     const { base, etat } = await baseAffichee(() => jetonServeur('Files.Read.All offline_access')); // 04/12 (audit M3)
-    return send(res, 200, { ...etatChelsy(base), ...etat });
-  }
-  // Outil FCI (page /fci, 20/11) : bilan 2025 vérifié, estimation 2026 (chiffres partagés lus dans la base commune)
-  if (op === 'fci') {
-    if (!guard(req, res)) return;
-    const { base, etat } = await baseAffichee(() => jetonServeur('Files.Read.All offline_access')); // 04/12 (audit M3)
-    return send(res, 200, { ...etatFci(base), ...etat });
+    const e = await etatSociete(op, base);
+    if (!e) return send(res, 404, { erreur: `calculs non disponibles pour ${societeOutil.nom}` });
+    return send(res, 200, { ...e, ...etat });
   }
   // Base commune des 4 outils (20/11) : lire les chiffres partagés, ou en corriger un (tous les outils suivent)
   if (op === 'commun') {
@@ -433,6 +432,7 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
     } catch (e) { console.warn('commun', e.message); const r = reponseErreur(e, 'OneDrive ne répond pas, réessaie.'); return send(res, r.status, r.corps); }
   }
   // Outils de gestion FCI, Chelsy Invest et Compta perso (page /gestion) : documents attendus vs OneDrive, réponses de Franck
+  if (op === 'lmnp-marchands') return (await import('./_marchands_op.js')).opMarchands(req, res, { send, guard, isLoggedIn, jetonServeur }); // point 3 : décision par marchand, session connectée seulement
   if (op === 'trancher') return (await import('./_trancher.js')).opTrancher(req, res, { send, guard, isLoggedIn }); // 8e relecture V1 : conflit levé par le seul clic de Franck (session connectée)
   if (op === 'gestion' || op === 'gestion-decision') {
     if (!guard(req, res)) return;
@@ -566,7 +566,7 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
       }
       const q = new URL(req.url, 'http://x').searchParams;
       return send(res, 200, await lireVue(q.get('vue') || 'jour', { mois: q.get('mois'), periode: q.get('periode'), id: q.get('id'), attendre: waitUntil }));
-    } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
+    } catch (e) { return send(res, e.manque ? 503 : 500, { ok: false, message: e.message, ...(e.manque ? { manque: e.manque } : {}) }); } // DON1 (D3) : base illisible = message clair, jamais une liste vide
   }
   // 26/11 refonte : transfert unique Notion → cœur (Supabase). « essai=1 » montre seulement ce qui serait fait.
   if (op === 'coeur-transfert') {
@@ -592,14 +592,15 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
   // 04/12 : fermeture automatique des attentes (api/_fermeture.js), juste après chaque mise à jour de la mémoire (robot GitHub, toutes les heures)
   if (op === 'attentes') {
     if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
-    try { const { passerAttentes } = await import('./_fermeture.js'); return send(res, 200, await passerAttentes({ max: 12, journal: true, budgetMs: 45000 })); }
+    try { const { passerAttentes } = await import('./_fermeture.js'); return send(res, 200, await passerAttentes({ max: 12, journal: true, budgetMs: 45000, revue: new URL(req.url, 'http://x').searchParams.get('mode') === 'revue' /* REL4 */ })); }
     catch (e) { console.warn('attentes réglées', e.message); return send(res, 500, { ok: false, message: e.message }); }
   }
+  if (op === 'push') return (await import('./_push.js')).opPush(req, res); // point 34 (07/12) : résumé du jour sur le téléphone
   if (op === 'sites') return (await import('./_sites.js')).traiterSites(req, res, { guard, send, vientDeGithub, jetonServeur }); // 06/12 (COL14, V7) : tableau des sites, onglet « Ce qu'on va chercher », extraction Word
   if (['feux', 'feuille', 'signer', 'saisie', 'deficits', 'archives', 'planb', 'suivi'].includes(op)) return (await import('./_ops_compta.js')).traiter(op, req, res); // 05/12 (SUI4, FC1, SUI1) feux, feuille, « Je signe », avancement ; 06/12 (FC3, P7, P9, FC4) saisie relue, déficits, archives, plan B (api/_ops_compta.js)
   if (op === 'garde') { // 04/12 : sauvegarde de la base et alerte robot (api/_garde.js), seulement pour les robots GitHub
     if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
-    const g = await import('./_garde.js'), u = new URL(req.url, 'http://x').searchParams; try { return send(res, 200, u.get('quoi') === 'sauvegarde-faite' ? await g.sauvegardeFaite() : u.get('quoi') === 'bilan-nuit' ? await (await import('./_bilan_nuit.js')).bilanNuit() : u.get('quoi') === 'alerte' ? await g.alerte({ robot: u.get('robot'), lien: u.get('lien') }) : u.get('quoi') === 'retabli' ? await g.retabli({ robot: u.get('robot') }) : u.get('quoi') === 'controle' ? await g.controle({ partie: Number(u.get('partie')) || 0 }) : u.get('quoi') === 'papiers' ? await g.papiers({ annee: u.get('an') }) : u.get('quoi') === 'controle-du-controle' ? await (await import('./_controle_controle.js')).controleDuControleServeur() : u.get('quoi') === 'rib' ? await (await import('./_moyen_paiement.js')).ribServeur() : u.get('quoi') === 'schema' ? await g.schemaEnLigne() : u.get('quoi') === 'definitions' ? await g.definitionsEnLigne() : u.get('quoi') === 'export' ? await g.pageExport(u.get('table'), u.get('apres') || '') : u.get('quoi') === 'compte' ? await g.compteTable(String(u.get('table'))) : u.get('quoi') === 'signaler' ? await g.signaler({ sujet: u.get('sujet'), detail: u.get('detail') }) : await g.pageSauvegarde(String(u.get('table')), u.get('apres') || '')); } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
+    const g = await import('./_garde.js'), u = new URL(req.url, 'http://x').searchParams; try { return send(res, 200, u.get('quoi') === 'sauvegarde-faite' ? await g.sauvegardeFaite() : u.get('quoi') === 'migration-elements' ? await (await import('./_coeur/ecrire2.js')).migrationServeur({ mode: u.get('mode') || 'essai', porte: async () => (await import('./_porte.js')).porteEcriture() }) : u.get('quoi') === 'bilan-nuit' ? await (await import('./_bilan_nuit.js')).bilanNuit() : u.get('quoi') === 'mesures' ? await (await import('./_mesures.js')).mesuresServeur() :u.get('quoi') === 'alerte' ? await g.alerte({ robot: u.get('robot'), lien: u.get('lien') }) : u.get('quoi') === 'retabli' ? await g.retabli({ robot: u.get('robot') }) : u.get('quoi') === 'controle' ? await g.controle({ partie: Number(u.get('partie')) || 0 }) : u.get('quoi') === 'papiers' ? await g.papiers({ annee: u.get('an') }) : u.get('quoi') === 'boite' ? await g.boiteNuit({ societe: u.get('societe'), annee: u.get('an') }) : u.get('quoi') === 'controle-du-controle' ? await (await import('./_controle_controle.js')).controleDuControleServeur() : u.get('quoi') === 'imap' ? await (await import('./_compta_imap.js')).imapNuit() : u.get('quoi') === 'cibler' ? await (await import('./_compta_cibler.js')).ciblerNuit() : u.get('quoi') === 'seance' ? await (await import('./_seance_code.js')).seanceNuit() : u.get('quoi') === 'rib' ? await (await import('./_moyen_paiement.js')).ribServeur() : u.get('quoi') === 'schema' ? await g.schemaEnLigne() : u.get('quoi') === 'definitions' ? await g.definitionsEnLigne() : u.get('quoi') === 'export' ? await g.pageExport(u.get('table'), u.get('apres') || '') : u.get('quoi') === 'compte' ? await g.compteTable(String(u.get('table'))) : u.get('quoi') === 'signaler' ? await g.signaler({ sujet: u.get('sujet'), detail: u.get('detail') }) : await g.pageSauvegarde(String(u.get('table')), u.get('apres') || '')); } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
   }
   if (op === 'tri') {
     try {
@@ -613,7 +614,7 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
       }
       // audit 03/12 (B11) : le rangement de nuit n'est lancé que par le robot Vercel ; sinon, tri ordinaire
       const nuit = (/[?&]nuit=1/.test(req.url || '') || String((req.query || {}).nuit || '') === '1') && /vercel-cron/i.test(String(req.headers['user-agent'] || ''));
-      const r = /** @type {any} */ (await trierMails({ nuit }));
+      const r = /** @type {any} */ (await (await import('./_orga_robots.js')).passageTri(() => trierMails({ nuit }), { nuit, robots: /[?&]passage=robot/.test(req.url || '') || /vercel-cron/i.test(String(req.headers['user-agent'] || '')) })); // 08/12 (DON1, MES4) : tri:dernier / tri:nuit notés ; robots lus aux passages des robots, jamais à l'ouverture de l'écran
       return send(res, 200, { ok: true, fait: r.fait, statut: r.statut || null, resume: r.resume || r.raison });
     } catch (e) {
       console.warn('tri :', e.message);

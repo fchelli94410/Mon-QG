@@ -13,7 +13,7 @@
 //  - une case déjà reçue avec sa pièce reste verte ; une année close n'est jamais touchée ;
 //  - chaque source d'une boîte non lue va dans la liste des trous (boites.trous ; etat_lmnp / etat_gestion › boites_non_lues).
 // Gmail n'est JAMAIS lu (api/_chercher.js, api/_regles.js) : la seule sortie est de changer l'adresse de facturation.
-import { BOITES, LMNP, GESTION } from './_config.js';
+import { BOITES, LMNP, GESTION, PRENOM } from './_config.js';
 import { valeurEtat } from './_etat.js';
 
 export const CLE_PASSAGES = 'boites-passages';
@@ -29,14 +29,16 @@ export const boiteDeDoc = (doc, conf = BOITES) => (doc && doc.boite ? doc.boite 
 /**
  * État de chaque boîte (pur). passages : { [boite]: { [dossier]: iso, _premier: iso } } ; erreur : lecture des passages en échec ;
  * nonMesure : mémoire du serveur pas branchée (poste, tests) : boîtes du tri non jugées, la nuit le dit.
- * @param {{ passages?: any, erreur?: string|null, nonMesure?: boolean, maintenant?: number, conf?: any }} [o]
+ * @param {{ passages?: any, erreur?: string|null, nonMesure?: boolean, maintenant?: number, conf?: any, env?: Record<string, string|undefined> }} [o]
  */
-export function etatsBoites({ passages = {}, erreur = null, nonMesure = false, maintenant = Date.now(), conf = BOITES } = {}) {
+export function etatsBoites({ passages = {}, erreur = null, nonMesure = false, maintenant = Date.now(), conf = BOITES, env = process.env } = {}) {
   const delai = Number(conf.delaiHeures) || 48;
   return (conf.boites || []).map((b) => {
     const base = { id: b.id, adresse: b.adresse, lecture: b.lecture, consigne: b.consigne || '', sourcesHorsCases: b.sourcesHorsCases || [] };
     if (b.lecture === 'jamais') return { ...base, etat: 'jamais_lue', lue: false, attenteFranck: true, dernierReussi: null, message: `${b.adresse} n'est jamais lue : ${b.consigne}` };
     if (b.lecture === 'non_connectee') return { ...base, etat: 'non_connectee', lue: false, attenteFranck: true, dernierReussi: null, message: `${b.adresse} n'est pas connectée à la collecte : ${b.consigne}` };
+    // point 9 (07/12) : boîte IMAP sans son mot de passe dans Vercel : en attente de Franck, comme une boîte non connectée
+    if (b.lecture === 'imap' && !env[(b.imap || {}).variableMdp]) return { ...base, etat: 'non_connectee', lue: false, attenteFranck: true, dernierReussi: null, message: `${b.adresse} n'est pas connectée à la collecte : ${b.consigne}` };
     if (nonMesure) return { ...base, etat: 'non_mesuree', lue: false, nonMesure: true, dernierReussi: null, message: `${b.adresse} : passages non mesurés (mémoire du serveur pas branchée)` };
     if (erreur) return { ...base, etat: 'inconnu', lue: false, dernierReussi: null, message: `${b.adresse} : derniers passages illisibles (${erreur}), boîte non vérifiée` };
     const p = (passages && passages[b.id]) || {};
@@ -206,5 +208,5 @@ export async function controlesBoitesNuit({ lire, ecrire, maintenant = Date.now(
   const etats = etatsBoites({ ...(await retenirDebut(await lirePassages(lire), { lire, ecrire, maintenant })), maintenant, conf });
   const sources = (e) => ((e.sourcesHorsCases || []).length ? ` (sources : ${e.sourcesHorsCases.map((s) => s.nom).join(', ')})` : '');
   return etats.filter((e) => !e.lue && !e.neutre && aDesSources(e, conf))
-    .map((e) => (e.attenteFranck ? { decl: 'boîtes mail', message: `en attente de Franck : ${e.message}${sources(e)}`, bloquant: false } : { decl: 'boîtes mail', message: `${e.message}${sources(e)}`, bloquant: true }));
+    .map((e) => (e.attenteFranck ? { decl: 'boîtes mail', message: `en attente de ${PRENOM} : ${e.message}${sources(e)}`, bloquant: false } : { decl: 'boîtes mail', message: `${e.message}${sources(e)}`, bloquant: true }));
 }

@@ -7,6 +7,8 @@ import { coeur } from './index.js';
 import { baseActive } from './base.js';
 import { sansAccents } from './texte.js';
 import { jourParis } from './dates.js';
+import { lienMail } from './regles.js';
+import { lienPC } from '../_outlookpc.js';
 
 let baseImposee = null; // tests : base en mémoire
 export const brancherBase = (b) => { baseImposee = b; };
@@ -41,10 +43,12 @@ export async function chercherRelances(mots) {
   return (await k().base.lire('qg_relances', { statut: 'ouverte' })).filter((r) => norm(`${r.objet} ${r.contact || ''}`).includes(q));
 }
 
+// CLA1 (G55) : le lien du mail d'une tâche est celui qui ouvre l'appli (/api/home?op=ouvrirmail), jamais Outlook web
+export const lienMailAppli = (t) => lienPC(lienMail(t) || '');
 // Vue courte d'une tâche / d'une attente pour Claude (noms de dossiers fournis par l'appelant : fiches Notion)
 export const courteTache = (t, dossiers = {}) => ({
   id: t.id, titre: t.titre, date: t.date || null, detail: t.detail || null,
-  dossier: t.dossier_id ? (dossiers[t.dossier_id] || null) : null, ...(t.mail_lien ? { mail: t.mail_lien } : {})
+  dossier: t.dossier_id ? (dossiers[t.dossier_id] || null) : null, ...(lienMailAppli(t) ? { mail: lienMailAppli(t) } : {})
 });
 export const courteRelance = (r, dossiers = {}) => ({
   id: r.id, genre: r.genre === 'echeance' ? 'échéance (date butoir)' : 'attente (j’attends une réponse)',
@@ -52,15 +56,22 @@ export const courteRelance = (r, dossiers = {}) => ({
   nombre_relances: r.nb_relances || 0, ...(r.dossier_id ? { rattachee_a: dossiers[r.dossier_id] || null } : {})
 });
 
-// Journée : tâches du jour, en retard, attentes et échéances arrivées à date
+// Journée : la liste ordonnée de l'écran (TAC8), puis tâches du jour, en retard, attentes et échéances arrivées à date
 export async function journee(day = jourParis()) {
   const c = k();
   const [taches, relances] = await Promise.all([c.base.lire('qg_taches', { statut: 'ouverte' }), c.base.lire('qg_relances', { statut: 'ouverte' })]);
-  const ordre = (a, b) => (a.ordre ?? 1e9) - (b.ordre ?? 1e9) || String(a.titre).localeCompare(String(b.titre));
+  // TAC8 : même ordre que l'écran (règle unique ordreListe, appliquée par maJournee)
+  const { maJournee } = await import('./regles.js');
+  const lignes = maJournee({ taches, relances }, day).lignes;
+  const rang = new Map(lignes.map((l, i) => [l.id, i]));
+  const ordre = (a, b) => (rang.get(a.id) ?? 1e9) - (rang.get(b.id) ?? 1e9);
   return {
+    // LA liste de l'écran (« Tout voir ») : même contenu, même ordre (échéances de la veille comprises) ; à lire en premier
+    liste: lignes.map((l) => ({ id: l.id, genre: l.genre, titre: l.genre === 'relance' ? (l.objet || l.titre) : l.titre, ...(l.contact ? { contact: l.contact } : {}),
+      ...(l.detail ? { detail: l.detail } : {}), ...(l.retard > 0 ? { retard_jours: l.retard } : {}), ...(l.echeance_le ? { date_butoir: l.echeance_le } : {}) })),
     du_jour: taches.filter((t) => t.date === day).sort(ordre),
-    en_retard: taches.filter((t) => t.date && t.date < day).sort((a, b) => a.date.localeCompare(b.date)),
-    a_relancer: relances.filter((r) => r.prochaine && r.prochaine <= day).sort((a, b) => a.prochaine.localeCompare(b.prochaine))
+    en_retard: taches.filter((t) => t.date && t.date < day).sort(ordre),
+    a_relancer: relances.filter((r) => r.prochaine && r.prochaine <= day).sort(ordre)
   };
 }
 
@@ -100,14 +111,14 @@ export async function lierNotion(table, id, notionId) {
   if (el && !el.notion_id) await c.base.modifier(table, id, { notion_id: notionId }, el.version).catch(() => {});
 }
 
-// Modification par Claude : fait, abandon (effacée), date (null = « Un jour »), titre, détail.
+// Modification par Claude : fait, effacer, date (null = « Un jour »), titre, détail.
 /**
  * @param {any} t
- * @param {{ fait?: boolean, abandon?: boolean, date?: string | null, titre?: string, detail?: string | null }} [modifs]
+ * @param {{ fait?: boolean, effacer?: boolean, date?: string | null, titre?: string, detail?: string | null }} [modifs]
  */
-export async function modifierTache(t, { fait, abandon, date, titre, detail } = {}) {
+export async function modifierTache(t, { fait, effacer, date, titre, detail } = {}) {
   const c = k();
-  if (abandon === true) return (await c.supprimerTache(t.id)).tache;
+  if (effacer === true) return (await c.supprimerTache(t.id)).tache;
   if (fait === true) return (await c.terminerTache(t.id)).tache;
   if (fait === false && t.statut !== 'ouverte') await c.rouvrirTache(t.id);
   if (date !== undefined) await c.deplacerTache(t.id, jour(date));

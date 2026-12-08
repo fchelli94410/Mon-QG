@@ -216,3 +216,13 @@ details.pb .bien-carte { margin: 0 0 12px; }
 .legende-pli > summary { font-size: 14px; font-weight: 600; color: var(--accent); padding: 8px 0; }
 .lien-reglages { border: 0; background: none; padding: 10px 0; color: var(--accent); font-weight: 600; font-size: 15px; cursor: pointer; }
 @media (max-width: 640px) { .onglets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; -webkit-mask-image: none; mask-image: none; padding-right: 0; } .onglets button { padding: 10px 2px; font-size: 14px; } } /* 05/12 : 4 onglets tiennent sur l'écran */
+/* point 3 (07/12) : écran des marchands (public/marchands.js), sous la page LMNP */
+.page-m { max-width: 1180px; margin: -48px auto 0; padding: 0 16px 64px; }
+.page-m:empty { display: none; }
+@media (min-width: 641px) { .marchands li { grid-template-columns: 150px 1fr auto; } }
+.marchands label.bien { display: flex; gap: 8px; align-items: center; font-weight: 700; cursor: pointer; }
+.marchands input[type=checkbox] { width: 22px; height: 22px; }
+.marchands details { margin-top: 4px; font-size: 13px; color: var(--doux); }
+.marchands .ex { margin: 4px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
+.actions-m { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.actions-m .btn.petit { margin-left: 0; }

@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { waitUntil } from '@vercel/functions';
 import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { msConfig } from './_ms.js';
+import { BOITES, TRI } from './_config.js';
 
 export const TRI_NOM = 'Tri des mails (Mon QG)';
 export const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
@@ -68,7 +69,7 @@ export async function garderConnexion(refreshToken, { force = false } = {}) {
 }
 
 // Règles Outlook « Copie dans Archive (1/2) et (2/2) » créées le 20/11/2026 : tout mail reçu depuis a sa copie dans Archive
-export const COPIE_ARCHIVE_DEPUIS = '2026-11-20T12:00:00Z';
+export const COPIE_ARCHIVE_DEPUIS = BOITES.copieArchiveDepuis || '9999'; // 07/12 (T13) : config/boites.json ; absente = aucune copie supposée
 
 export async function jetonMail(rt, scope = 'Mail.ReadWrite offline_access') {
   const c = msConfig();
@@ -139,12 +140,7 @@ export async function viderSansInteret(at, id) {
 // Regroupement des anciens dossiers (décision du 04/11) : leurs mails vont dans les 4 grands dossiers,
 // un peu à chaque passage de rangement. Les dossiers vides restent (jamais de suppression). Un dossier inconnu n'est pas touché.
 /** @type {Array<[string, RegExp]>} */
-const ANCIENS = [
-  [IMMO, /immobilier|le havre|saint-maurice|courbevoie|arles|mont[ée]vrain|les3m|othenys|sleeping|nogent|suffren|raspail|airbnb|booking|location/i],
-  [SOC, /\bsci\b|sas|fci|chelsy|soci[ée]t|compta|fideliance/i],
-  [PRO, /^ia$|carri[èe]re|projet|formation|prospection|altedis|stimlog/i],
-  [PERSO, /axa|saint-amour|famille|sant[ée]|voyage|retraite|administratif|amazon|perso|banque|imp[ôo]ts/i]
-];
+const ANCIENS = Object.entries(TRI.anciensDossiers || {}).map(([k, re]) => /** @type {[string, RegExp]} */ ([{ IMMO, SOC, PRO, PERSO }[k], re])); // 07/12 (T13) : config/tri.json
 const NOUVEAUX = new Set([IMMO, SOC, PRO, PERSO, SANS]);
 export async function regrouper(at, budget = 300) {
   const cibles = {};
@@ -336,7 +332,18 @@ export async function entretienListe({ max = 40 } = {}) {
   // R8 : attente relancée 2 fois sans réponse → question « relancer, appeler, attendre ou abandonner ? »
   await import('./_coeur/index.js').then(({ coeur }) => coeur({ qui: 'nuit' }).deciderRelances())
     .then((n) => { bilan.decider = n; }).catch((e) => console.warn('relances à décider', e.message));
-  // 03/12 (Franck) : doublons de tâches déjà dans la liste, réglés seuls quand l'IA est sûre, sinon une question
+  // TAC4 et TAC6 (refonte agenda, spec § 4.4) : premier passage du jour de Paris (0 h 17 l'hiver) : retard de plus de 7 jours →
+  // « Un jour » (ligne « Fait seul » avec Annuler) ; 31e jour dans « Un jour » → « Je la remets dans une semaine ? »
+  await import('./_coeur/unJour.js').then(async (U) => { const k = (await import('./_coeur/index.js')).coeur({ qui: 'nuit' }); bilan.unJour = await U.passerUnJour(k); bilan.unJourQuestions = await U.poserUnJour(k); })
+    .catch((e) => console.warn('un jour', e.message));
+  // REL10 : documents attendus des dossiers ouverts → une attente par dossier, un élément par document (idempotent)
+  await import('./_coeur/documentsAttente.js').then(async (D) => { bilan.documents = await D.attentesDesDossiers((await import('./_coeur/index.js')).coeur({ qui: 'nuit' })); })
+    .catch((e) => console.warn('documents attendus', e.message));
+  // TAC2 (08/12/2026) : anciennes tâches des robots pour eux-mêmes sorties de la liste vers le journal technique
+  await import('./_coeur/index.js').then(async ({ coeur }) => { bilan.versJournalTechnique = await (await import('./_coeur/technique.js')).sortirTachesRobots(coeur({ qui: 'nuit' })); })
+    .catch((e) => console.warn('journal technique', e.message));
+  // 03/12 (Franck) : doublons de tâches déjà dans la liste, réglés seuls quand l'IA est sûre, sinon une question ;
+  // TAC9 : toutes les paires de 50 à 90 % ont leur question au plus tard à ce passage du soir (api/_coeur/regroupement.js)
   const { rendezVous } = await import('./_coeur/api.js');
   const { jourParis, ajouterJours } = await import('./_coeur/dates.js');
   const aj = jourParis();

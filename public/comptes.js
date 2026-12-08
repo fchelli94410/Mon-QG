@@ -1,4 +1,4 @@
-// Page d'accueil « Mes comptes » (20/11) : les 4 outils de gestion côte à côte (LMNP, Perso, Chelsy Invest, FCI).
+// Page d'accueil « Mes comptes » (20/11) : les 4 outils de gestion côte à côte (LMNP, Perso et les sociétés de config/gestion.json).
 // Chaque carte se remplit seule dès que son outil répond (une lenteur OneDrive n'en bloque aucune autre).
 (function () {
   const app = document.getElementById('app');
@@ -10,12 +10,13 @@
     holding: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v4M12 11.5 6.5 17M12 11.5l5.5 5.5"/></svg>',
     societe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg>'
   };
+  const SOC = (window.QG_REGLAGES || { societes: [] }).societes, PRINC = SOC.find((x) => x.principale) || SOC[0] || { court: 'la société' };
   const AN = new Date().getFullYear(); // 20/11 (audit) : l'année en cours, plus 2026 écrit en dur
   const OUTILS = [
     { id: 'lmnp', nom: 'Locations meublées', role: 'Biens en location meublée', ico: 'maison', c: '#1F7A45', url: '/lmnp', manque: '/api/lmnp?an=' + AN, chiffres: '/api/lmnp?vue=chiffres&an=' + AN },
     { id: 'perso', nom: 'Mes impôts perso', role: 'Déclaration, Pinel, PER, revenus fonciers', ico: 'perso', c: '#2563EB', url: '/perso', manque: '/api/gestion?s=perso&an=' + AN, chiffres: '/api/perso' },
-    { id: 'chelsy', nom: 'Chelsy Invest', role: 'Holding : parts de SCI, dépôt à terme', ico: 'holding', c: '#0F766E', url: '/chelsy', manque: '/api/gestion?s=chelsy&an=' + AN, chiffres: '/api/chelsy' },
-    { id: 'fci', nom: 'FCI', role: 'Conseil, participations, gérant', ico: 'societe', c: '#7C3AED', url: '/fci', manque: '/api/gestion?s=fci&an=' + AN, chiffres: '/api/fci' },
+    // 07/12 (T13) : sociétés tenues lues dans public/reglages.js (config/gestion.json : nom, rôle, icône, couleur, ordre)
+    ...SOC.slice().sort((x, y) => (x.carte.ordre || 99) - (y.carte.ordre || 99)).map((x) => ({ id: x.id, nom: x.nom, role: x.carte.role || '', ico: x.carte.ico || 'societe', c: x.carte.couleur || '#475569', url: '/' + x.id, manque: '/api/gestion?s=' + x.id + '&an=' + AN, chiffres: '/api/home?op=' + x.id, societe: true })),
     // 26/11 (Franck) : sociétés où il a des intérêts, en contrôle seulement (bilan, PV d'AG, compte courant)
     { id: 'participations', nom: 'Sociétés (contrôle)', role: 'Sociétés suivies en contrôle', ico: 'holding', c: '#475569', url: '/gestion?s=participations', manque: '/api/gestion?s=participations&an=' + AN, chiffres: null, controle: true }
   ];
@@ -29,7 +30,7 @@
     if (/cr[ée]dit agricole pro/i.test(t)) return 'Crédit Agricole Pro (sociétés)';
     if (/cr[ée]dit agricole/i.test(t)) return 'Crédit Agricole (perso)';
     if (/impots\.gouv/i.test(t)) return 'impots.gouv';
-    if (/fideliance/i.test(t)) return 'Fideliance (à demander)';
+    if (/\bcabinet\b|expert-comptable/i.test(t)) return 'cabinet (à demander)'; // 07/12 (T13) : plus le nom du cabinet écrit en dur
     return t || 'Autre';
   };
   function aPrendre() {
@@ -111,14 +112,12 @@
     : (c.sourcesNonLues || []).length ? [[pre + (c.sourceCommune ? '⚠ Base commune non lue / correction ignorée' : '⚠ Source non lue'), 'vérifier avant de déclarer']] : [];
   function resumeDe(o, d) {
     if (o.id === 'perso' && d) {
-      const s = d.a2026.sansSalaire;
-      const pinelOublie = d.a2025.avecPinel && d.a2025.avecPinel.utilisee;
-      const alerte = new Date() <= new Date('2026-11-30T23:59:59') && pinelOublie ? [['Pinel oublié : corriger avant le 30/11', '+' + eur(pinelOublie)]] : [];
+      const s = d.anEstime.sansSalaire;
       // 04/12 (audit B4) : impôt DÛ pour l'année, pas le solde à payer (le prélèvement à la source n'est pas déduit)
       return memes(d.annee || AN, s.revenuImposable - s.totalAPayer, 'prévu (revenu imposable − impôts)', s.revenuImposable, eur(s.totalAPayer) + ' dû (avec prélèvements)',
-        d.a2025.revenuImposable - ((d.a2025.avis && d.a2025.avis.impot) || 0), [...alerte, ...horsLigne(d)]);
+        d.anClos.revenuImposable - ((d.anClos.avis && d.anClos.avis.impot) || 0), [...horsLigne(d)]);
     }
-    if ((o.id === 'chelsy' || o.id === 'fci') && d) return memes(d.annee || AN, d.a2026.resultat, 'prévu', d.a2026.totalProduits, eur(d.a2026.impot) + ' (impôt sur les sociétés)', d.a2025.resultat, horsLigne(d));
+    if (o.societe && d) return memes(d.annee || AN, d.anEstime.resultat, 'prévu', d.anEstime.totalProduits, eur(d.anEstime.impot) + ' (impôt sur les sociétés)', d.anClos.resultat, horsLigne(d));
     if (o.id === 'lmnp' && d && d.total) { // montants du registre en centimes
       const e = etat[o.id] || {};
       const d25 = e.chiffres25 && e.chiffres25.total ? e.chiffres25.total.avantAmort / 100 : null;
@@ -196,7 +195,8 @@
       histo ? `banque : ${histo} historique${pl(histo)} de plateforme à revoir (écart ou non lu)` : '', paypal,
       aConf ? `banque : ${aConf} débit${pl(aConf)} à confirmer (taux estimé)` : '', aCtl ? `banque : ${aCtl} débit${pl(aCtl)} à vérifier (contrôle non lu)` : '',
       fdv ? `banque : ${fdv} facture${pl(fdv)} en devise sans débit sûr` : '', disp ? `${disp} facture${pl(disp)} : fichier disparu` : '',
-      dispNj ? 'fichiers disparus non vérifiés' : '', sig === null ? 'feuille à signer' : ''].filter(Boolean);
+      dispNj ? 'fichiers disparus non vérifiés' : '', sig === null ? 'feuille à signer' : '',
+      m.controle && m.controle.nonVerifiables > 0 ? `${m.controle.nonVerifiables} case${pl(m.controle.nonVerifiables)} non vérifiée${pl(m.controle.nonVerifiables)} par le contrôle` : ''].filter(Boolean); // point 34 (V4) : jamais 100 % tant qu'une case n'est pas vérifiée
     return { ...a, pct: autres.length ? Math.min(a.pct, 99) : a.pct, autres };
   }
   function blocArrivee() {
@@ -247,9 +247,9 @@
           <a class="lien" href="/sites">Voir les sites →</a></div>
         <div class="carte2"><h3>Chiffres communs</h3><p>Loyers, prêts, copropriété, salaire du gérant, PER : écrits une seule fois, partagés par les 4 outils.</p>
           <a class="lien" href="/perso?o=commun">Voir et corriger les chiffres communs →</a></div>
-        <div class="carte2"><h3>Bientôt dans FCI</h3><p>La gestion de FCI va grandir, dans la même appli et avec les mêmes chiffres.</p>
-          <ul class="feuille"><li>Suivi des dépenses et de ce que FCI te doit<span class="etat gris">en préparation</span></li>
-          <li>Pointage bancaire FCI et Chelsy<span class="etat gris">après tes relevés</span></li>
+        <div class="carte2"><h3>Bientôt dans ${esc(PRINC.court)}</h3><p>La gestion de ${esc(PRINC.court)} va grandir, dans la même appli et avec les mêmes chiffres.</p>
+          <ul class="feuille"><li>Suivi des dépenses et de ce que ${esc(PRINC.court)} te doit<span class="etat gris">en préparation</span></li>
+          <li>Pointage bancaire ${esc(SOC.map((x) => x.court).join(' et '))}<span class="etat gris">après tes relevés</span></li>
           <li>Clients, devis et factures<span class="etat gris">à venir</span></li></ul></div>
       </section>`;
     brancherJeu();

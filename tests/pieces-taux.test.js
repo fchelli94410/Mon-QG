@@ -116,3 +116,9 @@ test('COL2 : etat_lmnp et etat_gestion montrent le taux ; le robot de nuit le me
   assert.match(yml, /op=pieces-taux&domaine=\$D/);
   assert.match(yml, /for D in lmnp fci chelsy perso/);
 });
+
+test('08/12 : illisible qui attend le robot GitHub = sans fiche (pas de faux 100 %)', () => {
+  const r = T.tauxFiches([F('A'), F('L')], new Map([ok('A'), ['L', { id: 'L', erreur: 'illisible : texte vide (lecture lente : autre lecteur, robot GitHub)' }]]));
+  assert.equal(r.illisibles, 0);
+  assert.equal(r.sans_fiche, 1);
+});

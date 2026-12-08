@@ -1,7 +1,7 @@
 # Ce qui manque pour finir l'application à 100 % (liste figée le 07/12/2026)
 
-Cette liste vient du cahier des charges, qui compte 101 points : 63 sont faits, il en reste 38.
-Quand ces 38 points sont faits, l'application est finie à 100 %. On n'ajoute rien à cette liste, sauf si Franck le demande.
+Cette liste vient du cahier des charges, qui compte 102 points : 63 sont faits, il en reste 39 (le 39e ajouté par Franck le 07/12).
+Quand ces 39 points sont faits, l'application est finie à 100 %. On n'ajoute rien à cette liste, sauf si Franck le demande.
 Un point est fait quand il est en ligne, vérifié sur les vrais papiers de Franck, et validé par lui.
 
 ## A. Ramasser les papiers tout seul (13)
@@ -55,3 +55,6 @@ Un point est fait quand il est en ligne, vérifié sur les vrais papiers de Fran
 36. Ajouter ou modifier un site dans l'appli, sans toucher au code.
 37. Chaque mois, 10 informations « vérifiées » tirées au hasard et revérifiées.
 38. Chaque information nécessaire a un moyen de récupération écrit et testé.
+
+## H. Ajouté par Franck le 07/12 (1)
+39. Chaque écran marche sur ordinateur et sur téléphone (responsive design, ou une version adaptée à chaque appareil), vérifié sur les deux avant chaque mise en ligne.

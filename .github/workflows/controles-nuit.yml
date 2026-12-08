@@ -87,6 +87,25 @@ jobs:
             [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::papiers $A : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; OK=0; }
           done
           [ "$OK" = 1 ]
+      - name: Boîte d'arrivée → question « c'est quoi ? » (COL4, une société et une année par appel)
+        if: ${{ !cancelled() }}
+        # 07/12 (point 2) : étape légère à part (avant : au bout des « papiers », coupée à 60 s, jamais posée) ; chaque appel
+        # lit seulement dossiers, décisions et fiches d'une société pour une année ; échec, coupure ou réponse illisible = rouge
+        run: |
+          OK=1
+          # sociétés à question lues dans config/gestion.json (« questionBoite ») ; liste illisible = rouge
+          JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          L=$(curl -sS --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=boite" | jq -r '.societes[]?' 2>/dev/null || true)
+          [ -n "$L" ] || { echo "::error::boîte : liste des sociétés illisible"; exit 1; }
+          for A in $(( $(date +%Y) - 1 )) $(date +%Y); do
+            for S in $L; do
+              JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+              R=$(curl -sS --max-time 65 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=boite&societe=$S&an=$A" || true)
+              echo "$R" | jq -c '{societe, an, ok, posees, completees, suivi, annee_validee, erreur, ms}' 2>/dev/null || echo "boîte $S $A : réponse illisible : $(echo "$R" | head -c 200)"
+              [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::boîte $S $A : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; OK=0; }
+            done
+          done
+          [ "$OK" = 1 ]
       - name: Abonnements FCI payés hors moyen FCI → tâches « RIB à changer » (COL17)
         if: ${{ !cancelled() }}
         run: |
@@ -94,6 +113,30 @@ jobs:
           R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=rib" || true)
           echo "$R" | jq -c '{ok, rib, creees, fermees, majs, ms, erreurs}' 2>/dev/null || echo "rib : réponse illisible : $(echo "$R" | head -c 200)"
           [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::RIB : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; exit 1; }
+      - name: Séance des codes SMS → tâche datée une semaine avant (COL7, point 4)
+        if: ${{ !cancelled() }}
+        run: |
+          JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=seance" || true)
+          echo "$R" | jq -c '{ok, seances, retirees, inactif}' 2>/dev/null || echo "seance : réponse illisible : $(echo "$R" | head -c 200)"
+          [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::Séance codes : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; exit 1; }
+      - name: Boîtes lues en IMAP, lecture seule → pièces jointes rangées dans OneDrive (point 9, cf@fci-consulting.fr)
+        if: ${{ !cancelled() }}
+        run: |
+          JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=imap" || true)
+          echo "$R" | jq -c '.boites[]? | {boite, ok, attente, mails, ranges: (.ranges // [] | length), deja, reste, laisses, erreurs, message}' 2>/dev/null || echo "imap : réponse illisible : $(echo "$R" | head -c 200)"
+          [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::IMAP : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; exit 1; }
+      - name: Factures cherchées depuis chaque paiement à justifier (recherche ciblée dans Outlook, 08/12)
+        if: ${{ !cancelled() }}
+        run: |
+          JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=cibler" || true)
+          echo "$R" | jq -c '{an, cherches, ranges: (.ranges // [] | length), pistes: (.pistes // [] | length), rien, reportes, reste, message}' 2>/dev/null || echo "cibler : réponse illisible : $(echo "$R" | head -c 200)"
+          echo "$R" | jq -r '.ranges[]? | "RANGÉ | \(.debit) | \(.dossier)/\(.nom)"' 2>/dev/null || true
+          echo "$R" | jq -r '.pistes[]? | "PISTE | \(.debit) | \(.pourquoi) | \(.mails | length) mail(s)"' 2>/dev/null || true
+          echo "$R" | jq -r '.erreurs[]? | "ERREUR | \(.)"' 2>/dev/null || true
+          [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::Factures ciblées : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; exit 1; }
       - name: Texte des fonctions de la base = docs/fonctions-memoire.sql
         if: ${{ !cancelled() }}
         run: |

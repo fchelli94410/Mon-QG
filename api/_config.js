@@ -18,7 +18,8 @@ const FICHIERS = {
   'fermeture.json': () => req('../config/fermeture.json'), 'liasse_is.json': () => req('../config/liasse_is.json'),
   'calendrier.json': () => req('../config/calendrier.json'), 'efi.json': () => req('../config/efi.json'),
   'planb.json': () => req('../config/planb.json'), 'demandes.json': () => req('../config/demandes.json'),
-  'boites.json': () => req('../config/boites.json')
+  'boites.json': () => req('../config/boites.json'), 'profil.json': () => req('../config/profil.json'),
+  'tri.json': () => req('../config/tri.json')
 };
 const lire = (f) => FICHIERS[f]();
 
@@ -89,7 +90,7 @@ export function verifierDocs(docs, ou, boites = null) {
 }
 
 // COL15 (06/12) : boîtes mail lues par la collecte ; chaque boîte a un id unique, une adresse et une lecture connue
-const LECTURES = new Set(['tri', 'non_connectee', 'jamais']);
+const LECTURES = new Set(['tri', 'imap', 'non_connectee', 'jamais']); // imap : point 9 (07/12), lecture seule
 export function verifierBoites(c) {
   const erreurs = [], ids = new Set();
   for (const b of c.boites || []) {
@@ -97,7 +98,8 @@ export function verifierBoites(c) {
     if (ids.has(b.id)) erreurs.push(`boites.json : boîte ${b.id} en double`);
     ids.add(b.id);
     if (!LECTURES.has(b.lecture)) erreurs.push(`boites.json › ${b.id} : lecture « ${b.lecture} » inconnue`);
-    if (b.lecture === 'tri' && !(Array.isArray(b.dossiers) && b.dossiers.length)) erreurs.push(`boites.json › ${b.id} : dossiers lus obligatoires`);
+    if ((b.lecture === 'tri' || b.lecture === 'imap') && !(Array.isArray(b.dossiers) && b.dossiers.length)) erreurs.push(`boites.json › ${b.id} : dossiers lus obligatoires`);
+    if (b.lecture === 'imap') { const i = b.imap || {}; if (!i.serveur || !(Number(i.port) > 0) || !/^[A-Za-z][A-Za-z0-9_]+$/.test(String(i.variableMdp || '')) || !/^20\d\d-\d\d-\d\d$/.test(String(i.depuis || ''))) erreurs.push(`boites.json › ${b.id} : bloc imap incomplet (serveur, port, variableMdp, depuis)`); if (i.motDePasse || i.mdp || i.password) erreurs.push(`boites.json › ${b.id} : mot de passe interdit dans la config`); }
   }
   if (!ids.has(c.principale)) erreurs.push('boites.json : boîte principale inconnue');
   if (!(Number(c.delaiHeures) > 0)) erreurs.push('boites.json : delaiHeures invalide');
@@ -136,9 +138,93 @@ function charger(fichier, verifier) {
   if (e.length) throw new Error('Configuration invalide : ' + e.join(' ; '));
   return c;
 }
+/** T13 (07/12/2026) : qui est l'utilisateur (prénom, présentation, cabinet) : config/profil.json, jamais écrit dans le code. */
+export function verifierProfil(c) {
+  const e = [];
+  if (!c.prenom || !String(c.prenom).trim()) e.push('profil.json : prénom de l’utilisateur à remplir');
+  if (!c.presentation || !String(c.presentation).trim()) e.push('profil.json : présentation de l’utilisateur (pour l’IA) à remplir');
+  if (c.cabinet && c.cabinet.motif && !(c.cabinet.motif instanceof RegExp)) e.push('profil.json › cabinet.motif : expression attendue');
+  return e;
+}
+export const PROFIL = charger('profil.json', verifierProfil);
+/** Prénom et nom de l'utilisateur (config/profil.json), pour les textes affichés et les consignes de l'IA (T13, point 5). */
+export const PRENOM = String(PROFIL.prenom || '').trim();
+export const NOM_COMPLET = String(PROFIL.nomComplet || [PROFIL.prenom, PROFIL.nom].filter(Boolean).join(' ')).trim();
+const ADR = PROFIL.adresses || {};
+const echRe = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Boîte mail lue par le tri (config/profil.json › adresses.boite). */
+export const BOITE = String(ADR.boite || '').toLowerCase();
+const AJAMAIS = '(?!)';
+const locales = (ADR.moi || []).map((a) => { const [l, dmn] = String(a).toLowerCase().split('@'); return `${echRe(l)}(\\+[^@]*)?@${echRe(dmn)}`; });
+const domaines = (ADR.domaines || []).map((x) => echRe(String(x).toLowerCase()));
+/** Adresse exacte de l'utilisateur (alias +mot compris, ou tout son domaine). */
+export const RE_MES_ADRESSES = new RegExp(`^(${[...locales, ...domaines.map((x) => `[^@\\s]*@${x}`)].join('|') || AJAMAIS})$`, 'i');
+const normNom = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const MES_NOMS = new Set([PROFIL.nomComplet, ...(ADR.noms || [])].map(normNom).filter(Boolean));
+/** Nom affiché exactement égal à l'un de ceux de l'utilisateur (config/profil.json › nomComplet, adresses.noms). */
+export const estMonNom = (s) => MES_NOMS.has(normNom(s));
+/** Texte qui contient la boîte lue par le tri. */
+export const RE_BOITE = new RegExp(BOITE ? echRe(BOITE) : AJAMAIS, 'i');
+/** Texte qui contient la boîte lue par le tri ou un domaine de l'utilisateur. */
+export const RE_BOITE_DANS = new RegExp([BOITE && echRe(BOITE), ...domaines.map((x) => '@' + x)].filter(Boolean).join('|') || AJAMAIS, 'i');
+/** Nom de famille de l'utilisateur (config/profil.json › nom). */
+export const NOM = String(PROFIL.nom || '').trim();
+export const RE_NOM = new RegExp(NOM ? echRe(NOM) : AJAMAIS, 'i');
+/** Dépôt GitHub de l'appli (config/profil.json › depot), pour lancer ses robots. */
+export const DEPOT = String(PROFIL.depot || '');
+/** Signature des mails écrits pour l'utilisateur (config/profil.json › signature, une ligne par élément). */
+export const SIGNATURE = (Array.isArray(PROFIL.signature) ? PROFIL.signature : [NOM_COMPLET]).filter(Boolean).join('\n');
+/** Adresse ou nom qui désigne l'utilisateur lui-même : son nom ou un de ses domaines (config/profil.json › nom, domainesPerso). */
+export const RE_SOI = new RegExp([NOM && echRe(NOM), ...(PROFIL.domainesPerso || []).map((x) => echRe(String(x).toLowerCase()))].filter(Boolean).join('|') || AJAMAIS, 'i');
+/** Prénom et nom en minuscules sans accents (pour comparer à un texte plié). */
+export const MOTS_UTILISATEUR_PLIES = [PRENOM, NOM].filter(Boolean).map((x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+/** Adresse qui contient un repère de l'utilisateur (morceau d'adresse, ex. son nom). */
+export const RE_REPERES_MOI = new RegExp((ADR.reperes || []).map(echRe).join('|') || AJAMAIS, 'i');
+/** Dossier OneDrive de l'utilisateur (config/profil.json › dossiers), gabarit <an> rempli.
+ * @param {string} cle @param {string|number} [an] */
+export const dossierProfil = (cle, an = '') => String(((PROFIL.dossiers || {})[cle]) || '').replace(/<an>/g, String(an));
+/** Le cabinet comptable de l'utilisateur, ou « le cabinet » s'il n'en a pas. */
+export function verifierTri(c) {
+  const e = [];
+  if (!Array.isArray(c.regles)) e.push('tri.json › regles : liste attendue');
+  for (const r of c.regles || []) if (!['IMMO', 'SOC', 'PRO', 'PERSO'].includes(r.dossier)) e.push(`tri.json : dossier inconnu « ${r.dossier} »`);
+  for (const [k, v] of Object.entries(c.anciensDossiers || {})) if (!(v instanceof RegExp)) e.push(`tri.json › anciensDossiers.${k} : expression attendue`);
+  return e;
+}
+/** Rangement des mails (règles de secours, sans intérêt, anciens dossiers) : config/tri.json (T13, 07/12). */
+export const TRI = charger('tri.json', verifierTri);
+export const CABINET = { nom: (PROFIL.cabinet && PROFIL.cabinet.nom) || 'le cabinet', motif: (PROFIL.cabinet && PROFIL.cabinet.motif) || /(?!)/ };
 export const BOITES = charger('boites.json', verifierBoites); // COL15 : avant LMNP et GESTION (leurs documents citent une boîte)
 export const LMNP = charger('lmnp.json', verifierLmnp);
 export const GESTION = charger('gestion.json', verifierGestion);
+const echapper = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Sociétés tenues (celles qui ont un comptable) : config/gestion.json › societes (T13, 07/12). court = début du nom de leurs comptes et
+ * de leurs destinations du pointage (« FCI », « Chelsy ») ; payeAbonnements = la société qui doit payer les abonnements connus.
+ * @type {Array<{ id: string, nom: string, court: string, payeAbonnements: boolean, remunereGerant: boolean, groupes: any[] }>} */
+export const SOCIETES_TENUES = Object.values(GESTION.societes || {}).filter((x) => x && x.comptable)
+  .map((x) => ({ id: String(x.id), nom: String(x.nom), court: String(x.court || x.nom), payeAbonnements: !!x.payeAbonnements, remunereGerant: !!x.remunereGerant, groupes: x.groupes || [] }));
+/** Identifiants des sociétés tenues (« fci », « chelsy ») : outils, signatures, pièces (T13). */
+export const IDS_SOCIETES = SOCIETES_TENUES.map((x) => x.id);
+/** Texte qui commence par l'identifiant d'une société tenue (« fci: … », « Chelsy … »), casse ignorée. */
+export const RE_ID_SOCIETE = new RegExp(`^(${IDS_SOCIETES.map(echapper).join('|') || '(?!)'})\\b`, 'i');
+/** Société tenue par identifiant, nom court ou nom (casse ignorée), ou null. @param {string} t */
+export const societeTenue = (t) => { const x = String(t || '').trim().toLowerCase(); return SOCIETES_TENUES.find((s) => [s.id, s.court, s.nom].some((m) => m.toLowerCase() === x)) || null; };
+/** Mots qui désignent l'utilisateur ou ses sociétés (identifiant, nom court, nom ; prénom et nom du profil), sans accents ni
+ * casse, 3 lettres et plus : jamais le nom d'un fournisseur ni d'un tiers (libellés bancaires « VIR FCI CHELLI »). */
+export const MOTS_UTILISATEUR = new Set([...SOCIETES_TENUES.flatMap((x) => [x.id, x.court, x.nom]), String(PROFIL.nomComplet || '')]
+  .flatMap((t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/)).filter((w) => w.length >= 3));
+/** Mots trop courants dans les mails de l'utilisateur pour relier une question à un mail (config/profil.json › motsCourants). */
+export const MOTS_COURANTS = (PROFIL.motsCourants || []).map((/** @type {string} */ w) => String(w).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+/** La société qui verse la rémunération du gérant (config remunereGerant), ou null. */
+export const SOCIETE_GERANT = SOCIETES_TENUES.find((x) => x.remunereGerant) || null;
+/** Les noms des sociétés tenues, lisibles (« FCI et Chelsy Invest »). @param {'court'|'nom'} [champ] @param {string} [et] */
+export const nomsSocietes = (champ = 'nom', et = 'et') => { const n = SOCIETES_TENUES.map((x) => x[champ]); return n.length > 1 ? `${n.slice(0, -1).join(', ')} ${et} ${n[n.length - 1]}` : n[0] || 'aucune société'; };
+/** La société qui paie les abonnements (config), ou null. */
+export const SOCIETE_ABONNEMENTS = SOCIETES_TENUES.find((x) => x.payeAbonnements) || null;
+/** Compte ou destination qui commence par le nom court d'une société tenue (« FCI Pro », « Chelsy … »). */
+export const RE_DEBUT_SOCIETE = new RegExp(`^(${SOCIETES_TENUES.map((x) => echapper(x.court)).join('|') || '(?!)'})\\b`);
+/** La société tenue dont le compte ou la destination commence par son nom court, ou null. @param {string} t */
+export const societeDuCompte = (t) => SOCIETES_TENUES.find((x) => new RegExp(`^${echapper(x.court)}\\b`).test(String(t || ''))) || null;
 // Chiffres de référence (bilans, déclarations, base commune) et règles fiscales : données pures, vérifiées par tests/config.test.js
 const chiffres = (fichier) => compiler(lire(fichier), fichier);
 /** @type {typeof import('../config/commun.json')} */
@@ -149,6 +235,8 @@ export const FCI = chiffres('fci.json');
 export const CHELSY = chiffres('chelsy.json');
 /** @type {typeof import('../config/perso.json')} */
 export const PERSO = chiffres('perso.json');
+/** Chiffres d'une société tenue : config/<id>.json (fichier listé plus haut pour la mise en ligne), ou null. @param {string} id */
+export const chiffresSociete = (id) => (SOCIETES_TENUES.some((x) => x.id === id) && Object.hasOwn(FICHIERS, `${id}.json`) ? chiffres(`${id}.json`) : null);
 /** @type {typeof import('../config/fiscalite.json')} */
 const fisc = chiffres('fiscalite.json');
 // JSON n'a pas « Infinity » : la dernière tranche du barème est écrite « null » (sans plafond)
@@ -161,7 +249,7 @@ export const POINTAGE = chiffres('pointage.json');
  * (avant parDefautDepuis), ancien classement gardé ; sinon { destination: « fci: … », raison lisible qui dit que c'est un défaut }. */
 export const destinationParDefaut = (libelle, compte = '', date = '') => {
   const lib = String(libelle || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-  const r = /^(FCI|Chelsy)/.test(String(compte || '')) ? null : (POINTAGE.parDefaut || []).find(([re]) => re.test(lib));
+  const r = RE_DEBUT_SOCIETE.test(String(compte || '')) ? null : (POINTAGE.parDefaut || []).find(([re]) => re.test(lib));
   if (!r) return null;
   if (date && String(date).slice(0, 7) < (POINTAGE.parDefautDepuis || '')) return { avant: 'personnel' };
   return { destination: r[1], raison: `${String(r[1]).replace(/^(\w+):\s*/, '$1 par défaut : ')} — dis-le si perso` };

@@ -1,17 +1,22 @@
 // Cases d'une année sur l'autre (05/12, faille A08) : l'oubli Pinel (7JW) de 2025 doit être trouvé tout seul.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { comparerCases, comparaisons } from '../api/_comparer_cases.js';
+import { comparerCases, comparaisons, casesEnVigueur } from '../api/_comparer_cases.js';
 import { PERSO } from '../api/_config.js';
 
 test('2024 → 2025 : 5GG n’est plus signalé par son nom (les cases de déficit glissent) ; 7JW, 5RO, 5RP, 0VA ont leur cause écrite', () => {
   const c = comparaisons(PERSO).find((x) => x.annee === 2025);
   const aVoir = c.aVoir.map((x) => x.case);
   assert.ok(!aVoir.includes('5GG') && !c.disparues.some((x) => x.case === '5GG'), '5GG de 2024 = 5GF de 2025, pas une case disparue');
-  assert.ok(c.aVoir.every((x) => /^5G[A-J]$/.test(x.case) && /Déficit LMNP de 20\d\d/.test(String(x.texte))), 'seuls des déficits, comparés par année d’origine');
-  // liste exacte (06/12) : seul le cas 5GE/5GF 2025 reste à voir (point « à vérifier » de config/perso.json)
-  assert.deepEqual(c.aVoir.map((x) => [x.case, x.avant, x.apres]), [['5GE', 14219, null], ['5GF', 7718, 7841]]);
-  for (const k of ['7JW', '5RO', '5RP', '0VA']) assert.ok(c.disparues.some((x) => x.case === k && x.explication), k);
+  // 08/12 (n° 5) : la déclaration corrective du 30/11/2026 (lue sur impots.gouv) porte 5GE 14 219 et 5GF 7 718 = plus rien à voir
+  assert.deepEqual(c.aVoir, [], 'déclaration 2025 en vigueur (corrective) = attendu, case par case');
+  assert.ok(!c.disparues.some((x) => x.case === '7JW'), '7JW remis par la corrective du 30/11/2026');
+  for (const k of ['5RO', '5RP', '0VA']) assert.ok(c.disparues.some((x) => x.case === k && x.explication), k);
+  // la déclaration DÉPOSÉE (sans corrective) garde ses deux écarts : le contrôle les aurait trouvés
+  const { corrective, ...deposee } = PERSO.annee2025.cases2042; assert.ok(corrective);
+  const sans = { ...PERSO, annee2025: { ...PERSO.annee2025, cases2042: deposee } };
+  const d = comparaisons(sans).find((x) => x.annee === 2025);
+  assert.deepEqual(d.aVoir.map((x) => [x.case, x.avant, x.apres]), [['5GE', 14219, null], ['5GF', 7718, 7841]]);
   assert.ok(!aVoir.includes('DSCA') && !aVoir.includes('DSEA'), 'cause écrite : réforme de la DRI');
   assert.ok(c.variations.some((x) => x.case === '4BA'));
 });
@@ -44,4 +49,11 @@ test('déficits LMNP : un vrai écart = alerte (déficit disparu, déficit qui g
   // déficit de plus de dix ans : sort normalement ; cause écrite : fait taire l'alerte
   assert.equal(comparerCases({ cases: { '5GA': 100 } }, { cases: {} }, { an: 2025 }).ok, true);
   assert.equal(comparerCases({ cases: { '5GG': 7718 } }, { cases: {}, expliquees: { '5GF': 'utilisé' } }, { an: 2025 }).ok, true);
+});
+
+test('08/12 (n° 5) : cases en vigueur = déposée remplacée par la corrective ; sans corrective = déposée', () => {
+  assert.deepEqual(casesEnVigueur({ cases: { '5GF': 7841, '1GB': 1 }, corrective: { cases: { '5GE': 14219, '5GF': 7718 } } }), { '5GF': 7718, '1GB': 1, '5GE': 14219 });
+  assert.deepEqual(casesEnVigueur({ cases: { '1GB': 1 } }), { '1GB': 1 });
+  assert.deepEqual(casesEnVigueur(undefined), {});
+  assert.equal(PERSO.annee2025.cases2042.cases['5GF'], 7841, 'la déposée reste écrite telle quelle (l’avis s’y rapporte)');
 });

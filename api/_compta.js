@@ -4,6 +4,7 @@
 // Les modules qui touchent au réseau sont chargés à l'appel : la logique pure se teste sans eux.
 import { lireZip } from './_zip.js';
 import { fetchEssais } from './_jsonsur.js';
+import { LMNP, IDS_SOCIETES, PRENOM } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 export const MAX_LIGNES = 150;
@@ -105,7 +106,8 @@ export function texteXlsx(buf, { colonnes = false } = {}) {
 }
 
 // 04/12 (audit) : « immobili » ramassait aussi « 01 - Immobilier/13.SCI & SAS » (compta d'une SCI prise pour celle du LMNP)
-const ENTITES = { lmnp: /lmnp|meubl|maurice/, fci: /\bfci\b/, chelsy: /chelsy/, perso: /perso/, sci: /\bsci\b/ };
+const ENTITES = { lmnp: LMNP.motsCompta || /lmnp|meubl/, // 07/12 (T13) : config/lmnp.json
+   ...Object.fromEntries(IDS_SOCIETES.map((id) => [id, new RegExp(`\\b${id}\\b`)])), perso: /perso/, sci: /\bsci\b/ }; // 07/12 (T13) : sociétés de config/gestion.json
 const EXCLURE = { lmnp: /\bsci\b|\bsas\b/ };
 // 04/12 (audit) : nom officiel du FEC « SIRENFECAAAAMMJJ » (812345678FEC20251231.txt) reconnu
 export const FEC_NOM = /\bfec\b|\d{9}fec\d{8}/;
@@ -137,8 +139,11 @@ export function documentsCompta(liste, { annee, entite, lisible = LISIBLE, siren
     const aSonSiren = !!siren && n.includes(String(siren) + 'fec');
     if (ent && !aSonSiren && (!ent.test(tout) || (EXCLURE[sansAccent(entite)] && EXCLURE[sansAccent(entite)].test(tout)))) return false;
     vus.add(k); return true;
-  }).sort((a, b) => ordre(sansAccent(a.nom)) - ordre(sansAccent(b.nom)));
+  }).sort((a, b) => ordre(sansAccent(a.nom)) - ordre(sansAccent(b.nom)) || dateNom(b.nom).localeCompare(dateNom(a.nom)));
 }
+// 07/12 : deux versions d'une même pièce (grand livre du 18/11 puis « après modifs » du 25/11) : la plus récente d'abord, d'après la
+// date de rangement en tête du nom (règle de nommage AAAA-MM-JJ) ; sans date = après les datées.
+const dateNom = (/** @type {string} */ n) => (/^(\d{4}-\d{2}(?:-\d{2})?)\s*-/.exec(String(n || '')) || ['', ''])[1];
 
 async function graphJson(at, url) {
   const r = await fetch(G + url, { headers: { Authorization: 'Bearer ' + at } });
@@ -216,16 +221,16 @@ async function telecharger(at, f, cle) {
 /** @param {{ mots?: any, annee?: any, entite?: string }} [opts] @param {() => Promise<string|null>} [jeton] (tests : jeton OneDrive simulé) */
 export async function verifierCompta({ mots, annee, entite } = {}, jeton) {
   const ws = motsCompta(mots);
-  if (!ws.length) return { erreur: 'Donne les mots à chercher (ex. « maurice booking »).' };
+  if (!ws.length) return { erreur: 'Donne les mots à chercher (ex. « nom du bien booking »).' };
   const an = Number(annee) || new Date().getFullYear() - 1;
   const at = await (jeton || (async () => (await import('./_tri.js')).jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access')))().catch(() => null);
-  if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
+  if (!at) return { erreur: `OneDrive pas autorisé : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` };
   const e = entite ? ' ' + entite : '';
   const requetes = [`grand livre ${an}${e}`, `gd livre ${an}${e}`, `FEC ${an}${e}`, `registre ${an}${e}`, `plaquette ${an}${e}`];
   let docs;
   let nonLus = 0, pannes = [];
   try { const trouves = await trouverFichiers(at, requetes); pannes = trouves.pannes || []; const tous = documentsCompta(trouves, { annee: an, entite }); docs = tous.slice(0, 6); nonLus = tous.length - docs.length; }
-  catch (err) { return { erreur: err.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : err.message }; }
+  catch (err) { return { erreur: err.reconnect ? `OneDrive refuse : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` : err.message }; }
   // 05/12 (audit 9) : recherche OneDrive en panne et rien trouvé → jamais « introuvable »
   if (!docs.length && pannes.length) return { annee: an, entite: entite || null, documents_lus: [], lignes: [], recherches_en_panne: pannes, erreur: `Recherche OneDrive en panne (${pannes[0]}) : dis « OneDrive ne répond pas, réessaie dans une minute », jamais « introuvable » ni « pas déduit ».` };
   // 05/12 (audit 14, M2) : une recherche en panne est TOUJOURS dite, même si d'autres documents ont été lus (avant : « pas trouvé

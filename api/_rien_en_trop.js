@@ -22,11 +22,14 @@
 
 import { tiersConcorde, dansFenetre, montantRapproche, FENETRES } from './_rapprochement.js'; // V5 : règles uniques du rapprochement
 import { MAX_QUESTIONS, resteQuota, relancerTemps } from './_papiers_demandes.js';
-import { POINTAGE } from './_config.js';
+import { POINTAGE, SOCIETES_TENUES } from './_config.js';
 
 export const JOURS_RECENT = 45, JOURS_AVANT = FENETRES.facture.avant, JOURS_APRES = FENETRES.facture.apres; // V5 : fenêtre « facture »
 export const CLE_POSEES = 'rien-en-trop', CLE_DECISIONS = 'rien-en-trop:decisions', CLE_QUOTA = 'veille-quota';
-const COMPTE_SOC = /^(FCI|Chelsy)\b/i;
+const ECH = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const COMPTE_SOC = new RegExp(`^(${SOCIETES_TENUES.map((x) => ECH(x.court)).join('|') || '(?!)'})\\b`, 'i'); // 07/12 (T13) : sociétés de config/gestion.json
+/** Société tenue dont l'id ou le nom court commence le texte (fin : « : », espace ou fin), ou null. @param {string} t @param {RegExp|string} fin */
+const socDebut = (t, fin) => SOCIETES_TENUES.find((x) => [x.id, x.court].some((m) => new RegExp(`^${ECH(m)}${typeof fin === 'string' ? fin : fin.source}`, 'i').test(String(t || '')))) || null;
 const NON_FACTURE = /relev[eé]|contrat|attestation|\bbail\b|\bacte\b|statuts?\b|kbis|\bavis\b|tableau|convention|quittance|bilan|liasse|\bfec\b|\bpv\b|proc[eè]s|d[eé]claration|devis|\bavoir\b|rapport|export|mandat|offre de pr[eê]t|diagnostic|r[eè]glement de copro|[eé]ch[eé]ancier|\bifu\b|compte rendu/i;
 const MOT_FACTURE = /factur|invoice|ticket|re[çc]u\b|receipt|honoraires|appel de fonds/i;
 const DOSSIER_FACTURES = /21[34] - Factures|224 - Factures/i; // FCI « 214 - Factures fournisseurs et frais », Chelsy « 224 - Factures et frais »
@@ -40,11 +43,11 @@ const euros = (n) => Number(n).toFixed(2).replace('.', ',');
 const court = (s, n) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 const finMois = (a, m) => `${a}-${String(m).padStart(2, '0')}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, '0')}`;
 
-/** Destination d'une fiche (champ bien de qg_pieces) : 'FCI', 'Chelsy', 'LMNP' ou null (perso, banques, fiscal). */
+/** Destination d'une fiche (champ bien de qg_pieces) : nom court d'une société tenue (« FCI », « Chelsy »), 'LMNP' ou null (perso, banques, fiscal). */
 export function destinationDe(bien) {
   const b = String(bien || '').toLowerCase();
-  if (/^fci(:|$)/.test(b)) return 'FCI';
-  if (/^chelsy(:|$)/.test(b)) return 'Chelsy';
+  const soc = socDebut(b, '(:|$)'); // 07/12 (T13)
+  if (soc) return soc.court;
   if (!b || /^perso(:|$)/.test(b) || /:/.test(b) || ['fiscal', 'banques'].includes(b)) return null;
   return 'LMNP';
 }
@@ -118,7 +121,8 @@ export function rienEnTrop({ fiches, factures = new Map(), pointage, paypal = []
   const destDecision = (l) => {
     const d = String(decisionsPointage[l.cle] || l.destination || (l.statut === 'décidé' ? l.raison || '' : '')).trim();
     if (!d && l.statut !== 'décidé') return null;
-    return /^fci\b/i.test(d) ? 'FCI' : /^chelsy\b/i.test(d) ? 'Chelsy' : /^lmnp\b/i.test(d) ? 'LMNP' : 'autre';
+    const soc = socDebut(d, '\\b'); // 07/12 (T13)
+    return soc ? soc.court : /^lmnp\b/i.test(d) ? 'LMNP' : 'autre';
   };
   const pris = new Set([...debits, ...dep, ...pp].filter((l) => l.cle && l.justif).map((l) => l.cle));
   const verdicts = [], attente = [];

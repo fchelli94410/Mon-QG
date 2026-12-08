@@ -2,7 +2,7 @@ name: Fiches des pièces (lecture du contenu)
 # 05/12/2026 (plan « collecte sans trou », étape 1 ; api/_pieces.js) : chaque fichier des dossiers suivis est lu UNE fois dans son
 # contenu (texte du PDF ou OCR, puis Gemini) et sa fiche est gardée dans la base (qg_pieces). Chaque appel lit un lot borné
 # (≈ 45 s, 15 fichiers au plus) ; tant qu'il en reste, on rappelle. Un fichier déjà lu n'est relu que s'il a changé.
-# Les journaux n'affichent que des compteurs (jamais le nom ni le contenu d'un fichier).
+# Les journaux n'affichent que des compteurs (jamais le nom ni le contenu d'un fichier), sauf l'entrée « fiche » (08/12) : demandée à la main, elle montre la fiche du fichier cherché.
 # 05/12 (COL2, lot 1) : la nuit, les 4 outils (LMNP, FCI, Chelsy, perso) ; lancé à la main, l'outil choisi seulement.
 on:
   schedule:
@@ -10,59 +10,130 @@ on:
   workflow_dispatch:
     inputs:
       domaine:
-        description: 'lmnp, fci, chelsy ou perso'
+        description: 'lmnp, fci, chelsy, perso, ou tous (= passage complet de la nuit, taux compris ; 08/12 : contrôle avancé à la demande de Franck)'
         required: false
         default: 'lmnp'
       an:
         description: 'année (vide = année en cours)'
         required: false
+      retirer:
+        description: 'identifiants OneDrive de fichiers SUPPRIMÉS (séparés par des virgules, 10 au plus) : leur fiche est retirée (08/12, n° 2)'
+        required: false
+      fiche:
+        description: 'morceau du nom d’un fichier : montre seulement sa fiche gardée (lecture seule, rien n’est lu ni écrit ; 08/12, n° 2)'
+        required: false
 permissions:
   id-token: write
   contents: read
 concurrency:
-  group: pieces-${{ inputs.domaine || 'tous' }}
+  group: pieces-${{ inputs.retirer && 'tous' || inputs.fiche && 'fiche' || inputs.domaine || 'tous' }}
   cancel-in-progress: false
 jobs:
-  fiches:
+  fiche:
+    # 08/12 (n° 2) : montre la fiche gardée d'un fichier (op pieces-fiche, lecture seule) ; seul job lancé quand « fiche » est donné
+    if: inputs.fiche && !inputs.retirer
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 5
+    steps:
+      - name: Fiche gardée du fichier
+        env:
+          NOM: ${{ inputs.fiche }}
+        run: |
+          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          R=$(curl -sS --max-time 60 -G -H "Authorization: Bearer $JWT" --data-urlencode "nom=$NOM" "https://mon-qg.vercel.app/api/home?op=pieces-fiche" || echo '{}')
+          # panne ou refus = job rouge, jamais lu comme « rien trouvé »
+          [ "$(echo "$R" | jq -r 'has("trouve")' 2>/dev/null)" = "true" ] || { echo "réponse sans résultat : $(echo "$R" | jq -c '{error, erreur}' 2>/dev/null || echo illisible)"; exit 1; }
+          echo "$R" | jq '{trouve, autres_non_montres, message, erreur, fiches: [.fiches[]? | {nom, dossier, lu_le, fournisseur, type_doc, periode, montant, bien, erreur, facture: (if (.facture|type) == "object" then (.facture | {numero, date, ht, tva, ttc, fournisseur}) else .facture end), controle}]}' 2>/dev/null || echo 'réponse illisible'
+  retirer:
+    # 08/12 (n° 2) : retire la fiche des fichiers supprimés de OneDrive (op pieces-retirer : 404 vérifié pour chacun)
+    if: inputs.retirer
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Retirer les fiches des fichiers supprimés
+        env:
+          IDS: ${{ inputs.retirer }}
+        run: |
+          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          R=$(curl -sS --max-time 60 -G -H "Authorization: Bearer $JWT" --data-urlencode "ids=$IDS" "https://mon-qg.vercel.app/api/home?op=pieces-retirer" || echo '{}')
+          echo "$R" | jq '{retires, refuses, erreur, error}' 2>/dev/null || echo 'réponse illisible'
+          # rouge si rien n'a été retiré ou si un identifiant est refusé
+          [ "$(echo "$R" | jq -r '((.retires // []) | length) > 0 and ((.refuses // []) | length) == 0' 2>/dev/null)" = "true" ] || exit 1
+  fiches:
+    if: ${{ !inputs.fiche && !inputs.retirer }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
     strategy:
       fail-fast: false
-      max-parallel: 6
+      # 07/12 (point 1) : UN outil à la fois, un seul robot (avant : 24 robots en même temps saturaient l'IA gratuite :
+      # « ia indisponible » par vagues, puis arrêt après 3 passages et 41 % des fichiers LMNP sans fiche)
+      max-parallel: 1
       matrix:
-        domaine: ${{ fromJSON(inputs.domaine && format('["{0}"]', inputs.domaine) || '["lmnp","fci","chelsy","perso"]') }}
-        part: [0, 1, 2, 3, 4, 5] # 05/12 (règle 7) : 6 robots en même temps, chacun sa part de la pile
+        domaine: ${{ fromJSON(inputs.domaine && inputs.domaine != 'tous' && format('["{0}"]', inputs.domaine) || '["lmnp","fci","chelsy","perso"]') }}
     steps:
       - name: Lire les fichiers sans fiche
         env:
           DOMAINE: ${{ matrix.domaine }}
           AN: ${{ inputs.an }}
-          PART: ${{ matrix.part }}
         run: |
-          COMPTEURS='{part, suivis, aJour, lues, restants, fin, erreurs: ([.erreurs[]?.erreur | sub(" ?[:0-9(].*$"; "")] | group_by(.) | map({(.[0]): length}) | add), message}'
+          COMPTEURS='{suivis, aJour, lues, restants, fin, erreurs: ([.erreurs[]?.erreur | sub(" ?[:0-9(].*$"; "")] | group_by(.) | map({(.[0]): length}) | add), raisons_ia: ([.erreurs[]?.erreur | select(test("^ia indisponible \\(")) | sub("^ia indisponible \\("; "") | sub("\\)$"; "")] | group_by(.) | map({(.[0]): length}) | add), message}'
           # 06/12 (COL2) : jusqu'au 30/06, l'année précédente aussi (le taux de fiches la mesure avec l'année en cours)
           ANS="$AN"
           if [ -z "$AN" ]; then Y=$(TZ=Europe/Paris date +%Y); ANS="$Y"; [ "$(TZ=Europe/Paris date +%m%d)" -le 630 ] && ANS="$((Y-1)) $Y"; fi
+          FIN=$(( $(date +%s) + 40*60 ))
           for A in $ANS; do
-          VIDE=0
-          for i in $(seq 1 60); do
+          VIDE=0; REFUS=0
+          for i in $(seq 1 200); do
+            [ "$(date +%s)" -ge "$FIN" ] && { echo "$A : 40 minutes écoulées : la suite au prochain tour"; break; }
             JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-            R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=pieces&domaine=$DOMAINE&an=$A&part=$PART&parts=6" || echo '{}')
+            R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=pieces&domaine=$DOMAINE&an=$A" || echo '{}')
             echo "$A $i : $(echo "$R" | jq -c "$COMPTEURS" 2>/dev/null || echo 'réponse illisible')"
             [ "$(echo "$R" | jq -r '.fin // empty' 2>/dev/null)" = "true" ] && break
+            # 07/12 (point 1) : lot où l'IA a tout refusé = pause de 60 s, sans compter comme passage vide ; 10 de suite = arrêt (alerte)
+            if [ "$(echo "$R" | jq -r '(.lues // 0) > 0 and ([.erreurs[]? | select(.erreur | test("^ia indisponible"))] | length) == .lues' 2>/dev/null)" = "true" ]; then
+              REFUS=$((REFUS+1)); [ "$REFUS" -ge 10 ] && { echo "10 lots de suite refusés par l'IA : arrêt (alerte, raisons ci-dessus)"; exit 1; }
+              sleep 60; continue
+            fi
+            REFUS=0
             # règle 5 : passage sans fiche nouvelle (réponse illisible, rien lu, ou tout le lot en échec hors scans) ; 3 de suite = arrêt et alerte
             if [ "$(echo "$R" | jq -r '(.lues // 0) > 0 and (([.erreurs[]? | select(.erreur | test("^(illisible|quarantaine)") | not)] | length) < .lues)' 2>/dev/null)" = "true" ]; then VIDE=0; else VIDE=$((VIDE+1)); fi
             [ "$VIDE" -ge 3 ] && { echo '3 passages de suite sans fiche nouvelle : arrêt (alerte)'; exit 1; }
             [ "$VIDE" -gt 0 ] && sleep 20 || sleep 2
-            [ "$i" = 60 ] && echo "$A : pas fini en 60 lots : la suite au prochain tour"
           done
           done
+  # 07/12 (point 1) : voie lente. Les longs scans (actes, règlements de copropriété, offres de prêt) que le robot des fiches
+  # n'arrive pas à lire en 20 s sont lus ici, sur la machine GitHub (texte du PDF, sinon OCR des 3 premières pages), et
+  # le texte seul est renvoyé au serveur qui fait la fiche (robots/pieces-lent.mjs). Jamais un papier de locataire (SEC2).
+  # Journal : compteurs seulement. Rouge : erreur ou refus de l'IA (raisons comptées dans le journal).
+  lent:
+    needs: fiches
+    if: always() && !inputs.fiche && !inputs.retirer
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: robots
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installer la lecture des PDF et l'OCR
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils tesseract-ocr tesseract-ocr-fra > /dev/null
+      - name: Lire les longs scans
+        env:
+          DOMAINES: ${{ inputs.domaine && inputs.domaine != 'tous' && inputs.domaine || 'lmnp fci chelsy perso' }}
+          AN: ${{ inputs.an }}
+          MINUTES: '100'
+        run: |
+          ANS="$AN"
+          if [ -z "$AN" ]; then Y=$(TZ=Europe/Paris date +%Y); ANS="$Y"; [ "$(TZ=Europe/Paris date +%m%d)" -le 630 ] && ANS="$((Y-1)) $Y"; fi
+          ANS="$ANS" node robots/pieces-lent.mjs
   # 06/12 (CON1, conservation 10 ans) : après les fiches, 50 pièces retéléchargées et leur empreinte SHA-256 recalculée.
   # Rouge : contenu changé sans nouvelle date de modification (altération), pièce disparue, ou aucune pièce vérifiée.
   # Contenu changé avec une nouvelle date = « modifiée » (visible) ; pièce sans empreinte = empreinte posée.
   empreintes:
     needs: fiches
-    if: always() && !inputs.domaine
+    if: always() && !inputs.fiche && !inputs.retirer && (!inputs.domaine || inputs.domaine == 'tous')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -76,8 +147,8 @@ jobs:
   # par etat_lmnp et etat_gestion). Rouge : un outil sous 100 % (les fichiers sans fiche sont listés) ou mesure impossible.
   # Un fichier illisible (scan vide, quarantaine) est compté à part, avec sa raison : il ne rend pas le robot rouge.
   taux:
-    needs: fiches
-    if: always() && !inputs.domaine
+    needs: [fiches, lent]
+    if: always() && !inputs.fiche && !inputs.retirer && (!inputs.domaine || inputs.domaine == 'tous')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -97,7 +168,7 @@ jobs:
   # Jamais rouge pour une alerte (elle est montrée par etat_gestion) ; orange si le lot ne répond pas.
   controle:
     needs: fiches
-    if: always() && !inputs.domaine
+    if: always() && !inputs.fiche && !inputs.retirer && (!inputs.domaine || inputs.domaine == 'tous')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -117,7 +188,7 @@ jobs:
   # nuit du mois où il réussit (sinon refait la nuit suivante). Rouge : dépôt refusé ou export qui ne se relit pas.
   export:
     needs: empreintes
-    if: always() && !inputs.domaine
+    if: always() && !inputs.fiche && !inputs.retirer && (!inputs.domaine || inputs.domaine == 'tous')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -397,5 +397,33 @@
  ],
  "//justificatifsSansFacture": "07/12 (COL21, 3e relecture) : pièces qui ne sont pas des factures mais justifient un débit (règle V5 : montant au centime dans le nom) : liste blanche. Toute autre pièce « pas une facture » est mise de côté ; un devis, proforma, quote, estimation ou bon de commande ne justifie JAMAIS un débit, même avec un montant au centime dans le nom.",
  "justificatifsSansFacture": "quittance|re[cç]u|receipt|avis d.?[ée]ch[ée]ance|[ée]ch[ée]ancier|attestation de (?:paiement|r[eè]glement|versement)|appel de (?:loyer|fonds|cotisation)",
- "jamaisJustificatif": "\\bdevis\\b|pro ?-?forma|\\bquote\\b|\\bquotation\\b|\\bestimat(?:e|ion)\\b|bon de commande|purchase order"
+ "jamaisJustificatif": "\\bdevis\\b|pro ?-?forma|\\bquote\\b|\\bquotation\\b|\\bestimat(?:e|ion)\\b|bon de commande|purchase order",
+ "reception": {
+  "_note": "Point 5 (COL10, 07/12/2026, décisions de Franck) : plateforme agréée de réception des factures électroniques = Tiime, offre gratuite ; FCI, LMNP et Chelsy Invest ont chacune leur compte de réception (message du 07/12, 21 h 51). Un seul identifiant Tiime peut porter plusieurs sociétés (support.tiime.fr, article 859785). Pas d'API publique (docs/ETUDE-TIIME.md) : les factures reçues sont prises par le robot du PC (SEC4, DC20), jamais avec un mot de passe dans Mon QG. Lu par api/_reception.js.",
+  "plateforme": "Tiime",
+  "offre": "gratuite",
+  "connexion": "https://apps.tiime.fr/",
+  "sourceDecision": "Franck, messages du 07/12/2026 (21 h 15 : Tiime ; 21 h 20 : gratuit ; 21 h 51 : LMNP et Chelsy auront aussi un compte)",
+  "entites": [
+   {
+    "id": "fci",
+    "nom": "FCI",
+    "rangement": "FCI",
+    "compteOuvertLe": null
+   },
+   {
+    "id": "chelsy",
+    "nom": "Chelsy Invest",
+    "rangement": "Chelsy Invest",
+    "compteOuvertLe": null
+   },
+   {
+    "id": "lmnp",
+    "nom": "LMNP",
+    "rangement": "lmnp",
+    "bien": "Commun",
+    "compteOuvertLe": null
+   }
+  ]
+ }
 }

@@ -76,8 +76,8 @@ test('routes avec OneDrive et mémoire simulés : déficits faux signalés, arch
 
   const d = await json('deficits');
   assert.equal(d.code, 200);
-  assert.equal(d.j.ok, false, 'déclaration 2025 (config) comparée au registre simulé');
-  assert.equal(d.j.source, 'déclaration déposée (config/perso.json)');
+  assert.equal(d.j.ok, true, 'déclaration 2025 en vigueur (corrective du 30/11/2026 : 5GE 14 219, 5GF 7 718) = registre simulé');
+  assert.equal(d.j.source, 'déclaration en vigueur, corrective comprise (config/perso.json)');
   assert.deepEqual(d.j.lignes.map((x) => x.case), ['5GE', '5GF']);
 
   globalThis.fetch = /** @type {any} */ (async (url) => {
@@ -152,8 +152,33 @@ test('écran : sous chaque feuille, formulaire des montants relus (FC3) ; perso 
   acorn.parse(js, { ecmaVersion: 'latest', sourceType: 'script' });
   assert.match(js, /op=saisie/); assert.match(js, /op=deficits/); assert.match(js, /op=archives/);
   assert.match(js, /data-case=/); assert.match(js, /depuisPdf: true/);
-  assert.match(js, /2042 C PRO 5G\$\{l\}/, 'perso : cases 5GA à 5GJ dans le formulaire, avec la clé « 2042 C PRO 5Gx »');
+  assert.match(js, /2042 C PRO \$\{c\}/, 'perso : cases de déficits dans le formulaire, avec la clé « 2042 C PRO 5Gx »');
+  assert.doesNotMatch(js, /ABCDEFGHIJ|an\) - 10/, '08/12 : cases et années servies par l’API (config/fiscalite.json), jamais écrites à l’écran');
   assert.match(js, /rienRelu/, '« non relu » montré, jamais « aucun écart »');
-  assert.match(lireF('public/feuille.js'), /window\.apresDepot\(el, j\.feuille, decl, String\(j\.an\)\)/);
-  for (const h of ['perso', 'lmnp', 'fci', 'chelsy']) assert.match(lireF(`public/${h}.html`), /<script src="\/apres-depot\.js\?v=\d+"><\/script>\s*<script src="\/feuille\.js/);
+  assert.match(lireF('public/feuille.js'), /window\.apresDepot\(el, j\.feuille, decl, String\(j\.an\), j\.casesDeficits\)/);
+  for (const h of ['perso', 'lmnp', 'societe']) assert.match(lireF(`public/${h}.html`), /<script src="\/apres-depot\.js\?v=\d+"><\/script>\s*<script src="\/feuille\.js/);
+});
+
+test('point 35 (07/12) : saisie d’une déclaration signée : 1re saisie libre ; la REMPLACER exige un motif, version gardée', () => coupe(async () => {
+  const memoire = new Map([['sauvegarde', { quand: new Date().toISOString() }], ['signature:perso:2025', { declaration: 'perso', an: 2025, qui: 'Franck', quand: '2026-06-01T10:00:00Z', empreinte: 'abc123def4567890' }]]);
+  const deps = { jeton: async () => 'at', aujourdhui: '2026-12-06', lire: async (k) => memoire.get(k) || {}, ecrire: async (k, v) => { memoire.set(k, v); }, chiffres: async () => ({}) };
+  const post = async (body) => { const res = resDe(); await traiter('saisie', reqDe('/api/home?op=saisie&an=2025', { method: 'POST', body }), res, deps); return { code: res.statusCode, j: JSON.parse(res.corps || '{}') }; };
+  const s1 = await post({ decl: 'perso', cases: { '1GB': 27565 } });
+  assert.equal(s1.code, 200, JSON.stringify(s1.j));
+  const s2 = await post({ decl: 'perso', cases: { '1GB': 27655 } });
+  assert.equal(s2.code, 423, JSON.stringify(s2.j));
+  assert.equal(memoire.get('saisie:perso:2025').manuel.cases['1GB'], 27565, 'rien n’est remplacé sans motif');
+  const s3 = await post({ decl: 'perso', cases: { '1GB': 27655 }, motif: 'erreur de recopie de la case 1GB' });
+  assert.equal(s3.code, 200, JSON.stringify(s3.j));
+  const v = memoire.get('versions:perso:2025');
+  const liste = Array.isArray(v) ? v : Object.values(v || {}).flat().filter((x) => x && x.cle);
+  assert.ok(liste.some((x) => x.cle === 'saisie|manuel' && x.motif === 'erreur de recopie de la case 1GB'), JSON.stringify(v));
+}));
+
+test('08/12 (n° 5) : op=feuille perso sert les cases de déficits et leur année (config/fiscalite.json)', async () => {
+  const { casesDeficitsLMNP } = await import('../api/_declaration_controles.js');
+  const c = casesDeficitsLMNP(2026);
+  assert.equal(c['5GD'], 2019); assert.equal(c['5GE'], 2020); assert.equal(Object.keys(c).length, 10);
+  const src = fs.readFileSync(new URL('../api/_ops_compta.js', import.meta.url), 'utf8');
+  assert.match(src, /casesDeficits: \(await import\('\.\/_declaration_controles\.js'\)\)\.casesDeficitsLMNP\(an\)/);
 });

@@ -3,8 +3,9 @@
 //   { manuel: { cases, totaux, quand }, pdf: { cases, quand, pdf, nonTrouvees }, quand }
 // La saisie manuelle de Franck passe toujours avant la lecture du PDF, case par case (clés normalisées : « 5GF » et
 // « 2042 C PRO 5GF » sont la même case). Une lecture du PDF ne remplace jamais une saisie manuelle.
-import { cle, aDesDeficits } from './_declaration_controles.js';
+import { cle, aDesDeficits, estCaseDeficit } from './_declaration_controles.js';
 import { lireMontantFr } from './_commun.js';
+import { PRENOM } from './_config.js';
 
 export const TAILLE_MAX = 50000; // octets du corps JSON accepté par op=saisie
 const CLES_MAX = 300;
@@ -52,7 +53,7 @@ export function saisieEffective(gardee) {
   if (!s.manuel && !s.pdf) return null;
   const cases = new Map();
   for (const src of [s.pdf, s.manuel]) for (const [k, v] of Object.entries((src && src.cases) || {})) cases.set(court(k), [k, v]);
-  const source = [s.manuel ? 'recopié par Franck' : null, s.pdf ? `PDF ${s.pdf.pdf}` : null].filter(Boolean).join(' + ');
+  const source = [s.manuel ? `recopié par ${PRENOM}` : null, s.pdf ? `PDF ${s.pdf.pdf}` : null].filter(Boolean).join(' + ');
   return { cases: Object.fromEntries([...cases.values()]), totaux: (s.manuel && s.manuel.totaux) || {}, quand: s.quand, source, nonTrouvees: (s.pdf && s.pdf.nonTrouvees) || [] };
 }
 
@@ -64,9 +65,9 @@ export function saisieEffective(gardee) {
 export function casesPourDeficits(deposees, saisie) {
   if (saisie && aDesDeficits(saisie.cases)) {
     const relues = new Set(Object.keys(saisie.cases).map(court));
-    const autres = Object.fromEntries(Object.entries(deposees || {}).filter(([k]) => !/^5G[A-J]$/.test(court(k)) && !relues.has(court(k))));
+    const autres = Object.fromEntries(Object.entries(deposees || {}).filter(([k]) => !estCaseDeficit(k) && !relues.has(court(k))));
     return { declare: { ...autres, ...saisie.cases }, source: 'relu sur impots.gouv' };
   }
-  if (deposees && Object.keys(deposees).length) return { declare: deposees, source: 'déclaration déposée (config/perso.json)' };
+  if (deposees && Object.keys(deposees).length) return { declare: deposees, source: 'déclaration en vigueur, corrective comprise (config/perso.json)' };
   return null;
 }

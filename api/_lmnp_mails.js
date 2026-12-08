@@ -5,7 +5,8 @@
 import crypto from 'node:crypto';
 import { listerPJ, envoyerOneDrive, lireContenu } from './_pj.js';
 import { nomRange } from './_nom_range.js'; // 07/12 (COL19) : nom unique « AAAA-MM-JJ - Émetteur - Type - 12,34 EUR - Entité »
-import { LMNP as CONFIG_LMNP, BOITES } from './_config.js';
+import { LMNP as CONFIG_LMNP, BOITES, CABINET, dossierProfil, PROFIL, SOCIETES_TENUES, SOCIETE_ABONNEMENTS } from './_config.js';
+import { racineFrais, dossierFraisDu } from './_boite.js'; import { mentionsPiece } from './_compta_cibler.js'; // 08/12 : mail = pièce seulement avec vendeur, date, montant, numéro
 // empreinte courte d'un mail (l'état du tri est gardé dans Notion : il doit rester petit)
 const cleMail = (m) => crypto.createHash('sha1').update(String(m.internetMessageId || m.id)).digest('base64').slice(0, 10);
 
@@ -51,8 +52,8 @@ export function trierPJ(toutes, cids = new Set()) {
   return { gardees, ignores };
 }
 export const ESSAIS_MAX = 10; // audit 4 (M1) : essais ratés d'un mail avant abandon compté et dit (jamais de sortie par l'âge)
-export const RECUES = '04 - Quotidien/Pièces jointes reçues';
-export const DEBUT_TOUT = '2026-11-09T11:00:00Z';
+export const RECUES = dossierProfil('recues'); // 07/12 (T13) : config/profil.json › dossiers
+export const DEBUT_TOUT = CM.debutTout || CM.debut; // 07/12 (T13) : config/lmnp.json › collecteMails.debutTout
 const adresse = (m) => `${((m.from || {}).emailAddress || {}).address || ''} ${((m.from || {}).emailAddress || {}).name || ''}`;
 const jourParis = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
 
@@ -194,6 +195,18 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
         if (reste) { reportes += reste; continue; }
         for (const pj of pdfs) pjFaites.delete(cleMail(m) + hPj(pj));
       } else {
+        // 08/12 (go de Franck) : abonnement sans PDF joint : le mail n'est gardé comme pièce que s'il porte vendeur, date, montant
+        // et numéro (« votre facture est disponible » = notification, écartée et dite ; avant : rangée comme facture, ex. Hostinger)
+        if (f.pj) {
+          const rc = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}?$select=body`, { headers: { Authorization: 'Bearer ' + at, Prefer: 'outlook.body-content-type="text"' } });
+          if (!rc.ok) throw new Error('corps du mail ' + rc.status);
+          const p = mentionsPiece(`${m.subject || ''}\n${((await rc.json()).body || {}).content || ''}`, { vendeur: f.libelle });
+          if (!p.ok) {
+            ignores.push({ mail: String(m.subject || '').slice(0, 60), nom: 'mail', pourquoi: `notification, pas une facture (manque ${p.manque.join(', ')})` });
+            fraisFaits.add(cleMail(m)); vus.add(cleMail(m)); faits.add(cleMail(m)); reussi(m);
+            continue;
+          }
+        }
         const nom = nomFrais(m, { nom: 'mail.eml' }, f);
         await envoyerOneDrive(at, dossierFrais(m, f), nom, Buffer.from(await r.arrayBuffer()));
         chemins.push(`${dossierFrais(m, f)}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
@@ -309,7 +322,7 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
 // envoyés par le fournisseur ou par PayPal (reçu de paiement à l'un de ces fournisseurs).
 // 20/11 (contre-audit) : le tri reçoit TOUTE la boîte (même sans pièce jointe) : seuls les vrais factures et reçus de paiement
 // réussis sont pris. Relances, échecs de paiement, alertes, promos, remboursements, commandes sans facture : jamais.
-const FCI_214 = '02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais';
+const S_ABO = SOCIETE_ABONNEMENTS ? SOCIETE_ABONNEMENTS.court : '', FCI_214 = SOCIETE_ABONNEMENTS ? racineFrais(SOCIETE_ABONNEMENTS.nom) : null; // 07/12 (T13) : société des abonnements (config/gestion.json), dossier dans config/boites.json
 // 20/11 (3e relecture) : « facture(s) » mais pas « facturation » ; reçus de paiement réussis (« payment successful », « a été payée », PayPal « paiement à »)
 const VRAIE_FACTURE = /factures?\b|invoice|receipt|votre re[çc]u|re[çc]u (?:de |du |pour )?(?:votre |ton )?paiement|payment received|paiement re[çc]u|payment (?:was )?successful|paiement (?:r[ée]ussi|effectu[ée]|accept[ée])|a [ée]t[ée] pay[ée]e?|paiement (?:de [^à]{1,25})?(?:à|a)\s|payment (?:of [^\s]{1,15}(?: [A-Z]{3})? )?to\s/i;
 const PAS_FACTURE = /[ée]chec|[ée]chou|failed|\bfail|declined|refus|action requise|action required|expir|renew now|relance|rappel|reminder|alerte|\balert|threshold|seuil|black friday|cyber monday|promo|(?<![\w#])-\s?\d+\s?%(?!\s*discount applied)|\d+\s?% de r[ée]duction|rembours|refund|vous avez re[çc]u|you(?:'ve| have) received|bon de commande|probl[èe]me de paiement|impay|overdue|past due|en attente de paiement|unpaid|upcoming|[àa] venir|informations? de facturation|adresse de facturation|pas pu [êe]tre pay|rejet|[ée]ch[ée]ance d[ée]pass[ée]e|travaux|perturbation|interrompu|newsletter|(?:annul|cancel)(?!.*(?:final invoice|facture finale|derni[èe]re facture))|en attente|\bpending\b|litige|dispute|en cours de traitement|(?<!pr[ée]l[èe]vement )autoris|pro.?forma|\bdevis\b|\bdue in\b(?! full)|arrive [àa] [ée]ch[ée]ance|free trial|\bpreview\b(?! features)|aper[çc]u de (?:votre |la )?facture|\d+\s?%\s?off|gr[èe]ve|concours|achetez|payez moins|[ée]conomisez|save up|introducing|nouveaut[ée]s?|(?:facturation|offre|d[ée]marche)s? (?:simplifi|all[ée]g)|factures? all[ée]g[ée]e|invoice your|impossible|suspendu|n'a pas pu|n’a pas pu|augment(?!ation de licences)|[ée]volu|gratuit|inscription|souscri(?:vez|re|bez)\b|mandat (?:[àa] signer|manquant|expir)|mode d'emploi|va changer|ce qui change|change de format|sondage|survey|webinar|votre avis|\barrive\b|devient|sera(?:nt)? (?:envoy|disponible|pr[ée]lev)|will (?:be charged|look)|is (?:changing|moving)|nouveau format|explained|\btips\b|heads up|coming soon|action needed|(?:billing |update your |email )address|contient une erreur|prochaine facture|next invoice|estimation|estimate|simulation|aper[çc]u/i;
@@ -322,12 +335,12 @@ const msPro = (vu) => /365|office/i.test(vu) && /\b(?:business|entreprises?|ente
 // de : adresse de l'expéditeur (domaine du fournisseur, pas son nom affiché) ; marchand : nom du bénéficiaire dans un reçu PayPal
 const DOMAINE = (d) => new RegExp(`@(?:[\\w-]+\\.)*(?:${d})(?![\\w.-])`, 'i'); // fin d'adresse : pas « ovh.com.phish.ru »
 export const FRAIS = [
-  { de: DOMAINE('iledefrance-mobilites\\.fr|ratp\\.fr'), sujet: /re[çc]u|justificatif|attestation|facture|rechargement.{0,25}(?:effectu|valid|confirm|r[ée]ussi)|^\W*votre rechargement\b|relev[ée] de consommation|avis de pr[ée]l[èe]vement|pr[ée]l[èe]vement.{0,25}(?:effectu|du \d|de \d|mensuel)|^\W*votre pr[ée]l[èe]vement (?:navigo|du|de)\b(?!.{0,30}augment)|^\W*votre (?:achat|forfait)\b.{0,40}(?:effectu|valid|confirm|enregistr|pay|r[ée]gl)|confirmation d(?:e (?:votre |l')?|'|’)(?:achat|paiement|commande)|achat.{0,25}(?:effectu|valid|confirm)|paiement.{0,20}(?:accept|effectu|valid|confirm)|commande.{0,35}(?:enregistr|confirm|valid)/i, societe: 'FCI', libelle: 'Navigo', dossier: FCI_214 },
-  { de: DOMAINE('anthropic\\.com'), marchand: 'anthropic', societe: 'FCI', libelle: 'Anthropic (abonnement Claude)', dossier: FCI_214, pj: true },
-  { de: DOMAINE('openai\\.com'), marchand: 'openai', societe: 'FCI', libelle: 'OpenAI (ChatGPT)', dossier: FCI_214, pj: true },
-  { de: DOMAINE('ovh(?:cloud)?\\.(?:com|net|fr|ca|eu)'), marchand: 'ovh', societe: 'FCI', libelle: 'OVH', dossier: FCI_214, pj: true },
-  { de: DOMAINE('microsoft\\.com|microsoftonline\\.com'), marchand: 'microsoft', verifie: msPro, societe: 'FCI', libelle: 'Microsoft 365', dossier: FCI_214, pj: true },
-  { de: DOMAINE('hostinger\\.(?:com|fr)'), marchand: 'hostinger', societe: 'FCI', libelle: 'Hostinger', dossier: FCI_214, pj: true }
+  { de: DOMAINE('iledefrance-mobilites\\.fr|ratp\\.fr'), sujet: /re[çc]u|justificatif|attestation|facture|rechargement.{0,25}(?:effectu|valid|confirm|r[ée]ussi)|^\W*votre rechargement\b|relev[ée] de consommation|avis de pr[ée]l[èe]vement|pr[ée]l[èe]vement.{0,25}(?:effectu|du \d|de \d|mensuel)|^\W*votre pr[ée]l[èe]vement (?:navigo|du|de)\b(?!.{0,30}augment)|^\W*votre (?:achat|forfait)\b.{0,40}(?:effectu|valid|confirm|enregistr|pay|r[ée]gl)|confirmation d(?:e (?:votre |l')?|'|’)(?:achat|paiement|commande)|achat.{0,25}(?:effectu|valid|confirm)|paiement.{0,20}(?:accept|effectu|valid|confirm)|commande.{0,35}(?:enregistr|confirm|valid)/i, societe: S_ABO, libelle: 'Navigo', dossier: FCI_214 },
+  { de: DOMAINE('anthropic\\.com'), marchand: 'anthropic', societe: S_ABO, libelle: 'Anthropic (abonnement Claude)', dossier: FCI_214, pj: true },
+  { de: DOMAINE('openai\\.com'), marchand: 'openai', societe: S_ABO, libelle: 'OpenAI (ChatGPT)', dossier: FCI_214, pj: true },
+  { de: DOMAINE('ovh(?:cloud)?\\.(?:com|net|fr|ca|eu)'), marchand: 'ovh', societe: S_ABO, libelle: 'OVH', dossier: FCI_214, pj: true },
+  { de: DOMAINE('microsoft\\.com|microsoftonline\\.com'), marchand: 'microsoft', verifie: msPro, societe: S_ABO, libelle: 'Microsoft 365', dossier: FCI_214, pj: true },
+  { de: DOMAINE('hostinger\\.(?:com|fr)'), marchand: 'hostinger', societe: S_ABO, libelle: 'Hostinger', dossier: FCI_214, pj: true }
 ];
 // COL15 (contre-relecture 1) : seulement les vrais domaines PayPal (liste fermée, config/boites.json › domainesPaypal) et leurs
 // sous-domaines (e.paypal.com) ; plus jamais « paypal.<n'importe quelle fin> ». Lu sur l'adresse seule, jamais le nom affiché.
@@ -419,14 +432,13 @@ export function nomFrais(m, pj, f, detail = /** @type {any} */ (null)) {
 
 // 14/11 : factures de fournisseurs connus rangées directement chez la bonne société (plus de passage par « Pièces jointes reçues »).
 // Fideliance : la société est dans le sujet (« Facture n°00406342 … pour FCI / CHELLI / CHELSY INVEST »).
-const FCI_FRAIS = '02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais';
 export const FACTURES = [
-  { de: /crowe-fideliance\.fr|fideliance/i, fournisseur: 'Fideliance', sujet: /facture\s*n[°o]?\s*(\d{5,})/i,
-    societes: [
-      { re: /pour\s+FCI\b/i, societe: 'FCI', dossier: (j) => `${FCI_FRAIS}/FRAIS ${j.slice(0, 4)}/${j.slice(5, 7)}${j.slice(2, 4)}` },
-      { re: /pour\s+CHELSY|\bCHELS\b/i, societe: 'Chelsy Invest', dossier: () => '02 - Activités Professionnelles/22.Chelsy Invest/224 - Factures et frais' },
-      { re: /pour\s+CHELLI\b/i, societe: 'LMNP', dossier: (j) => `${dossierAn(Number(j.slice(0, 4)))}/Commun` }
-    ] }
+  { de: CABINET.motif, fournisseur: CABINET.nom, sujet: /facture\s*n[°o]?\s*(\d{5,})/i,
+    // 07/12 (T13) : sociétés du sujet lues dans config/profil.json › cabinet.factures ; dossier des frais de la société (config/boites.json)
+    societes: ((PROFIL.cabinet || {}).factures || []).map((f) => {
+      const soc = SOCIETES_TENUES.find((x) => x.id === f.societe);
+      return soc ? { re: f.motif, societe: soc.nom, dossier: (j) => dossierFraisDu(soc.nom, j) } : { re: f.motif, societe: 'LMNP', dossier: (j) => `${dossierAn(Number(j.slice(0, 4)))}/Commun` };
+    }) }
 ];
 // { fournisseur, numero, societe, dossier } ou null
 export function factureConnue(m, texte = '') {
@@ -488,7 +500,7 @@ export function fiscalPerso(m, pj, auj = new Date()) {
   const jour = jourParis(m.receivedDateTime || auj.toISOString());
   const an = Number(jour.slice(0, 4)), mois = Number(jour.slice(5, 7));
   const revenus = mois <= 6 ? an - 1 : an;
-  return { type: t[1], revenus, dossier: `03 - Finances personnelles/31 - Impôts/Revenus ${revenus}` };
+  return { type: t[1], revenus, dossier: dossierProfil('impots', revenus) };
 }
 export function nomFiscal(m, pj, fp) {
   const net = (x, n) => String(x || '').replace(/[\\/:*?"<>|#%]/g, '-').replace(/\s+/g, ' ').trim().slice(0, n);

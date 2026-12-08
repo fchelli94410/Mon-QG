@@ -206,7 +206,7 @@ test('MINEUR 6 : question, manque, débit à confirmer : banque bloquante ; lign
   const page = async (fci) => {
     const rep = (u) => (u === `/api/gestion?s=fci&an=${AN}` ? { groupes: [{ docs: [{ cases: [{ etat: 'ok' }] }] }], ...fci } : { erreur: 'x' });
     const ctx = { document: { getElementById: () => app }, window: { QG_lisible: (x) => x }, fetch: async (u) => ({ status: 200, ok: true, json: async () => rep(u) }), console, Date, URL, setTimeout };
-    vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8'), ctx);
+    vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('../public/reglages.js', import.meta.url), 'utf8'), ctx); vm.runInContext(fs.readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8'), ctx);
     await new Promise((r) => setTimeout(r, 100));
     const i = app.innerHTML.indexOf('<span class="arr-nom">FCI</span>');
     return app.innerHTML.slice(i, app.innerHTML.indexOf('</a>', i));

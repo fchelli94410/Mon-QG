@@ -114,7 +114,7 @@ test('Agenda : jamais deux fois le même rendez-vous, jamais de chevauchement (c
   assert.equal(p1.cle, cleRendezVous({ titre: 'Dentiste', date: '2026-11-27', heure: '15:00' }));
 });
 
-test('Agenda : titre clair, infos utiles dans le corps, rappel la veille à 19 h, jamais caché', async () => {
+test('Agenda : titre clair, infos utiles dans le corps, rappel 1 h avant (AGE2), jamais caché', async () => {
   const { titreRendezVous, CATEGORIE_RDV } = await import('../api/_coeur/index.js');
   assert.equal(titreRendezVous('rdv avec le dentiste.'), 'Dentiste');
   const p = preparerRendezVous({ titre: 'Dr Fontanella', date: '2026-12-03', heure: '11:00', contact: 'Inès Fontanella', telephone: '01 23 45 67 89', adresse: '12 rue de Rivoli, Paris', notion: 'https://notion.so/x', detail: 'Devis dentaire et courrier pour l’hôpital' });
@@ -124,7 +124,7 @@ test('Agenda : titre clair, infos utiles dans le corps, rappel la veille à 19 h
   assert.match(corps, /maps\.apple\.com/);
   assert.match(corps, /notion\.so/);
   assert.equal(p.graph.location.displayName, '12 rue de Rivoli, Paris');
-  assert.equal(p.graph.reminderMinutesBeforeStart, 16 * 60, 'veille 19 h → 11 h = 16 h avant');
+  assert.equal(p.graph.reminderMinutesBeforeStart, 60, 'AGE2 (G42, PO12) : un seul rappel, 1 h avant (avant : la veille à 19 h)');
   assert.ok(!p.graph.categories.includes('Mon QG'), 'la catégorie « Mon QG » est cachée de l’écran : jamais pour un vrai rendez-vous');
   assert.equal(p.graph.categories[0], CATEGORIE_RDV);
 });
@@ -260,9 +260,9 @@ test('R8 : 2 relances sans réponse → une question (relancer, appeler, attendr
   assert.equal(await c.deciderRelances(), 1);
   const q = c.base.tables.qg_questions.find((x) => x.cle.startsWith('decider:'));
   assert.deepEqual(q.choix, ['Oui', 'Non'], 'Oui / Non seulement (04/12)');
-  assert.deepEqual(q.contexte.vrai, { Oui: 'Relancer encore', Non: 'Attendre 2 semaines' });
+  assert.deepEqual(q.contexte.vrai, { Oui: 'Appeler', Non: 'Attendre 2 semaines' }, 'QUE2 (spec § 4.10) : « Tu appelles X pour A ? »');
   await c.repondre(q.id, 'Appeler');
-  assert.ok(c.base.tables.qg_taches.some((t) => /^Appeler Toitures Martin : Devis toiture/.test(t.titre)));
+  assert.ok(c.base.tables.qg_taches.some((t) => /^Appeler Toitures Martin pour Devis toiture/.test(t.titre)));
   await c.base.modifier('qg_relances', r.relance.id, { prochaine: jp() }, c.base.tables.qg_relances[0].version);
   assert.equal(await c.deciderRelances(), 0, 'décidé il y a moins de 14 jours');
 });
@@ -316,8 +316,10 @@ test('Ordre : Franck réordonne les cartes à la main, l’ordre est gardé (T11
   const a = await c.creerTache({ titre: 'Appeler la banque BRED' });
   const b = await c.creerTache({ titre: 'Envoyer les photos Airbnb' });
   await c.creerTache({ titre: 'Lire le contrat Pennylane' });
-  await c.ordonnerTache(b.tache.id, 1);
-  await c.ordonnerTache(a.tache.id, 2);
+  // TAC8 (08/12) : une place à la main = codeOrdre(jour, rang), valable ce jour-là seulement (insertion)
+  const { codeOrdre } = await import('../api/_coeur/regles.js');
+  await c.ordonnerTache(b.tache.id, codeOrdre(JOUR, 0));
+  await c.ordonnerTache(a.tache.id, codeOrdre(JOUR, 1));
   const j = maJournee({ taches: c.base.tables.qg_taches }, JOUR);
   assert.deepEqual(j.lignes.map((l) => l.titre), ['Envoyer les photos Airbnb', 'Appeler la banque BRED', 'Lire le contrat Pennylane']);
 });
@@ -446,8 +448,9 @@ test('Question « réponse reçue » : dit le mail et l’attente ; inutile si l
   const { presenter } = await import('../api/_coeur/api.js');
   const q = { texte: 'noreply@ca-paris.fr a écrit « Votre virement est effectué » : c\'est la réponse pour « CA : virement » ?', action: { type: 'fermer_relance', relance: 'r1' } };
   const p = presenter(q, { relances: [{ id: 'r1', objet: 'CA : virement' }] });
-  assert.ok(p.sous.includes('« Votre virement est effectué »'), 'le mail cité');
-  assert.ok(p.sous.includes('CA : virement'));
+  // REL3 (spec § 4.10) : le texte est « Ce mail de X du 3/12 est la réponse pour A ? » ; le mail est cité dans l'objet de la carte
+  assert.equal(p.objet, 'Votre virement est effectué', 'le mail cité');
+  assert.equal(p.sous, 'Ce mail de noreply@ca-paris.fr est la réponse pour « virement » ?');
   assert.equal(presenter(q, { relances: [] }).inutile, true);
 });
 
@@ -455,7 +458,9 @@ test('Question de la fermeture seule : montre la preuve trouvée (fichier ou mai
   const { presenter } = await import('../api/_coeur/api.js');
   const texte = 'Fichier « 2026-11-24 - La Poste - Avis de réception » le 24/11 : ça règle « Accusé réception réclamation amende » ?';
   const p = presenter({ texte, action: { type: 'fermer_relance', relance: 'r1' }, contexte: { preuve: true, titre: 'Accusé réception réclamation amende', sous: texte } }, { relances: [{ id: 'r1', objet: 'Accusé réception réclamation amende' }] });
-  assert.equal(p.sous, 'Un fichier est arrivé le 24/11 : « 2026-11-24 - La Poste - Avis de réception ». Est-ce ce que tu attendais : « Accusé réception réclamation amende » ?');
+  assert.equal(p.sous, 'Tu as déjà reçu « Accusé réception réclamation amende » ?'); // REL3 (spec § 4.10)
+  assert.equal(p.objet, '2026-11-24 - La Poste - Avis de réception', 'le fichier trouvé reste cité sur la carte');
+  assert.equal(p.titre, 'Fichier reçu le 24/11');
   assert.ok(!/Un contact/.test(p.titre));
 });
 
@@ -815,7 +820,7 @@ test('Tâche venue d’un mail sans lien gardé : le lien est refait depuis l’
 });
 
 test('Doublons : l’IA sûre réunit seule ; pas sûre = question ; « différent » = deux tâches', async () => {
-  const juge = async (a, b) => /Binance/.test(a.titre || '') ? { verdict: 'meme', raison: 'même compte' } : /Wael/.test(a.titre || '') ? { verdict: 'different' } : { verdict: 'doute' };
+  const juge = async (a, b) => /Binance/.test(a.titre || '') ? { verdict: 'meme', raison: 'même compte' } : /Wael/.test(a.titre || '') ? { verdict: 'different' } : { verdict: 'doute', certitude: 60 };
   const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge });
   await c.creerTache({ titre: 'Vider le compte Binance avant le 29/11', date: JOUR });
   const r = await c.creerTache({ titre: 'Retire tes actifs numériques de Binance avant le 31 décembre', date: JOUR });
@@ -1133,7 +1138,7 @@ test('Revue du dimanche : dossier que rien ne fait avancer → Mail / Appeler / 
   assert.equal(b.immobiles, 1, 'seul Elsan est immobile');
   const q = c.base.tables.qg_questions.find((x) => x.cle.startsWith('etape:P2'));
   assert.deepEqual(q.choix, ['Oui', 'Non']);
-  assert.deepEqual(q.contexte.vrai, { Oui: 'Dossier fini', Non: 'Autre action' });
+  assert.deepEqual(q.contexte.vrai, { Oui: 'Autre action', Non: 'Rien' }, 'QUE2 (spec § 4.10) : « On ajoute une étape au dossier D ? », Non = rien');
   await c.repondre(q.id, 'Appeler');
   const t = c.base.tables.qg_taches.find((x) => x.titre === 'Appeler : Hôpital Elsan');
   assert.ok(t && t.dossier_id === 'P2');
@@ -1233,7 +1238,7 @@ test('Questions claires : mots simples, jamais de jargon ; une question pas clai
   const q = { id: 'q1', cree_le: '2026-12-05T10:09:00Z', choix: ['Oui', 'Non'], texte: 'Vanessa Soubrier a écrit « Votre déclaration » : c\'est la réponse pour « Correction » ?', action: { type: 'fermer_relance', relance: 'r1' }, contexte: { quand: '2026-12-04T09:00:00Z' } };
   const p = presenter(q, { relances, taches: [] });
   assert.ok(!p.inutile, JSON.stringify(p));
-  assert.match(p.sous, /^Vanessa Soubrier t’a écrit le 04\/12 : « Votre déclaration »\. Est-ce ce que tu attendais : « Correction déclaration 2025/);
+  assert.equal(p.sous, 'Ce mail de Vanessa Soubrier du 04/12 est la réponse pour « Correction déclaration 2025 (Pinel oublié) faite » ?'); // REL3 (spec § 4.10)
   for (const x of [p.sous, p.oui, p.non]) assert.doesNotMatch(x, /attente|close|\(Oui =/i);
   assert.equal(questionClaire({ titre: 'Mail', sous: 'Ce mail répond-il à ton attente « X » ? (Oui = attente close)' }), false);
   const vieille = presenter({ id: 'q2', choix: ['Oui', 'Non'], texte: 'x', contexte: { titre: 'Sujet', sous: 'Rattacher au guichet ?' }, action: { type: 'coach_claude' } }, {});
@@ -1249,7 +1254,8 @@ test('Question « réponse reçue » : cite le vrai document, jamais « un conta
   const f = presenter({ ...base, texte: 'Fichier « 2026-12-02 - Comptes annuels - Impôts perso.pdf » le 02/12 : ça règle « Correction » (attente « Correction… ») ?',
     contexte: { document: { genre: 'fichier', nom: '2026-12-02 - Comptes annuels - Impôts perso.pdf', quand: '2026-12-02' }, attendu: 'Correction déclaration 2025 (Pinel oublié)', qui: null } }, { relances });
   assert.equal(f.titre, 'Fichier reçu le 02/12');
-  assert.match(f.sous, /^Un fichier est arrivé le 02\/12 : « 2026-12-02 - Comptes annuels/);
+  assert.equal(f.sous, 'Tu as déjà reçu « Correction déclaration 2025 (Pinel oublié) » ?'); // REL3 (spec § 4.10)
+  assert.match(f.objet, /^2026-12-02 - Comptes annuels/);
   assert.equal(f.qui, null);
   assert.equal(f.quand, '02/12');
   assert.doesNotMatch(`${f.titre} ${f.sous}`, /Un contact|mail|11 h 09/i);
@@ -1259,7 +1265,8 @@ test('Question « réponse reçue » : cite le vrai document, jamais « un conta
   // mail : expéditeur et date du mail
   const m = presenter({ ...base, texte: 'Marie SOUBISE a écrit « RE: Dernières Questions 2025 » : c\'est la réponse pour « Correction » ?', contexte: { qui: 'Marie SOUBISE', quand: '2026-11-30T12:59:57Z' } }, { relances });
   assert.match(m.titre, /^Mail de Marie SOUBISE le 30\/11/);
-  assert.match(m.sous, /^Marie SOUBISE t’a écrit le 30\/11 : « RE: Dernières Questions 2025 »\. Est-ce ce que tu attendais/);
+  assert.match(m.sous, /^Ce mail de Marie SOUBISE du 30\/11 est la réponse pour « Correction déclaration 2025/);
+  assert.equal(m.objet, 'RE: Dernières Questions 2025');
   // document inconnu : pas de question
   assert.equal(presenter({ ...base, texte: 'Est-ce réglé ?' }, { relances }).inutile, true);
 });

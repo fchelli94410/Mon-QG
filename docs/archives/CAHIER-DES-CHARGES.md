@@ -1,3 +1,5 @@
+> **Archivé le 07/12/2026 — remplacé par `docs/CAHIER-DES-CHARGES-AGENDA.md` (organisation, v1.0 validée le 07/12/2026) ; la partie technique (§ 5 à 7) est reprise à l'étape 4.** Gardé pour l'historique ; ne plus le suivre.
+
 # Mon QG — Cahier des charges de la refonte
 
 > **03/12/2026 — audit de cohérence** : plusieurs points de ce cahier ont été remplacés (modèle tâches + dossiers seulement, plus de « Projets / Suivis », une seule question à la fois, relance à 5 jours ouvrés partout…). La liste à jour est dans `docs/REGLES.md`, qui gagne en cas de différence.

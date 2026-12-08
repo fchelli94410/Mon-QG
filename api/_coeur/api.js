@@ -4,8 +4,12 @@
 
 import { coeur, preparerRendezVous, verifierRendezVous } from './index.js';
 import { effets, quandLisible, ouiNon } from './guichet.js';
+import { texteMemesTaches } from './questionsForme.js';
+import { PAS_CLAIRE } from './questionsFile.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
-import { tableau, programme, maJournee, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
+import { texteDoute, estMoi } from '../_fermeture.js';
+import { estMonNom } from '../_config.js';
+import { tableau, programme, maJournee, codeOrdre, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
 // Synchronisation de transition avec Notion, en arrière-plan, au plus une fois toutes les 10 minutes par serveur.
 let derniereSynchro = 0;
@@ -152,6 +156,11 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
     const auj = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
     if (jour && String(jour).slice(0, 10) < auj) return INUTILE;
   }
+  // QUE2 (08/12) : modèle TAC9 de la spec § 4.10 (20 mots au plus)
+  if (a.type === 'reunir_taches') {
+    const x = parId(taches, a.garder), y = parId(taches, a.retirer);
+    return { titre: court(y.titre, 70), sous: texteMemesTaches(y.titre, x.titre), oui: 'je garde une seule tâche', non: 'je garde les deux tâches' };
+  }
   if (a.type === 'meme_tache') {
     const autre = parId(taches, a.existant);
     return { titre: court(a.donnees && a.donnees.titre), sous: autre ? `Tu as déjà la tâche « ${court(autre.titre, 50)} ». C’est la même chose ?` : 'Tu as déjà cette tâche dans ta liste ?', oui: 'je n’ajoute rien', non: 'j’ajoute une nouvelle tâche' };
@@ -168,16 +177,19 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
     if (!r) return INUTILE;
     const doc = documentQuestion(q);
     if (!doc) return INUTILE;
+    const deMoi = (x) => estMoi(x) || estMonNom(x); // adresse, ou nom affiché gardé dans les questions déjà posées
+    if (deMoi((q.contexte || {}).qui) || (doc.genre === 'mail' && deMoi(doc.de))) return INUTILE; // 08/12 : un mail de l'utilisateur lui-même n'est jamais « la réponse » (revue REL4)
     const attendu = court((q.contexte && q.contexte.attendu) || r.objet, 70);
+    const sous = texteDoute({ attendu: String(attendu).replace(/^[^:]{1,60}:\s*/, ''), contact: r.contact, preuve: doc.genre === 'fichier' ? { genre: 'fichier' } : { genre: 'mail', de: doc.de, quand: doc.quand } }); // REL3 (spec § 4.10)
     const jour = doc.quand ? jjmmCourt(doc.quand) : '';
     const le = jour ? ` le ${jour}` : '';
-    const oui = 'c’est réglé, je ne surveille plus ce dossier', non = 'je continue de surveiller';
+    const oui = a.element ? `je coche « ${court(a.element, 40)} », je surveille le reste` : 'c’est réglé, je ne surveille plus ce dossier', non = 'je continue de surveiller';
     if (doc.genre === 'fichier') {
-      return { titre: court(`Fichier reçu${le}`, 80), sous: `Un fichier est arrivé${le} : « ${court(doc.nom, 80)} ». Est-ce ce que tu attendais : « ${attendu} » ?`,
+      return { titre: court(`Fichier reçu${le}`, 80), sous,
         oui, non, qui: null, objet: court(doc.nom, 90), quand_doc: doc.quand, lien: doc.lien || null };
     }
     const qui = nom(doc.de);
-    return { titre: court(`Mail de ${qui}${le}`, 80), sous: `${qui} t’a écrit${le}${doc.objet ? ` : « ${court(doc.objet, 60)} »` : ''}. Est-ce ce que tu attendais : « ${attendu} » ?`,
+    return { titre: court(`Mail de ${qui}${le}`, 80), sous,
       oui, non, qui, objet: doc.objet ? court(doc.objet, 90) : null, quand_doc: doc.quand, lien: doc.lien || null };
   }
   if (q.contexte && q.contexte.titre) return { titre: court(q.contexte.titre, 70), sous: q.contexte.sous || '' };
@@ -186,28 +198,32 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
 
 // La file des questions : vérifiée par le guichet (au plus toutes les 5 minutes en entier ; sinon simple rangement).
 let dernierTri = 0;
-export async function fileQuestions(c, d = /** @type {any} */ (null), { force = false, notion = false, budgetMs = 4000 } = {}) {
+// QUE5 (08/12) : plan = true (écran, Claude) → la file du jour, 5 questions par jour de Paris au plus (guichet.planifier) ;
+// plan = false (tri des mails) → toute la file vérifiée, sans rien compter.
+export async function fileQuestions(c, d = /** @type {any} */ (null), { force = false, notion = false, budgetMs = 4000, plan = false } = {}) {
   const dd = d || await donnees(c);
   const pres = (x) => presenter(x, dd);
+  const fin = (file) => (plan ? c.guichet().planifier(file) : file);
   if (force || Date.now() - dernierTri > 5 * 60000) {
     dernierTri = Date.now();
     try {
       const b = await c.guichet().trier({ notion, budgetMs, presenter: pres });
-      return b.ouvertes.filter((x) => !pres(x).inutile);
+      return fin(b.ouvertes.filter((x) => !pres(x).inutile));
     } catch (e) { console.warn('tri des questions', e.message); }
   }
   const ouvertes = (await c.base.lire('qg_questions', { statut: 'ouverte' })).filter((x) => !pres(x).inutile);
-  return ouvertes.sort(c.guichet().rang);
+  return fin(ouvertes.sort(c.guichet().rang));
 }
 export const remettreTriAZero = () => { dernierTri = 0; };
 
 export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const auj = jourParis();
   const synchro = vue === 'jour' && params.attendre ? synchroSiBesoin(c, { attendre: params.attendre }) : null;
-  const d = await donnees(c);
+  // DON1 (D3, 08/12) : base illisible = « je n'arrive pas à lire tes données » (écran entier), jamais une liste vide
+  const d = await donnees(c).catch((e) => { throw Object.assign(new Error('Je n’arrive pas à lire tes données. Réessaie dans un moment.'), { manque: [{ source: 'D3', texte: 'Je n’arrive pas à lire tes données.' }], cause: e }); });
   // 04/12 (règles B, C, D) : le guichet vérifie chaque question ouverte (réponse déjà écrite → « Traité », doublons réunis)
   // puis la file est rangée par urgence ; UNE seule question est montrée, la suivante vient après la réponse.
-  const file = ['notes', 'mois', 'metriques', 'programme', 'projets', 'idees'].includes(vue) ? [] : await fileQuestions(c, d);
+  const file = ['notes', 'mois', 'metriques', 'programme', 'projets', 'idees'].includes(vue) ? [] : await fileQuestions(c, d, { plan: true });
   const q = { questions: file.slice(0, MAX_QUESTIONS).map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, d) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS) };
   if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
   if (vue === 'mois') {
@@ -240,8 +256,9 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     const idees = await (lecteurs.idees)().catch((e) => { erreur = `Notion : ${e.message}`; return null; });
     return { aujourdhui: auj, idees, erreur };
   }
-  // vue « jour » (accueil) : rendez-vous, à faire, projets en cours, puis questions (Franck, 27/11)
-  const [rv, faites, projets] = await Promise.all([rendezVous(auj, ajouterJours(auj, 7)), c.base.lire('qg_taches', { statut: 'faite' }), (lecteurs.projets)().catch(() => [])]);
+  // vue « jour » (accueil) : rendez-vous, à faire, questions, données manquantes
+  // DOS1 : l'accueil n'affiche aucun dossier (lien « Dossiers » seul, spec É1 ligne 6) : ils ne sont plus lus ici
+  const [rv, faites, sources] = await Promise.all([rendezVous(auj, ajouterJours(auj, 7)), c.base.lire('qg_taches', { statut: 'faite' }), etatSources(c)]);
   // 03/12 (Franck) : un rendez-vous qui dit la même chose qu'une tâche ouverte n'est montré qu'une fois (la tâche, avec l'heure)
   const { comparer: comparerTexte } = await import('./texte.js');
   const lies = await c.base.etats('rdv-tache:').catch(() => ({}));
@@ -275,9 +292,21 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     fait: faitAujourdhui,
     a_decider: relancesADecider(d.relances, auj).length,
     un_jour_a_revoir: unJourAReproposer(d.taches, auj).length,
-    projets, // 03/12 : le compteur « dossiers » = la page Dossiers (tous les dossiers ouverts)
+    // DON1 (08/12) : sources qui ne répondent pas (D1 mails, D4 agenda, D6 robots), dites en clair ; MES4 : robots en panne
+    manque: [...(rv.agenda !== 'ok' ? [{ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' }] : []), ...sources.manque],
+    alertes_robots: sources.alertes,
+    fait_seul: await (await import('./faitSeul.js')).faitsSeulsVue(c.base, auj).catch(() => []), // REL2 : lignes « Fait seul » avec Annuler (DC03)
     ...q
   };
+}
+
+// DON1 (D1, D6) et MES4 : lus dans qg_etat (tri:dernier, robots:etat), écrits à chaque passage du tri (api/_orga_robots.js)
+async function etatSources(c, maintenant = Date.now()) {
+  const R = await import('../_orga_robots.js');
+  const [tri, rob] = await Promise.all([c.base.etats('tri:').catch(() => null), c.base.etats('robots:').catch(() => null)]);
+  const r = rob ? R.lectureRobots(rob.etat || null, maintenant) : { alertes: [], manque: { source: 'D6', texte: 'État des robots inconnu : à faire vérifier par Claude.' } };
+  const m = tri ? R.manqueMails(tri.dernier || null, maintenant) : { source: 'D1', texte: 'Mails non lus : état du tri illisible. Rien n’est fermé ni créé depuis les mails.' };
+  return { alertes: r.alertes, manque: [m, r.manque].filter(Boolean) };
 }
 
 // Une action venue de l'écran. Renvoie toujours { ok, message } en mots simples.
@@ -297,10 +326,9 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       const { jetonServeur } = await import('../_tri.js');
       const at = await jetonServeur().catch(() => null);
       if (!at) return { ok: false, message: 'Outlook ne répond pas, réessaie dans un moment' };
-      const { preparerRelance } = await import('./relanceBrouillon.js');
-      const b = await preparerRelance(at, r);
+      const { preparerRelance } = await import('./relanceBrouillon.js'); // relecture G1 : marque de l'échéance (pas de 2e brouillon seul)
+      const b = await (await import('./relancesDues.js')).preparerUne(c, r, { prep: preparerRelance, jeton: at, aujourdhui: auj, par: 'bouton' });
       if (!b.ok) return b;
-      await c.commenter('qg_relances', r.id, 'Relance préparée en brouillon dans Outlook').catch(() => {});
       return { ok: true, message: 'Relance prête dans tes brouillons Outlook', lien: b.lien };
     }
     // 03/12 (Franck) : « Préparer la réponse (brouillon) » sur une tâche venue d'un mail ; le brouillon est lié à la tâche
@@ -327,7 +355,9 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       return r.action === 'question' ? { ok: true, message: 'Fait. Une question t’attend en haut', question: true } : { ok: true, message: `Fait. Relance le ${fmt(r.relance.prochaine)}` };
     }
     case 'annuler': await tache(() => c.rouvrirTache(a.id), 'rouverte'); return { ok: true, message: 'Remis' };
-    case 'effacer': await tache(() => c.supprimerTache(a.id), 'supprimee'); return { ok: true, message: 'Abandonnée' };
+    // REL2 : « Annuler » d'une attente fermée seule (ligne « Fait seul » de qg_historique) : rouverte comme avant, preuve retirée
+    case 'annuler_fait_seul': return (await import('./faitSeul.js')).annulerFaitSeul(c.base, a.id);
+    case 'effacer': await tache(() => c.supprimerTache(a.id), 'supprimee'); return { ok: true, message: 'Effacée' };
     case 'deplacer': {
       const date = a.date === 'demain' ? ajouterJours(auj, 1) : a.date || null;
       await tache(() => c.deplacerTache(a.id, date), 'deplacee');
@@ -335,12 +365,18 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
     }
     case 'ordonner': await c.ordonnerTache(a.id, a.ordre); return { ok: true, message: '' };
     // la liste des tâches dans l'ordre choisi à la main (T11) : 1, 2, 3…
+    // TAC8 : seule la tâche déplacée reçoit une place (son rang dans la liste après le glissement), valable aujourd'hui seulement
     case 'ordonner_liste': {
-      const ids = (a.ids || []).slice(0, 200);
-      for (let i = 0; i < ids.length; i++) await c.ordonnerTache(ids[i], i + 1);
+      const place = (a.ids || []).slice(0, 200).indexOf(a.id);
+      if (!a.id || place < 0) return { ok: true, message: '' };
+      const t = await c.base.un('qg_taches', 'id', a.id).catch(() => null);
+      if (!t) return { ok: true, message: 'Seules les tâches se rangent à la main' };
+      await c.ordonnerTache(a.id, codeOrdre(auj, place));
       return { ok: true, message: '' };
     }
     case 'repondre': {
+      // QUE4 (08/12) : « pas claire » retire la question sans rien exécuter (guichet.pasClaire)
+      if (a.choix === PAS_CLAIRE) { const r = await c.guichet().pasClaire(a.id); return { ok: true, message: r.deja ? 'Déjà répondu' : r.message || 'Merci, je te la reposerai plus tard' }; }
       // A4 : un rendez-vous trouvé dans un mail n'est posé dans l'agenda qu'après le Oui de Franck.
       // La question est prise d'abord (deux appuis rapides n'agissent qu'une fois), puis le rendez-vous est posé.
       const poser = async (q, choix) => {
@@ -385,13 +421,16 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       if (res && res.tache && res.action === 'faite') await copierTache(res.tache, 'faite').catch(() => {});
       if (res && res.relance && res.relance_action === 'cree') await copierRelance(res.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', res.relance.id, { notion_id: n.id }); }).catch(() => {});
       if (res && res.relance && res.action === 'cree') await copierRelance(res.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', res.relance.id, { notion_id: n.id }); });
-      if (res && res.relance && res.action === 'fermee') await copierRelance(res.relance, 'reponse');
+      // REL9 : Oui à un doute = le même « reçu » (copie Notion) ; REL6 : Non à un doute sur une relance due = son brouillon, et lui seul
+      if (res && res.relance && res.action === 'fermee') await (res.relance.ferme_raison === 'reponse' ? (await import('./recu.js')).recu(c, { id: res.relance.id, par: 'question' }) : copierRelance(res.relance, res.relance.ferme_raison === 'abandon' ? 'abandon' : 'reponse'));
+      if (res && res.brouillon_relance) return { ok: true, message: (await (await import('./relancesDues.js')).brouillonApresNon(c, res.brouillon_relance, { aujourdhui: auj }).catch((e) => ({ message: `Noté. Relance pas préparée (${e.message})` }))).message || message };
       return { ok: true, message };
     }
     // lignes « relance » de la journée
     case 'relance_reponse': {
-      const r0 = await c.base.un('qg_relances', 'id', a.id);
-      await rel(() => c.fermerRelance(a.id, 'reponse'), 'reponse');
+      const r0 = await c.base.un('qg_relances', 'id', a.id); // REL9 : le même « reçu » que la réponse trouvée et l'outil Claude
+      const x = await (await import('./recu.js')).recu(c, { id: a.id, par: 'bouton' });
+      if (!x.ok) return x;
       return { ok: true, message: r0 && r0.genre === 'echeance' ? 'Échéance réglée' : 'Réponse reçue : attente fermée' };
     }
     case 'relance_faite': await rel(() => c.relanceEnvoyee(a.id, auj), 'relancee'); return { ok: true, message: `Prochaine relance le ${fmt(prochaineRelanceParDefaut(auj))}` };

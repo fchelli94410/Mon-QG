@@ -4,6 +4,7 @@
 // restauration vérifiée (api/_garde.js sauvegardeFaite). Sans base branchée (tests, machine de travail), rien à sauvegarder :
 // la porte laisse passer. Base illisible = refus (on ne sait pas). tests/porte-ecriture.test.js.
 
+import { IDS_SOCIETES, PRENOM } from './_config.js';
 export const SAUVEGARDE_MAX_H = 26;
 
 /** @param {string|null|undefined} derniere @param {number} [maintenant] */
@@ -183,7 +184,7 @@ export async function tacheGarde(t, mode = null, coeurTest = null) {
  * @param {{ verrou: any, cle: string, avant: any, apres: any, qui?: string, quand?: string, lireEtat?: (k: string) => Promise<any>, ecrireEtat?: (k: string, v: any) => Promise<any> }} o
  * @param {() => Promise<any>} ecrire
  */
-export async function avecVersion({ verrou, cle, avant, apres, qui = 'Franck', quand = new Date().toISOString(), lireEtat, ecrireEtat }, ecrire) {
+export async function avecVersion({ verrou, cle, avant, apres, qui = `${PRENOM}`, quand = new Date().toISOString(), lireEtat, ecrireEtat }, ecrire) {
   if (!verrou || !verrou.verrouillee) return { resultat: await ecrire(), version: null };
   const id = `${quand}|${Math.random().toString(36).slice(2, 10)}`;
   const base = { id, cle, avant: avant === undefined ? null : avant, apres, motif: verrou.motif, qui, quand, ecritDans: verrou.an, decl: verrou.decl };
@@ -329,7 +330,7 @@ function lecteurNuit(at) {
 export async function reconcilierNuit(at, an = new Date().getFullYear()) {
   const valeurDe = lecteurNuit(at);
   const out = {};
-  for (const decl of ['lmnp', 'fci', 'chelsy', 'perso']) {
+  for (const decl of ['lmnp', ...IDS_SOCIETES, 'perso']) {
     for (const y of [an - 3, an - 2, an - 1, an]) {
       const r = /** @type {any} */ (await reconcilierVersions({ decl, an: y, valeur: valeurDe(decl, y) }).catch((e) => ({ erreur: e.message })));
       if (r.erreur || r.confirmees || r.retirees || r.divergentes || r.taches) out[`${decl}:${y}`] = r;
@@ -350,7 +351,7 @@ function tacheAlerte(x) {
   const reps = reponsesDe(x);
   const morceaux = [`Une réponse ou une question touchait une année dont la feuille est signée : rien n'a été écrit. ${MESSAGE_VERROU}.`];
   if (noms.length) morceaux.push(`${genre[0].toUpperCase() + genre.slice(1)}s : ${noms.join(', ')}.`);
-  if (reps.length) morceaux.push(`Réponse${reps.length > 1 ? 's' : ''} de Franck : ${reps.map((rep) => JSON.stringify(rep)).join(' ; ')}.`);
+  if (reps.length) morceaux.push(`Réponse${reps.length > 1 ? 's' : ''} de ${PRENOM} : ${reps.map((rep) => JSON.stringify(rep)).join(' ; ')}.`);
   return { titre: String(x.texte).slice(0, 160), detail: morceaux.join(' ').slice(0, 1900), source_id: `verrou:${x.id}` };
 }
 

@@ -3,6 +3,7 @@
 // l'id du mail en EntryID (Microsoft Graph translateExchangeIds) et la page lance « outlook:<EntryID> », que Windows
 // confie à OUTLOOK.EXE /select (clé HKCU\Software\Classes\outlook posée sur le PC avec l'accord de Franck).
 // Le lien web reste en secours (bouton « Ouvrir sur le web », iPhone inchangé).
+import { PRENOM } from './_config.js';
 const G = 'https://graph.microsoft.com/v1.0';
 export const BASE_QG = () => process.env.MONQG_URL || 'https://mon-qg.vercel.app';
 export const ID_OK = /^[A-Za-z0-9_=+\/-]{20,300}$/;
@@ -78,7 +79,7 @@ a.w{color:#5a5a57;font-size:20px}
 ${web ? `<a class="w" href="${esc(web)}">Ouvrir sur le web</a>` : ''}
 </main><script>
 var o=${JSON.stringify(o)};
-// 26/11 : on attend que Franck REVIENNE dans le navigateur (après Outlook ou après la question « Ouvrir Outlook ? »)
+// 26/11 : on attend que ${PRENOM} REVIENNE dans le navigateur (après Outlook ou après la question « Ouvrir Outlook ? »)
 // pour refermer cet onglet ou revenir à Mon QG. Avant, la page partait dès la perte du focus et annulait la question de Chrome.
 var parti=false;
 window.addEventListener('blur',function(){parti=true});

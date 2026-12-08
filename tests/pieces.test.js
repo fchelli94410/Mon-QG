@@ -209,3 +209,14 @@ test('secours Claude : JSON extrait de la réponse, null sans clé ou en erreur'
   assert.equal(await P.claude('x', { fetch: async () => ({ ok: false, status: 429 }) }), null);
   if (avant === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = avant;
 });
+
+test('07/12 soir : refus de Claude : la raison renvoyée est notée (ex. crédit épuisé), jamais une clé', async () => {
+  const old = process.env.ANTHROPIC_API_KEY; process.env.ANTHROPIC_API_KEY = 'cle-de-test';
+  try {
+    const diag = [];
+    const r = await P.claude('x', { diag, fetch: async () => ({ ok: false, status: 400, json: async () => ({ error: { type: 'invalid_request_error', message: 'Your credit balance is too low sk-ant-abc123' } }) }) });
+    assert.equal(r, null);
+    assert.match(diag[0], /^claude 400 Your credit balance is too low/);
+    assert.doesNotMatch(diag[0], /sk-ant/);
+  } finally { if (old === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = old; }
+});

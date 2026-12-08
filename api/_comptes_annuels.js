@@ -7,6 +7,7 @@
 //    de montant proposé d'office (affecter() de api/_ecritures.js n'est appelé qu'avec sa décision).
 //  - Échéance (approbation au plus tard) et date « prêt » lues dans la configuration (MM-JJ de l'année qui suit).
 import { affecter } from './_ecritures.js';
+import { PRENOM } from './_config.js';
 
 const ACTIF = [['010', '012', 'Fonds commercial'], ['014', '016', 'Autres immobilisations incorporelles'], ['028', '030', 'Immobilisations corporelles'], ['040', '042', 'Immobilisations financières'],
   ['050', '052', 'Stocks de matières premières'], ['060', '062', 'Stocks de marchandises'], ['064', '066', 'Avances et acomptes versés sur commandes'], ['068', '070', 'Créances clients'],
@@ -71,6 +72,13 @@ export function projetDecision(cfg, an, { comptes = null, balance = null, decisi
   if (decision && balance) {
     const a = affecter(balanceDe(balance), decision);
     affectation = { decidee: true, lignes: a.lignes, points: a.points, erreurs: a.erreurs };
+    // 08/12 (S5, rejeu 2025) : décision lue dans le document signé : le résultat qu'il affecte doit être celui des comptes
+    if (decision.lue) {
+      /** @type {any} */ (affectation).source = decision.source; /** @type {any} */ (affectation).date = decision.date || null;
+      if (typeof decision.resultat !== 'number') affectation.erreurs.push(`décision d’affectation ${an} lue sans le résultat qu’elle affecte : à recopier du document (${decision.source})`);
+      else if (Math.abs(decision.resultat - a.resultat) > 0.005) affectation.erreurs.push(`décision d’affectation ${an} (${decision.source}) : résultat ${eur(decision.resultat)} ≠ comptes ${eur(a.resultat)}`);
+      else affectation.points.push({ titre: `Affectation ${an} décidée le ${decision.date ? fr(decision.date) : '[date à lire]'}`, detail: `Lue dans ${decision.source} : ${a.lignes.map((l) => `${l.libelle} (compte ${l.vers}) ${eur(l.montant)}`).join(' ; ')} ; résultat ${eur(decision.resultat)} = comptes.` });
+    }
   }
   const manques = [];
   if (!comptes || !comptes.bilan) manques.push('comptes annuels non calculés');
@@ -79,13 +87,13 @@ export function projetDecision(cfg, an, { comptes = null, balance = null, decisi
     if (!comptes.ok) manques.push('comptes annuels avec contrôle en échec');
   }
   if (fecOk !== true) manques.push(fecOk === false ? `FEC ${an} non conforme` : `FEC ${an} pas contrôlé`);
-  if (!affectation.decidee) manques.push('affectation du résultat : décision de Franck à prendre');
+  if (!affectation.decidee) manques.push(`affectation du résultat : décision de ${PRENOM} à prendre`);
   if (affectation.erreurs.length) manques.push(...affectation.erreurs);
   const pret = !manques.length;
   const enRetard = !pret && aujourdhui >= pretAvant;
   const texteAff = affectation.decidee
     ? affectation.lignes.map((l) => `- ${l.libelle} (compte ${l.vers}) : ${eur(l.montant)}`).join('\n') || '- aucune somme à affecter'
-    : '- [à décider par Franck : réserve légale, dividendes, report à nouveau ou autres réserves ; aucun montant proposé]';
+    : `- [à décider par ${PRENOM} : réserve légale, dividendes, report à nouveau ou autres réserves ; aucun montant proposé]`;
   const texte = [
     `${O.titre} de ${nom || 'la société'}`,
     `Date : [à fixer, au plus tard le ${fr(echeance)}]`,
@@ -101,7 +109,7 @@ export function projetDecision(cfg, an, { comptes = null, balance = null, decisi
     'Signature : [gérant / associés]'
   ].join('\n');
   const points = [];
-  if (!affectation.decidee) points.push({ titre: `Affectation du résultat ${an} : à décider par Franck`, detail: `Rien n’est proposé d’office. Décision à noter (réserve légale, dividendes, destination du reste) avant le ${fr(pretAvant)}.` });
+  if (!affectation.decidee) points.push({ titre: `Affectation du résultat ${an} : à décider par ${PRENOM}`, detail: `Rien n’est proposé d’office. Décision à noter (réserve légale, dividendes, destination du reste) avant le ${fr(pretAvant)}.` });
   if (enRetard) points.push({ titre: `Dossier d’approbation ${an} pas prêt au ${fr(pretAvant)}`, detail: `Manque : ${manques.join(' ; ')}. Approbation au plus tard le ${fr(echeance)}.` });
   points.push(...affectation.points);
   return { ok: pret, an, organe, titre: O.titre, echeance, pretAvant, resultat, affectation, pret, enRetard, manques, texte, points, source: ap.source || null };

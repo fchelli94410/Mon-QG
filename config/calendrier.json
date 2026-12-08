@@ -178,7 +178,7 @@
       "obligation": "das2",
       "applicabilite": "à confirmer",
       "condition": "plus de 2 400 € versés en 2026 à un même bénéficiaire",
-      "raison": "07/12 (DC24) : une estimation ne donne jamais « sans objet » ; honoraires Fideliance 2026 estimés à 1 645 € hors TVA, 1 974 € TVA comprise (config/chelsy.json › estimation2026), sous 2 400 € ; recalculé sur le FEC 2026 de Chelsy (comptes 6221, 6222, 6226 et 6228 par ligne 401, api/_agenda_societes.js)",
+      "raison": "07/12 (DC24) : une estimation ne donne jamais « sans objet » ; honoraires Fideliance 2026 estimés à 1 645 € hors TVA, 1 974 € TVA comprise (config/chelsy.json › estimation), sous 2 400 € ; recalculé sur le FEC 2026 de Chelsy (comptes 6221, 6222, 6226 et 6228 par ligne 401, api/_agenda_societes.js)",
       "confirmee": false,
       "source": "CGI art. 240 ; bofip.impots.gouv.fr BOI-BIC-DECLA-30-70-20-20250212 § 140",
       "fait": null
@@ -372,7 +372,7 @@
       "condition": "rémunération du gérant par Chelsy",
       "raison": "sans objet tant que Chelsy ne verse aucune rémunération à son gérant (aucune dans les comptes 2025 ni dans l’estimation 2026)",
       "confirmee": false,
-      "source": "config/chelsy.json › annee2025 et estimation2026",
+      "source": "config/chelsy.json › annee2025 et estimation",
       "fait": null
     },
     {
@@ -400,7 +400,7 @@
       "condition": "rémunération du gérant par Chelsy",
       "raison": "aucune rémunération de gérant versée par Chelsy (config/chelsy.json)",
       "confirmee": false,
-      "source": "config/chelsy.json › annee2025 et estimation2026",
+      "source": "config/chelsy.json › annee2025 et estimation",
       "fait": null
     },
     {
@@ -413,10 +413,10 @@
       "date": "2026-09-01",
       "confirmee": false,
       "source": "CGI art. 289 bis ; impots.gouv.fr/depliant-la-facturation-electronique-en-4-questions et guide pratique du 1er septembre 2026 (réception obligatoire pour toutes les entreprises assujetties au 01/09/2026)",
-      "fait": null,
-      "applicabilite": "à confirmer",
+      "fait": "2026-12-07",
+      "applicabilite": "oui",
       "condition": "plateforme agréée de réception choisie pour FCI",
-      "raison": "question à Franck : « As-tu déjà choisi la plateforme agréée qui reçoit les factures électroniques de FCI (Kolecto, Pennylane ou une autre) ? Si oui, laquelle et depuis quand ? » ; remplir « fait » avec la date du choix"
+      "raison": "Tiime, offre gratuite (Free), choisie par Franck le 07/12/2026 (docs/ETUDE-TIIME.md)"
     },
     {
       "id": "emission-fci-2027",

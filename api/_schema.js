@@ -4,7 +4,7 @@
 // en plus ou en moins = contrôle raté = tâche « Robot en panne » pour Franck.
 export const TABLES = {
   qg_taches: ['id', 'cle', 'source_id', 'titre', 'detail', 'date', 'un_jour_depuis', 'statut', 'fait_le', 'source', 'mail_lien', 'groupe', 'nb_groupe', 'ordre', 'dossier_id', 'notion_id', 'version', 'cree_le', 'maj'],
-  qg_relances: ['id', 'cle', 'source_id', 'genre', 'objet', 'contact', 'destinataires', 'envoye_le', 'envoye_a_instant', 'prochaine', 'nb_relances', 'statut', 'ferme_raison', 'ferme_par', 'ferme_le', 'mail_internet_id', 'conversation_id', 'mail_lien', 'dossier_id', 'source', 'notion_id', 'version', 'cree_le', 'maj'],
+  qg_relances: ['id', 'cle', 'source_id', 'genre', 'objet', 'contact', 'destinataires', 'envoye_le', 'envoye_a_instant', 'prochaine', 'nb_relances', 'statut', 'ferme_raison', 'ferme_par', 'ferme_le', 'mail_internet_id', 'conversation_id', 'mail_lien', 'dossier_id', 'source', 'notion_id', 'version', 'cree_le', 'maj', 'elements'], // 07/12 (refonte agenda, spec technique § 2.1) : elements
   qg_questions: ['id', 'cle', 'texte', 'choix', 'action', 'contexte', 'statut', 'reponse', 'posee_le', 'repondu_le', 'version', 'cree_le', 'maj'],
   qg_dossiers: ['id', 'cle', 'titre', 'objectif_fin', 'statut', 'avancement', 'ou_on_en_est', 'attend_quoi', 'attend_qui', 'clos_le', 'notion_id', 'version', 'cree_le', 'maj'],
   qg_mails_suivis: ['id', 'internet_id', 'sens', 'conversation_id', 'decision', 'version', 'cree_le', 'maj'],
@@ -18,7 +18,8 @@ export const TABLES = {
 // Absentes : pas un écart (le contrôle « schéma de la base » reste vert), mais UNE tâche Mon QG avec la ligne SQL à coller dans le
 // SQL Editor de Supabase (api/_garde.js › suivreColonnes : mise à jour, jamais en double, fermée seule quand la colonne existe).
 export const PLUS_TARD = {
-  qg_pieces: { date_piece: 'alter table qg_pieces add column if not exists date_piece date;' }
+  qg_pieces: { date_piece: 'alter table qg_pieces add column if not exists date_piece date;' },
+  qg_relances: { elements: 'alter table qg_relances add column if not exists elements jsonb;' }
 };
 // Colonnes « plus tard » absentes de la vraie base → [{ table, colonne, sql }]
 export function colonnesPlusTard(vu, plusTard = PLUS_TARD) {

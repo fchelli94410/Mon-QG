@@ -6,6 +6,7 @@
 import { lireZip } from './_zip.js';
 import { empreinte } from './_conservation.js'; // 06/12 (V1) : empreinte de la pièce lue, preuve pour noter_chiffre
 import { montantsDuTexte, contextesDuTexte, formulairesDuTexte, periodesDuTexte } from './_verite.js'; // 06/12 (V1) : montants du vrai texte (PDF à texte, XML), jamais d'un OCR
+import { CABINET, TRI } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const PETIT = 4 * 1024 * 1024; // jusqu'à 4 Mo : envoi en une fois
@@ -317,10 +318,7 @@ async function ocrLocal(mime, buf, { complet, fin, causes }) {
 // Champs devinés dans le texte (les robots de nuit s'en servent pour nommer et ranger) : type, émetteur, date, montant.
 const MOIS = { janvier: 1, fevrier: 2, février: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, aout: 8, août: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12, décembre: 12 };
 /** @type {[RegExp, string][]} */
-const EMETTEURS = [[/cr[ée]dit agricole|ca-paris/i, 'Crédit Agricole'], [/\bbred\b/i, 'BRED'], [/\blcl\b/i, 'LCL'], [/soci[ée]t[ée] g[ée]n[ée]rale/i, 'Société Générale'],
-  [/\bcic\b/i, 'CIC'], [/\bbnp\b/i, 'BNP Paribas'], [/\bedf\b/i, 'EDF'], [/\bengie\b/i, 'Engie'], [/\baxa\b/i, 'AXA'], [/ag2r/i, 'AG2R'], [/\borange\b/i, 'Orange'],
-  [/\bsfr\b/i, 'SFR'], [/bouygues/i, 'Bouygues'], [/\bfree\b/i, 'Free'], [/dgfip|imp[ôo]ts\.gouv|finances publiques/i, 'Finances publiques'], [/urssaf/i, 'URSSAF'],
-  [/elsan/i, 'ELSAN'], [/\bsaur\b/i, 'Saur'], [/veolia/i, 'Veolia'], [/booking/i, 'Booking'], [/airbnb/i, 'Airbnb'], [/fideliance/i, 'Fideliance'], [/\bamende|antai\b/i, 'ANTAI']];
+const EMETTEURS = (TRI.emetteurs || []).map((/** @type {any} */ e) => (e.cabinet ? [CABINET.motif, CABINET.nom] : [e.motif, e.nom])); // config/tri.json › emetteurs (08/12, IND1)
 export function champs(t) {
   const s = String(t || '');
   let date = '';
@@ -349,6 +347,20 @@ export async function textePDF(buf) {
     return pages.length && pages.every(texteVrai) ? pages : null;
   } catch { return null; }
 }
+// 08/12 (point 1) : texte du PDF page par page, même si une page est presque vide. Les bilans Chelsy 2015-2018 ont du vrai
+// texte (lu par la recherche Microsoft) mais une page sans mots les envoyait à l'OCR, qui rendait un texte vide :
+// fiche « illisible : texte vide ». Ce texte sert de secours quand l'OCR lit moins de lettres que lui.
+export async function textePDFBrut(buf) {
+  try {
+    const { extractText, getDocumentProxy } = await import('unpdf');
+    const doc = await getDocumentProxy(new Uint8Array(buf));
+    const { text } = await extractText(doc, { mergePages: false });
+    return (Array.isArray(text) ? text : [text]).map((t) => String(t || '').replace(/[ \t]+/g, ' ').trim());
+  } catch { return []; }
+}
+export const lettres = (t) => (String(t || '').match(/[A-Za-zÀ-ÿ]/g) || []).length;
+/** @param {string[]} brut @param {any} r */
+export const garderTextePdf = (brut, r) => { const n = lettres(brut.join('\n')); return n >= 40 && (!r || lettres(r.texte_complet || r.texte) < n); };
 export const texteVrai = (t) => (String(t || '').match(/[A-Za-zÀ-ÿ]/g) || []).length >= 40;
 /** @type {[RegExp, string][]} */
 const TYPES_PDF = [
@@ -375,8 +387,10 @@ export async function lireContenu(type, buf, { complet = false, fin = Date.now()
   if (elec && fx.estXml(mime, nom)) return { ...fx.champsFacture(elec.facture), resume: 'Facture électronique lue dans son XML.', lu_par: 'XML de la facture (gratuit)', ...texteXml() };
   if (!LISIBLE.test(mime)) return { erreur: 'Format non lisible (' + (type || 'inconnu') + ') : seulement PDF, image ou facture XML (UBL, CII).' };
   const enPlus = elec ? { facture: elec.facture, texte_facture: fx.texteFacture(elec.facture) } : {};
+  let brut = /** @type {string[]} */ ([]);
   if (/pdf/.test(mime)) {
     const pages = await textePDF(buf);
+    if (!pages) brut = await textePDFBrut(buf);
     if (pages) {
       const vrai = piece(`${pages.join('\n')}\n${enPlus.texte_facture || ''}`); // V1 : texte entier, pas seulement le début montré
       const lu_par = 'texte du PDF (gratuit)';
@@ -390,6 +404,16 @@ export async function lireContenu(type, buf, { complet = false, fin = Date.now()
   }
   const causes = [];
   const r = await ocrLocal(mime, buf, { complet, fin, causes });
+  // 08/12 (point 1) : l'OCR lit moins de lettres que la couche texte du PDF (ou échoue) : on garde le texte du PDF, lu tel quel
+  if (garderTextePdf(brut, r)) {
+    // OCR plus pauvre mais pas vide (PDF mêlant pages en texte et pages scannées) : son texte est ajouté, rien n'est jeté
+    const ro = /** @type {any} */ (r), ocr = ro ? String(ro.texte_complet || ro.texte || '').trim() : '';
+    const tout = brut.join('\n') + (ocr ? '\n\n=== Lu par OCR ===\n' + ocr : '');
+    const lu_par = 'texte du PDF (gratuit ; OCR ' + (r ? 'plus pauvre' : 'en échec') + ')';
+    const vrai = piece(`${tout}\n${enPlus.texte_facture || ''}`);
+    if (complet) return { texte_complet: brut.map((p, i) => `=== Page ${i + 1} ===\n${p}`).join('\n\n') + (ocr ? '\n\n=== Lu par OCR ===\n' + ocr : ''), lu_par, ...enPlus, ...vrai };
+    return { ...champs(tout), resume: 'Texte du PDF lu directement (début ci-dessous ; complet = true pour tout le texte).', texte: tout.slice(0, 4000), lu_par, ...enPlus, ...vrai };
+  }
   if (r) return r;
   console.warn('lecture impossible :', causes.join(' | '));
   return { erreur: 'Lecture impossible.', causes };

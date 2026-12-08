@@ -12,7 +12,7 @@
 // Pur, sans réseau (tests/rapprochement-strict.test.js).
 import { rapprocherDevise } from './_facture_controle.js';
 import { normFournisseur } from './_boite_arrivee.js';
-import { LMNP as CONFIG_LMNP } from './_config.js';
+import { LMNP as CONFIG_LMNP, MOTS_UTILISATEUR } from './_config.js';
 
 /** Tolérance d'un rapprochement en euros : zéro centime (V5). */
 export const TOLERANCE_EUROS_CENTIMES = 0;
@@ -146,7 +146,8 @@ const BRUIT_TIERS = /^(sas|sasu|sarl|eurl|sa|sca|ltd|llc|inc|gmbh|bv|pty|plc|the
 // V4 (4e relecture du 07/12) : mots de catégorie ou de paiement, jamais un nom de tiers (« Assureur du prêt » ≠ « ECHEANCE PRET »,
 // « Loyer parking » ≠ « LOYER GARAGE DUPONT »). Repris de api/_banque_societe.js › MOTS_VIDES et MOTS_CATEGORIE (qui importe ce
 // fichier : pas d'import en sens inverse), plus taxe, foncière, travaux, copro, échéance, charges, mois, parking, garage.
-const BRUIT_CATEGORIE = /^(carte|prlv|prelevement|europeen|sepa|virement|vers|inst|instantane|web|facture|frais|paiement|cb|achat|from|pour|sarl|fci|sas|ste|des|les|the|com|prl|vir|gs|sg|eur|chelli|franck|ech|pret|prets|avec|sur|paypal|france|mobile|services|service|payments|payment|europe|online|store|recu|pdf|msg|assurance|assurances|abonnement|abonnements|loyer|loyers|commande|cotisation|cotisations|echeance|echeances|mensualite|mensualites|factures|ttc|location|charges|charge|reglement|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|jan|janv|fev|fevr|avr|juil|aou|sep|sept|oct|nov|dec|taxe|taxes|fonciere|foncieres|travaux|copro|copropriete|mois|parking|garage|immo|immobilier|immobiliere)$/;
+const BRUIT_CATEGORIE_FIXES = /^(carte|prlv|prelevement|europeen|sepa|virement|vers|inst|instantane|web|facture|frais|paiement|cb|achat|from|pour|sarl|sas|ste|des|les|the|com|prl|vir|gs|sg|eur|ech|pret|prets|avec|sur|paypal|france|mobile|services|service|payments|payment|europe|online|store|recu|pdf|msg|assurance|assurances|abonnement|abonnements|loyer|loyers|commande|cotisation|cotisations|echeance|echeances|mensualite|mensualites|factures|ttc|location|charges|charge|reglement|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|jan|janv|fev|fevr|avr|juil|aou|sep|sept|oct|nov|dec|taxe|taxes|fonciere|foncieres|travaux|copro|copropriete|mois|parking|garage|immo|immobilier|immobiliere)$/;
+const BRUIT_CATEGORIE = { test: (/** @type {string} */ w) => BRUIT_CATEGORIE_FIXES.test(w) || MOTS_UTILISATEUR.has(w) }; // 07/12 (T13) : mots de l'utilisateur et de ses sociétés lus dans les réglages
 // alias d'UNE même entreprise : libellé bancaire ↔ fournisseur de la facture (repris des entreprises seules de FOURNISSEURS_FCI,
 // robots/depenses.mjs, qui ne peut pas être importé ici : il entrerait dans la vérification des types de api/)
 /** @type {[RegExp, RegExp][]} */

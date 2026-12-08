@@ -191,7 +191,7 @@ test('D : loyers 6 000, intérêts 2 000, autres charges 7 000 → 3 000 € sur
   assert.deepEqual(P.deficitFoncier(1000 - 5000 - 2000, 5000, 1000), { total: 6000, dontInterets: 4000, imputeRevenuGlobal: 2000, reporte: 4000, reporteInterets: 4000 });
   // plafond de 10 700 €
   assert.equal(P.deficitFoncier(-20000, 0, 5000).imputeRevenuGlobal, 10700);
-  // estimer2026 passe les loyers bruts
+  // estimerAnnee passe les loyers bruts
   const d = { connus: [{ libelle: 'Loyers', montant: -3000, abattement: false, interetsEmprunt: 2000, loyersBruts: 6000 }], per: 0, pinel: 0 };
-  assert.equal(P.estimer2026(50000, { connus: [], per: 0, pinel: 0 }).revenuImposable - P.estimer2026(50000, d).revenuImposable, 3000);
+  assert.equal(P.estimerAnnee(50000, { connus: [], per: 0, pinel: 0 }).revenuImposable - P.estimerAnnee(50000, d).revenuImposable, 3000);
 });

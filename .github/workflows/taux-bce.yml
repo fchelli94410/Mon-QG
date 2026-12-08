@@ -1,0 +1,43 @@
+# 07/12 (point 38, audit collecte F1 / COL21) : moyennes annuelles BCE relevées par le robot, plus recopiées à la main.
+# Début janvier, lit la série officielle de la BCE ; si l'année écoulée est publiée, l'ajoute à config/taux-bce.json sur une
+# branche claude/taux-bce-<année> et ouvre une demande de fusion en brouillon. Rien ne part en ligne : la mise en ligne
+# reste celle de CLAUDE.md (résumé à Franck, « validé », recette). Les branches claude/** ne se construisent pas (vercel.json).
+name: Taux moyens BCE (janvier)
+on:
+  schedule:
+    - cron: '17 6 6,12,20 1 *' # 6, 12 et 20 janvier vers 7 h 17 (Paris)
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  taux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Lire la BCE et ajouter les années finies qui manquent
+        id: bce
+        run: node scripts/taux-bce.mjs --ecrire
+      - name: Branche et demande de fusion si le fichier a changé
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ANNEES: ${{ steps.bce.outputs.annees }}
+          REPO: ${{ github.repository }}
+        run: |
+          if git diff --quiet config/taux-bce.json; then echo "rien à ajouter"; exit 0; fi
+          br="claude/taux-bce-$ANNEES"
+          if git ls-remote --exit-code --heads origin "$br" >/dev/null; then
+            n=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$br" --jq length)
+            if [ "$n" -gt 0 ]; then echo "demande de fusion déjà ouverte pour $br"; exit 0; fi
+            echo "::error::branche $br présente sans demande de fusion ouverte : à regarder (fermée sans fusion ?)"; exit 1
+          fi
+          git config user.name "robot-taux-bce"; git config user.email "robot-taux-bce@users.noreply.github.com"
+          git checkout -b "$br"; git add config/taux-bce.json
+          git commit -m "Taux moyens BCE $ANNEES relevés par le robot (COL21)"
+          git push origin "$br"
+          gh api "repos/$REPO/pulls" -f title="Taux moyens BCE $ANNEES (robot)" -f head="$br" -f base=main -F draft=true \
+            -f body="Moyennes annuelles $ANNEES de la BCE (série EXR A.<devise>.EUR.SP00.A, valeurs définitives), relues : les années déjà écrites sont identiques. Ne pas fusionner par le bouton : mise en ligne avec le prochain lot par recette (git push origin $br:recette), après « validé »."

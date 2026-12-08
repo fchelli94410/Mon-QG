@@ -3,6 +3,7 @@
 // Résultat : la liste des paiements sans justificatif, affichée dans l'outil LMNP (« Ce qui manque »). Aucune IA : des règles.
 import { POINTAGE as CONFIG_POINTAGE, destinationParDefaut } from '../api/_config.js'; // règles propres aux comptes et fournisseurs : config/pointage.json
 import { unPapierPlusieursDebits } from './pointage_plusieurs.mjs'; // 06/12 (COL9) : 1 papier pour plusieurs débits
+import { ligneMalLue, cleMarchand, cleDecisionMarchand, toutesLesRegles, regleMixte, dateDecision, raisonMarchand } from '../api/_marchands.js'; // point 3 (07/12)
 import { nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom, sommeExacteCentimes, dateDuNom, question, echeanceExacte, registrePieces } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
 
 const NB = /(\d{1,3}(?:[ .]\d{3})*,\d{2})/g;
@@ -131,6 +132,10 @@ const dateNom = (nom) => dateDuNom(nom).date;
 // Comptes mixtes (perso + LMNP) : seules les dépenses qui ressemblent à du LMNP sont à justifier, le reste est classé « perso probable »
 export const MIXTES = CONFIG_POINTAGE.comptesMixtes;
 const PISTE_LMNP = CONFIG_POINTAGE.pisteLmnp;
+// point 3 (07/12) : achats en ligne (config/pointage.json › achatsEnLigne) d'un compte mixte ou d'un compte des réglages
+// comptesAchatsPerso, sans facture rangée : à rattacher par marchand (avant : « perso probable » écrit dans le code)
+const ACHATS_EN_LIGNE = CONFIG_POINTAGE.achatsEnLigne || /(?!)/;
+const ACHATS_PERSO = CONFIG_POINTAGE.comptesAchatsPerso || /(?!)/;
 // papier d'un AUTRE fournisseur connu (règle fournisseur ou enseigne qui reconnaît le papier mais pas le libellé du débit)
 const autreFournisseur = (j, lib) => { const nj = norm(j); return FOURNISSEURS.some(([re, rj]) => !re.test(lib) && rj.test(j)) || ENSEIGNES.some((e) => new RegExp(`\\b${e}`).test(nj) && !new RegExp(`\\b${e}`).test(lib)); };
 // justifs : chemins des fichiers OneDrive ; decisions : { clé: "perso" | "LMNP <bien>" | texte } donné par Franck
@@ -151,13 +156,19 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {})
   const pris = new Set();
   const debits = ops.filter((x) => x.sens === 'debit');
   const cleDe = (o) => `${o.compte}|${o.date}|${euros(o.montant)}`;
-  const regleDe = (o, lib) => (/^(FCI|Chelsy)/.test(o.compte || '') ? [null, 'compte d’une société (hors LMNP)'] : null) || SANS_FACTURE.find(([re]) => re.test(lib)) || (MIXTES.test(o.compte || '') && !PISTE_LMNP.test(lib) ? [null, 'perso probable (compte mixte)'] : null);
+  // point 3 (07/12) : plus de « perso probable (compte mixte) » deviné ici : le débit d'un compte mixte sans piste du bien passe par
+  // la recherche de papier, puis « à rattacher » (décision par marchand) s'il n'en a pas
+  const regleDe = (o, lib) => (/^(FCI|Chelsy)/.test(o.compte || '') ? [null, 'compte d’une société (hors LMNP)'] : null) || SANS_FACTURE.find(([re]) => re.test(lib));
+  // point 3 : chaque règle « sans facture » des réglages est validée une fois par la personne (sinon regleAValider, bloquant)
+  const cleRegle = new Map(toutesLesRegles(CONFIG_POINTAGE).map((x) => [x.raison, x.cle]));
+  const MIXTE_DEFAUT = regleMixte(CONFIG_POINTAGE); // 08/12 : réglage sansFactureMixte (perso par défaut, règle validée une fois)
+  const aValider = (raison) => { const k = cleRegle.get(raison); return k && !dateDecision(decisions[k], 'valide') ? { regleAValider: k } : {}; };
   const bienDe = (o) => (BIENS_COMPTE.find(([re]) => re.test(o.compte)) || [null, /./])[1];
   // Montant exact : on attribue d'abord les couples les plus sûrs (même fournisseur dans le nom, date la plus proche), un justificatif par paiement
   const couples = [];
   debits.forEach((o, k) => {
     const lib = norm(o.libelle);
-    if (decisions[cleDe(o)] || destinationParDefaut(o.libelle, o.compte, o.date) || regleDe(o, lib)) return;
+    if (decisions[cleDe(o)] || ligneMalLue(o.libelle) || destinationParDefaut(o.libelle, o.compte, o.date) || regleDe(o, lib)) return;
     const mots = (lib.match(/[a-z]{4,}/g) || []).filter((w) => !/^(carte|prlv|prelevement|europeen|sepa|commerce|electronique|mastercard|payments|virement|instantane|emis|facture|votre|suite|logement|energie|divers|frais|professionnels)$/.test(w));
     const pourNom = /pour: ?([a-z][a-z' -]{3,40}?)(?: \/|$)/.exec(lib);
     const nomsPour = pourNom ? pourNom[1].split(/[ -]+/).filter((w) => w.length > 3) : [];
@@ -203,12 +214,15 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {})
     const cle = cleDe(o);
     const lib = norm(o.libelle);
     if (decisions[cle]) { resultat.push({ ...o, cle, statut: 'décidé', raison: decisions[cle] }); continue; }
+    // point 3 (07/12) : libellé illisible = ligne mal lue du relevé (montant en devise lu comme des euros, suite de ligne) :
+    // jamais classée ni rapprochée, question à vérifier sur le relevé
+    if (ligneMalLue(o.libelle)) { resultat.push({ ...o, cle, ...question('ligne du relevé mal lue (pas de libellé lisible) : vérifie ce débit sur le relevé', null), malLue: true }); continue; }
     // 06/12 (décision de Franck) : course Bolt ou Uber = FCI par défaut (raison qui le dit) ; le reçu va dans la note de frais FCI
     // (robots/depenses.mjs) ; mois de notes de frais faites à la main : « personnel » comme avant
     const pd = destinationParDefaut(o.libelle, o.compte, o.date);
     if (pd) { resultat.push(pd.destination ? { ...o, cle, statut: 'décidé', raison: pd.raison, destination: pd.destination, parDefaut: true } : { ...o, cle, statut: 'sans facture', raison: pd.avant }); continue; }
     const regle = regleDe(o, lib);
-    if (regle) { resultat.push({ ...o, cle, statut: 'sans facture', raison: regle[1] }); continue; }
+    if (regle) { resultat.push({ ...o, cle, statut: 'sans facture', raison: regle[1], ...(regle[0] ? aValider(regle[1]) : {}) }); continue; }
     const bienRe = bienDe(o);
     // facture rangée dans « Hors LMNP » (Othenys, Nogent…) : le paiement est justifié mais ne compte pas pour le LMNP
     const doute = attribue.has(k) ? doutes.get(k) : null;
@@ -277,7 +291,23 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {})
       if (ticket) { resultat.push({ ...o, cle, ...question('ticket groupé d’un montant plus grand que ce paiement : quelle part le concerne ?', ticket.j) }); continue; }
     }
     // Amazon sur un compte mixte : les achats LMNP 2026 ont été triés commande par commande (26/10) ; ce qui ne correspond à aucune facture rangée est perso
-    if ((MIXTES.test(o.compte || '') || /^Cr[ée]dit Agricole/.test(o.compte || '')) && /amazon|amzn/.test(lib)) { resultat.push({ ...o, cle, statut: 'sans facture', raison: 'perso probable (Amazon : achats LMNP déjà triés le 26/10)' }); continue; }
+    // point 3 (07/12) : débit sans papier d'un compte mixte (sans piste du bien), ou achat en ligne d'un compte mixte ou perso
+    // (réglage comptesAchatsPerso) sans facture rangée : jamais « perso probable » deviné. La personne décide une fois par
+    // marchand (écran des marchands) ; sinon « à justifier », à rattacher
+    const mixte = MIXTES.test(o.compte || '') && !PISTE_LMNP.test(lib);
+    const achatEnLigne = (MIXTES.test(o.compte || '') || ACHATS_PERSO.test(o.compte || '')) && ACHATS_EN_LIGNE.test(lib);
+    if (mixte || achatEnLigne) {
+      const m = cleMarchand(o.libelle), dm = m ? decisions[cleDecisionMarchand(m)] : null;
+      const d = dateDecision(dm, 'perso'), pro = dateDecision(dm, 'pro');
+      // 08/12 : marchand dit « pro » par la personne : papier attendu (LMNP, FCI ou Chelsy), jamais perso
+      if (pro) { resultat.push({ ...o, cle, statut: 'à justifier', piste: 'papier attendu', marchand: m }); continue; }
+      if (d) { resultat.push({ ...o, cle, statut: 'décidé', raison: raisonMarchand(m, d), marchand: m }); continue; }
+      // 08/12 (décision de Franck) : défaut des réglages (sansFactureMixte) : perso tant qu'aucune facture n'est rangée ; une facture
+      // LMNP rangée plus tard est trouvée ci-dessus au passage suivant, une facture FCI ou Chelsy par robots/depenses.mjs › ventiler
+      if (MIXTE_DEFAUT) { resultat.push({ ...o, cle, statut: 'sans facture', raison: MIXTE_DEFAUT.raison, parDefautMixte: true, ...(m ? { marchand: m } : {}), ...aValider(MIXTE_DEFAUT.raison) }); continue; }
+      resultat.push({ ...o, cle, statut: 'à justifier', piste: 'à rattacher', ...(m ? { marchand: m } : {}) });
+      continue;
+    }
     resultat.push({ ...o, cle, statut: 'à justifier', fournisseur: f ? 'connu' : null });
   }
   // V5 fin : attestation d'artisan pour plusieurs virements : justifiés seulement si leur somme vaut EXACTEMENT le montant écrit sur
@@ -297,7 +327,9 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {})
     }
   }
   // 06/12 (COL9) : facture payée en plusieurs fois, appel de fonds en 2 prélèvements : jamais plus que le montant du papier
-  return unPapierPlusieursDebits(resultat, justifs, { echeanciers, accepte: (j, o) => bienDe(o).test(j) && villeOk(norm(o.libelle), norm(j)), exclu: (j) => /\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j) });
+  // point 3 (07/12) : achat en ligne (réglage achatsEnLigne) : des dizaines de petites commandes tombent au centime sur une facture
+  // par hasard (essai sur le vrai pointage) : jamais justifié par une somme, il reste à rattacher
+  return unPapierPlusieursDebits(resultat, justifs, { echeanciers, groupeOk: (ls) => !ls.some((l) => ACHATS_EN_LIGNE.test(l.libelle || '')), accepte: (j, o) => bienDe(o).test(j) && villeOk(norm(o.libelle), norm(j)), exclu: (j) => /\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j) });
 }
 
 export { euros };

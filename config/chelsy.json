@@ -1,5 +1,8 @@
 {
  "version": 1,
+  "libellesBilan": { "dat": { "libelle": "Dépôt à terme" }, "caCourant": { "libelle": "Compte courant Crédit Agricole" }, "caExcedent": { "libelle": "Compte excédent Crédit Agricole" }, "ccTrident": { "libelle": "Avancé à la SCI Le Trident" }, "ccFreeriders": { "libelle": "Avancé à la SCI Les Freeriders" }, "detteLes3M": { "libelle": "Dû à la SCI Les 3M", "dette": true } },
+  "_libellesBilan": "Lignes « Argent et dettes au 31/12 » de l'écran, dans l'ordre (clés du bloc bilan de l'année close) ; dette = montant affiché en moins (T13, 07/12)",
+  "sciNoms": {"les3m": "Les 3M", "freeriders": "Les Freeriders", "trident": "Le Trident"},
  "annee2025": {
   "source": "02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts/2025 - Bilan - Chelsy Invest.pdf",
   "charges": [
@@ -47,7 +50,7 @@
    "impot": 0,
    "mecenat": 600
   },
-  "sci2025": {
+  "sci": {
    "les3m": { "resultat": 436.45, "parts": 334, "totalParts": 1000, "source": "Plaquette Les 3M 2025 (Fideliance 22/04/2026) : résultat 436,45 € ; 2072-AN2 associé n°3 Chelsy Invest, 334 parts sur 1 000" },
    "freeriders": { "resultat": 9362, "parts": 20, "totalParts": 100, "source": "Bilan Freeriders 2025 : résultat 9 362 € ; Chelsy Invest 20 %" },
    "trident": { "resultat": 9714, "parts": 20, "totalParts": 100, "source": "Plaquette Le Trident 2025 : résultat 9 714 € ; Chelsy Invest 20 % (Vanessa Soubrier, mail du 22/07/2026)" }
@@ -84,11 +87,13 @@
    "capitauxPropres": 36980
   }
  },
- "estimation2026": {
+ "estimation": {
   "moisLoyerConnus": 10,
   "charges": [
    {
     "calcul": "loyer",
+    "libelle": "Loyer du bureau de Saint-Maurice",
+    "commun": "loyer_bureau_sm_chelsy",
     "compte": "613000"
    },
    {
@@ -408,7 +413,8 @@
     "re": "Franck Chelli Gs",
     "compte": "613000",
     "sens": "debit",
-    "lib": "Loyer du siège"
+    "lib": "Loyer du siège",
+    "contrat": "^(?!.*(?:projet|brouillon|mod[eè]le)).*(?:\\bbail\\b|convention.{0,30}bureau)"
    },
    {
     "re": "Fideliance",

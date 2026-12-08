@@ -13,7 +13,7 @@
 // impossible » : mêmes règles, gardées là-bas (pas doublées ici). Secrets écrits : api/_secret.js.
 
 import { enFile } from './_porte.js';
-import { PERSO } from './_config.js'; // libellés de config/perso.json dans le dictionnaire des libellés (6e relecture)
+import { PERSO, PRENOM } from './_config.js'; // libellés de config/perso.json dans le dictionnaire des libellés (6e relecture)
 export const STATUTS = /** @type {const} */ (['vérifié', 'à revérifier', 'non vérifiable', 'contrôle impossible', 'non vérifié', 'compte clos', 'aucun document attendu']);
 export const STATUT_DEFAUT = 'non vérifié';
 export const JOURS_ALERTE = 7; // « contrôle impossible » depuis plus de 7 jours = alerte
@@ -128,6 +128,40 @@ export function statutDeControle(lecture, { attendu, clos = false, verifiable = 
   if (!plein(lecture.valeur)) return 'contrôle impossible'; // lecture vide
   if (!plein(attendu)) return STATUT_DEFAUT; // rien sur la fiche à comparer
   return norm(lecture.valeur) === norm(attendu) ? 'vérifié' : 'à revérifier';
+}
+
+// ---------- Cases de collecte (points 32 à 34, 08/12) ----------
+// Chaque case des écrans LMNP, sociétés et perso reçoit son statut V2 par statutDeControle, jamais à la main :
+// la « lecture » est la liste du dossier OneDrive lue à ce calcul (source = pièce rangée, date = maj de l'écran,
+// méthode = liste du dossier) ; « reçu » attendu seulement pour une case due. Pas due (à venir, selon l'activité) = non vérifié ;
+// tranchée par l’utilisateur (sans objet, introuvable) = non vérifiable (aucune source ne peut le confirmer) ; dossier non lu = contrôle impossible.
+/** @param {any} c case ; @param {{ lu_le?: string, panne?: boolean, clos?: boolean }} [o] */
+export function statutDeCase(c, { lu_le, panne = false, clos = false } = {}) {
+  const preuve = c.etat === 'ok' && !c.presume && ((Array.isArray(c.fichiers) && c.fichiers.length > 0) || !!(c.preuve && c.preuve.type === 'pointage')); // présumé sans mouvement (pas de relevé lu) : jamais vert
+  const tranche = !c.banque && !(c.connu && c.connu.prouve) && (c.decision === 'sansobjet' || c.decision === 'introuvable' || c.etat === 'introuvable'); // décision de l’utilisateur seulement (pas une preuve du code)
+  const due = preuve || c.etat === 'manque' || c.etat === 'a_reverifier';
+  if (!due && !tranche && !clos) return statutDeControle(null);
+  const lecture = panne && !preuve ? { ok: false, erreur: 'dossier non lu' } : { ok: true, valeur: preuve ? 'reçu' : 'absent', lu_le };
+  return statutDeControle(lecture, { attendu: due ? 'reçu' : undefined, clos, verifiable: !tranche });
+}
+/** Pose le statut de chaque case et rend les deux chiffres (V4) : vérifiées / non vérifiables (cases dues sans preuve automatique),
+ * à revérifier (rouges) et tranchées par l’utilisateur (sans objet, introuvable : décision du 04/12, ne font pas baisser le %) à part.
+ * Cases « à venir » hors compte. panne : une source de l'écran n'a pas été lue (case sans pièce = contrôle impossible). Pur.
+ * @param {any[]} groupes biens LMNP ou groupes d'une société ; @param {string} lu_le @param {{ clos?: boolean, panne?: boolean }} [o] */
+export function poserStatuts(groupes, lu_le, { clos = false, panne: panneEcran = false } = {}) {
+  const tot = { verifiees: 0, nonVerifiables: 0, aReverifier: 0, tranchees: 0, le: lu_le };
+  for (const g of groupes || []) {
+    const n = { verifiees: 0, nonVerifiables: 0, aReverifier: 0, tranchees: 0, le: lu_le };
+    const panne = panneEcran || (Array.isArray(g.dossiersAbsents) && g.dossiersAbsents.length > 0);
+    for (const d of g.docs || []) for (const c of d.cases || []) {
+      c.statut = statutDeCase(c, { lu_le, panne, clos });
+      if (c.etat === 'a_venir') continue;
+      if (c.statut === 'vérifié') n.verifiees++; else if (c.statut === 'à revérifier') n.aReverifier++; else if (c.statut === 'non vérifiable') n.tranchees++; else n.nonVerifiables++;
+    }
+    g.controle = n;
+    for (const k of ['verifiees', 'nonVerifiables', 'aReverifier', 'tranchees']) tot[k] += n[k];
+  }
+  return tot;
 }
 
 /** Alerte quand le contrôle est impossible depuis plus de 7 jours (dates AAAA-MM-JJ ou ISO). */
@@ -550,18 +584,18 @@ export function chiffresAFaireVoir(notes, perso = null) {
   for (const [k, l] of Object.entries(notes || {})) if (/^annee20\d\d$/.test(k) && Array.isArray(l)) {
     const an = Number(k.slice(5));
     for (const x of l) {
-      if (noteAFaireVoir(x)) out.push({ an, libelle: x.libelle, montant: x.montant, source: x.source || '', decision: x.hors_libelle ? 'montant trouvé hors de son libellé (2 lectures), à faire voir à Franck' : 'illisible, à faire voir à Franck' });
+      if (noteAFaireVoir(x)) out.push({ an, libelle: x.libelle, montant: x.montant, source: x.source || '', decision: x.hors_libelle ? `montant trouvé hors de son libellé (2 lectures), à faire voir à ${PRENOM}` : `illisible, à faire voir à ${PRENOM}` });
       else if (x && x.conflit && x.conflit.prouve && noteProuvee(x)) {
         const toutes = [x, x.conflit, ...(x.conflit.autres || [])];
-        out.push({ an, libelle: x.libelle, montant: x.montant, source: x.source || '', autre: { montant: x.conflit.montant, source: x.conflit.source }, ...(x.conflit.autres ? { autres: x.conflit.autres.map((c) => ({ montant: c.montant, source: c.source })) } : {}), decision: `${toutes.length > 2 ? `${toutes.length} pièces prouvées disent` : 'deux pièces prouvées disent'} ${toutes.map((c) => `${fr(c.montant)} (${c.source})`).join(' et ')} : à faire voir à Franck, qui choisit d’un clic dans l’appli${x.proposition ? ` (proposé : ${fr(x.proposition.montant)}, « ${x.proposition.texte} »)` : ''}`, ...(x.proposition ? { proposition: x.proposition } : {}) });
-      } else if (x && x.proposition && noteProuvee(x)) out.push({ an, ...(x.cle ? { cle: x.cle } : {}), libelle: x.libelle, montant: x.montant, source: x.source || '', proposition: x.proposition, decision: `proposé : ${fr(x.proposition.montant)} au lieu de ${fr(x.montant)} (« ${x.proposition.texte} ») : à faire voir à Franck, qui choisit d’un clic dans l’appli` });
+        out.push({ an, libelle: x.libelle, montant: x.montant, source: x.source || '', autre: { montant: x.conflit.montant, source: x.conflit.source }, ...(x.conflit.autres ? { autres: x.conflit.autres.map((c) => ({ montant: c.montant, source: c.source })) } : {}), decision: `${toutes.length > 2 ? `${toutes.length} pièces prouvées disent` : 'deux pièces prouvées disent'} ${toutes.map((c) => `${fr(c.montant)} (${c.source})`).join(' et ')} : à faire voir à ${PRENOM}, qui choisit d’un clic dans l’appli${x.proposition ? ` (proposé : ${fr(x.proposition.montant)}, « ${x.proposition.texte} »)` : ''}`, ...(x.proposition ? { proposition: x.proposition } : {}) });
+      } else if (x && x.proposition && noteProuvee(x)) out.push({ an, ...(x.cle ? { cle: x.cle } : {}), libelle: x.libelle, montant: x.montant, source: x.source || '', proposition: x.proposition, decision: `proposé : ${fr(x.proposition.montant)} au lieu de ${fr(x.montant)} (« ${x.proposition.texte} ») : à faire voir à ${PRENOM}, qui choisit d’un clic dans l’appli` });
     }
   }
   for (const [k, a] of Object.entries(perso || {})) if (/^annee20\d\d$/.test(k)) {
     const ns = Array.isArray((notes || {})[k]) ? notes[k] : [];
     for (const c of chiffresDePerso(a)) {
       const n = conflitDe(ns, c);
-      if (n && !(n.conflit && n.conflit.prouve)) out.push({ an: Number(k.slice(5)), ...(c.cle ? { cle: c.cle } : {}), libelle: c.libelle, montant: n.montant, source: n.source || '', perso: c.montant, decision: `perso.json dit ${fr(c.montant)}, la pièce dit ${fr(n.montant)} (${n.source}) : à faire voir à Franck` });
+      if (n && !(n.conflit && n.conflit.prouve)) out.push({ an: Number(k.slice(5)), ...(c.cle ? { cle: c.cle } : {}), libelle: c.libelle, montant: n.montant, source: n.source || '', perso: c.montant, decision: `perso.json dit ${fr(c.montant)}, la pièce dit ${fr(n.montant)} (${n.source}) : à faire voir à ${PRENOM}` });
     }
   }
   return out;

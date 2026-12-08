@@ -1,0 +1,28 @@
+{
+ "_note": "Exemple vide de config/organisation.json (IND1, IND2) : une autre personne remplit chaque clé avec ses propres valeurs. empreintes = SHA-256 du mot normalisé (minuscules, sans accents, 16 premiers signes, sans sel) pour les noms qu'on ne veut pas écrire en clair : ce n'est pas un secret. motsAmbigus = noms qui sont aussi des mots courants, cherchés avec la casse exacte.",
+ "prenom": "",
+ "nom": "",
+ "personnes": [],
+ "societes": [],
+ "lieux": [],
+ "fournisseurs": [],
+ "motsAmbigus": [],
+ "adresses": {
+  "domaines": [],
+  "identifiants": []
+ },
+ "empreintes": {
+  "personnes": [],
+  "societesLieux": []
+ },
+ "fuseau": "",
+ "fuseauNote": "",
+ "expediteursRobots": [],
+ "expediteursRobotsNote": "TAC1 (spec technique § 6) : expéditeurs automatiques connus dont un mail ne crée jamais de tâche, en plus des adresses noreply / notification et des envois en masse : adresse entière (robot@exemple.fr) ou domaine (@exemple.fr).",
+ "police": "",
+ "robots": {
+  "_note": "heures prévues des robots, en UTC, format cron de GitHub (le fichier du robot doit dire la même chose)",
+  "tri-mails.yml": "",
+  "memoire.yml": ""
+ }
+}

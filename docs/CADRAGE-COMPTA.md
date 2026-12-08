@@ -2,7 +2,8 @@
 
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
-| 1.0 | 05/12/2026 | **validée par Franck le 05/12/2026 à 16 h 15** (figée ; tout changement passe par une demande de changement) | rien (premier cadrage) | — |
+| 1.0 | 05/12/2026 | **validée par Franck le 05/12/2026 à 16 h 15** (figée ; tout changement passe par une demande de changement) | rien (premier cadrage) | 1.1 |
+| 1.1 | 08/12/2026 | **proposée, à valider par Franck** : § 7 Coût et budget, § 8 quotas d'IA : changés par la demande de changement DC32 (cahier des charges) et la décision D23 de Franck | 1.0 | — |
 
 Écrite à partir de l'existant (`docs/PROMPT-CADRAGE-COMPTA.md` v6). Aucune ligne de code dans cette étape.
 Décisions et contradictions : `docs/DECISIONS.md`.
@@ -45,6 +46,8 @@ plateforme de factures (Kolecto ou Pennylane) avant le 15/12.
 3 à 5, toutes à partir de l'existant. Chaque document ancien est fusionné puis archivé.
 
 Signature de Franck : « validé », le 05/12/2026 à 16 h 15 (heure de Paris).
+
+**Ajout du 08/12/2026 (v1.1, DC32, à valider)** : budget = maximum gratuit, d'abord par l'abonnement Claude ; 0 € de services payants en plus sans accord de Franck ; tableau du budget au § 7.
 
 ---
 
@@ -130,7 +133,7 @@ liasse Chelsy). Le passage à (b) reste possible si la ressaisie s'avère trop r
 | Qui | Rôle | Budget |
 |---|---|---|
 | Franck | décide, signe la feuille de contrôle, envoie, paie | — |
-| Claude (une seule session) | construit, teste, surveille, prépare les brouillons | abonnement existant ; Claude en secours de Gemini accepté |
+| Claude (une seule session) | construit, teste, surveille, prépare les brouillons | abonnement existant ; Claude en secours de Gemini accepté, par l'abonnement (D23) |
 | Robots de nuit | collecte, lecture des papiers, pointage, contrôles, sauvegarde | gratuit (GitHub, Vercel) |
 | Relecteur indépendant | relit 2026 une fois, sur la justesse seulement : expert-comptable, ou examen de conformité fiscale pour les sociétés | **100 € au plus** (décision du 05/12) ; risque : le marché commence vers 249 € (`docs/DECISIONS.md` X7) |
 | Plateforme agréée de factures | reçoit les factures de FCI et Chelsy | Kolecto ou Pennylane, choix avant le 15/12/2026 |
@@ -193,7 +196,21 @@ très avancées (lots livrés, tests verts) ; étapes 8 à 10 pas commencées po
   D'où : règles de calcul rangées par année ; registre 39 C bien par bien avec le stock au 31/12/2026 ; cumul des
   amortissements déduits suivi à part (plus-value) ; date de gel des règles 2026 fixée après parution. Rien
   n'est appliqué d'avance (`docs/REGLES.md` C14).
-- **Coût** : gratuit d'abord ; tout coût passe par l'accord de Franck (Claude en secours de Gemini déjà accepté).
+- **Coût et budget (DC32, D23)** : le maximum se fait **gratuitement, d'abord par l'abonnement Claude de Franck**,
+  puis par les offres gratuites (Vercel gratuit selon CLAUDE.md ; Gemini, Supabase, GitHub, Notion : formule et coût à
+  relever, SRV1 à SRV8) ; règle de Franck du 03/11/2026 (« plus aucune
+  dépense en dehors de l'abonnement Claude à 20 € », journal Mon QG), redite le 08/12/2026. « Claude en secours de
+  Gemini » veut dire Claude **par l'abonnement**, pas par une clé API payée à part. Un service payant n'est proposé que
+  si le gratuit ne suffit pas, avec son coût mesuré par mois ; il n'est activé qu'après l'accord de Franck et entre alors
+  dans le tableau ci-dessous. **Budget mensuel maximum des services payants en plus de l'abonnement : 0 €.** Chaque
+  service extérieur a son exigence (BUD1, SRV1 à SRV8 du cahier des charges).
+
+  | Service payant | Compte qui paie | Coût mesuré par mois | Plafond mensuel accepté | Accord de Franck |
+  |---|---|---|---|---|
+  | Abonnement Claude | compte Claude de Franck (moyen de paiement à relever sur la facture) | 20 € (journal du 03/11/2026) ; coût en plus des robots GitHub qui utilisent son jeton : à relever | 20 € | déjà en place |
+  | Clé API Claude (console.anthropic.com) | compte console séparé de l'abonnement (à relever) | à relever sur la console | 0 € (non acceptée) | aucun : à proposer avec son coût si le gratuit ne suffit pas |
+  | Microsoft 365 (Outlook, OneDrive) | compte à relever sur la facture (SRV7) | à relever, y compris un éventuel coût de Microsoft Graph | à fixer | à relever |
+  | Autres services (Gemini, Vercel, Supabase, GitHub, Notion) | à relever par service (SRV1 à SRV6, SRV8) | Vercel : 0 € (offre gratuite, CLAUDE.md) ; autres : à relever sur la page de facturation | 0 € | — |
 - **Technique** : Vercel 60 s par appel et quota de mises en ligne par jour (un lot = une mise en ligne) ; pas de
   changement de structure Supabase par Claude.
 - **Sécurité** : aucun secret affiché ; robot d'écran en lecture seule ; jamais de mot de passe impots.gouv.
@@ -221,7 +238,7 @@ très avancées (lots livrés, tests verts) ; étapes 8 à 10 pas commencées po
 |---|---|
 | Papiers manquants | Ligne d'arrivée + boîte d'arrivée + banque qui juge (COL4, COL5) ; relance en brouillon Outlook |
 | Sites à code SMS | séance du 10 de chaque mois (H2), dernier passage réussi affiché |
-| Quotas d'IA | Claude en secours de Gemini ; reprise à la minute (règle 8 du robot) |
+| Quotas d'IA ou crédit vide (panne du 08/12/2026 : quota Gemini et clé API Claude vides la même nuit) | secours indépendant du même portefeuille et du même quota, essayé pour de vrai (voies candidates : Gemini, offre gratuite à vérifier, et Claude par l'abonnement ; méthode à proposer à Franck, D24) ; alerte à Franck avant le vide (80 % d'un quota, 20 % ou 7 jours d'un crédit) ; pendant la panne « contrôle impossible », jamais vert ; reprise à la minute (règle 8 du robot) ; SRV1 à SRV3 |
 | Fichiers illisibles | quarantaine visible, jamais comptés « reçus » (8 règles du robot) |
 | Changement de loi | règles par année, sourcées et datées (C13, C14), date de gel |
 | Oubli d'un point déjà réglé | registre des points réglés (C5), registre des décisions |

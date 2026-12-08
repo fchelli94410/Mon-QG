@@ -9,7 +9,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { entreesDuPointage, deciderEntreeLMNP } from '../api/_lmnp_entrees.js';
+import { entreesDuPointage, deciderEntreeLMNP, deciderEmetteurLMNP, emetteurEntree } from '../api/_lmnp_entrees.js';
+import { fusionnerReglesAnterieures } from '../api/_marchands.js';
 import { jugerAvecTotaux as jugerEntreesLMNP } from './historiques-aide.js'; // 5e relecture : historiques texte avec leur total
 
 const j = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
@@ -133,7 +134,7 @@ test('relecture du 06/12 : ligne d’arrivée : pièces de plateforme attendues 
   const banque = { bloquant: false, bloquantDebits: false, entrees: { questions: [], piecesAttendues: [{ cle: 'a' }, { cle: 'b' }] } };
   const rep = (u) => (u === `/api/gestion?s=fci&an=${AN}` ? { groupes: [{ docs: [{ cases: [{ etat: 'ok' }] }] }], banque } : { erreur: 'x' });
   const ctx = { document: { getElementById: () => app }, window: { QG_lisible: (m) => m }, fetch: async (u) => ({ status: 200, ok: true, json: async () => rep(u) }), console, Date, URL, setTimeout };
-  vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8'), ctx);
+  vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('../public/reglages.js', import.meta.url), 'utf8'), ctx); vm.runInContext(fs.readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8'), ctx);
   await new Promise((r) => setTimeout(r, 100));
   const i = app.innerHTML.indexOf('<span class="arr-nom">FCI</span>'), l = app.innerHTML.slice(i, app.innerHTML.indexOf('</a>', i));
   assert.match(l, /banque : 2 pièces de plateforme attendues/);
@@ -184,12 +185,13 @@ test('entrée inconnue (caution, remboursement) = question « c’est quoi ? » 
   assert.match(r.questions[0].question, /^Entrée de 800,00 € le 02\/05\/2026 sur le compte BRED \(« VIR M DUPONT CAUTION »\) : .*c'est quoi \?$/);
 });
 
-test('virement entre tes comptes = classé ; compte mixte : petite entrée sans piste LMNP = perso probable, plus de 300 € = question ; sociétés jugées ailleurs', () => {
+test('virement entre tes comptes = classé ; compte mixte : petite entrée sans piste LMNP = question avec réponse par émetteur (point 6, plus de « perso probable »), plus de 300 € = question ; sociétés jugées ailleurs', () => {
   const r = jugerEntreesLMNP({ entrees: [e('LCL', '2026-04-02', 1500, 'VIR SEPA FRANCK CHELLI'), e('N26', '2026-04-03', 45, 'REMBOURSEMENT RESTAURANT'), e('N26', '2026-04-04', 2500, 'VIR M DURAND'), e('Société Générale', '2026-04-04', 300.01, 'VIR X'), e('N26', '2026-04-05', 120, 'VIR AIRBNB PAYMENTS'), e('FCI', '2026-04-05', 30, 'Avoir')], recettes, charges });
   assert.equal(r.total, 5, 'les comptes des sociétés sont jugés par etat_gestion');
-  assert.deepEqual(r.lignes.map((l) => l.statut), ['classée', 'classée', 'question', 'question', 'question'], 'versement Airbnb d’avril sans pièce au 15/06 passé : question');
+  assert.deepEqual(r.lignes.map((l) => l.statut), ['classée', 'question', 'question', 'question', 'question'], 'versement Airbnb d’avril sans pièce au 15/06 passé : question');
   assert.match(r.lignes[0].lib, /virement entre tes comptes/);
-  assert.match(r.lignes[1].lib, /perso probable/);
+  assert.match(r.lignes[1].question, /compte mixte, aucun mot LMNP .*c'est quoi \?$/);
+  assert.equal(r.questions.find((q) => q.cle === r.lignes[1].cle).cleEmetteur, undefined, '« remboursement » est générique : question à l’unité');
   assert.match(r.lignes[2].question, /compte mixte, plus de 300 €/);
 });
 
@@ -257,4 +259,74 @@ test('le robot dépose les entrées et les relevés de versement des plateformes
   assert.match(run, /entrees/);
   assert.match(run, /versements/);
   assert.match(lmnp.slice(lmnp.indexOf('export async function deposerPointage'), lmnp.indexOf('export async function deposerPointage') + 900), /entreesCoupees: Math\.max\(0, data\.entrees\.length - 3000\)/);
+});
+
+test('point 6 : décision « perso » par émetteur classe ses petites entrées de compte mixte, jamais au-delà du seuil ni sans décision', () => {
+  const ent = [e('N26', '2026-04-03', 45, 'VIR INST DE: JEAN MARTIN / REMB'), e('N26', '2026-05-03', 80, 'VIR INST DE: JEAN MARTIN / REMB'), e('N26', '2026-05-04', 1200, 'VIR INST DE: JEAN MARTIN / REMB'), e('N26', '2026-05-05', 30, 'VIR INST DE: PAUL DURAND')];
+  const sans = jugerEntreesLMNP({ entrees: ent, recettes });
+  assert.deepEqual(sans.lignes.map((l) => l.statut), ['question', 'question', 'question', 'question'], 'rien n’est deviné sans décision');
+  const r = jugerEntreesLMNP({ entrees: ent, recettes, decisions: { 'emetteur|jean martin': 'perso|2026-12-07' } });
+  assert.deepEqual(r.lignes.map((l) => l.statut), ['classée', 'classée', 'question', 'question']);
+  assert.equal(r.lignes[0].lib, 'perso (décidé pour les entrées de « jean martin » le 07/12/2026)');
+  assert.match(r.lignes[2].question, /plus de 300 €/);
+  assert.deepEqual(r.emetteursDecides, [{ cle: 'emetteur|jean martin', emetteur: 'jean martin', le: '2026-12-07', entrees: 2 }]);
+  assert.match(sans.questions[0].question, /Si c'est perso, une seule réponse vaut pour toutes les entrées de « jean martin » de 300 € au plus \(cle emetteur\|jean martin\)\.$/);
+  // annulée (« non|… ») : retour aux questions
+  const an = jugerEntreesLMNP({ entrees: ent.slice(0, 1), recettes, decisions: { 'emetteur|jean martin': 'non|2026-12-08' } });
+  assert.equal(an.lignes[0].statut, 'question');
+  assert.deepEqual(an.emetteursDecides, []);
+  // valeur mal formée : rien n’est classé
+  const mal = jugerEntreesLMNP({ entrees: ent.slice(0, 1), recettes, decisions: { 'emetteur|jean martin': 'oui' } });
+  assert.equal(mal.lignes[0].statut, 'question');
+  // entrée sans émetteur lisible : question sans réponse groupée
+  const x = jugerEntreesLMNP({ entrees: [e('N26', '2026-04-03', 20, 'VIR X')], recettes });
+  assert.equal(x.lignes[0].statut, 'question');
+  assert.equal(x.questions[0].cleEmetteur, undefined);
+  assert.doesNotMatch(x.questions[0].question, /une seule réponse/);
+});
+
+test('point 6 : décision d’émetteur de l’an dernier reprise, celle de l’année gagne', () => {
+  const f = fusionnerReglesAnterieures({ 'emetteur|a': 'perso|2027-01-05' }, { 'emetteur|a': 'perso|2026-03-01', 'emetteur|b': 'perso|2026-03-02', 'banque|N26|2026-01-01|1.00|c': 'x' });
+  assert.deepEqual(f, { 'emetteur|a': 'perso|2027-01-05', 'emetteur|b': 'perso|2026-03-02' });
+});
+
+test('point 6 : émetteur générique ou d’un seul mot (PayPal, Lydia, remboursement) : jamais de décision groupée', () => {
+  for (const lib of ['PAYPAL EUROPE', 'Lydia', 'REMBOURSEMENT RESTAURANT', 'CB REMB 12/03 SNCF', 'VIR X']) assert.equal(emetteurEntree(lib), null, lib);
+  assert.equal(emetteurEntree('VIR INST DE: JEAN MARTIN / MOTIF'), 'jean martin');
+  const r = jugerEntreesLMNP({ entrees: [e('N26', '2026-04-03', 45, 'PAYPAL EUROPE')], recettes, decisions: { 'emetteur|paypal europe': 'perso|2026-12-07' } });
+  assert.equal(r.lignes[0].statut, 'question');
+  assert.equal(r.questions[0].cleEmetteur, undefined);
+});
+
+test('point 6 : entrée avec un mot LMNP : jamais de réponse groupée par émetteur', () => {
+  const r = jugerEntreesLMNP({ entrees: [e('N26', '2026-04-03', 45, 'VIR INST DE: JEAN MARTIN / LOYER')], recettes, decisions: { 'emetteur|jean martin': 'perso|2026-12-07' } });
+  assert.equal(r.lignes[0].statut, 'question');
+  assert.equal(r.questions[0].cleEmetteur, undefined);
+});
+
+test('point 6 : decider emetteur (faux OneDrive) : clé du moteur seulement, « perso » ou « annule », libellé gardé, rien effacé', async () => {
+  const avant = globalThis.fetch, ecrit = [];
+  globalThis.fetch = async (url, o = {}) => {
+    if (o.method === 'PUT') { ecrit.push({ url: String(url), corps: JSON.parse(o.body) }); return new Response('{}', { status: 200 }); }
+    return new Response(JSON.stringify({ 'banque|BRED|2026-01-02|1.00|c': 'ancienne' }), { status: 200 });
+  };
+  try {
+    for (const [cle, d] of [['emetteur|jean martin', 'lmnp'], ['emetteur|', 'perso'], ['marchand|x', 'perso'], ['emetteur|Jean Martin', 'perso'], ['emetteur|paypal europe', 'perso'], ['emetteur|lydia', 'perso']]) assert.ok((await deciderEmetteurLMNP('t', 2026, cle, d)).erreur, cle);
+    assert.equal(ecrit.length, 0);
+    assert.deepEqual(await deciderEmetteurLMNP('t', 2026, 'emetteur|jean martin', 'perso', { libelle: 'VIR INST DE: JEAN MARTIN / REMB', jour: '2026-12-07' }), { ok: true });
+    assert.equal(ecrit[0].corps['emetteur|jean martin'], 'perso|2026-12-07');
+    assert.equal(ecrit[0].corps['libelle|emetteur|jean martin'], 'VIR INST DE: JEAN MARTIN / REMB');
+    assert.equal(ecrit[0].corps['banque|BRED|2026-01-02|1.00|c'], 'ancienne');
+    assert.deepEqual(await deciderEmetteurLMNP('t', 2026, 'emetteur|jean martin', 'annule', { jour: '2026-12-08' }), { ok: true });
+    assert.equal(ecrit[1].corps['emetteur|jean martin'], 'non|2026-12-08');
+  } finally { globalThis.fetch = avant; }
+});
+
+test('point 6 : decider_lmnp envoie les clés emetteur| vers la décision par émetteur ; l’état LMNP lit aussi les décisions de l’an dernier', () => {
+  const src = fs.readFileSync(new URL('../api/_outils_notes.js', import.meta.url), 'utf8');
+  const bloc = src.slice(src.indexOf("name: 'decider_lmnp'"), src.indexOf("name: 'etat_lmnp'"));
+  assert.match(bloc, /\^emetteur\\\|\/\.test\(String\(a\.cle\)\)\) \{ const \{ deciderEmetteurLMNP \}/);
+  const lmnp = fs.readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8');
+  const i = lmnp.indexOf('const LE = await import(\'./_lmnp_entrees.js\')');
+  assert.match(lmnp.slice(i, i + 900), /decisionsChemin\(an - 1\)[\s\S]*fusionnerReglesAnterieures/);
 });

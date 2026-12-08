@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { config, notion, notionErrorMessage, toItem, toProperties, patchItem, assurerNoublie, withRetry, readBody, DEFAULT_JOURNAL, DOMAINS } from './_lib.js';
 import { relancesDs, isDay, addDays, relance, openRelances, getRelance, relanceProps } from './_relances.js';
 import { modifierItem, changerRelance } from './_cascade.js';
+import { prochaineRelanceParDefaut } from './_coeur/regles.js'; // REL11 : 5 jours ouvrés, fériés compris
 import { oauth, bearerOk, WWW_AUTH } from './_oauth.js';
 import { REGLES, RAPPEL } from './_regles.js';
 import { waitUntil } from '@vercel/functions';
@@ -19,6 +20,7 @@ import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, etatDocuments, 
 import * as Fiches from './_coeur/fiches.js'; // 04/12 : fiches dossiers dans le cœur, copie Notion ensuite
 import * as QG from './_coeur/claude.js'; // 03/12 phase 2 : Claude lit et écrit d'abord dans le cœur
 import { verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes, repondreQuestion, demandesPourClaude, demandeFaite, reglerParClaude, poserParClaude } from './_coeur/pont.js';
+import { RE_SOI } from './_config.js';
 
 export {
   config, notion, notionErrorMessage, toItem, toProperties, patchItem, assurerNoublie, withRetry, readBody, DEFAULT_JOURNAL, DOMAINS,
@@ -102,7 +104,7 @@ export async function contexteRdv(atCal, evs) {
     if (!id) return;
     const d = await g(atCal, `/me/events/${encodeURIComponent(id)}?$select=organizer,attendees,bodyPreview,location`).catch(() => null);
     if (!d) return;
-    const gens = [d.organizer, ...(d.attendees || [])].map((x) => (x && x.emailAddress) || {}).filter((x) => x.address && !/altedis\.com$|chelli/i.test(x.address + ' ' + (x.name || '')));
+    const gens = [d.organizer, ...(d.attendees || [])].map((x) => (x && x.emailAddress) || {}).filter((x) => x.address && !RE_SOI.test(x.address + ' ' + (x.name || '')));
     const vus = new Set();
     // 18/11 (audit) : les invités en même temps (avant : un par un, jusqu'à ~17 s pour 5 invités)
     const uniques = gens.filter((p) => { const k = String(p.address).toLowerCase(); if (vus.has(k)) return false; vus.add(k); return true; });
@@ -224,12 +226,12 @@ export async function marquerTraite(cle, { garder = false } = {}) {
   return fait;
 }
 // 05/11 15 h 48 : une échéance traitée avec Claude (tâche ou décision prise) est décalée DANS LA MÊME ACTION, jamais « de mémoire »
-export const ECHEANCE_PARAM = { type: 'string', description: "Si cette tâche règle une échéance (relance arrivée à date) : mots du dossier ou du contact, ou id de la relance. La relance est décalée dans la même action à la date de la tâche (sinon +7 jours) et sort des Échéances." };
+export const ECHEANCE_PARAM = { type: 'string', description: "Si cette tâche règle une échéance (relance arrivée à date) : mots du dossier ou du contact, ou id de la relance. La relance est décalée dans la même action à la date de la tâche (sinon 5 jours ouvrés plus tard) et sort des Échéances." };
 export async function decalerEcheance(cle, jour) {
   // 03/12 phase 2 : décalée d'abord dans le cœur ; la copie Notion suit
   if (QG.actif()) {
     const auj0 = dayParis(new Date());
-    const j0 = isDay(jour) && jour > auj0 ? jour : addDays(auj0, 7);
+    const j0 = isDay(jour) && jour > auj0 ? jour : prochaineRelanceParDefaut(auj0);
     const r = await QG.decalerRelance(cle, j0);
     if (!r.ok) return { ok: false, trouve: r.trouve, choix: r.choix, message: r.trouve ? 'Plusieurs attentes : redonne l’id.' : 'Aucune attente ouverte ne correspond.' };
     if (r.relance.notion_id) await withRetry(() => notion('pages/' + r.relance.notion_id, 'PATCH', { properties: { 'Prochaine relance': { date: { start: j0 } } } })).catch(() => {});
@@ -241,7 +243,7 @@ export async function decalerEcheance(cle, jour) {
   const l = id ? ouvertes.filter((r) => cleanId(r.id) === cleanId(id)) : ouvertes.filter((r) => { const t = norm((r.dossier || '') + ' ' + (r.contact || '')); return mots.length && mots.every((w) => t.includes(w)); });
   if (l.length !== 1) return { ok: false, trouve: l.length, choix: l.slice(0, 6).map((r) => ({ id: r.id, dossier: r.dossier, contact: r.contact })), message: l.length ? 'Plusieurs relances : redonne l’id.' : 'Aucune relance ouverte ne correspond.' };
   const auj = dayParis(new Date());
-  const j = isDay(jour) && jour > auj ? jour : addDays(auj, 7);
+  const j = isDay(jour) && jour > auj ? jour : prochaineRelanceParDefaut(auj);
   await withRetry(() => notion('pages/' + l[0].id, 'PATCH', { properties: { 'Prochaine relance': { date: { start: j } } } }));
   return { ok: true, id: l[0].id, dossier: l[0].dossier, prochaine_relance: j };
 }
@@ -294,7 +296,7 @@ export async function fermerCoach(ids, reponse, ds) {
 }
 
 // 18/11 : rendez-vous Outlook fait (ou décoché) depuis une discussion Claude : catégorie « Fait (Mon QG) », il sort de Mon QG.
-// Rien n'est supprimé (la suppression reste soumise à l'accord de Franck) ; seul « fait » / « abandon » est possible ici.
+// Rien n'est supprimé (la suppression reste soumise à l'accord de Franck) ; seul « fait » / « effacer » est possible ici.
 export const jetonAgenda = () => jetonServeur('Calendars.ReadWrite offline_access').catch(() => null);
 export async function rdvParTitre(q) {
   const at = await jetonAgenda();
@@ -303,11 +305,11 @@ export async function rdvParTitre(q) {
   return (r.events || []).filter((e) => norm(e.title).includes(q));
 }
 export async function rdvOutlookFait(a, id) {
-  const fait = a.abandon === true ? true : a.fait;
-  if (typeof fait !== 'boolean') return { modifie: false, raison: "Pour un rendez-vous Outlook, seul « fait » (ou abandon) se fait ici ; pour changer l'heure ou le titre, passe par Outlook." };
+  const fait = a.effacer === true ? true : a.fait;
+  if (typeof fait !== 'boolean') return { modifie: false, raison: "Pour un rendez-vous Outlook, seul « fait » (ou effacer) se fait ici ; pour changer l'heure ou le titre, passe par Outlook." };
   const r = await finirRdv(await jetonAgenda(), id, fait);
   if (r.erreur) return { modifie: false, raison: r.erreur };
   const it = /** @type {any} */ (r.item); // présent quand pas d'erreur
-  return avecMail(a, await avecEcheance(a, null, { modifie: true, id: it.id, titre: it.title, type: 'Rendez-vous Outlook', fait: fait && a.abandon !== true, ...(a.abandon === true ? { abandonnee: true } : {}),
+  return avecMail(a, await avecEcheance(a, null, { modifie: true, id: it.id, titre: it.title, type: 'Rendez-vous Outlook', fait: fait && a.effacer !== true, ...(a.effacer === true ? { effacee: true } : {}),
     date: it.date ? it.date.start : null, outlook: fait ? 'Catégorie « ' + CAT_FAIT + ' » posée : sorti de Mon QG, toujours dans l’agenda Outlook (rien supprimé).' : 'Catégorie « ' + CAT_FAIT + ' » retirée : il revient dans Mon QG.' }), { garder: !fait });
 }

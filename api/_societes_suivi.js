@@ -7,6 +7,7 @@
 // S6 : dossier de dépôt des comptes au greffe par société (config › greffe) et option de confidentialité (art. L232-25 C. com.).
 // Fonctions pures, en centimes ; aucun chiffre ni nom dans le code (tout vient de la configuration).
 
+import { PRENOM } from './_config.js';
 const eur = (/** @type {number} */ c) => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 const eurRond = (/** @type {number} */ e) => Math.round(e).toLocaleString('fr-FR') + ' €'; // montants des déficits : euros
 
@@ -53,7 +54,7 @@ export const plafondImputation = (b) => (b <= 1000000 ? b : 1000000 + Math.floor
  */
 export function originesDepuisLiasses(liasses) {
   const stock = /** @type {{ an: number, montant: number }[]} */ ([]);
-  const ecarts = /** @type {{ an: number, montant: number, titre: string, detail: string }[]} */ ([]);
+  const ecarts = /** @type {{ an: number, type?: string, montant: number, titre: string, detail: string }[]} */ ([]);
   const reste = () => stock.reduce((t, o) => t + o.montant, 0);
   const ajuster = (/** @type {number} */ d) => { // + : sur la plus ancienne ; - : retiré dans l'ordre d'ancienneté
     if (d > 0) { if (stock.length) stock[0].montant += d; return; }
@@ -62,7 +63,7 @@ export function originesDepuisLiasses(liasses) {
   for (const l of [...liasses].sort((a, b) => a.an - b.an)) {
     const avant = reste(), impute = l.impute || 0, cree = l.cree || 0;
     if (l.debut !== avant) {
-      ecarts.push({ an: l.an, montant: l.debut - avant, titre: `Déficits ${l.an} : report du début (${eurRond(l.debut)}) ≠ fin ${l.an - 1} (${eurRond(avant)})`,
+      ecarts.push({ an: l.an, type: 'report', montant: l.debut - avant, titre: `Déficits ${l.an} : report du début (${eurRond(l.debut)}) ≠ fin ${l.an - 1} (${eurRond(avant)})`,
         detail: `Écart de ${eurRond(l.debut - avant)}${Math.abs(l.debut - avant) <= 1 ? ' (arrondi)' : ' sans explication dans les liasses : à faire expliquer par le cabinet'}. ${l.source || ''}`.trim() });
       ajuster(l.debut - avant);
     }
@@ -75,11 +76,11 @@ export function originesDepuisLiasses(liasses) {
     ajuster(-impute); // ordre d'ancienneté
     if (cree > 0) stock.push({ an: l.an, montant: cree });
     if (l.creeResultatFiscal != null && l.creeResultatFiscal !== cree) {
-      ecarts.push({ an: l.an, montant: cree - l.creeResultatFiscal, titre: `Déficit ${l.an} : ${eurRond(cree)} au tableau des déficits (2033-D) mais ${eurRond(l.creeResultatFiscal)} au résultat fiscal (2033-B, 2065)`,
+      ecarts.push({ an: l.an, type: 'resultatFiscal', montant: cree - l.creeResultatFiscal, titre: `Déficit ${l.an} : ${eurRond(cree)} au tableau des déficits (2033-D) mais ${eurRond(l.creeResultatFiscal)} au résultat fiscal (2033-B, 2065)`,
         detail: `Écart de ${eurRond(cree - l.creeResultatFiscal)} sans explication dans la liasse : à faire expliquer par le cabinet (le montant du tableau des déficits est celui reporté). ${l.source || ''}`.trim() });
     }
     if (l.fin != null && l.fin !== reste()) {
-      ecarts.push({ an: l.an, montant: l.fin - reste(), titre: `Déficits ${l.an} : report de fin (${eurRond(l.fin)}) ≠ début - imputé + créé (${eurRond(reste())})`,
+      ecarts.push({ an: l.an, type: 'fin', montant: l.fin - reste(), titre: `Déficits ${l.an} : report de fin (${eurRond(l.fin)}) ≠ début - imputé + créé (${eurRond(reste())})`,
         detail: `Écart de ${eurRond(l.fin - reste())}${Math.abs(l.fin - reste()) <= 1 ? ' (arrondi de la liasse)' : ''}. ${l.source || ''}`.trim() });
       ajuster(l.fin - reste()); // le report de fin de la liasse fait foi pour l'année suivante (écart dit une seule fois)
     }
@@ -107,7 +108,11 @@ export function deficitsSuivi(cfg, fecPresents = {}) {
     const avant = origines.filter((o) => o.an != null && o.an <= dernier);
     const somme = avant.reduce((s, o) => s + o.montant, 0);
     // 1 € au plus : arrondi de la liasse, à noter (pas rouge) ; au-delà : écart à expliquer (rouge)
-    for (const e of reconstitution.ecarts) (Math.abs(e.montant) <= 1 ? notes : points).push({ titre: e.titre, detail: e.detail });
+    // 08/12 (S3) : écart tranché par écrit (deficits › tranches : même année, même type, même montant, décision et source) = noté, plus rouge
+    const tranche = (/** @type {any} */ e) => (d.tranches || []).find((/** @type {any} */ t) => t.an === e.an && t.type === e.type && t.montant === e.montant && String(t.decision || '').trim() && String(t.source || '').trim());
+    // une décision écrite qui ne retombe plus sur aucun écart (liasse corrigée, montant changé) est dite, jamais ignorée en silence
+    for (const t of d.tranches || []) if (!reconstitution.ecarts.some((e) => e.an === t.an && e.type === t.type && e.montant === t.montant)) points.push({ titre: `Décision écrite sur les déficits ${t.an} sans écart correspondant`, detail: `${t.type} de ${eurRond(t.montant)} : la liasse a changé ? Revoir deficits › tranches.` });
+    for (const e of reconstitution.ecarts) { const t = tranche(e); if (t) notes.push({ titre: `${e.titre} : tranché`, detail: `${t.decision} (${t.source})` }); else (Math.abs(e.montant) <= 1 ? notes : points).push({ titre: e.titre, detail: e.detail }); }
     const attendu = Object.fromEntries(reconstitution.origines.map((o) => [String(o.an), o.montant]));
     for (const o of avant) if (attendu[String(o.an)] !== o.montant) points.push({ titre: `Déficit né en ${o.an} : ${eurRond(o.montant)} en configuration, ${eurRond(attendu[String(o.an)] || 0)} d'après les liasses`, detail: o.source || '' });
     for (const o of reconstitution.origines) if (!avant.some((x) => x.an === o.an)) points.push({ titre: `Déficit né en ${o.an} (${eurRond(o.montant)}) absent de la configuration`, detail: 'à ajouter dans deficits › origines' });
@@ -173,8 +178,9 @@ export function categorieRetenue(seuils, chiffres, avant = null) {
  * @param {any} cfg config de la société (bloc greffe) @param {number} an
  * @param {{ bilan?: number|null, ca?: number|null, salaries?: number|null }} [chiffres] en euros (liasse : 2033-A case 180, 2033-B 210 + 214 + 218)
  * @param {{ bilan?: number|null, ca?: number|null, salaries?: number|null } | null} [chiffresAvant] exercice an - 1
+ * @param {string} [aujourdhui] AAAA-MM-JJ (tests)
  */
-export function dossierGreffe(cfg, an, chiffres = {}, chiffresAvant = null) {
+export function dossierGreffe(cfg, an, chiffres = {}, chiffresAvant = null, aujourdhui = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })) {
   const g = (cfg && cfg.greffe) || null;
   if (!g) return { ok: false, points: [{ titre: 'Greffe : règle absente de la configuration', detail: 'bloc « greffe » manquant' }] };
   if (!g.depotObligatoire) return { ok: true, an, obligatoire: false, pieces: [], raison: g.raison, points: [] };
@@ -188,7 +194,7 @@ export function dossierGreffe(cfg, an, chiffres = {}, chiffresAvant = null) {
     else if (c.activiteTitres === true) { possible = c.groupe === false ? 'compte de résultat' : 'à trancher'; detail = 'société qui gère des titres de participations : pas de confidentialité totale (art. L232-25) ; seulement le compte de résultat, si elle n’appartient pas à un groupe'; }
     else if (c.activiteInscrite && c.activiteInscrite.gestionParticipations) {
       // activité inscrite (Kbis) avec gestion de participations : conséquence affichée, décision finale à Franck (activiteTitres)
-      possible = 'compte de résultat seulement (à confirmer par Franck)';
+      possible = `compte de résultat seulement (à confirmer par ${PRENOM})`;
       detail = `activité inscrite : « ${c.activiteInscrite.texte} » (${c.activiteInscrite.source}). Elle inclut la gestion de participations : confidentialité totale exclue (art. L232-25) ; seul le compte de résultat peut rester confidentiel${c.groupe === false ? '' : ', si la société n’appartient pas à un groupe'}`;
     }
     else { possible = 'à trancher'; detail = `micro-entreprise : confidentialité totale, sauf si l’activité est la gestion de titres de participations (alors compte de résultat seulement). ${c.note || ''}`.trim(); }
@@ -208,8 +214,15 @@ export function dossierGreffe(cfg, an, chiffres = {}, chiffresAvant = null) {
   if (!cat.confirmee) points.push({ titre: 'Catégorie (micro, petite) à confirmer', detail: cat.detail });
   if (choix == null && possible !== 'non') points.push({ titre: 'Confidentialité des comptes au greffe : à décider', detail: `${detail.replace(/\.$/, '')}. Choix à noter dans la configuration (greffe › confidentialite › choix : « demandee » ou « non »).` });
   if (choix === 'demandee' && possible === 'non') points.push({ titre: 'Confidentialité demandée mais pas possible', detail });
+  // 08/12 (rejeu 2025) : dépôt constaté seulement s'il est lu (source obligatoire) ; date ou certificat manquants = « à vérifier », jamais déduits
+  const lu = g.depotsLus && g.depotsLus[String(an)];
+  const depot = lu && lu.source ? { etat: lu.etat || 'depose', date: lu.date || null, certificat: lu.certificat || null, source: lu.source,
+    aVerifier: [...(lu.date ? [] : ['date du dépôt']), ...(lu.certificat ? [] : ['certificat de dépôt du greffe'])] } : null;
+  const limite = plusMois(approbation, delai.moisEnLigne || 2);
+  if (depot && (depot.etat === 'indice' || depot.aVerifier.length)) points.push({ titre: `Dépôt au greffe des comptes ${an} : à vérifier`, detail: `${depot.etat === 'indice' ? 'indice seulement, dépôt non prouvé' : 'dépôt lu'}${depot.aVerifier.length ? ` ; manque : ${depot.aVerifier.join(', ')}` : ''} ; fournir le certificat de dépôt du greffe (infogreffe.fr, espace de la société)` });
+  if (!depot && aujourdhui > limite) points.push({ titre: `Dépôt au greffe des comptes ${an} : aucune preuve lue`, detail: `date limite dépassée (${limite.split('-').reverse().join('/')}) : fournir le certificat de dépôt du greffe (infogreffe.fr, espace de la société) ou la preuve du dépôt` });
   return { ok: !points.length, an, obligatoire: true, categorie, categorieConfirmee: cat.confirmee, confidentialite: { possible, detail, choix }, pieces,
-    echeances, source: g.source, points };
+    echeances, depot, source: g.source, points };
 }
 
 /**

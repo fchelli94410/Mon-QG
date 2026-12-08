@@ -69,3 +69,17 @@ test('P9 : recherche OneDrive dans la racine et ses dossiers « Déclarations et
     assert.equal(archivesAnnee(f, 2026, { aujourdhui: '2028-01-02' }).avis.length, 1, 'avis du dossier « Revenus 2026 »');
   } finally { globalThis.fetch = avant; }
 });
+
+test('point 22 : vrais noms du dossier « Déclarations et avis IR 2021-2026 » (relevés le 07/12) : 2021 à 2025 complets ; un accusé de réception n’est jamais la déclaration', () => {
+  const d = `${RACINE_IMPOTS}/Déclarations et avis IR 2021-2026`;
+  const noms = ['2022 - Avis impot 2022 sur revenus 2021.pdf', '2022-06-08 - Declaration revenus 2021 (1).pdf', '2023 - Avis impot 2023 sur revenus 2022.pdf', '2023-06-05 - Declaration revenus 2022.pdf',
+    '2023-06-05 - Declaration revenus fonciers 2022.pdf', '2023-09-29 - Relevé - MAISONS-ALFORT - Perso.pdf', '2024 - Avis impot 2024 sur revenus 2023.pdf', '2024-06-05 - Declaration revenus 2023.pdf',
+    '2025 - Avis impot 2025 sur revenus 2024.pdf', '2025-06-04 - Declaration revenus 2024.pdf', '2026 - Avis impot 2026 sur revenus 2025.pdf', '2026-06-03 - Accuse reception teledeclaration revenus 2025.pdf',
+    '2026-06-03 - Avis situation declarative 2026 revenus 2025.pdf', '2026-06-03 - Declaration revenus 2025.pdf'];
+  const f = noms.map((nom) => ({ nom, dossier: d }));
+  for (const an of [2021, 2022, 2023, 2024, 2025]) assert.equal(archivesAnnee(f, an, { aujourdhui: '2026-12-07' }).ok, true, String(an));
+  assert.equal(natureFichier('2026-06-03 - Accuse reception teledeclaration revenus 2025.pdf'), null);
+  assert.equal(natureFichier('2026-06-03 - Avis situation declarative 2026 revenus 2025.pdf'), null);
+  const seulAccuse = f.filter((x) => !/^2026-06-03 - Declaration/.test(x.nom));
+  assert.deepEqual(archivesAnnee(seulAccuse, 2025, { aujourdhui: '2026-12-07' }).manques.map((m) => m.quoi), ['declaration'], 'accusé seul = déclaration manquante');
+});

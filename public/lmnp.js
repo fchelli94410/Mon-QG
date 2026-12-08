@@ -1,9 +1,11 @@
 // Outil LMNP — écran « Ce qui manque » (lecture seule). Les règles sont côté serveur (api/_lmnp.js).
 (function () {
   const app = document.getElementById('app');
+  const ligneControle = (d) => { const k = d && d.controle; const t = d && d.maj && !isNaN(new Date(d.maj)) ? new Date(d.maj) : null; if (!t) return ''; const o = { timeZone: 'Europe/Paris' }; const quand = `Dernière vérification le ${t.toLocaleDateString('fr-FR', { ...o, day: '2-digit', month: '2-digit', year: 'numeric' })} à ${t.toLocaleTimeString('fr-FR', { ...o, hour: '2-digit', minute: '2-digit' })} (heure de Paris)`; return `<span title="Statut posé par le contrôle automatique (liste des dossiers lue à ce calcul), jamais à la main">${quand}${k ? ` · ${k.verifiees} vérifiées / ${k.nonVerifiables} non vérifiées${k.aReverifier ? ` · ${k.aReverifier} à revérifier` : ''}${k.tranchees ? ` · ${k.tranchees} tranchées par toi` : ''}` : ''}</span>`; }; // points 32 à 34 (V4)
   const MOIS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const ETATS = { ok: 'Reçu', manque: 'Manquant', a_verifier: 'À vérifier', a_venir: 'À venir', introuvable: 'Introuvable' };
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); const PRENOM = esc((window.QG_REGLAGES || {}).prenom || ''); // 07/12 (T13) : lu dans public/reglages.js
+  const GERANT = (((window.QG_REGLAGES || {}).societes || []).find((x) => x.gerant) || {}).court || ''; // 07/12 (T13) : société dont l’utilisateur est gérant (public/reglages.js)
   let an = new Date().getFullYear();
   let donnees = null;
   let onglet = new URLSearchParams(location.search).get('o') || 'manque'; // 20/11 : lien direct depuis « Mes comptes » (?o=collecte)
@@ -45,11 +47,10 @@
   }
 
   function entete() {
-    const maj = donnees && donnees.maj && !isNaN(new Date(donnees.maj)) ? new Date(donnees.maj).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
-    const ans = [an - 1, an, an + 1].filter((x) => x >= 2025 && x <= new Date().getFullYear());
+    const ans = [an - 1, an, an + 1].filter((x) => x >= ((donnees && donnees.premiereAnnee) || 0) && x <= new Date().getFullYear()); // 07/12 (T13) : première année lue dans les réglages
     return `<header class="entete"><h1>LMNP</h1>
       <div class="an">${ans.map((x) => `<button data-an="${x}" class="${x === an ? 'actif' : ''}">${x}</button>`).join('')}</div>
-      <div class="droite">${maj ? `<span>Vérifié à ${maj}</span>` : ''}${donnees && ((donnees.erreursLecture || []).length || (donnees.verifPartout && donnees.verifPartout.erreur)) ? `<span style="color:#c0392b;font-weight:600" title="${[...(donnees.erreursLecture || []), donnees.verifPartout && donnees.verifPartout.erreur].filter(Boolean).join(' | ').replace(/"/g, "'")}">⚠ Lecture incomplète : résultat à ne pas croire</span>` : ''}${donnees && (donnees.sourcesNonLues || []).length ? `<span style="color:#d35400;font-weight:600" title="${donnees.sourcesNonLues.join(' | ').replace(/"/g, "'")}">⚠ Fiches des pièces non lues : à vérifier</span>` : ''}${donnees && donnees.autocontrole && !donnees.autocontrole.ok ? `<span style="color:#c0392b;font-weight:600" title="${donnees.autocontrole.anomalies.map((a) => a.code + ' ' + (a.bien || '') + ' ' + (a.document || '') + ' ' + (a.periode || '')).join(' | ').replace(/"/g, "'")}">⚠ Autocontrôle : ${donnees.autocontrole.anomalies.length} anomalie(s)</span>` : ''}${chiffres && chiffres.autocontrole && !chiffres.autocontrole.ok ? `<span style="color:#c0392b;font-weight:600" title="${chiffres.autocontrole.anomalies.map((a) => a.detail).join(' | ').replace(/"/g, "'")}">⚠ Calculs : ${chiffres.autocontrole.anomalies.length} écart(s), ne pas déclarer</span>` : ''}<button class="btn" id="actu">Actualiser</button><a class="btn" href="/comptes">← Mes comptes</a></div></header>
+      <div class="droite">${ligneControle(donnees)}${donnees && ((donnees.erreursLecture || []).length || (donnees.verifPartout && donnees.verifPartout.erreur)) ? `<span style="color:#c0392b;font-weight:600" title="${[...(donnees.erreursLecture || []), donnees.verifPartout && donnees.verifPartout.erreur].filter(Boolean).join(' | ').replace(/"/g, "'")}">⚠ Lecture incomplète : résultat à ne pas croire</span>` : ''}${donnees && (donnees.sourcesNonLues || []).length ? `<span style="color:#d35400;font-weight:600" title="${donnees.sourcesNonLues.join(' | ').replace(/"/g, "'")}">⚠ Fiches des pièces non lues : à vérifier</span>` : ''}${donnees && donnees.autocontrole && !donnees.autocontrole.ok ? `<span style="color:#c0392b;font-weight:600" title="${donnees.autocontrole.anomalies.map((a) => a.code + ' ' + (a.bien || '') + ' ' + (a.document || '') + ' ' + (a.periode || '')).join(' | ').replace(/"/g, "'")}">⚠ Autocontrôle : ${donnees.autocontrole.anomalies.length} anomalie(s)</span>` : ''}${chiffres && chiffres.autocontrole && !chiffres.autocontrole.ok ? `<span style="color:#c0392b;font-weight:600" title="${chiffres.autocontrole.anomalies.map((a) => a.detail).join(' | ').replace(/"/g, "'")}">⚠ Calculs : ${chiffres.autocontrole.anomalies.length} écart(s), ne pas déclarer</span>` : ''}<button class="btn" id="actu">Actualiser</button><a class="btn" href="/comptes">← Mes comptes</a></div></header>
       <nav class="onglets"><button data-o="manque" class="${onglet === 'manque' ? 'actif' : ''}">À faire</button>
       <button data-o="chiffres" class="${onglet === 'chiffres' || onglet === 'tout' ? 'actif' : ''}">Chiffres</button>
       <button data-o="impot" class="${onglet === 'impot' ? 'actif' : ''}">Impôt</button>
@@ -158,7 +159,7 @@
     // Case réglée par une décision de Franck (« sans objet ») : pas de fichier à ouvrir
     if (c.etat === 'ok' && !(c.fichiers || []).length) {
       const sp0 = span > 1 ? ` colspan="${span}"` : '';
-      return `<td class="c ok"${sp0} title="Sans objet (décidé par Franck)"><span>${span > 1 ? '✓ Sans objet' : '✓'}</span></td>`;
+      return `<td class="c ok"${sp0} title="Sans objet (décidé par ${PRENOM})"><span>${span > 1 ? '✓ Sans objet' : '✓'}</span></td>`;
     }
     const titre = c.etat === 'ok' ? c.fichiers.map((f) => f.nom).join('\n') : `${ETATS[c.etat]}${c.limite ? ' (attendu avant le ' + c.limite.split('-').reverse().join('/') + ')' : ''}`;
     const sp = span > 1 ? ` colspan="${span}"` : '';
@@ -184,7 +185,7 @@
 
   function carteBien(b) {
     const attendus = b.compte.ok + b.compte.manque + b.compte.a_verifier; // 04/12 : un document tranché « introuvable » (ex. contrat Cleerz) ne fait plus baisser le %
-    const pct = attendus ? Math.round((b.compte.ok / attendus) * 100) : 100;
+    const nv = b.controle ? b.controle.nonVerifiables : 0, pct0 = attendus ? Math.round((b.compte.ok / attendus) * 100) : 100, pct = nv > 0 && pct0 >= 100 ? 99 : pct0; // V4 : jamais 100 % tant qu'une case n'est pas vérifiée
     const alerte = b.dossiersAbsents.length ? `<p class="alerte">Dossier introuvable dans OneDrive : ${b.dossiersAbsents.map(esc).join(', ')}</p>` : '';
     return `<section class="bien-carte"><div class="bien-tete"><h3>${esc(b.nom)}</h3><span class="gestion">${esc(b.gestion)}</span>
       <span class="jauge" style="color:var(${pct === 100 ? '--ok' : b.compte.manque ? '--manque' : '--verif'})">${pct} % reçu</span></div>${alerte}
@@ -227,7 +228,7 @@
       <ul class="points">${ko.map((x) => `<li>${esc(x.bien)} — ${esc(x.libelle)} : base ${eur(x.attendu)}, registre ${eur(x.registre)} (écart ${eur(x.ecart)}, sans cause écrite)</li>`).join('')}</ul>
       <p class="sous">En cours d'année, un écart partiel peut être normal (dépense pas encore saisie). <a href="/perso?o=commun">Voir ou corriger la base</a></p></section>` : '';
     const expl = [...(a.ecarts_fec_info || []).map((x) => x.detail || x.code), ...(a.ecarts_fec_info ? (coherence || []).filter((x) => x.ok && x.cause).map((x) => `${x.libelle} : écart ${eur(x.ecart)}`) : [])];
-    const gris = expl.length ? `<section class="bloc" style="color:#666"><p class="sous">ℹ Écarts avec la liasse Fideliance expliqués : ${expl.map(esc).join(' ; ')}.${a.cause ? ' ' + esc(a.cause) : ''}</p></section>` : '';
+    const gris = expl.length ? `<section class="bloc" style="color:#666"><p class="sous">ℹ Écarts avec la liasse du cabinet expliqués : ${expl.map(esc).join(' ; ')}.${a.cause ? ' ' + esc(a.cause) : ''}</p></section>` : '';
     return orange + gris;
   }
   function bandeauNePasDeclarer(c) {
@@ -244,7 +245,7 @@
     if (!c || !c.reportsProvisoires) return '';
     const f = c.fiscal;
     return `<section class="bloc alerte"><h2>⚠ Chiffres de départ provisoires</h2>
-      <p class="phrase">Les reports au 1er janvier ${c.an} (${eur(f.reportsDebut.deficits)} de déficits et ${eur(f.reportsDebut.ard)} d'amortissements) viennent de la liasse ${c.an - 1} de Fideliance, qui contient des erreurs signalées et pas encore corrigées : ${esc(c.reportsProvisoires.replace(/\.?\s*Retirer.*$/i, '').replace(/^[^(]*\(/, '').replace(/\)\s*$/, ''))}.</p>
+      <p class="phrase">Les reports au 1er janvier ${c.an} (${eur(f.reportsDebut.deficits)} de déficits et ${eur(f.reportsDebut.ard)} d'amortissements) viennent de la liasse ${c.an - 1} du cabinet, qui contient des erreurs signalées et pas encore corrigées : ${esc(c.reportsProvisoires.replace(/\.?\s*Retirer.*$/i, '').replace(/^[^(]*\(/, '').replace(/\)\s*$/, ''))}.</p>
       <p class="sous">Les chiffres ${c.an} eux-mêmes (loyers, dépenses, intérêts) viennent de tes documents ${c.an} et ne sont pas touchés. Quand la liasse corrigée arrive, on met à jour l'onglet « Reports » du registre et tout se recalcule ; cet avertissement disparaît alors.</p></section>`;
   }
 
@@ -306,7 +307,7 @@
       [270, 'Résultat d\'exploitation', b[270]], [294, 'Charges financières (intérêts d\'emprunt)', b[294]],
       [310, 'Bénéfice ou perte comptable', b[310], 'tot'],
       [318, 'À réintégrer : amortissements non déductibles cette année (art. 39 C)', b[318]],
-      [350, 'À déduire : amortissements des années passées utilisés (à confirmer avec Fideliance)', b[350]],
+      [350, 'À déduire : amortissements des années passées utilisés (à confirmer avec le cabinet)', b[350]],
       [352, 'Résultat fiscal avant déficits passés — bénéfice', b[352], 'tot'], [354, 'Résultat fiscal avant déficits passés — déficit', b[354]],
       [360, 'Déficits passés imputés', b[360]], [370, 'Résultat fiscal final — bénéfice', b[370], 'tot'], [372, 'Résultat fiscal final — déficit', b[372]]
     ];
@@ -344,9 +345,9 @@
       <tr><td>Amortissements reportés au début</td><td>${eur(L.d.ard.debut)}</td></tr><tr><td>— utilisés cette année</td><td>${eur(L.d.ard.utilises)}</td></tr>
       <tr><td>— nouveaux (non déduits cette année)</td><td>${eur(L.d.ard.nouveaux)}</td></tr><tr class="tot"><td>Amortissements reportés à la fin</td><td>${eur(L.d.ard.fin)}</td></tr></tbody></table></section>
       ${L.e39 ? window.LMNPEtat39C(L.e39, { esc, eur }) : ''}
-      ${(L.points || []).length || c.biens.some((x) => x.aVerifier.length) ? `<section class="bloc"><h2>Points à trancher avec Fideliance</h2><ul class="points">${(L.points || []).map((p) => `<li>${esc(p)}</li>`).join('')}${c.biens.flatMap((x) => x.aVerifier.map((p) => `<li>${esc(x.nom)} — ${esc(p)}</li>`)).join('')}</ul></section>` : ''}
+      ${(L.points || []).length || c.biens.some((x) => x.aVerifier.length) ? `<section class="bloc"><h2>Points à trancher avec le comptable</h2><ul class="points">${(L.points || []).map((p) => `<li>${esc(p)}</li>`).join('')}${c.biens.flatMap((x) => x.aVerifier.map((p) => `<li>${esc(x.nom)} — ${esc(p)}</li>`)).join('')}</ul></section>` : ''}
       <section class="bloc"><h2>Contrôles de cohérence</h2><ul class="points">${L.controles.map((x) => `<li>${x.ok ? '✅' : '❌'} ${esc(x.libelle)}</li>`).join('')}</ul></section>
-      <p class="sous">Mêmes numéros de lignes que la liasse 2025 de Fideliance. Source : ${esc(c.registre)}</p>`;
+      <p class="sous">Mêmes numéros de lignes que la liasse officielle (2033). Source : ${esc(c.registre)}</p>`;
   }
 
   function blocParMois(c) {
@@ -373,7 +374,7 @@
     const ou = l.flatMap((x) => x.ou || []);
     if (!l.length) return '';
     const cent = (n) => (n / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' €';
-    return `<section class="bloc"><h2>Écart avec le FEC de Fideliance</h2>${a.cause ? `<p class="sous">${esc(a.cause)}</p>` : ''}<ul class="points">${l.map((x) => `<li>${esc(String(x.detail).split(' — dont ')[0])}</li>`).join('')}</ul>
+    return `<section class="bloc"><h2>Écart avec le FEC du cabinet</h2>${a.cause ? `<p class="sous">${esc(a.cause)}</p>` : ''}<ul class="points">${l.map((x) => `<li>${esc(String(x.detail).split(' — dont ')[0])}</li>`).join('')}</ul>
       ${ou.length ? `<div class="defile"><table class="chiffres"><thead><tr><th class="doc">D'où vient l'écart</th><th>FEC</th><th>Outil</th><th>Écart</th><th class="txt">Comptes du FEC</th></tr></thead><tbody>${ou.map((o) => `<tr><td class="doc">${esc(o.poste)}</td><td>${cent(o.fec)}</td><td>${cent(o.outil)}</td><td class="neg">${cent(o.ecart)}</td><td class="txt">${esc(o.comptes.map((k) => `${k.num} ${k.lib}`).join(', '))}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`;
   }
   function blocCoherence(c) {
@@ -458,7 +459,7 @@
       ${tuile(c.impot.total, 'Impôt LMNP prévu (impôt + prélèvements sociaux)', vert(c.impot.total))}
       ${tuile(f.marge, 'Marge restante avant de payer un impôt', '--accent')}
       ${tuile(fin.recettes, 'Recettes prévues sur l\'année', doute ? '--manque' : '--ok')}
-      ${tuile(f.reportsFin.ard + f.reportsFin.deficits, 'Reports gardés pour 2027', '--verif')}</div>
+      ${tuile(f.reportsFin.ard + f.reportsFin.deficits, `Reports gardés pour ${an + 1}`, '--verif')}</div>
       <section class="bloc"><h2>Ce qu'il faut retenir</h2><p class="phrase">${ko
         ? `<b style="color:#c0392b">Calcul non fiable : le registre contient des erreurs (liste en haut).</b> Impôt affiché à titre indicatif seulement (${eur(c.impot.total)}) : ne rien déclarer ni décider avant correction.`
         : doute
@@ -478,9 +479,9 @@
       <tr><td>Impôt sur le revenu (tranche ${c.tmi} %)</td><td>${eur(c.impot.ir)}</td></tr><tr><td>Prélèvements sociaux (${String(c.ps).replace('.', ',')} %)</td><td>${eur(c.impot.ps)}</td></tr>
       <tr class="tot"><td>Impôt LMNP prévu</td><td>${eur(c.impot.total)}</td></tr></tbody></table></section>
       <section class="bloc"><h2>L'œil de l'expert</h2><ul class="points">
-      <li><b>Statut LMNP à confirmer.</b> Tes recettes prévues (${eur(recettesLMP)}) dépassent 23 000 €. Tu restes LMNP seulement si les revenus professionnels de ton foyer (rémunération de gérant de FCI, salaires…) sont plus élevés que ces recettes. Sinon, tu passes LMP (cotisations sociales, autres règles). Question à poser à Fideliance le 16/11.</li>
-      <li><b>En cas de vente d'un bien</b> (sauf ta résidence principale) : depuis 2025, les amortissements déduits augmentent la plus-value imposable. À intégrer avant de décider une revente.</li>
-      <li><b>Reports 2025</b> (${eur(c.actuel.reportsDebut.deficits)} de déficits, ${eur(c.actuel.reportsDebut.ard)} d'amortissements) : repris de l'onglet « Reports » du registre (liasse 2025 corrigée par Fideliance le 25/11/2026). Les amortissements reportés passent avant les déficits.</li>
+      <li><b>Statut LMNP à confirmer.</b> Tes recettes prévues (${eur(recettesLMP)}) dépassent 23 000 €. Tu restes LMNP seulement si les revenus professionnels de ton foyer (rémunération de gérant${GERANT ? ' de ' + esc(GERANT) : ''}, salaires…) sont plus élevés que ces recettes. Sinon, tu passes LMP (cotisations sociales, autres règles). Question à poser au comptable.</li>
+      <li><b>En cas de vente d'un bien</b> (sauf ta résidence principale) : depuis la loi de finances 2025, les amortissements déduits augmentent la plus-value imposable. À intégrer avant de décider une revente.</li>
+      <li><b>Reports ${an - 1}</b> (${eur(c.actuel.reportsDebut.deficits)} de déficits, ${eur(c.actuel.reportsDebut.ard)} d'amortissements) : repris de l'onglet « Reports » du registre (liasse ${an - 1} du comptable). Les amortissements reportés passent avant les déficits.</li>
       <li>Calcul de l'impôt simplifié : on applique ta tranche au résultat LMNP. Le calcul exact avec tous tes revenus viendra avec le module « impôts perso ».</li></ul></section>`;
   }
 
@@ -566,7 +567,7 @@
   }
   const quandFr = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(' ', ' à ') : '');
   const VOY = { ok: '🟢', panne: '🔴', jamais: '⚪', encours: '🔵', inconnu: '⚪' };
-  const methodesChoix = () => [['mail', 'Arrive par mail (rangé tout seul)'], ...SITES_ROBOTS.map((s) => ['robot:' + s.id, 'Robot du site ' + s.nom]), ['seance', 'Séance codes du 10 (code SMS)'], ['toi', 'À fournir par toi'], ['pointage', 'Contrôlé sur les relevés bancaires']];
+  const methodesChoix = () => [['mail', 'Arrive par mail (rangé tout seul)'], ...SITES_ROBOTS.map((s) => ['robot:' + s.id, 'Robot du site ' + s.nom]), ['seance', 'Séance codes SMS (date calculée, onglet Agenda des sites)'], ['toi', 'À fournir par toi'], ['pointage', 'Contrôlé sur les relevés bancaires']];
   function vueCollecte() {
     const c = collecteEtat;
     if (!c || c.charge) return '<p class="charge">Lecture des automatismes…</p>';
@@ -617,7 +618,7 @@
         <div class="tuile" style="--c:var(--verif)"><div class="nb">${sansAcces}</div><div class="nom">Sites sans mot de passe</div></div>
         <div class="tuile" style="--c:var(--venir)"><div class="nb">${regl.ajouts.length + Object.keys(regl.methodes).length}</div><div class="nom">Réglages changés par toi</div></div></div>
       <section class="bloc"><h2>1. Tes automatismes</h2><p class="sous">Un voyant par automatisme. « Tester maintenant » le lance tout de suite : le résultat arrive ici en 3 à 5 minutes (bouton Actualiser).</p>${cartesAuto}</section>
-      <section class="bloc"><h2>2. Les sites et leurs mots de passe</h2><p class="phrase">Mets l'identifiant et le mot de passe une seule fois, puis « Tester ce site ». Les mots de passe sont chiffrés et ne s'affichent plus jamais. Les sites qui envoient un code par SMS (banques, Booking, Amazon, impots.gouv) ne peuvent pas avoir de robot : ils passent par la séance codes du 10.</p></section>
+      <section class="bloc"><h2>2. Les sites et leurs mots de passe</h2><p class="phrase">Mets l'identifiant et le mot de passe une seule fois, puis « Tester ce site ». Les mots de passe sont chiffrés et ne s'affichent plus jamais. Les sites qui envoient un code par SMS (banques, Booking, Amazon, impots.gouv) ne peuvent pas avoir de robot : ils passent par la séance des codes SMS (date dans l’onglet Agenda des sites).</p></section>
       ${sitesHtml}
       <section class="bloc"><h2>3. Chaque document et comment il arrive</h2><p class="sous">Change la méthode ou l'endroit si quelque chose change (nouvel opérateur, nouvelle agence), puis « Enregistrer » sur la ligne.</p></section>
       ${docsHtml}
@@ -638,7 +639,7 @@
     if (c.startsWith('robot:')) return { auto: 'robot', texte: `Robot du site ${NOMS_SITES[c.slice(6)] || c.slice(6)}` };
     if (c === 'pointage') return { auto: 'robot', texte: `Contrôlé chaque mois sur les relevés bancaires : ${doc.ou}` };
     if (c.startsWith('api:')) return { auto: 'robot', texte: `${doc.ou} — à brancher` };
-    if (c === 'seance') return { auto: 'seance', texte: `Séance codes du 10 (toi tu tapes le code SMS, Claude télécharge) : ${doc.ou}` };
+    if (c === 'seance') return { auto: 'seance', texte: `Séance codes SMS, à la date de l'agenda (toi tu tapes le code SMS, Claude télécharge) : ${doc.ou}` };
     return { auto: 'non', texte: `À télécharger par toi : ${doc.ou}` };
   }
   const QUAND = { mois: 'Chaque mois', trimestre: 'Chaque trimestre', an: 'Chaque année', 'an+1': "Chaque année (reçu l'année suivante)", 'an-1': "Chaque année (exercice précédent)", unique: 'Une fois' };

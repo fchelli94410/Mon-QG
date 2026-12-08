@@ -16,6 +16,6 @@ export async function planBHorsLigne(decl, an, fichierFeuille = '') {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [decl, an, fichier] = process.argv.slice(2);
-  if (!decl || !Number(an)) { console.error('Usage : node scripts/plan-b.mjs <perso|lmnp|fci|chelsy> <année> [feuille.json]'); process.exit(1); }
+  if (!decl || !Number(an)) { console.error(`Usage : node scripts/plan-b.mjs <${(await import('../api/_signature.js')).DECLARATIONS.join('|')}> <année> [feuille.json]`); process.exit(1); }
   planBHorsLigne(decl, Number(an), fichier).then((t) => process.stdout.write(t), (e) => { console.error(e.message); process.exit(1); });
 }

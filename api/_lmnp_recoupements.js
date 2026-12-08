@@ -20,7 +20,8 @@ const explique = (x, ecart, marge = 0) => !!(x && String(x.raison || '').trim() 
 
 // ---------- L2 ----------
 /** D01 (03/12/2026) : plus d'expert-comptable dès l'exercice 2026 (ni plaquette, ni grand livre du cabinet). */
-export const PREMIERE_ANNEE_SANS_CABINET = 2026;
+// 07/12 (T13) : lue dans config/lmnp.json › cabinet.dernierExercice (+1) ; sans cabinet déclaré : jamais « sans objet »
+export const PREMIERE_ANNEE_SANS_CABINET = Number.isInteger(LMNP.cabinet && LMNP.cabinet.dernierExercice) ? LMNP.cabinet.dernierExercice + 1 : Infinity;
 const PARTIES = ['a', 'b', 'c', 'd', 'd2031'];
 /**
  * Liasse de l'outil ↔ plaquette du cabinet de l'année `an`. Plaquette absente = « à venir » (pas bloquant, jamais vert).
@@ -31,7 +32,7 @@ export function recouperPlaquette(an, liasse, plaquettes) {
   const p = (plaquettes || {})[String(an)];
   // 07/12 (DC24, D01) : plus de plaquette du cabinet à partir de 2026 : case sans objet, jamais « à venir » à vie ; la liasse
   // 2026 est recoupée par la relecture de l'expert (D07, D15)
-  if ((!p || typeof p !== 'object') && an >= PREMIERE_ANNEE_SANS_CABINET) return [{ exigence: 'L2', code: 'plaquette_sans_objet', etat: 'sans_objet', ok: false, bloquant: false, nom: `Plaquette ${an} du cabinet : sans objet (D01 : plus d'expert-comptable dès 2026) ; liasse ${an} recoupée par la relecture de l'expert (D07)` }];
+  if ((!p || typeof p !== 'object') && an >= PREMIERE_ANNEE_SANS_CABINET) return [{ exigence: 'L2', code: 'plaquette_sans_objet', etat: 'sans_objet', ok: false, bloquant: false, nom: `Plaquette ${an} du cabinet : sans objet (plus d'expert-comptable dès ${PREMIERE_ANNEE_SANS_CABINET}) ; liasse ${an} recoupée par la relecture de l'expert (D07)` }];
   if (!p || typeof p !== 'object') return [{ exigence: 'L2', code: 'plaquette_a_venir', etat: 'a_venir', ok: false, bloquant: false, nom: `Plaquette ${an} du cabinet : à venir, liasse ${an} pas encore recoupée` }];
   const res = [];
   for (const partie of PARTIES) {
@@ -148,6 +149,10 @@ export function soldesGrandLivre(texte) {
   if (!t.trim()) return { lu: false, comptes: {}, erreurs: [] };
   /** @type {Record<string, any>} */ const comptes = {};
   const erreurs = [];
+  // 07/12 (vrai grand livre 2025 « après modifs » du 25/11/2026) : colonne Solde dans l'en-tête (« Crédit Solde ») = chaque total finit
+  // par le solde (débit − crédit, signé) ; débit et crédit peuvent être collés par le PDF (« 241 388,01147 556,14 -93 831,87 ») et
+  // dans n'importe quel ordre : on garde la seule lecture où débit − crédit = solde, sinon illisible (jamais deviné).
+  const avecSolde = /cr[ée]dit\s*solde/i.test(t);
   let num = null, lib = '';
   for (const l of t.split(/\r?\n/)) {
     if (TOTAL.test(l)) {
@@ -155,8 +160,20 @@ export function soldesGrandLivre(texte) {
       const m = /^\s*totaux?\s*(?:du\s+|de\s+)?(?:compte\s*)?:?\s*(\d{3,10})?/i.exec(l) || ['', undefined];
       const n = m[1] || num;
       if (!n) continue;
-      const reste = l.slice(m[0].length), trouves = [...reste.matchAll(MONTANT)], a = trouves.map((x) => lireMontant(x[0]));
+      const brut = l.slice(m[0].length), reste = avecSolde ? brut.replace(/(,\d{2})(?=\d)/g, '$1 ') : brut;
+      const trouves = [...reste.matchAll(MONTANT)], a = trouves.map((x) => lireMontant(x[0]));
       const nomC = n === num ? lib : '';
+      // relecture du 07/12 : solde suivi de « D »/« C » = format à sens écrit (ancien chemin) ; plus de 3 montants = illisible
+      const dernier = trouves[trouves.length - 1], sensEcrit = !!dernier && SENS.test(reste.slice(/** @type {number} */ (dernier.index) + dernier[0].length));
+      if (avecSolde && !sensEcrit && a.length > 3) { erreurs.push(`compte ${n} : total « ${l.trim()} » illisible (plus de 3 montants)`); num = null; continue; }
+      if (avecSolde && !sensEcrit && (a.length === 2 || a.length === 3)) {
+        const s = a[a.length - 1], dc = a.slice(0, -1);
+        const lecture = dc.length === 1 ? (s === dc[0] ? [dc[0], 0] : s === -dc[0] ? [0, dc[0]] : null)
+          : dc[0] - dc[1] === s ? [dc[0], dc[1]] : dc[1] - dc[0] === s ? [dc[1], dc[0]] : null;
+        if (lecture && dc.every((x) => x >= 0)) comptes[n] = { lib: nomC, debit: lecture[0], credit: lecture[1] };
+        else erreurs.push(`compte ${n} : total « ${l.trim()} » incohérent (débit − crédit ≠ solde)`);
+        num = null; continue;
+      }
       if (!a.length) erreurs.push(`compte ${n} : total sans montant lisible (« ${l.trim()} »)`);
       else if (a.length === 2 && a[1] < 0) { // Fideliance : « Total crédit solde » (débit vide, solde créditeur signé « − »)
         if (Math.abs(a[1]) === a[0]) comptes[n] = { lib: nomC, debit: 0, credit: a[0] };
@@ -186,7 +203,7 @@ export function collecteGrandLivreFEC(pieces, an, cabinet = LMNP.cabinet) {
   const nom = (/** @type {string} */ p) => (p === 'fec' ? 'FEC' : 'Grand livre');
   return pieces.map((p) => {
     if (!Number.isInteger(an) || dernier === null) return { piece: nom(p), source: 'inconnue', ou: 'année ou dernier exercice du cabinet inconnus (config/lmnp.json › cabinet) : source à trouver', demander: false };
-    if (/** @type {number} */ (an) <= dernier) return { piece: `${nom(p)} ${an}`, source: 'cabinet', case: 'lmnp|fiscal|grandlivre', ou: p === 'fec' ? cabinet.ouFEC : cabinet.ouGrandLivre, demander: 'Fideliance seulement si introuvable dans ses mails et OneDrive' };
+    if (/** @type {number} */ (an) <= dernier) return { piece: `${nom(p)} ${an}`, source: 'cabinet', case: 'lmnp|fiscal|grandlivre', ou: p === 'fec' ? cabinet.ouFEC : cabinet.ouGrandLivre, demander: 'le cabinet seulement si introuvable dans ses mails et OneDrive' };
     return { piece: `${nom(p)} ${an}`, source: 'Mon QG', ou: 'produit par Mon QG à partir des écritures de l’année (plus de cabinet : décision D01)', demander: false };
   });
 }
@@ -248,14 +265,22 @@ export function recoupementsLMNP({ an, ch, liasse, fecPrec = null, fecAn = null,
   return close ? res.map((r) => ({ ...r, bloquant: false })) : res;
 }
 
-/** Lignes pour les contrôles de la liasse : par exigence, chaque échec bloquant, ou une ligne « tout vérifié » si aucun. @param {any[]} recoupements */
+/**
+ * Lignes pour les contrôles de la liasse : par exigence, chaque échec bloquant, ou une ligne « tout vérifié » si aucun.
+ * 08/12 (n° 4, écran du grand livre 2025) : année close = tout est non bloquant ; la ligne « tout vérifié » s'affiche quand même
+ * si chaque recoupement de l'exigence est juste (sinon rien, comme avant : un échec d'année close n'est pas un contrôle à refaire).
+ * Détail « égaux / expliqués » quand il y a des écarts expliqués (L14). @param {any[]} recoupements
+ */
 export function controlesRecoupements(recoupements) {
   const out = [];
   for (const ex of ['L2', 'L7', 'L8', 'L14']) {
-    const l = recoupements.filter((r) => r.exigence === ex && r.bloquant);
-    const ko = l.filter((r) => !r.ok);
+    const tous = recoupements.filter((r) => r.exigence === ex), bloq = tous.filter((r) => r.bloquant);
+    const ko = bloq.filter((r) => !r.ok);
+    const l = bloq.length ? bloq : tous.length && tous.every((r) => r.ok) ? tous : [];
+    const expl = l.filter((r) => r.etat === 'explique').length;
+    const detail = expl ? ` (${l.length - expl} égaux, ${expl} écart(s) expliqué(s))` : '';
     if (ko.length) out.push(...ko.map((r) => ({ libelle: r.nom, ok: false })));
-    else if (l.length) out.push({ libelle: `${ex} : ${l.length} recoupement(s) vérifié(s) sans écart non expliqué`, ok: true });
+    else if (l.length) out.push({ libelle: `${ex} : ${l.length} recoupement(s) vérifié(s) sans écart non expliqué${detail}`, ok: true });
   }
   return out;
 }

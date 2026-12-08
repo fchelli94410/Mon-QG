@@ -17,6 +17,7 @@
 import { createRequire } from 'node:module';
 import { ADRESSES_INTERDITES, TIERS } from '../pc/sites.mjs';
 import { secretDeSaisie } from './_secret.js';
+import { PRENOM } from './_config.js';
 
 // Texte comparé sans majuscules ni accents (« Impôts », « FRANCE-CONNECT », « via France Connect + » se lisent pareil).
 const sansAccents = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -32,12 +33,12 @@ const TIERS_MOTS = ['meta', 'office', 'live', 'sso', 'fc', 'fc+', 'twitter', 'ms
 const PROPRE_COLLE = /motdepasse|codesms|validationtel|codemail|codesurmail|codeparmail|codeenvoye/; // « Espace client » seul ne dit pas comment : à faire par Franck
 const PROPRE_MOTS = ['code', 'sms', 'mdp', 'password', 'otp'];
 export const REGLES = Object.freeze([
-  'Aucun mot de passe ni code dans cette fiche : ils restent dans le gestionnaire de mots de passe de Franck.',
+  `Aucun mot de passe ni code dans cette fiche : ils restent dans le gestionnaire de mots de passe de ${PRENOM}.`,
   'Lecture seule : seulement télécharger des PDF ; jamais payer, valider, virer, signer, modifier ni supprimer.',
-  'Jamais de connexion via Google, Apple, Facebook, Microsoft ou FranceConnect : ces sites sont « à faire par Franck ».',
-  'Le robot ne va que sur une adresse https avec une connexion propre au site (identifiant et mot de passe) ; tout autre mode est « à faire par Franck ».',
-  'Banque, crypto, courtage ou site qui demande un code : « robot + validation de Franck » ; le robot ne s’y connecte jamais sans la validation de Franck sur son téléphone et n’y tape jamais un code.',
-  'Impôts (impots.gouv) : le robot ne s’y connecte jamais ; la ligne reste pour Franck.'
+  `Jamais de connexion via Google, Apple, Facebook, Microsoft ou FranceConnect : ces sites sont « à faire par ${PRENOM} ».`,
+  `Le robot ne va que sur une adresse https avec une connexion propre au site (identifiant et mot de passe) ; tout autre mode est « à faire par ${PRENOM} ».`,
+  `Banque, crypto, courtage ou site qui demande un code : « robot + validation de ${PRENOM} » ; le robot ne s’y connecte jamais sans la validation de ${PRENOM} sur son téléphone et n’y tape jamais un code.`,
+  `Impôts (impots.gouv) : le robot ne s’y connecte jamais ; la ligne reste pour ${PRENOM}.`
 ]);
 // documents à chercher : seul un état lu « complet », « à venir », « aucun document attendu » ou « introuvable (décidé) » en dispense
 const A_CHERCHER = { manque: 'manquant', 'non vérifié': 'non vérifié (jamais compté trouvé)', 'contrôle impossible': 'non lu (contrôle impossible)' };
@@ -70,12 +71,13 @@ export const estBanque = (s, docs = []) => BANQUE.test(sansAccents(s.site)) || B
 // Mode qui demande un code (SMS, mail, validation par téléphone ou dans l'appli, double authentification)
 export const MODE_CODE = /sms|valid|\btel\b|telephone|phone|appli|\bcode|2fa|otp|double auth|authentification forte|cle digitale|securipass|deux etapes|2 etapes|\ba2f\b|\bmfa\b|verification par e-?mail|one-?time|cle de securite|passkey|notification/;
 // Mode qui réserve le site à Franck (jamais, appli seule, pas de site, courrier papier, vide) : « à faire par Franck », même banque
-export const MODE_FRANCK = /jamais|franck seul|seul(ement)? (par )?franck|appli(cation)? seule(ment)?|seulement (par |sur )?l?.?appli|uniquement (par |sur )?l?.?appli|pas de site|sans site|courrier|papier/;
+const P_PLIE = sansAccents(PRENOM).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // 07/12 (T13) : prénom lu dans config/profil.json
+export const MODE_FRANCK = new RegExp(`jamais|${P_PLIE ? `${P_PLIE} seul|seul(ement)? (par )?${P_PLIE}|` : ''}appli(cation)? seule(ment)?|seulement (par |sur )?l?.?appli|uniquement (par |sur )?l?.?appli|pas de site|sans site|courrier|papier`);
 export const BANQUE_CODE = MODE_CODE; // ancien nom (07/12)
 // 4e relecture du 07/12 : sur une banque, liste blanche des modes permis (connexion propre reconnue par modeConnexion, ou
 // moyen bancaire connu) ; tout autre mode (« Reçu par mail », « Espace client »…) = « à faire par Franck »
 export const MODE_BANQUE_PERMIS = /cle digitale|securipass|clavier virtuel|validation (sur |dans |par )?(l.?)?appli/;
-export const LIBELLE_VALIDATION = 'robot + validation de Franck';
+export const LIBELLE_VALIDATION = `robot + validation de ${PRENOM}`;
 const HOTES_TIERS =/(^|\.)(google\.[a-z.]+|apple\.com|icloud\.com|facebook\.com|microsoft(online)?\.com|live\.com|outlook\.com|office\.com|franceconnect\.gouv\.fr)$/;
 /**
  * Accès du robot à un site (avec les raisons) : 'franck' (le robot n'y va jamais : impôts, autre compte, pas d'https, mode non
@@ -94,16 +96,16 @@ export function accesRobot(s, docs = []) {
   // une banque passe par la validation de Franck seulement avec un mode de la liste blanche (4e relecture) ; sinon à faire par Franck
   const permisBanque = banque && (m.propre || MODE_BANQUE_PERMIS.test(sansAccents(s.mode)));
   const dejaRefuse = Boolean(m.raison && (m.tiers || !permisBanque));
-  if (dejaRefuse) raisons.push(banque && !m.tiers ? `banque : mode « ${String(s.mode || '').trim() || 'vide'} » hors de la liste des modes permis (identifiant et mot de passe, code ou validation) : à faire par Franck` : String(m.raison));
+  if (dejaRefuse) raisons.push(banque && !m.tiers ? `banque : mode « ${String(s.mode || '').trim() || 'vide'} » hors de la liste des modes permis (identifiant et mot de passe, code ou validation) : à faire par ${PRENOM}` : String(m.raison));
   const modeVide = !String(s.mode || '').replace(/[\s—–\-.]/g, '');
-  if (!dejaRefuse && (modeVide || MODE_FRANCK.test(sansAccents(s.mode)))) raisons.push(`mode « ${String(s.mode || '').trim() || 'vide'} » : à faire par Franck (le robot n’y va pas, même pour une banque)`);
+  if (!dejaRefuse && (modeVide || MODE_FRANCK.test(sansAccents(s.mode)))) raisons.push(`mode « ${String(s.mode || '').trim() || 'vide'} » : à faire par ${PRENOM} (le robot n’y va pas, même pour une banque)`);
   if (HOTES_TIERS.test(hote)) raisons.push(`adresse d’un autre compte (${hote}) : jamais par le robot`);
   if (!/^https:\/\/[^\s]+$/i.test(adr) || !hote) raisons.push(adr ? 'adresse de connexion pas en https : jamais par le robot' : 'pas d’adresse de connexion https sur la fiche');
   // décision de Franck du 07/12 : jamais « robot » tout court sur une banque, ni sur un site qui demande un code
-  const validation = banque ? 'banque : le robot n’y va qu’avec la validation de Franck sur son téléphone (SMS ou appli), en lecture seule'
-    : MODE_CODE.test(sansAccents(s.mode)) ? 'code demandé (SMS, mail ou téléphone) : le robot n’y va qu’avec la validation de Franck, il ne tape jamais le code' : null;
+  const validation = banque ? `banque : le robot n’y va qu’avec la validation de ${PRENOM} sur son téléphone (SMS ou appli), en lecture seule`
+    : MODE_CODE.test(sansAccents(s.mode)) ? `code demandé (SMS, mail ou téléphone) : le robot n’y va qu’avec la validation de ${PRENOM}, il ne tape jamais le code` : null;
   const acces = raisons.length ? 'franck' : validation ? 'validation' : 'robot';
-  return { acces, libelle: acces === 'franck' ? 'à faire par Franck' : acces === 'validation' ? LIBELLE_VALIDATION : 'robot', validation: acces === 'validation' ? validation : null, raisons, impots, banque };
+  return { acces, libelle: acces === 'franck' ? `à faire par ${PRENOM}` : acces === 'validation' ? LIBELLE_VALIDATION : 'robot', validation: acces === 'validation' ? validation : null, raisons, impots, banque };
 }
 
 /**

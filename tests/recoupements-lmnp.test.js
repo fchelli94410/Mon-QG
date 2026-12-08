@@ -36,7 +36,7 @@ test('L2 : plaquette absente avant 2026 → « à venir », jamais vert, pas blo
   for (const an of [2026, 2027]) {
     const s = recouperPlaquette(an, LIASSE, cfg.plaquettes);
     assert.deepEqual([s[0].code, s[0].etat, s[0].ok, s[0].bloquant], ['plaquette_sans_objet', 'sans_objet', false, false], String(an));
-    assert.match(s[0].nom, /D01.*D07/);
+    assert.match(s[0].nom, /plus d'expert-comptable dès 2026.*D07/); // 07/12 (T13) : année lue dans config/lmnp.json › cabinet
   }
 });
 

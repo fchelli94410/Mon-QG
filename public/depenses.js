@@ -1,17 +1,19 @@
-// Onglet « Dépenses du mois » de FCI et de Chelsy Invest (26/11/2026, demande de Franck).
-// Données : /api/fci?vue=depenses ou /api/chelsy?vue=depenses (rapprochement fait par le robot du pointage, robots/depenses.mjs).
+// Onglet « Dépenses du mois » des sociétés tenues (26/11/2026, demande de Franck).
+// Données : /api/home?op=<société>&vue=depenses (rapprochement fait par le robot du pointage, robots/depenses.mjs).
 // D'abord les écarts à régler (une question à la fois, gros boutons), puis les notes de frais du mois, prêtes à imprimer.
 (function () {
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); const NOM_COMPLET = esc((window.QG_REGLAGES || {}).nomComplet || 'à remplir dans les réglages'); // 07/12 (T13) : lu dans public/reglages.js
   const eur = (n) => (n == null ? '–' : n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €');
   const date = (iso) => String(iso || '').split('-').reverse().join('/');
   const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const nomMois = (m) => `${MOIS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
-  const NOMS = { FCI: 'FCI', Chelsy: 'Chelsy Invest' };
+  // 07/12 (T13) : sociétés, noms et lien des frais km lus dans public/reglages.js (écrit depuis config/gestion.json)
+  const SOC = (window.QG_REGLAGES || { societes: [] }).societes;
+  const NOMS = Object.fromEntries(SOC.map((x) => [x.court, x.nom]));
+  const parCourt = (c) => SOC.find((x) => x.court === c) || null;
   // V3 : statut jugé par le serveur (statutJuge de api/_banque_juge.js : « justifié » sans papier = à justifier)
   const statutJuge = (l) => l.statutJuge || l.statut;
   // 26/11 (Franck) : raccourci vers SON tableau de frais km (il le tient lui-même et le fournit chaque mois si besoin)
-  const KM_FCI = 'https://altedisio-my.sharepoint.com/personal/fchelli_altedis_com/_layouts/15/Doc.aspx?sourcedoc=%7B7185398B-2882-44A7-AA73-5D40F0CD5F63%7D&file=Outil%20calcul%20frais%20km%20-%20FCI.xlsx&action=default&mobileredirect=true';
   const COULEUR = { 'remboursée': 'var(--ok)', 'remboursée avec un écart': 'var(--manque)', 'définitive': 'var(--verif)', 'en attente': 'var(--manque)', 'faite à la main (tableur)': 'var(--verif)' };
 
   function tableNote(n) {
@@ -24,12 +26,12 @@
     const nom = NOMS[societe] || societe;
     if (!dep) return '<p class="charge">Lecture du rapprochement…</p>';
     if (dep.erreur) return `<div class="bloc"><p class="erreur">${esc(dep.erreur)}</p></div>`;
-    const intro = `<section class="bloc"><h2>Dépenses de ${esc(nom)}</h2><p class="sous">Chaque mois, après tes relevés, le robot lit tous tes comptes. Il rapproche chaque dépense de sa facture, range ce qui est à ${esc(nom)} et prépare la note de frais de ce que tu as payé de ta poche.${dep.maj ? ` Dernier passage : ${date(dep.maj.slice(0, 10))}.` : ''}</p>${societe === 'FCI' ? `<p><a class="btn" href="${KM_FCI}" target="_blank" rel="noopener">🚗 Mon outil frais km (Excel)</a></p>` : ''}</section>`;
+    const intro = `<section class="bloc"><h2>Dépenses de ${esc(nom)}</h2><p class="sous">Chaque mois, après tes relevés, le robot lit tous tes comptes. Il rapproche chaque dépense de sa facture, range ce qui est à ${esc(nom)} et prépare la note de frais de ce que tu as payé de ta poche.${dep.maj ? ` Dernier passage : ${date(dep.maj.slice(0, 10))}.` : ''}</p>${(parCourt(societe) || { ecran: {} }).ecran.lienFraisKm ? `<p><a class="btn" href="${esc(parCourt(societe).ecran.lienFraisKm)}" target="_blank" rel="noopener">🚗 Mon outil frais km (Excel)</a></p>` : ''}</section>`;
     if (dep.absent || dep.robotAncien) return intro + '<section class="bloc"><p class="vide">Le premier rapprochement arrive au prochain passage du robot (le 10 du mois, ou à la demande).</p></section>';
     const ecarts = dep.ecarts || [];
     const blocEcarts = `<section class="bloc"><h2>À régler (${ecarts.length})</h2>${ecarts.length ? `<ul class="afaire">${ecarts.map((e) => `<li><span class="bien">${date(e.date)}</span><span>${esc(e.question)}<br><span class="ou">${esc(e.libelle)} · ${esc(e.compte)}</span>
       <span class="choix">${e.type === 'classer' || /perso|g[ée]n[ée]rale|n26|trade/i.test(e.compte)
-        ? `<button class="btn petit" data-dep="${esc(e.cle)}" data-d="${societe.toLowerCase()}">Oui, ${esc(nom)}</button>${societe === 'FCI' ? '<button class="btn petit" data-dep="' + esc(e.cle) + '" data-d="chelsy">Chelsy</button>' : '<button class="btn petit" data-dep="' + esc(e.cle) + '" data-d="fci">FCI</button>'}<button class="btn petit" data-dep="${esc(e.cle)}" data-d="perso">Perso</button>`
+        ? `<button class="btn petit" data-dep="${esc(e.cle)}" data-d="${esc((parCourt(societe) || { id: societe.toLowerCase() }).id)}">Oui, ${esc(nom)}</button>${SOC.filter((x) => x.court !== societe).map((x) => `<button class="btn petit" data-dep="${esc(e.cle)}" data-d="${esc(x.id)}">${esc(x.court)}</button>`).join('')}<button class="btn petit" data-dep="${esc(e.cle)}" data-d="perso">Perso</button>`
         : `<span class="ou">Dépose la facture dans le dossier des frais du mois : elle sera trouvée au prochain passage.</span>`}</span></span><span class="quand">${eur(e.montant)}</span></li>`).join('')}</ul>` : '<p class="vide">Rien à régler.</p>'}</section>`;
     const notes = (dep.ndf || []).slice().sort((a, b) => b.mois.localeCompare(a.mois));
     const blocNotes = `<section class="bloc"><h2>Notes de frais</h2><p class="sous">Ce que tu as payé de ta poche pour ${esc(nom)}. Une note devient définitive quand chaque ligne a sa facture et qu’aucune question ne reste. Tu l’imprimes ou tu la gardes en PDF, tu la signes, puis ${esc(nom)} te rembourse par virement avec son numéro en libellé.</p>
@@ -50,7 +52,7 @@
       body{font-family:Arial,sans-serif;margin:32px;color:#222}h1{font-size:20px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
       th,td{border:1px solid #999;padding:6px;text-align:left}td:nth-child(5){text-align:right;white-space:nowrap}.tot td{font-weight:bold}.sig{margin-top:40px;display:flex;justify-content:space-between}
       </style></head><body><h1>Note de frais ${esc(n.numero)}</h1>
-      <p>Société : <b>${esc(NOMS[n.societe] || n.societe)}</b><br>Bénéficiaire : Franck Chelli, gérant<br>Période : ${esc(nomMois(n.mois))}</p>
+      <p>Société : <b>${esc(NOMS[n.societe] || n.societe)}</b><br>Bénéficiaire : ${NOM_COMPLET}, gérant<br>Période : ${esc(nomMois(n.mois))}</p>
       ${tableNote(n)}
       <p>Dépenses engagées dans l’intérêt de la société, payées personnellement par le bénéficiaire. Justificatifs joints (copies fiables).<br>
       Remboursement par virement de la société, libellé « ${esc(n.numero)} ».</p>

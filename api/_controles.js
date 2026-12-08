@@ -1,7 +1,7 @@
 // Contrôles automatiques de l'outil LMNP (03/12/2026). Fonctions PURES, tout en centimes entiers, tolérance zéro.
 // Chaque contrôle renvoie des constats { code, bien, document, periode, montant, detail } compatibles avec le registre des points réglés.
 import { traitementDe, dateRegistre, isoRegistre, dureeAmortissement, dotationAchat } from './_lmnp_calculs.js';
-import { LMNP } from './_config.js';
+import { LMNP, CABINET } from './_config.js';
 // 04/12 (audit 2, M2) : date du registre ramenée à « AAAA-MM-JJ » / « AAAA-MM » (les cellules date Excel arrivent en nombre de série)
 const dateIso = (v) => { const d = dateRegistre(v); return d && !d.vide ? isoRegistre(d) : String(v ?? ''); };
 // 04/12 (audit 2, M1) : même lecture que le moteur : traitement sans majuscules ni accents, Déductible vide = TTC
@@ -151,7 +151,7 @@ export function recetteDeuxBiens(recettes = []) {
 // Relecture du 06/12 : noms des biens (villes) et du cabinet ignorés ; « déjà compté » éteint aussi le cas 3 ; cas 2 seulement si
 // la dotation annuelle de l'achat (montant ÷ durée) est proche de celle du composant (à 10 % ou 1 € près) : une pièce remplacée
 // d'un composant (petit montant) n'est pas le composant.
-const MOTS_GENERIQUES = new Set([...((/** @type {any} */ (LMNP).biens || []).flatMap((b) => [b.nom, b.nomCourt]).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/)), 'fideliance', 'plaquette', 'devis', 'facture', 'bati', 'batiment', 'appartement', 'maison', 'studio', 'construction', 'constructions', 'agencement', 'agencements', 'mobilier', 'meubles', 'equipement', 'equipements', 'total', 'estimation', 'travaux', 'divers', 'achat', 'achats', 'part', 'louee', 'avec', 'pour', 'dont', 'entretien', 'petits', 'amortir']);
+const MOTS_GENERIQUES = new Set([...((/** @type {any} */ (LMNP).biens || []).flatMap((b) => [b.nom, b.nomCourt]).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/)), ...CABINET.nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/), 'plaquette', 'devis', 'facture', 'bati', 'batiment', 'appartement', 'maison', 'studio', 'construction', 'constructions', 'agencement', 'agencements', 'mobilier', 'meubles', 'equipement', 'equipements', 'total', 'estimation', 'travaux', 'divers', 'achat', 'achats', 'part', 'louee', 'avec', 'pour', 'dont', 'entretien', 'petits', 'amortir']);
 const motsForts = (t) => norm(t).replace(/[^a-z0-9 ]/g, ' ').split(' ').filter((w) => w.length >= 4 && !MOTS_GENERIQUES.has(w) && !/^\d+$/.test(w));
 const proches = (a, b) => { const x = motsForts(a), y = new Set(motsForts(b)); return x.some((w) => y.has(w)); };
 const ecarte = (...r) => /pas un doublon|distincts/i.test(r.map((x) => String(x || '')).join(' '));

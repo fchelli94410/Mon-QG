@@ -7,6 +7,7 @@ import { relancesDs, relance as versRelance, getRelance, relanceProps, isDay, ST
 import { effetsItem, effetsRelance, OUVERTE } from '../public/dominos.js';
 import { waitUntil } from '@vercel/functions';
 import { syncRappels } from './_rappels.js';
+import { PRENOM } from './_config.js';
 
 const dayParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 const clip = (s, n = 1900) => String(s || '').slice(0, n);
@@ -103,9 +104,9 @@ export async function modifierItem(id, body, { dominos = true } = {}) {
   const avant = out.avant;
   // 04/12 : un dossier changé depuis l'écran est recopié dans le cœur (les fiches y sont lues)
   if (item && item.type === 'Projet') await (await import('./_coeur/fiches.js')).recopier(id).catch((e) => console.warn('fiche cœur', e.message));
-  // 18/11 : « Abandonner » = rangée (Archivé) sans « Fait le » ; la fiche le dit en clair pour que Claude ne la croie pas faite
-  if (body && body.abandon === true && item.archived) {
-    await withRetry(() => notion(`blocks/${id}/children`, 'PATCH', { children: [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: 'Mon QG ' + dayParis(new Date()) + ' : abandonnée par Franck, PAS faite (plus d’actualité).' } }] } }] })).catch((e) => console.warn('note abandon', e.message));
+  // 18/11 : « Effacer » (TAC10, 08/12 : nom d'avant « abandon ») = rangée (Archivé) sans « Fait le » ; la fiche le dit en clair pour que Claude ne la croie pas faite
+  if (body && body.effacer === true && item.archived) {
+    await withRetry(() => notion(`blocks/${id}/children`, 'PATCH', { children: [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: 'Mon QG ' + dayParis(new Date()) + ` : effacée par ${PRENOM}, PAS faite (plus d’actualité).` } }] } }] })).catch((e) => console.warn('note effacée', e.message));
   }
   let effets = [];
   if (dominos && avant) {
@@ -158,6 +159,8 @@ export async function changerRelance(id, action, opts = {}) {
     if (isDay(a.envoye_le)) props['Envoyé le'] = { date: { start: a.envoye_le } };
     if (isDay(a.prochaine_relance)) props['Prochaine relance'] = { date: { start: a.prochaine_relance } };
     if (Number.isInteger(a.nombre_relances) && a.nombre_relances >= 0) props['Nombre de relances'] = { number: a.nombre_relances };
+    // REL2 (api/_coeur/faitSeul.js) : Annuler d'une fermeture seule remet les Notes d'avant (la preuve écrite s'en va)
+    if (typeof opts.remettreNotes === 'string') props.Notes = { rich_text: opts.remettreNotes ? [{ text: { content: fin(opts.remettreNotes) } }] : [] };
   } else if (action !== 'notes') throw Object.assign(new Error('Action inconnue.'), { status: 400 });
   if (opts.notes) props.Notes = { rich_text: [{ text: { content: fin((avant.notes ? avant.notes + '\n' : '') + today + ' : ' + opts.notes) } }] };
   if (isDay(opts.prochaine) && action !== 'relance' && !props['Prochaine relance']) props['Prochaine relance'] = { date: { start: opts.prochaine } };

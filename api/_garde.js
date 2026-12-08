@@ -4,8 +4,9 @@
 //    bout et garde le fichier 90 jours dans GitHub (gratuit). Aucun secret n'en sort (jetons retirés, textes masqués).
 //  - quoi=compte : total recompté ; quoi=signaler : tâche unique mise à jour (secret trouvé, longues chaînes à vérifier).
 //  - quoi=alerte : un robot a échoué (ou l'appli ne répond plus après une mise en ligne) → une tâche du jour pour
-//    Franck, une seule par robot et par jour, avec le lien du passage raté, + une ligne de journal.
-import { DEMANDES } from './_config.js';
+//    l’utilisateur, une seule par robot et par jour, avec le lien du passage raté, + une ligne de journal ; et une ligne du journal
+//    technique (TAC2). Relecture G3 (08/12/2026) : la panne reste une tâche visible tant que l'écran MES4 n'existe pas.
+import { DEMANDES, SOCIETES_TENUES } from './_config.js';
 import { dernierRecoursDe } from './_papiers_demandes.js'; // 07/12 (2e relecture F-e)
 export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat', 'qg_pieces']; // 05/12 : + fiches des pièces (choix de Franck dedans)
 export const PAGE = 1000;
@@ -56,8 +57,10 @@ export async function signaler({ sujet, detail }, deps = {}) {
   const t = f(masquerObjet(String(detail || '').slice(0, 160)));
   let k = deps.k;
   if (!k) { const { coeurActif } = await import('./_coeur/robots.js'); if (!coeurActif()) return { ok: false, erreur: 'cœur inactif' }; k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); }
+  // relecture G3 : le secret trouvé reste une tâche visible (source « garde ») ; le journal technique en garde aussi la trace
   const r = await k.creerTache({ titre: t.titre, detail: t.detail.slice(0, 200), date: quand, source: 'garde', source_id: `signal:${sujet}`, forcer: true });
   if (r && r.action === 'maj' && r.tache) await k.base.modifier('qg_taches', r.tache.id, { titre: t.titre, detail: t.detail.slice(0, 200), date: quand, statut: 'ouverte' }, r.tache.version);
+  await (await import('./_coeur/technique.js')).noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: `signal:${sujet}`, par: 'garde' }).catch(() => {});
   return { ok: true, action: r && r.action, ...t };
 }
 
@@ -66,18 +69,30 @@ export async function signaler({ sujet, detail }, deps = {}) {
 // et tout ce qui ressemble à un secret masqué jusque dans les textes (masquerObjet). Lu par CLÉ croissante (id > dernier lu),
 // pas par position : une ligne ajoutée ou retirée pendant la lecture ne décale rien ; total compté à la 1re page.
 export const TABLES_EXPORT = /** @type {Record<string, { select: string, page: number }>} */ ({
-  qg_memoire: { select: 'id,source,titre,personnes,texte,quand,lien,meta,refs,fiche_id,lien_score,maj', page: 50 },
+  // 08/12 (n° 14) : à 50 lignes par page, 133 048 lignes (lu dans le journal) = environ 2 661 appels (calculé) ; l'essai 48039853355
+  // a été coupé par des « connexion réinitialisée » en série (cause non lue). 200 lignes par page, réponse coupée à OCTETS (limite
+  // des réponses Vercel 4,5 Mo, vercel.com/docs/functions/limitations) :
+  // les lignes en trop sont relues à la page suivante (dernier = dernière ligne rendue).
+  qg_memoire: { select: 'id,source,titre,personnes,texte,quand,lien,meta,refs,fiche_id,lien_score,maj', page: 200 },
   qg_discussions: { select: '*', page: 25 }
 });
+export const OCTETS_EXPORT = 3_000_000;
 export async function pageExport(table, apres = '', lire = lireSupabase) {
   const t = TABLES_EXPORT[table];
   if (!t) throw new Error('table inconnue : ' + table);
   const lignes = await lire(table, 0, t.page, t.select, String(apres || ''));
-  return { table, apres: apres || null, lignes: lignes.map((/** @type {any} */ l) => masquerObjet(l)), lues: lignes.length, dernier: lignes.length ? lignes[lignes.length - 1].id : null, total: apres ? null : /** @type {any} */ (lignes).total ?? null, fin: lignes.length < t.page };
+  const gardees = [];
+  let taille = 0;
+  for (const l of lignes) {
+    const m = masquerObjet(l), n = Buffer.byteLength(JSON.stringify(m));
+    if (gardees.length && taille + n > OCTETS_EXPORT) break; // toujours au moins une ligne
+    gardees.push(m); taille += n;
+  }
+  return { table, apres: apres || null, lignes: gardees, lues: gardees.length, dernier: gardees.length ? lignes[gardees.length - 1].id : null /* id brut, jamais masqué */, total: apres ? null : /** @type {any} */ (lignes).total ?? null, fin: lignes.length < t.page && gardees.length === lignes.length };
 }
 
 // apres (texte, '' = depuis le début) : lecture par clé (id > apres, ordre des id) ; absent : par position (Range).
-// total : compté par la base (count=exact).
+// total : compté par la base (count=exact), seulement à la 1re page (apres vide) ou sans clé.
 /** @param {string} table @param {number} debut @param {number} nombre @param {string} [select] @param {string} [apres] */
 async function lireSupabase(table, debut, nombre, select = '*', apres = undefined) {
   const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
@@ -86,7 +101,9 @@ async function lireSupabase(table, debut, nombre, select = '*', apres = undefine
   const ordre = table === 'qg_etat' ? 'cle' : 'id';
   const parCle = apres !== undefined;
   const r = await fetch(`${url}/rest/v1/${table}?select=${select}&order=${ordre}.asc${parCle ? `${apres ? `&${ordre}=gt.${encodeURIComponent(String(apres))}` : ''}&limit=${nombre}` : ''}`, {
-    headers: { apikey: cle, Authorization: 'Bearer ' + cle, Prefer: 'count=exact', ...(parCle ? {} : { Range: `${debut}-${debut + nombre - 1}`, 'Range-Unit': 'items' }) }
+    // 08/12 (n° 14, export de nuit : 500 deux fois de suite sur la page 1207 de qg_memoire, essai 48016481084) : le total n'est
+    // demandé qu'à la 1re page (apres vide) ; avant, chaque page comptait aussi les lignes restantes (count filtré). Cause du 500 non lue.
+    headers: { apikey: cle, Authorization: 'Bearer ' + cle, ...(parCle && apres ? {} : { Prefer: 'count=exact' }), ...(parCle ? {} : { Range: `${debut}-${debut + nombre - 1}`, 'Range-Unit': 'items' }) }
   });
   if (!r.ok && r.status !== 206 && r.status !== 416) throw new Error(`base ${r.status}`);
   const m = /\/(\d+)\s*$/.exec(r.headers.get('content-range') || '');
@@ -132,7 +149,7 @@ export function texteAlerte({ robot, lien, quand }) {
 // 04/12 : l'alerte se ferme toute seule quand le robot remarche (avant : la tâche « en panne » restait après un passage réussi)
 export function alertesAFermer(taches, robot) {
   const titre = texteAlerte({ robot, lien: '', quand: '' }).titre;
-  return (taches || []).filter((t) => t.statut === 'ouverte' && t.source === 'garde' && t.titre === titre);
+  return (taches || []).filter((t) => t.statut === 'ouverte' && ['garde', 'robot'].includes(t.source) && t.titre === titre); // « garde » : avant le 08/12
 }
 export async function retabli({ robot }) {
   const { coeurActif } = await import('./_coeur/robots.js');
@@ -141,23 +158,30 @@ export async function retabli({ robot }) {
   const { copierTache } = await import('./_coeur/miroir.js');
   const a = alertesAFermer(await k.base.lire('qg_taches', { statut: 'ouverte' }), robot);
   for (const t of a) { const r = await k.terminerTache(t.id); await copierTache(r && r.tache, 'faite').catch(() => {}); }
-  return { ok: true, fermees: a.length };
+  const { fermerTechnique } = await import('./_coeur/technique.js'); // TAC2 : alertes du journal technique
+  const titre = texteAlerte({ robot, lien: '', quand: '' }).titre, n = await fermerTechnique(k.base, (l) => l.titre === titre);
+  return { ok: true, fermees: a.length + n };
 }
 
-export async function alerte({ robot, lien }) {
-  const quand = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+/** @param {{ robot?: string | null, lien?: string | null }} o @param {{ k?: any, quand?: string, copier?: Function, noterJournal?: Function }} [deps] */
+export async function alerte({ robot, lien }, deps = {}) {
+  const quand = deps.quand || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const t = texteAlerte({ robot, lien, quand });
-  const { coeurActif } = await import('./_coeur/robots.js');
-  if (coeurActif()) try {
-    const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
-    const r = await k.creerTache({ titre: t.titre, detail: t.detail, date: quand, source: 'garde', source_id: t.source_id, forcer: true });
-    if (r && r.action === 'cree' && r.tache) {
-      const { copierTache } = await import('./_coeur/miroir.js');
-      const n = await copierTache(r.tache, 'creee').catch(() => null);
-      if (n && n.id) await k.base.modifier('qg_taches', r.tache.id, { notion_id: n.id }).catch(() => {});
-    }
-  } catch (e) { console.warn('alerte robot', e.message); } // déjà créée aujourd'hui (clé unique) : rien de plus
-  const { noterJournal } = await import('./_coeur/guichetProd.js');
+  let k = deps.k;
+  if (!k) { const { coeurActif } = await import('./_coeur/robots.js'); if (coeurActif()) k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); }
+  if (k) {
+    try { // relecture G3 : tâche de panne visible dans la journée (comme avant le 08/12)
+      const r = await k.creerTache({ titre: t.titre, detail: t.detail, date: quand, source: 'garde', source_id: t.source_id, forcer: true });
+      if (r && r.action === 'cree' && r.tache) {
+        const copier = deps.copier || (await import('./_coeur/miroir.js')).copierTache;
+        const n = await copier(r.tache, 'creee').catch(() => null);
+        if (n && n.id) await k.base.modifier('qg_taches', r.tache.id, { notion_id: n.id }).catch(() => {});
+      }
+    } catch (e) { console.warn('alerte robot', e.message); } // déjà créée aujourd'hui (clé unique) : rien de plus
+    // TAC2 : et une ligne du journal technique (même clé = même ligne)
+    await (await import('./_coeur/technique.js')).noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: t.source_id, par: 'garde' }).catch((e) => console.warn('journal technique', e.message));
+  }
+  const noterJournal = deps.noterJournal || (await import('./_coeur/guichetProd.js')).noterJournal;
   await noterJournal({ type: 'Activité', titre: `⚠ ${t.titre}`, resume: t.detail }).catch(() => {});
   return { ok: true, ...t };
 }
@@ -171,9 +195,10 @@ export async function suivreColonnes(manques, k = null) {
     const { coeurActif } = await import('./_coeur/robots.js');
     if (!coeurActif()) return { creees: 0, maj: 0, fermees: 0 };
     const c = (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
-    k = { taches: () => c.base.lire('qg_taches', { statut: 'ouverte' }), creer: (t) => c.creerTache({ ...t, date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()), source: 'garde', forcer: true }), modifier: (id, x) => c.base.modifier('qg_taches', id, x), terminer: (id) => c.terminerTache(id) };
+    const J = await import('./_coeur/technique.js'); // TAC2 : les colonnes à ajouter vont au journal technique
+    k = { taches: () => J.ouvertesTechniques(c.base), creer: (t) => c.creerTache({ ...t, date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()), source: 'robot', forcer: true }), modifier: (id, x) => J.modifierTechnique(c.base, id, x), terminer: (id) => J.fermerTechnique(c.base, (l) => l.id === id) };
   }
-  const ouvertes = ((await k.taches()) || []).filter((t) => t.statut === 'ouverte' && t.source === 'garde' && /^colonne:/.test(String(t.source_id || '')));
+  const ouvertes = ((await k.taches()) || []).filter((t) => t.statut === 'ouverte' && ['garde', 'robot'].includes(t.source) && /^colonne:/.test(String(t.source_id || '')));
   const n = { creees: 0, maj: 0, fermees: 0 };
   const voulues = manques.map(tacheColonne);
   for (const t of voulues) {
@@ -229,7 +254,7 @@ export function textePapiers(liste, quand, an = '') {
   // 04/12 (audit) : plus de coupure au milieu d'une ligne : on s'arrête à une ligne entière et on dit « … et N autres »
   // 07/12 (relecture G4) : un papier « à retrouver » se cherche d'abord (chercher_document : mails, OneDrive) ; jamais poussé à la demande
   const aRetrouver = liste.some((l) => / : à retrouver \(/.test(l));
-  const fin = aRetrouver ? '. Dire à Claude : « cherche les papiers à retrouver (mails, OneDrive), puis prépare les demandes des autres papiers manquants » ; Fideliance seulement en dernier recours.' : '. Dire à Claude : « prépare les demandes des papiers manquants ».', MAX = 1000, pris = [];
+  const fin = aRetrouver ? '. Dire à Claude : « cherche les papiers à retrouver (mails, OneDrive), puis prépare les demandes des autres papiers manquants » ; le cabinet seulement en dernier recours.' : '. Dire à Claude : « prépare les demandes des papiers manquants ».', MAX = 1000, pris = [];
   for (let i = 0; i < liste.length; i++) {
     const reste = liste.length - i - 1;
     if (([...pris, liste[i]].join(' ; ') + (reste ? ` ; … et ${reste} autres` : '') + fin).length > MAX) break;
@@ -366,9 +391,9 @@ async function papiersSansLimite({ annee, finA = Date.now() + LIMITE_PAPIERS_MS 
   for (const t of (await import('./_societes_annuel.js')).tachesAnnuelles(y - 1, { aujourdhui: quand })) { avant('tâches annuelles'); noter(await tacheGarde(t, t.date || quand)); }
   avant('brouillons de demande');
   const seules = await demandesSeules(etats, quand, an === y - 1, avant).catch((e) => ({ erreur: e.message }));
-  avant('questions de la boîte');
-  // 06/12 (COL4) : fichier à classer depuis plus de 7 jours (FCI, Chelsy, perso) = question « c'est quoi ? » (api/_boite_question.js)
-  const boite = await questionsBoiteNuit(etats, an, avant).catch((e) => ({ erreur: e.message }));
+  // 06/12 (COL4) : la question « c'est quoi ? » de la boîte n'est plus posée ici (07/12, point 2 : jamais posée, cette étape
+  // lourde était coupée à 60 s ou arrêtée par une lecture incomplète des relevés) : étape légère à part, quoi=boite (boiteNuit)
+  const boite = null;
   // 06/12 (COL18) : rien en trop : facture rangée de l'année en cours sans paiement (ou payée de ta poche hors note de frais) = question
   if (an === y) avant('rien en trop');
   const rien = an === y ? await (await import('./_rien_en_trop.js')).rienEnTropNuit(an, { at, avant }).catch((e) => ({ erreur: e.message })) : null;
@@ -376,15 +401,45 @@ async function papiersSansLimite({ annee, finA = Date.now() + LIMITE_PAPIERS_MS 
   const erreurs = erreursSuites({ taches, demandes: seules, boite, rien_en_trop: rien, versions });
   return { ok: !erreurs.length, ...(erreurs.length ? { erreur: erreurs.join(' ; '), erreurs } : {}), papiers: liste.length, liste, a_trancher: trancher.length, trancher, taches, demandes: seules, boite, rien_en_trop: rien, versions };
 }
-/** @param {any[]} etats @param {number} an @param {(e: string) => void} [avant] */
-async function questionsBoiteNuit(etats, an, avant = () => {}) {
+// 07/12 (point 2, COL4) : étape de nuit LÉGÈRE de la question « c'est quoi ? » : une société et une année par appel (robot
+// controles-nuit.yml), seulement dossiers, décisions et fiches (etatClassement, ni banque ni mails), bornée à LIMITE_PAPIERS_MS.
+// Rend le suivi de chaque fichier à classer (question, déjà en question, récent, fiche attendue, au prochain passage).
+/** @param {{ societe?: any, annee?: any, limite?: number }} [o] */
+export async function boiteNuit({ societe, annee, limite = LIMITE_PAPIERS_MS } = {}) {
+  const finA = Date.now() + limite, t0 = Date.now();
+  const faire = async () => {
+    const { SOCIETES_BOITE } = await import('./_boite_question.js');
+    if (!societe) return { ok: true, societes: SOCIETES_BOITE }; // liste lue dans config/gestion.json : le robot boucle dessus
+    if (!SOCIETES_BOITE.includes(String(societe))) return { ok: false, erreur: `société hors boîte : ${societe}` };
+    const { jetonServeur } = await import('./_tri.js');
+    const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
+    if (!at) return { ok: false, erreur: 'connexion OneDrive indisponible' };
+    const an = Number(annee) || Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()).slice(0, 4));
+    const etat = /** @type {any} */ (await (await import('./_gestion.js')).etatClassement(at, { societe: String(societe), an }));
+    if (etat.erreur) return { ok: false, societe, an, erreur: etat.erreur, ms: Date.now() - t0 };
+    const r = /** @type {any} */ (await questionsBoiteNuit([etat], an, avantEcriture(finA), etat.fiches));
+    const erreurs = [...(r.erreur ? [r.erreur] : []), ...(r.erreurs || [])];
+    return { ok: !erreurs.length, societe, an, posees: r.posees || 0, completees: r.completees || 0, suivi: (r.suivi || {})[String(societe)] || null, ...(r.anneeValidee ? { annee_validee: true } : {}), ...(erreurs.length ? { erreur: erreurs.join(' ; ') } : {}), ms: Date.now() - t0 };
+  };
+  return borne(faire(), limite).catch((e) => ({ ok: false, societe, erreur: `boîte ${societe} ${annee || ''} : ${String(e && e.message).slice(0, 160)}` }));
+}
+/** @param {any[]} etats @param {number} an @param {(e: string) => void} [avant] @param {Map<string, any> | null} [fichesLues] */
+async function questionsBoiteNuit(etats, an, avant = () => {}, fichesLues = null) {
   const { coeurActif } = await import('./_coeur/robots.js');
   const k = coeurActif() ? (await import('./_coeur/index.js')).coeur({ qui: 'garde' }) : null;
+  // réponses déjà données (« Non » retenus) et questions de la boîte encore ouvertes : jamais un fichier dans deux questions
+  let ouvertes = null;
+  const historique = k ? async (/** @type {string} */ soc) => {
+    const l = await k.base.etats(`boite-non:${soc}:`);
+    ouvertes = ouvertes || await k.base.lire('qg_questions', { statut: 'ouverte' });
+    return { refus: new Map(Object.entries(l).map(([id, v]) => [id, Array.isArray(v && v.refuses) ? v.refuses : []])), ouvertes };
+  } : null;
   // question encore ouverte du même fournisseur et du même type : ses pièces en attente remplacent la liste (5 au plus, toutes nommées)
   const ajouter = (anc, q) => /** @type {any} */ (k).base.modifier('qg_questions', anc.id, { texte: q.texte, action: { ...anc.action, fichiers: q.action.fichiers }, contexte: { ...anc.contexte, titre: q.contexte.titre, sous: q.contexte.sous, oui: q.contexte.oui, non: q.contexte.non } }, anc.version);
   // 07/12 (3e relecture) : chaque question posée ou complétée et chaque alerte contrôlent l'heure de fin juste avant
   const alerter = gardee(avant, 'alerte de la boîte', async (x) => (await import('./_porte.js')).alerteVerrou(x));
-  return (await import('./_boite_question.js')).poserQuestionsBoite(etats, an, { poser: gardee(avant, 'question de la boîte', k ? (q) => k.poserQuestion(q) : null), ajouter: gardee(avant, 'question de la boîte', ajouter), alerter: /** @type {any} */ (alerter) });
+  const fiches = fichesLues ? async () => ({ fiches: fichesLues, erreur: null }) : undefined; // déjà lues avec l'état : pas relues
+  return (await import('./_boite_question.js')).poserQuestionsBoite(etats, an, { poser: gardee(avant, 'question de la boîte', k ? (q) => k.poserQuestion(q) : null), ajouter: gardee(avant, 'question de la boîte', ajouter), alerter: /** @type {any} */ (alerter), historique, ...(fiches ? { fiches } : {}) });
 }
 
 // 06/12 (COL6, COL8, COL11) : brouillons de demande prêts dans Outlook (jamais envoyés), un seul par papier (clés gardées
@@ -465,8 +520,7 @@ export async function controle({ partie = 0, finA = Date.now() + (partie ? LIMIT
     let base = BASE;
     if (at) await essai('base commune', async () => { const r = await lireCommun(at); base = r.base; return r.incomplet ? { erreur: 'corrections non lues' } : r; });
     await essai('calculs perso', async () => (await import('./_perso.js')).etatPerso(base));
-    await essai('calculs FCI', async () => (await import('./_fci.js')).etatFci(base));
-    await essai('calculs Chelsy', async () => (await import('./_chelsy.js')).etatChelsy(base));
+    for (const s of SOCIETES_TENUES) await essai(`calculs ${s.court}`, async () => (await import('./_societes_modules.js')).etatSociete(s.id, base)); // 07/12 (T13) : sociétés de config/gestion.json
   }
   if (at) {
     const { etatLMNP, resumeEtatLMNP, registreLMNP } = await import('./_lmnp.js');

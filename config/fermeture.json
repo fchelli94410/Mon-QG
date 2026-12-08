@@ -125,7 +125,7 @@
     ]
   ],
   "accuse": {
-    "re": "^\\s*(bien re[cç]u|je regarde|je reviens vers vous|je vous r[ée]ponds|merci,? (c'est )?not[ée])",
+    "re": "^\\s*(bien re[cç]u|je regarde|je reviens vers vous|je vous r[ée]ponds|merci,? (c['’]est )?not[ée])",
     "f": "i"
   },
   "actionFranck": {
@@ -157,20 +157,22 @@
     "proton.me",
     "protonmail.com"
   ],
-  "moi": {
-    "re": "^(fchelli(\\+[\\w-]+)?@altedis\\.com|chellifranck@gmail\\.com)$",
-    "f": "i"
-  },
   "citation": {
     "re": "(\\n|^)\\s*(De|From|Envoyé|Sent)\\s?:|-----\\s*(Original|Message d'origine)|\\bLe .{5,80} a écrit\\s?:|\\nObjet\\s?:",
     "f": "i"
   },
   "promesse": {
-    "re": "\\b(je (vous )?(l'|les )?envoie (demain|bient[oô]t|d[eè]s que)|je reviens vers vous|je regarde (et|ça)|je vous tiens au courant|la semaine prochaine|en cours de traitement)\\b",
+    "re": "\\b(je (vous )?(l['’]|les )?envoie (demain|bient[oô]t|d[eè]s que)|je reviens vers vous|je regarde (et|ça)|je vous tiens au courant|la semaine prochaine|en cours de traitement)\\b",
     "f": "i"
   },
   "pieceVide": {
     "re": "^(image\\d*|outlook-|logo|signature)[\\w.-]*\\.(png|jpe?g|gif)$",
     "f": "i"
-  }
+  },
+  "courrier": {
+    "re": "\\b(avis de r[ée]ception|accus[ée] de r[ée]ception|lettre recommand[ée]e|recommand[ée]e? avec)\\b",
+    "f": "i"
+  },
+  "domainesParapluie": ["gouv.fr", "notaires.fr", "avocat.fr", "leboncoin.fr", "doctolib.fr"],
+  "formesSociete": ["SA", "SAS", "SNC", "SCI", "SEL", "EI", "MME", "MR", "M"]
 }

@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "_note": "T13 (07/12/2026) : qui est l'utilisateur de Mon QG. Le code ne l'écrit jamais lui-même : prénom, présentation pour l'IA, cabinet comptable. Une autre personne change ce fichier.",
+  "prenom": "Franck",
+  "nomComplet": "Franck Chelli",
+  "nom": "Chelli",
+  "signature": [
+    "Franck CHELLI",
+    "06.50.86.95.10"
+  ],
+  "depot": "fchelli94410/Mon-QG",
+  "adresses": {
+    "_note": "Adresses mail de l'utilisateur (07/12, T13) : un mail venu d'elles n'est jamais à traiter ni à relier. boite = la boîte lue par le tri ; moi = ses adresses (les alias +mot sont reconnus) ; domaines = tout le domaine est à lui ; reperes = morceaux d'adresse qui le désignent.",
+    "boite": "fchelli@altedis.com",
+    "moi": [
+      "fchelli@altedis.com",
+      "chellifranck@gmail.com",
+      "ancien-compte.fchelli@altedis.com",
+      "fc@stimlog.fr"
+    ],
+    "domaines": [
+      "fci-consulting.fr"
+    ],
+    "reperes": [
+      "fchelli",
+      "chellifranck",
+      "fc@stimlog"
+    ],
+    "_noteNoms": "08/12 : noms affichés sous lesquels arrivent ses propres mails (en plus de nomComplet), comparés mot pour mot.",
+    "noms": [
+      "f c"
+    ]
+  },
+  "presentation": "entrepreneur français : locations meublées Airbnb/Booking, immobilier locatif, sociétés FCI et Chelsy Invest, SCI, formation IA, vie perso",
+  "dossiers": {
+    "_note": "Arborescence OneDrive de l'utilisateur. Gabarit <an> = année.",
+    "claude": "00 - Claude",
+    "recues": "04 - Quotidien/Pièces jointes reçues",
+    "impots": "03 - Finances personnelles/31 - Impôts/Revenus <an>",
+    "reglesMails": "05 - Projets/56.Mon QG appli/passages/mails.md"
+  },
+  "cabinet": {
+    "nom": "Fideliance",
+    "motif": {
+      "re": "crowe-fideliance\\.fr|fideliance"
+    },
+    "factures": [
+      {
+        "motif": {
+          "re": "pour\\s+FCI\\b"
+        },
+        "societe": "fci"
+      },
+      {
+        "motif": {
+          "re": "pour\\s+CHELSY|\\bCHELS\\b"
+        },
+        "societe": "chelsy"
+      },
+      {
+        "motif": {
+          "re": "pour\\s+CHELLI\\b"
+        },
+        "societe": "lmnp"
+      }
+    ],
+    "_factures": "Société nommée dans le sujet des factures du cabinet (« Facture n°… pour FCI ») : id d'une société de config/gestion.json, ou lmnp"
+  },
+  "gestionnaires": "Cabinet Poulet au Havre, 15 rue Raspail ; conciergeries ; Paris Attitude…",
+  "domainesPerso": [
+    "saintam.fr",
+    "altedis.com",
+    "fci-consulting.fr"
+  ],
+  "motsCourants": [
+    "airbnb",
+    "booking",
+    "abritel"
+  ],
+  "_noteMotsCourants": "08/12 (IND1) : mots trop courants dans les mails de l’utilisateur pour relier une question à un mail (ex. plateformes de location), ignorés par api/_coeur/guichet.js."
+}

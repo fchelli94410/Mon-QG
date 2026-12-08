@@ -19,7 +19,7 @@ async function deficits(at, an, lire, chiffres) {
   const { PERSO } = await import('./_config.js');
   const sr = await import('./_saisie_relue.js');
   const a = /** @type {any} */ (PERSO)[`annee${an}`];
-  const choix = sr.casesPourDeficits(a && a.cases2042 ? a.cases2042.cases : null, sr.saisieEffective(await lire(`saisie:perso:${an}`).catch(() => null)));
+  const choix = sr.casesPourDeficits(a && a.cases2042 ? (await import('./_comparer_cases.js')).casesEnVigueur(a.cases2042) : null, sr.saisieEffective(await lire(`saisie:perso:${an}`).catch(() => null)));
   if (!choix) return { rienRelu: true, ok: null, lignes: [], ecarts: [], points: [], message: `Déclaration des revenus ${an} pas encore relue : cases 5GA à 5GJ à recopier depuis impots.gouv.` };
   const ch = await (chiffres || (await import('./_lmnp.js')).chiffresLMNP)(at, { an });
   if (ch.absent) return { erreur: `registre LMNP ${an} introuvable (${ch.registre})` };
@@ -82,7 +82,7 @@ export async function traiter(op, req, res, deps = {}) {
     const saisie = op === 'saisie' && req.method === 'POST' ? sr.validerSaisie(corps) : null;
     const decl = String(corps.decl || q.get('decl') || '');
     if (!s.DECLARATIONS.includes(decl)) return send(res, 400, { error: 'déclaration inconnue' });
-    if (op === 'feuille') return send(res, 200, { an, feuille: await s.avecSignature(await s.feuilleDe(decl, an, jeton), decl, an, deps.lire) }); // an : l'écran l'affiche (règle unique)
+    if (op === 'feuille') return send(res, 200, { an, feuille: await s.avecSignature(await s.feuilleDe(decl, an, jeton), decl, an, deps.lire), ...(decl === 'perso' ? { casesDeficits: (await import('./_declaration_controles.js')).casesDeficitsLMNP(an) } : {}) }); // an : l'écran l'affiche (règle unique)
     if (op === 'planb') {
       const feuille = await s.feuilleDe(decl, an, jeton).then((f) => s.avecSignature(f, decl, an, deps.lire)).catch(() => null);
       const texte = (await import('./_plan_b.js')).exporterPlanB(decl, feuille, { an });
@@ -96,7 +96,11 @@ export async function traiter(op, req, res, deps = {}) {
       if (!feuille) return send(res, 409, { error: 'feuille absente (chiffres illisibles)' });
       let gardee = await etatLire(`saisie:${decl}:${an}`).catch(() => null);
       if (saisie) {
-        await (await import('./_porte.js')).porteEcriture(deps.lire ? { lire: () => etatLire('sauvegarde') } : {});
+        // 07/12 (V6, point 35) : la 1re saisie d'une source (recopie ou PDF) est un relevé, pas une modification ; REMPLACER une
+        // saisie déjà gardée d'une période signée exige un motif écrit, et la version (avant, après, motif, qui, quand) est gardée
+        const porte = await import('./_porte.js');
+        const remplace = gardee && (saisie.depuisPdf ? gardee.pdf : gardee.manuel);
+        const { verrou } = await porte.porteEcriture({ ...(deps.lire ? { lire: () => etatLire('sauvegarde') } : {}), ...(remplace ? { periode: { decl, an }, motif: corps && corps.motif, lireEtat: etatLire } : {}) });
         let ajout = /** @type {any} */ ({ cases: saisie.cases, totaux: saisie.totaux });
         if (saisie.depuisPdf) {
           if (decl !== 'perso') return send(res, 400, { error: 'lecture du PDF : déclaration perso seulement' });
@@ -105,8 +109,10 @@ export async function traiter(op, req, res, deps = {}) {
           const lu = await casesDuPdf(at, an, await codesPdf(feuille));
           ajout = { pdf: lu.pdf, cases: lu.cases, nonTrouvees: lu.nonTrouvees };
         }
+        const avantS = gardee ? (saisie.depuisPdf ? gardee.pdf : gardee.manuel) : null;
         gardee = sr.fusionnerSaisie(gardee, ajout);
-        await etatEcrire(`saisie:${decl}:${an}`, gardee);
+        const g = gardee;
+        await porte.avecVersion({ verrou, cle: `saisie|${saisie.depuisPdf ? 'pdf' : 'manuel'}`, avant: avantS || null, apres: saisie.depuisPdf ? g.pdf : g.manuel, lireEtat: etatLire, ecrireEtat: etatEcrire }, () => etatEcrire(`saisie:${decl}:${an}`, g));
       }
       const eff = sr.saisieEffective(gardee);
       if (!eff) return send(res, 200, { an, saisie: null, message: 'Rien de relu sur impots.gouv pour cette déclaration.' });

@@ -2,10 +2,10 @@
 // le tri gratuit repère les mails qui demandent une action, puis Claude (abonnement Pro de Franck,
 // sur GitHub Actions) prépare la réponse, gardée dans Mon QG. Le brouillon Outlook n'est créé que quand Franck valide. Jamais d'envoi.
 import crypto from 'node:crypto';
-import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js';
+import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js'; import { DEPOT } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
-const REPO = 'fchelli94410/Mon-QG';
+const REPO = DEPOT; // 07/12 (T13) : lu dans config/profil.json
 const WORKFLOW = 'mails-claude.yml';
 const AUD = 'mon-qg';
 const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();

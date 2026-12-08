@@ -59,19 +59,26 @@ test('S3 : déficits de FCI : années d’origine relues dans les liasses 2020-2
   // reconstitution depuis les tableaux 2033-D (ordre d'ancienneté) = configuration
   assert.deepEqual(d.reconstitution.origines, avant.map((o) => ({ an: o.an, montant: o.montant })));
   assert.equal(d.reconstitution.total, 231038);
-  // pas de faux vert : les écarts des liasses sont dits tels quels
-  const titres = d.points.map((p) => p.titre);
-  assert.ok(titres.some((t) => /Déficits 2021 : report du début \(60\s081 €\) ≠ fin 2020 \(82\s914 €\)/.test(t)), '22 833 € disparus entre 2020 et 2021');
-  assert.ok(titres.some((t) => /Déficit 2024 : 97\s708 € .* mais 53\s776 €/.test(t)), '2033-D ≠ 2033-B en 2024');
+  // 08/12 (S3, Franck) : les deux écarts des liasses sont tranchés par écrit (deficits › tranches) : notés, plus rouges
+  const titres = d.points.map((p) => p.titre), notes = d.notes.map((p) => p.titre);
+  assert.ok(notes.some((t) => /Déficits 2021 : report du début \(60\s081 €\) ≠ fin 2020 \(82\s914 €\) : tranché/.test(t)), '22 833 € entre 2020 et 2021 : abandonné');
+  assert.ok(notes.some((t) => /Déficit 2024 : 97\s708 € .* mais 53\s776 € .* : tranché/.test(t)), '2024 : on garde 97 708 €, repris par la liasse 2025');
+  assert.ok(d.notes.filter((p) => /tranché/.test(p.titre)).every((p) => /Franck, 08\/12\/2026/.test(p.detail) && /liasse|Bilan/.test(p.detail)), 'chaque écart tranché dit la décision et sa source');
   assert.equal(d.notes.filter((p) => /arrondi/.test(p.detail)).length, 2, 'les deux arrondis de 1 € (2021, 2022) : à noter, une seule fois chacun');
   assert.ok(!d.points.some((p) => /arrondi/.test(p.detail)), 'un arrondi de 1 € n’est pas rouge');
-  assert.equal(d.points.filter((p) => /^Déficits? 20\d\d/.test(p.titre)).length, 2, 'seuls les deux vrais écarts (−22 833 €, +43 932 €) sont rouges');
+  assert.equal(d.points.filter((p) => /^Déficits? 20\d\d/.test(p.titre)).length, 0, 'plus aucun écart rouge');
+  // une décision écrite pour un autre montant ne masque rien (jamais un écart caché en silence)
+  const autre = S.deficitsSuivi({ ...FCI, deficits: { ...FCI.deficits, tranches: FCI.deficits.tranches.map((t) => ({ ...t, montant: t.montant + 1 })) } }, tous);
+  assert.equal(autre.points.filter((p) => /^Déficits? 20\d\d/.test(p.titre)).length, 2, 'montant différent : écart rouge');
+  assert.equal(autre.points.filter((p) => /^Décision écrite/.test(p.titre)).length, 2, 'décision qui ne retombe sur rien : dite');
+  const sansSource = S.deficitsSuivi({ ...FCI, deficits: { ...FCI.deficits, tranches: FCI.deficits.tranches.map((t) => ({ ...t, source: '' })) } }, tous);
+  assert.equal(sansSource.points.filter((p) => /^Déficits? 20\d\d/.test(p.titre)).length, 2, 'décision sans source : écart rouge');
   // seulement un arrondi de 1 € : vert, l'arrondi est noté
   const arrondi = S.deficitsSuivi({ deficits: { totalAvant: 151, liasses: [{ an: 2020, debut: 0, cree: 100, fin: 100 }, { an: 2021, debut: 100, cree: 50, fin: 151 }],
     origines: [{ an: 2020, montant: 101 }, { an: 2021, montant: 50 }] } }, { 2020: 'present', 2021: 'present' });
   assert.deepEqual([arrondi.ok, arrondi.points.length, arrondi.notes.length], [true, 0, 1]);
   assert.ok(!titres.some((t) => /FEC/.test(t)), 'tous les FEC là : aucun FEC signalé');
-  assert.equal(d.ok, false);
+  assert.equal(d.ok, true);
   assert.ok(FCI.deficits.origines.filter((o) => o.an < 2025).every((o) => /534399787FEC\d{4}1231\.txt$/.test(o.fecConnu)));
 });
 
@@ -213,4 +220,20 @@ test('S3 : FEC au nom officiel SIREN rangé hors d’un dossier « FCI » : trou
     assert.ok(vus.every((u) => u.includes('/search(q=')), 'présence vérifiée par recherche seule, aucun téléchargement');
     assert.equal(S.etatFEC({ trouve: true }), 'present');
   } finally { globalThis.fetch = f0; console.warn = w; }
+});
+
+test('S6 rejeu 2025 : dépôt au greffe lu (source), date et certificat « à vérifier », jamais déduits', () => {
+  const g = S.dossierGreffe(FCI, 2025, { bilan: 356139, ca: 42055 }, null, '2026-12-08');
+  assert.equal(g.depot.etat, 'indice');
+  assert.equal(g.ok, false, 'indice seul : jamais vert');
+  assert.ok(g.points.some((p) => p.titre === 'Dépôt au greffe des comptes 2025 : à vérifier' && /certificat de dépôt/.test(p.detail)));
+  assert.match(g.depot.source, /infogreffe\.fr.*Chiffre d'affaires 2025 : 42 K€/);
+  assert.deepEqual(g.depot.aVerifier, ['date du dépôt', 'certificat de dépôt du greffe']);
+  assert.ok(!g.points.some((p) => /aucune preuve/.test(p.titre)));
+  // sans preuve lue, après la date limite : point dit ; avant : rien
+  const sans = { greffe: { ...FCI.greffe, depotsLus: {} } };
+  assert.ok(S.dossierGreffe(sans, 2025, {}, null, '2026-12-08').points.some((p) => p.titre === 'Dépôt au greffe des comptes 2025 : aucune preuve lue'));
+  assert.ok(!S.dossierGreffe(sans, 2025, {}, null, '2026-08-01').points.some((p) => /aucune preuve/.test(p.titre)));
+  // preuve sans source = pas de preuve
+  assert.equal(S.dossierGreffe({ greffe: { ...FCI.greffe, depotsLus: { 2025: { etat: 'depose' } } } }, 2025, {}, null, '2026-12-08').depot, null);
 });

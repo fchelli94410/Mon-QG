@@ -21,6 +21,7 @@ import { jugerBanque, STATUTS_BANQUE, statutJuge, couvertureDesLignes, couvertur
 // concordant, somme exacte, une pièce pour une ligne au plus (api/_rapprochement.js)
 import { dansFenetre, typePiece, tiersConcorde, tiersDuNom, sommeExacteCentimes, FENETRES, dateDuNom, question, echeanceExacte, registrePieces } from './_rapprochement.js';
 import { rapprocherDevise, tauxInfo, CONFIG as CONFIG_FACTURES } from './_facture_controle.js';
+import { MOTS_UTILISATEUR } from './_config.js';
 
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const jour = (d) => Date.parse(`${d}T12:00:00Z`) / 86400000;
@@ -32,7 +33,8 @@ export const montantsDuNom = (nom) => [...String(nom).matchAll(/(?<![\d,.-])(\d{
 // date du papier (jour connu ou mois seul) et date de paiement « PAYEE jj-mm-aaaa » : lecteur unique api/_rapprochement.js › dateDuNom
 // (relecture V5 du 06/12 : même date pour le même papier dans le pointage LMNP, les notes de frais et les sociétés)
 // 06/12 (relecture COL9) : mots trop courants pour désigner un fournisseur (PayPal, « France », « Services »…)
-const MOTS_VIDES = /^(carte|prlv|prelevement|europeen|sepa|virement|vers|inst|instantane|web|facture|frais|paiement|cb|achat|from|pour|sarl|fci|sas|ste|des|les|the|com|prl|vir|web|gs|sg|eur|chelli|franck|ech|pret|avec|sur|paypal|france|mobile|services|service|payments|payment|europe|online|store|recu|pdf|msg)$/;
+const MOTS_VIDES_FIXES = /^(carte|prlv|prelevement|europeen|sepa|virement|vers|inst|instantane|web|facture|frais|paiement|cb|achat|from|pour|sarl|sas|ste|des|les|the|com|prl|vir|web|gs|sg|eur|ech|pret|avec|sur|paypal|france|mobile|services|service|payments|payment|europe|online|store|recu|pdf|msg)$/;
+const MOTS_VIDES = { test: (/** @type {string} */ w) => MOTS_VIDES_FIXES.test(w) || MOTS_UTILISATEUR.has(w) }; // 07/12 (T13) : mots de l'utilisateur et de ses sociétés lus dans les réglages
 
 // 06/12 (2e relecture COL9) : mots de catégorie (nature de la dépense, mois) : jamais un nom de fournisseur
 const MOTS_CATEGORIE = /^(assurance|assurances|abonnement|abonnements|loyer|loyers|commande|cotisation|cotisations|echeance|echeances|mensualite|facture|factures|ttc|location|charges|reglement|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|jan|janv|fev|fevr|avr|juil|aou|sep|sept|oct|nov|dec)$/;
@@ -57,22 +59,22 @@ const serres = (ls, serre = 10) => { const j = ls.map((l) => jour(l.date)); retu
 // Garde-fous (relecture du 06/12) : débits d'un groupe à 10 jours au plus les uns des autres ; un papier en double (.pdf et .msg) compte
 // une fois ; les papiers annuels ou de contrat ne servent pas. V5 fin (07/12) : somme exacte au centime, même tiers, fenêtre : règle
 // exacte, plus « approx ».
-const justifierDans = (lignes) => (l, extra) => { const i = lignes.indexOf(l); const { compteProbable, lib, question: _q, candidat: _c, ...b } = l; lignes[i] = { ...b, statut: 'justifié', ...extra }; };
+const justifierDans = (lignes) => (l, extra) => { const i = lignes.indexOf(l); const { compteProbable, lib, question: _q, candidat: _c, piste: _p, ...b } = l; lignes[i] = { ...b, statut: 'justifié', ...extra }; };
 // 1) une facture = somme de 2 ou 3 débits restés « à justifier » (lignes modifiées sur place). 06/12 (COL9 LMNP) : repris par le
 // pointage LMNP (robots/pointage_plusieurs.mjs) avec ses propres bornes : fenetre (jours papier-débit), serre (jours entre les
 // débits du groupe), accepte(f, l) (papier rangé dans un bien payé par ce compte). Par défaut : bornes des sociétés.
-/** @param {any[]} lignes @param {any[]} fs @param {Set<any>} pris @param {(f: any) => void} prendre @param {{ fenetre?: number, serre?: number, accepte?: (f: any, l: any) => boolean }} [o] */
-export function unPourPlusieurs(lignes, fs, pris, prendre, { fenetre = FENETRES.groupe.apres, serre = 10, accepte = () => true } = {}) {
+/** @param {any[]} lignes @param {any[]} fs @param {Set<any>} pris @param {(f: any) => void} prendre @param {{ fenetre?: number, serre?: number, accepte?: (f: any, l: any) => boolean, groupeOk?: (ls: any[]) => boolean }} [o] */
+export function unPourPlusieurs(lignes, fs, pris, prendre, { fenetre = FENETRES.groupe.apres, serre = 10, accepte = () => true, groupeOk = () => true } = {}) {
   const justifier = justifierDans(lignes);
   for (const f of fs.filter((x) => x.montants.length)) {
     if (pris.has(f)) continue;
     const c = lignes.filter((l) => l.statut === 'à justifier' && proche(f, l, fenetre) && commun(f, l) && tiersOk(f, l) && accepte(f, l)).slice(0, 30), m = grand(f);
     let trouve = null;
     for (let a = 0; a < c.length && !trouve; a++) for (let b = a + 1; b < c.length && !trouve; b++) {
-      if (sommeExacteCentimes([cents(c[a].montant), cents(c[b].montant)], m) && serres([c[a], c[b]], serre) && motsCommuns(f, [c[a], c[b]]).length) trouve = [c[a], c[b]];
+      if (sommeExacteCentimes([cents(c[a].montant), cents(c[b].montant)], m) && serres([c[a], c[b]], serre) && groupeOk([c[a], c[b]]) && motsCommuns(f, [c[a], c[b]]).length) trouve = [c[a], c[b]];
     }
     for (let a = 0; a < c.length && !trouve; a++) for (let b = a + 1; b < c.length && !trouve; b++) for (let d = b + 1; d < c.length && !trouve; d++) {
-      if (sommeExacteCentimes([cents(c[a].montant), cents(c[b].montant), cents(c[d].montant)], m) && serres([c[a], c[b], c[d]], serre) && motsCommuns(f, [c[a], c[b], c[d]]).length) trouve = [c[a], c[b], c[d]];
+      if (sommeExacteCentimes([cents(c[a].montant), cents(c[b].montant), cents(c[d].montant)], m) && serres([c[a], c[b], c[d]], serre) && groupeOk([c[a], c[b], c[d]]) && motsCommuns(f, [c[a], c[b], c[d]]).length) trouve = [c[a], c[b], c[d]];
     }
     if (!trouve) continue;
     prendre(f);
@@ -280,8 +282,18 @@ export function jugerDebitsSociete({ operations, fichiers, regles = [], decision
     // bail, échéancier) couvre tous ses prélèvements de l'année ; r.annuel = mots du nom de ce papier
     if (r && r.annuel) {
       const re = r.annuel instanceof RegExp ? r.annuel : new RegExp(r.annuel, 'i'), an = String(o.date).slice(0, 4);
-      const f = fs.find((x) => re.test(x.nom) && (x.date ? x.date.slice(0, 4) === an : String(x.nom).includes(an)));
+      // point 3 (07/12) : l'année écrite dans le nom (hors date de tête) gagne : « 2027-02-10 - Attestation 2026 » couvre 2026
+      const anNom = (/** @type {any} */ x) => (String(x.nom).replace(/^\d{4}(?:-\d\d){0,2}\s*-\s*/, '').match(/\b20\d\d\b/g) || /** @type {string[]} */ ([]));
+      const f = fs.find((x) => re.test(x.nom) && (anNom(x).length ? anNom(x).includes(an) : x.date ? x.date.slice(0, 4) === an : String(x.nom).includes(an)));
       if (f) { servis.add(f); const x = montantLuSur(f, o, `${an}-01-01`, `${an}-12-31`); lignes.push(x && x.echeance ? { ...base, statut: 'justifié', justif: f.nom, annuel: true, ...x } : { ...base, ...sansMontant(f, 'papier annuel du contrat', o, x), annuel: true }); continue; }
+      // point 3 (07/12) : papier annuel qui ne sort que l'année suivante (réglage attenduApres = mois de l'année suivante, ex. 4 = fin
+      // avril) : « attendu le … » jusqu'à cette date, puis à justifier en retard (api/_banque_juge.js)
+      const mois = Number(r.attenduApres);
+      if (Number.isInteger(mois) && mois >= 1 && mois <= 12) {
+        const fin = new Date(Date.UTC(Number(an) + 1, mois, 0)).toISOString().slice(0, 10);
+        lignes.push({ ...base, statut: 'à justifier', annuel: true, attenduLe: fin, question: `papier annuel du contrat (${r.lib || r.annuel}) attendu au plus tard le ${fin.split('-').reverse().join('/')}` });
+        continue;
+      }
     }
     // contrat permanent (convention de bureau signée une fois) : le contrat daté d'avant le débit le couvre, quelle que soit l'année
     if (r && r.contrat) {

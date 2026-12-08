@@ -3,13 +3,14 @@
 // Fiches Notion : le titre est remplacé et le texte d'origine est gardé en entier dans la fiche (rien n'est perdu).
 // Rendez-vous Outlook : seul l'affichage dans Mon QG est raccourci, Outlook n'est pas modifié.
 import { notion, withRetry } from './_lib.js';
+import { PRENOM } from './_config.js';
 
 const MAX = 60;
 const illisible = (t) => { const s = String(t || ''); return s.length > 70 || /\n/.test(s) || /(\S{35,})/.test(s); };
 const cache = new Map(); // titre long -> titre court (Outlook, en mémoire)
 const deja = new Set(); // fiches déjà tentées sur ce serveur
 
-const CONSIGNE = `Résume ce titre de tâche ou de rendez-vous de Franck en un titre court et clair, lisible d'un coup d'œil dans un agenda :
+const CONSIGNE = `Résume ce titre de tâche ou de rendez-vous de ${PRENOM} en un titre court et clair, lisible d'un coup d'œil dans un agenda :
 - 60 caractères maximum, en français, mots simples ;
 - tâche : un verbe à l'infinitif + quoi (ex. « Appeler le plombier pour la fuite ») ; rendez-vous : avec qui ou quoi (ex. « RDV banque LCL ») ;
 - garde les noms propres utiles (personne, société, lieu) ; enlève les détails, répétitions, dates et heures ;

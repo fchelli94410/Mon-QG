@@ -6,12 +6,12 @@ import { controleConformiteFEC, tacheTestComptaDemat } from './_fec_conformite.j
 import { comptesAnnuels, projetDecision } from './_comptes_annuels.js';
 import { rapprocherTVA, declarationsTVA, tacheSIE } from './_tva_declarations.js';
 import { valeurEtat } from './_etat.js';
-import { FCI, CHELSY } from './_config.js';
+import { IDS_SOCIETES, chiffresSociete } from './_config.js';
 
 const nomDe = (/** @type {any} */ cfg, /** @type {string} */ op) => (cfg && cfg.identite && cfg.identite.nom) || op.toUpperCase();
 
 /**
- * @param {'fci'|'chelsy'} op
+ * @param {string} op identifiant d'une société de config/gestion.json
  * @param {any} cfg config de la société
  * @param {number} an
  * @param {{ r: any, comptes?: Record<string, any> | null, lire?: (k: string) => Promise<any>, aujourdhui?: string }} o
@@ -27,8 +27,15 @@ export async function suiviAnnuel(op, cfg, an, { r, comptes = null, lire = async
   if (fec.ok === false) bloquants.push(`FEC ${an} non conforme : ${fec.controles.filter((/** @type {any} */ c) => !c.ok).map((/** @type {any} */ c) => `${c.nom} (${c.detail})`).join(' ; ')}`);
   // S5
   const comptesA = comptesAnnuels(r);
-  const decision = valeurEtat(await lire(`affectation:${op}:${an}`).catch(() => null));
+  // 08/12 (S5, rejeu 2025) : exercice déjà décidé avant Mon QG : décision LUE dans le document signé (config › approbation ›
+  // decisionsLues › <an>, source écrite obligatoire) ; une décision notée dans l'outil passe devant
+  const notee = valeurEtat(await lire(`affectation:${op}:${an}`).catch(() => null));
+  const lue = cfg && cfg.approbation && cfg.approbation.decisionsLues && cfg.approbation.decisionsLues[String(an)];
+  const lueOk = lue && String(lue.source || '').trim() ? { ...lue, lue: true } : null;
+  const decision = notee || lueOk;
   const approbation = projetDecision(cfg, an, { comptes: comptesA, balance: comptes, decision, fecOk: fec.ok, aujourdhui, nom });
+  // 08/12 (relecture) : décision notée dans l'outil qui contredit la décision signée = erreur, jamais un ✅ silencieux
+  if (notee && lueOk && String(notee.reste || '') !== String(lueOk.reste || '') && approbation.affectation) approbation.affectation.erreurs.push(`décision notée dans Mon QG (compte ${notee.reste || '?'}) différente de la décision signée (${lueOk.source} : compte ${lueOk.reste})`);
   // S7
   const decl = await declarationsTVA(op, an, lire);
   const tva = rapprocherTVA(cfg, (r && r.fecTexte) || null, decl.liste, { an, op, nom });
@@ -43,12 +50,12 @@ export async function suiviAnnuel(op, cfg, an, { r, comptes = null, lire = async
  *    an + 1, datée ce jour-là au plus tôt) et si an est un exercice dont Mon QG produit le FEC (config › fec › premierExercice) ;
  *  - confirmation au SIE du non-assujettissement à la TVA (société traitée non assujettie, pas encore confirmée).
  * @param {number} an exercice
- * @param {{ aujourdhui?: string, cfgs?: { FCI?: any, CHELSY?: any } }} [o]
+ * @param {{ aujourdhui?: string, cfgs?: Record<string, any> }} [o] cfgs : chiffres par identifiant de société (config/<id>.json)
  */
-export function tachesAnnuelles(an, { aujourdhui = new Date().toISOString().slice(0, 10), cfgs = { FCI, CHELSY } } = {}) {
+export function tachesAnnuelles(an, { aujourdhui = new Date().toISOString().slice(0, 10), cfgs = Object.fromEntries(IDS_SOCIETES.map((id) => [id, chiffresSociete(id)])) } = {}) {
   const out = [];
   const apresCloture = `${an + 1}-01-01`;
-  for (const [op, cfg] of /** @type {[string, any][]} */ ([['fci', cfgs.FCI], ['chelsy', cfgs.CHELSY]])) {
+  for (const [op, cfg] of /** @type {[string, any][]} */ (Object.entries(cfgs))) { // 07/12 (T13) : sociétés de config/gestion.json
     const premier = cfg && cfg.fec && cfg.fec.premierExercice;
     if (typeof premier === 'number' && an >= premier && aujourdhui >= apresCloture) out.push({ ...tacheTestComptaDemat(nomDe(cfg, op), an, op), date: aujourdhui });
     const t = cfg && cfg.tva;

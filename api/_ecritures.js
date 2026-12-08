@@ -3,7 +3,8 @@
 // → FEC conforme (genererFEC) → relu par parseFEC → liasse (liasseIS). Tout en centimes entiers.
 // Jamais de valeur inventée : un compte illisible, un montant illisible ou une écriture déséquilibrée = erreur signalée.
 import { genererFEC, parseFEC } from './_fec.js';
-import { FISCALITE } from './_config.js';
+import { FISCALITE, chiffresSociete } from './_config.js';
+import { moduleSociete } from './_societes_modules.js';
 
 const cts = (/** @type {any} */ v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) : null);
 const eur = (/** @type {number} */ c) => c / 100;
@@ -26,6 +27,17 @@ export function resultatDe(balance) {
  * @param {{ num: string, lib?: string, solde: number }[]} balance soldes de clôture en euros (avec les classes 6 et 7)
  * @param {{ reserveLegale?: number, dividendes?: number, reste?: string, apurerReportANouveau?: boolean }} [decision]
  */
+/**
+ * 08/12 (S5) : décision d'affectation qui ouvre l'exercice an = celle de l'exercice an − 1 lue dans le document signé
+ * (config › approbation › decisionsLues, source obligatoire), sinon celle de l'estimation de la configuration.
+ * @param {any} cfg @param {number} an
+ */
+export function decisionOuverture(cfg, an) {
+  const lue = cfg && cfg.approbation && cfg.approbation.decisionsLues && cfg.approbation.decisionsLues[String(an - 1)];
+  if (lue && String(lue.source || '').trim()) return lue;
+  return (cfg && cfg.estimation && cfg.estimation.ecritures && cfg.estimation.ecritures.affectation) || {};
+}
+
 export function affecter(balance, decision = {}) {
   const erreurs = [], points = [];
   const r = resultatDe(balance); // centimes, négatif = bénéfice
@@ -57,7 +69,7 @@ export function affecter(balance, decision = {}) {
     }
   } else if (r > 0) {
     const dest = decision.reste || '119000';
-    ajoute(dest, 'Report à nouveau (débiteur)', r); lignes.push({ vers: dest, montant: eur(r), libelle: 'Perte au report à nouveau' });
+    const ran = dest.startsWith('119'); ajoute(dest, ran ? 'Report à nouveau (débiteur)' : dest.startsWith('1068') ? 'Autres réserves' : `Compte ${dest}`, r); if (dest.startsWith('106') && (soldes.get(dest)?.c || 0) > 0) points.push({ titre: `Réserves insuffisantes (${dest})`, detail: `La perte rend le compte ${dest} débiteur de ${eur(soldes.get(dest).c)} € : à vérifier avant de signer.` }); lignes.push({ vers: dest, montant: eur(r), libelle: ran ? 'Perte au report à nouveau' : dest.startsWith('106') ? 'Perte imputée sur les réserves' : `Perte imputée sur le compte ${dest}` }); // 08/12 (S5) : libellé selon le compte choisi
   }
   return { resultat: eur(-r), lignes, soldes: [...soldes.values()].filter((x) => x.c !== 0).map((x) => ({ num: x.num, lib: x.lib, solde: eur(x.c) })), erreurs, points };
 }
@@ -132,7 +144,10 @@ export function tenirAnnee({ an, balancePrecedente, decision = {}, operations = 
   // 06/12 (S1) : libellé de compte repris de la balance de l'an dernier quand l'opération n'en porte pas ; numéros continus
   // par journal, dans l'ordre des dates (Test Compta Demat refuse les trous) ; un compte sans libellé reste vide (signalé)
   const libs = new Map((balancePrecedente || []).map((x) => [String(x.num), x.lib || '']));
-  for (const e of ops.ecritures) for (const l of e.lignes) if (!l.compteLib && libs.get(l.compte)) l.compteLib = libs.get(l.compte);
+  // 08/12 (relecture 2e agent, GRAVE) : UN libellé par compte : celui de la balance d'abord (lu), sinon le premier libellé
+  // donné pour ce compte (règle de classement, plan comptable) ; jamais le libellé d'une opération à la place de celui du compte
+  for (const e of ops.ecritures) for (const l of e.lignes) if (!libs.get(l.compte) && l.compteLib) libs.set(l.compte, l.compteLib);
+  for (const e of ops.ecritures) for (const l of e.lignes) if (libs.get(l.compte)) l.compteLib = libs.get(l.compte);
   const fec = genererFEC(numeroter([ouv.ecriture, ...ops.ecritures]), { an });
   const lu = parseFEC(fec.texte);
   const erreurs = [...ouv.erreurs, ...ops.erreurs, ...fec.erreurs, ...(lu.erreurs || [])];
@@ -140,11 +155,11 @@ export function tenirAnnee({ an, balancePrecedente, decision = {}, operations = 
 }
 
 /**
- * Opérations d'une année estimée (config estimation2026) : chaque ligne porte son compte ; contrepartie = la banque
+ * Opérations d'une année estimée (config estimation) : chaque ligne porte son compte ; contrepartie = la banque
  * (ou « contrepartie » de la ligne). Les lignes « fiscal » (parts de SCI) ne sont pas des écritures : elles vont aux
  * réintégrations (case 330), comme le cabinet en 2025.
- * @param {{ charges: any[], produits: any[] }} estimation sortie de estimer2026
- * @param {{ charges: any[], produits: any[] }} config bloc estimation2026 de la configuration (comptes)
+ * @param {{ charges: any[], produits: any[] }} estimation sortie de estimerAnnee
+ * @param {{ charges: any[], produits: any[] }} config bloc estimation de la configuration (comptes)
  * @param {{ an: number, banque: string }} opts
  */
 export function operationsEstimees(estimation, config, { an, banque }) {
@@ -154,7 +169,7 @@ export function operationsEstimees(estimation, config, { an, banque }) {
     if (c.fiscal) { reintegrations.push({ case: c.fiscal, libelle: x.libelle, montant: x.montant }); return; }
     if (!c.compte) { erreurs.push(`« ${x.libelle} » : aucun compte dans la configuration`); return; }
     const autre = c.contrepartie || banque;
-    operations.push({ date: `${an}-12-31`, libelle: x.libelle, montant: x.montant, journal: 'EST', debit: charge ? c.compte : autre, credit: charge ? autre : c.compte });
+    operations.push({ date: `${an}-12-31`, libelle: x.libelle, montant: x.montant, journal: 'EST', piece: `Estimation ${an}`, debit: charge ? c.compte : autre, credit: charge ? autre : c.compte });
   };
   estimation.charges.forEach((x, i) => une(x, config.charges[i] || {}, true));
   estimation.produits.forEach((x, i) => une(x, config.produits[i] || {}, false));
@@ -171,6 +186,12 @@ export function acomptesDus(impotReference) {
   return impotReference > SEUIL_ACOMPTES_IS;
 }
 
+// 08/12 (S1) : libellés du plan comptable général (règlement ANC 2014-03) pour les comptes que Mon QG crée lui-même ; règle
+// générale, pas une donnée de Franck. PieceRef d'une opération de relevé = nom du fichier sans extension (sa source lue).
+const PCG = { '767': 'Produits nets sur cessions de valeurs mobilières de placement' };
+/** @param {any} nom */
+const pieceReleve = (nom) => String(nom || '').replace(/\.(pdf|txt|csv)$/i, '').replace(/[\t\r\n|]/g, ' ').trim() || RELEVE_SANS_NOM;
+const RELEVE_SANS_NOM = 'relevé sans nom (à vérifier)';
 /** dernière date de relevé lue, tous comptes confondus @param {any[]} c */
 const derniere0 = (c) => c.map((x) => x.jusquau).sort().slice(-1)[0];
 
@@ -178,18 +199,19 @@ const derniere0 = (c) => c.map((x) => x.jusquau).sort().slice(-1)[0];
  * Comptabilité de l'année en cours (année estimée) tenue par l'outil pour FCI ou Chelsy : balance de clôture de l'an
  * dernier (config liasse) + opérations de l'estimation. Provisoire tant que les opérations réelles ne sont pas saisies.
  * null si l'année n'est pas l'année estimée ou si la clôture de l'an dernier manque.
- * @param {'fci'|'chelsy'} op
+ * @param {string} op identifiant d'une société de config/gestion.json
  * @param {number} an
  */
 export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) } = {}) {
-  const { FCI, CHELSY } = await import('./_config.js');
-  const cfg = op === 'fci' ? FCI : CHELSY;
-  const mod = op === 'fci' ? await import('./_fci.js') : await import('./_chelsy.js');
+  const cfg = /** @type {any} */ (chiffresSociete(op)); // 07/12 (T13) : chiffres et module de la société lus par son identifiant
+  if (!cfg) return null;
+  const mod = await moduleSociete(op);
+  if (!mod) return null;
   const prec = cfg.liasse && cfg.liasse.annees && cfg.liasse.annees[String(an - 1)];
-  if (!prec || !prec.balance || mod.ANNEE_ESTIMEE !== an || !cfg.estimation2026.ecritures) return null;
-  const est = mod.estimer2026();
-  const banque = cfg.estimation2026.ecritures.banque;
-  const ops = operationsEstimees(est, cfg.estimation2026, { an, banque });
+  if (!prec || !prec.balance || mod.ANNEE_ESTIMEE !== an || !cfg.estimation.ecritures) return null;
+  const est = mod.estimerAnnee();
+  const banque = cfg.estimation.ecritures.banque;
+  const ops = operationsEstimees(est, cfg.estimation, { an, banque });
   // Faille A17 : relevés réels lus → les opérations de banque viennent des relevés ; de l'estimation ne restent que les
   // lignes hors banque (amortissements, intérêts courus des avances).
   const rcfg = /** @type {any} */ (cfg).releves;
@@ -209,7 +231,9 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
       const depart = (prec.balance.find((/** @type {any} */ x) => x.num === c.compte) || {}).solde;
       const ch = enchainer(lus.filter((l) => !l.erreurs.length), { soldeDepart: depart });
       erreursReleves.push(...ch.erreurs.map((e) => `compte ${c.compte} : ${e}`));
-      const cl = classerOperations(ch.releves.flatMap((r) => r.operations), c.regles || rcfg.regles, { banque: c.compte });
+      const cl = classerOperations(ch.releves.flatMap((r) => r.operations.map((/** @type {any} */ o) => ({ ...o, releve: pieceReleve(r.nom) }))), c.regles || rcfg.regles, { banque: c.compte });
+      const sansNom = ch.releves.filter((/** @type {any} */ r) => pieceReleve(r.nom) === RELEVE_SANS_NOM).length;
+      if (sansNom) pointsReleves.push({ titre: `Compte ${c.compte} : ${sansNom} relevé(s) sans nom de fichier`, detail: `Pièce du FEC « ${RELEVE_SANS_NOM} » : retrouver le fichier du relevé dans OneDrive.` });
       const dx = dansExercice(cl.operations, an);
       reels.push(...dx.operations); aClasser.push(...cl.aClasser);
       if (dx.decalees.length) pointsReleves.push({ titre: `Compte ${c.compte} : ${dx.decalees.length} opération(s) de décembre ${an - 1} sur le relevé de janvier`, detail: `Passées au 01/01/${an} (date réelle dans le libellé), pour que le solde du relevé tombe juste : ${dx.decalees.map((o) => o.libelle.slice(0, 60)).join(' ; ')}.` });
@@ -226,7 +250,7 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
     // intérêts courus au 31/12 de l'an dernier : extournés au 1er janvier (les relevés de l'année portent leur versement)
     const courus = (prec.balance.find((/** @type {any} */ x) => x.num === '518000') || {}).solde;
     if (remplace.has('768000') && courus > 0) {
-      operations.push({ date: `${an}-01-01`, libelle: `Extourne des intérêts courus au 31/12/${an - 1}`, montant: courus, debit: '768000', credit: '518000', journal: 'OD' });
+      operations.push({ date: `${an}-01-01`, libelle: `Extourne des intérêts courus au 31/12/${an - 1}`, montant: courus, debit: '768000', credit: '518000', journal: 'OD', piece: `Bilan ${an - 1}` });
       pointsReleves.push({ titre: 'Intérêts courus extournés', detail: `${courus} € courus au 31/12/${an - 1} repris au 1er janvier ; ceux du 31/12/${an} restent à passer à la clôture.` });
     }
     // titres vendus plus cher qu'achetés : le compte de titres finit créditeur → plus-value en 767000 (titres tous vendus)
@@ -236,7 +260,7 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
       const ouvT = Math.round(((prec.balance.find((/** @type {any} */ x) => x.num === num) || {}).solde || 0) * 100);
       if (ouvT + net < 0) {
         const pv = -(ouvT + net) / 100;
-        operations.push({ date: String(derniere0(comptesLus)), libelle: `Plus-value de cession des titres ${num}`, montant: pv, debit: num, credit: '767000', journal: 'OD' });
+        operations.push({ date: String(derniere0(comptesLus)), libelle: `Plus-value de cession des titres ${num}`, montant: pv, debit: num, credit: '767000', creditLib: PCG['767'], journal: 'OD', piece: `Relevés ${num} ${an} (à vérifier)` });
         pointsReleves.push({ titre: `Plus-value sur titres ${num} : ${pv} €`, detail: 'Ventes − achats − valeur au bilan, en supposant tous les titres vendus : à vérifier avec le relevé de titres de fin d’année.' });
       }
     }
@@ -245,12 +269,14 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
     if (aClasser.length) pointsReleves.push({ titre: `${aClasser.length} opération(s) à classer (compte d’attente 471000)`, detail: aClasser.map((o) => `${o.date.split('-').reverse().join('/')} ${o.sens === 'debit' ? '−' : '+'}${o.montant} € ${o.libelle.slice(0, 70)}`).join(' ; ') });
   }
   for (const c of comptes) { const r = parCompte[c.compte] || (releves && releves.nonLu ? releves : null); if (r && r.nonLu) pointsReleves.push({ titre: `Relevés du compte ${c.compte} non lus (OneDrive)`, detail: `${r.erreur} : chiffres tirés de l’estimation.` }); }
-  const t = tenirAnnee({ an, balancePrecedente: prec.balance, decision: /** @type {any} */ (cfg.estimation2026.ecritures).affectation || {}, operations });
+  const t = tenirAnnee({ an, balancePrecedente: prec.balance, decision: decisionOuverture(cfg, an), operations });
   // virements internes : 580000 revient à 0 quand les deux comptes sont lus ; sinon un côté manque
   const vi = t.fec && t.fec.comptes && t.fec.comptes['580000'];
   if (sourceReleves && vi && vi.debit !== vi.credit) pointsReleves.push({ titre: 'Virements internes non soldés (580000)', detail: `écart ${((vi.debit - vi.credit) / 100).toFixed(2)} € : un virement entre comptes n’a été lu que d’un côté (relevé de l’autre compte manquant ou pas encore lu).` });
   // Acomptes d'IS : dus seulement si l'impôt de l'an dernier dépasse 3 000 € (art. 1668 du CGI) ; sinon 0.
-  const impotAvant = cfg.annee2025 && cfg.annee2025.fiscal && cfg.annee2025.fiscal.impot;
+  const clos = cfg[`annee${an - 1}`]; // 07/12 (T13) : bilan de l'année d'avant, plus « annee2025 » écrit en dur
+  const impotAvant = clos && clos.fiscal && clos.fiscal.impot;
   const fiscal = { reintegrations: ops.reintegrations, deficitsAvant: est.deficitsReportes, acomptes: acomptesDus(impotAvant) === false ? 0 : null, distributions: 0 };
-  return { fec: t.fec, texte: t.texte, fiscal, affectation: t.affectation, releves: sourceReleves, points: [...pointsReleves, ...t.points], erreurs: [...ops.erreurs, ...erreursReleves, ...t.erreurs] };
+  // 08/12 (déclaration perso préparée) : opérations RÉELLES seulement (relevés lus, hors estimation « EST »), null sans relevés lus
+  return { reelles: sourceReleves ? operations.filter((o) => o.journal !== 'EST') : null, fec: t.fec, texte: t.texte, fiscal, affectation: t.affectation, releves: sourceReleves, points: [...pointsReleves, ...t.points], erreurs: [...ops.erreurs, ...erreursReleves, ...t.erreurs] };
 }

@@ -46,8 +46,9 @@ const FORMES = {
 };
 const NON_COMPAREES = ['Adresse de connexion', 'Mode de connexion', 'Module concerné', 'Source de paiement'];
 const releve = (buf, o = {}) => releveDuWord(buf, { fichier: 'C:\\Users\\x\\OneDrive\\Bureau\\Collecte compta 2026 - sites et sources v16.docx', dateFichier: new Date('2026-12-06T18:05:00Z'), quand: QUAND, ...o });
+const REGLAGES = (() => { const c = { window: {} }; vm.runInNewContext(lire('public/reglages.js'), c); return c.window.QG_REGLAGES; })();
 const page = (word) => {
-  const ctx = { globalThis: {} };
+  const ctx = { globalThis: { QG_REGLAGES: REGLAGES } }; // 07/12 (T13) : réglages des écrans (public/reglages.js)
   vm.runInNewContext(lire('public/sites.js'), ctx);
   return ctx.globalThis.QGSites.html({ colonnes: COLONNES.map(([cle, titre]) => ({ cle, titre })), modules: ['fci'], sites: [], casesSansSite: 0, word });
 };

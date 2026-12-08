@@ -6,6 +6,7 @@
 //    H4 (signer, saisir, envoyer, payer) ou « défaut » (demande qu'il n'aurait pas dû avoir), avec sa cause.
 //  - SUI4 : les 3 feux en haut de « Mes comptes » : Ligne d'arrivée, 30 nuits, Franck seulement H1-H4.
 import { listeEtat, valeurEtat } from './_etat.js';
+import { IDS_SOCIETES, PRENOM } from './_config.js';
 
 export const NUITS_VISEES = 30;
 export const HISTORIQUE_NUITS = 60;
@@ -77,16 +78,16 @@ export function feux({ arrivee, vieuxManques = 0, compteur = null, demandes = []
   return [
     { id: 'arrivee', titre: 'Ligne d’arrivée', vert: a100, texte: !toutes ? 'lecture en cours' : a100 ? 'les 4 déclarations à 100 %' : [lues.filter((a) => (a.pct ?? 0) < 100).map((a) => `${a.nom} ${a.pct} %`).join(', '), vieuxManques ? `${vieuxManques} papier${vieuxManques > 1 ? 's' : ''} en manque depuis plus de 30 j` : ''].filter(Boolean).join(' ; ') },
     { id: 'nuits', titre: `${NUITS_VISEES} nuits sans alerte`, vert: n >= NUITS_VISEES, texte: compteur ? `${n} / ${NUITS_VISEES}${compteur.derniere ? ` · dernière alerte le ${compteur.derniere.split('-').reverse().join('/')} : ${compteur.derniereCause}` : ''}` : 'compteur pas encore lancé' },
-    { id: 'demandes', titre: 'Franck seulement H1-H4', vert: !defauts.length, texte: defauts.length ? `${defauts.length} demande${defauts.length > 1 ? 's' : ''} « défaut » en 30 j (${[...new Set(defauts.map((d) => d.cause))].join(', ')})` : '0 demande « défaut » en 30 j' }
+    { id: 'demandes', titre: `${PRENOM} seulement H1-H4`, vert: !defauts.length, texte: defauts.length ? `${defauts.length} demande${defauts.length > 1 ? 's' : ''} « défaut » en 30 j (${[...new Set(defauts.map((d) => d.cause))].join(', ')})` : '0 demande « défaut » en 30 j' }
   ];
 }
 
 // ---------- Robot (op garde, quoi=bilan-nuit) ----------
 /**
  * Lit l'état, juge la nuit, écrit `nuit:<date>` et `compteur-nuits`. Dépendances injectables (tests).
- * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, robotsEnPanne?: () => Promise<any[]>, echeancesDuJour?: () => Promise<any[]>, archivesImpots?: () => Promise<{ nom: string, dossier: string }[]>, alertesAgenda?: () => Promise<{ quoi: string, bloquante: boolean }[]>, boites?: () => Promise<{ decl: string, message: string, bloquant: boolean }[]>, sourcesControle?: (o: { an: number }) => Promise<any>, controle?: (o: any) => Promise<any>, delaiArchivesMs?: number, delaiControleMs?: number, maintenant?: number }} [o]
+ * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, robotsEnPanne?: () => Promise<any[]>, echeancesDuJour?: () => Promise<any[]>, archivesImpots?: () => Promise<{ nom: string, dossier: string }[]>, alertesAgenda?: () => Promise<{ quoi: string, bloquante: boolean }[]>, boites?: () => Promise<{ decl: string, message: string, bloquant: boolean }[]>, sourcesControle?: (o: { an: number }) => Promise<any>, controle?: (o: any) => Promise<any>, delaiArchivesMs?: number, delaiControleMs?: number, notifier?: () => Promise<any>, maintenant?: number }} [o]
  */
-export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, archivesImpots, alertesAgenda, boites, sourcesControle, controle, delaiArchivesMs = 20000, delaiControleMs, maintenant = Date.now() } = {}) {
+export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, archivesImpots, alertesAgenda, boites, sourcesControle, controle, delaiArchivesMs = 20000, delaiControleMs, notifier, maintenant = Date.now() } = {}) {
   const s = await import('./_souvenirs.js');
   const lit = lire || s.etatLire, ecrit = ecrire || s.etatEcrire;
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(maintenant));
@@ -95,7 +96,8 @@ export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, 
     const { coeurActif } = await import('./_coeur/robots.js');
     if (!coeurActif()) return [];
     const k = (await import('./_coeur/index.js')).coeur({ qui: 'bilan-nuit' });
-    return (await k.base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => t.source === 'garde').map((t) => ({ titre: t.titre, date: t.date }));
+    const technique = await (await import('./_coeur/technique.js')).ouvertesTechniques(k.base); // TAC2 : alertes des robots, hors liste
+    return [...(await k.base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => t.source === 'garde'), ...technique].map((t) => ({ titre: t.titre, date: t.date }));
   })();
   const ech = echeancesDuJour ? await echeancesDuJour() : await (async () => {
     const { CALENDRIER } = await import('./_config.js'); const { echeances } = await import('./_calendrier.js');
@@ -131,7 +133,9 @@ export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, 
   const compteur = compteurSuivant(ancien, nuit, date);
   await ecrit(`nuit:${date}`, { ...nuit, quand: new Date(maintenant).toISOString() });
   await ecrit('compteur-nuits', compteur);
-  return { ok: true, date, ...nuit, compteur: { n: compteur.n, derniere: compteur.derniere, derniereCause: compteur.derniereCause } };
+  // point 34 (V4, 07/12) : le résumé du jour part en notification (sans contenu) sur le téléphone ; un échec ne casse pas le bilan
+  const notification = await (notifier || (async () => (await import('./_push.js')).notifierTelephones()))().catch((e) => ({ ok: false, erreurs: [String(e.message).slice(0, 120)] }));
+  return { ok: true, date, ...nuit, compteur: { n: compteur.n, derniere: compteur.derniere, derniereCause: compteur.derniereCause }, notification };
 }
 
 // P9 (06/12) : déclaration et avis introuvables dans OneDrive après leur date normale (mineure). OneDrive n'est appelé que si une
@@ -169,6 +173,6 @@ export async function feuxEcran({ arrivee, vieuxManques = 0, an = null, lire, ec
   const [compteur, demandes] = await Promise.all([lit('compteur-nuits').then(valeurEtat).catch(() => null), listeEtat('demandes-defaut', lit)]);
   if (arrivee.length && arrivee.every((a) => a.pct !== null)) await ecrit('arrivee', { lignes: arrivee, vieuxManques, quand: new Date(maintenant).toISOString() }).catch(() => {});
   // T9 : signatures de l'année en cours (la Ligne d'arrivée n'est à 100 % que si la feuille est signée)
-  const signatures = an ? Object.fromEntries(await Promise.all(['lmnp', 'perso', 'fci', 'chelsy'].map(async (d) => [d, await lit(`signature:${d}:${an}`).then(valeurEtat).catch(() => null)]))) : {};
+  const signatures = an ? Object.fromEntries(await Promise.all(['lmnp', 'perso', ...IDS_SOCIETES].map(async (d) => [d, await lit(`signature:${d}:${an}`).then(valeurEtat).catch(() => null)]))) : {};
   return { feux: feux({ arrivee, vieuxManques, compteur, demandes: demandes.liste, maintenant }), nuits: (compteur && compteur.nuits) || [], signatures };
 }

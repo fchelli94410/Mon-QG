@@ -4,17 +4,18 @@
 // Chiffres lus dans les documents OneDrive (avis et déclarations), règles fiscales écrites ici. Aucun calcul par l'IA.
 
 import { BASE as BASE_COMMUNE, repartir, valeur, lireMontantFr } from './_commun.js';
-import { PERSO as CONFIG_PERSO, FISCALITE, CALENDRIER } from './_config.js';
+import { PERSO as CONFIG_PERSO, FISCALITE, CALENDRIER, SOCIETE_GERANT, PRENOM } from './_config.js';
+import { casesDeficitsLMNP } from './_declaration_controles.js';
 import { echeances } from './_calendrier.js';
 import { avantDepot } from './_avant_depot.js';
 import { declarations2044 } from './_foncier.js';
 import { etatDri3916 } from './_dri3916.js';
 import { comparaisons } from './_comparer_cases.js';
 import { reglesAVerifier, suiviLoiFinances } from './_veille.js';
-const P26 = CONFIG_PERSO.annee2026;
 // 04/12 (audit M10) : années tirées de la configuration (la plus récente « anneeAAAA » = année estimée), plus écrites en dur
 export const ANNEE_ESTIMEE = Math.max(...Object.keys(CONFIG_PERSO).filter((k) => /^annee\d{4}$/.test(k)).map((k) => Number(k.slice(5))));
 export const ANNEE_CLOSE = ANNEE_ESTIMEE - 1;
+const P26 = CONFIG_PERSO[`annee${ANNEE_ESTIMEE}`]; // 07/12 (T13) : bloc de l'année estimée, plus « annee2026 » écrit en dur
 
 // Barème des revenus 2025 (loi de finances 2026, service-public.fr) ; sert aussi d'estimation pour 2026 tant que le barème 2026 n'est pas voté.
 export const BAREME = FISCALITE.baremeIR; // config/fiscalite.json
@@ -35,25 +36,27 @@ export function avecReduction(impotNet, reduction) {
 }
 
 // ---------- 2025 : déclaration déposée le 03/06/2026, avis du 08/07/2026 ----------
-export const ANNEE_2025 = CONFIG_PERSO.annee2025; // config/perso.json (déclaration et avis lus dans les documents)
+export const DONNEES_CLOSE = CONFIG_PERSO[`annee${ANNEE_CLOSE}`]; // config/perso.json (déclaration et avis lus dans les documents)
 
 // ---------- 2026 : revenus connus au 20/11/2026 ----------
-// Loyers nets Montévrain (F2 + parking) d'une année : ceux de 2025 (15 €, déclaration), corrigés de l'écart des frais du prêt LCL.
+// Loyers nets de la location nue (config/perso.json › foncier ; ex. Montévrain F2 + parking) d'une année : ceux de 2025 (15 €, déclaration), corrigés de l'écart des frais du prêt LCL.
 // Les frais du prêt viennent de la base commune (api/_commun.js) : un chiffre corrigé là change aussi ce calcul.
 // 2025 : seule la part du F2 a été déduite (5 226 € d'intérêts + 808 € d'assurance) ; la part du parking (3,17 %) ne l'a pas été.
-const fraisPret = (base, a, lots, ids = ['lcl_montevrain_interets', 'lcl_montevrain_assurance']) =>
+const GC = /** @type {any} */ (CONFIG_PERSO).gerantCommun || {}, SG = SOCIETE_GERANT ? SOCIETE_GERANT.court : 'la société'; // 07/12 (T13) : lignes de la base (config/perso.json) et société du gérant (config/gestion.json)
+const FONCIER = /** @type {any} */ (CONFIG_PERSO).foncier || {}; // 07/12 (T13) : config/perso.json (libellé, lignes du prêt, lots)
+const fraisPret = (base, a, lots, ids = [FONCIER.pretInterets, FONCIER.pretAssurance].filter(Boolean)) =>
   ids.reduce((s, id) => { const r = repartir(base, id, a) || {}; return s + lots.reduce((t, q) => t + (r[q] || 0), 0); }, 0);
-export function loyersMontevrain(base, an) {
-  return Math.round(P26.loyersMontevrain2025 + fraisPret(base, ANNEE_CLOSE, ['f2']) - fraisPret(base, an, ['f2', 'parking']));
+export function loyersFonciers(base, an) {
+  return Math.round(P26.loyersFonciersClos + fraisPret(base, ANNEE_CLOSE, FONCIER.lotsClos || []) - fraisPret(base, an, FONCIER.lots || []));
 }
-// Intérêts d'emprunt déduits des loyers Montévrain de l'année : sert à isoler la part « intérêts » d'un déficit foncier (CGI art. 156, I, 3°)
-export const interetsMontevrain = (base, an) => Math.round(fraisPret(base, an, ['f2', 'parking'], ['lcl_montevrain_interets']));
+// Intérêts d'emprunt déduits des loyers de la location nue de l'année : sert à isoler la part « intérêts » d'un déficit foncier (CGI art. 156, I, 3°)
+export const interetsFonciers = (base, an) => Math.round(fraisPret(base, an, FONCIER.lots || [], [FONCIER.pretInterets].filter(Boolean)));
 const fr = (n) => Math.round(n).toLocaleString('fr-FR');
 // 04/12 (audit 2, CGI art. 1736) : amende d'un compte à l'étranger non déclaré : 1 500 € (banque), 750 € (actifs numériques, 1 500 € au-delà de 50 000 €)
 const AMENDES = FISCALITE.amendesComptesEtranger;
 const amendeCompte = (c) => (c.crypto ? `${fr(AMENDES.compteActifsNumeriques)} € d’amende sinon, ${fr(AMENDES.compteActifsNumeriquesGros)} € si le compte dépasse ${fr(AMENDES.seuilGros)} €` : `${fr(AMENDES.compteBancaire)} € d’amende sinon`);
-export function annee2026(base = BASE_COMMUNE) {
-  const per = valeur(base, 'per_ag2r', ANNEE_ESTIMEE); // AG2R, payé par FCI, déduit du revenu de gérant
+export function anneeEstimee(base = BASE_COMMUNE) {
+  const per = valeur(base, /** @type {any} */ (CONFIG_PERSO).perCommun, ANNEE_ESTIMEE); // 07/12 (T13) : ligne lue dans config/perso.json ; plan retraite payé par FCI, déduit du revenu de gérant
   // 04/12 (audit M12) : revenus financiers (intérêts, dividendes, plus-values) de l'année, taxés au PFU.
   // Lignes « revenusCapitaux » (intérêts, dividendes) et « plusValuesCapitaux » (plus-values, crypto) de config/perso.json (annee2026),
   // 0 tant qu'elles ne sont pas remplies : jamais de montant inventé.
@@ -65,20 +68,21 @@ export function annee2026(base = BASE_COMMUNE) {
   return {
     connus: [
       { ...P26.allocation },
-      { libelle: `Loyers Montévrain F2 et parking (estimation : comme ${ANNEE_CLOSE}, mais presque sans intérêts d’emprunt en ${ANNEE_ESTIMEE})`, montant: loyersMontevrain(base, ANNEE_ESTIMEE), abattement: false, interetsEmprunt: interetsMontevrain(base, ANNEE_ESTIMEE), loyersBruts: Number(/** @type {any} */ (P26).loyersBrutsMontevrain2025) || 0 }
+      { libelle: `${FONCIER.libelle} (estimation : comme ${ANNEE_CLOSE}, mais presque sans intérêts d’emprunt en ${ANNEE_ESTIMEE})`, montant: loyersFonciers(base, ANNEE_ESTIMEE), abattement: false, interetsEmprunt: interetsFonciers(base, ANNEE_ESTIMEE), loyersBruts: Number(/** @type {any} */ (P26).loyersBrutsFonciersClos) || 0 }
     ],
     // 20/11 : en 2025, FCI a versé 2 578 € de salaire mais 26 439 € de cotisations, comptées aussi dans le revenu de gérant (27 655 €)
-    noteGerant: `Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En ${ANNEE_CLOSE} : ${valeur(base, 'gerant_fci_salaire', ANNEE_CLOSE).toLocaleString('fr-FR')} € de salaire et ${valeur(base, 'gerant_fci_cotisations', ANNEE_CLOSE).toLocaleString('fr-FR')} € de cotisations payées par FCI, pour ${String(P26.revenuGerantDeclare2025).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} € déclarés (écart de ${(valeur(base, 'gerant_fci_salaire', ANNEE_CLOSE) + valeur(base, 'gerant_fci_cotisations', ANNEE_CLOSE) - P26.revenuGerantDeclare2025).toLocaleString('fr-FR')} €, une partie des cotisations étant déductible). Sans salaire en ${ANNEE_ESTIMEE}, il resterait environ ${fr(P26.revenuGerantSansSalaire)} € de revenu de gérant après le plan retraite (cotisations non déductibles), soit ${fr(P26.revenuGerantSansSalaire + per)} € avant.`,
+    noteGerant: `Les cotisations payées par ${SG} (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En ${ANNEE_CLOSE} : ${valeur(base, GC.salaire, ANNEE_CLOSE).toLocaleString('fr-FR')} € de salaire et ${valeur(base, GC.cotisations, ANNEE_CLOSE).toLocaleString('fr-FR')} € de cotisations payées par ${SG}, pour ${String(P26.revenuGerantDeclareClos).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} € déclarés (écart de ${(valeur(base, GC.salaire, ANNEE_CLOSE) + valeur(base, GC.cotisations, ANNEE_CLOSE) - P26.revenuGerantDeclareClos).toLocaleString('fr-FR')} €, une partie des cotisations étant déductible). Sans salaire en ${ANNEE_ESTIMEE}, il resterait environ ${fr(P26.revenuGerantSansSalaire)} € de revenu de gérant après le plan retraite (cotisations non déductibles), soit ${fr(P26.revenuGerantSansSalaire + per)} € avant.`,
     revenuGerantSansSalaire: P26.revenuGerantSansSalaire, // audit FCI du 20/11 : CSG non déductible + prévoyance et mutuelle au-delà du plafond Madelin (APRÈS PER)
     per,
     pinel: P26.pinel,
+    conseil: P26.conseil || null, conseilRelance: P26.conseilRelance || null, // 07/12 (T13) : conseil de l'année et date de relance, écrits dans les réglages
     revenusCapitaux,
     plusValuesCapitaux,
     comptesEtranger,
     aCompleter
   };
 }
-export const ANNEE_2026 = annee2026();
+export const DONNEES_ESTIMEE = anneeEstimee();
 
 // Estimation de l'impôt 2026 pour un revenu de gérant donné (case 1GB, après cotisations sociales)
 // Déduction forfaitaire de 10 % (salaires, allocations, gérant art. 62) : minimum et plafond indexés (config/fiscalite.json)
@@ -113,7 +117,7 @@ export function lireRevenu(v) {
 }
 // 04/12 (audit M4) : revenuGerant = revenu de gérant AVANT déduction du plan retraite (PER), partout (premier affichage,
 // bouton « Calculer », API ?gerant=). perDeduit:true reste possible pour un revenu déjà net du PER, mais l'écran ne s'en sert plus.
-export function estimer2026(revenuGerant, d = ANNEE_2026, { perDeduit = false } = {}) {
+export function estimerAnnee(revenuGerant, d = DONNEES_ESTIMEE, { perDeduit = false } = {}) {
   const gerant = lireRevenu(revenuGerant);
   const avecAbattement = Math.max(0, gerant - (perDeduit ? 0 : d.per)) + d.connus.filter((x) => x.abattement).reduce((s, x) => s + x.montant, 0);
   const fonciers = d.connus.filter((x) => !x.abattement);
@@ -146,8 +150,8 @@ export function estimer2026(revenuGerant, d = ANNEE_2026, { perDeduit = false } 
     deficitFoncier: deficit, totalAPayer };
 }
 // Plus petit revenu de gérant (à 100 € près, avant PER) qui utilise toute la réduction Pinel
-export function revenuPourPinel(d = ANNEE_2026) {
-  for (let g = 0; g <= 200000; g += 100) if (estimer2026(g, d).pinelPerdu === 0) return g;
+export function revenuPourPinel(d = DONNEES_ESTIMEE) {
+  for (let g = 0; g <= 200000; g += 100) if (estimerAnnee(g, d).pinelPerdu === 0) return g;
   return null;
 }
 
@@ -168,9 +172,9 @@ export function rejouerAvis(a, { pinel } = {}) {
 }
 
 export function etatPerso(base = BASE_COMMUNE) {
-  const controle = impotBareme(ANNEE_2025.revenuImposable).net; // doit redonner l'impôt de l'avis
-  const corrige = avecReduction(ANNEE_2025.avis.impot, ANNEE_2025.pinel);
-  const d = annee2026(base);
+  const controle = impotBareme(DONNEES_CLOSE.revenuImposable).net; // doit redonner l'impôt de l'avis
+  const corrige = avecReduction(DONNEES_CLOSE.avis.impot, DONNEES_CLOSE.pinel);
+  const d = anneeEstimee(base);
   const e = {
     maj: new Date().toISOString(),
     bareme: BAREME.annee,
@@ -178,15 +182,108 @@ export function etatPerso(base = BASE_COMMUNE) {
     d2044: declarations2044(CONFIG_PERSO), // 05/12 (faille A06) : 2044 case par case, contrôlée sur la déclaration déposée
     dri3916: etatDri3916(CONFIG_PERSO), // 05/12 (faille A07) : DRI et 3916 case par case, contrôlés sur la déclaration déposée
     regles: reglesAVerifier(FISCALITE, ANNEE_ESTIMEE, new Date().toISOString().slice(0, 10)), // 05/12 (faille A10) : règles à revérifier
-    loiFinances: suiviLoiFinances(FISCALITE.loiFinances2027, new Date().toISOString().slice(0, 10)), // 05/12 (faille A11)
+    loiFinances: suiviLoiFinances(FISCALITE.loiFinances, new Date().toISOString().slice(0, 10)), // 05/12 (faille A11)
     calendrier: echeances(CALENDRIER, new Date().toISOString().slice(0, 10), { perso: CONFIG_PERSO }), // 05/12 (faille A12)
     comparaisons: comparaisons(CONFIG_PERSO), // 05/12 (faille A08) : cases N-1 absentes en N signalées
     aVerifier: Object.entries(CONFIG_PERSO).flatMap(([k, v]) => (/^annee\d{4}$/.test(k) && Array.isArray(/** @type {any} */ (v).aVerifier) ? /** @type {any} */ (v).aVerifier.map((texte) => ({ annee: Number(k.slice(5)), texte })) : [])), // 06/12 (P7)
-    a2025: { ...ANNEE_2025, controle, controleOk: controle === ANNEE_2025.avis.impot, avecPinel: corrige, rejoue: rejouerAvis(ANNEE_2025), rejoueAvecPinel: rejouerAvis(ANNEE_2025, { pinel: ANNEE_2025.pinel }) },
+    anClos: { ...DONNEES_CLOSE, controle, controleOk: controle === DONNEES_CLOSE.avis.impot, avecPinel: corrige, rejoue: rejouerAvis(DONNEES_CLOSE), rejoueAvecPinel: rejouerAvis(DONNEES_CLOSE, { pinel: DONNEES_CLOSE.pinel }) },
     // 04/12 (audit M4) : même sens que le formulaire : revenu de gérant AVANT PER (1 500 € après PER + le PER)
-    a2026: { ...d, sansSalaire: estimer2026(d.revenuGerantSansSalaire + d.per, d), cible: revenuPourPinel(d) }
+    anEstime: { ...d, sansSalaire: estimerAnnee(d.revenuGerantSansSalaire + d.per, d), cible: revenuPourPinel(d) }
   };
   // 05/12 (faille A15) : contrôle avant dépôt, année à déclarer puis année déposée (ce que le contrôle y aurait trouvé)
   const jour = new Date().toISOString().slice(0, 10);
   return { ...e, avantDepot: [ANNEE_ESTIMEE, ANNEE_CLOSE].map((an) => avantDepot({ ...e, regles: reglesAVerifier(FISCALITE, an, jour), loiFinances: an === ANNEE_ESTIMEE ? e.loiFinances : null }, an)) };
+}
+
+// Déclaration des revenus de l'année en cours, préparée AVANT le dépôt (08/12/2026, n° 6 de Franck : « déclaration 2026 »).
+// Règle de Franck (08/12) : l'appli suit, valide et calcule même s'il manque un papier. Chaque case vient d'une source lue
+// (registre LMNP, base commune, réglages, chiffre fourni par Franck avec sa date) ; une source absente = case « manquante »,
+// montrée avec ce qu'il faut fournir, jamais un chiffre deviné, et elle ne bloque pas le calcul des autres cases.
+// Fonction pure (tests/perso-preparee.test.js) : l'appelant (api/_signature.js › feuillePerso) lui passe la liasse LMNP lue.
+
+const eurosDeCentimes = (c) => (c == null || !Number.isFinite(Number(c)) ? null : Math.round(Number(c) / 100));
+
+/**
+ * @param {{ an: number, annee: any,
+ *   lmnp?: { d2042?: Record<string, number|null>, debut?: { an: number|null, montant: number }[] | null, source?: string, erreur?: string } | null,
+ *   gerance?: { societe: string, remuneration: number, cotisations: number, jusquau?: string, erreur?: string }[] | null, aujourdhui?: string }} o
+ *   gerance = comptes de l'année de chaque société gérée (euros, opérations réelles seulement) ; aujourdhui AAAA-MM-JJ
+ *   annee = config/perso.json › anneeAAAA ;
+ *   lmnp.d2042 et lmnp.debut en CENTIMES (liasse et registre LMNP, api/_lmnp.js)
+ * @returns {{ cases: Record<string, number|boolean>, sources: Record<string, string>, manquants: { case: string, texte: string }[], provisoire: string|null }}
+ */
+export function casesPreparees({ an, annee, lmnp = null, gerance = null, aujourdhui = new Date().toISOString().slice(0, 10) }) {
+  const a = annee || {}, cases = /** @type {Record<string, number|boolean>} */ ({}), sources = /** @type {Record<string, string>} */ ({}), manquants = [];
+  const poser = (k, v, src) => { cases[k] = v; sources[k] = src; };
+  const manque = (k, texte) => manquants.push({ case: k, texte });
+  // chiffres fournis par Franck, au plus près du réel, chacun daté (config/perso.json › anneeAAAA.fournis)
+  const fournis = a.fournis || {};
+  const fourni = (k) => { const f = fournis[k]; return f && f.montant != null && f.le ? f : null; };
+  const deFranck = (k, f) => poser(k, f.montant, `chiffre fourni par ${PRENOM} le ${f.le}${f.note ? ` (${f.note})` : ''}`);
+
+  // 1AP : allocation chômage (France Travail), lue dans les réglages (versement daté)
+  const al = a.allocation;
+  if (al && Number(al.montant) > 0) poser('1AP', Number(al.montant), `réglages : ${al.libelle || 'allocation'}`);
+  // 1GB : rémunération de gérant de TOUTES les sociétés gérées, tirée des comptes de l'année (opérations réelles des relevés) ;
+  // tout à 0 = 0 ; sinon la part imposable (cotisations en partie déductibles) n'est pas calculée ici : case manquante, chiffres montrés
+  const f1 = fourni('1GB');
+  if (f1) deFranck('1GB', f1);
+  else if (!gerance || !gerance.length) manque('1GB', `rémunération de gérant ${an} : comptes des sociétés non lus`);
+  else {
+    const ko = gerance.filter((g) => g.erreur), eu = (n) => `${Math.round(n).toLocaleString('fr-FR').replace(/\u202f/g, ' ')} €`;
+    const detail = gerance.filter((g) => !g.erreur).map((g) => `${g.societe} : rémunération ${eu(g.remuneration)}, cotisations ${eu(g.cotisations)} (relevés lus jusqu'au ${g.jusquau || '?'})`).join(' ; ');
+    if (ko.length) manque('1GB', `rémunération de gérant ${an} : ${ko.map((g) => `${g.societe} ${g.erreur}`).join(' ; ')}${detail ? ` ; ${detail}` : ''}`);
+    else if (gerance.every((g) => !g.remuneration && !g.cotisations)) poser('1GB', 0, `comptes ${an} des sociétés gérées (opérations réelles) : ${detail}`);
+    else manque('1GB', `rémunération de gérant ${an} à faire calculer (part des cotisations non déductible) : ${detail}`);
+  }
+  // DSAE / DSEC : déclaration des revenus des indépendants
+  for (const [k, texte] of [
+    ['DSEC', `rémunération de gérant ${an} brute de cotisations (DRI) : à fournir (attestation Urssaf ${an} ou grand livre ${an})`]]) {
+    const f = fourni(k); if (f) deFranck(k, f); else manque(k, texte);
+  }
+  if (fournis.DSAE && fournis.DSAE.le && fournis.DSAE.montant !== undefined) deFranck('DSAE', fournis.DSAE); else manque('DSAE', `affiliation au régime des indépendants en ${an} : à confirmer`);
+
+  // 4BA : revenus fonciers (location nue) de l'année : jamais estimés (relecture 08/12 : une estimation n'est pas une valeur lue) ;
+  // chiffre fourni par Franck (daté) ou 2044 de l'année, sinon manquant
+  const f4 = fourni('4BA');
+  if (f4) deFranck('4BA', f4); else manque('4BA', `revenus fonciers ${an} : 2044 à préparer avec les loyers encaissés et les charges payées en ${an}`);
+
+  // 5NA / 5NY et 5GA à 5GJ : liasse LMNP et registre des déficits de l'année (onglet Reports)
+  if (lmnp && lmnp.d2042) {
+    const na = eurosDeCentimes(lmnp.d2042['5NA']), ny = eurosDeCentimes(lmnp.d2042['5NY']);
+    if (na != null) poser('5NA', na, lmnp.source || `liasse LMNP ${an} (registre)`);
+    else manque('5NA', `résultat LMNP ${an} : case 5NA vide dans la liasse`);
+    if (ny) poser('5NY', ny, lmnp.source || `liasse LMNP ${an} (registre)`);
+  } else manque('5NA', `résultat LMNP ${an} : ${lmnp && lmnp.erreur ? lmnp.erreur : 'liasse LMNP non lue'}`);
+  if (lmnp && Array.isArray(lmnp.debut)) {
+    const parCase = casesDeficitsLMNP(an);
+    // correspondance case / année lue sur la 2042 C PRO des seules années de la règle : sinon « à vérifier » (relecture 08/12)
+    const regle = /** @type {any} */ (FISCALITE).casesDeficitsLMNP || {};
+    const aVerifier = (regle.annees || []).includes(an) ? '' : ` ; à vérifier sur la 2042 C PRO des revenus ${an} (correspondance lue pour ${(regle.annees || []).join(', ') || 'aucune année'})`;
+    for (const [k, y] of Object.entries(parCase)) {
+      const m = eurosDeCentimes(lmnp.debut.filter((x) => x.an === y).reduce((s, x) => s + (Number(x.montant) || 0), 0));
+      if (m) poser(k, m, `registre LMNP ${an}, onglet Reports (déficit de ${y} restant au 1er janvier)${aVerifier}`);
+    }
+    const hors = lmnp.debut.filter((x) => x.an != null && x.montant && !Object.values(parCase).includes(x.an));
+    if (hors.length) manque('5GA-5GJ', `déficits LMNP d'années hors des 10 cases (${hors.map((x) => x.an).join(', ')}) : année à vérifier dans l'onglet Reports`);
+    const sans = lmnp.debut.filter((x) => x.an == null && x.montant);
+    if (sans.length) manque('5GA-5GJ', `déficits LMNP sans année d'origine dans le registre : année à écrire dans l'onglet Reports`);
+  } else manque('5GA-5GJ', `déficits LMNP des années passées : registre ${an} non lu`);
+
+  // 7JW : réduction Pinel (report annuel), lue dans la déclaration de l'an passé et les réglages
+  const pinel = Number(a.pinel) || 0;
+  if (pinel) poser('7JW', pinel, `réglages (config/perso.json › annee${an}.pinel)`);
+
+  // 8UU : comptes à l'étranger (3916)
+  const etr = (a.comptesEtranger || []).filter((c) => c.aDeclarer);
+  if (etr.length) poser('8UU', true, `réglages : comptes à déclarer (${etr.map((c) => c.nom).join(', ')})`);
+
+  // revenus financiers, CSG déductible, acomptes : connus en début d'année suivante
+  for (const [k, texte] of [['2TR', `intérêts ${an} : imprimé fiscal unique (IFU) des banques, reçu en février ${an + 1}`],
+    ['6DE', `CSG déductible ${an} : avis d'impôt ${an} ou IFU`],
+    ['8HW', `acomptes de prélèvement à la source payés en ${an} : espace impots.gouv (janvier ${an + 1})`]]) {
+    const f = fourni(k); if (f) deFranck(k, f); else manque(k, texte);
+  }
+  // année pas finie : tout est « provisoire », connu au jour du calcul ; recalculé à chaque ouverture, donc juste une fois l'année close
+  return { cases, sources, manquants, provisoire: aujourdhui <= `${an}-12-31` ? aujourdhui : null };
 }

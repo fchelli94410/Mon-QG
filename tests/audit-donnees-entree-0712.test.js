@@ -104,7 +104,7 @@ test('P2 : ligne illisible = inconnu ; déficits d’avant non renseignés = 451
   // 07/12 (relecture F3, M4) : plus de vert global : seules les cases comparées sont nommées ; DRI « vraisemblable », jamais ✅
   assert.match(ecran, /x\.comparee \? `✅ Cases comparées à la déclaration déposée : \$\{x\.controles\.filter\(\(c\) => c\.attendu !== undefined\)/);
   assert.doesNotMatch(ecran, /Chaque case retombe/);
-  assert.match(ecran, /DRI vraisemblable .*aucun calcul indépendant à comparer \(pas vert\)/);
+  assert.match(ecran, /DRI vraisemblable .*règle de calcul de la DSEC pas encore validée.*\(pas vert\)/); // 08/12 (P4) : la DSEC est comparée aux comptes, jamais verte tant que la règle n'est pas validée
   // F2 : travaux d'énergie non renseignés sur un déficit : 4BB et 4BC inconnues, jamais 0
   const def = calculer2044({ immeubles: [{ nom: 'A', lignes: { 211: 5000, 222: 20, 224: 14000, 250: 8000 } }], deficitsAnterieurs: [{ annee: 2024, montant: 'x' }] });
   assert.deepEqual([def.cases['4BB'], def.cases['4BC'], def.cases[434], def.cases[451]], [null, null, null, null]);
@@ -145,7 +145,10 @@ test('S7 : aucune déclaration = inconnu (pas vert) + case de collecte impots.go
   const decl = r.aCollecter.find((a) => a.case === 'fci|comptes|tva');
   assert.ok(decl && caseExiste(decl.case));
   assert.match(decl.ou, /impots\.gouv/);
-  if (FCI.tva.periodicite == null) assert.ok(r.aCollecter.some((a) => /périodicité/.test(a.quoi) && /impots\.gouv/.test(a.ou)));
+  // 07/12 (points 27 et 29) : 2026 a sa périodicité (message de Franck) : plus rien à recopier ; sans elle, à recopier
+  assert.ok(!r.aCollecter.some((a) => /périodicité/.test(a.quoi)));
+  const sans = rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodiciteLue: {} } }, null, [], { an: 2026, op: 'fci', nom: 'FCI' });
+  assert.ok(sans.aCollecter.some((a) => /périodicité/.test(a.quoi) && /impots\.gouv/.test(a.ou)));
   const t = doc('fci', 'comptes', 'tva');
   assert.equal(t.collecte, 'toi');
   assert.doesNotMatch(t.ou, /Fideliance/);
@@ -158,7 +161,7 @@ test('S7 : lignes du FEC absentes : exercice 2026 = écritures de Mon QG (rien �
   assert.deepEqual([r.etat, r.ok, r.aCollecter[0].source, r.aCollecter[0].demander], ['inconnu', null, 'Mon QG', false]);
   const s25 = sourceFEC(FCI, 2025, 'fci');
   assert.deepEqual([s25.source, s25.case], ['cabinet', 'fci|comptes|fec']);
-  assert.match(s25.ou, /mails reçus de Fideliance/);
+  assert.match(s25.ou, /mails reçus du cabinet/);
   assert.match(s25.demander, /seulement si introuvable/);
   assert.equal(sourceFEC({}, 2026).source, 'inconnue');
 });
@@ -336,17 +339,23 @@ test('S7 : périodicité de TVA de FCI lue dans les documents déjà là (CA3 du
   const p24 = periodiciteTVA(FCI.tva, 2024, []);
   assert.equal(p24.valeur, 'trimestrielle');
   assert.match(p24.source, /01\/01\/2024 au 31\/03\/2024.*EDI-TVA 03 2024.*empreinte [0-9a-f]{64}/);
+  // 07/12 (points 27 et 29) : Franck a dit « TVA au trimestre » : 2026 a maintenant sa source ; une année sans source reste inconnue
   const p26 = periodiciteTVA(FCI.tva, 2026, []);
-  assert.equal(p26.valeur, null, '2024 ne vaut pas pour 2026');
-  assert.match(p26.indice, /trimestrielle en 2024.*ne vaut pas pour 2026/);
-  const r = rapprocherTVA(FCI, null, [], { an: 2026 });
+  assert.equal(p26.valeur, 'trimestrielle');
+  assert.match(p26.source, /Franck, message du 07\/12\/2026.*TVA au trimestre/);
+  const p25 = periodiciteTVA(FCI.tva, 2025, []);
+  assert.equal(p25.valeur, null, '2024 ne vaut pas pour 2025');
+  assert.match(p25.indice, /trimestrielle en 2024.*ne vaut pas pour 2025/); // relecture 08/12 : dernière année AVANT celle demandée
+  assert.equal(periodiciteTVA(FCI.tva, 2027, []).valeur, null, '2026 ne vaut pas pour 2027');
+  const sansFranck = { ...FCI.tva, periodiciteLue: { 2024: FCI.tva.periodiciteLue['2024'] } };
+  const r = rapprocherTVA({ ...FCI, tva: sansFranck }, null, [], { an: 2026 });
   const per = r.aCollecter.find((x) => /périodicité/.test(x.quoi));
   assert.equal(per.qui, 'Franck');
   assert.match(per.ou, /jamais/);
   assert.doesNotMatch(JSON.stringify(per), /Fideliance/);
   // une déclaration 2026 chargée (noter_tva) prouve la périodicité de 2026, avec sa source
-  assert.equal(periodiciteTVA(FCI.tva, 2026, [{ periode: '2026-T1', source: '2026-04 CA3 FCI.pdf' }]).valeur, null, 'sans formulaire lu : rien de prouvé');
-  const q = periodiciteTVA(FCI.tva, 2026, [{ periode: '2026-T1', formulaire: 'CA3', source: '2026-04 CA3 FCI.pdf' }]);
+  assert.equal(periodiciteTVA(sansFranck, 2026, [{ periode: '2026-T1', source: '2026-04 CA3 FCI.pdf' }]).valeur, null, 'sans formulaire lu : rien de prouvé');
+  const q = periodiciteTVA(sansFranck, 2026, [{ periode: '2026-T1', formulaire: 'CA3', source: '2026-04 CA3 FCI.pdf' }]);
   assert.deepEqual([q.valeur, /2026-T1.*CA3/.test(q.source)], ['trimestrielle', true]);
 });
 
@@ -375,7 +384,7 @@ test('G4 : FEC 2025 de FCI et Chelsy manquant = « à retrouver » (mails, OneDr
     const c = marquerConnuEtDemande(docDeLAnnee(d, 2025), { periode: '2025', etat: 'manque' }, 2025, [], s, {});
     // F-c : « ou » dit déjà « mails reçus … puis OneDrive » : repris tel quel, sans texte en double
     assert.equal(c.aRetrouver, d.ou, s);
-    assert.match(c.aRetrouver, /^mails reçus de Fideliance.*puis OneDrive/, s);
+    assert.match(c.aRetrouver, /^mails reçus (de|du) [^ ]+.*puis OneDrive/, s);
     assert.doesNotMatch(c.aRetrouver, /mails reçus.*mails reçus/, s);
     assert.ok(!c.aDemander && !c.demande, `${s} : pas de demande`);
     assert.equal(destinataire(docDeLAnnee(d, 2025), COMPTABLE), null, `${s} : aucun brouillon au comptable`);
@@ -390,7 +399,7 @@ test('G4 : FEC 2025 de FCI et Chelsy manquant = « à retrouver » (mails, OneDr
   assert.ok(!marquerConnuEtDemande(docDeLAnnee(doc('fci', 'comptes', 'fec'), 2026), { periode: '2026', etat: 'manque' }, 2026, [], 'fci', {}).aRetrouver);
   const t = textePapiers(['FCI › FEC 2025 : à retrouver (mails reçus, puis OneDrive)'], '2026-12-07');
   assert.match(t.detail, /cherche les papiers à retrouver/);
-  assert.match(t.detail, /Fideliance seulement en dernier recours/);
+  assert.match(t.detail, /le cabinet seulement en dernier recours/);
   assert.doesNotMatch(t.detail, /« prépare les demandes des papiers manquants »/);
 });
 

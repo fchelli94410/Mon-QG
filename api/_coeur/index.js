@@ -4,12 +4,12 @@
 // Chaque changement est inscrit dans l'historique (qui, quand, avant, après) : tout s'explique et s'annule.
 
 import { baseSupabase } from './base.js';
-import { empreinte, comparer, contactCle, hash, mots } from './texte.js';
-import { jourParis, ajouterJours } from './dates.js';
+import { empreinte, cleTexte, comparer, contactCle, hash, mots } from './texte.js';
+import { jourParis, ajouterJours, joursOuvres } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement, relancesADecider } from './regles.js';
 import { jugerDoublon, choisirDossier } from './juge.js';
 import { lireReponse, titreRepondre, echecLecture, lectureRatee } from './lecteur.js';
-import { guichet, brancheCoach, choixReel } from './guichet.js';
+import { guichet, brancheCoach, choixReel } from './guichet.js'; import { PRENOM } from '../_config.js';
 
 export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg', juge = jugerDoublon, choisir = choisirDossier, lire = lireReponse } = {}) {
   const trace = async (table, element, action, avant, apres, par = qui) => {
@@ -38,7 +38,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     return { ligne, cree };
   }
   let g = null;
-  const leGuichet = () => g || (g = guichet({ base, trace, aujourdhui, inserer: insererQuestion, executer: (a, ch) => executer(a, ch), repondre: (id, ch) => repondre(id, ch), noterDefaut: (d) => import('../_bilan_nuit.js').then((m) => m.noterDefaut(d)) }));
+  const leGuichet = () => g || (g = guichet({ base, trace, aujourdhui, inserer: insererQuestion, executer: (a, ch) => executer(a, ch), creerTache: (d) => creerTache(d), repondre: (id, ch) => repondre(id, ch), noterDefaut: (d) => import('../_bilan_nuit.js').then((m) => m.noterDefaut(d)) }));
   const poserQuestion = (d) => leGuichet().poser(d);
 
   async function repondre(idQuestion, choix, { avant = /** @type {Function | null} */ (null) } = {}) {
@@ -55,7 +55,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       const resultat = await executer(q.action, choix);
       await trace('qg_questions', q.id, 'repondue', null, { choix });
       // F : réponse notée tout de suite au journal et sur la fiche du sujet ; vaut aussi pour les questions rattachées
-      await leGuichet().apresReponse(prise, choix, { par: qui === 'claude' ? 'Franck (via Claude)' : 'Franck' }).catch((e) => console.warn('après réponse', e.message));
+      await leGuichet().apresReponse(prise, choix, { par: qui === 'claude' ? `${PRENOM} (via Claude)` : `${PRENOM}` }).catch((e) => console.warn('après réponse', e.message));
       return { question: prise, resultat, avant: avantRes };
     } catch (e) {
       // l'action a échoué : la question est rendue, Franck pourra répondre à nouveau
@@ -84,7 +84,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       case 'reunir_relances':
         return oui ? reunirRelances(action.garder, action.retirer) : { rien: true };
       case 'fermer_relance':
-        return oui ? fermerRelance(action.relance, 'reponse', action.mail || null) : { rien: true };
+        return !oui ? { rien: true, brouillon_relance: action.relance } : action.element ? (await import('./ecrire2.js')).cocherElement({ base, action, jour: aujourdhui(), fermer: () => fermerRelance(action.relance, 'reponse', action.mail || null) }) : fermerRelance(action.relance, 'reponse', action.mail || null);
       case 'creer_relance':
         return oui ? creerRelance({ ...action.donnees, forcer: true }) : { rien: true };
       case 'etape_dossier': {
@@ -118,7 +118,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         if (choix === 'Attendre 2 semaines') return reporterRelance(action.relance, ajouterJours(aujourdhui(), 14));
         if (choix === 'Appeler') {
           await reporterRelance(action.relance, prochaineRelanceParDefaut(aujourdhui()));
-          return creerTache({ titre: `Appeler ${action.qui || ''} : ${action.objet || ''}`.replace(/\s+:/, ' :').slice(0, 120), date: ajouterJours(aujourdhui(), 1), dossier_id: action.dossier || null, source: 'decision', source_id: `appel:${action.relance}:${aujourdhui()}`, forcer: true });
+          return creerTache({ titre: `Appeler ${action.qui || 'ton contact'} pour ${action.objet || ''}`.trim().slice(0, 120), date: aujourdhui() /* REL7, spec § 4.10 : tâche du jour */, dossier_id: action.dossier || null, source: 'decision', source_id: `appel:${action.relance}:${aujourdhui()}`, forcer: true });
         }
         return { rien: true };
       // 28/11 : un mail envoyé règle une tâche (question posée par robots.js, questionEnvoiTache)
@@ -139,7 +139,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         const regime = { Oui: 'IR', IR: 'IR', Non: 'IS', IS: 'IS' }[choix]; if (!regime) throw new Error('réponse attendue : IR ou IS');
         await base.etatEcrire('regime-sci:' + action.groupe, { regime, nom: action.nom || null, le: aujourdhui() }); return { regime };
       }
-      case 'boite_quoi': return (await import('../_boite_question.js')).repondreBoite(action, choix); // 06/12 (COL4) : « c'est quoi ? » de la boîte d'arrivée
+      case 'boite_quoi': return (await import('../_boite_question.js')).repondreBoite(action, choix, { etatLire: async (c) => (await base.etats(c))[''] ?? null, etatEcrire: (c, v) => base.etatEcrire(c, v), poser: poserQuestion }); // 06/12 (COL4) ; 07/12 (point 2) : « Non » retenu, question suivante posée
       case 'rien_en_trop': return (await import('../_rien_en_trop.js')).repondreRienEnTrop(action, choix); // 06/12 (COL18) : facture sans paiement ou hors note de frais
       case 'coach_claude': // comme « info » (default) : aucune action
       default:
@@ -180,7 +180,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     const titre = String(d.titre || '').trim();
     if (!titre) throw new Error('titre vide');
     const date = d.date === undefined ? aujourdhui() : d.date;
-
+    if (d.source === 'robot') return (await import('./technique.js')).noterTechnique(base, { ...d, titre, date, par: qui }); // TAC2 : jamais dans la liste
     // 1. Même source (même mail) : jamais deux tâches, même si la première est faite.
     if (d.source_id) {
       const deja = await base.un('qg_taches', 'source_id', d.source_id);
@@ -216,7 +216,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
           texte: `« ${court(titre)} » : c'est la même chose que « ${court(v.element.titre)} » ?`,
           action: { type: 'meme_tache', existant: v.element.id, donnees: { ...d, date } }
         });
-        // 27/11 (audit) : déjà répondue un autre jour : la réponse gardée s'applique (jamais une question invisible)
+        // 27/11 (audit) : déjà répondue un autre jour : la réponse gardée s'applique ; 08/12 : « pas claire » = Non (rien de perdu)
         if (question.statut === 'repondue') return question.reponse === 'Oui' ? fusionnerTache(v.element.id, { ...d, date }) : creerTache({ ...d, date, forcer: true });
         return { action: 'question', question, proche: v.element };
       }
@@ -224,7 +224,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     // 4. Nouvelle tâche. La clé (empreinte) est unique parmi les tâches ouvertes : un second appel identique
     //    au même instant (deux appareils, deux robots) retombe sur la première au lieu d'en créer une autre.
     const ligne = {
-      cle: empreinte(titre) || hash(titre),
+      cle: cleTexte(titre) || hash(titre), // relecture G1 : numéros et lettres isolées comptent
       source_id: d.source_id || null,
       titre: titre.slice(0, 120),
       detail: d.detail || null,
@@ -292,9 +292,9 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     const objet = String(d.objet || '').trim();
     if (!objet) throw new Error('objet vide');
     const genre = d.genre === 'echeance' ? 'echeance' : 'attente';
-    const envoye = d.envoye_le || aujourdhui();
-    const prochaine = d.prochaine || (genre === 'attente' ? prochaineRelanceParDefaut(envoye) : null);
-    if (genre === 'echeance' && !prochaine) throw new Error('une échéance a une date butoir');
+    const envoye = joursOuvres(d.envoye_le, 0) || aujourdhui(); // jour de Paris, sans heure (REL5)
+    const prochaine = joursOuvres(d.prochaine, 0) || (genre === 'attente' ? prochaineRelanceParDefaut(envoye) : null);
+    if (!prochaine) throw new Error(genre === 'echeance' ? 'une échéance a une date butoir' : 'une attente a toujours une date de relance (REL5)');
     const sourceId = d.source_id ? String(d.source_id) : d.mail_internet_id ? 'envoi:' + String(d.mail_internet_id).replace(/^<|>$/g, '').toLowerCase() : null;
 
     if (sourceId) {
@@ -351,7 +351,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       dossier_id: d.dossier_id || null,
       source: d.source || qui
     };
-    const { ligne: r, cree } = await insererOuRetrouver('qg_relances', ligne);
+    const { ligne: r0, cree } = await insererOuRetrouver('qg_relances', ligne); const r = cree ? await (await import('./ecrire2.js')).remplirElements(base, r0) : r0; // éléments de l'attente (spec technique § 2.1)
     if (cree) await trace('qg_relances', r.id, 'creee', null, { objet: r.objet, prochaine: r.prochaine });
     return { action: cree ? 'cree' : 'maj', relance: r };
   }
@@ -602,38 +602,12 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   }
 
   async function nettoyerDoublons({ max = 20, evenements = [] } = {}) {
-    const ouvertes = (await base.lire('qg_taches', { statut: 'ouverte' })).sort((a, b) => String(a.cree_le || '').localeCompare(String(b.cree_le || '')));
-    const retirees = new Set();
-    const bilan = { reunies: /** @type {string[]} */ ([]), questions: 0, jugees: 0 };
+    // TAC9 (08/12/2026) : tâches ressemblantes, toutes les paires (api/_coeur/regroupement.js) ; puis attentes et rendez-vous
+    const bilan = await (await import('./regroupement.js')).regrouperTaches({ base, juge, poserQuestion, reunirTaches, trace, aujourdhui }, { max });
     // 03/12 : une paire déjà jugée (différentes, ou question déjà posée) n'est plus renvoyée à l'IA à chaque passage
     const vus = await base.etats('juge:').catch(() => ({}));
     const paire = (a, b) => [a, b].sort().join(':');
     const noter = (a, b, verdict) => base.etatEcrire('juge:' + paire(a, b), { verdict, le: aujourdhui() }).catch(() => {});
-    for (let i = 1; i < ouvertes.length && bilan.jugees < max; i++) {
-      const t = ouvertes[i];
-      if (retirees.has(t.id)) continue;
-      const avant = ouvertes.slice(0, i).filter((x) => !retirees.has(x.id));
-      const v = comparer(t.titre, avant);
-      if (v.verdict === 'nouveau' || vus[paire(t.id, v.element.id)]) continue;
-      bilan.jugees++;
-      const j = /** @type {{ verdict: string, raison?: string, certitude?: number }} */ (await juge(t, v.element, { genre: 'tache' }).catch(() => ({ verdict: 'doute' })));
-      if (j.verdict !== 'meme') await noter(t.id, v.element.id, j.verdict);
-      if (j.verdict === 'different') continue;
-      if (j.verdict === 'meme') {
-        await reunirTaches(v.element.id, t.id);
-        await trace('qg_taches', t.id, 'doublon-auto', null, { avec: v.element.id, raison: j.raison || '' });
-        retirees.add(t.id);
-        bilan.reunies.push(`${t.titre} → ${v.element.titre}`);
-        continue;
-      }
-      const { nouvelle } = await poserQuestion({
-        cle: `reunir:${[t.id, v.element.id].sort().join(':')}`,
-        texte: `« ${court(t.titre)} » : c'est la même chose que « ${court(v.element.titre)} » ?`,
-        action: { type: 'reunir_taches', garder: v.element.id, retirer: t.id },
-        contexte: { titre: court(t.titre), sous: `Même chose que « ${court(v.element.titre)} » ? (Oui = réunies en une)` }
-      });
-      if (nouvelle) bilan.questions++;
-    }
     // Attentes du même genre en double (ex. deux attentes « taxe d'habitation Arles »)
     const rel = (await base.lire('qg_relances', { statut: 'ouverte' })).sort((a, b) => String(a.cree_le || '').localeCompare(String(b.cree_le || '')));
     const closes = new Set();
@@ -776,7 +750,7 @@ export function preparerRendezVous({ titre, date, heure, duree_min = 60, lieu = 
       ...(lieu || infos.adresse ? { location: { displayName: lieu || infos.adresse } } : {}),
       body: { contentType: 'html', content: corpsRendezVous(infos) },
       isReminderOn: true,
-      reminderMinutesBeforeStart: rappelVeille(date, heure),
+      reminderMinutesBeforeStart: 60, // AGE2 (G42, C08) : un seul rappel, 1 h avant (avant : la veille à 19 h, rappelVeille)
       transactionId: uuidDepuis(cle),
       categories: [CATEGORIE_RDV],
       singleValueExtendedProperties: [{ id: PROP_CLE_RDV, value: cle }]
