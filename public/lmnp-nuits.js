@@ -15,7 +15,7 @@ window.LMNPNuits = function (d, esc) {
   const TON = { ok: 'ok', 'a-verifier': 'verif', incomplet: 'venir', rouge: 'manque' };
   const date = (s) => (s ? s.split('-').reverse().join('/') : '');
   const carte = (b) => {
-    const premierIncomplet = b.mois.findIndex((m) => m.incomplet), dernier = premierIncomplet > 0 ? MOIS[premierIncomplet - 1] : null;
+    const premierIncomplet = b.mois.findIndex((m) => m.incomplet), dernier = premierIncomplet > 0 ? MOIS[premierIncomplet - 1].replace(/\.$/, '') : null;
     const titre = `${b.total} nuit${b.total > 1 ? 's' : ''}${b.auMoins ? ' au moins' : ''}`;
     const plafond = b.residencePrincipale && b.nuitsMax ? `<p class="phrase">Résidence principale : ${b.nuitsMax} nuits par an au plus${b.nuitsMaxConfirme ? '' : ' (limite de la commune à vérifier)'} ; reste ${Math.max(0, b.nuitsMax - b.total)} au plus.</p>` : '';
     const etat = b.rouge ? 'manque' : b.complet && !b.auMoins ? 'ok' : 'verif';
