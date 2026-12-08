@@ -38,7 +38,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     return { ligne, cree };
   }
   let g = null;
-  const leGuichet = () => g || (g = guichet({ base, trace, aujourdhui, inserer: insererQuestion, executer: (a, ch) => executer(a, ch), repondre: (id, ch) => repondre(id, ch), noterDefaut: (d) => import('../_bilan_nuit.js').then((m) => m.noterDefaut(d)) }));
+  const leGuichet = () => g || (g = guichet({ base, trace, aujourdhui, inserer: insererQuestion, executer: (a, ch) => executer(a, ch), creerTache: (d) => creerTache(d), repondre: (id, ch) => repondre(id, ch), noterDefaut: (d) => import('../_bilan_nuit.js').then((m) => m.noterDefaut(d)) }));
   const poserQuestion = (d) => leGuichet().poser(d);
 
   async function repondre(idQuestion, choix, { avant = /** @type {Function | null} */ (null) } = {}) {
@@ -118,7 +118,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         if (choix === 'Attendre 2 semaines') return reporterRelance(action.relance, ajouterJours(aujourdhui(), 14));
         if (choix === 'Appeler') {
           await reporterRelance(action.relance, prochaineRelanceParDefaut(aujourdhui()));
-          return creerTache({ titre: `Appeler ${action.qui || ''} : ${action.objet || ''}`.replace(/\s+:/, ' :').slice(0, 120), date: ajouterJours(aujourdhui(), 1), dossier_id: action.dossier || null, source: 'decision', source_id: `appel:${action.relance}:${aujourdhui()}`, forcer: true });
+          return creerTache({ titre: `Appeler ${action.qui || 'ton contact'} pour ${action.objet || ''}`.trim().slice(0, 120), date: aujourdhui() /* REL7, spec § 4.10 : tâche du jour */, dossier_id: action.dossier || null, source: 'decision', source_id: `appel:${action.relance}:${aujourdhui()}`, forcer: true });
         }
         return { rien: true };
       // 28/11 : un mail envoyé règle une tâche (question posée par robots.js, questionEnvoiTache)
@@ -216,7 +216,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
           texte: `« ${court(titre)} » : c'est la même chose que « ${court(v.element.titre)} » ?`,
           action: { type: 'meme_tache', existant: v.element.id, donnees: { ...d, date } }
         });
-        // 27/11 (audit) : déjà répondue un autre jour : la réponse gardée s'applique (jamais une question invisible)
+        // 27/11 (audit) : déjà répondue un autre jour : la réponse gardée s'applique ; 08/12 : « pas claire » = Non (rien de perdu)
         if (question.statut === 'repondue') return question.reponse === 'Oui' ? fusionnerTache(v.element.id, { ...d, date }) : creerTache({ ...d, date, forcer: true });
         return { action: 'question', question, proche: v.element };
       }

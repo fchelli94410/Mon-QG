@@ -58,8 +58,9 @@ export function baseMemoire(depart = {}) {
     },
     async lacherVerrou(cle) { verrous.delete(cle); },
     async etats(prefixe) { return Object.fromEntries([...kv].filter(([k]) => k.startsWith(prefixe)).map(([k, v]) => [k.slice(prefixe.length), v])); },
+    // filtre : valeur exacte, liste de valeurs, ou { gte: v } (à partir de v ; MES2 lit l'historique des 31 derniers jours)
     async lire(table, filtre = {}) {
-      return t[table].filter((r) => Object.entries(filtre).every(([k, v]) => (Array.isArray(v) ? v.includes(r[k]) : r[k] === v))).map((r) => ({ ...r }));
+      return t[table].filter((r) => Object.entries(filtre).every(([k, v]) => (Array.isArray(v) ? v.includes(r[k]) : v && typeof v === 'object' && 'gte' in v ? r[k] != null && String(r[k]) >= String(v.gte) : r[k] === v))).map((r) => ({ ...r }));
     },
     async un(table, champ, valeur) {
       const r = t[table].find((x) => x[champ] === valeur);
@@ -150,7 +151,7 @@ export function baseSupabase() {
       return Object.fromEntries(r.filter((x) => x.cle.startsWith(prefixe)).map((x) => [x.cle.slice(prefixe.length), x.valeur]));
     },
     async lire(table, filtre = {}) {
-      const q = Object.entries(filtre).map(([k, v]) => (Array.isArray(v) ? `${k}=in.(${v.map((x) => `"${String(x).replace(/"/g, '')}"`).join(',')})` : `${k}=eq.${enc(v)}`));
+      const q = Object.entries(filtre).map(([k, v]) => (Array.isArray(v) ? `${k}=in.(${v.map((x) => `"${String(x).replace(/"/g, '')}"`).join(',')})` : v && typeof v === 'object' && 'gte' in v ? `${k}=gte.${enc(v.gte)}` : `${k}=eq.${enc(v)}`));
       const out = [];
       // pas de limite muette : on lit toutes les pages
       for (let debut = 0; ; debut += 1000) {

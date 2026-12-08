@@ -68,7 +68,10 @@ export const adresseAuto = (a) => ADR_AUTO.test(String(a || '').trim());
 // « noreply / no-reply / notification… », ni envoi en masse (lien de désabonnement, Precedence bulk), ni robot connu
 // (config/organisation.json › expediteursRobots : adresses entières ou « @domaine »). Un drapeau posé à la main ne passe pas ici.
 const ADR_MACHINE = /^(no[-_]?reply|ne[-_]?pas[-_]?repondre|do[-_]?not[-_]?reply|notifications?|notify|alertes?|alerts?|mailer-daemon|postmaster|newsletters?|bounces?)([._+-][^@]*)?@/i;
-const ROBOTS_CONNUS = (createRequire(import.meta.url)('../config/organisation.json').expediteursRobots || []).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
+// 08/12 : appel écrit comme api/_config.js (req('../config/…json')) : sous la forme createRequire(…)('…') en une ligne,
+// Vercel n'embarquait pas le fichier (production en panne : « Cannot find module '../config/organisation.json' »).
+const req = createRequire(import.meta.url);
+const ROBOTS_CONNUS = (req('../config/organisation.json').expediteursRobots || []).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
 /** @param {any} m mail Outlook @param {{ masse?: Set<string>, robots?: string[] }} [o] */
 export function expediteurPersonne(m, { masse = new Set(), robots = ROBOTS_CONNUS } = {}) {
   const a = String((((m || {}).from || {}).emailAddress || {}).address || '').trim().toLowerCase();
