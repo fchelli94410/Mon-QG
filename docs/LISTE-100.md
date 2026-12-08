@@ -3,55 +3,56 @@
 Cette liste vient du cahier des charges, qui compte 102 points : 63 sont faits, il en reste 39 (le 39e ajouté par Franck le 07/12).
 Quand ces 39 points sont faits, l'application est finie à 100 %. On n'ajoute rien à cette liste, sauf si Franck le demande.
 Un point est fait quand il est en ligne, vérifié sur les vrais papiers de Franck, et validé par lui.
+Les mentions « État au 08/12 au soir » viennent du relevé DC33 du cahier des charges (annexe B) et des essais en production notés ce jour-là ; elles sont mises à jour à chaque lot (D35).
 
 ## A. Ramasser les papiers tout seul (13)
-1. Reconnaître chaque fichier par ce qu'il contient, pas par son nom.
+1. Reconnaître chaque fichier par ce qu'il contient, pas par son nom. — État au 08/12 au soir : en ligne ; 08/12 au soir : 135 fichiers lisibles sans fiche et 351 « à vérifier » : pas fini.
 2. Pour un fichier inconnu, poser la question « c'est quoi ? » une seule fois, puis retenir la réponse.
-3. Chaque dépense sur les relevés de banque a son papier, ou la mention « sans facture » décidée.
-4. Aller chercher seul les factures sur les sites : avec mot de passe, avec SMS, dans les mails.
-5. Récupérer les factures électroniques (nouvelle loi) et garder le fichier d'origine.
+3. Chaque dépense sur les relevés de banque a son papier, ou la mention « sans facture » décidée. — État au 08/12 au soir : en ligne le 08/12 (compte mixte : perso par défaut, D28 ; recherche ciblée de la facture de chaque débit, COL23) ; pas fini, voir X10 de DECISIONS.
+4. Aller chercher seul les factures sur les sites : avec mot de passe, avec SMS, dans les mails. — État au 08/12 au soir : séance des sites faite avec Franck le 08/12 au soir (Airbnb, Booking, RED, Orange, Canal+, OpenAI, Cleerz, AXA, AG2R, ETC, Notion, Free, OVH) ; Hostinger « manquant » ; corrections du robot du PC pas encore en ligne.
+5. Récupérer les factures électroniques (nouvelle loi) et garder le fichier d'origine. — État au 08/12 au soir : **Fait le 08/12** : réception Tiime réglée pour FCI, Chelsy et LMNP, circuit vu marcher avec 3 fichiers TEST lus puis retirés ; aucune vraie facture reçue.
 6. Chaque entrée d'argent (coupons, dividendes) a son papier.
 7. Chaque papier attendu a une date où on vient le chercher.
 8. Tableau des sites : la partie Excel est finie ; il reste à le relier au robot.
-9. Lire toutes les boîtes mail où arrivent des factures (dont cf@fci-consulting.fr).
+9. Lire toutes les boîtes mail où arrivent des factures (dont cf@fci-consulting.fr). — État au 08/12 au soir : **Fait le 08/12** : cf@fci-consulting.fr lue en IMAP, 13 mails lus à 10 h 08 ; l'adresse Gmail n'est jamais lue (Gmail interdit).
 10. Chaque facture rangée a son paiement trouvé.
 11. Un seul endroit où déposer les téléchargements faits à la main.
-12. La case « factures du mois » de FCI ne passe au vert que si tout le mois est là.
+12. La case « factures du mois » de FCI ne passe au vert que si tout le mois est là. — État au 08/12 au soir : vu marcher en production le 07/12 (case FCI 2026 jamais verte tant que des débits restent).
 13. Vérifier sur chaque facture qu'elle est bien au nom de la bonne société.
 
 ## B. Location meublée LMNP (6)
 14. Le registre des biens, bien par bien, avec la date de mise en location.
-15. Le total des amortissements déjà déduits (sert en cas de vente).
+15. Le total des amortissements déjà déduits (sert en cas de vente). — État au 08/12 au soir : **Fait le 08/12** : répartition des amortissements vue en production (PR 91).
 16. Les seuils : 120 nuits à Saint-Maurice, LMNP ou LMP, CFE.
-17. La comparaison entre le grand livre et le FEC.
+17. La comparaison entre le grand livre et le FEC. — État au 08/12 au soir : **Fait le 08/12** : vu en production à 11 h 14 (2025 : 65 recoupements, 59 égaux, 6 expliqués).
 18. Les recettes comparées au récapitulatif annuel de chaque plateforme.
 19. Le compteur de nuits, par bien et par mois. **Fait le 08/12/2026** (en ligne, vu par Franck : Saint-Maurice 115 nuits de janvier à octobre).
 
 ## C. Impôts personnels (3)
-20. La déclaration des biens à l'étranger (DRI) et des comptes à l'étranger (3916).
-21. Les déficits LMNP préremplis par les impôts, vérifiés.
-22. Le PDF de la déclaration et de l'avis d'impôt rangé chaque année.
+20. La déclaration des biens à l'étranger (DRI) et des comptes à l'étranger (3916). — État au 08/12 au soir : en ligne ; DSEC 2025 déposée 61 650 €, hors du calcul de l'appli (20 238 à 29 017 €) : question Urssaf posée à Franck.
+21. Les déficits LMNP préremplis par les impôts, vérifiés. — État au 08/12 au soir : 2025 vérifiée le 08/12 (déclaration corrigée lue sur impots.gouv : 5GE 14 219 €, 5GF 7 718 € = Mon QG) ; 2026 en avril 2027.
+22. Le PDF de la déclaration et de l'avis d'impôt rangé chaque année. — État au 08/12 au soir : essai sur le vrai dossier le 07/12 : 2021 à 2025 complets.
 
 ## D. Sociétés FCI et Chelsy (5)
-23. Un FEC correct pour chaque société, accepté par l'outil officiel de contrôle.
+23. Un FEC correct pour chaque société, accepté par l'outil officiel de contrôle. — État au 08/12 au soir : en ligne (PR 92) : FEC 2026 de FCI et Chelsy conformes au contrôle local ; Test Compta Demat pas encore passé.
 24. Les FEC des années où FCI a eu des déficits, gardés tant qu'ils servent.
-25. Les comptes annuels et la décision d'approbation, pour chaque société.
-26. Le dossier de dépôt au greffe.
-27. La TVA de FCI suivie ; Chelsy sans TVA (à confirmer auprès du service des impôts des entreprises).
+25. Les comptes annuels et la décision d'approbation, pour chaque société. — État au 08/12 au soir : affectation FCI 2025 lue dans la décision signée, égale aux comptes (08/12).
+26. Le dossier de dépôt au greffe. — État au 08/12 au soir : FCI 2025 : certificat de dépôt « document manquant » (D30), demandé à Fideliance le 04/12.
+27. La TVA de FCI suivie ; Chelsy sans TVA (à confirmer auprès du service des impôts des entreprises). — État au 08/12 au soir : vu en ligne le 08/12 (TVA FCI 2026 trimestrielle) ; reste : confirmation du SIE pour Chelsy.
 
 ## E. Calendrier et contrôle final (2)
 28. Comparer les totaux affichés par impots.gouv à ceux de Mon QG.
-29. Chaque obligation de FCI et de Chelsy a sa date dans l'agenda (TVA, etc.).
+29. Chaque obligation de FCI et de Chelsy a sa date dans l'agenda (TVA, etc.). — État au 08/12 au soir : **Fait le 08/12** : vu en ligne (CA3 FCI du 4e trimestre 2026 au 15/01/2027 dans Ma journée).
 
 ## F. Garder et exporter (2)
 30. Garder chaque papier 10 ans, avec la preuve qu'il n'a pas changé.
-31. Pouvoir tout exporter (CSV, PDF) sans dépendre de Vercel, Supabase ou Notion.
+31. Pouvoir tout exporter (CSV, PDF) sans dépendre de Vercel, Supabase ou Notion. — État au 08/12 au soir : correctif de l'export de nuit coupé en 504 en ligne le 08/12 ; un passage complet réussi reste à voir.
 
 ## G. Être sûr que ce qui est affiché est vrai (7)
-32. Chaque information affichée a sa source.
-33. Le statut « vérifié » n'est posé que par un contrôle automatique, jamais à la main.
-34. Un contrôle chaque jour, sans aller sur les sites.
-35. Une période validée par Franck ne peut plus être modifiée sans laisser de trace.
+32. Chaque information affichée a sa source. — État au 08/12 au soir : en ligne et vu le 08/12 (LMNP 238 cases vérifiées, FCI 66).
+33. Le statut « vérifié » n'est posé que par un contrôle automatique, jamais à la main. — État au 08/12 au soir : en ligne et vu le 08/12 (statuts posés par le code fixe).
+34. Un contrôle chaque jour, sans aller sur les sites. — État au 08/12 au soir : en ligne ; notification téléphone jamais envoyée : clés VAPID absentes de Vercel.
+35. Une période validée par Franck ne peut plus être modifiée sans laisser de trace. — État au 08/12 au soir : en ligne ; jamais exercé sur une vraie période signée.
 36. Ajouter ou modifier un site dans l'appli, sans toucher au code.
 37. Chaque mois, 10 informations « vérifiées » tirées au hasard et revérifiées.
 38. Chaque information nécessaire a un moyen de récupération écrit et testé.

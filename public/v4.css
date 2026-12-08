@@ -337,3 +337,16 @@ body.v4 .feuille .d-texte a, body.v4 .feuille .d-infos a { color: var(--accent);
 .a4 .p-champ { display: flex; flex-direction: column; gap: 4px; font-size: 0.941rem; color: var(--gris); margin-bottom: 8px; }
 .a4 .p-champ input { font: inherit; font-size: 1rem; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--trait); background: var(--surface); color: var(--texte); }
 @media (prefers-reduced-motion: reduce) { .a4 .tache.ouverte { transition: none; } }
+
+/* 09/12, relecture DA (Things) : carte ouverte posée, boutons en grille, icône discrète, sombre, texte agrandi */
+.a4 .tache.ouverte { margin: 8px; border-radius: 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 8px 24px rgba(0, 0, 0, .08); }
+.a4 .pli { padding: 2px 16px 16px 52px; }
+.a4 .p-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.a4 .p-act { justify-content: center; border-radius: 10px; font-weight: 500; }
+.a4 .p-act.plein { grid-column: 1 / -1; background: var(--accent-pale); color: var(--accent); }
+.a4 .p-act.efface { grid-column: 1 / -1; background: none; min-height: 40px; color: var(--gris); }
+.a4 .tache :is(.t, .s) svg.mini { width: 13px; height: 13px; opacity: .55; }
+.a4 .retard-liste + .jour-liste > .tache:first-child .tache-in::before, .a4 .sec-retard + .retard-liste[hidden] + .jour-liste > .tache:first-child .tache-in::before { left: 52px; }
+:root.sombre body.v4 .a4 .tache.ouverte { background: #2C2C2E; box-shadow: 0 0 0 .5px var(--filet), 0 8px 24px rgba(0, 0, 0, .5); }
+@media (prefers-color-scheme: dark) { :root:not(.clair) body.v4 .a4 .tache.ouverte { background: #2C2C2E; box-shadow: 0 0 0 .5px var(--filet), 0 8px 24px rgba(0, 0, 0, .5); } }
+:root.grand .a4 .tache .s { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
