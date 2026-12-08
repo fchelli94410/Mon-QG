@@ -165,3 +165,15 @@ test('point 1 (08/12) : robot de la voie lente : chaque erreur comptée par sa r
   assert.equal(c.erreurs, 3);
   assert.deepEqual(c.raisonsErreurs, { 'lien : OneDrive a répondu 400': 2, 'lien : boom …': 1 });
 });
+
+test('08/12 : ancienne fiche « illisible : texte vide » relue une fois, la nouvelle jamais', async () => {
+  const { aRelire } = await import('../api/_pieces.js');
+  const f = { id: 'B', nom: 'b.pdf', modifie: '2026-01-01T00:00:00Z' };
+  assert.equal(aRelire({ id: 'B', modifie: f.modifie, erreur: 'illisible : texte vide', lu_le: '2026-12-08T01:00:00Z', source: 'contenu' }, f), true);
+  const nouvelle = { id: 'B', modifie: f.modifie, erreur: 'illisible : texte vide (lecture lente : autre lecteur, robot GitHub)', lu_le: '2026-12-08T01:00:00Z', source: 'contenu' };
+  assert.equal(aRelire(nouvelle, f), false);
+  const { aLireLentement } = await import('../api/_pieces.js');
+  assert.equal(aLireLentement(nouvelle, { ...f, taille: 1000 }), true); // idée de Franck : un autre lecteur essaie
+  assert.equal(aLireLentement({ ...nouvelle, erreur: 'illisible : texte vide, lu par le robot GitHub' }, { ...f, taille: 1000 }), false);
+  assert.equal(aRelire({ id: 'B', modifie: f.modifie, erreur: 'illisible : texte vide, lu par le robot GitHub', lu_le: '2026-12-08T01:00:00Z', source: 'contenu' }, f), false);
+});
