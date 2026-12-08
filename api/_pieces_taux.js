@@ -20,6 +20,8 @@ export const DOMAINES = ['lmnp', ...IDS_SOCIETES, 'perso']; // 07/12 (T13) : con
 export const MAX_LISTE = 50; // fichiers listés au plus (le nombre exact est toujours dit)
 export const VIEILLE_MS = 36 * 3600e3; // mesure de plus de 36 h : le robot de nuit n'est pas passé
 const ILLISIBLE = /^illisible/; // 06/12 (relecture) : une quarantaine compte comme « sans fiche », pas à part
+// 08/12 (point 1, relecture) : « illisible » qui attend encore le robot GitHub (voie lente) = « sans fiche », jamais un faux vert
+const ATTEND_LENT = /\(lecture lente|^illisible : trop gros/;
 export const cleTaux = (/** @type {string} */ domaine) => `pieces-taux:${domaine}`;
 
 /**
@@ -36,7 +38,7 @@ export function tauxFiches(fichiers, fiches) {
     if (estLocataire(f) && !(fiche && !fiche.erreur)) proteges.push({ ...ligne, raison: 'papier de locataire : jamais lu par une IA (SEC2)' });
     else if (!fiche) sansFiche.push({ ...ligne, raison: 'jamais lu' });
     else if (!fiche.erreur) avec++;
-    else if (ILLISIBLE.test(String(fiche.erreur))) illisibles.push({ ...ligne, raison: String(fiche.erreur) });
+    else if (ILLISIBLE.test(String(fiche.erreur)) && !ATTEND_LENT.test(String(fiche.erreur))) illisibles.push({ ...ligne, raison: String(fiche.erreur) });
     else sansFiche.push({ ...ligne, raison: String(fiche.erreur) });
   }
   const comptes = vus.size - illisibles.length - proteges.length;

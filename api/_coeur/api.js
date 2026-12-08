@@ -9,7 +9,7 @@ import { PAS_CLAIRE } from './questionsFile.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
 import { texteDoute, estMoi } from '../_fermeture.js';
 import { estMonNom } from '../_config.js';
-import { tableau, programme, maJournee, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
+import { tableau, programme, maJournee, codeOrdre, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
 // Synchronisation de transition avec Notion, en arrière-plan, au plus une fois toutes les 10 minutes par serveur.
 let derniereSynchro = 0;
@@ -256,8 +256,9 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     const idees = await (lecteurs.idees)().catch((e) => { erreur = `Notion : ${e.message}`; return null; });
     return { aujourdhui: auj, idees, erreur };
   }
-  // vue « jour » (accueil) : rendez-vous, à faire, projets en cours, puis questions (Franck, 27/11)
-  const [rv, faites, projets, sources] = await Promise.all([rendezVous(auj, ajouterJours(auj, 7)), c.base.lire('qg_taches', { statut: 'faite' }), (lecteurs.projets)().catch(() => []), etatSources(c)]);
+  // vue « jour » (accueil) : rendez-vous, à faire, questions, données manquantes
+  // DOS1 : l'accueil n'affiche aucun dossier (lien « Dossiers » seul, spec É1 ligne 6) : ils ne sont plus lus ici
+  const [rv, faites, sources] = await Promise.all([rendezVous(auj, ajouterJours(auj, 7)), c.base.lire('qg_taches', { statut: 'faite' }), etatSources(c)]);
   // 03/12 (Franck) : un rendez-vous qui dit la même chose qu'une tâche ouverte n'est montré qu'une fois (la tâche, avec l'heure)
   const { comparer: comparerTexte } = await import('./texte.js');
   const lies = await c.base.etats('rdv-tache:').catch(() => ({}));
@@ -291,7 +292,6 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     fait: faitAujourdhui,
     a_decider: relancesADecider(d.relances, auj).length,
     un_jour_a_revoir: unJourAReproposer(d.taches, auj).length,
-    projets, // 03/12 : le compteur « dossiers » = la page Dossiers (tous les dossiers ouverts)
     // DON1 (08/12) : sources qui ne répondent pas (D1 mails, D4 agenda, D6 robots), dites en clair ; MES4 : robots en panne
     manque: [...(rv.agenda !== 'ok' ? [{ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' }] : []), ...sources.manque],
     alertes_robots: sources.alertes,
@@ -365,9 +365,13 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
     }
     case 'ordonner': await c.ordonnerTache(a.id, a.ordre); return { ok: true, message: '' };
     // la liste des tâches dans l'ordre choisi à la main (T11) : 1, 2, 3…
+    // TAC8 : seule la tâche déplacée reçoit une place (son rang dans la liste après le glissement), valable aujourd'hui seulement
     case 'ordonner_liste': {
-      const ids = (a.ids || []).slice(0, 200);
-      for (let i = 0; i < ids.length; i++) await c.ordonnerTache(ids[i], i + 1);
+      const place = (a.ids || []).slice(0, 200).indexOf(a.id);
+      if (!a.id || place < 0) return { ok: true, message: '' };
+      const t = await c.base.un('qg_taches', 'id', a.id).catch(() => null);
+      if (!t) return { ok: true, message: 'Seules les tâches se rangent à la main' };
+      await c.ordonnerTache(a.id, codeOrdre(auj, place));
       return { ok: true, message: '' };
     }
     case 'repondre': {
