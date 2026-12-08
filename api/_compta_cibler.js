@@ -130,6 +130,16 @@ export function motDeRecherche(marchand, alias = POINTAGE.rechercheMails || {}) 
   const mots = sansAcc(marchand).split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && /[a-z]/.test(w) && !MOTS_VIDES.test(w));
   return mots.length ? alias[mots[0]] || mots[0] : null; // le premier mot utile (« leroy merlin » → leroy)
 }
+/**
+ * Débit justifié par un contrat, un échéancier ou un avis, pas par une facture de mail (Franck, 08/12) : fournisseur à contrat
+ * (config/pointage.json › fournisseurs, 5e élément true : EDF, AXA, Pacifica/LCL…) ou libellé de rechercheMailsSans (impôts,
+ * taxes, prêts, assurances…). Le pointage le relie à l'échéancier LU quand il existe ; sinon il reste « à justifier ».
+ * @param {string} libelle
+ */
+export function parContrat(libelle, { fournisseurs = POINTAGE.fournisseurs, sans = POINTAGE.rechercheMailsSans } = {}) {
+  const lib = sansAcc(libelle);
+  return (fournisseurs || []).some((f) => f[4] === true && f[0].test(lib)) || !!(sans && (sans.test(lib) || sans.test(String(libelle || ''))));
+}
 // relecture : deux débits identiques (même compte, jour, montant, libellé) gardent chacun leur clé (rang)
 const cleLigne = (l, rang) => `${l.cle || `${l.compte}|${l.date}|${l.montant}`}|${String(l.libelle || '').slice(0, 40)}${rang ? `|${rang}` : ''}`; // relecture : la clé du pointage (compte|date|montant) ne suffit pas
 /**
@@ -142,6 +152,7 @@ export function cibles(pointage, etat = {}, { auj = jourDe(Date.now()), max = PA
   const out = [], vus = new Map();
   const voir = (l, entite) => {
     if (!l || l.statut !== 'à justifier' || !(Number(l.montant) > 0) || !/^\d{4}-\d\d-\d\d$/.test(String(l.date || ''))) return;
+    if (parContrat(l.libelle)) return; // 08/12 (Franck) : contrat, échéancier ou avis : jamais cherché dans les mails
     const marchand = l.marchand || cleMarchand(l.libelle);
     const mot = marchand && motDeRecherche(marchand);
     if (!mot) return;

@@ -332,6 +332,8 @@
  "enseignes": ["amazon", "amzn", "ikea", "boulanger", "bricorama", "mr bricolage", "bricomarche", "leroy", "castorama", "cdiscount", "darty", "monoprix", "auchan", "carrefour", "intermarche", "gifi", "action", "foir", "marche aux affaires", "coffee", "sfr", "orange", "free", "edf", "ohm", "axa"],
  "noteRechercheMails": "08/12 : mot cherché dans Outlook (api/_compta_cibler.js) quand le libellé bancaire abrège le marchand : abrégé → mot écrit dans les mails",
  "rechercheMails": {"amzn": "amazon", "amz": "amazon"},
+ "noteRechercheMailsSans": "08/12 (Franck, « go » 19 h 38) : débits jamais cherchés dans les mails : ils se justifient par un contrat, un échéancier ou un avis (impôts, taxes, cotisations, prêts, assurances). Les fournisseurs à contrat (5e élément true de fournisseurs) sont aussi écartés. Ils restent « à justifier » tant que le pointage ne lit pas leur échéancier.",
+ "rechercheMailsSans": {"re": "imp[oô]ts?|dgfip|tr[ée]sor public|finances publiques|urssaf|\\btaxe|cotisation|[ée]ch[ée]ance pr[eê]t|pr[eê]t immo|remboursement pr[eê]t|assurance|mutuelle|pr[ée]voyance", "f": "i"},
  "comptesMixtes": {
   "re": "^(N26|Soci[ée]t[ée] G[ée]n[ée]rale|Trade Republic|FCI)",
   "f": ""
