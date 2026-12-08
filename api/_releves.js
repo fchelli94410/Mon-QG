@@ -90,7 +90,7 @@ export function lireReleveCA(texte, { an }) {
 /**
  * Compte de chaque opération : première règle de la configuration dont le motif reconnaît le libellé (et le sens, s'il est donné).
  * @param {any[]} operations sorties de lireReleveCA
- * @param {{ re: string, compte: string, sens?: string, lib?: string }[]} regles
+ * @param {{ re: string, compte: string, sens?: string, lib?: string, compteLib?: string }[]} regles
  * @param {{ banque: string, attente?: string }} opts
  */
 export function classerOperations(operations, regles, { banque, attente = '471000' }) {
@@ -100,8 +100,12 @@ export function classerOperations(operations, regles, { banque, attente = '47100
     const r = rs.find((x) => x.rx.test(o.libelle) && (!x.sens || x.sens === o.sens));
     const compte = r ? r.compte : attente;
     if (!r) aClasser.push(o);
-    res.push({ date: o.date, libelle: r && r.lib ? `${r.lib} (${o.libelle.slice(0, 60)})` : o.libelle, montant: o.montant, journal: 'BQ', piece: 'relevé',
-      debit: o.sens === 'debit' ? compte : banque, credit: o.sens === 'debit' ? banque : compte, aClasser: !r });
+    // 08/12 (S1, FEC) : PieceRef = nom du relevé lu (sa source), plus « relevé » tout court ; libellé du compte = celui de la
+    // règle (compteLib, sinon lib) pour un compte absent de la balance de l'an dernier (Test Compta Demat refuse CompteLib vide)
+    const libCompte = r ? (r.compteLib || r.lib || '') : '';
+    res.push({ date: o.date, libelle: r && r.lib ? `${r.lib} (${o.libelle.slice(0, 60)})` : o.libelle, montant: o.montant, journal: 'BQ', piece: o.releve || 'relevé',
+      debit: o.sens === 'debit' ? compte : banque, credit: o.sens === 'debit' ? banque : compte,
+      ...(libCompte ? (o.sens === 'debit' ? { debitLib: libCompte } : { creditLib: libCompte }) : {}), aClasser: !r });
   }
   return { operations: res, aClasser };
 }
