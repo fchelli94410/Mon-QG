@@ -16,9 +16,12 @@ test('2025 : DRI (DSAE, DSEC 61 650 €, DSAA 0) et 3916 (Binance, case 8UU) = d
   assert.deepEqual(c.douteux.map((l) => l.compte), ['646200', '646210', '646220']);
   // garde-fou minimal seulement (le haut n'est pas sous 1GB) : il ne prouve pas que la règle est complète (règle pas validée)
   assert.ok(!x.dri.points.some((p) => /règle de calcul de la DSEC à revoir/.test(p.titre)));
-  // 61 650 € déposés : hors fourchette, rouge et dit (au moins 32 633 € d'écart), jamais corrigé
-  assert.deepEqual([...x.dri.controles, ...x.d3916.controles].filter((k) => !k.ok).map((k) => k.nom), ['DSEC déposée (61650 €) dans le calcul sur les comptes FCI (entre 20238 € et 29017 €)']);
-  assert.ok(x.dri.points.some((p) => p.titre === 'DRI : DSEC à vérifier' && /au moins 32633 €/.test(p.detail) && !/cabinet|expliquer par/.test(p.detail)));
+  // 08/12 (P4) : DSEC = une seule case pour toutes les gérances. Altedis 2025 : 22 500 € (mail Fideliance 08/01/2026), cotisations
+  // inconnues : « incomplet », pas rouge ; reste 61 650 − (29 017 + 22 500) = 10 133 € à 61 650 − (20 238 + 22 500) = 18 912 €
+  assert.deepEqual([...x.dri.controles, ...x.d3916.controles].filter((k) => !k.ok).map((k) => k.nom), []);
+  assert.deepEqual([x.dri.dsecTotal.bas, x.dri.dsecTotal.haut], [42738, null]);
+  assert.ok(x.dri.points.some((p) => p.titre === 'DRI : DSEC incomplète' && /entre 10133 € et 18912 €/.test(p.detail) && /Altedis/.test(p.detail) && /RE: Ursaff/.test(p.detail)));
+  assert.ok(!x.dri.points.some((p) => p.titre === 'DRI : DSEC à vérifier'));
   assert.deepEqual(x.d3916.comptes.map((c) => c.nom), ['Binance']);
   assert.equal(x.d3916.case8UU, true);
 });
@@ -60,4 +63,33 @@ test('DSEC calculée : règle sans source, sans balance, balance vide ou sans se
   assert.ok(caseDRI(undefined, { calcul: dsecCalculee(b, { ...R, validee: true }) }).points.some((p) => p.titre === 'DRI : DSEC calculée' && /À reporter/.test(p.detail)));
   assert.ok(caseDRI({ DSAE: true, DSEC: 1600, DSAA: 0 }, { calcul: dsecCalculee(b, R) }).controles.every((k) => k.ok), 'dans la fourchette : pas rouge');
   assert.ok(caseDRI({ DSAE: true, DSEC: 1600, DSAA: 0 }, { calcul: dsecCalculee(b, R), revenuGerant1GB: 2000 }).points.some((p) => /règle de calcul de la DSEC à revoir/.test(p.titre)), 'calcul sous 1GB : règle à revoir');
+});
+
+test('DSEC : autres gérances ajoutées (sources écrites) ; cotisations inconnues = incomplet ; sous la part connue = rouge ; entrée sans source ignorée et dite', async () => {
+  const { dsecCalculee } = await import('../api/_dri3916.js');
+  const R = FCI.regleDSEC, b = [{ num: '644000', solde: 1000 }, { num: '646100', solde: 500 }, { num: '646200', solde: 300 }];
+  const c = dsecCalculee(b, R);
+  const A = (o) => ({ societe: 'Autre', remuneration: 1000, cotisations: null, source: 'mail X', ...o });
+  const inc = caseDRI({ DSAE: true, DSEC: 3000, DSAA: 0, autresGerances: [A()] }, { calcul: c });
+  assert.ok(inc.controles.every((k) => k.ok) && inc.points.some((p) => p.titre === 'DRI : DSEC incomplète' && /entre 200 € et 500 €/.test(p.detail)));
+  const sous = caseDRI({ DSAE: true, DSEC: 2000, DSAA: 0, autresGerances: [A()] }, { calcul: c });
+  assert.ok(sous.controles.some((k) => !k.ok && /part connue \(2500 €/.test(k.nom)));
+  const complet = caseDRI({ DSAE: true, DSEC: 3000, DSAA: 0, autresGerances: [A({ cotisations: 400, sourceCotisations: 'attestation Y' })] }, { calcul: c });
+  assert.deepEqual([complet.dsecTotal.bas, complet.dsecTotal.haut], [2900, 3200]);
+  assert.ok(complet.controles.some((k) => k.ok && /comptes .* \+ Autre \(entre 2900 € et 3200 €\)/.test(k.nom)));
+  assert.ok(caseDRI({ DSAE: true, DSEC: 5000, DSAA: 0, autresGerances: [A({ cotisations: 400, sourceCotisations: 'attestation Y' })] }, { calcul: c }).controles.some((k) => !k.ok));
+  const sansSource = caseDRI({ DSAE: true, DSEC: 1600, DSAA: 0, autresGerances: [A({ source: '' })] }, { calcul: c });
+  assert.equal(sansSource.dsecTotal, null);
+  assert.ok(sansSource.points.some((p) => p.titre === 'DRI : autre gérance ignorée'));
+  assert.ok(sansSource.controles.every((k) => k.ok), 'sans source : comparé aux seuls comptes de la société');
+});
+
+test('DSEC autres gérances (relecture) : cotisations sans leur source, rémunération négative = ignorées ; reste jamais négatif ; sans balance, dit', async () => {
+  const { dsecCalculee } = await import('../api/_dri3916.js');
+  const c = dsecCalculee([{ num: '644000', solde: 1000 }], FCI.regleDSEC);
+  const A = (o) => ({ societe: 'Autre', remuneration: 100, cotisations: null, source: 'mail X', ...o });
+  for (const o of [{ cotisations: 0 }, { remuneration: -5000 }]) assert.equal(caseDRI({ DSAE: true, DSEC: 1000, DSAA: 0, autresGerances: [A(o)] }, { calcul: c }).dsecTotal, null);
+  const r = caseDRI({ DSAE: true, DSEC: 1099.5, DSAA: 0, autresGerances: [A()] }, { calcul: c });
+  assert.ok(r.points.some((p) => p.titre === 'DRI : DSEC incomplète' && /Reste 0 €/.test(p.detail) && !/-/.test(p.detail.match(/Reste[^:]*/)[0])));
+  assert.ok(caseDRI({ DSAE: true, DSEC: 1000, DSAA: 0, autresGerances: [A()] }, { calcul: null }).points.some((p) => /Autre non comptés/.test(p.detail)));
 });

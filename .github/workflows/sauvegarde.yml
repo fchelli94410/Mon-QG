@@ -22,7 +22,7 @@ concurrency:
 jobs:
   sauvegarde:
     runs-on: ubuntu-latest
-    timeout-minutes: 50 # 07/12 : + mémoire pour l'export complet (pages de 50 lignes)
+    timeout-minutes: 50 # 07/12 : + mémoire pour l'export complet (pages de 200 lignes, coupées sous 3 Mo)
     # 05/12 (faille A14) : base vide, pour restaurer la sauvegarde de la nuit et la comparer
     services:
       postgres:
