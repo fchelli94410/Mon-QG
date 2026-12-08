@@ -10,8 +10,7 @@
   let donnees = null;
   let onglet = new URLSearchParams(location.search).get('o') || 'manque'; // 20/11 : lien direct depuis « Mes comptes » (?o=collecte)
   if (!['manque', 'chiffres', 'impot', 'nuits', 'tout', 'declaration', 'collecte', 'acces'].includes(onglet)) onglet = 'manque'; // 20/11 (audit) : onglet inconnu
-  let chiffres = null;
-  let nuits = null; // point 19 (L17) : compteur de nuits par bien et par mois
+  let chiffres = null, nuits = null; async function chargerNuits() { const pour = an; nuits = { an, charge: true }; if (onglet === 'nuits') rendu(); const d = await window.LMNPNuitsCharger(an).catch((e) => (e.connexion ? null : { an, erreur: window.QG_lisible(e.message) })); if (!d) return connexion(); if (pour === an) { nuits = d; if (onglet === 'nuits') rendu(); } } // point 19 (L17) : nuits par bien et par mois ; une réponse d'une autre année n'écrase jamais la bonne
   let impot = null;
   let tmi = 30;
   const saisies = {};
@@ -53,10 +52,9 @@
       <div class="an">${ans.map((x) => `<button data-an="${x}" class="${x === an ? 'actif' : ''}">${x}</button>`).join('')}</div>
       <div class="droite">${ligneControle(donnees)}${donnees && ((donnees.erreursLecture || []).length || (donnees.verifPartout && donnees.verifPartout.erreur)) ? `<span style="color:#c0392b;font-weight:600" title="${[...(donnees.erreursLecture || []), donnees.verifPartout && donnees.verifPartout.erreur].filter(Boolean).join(' | ').replace(/"/g, "'")}">⚠ Lecture incomplète : résultat à ne pas croire</span>` : ''}${donnees && (donnees.sourcesNonLues || []).length ? `<span style="color:#d35400;font-weight:600" title="${donnees.sourcesNonLues.join(' | ').replace(/"/g, "'")}">⚠ Fiches des pièces non lues : à vérifier</span>` : ''}${donnees && donnees.autocontrole && !donnees.autocontrole.ok ? `<span style="color:#c0392b;font-weight:600" title="${donnees.autocontrole.anomalies.map((a) => a.code + ' ' + (a.bien || '') + ' ' + (a.document || '') + ' ' + (a.periode || '')).join(' | ').replace(/"/g, "'")}">⚠ Autocontrôle : ${donnees.autocontrole.anomalies.length} anomalie(s)</span>` : ''}${chiffres && chiffres.autocontrole && !chiffres.autocontrole.ok ? `<span style="color:#c0392b;font-weight:600" title="${chiffres.autocontrole.anomalies.map((a) => a.detail).join(' | ').replace(/"/g, "'")}">⚠ Calculs : ${chiffres.autocontrole.anomalies.length} écart(s), ne pas déclarer</span>` : ''}<button class="btn" id="actu">Actualiser</button><a class="btn" href="/comptes">← Mes comptes</a></div></header>
       <nav class="onglets"><button data-o="manque" class="${onglet === 'manque' ? 'actif' : ''}">À faire</button>
-      <button data-o="chiffres" class="${onglet === 'chiffres' || onglet === 'tout' ? 'actif' : ''}">Chiffres</button>
+      <button data-o="chiffres" class="${onglet === 'chiffres' || onglet === 'tout' || onglet === 'nuits' ? 'actif' : ''}">Chiffres</button>
       <button data-o="impot" class="${onglet === 'impot' ? 'actif' : ''}">Impôt</button>
-      <button data-o="nuits" class="${onglet === 'nuits' ? 'actif' : ''}">Nuits</button>
-      <button data-o="declaration" class="${onglet === 'declaration' ? 'actif' : ''}">Déclaration</button></nav>${onglet === 'collecte' || onglet === 'acces' ? '<p><button class="lien-reglages" data-o="manque">‹ Retour à « À faire »</button></p>' : ''}`; // 05/12 : 4 onglets ; « Tout voir » sous Chiffres, Collecte dans Réglages
+      <button data-o="declaration" class="${onglet === 'declaration' ? 'actif' : ''}">Déclaration</button></nav>${onglet === 'collecte' || onglet === 'acces' ? '<p><button class="lien-reglages" data-o="manque">‹ Retour à « À faire »</button></p>' : ''}${onglet === 'nuits' ? '<p><button class="lien-reglages" data-o="chiffres">‹ Retour aux chiffres</button></p>' : ''}`; // 05/12 : 4 onglets ; « Tout voir » sous Chiffres, Collecte dans Réglages
   }
 
   function brancher() {
@@ -424,20 +422,7 @@
       <tr class="tot"><td>Résultat imposable</td><td>${eur(f.imposable)}</td></tr></tbody></table>
       <p class="sous" style="margin-top:12px">Reste à reporter sur les années suivantes : ${eur(f.reportsFin.ard)} d'amortissements et ${eur(f.reportsFin.deficits)} de déficits.</p></section>
       ${blocCumul(c)}${points.length ? `<section class="bloc"><h2>Points à vérifier</h2><ul class="points">${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></section>` : ''}
-      <p class="sous">Source : ${esc(c.registre)}</p><p><button class="lien-reglages" data-o="tout">Tout voir, ligne par ligne ›</button></p>`;
-  }
-
-  async function chargerNuits() {
-    nuits = { an, charge: true };
-    if (onglet === 'nuits') rendu();
-    try {
-      const r = await fetch('/api/lmnp?vue=nuits&an=' + an, { credentials: 'same-origin' });
-      if (r.status === 401) return connexion();
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.message || 'Erreur ' + r.status);
-      nuits = d;
-    } catch (e) { nuits = { an, erreur: window.QG_lisible(e.message) }; }
-    if (onglet === 'nuits') rendu();
+      <p class="sous">Source : ${esc(c.registre)}</p><p><button class="lien-reglages" data-o="tout">Tout voir, ligne par ligne ›</button> <button class="lien-reglages" data-o="nuits">Nuits louées par bien et par mois ›</button></p>`;
   }
 
   async function chargerImpot(frais) {
@@ -690,10 +675,8 @@
       corps = vueChiffres();
     } else if (onglet === 'collecte') {
       corps = vueCollecte();
-    } else if (onglet === 'impot') {
-      corps = vueImpot();
-    } else if (onglet === 'nuits') {
-      corps = !nuits || nuits.charge ? '<p class="charge">Lecture des réservations…</p>' : nuits.erreur ? `<p class="erreur">${esc(nuits.erreur)}</p>` : window.LMNPNuits(nuits, esc);
+    } else if (onglet === 'impot' || onglet === 'nuits') {
+      corps = onglet === 'nuits' ? window.LMNPNuits(nuits, esc) : vueImpot();
     } else if (onglet === 'tout') {
       corps = vueTout();
     } else if (onglet === 'declaration') {
@@ -709,8 +692,7 @@
   function chargerOnglet() {
     if (onglet === 'collecte') chargerCollecte();
     else if (['chiffres', 'tout', 'declaration'].includes(onglet)) chargerChiffres();
-    else if (onglet === 'impot') chargerImpot();
-    else if (onglet === 'nuits') chargerNuits();
+    else if (onglet === 'impot') chargerImpot(); else if (onglet === 'nuits') chargerNuits();
   }
   charger(true); // 03/12 (Franck) : à chaque ouverture l’outil relit OneDrive, jamais le cache de 5 min
   chargerOnglet();

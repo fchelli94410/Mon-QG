@@ -1284,13 +1284,16 @@
     "airbnb": [
      "Charmant T1 type loft Proche La Défense/Paris"
     ],
-    "booking": [
-     "16012647"
+    "conciergerie": [
+     "PRS - T1 Paix - Chelli",
+     "PRS - T1 Paix - Chelli III"
     ],
-    "conciergerie": {
-     "re": "^PRS - T1 Paix - Chelli( III)?$"
+    "connus": {
+     "booking": [
+      "16012647"
+     ]
     },
-    "note": "Deux annonces Cleerz « PRS - T1 Paix - Chelli » et « … III » = un seul logement (Franck, 07/12/2026). 16012647 = Courbevoie (nom de l'établissement)."
+    "note": "Deux annonces de la conciergerie = un seul logement (Franck, 07/12/2026), les deux rapports sont exigés. Booking 16012647 (Courbevoie) pas pris comme source : une partie des séjours passe par le compte de la conciergerie, et le même numéro de réservation dans ses rapports n'est pas prouvé."
    }
   },
   {
@@ -2898,6 +2901,9 @@
   },
   "conciergerie": {
    "re": "Rapport (de )?gestion Cleerz.*\\.pdf$"
+  },
+  "aVerifier": {
+   "airbnb": "export Airbnb non recoupé par une 2e source : un séjour (Courbevoie, avril 2026) y manquait ; à recouper avec le revenu du rapport mensuel Airbnb ou le récapitulatif annuel"
   }
  }
 }

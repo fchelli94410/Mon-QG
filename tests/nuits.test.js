@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { sejoursAirbnb, sejoursBooking, sejoursConciergerie, compterBien, moisCouvert, nuitsLMNP, dateExportDuNom, lireCSV, ecartJours } from '../api/_nuits.js';
+import { sejoursAirbnb, sejoursBooking, sejoursConciergerie, compterBien, moisCouvert, nuitsLMNP, dateExportDuNom, lireCSV, ecartJours, anneeDuReleve } from '../api/_lmnp_nuits.js';
 import { LMNP } from '../api/_config.js';
 
 const D = new URL('./donnees/nuits/', import.meta.url);
@@ -21,7 +21,8 @@ test('L17 vrais fichiers : Saint-Maurice 2026 = 115 nuits de janvier à octobre,
   assert.equal(sm.complet, false); assert.equal(sm.auMoins, true); assert.equal(sm.rouge, false);
   assert.deepEqual(sm.alertes, []);
   assert.equal(sm.mois[11].nuitsMoyenneDuree, 30, 'HMNTAH3WDR (62 nuits dès le 02/12) : moyenne durée, hors compteur');
-  assert.match(sm.mois[10].sourcesManquantes.join(), /Booking.*6526564/);
+  assert.match(sm.mois[10].aFournir.join(), /relevé de versements Booking/);
+  assert.match(sm.aVerifier.join(), /non recoupé/, 'export Airbnb : à recouper (séjour manquant vu en avril 2026)');
   assert.deepEqual(r.erreursLecture, []);
 });
 
@@ -47,14 +48,14 @@ test('L17 Airbnb : dates mois/jour/année, Payout et régularisations ignorés',
   assert.equal(sejours.length, 147);
   const h = sejours.find((s) => s.code === 'HMNTAH3WDR');
   assert.deepEqual([h.arrivee, h.depart, h.nuitsLues], ['2026-12-02', '2027-02-02', 62]);
-  assert.equal(sejours.filter((s) => s.annulee).length, 3);
+  assert.equal(sejours.filter((s) => s.etat === 'annulee').length, 3);
   assert.equal(sejoursAirbnb(lire(AVENIR).toString('utf8')).sejours[0].code, 'HMNTAH3WDR');
 });
 
 test('L17 Booking : séjours, annulations, dépôts de garantie ignorés, fréquence de versement par établissement', () => {
   const { sejours, erreurs, frequences } = sejoursBooking(lire(BOOKING).toString('utf8'), BOOKING);
   assert.deepEqual(erreurs, []);
-  assert.equal(sejours.filter((s) => s.etablissement === '6526564' && !s.annulee).length, 41);
+  assert.equal(sejours.filter((s) => s.etablissement === '6526564' && s.etat === 'ok').length, 41);
   assert.equal(sejours.filter((s) => s.code === '5597708802').length, 1, 'le dépôt de garantie n’est pas un séjour');
   assert.equal(frequences['6526564'].frequence, 'mensuel'); assert.equal(frequences['6144915'].frequence, 'hebdomadaire');
 });
@@ -62,16 +63,17 @@ test('L17 Booking : séjours, annulations, dépôts de garantie ignorés, fréqu
 test('L17 conciergerie : période, propriété, séjour par mois de départ', () => {
   const r = sejoursConciergerie(lire('cleerz-2026-03-fiche1.txt').toString('utf8'), 'mars');
   assert.equal(r.periode, '2026-03'); assert.equal(r.propriete, 'PRS - T1 Paix - Chelli');
-  assert.deepEqual(r.sejours.map((s) => [s.code, s.arrivee, s.depart, s.nuitsLues, s.annulee]), [['HM4XDQMQH4', '2026-02-27', '2026-03-02', 3, false]]);
-  assert.equal(sejoursConciergerie('rien', 'x').erreurs.length, 2, 'période et propriété illisibles : dit, jamais muet');
+  assert.deepEqual(r.sejours.map((s) => [s.code, s.arrivee, s.depart, s.nuitsLues, s.etat]), [['HM4XDQMQH4', '2026-02-27', '2026-03-02', 3, 'ok']]);
+  assert.equal(r.genereLe, '2026-10-23'); assert.deepEqual(r.erreurs, []);
+  assert.equal(sejoursConciergerie('rien', 'x').erreurs.length, 4, 'période, propriété, date et nombre illisibles : dit, jamais muet');
 });
 
 // ---------- Règles du cahier, cas construits ----------
-const src = [{ type: 'airbnb', nom: 'export', exportLe: '2027-01-15' }];
-const s = (code, arrivee, depart, x = {}) => ({ plateforme: 'airbnb', code, arrivee, depart, annulee: false, source: 'test', ...x });
+const src = [{ type: 'airbnb', nom: 'export', exportLe: '2027-01-15', aFournir: 'export plus récent' }];
+const s = (code, arrivee, depart, x = {}) => ({ plateforme: 'airbnb', code, arrivee, depart, etat: 'ok', source: 'test', ...x });
 
 test('L17 règles : arrivée incluse, départ exclu ; annulation = 0 ; plus de 30 nuits hors compteur', () => {
-  const r = compterBien({ sejours: [s('A', '2026-01-30', '2026-02-02'), s('B', '2026-03-01', '2026-03-05', { annulee: true }), s('C', '2026-05-01', '2026-06-01'), s('D', '2026-07-01', '2026-08-01')], sources: src }, 2026);
+  const r = compterBien({ sejours: [s('A', '2026-01-30', '2026-02-02'), s('B', '2026-03-01', '2026-03-05', { etat: 'annulee' }), s('C', '2026-05-01', '2026-06-01'), s('D', '2026-07-01', '2026-08-01')], sources: src }, 2026);
   assert.equal(r.mois[0].nuits, 2); assert.equal(r.mois[1].nuits, 1);
   assert.equal(r.mois[2].nuits, 0);
   assert.equal(r.mois[4].nuits, 0, '31 nuits > 30 : moyenne durée'); assert.equal(r.total, 3);
@@ -96,23 +98,69 @@ test('L17 même réservation, dates différentes selon la source : à vérifier,
   const r = compterBien({ sejours: [s('A', '2026-06-01', '2026-06-04', { source: 'export' }), s('A', '2026-06-01', '2026-06-05', { source: 'rapport' })], sources: src }, 2026);
   assert.equal(r.mois[5].nuits, 0); assert.equal(r.mois[5].aVerifier, 3); assert.equal(r.mois[5].etat, 'a-verifier');
   assert.ok(r.alertes.some((a) => a.code === 'sources_differentes'));
+  const ecran = fs.readFileSync(new URL('../public/lmnp-nuits.js', import.meta.url), 'utf8');
+  assert.match(ecran, /m\.aVerifier \? `<small>\+\$\{m\.aVerifier\} à vérifier/, 'la tuile montre les nuits à vérifier (jamais un faux 0)');
 });
 
 test('L17 mois sans source = incomplet, jamais 0 en vert ; bien sans aucune source = tout incomplet', () => {
-  const r = compterBien({ sejours: [], sources: [{ type: 'airbnb', nom: 'export', exportLe: '2026-06-10' }] }, 2026);
+  const r = compterBien({ sejours: [], sources: [{ type: 'airbnb', nom: 'export', exportLe: '2026-06-10', aFournir: 'export plus récent' }] }, 2026);
   assert.deepEqual(r.mois.map((m) => m.etat), [...Array(5).fill('ok'), ...Array(7).fill('incomplet')]);
+  assert.deepEqual(r.mois[5].aFournir, ['export plus récent'], 'ce qu’il faut fournir est dit');
   assert.ok(compterBien({ sejours: [], sources: [] }, 2026).mois.every((m) => m.etat === 'incomplet'));
 });
 
-test('L17 couverture : Booking mensuel / hebdomadaire, conciergerie par mois de départ, date d’export lue dans le nom', () => {
-  const b = { type: 'booking', exportLe: '2026-12-08', frequence: 'mensuel' };
+const rel = (annee, exportLe, x = {}) => ({ annee, exportLe, ...x });
+test('L17 couverture Booking : départs jusqu’à 30 jours après le mois versés, relevé de chaque année concernée', () => {
+  const b = { type: 'booking', frequence: 'mensuel', releves: [rel(2026, '2026-12-08')] };
   assert.equal(moisCouvert(b, 2026, 10), true); assert.equal(moisCouvert(b, 2026, 11), false);
-  assert.equal(moisCouvert({ ...b, frequence: 'hebdomadaire' }, 2026, 10), true); assert.equal(moisCouvert({ ...b, exportLe: '2026-12-05', frequence: 'hebdomadaire' }, 2026, 10), false);
+  assert.equal(moisCouvert({ ...b, frequence: 'hebdomadaire' }, 2026, 10), false, 'hebdomadaire : départs jusqu’au 30/11 versés au plus tard le 08/12, export du jour même : marge');
+  assert.equal(moisCouvert({ ...b, frequence: 'hebdomadaire' }, 2026, 9), true);
   assert.equal(moisCouvert({ ...b, frequence: null }, 2026, 1), false, 'fréquence inconnue : jamais couvert');
-  const c = { type: 'conciergerie', periodes: new Set(['2026-03', '2026-04']) };
+  assert.equal(moisCouvert({ ...b, releves: [rel(2026, '2027-02-15')] }, 2026, 12), false, 'relevé 2026 réexporté en 2027 : les versements de janvier 2027 n’y sont pas');
+  assert.equal(moisCouvert({ ...b, releves: [rel(2026, '2027-02-15'), rel(2027, '2027-02-15')] }, 2026, 12), true);
+  assert.equal(moisCouvert({ ...b, releves: [rel(2026, '2026-12-08', { erreur: true })] }, 2026, 1), false, 'relevé illisible : ne couvre rien');
+  assert.equal(moisCouvert({ ...b, releves: [rel(2026, null)] }, 2026, 1), false, 'sans date d’export dans le nom : ne couvre rien');
+  assert.equal(moisCouvert({ ...b, releves: [rel(2026, '2026-03-01')] }, 2026, 1), false, 'séjour de 30 nuits du 31/01 au 02/03 : versé le 01/04');
+});
+test('L17 couverture Airbnb et conciergerie', () => {
+  const a = { type: 'airbnb', exportLe: '2026-12-08' };
+  assert.equal(moisCouvert(a, 2026, 11), true); assert.equal(moisCouvert(a, 2026, 12), false);
+  assert.equal(moisCouvert({ ...a, exportLe: '2026-12-01' }, 2026, 11), false, 'export du 1er : arrivée du 30/11 peut-être pas encore versée');
+  assert.equal(moisCouvert({ ...a, erreur: true }, 2026, 1), false); assert.equal(moisCouvert({ ...a, exportLe: null }, 2026, 1), false);
+  const r = (genereLe) => ({ genereLe });
+  const c = { type: 'conciergerie', annonces: ['A', 'B'], rapports: { A: { '2026-03': r('2026-04-02'), '2026-04': r('2026-05-02') }, B: { '2026-03': r('2026-04-02'), '2026-04': r('2026-05-02') } } };
   assert.equal(moisCouvert(c, 2026, 3), true); assert.equal(moisCouvert(c, 2026, 4), false);
+  assert.equal(moisCouvert({ ...c, rapports: { A: c.rapports.A } }, 2026, 3), false, 'les rapports de CHAQUE annonce sont exigés');
+  assert.equal(moisCouvert({ ...c, rapports: { A: c.rapports.A, B: { '2026-03': r('2026-04-02'), '2026-04': r('2026-04-20') } } }, 2026, 3), false, 'rapport généré avant la fin de son mois : partiel');
   assert.equal(dateExportDuNom(AIRBNB), '2026-12-08'); assert.equal(dateExportDuNom('Booking.csv'), null);
-  assert.equal(ecartJours('2026-02-27', '2026-03-02'), 3);
+  assert.equal(anneeDuReleve(BOOKING), 2026); assert.equal(ecartJours('2026-02-27', '2026-03-02'), 3);
+});
+
+const remplacer = (n, f) => ({ telecharger: async (x) => (x.fichier === n ? Buffer.from(f(lire(n).toString('utf8'))) : lire(x.fichier)) });
+test('L17 relecture : export « À venir » seul ne couvre pas le passé ; nom sans date d’export ne couvre rien', async () => {
+  const sm = (await lancer({ fichiers: vrais().filter((f) => !/Montant/.test(f.nom)) })).biens.find((b) => b.id === 'saintmaurice');
+  assert.ok(sm.mois.every((m) => m.incomplet)); assert.match(sm.aFournir.join(), /Montant payé/);
+  const sans = vrais().map((f) => (/^Booking/.test(f.nom) ? { ...f, nom: 'Booking - Relevé de versements 2026.csv', modifie: '2027-03-01T10:00:00Z' } : f));
+  assert.ok((await lancer({ fichiers: sans })).biens.find((b) => b.id === 'saintmaurice').mois.every((m) => m.incomplet), 'date de modification jamais prise pour une date d’export');
+});
+test('L17 relecture : colonne renommée, CSV en « ; » ou ligne illisible = erreur et source non couvrante, jamais un faux 0', async () => {
+  for (const f of [(t) => t.replace('Type/Type de transaction', 'Kind'), (t) => t.replace(/,/g, ';')]) {
+    const r = await lancer(remplacer(BOOKING, f)), sm = r.biens.find((b) => b.id === 'saintmaurice');
+    assert.ok(r.erreursLecture.length > 0); assert.ok(sm.mois.every((m) => m.incomplet));
+  }
+  const r = await lancer(remplacer(AIRBNB, (t) => t.replace('01/01/2026,01/04/2026', '2026-01-01,01/04/2026'))), sm = r.biens.find((b) => b.id === 'saintmaurice');
+  assert.match(r.erreursLecture.join(), /illisible/); assert.ok(sm.mois.every((m) => m.incomplet), 'une ligne perdue : l’export ne couvre plus rien');
+});
+test('L17 relecture : annonce non rattachée, statut inconnu, réservation de conciergerie non lue = à vérifier ou erreur', async () => {
+  const r = await lancer(remplacer(AIRBNB, (t) => t.replace('3,(retiré),,3,0,0,Cosy / Porte De Paris / Parc Floral / Parking,,,EUR,359.98', '3,(retiré),,3,0,0,Cosy renommé,,,EUR,359.98')));
+  const sm = r.biens.find((b) => b.id === 'saintmaurice');
+  assert.match(sm.aVerifier.join(), /Cosy renommé.*non rattachée/); assert.equal(sm.mois[0].nuits, 1);
+  const st = compterBien({ sejours: [s('A', '2026-06-01', '2026-06-04', { etat: 'inconnu', statut: 'No-show' })], sources: src }, 2026);
+  assert.equal(st.mois[5].nuits, 0); assert.equal(st.mois[5].aVerifier, 3); assert.ok(st.alertes.some((a) => a.code === 'statut_inconnu'));
+  const t = lire('cleerz-2026-03-fiche1.txt').toString('utf8');
+  assert.match(sejoursConciergerie(t.replace('HM4XDQMQH4   airbnb', 'HM4XDQMQH4   leboncoin'), 'x').erreurs.join(), /1 réservation\(s\) annoncée\(s\), 0 lue/);
+  assert.equal(sejoursConciergerie(t.replace('HM4XDQMQH4   airbnb   Active', 'HA-1234567   booking.com   Confirmée'), 'x').sejours[0].etat, 'inconnu');
+  assert.equal(sejoursConciergerie(t.replace('HM4XDQMQH4   airbnb   Active', 'HM4XDQMQH4   airbnb   Annulée'), 'x').sejours[0].etat, 'annulee');
 });
 
 test('L17 fichier illisible ou absent : lecture incomplète dite, source jamais couverte', async () => {
@@ -124,17 +172,17 @@ test('L17 fichier illisible ou absent : lecture incomplète dite, source jamais 
 });
 
 test('L17 CSV : guillemets, virgules dans un champ, BOM', () => {
-  assert.deepEqual(lireCSV('﻿a,b\n"x, y","z ""q"""\n'), [{ a: 'x, y', b: 'z "q"' }]);
+  assert.deepEqual([...lireCSV('﻿a,b\n"x, y","z ""q"""\n')], [{ a: 'x, y', b: 'z "q"' }]);
 });
 
 test('L17 rien de propre à Franck dans le code : annonces, établissements et fichiers dans config/lmnp.json', () => {
-  const code = fs.readFileSync(new URL('../api/_nuits.js', import.meta.url), 'utf8');
+  const code = fs.readFileSync(new URL('../api/_lmnp_nuits.js', import.meta.url), 'utf8');
   for (const v of ['6526564', '6144915', '16012647', 'Cosy', 'Charmant', 'PRS', 'Saint-Maurice', 'Courbevoie', 'Arles']) assert.ok(!code.includes(v), v);
   assert.ok(LMNP.nuits && LMNP.nuits.airbnb instanceof RegExp && LMNP.nuits.booking instanceof RegExp);
   assert.deepEqual(LMNP.biens.filter((b) => b.nuits).map((b) => b.id).sort(), ['arles', 'courbevoie', 'saintmaurice']);
 });
 
-test('L17 écran : onglet « Nuits » branché (route vue=nuits, script chargé avant lmnp.js)', () => {
+test('L17 écran : vue « Nuits » branchée depuis « Chiffres » (route vue=nuits, script chargé avant lmnp.js, 4 onglets gardés)', () => {
   const home = fs.readFileSync(new URL('../api/home.js', import.meta.url), 'utf8'), page = fs.readFileSync(new URL('../public/lmnp.html', import.meta.url), 'utf8'), js = fs.readFileSync(new URL('../public/lmnp.js', import.meta.url), 'utf8');
-  assert.match(home, /vue'\) === 'nuits'/); assert.match(page, /lmnp-nuits\.js[^]*lmnp\.js\?/); assert.match(js, /data-o="nuits"/);
+  assert.match(home, /vue'\) === 'nuits'/); assert.match(page, /lmnp-nuits\.js[^]*lmnp\.js\?/); assert.match(js, /lien-reglages" data-o="nuits"/); assert.match(js, /onglet === 'nuits' \? chargerNuits\(\)/); assert.match(js, /LMNPNuitsCharger/);
 });
