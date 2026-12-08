@@ -138,7 +138,9 @@ export function motDeRecherche(marchand, alias = POINTAGE.rechercheMails || {}) 
  */
 export function parContrat(libelle, { fournisseurs = POINTAGE.fournisseurs, sans = POINTAGE.rechercheMailsSans } = {}) {
   const lib = sansAcc(libelle);
-  return (fournisseurs || []).some((f) => f[4] === true && f[0].test(lib)) || !!(sans && (sans.test(lib) || sans.test(String(libelle || ''))));
+  // relecture : mot entier seulement (« redfox » n'est pas EDF, « saccman » n'est pas ACCM)
+  const motEntier = (re) => { const m = new RegExp(re.source, re.flags.replace('g', '') + 'g'); for (const x of lib.matchAll(m)) { const av = lib[x.index - 1] || ' ', ap = lib[x.index + x[0].length] || ' '; if (!/[a-z0-9]/.test(av) && !/[a-z0-9]/.test(ap)) return true; } return false; };
+  return (fournisseurs || []).some((f) => f[4] === true && motEntier(f[0])) || !!(sans && (sans.test(lib) || sans.test(String(libelle || ''))));
 }
 // relecture : deux débits identiques (même compte, jour, montant, libellé) gardent chacun leur clé (rang)
 const cleLigne = (l, rang) => `${l.cle || `${l.compte}|${l.date}|${l.montant}`}|${String(l.libelle || '').slice(0, 40)}${rang ? `|${rang}` : ''}`; // relecture : la clé du pointage (compte|date|montant) ne suffit pas
