@@ -216,6 +216,8 @@ export function depotSupabase(opts = {}) {
       return out;
     },
     async etatEcrire(c, valeur) { await this.listeEcrire(c, valeur); },
+    // 08/12 (n° 2) : fiche d'un fichier supprimé de OneDrive retirée, avec sa facture et son contrôle (registre des empreintes gardé)
+    async retirer(id) { const i = encodeURIComponent(`"${String(id).replace(/["\\]/g, '')}"`); await appel(`${TABLE}?id=in.(${i})`, { method: 'DELETE' }); await appel(`qg_etat?cle=in.(${encodeURIComponent([CLE_FACTURE, CLE_CONTROLE].map((p) => `"${p}${String(id).replace(/["\\]/g, '')}"`).join(','))})`, { method: 'DELETE' }); },
     async toutes() {
       const out = [];
       for (let p = 0; p < 50; p++) {
@@ -241,6 +243,7 @@ export function depotMemoire(depart = [], { panne = null } = {}) {
     async etatLire(c) { return etat.has(c) ? etat.get(c) : null; },
     async etatPrefixe(p) { return [...etat].filter(([c]) => c.startsWith(p)).map(([, v]) => v); },
     async etatEcrire(c, v) { etat.set(c, v); },
+    async retirer(id) { if (panne) throw new Error(panne); t.delete(id); etat.delete(CLE_FACTURE + id); etat.delete(CLE_CONTROLE + id); this.factures.delete(CLE_FACTURE + id); },
     async toutes() { if (panne) throw new Error(panne); return [...t.values()].map(({ id, nom, dossier, modifie, bien }) => ({ id, nom, dossier, modifie, bien })); }
   };
 }

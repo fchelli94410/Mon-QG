@@ -16,6 +16,9 @@ on:
       an:
         description: 'année (vide = année en cours)'
         required: false
+      retirer:
+        description: 'identifiants OneDrive de fichiers SUPPRIMÉS (séparés par des virgules, 10 au plus) : leur fiche est retirée (08/12, n° 2)'
+        required: false
       fiche:
         description: 'morceau du nom d’un fichier : montre seulement sa fiche gardée (lecture seule, rien n’est lu ni écrit ; 08/12, n° 2)'
         required: false
@@ -23,12 +26,12 @@ permissions:
   id-token: write
   contents: read
 concurrency:
-  group: pieces-${{ inputs.fiche && 'fiche' || inputs.domaine || 'tous' }}
+  group: pieces-${{ inputs.retirer && 'retirer' || inputs.fiche && 'fiche' || inputs.domaine || 'tous' }}
   cancel-in-progress: false
 jobs:
   fiche:
     # 08/12 (n° 2) : montre la fiche gardée d'un fichier (op pieces-fiche, lecture seule) ; seul job lancé quand « fiche » est donné
-    if: inputs.fiche
+    if: inputs.fiche && !inputs.retirer
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -41,8 +44,22 @@ jobs:
           # panne ou refus = job rouge, jamais lu comme « rien trouvé »
           [ "$(echo "$R" | jq -r 'has("trouve")' 2>/dev/null)" = "true" ] || { echo "réponse sans résultat : $(echo "$R" | jq -c '{error, erreur}' 2>/dev/null || echo illisible)"; exit 1; }
           echo "$R" | jq '{trouve, autres_non_montres, message, erreur, fiches: [.fiches[]? | {nom, dossier, lu_le, fournisseur, type_doc, periode, montant, bien, erreur, facture: (if (.facture|type) == "object" then (.facture | {numero, date, ht, tva, ttc, fournisseur}) else .facture end), controle}]}' 2>/dev/null || echo 'réponse illisible'
+  retirer:
+    # 08/12 (n° 2) : retire la fiche des fichiers supprimés de OneDrive (op pieces-retirer : 404 vérifié pour chacun)
+    if: inputs.retirer
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Retirer les fiches des fichiers supprimés
+        env:
+          IDS: ${{ inputs.retirer }}
+        run: |
+          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          R=$(curl -sS --max-time 60 -G -H "Authorization: Bearer $JWT" --data-urlencode "ids=$IDS" "https://mon-qg.vercel.app/api/home?op=pieces-retirer" || echo '{}')
+          echo "$R" | jq '{retires, refuses, erreur, error}' 2>/dev/null || echo 'réponse illisible'
+          [ "$(echo "$R" | jq -r 'has("retires")' 2>/dev/null)" = "true" ] || exit 1
   fiches:
-    if: ${{ !inputs.fiche }}
+    if: ${{ !inputs.fiche && !inputs.retirer }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
@@ -89,7 +106,7 @@ jobs:
   # Journal : compteurs seulement. Rouge : erreur ou refus de l'IA (raisons comptées dans le journal).
   lent:
     needs: fiches
-    if: always() && !inputs.fiche
+    if: always() && !inputs.fiche && !inputs.retirer
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -115,7 +132,7 @@ jobs:
   # Contenu changé avec une nouvelle date = « modifiée » (visible) ; pièce sans empreinte = empreinte posée.
   empreintes:
     needs: fiches
-    if: always() && !inputs.fiche && (!inputs.domaine || inputs.domaine == 'tous')
+    if: always() && !inputs.fiche && !inputs.retirer && (!inputs.domaine || inputs.domaine == 'tous')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -130,7 +147,7 @@ jobs:
   # Un fichier illisible (scan vide, quarantaine) est compté à part, avec sa raison : il ne rend pas le robot rouge.
   taux:
     needs: [fiches, lent]
-    if: always() && !inputs.fiche && (!inputs.domaine || inputs.domaine == 'tous')
+    if: always() && !inputs.fiche && !inputs.retirer && (!inputs.domaine || inputs.domaine == 'tous')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -150,7 +167,7 @@ jobs:
   # Jamais rouge pour une alerte (elle est montrée par etat_gestion) ; orange si le lot ne répond pas.
   controle:
     needs: fiches
-    if: always() && !inputs.fiche && (!inputs.domaine || inputs.domaine == 'tous')
+    if: always() && !inputs.fiche && !inputs.retirer && (!inputs.domaine || inputs.domaine == 'tous')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -170,7 +187,7 @@ jobs:
   # nuit du mois où il réussit (sinon refait la nuit suivante). Rouge : dépôt refusé ou export qui ne se relit pas.
   export:
     needs: empreintes
-    if: always() && !inputs.fiche && (!inputs.domaine || inputs.domaine == 'tous')
+    if: always() && !inputs.fiche && !inputs.retirer && (!inputs.domaine || inputs.domaine == 'tous')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
