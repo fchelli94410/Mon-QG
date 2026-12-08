@@ -251,7 +251,7 @@ export function relireTout(fichiers, { compta, propres, chiffres }) {
     // 08/12 (n° 14, export du 08/12 refusé : « longs/qg_discussions/127-echanges.txt : secret trouvé », journal du robot ; la
     // ligne 127 n'a pas été lue) : une case trop longue rangée dans longs/ est relue avec la MÊME règle que dans son CSV (texte
     // JSON : chaque texte à part, comme masquerObjet l'a masqué). Lue en un seul texte, une liste d'échanges masquée champ par
-    // champ ressortait en « secret » (reproduit : « mot de passe :\n•••• » écrit en JSON sur une ligne).
+    // champ ressortait en « secret » (cause supposée, reproduite sur un exemple : « mot de passe :\n•••• » écrit en JSON sur une ligne).
     const enCases = (/** @type {string[]} */ cases) => {
       const textes = [];
       for (const c of cases) {

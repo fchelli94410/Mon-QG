@@ -35,7 +35,7 @@ test('export : une liste d’échanges très longue (rangée dans longs/) se rel
   const { exportTout } = await import('../api/_export_tables.js');
   const { secretsRestants } = await import('../api/_secret.js');
   const echanges = [{ role: 'user', texte: 'le mot de passe :\nsoleil94' }, ...Array.from({ length: 400 }, (_, i) => ({ role: 'assistant', texte: 'réponse ' + i + ' ' + 'x'.repeat(100) }))];
-  const r = exportTout({ tables: { qg_discussions: [{ id: '127', echanges }], qg_etat: [] } });
+  const r = exportTout({ tables: { qg_discussions: [{ id: 'd1', echanges }], qg_etat: [] } });
   const longs = Object.keys(r.fichiers).filter((f) => f.startsWith('longs/'));
   assert.equal(longs.length, 1);
   assert.ok(!/soleil94/.test(r.fichiers[longs[0]]));
