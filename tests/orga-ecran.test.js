@@ -159,3 +159,51 @@ test('SEC2 écran : aucun mot de passe, jeton ni clé dans ce que l’accueil et
     for (const s of [mdp, jeton.slice(0, 8), cle.slice(0, 7), 'type="password"', 'pass' + 'word=']) assert.ok(!html.includes(s), 'rien de secret à l’écran');
   }
 });
+
+// ---------- ECR4 et ECR7 (agent ecran2) ----------
+import { nOubliePas as reglageNOubliePas } from '../api/_reglages_ecran.js';
+import { nOubliePas, avancerJour } from '../public/jour-plus.js';
+
+test('ECR4 : animations douces sous 1 s, coupées si l’appareil demande moins de mouvement, aucun son', () => {
+  const css = lire('public/jour.css');
+  const plus = css.slice(css.indexOf('.d-barre'));
+  const durees = [...plus.matchAll(/(?:animation|transition)\s*:[^;]*?(\d*\.?\d+)(m?s)\b/g)].map((m) => (m[2] === 'ms' ? Number(m[1]) / 1000 : Number(m[1])));
+  assert.ok(durees.length >= 3, 'barre du dossier, barre du jour, mot de fin');
+  assert.ok(durees.every((d) => d > 0 && d < 1), `durées : ${durees.join(', ')} s`);
+  assert.match(css, /prefers-reduced-motion: reduce\)\s*\{[^}]*\.d-barre i, \.mot-fin \{ animation: none/);
+  const js = lire('public/jour-plus.js') + lire('public/jour.js');
+  assert.ok(!/new Audio|AudioContext|\.play\(|speechSynthesis\.speak\(.*(fini|Journée)/i.test(lire('public/jour-plus.js')), 'aucun son dans les animations');
+  assert.match(js, /motFin\('Dossier fini'\)/);
+  assert.match(js, /journeeFinie\(j\)/);
+  // la barre du jour avance après un Fait (sans navigateur : un faux morceau de page)
+  const b = { textContent: '2' }, i = { style: {} }, t = { textContent: '2 faites sur 3', set innerHTML(h) { this.h = h; } };
+  const racine = { querySelector: (s) => ({ '.a-prog b': b, '.a-jauge i': i, '.a-prog': t }[s]) };
+  assert.equal(avancerJour(racine), true, '3 sur 3 : journée finie');
+  assert.equal(i.style.width, '100%');
+});
+
+test('ECR7 : « N’oublie pas » (champ noublie) dans la fiche d’une tâche ; jamais le détail ; un seul réglage l’éteint ; rien de plus sur l’accueil', async () => {
+  assert.equal(reglageNOubliePas({ nOubliePas: false }), false);
+  assert.equal(reglageNOubliePas({}), true, 'allumé par défaut (à l’essai)');
+  const cfg = JSON.parse(lire('config/organisation.json'));
+  assert.equal(typeof cfg.ecran.nOubliePas, 'boolean');
+  const l = { genre: 'tache', detail: 'Détail long qui ne doit pas sortir', noublie: 'Prendre le dossier bleu (paul@exemple.test) et la clé' };
+  assert.equal(nOubliePas(l, true), '<p class="noublie"><b>N’oublie pas :</b> Prendre le dossier bleu et la clé</p>', 'sans adresse');
+  assert.equal(nOubliePas(l, false), '', 'éteint par le réglage');
+  assert.equal(nOubliePas({ genre: 'attente', detail: 'x' }, true), '', 'tâches seulement');
+  assert.equal(nOubliePas({ genre: 'tache', detail: 'Seulement un détail' }, true), '', 'sans champ noublie : rien (pas le détail)');
+  // le cœur garde le champ (qg_etat noublie:<id>) et la vue le pose sur les tâches
+  const { noterNoublie, avecNoublie } = await import('../api/_coeur/noublie.js');
+  const { baseMemoire } = await import('../api/_coeur/base.js');
+  const base = baseMemoire();
+  await noterNoublie(base, 't1', '  Les photos  d’identité ');
+  const items = [{ genre: 'tache', id: 't1' }, { genre: 'tache', id: 't2' }, { genre: 'relance', id: 't1' }];
+  await avecNoublie(base, items);
+  assert.deepEqual(items.map((x) => x.noublie), ['Les photos d’identité', undefined, undefined]);
+  await noterNoublie(base, 't1', '');
+  assert.equal((await avecNoublie(base, [{ genre: 'tache', id: 't1' }]))[0].noublie, undefined, 'vide = effacé');
+  const avec = pleine({ n_oublie_pas: true, lignes: maJournee({ taches: taches.map((x) => ({ ...x, detail: 'Penser au carnet', noublie: 'Le carnet' })), relances }, JOUR).lignes });
+  const sans = pleine({ n_oublie_pas: false });
+  assert.equal(nbLignes(accueil(avec, { maintenant: MATIN })), nbLignes(accueil(sans, { maintenant: MATIN })));
+  assert.ok(!/noublie|N’oublie pas/.test(accueil(avec, { maintenant: MATIN })), 'jamais sur l’accueil');
+});

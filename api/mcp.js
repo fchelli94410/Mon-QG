@@ -10,11 +10,12 @@ import { config, notionErrorMessage, readBody, oauth, WWW_AUTH, RAPPEL, PROTOCOL
 import { OUTILS as JOURNEE } from './_outils_journee.js';
 import { OUTILS as NOTES } from './_outils_notes.js';
 import { OUTILS as DOSSIERS } from './_outils_dossiers.js';
+import { renommerOutils, nomOutil } from './_outils_noms.js';
 import { PRENOM } from './_config.js';
 export { CAT_TACHE, marquerTraite, parisDate } from './_outils_aides.js';
 
 // ---------- Les outils ----------
-export const TOOLS = [...JOURNEE, ...NOTES, ...DOSSIERS];
+export const TOOLS = renommerOutils([...JOURNEE, ...NOTES, ...DOSSIERS]); // DOS5 : « dossier » partout (api/_outils_noms.js)
 
 // 18/11 : chrono de chaque outil dans les journaux Vercel (temps total + appels réseau par service), pour voir où part le temps
 // chaque demande a son propre compteur (plusieurs discussions peuvent appeler en même temps la même instance)
@@ -61,7 +62,7 @@ async function handle(msg) {
     return ok(id, { tools: TOOLS.map(({ run, ...t }) => t) });
   }
   if (method === 'tools/call') {
-    const tool = TOOLS.find((t) => t.name === params.name);
+    const tool = TOOLS.find((t) => t.name === nomOutil(params.name)); // ancien nom (mes_projets) accepté 30 jours
     if (!tool) return fail(id, -32602, 'Outil inconnu : ' + params.name);
     // 18/11 : chrono de l'outil (temps total + appels réseau de CETTE demande) dans les journaux Vercel
     return COMPTEUR.run({ RESEAU: new Map(), LENTS: [] }, () => appeler(id, tool, params));

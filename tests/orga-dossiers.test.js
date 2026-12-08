@@ -26,3 +26,120 @@ test('DOS1 : 0 dossier en attente ou pas commencé sur l’accueil ; les dossier
     assert.match(html, /data-vue="projets">Dossiers</, 'un seul lien vers la page Dossiers');
   } finally { api.lecteurs.projets = lecteur; }
 });
+
+// ---------- DOS2 à DOS5 (agent ecran2) ----------
+import { grouperDossiers, etapesDossier, barre, dossiersSansEtape, poserQuestionsEtape, dossierFini } from '../api/_coeur/dossiersVue.js';
+import { pageDossiers } from '../public/jour-plus.js';
+import { ajouterJours } from '../api/_coeur/dates.js';
+import { renommerOutils, nomOutil, FIN_ALIAS } from '../api/_outils_noms.js';
+import { OUTILS as JOURNEE } from '../api/_outils_journee.js';
+import { OUTILS as NOTES } from '../api/_outils_notes.js';
+import { OUTILS as DOSSIERS } from '../api/_outils_dossiers.js';
+
+const J = '2026-12-08';
+const dos = (id, titre, plus = {}) => ({ id, titre, lien: 'https://www.notion.so/' + id, ...plus });
+
+test('DOS2 : 3 groupes, chaque dossier dans un seul ; une tâche + une attente = « En cours »', () => {
+  const projets = [dos('a-1', 'Dossier tâche et attente'), dos('b-2', 'Dossier qui attend'), dos('c-3', 'Dossier vide')];
+  const taches = [{ id: 't1', statut: 'ouverte', titre: 'Appeler le notaire inventé', dossier_id: 'a1' }];
+  const relances = [{ id: 'r1', statut: 'ouverte', contact: 'Société Exemple', envoye_le: '2026-12-03', dossier_id: 'A-1' },
+    { id: 'r2', statut: 'ouverte', contact: 'Paul Exemple <paul@exemple.test>', envoye_le: '2026-12-05', dossier_id: 'b-2' }];
+  const g = grouperDossiers(projets, taches, relances, J);
+  assert.deepEqual(Object.fromEntries(Object.entries(g).map(([k, l]) => [k, l.map((p) => p.id)])), { en_cours: ['a-1'], en_attente: ['b-2'], pas_commences: ['c-3'] });
+  assert.equal(g.en_cours[0].prochaine, 'Appeler le notaire inventé');
+  assert.equal(g.en_attente[0].prochaine, 'Attend Paul Exemple depuis 3 jours');
+  const html = pageDossiers({ groupes: g });
+  assert.deepEqual([...html.matchAll(/class="g-t">([^<]+)</g)].map((m) => m[1]), ['En cours', 'En attente', 'Pas commencés']);
+  assert.equal((html.match(/<details[^>]* open>/g) || []).length, 1, 'seul « En cours » est déplié');
+  assert.equal((html.match(/data-dossier="/g) || []).length, 3, 'chaque dossier une seule fois');
+});
+
+test('DOS3 : la barre = étapes faites / étapes prévues (0, 1 sur 3, 1 sur 2, tout fait)', () => {
+  const t = (id, statut, d) => ({ id, statut, titre: id, dossier_id: d, fait_le: statut === 'faite' ? '2026-12-01T10:00:00Z' : null });
+  const r = (id, statut, d, raison) => ({ id, statut, dossier_id: d, ferme_raison: raison, ferme_le: statut === 'fermee' ? '2026-12-02T10:00:00Z' : null });
+  const taches = [t('x1', 'faite', 'd1'), t('x2', 'ouverte', 'd1'), t('x3', 'faite', 'd2'), t('x4', 'faite', 'd3'), t('x5', 'supprimee', 'd2')];
+  const relances = [r('y1', 'ouverte', 'd1'), r('y2', 'ouverte', 'd2'), r('y3', 'fermee', 'd3', 'recu'), r('y4', 'fermee', 'd2', 'abandon')];
+  const b = (d) => barre(etapesDossier(d, taches, relances));
+  assert.deepEqual(b('d0'), { faites: 0, total: 0, pct: 0 });
+  assert.deepEqual(b('d1'), { faites: 1, total: 3, pct: 33 });
+  assert.deepEqual(b('d2'), { faites: 1, total: 2, pct: 50 }, 'tâche effacée et attente abandonnée ne comptent pas');
+  assert.deepEqual(b('d3'), { faites: 2, total: 2, pct: 100 });
+  assert.match(pageDossiers({ groupes: { en_cours: [{ id: 'd1', titre: 'D', barre: b('d1') }], en_attente: [], pas_commences: [] } }), /aria-valuenow="33"[\s\S]*1 sur 3/);
+  assert.deepEqual(dossierFini('d3', taches, relances), { id: 'd3', barre: b('d3') });
+  assert.equal(dossierFini('d1', taches, relances), null);
+});
+
+test('DOS4 : sans étape, question le 8e jour (pas le 7e), une seule fois ; Oui = « Choisir la prochaine action »', async () => {
+  const fini = { id: 'f1', statut: 'faite', titre: 'Étape finie', dossier_id: 'p9', fait_le: ajouterJours(J, -7) + 'T10:00:00Z' };
+  const projets = [dos('p9', 'Dossier inventé immobile')];
+  assert.deepEqual(dossiersSansEtape(projets, [fini], [], ajouterJours(J, -1)), [], '7e jour : rien');
+  assert.equal(dossiersSansEtape(projets, [fini], [], J).length, 1, '8e jour : oui');
+  assert.equal(dossiersSansEtape([dos('p8', 'Créé', { cree: ajouterJours(J, -7) + 'T08:00:00Z' })], [], [], J).length, 1, 'départ = création');
+  assert.equal(dossiersSansEtape([dos('p7', '· Habitudes')], [], [], J).length, 0);
+  const base = baseMemoire({ qg_taches: [fini] });
+  const c = coeur({ base, aujourdhui: () => J });
+  const lire = async () => projets;
+  assert.equal((await poserQuestionsEtape(c, { projets: lire, aujourdhui: J })).posees, 1);
+  assert.deepEqual(await poserQuestionsEtape(c, { projets: lire, aujourdhui: J }), { deja: true }, 'une fois par jour');
+  assert.equal((await poserQuestionsEtape(c, { projets: lire, aujourdhui: ajouterJours(J, 1), forcer: true })).posees, 0, 'jamais reposée');
+  const q = base.tables.qg_questions.filter((x) => x.cle === 'etape:p9');
+  assert.equal(q.length, 1);
+  assert.match(q[0].texte, /On ajoute une étape au dossier « Dossier inventé immobile » \?/);
+  const { agir } = await import('../api/_coeur/api.js');
+  assert.equal((await agir({ action: 'repondre', id: q[0].id, choix: 'Oui' }, c)).ok, true);
+  assert.ok(base.tables.qg_taches.some((t) => t.statut === 'ouverte' && /^Choisir la prochaine action : Dossier inventé immobile/.test(t.titre) && t.dossier_id === 'p9'));
+});
+
+test('DOS5 : « dossier » partout dans les outils de Claude ; ancien nom et ancien champ acceptés jusqu’au 10/01/2027', async () => {
+  const outils = renommerOutils([...JOURNEE, ...NOTES, ...DOSSIERS]);
+  for (const t of outils) {
+    const champs = Object.keys((t.inputSchema && t.inputSchema.properties) || {});
+    assert.ok(!/projet/i.test(t.name + ' ' + (t.title || '') + ' ' + champs.join(' ')), `pas de « projet » dans ${t.name}`);
+    assert.ok(!/projet/i.test(JSON.stringify(t.inputSchema || {}) + (t.description || '')), `pas de « projet » dans la description de ${t.name}`);
+    // « sujet » reste seulement là où il ne veut pas dire dossier : l'objet d'un mail, les mots-clés d'une discussion, un point de compta
+    const sujets = champs.filter((k) => /sujet/i.test(k)).map((k) => t.name + '.' + k);
+    for (const s of sujets) assert.ok(['brouillon_mail.sujet', 'retenir.sujets', 'point_regle.sujet'].includes(s), s);
+  }
+  assert.ok(outils.some((t) => t.name === 'mes_dossiers' && t.title === 'Mes dossiers'));
+  assert.equal(FIN_ALIAS, '2027-01-10');
+  assert.equal(nomOutil('mes_projets', '2027-01-10'), 'mes_dossiers');
+  assert.equal(nomOutil('mes_projets', '2027-01-11'), 'mes_projets', 'après le 10/01/2027 : l’ancien nom n’existe plus');
+  // le champ « dans_dossier » est passé au code sous l'ancien nom ; « projet » seul marche encore
+  const vu = [];
+  const [t] = renommerOutils([{ name: 'essai', inputSchema: { type: 'object', properties: { titre: { type: 'string' }, projet: { type: 'string', description: 'Le projet parent' } } }, run: async (a) => { vu.push(a); return { ok: true, projet: a.projet }; } }]);
+  assert.deepEqual(Object.keys(t.inputSchema.properties), ['titre', 'dans_dossier']);
+  assert.equal(t.inputSchema.properties.dans_dossier.description, 'Le dossier parent');
+  assert.deepEqual(await t.run({ titre: 'x', dans_dossier: 'Maison' }), { ok: true, dans_dossier: 'Maison' });
+  await t.run({ titre: 'y', projet: 'Ancien' });
+  assert.deepEqual(vu, [{ titre: 'x', projet: 'Maison' }, { titre: 'y', projet: 'Ancien' }]);
+  // à l'écran non plus : ni « projet » ni « sujet » dans la page Dossiers
+  const page = pageDossiers({ groupes: grouperDossiers([dos('a', 'Maison')], [], [], J) }).replace(/<[^>]+>/g, ' ');
+  assert.ok(!/projet|sujet/i.test(page));
+});
+
+// ---------- relecture de 78d564a7 (08/12) ----------
+test('DOS4 : au plus 3 nouvelles questions par jour ; une ancienne question « etape:<id>:<semaine> » ouverte bloque la nouvelle', async () => {
+  const { MAX_ETAPES_JOUR } = await import('../api/_coeur/dossiersVue.js');
+  assert.equal(MAX_ETAPES_JOUR, 3);
+  const vieux = ajouterJours(J, -20) + 'T08:00:00Z';
+  const projets = ['d1', 'd2', 'd3', 'd4', 'd5'].map((id) => dos(id, 'Dossier ' + id, { cree: vieux }));
+  const base = baseMemoire({ qg_questions: [{ id: 'q0', cle: 'etape:d1:2026-48', statut: 'ouverte', texte: 'Ancienne question', action: { type: 'etape_dossier', dossier: 'd1' }, contexte: {} }] });
+  const c = coeur({ base, aujourdhui: () => J });
+  assert.equal((await poserQuestionsEtape(c, { projets: async () => projets, aujourdhui: J })).posees, 3);
+  const cles = base.tables.qg_questions.map((q) => q.cle);
+  assert.ok(!cles.includes('etape:d1'), 'd1 a déjà sa question ouverte');
+  assert.deepEqual(cles.filter((k) => /^etape:d\d$/.test(k)), ['etape:d2', 'etape:d3', 'etape:d4']);
+  assert.equal((await poserQuestionsEtape(c, { projets: async () => projets, aujourdhui: ajouterJours(J, 1) })).posees, 1, 'le lendemain : d5');
+});
+
+test('ECR4 : « Dossier fini » même si les tâches écrivent l’id du dossier avec ou sans tirets', async () => {
+  const { agir } = await import('../api/_coeur/api.js');
+  const ID = '0123456789abcdef0123456789abcdef';
+  const AVEC = '01234567-89ab-cdef-0123-456789abcdef';
+  const base = baseMemoire();
+  const c = coeur({ base, qui: 'ecran' });
+  const a = (await c.creerTache({ titre: 'Étape une inventée', dossier_id: AVEC, forcer: true })).tache;
+  const b = (await c.creerTache({ titre: 'Étape deux inventée', dossier_id: ID, forcer: true })).tache;
+  assert.equal((await agir({ action: 'faite', id: a.id }, c)).dossier_fini, undefined, 'il reste l’étape deux');
+  assert.equal((await agir({ action: 'faite', id: b.id }, c)).dossier_fini, true);
+});

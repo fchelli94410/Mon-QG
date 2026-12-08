@@ -1,4 +1,4 @@
-// 26/11 : un lien de mail ouvre le mail dans Outlook classique du PC (EntryID), le web reste en secours.
+// 26/11 : un lien de mail ouvre le mail dans Outlook classique du PC (EntryID), jamais Outlook web (MAI1, 08/12).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { idDuLien, lienPC, entryIdHex, entryIdLocal, pageOuvrir } from '../api/_outlookpc.js';
@@ -44,10 +44,10 @@ test('id immuable (cartes) : le mail est relu sans l’en-tête ImmutableId, qui
   assert.equal(await entryIdHex(null, IMMUABLE), null);
 });
 
-test('page : lance outlook:, gros bouton et lien web', () => {
-  const p = pageOuvrir('00ABCD', OWA);
+test('page : lance outlook:, gros bouton, jamais de lien web (MAI1)', () => {
+  const p = pageOuvrir('00ABCD', 'Objet inventé');
   assert.match(p, /location\.href=o/);
   assert.match(p, /href="outlook:00ABCD"/);
-  assert.match(p, /Ouvrir sur le web/);
+  assert.ok(!/Ouvrir sur le web|outlook.office/.test(p));
   assert.match(p, /#F6F5F1/);
 });

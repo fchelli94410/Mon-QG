@@ -30,7 +30,7 @@ export async function lireProjets() {
   const pages = duCoeur || await toutLire(config().dataSource, { and: [{ property: 'Type', select: { equals: 'Projet' } }, { property: 'Archivé', checkbox: { equals: false } }] });
   return pages.map((r) => {
     const p = r.properties || {};
-    return { id: r.id, titre: txt(p['Élément']) || 'Sans titre', etat: (p['État projet'] && p['État projet'].select && p['État projet'].select.name) || '', domaine: (p.Domaine && p.Domaine.select && p.Domaine.select.name) || '', detail: txt(p['Détail']), lien: r.url };
+    return { id: r.id, titre: txt(p['Élément']) || 'Sans titre', etat: (p['État projet'] && p['État projet'].select && p['État projet'].select.name) || '', domaine: (p.Domaine && p.Domaine.select && p.Domaine.select.name) || '', detail: txt(p['Détail']), lien: r.url, cree: r.created_time || null }; // cree : départ des 8 jours de DOS4
   });
 }
 export async function lireIdees() {

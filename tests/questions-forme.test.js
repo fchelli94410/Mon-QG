@@ -11,6 +11,7 @@ import { brancherGuichet } from '../api/_coeur/guichet.js';
 import { presenter, agir } from '../api/_coeur/api.js';
 import { formeQuestion, abreviations, motsDe, texteAppel, texteMemesTaches, texteUnJour, texteEtape } from '../api/_coeur/questionsForme.js';
 import { revueDimanche } from '../api/_coeur/revue.js';
+import { poserQuestionsEtape } from '../api/_coeur/dossiersVue.js';
 import { jourParis, ajouterJours } from '../api/_coeur/dates.js';
 
 const JOUR = '2026-12-04';
@@ -41,10 +42,11 @@ async function sixModeles(titre) {
   const t2 = (await c.creerTache({ titre: `${titre} bis`, date: JOUR, forcer: true })).tache;
   q.TAC9 = (await c.poserQuestion({ cle: `reunir:${[t1.id, t2.id].sort().join(':')}`, texte: `« ${titre} » : c'est la même chose ?`, action: { type: 'reunir_taches', garder: t1.id, retirer: t2.id },
     contexte: { titre, sous: 'Même chose ? (Oui = réunies en une)' } })).question;
-  // TAC6 et DOS4 : revue réelle (30 jours dans « Un jour », dossier sans prochaine étape)
+  // TAC6 : revue réelle (30 jours dans « Un jour ») ; DOS4 : générateur réel (dossier sans prochaine étape depuis 8 jours)
   const t3 = (await c.creerTache({ titre: `${titre} un jour`, forcer: true })).tache;
   await base.modifier('qg_taches', t3.id, { date: null, un_jour_depuis: ajouterJours(jourParis(), -40) }, base.tables.qg_taches.find((x) => x.id === t3.id).version);
-  await revueDimanche(c, { lecteurs: { projets: async () => [{ id: 'D-ESSAI', titre: `Jardin ${titre}` }] }, forcer: true });
+  await revueDimanche(c, { lecteurs: { projets: async () => [] }, forcer: true });
+  await poserQuestionsEtape(c, { projets: async () => [{ id: 'D-ESSAI', titre: `Jardin ${titre}`, cree: ajouterJours(JOUR, -8) }], aujourdhui: JOUR, forcer: true });
   q.TAC6 = base.tables.qg_questions.find((x) => x.cle.startsWith('unjour:'));
   q.DOS4 = base.tables.qg_questions.find((x) => x.cle.startsWith('etape:'));
   return { c, base, q };
@@ -149,4 +151,50 @@ test('QUE4 : l’écran actuel montre « pas claire » sur chaque question, bout
   assert.ok(h && Number(h[1]) >= 56, 'au moins 56 pt de haut');
   // Claude peut aussi répondre « pas claire »
   assert.match(fs.readFileSync(path.join(RACINE, 'api/_coeur/pont.js'), 'utf8'), /'pas claire'/);
+});
+
+// ---------- QUE6 (agent ecran2) : une question qui parle d'un mail ou d'un document en donne le lien ----------
+import { lienAOuvrir, parleDunMailOuDocument } from '../api/_coeur/lienQuestion.js';
+import { lienQuestion } from '../public/jour-plus.js';
+
+const OWA_WEB = 'https://outlook.office365.com/owa/?ItemID=AAMkAGI2TG93AAA%2FBBB%2BCCC%3D&exvsurl=1&viewmodel=ReadMessageItem';
+const WEB_OUTLOOK = /^https?:\/\/(outlook\.|[^/]*\.outlook\.com)/i;
+
+test('QUE6 : 100 % des questions qui citent un mail ou un document ont le lien dans leur contexte, jamais Outlook web', async () => {
+  calme();
+  const base = baseMemoire();
+  const c = coeur({ base, aujourdhui: () => JOUR });
+  const r1 = (await c.creerRelance({ objet: 'Attestation inventée', contact: 'Paul Lenoir', prochaine: JOUR, forcer: true })).relance;
+  const r2 = (await c.creerRelance({ objet: 'Devis inventé', contact: 'Lucie Martin', prochaine: JOUR, forcer: true })).relance;
+  const formes = [
+    // fermeture : fichier trouvé (lien OneDrive) ; mail trouvé (lien web d'Outlook, converti)
+    { cle: 'q6:1', texte: 'Fichier « attestation » : ça règle « Attestation inventée » ?', source: 'fermeture', action: { type: 'fermer_relance', relance: r1.id },
+      contexte: { document: { genre: 'fichier', nom: 'attestation.pdf', quand: JOUR, lien: 'https://exemple-my.sharepoint.com/personal/x/attestation.pdf' }, attendu: 'Attestation inventée' } },
+    { cle: 'q6:2', texte: 'Mail de Lucie Martin : réponse pour « Devis inventé » ?', source: 'fermeture', action: { type: 'fermer_relance', relance: r2.id },
+      contexte: { document: { genre: 'mail', de: 'Lucie Martin', objet: 'Votre devis', quand: JOUR, lien: OWA_WEB }, attendu: 'Devis inventé', qui: 'Lucie Martin' } },
+    // un mail envoyé : on attend une réponse ? (numéro du message seulement)
+    { cle: 'q6:3', texte: 'Tu attends une réponse de Paul Lenoir à « Clés de la cave » ?', action: { type: 'creer_relance', donnees: { objet: 'Clés de la cave', contact: 'Paul Lenoir', mail_internet_id: '<abc123@exemple.test>' } } },
+    // un mail reçu (tri) : l'id Graph du mail
+    { cle: 'q6:4', texte: 'Le mail de Lucie Martin demande une action de ta part ?', action: { type: 'tache_mail', mail: { id: 'AAMkAGI2TG93AAA-BBB_CCC=', subject: 'Votre devis', from: { emailAddress: { name: 'Lucie Martin' } } } } }
+  ];
+  const posees = [];
+  for (const f of formes) posees.push((await c.poserQuestion(f)).question);
+  const toutes = base.tables.qg_questions.filter((q) => parleDunMailOuDocument(q.action, q.contexte));
+  assert.equal(toutes.length, formes.length, 'les 4 questions citent un mail ou un document');
+  for (const q of toutes) {
+    assert.ok(q.contexte.lien_ouvrir, `lien gardé dans le contexte : ${q.cle}`);
+    assert.ok(!WEB_OUTLOOK.test(q.contexte.lien_ouvrir), `jamais Outlook web : ${q.contexte.lien_ouvrir}`);
+  }
+  const par = Object.fromEntries(toutes.map((q) => [q.cle, q.contexte]));
+  assert.equal(par['q6:1'].lien_genre, 'document');
+  assert.match(par['q6:2'].lien_ouvrir, /\/api\/home\?op=ouvrirmail&id=AAMkAGI2TG93AAA-BBB_CCC%3D$/);
+  assert.match(par['q6:3'].lien_ouvrir, /\/api\/home\?op=ouvrirmail&msgid=%3Cabc123%40exemple\.test%3E$/);
+  assert.match(par['q6:4'].lien_ouvrir, /\/api\/home\?op=ouvrirmail&id=/);
+  // à l'écran : un bouton « Ouvrir le mail » ou « Ouvrir le document »
+  const p = vue(base, posees[1]);
+  assert.match(lienQuestion(p), /class="q-lien" href="[^"]*ouvrirmail[^"]*"[^>]*>Ouvrir le mail</);
+  assert.match(lienQuestion(vue(base, posees[0])), />Ouvrir le document</);
+  // une question sans mail ni document : pas de lien
+  assert.equal(lienAOuvrir({ type: 'etape_dossier', dossier: 'p1' }, { titre: 'Dossier inventé' }), null);
+  assert.equal(lienQuestion({ titre: 'x' }), '');
 });
