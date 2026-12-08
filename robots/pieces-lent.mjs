@@ -18,6 +18,13 @@ const QG = 'https://mon-qg.vercel.app/api/home';
 export const PAGES_OCR = 3, TEXTE_MAX = 30000, MIN_TEXTE = 200, REFUS_MAX = 6, PAUSE_IA_MS = 30000;
 const run = promisify(execFile);
 
+/** Raison courte d'une réponse en échec, sans nom ni identifiant (suites de 12 caractères et plus masquées). @param {any} r */
+export function raisonCourte(r) {
+  const t = String((r && (r.erreur || r.message || r.error)) || (r ? 'réponse sans lien (clés : ' + Object.keys(r).slice(0, 5).join(', ') + ')' : 'réponse vide'));
+  // 4 premiers mots seulement, suites de 12 caractères et plus masquées : jamais un nom de fichier ni un identifiant au journal
+  return t.replace(/[A-Za-z0-9!_-]{12,}/g, '…').split(/\s+/).slice(0, 6).join(' ').slice(0, 60);
+}
+
 /** Texte d'un fichier téléchargé (pdftotext, sinon OCR des premières pages). @param {string} fichier @param {string} ext */
 export async function texteDuFichier(fichier, ext, { exec = run, dossier } = {}) {
   const e = String(ext || '').toLowerCase();
@@ -43,9 +50,11 @@ export async function texteDuFichier(fichier, ext, { exec = run, dossier } = {})
  */
 export async function passerLent(domaine, { an = '', appel, telecharger, lireTexte = texteDuFichier, dormir = (ms) => new Promise((ok) => setTimeout(ok, ms)), ecrireJournal = console.log, finA = Infinity, maintenant = Date.now }) {
   const P = an ? { domaine, an: String(an) } : { domaine };
-  const c = { domaine, ...(an ? { an: Number(an) } : {}), pile: 0, lus: 0, fiches: 0, illisibles: 0, refusIA: 0, erreurs: 0, raisonsIA: {} };
+  const c = { domaine, ...(an ? { an: Number(an) } : {}), pile: 0, lus: 0, fiches: 0, illisibles: 0, refusIA: 0, erreurs: 0, raisonsIA: {}, raisonsErreurs: {} };
+  // 08/12 : chaque erreur comptée par sa raison (nuit du 07-08/12 : 253 erreurs, cause inconnue faute de raison au journal) ; jamais un nom ni un id
+  const erreur = (etape, r) => { c.erreurs++; const k = `${etape} : ${raisonCourte(r)}`; c.raisonsErreurs[k] = (c.raisonsErreurs[k] || 0) + 1; };
   const liste = await appel('pieces-lent-liste', P);
-  if (!liste || !Array.isArray(liste.fichiers)) { ecrireJournal(`${domaine} : pile illisible (${(liste && (liste.message || liste.error || liste.erreur)) || 'réponse vide'})`); c.erreurs++; return c; }
+  if (!liste || !Array.isArray(liste.fichiers)) { ecrireJournal(`${domaine} : pile illisible (${raisonCourte(liste)})`); c.erreurs++; return c; }
   c.pile = liste.total;
   let refusDeSuite = 0;
   for (const f of liste.fichiers) {
@@ -53,7 +62,7 @@ export async function passerLent(domaine, { an = '', appel, telecharger, lireTex
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'piece-'));
     try {
       const l = await appel('pieces-lent-url', { ...P, id: f.id });
-      if (!l || !l.url) { c.erreurs++; continue; }
+      if (!l || !l.url) { erreur('lien', l); continue; }
       const buf = await telecharger(l.url);
       const fichier = path.join(dir, 'piece.' + (f.ext || 'bin'));
       await fs.writeFile(fichier, buf);
@@ -72,8 +81,8 @@ export async function passerLent(domaine, { an = '', appel, telecharger, lireTex
         await dormir(PAUSE_IA_MS);
         continue;
       }
-      c.erreurs++;
-    } catch (e) { c.erreurs++; ecrireJournal(`${domaine} : erreur ${String((e && e.code) || (e && e.name) || 'inconnue')}`); }
+      erreur('fiche', r);
+    } catch (e) { erreur('robot', { erreur: String((e && e.code) || (e && e.cause && e.cause.code) || (e && e.name) || 'inconnue') }); }
     finally { await fs.rm(dir, { recursive: true, force: true }); }
   }
   return c;

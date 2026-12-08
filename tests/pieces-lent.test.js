@@ -142,3 +142,26 @@ test('point 1 : papier de locataire compté à part (« protégé ») : le 100 %
   const autre = T.tauxFiches([A, F('Q')], new Map([['A', { id: 'A', erreur: null }], ['Q', { id: 'Q', erreur: 'quarantaine : trop long à lire' }]]));
   assert.equal(autre.taux, 50, 'une quarantaine qui n’est pas un papier de locataire reste « sans fiche »');
 });
+
+test('point 1 (08/12) : sans lien dans l’élément OneDrive, lien pris dans la redirection de /content ; aucune redirection = raison dite', async () => {
+  const A = F('A', 'acte.pdf');
+  const depot = depotAvec([A], [enQuarantaine(A)]);
+  const appels = [];
+  const fetch = async (u, o) => { appels.push([u.endsWith('/content'), o && o.redirect]); return u.endsWith('/content') ? { status: 302, headers: { get: (k) => (k === 'location' ? 'https://lien-redirige' : null) } } : { ok: true, status: 200, json: async () => ({ size: 1000 }) }; };
+  assert.deepEqual(await P.lienLent('jeton', { domaine: 'lmnp', an: 2026, id: 'A', depot, fetch }), { id: 'A', url: 'https://lien-redirige', taille: 1000 });
+  assert.deepEqual(appels, [[false, undefined], [true, 'manual']], 'redirection non suivie : le jeton OneDrive ne part jamais vers le lien');
+  const sans = async (u) => (u.endsWith('/content') ? { status: 200, headers: { get: () => null } } : { ok: true, status: 200, json: async () => ({ size: 1000 }) });
+  assert.deepEqual(await P.lienLent('jeton', { domaine: 'lmnp', an: 2026, id: 'A', depot, fetch: sans }), { erreur: 'pas de lien de téléchargement (OneDrive 200)' });
+});
+
+test('point 1 (08/12) : robot de la voie lente : chaque erreur comptée par sa raison, sans nom ni identifiant', async () => {
+  const fichiers = [{ id: '01FRNT2NOKTXWLGLVDWNC23D2ZBAAPAEQD', ext: 'pdf' }, { id: 'b', ext: 'pdf' }, { id: 'c', ext: 'pdf' }];
+  const appel = async (op, params) => {
+    if (op === 'pieces-lent-liste') return { total: 3, fichiers };
+    if (op === 'pieces-lent-url') return params.id === 'c' ? { error: 'serveur', message: 'boom 01FRNT2NOKTXWLGLVDWNC23D2ZBAAPAEQD' } : { erreur: 'OneDrive a répondu 400' };
+    return {};
+  };
+  const c = await passerLent('fci', { appel, telecharger: async () => Buffer.from(''), dormir: async () => {}, ecrireJournal: () => {} });
+  assert.equal(c.erreurs, 3);
+  assert.deepEqual(c.raisonsErreurs, { 'lien : OneDrive a répondu 400': 2, 'lien : boom …': 1 });
+});

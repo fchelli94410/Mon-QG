@@ -507,11 +507,12 @@ export function aLireLentement(fiche, f, maintenant = Date.now()) {
   if (/^en cours/.test(e)) return maintenant - (instant(fiche.lu_le) || 0) > 10 * 60e3; // lecture coupée (fonction tuée)
   return Number(f.taille || 0) <= TAILLE_LENT_MAX;
 }
-/** @param {any} at @param {{ domaine: string, an?: any, depot: any, maintenant?: number }} o */
-async function pileLente(at, { domaine, an, depot, maintenant = Date.now() }) {
+/** @param {any} at @param {{ domaine: string, an?: any, depot: any, maintenant?: number, seul?: string | null }} o */
+async function pileLente(at, { domaine, an, depot, maintenant = Date.now(), seul = null }) {
   const { estLocataire } = await import('./_locataires.js');
   const { annee, fichiers } = await fichiersSuivis(at, { domaine, an, depot });
-  const propres = fichiers.filter((f) => f.id && !estLocataire(f));
+  // 08/12 : pour un seul fichier (lien, fiche), seule sa fiche est lue (avant : toute la pile relue à chaque appel)
+  const propres = fichiers.filter((f) => f.id && !estLocataire(f) && (!seul || f.id === seul));
   const fiches = await depot.lire(propres.map((f) => f.id));
   return { annee, pile: propres.filter((f) => aLireLentement(fiches.get(f.id), f, maintenant)), fiches };
 }
@@ -524,16 +525,25 @@ export async function listeLente(at, { domaine = 'lmnp', an, depot = depotSupaba
 /** Lien de téléchargement OneDrive de courte durée d'un fichier de la pile lente (op pieces-lent-url). Hors pile = refusé.
  * @param {any} at @param {{ domaine?: string, an?: any, id?: string, depot?: any, fetch?: any }} [o] */
 export async function lienLent(at, { domaine = 'lmnp', an, id, depot = depotSupabase(), fetch: fe = fetch } = {}) {
-  const { pile } = await pileLente(at, { domaine, an, depot });
+  const { pile } = await pileLente(at, { domaine, an, depot, seul: String(id || '') });
   const f = pile.find((x) => x.id === id);
   if (!f) return { erreur: 'fichier hors de la pile lente' };
-  const r = await fe(`https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(String(id))}?$select=id,size,lastModifiedDateTime,@microsoft.graph.downloadUrl`, { headers: { Authorization: 'Bearer ' + at } });
+  const base = `https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(String(id))}`, h = { Authorization: 'Bearer ' + at };
+  const r = await fe(base, { headers: h }); // 08/12 : sans $select (l'élément entier porte aussi le lien @microsoft.graph.downloadUrl)
   if (r.status === 401 || r.status === 403) throw Object.assign(new Error('Accès OneDrive refusé'), { reconnect: true });
   if (!r.ok) return { erreur: 'OneDrive a répondu ' + r.status };
   const m = await r.json();
-  const url = m['@microsoft.graph.downloadUrl'];
-  if (!url) return { erreur: 'pas de lien de téléchargement' };
   if (Number(m.size) > TAILLE_LENT_MAX) return { erreur: `trop gros (${Math.round(Number(m.size) / 1e6)} Mo)` };
+  let url = m['@microsoft.graph.downloadUrl'];
+  // 08/12 (nuit du 07-08/12 : 253 fichiers sur 253 en erreur, cause inconnue, pas de raison au journal) : par prudence, à défaut
+  // de ce lien, celui de la redirection de /content (302, Location), sans suivre la redirection (le jeton ne part jamais)
+  if (!url) {
+    const c = await fe(base + '/content', { headers: h, redirect: 'manual' });
+    if (c && (c.status === 401 || c.status === 403)) throw Object.assign(new Error('Accès OneDrive refusé'), { reconnect: true });
+    try { if (c && c.body && typeof c.body.cancel === 'function') await c.body.cancel(); } catch { /* corps déjà lu */ }
+    url = c && c.status >= 300 && c.status < 400 && c.headers && typeof c.headers.get === 'function' ? c.headers.get('location') : null;
+    if (!url || !/^https:\/\//.test(String(url))) return { erreur: 'pas de lien de téléchargement (OneDrive ' + (c ? c.status : '?') + ')' };
+  }
   return { id, url, taille: Number(m.size) || null };
 }
 /**
@@ -543,7 +553,7 @@ export async function lienLent(at, { domaine = 'lmnp', an, id, depot = depotSupa
  */
 export async function ficheLente(at, { domaine = 'lmnp', an, id, texte, sha256, taille, lu_par, depot = depotSupabase(), ia }) {
   await porteEcriture(); // pas d'écriture des fiches sans sauvegarde de moins de 26 h
-  const { annee, pile } = await pileLente(at, { domaine, an, depot });
+  const { annee, pile } = await pileLente(at, { domaine, an, depot, seul: String(id || '') });
   const f = pile.find((x) => x.id === id);
   if (!f) return { erreur: 'fichier hors de la pile lente' };
   if (!ia) { const { gemini } = await import('./_secours.js'); ia = iaPieces({ gemini, decalage: decalageDe(domaine) }); }
