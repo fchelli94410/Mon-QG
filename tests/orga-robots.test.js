@@ -152,3 +152,41 @@ test('MES4 : 10 passages avec le robot rouge → 1 seule alerte et 1 seule ligne
   await Promise.all([1, 2, 3].map(() => surveillerRobots({ base, gh: faux(), alerter, retablir: async () => {}, maintenant: T0 + 4 * 3600e3 })));
   assert.equal(journal.length, 2);
 });
+
+test('MES4 : si l’alerte ne part pas, l’état « rouge » n’est pas gardé : elle est retentée au passage suivant', async () => {
+  const base = baseMemoire();
+  base.kv.set('tri:nuit', { quand: new Date(T0 - 2 * 3600e3).toISOString(), statut: 'Raté' });
+  let essais = 0, panne = true;
+  const alerter = async () => { essais++; if (panne) throw new Error('journal injoignable'); return { ok: true }; };
+  const e = await surveillerRobots({ base, gh: faux(), alerter, retablir: async () => {}, maintenant: T0 });
+  const nuit = (x) => x.robots.find((r) => r.id === 'nuit');
+  assert.equal(nuit(e).etat, 'inconnu'); assert.equal(nuit(base.kv.get('robots:etat')).etat, 'inconnu');
+  assert.deepEqual(e.rouges_du_jour, ['Rangement de nuit des mails'], 'T7 compte quand même le robot rouge');
+  panne = false;
+  const e2 = await surveillerRobots({ base, gh: faux(), alerter, retablir: async () => {}, maintenant: T0 + 60e3 });
+  assert.equal(essais, 2, 'retentée'); assert.equal(nuit(e2).etat, 'rouge');
+  await surveillerRobots({ base, gh: faux(), alerter, retablir: async () => {}, maintenant: T0 + 120e3 });
+  assert.equal(essais, 2, 'donnée une fois : plus rien');
+});
+
+test('MES4 : un passage robot du tri terminé « OK » (même lent) ferme l’alerte « Tri des mails » ouverte ; un passage de l’écran, rien', async () => {
+  const { texteAlerte } = await import('../api/_garde.js');
+  const titre = texteAlerte({ robot: 'Tri des mails', lien: '', quand: '' }).titre;
+  const base = baseMemoire({ qg_taches: [{ id: 'al', cle: 'al', titre, statut: 'ouverte', source: 'garde', source_id: 'alerte:Tri des mails:2026-12-10', date: '2026-12-10' }] });
+  const fermees = [];
+  const retablir = async (o) => { fermees.push(o.robot); };
+  const lent = async () => { await new Promise((ok) => setTimeout(ok, 30)); return { fait: true, statut: 'OK' }; };
+  const t = () => T0;
+  await passageTri(lent, { base, surveiller: async () => {}, retablir, maintenant: t });
+  assert.deepEqual(fermees, [], 'appel venu de l’écran : l’alerte reste');
+  await passageTri(async () => ({ fait: true, statut: 'Raté' }), { base, robots: true, surveiller: async () => {}, retablir, maintenant: t });
+  assert.deepEqual(fermees, [], 'tri raté : l’alerte reste');
+  await passageTri(lent, { base, robots: true, surveiller: async () => {}, retablir, maintenant: t });
+  assert.deepEqual(fermees, ['Tri des mails'], 'passage robot OK : alerte fermée, une fois');
+  // plus d'alerte ouverte : rien à fermer
+  const vide = baseMemoire();
+  await passageTri(lent, { base: vide, robots: true, surveiller: async () => {}, retablir, maintenant: t });
+  assert.equal(fermees.length, 1);
+  // la fermeture par le workflow sur une réponse 2xx reste
+  assert.match(lire('.github/workflows/tri-mails.yml'), /if: success\(\) && steps\.tri\.outputs\.reussi == '1'[\s\S]*quoi=retabli/);
+});

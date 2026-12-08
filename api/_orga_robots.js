@@ -148,15 +148,24 @@ export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, m
     const robots = await lireRobots({ gh, tri: tri.dernier || null, nuit: tri.nuit || null, maintenant });
     const jour = jourParisDe(maintenant), avant = rob.etat || null;
     const rouges = [...new Set([...(avant && avant.jour === jour ? avant.rouges_du_jour || [] : []), ...robots.filter((r) => r.etat === 'rouge').map((r) => r.nom)])];
-    const etat = { quand: new Date(maintenant).toISOString(), jour, robots, rouges_du_jour: rouges };
-    await base.etatEcrire('robots:etat', etat);
     const g = alerter || retablir ? null : await import('./_garde.js');
     const ancien = (id) => ((avant && Array.isArray(avant.robots) ? avant.robots : []).find((x) => x.id === id) || {}).etat || null;
-    for (const r of robots.filter((x) => ROBOTS.find((y) => y.id === x.id)?.alerteIci)) {
+    // Relecture du 08/12 : si l'alerte n'a pas pu être donnée, l'état « rouge » n'est pas gardé (« inconnu » à la place) :
+    // le passage suivant la retente, au lieu de croire qu'elle a déjà été donnée.
+    const gardes = [];
+    for (const r of robots) {
       const a = ancien(r.id);
-      if (r.etat === 'rouge' && a !== 'rouge') await (alerter || /** @type {any} */ (g).alerte)({ robot: r.nom, lien: r.lien || '' }).catch(() => {});
-      else if (r.etat === 'ok' && a === 'rouge') await (retablir || /** @type {any} */ (g).retabli)({ robot: r.nom }).catch(() => {});
+      if (!ROBOTS.find((y) => y.id === r.id)?.alerteIci) { gardes.push(r); continue; }
+      if (r.etat === 'rouge' && a !== 'rouge') {
+        const ok = await Promise.resolve().then(() => (alerter || /** @type {any} */ (g).alerte)({ robot: r.nom, lien: r.lien || '' })).then((x) => !(x && x.ok === false), () => false);
+        gardes.push(ok ? r : { ...r, etat: 'inconnu', detail: 'alerte pas donnée, retentée au prochain passage' });
+      } else {
+        if (r.etat === 'ok' && a === 'rouge') await Promise.resolve().then(() => (retablir || /** @type {any} */ (g).retabli)({ robot: r.nom })).catch(() => {});
+        gardes.push(r);
+      }
     }
+    const etat = { quand: new Date(maintenant).toISOString(), jour, robots: gardes, rouges_du_jour: rouges };
+    await base.etatEcrire('robots:etat', etat);
     return etat;
   } finally { await base.lacherVerrou(VERROU_ROBOTS).catch(() => {}); }
 }
@@ -177,6 +186,21 @@ export function lectureRobots(v, maintenant = Date.now()) {
   return { alertes, manque: inconnus.length ? { source: 'D6', texte: `État des robots inconnu (${inconnus.join(', ')}) : à faire vérifier par Claude.` } : null };
 }
 
+/**
+ * Ferme l'alerte du robot du tri (tâche « en panne » ou ligne du journal technique) si elle est ouverte ; rien sinon.
+ * @param {any} b base @param {(o: { robot: string }) => Promise<any>} [retablir] @returns {Promise<boolean>} fermée ou non
+ */
+export async function fermerAlerteTri(b, retablir) {
+  const nom = /** @type {any} */ (ROBOTS.find((r) => r.id === 'tri')).nom;
+  const g = await import('./_garde.js');
+  const titre = g.texteAlerte({ robot: nom, lien: '', quand: '' }).titre;
+  const taches = g.alertesAFermer(await b.lire('qg_taches', { statut: 'ouverte' }).catch(() => []), nom);
+  const lignes = (await (await import('./_coeur/technique.js')).ouvertesTechniques(b).catch(() => [])).filter((l) => l.titre === titre);
+  if (!taches.length && !lignes.length) return false;
+  await (retablir || g.retabli)({ robot: nom });
+  return true;
+}
+
 /** Lecture-écriture de tri:dernier / tri:nuit sous verrou (deux passages du tri en même temps ne s'écrasent pas). */
 async function sousVerrouTri(b, fn) {
   for (let i = 0; i < 5; i++) {
@@ -191,12 +215,13 @@ async function sousVerrouTri(b, fn) {
 /**
  * Passage du tri (route /api/tri) : note tri:dernier / tri:nuit (D1, MES4). Si `robots` (passage lancé par le robot GitHub
  * tri-mails.yml ou par le cron, jamais par l'ouverture de l'écran), lit aussi l'état des robots en même temps (D6, au plus 12 s,
- * jamais bloquant). Une erreur du tri est notée puis relancée.
+ * jamais bloquant), et un passage robot terminé « OK » ferme l'alerte « Tri des mails » si elle est ouverte (le robot GitHub,
+ * coupé à 15 s, ne voit presque jamais la fin du tri). Une erreur du tri est notée puis relancée.
  * @template T
- * @param {() => Promise<T>} trier @param {{ nuit?: boolean, robots?: boolean, base?: any, surveiller?: () => Promise<any>, maintenant?: () => number }} [o]
+ * @param {() => Promise<T>} trier @param {{ nuit?: boolean, robots?: boolean, base?: any, surveiller?: () => Promise<any>, retablir?: (o: { robot: string }) => Promise<any>, maintenant?: () => number }} [o]
  * @returns {Promise<T>}
  */
-export async function passageTri(trier, { nuit = false, robots = false, base = null, surveiller, maintenant = Date.now } = {}) {
+export async function passageTri(trier, { nuit = false, robots = false, base = null, surveiller, retablir, maintenant = Date.now } = {}) {
   const b = base || await (async () => { const { coeurActif } = await import('./_coeur/robots.js'); return coeurActif() ? (await import('./_coeur/base.js')).baseSupabase() : null; })().catch(() => null);
   const borne = (p) => Promise.race([p, new Promise((ok) => { const t = setTimeout(ok, 12000); t.unref?.(); })]).catch(() => null);
   const veille = nuit || !robots || !b ? null : borne(Promise.resolve().then(surveiller || (() => surveillerRobots({ base: b }))));
@@ -208,7 +233,10 @@ export async function passageTri(trier, { nuit = false, robots = false, base = n
   /** @type {any} */
   let r;
   try { r = await trier(); } catch (e) { await noter('Raté'); await veille; throw e; }
-  if (r && r.statut) await noter(r.statut === 'OK' ? 'OK' : 'Raté');
+  if (r && r.statut) {
+    await noter(r.statut === 'OK' ? 'OK' : 'Raté');
+    if (r.statut === 'OK' && robots && !nuit && b) await fermerAlerteTri(b, retablir).catch(() => false);
+  }
   // « trop tôt » : un passage vient d'avoir lieu (alerte d'Outlook à l'arrivée d'un mail) ; il compte comme lecture des mails
   else if (r && r.raison === 'trop tôt' && r.dernier && b) {
     await sousVerrouTri(b, async (t) => {
