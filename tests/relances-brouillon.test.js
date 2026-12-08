@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { coeur } from '../api/_coeur/index.js';
-import { relancesAPreparer, preparerRelancesDues, brouillonApresNon, avertissementDe, CLE } from '../api/_coeur/relancesDues.js';
+import { relancesAPreparer, preparerRelancesDues, brouillonApresNon, avertissementDe, preparerUne, CLE } from '../api/_coeur/relancesDues.js';
 
 const JOURS = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16'];
 
@@ -120,9 +120,23 @@ test('REL6 : Outlook injoignable → aucun brouillon noté, refait au passage su
 
 test('REL6 : branchements (lecture du code) : passage seul après REL1, « Non » de l’écran et de Claude, brouillon jamais envoyé', () => {
   const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  assert.match(lire('api/_fermeture.js'), /preparerRelancesDues\(k, \{ aujourdhui: jourJ, verifiees, finA \}\)/, 'passerAttentes prépare les brouillons après REL1');
+  assert.match(lire('api/_fermeture.js'), /preparerRelancesDues\(k, \{ aujourdhui: jourJ, verifiees, finA: Date\.now\(\) \+ budgetBrouillons \}\)/, 'passerAttentes prépare les brouillons après REL1');
   assert.match(lire('api/_coeur/api.js'), /res\.brouillon_relance\) return \{ ok: true, message: \(await \(await import\('\.\/relancesDues\.js'\)\)\.brouillonApresNon\(c, res\.brouillon_relance/, 'Non (écran et Claude : même action repondre)');
   assert.match(lire('api/_coeur/index.js'), /case 'fermer_relance':\s*\n\s*return !oui \? \{ rien: true, brouillon_relance: action\.relance \}/, 'Non = rien fermé, brouillon demandé');
   const b = lire('api/_coeur/relanceBrouillon.js') + lire('api/_coeur/relancesDues.js');
   assert.doesNotMatch(b, /\/send\b|sendMail/, 'aucun envoi : brouillon seulement');
+});
+
+test('relecture G1 : bouton « Préparer la relance » à 8 h puis passage seul à 10 h → un seul brouillon pour l’échéance', async () => {
+  const base = baseMemoire({ qg_relances: [{ id: 'a', objet: 'X : devis', statut: 'ouverte', genre: 'attente', prochaine: '2026-12-07', nb_relances: 0, version: 1 }] });
+  const k = coeur({ base, aujourdhui: () => '2026-12-07' });
+  let n = 0;
+  const preparer = async () => { n++; return { ok: true, id: 'b' + n, lien: 'l' }; };
+  const r = await base.un('qg_relances', 'id', 'a');
+  assert.equal((await preparerUne(k, r, { prep: preparer, jeton: 'faux', aujourdhui: '2026-12-07', par: 'bouton' })).ok, true);
+  const b = await preparerRelancesDues(k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']), at: 'faux', preparer });
+  assert.deepEqual([n, b.prepares.length], [1, 0], 'le passage seul ne refait pas le brouillon du bouton');
+  const api = fs.readFileSync(new URL('../api/_coeur/api.js', import.meta.url), 'utf8');
+  const bouton = api.slice(api.indexOf("case 'brouillon_relance'"), api.indexOf("case 'brouillon_reponse'"));
+  assert.match(bouton, /preparerUne\(c, r, \{ prep: preparerRelance, jeton: at, aujourdhui: auj, par: 'bouton' \}\)/, 'le bouton écrit la marque de l’échéance');
 });

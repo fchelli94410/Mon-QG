@@ -41,6 +41,13 @@ export async function noterFaitSeul(base, r, { resume, elements, par = 'fermetur
     apres: { statut: 'Répondu', objet: r.dossier || null, resume: String(resume || ''), preuves: preuvesDe(elements) }, par, quand: new Date().toISOString() });
 }
 
+// Relecture G2 : la fermeture qui suivait la ligne a échoué (Notion en panne) : la ligne est retirée de la liste (ligne
+// « fait_seul_annule », echec), SANS preuve refusée (la même preuve refermera l'attente au passage suivant, une seule ligne).
+/** @param {any} base @param {any} h la ligne « Fait seul » @param {string} raison */
+export async function annulerSansRefus(base, h, raison) {
+  return base.inserer('qg_historique', { table_nom: 'qg_relances', element_id: h.element_id, action: ANNULE, avant: h.apres || null, apres: { de: h.id, echec: String(raison || '').slice(0, 200) }, par: 'fermeture', quand: new Date().toISOString() });
+}
+
 // Lignes « Fait seul » pas encore annulées (pour l'écran provisoire et le journal), la plus récente d'abord.
 /** @param {any} base */
 export async function faitsSeuls(base) {

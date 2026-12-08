@@ -39,14 +39,15 @@ async function outils({ at, preparer }) {
   return { prep, jeton };
 }
 
-// Un brouillon pour une attente ; l'état garde l'échéance (pas deux brouillons pour la même) et le lien.
+// Un brouillon pour une attente ; l'état garde l'échéance (pas deux brouillons pour la même) et le lien. Le bouton « Préparer
+// la relance » passe aussi par ici (relecture G1) : un brouillon fait à la main n'est pas refait par le passage seul.
 /** @param {any} c @param {any} r @param {{ prep: Function, jeton: any, aujourdhui: string, avertissement?: string|null, par: string }} o
  * @returns {Promise<{ ok: boolean, message?: string, lien?: string|null }>} */
-async function preparerUne(c, r, { prep, jeton, aujourdhui, avertissement = null, par }) {
+export async function preparerUne(c, r, { prep, jeton, aujourdhui, avertissement = null, par }) {
   const b = await prep(jeton, r);
   if (!b || !b.ok) return { ok: false, message: (b && b.message) || 'Brouillon impossible' };
   await c.base.etatEcrire(CLE + r.id, { prochaine: r.prochaine, le: aujourdhui, brouillon: b.id || null, lien: b.lien || null, par, avertissement });
-  if (c.commenter) await c.commenter('qg_relances', r.id, 'Relance préparée seule en brouillon dans Outlook').catch(() => {});
+  if (c.commenter) await c.commenter('qg_relances', r.id, par === 'bouton' ? 'Relance préparée en brouillon dans Outlook' : 'Relance préparée seule en brouillon dans Outlook').catch(() => {});
   return { ok: true, lien: b.lien || null };
 }
 

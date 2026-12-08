@@ -303,10 +303,9 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       const { jetonServeur } = await import('../_tri.js');
       const at = await jetonServeur().catch(() => null);
       if (!at) return { ok: false, message: 'Outlook ne répond pas, réessaie dans un moment' };
-      const { preparerRelance } = await import('./relanceBrouillon.js');
-      const b = await preparerRelance(at, r);
+      const { preparerRelance } = await import('./relanceBrouillon.js'); // relecture G1 : marque de l'échéance (pas de 2e brouillon seul)
+      const b = await (await import('./relancesDues.js')).preparerUne(c, r, { prep: preparerRelance, jeton: at, aujourdhui: auj, par: 'bouton' });
       if (!b.ok) return b;
-      await c.commenter('qg_relances', r.id, 'Relance préparée en brouillon dans Outlook').catch(() => {});
       return { ok: true, message: 'Relance prête dans tes brouillons Outlook', lien: b.lien };
     }
     // 03/12 (Franck) : « Préparer la réponse (brouillon) » sur une tâche venue d'un mail ; le brouillon est lié à la tâche

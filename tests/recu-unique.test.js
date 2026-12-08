@@ -21,6 +21,7 @@ const { coeur } = await import('../api/_coeur/index.js');
 const { agir } = await import('../api/_coeur/api.js');
 const { fermerSeule } = await import('../api/_fermeture.js');
 const { recu } = await import('../api/_coeur/recu.js');
+const F = await import('../api/_coeur/faitSeul.js');
 const QG = await import('../api/_coeur/claude.js');
 const { OUTILS } = await import('../api/_outils_dossiers.js');
 
@@ -118,4 +119,26 @@ test('Notion en panne : geste de Franck = base fermée et panne dite ; fermeture
   const B = attente('Agence Lemoine : bail signé');
   await assert.rejects(recu(B.k, { id: 'b1', notionId: B.nid, par: 'seul', faitSeul: { resume: 'x', elements: [] }, changer: panne }));
   assert.equal((await B.base.un('qg_relances', 'id', 'b1')).statut, 'ouverte', 'pas de fermeture sans Notion');
+});
+
+test('relecture G2 : Notion en panne pendant une fermeture seule → 0 ligne visible, aucune preuve refusée ; passage suivant → 1 ligne', async () => {
+  const A = attente();
+  const row = { ...(await getRelance(A.nid)), rc_id: 'b1' };
+  const fs7 = { resume: 'devis toiture : fichier', elements: [{ libelle: 'devis toiture', etat: 'coche', preuve: { texte: 'fichier « devis.pdf »' } }] };
+  await assert.rejects(recu(A.k, { id: 'b1', notionId: A.nid, row, par: 'seul', faitSeul: fs7, changer: async () => { throw new Error('Notion injoignable'); } }));
+  const auj = new Date().toISOString().slice(0, 10);
+  assert.equal((await F.faitsSeulsVue(A.base, auj)).length, 0, 'aucune ligne orpheline sur l’accueil');
+  assert.deepEqual((await A.base.etats(F.REFUS + A.nid))[''] || [], [], 'la preuve n’est pas refusée');
+  assert.equal(page(M, A.nid).properties.Statut.select.name, 'Relancé', 'attente toujours ouverte');
+  await recu(A.k, { id: 'b1', notionId: A.nid, row, par: 'seul', faitSeul: fs7 });
+  assert.equal((await F.faitsSeulsVue(A.base, auj)).length, 1, 'une seule ligne après le passage suivant');
+  assert.deepEqual(await etatFinal(A), ATTENDU);
+});
+
+test('statut Notion vide = ouvert (comme public/dominos.js) : reçu le passe à « Répondu »', async () => {
+  const A = attente();
+  const row = { ...(await getRelance(A.nid)), statut: '' };
+  let appels = 0;
+  await recu(A.k, { id: 'b1', notionId: A.nid, row, par: 'bouton', changer: async () => { appels++; return { effets: [] }; } });
+  assert.equal(appels, 1);
 });

@@ -424,7 +424,8 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
     if (res.fini && !res.deja) { const { noterJournal } = await import('./_coeur/guichetProd.js'); await noterJournal(texteRevue(res.etat)).catch((e) => console.error('revue : journal', e.message)); }
     return { ok: true, revue: true, vues: res.etat.faites.length, restantes: res.restantes, fini: res.fini, deja: res.deja };
   }
-  const finA = Date.now() + budgetMs;
+  const budgetBrouillons = Math.min(12000, Math.round(budgetMs / 3)); // REL6 : budget à part pour les brouillons (relecture)
+  const finA = Date.now() + budgetMs - budgetBrouillons;
   const bilan = /** @type {any} */ (await verifierAttentes({ ouvertes, chercher, agir, aujourdhui: jourJ, max, vues, finA }));
   if (k) await k.base.etatEcrire('fermeture:vues', vues).catch(() => {});
   // REL6 : brouillon des relances dues que REL1 a vues aujourd'hui sans rien trouver de sûr, ni doute ouvert (api/_coeur/relancesDues.js)
@@ -432,7 +433,7 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
     const auj = new Set(Object.entries(vues).filter(([, q]) => q && new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(String(q))) === jourJ).map(([id]) => id));
     const verifiees = new Set((await k.base.lire('qg_relances', { statut: 'ouverte' })).filter((x) => auj.has(String(x.notion_id))).map((x) => String(x.id)));
     const { preparerRelancesDues } = await import('./_coeur/relancesDues.js');
-    bilan.brouillons = await preparerRelancesDues(k, { aujourdhui: jourJ, verifiees, finA }).catch((e) => ({ erreur: e.message }));
+    bilan.brouillons = await preparerRelancesDues(k, { aujourdhui: jourJ, verifiees, finA: Date.now() + budgetBrouillons }).catch((e) => ({ erreur: e.message }));
   }
   if (journal && (bilan.fermees.length || bilan.taches.length)) {
     const { noterJournal } = await import('./_coeur/guichetProd.js');
