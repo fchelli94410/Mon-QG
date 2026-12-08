@@ -105,7 +105,7 @@ try {
       verifier(m.taches.length === 3 && m.taches[0], `${nom} : la première tâche visible sans défiler (${m.taches.filter(Boolean).length} sur ${m.taches.length})`);
       verifier(!m.coupes.length, `${nom} : aucun titre coupé${m.coupes.length ? ' — ' + m.coupes.join(' | ') : ''}`);
       verifier(m.debord <= 0, `${nom} : rien ne déborde à droite (${m.debord} px)`);
-      verifier(m.chiffres.join(' ') === '2 1 4 2', `${nom} : chiffres 2/5, 1 en retard, 4 attentes, 2 réponses prêtes (vu ${m.chiffres.join(' ')})`);
+      verifier(m.chiffres.join(' ') === '2 2 1 4', `${nom} : chiffres 2/5, 2 aujourd’hui, 1 en retard, 4 attentes (vu ${m.chiffres.join(' ')})`);
       verifier(/Encore 3 à faire\./.test(m.texte) && !/jours de suite/.test(m.texte), `${nom} : phrase du jour, pas de série (lot 7)`);
       verifier(m.plus, `${nom} : bouton + visible`);
       await p.screenshot({ path: path.join(DOSSIER, nom + '.png') });

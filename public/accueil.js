@@ -1,6 +1,6 @@
 // Mon QG — accueil v4 (maquette validée le 08/12 ; cahier v1.5 : ECR1, ECR2, ECR4, ECR8 à ECR11, ECR15 à ECR18, ECR20, DON1, MES1, MES4, TAC8).
 // En haut : la date, « Aujourd'hui » et l'étoile, « Encore N à faire. » ; la carte de la journée (anneau N/M « faites »,
-// 3 compteurs : En retard, J'attends, Réponses prêtes) teintée selon le moment (heure de Paris), verte quand tout est fait ;
+// 3 compteurs : Aujourd'hui, En retard (leur somme = reste à faire), J'attends) teintée selon le moment (heure de Paris), verte quand tout est fait ;
 // le prochain rendez-vous ; « À savoir (n) » en bleu (DON1, MES4) ; « À faire » (toutes les tâches du jour, ordre TAC8 du serveur),
 // puis « Faites » ; la question du jour, petite ; les accès ; le bouton + rond.
 // Une valeur illisible (null) s'affiche « ? », jamais 0 (ECR11). La série « N jours de suite » viendra au lot 7.
@@ -178,9 +178,9 @@ export function accueil(d, { maintenant = new Date(), luLe = null, retardOuvert 
     + `<h1 class="titre arrive">${etoile()}<span>Aujourd’hui</span></h1>`
     + `<p class="encourage arrive"><b data-jt>${esc(tb)}</b> <span data-jp>${esc(tp)}</span></p>`
     + `<div class="journee arrive${fini ? ' fini' : ''}" style="--d:1" data-moment="${momentParis(maintenant)}"><div class="journee-haut">${anneau(fait, total)}<div class="compteurs">`
+    + compteur('jour', connu(d.en_retard) ? lignes.filter((l) => !(Number(l.retard) > 0)).length : null, 'Aujourd’hui', (n) => `${n} pour aujourd’hui`)
     + compteur('retard', d.en_retard, 'En retard', (n) => `${n} en retard`)
     + compteur('attends', d.attends, 'J’attends', (n) => `J’attends ${n} ${pluriel(n, 'réponse')}`)
-    + compteur('reponses', d.reponses_pretes, 'Réponses prêtes', (n) => `${n} ${pluriel(n, 'réponse')} ${pluriel(n, 'prête')}`)
     + '</div></div></div>'
     + carteRdv(prochainRdv(d.rendez_vous, maintenant), maintenant)
     + (alertes.length ? `<button class="ligne-bleue arrive" style="--d:2" data-alertes>${ic('alerte')}<span>À savoir (${alertes.length})</span></button>` : '')
@@ -368,6 +368,7 @@ export function majJournee(racine, { plus = 0, retardEnMoins = 0, totalEnMoins =
   const [tb, tp] = texteJournee(reste, fait, total, racine.dataset.prenom);
   const jt = racine.querySelector('[data-jt]'), jp = racine.querySelector('[data-jp]');
   if (jt) jt.textContent = tb; if (jp) jp.textContent = tp;
+  const cj = racine.querySelector('[data-cpt="jour"]'), vj = cj && cj.querySelector('.volet[data-n]'); if (vj) { const n = racine.querySelectorAll('.jour-liste > .tache:not(.faite):not(.partie)').length; if (String(n) !== vj.dataset.n) tourner(vj, n); cj.classList.toggle('zero', n === 0); cj.setAttribute('aria-label', `${n} pour aujourd’hui`); }
   const rt = racine.querySelector('[data-cpt="retard"]'), v = rt && rt.querySelector('.volet[data-n]');
   if (v && retardEnMoins) { const n = Math.max(0, Number(v.dataset.n) - retardEnMoins); tourner(v, n); rt.classList.toggle('zero', n === 0); rt.setAttribute('aria-label', `${n} en retard`); }
   racine.querySelector('.carte.taches')?.classList.toggle('vide', reste === 0);

@@ -68,7 +68,7 @@ test('ECR11 : une valeur illisible s’affiche « ? », jamais 0 ; les chiffres 
   assert.match(texte(html), /Réponses prêtes \? .*J’attends \?/, 'accès : « ? » aussi');
   assert.equal(chiffre(0), '0');
   assert.equal(chiffre(undefined), '?');
-  assert.deepEqual(nv(accueil(vue({ en_retard: 0, attends: 0, reponses_pretes: 0 }))).slice(1), ['0', '0', '0']);
+  assert.deepEqual(nv(accueil(vue({ en_retard: 0, attends: 0, reponses_pretes: 0 }))).slice(2), ['0', '0']); // compteurs : Aujourd’hui, En retard, J’attends (Aujourd’hui + En retard = reste à faire)
   assert.match(accueil(vue({ en_retard: 0 })), /class="cpt retard zero"/, 'retard à 0 : chiffre gris, pas corail');
   assert.doesNotMatch(texte(accueil(vue())), /Dossiers \d/, 'Dossiers sans nombre jusqu’au lot 5');
   assert.match(texte(accueil(vue({ agenda: 'erreur' }))), /Agenda \?/, 'agenda illisible : « ? »');
