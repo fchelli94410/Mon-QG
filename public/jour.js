@@ -119,22 +119,46 @@ const groupe = (titre, n, corps, ouvert) => `<details class="groupe"${ouvert ? '
 export const TACHES_ACCUEIL = 3; // ECR1 : les 3 premières de la liste, dans l'ordre TAC8 donné par le serveur
 const MICRO = '<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 const minutes = (iso) => Number(iso.slice(11, 13)) * 60 + Number(iso.slice(14, 16));
+// les heures des rendez-vous sont celles de Paris ; l'appareil peut être à une autre heure (iPhone en voyage)
+const HEURE_PARIS = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+export const minutesParis = (quand) => { const p = Object.fromEntries(HEURE_PARIS.formatToParts(quand).map((x) => [x.type, x.value])); return Number(p.hour) * 60 + Number(p.minute); };
 
-// Ligne 5 : UN seul contenu, par priorité (spec É1) : 1) donnée manquante ou alerte des robots (DON1) ; 2) rendez-vous
-// dans moins d'1 h ; 3) la question du moment, Oui / Non (QUE1) ; 4) le prochain rendez-vous du jour ; 5) « Cette semaine » (AGE4).
-function ligneCinq(d, maintenant) {
+// Ligne 5 : UN seul bloc (spec É1). Ordre : 1) rendez-vous dans moins d'1 h, jamais caché ; 2) donnée manquante ou alerte des
+// robots pas encore montrée aujourd'hui (DON1, MES4) ; 3) la question du moment, Oui / Non (QUE1) ; 4) alerte déjà montrée ;
+// 5) le prochain rendez-vous du jour ; 6) « Cette semaine » (AGE4). La question reste toujours à un appui : sous le rendez-vous
+// proche (« Une question pour toi »), ou au bout de la fenêtre « À savoir » qu'ouvre l'alerte (décision C10 : le moins possible).
+function ligneCinq(d, maintenant, vues = []) {
   const alertes = alertesDe(d);
-  if (alertes.length) return `<button class="a-l a-alerte" data-ligne="5" data-alertes role="alert">${alertes.slice(0, 2).map((t) => `<span>${esc(t)}</span>`).join('')}${alertes.length > 2 ? `<span class="a-plus">et ${alertes.length - 2} autre${alertes.length > 3 ? 's' : ''}</span>` : ''}</button>`;
-  const now = maintenant.getHours() * 60 + maintenant.getMinutes();
+  const nouvelles = alertes.filter((t) => !vues.includes(t));
+  const q = (d.questions || [])[0];
+  const now = minutesParis(maintenant);
   const aVenir = (d.rendez_vous || []).filter((e) => e.debut && e.debut.length > 10 && !e.journee && minutes(e.debut) >= now);
   const proche = aVenir.find((e) => minutes(e.debut) - now <= 60);
-  if (proche) return `<button class="a-l a-repere a-proche" data-ligne="5" data-vue="rdv"><span class="a-c">Dans ${minutes(proche.debut) - now} min</span><span class="a-t">${esc(heure(proche.debut))} · ${esc(proche.titre)}</span></button>`;
-  const q = (d.questions || [])[0];
+  const blocAlerte = () => `<button class="a-l a-alerte" data-ligne="5" data-alertes>${alertes.slice(0, 2).map((t) => `<span>${esc(t)}</span>`).join('')}${alertes.length > 2 ? `<span class="a-plus">et ${alertes.length - 2} autre${alertes.length > 3 ? 's' : ''}</span>` : ''}${q ? '<span class="a-plus">puis ta question</span>' : ''}</button>`;
+  if (proche) {
+    const aussi = nouvelles.length ? `<button class="a-aussi" data-alertes>À savoir (${alertes.length})${q ? ' et ta question' : ''}</button>` : q ? '<button class="a-aussi" data-ouvrir-q>Une question pour toi</button>' : '';
+    return `<section class="a-l a-repere a-proche" data-ligne="5"><button class="a-rdv" data-vue="rdv"><span class="a-c">Dans ${minutes(proche.debut) - now} min</span><span class="a-t">${esc(heure(proche.debut))} · ${esc(proche.titre)}</span></button>${aussi}</section>`;
+  }
+  if (nouvelles.length) return blocAlerte();
   if (q) return `<section class="a-l question a-question" data-ligne="5" data-q="${esc(q.id)}"><button class="a-qt" data-ouvrir-q>${esc(q.titre || q.texte)}</button><div class="choix">${(q.choix || ['Oui', 'Non']).map((c) => `<button data-choix="${esc(c)}">${esc(c)}</button>`).join('')}</div></section>`;
+  if (alertes.length) return blocAlerte();
   if (aVenir[0]) return `<button class="a-l a-repere" data-ligne="5" data-vue="rdv"><span class="a-c">Prochain rendez-vous</span><span class="a-t">${esc(heure(aVenir[0].debut))} · ${esc(aVenir[0].titre)}</span></button>`;
-  const s = d.semaine || [];
-  return `<button class="a-l a-repere" data-ligne="5" data-vue="programme"><span class="a-c">Cette semaine</span><span class="a-t">${s.length ? s.map(esc).join(' · ') : 'Rien d’autre de prévu'}</span></button>`;
+  const sem = d.semaine || [];
+  return `<button class="a-l a-repere" data-ligne="5" data-vue="programme"><span class="a-c">Cette semaine</span><span class="a-t">${sem.length ? sem.map(esc).join(' · ') : 'Rien d’autre de prévu'}</span></button>`;
 }
+
+// Fenêtre « À savoir » : toutes les alertes en clair, « Reconnecter Outlook » si l'agenda n'est pas lu (D4), et la question au bout
+export function aSavoir(d) {
+  const agenda = (Array.isArray(d.manque) ? d.manque : []).some((m) => m && m.source === 'D4');
+  return `<p class="ft">À savoir</p><ul class="notes a-toutes">${alertesDe(d).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`
+    + (agenda ? '<button class="act principal outlook-co">Reconnecter Outlook</button>' : '')
+    + ((d.questions || []).length ? questions(d.questions, d.questions_en_attente) : '');
+}
+
+// Mémoire de l'appareil : les alertes déjà montrées aujourd'hui passent derrière la question
+const CLE_VUES = 'qg_alertes_vues';
+function alertesVues(jour) { try { const v = JSON.parse(localStorage.getItem(CLE_VUES) || '{}'); return v.j === jour && Array.isArray(v.vus) ? v.vus : []; } catch { return []; } }
+function noterVues(d) { try { localStorage.setItem(CLE_VUES, JSON.stringify({ j: d.aujourdhui, vus: [...new Set([...alertesVues(d.aujourdhui), ...alertesDe(d)])].slice(-50) })); } catch { /* sans mémoire : on remontre */ } }
 
 // Une tâche de l'accueil = une ligne, 2 rangées au plus : « Relance · 12 j de retard · titre » ; le détail est dans « Tout voir »
 function ligneAccueil(l) {
@@ -145,14 +169,14 @@ function ligneAccueil(l) {
 }
 
 // grand = taille de texte « accessibilité » de l'iPhone : les tâches 2 et 3 passent dans « Tout voir » (spec É1, repli à 5 lignes)
-export function accueil(d, { maintenant = new Date(), grand = false } = {}) {
+export function accueil(d, { maintenant = new Date(), grand = false, vues = /** @type {string[]} */ ([]) } = {}) {
   const lignes = d.lignes || [];
   const fait = d.fait || 0, total = lignes.length + fait, fs = (d.fait_seul || []).length;
   const barre = `<section class="a-l a-barre" data-ligne="1"><p class="a-prog">${total ? `<b>${fait}</b> faite${fait > 1 ? 's' : ''} sur ${total}` : 'Rien de prévu aujourd’hui'}</p>`
     + (total || fs ? `<div class="a-rang">${total ? `<div class="a-jauge"><i style="width:${Math.round((fait / total) * 100)}%"></i></div>` : ''}${fs ? `<button class="a-lien" data-vue="faitseul">Fait seul (${fs})</button>` : ''}</div>` : '') + '</section>';
   const taches = lignes.slice(0, grand ? 1 : TACHES_ACCUEIL).map(ligneAccueil).join('');
   const liens = `<nav class="a-l a-liens" data-ligne="6" aria-label="Plus"><button data-vue="faire">Tout voir (${lignes.length})</button><button data-vue="projets">Dossiers</button><button data-vue="rdv">Agenda (${(d.rendez_vous || []).length})</button></nav>`;
-  return barre + (taches ? `<ul class="liste a-taches">${taches}</ul>` : '') + ligneCinq(d, maintenant) + liens
+  return barre + (taches ? `<ul class="liste a-taches">${taches}</ul>` : '') + ligneCinq(d, maintenant, vues) + liens
     + `<button class="a-l a-ajouter" data-ligne="7" data-ajouter>${MICRO}<span>Ajouter</span></button>`;
 }
 // É2 « Tout voir » (TAC7) : UNE seule liste (tâches, retards, échéances, relances dues), dans l'ordre TAC8 du serveur ;
@@ -161,13 +185,13 @@ export function toutVoir(d) {
   const lignes = d.lignes || [];
   const fs = (d.fait_seul || []).length;
   return bloc('Aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', null, null, 'c-faire')
-    + `<nav class="liens-bas"><button data-vue="programme" data-periode-lien="sansdate">Un jour</button><button data-vue="idees">Idées</button>${fs ? `<button data-vue="faitseul">Fait seul (${fs})</button>` : ''}</nav>`;
+    + `<nav class="liens-bas"><button data-vue="programme" data-periode-lien="sansdate">Un jour</button><button data-vue="idees">Idées</button>${fs ? `<button data-vue="faitseul">Fait seul (${fs})</button>` : ''}<a class="lien-bas" href="/siri.html">Parler avec Siri</a></nav>`; // ORA2
 }
 const texteGrand = () => parseFloat(getComputedStyle(document.documentElement).fontSize) > 25; // crans « accessibilité » : 28 pt et plus
 
 // ---------- Écrans ----------
 const VUES = {
-  jour: (d) => accueil(d, { grand: texteGrand() }),
+  jour: (d) => accueil(d, { grand: texteGrand(), vues: alertesVues(d.aujourdhui) }),
   // REL2 : la liste « Fait seul » avec Annuler, ouverte par le lien de la ligne 1 (spec É1)
   faitseul: (d) => faitSeul(d.fait_seul || []) || '<p class="vide-l">Rien de fait seul ces 7 derniers jours.</p>',
   // Pages ouvertes depuis les liens de l'accueil
@@ -459,11 +483,14 @@ function reordonnable(liste) {
     clearTimeout(minuterie);
     if (!tenue) return;
     tenue.classList.remove('levee');
+    const id = tenue.dataset.id;
     tenue = null;
     liste.dataset.vientDeGlisser = '1';
     setTimeout(() => { delete liste.dataset.vientDeGlisser; }, 50);
-    const ids = [...liste.querySelectorAll('.ligne[data-genre="tache"]')].map((x) => x.dataset.id);
-    await action({ action: 'ordonner_liste', ids }, null);
+    // TAC8 : seule la tâche déplacée reçoit sa place (son rang dans toute la liste), pour aujourd'hui
+    const ids = [...liste.querySelectorAll('.ligne')].map((x) => x.dataset.id);
+    await action({ action: 'ordonner_liste', id, ids }, null);
+    charger();
   };
   liste.addEventListener('pointerup', fin);
   liste.addEventListener('pointercancel', fin);
@@ -489,8 +516,10 @@ function brancherQuestions(racine = document) {
 
 function brancher() {
   brancherQuestions();
-  const al = document.querySelector('[data-alertes]');
-  if (al) al.onclick = () => feuille(`<p class="ft">À savoir</p><ul class="notes a-toutes">${alertesDe(etat.donnees).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`);
+  // une alerte montrée en ligne 5 est notée « vue » pour aujourd'hui ; un appui ouvre « À savoir », qui finit par la question
+  if (document.querySelector('#contenu .a-alerte')) noterVues(etat.donnees);
+  document.querySelectorAll('#contenu [data-alertes]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); noterVues(etat.donnees); feuille(aSavoir(etat.donnees)); brancherQuestions($('#feuille')); }; });
+  document.querySelectorAll('#contenu .a-aussi[data-ouvrir-q]').forEach((b) => { b.onclick = () => { const d = etat.donnees; feuille(questions(d.questions || [], d.questions_en_attente)); brancherQuestions($('#feuille')); }; });
   document.querySelectorAll('[data-ajouter]').forEach((b) => { b.onclick = ajouter; });
   document.querySelectorAll('.fs-annuler').forEach((b) => {
     b.onclick = async () => {

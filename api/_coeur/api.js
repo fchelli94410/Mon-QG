@@ -9,7 +9,7 @@ import { PAS_CLAIRE } from './questionsFile.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
 import { texteDoute, estMoi } from '../_fermeture.js';
 import { estMonNom } from '../_config.js';
-import { tableau, programme, maJournee, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
+import { tableau, programme, maJournee, codeOrdre, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
 // Synchronisation de transition avec Notion, en arrière-plan, au plus une fois toutes les 10 minutes par serveur.
 let derniereSynchro = 0;
@@ -365,9 +365,13 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
     }
     case 'ordonner': await c.ordonnerTache(a.id, a.ordre); return { ok: true, message: '' };
     // la liste des tâches dans l'ordre choisi à la main (T11) : 1, 2, 3…
+    // TAC8 : seule la tâche déplacée reçoit une place (son rang dans la liste après le glissement), valable aujourd'hui seulement
     case 'ordonner_liste': {
-      const ids = (a.ids || []).slice(0, 200);
-      for (let i = 0; i < ids.length; i++) await c.ordonnerTache(ids[i], i + 1);
+      const place = (a.ids || []).slice(0, 200).indexOf(a.id);
+      if (!a.id || place < 0) return { ok: true, message: '' };
+      const t = await c.base.un('qg_taches', 'id', a.id).catch(() => null);
+      if (!t) return { ok: true, message: 'Seules les tâches se rangent à la main' };
+      await c.ordonnerTache(a.id, codeOrdre(auj, place));
       return { ok: true, message: '' };
     }
     case 'repondre': {

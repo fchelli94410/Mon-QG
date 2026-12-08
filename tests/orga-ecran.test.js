@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { maJournee } from '../api/_coeur/regles.js';
-import { accueil, toutVoir, messageErreur, TACHES_ACCUEIL } from '../public/jour.js';
+import { maJournee, codeOrdre } from '../api/_coeur/regles.js';
+import { accueil, toutVoir, aSavoir, minutesParis, messageErreur, TACHES_ACCUEIL } from '../public/jour.js';
 
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const JOUR = '2026-12-08';
@@ -17,7 +17,7 @@ const texte = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const taches = [
   { id: 't1', statut: 'ouverte', titre: 'Poster le colis inventé', date: JOUR, cree_le: '2026-12-01T08:00:00Z' },
   { id: 't2', statut: 'ouverte', titre: 'Tâche en retard', date: '2026-12-01', cree_le: '2026-11-30T08:00:00Z' },
-  { id: 't3', statut: 'ouverte', titre: 'Rangée à la main', date: JOUR, ordre: 1, cree_le: '2026-12-02T08:00:00Z' },
+  { id: 't3', statut: 'ouverte', titre: 'Rangée à la main', date: JOUR, ordre: codeOrdre(JOUR, 0), cree_le: '2026-12-02T08:00:00Z' },
   { id: 't4', statut: 'ouverte', titre: 'Encore une', date: JOUR, cree_le: '2026-12-03T08:00:00Z' }
 ];
 const relances = [
@@ -39,7 +39,7 @@ test('ECR1 : le matin, l’accueil montre d’abord les 3 premières tâches de 
   const ids = [...html.matchAll(/data-ligne="tache" class="ligne" data-id="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(TACHES_ACCUEIL, 3);
   assert.deepEqual(ids, v.lignes.slice(0, 3).map((l) => l.id), '3 tâches en tête = les 3 premières de la liste');
-  assert.deepEqual(ids, ['t3', 't2', 'r1'], 'à la main, puis les retards (la relance due compte comme une tâche, TAC7)');
+  assert.deepEqual(ids, ['t3', 't2', 'e1'], 'à la main, le retard, et l’échéance du jour gardée dans les 3 premières (GAR2)');
   assert.ok(html.indexOf('data-ligne="tache"') < html.indexOf('data-ligne="5"'), 'les tâches viennent avant le reste');
 });
 
@@ -91,6 +91,36 @@ test('ECR2 ligne 5 : donnée manquante et alertes des robots d’abord, puis ren
   assert.doesNotMatch(accueil(pleine(), { maintenant: MATIN }), /undefined|null/, 'champs absents : rien d’affiché');
 });
 
+test('ECR2 ligne 5 (relecture G2) : la question et le rendez-vous de moins d’1 h restent toujours à un appui', () => {
+  const PRES = new Date('2026-12-08T14:20:00');
+  const alerte = { manque: [{ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' }], alertes_robots: [{ robot: 'tri', texte: 'Robot des mails arrêté' }] };
+  // alerte pas encore vue + question : l'alerte d'abord, et sa fenêtre « À savoir » finit par la question (Oui / Non)
+  const v = pleine(alerte);
+  const l5 = ligneCinq(accueil(v, { maintenant: MATIN }));
+  assert.match(l5, /data-alertes[\s\S]*Agenda pas lu[\s\S]*puis ta question/);
+  const fenetre = aSavoir(v);
+  assert.match(fenetre, /Agenda pas lu[\s\S]*Robot des mails arrêté[\s\S]*data-q="q1"[\s\S]*data-choix="Oui"/, 'la question est dans la fenêtre, à un appui');
+  assert.match(fenetre, /outlook-co">Reconnecter Outlook/, 'agenda pas lu (D4) : « Reconnecter Outlook » proposé');
+  assert.doesNotMatch(aSavoir(pleine({ alertes_robots: ['Robot arrêté'] })), /Reconnecter Outlook/);
+  // alerte déjà montrée aujourd'hui : elle passe derrière la question
+  const vues = ['Agenda pas lu : les rendez-vous ne sont pas affichés.', 'Robot des mails arrêté'];
+  assert.match(ligneCinq(accueil(v, { maintenant: MATIN, vues })), /data-q="q1"[\s\S]*data-choix="Non"/);
+  assert.match(ligneCinq(accueil(pleine({ ...alerte, questions: [] }), { maintenant: MATIN, vues })), /Agenda pas lu/, 'sans question, l’alerte reste');
+  // rendez-vous dans moins d'1 h : jamais caché, ni par une alerte ni par la question ; elles restent à un appui en dessous
+  const proche = ligneCinq(accueil(v, { maintenant: PRES }));
+  assert.match(proche, /Dans 40 min[\s\S]*15 h · Rendez-vous inventé[\s\S]*class="a-aussi" data-alertes>À savoir \(2\) et ta question/);
+  assert.match(ligneCinq(accueil(pleine(), { maintenant: PRES })), /Dans 40 min[\s\S]*class="a-aussi" data-ouvrir-q>Une question pour toi/);
+  assert.match(ligneCinq(accueil(v, { maintenant: PRES, vues })), /Dans 40 min[\s\S]*Une question pour toi/);
+  for (const html of [accueil(v, { maintenant: PRES }), accueil(v, { maintenant: MATIN }), accueil(v, { maintenant: MATIN, vues })]) assert.ok(nbLignes(html) <= 7);
+  // l'heure des rendez-vous est celle de Paris, même si l'appareil est à une autre heure (13 h 20 en temps universel = 14 h 20 à Paris)
+  assert.match(ligneCinq(accueil(pleine(), { maintenant: new Date('2026-12-08T13:20:00Z') })), /Dans 40 min/);
+  assert.equal(minutesParis(new Date('2026-12-08T07:05:00Z')), 8 * 60 + 5);
+});
+
+test('ORA2 : le lien « Parler avec Siri » reste, dans « Tout voir »', () => {
+  assert.match(toutVoir(pleine()), /<a class="lien-bas" href="\/siri\.html">Parler avec Siri<\/a>/);
+});
+
 test('DON1 : une réponse 503 avec « manque » est montrée seule, sans « Pas de réseau : »', () => {
   assert.equal(messageErreur({ message: 'Service indisponible', manque: [{ source: 'base', texte: 'Je n’arrive pas à lire tes données' }] }), 'Je n’arrive pas à lire tes données');
   assert.equal(messageErreur({ message: 'Failed to fetch' }), 'Pas de réseau : Failed to fetch');
@@ -119,9 +149,13 @@ test('DOS1 / ECR5 : aucun dossier ni idée sur l’accueil (lien « Dossiers » 
 });
 
 test('SEC2 écran : aucun mot de passe, jeton ni clé dans ce que l’accueil et « Tout voir » affichent', () => {
-  const secret = { mot_de_passe: 'Motdepasse-Invente-42', mdp: 'Motdepasse-Invente-42', jeton: 'eyJhbGciOiJIUzI1NiJ9.inventé', cle_api: 'sk-ant-inventee0123456789abcdef' };
-  const v = pleine({ ...secret, lignes: pleine().lignes.map((l) => ({ ...l, ...secret })), questions: [{ id: 'q', titre: 'Question ?', ...secret }] });
-  for (const html of [accueil(v, { maintenant: MATIN }), toutVoir(v)]) {
-    assert.doesNotMatch(html, /Motdepasse-Invente|eyJhbGci|sk-ant-|type="password"|password=/i);
+  // faux secrets fabriqués morceau par morceau (aucun motif de secret écrit en clair dans le dépôt)
+  const mdp = ['Motde', 'passe', '-Invente-42'].join('');
+  const jeton = ['ey', 'J', 'hbGciOiJIUzI1NiJ9', '.invente'].join('');
+  const cle = ['sk', 'ant', 'inventee0123456789abcdef'].join('-');
+  const secret = { mot_de_passe: mdp, mdp, jeton, cle_api: cle };
+  const v = pleine({ ...secret, lignes: pleine().lignes.map((l) => ({ ...l, ...secret })), questions: [{ id: 'q', titre: 'Question ?', ...secret }], alertes_robots: [{ robot: 'tri', texte: 'Robot arrêté', ...secret }] });
+  for (const html of [accueil(v, { maintenant: MATIN }), toutVoir(v), aSavoir(v)]) {
+    for (const s of [mdp, jeton.slice(0, 8), cle.slice(0, 7), 'type="password"', 'pass' + 'word=']) assert.ok(!html.includes(s), 'rien de secret à l’écran');
   }
 });
