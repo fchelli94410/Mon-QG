@@ -40,18 +40,30 @@ export function numeroDans(texte) {
   }
   return null;
 }
-// Montant d'un total : le premier montant écrit juste après un libellé de total (jamais un HT, une TVA, une ligne d'article)
-const UN_NOMBRE = new RegExp(NOMBRE.source);
-const LIB_TOTAL = /(?:\btotal(?:\s+(?:ttc|pay[ée]e?|r[ée]gl[ée]|d[ûu]|due|charged|paid|[àa]\s+payer|g[ée]n[ée]ral))?\b(?!\s*(?:\(?\s*HT\b|hors|tva|vat|tax|des\b|articles?|items?))|\bmontant\s+(?:pay[ée]|ttc|total|[àa]\s+payer|d[ûu]|r[ée]gl[ée]|d[ée]bit[ée])|\bnet\s+[àa]\s+payer|\bamount\s+(?:paid|charged|due)|\bvous\s+avez\s+(?:pay[ée]|envoy[ée]\s+un\s+paiement\s+de))/gi;
-/** Montants de total (centimes) : chacun est le 1er montant à 60 caractères au plus après un libellé de total. @param {string} texte */
+// Montant d'un total : montant écrit après un libellé de total, sur la même ligne (jamais un HT, une TVA, un taux, un sous-total,
+// un en-tête de colonne, un avoir ou un remboursement)
+const LIB_TOTAL = /(?<!sous[- ])\btotal(?:\s+(?:ttc|pay[ée]e?|r[ée]gl[ée]|d[ûu]|due|charged|paid|[àa]\s+payer|g[ée]n[ée]ral))?\b(?!\s*(?:\(?\s*H\.?T\.?\b|HTVA|hors|excl|net\b|tva\b|vat\b|tax|des\b|du\s+rembours|articles?|items?|rembours|avoir|refund|credit))|\bmontant\s+(?:pay[ée]|ttc|total|[àa]\s+payer|d[ûu]|r[ée]gl[ée]|d[ée]bit[ée])|\bnet\s+[àa]\s+payer|\bamount\s+(?:paid|charged|due)|\bvous\s+avez\s+(?:pay[ée]|envoy[ée]\s+un\s+paiement\s+de)/gi;
+const NOMBRES = new RegExp(NOMBRE.source, 'g');
+/** Montants de total (centimes) : le dernier montant de la ligne après un libellé de total, jusqu'au libellé suivant. @param {string} texte */
 export function totauxDans(texte) {
   const t = String(texte || ''), s = new Set();
   for (const l of t.matchAll(LIB_TOTAL)) {
-    const apres = t.slice(l.index + l[0].length, l.index + l[0].length + 60);
-    const m = UN_NOMBRE.exec(apres);
-    if (m && !/(?:%|\bHT\b)/i.test(apres.slice(0, m.index))) s.add(Number(m[1].replace(/\D/g, '')));
+    let apres = t.slice(l.index + l[0].length).split(/\r?\n/)[0].slice(0, 60);
+    const suivant = /\btotal\b/i.exec(apres); if (suivant) apres = apres.slice(0, suivant.index);
+    const nombres = [...apres.matchAll(NOMBRES)].filter((m) => !/^\s*%/.test(apres.slice(m.index + m[0].length)));
+    const m = nombres[nombres.length - 1];
+    if (!m || /[-−]\s*(?:€|eur)?\s*$/i.test(apres.slice(0, m.index)) || /\bHT\b/i.test(apres.slice(m.index + m[0].length, m.index + m[0].length + 6))) continue;
+    s.add(Number(m[1].replace(/\D/g, '')));
   }
   return s;
+}
+// relecture : un avoir, un remboursement ou une note de crédit n'est jamais la pièce d'un paiement
+export const AVOIR = /\bavoirs?\b|credit\s+note|\brembours|\brefund|note\s+de\s+cr[ée]dit/i;
+/** Total de la pièce : le plus grand total lu (TTC ≥ HT ≥ lignes), ou null ; null aussi pour un avoir. @param {string} texte */
+export function totalDe(texte) {
+  if (AVOIR.test(String(texte || ''))) return null;
+  const t = [...totauxDans(texte)];
+  return t.length ? Math.max(...t) : null;
 }
 const MOIS = 'janv|f[ée]vr?|mars|avr|mai|juin|juil|ao[uû]t|sept?|oct|nov|d[ée]c|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec';
 /** Une date écrite dans le texte (31/12/2026, 2026-12-31, 31 déc. 2026, Dec 31, 2026). */
@@ -67,11 +79,12 @@ const iso = (a, m, j) => (m >= 1 && m <= 12 && j >= 1 && j <= 31 ? `${a}-${p2(m)
 /** Dates écrites dans un texte (AAAA-MM-JJ), chacune avec ce qui la précède (pour reconnaître « date de facture »). */
 export function datesDans(texte) {
   const t = String(texte || '').slice(0, 20000), out = [];
-  const pousse = (d, i) => { if (d) out.push({ date: d, avant: sansAcc(t.slice(Math.max(0, i - 40), i)) }); };
-  for (const m of t.matchAll(/\b(\d{1,2})[/.-](\d{1,2})[/.-](20\d\d)\b/g)) pousse(iso(m[3], +m[2], +m[1]), m.index);
+  const pousse = (/** @type {string|null} */ d, /** @type {number} */ i, /** @type {string|null} */ autre = null) => { if (d) out.push({ date: d, avant: sansAcc(t.slice(Math.max(0, i - 40), i)), ...(autre ? { autre } : {}) }); };
+  // relecture : « 11/10/2026 » se lit aussi 10 novembre (mois/jour anglais) : l'autre lecture est gardée pour dire « à vérifier »
+  for (const m of t.matchAll(/\b(\d{1,2})[/.-](\d{1,2})[/.-](20\d\d)\b/g)) pousse(iso(m[3], +m[2], +m[1]), m.index, +m[1] <= 12 && +m[2] <= 12 && m[1] !== m[2] ? iso(m[3], +m[1], +m[2]) : null);
   for (const m of t.matchAll(/\b(20\d\d)-(\d\d)-(\d\d)\b/g)) pousse(iso(m[1], +m[2], +m[3]), m.index);
-  for (const m of t.matchAll(/\b(\d{1,2})(?:er)?\s+([a-zéû]{3,9})\.?\s+(20\d\d)\b/gi)) pousse(moisDe(m[2]) && iso(m[3], moisDe(m[2]), +m[1]), m.index);
-  for (const m of t.matchAll(/\b([a-z]{3,9})\.?\s+(\d{1,2}),?\s+(20\d\d)\b/gi)) pousse(moisDe(m[1]) && iso(m[3], moisDe(m[1]), +m[2]), m.index);
+  for (const m of t.matchAll(/\b(\d{1,2})(?:er)?\s+([a-zéû]{3,9})\.?\s+(20\d\d)\b/gi)) pousse(moisDe(m[2]) ? iso(m[3], Number(moisDe(m[2])), +m[1]) : null, m.index);
+  for (const m of t.matchAll(/\b([a-z]{3,9})\.?\s+(\d{1,2}),?\s+(20\d\d)\b/gi)) pousse(moisDe(m[1]) ? iso(m[3], Number(moisDe(m[1])), +m[2]) : null, m.index);
   return out;
 }
 const LIB_DATE = /(?:date\s*(?:de\s*(?:la\s*)?)?(?:facture|facturation|d.?emission|du\s+recu|de\s+paiement|d.?achat|de\s+commande)?|factur[ée]e?\s+le|facture\s+du|emise?\s+le|invoice\s+date|date\s+of\s+issue|date\s+paid|paid\s+on|paye\s+le|regle\s+le)\s*:?\s*$/;
@@ -82,12 +95,16 @@ const LIB_DATE = /(?:date\s*(?:de\s*(?:la\s*)?)?(?:facture|facturation|d.?emissi
  * @param {string} texte @param {(date: string) => boolean} passe
  */
 export function dateDeLaPiece(texte, passe) {
-  const ds = datesDans(texte);
-  const etiquetees = [...new Set(ds.filter((d) => LIB_DATE.test(d.avant)).map((d) => d.date))].filter(passe);
-  if (etiquetees.length === 1) return etiquetees[0];
-  if (etiquetees.length > 1) return null;
-  const toutes = [...new Set(ds.map((d) => d.date))].filter(passe);
-  return toutes.length === 1 ? toutes[0] : null;
+  const ds = datesDans(texte).filter((d) => !/(?:due|echeance|livraison|delivery|expir|limite|valable|valid|prochain|next)[^:]{0,20}:?\s*$/.test(d.avant));
+  const choisir = (liste) => {
+    const ok = liste.filter((d) => passe(d.date));
+    const dates = [...new Set(ok.map((d) => d.date))];
+    if (dates.length !== 1) return dates.length ? null : undefined;
+    return ok.some((d) => d.autre && passe(d.autre)) ? null : dates[0]; // les deux lectures passent : à vérifier
+  };
+  const etiquetee = choisir(ds.filter((d) => LIB_DATE.test(d.avant)));
+  if (etiquetee !== undefined) return etiquetee;
+  return choisir(ds) || null;
 }
 const SIREN_TVA = /\b(?:siren|siret|rcs|tva intracom|vat (?:no|number|id)|n[°o] tva|FR\s?\d{2}\s?\d{9})\b/i;
 /**
@@ -114,7 +131,7 @@ export function motDeRecherche(marchand, alias = POINTAGE.rechercheMails || {}) 
   return mots.length ? alias[mots[0]] || mots[0] : null; // le premier mot utile (« leroy merlin » → leroy)
 }
 // relecture : deux débits identiques (même compte, jour, montant, libellé) gardent chacun leur clé (rang)
-const cleLigne = (l, rang) => l.cle || `${l.compte}|${l.date}|${l.montant}|${String(l.libelle || '').slice(0, 40)}${rang ? `|${rang}` : ''}`;
+const cleLigne = (l, rang) => `${l.cle || `${l.compte}|${l.date}|${l.montant}`}|${String(l.libelle || '').slice(0, 40)}${rang ? `|${rang}` : ''}`; // relecture : la clé du pointage (compte|date|montant) ne suffit pas
 /**
  * Débits à chercher : « à justifier » du pointage LMNP (lignes) et des sociétés payés par la société (depenses.lignes),
  * avec un marchand lisible ; jamais un débit « perso par défaut », décidé ou déjà justifié. Les moins essayés d'abord,
@@ -156,7 +173,11 @@ const nomSociete = (x) => { const s = SOCIETES_TENUES.find((t) => [t.id, t.nom, 
 /** Dossier et entité où ranger la pièce trouvée pour un débit. @param {any} c @param {(soc: string, jour: string) => string|null} fraisDu */
 export function dossierPour(c, fraisDu) {
   if (c.entite !== 'LMNP') { const soc = nomSociete(c.entite), d = fraisDu(soc, c.date); return d ? { dossier: d, entite: soc, sur: true } : null; }
-  const an = Number(c.date.slice(0, 4)), bien = bienDuCompte(c.compte);
+  const an = Number(c.date.slice(0, 4));
+  let bien = bienDuCompte(c.compte);
+  // relecture : même règle des villes que le pointage (config/pointage.json › villes) : un achat à Arles payé par le compte d'un
+  // autre bien n'est pas rangé chez ce bien, il va dans « à classer »
+  if (bien && (POINTAGE.villes || []).some(([v, b]) => v.test(sansAcc(c.libelle)) && !b.test(sansAcc(bien)))) bien = null;
   return bien ? { dossier: `${COMPTA(an)}/${bien}`, entite: bien, sur: true } : { dossier: `${COMPTA(an)}/Justificatifs à classer`, entite: 'LMNP', sur: false };
 }
 /** Nom de la pièce rangée : date LUE dans la pièce, marchand du libellé, montant du total lu (= débit au centime). */
@@ -165,7 +186,7 @@ export function nomPiece(c, date, { corps = false, ext = '.pdf', entite = '' } =
   return nomRange({ date, emetteur, type: corps ? 'Reçu (mail)' : 'Facture', centimes: Math.round(c.montant * 100), devise: 'EUR', entite: entite || c.entite, ext });
 }
 /** Le nom qu'aurait la pièce passe-t-il les règles du pointage pour ce débit (fenêtre de date et tiers) ? */
-export const nomPasse = (c, nom) => nomDansFenetre(nom, c.libelle, c.date) && tiersConcorde(tiersDuNom(nom), c.libelle);
+export const nomPasse = (c, nom) => nomDansFenetre(nom, c.libelle, c.date) && tiersConcorde(tiersDuNom(nom), c.libelle) && !(POINTAGE.pasJustificatif && POINTAGE.pasJustificatif.test(nom));
 
 // ---------- Recherche dans Outlook ----------
 async function g(at, url, opts = {}) {
@@ -217,7 +238,7 @@ export async function chercher(at, c, { fin, textePDF, listerPJ, exclus = new Se
         if (!rb.ok) { complet = false; continue; }
         const buf = Buffer.from(await rb.arrayBuffer());
         const texte = ((await textePDF(buf)) || []).join('\n');
-        if (!texte || !totauxDans(texte).has(cts) || !(entete.includes(c.mot) || sansAcc(texte).includes(c.mot))) continue;
+        if (!texte || totalDe(texte) !== cts || !(entete.includes(c.mot) || sansAcc(texte).includes(c.mot))) continue;
         trouve.push({ mail: m, pj, buf, corps: false, date: date(texte, false) });
       }
     }
@@ -226,7 +247,7 @@ export async function chercher(at, c, { fin, textePDF, listerPJ, exclus = new Se
     if (!rc.ok) { complet = false; continue; }
     const texte = `${m.subject || ''}\n${String(((await rc.json()).body || {}).content || '')}`;
     const p = mentionsPiece(texte, { vendeur: entete.includes(c.mot) ? c.marchand : '' });
-    if (p.ok && totauxDans(texte).has(cts)) trouve.push({ mail: m, corps: true, date: date(texte, true) });
+    if (p.ok && totalDe(texte) === cts) trouve.push({ mail: m, corps: true, date: date(texte, true) });
   }
   return { trouve, complet };
 }
@@ -262,7 +283,7 @@ export async function ciblerNuit(o = {}) {
     try {
       const { trouve, complet } = await chercher(at, c, { fin: finA - 6000, textePDF: pj.textePDF, listerPJ: pj.listerPJ, exclus });
       if (!trouve.length) { if (complet) { rien++; etat[c.cle] = essai(c); } else reportes++; continue; }
-      const dest = dossierPour(c, fraisDu);
+      const dest = dossierPour({ ...c, date: c.entite !== 'LMNP' && trouve[0].date ? trouve[0].date : c.date }, fraisDu); // société : frais du mois de la pièce
       const x = trouve[0];
       const pourquoi = !complet ? 'recherche coupée (d’autres mails possibles)' : trouve.length > 1 ? 'plusieurs pièces possibles' : !x.date ? 'date de la pièce à vérifier (aucune ou plusieurs dans la fenêtre)' : !dest ? 'dossier de la société inconnu' : null;
       if (pourquoi) {

@@ -2,7 +2,7 @@
 // et un mail ne compte comme pièce que s'il porte vendeur, date, montant et numéro.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { centimesDans, numeroDans, dateDans, mentionsPiece, motDeRecherche, cibles, bienDuCompte, dossierPour, nomPiece, ciblerNuit, ESSAIS_MAX, totauxDans, datesDans, dateDeLaPiece, nomPasse } from '../api/_compta_cibler.js';
+import { totalDe, centimesDans, numeroDans, dateDans, mentionsPiece, motDeRecherche, cibles, bienDuCompte, dossierPour, nomPiece, ciblerNuit, ESSAIS_MAX, totauxDans, datesDans, dateDeLaPiece, nomPasse } from '../api/_compta_cibler.js';
 import { lireNomRange } from '../api/_nom_range.js';
 
 test('montants lus au centime, jamais une date', () => {
@@ -41,6 +41,17 @@ test('total : seulement le montant écrit après un libellé de total (jamais HT
   assert.deepEqual([...totauxDans('Montant payé : 45,00 €')], [4500]);
   assert.deepEqual([...totauxDans('Amount paid €12.99')], [1299]);
   assert.equal(totauxDans('Prix 45,00 €').size, 0);
+  // 2e relecture : avoir, remboursement, en-tête de colonne, sous-total, HT, TVA entre parenthèses
+  assert.equal(totalDe('AVOIR n° A123 Total TTC -50,00 €'), null);
+  assert.equal(totalDe('Total du remboursement : 50,00 €'), null);
+  assert.equal(totalDe('Désignation Qté P.U. TTC Total\nVis 1 12,00 12,00\nTotal TTC 100,00'), 10000);
+  assert.equal(totauxDans('Sous-total 100,00').size, 0);
+  assert.equal(totauxDans('Total excl. VAT 100,00').size, 0);
+  assert.equal(totauxDans('Total 100,00 € HT').size, 0);
+  assert.deepEqual([...totauxDans('Total (TVA 20 %) 120,00')], [12000]);
+  assert.deepEqual([...totauxDans('Total TTC (dont TVA 20,00) 120,00')], [12000]);
+  assert.equal(totalDe('Montant total : 45,00 EUR'), 4500);
+  assert.equal(totalDe('Total à payer 1 234,56 €'), 123456);
 });
 
 test('date de la pièce : lue, étiquetée d’abord, et seulement si le pointage l’accepte', () => {
@@ -52,6 +63,8 @@ test('date de la pièce : lue, étiquetée d’abord, et seulement si le pointag
   assert.equal(dateDeLaPiece('Date de facture : 05/03/2026. Période du 01/02/2026 au 28/02/2026', passe), '2026-03-05');
   assert.equal(dateDeLaPiece('Émise le 05/03/2026 ; facture du 06/03/2026', passe), null); // deux dates étiquetées : à vérifier
   assert.equal(dateDeLaPiece('Rien de daté', passe), null);
+  assert.equal(dateDeLaPiece('Invoice date: 03/05/2026', passe), null); // 3 mai ou 5 mars : à vérifier
+  assert.equal(dateDeLaPiece('Due date: 06/03/2026 Facture du 05/03/2026', passe), '2026-03-05'); // jamais l'échéance
 });
 
 const L = (o) => ({ compte: 'BRED', date: '2026-03-10', montant: 45, libelle: 'CB EDF CLIENTS 10/03', statut: 'à justifier', ...o });
@@ -61,10 +74,14 @@ test('débits cherchés : seulement « à justifier », jamais perso par défaut
     depenses: { lignes: [{ cle: 'f', compte: 'FCI', date: '2026-05-02', montant: 12.99, libelle: 'PRLV HOSTINGER', statut: 'à justifier', paye: 'société', societe: 'FCI' },
       { cle: 'g', compte: 'N26', date: '2026-05-02', montant: 9, libelle: 'CB OVH', statut: 'à justifier', paye: 'perso', societe: 'FCI ?' }] }
   };
-  const c = cibles(pointage, { e: { n: 1, le: '2026-12-05' } }, { auj: '2026-12-08' });
-  assert.deepEqual(c.map((x) => x.cle), ['f', 'a']); // e : essayé il y a 3 jours ; b, c, d, g : jamais
-  assert.equal(c.find((x) => x.cle === 'f').entite, 'FCI');
-  assert.equal(cibles(pointage, { a: { n: ESSAIS_MAX, le: '2026-01-01' }, e: { range: 'x' }, f: { n: 1, le: '2026-11-01' } }, { auj: '2026-12-08' }).map((x) => x.cle).join(), 'f');
+  const c = cibles(pointage, { 'e|CB EDF CLIENTS 10/03': { n: 1, le: '2026-12-05' } }, { auj: '2026-12-08' });
+  assert.deepEqual(c.map((x) => x.cle.split('|')[0]), ['f', 'a']); // e : essayé il y a 3 jours ; b, c, d, g : jamais
+  assert.equal(c.find((x) => x.cle.startsWith('f|')).entite, 'FCI');
+  const k = (x) => c.find((y) => y.cle.startsWith(x + '|')).cle;
+  assert.equal(cibles(pointage, { [k('a')]: { n: ESSAIS_MAX, le: '2026-01-01' }, 'e|CB EDF CLIENTS 10/03': { range: 'x' }, [k('f')]: { n: 1, le: '2026-11-01' } }, { auj: '2026-12-08' }).map((x) => x.cle.split('|')[0]).join(), 'f');
+  // 2e relecture : même compte, jour et montant (clé du pointage identique), deux marchands : deux suivis distincts
+  const deux = cibles({ lignes: [L({ cle: 'BRED|2026-03-10|9.99', libelle: 'CB NETFLIX' }), L({ cle: 'BRED|2026-03-10|9.99', libelle: 'CB SPOTIFY' })] }, {}, { auj: '2026-12-08' });
+  assert.equal(new Set(deux.map((x) => x.cle)).size, 2);
 });
 
 test('dossier : le bien seulement si le compte n’en paie qu’un (réglage lu), sinon à classer ; sociétés : frais du mois', () => {
@@ -72,8 +89,9 @@ test('dossier : le bien seulement si le compte n’en paie qu’un (réglage lu)
   assert.equal(bienDuCompte('Crédit Agricole'), null); // 3 biens
   assert.equal(bienDuCompte('N26'), null); // compte mixte
   const fraisDu = (soc, j) => `FRAIS/${soc}/${j.slice(0, 7)}`;
-  assert.deepEqual(dossierPour({ entite: 'LMNP', compte: 'BRED', date: '2026-03-10' }, fraisDu).entite, 'Saint-Maurice');
-  const ca = dossierPour({ entite: 'LMNP', compte: 'Crédit Agricole', date: '2026-03-10' }, fraisDu);
+  assert.deepEqual(dossierPour({ entite: 'LMNP', compte: 'BRED', date: '2026-03-10', libelle: 'CB EDF' }, fraisDu).entite, 'Saint-Maurice');
+  assert.equal(dossierPour({ entite: 'LMNP', compte: 'BRED', date: '2026-03-10', libelle: 'CB CARREFOUR ARLES' }, fraisDu).sur, false); // règle des villes
+  const ca = dossierPour({ entite: 'LMNP', compte: 'Crédit Agricole', date: '2026-03-10', libelle: 'CB EDF' }, fraisDu);
   assert.ok(ca.dossier.endsWith('LMNP26/Justificatifs à classer') && ca.sur === false);
   assert.deepEqual(dossierPour({ entite: 'FCI', compte: 'FCI', date: '2026-05-02' }, fraisDu), { dossier: 'FRAIS/FCI/2026-05', entite: 'FCI', sur: true });
   assert.equal(dossierPour({ entite: 'Chelsy', compte: 'Chelsy', date: '2026-05-02' }, fraisDu).entite, 'Chelsy Invest'); // relecture : nom court du pointage
@@ -130,7 +148,7 @@ test('une seule facture au montant exact : rangée dans le dossier du bien, nom 
   assert.equal(d.deposes.length, 1);
   assert.match(d.deposes[0].dossier, /LMNP26\/Saint-Maurice$/);
   assert.match(d.deposes[0].nom, /^2026-03-08 - Edf Clients - Facture - 45,00 EUR - Saint-Maurice\.pdf$/);
-  assert.match(d.ecrit['cibler:2026'].a.range, /Saint-Maurice/);
+  assert.match(d.ecrit['cibler:2026']['a|CB EDF CLIENTS 10/03'].range, /Saint-Maurice/);
 });
 
 test('deux pièces possibles : rien rangé, pistes gardées pour la revue finale', async () => {
@@ -142,7 +160,7 @@ test('deux pièces possibles : rien rangé, pistes gardées pour la revue finale
   assert.equal(r.pistes.length, 1);
   assert.equal(r.pistes[0].mails.length, 2);
   assert.equal(d.deposes.length, 0);
-  assert.equal(d.ecrit['cibler:2026'].a.pourquoi, 'plusieurs pièces possibles');
+  assert.equal(d.ecrit['cibler:2026']['a|CB EDF CLIENTS 10/03'].pourquoi, 'plusieurs pièces possibles');
 });
 
 test('mail sans PDF : une notification n’est jamais une pièce ; un reçu complet l’est (.eml)', async () => {
@@ -151,7 +169,7 @@ test('mail sans PDF : une notification n’est jamais une pièce ; un reçu comp
   let r = await ciblerNuit(d.o);
   assert.equal(r.ranges.length, 0);
   assert.equal(r.rien, 1);
-  assert.equal(d.ecrit['cibler:2026'].a.n, 1);
+  assert.equal(d.ecrit['cibler:2026']['a|CB EDF CLIENTS 10/03'].n, 1);
   faux({ messages: [mail('m1', '2026-03-11T08:00:00Z', 'Reçu EDF')], corps: { m1: 'Reçu n° R-2026-881 du 09/03/2026. Montant payé : 45,00 €' } });
   d = deps({ lignes: [L({ cle: 'a' })] });
   r = await ciblerNuit(d.o);
@@ -202,6 +220,6 @@ test('une panne sur un débit n’arrête pas les autres ; l’état est écrit'
   d.o.pj.envoyerOneDrive = async () => { throw new Error('OneDrive 503'); };
   const r = await ciblerNuit(d.o);
   assert.equal(r.erreurs.length, 1);
-  assert.equal(d.ecrit['cibler:2026'].a.erreur, 'OneDrive 503');
-  assert.ok(d.ecrit['cibler:2026'].b);
+  assert.equal(d.ecrit['cibler:2026']['a|CB EDF CLIENTS 10/03'].erreur, 'OneDrive 503');
+  assert.ok(d.ecrit['cibler:2026']['b|CB EDF CLIENTS 10/03']);
 });

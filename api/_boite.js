@@ -110,8 +110,8 @@ async function g(at, url, opts = {}) {
 
 // En-tête Authentication-Results du mail : true si SPF, DMARC ou l’authentification composite d’Exchange a échoué net
 async function authentEchouee(at, id) {
-  const r = await g(at, `/me/messages/${encodeURIComponent(id)}?$select=internetMessageHeaders`).catch((e) => { if (e.reconnect) throw e; return null; });
-  if (!r || !r.ok) return false;
+  const r = await g(at, `/me/messages/${encodeURIComponent(id)}?$select=internetMessageHeaders`);
+  if (!r.ok) throw new Error('en-têtes du mail ' + r.status); // relecture : jamais « de Franck » sans avoir pu vérifier (repris au passage suivant)
   const h = ((await r.json()).internetMessageHeaders || []).filter((x) => /^authentication-results$/i.test(x.name)).map((x) => x.value).join(' ');
   return /\b(?:spf|dmarc|compauth)=fail\b/i.test(h); // « softfail » (scanner, relais) ne suffit pas à refuser
 }
@@ -129,14 +129,14 @@ export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
     if (reste <= 0) break;
     // 08/12 (go de Franck) : l'adresse sert aussi d'adresse de facturation donnée aux fournisseurs. Mail de Franck (ses adresses,
     // config/profil.json) : son mot décide du dossier, comme avant. Mail de quelqu'un d'autre : son sujet ne décide jamais
-    // de rien, et seul un PDF ou une facture XML qui porte vendeur, date, montant et numéro est rangé (le reste est écarté, dit).
+    // de rien, et seul un PDF dont le texte porte vendeur, date, montant et numéro est gardé (dans « À classer ») (le reste est écarté, dit).
     const de = String(((m.from || {}).emailAddress || {}).address || '');
     // relecture du 08/12 : l'adresse devient publique ; un expéditeur imité (« de Franck » refusé par SPF, DKIM ou DMARC) est
     // traité comme un inconnu (en-tête Authentication-Results lu, jamais deviné)
     const deMoi = RE_MES_ADRESSES.test(de) && !(await authentEchouee(at, m.id));
     const commentaire = deMoi ? commentaireDe(m.subject, m.bodyPreview) : '';
     const pjs = m.hasAttachments ? (await listerPJ(at, m.id)).filter((x) => !(x.image && x.taille_ko < 30) && (deMoi || !x.image)) : [];
-    if (!deMoi && !pjs.length) ecartes.push(`${de} « ${String(m.subject || '').slice(0, 60)} » : pas de facture jointe (PDF ou XML)`);
+    if (!deMoi && !pjs.length) ecartes.push(`${de} « ${String(m.subject || '').slice(0, 60)} » : pas de facture PDF jointe`);
     let faits = 0;
     for (const x of pjs) {
       if (reste <= 0) break;
