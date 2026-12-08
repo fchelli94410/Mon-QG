@@ -169,3 +169,12 @@ Fichiers lus : `LMNP26/Saint-Maurice/Airbnb - Montant payé - toutes dates (expo
 - Saint-Maurice (« Cosy / Porte De Paris / Parc Floral / Parking ») en 2026 : HMTQPSF5Q5 du 01/01 au 04/01 (3 nuits, courte durée ; revenu brut 439 € = rapport PDF Airbnb de janvier, 2 sources d'accord) et HMNTAH3WDR du 02/12/2026 au 02/02/2027 (62 nuits, plus de 30 : hors courte durée).
 - **Limite trouvée** : le séjour HMB2WFJ34C (10 → 12/04/2026, « Active » chez Cleerz, Courbevoie) n'est pas dans l'export « Montant payé ». L'export ne suffit donc pas seul pour Courbevoie : là, le rapport Cleerz reste la source. Pour Saint-Maurice (annonce de Franck, versements à Franck), contrôle par le revenu du rapport PDF Airbnb de chaque mois et par le DAC7 de janvier.
 - Annonce « Charmant T1 type loft Proche La Défense/Paris » = Courbevoie (mêmes codes que le rapport Cleerz « PRS - T1 Paix - Chelli »).
+
+### Mise à jour du 08/12/2026 (soir) : Booking, deux sources d'accord
+
+- **Source 1** : « Booking - Relevé de versements 2026 (export 2026-12-08).csv » (LMNP26/Saint-Maurice). Une ligne « Réservation » par séjour : numéro, Date d'arrivée, Date de départ (AAAA-MM-JJ), Statut (OK / Annulée), Nuitées, Identifiant de l'établissement. Ne pas compter : « (Payout) », « Ajustement de la commission », « Dépôt de garantie » (même numéro qu'un séjour).
+- **Source 2** : les 11 relevés mensuels « reservationstatements_2026-MM.xls » (LMNP26/Saint-Maurice/Booking relevés 2026), un par mois de **départ**. Chaque ligne : numéro, Check-in, Check-out, Room nights, Status (OK / CANCELLED), Hotel id, **ville**. Les annulations y sont aussi (0 nuit).
+- Établissement → bien, lu dans le relevé (colonne City) : 6526564 = Saint-Maurice ; 6144915 = Arles. 16012647 (Courbevoie) n'est pas dans ces relevés (autre compte) : Courbevoie reste sur Cleerz.
+- Les deux sources donnent les **mêmes séjours OK** pour Saint-Maurice de janvier à novembre (dates et nuits identiques). Novembre : un seul départ Saint-Maurice (5884092572, nuit du 31/10). Décembre : pas encore de relevé → « incomplet ».
+- Nuits courte durée Saint-Maurice 2026 (arrivée comptée, départ non) : janv 4 (Airbnb 3 + Booking 1), févr 0, mars 12, avr 8, mai 16, juin 10, juil 13, août 15, sept 14, oct 23, nov 0 → **115 de janvier à novembre**. Décembre incomplet. Hors 120 : Gervais (direct, 25/01 → 07/03) et HMNTAH3WDR (Airbnb, 62 nuits).
+- Reste inconnu : Abritel et autres locations directes 2026 à Saint-Maurice (pas de source lue).
