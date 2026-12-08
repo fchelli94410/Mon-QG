@@ -203,7 +203,7 @@ export const OUTILS = [
           const t = await QG.tacheParId(a.tache);
           if (t) {
             await QG.modifierTache(t, { effacer: true });
-            if (t.notion_id) await modifierItem(t.notion_id, { archived: true, faitLe: null }, { dominos: false }).catch(() => {});
+            if (t.notion_id) await modifierItem(t.notion_id, { archived: true, faitLe: null, effacer: true }, { dominos: false }).catch(() => {});
             tacheRangee = { id: t.id, titre: t.titre, rangee: true };
           } else tacheRangee = { id: a.tache, rangee: false, raison: 'tâche introuvable' };
         }
@@ -214,7 +214,7 @@ export const OUTILS = [
       // la tâche remplacée est rangée (Archivé, sans « Fait le »), sans dominos pour ne pas fermer la relance qu'on vient de créer
       let tacheRangee;
       if (a.tache && !String(a.tache).startsWith('ms_')) {
-        tacheRangee = await modifierItem(a.tache, { archived: true, faitLe: null }, { dominos: false })
+        tacheRangee = await modifierItem(a.tache, { archived: true, faitLe: null, effacer: true }, { dominos: false })
           .then(({ item }) => ({ id: item.id, titre: item.title, rangee: true }))
           .catch((e) => ({ id: a.tache, rangee: false, raison: e.message }));
       }

@@ -312,6 +312,11 @@ export const OUTILS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
+      // TAC10 : ancien nom du champ, encore envoyé par une discussion ouverte avant la mise en ligne (jamais dans le schéma)
+      if (a.abandon === true && a.effacer !== true) a = { ...a, effacer: true }; // alias-ancien-nom
+      const demande = typeof a.fait === 'boolean' || a.effacer === true || !!a.nouveau_titre || typeof a.date === 'string' || !!a.case || !!a.domaine
+        || typeof a.noublie === 'string' || typeof a.detail === 'string' || !!a.mail || !!a.echeance;
+      if (!demande) return { modifie: false, raison: 'Rien à changer : dis ce qui change (fait, effacer, date, titre, case, domaine, rappel, détail).' };
       let id = a.id;
       if (id && String(id).startsWith('ms_')) return rdvOutlookFait(a, id);
       if (a.nouveau_titre && String(a.nouveau_titre).trim().length > 60) throw new Error('Titre trop long : 60 caractères maximum, en mots simples. Réécris-le puis réessaie.');

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { creerMonde, installer, ajouterItem, page, LISTE, RELANCES, JOURNAL } from './faux.js';
 
-process.env.NOTION_TOKEN = 'faux';
+process.env.NOTION_TOKEN = 'x';
 process.env.APP_PASSWORD = 'mdp';
 process.env.NOTION_DATA_SOURCE_ID = LISTE;
 process.env.NOTION_RELANCES_ID = RELANCES;
@@ -15,7 +15,8 @@ process.env.NOTION_JOURNAL_ID = JOURNAL;
 
 const lire = (f) => fs.readFileSync(new URL('../api/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 // lignes côté tâches : celles qui ne parlent ni d'une attente ni d'une relance
-const coteTaches = (texte) => texte.split('\n').filter((l) => !/attente|relance/i.test(l));
+// la ligne d'alias de l'ancien nom (entrée seulement, jamais dans le schéma) est marquée « alias-ancien-nom »
+const coteTaches = (texte) => texte.split('\n').filter((l) => !/attente|relance|alias-ancien-nom/i.test(l));
 
 test('TAC10 : 0 « abandon » côté tâches (modifier_tache, _outils_aides.js, _outils_dossiers.js)', () => {
   const journee = lire('_outils_journee.js');
@@ -60,4 +61,30 @@ test('TAC10 : l’outil modifier_tache « effacer » range la tâche sans la com
   const note = M.appels.find((a) => a.method === 'PATCH' && /blocks\/.*\/children/.test(a.url));
   assert.ok(note && /effacée par .*, PAS faite/.test(JSON.stringify(note.corps)), 'la fiche dit « effacée, PAS faite »');
   assert.equal(M.appels.filter((a) => a.method === 'DELETE').length, 0, 'rien supprimé');
+});
+
+test('TAC10 : un vieil appel « abandon » (discussion ouverte avant la mise en ligne) efface quand même ; rien demandé = rien modifié', async () => {
+  const M = creerMonde(); installer(M);
+  const C = await import('../api/_cascade.js');
+  C.brancherRappels(() => {});
+  const { TOOLS } = await import('../api/mcp.js');
+  const outil = TOOLS.find((t) => t.name === 'modifier_tache');
+  const id = ajouterItem(M, { title: 'Ranger le garage', date: '2026-12-04' });
+  const r = await outil.run({ id, abandon: true });
+  assert.equal(r.modifie, true);
+  assert.equal(r.effacee, true, 'l’ancien nom marche encore en entrée');
+  assert.equal(page(M, id).properties['Archivé'].checkbox, true);
+  assert.equal(page(M, id).properties['Fait le'].date, null, 'PAS comptée faite');
+  const id2 = ajouterItem(M, { title: 'Tailler la haie', date: '2026-12-04' });
+  M.appels.length = 0;
+  const vide = await outil.run({ id: id2 });
+  assert.equal(vide.modifie, false, 'rien demandé : modifie false');
+  assert.equal(M.appels.filter((a) => a.method !== 'GET').length, 0, 'aucune écriture');
+  assert.equal(page(M, id2).properties['Archivé'].checkbox, false);
+});
+
+test('TAC10 : une attente qui remplace une tâche la range avec la note « effacée, PAS faite »', () => {
+  const code = lire('_outils_dossiers.js');
+  assert.equal(code.split('{ archived: true, faitLe: null }').length - 1, 0, 'jamais rangée sans effacer: true');
+  assert.equal(code.split('{ archived: true, faitLe: null, effacer: true }').length - 1, 2);
 });
