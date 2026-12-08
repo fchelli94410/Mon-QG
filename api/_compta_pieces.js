@@ -31,6 +31,9 @@ export function moisDe(fi) {
   return d ? d[1] : null;
 }
 
+// fiche classée à la main par l'utilisateur : la base n'admet que 3 sources (contenu, nom, et celle de l'utilisateur, schema-coeur.sql)
+const parUtilisateur = (/** @type {any} */ fi) => !!fi.source && !['contenu', 'nom'].includes(fi.source);
+
 /** Une ligne de l'écran pour un fichier suivi et sa fiche (ou rien). @param {any} f @param {any} fi @param {any} v liste gardée */
 export function lignePiece(f, fi, v) {
   const base = { id: f.id, nom: f.nom, dossier: f.dossier || '' };
@@ -38,9 +41,9 @@ export function lignePiece(f, fi, v) {
   if (!fi || fi.erreur) return { ...base, etat: 'sans fiche', raison: fi && fi.erreur ? String(fi.erreur).slice(0, 120) : 'pas encore lu' };
   const bien = fi.bien || f.bien || null;
   // relecture du 08/12 : « à vérifier » si la lecture est peu sûre, si le fichier a changé depuis (critère de aRelire), ou si le
-  // bien lu contredit le dossier (même rejet que verdict) ; une fiche classée par Franck est sûre
+  // bien lu contredit le dossier (même rejet que verdict) ; une fiche classée par l'utilisateur est sûre
   const raisons = [];
-  if (fi.source !== 'franck' && !(Number(fi.confiance) >= SEUIL_CONFIANCE)) raisons.push('lecture peu sûre');
+  if (!parUtilisateur(fi) && !(Number(fi.confiance) >= SEUIL_CONFIANCE)) raisons.push('lecture peu sûre');
   if (fi.modifie && f.modifie && String(fi.modifie) !== String(f.modifie)) raisons.push('fichier changé depuis la lecture');
   if (fi.bien && f.bien && fi.bien !== f.bien) raisons.push('bien lu différent du dossier');
   const biens = (v && v.biens) || [], docs = (v && v.docs && bien && v.docs[bien]) || [];
