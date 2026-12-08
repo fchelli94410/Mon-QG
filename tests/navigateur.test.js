@@ -53,13 +53,23 @@ test('navigateur : Aujourd’hui et tous les onglets s’affichent sans erreur',
     const texte = await p.innerText('#contenu');
     assert.match(texte, /Appeler le syndic de Montévrain/);
     assert.match(texte, /Payer la taxe foncière Arles/);
-    for (const vue of ['programme', 'projets', 'idees']) {
-      await p.click(`#onglets [data-vue="${vue}"]`);
-      await p.waitForFunction(() => document.querySelector('#contenu') && document.querySelector('#contenu').innerText.trim().length > 0, null, { timeout: 15000 });
-      assert.ok((await p.innerText('#titre')).length > 0, `titre de l’onglet ${vue}`);
-    }
-    await p.click('#onglets [data-vue="jour"]');
-    await p.waitForSelector('#contenu .bloc, #contenu section, #contenu li', { timeout: 15000 });
+    // 08/12 (DECISIONS-AGENDA C33) : sur le téléphone, l'accueil n'a plus d'onglets en bas ; on en sort par ses liens
+    // (lignes 6 et 7, « Un jour », « Idées »…) ; les autres pages gardent les onglets
+    assert.equal(await p.isVisible('#onglets'), false, 'accueil du téléphone : pas d’onglets (C33)');
+    const contenuPret = () => p.waitForFunction(() => document.querySelector('#contenu') && document.querySelector('#contenu').innerText.trim().length > 0, null, { timeout: 15000 });
+    const ouvrir = async (sel, vue) => { await p.click(sel); await p.waitForFunction((v) => !document.body.classList.contains('v-jour') && document.querySelector('#titre').innerText.trim().length > 0, vue, { timeout: 15000 }); await contenuPret(); assert.ok((await p.innerText('#titre')).length > 0, `titre de la page ${vue}`); };
+    // accueil → « Tout voir » (ligne 6) ; là, les onglets reviennent (Programme, Dossiers) et « Idées » est en bas (ECR5)
+    await ouvrir('#contenu [data-vue="faire"]', 'faire');
+    assert.equal(await p.isVisible('#onglets'), true, 'onglets visibles hors de l’accueil');
+    for (const vue of ['programme', 'projets']) await ouvrir(`#onglets [data-vue="${vue}"]`, vue);
+    const accueil = async () => { await p.click('#onglets [data-vue="jour"]'); await p.waitForFunction(() => document.body.classList.contains('v-jour'), null, { timeout: 15000 }); await p.waitForSelector('#contenu .a-liens', { timeout: 15000 }); };
+    await accueil();
+    await ouvrir('#contenu [data-vue="faire"]', 'faire');
+    await ouvrir('#contenu .liens-bas [data-vue="idees"]', 'idees');
+    await accueil();
+    await p.setViewportSize({ width: 1440, height: 900 });
+    assert.equal(await p.isVisible('#onglets [data-vue="programme"]'), true, 'grand écran : colonne d’onglets gardée (C33)');
+    await ouvrir('#onglets [data-vue="programme"]', 'programme');
   } finally { await b.close(); s.close(); }
   assert.deepEqual(erreurs, [], 'aucune erreur JavaScript dans l’écran');
 });
