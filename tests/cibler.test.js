@@ -272,6 +272,8 @@ test('Franck 08/12 : un débit à contrat, échéancier ou avis n’est jamais c
   assert.equal(parContrat('PRLV EDF CLIENTS PARTICULIERS'), true);
   assert.equal(parContrat('PRLV DGFIP IMPOT TAXE FONCIERE'), true);
   assert.equal(parContrat('CB LEROY MERLIN'), false);
+  assert.equal(parContrat('CHEQUE 1234567'), true); // chèque : le relevé ne dit pas à qui
+  assert.equal(parContrat('RETRAIT DAB 12/03'), true);
   for (const lib of ['CB REDFOX STORE', 'CB SACCMAN', 'CB TAXI G7', 'CB TAXEO', 'CB COTISATION CLUB TENNIS']) assert.equal(parContrat(lib), false, lib); // mots entiers
   const c = cibles({ lignes: [L({ cle: 'a', libelle: 'PRLV SEPA ASSURANCE LCL' }), L({ cle: 'b', libelle: 'CB LEROY MERLIN' })] }, {}, { auj: '2026-12-08' });
   assert.deepEqual(c.map((x) => x.cle.split('|')[0]), ['b']);
