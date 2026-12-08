@@ -159,6 +159,10 @@ const locales = (ADR.moi || []).map((a) => { const [l, dmn] = String(a).toLowerC
 const domaines = (ADR.domaines || []).map((x) => echRe(String(x).toLowerCase()));
 /** Adresse exacte de l'utilisateur (alias +mot compris, ou tout son domaine). */
 export const RE_MES_ADRESSES = new RegExp(`^(${[...locales, ...domaines.map((x) => `[^@\\s]*@${x}`)].join('|') || AJAMAIS})$`, 'i');
+const normNom = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const MES_NOMS = new Set([PROFIL.nomComplet, ...(ADR.noms || [])].map(normNom).filter(Boolean));
+/** Nom affiché exactement égal à l'un de ceux de l'utilisateur (config/profil.json › nomComplet, adresses.noms). */
+export const estMonNom = (s) => MES_NOMS.has(normNom(s));
 /** Texte qui contient la boîte lue par le tri. */
 export const RE_BOITE = new RegExp(BOITE ? echRe(BOITE) : AJAMAIS, 'i');
 /** Texte qui contient la boîte lue par le tri ou un domaine de l'utilisateur. */

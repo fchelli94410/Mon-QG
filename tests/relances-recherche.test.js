@@ -153,3 +153,29 @@ test('essai réel 4 bis : un mail envoyé à une sous-adresse ne vaut pas demand
   assert.equal(envoye('equipe@support.pm-conseil.fr'), false);
   assert.equal(envoye('equipe@xpm-conseil.fr'), false);
 });
+
+// Revue du 08/12 (REL4, en ligne) : deux questions venaient d'un mail que l'utilisateur s'était transféré depuis une autre de
+// ses adresses, absente de la liste propre à la recherche. Règle : une seule liste, config/profil.json › adresses.
+test('revue réelle 08/12 : toute adresse de l’utilisateur (profil) est reconnue ; un mail qu’il se transfère ne pose aucune question', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { estMoi } = await import('../api/_fermeture.js');
+  const moi = JSON.parse(readFileSync(new URL('../config/profil.json', import.meta.url), 'utf8')).adresses.moi;
+  for (const a of moi) assert.ok(estMoi(a) && estMoi(a.toUpperCase()), a);
+  const meme = (de) => mail({ de, conv: 'FIL-1', objet: 'TR: devis toiture', texte: 'Voici le devis toiture.', pieces: ['devis toiture.pdf'] });
+  assert.equal(un(attente('Toitures Durand : devis toiture'), { mails: [meme('paul.martin@gmail.com')] }).etat, 'coche', 'témoin : un tiers du même fil coche');
+  for (const de of moi) {
+    const r = un(attente('Toitures Durand : devis toiture'), { mails: [meme(de)] });
+    assert.deepEqual([r.etat, r.fermer], ['ouvert', false], de);
+  }
+  const { presenter } = await import('../api/_coeur/api.js');
+  const q = { texte: 'x', action: { type: 'fermer_relance', relance: 'r1' }, contexte: { qui: moi[0], document: { genre: 'mail', de: moi[0], quand: '2026-11-25' }, attendu: 'devis toiture' } };
+  const rel = { relances: [{ id: 'r1', objet: 'devis toiture', contact: 'Paul Martin <paul@toitures-durand.fr>' }] };
+  assert.equal(presenter(q, rel).inutile, true, 'question déjà posée sur un mail à soi : retirée');
+  const profil = JSON.parse(readFileSync(new URL('../config/profil.json', import.meta.url), 'utf8'));
+  for (const n of [profil.nomComplet, ...(profil.adresses.noms || [])]) {
+    const qn = { ...q, contexte: { ...q.contexte, qui: ' ' + n.toUpperCase() + ' ', document: { genre: 'mail', de: n, quand: '2026-11-25' } } };
+    assert.equal(presenter(qn, rel).inutile, true, 'nom affiché : ' + n);
+  }
+  const tiers = { ...q, contexte: { ...q.contexte, qui: 'Paul Martin', document: { genre: 'mail', de: 'Paul Martin', quand: '2026-11-25' } } };
+  assert.notEqual(presenter(tiers, rel).inutile, true, 'un tiers garde sa question');
+});

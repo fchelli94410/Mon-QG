@@ -12,7 +12,7 @@
 //   F6 une question seulement si un seul élément reste avec une preuve partielle, et elle dit ce qui a été trouvé.
 // La partie « décision » est pure (testée par tests/fermeture-auto.test.js) ; verifierAttentes fait les lectures et écritures.
 import { motsForts } from './_dossiers.js';
-import { FERMETURE as C } from './_config.js';
+import { FERMETURE as C, RE_MES_ADRESSES } from './_config.js';
 
 const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const VIDES = new Set(C.motsVides.map(sansAcc));
@@ -25,7 +25,7 @@ const jour = (q) => String(q || '').slice(0, 10);
 const jjmm = (d) => (d && d.length >= 10 ? d.slice(8, 10) + '/' + d.slice(5, 7) : '');
 const court = (s, n = 70) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 const domaine = (a) => String(a || '').toLowerCase().split('@')[1] || '';
-export const estMoi = (a) => C.moi.test(String(a || '').trim());
+export const estMoi = (a) => RE_MES_ADRESSES.test(String(a || '').trim()); // 08/12 : une seule liste, config/profil.json › adresses
 
 // Mots d'un texte : mots forts (3 lettres et plus) + abréviations connues (AR, PV…).
 export function jetons(s) {
