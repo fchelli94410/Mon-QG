@@ -31,9 +31,12 @@ export function dateImap(jour) {
 export async function ouvrir({ hote, port, tls: chiffre = true, temps = TEMPS_MAX }) {
   const sock = chiffre ? tls.connect({ host: hote, port, servername: hote }) : net.connect({ host: hote, port });
   sock.setTimeout(temps);
-  let tampon = Buffer.alloc(0), attente = null, fini = null, n = 0;
+  // 08/12 (vu en production : délai de 60 s dépassé) : les morceaux reçus sont gardés en liste et collés une seule fois quand
+  // on en a besoin ; avant, chaque morceau recopiait tout le tampon (temps au carré sur une pièce jointe de plusieurs Mo).
+  let tampon = Buffer.alloc(0), recus = [], nRecus = 0, attente = null, fini = null, n = 0;
+  const coller = () => { if (recus.length) { tampon = Buffer.concat([tampon, ...recus]); recus = []; nRecus = 0; } };
   const reveiller = () => { if (attente) { const a = attente; attente = null; a(); } };
-  sock.on('data', (d) => { tampon = Buffer.concat([tampon, d]); reveiller(); });
+  sock.on('data', (d) => { recus.push(d); nRecus += d.length; reveiller(); });
   sock.on('error', (e) => { fini = e; reveiller(); });
   sock.on('timeout', () => { fini = new Error('serveur IMAP muet (délai dépassé)'); sock.destroy(); reveiller(); });
   sock.on('close', () => { fini = fini || new Error('connexion IMAP fermée'); reveiller(); });
@@ -43,14 +46,16 @@ export async function ouvrir({ hote, port, tls: chiffre = true, temps = TEMPS_MA
     const litteraux = [];
     for (;;) {
       let i;
-      while ((i = tampon.indexOf('\r\n')) < 0) { if (fini) throw fini; await attendre(); }
+      coller();
+      while ((i = tampon.indexOf('\r\n')) < 0) { if (fini) throw fini; await attendre(); coller(); }
       const morceau = tampon.subarray(0, i).toString('latin1');
       tampon = tampon.subarray(i + 2);
       texte += morceau;
       const m = /\{(\d+)\}$/.exec(morceau);
       if (!m) return { texte, litteraux };
       const taille = Number(m[1]);
-      while (tampon.length < taille) { if (fini) throw fini; await attendre(); }
+      while (tampon.length + nRecus < taille) { if (fini) throw fini; await attendre(); }
+      coller();
       litteraux.push(Buffer.from(tampon.subarray(0, taille)));
       tampon = tampon.subarray(taille);
     }
