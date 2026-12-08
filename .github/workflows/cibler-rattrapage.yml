@@ -1,0 +1,37 @@
+name: Factures ciblées, rattrapage (lancé à la main)
+# 08/12 (Franck, « ok go » 17 h 30 UTC, ~0,10 $) : la recherche ciblée des factures (op=garde&quoi=cibler, api/_compta_cibler.js)
+# traite environ 4 débits par appel (fonction Vercel de 60 s). La nuit, un seul appel ; ici, des appels à la suite jusqu'à ce
+# qu'il ne reste rien à chercher (au plus 25 appels, ~20 minutes). Chaque appel est le même que celui de la nuit.
+on:
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+concurrency:
+  group: controles-nuit
+  cancel-in-progress: false
+jobs:
+  cibler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Appels successifs de la recherche ciblée
+        run: |
+          RANGES=0; PISTES=0; RATES=0
+          for i in $(seq 1 25); do
+            JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+            R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=cibler" || true)
+            echo "appel $i : $(echo "$R" | jq -c '{cherches, ranges: (.ranges // [] | length), pistes: (.pistes // [] | length), rien, reportes, reste, erreurs}' 2>/dev/null || echo "réponse illisible : $(echo "$R" | head -c 200)")"
+            echo "$R" | jq -r '.ranges[]? | "RANGÉ | \(.debit) | \(.dossier)/\(.nom)"' 2>/dev/null || true
+            echo "$R" | jq -r '.pistes[]? | "PISTE | \(.debit) | \(.pourquoi) | \(.mails | length) mail(s)"' 2>/dev/null || true
+            # une réponse ratée (délai Vercel, 502 passager) : on réessaie ; deux de suite : arrêt (l'état est gardé après chaque appel)
+            if [ "$(echo "$R" | jq -r .ok 2>/dev/null)" != "true" ]; then
+              RATES=$((RATES + 1)); echo "::warning::appel $i raté : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"
+              if [ "$RATES" -ge 2 ]; then echo "BILAN | rangées $RANGES | pistes $PISTES | arrêté : 2 appels ratés de suite"; exit 1; fi
+              continue
+            fi
+            RATES=0
+            RANGES=$((RANGES + $(echo "$R" | jq '.ranges // [] | length'))); PISTES=$((PISTES + $(echo "$R" | jq '.pistes // [] | length')))
+            [ "$(echo "$R" | jq -r '(.cherches // 0) + (.reportes // 0)')" = "0" ] && break
+          done
+          echo "BILAN | rangées $RANGES | pistes $PISTES | encore à chercher ce soir $(echo "$R" | jq -r '(.cherches // 0) + (.reportes // 0)') | débits suivis en tout (dont en attente 7 jours) $(echo "$R" | jq -r .reste)"
