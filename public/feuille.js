@@ -34,7 +34,7 @@
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.message || j.error || 'Erreur ' + r.status);
       el.innerHTML = rendu(j.feuille, decl, String(j.an));
-      if (j.feuille && window.apresDepot) window.apresDepot(el, j.feuille, decl, String(j.an)); // 06/12 (FC3, P7, P9) : public/apres-depot.js
+      if (j.feuille && window.apresDepot) window.apresDepot(el, j.feuille, decl, String(j.an), j.casesDeficits); // 06/12 (FC3, P7, P9) : public/apres-depot.js
     } catch (e) { el.innerHTML = `<section class="bloc"><p class="erreur">Feuille de contrôle illisible : ${esc(e.message)}</p></section>`; }
   }
 

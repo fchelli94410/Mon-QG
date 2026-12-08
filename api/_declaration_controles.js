@@ -3,8 +3,9 @@
 //       à ceux du registre de Mon QG (onglet Reports, fiscal.deficitsParAn.debut). Un préremplissage faux est signalé, case par case.
 // FC3 : les montants relus sur impots.gouv après la saisie (recopiés par Franck, ou lus dans le PDF de la déclaration) sont comparés,
 //       case par case, à la feuille de contrôle (api/_feuille.js). Un écart de saisie est signalé avec sa case et son formulaire.
-// Règles pures, sans réseau (tests/declaration-controles.test.js). Rien n'est corrigé tout seul : Mon QG signale, Franck corrige.
+// Règles sans réseau (tests/declaration-controles.test.js) ; la correspondance case → année vient de config/fiscalite.json. Rien n'est corrigé tout seul : Mon QG signale, Franck corrige.
 import { lireMontantFr } from './_commun.js';
+import { FISCALITE } from './_config.js';
 
 const fr = (n) => Math.round(n).toLocaleString('fr-FR').replace(/ /g, ' ');
 
@@ -13,11 +14,24 @@ const fr = (n) => Math.round(n).toLocaleString('fr-FR').replace(/ /g, ' ');
 // page « Revenus des locations meublées non professionnelles ») : 5GA = 2015 … 5GJ = 2024 ; impots.gouv « Location meublée » :
 // ces déficits ne s'imputent que sur les revenus de la même activité des dix années suivantes. À revérifier sur la 2042 C PRO
 // des revenus 2026 dès sa parution (avril 2027). Le préremplissage par l'administration est à vérifier lui aussi (P7).
-const LETTRES = 'ABCDEFGHIJ';
-/** @param {number} revenus année des revenus déclarés @returns {Record<string, number>} case → année d'origine du déficit */
-export function casesDeficitsLMNP(revenus) {
-  return Object.fromEntries([...LETTRES].map((l, i) => [`5G${l}`, revenus - 10 + i]));
+// 08/12 (n° 5, notice) : la règle est lue dans config/fiscalite.json › casesDeficitsLMNP (source, années confirmées) : la veille
+// (api/_veille.js) la signale « pas confirmée pour les revenus N » tant que la notice de l'année n'a pas été relue.
+/** @param {any} r règle casesDeficitsLMNP @returns {string[]} cases de la plus ancienne à la plus récente */
+function casesDeLaRegle(r) {
+  const m = /^(\d[A-Z])([A-Z])$/.exec(String(r && r.premiere || '')), n = /^(\d[A-Z])([A-Z])$/.exec(String(r && r.derniere || ''));
+  if (!m || !n || m[1] !== n[1] || !(Number(r.ecart) > 0)) throw new Error('config/fiscalite.json › casesDeficitsLMNP illisible (premiere, derniere, ecart)');
+  const out = [];
+  for (let c = m[2].charCodeAt(0); c <= n[2].charCodeAt(0); c++) out.push(`${m[1]}${String.fromCharCode(c)}`);
+  if (out.length !== Number(r.ecart)) throw new Error(`config/fiscalite.json › casesDeficitsLMNP : ${out.length} cases pour ${r.ecart} années`);
+  return out;
 }
+/** @param {number} revenus année des revenus déclarés @param {any} [regle] (tests) @returns {Record<string, number>} case → année d'origine du déficit */
+export function casesDeficitsLMNP(revenus, regle = /** @type {any} */ (FISCALITE).casesDeficitsLMNP) {
+  const cases = casesDeLaRegle(regle);
+  return Object.fromEntries(cases.map((k, i) => [k, revenus - Number(regle.ecart) + i]));
+}
+/** Vrai si la clé (« 5GF », « 2042 C PRO 5GF », « 5gf ») est une case de déficit LMNP de la règle (relue chaque appel). */
+export const estCaseDeficit = (k) => { const c = cle(k).replace(/^2042CPRO/, ''); return Object.hasOwn(casesDeficitsLMNP(2000), c); };
 // Déficits BIC « autres que locations meublées » (même formulaire, revenus 2025 : 5RN = 2019 … 5RW = 2024). Mon QG ne gère aucune
 // autre activité BIC : une valeur ici est sans doute un déficit LMNP écrit deux fois (cas de la déclaration des revenus 2024).
 export const CASES_BIC_AUTRES = ['5RN', '5RO', '5RP', '5RQ', '5RR', '5RW'];
@@ -36,7 +50,7 @@ export function valeurCase(d, code, formulaire = FORMULAIRE_DEFICITS) {
   return k === undefined ? undefined : d[k];
 }
 /** Vrai si l'objet contient au moins une case de déficit LMNP (5GA à 5GJ), quelle que soit l'écriture de la clé. */
-export const aDesDeficits = (d) => Object.keys(d || {}).some((k) => /^(2042CPRO)?5G[A-J]$/.test(cle(k)));
+export const aDesDeficits = (d) => Object.keys(d || {}).some((k) => estCaseDeficit(k));
 
 const nombre = (v) => {
   if (v === true) return 1; // case cochée = 1, comme la feuille (api/_signature.js › feuillePerso)
@@ -103,7 +117,7 @@ export function comparerSaisie(feuille, saisis = {}) {
     return { n: l.n, formulaire: l.formulaire, case: l.case, clair: l.clair || '', monQG: /** @type {number} */ (l.montant), saisi: lu ?? null, statut };
   });
   // les déficits 5GA à 5GJ hors feuille sont contrôlés par P7 (verifierDeficitsPreremplis), pas « en trop »
-  const enTrop = [...parCle.entries()].filter(([k, v]) => !utilisees.has(k) && nombre(v) && !/^(2042CPRO)?5G[A-J]$/.test(k)).map(([k, v]) => ({ case: nomDe.get(k) || k, saisi: nombre(v) }));
+  const enTrop = [...parCle.entries()].filter(([k, v]) => !utilisees.has(k) && nombre(v) && !estCaseDeficit(k)).map(([k, v]) => ({ case: nomDe.get(k) || k, saisi: nombre(v) }));
   const totaux = (feuille.totaux || []).filter((t) => t.montant != null && st[t.nom] !== undefined).map((t) => {
     const lu = nombre(st[t.nom]), m = /** @type {number} */ (t.montant);
     const ecart = lu === null ? null : Math.round(lu) - m;

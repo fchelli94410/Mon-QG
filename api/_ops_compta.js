@@ -19,7 +19,7 @@ async function deficits(at, an, lire, chiffres) {
   const { PERSO } = await import('./_config.js');
   const sr = await import('./_saisie_relue.js');
   const a = /** @type {any} */ (PERSO)[`annee${an}`];
-  const choix = sr.casesPourDeficits(a && a.cases2042 ? a.cases2042.cases : null, sr.saisieEffective(await lire(`saisie:perso:${an}`).catch(() => null)));
+  const choix = sr.casesPourDeficits(a && a.cases2042 ? (await import('./_comparer_cases.js')).casesEnVigueur(a.cases2042) : null, sr.saisieEffective(await lire(`saisie:perso:${an}`).catch(() => null)));
   if (!choix) return { rienRelu: true, ok: null, lignes: [], ecarts: [], points: [], message: `Déclaration des revenus ${an} pas encore relue : cases 5GA à 5GJ à recopier depuis impots.gouv.` };
   const ch = await (chiffres || (await import('./_lmnp.js')).chiffresLMNP)(at, { an });
   if (ch.absent) return { erreur: `registre LMNP ${an} introuvable (${ch.registre})` };
@@ -82,7 +82,7 @@ export async function traiter(op, req, res, deps = {}) {
     const saisie = op === 'saisie' && req.method === 'POST' ? sr.validerSaisie(corps) : null;
     const decl = String(corps.decl || q.get('decl') || '');
     if (!s.DECLARATIONS.includes(decl)) return send(res, 400, { error: 'déclaration inconnue' });
-    if (op === 'feuille') return send(res, 200, { an, feuille: await s.avecSignature(await s.feuilleDe(decl, an, jeton), decl, an, deps.lire) }); // an : l'écran l'affiche (règle unique)
+    if (op === 'feuille') return send(res, 200, { an, feuille: await s.avecSignature(await s.feuilleDe(decl, an, jeton), decl, an, deps.lire), ...(decl === 'perso' ? { casesDeficits: (await import('./_declaration_controles.js')).casesDeficitsLMNP(an) } : {}) }); // an : l'écran l'affiche (règle unique)
     if (op === 'planb') {
       const feuille = await s.feuilleDe(decl, an, jeton).then((f) => s.avecSignature(f, decl, an, deps.lire)).catch(() => null);
       const texte = (await import('./_plan_b.js')).exporterPlanB(decl, feuille, { an });

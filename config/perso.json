@@ -186,16 +186,13 @@
    "tmi": 11
   },
   "pinel": 4340,
-  "aVerifier": [
-   "Déficits LMNP sur la déclaration des revenus 2025 déposée : le registre donne 2019 = 14 219 € et 2020 = 7 718 € ; la déclaration porte 5GF = 7 841 € et pas de 5GE. À faire vérifier par Fideliance. Sur la déclaration des revenus 2026 (avril 2027) : vérifier que 5GD (2019) et 5GE (2020) sont préremplis avec les montants du registre (contrôle P7, 06/12/2026)."
-  ],
   "points": [
    {
     "id": "pinel",
     "titre": "Réduction Pinel oubliée",
     "detail": "4 340 € (case 7JW) déclarés en 2024, absents en 2025. Le logement de Montévrain est resté loué toute l’année (8 452 € de loyers).",
     "gain": 1203,
-    "action": "Fideliance fait la correction en ligne (case 7JW : 4 340 €). Délai du 30/11/2026 passé sans confirmation écrite : relance le 08/12/2026.",
+    "action": "Corrigé : la déclaration corrective du 30/11/2026 porte 7JW = 4 340 € (lue sur impots.gouv le 08/12/2026). Reste l’avis d’impôt corrigé (remboursement de 1 203 €), pas encore reçu.",
     "echeance": "2026-12-08",
     "qui": "Fideliance"
    },
@@ -211,7 +208,7 @@
    {
     "id": "deficits",
     "titre": "Anciennes pertes LMNP",
-    "detail": "L’avis de 2025 comptait 21 937 € (2019 : 14 219 € ; 2020 : 7 718 €). La liasse LMNP 2025 corrigée par Fideliance (25/11/2026) donne un résultat de 0 € sans utiliser ces pertes : les 21 937 € restent entiers pour effacer de futurs bénéfices LMNP (jusqu’en 2029-2030). La déclaration 2025 n’en reprenait que 7 841 €.",
+    "detail": "L’avis de 2025 comptait 21 937 € (2019 : 14 219 € ; 2020 : 7 718 €). La liasse LMNP 2025 corrigée par Fideliance (25/11/2026) donne un résultat de 0 € sans utiliser ces pertes : les 21 937 € restent entiers pour effacer de futurs bénéfices LMNP (jusqu’en 2029-2030). La déclaration déposée n’en reprenait que 7 841 € ; la déclaration corrective du 30/11/2026 porte 5GE = 14 219 € (2019) et 5GF = 7 718 € (2020), lue sur impots.gouv le 08/12/2026.",
     "gain": null,
     "action": "Réglé (mail Fideliance du 30/11/2026) : pertes LMNP reportables confirmées.",
     "qui": "Fideliance",
@@ -312,6 +309,16 @@
     "DSCA": "Réforme de l'assiette sociale des indépendants (revenus 2025) : cotisations à réintégrer (DSCA) et facultatives (DSEA) remplacées par la rémunération brute de cotisations (DSEC).",
     "DSEA": "Réforme de l'assiette sociale des indépendants (revenus 2025) : remplacée par DSEC.",
     "DSEC": "Nouvelle case de la DRI (revenus 2025), remplace DSCA et DSEA."
+   },
+   "corrective": {
+    "source": "Déclaration corrective en ligne des revenus 2025 (le 30/11/2026, à 12:20), espace particulier impots.gouv, PDF 4 pages (p. 3 : 2042, p. 4 : 2042 C PRO)",
+    "lueLe": "2026-12-08",
+    "cases": {
+     "7JW": 4340,
+     "5GE": 14219,
+     "5GF": 7718
+    },
+    "note": "Seules les cases changées par rapport à la déclaration déposée le 03/06/2026 ; toutes les autres cases de la corrective sont identiques (lu le 08/12/2026)."
    }
   }
  },

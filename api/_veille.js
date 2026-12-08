@@ -9,7 +9,7 @@ export const NOMS_REGLES = {
   baremeIR: 'barème de l’impôt', deduction10: 'déduction de 10 %', revenusFonciers2044: 'déclaration 2044', formulairesRSI: 'formulaires 2033',
   impotSocietes: 'taux de l’IS', reportDeficitsIS: 'report des déficits IS', seuilRecouvrementIR: 'seuil de 61 € (impôt)', pfu: 'flat tax (PFU)',
   prelevementsFonciers: 'prélèvements sociaux fonciers', seuilRecouvrementPS: 'seuil de 61 € (prélèvements sociaux)', deficitFoncier: 'déficit foncier',
-  amendesComptesEtranger: 'amendes comptes à l’étranger',
+  amendesComptesEtranger: 'amendes comptes à l’étranger', casesDeficitsLMNP: 'cases des déficits LMNP (5GA à 5GJ)',
 };
 
 /**
