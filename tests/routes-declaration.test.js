@@ -152,9 +152,10 @@ test('écran : sous chaque feuille, formulaire des montants relus (FC3) ; perso 
   acorn.parse(js, { ecmaVersion: 'latest', sourceType: 'script' });
   assert.match(js, /op=saisie/); assert.match(js, /op=deficits/); assert.match(js, /op=archives/);
   assert.match(js, /data-case=/); assert.match(js, /depuisPdf: true/);
-  assert.match(js, /2042 C PRO 5G\$\{l\}/, 'perso : cases 5GA à 5GJ dans le formulaire, avec la clé « 2042 C PRO 5Gx »');
+  assert.match(js, /2042 C PRO \$\{c\}/, 'perso : cases de déficits dans le formulaire, avec la clé « 2042 C PRO 5Gx »');
+  assert.doesNotMatch(js, /ABCDEFGHIJ|an\) - 10/, '08/12 : cases et années servies par l’API (config/fiscalite.json), jamais écrites à l’écran');
   assert.match(js, /rienRelu/, '« non relu » montré, jamais « aucun écart »');
-  assert.match(lireF('public/feuille.js'), /window\.apresDepot\(el, j\.feuille, decl, String\(j\.an\)\)/);
+  assert.match(lireF('public/feuille.js'), /window\.apresDepot\(el, j\.feuille, decl, String\(j\.an\), j\.casesDeficits\)/);
   for (const h of ['perso', 'lmnp', 'societe']) assert.match(lireF(`public/${h}.html`), /<script src="\/apres-depot\.js\?v=\d+"><\/script>\s*<script src="\/feuille\.js/);
 });
 
@@ -173,3 +174,11 @@ test('point 35 (07/12) : saisie d’une déclaration signée : 1re saisie libre 
   const liste = Array.isArray(v) ? v : Object.values(v || {}).flat().filter((x) => x && x.cle);
   assert.ok(liste.some((x) => x.cle === 'saisie|manuel' && x.motif === 'erreur de recopie de la case 1GB'), JSON.stringify(v));
 }));
+
+test('08/12 (n° 5) : op=feuille perso sert les cases de déficits et leur année (config/fiscalite.json)', async () => {
+  const { casesDeficitsLMNP } = await import('../api/_declaration_controles.js');
+  const c = casesDeficitsLMNP(2026);
+  assert.equal(c['5GD'], 2019); assert.equal(c['5GE'], 2020); assert.equal(Object.keys(c).length, 10);
+  const src = fs.readFileSync(new URL('../api/_ops_compta.js', import.meta.url), 'utf8');
+  assert.match(src, /casesDeficits: \(await import\('\.\/_declaration_controles\.js'\)\)\.casesDeficitsLMNP\(an\)/);
+});

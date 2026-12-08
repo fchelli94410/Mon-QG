@@ -3,7 +3,7 @@
 //   { manuel: { cases, totaux, quand }, pdf: { cases, quand, pdf, nonTrouvees }, quand }
 // La saisie manuelle de Franck passe toujours avant la lecture du PDF, case par case (clés normalisées : « 5GF » et
 // « 2042 C PRO 5GF » sont la même case). Une lecture du PDF ne remplace jamais une saisie manuelle.
-import { cle, aDesDeficits } from './_declaration_controles.js';
+import { cle, aDesDeficits, estCaseDeficit } from './_declaration_controles.js';
 import { lireMontantFr } from './_commun.js';
 import { PRENOM } from './_config.js';
 
@@ -65,7 +65,7 @@ export function saisieEffective(gardee) {
 export function casesPourDeficits(deposees, saisie) {
   if (saisie && aDesDeficits(saisie.cases)) {
     const relues = new Set(Object.keys(saisie.cases).map(court));
-    const autres = Object.fromEntries(Object.entries(deposees || {}).filter(([k]) => !/^5G[A-J]$/.test(court(k)) && !relues.has(court(k))));
+    const autres = Object.fromEntries(Object.entries(deposees || {}).filter(([k]) => !estCaseDeficit(k) && !relues.has(court(k))));
     return { declare: { ...autres, ...saisie.cases }, source: 'relu sur impots.gouv' };
   }
   if (deposees && Object.keys(deposees).length) return { declare: deposees, source: 'déclaration en vigueur, corrective comprise (config/perso.json)' };

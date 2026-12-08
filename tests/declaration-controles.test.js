@@ -98,10 +98,12 @@ test('FC3 : cases lues dans le texte du PDF de la déclaration (lecture mécaniq
   assert.deepEqual(r.nonTrouvees, ['7JW']);
 });
 
-test('FC3 sur la vraie feuille perso 2025 : les cases déposées relues = feuille, un chiffre changé = écart', async () => {
+test('FC3 sur la vraie feuille perso 2025 : les cases en vigueur (corrective comprise) relues = feuille, un chiffre changé = écart', async () => {
   const f = await feuillePerso(2025);
   assert.ok(f, 'feuille perso 2025');
-  const cases = { ...PERSO.annee2025.cases2042.cases };
+  const { casesEnVigueur } = await import('../api/_comparer_cases.js');
+  const cases = casesEnVigueur(PERSO.annee2025.cases2042);
+  assert.equal(cases['5GF'], 7718, '08/12 : la feuille suit la corrective du 30/11/2026 (relue sur impots.gouv)');
   assert.equal(comparerSaisie(f, { cases }).ok, true);
   const r = comparerSaisie(f, { cases: { ...cases, '1GB': 27565 } });
   assert.equal(r.ok, false);

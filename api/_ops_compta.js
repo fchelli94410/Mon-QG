@@ -82,7 +82,7 @@ export async function traiter(op, req, res, deps = {}) {
     const saisie = op === 'saisie' && req.method === 'POST' ? sr.validerSaisie(corps) : null;
     const decl = String(corps.decl || q.get('decl') || '');
     if (!s.DECLARATIONS.includes(decl)) return send(res, 400, { error: 'déclaration inconnue' });
-    if (op === 'feuille') return send(res, 200, { an, feuille: await s.avecSignature(await s.feuilleDe(decl, an, jeton), decl, an, deps.lire) }); // an : l'écran l'affiche (règle unique)
+    if (op === 'feuille') return send(res, 200, { an, feuille: await s.avecSignature(await s.feuilleDe(decl, an, jeton), decl, an, deps.lire), ...(decl === 'perso' ? { casesDeficits: (await import('./_declaration_controles.js')).casesDeficitsLMNP(an) } : {}) }); // an : l'écran l'affiche (règle unique)
     if (op === 'planb') {
       const feuille = await s.feuilleDe(decl, an, jeton).then((f) => s.avecSignature(f, decl, an, deps.lire)).catch(() => null);
       const texte = (await import('./_plan_b.js')).exporterPlanB(decl, feuille, { an });
