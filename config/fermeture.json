@@ -157,10 +157,6 @@
     "proton.me",
     "protonmail.com"
   ],
-  "moi": {
-    "re": "^(fchelli(\\+[\\w-]+)?@altedis\\.com|chellifranck@gmail\\.com)$",
-    "f": "i"
-  },
   "citation": {
     "re": "(\\n|^)\\s*(De|From|Envoyé|Sent)\\s?:|-----\\s*(Original|Message d'origine)|\\bLe .{5,80} a écrit\\s?:|\\nObjet\\s?:",
     "f": "i"
