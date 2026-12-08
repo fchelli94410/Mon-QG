@@ -152,10 +152,11 @@ export function accueil(d, { maintenant = new Date(), luLe = null } = {}) {
   const vide = total === 0
     ? `<div class="tout-fait">${ic('boite')}<b>Rien à faire ici</b><p>Tout est à jour. Mon QG te prévient dès qu’il y a du nouveau.</p></div>`
     : `<div class="tout-fait"><b>Tout est fait pour aujourd’hui</b><p>${total > 1 ? `Les ${total} tâches sont cochées.` : 'La tâche est cochée.'}</p></div>`;
-  return `<div class="a4" data-aujourdhui="${esc(d.aujourdhui || '')}" data-fait="${connu(fait) ? fait : ''}" data-total="${total}" data-prenom="${esc(d.prenom || '')}">`
+  return `<div class="a4${luLe ? ' vue-gardee' : ''}" data-aujourdhui="${esc(d.aujourdhui || '')}" data-fait="${connu(fait) ? fait : ''}" data-total="${total}" data-prenom="${esc(d.prenom || '')}">`
     + `<div class="nav coin"><button class="rond-b ouvrir-menu" aria-label="Plus d’options" aria-expanded="false" aria-haspopup="menu">${ic('points')}</button>`
     + `<div class="menu" role="menu"><button role="menuitem" data-actualiser>${ic('actualiser')}Actualiser</button><button role="menuitem" data-vue="faire">${ic('liste')}Tout voir</button></div></div>`
-    + `<div class="horsligne" role="status">${ic('nuage')}<span>${luLe ? `Hors ligne · ${esc(luLeTexte(luLe))}. Tes gestes partiront au retour du réseau.` : 'Hors ligne : tes gestes partiront au retour du réseau.'}</span></div>`
+    + `<div class="horsligne" role="status">${ic('nuage')}<span class="hl-hors">${luLe ? `Hors ligne · ${esc(luLeTexte(luLe))}. Tes gestes partiront au retour du réseau.` : 'Hors ligne : tes gestes partiront au retour du réseau.'}</span>`
+    + `${luLe ? `<span class="hl-maj">${esc(luLeTexte(luLe))} · mise à jour…</span>` : ''}</div>` // M-b : vue gardée, réseau revenu
     + `<p class="date arrive">${esc(dateLongue(d.aujourdhui))}</p>`
     + `<h1 class="titre arrive">${etoile()}<span>Aujourd’hui</span></h1>`
     + `<p class="encourage arrive"><b data-jt>${esc(tb)}</b> <span data-jp>${esc(tp)}</span></p>`
@@ -230,6 +231,10 @@ const CLE_FILE = 'qg_file';
 export function mettreEnFile(corps, stockage = globalThis.localStorage) {
   try { const f = JSON.parse(stockage.getItem(CLE_FILE) || '[]'); f.push(corps); stockage.setItem(CLE_FILE, JSON.stringify(f.slice(-50))); return true; } catch { return false; }
 }
+/** M-4 : envoi qui survit à la page (keepalive) ; la file seulement sans réseau, en panne, 401 ou 5xx (jamais envoyé ET en file). */
+export const envoyerOuFile = (url, corps) => (navigator.onLine === false ? Promise.resolve(mettreEnFile(corps))
+  : fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin', keepalive: true })
+    .then((r) => { if (r.status === 401 || r.status >= 500) mettreEnFile(corps); }, () => mettreEnFile(corps)));
 const lireFile = (stockage) => { try { const f = JSON.parse(stockage.getItem(CLE_FILE) || '[]'); return Array.isArray(f) ? f : []; } catch { return []; } };
 /**
  * Envoie la file dans l'ordre. Un geste refusé par le serveur (4xx, sauf 401) en est retiré. Au premier 401, panne réseau

@@ -54,7 +54,7 @@ const s = http.createServer(async (req, res) => {
       let corps = '';
       for await (const b of req) corps += b;
       const vue = u.searchParams.get('vue') || 'jour';
-      if (req.method === 'POST') monde.journal.push(JSON.parse(corps || '{}'));
+      if (req.method === 'POST') { monde.journal.push(JSON.parse(corps || '{}')); if (monde.lent) await new Promise((ok) => setTimeout(ok, monde.lent)); } // G-1 : serveur lent
       let r = req.method === 'POST' ? await agir(JSON.parse(corps || '{}'), monde.c) : await lireVue(vue, Object.fromEntries(u.searchParams), monde.c);
       if (req.method !== 'POST' && vue === 'jour') r = { ...r, rendez_vous: monde.rdv, agenda: 'ok', questions: [QUESTION], manque: [], alertes_robots: ['Robot des mails inventé : en retard'] };
       res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(r));
@@ -314,6 +314,45 @@ try {
     verifier(tot === 'relance_reponse' && actions() === 'relance_reponse' && (file === null || file === '[]') && (await relanceDe('e1')).statut !== 'ouverte' && !(await pg.$(ligneDe('e1') + ':not(.partie)')),
       `M-4 arrière-plan pendant les 4 s : envoyé aussitôt (${tot || 'rien'}), en tout ${actions()}, file ${file}, échéance ${(await relanceDe('e1')).statut}`);
     verifier(!err.length, `M-4 : aucune erreur JavaScript ${err.join(' | ')}`);
+    await cx.close();
+  }
+  {
+    // G-1 : un « ajouter » en file, serveur lent (> 5 s), retour sur l'appli et « online » pendant l'envoi : une seule création
+    nouveauMonde(); const { cx, pg, err } = await ouvrir();
+    await pg.evaluate(() => localStorage.setItem('qg_file', JSON.stringify([{ action: 'ajouter', texte: 'Acheter du pain inventé' }])));
+    monde.lent = 6500;
+    await pg.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await pg.waitForTimeout(300);
+    await pg.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('online')); });
+    await pg.waitForTimeout(7500); monde.lent = 0;
+    await pg.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('online')); }); await pg.waitForTimeout(1500);
+    const n = monde.journal.filter((j) => j.action === 'ajouter').length, file = await pg.evaluate(() => localStorage.getItem('qg_file'));
+    verifier(n === 1 && file === '[]', `G-1 serveur lent : « ajouter » envoyé ${n} fois (attendu 1), file ${file}`);
+    verifier(!err.length, `G-1 : aucune erreur JavaScript ${err.join(' | ')}`);
+    await cx.close();
+  }
+  {
+    // M-a, M-b : « online » annoncé mais la lecture échoue encore : la vue gardée reste, avec sa bande « Lu le … · mise à jour… »
+    nouveauMonde(); const { cx, pg, err } = await ouvrir({ init: horsLigne });
+    await couper(pg);
+    await pg.evaluate(() => { localStorage.removeItem('horsligne'); Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => true }); window.dispatchEvent(new Event('online')); });
+    await pg.waitForTimeout(1500);
+    const v = await pg.evaluate(() => { const h = document.querySelector('.a4.vue-gardee .horsligne'); return { journee: !!document.querySelector('.a4.vue-gardee .journee'), erreur: !!document.querySelector('.a4 .etat'), bande: h && getComputedStyle(h).display !== 'none' ? h.innerText : '' }; });
+    verifier(v.journee && !v.erreur && /Lu le .+ · mise à jour/.test(v.bande), `M-a/M-b online puis échec : vue gardée ${v.journee}, écran d’erreur ${v.erreur}, bande « ${v.bande.replace(/\s+/g, ' ')} »`);
+    verifier(!err.length, `M-a : aucune erreur JavaScript ${err.join(' | ')}`);
+    await cx.close();
+  }
+  {
+    // M-c : après un 401, retour sur l'appli et « online » ne redessinent pas la connexion : le mot de passe tapé reste
+    nouveauMonde(); const { cx, pg, err } = await ouvrir();
+    await pg.evaluate(() => localStorage.setItem('qg_file', JSON.stringify([{ action: 'faite', id: 't2' }])));
+    await pg.route('**/api/home?op=coeur*', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
+    await pg.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await pg.waitForSelector('main.connexion #mdp', { timeout: 5000 });
+    await pg.fill('#mdp', 'essai-local');
+    await pg.evaluate(() => { localStorage.setItem('qg_file', JSON.stringify([{ action: 'faite', id: 't3' }])); document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('online')); });
+    await pg.waitForTimeout(1000);
+    const val = await pg.evaluate(() => document.querySelector('#mdp')?.value);
+    verifier(val === 'essai-local' && !(await pg.evaluate(() => localStorage.getItem('qg_dernier_jour'))), `M-c 401 puis retour : mot de passe tapé ${val === 'essai-local' ? 'conservé' : 'effacé'}, vue gardée effacée`);
+    verifier(!err.length, `M-c : aucune erreur JavaScript ${err.join(' | ')}`);
     await cx.close();
   }
   {

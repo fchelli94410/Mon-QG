@@ -54,7 +54,9 @@ body.v4 .haut, body.v4 .ajouter { display: none; }
 /* hors ligne : bande discrète */
 .a4 .horsligne { display: none; align-items: center; gap: 10px; margin: 8px 20px 0; padding: 10px 14px; border-radius: 14px; background: var(--pale); font-size: 0.941rem; line-height: 1.35; color: var(--gris); }
 .a4 .horsligne svg.i { width: 22px; height: 22px; }
-.hors-ligne .a4 .horsligne { display: flex; }
+.hors-ligne .a4 .horsligne, .a4.vue-gardee .horsligne { display: flex; }
+.a4 .hl-maj, :root:not(.hors-ligne) .a4.vue-gardee .hl-hors { display: none; }
+:root:not(.hors-ligne) .a4.vue-gardee .hl-maj { display: inline; } /* M-b : vue encore gardée, réseau revenu */
 
 /* carte de la journée : anneau + 3 compteurs à volet ; teinte du moment (heure de Paris), verte quand tout est fait */
 .a4 .journee { margin: 14px 20px 0; border-radius: 22px; padding: 16px; background: linear-gradient(160deg, var(--teinte), var(--teinte-fin) 60%); box-shadow: var(--ombre); position: relative; transition: background .6s; }

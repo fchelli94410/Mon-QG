@@ -4,7 +4,7 @@
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
 import { pageDossiers, lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=4';
-import { accueil, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour } from './accueil.js?v=3';
+import { accueil, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile } from './accueil.js?v=4';
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
@@ -24,10 +24,9 @@ const TITRES = { rdv: 'Agenda', faire: 'Tout voir', faitseul: 'Fait seul', jour:
 const DU_JOUR = ['rdv', 'faire', 'faitseul']; // pages qui lisent les mêmes données que l'accueil
 
 // ---------- Échanges avec le serveur ----------
-// delai (ms) : la requête est abandonnée au-delà (M-3, envoi de la file) ; l'abandon compte comme une panne réseau
-async function api(params = '', corps, delai) {
-  const ctl = delai && typeof AbortController !== 'undefined' ? new AbortController() : null, t = ctl && setTimeout(() => ctl.abort(), delai);
-  const r = await fetch(API + params, { ...(corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) } : {}), credentials: 'same-origin', ...(ctl ? { signal: ctl.signal } : {}) }).finally(() => clearTimeout(t));
+// G-1 : jamais de délai maximal (un geste qui crée, coupé pendant que le serveur continue, serait recréé à chaque envoi)
+async function api(params = '', corps) {
+  const r = await fetch(API + params, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin' } : { credentials: 'same-origin' });
   if (r.status === 401) { oublierJour(); connexion(); throw Object.assign(new Error('connexion'), { status: 401 }); } // F-6 : la vue gardée part avec la session
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.message || 'Erreur'), { manque: j.manque, status: r.status }); // DON1 : 503 avec « manque »
@@ -66,6 +65,7 @@ function toast(message, annuler) {
 }
 
 function connexion() {
+  if ($('main.connexion')) return; // M-c : déjà affichée, le mot de passe tapé reste
   document.body.innerHTML = `<main class="connexion"><h1>Mon QG</h1><form id="f"><input type="password" id="mdp" placeholder="Mot de passe" autocomplete="current-password" autofocus><button>Entrer</button></form><p id="err" class="vide-l"></p></main>`;
   $('#f').onsubmit = async (e) => {
     e.preventDefault();
@@ -452,15 +452,15 @@ async function plusTard(li) {
   });
 }
 
-// M7 : une échéance cochée sur l'accueil : « Échéance réglée · Annuler » 4 s ; elle n'est envoyée qu'après
-// (le serveur n'a pas de retour arrière pour une échéance fermée). Appli quittée pendant les 4 s (M-4) : envoyé aussitôt
-// (keepalive : l'envoi survit à la page) ; la file ne sert que si l'envoi échoue ou sans réseau. Jamais les deux.
+// M7 : échéance cochée = « Échéance réglée · Annuler » 4 s, envoyée après (pas de retour arrière côté serveur). Appli quittée
+// pendant les 4 s (M-4) : envoyée aussitôt en keepalive ; la file seulement si l'envoi échoue ou sans réseau, jamais les deux.
 const enAttente = new Map();
-const envoyerQuandMeme = (corps) => (navigator.onLine === false ? mettreEnFile(corps)
-  : fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin', keepalive: true })
-    .then((r) => { if (r.status === 401 || r.status >= 500) mettreEnFile(corps); }, () => mettreEnFile(corps)));
 let partis = Promise.resolve(); // au retour sur l'appli, la relecture attend ces envois (l'échéance ne réapparaît pas)
-export function partirEnAttente() { partis = Promise.all([...enAttente.values()].map((x) => (clearTimeout(x.t), envoyerQuandMeme(x.corps)))); enAttente.clear(); }
+export function partirEnAttente() {
+  if (!enAttente.size) return; // visibilitychange puis pagehide : le 2e appel n'écrase pas les envois en cours
+  $('#toast')?.classList.remove('vu'); // déjà envoyée : plus d'« Annuler »
+  partis = Promise.all([...enAttente.values()].map((x) => (clearTimeout(x.t), envoyerOuFile(API, x.corps)))); enAttente.clear();
+}
 function regler(li) {
   const id = li.dataset.id, retard = Number(li.dataset.retard) > 0 ? 1 : 0;
   const racine = li.closest('.a4');
@@ -673,15 +673,16 @@ function demarrer() {
   appliquerReglages();
   // ECR20 : les gestes faits hors ligne partent au retour du réseau
   // G3 : aussi au démarrage (avant la première lecture) et au retour sur l'appli, pas seulement à l'événement « online »
-  // M-3 : 5 s au plus par geste ; arrêt au premier échec (l'ordre est gardé, F-4)
+  let enCours = null; // arrêt au 1er échec (ordre gardé, F-4) ; un seul vidage à la fois (un 2e appel attend le 1er) ; rien après un 401 (M-c)
   const envoyerFile = async () => {
-    if (navigator.onLine === false) return 0;
-    const n = await viderFile((corps) => api('', corps, 5000)).catch(() => 0);
+    if (navigator.onLine === false || !$('#contenu')) return 0;
+    if (enCours) return enCours.then(() => 0);
+    const n = await (enCours = viderFile((corps) => api('', corps)).catch(() => 0).finally(() => { enCours = null; }));
     if (n) toast(`${n} geste${n > 1 ? 's' : ''} envoyé${n > 1 ? 's' : ''}`);
     return n;
   };
-  // M-2 : au retour du réseau, une vue venue de l'appareil est toujours relue (même sans geste en attente)
-  window.addEventListener('online', () => envoyerFile().then((n) => { if (n || etat.cache) charger(); }));
+  // M-2 : au retour du réseau, une vue venue de l'appareil est toujours relue ; si la lecture échoue encore, elle reste (M-a)
+  window.addEventListener('online', () => envoyerFile().then((n) => { if (n || etat.cache) charger(etat.vue, { garder: true }); }));
   // 28/11 : chaque ouverture de l'appli lance aussi le tri des mails (le serveur ignore un appel trop rapproché) :
   // la boîte se range même si les robots planifiés ne passent pas
   const trier = () => fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
