@@ -80,7 +80,7 @@ export function originesDepuisLiasses(liasses) {
         detail: `Écart de ${eurRond(cree - l.creeResultatFiscal)} sans explication dans la liasse : à faire expliquer par le cabinet (le montant du tableau des déficits est celui reporté). ${l.source || ''}`.trim() });
     }
     if (l.fin != null && l.fin !== reste()) {
-      ecarts.push({ an: l.an, montant: l.fin - reste(), titre: `Déficits ${l.an} : report de fin (${eurRond(l.fin)}) ≠ début - imputé + créé (${eurRond(reste())})`,
+      ecarts.push({ an: l.an, type: 'fin', montant: l.fin - reste(), titre: `Déficits ${l.an} : report de fin (${eurRond(l.fin)}) ≠ début - imputé + créé (${eurRond(reste())})`,
         detail: `Écart de ${eurRond(l.fin - reste())}${Math.abs(l.fin - reste()) <= 1 ? ' (arrondi de la liasse)' : ''}. ${l.source || ''}`.trim() });
       ajuster(l.fin - reste()); // le report de fin de la liasse fait foi pour l'année suivante (écart dit une seule fois)
     }
@@ -110,6 +110,8 @@ export function deficitsSuivi(cfg, fecPresents = {}) {
     // 1 € au plus : arrondi de la liasse, à noter (pas rouge) ; au-delà : écart à expliquer (rouge)
     // 08/12 (S3) : écart tranché par écrit (deficits › tranches : même année, même type, même montant, décision et source) = noté, plus rouge
     const tranche = (/** @type {any} */ e) => (d.tranches || []).find((/** @type {any} */ t) => t.an === e.an && t.type === e.type && t.montant === e.montant && String(t.decision || '').trim() && String(t.source || '').trim());
+    // une décision écrite qui ne retombe plus sur aucun écart (liasse corrigée, montant changé) est dite, jamais ignorée en silence
+    for (const t of d.tranches || []) if (!reconstitution.ecarts.some((e) => e.an === t.an && e.type === t.type && e.montant === t.montant)) points.push({ titre: `Décision écrite sur les déficits ${t.an} sans écart correspondant`, detail: `${t.type} de ${eurRond(t.montant)} : la liasse a changé ? Revoir deficits › tranches.` });
     for (const e of reconstitution.ecarts) { const t = tranche(e); if (t) notes.push({ titre: `${e.titre} : tranché`, detail: `${t.decision} (${t.source})` }); else (Math.abs(e.montant) <= 1 ? notes : points).push({ titre: e.titre, detail: e.detail }); }
     const attendu = Object.fromEntries(reconstitution.origines.map((o) => [String(o.an), o.montant]));
     for (const o of avant) if (attendu[String(o.an)] !== o.montant) points.push({ titre: `Déficit né en ${o.an} : ${eurRond(o.montant)} en configuration, ${eurRond(attendu[String(o.an)] || 0)} d'après les liasses`, detail: o.source || '' });

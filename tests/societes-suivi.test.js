@@ -70,6 +70,7 @@ test('S3 : déficits de FCI : années d’origine relues dans les liasses 2020-2
   // une décision écrite pour un autre montant ne masque rien (jamais un écart caché en silence)
   const autre = S.deficitsSuivi({ ...FCI, deficits: { ...FCI.deficits, tranches: FCI.deficits.tranches.map((t) => ({ ...t, montant: t.montant + 1 })) } }, tous);
   assert.equal(autre.points.filter((p) => /^Déficits? 20\d\d/.test(p.titre)).length, 2, 'montant différent : écart rouge');
+  assert.equal(autre.points.filter((p) => /^Décision écrite/.test(p.titre)).length, 2, 'décision qui ne retombe sur rien : dite');
   const sansSource = S.deficitsSuivi({ ...FCI, deficits: { ...FCI.deficits, tranches: FCI.deficits.tranches.map((t) => ({ ...t, source: '' })) } }, tous);
   assert.equal(sansSource.points.filter((p) => /^Déficits? 20\d\d/.test(p.titre)).length, 2, 'décision sans source : écart rouge');
   // seulement un arrondi de 1 € : vert, l'arrondi est noté

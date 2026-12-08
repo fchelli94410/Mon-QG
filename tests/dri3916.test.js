@@ -3,18 +3,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { etatDri3916, comptes3916, caseDRI } from '../api/_dri3916.js';
-import { PERSO } from '../api/_config.js';
+import { PERSO, FCI } from '../api/_config.js';
 
 test('2025 : DRI (DSAE, DSEC 61 650 €, DSAA 0) et 3916 (Binance, case 8UU) = déclaration déposée ; DSEC rejouée sur les comptes FCI', () => {
   const x = etatDri3916(PERSO).find((y) => y.annee === 2025);
   assert.deepEqual(x.dri.cases, { DSAE: true, DSEC: 61650, DSAA: 0 });
-  // 08/12 (P4, rejeu 2025) : grand livre FCI 2025 (Fideliance) : 644 2 578 + 6461 14 559 + 63718 3 101 = 20 238 € ; Madelin (6462x) exclu
-  assert.equal(x.dri.dsecCalculee.montant, 20238);
-  assert.deepEqual(x.dri.dsecCalculee.lignes.map((l) => l.compte).sort(), ['637180', '644000', '646100']);
-  assert.deepEqual(x.dri.dsecCalculee.exclus.map((l) => l.compte), ['646200', '646210', '646220']);
-  // l'écart de 41 412 € avec la déclaration déposée est rouge et dit, jamais corrigé en silence
-  assert.deepEqual([...x.dri.controles, ...x.d3916.controles].filter((c) => !c.ok).map((c) => c.nom), ['DSEC déposée (61650 €) = calcul sur les comptes FCI (20238 €)']);
-  assert.ok(x.dri.points.some((p) => p.titre === 'DRI : DSEC à vérifier' && /41412 €/.test(p.detail)));
+  // 08/12 (P4, rejeu 2025) : grand livre FCI 2025 (Fideliance) : 644 2 578 + 6461 14 559 + 63718 3 101 = 20 238 € ;
+  // contrats facultatifs 6462x (8 779 €) douteux : fourchette 20 238 € à 29 017 € ; règle pas validée
+  const c = x.dri.dsecCalculee;
+  assert.deepEqual([c.bas, c.haut, c.validee], [20238, 29017, false]);
+  assert.deepEqual(c.lignes.map((l) => l.compte).sort(), ['637180', '644000', '646100']);
+  assert.deepEqual(c.douteux.map((l) => l.compte), ['646200', '646210', '646220']);
+  // la case 1GB (27 655 €) tombe dans la fourchette : la règle n'oublie pas de compte
+  assert.ok(!x.dri.points.some((p) => /règle de calcul de la DSEC à revoir/.test(p.titre)));
+  // 61 650 € déposés : hors fourchette, rouge et dit (au moins 32 633 € d'écart), jamais corrigé
+  assert.deepEqual([...x.dri.controles, ...x.d3916.controles].filter((k) => !k.ok).map((k) => k.nom), ['DSEC déposée (61650 €) dans le calcul sur les comptes FCI (entre 20238 € et 29017 €)']);
+  assert.ok(x.dri.points.some((p) => p.titre === 'DRI : DSEC à vérifier' && /au moins 32633 €/.test(p.detail) && !/cabinet|expliquer par/.test(p.detail)));
   assert.deepEqual(x.d3916.comptes.map((c) => c.nom), ['Binance']);
   assert.equal(x.d3916.case8UU, true);
 });
@@ -39,15 +43,21 @@ test('DRI : DSEC sous le revenu de gérant, dividendes déclarés alors qu’auc
   assert.ok(caseDRI({ DSAE: true, DSEC: null }).points.some((p) => /DSEC/.test(p.titre)));
 });
 
-test('DSEC calculée : règle sans source, sans balance ou balance vide = rien supposé ; DRI pas remplie = montant proposé', async () => {
+test('DSEC calculée : règle sans source, sans balance, balance vide ou sans ses comptes = rien supposé ; jamais « à reporter » sans règle validée', async () => {
   const { dsecCalculee } = await import('../api/_dri3916.js');
+  const R = FCI.regleDSEC;
   const b = [{ num: '644000', solde: 1000 }, { num: '646100', solde: 500 }, { num: '646200', solde: 300 }];
-  assert.equal(dsecCalculee(b, { inclus: ['644', '6461'], exclus: ['6462'] }), null, 'sans source');
-  assert.equal(dsecCalculee(null, PERSO.regleDSEC), null);
-  assert.equal(dsecCalculee([], PERSO.regleDSEC), null);
-  assert.equal(dsecCalculee(b, PERSO.regleDSEC).montant, 1500);
-  const r = caseDRI(undefined, { calcul: dsecCalculee(b, PERSO.regleDSEC) });
+  assert.equal(dsecCalculee(b, { inclus: ['644', '6461'], douteux: ['6462'] }), null, 'sans source');
+  assert.equal(dsecCalculee(b, { ...R, inclus: [] }), null, 'inclus vide');
+  assert.equal(dsecCalculee(null, R), null);
+  assert.equal(dsecCalculee([], R), null);
+  assert.equal(dsecCalculee([{ num: '606000', solde: 50 }], R), null, 'aucun compte de la règle : null, jamais 0');
+  assert.deepEqual([dsecCalculee(b, R).bas, dsecCalculee(b, R).haut], [1500, 1800]);
+  assert.deepEqual(dsecCalculee([...b, { num: '646100', solde: -200 }], R).negatifs, ['646100'], 'remboursement : dit');
+  const r = caseDRI(undefined, { calcul: dsecCalculee(b, R) });
   assert.equal(r.cases.DSEC, null, 'jamais rempli à la place de Franck');
-  assert.ok(r.points.some((p) => p.titre === 'DRI : DSEC calculée' && /1500 €/.test(p.detail)));
-  assert.ok(caseDRI({ DSAE: true, DSEC: 1500, DSAA: 0 }, { calcul: dsecCalculee(b, PERSO.regleDSEC) }).controles.every((c) => c.ok));
+  assert.ok(r.points.some((p) => p.titre === 'DRI : DSEC à vérifier' && /entre 1500 € et 1800 €/.test(p.detail) && /pas un chiffre à déclarer/.test(p.detail) && !/À reporter/.test(p.detail)));
+  assert.ok(caseDRI(undefined, { calcul: dsecCalculee(b, { ...R, validee: true }) }).points.some((p) => p.titre === 'DRI : DSEC calculée' && /À reporter/.test(p.detail)));
+  assert.ok(caseDRI({ DSAE: true, DSEC: 1600, DSAA: 0 }, { calcul: dsecCalculee(b, R) }).controles.every((k) => k.ok), 'dans la fourchette : pas rouge');
+  assert.ok(caseDRI({ DSAE: true, DSEC: 1600, DSAA: 0 }, { calcul: dsecCalculee(b, R), revenuGerant1GB: 2000 }).points.some((p) => /règle de calcul de la DSEC à revoir/.test(p.titre)), 'calcul sous 1GB : règle à revoir');
 });
