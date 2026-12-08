@@ -23,7 +23,7 @@ export const MASQUE = '••••';
 const norm1 = (s) => String(s ?? '').split('').map((ch) => { const x = ch.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); return x.length === 1 ? x : (x[0] || ' '); }).join('');
 const blanc = (x) => ' '.repeat(x.length);
 // 08/12 (n° 14, export de nuit coupé en 504) : longueurs bornées (partie locale 64, domaine 255, RFC 5321). Sans borne, une longue
-// suite sans espace ni « @ » (image en base64 d'un mail gardé en mémoire) coûtait un temps quadratique : 20 s pour 200 000 caractères.
+// suite sans espace ni « @ » (ex. base64 ; cause probable du 504, pas lue sur la vraie ligne) coûtait un temps quadratique : 20 s pour 200 000 caractères.
 const RE_MAIL = /[^\s()<>,;:"'[\]@]{1,64}@[^\s()<>,;:"'[\]@]{1,255}\.[a-z]{2,}/g;
 const RE_IBAN = /(?<![a-z0-9])[a-z]{2}\d{2}(?:\s?[a-z0-9]{4}){2,7}(?:\s?[a-z0-9]{1,4})?(?![a-z0-9])/g;
 const AP = '\\s*[\'’]?\\s*';
@@ -31,10 +31,12 @@ const MOTS_FORTS = ['mots?[\\s-]*de[\\s-]*passe', 'motdepasse', 'mdps?', 'passwo
   'codes?\\s*pin', `codes?\\s*d${AP}acces`, `codes?\\s*d${AP}immeuble`, 'codes?\\s*(?:cb|carte(?:\\s+(?:bleue|bancaire))?|wifi|secret|confidentiel|de\\s+la\\s+porte|porte)',
   'codes?\\s+(?:de\\s+)?(?:recuperation|secours|verification|connexion)', `codes?\\s*d${AP}activation`, 'codes?\\s+a\\s+usage\\s+unique',
   'cle\\s+wifi', 'digicode', 'otp', 'pin', 'secret', 'pass(?=\\s*[:=])'];
+// 08/12 (n° 14, 2e relecture) : RE_SEP : un mot finit seulement devant une espace, un séparateur ou la fin (avant : un long mot sans
+// « : » pouvait être coupé de toutes les façons, temps exponentiel : plus de 60 s pour « mot de passe www.exemple.fr/… »).
 // « secret » seul n'est un mot-clé que suivi d'un séparateur (« secret bancaire », « secret professionnel » : pas de valeur)
 const SEUL_AVEC_SEP = new Set(['secret']);
 const RE_FORT = new RegExp(`(?<![a-z0-9_.@-])(?:${MOTS_FORTS.join('|')})(?![a-z0-9_@-])`, 'g');
-const RE_SEP = new RegExp(`^((?:\\s*[^\\s:=—–>]+){0,6}?)\\s*(?:=>|->|[:=—–]|\\s-\\s|\\s(?:est|is|was|etait|c${AP}est)(?=\\s))`);
+const RE_SEP = new RegExp(`^((?:\\s*[^\\s:=—–>]+?(?=[\\s:=—–>]|->|$)){0,6}?)\\s*(?:=>|->|[:=—–]|\\s-\\s|\\s(?:est|is|was|etait|c${AP}est)(?=\\s))`);
 const CODES_PUBLICS = 'postal|naf|ape|insee|commune|banque|guichet|client|promo|article|produit|ean|siret|siren|tva|dossier|contrat|reference|ref|pays';
 const RE_CODE = new RegExp(`(?<![a-z0-9_.@-])codes?(?:\\s+(?!(?:${CODES_PUBLICS})(?![a-z]))[a-z0-9]+)?\\s*[:=]?\\s*(\\d(?:[ .-]?\\d){3,7})(?![\\d]|[.,]\\d)`, 'g');
 // formulaires fiscaux (« code 2042 C PRO », « formulaire code 2044 ») : numéros publics, jamais des secrets

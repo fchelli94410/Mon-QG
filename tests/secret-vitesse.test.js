@@ -1,6 +1,7 @@
 // 08/12/2026 (n° 14 de Franck, export de nuit coupé en 504 le 08/12 à 2 h 16) : la page d'export (50 lignes de la mémoire)
 // passait plus de 60 s dans le masquage des secrets. Cause : la recherche des adresses e-mail (non bornée) prenait un temps
-// quadratique sur une longue suite sans espace (image en base64 d'un mail) : 20 s pour 200 000 caractères.
+// quadratique sur une longue suite sans espace : 20 s pour 200 000 caractères. Cause probable, pas lue sur la vraie ligne
+// (2e relecture : RE_SEP pouvait aussi dépasser 60 s sur une seule ligne « mot de passe www.… » sans « : » ; corrigé aussi).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -19,4 +20,13 @@ test('masquage : une adresse e-mail reste jamais lue comme un secret (pin.franck
   assert.equal(contientSecret('contact : code.1234@exemple.fr'), false);
   assert.equal(contientSecret('a'.repeat(5000) + ' pin.dupont@exemple.fr'), false);
   assert.equal(masquerSecrets('mot de passe : soleil94').texte, `mot de passe : ${MASQUE}`);
+});
+
+test('masquage : un long mot sans « : » après un mot-clé (lien sans https, chemin, base64) passe en moins de 2 s, même résultat', () => {
+  const cas = ['mot de passe www.exemple.fr/' + 'a'.repeat(100), 'pwd ' + 'Q'.repeat(76), 'voir le code pin dans /home/x/releve-2026-' + 'b'.repeat(40) + '.pdf',
+    'mot de passe oublié www.impots.gouv.fr/portail/particulier/' + 'c'.repeat(60)];
+  for (const texte of cas) { const t = Date.now(); masquerSecrets(texte); assert.ok(Date.now() - t < 2000, `${texte.slice(0, 20)}… : ${Date.now() - t} ms`); }
+  assert.equal(masquerSecrets('mot de passe Free : soleil94').texte, `mot de passe Free : ${MASQUE}`);
+  assert.equal(masquerSecrets('mot de passe Free -> soleil94').texte, `mot de passe Free -> ${MASQUE}`);
+  assert.equal(masquerSecrets('mdp de la box free = soleil94').texte, `mdp de la box free = ${MASQUE}`);
 });
