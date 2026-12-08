@@ -24,5 +24,11 @@
   "_note": "MAI3 (G58, spec technique § 3) : heures prévues des robots de l'organisation, en UTC, au format cron de GitHub ; le fichier du robot doit dire la même chose (tests/orga-robots.test.js).",
   "tri-mails.yml": "5 0-18/3 * * *",
   "memoire.yml": "7 0-21/3 * * *"
+ },
+ "ecran": {
+  "_note": "ECR7 (G32) : la ligne « N'oublie pas » de la fiche d'une tâche est à l'essai ; false l'éteint partout (api/_reglages_ecran.js).",
+  "nOubliePas": true,
+  "_note_alias": "DOS5 : jusqu’à ce jour compris, Claude peut encore appeler l’outil « mes_projets » et le champ « projet » (api/_outils_noms.js).",
+  "finAliasOutils": "2027-01-10"
  }
 }

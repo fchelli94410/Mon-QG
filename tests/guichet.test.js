@@ -442,8 +442,8 @@ test('QUE3 : 0 question reposée après réponse, pour chaque source (relances, 
     await c.repondre(paire.question.id, 'Non');
     await reposee({ cle: `reunir:nuit:${b.id}:${a.id}`, texte: 'Ces deux tâches se ressemblent encore ?', action: { type: 'reunir_taches', garder: b.id, retirer: a.id } }, 'même paire : jamais reposée');
 
-    // Dossiers : dossier sans prochaine étape (revue réelle), répondu Non ; la semaine suivante (nouvelle clé) : pas reposé
-    await revueDimanche(c, { lecteurs: { projets: async () => [{ id: 'D-JARDIN', titre: 'Jardin' }] }, forcer: true });
+    // Dossiers : dossier sans prochaine étape (DOS4, générateur réel), répondu Non ; la semaine suivante (nouvelle clé) : pas reposé
+    await (await import('../api/_coeur/dossiersVue.js')).poserQuestionsEtape(c, { projets: async () => [{ id: 'D-JARDIN', titre: 'Jardin', cree: '2026-11-01' }], aujourdhui: JOUR, forcer: true }); // DOS4 : chaque jour au tri
     const qd = ouvertes().find((q) => q.action.type === 'etape_dossier');
     await c.repondre(qd.id, 'Non');
     await reposee({ cle: 'etape:D-JARDIN:semaine-suivante', texte: 'Dossier « Jardin » : rien ne le fait avancer. Prochaine étape ?', choix: ['Autre action', 'Rien'], action: { type: 'etape_dossier', dossier: 'D-JARDIN', titre: 'Jardin' } }, 'dossier : une fois');

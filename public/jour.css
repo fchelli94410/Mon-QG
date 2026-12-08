@@ -306,3 +306,28 @@ body.v-jour .ajouter { display: none; }
 .liens-bas { display: grid; gap: 10px; margin-top: 18px; }
 .liens-bas .lien-bas { display: grid; place-items: center; min-height: 56px; color: var(--doux); font-size: 20px; text-decoration: underline; }
 .liens-bas button { min-height: 56px; border-radius: 14px; background: var(--carte); color: var(--accent); font-size: 20px; font-weight: 600; box-shadow: var(--ombre); }
+/* DOS2, DOS3 (É5) : dossiers en 3 groupes, une barre d'avancement par dossier (texte 20 px et plus, couleurs douces) */
+.dossiers .dossier { padding: 14px 0; border-bottom: 1px solid #ECEAE3; }
+.dossiers .dossier a { display: grid; gap: 6px; color: #3A3F45; text-decoration: none; }
+.dossiers .dossier .t { font-size: 22px; font-weight: 600; }
+.dossiers .dossier .s { font-size: 20px; color: #444A51; }
+.d-rang { display: flex; align-items: center; gap: 12px; }
+.d-barre { flex: 1; height: 12px; border-radius: 6px; background: #ECEAE3; overflow: hidden; }
+.d-barre i { display: block; height: 100%; background: #2F5544; border-radius: 6px; animation: remplir .6s ease-out; }
+.d-compte { font-size: 20px; color: #444A51; white-space: nowrap; }
+.groupe .g-t { font-size: 22px; font-weight: 600; }
+.dossiers .ecrire-obj { width: 100%; min-height: 56px; margin-top: 8px; border-radius: 14px; background: #E4EAF0; color: #2B4F70; font-size: 20px; font-weight: 600; }
+/* ECR4 (É8) : la barre du jour avance, un mot doux « Journée finie » / « Dossier fini » ; moins d'1 s, jamais bloquant, sans son */
+.a-jauge i { transition: width .6s ease-out; }
+.mot-fin { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); margin: 0; padding: 18px 28px; border-radius: 18px; background: #E6EFE9; color: #2F5544; font-size: 26px; font-weight: 600; pointer-events: none; z-index: 30; animation: apparaitre .8s ease-out; }
+@keyframes remplir { from { width: 0; } }
+@keyframes apparaitre { from { opacity: 0; transform: translate(-50%, -40%); } }
+/* MES1 : raisons facultatives, un seul appui, parties seules après 10 s */
+.raisons { position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); max-width: 640px; margin: 0 auto; padding: 14px; border-radius: 18px; background: #F6F5F1; border: 1px solid #ECEAE3; z-index: 25; }
+.raisons .r-t { margin: 0 0 10px; font-size: 20px; color: #444A51; }
+.raisons .r-choix { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.raisons button { min-height: 56px; border-radius: 14px; background: #FFFFFF; color: #3A3F45; font-size: 20px; font-weight: 600; border: 1px solid #ECEAE3; }
+/* QUE6 : le lien du mail ou du document cité ; ECR7 : « N'oublie pas » dans la fiche */
+.q-lien { display: grid; place-items: center; min-height: 56px; margin: 0 0 12px; border-radius: 14px; background: #E4EAF0; color: #2B4F70; font-size: 20px; font-weight: 600; text-decoration: none; }
+.noublie { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: #ECEAE3; color: #3A3F45; font-size: 20px; line-height: 1.4; }
+@media (prefers-reduced-motion: reduce) { .d-barre i, .mot-fin { animation: none !important; } .a-jauge i { transition: none !important; } }

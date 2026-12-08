@@ -2,7 +2,7 @@
 // Outlook web qui redemande de se connecter. Le lien passe par /api/home?op=ouvrirmail&id=… : le serveur convertit
 // l'id du mail en EntryID (Microsoft Graph translateExchangeIds) et la page lance « outlook:<EntryID> », que Windows
 // confie à OUTLOOK.EXE /select (clé HKCU\Software\Classes\outlook posée sur le PC avec l'accord de Franck).
-// Le lien web reste en secours (bouton « Ouvrir sur le web », iPhone inchangé).
+// MAI1 (08/12) : plus jamais de lien Outlook web, ni sur le PC ni sur l'iPhone (appli Outlook, voir ouvrirMail plus bas).
 import { PRENOM } from './_config.js';
 const G = 'https://graph.microsoft.com/v1.0';
 export const BASE_QG = () => process.env.MONQG_URL || 'https://mon-qg.vercel.app';
@@ -63,20 +63,27 @@ export async function entryIdHex(at, id, f = fetch) {
 
 const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// Page qui lance Outlook du PC tout de suite, avec un gros bouton (plan B) et le lien web en secours.
-export function pageOuvrir(hex, web) {
-  const o = 'outlook:' + hex;
+// MAI1 (08/12) : jamais Outlook web. iPhone : appli Outlook sur le mail (ms-outlook://…restID=…, lien non documenté par
+// Microsoft, essai réel RA-6), repli « Ouvrir Outlook » (ms-outlook://) avec les mots à chercher ; PC : Outlook du bureau (outlook:EntryID).
+export const lienIphone = (id) => 'ms-outlook://emails/message/open?restID=' + encodeURIComponent(id);
+export const REPLI_IPHONE = 'ms-outlook://';
+
+// Page qui lance l'appli Outlook tout de suite, avec un gros bouton (plan B) ; sans lien précis : les mots à chercher dans Outlook.
+export function pageOuvrir(hex, objet = '', { lien = hex ? 'outlook:' + hex : '', repli = '' } = {}) {
+  const o = lien;
+  const cherche = objet ? `<p class="c">S’il ne s’ouvre pas sur le mail, cherche dans Outlook : « ${esc(objet)} »</p>` : '';
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ouvrir le mail</title><style>
 body{margin:0;background:#F6F5F1;color:#3a3a38;font:500 24px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
 main{max-width:640px;width:100%;padding:24px;box-sizing:border-box;text-align:center}
 p{margin:0 0 28px}
+p.c{font-size:22px;color:#444A51}
 a.b{display:block;padding:24px;border-radius:18px;background:#dce8f5;color:#24476b;text-decoration:none;font-weight:600;font-size:28px;margin-bottom:20px}
-a.w{color:#5a5a57;font-size:20px}
 </style></head><body><main>
-<p>Le mail s’ouvre dans Outlook.</p>
-<a class="b" id="o" href="${esc(o)}">Ouvrir dans Outlook</a>
-${web ? `<a class="w" href="${esc(web)}">Ouvrir sur le web</a>` : ''}
+<p>${o ? 'Le mail s’ouvre dans Outlook.' : 'Je n’arrive pas à ouvrir ce mail précis dans Outlook.'}</p>
+${o ? `<a class="b" id="o" href="${esc(o)}">Ouvrir dans Outlook</a>` : ''}
+${repli ? `<a class="b" href="${esc(repli)}">Ouvrir Outlook</a>` : ''}
+${cherche}
 </main><script>
 var o=${JSON.stringify(o)};
 // 26/11 : on attend que ${PRENOM} REVIENNE dans le navigateur (après Outlook ou après la question « Ouvrir Outlook ? »)
@@ -84,6 +91,26 @@ var o=${JSON.stringify(o)};
 var parti=false;
 window.addEventListener('blur',function(){parti=true});
 window.addEventListener('focus',function(){if(!parti)return;setTimeout(function(){if(history.length>1)history.back();else try{window.close()}catch(e){}},300)});
-setTimeout(function(){location.href=o},300);
+if(o)setTimeout(function(){location.href=o},300);
 </script></body></html>`;
+}
+
+const MSGID = /^<[^<>\s]{3,300}@[^<>\s]{1,200}>$/;
+/**
+ * MAI1 : la réponse de /api/home?op=ouvrirmail (id du mail ou msgid = numéro <…@…>, QUE6) : { page } ou { statut } si l'entrée est fausse.
+ * @param {URLSearchParams} q @param {{ ua?: string, at?: string|null, appel?: (url: string, o?: any) => Promise<any> }} [o]
+ */
+export async function ouvrirMail(q, { ua = '', at = null, appel = fetch } = {}) {
+  let id = String(q.get('id') || '');
+  const msgid = String(q.get('msgid') || '');
+  if (id ? !ID_OK.test(id) : !MSGID.test(msgid)) return { statut: 400 };
+  const H = { headers: { Authorization: 'Bearer ' + at } }; // sans « ImmutableId » : Graph rend l'id classique (celui de restID et de l'EntryID)
+  let m = null;
+  try {
+    if (at && id) { const r = await appel(G + '/me/messages/' + encodeURIComponent(id) + '?$select=id,subject', H); m = r && r.ok ? await r.json() : null; }
+    if (at && !id) { const r = await appel(G + "/me/messages?$select=id,subject&$top=1&$filter=internetMessageId eq '" + encodeURIComponent(msgid.replace(/'/g, "''")) + "'", H); m = r && r.ok ? ((await r.json()).value || [])[0] || null : null; id = (m && m.id) || ''; }
+  } catch (e) { console.warn('ouvrir le mail :', e.message); }
+  const objet = (m && m.subject) || '';
+  if (/Windows/i.test(ua) && !/Windows Phone/i.test(ua)) return { page: pageOuvrir(id ? await entryIdHex(at, id).catch(() => null) : null, objet) };
+  return { page: pageOuvrir(null, objet, { lien: id ? lienIphone(id) : '', repli: REPLI_IPHONE }) };
 }

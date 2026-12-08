@@ -24,5 +24,11 @@
   "_note": "heures prévues des robots, en UTC, format cron de GitHub (le fichier du robot doit dire la même chose)",
   "tri-mails.yml": "",
   "memoire.yml": ""
+ },
+ "ecran": {
+  "_note": "ligne « N'oublie pas » de la fiche d'une tâche : true (allumée) ou false (éteinte)",
+  "nOubliePas": true,
+  "_note_alias": "dernier jour où les anciens noms d’outils (« mes_projets », champ « projet ») restent acceptés",
+  "finAliasOutils": "2027-01-10"
  }
 }

@@ -4,6 +4,7 @@
 // les liens Tout voir · Dossiers · Agenda, et le gros bouton « Ajouter ». Idées derrière un lien (ECR5), plus de Métriques (ECR6).
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Le rendu de l'accueil (accueil()) se lit aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
+import { pageDossiers, lienQuestion, nOubliePas, montrerRaisons, avancerJour, journeeFinie, motFin } from './jour-plus.js?v=1';
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
@@ -103,7 +104,7 @@ const projet = (p) => `<li class="projet"><a href="${esc(p.lien)}" target="_blan
 const questionHTML = (q) => {
   const origine = [q.qui ? `De ${q.qui}` : 'Question de Mon QG', q.objet ? `« ${q.objet} »` : '', q.quand ? `le ${q.quand}` : ''].filter(Boolean).join(' · ');
   const eff = [q.oui ? `<b>${esc(q.choix_oui || 'Oui')}</b> : ${esc(q.oui)}` : '', q.non && q.choix_non ? `<b>${esc(q.choix_non)}</b> : ${esc(q.non)}` : ''].filter(Boolean).join('<br>');
-  return `<div class="question" data-q="${esc(q.id)}"><p class="qo">${esc(origine)}</p><p class="qt">${esc(q.titre || q.texte)}</p>${q.sous ? `<p class="qs">${esc(q.sous)}</p>` : ''}${eff ? `<p class="qe">${eff}</p>` : ''}<div class="choix">${(q.choix || ['Oui', 'Non']).map((c) => `<button data-choix="${esc(c)}">${esc(c)}</button>`).join('')}</div><button class="pas-claire" data-choix="pas claire">Question pas claire</button></div>`; // QUE4 (08/12) : facultatif, la question est retirée et réécrite
+  return `<div class="question" data-q="${esc(q.id)}"><p class="qo">${esc(origine)}</p><p class="qt">${esc(q.titre || q.texte)}</p>${q.sous ? `<p class="qs">${esc(q.sous)}</p>` : ''}${eff ? `<p class="qe">${eff}</p>` : ''}${lienQuestion(q)}<div class="choix">${(q.choix || ['Oui', 'Non']).map((c) => `<button data-choix="${esc(c)}">${esc(c)}</button>`).join('')}</div><button class="pas-claire" data-choix="pas claire">Question pas claire</button></div>`; // QUE4 (08/12) : facultatif, la question est retirée et réécrite
 };
 const questions = (qs, enPlus) => qs.slice(0, 1).map(questionHTML).join('')
   + (enPlus ? `<p class="vide-l">${enPlus} autre${enPlus > 1 ? 's' : ''} en attente : la suivante viendra après ta réponse</p>` : '');
@@ -245,14 +246,10 @@ const VUES = {
       + (d.agenda && d.agenda !== 'ok' ? '<p class="vide-l">Agenda Outlook injoignable : rendez-vous absents.</p><button class="act outlook-co">Reconnecter Outlook</button>' : '');
   },
   // ECR6 : plus d'écran « Métriques » ; les mesures restent calculées par le serveur (vue « metriques », MES2)
-  // 03/12 (Franck) : il n'y a que des tâches et des DOSSIERS (un objectif de fin, plusieurs tâches). Plus de tri
-  // « Projets / Suivis / À trier » (27/11, remplacé). Un dossier sans objectif de fin montre le bouton pour l'écrire.
-  projets(d) {
-    if (!d.projets) return `<p class="vide-l">${esc(d.erreur || '')}</p>`;
-    const ligne = (p) => projet({ ...p, detail: p.objectif ? `Fini quand : ${p.objectif}` : p.detail }).replace('</li>', p.objectif ? '</li>' : `<button class="ecrire-obj" data-obj="${esc(p.id)}" data-titre="${esc(p.titre)}">Écrire l’objectif de fin</button></li>`);
-    return groupe('Dossiers', d.projets.length, d.projets.length ? `<ul class="liste">${d.projets.map(ligne).join('')}</ul>` : '<p class="vide-l">Aucun.</p>', true)
-      + '<p class="vide-l">Outlook ne répond plus, ou Mon QG demande de nouveaux droits ?</p><button class="act outlook-co">Reconnecter Outlook</button>';
-  },
+  // 03/12 (Franck) : il n'y a que des tâches et des DOSSIERS (un objectif de fin, plusieurs tâches). Un dossier sans objectif
+  // de fin montre le bouton pour l'écrire. DOS2, DOS3 (08/12) : 3 groupes (En cours, En attente, Pas commencés), une barre chacun.
+  projets: (d) => pageDossiers(d)
+    + '<p class="vide-l">Outlook ne répond plus, ou Mon QG demande de nouveaux droits ?</p><button class="act outlook-co">Reconnecter Outlook</button>',
   idees(d) {
     if (!d.idees) return `<p class="vide-l">${esc(d.erreur || '')}</p>`;
     const business = d.idees.filter((i) => i.genre === 'Idée business');
@@ -304,15 +301,18 @@ function idMail(lien) {
   let id = m[1]; try { id = decodeURIComponent(id); } catch { /* tel quel */ }
   return id.replace(/\//g, '-').replace(/\+/g, '_');
 }
-function ouvrirMail(lien) {
+// MAI1 (08/12) : jamais Outlook web. Sans id lisible : l'appli Outlook s'ouvre (téléphone) ; sinon la page de Mon QG choisit.
+export function lienOuvrirMail(lien, ua = '') {
   const id = idMail(lien);
-  const ua = navigator.userAgent;
-  if (id && /Windows/.test(ua)) { window.open(location.origin + '/api/home?op=ouvrirmail&id=' + encodeURIComponent(id), '_blank', 'noopener'); return; }
-  if (/iPhone|iPad|iPod|Android/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
-    window.location.href = id ? 'ms-outlook://emails/message/open?restID=' + encodeURIComponent(id) : 'ms-outlook://';
-    return;
-  }
-  window.open(lien, '_blank', 'noopener');
+  if (/\/api\/home\?op=ouvrirmail/.test(String(lien || ''))) return lien;
+  if (/iPhone|iPad|iPod|Android/.test(ua)) return id ? 'ms-outlook://emails/message/open?restID=' + encodeURIComponent(id) : 'ms-outlook://';
+  return id ? '/api/home?op=ouvrirmail&id=' + encodeURIComponent(id) : null;
+}
+function ouvrirMail(lien) {
+  const ua = navigator.userAgent + (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 ? ' iPad' : '');
+  const vers = lienOuvrirMail(lien, ua);
+  if (!vers) { toast('Je n’arrive pas à ouvrir ce mail : cherche-le dans Outlook'); return; }
+  if (/^ms-outlook:/.test(vers)) window.location.href = vers; else window.open(vers, '_blank', 'noopener');
 }
 
 function actionsDe(li) {
@@ -327,7 +327,8 @@ function actionsDe(li) {
   // 03/12 (Franck) : une tâche ou relance venue d'un mail doit pouvoir ouvrir ce mail
   if (li.dataset.mail) choix.unshift(['ouvrir_mail', 'Ouvrir le mail']);
   if (li.dataset.mail && genre === 'tache') choix.splice(1, 0, ['brouillon_reponse', 'Préparer la réponse (brouillon)']);
-  feuille(`<p class="ft">${esc(titre)}</p><div id="notes"></div>${choix.map(([a, t, c]) => `<button class="act ${c || ''}" data-a="${a}">${t}</button>`).join('')}`);
+  const donnee = [...(etat.donnees.lignes || []), ...(Array.isArray(etat.donnees.groupes) ? etat.donnees.groupes : []).flatMap((g) => g.cartes || [])].find((x) => x.id === id); // ECR7
+  feuille(`<p class="ft">${esc(titre)}</p>${nOubliePas(donnee, etat.donnees.n_oublie_pas)}<div id="notes"></div>${choix.map(([a, t, c]) => `<button class="act ${c || ''}" data-a="${a}">${t}</button>`).join('')}`);
   // commentaires déjà notés sur cette tâche ou relance (les plus récents en bas)
   api('&vue=notes&id=' + encodeURIComponent(id)).then((r) => { const n = $('#notes'); if (n && r.notes && r.notes.length) n.innerHTML = `<ul class="notes">${r.notes.slice(-5).map((x) => `<li><b>${esc(x.jour ? x.jour.slice(8, 10) + '/' + x.jour.slice(5, 7) : '')}</b> ${esc(x.texte)}</li>`).join('')}</ul>`; }).catch(() => {});
   $('#feuille').onclick = async (e) => {
@@ -411,10 +412,13 @@ function actionsDe(li) {
     if (act === 'deplacer') corps.date = val || null;
     if (act === 'relance_reporter') corps.date = val;
     li.classList.add('partie');
-    await action(corps);
+    const r = await action(corps);
     charger();
+    raisonsApres(r, id, genre); // MES1 : après Effacer, Abandonner, Reçu
   };
 }
+// MES1 : la raison facultative proposée par le serveur (un appui, 10 s ; sans appui = « non classé », déjà écrit)
+const raisonsApres = (r, id, genre) => { if (r && r.raisons) montrerRaisons(r.raisons, (raison) => action({ action: 'raison', id, genre, raison })); };
 
 async function faite(li) {
   li.classList.add('cochee');
@@ -422,7 +426,11 @@ async function faite(li) {
   const r = await action({ action: 'faite', id }, null);
   if (!r || r.ok === false) { li.classList.remove('cochee'); return; } // audit 03/12 : jamais « Fait » si ça a échoué
   toast('Fait', async () => { await action({ action: 'annuler', id }, 'Remis'); charger(); });
-  setTimeout(() => charger(), 700);
+  // ECR4 (É8) : le compteur et la barre du jour avancent (moins d'1 s) ; « Dossier fini », « Journée finie » une fois ; sans son
+  if (r.dossier_fini) motFin('Dossier fini');
+  if (avancerJour() && etat.donnees) { const j = etat.donnees.aujourdhui; setTimeout(() => journeeFinie(j), r.dossier_fini ? 1200 : 0); }
+  raisonsApres(r, id, 'tache');
+  setTimeout(() => charger(), 900);
 }
 
 function ajouter() {
