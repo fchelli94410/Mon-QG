@@ -1,0 +1,65 @@
+// 08/12 (n° 2) : fiche d'un fichier lue dans la base, par identifiant ou par nom ; lecture seule
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ficheDuFichier, MAX_FICHES } from '../api/_pieces_taux.js';
+import { depotMemoire, CLE_FACTURE } from '../api/_pieces.js';
+import { CLE_CONTROLE } from '../api/_facture_controle.js';
+import { OUTILS } from '../api/_outils_notes.js';
+
+const fiche = { id: 'A1', nom: 'TEST - Tiime - facture reçue.pdf', dossier: 'FCI/214', source: 'contenu', lu_le: '2026-12-08T09:00:00Z', fournisseur: 'Fournisseur Test & Fils SAS', type_doc: 'frais|note', periode: '2026-10', montant_centimes: 14814, bien: 'fci:frais', confiance: 0.9, erreur: null };
+
+test('par identifiant : fiche, facture et contrôle gardés', async () => {
+  const d = depotMemoire([fiche, { id: 'B2', nom: 'autre.pdf' }]);
+  await d.etatEcrire(CLE_FACTURE + 'A1', { numero: 'FX-2026-0042', ttc: 14814 });
+  await d.etatEcrire(CLE_CONTROLE + 'A1', { client: { statut: 'non_lu' }, alertes: [], infos: ['client non lu'], societe: 'fci' });
+  const r = await ficheDuFichier({ id: 'A1' }, d);
+  assert.equal(r.trouve, 1);
+  const f = r.fiches[0];
+  assert.equal(f.fournisseur, 'Fournisseur Test & Fils SAS');
+  assert.equal(f.montant, '148,14 €');
+  assert.equal(f.facture.numero, 'FX-2026-0042');
+  assert.equal(f.facture.ttc, '148,14 €');
+  assert.deepEqual(f.controle.infos, ['client non lu']);
+});
+
+test('par nom, sans accent ni casse ; plusieurs fichiers', async () => {
+  const d = depotMemoire([fiche, { ...fiche, id: 'C3', dossier: 'Chelsy/224' }, { id: 'B2', nom: 'autre.pdf' }]);
+  const r = await ficheDuFichier({ nom: 'tiime - FACTURE recue' }, d);
+  assert.equal(r.trouve, 2);
+  assert.deepEqual(r.fiches.map((x) => x.id).sort(), ['A1', 'C3']);
+});
+
+test('au plus 10 fiches, le reste compté', async () => {
+  const d = depotMemoire(Array.from({ length: 13 }, (_, i) => ({ ...fiche, id: 'X' + i })));
+  const r = await ficheDuFichier({ nom: 'tiime' }, d);
+  assert.equal(r.trouve, MAX_FICHES);
+  assert.equal(r.autres_non_montres, 3);
+});
+
+test('rien trouvé = pas encore lu ; demande vide refusée', async () => {
+  const d = depotMemoire([]);
+  assert.match((await ficheDuFichier({ id: 'ZZ' }, d)).message, /pas encore lu/);
+  assert.ok((await ficheDuFichier({ nom: 'ab' }, d)).erreur);
+  assert.ok((await ficheDuFichier({}, d)).erreur);
+});
+
+test('rien n’est écrit', async () => {
+  const d = depotMemoire([fiche]);
+  let ecrit = 0; d.ecrire = async () => { ecrit++; }; d.etatEcrire = async () => { ecrit++; };
+  await ficheDuFichier({ nom: 'tiime' }, d);
+  assert.equal(ecrit, 0);
+});
+
+test('outil MCP fiche_fichier en lecture seule', () => {
+  const o = OUTILS.find((x) => x.name === 'fiche_fichier');
+  assert.ok(o);
+  assert.equal(o.annotations.readOnlyHint, true);
+});
+
+test('panne de la base sur la facture = dite, jamais une absence', async () => {
+  const d = depotMemoire([fiche]);
+  d.etatLire = async () => { throw new Error('base 503'); };
+  const f = (await ficheDuFichier({ id: 'A1' }, d)).fiches[0];
+  assert.match(f.facture, /non lu : base 503/);
+  assert.match(f.controle, /non lu/);
+});
