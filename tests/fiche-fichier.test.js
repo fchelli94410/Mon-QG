@@ -63,3 +63,15 @@ test('panne de la base sur la facture = dite, jamais une absence', async () => {
   assert.match(f.facture, /non lu : base 503/);
   assert.match(f.controle, /non lu/);
 });
+
+test('op robot pieces-fiche : réservée au robot GitHub, sans OneDrive', async () => {
+  const { OPS_ROBOTS, opRobot } = await import('../api/_home_ops.js');
+  assert.ok(OPS_ROBOTS.includes('pieces-fiche'));
+  let code = null, jeton = 0;
+  const send = (_r, c) => { code = c; };
+  await opRobot('pieces-fiche', { url: '/api/home?op=pieces-fiche&nom=tiime' }, {}, { send, vientDeGithub: async () => false });
+  assert.equal(code, 401);
+  await opRobot('pieces-fiche', { url: '/api/home?op=pieces-fiche&nom=ab' }, {}, { send, vientDeGithub: async () => true, jetonServeur: async () => { jeton++; return 'x'; } });
+  assert.equal(code, 200);
+  assert.equal(jeton, 0, 'aucun jeton OneDrive demandé');
+});
