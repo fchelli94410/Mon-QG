@@ -131,3 +131,19 @@ test('dépôt OneDrive en échec : le mail n\'avance pas, passage non noté', as
     assert.equal(mem.m.get('imap:fci').dernierUid, 0);
   } finally { srv.close(); }
 });
+
+test('relecture 08/12 : autre pièce au même nom = rangée avec le numéro du mail ; date du mail illisible = laissée, jamais devinée', async () => {
+  const sansDate = Buffer.from(mail('Facture', [{ nom: 'facture.pdf', type: 'application/pdf', contenu: PDF }]).toString('latin1').replace(/Date: [^\r]*\r\n/, ''), 'latin1');
+  const { srv, port } = await fauxServeur({ 3: mail('Facture', [{ nom: 'facture.pdf', type: 'application/pdf', contenu: PDF }]), 5: sansDate });
+  const depots = [], notes = [];
+  try {
+    const r = await lireBoiteImap(BOITE, { env: { QG_IMAP_FCI_MDP: 'secret"\\1' }, connecter: (x) => ouvrir({ ...x, hote: '127.0.0.1', port, tls: false }), ...memoire(),
+      deposer: async (c) => { depots.push(c); return depots.length === 1 ? 'conflit' : 'ok'; }, noter: async (b) => { notes.push(b); }, maintenant: Date.parse('2026-12-08T03:00:00Z') });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(depots.length, 2);
+    assert.match(depots[1], /2026-11-03 - Free Pro - facture \(mail 3\) - FCI\.pdf$/);
+    assert.deepEqual(r.ranges, [depots[1]]);
+    assert.equal(r.laisses.length, 1); assert.equal(r.laisses[0].uid, 5); assert.match(r.laisses[0].raison, /date du mail illisible/);
+    assert.ok(!depots.some((c) => /2026-12-08/.test(c)), 'aucune date devinée');
+  } finally { srv.close(); }
+});
