@@ -17,15 +17,17 @@ const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8')
 const LONG = 'Description inventée très longue '.repeat(10) + 'https://exemple.test/page?a=1&b=2';
 const tache = (i, o = {}) => ({ genre: 'tache', id: 't' + i, titre: `Tâche inventée numéro ${i} avec un titre assez long pour passer à la ligne`, detail: LONG, date: AUJ, retard: 0, ...o });
 
-test('Sous-ligne : dossier · heure · retard, jamais la description ; petite icône si note ou lien', () => {
+test('Sous-ligne (relecture DA 09/12) : heure · dossier · genre, jamais la description ; icône de note APRÈS le titre', () => {
   const s = sousLigne(tache(1, { dossier: 'Dossier inventé', heure: '15:00', retard: 2 }));
-  assert.match(s, /Dossier inventé · 15 h 00 · <span class="retard">En retard de 2 jours<\/span>/);
-  assert.doesNotMatch(s, /Description inventée|exemple\.test/, 'la description reste dans la carte');
-  assert.match(s, /^<svg class="i mini"/, 'icône de note ou de lien');
+  assert.equal(s, '15 h 00 · Dossier inventé · <span class="retard">En retard de 2 jours</span>');
+  assert.doesNotMatch(s, /Description inventée|exemple\.test|<svg/, 'ni description ni icône dans la sous-ligne');
+  assert.match(sousLigne(tache(1, { retard: 2 }), { enRetard: true }), /<span class="retard">Depuis 2 jours<\/span>/, 'pas de « En retard » dans la section En retard');
+  assert.doesNotMatch(sousLigne(tache(1, { retard: 2 }), { enRetard: true }), /En retard/);
   assert.equal(sousLigne(tache(2, { detail: '' })), '', 'rien à dire : pas de sous-ligne');
   assert.equal(sousLigne(tache(3)), '', 'une note seule : pas de sous-ligne vide…');
-  assert.match(accueil({ aujourdhui: AUJ, lignes: [tache(3)], fait: 0 }), /<span class="t"><svg class="i mini"[^]*?Tâche inventée numéro 3/, '… l’icône passe devant le titre');
-  assert.match(sousLigne({ genre: 'relance', id: 'r', contact: 'Société Exemple', retard: 0 }), /Relance · Société Exemple/);
+  assert.match(accueil({ aujourdhui: AUJ, lignes: [tache(3)], fait: 0 }), /<span class="t">Tâche inventée numéro 3[^<]*<svg class="i note-ic"/, '… l’icône vient après le titre');
+  assert.match(lire('public/v4.css'), /\.a4 \.tache \.t svg\.note-ic \{[^}]*width: 13px[^}]*opacity: \.55/, 'icône discrète : 13 px, opacité .55');
+  assert.equal(sousLigne({ genre: 'relance', id: 'r', contact: 'Société Exemple', retard: 0, heure: '9:00' }), '9 h 00 · Relance · Société Exemple');
   const html = accueil({ aujourdhui: AUJ, lignes: [tache(1)], fait: 0 });
   assert.doesNotMatch(html, /Description inventée/, 'aucune description dans l’accueil');
 });
@@ -43,15 +45,18 @@ test('« En retard (n) » : ouvert jusqu’à 3, replié au-delà ; le choix gar
   m.set('qg_retard_ouvert', '0'); assert.equal(retardOuvertGarde(st), false);
 });
 
-test('8 tâches au plus, puis « Voir les N autres » ; les suivantes restent dans la liste (compteurs, cases, Annuler)', () => {
+test('8 tâches au plus, puis « Voir les N autres » (recompté) ; les suivantes restent dans la liste (compteurs, cases, Annuler)', () => {
   const onze = Array.from({ length: 11 }, (_, i) => tache(i));
   const h = listeAFaire(onze);
   assert.match(h, /class="liste afaire-liste jour-liste repliee"/);
   assert.match(h, /<button class="voir-plus" data-voir-plus>Voir les 3 autres<\/button>/);
-  assert.equal([...h.matchAll(/<li class="ligne tache"/g)].length, 11, 'rien n’est retiré du DOM');
+  assert.equal([...h.matchAll(/<li class="ligne tache/g)].length, 11, 'rien n’est retiré du DOM');
+  assert.equal([...h.matchAll(/<li class="ligne tache au-dela"/g)].length, 3, 'les 3 dernières attendent « Voir les 3 autres »');
   assert.equal(MAX_A_FAIRE, 8);
-  assert.doesNotMatch(listeAFaire(onze.slice(0, 8)), /voir-plus|repliee/);
-  assert.match(lire('public/v4.css'), /\.a4 \.jour-liste\.repliee > \.tache:nth-child\(n\+9\) \{ display: none; \}/);
+  assert.doesNotMatch(listeAFaire(onze.slice(0, 8)), /voir-plus|repliee|au-dela/);
+  assert.match(listeAFaire(onze.slice(0, 9)), />Voir l’autre</);
+  assert.match(lire('public/v4.css'), /\.a4 \.jour-liste\.repliee > \.tache\.au-dela \{ display: none; \}/);
+  assert.match(lire('public/accueil.js'), /vivantes\.forEach\(\(li, i\) => li\.classList\.toggle\('au-dela', i >= MAX_A_FAIRE\)\)/, 'après Fait : toujours 8 visibles, N recompté');
 });
 
 test('Carte dépliée : la note complète avec liens sûrs, le dossier, le mail ; actions selon le genre ; jamais de suppression', () => {
@@ -59,7 +64,10 @@ test('Carte dépliée : la note complète avec liens sûrs, le dossier, le mail 
   assert.match(c, /<a href="https:\/\/exemple\.test\/page\?a=1&amp;b=2" target="_blank" rel="noopener">/, 'adresse web cliquable');
   assert.match(c, /Rattachée à : <b>Dossier inventé<\/b>/);
   assert.match(c, /data-p="mail"[\s\S]*Ouvrir le mail/);
-  for (const a of ['fait', 'tard', 'date', 'dossier', 'archiver']) assert.match(c, new RegExp(`data-p="${a}"`));
+  for (const a of ['fait', 'tard', 'date', 'dossier', 'fiche', 'archiver']) assert.match(c, new RegExp(`data-p="${a}"`));
+  assert.match(c, /class="p-act large" data-p="fait"/, 'Fait sur toute la largeur'); assert.match(c, /class="p-act efface" data-p="archiver"/, 'Archiver discret');
+  assert.match(carteHTML(tache(2, { date: AUJ }), AUJ), /<p class="p-infos">Aujourd’hui<\/p>/, 'Aujourd’hui au lieu de la date du jour');
+  assert.match(lire('public/v4.css'), /\.a4 \.tache\.ouverte \.s \{ display: none; \}/, 'la sous-ligne se cache quand la carte est ouverte');
   assert.doesNotMatch(c, /Supprimer|data-p="effacer"/);
   const rel = carteHTML({ genre: 'relance', id: 'r1', contact: 'Société Exemple' });
   assert.match(rel, /data-p="recu"[\s\S]*Reçu/); assert.match(rel, /Contact : Société Exemple/);
@@ -89,6 +97,21 @@ test('Serveur : heure et nom du dossier sur chaque ligne, sans lire Notion (DOS1
   assert.equal(lignes[0].dossier, 'Dossier inventé', 'ids avec ou sans tirets');
   assert.equal(lignes[1].heure, '15:00');
   assert.equal(lignes[2].dossier, undefined, 'seulement les tâches');
+});
+
+test('Noms des dossiers sans passer par la page Dossiers (relecture DA 09/12) : fiches du cœur, renommage suivi, cache tenu', async () => {
+  const base = baseMemoire({});
+  const fiche = (id, titre) => ({ id, properties: { Type: { select: { name: 'Projet' } }, 'Élément': { title: [{ plain_text: titre }] } } });
+  await base.etatEcrire('fiche:dddd-0001', fiche('dddd-0001', 'Dossier inventé du cœur'));
+  const d = { taches: [{ id: 'a', dossier_id: 'dddd0001' }] };
+  const l1 = [{ genre: 'tache', id: 'a', detail: '' }];
+  await avecInfos(l1, d, base);
+  assert.equal(l1[0].dossier, 'Dossier inventé du cœur', 'nom lu dans les fiches du cœur, jamais dans Notion');
+  assert.equal((await nomsConnus(base))[Object.keys(await nomsConnus(base))[0]], 'Dossier inventé du cœur', 'gardé dans le cache');
+  await base.etatEcrire('fiche:dddd-0001', fiche('dddd-0001', 'Dossier inventé renommé'));
+  const l2 = [{ genre: 'tache', id: 'a', detail: '' }];
+  await avecInfos(l2, d, base); // au pouls suivant
+  assert.equal(l2[0].dossier, 'Dossier inventé renommé', 'renommage suivi sans rien faire');
 });
 
 test('Changer de dossier : le cœur puis _cascade.modifierItem ; aucun PATCH direct vers Notion', async () => {

@@ -24,7 +24,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 process.env.TEST_SANS_RESEAU = '1';
 
 // ---------- une journée inventée ----------
-const auj = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+const jourDeParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+let auj = jourDeParis(); // recalculé à chaque monde neuf : un passage de minuit pendant les essais ne fausse rien
 const maintenant = new Date().toISOString();
 const base = baseMemoire({
   qg_taches: [
@@ -145,6 +146,7 @@ try {
   }
   // ---------- gestes (relecture du lot 1) : une base neuve par cas ----------
   const nouveauMonde = (rdv = []) => {
+    auj = jourDeParis();
     const bm = baseMemoire({
       qg_taches: [
         { id: 't1', statut: 'ouverte', titre: 'Tâche inventée en retard', date: ajouterJours(auj, -2), cree_le: maintenant },

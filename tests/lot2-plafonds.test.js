@@ -1,0 +1,27 @@
+// Lot 2, contrôle X-2 : plafonds de lignes des fichiers du lot (700 ; index.js 820) et api/home.js inchangé depuis le départ
+// du lot (même empreinte git qu'au commit de départ ; test sauté si git n'est pas là).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+
+const RACINE = new URL('../', import.meta.url);
+const lignes = (f) => fs.readFileSync(new URL(f, RACINE), 'utf8').split('\n').length;
+const DEPART = '79c91b82'; // départ de ce lot : la liste « À faire » en ligne (home.js a reçu depuis des lignes de main, hors lot)
+
+test('X-2 : fichiers du lot 2 sous leur plafond', () => {
+  const plafonds = {
+    'public/tout.js': 700, 'public/fiche.js': 700, 'public/ajouter.js': 700, 'public/carte.js': 700, 'public/pages-v4.css': 700,
+    'api/_coeur/toutVue.js': 700, 'api/_coeur/ficheVue.js': 700, 'api/_coeur/comprendreVue.js': 700, 'api/_coeur/ligneInfos.js': 700,
+    'api/_coeur/api.js': 700, 'api/_coeur/index.js': 820, 'public/jour.js': 700, 'public/accueil.js': 700
+  };
+  const trop = Object.entries(plafonds).filter(([f, max]) => lignes(f) > max).map(([f, max]) => `${f} : ${lignes(f)} > ${max}`);
+  assert.deepEqual(trop, []);
+});
+
+test('X-2 : api/home.js inchangé depuis le départ du lot', (t) => {
+  const git = (...a) => execFileSync('git', a, { cwd: new URL('.', RACINE), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  let avant;
+  try { avant = git('rev-parse', `${DEPART}:api/home.js`); } catch { t.skip('git ou le commit de départ absent'); return; }
+  assert.equal(git('hash-object', 'api/home.js'), avant);
+});

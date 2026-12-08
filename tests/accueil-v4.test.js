@@ -83,7 +83,7 @@ test('ECR1, TAC8 : toutes les tâches du jour, dans l’ordre du serveur, puis �
   // 08/12 (modèle Things) : les retards regroupés dans « En retard (n) », puis les autres ; chaque groupe dans l'ordre du serveur, rien d'absent
   const retard = (l) => Number(l.retard) > 0;
   assert.deepEqual(ids, [...v.lignes.filter(retard), ...v.lignes.filter((l) => !retard(l))].map((l) => l.id), 'ordre du serveur dans chaque groupe, rien d’absent');
-  assert.match(html, /En retard de 2 jours/, 'le retard en clair');
+  assert.match(html, /<span class="retard">Depuis 2 jours<\/span>/, 'le retard en clair (sans redire « En retard » dans sa section, relecture DA 09/12)');
   assert.ok(html.indexOf('afaire-liste') < html.indexOf('faites-liste'), '« Faites » après « À faire »');
   assert.match(texte(html), /Faites Faite inventée Autre faite/);
   assert.match(html, /aria-label="Cocher : Poster le colis inventé"/, 'VoiceOver : la case dit ce qu’elle coche');
@@ -122,7 +122,7 @@ test('Rendez-vous proche : le prochain à heure fixe d’aujourd’hui, à l’h
 
 test('ECR15 : seulement les tailles de texte permises (16 à 44 pt, et 17 pt pour les lignes), base FIXE 17 px, mode grand dès 22 px', () => {
   const css = lire('public/v4.css');
-  // 08/12 (Franck, modèle Things) : titre des lignes en 17 px (1rem) ; la base ne suit plus la taille de texte de l'iPhone
+  // 08/12 (décision de l’utilisateur, modèle Things) : titre des lignes en 17 px (1rem) ; la base ne suit plus la taille de texte de l'iPhone
   const REM = ['0.941', '1', '1.118', '1.294', '1.529', '1.765', '2', '2.588'], PX = ['16', '17', '19', '22', '26', '30', '34', '44'];
   const tailles = [...css.matchAll(/font-size:\s*([^;}]+)/g), ...css.matchAll(/font:\s*(?:\d{3}\s+)?([\d.]+(?:rem|px))/g)].map((m) => m[1].trim());
   assert.ok(tailles.length > 30, `${tailles.length} tailles lues`);
@@ -196,12 +196,21 @@ test('jour.js et les versions : accueil v4 branché, fichiers dans sw.js, numér
   assert.ok(v && sw.includes(`'/accueil.js?v=${v}'`), 'accueil.js : même version dans jour.js et sw.js');
   const vc = html.match(/\/v4\.css\?v=(\d+)/)?.[1];
   assert.ok(vc && sw.includes(`'/v4.css?v=${vc}'`), 'v4.css : même version dans index.html et sw.js');
-  assert.match(js, /document\.body\.classList\.toggle\('v4', vue === 'jour'\)/);
+  assert.match(js, /document\.body\.classList\.toggle\('v4', vue === 'jour' \|\| vue === 'faire'\)/);
+  for (const f of ['tout', 'fiche', 'ajouter']) {
+    const vf = js.match(new RegExp(`from '\\./${f}\\.js\\?v=(\\d+)'`))?.[1];
+    assert.ok(vf && sw.includes(`'/${f}.js?v=${vf}'`), `${f}.js : même version dans jour.js et sw.js`);
+  }
+  const vp = html.match(/\/pages-v4\.css\?v=(\d+)/)?.[1];
+  assert.ok(vp && sw.includes(`'/pages-v4.css?v=${vp}'`), 'pages-v4.css : même version dans index.html et sw.js');
+  const vj = html.match(/\/jour\.js\?v=(\d+)/)?.[1];
+  assert.ok(vj && sw.includes(`'/jour.js?v=${vj}'`), 'jour.js : même version dans index.html et sw.js');
   assert.match(js, /squeletteAccueil\(\)/, 'squelette pendant la lecture');
   assert.match(js, /cocher\(li\)/);
   assert.match(js, /motFin\('Dossier fini'\)/);
   assert.match(js, /journeeFinie\(j\)/);
   assert.ok(js.split('\n').length <= 700, 'jour.js sous 700 lignes');
+  assert.ok(js.split('\n').length < 698, 'lot 2 : jour.js a baissé (698 au départ)');
   assert.ok(lire('public/accueil.js').split('\n').length <= 700, 'accueil.js sous 700 lignes');
 });
 
@@ -236,7 +245,8 @@ test('G1, M1, M3, M7, M8 : minuteurs gardés sur la ligne, un seul envoi, Annule
   assert.doesNotMatch(j, /date: 'demain' \}, null\)/);
   assert.match(j, /li\.inert = true/);
   assert.doesNotMatch(j, /action\(\{ action: 'relance_reponse', id: li\.dataset\.id \}, 'Réglé'\)/, 'M7 : plus de fermeture en un appui');
-  assert.match(j, /envoyerFile\(\)\.finally\(\(\) => charger\('jour'\)\)/, 'G3 : la file part au démarrage');
+  // G3 : la file part au démarrage ; lot 2 : l'accueil se lit sans l'attendre, puis se relit si des gestes sont partis
+  assert.match(j, /charger\('jour'\);[^\n]*\n\s*envoyerFile\(\)\.then\(\(n\) => \{ if \(n\) charger\(etat\.vue/, 'G3 : la file part au démarrage');
 });
 
 test('F10, F-4, F-5 : un geste refusé (4xx) quitte la file ; au 1er 401, panne ou 5xx, arrêt et ordre gardé', async () => {

@@ -2,7 +2,7 @@
 // Lecture : GET ?op=coeur&vue=jour|semaine|attente|echeances|unjour|mois[&mois=AAAA-MM]
 // Écriture : POST ?op=coeur { action, ... } — toujours par le point d'écriture unique (index.js).
 
-import { coeur, preparerRendezVous, verifierRendezVous } from './index.js';
+import { coeur, verifierRendezVous } from './index.js';
 import { effets, quandLisible, ouiNon } from './guichet.js';
 import { texteMemesTaches } from './questionsForme.js';
 import { PAS_CLAIRE } from './questionsFile.js';
@@ -43,7 +43,7 @@ export const lecteurs = {
   projets: async () => (await import('./notion.js')).lireProjets(),
   idees: async () => (await import('./notion.js')).lireIdees(),
   ia: null, // tests : remplace l'appel au modèle qui comprend les phrases
-  cascade: /** @type {null | ((id: string, body: any) => Promise<any>)} */ (null) // tests : remplace _cascade.modifierItem (changement de dossier)
+  rdv: undefined, cascade: /** @type {null | ((id: string, body: any) => Promise<any>)} */ (null) // tests : faux Graph de poserRendezVous (lot 2), faux _cascade.modifierItem (changement de dossier)
 };
 
 // Rendez-vous Outlook du jour (ou de la semaine). Sans connexion Outlook (version de test), la liste est vide
@@ -228,6 +228,9 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const synchro = vue === 'jour' && params.attendre ? synchroSiBesoin(c, { attendre: params.attendre }) : null;
   // DON1 (D3, 08/12) : base illisible = « je n'arrive pas à lire tes données » (écran entier), jamais une liste vide
   const d = await donnees(c).catch((e) => { throw Object.assign(new Error('Je n’arrive pas à lire tes données. Réessaie dans un moment.'), { manque: [{ source: 'D3', texte: 'Je n’arrive pas à lire tes données.' }], cause: e }); });
+  // lot 2 : Tout voir (toutVue.js) et fiche d'une tâche (ficheVue.js), sans la file des questions
+  if (vue === 'tout') return (await import('./toutVue.js')).vueTout(c, d, auj, { idees: lecteurs.idees });
+  if (vue === 'fiche') return (await import('./ficheVue.js')).vueFiche(c, d, String(params.id || ''), auj, { projets: lecteurs.projets, nOubliePas: (await import('../_reglages_ecran.js')).nOubliePas() });
   // 04/12 (règles B, C, D) : le guichet vérifie chaque question ouverte (réponse déjà écrite → « Traité », doublons réunis)
   // puis la file est rangée par urgence ; UNE seule question est montrée, la suivante vient après la réponse.
   const file = ['notes', 'mois', 'metriques', 'programme', 'projets', 'dossiers', 'idees'].includes(vue) ? [] : await fileQuestions(c, d, { plan: true });
@@ -503,8 +506,10 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       const r = await c.objectifDossier(a.id, a.texte);
       return r.action === 'refus' ? { ok: false, message: 'Objectif vide' } : { ok: true, message: 'Objectif noté' };
     }
-    case 'dossier_tache': return (await import('./ligneInfos.js')).changerDossier(c, a.id, a.dossier_id || null, { modifier: lecteurs.cascade, nom: a.nom ? String(a.nom).slice(0, 120) : null }); // carte dépliée (Q6)
-    case 'ajouter': return ajouter(c, String(a.texte || ''), auj, { comprendreAvec: lecteurs.ia });
+    case 'ajouter': return ajouter(c, String(a.texte || ''), auj, { comprendreAvec: lecteurs.ia, fuseau: fuseauDe(a.fuseau) });
+    // lot 2 (feuille Ajouter) : les puces « Je le range ainsi », sans rien écrire ; changer de dossier (Q6, par _cascade, carte et fiche)
+    case 'comprendre': return (await import('./comprendreVue.js')).comprendrePhrase(String(a.texte || ''), auj, { ia: lecteurs.ia, fuseau: fuseauDe(a.fuseau), projets: lecteurs.projets });
+    case 'dossier_tache': return (await import('./ligneInfos.js')).changerDossier(c, a.id, a.dossier_id || null, { modifier: lecteurs.cascade, nom: a.nom ? String(a.nom).slice(0, 120) : null });
     default: return { ok: false, message: 'Action inconnue' };
   }
 }
@@ -533,19 +538,8 @@ async function evenementsDu(at, de, a) {
 }
 const hh = (x) => x.replace(':', ' h ').replace(' h 00', ' h');
 
-async function faireRdv(a) {
-  const at = await outlook();
-  if (!at) return 'Agenda Outlook injoignable : rendez-vous pas ajouté';
-  const existants = await evenementsDu(at, a.date, a.date);
-  if (!existants) return 'Outlook ne répond pas : rendez-vous pas ajouté';
-  const v = verifierRendezVous(existants, a);
-  if (v.action === 'existe') return `Déjà dans l'agenda : ${v.evenement.titre}`;
-  if (v.action === 'chevauchement') return `Pas ajouté : « ${v.evenement.titre} » occupe déjà ce créneau.${v.libre ? ` Libre à ${hh(v.libre)}.` : ''}`;
-  const prep = preparerRendezVous(a);
-  const r = await fetch('https://graph.microsoft.com/v1.0/me/events', { method: 'POST', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json' }, body: JSON.stringify(prep.graph) });
-  if (!r.ok) return `Outlook a refusé (${r.status}) : rendez-vous pas ajouté`;
-  return `C'est fait : ${prep.titre}, ${fmt(a.date)} à ${hh(a.heure)}`;
-}
+// AGE1 (lot 2) : le fuseau de l'appareil (« Asia/Bangkok »…), sinon l'heure dite est celle de Paris
+const fuseauDe = (f) => (typeof f === 'string' && /^[A-Za-z0-9_+/-]{1,64}$/.test(f) ? f : null);
 
 async function deplacerRdv(a, auj) {
   const at = await outlook();
@@ -576,21 +570,23 @@ async function deplacerRdv(a, auj) {
  * @param {any} c
  * @param {string} texte
  * @param {string} auj
- * @param {{ comprendreAvec?: any }} [opts]
+ * @param {{ comprendreAvec?: any, fuseau?: string | null }} [opts]
  */
-async function ajouter(c, texte, auj, { comprendreAvec } = {}) {
+async function ajouter(c, texte, auj, { comprendreAvec, fuseau = null } = {}) {
   texte = String(texte || '').trim();
   if (!texte) return { ok: false, message: 'Rien à ajouter' };
-  const { comprendre } = await import('./oral.js');
+  const C = await import('./comprendreVue.js');
   const { copierTache, copierRelance } = await import('./miroir.js');
-  const { actions } = /** @type {{ actions: any[] }} */ (await comprendre(texte, auj, comprendreAvec ? { ia: comprendreAvec } : {}));
+  const [{ actions }, projets] = await Promise.all([C.comprendreVite(texte, auj, { ia: comprendreAvec }), lecteurs.projets().catch(() => null)]); // rien compris : une tâche
+  const dossier = C.dossierDe(texte, projets), range = [];
   const dits = [];
   let question = false;
   for (const a of actions) {
-    if (a.genre === 'rdv') dits.push(await faireRdv(a));
+    if (a.genre === 'rdv') { const r = await C.rdvDicte(c, a, { fuseau, deps: lecteurs.rdv, copier: copierTache }); dits.push(r.message); if (r.range) range.push(r.range); if (r.question) question = true; }
     else if (a.genre === 'deplacer_rdv') dits.push(await deplacerRdv(a, auj));
     else if (a.genre === 'tache') {
-      const r = await c.creerTache({ titre: a.titre.replace(/^./, (x) => x.toUpperCase()), date: a.date, detail: a.detail, source: 'oral' });
+      const r = await c.creerTache({ titre: a.titre.replace(/^./, (x) => x.toUpperCase()), date: a.date, detail: a.detail, source: 'oral', ...(dossier ? { dossier_id: dossier.id } : {}) });
+      if (r.action === 'cree') range.push({ genre: 'tache', titre: r.tache.titre, date: r.tache.date || null, id: r.tache.id, dossier: dossier && dossier.nom });
       if (r.action === 'question') { question = true; dits.push(`Question en haut : « ${a.titre} » existe peut-être déjà`); }
       else if (r.action === 'cree') { await copierTache(r.tache, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_taches', r.tache.id, { notion_id: n.id }); }); dits.push(`C'est fait : ${a.titre}${a.date && a.date !== auj ? `, le ${fmt(a.date)}` : a.date ? '' : ', un jour'}`); }
       else dits.push(`Déjà dans ta liste : ${r.tache.titre}`);
@@ -609,6 +605,6 @@ async function ajouter(c, texte, auj, { comprendreAvec } = {}) {
       dits.push(r.action === 'cree' ? 'C\'est noté pour Claude : il le fera à ta prochaine discussion avec lui' : 'Déjà demandé à Claude');
     } else dits.push(`Pas compris (${a.raison}) : rien n'a été fait`);
   }
-  const ok = dits.some((d) => d.startsWith("C'est fait") || d.startsWith("C'est noté") || d.startsWith('Déjà'));
-  return { ok, message: dits.join(' · ') || 'Rien compris', question };
+  const ok = dits.some((d) => d.startsWith("C'est fait") || d.startsWith("C'est noté") || d.startsWith('Déjà') || d.startsWith('Gardé en tâche'));
+  return { ok, message: dits.join(' · ') || 'Rien compris', question, range };
 }

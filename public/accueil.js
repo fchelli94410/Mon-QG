@@ -79,31 +79,31 @@ const sorte = (l) => (l.genre === 'tache' ? (l.sorte || 'action') : l.genre);
 // lot 2 (retour de l’utilisateur, 08/12 : « comme Things, Todoist, Rappels ») : UNE sous-ligne courte, retard · heure · dossier, avec
 // une petite icône ; JAMAIS la description d'une tâche (elle reste dans la fiche). Échéance : sa date butoir ; relance : le contact.
 const heureCourte = (h) => { const [a, b] = String(h).split(':'); return `${Number(a)} h ${b || '00'}`; };
-export function sousLigne(l) {
-  // façon Things (décision du 08/12) : le dossier rattaché, puis l'heure, puis le retard en rouge discret ; une petite icône
-  // si la tâche a une note ou un lien (la note elle-même est dans la carte dépliée)
+export function sousLigne(l, { enRetard = false } = {}) {
+  // façon Things (décision du 08/12, relecture DA du 09/12) : l'heure, le dossier, puis le genre ou le contact ; le retard en
+  // rouge discret, sans redire « En retard » dans la section « En retard ». Jamais la description (elle est dans la carte).
   const bouts = [];
   const k = sorte(l);
-  if (GENRE[k]) bouts.push(GENRE[k]);
+  if (l.heure) bouts.push(esc(heureCourte(l.heure)));
   if (l.dossier) bouts.push(esc(l.dossier));
+  if (GENRE[k]) bouts.push(GENRE[k]);
   if (l.genre === 'relance' && l.contact) bouts.push(esc(l.contact));
   else if (l.genre === 'echeance' && l.detail) bouts.push(esc(l.detail));
-  if (l.heure) bouts.push(esc(heureCourte(l.heure)));
-  if (l.retard > 0) bouts.push(`<span class="retard">En retard de ${l.retard} ${pluriel(l.retard, 'jour')}</span>`);
-  return bouts.length ? iconeNote(l) + bouts.join(' · ') : ''; // rien d'autre à dire : l'icône passe sur la ligne du titre
+  if (l.retard > 0) bouts.push(`<span class="retard">${enRetard ? `Depuis ${l.retard} ${pluriel(l.retard, 'jour')}` : `En retard de ${l.retard} ${pluriel(l.retard, 'jour')}`}</span>`);
+  return bouts.join(' · ');
 }
-/** Petite icône note ou lien (la note elle-même est dans la carte dépliée). */
-export const iconeNote = (l) => (l.genre === 'tache' && (String(l.detail || '').trim() || l.mail) ? ic(/https?:\/\//.test(l.detail || '') || l.mail ? 'lien' : 'note', 'mini') : '');
+/** Petite icône note ou lien, discrète, APRÈS le titre (la note elle-même est dans la carte dépliée). */
+export const iconeNote = (l) => (l.genre === 'tache' && (String(l.detail || '').trim() || l.mail) ? ic(/https?:\/\//.test(l.detail || '') || l.mail ? 'lien' : 'note', 'note-ic') : '');
 const titreDe = (l) => String((l.genre === 'relance' ? (l.objet || l.titre) : l.titre) || '').trim() || 'Sans titre';
 const FONDS = `<span class="fonds" aria-hidden="true"><span class="f-fait">${ic('ok')}Fait</span><span class="f-tard">Plus tard${ic('lever')}</span></span>`;
 // une échéance n'a pas de « Plus tard » par balayage : sa date butoir ne bouge jamais d'un geste (regles.js E3)
 const FONDS_FAIT = `<span class="fonds" aria-hidden="true"><span class="f-fait">${ic('ok')}Fait</span></span>`;
 /** Une tâche du jour (façon Things, 08/12) : titre sur une ligne, en entier dans la carte dépliée ; la case ronde coche ; glisser = Fait / Plus tard. */
-export function ligneTache(l) {
-  const titre = titreDe(l), s = sousLigne(l);
+export function ligneTache(l, o) {
+  const titre = titreDe(l), s = sousLigne(l, { enRetard: !!(o && o.enRetard) }); // o : un index quand appelé par map (ignoré)
   const date = l.genre === 'tache' ? l.date : l.genre === 'relance' ? l.prochaine : l.echeance_le; // la vraie date d'avant, remise par « Annuler »
   return `<li class="ligne tache" data-id="${esc(l.id)}" data-genre="${esc(l.genre)}" data-retard="${Number(l.retard) > 0 ? Number(l.retard) : 0}"${date ? ` data-date="${esc(date)}"` : ''}${l.mail ? ` data-mail="${esc(l.mail)}"` : ''}>${l.genre === 'echeance' ? FONDS_FAIT : FONDS}`
-    + `<span class="tache-in">${caseRonde(titre, l.retard > 0, false, l.genre)}<span class="corps" role="button" tabindex="0" aria-expanded="false"><span class="t">${s ? '' : iconeNote(l)}${esc(titre)}</span>${s ? `<span class="s">${s}</span>` : ''}</span></span></li>`;
+    + `<span class="tache-in">${caseRonde(titre, l.retard > 0, false, l.genre)}<span class="corps" role="button" tabindex="0" aria-expanded="false"><span class="t">${esc(titre)}${iconeNote(l)}</span>${s ? `<span class="s">${s}</span>` : ''}</span></span></li>`;
 }
 const ligneFaite = (t) => `<li class="tache faite" data-faite="${esc(t.id)}"><span class="tache-in">${caseRonde(t.titre, false, true, 'tache')}<span class="corps"><span class="t">${esc(t.titre)}</span></span></span></li>`;
 
@@ -214,9 +214,9 @@ export function listeAFaire(lignes, retardOuvert = null) {
   const ouvert = retardOuvert == null ? retard.length <= RETARD_REPLIE_AU_DELA : retardOuvert;
   const autres = jour.length - MAX_A_FAIRE;
   return (retard.length ? `<button class="sec-retard" data-retard-bascule aria-expanded="${ouvert}">${ic('alerte')}<span class="nom">En retard</span><span class="n">${retard.length}</span>${ic('chevD', 'chev')}</button>`
-    + `<ul class="liste afaire-liste retard-liste" aria-label="En retard"${ouvert ? '' : ' hidden'}>${retard.map(ligneTache).join('')}</ul>` : '')
-    + `<ul class="liste afaire-liste jour-liste${autres > 0 ? ' repliee' : ''}" aria-label="À faire aujourd’hui">${jour.map(ligneTache).join('')}</ul>`
-    + (autres > 0 ? `<button class="voir-plus" data-voir-plus>Voir les ${autres} autres</button>` : '');
+    + `<ul class="liste afaire-liste retard-liste" aria-label="En retard"${ouvert ? '' : ' hidden'}>${retard.map((l) => ligneTache(l, { enRetard: true })).join('')}</ul>` : '')
+    + `<ul class="liste afaire-liste jour-liste${autres > 0 ? ' repliee' : ''}" aria-label="À faire aujourd’hui">${jour.map((l, i) => (i >= MAX_A_FAIRE ? ligneTache(l).replace('<li class="ligne tache"', '<li class="ligne tache au-dela"') : ligneTache(l))).join('')}</ul>`
+    + (autres > 0 ? `<button class="voir-plus" data-voir-plus>Voir ${autres === 1 ? 'l’autre' : `les ${autres} autres`}</button>` : '');
 }
 
 /** M-2 : « Lu le lundi 7 décembre à 9 h 05 » (heure de Paris), pour la vue gardée sur l'appareil. */
@@ -373,6 +373,14 @@ export function majJournee(racine, { plus = 0, retardEnMoins = 0, totalEnMoins =
   racine.querySelector('.carte.taches')?.classList.toggle('vide', reste === 0);
   const sr = racine.querySelector('[data-retard-bascule]');
   if (sr) { const k = racine.querySelectorAll('.retard-liste > .tache:not(.faite):not(.partie)').length; sr.querySelector('.n').textContent = String(k); sr.hidden = k === 0; }
+  // « Voir les N autres » recompté : toujours 8 tâches visibles tant que la liste est repliée (relecture DA, 09/12)
+  const jl = racine.querySelector('.jour-liste.repliee');
+  if (jl) {
+    const vivantes = [...jl.querySelectorAll(':scope > .tache:not(.faite):not(.partie)')];
+    vivantes.forEach((li, i) => li.classList.toggle('au-dela', i >= MAX_A_FAIRE));
+    const n = vivantes.length - MAX_A_FAIRE, vp = racine.querySelector('[data-voir-plus]');
+    if (vp) { if (n > 0) vp.textContent = `Voir ${n === 1 ? 'l’autre' : `les ${n} autres`}`; else { vp.remove(); jl.classList.remove('repliee'); } }
+  }
   return reste;
 }
 
@@ -441,7 +449,7 @@ export function brancherAccueil(racine, f) {
   const sr = racine.querySelector('[data-retard-bascule]');
   if (sr) sr.onclick = () => { const l = racine.querySelector('.retard-liste'), ouvert = l.hidden; l.hidden = !ouvert; sr.setAttribute('aria-expanded', String(ouvert)); try { localStorage.setItem(CLE_RETARD, ouvert ? '1' : '0'); } catch { /* rien */ } };
   const vp = racine.querySelector('[data-voir-plus]');
-  if (vp) vp.onclick = () => { const l = racine.querySelector('.jour-liste'); l.classList.remove('repliee'); vp.remove(); l.querySelector(`:scope > .tache:nth-child(${MAX_A_FAIRE + 1}) .corps`)?.focus?.(); };
+  if (vp) vp.onclick = () => { const l = racine.querySelector('.jour-liste'); l.classList.remove('repliee'); vp.remove(); l.querySelector(':scope > .tache.au-dela .corps')?.focus?.(); };
   const actualiser = async () => {
     const ind = racine.querySelector('.tirer'); ind.style.opacity = '1'; ind.classList.add('tourne');
     try { await f.actualiser(); } finally { ind.style.opacity = '0'; ind.classList.remove('tourne'); }

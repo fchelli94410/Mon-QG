@@ -4,7 +4,10 @@
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
 import { pageDossiers, lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=4';
-import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile } from './accueil.js?v=6'; import { basculerCarte, agirCarte } from './carte.js?v=2';
+import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile } from './accueil.js?v=7'; import { basculerCarte, agirCarte } from './carte.js?v=3';
+import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=1';
+import { ouvrirFiche, fermerFiche } from './fiche.js?v=1';
+import { ouvrirAjouter } from './ajouter.js?v=1';
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
@@ -53,15 +56,15 @@ async function action(corps, message) {
   } catch (e) { if (e.message !== 'connexion') toast(e.message); }
 }
 
-function toast(message, annuler) {
+function toast(message, annuler, { duree = DUREE_ANNULER, bouton = 'Annuler' } = {}) {
   if (annuler) cacherRaisons(); // MES1 : la bande « Pourquoi ? » ne cache jamais un bouton Annuler
   const t = $('#toast');
   if (!t) return; // page de connexion affichée (F-5)
-  t.innerHTML = `<span>${esc(message)}</span>${annuler ? '<button id="t-annuler">Annuler</button><i class="decompte" aria-hidden="true"></i>' : ''}`;
+  t.innerHTML = `<span>${esc(message)}</span>${annuler ? `<button id="t-annuler">${esc(bouton)}</button><i class="decompte" aria-hidden="true" style="--duree:${duree}ms"></i>` : ''}`;
   t.classList.add('vu');
   clearTimeout(toast.minuterie);
   if (annuler) $('#t-annuler').onclick = () => { t.classList.remove('vu'); annuler(); };
-  toast.minuterie = setTimeout(() => t.classList.remove('vu'), annuler ? DUREE_ANNULER : Math.min(7000, 2600 + String(message).length * 30));
+  toast.minuterie = setTimeout(() => t.classList.remove('vu'), annuler ? duree : Math.min(7000, 2600 + String(message).length * 30));
 }
 
 function connexion() {
@@ -136,15 +139,6 @@ export function aSavoir(d) {
     + ((d.questions || []).length ? questions(d.questions, d.questions_en_attente) : '');
 }
 
-// É2 « Tout voir » (TAC7) : UNE seule liste (tâches, retards, échéances, relances dues), dans l'ordre TAC8 du serveur ;
-// en bas, les liens Un jour, Idées (ECR5) et Fait seul
-export function toutVoir(d) {
-  const lignes = d.lignes || [];
-  const fs = (d.fait_seul || []).length;
-  return bloc('Aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', null, null, 'c-faire')
-    + `<nav class="liens-bas"><button data-vue="programme" data-periode-lien="sansdate">Un jour</button><button data-vue="idees">Idées</button>${fs ? `<button data-vue="faitseul">Fait seul (${fs})</button>` : ''}<a class="lien-bas" href="/siri.html">Parler avec Siri</a></nav>`; // ORA2
-}
-
 // ---------- Écrans ----------
 const VUES = {
   jour: (d) => accueil(enAttente.size ? { ...d, lignes: (d.lignes || []).filter((l) => !enAttente.has(l.id)) } : d, { luLe: etat.cache, retardOuvert: retardOuvertGarde() }), // échéance réglée pas encore envoyée ; M-2 : « Lu le … » sur la vue gardée
@@ -158,7 +152,7 @@ const VUES = {
     return bloc('Aujourd’hui', rdvs.length, rdvs.length ? `<ul class="liste">${rdvs.map(rdv).join('')}</ul>` : `<p class="vide-l">${agenda}</p>`, null, null, 'c-rdv')
       + bloc('Demain', dem.length, dem.length ? `<ul class="liste">${dem.map(rdv).join('')}</ul>` : '<p class="vide-l">Aucun rendez-vous demain.</p>', null, null, 'c-rdv');
   },
-  faire: (d) => toutVoir(d),
+  faire: (d) => toutVoir(d, { luLe: etat.cache }), // É2 (public/tout.js) : vue « tout » du cœur
   // Programme : même présentation que l'accueil ; compteurs Actions / Échéances / Relances, période au choix
   programme(d) {
     const c = d.compteurs;
@@ -224,26 +218,26 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
   document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === onglet)));
   document.body.classList.toggle('v-jour', vue === 'jour'); // accueil : pas d'onglets sur le téléphone (ECR16)
-  document.body.classList.toggle('v4', vue === 'jour'); // accueil v4 : public/accueil.js et public/v4.css
-  if (vue === 'jour') { appliquerReglages(); if (!$('#contenu .a4')) $('#contenu').innerHTML = squeletteAccueil(); } // jamais un faux 0 pendant la lecture
+  document.body.classList.toggle('v4', vue === 'jour' || vue === 'faire'); // v4 : accueil (public/accueil.js), Tout voir (public/tout.js)
+  if (vue === 'jour' || vue === 'faire') { appliquerReglages(); if (!$(`#contenu .a4${vue === 'faire' ? '.tout4' : ':not(.tout4)'}`)) $('#contenu').innerHTML = vue === 'faire' ? squeletteTout() : squeletteAccueil(); } // jamais un faux 0 pendant la lecture
   $('#titre').textContent = TITRES[vue];
   // les pages Agenda, Tout voir et Fait seul lisent les mêmes données que l'accueil
-  const source = DU_JOUR.includes(vue) ? 'jour' : vue;
+  const source = vue === 'faire' ? 'tout' : DU_JOUR.includes(vue) ? 'jour' : vue;
   $('#retour').hidden = vue === 'jour';
   try {
     etat.donnees = await api('&vue=' + source + (vue === 'programme' ? '&periode=' + etat.periode : '') + (vue === 'mois' && etat.mois ? '&mois=' + etat.mois : ''));
   } catch (e) {
     if (e.message === 'connexion' || !$('#contenu')) return;
-    if (vue === 'jour') {
+    if (vue === 'jour' || vue === 'faire') {
       // retour sur l'appli (visibilitychange) qui échoue : l'accueil affiché reste, rien n'est effacé
-      if (garder && accueilAffiche()) { appliquerReglages(); return; }
+      if (garder && (vue === 'faire' ? $('#contenu .tout4:not(.charge)') : accueilAffiche())) { appliquerReglages(); return; }
       // hors ligne à l'ouverture : la dernière journée lue, avec la bande « Hors ligne »
       const vieux = navigator.onLine === false ? dernierJour() : null;
-      if (vieux) { etat.donnees = vieux.d; etat.cache = vieux.lu; montrer('jour', vieux.d); appliquerReglages(); return; }
+      if (vieux) { etat.donnees = vieux.d; etat.cache = vieux.lu; montrer(vue, vieux.d); appliquerReglages(); return; }
     }
     // DON1 : une réponse 503 qui dit ce qui manque est montrée seule, sans « Pas de réseau : »
-    $('#contenu').innerHTML = vue === 'jour' ? etatErreur(messageErreur(e)) : `<p class="vide-l" role="alert">${esc(messageErreur(e))}</p>`;
-    document.querySelectorAll('#contenu [data-reessayer]').forEach((b) => { b.onclick = () => charger('jour'); });
+    $('#contenu').innerHTML = vue === 'jour' || vue === 'faire' ? etatErreur(messageErreur(e)) : `<p class="vide-l" role="alert">${esc(messageErreur(e))}</p>`;
+    document.querySelectorAll('#contenu [data-reessayer]').forEach((b) => { b.onclick = () => charger(vue); });
     return;
   }
   const d = etat.donnees;
@@ -262,12 +256,14 @@ function montrer(vue, d) {
   $('#contenu').innerHTML = VUES[vue](d);
   brancher();
   const a4 = $('#contenu .a4');
-  const oc = { action, toast, charger, fait: faite, plusTard, sortir, revenir, majJournee, raisonsApres, api, mail: ouvrirMail, donnees: () => etat.donnees, demain: () => demainReel(), DUREE_ANNULER }; if (a4) brancherAccueil(a4, { fait: faite, plusTard, actualiser: () => charger('jour'), carte: (li) => basculerCarte(li, oc), agirCarte: (b) => agirCarte(b, oc) });
+  const oc = { ...outils, fait: faite, mail: ouvrirMail, donnees: () => etat.donnees, fiche: (li) => ouvrirFiche(li, outils) }; // carte dépliée façon Things ; « Tout modifier » ouvre la fiche (É3)
+  if (a4) brancherAccueil(a4, { fait: faite, plusTard, actualiser: () => charger(vue), carte: (li) => basculerCarte(li, oc), agirCarte: (b) => agirCarte(b, oc) });
+  if (a4 && vue === 'faire') brancherTout(a4);
 }
 
 // ---------- Feuille d'actions (appui sur une ligne) ----------
 let dicteeOuverte = null; // la dictée de la feuille ouverte : arrêtée quand la feuille change ou se ferme
-function feuille(html) { dicteeOuverte?.arreter(); dicteeOuverte = null; $('#toast').classList.remove('vu'); $('#feuille').innerHTML = html; $('#feuille').hidden = false; $('#fond').hidden = false; }
+function feuille(html) { dicteeOuverte?.arreter(); dicteeOuverte = null; $('#toast').classList.remove('vu'); $('#feuille').classList.remove('f4'); $('#feuille').innerHTML = html; $('#feuille').hidden = false; $('#fond').hidden = false; }
 function fermerFeuille() { dicteeOuverte?.arreter(); dicteeOuverte = null; $('#feuille').hidden = true; $('#fond').hidden = true; }
 
 // 03/12 (Franck) : un mail s'ouvre dans l'appli Outlook, jamais dans Outlook web.
@@ -412,7 +408,7 @@ async function faite(li) {
   if (!r || r.ok === false) { delete li.dataset.envoi; if (v4) charger(); else li.classList.remove('cochee'); return; } // audit 03/12 : jamais « Fait » si ça a échoué
   delete li.dataset.envoi; // la classe « faite » garde la ligne d'un 2e envoi ; dans « Faites », la case remet à faire
   let annule = false;
-  toast(r.horsligne ? 'Fait. Partira au retour du réseau.' : reste === 0 ? 'Tout est fait. Bravo.' : reste ? `Fait. Encore ${reste} aujourd’hui.` : 'Fait', async () => {
+  toast(r.horsligne ? 'Fait. Pas de réseau : partira à son retour.' : reste === 0 ? 'Tout est fait. Bravo.' : reste ? `Fait. Encore ${reste} aujourd’hui.` : 'Fait', async () => {
     annule = true;
     if (v4) decocher(li, liste);
     const r2 = await action({ action: 'annuler', id }, 'Remis');
@@ -444,7 +440,7 @@ async function plusTard(li) {
   const act = genre === 'tache' ? 'deplacer' : 'relance_reporter';
   const r = await action({ action: act, id, date: demain }, null);
   if (!r || r.ok === false) { charger(); return; }
-  toast(r.horsligne ? 'Reporté à demain. Partira au retour du réseau.' : 'Reporté à demain.', async () => {
+  toast(r.horsligne ? 'Reporté à demain. Pas de réseau : partira à son retour.' : 'Reporté à demain.', async () => {
     revenir(li);
     majJournee(racine, { totalEnMoins: -1, retardEnMoins: retard ? -1 : 0 });
     const r2 = await action({ action: act, id, date: avant }, 'Remis');
@@ -485,21 +481,6 @@ function regler(li) {
     if (!li.isConnected) charger();
     else toast('Remis');
   });
-}
-
-function ajouter() {
-  feuille(`<p class="ft">Ajouter</p><p class="exemple">Écris ou dicte : « rdv demain 15 h dentiste », « appeler le plombier vendredi », « relance l’agence dans 5 jours »</p>
-  <form id="fa">${champDicte('texte', 'Tâche, rendez-vous ou relance')}<button class="valider">Ajouter</button></form>`);
-  // le micro s'ouvre tout de suite et écoute jusqu'à « Fini » (ORA1) : « Fini » ajoute la phrase
-  brancherDicte('texte', { auto: true, quandFini: () => $('#fa').requestSubmit() });
-  $('#fa').onsubmit = async (e) => {
-    e.preventDefault();
-    const texte = $('#texte').value.trim();
-    if (!texte) return;
-    fermerFeuille();
-    await action({ action: 'ajouter', texte });
-    charger();
-  };
 }
 
 // ---------- Écrire ou dicter ----------
@@ -592,7 +573,8 @@ function brancher() {
       if (r && r.ok !== false) { toast('Remis à faire'); charger(); }
     };
   });
-  document.querySelectorAll('[data-ajouter]').forEach((b) => { b.onclick = ajouter; });
+  document.querySelectorAll('[data-ajouter]').forEach((b) => { b.onclick = () => ouvrirAjouter(outils); });
+  document.querySelectorAll('#contenu [data-retour]').forEach((b) => { b.onclick = () => { fermerFiche({ focus: false }); window.scrollTo(0, 0); charger('jour'); }; });
   document.querySelectorAll('.fs-annuler').forEach((b) => {
     b.onclick = async () => {
       if (b.disabled) return; // un seul appui compte
@@ -612,6 +594,7 @@ function brancher() {
         // M7 : une échéance ne se ferme jamais en un appui sans « Annuler » : bandeau 4 s sur l'accueil, la fiche ailleurs
         if (li.dataset.genre === 'echeance' && li.closest('.a4')) return faite(li);
       }
+      if (li.dataset.genre === 'tache' && li.closest('.a4') && !li.classList.contains('faite')) return ouvrirFiche(li, outils); // É3
       actionsDe(li);
     };
   });
@@ -654,6 +637,10 @@ function reponsesPretes() {
     + (vers ? `<a class="act principal" href="${esc(vers)}">Ouvrir Outlook</a>` : ''));
 }
 
+// Outils donnés à public/fiche.js et public/ajouter.js
+const outils = { api, action, toast, charger, faite, plusTard, sortir, revenir, raisonsApres, actionsDe, etat, feuille, fermerFeuille, majJournee, mettreEnFile, messageErreur, DUREE_ANNULER, demain: () => demainReel(),
+  ouvrirFiche: (id) => { const li = document.querySelector(`#contenu .ligne[data-id="${CSS.escape(id)}"]`) || document.createElement('li'); li.dataset.id = id; ouvrirFiche(li, outils); } };
+
 // Démarrage : seulement dans un navigateur (les tests lisent les rendus sans page)
 function demarrer() {
   // audit 03/12 : reconnecter Outlook depuis le nouvel écran (avant : seulement dans la version 2)
@@ -669,7 +656,7 @@ function demarrer() {
   $('#onglets').onclick = (e) => { const b = e.target.closest('[data-vue]'); if (b) { window.scrollTo(0, 0); charger(b.dataset.vue); } };
   $('#fond').onclick = fermerFeuille;
   $('#retour').onclick = () => charger('jour');
-  $('#ajouter').onclick = ajouter;
+  $('#ajouter').onclick = () => ouvrirAjouter(outils);
   appliquerReglages();
   // ECR20 : les gestes faits hors ligne partent au retour du réseau
   // G3 : aussi au démarrage (avant la première lecture) et au retour sur l'appli, pas seulement à l'événement « online »
@@ -693,7 +680,8 @@ function demarrer() {
   addEventListener('pagehide', partirEnAttente);
   // M-3 : le squelette tout de suite, jamais un écran vide pendant l'envoi de la file
   document.body.classList.add('v-jour', 'v4'); if (!$('#contenu').children.length) $('#contenu').innerHTML = squeletteAccueil();
-  envoyerFile().finally(() => charger('jour'));
+  charger('jour'); // l'accueil se lit tout de suite ; la file part en même temps, relue s'il y avait des gestes
+  envoyerFile().then((n) => { if (n) charger(etat.vue, { garder: true }); });
   trier();
 }
 if (typeof document !== 'undefined' && document.getElementById('contenu')) demarrer();

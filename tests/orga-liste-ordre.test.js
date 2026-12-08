@@ -7,7 +7,7 @@ import { baseMemoire } from '../api/_coeur/base.js';
 import { coeur } from '../api/_coeur/index.js';
 import { brancherBase, journee } from '../api/_coeur/claude.js';
 import { jourParis, ajouterJours } from '../api/_coeur/dates.js';
-import { toutVoir } from '../public/jour.js';
+import { toutVoir } from '../public/tout.js'; // lot 2 : Tout voir dans son propre fichier
 
 const JOUR = '2026-12-08';
 const DEMAIN = '2026-12-09';
@@ -24,7 +24,8 @@ test('TAC7 : tâches du jour, retards, échéance de la veille et relance due da
   const j = maJournee({ taches, relances }, JOUR);
   assert.deepEqual(new Set(ids(j)), new Set(['jour', 'retard', 'rel', 'ech']), 'ni demain, ni Un jour, ni relance pas encore due');
   const html = toutVoir({ lignes: j.lignes });
-  assert.equal((html.match(/<ul class="liste"/g) || []).length, 1, 'une seule liste à l’écran');
+  // lot 2 (Q7) : En retard et Aujourd’hui sont deux listes de la même journée, dans l’ordre TAC8 (une seule règle d’ordre)
+  assert.ok(html.indexOf('data-id="retard"') < html.indexOf('data-id="jour"'), 'le retard avant le jour');
   for (const id of ['jour', 'retard', 'rel', 'ech']) assert.ok(html.includes(`data-id="${id}"`), `${id} est dans la liste`);
 });
 

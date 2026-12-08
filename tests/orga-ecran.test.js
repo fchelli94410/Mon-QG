@@ -5,7 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { maJournee, codeOrdre } from '../api/_coeur/regles.js';
-import { toutVoir, aSavoir, messageErreur } from '../public/jour.js';
+import { aSavoir, messageErreur } from '../public/jour.js';
+import { toutVoir } from '../public/tout.js'; // lot 2 : « Tout voir » sort de jour.js (public/tout.js)
 import { accueil } from '../public/accueil.js';
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const JOUR = '2026-12-08';
@@ -50,7 +51,7 @@ test('ECR2 : l’accueil défile (maquette v4) : en-tête, carte de la journée,
     assert.doesNotMatch(html, /undefined|null|NaN/, 'champs absents : rien d’affiché');
   }
   const css = lire('public/v4.css');
-  assert.match(css, /html:has\(body\.v4\) \{[^}]*font-size: 17px/, '08/12 (Franck) : base fixe 17 px ; le grand texte vient du réglage de l’appli');
+  assert.match(css, /html:has\(body\.v4\) \{[^}]*font-size: 17px/, '08/12 (décision de l’utilisateur) : base fixe 17 px ; le grand texte vient du réglage de l’appli');
   assert.match(css, /@media \(max-width: 1099px\) \{ body\.v4 \.onglets \{ display: none; \} \}/, 'pas d’onglets sur l’accueil du téléphone');
   assert.match(lire('public/jour.css'), /body\.v-jour \.onglets \{ display: none; \}/);
   for (const sel of ['\\.a4 \\.a-ligne', '\\.a4 \\.ligne-bleue', '\\.a4 \\.plus-info']) {
@@ -83,7 +84,7 @@ test('ECR17, DON1, MES4 : alertes derrière « À savoir (n) », qui finit par l
 });
 
 test('ORA2 : le lien « Parler avec Siri » reste, dans « Tout voir »', () => {
-  assert.match(toutVoir(pleine()), /<a class="lien-bas" href="\/siri\.html">Parler avec Siri<\/a>/);
+  assert.match(toutVoir(pleine()), /<a class="a-ligne lien-bas" href="\/siri\.html">[\s\S]*?<span class="nom">Parler avec Siri<\/span>/);
 });
 
 test('DON1 : une réponse 503 avec « manque » est montrée seule, sans « Pas de réseau : »', () => {
@@ -96,7 +97,7 @@ test('ECR5 : 0 idée sur l’accueil ; « Idées » derrière un lien, dans « T
   const html = accueil(pleine(), { maintenant: MATIN });
   assert.doesNotMatch(html, /Idée|data-vue="idees"/);
   assert.doesNotMatch(lire('public/index.html'), /data-vue="idees"/, 'plus d’onglet Idées');
-  assert.match(toutVoir(pleine()), /data-vue="idees">Idées</);
+  assert.match(toutVoir(pleine()), /data-vue="idees">[\s\S]*?<span class="nom">Idées</);
 });
 
 test('ECR6 : 0 lien « Métriques » à l’écran ; les mesures restent calculées en coulisse (MES2)', async () => {

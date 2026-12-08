@@ -5,7 +5,7 @@
 // Annuler 4 s) ; attente : Reçu, Plus tard, Date ; échéance : Réglé (Annuler 4 s, sa date butoir ne bouge pas d'un geste).
 // Un seul pli ouvert à la fois ; un 2e toucher, un balayage vers le bas ou Échap le referme. Rien de la description n'est perdu :
 // elle n'est plus dans la ligne, elle est ici. Rendu pur (tests sans navigateur) ; les échanges passent par les outils de jour.js.
-import { esc, ic, dateLongue } from './accueil.js?v=5';
+import { esc, ic, dateLongue } from './accueil.js?v=7';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 const heureLisible = (h) => { const [a, b] = String(h).split(':'); return `${Number(a)} h ${b || '00'}`; };
@@ -20,17 +20,21 @@ export function lienner(texte) {
 
 const bouton = (cle, icone, texte, cls = '') => `<button class="p-act ${cls}" data-p="${cle}">${ic(icone)}<span>${esc(texte)}</span></button>`;
 
-/** La carte dépliée d'une ligne (l : la ligne du serveur, ou au moins { id, genre, titre }). */
-export function carteHTML(l) {
+/**
+ * La carte dépliée d'une ligne (l : la ligne du serveur, ou au moins { id, genre, titre } ; auj : le jour de Paris).
+ * Relecture DA du 09/12 : rien n'y est dit deux fois (la sous-ligne se cache quand la carte est ouverte, « Aujourd'hui » au lieu
+ * de la date du jour) ; Fait sur toute la largeur en bleu pâle, les autres actions sur 2 colonnes, Archiver en simple lien.
+ */
+export function carteHTML(l, auj = null) {
   l = l || {};
   const infos = [];
   if (l.genre === 'relance' && l.contact) infos.push(`Contact : ${esc(l.contact)}`);
-  if (l.date) infos.push(esc(dateLongue(l.date)));
+  if (l.date) infos.push(l.date === auj ? 'Aujourd’hui' : esc(dateLongue(l.date)));
   if (l.heure) infos.push(esc(heureLisible(l.heure)));
   if (Number(l.retard) > 0) infos.push(`<span class="retard">En retard de ${Number(l.retard)} ${pluriel(Number(l.retard), 'jour')}</span>`);
-  const actions = l.genre === 'relance' ? bouton('recu', 'ok', 'Reçu', 'plein') + bouton('tard', 'lever', 'Plus tard') + bouton('date', 'agenda', 'Date')
-    : l.genre === 'echeance' ? bouton('regle', 'ok', 'Réglé', 'plein')
-      : bouton('fait', 'ok', 'Fait', 'plein') + bouton('tard', 'lever', 'Plus tard') + bouton('date', 'agenda', 'Date') + bouton('dossier', 'dossier', 'Dossier') + bouton('archiver', 'archive', 'Archiver', 'efface');
+  const actions = l.genre === 'relance' ? bouton('recu', 'ok', 'Reçu', 'large') + bouton('tard', 'lever', 'Plus tard') + bouton('date', 'agenda', 'Date')
+    : l.genre === 'echeance' ? bouton('regle', 'ok', 'Réglé', 'large')
+      : bouton('fait', 'ok', 'Fait', 'large') + bouton('tard', 'lever', 'Plus tard') + bouton('date', 'agenda', 'Date') + bouton('dossier', 'dossier', 'Dossier') + bouton('fiche', 'note', 'Modifier') + bouton('archiver', 'archive', 'Archiver', 'efface');
   return '<div class="pli" role="group" aria-label="Détail">'
     + (l.detail && l.genre !== 'echeance' ? `<p class="p-note">${lienner(l.detail)}</p>` : '')
     + (l.noublie ? `<p class="p-note"><b>N’oublie pas :</b> ${lienner(l.noublie)}</p>` : '')
@@ -40,7 +44,8 @@ export function carteHTML(l) {
     + `<div class="p-actions">${actions}</div><div class="p-sous" hidden></div></div>`;
 }
 
-const donneeDe = (id, d) => [...((d && d.lignes) || [])].find((x) => x.id === id) || null;
+// accueil : d.lignes ; Tout voir : aussi les sections Demain et Cette semaine
+const donneeDe = (id, d) => [...((d && d.lignes) || []), ...((d && d.sections) || []).flatMap((s) => s.lignes || [])].find((x) => x.id === id) || null;
 
 /** Referme le pli ouvert (s'il y en a un). */
 export function fermerCarte(racine) {
@@ -54,7 +59,7 @@ export function basculerCarte(li, o) {
   fermerCarte(racine);
   if (ouverte) return;
   const l = donneeDe(li.dataset.id, o.donnees()) || { id: li.dataset.id, genre: li.dataset.genre, titre: li.querySelector('.t')?.textContent || '', mail: li.dataset.mail || null };
-  li.insertAdjacentHTML('beforeend', carteHTML(l));
+  li.insertAdjacentHTML('beforeend', carteHTML(l, (o.donnees() || {}).aujourdhui || null));
   li.classList.add('ouverte');
   li.querySelector('.corps')?.setAttribute('aria-expanded', 'true');
   const pli = li.querySelector('.pli');
@@ -64,6 +69,15 @@ export function basculerCarte(li, o) {
   pli.addEventListener('pointerup', (e) => { if (y0 != null && e.clientY - y0 > 50) fermerCarte(racine); y0 = null; });
   pli.addEventListener('pointercancel', () => { y0 = null; });
   pli.addEventListener('keydown', (e) => { if (e.key === 'Escape') { fermerCarte(racine); li.querySelector('.corps')?.focus?.(); } });
+}
+
+/** Après Fait, Plus tard ou Archiver : le focus passe à la tâche suivante (sinon la précédente), jamais perdu dans la page. */
+export function focusApres(li) {
+  const vivante = (x) => x && x.classList.contains('tache') && !x.classList.contains('partie') && !x.classList.contains('faite');
+  let x = li.nextElementSibling; while (x && !vivante(x)) x = x.nextElementSibling;
+  if (!x) { x = li.previousElementSibling; while (x && !vivante(x)) x = x.previousElementSibling; }
+  const c = x && x.querySelector('.corps');
+  if (c && typeof c.focus === 'function') c.focus({ preventScroll: true });
 }
 
 /**
@@ -77,11 +91,12 @@ export async function agirCarte(b, o) {
   const l = donneeDe(id, o.donnees()) || {};
   if (p === 'mail') { o.mail(li.dataset.mail); return; }
   if (p === 'voir-dossier') { o.charger('projets'); return; }
-  if (p === 'fait' || p === 'regle') { fermerCarte(racine); o.fait(li); return; }
-  if (p === 'tard') { fermerCarte(racine); o.plusTard(li); return; }
+  if (p === 'fiche') { fermerCarte(racine); if (o.fiche) o.fiche(li); return; }
+  if (p === 'fait' || p === 'regle') { fermerCarte(racine); focusApres(li); o.fait(li); return; }
+  if (p === 'tard') { fermerCarte(racine); focusApres(li); o.plusTard(li); return; }
   if (p === 'recu') {
     if (li.dataset.envoi) return;
-    li.dataset.envoi = '1'; fermerCarte(racine);
+    li.dataset.envoi = '1'; fermerCarte(racine); focusApres(li);
     const n = Number(li.dataset.retard) > 0 ? 1 : 0;
     o.sortir(li); o.majJournee(racine, { totalEnMoins: 1, retardEnMoins: n });
     const r = await o.action({ action: 'relance_reponse', id }, 'Reçu : c’est noté');
@@ -112,7 +127,7 @@ export async function agirCarte(b, o) {
     const liste = d && d.projets;
     if (!li.classList.contains('ouverte')) return;
     if (!liste) { sous.innerHTML = `<p class="p-infos" role="alert">${esc((d && d.erreur) || 'Je n’arrive pas à lire tes dossiers.')}</p>`; return; }
-    sous.innerHTML = '<p class="p-infos">Rattacher à :</p>' + liste.slice(0, 40).map((x) => `<button class="p-lien" data-p="dossier-ok" data-vers="${esc(x.id)}" data-nom="${esc(x.titre)}">${ic('dossier')}<span>${esc(x.titre)}</span></button>`).join('')
+    sous.innerHTML = '<p class="p-infos">Rattacher à :</p>' + liste.map((x) => `<button class="p-lien" data-p="dossier-ok" data-vers="${esc(x.id)}" data-nom="${esc(x.titre)}">${ic('dossier')}<span>${esc(x.titre)}</span></button>`).join('')
       + (l.dossier_id ? `<button class="p-lien" data-p="dossier-ok" data-vers="">${ic('croix')}<span>Aucun dossier</span></button>` : '');
     sous.querySelector('button')?.focus();
     return;

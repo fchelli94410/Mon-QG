@@ -1,8 +1,10 @@
 // Cœur de Mon QG — liste « À faire » façon Things (décision du 08/12, retours de l’utilisateur) : infos courtes de chaque ligne et
 // changement de dossier depuis la carte dépliée.
 // 1) avecInfos : l'heure (rendez-vous pas encore dans Outlook, ou rendez-vous lié de l'agenda) et le nom du dossier rattaché ;
-//    la description n'est jamais dans la ligne (elle est dans la carte dépliée). Noms des dossiers : ceux retenus dans le cœur
-//    à la dernière lecture de la page Dossiers (DOS1 : la vue « jour » ne lit jamais Notion) ; nom inconnu : pas de nom (DON1).
+//    la description n'est jamais dans la ligne (elle est dans la carte dépliée). Noms des dossiers (relecture DA 09/12 : rien à
+//    faire pour l’utilisateur) : les fiches dossiers du cœur (qg_etat « fiche:<id> », à jour à chaque lecture, donc à chaque
+//    pouls), sinon ceux retenus par la page Dossiers ou par changerDossier. DOS1 : la vue « jour » ne lit jamais Notion ;
+//    nom inconnu : pas de nom (DON1).
 // 2) changerDossier (Q6) : le cœur d'abord (qg_taches.dossier_id + une ligne d'historique), puis Notion par
 //    _cascade.modifierItem (« Projet parent »), jamais par un PATCH direct (piège P10 : rattacher / copierDossier).
 // Tests : tests/liste-afaire.test.js.
@@ -29,10 +31,22 @@ export async function retenirNoms(base, projets) {
   await base.etatEcrire(CLE_NOMS, m).catch(() => {});
 }
 
+const titreFiche = (v) => ((((v && v.properties) || {})['Élément'] || {}).title || []).map((x) => x.plain_text ?? ((x.text && x.text.content) || '')).join('').trim();
+/** Noms tirés des fiches dossiers du cœur (jamais de Notion) ; le cache est mis à jour s'il a changé. @param {any} base */
+export async function nomsDesFiches(base) {
+  const connus = await nomsConnus(base);
+  let fiches = {};
+  try { fiches = (await base.etats('fiche:')) || {}; } catch { /* cache seul */ }
+  const m = { ...connus };
+  for (const v of Object.values(fiches)) { const n = v && v.id && titreFiche(v); if (n) m[cleDossier(v.id)] = n.slice(0, 120); }
+  if (Object.keys(m).some((k) => m[k] !== connus[k])) await base.etatEcrire(CLE_NOMS, m).catch(() => {});
+  return m;
+}
+
 /** @param {any[]} lignes lignes de maJournee (modifiées sur place) @param {{ taches: any[] }} d @param {any} base */
 export async function avecInfos(lignes, d, base) {
   const parId = new Map((d.taches || []).map((t) => [t.id, t]));
-  const noms = lignes.some((l) => l.genre === 'tache' && parId.get(l.id)?.dossier_id) ? await nomsConnus(base) : {};
+  const noms = lignes.some((l) => l.genre === 'tache' && parId.get(l.id)?.dossier_id) ? await nomsDesFiches(base) : {};
   for (const l of lignes) {
     if (l.genre !== 'tache') continue;
     l.heure = heureDe(l.detail);

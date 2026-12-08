@@ -127,6 +127,7 @@ body.v4 .haut, body.v4 .ajouter { display: none; }
 .a4 .tache .t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow: hidden; font-size: 1rem; font-weight: 400; line-height: 1.25; color: var(--texte); overflow-wrap: anywhere; transition: color .3s; }
 .a4 .tache .s { display: block; margin-top: 1px; font-size: 0.941rem; line-height: 1.25; color: var(--gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .a4 .tache :is(.t, .s) svg.mini { width: 14px; height: 14px; vertical-align: -2px; margin-right: 3px; stroke-width: 1.8; }
+.a4 .tache .t svg.note-ic { width: 13px; height: 13px; margin-left: 6px; vertical-align: -1px; opacity: .55; stroke-width: 1.8; } /* note ou lien : après le titre, discrète (relecture DA 09/12) */
 .a4 .s .retard { color: var(--corail-texte); }
 .a4 .tache.faite .t, .a4 .tache.faite .s, .a4 .tache.faite .s .retard { color: var(--gris); text-decoration: none; }
 .a4 .tache.part, .a4 .tache.partie { opacity: 0; max-height: 0; pointer-events: none; } /* puis inert (jour.js) : hors du clavier et de VoiceOver */
@@ -256,7 +257,8 @@ body.v4 :focus-visible { outline: 2px solid var(--accent) !important; outline-of
 :root.grand .a4 .journee-haut { grid-template-columns: 96px 1fr; column-gap: 14px; }
 :root.grand .a4 .anneau { width: 96px; height: 96px; }
 :root.grand .a4 .tache:not(.ouverte) .t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; } /* texte agrandi : 2 lignes, sinon le titre ne dit plus rien */
-:root.grand .a4 .tache :is(.t, .s) svg.mini { width: .8em; height: .8em; }
+:root.grand .a4 .tache :is(.t, .s) svg.mini, :root.grand .a4 .tache .t svg.note-ic { width: .8em; height: .8em; }
+:root.grand .a4 .tache:not(.ouverte) .s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; } /* texte agrandi : la sous-ligne sur 2 lignes */
 :root.grand .a4 .anneau .centre .volet b { font-size: clamp(30px, 1.765rem, 34px); }
 :root.grand .a4 .anneau .sur, :root.grand .a4 .anneau .centre small { font-size: 16px; }
 :root.grand .a4 .cpt { min-height: 40px; }
@@ -301,19 +303,22 @@ body.v4 :focus-visible { outline: 2px solid var(--accent) !important; outline-of
 .a4 .sec-retard .n { flex: 1; font-weight: 400; color: var(--gris); }
 .a4 .sec-retard .chev { transition: transform .2s; }
 .a4 .sec-retard[aria-expanded="true"] .chev { transform: rotate(90deg); }
-.a4 .retard-liste + .jour-liste > .tache:first-child .tache-in::before, .a4 .sec-retard + .retard-liste[hidden] + .jour-liste > .tache:first-child .tache-in::before { content: ""; position: absolute; top: 0; left: 0; right: 0; border-top: .5px solid var(--filet); }
-.a4 .jour-liste.repliee > .tache:nth-child(n+9) { display: none; }
+.a4 .retard-liste + .jour-liste > .tache:first-child .tache-in::before, .a4 .sec-retard + .retard-liste[hidden] + .jour-liste > .tache:first-child .tache-in::before { content: ""; position: absolute; top: 0; left: 52px; right: 0; border-top: .5px solid var(--filet); }
+.a4 .jour-liste.repliee > .tache.au-dela { display: none; }
 .a4 .voir-plus { display: block; width: 100%; min-height: 48px; padding: 0 16px 0 52px; color: var(--accent); font-size: 1rem; border-top: .5px solid var(--filet); }
 body.v4 .feuille .detail-ligne { margin: 0 4px 12px; }
 body.v4 .feuille .d-infos { margin: 0 0 6px; font-size: 0.941rem; color: var(--gris); }
 body.v4 .feuille .d-texte { margin: 0; font-size: 1rem; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
 body.v4 .feuille .d-texte a, body.v4 .feuille .d-infos a { color: var(--accent); text-decoration: underline; }
 /* carte dépliée sur place (façon Things) : la ligne s'ouvre, le titre se lit en entier, la note et les actions dessous */
-.a4 .tache.ouverte { max-height: none; margin: 6px 0; border-radius: 14px; box-shadow: 0 2px 14px rgba(0, 0, 0, .08); background: var(--surface); }
+.a4 .tache.ouverte { max-height: none; margin: 8px; border-radius: 12px; box-shadow: 0 4px 18px rgba(0, 0, 0, .07), 0 1px 3px rgba(0, 0, 0, .05); background: var(--surface); }
+:root.sombre body.v4 .a4 .tache.ouverte, :root.sombre body.v4 .a4 .tache.ouverte :is(.tache-in, .pli) { background: #2C2C2E; }
+:root.sombre body.v4 .a4 .tache.ouverte { box-shadow: 0 6px 22px rgba(0, 0, 0, .45), 0 0 0 .5px rgba(255, 255, 255, .08); }
+@media (prefers-color-scheme: dark) { :root:not(.clair) body.v4 .a4 .tache.ouverte, :root:not(.clair) body.v4 .a4 .tache.ouverte :is(.tache-in, .pli) { background: #2C2C2E; } :root:not(.clair) body.v4 .a4 .tache.ouverte { box-shadow: 0 6px 22px rgba(0, 0, 0, .45), 0 0 0 .5px rgba(255, 255, 255, .08); } }
 .a4 .tache.ouverte .t { display: block; white-space: normal; -webkit-line-clamp: unset; line-clamp: none; font-weight: 500; }
-.a4 .tache.ouverte .s { white-space: normal; }
+.a4 .tache.ouverte .s { display: none; } /* rien en double : heure, dossier, retard sont dans la carte */
 .a4 .tache.ouverte + .tache .tache-in::before, .a4 .tache.ouverte .tache-in::before { display: none; }
-.a4 .pli { position: relative; z-index: 1; padding: 0 16px 12px 52px; background: var(--surface); }
+.a4 .pli { position: relative; z-index: 1; padding: 2px 16px 16px 52px; background: var(--surface); }
 .a4 .p-note { margin: 2px 0 8px; font-size: 1rem; line-height: 1.4; color: var(--texte); white-space: pre-line; overflow-wrap: anywhere; }
 .a4 .p-note a, .a4 .p-infos a { color: var(--accent); text-decoration: underline; }
 .a4 .p-infos { margin: 0 0 6px; font-size: 0.941rem; line-height: 1.35; color: var(--gris); }
@@ -322,11 +327,11 @@ body.v4 .feuille .d-texte a, body.v4 .feuille .d-infos a { color: var(--accent);
 .a4 .p-lien[hidden] { display: none; }
 .a4 .p-lien svg.i { width: 18px; height: 18px; }
 .a4 .p-lien b { font-weight: 500; }
-.a4 .p-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.a4 .p-act { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--pale); color: var(--texte); font-size: 0.941rem; }
-.a4 .p-act svg.i { width: 18px; height: 18px; }
-.a4 .p-act.plein { background: var(--accent-fond); color: #fff; }
-.a4 .p-act.efface { color: var(--gris); }
+.a4 .p-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.a4 .p-act { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--pale); color: var(--texte); font-size: 0.941rem; }
+.a4 .p-act svg.i { width: 18px; height: 18px; flex: none; }
+.a4 .p-act.large { grid-column: 1 / -1; background: var(--accent-pale); color: var(--accent); font-weight: 600; }
+.a4 .p-act.efface { grid-column: 1 / -1; justify-self: start; background: none; padding: 0 4px; color: var(--gris); text-decoration: underline; text-underline-offset: 3px; }
 .a4 .p-sous { margin-top: 8px; }
 .a4 .p-sous[hidden] { display: none; }
 .a4 .p-champ { display: flex; flex-direction: column; gap: 4px; font-size: 0.941rem; color: var(--gris); margin-bottom: 8px; }

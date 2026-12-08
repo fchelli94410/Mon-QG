@@ -116,7 +116,9 @@ test('MES1 : la bande des raisons ne recouvre jamais « Fait · Annuler » (elle
   } finally { delete globalThis.document; t.mock.timers.reset(); }
   // jour.js : le toast « Fait » dure DUREE_ANNULER et la bande est demandée avec ce délai
   const js = fs.readFileSync(new URL('../public/jour.js', import.meta.url), 'utf8');
-  assert.match(js, /annuler \? DUREE_ANNULER :/);
+  // lot 2 : la durée du toast se règle par appel (« Rangé : … Changer » 8 s) ; par défaut, celle d'Annuler
+  assert.match(js, /annuler \? (DUREE_ANNULER|duree) :/);
+  assert.match(js, /function toast\(message, annuler(, \{ duree = DUREE_ANNULER[^)]*)?\)/);
   assert.match(js, /raisonsApres\(r, id, 'tache', \{ apres: DUREE_ANNULER, annule: \(\) => annule \}\)/);
 });
 
@@ -143,5 +145,5 @@ test('MES1 : A coché, sa bande ouverte, puis B coché : la bande de A se cache,
     assert.equal(bandeVisible(), true, 'la bande de B vient après');
   } finally { delete globalThis.document; t.mock.timers.reset(); }
   const js = fs.readFileSync(new URL('../public/jour.js', import.meta.url), 'utf8');
-  assert.match(js, /function toast\(message, annuler\) \{\r?\n  if \(annuler\) cacherRaisons\(\);/, 'tout toast avec Annuler cache la bande');
+  assert.match(js, /function toast\(message, annuler(, \{ duree = DUREE_ANNULER[^)]*)?\) \{\r?\n  if \(annuler\) cacherRaisons\(\);/, 'tout toast avec Annuler cache la bande');
 });
