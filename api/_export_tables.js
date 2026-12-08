@@ -12,7 +12,7 @@
 
 import { enCSV, lireCSV, montantCSV, dateFR, eurosCSV, ecrituresCSV, debitCredit, exportComplet, relireExport, fusionRegistres, PREFIXE } from './_conservation.js';
 import { exportPDF, pdfDepuisLignes, verifierPDF, euros } from './_export_pdf.js';
-import { masquerObjet, secretsRestants } from './_secret.js';
+import { masquerObjet, masquerTexte, secretsRestants } from './_secret.js';
 import { PRENOM } from './_config.js';
 
 export const CELLULE_MAX = 32000; // Excel : 32 767 caractères au plus par case
@@ -53,7 +53,20 @@ export function caseRelue(c, fichiers) {
 
 /** Une table → { csv, colonnes, lignes, longs, propres } (propres = lignes avec secrets masqués, ce qui est exporté). @param {string} nom @param {any[]} lignes */
 export function tableCSV(nom, lignes) {
-  const propres = (lignes || []).map((l) => masquerObjet(l));
+  // 08/12 (n° 14, export du 08/12 refusé : « secret trouvé » dans le texte d'une discussion) : une case objet (liste d'échanges)
+  // est masquée champ par champ, puis écrite en JSON ; une question et sa réponse dans deux champs voisins (« mot de passe ? » /
+  // « valeur ») se retrouvent alors sur la même ligne. Le texte JSON écrit est donc masqué À SON TOUR ; s'il change, la case
+  // devient ce texte masqué (le JSON peut ne plus se relire : le secret passe avant ; l'original reste dans la base).
+  const propres = (lignes || []).map((l) => {
+    const m = masquerObjet(l);
+    if (!m || typeof m !== 'object') return m;
+    for (const [k, v] of Object.entries(m)) {
+      if (!v || typeof v !== 'object') continue;
+      const j = JSON.stringify(v), t = masquerTexte(j).texte;
+      if (t !== j) m[k] = t;
+    }
+    return m;
+  });
   const vues = new Set();
   for (const l of propres) for (const k of Object.keys(l || {})) vues.add(k);
   const base = [...['id', 'cle'].filter((k) => vues.has(k)), ...[...vues].filter((k) => k !== 'id' && k !== 'cle')];
