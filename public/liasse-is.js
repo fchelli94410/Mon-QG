@@ -67,6 +67,7 @@
       <section class="bloc"><h2>2033-F : capital (associés à 10 % ou plus)</h2>${f ? `<table class="calcul"><tbody>${f.associes.map((s) => `<tr><td class="txt">${esc(s.nom)} (${esc(s.type)})</td><td>${esc(s.parts)} parts</td><td>${String(s.pourcentage).replace('.', ',')} %</td></tr>`).join('')}<tr class="tot"><td>Total des parts</td><td>${esc(f.totalParts)}</td><td></td></tr></tbody></table>` : '<p class="sous">À compléter.</p>'}</section>
       <section class="bloc"><h2>2033-G : sociétés détenues</h2>${g ? `<table class="calcul"><tbody>${g.map((s) => `<tr><td class="txt">${esc(s.forme)} ${esc(s.nom)}</td><td>SIREN ${esc(s.siren)}</td><td>${String(s.pourcentage).replace('.', ',')} %</td></tr>`).join('')}</tbody></table>` : '<p class="sous">À compléter.</p>'}</section>
       ${approbation(x)}
+      ${greffe(x)}
       ${points ? `<section class="bloc"><h2>À savoir</h2>${points}</section>` : ''}`;
   }
 
@@ -80,6 +81,21 @@
       <p>Résultat de l’exercice : ${ap.resultat == null ? '<small>non calculé</small>' : eur(ap.resultat)}</p>
       ${af.lignes.length ? `<table class="calcul"><tbody>${af.lignes.map((l) => `<tr><td class="txt">${esc(l.libelle)} (compte ${esc(l.vers)})</td><td>${eur(l.montant)}</td></tr>`).join('')}</tbody></table>` : ''}
       <p class="sous">${etat}</p>${(af.points || []).map((p) => `<p class="sous">• ${esc(p.titre)} : ${esc(p.detail)}</p>`).join('')}</section>`;
+  }
+
+  // 08/12 (S6, rejeu 2025) : dépôt des comptes au greffe : preuve lue ou à fournir, pièces, échéances, confidentialité (rien n'est envoyé d'ici)
+  function greffe(x) {
+    const g = x.suivi && x.suivi.greffe;
+    if (!g || !g.obligatoire) return '';
+    const date = (d) => esc(String(d).split('-').reverse().join('/'));
+    const d = g.depot;
+    const etat = d ? `✅ ${d.etat === 'publies' ? 'Comptes publiés au greffe' : 'Dépôt constaté'}${d.date ? ` le ${date(d.date)}` : ''} : ${esc(d.source)}${d.aVerifier.length ? `<br>⚠️ À vérifier : ${d.aVerifier.map(esc).join(', ')}.` : ''}` : '⏳ Aucune preuve de dépôt lue.';
+    return `<section class="bloc"><h2>Dépôt au greffe des comptes ${esc(g.an)}</h2>
+      <p class="sous">${etat}</p>
+      <h3>Pièces du dossier</h3><ul>${g.pieces.map((p) => `<li>${esc(p.nom)}</li>`).join('')}</ul>
+      <h3>Échéances</h3><ul>${g.echeances.map((e) => `<li>${esc(e.cas)} : ${e.depotAvant ? `dépôt avant le ${date(e.depotAvant)}` : `approbation avant le ${date(e.approbationAvant)}, dépôt au plus tard le ${date(e.depotAuPlusTard)} (${date(e.depotAuPlusTardEnLigne)} en ligne)`}</li>`).join('')}</ul>
+      <p class="sous">Confidentialité possible : ${esc(g.confidentialite.possible)}. ${esc(g.confidentialite.detail)}</p>
+      ${(g.points || []).map((p) => `<p class="sous">• ${esc(p.titre)} : ${esc(p.detail)}</p>`).join('')}</section>`;
   }
 
   // Brancher le choix de l'exercice : recharger(an) relit la liasse de cette année

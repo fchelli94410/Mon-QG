@@ -221,3 +221,17 @@ test('S3 : FEC au nom officiel SIREN rangé hors d’un dossier « FCI » : trou
     assert.equal(S.etatFEC({ trouve: true }), 'present');
   } finally { globalThis.fetch = f0; console.warn = w; }
 });
+
+test('S6 rejeu 2025 : dépôt au greffe lu (source), date et certificat « à vérifier », jamais déduits', () => {
+  const g = S.dossierGreffe(FCI, 2025, { bilan: 356139, ca: 42055 }, null, '2026-12-08');
+  assert.equal(g.depot.etat, 'publies');
+  assert.match(g.depot.source, /infogreffe\.fr.*Chiffre d'affaires 2025 : 42 K€/);
+  assert.deepEqual(g.depot.aVerifier, ['date du dépôt', 'certificat de dépôt du greffe']);
+  assert.ok(!g.points.some((p) => /aucune preuve/.test(p.titre)));
+  // sans preuve lue, après la date limite : point dit ; avant : rien
+  const sans = { greffe: { ...FCI.greffe, depotsLus: {} } };
+  assert.ok(S.dossierGreffe(sans, 2025, {}, null, '2026-12-08').points.some((p) => p.titre === 'Dépôt au greffe des comptes 2025 : aucune preuve lue'));
+  assert.ok(!S.dossierGreffe(sans, 2025, {}, null, '2026-08-01').points.some((p) => /aucune preuve/.test(p.titre)));
+  // preuve sans source = pas de preuve
+  assert.equal(S.dossierGreffe({ greffe: { ...FCI.greffe, depotsLus: { 2025: { etat: 'depose' } } } }, 2025, {}, null, '2026-12-08').depot, null);
+});

@@ -178,8 +178,9 @@ export function categorieRetenue(seuils, chiffres, avant = null) {
  * @param {any} cfg config de la société (bloc greffe) @param {number} an
  * @param {{ bilan?: number|null, ca?: number|null, salaries?: number|null }} [chiffres] en euros (liasse : 2033-A case 180, 2033-B 210 + 214 + 218)
  * @param {{ bilan?: number|null, ca?: number|null, salaries?: number|null } | null} [chiffresAvant] exercice an - 1
+ * @param {string} [aujourdhui] AAAA-MM-JJ (tests)
  */
-export function dossierGreffe(cfg, an, chiffres = {}, chiffresAvant = null) {
+export function dossierGreffe(cfg, an, chiffres = {}, chiffresAvant = null, aujourdhui = new Date().toISOString().slice(0, 10)) {
   const g = (cfg && cfg.greffe) || null;
   if (!g) return { ok: false, points: [{ titre: 'Greffe : règle absente de la configuration', detail: 'bloc « greffe » manquant' }] };
   if (!g.depotObligatoire) return { ok: true, an, obligatoire: false, pieces: [], raison: g.raison, points: [] };
@@ -213,8 +214,14 @@ export function dossierGreffe(cfg, an, chiffres = {}, chiffresAvant = null) {
   if (!cat.confirmee) points.push({ titre: 'Catégorie (micro, petite) à confirmer', detail: cat.detail });
   if (choix == null && possible !== 'non') points.push({ titre: 'Confidentialité des comptes au greffe : à décider', detail: `${detail.replace(/\.$/, '')}. Choix à noter dans la configuration (greffe › confidentialite › choix : « demandee » ou « non »).` });
   if (choix === 'demandee' && possible === 'non') points.push({ titre: 'Confidentialité demandée mais pas possible', detail });
+  // 08/12 (rejeu 2025) : dépôt constaté seulement s'il est lu (source obligatoire) ; date ou certificat manquants = « à vérifier », jamais déduits
+  const lu = g.depotsLus && g.depotsLus[String(an)];
+  const depot = lu && lu.source ? { etat: lu.etat || 'depose', date: lu.date || null, certificat: lu.certificat || null, source: lu.source,
+    aVerifier: [...(lu.date ? [] : ['date du dépôt']), ...(lu.certificat ? [] : ['certificat de dépôt du greffe'])] } : null;
+  const limite = plusMois(approbation, delai.moisEnLigne || 2);
+  if (!depot && aujourdhui > limite) points.push({ titre: `Dépôt au greffe des comptes ${an} : aucune preuve lue`, detail: `date limite dépassée (${limite.split('-').reverse().join('/')}) : fournir le certificat de dépôt du greffe (infogreffe.fr, espace de la société) ou la preuve du dépôt` });
   return { ok: !points.length, an, obligatoire: true, categorie, categorieConfirmee: cat.confirmee, confidentialite: { possible, detail, choix }, pieces,
-    echeances, source: g.source, points };
+    echeances, depot, source: g.source, points };
 }
 
 /**
