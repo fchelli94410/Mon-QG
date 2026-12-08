@@ -110,9 +110,9 @@ export function reclasserParSociete(lignes, depenses) {
   const parCle = new Map((depenses || []).filter((d) => d && d.statut === 'justifié' && d.societe && !/\?$/.test(String(d.societe)) && d.paye === 'perso').map((d) => [d.cle, d]));
   let n = 0;
   for (const l of lignes || []) {
-    // relecture du 08/12 : aussi une ligne « pro » (papier attendu) ou décidée perso pour tout le marchand : la facture rangée chez
+    // 08/12 14 h 25 : aussi une ligne « pro, à justifier » par défaut (à rattacher). Relecture du 08/12 : une ligne « pro » (papier attendu) ou décidée perso pour tout le marchand : la facture rangée chez
     // une société est une pièce lue, plus précise qu'une décision générale par marchand (jamais compté deux fois)
-    const parMarchand = l.marchand && (l.parDefautMixte || l.piste === 'papier attendu' || (l.statut === 'décidé' && /^perso \(décidé pour/.test(String(l.raison || ''))));
+    const parMarchand = (l.parDefautMixte || l.piste === 'papier attendu' || l.piste === 'à rattacher' || (l.statut === 'décidé' && /^perso \(décidé pour/.test(String(l.raison || ''))));
     const d = parMarchand ? parCle.get(l.cle) : null;
     if (!d) continue;
     const { parDefautMixte: _p, regleAValider: _r, piste: _s, ...b } = l;

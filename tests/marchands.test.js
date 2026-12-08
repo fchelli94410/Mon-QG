@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { reclasserParSociete, cleMarchand, ligneMalLue, cleDecisionRegle, fusionnerReglesAnterieures, aDeciderDuPointage, dateDecision, raisonMarchand } from '../api/_marchands.js';
+import { regleMixte, reclasserParSociete, cleMarchand, ligneMalLue, cleDecisionRegle, fusionnerReglesAnterieures, aDeciderDuPointage, dateDecision, raisonMarchand } from '../api/_marchands.js';
 import { appliquerDecisions, vueMarchands, reappliquerDecisions } from '../api/_marchands_op.js';
 import { jugerBanque } from '../api/_banque_juge.js';
 import { jugerDebitsSociete } from '../api/_banque_societe.js';
@@ -96,11 +96,10 @@ test('pointage : plus de « perso probable », ligne mal lue = question, décisi
   const mal = r.find((l) => l.montant === 29250);
   assert.equal(mal.malLue, true);
   assert.equal(mal.statut, 'à justifier');
-  // 08/12 (décision de Franck, réglage sansFactureMixte) : sans facture rangée = perso PAR DÉFAUT, règle à valider une fois
+  // 08/12 14 h 25 (décision de Franck) : sans facture rangée = « pro, à justifier » par défaut ; perso seulement s'il le dit
   const amz = r.find((l) => l.montant === 18.4);
-  assert.equal(amz.statut, 'sans facture');
-  assert.equal(amz.parDefautMixte, true);
-  assert.ok(amz.regleAValider);
+  assert.equal(amz.statut, 'à justifier');
+  assert.equal(amz.piste, 'à rattacher');
   assert.equal(amz.marchand, 'amazon payments');
   const pro = pointer(ops, [], { 'marchand|amazon payments': 'pro|2026-12-08' }).find((l) => l.montant === 18.4);
   assert.equal(pro.statut, 'à justifier');
@@ -200,4 +199,11 @@ test('relecture du 08/12 : « pro » ou décidé perso par marchand + facture ch
   assert.equal(vueMarchands(p, {}).sansMarchand.length, 1, 'ligne par défaut sans marchand lisible : montrée');
   appliquerDecisions(p, ['ovh'], [], '2027-03-06');
   assert.equal(p.lignes[0].statut, 'décidé', '« pro » remis en perso');
+});
+
+test('réglage sansFactureMixte : absent = pas de défaut perso ; présent = règle à valider dont la clé suit les comptes visés', () => {
+  assert.equal(regleMixte({}), null);
+  const a = regleMixte({ sansFactureMixte: 'perso par défaut', comptesMixtes: /^A/ }), b = regleMixte({ sansFactureMixte: 'perso par défaut', comptesMixtes: /^B/ });
+  assert.equal(a.raison, 'perso par défaut');
+  assert.notEqual(a.cle, b.cle);
 });
