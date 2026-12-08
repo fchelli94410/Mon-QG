@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import { ouvrir, guillemets, dateImap, lireMessage, motsEncodes } from '../api/_imap.js';
-import { lireBoiteImap, boitesImap, imapNuit } from '../api/_imap_nuit.js';
+import { lireBoiteImap, boitesImap, imapNuit } from '../api/_compta_imap.js';
 import { BOITES, verifierBoites } from '../api/_config.js';
 import { etatsBoites } from '../api/_boites.js';
 

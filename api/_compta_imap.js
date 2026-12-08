@@ -37,7 +37,7 @@ export async function lireBoiteImap(b, o = {}) {
   const env = o.env || process.env, maintenant = o.maintenant || Date.now(), max = o.max || MAX_MAILS, finA = o.finA || Infinity;
   const im = b.imap || {};
   const mdp = env[im.variableMdp];
-  if (!mdp) return { ok: true, boite: b.id, attente: true, message: `${b.adresse} : mot de passe à saisir par Franck dans Vercel (variable ${im.variableMdp})` };
+  if (!mdp) return { ok: true, boite: b.id, attente: true, message: `${b.adresse} : mot de passe à saisir par l'utilisateur dans Vercel (variable ${im.variableMdp})` };
   const s = o.lire && o.ecrire ? null : await import('./_souvenirs.js');
   const lire = o.lire || /** @type {any} */ (s).etatLire, ecrire = o.ecrire || /** @type {any} */ (s).etatEcrire;
   const avant = (await lire(cleImap(b.id))) || {};
