@@ -216,18 +216,11 @@ export async function fileQuestions(c, d = /** @type {any} */ (null), { force = 
 }
 export const remettreTriAZero = () => { dernierTri = 0; };
 
-// DOS1 (spec É5) : un dossier est « en cours » s'il a au moins une tâche à faire, même s'il attend aussi quelqu'un ;
-// les dossiers en attente ou pas commencés ne vont jamais sur l'accueil.
-const idNet = (s) => String(s || '').replace(/-/g, '').toLowerCase();
-export function dossiersEnCours(projets, taches) {
-  const avecTache = new Set((taches || []).filter((t) => t.statut === 'ouverte' && t.dossier_id).map((t) => idNet(t.dossier_id)));
-  return (projets || []).filter((p) => avecTache.has(idNet(p.id)));
-}
-
 export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const auj = jourParis();
   const synchro = vue === 'jour' && params.attendre ? synchroSiBesoin(c, { attendre: params.attendre }) : null;
-  const d = await donnees(c);
+  // DON1 (D3, 08/12) : base illisible = « je n'arrive pas à lire tes données » (écran entier), jamais une liste vide
+  const d = await donnees(c).catch((e) => { throw Object.assign(new Error('Je n’arrive pas à lire tes données. Réessaie dans un moment.'), { manque: [{ source: 'D3', texte: 'Je n’arrive pas à lire tes données.' }], cause: e }); });
   // 04/12 (règles B, C, D) : le guichet vérifie chaque question ouverte (réponse déjà écrite → « Traité », doublons réunis)
   // puis la file est rangée par urgence ; UNE seule question est montrée, la suivante vient après la réponse.
   const file = ['notes', 'mois', 'metriques', 'programme', 'projets', 'idees'].includes(vue) ? [] : await fileQuestions(c, d, { plan: true });
@@ -263,8 +256,9 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     const idees = await (lecteurs.idees)().catch((e) => { erreur = `Notion : ${e.message}`; return null; });
     return { aujourdhui: auj, idees, erreur };
   }
-  // vue « jour » (accueil) : rendez-vous, à faire, projets en cours, puis questions (Franck, 27/11)
-  const [rv, faites, projets] = await Promise.all([rendezVous(auj, ajouterJours(auj, 7)), c.base.lire('qg_taches', { statut: 'faite' }), (lecteurs.projets)().catch(() => [])]);
+  // vue « jour » (accueil) : rendez-vous, à faire, questions, données manquantes
+  // DOS1 : l'accueil n'affiche aucun dossier (lien « Dossiers » seul, spec É1 ligne 6) : ils ne sont plus lus ici
+  const [rv, faites, sources] = await Promise.all([rendezVous(auj, ajouterJours(auj, 7)), c.base.lire('qg_taches', { statut: 'faite' }), etatSources(c)]);
   // 03/12 (Franck) : un rendez-vous qui dit la même chose qu'une tâche ouverte n'est montré qu'une fois (la tâche, avec l'heure)
   const { comparer: comparerTexte } = await import('./texte.js');
   const lies = await c.base.etats('rdv-tache:').catch(() => ({}));
@@ -298,10 +292,21 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     fait: faitAujourdhui,
     a_decider: relancesADecider(d.relances, auj).length,
     un_jour_a_revoir: unJourAReproposer(d.taches, auj).length,
-    projets: dossiersEnCours(projets, d.taches), // DOS1 : seulement les dossiers en cours (spec É5 : au moins une tâche à faire)
+    // DON1 (08/12) : sources qui ne répondent pas (D1 mails, D4 agenda, D6 robots), dites en clair ; MES4 : robots en panne
+    manque: [...(rv.agenda !== 'ok' ? [{ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' }] : []), ...sources.manque],
+    alertes_robots: sources.alertes,
     fait_seul: await (await import('./faitSeul.js')).faitsSeulsVue(c.base, auj).catch(() => []), // REL2 : lignes « Fait seul » avec Annuler (DC03)
     ...q
   };
+}
+
+// DON1 (D1, D6) et MES4 : lus dans qg_etat (tri:dernier, robots:etat), écrits à chaque passage du tri (api/_orga_robots.js)
+async function etatSources(c, maintenant = Date.now()) {
+  const R = await import('../_orga_robots.js');
+  const [tri, rob] = await Promise.all([c.base.etats('tri:').catch(() => null), c.base.etats('robots:').catch(() => null)]);
+  const r = rob ? R.lectureRobots(rob.etat || null, maintenant) : { alertes: [], manque: { source: 'D6', texte: 'État des robots inconnu : à faire vérifier par Claude.' } };
+  const m = tri ? R.manqueMails(tri.dernier || null, maintenant) : { source: 'D1', texte: 'Mails non lus : état du tri illisible. Rien n’est fermé ni créé depuis les mails.' };
+  return { alertes: r.alertes, manque: [m, r.manque].filter(Boolean) };
 }
 
 // Une action venue de l'écran. Renvoie toujours { ok, message } en mots simples.
