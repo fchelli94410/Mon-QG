@@ -69,8 +69,9 @@ export async function signaler({ sujet, detail }, deps = {}) {
 // et tout ce qui ressemble à un secret masqué jusque dans les textes (masquerObjet). Lu par CLÉ croissante (id > dernier lu),
 // pas par position : une ligne ajoutée ou retirée pendant la lecture ne décale rien ; total compté à la 1re page.
 export const TABLES_EXPORT = /** @type {Record<string, { select: string, page: number }>} */ ({
-  // 08/12 (n° 14) : 4 essais du 08/12 à 50 lignes par page = 2 660 appels pour 133 048 lignes (lu dans les journaux), le dernier
-  // coupé par des « connexion réinitialisée » en série. 200 lignes par page, réponse coupée à OCTETS (sous la limite de Vercel) :
+  // 08/12 (n° 14) : à 50 lignes par page, 133 048 lignes (lu dans le journal) = environ 2 661 appels (calculé) ; l'essai 48039853355
+  // a été coupé par des « connexion réinitialisée » en série (cause non lue). 200 lignes par page, réponse coupée à OCTETS (limite
+  // des réponses Vercel 4,5 Mo, vercel.com/docs/functions/limitations) :
   // les lignes en trop sont relues à la page suivante (dernier = dernière ligne rendue).
   qg_memoire: { select: 'id,source,titre,personnes,texte,quand,lien,meta,refs,fiche_id,lien_score,maj', page: 200 },
   qg_discussions: { select: '*', page: 25 }
@@ -87,7 +88,7 @@ export async function pageExport(table, apres = '', lire = lireSupabase) {
     if (gardees.length && taille + n > OCTETS_EXPORT) break; // toujours au moins une ligne
     gardees.push(m); taille += n;
   }
-  return { table, apres: apres || null, lignes: gardees, lues: gardees.length, dernier: gardees.length ? gardees[gardees.length - 1].id : null, total: apres ? null : /** @type {any} */ (lignes).total ?? null, fin: lignes.length < t.page && gardees.length === lignes.length };
+  return { table, apres: apres || null, lignes: gardees, lues: gardees.length, dernier: gardees.length ? lignes[gardees.length - 1].id : null /* id brut, jamais masqué */, total: apres ? null : /** @type {any} */ (lignes).total ?? null, fin: lignes.length < t.page && gardees.length === lignes.length };
 }
 
 // apres (texte, '' = depuis le début) : lecture par clé (id > apres, ordre des id) ; absent : par position (Range).
