@@ -218,38 +218,47 @@ async function mailsDe(at, c, exclus) {
 }
 const deDe = (m) => `${((m.from || {}).emailAddress || {}).name || ''} ${((m.from || {}).emailAddress || {}).address || ''}`;
 
+// empreinte courte d'un id de mail (suivi des mails déjà lus d'un débit, d'un passage à l'autre)
+const court = (id) => { let h = 5381; for (const ch of String(id)) h = ((h * 33) ^ (ch.codePointAt(0) || 0)) >>> 0; return h.toString(36); };
 /**
- * Pièces d'un débit trouvées dans ses mails : PDF ou corps de mail dont un TOTAL vaut le montant au centime, avec une date
+ * Pièces d'un débit trouvées dans ses mails : PDF ou corps de mail dont le TOTAL vaut le montant au centime, avec une date
  * lue qui passe la fenêtre du pointage ; le marchand doit être dans l'expéditeur, le sujet ou le texte ; un corps de mail
- * doit en plus être une vraie pièce (mentionsPiece). → { trouve: [{ mail, pj?, buf?, corps, date }], complet }
+ * doit en plus être une vraie pièce (mentionsPiece). Reprend là où le passage précédent s'est arrêté (deja.vus, deja.trouve) :
+ * mails les plus proches du paiement d'abord. → { trouve: [{ id, pj?, corps, date, sujet, recu, lien }], vus: string[], complet, coupee }
  */
-export async function chercher(at, c, { fin, textePDF, listerPJ, exclus = new Set() }) {
-  const cts = Math.round(c.montant * 100), trouve = [];
+/** @param {string} at @param {any} c @param {{ fin: number, textePDF: Function, listerPJ: Function, exclus?: Set<string>, deja?: any }} o */
+export async function chercher(at, c, { fin, textePDF, listerPJ, exclus = new Set(), deja = {} }) {
+  const cts = Math.round(c.montant * 100), trouve = [...(deja.trouve || [])], vus = new Set(deja.vus || []);
   const { mails, complet: listeComplete } = await mailsDe(at, c, exclus);
-  let complet = listeComplete;
+  const ecart = (m) => Math.abs(Date.parse(m.receivedDateTime) - Date.parse(`${c.date}T12:00:00Z`));
+  let complet = true;
   const date = (texte, corps) => dateDeLaPiece(texte, (d) => nomPasse(c, nomPiece(c, d, { corps, ext: corps ? '.eml' : '.pdf' })));
-  for (const m of mails) {
+  const ref = (m, x) => ({ id: m.id, sujet: String(m.subject || '').slice(0, 80), recu: m.receivedDateTime, lien: m.webLink, ...x });
+  for (const m of mails.filter((x) => !vus.has(court(x.internetMessageId || x.id))).sort((x, y) => ecart(x) - ecart(y))) {
     if (Date.now() > fin) { complet = false; break; }
     const entete = sansAcc(`${deDe(m)} ${m.subject || ''}`);
+    let lu = true, pris = false;
     if (m.hasAttachments) {
       for (const pj of (await listerPJ(at, m.id)).filter((x) => !x.inline && /\.pdf$/i.test(x.nom || '') && x.taille_ko < 3000).slice(0, 3)) {
-        if (Date.now() > fin) { complet = false; break; }
         const rb = await g(at, `/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(pj.id)}/$value`);
-        if (!rb.ok) { complet = false; continue; }
-        const buf = Buffer.from(await rb.arrayBuffer());
-        const texte = ((await textePDF(buf)) || []).join('\n');
+        if (!rb.ok) { lu = false; continue; }
+        const texte = ((await textePDF(Buffer.from(await rb.arrayBuffer()))) || []).join('\n');
         if (!texte || totalDe(texte) !== cts || !(entete.includes(c.mot) || sansAcc(texte).includes(c.mot))) continue;
-        trouve.push({ mail: m, pj, buf, corps: false, date: date(texte, false) });
+        trouve.push(ref(m, { pj: pj.id, corps: false, date: date(texte, false) })); pris = true;
       }
     }
-    if (trouve.some((x) => x.mail === m)) continue;
-    const rc = await g(at, `/me/messages/${encodeURIComponent(m.id)}?$select=body`, { headers: { Prefer: 'outlook.body-content-type="text"' } });
-    if (!rc.ok) { complet = false; continue; }
-    const texte = `${m.subject || ''}\n${String(((await rc.json()).body || {}).content || '')}`;
-    const p = mentionsPiece(texte, { vendeur: entete.includes(c.mot) ? c.marchand : '' });
-    if (p.ok && totalDe(texte) === cts) trouve.push({ mail: m, corps: true, date: date(texte, true) });
+    if (!pris) {
+      const rc = await g(at, `/me/messages/${encodeURIComponent(m.id)}?$select=body`, { headers: { Prefer: 'outlook.body-content-type="text"' } });
+      if (!rc.ok) lu = false;
+      else {
+        const texte = `${m.subject || ''}\n${String(((await rc.json()).body || {}).content || '')}`;
+        const p = mentionsPiece(texte, { vendeur: entete.includes(c.mot) ? c.marchand : '' });
+        if (p.ok && totalDe(texte) === cts) trouve.push(ref(m, { corps: true, date: date(texte, true) }));
+      }
+    }
+    if (lu) vus.add(court(m.internetMessageId || m.id)); else complet = false; // mal lu : relu au prochain passage
   }
-  return { trouve, complet };
+  return { trouve, vus: [...vus], complet, coupee: !listeComplete }; // coupée : plus de mails que la recherche n'en rend
 }
 
 /**
@@ -281,19 +290,26 @@ export async function ciblerNuit(o = {}) {
     if (Date.now() > finA - 6000) { reportes++; continue; }
     cherches++;
     try {
-      const { trouve, complet } = await chercher(at, c, { fin: finA - 6000, textePDF: pj.textePDF, listerPJ: pj.listerPJ, exclus });
-      if (!trouve.length) { if (complet) { rien++; etat[c.cle] = essai(c); } else reportes++; continue; }
+      // 1er essai en production (08/12) : un seul débit lisait tous ses mails en 30 s ; chaque débit a maintenant sa part du
+      // temps et reprend au passage suivant là où il s'est arrêté (mails déjà lus gardés)
+      const avant = etat[c.cle] || {};
+      const { trouve, vus, complet, coupee } = await chercher(at, c, { fin: Math.min(finA - 6000, Date.now() + 10000), textePDF: pj.textePDF, listerPJ: pj.listerPJ, exclus, deja: avant.encours || {} });
+      if (!complet) { etat[c.cle] = { ...avant, encours: { vus, trouve } }; reportes++; continue; }
+      const { encours, ...sans } = avant; void encours;
+      etat[c.cle] = sans;
+      if (!trouve.length) { rien++; etat[c.cle] = essai(c); continue; }
       const dest = dossierPour({ ...c, date: c.entite !== 'LMNP' && trouve[0].date ? trouve[0].date : c.date }, fraisDu); // société : frais du mois de la pièce
       const x = trouve[0];
-      const pourquoi = !complet ? 'recherche coupée (d’autres mails possibles)' : trouve.length > 1 ? 'plusieurs pièces possibles' : !x.date ? 'date de la pièce à vérifier (aucune ou plusieurs dans la fenêtre)' : !dest ? 'dossier de la société inconnu' : null;
+      const pourquoi = coupee ? 'recherche coupée (d’autres mails possibles)' : trouve.length > 1 ? 'plusieurs pièces possibles' : !x.date ? 'date de la pièce à vérifier (aucune ou plusieurs dans la fenêtre)' : !dest ? 'dossier de la société inconnu' : null;
       if (pourquoi) {
-        const p = { debit: `${c.date} ${c.montant.toFixed(2)} € ${c.marchand}`, compte: c.compte, pourquoi, mails: trouve.map((t) => ({ sujet: String(t.mail.subject || '').slice(0, 80), recu: t.mail.receivedDateTime, lien: t.mail.webLink })) };
-        pistes.push(p); etat[c.cle] = { ...(complet ? essai(c) : etat[c.cle] || {}), pistes: p.mails, pourquoi };
+        const p = { debit: `${c.date} ${c.montant.toFixed(2)} € ${c.marchand}`, compte: c.compte, pourquoi, mails: trouve.map((t) => ({ sujet: t.sujet, recu: t.recu, lien: t.lien })) };
+        pistes.push(p); etat[c.cle] = { ...essai(c), pistes: p.mails, pourquoi };
         continue;
       }
       if (!dest) continue; // (déjà écarté ci-dessus : pourquoi)
-      let buf = /** @type {Buffer} */ (x.buf);
-      if (x.corps) { const r = await g(at, `/me/messages/${encodeURIComponent(x.mail.id)}/$value`); if (!r.ok) throw new Error('mail ' + r.status); buf = Buffer.from(await r.arrayBuffer()); }
+      const r = await g(at, x.corps ? `/me/messages/${encodeURIComponent(x.id)}/$value` : `/me/messages/${encodeURIComponent(x.id)}/attachments/${encodeURIComponent(x.pj)}/$value`);
+      if (!r.ok) throw new Error((x.corps ? 'mail ' : 'pièce jointe ') + r.status);
+      const buf = Buffer.from(await r.arrayBuffer());
       // relecture : la même pièce déjà rangée dans ce dossier sous un autre nom (même taille) n'est pas copiée une 2e fois
       const dossierApi = `/me/drive/root:/${dest.dossier.split('/').map(encodeURIComponent).join('/')}:/children?$select=name,size&$top=999`;
       const deja = await g(at, dossierApi).then((r) => (r.ok ? r.json() : { value: [] }));

@@ -223,3 +223,22 @@ test('une panne sur un débit n’arrête pas les autres ; l’état est écrit'
   assert.equal(d.ecrit['cibler:2026']['a|CB EDF CLIENTS 10/03'].erreur, 'OneDrive 503');
   assert.ok(d.ecrit['cibler:2026']['b|CB EDF CLIENTS 10/03']);
 });
+
+test('1er essai en production : un débit long reprend au passage suivant, sans relire les mails déjà lus', async () => {
+  faux({ messages: [mail('pdf1', '2026-03-10T08:00:00Z'), mail('pdf2', '2026-03-15T08:00:00Z')],
+    pieces: { pdf1: 'EDF Facture du 08/03/2026 Total 45,00 €', pdf2: 'EDF Bulletin sans total' } });
+  const d = deps({ lignes: [L({ cle: 'a' })] });
+  const lus = [];
+  d.o.pj.textePDF = async (buf) => { lus.push(buf.toString()); await new Promise((r) => setTimeout(r, 700)); return [buf.toString()]; };
+  let r = await ciblerNuit({ ...d.o, budget: 6600 }); // 0,6 s pour ce débit : un seul mail lu
+  assert.equal(r.reportes, 1);
+  const etat = d.ecrit['cibler:2026'];
+  assert.equal(etat['a|CB EDF CLIENTS 10/03'].encours.vus.length, 1);
+  assert.equal(etat['a|CB EDF CLIENTS 10/03'].n, undefined); // pas compté comme un essai
+  const d2 = deps({ lignes: [L({ cle: 'a' })] }, etat);
+  d2.o.pj.textePDF = d.o.pj.textePDF;
+  r = await ciblerNuit(d2.o);
+  assert.equal(r.ranges.length, 1);
+  assert.equal(lus.length, 2); // le 1er mail n'est pas relu
+  assert.equal(d2.ecrit['cibler:2026']['a|CB EDF CLIENTS 10/03'].encours, undefined);
+});
