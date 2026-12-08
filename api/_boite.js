@@ -4,7 +4,7 @@
 // chaque pièce jointe est lue (texte du PDF, sinon Gemini), renommée « AAAA-MM-JJ - Émetteur - Objet - montant - Entité »
 // et rangée dans le bon dossier OneDrive. Le mail est marqué « Rangé Mon QG » ; le Journal dit où est chaque fichier.
 // Jamais de doute rangé au hasard : sans entité reconnue, le fichier va dans « 00 - Claude/À classer » avec une question.
-import { LMNP as CONFIG_LMNP, COMMUN, BOITES, SOCIETES_TENUES, NOM_COMPLET } from './_config.js'; import { nomRange } from './_nom_range.js'; // 06/12 (COL19)
+import { LMNP as CONFIG_LMNP, COMMUN, BOITES, SOCIETES_TENUES, NOM_COMPLET, RE_MES_ADRESSES } from './_config.js'; import { nomRange } from './_nom_range.js'; import { mentionsPiece } from './_compta_cibler.js'; // 06/12 (COL19)
 
 const G = 'https://graph.microsoft.com/v1.0';
 // 07/12 (T13) : adresse et arborescence lues dans config/boites.json › rangement (jamais écrites ici)
@@ -111,16 +111,22 @@ async function g(at, url, opts = {}) {
 // Un passage : les mails envoyés à l'adresse de rangement, pas encore rangés (au plus 4 pièces jointes par passage)
 export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
   const { listerPJ, lireContenu, envoyerOneDrive } = await import('./_pj.js');
-  const r = await g(at, '/me/mailFolders/inbox/messages?$select=id,subject,toRecipients,ccRecipients,receivedDateTime,hasAttachments,categories,bodyPreview&$orderby=receivedDateTime desc&$top=60');
+  const r = await g(at, '/me/mailFolders/inbox/messages?$select=id,subject,from,toRecipients,ccRecipients,receivedDateTime,hasAttachments,categories,bodyPreview&$orderby=receivedDateTime desc&$top=60');
   if (!r.ok) throw new Error('Outlook ' + r.status);
   const mails = ((await r.json()).value || []).filter((m) => !(m.categories || []).includes(CATEGORIE)
     && [...(m.toRecipients || []), ...(m.ccRecipients || [])].some((x) => ADRESSE_RE.test(((x || {}).emailAddress || {}).address || '')));
-  const ranges = [], questions = [];
+  const ranges = [], questions = [], ecartes = [];
   let reste = max;
   for (const m of mails) {
     if (reste <= 0) break;
-    const commentaire = commentaireDe(m.subject, m.bodyPreview);
-    const pjs = m.hasAttachments ? (await listerPJ(at, m.id)).filter((x) => !(x.image && x.taille_ko < 30)) : [];
+    // 08/12 (go de Franck) : l'adresse sert aussi d'adresse de facturation donnée aux fournisseurs. Mail de Franck (ses adresses,
+    // config/profil.json) : son mot décide du dossier, comme avant. Mail de quelqu'un d'autre : son sujet ne décide jamais
+    // de rien, et seul un PDF ou une facture XML qui porte vendeur, date, montant et numéro est rangé (le reste est écarté, dit).
+    const de = String(((m.from || {}).emailAddress || {}).address || '');
+    const deMoi = RE_MES_ADRESSES.test(de);
+    const commentaire = deMoi ? commentaireDe(m.subject, m.bodyPreview) : '';
+    const pjs = m.hasAttachments ? (await listerPJ(at, m.id)).filter((x) => !(x.image && x.taille_ko < 30) && (deMoi || !x.image)) : [];
+    if (!deMoi && !pjs.length) ecartes.push(`${de} « ${String(m.subject || '').slice(0, 60)} » : pas de facture jointe (PDF ou XML)`);
     let faits = 0;
     for (const x of pjs) {
       if (reste <= 0) break;
@@ -130,6 +136,10 @@ export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
       const buf = Buffer.from(await rb.arrayBuffer());
       const lu = /** @type {any} */ (await lireContenu(x.type, buf, { fin: Date.now() + 25000, nom: x.nom || x.name || '' }).catch(() => ({})));
       const texte = [lu.emetteur, lu.bien_ou_sujet, lu.resume, lu.texte].filter(Boolean).join(' ');
+      if (!deMoi) {
+        const p = mentionsPiece(`${lu.texte || ''} ${lu.date || ''} ${lu.montant || ''}`, { vendeur: lu.emetteur || '' });
+        if (!p.ok) { ecartes.push(`${de} « ${x.nom || ''} » : pas une facture (manque ${p.manque.join(', ')})`); continue; }
+      }
       const jour = dateDoc(lu, m.receivedDateTime);
       const d = destination(commentaire, texte, jour);
       const ext = (/\.[a-z0-9]{2,5}$/i.exec(x.nom || '') || [''])[0].toLowerCase();
@@ -145,5 +155,5 @@ export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
     if (faits < pjs.length) break;
     await g(at, `/me/messages/${m.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ categories: [...(m.categories || []), CATEGORIE], isRead: true }) }).catch(() => {});
   }
-  return { ranges, questions, mails: mails.length };
+  return { ranges, questions, ecartes, mails: mails.length };
 }

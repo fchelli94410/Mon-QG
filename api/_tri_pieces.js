@@ -37,6 +37,12 @@ export async function collecterPiecesJointes({ L, j, inbox, debut }) {
         Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } },
         'Résumé': { rich_text: [{ text: { content: b.questions.map((q) => '• ' + q).join('\n').slice(0, 1900) } }] }
       } })).catch((e) => console.warn('journal à classer', e.message));
+      // 08/12 : mails de fournisseurs écartés (pas une facture) : dits au journal, jamais rangés en silence ni perdus (le mail reste)
+      if ((b.ecartes || []).length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
+        Titre: { title: [{ text: { content: `Adresse de rangement : ${b.ecartes.length} envoi${b.ecartes.length > 1 ? 's' : ''} d'un fournisseur écarté${b.ecartes.length > 1 ? 's' : ''} (pas une facture)` } }] },
+        Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } },
+        'Résumé': { rich_text: [{ text: { content: b.ecartes.map((q) => '• ' + q).join('\n').slice(0, 1900) } }] }
+      } })).catch((e) => console.warn('journal écartés', e.message));
     } catch (e) { console.warn('adresse de rangement', e.message); lmnp.echecs.push('adresse de rangement : ' + e.message); }
   } catch (e) { console.warn('lmnp mails', e.message); lmnp.echecs.push(e.message); }
   return lmnp;

@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { listerPJ, envoyerOneDrive, lireContenu } from './_pj.js';
 import { nomRange } from './_nom_range.js'; // 07/12 (COL19) : nom unique « AAAA-MM-JJ - Émetteur - Type - 12,34 EUR - Entité »
 import { LMNP as CONFIG_LMNP, BOITES, CABINET, dossierProfil, PROFIL, SOCIETES_TENUES, SOCIETE_ABONNEMENTS } from './_config.js';
-import { racineFrais, dossierFraisDu } from './_boite.js';
+import { racineFrais, dossierFraisDu } from './_boite.js'; import { mentionsPiece } from './_compta_cibler.js'; // 08/12 : mail = pièce seulement avec vendeur, date, montant, numéro
 // empreinte courte d'un mail (l'état du tri est gardé dans Notion : il doit rester petit)
 const cleMail = (m) => crypto.createHash('sha1').update(String(m.internetMessageId || m.id)).digest('base64').slice(0, 10);
 
@@ -195,6 +195,18 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
         if (reste) { reportes += reste; continue; }
         for (const pj of pdfs) pjFaites.delete(cleMail(m) + hPj(pj));
       } else {
+        // 08/12 (go de Franck) : abonnement sans PDF joint : le mail n'est gardé comme pièce que s'il porte vendeur, date, montant
+        // et numéro (« votre facture est disponible » = notification, écartée et dite ; avant : rangée comme facture, ex. Hostinger)
+        if (f.pj) {
+          const rc = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}?$select=body`, { headers: { Authorization: 'Bearer ' + at, Prefer: 'outlook.body-content-type="text"' } });
+          if (!rc.ok) throw new Error('corps du mail ' + rc.status);
+          const p = mentionsPiece(`${m.subject || ''}\n${((await rc.json()).body || {}).content || ''}`, { vendeur: f.libelle });
+          if (!p.ok) {
+            ignores.push({ mail: String(m.subject || '').slice(0, 60), nom: 'mail', pourquoi: `notification, pas une facture (manque ${p.manque.join(', ')})` });
+            fraisFaits.add(cleMail(m)); vus.add(cleMail(m)); faits.add(cleMail(m)); reussi(m);
+            continue;
+          }
+        }
         const nom = nomFrais(m, { nom: 'mail.eml' }, f);
         await envoyerOneDrive(at, dossierFrais(m, f), nom, Buffer.from(await r.arrayBuffer()));
         chemins.push(`${dossierFrais(m, f)}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
