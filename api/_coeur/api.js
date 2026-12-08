@@ -219,7 +219,8 @@ export const remettreTriAZero = () => { dernierTri = 0; };
 export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const auj = jourParis();
   const synchro = vue === 'jour' && params.attendre ? synchroSiBesoin(c, { attendre: params.attendre }) : null;
-  const d = await donnees(c);
+  // DON1 (D3, 08/12) : base illisible = « je n'arrive pas à lire tes données » (écran entier), jamais une liste vide
+  const d = await donnees(c).catch((e) => { throw Object.assign(new Error('Je n’arrive pas à lire tes données. Réessaie dans un moment.'), { manque: [{ source: 'D3', texte: 'Je n’arrive pas à lire tes données.' }], cause: e }); });
   // 04/12 (règles B, C, D) : le guichet vérifie chaque question ouverte (réponse déjà écrite → « Traité », doublons réunis)
   // puis la file est rangée par urgence ; UNE seule question est montrée, la suivante vient après la réponse.
   const file = ['notes', 'mois', 'metriques', 'programme', 'projets', 'idees'].includes(vue) ? [] : await fileQuestions(c, d, { plan: true });
@@ -256,7 +257,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     return { aujourdhui: auj, idees, erreur };
   }
   // vue « jour » (accueil) : rendez-vous, à faire, projets en cours, puis questions (Franck, 27/11)
-  const [rv, faites, projets] = await Promise.all([rendezVous(auj, ajouterJours(auj, 7)), c.base.lire('qg_taches', { statut: 'faite' }), (lecteurs.projets)().catch(() => [])]);
+  const [rv, faites, projets, sources] = await Promise.all([rendezVous(auj, ajouterJours(auj, 7)), c.base.lire('qg_taches', { statut: 'faite' }), (lecteurs.projets)().catch(() => []), etatSources(c)]);
   // 03/12 (Franck) : un rendez-vous qui dit la même chose qu'une tâche ouverte n'est montré qu'une fois (la tâche, avec l'heure)
   const { comparer: comparerTexte } = await import('./texte.js');
   const lies = await c.base.etats('rdv-tache:').catch(() => ({}));
@@ -291,9 +292,21 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     a_decider: relancesADecider(d.relances, auj).length,
     un_jour_a_revoir: unJourAReproposer(d.taches, auj).length,
     projets, // 03/12 : le compteur « dossiers » = la page Dossiers (tous les dossiers ouverts)
+    // DON1 (08/12) : sources qui ne répondent pas (D1 mails, D4 agenda, D6 robots), dites en clair ; MES4 : robots en panne
+    manque: [...(rv.agenda !== 'ok' ? [{ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' }] : []), ...sources.manque],
+    alertes_robots: sources.alertes,
     fait_seul: await (await import('./faitSeul.js')).faitsSeulsVue(c.base, auj).catch(() => []), // REL2 : lignes « Fait seul » avec Annuler (DC03)
     ...q
   };
+}
+
+// DON1 (D1, D6) et MES4 : lus dans qg_etat (tri:dernier, robots:etat), écrits à chaque passage du tri (api/_orga_robots.js)
+async function etatSources(c, maintenant = Date.now()) {
+  const R = await import('../_orga_robots.js');
+  const [tri, rob] = await Promise.all([c.base.etats('tri:').catch(() => null), c.base.etats('robots:').catch(() => null)]);
+  const r = rob ? R.lectureRobots(rob.etat || null, maintenant) : { alertes: [], manque: { source: 'D6', texte: 'État des robots inconnu : à faire vérifier par Claude.' } };
+  const m = tri ? R.manqueMails(tri.dernier || null, maintenant) : { source: 'D1', texte: 'Mails non lus : état du tri illisible. Rien n’est fermé ni créé depuis les mails.' };
+  return { alertes: r.alertes, manque: [m, r.manque].filter(Boolean) };
 }
 
 // Une action venue de l'écran. Renvoie toujours { ok, message } en mots simples.
