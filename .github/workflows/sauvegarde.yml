@@ -119,7 +119,9 @@ jobs:
             LUES=0; TOTAL=''; FINI=0; APRES=''
             for P in $(seq 0 8000); do
               JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-              R=$(curl -sS --fail --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=export --data-urlencode "table=$T" --data-urlencode "apres=$APRES")
+              # 08/12 (n° 14) : une page en échec dit laquelle (table, n° de page, dernière clé lue) ; une seule nouvelle tentative
+              R=$(curl -sS --fail --retry 1 --retry-all-errors --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=export --data-urlencode "table=$T" --data-urlencode "apres=$APRES") \
+                || { echo "$T : page $P en échec après la clé « ${APRES:-début} » ($LUES lignes lues avant), export incomplet"; exit 1; }
               echo "$R" | jq -c '.lignes[]' >> "export-brut/$T.jsonl"
               LUES=$(( LUES + $(echo "$R" | jq -r '.lues // 0') ))
               [ "$P" = 0 ] && TOTAL=$(echo "$R" | jq -r '.total // empty')
