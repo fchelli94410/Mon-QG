@@ -11,7 +11,8 @@
 // Mesure gardée dans qg_etat « pieces-taux:<outil> » ; lue par etat_lmnp et etat_gestion (lireTaux, api/_outils_notes.js).
 // Sous 100 %, pas mesuré, mesure trop vieille ou illisible = alerte, jamais un vert inventé. Ne modifie pas api/_pieces.js.
 
-import { LISIBLE, SOURCES, depotSupabase } from './_pieces.js';
+import { LISIBLE, SOURCES, depotSupabase, CLE_FACTURE } from './_pieces.js';
+import { CLE_CONTROLE } from './_facture_controle.js';
 import { valeurEtat } from './_etat.js';
 import { estLocataire } from './_locataires.js';
 import { IDS_SOCIETES } from './_config.js';
@@ -102,4 +103,44 @@ export async function lireTaux(domaine, { lire, maintenant = Date.now } = {}) {
   const age = maintenant() - Date.parse(String(m.mesure_le || _maj || ''));
   const alertes = [alerteTaux({ taux: m.taux ?? null, sans_fiche: Number(m.sans_fiche) || 0 }), !(age <= VIEILLE_MS) ? 'mesure de plus de 36 h : le robot de nuit des fiches n’est pas passé' : null].filter(Boolean);
   return { ...m, alerte: alertes.length ? alertes.join(' ; ') : null };
+}
+
+// ---------- 08/12 (n° 2 de Franck, accord du 08/12 12 h 43) : fiche d'un fichier (outil fiche_fichier) ----------
+// Fiche d'identité gardée (qg_pieces) + facture électronique (qg_etat facture:<id>) + contrôle de facture (qg_etat controle:<id>).
+// Lecture seule : prouve qu'un fichier a été lu (ex. fichier TEST Tiime) ; rien n'est écrit ni relancé.
+
+const platNom = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+export const MAX_FICHES = 10;
+// montants gardés en centimes (fiche et facture électronique, api/_facturx.js) : montrés en euros
+const euros = (c) => (c == null || !Number.isFinite(Number(c)) ? null : (Number(c) / 100).toFixed(2).replace('.', ',') + ' €');
+const avecEuros = (f) => ({ ...f, ...Object.fromEntries(['ht', 'tva', 'ttc'].filter((k) => f[k] != null).map((k) => [k, euros(f[k])])) });
+
+/** Fiche gardée d'un fichier, cherchée par identifiant OneDrive ou par morceau de nom (10 au plus).
+ * @param {{ id?: string, nom?: string }} a @param {any} depot */
+export async function ficheDuFichier(a, depot = depotSupabase()) {
+  const id = String((a && a.id) || '').trim(), nom = platNom(a && a.nom);
+  if (!id && nom.length < 3) return { erreur: 'donner id (identifiant OneDrive) ou nom (3 lettres au moins)' };
+  let lignes;
+  if (id) lignes = [...(await depot.lire([id])).values()];
+  else {
+    const tous = (await depot.toutes()).filter((f) => platNom(f.nom).includes(nom));
+    lignes = tous.length ? [...(await depot.lire(tous.slice(0, MAX_FICHES).map((f) => f.id))).values()] : [];
+    if (tous.length > MAX_FICHES) lignes.push({ _reste: tous.length - MAX_FICHES });
+  }
+  const reste = lignes.find((l) => l._reste);
+  const fiches = await Promise.all(lignes.filter((l) => !l._reste).map(async (l) => {
+    // panne de la base = dite (« non lu »), jamais montrée comme une absence (rien n'est deviné)
+    const lire = (c) => depot.etatLire(c).then((v) => ({ v }), (e) => ({ erreur: 'non lu : ' + String((e && e.message) || e).slice(0, 120) }));
+    const [fa, co] = await Promise.all([lire(CLE_FACTURE + l.id), lire(CLE_CONTROLE + l.id)]);
+    const facture = fa.erreur ? fa.erreur : fa.v ? avecEuros(fa.v) : null;
+    const controle = co.erreur ? co.erreur : co.v ? { client: co.v.client || null, alertes: co.v.alertes || [], infos: co.v.infos || [] } : null;
+    return {
+      id: l.id, nom: l.nom, dossier: l.dossier || null, modifie: l.modifie || null, date_piece: l.date_piece || null, lu_le: l.lu_le || null, source: l.source || null,
+      fournisseur: l.fournisseur || null, type_doc: l.type_doc || null, periode: l.periode || null,
+      montant: euros(l.montant_centimes),
+      bien: l.bien || null, confiance: l.confiance ?? null, erreur: l.erreur || null,
+      ...(facture ? { facture } : {}), ...(controle ? { controle } : {})
+    };
+  }));
+  return { trouve: fiches.length, fiches, ...(reste ? { autres_non_montres: reste._reste } : {}), ...(fiches.length ? {} : { message: 'aucune fiche gardée pour ce fichier : pas encore lu par le robot des fiches' }) };
 }
