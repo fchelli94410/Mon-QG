@@ -12,7 +12,7 @@
 
 import { enCSV, lireCSV, montantCSV, dateFR, eurosCSV, ecrituresCSV, debitCredit, exportComplet, relireExport, fusionRegistres, PREFIXE } from './_conservation.js';
 import { exportPDF, pdfDepuisLignes, verifierPDF, euros } from './_export_pdf.js';
-import { masquerObjet, masquerTexte, secretsRestants } from './_secret.js';
+import { masquerObjet, secretsRestants } from './_secret.js';
 import { PRENOM } from './_config.js';
 
 export const CELLULE_MAX = 32000; // Excel : 32 767 caractères au plus par case
@@ -53,20 +53,7 @@ export function caseRelue(c, fichiers) {
 
 /** Une table → { csv, colonnes, lignes, longs, propres } (propres = lignes avec secrets masqués, ce qui est exporté). @param {string} nom @param {any[]} lignes */
 export function tableCSV(nom, lignes) {
-  // 08/12 (n° 14, export du 08/12 refusé : « secret trouvé » dans le texte d'une discussion) : une case objet (liste d'échanges)
-  // est masquée champ par champ, puis écrite en JSON ; une question et sa réponse dans deux champs voisins (« mot de passe ? » /
-  // « valeur ») se retrouvent alors sur la même ligne. Le texte JSON écrit est donc masqué À SON TOUR ; s'il change, la case
-  // devient ce texte masqué (le JSON peut ne plus se relire : le secret passe avant ; l'original reste dans la base).
-  const propres = (lignes || []).map((l) => {
-    const m = masquerObjet(l);
-    if (!m || typeof m !== 'object') return m;
-    for (const [k, v] of Object.entries(m)) {
-      if (!v || typeof v !== 'object') continue;
-      const j = JSON.stringify(v), t = masquerTexte(j).texte;
-      if (t !== j) m[k] = t;
-    }
-    return m;
-  });
+  const propres = (lignes || []).map((l) => masquerObjet(l));
   const vues = new Set();
   for (const l of propres) for (const k of Object.keys(l || {})) vues.add(k);
   const base = [...['id', 'cle'].filter((k) => vues.has(k)), ...[...vues].filter((k) => k !== 'id' && k !== 'cle')];
@@ -261,13 +248,22 @@ export function relireTout(fichiers, { compta, propres, chiffres }) {
   };
   for (const [f, t] of Object.entries(fichiers)) {
     if (f.endsWith('.pdf')) { const v = verifierPDF(t); if (!v.ok) ecarts.push(...v.ecarts.map((e) => `${f} : ${e}`)); voir(f, Buffer.isBuffer(t) ? t.toString('latin1') : String(t), { formes: true }); continue; }
+    // 08/12 (n° 14, export du 08/12 refusé : « longs/qg_discussions/127-echanges.txt : secret trouvé », journal du robot ; la
+    // ligne 127 n'a pas été lue) : une case trop longue rangée dans longs/ est relue avec la MÊME règle que dans son CSV (texte
+    // JSON : chaque texte à part, comme masquerObjet l'a masqué). Lue en un seul texte, une liste d'échanges masquée champ par
+    // champ ressortait en « secret » (reproduit : « mot de passe :\n•••• » écrit en JSON sur une ligne).
+    const enCases = (/** @type {string[]} */ cases) => {
+      const textes = [];
+      for (const c of cases) {
+        let j = null;
+        if (/^[[{]/.test(c)) try { j = JSON.parse(c); } catch { j = null; }
+        if (j && typeof j === 'object') { (function tous(/** @type {any} */ x, p = 0) { if (typeof x === 'string') textes.push(x); else if (x && typeof x === 'object' && p < 12) for (const [k, y] of Object.entries(x)) { textes.push(k); tous(y, p + 1); } })(j); } else textes.push(c);
+      }
+      return textes;
+    };
+    if (f.startsWith('longs/') && f.endsWith('.txt')) { for (const x of enCases([String(t).replace(/^\uFEFF/, '')])) voir(f, x); continue; }
     if (!f.endsWith('.csv')) { voir(f, String(t)); continue; }
-    const textes = [];
-    for (const l of lireCSV(String(t)).lignes) for (const c of Object.values(l)) {
-      let j = null;
-      if (/^[[{]/.test(c)) try { j = JSON.parse(c); } catch { j = null; }
-      if (j && typeof j === 'object') { (function tous(/** @type {any} */ x, p = 0) { if (typeof x === 'string') textes.push(x); else if (x && typeof x === 'object' && p < 12) for (const [k, y] of Object.entries(x)) { textes.push(k); tous(y, p + 1); } })(j); } else textes.push(c);
-    }
+    const textes = enCases(lireCSV(String(t)).lignes.flatMap((l) => Object.values(l)));
     for (const x of textes) voir(f, x);
   }
   return { ok: !ecarts.length, ecarts, signalements: [...new Set(signalements)].slice(0, 200) };

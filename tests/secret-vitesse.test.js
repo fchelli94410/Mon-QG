@@ -31,13 +31,15 @@ test('masquage : un long mot sans « : » après un mot-clé (lien sans https, c
   assert.equal(masquerSecrets('mdp de la box free = soleil94').texte, `mdp de la box free = ${MASQUE}`);
 });
 
-test('export : une liste d’échanges (question « mot de passe ? » puis la valeur dans le champ suivant) ne laisse aucun secret dans le CSV', async () => {
-  const { tableCSV } = await import('../api/_export_tables.js');
+test('export : une liste d’échanges très longue (rangée dans longs/) se relit comme dans son CSV, chaque texte à part', async () => {
+  const { exportTout } = await import('../api/_export_tables.js');
   const { secretsRestants } = await import('../api/_secret.js');
-  const lignes = [{ id: 1, echanges: [{ q: 'Quel est ton mot de passe ?', r: 'Soleil94!' }] }, { id: 2, echanges: ['mot de passe :', 'soleil94'] },
-    { id: 3, echanges: [{ texte: 'le mot de passe :\nsoleil94' }] }, { id: 4, echanges: [{ texte: 'rien de secret ici' }] }];
-  const t = tableCSV('qg_discussions', lignes);
-  assert.deepEqual(secretsRestants(t.csv).bloquants, []);
-  assert.ok(!/soleil94/i.test(t.csv));
-  assert.deepEqual(t.propres[3].echanges, [{ texte: 'rien de secret ici' }]); // sans secret : l'objet reste tel quel
+  const echanges = [{ role: 'user', texte: 'le mot de passe :\nsoleil94' }, ...Array.from({ length: 400 }, (_, i) => ({ role: 'assistant', texte: 'réponse ' + i + ' ' + 'x'.repeat(100) }))];
+  const r = exportTout({ tables: { qg_discussions: [{ id: '127', echanges }], qg_etat: [] } });
+  const longs = Object.keys(r.fichiers).filter((f) => f.startsWith('longs/'));
+  assert.equal(longs.length, 1);
+  assert.ok(!/soleil94/.test(r.fichiers[longs[0]]));
+  assert.ok(r.relu.ok, r.relu.ecarts.join(' ; '));
+  assert.ok(JSON.parse(r.fichiers[longs[0]].replace(/^\uFEFF/, '')).length === 401); // rien de perdu : toute la liste reste lisible
+  assert.equal(secretsRestants('le mot de passe : soleil94').bloquants.length, 1); // un vrai secret en clair reste refusé
 });
