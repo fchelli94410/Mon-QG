@@ -6,6 +6,7 @@ import { notion, withRetry } from './_lib.js';
 import { jetonServeur } from './_tri.js';
 import { chercher } from './_souvenirs.js';
 import { lienPC } from './_outlookpc.js';
+import { dossierProfil, PRENOM } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const net = (s) => String(s || '').replace(/['"]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -39,10 +40,10 @@ async function notionCherche(q) {
 
 // 17/11 (raté « bilans FCI ») : CARTE.md (OneDrive 00 - Claude) dit où vit chaque sujet. Elle est lue AVANT toute fouille,
 // et le dossier qu'elle indique est fouillé en premier : plus de recherche large à l'aveugle.
-const CARTE = '00 - Claude/CARTE.md';
+const CARTE = `${dossierProfil('claude')}/CARTE.md`; // 07/12 (T13) : config/profil.json
 // L'index des documents (texte des scans, lu par OCR) vit sur le PC de Franck, pas dans le nuage : Mon QG ne peut pas le lire d'ici.
 // 04/12 : le texte des scans du portable arrive aussi chaque nuit dans la mémoire (api/_scans.js) : « Mémoire » le trouve déjà.
-export const INDEX_PC = "Index des documents du PC : son texte arrive chaque nuit dans la mémoire (source Mémoire ci-dessus) ; pour un scan de la veille, sur le portable, python -I cherche.py \"%LOCALAPPDATA%\\IndexDocs\\index.db\" <mots> (mode d'emploi : 00 - Claude/Index documents/LISEZ-MOI.md) ; ailleurs, dis en une ligne qu'il n'est pas joignable d'ici";
+export const INDEX_PC = "Index des documents du PC : son texte arrive chaque nuit dans la mémoire (source Mémoire ci-dessus) ; pour un scan de la veille, sur le portable, python -I cherche.py \"%LOCALAPPDATA%\\IndexDocs\\index.db\" <mots> (mode d'emploi : dossier Claude/Index documents/LISEZ-MOI.md) ; ailleurs, dis en une ligne qu'il n'est pas joignable d'ici";
 // Pure : un fichier de la mémoire (source document) -> ligne de résultat
 export const ligneFichier = (x) => ({ nom: x.titre, dossier: (x.infos && x.infos.dossier) || '', lien: x.lien, modifie: String(x.quand || '').slice(0, 10) });
 const sansAccent = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -102,7 +103,7 @@ const fouilleur = (qs) => async (nom, fn, plein = 0) => fusionner(nom, qs, await
 // (avant : erreur seulement si TOUS échouaient, sinon « 0 trouvé » sans rien dire et Claude pouvait demander le document).
 export async function sourceCarte(at, qs) {
   const nomC = 'CARTE.md → bon dossier';
-  if (!at) return { source: nomC, erreur: 'connexion OneDrive à refaire dans Mon QG : lis CARTE.md (00 - Claude) avec ton connecteur avant de chercher ailleurs', trouve: null };
+  if (!at) return { source: nomC, erreur: `connexion OneDrive à refaire dans Mon QG : lis CARTE.md (${dossierProfil('claude')}) avec ton connecteur avant de chercher ailleurs`, trouve: null };
   try {
     const plan = dossiersDeLaCarte(await lireCarte(at), qs);
     const rates = new Map();
@@ -115,7 +116,7 @@ export async function sourceCarte(at, qs) {
     const res = /** @type {any} */ (plan.dossiers.length ? await fouilleur(qs)(nomC, dansLaCarte, 25) : { source: nomC, trouve: 0, resultats: [] });
     if (rates.size) res.erreur = [res.erreur, 'dossier(s) de la carte pas fouillé(s) : ' + [...rates].map(([d, m]) => `${d} (${m})`).join(', ')].filter(Boolean).join(' ; ');
     return { ...res, lu: CARTE, lignes_de_la_carte: plan.lignes, dossiers: plan.dossiers, ...(plan.dossiers.length ? {} : { note: 'aucun thème de la carte ne correspond à ces mots : reformule avec le nom de la société, du bien ou de la personne' }) };
-  } catch (e) { return { source: nomC, erreur: e.message + ' : lis CARTE.md (00 - Claude) avec ton connecteur avant de chercher ailleurs', trouve: null }; }
+  } catch (e) { return { source: nomC, erreur: e.message + ` : lis CARTE.md (${dossierProfil('claude')}) avec ton connecteur avant de chercher ailleurs`, trouve: null }; }
 }
 // requetes : 1 à 4 formulations (ex. ["facture eau ACCM", "ACCM", "Saur"]) — chaque source est fouillée avec chacune
 export async function chercherDocument(requetes) {
@@ -138,7 +139,7 @@ export async function chercherDocument(requetes) {
     cherche: qs,
     sources,
     a_fouiller_aussi_par_claude: [INDEX_PC],
-    ne_jamais_fouiller: "Gmail et Google Drive : Franck ne s'en sert pas",
-    consigne: "Commence par « CARTE.md → bon dossier », puis « Mémoire : tous les fichiers OneDrive » : si le document y est, réponds avec, sans fouiller plus loin. Si les mots de la demande ne sont pas ceux du rangement (ex. « holdings » pour FCI), relis lignes_de_la_carte et rappelle avec le nom de la société ou du bien. Sinon montre à Franck une ligne par source (jamais Gmail ni Google Drive). Si une source est en erreur ou pas fouillée, tu n'as PAS le droit de lui demander le document. Ne demande que s'il est introuvable partout ET indispensable."
+    ne_jamais_fouiller: `Gmail et Google Drive : ${PRENOM} ne s'en sert pas`,
+    consigne: `Commence par « CARTE.md → bon dossier », puis « Mémoire : tous les fichiers OneDrive » : si le document y est, réponds avec, sans fouiller plus loin. Si les mots de la demande ne sont pas ceux du rangement (ex. « holding » pour le nom de la société), relis lignes_de_la_carte et rappelle avec le nom de la société ou du bien. Sinon montre à ${PRENOM} une ligne par source (jamais Gmail ni Google Drive). Si une source est en erreur ou pas fouillée, tu n'as PAS le droit de lui demander le document. Ne demande que s'il est introuvable partout ET indispensable.`
   };
 }

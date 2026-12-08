@@ -16,12 +16,12 @@ test('2044 2025 : F2 et parking de Montévrain → déclaration déposée (15 �
 });
 
 test('déficit dû aux intérêts : frais sur le revenu global (10 700 € au plus), le reste et les intérêts reportés', () => {
-  const x = calculer2044({ immeubles: [{ nom: 'A', lignes: { 211: 5000, 222: 20, 224: 14000, 250: 8000 } }], deficitsAnterieurs: [] });
+  const x = calculer2044({ immeubles: [{ nom: 'A', lignes: { 211: 5000, 222: 20, 224: 14000, 250: 8000 } }], deficitsAnterieurs: [], travauxEnergie: 0 }); // 07/12 (relecture F2) : 0 dit, jamais supposé
   assert.deepEqual([x.cases[436], x.cases[437], x.cases[438], x.cases['4BC'], x.cases['4BB']], [10700, 3320, 3000, 10700, 6320]);
 });
 
 test('déficit sans excès d’intérêts : lignes 441 et 442 ; déficits d’avant imputés du plus ancien', () => {
-  const x = calculer2044({ immeubles: [{ nom: 'A', lignes: { 211: 10000, 222: 20, 224: 13980, 250: 1000 } }], deficitsAnterieurs: [] });
+  const x = calculer2044({ immeubles: [{ nom: 'A', lignes: { 211: 10000, 222: 20, 224: 13980, 250: 1000 } }], deficitsAnterieurs: [], travauxEnergie: 0 }); // 07/12 (relecture F2) : 0 dit, jamais supposé
   assert.deepEqual([x.cases[420], x.cases['4BC'], x.cases['4BB']], [-5000, 5000, 0]);
   const b = calculer2044({ immeubles: [{ nom: 'A', lignes: { 211: 3000, 222: 20, 250: 0 } }], deficitsAnterieurs: [{ annee: 2024, montant: 500 }, { annee: 2022, montant: 4000 }] });
   assert.deepEqual(b.report450.map((r) => [r.annee, r.impute, r.reste]), [[2022, 2980, 1020], [2024, 0, 500]]);

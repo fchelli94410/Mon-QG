@@ -8,7 +8,7 @@
 //   sans statut, PayPal, comptes non repris (LCL, bunq) avec leur raison. Bloquante si un point n'est pas vert.
 // - 06/12 (suite) : l'export CSV d'activité PayPal est lu au format réel et chaque dépense est jugée (api/_paypal.js) ;
 //   période du relevé prise dans son nom (« (2026-01-03 au 2026-12-01) ») : un mois pas couvert en entier manque (« partiel »).
-import { PERSO, LMNP } from './_config.js';
+import { PERSO, LMNP, PRENOM } from './_config.js';
 import { lireCsvPaypal, depensesPaypal, textePaypalJuge, dossierRecusDons } from './_paypal.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
@@ -88,7 +88,7 @@ export async function etatPaypal(an, { lister, lire, aujourdhui = new Date().toI
       // dossier PayPal perso (config/perso.json › releves.paypal.dossier), à prouver par son contenu (dépenses, financements
       // retrouvés sur un compte perso : api/_paypal.js › preuvePaypal) ; un relevé PDF doit porter le nom de Franck
       const csv = lireCsvPaypal(texte), dossierPerso = !!cfgPaypal().dossier && `${f.dossier}/`.startsWith(`${cfgPaypal().dossier}/`), nomEcrit = titulaire.test(texte);
-      if (!nomEcrit && !(csv && dossierPerso)) { erreurs.push(`${f.nom} : titulaire non reconnu (ni le nom ni l'adresse de Franck)`); continue; }
+      if (!nomEcrit && !(csv && dossierPerso)) { erreurs.push(`${f.nom} : titulaire non reconnu (ni le nom ni l'adresse de ${PRENOM})`); continue; }
       if (societes.test(texte)) { erreurs.push(`${f.nom} : relevé d'une société, pas le PayPal perso`); continue; }
       if (csv) {
         const p = periodeCsv(f.nom, csv, an);

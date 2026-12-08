@@ -1,9 +1,9 @@
-// Écran « Sites et sources » (COL14, V7, 06/12/2026) : tableau des sites (une ligne par site, 7 colonnes, aucune colonne mot
+// Écran « Sites et sources » (COL14, V7, 06/12/2026) : tableau des sites (une ligne par site, 7 colonnes du Word + « Mail qui reçoit », aucune colonne mot
 // de passe), ajout / modification / retrait sans toucher au code, colonne « Description » de Franck écrite telle quelle,
 // onglet « Ce qu'on va chercher » (attendus, trouvés, manquants par site) et extraction du Word. Tout est calculé par le
 // serveur (/api/home?op=sites) : l'écran ne compte rien et ne pose aucun statut. `html` et `htmlChercher` sont pures (testées).
 (function (racine) {
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); const PRENOM = esc(((racine && racine.QG_REGLAGES) || {}).prenom || ''); // 07/12 (T13) : lu dans public/reglages.js
   const COULEUR = { 'introuvable (décidé)': 'decide', 'vérifié': 'vert', complet: 'vert', 'non vérifié': 'gris', 'à revérifier': 'rouge', 'compte clos': 'gris', manque: 'rouge', 'sans site': 'rouge', 'contrôle impossible': 'gris', 'à venir': 'gris', 'aucun document attendu': 'gris' };
   const pastille = (etat, texte) => `<span class="etat ${COULEUR[etat] || 'gris'}">${esc(texte || etat)}</span>`;
   const onglets = (actif) => `<nav class="onglets"><button data-onglet="sites" class="${actif === 'sites' ? 'actif' : ''}">Sites</button><button data-onglet="chercher" class="${actif === 'chercher' ? 'actif' : ''}">Ce qu’on va chercher</button><button data-onglet="passage" class="${actif === 'passage' ? 'actif' : ''}">Fiches de passage</button><button data-onglet="agenda" class="${actif === 'agenda' ? 'actif' : ''}">Agenda</button></nav>`;
@@ -16,19 +16,42 @@
       <button class="bouton" type="submit">Enregistrer</button></form><p id="message"></p></section>`;
   }
 
+  // 07/12 (V1) : source d'une valeur de la fiche (page lue et date) ; « payé par » lu dans les relevés, à côté de la colonne de Franck
+  const jjmm = (d) => String(d || '').slice(0, 10).split('-').reverse().join('/');
+  const sourceDe = (s, k) => { const e = s.sources && s.sources[k]; if (!e) return ''; const u = e.source && e.source.site; return `<br><small>source : ${/^https:\/\//.test(String(u)) ? `<a class="lien" href="${esc(u)}" target="_blank" rel="noopener">page lue</a>` : esc(u)} le ${esc(jjmm(e.date))}</small>`; };
+  // 07/12 : case sûre (valeur avec sa source vérifiée et sa date, calculé par le serveur) = vert très léger ; au survol : source et date
+  const td = (s, k) => { const c = s.surete && s.surete[k]; return c && c.sure ? `<td class="txt sure" style="background:#E2F0D9" title="${esc(`source : ${c.source} ; le ${jjmm(c.date)}`)}">` : '<td class="txt">'; };
+  const mailCase = (s) => (s.mail ? `${esc(s.mail.valeur)}<br><small>mail de ${esc(s.mail.source.de)} reçu le ${esc(jjmm(s.mail.source.recu_le))}</small>${s.mail.boite && !s.mail.boite.lue ? `<br><small class="erreur">${esc(s.mail.boite.note)}</small>` : ''}` : `<small>${esc(s.mailVide || 'aucun mail trouvé')}</small>`);
+  const releve = (p) => (p ? `<br><small>relevé : ${esc(p.moyen)} le ${esc(jjmm(p.date))} (${esc(p.source.ligne)})${p.aVerifier ? ` — <b>à vérifier</b> : ${esc(p.aVerifier)}` : ''}</small>` : '');
+
   /** @param {any} t réponse de /api/home?op=sites */
   function html(t) {
     const lignes = t.sites.map((s) => `<tr data-id="${esc(s.id)}"${s.clos ? ' class="barre"' : ''}>
-      <td class="txt"><b>${esc(s.site)}</b><br>${pastille(s.statut)}${s.ecartEtPanne ? `<br><small class="erreur">écart + contrôle impossible depuis le ${esc(String(s.controleImpossibleDepuis).slice(0, 10).split('-').reverse().join('/'))}</small>` : ''}${s.alerte ? '<br><small class="erreur">alerte : contrôle impossible depuis plus de 7 jours</small>' : ''}${s.robot && s.robot.acces === 'franck' ? `<br><small>robot : à faire par Franck (${esc(s.robot.raisons.join(' ; '))})</small>` : ''}${s.champsManquants.length ? `<br><small>à remplir : ${esc(s.champsManquants.join(', '))}</small>` : ''}${s.clos ? `<br><small>clos le ${esc(String(s.clos.le).slice(0, 10))} : ${esc(s.clos.raison)}</small>` : ''}${!s.clos && s.prochainPassage ? `<br><small>prochain passage : ${esc(jj(s.prochainPassage))}</small>` : ''}</td>
-      <td class="txt">${s.connexion ? `<a class="lien" href="${esc(s.connexion)}" target="_blank" rel="noopener">${esc(s.connexion)}</a>` : ''}</td><td class="txt">${esc(s.identifiant)}</td><td class="txt">${esc(s.mode)}</td><td class="txt">${esc(s.module)}</td><td class="txt">${esc(s.paiement)}</td>
+      ${td(s, 'site')}<b>${esc(s.site)}</b><br>${pastille(s.statut)}${s.ecartEtPanne ? `<br><small class="erreur">écart + contrôle impossible depuis le ${esc(String(s.controleImpossibleDepuis).slice(0, 10).split('-').reverse().join('/'))}</small>` : ''}${s.alerte ? '<br><small class="erreur">alerte : contrôle impossible depuis plus de 7 jours</small>' : ''}${s.robot && s.robot.acces === 'franck' ? `<br><small>robot : à faire par ${PRENOM} (${esc(s.robot.raisons.join(' ; '))})</small>` : ''}${s.robot && s.robot.acces === 'validation' ? `<br><small>robot + validation de ${PRENOM} (${esc(s.robot.validation || '')})</small>` : ''}${s.champsManquants.length ? `<br><small>à remplir : ${esc(s.champsManquants.join(', '))}</small>` : ''}${s.clos ? `<br><small>clos le ${esc(String(s.clos.le).slice(0, 10))} : ${esc(s.clos.raison)}</small>` : ''}${!s.clos && s.prochainPassage ? `<br><small>prochain passage : ${esc(jj(s.prochainPassage))}</small>` : ''}</td>
+      ${td(s, 'connexion')}${s.connexion ? `<a class="lien" href="${esc(s.connexion)}" target="_blank" rel="noopener">${esc(s.connexion)}</a>` : ''}${sourceDe(s, 'connexion')}</td>${td(s, 'identifiant')}${esc(s.identifiant)}</td>${td(s, 'mode')}${esc(s.mode)}</td>${td(s, 'module')}${esc(s.module)}</td>${td(s, 'paiement')}${esc(s.paiement || (s.surete && s.surete.paiement && s.surete.paiement.sure ? '' : 'À relever'))}${releve(s.payeParReleve)}</td>${td(s, 'mail')}${mailCase(s)}</td>
       <td class="txt desc"><textarea data-description="${esc(s.id)}">\n${esc(s.description)}</textarea><button class="bouton" data-enregistrer="${esc(s.id)}">Garder ma description</button></td>
       <td class="txt">${s.clos ? '' : `<button class="bouton" data-modifier="${esc(s.id)}">Modifier</button> <button class="bouton" data-retirer="${esc(s.id)}">Retirer</button>`}</td></tr>`).join('');
     const tete = t.colonnes.map((c) => `<th class="txt">${esc(c.titre)}</th>`).join('');
-    return `<header class="haut"><h1>Sites et sources</h1><p>Une ligne par site. Le Word « Collecte compta 2026 - sites et sources » est une extraction de ce tableau ; ta colonne « Description » y est recopiée telle quelle.</p></header>
+    // COL14 : comparaison avec le Word de Franck (l'outil fait foi) ; « aucun écart » seulement si le Word a été relu en entier et récemment
+    const tw = t.word || { relu: false, texte: 'Word pas relu', raison: 'aucun relevé du Word' };
+    const nonComp = tw.nonComparees && tw.nonComparees.length ? `<p><small>Colonnes non comparées (absentes du Word) : ${esc(tw.nonComparees.join(', '))}</small></p>` : '';
+    const sautees = tw.unesCellules ? `<p><small>${esc(tw.unesCellules)} ligne(s) d’une seule cellule sur toute la largeur, qui ne sont pas des titres de section connus, pas relevée(s) : à vérifier dans ton Word</small></p>` : '';
+    const noteBouton = (x) => `<li>${esc(x.ou)} (${x.quoi === 'paragraphe' ? 'paragraphe hors tableau' : 'ligne d’une seule cellule'}) ${x.masque ? '<b>contient du texte masqué : affiche-le dans Word</b>' : x.special ? '<b>contenu spécial (équation, CDATA, commentaire ou style inconnu) : vérifie-le dans Word</b>' : x.vide ? '<b>texte illisible pour le robot : vérifie-le dans Word</b>' : `<button class="bouton" data-note-word="${esc(x.ou)}" data-releve="${esc(tw.releveLu)}">C’est une note, pas un site</button>`}</li>`;
+    const aVerif = tw.aVerifier && tw.aVerifier.length ? `<p>À vérifier dans ton Word (le texte reste sur le PC) :</p><ul>${tw.aVerifier.map(noteBouton).join('')}</ul>` : '';
+    const ignores = tw.ignores ? `<p><small>${esc(tw.ignores)} élément(s) ignoré(s) (validés par ${PRENOM} : « c’est une note, pas un site »)</small></p>` : '';
+    const nonVerif = tw.horsTableaux ? `<p><small>${esc(tw.horsTableaux)} paragraphe(s) hors tableau, pas relu(s) : à vérifier dans ton Word</small></p>` : '';
+    const sansDate = tw.datesNonComparees && tw.datesNonComparees.length ? `<p><small>Date de clôture non comparée (absente du Word) : ${esc(tw.datesNonComparees.join(', '))}</small></p>` : '';
+    const fichierLu = tw.fichier ? `<p><small>Fichier : ${esc(tw.fichier)}${tw.dateFichier ? `, enregistré le ${esc(tw.dateFichier)}` : ''}${tw.luParis ? ` · relu le ${esc(tw.luParis)}` : ''}</small></p>` : '';
+    const ecart = (e) => `<li>${e.site ? `<b>${esc(e.site)}</b>` : ''}${e.colonne ? ` · ${esc(e.colonne)}` : ''} : ${esc(e.quoi)}${'word' in e ? ` <small>(Word : « ${esc(e.word)} » ; outil : « ${esc(e.outil)} »)</small>` : ''}</li>`;
+    const listeEcarts = (ecarts) => (ecarts && ecarts.length ? `<ul>${ecarts.map(ecart).join('')}</ul>` : '');
+    const word = !tw.relu ? `<section class="carte2"><h3 class="erreur">${esc(tw.texte || 'Word pas relu')}</h3><p>${esc(tw.raison || 'aucun relevé du Word')}. Rien n’est dit « sans écart » tant que le robot du PC n’a pas relu tout ton Word (pc/passage-sites.bat).</p>${fichierLu}${nonComp}${sautees}${sansDate}${nonVerif}${aVerif}${ignores}${tw.partiel && tw.ecarts && tw.ecarts.length ? `<p>Écarts déjà vus dans la partie lue (${tw.ecarts.length}) :</p>${listeEcarts(tw.ecarts)}` : ''}</section>`
+      : `<section class="carte2"><h3${tw.ecarts.length ? ' class="erreur"' : ''}>Word relu : ${tw.ecarts.length ? `${tw.ecarts.length} écart(s) avec l’outil` : 'aucun écart avec l’outil'}</h3>${fichierLu}${nonComp}${sautees}${sansDate}${nonVerif}${ignores}<p>L’outil fait foi. Ta colonne « Description » n’est jamais comparée ; le mot de passe ne quitte jamais le PC, et les autres cases du Word seulement en empreinte (« différent », sans la valeur).</p>${listeEcarts(tw.ecarts)}</section>`;
+    return `<header class="haut"><h1>Sites et sources</h1><p>Une ligne par site. Le Word « Collecte compta ${new Date().getFullYear()} - sites et sources » est une extraction de ce tableau ; ta colonne « Description » y est recopiée telle quelle.</p></header>
       ${onglets('sites')}<section class="carte2"><h3>${t.sites.filter((s) => !s.clos).length} site(s) ouverts</h3>
-      <p>${t.casesSansSite ? `${t.casesSansSite} case(s) de collecte n’ont pas encore de site (voir « Ce qu’on va chercher »).` : 'Chaque case de collecte a son site.'}${t.casesSansDate ? ` <b>${t.casesSansDate} case(s) sans date de passage</b> (voir « Agenda »).` : ''} <button class="bouton" data-word="1">Extraire le Word</button></p>
-      <div class="defile"><table class="chiffres liste"><thead><tr>${tete}<th></th></tr></thead><tbody>${lignes || '<tr><td class="txt" colspan="8">Aucun site pour l’instant.</td></tr>'}</tbody></table></div></section>
-      ${formulaire(t)}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
+      ${t.cases ? `<p><b>${t.cases.sures} cases sûres sur ${t.cases.total}</b> (vert = information vérifiée avec sa source ; ta colonne « Description » n’est jamais comptée)</p>` : ''}
+      <p>${t.casesSansSite ? `${t.casesSansSite} case(s) de collecte n’ont pas encore de site (voir « Ce qu’on va chercher »).` : 'Chaque case de collecte a son site.'}${t.casesSansDate ? ` <b>${t.casesSansDate} case(s) sans date de passage</b> (voir « Agenda »).` : ''} <button class="bouton" data-word="1">Extraire le Word</button> <button class="bouton" data-completer="1">Compléter les cases vides depuis la liste de départ</button></p>
+      <div class="defile"><table class="chiffres liste"><thead><tr>${tete}<th></th></tr></thead><tbody>${lignes || '<tr><td class="txt" colspan="9">Aucun site pour l’instant.</td></tr>'}</tbody></table></div></section>
+      ${word}${formulaire(t)}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
   }
 
   /** @param {any} c réponse de /api/home?op=sites&vue=chercher */
@@ -48,11 +71,11 @@
   function htmlPassage(p) {
     const t = p.total;
     const doc = (d) => `<li><b>${esc(d.type)}</b> ${esc(d.periode)}${(p.annees || []).length > 1 ? ` <small>(papiers ${esc(d.an)})</small>` : ''} <small>${esc(d.moduleNom || d.module)} · ${esc(d.pourquoi)}${d.passage ? ` · passage le ${esc(jj(d.passage))}` : ''}</small></li>`;
-    const fiche = (f) => `<section class="carte2"><h3>${esc(f.site)} <small>(${esc(f.module)})</small> ${pastille(f.vert ? 'vérifié' : f.statut === 'vérifié' ? 'manque' : f.statut, f.vert ? 'vert' : f.statut === 'vérifié' ? 'vérifié, documents à chercher' : f.statut)}${f.aFaireParFranck ? ' <span class="etat rouge">à faire par Franck</span>' : ''}</h3>
+    const fiche = (f) => `<section class="carte2"><h3>${esc(f.site)} <small>(${esc(f.module)})</small> ${pastille(f.vert ? 'vérifié' : f.statut === 'vérifié' ? 'manque' : f.statut, f.vert ? 'vert' : f.statut === 'vérifié' ? 'vérifié, documents à chercher' : f.statut)}${f.aFaireParFranck ? ` <span class="etat rouge">à faire par ${PRENOM}</span>` : ''}${f.validationFranck ? ` <span class="etat">robot + validation de ${PRENOM}</span>` : ''}</h3>
       <p>Mode de connexion : ${esc(f.mode || '—')}${f.identifiant ? ` · identifiant : ${esc(f.identifiant)}` : ''}${f.connexion ? ` · <a class="lien" href="${esc(f.connexion)}" target="_blank" rel="noopener">page de connexion</a>` : ''} · ${esc(f.lecture)}</p>
-      ${f.raisons.length ? `<p class="erreur">${esc(f.raisons.join(' ; '))}</p>` : ''}${f.avertissement ? `<p><small>${esc(f.avertissement)}</small></p>` : ''}
+      ${f.raisons.length ? `<p class="erreur">${esc(f.raisons.join(' ; '))}</p>` : ''}${f.validation ? `<p><b>${esc(f.validation)}</b></p>` : ''}${f.avertissement ? `<p><small>${esc(f.avertissement)}</small></p>` : ''}
       ${f.aChercher.length ? `<ul>${f.aChercher.map(doc).join('')}</ul>` : '<p>Rien à chercher pour l’instant.</p>'}</section>`;
-    return `<header class="haut"><h1>Fiches de passage ${esc((p.annees || [p.an]).join(' et '))}</h1><p>${t.sites} site(s) · robot ${t.robot} · à faire par Franck ${t.franck} · ${t.aChercher} document(s) à chercher · verts ${t.verts}${t.nonVerifies ? ` · <b>${t.nonVerifies} site(s) pas vérifiés (jamais verts)</b>` : ''}${p.sansSite.length ? ` · <b>${p.sansSite.length} case(s) sans site</b>` : ''}</p>
+    return `<header class="haut"><h1>Fiches de passage ${esc((p.annees || [p.an]).join(' et '))}</h1><p>${t.sites} site(s) · robot ${t.robot} · robot + validation de ${PRENOM} ${t.validation || 0} · à faire par ${PRENOM} ${t.franck} · ${t.aChercher} document(s) à chercher · verts ${t.verts}${t.nonVerifies ? ` · <b>${t.nonVerifies} site(s) pas vérifiés (jamais verts)</b>` : ''}${p.sansSite.length ? ` · <b>${p.sansSite.length} case(s) sans site</b>` : ''}</p>
       <ul>${p.regles.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>${p.erreurs.length ? `<p class="erreur">${esc(p.erreurs.join(' ; '))} : « contrôle impossible », ni vert ni rouge.</p>` : ''}</header>
       ${onglets('passage')}${p.fiches.map(fiche).join('')}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
   }
@@ -103,6 +126,7 @@
   }
   const agir = (corps) => api(corps.action === 'description' ? corps : { ...corps, version: donnees && donnees.version }).then(lire).then((j) => {
     if (j && j.avertissement) alert(`Site enregistré. ${j.avertissement}`); // V7 : mode qui n’est pas une connexion propre
+    if (j && Array.isArray(j.completes)) alert(j.completes.length ? `Complété : ${j.completes.map((c) => `${c.site} (${c.champs.join(', ')})`).join(' ; ')}` : 'Rien à compléter : aucune case vide n’a de valeur avec sa source dans la liste de départ.');
     if (corps.action === 'description') { delete brouillons[corps.id]; const s = donnees.sites.find((x) => x.id === corps.id); if (s) s.description = corps.texte; }
     if (corps.fiche) fiche = null;
     afficher();
@@ -114,6 +138,8 @@
   app.addEventListener('click', (ev) => {
     const b = /** @type {HTMLElement} */ (ev.target);
     if (b.dataset.onglet) { vue = b.dataset.onglet; afficher(); return; }
+    if (b.dataset.completer) { agir({ action: 'completer' }); return; } // 07/12 : champs vides seulement, avec leur source ; jamais la Description
+    if (b.dataset.noteWord) { if (confirm('Cet élément du Word est une note, pas un site ? Il ne bloquera plus la comparaison tant que son texte ne change pas.')) agir({ action: 'noteWord', ou: b.dataset.noteWord, releveLu: b.dataset.releve }); return; }
     if (b.dataset.retirer) { const raison = prompt('Raison du retrait (le site passera « compte clos », son historique reste) :'); if (raison) agir({ action: 'retirer', id: b.dataset.retirer, raison }); return; }
     if (b.dataset.enregistrer) {
       // Description à l'octet : le texte d'origine (\r\n compris) est gardé ; rien n'est envoyé si Franck n'a rien changé

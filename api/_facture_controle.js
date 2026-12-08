@@ -9,6 +9,8 @@
 // Listes (noms, étiquettes, formes de société, pays, taux, tolérance) : config/factures.json. Pur et testable sans réseau, sauf
 // lireControles (qg_etat) et controlerAnciennes (relecture légère des pièces déjà lues, sans IA, op pieces-controle).
 import { createRequire } from 'node:module';
+import { lireEcheancier } from './_echeancier_texte.js'; // V5 fin : échéancier ou contrat lu (montant de chaque prélèvement)
+import { IDS_SOCIETES } from './_config.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */
 export const CONFIG = req('../config/factures.json');
@@ -227,7 +229,10 @@ export function controlerFacture({ texte, bien, facture = null, fournisseur = nu
 export function controleDePiece(f, texte, { facture = null, fournisseur = null, annee = null, periode = null } = {}) {
   const societe = societeDuBien(f.bien);
   if (!societe) return null;
-  const base = { id: f.id, nom: f.nom, modifie: f.modifie || null };
+  // V5 fin (07/12) : contrat, échéancier, mensualisation, attestation annuelle, bail ou convention : échéances lues dans le texte,
+  // seul justificatif exact des prélèvements mensuels (api/_banque_societe.js › jugerDebitsSociete, r.annuel et r.contrat)
+  const e = /contrat|[ée]ch[ée]ancier|mensualis|attestation|convention|\bbail\b/i.test(String(f.nom || '')) ? lireEcheancier(texte) : null;
+  const base = { id: f.id, nom: f.nom, modifie: f.modifie || null, ...(e && (e.echeances.length || e.mensualite) ? { echeancier: e } : {}) };
   try {
     const c = controlerFacture({ texte, bien: f.bien, facture, fournisseur, annee, periode });
     return { ...(c || { societe, alertes: [], infos: ['pas une facture'], annee: annee ? Number(annee) : null }), ...base };
@@ -285,7 +290,7 @@ export function facturesDisparues(controles, { lus, partout = [], partoutErreur 
 export function rappelTauxBce(aujourdhui, bce = BCE) {
   const an = Number(String(aujourdhui || '').slice(0, 4)) - 1;
   if (!(an > 2000) || (bce.annees && bce.annees[String(an)])) return null;
-  return `moyenne BCE ${an} à ajouter dans config/taux-bce.json (série EXR A.<devise>.EUR.SP00.A, publiée début janvier ${an + 1}) : d'ici là, les débits rapprochés d'une facture en devise de ${an} restent « à confirmer (taux estimé) »`;
+  return `moyenne BCE ${an} à ajouter dans config/taux-bce.json (série EXR A.<devise>.EUR.SP00.A, publiée début janvier ${an + 1} ; le robot taux-bce.yml l’ajoute sur une branche les 6, 12 et 20 janvier, à mettre en ligne après « validé ») : d'ici là, les débits rapprochés d'une facture en devise de ${an} restent « à confirmer (taux estimé) »`;
 }
 
 /**
@@ -339,7 +344,7 @@ export async function controlerAnciennes(fichiers, { depot, lire, budgetMs = 400
 
 /** Passage du robot (op pieces-controle) : un lot de relecture pour une société et une année (liste des fichiers en cache 30 min).
  * @param {any} at @param {{ domaine?: string, an?: any }} [o] */
-export async function passerControles(at, { domaine = 'fci', an } = {}) {
+export async function passerControles(at, { domaine = IDS_SOCIETES[0], an } = {}) {
   if (!CONFIG.societes[domaine]) throw new Error('société inconnue : ' + domaine);
   const P = await import('./_pieces.js');
   await (await import('./_porte.js')).porteEcriture();

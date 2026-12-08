@@ -27,13 +27,19 @@ test('L2 : plaquette de l’année présente et identique → chaque case ok ; �
   assert.deepEqual(ko(recouperPlaquette(2025, { ...LIASSE, b: { ...LIASSE.b, 310: 1409600 + 99 } }, PLAQ)), [], 'cabinet arrondi à l’euro : moins d’1 € = ok');
 });
 
-test('L2 : plaquette absente pour l’année (2026) → « à venir », jamais vert, pas bloquant', () => {
-  const r = recouperPlaquette(2026, LIASSE, PLAQ);
+test('L2 : plaquette absente avant 2026 → « à venir », jamais vert, pas bloquant ; à partir de 2026 → sans objet (D01), relecture de l’expert (D07)', () => {
+  const r = recouperPlaquette(2024, LIASSE, PLAQ);
   assert.equal(r.length, 1);
   assert.deepEqual([r[0].code, r[0].etat, r[0].ok, r[0].bloquant], ['plaquette_a_venir', 'a_venir', false, false]);
-  assert.match(r[0].nom, /2026.*à venir/);
-  assert.equal(recouperPlaquette(2026, LIASSE, cfg.plaquettes)[0].etat, 'a_venir', 'config réelle : pas de plaquette 2026');
+  assert.match(r[0].nom, /2024.*à venir/);
+  // 07/12 (DC24) : plus de plaquette du cabinet dès 2026 : jamais « à venir » à vie
+  for (const an of [2026, 2027]) {
+    const s = recouperPlaquette(an, LIASSE, cfg.plaquettes);
+    assert.deepEqual([s[0].code, s[0].etat, s[0].ok, s[0].bloquant], ['plaquette_sans_objet', 'sans_objet', false, false], String(an));
+    assert.match(s[0].nom, /plus d'expert-comptable dès 2026.*D07/); // 07/12 (T13) : année lue dans config/lmnp.json › cabinet
+  }
 });
+
 
 test('L2 : case de la plaquette que l’outil ne calcule pas → inconnu (jamais vert) ; écart expliqué dans la config → ok « expliqué »', () => {
   const r = recouperPlaquette(2025, LIASSE, { 2025: { b: { 999: 10 } } });
@@ -167,11 +173,12 @@ test('L14 : FEC 2025 réel contre un grand livre qui en reprend les soldes : 0 �
 });
 
 // ---------- Assemblage : la liste des recoupements de l'année ----------
-test('recoupementsLMNP : 2026 sans plaquette ni FEC 2026 → à venir ; année close → rien de bloquant', () => {
+test('recoupementsLMNP : 2026 sans plaquette ni FEC 2026 → plaquette sans objet (D01), grand livre à venir ; année close → rien de bloquant', () => {
   const ch = chDe('Saint-Maurice', [ligne(157275, 100812)]);
   const r = recoupementsLMNP({ an: 2026, ch, liasse: LIASSE, fecPrec: FEC25, fecAn: null, grandLivre: null, cfg });
   const codes = new Set(r.map((x) => x.code));
-  for (const c of ['plaquette_a_venir', 'gl_fec_a_venir', 'prix_a_renseigner', 'quote_part_a_noter']) assert.ok(codes.has(c), c);
+  // 07/12 (D01) : plaquette et grand livre du cabinet sans objet dès 2026
+  for (const c of ['plaquette_sans_objet', 'grand_livre_sans_objet', 'prix_a_renseigner', 'quote_part_a_noter']) assert.ok(codes.has(c), c);
   assert.ok(r.every((x) => x.exigence && ['L2', 'L7', 'L8', 'L14'].includes(x.exigence)));
   assert.ok(!r.some((x) => x.ok && !['ok', 'explique'].includes(x.etat)), 'vert seulement si vérifié');
   const close = recoupementsLMNP({ an: 2026, ch, liasse: LIASSE, fecPrec: FEC25, fecAn: null, grandLivre: null, cfg, close: true });

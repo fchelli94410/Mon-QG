@@ -2,6 +2,7 @@
 // Chaque contrôle rend { code, nom, ok, bloquant } : ok = false et bloquant = true empêche la signature de la feuille de contrôle.
 // Règles pures, sans réseau (tests/controles-compta.test.js). Montants de la liasse en centimes, cases de la 2042 en euros.
 
+import { SOCIETE_GERANT } from './_config.js';
 const euros = (c) => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 
 /**
@@ -81,7 +82,7 @@ export function controlesSeuils(x) {
   }
   else if (r > autres) res.push({ code: 'lmp', nom: `Passage en LMP : recettes meublées ${euros(r)} > 23 000 € et > autres revenus d'activité ${euros(autres)} (CGI art. 155, IV) : autre régime, ne pas déclarer en LMNP`, ok: false, bloquant: true });
   else res.push({ code: 'lmnp', nom: `LMNP : recettes meublées ${euros(r)} > 23 000 € mais ≤ autres revenus d'activité ${euros(autres)}`, ok: true, bloquant: true });
-  const bien = x.bienRP || 'Saint-Maurice', n = x.nuitsResidencePrincipale, avant = res.length;
+  const bien = x.bienRP || 'la résidence principale', n = x.nuitsResidencePrincipale, avant = res.length;
   const lu = Number(String(x.nuitsMax ?? '').trim()), max = String(x.nuitsMax ?? '').trim() !== '' && Number.isInteger(lu) && lu > 0 ? lu : NUITS_MAX, alerte = Math.max(0, max - NUITS_MARGE); // « 90 » écrit en texte = 90
   const commune = x.nuitsMaxConfirme ? '' : ` ; à vérifier : la commune a-t-elle abaissé la limite à 90 nuits (loi du 19/11/2024) ?`;
   if (n == null || String(n).trim() === '' || !Number.isFinite(Number(n))) res.push({ code: 'nuits_a_renseigner', nom: `${bien} : nombre de nuits louées de l'année à renseigner (${max} au plus${commune})`, ok: false, bloquant: false });
@@ -104,10 +105,46 @@ export function controlesSeuils(x) {
 const ACTIVITE = /salaire|g[ée]rant|traitements et salaires|\bbic\b|\bbnc\b|\bba\b|b[ée]n[ée]fices? (industriels|non commerciaux|agricoles)/i;
 const PAS_ACTIVITE = /meubl|lmnp|\blmp\b|non[- ]pro|\b5n[ay]\b/i; // 2e relecture : BIC non professionnels, 5NA/5NY, meublé exclus
 const CASES_ACTIVITE = ['1AJ', '1BJ', '1GB', '1HB', '5KC', '5KO', '5KP', '5HQ', '5QC', '5HC', '5HO']; // cases BIC/BNC/BA à confirmer sur la notice
+// 07/12 (L13, DC24 ; relecture M8) : revenus de gérant de FCI CALCULÉS sur le FEC FCI de l'année (perso.fecFCI = { comptes, clos },
+// posé par chiffresLMNP), seulement s'il est CLOS (exercice arrêté) : compte 644 seul (rémunération ; les cotisations 646 sont
+// déductibles), sauf source fiscale écrite (perso.comptesRevenusGerant = { comptes: ['644', '646'], source }) ; les lignes saisies
+// « gérant » de FCI sont alors écartées (même revenu, jamais compté deux fois). 3e relecture (M3) : seules les lignes CONNUES de FCI
+// sont écartées (« case 1GB », le mot FCI, ou un libellé de perso.libellesGerantFCI) ; une ligne qui nomme une AUTRE société
+// (« gérant SARL Dupont », « Gérant SCI Les Pins ») est gardée ; toute autre ligne « gérant / président / salaire / rémunération »
+// est gardée mais « à confirmer » (FCI ou autre activité ?), jamais retirée ni comptée en silence. FEC pas clos : saisie gardée,
+// « à confirmer ».
+const NOM_G = SOCIETE_GERANT ? SOCIETE_GERANT.court.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '(?!)'; // 07/12 (T13) : société du gérant (config/gestion.json)
+const AUTRE_SOCIETE = new RegExp(`\\b(?:soci[ée]t[ée]|SAS|SASU|SARL|EURL|SCI|SA)\\s+(?:de\\s+|d['’])?(?!${NOM_G}\\b)(?!\\d+\\b)(?!(?:de|du|sa|son|ses|soci[ée]t[ée])\\b)[a-z0-9][\\w&.'-]*`, 'i');
+const TYPE_GERANT = /g[ée]rant|pr[ée]sident|salaire|r[ée]mun[ée]ration/i;
+/** Ligne de revenu de type gérant : « gerant » (connue de la société du gérant), « autre » (autre société nommée), « douteux », ou null.
+ * @param {string} l @param {any} perso */
+function classeGerant(l, perso) {
+  if (!TYPE_GERANT.test(l)) return null;
+  const connus = (perso && Array.isArray(perso.libellesGerantFCI) ? perso.libellesGerantFCI : []).map((x) => String(x).trim().toLowerCase());
+  if (/case\s*1GB/i.test(l) || new RegExp(`\\b${NOM_G}\\b`, 'i').test(l) || connus.includes(l.trim().toLowerCase())) return 'gerant';
+  return AUTRE_SOCIETE.test(l) ? 'autre' : 'douteux';
+}
+/** Comptes du revenu de gérant : 644 seul, sauf source fiscale écrite. @param {any} perso */
+const comptesGerant = (perso) => { const c = perso && perso.comptesRevenusGerant; return c && Array.isArray(c.comptes) && c.comptes.length && String(c.source || '').trim() ? c.comptes.map(String) : ['644']; };
+/** Origine des autres revenus d'activité : « fec » (FEC FCI clos), « saisie », « à confirmer » (FEC pas clos : saisie gardée). @param {any} perso */
+export function origineAutresRevenus(perso) {
+  const f = perso && perso.fecFCI;
+  if (f && f.comptes && f.clos) {
+    const douteux = (perso.revenus || []).map((l) => String((l && l.libelle) || '')).filter((l) => ACTIVITE.test(l) && !PAS_ACTIVITE.test(l) && classeGerant(l, perso) === 'douteux');
+    if (douteux.length) return { origine: 'à confirmer', comptes: comptesGerant(perso), douteux, raison: `ligne(s) saisie(s) à vérifier (rémunération de ${SOCIETE_GERANT ? SOCIETE_GERANT.court : "la société"}, déjà prise dans le FEC, ou d'une autre activité ?) : ${douteux.map((l) => `« ${l} »`).join(', ')} ; comptée(s) en attendant` };
+    return { origine: 'fec', comptes: comptesGerant(perso) };
+  }
+  if (f && f.comptes) return { origine: 'à confirmer', raison: `FEC ${SOCIETE_GERANT ? SOCIETE_GERANT.court : "la société"} de l'année pas clos : revenus de gérant à confirmer à la clôture (saisie gardée : ${autresRevenusActivite(perso) == null ? 'aucune' : euros(/** @type {number} */ (autresRevenusActivite(perso)))})` };
+  return { origine: 'saisie' };
+}
 export function autresRevenusActivite(perso) {
   if (!perso) return null;
   const nombre = (v) => v !== '' && v != null && Number.isFinite(Number(v));
-  const lignes = (perso.revenus || []).filter((l) => ACTIVITE.test(l.libelle || '') && !PAS_ACTIVITE.test(l.libelle || '') && nombre(l.montant) && Number(l.montant) >= 0);
+  const fec = perso.fecFCI && perso.fecFCI.comptes && perso.fecFCI.clos ? perso.fecFCI.comptes : null;
+  const cg = comptesGerant(perso);
+  const gerant = fec ? Object.entries(fec).filter(([n]) => cg.some((x) => n.startsWith(x))).reduce((s, [, c]) => s + (c.debit - c.credit), 0) : null;
+  const lignes = (perso.revenus || []).filter((l) => ACTIVITE.test(l.libelle || '') && !PAS_ACTIVITE.test(l.libelle || '') && nombre(l.montant) && Number(l.montant) >= 0 && !(gerant != null && classeGerant(String(l.libelle || ''), perso) === 'gerant'));
+  if (gerant != null) return gerant + lignes.reduce((s, l) => s + Math.round(Number(l.montant) * 100), 0);
   if (lignes.length) return lignes.reduce((s, l) => s + Math.round(Number(l.montant) * 100), 0);
   const c = (perso.cases2042 && perso.cases2042.cases) || {};
   const k = CASES_ACTIVITE.filter((x) => nombre(c[x]));
@@ -141,8 +178,11 @@ export function nuitsDuBien(recettes, bienRe) {
  * @param {number} recettesMeublees @param {any[]} recettes lignes du registre @param {any} perso PERSO @param {number} an @param {any[]} [biens]
  */
 export function seuilsLMNP(recettesMeublees, recettes, perso, an, biens = []) {
-  const p = perso || {}, rp = (biens || []).find((b) => b.residencePrincipale), nom = rp ? rp.nomCourt || rp.nom : 'Saint-Maurice';
+  const p = perso || {}, rp = (biens || []).find((b) => b.residencePrincipale), nom = rp ? rp.nomCourt || rp.nom : 'la résidence principale';
   const re = new RegExp(nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[- ]/g, '[- ]?'), 'i');
   const lignes = (recettes || []).map((r) => ({ ...r, Bien: String(r.Bien || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '') }));
-  return controlesSeuils({ recettesMeublees, autresRevenusActivite: autresRevenusActivite(p[`annee${an}`]), autresRevenusAnPasse: autresRevenusActivite(p[`annee${an - 1}`]), nuitsResidencePrincipale: nuitsDuBien(lignes, re), bienRP: nom, nuitsMax: rp && rp.nuitsMax, nuitsMaxConfirme: !!(rp && rp.nuitsMaxConfirme) });
+  const res = controlesSeuils({ recettesMeublees, autresRevenusActivite: autresRevenusActivite(p[`annee${an}`]), autresRevenusAnPasse: autresRevenusActivite(p[`annee${an - 1}`]), nuitsResidencePrincipale: nuitsDuBien(lignes, re), bienRP: nom, nuitsMax: rp && rp.nuitsMax, nuitsMaxConfirme: !!(rp && rp.nuitsMaxConfirme) });
+  const o = origineAutresRevenus(p[`annee${an}`]); // 07/12 (M8) : FEC FCI pas clos = autres revenus « à confirmer », jamais tranchés en silence
+  if (o.origine === 'à confirmer') res.push({ code: 'autres_revenus_a_confirmer', nom: `Autres revenus d'activité ${an} : ${o.raison}`, ok: false, bloquant: false });
+  return res;
 }

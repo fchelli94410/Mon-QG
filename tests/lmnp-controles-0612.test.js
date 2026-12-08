@@ -8,7 +8,7 @@ import { doubleAmortissement, recetteDeuxBiens, fondsTravauxEnCharge } from '../
 import { controlesSeuils, autresRevenusActivite, nuitsDuBien, seuilsLMNP } from '../api/_controles_compta.js';
 import { registreDe, cumulAmortissements, cumulDuRegistre } from '../api/_registre39c.js';
 import { etat39C } from '../api/_lmnp_calculs.js';
-import { PERSO } from '../api/_config.js';
+import { PERSO, LMNP } from '../api/_config.js';
 
 const reg = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
 const obj = ([h, ...l]) => l.map((x) => Object.fromEntries(h.map((k, i) => [k, x[i]])));
@@ -126,7 +126,7 @@ test('L13 : nuits lues dans les recettes comptées ; autres revenus lus dans la 
   assert.equal(autresRevenusActivite(PERSO.annee2025), 2765500, '2025 : revenus de gérant 27 655 €');
   assert.equal(autresRevenusActivite({ cases2042: { cases: { '1AJ': 30000, '1GB': 1000 } } }), 3100000);
   assert.equal(autresRevenusActivite(null), null);
-  const reel = seuilsLMNP(7024459, vrai.recettes, PERSO, 2026);
+  const reel = seuilsLMNP(7024459, vrai.recettes, PERSO, 2026, LMNP.biens);
   assert.deepEqual(reel.map((c) => [c.code, c.ok, c.bloquant]), [['lmp_a_verifier', false, true], ['nuits_a_renseigner', false, false], ['cfe_due', false, false]], '2026 réel : autres revenus 2026 inconnus = bloquant (G3) ; nuits à renseigner ; CFE due');
   assert.equal(reel[1].bien, 'Saint-Maurice');
 });

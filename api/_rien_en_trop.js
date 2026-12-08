@@ -21,12 +21,15 @@
 // Pur sauf rienEnTropNuit et repondreRienEnTrop (réseau passé en paramètre dans les tests : tests/rien-en-trop.test.js).
 
 import { tiersConcorde, dansFenetre, montantRapproche, FENETRES } from './_rapprochement.js'; // V5 : règles uniques du rapprochement
-import { MAX_QUESTIONS, resteQuota } from './_papiers_demandes.js';
-import { POINTAGE } from './_config.js';
+import { MAX_QUESTIONS, resteQuota, relancerTemps } from './_papiers_demandes.js';
+import { POINTAGE, SOCIETES_TENUES } from './_config.js';
 
 export const JOURS_RECENT = 45, JOURS_AVANT = FENETRES.facture.avant, JOURS_APRES = FENETRES.facture.apres; // V5 : fenêtre « facture »
 export const CLE_POSEES = 'rien-en-trop', CLE_DECISIONS = 'rien-en-trop:decisions', CLE_QUOTA = 'veille-quota';
-const COMPTE_SOC = /^(FCI|Chelsy)\b/i;
+const ECH = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const COMPTE_SOC = new RegExp(`^(${SOCIETES_TENUES.map((x) => ECH(x.court)).join('|') || '(?!)'})\\b`, 'i'); // 07/12 (T13) : sociétés de config/gestion.json
+/** Société tenue dont l'id ou le nom court commence le texte (fin : « : », espace ou fin), ou null. @param {string} t @param {RegExp|string} fin */
+const socDebut = (t, fin) => SOCIETES_TENUES.find((x) => [x.id, x.court].some((m) => new RegExp(`^${ECH(m)}${typeof fin === 'string' ? fin : fin.source}`, 'i').test(String(t || '')))) || null;
 const NON_FACTURE = /relev[eé]|contrat|attestation|\bbail\b|\bacte\b|statuts?\b|kbis|\bavis\b|tableau|convention|quittance|bilan|liasse|\bfec\b|\bpv\b|proc[eè]s|d[eé]claration|devis|\bavoir\b|rapport|export|mandat|offre de pr[eê]t|diagnostic|r[eè]glement de copro|[eé]ch[eé]ancier|\bifu\b|compte rendu/i;
 const MOT_FACTURE = /factur|invoice|ticket|re[çc]u\b|receipt|honoraires|appel de fonds/i;
 const DOSSIER_FACTURES = /21[34] - Factures|224 - Factures/i; // FCI « 214 - Factures fournisseurs et frais », Chelsy « 224 - Factures et frais »
@@ -40,11 +43,11 @@ const euros = (n) => Number(n).toFixed(2).replace('.', ',');
 const court = (s, n) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 const finMois = (a, m) => `${a}-${String(m).padStart(2, '0')}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, '0')}`;
 
-/** Destination d'une fiche (champ bien de qg_pieces) : 'FCI', 'Chelsy', 'LMNP' ou null (perso, banques, fiscal). */
+/** Destination d'une fiche (champ bien de qg_pieces) : nom court d'une société tenue (« FCI », « Chelsy »), 'LMNP' ou null (perso, banques, fiscal). */
 export function destinationDe(bien) {
   const b = String(bien || '').toLowerCase();
-  if (/^fci(:|$)/.test(b)) return 'FCI';
-  if (/^chelsy(:|$)/.test(b)) return 'Chelsy';
+  const soc = socDebut(b, '(:|$)'); // 07/12 (T13)
+  if (soc) return soc.court;
   if (!b || /^perso(:|$)/.test(b) || /:/.test(b) || ['fiscal', 'banques'].includes(b)) return null;
   return 'LMNP';
 }
@@ -118,7 +121,8 @@ export function rienEnTrop({ fiches, factures = new Map(), pointage, paypal = []
   const destDecision = (l) => {
     const d = String(decisionsPointage[l.cle] || l.destination || (l.statut === 'décidé' ? l.raison || '' : '')).trim();
     if (!d && l.statut !== 'décidé') return null;
-    return /^fci\b/i.test(d) ? 'FCI' : /^chelsy\b/i.test(d) ? 'Chelsy' : /^lmnp\b/i.test(d) ? 'LMNP' : 'autre';
+    const soc = socDebut(d, '\\b'); // 07/12 (T13)
+    return soc ? soc.court : /^lmnp\b/i.test(d) ? 'LMNP' : 'autre';
   };
   const pris = new Set([...debits, ...dep, ...pp].filter((l) => l.cle && l.justif).map((l) => l.cle));
   const verdicts = [], attente = [];
@@ -228,7 +232,7 @@ export async function poserRienEnTrop(verdicts, { an, auj, etatLire, etatEcrire,
   const memo = (await etatLire(CLE_POSEES)) || {}, deja = new Set(Array.isArray(memo.cles) ? memo.cles : []);
   const toutes = questionsRienEnTrop(verdicts, an).filter((q) => !deja.has(q.cle));
   const bloquees = signee ? toutes.filter((q) => q.action.genre === 'ndf') : [];
-  if (bloquees.length && alerter) await alerter({ decl: 'lmnp', an, sujet: 'rien-en-trop-ndf', genre: 'débit', pieces: bloquees.map((q) => ({ id: q.action.debit, nom: `${q.action.nom} (${q.action.debit})` })) }).catch(() => {}); // une alerte par lot de débits
+  if (bloquees.length && alerter) await alerter({ decl: 'lmnp', an, sujet: 'rien-en-trop-ndf', genre: 'débit', pieces: bloquees.map((q) => ({ id: q.action.debit, nom: `${q.action.nom} (${q.action.debit})` })) }).catch(relancerTemps); // une alerte par lot de débits ; « temps dépassé » remonte (4e relecture)
   const qs = toutes.filter((q) => !bloquees.includes(q));
   if (!qs.length) return { posees: 0, enAttente: 0, ...(bloquees.length ? { anneeValidee: bloquees.length } : {}) };
   const quota = (await etatLire(CLE_QUOTA)) || {}, place = resteQuota(quota, auj, max);
@@ -236,6 +240,8 @@ export async function poserRienEnTrop(verdicts, { an, auj, etatLire, etatEcrire,
   for (const q of qs.slice(0, place)) {
     try { await poser(q); faites.push(q.cle); } catch (e) { erreurs.push(String((e && e.message) || e)); }
   }
+  // 07/12 (4e relecture) : quota et mémoire écrits APRÈS la dernière question, même si l'heure est passée entre-temps :
+  // ils comptent des questions déjà posées ; sans eux, la nuit suivante les reposerait (doublons). Pas de contrôle avant ici.
   if (faites.length) {
     await etatEcrire(CLE_QUOTA, { jour: auj, n: (quota.jour === auj ? Number(quota.n) || 0 : 0) + faites.length });
     await etatEcrire(CLE_POSEES, { cles: [...deja, ...faites].slice(-5000) });
@@ -305,7 +311,7 @@ export async function repondreRienEnTrop(action, choix, deps = {}) {
  * aussi au jugement PayPal. deps remplaçables (tests). Renvoie la durée de chaque étape (ms).
  * @param {number} an @param {{ at?: any, aujourdhui?: string, pointage?: () => Promise<any>, decisionsPointage?: () => Promise<any>, fiches?: () => Promise<{ fiches: any[], factures?: Map<string, any> }>,
  *   paypal?: (pointage: any, decisionsPointage: any, o: { at: any, an: number, auj: string }) => Promise<{ lignes: any[], erreur?: string | null, erreurRecus?: string | null }>,
- *   etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, poser?: ((q: any) => Promise<any>) | null, closes?: Record<string, string>, signee?: boolean, alerter?: (a: any) => Promise<any> }} [deps]
+ *   etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, poser?: ((q: any) => Promise<any>) | null, closes?: Record<string, string>, signee?: boolean, alerter?: (a: any) => Promise<any>, avant?: (etape: string) => void }} [deps]
  */
 export async function rienEnTropNuit(an, deps = {}) {
   const t0 = Date.now(), at = deps.at, erreurs = [], ms = /** @type {Record<string, number>} */ ({});
@@ -322,7 +328,10 @@ export async function rienEnTropNuit(an, deps = {}) {
     chrono('fiches', Promise.resolve().then(deps.fiches || (() => fichesDeLAnnee(an)))), // { fiches, factures }
     chrono('decisions', Promise.resolve().then(() => etatLire(CLE_DECISIONS)))
   ]);
-  if (!pointage || !Array.isArray(pointage.lignes)) return { erreur: `pointage ${an} pas encore déposé (robot lmnp-pointage) : factures non vérifiées` };
+  // 07/12 (2e relecture) : pointage pas encore déposé (fichier absent, null) = un manque (à venir), pas une panne ;
+  // 3e relecture : un fichier présent mais abîmé (sans liste de lignes) reste une erreur (robot rouge)
+  if (pointage === null || pointage === undefined) return { manque: `pointage ${an} pas encore déposé (robot lmnp-pointage) : factures non vérifiées` };
+  if (!Array.isArray(pointage.lignes)) return { erreur: `pointage ${an} abîmé (pas de liste de lignes) : factures non vérifiées` };
   const decisionsPointage = dp && typeof dp === 'object' && !Array.isArray(dp) ? dp : {};
   const pp = await chrono('paypal', Promise.resolve().then(() => (deps.paypal || paypalJuge)(pointage, decisionsPointage, { at, an, auj }))).catch((e) => { if (e && e.reconnect) throw e; return { lignes: [], erreur: e.message }; });
   if (pp.erreur) erreurs.push(`PayPal : ${pp.erreur} (factures payées par PayPal cherchées dans la banque seulement)`);
@@ -334,10 +343,15 @@ export async function rienEnTropNuit(an, deps = {}) {
     const { coeurActif } = await import('./_coeur/robots.js');
     if (coeurActif()) { const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); poser = (q) => k.poserQuestion(q); } else poser = null;
   }
+  // 07/12 (3e relecture) : heure de fin de papiers() contrôlée juste avant chaque question et chaque alerte (deps.avant)
+  const avant = deps.avant || (() => {});
+  const poserBrut = poser;
+  if (poserBrut) poser = async (q) => { avant('question rien en trop'); return poserBrut(q); };
   // 06/12 (V6) : année LMNP signée = pas de question qui écrirait dedans (alerte unique) ; base illisible = questions posées
   const P = await import('./_porte.js');
   const signee = deps.signee !== undefined ? deps.signee : await P.anneesSignees('lmnp', [an]).then((x) => x.length > 0, () => false);
-  const q = await poserRienEnTrop(r.verdicts, { an, auj, etatLire: async (k) => { const { _maj: _m, ...v } = (await etatLire(k)) || {}; return v; }, etatEcrire, poser, signee, alerter: deps.alerter || ((a) => P.alerteVerrou(a)) });
+  avant('questions rien en trop'); // 07/12 (3e relecture) : juste avant d'écrire (questions, mémoire des questions posées)
+  const q = await poserRienEnTrop(r.verdicts, { an, auj, etatLire: async (k) => { const { _maj: _m, ...v } = (await etatLire(k)) || {}; return v; }, etatEcrire, poser, signee, alerter: async (a) => { avant('alerte rien en trop'); return (deps.alerter || ((x) => P.alerteVerrou(x)))(a); } });
   ms.total = Date.now() - t0;
   return { compte: r.compte, questions: q, ms, ...(erreurs.length ? { erreurs } : {}) };
 }

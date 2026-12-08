@@ -384,7 +384,7 @@ async function faite(li) {
 }
 
 function ajouter() {
-  feuille(`<p class="ft">Ajouter</p><p class="exemple">Écris ou dicte : « rdv demain 15 h dentiste », « appeler Fabien vendredi », « relance Vanessa dans 5 jours »</p>
+  feuille(`<p class="ft">Ajouter</p><p class="exemple">Écris ou dicte : « rdv demain 15 h dentiste », « appeler le plombier vendredi », « relance l’agence dans 5 jours »</p>
   <form id="fa">${champDicte('texte', 'Tâche, rendez-vous ou relance')}<button class="valider">Ajouter</button></form>`);
   // le micro s'ouvre tout de suite ; quand Franck se tait, la phrase part toute seule (V1, V4)
   brancherDicte('texte', { auto: true, quandFini: () => $('#fa').requestSubmit() });

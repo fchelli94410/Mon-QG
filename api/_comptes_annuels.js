@@ -7,6 +7,7 @@
 //    de montant proposé d'office (affecter() de api/_ecritures.js n'est appelé qu'avec sa décision).
 //  - Échéance (approbation au plus tard) et date « prêt » lues dans la configuration (MM-JJ de l'année qui suit).
 import { affecter } from './_ecritures.js';
+import { PRENOM } from './_config.js';
 
 const ACTIF = [['010', '012', 'Fonds commercial'], ['014', '016', 'Autres immobilisations incorporelles'], ['028', '030', 'Immobilisations corporelles'], ['040', '042', 'Immobilisations financières'],
   ['050', '052', 'Stocks de matières premières'], ['060', '062', 'Stocks de marchandises'], ['064', '066', 'Avances et acomptes versés sur commandes'], ['068', '070', 'Créances clients'],
@@ -79,13 +80,13 @@ export function projetDecision(cfg, an, { comptes = null, balance = null, decisi
     if (!comptes.ok) manques.push('comptes annuels avec contrôle en échec');
   }
   if (fecOk !== true) manques.push(fecOk === false ? `FEC ${an} non conforme` : `FEC ${an} pas contrôlé`);
-  if (!affectation.decidee) manques.push('affectation du résultat : décision de Franck à prendre');
+  if (!affectation.decidee) manques.push(`affectation du résultat : décision de ${PRENOM} à prendre`);
   if (affectation.erreurs.length) manques.push(...affectation.erreurs);
   const pret = !manques.length;
   const enRetard = !pret && aujourdhui >= pretAvant;
   const texteAff = affectation.decidee
     ? affectation.lignes.map((l) => `- ${l.libelle} (compte ${l.vers}) : ${eur(l.montant)}`).join('\n') || '- aucune somme à affecter'
-    : '- [à décider par Franck : réserve légale, dividendes, report à nouveau ou autres réserves ; aucun montant proposé]';
+    : `- [à décider par ${PRENOM} : réserve légale, dividendes, report à nouveau ou autres réserves ; aucun montant proposé]`;
   const texte = [
     `${O.titre} de ${nom || 'la société'}`,
     `Date : [à fixer, au plus tard le ${fr(echeance)}]`,
@@ -101,7 +102,7 @@ export function projetDecision(cfg, an, { comptes = null, balance = null, decisi
     'Signature : [gérant / associés]'
   ].join('\n');
   const points = [];
-  if (!affectation.decidee) points.push({ titre: `Affectation du résultat ${an} : à décider par Franck`, detail: `Rien n’est proposé d’office. Décision à noter (réserve légale, dividendes, destination du reste) avant le ${fr(pretAvant)}.` });
+  if (!affectation.decidee) points.push({ titre: `Affectation du résultat ${an} : à décider par ${PRENOM}`, detail: `Rien n’est proposé d’office. Décision à noter (réserve légale, dividendes, destination du reste) avant le ${fr(pretAvant)}.` });
   if (enRetard) points.push({ titre: `Dossier d’approbation ${an} pas prêt au ${fr(pretAvant)}`, detail: `Manque : ${manques.join(' ; ')}. Approbation au plus tard le ${fr(echeance)}.` });
   points.push(...affectation.points);
   return { ok: pret, an, organe, titre: O.titre, echeance, pretAvant, resultat, affectation, pret, enRetard, manques, texte, points, source: ap.source || null };

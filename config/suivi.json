@@ -27,7 +27,7 @@
     },
     {
       "id": "plateforme",
-      "quoi": "Plateforme agréée de factures choisie (Kolecto ou Pennylane)",
+      "quoi": "Plateforme agréée de factures choisie",
       "parDeclarant": false,
       "echeance": "{an}-12-15",
       "source": "docs/CADRAGE-COMPTA.md § 3 et § 9 ; exigence COL10"
@@ -41,6 +41,6 @@
     }
   ],
   "faits": {
-    "2026": {}
+    "2026": { "plateforme": { "le": "2026-12-07", "detail": "Tiime, offre gratuite (Free), choisie par Franck le 07/12/2026 ; FCI seule clairement concernée (docs/ETUDE-TIIME.md)" } }
   }
 }

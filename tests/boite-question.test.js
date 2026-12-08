@@ -69,7 +69,10 @@ test('COL4 : clé = fournisseur + type (pas la liste des fichiers) : une nouvell
 test('COL4 : question Oui / Non claire, avec la proposition lue dans le contenu quand il y en a une', () => {
   const qs = B.questionsBoite(etat, fiches, 2026, MAINTENANT);
   const v1 = qs.find((q) => q.action.fichiers[0] === 'V1');
-  assert.deepEqual(v1.action, { type: 'boite_quoi', societe: 'fci', an: 2026, groupe: 'banque', doc: 'releve', fichiers: ['V1'], fournisseur: 'Qonto SAS', regle: false });
+  const { paquet, ...act } = v1.action;
+  assert.deepEqual(act, { type: 'boite_quoi', societe: 'fci', an: 2026, groupe: 'banque', doc: 'releve', fichiers: ['V1'], fournisseur: 'Qonto SAS', regle: false });
+  assert.deepEqual(paquet.suite, [], 'une seule proposition lue : après « Non », « pour la compta ? »');
+  assert.match(v1.contexte.non, /papier pour la compta/);
   assert.match(v1.texte, /^Fichier « scan 1\.pdf » : c'est « Relevé Qonto » \?/);
   assert.doesNotMatch(v1.contexte.oui, /prochains papiers/, 'fiche douteuse : pas de promesse de règle');
   const pub = qs.find((q) => q.action.fichiers.includes('P1'));
@@ -127,8 +130,9 @@ test('COL4 : sans OneDrive ou décisions illisibles, la réponse échoue (la que
 test('COL4 : posées chaque nuit dans la liste des questions (garde papiers), réponse exécutée par le cœur', async () => {
   const posees = [];
   const r = await B.poserQuestionsBoite([etat, { societe: 'perso', nom: 'Perso', groupes: [] }, { erreur: 'x' }], 2026, { poser: async (q) => { posees.push(q); return { nouvelle: true }; }, fiches: async () => ({ fiches, erreur: null }), maintenant: MAINTENANT });
-  assert.equal(r.posees, 4);
-  assert.equal(posees.length, 4);
+  assert.equal(r.posees, 3, '07/12 (point 2) : S1 (PDF pas encore lu par le robot des fiches) attend sa fiche');
+  assert.equal(posees.length, 3);
+  assert.equal(r.suivi.fci.fiche_attendue, 1);
   // même clé, question encore ouverte : la nouvelle pièce s'y ajoute ; question déjà répondue : rien
   const ajouts = [];
   const ouverte = { id: 'q1', statut: 'ouverte', version: 3, action: { type: 'boite_quoi', fichiers: ['Q0', 'Q1'] }, contexte: {} };
@@ -143,5 +147,5 @@ test('COL4 : posées chaque nuit dans la liste des questions (garde papiers), r�
   assert.match(garde, /poserQuestionsBoite\(/);
   assert.match(garde, /base\.modifier\('qg_questions'/);
   const coeur = readFileSync(new URL('../api/_coeur/index.js', import.meta.url), 'utf8');
-  assert.match(coeur, /case 'boite_quoi': return \(await import\('\.\.\/_boite_question\.js'\)\)\.repondreBoite\(action, choix\)/);
+  assert.match(coeur, /case 'boite_quoi': return \(await import\('\.\.\/_boite_question\.js'\)\)\.repondreBoite\(action, choix, \{ etatLire: .*poser: poserQuestion \}\)/);
 });

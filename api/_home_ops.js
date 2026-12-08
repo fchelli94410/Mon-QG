@@ -3,18 +3,21 @@
 // pieces : fiches des pièces, un lot borné par appel (robot pieces.yml, plan collecte sans trou, étape 1).
 // empreintes : empreintes SHA-256 d'un échantillon de pièces recalculées chaque nuit (CON1, robot pieces.yml).
 // pieces-controle : relecture légère (sans IA) des factures de FCI et Chelsy déjà lues : client, devise, TVA (COL21 ; api/_facture_controle.js).
+// pieces-lent-liste, pieces-lent-url, pieces-lent-fiche (07/12, point 1) : voie lente des longs scans lus par le robot GitHub
+//   (robots/pieces-lent.mjs) : pile à lire, lien OneDrive de courte durée d'un fichier de la pile, fiche faite ici depuis le texte rendu.
 // pieces-taux : taux de fichiers lisibles avec fiche, un outil par appel (COL2, robot pieces.yml ; api/_pieces_taux.js).
 // export-mensuel : export complet CSV + PDF déposé dans OneDrive « Exports Mon QG/AAAA-MM », une fois par mois (CON2 ; api/_export_mensuel.js).
 // lmnp-pointage-sources, lmnp-pointage-depot : pointage bancaire LMNP (robot GitHub) : sources à pointer, puis dépôt du résultat.
 import { send as sendLib } from './_lib.js';
 
-export const OPS_ROBOTS = ['pieces', 'empreintes', 'pieces-taux', 'pieces-controle', 'export-mensuel', 'lmnp-pointage-sources', 'lmnp-pointage-depot'];
+export const OPS_ROBOTS = ['pieces', 'pieces-lent-liste', 'pieces-lent-url', 'pieces-lent-fiche', 'empreintes', 'pieces-taux', 'pieces-controle', 'export-mensuel', 'lmnp-pointage-sources', 'lmnp-pointage-depot'];
 
 /**
  * @param {string} op @param {any} req @param {any} res
  * @param {{ send?: any, vientDeGithub?: (req: any) => Promise<boolean>, jetonServeur?: (portee: string) => Promise<any>, pieces?: any, lmnp?: any }} [d]
  */
 export async function opRobot(op, req, res, d = {}) {
+  const debutRequete = Date.now(); // M3 (07/12) : début de la requête, budget de lecture des échéanciers
   const send = d.send || sendLib;
   const vientDeGithub = d.vientDeGithub || (await import('./_direct.js')).vientDeGithub;
   if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
@@ -29,14 +32,22 @@ export async function opRobot(op, req, res, d = {}) {
       const P = d.pieces || (await import('./_pieces.js'));
       return send(res, 200, await P.passerPieces(at, { domaine: q.get('domaine') || 'lmnp', an: q.get('an'), budgetMs: 45000, part: Number(q.get('part')) || 0, parts: Math.min(Number(q.get('parts')) || 1, 8) }));
     }
+    if (op.startsWith('pieces-lent-')) {
+      const P = d.pieces || (await import('./_pieces.js'));
+      const o = { domaine: q.get('domaine') || 'lmnp', an: q.get('an') };
+      if (op === 'pieces-lent-liste') return send(res, 200, await P.listeLente(at, o));
+      if (op === 'pieces-lent-url') return send(res, 200, await P.lienLent(at, { ...o, id: q.get('id') || '' }));
+      const b = (req.body && typeof req.body === 'object') ? req.body : {};
+      return send(res, 200, await P.ficheLente(at, { ...o, id: String(b.id || ''), texte: String(b.texte || ''), sha256: b.sha256, taille: b.taille, lu_par: b.lu_par }));
+    }
     if (op === 'empreintes') return send(res, 200, await (d.pieces || (await import('./_pieces.js'))).verifierEmpreintes(at));
-    if (op === 'pieces-controle') return send(res, 200, await (await import('./_facture_controle.js')).passerControles(at, { domaine: q.get('domaine') || 'fci', an: q.get('an') }));
+    if (op === 'pieces-controle') return send(res, 200, await (await import('./_facture_controle.js')).passerControles(at, { domaine: q.get('domaine') || undefined, an: q.get('an') }));
     if (op === 'pieces-taux') return send(res, 200, await (await import('./_pieces_taux.js')).mesurerDomaine(at, { domaine: q.get('domaine') || 'lmnp', an: q.get('an') }));
     if (op === 'export-mensuel') return send(res, 200, await (await import('./_export_mensuel.js')).exportMensuel(at));
     if (pointage) {
       const L = d.lmnp || (await import('./_lmnp.js'));
       const an = Number(q.get('an')) || new Date().getFullYear();
-      if (op === 'lmnp-pointage-sources') return send(res, 200, await L.sourcesPointage(at, an));
+      if (op === 'lmnp-pointage-sources') return send(res, 200, await L.sourcesPointage(at, an, { debut: debutRequete })); // M3 (07/12) : budget des échéanciers
       return send(res, 200, await L.deposerPointage(at, an, (req.body && typeof req.body === 'object') ? req.body : {}));
     }
     return send(res, 404, { error: 'op inconnue' });

@@ -1,5 +1,5 @@
 // 04/12 : compare le texte des fonctions de la vraie base (fichier JSON de qg_definitions) à docs/fonctions-memoire.sql.
-// Lancé chaque nuit par .github/workflows/sauvegarde.yml. Écart = échec du robot = tâche « Robot en panne » pour Franck,
+// Lancé chaque nuit par .github/workflows/controles-nuit.yml (sorti de sauvegarde.yml le 07/12). Écart = échec du robot = tâche « Robot en panne » pour Franck,
 // et le texte de la base est affiché pour être recopié dans le dépôt.
 import { readFileSync } from 'node:fs';
 import { ecartsFonctions, blocsFonctions } from '../api/_schema.js';

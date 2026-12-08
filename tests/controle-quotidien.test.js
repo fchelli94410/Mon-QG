@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { comparer, texteResume, lancerTemoin, verifierTemoin, rapportVeille, controleQuotidien, fusionnerPointages, TEMOIN } from '../api/_controle_quotidien.js';
 import { bilanNuit } from '../api/_bilan_nuit.js';
+import { lireEcheancier } from '../api/_rapprochement.js'; // V5 fin
 
 const T = Date.parse('2026-12-06T05:10:00Z'), J = 86400000;
 const memoire = () => { const m = new Map(); return { m, lire: async (k) => m.get(k) ?? null, ecrire: async (k, v) => { m.set(k, v); return v; } }; };
@@ -269,8 +270,8 @@ const DB = (date, montant, libelle) => ({ compte: 'bunq Arles', date, montant, l
 const bornesV = [DB('2026-01-02', 1.5, 'FRAIS TENUE DE COMPTE'), DB('2026-12-30', 1.5, 'FRAIS TENUE DE COMPTE')];
 const listeDe = (justifs) => justifs.map((j) => ({ nom: j.split('/').pop(), dossier: `${RACINE}/${j.slice(0, j.lastIndexOf('/'))}` }));
 /** @param {{ ops: any[], justifs?: string[], decisions?: any, outil: any[], fichiers?: any[], pieces?: any[] }} o */
-const cas = ({ ops, justifs = [], decisions = {}, outil, fichiers, pieces = [] }) => {
-  const banque = pointer([...bornesV, ...ops], justifs, decisions);
+const cas = ({ ops, justifs = [], decisions = {}, outil, fichiers, pieces = [], echeanciers = {} }) => {
+  const banque = pointer([...bornesV, ...ops], justifs, decisions, { echeanciers });
   return { banque, r: comparer({ outil, banque, pieces, fichiers: fichiers || listeDe(justifs), racine: RACINE }) };
 };
 const sansEcart = (r) => assert.deepEqual(r.ecarts, [], JSON.stringify(r.ecarts));
@@ -304,7 +305,7 @@ test('V4 3e relecture 4 (c05, c07, c08) : la fenêtre vient du type de la pièce
   const c05 = cas({ ops: [DB('2026-03-30', 1500, 'VIR SEPA MARTIN RENOV')], justifs: [Jv('2026-01-10 - Acompte travaux Martin Renov - 1 500,00 € - Arles.pdf')], outil: [L('2026-01-10', '1500,00', 'Martin Renov', { Objet: 'salle de bain', Traitement: 'À amortir' })] });
   assert.equal(c05.r.verifiees, 1); sansEcart(c05.r);
   const c07 = cas({ ops: [DB('2026-02-01', 2000, 'VIR SEPA MARTIN RENOV'), DB('2026-03-20', 3000, 'VIR SEPA MARTIN RENOV')], justifs: [Jv('2026-03-25 - Travaux Martin Renov - 5 000,00 € - Arles.pdf')], outil: [L('2026-03-25', '5000,00', 'Martin Renov', { Objet: 'travaux', Traitement: 'À amortir' })] });
-  sansEcart(c07.r); assert.equal(c07.r.nonVerifiables.length, 1, "deux débits pour une facture : « approx » au pointage (pointage_plusieurs), donc à confirmer (4e relecture)");
+  sansEcart(c07.r); assert.equal(c07.r.nonVerifiables.length, 1, "deux débits pour une facture (somme exacte au pointage, pointage_plusieurs) : pièce commune à plusieurs débits, au plus non vérifiable (4e relecture, V5 fin)");
   const c08 = cas({ ops: [DB('2026-10-27', 300, 'VIR SEPA MARTIN RENOV')], justifs: [Jv('2026-08-01 - Martin Renov - 300,00 € - PAYEE 27-10-2026 - Arles.pdf')], outil: [L('2026-08-01', '300,00', 'Martin Renov')] });
   assert.equal(c08.r.verifiees, 1); sansEcart(c08.r);
 });
@@ -377,10 +378,19 @@ test('V4 4e relecture 3 : un échéancier EDF qui couvre plusieurs prélèvement
   const ech = Jv('2026-03-10 - EDF - Echéancier - Arles.pdf');
   const ops = ['03', '04', '05'].map((m) => DB(`2026-${m}-15`, 60, 'PRLV SEPA EDF CLIENTS PARTICULIERS'));
   const outil = ['03', '04', '05'].map((m) => L(`2026-${m}-15`, '60,00', 'EDF', { Objet: 'électricité (échéancier)', Justificatif: '2026-03-10 - EDF - Echéancier - Arles.pdf' }));
+  // V5 fin (07/12) : échéancier non lu = question au pointage (papier en candidat), au plus non vérifiable, jamais un écart
   const { banque, r } = cas({ ops, justifs: [ech], outil });
-  assert.ok(banque.filter((l) => l.montant === 60).every((l) => l.statut === 'justifié' && l.approx), JSON.stringify(banque));
+  assert.ok(banque.filter((l) => l.montant === 60).every((l) => l.statut === 'à justifier' && l.candidat === ech), JSON.stringify(banque));
   sansEcart(r);
-  assert.equal(r.nonVerifiables.length, 3, 'échéancier commun et « approx » : à confirmer, jamais un écart');
+  assert.equal(r.nonVerifiables.length, 3, 'échéancier non lu : question, jamais vérifié ni un écart');
+  // relecture du 07/12 : papier candidat absent de son dossier (dossier lu cette nuit, sans lui) : écart grave, pas « non vérifiable »
+  const absent = cas({ ops, justifs: [ech], outil, fichiers: listeDe([Jv('2026-01-02 - Autre papier - Arles.pdf')]) });
+  assert.ok(absent.r.ecarts.length >= 1 && absent.r.ecarts.every((e) => e.gravite === 'grave' && /Echéancier/.test(e.raison)), JSON.stringify(absent.r.ecarts));
+  // échéancier lu : chaque prélèvement justifié par SON échéance au centime ; pièce commune aux 3 lignes : toujours non vérifiable
+  const lu = cas({ ops, justifs: [ech], outil, echeanciers: { [ech]: lireEcheancier('15/03/2026 60,00 €\n15/04/2026 60,00 €\n15/05/2026 60,00 €') } });
+  assert.ok(lu.banque.filter((l) => l.montant === 60).every((l) => l.statut === 'justifié' && l.echeance), JSON.stringify(lu.banque));
+  sansEcart(lu.r);
+  assert.equal(lu.r.nonVerifiables.length, 3, 'échéancier commun : pièce commune à plusieurs lignes, au plus non vérifiable');
 });
 
 test('V4 4e relecture 4 : « Syndic Le Havre » et « Mairie d’Arles » ne sont jamais un tiers (approx ou non vérifiable)', async () => {
@@ -388,10 +398,10 @@ test('V4 4e relecture 4 : « Syndic Le Havre » et « Mairie d’Arles » ne son
   assert.equal(tiersConcorde('Syndic Le Havre', 'VIR SYNDIC COPRO LE HAVRE'), false);
   assert.equal(tiersConcorde('Mairie d’Arles', 'VIR MAIRIE ARLES'), false);
   const havre = pointer([{ compte: 'LCL Le Havre', date: '2026-02-03', montant: 300, libelle: 'VIR SYNDIC COPRO LE HAVRE', sens: 'debit' }], ['LMNP/LMNP26/Le Havre/2026-02-01 - Syndic Le Havre - Appel de fonds - 300,00 EUR - Le Havre.pdf'], {})[0];
-  assert.ok(havre.statut !== 'justifié' || havre.approx, JSON.stringify(havre));
+  assert.notEqual(havre.statut, 'justifié', JSON.stringify(havre)); // V5 fin : plus d'« approx » : jamais justifié
   const { banque, r } = cas({ ops: [DB('2026-03-02', 120, 'VIR MAIRIE ARLES')], justifs: [Jv('2026-03-01 - Mairie d Arles - Taxe séjour - 120,00 € - Arles.pdf')], outil: [L('2026-03-01', '120,00', 'Mairie d’Arles')] });
   const d = banque.find((l) => l.montant === 120);
-  assert.ok(d.statut !== 'justifié' || d.approx, JSON.stringify(d));
+  assert.notEqual(d.statut, 'justifié', JSON.stringify(d));
   assert.equal(r.verifiees, 0); assert.equal(graves(r).length, 0);
 });
 

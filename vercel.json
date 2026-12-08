@@ -33,7 +33,7 @@
   "functions": {
     "api/home.js": {
       "maxDuration": 60,
-      "includeFiles": "{node_modules/{tesseract.js,tesseract.js-core,@tesseract.js-data/fra}/**,docs/MATRICE-EXIGENCES.md,docs/PROMPT-CADRAGE-COMPTA.md,docs/DECISIONS.md}"
+      "includeFiles": "{node_modules/{tesseract.js,tesseract.js-core,@tesseract.js-data/fra}/**,docs/MATRICE-EXIGENCES.md,docs/PROMPT-CADRAGE-COMPTA.md,docs/DECISIONS.md,pc/sites-factures.json,config/sites-depart.json,config/boites.json}"
     },
     "api/mcp.js": {
       "maxDuration": 60,
@@ -91,7 +91,7 @@
     },
     {
       "source": "/chelsy",
-      "destination": "/chelsy.html"
+      "destination": "/societe.html"
     },
     {
       "source": "/api/fci",
@@ -99,7 +99,7 @@
     },
     {
       "source": "/fci",
-      "destination": "/fci.html"
+      "destination": "/societe.html"
     },
     {
       "source": "/comptes",

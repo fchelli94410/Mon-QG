@@ -29,6 +29,7 @@
 // op `sites` de api/home.js, vue « agenda » (écran public/sites.js, onglet « Agenda »).
 import { createRequire } from 'node:module';
 import { casesGestion } from './_gestion.js';
+import { docDeLAnnee } from './_doc_annee.js';
 
 const req = createRequire(import.meta.url);
 const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
@@ -37,7 +38,8 @@ const p2 = (n) => String(n).padStart(2, '0');
 const iso = (an, mois, jour) => { const d = new Date(Date.UTC(an, mois - 1, jour)); return d.toISOString().slice(0, 10); };
 const plus = (j, n) => { const d = new Date(`${j}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const aujourdhuiParis = (t = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(t);
-const docDeLAnnee = (doc, an) => (doc && doc.parAn && doc.parAn[an] ? { ...doc, ...doc.parAn[an] } : doc);
+// 07/12 (relecture F7) : une seule règle docDeLAnnee, partagée (api/_doc_annee.js)
+export { docDeLAnnee } from './_doc_annee.js';
 const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export const DELAIS = { banque: 1, fournisseur: 1, cleerz: 0, 'échéance': 0 };
@@ -139,7 +141,8 @@ export function documentsCollecte(config = CONFIG()) {
     for (const gr of /** @type {any} */ (soc).groupes) for (const d of gr.docs) l.push({ cle: `${sid}|${gr.id}|${d.id}`, module: `${/** @type {any} */ (soc).nom} › ${gr.nom}`, doc: d });
   }
   for (const b of config.lmnp.biens) for (const d of b.docs) l.push({ cle: `lmnp|${b.id}|${d.id}`, module: `LMNP › ${b.nom}`, doc: d });
-  return l.filter((x) => x.doc.freq !== 'unique');
+  // 07/12 (S6) : document absent toutes les années (ex. dépôt au greffe d'une société civile) : rien à collecter, hors agenda
+  return l.filter((x) => x.doc.freq !== 'unique' && x.doc.absent !== true);
 }
 
 /**
@@ -181,12 +184,13 @@ export function agendaCollecte({ auj = aujourdhuiParis(), config = CONFIG(), hor
   /** @type {any[]} */
   const cases = [];
   // une source est « à code » si l'un de ses documents le dit (« Crédit Agricole Pro (code SMS) » vaut pour ses autres papiers)
-  const aCodeSrc = new Set(docs.filter((x) => aCode(x.doc.ou)).map((x) => sansAccents(nomSource(x.doc.ou))));
+  const aCodeSrc = new Set(docs.filter((x) => aCode(x.doc.ou) || x.doc.collecte === 'seance').map((x) => sansAccents(nomSource(x.doc.ou))));
   for (const x of docs) {
     const code = aCodeSrc.has(sansAccents(nomSource(x.doc.ou)));
     for (const a of [an - 1, an, an + 1]) {
       for (const c of passagesDoc(x.doc, a)) {
-        const base = { cle: x.cle, module: x.module, nom: x.doc.nom, ou: x.doc.ou || '', collecte: x.doc.collecte || '', source: nomSource(x.doc.ou), aCode: code, ...c };
+        const da = docDeLAnnee(x.doc, a); // 07/12 (relecture M1) : « où » et méthode de l'exercice a (aPartirDe, parAn)
+        const base = { cle: x.cle, module: x.module, nom: da.nom, ou: da.ou || '', collecte: da.collecte || '', source: nomSource(da.ou), aCode: code, ...c };
         cases.push(base);
       }
     }

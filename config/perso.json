@@ -1,5 +1,9 @@
 {
  "version": 1,
+  "perCommun": "per_ag2r",
+  "gerantCommun": { "salaire": "gerant_fci_salaire", "cotisations": "gerant_fci_cotisations" },
+  "_perCommun": "Ligne de la base commune du plan retraite payé par la société, déduit du revenu de gérant (T13, 07/12)",
+  "foncier": { "libelle": "Loyers Montévrain F2 et parking", "pretInterets": "lcl_montevrain_interets", "pretAssurance": "lcl_montevrain_assurance", "lotsClos": ["f2"], "lots": ["f2", "parking"], "_note": "Location nue (revenus fonciers) : libellé, lignes du prêt dans la base commune et lots ; seuls les lotsClos ont été déduits l'année close (T13, 07/12)" },
  "annee2021": {
   "sources": [
    "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2022 - Avis impot 2022 sur revenus 2021.pdf"
@@ -309,14 +313,16 @@
   }
  },
  "annee2026": {
+  "conseil": "Ne pas te rémunérer en 2026 : à faire confirmer par Fideliance.",
+  "conseilRelance": "2026-12-08",
   "allocation": {
    "libelle": "Allocation France Travail (travailleur indépendant), versée le 23/03/2026",
    "montant": 4787,
    "abattement": true
   },
-  "loyersMontevrain2025": 15,
-  "loyersBrutsMontevrain2025": 8452,
-  "revenuGerantDeclare2025": 27655,
+  "loyersFonciersClos": 15,
+  "loyersBrutsFonciersClos": 8452,
+  "revenuGerantDeclareClos": 27655,
   "revenuGerantSansSalaire": 1500,
   "pinel": 4340,
   "comptesEtranger": [
@@ -339,7 +345,7 @@
   ]
  },
  "releves": {
-  "note": "V3 (07/12) : un compte de « comptes » peut s'écrire { \"compte\": \"N26\", \"ouvert\": \"2026-04-02\", \"ferme\": \"2026-11-30\" } : attendu dès sa date d'ouverture (sinon dès janvier) et plus après sa fermeture ; même chose dans config/lmnp.json › comptesPointes : { \"dossier\", \"compte\", \"ouvert\", \"ferme\" }. 06/12 (COL5 perso) : les relevés perso sont lus et pointés débit par débit par le robot du pointage LMNP (robots/pointage.mjs, pdftotext -layout : la lecture du serveur perd les colonnes débit/crédit de la BRED). Chaque débit y garde son statut ; l'outil perso reprend ce résultat (« Pointage bancaire.json » de l'année) sans relire les PDF ni rejuger. « comptes » : comptes du pointage qui sont des comptes perso : BRED 626021896 et Crédit Agricole (compte courant), et les comptes mixtes N26, Société Générale, Trade Republic (le robot y classe « perso probable » ce qui ne ressemble pas à du LMNP). LCL et bunq (comptes des biens LMNP) ne sont pas repris : listés « nonRepris » avec la raison (etat et feuille de contrôle). « perso » : raisons « sans facture » du pointage qui sont du perso (virements entre comptes, prêt, frais bancaires, dépenses perso, perso probable). Les autres débits de ces comptes (papier LMNP, à justifier, décidé LMNP ou société) ne sont pas comptés côté perso : seulement dénombrés « voir LMNP », ils se tranchent dans l'outil LMNP (decider_lmnp, « perso » accepté). Un débit sans statut connu est compté « sans statut » (bloquant).",
+  "note": "V3 (07/12) : un compte de « comptes » peut s'écrire { \"compte\": \"N26\", \"ouvert\": \"2026-04-02\", \"ferme\": \"2026-11-30\" } : attendu dès sa date d'ouverture (sinon dès janvier) et plus après sa fermeture ; même chose dans config/lmnp.json › comptesPointes : { \"dossier\", \"compte\", \"ouvert\", \"ferme\" }. 06/12 (COL5 perso) : les relevés perso sont lus et pointés débit par débit par le robot du pointage LMNP (robots/pointage.mjs, pdftotext -layout : la lecture du serveur perd les colonnes débit/crédit de la BRED). Chaque débit y garde son statut ; l'outil perso reprend ce résultat (« Pointage bancaire.json » de l'année) sans relire les PDF ni rejuger. « comptes » : comptes du pointage qui sont des comptes perso : BRED 626021896 et Crédit Agricole (compte courant), et les comptes mixtes N26, Société Générale, Trade Republic (point 3, 07/12 : le robot n'y devine plus rien ; un débit sans papier y est « à rattacher » et la personne décide une fois par marchand, raison « perso (décidé pour … ) »). LCL et bunq (comptes des biens LMNP) ne sont pas repris : listés « nonRepris » avec la raison (etat et feuille de contrôle). « perso » : raisons « sans facture » du pointage qui sont du perso (virements entre comptes, prêt, frais bancaires, dépenses perso, perso probable). Les autres débits de ces comptes (papier LMNP, à justifier, décidé LMNP ou société) ne sont pas comptés côté perso : seulement dénombrés « voir LMNP », ils se tranchent dans l'outil LMNP (decider_lmnp, « perso » accepté). Un débit sans statut connu est compté « sans statut » (bloquant).",
   "source": "pointage LMNP",
   "comptes": [
    "BRED",

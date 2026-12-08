@@ -101,7 +101,7 @@ Outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) : règles communes en sect
 | C10 | Avant toute nouvelle règle : chercher l'ancienne règle (ce fichier, code, tests) et la rayer en section 2 dans le même changement. | ce fichier |
 | C12 | **Double lecture** (05/12) : un chiffre lu dans un document (scan, avis, déclaration) n'est sûr qu'après une seconde lecture (`montant_relu`) ; deux lectures différentes = rien n'est noté ; une seule lecture = « à relire » dans le pointage. | `api/_gestion.js` `noterChiffre`, `chiffresARelire` |
 | C13 | **Règle fiscale datée** (05/12) : chaque règle de `config/fiscalite.json` a sa source, sa date de contrôle (`verifieLe`) et les années de revenus confirmées (`annees`) ; sinon elle est montrée « à revérifier » sur l'écran perso. | `api/_veille.js` `reglesAVerifier` |
-| C14 | **Loi en discussion** (05/12) : une loi de finances non publiée est suivie (`loiFinances2027` : statut, prochaine étape, mesures, effet pour Franck) mais ne s'applique pas ; étape passée ou suivi de plus de 30 jours = alerte sur l'écran perso. | `api/_veille.js` `suiviLoiFinances` |
+| C14 | **Loi en discussion** (05/12) : une loi de finances non publiée est suivie (`loiFinances` : statut, prochaine étape, mesures, effet pour Franck) mais ne s'applique pas ; étape passée ou suivi de plus de 30 jours = alerte sur l'écran perso. | `api/_veille.js` `suiviLoiFinances` |
 | C15 | **Date limite** (05/12) : chaque déclaration a sa date dans `config/calendrier.json` ; non publiée, elle est calculée par la règle de la loi et dite « à confirmer » ; en retard ou à moins de 30 jours, elle sort dans `ma_journee`. | `api/_calendrier.js` `echeances`, `dateLiasse` |
 | C16 | **Copie de test = registre réel** (05/12) : `tests/registre-2026.json` est refaite depuis le vrai registre, son empreinte écrite dans `config/lmnp.json › copieTest` ; à chaque lecture, un écart avec le vrai registre sort « copie_test_perimee » dans `autocontrole.entretien` (sans effet sur les chiffres). | `api/_copie_test.js`, `api/_lmnp.js` `chiffresLMNP` |
 | C17 | **Sauvegarde restaurée** (05/12) : une sauvegarde ne compte que si elle se restaure ; chaque nuit `scripts/restaurer-sauvegarde.sh` la charge dans une base vide et compare, sinon le robot échoue. | `scripts/restaurer-sauvegarde.sh`, `.github/workflows/sauvegarde.yml` |
@@ -113,7 +113,7 @@ Outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) : règles communes en sect
 | Attente fermée seulement par une réponse dans le **même fil** de mails (`reponseFerme`, `certitudeReponse`) : un document ou une réponse dans un autre fil laissait l'attente ouverte | — | F1–F6 (éléments cochés quel que soit le fil) | 04/12 (code du même fil gardé, complété par `_fermeture.js`) |
 | Tolérance d'1 € dans le contrôle des chiffres communs (`<= 100` centimes) | 20/11 | C1 (zéro écart, cause écrite) | 04/12 |
 | Bilan FCI juste « à 1 € près » | 20/11 | C1 | 04/12 |
-| Biens, contrats et chiffres écrits dans le code (`BIENS`, `SOCIETES`, `ANNEE_2025`…) | — | C2 (`config/*.json`) | 04/12 |
+| Biens, contrats et chiffres écrits dans le code (`BIENS`, `SOCIETES`, `DONNEES_CLOSE`…) | — | C2 (`config/*.json`) | 04/12 |
 | Dossiers triés en « Projets / Suivis / À trier » (`genre` d'un dossier, `suivisAFermer`) | 27/11 | M1, M6 (03/12) | 03/12 |
 | `creerDossier` / `cloreDossier` / table `qg_dossiers` comme porte d'écriture | 26/11 | M2, M3 (`objectifDossier`, `finirDossier`) | 03/12 (table gardée vide) |
 | Jusqu'à 3 questions sur l'accueil | 26/11 | QD (une seule) | 03/12 |

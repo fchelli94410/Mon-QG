@@ -22,8 +22,8 @@ export function feries(an) {
 
 // 05/12 (R3, spécifications RT1) : années où la DGFiP a publié le délai de 15 jours du dépôt en ligne. Une année absente : on vise
 // la date légale (sans les 15 jours). À compléter dès la publication du calendrier fiscal (config/calendrier.json › delaiEnLignePublie).
-import { CALENDRIER } from './_config.js';
-import { developper, REGLES_SOCIETES } from './_agenda_societes.js';
+import { CALENDRIER, PRENOM } from './_config.js';
+import { developper, REGLES_SOCIETES, applicabiliteRecalculee } from './_agenda_societes.js';
 const enLignePublie = (an) => (CALENDRIER.delaiEnLignePublie || []).includes(an);
 const ouvre = (t, f) => { const d = new Date(t); return d.getUTCDay() !== 0 && d.getUTCDay() !== 6 && !f.has(iso(d)); };
 
@@ -72,9 +72,9 @@ const resume = (e) => ({ id: e.id, quoi: e.quoi, qui: e.qui || [], obligation: e
  * Règles de société (TVA, acomptes d'IS) : api/_agenda_societes.js ; leurs alertes sont rappelées en tête.
  * @param {{ echeances: any[] }} cal
  * @param {string} aujourdhui AAAA-MM-JJ
- * @param {{ perso?: Record<string, any>, proche?: number, societes?: Record<string, any> }} [opts]
+ * @param {{ perso?: Record<string, any>, proche?: number, societes?: Record<string, any>, donnees?: any }} [opts] donnees : données de l'année par société (api/_agenda_societes.js applicabiliteRecalculee)
  */
-export function echeances(cal, aujourdhui, { perso, proche = 30, societes } = {}) {
+export function echeances(cal, aujourdhui, { perso, proche = 30, societes, donnees } = {}) {
   const t = Date.parse(aujourdhui);
   const alertes = [];
   const liste = (cal?.echeances || []).flatMap((e) => {
@@ -83,11 +83,11 @@ export function echeances(cal, aujourdhui, { perso, proche = 30, societes } = {}
       alertes.push(...r.alertes);
       return r.lignes;
     }
-    return [{ ...e, date: e.regle === 'liasse' ? dateLiasse(e.annee) : e.regle === 'soldeIS' ? dateSoldeIS(e.annee) : e.date }];
+    return [{ ...applicabiliteRecalculee(e, donnees, jourOuvre), ...(e.regle === 'liasse' ? { date: dateLiasse(e.annee) } : e.regle === 'soldeIS' ? { date: dateSoldeIS(e.annee) } : {}) }]; // 07/12 (T12, DC24) : « sans objet » recalculé sur les données de l'année
   });
   for (const [k, y] of Object.entries(perso || {})) {
     if (!/^annee\d{4}$/.test(k)) continue;
-    for (const p of y.points || []) if (p.echeance && !/^Réglé/.test(String(p.action || ''))) liste.push({ id: `perso-${p.id}`, quoi: `${p.titre} : ${p.action || ''}`.trim(), qui: [p.qui || 'Franck'], date: p.echeance, confirmee: true, source: `config/perso.json › ${k}`, fait: null });
+    for (const p of y.points || []) if (p.echeance && !/^Réglé/.test(String(p.action || ''))) liste.push({ id: `perso-${p.id}`, quoi: `${p.titre} : ${p.action || ''}`.trim(), qui: [p.qui || `${PRENOM}`], date: p.echeance, confirmee: true, source: `config/perso.json › ${k}`, fait: null });
   }
   const res = liste.filter((e) => e.date && e.applicabilite !== 'sans objet').map((e) => {
     const jours = Math.round((Date.parse(e.date) - t) / JOUR);

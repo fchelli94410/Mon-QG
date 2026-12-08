@@ -48,8 +48,10 @@ const RACINE_EXCLUE = {
   pc: 'robot du PC : compta (règle du projet)', config: 'réglages : c’est là que les valeurs doivent être', docs: 'documents',
   reports: 'documents', research_notes: 'documents', tests: 'tests et données de test (hors IND1)', 'CLAUDE.md': 'document',
   'README.md': 'document', 'package-lock.json': 'généré par npm', '.gitignore': 'réglage de git',
+  'skills-a-installer': 'skills de Claude à installer (fichiers zip), pas le code de l’appli (arrivé avec main le 08/12)',
 };
-const SOUS_DOSSIERS_EXCLUS = { 'public/vendor': 'bibliothèque tierce minifiée', 'public/icons': 'images' };
+const SOUS_DOSSIERS_EXCLUS = { 'public/vendor': 'bibliothèque tierce minifiée', 'public/icons': 'images',
+  'public/reglages.js': 'copie des réglages écrite depuis config/ par scripts/reglages-client.mjs (vérifiée par tests/reglages-client.test.js)' };
 const EXTENSIONS_EXCLUES = /\.(png|jpe?g|gif|ico|webp|pdf|zip|woff2?|ttf|eot|mp3|mp4|xlsx|docx)$/i;
 // Compta : préfixes des règles du projet, puis chaque autre fichier exclu avec sa raison. MODULES_COMPTA : importés par au
 // moins un fichier compta ; ENTREES_COMPTA : pages, robots, scripts, robots GitHub et actions appelées par une porte
@@ -61,40 +63,48 @@ const PORTES = ['api/home.js', 'api/_garde.js', 'api/_outils_notes.js'];
 const PONTS_SCANNES = ['api/_bilan_nuit.js', 'api/_boite_question.js', 'api/_calendrier.js', 'api/_conservation.js', 'api/_facturx.js', 'api/_locataires.js',
   'api/_papiers_demandes.js', 'api/_rien_en_trop.js', 'api/_tri_collecte.js', 'api/_tri_pieces.js', 'api/_verite.js'];
 const DOUTE_SCANNES = ['api/_boite.js', 'api/_mails_envoyes.js', 'api/_cle_pc.js', 'api/_home_ops.js', 'api/_config.js', 'api/_formats.js',
-  'api/_commun.js', 'robots/commun.mjs', 'robots/agenda-du-jour.mjs', 'robots/ecran.mjs', 'api/_agenda_societes.js'];
+  'api/_commun.js', 'robots/commun.mjs', 'robots/agenda-du-jour.mjs', 'robots/ecran.mjs'];
 const D = 'déclaration d’impôt', E = 'écritures et comptes des sociétés', P = 'pièces et collecte', C = 'contrôle de la compta',
   X = 'export de la compta', S = 'suivi des exigences compta', M = 'moteur d’un outil compta', R = 'écran d’un outil compta';
 const MODULES_COMPTA = {
   'api/_agenda_collecte.js': P, 'api/_annee_close.js': C, 'api/_autocontrole.js': C, 'api/_avant_depot.js': D,
-  'api/_boite_arrivee.js': P, 'api/_boites.js': P, 'api/_case_generique.js': P, 'api/_chelsy.js': M, 'api/_chiffres_connus.js': P,
+  'api/_boite_arrivee.js': P, 'api/_boite_classement.js': P, 'api/_boites.js': P, 'api/_case_generique.js': P, 'api/_chelsy.js': M, 'api/_chiffres_connus.js': P,
   'api/_cloture.js': E, 'api/_collecte_voyants.js': P, 'api/_comparer_cases.js': D, 'api/_comptes_annuels.js': E,
   'api/_controle_quotidien.js': C, 'api/_controles.js': C, 'api/_controles_compta.js': C, 'api/_copie_test.js': C, 'api/_declaration_archives.js': D,
-  'api/_declaration_controles.js': D, 'api/_doublons.js': P, 'api/_dri3916.js': D, 'api/_ecart_n1.js': C, 'api/_ecritures.js': E,
+  'api/_declaration_controles.js': D, 'api/_doublons.js': P, 'api/_echeanciers.js': P, 'api/_dri3916.js': D, 'api/_ecart_n1.js': C, 'api/_ecritures.js': E,
   'api/_export_pdf.js': X, 'api/_export_tables.js': X, 'api/_facture_controle.js': P, 'api/_fci.js': M,
   'api/_fec.js': E, 'api/_fec_conformite.js': E, 'api/_feuille.js': D, 'api/_fiche_passage.js': P, 'api/_foncier.js': D, 'api/_gestion.js': M,
-  'api/_gestion_debits.js': M, 'api/_historique_versements.js': P, 'api/_liasse_is.js': E, 'api/_nom_range.js': P,
+  'api/_gestion_debits.js': M, 'api/_historique_versements.js': P, 'api/_liasse_is.js': E, 'api/_marchands_op.js': R, 'api/_nom_range.js': P,
   'api/_paypal.js': P, 'api/_perso.js': M, 'api/_pieces.js': P, 'api/_plan_b.js': D,
   'api/_porte.js': C, 'api/_rapprochement.js': P, 'api/_registre39c.js': E, 'api/_reglees.js': C,
   'api/_regles_gel.js': C, 'api/_releves.js': E, 'api/_saisie_relue.js': D, 'api/_signature.js': D, 'api/_societes_annuel.js': E,
-  'api/_societes_suivi.js': E, 'api/_suivi.js': S, 'api/_suivi_deduits.js': E, 'api/_suivi_lire.js': S, 'api/_suivi_reel.js': S,
+  'api/_societes_modules.js': M, 'api/_societes_suivi.js': E, 'api/_suivi.js': S, 'api/_suivi_deduits.js': E, 'api/_suivi_lire.js': S, 'api/_suivi_reel.js': S,
   'api/_tva_declarations.js': E, 'api/_veille.js': D,
 };
 const ENTREES_COMPTA = {
   'api/_controle_controle.js': `${C}, action de la porte home.js`, 'api/_moyen_paiement.js': `${P}, action des portes home.js et _outils_notes.js`,
   'api/_ops_compta.js': `${R}, action de la porte home.js`, 'api/_pieces_taux.js': `${P}, action de la porte _outils_notes.js`,
   'api/_reglees_ecrire.js': `${C}, action de la porte _outils_notes.js`, 'api/_trancher.js': `${C}, action de la porte home.js`,
+  'api/_seance_code.js': `${P}, action de la porte home.js (garde « seance »)`,
   'api/_export_mensuel.js': `${X}, op=export-mensuel lancée par le robot compta pieces.yml`,
   'api/_regime.js': `${D}, règle fiscale lue seulement par ses tests`,
-  ...Object.fromEntries(['apres-depot.js', 'chelsy.html', 'chelsy.js', 'comptes.html', 'comptes.js', 'decision-erreur.js', 'depenses.js', 'fci.html',
-    'fci.js', 'feuille.js', 'gestion.html', 'gestion.js', 'liasse-is.js', 'ou-trouver.js', 'perso.html', 'perso.js', 'sites.html', 'sites.js',
-    'suivi.html', 'suivi.js', 'trancher.js'].map((n) => [`public/${n}`, R])),
+  ...Object.fromEntries(['apres-depot.js', 'comptes.html', 'comptes.js', 'depenses.js', 
+    'feuille.js', 'gestion.html', 'gestion.js', 'liasse-is.js', 'ou-trouver.js', 'perso.html', 'perso.js', 'sites.html', 'sites.js',
+    'societe.html'].map((n) => [`public/${n}`, R])),
   'robots/depenses.mjs': 'robot des dépenses des sociétés', 'robots/ohm.mjs': 'robot des factures d’énergie', 'robots/releves_lecture.mjs': 'lecture des relevés bancaires',
   'robots/sites.mjs': 'robots des sites de factures', 'scripts/export-compta.mjs': X, 'scripts/mesure-rapprochement.mjs': P, 'scripts/plan-b.mjs': D,
   'scripts/tableau-sites-excel.py': 'tableau des sites de factures', '.github/workflows/lmnp-point.yml': 'point des documents compta',
-  '.github/workflows/lmnp-pointage.yml': 'pointage bancaire', '.github/workflows/pieces.yml': 'fiches des pièces compta',
+  '.github/workflows/lmnp-pointage.yml': 'pointage bancaire', '.github/workflows/pieces.yml': 'fiches des pièces compta', '.github/workflows/controles-nuit.yml': 'contrôles de la compta de nuit',
+  'robots/pieces-lent.mjs': `${P}, voie lente du robot pieces.yml`,
+  'api/_agenda_societes.js': `${D}, échéances fiscales des sociétés lues par le pont api/_calendrier.js (C16)`,
   '.github/workflows/robot-ohm.yml': 'robot des factures d’énergie', '.github/workflows/robots-sites.yml': 'robots des sites de factures',
 };
 const EXCLUS_COMPTA = { ...MODULES_COMPTA, ...ENTREES_COMPTA };
+// Fichiers autrefois scannés, reconnus compta après coup : sortis du scan seulement s'ils sont nommés ici avec leur décision.
+const SORTIS_VERS_COMPTA = { 'api/_agenda_societes.js': 'C16 (08/12/2026) : agenda fiscal des sociétés, outil compta en refonte' };
+// Noms des robots GitHub de la compta : une liste qui les nomme (surveillance.yml) les cite sans écrire de valeur de l'utilisateur.
+const NOMS_ROBOTS_COMPTA = () => Object.keys(EXCLUS_COMPTA).filter((x) => x.startsWith('.github/workflows/') && existsSync(join(RACINE, x)))
+  .map((x) => (/^name: (.*)$/m.exec(lire(x)) || [])[1]).filter(Boolean).map((n) => n.trim());
 // Empreinte du périmètre (gelée dans l'exception, jamais réécrite par IND1_FIGER).
 export const empreintePerimetre = () => createHash('sha256').update(JSON.stringify({
   RACINE_SCANNEE: [...RACINE_SCANNEE].sort(), RACINE_EXCLUE: Object.keys(RACINE_EXCLUE).sort(), SOUS_DOSSIERS_EXCLUS: Object.keys(SOUS_DOSSIERS_EXCLUS).sort(),
@@ -200,9 +210,11 @@ export function familles(code, v, an = AN) {
 export function releve(v = valeursUtilisateur(), fichiers = fichiersOrganisation()) {
   const out = {};
   for (const f of fichiers) {
+    const robots = f.startsWith('.github/workflows/') ? NOMS_ROBOTS_COMPTA() : [];
     for (const code of lignesDeCode(f, lire(f))) {
       if (!code.trim()) continue;
-      for (const fam of familles(code, v)) ((out[f] ??= {})[fam] ??= []).push(empreinte(code.trim().replace(/\s+/g, ' '), 12));
+      const vu = robots.reduce((s, n) => s.split(`'${n}'`).join("''"), code);
+      for (const fam of familles(vu, v)) ((out[f] ??= {})[fam] ??= []).push(empreinte(code.trim().replace(/\s+/g, ' '), 12));
     }
   }
   return out;
@@ -289,7 +301,7 @@ test('IND1 : aucune nouvelle valeur de l’utilisateur dans le code de l’organ
   const existe = existsSync(join(RACINE, FICHIER_EXCEPTION));
   const scannes = fichiersOrganisation();
   // la liste des fichiers scannés ne rétrécit pas (un fichier encore présent dans le dépôt reste scanné)
-  const sortis = existe ? (json(FICHIER_EXCEPTION).scannes || []).filter((f) => !scannes.includes(f) && existsSync(join(RACINE, f))) : [];
+  const sortis = existe ? (json(FICHIER_EXCEPTION).scannes || []).filter((f) => !scannes.includes(f) && existsSync(join(RACINE, f)) && !(SORTIS_VERS_COMPTA[f] && estCompta(f))) : [];
   if (process.env.IND1_FIGER === '1') {
     let fichiers = r;
     let perimetre = empreintePerimetre();

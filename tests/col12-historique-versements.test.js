@@ -197,7 +197,7 @@ test('ligne d’arrivée : historique de plateforme en écart ou non lu compté 
   const banque = { bloquant: false, bloquantDebits: false, entrees: { questions: [], piecesAttendues: [], ecarts: ['écart'], historiquesNonLus: [] } };
   const rep = (u) => (u === `/api/gestion?s=fci&an=${AN}` ? { groupes: [{ docs: [{ cases: [{ etat: 'ok' }] }] }], banque } : { erreur: 'x' });
   const ctx = { document: { getElementById: () => app }, window: { QG_lisible: (m) => m }, fetch: async (u) => ({ status: 200, ok: true, json: async () => rep(u) }), console, Date, URL, setTimeout };
-  vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8'), ctx);
+  vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('../public/reglages.js', import.meta.url), 'utf8'), ctx); vm.runInContext(fs.readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8'), ctx);
   await new Promise((r) => setTimeout(r, 100));
   const i = app.innerHTML.indexOf('<span class="arr-nom">FCI</span>'), l = app.innerHTML.slice(i, app.innerHTML.indexOf('</a>', i));
   assert.match(l, /banque : 1 historique de plateforme à revoir \(écart ou non lu\)/);

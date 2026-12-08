@@ -176,7 +176,9 @@ test('relecture 1 : même papier suivi deux fois (VRAIE config) → un seul brou
     assert.equal(l.filter((p) => p.commun === `${sci}|${quoi}|2025`).length, 1, `${sci} ${quoi} : une seule demande`);
   assert.ok(!l.some((p) => /^papier:participations\|(les3m|freeriders|letrident)\|(bilan|cc)\|/.test(p.cle)), 'plus de clé participations|… pour un papier suivi aussi côté Chelsy');
   const b3m = l.find((p) => p.commun === 'les3m|bilan|2025');
-  assert.equal(b3m.vers, 'comptable', 'côté Chelsy (Fideliance) préféré au brouillon à transférer');
+  // 07/12 (audit des données d'entrée) : plaquette d'une SCI de Chelsy cherchée d'abord dans les mails et OneDrive ; en dernier
+  // recours, le gérant ou l'expert-comptable de la SCI (brouillon à Franck, à transférer), jamais Fideliance
+  assert.equal(b3m.vers, 'moi', 'expert-comptable de la société, pas Fideliance');
   const { brouillons } = brouillonsDuPassage(etats, '2026-08-15', true);
   const sur3m = brouillons.filter((b) => /Les 3M/.test(b.objet) && /bilan|2072/i.test(b.objet));
   assert.equal(sur3m.length, 1, 'bilan Les 3M + 2072 Les 3M : un seul brouillon (avant : 3)');
@@ -204,10 +206,13 @@ test('relecture 3 : papier « comptable » d’une société sans comptable déc
   assert.equal(b.a, 'fchelli@altedis.com');
   assert.match(b.objet, /^Demande : Bilan et liasse de l’exercice exercice 2025 – Othenys \(SAS\) \(à envoyer à l’expert-comptable de la société\)$/);
   assert.match(b.corps, /^À envoyer à l’expert-comptable de la société \(Othenys \(SAS\)\)/);
-  const fci = l.find((p) => p.commun === 'fci|comptes|bilan|2025');
-  assert.equal(brouillonDemande(fci).a, 'compta@fideliance.fr');
-  const chelsy = l.find((p) => p.commun === 'chelsy|comptes|bilan|2025');
-  assert.equal(brouillonDemande(chelsy).a, 'compta@fideliance.fr');
+  // 07/12 (S5) : bilans 2025 de FCI et Chelsy : déjà envoyés par mail (27/04/2026) et sur impots.gouv : aucun brouillon à Fideliance
+  assert.equal(l.find((p) => p.commun === 'fci|comptes|bilan|2025'), undefined);
+  assert.equal(l.find((p) => p.commun === 'chelsy|comptes|bilan|2025'), undefined);
+  // 07/12 (G4) : FEC 2025 de FCI et Chelsy = papier « mail » (à retrouver dans les mails puis OneDrive) : aucun brouillon à Fideliance
+  assert.equal(l.find((p) => p.commun === 'fci|comptes|fec|2025'), undefined, 'FEC 2025 FCI : à retrouver, pas à demander');
+  assert.equal(l.find((p) => p.commun === 'chelsy|comptes|fec|2025'), undefined, 'FEC 2025 Chelsy : à retrouver, pas à demander');
+  assert.ok(!l.filter((p) => /fci|chelsy/.test(p.commun)).some((p) => brouillonDemande(p).a === 'compta@fideliance.fr'), 'FCI et Chelsy : aucun brouillon à Fideliance');
   assert.ok(!l.filter((p) => p.societe === 'Sociétés (contrôle)').some((p) => p.a === 'compta@fideliance.fr'), 'jamais Fideliance pour une société de « Sociétés (contrôle) »');
 });
 
@@ -461,16 +466,19 @@ test('2e relecture 7 : coupure Supabase, clé « en cours » de plus de 10 min �
 
 test('2e relecture 2 : la sauvegarde (qui demande les papiers) ne tourne jamais deux fois en même temps', async () => {
   const fs = await import('node:fs');
-  const y = fs.readFileSync(new URL('../.github/workflows/sauvegarde.yml', import.meta.url), 'utf8');
-  assert.match(y, /\nconcurrency:\n {2}group: sauvegarde\n {2}cancel-in-progress: false\n/);
+  // 07/12 : la demande des papiers est dans les contrôles de nuit (sortis de la sauvegarde) : jamais deux passages à la fois
+  const y = fs.readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8');
+  assert.match(y, /\nconcurrency:\n {2}group: controles-nuit\n {2}cancel-in-progress: false\n/);
+  assert.match(y, /quoi=papiers/);
+  assert.match(fs.readFileSync(new URL('../.github/workflows/sauvegarde.yml', import.meta.url), 'utf8'), /\nconcurrency:\n {2}group: sauvegarde\n {2}cancel-in-progress: false\n/);
 });
 
 test('2e relecture 6 : 2072 déjà demandée en avril → pas remise dans le brouillon du bilan', () => {
   const etats = etatsVrais('2025', '2026-07-31');
-  const avant = brouillonsDuPassage(etats, '2026-08-15', true).brouillons.find((b) => /Les 3M : bilan/.test(b.objet));
+  const avant = brouillonsDuPassage(etats, '2026-08-15', true).brouillons.find((b) => /Bilan.*Les 3M/.test(b.objet));
   assert.match(avant.corps, /2072/);
   const { brouillons } = brouillonsDuPassage(etats, '2026-08-15', true, DEMANDES, {}, { '2072:les3m:2025': { le: '2026-04-01', id: 'A' } });
-  const apres = brouillons.find((b) => /Les 3M : bilan/.test(b.objet));
+  const apres = brouillons.find((b) => /Bilan.*Les 3M/.test(b.objet));
   assert.doesNotMatch(apres.corps, /2072/, 'la 2072 a déjà son brouillon d’avril');
 });
 
@@ -520,4 +528,50 @@ test('2e relecture 4 et 5 : pub jamais « connue », en-têtes lus pour un mail 
   await veilleMails([], deps('2026-12-06'));
   assert.equal(poses.at(-1), 'veille:mail:tard@nouveau.fr');
   assert.deepEqual(st.kv.get('veille-expediteurs').attente, [], 'mis de côté : repris une fois');
+});
+
+test('3e relecture du 07/12 : brouillons lents commencés avant la marge : rien écrit après l’heure de fin de papiers()', async () => {
+  const { avantEcriture, MARGE_ECRITURE_MS } = await import('../api/_garde.js');
+  const etats = etatsVrais('2025', '2026-03-31');
+  const o = fauxOutlook(), st = fauxEtat(), ecritures = [], poses = [];
+  const finA = Date.now() + MARGE_ECRITURE_MS + 60;
+  // chaque appel Outlook prend 40 ms : le 1er brouillon démarre avant la marge, les suivants arriveraient trop tard
+  const f = /** @type {any} */ (async (url, x = {}) => { await new Promise((ok) => setTimeout(ok, 40)); const r = await o.f(url, x); if (x.method === 'POST') ecritures.push(Date.now()); return r; });
+  const etatEcrire = async (k, v) => { ecritures.push(Date.now()); return st.etatEcrire(k, v); };
+  const r = await demandesSeules(etats, '2026-12-06', true, { ...st, etatEcrire, jeton: async () => 'jeton', f, poser: async (q) => { poses.push(Date.now()); return q; }, tache: async () => { ecritures.push(Date.now()); }, avant: avantEcriture(finA) }).catch((e) => ({ erreurs: [e.message] })); // arrêt levé = { erreur } dans papiers()
+  assert.ok(o.posts.length >= 1 && o.posts.length < 5, `brouillons commencés avant la marge seulement (${o.posts.length})`);
+  assert.ok([...ecritures, ...poses].every((t) => t < finA), 'aucune écriture après l’heure de fin');
+  assert.ok(r.erreurs.some((e) => /temps dépassé avant « (brouillon de demande|tâche des papiers|question des papiers) »/.test(e)), 'arrêt dit (robot rouge)');
+  // les clés « en cours » des brouillons créés sont bien finies (aucun brouillon créé sans sa clé)
+  assert.ok(Object.values(st.kv.get('brouillons-papiers')).every((v) => v.id), 'clé finie pour chaque brouillon créé');
+});
+
+test('4e relecture du 07/12 : veille banque : avant() juste avant chaque écriture, « temps dépassé » remonte (jamais avalé)', async () => {
+  const op = (l) => ({ date: '2026-12-01', libelle: l, montant: 10 });
+  const etats = (ops) => [{ societe: 'fci', banque: { aJustifier: ops } }];
+  const trop = (e) => { throw new Error(`temps dépassé avant « ${e} » : arrêté, rien écrit de plus`); };
+  // 1er passage : l'heure est passée → rien écrit, erreur levée
+  const st0 = fauxEtat();
+  await assert.rejects(veilleBanque(etats([op('PRLV ZORGLUB')]), '2026-12-05', { ...st0, poser: async () => {}, avant: trop }), /temps dépassé avant « veille de la banque »/);
+  assert.equal(st0.kv.get('veille-banque'), undefined, 'rien écrit');
+  // passage normal : la question lève « temps dépassé » (poser gardé) → remonte, mémoire et quota non écrits
+  const st = fauxEtat(); st.kv.set('veille-banque', { le: '2026-12-05', fournisseurs: [] });
+  const ecrits = [];
+  const deps = { ...st, etatEcrire: async (k, v) => { ecrits.push(k); return st.etatEcrire(k, v); }, poser: async () => trop('question des papiers') };
+  await assert.rejects(veilleBanque(etats([op('PRLV ZORGLUB'), op('PRLV GLOUBI')]), '2026-12-06', deps), /temps dépassé/);
+  assert.deepEqual(ecrits, [], 'aucune écriture après l’heure');
+  // avant() refuse juste avant l'écriture de fin (questions posées à temps) : pas d'écriture, erreur levée
+  let n = 0;
+  await assert.rejects(veilleBanque(etats([op('PRLV ZORGLUB')]), '2026-12-06', { ...deps, poser: async () => {}, avant: (e) => { if (++n >= 1) trop(e); } }), /veille de la banque/);
+  assert.deepEqual(ecrits, []);
+  // dans demandesSeules : l'erreur va dans bilan.erreurs (robot rouge), pas dans un simple avertissement
+  const r = await demandesSeules([], '2026-12-06', false, { ...st, jeton: async () => null, poser: async () => ({}), avant: (e) => { if (e === 'veille de la banque') trop(e); } });
+  assert.ok(r.erreurs.some((e) => /^veille banque : temps dépassé avant « veille de la banque »/.test(e)), JSON.stringify(r.erreurs));
+});
+
+test('4e relecture du 07/12 : tâche 2072 ratée = dite dans bilan.erreurs ; « temps dépassé » remonte', async () => {
+  const part = [etat([{ id: 'letrident', nom: 'Le Trident (SCI)', docs: [{ id: 'bilan', nom: 'Bilan et liasse', collecte: 'toi', cases: [{ periode: '2026', etat: 'manque' }] }] }], 'participations', 'Sociétés (contrôle)')];
+  const r = await demandesSeules(part, '2027-05-02', true, { ...fauxEtat(), jeton: async () => null, tache: async () => { throw new Error('cœur de Mon QG éteint : tâche « 2072 » non créée'); } });
+  assert.ok(r.erreurs.some((e) => /^tâche 2072 : cœur de Mon QG éteint/.test(e)), JSON.stringify(r.erreurs));
+  await assert.rejects(demandesSeules(part, '2027-05-02', true, { ...fauxEtat(), jeton: async () => null, tache: async () => {}, avant: (e) => { if (e === 'tâche des papiers') throw new Error(`temps dépassé avant « ${e} »`); } }), /temps dépassé avant « tâche des papiers »/);
 });

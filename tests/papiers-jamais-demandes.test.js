@@ -49,9 +49,14 @@ test('demande vue même avec les mots sur 2 lignes, pour la bonne participation,
   const d = demandeDe(att, { etat: 'manque', periode: '2025' }, envois, SOCIETES.fci.attendu);
   assert.equal(d && d.date, '2026-12-03');
   assert.match(malAdresse(att, d, SOCIETES.fci.comptable), /urssaf\.fr/);
+  // 07/12 (relecture G4) : le FEC 2025 se retrouve d'abord dans les mails (collecte « mail ») ; la règle « pas au comptable » vaut
+  // pour un papier en collecte « comptable » (dernier recours) : on la vérifie sur ce même papier passé en « comptable »
+  const fec = { ...SOCIETES.fci.groupes.find((g) => g.id === 'comptes').docs.find((x) => x.id === 'fec'), collecte: 'comptable' };
+  assert.equal(malAdresse(fec, { a: 'Vanessa <v.soubrier@crowe-fideliance.fr>' }, SOCIETES.fci.comptable), null);
+  assert.match(malAdresse(fec, { a: 'Christophe <cs@krisscorp.fr>' }, SOCIETES.fci.comptable), /pas au comptable/);
+  // 07/12 (S6) : le certificat de dépôt se télécharge sur infogreffe.fr : le demander à Fideliance est mal adressé
   const greffe = SOCIETES.fci.groupes.find((g) => g.id === 'comptes').docs.find((x) => x.id === 'greffe');
-  assert.equal(malAdresse(greffe, { a: 'Vanessa <v.soubrier@crowe-fideliance.fr>' }, SOCIETES.fci.comptable), null);
-  assert.match(malAdresse(greffe, { a: 'Christophe <cs@krisscorp.fr>' }, SOCIETES.fci.comptable), /pas au comptable/);
+  assert.match(malAdresse(greffe, { a: 'Vanessa <v.soubrier@crowe-fideliance.fr>' }, SOCIETES.fci.comptable), /infogreffe\.fr/);
   // participations : un mail sur Trident ne vaut pas demande pour Boost Invest
   const P = SOCIETES.participations, boost = P.groupes.find((g) => g.id === 'boostinvest');
   const cc = boost.docs.find((x) => x.id === 'cc');
@@ -63,7 +68,7 @@ test('demande vue même avec les mots sur 2 lignes, pour la bonne participation,
 // clôture, juridique ou fiscal de l'une doit exister chez l'autre, sauf raison écrite ici (ajouter un papier d'un côté
 // oblige à décider pour l'autre).
 const PROPRES = {
-  fci: { echeancier: 'seule FCI paie le gérant (Urssaf)', attestation: 'seule FCI paie le gérant (Urssaf)' },
+  fci: { echeancier: 'seule FCI paie le gérant (Urssaf)', attestation: 'seule FCI paie le gérant (Urssaf)', tva: 'seule FCI est assujettie à la TVA (Chelsy non assujettie : config/chelsy.json › tva, S7)' },
   chelsy: {
     affectation: 'chez FCI, l’affectation est dans les décisions de l’associé unique (appro)',
     recudon: 'don fait par Chelsy seulement', droits: 'droits d’enregistrement de la cession de 2025, propre à Chelsy',

@@ -3,6 +3,8 @@ rem Double-clic : passage de releve sur tous les sites (lecture seule, aucun cli
 rem Pour chaque site : resultat de la connexion, puis texte des pages « moyen de paiement » et « profil » connues,
 rem masque (mots de passe, codes, cartes, IBAN coupes) dans %USERPROFILE%\IndexDocs\Passages sites\<date>\,
 rem copie dans OneDrive « 00 - Claude/Passages sites/<date>/ » pour que Claude remplisse le tableau des sites.
+rem Puis relit ton Word « sites et sources » (6 colonnes de l'outil seulement : ni mot de passe ni Description)
+rem dans OneDrive « 00 - Claude/Passages sites/releve-word.json » : l'ecran /sites montre les ecarts avec l'outil.
 chcp 65001 >nul
 set QG=
 if exist "%~dp0factures.mjs" set "QG=%~dp0.."

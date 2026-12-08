@@ -40,6 +40,12 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/fonctions-memoire.sql` | Fonctions SQL de la mémoire | en vigueur |
 | `docs/LMNP-GUIDE-EXPLOITATION.md` | Guide d'exploitation de l'outil LMNP (tests, commandes) | en partie périmé ; remplacé à l'étape 10 |
 | `docs/PROMPT-CADRAGE-COMPTA.md` | Consigne de la méthode compta en 10 étapes | en vigueur |
+| `docs/ETUDE-TIIME.md` | Étude : récupérer les factures reçues par Tiime (plateforme agréée de FCI, offre gratuite), avec sources | en vigueur |
+| `docs/ETUDE-NUITEES.md` | Étude des meilleures méthodes pour compter les nuits de courte durée (Booking, Airbnb, Abritel, Smoobu, Cleerz, DAC7), avec sources | en vigueur |
+| `docs/LISTE-100.md` | Liste figée des points restants pour finir l'application à 100 % (rien n'est ajouté sans Franck) | en vigueur |
+| `docs/POINT-ETAPE.md` | Où on en est, nouvelle façon de travailler (un sujet à la fois), ordre des sujets | en vigueur |
+| `docs/AUDIT-COLLECTE-2026-12-07.md` | Audit de collecte (V9) : pour chaque exigence, qui récupère chaque donnée, avec la preuve dans le code, et les trous classés par gravité | en vigueur |
+| `docs/PROMPT-REFONTE-AGENDA.md` | Prompt de départ de la refonte de l'organisation (agenda, tâches, relances) dans une discussion à part | en vigueur |
 | `docs/AUDIT-PROMPT-COLLECTE-2026-12-06.md` | Analyse du prompt de collecte contre le cahier (06/12) : couverture, 5 questions, demandes de changement DC5 à DC15 | en vigueur |
 | `docs/AUDIT-CONNEXION-SITES-2026-12-06.md` | Connexion automatique aux sites : méthodes existantes (facture par mail, vrai Chrome piloté, coffre Windows, TOTP, woob, invoice-collector) et méthode proposée (DC20) | en vigueur |
 | `docs/PROMPT-COLLECTE-CORRIGE-2026-12-06.md` | Prompt de collecte corrigé, à recoller dans Claude Chat (06/12) | en vigueur |

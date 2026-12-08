@@ -61,7 +61,7 @@
    "fci: Déplacement VTC (Bolt/Uber)"
   ]
  ],
- "noteFournisseurs": "Règle fournisseur : [libellé du relevé, nom du papier, jours au plus entre papier et débit, true = papier d'un autre montant accepté (mensualité), true = papier qui couvre plusieurs prélèvements]. 5e élément (V5, exception écrite le 06/12/2026) : contrat d'assurance, échéancier ou facture de mensualisation (EDF, Ohm, eau ACCM, AXA, Pacifica/LCL), reconnu par son nom (contrat, échéancier, mensualisation : api/_rapprochement.js › papierCouvrant ; une simple facture ne couvre qu'un prélèvement) ; le même papier justifie alors chaque prélèvement du même fournisseur et du même bien dans sa fenêtre, toujours « approx » (à confirmer). Partout ailleurs une pièce ne justifie qu'une ligne.",
+ "noteFournisseurs": "Règle fournisseur : [libellé du relevé, nom du papier, jours au plus entre papier et débit, true = papier d'un autre montant accepté (mensualité), true = papier qui couvre plusieurs prélèvements]. 5e élément (V5, exception écrite le 06/12/2026) : contrat d'assurance, échéancier ou facture de mensualisation (EDF, Ohm, eau ACCM, AXA, Pacifica/LCL), reconnu par son nom (contrat, échéancier, mensualisation : api/_rapprochement.js › papierCouvrant ; une simple facture ne couvre qu'un prélèvement) ; V5 fin (07/12/2026) : ce papier ne justifie un prélèvement que s'il a été LU (texte : échéances ou mensualité, api/_rapprochement.js › lireEcheancier, lu par api/_echeanciers.js) et que le débit vaut SON échéance au centime, dans la fenêtre « prélèvement » de sa date (une échéance = un débit) ; non lu, ou 4e élément (facture d'un autre montant), ou papier sans montant : question avec le papier en candidat, jamais « justifié » ni « approx ». Partout ailleurs une pièce ne justifie qu'une ligne.",
  "fournisseurs": [
   [
    {
@@ -337,6 +337,14 @@
  "pisteLmnp": {
   "re": "amazon|amzn|ikea|leroy|brico|castorama|boulanger|darty|gedimat|point p|conforama|maisons du monde|but |alloVoisins|yoojo|cleerz|conciergerie|airbnb|abritel|smoobu|edf|ohm|orange|sfr|free|accm|axa|matera|citya|sdc |syndic|cabinet poulet|baltard|fideliance|impots|dgfip|taxe|vir(ement)? (emis|instantane|sepa|web|inst)|virement (vers|emis)|^vir |plomb|serrur|electric|menage|linge|pressing"
  },
+ "notePoint3": "07/12 (point 3) : achatsEnLigne = achats en ligne d'un compte mixte ou d'un compte de comptesAchatsPerso qui, sans facture rangée, sont à rattacher par marchand (décision de la personne, écran des marchands) ; avant, « perso probable » était écrit dans le code. Chaque règle de sansFacture est validée une fois par la personne sur cet écran.",
+ "achatsEnLigne": {
+  "re": "amazon|amzn"
+ },
+ "comptesAchatsPerso": {
+  "re": "^Cr[ée]dit Agricole",
+  "f": ""
+ },
  "villes": [
   [
    {
@@ -360,9 +368,10 @@
   ]
  ],
  "entrees": {
-  "note": "06/12 (COL12) : entrées d'argent des comptes LMNP (api/_lmnp_entrees.js). plateformes : [nom, mots du libellé bancaire] ; pisteMixte : entrée d'un compte mixte qui ressemble à du LMNP (sinon perso probable jusqu'à seuilMixte euros, question au-delà) ; societes : comptes jugés par etat_gestion.",
+  "note": "06/12 (COL12) : entrées d'argent des comptes LMNP (api/_lmnp_entrees.js). emetteursGeneriques (point 6, 07/12) : mots d'intermédiaire ou génériques : un émetteur qui en contient un (ou d'un seul mot) n'a pas de décision groupée, question à l'unité. plateformes : [nom, mots du libellé bancaire] ; pisteMixte : entrée d'un compte mixte qui ressemble à du LMNP (sinon perso probable jusqu'à seuilMixte euros, question au-delà) ; societes : comptes jugés par etat_gestion.",
   "plateformes": [["Airbnb", { "re": "airbnb" }], ["Booking", { "re": "booking" }], ["Abritel", { "re": "abritel|homeaway|vrbo" }], ["Cleerz", { "re": "cleerz" }]],
   "seuilMixte": 300,
+  "emetteursGeneriques": { "re": "^(paypal|lydia|stripe|wise|revolut|sumup|paylib|wero|remb|rembt|remboursement|refund|retour|avoir|virement|vir|sepa|inst|instantane|re|recu|gutschrift|transfer|transfert|n26|bunq)$" },
   "pisteMixte": { "re": "airbnb|booking|abritel|homeaway|vrbo|loyer|caution|d[ée]p[oô]t de garantie|locataire|location|cleerz|conciergerie|smoobu|baltard|poulet" },
   "societes": { "re": "^(FCI|Chelsy)" }
  }

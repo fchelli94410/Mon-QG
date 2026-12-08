@@ -2,6 +2,7 @@
 // Chaque règle répond à une exigence de Franck (cahier des charges du 26/11/2026) rappelée en commentaire.
 
 import { ajouterJours, ajouterJoursOuvres, joursOuvres, jourParis, ecartJours, jourSemaine } from './dates.js';
+import { RE_MES_ADRESSES } from '../_config.js';
 
 export const DELAI_RELANCE_JOURS = 5; // « relance sans date : 5 jours par défaut après un mail envoyé »
 export const RELANCES_AVANT_DECISION = 2; // « après plusieurs relances sans réponse, Mon QG me demande de décider »
@@ -126,8 +127,8 @@ export function reponseFerme(relance, mail) {
 }
 
 const normId = (s) => String(s || '').trim().replace(/^<|>$/g, '').toLowerCase();
-const MES_ADRESSES = [/^fchelli(\+[\w-]+)?@altedis\.com$/, /^chellifranck@gmail\.com$/];
-export const estMoi = (adr) => MES_ADRESSES.some((re) => re.test(String(adr || '').toLowerCase()));
+// 07/12 (T13) : adresses de l'utilisateur lues dans config/profil.json › adresses
+export const estMoi = (adr) => RE_MES_ADRESSES.test(String(adr || '').toLowerCase());
 
 // Franck a relancé (nouveau mail dans le même fil, ou au même destinataire après la date prévue) :
 // on compte une relance de plus et on repousse au délai par défaut. Après 2 relances : question « on décide ».

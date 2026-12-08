@@ -309,7 +309,7 @@ test('boîte : pas de question pour une société dont l’année est signée ; 
   const etatFci = { societe: 'fci', nom: 'FCI', groupes: [{ id: 'banque', nom: 'Banque', docs: [], aClasser: [{ id: 'V1', nom: 'scan.pdf', dossier: 'FCI', modifie: '2026-01-01T10:00:00Z' }] }] };
   const etatCh = { ...etatFci, societe: 'chelsy', nom: 'Chelsy' };
   const posees = [], alertes = [];
-  const r = await poserQuestionsBoite([etatFci, etatCh], 2025, { poser: async (q) => { posees.push(q); return { nouvelle: true }; }, fiches: async () => ({ fiches: new Map(), erreur: null }), maintenant: now,
+  const r = await poserQuestionsBoite([etatFci, etatCh], 2025, { poser: async (q) => { posees.push(q); return { nouvelle: true }; }, fiches: async () => ({ fiches: new Map([['V1', { id: 'V1', erreur: 'illisible : texte vide' }]]), erreur: null }), maintenant: now,
     signee: async (s) => s === 'fci', alerter: async (a) => { alertes.push(a); } });
   assert.deepEqual(posees.map((q) => q.action.societe), ['chelsy']);
   assert.deepEqual(r.anneeValidee, ['fci']);
@@ -434,7 +434,7 @@ test('relecture 3, constat 2 : versions du registre (charge, report) relues dans
   const garde = readFileSync(new URL('../api/_garde.js', import.meta.url), 'utf8');
   const i = garde.indexOf('export async function papiers(');
   assert.ok(garde.indexOf('reconcilierNuit(', i) < garde.indexOf('etatGestion(at', i), 'réconciliation avant la lecture des papiers');
-  assert.match(readFileSync(new URL('../.github/workflows/sauvegarde.yml', import.meta.url), 'utf8'), /\{ok, papiers, erreur, versions\}/);
+  assert.match(readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8'), /\{ok, papiers, erreur, versions\}/);
 });
 
 test('relecture 3, constat 3 : alerte déjà là : la nouvelle réponse de Franck est ajoutée à l’alerte et à la tâche (une 2e aussi)', async () => {
@@ -650,4 +650,16 @@ test('relecture 5, scénario 6 : deposerPointage réapplique les décisions du f
     const fin = JSON.parse(ecrits.filter((x) => /bancaire\.json/.test(x.url)).pop().body);
     assert.deepEqual(fin.lignes.map((l) => [l.statut, l.raison || null]), [['décidé', 'perso'], ['à justifier', null]]);
   });
+});
+
+test('4e relecture du 07/12 : alerte ratée sans effet, mais « temps dépassé » n’est jamais avalé (boîte, rien en trop)', async () => {
+  const etatFci = { societe: 'fci', nom: 'FCI', groupes: [{ id: 'banque', nom: 'Banque', docs: [], aClasser: [{ id: 'V1', nom: 'scan.pdf', dossier: 'FCI', modifie: '2026-01-01T10:00:00Z' }] }] };
+  const base = { poser: async () => ({ nouvelle: true }), fiches: async () => ({ fiches: new Map(), erreur: null }), maintenant: now, signee: async () => true };
+  const r = await poserQuestionsBoite([etatFci], 2025, { ...base, alerter: async () => { throw new Error('mémoire 500'); } });
+  assert.deepEqual(r.anneeValidee, ['fci'], 'autre panne : sans effet, comme avant');
+  await assert.rejects(poserQuestionsBoite([etatFci], 2025, { ...base, alerter: async () => { throw new Error('temps dépassé avant « alerte de la boîte »'); } }), /temps dépassé/);
+  const verdicts = [{ statut: 'hors note de frais', id: 'P1', nom: 'f.pdf', dest: 'FCI', fournisseur: 'OVH', preuve: { cle: 'BRED|2025-05-02|12,00', date: '2025-05-02', compte: 'BRED' } }];
+  const o = { an: 2025, auj: '2026-12-06', etatLire: async () => ({}), etatEcrire: async () => {}, poser: async () => {}, signee: true };
+  assert.equal((await poserRienEnTrop(verdicts, { ...o, alerter: async () => { throw new Error('mémoire 500'); } })).anneeValidee, 1);
+  await assert.rejects(poserRienEnTrop(verdicts, { ...o, alerter: async () => { throw new Error('temps dépassé avant « alerte rien en trop »'); } }), /temps dépassé/);
 });

@@ -1,26 +1,26 @@
 // 20/11 : outil Chelsy Invest — le bilan 2025 se recalcule exactement, l'estimation 2026 lit la base commune.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const { etatChelsy, estimer2026, impotSocietes } = await import('../api/_chelsy.js');
+const { etatChelsy, estimerAnnee, impotSocietes } = await import('../api/_chelsy.js');
 const { BASE, fusion } = await import('../api/_commun.js');
 
 test('bilan 2025 : charges et produits redonnent le bénéfice (4 349 €) et le résultat fiscal (−226 €)', () => {
   const e = etatChelsy();
-  assert.ok(e.a2025.controleOk);
-  assert.ok(e.a2025.controleFiscal);
-  assert.equal(e.a2025.loyerCommun, 2988);
+  assert.ok(e.anClos.controleOk);
+  assert.ok(e.anClos.controleFiscal);
+  assert.equal(e.anClos.loyerCommun, 2988);
 });
 
 test('estimation 2026 : à peu près à l’équilibre, pas d’impôt', () => {
-  const e = estimer2026();
+  const e = estimerAnnee();
   assert.equal(e.resultat, -46);
   assert.equal(e.impot, 0);
-  assert.equal(estimer2026(BASE, { loyerToutLAnnee: false }).resultat, 452);
+  assert.equal(estimerAnnee(BASE, { loyerToutLAnnee: false }).resultat, 452);
 });
 
 test('le loyer vient de la base commune : une correction change l’estimation', () => {
   const b = fusion(BASE, { 'flux.loyer_bureau_sm_chelsy.annees.2026': 0 });
-  assert.equal(estimer2026(b, { loyerToutLAnnee: false }).resultat, 2942);
+  assert.equal(estimerAnnee(b, { loyerToutLAnnee: false }).resultat, 2942);
 });
 
 test('impôt sur les sociétés : 15 % jusqu’à 42 500 €', () => {

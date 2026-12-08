@@ -200,12 +200,21 @@ test('nuit : lectures en parallèle, pointage passé au jugement PayPal, quota d
   assert.ok(['pointage', 'fiches', 'paypal', 'total'].every((k) => typeof r.ms[k] === 'number'));
   assert.deepEqual(etat.get('veille-quota'), { jour: AUJ, n: 3 });
   assert.deepEqual(await R.rienEnTropNuit(2026, { aujourdhui: AUJ, closes: {}, pointage: async () => null, decisionsPointage: async () => ({}), fiches: async () => ({ fiches: [] }), etatLire: async () => ({}), etatEcrire: async () => {} }),
-    { erreur: 'pointage 2026 pas encore déposé (robot lmnp-pointage) : factures non vérifiées' });
+    { manque: 'pointage 2026 pas encore déposé (robot lmnp-pointage) : factures non vérifiées' }, '07/12 : un manque, pas une panne (robot de nuit pas rouge pour ça)');
+  // 3e relecture : seul un fichier absent (null) est un manque ; un fichier abîmé est une erreur
+  assert.deepEqual(await R.rienEnTropNuit(2026, { aujourdhui: AUJ, closes: {}, pointage: async () => ({ autre: 1 }), decisionsPointage: async () => ({}), fiches: async () => ({ fiches: [] }), etatLire: async () => ({}), etatEcrire: async () => {} }),
+    { erreur: 'pointage 2026 abîmé (pas de liste de lignes) : factures non vérifiées' });
+  // étape lente (PayPal) commencée avant la marge : aucune question ni alerte posée après l'heure de fin, arrêt dit
+  const { avantEcriture, MARGE_ECRITURE_MS } = await import('../api/_garde.js');
+  const finA = Date.now() + MARGE_ECRITURE_MS + 30, ecrits = [];
+  await assert.rejects(R.rienEnTropNuit(2026, { aujourdhui: AUJ, closes: {}, pointage: async () => ({ lignes: [] }), decisionsPointage: async () => ({}), fiches: async () => ({ fiches: [] }), etatLire: async () => ({}), etatEcrire: async () => { ecrits.push('écrit'); },
+    paypal: async () => { await new Promise((ok) => setTimeout(ok, 80)); return { lignes: [] }; }, poser: async () => { ecrits.push('posé'); }, signee: false, alerter: async () => { ecrits.push('alerte'); }, avant: avantEcriture(finA) }), /temps dépassé avant « questions rien en trop »/);
+  assert.deepEqual(ecrits, [], 'rien écrit après l’heure de fin');
 });
 
 test('branchements : la réponse du guichet passe par l’action « rien_en_trop » ; la nuit appelle l’année en cours', async () => {
   const k = coeur({ base: baseMemoire(), aujourdhui: () => AUJ });
   await assert.rejects(k.executer({ type: 'rien_en_trop', genre: 'paiement', piece: 'P' }, 'peut-être'), /réponse attendue : ancienne société, doublon ou pas encore payée/);
   // la nuit a besoin de OneDrive et de la base : branchement vérifié dans le source
-  assert.match(readFileSync(new URL('../api/_garde.js', import.meta.url), 'utf8'), /an === y \? await \(await import\('\.\/_rien_en_trop\.js'\)\)\.rienEnTropNuit\(an, \{ at \}\)/);
+  assert.match(readFileSync(new URL('../api/_garde.js', import.meta.url), 'utf8'), /an === y \? await \(await import\('\.\/_rien_en_trop\.js'\)\)\.rienEnTropNuit\(an, \{ at, avant \}\)/);
 });

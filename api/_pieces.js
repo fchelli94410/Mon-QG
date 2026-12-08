@@ -11,6 +11,7 @@
 import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
 import { cleRegistre } from './_conservation.js'; // 06/12 (CON1) : empreinte et date de chaque pièce
 import { controleDePiece, CLE_CONTROLE } from './_facture_controle.js'; // 06/12 (COL21) : client, devise, TVA autoliquidée
+import { IDS_SOCIETES, GESTION } from './_config.js';
 
 export const TABLE = 'qg_pieces';
 export const COLONNES = ['id', 'nom', 'dossier', 'modifie', 'fournisseur', 'type_doc', 'periode', 'montant_centimes', 'bien', 'confiance', 'source', 'lu_le', 'erreur', 'date_piece'];
@@ -95,8 +96,15 @@ export function aRelire(fiche, f, maintenant = Date.now()) {
   // 05/12 (fichier « poison ») : « en cours N » = lecture commencée et jamais finie (plantage), « trop long N » = plus de 20 s.
   // Repris une fois, après les autres et 2 minutes plus tard ; au 2e échec, quarantaine : plus jamais relu tout seul.
   const essai = /^(en cours|trop long) (\d+)/.exec(e);
+  // 07/12 soir (relecture 2e agent) : fiche de société restée « en cours N » parce que la base refusait la fiche (erreur 23514)
+  // avant la correction (config/gestion.json › reprendreSocietesAvant) : reprise une fois, sans compter ces essais ratés
+  if (essai && sourceLecture(f) === 'contenu-societe' && (instant(fiche.lu_le) || 0) < REPRENDRE_SOCIETES_AVANT) return true;
   if (essai) return Number(essai[2]) < ESSAIS_MAX && maintenant - (instant(fiche.lu_le) || 0) > 2 * 60e3;
   if (/^(illisible|quarantaine)/.test(e)) return false;
+  if (/\(lecture lente/.test(e)) return false; // 07/12 (point 1) : laissé à la voie lente (robot GitHub)
+  // 07/12 (point 2) : fiche FCI, Chelsy ou perso lue avant que l'IA voie toutes les cases de la société, sans case sûre : relue une fois
+  // (source « contenu-societe » = lue avec la liste large ; « contenu » = ancienne liste du seul groupe)
+  if (!e && fiche.source === 'contenu' && sourceLecture(f) === 'contenu-societe' && (instant(fiche.lu_le) || 0) < LISTE_LARGE_DEPUIS && !(fiche.type_doc && Number(fiche.confiance) >= SEUIL_CONFIANCE)) return true;
   if (/^ia indisponible/.test(e)) return maintenant - (instant(fiche.lu_le) || 0) > 60e3; // IA saturée : repris au passage suivant
   return !!e && maintenant - (instant(fiche.lu_le) || 0) > ATTENTE_ECHEC_MS;
 }
@@ -233,6 +241,14 @@ export function depotMemoire(depart = [], { panne = null } = {}) {
   };
 }
 
+// 07/12 (point 2) : fiche lue avec les cases de toute la société (ids « groupe|doc », fichiersGestion) = « contenu-societe »
+export const sourceLecture = (f) => ((f && f.docs) || []).some((d) => String(d.id).includes('|')) ? 'contenu-societe' : 'contenu';
+// 07/12 soir (point 5, essai en production) : la base n'accepte que source = contenu, nom ou franck (contrainte qg_pieces_source,
+// erreur 23514 : AUCUNE fiche FCI, Chelsy ou perso n'était gardée). On garde « contenu » ; « lue avec la liste large » = lue après
+// la mise en ligne du point 2 (config/gestion.json › listeLargeDepuis).
+export const LISTE_LARGE_DEPUIS = Date.parse(/** @type {any} */ (GESTION).listeLargeDepuis || '') || 0;
+export const REPRENDRE_SOCIETES_AVANT = Date.parse(/** @type {any} */ (GESTION).reprendreSocietesAvant || '') || 0;
+
 // Lecture des fiches pour l'écran : jamais d'exception (la panne est rendue, l'appelant la signale : fiable = false, bandeau orange)
 /** @returns {Promise<{ fiches: Map<string, any>, erreur: string | null }>} */
 export async function fichesPour(ids, depot = depotSupabase()) {
@@ -257,7 +273,8 @@ export async function lireUneFiche(f, { lire, ia, maintenant = () => new Date().
   try { r = await ia(consigneIA({ nom: f.nom, dossier: f.dossier, texte, docs: f.docs, biens: f.biens })); } catch (e) { r = null; console.warn('pieces ia', (e && e.message) || e); }
   // 06/12 (COL21) : facture d'une société : client, devise et TVA autoliquidée lus (api/_facture_controle.js), gardés à part
   const ctl = (fi) => { const c = controleDePiece(f, texte, { facture: lu.facture, fournisseur: fi.fournisseur, annee: String(fi.periode || '').slice(0, 4) || null, periode: fi.periode || null }); return c ? { controle: c } : {}; };
-  if (!r || !r.out) { const fi = { ...vide, ...ficheFacture(vide, lu.facture) }; return { ...base, date_piece: dateDePiece(f.nom, lu.facture), ...fi, erreur: 'ia indisponible', ...emp, ...ctl(fi) }; }
+  // 07/12 (point 1) : la raison du refus de l'IA (code HTTP de Gemini et de Claude) est gardée : « ia indisponible (gemini 429, claude 401) »
+  if (!r || !r.out) { const fi = { ...vide, ...ficheFacture(vide, lu.facture) }; return { ...base, date_piece: dateDePiece(f.nom, lu.facture), ...fi, erreur: 'ia indisponible' + (r && r.raison ? ` (${String(r.raison).slice(0, 80)})` : ''), ...emp, ...ctl(fi) }; }
   const fiche = ficheDepuisIA(r.out, { docs: f.docs, biens: f.biens, bienSource: f.bien || null });
   const fi = { ...fiche, ...ficheFacture(fiche, lu.facture) };
   return { ...base, date_piece: dateDePiece(f.nom, lu.facture), ...fi, erreur: null, ...emp, ...ctl(fi) };
@@ -346,11 +363,18 @@ export async function fichiersLMNP(at, an) {
 }
 export async function fichiersGestion(at, societe, an) {
   const [{ SOCIETES, cheminsGroupe }, L] = await Promise.all([import('./_gestion.js'), import('./_lmnp.js')]);
-  const soc = SOCIETES.find((s) => s.id === societe);
+  // 07/12 (COL2, point 1) : SOCIETES est un objet (config/gestion.json › societes), pas une liste : « SOCIETES.find is not a
+  // function » faisait planter chaque nuit la lecture de FCI, Chelsy et perso
+  const soc = Object.values(SOCIETES).find((s) => s && s.id === societe);
   if (!soc) throw new Error('société inconnue : ' + societe);
   const out = [], vus = new Set(), biens = soc.groupes.map((gr) => ({ id: `${soc.id}:${gr.id}`, nom: gr.nom }));
+  // 07/12 (point 2, COL4) : l'IA voit TOUTES les cases de la société : celles du groupe du dossier sous leur id, celles des
+  // autres groupes sous « groupe|doc » (ex. relevé PER rangé dans « Déclaration », sa case est dans « justificatifs »).
+  // _gestion.js (etatDepuisFichiers) range une fiche sûre « groupe|doc » dans ce groupe, comme un choix de Franck.
+  const docsDe = (gr) => [...gr.docs.map((d) => ({ id: d.id, nom: d.nom, freq: d.freq })),
+    ...soc.groupes.filter((x) => x.id !== gr.id).flatMap((x) => x.docs.filter((d) => String(d.mots) !== '/./').map((d) => ({ id: `${x.id}|${d.id}`, nom: `${d.nom} (${x.nom})`, freq: d.freq })))];
   for (const gr of soc.groupes) {
-    const docs = gr.docs.map((d) => ({ id: d.id, nom: d.nom, freq: d.freq }));
+    const docs = docsDe(gr);
     for (const c of cheminsGroupe(gr, an, true)) {
       const lu = await L.fichiersDe(at, c);
       for (const f of lu.fichiers || []) if (!vus.has(f.id)) { vus.add(f.id); out.push({ ...f, bien: `${soc.id}:${gr.id}`, docs, biens }); }
@@ -358,7 +382,7 @@ export async function fichiersGestion(at, societe, an) {
   }
   return out;
 }
-export const SOURCES = { lmnp: (at, an) => fichiersLMNP(at, an), fci: (at, an) => fichiersGestion(at, 'fci', an), chelsy: (at, an) => fichiersGestion(at, 'chelsy', an), perso: (at, an) => fichiersGestion(at, 'perso', an) };
+export const SOURCES = { lmnp: (at, an) => fichiersLMNP(at, an), ...Object.fromEntries(IDS_SOCIETES.map((id) => [id, (at, an) => fichiersGestion(at, id, an)])), perso: (at, an) => fichiersGestion(at, 'perso', an) }; // 07/12 (T13) : sociétés de config/gestion.json
 
 // Lecture d'un fichier OneDrive par son id : téléchargement puis texte du PDF / OCR (lireContenu, gratuit)
 export async function lireFichierParId(at, f) {
@@ -391,31 +415,52 @@ export async function telechargerParId(at, f, { fetch: fe = fetch } = {}) {
 }
 
 // Claude (secours de Gemini), réponse JSON stricte ; null si pas de clé ou échec (la fiche dit alors « ia indisponible »)
-export async function claude(texte, { fetch: f = fetch, modele = process.env.PIECES_CLAUDE_MODEL || 'claude-haiku-5-5' } = {}) {
+// 07/12 (point 1) : diag (facultatif) reçoit la raison d'un échec (« claude 429 »), notée dans la fiche
+/** @param {string} texte @param {{ fetch?: any, modele?: string, diag?: string[] }} [o] */
+export async function claude(texte, { fetch: f = fetch, modele = process.env.PIECES_CLAUDE_MODEL || 'claude-haiku-5-5', diag } = {}) {
   const key = (process.env.ANTHROPIC_API_KEY || '').trim();
-  if (!key) return null;
+  if (!key) { if (diag) diag.push('claude sans clé'); return null; }
   try {
     const r = await f('https://api.anthropic.com/v1/messages', {
       method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({ model: modele, max_tokens: 600, messages: [{ role: 'user', content: texte + '\n\nRéponds UNIQUEMENT par l\'objet JSON demandé, sans texte autour.' }] })
     });
-    if (!r.ok) { console.warn('pieces claude', r.status); return null; }
+    if (!r.ok) {
+      // 07/12 soir : la raison donnée par Claude (ex. « credit balance is too low ») est notée, jamais la clé
+      let raison = ''; try { const j = await r.json(); raison = String((j && j.error && (j.error.message || j.error.type)) || '').replace(/sk-[\w-]+/g, '…').slice(0, 60); } catch { /* corps illisible */ }
+      console.warn('pieces claude', r.status, raison); if (diag) diag.push('claude ' + r.status + (raison ? ` ${raison}` : '')); return null;
+    }
     const d = await r.json();
     const t = (d.content || []).map((c) => c.text || '').join('');
     const m = t.match(/\{[\s\S]*\}/);
+    if (!m && diag) diag.push('claude réponse sans JSON');
     return m ? { out: JSON.parse(m[0]), model: modele } : null;
-  } catch (e) { console.warn('pieces claude', (e && e.message) || e); return null; }
+  } catch (e) { console.warn('pieces claude', (e && e.message) || e); if (diag) diag.push('claude erreur'); return null; }
 }
 
 // Passage du robot (home.js, op=pieces, appelé seulement par GitHub) : un lot du domaine pour l'année
 /** @param {any} at @param {{ domaine?: string, an?: any, budgetMs?: number, max?: number, part?: number, parts?: number }} [o] */
 export async function passerPieces(at, { domaine = 'lmnp', an, budgetMs = 45000, max = 15, part = 0, parts = 1 } = {}) {
   await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture des fiches sans sauvegarde de moins de 26 h
+  const t0 = Date.now();
+  const depot = depotSupabase();
+  const { annee, fichiers } = await fichiersSuivis(at, { domaine, an, depot });
+  const { gemini } = await import('./_secours.js');
+  const ia = iaPieces({ gemini });
+  // le temps passé à lister OneDrive est retiré du budget du lot (la fonction a 60 s au plus)
+  const r = await remplirFiches(fichiers, { depot, lire: (f) => lireFichierParId(at, f), ia, budgetMs: budgetMs - (Date.now() - t0), max, part, parts });
+  const empreintes = await noterEmpreintes(depot, cleRegistre(domaine, annee, part, parts), r.empreintes);
+  return { domaine, an: annee, part, parts, ...r, empreintes };
+}
+
+// Fichiers suivis d'un outil pour l'année (liste gardée 30 min dans qg_etat, sinon relue dans OneDrive), avec les documents
+// attendus de leur bien. Partagé par le robot des fiches et la voie lente (07/12).
+/** @param {any} at @param {{ domaine: string, an?: any, depot: any }} o */
+export async function fichiersSuivis(at, { domaine, an, depot }) {
   const source = SOURCES[domaine];
   if (!source) throw new Error('domaine inconnu : ' + domaine);
-  const t0 = Date.now();
   const annee = Number(an) || Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()).slice(0, 4));
-  const depot = depotSupabase(), cleListe = `pieces-liste:${domaine}:${annee}`;
+  const cleListe = `pieces-liste:${domaine}:${annee}`;
   let fichiers = null;
   try { const v = await depot.listeLire(cleListe); if (v) fichiers = v.fichiers.map((f) => ({ ...f, docs: v.docs[f.bien] || [], biens: v.biens })); } catch { fichiers = null; }
   if (!fichiers) {
@@ -423,14 +468,95 @@ export async function passerPieces(at, { domaine = 'lmnp', an, budgetMs = 45000,
     const docs = {}; for (const f of fichiers) docs[f.bien] = f.docs;
     await depot.listeEcrire(cleListe, { fichiers: fichiers.map(({ id, nom, dossier, modifie, taille, bien }) => ({ id, nom, dossier, modifie, taille, bien })), docs, biens: (fichiers[0] && fichiers[0].biens) || [] }).catch(() => {});
   }
-  const { gemini } = await import('./_secours.js');
-  // 05/12 (accord de Franck) : Gemini (gratuit) sature au premier remplissage ; Claude prend le relais pour le reste du lot
-  let geminiSature = false;
-  const ia = async (t) => { if (!geminiSature) { const g = await gemini(t, 600); if (g) return g; geminiSature = true; } return claude(t); };
-  // le temps passé à lister OneDrive est retiré du budget du lot (la fonction a 60 s au plus)
-  const r = await remplirFiches(fichiers, { depot, lire: (f) => lireFichierParId(at, f), ia, budgetMs: budgetMs - (Date.now() - t0), max, part, parts });
-  const empreintes = await noterEmpreintes(depot, cleRegistre(domaine, annee, part, parts), r.empreintes);
-  return { domaine, an: annee, part, parts, ...r, empreintes };
+  return { annee, fichiers };
+}
+
+// 07/12 (point 1) : IA des pièces. Gemini (gratuit) d'abord ; refusé = mis en pause 60 s (avant : coupé pour tout le lot), Claude
+// prend le relais. Les deux en échec : { raison } (codes HTTP), noté dans la fiche « ia indisponible (…) » et dans le journal.
+/** @param {{ gemini: (t: string, n: number, diag?: string[]) => Promise<any>, claude?: (t: string, o?: any) => Promise<any>, horloge?: () => number }} o */
+export function iaPieces({ gemini, claude: cl = claude, horloge = Date.now }) {
+  let pauseGemini = 0;
+  return async (/** @type {string} */ t) => {
+    const diag = [];
+    if (horloge() >= pauseGemini) { const g = await gemini(t, 600, diag); if (g) return g; pauseGemini = horloge() + 60e3; } else diag.push('gemini en pause');
+    const c = await cl(t, { diag });
+    return c || { raison: diag.join(', ') || 'aucune réponse' };
+  };
+}
+
+// ---------- Voie lente (07/12, point 1) ----------
+// Les longs scans (actes, règlements de copropriété, offres de prêt) dépassaient les 20 s de lecture d'une fonction Vercel et
+// finissaient en quarantaine pour toujours (395 fichiers LMNP sans fiche le 07/12). Le robot GitHub (robots/pieces-lent.mjs)
+// les télécharge par un lien OneDrive de courte durée, lit le texte lui-même (texte du PDF, sinon OCR des 3 premières pages,
+// sans limite de 20 s), et renvoie le seul texte : la fiche est faite ici, avec la même consigne et la même IA.
+// Jamais un papier de locataire (SEC2) : ni listé, ni lien, ni fiche.
+export const LENT = /^(trop long \d|en cours \d|quarantaine : trop (long|gros)|illisible : trop gros|lecture : )|\(lecture lente/i;
+export const LENT_MAX = 300; // fichiers rendus par appel au plus (le nombre total est toujours dit)
+export const TAILLE_LENT_MAX = 80e6; // au-delà, le fichier n'est pas lu (reste sans fiche, avec sa raison)
+/** Fichier à lire par la voie lente ? (pur) @param {any} fiche @param {any} f @param {number} [maintenant] */
+export function aLireLentement(fiche, f, maintenant = Date.now()) {
+  if (!fiche || fiche.source === 'franck' || !f || !LISIBLE.test(String(f.nom || ''))) return false;
+  if (instant(fiche.modifie) !== instant(f.modifie)) return false; // fichier changé : relu d'abord par le robot des fiches
+  const e = String(fiche.erreur || '');
+  if (!LENT.test(e)) return false;
+  if (/^en cours/.test(e)) return maintenant - (instant(fiche.lu_le) || 0) > 10 * 60e3; // lecture coupée (fonction tuée)
+  return Number(f.taille || 0) <= TAILLE_LENT_MAX;
+}
+/** @param {any} at @param {{ domaine: string, an?: any, depot: any, maintenant?: number }} o */
+async function pileLente(at, { domaine, an, depot, maintenant = Date.now() }) {
+  const { estLocataire } = await import('./_locataires.js');
+  const { annee, fichiers } = await fichiersSuivis(at, { domaine, an, depot });
+  const propres = fichiers.filter((f) => f.id && !estLocataire(f));
+  const fiches = await depot.lire(propres.map((f) => f.id));
+  return { annee, pile: propres.filter((f) => aLireLentement(fiches.get(f.id), f, maintenant)), fiches };
+}
+/** Liste de la voie lente (op pieces-lent-liste) : id, extension, taille (jamais le nom : le journal du robot reste muet).
+ * @param {any} at @param {{ domaine?: string, an?: any, depot?: any }} [o] */
+export async function listeLente(at, { domaine = 'lmnp', an, depot = depotSupabase() } = {}) {
+  const { annee, pile } = await pileLente(at, { domaine, an, depot });
+  return { domaine, an: annee, total: pile.length, fichiers: pile.slice(0, LENT_MAX).map((f) => ({ id: f.id, ext: (/\.([a-z0-9]+)$/i.exec(f.nom) || [])[1] || '', taille: Number(f.taille) || null })) };
+}
+/** Lien de téléchargement OneDrive de courte durée d'un fichier de la pile lente (op pieces-lent-url). Hors pile = refusé.
+ * @param {any} at @param {{ domaine?: string, an?: any, id?: string, depot?: any, fetch?: any }} [o] */
+export async function lienLent(at, { domaine = 'lmnp', an, id, depot = depotSupabase(), fetch: fe = fetch } = {}) {
+  const { pile } = await pileLente(at, { domaine, an, depot });
+  const f = pile.find((x) => x.id === id);
+  if (!f) return { erreur: 'fichier hors de la pile lente' };
+  const r = await fe(`https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(String(id))}?$select=id,size,lastModifiedDateTime,@microsoft.graph.downloadUrl`, { headers: { Authorization: 'Bearer ' + at } });
+  if (r.status === 401 || r.status === 403) throw Object.assign(new Error('Accès OneDrive refusé'), { reconnect: true });
+  if (!r.ok) return { erreur: 'OneDrive a répondu ' + r.status };
+  const m = await r.json();
+  const url = m['@microsoft.graph.downloadUrl'];
+  if (!url) return { erreur: 'pas de lien de téléchargement' };
+  if (Number(m.size) > TAILLE_LENT_MAX) return { erreur: `trop gros (${Math.round(Number(m.size) / 1e6)} Mo)` };
+  return { id, url, taille: Number(m.size) || null };
+}
+/**
+ * Fiche faite à partir du texte lu par le robot GitHub (op pieces-lent-fiche). texte : texte du PDF ou OCR ; sha256 et taille :
+ * empreinte du fichier entier téléchargé (CON1). Texte vide = « illisible : texte vide, lu par le robot GitHub », compté à part.
+ * @param {any} at @param {{ domaine?: string, an?: any, id: string, texte: string, sha256?: string, taille?: number, lu_par?: string, depot?: any, ia?: (t: string) => Promise<any> }} o
+ */
+export async function ficheLente(at, { domaine = 'lmnp', an, id, texte, sha256, taille, lu_par, depot = depotSupabase(), ia }) {
+  await porteEcriture(); // pas d'écriture des fiches sans sauvegarde de moins de 26 h
+  const { annee, pile } = await pileLente(at, { domaine, an, depot });
+  const f = pile.find((x) => x.id === id);
+  if (!f) return { erreur: 'fichier hors de la pile lente' };
+  if (!ia) { const { gemini } = await import('./_secours.js'); ia = iaPieces({ gemini }); }
+  const t = String(texte || '').slice(0, 200000).trim();
+  const base = { id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, source: 'contenu', lu_le: new Date().toISOString(), date_piece: dateDePiece(f.nom) };
+  const vide = { fournisseur: null, type_doc: null, periode: null, montant_centimes: null, bien: f.bien || null, confiance: 0 };
+  let fiche;
+  if (t.replace(/\s/g, '').length < 20) fiche = { ...base, ...vide, erreur: 'illisible : texte vide, lu par le robot GitHub' + (lu_par ? ' (' + String(lu_par).slice(0, 40) + ')' : '') };
+  else {
+    let r = null;
+    try { r = await ia(consigneIA({ nom: f.nom, dossier: f.dossier, texte: t, docs: f.docs, biens: f.biens })); } catch (e) { r = null; console.warn('pieces lent ia', (e && e.message) || e); }
+    // IA en échec : la fiche reste à la voie lente (« (lecture lente » dans l'erreur), jamais renvoyée aux 20 s du robot des fiches
+    fiche = !r || !r.out ? { ...base, ...vide, erreur: `ia indisponible (lecture lente${r && r.raison ? ' : ' + String(r.raison).slice(0, 80) : ''})` }
+      : { ...base, ...ficheDepuisIA(r.out, { docs: f.docs, biens: f.biens, bienSource: f.bien || null }), erreur: null };
+  }
+  await depot.ecrire([fiche]);
+  const empreintes = /^[0-9a-f]{64}$/.test(String(sha256 || '')) ? await noterEmpreintes(depot, cleRegistre(domaine, annee, 0, 1), [{ id: f.id, nom: f.nom, modifie: f.modifie, sha256, taille: Number(taille) || null, le: base.lu_le }]) : 0;
+  return { id, ok: !fiche.erreur, erreur: fiche.erreur, empreintes };
 }
 
 // 06/12 (CON1) : empreintes des pièces lues ajoutées au registre de cette part (qg_etat). → nombre noté, ou le message d'échec

@@ -2,7 +2,8 @@
 // (ce qui a déjà été demandé, envoyé ou réglé, et qui a posé la question). Né d'une erreur : demander à Fideliance
 // un justificatif de 240 € alors que c'était Fideliance qui avait posé la question le 16/04/2026.
 
-export const CONSIGNE_ECHANGES = "AVANT D'EN PARLER À FRANCK, relis deja_echange : si un point du brouillon a déjà été demandé, déjà reçu, déjà réglé, ou si c'est le destinataire lui-même qui a posé la question, corrige le brouillon (nouveau brouillon_mail) et dis-le à Franck.";
+import { PRENOM } from './_config.js';
+export const CONSIGNE_ECHANGES = `AVANT D'EN PARLER À ${PRENOM.toUpperCase()}, relis deja_echange : si un point du brouillon a déjà été demandé, déjà reçu, déjà réglé, ou si c'est le destinataire lui-même qui a posé la question, corrige le brouillon (nouveau brouillon_mail) et dis-le à ${PRENOM}.`;
 
 /** Derniers échanges (reçus et envoyés) avec une adresse, du plus récent au plus ancien, sans les brouillons.
  * @param {any[]} messages messages Graph (subject, from, toRecipients, ccRecipients, receivedDateTime, bodyPreview, isDraft)

@@ -5,7 +5,7 @@ name: Surveillance (robots et mise en ligne)
 # (prévient elle-même, voir memoire.yml) ne déclenche plus la surveillance.
 on:
   workflow_run:
-    workflows: ['Tri des mails', 'Maintenance Mon QG', 'Point LMNP', 'Pointage bancaire LMNP', 'Robots des sites LMNP', 'Robot OHM Énergie', 'Mails - réponses par Claude', 'Regroupement des dossiers mails', 'Secours Gemini (brief du matin)', 'Méthode Franck', 'Tests à la mise en ligne', 'Sauvegarde de la base', 'Recette (tests avant mise en ligne)', 'Fiches des pièces (lecture du contenu)', 'Bilan de nuit (compteur des 30 nuits)']
+    workflows: ['Tri des mails', 'Maintenance Mon QG', 'Point LMNP', 'Pointage bancaire LMNP', 'Robots des sites LMNP', 'Robot OHM Énergie', 'Mails - réponses par Claude', 'Regroupement des dossiers mails', 'Secours Gemini (brief du matin)', 'Méthode de recherche', 'Tests à la mise en ligne', 'Sauvegarde de la base', 'Contrôles de nuit', 'Recette (tests avant mise en ligne)', 'Fiches des pièces (lecture du contenu)', 'Bilan de nuit (compteur des 30 nuits)', 'Taux moyens BCE (janvier)']
     types: [completed]
   deployment_status:
 permissions:
@@ -40,7 +40,13 @@ jobs:
     # après la mise en ligne Vercel (événement de déploiement), ou à défaut 3 min après les tests d'un push sur main
     if: (github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production') || (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Tests à la mise en ligne' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 07/12 (3e relecture) : jamais deux contrôles après mise en ligne en même temps (deux mises en ligne rapprochées)
+    concurrency:
+      group: mise-en-ligne
+      cancel-in-progress: false
+    # pire cas compté par tests/garde.test.js : 3 min d'attente, 3 essais des vérifications (6 × 30 s + 30 s), 7 parties
+    # du contrôle (jeton 15 s + 65 s chacune), puis « rétabli » ou « alerte » (jeton 15 s + 70 s)
+    timeout-minutes: 25
     steps:
       - name: Vérifier l'appli en ligne
         run: |
@@ -57,12 +63,20 @@ jobs:
           done
           if [ $ok = 1 ]; then
             # bout en bout sur les vraies données : écrans, calculs des 4 outils, « ce qui manque » (LMNP, sociétés), en temps réel
-            JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-            R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=controle" || echo '{}')
-            echo "$R" | jq -r '.controles[]? | "\(.nom) : \(if .ok then "ok" else "RATÉ " + (.erreur // "") end) (\(.ms) ms)"'
-            if [ "$(echo "$R" | jq -r .ok)" = "true" ]; then curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=retabli" --data-urlencode "robot=Appli en ligne (après mise en ligne)" || true; exit 0; fi
-            echo "contrôle raté : $(echo "$R" | jq -r '.rates // [] | join(" ; ")')"
+            # 07/12 (2e relecture) : en 7 parties comme la nuit (controles-nuit.yml) ; tout d'un coup, LMNP et participations
+            # dépassaient 20 s : rouge à chaque mise en ligne
+            TOUT=1; RATES=''
+            for P in 1 2 3 4 5 6 7; do
+              JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+              R=$(curl -sS --max-time 65 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=controle&partie=$P" || echo '{}')
+              echo "$R" | jq -r '.controles[]? | "\(.nom) : \(if .ok then "ok" else "RATÉ " + (.erreur // "") end) (\(.ms) ms)"' 2>/dev/null || true
+              echo "$R" | jq -r '.lents[]? | "::warning::\(.)"' 2>/dev/null || true
+              [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { TOUT=0; RATES="$RATES partie $P : $(echo "$R" | jq -r '.rates // ["réponse illisible ou coupée"] | join(" ; ")' 2>/dev/null || echo 'réponse illisible') ;"; }
+            done
+            JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+            if [ "$TOUT" = 1 ]; then curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=retabli" --data-urlencode "robot=Appli en ligne (après mise en ligne)" || true; exit 0; fi
+            echo "contrôle raté :$RATES"
           fi
-          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=alerte" --data-urlencode "robot=Appli en ligne (après mise en ligne)" --data-urlencode "lien=${{ github.event.deployment_status.target_url || github.event.workflow_run.html_url }}" || true
           exit 1

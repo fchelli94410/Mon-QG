@@ -4,7 +4,7 @@
 //  - L8 : chaque ligne « Mixte x % » recalculée au centime avec la quote-part du bien (config : biens[].quotePart).
 //  - L14 : grand livre ↔ FEC, compte par compte ; un écart non nul doit être expliqué (config : ecartsGrandLivreFEC).
 // Jamais de faux vert : sans donnée, l'état est « a_venir », « a_renseigner » ou « inconnu », et ok = false.
-// Chaque ligne rendue : { exigence, code, etat, ok, bloquant, nom, … }. etat : ok, explique, ecart, a_renseigner, a_venir, inconnu.
+// Chaque ligne rendue : { exigence, code, etat, ok, bloquant, nom, … }. etat : ok, explique, ecart, a_renseigner, a_venir, inconnu, sans_objet (07/12, DC24 : plaquette dès 2026, D01).
 // Règles pures, sans réseau. Montants de l'outil et du FEC en centimes ; montants de la config en euros.
 import { LMNP } from './_config.js';
 import { quotePart } from './_controles.js';
@@ -19,6 +19,9 @@ const nomBien = (b) => b.nomCourt || b.nom;
 const explique = (x, ecart, marge = 0) => !!(x && String(x.raison || '').trim() && enCentimes(x.ecart) !== null && Math.abs(ecart - /** @type {number} */ (enCentimes(x.ecart))) <= marge);
 
 // ---------- L2 ----------
+/** D01 (03/12/2026) : plus d'expert-comptable dès l'exercice 2026 (ni plaquette, ni grand livre du cabinet). */
+// 07/12 (T13) : lue dans config/lmnp.json › cabinet.dernierExercice (+1) ; sans cabinet déclaré : jamais « sans objet »
+export const PREMIERE_ANNEE_SANS_CABINET = Number.isInteger(LMNP.cabinet && LMNP.cabinet.dernierExercice) ? LMNP.cabinet.dernierExercice + 1 : Infinity;
 const PARTIES = ['a', 'b', 'c', 'd', 'd2031'];
 /**
  * Liasse de l'outil ↔ plaquette du cabinet de l'année `an`. Plaquette absente = « à venir » (pas bloquant, jamais vert).
@@ -27,6 +30,9 @@ const PARTIES = ['a', 'b', 'c', 'd', 'd2031'];
  */
 export function recouperPlaquette(an, liasse, plaquettes) {
   const p = (plaquettes || {})[String(an)];
+  // 07/12 (DC24, D01) : plus de plaquette du cabinet à partir de 2026 : case sans objet, jamais « à venir » à vie ; la liasse
+  // 2026 est recoupée par la relecture de l'expert (D07, D15)
+  if ((!p || typeof p !== 'object') && an >= PREMIERE_ANNEE_SANS_CABINET) return [{ exigence: 'L2', code: 'plaquette_sans_objet', etat: 'sans_objet', ok: false, bloquant: false, nom: `Plaquette ${an} du cabinet : sans objet (plus d'expert-comptable dès ${PREMIERE_ANNEE_SANS_CABINET}) ; liasse ${an} recoupée par la relecture de l'expert (D07)` }];
   if (!p || typeof p !== 'object') return [{ exigence: 'L2', code: 'plaquette_a_venir', etat: 'a_venir', ok: false, bloquant: false, nom: `Plaquette ${an} du cabinet : à venir, liasse ${an} pas encore recoupée` }];
   const res = [];
   for (const partie of PARTIES) {
@@ -143,6 +149,10 @@ export function soldesGrandLivre(texte) {
   if (!t.trim()) return { lu: false, comptes: {}, erreurs: [] };
   /** @type {Record<string, any>} */ const comptes = {};
   const erreurs = [];
+  // 07/12 (vrai grand livre 2025 « après modifs » du 25/11/2026) : colonne Solde dans l'en-tête (« Crédit Solde ») = chaque total finit
+  // par le solde (débit − crédit, signé) ; débit et crédit peuvent être collés par le PDF (« 241 388,01147 556,14 -93 831,87 ») et
+  // dans n'importe quel ordre : on garde la seule lecture où débit − crédit = solde, sinon illisible (jamais deviné).
+  const avecSolde = /cr[ée]dit\s*solde/i.test(t);
   let num = null, lib = '';
   for (const l of t.split(/\r?\n/)) {
     if (TOTAL.test(l)) {
@@ -150,8 +160,20 @@ export function soldesGrandLivre(texte) {
       const m = /^\s*totaux?\s*(?:du\s+|de\s+)?(?:compte\s*)?:?\s*(\d{3,10})?/i.exec(l) || ['', undefined];
       const n = m[1] || num;
       if (!n) continue;
-      const reste = l.slice(m[0].length), trouves = [...reste.matchAll(MONTANT)], a = trouves.map((x) => lireMontant(x[0]));
+      const brut = l.slice(m[0].length), reste = avecSolde ? brut.replace(/(,\d{2})(?=\d)/g, '$1 ') : brut;
+      const trouves = [...reste.matchAll(MONTANT)], a = trouves.map((x) => lireMontant(x[0]));
       const nomC = n === num ? lib : '';
+      // relecture du 07/12 : solde suivi de « D »/« C » = format à sens écrit (ancien chemin) ; plus de 3 montants = illisible
+      const dernier = trouves[trouves.length - 1], sensEcrit = !!dernier && SENS.test(reste.slice(/** @type {number} */ (dernier.index) + dernier[0].length));
+      if (avecSolde && !sensEcrit && a.length > 3) { erreurs.push(`compte ${n} : total « ${l.trim()} » illisible (plus de 3 montants)`); num = null; continue; }
+      if (avecSolde && !sensEcrit && (a.length === 2 || a.length === 3)) {
+        const s = a[a.length - 1], dc = a.slice(0, -1);
+        const lecture = dc.length === 1 ? (s === dc[0] ? [dc[0], 0] : s === -dc[0] ? [0, dc[0]] : null)
+          : dc[0] - dc[1] === s ? [dc[0], dc[1]] : dc[1] - dc[0] === s ? [dc[1], dc[0]] : null;
+        if (lecture && dc.every((x) => x >= 0)) comptes[n] = { lib: nomC, debit: lecture[0], credit: lecture[1] };
+        else erreurs.push(`compte ${n} : total « ${l.trim()} » incohérent (débit − crédit ≠ solde)`);
+        num = null; continue;
+      }
       if (!a.length) erreurs.push(`compte ${n} : total sans montant lisible (« ${l.trim()} »)`);
       else if (a.length === 2 && a[1] < 0) { // Fideliance : « Total crédit solde » (débit vide, solde créditeur signé « − »)
         if (Math.abs(a[1]) === a[0]) comptes[n] = { lib: nomC, debit: 0, credit: a[0] };
@@ -171,14 +193,41 @@ export function soldesGrandLivre(texte) {
 }
 
 /**
+ * 07/12 (audit des données d'entrée) : où trouver la pièce qui manque. Exercice tenu par le cabinet (≤ cabinet.dernierExercice) :
+ * mails reçus de Fideliance puis OneDrive, Fideliance seulement si introuvable (case lmnp|fiscal|grandlivre) ; après : produit
+ * par Mon QG à partir des écritures, rien à demander. Année ou règle inconnue : source « inconnue », jamais une demande à Fideliance.
+ * @param {string[]} pieces 'grandLivre' | 'fec' @param {number | undefined} an @param {any} cabinet config/lmnp.json › cabinet
+ */
+export function collecteGrandLivreFEC(pieces, an, cabinet = LMNP.cabinet) {
+  const dernier = cabinet && Number.isInteger(cabinet.dernierExercice) ? cabinet.dernierExercice : null;
+  const nom = (/** @type {string} */ p) => (p === 'fec' ? 'FEC' : 'Grand livre');
+  return pieces.map((p) => {
+    if (!Number.isInteger(an) || dernier === null) return { piece: nom(p), source: 'inconnue', ou: 'année ou dernier exercice du cabinet inconnus (config/lmnp.json › cabinet) : source à trouver', demander: false };
+    if (/** @type {number} */ (an) <= dernier) return { piece: `${nom(p)} ${an}`, source: 'cabinet', case: 'lmnp|fiscal|grandlivre', ou: p === 'fec' ? cabinet.ouFEC : cabinet.ouGrandLivre, demander: 'le cabinet seulement si introuvable dans ses mails et OneDrive' };
+    return { piece: `${nom(p)} ${an}`, source: 'Mon QG', ou: 'produit par Mon QG à partir des écritures de l’année (plus de cabinet : décision D01)', demander: false };
+  });
+}
+
+/**
  * Grand livre ↔ FEC compte par compte (écart = grand livre − FEC, centimes). Écart nul = ok ; non nul = bloquant, sauf explication
  * du même montant au centime ({ compte: { ecart (euros), raison } }). Les deux absents = « à venir » ; un seul = « inconnu », bloquant.
+ * Pièce absente : collecte = où la trouver (collecteGrandLivreFEC).
  * @param {ReturnType<typeof soldesGrandLivre> | null} gl @param {any} fec parseFEC @param {Record<string, any>} [explications]
+ * @param {{ an?: number, cabinet?: any }} [o] année et règle du cabinet : disent où chercher une pièce absente
  */
-export function comparerGrandLivreFEC(gl, fec, explications = {}) {
+export function comparerGrandLivreFEC(gl, fec, explications = {}, { an = undefined, cabinet = LMNP.cabinet } = {}) {
   const glLu = !!(gl && gl.lu);
-  if (!glLu && !fec) return [{ exigence: 'L14', code: 'gl_fec_a_venir', etat: 'a_venir', ok: false, bloquant: false, nom: 'Grand livre et FEC de l\'année : à venir, pas encore comparés' }];
-  if (!glLu || !fec) return [{ exigence: 'L14', code: 'gl_fec_inconnu', etat: 'inconnu', ok: false, bloquant: true, nom: `${glLu ? 'FEC' : 'Grand livre'} de l'année absent ou illisible : grand livre ↔ FEC non comparé` }];
+  const ou = (/** @type {any[]} */ c) => c.map((x) => `${x.piece} : ${x.ou}`).join(' ; ');
+  // 07/12 (D01) : exercice après le dernier du cabinet : pas de grand livre du cabinet, comparaison sans objet (jamais bloquante à vie) ;
+  // le registre est comparé au FEC produit par l'outil (api/_fec.js comparerFEC, dans chiffresLMNP) ; 07/12 (relecture M5) :
+  // comparaison circulaire (même origine), dite telle quelle ; la source indépendante est le pointage bancaire
+  const dernier = cabinet && Number.isInteger(cabinet.dernierExercice) ? cabinet.dernierExercice : null;
+  if (!glLu && Number.isInteger(an) && dernier !== null && /** @type {number} */ (an) > dernier) {
+    const c = collecteGrandLivreFEC(['grandLivre'], an, cabinet);
+    return [{ exigence: 'L14', code: 'grand_livre_sans_objet', etat: 'sans_objet', ok: false, bloquant: false, collecte: c, nom: `Grand livre ${an} du cabinet : sans objet (D01, plus de cabinet) ; le registre est comparé au FEC produit par l'outil${fec ? '' : ' (FEC pas encore produit : à la clôture)'}, mais cette comparaison est circulaire (le FEC est fait à partir du registre) : elle ne prouve que la recopie ; le contrôle indépendant est le pointage des relevés bancaires (chaque débit et crédit justifié)` }];
+  }
+  if (!glLu && !fec) { const c = collecteGrandLivreFEC(['grandLivre', 'fec'], an, cabinet); return [{ exigence: 'L14', code: 'gl_fec_a_venir', etat: 'a_venir', ok: false, bloquant: false, collecte: c, nom: `Grand livre et FEC de l'année : à venir, pas encore comparés (${ou(c)})` }]; }
+  if (!glLu || !fec) { const c = collecteGrandLivreFEC([glLu ? 'fec' : 'grandLivre'], an, cabinet); return [{ exigence: 'L14', code: 'gl_fec_inconnu', etat: 'inconnu', ok: false, bloquant: true, collecte: c, nom: `${glLu ? 'FEC' : 'Grand livre'} de l'année absent ou illisible : grand livre ↔ FEC non comparé (${ou(c)})` }]; }
   const res = [];
   if (gl && gl.erreurs.length) res.push({ exigence: 'L14', code: 'gl_illisible', etat: 'inconnu', ok: false, bloquant: true, nom: `Grand livre en partie illisible : ${gl.erreurs.slice(0, 3).join(' ; ')}` });
   const g = /** @type {any} */ (gl).comptes, f = fec.comptes || {};
@@ -211,7 +260,7 @@ export function recoupementsLMNP({ an, ch, liasse, fecPrec = null, fecAn = null,
     ...recouperPlaquette(an, liasse, c.plaquettes),
     ...controleComposants(composantsDepuisFEC(fecAn || fecPrec, biens, c.fecComptes), biens),
     ...controleQuotesParts(ch, biens),
-    ...comparerGrandLivreFEC(gl, fecAn, (c.ecartsGrandLivreFEC || {})[String(an)])
+    ...comparerGrandLivreFEC(gl, fecAn, (c.ecartsGrandLivreFEC || {})[String(an)], { an, cabinet: c.cabinet })
   ];
   return close ? res.map((r) => ({ ...r, bloquant: false })) : res;
 }

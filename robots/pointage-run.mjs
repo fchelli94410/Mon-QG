@@ -5,8 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { lireColonnes, lireBunq, lireN26, lireTradeRepublic, pointer } from './pointage.mjs';
 import { jugerReleve } from './releves_lecture.mjs';
 import { ventiler, ajouterPaypal, noteDeFrais, ecarts } from './depenses.mjs';
-import { POINTAGE } from '../api/_config.js';
-import { statutJuge } from '../api/_banque_juge.js';
+import { POINTAGE, LMNP } from '../api/_config.js';
+import { statutJuge, comptesAttendus } from '../api/_banque_juge.js';
 
 const QG = 'https://mon-qg.vercel.app/api/home';
 const an = Number(process.env.AN) || new Date().getFullYear();
@@ -16,7 +16,10 @@ const H = { Authorization: 'Bearer ' + jwt };
 
 const rs = await fetch(`${QG}?op=lmnp-pointage-sources&an=${an}`, { headers: H });
 if (!rs.ok) throw new Error('Mon QG (sources) ' + rs.status + ' ' + await rs.text());
-const { releves, justifs, decisions, justifsSocietes = { FCI: [], Chelsy: [] }, paypal = { lignes: [], erreur: 'serveur ancien' } } = await rs.json();
+// V5 fin (07/12) : échéanciers et contrats LMNP lus par le serveur (échéances au centime, api/_rapprochement.js › lireEcheancier) ;
+// absent (serveur ancien) = aucun : les mensualités restent des questions
+const { releves, justifs, decisions, justifsSocietes = { FCI: [], Chelsy: [] }, paypal = { lignes: [], erreur: 'serveur ancien' }, echeanciers: echeanciersLus } = await rs.json();
+const echeanciers = echeanciersLus || {}; // relecture du 07/12 : null = aucun échéancier lu
 console.log(`${releves.length} relevés, ${justifs.length} justificatifs, ${Object.keys(decisions).length} décisions`);
 
 fs.mkdirSync('rel', { recursive: true });
@@ -24,7 +27,8 @@ let ops = [];
 // V3 (relecture du 06/12) : chaque relevé lu ou non est dit au serveur (couverture compte par compte ; un relevé non téléchargé ou
 // illisible n'est plus sauté en silence : « contrôle impossible » à l'écran, avec son nom)
 const relevesLus = [], relevesNonLus = [];
-const SOUS_BUNQ = (POINTAGE.biensCompte || []).map(([re]) => (/^\^(bunq [A-Za-z]+)/.exec(String(re.source || re)) || [])[1]).filter(Boolean);
+// 2e relecture (F2) : sous-comptes bunq = comptes attendus (config/lmnp.json › comptesPointes), « bunq principal » compris
+const SOUS_BUNQ = comptesAttendus(LMNP.comptesPointes, POINTAGE.biensCompte).map((c) => c.compte).filter((c) => c.startsWith('bunq '));
 for (const rel of releves) {
   const pdf = `rel/${rel.nom}`;
   const r = await fetch(rel.url);
@@ -42,13 +46,16 @@ for (const rel of releves) {
   if (j.nonLu) { relevesNonLus.push(j.nonLu); continue; }
   ops.push(...lues.map((o) => ({ ...o, compte: j.lu.compte })));
   relevesLus.push(j.lu);
+  // 07/12 (M1) : relevé partiel (période du nom non prouvée par ses opérations) : ses opérations sont pointées, mais il ne couvre
+  // aucun mois et sa raison est dite à l'écran (« contrôle impossible »)
+  if (j.lu.couvre) relevesNonLus.push({ compte: j.lu.compte, nom: rel.nom, raison: j.lu.couvre }); // 2e relecture (F1) : chaque « aucun mois » dit avec sa raison
 }
 for (const x of relevesNonLus) console.log(`RELEVÉ NON LU | ${x.compte} | ${x.nom} | ${x.raison}`);
 // un même débit peut figurer sur deux relevés (bunq cumulés) : une seule fois
 const vus = new Set();
 const vusTous = new Set(), tousOps = ops.filter((o) => !vusTous.has(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`) && vusTous.add(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`)); // janvier N+1 compris
 ops = ops.filter((o) => o.date.startsWith(String(an)) && !vus.has(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`) && vus.add(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`));
-const lignes = pointer(ops, justifs, decisions);
+const lignes = pointer(ops, justifs, decisions, { echeanciers });
 const compte = {};
 for (const l of lignes) compte[statutJuge(l)] = (compte[statutJuge(l)] || 0) + 1; // V3 : « justifié » sans papier compté à justifier
 console.log(JSON.stringify(compte));
@@ -60,7 +67,9 @@ for (const l of lignes.filter((x) => statutJuge(x) === 'à justifier')) console.
 // décembre réglée en janvier n'est pas ajoutée en décembre si son débit y est déjà FCI
 const socs = { FCI: { comptes: /^FCI/, justifs: justifsSocietes.FCI || [] }, Chelsy: { comptes: /^Chelsy/, justifs: justifsSocietes.Chelsy || [] } };
 const janvier = tousOps.filter((o) => o.date.startsWith(`${an + 1}-01`));
-const suivants = ventiler(janvier, pointer(janvier, justifs, decisions), socs, decisions).filter((l) => l.societe === 'FCI' || l.societe === 'Chelsy');
+// relecture du 07/12 : ce 2e pointer() a son PROPRE registre des échéances prises (registrePieces dans pointer) ; il ne sert qu’à
+// ventiler les débits FCI et Chelsy de janvier N+1, jamais à justifier une ligne LMNP de l’année : pas de double emploi
+const suivants = ventiler(janvier, pointer(janvier, justifs, decisions, { echeanciers }), socs, decisions).filter((l) => l.societe === 'FCI' || l.societe === 'Chelsy');
 const depLignes = ajouterPaypal(ventiler(ops, lignes, socs, decisions), (paypal.lignes || []).filter((l) => String(l.date).startsWith(String(an))), justifsSocietes, { suivants });
 if (paypal.erreur) console.log('PayPal :', paypal.erreur);
 const mois = [...new Set([...ops, ...depLignes].map((o) => o.date.slice(0, 7)))].sort();

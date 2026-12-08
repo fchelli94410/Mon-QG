@@ -7,6 +7,7 @@
 // S6 : dossier de dépôt des comptes au greffe par société (config › greffe) et option de confidentialité (art. L232-25 C. com.).
 // Fonctions pures, en centimes ; aucun chiffre ni nom dans le code (tout vient de la configuration).
 
+import { PRENOM } from './_config.js';
 const eur = (/** @type {number} */ c) => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 const eurRond = (/** @type {number} */ e) => Math.round(e).toLocaleString('fr-FR') + ' €'; // montants des déficits : euros
 
@@ -188,7 +189,7 @@ export function dossierGreffe(cfg, an, chiffres = {}, chiffresAvant = null) {
     else if (c.activiteTitres === true) { possible = c.groupe === false ? 'compte de résultat' : 'à trancher'; detail = 'société qui gère des titres de participations : pas de confidentialité totale (art. L232-25) ; seulement le compte de résultat, si elle n’appartient pas à un groupe'; }
     else if (c.activiteInscrite && c.activiteInscrite.gestionParticipations) {
       // activité inscrite (Kbis) avec gestion de participations : conséquence affichée, décision finale à Franck (activiteTitres)
-      possible = 'compte de résultat seulement (à confirmer par Franck)';
+      possible = `compte de résultat seulement (à confirmer par ${PRENOM})`;
       detail = `activité inscrite : « ${c.activiteInscrite.texte} » (${c.activiteInscrite.source}). Elle inclut la gestion de participations : confidentialité totale exclue (art. L232-25) ; seul le compte de résultat peut rester confidentiel${c.groupe === false ? '' : ', si la société n’appartient pas à un groupe'}`;
     }
     else { possible = 'à trancher'; detail = `micro-entreprise : confidentialité totale, sauf si l’activité est la gestion de titres de participations (alors compte de résultat seulement). ${c.note || ''}`.trim(); }

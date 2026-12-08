@@ -10,9 +10,13 @@
 // Réutilise : les cases du moteur « Ce qui manque » (limite, aDemander, demande), le style des relances
 // (api/_coeur/relanceBrouillon.js), le nom de fournisseur comparable (api/_boite_arrivee.js), le guichet des questions (clé unique).
 
-import { DEMANDES } from './_config.js';
+import { DEMANDES, LMNP, PRENOM } from './_config.js';
 import { texteParDefaut, enHtml } from './_coeur/relanceBrouillon.js';
 import { normFournisseur } from './_boite_arrivee.js';
+
+// 07/12 (4e relecture) : « temps dépassé » (avantEcriture d'api/_garde.js) n'est jamais avalé : il remonte jusqu'au bilan
+export const tempsDepasse = (/** @type {any} */ e) => /^temps dépassé/.test(String((e && e.message) || e));
+export const relancerTemps = (/** @type {any} */ e) => { if (tempsDepasse(e)) throw e; };
 
 const G = 'https://graph.microsoft.com/v1.0';
 const fr = (d) => String(d || '').slice(0, 10).split('-').reverse().join('/');
@@ -66,8 +70,18 @@ export function nomsCommuns(etats) {
 /** @param {any} [cfg] */
 export const groupesNonSuivis = (cfg = DEMANDES) => new Set((cfg.sci2072 || []).filter((s) => s.suivi === false).map((s) => s.groupe));
 
+// 07/12 (2e relecture F-e) : destinataire du dernier recours d'un papier « à retrouver » : le comptable déclaré si « ou » le nomme
+// et qu'il tient la société (Fideliance : FCI et Chelsy Invest) ; sinon personne (Claude cherche encore, ligne de la garde).
+/** @param {any} doc @param {any} [cfg] @param {string} [societe] */
+export function dernierRecoursDe(doc, cfg = DEMANDES, societe = '') {
+  const k = (cfg.contacts && cfg.contacts.comptable) || {};
+  const nom = String(k.nom || '').trim();
+  if (!nom || !(k.societes || []).includes(societe)) return null; // adresse absente de la config : brouillon sans destinataire, à compléter
+  return new RegExp(nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(String(doc.ou || '')) ? { a: k.mail || '', nom, vers: 'comptable' } : null;
+}
+
 // Préférence quand un même papier sort deux fois : relance > demande à une vraie personne > brouillon à Franck lui-même.
-const poids = (p) => (p.type === 'relance' ? 3 : p.vers === 'moi' ? 1 : 2);
+const poids = (p) => (p.type === 'relance' ? 3 : p.vers === 'moi' ? 1 : 2); // dernier recours : 2 (au comptable)
 
 // Papiers sans paiement en retard, dans les états du moteur (etatGestion de chaque société).
 // → [{ cle, commun, type: 'demande' | 'relance', societe, groupe, doc, periode, libelle, limite, retard, a, contact, vers, ou }]
@@ -81,12 +95,17 @@ export function papiersEnRetard(etats, auj, cfg = DEMANDES) {
     if (!d || d.erreur) continue;
     for (const g of d.groupes || []) for (const doc of g.docs || []) {
       if (d.societe === 'participations' && nonSuivis.has(g.id)) continue; // société que Franck ne suit plus (Boost Invest)
-      if (!estSansPaiement(doc, cfg)) continue;
+      const sansPaiement = estSansPaiement(doc, cfg);
       for (const c of doc.cases || []) {
         if (c.etat !== 'manque' || (c.limite && c.limite >= auj)) continue;
-        const type = c.aDemander ? 'demande' : c.demande && !c.malAdresse && String(c.demande.date) < relanceAvant ? 'relance' : null;
+        // 07/12 (2e relecture F-e) : papier « à retrouver » toujours introuvable 30 jours (relanceApresJours) après sa date attendue :
+        // demande en dernier recours, au comptable seulement si « ou » le nomme (Fideliance) pour une société qu'il tient ;
+        // brouillon seulement, jamais envoyé (creerBrouillons) ; vaut aussi pour un papier payé (le paiement ne prouve pas le papier)
+        const dernierRecours = c.aRetrouver && c.limite && String(c.limite) < relanceAvant ? dernierRecoursDe(doc, cfg, d.societe) : null;
+        if (!sansPaiement && !dernierRecours) continue;
+        const type = dernierRecours ? 'dernier-recours' : c.aDemander ? 'demande' : c.demande && !c.malAdresse && String(c.demande.date) < relanceAvant ? 'relance' : null;
         if (!type) continue;
-        const qui = destinataire(doc, c, cfg, d.societe);
+        const qui = dernierRecours || destinataire(doc, c, cfg, d.societe);
         if (!qui) continue;
         const nc = commun(d, g, doc);
         const cle = `papier:${nc}|${c.periode}|${type}${type === 'relance' ? '|' + c.demande.date : ''}`;
@@ -111,12 +130,16 @@ export function brouillonDemande(p) {
   const pourMoi = p.vers === 'moi';
   const tete = pourMoi ? `${A_TRANSFERER}${qui ? ` (${qui})` : ''} : mets son adresse à la place de la tienne avant d'envoyer.\n\n` : '';
   const finObjet = pourMoi ? ` (${minuscule(A_TRANSFERER)})` : '';
+  if (p.type === 'dernier-recours') {
+    const corps = `Bonjour,\n\nPouvez-vous me renvoyer ${quoi} ?\nJe ne le retrouve ni dans mes mails ni dans mes dossiers${p.limite ? ` (attendu au plus tard le ${fr(p.limite)})` : ''}.\n\nSincères Salutations.\n${PRENOM}`;
+    return { a: p.a || '', objet: `Demande (dernier recours) : ${p.doc} ${p.libelle}${qui ? ` – ${qui}` : ''}`.slice(0, 200), corps };
+  }
   if (p.type === 'relance') {
     const corps = texteParDefaut({ contact: p.contact, objet: `${quoi}, demandé le ${fr(p.demandeLe)}`, nb_relances: 1 });
     // la date de la demande dans l'objet : deux relances du même papier n'ont jamais le même objet (recherche par objet)
     return { a: p.a || '', objet: `Relance : ${p.doc} ${p.libelle}${qui ? ` – ${qui}` : ''} (demande du ${fr(p.demandeLe)})${finObjet}`.slice(0, 200), corps: tete + corps };
   }
-  const corps = `Bonjour,\n\nPouvez-vous m'envoyer ${quoi} ?\nJe ne l'ai pas encore reçu${p.limite ? ` et je l'attendais au plus tard le ${fr(p.limite)}` : ''}.\n\nSincères Salutations.\nFranck`;
+  const corps = `Bonjour,\n\nPouvez-vous m'envoyer ${quoi} ?\nJe ne l'ai pas encore reçu${p.limite ? ` et je l'attendais au plus tard le ${fr(p.limite)}` : ''}.\n\nSincères Salutations.\n${PRENOM}`;
   return { a: p.a || '', objet: `Demande : ${p.doc} ${p.libelle}${qui ? ` – ${qui}` : ''}${finObjet}`.slice(0, 200), corps: tete + corps };
 }
 
@@ -163,7 +186,7 @@ export function brouillon2072(s, an) {
   return {
     a: s.a || '',
     objet: `Déclaration 2072 ${an} – ${s.nom}`,
-    corps: `${prenom ? `Bonjour ${prenom},` : 'Bonjour,'}\n\nPouvez-vous m'envoyer la déclaration 2072 de ${s.nom} pour ${an}, avec l'annexe des associés (2072-A) ?\nJ'en ai besoin pour les déclarations de mai.\n\nSincères Salutations.\nFranck`
+    corps: `${prenom ? `Bonjour ${prenom},` : 'Bonjour,'}\n\nPouvez-vous m'envoyer la déclaration 2072 de ${s.nom} pour ${an}, avec l'annexe des associés (2072-A) ?\nJ'en ai besoin pour les déclarations de mai.\n\nSincères Salutations.\n${PRENOM}`
   };
 }
 
@@ -264,7 +287,10 @@ export async function creerBrouillons(at, brouillons, { deja = {}, f = fetch, no
 
 const BRUIT = /^(vers|prlv|prelevement|prelvt|sepa|europeen|carte|cb|vir|virement|inst|instantane|recu|emis|de|du|des|le|la|les|from|pour|par|ech|web|paiement|paiements|achat|facture|fact|ref|mandat|retrait|dab|fr|france|cedex|x\d+|\d+.*)$/;
 // 06/12 (relecture) : villes et lieux des libellés de carte (« CB SNCF CONNECT 06/11 PARIS ») : retirés du nom
-const VILLES = /^(paris|lyon|marseille|toulouse|nice|nantes|strasbourg|montpellier|bordeaux|lille|rennes|reims|toulon|grenoble|dijon|angers|nimes|villeurbanne|clermont|ferrand|aix|provence|brest|tours|amiens|limoges|annecy|perpignan|metz|besancon|orleans|rouen|mulhouse|caen|nancy|avignon|cannes|antibes|versailles|boulogne|billancourt|montreuil|creteil|vincennes|nanterre|courbevoie|neuilly|levallois|issy|moulineaux|saint|st|ste|sainte|maurice|denis|montevrain|chessy|serris|marne|vallee|roissy|orly|cdg|idf|london|londres|bruxelles|amsterdam|dublin|luxembourg|internet|online|www|com|net)$/;
+const VILLES_FR = /^(paris|lyon|marseille|toulouse|nice|nantes|strasbourg|montpellier|bordeaux|lille|rennes|reims|toulon|grenoble|dijon|angers|nimes|villeurbanne|clermont|ferrand|aix|provence|brest|tours|amiens|limoges|annecy|perpignan|metz|besancon|orleans|rouen|mulhouse|caen|nancy|avignon|cannes|antibes|versailles|boulogne|billancourt|montreuil|creteil|vincennes|nanterre|neuilly|levallois|issy|moulineaux|saint|st|ste|sainte|denis|chessy|serris|marne|vallee|roissy|orly|cdg|idf|london|londres|bruxelles|amsterdam|dublin|luxembourg|internet|online|www|com|net)$/;
+// 07/12 (T13) : villes des biens de l'utilisateur lues dans config/lmnp.json (mots du nom court), plus les grandes villes ci-dessus
+const VILLES_BIENS = new Set((LMNP.biens || []).filter((b) => b.type === 'bien').flatMap((b) => String(b.nomCourt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3)));
+const VILLES = { test: (/** @type {string} */ w) => VILLES_FR.test(w) || VILLES_BIENS.has(w) };
 // Fournisseur lu dans un libellé de relevé (« PRLV SEPA OHM ENERGIE REF 123 » → « ohm energie »). Le libellé est coupé aux dates
 // (jj/mm) : le premier morceau qui garde un mot utile donne le nom (« CB SNCF CONNECT 06/11 PARIS » et « CARTE X1234 SNCF CONNECT »
 // → « sncf connect » ; « CARTE X1234 12/03 ZORGLUB SARL » → « zorglub »).
@@ -423,20 +449,23 @@ export async function memoriserVeille(inbox, { etatLire, etatEcrire }) {
 // Veille de la banque (COL8) : une seule fois par nuit (qg_etat « veille-banque », le = jour), fournisseurs déjà vus ou déjà
 // demandés retirés AVANT le plafond, plafond du jour partagé avec les mails ; 1er passage : mémoire remplie sans question.
 /** @param {any[]} etats @param {string} quand
- *  @param {{ etatLire: (k: string) => Promise<any>, etatEcrire: (k: string, v: any) => Promise<any>, poser: (q: any) => Promise<any>, connus?: any[], max?: number }} o */
-export async function veilleBanque(etats, quand, { etatLire, etatEcrire, poser, connus = [], max = MAX_QUESTIONS }) {
+ *  @param {{ etatLire: (k: string) => Promise<any>, etatEcrire: (k: string, v: any) => Promise<any>, poser: (q: any) => Promise<any>, connus?: any[], max?: number, avant?: (etape: string) => void }} o */
+// 07/12 (4e relecture) : avant(étape) juste avant chaque écriture d'état ; « temps dépassé » remonte (jamais un simple avertissement)
+export async function veilleBanque(etats, quand, { etatLire, etatEcrire, poser, connus = [], max = MAX_QUESTIONS, avant = (/** @type {string} */ _e) => {} }) {
   const m = (await etatLire('veille-banque')) || {};
   if (m.le === quand) return { deja: true, questions: 0 };
   const ops = (etats || []).flatMap((d) => ((d && d.banque && d.banque.aJustifier) || []));
   const vus = Array.isArray(m.fournisseurs) ? m.fournisseurs : null;
   if (!vus) {
+    avant('veille de la banque');
     await etatEcrire('veille-banque', { le: quand, fournisseurs: nouveauxFournisseurs(ops, { connus }).map((x) => x.fournisseur) });
     return { premier: true, questions: 0 };
   }
   const nv = nouveauxFournisseurs(ops, { connus, deja: vus });
   const q = nv.length ? (await etatLire('veille-quota')) || {} : {};
   const poses = [];
-  for (const x of nv.slice(0, nv.length ? resteQuota(q, quand, max) : 0)) { try { await poser(questionVeille(x)); poses.push(x.fournisseur); } catch (e) { console.warn('question veille', e.message); } }
+  for (const x of nv.slice(0, nv.length ? resteQuota(q, quand, max) : 0)) { try { await poser(questionVeille(x)); poses.push(x.fournisseur); } catch (e) { relancerTemps(e); console.warn('question veille', e.message); } }
+  avant('veille de la banque'); // quota et mémoire de la veille
   if (poses.length) await etatEcrire('veille-quota', { jour: quand, n: (q.jour === quand ? Number(q.n) || 0 : 0) + poses.length });
   await etatEcrire('veille-banque', { le: quand, fournisseurs: [...vus, ...poses].slice(-20000) });
   return { questions: poses.length, enAttente: nv.length - poses.length };
@@ -465,8 +494,12 @@ export function brouillonsDuPassage(etats, quand, anneePassee, cfg = DEMANDES, r
 // COL6, COL8, COL11 en une fois (appelé par papiers() dans api/_garde.js, chaque nuit).
 /** @param {any[]} etats @param {string} quand @param {boolean} anneePassee
  *  @param {{ etatLire: (k: string) => Promise<any>, etatEcrire: (k: string, v: any) => Promise<any>, jeton: () => Promise<string | null>,
- *    f?: typeof fetch, poser?: ((q: any) => Promise<any>) | null, tache?: (t: any) => Promise<any>, connusBanque?: any[], cfg?: any, max?: number }} o */
-export async function demandesSeules(etats, quand, anneePassee, { etatLire, etatEcrire, jeton, f = fetch, poser = null, tache = async () => {}, connusBanque = [], cfg = DEMANDES, max = MAX_BROUILLONS }) {
+ *    f?: typeof fetch, poser?: ((q: any) => Promise<any>) | null, tache?: (t: any) => Promise<any>, connusBanque?: any[], cfg?: any, max?: number, avant?: (etape: string) => void }} o */
+// 07/12 (3e relecture) : avant(étape) contrôle l'heure de fin de papiers() juste avant chaque écriture (chaque brouillon,
+// chaque question, la tâche 2072) ; trop tard = erreur dite, rien de plus n'est écrit (api/_garde.js avantEcriture)
+export async function demandesSeules(etats, quand, anneePassee, { etatLire, etatEcrire, jeton, f = fetch, poser: poserBrut = null, tache: tacheBrute = async () => {}, connusBanque = [], cfg = DEMANDES, max = MAX_BROUILLONS, avant = (/** @type {string} */ _e) => {} }) {
+  const poser = poserBrut && (async (/** @type {any} */ q) => { avant('question des papiers'); return poserBrut(q); });
+  const tache = async (/** @type {any} */ t) => { avant('tâche des papiers'); return tacheBrute(t); };
   const bilan = /** @type {any} */ ({ brouillons: 0, reste: 0, erreurs: [], questions: 0 });
   const regimes = /** @type {Record<string, string | null>} */ ({}), illisibles = /** @type {Record<string, string>} */ ({});
   for (const s of cfg.sci2072 || []) {
@@ -484,6 +517,7 @@ export async function demandesSeules(etats, quand, anneePassee, { etatLire, etat
       // chaque clé écrite tout de suite (en cours, puis faite) : une coupure ne refait jamais un brouillon déjà créé.
       // 06/12 (2e relecture) : écriture par fusion (relue juste avant) : un autre passage ne perd jamais ses clés
       const noter = async (cle, v) => {
+        if (v && v.etat === 'en_cours') avant('brouillon de demande'); // juste avant de commencer un brouillon (jamais après sa création)
         const { _maj: _m, ...cur } = (await etatLire('brouillons-papiers')) || {};
         if (v) cur[cle] = v; else delete cur[cle];
         await etatEcrire('brouillons-papiers', cur);
@@ -492,7 +526,8 @@ export async function demandesSeules(etats, quand, anneePassee, { etatLire, etat
       bilan.brouillons = r.crees.length; bilan.reste = r.reste; bilan.erreurs.push(...r.erreurs);
     }
   }
-  if (s2072.alerte) await tache(alerte2072(s2072, deja));
+  // 07/12 (4e relecture) : tâche 2072 ratée = dite dans bilan.erreurs (le reste du passage continue) ; « temps dépassé » remonte
+  if (s2072.alerte) { try { await tache(alerte2072(s2072, deja)); } catch (e) { relancerTemps(e); bilan.erreurs.push('tâche 2072 : ' + /** @type {any} */ (e).message); } }
   if (poser) {
     const qs = [...(s2072.regimeInconnu || []).map((x) => questionRegime(x, illisibles[x.groupe] || null)), ...(questionJanvier(quand) ? [questionVeille(/** @type {any} */ (questionJanvier(quand)))] : [])];
     for (const q of qs) { try { await poser(q); bilan.questions++; } catch (e) { bilan.erreurs.push('question : ' + e.message); } }
@@ -500,7 +535,7 @@ export async function demandesSeules(etats, quand, anneePassee, { etatLire, etat
       // 06/12 (COL20) : débit qui revient 2 mois de suite sans case de collecte → « nouveau papier à suivre ? » (clé et quota de la veille)
       const rec = await import('./_case_generique.js').then((m) => m.poserRecurrents(etats, { poser, etatLire, etatEcrire, quand })).catch((e) => ({ questions: 0, erreurs: [e.message] }));
       bilan.questions += rec.questions || 0; bilan.erreurs.push(...(rec.erreurs || []).map((x) => 'débits récurrents : ' + x));
-      const v = await veilleBanque(etats, quand, { etatLire, etatEcrire, poser, connus: connusBanque }).catch((e) => { bilan.erreurs.push('veille banque : ' + e.message); return { questions: 0 }; });
+      const v = await veilleBanque(etats, quand, { etatLire, etatEcrire, poser, connus: connusBanque, avant }).catch((e) => { bilan.erreurs.push('veille banque : ' + e.message); return { questions: 0 }; });
       bilan.questions += v.questions || 0; bilan.veille = v;
     }
   }

@@ -20,6 +20,7 @@ une ancienne raye l'ancienne ici, dans le même changement. Rien ne se décide h
 | D10 | 05/12/2026 | « Terminé », critère 3 : Franck n'intervient que pour H1 à H4 (choisir, code SMS, papier introuvable, envoyer ou payer) | choix B de Franck | « seulement envoyer ou payer » | mémoire d20261204-6hvuju (05/12, 14 h 01) |
 | D11 | 05/12/2026 | Méthode en 10 étapes, chacune fermée par un livrable validé par Franck ; rien n'est codé s'il n'est pas écrit et validé | « tourner en rond » | — | `docs/PROMPT-CADRAGE-COMPTA.md` § 1 |
 | D12 | 05/12/2026 | On ne recommence pas à zéro ; on remet au propre ce qu'on touche, sans changer un seul résultat | un mois de travail prouvé | — | `docs/PROMPT-CADRAGE-COMPTA.md` |
+| D22 | 07/12/2026 | Point 1 (COL2) : les papiers de locataire (jamais lus par une IA, SEC2) sont comptés **à part** (« protégés ») dans le taux de fiches, comme les scans illisibles ; le 100 % porte sur les autres fichiers lisibles. Les longs scans sont lus par le robot GitHub (voie lente) | sinon 100 % impossible par construction ; scans trop longs pour les 20 s d'une fonction Vercel | « quarantaine = sans fiche » (06/12) pour les papiers de locataire | carte « Je code cette solution du point 1 ? » : « Oui, code-la », 07/12 |
 | D13 | 04/12/2026 | Quote-part Saint-Maurice 64,1 % : réglée, ne plus demander | — | 33 % de l'ancien cahier | mémoire d20261204-6hvuju (04/12) |
 | D17 | 05/12/2026 | Note de cadrage `docs/CADRAGE-COMPTA.md` v1.0 **validée** ; étape 1 fermée, étape 2 (cahier des charges) ouverte | — | v0.2 | « validé » de Franck, 16 h 15 |
 | D21 | 05/12/2026 | Plan de tests et de recette `docs/PLAN-TESTS-COMPTA.md` v1.0 **validé**, avec la matrice v2 (77 exigences) ; étape 5 fermée, étape 6 (développement par lots, Must d'abord) ouverte | — | — | « validé » de Franck, 05/12 |
@@ -38,8 +39,8 @@ une ancienne raye l'ancienne ici, dans le même changement. Rien ne se décide h
 
 Réponses déjà trouvées, à ne pas redemander : régime réel simplifié pour les 3 (liasses 2025 déposées en série 2033 ;
 plafonds contrôlés par `api/_regime.js`, T8) ; forme : FCI = SARL à associé unique à l'IS, Chelsy Invest = société
-civile à l'IS (`config/gestion.json`) ; dépôt par ressaisie gratuite (D06) ; plateforme agréée : choix Kolecto ou
-Pennylane en cours, avant le 15/12/2026 (fiche « Fideliance : FCI, questions, visio 25/11 ») ; facture électronique
+civile à l'IS (`config/gestion.json`) ; dépôt par ressaisie gratuite (D06) ; plateforme agréée : Tiime, offre gratuite,
+choisie par Franck le 07/12/2026 (docs/ETUDE-TIIME.md ; ni Pennylane ni Kolecto) ; facture électronique
 de la LMNP : question écrite au SIE à préparer par Claude, envoyée par Franck (H4). Q-a tranchée le 05/12 (D14), Q-e le 05/12 (D15), Q-g le 05/12 (D16).
 TVA (Q-c, trouvée seul) : FCI est assujettie (comptes 445 dans sa balance, `config/fci.json`) ; Chelsy Invest n'a
 aucun compte de TVA dans sa balance 2025 tenue par Fideliance (`config/chelsy.json`) : traitée comme non assujettie,

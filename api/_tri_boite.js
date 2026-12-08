@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { waitUntil } from '@vercel/functions';
 import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { msConfig } from './_ms.js';
+import { BOITES, TRI } from './_config.js';
 
 export const TRI_NOM = 'Tri des mails (Mon QG)';
 export const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
@@ -68,7 +69,7 @@ export async function garderConnexion(refreshToken, { force = false } = {}) {
 }
 
 // Règles Outlook « Copie dans Archive (1/2) et (2/2) » créées le 20/11/2026 : tout mail reçu depuis a sa copie dans Archive
-export const COPIE_ARCHIVE_DEPUIS = '2026-11-20T12:00:00Z';
+export const COPIE_ARCHIVE_DEPUIS = BOITES.copieArchiveDepuis || '9999'; // 07/12 (T13) : config/boites.json ; absente = aucune copie supposée
 
 export async function jetonMail(rt, scope = 'Mail.ReadWrite offline_access') {
   const c = msConfig();
@@ -139,12 +140,7 @@ export async function viderSansInteret(at, id) {
 // Regroupement des anciens dossiers (décision du 04/11) : leurs mails vont dans les 4 grands dossiers,
 // un peu à chaque passage de rangement. Les dossiers vides restent (jamais de suppression). Un dossier inconnu n'est pas touché.
 /** @type {Array<[string, RegExp]>} */
-const ANCIENS = [
-  [IMMO, /immobilier|le havre|saint-maurice|courbevoie|arles|mont[ée]vrain|les3m|othenys|sleeping|nogent|suffren|raspail|airbnb|booking|location/i],
-  [SOC, /\bsci\b|sas|fci|chelsy|soci[ée]t|compta|fideliance/i],
-  [PRO, /^ia$|carri[èe]re|projet|formation|prospection|altedis|stimlog/i],
-  [PERSO, /axa|saint-amour|famille|sant[ée]|voyage|retraite|administratif|amazon|perso|banque|imp[ôo]ts/i]
-];
+const ANCIENS = Object.entries(TRI.anciensDossiers || {}).map(([k, re]) => /** @type {[string, RegExp]} */ ([{ IMMO, SOC, PRO, PERSO }[k], re])); // 07/12 (T13) : config/tri.json
 const NOUVEAUX = new Set([IMMO, SOC, PRO, PERSO, SANS]);
 export async function regrouper(at, budget = 300) {
   const cibles = {};

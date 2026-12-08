@@ -12,15 +12,17 @@ import { refuserHorsFormat, montantEnNombre } from './_formats.js'; // V8
 import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
-import { GESTION as CONFIG_GESTION, PERSO } from './_config.js';
+import { GESTION as CONFIG_GESTION, PERSO, IDS_SOCIETES, PRENOM, RE_SOI } from './_config.js';
 import { appliquerFiches, fichesPour, messageFiches } from './_pieces.js'; // 05/12 (COL2) : papiers des sociétés et du perso lus par leur contenu
-import { classerParRegle, regleDepuisDecision } from './_boite_arrivee.js'; import { retirerDoublons } from './_doublons.js'; // 06/12 (COL19) // 05/12 (COL4) : réponse retenue par fournisseur
+import { classerParRegle, regleDepuisDecision } from './_boite_arrivee.js'; import { rangementsParFiche } from './_boite_classement.js'; import { retirerDoublons } from './_doublons.js'; // 06/12 (COL19) // 05/12 (COL4) : réponse retenue par fournisseur
 import { cases, docDeLAnnee, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs, periodeDuDocument, anneesDemandees } from './_lmnp.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 // 04/12 : sociétés, groupes, dossiers OneDrive et documents attendus (FCI, Chelsy Invest, perso, sociétés en contrôle) :
 // config/gestion.json (décision de Franck : n'importe quelles sociétés et quels chiffres, sans toucher au code). Format : docs/CONFIGURATION.md.
 export const SOCIETES = CONFIG_GESTION.societes;
+/** 07/12 (relecture G4) : dernier exercice tenu par le cabinet (config/gestion.json › cabinet) */
+export const CABINET = /** @type {any} */ (CONFIG_GESTION).cabinet || null;
 
 // ---------- Règles (pures, testables) ----------
 const p2 = (n) => String(n).padStart(2, '0');
@@ -80,9 +82,9 @@ export function decisionGestionValide(cle, decision, soc = null) {
   if (m) return /^(sansobjet|introuvable|depose)$/.test(decision) && existe(m[1], m[2]);
   // 05/12 (COL5) : un débit de la banque tranché (raison écrite : « sans facture : … », « perso », « papier : … »)
   // 06/12 (COL12) : + une entrée d'argent tranchée, clé terminée par « |c » (2e, 3e entrée identique du jour : « |c2 », « |c3 »)
-  if (/^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d(\|c([2-9]|[1-9]\d)?)?$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || ['fci', 'chelsy'].includes(/** @type {any} */ (soc).id));
+  if (/^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d(\|c([2-9]|[1-9]\d)?)?$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || IDS_SOCIETES.includes(/** @type {any} */ (soc).id));
   // 07/12 (COL21) : facture en devise sans débit libre (déjà couvert ailleurs) fermée par Franck, raison écrite
-  if (/^devise\|[\w!.-]{4,200}$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || ['fci', 'chelsy'].includes(/** @type {any} */ (soc).id));
+  if (/^devise\|[\w!.-]{4,200}$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || IDS_SOCIETES.includes(/** @type {any} */ (soc).id));
   if (/^fic\|[\w!.-]{4,200}$/.test(cle)) {
     if (decision === 'ignore' || decision === 'doublon' || decision === 'suivre') return true; // 05/12 (COL4) : doublon = ce fichier seul, rien appris
     const v = /^([a-z0-9]+)\|([a-z0-9]+)$/i.exec(decision);
@@ -142,7 +144,7 @@ function mailLu(e) {
   const avecSignature = texteEcrit(e.texte).split('\n').filter((l) => !/^\s*Pi[èe]ces? jointes?\s*:/i.test(l)).join('\n');
   const ecrit = sansSignature(avecSignature);
   const t = `${e.titre || ''} ${ecrit}`.replace(/\s+/g, ' ');
-  x = { jour: jourParis(e.quand), aSoi: !dest.length || dest.every((v) => /chelli|altedis/i.test(v)), ecrit,
+  x = { jour: jourParis(e.quand), aSoi: !dest.length || dest.every((v) => RE_SOI.test(v)), ecrit,
     reponseSansDemande: /^\s*(?:RE|TR|Fwd?|AW|WG)\s*:/i.test(String(e.titre || '')) && !VERBE_DEMANDE.test(sansAcc(ecrit)), t, tSans: sansAcc(t), annees: new WeakMap() };
   LU_MAIL.set(e, x);
   return x;
@@ -203,6 +205,7 @@ export function demandeDe(doc, c, envois, entite) {
 // 04/12 (attestation Urssaf demandée à Fideliance alors qu'elle se télécharge sur urssaf.fr) : demande au mauvais endroit
 export function malAdresse(doc, d, comptable) {
   if (!d) return null;
+  if (doc.collecte === 'outil') return null; // 07/12 (S5, P4) : produit par Mon QG (aPartirDe) : rien à demander, à personne
   if (doc.collecte === 'toi') return `ce papier se récupère toi-même : ${doc.ou || '?'}`;
   if (doc.collecte === 'comptable' && comptable instanceof RegExp && !comptable.test(sansAcc(d.a))) return `demandé à ${d.a || '?'}, pas au comptable`;
   return null;
@@ -215,14 +218,28 @@ export function marquerConnuEtDemande(doc, c, an, envois, entite, perso = PERSO,
     const v = valeurConnue(doc, an, perso);
     if (v && v.prouve) return { ...c, etat: 'ok', connu: v, fichiers: [{ nom: `${v.texte} (déjà connu)`, lien: null }] };
     // 06/12 (V1) : scan sans texte : décision « illisible, à faire voir à Franck »
-    if (v && v.aFaireVoir && c.etat === 'manque') return { ...c, etat: 'a_verifier', connu: v, motif: v.horsLibelle ? `à faire voir à Franck : ${v.texte} trouvé dans la pièce hors de son libellé (2 lectures)` : `illisible, à faire voir à Franck : ${v.texte} lu sur un scan sans texte` };
+    if (v && v.aFaireVoir && c.etat === 'manque') return { ...c, etat: 'a_verifier', connu: v, motif: v.horsLibelle ? `à faire voir à ${PRENOM} : ${v.texte} trouvé dans la pièce hors de son libellé (2 lectures)` : `illisible, à faire voir à ${PRENOM} : ${v.texte} lu sur un scan sans texte` };
     // 06/12 (V1) : note libre (sans pièce à empreinte relue) : jamais verte ; connue, donc jamais « à demander »
     if (v) return c.etat === 'manque' ? { ...c, etat: 'a_verifier', connu: v, motif: `non vérifié : ${v.texte} noté sans preuve (pièce avec empreinte, relue)` } : c;
     // 05/12 (audit 9) : chiffre peut-être déjà noté, mais notes illisibles → « à vérifier », jamais « manque / à demander »
     if (doc.connu && perso && /** @type {any} */ (perso)._notesNonLues && c.etat === 'manque') return { ...c, etat: 'a_verifier', motif: 'à vérifier (notes non lues)' };
   }
   if (c.etat !== 'manque') return c;
+  // 07/12 (S5, P4, D01) : papier produit par Mon QG (collecte « outil », dès l'exercice 2026 par aPartirDe) : « à produire », jamais « à demander »
+  if (doc.collecte === 'outil') return { ...c, aProduire: doc.ou || 'Mon QG' };
   const d = demandeDe(doc, c, envois, entite);
+  // 07/12 : papier unique déjà établi (RBE, acte de cession…) qui manque : « à retrouver » (mails, OneDrive, infogreffe…), jamais
+  // « à produire » ni « pas encore demandé » ; le demander n'est que le dernier recours écrit dans « ou »
+  if (!d && doc.freq === 'unique' && doc.collecte === 'mail') return { ...c, aRetrouver: doc.ou || '?' };
+  // 07/12 (relecture G4, F-d) : TOUT papier « mail » (quel que soit l'expéditeur : Fideliance, Microsoft, Free…) d'un exercice
+  // ≤ cabinet.dernierExercice (2025 : avant le suivi par Mon QG, décision D01) qui manque est arrivé par mail avant que Mon QG ne
+  // le suive : il est « à retrouver » (mails reçus, puis OneDrive), jamais « pas encore demandé » ; toujours introuvable 30 jours
+  // après sa date attendue : demande en dernier recours (papiersEnRetard, brouillon seulement)
+  const exo = Number(String(c.periode || '').slice(0, 4)), dernier = CABINET && Number(CABINET.dernierExercice);
+  if (!d && doc.collecte === 'mail' && Number.isInteger(exo) && Number.isInteger(dernier) && exo <= dernier) {
+    const ou = doc.ou || '?'; // F-c : « mails reçus, puis OneDrive » n'est ajouté que si « ou » ne le dit pas déjà
+    return { ...c, aRetrouver: /mail/i.test(ou) && /onedrive/i.test(ou) ? ou : `mails reçus, puis OneDrive : ${ou}` };
+  }
   const mal = malAdresse(doc, d, comptable);
   return d ? { ...c, demande: d, ...(mal ? { malAdresse: mal } : {}) } : { ...c, aDemander: true };
 }
@@ -257,15 +274,17 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
   const tous = de([...lus.keys()]);
   // « À classer » : un fichier reconnu par un document de N'IMPORTE QUEL groupe de la société n'est pas à classer
   const docsSociete = soc.groupes.flatMap((gr) => gr.docs).filter((d) => String(d.mots) !== '/./');
+  const { parFicheAilleurs, dec } = rangementsParFiche(soc, tous, an, decisions, fiches); // 07/12 (point 2) : fiche sûre « groupe|doc » (api/_boite_classement.js)
   const groupes = soc.groupes.map((gr) => {
     const chemins = cheminsGroupe(gr, an);
-    const classe0 = (f) => { const v = decisions[`fic|${f.id}`]; return v && v.startsWith(gr.id + '|') ? { ...f, pour: v.slice(gr.id.length + 1) } : f; };
+    const classe0 = (f) => { const v = decisions[`fic|${f.id}`], a = !v && parFicheAilleurs.get(f.id); // a : rangé par sa fiche (autre groupe)
+      return v ? (v.startsWith(gr.id + '|') ? { ...f, pour: v.slice(gr.id.length + 1) } : f) : a && a.groupe === gr.id ? { ...f, pour: a.pour, parFiche: true, ...(a.pFiche ? { pFiche: a.pFiche } : {}) } : f; };
     // 05/12 (COL2, COL4) : choix de Franck d'abord, puis sa règle apprise par fournisseur, puis la fiche sûre du contenu (bien = société:groupe)
     const docsGr = gr.docs.map((d) => docDeLAnnee(d, an)).filter((d) => !d.absent);
     const classe = (f) => (fiches ? appliquerFiches([classerParRegle(classe0(f), fiches.get(f.id), gr.id, decisions, docsGr)], fiches, `${soc.id}:${gr.id}`, docsGr)[0] : classe0(f));
     const unique = (liste) => { const vus = new Set(); return liste.filter((f) => !f.id || (!vus.has(f.id) && vus.add(f.id))); };
     // fichiers du groupe + fichiers classés par Franck dans ce groupe, où qu'ils soient rangés (« C'est quel document ? »)
-    const classes = tous.filter((f) => String(decisions[`fic|${f.id}`] || '').startsWith(gr.id + '|'));
+    const classes = tous.filter((f) => String(dec[`fic|${f.id}`] || '').startsWith(gr.id + '|'));
     const fichiers = unique([...de(chemins), ...classes]).map(classe);
     const autres = gr.docs.filter((d) => String(d.mots) !== '/./');
     // 04/12 (audit) : la société du groupe d'abord (Chelsy hors « sci » : chelsy/CI seulement, pas les SCI détenues)
@@ -293,8 +312,8 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
     // les dossiers propres d'un document (doc.dossiers) aussi : un fichier reconnu sans période n'y disparaît pas
     const ids = new Set(fichiers.map((f) => f.id));
     const propres = gr.docs.filter((d) => d.dossiers).flatMap((d) => de(d.dossiers.map((x) => (typeof x === 'function' ? x(an) : x))).filter((f) => !ids.has(f.id) && (!d.dossiersMots || d.dossiersMots.test(f.nom))).map(classe));
-    const aClasser = [...nonReconnus(docsSociete, fichiers, an, decisions, { reconnusSeulement: !!gr.sansClasser || gr.docs.some((d) => String(d.mots) === '/./'), periode: periodeGestion, anneesCloses: {} }),
-      ...nonReconnus(docsSociete, unique(propres), an, decisions, { reconnusSeulement: true, periode: periodeGestion, anneesCloses: {} })];
+    const aClasser = [...nonReconnus(docsSociete, fichiers, an, dec, { reconnusSeulement: !!gr.sansClasser || gr.docs.some((d) => String(d.mots) === '/./'), periode: periodeGestion, anneesCloses: {} }),
+      ...nonReconnus(docsSociete, unique(propres), an, dec, { reconnusSeulement: true, periode: periodeGestion, anneesCloses: {} })];
     return { id: gr.id, nom: gr.nom, gestion: gr.gestion, docs, compte, dossiersAbsents: chemins.filter((c) => (lus.get(c) || {}).absent), aClasser, aSuivre: fichiers.filter((f) => /^suivre\|/.test(String(decisions[`fic|${f.id}`] || ''))).map((f) => ({ nom: f.nom, dossier: f.dossier, depuis: String(decisions[`fic|${f.id}`]).slice(7) })) }; // COL4 : nouveau papier à suivre
   });
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
@@ -349,6 +368,8 @@ export const societeDe = (id) => (typeof id === 'string' && Object.hasOwn(SOCIET
 export const CHRONO = /** @type {Record<string, Record<string, number>>} */ ({});
 // 06/12 : lecture des mails envoyés de l'année sortie dans api/_mails_envoyes.js (plafond de taille du fichier)
 import { mailsEnvoyes, ENVOIS } from './_mails_envoyes.js';
+import { lecturesDossiers, restreindreLecture, lireDossiers } from './_lectures_dossiers.js'; // 07/12 : dossier suivi dans un autre lu une fois
+export { lecturesDossiers, restreindreLecture, lireDossiers };
 export { mailsEnvoyes, ENVOIS };
 /** 05/12 (COL12) : Map(doc.id → relevés décodés) pour les documents qui ont « banque » ; relevés pris parmi les fichiers déjà lus
  * @param {any} at @param {any} soc @param {number} an @param {Map<string, any>} lus @param {any} [lire] */
@@ -411,7 +432,7 @@ export async function paypalJugees(at, an, lire = null, deps = {}) {
   const j = /** @type {any} */ (b.juge), pp = (j && j.paypal) || {};
   return { lignes: (pp.juge && pp.juge.lignes) || [], erreur: b.erreurs[0] || pp.erreur || (pp.juge && pp.juge.erreur) || (pp.juge ? null : `PayPal non jugé (${pp.etat || 'relevé absent'})`) };
 }
-const CONSIGNE_ENTREES = 'Chaque entrée de entrees.questions est une question obligatoire : demande à Franck ce que c’est (ou prouve-le sur un papier), puis decider_gestion avec cle = entrees.questions[].cle et la réponse.';
+const CONSIGNE_ENTREES = `Chaque entrée de entrees.questions est une question obligatoire : demande à ${PRENOM} ce que c’est (ou prouve-le sur un papier), puis decider_gestion avec cle = entrees.questions[].cle et la réponse.`;
 /** 05/12 (COL5) : débits des relevés de FCI ou Chelsy jugés contre les fichiers de la société ; null = pas de relevés configurés
  * @param {any} at @param {any} soc @param {number} an @param {Map<string, any>} lus @param {Record<string, string>} decisions @param {any} [lire] */
 export async function debitsSociete(at, soc, an, lus, decisions, lire = null, deps = /** @type {{ paypal?: () => Promise<any>, aujourdhui?: string, decisionsLmnp?: any, recusDons?: any, controles?: () => Promise<any[] | undefined> }} */ ({})) {
@@ -437,8 +458,7 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
     const pj = !!(pp.juge && pp.juge.bloquant) || !!(pp.illisibles || []).length || (pp.etat === 'lu' && !pp.juge);
     return { juge: { ...juge, lignes: undefined, paypal: pp, bloquantDebits: juge.bloquant || pj, bloquant: juge.bloquant || pj || (pp.du && pp.etat !== 'lu'), consigne: juge.voirLmnp.aJustifier ? `${juge.voirLmnp.aJustifier} débit(s) des comptes perso à justifier dans l'outil LMNP (etat_lmnp, banque) : decider_lmnp accepte « perso ».` : undefined }, erreurs: [] };
   }
-  const { FCI, CHELSY } = await import('./_config.js');
-  const rcfg = /** @type {any} */ ({ fci: FCI, chelsy: CHELSY })[soc.id]?.releves;
+  const rcfg = /** @type {any} */ ((await import('./_config.js')).chiffresSociete(soc.id))?.releves; // 07/12 (T13) : toute société tenue des réglages
   if (!rcfg) return { juge: null, erreurs: [] };
   const { relevesComptes, lireReleveCA } = await import('./_releves.js');
   const parCompte = await (lire || relevesComptes)(at, rcfg, an);
@@ -468,7 +488,7 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
   // récurrence décembre → janvier (COL20) : api/_gestion_debits.js › releveDecembre
   const precedent = await (await import('./_gestion_debits.js')).releveDecembre({ at, rcfg, an, operations, regles: [...regles, ...(rcfg.regles || [])], decisions, lire });
   const generique = (await import('./_case_generique.js')).resumeGenerique({ lignes: juge.lignes, operations, couverture, rcfg, docs: soc.groupes.flatMap((gr) => gr.docs), an, societe: soc.nom, maintenant: deps.aujourdhui ? Date.parse(deps.aujourdhui + 'T12:00:00Z') : Date.now(), precedent });
-  return { juge: { ...juge, lignes: undefined, entrees, generique, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || e.bloquant, consigne: juge.aJustifier.length ? 'Chaque débit « à justifier » : cherche son papier (chercher_document), sinon demande-le à Franck ; débit sans facture possible : decider_gestion avec cle = aJustifier[].cle et la raison prouvée.' : undefined }, erreurs };
+  return { juge: { ...juge, lignes: undefined, entrees, generique, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || e.bloquant, consigne: juge.aJustifier.length ? `Chaque débit « à justifier » : cherche son papier (chercher_document), sinon demande-le à ${PRENOM} ; débit sans facture possible : decider_gestion avec cle = aJustifier[].cle et la raison prouvée.` : undefined }, erreurs };
 }
 /** @param {any} at @param {{ societe?: string, an?: any, frais?: boolean }} [opts] @returns {Promise<any>} */
 export async function etatGestion(at, { societe, an, frais = false } = {}) {
@@ -487,13 +507,11 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   // années passées) partent en même temps (avant : l'une après l'autre, 10 s d'attente avant tout calcul). Même résultat ;
   // le chronomètre donne l'heure d'arrivée de chaque lecture (ms depuis le début).
   const fini = (k, p) => p.finally(() => top(k));
-  const pDossiers = fini(`dossiers OneDrive (${chemins.length})`, (async () => {
-    for (let i = 0; i < chemins.length; i += 8) { // 05/12 soir : 8 dossiers OneDrive à la fois (4 : 8 à 12 s)
-      const lot = chemins.slice(i, i + 8);
-      const r = await Promise.all(lot.map((ch) => fichiersDe(at, ch).catch((e) => { if (e.reconnect) throw e; return { fichiers: [], erreur: e.message }; })));
-      lot.forEach((ch, k) => lus.set(ch, r[k]));
-    }
-  })());
+  // 07/12 (« ce qui manque participations » coupé à 20 s chaque nuit) : un dossier suivi DANS un autre dossier suivi
+  // (« 131.Othenys (SAS)/Administratif » dans « 131.Othenys (SAS) ») était lu deux fois : il est pris dans la lecture du
+  // parent (même résultat : 5 niveaux sous chacun, dossiers « Archive » jamais lus). Participations : 14 lectures → 7.
+  // Sous-dossier pas retrouvé chez le parent (majuscules, accents) : relu seul (api/_lectures_dossiers.js), jamais « absent ».
+  const pDossiers = fini(`dossiers OneDrive (${chemins.length})`, lireDossiers(chemins, (ch, o) => fichiersDe(at, ch, o)).then((m) => { for (const c of chemins) lus.set(c, m.get(c)); }));
   // 04/12 (audit) : seul un fichier absent (404) vaut « aucune décision » ; une lecture en échec est dite (erreursLecture).
   // Les décisions « une fois » (…|unique) des autres années valent aussi pour celle-ci (comme decisionsCorrigees du LMNP).
   const erreursDecisions = [];
@@ -509,7 +527,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   let notesErreur = null;
   const pNotes = fini('chiffres connus', import('./_souvenirs.js').then((m) => m.etatLire('chiffres_connus')).catch((e) => { notesErreur = (e && e.message) || 'erreur'; return {}; }));
   // relevés bancaires des débits (COL5) : ne dépendent pas des fichiers, lus pendant ce temps (perso : pointage LMNP, inchangé)
-  const rcfg = soc.id === 'perso' ? null : await import('./_config.js').then((m) => /** @type {any} */ ({ fci: m.FCI, chelsy: m.CHELSY })[soc.id]?.releves);
+  const rcfg = soc.id === 'perso' ? null : await import('./_config.js').then((m) => /** @type {any} */ (m.chiffresSociete(soc.id))?.releves);
   const pReleves = rcfg ? import('./_releves.js').then((m) => m.relevesComptes(at, rcfg, an)) : null;
   if (pReleves) pReleves.catch(() => {}); // attendu plus bas ; jamais de rejet « non suivi » si une autre lecture casse avant
   // 07/12 (COL21) : contrôles des factures (devise, fichiers disparus), lus pendant le reste
@@ -531,7 +549,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
     fini('relevés (COL12)', relevesPourBanque(at, soc, an, lus)),
     fini('débits jugés (COL5)', debitsSociete(at, soc, an, lus, decisions, pReleves ? () => pReleves : null, { controles: () => pCtl }))
   ]);
-  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, persoNotes, fiches, banque), ...(jugeBanque ? { banque: jugeBanque } : {}), ...(doublons.length ? { doublons } : {}), fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches ? fiches.size : 0 }, ...(fichesErreur ? { sourcesNonLues: [messageFiches(fichesErreur)], fiable: false } : {}), verifDemandes: { mails: envois.length, erreur: envoisErreur, ...(envoisCoupe ? { coupe: true } : {}) }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, ...(notesErreur ? { verifNotes: { erreur: notesErreur } } : {}) });
+  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, persoNotes, fiches, banque), ...(jugeBanque ? { banque: jugeBanque } : {}), ...(doublons.length ? { doublons } : {}), fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches ? fiches.size : 0 }, ...(fichesErreur ? { sourcesNonLues: [messageFiches(fichesErreur)], fiable: false } : {}), verifDemandes: { mails: envois.length, erreur: envoisErreur, ...(envoisCoupe ? { coupe: true } : {}) }, maj: new Date().toISOString(), premiereAnnee: CONFIG_GESTION.premiereAnnee || null, attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, ...(notesErreur ? { verifNotes: { erreur: notesErreur } } : {}) });
   if (soc.id === 'perso') {
     const anciens = await /** @type {Promise<any[]>} */ (pAnciens);
     if (erreursAnciens) data.erreursLectureAnciens = erreursAnciens; // audit 9
@@ -554,6 +572,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   if (!notesErreur && !partoutErreur && !envoisErreur && !fichesErreur && !data.erreursLecture.length) caches.set(cle, { t: Date.now(), data }); else caches.delete(cle);
   return data;
 }
+export { etatClassement } from './_boite_classement.js'; // 07/12 (point 2) : état léger pour la question « c'est quoi ? »
 // 05/12 (faille A09) : un chiffre lu dans un document n'est sûr qu'après une seconde lecture indépendante (montant_relu).
 // Sans seconde lecture : noté mais marqué « à relire » ; deux lectures différentes : refusé, rien n'est enregistré.
 /** @param {Record<string, any>} notes */
@@ -603,9 +622,9 @@ export async function noterChiffre(a, souvenirs = null) {
       const avant = await m.etatLire('chiffres_connus'), sansSigne = (x) => Math.abs(Number(x));
       const notesAn = (avant || {})[`annee${an}`] || [];
       const prouveeAvant = notesAn.find((x) => memeCle(x) && noteProuvee(x));
-      if (!decisionF && prouveeAvant && prouveeAvant.decision && !(prouveeAvant.conflit && prouveeAvant.conflit.prouve) && (prouveeAvant.decision.ecarte || []).some((x) => sansSigne(x) === sansSigne(montant))) return { ok: true, an, libelle, montant, cle, prouve: false, deja_tranche: true, garde: prouveeAvant.montant, consigne: `Déjà tranché par Franck dans l’appli (${prouveeAvant.decision.date}) : ${prouveeAvant.montant} € gardé, ${montant} € écarté. Rien n’est changé.` };
+      if (!decisionF && prouveeAvant && prouveeAvant.decision && !(prouveeAvant.conflit && prouveeAvant.conflit.prouve) && (prouveeAvant.decision.ecarte || []).some((x) => sansSigne(x) === sansSigne(montant))) return { ok: true, an, libelle, montant, cle, prouve: false, deja_tranche: true, garde: prouveeAvant.montant, consigne: `Déjà tranché par ${PRENOM} dans l’appli (${prouveeAvant.decision.date}) : ${prouveeAvant.montant} € gardé, ${montant} € écarté. Rien n’est changé.` };
       if (decisionF && !(prouveeAvant && valeursAuChoix(prouveeAvant).some((x) => sansSigne(x) === sansSigne(montant)))) return { erreur: `decision_franck refusée : elle sert seulement à proposer l’une des valeurs prouvées d’un conflit ou d’une décision (${prouveeAvant && valeursAuChoix(prouveeAvant).length ? valeursAuChoix(prouveeAvant).join(' € / ') + ' €' : 'aucun conflit'})` };
-      if (decisionF) { await m.etatEcrire('chiffres_connus', proposerDans(avant, { an, cle, libelle, montant, texte: decisionF, date: aujourdhuiParis() })); return { ok: true, an, libelle, montant, cle, prouve: false, propose: true, a_faire_voir: true, consigne: 'Proposition rangée dans « à faire voir à Franck » : rien n’est tranché. Seul Franck choisit, d’un clic dans l’appli (page Gestion, « Deux valeurs prouvées »).' }; }
+      if (decisionF) { await m.etatEcrire('chiffres_connus', proposerDans(avant, { an, cle, libelle, montant, texte: decisionF, date: aujourdhuiParis() })); return { ok: true, an, libelle, montant, cle, prouve: false, propose: true, a_faire_voir: true, consigne: `Proposition rangée dans « à faire voir à ${PRENOM} » : rien n’est tranché. Seul ${PRENOM} choisit, d’un clic dans l’appli (page Gestion, « Deux valeurs prouvées »).` }; }
       // 4e relecture : 2e lecture « hors libellé » de la même pièce → « à faire voir à Franck », plus relancée
       const e2 = preuve && preuve.hors_libelle && notesAn.some((x) => memeCle(x) && sansSigne(x.montant) === sansSigne(montant) && x.preuve && x.preuve.hors_libelle && x.preuve.empreinte === preuve.empreinte) ? { ...entree, a_faire_voir: true, hors_libelle: true } : entree;
       // 06/12 (V1, relectures) : une écriture non prouvée ne remplace jamais une valeur prouvée d'un autre montant : refusée
@@ -618,9 +637,9 @@ export async function noterChiffre(a, souvenirs = null) {
         const gardee = ((relue || {})[`annee${an}`] || []).find(memeCle);
         const prouve = noteProuvee(gardee); // ce qui est vraiment gardé (preuve d'avant conservée pour le même montant)
         // 3e et 4e relectures : pièces prouvées en désaccord (2 ou plus) : rien n'est écrasé, la case passe « à revérifier »
-        if (gardee && gardee.conflit && gardee.conflit.prouve) { const v = valeursEnConflit(gardee); return { ok: true, an, libelle, montant, cle, prouve: false, a_reverifier: true, conflit: { valeurs: v, garde: gardee.montant, source: gardee.source }, consigne: `${v.length} pièces prouvées disent ${v.join(' € / ')} € : rien n’est écrasé, la case est « à revérifier ». Fais-le voir à Franck : il choisit d’un clic dans l’appli (page Gestion) ; noter_chiffre avec decision_franck ne fait que proposer.` }; }
-        if (noteAFaireVoir(gardee)) return { ok: true, an, libelle, montant, cle, prouve: false, decision_proposee: gardee.hors_libelle ? 'montant trouvé hors de son libellé (2 lectures), à faire voir à Franck' : 'illisible, à faire voir à Franck', consigne: 'Le chiffre ne peut pas être prouvé par Mon QG. Dis à Franck de le vérifier sur la pièce ; il n’est plus relancé à la relecture.' };
-        const consigne = prouve ? null : !(gardee && gardee.relu) ? CONSIGNE_RELIRE : gardee.preuve && gardee.preuve.hors_libelle ? `Montant trouvé dans la pièce mais pas à côté du code de la case ni du libellé « ${libelle} » : gardé « non vérifié ». Donne le libellé exact de la pièce (ou le code de la case, ex. 1GB) ; une 2e lecture hors libellé le passe « à faire voir à Franck ».` : 'Chiffre gardé « non vérifié » (V1) : rappelle noter_chiffre avec source = nom de la pièce et empreinte rendue par lire_piece_jointe, sinon il ne met aucune case au vert.';
+        if (gardee && gardee.conflit && gardee.conflit.prouve) { const v = valeursEnConflit(gardee); return { ok: true, an, libelle, montant, cle, prouve: false, a_reverifier: true, conflit: { valeurs: v, garde: gardee.montant, source: gardee.source }, consigne: `${v.length} pièces prouvées disent ${v.join(' € / ')} € : rien n’est écrasé, la case est « à revérifier ». Fais-le voir à ${PRENOM} : il choisit d’un clic dans l’appli (page Gestion) ; noter_chiffre avec decision_franck ne fait que proposer.` }; }
+        if (noteAFaireVoir(gardee)) return { ok: true, an, libelle, montant, cle, prouve: false, decision_proposee: gardee.hors_libelle ? `montant trouvé hors de son libellé (2 lectures), à faire voir à ${PRENOM}` : `illisible, à faire voir à ${PRENOM}`, consigne: `Le chiffre ne peut pas être prouvé par Mon QG. Dis à ${PRENOM} de le vérifier sur la pièce ; il n’est plus relancé à la relecture.` };
+        const consigne = prouve ? null : !(gardee && gardee.relu) ? CONSIGNE_RELIRE : gardee.preuve && gardee.preuve.hors_libelle ? `Montant trouvé dans la pièce mais pas à côté du code de la case ni du libellé « ${libelle} » : gardé « non vérifié ». Donne le libellé exact de la pièce (ou le code de la case, ex. 1GB) ; une 2e lecture hors libellé le passe « à faire voir à ${PRENOM} ».` : 'Chiffre gardé « non vérifié » (V1) : rappelle noter_chiffre avec source = nom de la pièce et empreinte rendue par lire_piece_jointe, sinon il ne met aucune case au vert.';
         return { ok: true, an, libelle, montant, cle, prouve, ...(gardee && gardee.relu ? { relu: true } : { a_relire: true }), ...(consigne ? { consigne } : {}) };
       }
     }

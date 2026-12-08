@@ -8,7 +8,10 @@ export async function g(at, url) {
     const r = await fetch(url.startsWith('http') ? url : G + url, { headers: { Authorization: 'Bearer ' + at } });
     if (r.status === 401 || r.status === 403) { throw Object.assign(new Error('Accès OneDrive refusé'), { reconnect: true }); }
     if (r.status === 404) return null;
-    if (r.status === 429 || r.status >= 500) { await new Promise((ok) => setTimeout(ok, 600 * (essai + 1))); continue; }
+    // 07/12 : OneDrive qui demande d'attendre (429, « Retry-After » en secondes) : attente demandée suivie, 5 s au plus
+    // (avant : 0,6 puis 1,2 s, trop court sous une lecture lourde = « OneDrive ne répond pas » = lecture incomplète)
+    if ((r.status === 429 || r.status >= 500) && essai < 2) { const ra = Number(r.headers && r.headers.get && r.headers.get('retry-after')); await new Promise((ok) => setTimeout(ok, ra > 0 ? Math.min(5000, ra * 1000) : 600 * (essai + 1))); continue; }
+    if (r.status === 429 || r.status >= 500) break; // 07/12 (relecture) : pas d'attente inutile après le dernier essai
     if (!r.ok) throw new Error('OneDrive a répondu ' + r.status);
     return r.json();
   }

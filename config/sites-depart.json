@@ -1,5 +1,7 @@
 {
- "_note": "Liste de départ des sites (tableau de Franck v7 du 06/12/2026, sans aucun mot de passe). Chargée une seule fois, tant que la liste de l'outil est vide ; ensuite seule l'outil fait foi. EDF (n°4) et Matera (n°14) retirés le 06/12 ; Bolt (48-49) et Uber (50-51) regroupés.",
+ "_note": "Liste de départ des sites (tableau de Franck v7 du 06/12/2026, sans aucun mot de passe). Chargée une seule fois, tant que la liste de l'outil est vide ; ensuite seule l'outil fait foi. EDF (n°4) et Matera (n°14) retirés le 06/12 ; Bolt (48-49) et Uber (50-51) regroupés. 07/12 : 14 adresses de connexion vides remplies d'après les pages officielles (champ « sources.connexion » : valeur, source = lecture de site datée, date, méthode, règle V1), Bolt laissé vide avec sa raison (« sources.connexion_vide »). 07/12 : « Mail qui reçoit » (champ « mail » : valeur = destinataire d’un mail réellement reçu, source = id du mail, expéditeur, destinataire et date, règle V1 ; jamais l’identifiant) ; sans mail sûr : « mail_vide » avec la raison. Recherche dans la mémoire de Mon QG (mails reçus de fchelli@altedis.com), jamais dans Gmail. Relecture du 07/12 : un mail ne prouve l’adresse que s’il vient du compte (source.nature : facture, reçu, relevé, avis, alerte de connexion, document disponible), de son expéditeur réel (jamais un transfert) et du même service ; publicités et autres services refusés (n° 11, 12, 13, 19, 27, 30, 31, 40 remis à vide avec la raison). Une source douteuse porte « aVerifier » et n’est jamais verte (n° 17, 50). 3e relecture du 07/12 : objet du mail = nature déclarée, réponses et transferts refusés, envois en masse (infos., e., email.) et domaines de Franck refusés, alertes de connexion des jours d’essais du robot (depuis le 06/12) refusées (n° 5, 9, 18, 22, 25, 29, 34 remis à vide) ; source « site » : valeur = adresse lue sur la page (même site) ou « adresse_lue » (n° 31) ; n° 35 à vérifier.",
+ "ajouteLe": "2026-12-06T19:00:00.000Z",
+ "essaisRobotDepuis": "2026-12-06",
  "sites": [
   {
    "n": 1,
@@ -11,7 +13,8 @@
     "module": "lmnp:arles",
     "paiement": "Bunq arles"
    },
-   "description": "Électricité Arles"
+   "description": "Électricité Arles",
+   "mail_vide": "mails OHM trouvés (lettre d’information du 19/11/2026 sur fchelli@altedis.com) mais aucun ne dit de quel compte OHM il s’agit (Arles ou Courbevoie) : rien de sûr pour ce compte"
   },
   {
    "n": 2,
@@ -23,7 +26,8 @@
     "module": "lmnp:courbevoie",
     "paiement": "Bunq courbevoie (Courbevoie) ; à relever (Saint-Maurice)"
    },
-   "description": "Électricité Courbevoie ; Électricité Saint-Maurice"
+   "description": "Électricité Courbevoie ; Électricité Saint-Maurice",
+   "mail_vide": "mails OHM trouvés (lettre d’information du 19/11/2026 sur fchelli@altedis.com) mais aucun ne dit de quel compte OHM il s’agit (Arles ou Courbevoie) : rien de sûr pour ce compte"
   },
   {
    "n": 5,
@@ -35,7 +39,8 @@
     "module": "lmnp:arles",
     "paiement": ""
    },
-   "description": "Eau"
+   "description": "Eau",
+   "mail_vide": "seul mail retenu envoyé par une adresse d’envoi en masse (contact@infos.saurclient.fr) : refusé par la règle des expéditeurs publicitaires (infos., e., email.)"
   },
   {
    "n": 6,
@@ -47,7 +52,21 @@
     "module": "lmnp:courbevoie",
     "paiement": "Bunq courbevoie"
    },
-   "description": "Internet / mobile Courbevoie"
+   "description": "Internet / mobile Courbevoie",
+   "mail": {
+    "valeur": "fchelli@altedis.com",
+    "source": {
+     "type": "mail",
+     "id": "AAMkADFhMjFmNTkyLTc0OGQtNGJjNi1hNDYzLTc1OTFiOTdmMzQ4OABGAAAAAAAHK835-36qQ7UPuWWkz343BwCJKPLUCwo5Q6o7n5MkAfgjAAAAAAEMAACJKPLUCwo5Q6o7n5MkAfgjAAUHxk-PAAA=",
+     "de": "noreply@orange.com",
+     "a": "fchelli@altedis.com",
+     "recu_le": "2026-11-21",
+     "objet": "Votre facture Internet est arrivée",
+     "nature": "facture"
+    },
+    "date": "2026-12-07",
+    "methode": "destinataire du mail reçu le 21/11/2026 à 12:10 de noreply@orange.com"
+   }
   },
   {
    "n": 7,
@@ -59,7 +78,21 @@
     "module": "lmnp:arles",
     "paiement": "Bunq Arles"
    },
-   "description": "Internet / mobile Arles"
+   "description": "Internet / mobile Arles",
+   "mail": {
+    "valeur": "fchelli@altedis.com",
+    "source": {
+     "type": "mail",
+     "id": "AAMkADFhMjFmNTkyLTc0OGQtNGJjNi1hNDYzLTc1OTFiOTdmMzQ4OABGAAAAAAAHK835-36qQ7UPuWWkz343BwCJKPLUCwo5Q6o7n5MkAfgjAAAAAAEMAACJKPLUCwo5Q6o7n5MkAfgjAAUHxlBTAAA=",
+     "de": "facture@sfr.fr",
+     "a": "fchelli@altedis.com",
+     "recu_le": "2026-11-23",
+     "objet": "[RED] Votre facture RED fixe de novembre 2026",
+     "nature": "facture"
+    },
+    "date": "2026-12-07",
+    "methode": "destinataire du mail reçu le 23/11/2026 à 07:28 de facture@sfr.fr"
+   }
   },
   {
    "n": 8,
@@ -71,7 +104,21 @@
     "module": "lmnp:saintmaurice",
     "paiement": ""
    },
-   "description": "Box et mobile"
+   "description": "Box et mobile",
+   "mail": {
+    "valeur": "fchelli@altedis.com",
+    "source": {
+     "type": "mail",
+     "id": "AAMkADFhMjFmNTkyLTc0OGQtNGJjNi1hNDYzLTc1OTFiOTdmMzQ4OABGAAAAAAAHK835-36qQ7UPuWWkz343BwCJKPLUCwo5Q6o7n5MkAfgjAAAAAAEMAACJKPLUCwo5Q6o7n5MkAfgjAAUODcjdAAA=",
+     "de": "info-abonne@freetelecom.fr",
+     "a": "fchelli@altedis.com",
+     "recu_le": "2026-12-03",
+     "objet": "Votre facture Freebox est disponible",
+     "nature": "facture"
+    },
+    "date": "2026-12-07",
+    "methode": "destinataire du mail reçu le 03/12/2026 à 14:01 de info-abonne@freetelecom.fr"
+   }
   },
   {
    "n": 9,
@@ -83,7 +130,8 @@
     "module": "lmnp:saintmaurice",
     "paiement": ""
    },
-   "description": "Réservations Saint-Maurice"
+   "description": "Réservations Saint-Maurice",
+   "mail_vide": "seul mail retenu : une alerte de connexion du 07/12/2026, jour de nos propres essais du robot : pas une preuve"
   },
   {
    "n": 10,
@@ -95,7 +143,21 @@
     "module": "lmnp:courbevoie",
     "paiement": ""
    },
-   "description": "Réservations (CS869510)"
+   "description": "Réservations (CS869510)",
+   "mail": {
+    "valeur": "fchelli@altedis.com",
+    "source": {
+     "type": "mail",
+     "id": "AAMkADFhMjFmNTkyLTc0OGQtNGJjNi1hNDYzLTc1OTFiOTdmMzQ4OABGAAAAAAAHK835-36qQ7UPuWWkz343BwCJKPLUCwo5Q6o7n5MkAfgjAAAAAAEMAACJKPLUCwo5Q6o7n5MkAfgjAAUODcjYAAA=",
+     "de": "automated@airbnb.com",
+     "a": "fchelli@altedis.com",
+     "recu_le": "2026-12-03",
+     "objet": "Nous avons envoyé un versement",
+     "nature": "avis de versement"
+    },
+    "date": "2026-12-07",
+    "methode": "destinataire du mail reçu le 03/12/2026 à 12:40 de automated@airbnb.com"
+   }
   },
   {
    "n": 11,
@@ -107,7 +169,8 @@
     "module": "lmnp:saintmaurice",
     "paiement": ""
    },
-   "description": "Réservations"
+   "description": "Réservations",
+   "mail_vide": "seul mail trouvé : une publicité d’Abritel (abritel@mk.abritel.fr, 21/11/2026), pas un mail du compte : aucun mail sûr"
   },
   {
    "n": 12,
@@ -119,7 +182,8 @@
     "module": "lmnp:courbevoie",
     "paiement": ""
    },
-   "description": "Gestion Courbevoie"
+   "description": "Gestion Courbevoie",
+   "mail_vide": "seul mail trouvé : un ticket d’assistance Cleerz (recap@updates.cleerz.com, 06/12/2026), pas une facture, un relevé ni un document du compte"
   },
   {
    "n": 13,
@@ -131,7 +195,8 @@
     "module": "lmnp:saintmaurice",
     "paiement": ""
    },
-   "description": "Syndic Saint-Maurice"
+   "description": "Syndic Saint-Maurice",
+   "mail_vide": "seul mail trouvé : un échange avec le syndic (csar@etcgestion.fr, 10/02/2026), pas un mail du compte Orchestra"
   },
   {
    "n": 15,
@@ -143,31 +208,59 @@
     "module": "fci",
     "paiement": ""
    },
-   "description": "Compte FCI"
+   "description": "Compte FCI",
+   "mail_vide": "mails du Crédit Agricole d’Ile-de-France trouvés (05/12/2026, sur fchelli@altedis.com) mais aucun ne dit de quel compte il s’agit (FCI, Perso ou Chelsy) : rien de sûr pour ce compte"
   },
   {
    "n": 16,
    "fiche": {
     "site": "Crédit Agricole Perso",
-    "connexion": "",
+    "connexion": "https://espace-client.credit-agricole.fr/ca-paris/particulier",
     "identifiant": "44552960001",
     "mode": "Validation tel",
     "module": "perso",
     "paiement": ""
    },
-   "description": "Compte perso"
+   "description": "Compte perso",
+   "sources": {
+    "connexion": {
+     "valeur": "https://espace-client.credit-agricole.fr/ca-paris/particulier",
+     "source": {
+      "type": "site",
+      "site": "https://www.credit-agricole.fr/ca-paris/particulier.html",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "bouton « Me connecter » de la page Particulier du Crédit Agricole d’Ile-de-France (ca-paris, caisse du relevé FCI), lu le 07/12/2026"
+    }
+   },
+   "mail_vide": "mails du Crédit Agricole d’Ile-de-France trouvés (05/12/2026, sur fchelli@altedis.com) mais aucun ne dit de quel compte il s’agit (FCI, Perso ou Chelsy) : rien de sûr pour ce compte"
   },
   {
    "n": 17,
    "fiche": {
     "site": "Crédit Agricole Chelsy Invest",
-    "connexion": "",
+    "connexion": "https://espace-client.credit-agricole.fr/ca-paris/professionnel",
     "identifiant": "60305135245",
     "mode": "Validation tel",
     "module": "chelsy",
     "paiement": ""
    },
-   "description": "Compte Chelsy Invest"
+   "description": "Compte Chelsy Invest",
+   "sources": {
+    "connexion": {
+     "valeur": "https://espace-client.credit-agricole.fr/ca-paris/professionnel",
+     "source": {
+      "type": "site",
+      "site": "https://www.credit-agricole.fr/ca-paris/professionnel.html",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "bouton « Me connecter » de la page Professionnel du Crédit Agricole d’Ile-de-France, lu le 07/12/2026 ; espace professionnel supposé pour une société : à vérifier au passage",
+     "aVerifier": "espace professionnel supposé pour la société Chelsy Invest (page Professionnel du Crédit Agricole) : à vérifier au passage"
+    }
+   },
+   "mail_vide": "mails du Crédit Agricole d’Ile-de-France trouvés (05/12/2026, sur fchelli@altedis.com) mais aucun ne dit de quel compte il s’agit (FCI, Perso ou Chelsy) : rien de sûr pour ce compte"
   },
   {
    "n": 18,
@@ -179,7 +272,8 @@
     "module": "lmnp:banques",
     "paiement": ""
    },
-   "description": "Montévrain, Le Havre"
+   "description": "Montévrain, Le Havre",
+   "mail_vide": "seul mail retenu envoyé par une adresse d’envoi en masse (lcl@infos.lcl.fr) : refusé par la règle des expéditeurs publicitaires (infos., e., email.)"
   },
   {
    "n": 19,
@@ -191,7 +285,8 @@
     "module": "lmnp:banques",
     "paiement": ""
    },
-   "description": "Prêt Saint-Maurice"
+   "description": "Prêt Saint-Maurice",
+   "mail_vide": "seul mail trouvé : une réponse de la BRED à un mail de Franck (14/11/2026), pas un mail du compte (relevé, document, alerte)"
   },
   {
    "n": 20,
@@ -203,7 +298,8 @@
     "module": "perso",
     "paiement": ""
    },
-   "description": "Compte"
+   "description": "Compte",
+   "mail_vide": "aucun mail trouvé"
   },
   {
    "n": 21,
@@ -215,7 +311,21 @@
     "module": "lmnp:banques",
     "paiement": ""
    },
-   "description": "Sous-comptes par bien"
+   "description": "Sous-comptes par bien",
+   "mail": {
+    "valeur": "fchelli@altedis.com",
+    "source": {
+     "type": "mail",
+     "id": "AAMkADFhMjFmNTkyLTc0OGQtNGJjNi1hNDYzLTc1OTFiOTdmMzQ4OABGAAAAAAAHK835-36qQ7UPuWWkz343BwCJKPLUCwo5Q6o7n5MkAfgjAAAAAAEMAACJKPLUCwo5Q6o7n5MkAfgjAAUOwFXMAAA=",
+     "de": "noreply@bunq.com",
+     "a": "fchelli@altedis.com",
+     "recu_le": "2026-12-05",
+     "objet": "Avertissement de sécurité important",
+     "nature": "alerte de connexion"
+    },
+    "date": "2026-12-07",
+    "methode": "destinataire du mail reçu le 05/12/2026 à 21:41 de noreply@bunq.com"
+   }
   },
   {
    "n": 22,
@@ -227,7 +337,8 @@
     "module": "perso",
     "paiement": ""
    },
-   "description": "Compte"
+   "description": "Compte",
+   "mail_vide": "seuls mails trouvés : « nouveau message de la part de N26 » (05/12/2026, plusieurs le même jour), dont le contenu n’est lisible que dans l’appli : lien avec le compte non prouvé"
   },
   {
    "n": 23,
@@ -239,7 +350,8 @@
     "module": "perso",
     "paiement": ""
    },
-   "description": "Compte"
+   "description": "Compte",
+   "mail_vide": "aucun mail trouvé"
   },
   {
    "n": 24,
@@ -251,7 +363,21 @@
     "module": "fci",
     "paiement": ""
    },
-   "description": "Paiements en ligne"
+   "description": "Paiements en ligne",
+   "mail": {
+    "valeur": "fchelli@altedis.com",
+    "source": {
+     "type": "mail",
+     "id": "AAkALgAAAAAAHYQDEapmEc2byACqAC-EWg0AiSjy1AsKOUOqO5_TJAH4IwAEuqPdBAAA",
+     "de": "service@paypal.fr",
+     "a": "fchelli@altedis.com",
+     "recu_le": "2026-07-27",
+     "objet": "Reçu de votre paiement PayPal",
+     "nature": "reçu"
+    },
+    "date": "2026-12-07",
+    "methode": "destinataire du mail reçu le 27/07/2026 à 14:48 de service@paypal.fr"
+   }
   },
   {
    "n": 25,
@@ -263,7 +389,8 @@
     "module": "perso",
     "paiement": ""
    },
-   "description": "Crypto"
+   "description": "Crypto",
+   "mail_vide": "seul mail retenu : une alerte de connexion du 07/12/2026, jour de nos propres essais du robot : pas une preuve"
   },
   {
    "n": 26,
@@ -275,31 +402,58 @@
     "module": "fci",
     "paiement": ""
    },
-   "description": "Cotisations gérant FCI"
+   "description": "Cotisations gérant FCI",
+   "mail_vide": "aucun mail trouvé de l’Urssaf elle-même (seulement des transferts du cabinet comptable)"
   },
   {
    "n": 27,
    "fiche": {
     "site": "Impôts pro",
-    "connexion": "",
+    "connexion": "https://cfspro.impots.gouv.fr/mire/accueil.do",
     "identifiant": "fchelli@altedis.com",
     "mode": "Jamais par le robot (SEC3)",
     "module": "fci",
     "paiement": ""
    },
-   "description": "Impôts FCI / Chelsy"
+   "description": "Impôts FCI / Chelsy",
+   "sources": {
+    "connexion": {
+     "valeur": "https://cfspro.impots.gouv.fr/mire/accueil.do",
+     "source": {
+      "type": "site",
+      "site": "https://www.impots.gouv.fr/accueil",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "lien « Votre espace professionnel » de l’accueil impots.gouv.fr, lu le 07/12/2026 ; affichée seulement, le robot ne s’y connecte jamais (SEC3)"
+    }
+   },
+   "mail_vide": "seul mail trouvé : un transfert du 03/12/2026 (en-tête du mail de la DGFiP recopié) : l’expéditeur réel n’est pas la DGFiP, pas une preuve"
   },
   {
    "n": 28,
    "fiche": {
     "site": "Impôts particulier",
-    "connexion": "",
+    "connexion": "https://cfspart.impots.gouv.fr/",
     "identifiant": "0866665206008",
     "mode": "Jamais par le robot (SEC3)",
     "module": "perso",
     "paiement": ""
    },
-   "description": "Impôts perso"
+   "description": "Impôts perso",
+   "sources": {
+    "connexion": {
+     "valeur": "https://cfspart.impots.gouv.fr/",
+     "source": {
+      "type": "site",
+      "site": "https://www.impots.gouv.fr/accueil",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "lien « Votre espace particulier » de l’accueil impots.gouv.fr, lu le 07/12/2026 ; affichée seulement, le robot ne s’y connecte jamais (SEC3)"
+    }
+   },
+   "mail_vide": "aucun mail trouvé"
   },
   {
    "n": 29,
@@ -311,7 +465,8 @@
     "module": "perso",
     "paiement": ""
    },
-   "description": "Allocation"
+   "description": "Allocation",
+   "mail_vide": "seul mail retenu envoyé par une adresse d’envoi en masse (nepasrepondre@email.francetravail.fr) : refusé par la règle des expéditeurs publicitaires (infos., e., email.)"
   },
   {
    "n": 30,
@@ -323,19 +478,34 @@
     "module": "fci",
     "paiement": ""
    },
-   "description": "Greffe"
+   "description": "Greffe",
+   "mail_vide": "mails « Tribunal Digital » (autre service) sur fchelli@altedis.com ; seul reçu Infogreffe trouvé (08/10/2024) envoyé à adm@altedis.com : à confirmer par Franck"
   },
   {
    "n": 31,
    "fiche": {
     "site": "Fideliance",
-    "connexion": "",
+    "connexion": "https://customer.mycompanyfiles.fr/Auth/Login",
     "identifiant": "",
     "mode": "Reçu par mail",
     "module": "fci",
     "paiement": ""
    },
-   "description": "Cabinet comptable"
+   "description": "Cabinet comptable",
+   "sources": {
+    "connexion": {
+     "valeur": "https://customer.mycompanyfiles.fr/Auth/Login",
+     "source": {
+      "type": "site",
+      "site": "https://www.fideliance.fr/portail-de-connexion-mycompanyfiles/",
+      "lu_le": "2026-12-07",
+      "adresse_lue": "https://customer.mycompanyfiles.fr/Auth/Login"
+     },
+     "date": "2026-12-07",
+     "methode": "lien « client » du portail MyFideliance de fideliance.fr (l’espace client est hébergé par MyCompanyFiles), lu le 07/12/2026"
+    }
+   },
+   "mail_vide": "seulement des échanges avec la collaboratrice de Fideliance (v.soubrier@crowe-fideliance.fr), pas un mail du compte mycompanyfiles"
   },
   {
    "n": 32,
@@ -347,7 +517,8 @@
     "module": "perso",
     "paiement": ""
    },
-   "description": "Assurance"
+   "description": "Assurance",
+   "mail_vide": "aucun mail de l’espace client trouvé (seule une publicité axa.fr du 24/04/2023)"
   },
   {
    "n": 33,
@@ -359,7 +530,21 @@
     "module": "perso",
     "paiement": ""
    },
-   "description": "PER et prévoyance"
+   "description": "PER et prévoyance",
+   "mail": {
+    "valeur": "fchelli@altedis.com",
+    "source": {
+     "type": "mail",
+     "id": "AAMkADFhMjFmNTkyLTc0OGQtNGJjNi1hNDYzLTc1OTFiOTdmMzQ4OABGAAAAAAAHK835-36qQ7UPuWWkz343BwCJKPLUCwo5Q6o7n5MkAfgjAAAAAAEMAACJKPLUCwo5Q6o7n5MkAfgjAAUP_-QdAAA=",
+     "de": "ag2rlamondiale@ag2rlamondiale.fr",
+     "a": "fchelli@altedis.com",
+     "recu_le": "2026-12-06",
+     "objet": "Un nouveau document « Avis d’échéance » est disponible",
+     "nature": "document disponible"
+    },
+    "date": "2026-12-07",
+    "methode": "destinataire du mail reçu le 06/12/2026 à 20:10 de ag2rlamondiale@ag2rlamondiale.fr"
+   }
   },
   {
    "n": 34,
@@ -371,43 +556,97 @@
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": "Abonnement ChatGPT FCI"
+   "description": "Abonnement ChatGPT FCI",
+   "mail_vide": "seul mail retenu : une alerte de connexion du 07/12/2026, jour de nos propres essais du robot : pas une preuve"
   },
   {
    "n": 35,
    "fiche": {
     "site": "Anthropic",
-    "connexion": "",
+    "connexion": "https://claude.ai/login",
     "identifiant": "chellifranck@gmail.com",
     "mode": "Reçu par mail",
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": "Abonnement Claude"
+   "description": "Abonnement Claude",
+   "sources": {
+    "connexion": {
+     "valeur": "https://claude.ai/login",
+     "source": {
+      "type": "site",
+      "site": "https://support.claude.com/en/articles/8325618-paid-plan-billing-faqs",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "aide officielle Claude : factures de l’abonnement dans claude.ai › Réglages › Facturation ; page de connexion claude.ai/login, lu le 07/12/2026",
+     "aVerifier": "l’adresse claude.ai/login n’est pas écrite sur la page d’aide lue (support.claude.com) : à vérifier au passage"
+    }
+   },
+   "mail": {
+    "valeur": "fchelli@altedis.com",
+    "source": {
+     "type": "mail",
+     "id": "AAkALgAAAAAAHYQDEapmEc2byACqAC-EWg0AiSjy1AsKOUOqO5_TJAH4IwAFB8fAYQAA",
+     "de": "invoice+statements@mail.anthropic.com",
+     "a": "fchelli@altedis.com",
+     "recu_le": "2026-11-23",
+     "objet": "Your receipt from Anthropic, PBC",
+     "nature": "reçu"
+    },
+    "date": "2026-12-07",
+    "methode": "destinataire du mail reçu le 23/11/2026 à 06:09 de invoice+statements@mail.anthropic.com"
+   }
   },
   {
    "n": 36,
    "fiche": {
     "site": "Vercel",
-    "connexion": "",
+    "connexion": "https://vercel.com/login",
     "identifiant": "chellifranck@gmail.com",
     "mode": "Mot de passe (code sur mail)",
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": "Hébergement Mon QG"
+   "description": "Hébergement Mon QG",
+   "sources": {
+    "connexion": {
+     "valeur": "https://vercel.com/login",
+     "source": {
+      "type": "site",
+      "site": "https://vercel.com/docs/pricing/understanding-my-invoice",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "page « Log in to Vercel » et aide officielle des factures Vercel, lues le 07/12/2026"
+    }
+   },
+   "mail_vide": "aucun mail trouvé"
   },
   {
    "n": 37,
    "fiche": {
     "site": "GitHub",
-    "connexion": "",
+    "connexion": "https://github.com/login",
     "identifiant": "fchelli@altedis.com",
     "mode": "Mot de passe",
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": "Code Mon QG"
+   "description": "Code Mon QG",
+   "sources": {
+    "connexion": {
+     "valeur": "https://github.com/login",
+     "source": {
+      "type": "site",
+      "site": "https://docs.github.com/billing/managing-your-github-billing-settings/adding-or-editing-a-payment-method",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "page « Sign in to GitHub » et aide officielle (Payment history, reçus), lues le 07/12/2026"
+    }
+   },
+   "mail_vide": "aucun mail trouvé"
   },
   {
    "n": 38,
@@ -419,7 +658,8 @@
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": "Microsoft 365"
+   "description": "Microsoft 365",
+   "mail_vide": "aucun mail rattachable au compte d’administration de FCI (seul un avis de sécurité Azure du 23/11/2026, compte non identifié)"
   },
   {
    "n": 39,
@@ -431,7 +671,8 @@
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": "Domaines"
+   "description": "Domaines",
+   "mail_vide": "aucun mail trouvé"
   },
   {
    "n": 40,
@@ -443,43 +684,83 @@
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": "Mail FCI"
+   "description": "Mail FCI",
+   "mail_vide": "seul mail trouvé : un avis WDRP du nom de domaine fci-consulting.fr (en@hostingerdomains.com, 17/04/2024), pas une facture ni un mail du compte Hostinger"
   },
   {
    "n": 41,
    "fiche": {
     "site": "Supabase",
-    "connexion": "",
+    "connexion": "https://supabase.com/dashboard/sign-in",
     "identifiant": "github",
     "mode": "Via GitHub",
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": ""
+   "description": "",
+   "sources": {
+    "connexion": {
+     "valeur": "https://supabase.com/dashboard/sign-in",
+     "source": {
+      "type": "site",
+      "site": "https://supabase.com/auth",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "lien « Sign in » du site Supabase (page « Sign in | Supabase Dashboard »), lu le 07/12/2026"
+    }
+   },
+   "mail_vide": "aucun mail du compte Supabase trouvé (seulement des liens de connexion d’une appli construite avec Supabase)"
   },
   {
    "n": 42,
    "fiche": {
     "site": "Make",
-    "connexion": "",
+    "connexion": "https://www.make.com/login",
     "identifiant": "chellifranck@gmail.com",
     "mode": "Mot de passe",
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": ""
+   "description": "",
+   "sources": {
+    "connexion": {
+     "valeur": "https://www.make.com/login",
+     "source": {
+      "type": "site",
+      "site": "https://www.make.com/login",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "page « Sign in | Make HQ » du site officiel, lue le 07/12/2026"
+    }
+   },
+   "mail_vide": "aucun mail trouvé"
   },
   {
    "n": 43,
    "fiche": {
     "site": "Airtable",
-    "connexion": "",
+    "connexion": "https://airtable.com/login",
     "identifiant": "chellifranck@gmail.com",
     "mode": "Compte Google",
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": ""
+   "description": "",
+   "sources": {
+    "connexion": {
+     "valeur": "https://airtable.com/login",
+     "source": {
+      "type": "site",
+      "site": "https://airtable.com/login",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "page « Sign in » du site officiel Airtable, lue le 07/12/2026"
+    }
+   },
+   "mail_vide": "aucun mail rattachable au compte Airtable (seul un message d’automatisation du 21/10/2026)"
   },
   {
    "n": 44,
@@ -491,31 +772,84 @@
     "module": "fci",
     "paiement": "Facturé à FCI"
    },
-   "description": ""
+   "description": "",
+   "mail_vide": "aucun mail de facture trouvé dans la boîte lue (seulement un mail de bienvenue de 2022)"
   },
   {
    "n": 45,
    "fiche": {
     "site": "Amazon",
-    "connexion": "",
+    "connexion": "https://www.amazon.fr/gp/css/order-history",
     "identifiant": "fchelli@altedis.com",
     "mode": "—",
     "module": "fci",
     "paiement": ""
    },
-   "description": ""
+   "description": "",
+   "sources": {
+    "connexion": {
+     "valeur": "https://www.amazon.fr/gp/css/order-history",
+     "source": {
+      "type": "site",
+      "site": "https://www.amazon.fr/gp/help/customer/display.html?nodeId=GRPUHK7RCNVRBURD",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "aide Amazon « Imprimer une facture » : page « Vos commandes », qui demande la connexion (Amazon n’a pas d’adresse de connexion stable sans paramètres), lue le 07/12/2026"
+    }
+   },
+   "mail": {
+    "valeur": "fchelli@altedis.com",
+    "source": {
+     "type": "mail",
+     "id": "AAMkADFhMjFmNTkyLTc0OGQtNGJjNi1hNDYzLTc1OTFiOTdmMzQ4OABGAAAAAAAHK835-36qQ7UPuWWkz343BwCJKPLUCwo5Q6o7n5MkAfgjAAAAAAEMAACJKPLUCwo5Q6o7n5MkAfgjAAUHxk-TAAA=",
+     "de": "confirmation-commande@amazon.fr",
+     "a": "fchelli@altedis.com",
+     "recu_le": "2026-11-21",
+     "objet": "Commandés : « by Amazon Papier Toilette,... »",
+     "nature": "reçu"
+    },
+    "date": "2026-12-07",
+    "methode": "destinataire du mail reçu le 21/11/2026 à 13:28 de confirmation-commande@amazon.fr"
+   }
   },
   {
    "n": 46,
    "fiche": {
     "site": "Navigo / IDF Mobilités",
-    "connexion": "",
+    "connexion": "https://mon-espace.iledefrance-mobilites.fr/",
     "identifiant": "fchelli@altedis.com",
     "mode": "Reçu par mail",
     "module": "fci",
     "paiement": ""
    },
-   "description": "Titres de transport FCI"
+   "description": "Titres de transport FCI",
+   "sources": {
+    "connexion": {
+     "valeur": "https://mon-espace.iledefrance-mobilites.fr/",
+     "source": {
+      "type": "site",
+      "site": "https://www.iledefrance-mobilites.fr/mon-compte",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "lien « Se connecter à mon compte Île-de-France Mobilités Connect » de la page officielle, lu le 07/12/2026"
+    }
+   },
+   "mail": {
+    "valeur": "fchelli@altedis.com",
+    "source": {
+     "type": "mail",
+     "id": "AAMkADFhMjFmNTkyLTc0OGQtNGJjNi1hNDYzLTc1OTFiOTdmMzQ4OABGAAAAAAAHK835-36qQ7UPuWWkz343BwCJKPLUCwo5Q6o7n5MkAfgjAAAAAAEMAACJKPLUCwo5Q6o7n5MkAfgjAAUOwFW-AAA=",
+     "de": "ne-pas-repondre@achat-titres.iledefrance-mobilites.fr",
+     "a": "fchelli@altedis.com",
+     "recu_le": "2026-12-05",
+     "objet": "Duplicata du Justificatif d’achat",
+     "nature": "reçu"
+    },
+    "date": "2026-12-07",
+    "methode": "destinataire du mail reçu le 05/12/2026 à 17:16 de ne-pas-repondre@achat-titres.iledefrance-mobilites.fr"
+   }
   },
   {
    "n": 47,
@@ -527,7 +861,8 @@
     "module": "lmnp:saintmaurice",
     "paiement": "Prélèvement BRED"
    },
-   "description": "Abonnement"
+   "description": "Abonnement",
+   "mail_vide": "aucun mail trouvé"
   },
   {
    "n": 48,
@@ -539,19 +874,41 @@
     "module": "fci",
     "paiement": "Prélèvement SG (perso) ; CA FCI (pro)"
    },
-   "description": "Courses perso et pro"
+   "description": "Courses perso et pro",
+   "sources": {
+    "connexion_vide": {
+     "raison": "aucune page web passager : l’aide Bolt donne les reçus dans l’appli seulement (Activité › trajet › reçu) ; adresse laissée vide",
+     "source": "https://bolt.eu/fr-be/support/articles/115002906933/",
+     "date": "2026-12-07"
+    }
+   },
+   "mail_vide": "aucun mail trouvé"
   },
   {
    "n": 50,
    "fiche": {
     "site": "Uber",
-    "connexion": "",
+    "connexion": "https://riders.uber.com/trips",
     "identifiant": "cf@fci-consulting.fr",
     "mode": "Appli seulement : mail sur cf@fci-consulting.fr",
     "module": "fci",
     "paiement": ""
    },
-   "description": "Courses perso et pro"
+   "description": "Courses perso et pro",
+   "sources": {
+    "connexion": {
+     "valeur": "https://riders.uber.com/trips",
+     "source": {
+      "type": "site",
+      "site": "https://help.uber.com/fr-FR/riders/article/comment-obtenir-un-re%C3%A7u-pour-un-trajet?nodeId=846f6cad-6f27-492a-9e0b-d2f056e1298e",
+      "lu_le": "2026-12-07"
+     },
+     "date": "2026-12-07",
+     "methode": "aide Uber « Comment obtenir un reçu » : se connecter sur riders.uber.com/trips (écrit en http dans l’aide, https ici), lu le 07/12/2026",
+     "aVerifier": "l’aide Uber écrit l’adresse en http ; « https » a été mis ici sans lire la page en https : à vérifier au passage"
+    }
+   },
+   "mail_vide": "aucun mail récent trouvé (dernier reçu Uber lu : 26/10/2024)"
   }
  ]
 }

@@ -9,7 +9,7 @@ import { jourParis, ajouterJours, joursOuvres } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement, relancesADecider } from './regles.js';
 import { jugerDoublon, choisirDossier } from './juge.js';
 import { lireReponse, titreRepondre, echecLecture, lectureRatee } from './lecteur.js';
-import { guichet, brancheCoach, choixReel } from './guichet.js';
+import { guichet, brancheCoach, choixReel } from './guichet.js'; import { PRENOM } from '../_config.js';
 
 export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg', juge = jugerDoublon, choisir = choisirDossier, lire = lireReponse } = {}) {
   const trace = async (table, element, action, avant, apres, par = qui) => {
@@ -55,7 +55,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       const resultat = await executer(q.action, choix);
       await trace('qg_questions', q.id, 'repondue', null, { choix });
       // F : réponse notée tout de suite au journal et sur la fiche du sujet ; vaut aussi pour les questions rattachées
-      await leGuichet().apresReponse(prise, choix, { par: qui === 'claude' ? 'Franck (via Claude)' : 'Franck' }).catch((e) => console.warn('après réponse', e.message));
+      await leGuichet().apresReponse(prise, choix, { par: qui === 'claude' ? `${PRENOM} (via Claude)` : `${PRENOM}` }).catch((e) => console.warn('après réponse', e.message));
       return { question: prise, resultat, avant: avantRes };
     } catch (e) {
       // l'action a échoué : la question est rendue, Franck pourra répondre à nouveau
@@ -139,7 +139,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         const regime = { Oui: 'IR', IR: 'IR', Non: 'IS', IS: 'IS' }[choix]; if (!regime) throw new Error('réponse attendue : IR ou IS');
         await base.etatEcrire('regime-sci:' + action.groupe, { regime, nom: action.nom || null, le: aujourdhui() }); return { regime };
       }
-      case 'boite_quoi': return (await import('../_boite_question.js')).repondreBoite(action, choix); // 06/12 (COL4) : « c'est quoi ? » de la boîte d'arrivée
+      case 'boite_quoi': return (await import('../_boite_question.js')).repondreBoite(action, choix, { etatLire: async (c) => (await base.etats(c))[''] ?? null, etatEcrire: (c, v) => base.etatEcrire(c, v), poser: poserQuestion }); // 06/12 (COL4) ; 07/12 (point 2) : « Non » retenu, question suivante posée
       case 'rien_en_trop': return (await import('../_rien_en_trop.js')).repondreRienEnTrop(action, choix); // 06/12 (COL18) : facture sans paiement ou hors note de frais
       case 'coach_claude': // comme « info » (default) : aucune action
       default:

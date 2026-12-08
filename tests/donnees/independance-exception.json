@@ -1,8 +1,9 @@
 {
  "_note": "IND1 : lignes du code de l’organisation qui contiennent encore une valeur de l’utilisateur (empreinte SHA-256 de la ligne, 12 signes ; ni texte ni numéro de ligne). Ne peut que rétrécir : chaque famille corrigée retire ses lignes. Familles : 1 prénom et noms, 2 sociétés, lieux et fournisseurs, 3 années fixes, 4 adresses mail. empreinte_perimetre : jamais réécrite par IND1_FIGER (la changer à la main si le périmètre change). scannes : fichiers lus, la liste ne peut que grandir.",
  "fige_le": "2026-12-07",
+ "retreci_le": "2026-12-08",
  "commande": "IND1_FIGER=1 TZ=Europe/Paris node --test tests/independance.test.js",
- "empreinte_perimetre": "d318088963d8be4434b861aa4f21809a6e4bc2ff9c47f47e25c05f9156b5d8b3",
+ "empreinte_perimetre": "94eccdcbc2bc075df9a2780b006c116e77d7c3d5cec0de21e14b19852a8a0528",
  "scannes": [
   ".github/workflows/bilan-nuit.yml",
   ".github/workflows/ecran.yml",
@@ -10,15 +11,16 @@
   ".github/workflows/maintenance.yml",
   ".github/workflows/memoire.yml",
   ".github/workflows/methode-franck.yml",
+  ".github/workflows/migration-elements.yml",
   ".github/workflows/recette.yml",
   ".github/workflows/regroupement-mails.yml",
   ".github/workflows/sauvegarde.yml",
   ".github/workflows/secours-gemini.yml",
   ".github/workflows/surveillance.yml",
+  ".github/workflows/taux-bce.yml",
   ".github/workflows/test-mail-claude.yml",
   ".github/workflows/tests.yml",
   ".github/workflows/tri-mails.yml",
-  "api/_agenda_societes.js",
   "api/_bilan_nuit.js",
   "api/_boite.js",
   "api/_boite_question.js",
@@ -32,6 +34,8 @@
   "api/_coeur/brouillons.js",
   "api/_coeur/claude.js",
   "api/_coeur/dates.js",
+  "api/_coeur/ecrire2.js",
+  "api/_coeur/faitSeul.js",
   "api/_coeur/fiches.js",
   "api/_coeur/guichet.js",
   "api/_coeur/guichetProd.js",
@@ -52,12 +56,15 @@
   "api/_coeur/texte.js",
   "api/_coeur/transfert.js",
   "api/_commun.js",
+  "api/_comparaison_word.js",
   "api/_config.js",
   "api/_conservation.js",
   "api/_dicte.js",
   "api/_direct.js",
+  "api/_doc_annee.js",
   "api/_dossiers.js",
   "api/_echanges.js",
+  "api/_echeancier_texte.js",
   "api/_essais.js",
   "api/_etat.js",
   "api/_facturx.js",
@@ -66,11 +73,13 @@
   "api/_garde.js",
   "api/_home_ops.js",
   "api/_jsonsur.js",
+  "api/_lectures_dossiers.js",
   "api/_lib.js",
   "api/_liens.js",
   "api/_locataires.js",
   "api/_mails_envoyes.js",
   "api/_mailtache.js",
+  "api/_marchands.js",
   "api/_memoire_onedrive.js",
   "api/_ms.js",
   "api/_oauth.js",
@@ -85,6 +94,7 @@
   "api/_ranger.js",
   "api/_rappels.js",
   "api/_rdvmail.js",
+  "api/_reception.js",
   "api/_regles.js",
   "api/_relances.js",
   "api/_resume.js",
@@ -93,6 +103,7 @@
   "api/_schema.js",
   "api/_secours.js",
   "api/_secret.js",
+  "api/_societe_commun.js",
   "api/_souvenirs.js",
   "api/_titres.js",
   "api/_tri.js",
@@ -116,30 +127,39 @@
   "eslint.config.js",
   "outils/lien-outlook-pc.bat",
   "package.json",
+  "public/decision-erreur.js",
   "public/dominos.js",
   "public/etat.js",
   "public/index.html",
   "public/jour.css",
   "public/jour.js",
   "public/manifest.webmanifest",
+  "public/marchands.js",
   "public/siri.html",
+  "public/societe.js",
+  "public/suivi.html",
+  "public/suivi.js",
   "public/sw.js",
+  "public/trancher.js",
   "robots/agenda-du-jour.mjs",
   "robots/commun.mjs",
   "robots/ecran.mjs",
   "robots/package.json",
   "scripts/comparer-fonctions.mjs",
   "scripts/compteur-failles.mjs",
+  "scripts/preuves-sites.mjs",
+  "scripts/reglages-client.mjs",
   "scripts/restaurer-sauvegarde.sh",
+  "scripts/taux-bce.mjs",
   "scripts/verifier-secrets.mjs",
   "tsconfig.json",
   "vercel.json"
  ],
  "comptes": {
-  "1": 239,
-  "2": 125,
-  "3": 17,
-  "4": 11
+  "1": 31,
+  "2": 33,
+  "3": 4,
+  "4": 0
  },
  "fichiers": {
   ".github/workflows/mails-claude.yml": {
@@ -163,22 +183,12 @@
     "3770328c552b",
     "b135b047086a",
     "c1512cc0fdeb",
-    "c86d96b81f1f",
     "cfb39af27eb0"
-   ]
-  },
-  ".github/workflows/sauvegarde.yml": {
-   "2": [
-    "1a9edbae069e"
    ]
   },
   ".github/workflows/surveillance.yml": {
    "1": [
-    "060dc2adc311",
-    "1664b3ac9d5d"
-   ],
-   "2": [
-    "1664b3ac9d5d"
+    "060dc2adc311"
    ]
   },
   ".github/workflows/test-mail-claude.yml": {
@@ -188,158 +198,25 @@
     "d395d5310127"
    ]
   },
-  "api/_agenda_societes.js": {
-   "2": [
-    "42a45dfeb5ce",
-    "ef3277af8d98"
-   ]
-  },
-  "api/_bilan_nuit.js": {
-   "1": [
-    "bd83f73ffb5a"
-   ],
-   "2": [
-    "061e940828e2"
-   ]
-  },
   "api/_boite.js": {
-   "1": [
-    "36aa19b736d7"
-   ],
    "2": [
-    "0fa06459f296",
-    "18bbf8badca0",
     "1c5bfcae1583",
-    "1cab9e99e382",
-    "223a03f87d23",
     "374ae31a0b13",
-    "4057d1260708",
     "4d1349147e49",
-    "60e4733dea8a",
-    "7274138b19f2",
     "75feed360a88",
-    "8f00d49c02aa",
-    "a78e77cc1af9",
-    "b02d3f8fd07d",
-    "b689df372fec",
-    "d3d49cd6538f",
-    "d6567c44ae7f"
-   ],
-   "4": [
-    "60e4733dea8a",
-    "a78e77cc1af9"
-   ]
-  },
-  "api/_boite_question.js": {
-   "2": [
-    "cca6f0758c5f"
+    "b02d3f8fd07d"
    ]
   },
   "api/_calendrier.js": {
-   "1": [
-    "0c73503e1b7d"
-   ],
    "3": [
     "c9dfbc475546"
    ]
   },
-  "api/_cascade.js": {
-   "1": [
-    "f3a8594926ab"
-   ]
-  },
-  "api/_chercher.js": {
-   "1": [
-    "5f59a5c7c7aa",
-    "8ee88c3c69e3"
-   ],
-   "2": [
-    "8ee88c3c69e3"
-   ]
-  },
-  "api/_coeur/brief.js": {
-   "1": [
-    "852ce6fd91e3"
-   ]
-  },
-  "api/_coeur/guichet.js": {
-   "1": [
-    "4ff89d84f542",
-    "a5f0f13f5a15"
-   ],
-   "2": [
-    "b38d0761fef6"
-   ]
-  },
-  "api/_coeur/index.js": {
-   "1": [
-    "d5f73f2bf451"
-   ]
-  },
   "api/_coeur/juge.js": {
-   "1": [
-    "c29ef3bb41a0",
-    "e09ee69c7b58"
-   ],
    "2": [
     "b1652cc0cd62",
     "ddd8247f70d7",
     "ea0929ef6ce6"
-   ]
-  },
-  "api/_coeur/lecteur.js": {
-   "1": [
-    "0ea6d9dec5de",
-    "53695383d536",
-    "c31719a61fff",
-    "d320f875c39d",
-    "e247adf28bb1"
-   ]
-  },
-  "api/_coeur/oral.js": {
-   "1": [
-    "58369fdb77e0",
-    "963cd6e7fd6d",
-    "a9303e2b15e8",
-    "acb3e295ab8d"
-   ]
-  },
-  "api/_coeur/regles.js": {
-   "2": [
-    "91412fc7363d"
-   ],
-   "4": [
-    "91412fc7363d"
-   ]
-  },
-  "api/_coeur/relanceBrouillon.js": {
-   "1": [
-    "0d71fee2b8d4",
-    "3ac246de0b84",
-    "43c71d886cd3",
-    "6160d50a3fc7",
-    "7f57eab0c883",
-    "925aa0496cf1",
-    "958e508f5107",
-    "b5567af54f5d",
-    "bd7340d694d1",
-    "c5e2065992f3",
-    "f391da1be961",
-    "f391da1be961"
-   ],
-   "4": [
-    "2779e5020905"
-   ]
-  },
-  "api/_coeur/revue.js": {
-   "1": [
-    "1f2bcba74cc1"
-   ],
-   "2": [
-    "1f2bcba74cc1"
-   ],
-   "3": [
-    "1f2bcba74cc1"
    ]
   },
   "api/_coeur/robots.js": {
@@ -353,49 +230,11 @@
     "928ad696f4d0"
    ]
   },
-  "api/_coeur/texte.js": {
-   "1": [
-    "26f55272a6d2"
-   ]
-  },
   "api/_config.js": {
    "2": [
     "0808e8130dc5",
     "28c4703e0737",
-    "2aae7f41459f",
     "3f7526adc48f"
-   ]
-  },
-  "api/_conservation.js": {
-   "1": [
-    "5e8b2100ac50"
-   ]
-  },
-  "api/_dicte.js": {
-   "1": [
-    "7d5731c3c925",
-    "bdbed4bb1356",
-    "cbcf40876a8a",
-    "cf09be666c0f",
-    "f391da1be961"
-   ]
-  },
-  "api/_direct.js": {
-   "4": [
-    "a338d29ed999"
-   ]
-  },
-  "api/_dossiers.js": {
-   "1": [
-    "a1ed9c7f548d"
-   ],
-   "2": [
-    "152f8aa90de3"
-   ]
-  },
-  "api/_echanges.js": {
-   "1": [
-    "68c05f433cc0"
    ]
   },
   "api/_fermeture.js": {
@@ -403,302 +242,38 @@
     "2759c6404792"
    ]
   },
-  "api/_garde.js": {
-   "2": [
-    "7aae64e7c160",
-    "c75cffba6a05"
-   ]
-  },
-  "api/_home_ops.js": {
-   "2": [
-    "d5648d08cbd1"
-   ]
-  },
-  "api/_liens.js": {
-   "1": [
-    "3253c00e0223"
-   ],
-   "2": [
-    "7f8d02965403"
-   ],
-   "4": [
-    "7f8d02965403"
-   ]
-  },
-  "api/_ms.js": {
-   "1": [
-    "0dc4759a3a75",
-    "b627b8048572"
-   ]
-  },
   "api/_outils_aides.js": {
-   "1": [
-    "068626f71bc7"
-   ],
    "2": [
-    "068626f71bc7",
     "a327ba4060cf"
-   ],
-   "4": [
-    "068626f71bc7"
-   ]
-  },
-  "api/_outils_dossiers.js": {
-   "1": [
-    "0c4c70e98085",
-    "0e0ec82a96ba",
-    "1c4b8784d3dc",
-    "2804d862e9c3",
-    "3684a5cc0a48",
-    "53df74c8ce41",
-    "8956caaa57f0",
-    "939eb46e238e",
-    "c2f1d9154fdc",
-    "cfaf85ac4536",
-    "d1c72e2a780c",
-    "d9d23ff2a715",
-    "e0cabf4d2ec1"
-   ],
-   "2": [
-    "0c8cd4886ac7",
-    "1c4b8784d3dc",
-    "453179603b3e",
-    "4abf66524cf4",
-    "9635e1ad3c51",
-    "c2f1d9154fdc"
-   ],
-   "3": [
-    "0c8cd4886ac7",
-    "c2f1d9154fdc"
-   ]
-  },
-  "api/_outils_journee.js": {
-   "1": [
-    "1919210916be",
-    "2c70211870c4",
-    "460d04e3e530",
-    "4f64f64513b7",
-    "5a12c9160f25",
-    "5a97d53f34d4",
-    "6c84e695fa1f",
-    "7393a434fca8",
-    "86f6b543c723",
-    "87a7d59804c7",
-    "8871c834ada1",
-    "aa5dcf2de8cf",
-    "ae579e7937b6",
-    "b490195f8e92",
-    "bc1efc5c3255",
-    "bfa13c643855",
-    "cbce7ed20624",
-    "e5082179799b",
-    "e65d73d7e27c",
-    "f9de2146b094",
-    "fd47d1f9b16f"
-   ],
-   "2": [
-    "4f64f64513b7",
-    "87a7d59804c7"
-   ],
-   "3": [
-    "4f64f64513b7"
-   ]
-  },
-  "api/_outils_notes.js": {
-   "1": [
-    "0054c628d4da",
-    "078b6794e513",
-    "078b6794e513",
-    "0d6ecabc4cc7",
-    "0e0ad78fda48",
-    "184ee400a8b6",
-    "2de4af8c7884",
-    "3289fe6b44d5",
-    "369b07c2806f",
-    "390207016ec3",
-    "394d4ba1200d",
-    "495b4f65dc8b",
-    "4a7874e4208f",
-    "4ad9eac00ca8",
-    "4bc57655cf27",
-    "66a1fecf9529",
-    "6d830a719fcc",
-    "6de80a4c877f",
-    "6de80a4c877f",
-    "6de80a4c877f",
-    "6de80a4c877f",
-    "6de80a4c877f",
-    "6de80a4c877f",
-    "6de80a4c877f",
-    "6de80a4c877f",
-    "7225b06929b3",
-    "725c5449bacc",
-    "72685b659e52",
-    "7ba4310a5133",
-    "87df22c10557",
-    "8b525803dacf",
-    "8fd228e97815",
-    "934c8d041094",
-    "a3b598a7e039",
-    "ad220075737f",
-    "b2378f763f49",
-    "b48576460340",
-    "bbe25a2029c3",
-    "c4f94103e241",
-    "c6f07516e8f5",
-    "c725ed90da1e",
-    "d1ca1990496e",
-    "d6a580c34713",
-    "d6a580c34713",
-    "d6a580c34713",
-    "d6a580c34713",
-    "d6a580c34713",
-    "d6a580c34713",
-    "da8256999160",
-    "da977ec96883",
-    "def4ae5640cb",
-    "e7eaf554f56b",
-    "eb3ce4d32ec8",
-    "ed5d97a2671e",
-    "f330cc413099",
-    "fb6a6bcf4eea",
-    "fcff59115eb9"
-   ],
-   "2": [
-    "161cf89a6f40",
-    "2bdf4f892713",
-    "3289fe6b44d5",
-    "58a5618531c5",
-    "6d830a719fcc",
-    "7225b06929b3",
-    "7e699c7b3065",
-    "8fd228e97815",
-    "b48576460340",
-    "c4f94103e241",
-    "d8f571569994",
-    "e115bfb099de"
-   ],
-   "3": [
-    "390207016ec3",
-    "7c027f82a629",
-    "86e5970ab8a9",
-    "8fd228e97815",
-    "def4ae5640cb",
-    "e115bfb099de"
-   ]
-  },
-  "api/_outlookpc.js": {
-   "1": [
-    "e1a2ebe5297d"
    ]
   },
   "api/_papiers_demandes.js": {
    "1": [
-    "033ec5ea1585",
-    "8bc51f8ff9f7",
     "aca7c9f3eada"
-   ],
-   "2": [
-    "e20ab31c0963"
-   ]
-  },
-  "api/_pj.js": {
-   "2": [
-    "220c24a094ec",
-    "26e3a2d353fe",
-    "51fafb217d95",
-    "f4b0d478e17b"
-   ]
-  },
-  "api/_proposer.js": {
-   "1": [
-    "11ef0c5e0d1a",
-    "8a9370fe1dca",
-    "940f032bd341",
-    "c137503ce597",
-    "e579c278e69b",
-    "e86f3701562b"
-   ],
-   "2": [
-    "940f032bd341"
-   ]
-  },
-  "api/_ranger.js": {
-   "1": [
-    "86b1f24f7c9c"
-   ],
-   "2": [
-    "86b1f24f7c9c"
-   ]
-  },
-  "api/_regles.js": {
-   "1": [
-    "61649d836b8f",
-    "729349beb9ef",
-    "a064457fa552",
-    "a72971e7884c"
-   ]
-  },
-  "api/_relances.js": {
-   "1": [
-    "6f0ba32458c6"
    ]
   },
   "api/_resume.js": {
    "1": [
-    "0cd29cc81bf5",
-    "3a5dcfa16d45",
-    "53182788668c",
-    "8e5ad2eaaa49",
-    "951af3d33ce0",
-    "b84a4c640b0d",
-    "cc2cd9737626",
-    "ec5a12c23fb7"
+    "3a5dcfa16d45"
    ],
    "2": [
-    "0cd29cc81bf5",
-    "3a5dcfa16d45",
-    "951af3d33ce0"
+    "3a5dcfa16d45"
    ]
   },
   "api/_rien_en_trop.js": {
    "2": [
     "037e9c68aff8",
     "05107570a561",
-    "19ef26d36ce4",
     "2ff8b66912a8",
-    "6744d13b71d7",
     "70e8af6f15eb",
     "8057c509c919",
-    "9cff28e6b0ed",
     "b14970382015",
     "b57d9ac21e4f",
-    "d03297c83577",
     "e8a443ae0978",
     "fb2ad7fde33f"
    ]
   },
-  "api/_secours.js": {
-   "1": [
-    "079281e1824b",
-    "4b4be3724f09",
-    "5a0ef2bbc653",
-    "81889cca9717",
-    "b49cbaecb82a",
-    "c0ff4861029c"
-   ]
-  },
-  "api/_souvenirs.js": {
-   "1": [
-    "29d0050a5408",
-    "6b5405a78cb3",
-    "f15d812019c5"
-   ]
-  },
   "api/_titres.js": {
-   "1": [
-    "2e3f6e636254"
-   ],
    "2": [
     "d29aa56ed8b7"
    ]
@@ -706,144 +281,27 @@
   "api/_tri.js": {
    "1": [
     "0041c78a991f",
-    "0078ccb0665b",
-    "053896739cd7",
     "0f67a3e7aa07",
     "153728120866",
     "155da817d7d1",
-    "1a6bc7ea5530",
     "1d739ffd1c2b",
-    "2267b27967ca",
-    "40443b3f50bd",
     "42775fbb3692",
-    "54e200c2aa32",
-    "5ad8872e6ecb",
-    "6515ca9928e9",
     "71f231dab792",
-    "79391c830873",
     "822c99f3868f",
-    "85b307e2b32e",
-    "8a0d24e31d78",
     "8a8a8fa808a2",
-    "8f14b74294c9",
     "abfba4d618f8",
     "b51270141298",
-    "bab908ef9749",
-    "ceb1969690d3",
-    "d02f03c3d2bc",
-    "d0ea79adc20e"
-   ],
-   "2": [
-    "0643a56b47f0",
-    "2267b27967ca",
-    "2f5e8f0eea35",
-    "2f62d47ec3b6",
-    "31ba1c69a436",
-    "51a82ad6a404",
-    "5ad8872e6ecb",
-    "603ee81eb9dd",
-    "73b67ec107a9",
-    "8f14b74294c9",
-    "9b1cd299a077",
-    "ceb1969690d3"
-   ],
-   "4": [
-    "31ba1c69a436",
-    "5ad8872e6ecb",
-    "603ee81eb9dd",
-    "ceb1969690d3"
-   ]
-  },
-  "api/_tri_boite.js": {
-   "2": [
-    "168b6587fa0a",
-    "5153285eb8e7",
-    "a876108b1c34",
-    "f4f5e24139e5"
-   ],
-   "3": [
-    "18e36a414e2f"
+    "bab908ef9749"
    ]
   },
   "api/_tri_envois.js": {
-   "1": [
-    "14b8f1b6e268",
-    "14cb3d367d1b",
-    "1e5e458a56b9",
-    "4a52de9e2542",
-    "55463431bc79"
-   ],
    "2": [
-    "6496c752c8e7",
-    "ad20347ac2e4"
-   ]
-  },
-  "api/_verite.js": {
-   "1": [
-    "7883ae7aea93",
-    "a42a90874edc",
-    "b9220c74398d",
-    "f2b03a8b716e"
-   ]
-  },
-  "api/home.js": {
-   "2": [
-    "04f15b03849f",
-    "1a50381bcc10",
-    "1d5a544337ef",
-    "1f4bd12bd529",
-    "76beaace4af4",
-    "ca67de3646d6",
-    "d54599957c1e",
-    "d875cd953575",
-    "ff0ab0f03411"
-   ],
-   "3": [
-    "8549dc6c973f",
-    "86022320531b"
-   ]
-  },
-  "api/journal.js": {
-   "1": [
-    "220df09478a4",
-    "3cc4bb1cde3d",
-    "40e491568bb3",
-    "4ac2aeacea2a",
-    "bb6e2db4645c"
-   ],
-   "2": [
-    "3cc4bb1cde3d"
-   ]
-  },
-  "api/mcp.js": {
-   "1": [
-    "1b744696dd67"
-   ]
-  },
-  "api/relance.js": {
-   "1": [
-    "1857bbaf6195",
-    "50b51d29cd1d",
-    "7f73630c996d",
-    "8719519c7399"
+    "6496c752c8e7"
    ]
   },
   "eslint.config.js": {
    "3": [
     "c6fcc65972b5"
-   ]
-  },
-  "public/jour.js": {
-   "1": [
-    "9c1627cafe1c"
-   ]
-  },
-  "public/siri.html": {
-   "1": [
-    "3d9bc4736cf2"
-   ],
-   "2": [
-    "3d9bc4736cf2"
    ]
   },
   "robots/ecran.mjs": {
@@ -861,9 +319,7 @@
     "42b3ccb5b420",
     "48cd9f67c130",
     "4ae9733fe21b",
-    "4cc6736e1044",
     "7a9fd52bd029",
-    "86e6f8c9a8e2",
     "cab8968bcd64",
     "ebac0a4e2894"
    ]

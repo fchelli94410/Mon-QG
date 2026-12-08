@@ -12,7 +12,7 @@
 // Pur, sans réseau (tests/rapprochement-strict.test.js).
 import { rapprocherDevise } from './_facture_controle.js';
 import { normFournisseur } from './_boite_arrivee.js';
-import { LMNP as CONFIG_LMNP } from './_config.js';
+import { LMNP as CONFIG_LMNP, MOTS_UTILISATEUR } from './_config.js';
 
 /** Tolérance d'un rapprochement en euros : zéro centime (V5). */
 export const TOLERANCE_EUROS_CENTIMES = 0;
@@ -146,7 +146,8 @@ const BRUIT_TIERS = /^(sas|sasu|sarl|eurl|sa|sca|ltd|llc|inc|gmbh|bv|pty|plc|the
 // V4 (4e relecture du 07/12) : mots de catégorie ou de paiement, jamais un nom de tiers (« Assureur du prêt » ≠ « ECHEANCE PRET »,
 // « Loyer parking » ≠ « LOYER GARAGE DUPONT »). Repris de api/_banque_societe.js › MOTS_VIDES et MOTS_CATEGORIE (qui importe ce
 // fichier : pas d'import en sens inverse), plus taxe, foncière, travaux, copro, échéance, charges, mois, parking, garage.
-const BRUIT_CATEGORIE = /^(carte|prlv|prelevement|europeen|sepa|virement|vers|inst|instantane|web|facture|frais|paiement|cb|achat|from|pour|sarl|fci|sas|ste|des|les|the|com|prl|vir|gs|sg|eur|chelli|franck|ech|pret|prets|avec|sur|paypal|france|mobile|services|service|payments|payment|europe|online|store|recu|pdf|msg|assurance|assurances|abonnement|abonnements|loyer|loyers|commande|cotisation|cotisations|echeance|echeances|mensualite|mensualites|factures|ttc|location|charges|charge|reglement|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|jan|janv|fev|fevr|avr|juil|aou|sep|sept|oct|nov|dec|taxe|taxes|fonciere|foncieres|travaux|copro|copropriete|mois|parking|garage|immo|immobilier|immobiliere)$/;
+const BRUIT_CATEGORIE_FIXES = /^(carte|prlv|prelevement|europeen|sepa|virement|vers|inst|instantane|web|facture|frais|paiement|cb|achat|from|pour|sarl|sas|ste|des|les|the|com|prl|vir|gs|sg|eur|ech|pret|prets|avec|sur|paypal|france|mobile|services|service|payments|payment|europe|online|store|recu|pdf|msg|assurance|assurances|abonnement|abonnements|loyer|loyers|commande|cotisation|cotisations|echeance|echeances|mensualite|mensualites|factures|ttc|location|charges|charge|reglement|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|jan|janv|fev|fevr|avr|juil|aou|sep|sept|oct|nov|dec|taxe|taxes|fonciere|foncieres|travaux|copro|copropriete|mois|parking|garage|immo|immobilier|immobiliere)$/;
+const BRUIT_CATEGORIE = { test: (/** @type {string} */ w) => BRUIT_CATEGORIE_FIXES.test(w) || MOTS_UTILISATEUR.has(w) }; // 07/12 (T13) : mots de l'utilisateur et de ses sociétés lus dans les réglages
 // alias d'UNE même entreprise : libellé bancaire ↔ fournisseur de la facture (repris des entreprises seules de FOURNISSEURS_FCI,
 // robots/depenses.mjs, qui ne peut pas être importé ici : il entrerait dans la vérification des types de api/)
 /** @type {[RegExp, RegExp][]} */
@@ -210,4 +211,42 @@ export function verifierRapprochement(piece, ligne, registre) {
   if (!tiersConcorde(tiers, ligne.libelle)) raisons.push('tiers différent');
   if (registre && registre.pris(piece.cle)) raisons.push('pièce déjà utilisée pour une autre ligne');
   return { ok: raisons.length === 0, raisons };
+}
+
+// ---------- V5, fin (07/12/2026) : plus aucun rapprochement « approx » ----------
+// Un rapprochement qui n'est pas exact n'est jamais vert : le débit reste « à justifier » avec la question à poser à Franck et le
+// papier candidat (jamais « justifié » à confirmer). Règles exactes qui remplacent les anciens cas « approx » :
+// - mensualités (eau, énergie, assurance, contrat payé chaque mois) : un échéancier ou un contrat LU (texte de la pièce, lireEcheancier)
+//   donne le montant de chaque prélèvement ; chaque débit est rapproché de SON échéance, au centime, dans la fenêtre « prelevement »
+//   de la date de l'échéance (mois entier si seul le mois est écrit) ; une échéance ne sert qu'à un débit. La facture de
+//   régularisation se rapproche de son propre débit (montant au centime). Sans échéancier lu : question ;
+// - échéances en cours (2/3) : la somme exacte des échéances payées est comparée au total de la pièce, le reste dû est dit ;
+// - attestation d'artisan : plusieurs débits seulement si leur somme est exacte ;
+// - chèque (tiers absent du relevé), papier sans date, papier sans montant, papier nommé par sa nature, ticket qui couvre un
+//   montant plus petit, facture rangée chez une société sans le tiers du débit : question.
+
+/** Débit non rapproché exactement : reste « à justifier », avec la question et le papier candidat. @param {string} texte @param {string|null} [candidat] */
+export { lireEcheancier } from './_echeancier_texte.js'; // V5 fin : échéances lues dans le texte d'un échéancier ou d'un contrat
+export const question = (texte, candidat) => ({ statut: 'à justifier', question: texte, ...(candidat ? { candidat } : {}) });
+
+/**
+ * Échéance d'un échéancier lu qui rapproche EXACTEMENT un débit : même montant au centime, débit dans la fenêtre « prelevement » de
+ * la date de l'échéance (mois entier si seul le mois est écrit) ; une échéance déjà prise (registre, clé `cle#n`) ne sert plus.
+ * Mensualité d'un contrat : débit au centime, daté entre `du` et `au` (validité du contrat), une par mois.
+ * @param {{ echeances?: { date: string|null, mois: string, centimes: number }[], mensualite?: number|null, du?: string|null, au?: string|null }|null|undefined} ech
+ * @param {{ date: string, montant: number }} ligne @param {string} cle clé du papier @param {ReturnType<typeof registrePieces>} registre
+ * @returns {{ cle: string, date: string, centimes: number } | null}
+ */
+export function echeanceExacte(ech, ligne, cle, registre) {
+  if (!ech) return null;
+  const c = centimes(ligne.montant);
+  const cands = (ech.echeances || []).map((e, n) => ({ e, k: `${cle}#${n}` }))
+    .filter(({ e, k }) => e.centimes === c && !registre.pris(k) && dansFenetre('prelevement', e.date || { du: `${e.mois}-01`, au: finDuMois(e.mois) }, ligne.date))
+    .sort((a, b) => ecartJours(a.e.date || { du: `${a.e.mois}-01`, au: finDuMois(a.e.mois) }, ligne.date) - ecartJours(b.e.date || { du: `${b.e.mois}-01`, au: finDuMois(b.e.mois) }, ligne.date));
+  if (cands.length) { registre.prendre(cands[0].k); return { cle: cands[0].k, date: cands[0].e.date || cands[0].e.mois, centimes: c }; }
+  if (ech.mensualite && ech.mensualite === c && ech.du && ech.au && ligne.date >= ech.du && ligne.date <= ech.au) {
+    const k = `${cle}#${ligne.date.slice(0, 7)}`;
+    if (registre.prendre(k)) return { cle: k, date: ligne.date.slice(0, 7), centimes: c };
+  }
+  return null;
 }

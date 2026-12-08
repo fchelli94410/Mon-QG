@@ -2,6 +2,7 @@
 // titre court, type (Tâche, Idée, Rendez-vous, J'attends), jour, heure, dossier, domaine, contact.
 // Jamais bloquant : si Gemini ne répond pas, l'appli garde sa lecture simple de la phrase.
 import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js';
+import { PRENOM, NOM_COMPLET, PROFIL } from './_config.js';
 const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
 const txtP = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_text || '').join('').trim();
 
@@ -13,7 +14,7 @@ export async function garderCorrection({ phrase, dossier, avant }) {
   await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
     Titre: { title: [{ text: { content: ('« ' + ph + ' » → ' + dos).slice(0, 200) } }] },
     Type: { select: { name: 'Règle' } }, Quand: { date: { start: new Date().toISOString() } },
-    'Résumé': { rich_text: [{ text: { content: ('Correction de Franck : rangé dans « ' + dos + ' »' + (avant ? ' au lieu de « ' + String(avant).slice(0, 120) + ' »' : '') + '.').slice(0, 1900) } }] }
+    'Résumé': { rich_text: [{ text: { content: (`Correction de ${PRENOM} : rangé dans « ` + dos + ' »' + (avant ? ' au lieu de « ' + String(avant).slice(0, 120) + ' »' : '') + '.').slice(0, 1900) } }] }
   } }));
   REGLES.at = 0;
   return { ok: true };
@@ -33,11 +34,11 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(()
 const KINDS = ['Tâche', 'Idée', 'Dossier', 'Rendez-vous', "J'attends"];
 const DOMS = ['Personnel', 'Immobilier', 'Professionnel', 'Formation'];
 
-const CONSIGNE = `Tu es l'assistante de Franck Chelli (entrepreneur français : immobilier locatif et locations meublées, sociétés FCI et Chelsy Invest, formation IA, vie perso, sport).
-Franck vient de dire une phrase, souvent à voix haute et familière. Range-la en UNE fiche :
+const CONSIGNE = `Tu es l'assistante de ${NOM_COMPLET} (${PROFIL.presentation}).
+${PRENOM} vient de dire une phrase, souvent à voix haute et familière. Range-la en UNE fiche :
 - "titre" : action courte et claire à l'infinitif, sans le jour ni l'heure (ex. « Purée, j'ai cassé ma raquette, faut que j'en rachète une » → « Acheter une raquette ») ; pour une idée, l'idée en quelques mots ; pour J'attends, ce qu'on attend (ex. « Devis du radiateur »).
-- "type", selon ces critères (décidés avec Franck le 03/11) :
-  "Tâche" = une action concrète que Franck fait lui-même en une fois (ex. « j'ai pas éteint le compteur ce matin, faut que je le fasse ce soir ») ;
+- "type", selon ces critères (décidés avec ${PRENOM} le 03/11) :
+  "Tâche" = une action concrète que ${PRENOM} fait lui-même en une fois (ex. « j'ai pas éteint le compteur ce matin, faut que je le fasse ce soir ») ;
   "Idée" = une envie, un concept, une piste, sans démarche décidée (ex. « vu à la télé : vendre de l'eau tiède aux Esquimaux, pas mal ») ;
   "Dossier" = un objectif qui demande plusieurs étapes, quelle que soit sa durée, même 15 jours (ex. « faire réparer la fuite par le plombier » : appeler, devis, intervention ; « vendre l’appartement ») ;
   "Rendez-vous" = un moment avec quelqu'un ou un événement à un jour ou une heure ;
@@ -62,7 +63,7 @@ export async function proposer({ texte, aujourdhui, jour, dossiers }) {
     .map((d) => `- id=${String(d.id || '').slice(0, 40)} | ${String(d.title || '').slice(0, 80)}`).join('\n') || '(aucun)';
   const auj = /^\d{4}-\d{2}-\d{2}$/.test(aujourdhui) ? aujourdhui : new Date().toISOString().slice(0, 10);
   const rg = await withTimeout(regles(), 1500) || [];
-  const corr = rg.length ? '\n\nCorrections déjà faites par Franck (phrase → bon dossier). Applique-les seulement quand la nouvelle phrase cite le MÊME nom précis (personne, société, adresse), jamais pour un métier en général :\n' + rg.slice(0, 30).map((x) => '- ' + x).join('\n') : '';
+  const corr = rg.length ? `\n\nCorrections déjà faites par ${PRENOM} (phrase → bon dossier). Applique-les seulement quand la nouvelle phrase cite le MÊME nom précis (personne, société, adresse), jamais pour un métier en général :\n` + rg.slice(0, 30).map((x) => '- ' + x).join('\n') : '';
   const prompt = CONSIGNE.replace('{AUJ}', auj).replace('{JOUR}', String(jour || '').slice(0, 12)).replace('{DOSSIERS}', ds) + corr + '\n\nPhrase : « ' + phrase + ' »';
   for (const model of [process.env.GEMINI_TEXT_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3.8-flash'].filter(Boolean)) {
     try {

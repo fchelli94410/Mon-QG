@@ -9,7 +9,7 @@
 // Pur (aucun accès réseau) : testé par tests/depenses.test.js.
 import { statutJuge } from '../api/_banque_juge.js'; // V3 : « justifié » sans papier = MANQUANT
 import { destinationParDefaut } from '../api/_config.js'; // 06/12 : course Bolt ou Uber = FCI par défaut
-import { centimes, nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom, dateDuNom } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
+import { centimes, nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom, dateDuNom, question } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const montantTexte = (s) => Number(String(s).replace(/[ .]/g, '').replace(',', '.'));
@@ -59,7 +59,11 @@ const PERSO_SUR = /amazon prime|canal|netflix|spotify|basic fit|uber eats|uber \
 
 const proche = (j, o, jours) => { const d = dateNom(j); return d ? Math.abs(jour(d) - jour(o.date)) <= jours : false; };
 
-// Justificatif de la société pour un débit : même montant écrit dans le nom et date proche, sinon même fournisseur et date proche
+// Justificatif de la société pour un débit : même montant écrit dans le nom et date proche (sur : justifié), sinon même fournisseur
+// et date proche, sans montant dans le nom (pas sur : V5 fin, 07/12, question avec le papier en candidat, jamais justifié)
+const QUESTION_NOM = 'papier du fournisseur sans montant dans son nom : le montant de ce débit n’est pas vérifié ; est-ce bien ce papier ?';
+/** Statut d'une ligne d'après le papier trouvé (V5 fin) : sûr = justifié ; pas sûr = question ; rien = à justifier. */
+const selon = (t) => (t && t.sur ? { statut: 'justifié', justif: t.justif } : t ? question(QUESTION_NOM, t.justif) : { statut: 'à justifier' });
 function chercherJustif(o, justifs, pris, f) {
   // V5 : montant au centime, débit dans la fenêtre du type de papier (depuis la date « PAYEE » si le nom la porte, mois entier
   // pour un papier daté du mois seul : api/_rapprochement.js › periodePiece), même tiers
@@ -96,7 +100,7 @@ export function ventiler(ops, lmnp, societes, decisions = {}) {
       if (dec) { lignes.push({ ...base, societe: nom, paye: 'société', statut: 'décidé', raison: dec }); continue; }
       if (sf) { lignes.push({ ...base, societe: nom, paye: 'société', statut: 'sans facture', raison: sf[1] }); continue; }
       const t = chercherJustif(o, s.justifs, pris, f);
-      if (t) { pris.add(t.justif); lignes.push({ ...base, societe: nom, paye: 'société', statut: 'justifié', justif: t.justif, approx: !t.sur }); continue; }
+      if (t) { pris.add(t.justif); lignes.push({ ...base, societe: nom, paye: 'société', ...selon(t) }); continue; }
       lignes.push({ ...base, societe: nom, paye: 'société', statut: 'à justifier' });
       continue;
     }
@@ -114,16 +118,20 @@ export function ventiler(ops, lmnp, societes, decisions = {}) {
       const t = chercherJustif(o, societes[nom].justifs, pris, f);
       if (t) pris.add(t.justif);
       const objet = (choix.split(':')[1] || '').trim() || base.objet;
-      lignes.push({ ...base, objet, societe: nom, paye: 'perso', statut: t ? 'justifié' : 'à justifier', justif: t ? t.justif : undefined, raison: dec ? 'décidé par toi' : pd.raison, ...(dec ? {} : { parDefaut: true }) });
+      lignes.push({ ...base, objet, societe: nom, paye: 'perso', ...selon(t), raison: dec ? 'décidé par toi' : pd.raison, ...(dec ? {} : { parDefaut: true }) });
       continue;
     }
     // facture rangée chez une société, même montant, date proche : c'est une dépense de cette société payée de ta poche
     let trouve = null;
     for (const [nom, s] of Object.entries(societes)) {
-      const j = s.justifs.find((x) => !pris.has(x) && montantsNom(x).some((m) => centimes(m) === centimes(o.montant)) && proche(x, o, 10)); // V5 : au centime ; tiers PAS exigé ici (ticket de restaurant nommé d'après l'invité : tests/depenses.test.js), limite écrite dans la matrice
-      if (j) { trouve = { nom, j }; break; }
+      // V5 : au centime ; V5 fin (07/12) : tiers exigé pour « justifié » (le nom du papier cite le marchand du relevé) ; sans le tiers
+      // (ticket de restaurant nommé d'après l'invité) : question « c'est cette facture ? », jamais justifié d'office
+      const xs = s.justifs.filter((x) => !pris.has(x) && montantsNom(x).some((m) => centimes(m) === centimes(o.montant)) && proche(x, o, 10));
+      const j = xs.find((x) => tiersConcorde(tiersDuNom(x), o.libelle)) || xs[0];
+      if (j) { trouve = { nom, j, tiers: tiersConcorde(tiersDuNom(j), o.libelle) }; break; }
     }
-    if (trouve) { pris.add(trouve.j); lignes.push({ ...base, societe: trouve.nom, paye: 'perso', statut: 'justifié', justif: trouve.j, raison: 'facture rangée chez ' + trouve.nom }); continue; }
+    if (trouve && trouve.tiers) { pris.add(trouve.j); lignes.push({ ...base, societe: trouve.nom, paye: 'perso', statut: 'justifié', justif: trouve.j, raison: 'facture rangée chez ' + trouve.nom }); continue; }
+    if (trouve) { pris.add(trouve.j); lignes.push({ ...base, societe: trouve.nom + ' ?', paye: 'perso', statut: 'à classer', candidat: trouve.j, question: `facture du même montant rangée chez ${trouve.nom} (${String(trouve.j).split('/').pop()}), sans le nom du marchand du relevé : c'est elle, pour ${trouve.nom} ?` }); continue; }
     // ressemble à une dépense de FCI : question (jamais rangée d'office), avec la facture si elle existe déjà
     // mois déjà faits à la main dans le tableur : pas de question (ce qui y manque a déjà été trié par Franck)
     const manuel = NDF_MANUELLES.FCI && o.date.slice(0, 7) <= NDF_MANUELLES.FCI;
@@ -164,10 +172,10 @@ export function ajouterPaypal(lignes, paypal, justifsSocietes = {}, { suivants =
     if (banque) { servis.add(banque); continue; }
     if (v && v.statut === 'à classer') questions.add(v.cle);
     const f = FOURNISSEURS_FCI.find(([re]) => re.test(norm(x.nom)));
-    const t = chercherJustif({ date: x.date, montant: x.montant }, justifsSocietes[nom] || [], pris, f);
+    const t = chercherJustif({ date: x.date, montant: x.montant, libelle: x.nom }, justifsSocietes[nom] || [], pris, f); // V5 fin : le tiers est le nom PayPal
     if (t) pris.add(t.justif);
     ajout.push({ cle: x.cle, compte: 'PayPal', date: x.date, montant: x.montant, libelle: x.nom, fournisseur: f ? f[2] : null, objet: (choix.split(':')[1] || '').trim() || (f ? f[3] : ''),
-      societe: nom, paye: 'perso', statut: t ? 'justifié' : 'à justifier', justif: t ? t.justif : undefined, approx: t ? !t.sur : undefined,
+      societe: nom, paye: 'perso', ...selon(t),
       raison: dec ? 'décidé par toi' : x.raison || choix, ...(dec ? {} : { parDefaut: true }), ...(x.via ? { via: x.via } : {}) });
   }
   return [...lignes.filter((l) => !questions.has(l.cle)), ...ajout].sort((a, b) => a.date.localeCompare(b.date));

@@ -103,6 +103,7 @@ const RACINE_HORS = {
   '.git': 'historique', node_modules: 'dépendances', tests: 'tests', docs: 'documents (sauf docs/*.sql, lus)', reports: 'documents',
   research_notes: 'documents', config: 'réglages (lus par SEC2)', '.claude': 'réglages de Claude Code (sauf .claude/hooks, lu)',
   'CLAUDE.md': 'document', 'README.md': 'document', 'package-lock.json': 'généré par npm', '.gitignore': 'réglage de git',
+  'skills-a-installer': 'skills de Claude à installer (fichiers zip, pas du code de l’appli ; arrivé avec main le 08/12)',
 };
 const tout = [...Object.keys(DOSSIERS), ...FICHIERS_SEULS, ...OPTIONNELS.filter(existe)].filter(existe).flatMap(arbre)
   .concat(SQL_DOCS()).sort();
@@ -214,9 +215,10 @@ const FILET_PERMIS = [
   { fichier: 'public/sites.js', motif: /\{ method: corps \? 'POST' : 'GET',/, n: 1, source: 'réglages des sites (POST ou GET)' },
   { fichier: 'api/mcp.js', motif: /const \{ id, method, params = \{\} \} = msg;/, n: 1, source: 'méthode JSON-RPC du connecteur lue dans le message reçu, pas un verbe HTTP' },
   { fichier: 'public/lmnp-jeu.js', motif: /\{ method: methode, credentials: 'same-origin'/, n: 1, source: 'écran compta : methode = POST par défaut, PATCH pour une réponse au journal' },
+  { fichier: 'robots/pieces-lent.mjs', motif: /\{ method: corps \? 'POST' : 'GET', headers: \{ Authorization:/, n: 1, source: 'robot des pièces : appel à l’API de Mon QG (POST ou GET), arrivé avec main le 08/12' },
 ];
 test('SEC1 : second filet : aucune chaîne « send » isolée ; verbe HTTP en variable seulement aux cas nommés', () => {
-  assert.deepEqual(figer(FILET_PERMIS), ['api/_tri_boite.js × 1', 'api/mcp.js × 1', 'public/lmnp-jeu.js × 1', 'public/sites.js × 1']);
+  assert.deepEqual(figer(FILET_PERMIS), ['api/_tri_boite.js × 1', 'api/mcp.js × 1', 'public/lmnp-jeu.js × 1', 'public/sites.js × 1', 'robots/pieces-lent.mjs × 1']);
   assert.deepEqual(confronter(releve(tout, FILET), FILET_PERMIS), []);
 });
 

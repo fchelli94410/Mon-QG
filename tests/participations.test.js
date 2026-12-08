@@ -35,9 +35,9 @@ test('bilan des 3M rangé chez Chelsy Invest : trouvé ailleurs dans OneDrive', 
 
 // Exigence C3 : parts de Chelsy dans les SCI recalculées depuis leurs comptes 2025 = liasse 2025 déposée
 test('parts des SCI 2025 calculées depuis leurs comptes = réintégrations de la liasse Chelsy déposée', async () => {
-  const { ANNEE_2025, quotePartSCI } = await import('../api/_chelsy.js');
+  const { DONNEES_CLOSE, quotePartSCI } = await import('../api/_chelsy.js');
   const { CHELSY } = await import('../api/_config.js');
-  const qp = ANNEE_2025.quotesParts2025;
+  const qp = DONNEES_CLOSE.quotesPartsClos;
   assert.deepEqual(qp, { les3m: 146, freeriders: 1872, trident: 1943 });
   const rein = CHELSY.liasse.annees['2025'].fiscal.reintegrations;
   const montant = (nom) => rein.find((r) => r.libelle === `Part de bénéfice ${nom} 2025`).montant;

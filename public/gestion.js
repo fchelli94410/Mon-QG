@@ -1,14 +1,15 @@
-// Outils de gestion FCI, Chelsy Invest et Compta perso — écran « Ce qui manque » (même principe que l'outil LMNP).
+// Outils de gestion des sociétés tenues et Compta perso — écran « Ce qui manque » (même principe que l'outil LMNP).
 // Les règles sont côté serveur (api/_gestion.js) ; ici on affiche et on enregistre les réponses de Franck.
 (function () {
   const app = document.getElementById('app');
   const MOIS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const ETATS = { ok: 'Reçu', manque: 'Manquant', a_verifier: 'À vérifier', a_reverifier: 'À revérifier (deux valeurs)', a_venir: 'À venir', introuvable: 'Introuvable' };
-  const SOCIETES = [['fci', 'FCI'], ['chelsy', 'Chelsy Invest'], ['perso', 'Compta perso'], ['participations', 'Sociétés (contrôle)']];
+  // 07/12 (T13) : sociétés tenues lues dans public/reglages.js (écrit depuis config/gestion.json)
+  const SOCIETES = [...(window.QG_REGLAGES || { societes: [] }).societes.map((x) => [x.id, x.nom]), ['perso', 'Compta perso'], ['participations', 'Sociétés (contrôle)']];
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const params = new URLSearchParams(location.search);
   if (params.get('s') === 'perso') location.replace('/perso');
-  let societe = SOCIETES.some(([id]) => id === params.get('s')) ? params.get('s') : 'fci';
+  let societe = SOCIETES.some(([id]) => id === params.get('s')) ? params.get('s') : SOCIETES[0][0];
   let an = new Date().getFullYear();
   let donnees = null;
 
@@ -42,7 +43,7 @@
 
   function entete() {
     const maj = donnees ? new Date(donnees.maj).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
-    const ans = [an - 1, an, an + 1].filter((x) => x >= 2025 && x <= new Date().getFullYear());
+    const ans = [an - 1, an, an + 1].filter((x) => x >= ((donnees && donnees.premiereAnnee) || 0) && x <= new Date().getFullYear()); // 07/12 (T13) : première année lue dans les réglages
     return `<header class="entete"><h1>Gestion</h1>
       <div class="societes">${SOCIETES.map(([id, nom]) => `<button data-soc="${id}" class="${id === societe ? 'actif' : ''}">${esc(nom)}</button>`).join('')}</div>
       <div class="an">${ans.map((x) => `<button data-an="${x}" class="${x === an ? 'actif' : ''}">${x}</button>`).join('')}</div>
@@ -91,8 +92,16 @@
     let h = '';
     if (dem) { const d = dem.demande; const t = `Demandé${d.a ? ' à ' + d.a : ''} le ${jjmm(d.date)}${lib(demandees)}${dem.malAdresse ? ' ⚠ ' + dem.malAdresse : ''}`; h = `<br><span class="ou">${d.lien ? `<a href="${esc(d.lien)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t)}</span>`; }
     if (!reste.length) return h;
-    if (doc && doc.collecte === 'toi') return h + `<br><span class="ou">${esc('À récupérer toi-même' + (dem ? lib(reste) : ''))}</span>`;
-    return h + `<br><span class="ou" style="color:var(--manque)">${esc('Pas encore demandé' + (dem ? lib(reste) : ''))}</span>`;
+    // 07/12 : « à produire » (Mon QG le fabrique pour l'exercice), « à retrouver » (papier déjà envoyé ou établi : mails, OneDrive,
+    // infogreffe) : jamais « pas encore demandé ». Relecture F5 : une ligne qui mêle plusieurs cas les dit case par case
+    const produire = reste.filter((c) => c.aProduire), retrouver = reste.filter((c) => !c.aProduire && c.aRetrouver), autres = reste.filter((c) => !c.aProduire && !c.aRetrouver);
+    const melange = [produire, retrouver, autres].filter((l) => l.length).length > 1 || !!dem;
+    const lib2 = (l) => (melange && plusieurs && l.length ? ` (${l.map((c) => c.libelle).join(', ')})` : '');
+    if (produire.length) h += `<br><span class="ou">${esc('À produire par Mon QG' + lib2(produire))}</span>`;
+    if (retrouver.length) h += `<br><span class="ou">${esc('À retrouver (mails, OneDrive, infogreffe…)' + lib2(retrouver))}</span>`;
+    if (!autres.length) return h;
+    if (doc && doc.collecte === 'toi') return h + `<br><span class="ou">${esc('À récupérer toi-même' + lib2(autres))}</span>`;
+    return h + `<br><span class="ou" style="color:var(--manque)">${esc('Pas encore demandé' + lib2(autres))}</span>`;
   }
 
   // Liste « à récupérer » : un document manquant par ligne, périodes regroupées, avec les 2 réponses possibles
