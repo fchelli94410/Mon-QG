@@ -71,6 +71,13 @@ export function montrerRaisons(liste, quand, { apres = 0, annule = () => false }
   };
   if (apres > 0 || annulerVisible()) montrerRaisons.attente = setTimeout(essayer, apres > 0 ? apres : 500); else ouvrir(liste, quand);
 }
+/** Un nouveau « Fait · Annuler » s'affiche : la bande déjà ouverte se cache tout de suite (« non classé » est déjà écrit, rien n'est perdu). */
+export function cacherRaisons() {
+  if (typeof document === 'undefined') return;
+  clearTimeout(montrerRaisons.minuterie);
+  const b = document.getElementById('raisons');
+  if (b) { b.hidden = true; b.onclick = null; }
+}
 function ouvrir(liste, quand) {
   let b = document.getElementById('raisons');
   if (!b) { b = document.createElement('section'); b.id = 'raisons'; b.className = 'raisons'; b.setAttribute('role', 'group'); b.setAttribute('aria-label', 'Raison, facultative'); document.body.appendChild(b); }

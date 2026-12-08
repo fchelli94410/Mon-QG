@@ -4,7 +4,7 @@
 // les liens Tout voir · Dossiers · Agenda, et le gros bouton « Ajouter ». Idées derrière un lien (ECR5), plus de Métriques (ECR6).
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Le rendu de l'accueil (accueil()) se lit aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
-import { pageDossiers, lienQuestion, nOubliePas, montrerRaisons, avancerJour, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=2';
+import { pageDossiers, lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, avancerJour, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=3';
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
@@ -45,6 +45,7 @@ async function action(corps, message) {
 }
 
 function toast(message, annuler) {
+  if (annuler) cacherRaisons(); // MES1 : la bande « Pourquoi ? » ne cache jamais un bouton Annuler
   const t = $('#toast');
   t.innerHTML = `<span>${esc(message)}</span>${annuler ? '<button id="t-annuler">Annuler</button>' : ''}`;
   t.classList.add('vu');

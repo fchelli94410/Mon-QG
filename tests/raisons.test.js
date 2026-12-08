@@ -63,7 +63,7 @@ test('MES1 écran : la ligne de raisons part seule après 10 s, un bouton par ra
 });
 
 // ---------- relecture de 78d564a7 (08/12) ----------
-import { montrerRaisons, DUREE_ANNULER } from '../public/jour-plus.js';
+import { montrerRaisons, cacherRaisons, DUREE_ANNULER } from '../public/jour-plus.js';
 import fs from 'node:fs';
 
 test('MES1 : après « Fait », jamais de raison pour une tâche reprise de Notion ou gardée des anciens robots', async () => {
@@ -118,4 +118,30 @@ test('MES1 : la bande des raisons ne recouvre jamais « Fait · Annuler » (elle
   const js = fs.readFileSync(new URL('../public/jour.js', import.meta.url), 'utf8');
   assert.match(js, /annuler \? DUREE_ANNULER :/);
   assert.match(js, /raisonsApres\(r, id, 'tache', \{ apres: DUREE_ANNULER, annule: \(\) => annule \}\)/);
+});
+
+test('MES1 : A coché, sa bande ouverte, puis B coché : la bande de A se cache, l’Annuler de B reste visible et cliquable', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const p = faussePage();
+  globalThis.document = p.doc;
+  try {
+    const bandeVisible = () => !!(p.els.raisons && !p.els.raisons.hidden);
+    // A : Fait, toast 5 s, puis la bande s'ouvre
+    p.toast.vu = true;
+    montrerRaisons(RAISONS.qg_taches, () => {}, { apres: DUREE_ANNULER });
+    t.mock.timers.tick(DUREE_ANNULER); p.toast.vu = false; t.mock.timers.tick(600);
+    assert.equal(bandeVisible(), true, 'bande de A ouverte');
+    // B : Fait → toast « Fait · Annuler » (jour.js toast() appelle cacherRaisons) puis sa bande demandée
+    cacherRaisons(); p.toast.vu = true;
+    montrerRaisons(RAISONS.qg_taches, () => {}, { apres: DUREE_ANNULER });
+    assert.equal(bandeVisible(), false, 'la bande de A ne couvre pas l’Annuler de B');
+    for (let ms = 0; ms < DUREE_ANNULER; ms += 250) { t.mock.timers.tick(250); assert.ok(!(bandeVisible() && p.toast.vu), `Annuler de B caché à ${ms} ms`); }
+    // l'ancienne minuterie de 10 s de A ne rouvre rien et ne gêne pas
+    t.mock.timers.tick(10000);
+    assert.equal(bandeVisible(), false, 'tant que le toast de B est là');
+    p.toast.vu = false; t.mock.timers.tick(600);
+    assert.equal(bandeVisible(), true, 'la bande de B vient après');
+  } finally { delete globalThis.document; t.mock.timers.reset(); }
+  const js = fs.readFileSync(new URL('../public/jour.js', import.meta.url), 'utf8');
+  assert.match(js, /function toast\(message, annuler\) \{\r?\n  if \(annuler\) cacherRaisons\(\);/, 'tout toast avec Annuler cache la bande');
 });
