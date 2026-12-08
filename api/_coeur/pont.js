@@ -6,7 +6,7 @@
 
 import { coeur } from './index.js';
 import { baseActive } from './base.js';
-import { comparer, empreinte } from './texte.js';
+import { comparer, cleTexte } from './texte.js';
 import { jourParis } from './dates.js';
 import { relanceDuCoeur } from './robots.js';
 
@@ -50,7 +50,7 @@ export const tacheModifiee = (notionId, { fait, abandon, date, titre } = {}) => 
   if (fait === true) return k.terminerTache(t.id);
   if (fait === false && t.statut !== 'ouverte') await k.rouvrirTache(t.id);
   if (date !== undefined) await k.deplacerTache(t.id, jour(date));
-  if (titre) await k.base.modifier('qg_taches', t.id, { titre, cle: empreinte(titre) || t.cle });
+  if (titre) await k.base.modifier('qg_taches', t.id, { titre, cle: cleTexte(titre) || t.cle });
   return true;
 });
 

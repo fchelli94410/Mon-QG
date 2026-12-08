@@ -149,6 +149,7 @@
 | `api/_coeur/ecrire2.js` | Refonte agenda (lot 1a, spec technique § 2.1) : éléments des attentes gardés dans la base (`qg_relances.elements`) : remplis à la création, migration des Notes Notion (essai à blanc, paquets de 20, drapeau `migration-elements`, comparaison avant / après, retour arrière), garde et forme stockée pour la fermeture (`api/_fermeture.js`) ; op `garde` quoi=migration-elements ; REL3 : `cocherElement` (Oui à la question sur un élément) |
 | `api/_coeur/faitSeul.js` | Refonte agenda (lot 1a, REL2) : ligne « Fait seul » (`qg_historique`, action fait_seul) avec la preuve à chaque attente fermée seule, liste des lignes non annulées (et celles des 7 derniers jours pour le bloc « Fait seul » de l’accueil), « Annuler » (attente rouverte côté Notion par `changerRelance` retour et côté base, éléments et Notes d'avant remis) ; action d'écran `annuler_fait_seul` |
 | `api/_coeur/juge.js` | Doublons : l'IA juge chaque ressemblance, seuil de certitude 90 % |
+| `api/_coeur/regroupement.js` | Tâches ressemblantes (TAC3, TAC9) : ≥ 90 % réunies, 50 à 90 % une question par paire au passage du soir |
 | `api/_coeur/lecteur.js` | Avant de fermer une attente, l'IA lit la réponse (vraie réponse ou simple accusé) |
 | `api/_coeur/notion.js` | Lecture complète des bases Notion pour le transfert |
 | `api/_coeur/oral.js` | Comprendre une phrase dite ou écrite : règles d'abord, un seul appel IA ensuite |
@@ -162,6 +163,7 @@
 | `api/_coeur/siri.js` | Clé du raccourci Siri, tirée du mot de passe de l'appli |
 | `api/_coeur/sites.js` | Réponses déposées sur un site (impots.gouv, Ameli…) : tâche « aller voir », jamais en double |
 | `api/_coeur/texte.js` | Reconnaître la même chose formulée autrement (empreinte de mots, similarité) |
+| `api/_coeur/technique.js` | Journal technique (TAC2) : tâches des robots pour eux-mêmes, hors liste (qg_etat journal-technique) |
 | `api/_coeur/transfert.js` | Transfert unique des fiches Notion vers le cœur, relançable sans risque |
 
 ## public/ — écrans
