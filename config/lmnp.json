@@ -685,11 +685,7 @@
     "booking": [
      "6526564"
     ],
-    "manque": [
-     "Abritel",
-     "locations directes"
-    ],
-    "note": "6526564 = Saint-Maurice (colonne City des relevés Booking). Abritel et locations directes 2026 : aucune source lue (08/12/2026)."
+    "note": "6526564 = Saint-Maurice (colonne City des relevés Booking). Franck, 08/12/2026 : pas d'Abritel ni de location en direct en 2026 (« s'il n'y a rien d'écrit, ça doit être le cas ») ; logement loué en moyenne durée du 02/12/2026 à février 2027 (HMNTAH3WDR, Airbnb)."
    }
   },
   {
@@ -1284,16 +1280,15 @@
     "airbnb": [
      "Charmant T1 type loft Proche La Défense/Paris"
     ],
+    "booking": [
+     "16012647"
+    ],
     "conciergerie": [
      "PRS - T1 Paix - Chelli",
      "PRS - T1 Paix - Chelli III"
     ],
-    "connus": {
-     "booking": [
-      "16012647"
-     ]
-    },
-    "note": "Deux annonces de la conciergerie = un seul logement (Franck, 07/12/2026), les deux rapports sont exigés. Booking 16012647 (Courbevoie) pas pris comme source : une partie des séjours passe par le compte de la conciergerie, et le même numéro de réservation dans ses rapports n'est pas prouvé."
+    "aVerifier": "export Airbnb non recoupé : un séjour du rapport de la conciergerie (HMB2WFJ34C, avril 2026) y manque",
+    "note": "Deux annonces de la conciergerie = un seul logement (Franck, 07/12/2026), les deux rapports sont exigés. 16012647 = Courbevoie (nom de l'établissement), présent dans le relevé de versements (versé sur le compte de la conciergerie) : pris comme source ; une même réservation lue deux fois avec des dates différentes passe « à vérifier », deux réservations la même nuit en rouge."
    }
   },
   {
@@ -2901,9 +2896,6 @@
   },
   "conciergerie": {
    "re": "Rapport (de )?gestion Cleerz.*\\.pdf$"
-  },
-  "aVerifier": {
-   "airbnb": "export Airbnb non recoupé par une 2e source : un séjour (Courbevoie, avril 2026) y manquait ; à recouper avec le revenu du rapport mensuel Airbnb ou le récapitulatif annuel"
   }
  }
 }

@@ -49,19 +49,26 @@ const entetesManquantes = (entetes, obligatoires) => obligatoires.filter((o) => 
 // ---------- Airbnb : export « Montant payé » / « À venir » ----------
 // Une ligne « Réservation » par séjour ; dates MOIS/JOUR/ANNÉE (prouvé par 2 sources, ETUDE-NUITEES § 6). Payout,
 // « Régularisation de la résolution » et « Versement de résolution » ne sont pas des séjours.
+const TYPES_AIRBNB_HORS_SEJOUR = ['payout', 'regularisation de la resolution', 'versement de resolution'];
+const STATUTS_AIRBNB_SEJOUR = ['ancien voyageur', 'sejour en cours', 'confirmee', 'a venir'];
 const usDate = (s) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s || '').trim()); return m ? iso(m[3], m[1], m[2]) : null; };
 export function sejoursAirbnb(texte, fichier = '') {
   const lignes = lireCSV(texte), out = [], erreurs = [];
   const manque = entetesManquantes(lignes.entetes, ['Type', 'Code de confirmation', 'Statut de la réservation', 'Date de début', 'Date de fin', 'Logement']);
   if (manque.length) return { sejours: [], erreurs: [`${fichier} : colonne(s) introuvable(s) : ${manque.join(', ')}`] };
+  let ecartMax = 0; // plus grand écart lu entre l'arrivée et la date du versement (colonne « Date ») : marge de couverture
   for (const [i, l] of lignes.entries()) {
-    if (sansAccent(colonne(l, 'Type')) !== 'reservation') continue;
+    const type = sansAccent(colonne(l, 'Type'));
+    if (TYPES_AIRBNB_HORS_SEJOUR.includes(type)) continue;
+    if (type !== 'reservation') { erreurs.push(`${fichier} ligne ${i + 2} : type de ligne inconnu « ${colonne(l, 'Type')} »`); continue; }
     const code = colonne(l, 'Code de confirmation'), statut = colonne(l, 'Statut de la réservation') || '';
-    const arrivee = usDate(colonne(l, 'Date de début')), depart = usDate(colonne(l, 'Date de fin')), nuitsLues = Number(colonne(l, 'Nuits'));
+    const arrivee = usDate(colonne(l, 'Date de début')), depart = usDate(colonne(l, 'Date de fin')), nuitsLues = Number(colonne(l, 'Nuits')), verse = usDate(colonne(l, 'Date'));
     if (!code || !arrivee || !depart) { erreurs.push(`${fichier} ligne ${i + 2} : réservation illisible`); continue; }
-    out.push({ plateforme: 'airbnb', code, arrivee, depart, nuitsLues, etat: /annul/i.test(statut) ? 'annulee' : 'ok', statut, logement: colonne(l, 'Logement') || '', source: `${fichier} ligne ${i + 2}` });
+    if (verse && verse >= arrivee) ecartMax = Math.max(ecartMax, ecartJours(arrivee, verse));
+    const st = sansAccent(statut);
+    out.push({ plateforme: 'airbnb', code, arrivee, depart, nuitsLues, etat: /annul/.test(st) ? 'annulee' : STATUTS_AIRBNB_SEJOUR.includes(st) ? 'ok' : 'inconnu', statut, logement: colonne(l, 'Logement') || '', source: `${fichier} ligne ${i + 2}` });
   }
-  return { sejours: out, erreurs };
+  return { sejours: out, erreurs, margeVersement: Math.max(2, ecartMax + 1) };
 }
 
 // ---------- Booking : relevé de versements (CSV) ----------
@@ -76,7 +83,8 @@ export function sejoursBooking(texte, fichier = '') {
     const type = sansAccent(colonne(l, 'Type/Type de transaction', 'Type de transaction')), etab = colonne(l, "Identifiant de l'établissement") || '';
     const freq = sansAccent(colonne(l, 'Fréquence de versement')), dv = colonne(l, 'Date du versement');
     if (etab && freq && ISO.test(dv || '') && (!frequences[etab] || frequences[etab].date < dv)) frequences[etab] = { date: dv, frequence: /mensuel/.test(freq) ? 'mensuel' : /hebdo/.test(freq) ? 'hebdomadaire' : 'inconnue' };
-    if (type !== 'reservation') continue;
+    if (['(payout)', 'ajustement de la commission', 'depot de garantie'].includes(type)) continue;
+    if (type !== 'reservation') { erreurs.push(`${fichier} ligne ${i + 2} : type de ligne inconnu « ${colonne(l, 'Type/Type de transaction', 'Type de transaction')} »`); continue; }
     const code = colonne(l, 'Numéro de référence'), arrivee = colonne(l, "Date d'arrivée") || '', depart = colonne(l, 'Date de départ') || '', statut = colonne(l, 'Statut de la réservation') || '';
     if (!code || !ISO.test(arrivee) || !ISO.test(depart) || !iso(...arrivee.split('-')) || !iso(...depart.split('-'))) { erreurs.push(`${fichier} ligne ${i + 2} : réservation illisible`); continue; }
     out.push({ plateforme: 'booking', code, arrivee, depart, nuitsLues: Number(colonne(l, 'Nuitées')), etat: /^ok$/i.test(statut) ? 'ok' : /annul|cancel/i.test(statut) ? 'annulee' : 'inconnu', statut, etablissement: etab, source: `${fichier} ligne ${i + 2}` });
@@ -117,7 +125,8 @@ export function sejoursConciergerie(texte, fichier = '') {
 // Un séjour de courte durée a 30 nuits au plus : les nuits du mois M viennent de séjours partis au plus tard 30 jours après
 // la fin de M (T). Une source couvre M quand tous ces séjours y sont forcément écrits :
 // - Airbnb « Montant payé » : versement au lendemain de l'arrivée ; tout séjour qui touche M est arrivé au plus tard le
-//   dernier jour de M : couvert si l'export est fait au moins 2 jours après la fin de M (marge du versement) ;
+//   dernier jour de M : couvert si l'export est fait après la fin de M + la marge (plus grand écart arrivée → versement lu dans
+//   le fichier, + 1 jour ; 2 jours au moins) ;
 // - Booking (relevé de versements) : versement après le départ (mensuel : le 1er du mois suivant ; hebdomadaire : sous 8 jours) :
 //   couvert quand le versement des départs jusqu'à T est dans un relevé exporté après lui (+1 jour de marge), et qu'un relevé de
 //   chaque année concernée est lu (un relevé « 2026 » ne contient que les versements de 2026) ;
@@ -129,7 +138,7 @@ const premierDuMoisSuivant = (d) => { const [y, m] = d.split('-').map(Number); r
 const periodesEntre = (a, b) => { const out = []; let [y, m] = a.split('-').map(Number); const [yb, mb] = b.split('-').map(Number); while (y < yb || (y === yb && m <= mb)) { out.push(`${y}-${String(m).padStart(2, '0')}`); [y, m] = m === 12 ? [y + 1, 1] : [y, m + 1]; } return out; };
 export function moisCouvert(source, an, mois) {
   const fin = finDuMois(an, mois), T = plus(fin, MOYENNE_DUREE);
-  if (source.type === 'airbnb') return !!source.exportLe && !source.erreur && plus(fin, 2) <= source.exportLe;
+  if (source.type === 'airbnb') return !!source.exportLe && !source.erreur && plus(fin, source.marge || 2) <= source.exportLe;
   if (source.type === 'booking') {
     if (!source.frequence || source.frequence === 'inconnue') return false;
     const verse = source.frequence === 'mensuel' ? premierDuMoisSuivant(T) : plus(T, 8), besoin = plus(verse, 1), yv = Number(verse.slice(0, 4));
@@ -151,21 +160,21 @@ export const dateExportDuNom = (nom) => { const m = /export\s+(\d{4}-\d{2}-\d{2}
 // ---------- Compteur d'un bien ----------
 // sejours : réservations de CE bien (toutes sources) ; sources : [{ type, nom, aFournir, aVerifier?, … }] ;
 // manque : plateformes sans source ; raisons : autres raisons de vérifier (annonce non rattachée…).
-export function compterBien({ sejours, sources, manque = [], raisons = [] }, an) {
+export function compterBien({ sejours, sources, manque = [], raisons = [], aVerifierBien = [] }, an) {
   const alertes = [], parCle = new Map();
   // Même réservation lue dans deux sources (plateforme + code) : gardée une fois ; dates ou état différents = à vérifier
   for (const s of sejours) {
     const cle = `${s.plateforme}|${s.code}`, deja = parCle.get(cle);
-    if (!deja) { parCle.set(cle, { ...s, sources: [s.source] }); continue; }
+    if (!deja) { parCle.set(cle, { ...s, sources: [s.source], autres: [] }); continue; }
     if (!deja.sources.includes(s.source)) deja.sources.push(s.source);
-    if (deja.arrivee !== s.arrivee || deja.depart !== s.depart || deja.etat !== s.etat) { deja.douteux = true; alertes.push({ code: 'sources_differentes', detail: `${cle} : ${deja.arrivee}→${deja.depart} (${deja.etat}) contre ${s.arrivee}→${s.depart} (${s.etat}, ${s.source})` }); }
+    if (deja.arrivee !== s.arrivee || deja.depart !== s.depart || deja.etat !== s.etat) { deja.douteux = true; deja.autres.push(s); alertes.push({ code: 'sources_differentes', detail: `${cle} : ${deja.arrivee}→${deja.depart} (${deja.etat}) contre ${s.arrivee}→${s.depart} (${s.etat}, ${s.source})` }); }
   }
-  const resas = [...parCle.values()].filter((s) => s.etat !== 'annulee' || s.douteux);
+  const resas = [...parCle.values()].filter((s) => s.etat !== 'annulee' || s.douteux), moisDouteux = new Set();
   for (const s of resas) {
     if (s.etat === 'inconnu') { s.douteux = true; alertes.push({ code: 'statut_inconnu', detail: `${s.plateforme} ${s.code} : statut « ${s.statut} » inconnu, nuits à vérifier` }); }
     s.nuits = ecartJours(s.arrivee, s.depart);
-    if (s.nuits <= 0) { alertes.push({ code: 'dates_impossibles', detail: `${s.plateforme} ${s.code} : départ ${s.depart} avant ou le jour de l'arrivée ${s.arrivee}` }); s.ignoree = true; continue; }
-    if (Number.isFinite(s.nuitsLues) && s.nuitsLues > 0 && s.nuitsLues !== s.nuits) alertes.push({ code: 'nuits_differentes', detail: `${s.plateforme} ${s.code} : ${s.nuitsLues} nuits écrites, ${s.nuits} entre les dates` });
+    if (s.nuits <= 0) { alertes.push({ code: 'dates_impossibles', detail: `${s.plateforme} ${s.code} : départ ${s.depart} avant ou le jour de l'arrivée ${s.arrivee}` }); s.ignoree = true; moisDouteux.add(s.arrivee); continue; }
+    if (Number.isFinite(s.nuitsLues) && s.nuitsLues > 0 && s.nuitsLues !== s.nuits) { s.douteux = true; alertes.push({ code: 'nuits_differentes', detail: `${s.plateforme} ${s.code} : ${s.nuitsLues} nuits écrites, ${s.nuits} entre les dates` }); }
     s.moyenneDuree = s.nuits > MOYENNE_DUREE;
   }
   /** @type {any[]} */
@@ -173,6 +182,9 @@ export function compterBien({ sejours, sources, manque = [], raisons = [] }, an)
   const occupees = new Map(); // nuit → réservations (contrôle du calendrier, moyenne durée comprise)
   for (const s of resas) {
     if (s.ignoree) continue;
+    // Réservation douteuse : les nuits de TOUTES ses versions (sources aux dates différentes) sont « à vérifier »
+    const nuitsDe = (x) => { const l = []; if (ecartJours(x.arrivee, x.depart) > 0) for (let j = x.arrivee; j < x.depart; j = jourSuivant(j)) l.push(j); return l; };
+    if (s.douteux) for (const j of new Set((s.autres || []).flatMap(nuitsDe))) if (j < s.arrivee || j >= s.depart) { if (Number(j.slice(0, 4)) === an) { const m = mois[Number(j.slice(5, 7)) - 1]; m.aVerifier++; if (!m.reservations.includes(s)) m.reservations.push(s); } }
     for (let j = s.arrivee; j < s.depart; j = jourSuivant(j)) {
       if (!occupees.has(j)) occupees.set(j, []);
       occupees.get(j).push(s);
@@ -188,7 +200,8 @@ export function compterBien({ sejours, sources, manque = [], raisons = [] }, an)
     const cle = l.map((s) => s.code).join('|');
     if (!vus.has(cle)) { vus.add(cle); alertes.push({ code: 'chevauchement', detail: `deux réservations la même nuit, dès le ${nuit} : ${l.map((s) => `${s.plateforme} ${s.code}`).join(' et ')}` }); }
   }
-  const aVerifierSources = sources.filter((s) => s.aVerifier).map((s) => s.aVerifier);
+  for (const d of moisDouteux) if (Number(d.slice(0, 4)) === an) mois[Number(d.slice(5, 7)) - 1].douteux = true;
+  const aVerifierSources = [...sources.filter((s) => s.aVerifier).map((s) => s.aVerifier), ...aVerifierBien];
   let total = 0;
   for (const m of mois) {
     m.trop = m.nuits + m.nuitsMoyenneDuree + m.aVerifier > joursDuMois(an, m.mois);
@@ -196,12 +209,12 @@ export function compterBien({ sejours, sources, manque = [], raisons = [] }, an)
     m.aFournir = [...new Set(sources.filter((s) => !moisCouvert(s, an, m.mois)).map((s) => s.aFournir))];
     if (!sources.length) m.aFournir.push('aucune source de réservations configurée pour ce bien');
     m.incomplet = m.aFournir.length > 0;
-    m.etat = m.chevauchement || m.trop ? 'rouge' : m.incomplet ? 'incomplet' : m.aVerifier || manque.length || aVerifierSources.length || raisons.length ? 'a-verifier' : 'ok';
+    m.etat = m.chevauchement || m.trop ? 'rouge' : m.incomplet ? 'incomplet' : m.aVerifier || m.douteux || manque.length || aVerifierSources.length || raisons.length ? 'a-verifier' : 'ok';
     total += m.nuits;
     m.reservations = m.reservations.map((s) => ({ plateforme: s.plateforme, code: s.code, arrivee: s.arrivee, depart: s.depart, nuits: s.nuits, moyenneDuree: s.moyenneDuree, douteux: !!s.douteux, sources: s.sources }));
   }
   const complet = !mois.some((m) => m.incomplet);
-  return { mois, total, complet, rouge: mois.some((m) => m.etat === 'rouge'), auMoins: !complet || manque.length > 0 || mois.some((m) => m.aVerifier),
+  return { mois, total, complet, rouge: mois.some((m) => m.etat === 'rouge'), auMoins: mois.some((m) => m.etat !== 'ok'),
     manque, aVerifier: [...new Set([...aVerifierSources, ...raisons])], aFournir: [...new Set(mois.flatMap((m) => m.aFournir))], alertes,
     sources: sources.map((s) => ({ type: s.type, nom: s.nom })) };
 }
@@ -227,17 +240,22 @@ export function rattacher(biens, lus, an, regles = {}) {
     const sejours = [], sources = [];
     if ((n.airbnb || []).length) {
       const noms = n.airbnb.map(sansAccent);
-      for (const f of lus.airbnb) if (!f.erreur) sejours.push(...f.sejours.filter((s) => noms.includes(sansAccent(s.logement))));
-      // Seul le plus récent export « Montant payé » couvre des mois ; « À venir » ajoute des séjours, ne couvre jamais le passé
-      const paye = lus.airbnb.filter((f) => !f.avenir).sort((x, y) => String(y.exportLe || '').localeCompare(String(x.exportLe || '')))[0];
-      sources.push({ type: 'airbnb', nom: paye ? paye.nom : 'export Airbnb « Montant payé »', exportLe: paye ? paye.exportLe : null, erreur: paye ? paye.erreur : true,
+      // Seul le plus récent export « Montant payé » (et le plus récent « À venir ») est lu : une réservation retirée d'un export
+      // plus récent n'est jamais comptée depuis un ancien ; « À venir » ajoute des séjours, ne couvre jamais le passé
+      const recent = (l) => l.sort((x, y) => String(y.exportLe || '').localeCompare(String(x.exportLe || '')))[0];
+      const paye = recent(lus.airbnb.filter((f) => !f.avenir)), avenir = recent(lus.airbnb.filter((f) => f.avenir));
+      for (const f of [paye, avenir]) if (f && !f.erreur) sejours.push(...f.sejours.filter((s) => noms.includes(sansAccent(s.logement))));
+      sources.push({ type: 'airbnb', nom: paye ? paye.nom : 'export Airbnb « Montant payé »', exportLe: paye ? paye.exportLe : null, erreur: paye ? paye.erreur : true, marge: paye ? paye.margeVersement : null,
         aFournir: !paye ? 'export Airbnb « Montant payé - toutes dates » (introuvable)' : paye.erreur ? `${paye.nom} : illisible, à refaire` : !paye.exportLe ? `${paye.nom} : date d'export absente du nom (« (export AAAA-MM-JJ) »)` : `export Airbnb « Montant payé » plus récent que le ${paye.exportLe.split('-').reverse().join('/')}`,
         aVerifier: regles.aVerifier && regles.aVerifier.airbnb ? regles.aVerifier.airbnb : null });
     }
     for (const e of (n.booking || []).map(String)) {
-      const releves = lus.booking.filter((f) => f.annee).map((f) => ({ annee: f.annee, exportLe: f.exportLe, erreur: f.erreur, nom: f.nom }));
-      for (const f of lus.booking) if (!f.erreur) sejours.push(...f.sejours.filter((s) => s.etablissement === e));
-      const freq = lus.booking.filter((f) => !f.erreur && f.frequences[e]).map((f) => f.frequences[e]).sort((x, y) => y.date.localeCompare(x.date))[0];
+      // Un relevé par année : le plus récent export ; un relevé sans année dans son nom ne couvre rien (ses séjours restent lus)
+      const parAnnee = new Map();
+      for (const f of lus.booking) { const k = f.annee || 'sans-annee:' + f.nom, d = parAnnee.get(k); if (!d || String(f.exportLe || '') > String(d.exportLe || '')) parAnnee.set(k, f); }
+      const garde = [...parAnnee.values()], releves = garde.filter((f) => f.annee).map((f) => ({ annee: f.annee, exportLe: f.exportLe, erreur: f.erreur, nom: f.nom }));
+      for (const f of garde) if (!f.erreur) sejours.push(...f.sejours.filter((s) => s.etablissement === e));
+      const freq = garde.filter((f) => !f.erreur && f.frequences[e]).map((f) => f.frequences[e]).sort((x, y) => y.date.localeCompare(x.date))[0];
       sources.push({ type: 'booking', nom: `relevé de versements Booking (établissement ${e})`, releves, frequence: freq ? freq.frequence : null,
         aFournir: !lus.booking.length ? 'relevé de versements Booking de l\'année (introuvable)' : !freq ? `relevé de versements Booking : aucun versement lu pour l'établissement ${e}` : 'relevé de versements Booking exporté plus tard (ou celui de l\'année suivante)' + (releves.some((r) => r.erreur) ? ' ; un relevé est illisible' : ''),
         aVerifier: regles.aVerifier && regles.aVerifier.booking ? regles.aVerifier.booking : null });
@@ -246,14 +264,14 @@ export function rattacher(biens, lus, an, regles = {}) {
       const annonces = n.conciergerie.map(String), rapports = {};
       for (const r of lus.conciergerie) {
         const a = annonces.find((x) => r.propriete && sansAccent(x) === sansAccent(r.propriete)); if (!a) continue;
-        if (!r.erreur) sejours.push(...r.sejours);
         const deja = (rapports[a] = rapports[a] || {})[r.periode];
-        if (!deja || (r.genereLe || '') > (deja.genereLe || '')) rapports[a][r.periode] = r;
+        if (!deja || (r.genereLe || '') > (deja.genereLe || '')) rapports[a][r.periode] = r; // rapport régénéré : seul le plus récent compte
       }
+      for (const a of annonces) for (const r of Object.values(rapports[a] || {})) if (!r.erreur) sejours.push(...r.sejours);
       sources.push({ type: 'conciergerie', nom: 'rapports de gestion de la conciergerie', annonces, rapports, aFournir: `rapports de gestion mensuels de la conciergerie (${annonces.join(' et ')}) du mois et du suivant`,
         aVerifier: regles.aVerifier && regles.aVerifier.conciergerie ? regles.aVerifier.conciergerie : null });
     }
-    parBien.set(b.id, { sejours, sources, manque: n.manque || [], raisons: inconnues });
+    parBien.set(b.id, { sejours, sources, manque: n.manque || [], raisons: inconnues, aVerifierBien: n.aVerifier ? [n.aVerifier] : [] });
   }
   return parBien;
 }
