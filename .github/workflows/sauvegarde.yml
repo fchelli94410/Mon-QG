@@ -138,7 +138,7 @@ jobs:
             fi
             echo "$T : $LUES lignes lues ($TOTAL comptées au début)"
           done
-          # 08/12 (n° 14) : 2e essai coupé par la mémoire de node (2 Go par défaut, 133 009 lignes de mémoire lues) : taille des
+          # 08/12 (n° 14) : 2e essai coupé par la mémoire de node (mort vers 2 Go, lu dans le journal ; 133 009 lignes de mémoire lues) : taille des
           # données et mémoire de la machine écrites dans le journal, node autorisé jusqu'à 3/4 de la mémoire de la machine
           du -sh export-brut sauvegarde; free -m | head -2
           MO=$(( $(awk '/MemTotal/ {print $2}' /proc/meminfo) * 3 / 4 / 1024 ))
