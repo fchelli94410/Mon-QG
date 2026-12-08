@@ -251,6 +251,7 @@
       <tr><td>DSAE Affilié au régime des indépendants</td><td>${val(r.cases.DSAE)}</td></tr>
       <tr><td>DSEC Rémunération de gérant brute de cotisations</td><td>${val(r.cases.DSEC)}</td></tr>
       ${r.dsecCalculee ? `<tr><td>DSEC d’après les comptes (${r.dsecCalculee.validee ? 'règle validée' : 'à vérifier'})</td><td>${r.dsecCalculee.bas === r.dsecCalculee.haut ? val(r.dsecCalculee.bas) : `${val(r.dsecCalculee.bas)} à ${val(r.dsecCalculee.haut)}`}</td></tr>` : ''}
+      ${r.dsecTotal ? `<tr><td>DSEC avec ${esc(r.dsecTotal.autres.map((a) => a.societe).join(', '))} (${r.dsecTotal.haut == null ? 'incomplet : cotisations inconnues' : 'à vérifier'})</td><td>${r.dsecTotal.haut == null ? `au moins ${val(r.dsecTotal.bas)}` : r.dsecTotal.bas === r.dsecTotal.haut ? val(r.dsecTotal.bas) : `${val(r.dsecTotal.bas)} à ${val(r.dsecTotal.haut)}`}</td></tr>` : ''}
       <tr><td>DSAA Dividendes soumis à cotisations</td><td>${val(r.cases.DSAA)}</td></tr>
       <tr><td>8UU Compte à l’étranger</td><td>${val(t.case8UU)}</td></tr>
       ${t.comptes.map((c) => `<tr><td>3916 : ${esc(c.nom)} (${esc(c.type)}${c.ouvert ? `, ouvert en ${c.ouvert}` : ''})</td><td>à déclarer</td></tr>`).join('')}</tbody></table>

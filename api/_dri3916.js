@@ -72,7 +72,7 @@ export function comptes3916(comptes, an, declare) {
 
 /**
  * DRI : DSAE (affilié aux indépendants), DSEC (rémunération de gérant brute de cotisations), DSAA (dividendes soumis à cotisations).
- * @param {{ DSAE?: boolean, DSEC?: number|null, DSAA?: number|null, source?: string }|undefined} dri
+ * @param {{ DSAE?: boolean, DSEC?: number|null, DSAA?: number|null, source?: string, autresGerances?: any[] }|undefined} dri
  * @param {{ revenuGerant1GB?: number, distributions?: number|null, calcul?: any, tolerance?: number }} reperes 1GB de la 2042, dividendes versés par les sociétés, DSEC recalculée sur la balance de clôture
  */
 export function caseDRI(dri, { revenuGerant1GB, distributions, calcul = null, tolerance = 1 } = {}) {
@@ -86,11 +86,33 @@ export function caseDRI(dri, { revenuGerant1GB, distributions, calcul = null, to
   if (res.cases.DSEC != null && revenuGerant1GB != null) res.controles.push({ nom: 'DSEC (brut de cotisations) ≥ revenu de gérant 1GB', ok: res.cases.DSEC >= revenuGerant1GB });
   // 08/12 (P4) : DSEC déposée comparée à la fourchette calculée sur la balance de clôture ; hors fourchette = rouge, jamais corrigé
   /** @type {any} */ (res).dsecCalculee = calcul;
-  if (calcul && revenuGerant1GB != null && calcul.haut < revenuGerant1GB) res.points.push({ titre: 'DRI : règle de calcul de la DSEC à revoir', detail: `Même avec les comptes douteux, le calcul (${calcul.haut} €) est sous le revenu de gérant 1GB (${revenuGerant1GB} €) : la règle oublie des comptes.` });
-  if (calcul && res.cases.DSEC != null) {
-    const ok = res.cases.DSEC >= calcul.bas - tolerance && res.cases.DSEC <= calcul.haut + tolerance;
-    res.controles.push({ nom: `DSEC déposée (${res.cases.DSEC} €) dans le calcul sur les comptes ${G} (${fourchette(calcul)})`, ok });
-    if (!ok) res.points.push({ titre: 'DRI : DSEC à vérifier', detail: `Déposé ${res.cases.DSEC} €, comptes ${G} ${fourchette(calcul)} (${detailDSEC(calcul)}). Écart d’au moins ${Math.round(res.cases.DSEC > calcul.haut ? res.cases.DSEC - calcul.haut : calcul.bas - res.cases.DSEC)} € sans explication écrite trouvée. Règle : ${calcul.source}.` });
+  // 08/12 (P4) : la case DSEC est UNE seule case pour toutes les gérances du déclarant (déclaration 2025 : une ligne DSEC).
+  // Autres gérances de l'année (dri.autresGerances : société, rémunération, cotisations ou null, source écrite) ajoutées au calcul ;
+  // cotisations inconnues = haut inconnu : « incomplet », jamais un chiffre supposé. Entrée sans montant ou sans source = ignorée et dit.
+  const autres = Array.isArray(dri.autresGerances) ? dri.autresGerances : [];
+  const lus = autres.filter((a) => a && String(a.societe || '').trim() && Number.isFinite(a.remuneration) && String(a.source || '').trim() && (a.cotisations == null || Number.isFinite(a.cotisations)));
+  for (const a of autres) if (!lus.includes(a)) res.points.push({ titre: 'DRI : autre gérance ignorée', detail: `${(a && a.societe) || 'Société sans nom'} : rémunération, cotisations ou source manquante ou illisible ; pas comptée dans le calcul de la DSEC.` });
+  const plus = lus.reduce((t, a) => t + a.remuneration + (a.cotisations || 0), 0), manque = lus.filter((a) => a.cotisations == null);
+  const total = calcul && lus.length ? { bas: Math.round(calcul.bas + plus), haut: manque.length ? null : Math.round(calcul.haut + plus), autres: lus.map((a) => ({ societe: a.societe, remuneration: a.remuneration, cotisations: a.cotisations ?? null, source: a.source })) } : null;
+  /** @type {any} */ (res).dsecTotal = total;
+  const noms = lus.map((a) => a.societe).join(', ');
+  const detailAutres = lus.map((a) => `${a.societe} : rémunération ${a.remuneration} €, cotisations ${a.cotisations == null ? 'inconnues' : `${a.cotisations} €`} (${a.source})`).join(' ; ');
+  const hautRef = total ? total.haut : calcul ? calcul.haut : null;
+  if (hautRef != null && revenuGerant1GB != null && hautRef < revenuGerant1GB) res.points.push({ titre: 'DRI : règle de calcul de la DSEC à revoir', detail: `Même avec les comptes douteux, le calcul (${hautRef} €) est sous le revenu de gérant 1GB (${revenuGerant1GB} €) : la règle oublie des comptes.` });
+  if (calcul && res.cases.DSEC != null && total && total.haut == null) {
+    const D = res.cases.DSEC, connuBas = total.bas, connuHaut = Math.round(calcul.haut + plus);
+    if (D < connuBas - tolerance) {
+      res.controles.push({ nom: `DSEC déposée (${D} €) au moins égale à la part connue (${connuBas} € : comptes ${G} + ${noms})`, ok: false });
+      res.points.push({ titre: 'DRI : DSEC à vérifier', detail: `Déposé ${D} €, sous la part connue ${connuBas} € (comptes ${G} ${fourchette(calcul)} ; ${detailAutres}).` });
+    } else {
+      const r1 = Math.max(0, D - connuHaut), r2 = D - connuBas;
+      res.points.push({ titre: 'DRI : DSEC incomplète', detail: `Déposé ${D} € pour toutes les gérances : comptes ${G} ${fourchette(calcul)} (${detailDSEC(calcul)}) + ${detailAutres}. Reste ${r1 === r2 ? `${r1} €` : `entre ${r1} € et ${r2} €`} non justifiés : cotisations de gérant payées par ${manque.map((a) => a.societe).join(', ')} inconnues (à fournir : attestation Urssaf ou grand livre de l’année). Règle : ${calcul.source}.` });
+    }
+  } else if (calcul && res.cases.DSEC != null) {
+    const f = total || calcul, quoi = total ? `comptes ${G} + ${noms}` : `comptes ${G}`;
+    const ok = res.cases.DSEC >= f.bas - tolerance && res.cases.DSEC <= f.haut + tolerance;
+    res.controles.push({ nom: `DSEC déposée (${res.cases.DSEC} €) dans le calcul sur les ${quoi} (${fourchette(f)})`, ok });
+    if (!ok) res.points.push({ titre: 'DRI : DSEC à vérifier', detail: `Déposé ${res.cases.DSEC} €, ${quoi} ${fourchette(f)} (${detailDSEC(calcul)}${total ? ` ; ${detailAutres}` : ''}). Écart d’au moins ${Math.round(res.cases.DSEC > f.haut ? res.cases.DSEC - f.haut : f.bas - res.cases.DSEC)} € sans explication écrite trouvée. Règle : ${calcul.source}.` });
   }
   if (!calcul && res.cases.DSEC != null) res.points.push({ titre: 'DRI : DSEC non recalculée', detail: `Pas de balance de clôture ${G} pour l’année (ou règle sans source, ou aucun de ses comptes dans la balance) : la DSEC n’est pas comparée aux comptes.` });
   if (distributions === 0 && res.cases.DSAA != null) res.controles.push({ nom: `DSAA = 0 : aucun dividende versé par ${nomsSocietes('court', 'ni')}`, ok: res.cases.DSAA === 0 });

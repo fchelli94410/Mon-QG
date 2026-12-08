@@ -273,7 +273,10 @@
    "DSEC": 61650,
    "DSAA": 0,
    "dividendesSocietes": 0,
-   "sourceDividendes": "Liasses 2025 de FCI et Chelsy (Fideliance) : aucune distribution de dividendes"
+   "sourceDividendes": "Liasses 2025 de FCI et Chelsy (Fideliance) : aucune distribution de dividendes",
+   "autresGerances": [
+    { "societe": "Altedis", "remuneration": 22500, "cotisations": null, "source": "mail de Vanessa SOUBRIER (Fideliance) « RE: Ursaff » du 08/01/2026 10 h 43 : « Effectivement, 2025 il y a 22500e sur Altedis » (après « 30k sur altedis » dans son mail de 10 h 14, corrigé suite à la réponse de Franck) ; cotisations de gérant payées par Altedis en 2025 : aucun papier trouvé (08/12/2026)" }
+   ]
   },
   "d3916": {
    "source": "2026-06-03 - Declaration revenus 2025.pdf (comptes à l'étranger)",
