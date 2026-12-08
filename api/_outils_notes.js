@@ -346,6 +346,17 @@ export const OUTILS = [
     }
   },
   {
+    name: 'fiche_fichier',
+    title: "Fiche d'un fichier (ce que le robot des fiches a lu)",
+    description: "Montre la fiche d'identité gardée pour un fichier OneDrive (fournisseur, case, période, montant, bien, erreur, date de lecture), avec le détail de la facture électronique (Factur-X, UBL, CII) et le contrôle de facture (client, alertes). Chercher par id (identifiant OneDrive) ou par un morceau du nom (10 fiches au plus). À appeler pour prouver qu'un fichier a été lu. Lecture seule.",
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'Identifiant OneDrive du fichier' }, nom: { type: 'string', description: 'Morceau du nom du fichier (3 lettres au moins)' } } },
+    annotations: { readOnlyHint: true },
+    async run(a) {
+      try { const { ficheDuFichier } = await import('./_pieces_taux.js'); return await ficheDuFichier(a || {}); } // 08/12 (n° 2)
+      catch (e) { return { erreur: String((e && e.message) || e).slice(0, 200) }; }
+    }
+  },
+  {
     name: 'decider_gestion',
     title: `Enregistrer une décision sur l'écran « Ce qui manque » (${SOCIETES_TENUES.map((x) => x.court).join(', ')}, perso, participations)`,
     description: `Fait le clic de l'écran « Ce qui manque » d'une société. cle vient de etat_gestion : a_verifier[].cle ou manquants[].cle (doc|… : decision « sansobjet », « introuvable » ou « depose ») ou a_classer[].cle (fic|… : « ignore », « doublon », « suivre » ou « <groupe>|<doc> ») ou banque.aJustifier[].cle ou banque.entrees.questions[].cle (banque|… : la raison en clair, ex. « sans facture : remboursement de frais à ${PRENOM} », « entrée : remboursement d'un trop-perçu EDF » ; ` + nomsSocietes('court') + ` ; pour une entrée, libelle = entrees.questions[].libelle, obligatoire). preuve = ce qui prouve la décision (ex. relevé du compte : aucun paiement à ce fournisseur en juin) ou les mots de ${PRENOM}. Rien n'est effacé ; refusé sans sauvegarde de moins de 26 h.`,

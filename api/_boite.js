@@ -4,7 +4,7 @@
 // chaque pièce jointe est lue (texte du PDF, sinon Gemini), renommée « AAAA-MM-JJ - Émetteur - Objet - montant - Entité »
 // et rangée dans le bon dossier OneDrive. Le mail est marqué « Rangé Mon QG » ; le Journal dit où est chaque fichier.
 // Jamais de doute rangé au hasard : sans entité reconnue, le fichier va dans « 00 - Claude/À classer » avec une question.
-import { LMNP as CONFIG_LMNP, COMMUN, BOITES, SOCIETES_TENUES, NOM_COMPLET } from './_config.js'; import { nomRange } from './_nom_range.js'; // 06/12 (COL19)
+import { LMNP as CONFIG_LMNP, COMMUN, BOITES, SOCIETES_TENUES, NOM_COMPLET, RE_MES_ADRESSES } from './_config.js'; import { nomRange } from './_nom_range.js'; import { mentionsPiece } from './_compta_cibler.js'; // 06/12 (COL19)
 
 const G = 'https://graph.microsoft.com/v1.0';
 // 07/12 (T13) : adresse et arborescence lues dans config/boites.json › rangement (jamais écrites ici)
@@ -108,19 +108,35 @@ async function g(at, url, opts = {}) {
   return r;
 }
 
+// En-tête Authentication-Results du mail : true si SPF, DMARC ou l’authentification composite d’Exchange a échoué net
+async function authentEchouee(at, id) {
+  const r = await g(at, `/me/messages/${encodeURIComponent(id)}?$select=internetMessageHeaders`);
+  if (!r.ok) throw new Error('en-têtes du mail ' + r.status); // relecture : jamais « de Franck » sans avoir pu vérifier (repris au passage suivant)
+  const h = ((await r.json()).internetMessageHeaders || []).filter((x) => /^authentication-results$/i.test(x.name)).map((x) => x.value).join(' ');
+  return /\b(?:spf|dmarc|compauth)=fail\b/i.test(h); // « softfail » (scanner, relais) ne suffit pas à refuser
+}
+
 // Un passage : les mails envoyés à l'adresse de rangement, pas encore rangés (au plus 4 pièces jointes par passage)
 export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
-  const { listerPJ, lireContenu, envoyerOneDrive } = await import('./_pj.js');
-  const r = await g(at, '/me/mailFolders/inbox/messages?$select=id,subject,toRecipients,ccRecipients,receivedDateTime,hasAttachments,categories,bodyPreview&$orderby=receivedDateTime desc&$top=60');
+  const { listerPJ, lireContenu, envoyerOneDrive, textePDF } = await import('./_pj.js');
+  const r = await g(at, '/me/mailFolders/inbox/messages?$select=id,subject,from,toRecipients,ccRecipients,receivedDateTime,hasAttachments,categories,bodyPreview&$orderby=receivedDateTime desc&$top=60');
   if (!r.ok) throw new Error('Outlook ' + r.status);
   const mails = ((await r.json()).value || []).filter((m) => !(m.categories || []).includes(CATEGORIE)
     && [...(m.toRecipients || []), ...(m.ccRecipients || [])].some((x) => ADRESSE_RE.test(((x || {}).emailAddress || {}).address || '')));
-  const ranges = [], questions = [];
+  const ranges = [], questions = [], ecartes = [];
   let reste = max;
   for (const m of mails) {
     if (reste <= 0) break;
-    const commentaire = commentaireDe(m.subject, m.bodyPreview);
-    const pjs = m.hasAttachments ? (await listerPJ(at, m.id)).filter((x) => !(x.image && x.taille_ko < 30)) : [];
+    // 08/12 (go de Franck) : l'adresse sert aussi d'adresse de facturation donnée aux fournisseurs. Mail de Franck (ses adresses,
+    // config/profil.json) : son mot décide du dossier, comme avant. Mail de quelqu'un d'autre : son sujet ne décide jamais
+    // de rien, et seul un PDF dont le texte porte vendeur, date, montant et numéro est gardé (dans « À classer ») (le reste est écarté, dit).
+    const de = String(((m.from || {}).emailAddress || {}).address || '');
+    // relecture du 08/12 : l'adresse devient publique ; un expéditeur imité (« de Franck » refusé par SPF, DKIM ou DMARC) est
+    // traité comme un inconnu (en-tête Authentication-Results lu, jamais deviné)
+    const deMoi = RE_MES_ADRESSES.test(de) && !(await authentEchouee(at, m.id));
+    const commentaire = deMoi ? commentaireDe(m.subject, m.bodyPreview) : '';
+    const pjs = m.hasAttachments ? (await listerPJ(at, m.id)).filter((x) => !(x.image && x.taille_ko < 30) && (deMoi || !x.image)) : [];
+    if (!deMoi && !pjs.length) ecartes.push(`${de} « ${String(m.subject || '').slice(0, 60)} » : pas de facture PDF jointe`);
     let faits = 0;
     for (const x of pjs) {
       if (reste <= 0) break;
@@ -130,8 +146,16 @@ export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
       const buf = Buffer.from(await rb.arrayBuffer());
       const lu = /** @type {any} */ (await lireContenu(x.type, buf, { fin: Date.now() + 25000, nom: x.nom || x.name || '' }).catch(() => ({})));
       const texte = [lu.emetteur, lu.bien_ou_sujet, lu.resume, lu.texte].filter(Boolean).join(' ');
+      // relecture du 08/12 : pour un inconnu, les mentions sont lues dans le TEXTE BRUT du PDF (jamais les champs devinés), le
+      // vendeur par un SIREN, SIRET ou n° de TVA écrit ; la pièce va toujours dans le dossier d'arrivée (« À classer ») avec la
+      // question : un inconnu ne range jamais rien lui-même dans la compta
+      if (!deMoi) {
+        const brut = /pdf/i.test(String(x.type || '')) || /\.pdf$/i.test(x.nom || '') ? ((await textePDF(buf)) || []).join('\n') : '';
+        const p = mentionsPiece(brut);
+        if (!p.ok) { ecartes.push(`${de} « ${x.nom || ''} » : pas une facture lisible (manque ${p.manque.join(', ')})`); continue; }
+      }
       const jour = dateDoc(lu, m.receivedDateTime);
-      const d = destination(commentaire, texte, jour);
+      const d = deMoi ? destination(commentaire, texte, jour) : { entite: null, dossier: COMMUN.dossierArrivee, nature: nature(texte) };
       const ext = (/\.[a-z0-9]{2,5}$/i.exec(x.nom || '') || [''])[0].toLowerCase();
       const nom = nomDoc({ jour, emetteur: lu.emetteur || '', objet: objetDe(commentaire, lu), montant: lu.montant, entite: d.entite, ext });
       // même document déjà rangé (envoyé puis transféré) : même taille dans le dossier = doublon, pas de 2e copie
@@ -145,5 +169,5 @@ export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
     if (faits < pjs.length) break;
     await g(at, `/me/messages/${m.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ categories: [...(m.categories || []), CATEGORIE], isRead: true }) }).catch(() => {});
   }
-  return { ranges, questions, mails: mails.length };
+  return { ranges, questions, ecartes, mails: mails.length };
 }

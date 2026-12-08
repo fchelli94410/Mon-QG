@@ -10,7 +10,7 @@ import { casesDeficitsLMNP } from './_declaration_controles.js';
 // Attendu en N pour chaque année = montant de N-1, moins ce qu'a effacé le bénéfice LMNP de N-1 (5NA, du plus ancien au plus
 // récent), plus le déficit de N-1 (5NY) qui entre en 5GJ ; un déficit de plus de dix ans sort normalement. Rouge : déficit
 // disparu ou plus gros que l'attendu (un déficit ne grossit jamais) ; plus petit que l'attendu : montré, à vérifier.
-const GLISSANTES = /^5G[A-J]$/;
+const GLISSANTES = { test: (/** @type {string} */ k) => Object.hasOwn(casesDeficitsLMNP(2000), k) }; // cases lues dans config/fiscalite.json (08/12)
 const eu = (n) => `${Math.round(n).toLocaleString('fr-FR').replace(/\u202f/g, ' ')} €`;
 /** @param {Record<string, any>} a cases N-1 @param {Record<string, any>} b cases N @param {Record<string, string>} ex @param {number} an */
 function deficitsParAnnee(a, b, ex, an) {
@@ -63,5 +63,17 @@ export function comparerCases(n1, n, { seuilVariation = 0.5, an } = {}) {
  */
 export function comparaisons(perso) {
   const ans = Object.keys(perso).filter((k) => /^annee\d{4}$/.test(k) && perso[k].cases2042).map((k) => Number(k.slice(5))).sort();
-  return ans.filter((an) => perso[`annee${an - 1}`]?.cases2042).map((an) => ({ annee: an, ...comparerCases(perso[`annee${an - 1}`].cases2042, perso[`annee${an}`].cases2042, { an }) }));
+  return ans.filter((an) => perso[`annee${an - 1}`]?.cases2042).map((an) => ({ annee: an, ...comparerCases(enVigueur(perso[`annee${an - 1}`].cases2042), enVigueur(perso[`annee${an}`].cases2042), { an }) }));
 }
+
+/**
+ * 08/12 (n° 5) : cases de la déclaration en vigueur = déposée, puis remplacées par la dernière déclaration corrective lue
+ * (config/perso.json › anneeAAAA.cases2042.corrective : { source, lueLe, cases }). L'avis d'impôt reste celui de la déposée.
+ * @param {any} c2042 @returns {Record<string, any>}
+ */
+export function casesEnVigueur(c2042) {
+  if (!c2042) return {};
+  return { ...(c2042.cases || {}), ...((c2042.corrective && c2042.corrective.cases) || {}) };
+}
+/** @param {any} c2042 */
+const enVigueur = (c2042) => ({ ...c2042, cases: casesEnVigueur(c2042) });

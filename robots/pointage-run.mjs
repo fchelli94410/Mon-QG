@@ -7,6 +7,7 @@ import { jugerReleve } from './releves_lecture.mjs';
 import { ventiler, ajouterPaypal, noteDeFrais, ecarts } from './depenses.mjs';
 import { POINTAGE, LMNP } from '../api/_config.js';
 import { statutJuge, comptesAttendus } from '../api/_banque_juge.js';
+import { reclasserParSociete } from '../api/_marchands.js'; // 08/12 : perso par défaut, facture rangée chez une société
 
 const QG = 'https://mon-qg.vercel.app/api/home';
 const an = Number(process.env.AN) || new Date().getFullYear();
@@ -71,6 +72,8 @@ const janvier = tousOps.filter((o) => o.date.startsWith(`${an + 1}-01`));
 // ventiler les débits FCI et Chelsy de janvier N+1, jamais à justifier une ligne LMNP de l’année : pas de double emploi
 const suivants = ventiler(janvier, pointer(janvier, justifs, decisions, { echeanciers }), socs, decisions).filter((l) => l.societe === 'FCI' || l.societe === 'Chelsy');
 const depLignes = ajouterPaypal(ventiler(ops, lignes, socs, decisions), (paypal.lignes || []).filter((l) => String(l.date).startsWith(String(an))), justifsSocietes, { suivants });
+// 08/12 : dépense perso par défaut dont la facture est rangée chez FCI ou Chelsy : plus perso (statuts recomptés)
+if (reclasserParSociete(lignes, depLignes)) { for (const k of Object.keys(compte)) delete compte[k]; for (const l of lignes) compte[statutJuge(l)] = (compte[statutJuge(l)] || 0) + 1; }
 if (paypal.erreur) console.log('PayPal :', paypal.erreur);
 const mois = [...new Set([...ops, ...depLignes].map((o) => o.date.slice(0, 7)))].sort();
 const ndf = ['FCI', 'Chelsy'].flatMap((s) => mois.map((m) => noteDeFrais(depLignes, s, m))).filter((n) => n.etat !== 'rien');

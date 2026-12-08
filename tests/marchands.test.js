@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cleMarchand, ligneMalLue, cleDecisionRegle, fusionnerReglesAnterieures, aDeciderDuPointage, dateDecision, raisonMarchand } from '../api/_marchands.js';
+import { reclasserParSociete, cleMarchand, ligneMalLue, cleDecisionRegle, fusionnerReglesAnterieures, aDeciderDuPointage, dateDecision, raisonMarchand } from '../api/_marchands.js';
 import { appliquerDecisions, vueMarchands, reappliquerDecisions } from '../api/_marchands_op.js';
 import { jugerBanque } from '../api/_banque_juge.js';
 import { jugerDebitsSociete } from '../api/_banque_societe.js';
@@ -96,8 +96,15 @@ test('pointage : plus de « perso probable », ligne mal lue = question, décisi
   const mal = r.find((l) => l.montant === 29250);
   assert.equal(mal.malLue, true);
   assert.equal(mal.statut, 'à justifier');
+  // 08/12 (décision de Franck, réglage sansFactureMixte) : sans facture rangée = perso PAR DÉFAUT, règle à valider une fois
   const amz = r.find((l) => l.montant === 18.4);
-  assert.equal(amz.piste, 'à rattacher');
+  assert.equal(amz.statut, 'sans facture');
+  assert.equal(amz.parDefautMixte, true);
+  assert.ok(amz.regleAValider);
+  assert.equal(amz.marchand, 'amazon payments');
+  const pro = pointer(ops, [], { 'marchand|amazon payments': 'pro|2026-12-08' }).find((l) => l.montant === 18.4);
+  assert.equal(pro.statut, 'à justifier');
+  assert.equal(pro.piste, 'papier attendu');
   const mono = r.find((l) => l.montant === 12.3);
   assert.equal(mono.marchand, 'monoprix');
   assert.equal(mono.statut, 'décidé');
@@ -112,7 +119,7 @@ test('autre personne, 2027 : mêmes règles avec SES réglages, rien de Franck d
   // réglages d'une autre personne : ses comptes, ses achats en ligne, une seule règle sans facture, aucun bien de Franck
   Object.assign(c, {
     sansFacture: [[{ re: 'frais tenue de compte' }, 'frais bancaires']], parDefaut: [], fournisseurs: [], biensCompte: [], groupes: [], villes: [],
-    comptesMixtes: { re: '^Boursorama', f: '' }, achatsEnLigne: { re: 'cdiscount' }, comptesAchatsPerso: { re: '^Hello bank', f: '' }, pisteLmnp: { re: 'leroy' }
+    sansFactureMixte: undefined, comptesMixtes: { re: '^Boursorama', f: '' }, achatsEnLigne: { re: 'cdiscount' }, comptesAchatsPerso: { re: '^Hello bank', f: '' }, pisteLmnp: { re: 'leroy' }
   });
   fs.writeFileSync(path.join(dir, 'config/pointage.json'), JSON.stringify(c));
   const script = `import { pointer } from './robots/pointage.mjs';
@@ -164,4 +171,33 @@ test('dépôt du robot : décisions par marchand et règles validées réappliqu
   assert.equal(p.lignes[1].statut, 'à justifier', 'valeur sans date = pas une décision de l’écran');
   assert.equal(p.lignes[3].regleAValider, undefined);
   assert.equal(vueMarchands(p, {}).sansMarchand.length, 1, 'à rattacher sans marchand lisible : montré');
+});
+
+test('défaut perso : facture rangée chez une société = plus perso ; « pro » sur l’écran = papier attendu', () => {
+  const l = [{ cle: 'k', compte: 'N26', date: '2027-03-01', montant: 30, statut: 'sans facture', raison: 'perso par défaut (compte mixte, aucune facture rangée)', parDefautMixte: true, marchand: 'ovh', regleAValider: 'regle|x|y' }];
+  assert.equal(reclasserParSociete(l, [{ cle: 'k', statut: 'justifié', societe: 'FCI', paye: 'perso', justif: 'FCI/2027-03-01 - OVH - 30,00 €.pdf' }]), 1);
+  assert.equal(l[0].raison, 'facture rangée chez FCI');
+  assert.equal(l[0].parDefautMixte, undefined);
+  assert.equal(reclasserParSociete(l, [{ cle: 'k', statut: 'à classer', societe: 'FCI ?', paye: 'perso' }]), 0, 'une question n’est pas une facture');
+  const p = { lignes: [{ cle: 'a', compte: 'N26', date: '2027-03-02', montant: 9, sens: 'debit', libelle: 'OVH', statut: 'sans facture', raison: 'perso par défaut', parDefautMixte: true, marchand: 'ovh', regleAValider: 'regle|x|y' }] };
+  assert.deepEqual(vueMarchands(p, {}).marchands.map((x) => [x.marchand, x.parDefaut]), [['ovh', true]]);
+  appliquerDecisions(p, [], [], '2027-03-05', ['ovh']);
+  assert.equal(p.lignes[0].statut, 'à justifier');
+  assert.equal(p.lignes[0].piste, 'papier attendu');
+  assert.deepEqual(vueMarchands(p, {}).pro, ['ovh']);
+});
+
+test('relecture du 08/12 : « pro » ou décidé perso par marchand + facture chez une société = reclassé ; « pro » annulable', () => {
+  const l = [
+    { cle: 'p', compte: 'N26', date: '2027-03-01', montant: 30, statut: 'à justifier', piste: 'papier attendu', marchand: 'ovh' },
+    { cle: 'd', compte: 'N26', date: '2027-03-02', montant: 12, statut: 'décidé', raison: raisonMarchand('ovh', '2027-03-01'), marchand: 'ovh' }
+  ];
+  const dep = (cle) => ({ cle, statut: 'justifié', societe: 'S1', paye: 'perso', justif: 'S1/facture.pdf' });
+  assert.equal(reclasserParSociete(l, [dep('p'), dep('d')]), 2);
+  assert.ok(l.every((x) => x.raison === 'facture rangée chez S1' && !x.piste));
+  const p = { lignes: [{ cle: 'a', compte: 'N26', date: '2027-03-02', montant: 9, sens: 'debit', libelle: 'OVH', statut: 'à justifier', piste: 'papier attendu', marchand: 'ovh' },
+    { cle: 'b', compte: 'N26', date: '2027-03-03', montant: 4, sens: 'debit', libelle: '', statut: 'sans facture', raison: 'perso par défaut', parDefautMixte: true }] };
+  assert.equal(vueMarchands(p, {}).sansMarchand.length, 1, 'ligne par défaut sans marchand lisible : montrée');
+  appliquerDecisions(p, ['ovh'], [], '2027-03-06');
+  assert.equal(p.lignes[0].statut, 'décidé', '« pro » remis en perso');
 });
