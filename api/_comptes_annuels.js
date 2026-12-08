@@ -72,6 +72,13 @@ export function projetDecision(cfg, an, { comptes = null, balance = null, decisi
   if (decision && balance) {
     const a = affecter(balanceDe(balance), decision);
     affectation = { decidee: true, lignes: a.lignes, points: a.points, erreurs: a.erreurs };
+    // 08/12 (S5, rejeu 2025) : décision lue dans le document signé : le résultat qu'il affecte doit être celui des comptes
+    if (decision.lue) {
+      /** @type {any} */ (affectation).source = decision.source; /** @type {any} */ (affectation).date = decision.date || null;
+      if (typeof decision.resultat !== 'number') affectation.erreurs.push(`décision d’affectation ${an} lue sans le résultat qu’elle affecte : à recopier du document (${decision.source})`);
+      else if (Math.abs(decision.resultat - a.resultat) > 0.005) affectation.erreurs.push(`décision d’affectation ${an} (${decision.source}) : résultat ${eur(decision.resultat)} ≠ comptes ${eur(a.resultat)}`);
+      else affectation.points.push({ titre: `Affectation ${an} décidée le ${decision.date ? fr(decision.date) : '[date à lire]'}`, detail: `Lue dans ${decision.source} : ${a.lignes.map((l) => `${l.libelle} (compte ${l.vers}) ${eur(l.montant)}`).join(' ; ')} ; résultat ${eur(decision.resultat)} = comptes.` });
+    }
   }
   const manques = [];
   if (!comptes || !comptes.bilan) manques.push('comptes annuels non calculés');

@@ -1087,7 +1087,11 @@
   "organeSource": "societe.capital : un seul associé (CHELLI Franck, 1 800 parts sur 1 800) ; à passer en « ago » si un deuxième associé entre au capital",
   "echeance": "06-30",
   "pretAvant": "06-15",
-  "source": "Code de commerce, art. L223-26 (approbation dans les 6 mois de la clôture) et L223-31 (associé unique) ; dossier prêt au 15/06 : cahier des charges compta, exigence S5"
+  "source": "Code de commerce, art. L223-26 (approbation dans les 6 mois de la clôture) et L223-31 (associé unique) ; dossier prêt au 15/06 : cahier des charges compta, exigence S5",
+  "decisionsLues": {
+   "_note": "08/12/2026 (S5, rejeu 2025) : exercices décidés avant Mon QG, recopiés du document signé (jamais deviné). reste = compte qui reçoit le résultat ; resultat = montant écrit dans la décision, comparé au résultat des comptes.",
+   "2025": { "reste": "106800", "resultat": -41421.75, "date": "2026-06-04", "source": "2026-06-04 - FCI - Décision affectation résultat 2025.pdf (OneDrive 21.FCI/211 - Juridique) : « affecter la perte de l'exercice clos le 31 décembre 2025 s'élevant à -41 421,75 euros […] au compte « autres réserves »" }
+  }
  },
  "tva": {
   "note": "06/12/2026 (S7) : TVA de FCI suivie depuis la balance (FEC, écritures tenues ou balance de la configuration). Chaque compte 445 est rangé dans un poste ; le préfixe le plus long l'emporte. Total des postes = total des comptes 445 de la balance (api/_societes_suivi.js).",
@@ -1298,6 +1302,14 @@
     "texte": "Conseil en systèmes et logiciels informatiques - Holding : acquisition et la gestion de participation dans des sociétés",
     "gestionParticipations": true,
     "source": "Kbis de FCI du 10/03/2026 (OneDrive 21.FCI/211 - Juridique), SIREN 534399787"
+   }
+  },
+  "depotsLus": {
+   "2025": {
+    "etat": "indice",
+    "date": null,
+    "certificat": null,
+    "source": "infogreffe.fr, fiche publique de FCI (SIREN 534399787), lue le 08/12/2026 : « Chiffre d'affaires 2025 : 42 K€ » (le greffe publie ce chiffre à partir des comptes déposés). Certificat de dépôt et date : DOCUMENT MANQUANT, déjà demandé par Franck à Vanessa SOUBRIER (Fideliance) le 04/12/2026 (« RE: FCI et Chelsy Invest – documents manquants »), sans réponse au 08/12 (OneDrive, mails ; le « GRF-CERT_DEPOT.PDF » du mail de Fideliance du 26/10/2026 est le récépissé RBE 2020 de Chelsy Invest)."
    }
   }
  }
