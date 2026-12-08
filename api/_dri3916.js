@@ -7,7 +7,11 @@
 /** @typedef {{ nom: string, ok: boolean }} Controle */
 /** @typedef {{ titre: string, detail: string }} Point */
 import { disparus3916 } from './_controles_compta.js'; // 05/12 (P5, CP29) : compte de l'an passé disparu = bloquant
-import { SOCIETE_GERANT, nomsSocietes } from './_config.js';
+import { SOCIETE_GERANT, nomsSocietes, chiffresSociete } from './_config.js';
+/** Config de la société qui rémunère le gérant (config/gestion.json › remunereGerant). */
+const configGerant = () => /** @type {any} */ (SOCIETE_GERANT ? chiffresSociete(SOCIETE_GERANT.id) : null);
+/** 08/12 (P4) : balance de clôture de l'année (config de cette société › liasse.annees.<an>.balance), sinon null. @param {number} an */
+export const balanceCloture = (an) => { const c = configGerant(); return (c && c.liasse && c.liasse.annees && c.liasse.annees[String(an)] && c.liasse.annees[String(an)].balance) || null; };
 /** @param {any} d @param {{ nom: string, ok: boolean }[]} ds */
 const avecDisparus = (d, ds) => ({ ...d, controles: [...d.controles, ...ds.map((c) => ({ nom: c.nom, ok: c.ok }))] });
 // 07/12 (P4) : d'où viennent DSEC et DSAA. FCI : SARL à gérant majoritaire, affilié aux indépendants, sans fiche de paie
@@ -22,6 +26,28 @@ export const SOURCES_DRI = {
     { case: null, quoi: `dividendes versés par ${nomsSocietes('court')} dans l’année`, ou: `décisions d’affectation du résultat de ${nomsSocietes('nom', 'et de')} (écran Déclaration des sociétés, S5) et relevés bancaires` }
   ]
 };
+/**
+ * 08/12 (P4, n° 4 « rejouer 2025 ») : DSEC recalculée sur la balance de clôture de la société qui rémunère le gérant.
+ * Règle lue (config de cette société › regleDSEC, source écrite) : comptes sûrs (inclus) et comptes douteux (douteux : la notice
+ * n'en dit rien de sûr, ex. contrats facultatifs) ; le calcul rend une FOURCHETTE (sans et avec les douteux), jamais un chiffre
+ * unique à reporter tant que la règle n'est pas validée (regle.validee). Balance au signe débit positif (charges).
+ * Règle sans source, pas de balance, ou aucun compte de la règle dans la balance = null : rien n'est supposé (jamais 0 sans le dire).
+ * @param {{ num: string, solde: number }[]|null|undefined} balance @param {any} regle
+ */
+export function dsecCalculee(balance, regle) {
+  if (!Array.isArray(balance) || !balance.length || !regle || !String(regle.source || '').trim() || !Array.isArray(regle.inclus) || !regle.inclus.length) return null;
+  const dans = (/** @type {string} */ n, /** @type {string[]} */ l) => (l || []).some((p) => String(n).startsWith(String(p)));
+  const ligne = (/** @type {any} */ x) => ({ compte: String(x.num), montant: Math.round(Number(x.solde) * 100) / 100 });
+  const lignes = balance.filter((x) => dans(x.num, regle.inclus) && !dans(x.num, regle.douteux)).map(ligne);
+  const douteux = balance.filter((x) => dans(x.num, regle.douteux)).map(ligne);
+  if (!lignes.length) return null;
+  const somme = (/** @type {{ montant: number }[]} */ l) => l.reduce((t, x) => t + x.montant, 0);
+  const bas = Math.round(somme(lignes)), haut = Math.round(somme(lignes) + somme(douteux));
+  const negatifs = [...lignes, ...douteux].filter((x) => x.montant < 0).map((x) => x.compte);
+  return { bas, haut, lignes, douteux, negatifs, validee: Boolean(regle.validee), source: String(regle.source) };
+}
+const detailDSEC = (/** @type {any} */ c) => `${c.lignes.map((x) => `${x.compte} : ${x.montant} €`).join(' ; ')}${c.douteux.length ? ` ; douteux : ${c.douteux.map((x) => `${x.compte} : ${x.montant} €`).join(' ; ')}` : ''}${c.negatifs.length ? ` ; solde créditeur (remboursement ?) sur ${c.negatifs.join(', ')}` : ''}`;
+const fourchette = (/** @type {any} */ c) => (c.bas === c.haut ? `${c.bas} €` : `entre ${c.bas} € et ${c.haut} €`);
 const premierMot = (s) => String(s || '').trim().split(/[\s(]/)[0].toLowerCase();
 
 /**
@@ -47,16 +73,26 @@ export function comptes3916(comptes, an, declare) {
 /**
  * DRI : DSAE (affilié aux indépendants), DSEC (rémunération de gérant brute de cotisations), DSAA (dividendes soumis à cotisations).
  * @param {{ DSAE?: boolean, DSEC?: number|null, DSAA?: number|null, source?: string }|undefined} dri
- * @param {{ revenuGerant1GB?: number, distributions?: number|null }} reperes 1GB de la 2042 et dividendes versés par les sociétés
+ * @param {{ revenuGerant1GB?: number, distributions?: number|null, calcul?: any, tolerance?: number }} reperes 1GB de la 2042, dividendes versés par les sociétés, DSEC recalculée sur la balance de clôture
  */
-export function caseDRI(dri, { revenuGerant1GB, distributions } = {}) {
+export function caseDRI(dri, { revenuGerant1GB, distributions, calcul = null, tolerance = 1 } = {}) {
   // 07/12 (P4, audit des données d'entrée) : DRI pas encore remplie = DSAE inconnue (null, « à remplir »), jamais une case décochée
   const res = { cases: { DSAE: dri ? Boolean(dri.DSAE) : null, DSEC: dri?.DSEC ?? null, DSAA: dri?.DSAA ?? null }, source: dri?.source || null, controles: /** @type {Controle[]} */ ([]), points: /** @type {Point[]} */ ([]), aCollecter: /** @type {any[]} */ ([]) };
   if (!dri || res.cases.DSEC == null) res.aCollecter.push(...SOURCES_DRI.DSEC);
   if (distributions == null) res.aCollecter.push(...SOURCES_DRI.DSAA);
-  if (!dri) { res.points.push({ titre: 'DRI', detail: `Pas encore remplie : DSEC = rémunération de gérant brute de cotisations (${SOURCES_DRI.DSEC.map((x) => x.ou).join(' ; ')}), DSAA = dividendes au-delà de 10 % du capital (${SOURCES_DRI.DSAA.map((x) => x.ou).join(' ; ')}).` }); return res; }
+  if (!dri && calcul) res.points.push({ titre: calcul.validee ? 'DRI : DSEC calculée' : 'DRI : DSEC à vérifier', detail: `${fourchette(calcul)} d’après la balance de clôture ${G} (${detailDSEC(calcul)}).${calcul.validee ? ' À reporter sur la DRI, case DSEC.' : ' Règle pas encore validée : ce n’est pas un chiffre à déclarer.'} Règle : ${calcul.source}.` });
+  if (!dri) { /** @type {any} */ (res).dsecCalculee = calcul; res.points.push({ titre: 'DRI', detail: `Pas encore remplie : DSEC = rémunération de gérant brute de cotisations (${SOURCES_DRI.DSEC.map((x) => x.ou).join(' ; ')}), DSAA = dividendes au-delà de 10 % du capital (${SOURCES_DRI.DSAA.map((x) => x.ou).join(' ; ')}).` }); return res; }
   if (res.cases.DSEC == null) res.points.push({ titre: 'DRI : case DSEC', detail: 'Rémunération brute de cotisations à remplir (jamais 0 sans le dire).' });
   if (res.cases.DSEC != null && revenuGerant1GB != null) res.controles.push({ nom: 'DSEC (brut de cotisations) ≥ revenu de gérant 1GB', ok: res.cases.DSEC >= revenuGerant1GB });
+  // 08/12 (P4) : DSEC déposée comparée à la fourchette calculée sur la balance de clôture ; hors fourchette = rouge, jamais corrigé
+  /** @type {any} */ (res).dsecCalculee = calcul;
+  if (calcul && revenuGerant1GB != null && calcul.haut < revenuGerant1GB) res.points.push({ titre: 'DRI : règle de calcul de la DSEC à revoir', detail: `Même avec les comptes douteux, le calcul (${calcul.haut} €) est sous le revenu de gérant 1GB (${revenuGerant1GB} €) : la règle oublie des comptes.` });
+  if (calcul && res.cases.DSEC != null) {
+    const ok = res.cases.DSEC >= calcul.bas - tolerance && res.cases.DSEC <= calcul.haut + tolerance;
+    res.controles.push({ nom: `DSEC déposée (${res.cases.DSEC} €) dans le calcul sur les comptes ${G} (${fourchette(calcul)})`, ok });
+    if (!ok) res.points.push({ titre: 'DRI : DSEC à vérifier', detail: `Déposé ${res.cases.DSEC} €, comptes ${G} ${fourchette(calcul)} (${detailDSEC(calcul)}). Écart d’au moins ${Math.round(res.cases.DSEC > calcul.haut ? res.cases.DSEC - calcul.haut : calcul.bas - res.cases.DSEC)} € sans explication écrite trouvée. Règle : ${calcul.source}.` });
+  }
+  if (!calcul && res.cases.DSEC != null) res.points.push({ titre: 'DRI : DSEC non recalculée', detail: `Pas de balance de clôture ${G} pour l’année (ou règle sans source, ou aucun de ses comptes dans la balance) : la DSEC n’est pas comparée aux comptes.` });
   if (distributions === 0 && res.cases.DSAA != null) res.controles.push({ nom: `DSAA = 0 : aucun dividende versé par ${nomsSocietes('court', 'ni')}`, ok: res.cases.DSAA === 0 });
   if (distributions == null) res.points.push({ titre: 'DRI : dividendes', detail: `Dividendes versés par ${nomsSocietes('court')} inconnus : la case DSAA ne peut pas être contrôlée (${SOURCES_DRI.DSAA[0].ou}).` });
   if (!res.cases.DSAE) res.controles.push({ nom: 'DSAE cochée (gérant majoritaire affilié aux indépendants)', ok: false });
@@ -68,13 +104,13 @@ export function caseDRI(dri, { revenuGerant1GB, distributions } = {}) {
  * @param {Record<string, any>} perso
  * @param {(an: number) => number|null} [distributions] dividendes versés à Franck par ses sociétés dans l'année (par défaut : dri.dividendesSocietes)
  */
-export function etatDri3916(perso, distributions = (an) => perso[`annee${an}`]?.dri?.dividendesSocietes ?? null) {
+export function etatDri3916(perso, distributions = (an) => perso[`annee${an}`]?.dri?.dividendesSocietes ?? null, balanceGerant = balanceCloture, regleGerant = (configGerant() || {}).regleDSEC) {
   // 07/12 (T13) : année la plus récente des réglages et celle d'avant, plus 2025 ni 2026 écrits en dur
   const ans = Object.keys(perso).filter((k) => /^annee\d{4}$/.test(k)).map((k) => Number(k.slice(5))), dernier = ans.length ? Math.max(...ans) : 0;
   const comptes = (perso[`annee${dernier}`] && perso[`annee${dernier}`].comptesEtranger) || [];
   return Object.keys(perso).filter((k) => /^annee\d{4}$/.test(k) && Number(k.slice(5)) >= dernier - 1).map((k) => {
     const an = Number(k.slice(5)), y = perso[k];
     const g = (y.revenus || []).find((r) => /1GB/.test(r.libelle));
-    return { annee: an, dri: caseDRI(y.dri, { revenuGerant1GB: g ? g.montant : undefined, distributions: distributions(an) }), d3916: avecDisparus({ source: y.d3916?.source || null, ...comptes3916(comptes, an, y.d3916) }, disparus3916(perso[`annee${an - 1}`]?.d3916?.declares, comptes, an)) };
+    return { annee: an, dri: caseDRI(y.dri, { revenuGerant1GB: g ? g.montant : undefined, distributions: distributions(an), calcul: dsecCalculee(balanceGerant(an), regleGerant) }), d3916: avecDisparus({ source: y.d3916?.source || null, ...comptes3916(comptes, an, y.d3916) }, disparus3916(perso[`annee${an - 1}`]?.d3916?.declares, comptes, an)) };
   });
 }

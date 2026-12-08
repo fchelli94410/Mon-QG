@@ -104,7 +104,7 @@ test('P2 : ligne illisible = inconnu ; déficits d’avant non renseignés = 451
   // 07/12 (relecture F3, M4) : plus de vert global : seules les cases comparées sont nommées ; DRI « vraisemblable », jamais ✅
   assert.match(ecran, /x\.comparee \? `✅ Cases comparées à la déclaration déposée : \$\{x\.controles\.filter\(\(c\) => c\.attendu !== undefined\)/);
   assert.doesNotMatch(ecran, /Chaque case retombe/);
-  assert.match(ecran, /DRI vraisemblable .*aucun calcul indépendant à comparer \(pas vert\)/);
+  assert.match(ecran, /DRI vraisemblable .*règle de calcul de la DSEC pas encore validée.*\(pas vert\)/); // 08/12 (P4) : la DSEC est comparée aux comptes, jamais verte tant que la règle n'est pas validée
   // F2 : travaux d'énergie non renseignés sur un déficit : 4BB et 4BC inconnues, jamais 0
   const def = calculer2044({ immeubles: [{ nom: 'A', lignes: { 211: 5000, 222: 20, 224: 14000, 250: 8000 } }], deficitsAnterieurs: [{ annee: 2024, montant: 'x' }] });
   assert.deepEqual([def.cases['4BB'], def.cases['4BC'], def.cases[434], def.cases[451]], [null, null, null, null]);
