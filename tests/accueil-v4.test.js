@@ -80,12 +80,18 @@ test('ECR1, TAC8 : toutes les tâches du jour, dans l’ordre du serveur, puis �
   const v = vue();
   const html = accueil(v, { maintenant: APRES_MIDI });
   const ids = [...html.matchAll(/<li class="ligne tache" data-id="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(ids, v.lignes.map((l) => l.id), 'même ordre que la liste du serveur, rien de caché');
+  // 08/12 (modèle Things) : les retards regroupés dans « En retard (n) », puis les autres ; chaque groupe dans l'ordre du serveur, rien d'absent
+  const retard = (l) => Number(l.retard) > 0;
+  assert.deepEqual(ids, [...v.lignes.filter(retard), ...v.lignes.filter((l) => !retard(l))].map((l) => l.id), 'ordre du serveur dans chaque groupe, rien d’absent');
   assert.match(html, /En retard de 2 jours/, 'le retard en clair');
   assert.ok(html.indexOf('afaire-liste') < html.indexOf('faites-liste'), '« Faites » après « À faire »');
   assert.match(texte(html), /Faites Faite inventée Autre faite/);
   assert.match(html, /aria-label="Cocher : Poster le colis inventé"/, 'VoiceOver : la case dit ce qu’elle coche');
-  assert.match(lire('public/v4.css'), /\.a4 \.tache \.s \{[^}]*white-space: normal/, 'le sous-titre passe à la ligne');
+  // 08/12 (modèle Things) : titre et sous-ligne sur une ligne chacun (points de suspension) ;
+  // la carte dépliée montre tout (titre entier, note, liens)
+  assert.match(lire('public/v4.css'), /\.a4 \.tache \.s \{[^}]*white-space: nowrap[^}]*text-overflow: ellipsis/, 'la sous-ligne tient sur une ligne');
+  assert.match(lire('public/v4.css'), /.a4 .tache .t {[^}]*-webkit-line-clamp: 2/, 'le titre tient sur 2 lignes au plus (relecture DA du 09/12)');
+  assert.match(lire('public/v4.css'), /\.a4 \.tache\.ouverte \.t \{[^}]*-webkit-line-clamp: unset/, 'carte dépliée : le titre entier');
   assert.match(texte(accueil(vue({ lignes: [], fait: 0, faites_jour: [] }))), /Rien à faire ici/, 'journée vide');
 });
 
@@ -114,9 +120,10 @@ test('Rendez-vous proche : le prochain à heure fixe d’aujourd’hui, à l’h
   assert.match(texte(accueil(vue(), { maintenant: APRES_MIDI })), /Rendez-vous inventé Dans 2 h 30 16:30/);
 });
 
-test('ECR15 : seulement les tailles de texte permises (16 à 44 pt), base 17 px qui suit l’iPhone, mode grand dès 22 px', () => {
+test('ECR15 : seulement les tailles de texte permises (16 à 44 pt, et 17 pt pour les lignes), base FIXE 17 px, mode grand dès 22 px', () => {
   const css = lire('public/v4.css');
-  const REM = ['0.941', '1.118', '1.294', '1.529', '1.765', '2', '2.588'], PX = ['16', '19', '22', '26', '30', '34', '44'];
+  // 08/12 (Franck, modèle Things) : titre des lignes en 17 px (1rem) ; la base ne suit plus la taille de texte de l'iPhone
+  const REM = ['0.941', '1', '1.118', '1.294', '1.529', '1.765', '2', '2.588'], PX = ['16', '17', '19', '22', '26', '30', '34', '44'];
   const tailles = [...css.matchAll(/font-size:\s*([^;}]+)/g), ...css.matchAll(/font:\s*(?:\d{3}\s+)?([\d.]+(?:rem|px))/g)].map((m) => m[1].trim());
   assert.ok(tailles.length > 30, `${tailles.length} tailles lues`);
   for (const t of tailles) {
@@ -125,8 +132,9 @@ test('ECR15 : seulement les tailles de texte permises (16 à 44 pt), base 17 px 
     assert.ok(morceaux.length, `taille lisible : ${t}`);
     for (const [, n, u] of morceaux) assert.ok((u === 'rem' ? REM : PX).includes(n), `taille permise : ${t}`);
   }
-  assert.match(css, /html:has\(body\.v4\) \{[^}]*font-size: 106\.25%/);
-  assert.match(css, /@supports \(font: -apple-system-body\) \{ html:has\(body\.v4\) \{ font: -apple-system-body; \} \}/);
+  assert.match(css, /html:has\(body\.v4\) \{[^}]*font-size: 17px/, 'base fixe 17 px');
+  assert.doesNotMatch(css, /font: -apple-system-body/, 'la taille de texte de l’iPhone ne grossit plus la liste (seul le réglage de l’appli le fait)');
+  assert.match(css, /html:has\(body\.v4\) \{[^}]*scroll-padding-bottom: 130px/, 'le + ne cache rien');
   assert.deepEqual(classesReglages({}, 17), { grand: false, contraste: false, sombre: false, clair: false, reduit: false });
   assert.equal(classesReglages({}, 22).grand, true);
   assert.deepEqual(classesReglages({ contraste: true, apparence: 'sombre', anim: 'reduites' }, 17), { grand: false, contraste: true, sombre: true, clair: false, reduit: true });

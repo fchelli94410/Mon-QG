@@ -90,7 +90,7 @@ try {
         const boite = (el) => { const r = el.getBoundingClientRect(); return { haut: r.top, bas: r.bottom, droite: r.right, gauche: r.left }; };
         const vu = (sel) => [...document.querySelectorAll(sel)].map((el) => { const r = boite(el); return r.bas <= vue + 0.5 && r.haut >= 0 && r.droite <= larg + 0.5; });
         const coupes = [...document.querySelectorAll('.a4 :is(.t, .nom, .titre span, .cpt span, .rdv b, .rdv small, .q-texte, .encourage, .date, .section h2)')]
-          .filter((el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > larg + 0.5).map((el) => el.textContent.trim().slice(0, 40));
+          .filter((el) => !el.closest('.tache:not(.ouverte)') && el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > larg + 0.5).map((el) => el.textContent.trim().slice(0, 40));
         return {
           grand: document.documentElement.classList.contains('grand'), base: parseFloat(getComputedStyle(document.documentElement).fontSize),
           anneau: vu('.a4 .anneau'), compteurs: vu('.a4 .cpt'), taches: vu('.a4 .afaire-liste > .tache'), coupes,
@@ -364,6 +364,30 @@ try {
     await pg.goto(URL_); await pg.waitForSelector('.a4 .etat', { timeout: 15000 });
     const t = await pg.evaluate(() => document.querySelector('.a4 .etat').innerText);
     verifier(!/Pas de réseau/.test(t) && /500/.test(t), `erreur 500 : « ${t.replace(/\s+/g, ' ').slice(0, 90)} »`);
+    await cx.close();
+  }
+  {
+    // Liste façon Things (08/12) : 26 longues tâches dont 15 en retard ; « En retard (15) » replié, 8 tâches puis « Voir les N autres » ;
+    // toucher une ligne la déplie en carte : l'adresse web du texte et « Ouvrir le mail » sont deux liens ; un 2e toucher la referme
+    nouveauMonde(); const bm = monde.base;
+    for (let i = 1; i <= 26; i++) await bm.inserer('qg_taches', { id: 'L' + i, statut: 'ouverte', titre: `Tâche inventée numéro ${i} avec un titre long qui ne tient pas sur une seule ligne du téléphone`, date: i <= 15 ? ajouterJours(auj, -3) : auj, cree_le: maintenant,
+      ...(i === 20 ? { detail: 'Voir https://exemple.test/devis pour le détail', mail_lien: 'https://outlook.office365.com/owa/?ItemID=AAAAinvente&exvsurl=1' } : { detail: 'Note inventée très longue '.repeat(8) }) });
+    const { cx, pg, err } = await ouvrir();
+    const m = await pg.evaluate(() => ({ retard: document.querySelector('.a4 .sec-retard')?.innerText.replace(/\s+/g, ' ') || '', ferme: document.querySelector('.a4 .retard-liste')?.hidden,
+      voirPlus: document.querySelector('.a4 .voir-plus')?.innerText || '', visibles: [...document.querySelectorAll('.a4 .jour-liste > .tache')].filter((li) => li.offsetHeight > 0).length,
+      hLigne: document.querySelector('.a4 .jour-liste > .tache')?.offsetHeight || 0 }));
+    verifier(/En retard\s*\(?1[5-7]/.test(m.retard) && m.ferme === true && /^Voir les \d+ autres$/.test(m.voirPlus) && m.visibles === 8 && m.hLigne >= 44 && m.hLigne <= 64,
+      `liste : « ${m.retard} » repliée ${m.ferme}, « ${m.voirPlus} », ${m.visibles} lignes visibles, ligne de ${m.hLigne} px`);
+    await pg.click('.a4 .voir-plus'); await pg.waitForTimeout(300);
+    const l20 = '.a4 .tache[data-id="L20"]';
+    await pg.click(l20 + ' .corps'); await pg.waitForTimeout(500);
+    const pli = await pg.evaluate((s) => { const li = document.querySelector(s); const a = li?.querySelector('.pli a[href^="https://exemple.test"]');
+      return { ouverte: li?.classList.contains('ouverte'), web: a ? a.target + ' ' + a.rel : '', mail: !!li?.querySelector('.pli [data-p="mail"]'), nb: document.querySelectorAll('.a4 .tache.ouverte').length }; }, l20);
+    verifier(pli.ouverte && pli.web === '_blank noopener' && pli.mail && pli.nb === 1, `carte dépliée : adresse web (${pli.web}), « Ouvrir le mail » ${pli.mail}, ${pli.nb} pli ouvert`);
+    await pg.screenshot({ path: path.join(DOSSIER, 'carte-depliee.png') });
+    await pg.click(l20 + ' .corps'); await pg.waitForTimeout(400);
+    verifier(!(await pg.evaluate((s) => document.querySelector(s)?.classList.contains('ouverte'), l20)), 'carte : un 2e toucher la referme');
+    verifier(!err.length, `carte : aucune erreur JavaScript ${err.join(' | ')}`);
     await cx.close();
   }
   {
