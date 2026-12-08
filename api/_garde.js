@@ -3,8 +3,9 @@
 //  - quoi=sauvegarde : une page (1 000 lignes, par clé croissante) d'une table du cœur ; le robot `sauvegarde` les met bout à
 //    bout et garde le fichier 90 jours dans GitHub (gratuit). Aucun secret n'en sort (jetons retirés, textes masqués).
 //  - quoi=compte : total recompté ; quoi=signaler : tâche unique mise à jour (secret trouvé, longues chaînes à vérifier).
-//  - quoi=alerte : un robot a échoué (ou l'appli ne répond plus après une mise en ligne) → une ligne du journal technique
-//    (TAC2, 08/12/2026 : plus une tâche de la liste), une seule par robot et par jour, avec le lien du passage raté, + une ligne de journal.
+//  - quoi=alerte : un robot a échoué (ou l'appli ne répond plus après une mise en ligne) → une tâche du jour pour
+//    l’utilisateur, une seule par robot et par jour, avec le lien du passage raté, + une ligne de journal ; et une ligne du journal
+//    technique (TAC2). Relecture G3 (08/12/2026) : la panne reste une tâche visible tant que l'écran MES4 n'existe pas.
 import { DEMANDES, SOCIETES_TENUES } from './_config.js';
 import { dernierRecoursDe } from './_papiers_demandes.js'; // 07/12 (2e relecture F-e)
 export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat', 'qg_pieces']; // 05/12 : + fiches des pièces (choix de Franck dedans)
@@ -56,8 +57,10 @@ export async function signaler({ sujet, detail }, deps = {}) {
   const t = f(masquerObjet(String(detail || '').slice(0, 160)));
   let k = deps.k;
   if (!k) { const { coeurActif } = await import('./_coeur/robots.js'); if (!coeurActif()) return { ok: false, erreur: 'cœur inactif' }; k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); }
-  const r = await k.creerTache({ titre: t.titre, detail: t.detail.slice(0, 200), date: quand, source: 'robot', source_id: `signal:${sujet}`, forcer: true }); // TAC2 : journal technique
-  if (r && r.action === 'maj' && r.tache && !r.technique) await k.base.modifier('qg_taches', r.tache.id, { titre: t.titre, detail: t.detail.slice(0, 200), date: quand, statut: 'ouverte' }, r.tache.version);
+  // relecture G3 : le secret trouvé reste une tâche visible (source « garde ») ; le journal technique en garde aussi la trace
+  const r = await k.creerTache({ titre: t.titre, detail: t.detail.slice(0, 200), date: quand, source: 'garde', source_id: `signal:${sujet}`, forcer: true });
+  if (r && r.action === 'maj' && r.tache) await k.base.modifier('qg_taches', r.tache.id, { titre: t.titre, detail: t.detail.slice(0, 200), date: quand, statut: 'ouverte' }, r.tache.version);
+  await (await import('./_coeur/technique.js')).noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: `signal:${sujet}`, par: 'garde' }).catch(() => {});
   return { ok: true, action: r && r.action, ...t };
 }
 
@@ -146,20 +149,25 @@ export async function retabli({ robot }) {
   return { ok: true, fermees: a.length + n };
 }
 
-export async function alerte({ robot, lien }) {
-  const quand = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+/** @param {{ robot?: string | null, lien?: string | null }} o @param {{ k?: any, quand?: string, copier?: Function, noterJournal?: Function }} [deps] */
+export async function alerte({ robot, lien }, deps = {}) {
+  const quand = deps.quand || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const t = texteAlerte({ robot, lien, quand });
-  const { coeurActif } = await import('./_coeur/robots.js');
-  if (coeurActif()) try {
-    const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
-    const r = await k.creerTache({ titre: t.titre, detail: t.detail, date: quand, source: 'robot', source_id: t.source_id, forcer: true }); // TAC2
-    if (r && r.action === 'cree' && r.tache && !r.technique) {
-      const { copierTache } = await import('./_coeur/miroir.js');
-      const n = await copierTache(r.tache, 'creee').catch(() => null);
-      if (n && n.id) await k.base.modifier('qg_taches', r.tache.id, { notion_id: n.id }).catch(() => {});
-    }
-  } catch (e) { console.warn('alerte robot', e.message); } // déjà créée aujourd'hui (clé unique) : rien de plus
-  const { noterJournal } = await import('./_coeur/guichetProd.js');
+  let k = deps.k;
+  if (!k) { const { coeurActif } = await import('./_coeur/robots.js'); if (coeurActif()) k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); }
+  if (k) {
+    try { // relecture G3 : tâche de panne visible dans la journée (comme avant le 08/12)
+      const r = await k.creerTache({ titre: t.titre, detail: t.detail, date: quand, source: 'garde', source_id: t.source_id, forcer: true });
+      if (r && r.action === 'cree' && r.tache) {
+        const copier = deps.copier || (await import('./_coeur/miroir.js')).copierTache;
+        const n = await copier(r.tache, 'creee').catch(() => null);
+        if (n && n.id) await k.base.modifier('qg_taches', r.tache.id, { notion_id: n.id }).catch(() => {});
+      }
+    } catch (e) { console.warn('alerte robot', e.message); } // déjà créée aujourd'hui (clé unique) : rien de plus
+    // TAC2 : et une ligne du journal technique (même clé = même ligne)
+    await (await import('./_coeur/technique.js')).noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: t.source_id, par: 'garde' }).catch((e) => console.warn('journal technique', e.message));
+  }
+  const noterJournal = deps.noterJournal || (await import('./_coeur/guichetProd.js')).noterJournal;
   await noterJournal({ type: 'Activité', titre: `⚠ ${t.titre}`, resume: t.detail }).catch(() => {});
   return { ok: true, ...t };
 }

@@ -4,7 +4,7 @@
 // Chaque changement est inscrit dans l'historique (qui, quand, avant, après) : tout s'explique et s'annule.
 
 import { baseSupabase } from './base.js';
-import { empreinte, comparer, contactCle, hash, mots } from './texte.js';
+import { empreinte, cleTexte, comparer, contactCle, hash, mots } from './texte.js';
 import { jourParis, ajouterJours, joursOuvres } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement, relancesADecider } from './regles.js';
 import { jugerDoublon, choisirDossier } from './juge.js';
@@ -224,7 +224,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     // 4. Nouvelle tâche. La clé (empreinte) est unique parmi les tâches ouvertes : un second appel identique
     //    au même instant (deux appareils, deux robots) retombe sur la première au lieu d'en créer une autre.
     const ligne = {
-      cle: empreinte(titre) || hash(titre),
+      cle: cleTexte(titre) || hash(titre), // relecture G1 : numéros et lettres isolées comptent
       source_id: d.source_id || null,
       titre: titre.slice(0, 120),
       detail: d.detail || null,

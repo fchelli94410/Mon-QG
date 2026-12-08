@@ -3,10 +3,26 @@
 // ne vont plus dans la liste : `source = 'robot'` → une ligne ici (qg_etat, clé `journal-technique`), jamais dans qg_taches,
 // donc jamais dans la journée, la liste, Notion ni les réponses de Claude. Même clé (source_id, sinon le titre) = même
 // ligne, mise à jour et rouverte (jamais deux) ; « fermer » la garde, marquée faite (rien n'est supprimé, 200 lignes au plus).
+// Relecture G3 (08/12/2026) : panne de robot et secret de la sauvegarde y sont notés EN PLUS de leur tâche visible (api/_garde.js).
 export const CLE_JOURNAL_TECHNIQUE = 'journal-technique';
 export const MAX_LIGNES = 200;
-// Anciennes tâches des robots restées dans la liste avant le 08/12 (source « garde » des alertes de l'organisation).
-export const ANCIENNE_TACHE_ROBOT = /^(alerte|signal|colonne):/;
+// Anciennes tâches des robots restées dans la liste avant le 08/12 (source « garde »). Relecture G3 (08/12/2026) : seules les
+// colonnes à ajouter sortent ; la panne d'un robot (alerte:) et le secret trouvé dans la sauvegarde (signal:) restent des
+// tâches visibles tant que l'écran du journal technique (MES4) n'existe pas.
+export const ANCIENNE_TACHE_ROBOT = /^colonne:/;
+// M1 : un seul écrivain à la fois sur la clé du journal (lecture puis réécriture de toute la liste)
+const VERROU = 'verrou:' + CLE_JOURNAL_TECHNIQUE;
+/** @template T @param {any} base @param {() => Promise<T>} fn @returns {Promise<T>} */
+async function sousVerrou(base, fn) {
+  let pris = false;
+  if (base && typeof base.prendreVerrou === 'function') {
+    for (let i = 0; i < 20 && !pris; i++) {
+      pris = await base.prendreVerrou(VERROU, 15000).catch(() => false);
+      if (!pris) await new Promise((r) => setTimeout(r, 150));
+    }
+  }
+  try { return await fn(); } finally { if (pris) await base.lacherVerrou(VERROU).catch(() => {}); }
+}
 
 /** @param {any} base @returns {Promise<any[]>} */
 export async function lignesTechniques(base) {
@@ -27,7 +43,7 @@ async function ecrire(base, lignes) { await base.etatEcrire(CLE_JOURNAL_TECHNIQU
 
 // Rend la même forme que creerTache ({ action, tache }) avec technique: true, pour que l'appelant ne la copie nulle part.
 /** @param {any} base @param {{ titre: string, detail?: string | null, date?: string | null, source_id?: string | null, par?: string }} d */
-export async function noterTechnique(base, d, maintenant = new Date().toISOString()) {
+export const noterTechnique = (base, d, maintenant = new Date().toISOString()) => sousVerrou(base, async () => {
   const lignes = await lignesTechniques(base);
   const cle = String(d.source_id || d.titre);
   const i = lignes.findIndex((l) => l.cle === cle);
@@ -40,33 +56,37 @@ export async function noterTechnique(base, d, maintenant = new Date().toISOStrin
   const l = { id: 'jt:' + cle, cle, source: 'robot', source_id: d.source_id || null, par: d.par || null, cree_le: maintenant, fois: 1, ...champs };
   await ecrire(base, [...lignes, l]);
   return { action: 'cree', tache: l, technique: true };
-}
+});
 /** @param {any} base @param {string} id @param {{ titre?: string, detail?: string }} x */
-export async function modifierTechnique(base, id, x) {
+export const modifierTechnique = (base, id, x) => sousVerrou(base, async () => {
   const lignes = await lignesTechniques(base);
   const l = lignes.find((y) => y.id === id);
   if (!l) return null;
   Object.assign(l, x.titre ? { titre: x.titre } : {}, x.detail !== undefined ? { detail: x.detail } : {}, { maj_le: new Date().toISOString() });
   await ecrire(base, lignes);
   return l;
-}
+});
 /** @param {any} base @param {(l: any) => boolean} choisir @returns {Promise<number>} lignes fermées */
-export async function fermerTechnique(base, choisir, maintenant = new Date().toISOString()) {
+export const fermerTechnique = (base, choisir, maintenant = new Date().toISOString()) => sousVerrou(base, async () => {
   const lignes = await lignesTechniques(base);
   let n = 0;
   for (const l of lignes) if (l.statut === 'ouverte' && choisir(l)) { l.statut = 'faite'; l.faite_le = maintenant; n++; }
   if (n) await ecrire(base, lignes);
   return n;
-}
+});
 
 // Une fois, au passage du soir : les anciennes tâches des robots encore ouvertes dans la liste passent au journal
-// technique et sortent de la liste (marquées faites, avec une ligne d'historique « vers le journal technique »).
-/** @param {{ base: any, terminerTache: Function }} k @returns {Promise<number>} */
+// technique et sortent de la liste (marquées faites, copie Notion marquée faite comme retabli, api/_garde.js).
+/** @param {{ base: any, terminerTache: Function, copier?: Function }} k @returns {Promise<number>} */
 export async function sortirTachesRobots(k) {
   const vieilles = (await k.base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => t.source === 'robot' || (t.source === 'garde' && ANCIENNE_TACHE_ROBOT.test(String(t.source_id || ''))));
   for (const t of vieilles) {
     await noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: t.date, source_id: t.source_id, par: 'liste' });
-    await k.terminerTache(t.id).catch((/** @type {any} */ e) => console.warn('journal technique', e.message));
+    try {
+      const r = await k.terminerTache(t.id);
+      const copier = k.copier || (await import('./miroir.js')).copierTache;
+      await copier(r && r.tache, 'faite').catch(() => {});
+    } catch (e) { console.warn('journal technique', /** @type {any} */ (e).message); }
   }
   return vieilles.length;
 }
