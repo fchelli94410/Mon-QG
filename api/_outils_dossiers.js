@@ -202,7 +202,7 @@ export const OUTILS = [
         if (a.tache && !String(a.tache).startsWith('ms_')) {
           const t = await QG.tacheParId(a.tache);
           if (t) {
-            await QG.modifierTache(t, { abandon: true });
+            await QG.modifierTache(t, { effacer: true });
             if (t.notion_id) await modifierItem(t.notion_id, { archived: true, faitLe: null }, { dominos: false }).catch(() => {});
             tacheRangee = { id: t.id, titre: t.titre, rangee: true };
           } else tacheRangee = { id: a.tache, rangee: false, raison: 'tâche introuvable' };
@@ -219,7 +219,7 @@ export const OUTILS = [
           .catch((e) => ({ id: a.tache, rangee: false, raison: e.message }));
       }
       const copie = await relanceCreee(relance(c)); // inscrite aussi dans le cœur ; audit 12 (M2) : échec dit, plus avalé
-      if (tacheRangee && tacheRangee.rangee) await tacheModifiee(tacheRangee.id, { abandon: true });
+      if (tacheRangee && tacheRangee.rangee) await tacheModifiee(tacheRangee.id, { effacer: true });
       return avecMail(a, Object.assign({ cree: true }, relance(c), tacheRangee ? { tache_remplacee: tacheRangee } : {}, copie && copie.action === 'echec' ? { copie_coeur: `ratée (${copie.erreur}) : rattrapée à la prochaine synchro` } : {}));
     }
   },

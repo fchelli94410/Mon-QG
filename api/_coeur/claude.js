@@ -100,14 +100,14 @@ export async function lierNotion(table, id, notionId) {
   if (el && !el.notion_id) await c.base.modifier(table, id, { notion_id: notionId }, el.version).catch(() => {});
 }
 
-// Modification par Claude : fait, abandon (effacée), date (null = « Un jour »), titre, détail.
+// Modification par Claude : fait, effacer, date (null = « Un jour »), titre, détail.
 /**
  * @param {any} t
- * @param {{ fait?: boolean, abandon?: boolean, date?: string | null, titre?: string, detail?: string | null }} [modifs]
+ * @param {{ fait?: boolean, effacer?: boolean, date?: string | null, titre?: string, detail?: string | null }} [modifs]
  */
-export async function modifierTache(t, { fait, abandon, date, titre, detail } = {}) {
+export async function modifierTache(t, { fait, effacer, date, titre, detail } = {}) {
   const c = k();
-  if (abandon === true) return (await c.supprimerTache(t.id)).tache;
+  if (effacer === true) return (await c.supprimerTache(t.id)).tache;
   if (fait === true) return (await c.terminerTache(t.id)).tache;
   if (fait === false && t.statut !== 'ouverte') await c.rouvrirTache(t.id);
   if (date !== undefined) await c.deplacerTache(t.id, jour(date));

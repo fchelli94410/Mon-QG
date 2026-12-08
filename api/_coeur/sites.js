@@ -1,10 +1,11 @@
 // 03/12 (Franck) : certaines réponses n'arrivent jamais par mail : elles sont déposées sur un site (impots.gouv, Ameli,
 // AG2R, CAF, Urssaf, ANTAI…). Deux cas, une tâche claire à chaque fois (jamais en double : source_id) :
 //   A. un mail « nouveau message / document disponible dans votre espace » arrive d'un de ces organismes et une attente
-//      est ouverte avec lui → tâche « Lire sur <site> la réponse : … » (l'attente est repoussée de 7 jours) ;
+//      est ouverte avec lui → tâche « Lire sur <site> la réponse : … » (l'attente est repoussée de 5 jours ouvrés, REL11) ;
 //   B. une attente envers un de ces organismes arrive à sa date sans réponse → tâche « Vérifier sur <site> : … »
-//      au lieu d'une relance par mail qui ne sert à rien (l'attente est repoussée de 7 jours).
-import { ajouterJours, ajouterJoursOuvres } from './dates.js';
+//      au lieu d'une relance par mail qui ne sert à rien (l'attente est repoussée de 5 jours ouvrés, REL11).
+import { ajouterJoursOuvres } from './dates.js';
+import { prochaineRelanceParDefaut } from './regles.js'; // REL11 : 5 jours ouvrés, fériés compris, comme une relance
 
 export const SITES = [
   { nom: 'impots.gouv', url: 'https://www.impots.gouv.fr', adr: /dgfip|impots\.gouv/i, mots: /imp[oô]ts?\b|dgfip|\bsip\b|\bsie\b|fisc|taxe/i },
@@ -36,7 +37,7 @@ export async function avisDeSite(k, mail, aujourdhui) {
       titre: `Lire sur ${site.nom} la réponse : ${court(a.objet)}`, detail: `${site.url} · mail « ${court(mail.objet, 80)} »`,
       date: aujourdhui, source: 'site', source_id: `site:${mail.id}:${a.id}`, mail_lien: mail.lien || null, dossier_id: a.dossier_id || null
     });
-    if (r.tache && r.action !== 'maj') { await k.reporterRelance(a.id, ajouterJours(aujourdhui, 7)); faites.push(r.tache.titre); }
+    if (r.tache && r.action !== 'maj') { await k.reporterRelance(a.id, prochaineRelanceParDefaut(aujourdhui)); faites.push(r.tache.titre); }
   }
   return faites;
 }
@@ -52,7 +53,7 @@ export async function verifierSites(k, aujourdhui) {
       titre: `Vérifier sur ${site.nom} : ${court(a.objet)}`, detail: `${site.url} · pas de réponse par mail, elle est peut-être déposée sur le site`,
       date: aujourdhui, source: 'site', source_id: `verifier:${a.id}:${a.prochaine}`, dossier_id: a.dossier_id || null
     });
-    if (r.tache && r.action !== 'maj') { await k.reporterRelance(a.id, ajouterJours(aujourdhui, 7)); faites.push(r.tache.titre); }
+    if (r.tache && r.action !== 'maj') { await k.reporterRelance(a.id, prochaineRelanceParDefaut(aujourdhui)); faites.push(r.tache.titre); }
   }
   return faites;
 }

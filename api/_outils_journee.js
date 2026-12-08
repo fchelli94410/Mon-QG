@@ -291,14 +291,14 @@ export const OUTILS = [
   {
     name: 'modifier_tache',
     title: 'Modifier ou cocher une tâche',
-    description: `Modifie une tâche existante de ${PRENOM} : la marquer faite (fait=true coche « Archivé », rien n'est supprimé), changer sa date, sa case, son domaine, son titre ou son rappel « N'oublie pas ». Donne l'id (vu dans ma_journee ou mes_projets) ; sinon donne le titre et l'outil cherche parmi les tâches non faites. Si plusieurs tâches correspondent, il renvoie la liste : demande alors laquelle à ${PRENOM}. Marche aussi pour un rendez-vous Outlook (id ms_… vu dans ma_journee, ou son titre) : fait=true le sort de Mon QG ; il reste dans l'agenda Outlook avec la catégorie « Fait (Mon QG) », rien n'est supprimé, donc pas besoin du connecteur Microsoft 365 ni de l'accord de ${PRENOM} pour ça.`,
+    description: `Modifie une tâche existante de ${PRENOM} : la marquer faite (fait=true coche « Archivé », rien n'est supprimé), l'effacer (effacer=true, plus d'actualité), changer sa date, sa case, son domaine, son titre ou son rappel « N'oublie pas ». Donne l'id (vu dans ma_journee ou mes_projets) ; sinon donne le titre et l'outil cherche parmi les tâches non faites. Si plusieurs tâches correspondent, il renvoie la liste : demande alors laquelle à ${PRENOM}. Marche aussi pour un rendez-vous Outlook (id ms_… vu dans ma_journee, ou son titre) : fait=true le sort de Mon QG ; il reste dans l'agenda Outlook avec la catégorie « Fait (Mon QG) », rien n'est supprimé, donc pas besoin du connecteur Microsoft 365 ni de l'accord de ${PRENOM} pour ça.`,
     inputSchema: {
       type: 'object',
       properties: { mail: MAIL_PARAM, echeance: ECHEANCE_PARAM,
         id: { type: 'string' },
         titre_recherche: { type: 'string', description: 'Mots du titre, si pas d’id.' },
         fait: { type: 'boolean' },
-        abandon: { type: 'boolean', description: `true = ${PRENOM} laisse tomber la tâche (plus d'actualité) : elle est rangée mais PAS comptée comme faite. Jamais fait=true dans ce cas.` },
+        effacer: { type: 'boolean', description: `true = « Effacer » : ${PRENOM} laisse tomber la tâche (plus d'actualité) : elle est rangée mais PAS comptée comme faite. Jamais fait=true dans ce cas.` },
         nouveau_titre: { type: 'string', maxLength: 60, description: '60 caractères maximum, mots simples, sans jargon.' },
         date: { type: 'string', description: 'AAAA-MM-JJ ou AAAA-MM-JJTHH:MM ; chaîne vide pour retirer la date.' },
         case: { type: 'integer', minimum: 1, maximum: 4 },
@@ -321,10 +321,10 @@ export const OUTILS = [
           t = found[0] || null;
         }
         if (t) {
-          const apres = await QG.modifierTache(t, { fait: a.fait, abandon: a.abandon, date: typeof a.date === 'string' ? (a.date ? parisDate(a.date).slice(0, 10) : null) : undefined, titre: a.nouveau_titre, detail: a.detail });
+          const apres = await QG.modifierTache(t, { fait: a.fait, effacer: a.effacer, date: typeof a.date === 'string' ? (a.date ? parisDate(a.date).slice(0, 10) : null) : undefined, titre: a.nouveau_titre, detail: a.detail });
           const corps = {};
           if (typeof a.fait === 'boolean') { corps.archived = a.fait; corps.faitLe = a.fait ? dayParis(new Date()) : null; }
-          if (a.abandon === true) { corps.archived = true; corps.faitLe = null; corps.abandon = true; }
+          if (a.effacer === true) { corps.archived = true; corps.faitLe = null; corps.effacer = true; }
           if (a.nouveau_titre) corps.title = a.nouveau_titre;
           if (typeof a.date === 'string') corps.date = a.date ? { start: parisDate(a.date) } : null;
           if (a.case) corps.case = a.case;
@@ -336,7 +336,7 @@ export const OUTILS = [
             try { effets = (await modifierItem(t.notion_id, corps)).effets || []; }
             catch (e) { note = 'Copie Notion pas mise à jour (' + e.message + ') : sans effet sur Mon QG.'; }
           }
-          return avecMail(a, await avecEcheance(a, apres.date, { modifie: true, id: apres.id, titre: apres.titre, fait: apres.statut === 'faite', ...(apres.statut === 'supprimee' ? { abandonnee: true } : {}), date: apres.date || null,
+          return avecMail(a, await avecEcheance(a, apres.date, { modifie: true, id: apres.id, titre: apres.titre, fait: apres.statut === 'faite', ...(apres.statut === 'supprimee' ? { effacee: true } : {}), date: apres.date || null,
             ...(effets.length ? { aussi: effets.map((e) => e.pourquoi + ' : ' + e.id) } : {}), ...(note ? { note } : {}) }), { garder: apres.statut === 'ouverte' });
         }
         // pas dans le cœur : ancienne fiche Notion ou rendez-vous Outlook (suite ci-dessous)
@@ -347,7 +347,7 @@ export const OUTILS = [
         const found = (await allItems()).filter((i) => i.type !== 'Projet' && norm(i.title).includes(q));
         if (!found.length) {
           // 18/11 (bug « Signature vente Suffren ») : pas de tâche -> un rendez-vous Outlook de ces 8 derniers jours ou de demain ?
-          if (typeof a.fait === 'boolean' || a.abandon === true) {
+          if (typeof a.fait === 'boolean' || a.effacer === true) {
             const rdv = await rdvParTitre(q).catch(() => []);
             if (rdv.length === 1) return rdvOutlookFait(a, rdv[0].id);
             if (rdv.length > 1) return { modifie: false, raison: 'Plusieurs rendez-vous Outlook correspondent, demande lequel.', choix: rdv.slice(0, 8).map((e) => ({ id: e.id, titre: e.title, date: e.date.start })) };
@@ -359,7 +359,7 @@ export const OUTILS = [
       }
       const body = {};
       if (typeof a.fait === 'boolean') { body.archived = a.fait; body.faitLe = a.fait ? new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()) : null; }
-      if (a.abandon === true) { body.archived = true; body.faitLe = null; body.abandon = true; } // 18/11 : rangée, PAS faite
+      if (a.effacer === true) { body.archived = true; body.faitLe = null; body.effacer = true; } // 18/11 : rangée, PAS faite
       if (a.nouveau_titre && String(a.nouveau_titre).trim().length > 60) throw new Error('Titre trop long : 60 caractères maximum, en mots simples. Réécris-le puis réessaie.');
       if (a.nouveau_titre) body.title = a.nouveau_titre;
       if (typeof a.date === 'string') body.date = a.date ? { start: parisDate(a.date) } : null;
@@ -368,8 +368,8 @@ export const OUTILS = [
       if (typeof a.noublie === 'string') body.noublie = a.noublie;
       if (typeof a.detail === 'string') body.detail = a.detail;
       const { item: it, effets } = await modifierItem(id, body); // porte unique : mêmes dominos que dans l'appli
-      await tacheModifiee(it.id, { fait: a.fait, abandon: a.abandon, date: typeof a.date === 'string' ? (a.date || null) : undefined, titre: a.nouveau_titre });
-      return avecMail(a, await avecEcheance(a, it.date ? String(it.date.start).slice(0, 10) : null, { modifie: true, id: it.id, titre: it.title, fait: it.archived && !body.abandon, ...(body.abandon ? { abandonnee: true } : {}), date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null, ...(effets.length ? { aussi: effets.map((e) => e.pourquoi + ' : ' + e.id) } : {}) }), { garder: !it.archived });
+      await tacheModifiee(it.id, { fait: a.fait, effacer: a.effacer, date: typeof a.date === 'string' ? (a.date || null) : undefined, titre: a.nouveau_titre });
+      return avecMail(a, await avecEcheance(a, it.date ? String(it.date.start).slice(0, 10) : null, { modifie: true, id: it.id, titre: it.title, fait: it.archived && !body.effacer, ...(body.effacer ? { effacee: true } : {}), date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null, ...(effets.length ? { aussi: effets.map((e) => e.pourquoi + ' : ' + e.id) } : {}) }), { garder: !it.archived });
     }
   }
 ];
