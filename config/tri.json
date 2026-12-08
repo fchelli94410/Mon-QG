@@ -193,5 +193,165 @@
     "PERSO": {
       "re": "axa|saint-amour|famille|sant[ée]|voyage|retraite|administratif|amazon|perso|banque|imp[ôo]ts"
     }
-  }
+  },
+  "//emetteurs": "08/12 (IND1) : émetteur deviné dans le texte d’une pièce (api/_pj.js › champs), le premier motif qui correspond gagne ; { \"cabinet\": true } = le cabinet comptable de config/profil.json, à sa place dans l’ordre.",
+  "emetteurs": [
+    {
+      "motif": {
+        "re": "cr[ée]dit agricole|ca-paris",
+        "f": "i"
+      },
+      "nom": "Crédit Agricole"
+    },
+    {
+      "motif": {
+        "re": "\\bbred\\b",
+        "f": "i"
+      },
+      "nom": "BRED"
+    },
+    {
+      "motif": {
+        "re": "\\blcl\\b",
+        "f": "i"
+      },
+      "nom": "LCL"
+    },
+    {
+      "motif": {
+        "re": "soci[ée]t[ée] g[ée]n[ée]rale",
+        "f": "i"
+      },
+      "nom": "Société Générale"
+    },
+    {
+      "motif": {
+        "re": "\\bcic\\b",
+        "f": "i"
+      },
+      "nom": "CIC"
+    },
+    {
+      "motif": {
+        "re": "\\bbnp\\b",
+        "f": "i"
+      },
+      "nom": "BNP Paribas"
+    },
+    {
+      "motif": {
+        "re": "\\bedf\\b",
+        "f": "i"
+      },
+      "nom": "EDF"
+    },
+    {
+      "motif": {
+        "re": "\\bengie\\b",
+        "f": "i"
+      },
+      "nom": "Engie"
+    },
+    {
+      "motif": {
+        "re": "\\baxa\\b",
+        "f": "i"
+      },
+      "nom": "AXA"
+    },
+    {
+      "motif": {
+        "re": "ag2r",
+        "f": "i"
+      },
+      "nom": "AG2R"
+    },
+    {
+      "motif": {
+        "re": "\\borange\\b",
+        "f": "i"
+      },
+      "nom": "Orange"
+    },
+    {
+      "motif": {
+        "re": "\\bsfr\\b",
+        "f": "i"
+      },
+      "nom": "SFR"
+    },
+    {
+      "motif": {
+        "re": "bouygues",
+        "f": "i"
+      },
+      "nom": "Bouygues"
+    },
+    {
+      "motif": {
+        "re": "\\bfree\\b",
+        "f": "i"
+      },
+      "nom": "Free"
+    },
+    {
+      "motif": {
+        "re": "dgfip|imp[ôo]ts\\.gouv|finances publiques",
+        "f": "i"
+      },
+      "nom": "Finances publiques"
+    },
+    {
+      "motif": {
+        "re": "urssaf",
+        "f": "i"
+      },
+      "nom": "URSSAF"
+    },
+    {
+      "motif": {
+        "re": "elsan",
+        "f": "i"
+      },
+      "nom": "ELSAN"
+    },
+    {
+      "motif": {
+        "re": "\\bsaur\\b",
+        "f": "i"
+      },
+      "nom": "Saur"
+    },
+    {
+      "motif": {
+        "re": "veolia",
+        "f": "i"
+      },
+      "nom": "Veolia"
+    },
+    {
+      "motif": {
+        "re": "booking",
+        "f": "i"
+      },
+      "nom": "Booking"
+    },
+    {
+      "motif": {
+        "re": "airbnb",
+        "f": "i"
+      },
+      "nom": "Airbnb"
+    },
+    {
+      "cabinet": true
+    },
+    {
+      "motif": {
+        "re": "\\bamende|antai\\b",
+        "f": "i"
+      },
+      "nom": "ANTAI"
+    }
+  ]
 }

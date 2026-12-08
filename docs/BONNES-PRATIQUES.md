@@ -9,8 +9,8 @@ Périmètre : un seul utilisateur (Franck), outils gratuits ou déjà payés, pl
 
 | # | Pratique | État | Preuve |
 |---|---|---|---|
-| 1.1 | Le besoin est écrit avec les mots de l'utilisateur | Conforme | `docs/LMNP-CAHIER-DES-CHARGES.md` §1, `docs/CAHIER-DES-CHARGES.md` |
-| 1.2 | Exigences numérotées et vérifiables | Conforme | `CAHIER-DES-CHARGES.md` (A1…, V1…, S1…), `LMNP-CAHIER-DES-CHARGES.md` (R1…R10, A–G) |
+| 1.1 | Le besoin est écrit avec les mots de l'utilisateur | Conforme | `docs/LMNP-CAHIER-DES-CHARGES.md` §1, `docs/CAHIER-DES-CHARGES-AGENDA.md` |
+| 1.2 | Exigences numérotées et vérifiables | Conforme | `CAHIER-DES-CHARGES-AGENDA.md` (REL1…, TAC1…), `LMNP-CAHIER-DES-CHARGES.md` (R1…R10, A–G) |
 | 1.3 | Critères d'acceptation (« quand est-ce fini ? ») | Conforme | `LMNP-CAHIER-DES-CHARGES.md` §5 « 100 % » |
 | 1.4 | Périmètre écrit, y compris ce qu'on ne fait pas | Conforme | `docs/CONFIGURATION.md` (pas de comptes utilisateurs ni multi-clients) |
 | 1.5 | Contraintes de coût écrites | Conforme | `docs/REGLES.md` P5 (gratuit), R7 du cahier LMNP |

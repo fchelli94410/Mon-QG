@@ -208,6 +208,8 @@ export const societeTenue = (t) => { const x = String(t || '').trim().toLowerCas
  * casse, 3 lettres et plus : jamais le nom d'un fournisseur ni d'un tiers (libellés bancaires « VIR FCI CHELLI »). */
 export const MOTS_UTILISATEUR = new Set([...SOCIETES_TENUES.flatMap((x) => [x.id, x.court, x.nom]), String(PROFIL.nomComplet || '')]
   .flatMap((t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/)).filter((w) => w.length >= 3));
+/** Mots trop courants dans les mails de l'utilisateur pour relier une question à un mail (config/profil.json › motsCourants). */
+export const MOTS_COURANTS = (PROFIL.motsCourants || []).map((/** @type {string} */ w) => String(w).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
 /** La société qui verse la rémunération du gérant (config remunereGerant), ou null. */
 export const SOCIETE_GERANT = SOCIETES_TENUES.find((x) => x.remunereGerant) || null;
 /** Les noms des sociétés tenues, lisibles (« FCI et Chelsy Invest »). @param {'court'|'nom'} [champ] @param {string} [et] */

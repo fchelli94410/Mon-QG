@@ -17,7 +17,7 @@ import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, objetN
 export const cleLien = (titre, ficheId) => 'lien:' + String(ficheId || '').replace(/-/g, '').slice(0, 32) + ':' + objetNu(titre).slice(0, 80);
 import { waitUntil } from '@vercel/functions';
 import { fichierTechnique, garderOcr } from './_scans.js'; export { fichierTechnique }; // 04/12 : règle des fichiers techniques dans _scans.js
-import { ligneFichier, syncOneDrive, reecrireRefus, garderRefus } from './_memoire_onedrive.js'; export { ligneFichier }; import { PRENOM } from './_config.js';
+import { ligneFichier, syncOneDrive, reecrireRefus, garderRefus } from './_memoire_onedrive.js'; export { ligneFichier }; import { PRENOM } from './_config.js'; const ANCIEN_CHAMP = String(PRENOM || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); // 08/12 (IND1) : dit par l'utilisateur = « utilisateur » ; anciens échanges sous son prénom
 
 const G = 'https://graph.microsoft.com/v1.0';
 const base = () => (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
@@ -176,7 +176,7 @@ export async function etatMemoire() {
 const nouvelId = () => 'd' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 8);
 export function ligneDiscussion(d) {
   const faits = (d.faits || []).map((f) => '- ' + f).join('\n');
-  const echanges = (d.echanges || []).slice(-30).map((e) => `[${String(e.quand || '').slice(0, 16)}] ${PRENOM} : ${e.franck || ''}\nClaude : ${e.claude || ''}`).join('\n');
+  const echanges = (d.echanges || []).slice(-30).map((e) => `[${String(e.quand || '').slice(0, 16)}] ${PRENOM} : ${e.utilisateur ?? e[ANCIEN_CHAMP] ?? ''}\nClaude : ${e.claude || ''}`).join('\n');
   return { id: 'discussion:' + d.id, source: 'discussion', titre: d.titre || 'Discussion', personnes: d.sujets || '', texte: coupe([d.resume, faits, echanges].filter(Boolean).join('\n'), 12000), quand: d.maj || new Date().toISOString(), lien: null, meta: { discussion_id: d.id, debut: d.debut } };
 }
 export async function retenirDiscussion(a) {
@@ -190,9 +190,9 @@ export async function retenirDiscussion(a) {
   if (a.sujets) d.sujets = coupe([d.sujets, a.sujets].filter(Boolean).join(' · '), 500);
   const faits = (Array.isArray(a.faits) ? a.faits : a.faits ? [a.faits] : []).map((f) => coupe(f, 400)).filter(Boolean);
   d.faits = [...(d.faits || []), ...faits.filter((f) => !(d.faits || []).includes(f))].slice(-120);
-  if (a.franck || a.claude) d.echanges = [...(d.echanges || []), { quand: maintenant, franck: coupe(a.franck, 1500), claude: coupe(a.claude, 1500) }].slice(-200);
+  const ditUtilisateur = a.utilisateur ?? a[ANCIEN_CHAMP]; if (ditUtilisateur || a.claude) d.echanges = [...(d.echanges || []), { quand: maintenant, utilisateur: coupe(ditUtilisateur, 1500), claude: coupe(a.claude, 1500) }].slice(-200);
   d.maj = maintenant;
-  if (!d.titre) d.titre = coupe(a.franck || d.resume || 'Discussion', 80);
+  if (!d.titre) d.titre = coupe(ditUtilisateur || d.resume || 'Discussion', 80);
   await sb('qg_discussions?on_conflict=id', { method: 'POST', body: [d], prefer: 'resolution=merge-duplicates,return=minimal' });
   await ecrire([ligneDiscussion(d)]);
   return { ok: true, discussion_id: d.id, titre: d.titre, faits_retenus: d.faits.length, echanges: d.echanges.length, ...(masques ? { masques, attention } : {}) };

@@ -9,7 +9,7 @@ Assistant personnel de Franck (iPhone + ordinateur) : tâches, rendez-vous, rela
    `docs/AUDIT-FAILLES.md` : la liste des failles connues, par classe, reliées aux exigences ; `node scripts/compteur-failles.mjs` donne le compteur (objectif 0).
    `docs/INDEX-DOCUMENTS.md` : chaque document, son rôle, son état, et ce qui remplace les archives (`docs/archives/`) ; un test le vérifie.
 2. `docs/REGLES.md` : **les règles en vigueur et celles remplacées** (la plus récente gagne). À mettre à jour à chaque nouvelle règle, après avoir cherché l'ancienne partout.
-3. `docs/CAHIER-DES-CHARGES.md` : les exigences numérotées de la refonte (en cas de différence, `REGLES.md` gagne). Dernier audit : `docs/AUDIT-2026-12-03.md`.
+3. `docs/CAHIER-DES-CHARGES-AGENDA.md` : les exigences numérotées de l'organisation (validé le 07/12/2026 ; l'ancien cahier est dans `docs/archives/`). Dernier audit : `docs/AUDIT-2026-12-03.md`.
 4. `docs/REFONTE-PHASE1.md` et `docs/schema-coeur.sql` : plan de migration et base du cœur ; `docs/schema-memoire.sql` : table de la mémoire ; `docs/fonctions-memoire.sql` : fonctions SQL de la mémoire.
 5. `docs/BONNES-PRATIQUES.md` : étude des bonnes pratiques de A à Z (conforme / écart / non concerné, avec preuves).
 6. `docs/CONFIGURATION.md` : les biens, sociétés et chiffres sont dans `config/*.json`, jamais dans le code.
@@ -18,6 +18,7 @@ Assistant personnel de Franck (iPhone + ordinateur) : tâches, rendez-vous, rela
    `docs/SPECIFICATIONS-COMPTA.md` : spécifications fonctionnelles de la compta (étape 3 sur 10 : écrans, feuille de contrôle, règles de calcul, cas particuliers), validées le 05/12/2026.
    `docs/SPECIFICATIONS-TECHNIQUES-COMPTA.md` : spécifications techniques de la compta (étape 4 sur 10 : données, verrou, robots, sécurité), validées le 05/12/2026.
    `docs/CADRAGE-COMPTA.md` : note de cadrage de la compta (étape 1 sur 10), validée le 05/12/2026 ; `docs/DECISIONS.md` : registre des décisions, contradictions à trancher et état de chaque document.
+   `docs/CADRAGE-AGENDA.md` : note de cadrage de l'organisation (tâches, relances, agenda ; étape 1 sur 10), validée le 07/12/2026 ; `docs/CAHIER-DES-CHARGES-AGENDA.md` : cahier des charges de l'organisation (étape 2), validé le 07/12/2026 ; `docs/SPECIFICATIONS-AGENDA.md` : spécifications fonctionnelles (étape 3), validées le 07/12/2026 ; `docs/SPECIFICATIONS-TECHNIQUES-AGENDA.md` : spécifications techniques (étape 4), validées le 07/12/2026 ; `docs/PLAN-TESTS-AGENDA.md` : plan de tests et de recette (étape 5), v1.0 validé le 07/12/2026 ; `docs/MATRICE-EXIGENCES-AGENDA.md` : matrice exigence → code → test des 80 exigences de l'organisation (un test vérifie qu'aucune ne manque) ; `docs/DECISIONS-AGENDA.md` : registre des décisions de l'organisation.
    `docs/PLAN-B-DECLARATIONS.md` : plan B, déposer chaque déclaration à la main sans Mon QG (export « plan B », `node scripts/plan-b.mjs`).
 
 ## Démarrage rapide

@@ -1,6 +1,6 @@
 # Méthode Franck : recherche complète par Claude (abonnement Pro), bloquée par un garde-fou tant qu'il n'y a pas 100 sources.
 # ATTENTION : dépôt public → le résultat est visible. Passer le dépôt en privé avant des sujets personnels.
-name: Méthode Franck
+name: Méthode de recherche
 on:
   workflow_dispatch:
     inputs:

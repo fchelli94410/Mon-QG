@@ -5,6 +5,7 @@
 import { coeur, preparerRendezVous, verifierRendezVous } from './index.js';
 import { effets, quandLisible, ouiNon } from './guichet.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
+import { texteDoute } from '../_fermeture.js';
 import { tableau, programme, maJournee, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
 // Synchronisation de transition avec Notion, en arrière-plan, au plus une fois toutes les 10 minutes par serveur.
@@ -169,15 +170,16 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
     const doc = documentQuestion(q);
     if (!doc) return INUTILE;
     const attendu = court((q.contexte && q.contexte.attendu) || r.objet, 70);
+    const sous = texteDoute({ attendu: String(attendu).replace(/^[^:]{1,60}:\s*/, ''), contact: r.contact, preuve: doc.genre === 'fichier' ? { genre: 'fichier' } : { genre: 'mail', de: doc.de, quand: doc.quand } }); // REL3 (spec § 4.10)
     const jour = doc.quand ? jjmmCourt(doc.quand) : '';
     const le = jour ? ` le ${jour}` : '';
-    const oui = 'c’est réglé, je ne surveille plus ce dossier', non = 'je continue de surveiller';
+    const oui = a.element ? `je coche « ${court(a.element, 40)} », je surveille le reste` : 'c’est réglé, je ne surveille plus ce dossier', non = 'je continue de surveiller';
     if (doc.genre === 'fichier') {
-      return { titre: court(`Fichier reçu${le}`, 80), sous: `Un fichier est arrivé${le} : « ${court(doc.nom, 80)} ». Est-ce ce que tu attendais : « ${attendu} » ?`,
+      return { titre: court(`Fichier reçu${le}`, 80), sous,
         oui, non, qui: null, objet: court(doc.nom, 90), quand_doc: doc.quand, lien: doc.lien || null };
     }
     const qui = nom(doc.de);
-    return { titre: court(`Mail de ${qui}${le}`, 80), sous: `${qui} t’a écrit${le}${doc.objet ? ` : « ${court(doc.objet, 60)} »` : ''}. Est-ce ce que tu attendais : « ${attendu} » ?`,
+    return { titre: court(`Mail de ${qui}${le}`, 80), sous,
       oui, non, qui, objet: doc.objet ? court(doc.objet, 90) : null, quand_doc: doc.quand, lien: doc.lien || null };
   }
   if (q.contexte && q.contexte.titre) return { titre: court(q.contexte.titre, 70), sous: q.contexte.sous || '' };
@@ -327,6 +329,8 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       return r.action === 'question' ? { ok: true, message: 'Fait. Une question t’attend en haut', question: true } : { ok: true, message: `Fait. Relance le ${fmt(r.relance.prochaine)}` };
     }
     case 'annuler': await tache(() => c.rouvrirTache(a.id), 'rouverte'); return { ok: true, message: 'Remis' };
+    // REL2 : « Annuler » d'une attente fermée seule (ligne « Fait seul » de qg_historique) : rouverte comme avant, preuve retirée
+    case 'annuler_fait_seul': return (await import('./faitSeul.js')).annulerFaitSeul(c.base, a.id);
     case 'effacer': await tache(() => c.supprimerTache(a.id), 'supprimee'); return { ok: true, message: 'Abandonnée' };
     case 'deplacer': {
       const date = a.date === 'demain' ? ajouterJours(auj, 1) : a.date || null;

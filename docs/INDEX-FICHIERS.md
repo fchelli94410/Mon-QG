@@ -143,7 +143,9 @@
 | `api/_coeur/base.js` | Accès unique à la base ; index unique = anti-doublon physique |
 | `api/_coeur/brief.js` | Brief du matin fabriqué par Mon QG à partir du cœur et de l'agenda (8 lignes, sans IA) |
 | `api/_coeur/brouillons.js` | Lien brouillon préparé par Claude ↔ tâche, réglée quand le brouillon part |
-| `api/_coeur/dates.js` | Dates à l'heure de Paris, lecture rapide des phrases courtes dites à l'oral (sans IA) |
+| `api/_coeur/dates.js` | Dates à l'heure de Paris, jours ouvrés avec jours fériés (`joursOuvres`, REL5), lecture rapide des phrases courtes dites à l'oral (sans IA) |
+| `api/_coeur/ecrire2.js` | Refonte agenda (lot 1a, spec technique § 2.1) : éléments des attentes gardés dans la base (`qg_relances.elements`) : remplis à la création, migration des Notes Notion (essai à blanc, paquets de 20, drapeau `migration-elements`, comparaison avant / après, retour arrière), garde et forme stockée pour la fermeture (`api/_fermeture.js`) ; op `garde` quoi=migration-elements ; REL3 : `cocherElement` (Oui à la question sur un élément) |
+| `api/_coeur/faitSeul.js` | Refonte agenda (lot 1a, REL2) : ligne « Fait seul » (`qg_historique`, action fait_seul) avec la preuve à chaque attente fermée seule, liste des lignes non annulées, « Annuler » (attente rouverte côté Notion par `changerRelance` retour et côté base, éléments et Notes d'avant remis) ; action d'écran `annuler_fait_seul` |
 | `api/_coeur/juge.js` | Doublons : l'IA juge chaque ressemblance, seuil de certitude 90 % |
 | `api/_coeur/lecteur.js` | Avant de fermer une attente, l'IA lit la réponse (vraie réponse ou simple accusé) |
 | `api/_coeur/notion.js` | Lecture complète des bases Notion pour le transfert |
@@ -263,6 +265,8 @@
 | `config/planb.json` | Plan B (FC4, 06/12) : par déclaration, où déposer sur impots.gouv, étapes à la main, dossier des pièces, points à vérifier |
 | `config/pointage.json` | Règles du pointage bancaire propres aux comptes et fournisseurs |
 | `config/taux-bce.json` | Moyennes annuelles officielles de la BCE (série EXR A.<devise>.EUR.SP00.A, 2023 à 2025, relevées le 07/12/2026 avec leur source) : 1 € = x devise, taux vers l'euro = 1/x sans arrondi ; une année n'y entre qu'une fois finie (COL21) |
+| `config/organisation.json` | Réglages propres à l'utilisateur de l'organisation (IND1, DC01, 07/12, provisoire) : prénom, nom, sociétés, lieux, fournisseurs, domaines et identifiants mail, fuseau (à trancher), police ; contacts présents seulement dans le code rangés en empreintes SHA-256, jamais en clair ; lu par `tests/independance.test.js` |
+| `config/organisation.exemple.json` | Exemple vide de `config/organisation.json` (mêmes clés) qu'une autre personne remplit avec ses valeurs (IND1, IND2) |
 | `config/factures.json` | Contrôles des factures de société (COL21) : noms attendus de FCI et Chelsy, anciens noms à refaire (Altedis), étiquettes du client, taux ESTIMÉS des devises (année en cours ou moyenne BCE pas encore publiée), tolérance de 3 %, services des marques à plusieurs services (servicesParMarque : AWS, achats Amazon, Workspace, Ads…), formes de société, pays de l'UE et hors UE, pays des fournisseurs connus |
 
 ## .github/workflows/ — robots planifiés
@@ -282,6 +286,7 @@
 | `.github/workflows/robots-sites.yml` | Robots des sites LMNP, le 8 du mois |
 | `.github/workflows/controles-nuit.yml` | 07/12 : contrôles de nuit sortis de la sauvegarde (lancés à la fin des fiches des pièces, secours à 4 h 07 UTC) : contrôle du contrôle (V8), bout en bout en 7 parties (une par étape lourde, coupée à 45 s, « lente » signalée au-delà de 20 s), papiers jamais demandés, RIB (COL17), texte des fonctions ; tout échec, réponse coupée ou lecture incomplète = robot rouge, surveillé par surveillance.yml |
 | `.github/workflows/sauvegarde.yml` | Sauvegarde nocturne des tables du cœur, gardée 90 jours ; 07/12 : export complet lisible sans service (mémoire et discussions comprises, op `garde` quoi=export), artefact « export-complet-… » gardé 90 jours (CON2) ; 07/12 : ne fait plus que copie, restauration et artefacts (contrôles dans controles-nuit.yml) |
+| `.github/workflows/migration-elements.yml` | Migration des éléments des attentes (spec technique § 2.1), lancée à la main une fois après la mise en ligne du lot 1a : essai, ecrire (paquets jusqu'au bout, sauvegarde de moins de 26 h), retour-essai, retour, revue (REL4 : toutes les attentes ouvertes passent par la recherche de réponse, par paquets, bilan au journal) |
 | `.github/workflows/secours-gemini.yml` | Brief du matin de secours par Gemini si Claude n'a pas pu |
 | `.github/workflows/surveillance.yml` | Robot raté ou appli muette : tâche « le faire réparer par Claude » |
 | `.github/workflows/test-mail-claude.yml` | Test de réponse de mail avec un faux mail |
@@ -290,6 +295,16 @@
 ## tests/ — jeux permanents
 | Fichier | Rôle |
 |---|---|
+| `tests/jours-ouvres.test.js` | REL5 (lot 1a, 07/12) : `joursOuvres` (jours ouvrés, fériés de l'article L3133-1, Pâques calculé) sur 5 cas (vendredi, samedi, veille du 1er mai, lundi de Pâques, 25/12) pour l'année du jour et la suivante, plus 2026 et 2027 en dur ; Pâques connues, n = 0, date invalide ; relance par défaut branchée ; même résultat sous tout fuseau |
+| `tests/migration-elements.test.js` | Spec technique § 2.1 (lot 1a, 07/12) : éléments à la création, Notes ☑ / ➜ lues, essai à blanc sans écriture, paquets de 20 relançables, drapeau seulement si la comparaison est bonne, porte des 26 h, garde sans drapeau, bascule de la fermeture, retour arrière |
+| `tests/relances-recherche.test.js` | REL1 (lot 1a, 07/12) : recherche de la réponse dans l'ordre fil, personne, société, document, courrier postal ; accusé, promesse et document d'une autre société ne cochent rien (données inventées) |
+| `tests/matrice-agenda.test.js` | RA-4 : la matrice de l’organisation a les 80 numéros du cahier, des états connus, des fichiers qui existent ; « fait » = un test et du code |
+| `tests/relances-fermeture.test.js` | REL2 et REL3 (lot 1a, 07/12) : fermeture seule = « Répondu » + ligne « Fait seul » avec la preuve + Annuler qui remet tout (faux Notion, fausse base) ; doute = une question par élément au texte de la spec § 4.10, Oui coche l'élément, Non ne fait rien |
+| `tests/relances-mise-en-ligne.test.js` | REL4 (lot 1a, 07/12) : revue de mise en ligne, 30 attentes inventées, 100 % vérifiées par paquets, une seule fois, bilan au journal |
+| `tests/independance.test.js` | IND1 (lot 1a, 07/12) : aucune valeur de l'utilisateur (lue dans `config/organisation.json` et les réglages, jamais écrite dans le test) dans le code de l'organisation, hors commentaires ; familles 1 prénom et noms, 2 sociétés, lieux, fournisseurs, 3 années (année du jour − 10 à + 3), 4 adresses ; exception figée qui ne fait que rétrécir, plafond par famille |
+| `tests/aide-code.js` | Aide partagée des tests (lot 1a, 07/12) : lecteur qui rend la partie « code » de chaque ligne (commentaires retirés hors chaînes : JS, HTML, CSS, YAML, shell, .bat) ; déplacé tel quel de `tests/independance.test.js`, lu aussi par `tests/interdits.test.js` |
+| `tests/interdits.test.js` | SEC1, SEC2 (lot 3 puis lot 1a, RA-6) : dans tout le code (périmètre classé depuis la racine), aucun envoi hors la liste fermée (bouton « Envoyer », retiré avec RET2 ; invitations retirées le 07/12, G63), second filet (chaîne « send », verbe en variable), aucune suppression hors de la liste fermée P3 + G59 et des 7 exceptions techniques nommées (un appel par ligne, listes en dur, plafonds), aucun paiement, jamais Gmail ni Google Drive ; garde-fou avant commande (ST3, échec clair si jq manque) |
+| `tests/donnees/independance-exception.json` | Exception IND1 figée le 07/12/2026 : empreintes SHA-256 courtes des lignes fautives par fichier et famille (ni texte ni numéro de ligne), comptes 239 / 125 / 17 / 11 sur 66 des 130 fichiers scannés ; empreinte du périmètre (jamais réécrite par IND1_FIGER) et liste des fichiers scannés (ne peut que grandir) ; refaite seulement à la baisse (commande en tête du test) |
 | `tests/verite-3.test.js` | V1/V2, 3e relecture (07/12) : « à revérifier » compté partout (bout en bout par etatGestion), preuve à côté du libellé, deux preuves en désaccord = conflit, conflit avec perso.json à faire voir à Franck, lecteur de montants, notes non lues, scan sur une case de perso.json |
 | `tests/verite-9.test.js` | V1, 9e relecture (07/12) : libellé officiel 2042 admis après le code, année suivie de « : » seulement, clé gardée après un choix de Franck, conflit avant case déposée ou sans objet (compté par l'autocontrôle et les boîtes) |
 | `tests/verite-8.test.js` | V1, 8e relecture (07/12) : autre libellé connu après un code refusé, decision_franck = simple proposition, clic de Franck (session connectée, hors MCP, graphe des imports), historique, une seule année entre libellé et montant |

@@ -22,7 +22,7 @@ export const OUTILS = [
     title: 'Vérifier dans la compta',
     description: "Pour toute question de compta (déduit ou pas, montant, compte), appelle cet outil et réponds avec les lignes renvoyées, jamais avec un résumé, une fiche ou un mail. Aucune ligne trouvée = dis « pas trouvé dans <document> », jamais « pas déduit ». Trouve dans OneDrive le grand livre (« gd livre »), le FEC, le registre et la plaquette de l'année et de l'entité, et renvoie seulement les lignes qui contiennent tous les mots (accents et majuscules ignorés), avec document, page, compte (« Compte 6xxxx LIBELLÉ ») et les totaux de ces comptes (150 lignes au plus). Lecture seule.",
     inputSchema: { type: 'object', required: ['mots'], properties: {
-      mots: { type: 'string', description: 'Mots qui doivent tous être sur la ligne (ex. « nom du bien booking », « électricité »).' },
+      mots: { type: 'string', description: 'Mots qui doivent tous être sur la ligne (ex. « appartement location », « électricité »).' },
       annee: { type: 'integer', description: "Exercice comptable (par défaut : l'année dernière)." },
       entite: { type: 'string', enum: ['LMNP', ...SOCIETES_TENUES.map((x) => x.court), 'Perso'], description: 'Entité dont on lit la compta.' }
     } },
@@ -147,7 +147,7 @@ export const OUTILS = [
   {
     name: 'ajouter_relance',
     title: 'Suivre une relance',
-    description: `Ajoute une attente (${PRENOM} attend une réponse de quelqu'un, ou veut retenter plus tard). Par défaut : envoyé aujourd'hui, prochaine relance dans 5 jours ouvrés. Si la relance remplace une tâche (${PRENOM} en parle depuis la carte de la tâche, ou dit « relance-moi demain » pour une tâche du jour), donne son id dans tache : la tâche est rangée (pas comptée faite) et sort de sa journée, la relance prend le relais. ÉCHÉANCE (${PRENOM} doit agir avant une date butoir, ex. « je dois vider Binance avant le 31/12 ») : donne date_limite ; elle entre dans sa journée la veille, « Continuer » ou « Finir ». ÉLÉMENTS : écris dossier « Qui : A, B et C » (une chose attendue par élément) ; chaque élément reçu (fichier rangé, mail de la même société, autre fil compris) se coche seul et l'attente se ferme quand tout est coché. Signer ou payer = ajouter_tache, pas une attente. Jamais d'attente sur un mail non envoyé (brouillon) : tâche « envoyer ».`,
+    description: `Ajoute une attente (${PRENOM} attend une réponse de quelqu'un, ou veut retenter plus tard). Par défaut : envoyé aujourd'hui, prochaine relance dans 5 jours ouvrés. Si la relance remplace une tâche (${PRENOM} en parle depuis la carte de la tâche, ou dit « relance-moi demain » pour une tâche du jour), donne son id dans tache : la tâche est rangée (pas comptée faite) et sort de sa journée, la relance prend le relais. ÉCHÉANCE (${PRENOM} doit agir avant une date butoir, ex. « je dois clôturer ce compte avant le 31/12 ») : donne date_limite ; elle entre dans sa journée la veille, « Continuer » ou « Finir ». ÉLÉMENTS : écris dossier « Qui : A, B et C » (une chose attendue par élément) ; chaque élément reçu (fichier rangé, mail de la même société, autre fil compris) se coche seul et l'attente se ferme quand tout est coché. Signer ou payer = ajouter_tache, pas une attente. Jamais d'attente sur un mail non envoyé (brouillon) : tâche « envoyer ».`,
     inputSchema: {
       type: 'object', required: ['dossier'],
       properties: { mail: MAIL_PARAM,

@@ -1,0 +1,21 @@
+{
+ "_note": "IND1 (DC01, spec technique § 14, plan de tests RA-3) : réglages propres à l'utilisateur de l'organisation. PROVISOIRE (lot 1a) : seulement les valeurs que tests/independance.test.js doit chercher dans le code ; le code les lira ici au fil des corrections par famille. Une autre personne remplit config/organisation.exemple.json avec les siennes. Les contacts et noms qui ne sont aujourd'hui que dans le code sont rangés en empreintes (SHA-256 du mot normalisé : minuscules, sans accents, 16 premiers signes, sans sel), jamais en clair. Les empreintes évitent seulement d'écrire ces noms en clair : ce n'est PAS un secret (un nom court se retrouve en essayant une liste de prénoms) ; le dépôt est privé. motsAmbigus : noms de fournisseurs qui sont aussi des mots courants, cherchés avec la casse exacte (les autres valeurs sont cherchées sans la casse).",
+ "prenom": "Franck",
+ "nom": "Chelli",
+ "personnes": [],
+ "societes": ["Altedis", "Othenys", "SleepingParis", "Sleeping Paris", "Freeriders", "Boost Invest", "Trident", "Les 3M", "Fideliance", "Poulet"],
+ "lieux": ["Le Havre", "Havre", "Raspail", "Montévrain", "Saint-Maurice", "Arles", "Borie", "Courbevoie"],
+ "fournisseurs": ["OHM", "Saur", "Orange", "SFR", "RED", "Sosh", "Free", "Freebox", "Booking", "Airbnb", "Abritel", "Cleerz", "ETC Gestion", "Crédit Agricole", "LCL", "BRED", "Société Générale", "bunq", "N26", "Trade Republic", "PayPal", "Binance", "Urssaf", "URSSAF", "France Travail", "Infogreffe", "AXA", "AG2R", "Amazon", "Navigo", "Canal+", "Canal +", "Bolt", "Uber", "Citya", "Leclerc"],
+ "motsAmbigus": ["OHM", "Orange", "RED", "Free", "BRED", "Canal+", "Canal +", "Bolt"],
+ "adresses": {
+  "domaines": ["altedis.com", "fci-consulting.fr", "saintam.fr"],
+  "identifiants": ["fchelli", "chellifranck"]
+ },
+ "empreintes": {
+  "personnes": ["a051e62c16c385ab", "38f28acdd05cd904", "dc8fc06cc4ae1d8a", "7f8ba46acda4c6e8", "5396fcdf2dddb5c2", "3707dad98d2e8feb", "c134f9e920259560", "7afddf00368880f3", "e7829a09625cc975", "18fb60acb12a0853", "2a014638d1fd0b15", "71122b0ce5fa702e", "3497ef8c4a996a0b", "bb166d8b7c223be4", "08515025e13df46a", "ca68c91636f5c3b0"],
+  "societesLieux": ["8edb213d11fac08b", "fee8d38c04276452", "691e8a8173e0c7c8", "d81ea1595a045378", "4b67d1dc79c44625", "fb170c9d5f205a40", "2b584134ddc9c672"]
+ },
+ "fuseau": "Europe/Paris",
+ "fuseauNote": "à trancher : spec technique § 3 dit Thaïlande pour l'heure dictée ; valeur reprise du code actuel, non tranchée",
+ "police": "Century Gothic 12"
+}

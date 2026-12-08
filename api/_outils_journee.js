@@ -217,7 +217,7 @@ export const OUTILS = [
       required: ['titre', 'detail'],
       properties: { mail: MAIL_PARAM, echeance: ECHEANCE_PARAM,
         titre: { type: 'string', maxLength: 60, description: `Ce qu’il faut faire : 60 caractères maximum, un verbe + quoi, en mots simples que ${PRENOM} comprend tout de suite (ex. « Demander à la conciergerie les recettes AAAA du studio »). Pas de jargon, pas de nom de fichier ni d’outil. Une courte précision entre parenthèses est permise (ex. « Appeler Paul (clé du studio) »). Tout le reste de ce que ${PRENOM} a dit va dans detail.` },
-        detail: { type: 'string', description: `OBLIGATOIRE. Une phrase claire qui dit de quoi on parle (qui, quoi, pourquoi), affichée sur la carte dans Mon QG : ${PRENOM} doit comprendre sans rien ouvrir (ex. « Cesare (agence) demande si le technicien Orange peut passer le 17/11 et quand récupérer les clés »). Seulement des faits dits par ${PRENOM} ou lus dans un mail, jamais une évidence ni un conseil. Le contexte complet va aussi dans la fiche.` },
+        detail: { type: 'string', description: `OBLIGATOIRE. Une phrase claire qui dit de quoi on parle (qui, quoi, pourquoi), affichée sur la carte dans Mon QG : ${PRENOM} doit comprendre sans rien ouvrir (ex. « L’agence demande si le technicien de la box peut passer le 17/11 et quand récupérer les clés »). Seulement des faits dits par ${PRENOM} ou lus dans un mail, jamais une évidence ni un conseil. Le contexte complet va aussi dans la fiche.` },
         date: { type: 'string', description: 'AAAA-MM-JJ, ou AAAA-MM-JJTHH:MM pour une heure précise (heure de Paris).' },
         domaine: { type: 'string', enum: DOMAINS },
         case: { type: 'integer', minimum: 1, maximum: 4 },

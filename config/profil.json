@@ -65,5 +65,11 @@
     "saintam.fr",
     "altedis.com",
     "fci-consulting.fr"
-  ]
+  ],
+  "motsCourants": [
+    "airbnb",
+    "booking",
+    "abritel"
+  ],
+  "_noteMotsCourants": "08/12 (IND1) : mots trop courants dans les mails de l’utilisateur pour relier une question à un mail (ex. plateformes de location), ignorés par api/_coeur/guichet.js."
 }

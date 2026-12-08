@@ -37,6 +37,68 @@ export function ajouterJoursOuvres(jour, n) {
   return d;
 }
 
+// ---------- Jours ouvrés avec jours fériés (REL5 ; spec § 4.2, spec technique § 4) ----------
+// Jour ouvré = du lundi au vendredi, hors fêtes légales de l'article L3133-1 du code du travail : 1er janvier, lundi de
+// Pâques, 1er mai, 8 mai, Ascension, lundi de Pentecôte, 14 juillet, 15 août (Assomption), 1er novembre (Toussaint),
+// 11 novembre, 25 décembre (Noël). Liste vérifiée le 07/12 sur
+// https://code.travail.gouv.fr/fiche-ministere-travail/les-jours-feries-et-les-ponts (cite L3133-1) et
+// https://www.service-public.gouv.fr/particuliers/vosdroits/F2405 (hors Alsace-Moselle et outre-mer, non retenus).
+// Les jours sont des chaînes AAAA-MM-JJ du jour de Paris (G58), comme le reste de ce fichier ; aucune année écrite ici.
+
+// Dimanche de Pâques (calendrier grégorien), algorithme de Meeus / Jones / Butcher (dérivé de celui de Gauss).
+export function paques(annee) {
+  const a = annee % 19, b = Math.floor(annee / 100), c = annee % 100;
+  const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mois = Math.floor((h + l - 7 * m + 114) / 31), jour = ((h + l - 7 * m + 114) % 31) + 1;
+  return `${String(annee).padStart(4, '0')}-${String(mois).padStart(2, '0')}-${String(jour).padStart(2, '0')}`;
+}
+
+const FERIES_FIXES = ['01-01', '05-01', '05-08', '07-14', '08-15', '11-01', '11-11', '12-25'];
+const feriesParAnnee = new Map();
+// Les 11 jours fériés d'une année (Set de AAAA-MM-JJ) : Pâques + 1 = lundi de Pâques, + 39 = Ascension, + 50 = lundi de Pentecôte.
+export function joursFeries(annee) {
+  if (!feriesParAnnee.has(annee)) {
+    const p = paques(annee);
+    const a = p.slice(0, 4);
+    feriesParAnnee.set(annee, new Set([...FERIES_FIXES.map((md) => `${a}-${md}`), ajouterJours(p, 1), ajouterJours(p, 39), ajouterJours(p, 50)]));
+  }
+  return feriesParAnnee.get(annee);
+}
+
+const estJour = (j) => typeof j === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(j) && dateValide(j);
+// Jour mal formé : false (pas d'erreur levée).
+export const estJourOuvre = (jour) => estJour(jour) && jourSemaine(jour) < 5 && !joursFeries(Number(jour.slice(0, 4))).has(jour);
+
+// Jour de Paris d'une date reçue : AAAA-MM-JJ ; objet Date ; horodatage (« AAAA-MM-JJT… » ou « AAAA-MM-JJ … ») avec
+// décalage (Z, +01:00) = instant lu au jour de Paris ; sans décalage lisible = les 10 premiers caractères. Sinon null.
+function lireJour(date) {
+  if (date instanceof Date) return Number.isNaN(date.getTime()) ? null : jourParis(date);
+  if (typeof date !== 'string') return null;
+  const s = date.trim();
+  const debut = s.slice(0, 10);
+  if (!estJour(debut) || (s.length > 10 && !/^[T\s]/.test(s.slice(10)))) return null;
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
+    const d = new Date(s.replace(/^(\S{10})\s+/, '$1T'));
+    if (!Number.isNaN(d.getTime())) return jourParis(d);
+  }
+  return debut;
+}
+
+// Date (voir lireJour) + n jours ouvrés, week-ends et fériés sautés. n = 0 : le jour lui-même.
+// Date vide ou illisible, ou n qui n'est pas un entier ≥ 0 : null (jamais de date devinée).
+export function joursOuvres(date, n) {
+  let jour = lireJour(date);
+  if (!jour || !Number.isInteger(n) || n < 0) return null;
+  let reste = n;
+  while (reste > 0) {
+    jour = ajouterJours(jour, 1);
+    if (estJourOuvre(jour)) reste--;
+  }
+  return jour;
+}
+
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
 const MOIS_COURTS = { janv: 1, fev: 2, avr: 4, juil: 7, sept: 9, oct: 10, nov: 11, dec: 12 };

@@ -90,6 +90,17 @@ export function memeSociete(adresse, ctx) {
   const morceaux = (d.split('.').slice(-2, -1)[0] || '').split('-');
   return (ctx.motsSociete || []).some((w) => w.length >= 5 && morceaux.includes(w));
 }
+// Sous-adresse du domaine écrit dans le champ Contact (equipe@support.exemple.fr pour support@exemple.fr ; défaut vu sur de vrais
+// mails le 07/12). Un tiers peut aussi écrire depuis un sous-domaine (autre office, autre caisse : la liste des domaines
+// « parapluie » ne sera jamais complète, 2e relecture du 07/12) : un tel mail ne coche jamais rien et ne vaut pas demande faite,
+// il donne seulement une question.
+export function sousAdresse(adresse, ctx) {
+  const a = String(adresse || '').toLowerCase();
+  const d = domaine(a);
+  if (!a || !d || estMoi(a) || memeSociete(a, ctx)) return false;
+  const parapluie = (x) => C.domainesParapluie.some((p) => x === p || x.endsWith(`.${p}`));
+  return (ctx.domainesContact || []).some((x) => d.endsWith(`.${x}`) && !parapluie(x));
+}
 // Contexte d'une attente : adresses et noms du contact (contact « Vanessa Soubrier (Fideliance) <v.s@x.fr> » + qui du titre).
 export function contexteAttente(r, qui = '') {
   const texte = `${r.contact || ''} ${r.notes || ''}`;
@@ -98,7 +109,10 @@ export function contexteAttente(r, qui = '') {
   const motsContact = [...jetons(`${qui} ${String(r.contact || '').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig, ' ')}`)].filter((w) => !VIDES.has(w) && !/^\d+$/.test(w));
   const paren = (String(r.contact || '').match(/\(([^)]*)\)/g) || []).join(' ');
   const motsSociete = [...jetons(paren || qui)].filter((w) => !VIDES.has(w) && !/^\d+$/.test(w));
-  return { adresses, domaines, motsContact, motsSociete };
+  // sigles en capitales du contact (« Mme Martin (LCL) ») : liens courts mais sûrs (2e relecture du 07/12) ; formes de société écartées
+  const sigles = [...new Set((String(r.contact || '').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig, ' ').match(/\b[A-Z]{2,3}\b/g) || []).filter((w) => !C.formesSociete.includes(w)))];
+  const domainesContact = [...new Set((String(r.contact || '').match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig) || []).map((x) => domaine(x.toLowerCase())).filter((x) => domaines.includes(x)))];
+  return { adresses, domaines, domainesContact, motsContact, motsSociete, sigles, conv: r.conversation_id || null };
 }
 
 // Le texte propre d'un mail : sans la partie citée (« De : … », « Le … a écrit »), où sont souvent les mots de la question de Franck.
@@ -122,11 +136,28 @@ const assez = (cv, el) => (el.type === 'document'
   : cv.trouves === cv.total);
 // 04/12 (Franck) : la preuve garde le vrai document (fichier ou mail, nom, expéditeur, date) pour que la question le cite
 const preuveFichier = (f) => ({ genre: 'fichier', nom: f.nom || '', texte: `fichier « ${court(f.nom, 90)} »`, quand: jour(f.quand), lien: f.lien || null });
+// REL3 (spec § 4.10, 20 mots au plus) : doute → « Tu as déjà reçu A de X ? » ; preuve partielle par un mail (F5) → « Ce mail de X du
+// 3/12 est la réponse pour A ? ». Le lien du mail ou du document va avec la question (contexte), pas dans le texte.
+const nomSeul = (c) => String(c || '').replace(/\s*[(;–,<].*$/, '').trim();
+export function texteDoute({ attendu, contact, preuve }) {
+  const mots = (s) => String(s || '').split(/\s+/).filter(Boolean);
+  const p = preuve || {};
+  const qui = nomSeul(p.genre === 'mail' ? p.de : contact) || (p.genre === 'mail' ? 'ton contact' : '');
+  const faire = (a) => (p.genre === 'mail' ? `Ce mail de ${qui}${p.quand ? ' du ' + jjmm(p.quand) : ''} est la réponse pour « ${a} » ?` : `Tu as déjà reçu « ${a} »${qui ? ' de ' + qui : ''} ?`);
+  let a = mots(attendu);
+  while (a.length > 1 && mots(faire(a.join(' '))).length > 20) a = a.slice(0, -1);
+  const t = faire(a.join(' ') + (a.length < mots(attendu).length ? '…' : ''));
+  return mots(t).length > 20 ? mots(t).slice(0, 19).join(' ') + ' ?' : t;
+}
 const preuveMail = (m) => ({ genre: 'mail', de: m.de_nom || m.de || '', objet: m.objet || '', texte: `mail de ${m.de_nom || m.de} « ${court(m.objet, 70)} »`, quand: jour(m.quand), lien: m.lien || null });
 
 // Un élément : réglé (coche), à faire par Franck (tache), jamais envoyé (a_envoyer), preuve partielle (probable) ou ouvert.
 export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]), mails = /** @type {any[]} */ ([]), ctx }) {
   const apres = (q) => !depuis || !jour(q) || jour(q) >= depuis;
+  // fichier rangé : compte seulement s'il est daté APRÈS le jour de l'envoi (spec § 4.3, étape 3). Le jour même, c'est en général
+  // la lettre envoyée elle-même (essai à blanc du 07/12 : 2 fichiers datés du jour de l'envoi) : ignoré, ni coche ni question
+  // (3e relecture). Une réponse arrivée le jour même par mail reste trouvée par les étapes 1 et 2.
+  const apresFichier = (q) => !depuis || !jour(q) || jour(q) > depuis;
   const recus = mails.filter((m) => apres(m.quand) && m.de && !estMoi(m.de));
   // F3 : un mail demande à Franck de signer ou payer ce qui était attendu (« votre mandat reste à signer »)
   const nomsForts = el.mots.filter((w) => w.length >= 4 && !DOC.has(w) && !/^\d+$/.test(w));
@@ -135,29 +166,51 @@ export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]
     const exp = jetons(`${m.de_nom || ''} ${domaine(m.de).split('.')[0]}`);
     if (nomsForts.some((w) => exp.has(w))) return { etat: 'tache', preuve: preuveMail(m), titre: `À faire : ${el.libelle} (${court(m.objet, 60)})` };
   }
-  let partiel = null;
-  // F2 : fichier rangé (documents seulement), daté d'après l'envoi
+  let partiel = /** @type {{ part: number, preuve: any } | null} */ (null);
+  const garder = (cv, preuve) => { if (cv.trouves && (!partiel || cv.part > partiel.part)) partiel = { part: cv.part, preuve }; };
+  // REL1 (spec § 4.3), dans l'ordre : 1. mail du même fil depuis l'envoi (même d'une adresse gmail, orange…) ; 2. mail de la même
+  // personne, puis de la même société (F2) ; 3. document rangé ; 4. courrier postal rangé (avis de réception, raté R2).
+  // Un accusé de réception par mail, une promesse ou un texte cité ne règlent rien (estAccuse, sansCitation).
+  //    document : le nom de la pièce jointe le prouve, ou l'objet / le texte avec une vraie pièce jointe (pas un logo)
+  const fil = (m) => !!(ctx.conv && m.conv && m.conv === ctx.conv);
+  const personne = (m) => (ctx.adresses || []).includes(String(m.de || '').toLowerCase());
+  const rang = (m) => (fil(m) ? 0 : personne(m) ? 1 : 2);
+  for (const m of recus.filter((x) => fil(x) || memeSociete(x.de, ctx) || sousAdresse(x.de, ctx)).sort((a, b) => rang(a) - rang(b))) {
+    const pj = piecesUtiles(m);
+    const bonneAnnee = memesAnnees(el, `${pj.join(' ')} ${texteMail(m)}`);
+    const cvPj = el.type === 'document' && pj.length ? couverture(el.mots, pj.join(' ')) : { trouves: 0, total: -1, part: 0 }; // total -1 : sans pièce jointe, jamais « assez »
+    const cvTx = couverture(el.mots, texteMail(m));
+    const ok = el.type === 'document' ? assez(cvPj, el) || (pj.length > 0 && assez(cvTx, el) && !estAccuse(m)) : assez(cvTx, el) && !estAccuse(m);
+    if (ok && bonneAnnee && (fil(m) || memeSociete(m.de, ctx))) return { etat: 'coche', preuve: preuveMail(m), etape: fil(m) ? 1 : 2 };
+    garder(cvPj.part > cvTx.part ? cvPj : cvTx, preuveMail(m));
+  }
+  // 3. fichier rangé (documents seulement), daté d'après l'envoi
+  // « Lié à l'envoi » (spec § 4.3) : un fichier porte un nom de l'élément (société, organisme), du contact ou de sa société.
+  // Relecture du 07/12 (REL4) : « Bravo : devis 2025 » était coché par « devis 2025 - Alpha.pdf » ; un fichier sans lien = doute.
+  const lien = [...[...(ctx.motsContact || []), ...(ctx.motsSociete || [])].filter((w) => w.length >= 4), ...(ctx.sigles || []).map(sansAcc), ...nomsPropres(el)].map(cle);
+  // (les noms propres de l'élément, quand il en a, sont déjà exigés par nomsPropresPresents)
+  // essai à blanc du 07/12 (vraies attentes) : « résiliation contrat Ohm Énergie » rapprochée de « Contrat bureau - Chelsy… » ;
+  // le lien est un VRAI mot commun (nom de l'élément, du contact ou de sa société) présent dans le fichier
+  const lie = (f) => ((vus) => lien.some((w) => vus.has(w)))(new Set([...jetons(`${f.nom} ${f.dossier || ''}`)].map(cle)));
   if (el.type === 'document') {
-    for (const f of fichiers.filter((x) => apres(x.quand))) {
+    for (const f of fichiers.filter((x) => apresFichier(x.quand))) {
       // 04/12 (audit LMNP-H8) : un fichier ne ferme seul que s'il porte les noms propres de l'élément (société, bien, organisme :
       // FCI, BRED, Urssaf…), dans son nom ou son dossier ; sinon c'est une question (« Attestation Urssaf 2025 - Chelsy Invest »
       // ne règle pas celle de FCI). Le seuil de mots reste celui du cas réel du 04/12 (accusé « ar lmnp … rectif »).
       const cv = couverture(el.mots, `${f.nom} ${f.dossier || ''}`);
-      if (memesAnnees(el, f.nom) && nomsPropresPresents(el, `${f.nom} ${f.dossier || ''}`) && assez(cv, el)) return { etat: 'coche', preuve: preuveFichier(f) };
-      if (cv.trouves && (!partiel || cv.part > partiel.part)) partiel = { part: cv.part, preuve: preuveFichier(f) };
+      if (memesAnnees(el, f.nom) && nomsPropresPresents(el, `${f.nom} ${f.dossier || ''}`) && assez(cv, el) && lie(f)) return { etat: 'coche', preuve: preuveFichier(f), etape: 3 };
+      if (lie(f) || !lien.length) garder(cv, preuveFichier(f)); // fichier d’une autre société : ni coche ni question (contact inconnu : doute)
     }
   }
-  // F2 : mail ou pièce jointe de la même société, n'importe quel fil (un simple accusé de réception ne règle rien)
-  //    document : le nom de la pièce jointe le prouve, ou l'objet / le texte avec une vraie pièce jointe (pas un logo)
-  for (const m of recus.filter((x) => memeSociete(x.de, ctx))) {
-    const pj = piecesUtiles(m);
-    const bonneAnnee = memesAnnees(el, `${pj.join(' ')} ${texteMail(m)}`);
-    const cvPj = el.type === 'document' && pj.length ? couverture(el.mots, pj.join(' ')) : { trouves: 0, part: 0 };
-    const cvTx = couverture(el.mots, texteMail(m));
-    const ok = el.type === 'document' ? assez(cvPj, el) || (pj.length > 0 && assez(cvTx, el) && !estAccuse(m)) : assez(cvTx, el) && !estAccuse(m);
-    if (ok && bonneAnnee) return { etat: 'coche', preuve: preuveMail(m) };
-    const cv = cvPj.part > cvTx.part ? cvPj : cvTx;
-    if (cv.trouves && (!partiel || cv.part > partiel.part)) partiel = { part: cv.part, preuve: preuveMail(m) };
+  // 4. courrier postal rangé (avis de réception de La Poste, lettre recommandée), daté d'après l'envoi, pour un élément « accusé
+  //    de réception » : il coche seulement s'il porte un nom du contact ou de la société (lié à l'envoi) ; sinon c'est un doute.
+  if ([...el.mots].some((w) => cle(w) === cle('accuse'))) {
+    const lienContact = [...[...(ctx.motsContact || []), ...(ctx.motsSociete || [])].filter((w) => w.length >= 4), ...(ctx.sigles || []).map(sansAcc)].map(cle);
+    for (const f of fichiers.filter((x) => apresFichier(x.quand) && C.courrier.test(`${x.nom} ${x.dossier || ''}`))) {
+      const vus = new Set([...jetons(`${f.nom} ${f.dossier || ''}`)].map(cle));
+      if (lienContact.some((w) => vus.has(w))) return { etat: 'coche', preuve: preuveFichier(f), etape: 4 };
+      garder({ trouves: 1, total: 1, part: 0.99 }, preuveFichier(f)); // avis sans nom du contact : LE document à montrer
+    }
   }
   return partiel ? { etat: 'probable', preuve: partiel.preuve } : { etat: 'ouvert' };
 }
@@ -175,10 +228,13 @@ export function demandeEnvoyee(el, { envoyes = /** @type {any[]} */ ([]), depuis
  * @param {{ fichiers?: any[], mails?: any[], envoyes?: any[] | null, aujourdhui?: string }} [sources]
  */
 export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, aujourdhui } = {}) {
-  const { qui, elements } = elementsDe(r.dossier);
+  // après la bascule (spec technique § 2.1, étape 6) : r.elements = éléments gardés dans la base (api/_coeur/ecrire2.js),
+  // lus à la place du titre et des Notes
+  const stock = Array.isArray(r.elements) && r.elements.length ? r.elements : null;
+  const { qui, elements } = stock ? { qui: elementsDe(r.dossier).qui, elements: stock } : elementsDe(r.dossier);
   const ctx = contexteAttente(r, qui);
   const depuis = debutAttente(r);
-  const deja = reglesDansNotes(r.notes);
+  const deja = stock ? new Map(stock.filter((e) => ['coche', 'tache', 'a_envoyer'].includes(e.etat)).map((e) => [sansAcc(e.libelle), e.etat])) : reglesDansNotes(r.notes);
   // F4 seulement si l'attente dit elle-même que le mail est resté en brouillon : la mémoire ne voit ni les envois
   // par un site (impots.gouv), ni les lettres, ni tous les mails envoyés (rattrapage du 04/12 : 3 attentes fermées à tort)
   const parMail = /brouillon|pas (encore )?envoy|jamais envoy|non envoy/i.test(`${r.notes || ''} ${r.dossier || ''}`)
@@ -188,7 +244,10 @@ export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, a
     const d = deja.get(sansAcc(el.libelle));
     if (d) return { ...el, etat: d, deja: true };
     /** @type {any} */
-    let v = evaluerElement(el, { depuis, fichiers, mails, ctx });
+    // un fichier daté après aujourd'hui (date de début d'un contrat dans son nom) ne prouve rien (essai à blanc du 07/12)
+    let v = evaluerElement(el, { depuis, fichiers: aujourdhui ? fichiers.filter((f) => !jour(f.quand) || jour(f.quand) <= aujourdhui) : fichiers, mails, ctx });
+    // REL2 : une preuve refusée par « Annuler » (r.refus, faitSeul.js) ne recoche jamais cet élément, ni ne pose de question
+    if ((v.etat === 'coche' || v.etat === 'probable') && v.preuve && (r.refus || []).some((x) => sansAcc(x.libelle) === sansAcc(el.libelle) && x.texte === v.preuve.texte && (x.quand || null) === (v.preuve.quand || null) && (x.lien || null) === (v.preuve.lien || null))) v = { etat: 'ouvert' };
     // F4 : seulement pour une attente posée à la main (pas sur un mail envoyé repéré par le tri), après 2 jours
     if (v.etat === 'ouvert' && envoyes && parMail && vieux && !demandeEnvoyee(el, { envoyes, depuisEnvoi: decaler(depuis, -3), ctx })) {
       v = { etat: 'a_envoyer', titre: `Envoyer à ${court(r.contact || qui || 'ton contact', 40)} : ${el.libelle}` };
@@ -198,13 +257,13 @@ export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, a
   const regle = (e) => ['coche', 'tache', 'a_envoyer'].includes(e.etat);
   const reste = res.filter((e) => !regle(e));
   const fermer = res.length > 0 && !reste.length;
-  const q = reste.length === 1 && reste[0].etat === 'probable' ? reste[0] : null;
-  const question = q ? {
-    element: q.libelle,
-    preuve: q.preuve,
-    texte: `${cap(q.preuve.texte)}${q.preuve.quand ? ' le ' + jjmm(q.preuve.quand) : ''} : ça règle « ${court(q.libelle, 60)} » (attente « ${court(r.dossier, 50)} ») ?`
-  } : null;
-  return { qui, elements: res, fermer, question, nouveaux: res.filter((e) => regle(e) && !e.deja) };
+  // REL3 : une question par élément « probable » (avant : seulement s'il était le seul qui restait), jamais une fermeture
+  const plusieurs = res.length > 1;
+  const questions = reste.filter((e) => e.etat === 'probable' && e.preuve).map((q) => ({
+    element: q.libelle, plusieurs, preuve: q.preuve,
+    texte: texteDoute({ attendu: String(q.libelle).replace(/^[^:]{1,60}:\s*/, ''), contact: r.contact || qui, preuve: q.preuve })
+  }));
+  return { qui, elements: res, fermer, question: questions[0] || null, questions, nouveaux: res.filter((e) => regle(e) && !e.deja) };
 }
 // Début de l'attente : « Envoyé le » avance à chaque relance, la date de création de la fiche ne bouge pas.
 export function debutAttente(r) { return [jour(r.envoye_le), jour(r.cree_le)].filter((d) => /^\d{4}-\d\d-\d\d$/.test(d)).sort()[0] || null; }
@@ -231,7 +290,7 @@ export function depuisMemoire(x) {
   const autres = adr.filter((a) => !estMoi(a));
   return x.source === 'mail_envoye'
     ? { objet: x.titre, texte: x.extrait, quand: x.quand, a: autres, lien: x.lien_pc || x.lien || null }
-    : { objet: x.titre, texte: x.extrait, quand: x.quand, de: autres[0] || adr[0] || '', de_nom: estMoi(adr[0]) ? '' : nom, pieces: infos.pieces_jointes || [], lien: x.lien_pc || x.lien || null };
+    : { objet: x.titre, texte: x.extrait, quand: x.quand, de: autres[0] || adr[0] || '', de_nom: estMoi(adr[0]) ? '' : nom, pieces: infos.pieces_jointes || [], lien: x.lien_pc || x.lien || null, conv: infos.conv || null };
 }
 
 // Lit les preuves d'une attente dans la mémoire (fichiers OneDrive, mails reçus et envoyés), au plus `budget` recherches.
@@ -255,7 +314,7 @@ export async function preuvesDe(r, chercher, { budget = 12 } = {}) {
   return { fichiers, mails, envoyes };
 }
 
-// Passe sur les attentes ouvertes. agir = { noter(r, lignes), fermer(r, resume), tache(r, el), question(r, q) }.
+// Passe sur les attentes ouvertes. agir = { noter(r, lignes), fermer(r, resume, elements), tache(r, el), question(r, q) }.
 // Renvoie le bilan (fermées, cochées, tâches, questions) ; jamais plus de `max` attentes par passage.
 export async function verifierAttentes({ ouvertes, chercher, agir, aujourdhui, max = C.seuils.relancesParPassage, vues = {}, finA = Infinity }) {
   const bilan = { vues: 0, fermees: /** @type {string[]} */ ([]), cochees: /** @type {string[]} */ ([]), taches: /** @type {any[]} */ ([]), questions: /** @type {any[]} */ ([]) };
@@ -270,18 +329,40 @@ export async function verifierAttentes({ ouvertes, chercher, agir, aujourdhui, m
       if (e.etat === 'coche') bilan.cochees.push(`${r.dossier} › ${e.libelle}`);
       else { await agir.tache(r, e); bilan.taches.push(e.titre); }
     }
-    if (v.nouveaux.length) await agir.noter(r, v.nouveaux.map(ligneNote));
+    if (v.nouveaux.length) await agir.noter(r, v.nouveaux.map(ligneNote), v.elements);
     if (v.fermer) {
-      await agir.fermer(r, v.elements.map((e) => `${e.libelle} : ${e.etat === 'coche' ? (e.preuve ? e.preuve.texte : 'déjà noté') : 'tâche'}`).join(' ; '));
+      await agir.fermer(r, v.elements.map((e) => `${e.libelle} : ${e.etat === 'coche' ? (e.preuve ? e.preuve.texte : 'déjà noté') : 'tâche'}`).join(' ; '), v.elements);
       bilan.fermees.push(r.dossier);
-    } else if (v.question) { await agir.question(r, v.question); bilan.questions.push(v.question.texte); }
+    } else for (const q of v.questions) { await agir.question(r, q); bilan.questions.push(q.texte); }
   }
   return bilan;
 }
 
+// REL4 (cahier des charges agenda ; plan de tests REL4) : le jour de la mise en ligne, TOUTES les attentes ouvertes passent par
+// REL1, par paquets (un appel serveur = un paquet), jusqu'au bout ; l'état (qg_etat « fermeture:revue ») garde celles déjà vues,
+// une fermée entre deux paquets compte comme vue ; quand tout est vu, une ligne au journal (texteRevue). Une revue finie ne se
+// refait pas (fini). Les doutes sont posés comme questions « mise-en-ligne » : leur étalement (5 par jour, rang 1 ou 2) est le
+// travail de la file des questions (QUE2 à QUE5), pas d'ici.
+export async function revueAttentes({ ouvertes, chercher, agir, aujourdhui, etat = /** @type {any} */ (null), paquet = 12, finA = Infinity }) {
+  const e = etat || { debut: aujourdhui, faites: /** @type {string[]} */ ([]), fermees: /** @type {string[]} */ ([]), cochees: 0, taches: /** @type {any[]} */ ([]), questions: /** @type {any[]} */ ([]), fini: false };
+  if (e.fini) return { etat: e, restantes: 0, fini: true, deja: true };
+  const faites = new Set(e.faites);
+  const reste = ouvertes.filter((r) => !faites.has(String(r.id)));
+  const vues = {};
+  const b = await verifierAttentes({ ouvertes: reste, chercher, agir, aujourdhui, max: paquet, vues, finA });
+  const vuesIci = Object.keys(vues);
+  const restantes = Math.max(0, reste.length - vuesIci.length);
+  const neuf = { ...e, faites: [...e.faites, ...vuesIci], fermees: [...e.fermees, ...b.fermees], cochees: e.cochees + b.cochees.length,
+    taches: [...e.taches, ...b.taches], questions: [...e.questions, ...b.questions], fini: restantes === 0, fin: restantes === 0 ? aujourdhui : null };
+  return { etat: neuf, restantes, fini: neuf.fini, deja: false };
+}
+export const texteRevue = (e) => ({ type: 'Activité',
+  titre: `Mise en ligne : ${e.faites.length} attente(s) vérifiée(s), ${e.fermees.length} fermée(s) seule(s), ${e.taches.length} tâche(s), ${e.questions.length} question(s)`,
+  resume: court([`Toutes les attentes ouvertes ont été vérifiées (du ${jjmm(e.debut)} au ${jjmm(e.fin || e.debut)}).`, ...e.fermees.map((x) => 'fermée : ' + x), ...e.taches.map((x) => 'tâche : ' + x), ...e.questions.map((x) => 'question : ' + x)].join('\n'), 1900) });
+
 // Branchement réel : Notion (liste des attentes que Franck voit) + cœur (tâches, questions, copie de la fermeture).
-/** @param {{ max?: number, journal?: boolean, budgetMs?: number }} [opts] */
-export async function passerAttentes({ max, journal = false, budgetMs = 15000 } = {}) {
+/** @param {{ max?: number, journal?: boolean, budgetMs?: number, revue?: boolean }} [opts] */
+export async function passerAttentes({ max, journal = false, budgetMs = 15000, revue = false } = {}) {
   const { openRelances, reponseRecue } = await import('./_relances.js');
   const { notion, withRetry } = await import('./_lib.js');
   const { chercher } = await import('./_souvenirs.js');
@@ -290,13 +371,29 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000 } 
   const actif = coeurActif();
   const k = actif ? (await import('./_coeur/index.js')).coeur({ qui: 'fermeture' }) : null;
   const vues = k ? ((await k.base.etats('fermeture:vues').catch(() => ({})))[''] || {}) : {};
+  // Bascule (spec technique § 2.1, étapes 3, 5 et 6 ; api/_coeur/ecrire2.js attentesAVoir) : une attente copiée dans la base
+  // (même notion_id) a ses éléments lus et écrits dans qg_relances.elements (fusionnés avec le titre et les Notes : rien perdu),
+  // plus dans les Notes Notion ; tant que le drapeau « migration-elements » manque, une copie à `elements` vide est sautée.
+  // Une attente sans copie dans la base, ou un retour arrière en cours, passe comme avant par ses Notes.
+  let ouvertes = await openRelances(), versStocke = null;
+  if (k) {
+    const e2 = await import('./_coeur/ecrire2.js');
+    versStocke = e2.versStocke;
+    ouvertes = e2.attentesAVoir(ouvertes, await k.base.lire('qg_relances', { statut: 'ouverte' }), (await k.base.etats(e2.DRAPEAU))[''] || null);
+    const refus = await k.base.etats('fermeture:refus:').catch(() => ({})); // preuves refusées par Annuler (faitSeul.js)
+    ouvertes = ouvertes.map((r) => (refus[r.id] ? { ...r, refus: refus[r.id] } : r));
+  }
   const agir = {
-    noter: (r, lignes) => withRetry(() => notion(`pages/${r.id}`, 'PATCH', { properties: { Notes: { rich_text: [{ text: { content: [String(r.notes || ''), ...lignes].filter(Boolean).join('\n').slice(-1990) } }] } } })),
-    fermer: async (r, resume) => {
+    // une écriture ratée (colonne absente, version changée) ne coupe pas le passage : l'attente sera revue au suivant
+    noter: (r, lignes, elements) => versStocke && k && r.rc_id ? k.base.modifier('qg_relances', r.rc_id, { elements: elements.map((e) => versStocke(e, jourJ)) }).catch((e) => console.error('fermeture : éléments non écrits', e.message)) : withRetry(() => notion(`pages/${r.id}`, 'PATCH', { properties: { Notes: { rich_text: [{ text: { content: [String(r.notes || ''), ...lignes].filter(Boolean).join('\n').slice(-1990) } }] } } })),
+    // REL2 : r = l'attente d'avant (statut, dates, Notes, éléments) ; ligne « Fait seul » avec la preuve, Annuler la remet (faitSeul.js)
+    fermer: async (r, resume, elements) => {
+      // la ligne « Fait seul » d'abord : sans elle (base en panne), pas de fermeture (100 % des fermetures ont leur Annuler)
+      const h = k ? await (await import('./_coeur/faitSeul.js')).noterFaitSeul(k.base, r, { resume, elements }) : null;
       await reponseRecue(r, 'preuves', { sansCarte: true });
       if (k) { const { relanceModifiee } = await import('./_coeur/pont.js'); await relanceModifiee(r.id, 'repondu'); }
       const { noterJournal } = await import('./_coeur/guichetProd.js');
-      await noterJournal({ type: 'Activité', titre: `Attente fermée seule : ${court(r.dossier, 110)}`, resume: court(resume, 1500) }).catch(() => {});
+      await noterJournal({ type: 'Activité', titre: `Attente fermée seule : ${court(r.dossier, 110)}`, resume: court(resume, 1400) + (h ? ` · Annuler : écran « Fait seul » (n° ${h.id})` : '') }).catch(() => {});
     },
     tache: async (r, e) => {
       if (!k) return;
@@ -311,13 +408,20 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000 } 
       if (!k) return;
       const rc = (await k.base.lire('qg_relances', { notion_id: r.id }))[0];
       if (!rc || rc.statut !== 'ouverte') return;
-      await k.poserQuestion({ cle: `fermeture:${rc.id}:${sansAcc(q.element).slice(0, 40)}`, texte: q.texte, action: { type: 'fermer_relance', relance: rc.id },
+      await k.poserQuestion({ cle: `fermeture:${rc.id}:${sansAcc(q.element).slice(0, 120)}`, texte: q.texte, source: revue ? 'mise-en-ligne' : 'fermeture', action: { type: 'fermer_relance', relance: rc.id, ...(q.plusieurs ? { element: q.element } : {}) },
         contexte: { document: documentDe(q.preuve), attendu: q.element, quand: (q.preuve && q.preuve.quand) || null,
           qui: q.preuve && q.preuve.genre === 'mail' ? q.preuve.de : null, objet: q.preuve && q.preuve.genre === 'mail' ? q.preuve.objet : null,
           mail_lien: (q.preuve && q.preuve.lien) || null, echeance: rc.prochaine || null } });
     }
   };
-  const bilan = await verifierAttentes({ ouvertes: await openRelances(), chercher, agir, aujourdhui: jourJ, max, vues, finA: Date.now() + budgetMs });
+  if (revue) { // REL4 : un paquet de la revue de mise en ligne (robot « Migration des éléments », mode revue)
+    if (!k) return { ok: false, message: 'cœur inactif : revue impossible' };
+    const res = await revueAttentes({ ouvertes, chercher, agir, aujourdhui: jourJ, etat: (await k.base.etats('fermeture:revue'))[''] || null, paquet: max || 12, finA: Date.now() + budgetMs });
+    if (!res.deja) await k.base.etatEcrire('fermeture:revue', res.etat);
+    if (res.fini && !res.deja) { const { noterJournal } = await import('./_coeur/guichetProd.js'); await noterJournal(texteRevue(res.etat)).catch((e) => console.error('revue : journal', e.message)); }
+    return { ok: true, revue: true, vues: res.etat.faites.length, restantes: res.restantes, fini: res.fini, deja: res.deja };
+  }
+  const bilan = await verifierAttentes({ ouvertes, chercher, agir, aujourdhui: jourJ, max, vues, finA: Date.now() + budgetMs });
   if (k) await k.base.etatEcrire('fermeture:vues', vues).catch(() => {});
   if (journal && (bilan.fermees.length || bilan.taches.length)) {
     const { noterJournal } = await import('./_coeur/guichetProd.js');
