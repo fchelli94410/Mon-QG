@@ -216,6 +216,17 @@ export function depotSupabase(opts = {}) {
       return out;
     },
     async etatEcrire(c, valeur) { await this.listeEcrire(c, valeur); },
+    // 08/12 (n° 2) : fiche d'un fichier supprimé de OneDrive retirée, avec sa facture et son contrôle (registre des empreintes gardé)
+    // contrôle et facture d'abord, puis la fiche (une panne entre les deux ne laisse jamais d'orphelins) ; lignes effacées relues
+    // (return=representation), liste des fichiers gardée 30 min vidée (sinon le robot recrée la fiche du fichier supprimé)
+    async retirer(id) {
+      if (!/^[A-Za-z0-9!_-]+$/.test(String(id))) throw new Error('identifiant OneDrive refusé');
+      const rep = { headers: { Prefer: 'return=representation' } };
+      const etats = (await appel(`qg_etat?select=cle&cle=in.(${encodeURIComponent(`"${CLE_FACTURE}${id}","${CLE_CONTROLE}${id}"`)})`, { method: 'DELETE', ...rep })) || [];
+      const fiches = (await appel(`${TABLE}?select=id&id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', ...rep })) || [];
+      await appel(`qg_etat?cle=like.${encodeURIComponent('pieces-liste:*')}`, { method: 'DELETE' });
+      return { fiches: fiches.length, etats: etats.length };
+    },
     async toutes() {
       const out = [];
       for (let p = 0; p < 50; p++) {
@@ -241,6 +252,7 @@ export function depotMemoire(depart = [], { panne = null } = {}) {
     async etatLire(c) { return etat.has(c) ? etat.get(c) : null; },
     async etatPrefixe(p) { return [...etat].filter(([c]) => c.startsWith(p)).map(([, v]) => v); },
     async etatEcrire(c, v) { etat.set(c, v); },
+    async retirer(id) { if (panne) throw new Error(panne); const n = [CLE_FACTURE + id, CLE_CONTROLE + id].filter((c) => etat.delete(c)).length; return { fiches: t.delete(id) ? 1 : 0, etats: n }; },
     async toutes() { if (panne) throw new Error(panne); return [...t.values()].map(({ id, nom, dossier, modifie, bien }) => ({ id, nom, dossier, modifie, bien })); }
   };
 }

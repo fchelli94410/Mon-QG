@@ -277,5 +277,6 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
   const clos = cfg[`annee${an - 1}`]; // 07/12 (T13) : bilan de l'année d'avant, plus « annee2025 » écrit en dur
   const impotAvant = clos && clos.fiscal && clos.fiscal.impot;
   const fiscal = { reintegrations: ops.reintegrations, deficitsAvant: est.deficitsReportes, acomptes: acomptesDus(impotAvant) === false ? 0 : null, distributions: 0 };
-  return { fec: t.fec, texte: t.texte, fiscal, affectation: t.affectation, releves: sourceReleves, points: [...pointsReleves, ...t.points], erreurs: [...ops.erreurs, ...erreursReleves, ...t.erreurs] };
+  // 08/12 (déclaration perso préparée) : opérations RÉELLES seulement (relevés lus, hors estimation « EST »), null sans relevés lus
+  return { reelles: sourceReleves ? operations.filter((o) => o.journal !== 'EST') : null, fec: t.fec, texte: t.texte, fiscal, affectation: t.affectation, releves: sourceReleves, points: [...pointsReleves, ...t.points], erreurs: [...ops.erreurs, ...erreursReleves, ...t.erreurs] };
 }

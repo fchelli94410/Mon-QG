@@ -2,7 +2,8 @@
  "version": 1,
   "perCommun": "per_ag2r",
   "gerantCommun": { "salaire": "gerant_fci_salaire", "cotisations": "gerant_fci_cotisations" },
-  "_perCommun": "Ligne de la base commune du plan retraite payé par la société, déduit du revenu de gérant (T13, 07/12)",
+  "comptesGerance": { "remuneration": ["644"], "cotisations": ["646", "63718"], "source": "Plan comptable général : 644 rémunération du travail de l'exploitant, 646 cotisations sociales personnelles de l'exploitant, 63718 CSG (comptes FCI 2025 : 644000, 646100 à 646400, 637180 ; config/fci.json › regleDSEC)" },
+ "_perCommun": "Ligne de la base commune du plan retraite payé par la société, déduit du revenu de gérant (T13, 07/12)",
   "foncier": { "libelle": "Loyers Montévrain F2 et parking", "pretInterets": "lcl_montevrain_interets", "pretAssurance": "lcl_montevrain_assurance", "lotsClos": ["f2"], "lots": ["f2", "parking"], "_note": "Location nue (revenus fonciers) : libellé, lignes du prêt dans la base commune et lots ; seuls les lotsClos ont été déduits l'année close (T13, 07/12)" },
  "annee2021": {
   "sources": [

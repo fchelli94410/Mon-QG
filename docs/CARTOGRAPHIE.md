@@ -97,7 +97,7 @@ Chaîne complète, du papier à la case à taper sur impots.gouv.fr :
 2. **Écritures** (FCI, Chelsy) : `_releves.js` lit les relevés Crédit Agricole de chaque compte (contrôle des totaux et soldes au centime), `_ecritures.js` (`comptaTenue`) passe les écritures à partie double (virements internes 580000, intérêts courus extournés, plus-values titres), points à trancher listés.
 3. **Liasses IS** (FCI, Chelsy) : `_liasse_is.js` + `config/liasse_is.json` : 2033-A à G, 2065, 2065 bis, 2572, depuis le FEC ou les écritures ; parts des SCI calculées depuis leurs comptes (`_chelsy.js`, C3).
 4. **LMNP** : `_lmnp.js`, `_lmnp_calculs.js` (2033-A/B, 2031, 2031 bis, limite 39 C), registre 2026.
-5. **Perso** : `_perso.js` (barème, 2042, 2044, DRI, 3916 ; `rejouerAvis` rejoue l'avis depuis les cases déposées), comparaison case par case N-1/N.
+5. **Perso** : `_perso.js` (barème, 2042, 2044, DRI, 3916 ; `rejouerAvis` rejoue l'avis depuis les cases déposées), comparaison case par case N-1/N ; `casesPreparees` (même fichier) prépare la déclaration de l'année en cours (cases sourcées, manquants, provisoire).
 6. **Contrôles transverses** : plafond du réel simplifié (`_regime.js`), règles fiscales datées et sourcées (`config/fiscalite.json`, veille), calendrier des dates limites, écran « Avant dépôt » (`_avant_depot.js`, feu par déclaration).
 7. **Preuves** : `docs/MATRICE-EXIGENCES.md` (une exigence → un test) et `docs/AUDIT-FAILLES.md` (compteur `scripts/compteur-failles.mjs`) ; 2025 refait à l'euro dans `tests/liasse-is.test.js`, `tests/liasse-lmnp-2025.test.js`, `tests/perso.mjs`.
 

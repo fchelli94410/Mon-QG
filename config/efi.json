@@ -1906,6 +1906,13 @@
    },
    {
     "formulaire": "2042",
+    "case": "1AP",
+    "clair": "Allocations chômage (France Travail)",
+    "valeur": "cases.1AP",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042",
     "case": "1GB",
     "clair": "Rémunérations de gérant (article 62)",
     "valeur": "cases.1GB",
@@ -1955,6 +1962,13 @@
    },
    {
     "formulaire": "2042 C PRO",
+    "case": "5NY",
+    "clair": "Location meublée non professionnelle : déficit de l'année (report de la 2031)",
+    "valeur": "cases.5NY",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042 C PRO",
     "case": "5RO",
     "clair": "Déficits de BIC non professionnels des années passées (1)",
     "valeur": "cases.5RO",
@@ -1969,16 +1983,72 @@
    },
    {
     "formulaire": "2042 C PRO",
+    "case": "5GA",
+    "clair": "Déficit de location meublée non professionnelle d'une année passée (case 5GA ; année d'origine : config/fiscalite.json › casesDeficitsLMNP)",
+    "valeur": "cases.5GA",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042 C PRO",
+    "case": "5GB",
+    "clair": "Déficit de location meublée non professionnelle d'une année passée (case 5GB ; année d'origine : config/fiscalite.json › casesDeficitsLMNP)",
+    "valeur": "cases.5GB",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042 C PRO",
+    "case": "5GC",
+    "clair": "Déficit de location meublée non professionnelle d'une année passée (case 5GC ; année d'origine : config/fiscalite.json › casesDeficitsLMNP)",
+    "valeur": "cases.5GC",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042 C PRO",
+    "case": "5GD",
+    "clair": "Déficit de location meublée non professionnelle d'une année passée (case 5GD ; année d'origine : config/fiscalite.json › casesDeficitsLMNP)",
+    "valeur": "cases.5GD",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042 C PRO",
+    "case": "5GE",
+    "clair": "Déficit de location meublée non professionnelle d'une année passée (case 5GE ; année d'origine : config/fiscalite.json › casesDeficitsLMNP)",
+    "valeur": "cases.5GE",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042 C PRO",
     "case": "5GF",
-    "clair": "Déficits de location meublée des années passées (1)",
+    "clair": "Déficit de location meublée non professionnelle d'une année passée (case 5GF ; année d'origine : config/fiscalite.json › casesDeficitsLMNP)",
     "valeur": "cases.5GF",
     "source": "declaration"
    },
    {
     "formulaire": "2042 C PRO",
     "case": "5GG",
-    "clair": "Déficits de location meublée des années passées (2)",
+    "clair": "Déficit de location meublée non professionnelle d'une année passée (case 5GG ; année d'origine : config/fiscalite.json › casesDeficitsLMNP)",
     "valeur": "cases.5GG",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042 C PRO",
+    "case": "5GH",
+    "clair": "Déficit de location meublée non professionnelle d'une année passée (case 5GH ; année d'origine : config/fiscalite.json › casesDeficitsLMNP)",
+    "valeur": "cases.5GH",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042 C PRO",
+    "case": "5GI",
+    "clair": "Déficit de location meublée non professionnelle d'une année passée (case 5GI ; année d'origine : config/fiscalite.json › casesDeficitsLMNP)",
+    "valeur": "cases.5GI",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042 C PRO",
+    "case": "5GJ",
+    "clair": "Déficit de location meublée non professionnelle d'une année passée (case 5GJ ; année d'origine : config/fiscalite.json › casesDeficitsLMNP)",
+    "valeur": "cases.5GJ",
     "source": "declaration"
    },
    {
