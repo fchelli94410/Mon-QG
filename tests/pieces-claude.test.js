@@ -1,0 +1,87 @@
+// 08/12 (n° 1, COL2) : fiches écrites par Claude après lecture de la pièce (pieces_a_lire, noter_fiche_lue)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { piecesALire, noterFicheLue, CLE_LU_PAR_CLAUDE } from '../api/_pieces_claude.js';
+import { depotMemoire } from '../api/_pieces.js';
+import { clePiece } from '../api/_verite.js';
+import { OUTILS } from '../api/_outils_notes.js';
+
+const SHA = 'a'.repeat(64), SHA2 = 'b'.repeat(64);
+const liste = {
+  fichiers: [
+    { id: 'F1', nom: '2026-03-02 - EDF facture.pdf', dossier: 'LMNP/Arles/2026', modifie: '2026-03-02T10:00:00Z', bien: 'arles' },
+    { id: 'F2', nom: 'scan.pdf', dossier: 'LMNP/Arles/2026', modifie: '2026-03-03T10:00:00Z', bien: 'arles' },
+    { id: 'F3', nom: 'carte identite locataire.pdf', dossier: 'LMNP/Arles/Locataires', modifie: '2026-01-01T10:00:00Z', bien: 'arles' },
+    { id: 'F4', nom: 'note.txt', dossier: 'LMNP/Arles/2026', modifie: '2026-01-01T10:00:00Z', bien: 'arles' },
+    { id: 'F5', nom: 'deja.pdf', dossier: 'LMNP/Arles/2026', modifie: '2026-01-01T10:00:00Z', bien: 'arles' }
+  ],
+  docs: { arles: [{ id: 'edf', nom: 'Facture électricité', freq: 'mensuel' }, { id: 'acte', nom: 'Acte', freq: 'unique' }] },
+  biens: [{ id: 'arles', nom: 'Arles' }, { id: 'lyon', nom: 'Lyon' }]
+};
+const depot = () => {
+  const d = depotMemoire([{ id: 'F5', nom: 'deja.pdf', source: 'utilisateur', type_doc: 'edf', confiance: 1, modifie: '2026-01-01T10:00:00Z', bien: 'arles' }]);
+  d.etat.set('pieces-liste:lmnp:2026', liste);
+  return d;
+};
+const etat = (m) => ({ etatLire: async (k) => m[k] || {} });
+const lue = { [clePiece(SHA)]: { noms: ['2026-03-02 - EDF facture.pdf'], texte: true, montants: [8450, 1200] }, [clePiece(SHA2)]: { noms: ['scan.pdf'], texte: false, montants: [] } };
+const ok = { domaine: 'lmnp', an: 2026, id: 'F1', empreinte: SHA, type_doc: 'edf', periode: '2026-02', montant: 84.5, fournisseur: 'EDF', bien: 'arles', confiance: 0.95, preuve: 'Facture EDF période février 2026, total 84,50 €' };
+const sansPorte = { porte: async () => ({ ok: true }) };
+
+test('pieces_a_lire : sans fiche, avec chemin et cases ; jamais locataire, format non lisible ni fiche de l’utilisateur', async () => {
+  const r = await piecesALire({ domaine: 'lmnp', an: 2026 }, depot());
+  assert.deepEqual(r.fichiers.map((f) => f.id).sort(), ['F1', 'F2']);
+  assert.equal(r.fichiers.find((f) => f.id === 'F1').chemin, 'LMNP/Arles/2026/2026-03-02 - EDF facture.pdf');
+  assert.equal(r.fichiers[0].cases.length, 2);
+});
+
+test('noter_fiche_lue : fiche écrite, relue, sûre à l’écran, trace gardée', async () => {
+  const d = depot();
+  const r = await noterFicheLue(ok, { depot: d, etat: etat(lue), ...sansPorte });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.etat_ecran, 'fiche');
+  const l = d.lignes.get('F1');
+  assert.equal(l.source, 'contenu'); assert.equal(l.montant_centimes, 8450); assert.equal(l.periode, '2026-02'); assert.equal(l.erreur, null);
+  assert.equal(l.modifie, '2026-03-02T10:00:00Z'); assert.equal(l.date_piece, '2026-03-02');
+  assert.ok(d.etat.get(CLE_LU_PAR_CLAUDE + 'F1').preuve);
+  assert.equal((await piecesALire({ domaine: 'lmnp', an: 2026 }, d)).fichiers.some((f) => f.id === 'F1'), false);
+});
+
+test('refus : pièce pas lue, empreinte d’une autre pièce, montant absent du texte, case ou bien inconnu, sans preuve', async () => {
+  const d = depot(), o = { depot: d, etat: etat(lue), ...sansPorte };
+  assert.match((await noterFicheLue({ ...ok, empreinte: 'c'.repeat(64) }, o)).erreur, /inconnue/);
+  assert.match((await noterFicheLue({ ...ok, empreinte: SHA2 }, o)).erreur, /pas de/);
+  assert.match((await noterFicheLue({ ...ok, montant: 99 }, o)).erreur, /absent du texte/);
+  assert.match((await noterFicheLue({ ...ok, type_doc: 'loyer' }, o)).erreur, /case inconnue/);
+  assert.match((await noterFicheLue({ ...ok, bien: 'paris' }, o)).erreur, /bien inconnu/);
+  assert.match((await noterFicheLue({ ...ok, periode: 'février' }, o)).erreur, /période illisible/);
+  assert.match((await noterFicheLue({ ...ok, preuve: '' }, o)).erreur, /preuve/);
+  assert.equal(d.lignes.has('F1'), false);
+});
+
+test('refus : locataire, fiche de l’utilisateur, fichier hors liste', async () => {
+  const d = depot(), o = { depot: d, etat: etat(lue), ...sansPorte };
+  assert.match((await noterFicheLue({ ...ok, id: 'F3' }, o)).erreur, /locataire/);
+  assert.match((await noterFicheLue({ ...ok, id: 'F5' }, o)).erreur, /à la main/);
+  assert.match((await noterFicheLue({ ...ok, id: 'ZZ' }, o)).erreur, /hors de la liste/);
+  assert.equal(d.lignes.get('F5').source, 'utilisateur');
+});
+
+test('scan lu à l’œil : montant accepté, confiance basse = reste « à vérifier »', async () => {
+  const d = depot();
+  const r = await noterFicheLue({ ...ok, id: 'F2', empreinte: SHA2, montant: 12, confiance: 0.6 }, { depot: d, etat: etat(lue), ...sansPorte });
+  assert.equal(r.ok, true); assert.equal(r.etat_ecran, 'à vérifier');
+});
+
+test('porte d’écriture fermée = rien écrit', async () => {
+  const d = depot();
+  await assert.rejects(noterFicheLue(ok, { depot: d, etat: etat(lue), porte: async () => { throw new Error('sauvegarde trop vieille'); } }));
+  assert.equal(d.lignes.has('F1'), false);
+});
+
+test('outils MCP : pieces_a_lire en lecture seule, noter_fiche_lue en écriture non destructrice', () => {
+  assert.equal(OUTILS.find((x) => x.name === 'pieces_a_lire').annotations.readOnlyHint, true);
+  const n = OUTILS.find((x) => x.name === 'noter_fiche_lue');
+  assert.equal(n.annotations.destructiveHint, false);
+  assert.deepEqual(n.inputSchema.required, ['id', 'empreinte', 'confiance', 'preuve']);
+});
