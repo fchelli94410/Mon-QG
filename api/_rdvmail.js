@@ -150,7 +150,7 @@ const hhmm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 //  - un créneau de travail de Franck (posé par lui, sans invités, ni rendez-vous de mail, ni alarme) qui tombe dessous
 //    est déplacé, même durée, sur la plage libre la plus proche entre 9 h et 19 h (regles.js, placerCreneau) ;
 //  - un autre rendez-vous (avec invités, ou venu d'un mail) n'est jamais bougé : il est signalé (conflits).
-// Renvoie { deplaces: [{ id, titre, avant: {start, end}, apres: {jour, heure, fin} }], conflits: [{ id, titre }] }.
+// Renvoie { deplaces: [{ id, titre, avant: {start, end}, apres: {jour, heure, fin} }], conflits: [{ id, titre, jour, sans_place? }] }.
 export async function eviterChevauchement(at, { debut, fin, id }) {
   const h = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'outlook.timezone="UTC"' };
   const lire = async (de, a) => {
@@ -169,14 +169,15 @@ export async function eviterChevauchement(at, { debut, fin, id }) {
   const occupes = [...tous.filter((e) => !dessous.some((d) => d.id === e.id && bougeable(d))), { start: { dateTime: debut.toISOString() }, end: { dateTime: fin.toISOString() } }]
     .map((e) => { const a = parisDe(t(e.start)), b = parisDe(t(e.end)); return { jour: a.jour, debut: a.min, fin: b.jour === a.jour ? b.min : 24 * 60 }; });
   for (const e of dessous) {
-    if (!bougeable(e)) { out.conflits.push({ id: e.id, titre: e.subject || 'Rendez-vous' }); continue; }
+    const jour = parisDe(t(e.start)).jour; // 08/12 (QUE5) : jour du conflit, pour le rang de la question
+    if (!bougeable(e)) { out.conflits.push({ id: e.id, titre: e.subject || 'Rendez-vous', jour }); continue; }
     const a = parisDe(t(e.start)), duree = Math.round((t(e.end).getTime() - t(e.start).getTime()) / 60000);
     const place = placerCreneau(occupes, { jour: a.jour, debut: a.min, duree });
-    if (!place) { out.conflits.push({ id: e.id, titre: e.subject || 'Créneau', sans_place: true }); continue; }
+    if (!place) { out.conflits.push({ id: e.id, titre: e.subject || 'Créneau', sans_place: true, jour }); continue; }
     const st = { dateTime: `${place.jour}T${hhmm(place.debut)}:00`, timeZone: 'Europe/Paris' };
     const en = { dateTime: `${place.jour}T${hhmm(place.debut + duree)}:00`, timeZone: 'Europe/Paris' };
     const x = await fetch(`${G}/me/events/${encodeURIComponent(e.id)}`, { method: 'PATCH', headers: h, body: JSON.stringify({ start: st, end: en }) });
-    if (!x.ok) { out.conflits.push({ id: e.id, titre: e.subject || 'Créneau' }); continue; }
+    if (!x.ok) { out.conflits.push({ id: e.id, titre: e.subject || 'Créneau', jour }); continue; }
     occupes.push({ jour: place.jour, debut: place.debut, fin: place.debut + duree });
     out.deplaces.push({ id: e.id, titre: e.subject || 'Créneau', avant: { start: { dateTime: e.start.dateTime.slice(0, 19), timeZone: 'UTC' }, end: { dateTime: e.end.dateTime.slice(0, 19), timeZone: 'UTC' } }, apres: { jour: place.jour, heure: hhmm(place.debut), fin: hhmm(place.debut + duree) } });
   }
