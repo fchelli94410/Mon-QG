@@ -1,13 +1,14 @@
-// Refonte « organisation » — AGE4 : la ligne « Cette semaine » de l'accueil reste, testée sur le champ `semaine`
-// de la vue « jour » (api/_coeur/api.js), sans passer par le brief (avant RET1). Données inventées, aucun réseau.
+// Refonte « organisation » — AGE4 : le champ `semaine` de la vue « jour » (api/_coeur/api.js) reste, sans passer par le brief
+// (avant RET1). L'accueil v4 (maquette du 08/12) n'a plus de ligne « Cette semaine » : ces dates sont dans Programme et Tout voir.
+// Données inventées, aucun réseau.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { jourParis, ajouterJours } from '../api/_coeur/dates.js';
-import { accueil } from '../public/jour.js';
+import { accueil } from '../public/accueil.js';
 
-test('AGE4 : champ `semaine` de l’accueil (dates butoirs des 7 jours), sans fabriquerBrief, et affiché en ligne 5', async () => {
+test('AGE4 : champ `semaine` de l’accueil (dates butoirs des 7 jours), sans fabriquerBrief, ; l’accueil v4 se dessine sans lui', async () => {
   const api = await import('../api/_coeur/api.js');
   const lecteur = api.lecteurs.projets;
   api.lecteurs.projets = async () => [];
@@ -22,8 +23,9 @@ test('AGE4 : champ `semaine` de l’accueil (dates butoirs des 7 jours), sans fa
     assert.equal(v.semaine.length, 1);
     assert.match(v.semaine[0], /Taxe inventée/);
     assert.ok(!v.semaine.some((x) => /Trop loin/.test(x)), 'au-delà de 7 jours : non');
-    // pas de question ni de rendez-vous : la ligne 5 de l'accueil est « Cette semaine »
+    // accueil v4 : pas de ligne « Cette semaine » (maquette validée le 08/12) ; l'échéance n'est pas due aujourd'hui, elle n'y est pas
     const html = accueil({ ...v, questions: [], rendez_vous: [], manque: undefined, alertes_robots: undefined });
-    assert.match(html, /data-ligne="5"[^>]*><span class="a-c">Cette semaine<\/span><span class="a-t">[^<]*Taxe inventée/);
+    assert.doesNotMatch(html, /Cette semaine|Taxe inventée/);
+    assert.match(html, /class="journee/);
   } finally { api.lecteurs.projets = lecteur; }
 });

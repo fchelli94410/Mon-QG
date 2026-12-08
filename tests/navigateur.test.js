@@ -49,7 +49,7 @@ test('navigateur : Aujourd’hui et tous les onglets s’affichent sans erreur',
     p.on('pageerror', (e) => erreurs.push(e.message));
     p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|service worker|sw\.js/i.test(m.text())) erreurs.push(m.text()); });
     await p.goto(`http://127.0.0.1:${s.address().port}/`, { waitUntil: 'networkidle' });
-    await p.waitForSelector('#contenu .bloc, #contenu section, #contenu li', { timeout: 15000 });
+    await p.waitForSelector('#contenu .a4 .tache, #contenu .bloc', { timeout: 15000 });
     const texte = await p.innerText('#contenu');
     assert.match(texte, /Appeler le syndic de Montévrain/);
     assert.match(texte, /Payer la taxe foncière Arles/);
@@ -66,12 +66,12 @@ test('navigateur : Aujourd’hui et tous les onglets s’affichent sans erreur',
       assert.doesNotMatch(await p.innerText('#contenu'), /erreur|impossible/i, `page ${vue} sans message d’erreur`);
     };
     // accueil → « Tout voir » (ligne 6) ; là, les onglets reviennent (Programme, Dossiers) et « Idées » est en bas (ECR5)
-    await ouvrir('#contenu [data-vue="faire"]', 'faire');
+    await ouvrir('#contenu .acces [data-vue="faire"]', 'faire');
     assert.equal(await p.isVisible('#onglets'), true, 'onglets visibles hors de l’accueil');
     for (const vue of ['programme', 'projets']) await ouvrir(`#onglets [data-vue="${vue}"]`, vue);
-    const accueil = async () => { await p.click('#onglets [data-vue="jour"]'); await p.waitForFunction(() => document.body.classList.contains('v-jour'), null, { timeout: 15000 }); await p.waitForSelector('#contenu .a-liens', { timeout: 15000 }); };
+    const accueil = async () => { await p.click('#onglets [data-vue="jour"]'); await p.waitForFunction(() => document.body.classList.contains('v-jour'), null, { timeout: 15000 }); await p.waitForSelector('#contenu .a4 .acces', { timeout: 15000 }); };
     await accueil();
-    await ouvrir('#contenu [data-vue="faire"]', 'faire');
+    await ouvrir('#contenu .acces [data-vue="faire"]', 'faire');
     await ouvrir('#contenu .liens-bas [data-vue="idees"]', 'idees');
     await accueil();
     await p.setViewportSize({ width: 1440, height: 900 });

@@ -1,10 +1,10 @@
 // Mon QG — écran de la refonte « organisation » (docs/SPECIFICATIONS-AGENDA.md).
-// Accueil É1 (ECR1, ECR2) : 7 lignes au plus — la barre du jour, les 3 premières tâches de la liste (ordre TAC8),
-// une ligne « du moment » (donnée manquante, rendez-vous proche, question, prochain rendez-vous ou « Cette semaine »),
-// les liens Tout voir · Dossiers · Agenda, et le gros bouton « Ajouter ». Idées derrière un lien (ECR5), plus de Métriques (ECR6).
-// Lit et écrit uniquement par /api/home?op=coeur (le cœur). Le rendu de l'accueil (accueil()) se lit aussi sans navigateur (tests).
+// Accueil v4 (maquette du 08/12, cahier v1.5) : dessiné par public/accueil.js ; ici, les échanges avec le cœur, les gestes
+// (Fait, Plus tard, Annuler, question, accès) et les autres pages. Idées derrière un lien (ECR5), plus de Métriques (ECR6).
+// Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
-import { pageDossiers, lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, avancerJour, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=4';
+import { pageDossiers, lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=4';
+import { accueil, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile } from './accueil.js?v=1';
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
@@ -36,6 +36,10 @@ const alertesDe = (d) => [...(Array.isArray(d.manque) ? d.manque : []), ...(Arra
 export const messageErreur = (e) => (Array.isArray(e.manque) && e.manque.length ? e.manque.map(texteManque).filter(Boolean).join(' · ') : `Pas de réseau : ${e.message}`);
 
 async function action(corps, message) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false && mettreEnFile(corps)) {
+    if (message !== null) toast('Hors ligne : partira au retour du réseau');
+    return { ok: true, horsligne: true };
+  }
   try {
     const r = await api('', corps);
     if (r.ok === false) toast(r.message || 'Impossible');
@@ -47,7 +51,7 @@ async function action(corps, message) {
 function toast(message, annuler) {
   if (annuler) cacherRaisons(); // MES1 : la bande « Pourquoi ? » ne cache jamais un bouton Annuler
   const t = $('#toast');
-  t.innerHTML = `<span>${esc(message)}</span>${annuler ? '<button id="t-annuler">Annuler</button>' : ''}`;
+  t.innerHTML = `<span>${esc(message)}</span>${annuler ? '<button id="t-annuler">Annuler</button><i class="decompte" aria-hidden="true"></i>' : ''}`;
   t.classList.add('vu');
   clearTimeout(toast.minuterie);
   if (annuler) $('#t-annuler').onclick = () => { t.classList.remove('vu'); annuler(); };
@@ -117,38 +121,6 @@ const faitSeul = (l) => (l.length ? bloc('Fait seul', l.length, `<ul class="list
 // Groupe repliable (onglets) : fermé par défaut, sauf le premier
 const groupe = (titre, n, corps, ouvert) => `<details class="groupe"${ouvert ? ' open' : ''}><summary><span class="g-t">${esc(titre)}</span><span class="nb">${n}</span></summary>${corps}</details>`;
 
-// ---------- Accueil É1 : 7 lignes au plus, une ligne = un bloc (data-ligne) ----------
-export const TACHES_ACCUEIL = 3; // ECR1 : les 3 premières de la liste, dans l'ordre TAC8 donné par le serveur
-const MICRO = '<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
-const minutes = (iso) => Number(iso.slice(11, 13)) * 60 + Number(iso.slice(14, 16));
-// les heures des rendez-vous sont celles de Paris ; l'appareil peut être à une autre heure (iPhone en voyage)
-const HEURE_PARIS = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-export const minutesParis = (quand) => { const p = Object.fromEntries(HEURE_PARIS.formatToParts(quand).map((x) => [x.type, x.value])); return Number(p.hour) * 60 + Number(p.minute); };
-
-// Ligne 5 : UN seul bloc (spec É1). Ordre : 1) rendez-vous dans moins d'1 h, jamais caché ; 2) donnée manquante ou alerte des
-// robots pas encore montrée aujourd'hui (DON1, MES4) ; 3) la question du moment, Oui / Non (QUE1) ; 4) alerte déjà montrée ;
-// 5) le prochain rendez-vous du jour ; 6) « Cette semaine » (AGE4). La question reste toujours à un appui : sous le rendez-vous
-// proche (« Une question pour toi »), ou au bout de la fenêtre « À savoir » qu'ouvre l'alerte (décision C10 : le moins possible).
-function ligneCinq(d, maintenant, vues = []) {
-  const alertes = alertesDe(d);
-  const nouvelles = alertes.filter((t) => !vues.includes(t));
-  const q = (d.questions || [])[0];
-  const now = minutesParis(maintenant);
-  const aVenir = (d.rendez_vous || []).filter((e) => e.debut && e.debut.length > 10 && !e.journee && minutes(e.debut) >= now);
-  const proche = aVenir.find((e) => minutes(e.debut) - now <= 60);
-  const blocAlerte = () => `<button class="a-l a-alerte" data-ligne="5" data-alertes>${alertes.slice(0, 2).map((t) => `<span>${esc(t)}</span>`).join('')}${alertes.length > 2 ? `<span class="a-plus">et ${alertes.length - 2} autre${alertes.length > 3 ? 's' : ''}</span>` : ''}${q ? '<span class="a-plus">puis ta question</span>' : ''}</button>`;
-  if (proche) {
-    const aussi = nouvelles.length ? `<button class="a-aussi" data-alertes>À savoir (${alertes.length})${q ? ' et ta question' : ''}</button>` : q ? '<button class="a-aussi" data-ouvrir-q>Une question pour toi</button>' : '';
-    return `<section class="a-l a-repere a-proche" data-ligne="5"><button class="a-rdv" data-vue="rdv"><span class="a-c">Dans ${minutes(proche.debut) - now} min</span><span class="a-t">${esc(heure(proche.debut))} · ${esc(proche.titre)}</span></button>${aussi}</section>`;
-  }
-  if (nouvelles.length) return blocAlerte();
-  if (q) return `<section class="a-l question a-question" data-ligne="5" data-q="${esc(q.id)}"><button class="a-qt" data-ouvrir-q>${esc(q.titre || q.texte)}</button><div class="choix">${(q.choix || ['Oui', 'Non']).map((c) => `<button data-choix="${esc(c)}">${esc(c)}</button>`).join('')}</div></section>`;
-  if (alertes.length) return blocAlerte();
-  if (aVenir[0]) return `<button class="a-l a-repere" data-ligne="5" data-vue="rdv"><span class="a-c">Prochain rendez-vous</span><span class="a-t">${esc(heure(aVenir[0].debut))} · ${esc(aVenir[0].titre)}</span></button>`;
-  const sem = d.semaine || [];
-  return `<button class="a-l a-repere" data-ligne="5" data-vue="programme"><span class="a-c">Cette semaine</span><span class="a-t">${sem.length ? sem.map(esc).join(' · ') : 'Rien d’autre de prévu'}</span></button>`;
-}
-
 // Fenêtre « À savoir » : toutes les alertes en clair, « Reconnecter Outlook » si l'agenda n'est pas lu (D4), et la question au bout
 export function aSavoir(d) {
   const agenda = (Array.isArray(d.manque) ? d.manque : []).some((m) => m && m.source === 'D4');
@@ -157,30 +129,6 @@ export function aSavoir(d) {
     + ((d.questions || []).length ? questions(d.questions, d.questions_en_attente) : '');
 }
 
-// Mémoire de l'appareil : les alertes déjà montrées aujourd'hui passent derrière la question
-const CLE_VUES = 'qg_alertes_vues';
-function alertesVues(jour) { try { const v = JSON.parse(localStorage.getItem(CLE_VUES) || '{}'); return v.j === jour && Array.isArray(v.vus) ? v.vus : []; } catch { return []; } }
-function noterVues(d) { try { localStorage.setItem(CLE_VUES, JSON.stringify({ j: d.aujourdhui, vus: [...new Set([...alertesVues(d.aujourdhui), ...alertesDe(d)])].slice(-50) })); } catch { /* sans mémoire : on remontre */ } }
-
-// Une tâche de l'accueil = une ligne, 2 rangées au plus : « Relance · 12 j de retard · titre » ; le détail est dans « Tout voir »
-function ligneAccueil(l) {
-  const k = sorte(l);
-  const avant = [k !== 'action' ? `<span class="genre g-${k}">${GENRE[k]}</span>` : '', l.retard > 0 ? `<span class="rouge">${l.retard} j de retard</span>` : ''].filter(Boolean).join(' · ');
-  return `<li data-ligne="tache" class="ligne" data-id="${esc(l.id)}" data-genre="${l.genre}"${l.mail ? ` data-mail="${esc(l.mail)}"` : ''}><button class="rond r-${k}" aria-label="${l.genre === 'relance' ? 'Relance : que faire ?' : 'Fait'}"></button>`
-    + `<span class="corps">${avant ? `<span class="s">${avant} · </span>` : ''}<span class="t">${esc(l.genre === 'relance' ? (l.objet || l.titre) : l.titre)}</span></span></li>`;
-}
-
-// grand = taille de texte « accessibilité » de l'iPhone : les tâches 2 et 3 passent dans « Tout voir » (spec É1, repli à 5 lignes)
-export function accueil(d, { maintenant = new Date(), grand = false, vues = /** @type {string[]} */ ([]) } = {}) {
-  const lignes = d.lignes || [];
-  const fait = d.fait || 0, total = lignes.length + fait, fs = (d.fait_seul || []).length;
-  const barre = `<section class="a-l a-barre" data-ligne="1"><p class="a-prog">${total ? `<b>${fait}</b> faite${fait > 1 ? 's' : ''} sur ${total}` : 'Rien de prévu aujourd’hui'}</p>`
-    + (total || fs ? `<div class="a-rang">${total ? `<div class="a-jauge"><i style="width:${Math.round((fait / total) * 100)}%"></i></div>` : ''}${fs ? `<button class="a-lien" data-vue="faitseul">Fait seul (${fs})</button>` : ''}</div>` : '') + '</section>';
-  const taches = lignes.slice(0, grand ? 1 : TACHES_ACCUEIL).map(ligneAccueil).join('');
-  const liens = `<nav class="a-l a-liens" data-ligne="6" aria-label="Plus"><button data-vue="faire">Tout voir (${lignes.length})</button><button data-vue="projets">Dossiers</button><button data-vue="rdv">Agenda (${(d.rendez_vous || []).length})</button></nav>`;
-  return barre + (taches ? `<ul class="liste a-taches">${taches}</ul>` : '') + ligneCinq(d, maintenant, vues) + liens
-    + `<button class="a-l a-ajouter" data-ligne="7" data-ajouter>${MICRO}<span>Ajouter</span></button>`;
-}
 // É2 « Tout voir » (TAC7) : UNE seule liste (tâches, retards, échéances, relances dues), dans l'ordre TAC8 du serveur ;
 // en bas, les liens Un jour, Idées (ECR5) et Fait seul
 export function toutVoir(d) {
@@ -189,12 +137,11 @@ export function toutVoir(d) {
   return bloc('Aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', null, null, 'c-faire')
     + `<nav class="liens-bas"><button data-vue="programme" data-periode-lien="sansdate">Un jour</button><button data-vue="idees">Idées</button>${fs ? `<button data-vue="faitseul">Fait seul (${fs})</button>` : ''}<a class="lien-bas" href="/siri.html">Parler avec Siri</a></nav>`; // ORA2
 }
-const texteGrand = () => parseFloat(getComputedStyle(document.documentElement).fontSize) > 25; // crans « accessibilité » : 28 pt et plus
 
 // ---------- Écrans ----------
 const VUES = {
-  jour: (d) => accueil(d, { grand: texteGrand(), vues: alertesVues(d.aujourdhui) }),
-  // REL2 : la liste « Fait seul » avec Annuler, ouverte par le lien de la ligne 1 (spec É1)
+  jour: (d) => accueil(d),
+  // REL2 : la liste « Fait seul » avec Annuler, ouverte par l'accès « Fait seul (n) » de l'accueil
   faitseul: (d) => faitSeul(d.fait_seul || []) || '<p class="vide-l">Rien de fait seul ces 7 derniers jours.</p>',
   // Pages ouvertes depuis les liens de l'accueil
   rdv(d) {
@@ -265,7 +212,9 @@ async function charger(vue = etat.vue) {
   etat.vue = vue;
   const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
   document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === onglet)));
-  document.body.classList.toggle('v-jour', vue === 'jour'); // accueil : ni onglets ni bouton rond (la ligne 7 est « Ajouter »)
+  document.body.classList.toggle('v-jour', vue === 'jour'); // accueil : pas d'onglets sur le téléphone (ECR16)
+  document.body.classList.toggle('v4', vue === 'jour'); // accueil v4 : public/accueil.js et public/v4.css
+  if (vue === 'jour') { appliquerReglages(); if (!$('#contenu .a4')) $('#contenu').innerHTML = squeletteAccueil(); } // jamais un faux 0 pendant la lecture
   $('#titre').textContent = TITRES[vue];
   // les pages Agenda, Tout voir et Fait seul lisent les mêmes données que l'accueil
   const source = DU_JOUR.includes(vue) ? 'jour' : vue;
@@ -274,7 +223,8 @@ async function charger(vue = etat.vue) {
     etat.donnees = await api('&vue=' + source + (vue === 'programme' ? '&periode=' + etat.periode : '') + (vue === 'mois' && etat.mois ? '&mois=' + etat.mois : ''));
   } catch (e) {
     // DON1 : une réponse 503 qui dit ce qui manque est montrée seule, sans « Pas de réseau : »
-    if (e.message !== 'connexion') $('#contenu').innerHTML = `<p class="vide-l" role="alert">${esc(messageErreur(e))}</p>`;
+    if (e.message !== 'connexion') $('#contenu').innerHTML = vue === 'jour' ? etatErreur(messageErreur(e)) : `<p class="vide-l" role="alert">${esc(messageErreur(e))}</p>`;
+    document.querySelectorAll('#contenu [data-reessayer]').forEach((b) => { b.onclick = () => charger('jour'); });
     return;
   }
   const d = etat.donnees;
@@ -284,6 +234,8 @@ async function charger(vue = etat.vue) {
   $('#avance').innerHTML = '';
   $('#contenu').innerHTML = VUES[vue](d);
   brancher();
+  const a4 = $('#contenu .a4');
+  if (a4) brancherAccueil(a4, { fait: faite, plusTard, actualiser: () => charger('jour') });
   // la synchronisation avec Notion tourne en arrière-plan : on réaffiche quand elle a eu le temps de finir
   if (d.synchro === 'lancee') setTimeout(() => { if (etat.vue === vue) charger(vue); }, 8000);
 }
@@ -422,17 +374,41 @@ function actionsDe(li) {
 const raisonsApres = (r, id, genre, o) => { if (r && r.raisons) montrerRaisons(r.raisons, (raison) => action({ action: 'raison', id, genre, raison }), o); };
 
 async function faite(li) {
-  li.classList.add('cochee');
   const id = li.dataset.id;
+  const liste = li.parentElement;
+  // ECR4 : sur l'accueil v4, la case se coche tout de suite (rebond, volets, anneau, +1, étoile) ; ailleurs, la ligne se coche
+  const v4 = !!li.closest('.a4');
+  const reste = v4 ? cocher(li) : (li.classList.add('cochee'), null);
   const r = await action({ action: 'faite', id }, null);
-  if (!r || r.ok === false) { li.classList.remove('cochee'); return; } // audit 03/12 : jamais « Fait » si ça a échoué
+  if (!r || r.ok === false) { if (v4) charger(); else li.classList.remove('cochee'); return; } // audit 03/12 : jamais « Fait » si ça a échoué
   let annule = false;
-  toast('Fait', async () => { annule = true; await action({ action: 'annuler', id }, 'Remis'); charger(); });
-  // ECR4 (É8) : le compteur et la barre du jour avancent (moins d'1 s) ; « Dossier fini », « Journée finie » une fois ; sans son
+  toast(r.horsligne ? 'Fait. Partira au retour du réseau.' : reste === 0 ? 'Tout est fait. Bravo.' : reste ? `Fait. Encore ${reste} aujourd’hui.` : 'Fait', async () => {
+    annule = true;
+    if (v4) decocher(li, liste);
+    await action({ action: 'annuler', id }, 'Remis');
+    if (!v4) charger();
+  });
+  // ECR4 (É8) : « Dossier fini », « Journée finie » une fois par jour ; sans son
   if (r.dossier_fini) motFin('Dossier fini');
-  if (avancerJour() && etat.donnees) { const j = etat.donnees.aujourdhui; setTimeout(() => journeeFinie(j), r.dossier_fini ? 1200 : 0); }
+  if (reste === 0 && etat.donnees) { const j = etat.donnees.aujourdhui; setTimeout(() => journeeFinie(j), r.dossier_fini ? 1200 : 1500); }
   raisonsApres(r, id, 'tache', { apres: DUREE_ANNULER, annule: () => annule }); // jamais par-dessus « Fait · Annuler » (relecture 08/12)
-  setTimeout(() => charger(), 900);
+  if (!v4) setTimeout(() => charger(), 900);
+}
+
+// Accueil v4 : glisser à gauche = Plus tard (demain) ; « Annuler » 4 s remet la date d'avant (aujourd'hui moins le retard)
+async function plusTard(li) {
+  const id = li.dataset.id, genre = li.dataset.genre, retard = Number(li.dataset.retard) || 0;
+  const racine = li.closest('.a4');
+  li.classList.add('partie');
+  majJournee(racine, { totalEnMoins: 1, retardEnMoins: retard ? 1 : 0 });
+  const act = genre === 'tache' ? 'deplacer' : 'relance_reporter';
+  const r = await action({ action: act, id, date: 'demain' }, null);
+  if (!r || r.ok === false) { charger(); return; }
+  toast(r.horsligne ? 'Reporté à demain. Partira au retour du réseau.' : 'Reporté à demain.', async () => {
+    li.classList.remove('partie', 'glisse-g', 'arme'); li.querySelector('.tache-in').style.transform = '';
+    majJournee(racine, { totalEnMoins: -1, retardEnMoins: retard ? -1 : 0 });
+    await action({ action: act, id, date: plusJours(etat.donnees.aujourdhui, -retard) }, 'Remis');
+  });
 }
 
 function ajouter() {
@@ -526,10 +502,20 @@ function brancherQuestions(racine = document) {
 
 function brancher() {
   brancherQuestions();
-  // une alerte montrée en ligne 5 est notée « vue » pour aujourd'hui ; un appui ouvre « À savoir », qui finit par la question
-  if (document.querySelector('#contenu .a-alerte')) noterVues(etat.donnees);
-  document.querySelectorAll('#contenu [data-alertes]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); noterVues(etat.donnees); feuille(aSavoir(etat.donnees)); brancherQuestions($('#feuille')); }; });
-  document.querySelectorAll('#contenu .a-aussi[data-ouvrir-q]').forEach((b) => { b.onclick = () => { const d = etat.donnees; feuille(questions(d.questions || [], d.questions_en_attente)); brancherQuestions($('#feuille')); }; });
+  // « À savoir (n) » ouvre toutes les alertes en clair, qui finissent par la question (ECR17)
+  document.querySelectorAll('#contenu [data-alertes]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); feuille(aSavoir(etat.donnees)); brancherQuestions($('#feuille')); }; });
+  document.querySelectorAll('#contenu [data-attends]').forEach((b) => { b.onclick = () => { etat.filtre = 'relances'; etat.periode = 'tout'; window.scrollTo(0, 0); charger('programme'); }; });
+  document.querySelectorAll('#contenu [data-reponses]').forEach((b) => { b.onclick = reponsesPretes; });
+  document.querySelectorAll('#contenu .faites-liste').forEach((l) => {
+    l.onclick = async (e) => {
+      const c = e.target.closest('.case'), li = c && c.closest('[data-faite]');
+      if (!li || li.dataset.envoi) return;
+      li.dataset.envoi = '1';
+      const r = await action({ action: 'annuler', id: li.dataset.faite }, null);
+      delete li.dataset.envoi;
+      if (r && r.ok !== false) { toast('Remis à faire'); charger(); }
+    };
+  });
   document.querySelectorAll('[data-ajouter]').forEach((b) => { b.onclick = ajouter; });
   document.querySelectorAll('.fs-annuler').forEach((b) => {
     b.onclick = async () => {
@@ -582,7 +568,16 @@ function signalerErreur(msg, ou, pile) {
   } catch { /* jamais bloquant */ }
 }
 
-// Démarrage : seulement dans un navigateur (les tests lisent accueil() sans page)
+// Réponses prêtes (lot 6 : leur page) : les brouillons sont dans Outlook ; l'appli Outlook s'ouvre sur le téléphone (jamais Outlook web)
+function reponsesPretes() {
+  const n = etat.donnees && etat.donnees.reponses_pretes;
+  const ua = navigator.userAgent + (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 ? ' iPad' : '');
+  const vers = lienOuvrirMail('', ua);
+  feuille(`<p class="ft">Réponses prêtes</p><p class="exemple">${n == null ? 'Je n’arrive pas à compter les brouillons.' : n ? `${n} réponse${n > 1 ? 's' : ''} préparée${n > 1 ? 's' : ''} t’attend${n > 1 ? 'ent' : ''} dans Outlook, dans « Brouillons ».` : 'Aucune réponse préparée en ce moment.'}</p>`
+    + (vers ? `<a class="act principal" href="${esc(vers)}">Ouvrir Outlook</a>` : ''));
+}
+
+// Démarrage : seulement dans un navigateur (les tests lisent les rendus sans page)
 function demarrer() {
   // audit 03/12 : reconnecter Outlook depuis le nouvel écran (avant : seulement dans la version 2)
   document.addEventListener('click', (e) => {
@@ -598,6 +593,9 @@ function demarrer() {
   $('#fond').onclick = fermerFeuille;
   $('#retour').onclick = () => charger('jour');
   $('#ajouter').onclick = ajouter;
+  appliquerReglages();
+  // ECR20 : les gestes faits hors ligne partent au retour du réseau
+  window.addEventListener('online', () => viderFile((corps) => api('', corps)).then((n) => { if (n) { toast(`${n} geste${n > 1 ? 's' : ''} envoyé${n > 1 ? 's' : ''}`); charger(); } }));
   // 28/11 : chaque ouverture de l'appli lance aussi le tri des mails (le serveur ignore un appel trop rapproché) :
   // la boîte se range même si les robots planifiés ne passent pas
   const trier = () => fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});

@@ -8,7 +8,8 @@ import { texteMemesTaches } from './questionsForme.js';
 import { PAS_CLAIRE } from './questionsFile.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
 import { texteDoute, estMoi } from '../_fermeture.js';
-import { estMonNom } from '../_config.js';
+import { estMonNom, PRENOM } from '../_config.js';
+import { vueAccueil } from './accueilVue.js';
 import { lienAOuvrir } from './lienQuestion.js';
 import { tableau, programme, maJournee, codeOrdre, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
@@ -266,7 +267,8 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   }
   // vue « jour » (accueil) : rendez-vous, à faire, questions, données manquantes
   // DOS1 : l'accueil n'affiche aucun dossier (lien « Dossiers » seul, spec É1 ligne 6) : ils ne sont plus lus ici
-  const [rv, faites, sources] = await Promise.all([rendezVous(auj, ajouterJours(auj, 7)), c.base.lire('qg_taches', { statut: 'faite' }), etatSources(c)]);
+  // lot 1 (accueil v4) : faites du jour et brouillons liés (Réponses prêtes) ; illisible = null, jamais un faux 0
+  const [rv, faites, sources, liens] = await Promise.all([rendezVous(auj, ajouterJours(auj, 7)), c.base.lire('qg_taches', { statut: 'faite' }).catch(() => null), etatSources(c), c.base.etats('brouillon:').catch(() => null)]);
   // 03/12 (Franck) : un rendez-vous qui dit la même chose qu'une tâche ouverte n'est montré qu'une fois (la tâche, avec l'heure)
   const { comparer: comparerTexte } = await import('./texte.js');
   const lies = await c.base.etats('rdv-tache:').catch(() => ({}));
@@ -287,7 +289,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   }
   const demain = ajouterJours(auj, 1);
   const rdvDemain = rv.evenements.filter((e) => e.debut && e.debut.slice(0, 10) === demain).sort((a, b) => a.debut.localeCompare(b.debut));
-  const faitAujourdhui = faites.filter((t) => t.fait_le && jourParis(new Date(t.fait_le)) === auj).length;
+  const accueil = vueAccueil({ faites, lignes: j.lignes, relances: d.relances, taches: d.taches, liens, prenom: PRENOM }, auj); // ECR8, ECR11
   return {
     aujourdhui: auj,
     lignes: j.lignes,
@@ -298,7 +300,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     synchro,
     agenda: rv.agenda,
     reste: j.reste,
-    fait: faitAujourdhui,
+    ...accueil, // faites_jour, fait, en_retard, attends, reponses_pretes, prenom (lot 1)
     a_decider: relancesADecider(d.relances, auj).length,
     un_jour_a_revoir: unJourAReproposer(d.taches, auj).length,
     // DON1 (08/12) : sources qui ne répondent pas (D1 mails, D4 agenda, D6 robots), dites en clair ; MES4 : robots en panne

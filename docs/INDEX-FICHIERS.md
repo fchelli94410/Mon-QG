@@ -152,6 +152,7 @@
 | Fichier | Rôle |
 |---|---|
 | `api/_coeur/api.js` | Ce que l'écran « Ma journée » lit et écrit (route `/api/home?op=coeur`), toujours par le point d'écriture unique |
+| `api/_coeur/accueilVue.js` | Chiffres de l'accueil v4 (faites du jour, en retard, j'attends, réponses prêtes, prénom), fonctions pures |
 | `api/_coeur/base.js` | Accès unique à la base ; index unique = anti-doublon physique |
 | `api/_coeur/brief.js` | Brief du matin fabriqué par Mon QG à partir du cœur et de l'agenda (8 lignes, sans IA) |
 | `api/_coeur/documentsAttente.js` | REL10 : les documents attendus d'un dossier deviennent une attente (un élément par document), appelé par maj_dossier et l'entretien de nuit |
@@ -194,6 +195,8 @@
 | `public/apres-depot.js` | Sous la feuille de contrôle (06/12) : formulaire des montants relus sur impots.gouv comparés case par case (FC3) ; perso : déficits LMNP préremplis (P7) et archives de la déclaration et de l'avis (P9) |
 | `public/decision-erreur.js` | Réponse refusée par le serveur (V6, 06/12), commune aux écrans LMNP et Gestion : bouton « Réessayer » et texte du refus à côté (ex. « Année validée : demande la correction à Claude avec un motif ») |
 | `public/etat.js` | Mémoire des changements « en vol » : une tâche cochée ne revient pas au rechargement |
+| `public/accueil.js` | Accueil v4 du téléphone (anneau, compteurs, À faire avec glisser, question, accès, animations, file hors ligne, réglages d'affichage) |
+| `public/v4.css` | Styles de l'accueil v4 (contraste, sombre, texte agrandi, mouvement réduit) |
 | `public/lmnp.css` | Styles de l'écran LMNP |
 | `public/lmnp-afaire.js` | Onglet « À faire » du LMNP sur téléphone : bandeau d'état, un seul bouton, manquants, tri replié, une ligne par bien |
 | `public/lmnp-etat39c.js` | Écran Déclaration du LMNP : annexe 2031 bis et état de suivi des amortissements écartés (art. 39 C), total et par bien |

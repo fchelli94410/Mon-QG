@@ -1,0 +1,196 @@
+// Accueil v4 (maquette du 08/12, cahier v1.5) lu sans navigateur : ECR1, ECR2, ECR4, ECR8 à ECR11, ECR15 à ECR18, ECR20, DON1, MES4.
+// Données inventées ; le prénom vient de la configuration (jamais écrit dans le code ni dans ce test).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { PRENOM } from '../api/_config.js';
+import { maJournee } from '../api/_coeur/regles.js';
+import { accueil, texteJournee, momentParis, chiffre, prochainRdv, classesReglages, mettreEnFile, viderFile, squeletteAccueil, etatErreur, decalage } from '../public/accueil.js';
+
+const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+const JOUR = '2026-12-08';
+const APRES_MIDI = new Date('2026-12-08T13:00:00Z'); // 14 h à Paris
+const texte = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+const taches = [
+  { id: 't1', statut: 'ouverte', titre: 'Poster le colis inventé', date: JOUR },
+  { id: 't2', statut: 'ouverte', titre: 'Tâche inventée en retard', date: '2026-12-06' },
+  { id: 't3', statut: 'ouverte', titre: 'Encore une tâche inventée', date: JOUR }
+];
+const vue = (plus = {}) => ({
+  aujourdhui: JOUR, lignes: maJournee({ taches, relances: [] }, JOUR).lignes, fait: 2, faites_jour: [{ id: 'f1', titre: 'Faite inventée' }, { id: 'f2', titre: 'Autre faite' }],
+  en_retard: 1, attends: 4, reponses_pretes: 2, prenom: PRENOM, fait_seul: [],
+  questions: [{ id: 'q1', titre: 'Le mail inventé est-il la réponse ?', qui: 'Société Exemple', objet: 'Devis inventé' }],
+  rendez_vous: [{ id: 'v1', titre: 'Rendez-vous inventé', debut: '2026-12-08T16:30' }], agenda: 'ok', ...plus
+});
+const nv = (html) => [...html.matchAll(/<b class="nv">([^<]*)<\/b>/g)].map((m) => m[1]);
+
+test('ECR8 : anneau N/M « faites » et les 5 phrases de la journée', () => {
+  const html = accueil(vue(), { maintenant: APRES_MIDI });
+  assert.equal(nv(html)[0], '2', 'N = faites aujourd’hui');
+  assert.match(html, /<span class="sur">\/5<\/span>/, 'M = faites + à faire');
+  assert.match(html, /role="img" aria-label="2 tâches faites sur 5"/, 'VoiceOver lit l’anneau');
+  assert.deepEqual(texteJournee(3, 0, 3, PRENOM), ['Encore 3 à faire.', 'On commence ?']);
+  assert.deepEqual(texteJournee(3, 1, 4, PRENOM), ['Encore 3 à faire.', 'Bon début.']);
+  assert.deepEqual(texteJournee(2, 3, 5, PRENOM), ['Encore 2 à faire.', 'La moitié est faite.']);
+  assert.deepEqual(texteJournee(1, 4, 5, PRENOM), ['Plus qu’une !', '']);
+  assert.deepEqual(texteJournee(0, 5, 5, PRENOM), ['Tout est fait.', `Belle journée, ${PRENOM}.`]);
+  assert.match(texte(html), /Encore 3 à faire\. Bon début\./);
+  assert.doesNotMatch(texte(html), /jours de suite/, 'la série est cachée jusqu’au lot 7');
+});
+
+test('Prénom : lu dans les données de la vue (config/profil.json), jamais écrit dans l’écran', () => {
+  const fini = accueil(vue({ lignes: [], fait: 5 }), { maintenant: APRES_MIDI });
+  if (PRENOM) assert.match(texte(fini), new RegExp(`Belle journée, ${PRENOM}\\.`));
+  assert.match(texte(accueil(vue({ lignes: [], fait: 5, prenom: 'Prénom inventé' }))), /Belle journée, Prénom inventé\./, 'le prénom suit la donnée');
+  assert.match(texte(accueil(vue({ lignes: [], fait: 5, prenom: null }))), /Tout est fait\. Belle journée\./, 'sans prénom : pas de trou');
+  if (PRENOM) for (const f of ['public/accueil.js', 'public/v4.css']) assert.ok(!lire(f).includes(PRENOM), `${f} : prénom absent du code`);
+  assert.match(fini, /class="journee arrive fini"/, 'tout est fait : la carte passe au vert');
+});
+
+test('ECR4 : teinte de la carte selon le moment, à l’heure de Paris', () => {
+  assert.equal(momentParis(new Date('2026-12-08T07:00:00Z')), 'matin', '8 h à Paris');
+  assert.equal(momentParis(new Date('2026-12-08T13:00:00Z')), 'apres-midi', '14 h à Paris');
+  assert.equal(momentParis(new Date('2026-12-08T19:00:00Z')), 'soir', '20 h à Paris');
+  assert.equal(momentParis(new Date('2026-12-08T02:00:00Z')), 'soir', '3 h à Paris : encore le soir');
+  assert.equal(momentParis(new Date('2026-06-08T10:30:00Z')), 'apres-midi', 'heure d’été : 12 h 30 à Paris');
+  assert.match(accueil(vue(), { maintenant: new Date('2026-12-08T07:00:00Z') }), /data-moment="matin"/);
+  const css = lire('public/v4.css');
+  for (const m of ['matin', 'soir']) assert.match(css, new RegExp(`\\.journee\\[data-moment="${m}"\\]`));
+  assert.match(css, /\.journee\.fini \{ background: linear-gradient\(160deg, var\(--vert-pale\)/);
+});
+
+test('ECR11 : une valeur illisible s’affiche « ? », jamais 0 ; les chiffres connus sont montrés, 0 compris', () => {
+  const html = accueil(vue({ en_retard: null, attends: null, reponses_pretes: null, fait: null, faites_jour: null }), { maintenant: APRES_MIDI });
+  assert.deepEqual(nv(html), ['?', '?', '?', '?'], 'anneau et 3 compteurs : « ? »');
+  assert.match(html, /aria-label="En retard : inconnu"/);
+  assert.match(texte(html), /Réponses prêtes \? .*J’attends \?/, 'accès : « ? » aussi');
+  assert.equal(chiffre(0), '0');
+  assert.equal(chiffre(undefined), '?');
+  assert.deepEqual(nv(accueil(vue({ en_retard: 0, attends: 0, reponses_pretes: 0 }))).slice(1), ['0', '0', '0']);
+  assert.match(accueil(vue({ en_retard: 0 })), /class="cpt retard zero"/, 'retard à 0 : chiffre gris, pas corail');
+  assert.doesNotMatch(texte(accueil(vue())), /Dossiers \d/, 'Dossiers sans nombre jusqu’au lot 5');
+  assert.match(texte(accueil(vue({ agenda: 'erreur' }))), /Agenda \?/, 'agenda illisible : « ? »');
+  assert.doesNotMatch(squeletteAccueil(), /\d+<\/b>|>0</, 'le squelette ne montre aucun chiffre');
+  assert.doesNotMatch(accueil({}), /undefined|null|NaN/);
+});
+
+test('ECR1, TAC8 : toutes les tâches du jour, dans l’ordre du serveur, puis « Faites » ; texte jamais coupé (ECR9)', () => {
+  const v = vue();
+  const html = accueil(v, { maintenant: APRES_MIDI });
+  const ids = [...html.matchAll(/<li class="ligne tache" data-id="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids, v.lignes.map((l) => l.id), 'même ordre que la liste du serveur, rien de caché');
+  assert.match(html, /En retard de 2 jours/, 'le retard en clair');
+  assert.ok(html.indexOf('afaire-liste') < html.indexOf('faites-liste'), '« Faites » après « À faire »');
+  assert.match(texte(html), /Faites Faite inventée Autre faite/);
+  assert.match(html, /aria-label="Cocher : Poster le colis inventé"/, 'VoiceOver : la case dit ce qu’elle coche');
+  assert.match(lire('public/v4.css'), /\.a4 \.tache \.s \{[^}]*white-space: normal/, 'le sous-titre passe à la ligne');
+  assert.match(texte(accueil(vue({ lignes: [], fait: 0, faites_jour: [] }))), /Rien à faire ici/, 'journée vide');
+});
+
+test('ECR10, ECR17, DON1, MES4 : question du jour (qui + question, Oui, Non, En savoir plus) ; « À savoir (n) » en bleu', () => {
+  const html = accueil(vue({ manque: [{ source: 'D4', texte: 'Agenda pas lu' }], alertes_robots: ['Robot inventé arrêté'] }), { maintenant: APRES_MIDI });
+  assert.match(html, /data-q="q1"><p class="q-de">Société Exemple · « Devis inventé »<\/p><p class="q-texte">Le mail inventé est-il la réponse \?<\/p>/);
+  assert.match(html, /<button class="btn-plein" data-choix="Oui">Oui<\/button><button class="btn-texte" data-choix="Non">Non<\/button><\/div><button class="plus-info" data-ouvrir-q>En savoir plus/);
+  assert.match(html, /class="ligne-bleue[^"]*"[^>]*data-alertes>.*À savoir \(2\)/);
+  assert.doesNotMatch(accueil(vue()), /À savoir/, 'sans alerte : pas de ligne');
+  assert.doesNotMatch(accueil(vue({ questions: [] })), /Question du jour/);
+});
+
+test('ECR16, ECR18 : accès, « Fait seul (n) » seulement si n ≥ 1, bouton + rond ; menu « … » Actualiser et Tout voir', () => {
+  const html = accueil(vue({ fait_seul: [{ id: 'x' }, { id: 'y' }] }), { maintenant: APRES_MIDI });
+  assert.match(texte(html), /Réponses prêtes 2 .*J’attends 4 .*Dossiers .*Agenda 1 .*Tout voir 3 .*Fait seul 2/);
+  assert.doesNotMatch(texte(accueil(vue())), /Fait seul/);
+  assert.match(html, /<button class="plus" data-ajouter aria-label="Ajouter">/);
+  assert.match(html, /data-actualiser>[\s\S]*Actualiser<\/button><button role="menuitem" data-vue="faire">/);
+  assert.match(html, /data-vue="projets">/);
+});
+
+test('Rendez-vous proche : le prochain à heure fixe d’aujourd’hui, à l’heure de Paris', () => {
+  const rdvs = [{ titre: 'Passé', debut: '2026-12-08T09:00' }, { titre: 'Toute la journée', debut: JOUR, journee: true }, { titre: 'B', debut: '2026-12-08T18:00' }, { titre: 'A', debut: '2026-12-08T16:30' }];
+  assert.equal(prochainRdv(rdvs, APRES_MIDI).titre, 'A');
+  assert.equal(prochainRdv(rdvs, new Date('2026-12-08T18:00:00Z')), null, '19 h : plus rien');
+  assert.match(texte(accueil(vue(), { maintenant: APRES_MIDI })), /Rendez-vous inventé Dans 2 h 30 16:30/);
+});
+
+test('ECR15 : seulement les tailles de texte permises (16 à 44 pt), base 17 px qui suit l’iPhone, mode grand dès 22 px', () => {
+  const css = lire('public/v4.css');
+  const REM = ['0.941', '1.118', '1.294', '1.529', '1.765', '2', '2.588'], PX = ['16', '19', '22', '26', '30', '34', '44'];
+  const tailles = [...css.matchAll(/font-size:\s*([^;}]+)/g), ...css.matchAll(/font:\s*(?:\d{3}\s+)?([\d.]+(?:rem|px))/g)].map((m) => m[1].trim());
+  assert.ok(tailles.length > 30, `${tailles.length} tailles lues`);
+  for (const t of tailles) {
+    if (/^(inherit|106\.25%)$/.test(t)) continue;
+    const morceaux = [...t.matchAll(/([\d.]+)(rem|px)/g)];
+    assert.ok(morceaux.length, `taille lisible : ${t}`);
+    for (const [, n, u] of morceaux) assert.ok((u === 'rem' ? REM : PX).includes(n), `taille permise : ${t}`);
+  }
+  assert.match(css, /html:has\(body\.v4\) \{[^}]*font-size: 106\.25%/);
+  assert.match(css, /@supports \(font: -apple-system-body\) \{ html:has\(body\.v4\) \{ font: -apple-system-body; \} \}/);
+  assert.deepEqual(classesReglages({}, 17), { grand: false, contraste: false, sombre: false, clair: false, reduit: false });
+  assert.equal(classesReglages({}, 22).grand, true);
+  assert.deepEqual(classesReglages({ contraste: true, apparence: 'sombre', anim: 'reduites' }, 17), { grand: false, contraste: true, sombre: true, clair: false, reduit: true });
+  assert.match(css, /:root\.grand \.a4 \.journee-haut/);
+  assert.match(css, /env\(safe-area-inset-bottom\)/);
+});
+
+test('Code couleur : corail = retard, vert = fait, jaune = étoile, chacun à sa place', () => {
+  const css = lire('public/v4.css');
+  const regles = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), corps: m[2] }));
+  const place = { '--corail-texte': /retard/, '--corail-trait': /retard/, '--vert': /fait|faite|fini|verte|plus-un|eclat|eclair|glisse-d|vert|plein/, '--vert-fonce': /glisse-d/, '--vert-pale': /fini|eclair|glisse-d/, '--soleil': /etoile/ };
+  for (const r of regles) {
+    for (const [v, ok] of Object.entries(place)) {
+      if (new RegExp(`var\\(${v}\\)`).test(r.corps)) assert.match(r.sel, ok, `${v} hors de sa place : ${r.sel}`);
+    }
+  }
+  assert.match(css, /--accent: #2463CF/, 'bleu des textes');
+  assert.match(css, /linear-gradient\(160deg, #5B9BFF, #2A6FE0\)/, 'dégradé bleu du +');
+  assert.match(lire('public/accueil.js'), /stop-color="#5B9BFF"[\s\S]*stop-color="#2A6FE0"/, 'dégradé bleu de l’anneau');
+  assert.doesNotMatch(css, /#000\b|#000000|black/, 'jamais de noir');
+});
+
+test('ECR4, ECR20 : bloc « moins d’animations » (iPhone et appli), sombre doux, contraste renforcé', () => {
+  const css = lire('public/v4.css');
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.a4 \*, \.a4 \*::before, \.a4 \*::after[^{]*\{ animation: none !important; transition: none !important; \}/);
+  assert.match(css, /:root\.reduit \.a4 \*[^{]*\{ animation: none !important; transition: none !important; \}/);
+  assert.match(css, /@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\.clair\) body\.v4 \{ color-scheme: dark; --fond: #1E1F22/);
+  assert.match(css, /:root\.sombre body\.v4 \{/);
+  assert.match(css, /@media \(prefers-contrast: more\)/);
+  const durees = [...css.matchAll(/(?:animation|transition)[^;]*?(\d*\.?\d+)s\b/g)].map((m) => Number(m[1]));
+  assert.ok(durees.every((d) => d <= 4), 'rien de plus long que le bandeau de 4 s');
+  const js = lire('public/accueil.js');
+  assert.match(js, /export const doux = \(\) => [^\n]*prefers-reduced-motion: reduce[^\n]*reduit/);
+  assert.match(js, /if \(!doux\(\)\) return;/, 'pas de fête si moins d’animations');
+  assert.match(js, /Math\.max\(1, Math\.round/, 'le compte part de 1, jamais 0');
+  assert.match(js, /duration: 350/, 'l’étoile saute 350 ms');
+});
+
+test('ECR20 : gestes hors ligne gardés puis envoyés au retour du réseau ; erreur avec « Réessayer »', async () => {
+  const m = new Map();
+  const st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) };
+  assert.equal(mettreEnFile({ action: 'faite', id: 'a' }, st), true);
+  mettreEnFile({ action: 'deplacer', id: 'b', date: 'demain' }, st);
+  const envoyes = [];
+  assert.equal(await viderFile(async (c) => { envoyes.push(c.id); }, st), 2);
+  assert.deepEqual(envoyes, ['a', 'b']);
+  assert.equal(await viderFile(async () => {}, st), 0, 'file vide ensuite');
+  mettreEnFile({ action: 'faite', id: 'c' }, st);
+  await viderFile(async () => { throw new Error('réseau'); }, st);
+  assert.equal(JSON.parse(m.get('qg_file')).length, 1, 'un envoi raté reste dans la file');
+  assert.match(etatErreur('Je n’arrive pas à lire tes données'), /role="alert"[\s\S]*data-reessayer/);
+  assert.equal(decalage(0, 0), decalage(null, 5), 'anneau vide si rien de connu');
+});
+
+test('jour.js et les versions : accueil v4 branché, fichiers dans sw.js, numéros montés', () => {
+  const js = lire('public/jour.js'), sw = lire('public/sw.js'), html = lire('public/index.html');
+  assert.match(js, /jour: \(d\) => accueil\(d\)/);
+  const v = js.match(/from '\.\/accueil\.js\?v=(\d+)'/)?.[1];
+  assert.ok(v && sw.includes(`'/accueil.js?v=${v}'`), 'accueil.js : même version dans jour.js et sw.js');
+  const vc = html.match(/\/v4\.css\?v=(\d+)/)?.[1];
+  assert.ok(vc && sw.includes(`'/v4.css?v=${vc}'`), 'v4.css : même version dans index.html et sw.js');
+  assert.match(js, /document\.body\.classList\.toggle\('v4', vue === 'jour'\)/);
+  assert.match(js, /squeletteAccueil\(\)/, 'squelette pendant la lecture');
+  assert.match(js, /cocher\(li\)/);
+  assert.match(js, /motFin\('Dossier fini'\)/);
+  assert.match(js, /journeeFinie\(j\)/);
+  assert.ok(js.split('\n').length <= 700, 'jour.js sous 700 lignes');
+  assert.ok(lire('public/accueil.js').split('\n').length <= 700, 'accueil.js sous 700 lignes');
+});
