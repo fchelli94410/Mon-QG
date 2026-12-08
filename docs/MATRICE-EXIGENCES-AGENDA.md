@@ -67,8 +67,8 @@ Coach ; GAR2 est partiel ; ORA2 a un test partiel. `tests/matrice-agenda.test.js
 | DOS4 | Dossier sans prochaine étape depuis 7 jours : « On ajoute une étape ? » | manque |  | question le 8e jour, une fois |  | non mesuré | C |
 | DOS5 | Le mot « dossier » partout : écran, outil `mes_projets` et champ « projet » renommés | manque |  | 0 « projet » ni « sujet » visible ou dans les noms d'outils |  | non mesuré | C |
 | MAI1 | Un mail s'ouvre dans l'appli Outlook (iPhone ou bureau), jamais Outlook web ; si l'iPhone ne sait pas ouvrir le mail précis, Outlook s'ouvre sur sa recherche (faisabilité vérifiée à l'étape 4) | partiel | tests/outlookpc.test.js, tests/liens.test.js | le lien ouvre l’appli Outlook, jamais Outlook web | api/_outlookpc.js, api/_liens.js | non mesuré | S |
-| MAI2 | En-tête de `tri-mails.yml` aligné sur l'horaire réel (aujourd'hui « 30 minutes » et « 7 h à 23 h ») | manque |  | en-tête = cron |  | non mesuré | S |
-| MAI3 | Heures du tri revues selon le fuseau de Franck | manque |  | décision écrite à l'étape 4 |  | non mesuré | C |
+| MAI2 | En-tête de `tri-mails.yml` aligné sur l'horaire réel (aujourd'hui « 30 minutes » et « 7 h à 23 h ») | fait | tests/orga-robots.test.js |  | .github/workflows/tri-mails.yml, .github/workflows/memoire.yml | en ligne le 08/12 ; passages réels à vérifier dans GitHub le 09/12 | S |
+| MAI3 | Heures du tri revues selon le fuseau de Franck | fait | tests/orga-robots.test.js |  | config/organisation.json › robots ; décision G58 | en ligne le 08/12 ; 1er passage à 0 h UTC (7 h en Thaïlande) à vérifier le 09/12 | C |
 | ORA1 | Le micro ne coupe pas pendant une pause ; si Safari coupe, reprise seule et texte gardé | manque |  | pause de 5 s sur l'iPhone de Franck : 0 mot perdu |  | non mesuré | M |
 | ORA2 | Une demande Siri pour Claude attend que Franck ouvre Claude | partiel | tests/coeur.test.js | une demande Siri attend l’ouverture de Claude (test actuel partiel, PO5) | api/_coeur/siri.js | non mesuré | S |
 | ORA3 | Parler librement : phrase courte rangée sans IA, longue par un modèle rapide | fait | tests/coeur.test.js |  | api/_coeur/oral.js | non mesuré | S |

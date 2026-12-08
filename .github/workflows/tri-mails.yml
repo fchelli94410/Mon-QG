@@ -1,8 +1,10 @@
-# Tri des mails de Mon QG toutes les 30 minutes (03/12 : toutes les 10 min dépassait les 2 000 minutes gratuites de GitHub, robots bloqués du 27/11 au 01/12 ; Franck ne veut aucun paiement en plus) de 7 h à 23 h (heure de Paris, hiver) ; 28/11 : Franck veut moins de 6 mails dans sa boîte. Le serveur ignore un appel trop rapproché.
+# Tri des mails de Mon QG : 7 passages par jour, toutes les 3 h de 0 h à 18 h UTC (1 h, 4 h … 19 h à Paris l'hiver ; 7 h, 10 h … 1 h en Thaïlande),
+# heures lues dans config/organisation.json › robots (G58, spec technique § 3, MAI2 et MAI3). Toutes les 10 min dépassait les 2 000 minutes
+# gratuites de GitHub (robots bloqués du 27/11 au 01/12, aucun paiement en plus). Le serveur ignore un appel trop rapproché.
 name: Tri des mails
 on:
   schedule:
-    - cron: '5 6-20/3 * * *' # 07/12 : 1 fois toutes les 3 h pour économiser les minutes gratuites
+    - cron: '5 0-18/3 * * *' # 08/12 (G58) : toutes les 3 h de 0 h à 18 h UTC, le matin en Thaïlande compris
   workflow_dispatch:
 jobs:
   tri:

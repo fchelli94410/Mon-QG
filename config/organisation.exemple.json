@@ -17,5 +17,10 @@
  },
  "fuseau": "",
  "fuseauNote": "",
- "police": ""
+ "police": "",
+ "robots": {
+  "_note": "heures prévues des robots, en UTC, format cron de GitHub (le fichier du robot doit dire la même chose)",
+  "tri-mails.yml": "",
+  "memoire.yml": ""
+ }
 }

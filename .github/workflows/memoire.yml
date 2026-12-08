@@ -1,11 +1,11 @@
 name: Mémoire totale (mails, Notion, OneDrive)
-# 17/11 : copie cherchable de tout. 29/11 : toutes les heures (toutes les 10 min épuisait les 2 000 minutes gratuites de GitHub ; Franck ne veut aucun paiement en plus). Tant qu'il reste du retard (premier remplissage),
+# 17/11 : copie cherchable de tout. 08/12 (G58) : toutes les 3 h de 0 h à 21 h UTC, heures lues dans config/organisation.json › robots (toutes les 10 min épuisait les 2 000 minutes gratuites de GitHub ; aucun paiement en plus). Tant qu'il reste du retard (premier remplissage),
 # on rappelle tout de suite, jusqu'à 25 fois par passage.
 # Audit 04/12 (M14) : les journaux de GitHub n'affichent plus la réponse entière (elle pouvait contenir du texte de mails ou de
 # documents) : seulement les compteurs, et le NOM des erreurs (jamais leur détail).
 on:
   schedule:
-    - cron: '7 5-22/3 * * *' # 07/12 : 1 fois toutes les 3 h, de 6 h à minuit (économie des 2 000 minutes gratuites)
+    - cron: '7 0-21/3 * * *' # 08/12 (G58) : toutes les 3 h de 0 h à 21 h UTC ; le passage de 0 h (7 h en Thaïlande) prépare les relances du jour
   workflow_dispatch:
 permissions:
   id-token: write
