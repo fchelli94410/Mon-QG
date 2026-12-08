@@ -30,3 +30,16 @@ test('masquage : un long mot sans « : » après un mot-clé (lien sans https, c
   assert.equal(masquerSecrets('mot de passe Free -> soleil94').texte, `mot de passe Free -> ${MASQUE}`);
   assert.equal(masquerSecrets('mdp de la box free = soleil94').texte, `mdp de la box free = ${MASQUE}`);
 });
+
+test('export : une liste d’échanges très longue (rangée dans longs/) se relit comme dans son CSV, chaque texte à part', async () => {
+  const { exportTout } = await import('../api/_export_tables.js');
+  const { secretsRestants } = await import('../api/_secret.js');
+  const echanges = [{ role: 'user', texte: 'le mot de passe :\nsoleil94' }, ...Array.from({ length: 400 }, (_, i) => ({ role: 'assistant', texte: 'réponse ' + i + ' ' + 'x'.repeat(100) }))];
+  const r = exportTout({ tables: { qg_discussions: [{ id: 'd1', echanges }], qg_etat: [] } });
+  const longs = Object.keys(r.fichiers).filter((f) => f.startsWith('longs/'));
+  assert.equal(longs.length, 1);
+  assert.ok(!/soleil94/.test(r.fichiers[longs[0]]));
+  assert.ok(r.relu.ok, r.relu.ecarts.join(' ; '));
+  assert.ok(JSON.parse(r.fichiers[longs[0]].replace(/^\uFEFF/, '')).length === 401); // rien de perdu : toute la liste reste lisible
+  assert.equal(secretsRestants('le mot de passe : soleil94').bloquants.length, 1); // un vrai secret en clair reste refusé
+});

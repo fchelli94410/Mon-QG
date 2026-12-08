@@ -1154,11 +1154,16 @@
    }
   ]
  },
+ "regleDSEC": { "inclus": ["644", "6461", "63718"], "douteux": ["6462"], "validee": false, "source": "notice 2042 DRI TI revenus 2025 (impots.gouv), § 6.3 : « rémunérations brutes perçues, y compris les avantages personnels » (prise en charge de cotisations par la société), « ne pas déduire les cotisations sociales et la part de CSG déductible fiscalement » ; les montants exonérés sont exclus (la notice cite les cotisations Madelin : à confirmer pour les contrats facultatifs 6462)", "_note": "08/12 (P4) : comptes du plan FCI (grand livre 2025 Fideliance) : 644 rémunération (2025 : CSG non déductible seule), 6461 cotisations Urssaf, 63718 CSG déductible ; 6462x contrats facultatifs (AXA, La Mondiale), comptés à part en fourchette. Règle pas validée (validee: false) : jamais un chiffre à déclarer." },
  "deficits": {
   "note": "06/12/2026 (S3) : années d'origine des 231 038 € de déficits d'avant 2025, relues dans les liasses 2033-B et 2033-D (cases 982 report au début, 983 imputé, 860 déficit de l'exercice, 870 report à la fin) de 2020 à 2024. Imputation dans l'ordre d'ancienneté ; plafond 1 M€ + 50 % du bénéfice au-delà vérifié. Aucun déficit avant 2020 (2033-D 2020 case 982 vide). Le FEC de chaque année d'origine est gardé tant que le déficit sert.",
   "totalAvant": 231038,
   "totalAvantSource": "liasse Fideliance 2025, 2033-B case 360 ; = 2024 - Bilan - FCI.pdf p. 27 (2033-D case 870)",
   "dossierFEC": "02 - Activités Professionnelles/21.FCI/299 - Archives/2026-02-10 - ArchiveFCI0226 - Perso",
+  "tranches": [
+   { "an": 2024, "type": "resultatFiscal", "montant": 43932, "decision": "On garde le déficit 2024 du tableau des déficits (97 708 €), celui que le cabinet a repris dans la liasse 2025 (231 038 € reportables au début de 2025) ; question au cabinet abandonnée (Franck, 08/12/2026)", "source": "liasse Fideliance 2025, 2033-B case 360 = 231 038 € = 133 330 € + 97 708 € (2024 - Bilan - FCI.pdf p. 27, 2033-D cases 982 et 860)" },
+   { "an": 2021, "type": "report", "montant": -22833, "decision": "Écart de report 2020-2021 (22 833 € perdus) abandonné : seul le montant reporté par les liasses compte (Franck, 08/12/2026)", "source": "2021 - Bilan - FCI.pdf p. 26 (2033-D case 982 = 60 081 €)" }
+  ],
   "liasses": [
    {
     "an": 2020,
