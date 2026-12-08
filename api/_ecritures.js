@@ -27,6 +27,17 @@ export function resultatDe(balance) {
  * @param {{ num: string, lib?: string, solde: number }[]} balance soldes de clôture en euros (avec les classes 6 et 7)
  * @param {{ reserveLegale?: number, dividendes?: number, reste?: string, apurerReportANouveau?: boolean }} [decision]
  */
+/**
+ * 08/12 (S5) : décision d'affectation qui ouvre l'exercice an = celle de l'exercice an − 1 lue dans le document signé
+ * (config › approbation › decisionsLues, source obligatoire), sinon celle de l'estimation de la configuration.
+ * @param {any} cfg @param {number} an
+ */
+export function decisionOuverture(cfg, an) {
+  const lue = cfg && cfg.approbation && cfg.approbation.decisionsLues && cfg.approbation.decisionsLues[String(an - 1)];
+  if (lue && String(lue.source || '').trim()) return lue;
+  return (cfg && cfg.estimation && cfg.estimation.ecritures && cfg.estimation.ecritures.affectation) || {};
+}
+
 export function affecter(balance, decision = {}) {
   const erreurs = [], points = [];
   const r = resultatDe(balance); // centimes, négatif = bénéfice
@@ -58,7 +69,7 @@ export function affecter(balance, decision = {}) {
     }
   } else if (r > 0) {
     const dest = decision.reste || '119000';
-    const ran = dest.startsWith('119'); ajoute(dest, ran ? 'Report à nouveau (débiteur)' : 'Autres réserves', r); lignes.push({ vers: dest, montant: eur(r), libelle: ran ? 'Perte au report à nouveau' : dest.startsWith('106') ? 'Perte imputée sur les réserves' : `Perte imputée sur le compte ${dest}` }); // 08/12 (S5) : libellé selon le compte choisi
+    const ran = dest.startsWith('119'); ajoute(dest, ran ? 'Report à nouveau (débiteur)' : dest.startsWith('1068') ? 'Autres réserves' : `Compte ${dest}`, r); if (dest.startsWith('106') && (soldes.get(dest)?.c || 0) > 0) points.push({ titre: `Réserves insuffisantes (${dest})`, detail: `La perte rend le compte ${dest} débiteur de ${eur(soldes.get(dest).c)} € : à vérifier avant de signer.` }); lignes.push({ vers: dest, montant: eur(r), libelle: ran ? 'Perte au report à nouveau' : dest.startsWith('106') ? 'Perte imputée sur les réserves' : `Perte imputée sur le compte ${dest}` }); // 08/12 (S5) : libellé selon le compte choisi
   }
   return { resultat: eur(-r), lignes, soldes: [...soldes.values()].filter((x) => x.c !== 0).map((x) => ({ num: x.num, lib: x.lib, solde: eur(x.c) })), erreurs, points };
 }
@@ -258,7 +269,7 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
     if (aClasser.length) pointsReleves.push({ titre: `${aClasser.length} opération(s) à classer (compte d’attente 471000)`, detail: aClasser.map((o) => `${o.date.split('-').reverse().join('/')} ${o.sens === 'debit' ? '−' : '+'}${o.montant} € ${o.libelle.slice(0, 70)}`).join(' ; ') });
   }
   for (const c of comptes) { const r = parCompte[c.compte] || (releves && releves.nonLu ? releves : null); if (r && r.nonLu) pointsReleves.push({ titre: `Relevés du compte ${c.compte} non lus (OneDrive)`, detail: `${r.erreur} : chiffres tirés de l’estimation.` }); }
-  const t = tenirAnnee({ an, balancePrecedente: prec.balance, decision: /** @type {any} */ (cfg.estimation.ecritures).affectation || {}, operations });
+  const t = tenirAnnee({ an, balancePrecedente: prec.balance, decision: decisionOuverture(cfg, an), operations });
   // virements internes : 580000 revient à 0 quand les deux comptes sont lus ; sinon un côté manque
   const vi = t.fec && t.fec.comptes && t.fec.comptes['580000'];
   if (sourceReleves && vi && vi.debit !== vi.credit) pointsReleves.push({ titre: 'Virements internes non soldés (580000)', detail: `écart ${((vi.debit - vi.credit) / 100).toFixed(2)} € : un virement entre comptes n’a été lu que d’un côté (relevé de l’autre compte manquant ou pas encore lu).` });

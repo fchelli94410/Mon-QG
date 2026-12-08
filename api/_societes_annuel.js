@@ -31,8 +31,11 @@ export async function suiviAnnuel(op, cfg, an, { r, comptes = null, lire = async
   // decisionsLues › <an>, source écrite obligatoire) ; une décision notée dans l'outil passe devant
   const notee = valeurEtat(await lire(`affectation:${op}:${an}`).catch(() => null));
   const lue = cfg && cfg.approbation && cfg.approbation.decisionsLues && cfg.approbation.decisionsLues[String(an)];
-  const decision = notee || (lue && String(lue.source || '').trim() ? { ...lue, lue: true } : null);
+  const lueOk = lue && String(lue.source || '').trim() ? { ...lue, lue: true } : null;
+  const decision = notee || lueOk;
   const approbation = projetDecision(cfg, an, { comptes: comptesA, balance: comptes, decision, fecOk: fec.ok, aujourdhui, nom });
+  // 08/12 (relecture) : décision notée dans l'outil qui contredit la décision signée = erreur, jamais un ✅ silencieux
+  if (notee && lueOk && String(notee.reste || '') !== String(lueOk.reste || '') && approbation.affectation) approbation.affectation.erreurs.push(`décision notée dans Mon QG (compte ${notee.reste || '?'}) différente de la décision signée (${lueOk.source} : compte ${lueOk.reste})`);
   // S7
   const decl = await declarationsTVA(op, an, lire);
   const tva = rapprocherTVA(cfg, (r && r.fecTexte) || null, decl.liste, { an, op, nom });

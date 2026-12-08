@@ -310,7 +310,6 @@ test('rejeu 2025 (08/12) : affectation FCI 2025 lue dans la décision signée du
 
 test('affectation lue : résultat différent des comptes, résultat absent ou source vide = pas de décision prise pour vraie', async () => {
   const bal = { '101300': { debit: 0, credit: 100000 }, '512000': { debit: 90000, credit: 0 }, '606000': { debit: 10000, credit: 0 } };
-  const comptes = { compteResultat: { resultat: -100 }, bilan: {}, ok: true };
   const cfg = (d) => ({ approbation: { ...FCI.approbation, decisionsLues: { 2025: d } } });
   const run = async (d) => (await suiviAnnuel('fci', cfg(d), 2025, { r: null, comptes: bal, lire: async () => ({}) })).approbation.affectation;
   assert.match((await run({ reste: '106800', resultat: -99, source: 'doc' })).erreurs[0], /≠ comptes/);
@@ -318,5 +317,16 @@ test('affectation lue : résultat différent des comptes, résultat absent ou so
   assert.equal((await run({ reste: '106800', resultat: -100, source: '' })).decidee, false);
   const notee = (await suiviAnnuel('fci', cfg({ reste: '106800', resultat: -100, source: 'doc' }), 2025, { r: null, comptes: bal, lire: async () => ({ reste: '119000' }) })).approbation.affectation;
   assert.equal(notee.lignes[0].vers, '119000', 'décision notée dans l’outil passe devant');
-  void comptes;
+  assert.ok(notee.erreurs.some((e) => /différente de la décision signée/.test(e)), 'mais la contradiction est dite');
+});
+
+test('relecture (08/12) : l’à-nouveau 2026 de FCI suit la décision signée 2025 (perte en autres réserves, pas en report à nouveau)', async () => {
+  const { decisionOuverture, aNouveaux } = await import('../api/_ecritures.js');
+  assert.equal(decisionOuverture(FCI, 2026).reste, '106800');
+  const { affecter } = await import('../api/_ecritures.js');
+  const a = affecter(FCI.liasse.annees['2025'].balance, decisionOuverture(FCI, 2026));
+  const s = Object.fromEntries(a.soldes.map((x) => [x.num, x.solde]));
+  assert.equal(s['106800'], -130178.83);
+  assert.ok(!Object.keys(s).some((n) => n.startsWith('119')));
+  void aNouveaux;
 });
