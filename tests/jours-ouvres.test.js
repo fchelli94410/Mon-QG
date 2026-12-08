@@ -137,3 +137,33 @@ test('relance par défaut jamais nulle ; attente horodatée = date de relance au
   const r3 = (await c.creerRelance({ objet: 'Bail', contact: 'Agence', envoye_le: '2026-04-30', prochaine: '2026-05-04T08:00:00+02:00' })).relance;
   assert.equal(r3.prochaine, '2026-05-04', 'prochaine donnée avec heure : jour de Paris');
 });
+
+// REL11 (G33) : les autres délais de 7 jours s'alignent sur 5 jours ouvrés (fériés compris), sauf « Continuer » une
+// échéance (J+7, choisi le 03/12, tests/coeur.test.js « Échéance : Continuer »). Lecture du code + essai de sites.js.
+test('REL11 : 0 délai de 7 jours restant (tri des envois, consigne et outils de Claude, réponses déposées sur un site)', async () => {
+  const fs = await import('node:fs');
+  const SEPT = /\b7 jours\b|\+ ?7 jours|(?:ajouterJours|addDays)\([^)]*,\s*7\)|7 \* 86400000/;
+  const restes = [];
+  for (const f of ['_tri_envois.js', 'mcp.js', '_coeur/sites.js', '_outils_aides.js', '_outils_journee.js', '_outils_dossiers.js']) {
+    const lignes = fs.readFileSync(new URL('../api/' + f, import.meta.url), 'utf8').split(/\r?\n/);
+    lignes.forEach((l, i) => { if (SEPT.test(l)) restes.push(`${f}:${i + 1}`); });
+  }
+  assert.deepEqual(restes, [], 'délais de 7 jours restants');
+});
+
+test('REL11 : réponse déposée sur un site → l’attente est repoussée de 5 jours ouvrés (fériés sautés), pas de 7 jours', async () => {
+  const { avisDeSite, verifierSites } = await import('../api/_coeur/sites.js');
+  const reportees = [];
+  const attente = { id: 'a1', genre: 'attente', statut: 'ouverte', objet: 'Avis de taxe foncière', contact: 'SIP Exemple', destinataires: ['messagerie dgfip'], prochaine: '2026-12-24' };
+  const k = {
+    base: { lire: async () => [attente] },
+    creerTache: async (t) => ({ action: 'creee', tache: { titre: t.titre } }),
+    reporterRelance: async (id, jour) => { reportees.push([id, jour]); }
+  };
+  await avisDeSite(k, { id: 'm1', de: 'messagerie dgfip', objet: 'Un nouveau message est disponible dans votre espace', texte: '' }, '2026-12-24');
+  assert.deepEqual(reportees, [['a1', joursOuvres('2026-12-24', 5)]]);
+  assert.equal(reportees[0][1], '2027-01-04', '28, 29, 30, 31/12 puis 04/01 (25/12 et 01/01 fériés, week-ends sautés)');
+  reportees.length = 0;
+  await verifierSites(k, '2026-12-24');
+  assert.deepEqual(reportees, [['a1', '2027-01-04']]);
+});

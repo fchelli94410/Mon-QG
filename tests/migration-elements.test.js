@@ -162,3 +162,55 @@ test('garde : élément ouvert que le titre ne cite plus = laissé de côté ; r
   assert.deepEqual(r.elements.map((e) => [e.libelle, e.etat]), [['clés', 'coche'], ['état des lieux', 'coche']]);
   assert.equal(evaluerAttente(r, { aujourdhui: '2026-12-07' }).fermer, true, 'titre raccourci : se ferme comme avant');
 });
+
+// ---------- REL10 (G47, spec technique § 2.1) : documents attendus d'un dossier → une attente par dossier, un élément par document ----------
+const doc = (libelle, recu = false, extra = {}) => ({ libelle, mots: [], depuis: '2026-12-01', recu, quand: recu ? '2026-12-05' : '', fichier: recu ? 'releve-novembre.pdf' : '', ...extra });
+const dossierInvente = (id, titre, documents) => ({ id, titre, contact: 'Agence Exemple <agence@exemple.fr>', fiche: { documents } });
+
+test('REL10 : 3 dossiers inventés → une attente par dossier, un élément par document ; 0 document attendu hors attente ; relancer sans dégât', async () => {
+  const { attentesDesDossiers, attenteDuDossier, documentsHorsAttente, SOURCE } = await import('../api/_coeur/documentsAttente.js');
+  const { coeur } = await import('../api/_coeur/index.js');
+  const base = baseMemoire();
+  const k = coeur({ base, aujourdhui: () => '2026-12-08' });
+  const dossiers = [
+    dossierInvente('D1', 'Vente du studio', [doc('Diagnostic amiante'), doc('Relevé de charges 2026'), doc('Relevé de novembre', true)]),
+    dossierInvente('D2', 'Prêt immobilier', [doc('Offre de prêt signée', true)]), // tout est déjà reçu : aucune attente
+    dossierInvente('D3', 'Travaux de la cuisine', [doc('Devis du plombier'), doc('Facture de l’électricien')]),
+    dossierInvente('D4', 'Sans document', [])
+  ];
+  const b = await attentesDesDossiers(k, { lister: async () => dossiers });
+  assert.deepEqual(b, { dossiers: 3, creees: 2, completees: 0, restants: 0 });
+  const att = (id) => base.tables.qg_relances.filter((r) => r.dossier_id === id);
+  assert.equal(att('D1').length, 1); assert.equal(att('D3').length, 1); assert.equal(att('D2').length, 0, 'tout reçu : pas d’attente');
+  assert.notEqual(att('D1')[0].prochaine, att('D3')[0].prochaine, 'relances de la même nuit étalées (pas toutes le même jour)');
+  const a1 = att('D1')[0];
+  assert.equal(a1.source_id, SOURCE + 'D1');
+  assert.deepEqual(a1.elements.map((e) => [e.libelle, e.etat, e.type]), [['Diagnostic amiante', 'ouvert', 'document'], ['Relevé de charges 2026', 'ouvert', 'document'], ['Relevé de novembre', 'coche', 'document']]);
+  assert.match(a1.elements[2].preuve, /releve-novembre\.pdf/);
+  for (const d of dossiers) assert.deepEqual(documentsHorsAttente(d.fiche.documents, att(d.id)), [], `0 document attendu hors attente (${d.titre})`);
+  // relancé (passage suivant, ou maj_dossier) : rien de plus
+  assert.deepEqual(await attentesDesDossiers(k, { lister: async () => dossiers }), { dossiers: 3, creees: 0, completees: 0, restants: 0 });
+  assert.equal(base.tables.qg_relances.length, 2);
+  // un document coché sur la fiche coche son élément ; un document ajouté devient un élément ; un réglé ne redevient jamais ouvert
+  dossiers[0].fiche.documents = [doc('Diagnostic amiante', true), doc('Relevé de charges 2026'), doc('Relevé de novembre', false), doc('Plan du lot')];
+  const r = await attenteDuDossier(k, dossiers[0]);
+  assert.equal(r.action, 'completee');
+  assert.deepEqual(att('D1')[0].elements.map((e) => [e.libelle, e.etat]), [['Diagnostic amiante', 'coche'], ['Relevé de charges 2026', 'ouvert'], ['Relevé de novembre', 'coche'], ['Plan du lot', 'ouvert']]);
+  // attente fermée : jamais rouverte ; un document encore attendu qu'elle ne couvre pas ouvre une nouvelle attente
+  await k.fermerRelance(att('D3')[0].id, 'reponse');
+  dossiers[2].fiche.documents.push(doc('Photo du compteur'));
+  await attenteDuDossier(k, dossiers[2], { aujourdhui: '2026-12-09' });
+  const d3 = att('D3');
+  assert.equal(d3.length, 2);
+  assert.equal(d3.find((x) => x.statut === 'ouverte').source_id, SOURCE + 'D3:2026-12-09');
+  assert.deepEqual(d3.find((x) => x.statut === 'ouverte').elements.map((e) => e.libelle), ['Photo du compteur'], 'seulement le nouveau document');
+  assert.equal(d3.filter((x) => x.statut === 'ouverte').length, 1);
+});
+
+test('REL10 : branchements (lecture du code) : maj_dossier et le passage de nuit appellent la même fonction', async () => {
+  const fs = await import('node:fs');
+  const outil = fs.readFileSync(new URL('../api/_outils_dossiers.js', import.meta.url), 'utf8');
+  assert.match(outil, /documentsAttente\.js'\)\)\.attenteDuDossier\(k, n\)/);
+  const nuit = fs.readFileSync(new URL('../api/_tri_boite.js', import.meta.url), 'utf8');
+  assert.match(nuit, /attentesDesDossiers\(/);
+});

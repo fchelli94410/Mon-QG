@@ -124,6 +124,8 @@ export const OUTILS = [
           const k = (await import('./_coeur/index.js')).coeur({ qui: 'claude' });
           if (String(a.objectif || '').trim()) await k.objectifDossier(n.id, a.objectif);
           if (a.clos) fin = await k.finirDossier(n.id, n.titre);
+          // REL10 (G47) : les documents attendus de la fiche = une attente du dossier, un élément par document
+          else if (a.documents_attendus || a.cocher) await (await import('./_coeur/documentsAttente.js')).attenteDuDossier(k, n);
         }
       } catch (e) { console.warn('dossier cœur :', e.message); }
       // 04/12 (règle F) : le point réglé sur la fiche (ou le sujet clos) ferme la question ouverte qui le concernait
@@ -202,8 +204,8 @@ export const OUTILS = [
         if (a.tache && !String(a.tache).startsWith('ms_')) {
           const t = await QG.tacheParId(a.tache);
           if (t) {
-            await QG.modifierTache(t, { abandon: true });
-            if (t.notion_id) await modifierItem(t.notion_id, { archived: true, faitLe: null }, { dominos: false }).catch(() => {});
+            await QG.modifierTache(t, { effacer: true });
+            if (t.notion_id) await modifierItem(t.notion_id, { archived: true, faitLe: null, effacer: true }, { dominos: false }).catch(() => {});
             tacheRangee = { id: t.id, titre: t.titre, rangee: true };
           } else tacheRangee = { id: a.tache, rangee: false, raison: 'tâche introuvable' };
         }
@@ -214,12 +216,12 @@ export const OUTILS = [
       // la tâche remplacée est rangée (Archivé, sans « Fait le »), sans dominos pour ne pas fermer la relance qu'on vient de créer
       let tacheRangee;
       if (a.tache && !String(a.tache).startsWith('ms_')) {
-        tacheRangee = await modifierItem(a.tache, { archived: true, faitLe: null }, { dominos: false })
+        tacheRangee = await modifierItem(a.tache, { archived: true, faitLe: null, effacer: true }, { dominos: false })
           .then(({ item }) => ({ id: item.id, titre: item.title, rangee: true }))
           .catch((e) => ({ id: a.tache, rangee: false, raison: e.message }));
       }
       const copie = await relanceCreee(relance(c)); // inscrite aussi dans le cœur ; audit 12 (M2) : échec dit, plus avalé
-      if (tacheRangee && tacheRangee.rangee) await tacheModifiee(tacheRangee.id, { abandon: true });
+      if (tacheRangee && tacheRangee.rangee) await tacheModifiee(tacheRangee.id, { effacer: true });
       return avecMail(a, Object.assign({ cree: true }, relance(c), tacheRangee ? { tache_remplacee: tacheRangee } : {}, copie && copie.action === 'echec' ? { copie_coeur: `ratée (${copie.erreur}) : rattrapée à la prochaine synchro` } : {}));
     }
   },

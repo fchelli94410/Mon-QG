@@ -18,7 +18,7 @@ export async function copierTache(t, quoi) {
   if (!t || !t.notion_id) return null;
   const { modifierItem } = await import('../_cascade.js');
   const corps = quoi === 'faite' ? { archived: true, faitLe: parisJour() }
-    : quoi === 'supprimee' ? { archived: true, faitLe: null, abandon: true }
+    : quoi === 'supprimee' ? { archived: true, faitLe: null, effacer: true }
     : quoi === 'rouverte' ? { archived: false, faitLe: null }
     : quoi === 'deplacee' ? { date: t.date ? { start: t.date } : null }
     : null;

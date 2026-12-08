@@ -37,16 +37,16 @@ async function tacheDuCoeur(notionId) {
   return l.find((t) => t.statut === 'ouverte') || l[0] || null;
 }
 
-// Après modifier_tache : on reporte dans le cœur ce qui a changé (fait, abandon, date, titre).
+// Après modifier_tache : on reporte dans le cœur ce qui a changé (fait, effacer, date, titre).
 /**
  * @param {string} notionId
- * @param {{ fait?: boolean, abandon?: boolean, date?: string | null, titre?: string }} [modifs]
+ * @param {{ fait?: boolean, effacer?: boolean, date?: string | null, titre?: string }} [modifs]
  */
-export const tacheModifiee = (notionId, { fait, abandon, date, titre } = {}) => prudent(async () => {
+export const tacheModifiee = (notionId, { fait, effacer, date, titre } = {}) => prudent(async () => {
   const k = c();
   const t = await tacheDuCoeur(notionId);
   if (!t) return null;
-  if (abandon === true) return k.supprimerTache(t.id);
+  if (effacer === true) return k.supprimerTache(t.id);
   if (fait === true) return k.terminerTache(t.id);
   if (fait === false && t.statut !== 'ouverte') await k.rouvrirTache(t.id);
   if (date !== undefined) await k.deplacerTache(t.id, jour(date));

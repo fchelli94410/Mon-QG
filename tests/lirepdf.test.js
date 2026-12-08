@@ -48,3 +48,30 @@ test('03/12 : vraie page = au moins 40 lettres', async () => {
   assert.equal(texteVrai('260303 0206330001 0011 11365000001 000001 054122027857'), false);
   assert.equal(texteVrai(TEXTE), true);
 });
+
+// 08/12 (point 1) : bilans Chelsy 2015-2018 : vrai texte, mais une page sans mots les envoyait à l'OCR (texte vide)
+function pdf2(texte) {
+  const c1 = `BT /F1 10 Tf 20 700 Td (${texte}) Tj ET`, c2 = '';
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${c1.length} >>\nstream\n${c1}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 7 0 R >>', `<< /Length ${c2.length} >>\nstream\n${c2}\nendstream`];
+  let s = '%PDF-1.4\n'; const off = [];
+  objs.forEach((o, i) => { off.push(s.length); s += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = s.length;
+  s += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${off.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+  return Buffer.from(s);
+}
+test('08/12 : PDF à vrai texte avec une page blanche : le texte du PDF est gardé si l’OCR lit moins', async () => {
+  const BILAN = 'Societe CHELSY INVEST Comptes annuels Bilan Actif Bilan Passif Compte de Resultat exercice du 01/01/2015 au 31/12/2015 total du bilan 26 745 euros';
+  const r = await lireContenu('application/pdf', pdf2(BILAN));
+  assert.match(r.texte, /CHELSY INVEST/); // texte du PDF, ou OCR s'il lit autant (ici le rendu marche ; sur Vercel il rendait vide)
+});
+test('08/12 : choix texte du PDF contre OCR', async () => {
+  const { garderTextePdf } = await import('../api/_pj.js');
+  const brut = ['Societe CHELSY INVEST Comptes annuels Bilan Actif Bilan Passif', ''];
+  assert.equal(garderTextePdf(brut, { texte: '' }), true); // OCR vide (cas réel des bilans Chelsy)
+  assert.equal(garderTextePdf(brut, null), true); // OCR en échec
+  assert.equal(garderTextePdf(brut, { texte: brut[0] + ' et encore du texte lu sur la page scannee' }), false); // OCR lit plus
+  assert.equal(garderTextePdf(['123 456', ''], { texte: '' }), false); // couche de chiffres seulement (code-barres)
+});

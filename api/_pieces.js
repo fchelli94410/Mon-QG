@@ -100,6 +100,10 @@ export function aRelire(fiche, f, maintenant = Date.now()) {
   // avant la correction (config/gestion.json › reprendreSocietesAvant) : reprise une fois, sans compter ces essais ratés
   if (essai && sourceLecture(f) === 'contenu-societe' && (instant(fiche.lu_le) || 0) < REPRENDRE_SOCIETES_AVANT) return true;
   if (essai) return Number(essai[2]) < ESSAIS_MAX && maintenant - (instant(fiche.lu_le) || 0) > 2 * 60e3;
+  // 08/12 (point 1) : « illisible : texte vide » écrit avant le secours par le texte du PDF (api/_pj.js textePDFBrut) : relu une fois
+  // (idée de Franck : un texte vide part à un autre lecteur, pdftotext puis pages en image + Tesseract sur le robot GitHub,
+  // en mémoire, fichier d'origine jamais modifié ; jamais relu ici ; « lu par le robot GitHub » = vide aussi là-bas, final)
+  if (e === 'illisible : texte vide') return true;
   if (/^(illisible|quarantaine)/.test(e)) return false;
   if (/\(lecture lente/.test(e)) return false; // 07/12 (point 1) : laissé à la voie lente (robot GitHub)
   // 07/12 (point 2) : fiche FCI, Chelsy ou perso lue avant que l'IA voie toutes les cases de la société, sans case sûre : relue une fois
@@ -268,7 +272,7 @@ export async function lireUneFiche(f, { lire, ia, maintenant = () => new Date().
   const texte = String((lu && (lu.texte_complet || lu.texte)) || '').trim();
   // 06/12 (CON1) : empreinte SHA-256 du fichier téléchargé, gardée à part (registre des empreintes, api/_conservation.js), même illisible
   const emp = lu && lu.empreinte ? { empreinte: lu.empreinte } : {};
-  if (!lu || lu.erreur || texte.replace(/\s/g, '').length < 20) return { ...base, ...vide, erreur: 'illisible : ' + String((lu && lu.erreur) || 'texte vide').slice(0, 150), ...emp };
+  if (!lu || lu.erreur || texte.replace(/\s/g, '').length < 20) return { ...base, ...vide, erreur: 'illisible : ' + String((lu && lu.erreur) || 'texte vide (lecture lente : autre lecteur, robot GitHub)').slice(0, 150), ...emp };
   let r = null;
   try { r = await ia(consigneIA({ nom: f.nom, dossier: f.dossier, texte, docs: f.docs, biens: f.biens })); } catch (e) { r = null; console.warn('pieces ia', (e && e.message) || e); }
   // 06/12 (COL21) : facture d'une société : client, devise et TVA autoliquidée lus (api/_facture_controle.js), gardés à part

@@ -137,9 +137,10 @@ export async function questionReponse(r, rep) {
 }
 
 // M2 : attente détectée dans un mail envoyé m (x = avis de l'IA : quoi, contact). Renvoie l'action du cœur.
-export async function attenteDepuisEnvoi(m, x) {
+// REL8 : les mêmes données servent à la question quand l'IA n'est pas sûre (questionAttenteEnvoi).
+function donneesEnvoi(m, x) {
   const dest = ((m.toRecipients || [])[0] || {}).emailAddress || {};
-  return c().creerRelance({
+  return {
     objet: x.quoi || m.subject,
     contact: x.contact ? `${x.contact}${dest.address ? ` <${dest.address}>` : ''}` : (dest.name || dest.address),
     destinataires: (m.toRecipients || []).map((t) => String(((t || {}).emailAddress || {}).address || '').toLowerCase()).filter(Boolean),
@@ -149,7 +150,25 @@ export async function attenteDepuisEnvoi(m, x) {
     conversation_id: m.conversationId || null,
     mail_lien: m.webLink || null,
     source: 'tri'
+  };
+}
+export async function attenteDepuisEnvoi(m, x) {
+  return c().creerRelance(donneesEnvoi(m, x));
+}
+
+// REL8 (G38, spec § 4.5 rang 2) : mail envoyé dont l'IA ne sait pas s'il attend une réponse → une question Oui/Non, posée une
+// seule fois par mail (clé du mail). Oui = l'attente est créée (action creer_relance du cœur) ; Non = rien n'est suivi.
+export async function questionAttenteEnvoi(m, x) {
+  const d = donneesEnvoi(m, x);
+  const dest = ((m.toRecipients || [])[0] || {}).emailAddress || {};
+  const qui = court(x.contact || dest.name || dest.address || 'ton contact', 30);
+  const { question } = await c().poserQuestion({
+    cle: `envoi-attente:${m.internetMessageId || m.id}`,
+    texte: `Tu attends une réponse de ${qui} pour « ${court(d.objet, 50)} » ?`,
+    action: { type: 'creer_relance', donnees: d },
+    contexte: { titre: court(d.objet), sous: `Ton mail à ${qui} : tu attends une réponse ?`, qui: `toi (à ${qui})`, objet: m.subject || null, quand: m.sentDateTime || null, mail_id: m.internetMessageId || m.id || null, fil: m.conversationId || null }
   });
+  return question;
 }
 
 export const lierNotion = (relanceId, notionId) => c().base.modifier('qg_relances', relanceId, { notion_id: notionId });
