@@ -42,7 +42,8 @@ const MAX_QUESTIONS = 1; // 03/12 (Franck) : UNE seule question à la fois sur l
 export const lecteurs = {
   projets: async () => (await import('./notion.js')).lireProjets(),
   idees: async () => (await import('./notion.js')).lireIdees(),
-  ia: null // tests : remplace l'appel au modèle qui comprend les phrases
+  ia: null, // tests : remplace l'appel au modèle qui comprend les phrases
+  cascade: /** @type {null | ((id: string, body: any) => Promise<any>)} */ (null) // tests : remplace _cascade.modifierItem (changement de dossier)
 };
 
 // Rendez-vous Outlook du jour (ou de la semaine). Sans connexion Outlook (version de test), la liste est vide
@@ -258,6 +259,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     const [projets, objectifs, taches, relances] = await Promise.all([(lecteurs.projets)().catch((e) => { erreur = `Notion : ${e.message}`; return null; }), c.base.etats('objectif:').catch(() => ({})), c.base.lire('qg_taches'), c.base.lire('qg_relances')]);
     // DOS2, DOS3 (spec É5, § 4.6) : 3 groupes, une barre par dossier ; « projets » (liste simple) gardé pour les anciens appels
     const { grouperDossiers } = await import('./dossiersVue.js');
+    if (projets) await (await import('./ligneInfos.js')).retenirNoms(c.base, projets); // noms des dossiers sur les lignes de l'accueil
     return { aujourdhui: auj, groupes: projets && grouperDossiers(projets, taches, relances, auj, objectifs), projets: projets && projets.map((p) => ({ ...p, objectif: (objectifs[p.id] && objectifs[p.id].texte) || null })), erreur };
   }
   if (vue === 'idees') {
@@ -282,11 +284,13 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   }
   const j = maJournee({ ...d, evenements: rv.evenements.filter((e) => !doublonsRdv.has(e.id)) }, auj);
   await (await import('./noublie.js')).avecNoublie(c.base, j.lignes); // ECR7 : le champ « N'oublie pas » des tâches
+  const infos = (await import('./ligneInfos.js')).avecInfos(j.lignes, d, c.base); // 08/12 : heure et dossier de chaque ligne (noms retenus, jamais Notion : DOS1)
   for (const [eid, tid] of doublonsRdv) {
     const e = rv.evenements.find((x) => x.id === eid);
     const ligne = j.lignes.find((l) => l.id === tid);
     if (e && ligne && e.debut && e.debut.slice(0, 10) === auj && e.debut.length > 10) ligne.detail = [`à ${e.debut.slice(11, 16).replace(':', ' h ')} (agenda)`, ligne.detail].filter(Boolean).join(' · ');
   }
+  await infos;
   const demain = ajouterJours(auj, 1);
   const rdvDemain = rv.evenements.filter((e) => e.debut && e.debut.slice(0, 10) === demain).sort((a, b) => a.debut.localeCompare(b.debut));
   const accueil = vueAccueil({ faites, lignes: j.lignes, relances: d.relances, taches: d.taches, liens, prenom: PRENOM }, auj); // ECR8, ECR11
@@ -499,6 +503,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       const r = await c.objectifDossier(a.id, a.texte);
       return r.action === 'refus' ? { ok: false, message: 'Objectif vide' } : { ok: true, message: 'Objectif noté' };
     }
+    case 'dossier_tache': return (await import('./ligneInfos.js')).changerDossier(c, a.id, a.dossier_id || null, { modifier: lecteurs.cascade, nom: a.nom ? String(a.nom).slice(0, 120) : null }); // carte dépliée (Q6)
     case 'ajouter': return ajouter(c, String(a.texte || ''), auj, { comprendreAvec: lecteurs.ia });
     default: return { ok: false, message: 'Action inconnue' };
   }
