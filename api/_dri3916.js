@@ -90,7 +90,7 @@ export function caseDRI(dri, { revenuGerant1GB, distributions, calcul = null, to
   if (calcul && res.cases.DSEC != null) {
     const ok = res.cases.DSEC >= calcul.bas - tolerance && res.cases.DSEC <= calcul.haut + tolerance;
     res.controles.push({ nom: `DSEC déposée (${res.cases.DSEC} €) dans le calcul sur les comptes ${G} (${fourchette(calcul)})`, ok });
-    if (!ok) res.points.push({ titre: 'DRI : DSEC à vérifier', detail: `Déposé ${res.cases.DSEC} €, comptes ${G} ${fourchette(calcul)} (${detailDSEC(calcul)}). Écart d’au moins ${Math.round(res.cases.DSEC > calcul.haut ? res.cases.DSEC - calcul.haut : calcul.bas - res.cases.DSEC)} € sans explication écrite trouvée. La DRI sert de base aux cotisations sociales de l’année. Règle : ${calcul.source}.` });
+    if (!ok) res.points.push({ titre: 'DRI : DSEC à vérifier', detail: `Déposé ${res.cases.DSEC} €, comptes ${G} ${fourchette(calcul)} (${detailDSEC(calcul)}). Écart d’au moins ${Math.round(res.cases.DSEC > calcul.haut ? res.cases.DSEC - calcul.haut : calcul.bas - res.cases.DSEC)} € sans explication écrite trouvée. Règle : ${calcul.source}.` });
   }
   if (!calcul && res.cases.DSEC != null) res.points.push({ titre: 'DRI : DSEC non recalculée', detail: `Pas de balance de clôture ${G} pour l’année (ou règle sans source, ou aucun de ses comptes dans la balance) : la DSEC n’est pas comparée aux comptes.` });
   if (distributions === 0 && res.cases.DSAA != null) res.controles.push({ nom: `DSAA = 0 : aucun dividende versé par ${nomsSocietes('court', 'ni')}`, ok: res.cases.DSAA === 0 });

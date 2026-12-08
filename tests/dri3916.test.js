@@ -14,7 +14,7 @@ test('2025 : DRI (DSAE, DSEC 61 650 €, DSAA 0) et 3916 (Binance, case 8UU) = d
   assert.deepEqual([c.bas, c.haut, c.validee], [20238, 29017, false]);
   assert.deepEqual(c.lignes.map((l) => l.compte).sort(), ['637180', '644000', '646100']);
   assert.deepEqual(c.douteux.map((l) => l.compte), ['646200', '646210', '646220']);
-  // la case 1GB (27 655 €) tombe dans la fourchette : la règle n'oublie pas de compte
+  // garde-fou minimal seulement (le haut n'est pas sous 1GB) : il ne prouve pas que la règle est complète (règle pas validée)
   assert.ok(!x.dri.points.some((p) => /règle de calcul de la DSEC à revoir/.test(p.titre)));
   // 61 650 € déposés : hors fourchette, rouge et dit (au moins 32 633 € d'écart), jamais corrigé
   assert.deepEqual([...x.dri.controles, ...x.d3916.controles].filter((k) => !k.ok).map((k) => k.nom), ['DSEC déposée (61650 €) dans le calcul sur les comptes FCI (entre 20238 € et 29017 €)']);

@@ -257,7 +257,7 @@
       ${[...r.points, ...t.points].map((p) => `<p class="sous">• ${esc(p.titre)} : ${esc(p.detail)}</p>`).join('')}
       ${(r.aCollecter || []).map((c) => `<p class="sous">📥 À collecter : ${esc(c.quoi)} : ${esc(c.ou)}.</p>`).join('')}
       ${ko.length ? `<p class="sous">❌ ${ko.map((c) => esc(c.nom)).join(' ; ')}</p>` : ''}
-      ${!ko.length && r.controles.length ? `<p class="sous">DRI vraisemblable (${r.controles.map((c) => esc(c.nom)).join(' ; ')}) : ${r.dsecCalculee && r.dsecCalculee.validee ? 'DSEC comparée aux comptes' : 'règle de calcul de la DSEC pas encore validée'} (pas vert).</p>` : ''}
+      ${!ko.length && r.controles.length ? `<p class="sous">DRI vraisemblable (${r.controles.map((c) => esc(c.nom)).join(' ; ')}) : ${!r.dsecCalculee ? 'pas de calcul sur les comptes à comparer' : r.dsecCalculee.validee ? 'DSEC comparée aux comptes' : 'règle de calcul de la DSEC pas encore validée'} (pas vert).</p>` : ''}
       ${!ko.length && t.controles.length ? `<p class="sous">${t.source ? `✅ 3916 comparé : cases comparées : ${t.controles.map((c) => esc(c.nom)).join(' ; ')}.` : 'Pas encore de 3916 déposé à comparer (pas vert).'}</p>` : ''}</section>`;
   }
 
