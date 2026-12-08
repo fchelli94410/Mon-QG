@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PRENOM } from '../api/_config.js';
 import { maJournee } from '../api/_coeur/regles.js';
-import { accueil, texteJournee, momentParis, chiffre, prochainRdv, classesReglages, mettreEnFile, viderFile, squeletteAccueil, etatErreur, decalage, ligneTache, etiquetteCase } from '../public/accueil.js';
+import { accueil, texteJournee, momentParis, chiffre, prochainRdv, classesReglages, mettreEnFile, viderFile, squeletteAccueil, etatErreur, decalage, ligneTache, etiquetteCase, garderJour, dernierJour, oublierJour, luLeTexte } from '../public/accueil.js';
 import { manqueAccueil } from '../api/_coeur/accueilVue.js';
 import { messageErreur } from '../public/jour.js';
 
@@ -231,14 +231,38 @@ test('G1, M1, M3, M7, M8 : minuteurs gardés sur la ligne, un seul envoi, Annule
   assert.match(j, /envoyerFile\(\)\.finally\(\(\) => charger\('jour'\)\)/, 'G3 : la file part au démarrage');
 });
 
-test('F10 : un geste refusé (4xx) quitte la file ; 401 et panne réseau restent', async () => {
+test('F10, F-4, F-5 : un geste refusé (4xx) quitte la file ; au 1er 401, panne ou 5xx, arrêt et ordre gardé', async () => {
   const m = new Map();
   const st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) };
-  for (const id of ['a', 'b', 'c', 'd']) mettreEnFile({ action: 'faite', id }, st);
-  const err = { a: 404, b: 401, c: 422 };
-  const n = await viderFile(async (corps) => { if (corps.id in err) throw Object.assign(new Error('refus'), { status: err[corps.id] }); }, st);
-  assert.equal(n, 1);
-  assert.deepEqual(JSON.parse(m.get('qg_file')).map((x) => x.id), ['b'], '404 et 422 retirés, 401 gardé');
+  const ids = () => JSON.parse(m.get('qg_file')).map((x) => x.id);
+  for (const id of ['a', 'b', 'c', 'd', 'e']) mettreEnFile({ action: 'faite', id }, st);
+  const err = { a: 404, c: 422, d: 401 };
+  const vus = [];
+  let n = await viderFile(async (corps) => { vus.push(corps.id); if (corps.id in err) throw Object.assign(new Error('refus'), { status: err[corps.id] }); }, st);
+  assert.equal(n, 1); assert.deepEqual(vus, ['a', 'b', 'c', 'd'], 'arrêt au 1er 401 : e n’est pas tenté');
+  assert.deepEqual(ids(), ['d', 'e'], '404 et 422 retirés, le 401 et la suite gardés');
+  // panne réseau (sans statut) puis 503 : arrêt, rien n'est renvoyé après un échec ; un geste ajouté pendant l'envoi passe après
+  for (const [panne, suite] of [[{}, 'x'], [{ status: 503 }, 'y']]) {
+    m.set('qg_file', '[]'); for (const id of ['p', 'q', 'r']) mettreEnFile({ action: 'faite', id }, st);
+    vus.length = 0;
+    n = await viderFile(async (corps) => { vus.push(corps.id); if (corps.id === 'q') { mettreEnFile({ action: 'faite', id: suite }, st); throw Object.assign(new Error('panne'), panne); } }, st);
+    assert.equal(n, 1); assert.deepEqual(vus, ['p', 'q']); assert.deepEqual(ids(), ['q', 'r', suite]);
+  }
+});
+
+test('F-6 : la vue gardée a sa date de lecture, n’est plus utilisée au-delà de 3 jours ; M-2 : « Lu le … à … »', () => {
+  const m = new Map();
+  const st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+  const lu = new Date('2026-12-07T08:05:00Z'); // 9 h 05 à Paris
+  garderJour({ aujourdhui: '2026-12-07' }, st, lu);
+  assert.equal(dernierJour(st, lu.getTime() + 2 * 864e5).d.aujourdhui, '2026-12-07');
+  assert.equal(dernierJour(st, lu.getTime() + 3 * 864e5 + 1), null); assert.equal(m.has('qg_dernier_jour'), false, 'effacée');
+  m.set('qg_dernier_jour', JSON.stringify({ aujourdhui: '2026-12-07' })); // ancien format, sans date
+  assert.equal(dernierJour(st), null);
+  garderJour({ aujourdhui: '2026-12-07' }, st); oublierJour(st); assert.equal(m.has('qg_dernier_jour'), false);
+  assert.equal(luLeTexte(lu.toISOString()), 'Lu le lundi 7 décembre à 9 h 05');
+  assert.match(texte(accueil(vue(), { luLe: lu.toISOString() })), /Hors ligne · Lu le lundi 7 décembre à 9 h 05/);
+  assert.match(lire('public/jour.js'), /oublierJour\(\); connexion\(\)/, 'effacée au 401');
 });
 
 test('F1 : le prochain rendez-vous est celui du jour de Paris, pas encore commencé', () => {
@@ -267,7 +291,9 @@ test('M9, F4 : contrastes (corail des cases ≥ 3:1, gris ≥ 7:1 sur les cartes
   assert.ok(ratio(val('--corail-trait'), '#FFFFFF') >= 3, 'corail des cases ≥ 3:1 sur blanc');
   for (const f of clairs) assert.ok(ratio(val('--gris'), f) >= 7, `gris ≥ 7:1 sur ${f}`);
   for (const f of clairs) assert.ok(ratio(val('--zero'), f) >= 4.5, `« 0 » ≥ 4,5:1 sur ${f}`);
-  const sombre = css.match(/:root\.sombre body\.v4 \{([^}]*)\}/)[1];
-  assert.ok(ratio(val('--gris', sombre), val('--surface', sombre)) >= 7, 'gris sombre ≥ 7:1 sur la surface');
+  // F-1 : en sombre aussi sur les cartes teintées et le pâle (réglage « sombre » et iPhone en sombre)
+  for (const sombre of [css.match(/:root\.sombre body\.v4 \{([^}]*)\}/)[1], css.match(/:root:not\(\.clair\) body\.v4 \{([^}]*)\}/)[1]]) {
+    for (const k of ['--surface', '--fond', '--pale', '--teinte', '--teinte-matin', '--teinte-soir', '--vert-pale', '--accent-pale']) assert.ok(ratio(val('--gris', sombre), val(k, sombre)) >= 7, `gris sombre ≥ 7:1 sur ${k}`);
+  }
   assert.match(css, /\.a4 \.cpt\.zero \.volet b \{ color: var\(--zero\); \}/);
 });

@@ -105,6 +105,8 @@ function anneau(faites, total) {
 const compteur = (cle, n, mot, parle) => `<div class="cpt ${cle}${n === 0 ? ' zero' : ''}" data-cpt="${cle}" role="img" aria-label="${esc(connu(n) ? parle(n) : `${mot} : inconnu`)}">${volet(n)}<span aria-hidden="true">${mot}</span></div>`;
 
 const JOUR_PARIS = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' });
+/** Le jour de Paris (AAAA-MM-JJ) à cet instant : sert aussi à « demain » quand la vue affichée est d'un autre jour (M-1). */
+export const jourParis = (quand = new Date()) => JOUR_PARIS.format(quand);
 /** Le prochain rendez-vous à heure fixe d'aujourd'hui (jour de Paris), pas encore commencé (heure de Paris). */
 export function prochainRdv(rdvs, maintenant = new Date()) {
   const now = minutesDeParis(maintenant), jour = JOUR_PARIS.format(maintenant);
@@ -137,7 +139,7 @@ const ligneAcces = (attr, icone, nom, n) => `<button class="a-ligne" ${attr}>${p
  * @param {any} d la vue « jour » du cœur
  * @param {{ maintenant?: Date }} [o]
  */
-export function accueil(d, { maintenant = new Date() } = {}) {
+export function accueil(d, { maintenant = new Date(), luLe = null } = {}) {
   d = d || {};
   const lignes = Array.isArray(d.lignes) ? d.lignes : [];
   const faitesJour = Array.isArray(d.faites_jour) ? d.faites_jour : null;
@@ -153,7 +155,7 @@ export function accueil(d, { maintenant = new Date() } = {}) {
   return `<div class="a4" data-aujourdhui="${esc(d.aujourdhui || '')}" data-fait="${connu(fait) ? fait : ''}" data-total="${total}" data-prenom="${esc(d.prenom || '')}">`
     + `<div class="nav coin"><button class="rond-b ouvrir-menu" aria-label="Plus d’options" aria-expanded="false" aria-haspopup="menu">${ic('points')}</button>`
     + `<div class="menu" role="menu"><button role="menuitem" data-actualiser>${ic('actualiser')}Actualiser</button><button role="menuitem" data-vue="faire">${ic('liste')}Tout voir</button></div></div>`
-    + `<div class="horsligne" role="status">${ic('nuage')}<span>Hors ligne : tes gestes partiront au retour du réseau.</span></div>`
+    + `<div class="horsligne" role="status">${ic('nuage')}<span>${luLe ? `Hors ligne · ${esc(luLeTexte(luLe))}. Tes gestes partiront au retour du réseau.` : 'Hors ligne : tes gestes partiront au retour du réseau.'}</span></div>`
     + `<p class="date arrive">${esc(dateLongue(d.aujourdhui))}</p>`
     + `<h1 class="titre arrive">${etoile()}<span>Aujourd’hui</span></h1>`
     + `<p class="encourage arrive"><b data-jt>${esc(tb)}</b> <span data-jp>${esc(tp)}</span></p>`
@@ -182,6 +184,14 @@ export function accueil(d, { maintenant = new Date() } = {}) {
     + `<button class="plus" data-ajouter aria-label="Ajouter">${ic('plus')}</button>`
     + '<div class="tirer" aria-hidden="true"><span class="roue"></span></div>'
     + '<div class="annonce" role="status" aria-live="polite"></div></div>';
+}
+
+/** M-2 : « Lu le lundi 7 décembre à 9 h 05 » (heure de Paris), pour la vue gardée sur l'appareil. */
+export function luLeTexte(iso) {
+  const q = new Date(iso);
+  if (Number.isNaN(q.getTime())) return '';
+  const m = minutesDeParis(q);
+  return `Lu le ${dateLongue(jourParis(q)).toLowerCase()} à ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 }
 
 /** Chargement : la forme de l'accueil en gris pâle, sans chiffre (jamais un faux 0). */
@@ -220,20 +230,39 @@ const CLE_FILE = 'qg_file';
 export function mettreEnFile(corps, stockage = globalThis.localStorage) {
   try { const f = JSON.parse(stockage.getItem(CLE_FILE) || '[]'); f.push(corps); stockage.setItem(CLE_FILE, JSON.stringify(f.slice(-50))); return true; } catch { return false; }
 }
-/** Envoie la file ; un geste refusé par le serveur (4xx, sauf 401 connexion) en est retiré, une panne le garde pour plus tard. */
+const lireFile = (stockage) => { try { const f = JSON.parse(stockage.getItem(CLE_FILE) || '[]'); return Array.isArray(f) ? f : []; } catch { return []; } };
+/**
+ * Envoie la file dans l'ordre. Un geste refusé par le serveur (4xx, sauf 401) en est retiré. Au premier 401, panne réseau
+ * ou 5xx, on s'arrête (F-4, F-5) : ce geste et les suivants restent, dans l'ordre, devant ceux ajoutés pendant l'envoi.
+ */
 export async function viderFile(envoyer, stockage = globalThis.localStorage) {
-  let f = [];
-  try { f = JSON.parse(stockage.getItem(CLE_FILE) || '[]'); } catch { f = []; }
-  if (!Array.isArray(f) || !f.length) return 0;
+  const f = lireFile(stockage);
+  if (!f.length) return 0;
   stockage.setItem(CLE_FILE, '[]');
   let n = 0;
-  for (const corps of f) {
-    try { await envoyer(corps); n++; } catch (e) {
+  for (let i = 0; i < f.length; i++) {
+    try { await envoyer(f[i]); n++; } catch (e) {
       const st = Number(e && e.status);
-      if (!(st >= 400 && st < 500 && st !== 401)) mettreEnFile(corps, stockage); // refusé pour de bon : on ne le renvoie plus
+      if (st >= 400 && st < 500 && st !== 401) continue; // refusé pour de bon : on ne le renvoie plus
+      try { stockage.setItem(CLE_FILE, JSON.stringify([...f.slice(i), ...lireFile(stockage)].slice(-50))); } catch { /* plein */ }
+      break;
     }
   }
   return n;
+}
+
+// ---------- M5, F-6 : la dernière vue « jour » lue, gardée 3 jours au plus avec sa date de lecture ----------
+const CLE_JOUR = 'qg_dernier_jour', TROIS_JOURS = 3 * 864e5;
+export const oublierJour = (stockage = globalThis.localStorage) => { try { stockage.removeItem(CLE_JOUR); } catch { /* rien */ } };
+export const garderJour = (d, stockage = globalThis.localStorage, lu = new Date()) => { try { stockage.setItem(CLE_JOUR, JSON.stringify({ lu: lu.toISOString(), d })); } catch { /* plein : tant pis */ } };
+/** { d, lu } ou null (absente, illisible, sans date ou lue il y a plus de 3 jours : alors effacée). */
+export function dernierJour(stockage = globalThis.localStorage, maintenant = Date.now()) {
+  let x = null;
+  try { x = JSON.parse(stockage.getItem(CLE_JOUR) || 'null'); } catch { x = null; }
+  const age = x && x.d && x.lu ? maintenant - new Date(x.lu).getTime() : NaN;
+  if (age >= 0 && age <= TROIS_JOURS) return x;
+  if (x) oublierJour(stockage);
+  return null;
 }
 
 // ---------- effets (dans une page seulement) ----------

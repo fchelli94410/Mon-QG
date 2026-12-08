@@ -258,6 +258,64 @@ try {
     verifier(!!(await pg.$('#contenu .a4 .journee')) && await pg.evaluate(() => document.documentElement.classList.contains('hors-ligne')), 'ouverture hors ligne : dernière journée lue + bande « Hors ligne »');
     await cx.close();
   }
+  // hors ligne simulé : navigator.onLine faux tant que « horsligne » est posé, lectures du cœur coupées
+  const couper = async (pg) => {
+    await pg.evaluate(() => localStorage.setItem('horsligne', '1'));
+    await pg.route('**/api/home?op=coeur*', (r) => r.abort());
+    await pg.reload(); await pg.waitForSelector('#contenu .a4 .journee', { timeout: 15000 }); await pg.waitForTimeout(800);
+  };
+  const rebrancher = async (pg) => {
+    await pg.unroute('**/api/home?op=coeur*');
+    await pg.evaluate(() => { localStorage.removeItem('horsligne'); Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => true }); window.dispatchEvent(new Event('online')); });
+    await pg.waitForTimeout(2000);
+  };
+  const horsLigne = { f: () => { if (localStorage.getItem('horsligne') === '1') Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false }); } };
+  {
+    // M-1 : vue gardée de la veille (ouverture hors ligne le lendemain) : « Plus tard » envoie le vrai demain
+    nouveauMonde(); const { cx, pg, err } = await ouvrir({ init: horsLigne });
+    await pg.evaluate(() => {
+      const x = JSON.parse(localStorage.getItem('qg_dernier_jour'));
+      const moins = (j) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+      x.d.aujourdhui = moins(x.d.aujourdhui); x.d.lignes = x.d.lignes.map((l) => ({ ...l, date: l.date ? moins(l.date) : l.date }));
+      localStorage.setItem('qg_dernier_jour', JSON.stringify(x));
+    });
+    await couper(pg);
+    await pg.$eval(ligneDe('t2'), (e) => e.scrollIntoView({ block: 'center' })); await pg.waitForTimeout(300); // sous la bande « Hors ligne », la ligne peut être plus bas
+    await glisserGauche(pg, 't2');
+    const bandeau = await pg.evaluate(() => document.querySelector('#toast.vu')?.innerText || '');
+    const file = JSON.parse(await pg.evaluate(() => localStorage.getItem('qg_file')) || '[]');
+    verifier(/Reporté à demain/.test(bandeau) && file.length === 1 && file[0].date === ajouterJours(auj, 1),
+      `M-1 vue de la veille : « Plus tard » met ${file[0] && file[0].date} (vrai demain ${ajouterJours(auj, 1)})`);
+    verifier(!err.length, `M-1 : aucune erreur JavaScript ${err.join(' | ')}`);
+    await cx.close();
+  }
+  {
+    // M-2 : retour du réseau sans aucun geste : la vue gardée est relue ; elle disait « Lu le … à … »
+    nouveauMonde(); const { cx, pg, err } = await ouvrir({ init: horsLigne });
+    await couper(pg);
+    const bande = await pg.evaluate(() => document.querySelector('.a4 .horsligne')?.innerText || '');
+    await monde.base.modifier('qg_taches', 't3', { statut: 'faite', fait_le: maintenant }); // faite ailleurs entre-temps
+    await rebrancher(pg);
+    const t3 = !!(await pg.$(ligneDe('t3'))), coupe = await pg.evaluate(() => document.documentElement.classList.contains('hors-ligne'));
+    verifier(/Lu le .+ à \d+ h \d{2}/.test(bande) && !t3 && !coupe && !monde.journal.length,
+      `M-2 retour réseau sans geste : bande « ${bande.replace(/\s+/g, ' ')} », t3 encore affichée ${t3}, envois ${actions() || 'aucun'}`);
+    verifier(!err.length, `M-2 : aucune erreur JavaScript ${err.join(' | ')}`);
+    await cx.close();
+  }
+  {
+    // M-4 : échéance réglée puis appli en arrière-plan pendant les 4 s : un seul envoi tout de suite, file vide
+    nouveauMonde(); const { cx, pg, err } = await ouvrir();
+    const cacher = (h) => pg.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+    await pg.click(ligneDe('e1') + ' .case'); await pg.waitForTimeout(500);
+    await cacher(true); await pg.waitForTimeout(800);
+    const tot = actions();
+    await cacher(false); await pg.waitForTimeout(5000); // au-delà des 4 s du bandeau : le minuteur d'origine ne repart pas
+    const file = await pg.evaluate(() => localStorage.getItem('qg_file'));
+    verifier(tot === 'relance_reponse' && actions() === 'relance_reponse' && (file === null || file === '[]') && (await relanceDe('e1')).statut !== 'ouverte' && !(await pg.$(ligneDe('e1') + ':not(.partie)')),
+      `M-4 arrière-plan pendant les 4 s : envoyé aussitôt (${tot || 'rien'}), en tout ${actions()}, file ${file}, échéance ${(await relanceDe('e1')).statut}`);
+    verifier(!err.length, `M-4 : aucune erreur JavaScript ${err.join(' | ')}`);
+    await cx.close();
+  }
   {
     // F5 : une erreur 500 ne dit pas « Pas de réseau »
     nouveauMonde();

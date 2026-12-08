@@ -4,11 +4,11 @@
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
 import { pageDossiers, lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=4';
-import { accueil, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile } from './accueil.js?v=2';
+import { accueil, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour } from './accueil.js?v=3';
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
-const etat = { vue: 'jour', donnees: null, periode: 'semaine', filtre: null, mois: null, jourChoisi: null };
+const etat = { vue: 'jour', donnees: null, periode: 'semaine', filtre: null, mois: null, jourChoisi: null, cache: null }; // cache : heure de lecture de la vue gardée affichée
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -18,13 +18,17 @@ const dateLongue = (j) => { const d = new Date(j + 'T12:00:00'); return majuscul
 const dateCourte = (j) => { if (!j) return ''; const d = new Date(j + 'T12:00:00'); return `${JOURS[d.getDay()].slice(0, 3)}. ${d.getDate()}/${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const heure = (iso) => { if (!iso || iso.length <= 10) return 'Journée'; const [h, m] = iso.slice(11, 16).split(':'); return `${Number(h)} h${m !== '00' ? ' ' + m : ''}`; };
 const plusJours = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+// M-1 : « demain » vrai même sur une vue d'un autre jour (vue gardée de la veille, onglet resté ouvert après minuit)
+const demainReel = () => { const a = plusJours(etat.donnees.aujourdhui, 1), b = plusJours(jourParis(), 1); return a > b ? a : b; };
 const TITRES = { rdv: 'Agenda', faire: 'Tout voir', faitseul: 'Fait seul', jour: 'Aujourd’hui', programme: 'Programme', mois: 'Mois', projets: 'Dossiers', idees: 'Idées' };
 const DU_JOUR = ['rdv', 'faire', 'faitseul']; // pages qui lisent les mêmes données que l'accueil
 
 // ---------- Échanges avec le serveur ----------
-async function api(params = '', corps) {
-  const r = await fetch(API + params, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin' } : { credentials: 'same-origin' });
-  if (r.status === 401) { connexion(); throw new Error('connexion'); }
+// delai (ms) : la requête est abandonnée au-delà (M-3, envoi de la file) ; l'abandon compte comme une panne réseau
+async function api(params = '', corps, delai) {
+  const ctl = delai && typeof AbortController !== 'undefined' ? new AbortController() : null, t = ctl && setTimeout(() => ctl.abort(), delai);
+  const r = await fetch(API + params, { ...(corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) } : {}), credentials: 'same-origin', ...(ctl ? { signal: ctl.signal } : {}) }).finally(() => clearTimeout(t));
+  if (r.status === 401) { oublierJour(); connexion(); throw Object.assign(new Error('connexion'), { status: 401 }); } // F-6 : la vue gardée part avec la session
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.message || 'Erreur'), { manque: j.manque, status: r.status }); // DON1 : 503 avec « manque »
   return j;
@@ -53,6 +57,7 @@ async function action(corps, message) {
 function toast(message, annuler) {
   if (annuler) cacherRaisons(); // MES1 : la bande « Pourquoi ? » ne cache jamais un bouton Annuler
   const t = $('#toast');
+  if (!t) return; // page de connexion affichée (F-5)
   t.innerHTML = `<span>${esc(message)}</span>${annuler ? '<button id="t-annuler">Annuler</button><i class="decompte" aria-hidden="true"></i>' : ''}`;
   t.classList.add('vu');
   clearTimeout(toast.minuterie);
@@ -142,7 +147,7 @@ export function toutVoir(d) {
 
 // ---------- Écrans ----------
 const VUES = {
-  jour: (d) => accueil(enAttente.size ? { ...d, lignes: (d.lignes || []).filter((l) => !enAttente.has(l.id)) } : d), // échéance réglée pas encore envoyée
+  jour: (d) => accueil(enAttente.size ? { ...d, lignes: (d.lignes || []).filter((l) => !enAttente.has(l.id)) } : d, { luLe: etat.cache }), // échéance réglée pas encore envoyée ; M-2 : « Lu le … » sur la vue gardée
   // REL2 : la liste « Fait seul » avec Annuler, ouverte par l'accès « Fait seul (n) » de l'accueil
   faitseul: (d) => faitSeul(d.fait_seul || []) || '<p class="vide-l">Rien de fait seul ces 7 derniers jours.</p>',
   // Pages ouvertes depuis les liens de l'accueil
@@ -210,13 +215,11 @@ const VUES = {
   }
 };
 
-// M5 (ECR20) : la dernière vue « jour » lue, gardée sur l'appareil pour l'ouverture hors ligne
-const CLE_JOUR = 'qg_dernier_jour';
-const garderJour = (d) => { try { localStorage.setItem(CLE_JOUR, JSON.stringify(d)); } catch { /* plein : tant pis */ } };
-const dernierJour = () => { try { return JSON.parse(localStorage.getItem(CLE_JOUR) || 'null'); } catch { return null; } };
+// M5 (ECR20) : la dernière vue « jour » lue est gardée sur l'appareil (3 jours au plus, public/accueil.js) pour l'ouverture hors ligne
 const accueilAffiche = () => !!$('#contenu .a4:not(.charge) .journee');
 
 async function charger(vue = etat.vue, { garder = false } = {}) {
+  if (!$('#contenu')) return; // page de connexion affichée (F-5)
   etat.vue = vue;
   const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
   document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === onglet)));
@@ -230,13 +233,13 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   try {
     etat.donnees = await api('&vue=' + source + (vue === 'programme' ? '&periode=' + etat.periode : '') + (vue === 'mois' && etat.mois ? '&mois=' + etat.mois : ''));
   } catch (e) {
-    if (e.message === 'connexion') return;
+    if (e.message === 'connexion' || !$('#contenu')) return;
     if (vue === 'jour') {
       // retour sur l'appli (visibilitychange) qui échoue : l'accueil affiché reste, rien n'est effacé
       if (garder && accueilAffiche()) { appliquerReglages(); return; }
       // hors ligne à l'ouverture : la dernière journée lue, avec la bande « Hors ligne »
       const vieux = navigator.onLine === false ? dernierJour() : null;
-      if (vieux) { etat.donnees = vieux; montrer('jour', vieux); appliquerReglages(); return; }
+      if (vieux) { etat.donnees = vieux.d; etat.cache = vieux.lu; montrer('jour', vieux.d); appliquerReglages(); return; }
     }
     // DON1 : une réponse 503 qui dit ce qui manque est montrée seule, sans « Pas de réseau : »
     $('#contenu').innerHTML = vue === 'jour' ? etatErreur(messageErreur(e)) : `<p class="vide-l" role="alert">${esc(messageErreur(e))}</p>`;
@@ -245,11 +248,13 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   }
   const d = etat.donnees;
   if (source === 'jour') garderJour(d);
+  etat.cache = null;
   montrer(vue, d);
   // la synchronisation avec Notion tourne en arrière-plan : on réaffiche quand elle a eu le temps de finir
   if (d.synchro === 'lancee') setTimeout(() => { if (etat.vue === vue) charger(vue); }, 8000);
 }
 function montrer(vue, d) {
+  if (!$('#contenu')) return; // la connexion a pris la page pendant la lecture (F-5)
   // accueil : la date tient lieu de titre (une ligne de moins)
   $('#date').textContent = vue === 'jour' ? '' : dateLongue(d.aujourdhui);
   if (vue === 'jour') $('#titre').textContent = dateLongue(d.aujourdhui);
@@ -373,7 +378,7 @@ function actionsDe(li) {
       return;
     }
     if (a === 'date' || a === 'date-r') {
-      const demain = plusJours(etat.donnees.aujourdhui, 1);
+      const demain = demainReel();
       feuille(`<p class="ft">${esc(titre)}</p><input type="date" id="d" min="${demain}" value="${demain}"><button class="valider" id="ok">Valider</button>`);
       $('#ok').onclick = async () => { const date = $('#d').value; if (!date) return; fermerFeuille(); await action(a === 'date' ? { action: 'deplacer', id, date } : { action: 'relance_reporter', id, date }); charger(); };
       return;
@@ -429,7 +434,7 @@ const revenir = (li) => { li.inert = false; li.classList.remove('partie', 'faite
 async function plusTard(li) {
   const id = li.dataset.id, genre = li.dataset.genre, retard = Number(li.dataset.retard) || 0;
   if (genre === 'echeance' || li.classList.contains('faite') || li.dataset.envoi) return;
-  const auj = etat.donnees.aujourdhui, demain = plusJours(auj, 1);
+  const auj = etat.donnees.aujourdhui, demain = demainReel();
   const avant = li.dataset.date || plusJours(auj, -retard);
   if (avant >= demain) return; // rien ne changerait : jamais « Reporté à demain » pour rien
   li.dataset.envoi = '1';
@@ -448,9 +453,14 @@ async function plusTard(li) {
 }
 
 // M7 : une échéance cochée sur l'accueil : « Échéance réglée · Annuler » 4 s ; elle n'est envoyée qu'après
-// (le serveur n'a pas de retour arrière pour une échéance fermée). Appli quittée pendant les 4 s : le geste part dans la file.
+// (le serveur n'a pas de retour arrière pour une échéance fermée). Appli quittée pendant les 4 s (M-4) : envoyé aussitôt
+// (keepalive : l'envoi survit à la page) ; la file ne sert que si l'envoi échoue ou sans réseau. Jamais les deux.
 const enAttente = new Map();
-export function partirEnAttente() { for (const x of enAttente.values()) { clearTimeout(x.t); mettreEnFile(x.corps); } enAttente.clear(); }
+const envoyerQuandMeme = (corps) => (navigator.onLine === false ? mettreEnFile(corps)
+  : fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin', keepalive: true })
+    .then((r) => { if (r.status === 401 || r.status >= 500) mettreEnFile(corps); }, () => mettreEnFile(corps)));
+let partis = Promise.resolve(); // au retour sur l'appli, la relecture attend ces envois (l'échéance ne réapparaît pas)
+export function partirEnAttente() { partis = Promise.all([...enAttente.values()].map((x) => (clearTimeout(x.t), envoyerQuandMeme(x.corps)))); enAttente.clear(); }
 function regler(li) {
   const id = li.dataset.id, retard = Number(li.dataset.retard) > 0 ? 1 : 0;
   const racine = li.closest('.a4');
@@ -663,21 +673,25 @@ function demarrer() {
   appliquerReglages();
   // ECR20 : les gestes faits hors ligne partent au retour du réseau
   // G3 : aussi au démarrage (avant la première lecture) et au retour sur l'appli, pas seulement à l'événement « online »
+  // M-3 : 5 s au plus par geste ; arrêt au premier échec (l'ordre est gardé, F-4)
   const envoyerFile = async () => {
     if (navigator.onLine === false) return 0;
-    const n = await viderFile((corps) => api('', corps)).catch(() => 0);
+    const n = await viderFile((corps) => api('', corps, 5000)).catch(() => 0);
     if (n) toast(`${n} geste${n > 1 ? 's' : ''} envoyé${n > 1 ? 's' : ''}`);
     return n;
   };
-  window.addEventListener('online', () => envoyerFile().then((n) => { if (n) charger(); }));
+  // M-2 : au retour du réseau, une vue venue de l'appareil est toujours relue (même sans geste en attente)
+  window.addEventListener('online', () => envoyerFile().then((n) => { if (n || etat.cache) charger(); }));
   // 28/11 : chaque ouverture de l'appli lance aussi le tri des mails (le serveur ignore un appel trop rapproché) :
   // la boîte se range même si les robots planifiés ne passent pas
   const trier = () => fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { partirEnAttente(); return; } // une échéance réglée pendant les 4 s ne se perd pas
-    envoyerFile().finally(() => { charger(etat.vue, { garder: true }); trier(); });
+    partis.then(envoyerFile).finally(() => { charger(etat.vue, { garder: true }); trier(); });
   });
   addEventListener('pagehide', partirEnAttente);
+  // M-3 : le squelette tout de suite, jamais un écran vide pendant l'envoi de la file
+  document.body.classList.add('v-jour', 'v4'); if (!$('#contenu').children.length) $('#contenu').innerHTML = squeletteAccueil();
   envoyerFile().finally(() => charger('jour'));
   trier();
 }
