@@ -22,9 +22,9 @@ const jourDe = (date) => { const t = Date.parse(date); return Number.isFinite(t)
 
 /** Dépôt OneDrive (rien n'est écrasé ; même nom et même taille = déjà rangé, autre pièce = conflit). @returns {Promise<'ok'|'deja'|'conflit'>} */
 async function deposerOneDrive(at, chemin, contenu) {
-  const r = await fetch(`${G}/me/drive/root:/${chemin.split('/').map(encodeURIComponent).join('/')}:/content?@microsoft.graph.conflictBehavior=fail`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/octet-stream' }, body: contenu });
+  const r = await fetch(`${G}/me/drive/root:/${chemin.split('/').map(encodeURIComponent).join('/')}:/content?@microsoft.graph.conflictBehavior=fail`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/octet-stream' }, body: contenu, signal: AbortSignal.timeout(15000) });
   if (r.status === 409) { // même nom déjà là : « deja » seulement si c'est la même pièce (même taille lue), sinon conflit (relecture 08/12)
-    const m = await fetch(`${G}/me/drive/root:/${chemin.split('/').map(encodeURIComponent).join('/')}?$select=size`, { headers: { Authorization: 'Bearer ' + at } });
+    const m = await fetch(`${G}/me/drive/root:/${chemin.split('/').map(encodeURIComponent).join('/')}?$select=size`, { headers: { Authorization: 'Bearer ' + at }, signal: AbortSignal.timeout(10000) });
     const t = m.ok ? Number((await m.json()).size) : NaN;
     return t === contenu.length ? 'deja' : 'conflit';
   }
@@ -65,7 +65,8 @@ export async function lireBoiteImap(b, o = {}) {
     for (const uid of lot) {
       if (Date.now() > finA) { bilan.reste += lot.length - lot.indexOf(uid); break; }
       const taille = Number(((await cx.commande(`UID FETCH ${uid} (RFC822.SIZE)`)).map((l) => /RFC822\.SIZE (\d+)/i.exec(l.texte)).find(Boolean) || [])[1]);
-      if (taille > TAILLE_MAX) { bilan.laisses.push({ uid, raison: `trop gros (${Math.round(taille / 1048576)} Mo) : à ranger à la main` }); dernierUid = uid; continue; }
+      if (taille > TAILLE_MAX) { bilan.laisses.push({ uid, raison: `trop gros (${Math.round(taille / 1048576)} Mo) : à ranger à la main` }); dernierUid = uid; await ecrire(cleImap(b.id), { uidvalidity, dernierUid, maj: debut }); continue; }
+      if (Date.now() + (taille > 5e6 ? 20000 : 5000) > finA) { bilan.reste += lot.length - lot.indexOf(uid); break; } // 08/12 : pas le temps de finir ce mail avant la limite : nuit suivante
       const r = await cx.commande(`UID FETCH ${uid} (BODY.PEEK[])`);
       const brut = r.flatMap((l) => l.litteraux)[0];
       if (!brut) throw new Error(`mail ${uid} illisible`);
