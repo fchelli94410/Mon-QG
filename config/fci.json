@@ -1159,6 +1159,10 @@
   "totalAvant": 231038,
   "totalAvantSource": "liasse Fideliance 2025, 2033-B case 360 ; = 2024 - Bilan - FCI.pdf p. 27 (2033-D case 870)",
   "dossierFEC": "02 - Activités Professionnelles/21.FCI/299 - Archives/2026-02-10 - ArchiveFCI0226 - Perso",
+  "tranches": [
+   { "an": 2024, "type": "resultatFiscal", "montant": 43932, "decision": "On garde le déficit 2024 du tableau des déficits (97 708 €), celui que le cabinet a repris dans la liasse 2025 (231 038 € reportables au début de 2025) ; question au cabinet abandonnée (Franck, 08/12/2026)", "source": "liasse Fideliance 2025, 2033-B case 360 = 231 038 € = 133 330 € + 97 708 € (2024 - Bilan - FCI.pdf p. 27, 2033-D cases 982 et 860)" },
+   { "an": 2021, "type": "report", "montant": -22833, "decision": "Écart de report 2020-2021 (22 833 € perdus) abandonné : seul le montant reporté par les liasses compte (Franck, 08/12/2026)", "source": "2021 - Bilan - FCI.pdf p. 26 (2033-D case 982 = 60 081 €)" }
+  ],
   "liasses": [
    {
     "an": 2020,

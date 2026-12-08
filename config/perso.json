@@ -2,6 +2,7 @@
  "version": 1,
   "perCommun": "per_ag2r",
   "gerantCommun": { "salaire": "gerant_fci_salaire", "cotisations": "gerant_fci_cotisations" },
+  "regleDSEC": { "inclus": ["644", "6461", "63718"], "exclus": ["6462"], "source": "notice 2042 DRI TI revenus 2025 (impots.gouv), § 6.3 : rémunérations brutes y compris avantages personnels (cotisations prises en charge par la société), sans déduire les cotisations sociales ni la CSG déductible ; montants exonérés (cotisations Madelin) exclus", "_note": "08/12 (P4) : comptes du plan de la société (grand livre 2025 Fideliance) : 644 rémunération (en 2025 : CSG non déductible seule), 6461 cotisations Urssaf, 63718 CSG déductible, 6462x contrats facultatifs Madelin (AXA, La Mondiale)" },
   "_perCommun": "Ligne de la base commune du plan retraite payé par la société, déduit du revenu de gérant (T13, 07/12)",
   "foncier": { "libelle": "Loyers Montévrain F2 et parking", "pretInterets": "lcl_montevrain_interets", "pretAssurance": "lcl_montevrain_assurance", "lotsClos": ["f2"], "lots": ["f2", "parking"], "_note": "Location nue (revenus fonciers) : libellé, lignes du prêt dans la base commune et lots ; seuls les lotsClos ont été déduits l'année close (T13, 07/12)" },
  "annee2021": {

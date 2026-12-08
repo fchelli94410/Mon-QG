@@ -54,7 +54,7 @@ export const plafondImputation = (b) => (b <= 1000000 ? b : 1000000 + Math.floor
  */
 export function originesDepuisLiasses(liasses) {
   const stock = /** @type {{ an: number, montant: number }[]} */ ([]);
-  const ecarts = /** @type {{ an: number, montant: number, titre: string, detail: string }[]} */ ([]);
+  const ecarts = /** @type {{ an: number, type?: string, montant: number, titre: string, detail: string }[]} */ ([]);
   const reste = () => stock.reduce((t, o) => t + o.montant, 0);
   const ajuster = (/** @type {number} */ d) => { // + : sur la plus ancienne ; - : retiré dans l'ordre d'ancienneté
     if (d > 0) { if (stock.length) stock[0].montant += d; return; }
@@ -63,7 +63,7 @@ export function originesDepuisLiasses(liasses) {
   for (const l of [...liasses].sort((a, b) => a.an - b.an)) {
     const avant = reste(), impute = l.impute || 0, cree = l.cree || 0;
     if (l.debut !== avant) {
-      ecarts.push({ an: l.an, montant: l.debut - avant, titre: `Déficits ${l.an} : report du début (${eurRond(l.debut)}) ≠ fin ${l.an - 1} (${eurRond(avant)})`,
+      ecarts.push({ an: l.an, type: 'report', montant: l.debut - avant, titre: `Déficits ${l.an} : report du début (${eurRond(l.debut)}) ≠ fin ${l.an - 1} (${eurRond(avant)})`,
         detail: `Écart de ${eurRond(l.debut - avant)}${Math.abs(l.debut - avant) <= 1 ? ' (arrondi)' : ' sans explication dans les liasses : à faire expliquer par le cabinet'}. ${l.source || ''}`.trim() });
       ajuster(l.debut - avant);
     }
@@ -76,7 +76,7 @@ export function originesDepuisLiasses(liasses) {
     ajuster(-impute); // ordre d'ancienneté
     if (cree > 0) stock.push({ an: l.an, montant: cree });
     if (l.creeResultatFiscal != null && l.creeResultatFiscal !== cree) {
-      ecarts.push({ an: l.an, montant: cree - l.creeResultatFiscal, titre: `Déficit ${l.an} : ${eurRond(cree)} au tableau des déficits (2033-D) mais ${eurRond(l.creeResultatFiscal)} au résultat fiscal (2033-B, 2065)`,
+      ecarts.push({ an: l.an, type: 'resultatFiscal', montant: cree - l.creeResultatFiscal, titre: `Déficit ${l.an} : ${eurRond(cree)} au tableau des déficits (2033-D) mais ${eurRond(l.creeResultatFiscal)} au résultat fiscal (2033-B, 2065)`,
         detail: `Écart de ${eurRond(cree - l.creeResultatFiscal)} sans explication dans la liasse : à faire expliquer par le cabinet (le montant du tableau des déficits est celui reporté). ${l.source || ''}`.trim() });
     }
     if (l.fin != null && l.fin !== reste()) {
@@ -108,7 +108,9 @@ export function deficitsSuivi(cfg, fecPresents = {}) {
     const avant = origines.filter((o) => o.an != null && o.an <= dernier);
     const somme = avant.reduce((s, o) => s + o.montant, 0);
     // 1 € au plus : arrondi de la liasse, à noter (pas rouge) ; au-delà : écart à expliquer (rouge)
-    for (const e of reconstitution.ecarts) (Math.abs(e.montant) <= 1 ? notes : points).push({ titre: e.titre, detail: e.detail });
+    // 08/12 (S3) : écart tranché par écrit (deficits › tranches : même année, même type, même montant, décision et source) = noté, plus rouge
+    const tranche = (/** @type {any} */ e) => (d.tranches || []).find((/** @type {any} */ t) => t.an === e.an && t.type === e.type && t.montant === e.montant && String(t.decision || '').trim() && String(t.source || '').trim());
+    for (const e of reconstitution.ecarts) { const t = tranche(e); if (t) notes.push({ titre: `${e.titre} : tranché`, detail: `${t.decision} (${t.source})` }); else (Math.abs(e.montant) <= 1 ? notes : points).push({ titre: e.titre, detail: e.detail }); }
     const attendu = Object.fromEntries(reconstitution.origines.map((o) => [String(o.an), o.montant]));
     for (const o of avant) if (attendu[String(o.an)] !== o.montant) points.push({ titre: `Déficit né en ${o.an} : ${eurRond(o.montant)} en configuration, ${eurRond(attendu[String(o.an)] || 0)} d'après les liasses`, detail: o.source || '' });
     for (const o of reconstitution.origines) if (!avant.some((x) => x.an === o.an)) points.push({ titre: `Déficit né en ${o.an} (${eurRond(o.montant)}) absent de la configuration`, detail: 'à ajouter dans deficits › origines' });
