@@ -250,13 +250,14 @@
     return `<section class="bloc"><h2>Indépendants (DRI) et comptes à l’étranger (3916) ${an}</h2><table class="calcul"><tbody>
       <tr><td>DSAE Affilié au régime des indépendants</td><td>${val(r.cases.DSAE)}</td></tr>
       <tr><td>DSEC Rémunération de gérant brute de cotisations</td><td>${val(r.cases.DSEC)}</td></tr>
+      ${r.dsecCalculee ? `<tr><td>DSEC d’après les comptes (${r.dsecCalculee.validee ? 'règle validée' : 'à vérifier'})</td><td>${r.dsecCalculee.bas === r.dsecCalculee.haut ? val(r.dsecCalculee.bas) : `${val(r.dsecCalculee.bas)} à ${val(r.dsecCalculee.haut)}`}</td></tr>` : ''}
       <tr><td>DSAA Dividendes soumis à cotisations</td><td>${val(r.cases.DSAA)}</td></tr>
       <tr><td>8UU Compte à l’étranger</td><td>${val(t.case8UU)}</td></tr>
       ${t.comptes.map((c) => `<tr><td>3916 : ${esc(c.nom)} (${esc(c.type)}${c.ouvert ? `, ouvert en ${c.ouvert}` : ''})</td><td>à déclarer</td></tr>`).join('')}</tbody></table>
       ${[...r.points, ...t.points].map((p) => `<p class="sous">• ${esc(p.titre)} : ${esc(p.detail)}</p>`).join('')}
       ${(r.aCollecter || []).map((c) => `<p class="sous">📥 À collecter : ${esc(c.quoi)} : ${esc(c.ou)}.</p>`).join('')}
       ${ko.length ? `<p class="sous">❌ ${ko.map((c) => esc(c.nom)).join(' ; ')}</p>` : ''}
-      ${!ko.length && r.controles.length ? `<p class="sous">DRI vraisemblable (${r.controles.map((c) => esc(c.nom)).join(' ; ')}) : les cases sont celles de la déclaration, aucun calcul indépendant à comparer (pas vert).</p>` : ''}
+      ${!ko.length && r.controles.length ? `<p class="sous">DRI vraisemblable (${r.controles.map((c) => esc(c.nom)).join(' ; ')}) : ${!r.dsecCalculee ? 'pas de calcul sur les comptes à comparer' : r.dsecCalculee.validee ? 'DSEC comparée aux comptes' : 'règle de calcul de la DSEC pas encore validée'} (pas vert).</p>` : ''}
       ${!ko.length && t.controles.length ? `<p class="sous">${t.source ? `✅ 3916 comparé : cases comparées : ${t.controles.map((c) => esc(c.nom)).join(' ; ')}.` : 'Pas encore de 3916 déposé à comparer (pas vert).'}</p>` : ''}</section>`;
   }
 
