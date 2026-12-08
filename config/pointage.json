@@ -333,7 +333,7 @@
  "noteRechercheMails": "08/12 : mot cherché dans Outlook (api/_compta_cibler.js) quand le libellé bancaire abrège le marchand : abrégé → mot écrit dans les mails",
  "rechercheMails": {"amzn": "amazon", "amz": "amazon"},
  "noteRechercheMailsSans": "08/12 (Franck, « go » 19 h 38) : débits jamais cherchés dans les mails : ils se justifient par un contrat, un échéancier ou un avis (impôts, taxes, cotisations, prêts, assurances). Chèques et retraits d'espèces aussi (le relevé ne dit pas à qui). Les fournisseurs à contrat (5e élément true de fournisseurs) sont aussi écartés. Ils restent « à justifier » tant que le pointage ne lit pas leur échéancier.",
- "rechercheMailsSans": {"re": "^\\s*(?:ch[eè]que|chq|cheq)\\b|\\bremise ch|retrait|\\bdab\\b|esp[eè]ces|imp[oô]ts?|dgfip|tr[ée]sor public|finances publiques|urssaf|\\btaxes?\\b|cotisations? (?:sociales|urssaf|retraite|madelin)|[ée]ch[ée]ance pr[eê]t|pr[eê]t immo|remboursement pr[eê]t|assurance|mutuelle|pr[ée]voyance", "f": "i"},
+ "rechercheMailsSans": {"re": "\\b(?:ch[eè]que|chq|cheq)(?=[\\s.:#n°]*\\d)|^\\s*(?:ch[eè]que|chq|cheq)\\b|\\bremise (?:de )?(?:ch[eè]ques?|chq)\\b|\\bretraits?\\b|\\bdab\\b|\\b(?:retrait|versement)s? (?:d.)?esp[eè]ces\\b|imp[oô]ts?|dgfip|tr[ée]sor public|finances publiques|urssaf|\\btaxes?\\b|cotisations? (?:sociales|urssaf|retraite|madelin)|[ée]ch[ée]ance pr[eê]t|pr[eê]t immo|remboursement pr[eê]t|assurance|mutuelle|pr[ée]voyance", "f": "i"},
  "comptesMixtes": {
   "re": "^(N26|Soci[ée]t[ée] G[ée]n[ée]rale|Trade Republic|FCI)",
   "f": ""
