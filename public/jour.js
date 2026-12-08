@@ -3,6 +3,7 @@
 // Un appui sur un compteur ouvre sa page. Onglets en bas : Programme (actions, échéances, relances par semaine, mois,
 // année ou sans date), Dossiers et Idées (groupes repliables).
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur).
+import { creerDictee, entreeValide } from './micro.js?v=1';
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
@@ -250,8 +251,9 @@ async function charger(vue = etat.vue) {
 }
 
 // ---------- Feuille d'actions (appui sur une ligne) ----------
-function feuille(html) { $('#toast').classList.remove('vu'); $('#feuille').innerHTML = html; $('#feuille').hidden = false; $('#fond').hidden = false; }
-function fermerFeuille() { $('#feuille').hidden = true; $('#fond').hidden = true; }
+let dicteeOuverte = null; // la dictée de la feuille ouverte : arrêtée quand la feuille change ou se ferme
+function feuille(html) { dicteeOuverte?.arreter(); dicteeOuverte = null; $('#toast').classList.remove('vu'); $('#feuille').innerHTML = html; $('#feuille').hidden = false; $('#fond').hidden = false; }
+function fermerFeuille() { dicteeOuverte?.arreter(); dicteeOuverte = null; $('#feuille').hidden = true; $('#fond').hidden = true; }
 
 // 03/12 (Franck) : un mail s'ouvre dans l'appli Outlook, jamais dans Outlook web.
 // PC Windows : Outlook du PC (via Mon QG, voir api/_outlookpc.js). Téléphone : appli Outlook
@@ -386,7 +388,7 @@ async function faite(li) {
 function ajouter() {
   feuille(`<p class="ft">Ajouter</p><p class="exemple">Écris ou dicte : « rdv demain 15 h dentiste », « appeler le plombier vendredi », « relance l’agence dans 5 jours »</p>
   <form id="fa">${champDicte('texte', 'Tâche, rendez-vous ou relance')}<button class="valider">Ajouter</button></form>`);
-  // le micro s'ouvre tout de suite ; quand Franck se tait, la phrase part toute seule (V1, V4)
+  // le micro s'ouvre tout de suite et écoute jusqu'à « Fini » (ORA1) : « Fini » ajoute la phrase
   brancherDicte('texte', { auto: true, quandFini: () => $('#fa').requestSubmit() });
   $('#fa').onsubmit = async (e) => {
     e.preventDefault();
@@ -400,30 +402,43 @@ function ajouter() {
 
 // ---------- Écrire ou dicter ----------
 // Champ de texte + bouton micro. Le micro utilise la dictée du navigateur quand elle existe ; sinon il reste le micro
-// du clavier de l'iPhone (dans le champ).
+// du clavier de l'iPhone (dans le champ). ORA1 : l'écoute dure jusqu'à « Fini », une pause ne coupe pas (public/micro.js).
 function champDicte(id, aide) {
-  return `<div class="dicte"><textarea id="${id}" rows="2" autocomplete="off" placeholder="${esc(aide)}"></textarea><button type="button" class="micro" id="${id}-micro" aria-label="Dicter"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>`;
+  return `<div class="dicte"><textarea id="${id}" rows="2" autocomplete="off" placeholder="${esc(aide)}"></textarea><button type="button" class="micro" id="${id}-micro" aria-label="Dicter"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button type="button" class="fini" id="${id}-fini" hidden>Fini</button></div>`;
 }
 function brancherDicte(id, { auto = false, quandFini = null } = {}) {
   const champ = $('#' + id);
   const micro = $('#' + id + '-micro');
+  const boutonFini = $('#' + id + '-fini');
   setTimeout(() => champ.focus(), 50);
-  champ.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); champ.form.requestSubmit(); } });
+  let dictee = null;
+  // Entrée ne valide pas une dictée (spec É9) ; hors dictée, Entrée valide comme avant
+  champ.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.shiftKey) return;
+    e.preventDefault();
+    if (entreeValide(e, dictee?.enCours)) champ.form.requestSubmit();
+  });
   const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Reco) { micro.onclick = () => { champ.focus(); toast('Touche le micro du clavier pour dicter'); }; return; }
-  let reco = null;
-  micro.onclick = () => {
-    if (reco) { reco.stop(); return; }
-    reco = new Reco();
-    reco.lang = 'fr-FR';
-    reco.interimResults = true;
-    const avant = champ.value ? champ.value.trim() + ' ' : '';
-    reco.onresult = (e) => { champ.value = avant + [...e.results].map((r) => r[0].transcript).join(''); };
-    reco.onend = () => { reco = null; micro.classList.remove('ecoute'); if (quandFini && champ.value.trim()) quandFini(); };
-    reco.onerror = () => { reco = null; micro.classList.remove('ecoute'); toast('Dictée indisponible : utilise le micro du clavier'); };
-    micro.classList.add('ecoute');
-    reco.start();
-  };
+  let envoyerApres = false;
+  dictee = creerDictee({
+    Reco,
+    quandTexte: (t) => { champ.value = t; },
+    quandEcoute: (oui) => { micro.classList.toggle('ecoute', oui); boutonFini.hidden = !oui; },
+    quandFini: (t) => { champ.value = t; if ((quandFini || envoyerApres) && t.trim()) { if (quandFini) quandFini(); else champ.form.requestSubmit(); } envoyerApres = false; },
+    quandErreur: () => toast('Dictée indisponible : utilise le micro du clavier'),
+    continuer: () => champ.isConnected && !$('#feuille').hidden, // feuille fermée : on n'écoute plus
+  });
+  // le bouton du formulaire pendant la dictée = « Fini » (le dernier mot n'est pas perdu), puis la validation
+  champ.form.addEventListener('submit', (e) => {
+    if (!dictee.enCours) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    envoyerApres = true;
+    dictee.fini();
+  });
+  dicteeOuverte = dictee;
+  boutonFini.onclick = () => dictee.fini();
+  micro.onclick = () => { if (dictee.enCours) dictee.fini(); else dictee.demarrer(champ.value); };
   if (auto) micro.onclick();
 }
 
