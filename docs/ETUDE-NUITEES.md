@@ -161,3 +161,11 @@ Pourquoi cette partie : la source des nuits Airbnb a changé trois fois le 07/12
 
 ### Recommandation
 Abandonner le rapport PDF Airbnb pour les nuits. Compteur bâti sur des listes de séjours datés seulement (Cleerz pour Courbevoie ; exports Airbnb et Booking pour Saint-Maurice, lus seulement après contrôle d'un vrai fichier). Tant qu'un export manque, le mois est « incomplet » avec le fichier à fournir.
+
+### Mise à jour du 08/12/2026 : exports Airbnb déposés par le robot du PC
+Fichiers lus : `LMNP26/Saint-Maurice/Airbnb - Montant payé - toutes dates (export 2026-12-08).csv` (297 lignes) et `Airbnb - À venir (export 2026-12-08).csv`.
+- Une ligne « Réservation » par séjour : code, statut, **Date de début**, **Date de fin**, **Nuits**, logement. Dates au format **mois/jour/année** (preuve : HMNTAH3WDR « 12/02/2026 » = arrivée le 2 décembre, comme le mail Airbnb du 01/10 ; HMC4M2AE5H « 04/15/2026 → 04/18/2026, 3 nuits » = rapport Cleerz d'avril 15/04 → 18/04, 3 nuits).
+- Lignes à ne pas compter comme séjours : « Payout », « Régularisation de la résolution », « Versement de résolution » (même code qu'une réservation déjà listée).
+- Saint-Maurice (« Cosy / Porte De Paris / Parc Floral / Parking ») en 2026 : HMTQPSF5Q5 du 01/01 au 04/01 (3 nuits, courte durée ; revenu brut 439 € = rapport PDF Airbnb de janvier, 2 sources d'accord) et HMNTAH3WDR du 02/12/2026 au 02/02/2027 (62 nuits, plus de 30 : hors courte durée).
+- **Limite trouvée** : le séjour HMB2WFJ34C (10 → 12/04/2026, « Active » chez Cleerz, Courbevoie) n'est pas dans l'export « Montant payé ». L'export ne suffit donc pas seul pour Courbevoie : là, le rapport Cleerz reste la source. Pour Saint-Maurice (annonce de Franck, versements à Franck), contrôle par le revenu du rapport PDF Airbnb de chaque mois et par le DAC7 de janvier.
+- Annonce « Charmant T1 type loft Proche La Défense/Paris » = Courbevoie (mêmes codes que le rapport Cleerz « PRS - T1 Paix - Chelli »).
