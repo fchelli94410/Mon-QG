@@ -4,17 +4,17 @@
 |---|---|---|---|---|
 | 2.0 | 05/12/2026 | **validée par Franck le 05/12/2026** (figée ; tout changement passe par une demande de changement) | v1 du 05/12 (même fichier), `LMNP-CAHIER-DES-CHARGES`, `PLAN-COLLECTE-SANS-TROU` (archivés, voir § 7) | — |
 
-Cadre : `docs/CADRAGE-COMPTA.md` v1.0 (validé le 05/12/2026). Décisions : `docs/DECISIONS.md`.
+Cadre : `docs/CADRAGE-COMPTA.md` v1.0 (validé le 05/12/2026), v1.1 proposée par DC32 (budget). Décisions : `docs/DECISIONS.md`.
 **Rien ne se code s'il n'est pas écrit ici.** Toute idée nouvelle reçoit un numéro et une priorité ici, puis suit le cycle.
 
 ---
 
 ## Synthèse d'une page (c'est elle que Franck signe)
 
-- **101 exigences** (hors « pas maintenant »), une idée chacune, chacune avec sa source, sa priorité, son critère d'acceptation et son test.
+- **113 exigences** (hors « pas maintenant »), une idée chacune, chacune avec sa source, sa priorité, son critère d'acceptation et son test.
 - **Déjà faites (Code et Réel verts) : 21**, dont les 4 déclarations 2025 refaites à l'euro près. Rien n'est refait.
-- **Avec du travail restant : 74**, estimé à **76 jours de travail de Claude** (les autres attendent seulement une date ou un papier).
-- **Indispensables (« Must ») : 41,5 jours sur 76, soit 55 %** (règle : 60 % au plus). Si le temps manque, on
+- **Avec du travail restant : 86**, estimé à **85,5 jours de travail de Claude** (les autres attendent seulement une date ou un papier).
+- **Indispensables (« Must ») : 48,5 jours sur 85,5, soit 57 %** (règle : 60 % au plus). Si le temps manque, on
   coupe dans les « Should » et « Could », jamais dans les « Must ».
 - Les plus gros morceaux restants, dans l'ordre :
   1. **Collecte complète** des papiers 2026 pour les 4 (lecture du contenu, boîte d'arrivée, banque qui juge).
@@ -23,6 +23,7 @@ Cadre : `docs/CADRAGE-COMPTA.md` v1.0 (validé le 05/12/2026). Décisions : `doc
   4. **Règles par année** et **registre 39 C bien par bien** (loi de finances 2027).
   5. **Comptes annuels et décision d'approbation** des sociétés.
   6. **Compteur des 30 nuits** et **journal H1 à H4** (critères 2 et 3 de « terminé »).
+- **Budget et services extérieurs (DC32, 08/12/2026)** : maximum gratuit, d'abord par l'abonnement Claude ; 0 € de services payants en plus sans accord de Franck ; une exigence par service (qui paie, coût, secours essayé, alerte avant le vide, panne jamais verte) ; 3 options comparées avant chaque chantier (BUD1, SRV1 à SRV8, MET1 : 10 exigences dont 5 Must).
 - Une exigence n'est « faite » que si ses deux colonnes sont vertes : **Code** (fonction + test) et **Réel**
   (vérifiée sur tes vraies données).
 
@@ -198,6 +199,23 @@ liées : T9, SUI2, SUI3.
 | V8 | Contrôle du contrôle : chaque mois, 10 informations « vérifiées » tirées au hasard sont revérifiées par un second moyen ; règles de chaque site relues au moins tous les 12 mois ; formats contrôlés (SIRET 14 chiffres, IBAN, e-mail, date, montant à 2 décimales) ; test mensuel de restauration d'une sauvegarde ; relecture indépendante du code de contrôle avant chaque mise en ligne ; audit des angles morts (pour chaque donnée : d'où elle vient, qui la fournit, que se passe-t-il si elle manque, quel test le prouve) à chaque nouveauté (site, bien, loi, plateforme qui change son export) sur cette nouveauté seulement, et audit complet de toutes les exigences une fois par an avant les déclarations (décision de Franck du 07/12/2026, DC25) | S | F (prompt du 06/12) | une valeur hors format est refusée ; un tirage mensuel est tracé | à écrire : tests/controle-du-controle.test.js | à faire | à faire | 1 |
 | V9 | Chaque donnée d'entrée de chaque exigence a un collecteur écrit et prouvé : robot PC, robot GitHub, serveur (API, Outlook, OneDrive) ou Franck ; par défaut l'outil la récupère seul (site + validation de Franck par code, API, mail, export) ; « Franck à la main » seulement si impossible autrement, avec la raison ; une donnée attendue dans un dossier sans code qui l'y dépose est un trou et bloque la signature de l'exigence ; audit complet le 07/12/2026 (docs/AUDIT-COLLECTE-2026-12-07.md), puis à chaque nouveauté (V8) | M | F (07/12) | chaque donnée de la matrice a son collecteur et son fichier de code | à écrire | à faire | à faire | 2 |
 
+### 4.10 Services extérieurs, budget et choix de méthode (DC32, 08/12/2026)
+
+Règle commune aux exigences SRV (décision D23) : pour chaque service, la ligne dit **qui paie et sur quel compte**, le **coût mesuré** (lu sur une facture, une console ou un relevé, jamais estimé : sinon « à relever »), une **méthode de secours essayée pour de vrai** qui ne dépend ni du même portefeuille ni du même quota, une **alerte à Franck avant le vide** et **ce que l'outil affiche pendant la panne**. Seuils d'alerte communs : crédit prépayé = alerte quand il reste moins de 20 % du dernier rechargement ou moins de 7 jours au rythme des 7 derniers jours ; quota gratuit (par minute, jour ou mois) = alerte à 80 % consommé, et au premier refus « quota dépassé » (429) de la journée ; l'alerte part dans le résumé du jour (V4) avec le service, le reste et la date de vide prévue. Pendant une panne : statut « contrôle impossible » (V2) avec « en panne : <cause> depuis le <date> », compteur des tâches en attente, jamais vert ni « 0 à faire » ; le secours prend le relais seul et le dit. Source des coûts : factures et consoles des fournisseurs (collectées par COL14) ; source des quotas : réponses des API (en-têtes et codes d'erreur) relevées par le code qui les appelle.
+
+| N° | Exigence | Prio | Source | Critère d'acceptation | Test | Code | Réel | Effort |
+|---|---|---|---|---|---|---|---|---|
+| BUD1 | Budget : le maximum se fait gratuitement, d'abord par l'abonnement Claude de Franck (20 € par mois, décision du 03/11/2026), puis par les offres gratuites (Vercel gratuit selon CLAUDE.md ; pour Gemini, Supabase, GitHub et Notion, formule et coût à relever sur leur page de facturation, SRV1 à SRV8) ; budget des services payants en plus de l'abonnement : **0 € par mois** tant que Franck n'a pas accepté un service proposé ; un service payant n'est proposé que si le gratuit ne suffit pas, avec son coût mesuré par mois, ce qu'il apporte et ce que perd l'option gratuite ; chaque service accepté est ajouté au tableau du budget du cadrage (§ 7 : service, compte qui paie, plafond mensuel, date de l'accord) ; dépense du mois relevée chaque mois et comparée au plafond | M | F (03/11 et 08/12, D23) | une clé ou un service payant présent dans la configuration sans ligne acceptée dans le tableau du budget fait échouer les tests ; une dépense du mois au-dessus du plafond déclenche une alerte | à écrire (étape 5) | à faire | à faire | 0,5 |
+| SRV1 | Gemini (Google AI Studio, clé `GEMINI_API_KEY`, modèles Gemini et Gemma : tri des mails, lecture des papiers, résumés, voix) : offre gratuite visée ; facturation Google : à vérifier sur la console Google ; compte Google qui porte la clé : à relever ; coût mesuré : à relever chaque mois sur la page de facturation ; secours : une voie hors du quota Google (candidate : Claude par l'abonnement, SRV3), car un autre modèle du même quota tombe en même temps (`api/_secours.js` essaie aujourd'hui les autres modèles Gemini et Gemma : à changer après l'accord prévu par D24) ; alerte au 1er refus 429 du jour et à 80 % du quota du jour ; panne vue la nuit du 07 au 08/12/2026 (429 sur tous les modèles, Gemma 503 ; source : bilan du robot des fiches noté dans la mémoire du projet le 08/12 à 0 h 50) | M | F (panne du 08/12) | quota épuisé simulé : le travail passe au secours, l'écran montre « Gemini en panne : quota du jour » et le nombre de papiers en attente, aucune case ne passe au vert | à écrire (étape 5) | à faire | à faire | 0,5 |
+| SRV2 | Claude par clé API (console.anthropic.com, `ANTHROPIC_API_KEY`, utilisée par `api/_pieces.js`) : compte séparé de l'abonnement Claude, formule à relever sur la console ; contraire à la décision du 03/11/2026 (« clé Anthropic payante coupée partout ») : par défaut **non utilisée** (BUD1) ; réactivée seulement après accord de Franck, avec un plafond mensuel inscrit au budget ; si réactivée : coût mesuré chaque mois sur la console, alerte sous 20 % du dernier rechargement ou 7 jours de reste ; panne vue la nuit du 07 au 08/12/2026 (crédit vide ; même source que SRV1) | M | F (panne du 08/12, D23) | clé absente ou crédit vide : la lecture passe au secours sans perte, l'écran dit « crédit vide », jamais vert ; tant qu'aucun accord n'est écrit au budget, la clé n'est appelée par aucun code | à écrire (étape 5) | à faire | à faire | 0,5 |
+| SRV3 | Claude par l'abonnement de Franck (jeton `CLAUDE_CODE_OAUTH_TOKEN`, robots GitHub `mails-claude`, `maintenance`, `methode-franck`, `test-mail-claude`) : payé par l'abonnement Claude (20 € par mois, compte qui paie : à relever sur la facture), coût en plus pour les robots : à relever ; limite d'usage de l'abonnement pour un usage automatique : à relever ; voie candidate pour lire les papiers quand Gemini ne suffit pas, à comparer selon D24 et à accepter par Franck avant d'être branchée ; secours : Gemini (SRV1, offre gratuite visée, à vérifier) ; secours essayé pour de vrai sur 10 vrais papiers avant d'être déclaré « fait » ; alerte au premier refus pour limite d'usage et quand le jeton expire dans moins de 30 jours | M | F (08/12, D23) | jeton expiré ou limite atteinte simulés : alerte à Franck, travail repris par Gemini ou mis « en attente » visible ; essai réel sur 10 papiers noté dans DECISIONS.md | à écrire (étape 5) | à faire | à faire | 1 |
+| SRV4 | Vercel (hébergement de l'appli) : offre gratuite (CLAUDE.md : 100 mises en ligne par jour au plus, sinon 24 h bloquées ; `vercel.json` : 60 s par appel) ; compte : à relever ; coût mesuré : 0 € attendu (offre gratuite), à prouver chaque mois ; secours : la branche recette regroupe les lots (une mise en ligne par lot) ; export complet lisible sans Vercel (CON2) ; alerte à 80 mises en ligne dans la journée ; pendant une panne : « appli hors ligne depuis le <date> » dans le résumé du jour | S | F (D05) | 80 mises en ligne simulées dans la journée : alerte ; appli hors ligne : l'export complet reste lisible | à écrire (étape 5) | à faire | à faire | 0,5 |
+| SRV5 | Supabase (base de données) : formule et compte qui paie à relever sur la page de facturation ; coût mesuré chaque mois ; secours : sauvegarde restaurée chaque nuit (T5) et export complet (CON2) ; alerte à 80 % de la place ou du quota de la formule | S | F | quota à 80 % simulé : alerte ; base injoignable : écrans « contrôle impossible », jamais vert | à écrire (étape 5) | à faire | à faire | 0,5 |
+| SRV6 | GitHub Actions (robots de nuit, recette) : compte `fchelli94410`, formule et minutes incluses à relever ; coût mesuré : à relever chaque mois ; secours : robot du PC de Franck (`pc/`) pour les robots qui peuvent y tourner ; alerte à 80 % des minutes du mois ; un robot qui n'a pas tourné est vu par le contrôle quotidien (V4) et son écran passe « contrôle impossible » | S | F | minutes à 80 % simulées : alerte ; robot non lancé : alerte le lendemain matin | à écrire (étape 5) | à faire | à faire | 0,5 |
+| SRV7 | Microsoft 365 (Outlook, OneDrive par Microsoft Graph) : montant, compte qui paie et coût éventuel de Microsoft Graph pour l'appli : à relever sur la facture ; secours : dernière copie lue gardée dans la base, mails relus au passage suivant ; alerte quand le secret de l'application Microsoft expire dans moins de 30 jours ou au 2e refus d'accès de suite | S | F | secret expiré simulé : alerte 30 jours avant ; panne : « boîte non lue depuis le <date> » (COL15), jamais vert | à écrire (étape 5) | à faire | à faire | 0,5 |
+| SRV8 | Notion (journal, relances) : formule et compte qui paie à relever ; coût mesuré chaque mois ; secours : journal gardé dans la base de Mon QG (mémoire) ; alerte au 2e refus d'accès de suite ; pendant la panne : « journal non écrit dans Notion depuis le <date> », écritures en attente comptées | S | F | Notion injoignable simulé : écriture gardée et rejouée, alerte au 2e échec | à écrire (étape 5) | à faire | à faire | 0,5 |
+| MET1 | Choix de méthode : avant chaque chantier, au moins 3 façons de faire comparées, dans l'ordre fiabilité, puis vitesse, puis coût (qui paie et combien par mois) ; choix, options écartées et coût notés dans `docs/DECISIONS.md` et dits à Franck en une ligne ; comparaison refaite dès qu'une méthode tombe en panne, avant de réparer ; toute nouvelle méthode ou tout changement de méthode attend l'accord de Franck | M | F (07/12, 08/12, D24) | un chantier sans ligne de comparaison (3 options, coût) dans DECISIONS.md n'est pas relu « bon » ; une méthode changée sans accord écrit de Franck est classée GRAVE à la relecture | à écrire (étape 5) | à faire | à faire | 0,5 |
+
 ### 4.9 Pas maintenant (W)
 
 | N° | Exigence | Raison |
@@ -207,20 +225,22 @@ liées : T9, SUI2, SUI3.
 | W3 | Clients, devis et factures émises par FCI | hors périmètre ; émission électronique obligatoire au 1/09/2027 : à rouvrir avant |
 | W4 | Version commerciale de Mon QG | hors périmètre |
 
+
 ## 5. Bilan chiffré
 
 | | Nombre | Effort restant (jours) |
 |---|---|---|
-| Must | 57 | 41,5 |
-| Should | 41 | 33 |
+| Must | 64 | 48,5 |
+| Should | 46 | 35,5 |
 | Could | 3 | 1,5 |
-| **Total (hors W)** | **101** | **76** |
-| Part des Must dans l'effort | | **55 %** (≤ 60 %) |
+| **Total (hors W)** | **113** | **85,5** |
+| Part des Must dans l'effort | | **57 %** (≤ 60 %) |
 
-Comptes faits par script sur ce fichier le 05/12/2026, refaits par script le 07/12/2026 après la fusion de DC25 et DC29 et la relecture de DC24 (101 exigences, les nouvelles venues des demandes de changement ; lignes du § 4, colonnes Prio, Code, Réel et Effort). Faites (Code et Réel verts) : 21.
+Comptes faits par script sur ce fichier le 05/12/2026, refaits par script le 07/12/2026 après la fusion de DC25 et DC29 et la relecture de DC24 (101 exigences, les nouvelles venues des demandes de changement ; lignes du § 4, colonnes Prio, Code, Réel et Effort). Refaits par script le 08/12/2026 après DC30, DC31 et DC32 (113 exigences). Faites (Code et Réel verts) : 21.
 
 ## 6. Ordre de travail (après signature, et après les étapes 3 à 5)
 
+0. Urgent après la panne du 08/12 (DC32) : BUD1, SRV1, SRV2, SRV3, MET1.
 1. Must de collecte : COL2, COL4, COL5, COL7.
 2. Must de déclaration : FC1, FC2, L5, L7, P5, P6, P8, R1, R3, S1, S5.
 3. Must de structure : S2 (après décision de Franck à l'étape 4), SEC1, SEC2.
@@ -283,3 +303,4 @@ Chaque faille trouvée en recette devient une demande ici, puis une exigence num
 | DC29 | 07/12/2026 | Les exports Booking et Airbnb, les pages Cleerz, bunq et Trade Republic étaient attendus mais aucun robot ne savait les récupérer : le cahier disait d'où venait chaque donnée, jamais qui allait la chercher | Règle de collecte de chaque donnée, audit complet de la collecte | V9 (nouvelle) |
 | DC30 | 07/12/2026 | Demandé par Franck : l'appli sert sur ordinateur et téléphone, rien ne l'exigeait pour la compta | Chaque écran responsive, vérifié en 390 px et 1440 px | SUI5 (nouvelle) |
 | DC31 | 07/12/2026 | Franck découvre que l'appli contient ses propres valeurs dans le code (années 2025-2026, biens, FCI, Chelsy, Fideliance, son prénom) : le cahier n'exigeait nulle part qu'elle marche pour une autre année ou une autre personne | Exigence d'appli indépendante, surveillée par deux tests (nouveau cas = échec) ; correction en 5 points (années, lieux et fournisseurs, sociétés dans le calcul, pages des sociétés, prénom) | T13 (nouvelle) |
+| DC32 | 08/12/2026 | Panne de la nuit du 07 au 08/12 : le robot des fiches papiers dépendait d'une clé API Claude payée à part (console.anthropic.com, pas l'abonnement Claude), restée sans crédit, et du quota gratuit Gemini, épuisé aussi ; aucune alerte avant le vide, aucun secours essayé ; la clé payante était revenue malgré la décision du 03/11/2026 (« plus aucune dépense en dehors de l'abonnement Claude à 20 € ») | Budget : maximum gratuit, d'abord par l'abonnement Claude, payant seulement proposé avec son coût et accepté par Franck (cadrage § 7, D23) ; une exigence par service extérieur (qui paie, coût mesuré, secours indépendant essayé, alerte chiffrée avant le vide, affichage de panne jamais vert) ; règle de choix de méthode (3 options, fiabilité puis vitesse puis coût, notée dans DECISIONS.md, refaite à chaque panne, accord de Franck, D24) | BUD1, SRV1 à SRV8, MET1 (nouvelles) |
