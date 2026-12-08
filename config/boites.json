@@ -22,9 +22,10 @@
   {
    "id": "fci",
    "adresse": "cf@fci-consulting.fr",
-   "lecture": "non_connectee",
-   "dossiers": [],
-   "consigne": "brancher cf@fci-consulting.fr sur la collecte (transfert vers une adresse lue, ou connexion directe ; réponse du support Hostinger attendue)",
+   "lecture": "imap",
+   "dossiers": [{ "id": "INBOX", "nom": "boîte de réception" }],
+   "imap": { "_note": "Point 9 (07/12/2026, décision de Franck) : boîte séparée d'altedis, lue en IMAP LECTURE SEULE (api/_compta_imap.js) ; mot de passe dans la variable Vercel nommée ici, saisie par Franck, jamais écrite ailleurs.", "serveur": "imap.hostinger.com", "port": 993, "utilisateur": "cf@fci-consulting.fr", "dossier": "INBOX", "variableMdp": "QG_IMAP_FCI_MDP", "depuis": "2026-01-01", "entite": "fci", "nomEntite": "FCI" },
+   "consigne": "saisir le mot de passe de cf@fci-consulting.fr dans Vercel (Settings › Environment Variables › QG_IMAP_FCI_MDP), puis la boîte est lue chaque nuit en lecture seule",
    "sourcesHorsCases": [
     { "nom": "Bolt", "depuis": "2026-12-06" },
     { "nom": "Uber", "depuis": "2026-12-06" }

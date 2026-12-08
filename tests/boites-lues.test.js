@@ -44,7 +44,7 @@ test('COL15 config : altedis lue avec Indésirables, cf@ non connectée, Gmail j
   assert.equal(BOITES.margeJours, 10);
   assert.equal(par.altedis.adresse, 'fchelli@altedis.com');
   assert.deepEqual(par.altedis.dossiers.map((d) => d.id), ['inbox', 'junkemail']);
-  assert.equal(par.fci.adresse, 'cf@fci-consulting.fr'); assert.equal(par.fci.lecture, 'non_connectee');
+  assert.equal(par.fci.adresse, 'cf@fci-consulting.fr'); assert.equal(par.fci.lecture, 'imap'); // point 9 (07/12) : lue en IMAP dès que Franck a saisi le mot de passe dans Vercel
   assert.equal(par.gmail.adresse, 'chellifranck@gmail.com'); assert.equal(par.gmail.lecture, 'jamais');
   const ids = new Set(BOITES.boites.map((b) => b.id));
   for (const d of tousLesDocs()) if (d.boite !== undefined) assert.ok(ids.has(d.boite), `${d.id} : boîte ${d.boite}`);

@@ -54,6 +54,11 @@ Les 3 en même temps, mesurés par l'outil : (1) Ligne d'arrivée à 100 % pour 
 en cours ; (2) 30 nuits de suite sans alerte bloquante ; (3) Franck n'a fait que H1 à H4 sur ces 30 jours. Exigences
 liées : T9, SUI2, SUI3.
 
+Un point (exigence, ligne de LISTE-100) n'est « fait » que quand on l'a VU marcher de bout en bout en production, sur les
+vraies données (décision de Franck du 07/12/2026). Ce qui tourne sur le PC de Franck (robot des factures, coffre, rangement)
+est lancé avec lui, pendant qu'il est là. Les tests automatiques et la lecture des fichiers depuis le serveur ne suffisent
+pas : sans essai réel vu, la colonne « Réel » reste « à voir » et le point n'est pas annoncé fini.
+
 ## 4. Exigences
 
 ### 4.1 Collecte des papiers

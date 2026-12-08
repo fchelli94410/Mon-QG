@@ -90,7 +90,7 @@ export function verifierDocs(docs, ou, boites = null) {
 }
 
 // COL15 (06/12) : boîtes mail lues par la collecte ; chaque boîte a un id unique, une adresse et une lecture connue
-const LECTURES = new Set(['tri', 'non_connectee', 'jamais']);
+const LECTURES = new Set(['tri', 'imap', 'non_connectee', 'jamais']); // imap : point 9 (07/12), lecture seule
 export function verifierBoites(c) {
   const erreurs = [], ids = new Set();
   for (const b of c.boites || []) {
@@ -98,7 +98,8 @@ export function verifierBoites(c) {
     if (ids.has(b.id)) erreurs.push(`boites.json : boîte ${b.id} en double`);
     ids.add(b.id);
     if (!LECTURES.has(b.lecture)) erreurs.push(`boites.json › ${b.id} : lecture « ${b.lecture} » inconnue`);
-    if (b.lecture === 'tri' && !(Array.isArray(b.dossiers) && b.dossiers.length)) erreurs.push(`boites.json › ${b.id} : dossiers lus obligatoires`);
+    if ((b.lecture === 'tri' || b.lecture === 'imap') && !(Array.isArray(b.dossiers) && b.dossiers.length)) erreurs.push(`boites.json › ${b.id} : dossiers lus obligatoires`);
+    if (b.lecture === 'imap') { const i = b.imap || {}; if (!i.serveur || !(Number(i.port) > 0) || !/^[A-Za-z][A-Za-z0-9_]+$/.test(String(i.variableMdp || '')) || !/^20\d\d-\d\d-\d\d$/.test(String(i.depuis || ''))) erreurs.push(`boites.json › ${b.id} : bloc imap incomplet (serveur, port, variableMdp, depuis)`); if (i.motDePasse || i.mdp || i.password) erreurs.push(`boites.json › ${b.id} : mot de passe interdit dans la config`); }
   }
   if (!ids.has(c.principale)) erreurs.push('boites.json : boîte principale inconnue');
   if (!(Number(c.delaiHeures) > 0)) erreurs.push('boites.json : delaiHeures invalide');
