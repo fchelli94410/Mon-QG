@@ -316,8 +316,10 @@ test('Ordre : Franck réordonne les cartes à la main, l’ordre est gardé (T11
   const a = await c.creerTache({ titre: 'Appeler la banque BRED' });
   const b = await c.creerTache({ titre: 'Envoyer les photos Airbnb' });
   await c.creerTache({ titre: 'Lire le contrat Pennylane' });
-  await c.ordonnerTache(b.tache.id, 1);
-  await c.ordonnerTache(a.tache.id, 2);
+  // TAC8 (08/12) : une place à la main = codeOrdre(jour, rang), valable ce jour-là seulement (insertion)
+  const { codeOrdre } = await import('../api/_coeur/regles.js');
+  await c.ordonnerTache(b.tache.id, codeOrdre(JOUR, 0));
+  await c.ordonnerTache(a.tache.id, codeOrdre(JOUR, 1));
   const j = maJournee({ taches: c.base.tables.qg_taches }, JOUR);
   assert.deepEqual(j.lignes.map((l) => l.titre), ['Envoyer les photos Airbnb', 'Appeler la banque BRED', 'Lire le contrat Pennylane']);
 });

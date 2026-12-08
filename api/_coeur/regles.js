@@ -31,13 +31,44 @@ export function lienMail(t) {
   return 'https://outlook.office365.com/owa/?ItemID=' + encodeURIComponent(m[1]) + '&exvsurl=1&viewmodel=ReadMessageItem';
 }
 
-// Ma journée = une seule liste : tâches du jour (et en retard) + relances et échéances arrivées à date.
+// TAC8 (spec § 4.1) : l'ordre de LA liste, écrit une seule fois, pour l'accueil, « Tout voir » et Claude (journee, liste).
+// 1) ce que Franck a placé à la main ; 2) les retards, du plus ancien au plus récent ; 3) les dates limites (échéances),
+// de la plus proche à la plus lointaine ; 4) le reste, dans l'ordre de création.
+// Ordre à la main = une INSERTION : seule la tâche déplacée reçoit une place (« ordre » = AAAAMMJJ × 1000 + place, 0 = en tête),
+// et cette place ne vaut que le jour où elle a été donnée (le lendemain, la tâche reprend l'ordre automatique).
+const limiteDe = (l) => l.echeance_le || null;
+const jourNombre = (jour) => Number(String(jour).replace(/-/g, ''));
+export const codeOrdre = (jour, place) => jourNombre(jour) * 1000 + Math.max(0, Math.min(999, Math.floor(Number(place) || 0)));
+export const placeMain = (l, jour) => (l.ordre != null && Math.floor(Number(l.ordre) / 1000) === jourNombre(jour) ? Number(l.ordre) % 1000 : null);
+export function ordreListe(a, b) {
+  const ra = Math.max(0, a.retard || 0), rb = Math.max(0, b.retard || 0);
+  if ((ra > 0) !== (rb > 0)) return ra > 0 ? -1 : 1;
+  if (ra !== rb) return rb - ra;
+  const la = limiteDe(a), lb = limiteDe(b);
+  if (!!la !== !!lb) return la ? -1 : 1;
+  if (la && lb && la !== lb) return la < lb ? -1 : 1;
+  return String(a.cree_le || '').localeCompare(String(b.cree_le || '')) || String(a.titre || '').localeCompare(String(b.titre || ''), 'fr');
+}
+// GAR2 (« une tâche due ou en retard reste en tête de la journée ») : une échéance « dernier délai aujourd'hui » ou dépassée
+// qui est dans les 3 premières sans ordre à la main n'en est jamais sortie par un ordre à la main.
+const protegee = (l, jour) => l.genre === 'echeance' && !!l.echeance_le && l.echeance_le <= jour;
+export function trierListe(lignes, jour) {
+  const auto = lignes.filter((l) => placeMain(l, jour) == null).sort(ordreListe);
+  const tete = auto.slice(0, 3).map((l, i) => [l, i]).filter(([l]) => protegee(l, jour));
+  const main = lignes.filter((l) => placeMain(l, jour) != null).sort((a, b) => (placeMain(a, jour) ?? 0) - (placeMain(b, jour) ?? 0) || ordreListe(a, b));
+  const res = auto.filter((l) => !tete.some(([p]) => p === l));
+  for (const l of main) res.splice(Math.min(placeMain(l, jour) ?? 0, res.length), 0, l);
+  for (const [l, i] of tete) res.splice(Math.min(i, res.length), 0, l);
+  return res;
+}
+
+// Ma journée = une seule liste (TAC7) : tâches du jour (et en retard) + relances et échéances arrivées à date.
 // Une chose faite ou effacée n'y figure jamais et n'est jamais comptée.
 export function maJournee({ taches = /** @type {any[]} */ ([]), relances = /** @type {any[]} */ ([]), evenements = /** @type {any[]} */ ([]) }, aujourdhui) {
   const lignes = [];
   for (const t of taches) {
     if (t.statut !== 'ouverte' || !t.date || t.date > aujourdhui) continue;
-    lignes.push({ genre: 'tache', sorte: sorteTache(t), id: t.id, ordre: t.ordre ?? null, titre: t.titre, detail: t.detail || '', retard: ecartJours(t.date, aujourdhui), mail: lienMail(t), nb: t.nb_groupe || 1 });
+    lignes.push({ genre: 'tache', sorte: sorteTache(t), id: t.id, ordre: t.ordre ?? null, titre: t.titre, detail: t.detail || '', retard: ecartJours(t.date, aujourdhui), mail: lienMail(t), nb: t.nb_groupe || 1, cree_le: t.cree_le || null });
   }
   const demain = ajouterJours(aujourdhui, 1);
   for (const r of relances) {
@@ -50,20 +81,13 @@ export function maJournee({ taches = /** @type {any[]} */ ([]), relances = /** @
       : [r.envoye_le ? `envoyé le ${r.envoye_le.slice(8, 10)}/${r.envoye_le.slice(5, 7)}` : '', r.nb_relances ? `déjà relancé ${r.nb_relances} fois` : ''].filter(Boolean).join(' · ');
     lignes.push({ genre: echeance ? 'echeance' : 'relance', id: r.id, titre: titreRelanceDuJour(r), detail, retard: Math.max(0, ecartJours(r.prochaine, aujourdhui)), mail: r.mail_lien || null,
       contact: r.contact ? r.contact.replace(/\s*[(;–,].*$/, '').trim() : '', objet: r.objet || '', echeance_le: echeance ? r.prochaine : null,
-      attente_jours: r.envoye_le ? Math.max(0, ecartJours(r.envoye_le, aujourdhui)) : null, nb_relances: r.nb_relances || 0 });
+      attente_jours: r.envoye_le ? Math.max(0, ecartJours(r.envoye_le, aujourdhui)) : null, nb_relances: r.nb_relances || 0, cree_le: r.cree_le || null });
   }
-  // ordre choisi à la main d'abord (T11), sinon : en retard d'abord, puis par titre ; une carte sans ordre manuel
-  // se place après celles que Franck a rangées
-  lignes.sort((a, b) => {
-    const ma = a.ordre != null, mb = b.ordre != null;
-    if (ma && mb) return a.ordre - b.ordre;
-    if (ma !== mb) return ma ? -1 : 1;
-    return b.retard - a.retard || a.titre.localeCompare(b.titre, 'fr');
-  });
+  const triees = trierListe(lignes, aujourdhui); // TAC8 : la règle unique (écran et Claude)
   const rdv = evenements
     .filter((e) => !e.annule && e.debut && e.debut.slice(0, 10) === aujourdhui)
     .sort((a, b) => a.debut.localeCompare(b.debut));
-  return { lignes, rendez_vous: rdv, reste: lignes.length };
+  return { lignes: triees, rendez_vous: rdv, reste: triees.length };
 }
 
 export function titreRelanceDuJour(r) {
@@ -257,7 +281,7 @@ export function tableau({ taches = [], relances = [], evenements = [] }, aujourd
   const parCle = Object.fromEntries(cols.map((c) => [c.cle, c]));
   for (const c of cartes) parCle[colonneDe(c, aujourdhui)].cartes.push(c);
   const tri = (a, b) => {
-    const ma = a.ordre != null, mb = b.ordre != null;
+    const ma = placeMain(a, aujourdhui) != null, mb = placeMain(b, aujourdhui) != null;
     if (ma && mb) return a.ordre - b.ordre;
     if (ma !== mb) return ma ? -1 : 1;
     return (b.retard - a.retard) || String(a.date || '').localeCompare(String(b.date || '')) || a.titre.localeCompare(b.titre, 'fr');
