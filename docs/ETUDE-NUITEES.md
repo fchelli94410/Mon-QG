@@ -137,3 +137,46 @@ API officielle : https://docs.smoobu.com/
 5. Compteur Saint-Maurice : total toutes plateformes + direct, réservations futures comprises, avec une alerte à 100 nuits.
 6. En janvier : rapprocher chaque relevé DAC7 (jours par bien) du calcul Mon QG, puis le rapport annuel Airbnb.
 7. Garder le détail des nuits de chaque bien jusqu'au 31/12 de l'année suivante (la mairie peut le demander).
+
+---
+
+## 6. Vérification sur les vrais fichiers de Franck (07/12/2026, après-midi, point 19)
+
+Pourquoi cette partie : la source des nuits Airbnb a changé trois fois le 07/12 (CSV des gains, puis export « Réservations terminées », puis rapport PDF), chaque fois sur la foi d'un article ou d'une aide en ligne, jamais d'un vrai fichier. Ici, chaque source est ouverte et comparée à une deuxième source indépendante.
+
+| Source | Fichier réel lu | Ce qu'il contient vraiment | Verdict |
+|---|---|---|---|
+| Rapport de revenus Airbnb (PDF mensuel) | `LMNP26/Saint-Maurice/2026-01 - Airbnb - Rapport revenus janvier - Saint-Maurice.pdf`, `LMNP26/Courbevoie/2026-02 …fevrier…pdf`, `LMNP26/Courbevoie/2026-04 …avril…pdf` | « Nuits réservées » par annonce, sans dates de séjour | **Faux pour compter les nuits d'un mois.** Comparé au rapport Cleerz (liste des séjours avec dates) pour l'annonce « PRS - T1 Paix - Chelli » : janvier 28 = 28, mais février 13 ≠ 11 et avril 3 ≠ 5 (le séjour HMB2WFJ34C du 10 au 12/04 manque au rapport Airbnb d'avril). Le chiffre suit les revenus du mois, pas les nuits passées. Ne sert pas au compteur. |
+| Rapport de gestion mensuel Cleerz (Courbevoie) | `112-Courbevoie/3 - Factures/Cleerz 2026/2026-01 … (fiche1).pdf`, `2026-02 …`, `2026-04 …`, `LMNP26/Courbevoie/2026-10 - Rapport gestion Cleerz - Courbevoie.pdf` | Une ligne par séjour : arrivée, départ, code, plateforme, statut (Active / Annulée / Refusée), nuits | **Bonne source pour Courbevoie.** Nuits de la ligne = départ − arrivée sur toutes les lignes lues. Janvier : 28 nuits, comme Airbnb (2 sources d'accord). Deux logements Cleerz (« PRS - T1 Paix - Chelli » et « … Chelli III ») : leur rattachement à Courbevoie est à confirmer par Franck. |
+| Facture de commission Booking (PDF mensuel) | `LMNP26/Saint-Maurice/2026-11-03 - Booking - Commission octobre - 1257,82 € - Saint-Maurice.pdf` | Montants seulement, aucune nuit ; renvoie à « Comptabilité > Relevés de réservations » de l'extranet | Ne sert pas au compteur. |
+| « Revenus Booking.com Saint-Maurice » (CSV) | `LMNP26/Saint-Maurice/2026-10 Revenus Booking.com Saint-Maurice.csv` | Mois et montant, aucune nuit | Ne sert pas au compteur. |
+| Mails Booking « La demande de X a été confirmée » | Outlook, octobre 2026 | N° de réservation, sans dates de séjour | Ne sert pas au compteur. |
+| Mail Airbnb « Réservation confirmée » | Outlook, 01/10/2026 (Kimberly, arrivée le 2 déc.) | Arrivée seulement dans l'objet ; un seul séjour | Incomplet (pas avant le 18/09/2026). |
+
+### Ce qui manque vraiment pour Saint-Maurice 2026 (aucun fichier dans OneDrive)
+1. **Airbnb** : un export avec une ligne par séjour. Candidat : CSV « Paiements effectués » + « À venir » (Revenus > Paiements effectués > Exporter en CSV, chemin déjà écrit dans l'appli). À valider sur un vrai fichier 2026 avant de coder sa lecture.
+2. **Booking** : « Relevés de réservations » (Comptabilité, un par mois), chemin donné par la facture Booking elle-même. À valider sur un vrai fichier.
+3. **Abritel** : utilisé ou non à Saint-Maurice en 2026 ? Aucune trace 2026 trouvée.
+4. **Locations directes 2026** : seule trace, Gervais 25/01 → 07/03 (journal du 07/12, hors courte durée).
+
+### Recommandation
+Abandonner le rapport PDF Airbnb pour les nuits. Compteur bâti sur des listes de séjours datés seulement (Cleerz pour Courbevoie ; exports Airbnb et Booking pour Saint-Maurice, lus seulement après contrôle d'un vrai fichier). Tant qu'un export manque, le mois est « incomplet » avec le fichier à fournir.
+
+### Mise à jour du 08/12/2026 : exports Airbnb déposés par le robot du PC
+Fichiers lus : `LMNP26/Saint-Maurice/Airbnb - Montant payé - toutes dates (export 2026-12-08).csv` (297 lignes) et `Airbnb - À venir (export 2026-12-08).csv`.
+- Une ligne « Réservation » par séjour : code, statut, **Date de début**, **Date de fin**, **Nuits**, logement. Dates au format **mois/jour/année** (preuve : HMNTAH3WDR « 12/02/2026 » = arrivée le 2 décembre, comme le mail Airbnb du 01/10 ; HMC4M2AE5H « 04/15/2026 → 04/18/2026, 3 nuits » = rapport Cleerz d'avril 15/04 → 18/04, 3 nuits).
+- Lignes à ne pas compter comme séjours : « Payout », « Régularisation de la résolution », « Versement de résolution » (même code qu'une réservation déjà listée).
+- Saint-Maurice (« Cosy / Porte De Paris / Parc Floral / Parking ») en 2026 : HMTQPSF5Q5 du 01/01 au 04/01 (3 nuits, courte durée ; revenu brut 439 € = rapport PDF Airbnb de janvier, 2 sources d'accord) et HMNTAH3WDR du 02/12/2026 au 02/02/2027 (62 nuits, plus de 30 : hors courte durée).
+- **Limite trouvée** : le séjour HMB2WFJ34C (10 → 12/04/2026, « Active » chez Cleerz, Courbevoie) n'est pas dans l'export « Montant payé ». L'export ne suffit donc pas seul pour Courbevoie : là, le rapport Cleerz reste la source. Pour Saint-Maurice (annonce de Franck, versements à Franck), contrôle par le revenu du rapport PDF Airbnb de chaque mois et par le DAC7 de janvier.
+- Annonce « Charmant T1 type loft Proche La Défense/Paris » = Courbevoie (mêmes codes que le rapport Cleerz « PRS - T1 Paix - Chelli »).
+
+### Mise à jour du 08/12/2026 (soir) : Booking, deux sources d'accord
+
+- **Source 1** : « Booking - Relevé de versements 2026 (export 2026-12-08).csv » (LMNP26/Saint-Maurice). Une ligne « Réservation » par séjour : numéro, Date d'arrivée, Date de départ (AAAA-MM-JJ), Statut (OK / Annulée), Nuitées, Identifiant de l'établissement. Ne pas compter : « (Payout) », « Ajustement de la commission », « Dépôt de garantie » (même numéro qu'un séjour).
+- **Source 2** : les 11 relevés mensuels « reservationstatements_2026-MM.xls » (LMNP26/Saint-Maurice/Booking relevés 2026), un par mois de **départ**. Chaque ligne : numéro, Check-in, Check-out, Room nights, Status (OK / CANCELLED), Hotel id, **ville**. Les annulations y sont aussi (0 nuit).
+- Établissement → bien, lu dans le relevé (colonne City) : 6526564 = Saint-Maurice ; 6144915 = Arles. 16012647 (Courbevoie) n'est pas dans ces relevés mensuels, mais il est dans le relevé de versements CSV (7 réservations jusqu'en avril, versées sur le compte de Cleerz) : pris comme source en plus de Cleerz.
+- Les deux sources donnent les **mêmes séjours OK** pour Saint-Maurice de janvier à novembre (dates et nuits identiques). Novembre : un seul départ Saint-Maurice (5884092572, nuit du 31/10). Décembre : pas encore de relevé → « incomplet ».
+- Nuits courte durée Saint-Maurice 2026 (arrivée comptée, départ non) : janv 4 (Airbnb 3 + Booking 1), févr 0, mars 12, avr 8, mai 16, juin 10, juil 13, août 15, sept 14, oct 23, nov 0 → **115 de janvier à novembre**. Décembre incomplet. Hors 120 : Gervais (direct, 25/01 → 07/03) et HMNTAH3WDR (Airbnb, 62 nuits).
+- Reste inconnu : Abritel et autres locations directes 2026 à Saint-Maurice (pas de source lue).
+
+- Décision de Franck (08/12/2026, soir) : pas d'Abritel ni de location en direct à Saint-Maurice en 2026 (« s'il n'y a rien d'écrit, ça doit être le cas ») ; loué en moyenne durée du 02/12/2026 à février 2027, hors compteur. Booking (112 nuits) est sûr (deux sources) ; Airbnb (3 nuits en janvier) est recoupé en janvier seulement : les mois restent « à vérifier » tant que l'export Airbnb n'est pas recoupé pour les autres mois.

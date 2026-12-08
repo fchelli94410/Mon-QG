@@ -226,3 +226,9 @@ details.pb .bien-carte { margin: 0 0 12px; }
 .marchands .ex { margin: 4px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
 .actions-m { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
 .actions-m .btn.petit { margin-left: 0; }
+/* Point 19 : onglet « Nuits », 12 mois en tuiles (4 par ligne sur téléphone, 12 sur ordinateur) */
+.grille-nuits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+@media (min-width: 900px) { .grille-nuits { grid-template-columns: repeat(12, 1fr); } }
+.grille-nuits .c { display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 8px; height: auto; } .grille-nuits .c span { line-height: 1.2; }
+.grille-nuits .c b { font-size: 12px; font-weight: 600; } .grille-nuits .c span { font-size: 18px; font-weight: 700; } .grille-nuits .c small { font-size: 11px; }
+.grille-nuits .c.verif { background: var(--verif-fond); color: var(--verif); } .grille-nuits .c.venir { background: var(--venir-fond); color: var(--venir); } .grille-nuits .c.manque { background: var(--manque-fond); color: var(--manque); }

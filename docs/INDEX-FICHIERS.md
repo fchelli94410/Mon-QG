@@ -58,6 +58,7 @@
 | `api/_lmnp_calculs.js` | Calculs purs du registre LMNP (centimes, amortissements, fiscalité au réel, déficits, état 39 C par bien, postes du bilan de fin d'année) |
 | `api/_lmnp_dates.js` | Lecture des dates et périodes dans les noms de fichiers LMNP |
 | `api/_lmnp_sources.js` | Sources du contrôle LMNP sans échec silencieux : base commune (non lue, correction ignorée, contrôle en échec) et JSON facultatifs (404 ≠ panne) → sourcesNonLues |
+| `api/_lmnp_nuits.js` | Compteur de nuits courte durée par bien et par mois (point 19, L17) : lit les exports Airbnb, le relevé de versements Booking et les rapports de la conciergerie (config/lmnp.json › nuits), arrivée incluse et départ exclu, annulation = 0, plus de 30 nuits hors compteur, mois non couvert = « incomplet », chevauchement ou mois trop plein = rouge ; rendu par /api/lmnp?vue=nuits |
 | `api/_moyen_paiement.js` | Moyen de paiement d'aujourd'hui de chaque abonnement ou paiement récurrent (COL17, 06/12) : table marchand → compte, carte ou PayPal du dernier paiement, société qui doit payer, fréquence (pointage de tous les comptes + PayPal perso) ; abonnement FCI payé hors moyen FCI = tâche « RIB à changer » dans la liste de Franck, fermée au premier paiement FCI ; table gardée la nuit et rendue par etat_gestion |
 | `api/_papiers_demandes.js` | Demandes de papiers préparées seules (COL6, COL8, COL11, 06/12) : papier sans paiement en retard → brouillon de demande ou de relance {a, objet, corps} rangé dans Outlook (jamais envoyé, un par papier) ; 2072 des SCI : brouillon au gérant dès le 1er avril, alerte au 30 avril ; veille : fournisseur jamais vu en banque ou nouvel expéditeur avec pièce jointe → question « nouveau papier à suivre ? », question de janvier |
 | `api/_boite_arrivee.js` | Boîte d’arrivée (COL4, 05/12) : la réponse de Franck sur un fichier « à classer » est retenue pour son fournisseur (`four|<bien>|<fournisseur>` dans les décisions) ; les suivants se rangent seuls si leur fiche donne la période ; âge de la boîte (> 7 jours, > 30 jours) |
@@ -198,6 +199,7 @@
 | `public/accueil.js` | Accueil v4 du téléphone (anneau, compteurs, À faire avec glisser, question, accès, animations, file hors ligne, réglages d'affichage) |
 | `public/v4.css` | Styles de l'accueil v4 (contraste, sombre, texte agrandi, mouvement réduit) |
 | `public/lmnp.css` | Styles de l'écran LMNP |
+| `public/lmnp-nuits.js` | Vue « Nuits » du LMNP, ouverte depuis « Chiffres » (point 19) : par bien, total de l'année (« au moins » si une source manque), 12 mois en tuiles (« ? » = pas encore couvert), alertes du calendrier, sources et réservations lues |
 | `public/lmnp-afaire.js` | Onglet « À faire » du LMNP sur téléphone : bandeau d'état, un seul bouton, manquants, tri replié, une ligne par bien |
 | `public/lmnp-etat39c.js` | Écran Déclaration du LMNP : annexe 2031 bis et état de suivi des amortissements écartés (art. 39 C), total et par bien |
 | `public/lmnp-suivi-deduits.js` | Écran Les chiffres du LMNP (L6, 07/12) : suivi à part par bien (calculé, déduit, ARD restant, preuve, montant à retirer du prix d'achat en cas de vente) |

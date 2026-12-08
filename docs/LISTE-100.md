@@ -25,7 +25,7 @@ Un point est fait quand il est en ligne, vérifié sur les vrais papiers de Fran
 16. Les seuils : 120 nuits à Saint-Maurice, LMNP ou LMP, CFE.
 17. La comparaison entre le grand livre et le FEC.
 18. Les recettes comparées au récapitulatif annuel de chaque plateforme.
-19. Le compteur de nuits, par bien et par mois.
+19. Le compteur de nuits, par bien et par mois. **Fait le 08/12/2026** (en ligne, vu par Franck : Saint-Maurice 115 nuits de janvier à octobre).
 
 ## C. Impôts personnels (3)
 20. La déclaration des biens à l'étranger (DRI) et des comptes à l'étranger (3916).

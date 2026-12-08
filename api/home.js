@@ -466,6 +466,7 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible : reconnecte Outlook dans Mon QG.' });
       const q = new URL(req.url, 'http://x').searchParams;
       const opts = { an: q.get('an'), frais: q.get('frais') === '1' };
+      if (q.get('vue') === 'nuits') return send(res, 200, await (await import('./_lmnp_nuits.js')).nuitsLMNP(at, { an: q.get('an') })); // point 19 (L17) : compteur de nuits
       if (q.get('vue') === 'impot') {
         const ch = await chiffresLMNP(at, opts);
         if (ch.absent) return send(res, 200, ch);
