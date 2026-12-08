@@ -265,14 +265,22 @@ export function recoupementsLMNP({ an, ch, liasse, fecPrec = null, fecAn = null,
   return close ? res.map((r) => ({ ...r, bloquant: false })) : res;
 }
 
-/** Lignes pour les contrôles de la liasse : par exigence, chaque échec bloquant, ou une ligne « tout vérifié » si aucun. @param {any[]} recoupements */
+/**
+ * Lignes pour les contrôles de la liasse : par exigence, chaque échec bloquant, ou une ligne « tout vérifié » si aucun.
+ * 08/12 (n° 4, écran du grand livre 2025) : année close = tout est non bloquant ; la ligne « tout vérifié » s'affiche quand même
+ * si chaque recoupement de l'exigence est juste (sinon rien, comme avant : un échec d'année close n'est pas un contrôle à refaire).
+ * Détail « égaux / expliqués » quand il y a des écarts expliqués (L14). @param {any[]} recoupements
+ */
 export function controlesRecoupements(recoupements) {
   const out = [];
   for (const ex of ['L2', 'L7', 'L8', 'L14']) {
-    const l = recoupements.filter((r) => r.exigence === ex && r.bloquant);
-    const ko = l.filter((r) => !r.ok);
+    const tous = recoupements.filter((r) => r.exigence === ex), bloq = tous.filter((r) => r.bloquant);
+    const ko = bloq.filter((r) => !r.ok);
+    const l = bloq.length ? bloq : tous.length && tous.every((r) => r.ok) ? tous : [];
+    const expl = l.filter((r) => r.etat === 'explique').length;
+    const detail = expl ? ` (${l.length - expl} égaux, ${expl} écart(s) expliqué(s))` : '';
     if (ko.length) out.push(...ko.map((r) => ({ libelle: r.nom, ok: false })));
-    else if (l.length) out.push({ libelle: `${ex} : ${l.length} recoupement(s) vérifié(s) sans écart non expliqué`, ok: true });
+    else if (l.length) out.push({ libelle: `${ex} : ${l.length} recoupement(s) vérifié(s) sans écart non expliqué${detail}`, ok: true });
   }
   return out;
 }

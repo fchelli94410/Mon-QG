@@ -16,7 +16,7 @@ import { txt, mailsAValider, nouvelleLigneMail, refMail, drapeauTermine, lignesD
 // 04/12 (bonne pratique 3.4) : connexion et dossiers Outlook dans _tri_boite.js, suivi des envois dans _tri_envois.js ; mêmes exports qu'avant.
 export { TRI_NOM, ligneEtat, ecrireEtat, garderConnexion, COPIE_ARCHIVE_DEPUIS, jetonMail, REGLE_OUTLOOK, corpsRegleOutlook, inventaireDossiers, regrouperTout, jetonServeur, oublierJetons, entretienListe, drapeauTermine, lignesDesMails, dejaRepondus, reponsePour };
 import { garderAbonnement, reveillerClaude } from './_direct.js';
-import { tacheDuMail, cocherTachesRepondues, liensVersTexte, mailsAvecTache } from './_mailtache.js';
+import { tacheDuMail, cocherTachesRepondues, liensVersTexte, mailsAvecTache, expediteurPersonne } from './_mailtache.js';
 import { rdvDuSite, rdvValide, poserRdv } from './_rdvmail.js';
 import { openRelances, creerRelance } from './_relances.js';
 import { peutRanger, rdvDirect, estNewsletter, TRANSACTIONNEL } from './_coeur/regles.js';
@@ -459,6 +459,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
           if (coeurActif()) { const { coeur } = await import('./_coeur/index.js'); await (await import('./_coeur/revue.js')).noterDouteux(coeur({ qui: 'tri' }).base, adr(m), nomDe(m)).catch(() => {}); }
           continue;
         }
+        if (x.type === 'action' && !expediteurPersonne(m, { masse })) { console.log('tri : pas de tâche, expéditeur automatique', adr(m)); continue; } // TAC1
         if (x.type === 'action' && !deja.some((d) => d.titre === String(m.subject || '').slice(0, 200) && d.de === nomDe(m).slice(0, 100))) {
           // 16/11 23 h (décision de Franck) : le mail à traiter devient une TÂCHE (liste unique, ✉️), cochée seule quand il a répondu
           if (!(await tacheDuMail(m, x.question, x.limite || null).then(() => true, (e) => { console.warn('tâche du mail', e.message); return false; }))) { rates.set(m.id, +new Date(m.receivedDateTime)); const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1); continue; }

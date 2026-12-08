@@ -818,7 +818,7 @@ test('Tâche venue d’un mail sans lien gardé : le lien est refait depuis l’
 });
 
 test('Doublons : l’IA sûre réunit seule ; pas sûre = question ; « différent » = deux tâches', async () => {
-  const juge = async (a, b) => /Binance/.test(a.titre || '') ? { verdict: 'meme', raison: 'même compte' } : /Wael/.test(a.titre || '') ? { verdict: 'different' } : { verdict: 'doute' };
+  const juge = async (a, b) => /Binance/.test(a.titre || '') ? { verdict: 'meme', raison: 'même compte' } : /Wael/.test(a.titre || '') ? { verdict: 'different' } : { verdict: 'doute', certitude: 60 };
   const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge });
   await c.creerTache({ titre: 'Vider le compte Binance avant le 29/11', date: JOUR });
   const r = await c.creerTache({ titre: 'Retire tes actifs numériques de Binance avant le 31 décembre', date: JOUR });
