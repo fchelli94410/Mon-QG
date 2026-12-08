@@ -84,6 +84,7 @@ export async function lireBoiteImap(b, o = {}) {
       }
       bilan.mails++;
       dernierUid = uid; // mail entièrement traité : on avance
+      await ecrire(cleImap(b.id), { uidvalidity, dernierUid, maj: debut }); // 08/12 : avancée gardée mail par mail (un passage coupé ne repart pas de zéro)
     }
   } catch (e) {
     bilan.ok = false;
@@ -96,9 +97,9 @@ export async function lireBoiteImap(b, o = {}) {
   return bilan;
 }
 
-/** Étape de nuit (op=garde&quoi=imap) : chaque boîte IMAP de config/boites.json, bornée à 50 s. */
+/** Étape de nuit (op=garde&quoi=imap) : chaque boîte IMAP de config/boites.json, bornée à 35 s (marge sous les 60 s de Vercel, vu en production le 08/12). */
 export async function imapNuit({ conf = BOITES, ...o } = {}) {
-  const finA = Date.now() + 50000, boites = [];
+  const finA = Date.now() + 35000, boites = [];
   for (const b of boitesImap(conf)) boites.push(await lireBoiteImap(b, { finA, ...o }).catch((e) => ({ ok: false, boite: b.id, erreurs: [String(e.message).slice(0, 200)] })));
   const erreurs = boites.filter((x) => !x.ok).map((x) => `${x.boite} : ${(/** @type {any} */ (x).erreurs || []).join(' ; ')}`);
   return { ok: !erreurs.length, boites, ...(erreurs.length ? { erreur: erreurs.join(' ; ') } : {}) };
