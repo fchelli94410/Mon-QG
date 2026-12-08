@@ -252,7 +252,7 @@ export function depotMemoire(depart = [], { panne = null } = {}) {
     async etatLire(c) { return etat.has(c) ? etat.get(c) : null; },
     async etatPrefixe(p) { return [...etat].filter(([c]) => c.startsWith(p)).map(([, v]) => v); },
     async etatEcrire(c, v) { etat.set(c, v); },
-    async retirer(id) { if (panne) throw new Error(panne); let n = 0; for (const c of [CLE_FACTURE + id, CLE_CONTROLE + id]) { if (etat.delete(c)) n++; this.factures.delete(c); } return { fiches: t.delete(id) ? 1 : 0, etats: n }; },
+    async retirer(id) { if (panne) throw new Error(panne); const n = [CLE_FACTURE + id, CLE_CONTROLE + id].filter((c) => etat.delete(c)).length; return { fiches: t.delete(id) ? 1 : 0, etats: n }; },
     async toutes() { if (panne) throw new Error(panne); return [...t.values()].map(({ id, nom, dossier, modifie, bien }) => ({ id, nom, dossier, modifie, bien })); }
   };
 }
