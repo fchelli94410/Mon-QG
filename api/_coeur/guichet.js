@@ -152,6 +152,7 @@ export function themeDe(q) {
 }
 
 const AGENDA = new Set(['creer_rdv', 'rdv_ajoute', 'creneau_deplace', 'conflit_agenda']);
+const GARDE_PAS_CLAIRE = new Set(['meme_tache', 'meme_relance', 'creer_rdv']); // « pas claire » garde la chose (pasClaire) : jamais reposée
 const PERIODIQUES = new Set(['decider_relance', 'un_jour', 'etape_dossier', 'creer_rdv', 'rdv_ajoute', 'creneau_deplace', 'conflit_agenda']);
 
 // Ce que déclenchent « Oui » et « Non » (E), en une phrase simple, par sorte de question.
@@ -397,8 +398,9 @@ export function guichet(k) {
     // même clé = même question, jamais posée deux fois (la base le garantit aussi)
     const deja = (await base.lire('qg_questions', { cle: d.cle }))[0];
     // QUE4 (08/12) : une question répondue « pas claire » ne bloque pas sa clé : elle est reposée (texte du nouveau passage)
-    // au passage suivant, une seule fois de plus (contexte.reposee), pour ne jamais tourner en boucle.
-    const redemander = !!deja && deja.statut === 'repondue' && deja.reponse === PAS_CLAIRE && !(deja.contexte || {}).reposee;
+    // au passage suivant, une seule fois de plus (contexte.reposee), pour ne jamais tourner en boucle. Sauf « même tâche ? »,
+    // « même attente ? » et un rendez-vous trouvé dans un mail : « pas claire » y a déjà gardé la chose (pasClaire).
+    const redemander = !!deja && deja.statut === 'repondue' && deja.reponse === PAS_CLAIRE && !(deja.contexte || {}).reposee && !GARDE_PAS_CLAIRE.has((deja.action || {}).type);
     if (deja && !redemander) return { question: deja, nouvelle: false };
     const q = preparer(d);
     // B : réponse déjà connue → pas de question
@@ -406,7 +408,12 @@ export function guichet(k) {
     const r = verifiee ? null : await reponseExistante({ ...q, ...(deja ? { id: deja.id } : {}), posee_le: aujourdhui() }).catch((e) => { throw new Error(`question pas posée, réponses déjà données illisibles : ${e.message}`); });
     if (deja && !r) {
       const contexte = { ...q.contexte, reposee: aujourdhui(), pas_claire_avant: (deja.contexte || {}).pas_claire || deja.repondu_le || null };
-      const ligne = await base.modifier('qg_questions', deja.id, { texte: q.texte, choix: q.choix, action: q.action, contexte, statut: 'ouverte', reponse: null, repondu_le: null, posee_le: aujourdhui() }, deja.version);
+      let ligne;
+      try { ligne = await base.modifier('qg_questions', deja.id, { texte: q.texte, choix: q.choix, action: q.action, contexte, statut: 'ouverte', reponse: null, repondu_le: null, posee_le: aujourdhui() }, deja.version); }
+      catch (e) { // un autre passage l'a rouverte entre-temps : la question telle qu'elle est, sans échouer
+        if (!e.concurrence) throw e;
+        return { question: (await base.un('qg_questions', 'id', deja.id).catch(() => null)) || deja, nouvelle: false };
+      }
       await trace('qg_questions', deja.id, 'reposee', null, { texte: d.texte, raison: 'réponse « pas claire »' });
       return { question: ligne, nouvelle: true, reposee: true };
     }
@@ -573,8 +580,11 @@ export function guichet(k) {
     return fermees;
   }
 
-  // QUE4 (08/12) : « pas claire » : la question est retirée (statut repondue, réponse « pas claire »), rien n'est exécuté ;
-  // la donnée reste sur la question et dans l'historique pour le compte de MES2 ; le générateur la repose une fois (poser).
+  // QUE4 (08/12) : « pas claire » : la question est retirée (statut repondue, réponse « pas claire ») ; la donnée reste sur la
+  // question et dans l'historique pour le compte de MES2 ; le générateur la repose une fois (poser).
+  // Rien de ce que Franck a dicté n'est perdu (spec § 4.10 « Non = le choix prudent, rien n'est jeté ») : « même tâche ? » et
+  // « même attente ? » = comme Non (la chose est ajoutée à part, un doublon vaut mieux qu'une perte) ; un rendez-vous trouvé
+  // dans un mail = une tâche du jour « Vérifier le rendez-vous … » (rien n'est mis dans l'agenda sans Oui).
   async function pasClaire(id) {
     const q = await base.un('qg_questions', 'id', id);
     if (!q) throw new Error('question introuvable');
@@ -582,8 +592,25 @@ export function guichet(k) {
     let prise;
     try { prise = await base.modifier('qg_questions', q.id, { statut: 'repondue', reponse: PAS_CLAIRE, repondu_le: aujourdhui(), contexte: { ...(q.contexte || {}), pas_claire: aujourdhui() } }, q.version); }
     catch (e) { if (e.concurrence) return { deja: true, question: q }; throw e; }
+    try {
+      const actions = [q.action || {}, ...((q.contexte || {}).autres || []).map((x) => x.action || {})];
+      for (const a of actions) if (a.type === 'meme_tache' || a.type === 'meme_relance') await k.executer(a, 'Non');
+      const r = (q.action || {}).type === 'creer_rdv' ? q.action.rdv || {} : null;
+      if (r && typeof k.creerTache === 'function') {
+        const m = q.action.mail || {}, de = (m.from && m.from.emailAddress) || {};
+        const quand = r.jour ? ` du ${String(r.jour).slice(8, 10)}/${String(r.jour).slice(5, 7)}${r.heure ? ' à ' + String(r.heure).replace(':', ' h ').replace(' h 00', ' h') : ''}` : '';
+        await k.creerTache({ titre: `Vérifier le rendez-vous « ${court(r.titre || m.subject || 'du mail', 50)} »${quand}`, date: aujourdhui(), forcer: true,
+          detail: `Trouvé dans le mail « ${court(m.subject || '', 80)} »${de.name || de.address ? ' de ' + (de.name || de.address) : ''} ; question jugée pas claire, rien n'a été mis dans l'agenda.` });
+      }
+    } catch (e) { // la chose n'a pas pu être gardée : la question est rendue, Franck pourra répondre à nouveau
+      await base.modifier('qg_questions', q.id, { statut: 'ouverte', reponse: null, repondu_le: null, contexte: q.contexte || {} }, prise.version).catch(() => {});
+      throw e;
+    }
     await trace('qg_questions', q.id, 'pas_claire', null, { texte: q.texte });
-    return { question: prise, pas_claire: true };
+    const t = (q.action || {}).type;
+    const message = t === 'meme_tache' ? 'Merci, je l’ajoute à part dans ta liste' : t === 'meme_relance' ? 'Merci, je la surveille à part'
+      : t === 'creer_rdv' ? 'Merci, je te mets une tâche pour vérifier ce rendez-vous' : null;
+    return { question: prise, pas_claire: true, message };
   }
 
   // QUE5 (08/12) : 5 questions par jour de Paris au plus, toutes sources, dans l'ordre du § 4.5 (questionsFile.js).

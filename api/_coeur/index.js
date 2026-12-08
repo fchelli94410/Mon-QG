@@ -38,7 +38,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     return { ligne, cree };
   }
   let g = null;
-  const leGuichet = () => g || (g = guichet({ base, trace, aujourdhui, inserer: insererQuestion, executer: (a, ch) => executer(a, ch), repondre: (id, ch) => repondre(id, ch), noterDefaut: (d) => import('../_bilan_nuit.js').then((m) => m.noterDefaut(d)) }));
+  const leGuichet = () => g || (g = guichet({ base, trace, aujourdhui, inserer: insererQuestion, executer: (a, ch) => executer(a, ch), creerTache: (d) => creerTache(d), repondre: (id, ch) => repondre(id, ch), noterDefaut: (d) => import('../_bilan_nuit.js').then((m) => m.noterDefaut(d)) }));
   const poserQuestion = (d) => leGuichet().poser(d);
 
   async function repondre(idQuestion, choix, { avant = /** @type {Function | null} */ (null) } = {}) {
@@ -216,8 +216,8 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
           texte: `« ${court(titre)} » : c'est la même chose que « ${court(v.element.titre)} » ?`,
           action: { type: 'meme_tache', existant: v.element.id, donnees: { ...d, date } }
         });
-        // 27/11 (audit) : déjà répondue un autre jour : la réponse gardée s'applique ; 08/12 : « pas claire » n'est pas un Non
-        if (question.statut === 'repondue' && question.reponse !== 'pas claire') return question.reponse === 'Oui' ? fusionnerTache(v.element.id, { ...d, date }) : creerTache({ ...d, date, forcer: true });
+        // 27/11 (audit) : déjà répondue un autre jour : la réponse gardée s'applique ; 08/12 : « pas claire » = Non (rien de perdu)
+        if (question.statut === 'repondue') return question.reponse === 'Oui' ? fusionnerTache(v.element.id, { ...d, date }) : creerTache({ ...d, date, forcer: true });
         return { action: 'question', question, proche: v.element };
       }
     }
@@ -328,7 +328,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
           texte: `${court(proche.contact || '', 30) ? court(proche.contact, 30) + ' : ' : ''}« ${court(objet)} », c'est la même attente que « ${court(proche.objet)} » ?`,
           action: { type: 'meme_relance', existant: proche.id, donnees: { ...d, prochaine } }
         });
-        if (question.statut === 'repondue' && question.reponse !== 'pas claire') return question.reponse === 'Oui' ? fusionnerRelance(proche.id, { ...d, prochaine }) : creerRelance({ ...d, prochaine, forcer: true });
+        if (question.statut === 'repondue') return question.reponse === 'Oui' ? fusionnerRelance(proche.id, { ...d, prochaine }) : creerRelance({ ...d, prochaine, forcer: true });
         return { action: 'question', question, proche };
       }
     }

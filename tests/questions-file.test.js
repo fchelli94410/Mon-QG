@@ -224,7 +224,7 @@ test('Relecture (mineur 3) : « pas claire » ne bloque plus la clé : reposée 
   } finally { brancherGuichet(null); }
 });
 
-test('Relecture (mineur 4) : « même tâche ? » ou « même attente ? » répondu « pas claire » n’est pas un Non : aucun doublon créé', async () => {
+test('Relecture 2 : « même tâche ? » / « même attente ? » répondu « pas claire » = ajouté à part tout de suite, jamais perdu, jamais reposé', async () => {
   calme();
   try {
     const base = baseMemoire();
@@ -233,22 +233,75 @@ test('Relecture (mineur 4) : « même tâche ? » ou « même attente ? » répo
     const t1 = await c.creerTache({ titre: 'Envoyer le chèque à Durandal', date: JOUR });
     assert.equal(t1.action, 'question');
     const nbT = base.tables.qg_taches.length;
-    await agir({ action: 'repondre', id: t1.question.id, choix: PAS_CLAIRE }, c);
-    assert.equal(base.tables.qg_taches.length, nbT, '« pas claire » : rien créé');
+    const rep = await agir({ action: 'repondre', id: t1.question.id, choix: PAS_CLAIRE }, c);
+    assert.equal(rep.message, 'Merci, je l’ajoute à part dans ta liste');
+    assert.equal(base.tables.qg_taches.length, nbT + 1, 'la tâche dictée est ajoutée à part tout de suite');
+    assert.ok(base.tables.qg_taches.some((t) => t.titre === 'Envoyer le chèque à Durandal' && t.statut === 'ouverte'));
+    // le même passage revient : pas de question reposée, pas de second exemplaire
     const t2 = await c.creerTache({ titre: 'Envoyer le chèque à Durandal', date: JOUR });
-    assert.equal(t2.action, 'question', 'reposée (pas de réponse), pas lue comme Non');
-    assert.equal(base.tables.qg_taches.length, nbT, 'aucun doublon');
-    await agir({ action: 'repondre', id: t2.question.id, choix: PAS_CLAIRE }, c);
-    assert.equal((await c.creerTache({ titre: 'Envoyer le chèque à Durandal', date: JOUR })).action, 'question');
-    assert.equal(base.tables.qg_taches.length, nbT, 'deuxième « pas claire » : toujours aucun doublon');
+    assert.notEqual(t2.action, 'question', 'jamais reposée');
+    assert.equal(base.tables.qg_taches.filter((t) => t.titre === 'Envoyer le chèque à Durandal').length, 1, 'un seul exemplaire');
+    assert.equal(base.tables.qg_questions.find((q) => q.id === t1.question.id).statut, 'repondue');
 
     await c.creerRelance({ objet: 'Devis de la véranda', contact: 'Véranda Leroux', prochaine: JOUR, forcer: true });
     const r1 = await c.creerRelance({ objet: 'Photos du chantier', contact: 'Véranda Leroux', prochaine: JOUR });
     assert.equal(r1.action, 'question');
-    const nbR = base.tables.qg_relances.length;
     await agir({ action: 'repondre', id: r1.question.id, choix: PAS_CLAIRE }, c);
+    const photos = () => base.tables.qg_relances.filter((x) => x.objet === 'Photos du chantier' && x.statut === 'ouverte');
+    assert.equal(photos().length, 1, 'l’attente dictée est surveillée à part');
     const r2 = await c.creerRelance({ objet: 'Photos du chantier', contact: 'Véranda Leroux', prochaine: JOUR });
-    assert.equal(r2.action, 'question');
-    assert.equal(base.tables.qg_relances.length, nbR, 'aucune seconde attente créée');
+    assert.notEqual(r2.action, 'question', 'jamais reposée');
+    assert.equal(photos().length, 1, 'une seule attente');
+  } finally { brancherGuichet(null); }
+});
+
+test('Relecture 2 : rendez-vous trouvé dans un mail, « pas claire » → tâche du jour « Vérifier le rendez-vous … », rien dans l’agenda', async () => {
+  calme();
+  try {
+    const base = baseMemoire();
+    const c = coeur({ base, aujourdhui: () => JOUR, qui: 'ecran' });
+    const jour = ajouterJours(jourParis(), 3); // à venir (l'écran retire un rendez-vous passé d'après la vraie date)
+    const d = { cle: 'rdv:mail-essai:nouveau', texte: 'Contrôle technique : Ajouter à l’agenda ?', action: { type: 'creer_rdv', rdv: { titre: 'Contrôle technique', jour, heure: '10:30' }, mail: { subject: 'Votre rendez-vous', from: { emailAddress: { name: 'Garage des Pins' } } } }, contexte: { titre: 'Contrôle technique', sous: 'Ajouter à l’agenda ?', echeance: jour } };
+    const q = (await c.poserQuestion(d)).question;
+    const rep = await agir({ action: 'repondre', id: q.id, choix: PAS_CLAIRE }, c);
+    assert.equal(rep.message, 'Merci, je te mets une tâche pour vérifier ce rendez-vous');
+    const t = base.tables.qg_taches.find((x) => /^Vérifier le rendez-vous « Contrôle technique »/.test(x.titre));
+    assert.ok(t, 'une trace : tâche « Vérifier le rendez-vous … »');
+    assert.equal(t.date, JOUR, 'tâche du jour');
+    assert.ok(t.titre.includes(`${jour.slice(8, 10)}/${jour.slice(5, 7)} à 10 h 30`));
+    assert.match(t.detail, /Garage des Pins/);
+    assert.equal((await c.poserQuestion(d)).nouvelle, false, 'pas reposée : la tâche suffit');
+    assert.equal(base.tables.qg_taches.filter((x) => /^Vérifier le rendez-vous/.test(x.titre)).length, 1);
+  } finally { brancherGuichet(null); }
+});
+
+test('Relecture 2 : réouverture d’une question « pas claire » modifiée entre-temps → la question est rendue, pas d’erreur', async () => {
+  calme();
+  try {
+    const base = baseMemoire();
+    const c = coeur({ base, aujourdhui: () => JOUR, qui: 'ecran' });
+    const d = { cle: 'lien:conc:1', texte: 'Mail du peintre : dossier maison ?', action: { type: 'coach_lien', fiche_titre: 'Maison' }, contexte: { titre: 'Mail du peintre', sous: 'dossier maison ?' } };
+    const q = (await c.poserQuestion(d)).question;
+    await agir({ action: 'repondre', id: q.id, choix: PAS_CLAIRE }, c);
+    const vrai = base.modifier;
+    base.modifier = async (t, id, p, v) => { if (t === 'qg_questions' && p.reponse === null) throw Object.assign(new Error('modifié entre-temps'), { concurrence: true }); return vrai.call(base, t, id, p, v); };
+    const p = await c.poserQuestion(d);
+    base.modifier = vrai;
+    assert.equal(p.nouvelle, false);
+    assert.equal(p.question.id, q.id, 'la question est rendue');
+  } finally { brancherGuichet(null); }
+});
+
+test('Relecture 2 : le jour « avant » d’un créneau déplacé est celui de Paris (23 h 30 UTC = lendemain à Paris)', async () => {
+  calme();
+  try {
+    const base = baseMemoire();
+    const c = coeur({ base, aujourdhui: () => JOUR, qui: 'ecran' });
+    const loin = ajouterJours(jourParis(), 9), veille = ajouterJours(jourParis(), 4);
+    // 23 h 30 UTC la veille = 0 h 30 à Paris le jour suivant (hiver, UTC+1)
+    const ch = { deplaces: [{ id: 'E-NUIT', titre: 'Tri des papiers', avant: { start: { dateTime: veille + 'T23:30:00', timeZone: 'UTC' } }, apres: { jour: loin, heure: '10:00', fin: '11:00' } }] };
+    await signalerChevauchement(ch, 'Visite médicale', c);
+    const q = base.tables.qg_questions.find((x) => x.action.type === 'creneau_deplace');
+    assert.equal(q.action.jour, ajouterJours(veille, 1), 'jour de Paris, pas le jour UTC');
   } finally { brancherGuichet(null); }
 });

@@ -126,7 +126,7 @@ test('QUE4 : « pas claire » retire la question (statut repondue, réponse « p
     const q = base.tables.qg_questions.find((x) => x.id === question.id);
     assert.equal(q.statut, 'repondue');
     assert.equal(q.reponse, 'pas claire');
-    assert.equal(base.tables.qg_taches.length, nb, 'aucune tâche créée (Non aurait ajouté une tâche)');
+    assert.equal(base.tables.qg_taches.length, nb + 1, 'relecture 2 : comme Non, la tâche dictée est ajoutée à part (rien n’est perdu)');
     assert.ok(base.tables.qg_historique.some((h) => h.element_id === question.id && h.action === 'pas_claire'), 'compté dans l’historique (MES2)');
     assert.equal(base.tables.qg_questions.filter((x) => x.reponse === 'pas claire').length, 1, 'la donnée pour MES2');
     // deux appuis : un seul compte
