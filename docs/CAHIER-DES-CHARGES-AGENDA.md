@@ -6,6 +6,7 @@
 | 1.1 | 07/12/2026 | demande de changement DC01 (§ 7) : famille IND ajoutée, à la demande de Franck (skill `fabrication-appli` mis à jour le 07/12) ; **validée par Franck le 07/12/2026** (« Validé ») | v1.0 | — |
 | 1.2 | 08/12/2026 | demande de changement DC04 (§ 7) : ECR8 à ECR12 (retours de Franck sur l'accueil), ECR3 passe obligatoire ; **validée par Franck le 08/12/2026** (« tu modifies le cahier des charges, il est obligatoire, donc tu refais le boulot comme il faut ») | v1.1 | — |
 | 1.3 | 08/12/2026 | demande de changement DC05 (§ 7) : ECR3 = comparatif complet, sourcé, avant la maquette, contrôlé ; demandée par Franck | v1.2 | — |
+| 1.4 | 08/12/2026 | demande de changement DC06 (§ 7) : ECR13, ECR14 (design moderne, recensement avant maquette, critère de réussite) ; demandée par Franck | v1.3 | — |
 
 Cadre : `docs/CADRAGE-AGENDA.md` v1.0 (validée le 07/12/2026). Décisions : `docs/DECISIONS-AGENDA.md` (codes G et C).
 **Rien ne se code s'il n'est pas écrit ici.** Toute idée nouvelle reçoit un numéro et une priorité ici, puis suit le cycle.
@@ -15,7 +16,7 @@ Cadre : `docs/CADRAGE-AGENDA.md` v1.0 (validée le 07/12/2026). Décisions : `do
 ## Synthèse d'une page (c'est elle que Franck signe)
 
 **Ce qui a été fait.** Tes décisions (celles du 07/12 et les plus anciennes, toujours valables) sont devenues
-**85 points** (78 signés + 2 ajoutés par DC01 + 5 ajoutés par DC04), une idée chacun, avec d'où vient l'information, le chiffre qui dit « c'est bon » et son test.
+**87 points** (78 signés + 2 ajoutés par DC01 + 5 ajoutés par DC04 + 2 par DC06), une idée chacun, avec d'où vient l'information, le chiffre qui dit « c'est bon » et son test.
 **13 sont déjà faits**. On a aussi étudié **4 vraies relances ratées**.
 
 **Les 4 ratés et leur cause.**
@@ -171,6 +172,8 @@ Colonnes : N° · Exigence · Prio · Source · Critère d'acceptation · Donné
 | ECR10 | La question du moment dit de qui, de quoi (objet, date) et ce que font Oui et Non, à l'écran comme dans Claude | M | DC04 | 100 % des questions affichées portent ces 4 éléments | D3 | à écrire | à faire | 0,5 |
 | ECR11 | Chaque case en bas de l'accueil (Dossiers, J'attends, Mails…) montre son chiffre | M | DC04 | 100 % des cases avec chiffre | D3 | à écrire | à faire | 0,25 |
 | ECR12 | Aucun écran n'est mis en ligne avant que sa maquette ECR3 soit validée par Franck ; l'aspect part de l'ancien écran (plus joli, mais surchargé), en moins chargé | M | DC04 | maquette signée avant le code | — | revue | à faire | 0 |
+| ECR13 | Avant toute maquette : recensement de tout ce qui se fait de plus performant et de plus récent en design et en expérience utilisateur au moment du lancement (matières et brillance, ouverture et fermeture des écrans, animations, gestes, retour au toucher, typographie, accessibilité), sources datées ; la maquette n'utilise que ces dernières pratiques, jamais d'anciennes méthodes ni d'anciens designs ; chaque choix cite la pratique et sa source ; compatible avec la très mauvaise vue de Franck (contraste, très grand) | M | DC06 | recensement signé avant la maquette ; 0 choix de la maquette sans pratique récente citée | — | revue de l'étape 3, 2e agent | à faire | 1 |
+| ECR14 | Le design et l'expérience utilisateur sont un critère de réussite : si l'écran n'est pas jugé moderne, beau et clair par Franck, l'appli n'est pas réussie, même si tout marche | M | DC06 | « réussi » signé par Franck sur les écrans à la recette | — | recette | à faire | 0 |
 
 ### 4.5 Agenda et rendez-vous (AGE)
 
@@ -273,7 +276,7 @@ Colonnes : N° · Exigence · Prio · Source · Critère d'acceptation · Donné
 | REL | 11 | 8,75 | 5,5 |
 | TAC | 10 | 7,5 | 3,5 |
 | QUE | 6 | 2,5 | 2,25 |
-| ECR | 12 | 6,75 | 4,75 |
+| ECR | 14 | 7,75 | 5,75 |
 | AGE | 4 | 2,25 | 0 |
 | DOS | 5 | 3 | 0 |
 | MAI | 3 | 1,5 | 0 |
@@ -284,7 +287,7 @@ Colonnes : N° · Exigence · Prio · Source · Critère d'acceptation · Donné
 | MES | 4 | 3,5 | 3,5 |
 | SEC | 3 | 0,5 | 0,5 |
 | IND (DC01) | 2 | 3,5 | 3,5 |
-| **Total** | **85** | **48,25** | **25 (52 %)** |
+| **Total** | **87** | **49,25** | **26 (53 %)** |
 
 Déjà faites : 13 (GAR1 à GAR6, GAR8 à GAR11, QUE1, ORA3, SEC1 ; SEC1 change encore avec RET2).
 
@@ -310,3 +313,4 @@ dans `docs/archives/`, en tête « remplacé par `CAHIER-DES-CHARGES-AGENDA.md` 
 | DC03 | 07/12/2026 | Le plan de tests (étape 5) montre que les lots de la spec technique § 12 ne tiennent pas avec DC01 et que certains gestes de recette n'ont pas d'écran | 1) lot 1b réduit à l'indispensable + TAC7, TAC8 ; É5, É7, É8, heure dictée et REL10 au lot 2 ; 2) « Annuler » des fermetures seules (REL2) dès le lot 1a, écran provisoire (0,5 j, estimation) ; 3) essai du lien agenda (AGE3) au lot 2 ; 4) DON2 : 0 fermeture sur inventaire périmé, brouillon permis (spec § 4.3) ; 5) clé `fuseau` dans `config/organisation.json` ; 6) « terminé » observe les lots 1a et 1b, le lot 2 a son propre contrôle de 7 jours ; planning : 24/12/2026, 25/01/2027, 03/03/2027, « terminé » au mieux le 04/03/2027 (`docs/PLAN-TESTS-AGENDA.md` § 7, § 9 PO2) | aucune (exigences existantes précisées) | validée par Franck le 07/12/2026 (« Validé », avec le plan de tests) |
 | DC04 | 08/12/2026 | L'accueil mis en ligne le 08/12 a été codé sans l'étape ECR3 (comparatif + maquette validée). Franck, le 08/12 : « moche », « 3 de fait sur 42 » incompris, 3 tâches en énorme coupées, question qui « ne veut rien dire, il y a juste écrit mail », cases du bas sans chiffre ; l'ancien écran était « plus joli, mais surchargé ». Règle de Franck : rien ne change dans l'appli si ce n'est pas écrit ici | exigences ECR8 à ECR12 ; la refonte de l'accueil attend la maquette ECR3 ; toute décision C de `DECISIONS-AGENDA.md` qui change ce que Franck voit ou ce que l'appli fait seule doit avoir sa ligne ici | ECR8, ECR9, ECR10, ECR11, ECR12 ; ECR3 passe de S à M | **validée par Franck le 08/12/2026** ; l'accueil est refait : comparatif, maquette validée, puis code |
 | DC05 | 08/12/2026 | Le 1er comparatif ECR3 était partiel (cases « non trouvé », fait après la maquette, une erreur sur Todoist) : la consigne l'avait réduit à « un petit comparatif ». Franck : « pourquoi tu ne fais pas une recherche complète quand je te dis de faire une recherche complète ? » | ECR3 précise : comparatif complet, écran par écran, sourcé, avant la maquette, contrôlé par un 2e agent | ECR3 modifiée | demandée par Franck le 08/12/2026 |
+| DC06 | 08/12/2026 | Franck : « je veux que l'application paraisse très moderne… n'utilises pas d'anciennes méthodes, d'anciens design, d'anciens UI… uniquement les dernières performances existantes, notamment pour ouvrir, fermer, sur brillance… toute la panoplie de la parfaite application de fin 2026 ; avant même d'avancer sur la maquette, un recensement de tout ce qui existe actuellement qui est performant ; c'est une obligation absolue… si le front-end [n'est pas bon], on considère que l'application n'est pas réussie » | ECR13 (recensement avant maquette) et ECR14 (le design est un critère de réussite) | ECR13, ECR14 | demandée par Franck le 08/12/2026 |
