@@ -186,3 +186,18 @@ test('défaut perso : facture rangée chez une société = plus perso ; « pro �
   assert.equal(p.lignes[0].piste, 'papier attendu');
   assert.deepEqual(vueMarchands(p, {}).pro, ['ovh']);
 });
+
+test('relecture du 08/12 : « pro » ou décidé perso par marchand + facture chez une société = reclassé ; « pro » annulable', () => {
+  const l = [
+    { cle: 'p', compte: 'N26', date: '2027-03-01', montant: 30, statut: 'à justifier', piste: 'papier attendu', marchand: 'ovh' },
+    { cle: 'd', compte: 'N26', date: '2027-03-02', montant: 12, statut: 'décidé', raison: raisonMarchand('ovh', '2027-03-01'), marchand: 'ovh' }
+  ];
+  const dep = (cle) => ({ cle, statut: 'justifié', societe: 'S1', paye: 'perso', justif: 'S1/facture.pdf' });
+  assert.equal(reclasserParSociete(l, [dep('p'), dep('d')]), 2);
+  assert.ok(l.every((x) => x.raison === 'facture rangée chez S1' && !x.piste));
+  const p = { lignes: [{ cle: 'a', compte: 'N26', date: '2027-03-02', montant: 9, sens: 'debit', libelle: 'OVH', statut: 'à justifier', piste: 'papier attendu', marchand: 'ovh' },
+    { cle: 'b', compte: 'N26', date: '2027-03-03', montant: 4, sens: 'debit', libelle: '', statut: 'sans facture', raison: 'perso par défaut', parDefautMixte: true }] };
+  assert.equal(vueMarchands(p, {}).sansMarchand.length, 1, 'ligne par défaut sans marchand lisible : montrée');
+  appliquerDecisions(p, ['ovh'], [], '2027-03-06');
+  assert.equal(p.lignes[0].statut, 'décidé', '« pro » remis en perso');
+});

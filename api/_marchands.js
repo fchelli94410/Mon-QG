@@ -50,7 +50,7 @@ export function reglesParRaison(sansFacture) {
  * Absent du réglage = pas de défaut : chaque marchand reste à décider. @param {any} P réglages du pointage */
 export function regleMixte(P) {
   const raison = P && typeof P.sansFactureMixte === 'string' ? P.sansFactureMixte.trim() : '';
-  return raison ? { raison, cle: cleDecisionRegle(raison, [P.comptesMixtes, P.achatsEnLigne, P.comptesAchatsPerso].filter(Boolean)) } : null;
+  return raison ? { raison, cle: cleDecisionRegle(raison, [P.comptesMixtes, P.pisteLmnp, P.achatsEnLigne, P.comptesAchatsPerso].filter(Boolean)) } : null;
 }
 /** Toutes les règles à valider une fois : sansFacture, plus le défaut des comptes mixtes s'il est réglé. @param {any} P */
 export const toutesLesRegles = (P) => [...reglesParRaison(P && P.sansFacture), ...[regleMixte(P)].filter((x) => !!x)];
@@ -96,7 +96,7 @@ export function aDeciderDuPointage(p) {
     marchands: [...parM.values()].map(fin).sort((a, b) => b.n - a.n || b.total - a.total || a.marchand.localeCompare(b.marchand)),
     malLues: lignes.filter((l) => l.malLue && l.statut === 'à justifier').map(ex),
     // relecture du 07/12 (M8) : à rattacher sans marchand lisible : montré, à trancher débit par débit
-    sansMarchand: lignes.filter((l) => l.statut === 'à justifier' && l.piste === 'à rattacher' && !l.marchand).map(ex),
+    sansMarchand: lignes.filter((l) => ((l.statut === 'à justifier' && l.piste === 'à rattacher') || l.parDefautMixte) && !l.marchand).map(ex),
     // 08/12 : marchands que la personne a dits « pro » : papier attendu (rappel, jamais deviné)
     pro: [...new Set(lignes.filter((l) => l.piste === 'papier attendu' && l.marchand).map((l) => l.marchand))].sort(),
     regles: [...parR.values()].map(fin).sort((a, b) => b.n - a.n)
@@ -110,9 +110,12 @@ export function reclasserParSociete(lignes, depenses) {
   const parCle = new Map((depenses || []).filter((d) => d && d.statut === 'justifié' && d.societe && !/\?$/.test(String(d.societe)) && d.paye === 'perso').map((d) => [d.cle, d]));
   let n = 0;
   for (const l of lignes || []) {
-    const d = l.parDefautMixte ? parCle.get(l.cle) : null;
+    // relecture du 08/12 : aussi une ligne « pro » (papier attendu) ou décidée perso pour tout le marchand : la facture rangée chez
+    // une société est une pièce lue, plus précise qu'une décision générale par marchand (jamais compté deux fois)
+    const parMarchand = l.marchand && (l.parDefautMixte || l.piste === 'papier attendu' || (l.statut === 'décidé' && /^perso \(décidé pour/.test(String(l.raison || ''))));
+    const d = parMarchand ? parCle.get(l.cle) : null;
     if (!d) continue;
-    const { parDefautMixte: _p, regleAValider: _r, ...b } = l;
+    const { parDefautMixte: _p, regleAValider: _r, piste: _s, ...b } = l;
     lignes[lignes.indexOf(l)] = { ...b, statut: 'sans facture', raison: `facture rangée chez ${d.societe}`, justif: d.justif };
     n++;
   }

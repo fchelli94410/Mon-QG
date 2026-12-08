@@ -13,7 +13,7 @@ import { POINTAGE } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const jourParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
-const MARCHAND = /^[\p{L}\p{N}’' .&*+-]{2,60}$/u;
+const MARCHAND = /^[^<>\n]{2,60}$/u; // relecture du 08/12 : le nom doit surtout être dans la liste du pointage (vérifié ensuite)
 
 /** Applique au pointage les décisions de ce clic (pur). @param {any} p @param {string[]} perso @param {string[]} regles @param {string} jour */
 export function appliquerDecisions(p, perso, regles, jour, pro = []) {
@@ -29,7 +29,7 @@ export function appliquerDecisions(p, perso, regles, jour, pro = []) {
 export function reappliquerDecisions(p, decisions) {
   let n = 0;
   for (const l of (p && p.lignes) || []) {
-    const d = l.statut === 'à justifier' && l.piste === 'à rattacher' && l.marchand ? dateDecision(decisions[cleDecisionMarchand(l.marchand)], 'perso') : null;
+    const d = l.statut === 'à justifier' && (l.piste === 'à rattacher' || l.piste === 'papier attendu') && l.marchand ? dateDecision(decisions[cleDecisionMarchand(l.marchand)], 'perso') : null;
     if (d) { l.statut = 'décidé'; l.raison = raisonMarchand(l.marchand, d); delete l.piste; n++; }
     // 08/12 : marchand dit « pro » : la ligne perso par défaut (ou à rattacher) attend son papier
     const pro = (l.parDefautMixte || (l.statut === 'à justifier' && l.piste === 'à rattacher')) && l.marchand ? dateDecision(decisions[cleDecisionMarchand(l.marchand)], 'pro') : null;
@@ -62,7 +62,7 @@ export async function deciderMarchands(at, b, L) {
   const perso = Array.isArray(b.perso) ? b.perso.map(String) : [], regles = Array.isArray(b.regles) ? b.regles.map(String) : [];
   const pro = Array.isArray(b.pro) ? b.pro.map(String) : []; // 08/12 : marchands sûrs d'être pro (papier attendu)
   if (!perso.length && !regles.length && !pro.length) return { erreur: 'rien à enregistrer' };
-  if (perso.length + pro.length > 400 || regles.length > 50 || [...perso, ...pro].some((m) => !MARCHAND.test(m))) return { erreur: 'marchand illisible' };
+  if (perso.length + pro.length > 400 || regles.length > 50 || [...perso, ...pro].some((m) => !MARCHAND.test(m))) return { erreur: 'marchand illisible' }; // relu contre la liste du pointage plus bas
   if (perso.some((m) => pro.includes(m))) return { erreur: 'un marchand ne peut pas être perso et pro' };
   const connues = new Set(toutesLesRegles(POINTAGE).map((r) => r.cle));
   if (regles.some((k) => !connues.has(k))) return { erreur: 'règle inconnue (réglages changés) : recharge la page' };
@@ -75,7 +75,9 @@ export async function deciderMarchands(at, b, L) {
   };
   // seuls les marchands encore à rattacher dans le pointage sont acceptés (jamais une décision sur un nom inventé)
   const p0 = await L.contenuJson(at, cheminPointage);
-  const aRattacher = new Set(aDeciderDuPointage(p0).marchands.map((x) => x.marchand));
+  const a0 = aDeciderDuPointage(p0);
+  // relecture du 08/12 : un marchand dit « pro » peut être remis en perso (erreur de clic)
+  const aRattacher = new Set([...a0.marchands.map((x) => x.marchand), ...a0.pro]);
   const inconnus = [...perso, ...pro].filter((m) => !aRattacher.has(m));
   if (inconnus.length) return { erreur: `marchand plus à rattacher (pointage changé) : ${inconnus.slice(0, 3).join(', ')} ; recharge la page` };
   const { version } = await enFile(`decisions|${cheminDec}`, async () => {
