@@ -148,11 +148,11 @@ export function cibles(pointage, etat = {}, { auj = jourDe(Date.now()), max = PA
     const base = cleLigne(l, 0), rang = vus.get(base) || 0; vus.set(base, rang + 1);
     const cle = cleLigne(l, rang), e = etat[cle] || {};
     if (e.range || (e.n || 0) >= ESSAIS_MAX || (!tous && e.le && e.le > plus(auj, -ATTENTE_JOURS))) return;
-    out.push({ cle, date: l.date, montant: Number(l.montant), compte: l.compte || '', libelle: String(l.libelle || ''), marchand, mot, entite, n: e.n || 0 });
+    out.push({ cle, date: l.date, montant: Number(l.montant), compte: l.compte || '', libelle: String(l.libelle || ''), marchand, mot, entite, n: e.n || 0, enCours: e.encours ? 1 : 0 });
   };
   for (const l of (pointage && pointage.lignes) || []) voir(l, 'LMNP');
   for (const l of ((pointage && pointage.depenses) || {}).lignes || []) if (l.paye === 'société' && l.societe && !/\?$/.test(l.societe)) voir(l, l.societe);
-  return out.sort((a, b) => a.n - b.n || b.date.localeCompare(a.date)).slice(0, max);
+  return out.sort((a, b) => b.enCours - a.enCours || a.n - b.n || b.date.localeCompare(a.date)).slice(0, max); // un débit commencé finit d'abord
 }
 
 // ---------- Où ranger ----------
@@ -229,6 +229,7 @@ const court = (id) => { let h = 5381; for (const ch of String(id)) h = ((h * 33)
 /** @param {string} at @param {any} c @param {{ fin: number, textePDF: Function, listerPJ: Function, exclus?: Set<string>, deja?: any }} o */
 export async function chercher(at, c, { fin, textePDF, listerPJ, exclus = new Set(), deja = {} }) {
   const cts = Math.round(c.montant * 100), trouve = [...(deja.trouve || [])], vus = new Set(deja.vus || []);
+  const echecs = { ...(deja.echecs || {}) }, illisibles = [...(deja.illisibles || [])];
   const { mails, complet: listeComplete } = await mailsDe(at, c, exclus);
   const ecart = (m) => Math.abs(Date.parse(m.receivedDateTime) - Date.parse(`${c.date}T12:00:00Z`));
   let complet = true;
@@ -238,27 +239,35 @@ export async function chercher(at, c, { fin, textePDF, listerPJ, exclus = new Se
     if (Date.now() > fin) { complet = false; break; }
     const entete = sansAcc(`${deDe(m)} ${m.subject || ''}`);
     let lu = true, pris = false;
+    const ici = []; // pièces de ce mail : gardées seulement si le mail a été lu en entier (jamais deux fois la même)
     if (m.hasAttachments) {
       for (const pj of (await listerPJ(at, m.id)).filter((x) => !x.inline && /\.pdf$/i.test(x.nom || '') && x.taille_ko < 3000).slice(0, 3)) {
+        if (Date.now() > fin) { lu = false; break; }
         const rb = await g(at, `/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(pj.id)}/$value`);
         if (!rb.ok) { lu = false; continue; }
         const texte = ((await textePDF(Buffer.from(await rb.arrayBuffer()))) || []).join('\n');
         if (!texte || totalDe(texte) !== cts || !(entete.includes(c.mot) || sansAcc(texte).includes(c.mot))) continue;
-        trouve.push(ref(m, { pj: pj.id, corps: false, date: date(texte, false) })); pris = true;
+        ici.push(ref(m, { pj: pj.id, corps: false, date: date(texte, false) })); pris = true;
       }
     }
-    if (!pris) {
+    if (!pris && lu && Date.now() > fin) lu = false;
+    else if (!pris && lu) {
       const rc = await g(at, `/me/messages/${encodeURIComponent(m.id)}?$select=body`, { headers: { Prefer: 'outlook.body-content-type="text"' } });
       if (!rc.ok) lu = false;
       else {
         const texte = `${m.subject || ''}\n${String(((await rc.json()).body || {}).content || '')}`;
         const p = mentionsPiece(texte, { vendeur: entete.includes(c.mot) ? c.marchand : '' });
-        if (p.ok && totalDe(texte) === cts) trouve.push(ref(m, { corps: true, date: date(texte, true) }));
+        if (p.ok && totalDe(texte) === cts) ici.push(ref(m, { corps: true, date: date(texte, true) }));
       }
     }
-    if (lu) vus.add(court(m.internetMessageId || m.id)); else complet = false; // mal lu : relu au prochain passage
+    const h = court(m.internetMessageId || m.id);
+    if (lu) { vus.add(h); trouve.push(...ici); continue; }
+    complet = false; // mal lu : relu au prochain passage ; 3 échecs du même mail : il est dit illisible (piste), jamais rangé
+    echecs[h] = (echecs[h] || 0) + 1;
+    if (echecs[h] >= 3) { vus.add(h); illisibles.push(ref(m, { illisible: true })); complet = true; }
+    if (Date.now() > fin) break;
   }
-  return { trouve, vus: [...vus], complet, coupee: !listeComplete }; // coupée : plus de mails que la recherche n'en rend
+  return { trouve, vus: [...vus], complet: complet && mails.every((m) => vus.has(court(m.internetMessageId || m.id))), coupee: !listeComplete, echecs, illisibles }; // coupée : plus de mails que la recherche n'en rend
 }
 
 /**
@@ -293,21 +302,25 @@ export async function ciblerNuit(o = {}) {
       // 1er essai en production (08/12) : un seul débit lisait tous ses mails en 30 s ; chaque débit a maintenant sa part du
       // temps et reprend au passage suivant là où il s'est arrêté (mails déjà lus gardés)
       const avant = etat[c.cle] || {};
-      const { trouve, vus, complet, coupee } = await chercher(at, c, { fin: Math.min(finA - 6000, Date.now() + 10000), textePDF: pj.textePDF, listerPJ: pj.listerPJ, exclus, deja: avant.encours || {} });
-      if (!complet) { etat[c.cle] = { ...avant, encours: { vus, trouve } }; reportes++; continue; }
+      const { trouve, vus, complet, coupee, echecs, illisibles } = await chercher(at, c, { fin: Math.min(finA - 6000, Date.now() + 10000), textePDF: pj.textePDF, listerPJ: pj.listerPJ, exclus, deja: avant.encours || {} });
+      const passes = ((avant.encours || {}).passes || 0) + 1;
+      // relecture : un débit qui ne finit jamais (5 passages) est arrêté : piste « à vérifier », jamais rangé
+      if (!complet && passes < 5) { etat[c.cle] = { ...avant, encours: { vus, trouve, echecs, illisibles, passes } }; reportes++; continue; }
       const { encours, ...sans } = avant; void encours;
       etat[c.cle] = sans;
-      if (!trouve.length) { rien++; etat[c.cle] = essai(c); continue; }
-      const dest = dossierPour({ ...c, date: c.entite !== 'LMNP' && trouve[0].date ? trouve[0].date : c.date }, fraisDu); // société : frais du mois de la pièce
-      const x = trouve[0];
-      const pourquoi = coupee ? 'recherche coupée (d’autres mails possibles)' : trouve.length > 1 ? 'plusieurs pièces possibles' : !x.date ? 'date de la pièce à vérifier (aucune ou plusieurs dans la fenêtre)' : !dest ? 'dossier de la société inconnu' : null;
+      if (complet && !trouve.length && !illisibles.length && !coupee) { rien++; etat[c.cle] = essai(c); continue; }
+      const dest = dossierPour({ ...c, date: c.entite !== 'LMNP' && trouve[0] && trouve[0].date ? trouve[0].date : c.date }, fraisDu); // société : frais du mois de la pièce
+      const x = trouve[0] || illisibles[0];
+      const pourquoi = !complet ? 'recherche jamais finie en 5 passages : à vérifier' : illisibles.length ? `${illisibles.length} mail(s) illisible(s) : à vérifier` : coupee ? 'recherche coupée (plus de 50 mails) : à vérifier' : trouve.length > 1 ? 'plusieurs pièces possibles' : !x.date ? 'date de la pièce à vérifier (aucune ou plusieurs dans la fenêtre)' : !dest ? 'dossier de la société inconnu' : null;
       if (pourquoi) {
-        const p = { debit: `${c.date} ${c.montant.toFixed(2)} € ${c.marchand}`, compte: c.compte, pourquoi, mails: trouve.map((t) => ({ sujet: t.sujet, recu: t.recu, lien: t.lien })) };
+        const p = { debit: `${c.date} ${c.montant.toFixed(2)} € ${c.marchand}`, compte: c.compte, pourquoi, mails: [...trouve, ...illisibles].map((t) => ({ sujet: t.sujet, recu: t.recu, lien: t.lien, ...(t.illisible ? { illisible: true } : {}) })) };
         pistes.push(p); etat[c.cle] = { ...essai(c), pistes: p.mails, pourquoi };
         continue;
       }
       if (!dest) continue; // (déjà écarté ci-dessus : pourquoi)
+      if (Date.now() > finA - 4000) { etat[c.cle] = { ...avant, encours: { vus, trouve, echecs, illisibles, passes } }; reportes++; continue; } // rangé au prochain passage
       const r = await g(at, x.corps ? `/me/messages/${encodeURIComponent(x.id)}/$value` : `/me/messages/${encodeURIComponent(x.id)}/attachments/${encodeURIComponent(x.pj)}/$value`);
+      if (r.status === 404) { reportes++; continue; } // mail déplacé depuis : son id a changé, nouvelle recherche au prochain passage (pas un essai)
       if (!r.ok) throw new Error((x.corps ? 'mail ' : 'pièce jointe ') + r.status);
       const buf = Buffer.from(await r.arrayBuffer());
       // relecture : la même pièce déjà rangée dans ce dossier sous un autre nom (même taille) n'est pas copiée une 2e fois

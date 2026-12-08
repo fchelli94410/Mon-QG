@@ -242,3 +242,27 @@ test('1er essai en production : un débit long reprend au passage suivant, sans 
   assert.equal(lus.length, 2); // le 1er mail n'est pas relu
   assert.equal(d2.ecrit['cibler:2026']['a|CB EDF CLIENTS 10/03'].encours, undefined);
 });
+
+test('2e relecture : un mail toujours illisible ne bloque pas le débit sans fin (3 échecs : piste « à vérifier », rien rangé)', async () => {
+  const appels = faux({ messages: [mail('pdfX', '2026-03-10T08:00:00Z')], pieces: {} });
+  const etat0 = {};
+  let etat = etat0;
+  globalThis.fetch = ((f) => async (url, o) => (String(decodeURIComponent(url)).includes('/attachments/p1/$value') ? { ok: false, status: 500 } : f(url, o)))(globalThis.fetch);
+  for (let i = 0; i < 3; i++) {
+    const d = deps({ lignes: [L({ cle: 'a' })] }, etat);
+    const r = await ciblerNuit(d.o);
+    etat = d.ecrit['cibler:2026'];
+    if (i < 2) assert.equal(r.reportes, 1);
+    else { assert.equal(r.pistes.length, 1); assert.match(r.pistes[0].pourquoi, /illisible/); assert.equal(r.ranges.length, 0); }
+  }
+  assert.ok(appels.length > 0);
+});
+
+test('recherche coupée (50 mails) sans pièce : piste « à vérifier », jamais « rien »', async () => {
+  const beaucoup = Array.from({ length: 50 }, (_, i) => mail('m' + i, '2026-03-10T08:00:00Z', 'Newsletter EDF ' + i));
+  faux({ messages: beaucoup, corps: {} });
+  const d = deps({ lignes: [L({ cle: 'a' })] });
+  const r = await ciblerNuit(d.o);
+  assert.equal(r.rien, 0);
+  assert.match(r.pistes[0].pourquoi, /coupée/);
+});
