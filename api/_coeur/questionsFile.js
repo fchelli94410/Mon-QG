@@ -10,7 +10,7 @@
 import { ajouterJours } from './dates.js';
 
 export const MAX_PAR_JOUR = 5;
-export const PAS_CLAIRE = 'pas claire'; // QUE4 : réponse facultative, la question est retirée et réécrite par Claude
+export const PAS_CLAIRE = 'pas claire'; // QUE4 : réponse facultative, la question est retirée, puis reposée une seule fois au passage suivant (guichet.poser)
 
 const AGENDA = new Set(['creer_rdv', 'rdv_ajoute', 'creneau_deplace', 'conflit_agenda']);
 const RANGS = {

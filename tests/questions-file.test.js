@@ -7,7 +7,8 @@ import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { brancherGuichet } from '../api/_coeur/guichet.js';
 import { fileQuestions, agir } from '../api/_coeur/api.js';
-import { planDuJour, rangFile, MAX_PAR_JOUR } from '../api/_coeur/questionsFile.js';
+import { planDuJour, rangFile, MAX_PAR_JOUR, sujetUnique, PAS_CLAIRE } from '../api/_coeur/questionsFile.js';
+import { signalerChevauchement } from '../api/_coeur/robots.js';
 import { jourParis, ajouterJours } from '../api/_coeur/dates.js';
 
 const JOUR = '2026-12-04';
@@ -115,4 +116,139 @@ test('QUE5 : le jour compté est celui de Paris, même quand l’appareil ou le 
   } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
   assert.equal(new Set(resultats).size, 1, 'même file sous les trois fuseaux');
   assert.equal(resultats[0].split(',').length, 5);
+});
+
+// ---------- Relecture du 08/12 : corrections (1 grave, 4 mineurs), données inventées ----------
+
+const cinqDuJour = async (c) => {
+  for (let i = 1; i <= 6; i++) await c.poserQuestion({ cle: 'lien:cinq:' + i, texte: `Mail numéro ${i} : dossier maison ?`, action: { type: 'coach_lien', fiche_titre: 'Maison ' + i }, contexte: { titre: 'Mail ' + i, sous: 'dossier maison ?' } });
+  const f = await fileQuestions(c, null, { force: true, plan: true });
+  assert.equal(f.length, 5, '5 questions déjà posées aujourd’hui');
+  return f;
+};
+
+test('Relecture (grave) : un rendez-vous de demain déplacé, avec 5 questions déjà posées → rang 1, montré aujourd’hui', async () => {
+  calme();
+  // le jour réel de Paris : l'écran retire un rendez-vous déjà passé d'après la vraie date (api.js, presenterBase)
+  const JOUR = jourParis();
+  try {
+    const base = baseMemoire();
+    const c = coeur({ base, aujourdhui: () => JOUR, qui: 'ecran' });
+    await cinqDuJour(c);
+    const demain = ajouterJours(JOUR, 1);
+    const ch = {
+      deplaces: [{ id: 'E-DEPL', titre: 'Atelier peinture', avant: { start: { dateTime: demain + 'T09:00:00', timeZone: 'UTC' } }, apres: { jour: demain, heure: '14:00', fin: '15:00' } }],
+      conflits: [{ id: 'E-CONF', titre: 'Visite du notaire', jour: demain }]
+    };
+    await signalerChevauchement(ch, 'Rendez-vous chez le garagiste', c);
+    const dep = base.tables.qg_questions.find((q) => q.action.type === 'creneau_deplace');
+    const conf = base.tables.qg_questions.find((q) => q.action.type === 'conflit_agenda');
+    assert.equal(dep.action.jour, demain, 'le jour du créneau est gardé');
+    assert.equal(rangFile(dep, JOUR), 1, 'créneau déplacé demain : rang 1');
+    assert.equal(rangFile(conf, JOUR), 1, 'conflit demain : rang 1');
+    const f = await fileQuestions(c, null, { force: true, plan: true });
+    assert.ok(f.some((q) => q.id === dep.id), 'montré aujourd’hui, pas après les 5 du jour');
+    assert.ok(f.some((q) => q.id === conf.id));
+    assert.deepEqual([rangFile(f[0], JOUR), rangFile(f[1], JOUR)], [1, 1], 'en tête de la file');
+    assert.equal(f.length, 5, 'toujours 5 : les questions non urgentes passent au lendemain');
+    // un créneau déplacé dans 10 jours n'est pas urgent
+    const loin = ajouterJours(JOUR, 10);
+    assert.equal(rangFile({ action: { type: 'creneau_deplace', jour: loin } }, JOUR), 5);
+  } finally { brancherGuichet(null); }
+});
+
+test('Relecture (mineur 1) : posee_jour pas écrit → question pas montrée ; lecture des questions en panne → file vide', async () => {
+  calme();
+  try {
+    const base = baseMemoire();
+    const c = coeur({ base, aujourdhui: () => JOUR, qui: 'ecran' });
+    for (let i = 1; i <= 3; i++) await c.poserQuestion({ cle: 'lien:m1:' + i, texte: `Mail ${i} : dossier jardin ?`, action: { type: 'coach_lien', fiche_titre: 'Jardin ' + i }, contexte: { titre: 'Mail ' + i, sous: 'dossier jardin ?' } });
+    const ouvertes = base.tables.qg_questions.filter((q) => q.statut === 'ouverte').map((q) => ({ ...q }));
+    const vrai = base.modifier;
+    base.modifier = async (t, id, p, v) => { if (t === 'qg_questions' && id === ouvertes[1].id) throw new Error('panne'); return vrai.call(base, t, id, p, v); };
+    const f = await c.guichet().planifier(ouvertes.map((q) => ({ ...q })));
+    assert.deepEqual(f.map((q) => q.id).sort(), [ouvertes[0].id, ouvertes[2].id].sort(), 'la question non notée n’est pas montrée');
+    base.modifier = vrai;
+    const lire = base.lire;
+    base.lire = async (t, f2) => { if (t === 'qg_questions' && !f2) throw new Error('panne'); return lire.call(base, t, f2); };
+    assert.deepEqual(await c.guichet().planifier(ouvertes.map((q) => ({ ...q }))), [], 'lecture en panne : file vide, jamais sans plafond');
+    base.lire = lire;
+  } finally { brancherGuichet(null); }
+});
+
+test('Relecture (mineur 2) : une réponse « Traité » ou sans date de réponse ne bloque pas le sujet pour toujours', async () => {
+  calme();
+  try {
+    const base = baseMemoire();
+    const c = coeur({ base, aujourdhui: () => JOUR, qui: 'ecran' });
+    const r = (await c.creerRelance({ objet: 'Devis de la toiture', contact: 'Couvreur Martin', prochaine: JOUR, forcer: true })).relance;
+    const d = (cle) => ({ cle, texte: 'Couvreur Martin n’a pas répondu : on appelle ?', choix: ['Appeler', 'Attendre 2 semaines'], action: { type: 'decider_relance', relance: r.id, qui: 'Couvreur Martin', objet: 'Devis de la toiture' } });
+    assert.equal(sujetUnique(d('x'), JOUR).cle, 'decider:' + r.id);
+    // fermée seule (« Traité ») : Franck ne l'a jamais vue, le sujet reste libre
+    base.tables.qg_questions.push({ id: 'q-traite', cle: 'decider:ancienne:1', texte: 'Ancienne', choix: ['Oui', 'Non'], action: d('a').action, contexte: {}, statut: 'repondue', reponse: 'Traité', repondu_le: JOUR, version: 1 });
+    assert.equal((await c.poserQuestion(d('decider:nouvelle:1'))).nouvelle, true, '« Traité » ne bloque pas');
+    // ancienne réponse sans date : comptée comme ancienne (plus de 14 jours), pas comme future
+    const autre = (await c.creerRelance({ objet: 'Facture du ramonage', contact: 'Ramoneur Petit', prochaine: JOUR, forcer: true })).relance;
+    const act = { type: 'decider_relance', relance: autre.id, qui: 'Ramoneur Petit', objet: 'Facture du ramonage' };
+    base.tables.qg_questions.push({ id: 'q-sans-date', cle: 'decider:ancienne:2', texte: 'Ancienne sans date', choix: ['Oui', 'Non'], action: act, contexte: {}, statut: 'repondue', reponse: 'Non', version: 1 });
+    assert.equal((await c.poserQuestion({ cle: 'decider:nouvelle:2', texte: 'Ramoneur Petit n’a pas répondu : on appelle ?', choix: ['Appeler', 'Attendre 2 semaines'], action: act })).nouvelle, true, 'sans date = ancienne');
+    // une vraie réponse récente bloque toujours (QUE3)
+    base.tables.qg_questions.push({ id: 'q-recente', cle: 'decider:ancienne:3', texte: 'Récente', choix: ['Oui', 'Non'], action: act, contexte: {}, statut: 'repondue', reponse: 'Non', repondu_le: JOUR, version: 1 });
+    const ev = await c.poserQuestion({ cle: 'decider:nouvelle:3', texte: 'Ramoneur Petit n’a pas répondu : on appelle ?', choix: ['Appeler', 'Attendre 2 semaines'], action: act });
+    assert.equal(ev.evitee && ev.evitee.raison, 'même sujet déjà répondu');
+  } finally { brancherGuichet(null); }
+});
+
+test('Relecture (mineur 3) : « pas claire » ne bloque plus la clé : reposée une seule fois de plus, jamais en boucle', async () => {
+  calme();
+  try {
+    const base = baseMemoire();
+    const c = coeur({ base, aujourdhui: () => JOUR, qui: 'ecran' });
+    const d = { cle: 'lien:pc:1', texte: 'Mail du jardinier : dossier jardin ?', action: { type: 'coach_lien', fiche_titre: 'Jardin' }, contexte: { titre: 'Mail du jardinier', sous: 'dossier jardin ?' } };
+    const q = (await c.poserQuestion(d)).question;
+    await agir({ action: 'repondre', id: q.id, choix: PAS_CLAIRE }, c);
+    const p2 = await c.poserQuestion({ ...d, texte: 'Le mail du jardinier va dans le dossier jardin ?' });
+    assert.equal(p2.nouvelle, true, 'reposée au passage suivant');
+    assert.equal(p2.question.id, q.id, 'même ligne, même clé');
+    assert.equal(p2.question.statut, 'ouverte');
+    assert.equal(p2.question.texte, 'Le mail du jardinier va dans le dossier jardin ?', 'texte du nouveau passage');
+    assert.ok(base.tables.qg_historique.some((h) => h.element_id === q.id && h.action === 'pas_claire'), 'le premier « pas claire » reste compté');
+    await agir({ action: 'repondre', id: q.id, choix: PAS_CLAIRE }, c);
+    const p3 = await c.poserQuestion(d);
+    assert.equal(p3.nouvelle, false, 'deuxième « pas claire » : plus reposée');
+    assert.equal(base.tables.qg_questions.filter((x) => x.cle === d.cle).length, 1);
+    // une vraie réponse bloque toujours la clé
+    const d2 = { ...d, cle: 'lien:pc:2', action: { type: 'coach_lien', fiche_titre: 'Garage' } };
+    await agir({ action: 'repondre', id: (await c.poserQuestion(d2)).question.id, choix: 'Non' }, c);
+    assert.equal((await c.poserQuestion(d2)).nouvelle, false);
+  } finally { brancherGuichet(null); }
+});
+
+test('Relecture (mineur 4) : « même tâche ? » ou « même attente ? » répondu « pas claire » n’est pas un Non : aucun doublon créé', async () => {
+  calme();
+  try {
+    const base = baseMemoire();
+    const c = coeur({ base, aujourdhui: () => JOUR, qui: 'ecran', juge: async () => ({ verdict: 'doute' }) });
+    await c.creerTache({ titre: 'Payer la facture Durandal', date: JOUR, forcer: true });
+    const t1 = await c.creerTache({ titre: 'Envoyer le chèque à Durandal', date: JOUR });
+    assert.equal(t1.action, 'question');
+    const nbT = base.tables.qg_taches.length;
+    await agir({ action: 'repondre', id: t1.question.id, choix: PAS_CLAIRE }, c);
+    assert.equal(base.tables.qg_taches.length, nbT, '« pas claire » : rien créé');
+    const t2 = await c.creerTache({ titre: 'Envoyer le chèque à Durandal', date: JOUR });
+    assert.equal(t2.action, 'question', 'reposée (pas de réponse), pas lue comme Non');
+    assert.equal(base.tables.qg_taches.length, nbT, 'aucun doublon');
+    await agir({ action: 'repondre', id: t2.question.id, choix: PAS_CLAIRE }, c);
+    assert.equal((await c.creerTache({ titre: 'Envoyer le chèque à Durandal', date: JOUR })).action, 'question');
+    assert.equal(base.tables.qg_taches.length, nbT, 'deuxième « pas claire » : toujours aucun doublon');
+
+    await c.creerRelance({ objet: 'Devis de la véranda', contact: 'Véranda Leroux', prochaine: JOUR, forcer: true });
+    const r1 = await c.creerRelance({ objet: 'Photos du chantier', contact: 'Véranda Leroux', prochaine: JOUR });
+    assert.equal(r1.action, 'question');
+    const nbR = base.tables.qg_relances.length;
+    await agir({ action: 'repondre', id: r1.question.id, choix: PAS_CLAIRE }, c);
+    const r2 = await c.creerRelance({ objet: 'Photos du chantier', contact: 'Véranda Leroux', prochaine: JOUR });
+    assert.equal(r2.action, 'question');
+    assert.equal(base.tables.qg_relances.length, nbR, 'aucune seconde attente créée');
+  } finally { brancherGuichet(null); }
 });

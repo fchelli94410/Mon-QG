@@ -216,8 +216,8 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
           texte: `« ${court(titre)} » : c'est la même chose que « ${court(v.element.titre)} » ?`,
           action: { type: 'meme_tache', existant: v.element.id, donnees: { ...d, date } }
         });
-        // 27/11 (audit) : déjà répondue un autre jour : la réponse gardée s'applique (jamais une question invisible)
-        if (question.statut === 'repondue') return question.reponse === 'Oui' ? fusionnerTache(v.element.id, { ...d, date }) : creerTache({ ...d, date, forcer: true });
+        // 27/11 (audit) : déjà répondue un autre jour : la réponse gardée s'applique ; 08/12 : « pas claire » n'est pas un Non
+        if (question.statut === 'repondue' && question.reponse !== 'pas claire') return question.reponse === 'Oui' ? fusionnerTache(v.element.id, { ...d, date }) : creerTache({ ...d, date, forcer: true });
         return { action: 'question', question, proche: v.element };
       }
     }
@@ -328,7 +328,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
           texte: `${court(proche.contact || '', 30) ? court(proche.contact, 30) + ' : ' : ''}« ${court(objet)} », c'est la même attente que « ${court(proche.objet)} » ?`,
           action: { type: 'meme_relance', existant: proche.id, donnees: { ...d, prochaine } }
         });
-        if (question.statut === 'repondue') return question.reponse === 'Oui' ? fusionnerRelance(proche.id, { ...d, prochaine }) : creerRelance({ ...d, prochaine, forcer: true });
+        if (question.statut === 'repondue' && question.reponse !== 'pas claire') return question.reponse === 'Oui' ? fusionnerRelance(proche.id, { ...d, prochaine }) : creerRelance({ ...d, prochaine, forcer: true });
         return { action: 'question', question, proche };
       }
     }

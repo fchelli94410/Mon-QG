@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { brancherGuichet, couvre, motsSens, morceauxFiche, depuisCoach } from '../api/_coeur/guichet.js';
@@ -19,14 +20,14 @@ function fichiers(dir, out = []) {
   }
   return out;
 }
-const RACINE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MODULES = ['api', 'pc', 'robots', 'outils', '.github'].map((d) => path.join(RACINE, d)).filter((d) => fs.existsSync(d)).flatMap((d) => fichiers(d));
 
 test('A : aucun module n’écrit une question sans passer par le guichet (qg_questions, Coach Notion)', () => {
   assert.ok(MODULES.length > 40, 'les modules sont bien parcourus');
   const fautes = [];
   for (const f of MODULES) {
-    const rel = path.relative(RACINE, f);
+    const rel = path.relative(RACINE, f).split(path.sep).join('/');
     const s = fs.readFileSync(f, 'utf8');
     const guichet = /api\/_coeur\/guichet(Prod)?\.js$/.test(rel);
     const lignes = s.split('\n');
@@ -45,7 +46,7 @@ test('A : aucun module n’écrit une question sans passer par le guichet (qg_qu
   assert.match(idx, /const poserQuestion = \(d\) => leGuichet\(\)\.poser\(d\)/);
   assert.equal((idx.match(/insererQuestion\(/g) || []).length, 1, 'insererQuestion n’est appelée que par le guichet (passée en paramètre)');
   // tous les générateurs connus passent par poserQuestion (donc par le guichet)
-  const generateurs = MODULES.filter((f) => /poserQuestion\(|questionCoach\(|poserParClaude\(/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(RACINE, f));
+  const generateurs = MODULES.filter((f) => /poserQuestion\(|questionCoach\(|poserParClaude\(/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(RACINE, f).split(path.sep).join('/'));
   for (const g of ['api/_coeur/robots.js', 'api/_coeur/revue.js', 'api/_coeur/brouillons.js', 'api/_coeur/index.js', 'api/_dossiers.js', 'api/_souvenirs.js', 'api/_outils_notes.js']) assert.ok(generateurs.includes(g), `${g} passe par le guichet`);
 });
 

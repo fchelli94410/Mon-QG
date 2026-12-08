@@ -359,7 +359,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
     }
     case 'repondre': {
       // QUE4 (08/12) : « pas claire » retire la question sans rien exécuter (guichet.pasClaire)
-      if (a.choix === PAS_CLAIRE) { const r = await c.guichet().pasClaire(a.id); return { ok: true, message: r.deja ? 'Déjà répondu' : 'Merci, je la reformule plus simplement' }; }
+      if (a.choix === PAS_CLAIRE) { const r = await c.guichet().pasClaire(a.id); return { ok: true, message: r.deja ? 'Déjà répondu' : 'Merci, je te la reposerai plus tard' }; }
       // A4 : un rendez-vous trouvé dans un mail n'est posé dans l'agenda qu'après le Oui de Franck.
       // La question est prise d'abord (deux appuis rapides n'agissent qu'une fois), puis le rendez-vous est posé.
       const poser = async (q, choix) => {

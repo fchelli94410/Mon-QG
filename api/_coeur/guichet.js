@@ -349,14 +349,15 @@ export function guichet(k) {
     }
     // 4. La même question (même sujet + même mail) a déjà une réponse. Sauf les rendez-vous et les décisions qui reviennent
     //    exprès après un délai (R5 : attente relancée 2 fois, revue « Un jour », dossier immobile) : leur clé porte la date.
-    //    QUE3 (08/12) : la réponse « pas claire » ne compte pas (la question est réécrite par Claude, spec § 4.10).
+    //    QUE3 (08/12) : la réponse « pas claire » ne compte pas (la question peut être reposée une fois, voir poser).
+    //    Pour le sujet, « Traité » (fermée seule, jamais vue) ne compte pas non plus ; sans date de réponse = ancienne.
     //    QUE3 : même sujet (même tâche « Un jour », même dossier, même paire, même attente relancée 2 fois) déjà répondu :
     //    jamais reposé, quelle que soit la clé (spec § 4.10, colonne « Revient ? »)
     const su = sujetUnique(q, aujourdhui());
     if (!su && PERIODIQUES.has(type)) return null;
     const toutes = questions || await base.lire('qg_questions', { statut: 'repondue' }); // 05/12 (audit 9) : panne ≠ « jamais répondue »
     const repondue = (x) => x.id !== q.id && x.statut === 'repondue' && x.reponse !== PAS_CLAIRE;
-    const memeSujet = su && toutes.find((x) => repondue(x) && (sujetUnique(x, aujourdhui()) || {}).cle === su.cle && (!su.depuis || String(x.repondu_le || '9999') >= su.depuis));
+    const memeSujet = su && toutes.find((x) => repondue(x) && x.reponse !== 'Traité' && (sujetUnique(x, aujourdhui()) || {}).cle === su.cle && (!su.depuis || (!!x.repondu_le && String(x.repondu_le) >= su.depuis)));
     if (memeSujet) return { raison: 'même sujet déjà répondu', preuve: `${court(memeSujet.texte, 60)} → ${memeSujet.reponse}` };
     if (PERIODIQUES.has(type)) return null;
     const theme4 = themeDe(q);
@@ -395,11 +396,21 @@ export function guichet(k) {
     if (!d || !d.cle || !d.texte) throw new Error('question sans clé ou sans texte');
     // même clé = même question, jamais posée deux fois (la base le garantit aussi)
     const deja = (await base.lire('qg_questions', { cle: d.cle }))[0];
-    if (deja) return { question: deja, nouvelle: false };
+    // QUE4 (08/12) : une question répondue « pas claire » ne bloque pas sa clé : elle est reposée (texte du nouveau passage)
+    // au passage suivant, une seule fois de plus (contexte.reposee), pour ne jamais tourner en boucle.
+    const redemander = !!deja && deja.statut === 'repondue' && deja.reponse === PAS_CLAIRE && !(deja.contexte || {}).reposee;
+    if (deja && !redemander) return { question: deja, nouvelle: false };
     const q = preparer(d);
     // B : réponse déjà connue → pas de question
     // 05/12 (audit 9) : réponses illisibles (base en panne) → la question n'est pas posée (sinon Franck répond deux fois) : l'erreur remonte
-    const r = verifiee ? null : await reponseExistante({ ...q, posee_le: aujourdhui() }).catch((e) => { throw new Error(`question pas posée, réponses déjà données illisibles : ${e.message}`); });
+    const r = verifiee ? null : await reponseExistante({ ...q, ...(deja ? { id: deja.id } : {}), posee_le: aujourdhui() }).catch((e) => { throw new Error(`question pas posée, réponses déjà données illisibles : ${e.message}`); });
+    if (deja && !r) {
+      const contexte = { ...q.contexte, reposee: aujourdhui(), pas_claire_avant: (deja.contexte || {}).pas_claire || deja.repondu_le || null };
+      const ligne = await base.modifier('qg_questions', deja.id, { texte: q.texte, choix: q.choix, action: q.action, contexte, statut: 'ouverte', reponse: null, repondu_le: null, posee_le: aujourdhui() }, deja.version);
+      await trace('qg_questions', deja.id, 'reposee', null, { texte: d.texte, raison: 'réponse « pas claire »' });
+      return { question: ligne, nouvelle: true, reposee: true };
+    }
+    if (deja) return { question: deja, nouvelle: false, evitee: r };
     if (r) {
       await trace('qg_questions', d.cle, 'evitee', null, { texte: d.texte, raison: r.raison, preuve: r.preuve });
       return { question: null, nouvelle: false, evitee: r };
@@ -563,7 +574,7 @@ export function guichet(k) {
   }
 
   // QUE4 (08/12) : « pas claire » : la question est retirée (statut repondue, réponse « pas claire »), rien n'est exécuté ;
-  // la donnée reste sur la question et dans l'historique pour le compte de MES2 et la réécriture par Claude.
+  // la donnée reste sur la question et dans l'historique pour le compte de MES2 ; le générateur la repose une fois (poser).
   async function pasClaire(id) {
     const q = await base.un('qg_questions', 'id', id);
     if (!q) throw new Error('question introuvable');
@@ -580,18 +591,21 @@ export function guichet(k) {
   async function planifier(ouvertes) {
     const jour = aujourdhui();
     const toutes = await base.lire('qg_questions').catch(() => null);
-    if (!toutes) return ouvertes.slice().sort(rang); // lecture en panne : rien n'est marqué, la file reste rangée
+    // 08/12 : lecture en panne = file vide (le plafond de 5 ne peut pas être vérifié ; les questions attendent le passage suivant)
+    if (!toutes) return [];
     const p = planDuJour({ ouvertes, toutes, jour, ordre: rang });
+    const pasNotees = new Set();
     for (const { id, posee_jour, reportee_le } of p.changements) {
       const x = ouvertes.find((y) => y.id === id);
       if (!x) continue;
       const contexte = { ...(x.contexte || {}), posee_jour };
       if (reportee_le) contexte.reportee_le = reportee_le;
       const m = await base.modifier('qg_questions', id, { contexte }, x.version).catch(() => null);
-      if (m) Object.assign(x, m); else x.contexte = contexte;
+      if (m) Object.assign(x, m); else if (posee_jour) pasNotees.add(id); // pas notée dans la journée : pas montrée (sinon une 6e passe)
+      if (!m) continue;
       if (reportee_le) await trace('qg_questions', id, 'reportee', null, { au: 'lendemain', raison: 'plafond de 5 questions, place prise par une question urgente' }).catch(() => {});
     }
-    return p.file;
+    return p.file.filter((x) => !pasNotees.has(x.id));
   }
 
   return { poser, trier, traiter, reponseExistante, apresReponse, fermerParClaude, preparer, rang, pasClaire, planifier };
