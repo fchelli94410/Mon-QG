@@ -14,7 +14,7 @@ const existe = (f) => existsSync(new URL(`../${f}`, import.meta.url)) && statSyn
 test('matrice agenda : mêmes numéros que le cahier des charges, chacun une fois', () => {
   const cdc = lire('docs/CAHIER-DES-CHARGES-AGENDA.md').split(/\r?\n/)
     .filter((l) => /^\| [A-Z]+\d+ \|/.test(l) && l.split('|').length >= 11).map((l) => l.split('|')[1].trim());
-  assert.equal(cdc.length, 80, 'les 80 exigences du cahier sont lues');
+  assert.equal(cdc.length, 85, 'les 85 exigences du cahier sont lues (DC04 : ECR8 à ECR12)');
   assert.equal(new Set(lignes.map((l) => l[0])).size, lignes.length, 'numéro en double');
   assert.deepEqual(lignes.map((l) => l[0]).sort(), [...cdc].sort());
 });

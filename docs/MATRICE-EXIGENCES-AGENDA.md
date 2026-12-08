@@ -57,6 +57,11 @@ Coach ; GAR2 est partiel ; ORA2 a un test partiel. `tests/matrice-agenda.test.js
 | ECR5 | « Idées » derrière un lien, pas sur l'accueil | fait | tests/orga-ecran.test.js |  | public/jour.js, public/index.html | non mesuré | C |
 | ECR6 | « Métriques » retiré de l'écran, mesures gardées en coulisse | fait | tests/orga-ecran.test.js |  | public/jour.js, public/index.html, api/_coeur/regles.js | non mesuré | S |
 | ECR7 | Ligne « N'oublie pas », à l'essai quelques jours, retirable par un seul réglage | manque |  | un réglage l'enlève |  | non mesuré | C |
+| ECR8 | Compteur de l'accueil compris en une seconde, ou pas de compteur | manque |  | Franck le comprend sans explication à la recette |  | non mesuré | M |
+| ECR9 | Chaque tâche de l'accueil se lit en entier : le texte passe à la ligne, jamais coupé | manque |  | 0 texte coupé sur l'iPhone de Franck |  | non mesuré | M |
+| ECR10 | La question du moment dit de qui, de quoi (objet, date) et ce que font Oui et Non | manque |  | 100 % des questions affichées portent ces 4 éléments |  | non mesuré | M |
+| ECR11 | Chaque case en bas de l'accueil montre son chiffre | manque |  | 100 % des cases avec chiffre |  | non mesuré | M |
+| ECR12 | Aucun écran mis en ligne avant sa maquette ECR3 validée ; aspect de l'ancien écran, en moins chargé | manque |  | maquette signée avant le code |  | non mesuré | M |
 | AGE1 | Une chose à heure précise devient un vrai rendez-vous Outlook | partiel | tests/agenda-orga.test.js | heure de l’appareil envoyée par l’écran et le micro (public/*, api/_coeur/api.js, hors de ce lot) ; modifier_tache avec une heure ; l’ancien écran (items.js) garde la fiche Notion en plus du rendez-vous (G31) | api/_coeur/rdvHeure.js, api/_outils_journee.js, api/items.js | non mesuré | S |
 | AGE2 | Rappel 1 h avant seulement | fait | tests/agenda-orga.test.js, tests/mails.test.js, tests/coeur.test.js |  | api/_rappels.js, api/_coeur/index.js | non mesuré | S |
 | AGE3 | Le bouton rendez-vous ouvre l'agenda de l'iPhone, ou Outlook du PC sur l'ordinateur | manque |  | 2 cas (iPhone, PC) : 2 bons |  | non mesuré | S |
@@ -93,4 +98,4 @@ Coach ; GAR2 est partiel ; ORA2 a un test partiel. `tests/matrice-agenda.test.js
 | IND1 | Aucune donnée de l'utilisateur dans le code de l'organisation : ni prénom, nom de personne, société, bien, lieu, adresse, fournisseur, compte, année fixe, montant ni décision de Franck ; tout vient des données lues ou du fichier de réglages `config/organisation.json` qu'une autre personne remplit avec les siennes ; l'année par défaut vient de la date du jour et aucun texte d'écran ne cite une année fixe ; les vrais papiers et mails de Franck servent seulement à tester, jamais à écrire le code | partiel | tests/independance.test.js | liste d’exception vidée famille par famille (années, lieux et fournisseurs, sociétés, prénom) | config/organisation.json | non mesuré | M |
 | IND2 | L'organisation marche pour une autre personne et une autre année | manque |  | les tests tournent avec des réglages vides, une autre année et les mails et attentes d'une autre personne (jeu de test inventé) ; les relevés bancaires cités par le skill relèvent de la compta, hors périmètre |  | non mesuré | M |
 
-Total : 80 exigences ; fait 47, partiel 17, manque 16.
+Total : 85 exigences ; fait 47, partiel 17, manque 21.
