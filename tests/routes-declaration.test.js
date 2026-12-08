@@ -76,8 +76,8 @@ test('routes avec OneDrive et mémoire simulés : déficits faux signalés, arch
 
   const d = await json('deficits');
   assert.equal(d.code, 200);
-  assert.equal(d.j.ok, false, 'déclaration 2025 (config) comparée au registre simulé');
-  assert.equal(d.j.source, 'déclaration déposée (config/perso.json)');
+  assert.equal(d.j.ok, true, 'déclaration 2025 en vigueur (corrective du 30/11/2026 : 5GE 14 219, 5GF 7 718) = registre simulé');
+  assert.equal(d.j.source, 'déclaration en vigueur, corrective comprise (config/perso.json)');
   assert.deepEqual(d.j.lignes.map((x) => x.case), ['5GE', '5GF']);
 
   globalThis.fetch = /** @type {any} */ (async (url) => {

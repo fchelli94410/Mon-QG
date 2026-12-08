@@ -5,6 +5,7 @@
 //       case par case, à la feuille de contrôle (api/_feuille.js). Un écart de saisie est signalé avec sa case et son formulaire.
 // Règles pures, sans réseau (tests/declaration-controles.test.js). Rien n'est corrigé tout seul : Mon QG signale, Franck corrige.
 import { lireMontantFr } from './_commun.js';
+import { FISCALITE } from './_config.js';
 
 const fr = (n) => Math.round(n).toLocaleString('fr-FR').replace(/ /g, ' ');
 
@@ -13,10 +14,21 @@ const fr = (n) => Math.round(n).toLocaleString('fr-FR').replace(/ /g, ' ');
 // page « Revenus des locations meublées non professionnelles ») : 5GA = 2015 … 5GJ = 2024 ; impots.gouv « Location meublée » :
 // ces déficits ne s'imputent que sur les revenus de la même activité des dix années suivantes. À revérifier sur la 2042 C PRO
 // des revenus 2026 dès sa parution (avril 2027). Le préremplissage par l'administration est à vérifier lui aussi (P7).
-const LETTRES = 'ABCDEFGHIJ';
-/** @param {number} revenus année des revenus déclarés @returns {Record<string, number>} case → année d'origine du déficit */
-export function casesDeficitsLMNP(revenus) {
-  return Object.fromEntries([...LETTRES].map((l, i) => [`5G${l}`, revenus - 10 + i]));
+// 08/12 (n° 5, notice) : la règle est lue dans config/fiscalite.json › casesDeficitsLMNP (source, années confirmées) : la veille
+// (api/_veille.js) la signale « pas confirmée pour les revenus N » tant que la notice de l'année n'a pas été relue.
+/** @param {any} r règle casesDeficitsLMNP @returns {string[]} cases de la plus ancienne à la plus récente */
+function casesDeLaRegle(r) {
+  const m = /^(\d[A-Z])([A-Z])$/.exec(String(r && r.premiere || '')), n = /^(\d[A-Z])([A-Z])$/.exec(String(r && r.derniere || ''));
+  if (!m || !n || m[1] !== n[1] || !(Number(r.ecart) > 0)) throw new Error('config/fiscalite.json › casesDeficitsLMNP illisible (premiere, derniere, ecart)');
+  const out = [];
+  for (let c = m[2].charCodeAt(0); c <= n[2].charCodeAt(0); c++) out.push(`${m[1]}${String.fromCharCode(c)}`);
+  if (out.length !== Number(r.ecart)) throw new Error(`config/fiscalite.json › casesDeficitsLMNP : ${out.length} cases pour ${r.ecart} années`);
+  return out;
+}
+/** @param {number} revenus année des revenus déclarés @param {any} [regle] (tests) @returns {Record<string, number>} case → année d'origine du déficit */
+export function casesDeficitsLMNP(revenus, regle = /** @type {any} */ (FISCALITE).casesDeficitsLMNP) {
+  const cases = casesDeLaRegle(regle);
+  return Object.fromEntries(cases.map((k, i) => [k, revenus - Number(regle.ecart) + i]));
 }
 // Déficits BIC « autres que locations meublées » (même formulaire, revenus 2025 : 5RN = 2019 … 5RW = 2024). Mon QG ne gère aucune
 // autre activité BIC : une valeur ici est sans doute un déficit LMNP écrit deux fois (cas de la déclaration des revenus 2024).

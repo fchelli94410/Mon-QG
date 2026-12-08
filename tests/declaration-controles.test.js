@@ -164,7 +164,7 @@ test('P7 : déficits relus remplacent les 5G de la déclaration déposée, les a
   const r = casesPourDeficits(deposees, { cases: { '2042 C PRO 5GE': 14219 } });
   assert.deepEqual(r.declare, { '5RO': 5000, '1GB': 1, '2042 C PRO 5GE': 14219 });
   assert.equal(r.source, 'relu sur impots.gouv');
-  assert.equal(casesPourDeficits(deposees, { cases: { '1GB': 2 } }).source, 'déclaration déposée (config/perso.json)');
+  assert.equal(casesPourDeficits(deposees, { cases: { '1GB': 2 } }).source, 'déclaration en vigueur, corrective comprise (config/perso.json)');
   assert.equal(casesPourDeficits(null, null), null);
   assert.equal(casesPourDeficits({}, { cases: { '1GB': 2 } }), null);
 });
@@ -176,4 +176,19 @@ test('P7 : registre des déficits non lu = « non vérifié », jamais vert (mê
     assert.match(r.points[0], /non lu/);
   }
   assert.equal(verifierDeficitsPreremplis({ revenus: 2025, registre: [], declare: {} }).ok, true, 'registre lu et vide, aucune case : rien à redire');
+});
+
+// 08/12 (n° 5, notice 2027) : la correspondance case → année est lue dans config/fiscalite.json, avec sa source et ses années
+test('n° 5 : cases 5GA à 5GJ lues dans la règle casesDeficitsLMNP ; règle fausse refusée ; veille « pas confirmée » pour 2026', async () => {
+  const { FISCALITE } = await import('../api/_config.js');
+  const { reglesAVerifier } = await import('../api/_veille.js');
+  const r = /** @type {any} */ (FISCALITE).casesDeficitsLMNP;
+  assert.ok(r.source && r.verifieLe && r.annees.includes(2025));
+  assert.deepEqual(casesDeficitsLMNP(2025, { premiere: '5GA', derniere: '5GC', ecart: 3 }), { '5GA': 2022, '5GB': 2023, '5GC': 2024 });
+  assert.throws(() => casesDeficitsLMNP(2025, { premiere: '5GA', derniere: '5GJ', ecart: 9 }), /10 cases pour 9/);
+  assert.throws(() => casesDeficitsLMNP(2025, {}), /illisible/);
+  const v26 = reglesAVerifier(FISCALITE, 2026, '2026-12-08').find((x) => x.regle === 'casesDeficitsLMNP');
+  assert.ok(v26 && v26.raisons.some((t) => /pas confirmée pour les revenus 2026/.test(t)), 'à relire sur la notice des revenus 2026');
+  assert.match(v26.nom, /5GA à 5GJ/);
+  assert.ok(!reglesAVerifier(FISCALITE, 2025, '2026-12-08').some((x) => x.regle === 'casesDeficitsLMNP'), 'confirmée pour 2025');
 });

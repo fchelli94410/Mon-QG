@@ -68,6 +68,6 @@ export function casesPourDeficits(deposees, saisie) {
     const autres = Object.fromEntries(Object.entries(deposees || {}).filter(([k]) => !/^5G[A-J]$/.test(court(k)) && !relues.has(court(k))));
     return { declare: { ...autres, ...saisie.cases }, source: 'relu sur impots.gouv' };
   }
-  if (deposees && Object.keys(deposees).length) return { declare: deposees, source: 'déclaration déposée (config/perso.json)' };
+  if (deposees && Object.keys(deposees).length) return { declare: deposees, source: 'déclaration en vigueur, corrective comprise (config/perso.json)' };
   return null;
 }

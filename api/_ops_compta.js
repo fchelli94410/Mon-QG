@@ -19,7 +19,7 @@ async function deficits(at, an, lire, chiffres) {
   const { PERSO } = await import('./_config.js');
   const sr = await import('./_saisie_relue.js');
   const a = /** @type {any} */ (PERSO)[`annee${an}`];
-  const choix = sr.casesPourDeficits(a && a.cases2042 ? a.cases2042.cases : null, sr.saisieEffective(await lire(`saisie:perso:${an}`).catch(() => null)));
+  const choix = sr.casesPourDeficits(a && a.cases2042 ? (await import('./_comparer_cases.js')).casesEnVigueur(a.cases2042) : null, sr.saisieEffective(await lire(`saisie:perso:${an}`).catch(() => null)));
   if (!choix) return { rienRelu: true, ok: null, lignes: [], ecarts: [], points: [], message: `Déclaration des revenus ${an} pas encore relue : cases 5GA à 5GJ à recopier depuis impots.gouv.` };
   const ch = await (chiffres || (await import('./_lmnp.js')).chiffresLMNP)(at, { an });
   if (ch.absent) return { erreur: `registre LMNP ${an} introuvable (${ch.registre})` };
