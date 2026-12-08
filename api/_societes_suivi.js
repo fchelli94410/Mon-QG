@@ -180,7 +180,7 @@ export function categorieRetenue(seuils, chiffres, avant = null) {
  * @param {{ bilan?: number|null, ca?: number|null, salaries?: number|null } | null} [chiffresAvant] exercice an - 1
  * @param {string} [aujourdhui] AAAA-MM-JJ (tests)
  */
-export function dossierGreffe(cfg, an, chiffres = {}, chiffresAvant = null, aujourdhui = new Date().toISOString().slice(0, 10)) {
+export function dossierGreffe(cfg, an, chiffres = {}, chiffresAvant = null, aujourdhui = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })) {
   const g = (cfg && cfg.greffe) || null;
   if (!g) return { ok: false, points: [{ titre: 'Greffe : règle absente de la configuration', detail: 'bloc « greffe » manquant' }] };
   if (!g.depotObligatoire) return { ok: true, an, obligatoire: false, pieces: [], raison: g.raison, points: [] };
@@ -219,6 +219,7 @@ export function dossierGreffe(cfg, an, chiffres = {}, chiffresAvant = null, aujo
   const depot = lu && lu.source ? { etat: lu.etat || 'depose', date: lu.date || null, certificat: lu.certificat || null, source: lu.source,
     aVerifier: [...(lu.date ? [] : ['date du dépôt']), ...(lu.certificat ? [] : ['certificat de dépôt du greffe'])] } : null;
   const limite = plusMois(approbation, delai.moisEnLigne || 2);
+  if (depot && (depot.etat === 'indice' || depot.aVerifier.length)) points.push({ titre: `Dépôt au greffe des comptes ${an} : à vérifier`, detail: `${depot.etat === 'indice' ? 'indice seulement, dépôt non prouvé' : 'dépôt lu'}${depot.aVerifier.length ? ` ; manque : ${depot.aVerifier.join(', ')}` : ''} ; fournir le certificat de dépôt du greffe (infogreffe.fr, espace de la société)` });
   if (!depot && aujourdhui > limite) points.push({ titre: `Dépôt au greffe des comptes ${an} : aucune preuve lue`, detail: `date limite dépassée (${limite.split('-').reverse().join('/')}) : fournir le certificat de dépôt du greffe (infogreffe.fr, espace de la société) ou la preuve du dépôt` });
   return { ok: !points.length, an, obligatoire: true, categorie, categorieConfirmee: cat.confirmee, confidentialite: { possible, detail, choix }, pieces,
     echeances, depot, source: g.source, points };

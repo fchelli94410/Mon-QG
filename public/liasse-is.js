@@ -89,7 +89,7 @@
     if (!g || !g.obligatoire) return '';
     const date = (d) => esc(String(d).split('-').reverse().join('/'));
     const d = g.depot;
-    const etat = d ? `✅ ${d.etat === 'publies' ? 'Comptes publiés au greffe' : 'Dépôt constaté'}${d.date ? ` le ${date(d.date)}` : ''} : ${esc(d.source)}${d.aVerifier.length ? `<br>⚠️ À vérifier : ${d.aVerifier.map(esc).join(', ')}.` : ''}` : '⏳ Aucune preuve de dépôt lue.';
+    const etat = d ? `${d.etat === 'indice' ? '⚠️ Dépôt non prouvé, à vérifier. Indice lu' : '✅ Dépôt constaté'}${d.date ? ` le ${date(d.date)}` : ''} : ${esc(d.source)}${d.aVerifier.length ? `<br>⚠️ À vérifier : ${d.aVerifier.map(esc).join(', ')}.` : ''}` : '⏳ Aucune preuve de dépôt lue.';
     return `<section class="bloc"><h2>Dépôt au greffe des comptes ${esc(g.an)}</h2>
       <p class="sous">${etat}</p>
       <h3>Pièces du dossier</h3><ul>${g.pieces.map((p) => `<li>${esc(p.nom)}</li>`).join('')}</ul>
