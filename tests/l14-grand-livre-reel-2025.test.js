@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { soldesGrandLivre, comparerGrandLivreFEC } from '../api/_lmnp_recoupements.js';
+import { soldesGrandLivre, comparerGrandLivreFEC, controlesRecoupements } from '../api/_lmnp_recoupements.js';
 import { documentsCompta } from '../api/_compta.js';
 import { parseFEC } from '../api/_fec.js';
 import { LMNP } from '../api/_config.js';
@@ -67,4 +67,14 @@ test('L14 relecture : colonne Solde + sens « C » écrit = ancien chemin ; plus
   assert.deepEqual(t('Total compte 706300 50,00 100,00 50,00 C').comptes['706300'], { lib: 'LOC', debit: 5000, credit: 10000 });
   assert.equal(t('Total 1,00 2,00 3,00 4,00').erreurs.length, 1);
   assert.equal(t('Total 100,00 50,00 50,00 0,00').erreurs.length, 1);
+});
+
+test('N° 4 (08/12) : écran 2025, année close → la ligne L14 s’affiche quand même (59 égaux, 6 expliqués) ; un échec d’année close reste caché', () => {
+  const close = (/** @type {any[]} */ r) => r.map((x) => ({ ...x, bloquant: false })); // comme recoupementsLMNP({ close: true })
+  const r = close(comparerGrandLivreFEC(soldesGrandLivre(GL), FEC, L.ecartsGrandLivreFEC['2025'], { an: 2025, cabinet: L.cabinet }));
+  assert.deepEqual(controlesRecoupements(r), [{ libelle: 'L14 : 65 recoupement(s) vérifié(s) sans écart non expliqué (59 égaux, 6 écart(s) expliqué(s))', ok: true }]);
+  const sans = close(comparerGrandLivreFEC(soldesGrandLivre(GL), FEC, {}, { an: 2025, cabinet: L.cabinet }));
+  assert.deepEqual(controlesRecoupements(sans), [], 'année close avec écarts non expliqués : pas de faux vert');
+  const ouvert = comparerGrandLivreFEC(soldesGrandLivre(GL), FEC, {}, { an: 2025, cabinet: L.cabinet });
+  assert.equal(controlesRecoupements(ouvert).filter((x) => !x.ok).length, 6, 'année ouverte : les 6 écarts restent rouges');
 });
