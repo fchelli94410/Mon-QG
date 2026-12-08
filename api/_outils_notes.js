@@ -363,7 +363,7 @@ export const OUTILS = [
     inputSchema: { type: 'object', properties: { domaine: { type: 'string', enum: ['lmnp', ...IDS_SOCIETES, 'perso'] }, an: { type: 'number' }, etat: { type: 'string', enum: ['sans fiche', 'à vérifier'] }, depuis: { type: 'number' } } },
     annotations: { readOnlyHint: true },
     async run(a) {
-      try { const { piecesALire } = await import('./_pieces_claude.js'); return await piecesALire(a || {}); } // 08/12 (n° 1, COL2)
+      try { const { piecesALire } = await import('./_compta_pieces_claude.js'); return await piecesALire(a || {}); } // 08/12 (n° 1, COL2)
       catch (e) { return { erreur: String((e && e.message) || e).slice(0, 200) }; }
     }
   },
@@ -374,7 +374,7 @@ export const OUTILS = [
     inputSchema: { type: 'object', required: ['id', 'empreinte', 'confiance', 'preuve'], properties: { domaine: { type: 'string', enum: ['lmnp', ...IDS_SOCIETES, 'perso'] }, an: { type: 'number' }, id: { type: 'string' }, empreinte: { type: 'string' }, type_doc: { type: ['string', 'null'] }, periode: { type: ['string', 'null'] }, montant: { type: ['number', 'null'] }, fournisseur: { type: ['string', 'null'] }, bien: { type: ['string', 'null'] }, confiance: { type: 'number' }, preuve: { type: 'string' } } },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
-      try { const { noterFicheLue } = await import('./_pieces_claude.js'); return await noterFicheLue(a || {}); } // 08/12 (n° 1, COL2)
+      try { const { noterFicheLue } = await import('./_compta_pieces_claude.js'); return await noterFicheLue(a || {}); } // 08/12 (n° 1, COL2)
       catch (e) { return { erreur: String((e && e.message) || e).slice(0, 200) }; }
     }
   },

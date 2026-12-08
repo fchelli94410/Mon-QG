@@ -1,7 +1,7 @@
 // 08/12 (n° 1, COL2) : fiches écrites par Claude après lecture de la pièce (pieces_a_lire, noter_fiche_lue)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { piecesALire, noterFicheLue, CLE_LU_PAR_CLAUDE } from '../api/_pieces_claude.js';
+import { piecesALire, noterFicheLue, CLE_LU_PAR_CLAUDE } from '../api/_compta_pieces_claude.js';
 import { depotMemoire } from '../api/_pieces.js';
 import { clePiece } from '../api/_verite.js';
 import { OUTILS } from '../api/_outils_notes.js';
@@ -19,12 +19,12 @@ const liste = {
   biens: [{ id: 'arles', nom: 'Arles' }, { id: 'lyon', nom: 'Lyon' }]
 };
 const depot = () => {
-  const d = depotMemoire([{ id: 'F5', nom: 'deja.pdf', source: 'utilisateur', type_doc: 'edf', confiance: 1, modifie: '2026-01-01T10:00:00Z', bien: 'arles' }]);
+  const d = depotMemoire([{ id: 'F5', nom: 'deja.pdf', source: 'franck', type_doc: 'edf', confiance: 1, modifie: '2026-01-01T10:00:00Z', bien: 'arles' }]);
   d.etat.set('pieces-liste:lmnp:2026', liste);
   return d;
 };
 const etat = (m) => ({ etatLire: async (k) => m[k] || {} });
-const lue = { [clePiece(SHA)]: { noms: ['2026-03-02 - EDF facture.pdf'], texte: true, montants: [8450, 1200] }, [clePiece(SHA2)]: { noms: ['scan.pdf'], texte: false, montants: [] } };
+const lue = { [clePiece(SHA)]: { noms: ['2026-03-02 - EDF facture.pdf'], fichiers: { F1: '2026-03-02T10:00:00Z' }, texte: true, montants: [8450, 1200] }, [clePiece(SHA2)]: { noms: ['scan.pdf'], fichiers: { F2: '2026-03-03T10:00:00Z' }, texte: false, montants: [] }, [clePiece('d'.repeat(64))]: { noms: ['scan.pdf'], fichiers: { AUTRE: null }, texte: false, montants: [] }, [clePiece('e'.repeat(64))]: { noms: ['2026-03-02 - EDF facture.pdf'], fichiers: { F1: '2026-05-01T10:00:00Z' }, texte: true, montants: [8450] } };
 const ok = { domaine: 'lmnp', an: 2026, id: 'F1', empreinte: SHA, type_doc: 'edf', periode: '2026-02', montant: 84.5, fournisseur: 'EDF', bien: 'arles', confiance: 0.95, preuve: 'Facture EDF période février 2026, total 84,50 €' };
 const sansPorte = { porte: async () => ({ ok: true }) };
 
@@ -56,7 +56,16 @@ test('refus : pièce pas lue, empreinte d’une autre pièce, montant absent du 
   assert.match((await noterFicheLue({ ...ok, bien: 'paris' }, o)).erreur, /bien inconnu/);
   assert.match((await noterFicheLue({ ...ok, periode: 'février' }, o)).erreur, /période illisible/);
   assert.match((await noterFicheLue({ ...ok, preuve: '' }, o)).erreur, /preuve/);
+  assert.match((await noterFicheLue({ ...ok, id: 'F2', empreinte: 'd'.repeat(64) }, o)).erreur, /ne vient pas de ce fichier/);
+  assert.match((await noterFicheLue({ ...ok, empreinte: 'e'.repeat(64) }, o)).erreur, /fichier changé/);
   assert.equal(d.lignes.has('F1'), false);
+});
+
+test('sans case ou sans période pour un document mensuel : jamais « sûre »', async () => {
+  const d = depot(), o = { depot: d, etat: etat(lue), ...sansPorte };
+  assert.equal((await noterFicheLue({ ...ok, periode: null }, o)).etat_ecran, 'à vérifier');
+  assert.equal((await noterFicheLue({ ...ok, type_doc: null }, o)).etat_ecran, 'à vérifier');
+  assert.equal((await noterFicheLue({ ...ok, type_doc: 'acte', periode: null }, o)).etat_ecran, 'fiche');
 });
 
 test('refus : locataire, fiche de l’utilisateur, fichier hors liste', async () => {
@@ -64,7 +73,7 @@ test('refus : locataire, fiche de l’utilisateur, fichier hors liste', async ()
   assert.match((await noterFicheLue({ ...ok, id: 'F3' }, o)).erreur, /locataire/);
   assert.match((await noterFicheLue({ ...ok, id: 'F5' }, o)).erreur, /à la main/);
   assert.match((await noterFicheLue({ ...ok, id: 'ZZ' }, o)).erreur, /hors de la liste/);
-  assert.equal(d.lignes.get('F5').source, 'utilisateur');
+  assert.equal(d.lignes.get('F5').source, 'franck');
 });
 
 test('scan lu à l’œil : montant accepté, confiance basse = reste « à vérifier »', async () => {
@@ -84,4 +93,16 @@ test('outils MCP : pieces_a_lire en lecture seule, noter_fiche_lue en écriture 
   const n = OUTILS.find((x) => x.name === 'noter_fiche_lue');
   assert.equal(n.annotations.destructiveHint, false);
   assert.deepEqual(n.inputSchema.required, ['id', 'empreinte', 'confiance', 'preuve']);
+});
+
+test('chaîne réelle : réponse de lire_piece_jointe → piece_lue (empreintesDe, fusionPiece) → noter_fiche_lue accepte CE fichier seulement', async () => {
+  const { empreintesDe, fusionPiece } = await import('../api/_verite.js');
+  const r = { nom: '2026-03-02 - EDF facture.pdf', empreinte: SHA, onedrive_id: 'F1', modifie: '2026-03-02T10:00:00Z', _texte: true, _montants: [8450] };
+  const [x] = empreintesDe(r);
+  const gardee = fusionPiece(null, x, '2026-12-08T23:00:00Z');
+  assert.deepEqual(gardee.fichiers, { F1: '2026-03-02T10:00:00Z' });
+  const d = depot(), o = { depot: d, etat: etat({ [clePiece(SHA)]: gardee }), ...sansPorte };
+  assert.equal((await noterFicheLue(ok, o)).ok, true);
+  const ancienne = fusionPiece({ noms: ['vieux.pdf'] }, empreintesDe({ ...r, onedrive_id: undefined })[0], 'x');
+  assert.equal(ancienne.fichiers, undefined, 'lecture sans identifiant : aucun fichier rattaché');
 });

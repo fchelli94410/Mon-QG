@@ -2,7 +2,7 @@
 // exigence COL2). Le robot des fiches (api/_pieces.js) dépend d'une IA payée à part (Gemini gratuit saturé, clé Claude API sans
 // crédit). Ici, Claude (abonnement de Franck) lit lui-même chaque pièce avec lire_piece_jointe, puis écrit la fiche par
 // noter_fiche_lue : même table qg_pieces, même format, même contrôle des champs (ficheDepuisIA), source « contenu » (seules
-// sources admises par la base : contenu, nom, utilisateur).
+// sources admises par la base : contenu, nom et celle de l'utilisateur).
 // Rien n'est deviné : la fiche n'est acceptée que si la pièce a VRAIMENT été lue (empreinte SHA-256 rendue par lire_piece_jointe,
 // connue sous le nom du fichier : raisonEmpreinte de _verite.js) ; un montant contredit par le texte du PDF est refusé ;
 // un champ non lu = null ; une lecture peu sûre garde une confiance basse (l'écran la montre « à vérifier »).
@@ -39,7 +39,7 @@ export async function piecesALire(a = {}, depot = depotSupabase()) {
   const lisibles = v.fichiers.filter((f) => f && f.id && LISIBLE.test(String(f.nom || '')) && !vus.has(f.id) && vus.add(f.id));
   const fiches = await depot.lire(lisibles.map((f) => f.id));
   const voulu = a.etat === 'sans fiche' || a.etat === 'à vérifier' ? a.etat : null;
-  const lignes = lisibles.map((f) => ({ f, l: lignePiece(f, fiches.get(f.id), v) }))
+  const lignes = lisibles.map((f) => ({ f, l: /** @type {any} */ (lignePiece(f, fiches.get(f.id), v)) }))
     .filter((x) => (x.l.etat === 'sans fiche' || x.l.etat === 'à vérifier' || x.l.etat === 'illisible') && (!voulu || x.l.etat === voulu));
   const depuis = Math.max(0, Number(a.depuis) || 0);
   return {
@@ -77,6 +77,11 @@ export async function noterFicheLue(a, { depot = depotSupabase(), etat, porte = 
   const piece = /^[0-9a-f]{64}$/.test(emp) ? await lireEtat(clePiece(emp)) : null;
   const refus = raisonEmpreinte(piece, emp, f.nom);
   if (refus) return { erreur: refus };
+  // relecture du 08/12 (GRAVE 2) : l'empreinte doit venir de CE fichier OneDrive (même id), pas d'un homonyme ; même version (MOYEN 3)
+  const lusId = piece && piece.fichiers && typeof piece.fichiers === 'object' ? piece.fichiers : {};
+  if (!Object.prototype.hasOwnProperty.call(lusId, id)) return { erreur: 'cette empreinte ne vient pas de ce fichier OneDrive : lis-le avec lire_piece_jointe (chemin de pieces_a_lire)' };
+  const tLu = Date.parse(String(lusId[id] || '')), tListe = Date.parse(String(f.modifie || ''));
+  if (isFinite(tLu) && isFinite(tListe) && tLu !== tListe) return { erreur: 'fichier changé depuis la liste du robot : liste à rafraîchir, fiche non écrite' };
   const docs = (v.docs && v.docs[f.bien]) || [], biens = v.biens || [];
   if (a.type_doc != null && a.type_doc !== '' && !docs.some((d) => d.id === String(a.type_doc))) return { erreur: `case inconnue pour ce bien : ${a.type_doc} (voir « cases » de pieces_a_lire)` };
   if (a.bien != null && a.bien !== '' && !biens.some((b) => b.id === String(a.bien))) return { erreur: `bien inconnu : ${a.bien}` };
@@ -85,12 +90,17 @@ export async function noterFicheLue(a, { depot = depotSupabase(), etat, porte = 
   // PDF à texte : le montant noté doit figurer dans le texte de la pièce (un scan lu à l'œil n'a pas de texte à comparer)
   if (fiche.montant_centimes != null && piece && piece.texte === true && Array.isArray(piece.montants) && piece.montants.length
     && !piece.montants.includes(Math.abs(fiche.montant_centimes))) return { erreur: `montant ${fiche.montant_centimes / 100} € absent du texte de la pièce : relis-la` };
+  // relecture du 08/12 (MOYEN 4) : sans case, ou sans période pour un document périodique, la fiche n'est jamais « sûre »
+  const docChoisi = docs.find((d) => d.id === fiche.type_doc);
+  if (!fiche.type_doc || (!fiche.periode && !(docChoisi && ['unique', 'cumul'].includes(docChoisi.freq)))) fiche.confiance = Math.min(fiche.confiance, Math.round((SEUIL_CONFIANCE - 0.1) * 100) / 100);
+  // relecture du 08/12 (MINEUR 5) : relue juste avant d'écrire : une fiche classée à la main entre-temps n'est jamais écrasée
+  if (parUtilisateur((await depot.lire([id])).get(id))) return { erreur: 'fiche classée à la main par l’utilisateur : jamais remplacée' };
   const ligne = { id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, source: 'contenu', lu_le: maintenant(), date_piece: dateDePiece(f.nom), ...fiche, erreur: null };
   await porte();
   await depot.ecrire([ligne]);
   const relue = (await depot.lire([id])).get(id);
   if (!relue || relue.erreur || relue.lu_le !== ligne.lu_le) return { erreur: `fiche non relue après écriture dans ${TABLE} : réessaie` };
   try { await depot.etatEcrire(CLE_LU_PAR_CLAUDE + id, { le: ligne.lu_le, empreinte: emp, preuve: String(a.preuve).slice(0, 300), par: 'Claude (lire_piece_jointe)' }); } catch { /* trace seulement */ }
-  const ecran = lignePiece(f, relue, v);
+  const ecran = /** @type {any} */ (lignePiece(f, relue, v));
   return { ok: true, id, etat_ecran: ecran.etat, ...(ecran.a_verifier ? { a_verifier: ecran.a_verifier } : {}), fiche: { type_doc: relue.type_doc, periode: relue.periode, montant_centimes: relue.montant_centimes, fournisseur: relue.fournisseur, bien: relue.bien, confiance: relue.confiance } };
 }
