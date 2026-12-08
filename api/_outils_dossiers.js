@@ -252,6 +252,11 @@ export const OUTILS = [
         if (r0) {
           const action = a.action || (isDay(a.prochaine_relance) ? 'date' : a.notes ? 'notes' : '');
           if (!action) throw new Error('Rien à modifier.');
+          if (action === 'repondu') { // REL9 : le même « reçu » que le bouton et la réponse trouvée seule (api/_coeur/recu.js)
+            const x = await (await import('./_coeur/recu.js')).recu(QG.k(), { id: r0.id, par: 'claude' });
+            if (a.notes) { await QG.modifierRelance(r0, 'notes', { notes: a.notes }); if (r0.notion_id) await changerRelance(r0.notion_id, 'notes', { notes: a.notes, dominos: false }).catch(() => {}); }
+            return { modifie: true, ...QG.courteRelance(x.relance || r0), statut: (x.relance || r0).statut, ...(x.effets.length ? { effets: x.effets } : {}), ...(x.note ? { note: x.note } : {}) };
+          }
           const apres = await QG.modifierRelance(r0, action, { prochaine: isDay(a.prochaine_relance) ? a.prochaine_relance : null, notes: a.notes });
           let effets = [], note;
           if (r0.notion_id) {
@@ -277,6 +282,7 @@ export const OUTILS = [
       // porte unique (10/11) : mêmes dominos que dans l'appli (tâche « relancer X » liée rangée quand l'attente finit)
       const action = a.action || (isDay(a.prochaine_relance) ? 'date' : a.notes ? 'notes' : '');
       if (!action) throw new Error('Rien à modifier.');
+      if (action === 'repondu' && !a.notes) { const x = await (await import('./_coeur/recu.js')).recu(null, { notionId: row.id, row, par: 'claude' }); if (x.note) throw new Error(x.note); return { modifie: true, effets: x.effets, ...row, statut: 'Répondu' }; } // REL9 (cœur absent)
       const r = await changerRelance(row.id, action, { row, prochaine: a.prochaine_relance, notes: a.notes });
       await relanceModifiee(row.id, action, isDay(a.prochaine_relance) ? a.prochaine_relance : null);
       return Object.assign({ modifie: true, effets: r.effets }, r.relance);
