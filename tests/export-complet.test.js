@@ -179,13 +179,19 @@ test('CON2 : mémoire lue par clé croissante, total compté par la base compar�
   const vus = [];
   const lire = async (t, debut, n, select, apres) => { vus.push([t, n, select, apres]); return Object.assign([{ id: 'mail:1', texte: `jeton ${JWT}`, meta: { access_token: 'x' } }], { total: 7 }); };
   const r = await pageExport('qg_memoire', '', lire);
-  assert.deepEqual([vus[0][0], vus[0][1], vus[0][3]], ['qg_memoire', 50, '']);
+  assert.deepEqual([vus[0][0], vus[0][1], vus[0][3]], ['qg_memoire', 200, '']);
   assert.doesNotMatch(vus[0][2], /tsv/, 'colonne de recherche laissée de côté');
   assert.deepEqual(r.lignes, [{ id: 'mail:1', texte: `jeton ${MASQUE}`, meta: { access_token: '[retiré]' } }]);
   assert.deepEqual([r.lues, r.dernier, r.total, r.fin], [1, 'mail:1', 7, true]);
   const r2 = await pageExport('qg_memoire', 'mail:1', lire);
   assert.deepEqual([vus[1][3], r2.total], ['mail:1', null], 'page suivante : id > dernier lu ; total compté à la 1re page');
   await assert.rejects(pageExport('qg_secrets', '', async () => []), /table inconnue/);
+  // 08/12 : réponse coupée sous OCTETS_EXPORT ; les lignes en trop reviennent à la page suivante, jamais « fin »
+  const gros = Array.from({ length: 5 }, (_, i) => ({ id: `m:${i}`, texte: 'a '.repeat(700000) }));
+  const c = await pageExport('qg_memoire', '', async () => Object.assign(gros, { total: 5 }));
+  assert.deepEqual([c.lues, c.dernier, c.fin], [2, 'm:1', false]);
+  const un = await pageExport('qg_memoire', 'm:x', async () => [{ id: 'm:9', texte: 'b'.repeat(4000000) }]);
+  assert.deepEqual([un.lues, un.dernier, un.fin], [1, 'm:9', true], 'une ligne seule plus grosse que la limite est quand même rendue');
   assert.deepEqual(Object.keys(TABLES_EXPORT).sort(), ['qg_discussions', 'qg_memoire']);
   const s = await pageSauvegarde('qg_etat', 0, async () => Object.assign([{ cle: 'graph:jeton', valeur: {} }, { cle: 'a', valeur: { accessible: 1 } }], { total: 2 }));
   assert.deepEqual([s.lignes.length, s.lues, s.total, s.lignes[0].valeur.accessible], [1, 2, 2, 1], 'lignes lues (avant retrait) comparées au total');
