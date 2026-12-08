@@ -56,8 +56,15 @@ test('navigateur : Aujourd’hui et tous les onglets s’affichent sans erreur',
     // 08/12 (DECISIONS-AGENDA C33) : sur le téléphone, l'accueil n'a plus d'onglets en bas ; on en sort par ses liens
     // (lignes 6 et 7, « Un jour », « Idées »…) ; les autres pages gardent les onglets
     assert.equal(await p.isVisible('#onglets'), false, 'accueil du téléphone : pas d’onglets (C33)');
-    const contenuPret = () => p.waitForFunction(() => document.querySelector('#contenu') && document.querySelector('#contenu').innerText.trim().length > 0, null, { timeout: 15000 });
-    const ouvrir = async (sel, vue) => { await p.click(sel); await p.waitForFunction((v) => !document.body.classList.contains('v-jour') && document.querySelector('#titre').innerText.trim().length > 0, vue, { timeout: 15000 }); await contenuPret(); assert.ok((await p.innerText('#titre')).length > 0, `titre de la page ${vue}`); };
+    // page chargée = titre attendu ET contenu différent de la page d'avant (charger() écrit le titre avant la réponse)
+    const TITRES = { faire: 'Tout voir', programme: 'Programme', projets: 'Dossiers', idees: 'Idées' };
+    const ouvrir = async (sel, vue) => {
+      const avant = await p.innerText('#contenu');
+      await p.click(sel);
+      await p.waitForFunction(([t, a]) => !document.body.classList.contains('v-jour') && document.querySelector('#titre').innerText.trim() === t
+        && document.querySelector('#contenu').innerText.trim().length > 0 && document.querySelector('#contenu').innerText !== a, [TITRES[vue], avant], { timeout: 15000 });
+      assert.doesNotMatch(await p.innerText('#contenu'), /erreur|impossible/i, `page ${vue} sans message d’erreur`);
+    };
     // accueil → « Tout voir » (ligne 6) ; là, les onglets reviennent (Programme, Dossiers) et « Idées » est en bas (ECR5)
     await ouvrir('#contenu [data-vue="faire"]', 'faire');
     assert.equal(await p.isVisible('#onglets'), true, 'onglets visibles hors de l’accueil');
