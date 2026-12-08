@@ -56,15 +56,22 @@ export const courteRelance = (r, dossiers = {}) => ({
   nombre_relances: r.nb_relances || 0, ...(r.dossier_id ? { rattachee_a: dossiers[r.dossier_id] || null } : {})
 });
 
-// Journée : tâches du jour, en retard, attentes et échéances arrivées à date
+// Journée : la liste ordonnée de l'écran (TAC8), puis tâches du jour, en retard, attentes et échéances arrivées à date
 export async function journee(day = jourParis()) {
   const c = k();
   const [taches, relances] = await Promise.all([c.base.lire('qg_taches', { statut: 'ouverte' }), c.base.lire('qg_relances', { statut: 'ouverte' })]);
-  const ordre = (a, b) => (a.ordre ?? 1e9) - (b.ordre ?? 1e9) || String(a.titre).localeCompare(String(b.titre));
+  // TAC8 : même ordre que l'écran (règle unique ordreListe, appliquée par maJournee)
+  const { maJournee } = await import('./regles.js');
+  const lignes = maJournee({ taches, relances }, day).lignes;
+  const rang = new Map(lignes.map((l, i) => [l.id, i]));
+  const ordre = (a, b) => (rang.get(a.id) ?? 1e9) - (rang.get(b.id) ?? 1e9);
   return {
+    // LA liste de l'écran (« Tout voir ») : même contenu, même ordre (échéances de la veille comprises) ; à lire en premier
+    liste: lignes.map((l) => ({ id: l.id, genre: l.genre, titre: l.genre === 'relance' ? (l.objet || l.titre) : l.titre, ...(l.contact ? { contact: l.contact } : {}),
+      ...(l.detail ? { detail: l.detail } : {}), ...(l.retard > 0 ? { retard_jours: l.retard } : {}), ...(l.echeance_le ? { date_butoir: l.echeance_le } : {}) })),
     du_jour: taches.filter((t) => t.date === day).sort(ordre),
-    en_retard: taches.filter((t) => t.date && t.date < day).sort((a, b) => a.date.localeCompare(b.date)),
-    a_relancer: relances.filter((r) => r.prochaine && r.prochaine <= day).sort((a, b) => a.prochaine.localeCompare(b.prochaine))
+    en_retard: taches.filter((t) => t.date && t.date < day).sort(ordre),
+    a_relancer: relances.filter((r) => r.prochaine && r.prochaine <= day).sort(ordre)
   };
 }
 
