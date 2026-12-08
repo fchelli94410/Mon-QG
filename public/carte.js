@@ -72,6 +72,7 @@ export function basculerCarte(li, o) {
  */
 export async function agirCarte(b, o) {
   const li = b.closest('.tache'), racine = li.closest('.a4'), pli = li.querySelector('.pli'), sous = pli.querySelector('.p-sous');
+  if (li.classList.contains('faite') || li.classList.contains('partie') || li.closest('.faites-liste')) return;
   const id = li.dataset.id, genre = li.dataset.genre, p = b.dataset.p;
   const l = donneeDe(id, o.donnees()) || {};
   if (p === 'mail') { o.mail(li.dataset.mail); return; }

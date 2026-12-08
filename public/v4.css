@@ -124,7 +124,7 @@ body.v4 .haut, body.v4 .ajouter { display: none; }
 .a4 .tache-in { display: grid; grid-template-columns: 24px 1fr; column-gap: 12px; padding: 9px 16px; position: relative; background-color: var(--surface); touch-action: pan-y; z-index: 1; }
 .a4 .tache + .tache .tache-in::before { content: ""; position: absolute; top: 0; left: 52px; right: 0; border-top: .5px solid var(--filet); }
 .a4 .corps { min-width: 0; cursor: pointer; }
-.a4 .tache .t { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-size: 1rem; font-weight: 400; line-height: 1.25; color: var(--texte); overflow-wrap: anywhere; transition: color .3s; }
+.a4 .tache .t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow: hidden; font-size: 1rem; font-weight: 400; line-height: 1.25; color: var(--texte); overflow-wrap: anywhere; transition: color .3s; }
 .a4 .tache .s { display: block; margin-top: 1px; font-size: 0.941rem; line-height: 1.25; color: var(--gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .a4 .tache :is(.t, .s) svg.mini { width: 14px; height: 14px; vertical-align: -2px; margin-right: 3px; stroke-width: 1.8; }
 .a4 .s .retard { color: var(--corail-texte); }

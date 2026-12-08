@@ -378,6 +378,7 @@ export function majJournee(racine, { plus = 0, retardEnMoins = 0, totalEnMoins =
 
 /** Cocher sur l'accueil : rebond, éclair vert, la ligne glisse dans « Faites », l'anneau et les chiffres avancent, +1, l'étoile saute. */
 export function cocher(li) {
+  li.classList.remove('ouverte'); li.querySelector('.pli')?.remove(); li.querySelector('.corps')?.setAttribute('aria-expanded', 'false');
   const racine = li.closest('.a4'), c = li.querySelector('.case');
   li.classList.add('faite', 'eclair');
   c.classList.remove('rebond'); void c.offsetWidth; c.classList.add('rebond'); c.setAttribute('aria-pressed', 'true');

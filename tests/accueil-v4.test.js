@@ -90,7 +90,7 @@ test('ECR1, TAC8 : toutes les tâches du jour, dans l’ordre du serveur, puis �
   // 08/12 (modèle Things) : titre et sous-ligne sur une ligne chacun (points de suspension) ;
   // la carte dépliée montre tout (titre entier, note, liens)
   assert.match(lire('public/v4.css'), /\.a4 \.tache \.s \{[^}]*white-space: nowrap[^}]*text-overflow: ellipsis/, 'la sous-ligne tient sur une ligne');
-  assert.match(lire('public/v4.css'), /\.a4 \.tache \.t \{[^}]*white-space: nowrap; text-overflow: ellipsis/, 'le titre tient sur une ligne');
+  assert.match(lire('public/v4.css'), /.a4 .tache .t {[^}]*-webkit-line-clamp: 2/, 'le titre tient sur 2 lignes au plus (relecture DA du 09/12)');
   assert.match(lire('public/v4.css'), /\.a4 \.tache\.ouverte \.t \{[^}]*-webkit-line-clamp: unset/, 'carte dépliée : le titre entier');
   assert.match(texte(accueil(vue({ lignes: [], fait: 0, faites_jour: [] }))), /Rien à faire ici/, 'journée vide');
 });
