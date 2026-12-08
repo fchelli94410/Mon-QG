@@ -36,6 +36,7 @@ test('FC2 : toute case 2042 préparée dans config/perso.json est dans l’ordre
   // 08/12 : année pas encore déposée = feuille préparée par Mon QG ; sans liasse LMNP ni chiffres fournis, cases « manquantes »
   const f26 = await feuillePerso(2026);
   assert.ok(f26 && f26.preparee, 'feuille 2026 préparée');
+  assert.equal(await feuillePerso(2021), null, 'année déposée sans cases relues : pas de feuille préparée'); assert.equal(await feuillePerso(2023), null);
   assert.equal(f26.signable, false, 'incomplète : pas signable');
   assert.ok(f26.manquants.some((m) => m.case === '1GB') && f26.manquants.some((m) => m.case === '5NA'));
   assert.ok(f26.lignes.some((l) => l.case === '7JW' && l.montant === 4340 && l.sources.length), 'Pinel : calculé malgré les manquants');

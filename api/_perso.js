@@ -204,15 +204,15 @@ export function etatPerso(base = BASE_COMMUNE) {
 const eurosDeCentimes = (c) => (c == null || !Number.isFinite(Number(c)) ? null : Math.round(Number(c) / 100));
 
 /**
- * @param {{ an: number, annee: any, foncier?: { montant: number, source: string } | null,
+ * @param {{ an: number, annee: any,
  *   lmnp?: { d2042?: Record<string, number|null>, debut?: { an: number|null, montant: number }[] | null, source?: string, erreur?: string } | null,
- *   anneeAvant?: any, gerance?: { societe: string, remuneration: number, cotisations: number, jusquau?: string, erreur?: string }[] | null, aujourdhui?: string }} o
+ *   gerance?: { societe: string, remuneration: number, cotisations: number, jusquau?: string, erreur?: string }[] | null, aujourdhui?: string }} o
  *   gerance = comptes de l'année de chaque société gérée (euros, opérations réelles seulement) ; aujourdhui AAAA-MM-JJ
- *   annee = config/perso.json › anneeAAAA ; anneeAvant = anneeAAAA-1 (cases en vigueur de l'an passé, pour les reports) ;
+ *   annee = config/perso.json › anneeAAAA ;
  *   lmnp.d2042 et lmnp.debut en CENTIMES (liasse et registre LMNP, api/_lmnp.js)
  * @returns {{ cases: Record<string, number|boolean>, sources: Record<string, string>, manquants: { case: string, texte: string }[], provisoire: string|null }}
  */
-export function casesPreparees({ an, annee, foncier = null, lmnp = null, anneeAvant = null, gerance = null, aujourdhui = new Date().toISOString().slice(0, 10) }) {
+export function casesPreparees({ an, annee, lmnp = null, gerance = null, aujourdhui = new Date().toISOString().slice(0, 10) }) {
   const a = annee || {}, cases = /** @type {Record<string, number|boolean>} */ ({}), sources = /** @type {Record<string, string>} */ ({}), manquants = [];
   const poser = (k, v, src) => { cases[k] = v; sources[k] = src; };
   const manque = (k, texte) => manquants.push({ case: k, texte });
@@ -241,33 +241,38 @@ export function casesPreparees({ an, annee, foncier = null, lmnp = null, anneeAv
     ['DSEC', `rémunération de gérant ${an} brute de cotisations (DRI) : à fournir (attestation Urssaf ${an} ou grand livre ${an})`]]) {
     const f = fourni(k); if (f) deFranck(k, f); else manque(k, texte);
   }
-  if (fourni('DSAE')) deFranck('DSAE', /** @type {any} */ (fourni('DSAE'))); else manque('DSAE', `affiliation au régime des indépendants en ${an} : à confirmer`);
+  if (fournis.DSAE && fournis.DSAE.le && fournis.DSAE.montant !== undefined) deFranck('DSAE', fournis.DSAE); else manque('DSAE', `affiliation au régime des indépendants en ${an} : à confirmer`);
 
-  // 4BA : revenus fonciers (location nue), calculés par Mon QG depuis la base commune
-  if (foncier && Number.isFinite(foncier.montant)) {
-    if (foncier.montant >= 0) poser('4BA', foncier.montant, foncier.source);
-    else manque('4BA', `déficit foncier ${an} (${foncier.montant} €) : 2044 à préparer (cases 4BB, 4BC)`);
-  } else manque('4BA', `revenus fonciers ${an} : base commune illisible`);
+  // 4BA : revenus fonciers (location nue) de l'année : jamais estimés (relecture 08/12 : une estimation n'est pas une valeur lue) ;
+  // chiffre fourni par Franck (daté) ou 2044 de l'année, sinon manquant
+  const f4 = fourni('4BA');
+  if (f4) deFranck('4BA', f4); else manque('4BA', `revenus fonciers ${an} : 2044 à préparer avec les loyers encaissés et les charges payées en ${an}`);
 
   // 5NA / 5NY et 5GA à 5GJ : liasse LMNP et registre des déficits de l'année (onglet Reports)
   if (lmnp && lmnp.d2042) {
     const na = eurosDeCentimes(lmnp.d2042['5NA']), ny = eurosDeCentimes(lmnp.d2042['5NY']);
     if (na != null) poser('5NA', na, lmnp.source || `liasse LMNP ${an} (registre)`);
+    else manque('5NA', `résultat LMNP ${an} : case 5NA vide dans la liasse`);
     if (ny) poser('5NY', ny, lmnp.source || `liasse LMNP ${an} (registre)`);
   } else manque('5NA', `résultat LMNP ${an} : ${lmnp && lmnp.erreur ? lmnp.erreur : 'liasse LMNP non lue'}`);
   if (lmnp && Array.isArray(lmnp.debut)) {
     const parCase = casesDeficitsLMNP(an);
+    // correspondance case / année lue sur la 2042 C PRO des seules années de la règle : sinon « à vérifier » (relecture 08/12)
+    const regle = /** @type {any} */ (FISCALITE).casesDeficitsLMNP || {};
+    const aVerifier = (regle.annees || []).includes(an) ? '' : ` ; à vérifier sur la 2042 C PRO des revenus ${an} (correspondance lue pour ${(regle.annees || []).join(', ') || 'aucune année'})`;
     for (const [k, y] of Object.entries(parCase)) {
       const m = eurosDeCentimes(lmnp.debut.filter((x) => x.an === y).reduce((s, x) => s + (Number(x.montant) || 0), 0));
-      if (m) poser(k, m, `registre LMNP ${an}, onglet Reports (déficit de ${y} restant au 1er janvier)`);
+      if (m) poser(k, m, `registre LMNP ${an}, onglet Reports (déficit de ${y} restant au 1er janvier)${aVerifier}`);
     }
+    const hors = lmnp.debut.filter((x) => x.an != null && x.montant && !Object.values(parCase).includes(x.an));
+    if (hors.length) manque('5GA-5GJ', `déficits LMNP d'années hors des 10 cases (${hors.map((x) => x.an).join(', ')}) : année à vérifier dans l'onglet Reports`);
     const sans = lmnp.debut.filter((x) => x.an == null && x.montant);
     if (sans.length) manque('5GA-5GJ', `déficits LMNP sans année d'origine dans le registre : année à écrire dans l'onglet Reports`);
   } else manque('5GA-5GJ', `déficits LMNP des années passées : registre ${an} non lu`);
 
   // 7JW : réduction Pinel (report annuel), lue dans la déclaration de l'an passé et les réglages
   const pinel = Number(a.pinel) || 0;
-  if (pinel) poser('7JW', pinel, `réglages (config/perso.json › annee${an}.pinel)${anneeAvant ? `, même report qu'en ${an - 1}` : ''}`);
+  if (pinel) poser('7JW', pinel, `réglages (config/perso.json › annee${an}.pinel)`);
 
   // 8UU : comptes à l'étranger (3916)
   const etr = (a.comptesEtranger || []).filter((c) => c.aDeclarer);

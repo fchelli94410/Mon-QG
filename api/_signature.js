@@ -17,7 +17,7 @@ export async function feuillePerso(an, banque = /** @type {any} */ (null), cfg =
   const { PERSO: P, EFI } = await import('./_config.js');
   const PERSO = cfg || P, a = /** @type {any} */ (PERSO)[`annee${an}`];
   if (!a) return null; // année inconnue des réglages
-  if (!a.cases2042) return feuillePreparee(an, a, PERSO, banque, lmnp && lmnp.lmnp, lmnp && lmnp.gerance); // 08/12 : année pas encore déposée = cases préparées par Mon QG
+  if (!a.cases2042) return a.avis ? null : feuillePreparee(an, a, PERSO, banque, lmnp && lmnp.lmnp, lmnp && lmnp.gerance); // 08/12 : année pas encore déposée = cases préparées par Mon QG
   const { etatPerso } = await import('./_perso.js'); const { construireFeuille } = await import('./_feuille.js');
   const ad = (etatPerso().avantDepot || []).find((x) => x.annee === an);
   const controles = ad ? ad.blocs.flatMap((b) => b.points.filter((p) => p.niveau === 'rouge').map((p) => ({ nom: `${b.nom} : ${p.texte}`, ok: false }))) : [];
@@ -37,15 +37,16 @@ export async function feuillePerso(an, banque = /** @type {any} */ (null), cfg =
  */
 async function feuillePreparee(an, a, PERSO, banque, lmnp, gerance) {
   const { EFI } = await import('./_config.js'); const { construireFeuille } = await import('./_feuille.js');
-  const { casesPreparees, loyersFonciers } = await import('./_perso.js');
-  let foncier = null;
-  try { foncier = { montant: loyersFonciers((await import('./_commun.js')).BASE, an), source: `estimation Mon QG : loyers nets de ${an - 1} (déclaration) corrigés des frais du prêt ${an} (base commune)` }; } catch { foncier = null; }
-  const p = casesPreparees({ an, annee: a, foncier, lmnp: lmnp || null, anneeAvant: PERSO[`annee${an - 1}`] || null, gerance: gerance || null });
+  const { casesPreparees, etatPerso } = await import('./_perso.js');
+  const p = casesPreparees({ an, annee: a, lmnp: lmnp || null, gerance: gerance || null });
   const efi = /** @type {any} */ (EFI).perso, cases = Object.fromEntries(Object.entries(p.cases).map(([k, v]) => [k, v === true ? 1 : v === false ? 0 : v]));
   const parCase = { ...efi, lignes: efi.lignes.map((x) => ({ ...x, source: `case:${x.case}` })) };
   const sources = Object.fromEntries(Object.entries(p.sources).map(([k, v]) => [`case:${k}`, [{ nom: v }]]));
   const bp = await import('./_banque_perso.js'), lb = bp.ligneBanquePerso(banque);
-  const controles = lb.bloquant ? [{ nom: lb.texte.replace(/^Banque perso/, 'banque perso'), ok: false }] : [];
+  // contrôles rouges de « Avant dépôt » de l'année (relecture 08/12) + banque
+  const ad = (etatPerso().avantDepot || []).find((x) => x.annee === an);
+  const controles = ad ? ad.blocs.flatMap((b) => b.points.filter((x) => x.niveau === 'rouge').map((x) => ({ nom: `${b.nom} : ${x.texte}`, ok: false }))) : [];
+  if (lb.bloquant) controles.push({ nom: lb.texte.replace(/^Banque perso/, 'banque perso'), ok: false });
   const f = construireFeuille(parCase, { cases, controles }, { an, sources });
   const raisons = [...(p.manquants.length ? [`${p.manquants.length} case(s) manquante(s) : ${p.manquants.map((m) => m.case).join(', ')}`] : []), ...f.raisons];
   return { ...f, preparee: true, provisoire: p.provisoire, manquants: p.manquants, signable: f.signable && !p.manquants.length, raisons, banque: lb };
@@ -66,7 +67,8 @@ export async function feuilleDe(decl, an, jeton) {
 /** 08/12 : liasse LMNP de l'année (5NA, 5NY) et registre des déficits (5GA à 5GJ) pour la feuille perso préparée ; panne = { erreur }. */
 async function lmnpPourPerso(an, jeton) {
   const { PERSO } = await import('./_config.js');
-  if (/** @type {any} */ (PERSO)[`annee${an}`]?.cases2042) return undefined; // déclaration déposée : cases lues, pas de liasse à relire
+  const a = /** @type {any} */ (PERSO)[`annee${an}`];
+  if (!a || a.cases2042 || a.avis) return undefined; // déclaration déposée : cases lues, pas de liasse à relire
   const [lmnp, gerance] = await Promise.all([lmnpDeLAnnee(an, jeton), geranceDeLAnnee(an, jeton)]);
   return { lmnp, gerance };
 }
@@ -88,6 +90,10 @@ async function geranceDeLAnnee(an, jeton) {
       if (!t) return { societe, remuneration: 0, cotisations: 0, erreur: `comptes ${an} non tenus par Mon QG` };
       const reelles = t.reelles;
       if (!reelles) return { societe, remuneration: 0, cotisations: 0, erreur: `relevés ${an} non lus` };
+      // comptes incomplets (relecture 08/12) : opérations à classer ou comptes pas encore lus = pas de « 0 tiré des comptes »
+      const nc = t.releves && Array.isArray(t.releves.aClasser) ? t.releves.aClasser.length : 0;
+      if (nc) return { societe, remuneration: 0, cotisations: 0, erreur: `${nc} opération(s) ${an} à classer (compte d’attente 471000)` };
+      if ((t.points || []).some((x) => x.titre === 'Comptes pas encore lus')) return { societe, remuneration: 0, cotisations: 0, erreur: `comptes bancaires ${an} pas tous lus` };
       const somme = (p) => reelles.reduce((s, o) => s + (p.some((x) => String(o.debit).startsWith(x)) ? Number(o.montant) || 0 : 0) - (p.some((x) => String(o.credit).startsWith(x)) ? Number(o.montant) || 0 : 0), 0);
       return { societe, remuneration: Math.round(somme(rem)), cotisations: Math.round(somme(cot)), jusquau: t.releves && t.releves.jusquau ? String(t.releves.jusquau).split('-').reverse().join('/') : undefined };
     } catch (e) { return { societe, remuneration: 0, cotisations: 0, erreur: `comptes illisibles (${e.message})` }; }
