@@ -1,6 +1,6 @@
 // Garde l'appli disponible même avec un réseau faible.
 // Les données (/api) passent toujours par internet, jamais par le cache.
-const VERSION = 'qg-v248';
+const VERSION = 'qg-v249';
 // 27/11 refonte : le nouvel écran (jour.js) est l'accueil ; l'ancien écran a été retiré le 03/12
 const SHELL = ['/', '/index.html', '/jour.css?v=33', '/jour.js?v=45', '/jour-plus.js?v=4', '/micro.js?v=2', '/accueil.js?v=7', '/carte.js?v=3', '/v4.css?v=7', '/pages-v4.css?v=1', '/tout.js?v=1', '/fiche.js?v=1', '/ajouter.js?v=1', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 

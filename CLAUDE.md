@@ -7,6 +7,10 @@
 - Avant chaque mise en ligne (décision de Franck du 07/12/2026) : lui envoyer un résumé de 5 lignes en mots simples et attendre son « validé ». Il contrôle aussi les résultats visibles (ex. l'Excel du tableau des sites, le nombre de nuits 2026 de Saint-Maurice).
 - Le projet Vercel « product-builder » est un doublon : sa construction est coupée (commande d'ignorance `exit 0`). Ne pas la rallumer.
 
+## Documentation à jour dans le même lot (règle de Franck du 09/12/2026, docs/DECISIONS.md D35)
+- Chaque changement de code mis en ligne met à jour, dans le même commit : `docs/CAHIER-DES-CHARGES-COMPTA.md` (exigence, colonnes Code et Réel), `docs/DECISIONS.md` (toute décision de Franck, avec sa date et sa source), `docs/LISTE-100.md` et `docs/MATRICE-EXIGENCES.md` (ou les fichiers « -AGENDA » pour l'organisation). Sans cela, le lot n'est pas fini.
+- Pourquoi : le 08/12, 108 changements étaient en ligne sans trace dans le cahier (DC33) ; le cahier doit permettre de refaire l'appli à l'identique.
+
 ## Rien n'est deviné (rappel de Franck du 07/12/2026)
 - Règle déjà écrite dans le skill fabrication-appli (section 6) : toute valeur affichée vient d'une source lue (fichier, relevé, mail), jamais d'une déduction entre plusieurs fichiers ou d'une supposition.
 - Si la source manque ou est douteuse : « incomplet » ou « à vérifier », avec ce qu'il faut fournir. Jamais un chiffre déduit.
