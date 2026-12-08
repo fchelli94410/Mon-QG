@@ -324,7 +324,7 @@ Relevé fait le 08/12/2026 au soir sur `main` au commit 28dbe43 : `git log --sin
 |---|---|---|---|
 | Écran Pièces, arrêt rapide du robot quand l'IA refuse (456dcab, 17b99bb, 67bda70, 1c1caaa, 28dbe43) | api/_compta_pieces.js, public/lmnp-pieces-recherche.js, robots/pieces-lent.mjs | absent | COL22 (nouvelle), COL2 ; D37 |
 | Recherche ciblée des factures depuis chaque débit (ed617c5, 74f63c6, e4906e0, 28e365f, 13ee976, 14c7915, e2854d3, 7261c03, 7f445ea) | api/_compta_cibler.js, config/pointage.json, controles-nuit.yml, cibler-rattrapage.yml | absent | COL23 (nouvelle) ; D29 |
-| Comptes mixtes : dépense sans papier = perso par défaut (52eb933, e249810, eeab1f3, 09eb0ab) | api/_marchands.js, robots/pointage.mjs, config/pointage.json | absent | COL5 ; D28, X10 |
+| Comptes mixtes : dépense sans papier = perso par défaut (52eb933, e249810, eeab1f3, 09eb0ab) | api/_marchands.js, robots/pointage.mjs, config/pointage.json | absent | COL5 ; D28, remplacée par D39 (pas encore codée) |
 | Déclaration 2026 préparée avant le dépôt (eb869b7, bf8b8a5) | api/_perso.js, api/_signature.js, config/efi.json | absent | P10 (nouvelle) ; D30, D32 |
 | Greffe et affectation FCI 2025 (8099932, 68aac15, 256b03a, 3ecc908, 5884c81) | api/_societes_suivi.js, api/_comptes_annuels.js, config/fci.json | non décrit | S5, S6 ; D30 |
 | Fiche d'un fichier, retrait des fiches de fichiers supprimés (94a54db, 1251db6, c30a262, 3646c07) | api/_pieces_taux.js, pieces.yml | D26 seulement | COL2 ; D26 |
