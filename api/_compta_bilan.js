@@ -67,7 +67,7 @@ export function chiffresPapiers(d) {
  * Les 6 étapes. Entrées toutes LUES (aucune n'est devinée) :
  * @param {{ an: number, auj: string, close?: any, papiers?: any, papiersErreur?: string|null, ch?: any, chErreur?: string|null,
  *   signature?: string|null, c2042?: any, preuve?: any, archives?: any, archivesErreur?: string|null, registreChemin?: string }} o
- *  papiers = résumé etat_lmnp (resumeEtatLMNP : total.manque, a_verifier, a_classer, erreurs_lecture, sources_non_lues) ;
+ *  papiers = résumé etat_lmnp (resumeEtatLMNP : comptés par chiffresPapiers comme l’onglet Papiers ; erreurs_lecture, sources_non_lues) ;
  *  ch = chiffresLMNP (registre, liasse, feuille, état 39 C, cumul) ; signature = état de la feuille LMNP (« signée », « à resigner »,
  *  « non signée », api/_signature.js) ; c2042 = config/perso.json › anneeAAAA.cases2042 (cases relues dans la déclaration déposée) ;
  *  preuve = config/lmnp.json › preuvesDepot[an] (accusé de réception de la liasse) ; archives = archivesIR (PDF de la déclaration
