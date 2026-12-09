@@ -1,7 +1,7 @@
 # Matrice exigence → code → test (version 2, 05/12/2026)
 
 Remplace la version 1 du 04/12 (22 exigences). Source des exigences : `docs/CAHIER-DES-CHARGES-COMPTA.md` v2 (77
-exigences validées le 05/12, 101 au 07/12, 113 au 08/12 avec les demandes de changement, 116 au 08/12 au soir avec DC33) ; règles détaillées : `docs/SPECIFICATIONS-COMPTA.md` ; plan de tests :
+exigences validées le 05/12, 101 au 07/12, 113 au 08/12 avec les demandes de changement, 116 au 08/12 au soir avec DC33, 117 le 09/12 avec MET2) ; règles détaillées : `docs/SPECIFICATIONS-COMPTA.md` ; plan de tests :
 `docs/PLAN-TESTS-COMPTA.md`. Mise à jour à chaque lot (étape 6) dans le même changement que le code.
 
 État : `fait` (code + test qui passe), `partiel` (une partie codée et testée ; le test d'acceptation dit ce qui
@@ -129,4 +129,5 @@ d'acceptation pour tout ce qui n'est pas `fait`.
 | SRV6 | GitHub Actions : minutes relevées, coût mesuré, secours robot du PC, alerte à 80 % des minutes du mois | manque |  | minutes à 80 % simulées : alerte ; robot non lancé : alerte le lendemain (DC32) |  | S |
 | SRV7 | Microsoft 365 (Outlook, OneDrive) : payeur et coût à relever, secours dernière copie gardée, alerte 30 jours avant l'expiration du secret Microsoft ou au 2e refus | manque |  | secret expiré simulé : alerte 30 jours avant ; panne : « boîte non lue depuis » (DC32) |  | S |
 | SRV8 | Notion : formule et payeur relevés, coût mesuré, secours journal dans la base Mon QG, alerte au 2e refus | manque |  | Notion injoignable simulé : écriture gardée et rejouée, alerte au 2e échec (DC32) |  | S |
-| MET1 | Choix de méthode : 3 options comparées (fiabilité, vitesse, coût) avant chaque chantier, notées dans DECISIONS.md, refaites à chaque panne, accord de Franck pour toute nouvelle méthode | manque |  | chantier sans comparaison dans DECISIONS.md non relu « bon » ; méthode changée sans accord = GRAVE à la relecture (DC32) |  | M |
+| MET1 | Choix de méthode : toutes les options connues comparées, au moins 3 (fiabilité, efficacité et vitesse, coût), gratuite par défaut, toutes les gratuites étudiées avant un payant proposé avec son coût et pris seulement avec l'accord de Franck (D41), avant chaque chantier, notées dans DECISIONS.md, refaites à chaque panne, accord de Franck pour toute nouvelle méthode | manque |  | chantier sans comparaison dans DECISIONS.md non relu « bon » ; méthode changée sans accord = GRAVE à la relecture (DC32) |  | M |
+| MET2 | Leçons de méthode : vitesse mesurée sur vrais fichiers avant un traitement en masse, 3 lectures de pièces à la fois au plus, voie sans Franck cherchée avant de lui demander un geste | manque |  | traitement en masse sans mesure notée non relu « bon » ; geste demandé sans voie seule écrite = défaut (D42) |  | S |
