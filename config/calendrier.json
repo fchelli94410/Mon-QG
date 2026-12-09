@@ -83,6 +83,17 @@
       "obligation": "soldeIS"
     },
     {
+      "id": "2042cpro-lmnp-2026",
+      "quoi": "Résultat 2026 du LMNP à reporter sur la 2042 C PRO, avec la déclaration des revenus",
+      "qui": [
+        "LMNP"
+      ],
+      "date": "2027-05-20",
+      "confirmee": false,
+      "source": "impots.gouv.fr : le résultat de location meublée se reporte sur la 2042 C PRO, déposée avec la déclaration des revenus ; même date que celle-ci (estimation, dates par département publiées en avril 2027)",
+      "fait": null
+    },
+    {
       "id": "revenus-2026",
       "quoi": "Déclaration des revenus 2026 en ligne (2042, 2044, DRI, 3916)",
       "qui": [

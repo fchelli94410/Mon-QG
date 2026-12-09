@@ -25,6 +25,21 @@
     return liste.map((m) => libPeriode(m, ui)).join(', ');
   };
 
+  /** Papiers d'impôts à relire (D57 : affichés dans l'onglet Bilan comptable). */
+  function impotsALire(d, ui) {
+    const C = ui.COUL; let h = '';
+    const impots = Array.isArray(d.documents_impot_a_lire) ? d.documents_impot_a_lire : [];
+    if (impots.length) {
+      const ans = [...new Set(impots.map((x) => Number(x.an)).filter((a) => a > 0))].sort((a, b) => a - b);
+      const per = ans.length ? (ans.length === 1 ? `revenus ${ans[0]} · ` : `revenus ${ans[0]} à ${ans[ans.length - 1]} · `) : '';
+      h += ui.H(`Papiers d’impôts à relire · ${impots.length}`);
+      h += `<div class="card">${ui.row(C.violet[0], C.violet[1], 'search', 'Déclarations et avis d’impôt', `${per}chiffres pas encore vérifiés`, ' data-action="pieces"')}</div>`;
+    }
+
+    return h;
+  }
+  racine.ComptaVues.impotsALire = impotsALire;
+
   racine.ComptaVues.papiers = function (ent, d, ui) {
     d = d || {};
     ent = ent || {};
@@ -136,15 +151,6 @@
       const reste = devise.length > 3 ? `<div class="mt"><div class="s">+ ${devise.length - 3} ${devise.length - 3 > 1 ? 'autres factures en devise' : 'autre facture en devise'}</div></div>` : '';
       h += ui.H(`Factures en devise sans débit trouvé · ${devise.length}`);
       h += `<div class="card">${lig}${reste}</div>`;
-    }
-
-    // Papiers d'impôts à relire.
-    const impots = Array.isArray(d.documents_impot_a_lire) ? d.documents_impot_a_lire : [];
-    if (impots.length) {
-      const ans = [...new Set(impots.map((x) => Number(x.an)).filter((a) => a > 0))].sort((a, b) => a - b);
-      const per = ans.length ? (ans.length === 1 ? `revenus ${ans[0]} · ` : `revenus ${ans[0]} à ${ans[ans.length - 1]} · `) : '';
-      h += ui.H(`Papiers d’impôts à relire · ${impots.length}`);
-      h += `<div class="card">${ui.row(C.violet[0], C.violet[1], 'search', 'Déclarations et avis d’impôt', `${per}chiffres pas encore vérifiés`, ' data-action="pieces"')}</div>`;
     }
 
     // Lecture des papiers (fiches_pieces).

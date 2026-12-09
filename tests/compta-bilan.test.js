@@ -6,8 +6,10 @@ const require = createRequire(import.meta.url);
 // Le dossier est en modules ES : les fichiers de public/ s'enregistrent sur globalThis (comme dans le navigateur).
 require('../public/compta-ui.js');
 require('../public/compta-bilan.js');
+require('../public/compta-comptable.js'); // D57 : années passées et pièces de la déclaration dans Bilan comptable
 const ui = globalThis.ComptaUI;
 const bilan = globalThis.ComptaVues.bilan;
+const comptable = globalThis.ComptaVues.comptable;
 
 const LMNP = {
   annee: 2026,
@@ -40,13 +42,13 @@ const E = (id) => ({ id, nom: id });
 test('Location meublée : mois, lignes, mal lue, entrées, pièces', () => {
   const h = bilan(E('lmnp'), LMNP, ui);
   assert.match(h, /Provisoire/);
-  assert.match(h, /Bilan 2026 en construction/);
+  assert.match(h, /Résultats 2026 en construction/);
   assert.match(h, /165,88 €/); // somme des 3 débits sans papier
   assert.match(h, /2 à justifier, dont 1 mal lue/);
   assert.match(h, /relevés incomplets · manque BANQUE-X/);
   assert.match(h, /Toutes les lignes/);
   assert.match(h, /\+210,50 €/); // entrées à expliquer
-  assert.match(h, /data-action="pieces"/);
+  assert.match(comptable(E('lmnp'), LMNP, ui), /data-action="pieces"/); assert.doesNotMatch(h, /data-action="pieces"/);
   assert.match(h, /Résultat 2026<\/span><b style="color:#6B7280">incomplet/);
   assert.match(h, /contrôle impossible/);
 });
@@ -64,10 +66,11 @@ test('FCI : 3 mois visibles puis « Voir les N mois », relevé manquant = incom
 });
 
 test('Perso : chiffres des années passées marqués « pas encore vérifiés »', () => {
-  const h = bilan(E('perso'), PERSO, ui);
-  assert.match(h, /pas encore vérifiés/);
-  assert.match(h, /2022 · 1 chiffre/);
-  assert.match(h, /4 420,00 €/);
+  const h = bilan(E('perso'), PERSO, ui), c = comptable(E('perso'), PERSO, ui); // D57 : années passées dans Bilan comptable
+  assert.match(c, /pas encore vérifiés/);
+  assert.match(c, /2022 · 1 chiffre/);
+  assert.match(c, /4 420,00 €/);
+  assert.doesNotMatch(h, /Années passées/);
   assert.match(h, /2 mois incomplets/);
   assert.doesNotMatch(bilan(E('fci'), FCI, ui), /Années passées/);
 });
@@ -79,7 +82,7 @@ test('Résumé (lignes en tableaux) et données vides ne plantent pas', () => {
   for (const d of [{}, null, { banque: {} }, { annee: 2027 }]) {
     const v = bilan(E('x'), d, ui);
     assert.match(v, /Provisoire/);
-    assert.match(v, /data-action="pieces"/);
+    assert.match(comptable(E('x'), {}, ui), /data-action="pieces"/);
   }
 });
 

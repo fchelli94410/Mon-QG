@@ -93,6 +93,9 @@
     const parDate = {};
     for (const p of tab(d.banque && d.banque.entrees && d.banque.entrees.piecesAttendues)) if (p && p.limite) parDate[p.limite] = (parDate[p.limite] || 0) + 1;
     for (const [date, n] of Object.entries(parDate)) L.push({ date, t: `${pl(n, 'papier d’entrée d’argent attendu', 'papiers d’entrées d’argent attendus')}` });
+    // D58 : déclarations et paiements de l'année (calendrier fiscal de l'appli, sources citées), lus avec l'état des lieux.
+    const p = d._photo || {};
+    for (const c of tab(p.calendrier)) if (c && c.date) L.push({ date: String(c.date), t: ui.esc(c.quoi || 'échéance'), cal: true, note: c.aConfirmer ? ui.esc(c.aConfirmer) : c.confirmee ? '' : 'date estimée, à confirmer', source: c.source ? ui.esc(c.source) : '' });
     return L.sort((a, b) => a.date.localeCompare(b.date));
   }
 
@@ -122,10 +125,14 @@
       h += ui.H('Ensuite', pl(suite.length, 'tâche', 'tâches'));
       h += '<div class="card">' + suite.map((x) => { const [bg, fg] = C[x.coul] || C.gris; return ui.row(bg, fg, x.ic, x.titre, x.sous || '', ` data-onglet="${x.onglet}" data-tache="${x.cle}"`); }).join('') + '</div>';
     }
-    if (E.length) {
-      h += ui.H('Échéances');
-      h += '<div class="card">' + E.map((x) => ui.row(C.bleu[0], C.bleu[1], 'cal', x.t, `date limite : ${ui.esc(ui.dateFr(x.date))}` + (calcul && x.date.slice(0, 10) < calcul ? ' · en retard' : ''), ' data-onglet="2"')).join('') + '</div>';
-    }
+    // Agenda complet (D58) : papiers attendus, déclarations et paiements de l'année, rendez-vous Outlook, par date.
+    const auj = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 10);
+    const p = d._photo || {};
+    const tout = E.map((x) => ({ cle: x.date.slice(0, 10), html: ui.row(x.cal ? C.ambre[0] : C.bleu[0], x.cal ? C.ambre[1] : C.bleu[1], 'cal', x.t, `${x.cal ? 'à faire avant le' : 'date limite :'} ${ui.esc(ui.dateFr(x.date))}${x.date.slice(0, 10) < (calcul && !x.cal ? calcul : auj) ? ' · en retard' : ''}${x.note ? ' · ' + x.note : ''}${x.source ? `<br><small style="color:#6B7280">Source : ${x.source}</small>` : ''}`, x.cal ? '' : ' data-onglet="2"') }));
+    for (const r of tab(p.rdv)) if (r && r.debut && String(r.debut).slice(0, 10) >= auj) tout.push({ cle: String(r.debut).slice(0, 10), html: ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `rendez-vous · ${ui.esc(ui.dateFr(r.debut))}${!r.journee && String(r.debut).length > 10 ? ' à ' + ui.esc(String(r.debut).slice(11, 16)) : ''}`) });
+    tout.sort((a, b) => a.cle.localeCompare(b.cle));
+    if (tout.length) h += ui.H('Agenda complet', pl(tout.length, 'échéance', 'échéances')) + '<div class="card">' + tout.map((x) => x.html).join('') + '</div>';
+    if (p.calendrierErreur) h += `<p class="copie">Calendrier des déclarations non lu : ${ui.esc(p.calendrierErreur)}</p>`;
     return h;
   };
   if (typeof module !== 'undefined') module.exports = racine.ComptaVues.agenda;

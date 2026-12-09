@@ -122,23 +122,33 @@
     return `<div class="h"><span>Années passées</span><span class="tago">pas encore vérifiés</span></div><div class="card">${blocs}<div class="note" style="padding-top:10px">À confirmer en relisant chaque papier d’impôt.</div></div>`;
   }
 
-  racine.ComptaVues.bilan = function (ent, d, ui) {
+  // D57 : chiffres des années passées et pièces de la déclaration passent dans l'onglet Bilan comptable.
+  racine.ComptaVues.anneesPassees = anneesPassees;
+  racine.ComptaVues.piecesDeclaration = (ui) => { let h = ''; h += `${ui.H('Déclaration')}<div class="cta" data-action="pieces" style="cursor:pointer"><span class="ti" style="background:#2A2D34;color:#fff">${ui.ic('dl')}</span><div><div class="t">Retrouver toutes les pièces</div><div class="s">Chercher et ouvrir chaque papier de l’année</div></div>${ui.CH}</div>`; return h; };
+
+  const bilanSeul = function (ent, d, ui) {
     d = d || {};
     const an = anneeDe(d);
     const sp = lignesSansPapier(d);
     const malCles = new Set(liste((d.banque || {}).enRetard).filter((x) => x && x.cle && /mal lue/.test(String(x.question || ''))).map((x) => x.cle));
     const estMal = (x) => !Array.isArray(x) && !!(x && x.cle && malCles.has(x.cle));
     const nMal = sp.lignes.filter(estMal).length;
-    const titre = an ? `Bilan ${an} en construction` : 'Bilan en construction';
+    const titre = an ? `Résultats ${an} en construction` : 'Résultats en construction';
     let h = `<div class="card ext"><div><span class="tago">Provisoire</span><div class="t" style="margin-top:8px">${ui.esc(titre)}</div><div class="s">Il se remplit chaque mois, à partir des relevés et des papiers</div></div></div>`;
     h += `<div class="res" style="margin-top:12px"><div class="rc"><span>Résultat ${an || ''}</span><b style="color:#6B7280">incomplet</b><small>pas encore calculé</small></div><div class="rc"><span>Dépenses ${sp.source}</span><b>${sp.lignes.length ? ui.eur(somme(sp.lignes)) : '—'}</b><small>${sp.lignes.length ? 'somme des ' + pl(sp.lignes.length, 'ligne') + (nMal ? ` · dont ${nMal} mal lue${nMal > 1 ? 's' : ''} (${ui.eur(somme(sp.lignes.filter(estMal)))}) à vérifier` : '') : 'aucune ligne lue'}</small></div></div>`;
     h += an ? moisApresMois(d, ui, an, sp) : `${ui.H('Mois après mois')}<div class="card pad"><div class="s">incomplet : année non donnée</div></div>`;
     h += toutesLesLignes(d, ui);
     h += entrees(d, ui);
     h += detail(d, ui, sp);
-    h += anneesPassees(d, ui);
-    h += `${ui.H('Déclaration')}<div class="cta" data-action="pieces" style="cursor:pointer"><span class="ti" style="background:#2A2D34;color:#fff">${ui.ic('dl')}</span><div><div class="t">Retrouver toutes les pièces</div><div class="s">Chercher et ouvrir chaque papier de l’année</div></div>${ui.CH}</div>`;
     return h;
+  };
+  // Détail par appartement en tête du Bilan (D55) quand l'état des lieux a été lu (location meublée).
+  racine.ComptaVues.bilan = function (ent, d, ui) {
+    const cartes = d && d._photo && racine.ComptaVues.cartesBiens ? racine.ComptaVues.cartesBiens(d._photo, ui) : '';
+    let h = bilanSeul(ent, d, ui);
+    const f = d && d._photo && d._photo.fiscal; // location meublée : résultat imposable du moteur, le même qu'à l'accueil (pas « incomplet »)
+    if (f && typeof f.imposable === 'number') h = h.replace('<b style="color:#6B7280">incomplet</b><small>pas encore calculé</small>', `<b>${ui.eur(f.imposable / 100)}</b><small>résultat imposable (registre)</small>`);
+    return cartes + h;
   };
   if (typeof module !== 'undefined') module.exports = racine.ComptaVues.bilan;
 })(typeof window !== 'undefined' ? window : globalThis);
