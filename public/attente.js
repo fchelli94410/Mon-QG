@@ -8,7 +8,7 @@
 // Reçu, Plus attendu et C'est réglé partent après le bandeau « Annuler » (4 s) : rien n'est envoyé si Annuler est touché ;
 // puis les raisons MES1. Reçu = action relance_reponse (recu() côté serveur, puis _cascade.changerRelance) ; jamais rien
 // d'effacé. Même page que la fiche d'une tâche (public/fiche.js) : téléphone = page entière, dès 1000 px = colonne de droite.
-import { esc, ic, pastille, dateLongue, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=13';
+import { esc, ic, pastille, dateLongue, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=14';
 import { brancherBordFiche, transition } from './bord.js?v=1'; // ECR20 point 5 (C80)
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
