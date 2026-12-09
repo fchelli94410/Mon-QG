@@ -66,6 +66,14 @@
       "destination": "/lmnp.html"
     },
     {
+      "source": "/api/compta-etat",
+      "destination": "/api/home?op=compta-etat"
+    },
+    {
+      "source": "/compta",
+      "destination": "/compta.html"
+    },
+    {
       "source": "/api/gestion",
       "destination": "/api/home?op=gestion"
     },

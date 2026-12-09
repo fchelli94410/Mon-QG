@@ -159,6 +159,6 @@ test('AG-X plafonds de lignes du lot 4 (700 ; index.js 820) et api/home.js incha
   assert.ok(lignes('api/_coeur/index.js') <= 820);
   const git = (...a) => execFileSync('git', a, { cwd: new URL('.', RACINE), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   let avant;
-  try { avant = git('rev-parse', 'dbb43c4:api/home.js'); } catch { tt.skip('git ou le commit de départ absent'); return; } // 09/12 : home.js changé hors lot (copie datée des écrans, D43)
+  try { avant = git('rev-parse', '46ca4a0:api/home.js'); } catch { tt.skip('git ou le commit de départ absent'); return; } // 09/12 : home.js changé hors lot (copie datée des écrans, D43 ; aiguillage /compta, D47)
   assert.equal(git('hash-object', 'api/home.js'), avant);
 });
