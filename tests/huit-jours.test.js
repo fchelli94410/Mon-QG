@@ -221,3 +221,22 @@ test('2e relecture DC09 (GAR2) : colonne [échéance due, A, B], glisser B en ha
   assert.deepEqual(maJournee(d, AUJ).lignes.map((x) => x.id), ['E', 'B', 'A'], 'ma_journee');
   assert.equal((await base.etats('ordre:'))['E'], undefined, 'aucune place écrite pour l’échéance due');
 });
+
+test('AGE14 (C95) : une réunion avec d’autres invités dont la préparation est gardée porte « Préparé par Claude » ; sa fiche montre les rubriques, sans mot, ni déplacer, ni archiver', async () => {
+  const { c, base } = monde();
+  const { vueHuit } = await import('../api/_coeur/huitJours.js');
+  const { CLE } = await import('../api/_coeur/rdvPreparation.js');
+  await base.etatEcrire(CLE + 'ev-reunion', { invites: true, sujet: 'Réunion inventée', debut: J(1) + 'T09:00:00', rubriques: [{ cle: 'adresse', titre: 'Adresse', texte: '1 rue Inventée', source: 'mail inventé' }] });
+  const evenements = [{ id: 'ev-reunion', titre: 'Réunion inventée', debut: J(1) + 'T09:00:00', fin: J(1) + 'T10:00:00' }, { id: 'ev-seul', titre: 'Dentiste inventé', debut: J(2) + 'T10:00:00', fin: J(2) + 'T10:30:00' }];
+  const d = { taches: await base.lire('qg_taches'), relances: await base.lire('qg_relances') };
+  const v = await vueHuit(c, d, AUJ, { rdv: async () => ({ agenda: 'ok', evenements }), sources: async () => ({ manque: [], alertes: [] }), q: {} });
+  const toutes = v.jours.flatMap((j) => j.cartes);
+  assert.equal(toutes.find((x) => x.id === 'ev-reunion').prepare, true);
+  assert.ok(!toutes.find((x) => x.id === 'ev-seul').prepare, 'sans préparation gardée : pas de lien');
+  assert.match(carte(toutes.find((x) => x.id === 'ev-reunion')), /data-prep>Préparé par Claude</);
+  const f = await vue(c, 'fiche8', { id: 'ev-reunion' });
+  assert.equal(f.prep, true); assert.equal(f.rubriques[0].texte, '1 rue Inventée');
+  const html = pageFiche8(f);
+  assert.match(html, /Préparé par Claude · Réunion inventée/);
+  assert.doesNotMatch(html, /data-mot|data-deplacer|data-archiver/);
+});

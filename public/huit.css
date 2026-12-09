@@ -67,6 +67,7 @@ body.pc8 :focus-visible { outline: 0.15rem solid var(--h8-bleu); outline-offset:
 .h8-t { line-height: 1.3; font-size: 1.15rem; overflow-wrap: anywhere; }
 .h8-d { font-size: 1rem; color: var(--h8-gris); margin-top: 0.1rem; }
 .h8-carte.retard .h8-d { color: var(--h8-rouge); font-weight: 600; }
+.h8-prep { display: inline-block; margin-top: 0.35rem; padding: 0.15rem 0.5rem; border: 0; border-radius: 0.4rem; background: var(--h8-bleu-pale); color: var(--h8-bleu); font: inherit; font-size: 1rem; cursor: pointer; } /* AGE14 */
 .h8-carte.faite .h8-t, .h8-carte.faite .h8-d { color: #6B6A64; text-decoration: line-through; text-decoration-color: #8A8880; font-weight: 400; }
 .h8-sorte { display: inline-block; font-size: 1rem; color: var(--h8-gris); margin-bottom: 0.1rem; }
 .h8-sorte.h8-echeance { color: var(--h8-ambre); }
