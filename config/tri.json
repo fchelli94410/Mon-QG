@@ -354,9 +354,9 @@
       "nom": "ANTAI"
     }
   ],
-  "_noteSitesReponse": "C88 (IND1) : organismes propres à l'utilisateur qui déposent leurs réponses sur leur site (api/_coeur/sites.js) ; les organismes publics communs (impôts, Ameli, CAF, ANTAI) restent dans le code. adr : adresse de l'expéditeur ; mots : contact ou objet de l'attente.",
+  "_noteSitesReponse": "C88 (IND1) : organismes propres à l'utilisateur qui déposent leurs réponses sur leur site (api/_coeur/sites.js) ; les organismes publics communs (impôts, Ameli, CAF, ANTAI) restent dans le code. Ordre : avant les organismes communs, ou juste avant celui nommé par « avant ». adr : adresse de l'expéditeur ; mots : contact ou objet de l'attente.",
   "sitesReponse": [
-    { "nom": "AG2R", "url": "https://www.ag2rlamondiale.fr", "adr": { "re": "ag2r", "f": "i" }, "mots": { "re": "ag2r", "f": "i" } },
-    { "nom": "l’Urssaf", "url": "https://www.urssaf.fr", "adr": { "re": "urssaf", "f": "i" }, "mots": { "re": "urssaf", "f": "i" } }
+    { "nom": "AG2R", "avant": "la CAF", "url": "https://www.ag2rlamondiale.fr", "adr": { "re": "ag2r", "f": "i" }, "mots": { "re": "ag2r", "f": "i" } },
+    { "nom": "l’Urssaf", "avant": "l’ANTAI", "url": "https://www.urssaf.fr", "adr": { "re": "urssaf", "f": "i" }, "mots": { "re": "urssaf", "f": "i" } }
   ]
 }

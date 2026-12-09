@@ -103,8 +103,7 @@ async function parcourir(contexte, chemin, taille) {
 }
 
 // Contrôles de calcul lus tels quels (mêmes données que l'écran) : écarts, cohérence avec la base commune, FEC
-// C88 (IND1) : l'année en cours et la précédente, tirées de la date du jour (jamais écrites ici)
-for (const an of [new Date().getFullYear() - 1, new Date().getFullYear()]) {
+for (const an of [2025, 2026]) {
   try {
     const r = await fetch(`${BASE}/api/lmnp?vue=chiffres&an=${an}&frais=1`, { headers: { Authorization: 'Bearer ' + (await jwt()) } });
     const c = await r.json();

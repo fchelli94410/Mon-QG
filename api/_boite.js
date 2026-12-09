@@ -32,7 +32,12 @@ const SOCIETES_CONTROLE = CONFIG_LMNP.boite.societesControle.map(([nom, re, doss
 // Nature du document : décide le sous-dossier (une facture de FCI va dans les frais du mois, une lettre de la banque dans Banque…)
 // C88 (IND1) : mots courants ici ; noms des fournisseurs de l'utilisateur lus dans config/boites.json › rangement.fournisseursNature
 const FN = R.fournisseursNature || {};
-const motsNature = (/** @type {string} */ courants, /** @type {string} */ cle) => new RegExp([courants, FN[cle]].filter(Boolean).join('|'));
+// motif du réglage illisible : écarté avec un avertissement (sans sa valeur), jamais de chargement planté ; casse ignorée
+export const motifReglage = (/** @type {any} */ m, /** @type {string} */ ou) => {
+  if (m == null || m === '') return null;
+  try { new RegExp(String(m), 'i'); return String(m); } catch { console.warn(`config/boites.json › rangement.${ou} : motif illisible, écarté`); return null; }
+};
+const motsNature = (/** @type {string} */ courants, /** @type {string} */ cle) => new RegExp([courants, motifReglage(FN[cle], `fournisseursNature.${cle}`)].filter(Boolean).join('|'), 'i');
 const NATURES = /** @type {[string, RegExp][]} */ ([
   ['banque', motsNature('banque|bancaire|releve de compte|\\brib\\b|pret|emprunt|carte bancaire', 'banque')],
   ['impots', motsNature('impot|dgfip|avis d.imposition|taxe|cfe|tva|declaration', 'impots')],
@@ -40,7 +45,7 @@ const NATURES = /** @type {[string, RegExp][]} */ ([
   ['frais', motsNature('facture|ticket|note|repas|resto|restaurant|achat|courses|recu|abonnement|frais|peage|taxi|train|essence|parking', 'frais')]
 ]);
 // LMNP nommé, location, ou une plateforme de location du réglage (config/boites.json › rangement.motsLocation)
-const LOCATION = new RegExp(['\\blmnp\\b|location|locataire', R.motsLocation].filter(Boolean).join('|'), 'i');
+const LOCATION = new RegExp(['\\blmnp\\b|location|locataire', motifReglage(R.motsLocation, 'motsLocation')].filter(Boolean).join('|'), 'i');
 export function nature(t) {
   const x = sansAcc(t).toLowerCase();
   const n = NATURES.find(([, re]) => re.test(x));

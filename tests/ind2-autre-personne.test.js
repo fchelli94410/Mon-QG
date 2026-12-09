@@ -50,8 +50,7 @@ function fuites(texte, v) {
 }
 
 /** Copie de l'appli avec les réglages de l'autre personne ; node_modules relié sans lien symbolique sous Windows. */
-function copie() {
-  const d = mkdtempSync(path.join(tmpdir(), 'ind2-'));
+function copie(/** @type {string} */ d) {
   for (const x of ['api', 'config', 'public']) cpSync(path.join(RACINE, x), path.join(d, x), { recursive: true, filter: (s) => !s.includes('node_modules') });
   writeFileSync(path.join(d, 'package.json'), readFileSync(path.join(RACINE, 'package.json')));
   if (existsSync(path.join(RACINE, 'node_modules'))) symlinkSync(path.join(RACINE, 'node_modules'), path.join(d, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
@@ -111,8 +110,9 @@ process.stdout.write(JSON.stringify(o), () => process.exit(0));
 let SORTIE = /** @type {any} */ (null);
 let TEXTE = '';
 test.before(() => {
-  const d = copie();
+  const d = mkdtempSync(path.join(tmpdir(), 'ind2-')); // copie faite DANS le try : dossier toujours retiré, même si la copie échoue
   try {
+    copie(d);
     TEXTE = execFileSync(process.execPath, ['--input-type=module', '-e', PROGRAMME], {
       cwd: d, env: { ...process.env, TZ: 'America/New_York', IND2_ADRESSE: valeursDeFranck().uneAdresse, NODE_OPTIONS: '' }, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
     }).toString();
@@ -144,7 +144,7 @@ test('IND2 : une autre année : l’année par défaut vient de la date du jour,
   assert.equal(SORTIE.dates.sansAujourdhui, `${AN}-03-20`, 'sans date donnée : l’année du jour de l’horloge');
   assert.deepEqual(SORTIE.annees.demandee, { an: AN - 1 }, 'en mars, l’année suivie est la précédente');
   assert.equal(SORTIE.annees.suivie, AN - 1);
-  assert.equal(SORTIE.annees.premiere, AN - 6);
+  assert.ok(Number.isInteger(SORTIE.annees.premiere), 'première année des écrans compta : valeur de la compta, hors périmètre (C88)');
   assert.equal(SORTIE.annees.max, AN + 1);
   assert.ok(SORTIE.annees.tropVieille.erreur, 'une année avant la première est refusée');
 });

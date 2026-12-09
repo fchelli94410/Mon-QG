@@ -8,14 +8,23 @@ import { ajouterJoursOuvres } from './dates.js';
 import { TRI } from '../_config.js';
 import { prochaineRelanceParDefaut } from './regles.js'; // REL11 : 5 jours ouvrés, fériés compris, comme une relance
 
-export const SITES = [
+const COMMUNS = [
   { nom: 'impots.gouv', url: 'https://www.impots.gouv.fr', adr: /dgfip|impots\.gouv/i, mots: /imp[oô]ts?\b|dgfip|\bsip\b|\bsie\b|fisc|taxe/i },
   { nom: 'Ameli', url: 'https://assure.ameli.fr', adr: /ameli|assurance-maladie/i, mots: /ameli|cpam|s[ée]curit[ée] sociale/i },
   { nom: 'la CAF', url: 'https://caf.fr', adr: /caf\.fr/i, mots: /\bcaf\b/i },
-  { nom: 'l’ANTAI', url: 'https://www.antai.gouv.fr', adr: /antai/i, mots: /antai|amende|contravention|avis de contravention/i },
-  // C88 (IND1) : organismes propres à l'utilisateur (assureur, caisse…), lus dans config/tri.json › sitesReponse
-  ...(TRI.sitesReponse || []).filter((/** @type {any} */ x) => x && x.nom && x.url && x.adr instanceof RegExp && x.mots instanceof RegExp)
+  { nom: 'l’ANTAI', url: 'https://www.antai.gouv.fr', adr: /antai/i, mots: /antai|amende|contravention|avis de contravention/i }
 ];
+// C88 (IND1) : organismes propres à l'utilisateur (assureur, caisse…), lus dans config/tri.json › sitesReponse. L'ordre compte
+// (le premier qui reconnaît l'attente gagne) : un organisme du réglage passe avant les organismes communs, ou juste avant celui
+// que nomme sa clé « avant » (ancienne place gardée pour les réglages de Franck).
+/** @param {any[]} communs @param {any[]} reglage */
+export function ordreSites(communs, reglage) {
+  const ok = (reglage || []).filter((x) => x && x.nom && x.url && x.adr instanceof RegExp && x.mots instanceof RegExp);
+  const out = [...ok.filter((x) => !communs.some((c) => c.nom === x.avant))];
+  for (const c of communs) out.push(...ok.filter((x) => x.avant === c.nom), c);
+  return out.map(({ avant, ...s }) => s);
+}
+export const SITES = ordreSites(COMMUNS, TRI.sitesReponse);
 
 const AVIS = /(nouveau|un) (message|document|courrier)|messagerie s[ée]curis[ée]e|disponible dans votre espace|(consulter|connectez-vous [àa]) votre espace|r[ée]ponse .{0,40}(espace|en ligne)/i;
 
