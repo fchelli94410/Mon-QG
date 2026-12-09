@@ -26,7 +26,7 @@ html:has(body.v4) { background: var(--fond, #F8F5EF); font-size: 17px; scroll-pa
 body.v4 .haut, body.v4 .ajouter { display: none; }
 /* 09/12 (ECR16, cahier v1.5 avec la maquette v4 ; C33) : sur le téléphone, seul l’accueil perd les onglets (jour.css) ; les autres pages v4 les gardent, le + passe au-dessus */
 @media (max-width: 1099px) { body.v4.v-jour .onglets { display: none; } }
-@media (max-width: 1099px) { body.v4:not(.v-jour) .a4 .plus { bottom: calc(max(34px, env(safe-area-inset-bottom) + 14px) + 56px); } body.v4:not(.v-jour) .a4 { padding-bottom: calc(60px + max(34px, env(safe-area-inset-bottom) + 14px) + 96px); } }
+@media (max-width: 1099px) { body.v4:not(.v-jour) .a4 .plus { bottom: calc(max(34px, env(safe-area-inset-bottom) + 14px) + 56px); } body.v4:not(.v-jour) .a4:not(.fiche4) { padding-bottom: calc(60px + max(34px, env(safe-area-inset-bottom) + 14px) + 96px); } }
 
 .a4 { position: relative; max-width: 640px; margin: 0 auto; padding: max(8px, env(safe-area-inset-top)) 0 calc(60px + max(34px, env(safe-area-inset-bottom) + 14px) + 40px); } /* le + ne cache jamais la dernière ligne */
 .a4 svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
