@@ -13,7 +13,7 @@ import { avecSecretsMasques } from './_secret.js'; // V3 : mot de passe, code ou
 // neuf (sa copie Notion refaite si elle manque) ; proche = question à Claude, comme ajouter_tache. Cœur injoignable : refus d'avant.
 /** @param {any} a */
 async function dossierEnTache(a) {
-  const titre = String(a.titre).replace(/^s*·s*/, '').trim().slice(0, 90);
+  const titre = String(a.titre).replace(/^\s*·\s*/, '').trim().slice(0, 90);
   if (!QG.actif()) return { refuse: true, consigne: 'Pas de dossier sans objectif de fin : crée une tâche (ajouter_tache) ou une attente (ajouter_relance). Un dossier = un objectif à atteindre avec plusieurs étapes : redonne nouveau=true avec objectif.' };
   const copier = async (/** @type {any} */ t) => {
     if (!t || t.notion_id) return;

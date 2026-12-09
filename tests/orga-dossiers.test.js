@@ -210,3 +210,18 @@ test('GAR7 : 2 cas → 2 bons : sans objectif de fin (ou « · ») = une tâche 
     assert.equal(ouvertes().length, n);
   } finally { QG.brancherBase(null); pont.brancherBase(null); Fiches.brancher({}); globalThis.fetch = fetchAvant; }
 });
+
+test('GAR7 (F1) : le point du petit dossier « · » est retiré du titre de la tâche, espaces compris, jamais une lettre du titre', async () => {
+  const QG = await import('../api/_coeur/claude.js');
+  const pont = await import('../api/_coeur/pont.js');
+  const base = baseMemoire();
+  const fetchAvant = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ id: 'copie-notion' }), { status: 200, headers: { 'content-type': 'application/json' } });
+  QG.brancherBase(base); pont.brancherBase(base);
+  try {
+    const maj = DOSSIERS.find((t) => t.name === 'maj_dossier');
+    await maj.run({ nouveau: true, titre: '·signer le bail inventé', objectif: 'Bail signé' });
+    await maj.run({ nouveau: true, titre: '  ·   Rendre la clé inventée' });
+    assert.deepEqual(base.tables.qg_taches.map((t) => t.titre).sort(), ['Rendre la clé inventée', 'signer le bail inventé']);
+  } finally { QG.brancherBase(null); pont.brancherBase(null); globalThis.fetch = fetchAvant; }
+});

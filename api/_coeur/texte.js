@@ -38,9 +38,19 @@ export function sansAccents(s) {
   return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
+// C85 : heures et dates ramenées à une forme commune avant toute comparaison : 14h, 14 h, 14h00, 14:00 → « 14h00 » ;
+// 05/12, 05/12/2026, 2026-12-05 → « 5j12 » (l'année ne compte pas). Une durée suivie d'un mot (« 2 heures ») n'est pas touchée.
+export function formesCommunes(s) {
+  return String(s || '')
+    .replace(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/g, (_, a, m, j) => ` ${Number(j)}j${Number(m)} `)
+    .replace(/\b(\d{1,2})\/(\d{1,2})(?:\/(?:\d{4}|\d{2}))?\b/g, (_, j, m) => ` ${Number(j)}j${Number(m)} `)
+    .replace(/\b(\d{1,2}):(\d{2})\b/g, (_, h, mm) => ` ${Number(h)}h${mm} `) // « 14:00 » (jamais « Appartement 3 : … »)
+    .replace(/\b(\d{1,2})\s*h\s*(\d{2})?(?![\p{L}\d])/giu, (_, h, mm) => ` ${Number(h)}h${mm || '00'} `);
+}
+
 // Mots utiles d'une phrase, ramenés à une forme unique (pluriel simple retiré, synonymes regroupés).
 export function mots(s) {
-  const brut = sansAccents(s).toLowerCase()
+  const brut = sansAccents(formesCommunes(s)).toLowerCase()
     .replace(/(^|\s)(re|tr|fw|fwd)\s*:/g, ' ')
     .replace(/[’'`]/g, ' ')
     .replace(/[^a-z0-9@.\-\s]/g, ' ')
@@ -117,7 +127,7 @@ export function nomPropreCommun(a, b) {
 // « n°1 » / « n°2 ») : nombres et lettres capitales isolées. mots() retire chiffre seul et lettre seule, la similarité ne les voit pas.
 export function marques(s) {
   const out = [];
-  for (const w of String(s || '').replace(/(^|[^\p{L}])\p{L}[’'`]/gu, '$1 ').split(/[^\p{L}\p{N}]+/u)) {
+  for (const w of formesCommunes(s).replace(/(^|[^\p{L}])\p{L}[’'`]/gu, '$1 ').split(/[^\p{L}\p{N}]+/u)) {
     if (/\d/.test(w)) out.push(w.toLowerCase().replace(/^0+(?=\d)/, ''));
     else if (/^[A-Z]$/.test(w)) out.push(w.toLowerCase());
   }
@@ -128,7 +138,8 @@ export const marquesDifferentes = (a, b) => marques(a) !== marques(b);
 // même nombre ou la même lettre (« Facture EDF 2025 » / « 2026 », « lot 12 » / « lot 14 », « SCI A » / « SCI B ») : deux choses
 // DIFFÉRENTES, sans fusion ni question, quel que soit l'avis du juge. Des mots en plus (« avant le 31 décembre ») : rien de décidé ici.
 const motsSansMarques = (s) => mots(s).filter((m) => !/\d/.test(m)).sort().join(' ');
-export const autreMarque = (a, b) => marquesDifferentes(a, b) && motsSansMarques(a) === motsSansMarques(b);
+// Ne bloque que si les DEUX titres portent une marque et qu'elles diffèrent (« 2 photos » / « les photos » : reste au juge).
+export const autreMarque = (a, b) => { const ma = marques(a), mb = marques(b); return !!ma && !!mb && ma !== mb && motsSansMarques(a) === motsSansMarques(b); };
 // Clé unique d'une tâche ouverte : l'empreinte + les marques (« Payer loyer 2 » ne retombe plus sur « Payer loyer 1 »).
 export const cleTexte = (s) => [empreinte(s), marques(s)].filter(Boolean).join(' #');
 

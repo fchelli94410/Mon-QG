@@ -9,6 +9,7 @@
 //  - moins de 0,5 : deux tâches ; avec un nom propre commun (règle du 03/12 gardée), le juge passe d'abord, comme ci-dessus.
 // Jamais de question sans avis du juge (relecture G2) : appels épuisés, juge en panne ou sans réponse → rien, on retente au
 // passage suivant. Une paire déjà jugée ou déjà demandée (clé « juge: » ou clé de la question) ne revient jamais.
+import { avisDonne } from './juge.js';
 import { similarite, nomPropreCommun, marquesDifferentes, autreMarque, SEUIL_MEME, SEUIL_DOUTE } from './texte.js';
 
 export const RANG_REGROUPEMENT = 4;
@@ -37,7 +38,6 @@ export const texteRegroupement = (a, b) => `Ces deux tâches sont la même chose
 
 // Le juge a-t-il donné un avis ? (juge.js : « doute » sans certitude = pas de réponse de l'IA)
 /** @param {any} j */
-const avisDonne = (j) => !!j && (['meme', 'different'].includes(j.verdict) || (j.verdict === 'doute' && typeof j.certitude === 'number'));
 
 /**
  * @param {{ base: any, juge: Function, poserQuestion: Function, reunirTaches: Function, trace: Function, aujourdhui: () => string }} k
