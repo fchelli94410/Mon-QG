@@ -34,6 +34,33 @@ jobs:
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=attentes" || echo '')
           if [ -z "$R" ]; then echo 'attentes : pas de réponse'; else echo "attentes : $(echo "$R" | jq -c '[to_entries[] | select(.value|type=="number" or type=="boolean") | {(.key): .value}] | add' 2>/dev/null || echo 'réponse illisible')"; fi
+      # 09/12 (MES2 T6, C93) : au dernier passage du jour seulement, l'accueil EN LIGNE ouvert dans Chromium (robots/t6.mjs) :
+      # session robot en lecture seule (secret ROBOT_LECTURE ; absent = T6 « non mesuré », rien d'installé), téléphone 390 × 844,
+      # texte 100/150/200 %, tâches de la vue jour face aux lignes visibles et entières. Comptes seulement, jamais un titre.
+      # Une panne ici ne fait jamais échouer la mémoire (continue-on-error) : T6 reste alors « non mesuré » avec la raison.
+      - name: Heure du dernier passage
+        id: heure
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ $((10#$(date -u +%H))) -lt 21 ]; then echo "dernier=non" >> "$GITHUB_OUTPUT"; else echo "dernier=oui" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.heure.outputs.dernier == 'oui'
+        continue-on-error: true
+      - uses: actions/setup-node@v4
+        if: steps.heure.outputs.dernier == 'oui'
+        continue-on-error: true
+        with:
+          node-version: 22
+      - name: T6, accueil dans le navigateur (lecture seule)
+        if: steps.heure.outputs.dernier == 'oui'
+        continue-on-error: true
+        timeout-minutes: 8
+        working-directory: robots
+        env:
+          ROBOT_LECTURE: ${{ secrets.ROBOT_LECTURE }}
+        run: |
+          if [ -z "$ROBOT_LECTURE" ]; then echo '{"erreur":"secret ROBOT_LECTURE absent du robot GitHub : accueil pas ouvert"}' > "$RUNNER_TEMP/t6.json"; cat "$RUNNER_TEMP/t6.json"; exit 0; fi
+          npm install --no-audit --no-fund --silent && npx playwright install --with-deps chromium > /dev/null
+          node t6.mjs "$RUNNER_TEMP/t6.json"
       # 08/12 (MES2, MES3 ; spec technique § 9) : au dernier passage du jour (21 h UTC), les 8 compteurs T1 à T8 (gardés 30 jours) ;
       # le premier jour du mois, le tirage de 10 relances fermées, écrit au journal. Seulement les compteurs dans le journal de GitHub.
       - name: Compteurs de la nuit et tirage du mois
@@ -43,7 +70,9 @@ jobs:
           # passage de 21 h UTC, même lancé en retard par GitHub (avant minuit UTC) ; à la main : toujours
           if [ "${{ github.event_name }}" = "schedule" ] && [ $((10#$(date -u +%H))) -lt 21 ]; then echo "pas le dernier passage du jour"; exit 0; fi
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-          R=$(curl -sS --max-time 70 -w "\n%{http_code}" -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=mesures" || echo "000")
+          # T6 (C93) : la mesure d'écran de l'étape précédente ; sans fichier, la raison est donnée (jamais un faux zéro)
+          T6=$(cat "$RUNNER_TEMP/t6.json" 2>/dev/null || echo '{"erreur":"mesure d’écran pas faite ce soir (étape du navigateur en échec)"}')
+          R=$(curl -sS --max-time 70 -w "\n%{http_code}" -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=mesures" --data-urlencode "t6=$T6" || echo "000")
           C=$(echo "$R" | tail -n1); R=$(echo "$R" | sed '$d')
           case "$C" in 2*) ;; *) echo "::warning::mesures de la nuit : code $C, $(echo "$R" | jq -r .message 2>/dev/null | head -c 200)";; esac
           echo "mesures : $(echo "$R" | jq -c '{ok, jour, effaces, tirage, rates: .["ratés"]}' 2>/dev/null || echo 'réponse illisible')"

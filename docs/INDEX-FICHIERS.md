@@ -120,7 +120,7 @@
 | `api/_compta_etat.js` | Page /compta (D47, 09/12, 21 maquettes validées par Franck) : op `compta-etat`, liste des entités (réglages SOCIETES_TENUES) et état d'une entité lu en direct par le moteur des outils MCP etat_lmnp / etat_gestion ; lecture seule, rien calculé |
 | `api/_compta_pieces.js` | Écran « Pièces » (08/12, « go » de Franck après l'étude d'indexation) : chercher et compter les pièces déjà lues (qg_pieces) par marchand, bien, mois et type, pour LMNP, les sociétés et perso ; montants lus sur la pièce, « à vérifier » sous le seuil de confiance, sans fiche compté à part, papier de locataire jamais montré ; lien OneDrive d'une pièce suivie (op `pieces-ouvrir`) ; lecture seule |
 | `api/_mailtache.js` | Un mail devient une tâche (drapeau + catégorie) ; cocher la tâche règle le mail |
-| `api/_mesures.js` | Mesures de « terminé » de l’organisation (MES2, MES3, 08/12) : 8 compteurs T1 à T8 chaque nuit (op `garde` quoi `mesures`, robot memoire.yml à 21 h UTC), 30 jours dans `qg_etat` « mesures:jours » ; tirage du mois de 10 relances fermées, écrit au journal, résultat noté par Claude (noter_journal « tirage ») ; lus par mon_journal |
+| `api/_mesures.js` | Mesures de « terminé » de l’organisation (MES2, MES3, 08/12) : 8 compteurs T1 à T8 chaque nuit (op `garde` quoi `mesures`, robot memoire.yml à 21 h UTC ; T6 lu par `t6DuRobot` dans le paramètre `t6` envoyé par `robots/t6.mjs`, C93), 30 jours dans `qg_etat` « mesures:jours » ; tirage du mois de 10 relances fermées, écrit au journal, résultat noté par Claude (noter_journal « tirage ») ; lus par mon_journal |
 | `api/_orga_robots.js` | Robots de l’organisation et sources (MES4, DON1, 08/12) : état du tri, de la mémoire, du rangement de nuit et de l’étape « copie » de la sauvegarde (API GitHub), lu à chaque passage du tri (`robots:etat`) ; `tri:dernier` / `tri:nuit` notés ; « mails non lus depuis … » et « état des robots inconnu » pour l’accueil |
 | `api/_memoire_onedrive.js` | Synchro OneDrive de la mémoire et file des lignes refusées (sorti de `_souvenirs.js` le 04/12) |
 | `api/_tri_pieces.js` | Étape « pièces jointes » du tri des mails (sortie de `_tri.js` le 06/12) : collecte LMNP et FCI, Indésirables lus en même temps qu'« Immobilier », passage de la boîte noté après succès (COL15), adresse de rangement |
@@ -267,6 +267,7 @@
 | `robots/pointage.mjs` | Règles du pointage : chaque débit doit avoir un justificatif (aucune IA) |
 | `robots/releves_lecture.mjs` | V3 : lecture d'un relevé par le robot du pointage (période écrite en haut du texte, 0 opération accepté seulement si soldes égaux ou « aucune opération », sous-compte bunq par l'en-tête ou l'IBAN), règles pures |
 | `robots/pointage_plusieurs.mjs` | Pointage LMNP : un papier pour plusieurs débits (COL9, 06/12) : facture payée en plusieurs fois, appel de fonds en 2 prélèvements ; jamais plus que le montant du papier |
+| `robots/t6.mjs` | MES2, compteur T6 (C93) : étape du robot de nuit memoire.yml (pas un robot à part) ; ouvre l’accueil en ligne dans Chromium (session lecture seule `qg_lecture`, toute écriture coupée), 390 × 844, texte 100/150/200 %, déplie par les boutons, compte les tâches de la vue jour cachées ou coupées (`compterT6`, pure) ; sortie : comptes seulement ; sans secret ou en panne : `{ erreur }` → T6 non mesuré |
 | `robots/sites.mjs` | Robots des autres sites LMNP (une fiche par site) |
 
 ## scripts/, pc/, outils/
@@ -345,7 +346,7 @@
 | `.github/workflows/lmnp-point.yml` | Point des documents LMNP manquants, à la demande |
 | `.github/workflows/lmnp-pointage.yml` | Pointage bancaire, le 10 du mois |
 | `.github/workflows/tri-claude.yml` | Secours du tri des mails (MAI4, 09/12) : Claude lit les nouveaux mails quand Gemini est saturé, lancé par Mon QG au plus 1 fois par heure ; même consigne et même JSON que Gemini, jamais d'envoi |
-| `.github/workflows/memoire.yml` | Mémoire totale et fermeture des attentes, chaque heure |
+| `.github/workflows/memoire.yml` | Mémoire totale et fermeture des attentes ; au dernier passage du jour, T6 au navigateur (`robots/t6.mjs`, secret `ROBOT_LECTURE`) puis les 8 compteurs MES2 |
 | `.github/workflows/pieces.yml` | Fiches des pièces : chaque fichier suivi lu une fois dans son contenu (texte, OCR, Gemini), par lots, chaque nuit (05/12) ; puis empreintes (CON1), taux de fiches des 4 outils (COL2) et export mensuel dans OneDrive (CON2) (06/12) |
 | `.github/workflows/recette.yml` | Étape de test : les corrections vont sur `recette`, puis sur `main` si tout passe |
 | `.github/workflows/taux-bce.yml` | Moyennes BCE de l'année écoulée, 6, 12 et 20 janvier : branche claude/taux-bce-<année> et demande de fusion en brouillon, rien en ligne sans « validé » |
@@ -413,6 +414,7 @@
 | `tests/compta-accueil.test.js` | Page /compta, onglet accueil : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
 | `tests/compta-comptes.test.js` | Page /compta, onglet comptes : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
 | `tests/compta-papiers.test.js` | Page /compta, onglet papiers : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
+| `tests/t6-ecran.test.js` | MES2 T6 (C93) : comptage pur des tâches cachées ou coupées, `t6DuRobot` jamais un faux vert (absent, illisible, erreur, autre jour, incomplet, accueil sans tâche), rangé 30 jours avec les autres compteurs, branchements memoire.yml et route |
 | `tests/compta-agenda.test.js` | Page /compta, onglet agenda : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
 | `tests/compta-bilan.test.js` | Page /compta, onglet bilan : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
 | `tests/compta-etat-lieux.test.js` | Page /compta, état des lieux Location meublée (D53) : cartes des appartements en centimes, bilan, échéances, année close figée, photo() serveur avec dépendances injectées |
