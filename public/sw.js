@@ -1,8 +1,8 @@
 // Garde l'appli disponible même avec un réseau faible.
 // Les données (/api) passent toujours par internet, jamais par le cache.
-const VERSION = 'qg-v257';
+const VERSION = 'qg-v258';
 // 27/11 refonte : le nouvel écran (jour.js) est l'accueil ; l'ancien écran a été retiré le 03/12
-const SHELL = ['/', '/index.html', '/jour.css?v=34', '/jour.js?v=51', '/jour-plus.js?v=4', '/micro.js?v=2', '/accueil.js?v=12', '/carte.js?v=4', '/v4.css?v=8', '/pages-v4.css?v=5', '/tout.js?v=2', '/fiche.js?v=4', '/ajouter.js?v=1', '/agenda.js?v=1', '/attends.js?v=1', '/attente.js?v=2', '/dossiers.js?v=3', '/question.js?v=2', '/pages6.js?v=1', '/pages6.css?v=2', '/reponses.js?v=1', '/faitseul.js?v=1', '/asavoir.js?v=1', '/agenda.css?v=1', '/idees.js?v=1', '/pages7.js?v=1', '/reglages-ecran.js?v=1', '/pages7.css?v=1', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
+const SHELL = ['/', '/index.html', '/jour.css?v=34', '/jour.js?v=52', '/jour-plus.js?v=4', '/micro.js?v=2', '/accueil.js?v=12', '/carte.js?v=4', '/v4.css?v=8', '/pages-v4.css?v=5', '/tout.js?v=2', '/fiche.js?v=4', '/ajouter.js?v=2', '/agenda.js?v=1', '/attends.js?v=1', '/attente.js?v=2', '/dossiers.js?v=3', '/question.js?v=2', '/pages6.js?v=1', '/pages6.css?v=2', '/reponses.js?v=1', '/faitseul.js?v=1', '/asavoir.js?v=1', '/agenda.css?v=1', '/idees.js?v=1', '/pages7.js?v=1', '/reglages-ecran.js?v=1', '/pages7.css?v=1', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -7,7 +7,7 @@ import { lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, 
 import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile, fermerFiches, fermerFichesDe } from './accueil.js?v=12'; import { basculerCarte, agirCarte } from './carte.js?v=4';
 import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=2';
 import { ouvrirFiche } from './fiche.js?v=4';
-import { ouvrirAjouter } from './ajouter.js?v=1';
+import { ouvrirAjouter } from './ajouter.js?v=2';
 import { pageAgenda, pageDate, squeletteAgenda, brancherAgenda, paramsAgenda } from './agenda.js?v=1';
 import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=1'; import { ouvrirAttente } from './attente.js?v=2'; // lot 3
 import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=3'; // lot 5 : É5 Dossiers et fiche d'un dossier

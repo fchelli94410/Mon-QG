@@ -43,6 +43,7 @@ export const lecteurs = {
   projets: async () => (await import('./notion.js')).lireProjets(),
   idees: async () => (await import('./notion.js')).lireIdees(),
   ia: null, // tests : remplace l'appel au modèle qui comprend les phrases
+  nouvelleIdee: /** @type {(t: any) => Promise<any>} */ (async (t) => (await import('./miroir.js')).creerIdee(t)), // C78 : fiche « Idée » de Notion (faux Notion dans les tests)
   rdv: undefined, cascade: /** @type {null | ((id: string, body: any) => Promise<any>)} */ (null), // tests : faux Graph de poserRendezVous (lot 2), faux _cascade.modifierItem (changement de dossier)
   fiche: /** @type {null | ((id: string) => Promise<any>)} */ (null), // tests : fiche Notion relue avant la revue des idées (lot 7)
   outlook: /** @type {null | (() => Promise<any>)} */ (null) // tests : faux Outlook des réponses prêtes (lot 6 : lecture et réécriture du brouillon, jamais d'envoi)
@@ -603,6 +604,7 @@ async function ajouter(c, texte, auj, { comprendreAvec, fuseau = null } = {}) {
   for (const a of actions) {
     if (a.genre === 'rdv') { const r = await C.rdvDicte(c, a, { fuseau, deps: lecteurs.rdv, copier: copierTache }); dits.push(r.message); if (r.range) range.push(r.range); if (r.question) question = true; }
     else if (a.genre === 'deplacer_rdv') dits.push(await deplacerRdv(a, auj));
+    else if (a.genre === 'idee') { const r = await C.ideeDictee(c, a, { idees: lecteurs.idees, creer: lecteurs.nouvelleIdee, copier: copierTache }); dits.push(r.message); if (r.range) range.push(r.range); if (r.question) question = true; } // C78
     else if (a.genre === 'tache') {
       const r = await c.creerTache({ titre: a.titre.replace(/^./, (x) => x.toUpperCase()), date: a.date, detail: a.detail, source: 'oral', ...(dossier ? { dossier_id: dossier.id } : {}) });
       if (r.action === 'cree') range.push({ genre: 'tache', titre: r.tache.titre, date: r.tache.date || null, id: r.tache.id, dossier: dossier && dossier.nom });

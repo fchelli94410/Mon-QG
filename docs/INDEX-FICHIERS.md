@@ -390,6 +390,7 @@
 | `tests/lot5-dossiers.test.js` | Lot 5 : nombre de dossiers en cours (fiches du cœur, tirets ignorés, « ? » si illisible), 3 groupes et anneaux, fiche d’un dossier, Dossier fini, question en grand, plafonds et interdits |
 | `tests/lot2-fiche.test.js` | Lot 2 (B) : vue « fiche » et ses actions (Monter / Descendre, Plus tard, Effacer = Archivé, changer de dossier) |
 | `tests/lot2-ajouter.test.js` | Lot 2 (C) : actions « comprendre » (n’écrit rien) et « ajouter » (fuseau de l’appareil, dossier connu, rendez-vous dicté sans Annuler qui supprime) |
+| `tests/ajouter-idee.test.js` | C78 : le type Idée dans « Ajouter » (« Idée : X » sans IA, puce Idée, fiche « Idée » de Notion lue par la revue IDE1 ; « Claude » seul ne fait pas une demande pour Claude) |
 | `tests/lot2-plafonds.test.js` | Lot 2 (X-2) : plafonds de lignes des fichiers du lot et api/home.js inchangé |
 | `tests/ecrans-lot2.mjs` | Lot 2 au navigateur (hors npm test) : Tout voir, carte dépliée puis fiche, feuille Ajouter (cas D, E, F de TESTS-LOT2, sous-ensemble) |
 | `tests/ecrans-lot4.mjs` | Lot 4 au navigateur (hors npm test) : Agenda, carte d’un rendez-vous, « Une date » et sa case, semaine suivante, agenda illisible, Thaïlande, 200 %, sombre, contraste, ordinateur |

@@ -15,7 +15,8 @@ const FIN_DITE = /[\s,.]*\bfini[.!]?\s*$/i; // ORA1 : « … fini » dit à la f
 export const sansFini = (t) => String(t || '').replace(FIN_DITE, '').trim();
 export const fuseauAppareil = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } };
 
-const GENRES = { tache: ['liste', 'Tâche'], rdv: ['agenda', 'Rendez-vous'], relance: ['attente', 'J’attends'], faite: ['ok', 'Je coche'], pour_claude: ['idee', 'Pour Claude'], inconnu: ['liste', 'Tâche'] };
+// C78 (09/12) : « idee » revient (critères de rangement du 03/11) : puce Idée, jamais « Un jour »
+const GENRES = { tache: ['liste', 'Tâche'], idee: ['idee', 'Idée'], rdv: ['agenda', 'Rendez-vous'], relance: ['attente', 'J’attends'], faite: ['ok', 'Je coche'], pour_claude: ['idee', 'Pour Claude'], inconnu: ['liste', 'Tâche'] };
 const majuscule = (t) => String(t || '').replace(/^./, (x) => x.toUpperCase());
 const heureLisible = (h) => { const [a, b] = String(h).split(':'); return `${Number(a)} h${b && b !== '00' ? ' ' + b : ''}`; };
 
@@ -46,6 +47,7 @@ export function feuilleAjouter() {
 /** Bandeau après l'écriture : ce qui a été rangé, en clair. */
 export function texteRange(r) {
   const x = r && Array.isArray(r.range) ? r.range[0] : null;
+  if (x && x.genre === 'idee') return `Rangé : idée « ${x.titre} »`; // C78 : on la revoit à la revue des idées (IDE1)
   if (!x || x.genre !== 'tache') return r && r.message ? r.message : 'C’est fait';
   const quand = x.date ? `, le ${x.date.slice(8, 10)}/${x.date.slice(5, 7)}` : ', un jour';
   return `Rangé : tâche « ${x.titre} »${quand}${x.dossier ? `, dossier ${x.dossier}` : ''}`;
@@ -128,8 +130,10 @@ export function ouvrirAjouter(o) {
     if (r.horsligne) { o.toast('Pas de réseau : je le rangerai dès le retour du réseau'); return; }
     await o.charger();
     const x = Array.isArray(r.range) ? r.range.find((y) => y && y.genre === 'tache' && y.id) : null;
-    // Q4 : Changer ouvre la fiche de la tâche rangée ; Q5 : rien à annuler sur un rendez-vous
-    o.toast(texteRange(r), x ? () => o.ouvrirFiche(x.id) : null, { duree: DUREE_RANGE, bouton: 'Changer' });
+    const idee = Array.isArray(r.range) && r.range[0] && r.range[0].genre === 'idee';
+    // Q4 : Changer ouvre la fiche de la tâche rangée ; C78 : l'idée, la page Idées (en faire une tâche, un dossier…) ; Q5 : rien à annuler sur un rendez-vous
+    const changer = idee ? () => o.charger('idees') : x ? () => o.ouvrirFiche(x.id) : null;
+    o.toast(texteRange(r), changer, { duree: DUREE_RANGE, bouton: 'Changer' });
   };
   ok.onclick = valider;
   f.querySelector('.f-form').onsubmit = (e) => { e.preventDefault(); valider(); };
