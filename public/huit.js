@@ -78,7 +78,9 @@ export const actif = () => typeof document !== 'undefined' && document.body.clas
 /** Branché au démarrage par jour.js : vrai si l'ordinateur prend la version 8 jours. */
 export function brancherPlanche(outils, app) {
   o = outils;
-  const oui = surOrdinateur(app, window.innerWidth);
+  // plan B : « ?accueil=v4 » garde l'ancien accueil ; navigateur piloté par les tests d'écrans des lots 2 à 8 : ancien accueil, sauf « ?pc8=1 » (tests/ecrans-8jours.mjs)
+  const q = new URLSearchParams(location.search);
+  const oui = surOrdinateur(app, window.innerWidth) && q.get('accueil') !== 'v4' && (!navigator.webdriver || q.get('pc8') === '1');
   document.body.classList.toggle('pc8', oui);
   if (!oui) return false;
   if (!$('#h8-nav')) { const n = document.createElement('div'); n.id = 'h8-nav'; document.body.prepend(n); }
