@@ -103,3 +103,9 @@ test('lecture des papiers : papiers de locataire et illisibles comptés à part,
   assert.match(t, /17 sans fiche · 43 papiers de locataire \(jamais lus\) · 1 illisible/);
   assert.doesNotMatch(t, /total à vérifier/);
 });
+
+test('lecture des papiers : un nombre absent n’est jamais pris pour 0', () => {
+  const t = globalThis.ComptaVues.papiers({ id: 'x', nom: 'X' }, { fiches_pieces: { lisibles: 10, avec_fiche: 10 } }, globalThis.ComptaUI).replace(/<[^>]+>/g, ' ');
+  assert.doesNotMatch(t, /0 sans fiche/);
+  assert.match(t, /à vérifier/);
+});
