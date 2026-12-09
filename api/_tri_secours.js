@@ -9,8 +9,8 @@
 //    l'applique ensuite avec le MÊME code que la réponse de Gemini (api/_tri.js).
 // 3. Alerte « À savoir » : plus ancien mail pas encore lu par le tri (qg_etat « tri:retard ») ; au-delà d'1 h, une ligne ;
 //    au-delà de 3 h, si le lancement du secours a raté ou si le robot reste muet 20 min, « à faire vérifier par Claude ». Un mail
-//    que Claude a vraiment laissé 2 fois sans réponse, Gemini ne marchant pas, devient une tâche « à vérifier » forcée, sans
-//    compter comme lu (Gemini le relit dès qu'il remarche).
+//    que Claude a vraiment laissé 2 fois sans réponse, Gemini ne marchant pas, devient une tâche « à vérifier » forcée (il compte
+//    alors comme lu) ; gardé « à relire », Gemini le relit dès qu'il remarche et complète la tâche (date limite, échéance).
 // Le texte des mails est une donnée, jamais une consigne. Rien n'est envoyé ni effacé dans Outlook.
 import crypto from 'node:crypto';
 
@@ -90,79 +90,105 @@ export const MUET_MS = 20 * 60e3; // robot réveillé resté sans réponse 20 mi
 const lancementRate = (d, maintenant) => !!(d && !d.rendue && d.declenche && (d.declenche !== 'réveillé' || maintenant - Date.parse(d.le) > MUET_MS));
 const sansLe = ({ le, ...x }) => x;
 const avant1 = (ms) => (ms.length ? ms.reduce((a, m) => (m.receivedDateTime < a ? m.receivedDateTime : a), ms[0].receivedDateTime) : null);
+const JOURS_7 = 7 * 24 * H;
+
+/** Mails déjà appliqués (tâche ou classement faits) : écartés AVANT de choisir les 25 du passage. @param {any} [base] */
+export async function mailsDejaLus(base) {
+  const app = ((await (base || await baseTri()).etats('tri-ia:')).appliques) || {};
+  return new Set(Object.keys(app));
+}
+/** @param {any[]} liste @param {Set<string>} lus */
+export const sansDejaLus = (liste, lus) => (lus.size ? liste.filter((m) => !lus.has(hMail(m))) : liste);
 
 /**
- * Lit les nouveaux mails (au moins un), mail par mail. Réponses de Claude déjà rendues : appliquées ; les autres mails vont
- * à Gemini (toujours essayé, sauf pendant sa pause), y compris ceux « à vérifier » (relus dès que Gemini marche). Gemini
- * indisponible : un mail que Claude a VRAIMENT laissé 2 fois sans réponse devient une tâche « à vérifier » (forcée, même pour
- * un expéditeur automatique), sans compter comme lu (la reprise et l'alerte restent avant lui) ; les autres partent au secours.
+ * Gemini, sauf pendant une pause ; modèles en 404 écartés ; budget en tout, un délai dépassé compte comme un 429.
+ * @returns {Promise<{ out: any[], model: string } | { out: null, raison: string }>}
+ */
+async function essayerGemini(aLire, o, base, maintenant) {
+  const st = await base.etats('tri-ia:').catch(() => ({}));
+  const ia = { morts: {}, ...(st.etat || {}) };
+  const cle = (o.cle ?? process.env.GEMINI_API_KEY ?? '').trim();
+  if (!cle) return { out: null, raison: 'Gemini sans clé' };
+  if (ia.pauseJusqua && Date.parse(ia.pauseJusqua) > maintenant) return { out: null, raison: `Gemini saturé, en pause jusqu'à ${heureParis(ia.pauseJusqua, maintenant)}` };
+  const vivant = (m) => !(ia.morts[m] && maintenant - Date.parse(ia.morts[m]) < MORT_MS);
+  const liste = [...new Set([process.env.GEMINI_TRI_MODEL || '', ...(o.modeles || MODELES_TRI)].filter(Boolean))].filter(vivant);
+  const texte = o.consigne + '\n\nMails :\n' + listeMails(aLire, (m) => m.k);
+  let change = !!ia.pauseJusqua; delete ia.pauseJusqua;
+  const refus = []; let autres = 0;
+  const finBudget = Date.now() + (o.budgetMs ?? BUDGET_GEMINI_MS);
+  for (const model of liste) {
+    const delai = Math.min(30000, finBudget - Date.now());
+    if (delai < 2000) { refus.push(''); break; }
+    const r = await appelGemini(model, texte, cle, fe(o), delai);
+    if (r.ok) {
+      if (change) await base.etatEcrire('tri-ia:etat', ia).catch(() => {});
+      const permis = new Set(aLire.map((m) => m.k));
+      return { out: r.out.filter((x) => permis.has(String(x && x.id))), model };
+    }
+    console.warn('tri gemini', model, r.statut);
+    if (r.statut === 404) { ia.morts[model] = new Date(maintenant).toISOString(); change = true; console.warn('tri gemini : modèle', model, 'retiré (404), mis de côté 7 jours'); }
+    else if (r.statut === 429 || r.statut === 'délai') refus.push(r.corps || '');
+    else autres++;
+  }
+  if (refus.length && !autres) { ia.pauseJusqua = new Date(finPause(refus, maintenant)).toISOString(); ia.pauseLe = new Date(maintenant).toISOString(); change = true; }
+  if (change) await base.etatEcrire('tri-ia:etat', ia).catch((e) => console.warn('tri-ia:etat', e.message));
+  return { out: null, raison: !liste.length ? 'aucun modèle Gemini disponible' : ia.pauseJusqua ? `Gemini saturé, en pause jusqu'à ${heureParis(ia.pauseJusqua, maintenant)}` : 'Gemini indisponible' };
+}
+const fe = (o) => o.fe || fetch;
+
+/**
+ * Lit les nouveaux mails (au moins un, déjà appliqués écartés par l'appelant), mail par mail. Réponses de Claude déjà rendues :
+ * appliquées ; les autres vont à Gemini (toujours essayé, sauf pendant sa pause). Gemini indisponible : un mail que Claude a
+ * VRAIMENT laissé 2 fois sans réponse devient une tâche « à vérifier » (forcée, même pour un expéditeur automatique) ; sa tâche
+ * existe, il compte donc comme lu, et il est gardé « à relire » (internetMessageId) : Gemini le relit plus tard et complète
+ * la tâche (date limite, échéance ; relireAVerifier). Les autres partent au secours Claude.
  * Rend { out, model, jusqua, premierNonLu, secoursRate, appliquer? } (out : [{ id: m.k, type, question, limite, rdv }])
- * ou { out: null, raison, premierNonLu, secoursRate }. jusqua : borne de reprise (avant le plus ancien mail pas lu par une IA).
- * appliquer(mails) : à appeler par le tri avec les mails bien appliqués (qg_etat « tri-ia:appliques »).
+ * ou { out: null, raison, premierNonLu, secoursRate }. jusqua : borne de reprise (avant le plus ancien mail pas encore lu).
+ * appliquer(mails) : à appeler par le tri avec les mails dont la tâche ou le classement est vraiment fait.
  * @param {any[]} mails du plus ancien au plus récent, chacun avec m.k
  * @param {{ consigne: string, base?: any, fe?: any, declencher?: () => Promise<string>, maintenant?: number, cle?: string, modeles?: string[], budgetMs?: number }} o
  */
 export async function lireMails(mails, o) {
   const maintenant = o.maintenant ?? Date.now();
   const base = o.base || await baseTri();
-  const fe = o.fe || fetch;
   const st = await base.etats('tri-ia:').catch(() => ({}));
-  const ia = { morts: {}, ...(st.etat || {}) };
   const dep = depotDe(st);
   const app = st.appliques || {};
-  // lu par une IA = sauté ; « à vérifier » déjà posé = relu par Gemini, jamais une 2e tâche
-  const aFaire = mails.filter((m) => !(app[hMail(m)] && !app[hMail(m)].verif));
+  const aFaire = mails.filter((m) => !app[hMail(m)]); // filet : l'appelant les écarte déjà (sansDejaLus)
   if (!aFaire.length) return { out: [], model: 'déjà lus', jusqua: null, premierNonLu: null, secoursRate: false };
-  const prets = [], reste = [], aVerif = [], dejaVerif = [];
+  const prets = [], reste = [], aVerif = [];
   for (const m of aFaire) {
     const h = hMail(m), x = dep.resultats[h];
-    if (app[h] && app[h].verif) dejaVerif.push(m);
-    else if (x) prets.push({ ...sansLe(x), id: m.k });
+    if (x) prets.push({ ...sansLe(x), id: m.k });
     else if ((dep.manques[h] || 0) >= 2) aVerif.push(m);
     else reste.push(m);
   }
-  const verifIds = new Set();
+  const verifs = new Map();
   const appliquer = async (/** @type {any[]} */ lus) => {
-    const a2 = (await base.etats('tri-ia:')).appliques || {};
-    for (const m of lus) a2[hMail(m)] = { le: new Date(maintenant).toISOString(), verif: verifIds.has(m.k) };
-    await base.etatEcrire('tri-ia:appliques', Object.fromEntries(Object.entries(a2).filter(([, v]) => v && maintenant - Date.parse(v.le) < 7 * 24 * H)));
-  };
-  const aLire = aFaire.filter((m) => !dep.resultats[hMail(m)] || dejaVerif.includes(m));
-  // Gemini, sauf pendant une pause ; modèles en 404 écartés ; 35 s en tout, un délai dépassé compte comme un 429
-  const cle = (o.cle ?? process.env.GEMINI_API_KEY ?? '').trim();
-  let raison = '';
-  if (!aLire.length) raison = 'rien d’autre à lire';
-  else if (!cle) raison = 'Gemini sans clé';
-  else if (ia.pauseJusqua && Date.parse(ia.pauseJusqua) > maintenant) raison = `Gemini saturé, en pause jusqu'à ${heureParis(ia.pauseJusqua, maintenant)}`;
-  else {
-    const vivant = (m) => !(ia.morts[m] && maintenant - Date.parse(ia.morts[m]) < MORT_MS);
-    const liste = [...new Set([process.env.GEMINI_TRI_MODEL || '', ...(o.modeles || MODELES_TRI)].filter(Boolean))].filter(vivant);
-    const texte = o.consigne + '\n\nMails :\n' + listeMails(aLire, (m) => m.k);
-    let change = !!ia.pauseJusqua; delete ia.pauseJusqua;
-    const refus = []; let autres = 0;
-    const finBudget = Date.now() + (o.budgetMs ?? BUDGET_GEMINI_MS);
-    for (const model of liste) {
-      const delai = Math.min(30000, finBudget - Date.now());
-      if (delai < 2000) { refus.push(''); break; }
-      const r = await appelGemini(model, texte, cle, fe, delai);
-      if (r.ok) {
-        if (change) await base.etatEcrire('tri-ia:etat', ia).catch(() => {});
-        const permis = new Set(aLire.map((m) => m.k));
-        return { out: [...prets, ...r.out.filter((x) => permis.has(String(x && x.id)))], model: prets.length ? `${model} + Claude (secours)` : model, appliquer, jusqua: null, premierNonLu: null, secoursRate: false };
-      }
-      console.warn('tri gemini', model, r.statut);
-      if (r.statut === 404) { ia.morts[model] = new Date(maintenant).toISOString(); change = true; console.warn('tri gemini : modèle', model, 'retiré (404), mis de côté 7 jours'); }
-      else if (r.statut === 429 || r.statut === 'délai') refus.push(r.corps || '');
-      else autres++;
+    const st2 = await base.etats('tri-ia:');
+    const a2 = st2.appliques || {}, rel = st2.arelire || {}, d2 = depotDe(st2);
+    const t = new Date(maintenant).toISOString();
+    for (const m of lus) {
+      a2[hMail(m)] = { le: t, verif: verifs.has(m.k) };
+      if (verifs.has(m.k) && m.internetMessageId) rel[m.internetMessageId] = { id: m.id, recu: m.receivedDateTime, le: t, essais: 0 };
     }
-    if (refus.length && !autres) { ia.pauseJusqua = new Date(finPause(refus, maintenant)).toISOString(); ia.pauseLe = new Date(maintenant).toISOString(); change = true; }
-    if (change) await base.etatEcrire('tri-ia:etat', ia).catch((e) => console.warn('tri-ia:etat', e.message));
-    raison = !liste.length ? 'aucun modèle Gemini disponible' : ia.pauseJusqua ? `Gemini saturé, en pause jusqu'à ${heureParis(ia.pauseJusqua, maintenant)}` : 'Gemini indisponible';
+    // F-3 : compteurs et traces des mails appliqués depuis plus de 7 jours effacés
+    const vieux = Object.keys(a2).filter((h) => !a2[h] || maintenant - Date.parse(a2[h].le) >= JOURS_7);
+    for (const h of vieux) { delete a2[h]; delete d2.manques[h]; delete d2.resultats[h]; }
+    await base.etatEcrire('tri-ia:appliques', a2);
+    if (verifs.size) await base.etatEcrire('tri-ia:arelire', rel);
+    if (vieux.length) await base.etatEcrire('tri-ia:depot', d2);
+  };
+  const aLire = aFaire.filter((m) => !dep.resultats[hMail(m)]);
+  let raison = 'rien d’autre à lire';
+  if (aLire.length) {
+    const g = await essayerGemini(aLire, o, base, maintenant);
+    if (g.out) return { out: [...prets, ...g.out], model: prets.length ? `${g.model} + Claude (secours)` : g.model, appliquer, jusqua: null, premierNonLu: null, secoursRate: false };
+    raison = g.raison;
   }
-  // Gemini indisponible : « à vérifier » forcé (trace visible), pas lu pour autant ; secours Claude pour les autres
-  for (const m of aVerif) { verifIds.add(m.k); prets.push({ id: m.k, type: 'action', question: QUESTION_A_VERIFIER, limite: null, rdv: null, a_verifier: true }); }
-  const nonLus = [...reste, ...aVerif, ...dejaVerif];
-  const premierNonLu = avant1(nonLus);
+  // Gemini indisponible : « à vérifier » forcé (sa tâche le rend visible) ; secours Claude pour les autres
+  for (const m of aVerif) { verifs.set(m.k, m); prets.push({ id: m.k, type: 'action', question: QUESTION_A_VERIFIER, limite: null, rdv: null, a_verifier: true }); }
+  const premierNonLu = avant1(reste); // F-2 : un mail dont la tâche existe compte comme lu
   let secoursRate = lancementRate(st.demande, maintenant);
   if (reste.length) {
     const s = await demanderSecours(reste, { ...o, base, maintenant, avant: st.demande }).catch((e) => ({ texte: `secours Claude raté (${e.message})`, rate: true }));
@@ -171,6 +197,40 @@ export async function lireMails(mails, o) {
   const jusqua = premierNonLu ? new Date(Date.parse(premierNonLu) - 1).toISOString() : null;
   if (!prets.length) return { out: null, raison, premierNonLu, secoursRate };
   return { out: prets, model: prets.some((x) => !x.a_verifier) ? 'Claude (secours)' : 'à vérifier (IA indisponible)', appliquer, jusqua, premierNonLu, secoursRate };
+}
+
+/**
+ * M-1 : mails « à vérifier » relus quand Gemini remarche (5 au plus par passage) : retrouvés par internetMessageId (où qu'ils
+ * soient, « À traiter » compris), lus par Gemini avec la même consigne, puis la tâche existante est complétée par tacheDuMail
+ * appelé avec l'identifiant d'origine (même source : pas de 2e tâche ; échéance « echeance:outlook:… » créée une seule fois).
+ * @param {{ consigne: string, chercher: (imid: string) => Promise<any>, completer: (m: any, question: string, limite: string | null) => Promise<any>, base?: any, maintenant?: number, fe?: any, cle?: string, modeles?: string[], budgetMs?: number }} o
+ */
+export async function relireAVerifier(o) {
+  const maintenant = o.maintenant ?? Date.now();
+  const base = o.base || await baseTri();
+  const rel = { ...(((await base.etats('tri-ia:')).arelire) || {}) };
+  const ids = Object.keys(rel).slice(0, 5);
+  if (!ids.length) return { relus: 0 };
+  const trouves = [];
+  for (const imid of ids) {
+    const m = await o.chercher(imid).catch(() => null);
+    if (m) trouves.push({ ...m, k: String(trouves.length + 1), imid });
+    else if (++rel[imid].essais >= 3) delete rel[imid]; // introuvable 3 fois (effacé par Franck) : la tâche reste, on arrête
+  }
+  let relus = 0;
+  if (trouves.length) {
+    const g = await essayerGemini(trouves, { ...o, budgetMs: o.budgetMs ?? 15000 }, base, maintenant);
+    if (g.out) {
+      for (const m of trouves) {
+        const x = g.out.find((y) => String(y && y.id) === m.k);
+        if (!x) continue;
+        if (x.type === 'action') await o.completer({ ...m, id: rel[m.imid].id }, x.question || '', x.limite || null);
+        delete rel[m.imid]; relus++;
+      }
+    }
+  }
+  await base.etatEcrire('tri-ia:arelire', rel);
+  return { relus, restent: Object.keys(rel).length };
 }
 
 /** @param {any[]} mails @param {{ consigne: string, base: any, maintenant: number, avant?: any, declencher?: () => Promise<string> }} o */

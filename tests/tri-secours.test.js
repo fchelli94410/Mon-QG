@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { lireMails, deposerSecours, listeSecours, opSecours, hMail, alerteRetard, plusAncienNonLu, noterRetard, minuitPacifique, finPause, MODELES_TRI, QUESTION_A_VERIFIER } from '../api/_tri_secours.js';
+import { lireMails, deposerSecours, listeSecours, opSecours, hMail, alerteRetard, plusAncienNonLu, noterRetard, minuitPacifique, finPause, MODELES_TRI, QUESTION_A_VERIFIER, mailsDejaLus, sansDejaLus, relireAVerifier } from '../api/_tri_secours.js';
 import { opRobot } from '../api/_home_ops.js';
 
 const CLE = 'cle' + '-' + 'essai'; // faux secret, construit par morceaux
@@ -97,9 +97,10 @@ test('MAI4 : réponse de Claude appliquée mail par mail (un mail sans réponse 
   assert.equal(c2.premierNonLu, null);
 });
 
-test('MAI4 : « à vérifier » seulement après 2 VRAIES réponses de Claude sans le mail ; reste non lu (alerte) jusqu’à ce que Gemini le relise', async () => {
+test('MAI4 : « à vérifier » seulement après 2 VRAIES réponses de Claude sans le mail ; sa tâche le rend lu ; gardé « à relire »', async () => {
+  const m1 = { ...mails[0], internetMessageId: '<devis-1@exemple.fr>' };
   const m3 = { id: 'CCC3', k: '3', receivedDateTime: '2026-12-09T01:20:00Z', subject: 'Autre', from: { emailAddress: { name: 'X', address: 'x@exemple.fr' } }, bodyPreview: 'z' };
-  const trois = [...mails, m3];
+  const trois = [m1, mails[1], m3];
   const b = base(); const fe = async () => reponse(429);
   const o = { consigne: 'C', base: b, fe, cle: CLE, declencher: async () => 'réveillé' };
   const [h1, h2, h3] = trois.map(hMail);
@@ -110,21 +111,62 @@ test('MAI4 : « à vérifier » seulement après 2 VRAIES réponses de Claude sa
   assert.deepEqual(b.kv.get('tri-ia:demande').hs, [h1, h3], '2e secours (verrou lâché par le dépôt)');
   await deposerSecours({ resultats: [{ id: h3, type: 'info', question: '' }] }, { base: b, maintenant: T + 3 * 60e3 }); // encore sans le 1er : 2
   assert.equal(b.kv.get('tri-ia:depot').manques[h1], 2);
-  // Gemini toujours essayé d'abord : en pause ici, donc « à vérifier » (tâche forcée), mais pas compté comme lu
-  const e = await lireMails(trois, { ...o, maintenant: T + 4 * 60e3 });
+  // Gemini toujours essayé d'abord : en pause ici, donc « à vérifier » (tâche forcée)
+  const e = await lireMails(sansDejaLus(trois, await mailsDejaLus(b)), { ...o, maintenant: T + 4 * 60e3 });
   assert.deepEqual(e.out.map((x) => [x.id, x.type, x.question, x.a_verifier || false]).sort(), [['1', 'action', QUESTION_A_VERIFIER, true], ['3', 'info', '', false]]);
-  assert.equal(e.premierNonLu, trois[0].receivedDateTime, 'alerte de retard gardée');
-  assert.equal(e.jusqua, new Date(Date.parse(trois[0].receivedDateTime) - 1).toISOString(), 'reprise avant lui : Gemini le relira');
+  assert.equal(e.premierNonLu, null, 'sa tâche existe : il compte comme lu (F-2)');
   await e.appliquer([trois[0], trois[2]]);
-  const f = await lireMails(trois, { ...o, maintenant: T + 5 * 60e3 });
-  assert.equal(f.out, null, 'pas de 2e tâche « à vérifier »'); assert.equal(f.premierNonLu, trois[0].receivedDateTime);
-  // Gemini remarche : il relit le mail « à vérifier » (seul), qui compte enfin comme lu
-  let texte = '';
-  const g = await lireMails(trois, { ...o, fe: async (u, o2) => { texte = JSON.parse(o2.body).contents[0].parts[0].text; return reponse(200); }, maintenant: T + 62 * 60e3 });
-  assert.match(texte, /objet : Devis/); assert.doesNotMatch(texte, /objet : (Info|Autre)/);
-  assert.deepEqual(g.out.map((x) => x.id), ['1']); assert.equal(g.premierNonLu, null);
-  await g.appliquer([trois[0]]);
-  assert.equal(b.kv.get('tri-ia:appliques')[h1].verif, false);
+  assert.equal(b.kv.get('tri-ia:appliques')[h1].verif, true);
+  assert.deepEqual(Object.keys(b.kv.get('tri-ia:arelire')), ['<devis-1@exemple.fr>'], 'gardé « à relire » par internetMessageId');
+  assert.equal(sansDejaLus(trois, await mailsDejaLus(b)).length, 0, 'plus jamais repris dans les 25');
+});
+
+test('MAI4 : un « à vérifier » relu plus tard (Gemini revenu) complète sa tâche et crée l’échéance une seule fois', async () => {
+  const b = base();
+  b.kv.set('tri-ia:arelire', { '<devis-1@exemple.fr>': { id: 'ID-ORIGINE', recu: mails[0].receivedDateTime, le: 'x', essais: 0 } });
+  const taches = new Set(['outlook:ID-ORIGINE']); const echeances = new Map();
+  // même logique que tacheDuMail : même source = pas de 2e tâche ; échéance par source_id, retrouvée au 2e appel
+  const completer = async (m, question, limite) => {
+    if (!taches.has('outlook:' + m.id)) taches.add('outlook:' + m.id);
+    if (limite && !echeances.has('echeance:outlook:' + m.id)) echeances.set('echeance:outlook:' + m.id, { limite, question });
+    return { deja: true };
+  };
+  const chercher = async (imid) => (imid === '<devis-1@exemple.fr>' ? { ...mails[0], id: 'ID-DANS-A-TRAITER' } : null);
+  const geminiOk = async () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: '[{"id":"1","type":"action","question":"Payer le devis","limite":"2026-12-20"}]' }] } }] }) });
+  const r = await relireAVerifier({ consigne: 'C', base: b, chercher, completer, fe: geminiOk, cle: CLE, maintenant: T });
+  assert.deepEqual(r, { relus: 1, restent: 0 });
+  assert.deepEqual([...taches], ['outlook:ID-ORIGINE'], 'tâche d’origine complétée, pas de 2e tâche');
+  assert.deepEqual([...echeances.entries()], [['echeance:outlook:ID-ORIGINE', { limite: '2026-12-20', question: 'Payer le devis' }]]);
+  assert.deepEqual((await relireAVerifier({ consigne: 'C', base: b, chercher, completer, fe: geminiOk, cle: CLE, maintenant: T })), { relus: 0 }, 'relu une seule fois');
+  assert.equal(echeances.size, 1);
+  // tacheDuMail crée l'échéance même quand la tâche existe déjà (meme_source), une seule fois (source_id)
+  const mt = readFileSync(new URL('../api/_mailtache.js', import.meta.url), 'utf8');
+  const corps = mt.slice(mt.indexOf('export async function tacheDuMail'), mt.indexOf('async function copieNotionDuMail'));
+  assert.ok(corps.indexOf("source_id: 'echeance:outlook:' + m.id") < corps.indexOf("if (r.raison === 'meme_source')"), 'échéance créée avant le retour « même source »');
+  const tri = readFileSync(new URL('../api/_tri.js', import.meta.url), 'utf8');
+  assert.match(tri, /relireAVerifier\(\{[\s\S]*internetMessageId eq/);
+});
+
+test('MAI4 : une fenêtre pleine de mails déjà appliqués laisse passer les récents (F-1)', async () => {
+  const b = base();
+  const vieux = Array.from({ length: 30 }, (_, i) => ({ id: 'V' + i, receivedDateTime: `2026-12-08T10:${String(i).padStart(2, '0')}:00Z` }));
+  const recents = [{ id: 'R1', receivedDateTime: '2026-12-09T01:00:00Z' }, { id: 'R2', receivedDateTime: '2026-12-09T01:05:00Z' }];
+  b.kv.set('tri-ia:appliques', Object.fromEntries(vieux.map((m) => [hMail(m), { le: new Date(T).toISOString(), verif: false }])));
+  const { aClasserCePassage } = await import('../api/_tri.js');
+  const boite = [...recents, ...vieux].sort((x, y) => y.receivedDateTime.localeCompare(x.receivedDateTime));
+  assert.ok(!aClasserCePassage(boite, new Date('2026-12-08T00:00:00Z')).some((m) => m.id.startsWith('R')), 'sans filtre : les récents attendent');
+  const choisis = aClasserCePassage(sansDejaLus(boite, await mailsDejaLus(b)), new Date('2026-12-08T00:00:00Z'));
+  assert.deepEqual(choisis.map((m) => m.id), ['R1', 'R2']);
+});
+
+test('MAI4 : compteurs des mails appliqués depuis plus de 7 jours effacés (F-3)', async () => {
+  const b = base();
+  b.kv.set('tri-ia:appliques', { vieux1: { le: new Date(T - 8 * 86400e3).toISOString(), verif: false } });
+  b.kv.set('tri-ia:depot', { resultats: { vieux1: { type: 'info', le: 'x' } }, manques: { vieux1: 2, autre: 1 } });
+  await lireMails(mails, { consigne: 'C', base: b, fe: async () => reponse(200), cle: CLE, maintenant: T }).then((c) => c.appliquer([mails[0]]));
+  assert.deepEqual(Object.keys(b.kv.get('tri-ia:appliques')), [hMail(mails[0])]);
+  assert.deepEqual(b.kv.get('tri-ia:depot').manques, { autre: 1 });
+  assert.deepEqual(b.kv.get('tri-ia:depot').resultats, {});
 });
 
 test('MAI4 : robot muet (aucune réponse) : jamais « à vérifier » ; après 20 min l’alerte passe en « à faire vérifier par Claude »', async () => {

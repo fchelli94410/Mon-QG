@@ -21,7 +21,7 @@ import { rdvDuSite, rdvValide, poserRdv } from './_rdvmail.js';
 import { openRelances, creerRelance } from './_relances.js';
 import { peutRanger, rdvDirect, estNewsletter, TRANSACTIONNEL } from './_coeur/regles.js';
 import { coeurActif, questionRdv, rdvAjouteSeul } from './_coeur/robots.js';
-import { lireMails, plusAncienNonLu, noterRetard } from './_tri_secours.js';
+import { lireMails, plusAncienNonLu, noterRetard, mailsDejaLus, sansDejaLus, relireAVerifier } from './_tri_secours.js';
 
 const PAUSE_MIN = 8; // 28/11 : tri toutes les 10 min (avant 20) ; pas deux passages à moins de 8 min d'écart
 const A_TRAITER = 'À traiter'; // 28/11 : les mails devenus tâches
@@ -376,7 +376,8 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   const depuis = L.etat.classeJusqua ? new Date(L.etat.classeJusqua) : new Date(debut - 24 * 3600 * 1000);
   // lus ou non : un mail lu peut aussi demander une action (il sera rangé, mais signalé sur l'accueil)
   const moi = (m) => RE_BOITE.test(((m.from || {}).emailAddress || {}).address || '');
-  const nouveaux = aClasserCePassage(inbox.filter((m) => !estPub(m) && !estConnexion(m) && !moi(m) && !newsletters.has(m.id)), depuis);
+  const dejaLus = await mailsDejaLus().catch(() => new Set()); // MAI4 (F-1) : mails déjà appliqués écartés AVANT de choisir les 25
+  const nouveaux = aClasserCePassage(sansDejaLus(inbox.filter((m) => !estPub(m) && !estConnexion(m) && !moi(m) && !newsletters.has(m.id)), dejaLus), depuis);
   nouveaux.forEach((m, k) => { m.k = String(k + 1); });
   let actions = 0, gemini = '—', pubsIA = 0, attentes = 0;
   if (nouveaux.length) {
@@ -460,7 +461,11 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       const bornes = [...[...rates.values()].map((t) => t - 1), ...(c.jusqua ? [Date.parse(c.jusqua)] : [])];
       L.etat.classeJusqua = bornes.length ? new Date(Math.min(...bornes)).toISOString() : nouveaux[nouveaux.length - 1].receivedDateTime;
       if (c.appliquer) await c.appliquer(nouveaux.filter((m) => c.out.some((x) => String(x && x.id) === m.k) && !rates.has(m.id))).catch((e) => console.warn('secours appliqué', e.message)); // pas réappliqués
-    } else gemini = `en attente (${(c && c.raison) || 'IA indisponible'})`; // MAI4 : le tri reste OK, l'alerte « À savoir » dit le retard
+    } else gemini = `en attente (${(c && c.raison) || 'IA indisponible'})`;
+    // MAI4 (M-1) : Gemini remarche : les mails « à vérifier » sont relus et leur tâche complétée (date limite, échéance)
+    if (c && c.out && !/Claude|vérifier|déjà/.test(c.model)) await etape('relire à vérifier', 15000, () => relireAVerifier({ consigne: consigneTri(APPRIS.liste), completer: (mm, q, lim) => tacheDuMail(mm, q, /** @type {any} */ (lim)),
+      chercher: async (imid) => { const f = `internetMessageId eq '${String(imid).replace(/'/g, "''")}'`; const d = await gget(j.at, `/me/messages?$filter=${encodeURIComponent(f)}&$select=id,subject,from,receivedDateTime,bodyPreview,webLink&$top=1`); return (d.value || [])[0] || null; } })
+      .then((r) => { if (r.relus) console.log('tri : à vérifier relus', r.relus); }, (e) => console.warn('relire à vérifier', e.message))); // MAI4 : le tri reste OK, l'alerte « À savoir » dit le retard
     const MOTS = { cree: 'ajouté', deplace: 'déplacé', annule: 'marqué annulé' };
     if (poses.length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
       Titre: { title: [{ text: { content: poses.length === 1 ? `Agenda : ${poses[0].titre} ${MOTS[poses[0].fait]} (${poses[0].quand})`.slice(0, 200) : `${poses.length} rendez-vous mis à jour dans l'agenda` } }] },
