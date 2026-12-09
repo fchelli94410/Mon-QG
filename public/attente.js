@@ -89,13 +89,15 @@ export function envoiDiffere(o, { li = null, corps, dit }) {
   let annule = false;
   const t = setTimeout(async () => {
     if (annule) return;
+    o.oublierEnvoi?.(corps.id); // parti ici : il ne repartira pas avec partirEnAttente
     const r = await o.action(corps, null);
     if (!r || r.ok === false || !vivante) { o.charger(); if (!r || r.ok === false) return; }
     o.raisonsApres(r, corps.id, 'relance');
   }, o.DUREE_ANNULER + 300); // après la fin du bandeau : « Annuler » ne peut pas arriver trop tard
+  o.garderEnvoi?.(corps.id, corps, t); // M-4 : l'appli quittée pendant les 4 s envoie aussitôt (partirEnAttente), rien ne se perd
   o.toast(dit, () => {
     if (annule) return;
-    annule = true; clearTimeout(t);
+    annule = true; clearTimeout(t); o.oublierEnvoi?.(corps.id);
     if (vivante && li.isConnected) { o.revenir(li); if (compte) o.majJournee(racine, { totalEnMoins: -compte.totalEnMoins, retardEnMoins: -compte.retardEnMoins }); }
     o.toast('Remis');
   });
