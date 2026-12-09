@@ -135,6 +135,8 @@ export function presenter(q, d = {}) {
   if (lo) Object.assign(r, { lien_ouvrir: lo.url, lien_genre: lo.genre });
   // 04/12 (Franck) : « un enfant de 10 ans doit comprendre la question, sinon ne la pose pas »
   if (!questionClaire(r)) return { titre: '', sous: '', inutile: true, pas_claire: true };
+  // DON2 (C82, relecture) : champ à part, hors du calcul de clarté ; calculé à l'affichage (d.documents = état lu une fois par vue)
+  if (fr && d.documents && d.documents.perime && d.documents.texte) r.avertissement = d.documents.texte;
   return r;
 }
 // Mots de la machine que Franck ne doit jamais lire dans une question (ni dans ce que Oui / Non déclenchent).
@@ -244,8 +246,12 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   if (vue === 'faitseul') return (await import('./faitSeulVue.js')).vueFaitSeul(c, auj);
   // 04/12 (règles B, C, D) : le guichet vérifie chaque question ouverte (réponse déjà écrite → « Traité », doublons réunis)
   // puis la file est rangée par urgence ; UNE seule question est montrée, la suivante vient après la réponse.
-  const file = ['notes', 'mois', 'metriques', 'programme', 'projets', 'dossiers', 'idees'].includes(vue) ? [] : await fileQuestions(c, d, { plan: true });
-  const q = { questions: file.slice(0, MAX_QUESTIONS).map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, d) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS) };
+  const sansQuestions = ['notes', 'mois', 'metriques', 'programme', 'projets', 'dossiers', 'idees'].includes(vue);
+  const inv = sansQuestions ? null : await import('./inventaireDocs.js');
+  const pDocs = inv ? inv.etatEnCache() : null; // DON2 : en parallèle de la file, gardé 10 min (jamais une attente de Graph à chaque geste)
+  const file = sansQuestions ? [] : await fileQuestions(c, d, { plan: true });
+  const montrees = file.slice(0, MAX_QUESTIONS), dq = { ...d, documents: inv && pDocs ? await inv.documentsPourVue(montrees, { lire: () => pDocs }) : null };
+  const q = { questions: montrees.map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, dq) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS) };
   if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
   if (vue === 'mois') {
     const mois = /^\d{4}-\d{2}$/.test(params.mois || '') ? params.mois : auj.slice(0, 7);
@@ -359,7 +365,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       const at = await jetonServeur().catch(() => null);
       if (!at) return { ok: false, message: 'Outlook ne répond pas, réessaie dans un moment' };
       const { preparerRelance } = await import('./relanceBrouillon.js'); // relecture G1 : marque de l'échéance (pas de 2e brouillon seul)
-      const b = await (await import('./relancesDues.js')).preparerUne(c, r, { prep: preparerRelance, jeton: at, aujourdhui: auj, par: 'bouton' });
+      const b = await (await import('./relancesDues.js')).preparerAvecMention(c, r, { prep: preparerRelance, jeton: at, aujourdhui: auj, par: 'bouton' }); // DON2 : même mention
       if (!b.ok) return b;
       return { ok: true, message: 'Relance prête dans tes brouillons Outlook', lien: b.lien };
     }
