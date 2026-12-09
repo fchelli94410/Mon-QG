@@ -15,7 +15,7 @@
 // seul, le bouton « Préparer la relance » reste ; le mot « [plus utile] » sur un brouillon d'une attente fermée (spec É3).
 
 import { RELANCES_AVANT_DECISION } from './regles.js';
-import { etatDocuments } from './inventaireDocs.js';
+import { etatDocuments, lireEtatDocuments } from './inventaireDocs.js';
 
 export const CLE = 'relance-brouillon:';
 
@@ -51,6 +51,14 @@ export async function preparerUne(c, r, { prep, jeton, aujourdhui, avertissement
   return { ok: true, lien: b.lien || null };
 }
 
+// DON2 (relecture M2) : bouton « Préparer la relance » et « Non » à un doute portent la même mention que le passage seul ;
+// la date de l'inventaire est lue une seule fois par geste (lireEtat remplaçable pour les tests).
+/** @param {any} c @param {any} r @param {{ prep: Function, jeton: any, aujourdhui: string, par: string, lireEtat?: Function }} o */
+export async function preparerAvecMention(c, r, { prep, jeton, aujourdhui, par, lireEtat = lireEtatDocuments }) {
+  const docs = await lireEtat().catch(() => etatDocuments(null));
+  return preparerUne(c, r, { prep, jeton, aujourdhui, avertissement: docs.texte, par });
+}
+
 // Passage seul (après REL1, api/_fermeture.js passerAttentes) : verifiees = ids (base) des attentes vues par REL1 aujourd'hui.
 /** @param {any} c @param {{ aujourdhui: string, verifiees: Set<string>, at?: any, preparer?: Function, inventaireDu?: string|null, maintenant?: string, max?: number, finA?: number }} o */
 export async function preparerRelancesDues(c, { aujourdhui, verifiees, at, preparer, inventaireDu = null, maintenant = aujourdhui, max = 6, finA = Infinity }) {
@@ -71,14 +79,14 @@ export async function preparerRelancesDues(c, { aujourdhui, verifiees, at, prepa
 
 // « Non » à la question de doute (spec § 4.10) : le brouillon de cette attente seulement, si elle est due ; sinon il viendra
 // seul le jour dû (la question n'est plus ouverte). Jamais pour une autre attente.
-/** @param {any} c @param {string} id @param {{ aujourdhui: string, at?: any, preparer?: Function }} o */
-export async function brouillonApresNon(c, id, { aujourdhui, at, preparer }) {
+/** @param {any} c @param {string} id @param {{ aujourdhui: string, at?: any, preparer?: Function, lireEtat?: Function }} o */
+export async function brouillonApresNon(c, id, { aujourdhui, at, preparer, lireEtat = lireEtatDocuments }) {
   const r = await c.base.un('qg_relances', 'id', id);
   if (!relanceDue(r, aujourdhui)) return { ok: true, message: null };
   if ((r.nb_relances || 0) >= RELANCES_AVANT_DECISION) return { ok: true, message: null }; // REL7 : jamais de 3e brouillon
   if (dejaPrete(r, await c.base.etats(CLE))) return { ok: true, message: 'Relance déjà prête dans tes brouillons Outlook' };
   const { prep, jeton } = await outils({ at, preparer });
   if (!jeton) return { ok: false, message: 'Noté. Outlook ne répond pas : la relance sera préparée au prochain passage' };
-  const x = await preparerUne(c, r, { prep, jeton, aujourdhui, par: 'non' }).catch((e) => ({ ok: false, message: e.message, lien: null }));
+  const x = await preparerAvecMention(c, r, { prep, jeton, aujourdhui, par: 'non', lireEtat }).catch((e) => ({ ok: false, message: e.message, lien: null }));
   return x.ok ? { ok: true, lien: x.lien, message: 'Noté. Relance prête dans tes brouillons Outlook' } : { ok: false, message: `Noté. ${x.message}` };
 }

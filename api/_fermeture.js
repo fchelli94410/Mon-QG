@@ -387,8 +387,9 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
   // DON2 : date de l'inventaire des documents du PC (fichier OneDrive, lu par Graph) ; illisible = âge inconnu = périmé
   const inv = await import('./_coeur/inventaireDocs.js');
   const maintenant = new Date().toISOString();
-  const inventaireDu = await inv.dateInventaire(await (await import('./_tri.js')).jetonServeur('Files.ReadWrite offline_access').catch(() => null));
-  const documents = inv.etatDocuments(inventaireDu, maintenant);
+  const documents = await inv.lireEtatDocuments({ maintenant }); // lue une seule fois (jeton et Graph bornés dans le temps)
+  const inventaireDu = documents.lu;
+  const panneD2 = await inv.panneInventaire(k && k.base, documents, { jour: jourJ }).catch(() => ({ source: 'D2', texte: inv.PANNE_D2 })); // F4 : DON1, une fois par jour au journal
   // Bascule (spec technique § 2.1, étapes 3, 5 et 6 ; api/_coeur/ecrire2.js attentesAVoir) : une attente copiée dans la base
   // (même notion_id) a ses éléments lus et écrits dans qg_relances.elements (fusionnés avec le titre et les Notes : rien perdu),
   // plus dans les Notes Notion ; tant que le drapeau « migration-elements » manque, une copie à `elements` vide est sautée.
@@ -430,11 +431,12 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
     const res = await revueAttentes({ ouvertes, chercher, agir, aujourdhui: jourJ, etat: (await k.base.etats('fermeture:revue'))[''] || null, paquet: max || 12, finA: Date.now() + budgetMs, documents });
     if (!res.deja) await k.base.etatEcrire('fermeture:revue', res.etat);
     if (res.fini && !res.deja) { const { noterJournal } = await import('./_coeur/guichetProd.js'); await noterJournal(texteRevue(res.etat)).catch((e) => console.error('revue : journal', e.message)); }
-    return { ok: true, revue: true, vues: res.etat.faites.length, restantes: res.restantes, fini: res.fini, deja: res.deja };
+    return { ok: true, revue: true, ...(panneD2 ? { manque: [panneD2] } : {}), vues: res.etat.faites.length, restantes: res.restantes, fini: res.fini, deja: res.deja };
   }
   const budgetBrouillons = Math.min(12000, Math.round(budgetMs / 3)); // REL6 : budget à part pour les brouillons (relecture)
   const finA = Date.now() + budgetMs - budgetBrouillons;
   const bilan = /** @type {any} */ (await verifierAttentes({ ouvertes, chercher, agir, aujourdhui: jourJ, max, vues, finA, documents }));
+  if (panneD2) bilan.manque = [panneD2];
   if (k) await k.base.etatEcrire('fermeture:vues', vues).catch(() => {});
   // REL6 : brouillon des relances dues que REL1 a vues aujourd'hui sans rien trouver de sûr, ni doute ouvert (api/_coeur/relancesDues.js)
   if (k) {

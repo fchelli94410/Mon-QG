@@ -131,6 +131,8 @@ export function presenter(q, d = {}) {
   const r = { ...p, sous: (on && on.question) || p.sous, qui: fr ? p.qui : (qui || null), objet: fr ? p.objet : (objet ? court(objet, 90) : null),
     quand: fr ? (String(p.quand_doc || '').length > 10 ? quandLisible(p.quand_doc) : (jjmmCourt(p.quand_doc) || null)) : quandLisible(ctx.quand || q.cree_le || q.posee_le),
     oui: (on && on.oui) || p.oui || e.oui, non: (on && on.non) || p.non || e.non, choix: ['Oui', 'Non'], choix_oui: 'Oui', choix_non: 'Non' };
+  if (fr && ctx.documents) r.sous = `${r.sous || ''}
+${ctx.documents}`; // DON2 (C82) : inventaire périmé → une ligne sous la question
   const lo = lienAOuvrir(a, ctx) || lienAOuvrir(a, { document: documentQuestion(q) }); // QUE6 : le mail ou le document cité, à un appui
   if (lo) Object.assign(r, { lien_ouvrir: lo.url, lien_genre: lo.genre });
   // 04/12 (Franck) : « un enfant de 10 ans doit comprendre la question, sinon ne la pose pas »
@@ -364,7 +366,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       const at = await jetonServeur().catch(() => null);
       if (!at) return { ok: false, message: 'Outlook ne répond pas, réessaie dans un moment' };
       const { preparerRelance } = await import('./relanceBrouillon.js'); // relecture G1 : marque de l'échéance (pas de 2e brouillon seul)
-      const b = await (await import('./relancesDues.js')).preparerUne(c, r, { prep: preparerRelance, jeton: at, aujourdhui: auj, par: 'bouton' });
+      const b = await (await import('./relancesDues.js')).preparerAvecMention(c, r, { prep: preparerRelance, jeton: at, aujourdhui: auj, par: 'bouton' }); // DON2 : même mention
       if (!b.ok) return b;
       return { ok: true, message: 'Relance prête dans tes brouillons Outlook', lien: b.lien };
     }

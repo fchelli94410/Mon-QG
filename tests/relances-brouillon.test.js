@@ -49,7 +49,7 @@ test('REL6 : 20 attentes sur 10 jours : relance due non préparée = 0, brouillo
       const avant = brouillons.length;
       const rep = await k.repondre(questions[NON.id], 'Non');
       assert.equal(rep.resultat.brouillon_relance, NON.id, 'Non à un doute demande le brouillon de cette attente');
-      const x = await brouillonApresNon(k, rep.resultat.brouillon_relance, { aujourdhui: jour, at: 'faux', preparer });
+      const x = await brouillonApresNon(k, rep.resultat.brouillon_relance, { aujourdhui: jour, at: 'faux', preparer, lireEtat: async () => ({ texte: null }) });
       assert.equal(x.ok, true);
       assert.deepEqual(brouillons.slice(avant).map((b) => b.id), [NON.id], 'un seul brouillon, celui de cette attente (R3)');
     }
@@ -138,7 +138,7 @@ test('relecture G1 : bouton « Préparer la relance » à 8 h puis passage seul 
   assert.deepEqual([n, b.prepares.length], [1, 0], 'le passage seul ne refait pas le brouillon du bouton');
   const api = fs.readFileSync(new URL('../api/_coeur/api.js', import.meta.url), 'utf8');
   const bouton = api.slice(api.indexOf("case 'brouillon_relance'"), api.indexOf("case 'brouillon_reponse'"));
-  assert.match(bouton, /preparerUne\(c, r, \{ prep: preparerRelance, jeton: at, aujourdhui: auj, par: 'bouton' \}\)/, 'le bouton écrit la marque de l’échéance');
+  assert.match(bouton, /preparerAvecMention\(c, r, \{ prep: preparerRelance, jeton: at, aujourdhui: auj, par: 'bouton' \}\)/, 'le bouton écrit la marque de l’échéance');
 });
 
 // REL7 (G35, spec § 4.10, plan de tests REL7) : après 2 relances sans réponse → « Tu appelles X pour A ? » (rang 3), jamais de
