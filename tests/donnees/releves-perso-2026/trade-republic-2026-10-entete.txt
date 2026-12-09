@@ -1,0 +1,26 @@
+# Extrait anonymisé (09/12/2026) de l'en-tête du relevé Trade Republic « 2026-10-26 - Releve … (2026-01 au 2026-10).pdf »,
+# texte lu par lire_piece_jointe (texte du PDF). IBAN, nom et adresse remplacés ; dates, montants et mise en page gardés.
+=== Page 1 ===
+TRADE REPUBLIC BANK GMBH, BRANCH FRANCE 75 BOULEVARD HAUSSMANN 75008 PARIS
+DATE 01 janv. 2026 - 25 oct. 2026
+IBAN FR00 0000 0000 0000 0000 0000 000
+BIC XXXXFRPPXXX
+M. TITULAIRE
+Trade Republic Bank GmbH, Branch France
+Généré le 2026-10-26 11:46:08 Europe/Paris (UTC+01:00) Page 1 de 9
+SYNTHÈSE DU RELEVÉ DE COMPTE
+PRODUIT SOLDE DÉBUT DE PÉRIODE ENTRÉE D'ARGENT SORTIE D'ARGENT SOLDE FIN DE PÉRIODE
+Compte courant 0,00 € 5067,86 € 4601,38 € 466,48 €
+TRANSACTIONS
+DATE TYPE DESCRIPTION ENTRÉE
+D'ARGENT
+SORTIE
+D'ARGENT SOLDE
+08 janv.
+2026 Virement Incoming transfer from M. TITULAIRE (FR00XXXX) 2500,00 € 2500,00 €
+16 oct.
+2026
+Exécution
+d'ordre Savings plan execution XF000BTC0017 Bitcoin, quantity: 0.000132 9,95 € 716,48 €
+APERÇU DU SOLDE
+au 25 oct. 2026

@@ -31,12 +31,16 @@ const an4 = (a) => (String(a).length === 2 ? `20${a}` : String(a));
 const valide = (a, m, j) => { const d = new Date(Date.UTC(Number(a), Number(m) - 1, Number(j))); return d.getUTCFullYear() === Number(a) && d.getUTCMonth() === Number(m) - 1 && d.getUTCDate() === Number(j); };
 const iso = (a, m, j) => (valide(an4(a), m, j) ? `${an4(a)}-${String(m).padStart(2, '0')}-${String(j).padStart(2, '0')}` : null);
 const jours = (du, au) => Math.round((Date.parse(`${au}T12:00:00Z`) - Date.parse(`${du}T12:00:00Z`)) / 86400000) + 1;
+// D66 (C4) : « DATE 01 janv. 2026 - 25 oct. 2026 » (en-tête Trade Republic) : mot DATE en capitales suivi d'un jour
 const MOT_CLE = /relev[eé]|p[eé]riode|arr[eê]t[eé]|statement|extrait|period/i;
+const MOT_DATE = /\bDATE\s+\d{1,2}\s/; // capitales seulement
+const motCle = (/** @type {string} */ l) => MOT_CLE.test(l) || MOT_DATE.test(l);
 const MOIS = '([a-zéûA-ZÉÛ]{3,9}\\.?)';
 // motifs de plage : chacun rend [du, au] (ou null si une date est impossible), anDuNom sert aux dates sans année
 /** @type {[RegExp, (m: RegExpMatchArray, an?: any, moisNom?: any) => (string|null)[] | null][]} */
 const MOTIFS = [
-  [/(?<![\d-])(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*(?:au|à|a|to|-|–|—)\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})/g, (m) => [iso(m[3], m[2], m[1]), iso(m[6], m[5], m[4])]],
+  // D66 (C4) : N26 « 01.08.2026 jusqu'au 31.08.2026 »
+  [/(?<![\d-])(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\s*(?:jusqu['’]au|au|à|a|to|-|–|—)\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})/g, (m) => [iso(m[3], m[2], m[1]), iso(m[6], m[5], m[4])]],
   [/(20\d\d)-(\d\d)-(\d\d)\s*(?:au|à|to|-|–|—|_)\s*(20\d\d)-(\d\d)-(\d\d)/g, (m) => [iso(m[1], m[2], m[3]), iso(m[4], m[5], m[6])]],
   // 07/12 : noms des exports de Franck : « (2026-07-06 au 26-10) » (fin = jour-mois, année du début, ou la suivante si plus tôt)
   // et « (2026-01 au 2026-12-05) » (début = 1er du mois)
@@ -44,6 +48,9 @@ const MOTIFS = [
   [/(?<![\d-])(20\d\d)-(\d\d)-(\d\d)\s*au\s*(\d{1,2})-(\d{1,2})-(20\d\d)(?!\d)/g, (m) => [iso(m[1], m[2], m[3]), iso(m[6], m[5], m[4])]],
   [/(?<![\d-])(20\d\d)-(\d\d)-(\d\d)\s*au\s*(\d{1,2})-(\d{1,2})(?![-\d])/g, (m) => { const du = iso(m[1], m[2], m[3]); let au = iso(m[1], m[5], m[4]); if (du && au && au < du) au = iso(Number(m[1]) + 1, m[5], m[4]); return [du, au]; }],
   [/(?<![\d-])(20\d\d)-(\d\d)\s*au\s*(20\d\d)-(\d\d)-(\d\d)/g, (m) => [iso(m[1], m[2], 1), iso(m[3], m[4], m[5])]],
+  // D66 (C4) : « (2026-01 au 2026-10) » : mois entiers écrits (1er du premier mois, dernier jour du dernier) ; la date d'export en
+  // tête du nom borne toujours la fin (G1 : « 2026-10-26 - … (2026-01 au 2026-10) » refusé, rien n'est raccourci ni deviné)
+  [/(?<![\d-])(20\d\d)-(\d\d)\s*au\s*(20\d\d)-(\d\d)(?![-\d])/g, (m) => [iso(m[1], m[2], 1), /^\d\d$/.test(m[4]) && Number(m[4]) >= 1 && Number(m[4]) <= 12 ? new Date(Date.UTC(Number(m[3]), Number(m[4]), 0)).toISOString().slice(0, 10) : null]],
   [new RegExp(`(\\d{1,2})(?:er)?\\s+${MOIS}\\s+(20\\d\\d)\\s*(?:au|à|to|-|–|—)\\s*(\\d{1,2})(?:er)?\\s+${MOIS}\\s+(20\\d\\d)`, 'gi'), (m) => (moisMot(m[2]) && moisMot(m[5]) ? [iso(m[3], moisMot(m[2]), m[1]), iso(m[6], moisMot(m[5]), m[4])] : null)],
   [new RegExp(`${MOIS}\\s+(\\d{1,2}),?\\s+(20\\d\\d)\\s*(?:-|–|—|to|au)\\s*${MOIS}\\s+(\\d{1,2}),?\\s+(20\\d\\d)`, 'gi'), (m) => (moisMot(m[1]) && moisMot(m[4]) ? [iso(m[3], moisMot(m[1]), m[2]), iso(m[6], moisMot(m[4]), m[5])] : null)],
   [new RegExp(`\\bdu\\s+(\\d{1,2})(?:er)?\\s+au\\s+(\\d{1,2})\\s+${MOIS}\\s+(20\\d\\d)`, 'gi'), (m) => (moisMot(m[3]) ? [iso(m[4], moisMot(m[3]), m[1]), iso(m[4], moisMot(m[3]), m[2])] : null)],
@@ -78,10 +85,16 @@ export function lirePeriode(nom, texte = '', { cumule = false } = {}) {
   // 2e relecture (M1) : export cumulé daté en tête du nom : seule règle « fin ≤ date d'export » (un export du 02/11 jusqu'au 31/10,
   // ou l'annuel Trade Republic exporté en janvier, est juste) ; sinon la période doit contenir le mois du nom
   const duNom = (p) => (cumule && exportLe) || !moisNom || (p.du.slice(0, 7) <= moisNom && p.au.slice(0, 7) >= moisNom);
+  // D66 (C4) : nom de banque sans date en tête mais avec une date AAAAMMJJ (LCL « COMPTEDEDEPOTS_<compte>_20260205.pdf », date
+  // d'arrêté) : la période est la plage écrite dans le relevé (n'importe où) qui finit EXACTEMENT à cette date, 95 jours au plus
+  // (« du 06.01.2026 au 05.02.2026 ») ; aucune telle plage = on continue (jamais la date du nom seule)
+  const arrete = !mn && /(?<!\d)(20\d\d)(\d\d)(\d\d)(?!\d)/.exec(String(nom || ''));
+  const finNom = arrete ? iso(arrete[1], arrete[2], arrete[3]) : null;
+  if (finNom) { const p = plages(String(texte || ''), 0).find((x) => x.au === finNom && jours(x.du, x.au) <= 95); if (p) return { periode: p, source: 'texte' }; }
   // en haut du texte (40 lignes au plus), sur une ligne qui porte le mot-clé, ou la suivante ; la 1re plage de 95 jours au plus décide
   const lignes = String(texte || '').split('\n').slice(0, 40);
   for (let i = 0; i < lignes.length; i++) {
-    if (!MOT_CLE.test(lignes[i])) continue;
+    if (!motCle(lignes[i])) continue;
     const p = plages(`${lignes[i]} ${lignes[i + 1] || ''}`, an, mn ? Number(mn[2]) : 12).map(ramene).find(longueurOk);
     if (p) return duNom(p) ? { periode: p, source: 'texte' } : { contraire: p };
   }
@@ -100,9 +113,19 @@ function montantDe(l) {
   return /d[eé]biteur|\bDB\b/i.test(l) ? -Math.abs(v) : v;
 }
 const RE_DATE_OP = /(?<!\d)(?:\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?|20\d\d-\d\d-\d\d|\d{1,2}\s+(?:janv|fev|f[ée]v|mars|avr|mai|juin|juil|ao[uû]t|sept|oct|nov|d[ée]c|jan|feb|mar|apr|may|jun|jul|aug|sep|dec)[a-zéû]*\.?)(?!\d)/i;
-const RE_MONTANT = /\d,\d{2}(?!\d)|\d\.\d{2}(?!\d)/;
+// D66 (C4, 09/12) : un montant n'est jamais un morceau d'un nombre à points : « 27.08.2026 » (date), « 626.02.1896 » (numéro de
+// compte BRED) faisaient lire « 7.08 », « 6.02 » comme des montants ; en-têtes de page, « Date de valeur », « Émis le » étaient
+// comptés comme opérations « vues » (BRED « 13 vues, 4 lues », N26 « 166 vues, 72 lues » : relevés justes mis « non lus »).
+// Montant : « 1 234,56 » (virgule) ou « 1,234.56 » / « 12.50 » (point) seul, sans point ni chiffre collé ; la date et le montant
+// doivent être deux morceaux distincts de la ligne (« 12.50 » seul n'est pas à la fois la date et le montant).
+const RE_MONTANT_G = /\d,\d{2}(?!\d)|(?<![\d.,])\d+(?:,\d{3})*\.\d{2}(?![\d.])/g;
+const RE_DATE_OP_G = new RegExp(RE_DATE_OP.source, 'gi');
+/** @param {string} l @param {RegExp} re @returns {[number, number][]} */
+const morceaux = (l, re) => [...l.matchAll(re)].map((m) => [Number(m.index), Number(m.index) + m[0].length]);
+/** Une date et un montant distincts sur la ligne. @param {string} l */
+const dateEtMontant = (l) => { const ds = morceaux(l, RE_DATE_OP_G); return ds.length > 0 && morceaux(l, RE_MONTANT_G).some(([a, b]) => ds.some(([c, d]) => b <= c || d <= a)); };
 /** Lignes qui ressemblent à une opération : une date et un montant sur la même ligne (hors lignes de solde ou de total). @param {string} texte */
-export const lignesOperations = (texte) => String(texte || '').split('\n').filter((l) => RE_DATE_OP.test(l) && RE_MONTANT.test(l) && !/solde|balance|total|report/i.test(l));
+export const lignesOperations = (texte) => String(texte || '').split('\n').filter((l) => dateEtMontant(l) && !/solde|balance|total|report/i.test(l));
 /** 0 opération acceptée : aucune ligne d'opération ET (ancien solde = nouveau, ou « aucune opération » en haut sur une ligne courte).
  * @param {string} texte */
 export function zeroOperationAccepte(texte) {

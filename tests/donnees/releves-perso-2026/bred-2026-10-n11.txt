@@ -1,0 +1,74 @@
+# Extrait anonymisé (09/12/2026) du relevé BRED « 2026-10-01 - Releve … n11.pdf », texte lu par lire_piece_jointe (texte du PDF).
+# Numéro de compte, IBAN, noms, adresses et références remplacés ; montants, dates et mise en page gardés.
+=== Page 1 ===
+BRED Banque Populaire - Société anonyme coopérative de banque populaire, au capital de 1 988 587 092,70 euros.
+Nos conditions tarifaires évoluent à compter du 1er janvier 2027. Vous pourrez les consulter en bas de page
+Date N° de compte N° de relevé Page
+M. TITULAIRE
+111er octobre 2026 123.45.6789 1/7
+
+=== Page 2 ===
+BRED Banque Populaire - Société anonyme coopérative de banque populaire, au capital de 1 988 587 092,70 euros.
+Date N° de compte N° de relevé Page
+M. TITULAIRE
+123.45.6789 11 2/71er octobre 2026
+
+=== Page 3 ===
+Date N° de compte N° de relevé Page
+M. TITULAIRE
+123.45.6789 11 3/71er octobre 2026
+
+=== Page 4 ===
+Date N° de compte N° de relevé Page
+M. TITULAIRE
+123.45.6789 11 4/71er octobre 2026
+
+=== Page 5 ===
+Date N° de compte N° de relevé Page
+M. TITULAIRE
+123.45.6789 11 5/71er octobre 2026
+
+=== Page 6 ===
+Date N° de compte N° de relevé Page
+Envoi précédent effectué le 1er septembre 2026
+Relevé de comptes
+123.45.6789 11 6/7
+M. TITULAIRE
+1er octobre 2026
+Situation de vos comptes
+Plafond en Euros Euros
+Poste principal 2.897,11
+LDD Solidaire 12.000,00 151,36
+Autorisation de découvert au 30.09.2026
+plafonné à 1.500,00
+au taux débiteur annuel de 21,08 % jusqu'à 1.500,00 Euros
+au TAEG* de 23,48 % **
+Relevé d'opérations du poste principal
+Date Référence Débit Crédit Valeur
+07.08 Solde précédent 1.207,28
+02.09 Virement SEPA reçu 0000001 1.779,24 02.09.26
+booking.com b.v.
+04.09 Prélèvement SEPA 0000002 40,00 04.09.26
+canal+ france
+07.09 Abonnement BREDConnect i 0000003 1,50 07.09.26
+i Frais
+Votre Code BIC Votre Code IBAN
+XXXXFRPPXXX FR00 0000 0000 0000 0000 0000 000
+
+=== Page 7 ===
+Date N° de compte N° de relevé Page
+M. TITULAIRE
+123.45.6789 11 7/71er octobre 2026
+Relevé d'opérations du poste principal
+Date Référence Débit Crédit Valeur
+09.09 Prélèvement SEPA 0000004 47,91 09.09.26
+ohm energie
+Total des mouvements 89,41 1.779,24
+Nouveau solde01.10 2.897,11
+Total des frais de gestion débités du 01.09 au 30.09.2026 1,50
+Informations complémentaires
+Euros
+LDD Solidaire n° 00000000
+intérêts depuis le 01.01.2026
+Au taux nominal à ce jour de 1,700 %
+1,78
