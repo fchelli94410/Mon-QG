@@ -59,7 +59,7 @@
     const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&copie=1${qa()}`, { credentials: 'same-origin' });
     if (r.status === 401) { connexion(); throw new Error('connexion'); }
     const j = await r.json().catch(() => null);
-    if (r.ok && j && !j.copieAbsente && !j.erreur && !cache[s]) cache[s] = { ...j, _enCours: true };
+    if (r.ok && j && !j.copieAbsente && !j.erreur && j.copie && !isNaN(new Date(j.copie).getTime()) && !cache[s]) cache[s] = { ...j, _enCours: true };
   }
   async function relire(s) {
     if (vivant[s]) return;
@@ -71,6 +71,7 @@
       if (r.ok) cache[s] = j;
       else if (cache[s] && cache[s].copie) cache[s] = { ...cache[s], _enCours: false, _echec: j.erreur || j.message || `Erreur ${r.status}` };
       else cache[s] = { erreur: j.erreur || j.message || `Erreur ${r.status}` };
+      if (!r.ok) vivant[s] = false; // relecture en échec (ex. délai dépassé) : relancée au prochain choix de l'entité
     } catch (e) {
       vivant[s] = false; // réseau coupé : on pourra relire
       cache[s] = cache[s] && cache[s].copie ? { ...cache[s], _enCours: false, _echec: 'réseau indisponible' } : { erreur: 'réseau indisponible' };
