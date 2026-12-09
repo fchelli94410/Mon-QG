@@ -357,6 +357,28 @@ export const OUTILS = [
     }
   },
   {
+    name: 'pieces_a_lire',
+    title: 'Pièces à lire (sans fiche ou à vérifier)',
+    description: "Liste les fichiers lisibles d'un outil (lmnp, sociétés, perso) qui n'ont pas de fiche sûre sur l'écran /pieces (sans fiche, à vérifier, illisible), 40 par appel (depuis = rang de départ), avec leur chemin OneDrive (pour lire_piece_jointe) et les cases possibles de leur bien. Jamais un papier de locataire. Lecture seule.",
+    inputSchema: { type: 'object', properties: { domaine: { type: 'string', enum: ['lmnp', ...IDS_SOCIETES, 'perso'] }, an: { type: 'number' }, etat: { type: 'string', enum: ['sans fiche', 'à vérifier'] }, depuis: { type: 'number' } } },
+    annotations: { readOnlyHint: true },
+    async run(a) {
+      try { const { piecesALire } = await import('./_compta_pieces_claude.js'); return await piecesALire(a || {}); } // 08/12 (n° 1, COL2)
+      catch (e) { return { erreur: String((e && e.message) || e).slice(0, 200) }; }
+    }
+  },
+  {
+    name: 'noter_fiche_lue',
+    title: 'Écrire la fiche d’une pièce lue par Claude',
+    description: "Écrit la fiche d'identité d'un fichier de pieces_a_lire APRÈS l'avoir lu avec lire_piece_jointe (empreinte obligatoire, rendue par cette lecture). Seulement ce qui est écrit sur la pièce : type_doc parmi les cases du fichier, periode (AAAA-MM, AAAA-Qn, AAAA, ou null pour un acte), montant total en euros, fournisseur (émetteur), bien (id) ; un champ non lu = null ; confiance de 0 à 1 (sous 0,8 = reste « à vérifier »). preuve = mots recopiés de la pièce. Refusé : papier de locataire, fiche classée à la main, empreinte d'une autre pièce, montant absent du texte du PDF.",
+    inputSchema: { type: 'object', required: ['id', 'empreinte', 'confiance', 'preuve'], properties: { domaine: { type: 'string', enum: ['lmnp', ...IDS_SOCIETES, 'perso'] }, an: { type: 'number' }, id: { type: 'string' }, empreinte: { type: 'string' }, type_doc: { type: ['string', 'null'] }, periode: { type: ['string', 'null'] }, montant: { type: ['number', 'null'] }, fournisseur: { type: ['string', 'null'] }, bien: { type: ['string', 'null'] }, confiance: { type: 'number' }, preuve: { type: 'string' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      try { const { noterFicheLue } = await import('./_compta_pieces_claude.js'); return await noterFicheLue(a || {}); } // 08/12 (n° 1, COL2)
+      catch (e) { return { erreur: String((e && e.message) || e).slice(0, 200) }; }
+    }
+  },
+  {
     name: 'decider_gestion',
     title: `Enregistrer une décision sur l'écran « Ce qui manque » (${SOCIETES_TENUES.map((x) => x.court).join(', ')}, perso, participations)`,
     description: `Fait le clic de l'écran « Ce qui manque » d'une société. cle vient de etat_gestion : a_verifier[].cle ou manquants[].cle (doc|… : decision « sansobjet », « introuvable » ou « depose ») ou a_classer[].cle (fic|… : « ignore », « doublon », « suivre » ou « <groupe>|<doc> ») ou banque.aJustifier[].cle ou banque.entrees.questions[].cle (banque|… : la raison en clair, ex. « sans facture : remboursement de frais à ${PRENOM} », « entrée : remboursement d'un trop-perçu EDF » ; ` + nomsSocietes('court') + ` ; pour une entrée, libelle = entrees.questions[].libelle, obligatoire). preuve = ce qui prouve la décision (ex. relevé du compte : aucun paiement à ce fournisseur en juin) ou les mots de ${PRENOM}. Rien n'est effacé ; refusé sans sauvegarde de moins de 26 h.`,

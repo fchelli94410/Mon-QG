@@ -612,6 +612,6 @@ async function ajouter(c, texte, auj, { comprendreAvec, fuseau = null } = {}) {
       dits.push(r.action === 'cree' ? 'C\'est noté pour Claude : il le fera à ta prochaine discussion avec lui' : 'Déjà demandé à Claude');
     } else dits.push(`Pas compris (${a.raison}) : rien n'a été fait`);
   }
-  const ok = dits.some((d) => d.startsWith("C'est fait") || d.startsWith("C'est noté") || d.startsWith('Déjà') || d.startsWith('Gardé en tâche'));
+  const ok = dits.some((d) => d.startsWith("C'est fait") || d.startsWith("C'est noté") || d.startsWith('Déjà') || d.startsWith('Gardé en tâche')) || !!question; // une question ouverte est une réussite : la feuille se ferme, pas de doublon
   return { ok, message: dits.join(' · ') || 'Rien compris', question, range };
 }

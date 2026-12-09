@@ -55,8 +55,8 @@ function pdfTexte(texte) {
 /** OneDrive simulé : un fichier (nom, type, contenu) */
 async function avecOneDrive(nom, type, buf, fn) {
   const vrai = globalThis.fetch;
-  globalThis.fetch = /** @type {any} */ (async (url) => (String(url).includes('$select=name,size,file')
-    ? new Response(JSON.stringify({ name: nom, size: buf.length, file: { mimeType: type } }), { status: 200 })
+  globalThis.fetch = /** @type {any} */ (async (url) => (String(url).includes('$select=')
+    ? new Response(JSON.stringify({ id: 'X1', name: nom, size: buf.length, file: { mimeType: type }, lastModifiedDateTime: '2026-12-01T08:00:00Z' }), { status: 200 })
     : new Response(buf, { status: 200, headers: { 'content-type': type } })));
   try { return await fn(); } finally { globalThis.fetch = vrai; }
 }
@@ -164,7 +164,7 @@ test('1re relecture 1 : lire_piece_jointe garde la pièce lue (texte, montants) 
   assert.equal(r._montants, undefined); assert.equal(r._texte, undefined);
   assert.match(r.consigne_chiffres, /empreinte/);
   const gardee = d.etat.get(clePiece(sha));
-  assert.deepEqual({ ...gardee, contextes: undefined }, { noms: ['Avis IR 2026.pdf'], le: gardee.le, texte: true, montants: [260400, 2674900], contextes: undefined, formulaires: [], periodes: [] }, 'l’année 2026 n’est pas un montant ; aucun formulaire de TVA ni période dans le texte');
+  assert.deepEqual({ ...gardee, contextes: undefined }, { noms: ['Avis IR 2026.pdf'], le: gardee.le, fichiers: { X1: '2026-12-01T08:00:00Z' }, texte: true, montants: [260400, 2674900], contextes: undefined, formulaires: [], periodes: [] }, 'l’année 2026 n’est pas un montant ; aucun formulaire de TVA ni période dans le texte');
   assert.deepEqual(gardee.contextes.find((x) => x.c === 260400), { c: 260400, avant: 'Impot sur le revenu 2026 : Avance de janvier : ' });
   // la chaîne entière : noter 2604 avec cette empreinte = prouvé ; 2640 = refusé
   assert.equal((await noter(d, { montant: 2604, montant_relu: 2604, source: 'Avis IR 2026.pdf', empreinte: sha })).prouve, true);
