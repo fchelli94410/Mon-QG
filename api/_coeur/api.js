@@ -236,9 +236,11 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   // DON1 (D3, 08/12) : base illisible = « je n'arrive pas à lire tes données » (écran entier), jamais une liste vide
   const d = await donnees(c).catch((e) => { throw Object.assign(new Error('Je n’arrive pas à lire tes données. Réessaie dans un moment.'), { manque: [{ source: 'D3', texte: 'Je n’arrive pas à lire tes données.' }], cause: e }); });
   // lot 2 : Tout voir (toutVue.js) et fiche d'une tâche (ficheVue.js), sans la file des questions
-  if (vue === 'tout') return (await import('./toutVue.js')).vueTout(c, d, auj, { idees: lecteurs.idees });
+  // DON1 (C87) : Tout voir dit aussi les sources communes de l'accueil (D1 mails, D6 robots, alertes MES4) ; J'attends dit D1
+  // (sans tri des mails, aucune attente n'est fermée seule) : jamais une liste qui passerait pour « à jour »
+  if (vue === 'tout') { const [v, s] = await Promise.all([(await import('./toutVue.js')).vueTout(c, d, auj, { idees: lecteurs.idees }), etatSources(c)]); return { ...v, manque: [...v.manque, ...s.manque], alertes_robots: s.alertes }; }
   if (vue === 'agenda') return (await import('./agendaVue.js')).vueAgenda(c, d, auj, { params, rdv: rendezVous }); // lot 4 : Agenda et Une date
-  if (vue === 'attente') { const A = await import('./attenteVue.js'); return params.id ? A.vueFicheAttente(c, String(params.id), auj) : A.vueAttends(c, d, auj); } // lot 3 : J'attends, fiche d'une attente ou d'une échéance
+  if (vue === 'attente') { const A = await import('./attenteVue.js'); if (params.id) return A.vueFicheAttente(c, String(params.id), auj); const [v, s] = await Promise.all([A.vueAttends(c, d, auj), etatSources(c)]); return { ...v, manque: [...(v.manque || []), ...s.manque.filter((m) => m && m.source !== 'D6')] }; } // lot 3 : J'attends, fiche d'une attente ou d'une échéance
   if (vue === 'dossiers4' || vue === 'dossier') { const D = await import('./dossiersCoeur.js'); return vue === 'dossier' ? D.vueDossier(c, String(params.id || ''), auj) : D.vueDossiers(c, auj); } // lot 5 : fiches du cœur, jamais Notion
   if (vue === 'fiche') return (await import('./ficheVue.js')).vueFiche(c, d, String(params.id || ''), auj, { projets: lecteurs.projets, nOubliePas: (await import('../_reglages_ecran.js')).nOubliePas() });
   // lot 6 : Réponses prêtes (reponsesVue.js) et Fait tout seul (faitSeulVue.js), sans la file des questions
