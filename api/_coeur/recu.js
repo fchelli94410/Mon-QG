@@ -1,5 +1,5 @@
 // Refonte agenda (lot 1a) — REL9 : UN seul mécanisme « reçu ». Le bouton « Réponse reçue » de l'écran (api/_coeur/api.js,
-// action relance_reponse), la réponse trouvée seule (api/_fermeture.js passerAttentes, REL2), le Oui à une question de doute
+// action relance_reponse), le tri des mails (même fil, api/_tri_envois.js), la réponse trouvée seule (api/_fermeture.js passerAttentes, REL2), le Oui à une question de doute
 // (api/_coeur/api.js, action repondre) et l'outil Claude modifier_relance « repondu » (api/_outils_dossiers.js) appellent tous
 // recu() : même état final (copie Notion « Répondu » avec ses dominos, attente de la base fermée « reponse »).
 // Sources : cahier des charges agenda REL9 (G47) ; spécifications É3 (« Reçu » est le même mécanisme que la réponse trouvée
@@ -9,8 +9,8 @@
 // (api/_cascade.js changerRelance « recu » : jamais de PATCH direct) ; 3. base (fermerRelance du cœur). Déjà fermée = rien refait.
 // Une panne de Notion arrête une fermeture seule (elle sera refaite au passage suivant) ; pour un geste de l’utilisateur ou de Claude,
 // la base est fermée quand même et la panne est dite dans `note` (comme avant : la copie Notion est rattrapée par la synchro).
-// NON COUVERT : le tri des mails (api/_tri_envois.js, hors de ce lot) garde son propre appel (reponseRecue + reponseLue du
-// cœur) ; il donne le même état final, vérifié par tests/recu-unique.test.js sur l'état, pas sur la fonction appelée.
+// Le tri des mails (api/_tri_envois.js recuDuTri : réponse certaine dans le même fil) appelle aussi recu() depuis le 09/12 (C86).
+// Reste à part : une attente qui n'existe que dans le cœur (copie Notion ratée) est fermée par mailRecu → reponseLue (index.js).
 
 // même règle que public/dominos.js OUVERTE : un statut vide compte comme ouvert
 const ouverte = (r) => !!r && (r.statut === 'En attente' || r.statut === 'Relancé' || !r.statut);
