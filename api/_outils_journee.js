@@ -193,11 +193,11 @@ export const OUTILS = [
       const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', {
         page_size: 60,
         sorts: [{ property: 'Quand', direction: 'descending' }],
-        // RET7 (G51, C83) : les anciens « Objectifs » restent dans Notion, ils ne sont plus mis en avant
-        filter: { and: [{ property: 'Quand', date: { on_or_after: since } }, { property: 'Type', select: { does_not_equal: 'Objectif' } }] }
+        filter: { property: 'Quand', date: { on_or_after: since } }
       }));
       return {
-        lignes: (d.results || []).filter((r) => sel((r.properties || {}).Type) !== 'Objectif').map((r) => {
+        // RET7 (G51, C83) : les anciens « Objectifs » restent dans Notion, ils ne sont plus mis en avant (lignes sans Type gardées)
+        lignes: (d.results || []).filter((r) => !/^objectif/i.test(sel((r.properties || {}).Type).trim())).map((r) => {
           const p = r.properties || {};
           return {
             id: r.id, type: sel(p.Type), quand: (p.Quand && p.Quand.date && p.Quand.date.start) || null,

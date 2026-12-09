@@ -6,8 +6,6 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerMonde, installer, page, LISTE, RELANCES, JOURNAL } from './faux.js';
 
-process.env.NOTION_TOKEN = 'faux';
-process.env.APP_PASSWORD = 'mdp';
 process.env.NOTION_DATA_SOURCE_ID = LISTE;
 process.env.NOTION_RELANCES_ID = RELANCES;
 process.env.NOTION_JOURNAL_ID = JOURNAL;
@@ -32,6 +30,16 @@ test('RET7 : noter_journal type Objectif refusé avec un message clair, 0 ligne 
   assert.match(r.erreur, /Décision/);
   assert.equal(lignesJournal().filter((p) => typeDe(p) === 'Objectif').length, 0, '0 type Objectif créé');
   assert.equal(M.appels.filter((a) => a.method === 'POST' && /\/pages$/.test(a.url)).length, 0, 'rien écrit dans Notion');
+});
+
+test('RET7 : variantes du mot (« objectif », « OBJECTIF », « Objectif  », « Objectifs ») et type inconnu refusés, rien écrit', async () => {
+  for (const type of ['objectif', 'OBJECTIF', 'Objectif ', 'Objectifs', 'Mission', '', undefined]) {
+    const r = await outil('noter_journal').run({ type, titre: 'Mission inventée' });
+    assert.equal(r.ok, false, String(type));
+    assert.match(r.erreur, /Décision, Activité ou Coach/);
+  }
+  assert.equal(lignesJournal().length, 0);
+  assert.equal(M.appels.filter((a) => a.method === 'POST' && /\/pages$/.test(a.url)).length, 0);
 });
 
 test('RET7 : Décision et Activité créent leur ligne ; Coach passe par le guichet (pas de ligne au journal)', async () => {
@@ -63,6 +71,20 @@ test('RET7 : un ancien Objectif n’est ni modifié par noter_journal ni effacé
   const j = await outil('mon_journal').run({});
   assert.equal(j.lignes.filter((l) => l.type === 'Objectif').length, 0, 'mon_journal ne met plus les objectifs en avant');
   assert.equal(page(M, id).in_trash, false, 'jamais effacé');
+});
+
+test('RET7 : correction par id d’un ancien Objectif refusée AVANT de fermer les questions (regle_coach)', async () => {
+  const id = '0bec0bec-0bec-4bec-8bec-0bec0bec0bed';
+  M.pages.set(id.replace(/-/g, ''), { object: 'page', id, url: 'https://www.notion.so/y', parent: { type: 'data_source_id', data_source_id: JOURNAL },
+    properties: { Titre: { title: [{ plain_text: 'Ancienne mission' }] }, Type: { select: { name: 'Objectif' } }, Statut: { select: { name: 'En cours' } } },
+    created_time: new Date().toISOString(), last_edited_time: new Date().toISOString(), in_trash: false });
+  const posee = await outil('noter_journal').run({ type: 'Coach', titre: 'On trie la cave dimanche ?' });
+  assert.ok(posee.question, JSON.stringify(posee));
+  const r = await outil('noter_journal').run({ type: 'Activité', id, titre: 'Terminé', regle_coach: [posee.question], reponse: 'Oui' });
+  assert.equal(r.ok, false);
+  assert.equal(r.questions_coach_fermees, undefined, 'aucune question fermée');
+  const q = (await base.lire('qg_questions')).find((x) => x.id === posee.question);
+  assert.equal(q.statut, 'ouverte', 'la question reste ouverte');
 });
 
 test('RET7 : la liste des outils annoncés ne propose plus Objectif (enum, description, Statut / Étape / Tour)', () => {

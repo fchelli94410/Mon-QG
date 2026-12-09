@@ -15,7 +15,8 @@ import { LMNP, SOCIETES_TENUES, IDS_SOCIETES, chiffresSociete, nomsSocietes, PRE
 // 04/12 : une déclaration de revenus ou un avis d'impôt lu → Claude note ses chiffres (noter_chiffre), le pointage les connaît ensuite
 // 07/12 (T13) : sociétés lues dans config/gestion.json (décisions « <id>: <quoi> ») et sociétés assujetties à la TVA (config/<id>.json › tva)
 // RET7 (G51, C83) : le type « Objectif » du journal est retiré ; Claude note une Activité ou une Décision à la place.
-const OBJECTIF_RETIRE = 'Le type « Objectif » n’existe plus dans le journal : note une Activité (ce qui vient d’être fait) ou une Décision (ce qui vient d’être décidé).';
+const TYPES_JOURNAL = ['Décision', 'Activité', 'Coach'];
+const OBJECTIF_RETIRE = 'Type refusé : le journal n’accepte que Décision, Activité ou Coach (le type « Objectif » n’existe plus) ; note une Activité (ce qui vient d’être fait) ou une Décision (ce qui vient d’être décidé).';
 const SOC_DECISIONS = IDS_SOCIETES.map((id) => `« ${id}: <quoi> »`).join(' ou ');
 const TVA_IDS = IDS_SOCIETES.filter((id) => { const c = /** @type {any} */ (chiffresSociete(id)); return !!(c && c.tva && c.tva.assujettie === true); });
 export const DOC_CHIFFRES = /avis d.imp[ôo]t|d[ée]claration (de |des )?revenus|2042|revenus de g[ée]rant|imp[ôo]t sur le revenu/i;
@@ -106,7 +107,7 @@ export const OUTILS = [
     inputSchema: {
       type: 'object', required: ['type'],
       properties: {
-        type: { type: 'string', enum: ['Décision', 'Activité', 'Coach'] },
+        type: { type: 'string', enum: TYPES_JOURNAL },
         id: { type: 'string', description: 'Décision ou Activité déjà écrite à corriger.' },
         titre: { type: 'string' },
         resume: { type: 'string' },
@@ -118,8 +119,16 @@ export const OUTILS = [
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
       // RET7 (G51, C83) : plus d'« Objectif » au journal ; rien n'est écrit, les anciens restent tels quels dans Notion
-      if (a.type === 'Objectif') return { ok: false, erreur: OBJECTIF_RETIRE };
+      // seuls ces 3 types sont acceptés, au mot près (« objectif », « Objectifs »… refusés aussi)
+      if (!TYPES_JOURNAL.includes(a.type)) return { ok: false, erreur: OBJECTIF_RETIRE };
       const ds = journalDs();
+      // ligne à corriger lue AVANT tout effet : un ancien Objectif est refusé sans fermer aucune question
+      if (a.id) {
+        if (!/^[0-9a-f-]{32,36}$/i.test(a.id)) throw new Error('Identifiant invalide.');
+        const cur = await withRetry(() => notion('pages/' + a.id));
+        if (cleanId(cur.parent && cur.parent.data_source_id) !== cleanId(ds)) throw new Error('Cette ligne n’est pas dans le Journal Mon QG.');
+        if (/^objectif/i.test(sel((cur.properties || {}).Type).trim())) return { ok: false, erreur: OBJECTIF_RETIRE + ' Cet ancien objectif reste tel quel.' };
+      }
       // 04/12 (règle F) : les ids peuvent être ceux du guichet (cœur) ou d'anciennes questions du Coach (Notion)
       const ids = Array.isArray(a.regle_coach) ? a.regle_coach : [];
       const viaCoeur = await reglerParClaude({ ids, reponse: a.reponse || null, texte: a.type === 'Coach' ? '' : [a.titre, a.resume].filter(Boolean).join(' — ') });
@@ -140,10 +149,6 @@ export const OUTILS = [
       if (a.titre) props.Titre = { title: [{ text: { content: clip(a.titre) } }] };
       if (a.resume) props['Résumé'] = { rich_text: [{ text: { content: clip(a.resume) } }] };
       if (a.id) {
-        if (!/^[0-9a-f-]{32,36}$/i.test(a.id)) throw new Error('Identifiant invalide.');
-        const cur = await withRetry(() => notion('pages/' + a.id));
-        if (cleanId(cur.parent && cur.parent.data_source_id) !== cleanId(ds)) throw new Error('Cette ligne n’est pas dans le Journal Mon QG.');
-        if (sel((cur.properties || {}).Type) === 'Objectif') return avecCoach({ ok: false, erreur: OBJECTIF_RETIRE + ' Cet ancien objectif reste tel quel.' });
         await withRetry(() => notion('pages/' + a.id, 'PATCH', { properties: props }));
         return avecCoach({ ok: true, id: a.id, ligne: 'mise à jour' });
       }
