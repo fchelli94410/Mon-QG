@@ -226,16 +226,14 @@ export function estNewsletter({ entetes = [], sujet = '', apercu = '' } = {}) {
   return !TRANSACTIONNEL.test(`${sujet} ${String(apercu).slice(0, 300)}`);
 }
 
-// « Seuls les mails sans intérêt partent seuls ; sinon je dois les avoir lus. »
-// « Tâche cochée ou réponse envoyée : le mail est rangé la nuit suivante. »
+// 09/12 (Franck) : « tu ne tries plus rien qui soit dans la boîte de réception, sauf consigne contraire (comme les sans
+// intérêt) ». Un mail de la boîte, lu ou non, réglé ou non, y reste tant que Franck ne l'a pas mis lui-même dans
+// « À ranger » (ce dossier-là est toujours rangé par Mon QG). Seuls les mails sans intérêt sortent seuls.
+// Remplace le 28/11 « lu et réglé = rangé au passage suivant ».
 // Renvoie true si le mail peut quitter la boîte de réception maintenant.
-export function peutRanger(mail, { nuit = false, sansInteret = false, tacheOuverte = false, relanceOuverte = false } = {}) {
+export function peutRanger(mail, { sansInteret = false } = {}) {
   if (mail.drapeau === 'flagged') return false; // à suivre
-  if (tacheOuverte) return false; // une tâche liée reste à faire : le mail reste
-  if (sansInteret) return true; // expéditeur connu sans intérêt (règle permanente) : part tout de suite
-  if (!mail.lu) return false; // jamais un mail non lu
-  // 28/11 (Franck : « moins de 6 mails dans ma boîte ») : lu et réglé = rangé au passage suivant, plus besoin d'attendre la nuit
-  return true;
+  return !!sansInteret; // expéditeur connu sans intérêt (règle permanente) : part tout de suite ; tout le reste reste
 }
 
 // ---------- Tableau (façon Trello, demande de Franck du 27/11) ----------
