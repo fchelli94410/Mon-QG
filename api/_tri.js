@@ -379,7 +379,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   const dejaLus = await mailsDejaLus().catch(() => new Set()); // MAI4 (F-1) : mails déjà appliqués écartés AVANT de choisir les 25
   const nouveaux = aClasserCePassage(sansDejaLus(inbox.filter((m) => !estPub(m) && !estConnexion(m) && !moi(m) && !newsletters.has(m.id)), dejaLus), depuis);
   nouveaux.forEach((m, k) => { m.k = String(k + 1); });
-  let actions = 0, gemini = '—', pubsIA = 0, attentes = 0;
+  let actions = 0, gemini = '—', pubsIA = 0, attentes = 0, geminiOk = false;
   if (nouveaux.length) {
     // texte du mail (plus que l'aperçu de 3 lignes), sans le marquer comme lu
     await Promise.all(nouveaux.map((m) => gget(j.at, `/me/messages/${m.id}?$select=body`).then((d) => { m.texte = ((d.body || {}).content || '').slice(0, 3000); }).catch(() => {})));
@@ -461,11 +461,8 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       const bornes = [...[...rates.values()].map((t) => t - 1), ...(c.jusqua ? [Date.parse(c.jusqua)] : [])];
       L.etat.classeJusqua = bornes.length ? new Date(Math.min(...bornes)).toISOString() : nouveaux[nouveaux.length - 1].receivedDateTime;
       if (c.appliquer) await c.appliquer(nouveaux.filter((m) => c.out.some((x) => String(x && x.id) === m.k) && !rates.has(m.id))).catch((e) => console.warn('secours appliqué', e.message)); // pas réappliqués
-    } else gemini = `en attente (${(c && c.raison) || 'IA indisponible'})`;
-    // MAI4 (M-1) : Gemini remarche : les mails « à vérifier » sont relus et leur tâche complétée (date limite, échéance)
-    if (c && c.out && !/Claude|vérifier|déjà/.test(c.model)) await etape('relire à vérifier', 15000, () => relireAVerifier({ consigne: consigneTri(APPRIS.liste), completer: (mm, q, lim) => tacheDuMail(mm, q, /** @type {any} */ (lim)),
-      chercher: async (imid) => { const f = `internetMessageId eq '${String(imid).replace(/'/g, "''")}'`; const d = await gget(j.at, `/me/messages?$filter=${encodeURIComponent(f)}&$select=id,subject,from,receivedDateTime,bodyPreview,webLink&$top=1`); return (d.value || [])[0] || null; } })
-      .then((r) => { if (r.relus) console.log('tri : à vérifier relus', r.relus); }, (e) => console.warn('relire à vérifier', e.message))); // MAI4 : le tri reste OK, l'alerte « À savoir » dit le retard
+    } else gemini = `en attente (${(c && c.raison) || 'IA indisponible'})`; // MAI4 : le tri reste OK, l'alerte « À savoir » dit le retard
+    geminiOk = !!(c && c.geminiOk);
     const MOTS = { cree: 'ajouté', deplace: 'déplacé', annule: 'marqué annulé' };
     if (poses.length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
       Titre: { title: [{ text: { content: poses.length === 1 ? `Agenda : ${poses[0].titre} ${MOTS[poses[0].fait]} (${poses[0].quand})`.slice(0, 200) : `${poses.length} rendez-vous mis à jour dans l'agenda` } }] },
@@ -473,6 +470,12 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       'Résumé': { rich_text: [{ text: { content: poses.map((p) => `• ${p.titre} : ${MOTS[p.fait]}, ${p.quand}`).join('\n').slice(0, 1900) } }] }
     } })).catch((e) => console.warn('journal rdv', e.message));
   } else await noterRetard(null).catch((e) => console.warn('tri:retard', e.message)); // rien de nouveau : IA jamais appelée, retard effacé
+  // MAI4 (M-1) : mails « à vérifier » relus (2 au plus) et leur tâche complétée (date limite, échéance) ; aussi sans nouveau mail,
+  // jamais pendant la pause de Gemini ; budget borné par le temps qui reste (essai court si Gemini n'a pas encore marché)
+  await etape('relire à vérifier', 30000, () => relireAVerifier({ consigne: consigneTri(APPRIS.liste), completer: (mm, q, lim) => tacheDuMail(mm, q, /** @type {any} */ (lim)),
+    budgetMs: Math.min(geminiOk ? 15000 : 8000, 35000 - (Date.now() - debut)),
+    chercher: async (imid) => { const f = `internetMessageId eq '${String(imid).replace(/'/g, "''")}'`; const d = await gget(j.at, `/me/messages?$filter=${encodeURIComponent(f)}&$select=id,subject,from,receivedDateTime,bodyPreview,webLink&$top=1`); return (d.value || [])[0] || null; } })
+    .then((r) => { if (r.relus) console.log('tri : à vérifier relus', r.relus); }, (e) => console.warn('relire à vérifier', e.message)));
 
   // 09/11 (outil LMNP) : pièces jointes rangées seules dans OneDrive (avant tout déplacement) ; Indésirables et passage de la boîte
   // (COL15) : étape sortie dans api/_tri_pieces.js le 06/12 (plafond de lignes)

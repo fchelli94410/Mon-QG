@@ -147,6 +147,42 @@ test('MAI4 : un « à vérifier » relu plus tard (Gemini revenu) complète sa t
   assert.match(tri, /relireAVerifier\(\{[\s\S]*internetMessageId eq/);
 });
 
+test('MAI4 : relecture des « à vérifier » : 2 au plus, jamais pendant la pause, absent ou erreur = un essai, retiré après 3 essais ou 7 jours', async () => {
+  const b = base();
+  const entree = (id, le = new Date(T).toISOString()) => ({ id, recu: mails[0].receivedDateTime, le, essais: 0 });
+  b.kv.set('tri-ia:arelire', { '<a>': entree('A'), '<b>': entree('B'), '<c>': entree('C') });
+  const chercher = async (imid) => ({ ...mails[0], id: 'N' + imid });
+  const vus = []; let erreur = true;
+  const completer = async (m) => { vus.push(m.id); if (m.id === 'B' && erreur) throw new Error('écriture refusée'); };
+  // Gemini ne répond que pour le 1er mail (le 2e est absent de la réponse)
+  const fe = async (u, o2) => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify([{ id: '1', type: 'action', question: 'q' }]) }] } }] }) });
+  const r = await relireAVerifier({ consigne: 'C', base: b, chercher, completer, fe, cle: CLE, maintenant: T });
+  assert.deepEqual(r, { relus: 1, restent: 2 }, '2 au plus par passage');
+  assert.deepEqual(vus, ['A']);
+  assert.equal(b.kv.get('tri-ia:arelire')['<b>'].essais, 1, 'absent de la réponse = un essai');
+  // erreur pour un mail : seul ce mail compte un essai, l'autre est bien relu
+  const fe2 = async () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify([{ id: '1', type: 'action', question: 'q' }, { id: '2', type: 'action', question: 'q' }]) }] } }] }) });
+  const r2 = await relireAVerifier({ consigne: 'C', base: b, chercher, completer, fe: fe2, cle: CLE, maintenant: T });
+  assert.deepEqual(r2, { relus: 1, restent: 1 }); assert.equal(b.kv.get('tri-ia:arelire')['<b>'].essais, 2);
+  await relireAVerifier({ consigne: 'C', base: b, chercher, completer, fe: fe2, cle: CLE, maintenant: T });
+  assert.deepEqual(b.kv.get('tri-ia:arelire'), {}, '3e essai raté : retiré (la tâche « à vérifier » reste)');
+  // 7 jours : retiré au premier essai raté ; pendant la pause : rien n'est cherché
+  b.kv.set('tri-ia:arelire', { '<d>': entree('D', new Date(T - 8 * 86400e3).toISOString()) });
+  b.kv.set('tri-ia:etat', { morts: {}, pauseJusqua: new Date(T + 3600e3).toISOString() });
+  let cherches = 0;
+  assert.equal((await relireAVerifier({ consigne: 'C', base: b, chercher: async () => { cherches++; return null; }, completer, fe, cle: CLE, maintenant: T })).raison, 'Gemini en pause');
+  assert.equal(cherches, 0);
+  b.kv.set('tri-ia:etat', { morts: {} });
+  await relireAVerifier({ consigne: 'C', base: b, chercher: async () => null, completer, fe, cle: CLE, maintenant: T });
+  assert.deepEqual(b.kv.get('tri-ia:arelire'), {}, 'plus de 7 jours : retiré');
+  // drapeau geminiOk et relecture aussi sans nouveau mail, bornée par le temps qui reste
+  const c = await lireMails(mails, { consigne: 'C', base: base(), fe: async () => reponse(200), cle: CLE, maintenant: T });
+  assert.equal(c.geminiOk, true);
+  const src = readFileSync(new URL('../api/_tri.js', import.meta.url), 'utf8');
+  assert.match(src, /\} else await noterRetard\(null\)[^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*await etape\('relire à vérifier', 30000,/, 'relecture hors du bloc des nouveaux mails, marge 30 s');
+  assert.match(src, /budgetMs: Math\.min\(geminiOk \? 15000 : 8000, 35000 - \(Date\.now\(\) - debut\)\)/);
+});
+
 test('MAI4 : une fenêtre pleine de mails déjà appliqués laisse passer les récents (F-1)', async () => {
   const b = base();
   const vieux = Array.from({ length: 30 }, (_, i) => ({ id: 'V' + i, receivedDateTime: `2026-12-08T10:${String(i).padStart(2, '0')}:00Z` }));

@@ -142,7 +142,7 @@ const fe = (o) => o.fe || fetch;
  * VRAIMENT laissé 2 fois sans réponse devient une tâche « à vérifier » (forcée, même pour un expéditeur automatique) ; sa tâche
  * existe, il compte donc comme lu, et il est gardé « à relire » (internetMessageId) : Gemini le relit plus tard et complète
  * la tâche (date limite, échéance ; relireAVerifier). Les autres partent au secours Claude.
- * Rend { out, model, jusqua, premierNonLu, secoursRate, appliquer? } (out : [{ id: m.k, type, question, limite, rdv }])
+ * Rend { out, model, jusqua, premierNonLu, secoursRate, geminiOk?, appliquer? } (out : [{ id: m.k, type, question, limite, rdv }])
  * ou { out: null, raison, premierNonLu, secoursRate }. jusqua : borne de reprise (avant le plus ancien mail pas encore lu).
  * appliquer(mails) : à appeler par le tri avec les mails dont la tâche ou le classement est vraiment fait.
  * @param {any[]} mails du plus ancien au plus récent, chacun avec m.k
@@ -183,7 +183,7 @@ export async function lireMails(mails, o) {
   let raison = 'rien d’autre à lire';
   if (aLire.length) {
     const g = await essayerGemini(aLire, o, base, maintenant);
-    if (g.out) return { out: [...prets, ...g.out], model: prets.length ? `${g.model} + Claude (secours)` : g.model, appliquer, jusqua: null, premierNonLu: null, secoursRate: false };
+    if (g.out) return { out: [...prets, ...g.out], model: prets.length ? `${g.model} + Claude (secours)` : g.model, appliquer, jusqua: null, premierNonLu: null, secoursRate: false, geminiOk: true };
     raison = g.raison;
   }
   // Gemini indisponible : « à vérifier » forcé (sa tâche le rend visible) ; secours Claude pour les autres
@@ -200,22 +200,27 @@ export async function lireMails(mails, o) {
 }
 
 /**
- * M-1 : mails « à vérifier » relus quand Gemini remarche (5 au plus par passage) : retrouvés par internetMessageId (où qu'ils
+ * M-1 : mails « à vérifier » relus quand Gemini remarche (2 au plus par passage, jamais pendant sa pause) : retrouvés par internetMessageId (où qu'ils
  * soient, « À traiter » compris), lus par Gemini avec la même consigne, puis la tâche existante est complétée par tacheDuMail
  * appelé avec l'identifiant d'origine (même source : pas de 2e tâche ; échéance « echeance:outlook:… » créée une seule fois).
- * @param {{ consigne: string, chercher: (imid: string) => Promise<any>, completer: (m: any, question: string, limite: string | null) => Promise<any>, base?: any, maintenant?: number, fe?: any, cle?: string, modeles?: string[], budgetMs?: number }} o
+ * @param {{ consigne: string, chercher: (imid: string) => Promise<any>, completer: (m: any, question: string, limite: string | null) => Promise<any>, base?: any, maintenant?: number, fe?: any, cle?: string, modeles?: string[], budgetMs?: number, max?: number }} o
  */
 export async function relireAVerifier(o) {
   const maintenant = o.maintenant ?? Date.now();
   const base = o.base || await baseTri();
-  const rel = { ...(((await base.etats('tri-ia:')).arelire) || {}) };
-  const ids = Object.keys(rel).slice(0, 5);
+  const st = await base.etats('tri-ia:');
+  const rel = { ...(st.arelire || {}) };
+  const ids = Object.keys(rel).slice(0, o.max ?? 2); // 2 au plus par passage
   if (!ids.length) return { relus: 0 };
+  if (st.etat && st.etat.pauseJusqua && Date.parse(st.etat.pauseJusqua) > maintenant) return { relus: 0, restent: Object.keys(rel).length, raison: 'Gemini en pause' };
+  if ((o.budgetMs ?? 15000) < 2000) return { relus: 0, restent: Object.keys(rel).length, raison: 'plus de temps' };
+  // un essai de plus pour ce mail ; retiré après 3 essais ou 7 jours (la tâche « à vérifier » reste, rien n'est perdu)
+  const essai = (imid) => { rel[imid].essais = (rel[imid].essais || 0) + 1; if (rel[imid].essais >= 3 || maintenant - Date.parse(rel[imid].le || 0) >= JOURS_7) delete rel[imid]; };
   const trouves = [];
   for (const imid of ids) {
     const m = await o.chercher(imid).catch(() => null);
     if (m) trouves.push({ ...m, k: String(trouves.length + 1), imid });
-    else if (++rel[imid].essais >= 3) delete rel[imid]; // introuvable 3 fois (effacé par Franck) : la tâche reste, on arrête
+    else essai(imid); // introuvable (effacé par Franck)
   }
   let relus = 0;
   if (trouves.length) {
@@ -223,9 +228,11 @@ export async function relireAVerifier(o) {
     if (g.out) {
       for (const m of trouves) {
         const x = g.out.find((y) => String(y && y.id) === m.k);
-        if (!x) continue;
-        if (x.type === 'action') await o.completer({ ...m, id: rel[m.imid].id }, x.question || '', x.limite || null);
-        delete rel[m.imid]; relus++;
+        if (!x) { essai(m.imid); continue; } // retrouvé mais absent de la réponse : compte aussi
+        try {
+          if (x.type === 'action') await o.completer({ ...m, id: rel[m.imid].id }, x.question || '', x.limite || null);
+          delete rel[m.imid]; relus++;
+        } catch (e) { console.warn('relire à vérifier', e.message); essai(m.imid); } // une erreur ne refait pas tout le lot
       }
     }
   }
