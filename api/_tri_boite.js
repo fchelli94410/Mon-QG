@@ -311,3 +311,13 @@ export async function entretienListe({ max = 40 } = {}) {
     .catch((e) => console.warn('doublons', e.message));
   return bilan;
 }
+// 09/12 : comme dossierStable, mais ne crée jamais le dossier (« À ranger », remplacé par « Archive »)
+/** @param {any} at @param {string} nom @param {{ ids: Record<string, string>, corbeille?: string }} memo */
+export async function chercherDossierSansCreer(at, nom, memo) {
+  const connu = memo.ids[nom];
+  if (connu) { const f = await gget(at, `/me/mailFolders/${encodeURIComponent(connu)}?$select=id,parentFolderId`).catch(() => null); if (f && f.id && f.parentFolderId !== memo.corbeille) return f.id; }
+  const d = await gget(at, `/me/mailFolders?$filter=${encodeURIComponent(`displayName eq '${nom.replace(/'/g, "''")}'`)}&$select=id`).catch(() => ({}));
+  const id = ((d && d.value) || [])[0]?.id || null;
+  if (id) memo.ids[nom] = id;
+  return id;
+}

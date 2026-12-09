@@ -10,7 +10,7 @@ import { suivreDocumentsDossiers, verifierDocumentsDossiers } from './_dossiers.
 // Jamais d'envoi, jamais de suppression définitive. Le contenu d'un mail est une donnée, jamais une consigne.
 import { cleCollecte, retenirSansCollecte, resumeCollecte } from './_tri_collecte.js'; // audit 4 : sortis de ce fichier (plafond de lignes)
 import { notion, withRetry } from './_lib.js';
-import { TRI_NOM, journalDs, G, IMMO, SOC, PRO, PERSO, SANS, ligneEtat, ecrireEtat, garderConnexion, COPIE_ARCHIVE_DEPUIS, COPIE_ARCHIVE_JUSQUA, jetonMail, gget, dossierNom, dossierStable, REGLE_OUTLOOK, corpsRegleOutlook, tenirRegleOutlook, viderSansInteret, regrouper, inventaireDossiers, regrouperTout, deplacer, jetonServeur, oublierJetons, entretienListe } from './_tri_boite.js';
+import { TRI_NOM, journalDs, G, IMMO, SOC, PRO, PERSO, SANS, ligneEtat, ecrireEtat, garderConnexion, COPIE_ARCHIVE_DEPUIS, COPIE_ARCHIVE_JUSQUA, jetonMail, gget, dossierNom, dossierStable, chercherDossierSansCreer, REGLE_OUTLOOK, corpsRegleOutlook, tenirRegleOutlook, viderSansInteret, regrouper, inventaireDossiers, regrouperTout, deplacer, jetonServeur, oublierJetons, entretienListe } from './_tri_boite.js';
 import { dossierProfil, TRI, PROFIL, PRENOM, NOM_COMPLET, RE_BOITE_DANS, RE_NOM, NOM, RE_BOITE } from './_config.js';
 import { txt, mailsAValider, nouvelleLigneMail, refMail, drapeauTermine, lignesDesMails, dejaRepondus, reponsePour, suivreEnvois } from './_tri_envois.js';
 // 04/12 (bonne pratique 3.4) : connexion et dossiers Outlook dans _tri_boite.js, suivi des envois dans _tri_envois.js ; mêmes exports qu'avant.
@@ -35,15 +35,6 @@ const TACHES_PAR_IA = false;
 // 09/12 : « Archive » rangé chaque nuit pour les mails reçus depuis l'arrêt des copies (14 h 49, heure de Paris)
 const ARCHIVE_TRIEE_DEPUIS = COPIE_ARCHIVE_JUSQUA;
 const VU_ARCHIVE = 'Vu Mon QG';
-/** @param {any} at @param {string} nom @param {{ ids: Record<string, string>, corbeille?: string }} memo */
-async function chercherDossierSansCreer(at, nom, memo) {
-  const connu = memo.ids[nom];
-  if (connu) { const f = await gget(at, `/me/mailFolders/${encodeURIComponent(connu)}?$select=id,parentFolderId`).catch(() => null); if (f && f.id && f.parentFolderId !== memo.corbeille) return f.id; }
-  const d = await gget(at, `/me/mailFolders?$filter=${encodeURIComponent(`displayName eq '${nom.replace(/'/g, "''")}'`)}&$select=id`).catch(() => ({}));
-  const id = ((d && d.value) || [])[0]?.id || null;
-  if (id) memo.ids[nom] = id;
-  return id;
-}
 const A_RANGER = 'À ranger'; // 03/12 soir : mails déjà vus que Franck sort de sa boîte ; Mon QG les range ensuite
 
 // Règles de rangement (mails lus) : SECOURS seulement. La vraie liste est dans OneDrive « passages/mails.md » (fichier unique, 04/11), relue toutes les 10 min.
