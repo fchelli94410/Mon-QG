@@ -6,109 +6,213 @@ await import('../public/compta-ui.js');
 await import('../public/compta-papiers.js');
 const ui = globalThis.ComptaUI;
 const papiers = globalThis.ComptaVues.papiers;
+const listes = globalThis.ComptaVues.papiersListes;
 await import('../public/compta-comptable.js');
 const comptable = globalThis.ComptaVues.comptable;
+const texte = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+// Chiffre affiché dans la tuile k (D62).
+const tuile = (h, k) => (new RegExp(`data-pap="${k}"[^>]*><b[^>]*>([^<]*)</b>`).exec(h) || [])[1];
+// Contenu de la liste ouverte par la tuile k.
+const listeDe = (h, k) => (new RegExp(`data-pap-liste="${k}"[^>]*>([\\s\\S]*?)(?=<div class="pap-l"|<details class="pap-plus"|$)`).exec(h) || [])[1] || '';
 
-// Extraits minimaux de la forme réelle d'etat_lmnp / etat_gestion (valeurs fictives).
+// Extraits minimaux de la forme réelle d'etat_lmnp / etat_gestion (valeurs fictives, années inventées).
 const LMNP = {
-  calcule_le: '2026-12-09T03:11:19.868Z',
+  annee: 2031, calcule_le: '2031-12-09T03:11:19.868Z',
   total: { ok: 232, manque: 3, a_verifier: 0, a_venir: 33, introuvable: 4, a_classer: 2 },
   manquants: [
-    { document: 'Justificatifs des dépenses', periode: '2026-01', libelle: 'janv. (2)', ou: 'factures', debits: [{ montant: 1 }, { montant: 2 }] },
-    { document: 'Justificatifs des dépenses', periode: '2026-03', libelle: 'mars (1)', ou: 'factures', debits: [{ montant: 3 }] },
-    { document: 'Relevé banque <X>', periode: '2026', libelle: 'à jour au 26/10', ou: 'appli', debits: [] },
+    { document: 'Justificatifs des dépenses', periode: '2031-01', libelle: 'janv. (2)', ou: 'factures', debits: [{ cle: 'A|2031-01-08|15,88', date: '2031-01-08', montant: 15.88, libelle: '', compte: 'Banque A' }, { cle: 'B|2031-01-12|100,00', date: '2031-01-12', montant: 100, libelle: 'Prlv Syndic / Appel 1', compte: 'Banque B' }] },
+    { document: 'Justificatifs des dépenses', periode: '2031-03', libelle: 'mars (1)', ou: 'factures', debits: [{ cle: 'C|2031-03-02|500,00', date: '2031-03-02', montant: 500, libelle: ' / Ref 1', compte: 'Banque B' }] },
+    { document: 'Relevé banque <X>', periode: '2031', libelle: 'à jour au 26/10', ou: 'appli', debits: [] },
   ],
   a_classer: [{ bien: 'Bien A', fichier: 'Facture A.pdf' }, { bien: 'Bien B', fichier: 'Facture B.pdf' }],
-  doublons: [{ fichier: 'X.pdf', fournisseur: 'Fourn', montant: '169,25 €', statut: 'doublon possible', doublon_de: { nom: 'Y.pdf' } }, { fichier: 'Z.pdf', statut: 'tranché' }],
-  banque: {},
+  doublons: [{ id: 'ID1', cle: 'fic|ID1', fichier: 'X.pdf', fournisseur: 'Fourn', montant: '169,25 €', statut: 'doublon possible', doublon_de: { nom: 'Y.pdf' } }, { fichier: 'Z.pdf', statut: 'doublon' }],
+  banque: {
+    total: 40, parStatut: { 'justifié': 10, 'décidé': 5, 'sans facture': 22, 'à justifier': 3 },
+    enRetard: [{ cle: 'A|2031-01-08|15,88', date: '2031-01-08', montant: 15.88, libelle: 'Assurance habitation / x', statut: 'à justifier', compte: 'Banque A' }],
+    moisManquants: ['2031-02', '2031-10'],
+    comptesManquants: [{ compte: 'Banque C', mois: ['2031-02'] }, { compte: 'Banque D', mois: ['2031-10'], partiels: { '2031-10': { lu: [['2031-10-01', '2031-10-26']], manque: [['2031-10-27', '2031-10-31']] } } }],
+    nonLus: [{ compte: 'Banque C', nom: 'r1.pdf' }, { compte: 'Banque E', nom: 'r3.pdf' }],
+    etat: 'contrôle impossible', raison: 'relevé 2031-02 absent',
+    entrees: { total: 30, classees: 20, questions: [{ date: '2031-01-02', montant: 217.33, libelle: 'Virement' }, { date: '2031-02-02', montant: 10, libelle: 'Virement' }] },
+  },
 };
 const FCI = {
+  annee: 2031,
   total: { ok: 77, manque: 12, a_verifier: 7, a_venir: 18, introuvable: 0, a_classer: 5 },
   manquants: [
-    ...['01', '02', '03', '04', '05', '06', '07', '08', '09', '10'].map((m) => ({ groupe: 'Factures', document: 'Factures et justificatifs du mois', periode: `2026-${m}`, libelle: 'x', ou: 'factures du mois' })),
-    { document: 'Échéancier Urssaf', periode: '2026', libelle: '2026', ou: 'urssaf.fr' },
-    { document: 'Avis de couponnement', periode: '2026-10', libelle: 'oct.', ou: 'compte-titres' },
+    ...['01', '02', '03', '04', '05', '06', '07', '08', '09', '10'].map((m) => ({ groupe: 'Factures', document: 'Factures et justificatifs du mois', periode: `2031-${m}`, libelle: 'x', ou: 'factures du mois' })),
+    { document: 'Échéancier Urssaf', periode: '2031', libelle: '2031', ou: 'urssaf.fr' },
+    { document: 'Avis de couponnement', periode: '2031-10', libelle: 'oct.', ou: 'compte-titres' },
   ],
   a_classer: [{ groupe: 'Banque', fichier: 'Attestation.pdf' }],
-  banque: { facturesDevise: [{ fichier: 'Notion.pdf', devise: 'USD', statut: 'manque', raison: 'aucun débit proche' }, { fichier: 'Ok.pdf', statut: 'trouvé' }] },
-  fiches_pieces: { an: 2026, lisibles: 309, avec_fiche: 309 },
+  banque: {
+    total: 20, parStatut: { 'justifié': 2, 'décidé': 1, 'sans facture': 12, 'à justifier': 5 },
+    moisManquants: [], comptesManquants: [], etat: 'bloquant',
+    aJustifier: [
+      { cle: 'banque|512001|2031-01-05|46.14', date: '2031-01-05', montant: 46.14, libelle: 'Prlv Assureur / contrat', compte: '512001', sens: 'debit' },
+      { cle: 'banque|512001|2031-08-10|2409.60', date: '2031-08-10', montant: 2409.6, libelle: 'Virement Web Fournisseur', compte: '512001', sens: 'debit' },
+      { date: '2031-09-01', montant: 1, libelle: 'Frais', compte: '512001', sens: 'debit' },
+      { date: '2031-09-02', montant: 999, libelle: 'Entrée', compte: '512001', sens: 'credit' },
+    ],
+    facturesDevise: [{ fichier: 'Notion.pdf', devise: 'USD', statut: 'manque', raison: 'aucun débit proche' }, { fichier: 'Ok.pdf', statut: 'trouvé' }],
+    entrees: { total: 58, classees: 33, questions: [{ date: '2031-01-09', montant: 12.23, libelle: 'Ristourne' }] },
+    generique: { mois: { '2031-01': { couvert: true }, '2031-04': { couvert: true }, '2031-12': { couvert: false } } },
+  },
+  fiches_pieces: { an: 2031, lisibles: 309, avec_fiche: 309 },
 };
 const PERSO = {
+  annee: 2031,
   total: { ok: 7, manque: 0, a_verifier: 0, a_venir: 8, introuvable: 0, a_classer: 9 },
   manquants: [], a_classer: [{ groupe: 'Impôts', fichier: 'Axa.pdf' }],
   documents_impot_a_lire: [{ nom: 'a.pdf', an: 2022 }, { nom: 'b.pdf', an: 2025 }, { nom: 'c.pdf', an: 2021 }],
+  banque: { total: 690, parStatut: { 'justifié': 0, 'décidé': 83, 'sans facture': 607, 'à justifier': 0 }, moisManquants: ['2031-02'], comptesManquants: [{ compte: 'Banque N', mois: ['2031-01', '2031-02', '2031-03'] }], nonLus: [], aJustifier: [], voirLmnp: { total: 258, aJustifier: 75, enRetard: 68 }, etat: 'contrôle impossible' },
 };
 const CHELSY = {
+  annee: 2031,
   total: { ok: 24, manque: 0, a_verifier: 0, a_venir: 19, introuvable: 0, a_classer: 1 },
-  a_classer: ['2026-01-12 - Tarification.pdf'],
-  doublons: [{ fournisseur: 'ETHICA', montant: '3877,92 €', date: '2026-09-08', statut: 'doublon possible' }],
-  banque: { facturesDevise: [{ fichier: 'Relevé de factures.pdf', devise: 'USD', statut: 'manque' }] },
+  manquants: [],
+  a_classer: ['2031-01-12 - Tarification.pdf'],
+  doublons: [{ fournisseur: 'ETHICA', montant: '3877,92 €', date: '2031-09-08', statut: 'doublon possible' }],
+  banque: { moisManquants: [], comptesManquants: [], aJustifier: [], facturesDevise: [{ fichier: 'Relevé de factures.pdf', devise: 'USD', statut: 'manque' }] },
   fiches_pieces: { lisibles: 238, avec_fiche: 238, sans_fiche: 0 },
 };
 
-test('papiers lmnp : recherche, gestes, compteurs, graphique par mois, attendus, à classer, doublons', () => {
+test('papiers lmnp : recherche, gestes, 3 chiffres égaux à leurs listes', () => {
   const h = papiers({ id: 'lmnp', nom: 'L' }, LMNP, ui);
   assert.match(h, /<a href="\/pieces\?domaine=lmnp"/);
   assert.match(h, /data-action="scanner"/);
   assert.match(h, /data-action="deposer"/);
   assert.match(h, /au 09\/12/);
-  assert.match(h, /<b style="color:#2E9E62">232<\/b><span>reçus/);
-  assert.match(h, /introuvables/);
-  assert.ok(!h.includes('à vérifier</span>'), 'case à zéro retirée quand il y a 6 cases');
-  assert.match(h, /Dépenses à justifier · 3/);
-  assert.match(h, /<em>2<\/em>.*janv\./);
-  assert.match(h, /Papiers attendus · 3/);
-  assert.match(h, /2 mois : janv\., mars/);
-  assert.match(h, /à jour au 26\/10/);
-  assert.match(h, /Relevé banque &lt;X&gt;/, 'texte échappé');
-  assert.match(h, /Facture A/);
-  assert.match(h, /Doublon possible · 1/);
-  assert.ok(!h.includes('Z<'), 'doublon tranché non montré');
+  // 1 case sans lignes de relevé + 2 relevés (Banque C févr., Banque D oct.) + 2 mal lus = 5
+  assert.equal(tuile(h, 'manquants'), '5');
+  assert.equal(tuile(h, 'doublons'), '1');
+  assert.equal(tuile(h, 'depenses'), '3');
+  const L = listes({ id: 'lmnp' }, LMNP);
+  assert.equal(L.manquants.cases.length + L.manquants.releves.length + L.manquants.malLus.length, L.manquants.n);
+  assert.equal(L.depenses.liste.length, L.depenses.n);
+  const m = texte(listeDe(h, 'manquants'));
+  assert.match(m, /Relevé banque &lt;X&gt;|Relevé banque <X>/);
+  assert.ok(!/Justificatifs des dépenses/.test(m), 'justificatifs de dépenses comptés au 3e chiffre, pas au 1er');
+  assert.match(m, /Relevé Banque C févr\./);
+  assert.match(m, /Relevé Banque D du 27\/10 au 31\/10/);
+  assert.match(m, /Relevé mal lu · Banque E r3 · à redéposer lisible/);
+  assert.match(listeDe(h, 'manquants'), /data-action="deposer"/);
+  const dp = texte(listeDe(h, 'depenses'));
+  assert.match(dp, /somme des 3 lignes −615,88 €/);
+  assert.match(dp, /Assurance habitation/, 'libellé vide repris de la même ligne (même clé) dans enRetard');
+  assert.match(dp, /Ref 1/, 'libellé commençant par « / » : premier morceau non vide');
+  assert.match(listeDe(h, 'depenses'), /data-pap-dec="perso" data-pap-ent="lmnp" data-pap-an="2031" data-pap-cle="A\|2031-01-08\|15,88"/);
+  assert.doesNotMatch(listeDe(h, 'depenses'), /data-pap-dec="sansfacture"/, 'pas de décision « sans facture » pour la location meublée (aucune route)');
+  const db = listeDe(h, 'doublons');
+  assert.match(db, /op=pieces-ouvrir&amp;id=ID1|op=pieces-ouvrir&id=ID1/);
+  assert.match(db, /data-pap-dec="doublon"[^>]*data-pap-cle="fic\|ID1"/);
+  assert.match(db, /data-pap-dec="pasdoublon"/);
+  assert.ok(!db.includes('>Z<'), 'doublon sûr (déjà compté une fois) non montré');
+  assert.match(h, /data-pap-liste="manquants" hidden/, 'listes fermées au départ');
 });
 
-test('papiers fci : périodes regroupées, factures en devise, lecture des fiches', () => {
+test('plus de détails : contrôle, mois après mois, entrées, toutes les lignes, cases, à classer (repliés)', () => {
+  const h = papiers({ id: 'lmnp', nom: 'L' }, LMNP, ui);
+  assert.match(h, /<details class="pap-plus">/);
+  const d = texte(h.slice(h.indexOf('pap-plus')));
+  assert.match(d, /Contrôle des relevés : contrôle impossible relevé févr\. 2031 absent/);
+  assert.match(d, /Mois après mois/);
+  assert.match(d, /Mars .*1 sans papier/);
+  assert.match(d, /Entrées d’argent à expliquer 2/);
+  assert.match(d, /somme des 2 lignes à expliquer \+227,33 €/);
+  assert.match(d, /Toutes les lignes du relevé 40/);
+  assert.match(d, /pas besoin de facture \(règle\) 22/);
+  assert.match(d, /232 reçues · 3 en manque/);
+  assert.match(d, /Facture A/);
+});
+
+test('société : décisions perso et sans facture par la route gestion, crédits ignorés, clé absente = ancienne page', () => {
   const h = papiers({ id: 'fci', nom: 'F' }, FCI, ui);
-  assert.match(h, /10 mois, janv\. à oct\./);
-  assert.match(h, /Papiers attendus · 12/);
-  assert.match(h, /à vérifier/);
-  assert.ok(!h.includes('introuvables'));
-  assert.ok(!h.includes('Dépenses sans justificatif'));
+  assert.equal(tuile(h, 'manquants'), '12');
+  assert.equal(tuile(h, 'doublons'), '0');
+  assert.equal(tuile(h, 'depenses'), '3');
+  assert.match(texte(listeDe(h, 'manquants')), /Factures et justificatifs du mois \(10\) Factures · 10 mois, janv\. à oct\./);
+  const dp = listeDe(h, 'depenses');
+  assert.match(dp, /data-pap-dec="sansfacture" data-pap-ent="fci"/);
+  assert.match(dp, /data-pap-dec="perso" data-pap-ent="fci"/);
+  assert.match(dp, /data-action="ancien"/, 'ligne sans clé : ancienne page');
+  assert.ok(!/999,00/.test(texte(dp)), 'une entrée (crédit) n’est pas une dépense');
   assert.match(h, /Factures en devise sans débit trouvé · 1/);
-  assert.match(h, /Notion/);
-  assert.ok(!h.includes('Ok<'));
   assert.match(h, /309 sur 309/);
+  assert.equal(globalThis.ComptaVues.papiersDecisions.sansfacture.startsWith('sans facture'), true);
 });
 
-test('papiers perso et chelsy : impôts à relire, à classer en texte, doublon daté', () => {
-  const p = papiers({ id: 'perso', nom: 'P' }, PERSO, ui), pc = comptable({ id: 'perso', nom: 'P' }, PERSO, ui); // D57 : impôts dans Bilan comptable
+test('perso : dépenses traitées avec la location meublée, relevés manquants comptés par mois', () => {
+  const h = papiers({ id: 'perso', nom: 'P' }, PERSO, ui);
+  assert.equal(tuile(h, 'depenses'), '75');
+  assert.match(listeDe(h, 'depenses'), /data-ent="lmnp"/);
+  assert.equal(tuile(h, 'manquants'), '3');
+  assert.match(texte(listeDe(h, 'manquants')), /Relevés \(3\) Banque N janv\., févr\., mars/);
+  const pc = comptable({ id: 'perso', nom: 'P' }, PERSO, ui); // D57 : impôts dans Bilan comptable
   assert.match(pc, /Papiers d’impôts à relire · 3/);
   assert.match(pc, /revenus 2021 à 2025/);
-  assert.doesNotMatch(p, /Papiers d’impôts/);
-  assert.ok(!p.includes('Papiers attendus'));
-  const c = papiers({ id: 'chelsy', nom: 'C' }, CHELSY, ui);
-  assert.match(c, /2026-01-12 - Tarification/);
-  assert.match(c, /ETHICA · 3877,92 € · 08\/09\/2026/);
-  assert.match(c, /Factures en devise sans débit trouvé · 1/);
+  assert.doesNotMatch(h, /Papiers d’impôts/);
 });
 
-test('papiers : d vide ou absent ne plante pas et le dit', () => {
+test('chelsy : doublon sans clé = réponse dans l’ancienne page, à classer en texte', () => {
+  const c = papiers({ id: 'chelsy', nom: 'C' }, CHELSY, ui);
+  assert.equal(tuile(c, 'doublons'), '1');
+  assert.match(c, /ETHICA · 3877,92 € · 08\/09\/2031/);
+  assert.doesNotMatch(listeDe(c, 'doublons'), /data-pap-dec/);
+  assert.match(c, /2031-01-12 - Tarification/);
+  assert.equal(tuile(c, 'manquants'), '0');
+});
+
+test('champ absent : « à vérifier », jamais un 0 inventé ; rien ne plante', () => {
   for (const d of [{}, null, undefined, { total: {}, banque: null, manquants: null }]) {
     const h = papiers({ id: 'fci' }, d, ui);
     assert.match(h, /href="\/pieces(\?domaine=[a-z]+)?"/);
-    assert.match(h, /à vérifier/);
+    assert.equal(tuile(h, 'manquants'), 'à vérifier');
+    assert.equal(tuile(h, 'depenses'), 'à vérifier');
+    assert.ok(!/NaN|undefined/.test(h));
   }
+  assert.equal(tuile(papiers({ id: 'x' }, {}, ui), 'doublons'), 'à vérifier');
+  // catalogue lu mais état des relevés absent : à vérifier (les relevés manquants ne sont pas comptés pour 0)
+  assert.equal(tuile(papiers({ id: 'x' }, { total: {}, manquants: [], banque: { aJustifier: [] } }, ui), 'manquants'), 'à vérifier');
+  assert.equal(tuile(papiers({ id: 'x' }, { total: {}, manquants: [], banque: { aJustifier: [] } }, ui), 'depenses'), '0');
 });
 
-test('lecture des papiers : papiers de locataire et illisibles comptés à part, total recoupé', async () => {
-  const h = (await import('node:module')).createRequire(import.meta.url) && globalThis.ComptaVues.papiers({ id: 'x', nom: 'X' }, { fiches_pieces: { lisibles: 972, avec_fiche: 911, sans_fiche: 17, proteges: 43, illisibles: 1 } }, globalThis.ComptaUI);
-  const t = h.replace(/<[^>]+>/g, ' ');
+test('texte venu des données échappé', () => {
+  const d = { annee: 2031, total: {}, manquants: [{ document: '<b>x</b>', periode: '2031-01' }], banque: { etat: '<b>x</b>', comptesManquants: [{ compte: '<i>c</i>', mois: ['2031-01'] }], moisManquants: ['2031-01'], aJustifier: [{ cle: 'banque|512001|2031-01-01|1.00"><x', date: '2031-01-01', montant: 1, libelle: '<script>', compte: '<u>' }] } };
+  const h = papiers({ id: 'fci' }, d, ui);
+  assert.ok(!/<script>|<i>c<\/i>|<b>x<\/b>|<u>|"><x/.test(h));
+});
+
+test('lignes mal lues : montant marqué à vérifier sur le relevé', () => {
+  const d = { annee: 2026, total: {}, manquants: [], calcule_le: '2026-12-09T10:00:00Z', banque: { moisManquants: [], comptesManquants: [], aJustifier: [{ cle: 'k1', date: '2026-11-02', montant: 10, libelle: 'X' }, { cle: 'k2', date: '2026-11-03', montant: 5, libelle: 'Y' }], enRetard: [{ cle: 'k1', date: '2026-11-02', montant: 10, question: 'ligne du relevé mal lue' }], generique: { mois: { '2026-11': { couvert: false }, '2026-12': { couvert: false } } } } };
+  const h = papiers({ id: 'x', nom: 'X' }, d, ui), t = texte(listeDe(h, 'depenses'));
+  assert.match(t, /Ligne mal lue/);
+  assert.match(t, /montant à vérifier sur le relevé/);
+  assert.match(texte(h), /Nov\. relevé manquant · 2 sans papier, dont 1 mal lue/);
+  // relevé de novembre (mois fini, non lu) compté dans les papiers manquants ; décembre (en cours) non
+  assert.equal(tuile(h, 'manquants'), '1');
+  assert.match(texte(listeDe(h, 'manquants')), /Relevé · compte non précisé nov\./);
+});
+
+test('lecture des papiers : papiers de locataire et illisibles comptés à part, total recoupé', () => {
+  const h = papiers({ id: 'x', nom: 'X' }, { fiches_pieces: { lisibles: 972, avec_fiche: 911, sans_fiche: 17, proteges: 43, illisibles: 1 } }, ui);
+  const t = texte(h);
   assert.match(t, /911 sur 928/);
   assert.match(t, /17 sans fiche · 43 papiers de locataire \(jamais lus\) · 1 illisible/);
   assert.doesNotMatch(t, /total à vérifier/);
 });
 
 test('lecture des papiers : un nombre absent n’est jamais pris pour 0', () => {
-  const t = globalThis.ComptaVues.papiers({ id: 'x', nom: 'X' }, { fiches_pieces: { lisibles: 10, avec_fiche: 10 } }, globalThis.ComptaUI).replace(/<[^>]+>/g, ' ');
+  const t = texte(papiers({ id: 'x', nom: 'X' }, { fiches_pieces: { lisibles: 10, avec_fiche: 10 } }, ui));
   assert.doesNotMatch(t, /0 sans fiche/);
   assert.match(t, /à vérifier/);
+});
+
+test('liste ouverte gardée au nouveau rendu (relecture en direct)', () => {
+  globalThis.ComptaVues._papOuvert = 'depenses';
+  try {
+    const h = papiers({ id: 'fci' }, FCI, ui);
+    assert.match(h, /data-pap-liste="depenses">/);
+    assert.match(h, /data-pap-liste="manquants" hidden/);
+  } finally { globalThis.ComptaVues._papOuvert = null; }
 });

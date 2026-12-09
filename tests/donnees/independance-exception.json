@@ -159,7 +159,6 @@
   "public/compta-accueil.js",
   "public/compta-agenda.js",
   "public/compta-bilan.js",
-  "public/compta-comptes.js",
   "public/compta-papiers.js",
   "public/compta-ui.js",
   "public/compta.css",
