@@ -11,16 +11,24 @@ import { texteDoute, estMoi } from '../_fermeture.js';
 import { estMonNom, PRENOM } from '../_config.js';
 import { vueAccueil, manqueAccueil } from './accueilVue.js';
 import { lienAOuvrir } from './lienQuestion.js';
+import { lectureCoeur as lectureCoeurSync } from './copieNotion.js';
 import { evenementParis, heureParis } from './rdvJour.js';
 import { tableau, programme, maJournee, codeOrdre, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
 // Synchronisation de transition avec Notion, en arrière-plan, au plus une fois toutes les 10 minutes par serveur.
 let derniereSynchro = 0;
 async function synchroNotion(c) {
-  const { lireNotionPourTransfert } = await import('./notion.js');
-  const { synchroniser } = await import('./transfert.js');
-  const donnees = await lireNotionPourTransfert();
-  const bilan = await synchroniser(c, donnees);
+  // RET3 (C91, G1 de la 2e relecture) : temps 1 = synchro Notion → cœur EXACTEMENT comme avant (les dominos de _cascade et de
+  // public/dominos.js, écrits dans Notion, reviennent ainsi dans le cœur) ; arrêtée seulement en temps 2 (copie coupée), quand le
+  // cœur appliquera lui-même les dominos. Le filet des brouillons ci-dessous continue toujours.
+  const { sansNotion, COUPEE } = await import('./copieNotion.js');
+  /** @type {any} */
+  let bilan = { notion: COUPEE };
+  if (!sansNotion()) {
+    const { lireNotionPourTransfert } = await import('./notion.js');
+    const { synchroniser } = await import('./transfert.js');
+    bilan = await synchroniser(c, await lireNotionPourTransfert());
+  }
   // filet de sécurité : brouillons de Claude liés à une tâche et envoyés sans que l'alerte d'Outlook soit arrivée
   try {
     const { jetonServeur } = await import('../_tri.js');
@@ -37,6 +45,8 @@ export function synchroSiBesoin(c, { attendre = (p) => p } = {}) {
   return 'lancee';
 }
 
+// F4 (2e relecture RET3) : l'erreur nomme la source vraiment lue (cœur en lecture du cœur, Notion sinon)
+const source = () => (lectureCoeurSync() ? 'Cœur' : 'Notion');
 const MAX_QUESTIONS = 1; // 03/12 (Franck) : UNE seule question à la fois sur l'accueil (remplace Q5 « 3 au plus »)
 
 // Lecture des projets et idées (Notion). Remplaçables dans les tests.
@@ -261,7 +271,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   }
   if (vue === 'projets' || vue === 'dossiers') {
     let erreur = null;
-    const [projets, objectifs, taches, relances] = await Promise.all([(lecteurs.projets)().catch((e) => { erreur = `Notion : ${e.message}`; return null; }), c.base.etats('objectif:').catch(() => ({})), c.base.lire('qg_taches'), c.base.lire('qg_relances')]);
+    const [projets, objectifs, taches, relances] = await Promise.all([(lecteurs.projets)().catch((e) => { erreur = `${source()} : ${e.message}`; return null; }), c.base.etats('objectif:').catch(() => ({})), c.base.lire('qg_taches'), c.base.lire('qg_relances')]);
     // DOS2, DOS3 (spec É5, § 4.6) : 3 groupes, une barre par dossier ; « projets » (liste simple) gardé pour les anciens appels
     const { grouperDossiers } = await import('./dossiersVue.js');
     if (projets) await (await import('./ligneInfos.js')).retenirNoms(c.base, projets); // noms des dossiers sur les lignes de l'accueil
@@ -269,7 +279,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   }
   if (vue === 'idees') {
     let erreur = null;
-    const idees = await (lecteurs.idees)().catch((e) => { erreur = `Notion : ${e.message}`; return null; });
+    const idees = await (lecteurs.idees)().catch((e) => { erreur = `${source()} : ${e.message}`; return null; });
     return { aujourdhui: auj, idees, erreur };
   }
   // vue « jour » (accueil) : rendez-vous, à faire, questions, données manquantes

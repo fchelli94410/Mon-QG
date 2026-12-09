@@ -3,6 +3,7 @@
 //   l'id du mail est noté dans la colonne « Id Outlook » de la tâche ; cocher la tâche dans l'appli passe le mail « terminé ».
 // - « Retirer » : la ligne sort de la liste Mails ; le mail reste rangé dans Outlook. Rien n'est jamais supprimé.
 import { notion, withRetry } from './_lib.js';
+import { sansNotion, lectureCoeur } from './_coeur/copieNotion.js'; // RET3 (G54, C91) : copie Notion coupée = tâches des mails dans le cœur seul
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { ajouterJours, ecartJours } from './_coeur/dates.js';
@@ -125,7 +126,7 @@ export async function tacheDuMail(m, action, limite = null) {
     echeance = e && e.relance ? e.relance.id : null;
   }
   if (r.raison === 'meme_source') return { deja: true, id: r.tache.id, ...(echeance ? { echeance } : {}) };
-  const copie = await copieNotionDuMail(m, action, plan.date).catch((e) => { console.warn('copie Notion du mail', e.message); return null; });
+  const copie = sansNotion() ? null : await copieNotionDuMail(m, action, plan.date).catch((e) => { console.warn('copie Notion du mail', e.message); return null; });
   if (copie && copie.id && r.action === 'cree') await QG.lierNotion('qg_taches', r.tache.id, copie.id);
   return { id: r.tache.id, ...(r.raison === 'groupe' ? { groupe: r.tache.nb_groupe } : {}), ...(echeance ? { echeance } : {}) };
 }
@@ -171,7 +172,7 @@ export async function mailsAvecTache() {
   const QG = await import('./_coeur/claude.js');
   if (QG.actif()) {
     for (const t of await QG.k().base.lire('qg_taches', { statut: 'ouverte' })) if (String(t.source_id || '').startsWith('outlook:')) out.add(t.source_id.slice(8));
-    await mailsAvecTacheNotion(out).catch((e) => console.warn('mails avec tâche (copie Notion)', e.message));
+    if (!lectureCoeur()) await mailsAvecTacheNotion(out).catch((e) => console.warn('mails avec tâche (copie Notion)', e.message)); // RET3 : cœur seul
     return out;
   }
   return mailsAvecTacheNotion(out);
@@ -217,7 +218,7 @@ export async function cocherTachesRepondues(at, { max = 15 } = {}) {
     for (const t of lot) {
       if (!(await verifierMail(at, t.source_id.slice(8)).catch(() => false))) continue;
       await QG.k().terminerTache(t.id);
-      if (t.notion_id) { const { modifierItem } = await import('./_cascade.js'); await modifierItem(t.notion_id, { archived: true, faitLe: dayParis(new Date()) }).catch((e) => console.warn('copie Notion tâche mail', e.message)); }
+      if (t.notion_id && !sansNotion()) { const { modifierItem } = await import('./_cascade.js'); await modifierItem(t.notion_id, { archived: true, faitLe: dayParis(new Date()) }).catch((e) => console.warn('copie Notion tâche mail', e.message)); }
       faites.push(t.titre);
     }
     return faites;
@@ -261,7 +262,7 @@ export async function retirerMail(at, id) {
 export async function garderMail(at, id, tacheId) {
   const cats = await categories(at, id);
   await patch(at, id, { flag: { flagStatus: 'flagged' }, categories: avecCategorie(cats, CAT_TACHE, [CAT_RETIRE]) });
-  if (tacheId) {
+  if (tacheId && !sansNotion()) { // RET3 : plus de colonne « Id Outlook » écrite dans Notion
     await withRetry(() => notion('pages/' + tacheId, 'PATCH', { properties: { 'Id Outlook': { rich_text: [{ text: { content: String(id).slice(0, 1900) } }] } } }));
   }
 }

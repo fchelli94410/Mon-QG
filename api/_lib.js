@@ -155,7 +155,7 @@ export async function notion(path, method = 'GET', body) {
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const err = Object.assign(new Error(data.message || ('Notion ' + r.status)), { status: r.status, code: data.code });
+    const err = Object.assign(new Error(data.message || ('Notion ' + r.status)), { status: r.status, code: data.code, ...(r.status === 429 ? { retryAfter: r.headers && typeof r.headers.get === 'function' ? r.headers.get('retry-after') : null } : {}) });
     throw err;
   }
   // 17/11 : chaque page écrite par Mon QG part tout de suite dans l'index (mémoire), sans relecture ni attente
