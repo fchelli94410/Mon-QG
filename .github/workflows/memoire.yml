@@ -6,6 +6,7 @@ name: Mémoire totale (mails, Notion, OneDrive)
 on:
   schedule:
     - cron: '7 0-21/3 * * *' # 08/12 (G58) : toutes les 3 h de 0 h à 21 h UTC ; le passage de 0 h (7 h en Thaïlande) prépare les relances du jour
+    - cron: '7 21 * * *' # 09/12 (MES2 T6, C93) : seulement le job ecran-t6, une fois par jour (la mémoire passe déjà par la ligne du dessus)
   workflow_dispatch:
 permissions:
   id-token: write
@@ -15,6 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   synchro:
+    if: github.event.schedule != '7 21 * * *' # la ligne T6 ne relance pas la mémoire (déjà passée à 21 h par la 1re ligne)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -60,31 +62,27 @@ jobs:
         run: |
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=retabli" --data-urlencode "robot=${{ github.workflow }}" || true
-  # 09/12 (MES2 T6, C93) : APRÈS les compteurs (job à part, son propre délai : une lenteur du navigateur ne retarde ni ne coupe
-  # la mémoire ni les 7 autres compteurs), au dernier passage du jour seulement : l'accueil ouvert dans Chromium (robots/t6.mjs),
+  # 09/12 (MES2 T6, C93) : job à part, son propre délai (une lenteur du navigateur ne retarde ni ne coupe la mémoire ni les 7 autres
+  # compteurs), lancé UNE fois par jour par sa propre ligne cron (ou à la main), jamais aux 7 autres passages (coût : ~2 min par jour) ;
+  # les runs du groupe « memoire » passent l'un après l'autre ; l'ordre avec les compteurs n'importe pas (noterT6 et les compteurs
+  # gardent chacun la mesure de l'autre) : l'accueil ouvert dans Chromium (robots/t6.mjs),
   # téléphone 390 × 844, texte 100/150/200 %, servi par la vue jour en lecture pure (op vue-jour-lecture, jeton GitHub : aucun
   # secret à ajouter ; ni synchro, ni tri ni planifier des questions) ; toute autre requête de la page est coupée. Comptes seulement
   # dans le journal, jamais un titre ; dépôt par l'op mesures-nuit. Une panne ici ne fait jamais échouer la mémoire.
   ecran-t6:
     needs: synchro
-    if: always()
+    # condition au niveau du job : aux 7 autres passages, aucune machine n'est démarrée (relecture 2, M1)
+    if: always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 21 * * *')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - name: Heure du dernier passage
-        id: heure
-        run: |
-          if [ "${{ github.event_name }}" = "schedule" ] && [ $((10#$(date -u +%H))) -lt 21 ]; then echo "dernier=non" >> "$GITHUB_OUTPUT"; echo "pas le dernier passage du jour"; else echo "dernier=oui" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
-        if: steps.heure.outputs.dernier == 'oui'
         continue-on-error: true
       - uses: actions/setup-node@v4
-        if: steps.heure.outputs.dernier == 'oui'
         continue-on-error: true
         with:
           node-version: 22
       - name: T6, accueil dans le navigateur (lecture pure)
-        if: steps.heure.outputs.dernier == 'oui'
         continue-on-error: true
         timeout-minutes: 8
         working-directory: robots
@@ -92,7 +90,7 @@ jobs:
           npm install --no-audit --no-fund --silent && npx playwright install --with-deps chromium > /dev/null
           node t6.mjs "$RUNNER_TEMP/t6.json"
       - name: Noter T6 avec les compteurs de la nuit
-        if: always() && steps.heure.outputs.dernier == 'oui'
+        if: always()
         continue-on-error: true
         run: |
           # sans fichier, la raison est donnée : T6 « non mesuré », jamais un faux zéro

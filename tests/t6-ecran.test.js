@@ -124,6 +124,14 @@ test('T6 (F2) : noterT6 prend le jour du robot, ne touche pas aux autres compteu
   // déposée après minuit (Paris) : le jour reste celui de la vue mesurée ; une vraie mesure remplace une vraie mesure
   r = await noterT6({ base, brut: mesure({}, J), maintenant: Date.parse('2026-12-11T00:30:00Z') });
   assert.equal(r.jour, J); assert.equal(r.T6, true);
+  // jour du robot = jour mesuré − 1 (déposée le lendemain) : noté sur la veille, pas sur le jour mesuré (relecture 2, F1)
+  const lendemain = soir('2026-12-11');
+  assert.equal(jourMesure(lendemain), '2026-12-11');
+  r = await noterT6({ base, brut: mesure({ 200: taille(5, 0, 2) }, J), maintenant: lendemain });
+  assert.deepEqual([r.jour, r.T6, r.valeur], [J, false, 2]);
+  assert.equal(base.kv.get('mesures:jours').jours['2026-12-11'], undefined, 'rien noté sur le jour mesuré');
+  r = await noterT6({ base, brut: mesure({}, J), maintenant: lendemain });
+  assert.equal(r.jour, J);
   const lu = await lireMesures(base);
   assert.equal(lu.jours.find((x) => x.jour === J).T6.ok, true);
   // jour du robot trop ancien : « autre jour », noté sur le jour mesuré
@@ -161,7 +169,11 @@ test('T6 : ops robots et job ecran-t6 de memoire.yml (après les compteurs, sans
   const job = yml.slice(yml.indexOf('  ecran-t6:'));
   assert.ok(yml.indexOf('  ecran-t6:') > yml.indexOf('- name: Compteurs de la nuit'), 'job après les compteurs');
   assert.ok(/needs: synchro/.test(job) && /if: always\(\)/.test(job) && /timeout-minutes: 12/.test(job), 'job à part, son propre délai');
-  assert.ok(job.includes("if: steps.heure.outputs.dernier == 'oui'") && job.includes('continue-on-error: true'));
+  // coût (relecture 2, M1) : une ligne cron à elle, condition au niveau du JOB (aucune machine aux 7 autres passages)
+  assert.ok(yml.includes("- cron: '7 0-21/3 * * *'") && yml.includes("- cron: '7 21 * * *'"), 'cron de la mémoire inchangé, une ligne pour T6');
+  assert.ok(job.includes("if: always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 21 * * *')"));
+  assert.ok(yml.slice(yml.indexOf('  synchro:'), yml.indexOf('  ecran-t6:')).includes("if: github.event.schedule != '7 21 * * *'"), 'la ligne T6 ne relance pas la mémoire');
+  assert.ok(job.includes('continue-on-error: true'));
   assert.ok(job.includes('node t6.mjs') && job.includes('--data-urlencode "op=mesures-nuit" --data-urlencode "t6=$T6"') && job.includes('::add-mask::$JWT'));
   assert.ok(!/secrets\./.test(job), 'aucun secret');
   const robot = readFileSync(new URL('../robots/t6.mjs', import.meta.url), 'utf8');

@@ -64,6 +64,7 @@ export function releverLignes() {
     }
     return el.getClientRects().length > 0;
   };
+  // limite (C93) : un calque en pointer-events:none n'est pas vu (elementsFromPoint l'ignore aussi)
   const tombeSur = (el, r) => {
     const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
     if (x < 0 || y < 0 || x > larg || y > haut) return false;

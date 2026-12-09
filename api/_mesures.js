@@ -146,7 +146,7 @@ export async function noterT6({ base, brut, maintenant = Date.now() }) {
   let r = brut;
   if (typeof brut === 'string') { try { r = JSON.parse(brut); } catch { r = null; } }
   const jr = r && typeof r === 'object' ? String(r.jour || '') : '';
-  const jour = /^d{4}-dd-dd$/.test(jr) && jr <= jm && jr >= ajouterJours(jm, -1) ? jr : jm;
+  const jour = /^\d{4}-\d\d-\d\d$/.test(jr) && jr <= jm && jr >= ajouterJours(jm, -1) ? jr : jm;
   const t6 = t6DuRobot(brut, jour);
   const deja = await base.etats('mesures:');
   const avant = (deja.jours && deja.jours.jours) || {};

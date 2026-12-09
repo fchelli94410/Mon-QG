@@ -14,7 +14,9 @@ const entete = (y) => y.split('\n').filter((l) => l.startsWith('#')).join(' ');
 test('MAI3 : chaque robot prévu passe exactement aux heures de config/organisation.json', () => {
   const noms = Object.keys(ROBOTS).filter((k) => !k.startsWith('_'));
   assert.deepEqual(noms.sort(), ['memoire.yml', 'tri-mails.yml']);
-  for (const n of noms) assert.deepEqual(crons(lire('.github/workflows/' + n)), [ROBOTS[n]], n);
+  // C93 (MES2 T6) : memoire.yml a une 2e ligne, qui ne lance que le job ecran-t6 (la mémoire ne repasse pas : synchro sautée)
+  const enPlus = (n) => (n === 'memoire.yml' && ROBOTS._memoire_t6 ? [ROBOTS._memoire_t6] : []);
+  for (const n of noms) assert.deepEqual(crons(lire('.github/workflows/' + n)), [ROBOTS[n], ...enPlus(n)], n);
 });
 
 test('MAI3 : le tri couvre le matin en Thaïlande (passage à 0 h UTC = 7 h à Bangkok), le jour reste celui de Paris (G58)', () => {
