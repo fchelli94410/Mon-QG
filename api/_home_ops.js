@@ -11,14 +11,16 @@
 // pieces-fiche : fiche gardée d'un fichier (id ou morceau de nom), lecture seule, sans OneDrive (n° 2, 08/12 ; robot pieces.yml, entrée « fiche »).
 // tri-secours-liste, tri-secours-depot (09/12, MAI4) : secours du tri des mails par Claude (robot tri-claude.yml) quand Gemini
 //   est saturé : consigne et mails à lire, puis dépôt de la réponse, appliquée par le tri (api/_tri_secours.js). Sans OneDrive.
+// vue-jour-lecture, mesures-nuit (09/12, MES2 T6, C93) : vue « jour » en lecture pure pour le robot d'écran de nuit (robots/t6.mjs :
+//   ni synchro, ni tri ni planifier des questions), puis dépôt de sa mesure T6 (comptes seulement) dans les compteurs de la nuit. Sans OneDrive.
 // lmnp-pointage-sources, lmnp-pointage-depot : pointage bancaire LMNP (robot GitHub) : sources à pointer, puis dépôt du résultat.
 import { send as sendLib } from './_lib.js';
 
-export const OPS_ROBOTS = ['pieces', 'pieces-lent-liste', 'pieces-lent-url', 'pieces-lent-fiche', 'empreintes', 'pieces-taux', 'pieces-controle', 'export-mensuel', 'lmnp-pointage-sources', 'lmnp-pointage-depot', 'pieces-fiche', 'pieces-retirer', 'tri-secours-liste', 'tri-secours-depot'];
+export const OPS_ROBOTS = ['pieces', 'pieces-lent-liste', 'pieces-lent-url', 'pieces-lent-fiche', 'empreintes', 'pieces-taux', 'pieces-controle', 'export-mensuel', 'lmnp-pointage-sources', 'lmnp-pointage-depot', 'pieces-fiche', 'pieces-retirer', 'tri-secours-liste', 'tri-secours-depot', 'vue-jour-lecture', 'mesures-nuit'];
 
 /**
  * @param {string} op @param {any} req @param {any} res
- * @param {{ send?: any, vientDeGithub?: (req: any) => Promise<boolean>, jetonServeur?: (portee: string) => Promise<any>, pieces?: any, lmnp?: any, triSecours?: any }} [d]
+ * @param {{ send?: any, vientDeGithub?: (req: any) => Promise<boolean>, jetonServeur?: (portee: string) => Promise<any>, pieces?: any, lmnp?: any, triSecours?: any, lireVue?: any, noterT6?: any }} [d]
  */
 export async function opRobot(op, req, res, d = {}) {
   const debutRequete = Date.now(); // M3 (07/12) : début de la requête, budget de lecture des échéanciers
@@ -27,6 +29,8 @@ export async function opRobot(op, req, res, d = {}) {
   if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
   try {
     if (op.startsWith('tri-secours-')) { const r = await (d.triSecours || (await import('./_tri_secours.js'))).opSecours(op, req); return send(res, r.statut || 200, r); }
+    if (op === 'vue-jour-lecture') return send(res, 200, await (d.lireVue || (await import('./_coeur/api.js')).lireVue)('jour', {}, undefined, { lecture: true }));
+    if (op === 'mesures-nuit') return send(res, 200, await (d.noterT6 || (await import('./_mesures.js')).noterT6Serveur)(new URL(req.url, 'http://x').searchParams.get('t6')));
     if (op === 'pieces-fiche') { const q0 = new URL(req.url, 'http://x').searchParams; return send(res, 200, await (await import('./_pieces_taux.js')).ficheDuFichier({ id: q0.get('id') || '', nom: q0.get('nom') || '' })); }
     const jetonServeur = d.jetonServeur || (await import('./_tri.js')).jetonServeur;
     const q = new URL(req.url, 'http://x').searchParams;

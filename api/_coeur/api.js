@@ -198,9 +198,12 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
 let dernierTri = 0;
 // QUE5 (08/12) : plan = true (écran, Claude) → la file du jour, 5 questions par jour de Paris au plus (guichet.planifier) ;
 // plan = false (tri des mails) → toute la file vérifiée, sans rien compter.
-export async function fileQuestions(c, d = /** @type {any} */ (null), { force = false, notion = false, budgetMs = 4000, plan = false } = {}) {
+// C93 (MES2 T6) : lecture = true (robot d'écran de nuit) → la file rangée telle quelle, sans tri du guichet ni planifier (aucune écriture,
+// aucune question comptée comme montrée : QUE5 et T4 ne sont pas touchés).
+export async function fileQuestions(c, d = /** @type {any} */ (null), { force = false, notion = false, budgetMs = 4000, plan = false, lecture = false } = {}) {
   const dd = d || await donnees(c);
   const pres = (x) => presenter(x, dd);
+  if (lecture) return (await c.base.lire('qg_questions', { statut: 'ouverte' })).filter((x) => !pres(x).inutile).sort(c.guichet().rang);
   const fin = (file) => (plan ? c.guichet().planifier(file) : file);
   // DOS4 (spec § 4.6) : au tri des mails, une fois par jour, « On ajoute une étape ? » pour les dossiers sans étape depuis le 8e jour
   if (force && notion && !plan) await (await import('./dossiersVue.js')).poserQuestionsEtape(c, { projets: lecteurs.projets }).catch((e) => console.warn('dossiers sans étape', e.message));
@@ -216,9 +219,10 @@ export async function fileQuestions(c, d = /** @type {any} */ (null), { force = 
 }
 export const remettreTriAZero = () => { dernierTri = 0; };
 
-export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
+/** @param {string} vue @param {any} [params] @param {any} [c] @param {{ lecture?: boolean }} [o] lecture : robot d'écran (C93), sans tri ni planifier des questions */
+export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' }), { lecture = false } = {}) {
   const auj = jourParis();
-  const synchro = vue === 'jour' && params.attendre ? synchroSiBesoin(c, { attendre: params.attendre }) : null;
+  const synchro = vue === 'jour' && params.attendre && !lecture ? synchroSiBesoin(c, { attendre: params.attendre }) : null;
   if (vue === 'reglages') return { aujourdhui: auj }; // lot 7 (ECR20) : la page Réglages lit seulement l'appareil (qg_reglages)
   // DON1 (D3, 08/12) : base illisible = « je n'arrive pas à lire tes données » (écran entier), jamais une liste vide
   const d = await donnees(c).catch((e) => { throw Object.assign(new Error('Je n’arrive pas à lire tes données. Réessaie dans un moment.'), { manque: [{ source: 'D3', texte: 'Je n’arrive pas à lire tes données.' }], cause: e }); });
@@ -238,7 +242,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const sansQuestions = ['notes', 'mois', 'metriques', 'programme', 'projets', 'dossiers', 'idees'].includes(vue);
   const inv = sansQuestions ? null : await import('./inventaireDocs.js');
   const pDocs = inv ? inv.etatEnCache() : null; // DON2 : en parallèle de la file, gardé 10 min (jamais une attente de Graph à chaque geste)
-  const file = sansQuestions ? [] : await fileQuestions(c, d, { plan: true });
+  const file = sansQuestions ? [] : await fileQuestions(c, d, { plan: true, lecture });
   const montrees = file.slice(0, MAX_QUESTIONS), dq = { ...d, documents: inv && pDocs ? await inv.documentsPourVue(montrees, { lire: () => pDocs }) : null };
   const q = { questions: montrees.map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, dq) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS) };
   if (vue === 'questions') return { aujourdhui: auj, ...q }; // C90 (M-a) : la question du jour seule (guichet, QUE1, QUE5), pour « À savoir » d'une autre page

@@ -56,7 +56,7 @@ export function pairesSansQuestion(taches, questions, maintenant) {
 
 /**
  * Les 8 compteurs d'un jour (pur). Chaque compteur : { valeur, ok, detail } ; ok = critère tenu ce jour-là (null = mesuré ailleurs).
- * @param {{ taches?: any[], relances?: any[], questions?: any[], historique?: any[], robots?: any, prepares?: Record<string, any>, t6?: any }} d tables lues (historique : au moins ce jour ; prepares : marques REL6 par id ; t6 : compteur lu par t6DuRobot)
+ * @param {{ taches?: any[], relances?: any[], questions?: any[], historique?: any[], robots?: any, prepares?: Record<string, any>, t6?: any }} d tables lues (historique : au moins ce jour ; prepares : marques REL6 par id ; t6 : mesure d'écran déjà notée ce jour-là)
  * @param {string} jour AAAA-MM-JJ (Paris) @param {{ maintenant?: number }} [o]
  */
 export function compteursDuJour({ taches = [], relances = [], questions = [], historique = [], robots = null, prepares = {}, t6 = null }, jour, { maintenant = Date.parse(`${jour}T21:00:00Z`) } = {}) {
@@ -100,7 +100,7 @@ export function compteursDuJour({ taches = [], relances = [], questions = [], hi
     T4: c(reposees + pasClaires, reposees + pasClaires === 0, { affichees_en_meme_temps_max: 1, reposees, pas_claires: pasClaires, ...(motifsVus ? {} : { mesure: `motif « pas claire » : ${SANS_MOTIFS}` }) }),
     T5: c(nonPreparees + absentes, nonPreparees + absentes === 0, { relances_non_preparees: nonPreparees, dues_absentes: absentes }),
     // T6 : jamais calculé ici (C86 : la vue jour envoie toutes les tâches, « 0 cachée » serait toujours vrai) ; mesuré par le
-    // navigateur du robot de nuit (robots/t6.mjs, C93), lu par t6DuRobot ; sans mesure : non mesuré (ok null), jamais un faux zéro.
+    // navigateur du robot de nuit (robots/t6.mjs, C93), noté par noterT6 et gardé ici ; sans mesure : non mesuré (ok null), jamais un faux zéro.
     T6: t6 || c(null, null, { mesure: T6_SANS }),
     T7: c(rob ? rob.length : null, rob ? rob.length === 0 : null, rob ? { rouges: rob } : { mesure: 'état des robots non lu ce jour-là' }),
     T8: !motifsVus ? c(null, null, { mesure: SANS_MOTIFS, creees }) : c(pour100, pour100 === null ? corrections === 0 : pour100 <= 1, { corrections, creees })
@@ -114,7 +114,7 @@ const entier = (n) => Number.isInteger(n) && n >= 0;
  * Compteur T6 d'après le JSON du robot (comptes seulement). Tout ce qui n'est pas une mesure complète du bon jour
  * (absente, illisible, erreur, autre jour, taille manquante, aucune tâche à l'accueil) reste « non mesuré » (ok null).
  * valeur = pire des 3 tailles (tâches cachées + lignes qui sortent de l'écran) ; ok = valeur 0.
- * @param {any} brut texte JSON (paramètre t6 de la route) ou objet @param {string} jour AAAA-MM-JJ (Paris)
+ * @param {any} brut texte JSON (paramètre t6 de l'op mesures-nuit) ou objet @param {string} jour AAAA-MM-JJ (Paris)
  */
 export function t6DuRobot(brut, jour) {
   const sans = (mesure, plus = {}) => ({ valeur: null, ok: null, detail: { mesure, ...plus } });
@@ -131,6 +131,35 @@ export function t6DuRobot(brut, jour) {
   if (tailles.every((t) => p[t].taches === 0)) return sans('aucune tâche à l’accueil ce soir-là : rien à mesurer', { par_taille });
   const valeur = Math.max(...tailles.map((t) => p[t].cachees + p[t].coupees));
   return { valeur, ok: valeur === 0, detail: { mesure: 'navigateur, accueil en ligne, 390 × 844, texte 100/150/200 %', par_taille } };
+}
+
+/** T6 déjà mesuré (ok vrai ou faux) d'un jour gardé, sinon null. @param {any} j */
+const t6Garde = (j) => (j && j.T6 && j.T6.ok !== null && j.T6.ok !== undefined ? j.T6 : null);
+/**
+ * Dépôt de la mesure d'écran (op mesures-nuit, job « ecran-t6 » de memoire.yml, APRÈS les compteurs). Le jour est celui que le
+ * robot a lu dans la vue (s'il est aujourd'hui ou hier pour le jour mesuré), sinon le jour mesuré. Une mesure (verte ou rouge)
+ * déjà notée n'est jamais remplacée par « non mesuré ». Les 7 autres compteurs du jour ne sont pas touchés.
+ * @param {{ base: any, brut: any, maintenant?: number }} o
+ */
+export async function noterT6({ base, brut, maintenant = Date.now() }) {
+  const jm = jourMesure(maintenant);
+  let r = brut;
+  if (typeof brut === 'string') { try { r = JSON.parse(brut); } catch { r = null; } }
+  const jr = r && typeof r === 'object' ? String(r.jour || '') : '';
+  const jour = /^d{4}-dd-dd$/.test(jr) && jr <= jm && jr >= ajouterJours(jm, -1) ? jr : jm;
+  const t6 = t6DuRobot(brut, jour);
+  const deja = await base.etats('mesures:');
+  const avant = (deja.jours && deja.jours.jours) || {};
+  const garde = t6Garde(avant[jour]);
+  if (t6.ok === null && garde) return { ok: true, jour, garde: true, T6: garde.ok, raison: t6.detail.mesure };
+  const jours = garderTrente({ ...avant, [jour]: { ...(avant[jour] || { jour }), T6: t6 } }, jm);
+  await base.etatEcrire('mesures:jours', { maj: new Date(maintenant).toISOString(), jours });
+  return { ok: true, jour, T6: t6.ok, valeur: t6.valeur, ...(t6.ok === null ? { raison: t6.detail.mesure } : {}) };
+}
+/** op mesures-nuit (robot GitHub) : la mesure T6 du robot d'écran. @param {any} brut */
+export async function noterT6Serveur(brut) {
+  const base = await baseServeur();
+  return base ? noterT6({ base, brut }) : { ok: false, message: 'base pas branchée' };
 }
 
 /** Les 30 derniers jours jusqu'à `jour` compris (le 31e efface le 1er). @param {Record<string, any>} jours @param {string} jour */
@@ -157,9 +186,10 @@ export function resumeMesures(etats) {
 
 /**
  * MES2 : calcule les compteurs du jour et les range avec les 29 jours précédents (clé « mesures:jours », jamais de suppression).
- * @param {{ base: any, maintenant?: number, t6?: any }} o t6 : JSON du robot d'écran (robots/t6.mjs) ; absent = T6 non mesuré
+ * T6 n'est pas calculé ici : une mesure d'écran déjà notée ce jour-là (noterT6) est gardée, jamais réécrite en « non mesuré ».
+ * @param {{ base: any, maintenant?: number }} o
  */
-export async function mesuresNuit({ base, maintenant = Date.now(), t6 = null }) {
+export async function mesuresNuit({ base, maintenant = Date.now() }) {
   const jour = jourMesure(maintenant);
   const depuis = ajouterJours(jour, -31); // T5 : une relance due depuis longtemps a pu être préparée il y a des jours
   const [taches, relances, questions, historique, rob, deja, marques] = await Promise.all([
@@ -167,7 +197,7 @@ export async function mesuresNuit({ base, maintenant = Date.now(), t6 = null }) 
     base.lire('qg_historique', { quand: { gte: depuis } }), base.etats('robots:'), base.etats('mesures:'), base.etats(CLE_BROUILLON)
   ]);
   const prepares = Object.fromEntries(Object.entries(marques || {}).map(([k, v]) => [k.startsWith(CLE_BROUILLON) ? k.slice(CLE_BROUILLON.length) : k, v]));
-  const compteurs = compteursDuJour({ taches, relances, questions, historique, robots: rob.etat || null, prepares, t6: t6DuRobot(t6, jour) }, jour, { maintenant });
+  const compteurs = compteursDuJour({ taches, relances, questions, historique, robots: rob.etat || null, prepares, t6: t6Garde(((deja.jours && deja.jours.jours) || {})[jour]) }, jour, { maintenant });
   const avant = (deja.jours && deja.jours.jours) || {};
   const jours = garderTrente({ ...avant, [jour]: compteurs }, jour);
   const effaces = Object.keys(avant).filter((j) => !(j in jours));
@@ -241,12 +271,12 @@ export async function lireMesuresServeur() {
   return base ? lireMesures(base) : null;
 }
 
-/** Route op=garde quoi=mesures (robot memoire.yml, dernier passage du jour) : compteurs de la nuit puis tirage du mois. @param {{ t6?: any }} [o] t6 : JSON du robot d'écran */
-export async function mesuresServeur({ t6 = null } = {}) {
+/** Route op=garde quoi=mesures (robot memoire.yml, dernier passage du jour) : compteurs de la nuit puis tirage du mois. */
+export async function mesuresServeur() {
   const { coeurActif } = await import('./_coeur/robots.js');
   if (!coeurActif()) return { ok: false, message: 'base pas branchée' };
   const base = (await import('./_coeur/base.js')).baseSupabase();
-  const m = await mesuresNuit({ base, t6 });
+  const m = await mesuresNuit({ base });
   const t = /** @type {any} */ (await tirageDuMois({ base }).catch((e) => ({ fait: false, erreur: e.message })));
   return { ok: true, jour: m.jour, effaces: m.effaces.length, ratés: Object.entries(m.compteurs).filter(([, v]) => v && typeof v === 'object' && v.ok === false).map(([k]) => k), tirage: t.fait ? t.liste.length : t.raison || t.erreur };
 }

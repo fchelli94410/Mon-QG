@@ -135,9 +135,9 @@ test('MES2 : 31 nuits inventées → 30 jours gardés, le 31e efface le 1er, lis
   // l'outil Claude les renvoie (mon_journal) ; le robot de nuit les calcule au dernier passage du jour
   assert.match(readFileSync(new URL('../api/_outils_journee.js', import.meta.url), 'utf8'), /mesures: await mesuresP/);
   const y = readFileSync(new URL('../.github/workflows/memoire.yml', import.meta.url), 'utf8');
-  assert.match(y, /--data-urlencode "op=garde" --data-urlencode "quoi=mesures"/);
+  assert.match(y, /op=garde&quoi=mesures/);
   assert.match(y, /-lt 21 \]/, 'au dernier passage du jour (21 h UTC)');
-  assert.match(readFileSync(new URL('../api/home.js', import.meta.url), 'utf8'), /u\.get\('quoi'\) === 'mesures' \? await \(await import\('\.\/_mesures\.js'\)\)\.mesuresServeur\(\{ t6: u\.get\('t6'\) \}\)/);
+  assert.match(readFileSync(new URL('../api/home.js', import.meta.url), 'utf8'), /u\.get\('quoi'\) === 'mesures' \? await \(await import\('\.\/_mesures\.js'\)\)\.mesuresServeur\(\)/);
 });
 
 test('MES2 : résumé sur 30 jours (jours ratés, T8 sur l’ensemble)', () => {
