@@ -107,10 +107,12 @@ for (const vue of [{ width: 1903, height: 1000 }, { width: 1269, height: 900 }])
   await pg.locator(`.h8-col[data-jour="${cible}"]`).scrollIntoViewIfNeeded(); await pg.waitForTimeout(400);
   const de = await pg.locator('.h8-carte[data-id="t4"]').boundingBox();
   const vers = await pg.locator(`.h8-col[data-jour="${cible}"] .h8-cartes`).boundingBox();
+  if (process.env.DEBUG8) console.log("de", JSON.stringify(de), "vers", JSON.stringify(vers));
   await pg.mouse.move(de.x + 30, de.y + 15); await pg.mouse.down(); await pg.mouse.move(de.x + 50, de.y + 30, { steps: 3 });
   await pg.mouse.move(vers.x + 40, vers.y + 10, { steps: 12 }); await pg.mouse.up(); await pg.waitForTimeout(900);
   verifier((await monde.base.un('qg_taches', 'id', 't4')).date === cible, `${L} TAC11 : la carte glissée a la date du jour visé`);
   verifier(monde.journal.some((a) => a.action === 'glisser' && a.id === 't4' && a.jour === cible), `${L} TAC11 : action glisser envoyée`);
+  if (process.env.DEBUG8) console.log(JSON.stringify(monde.journal), await pg.evaluate(() => [document.body.className, document.querySelector(".h8-carte[data-id=t4]")?.outerHTML.slice(0, 200), [...document.querySelectorAll(".h8-col")].map((c) => c.dataset.jour + ":" + Math.round(c.getBoundingClientRect().x)).join(" ")]));
   // ECR26 : + Ajouter une carte
   await pg.click(`.h8-col[data-jour="${auj}"] [data-ajout]`); await pg.fill('.h8-form textarea', 'Carte inventée ajoutée'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(900);
   const nt = (await monde.base.lire('qg_taches')).find((t) => /Carte inventée ajoutée/i.test(t.titre));

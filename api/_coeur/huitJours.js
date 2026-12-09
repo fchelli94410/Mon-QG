@@ -187,13 +187,15 @@ export function colonneDe(t, r, auj) {
   const borne = r.genre === 'echeance' ? ajouterJours(auj, 1) : auj;
   return r.prochaine && r.prochaine <= borne ? auj : r.prochaine;
 }
-async function placerTout(c, ids, jour) {
-  for (const [i, x] of ids.entries()) {
+// 2e relecture DC09 : cartes lues en parallèle ; une échéance due ou en retard (GAR2, même règle que protegee de regles.js)
+// n'a jamais de place à la main et ne compte pas dans les places : trierListe la remet en tête, les autres gardent leur ordre.
+async function placerTout(c, ids, jour, auj) {
+  const lus = await Promise.all(ids.map(async (x) => {
     const tt = await c.base.un('qg_taches', 'id', x).catch(() => null);
-    if (tt) { if (tt.ordre !== codeOrdre(jour, i)) await c.ordonnerTache(x, codeOrdre(jour, i)); continue; }
-    const rr = await c.base.un('qg_relances', 'id', x).catch(() => null);
-    if (rr) await placerRelance(c.base, x, codeOrdre(jour, i));
-  }
+    return tt ? { x, tt } : { x, rr: await c.base.un('qg_relances', 'id', x).catch(() => null) };
+  }));
+  const libres = lus.filter((l) => l.tt || (l.rr && !(l.rr.genre === 'echeance' && l.rr.prochaine && l.rr.prochaine <= auj)));
+  await Promise.all(libres.map(({ x, tt }, i) => (tt ? (tt.ordre !== codeOrdre(jour, i) ? c.ordonnerTache(x, codeOrdre(jour, i)) : null) : placerRelance(c.base, x, codeOrdre(jour, i)))));
 }
 
 /**
@@ -222,7 +224,7 @@ export async function agirHuit(c, a, auj) {
     if (change && t) { const x = await c.deplacerTache(id, jour); await copierTache(x && x.tache, 'deplacee'); }
     if (change && r) { const x = await c.reporterRelance(id, jour); await copierRelance(x && x.relance, 'reportee'); }
     const ids = Array.isArray(a.ids) ? [...new Set(a.ids.slice(0, 300).map(String))] : null;
-    if (ids && ids.includes(id)) await placerTout(c, ids, jour); // relecture DC09 (3) : toutes les places du jour réécrites (0..n), ordre stable
+    if (ids && ids.includes(id)) await placerTout(c, ids, jour, auj); // relecture DC09 (3) : toutes les places du jour réécrites (0..n), ordre stable
     else if (change && t && t.ordre != null) await c.ordonnerTache(id, null); // TAC14 : une ancienne place ne suit pas la carte
     return { ok: true, message: change ? `Déplacée à ${nomJour(jour)}` : '', avant: dateAvant || null };
   }

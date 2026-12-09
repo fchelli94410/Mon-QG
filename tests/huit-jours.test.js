@@ -205,3 +205,19 @@ test('C97 (5) : une relance reçue ne se « désarchive » pas (dominos déjà j
   const css = fs.readFileSync(new URL('../public/huit.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css, /font-size: 0\.\d+rem/, '(7) rien sous 16 px');
 });
+
+test('2e relecture DC09 (GAR2) : colonne [échéance due, A, B], glisser B en haut : l’échéance due reste 1re (écran, liste, ma_journee) et n’a jamais de place à la main', async () => {
+  const base = baseMemoire({
+    qg_taches: [{ id: 'A', statut: 'ouverte', titre: 'A', date: AUJ, cree_le: '2026-12-01T00:00:00Z' }, { id: 'B', statut: 'ouverte', titre: 'B', date: AUJ, cree_le: '2026-12-02T00:00:00Z' }],
+    qg_relances: [{ id: 'E', statut: 'ouverte', genre: 'echeance', objet: 'Butoir dû', prochaine: AUJ }], qg_historique: []
+  });
+  const c = coeur({ base, qui: 'test' });
+  assert.deepEqual((await vue(c, 'huit')).jours[0].cartes.map((x) => x.id), ['E', 'A', 'B']);
+  await api.agir({ action: 'glisser', id: 'B', jour: AUJ, ids: ['B', 'E', 'A'] }, c);
+  assert.deepEqual((await vue(c, 'huit')).jours[0].cartes.map((x) => x.id), ['E', 'B', 'A'], 'écran');
+  assert.deepEqual((await vue(c, 'jour')).lignes.map((x) => x.id), ['E', 'B', 'A'], 'liste du jour');
+  const { maJournee } = await import('../api/_coeur/regles.js');
+  const d = await avecRangs(base, { taches: base.tables.qg_taches, relances: base.tables.qg_relances });
+  assert.deepEqual(maJournee(d, AUJ).lignes.map((x) => x.id), ['E', 'B', 'A'], 'ma_journee');
+  assert.equal((await base.etats('ordre:'))['E'], undefined, 'aucune place écrite pour l’échéance due');
+});
