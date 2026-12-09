@@ -40,7 +40,7 @@ const E = (id) => ({ id, nom: id });
 test('Location meublée : mois, lignes, mal lue, entrées, pièces', () => {
   const h = bilan(E('lmnp'), LMNP, ui);
   assert.match(h, /Provisoire/);
-  assert.match(h, /Bilan 2026 en construction/);
+  assert.match(h, /Résultats 2026 en construction/);
   assert.match(h, /165,88 €/); // somme des 3 débits sans papier
   assert.match(h, /2 à justifier, dont 1 mal lue/);
   assert.match(h, /relevés incomplets · manque BANQUE-X/);

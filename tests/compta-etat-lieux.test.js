@@ -20,14 +20,22 @@ const photoOk = { an: 2026, close: false, lu_le: '2026-12-09T11:01:00Z', agenda:
   biens: [{ nom: 'Courbevoie', recettes: 1234500, charges: 234567, amort: 100000 }, { nom: 'Le Havre', recettes: 10000, charges: 50000, amort: 0 }],
   rdv: [{ titre: 'Banque', debut: '2099-12-11T09:00:00', journee: false, lieu: null }, { titre: 'Passé', debut: '2000-01-01T09:00:00', journee: false }] };
 
-test('état des lieux : année seule, une carte par appartement, montants en centimes convertis', () => {
-  const h = accueil({ id: 'lmnp' }, { ...d, _photo: photoOk }, ui);
-  assert.match(h, /Année 2026/);
-  assert.doesNotMatch(h, /Année close/);
-  assert.match(h, /Courbevoie/); assert.match(h, /Le Havre/);
-  assert.match(h, new RegExp(ui.eur(12345).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  assert.match(h, new RegExp('−' + ui.eur(400).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'loyers − dépenses négatif');
-  assert.doesNotMatch(h, /Déclaration 2026/, 'ancien accueil remplacé');
+test('accueil (D55) : total de la location meublée et résultat lus du moteur, une ligne par appartement ; détail dans Résultats', () => {
+  const p = { ...photoOk, total: { recettes: 1244500, charges: 284567, avantAmort: 959933, amort: 100000 }, fiscal: { amortDeduit: 100000, ardUtilise: 0, defUtilise: 0, imposable: 859933, ardFin: 0 } };
+  const h = accueil({ id: 'lmnp' }, { ...d, _photo: p }, ui);
+  const e = (n) => ui.eur(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  assert.match(h, /Année 2026/); assert.doesNotMatch(h, /Année close/);
+  assert.match(h, /Location meublée 2026/);
+  assert.match(h, new RegExp('Résultat imposable.*\\+' + e(8599.33)));
+  assert.match(h, /Courbevoie/); assert.match(h, new RegExp('avant amortissements : −' + e(400)));
+  assert.equal((h.match(/hors achats à amortir/g) || []).length, 1, 'phrase une seule fois');
+  assert.match(h, /data-onglet="4"/);
+  assert.doesNotMatch(h, /Déclaration 2026/);
+  require('../public/compta-bilan.js');
+  const r = globalThis.ComptaVues.bilan({ id: 'lmnp' }, { ...d, _photo: p }, ui);
+  assert.match(r, /Chaque appartement/); assert.match(r, new RegExp(e(12345)));
+  const sansRes = accueil({ id: 'lmnp' }, { ...d, _photo: photoOk }, ui);
+  assert.match(sansRes, /Résultat imposable : incomplet/);
 });
 
 test('état des lieux : bilan (reçus, manquants, à justifier) et échéances (retard, à venir, rendez-vous)', () => {
@@ -44,7 +52,7 @@ test('état des lieux : bilan (reçus, manquants, à justifier) et échéances (
 test('année close : chiffres figés, rectification par V6 ; agenda non lu et registre en erreur = incomplet', () => {
   const h = accueil({ id: 'lmnp' }, { ...d, annee: 2025, _photo: { an: 2025, close: true, agenda: 'erreur', biensErreur: 'Connexion OneDrive indisponible' } }, ui);
   assert.match(h, /Année 2025/); assert.match(h, /Année close · chiffres finalisés/); assert.match(h, /rectification avec son motif/);
-  assert.match(h, /Bilan 2025<\/small>|année close/); assert.doesNotMatch(h, /déposé/); assert.doesNotMatch(h, /Ajouter un justificatif/);
+  assert.match(h, /Préparation du bilan 2025/); assert.doesNotMatch(h, /déposé/); assert.doesNotMatch(h, /Ajouter un justificatif/);
   assert.match(h, /Incomplet : Connexion OneDrive indisponible/);
   assert.match(h, /Agenda Outlook non lu/);
   const h2 = accueil({ id: 'lmnp' }, { ...d, _photo: { _enCours: true } }, ui);

@@ -84,7 +84,11 @@ export async function photo(s, q, _send, deps = {}) {
           out.close = !!ANNEES_CLOSES[ch.an]; // année close (config/lmnp.json) : chiffres finalisés, une rectification suit V6 (nouvelle version avec motif)
           out.an = ch.an; out.registre = ch.registre || null; out.lu_le = ch.maj || null;
           out.biens = (Array.isArray(ch.biens) ? ch.biens : []).map((b) => ({ nom: b.nom, recettes: b.recettes, charges: b.charges, amort: b.amort }));
-          out.total = ch.total ? { recettes: ch.total.recettes, charges: ch.total.charges, amort: ch.total.amort } : null;
+          out.total = ch.total ? { recettes: ch.total.recettes, charges: ch.total.charges, avantAmort: ch.total.avantAmort, amort: ch.total.amort } : null;
+          // Résultat de la location meublée tel que calculé par le moteur (fiscalite, règle de l'article 39 C : l'amortissement
+          // ne crée jamais de déficit, le surplus est reporté). Lu tel quel, jamais recalculé à l'écran (D55).
+          const f = ch.fiscal, et = (/** @type {number} */ i) => (f && Array.isArray(f.etapes) && f.etapes[i] ? -Number(f.etapes[i].montant) || 0 : null);
+          if (f && typeof f.imposable === 'number') out.fiscal = { amortDeduit: et(0), ardUtilise: et(1), defUtilise: et(2), imposable: f.imposable, ardFin: f.reportsFin ? f.reportsFin.ard : null, deficitsFin: f.reportsFin ? f.reportsFin.deficits : null };
           if (Array.isArray(ch.sourcesNonLues) && ch.sourcesNonLues.length) out.sourcesNonLues = ch.sourcesNonLues;
           if (Array.isArray(ch.erreurs) && ch.erreurs.length) out.erreursRegistre = ch.erreurs.length;
         }

@@ -22,21 +22,28 @@
     let h = `<div class="ext" style="margin-bottom:6px">${titre}${p.close ? '<span class="tagg" style="margin-left:10px">Année close · chiffres finalisés</span>' : ''}</div>`;
     if (p.close) h += `<p class="copie">${p.figee && p.copie ? `Chiffres gardés depuis la lecture du ${ui.esc(ui.dateFr(p.copie))} : ils ne sont plus relus.` : 'Chiffres de l’année close.'} Rien ne se modifie ici ; une erreur se corrige seulement par une rectification avec son motif.</p>`;
 
-    // 1. L'économie de chaque appartement.
-    h += ui.H('Mes appartements', p.lu_le ? `registre lu le ${ui.esc(ui.jm(p.lu_le))}` : '');
+    // 1. Où en est la location meublée, en un coup d'œil (D55) : total du registre et résultat du moteur ; une ligne par appartement.
+    h += ui.H(`Location meublée ${ui.esc(an)}`, p.lu_le ? `registre lu le ${ui.esc(ui.jm(p.lu_le))}` : '');
     if (Array.isArray(p.biens) && p.biens.length) {
-      h += '<div class="biens">' + p.biens.map((x) => {
-        const lu = typeof x.recettes === 'number' && typeof x.charges === 'number', reste = lu ? x.recettes - x.charges : 0;
-        return `<div class="card pad"><div class="t">${ui.esc(x.nom)}</div>`
-          + `<div class="mt"><div class="s">Loyers reçus</div><div class="amt" style="color:#2E9E62">${typeof x.recettes === 'number' ? '+' : ''}${eurC(ui, x.recettes)}</div></div>`
-          + `<div class="mt"><div class="s">Dépenses déductibles</div><div class="amt">${typeof x.charges === 'number' ? '−' : ''}${eurC(ui, x.charges)}</div></div>`
-          + (typeof x.amort === 'number' ? `<div class="mt"><div class="s">Amortissements</div><div class="amt" style="color:#6B7280">−${eurC(ui, x.amort)}</div></div>` : '')
-          + `<div class="mt"><div class="s"><b>Loyers − dépenses déductibles</b></div><div class="amt" style="color:${!lu ? '#6B7280' : reste >= 0 ? '#1F2937' : '#B3442B'}">${!lu ? '— (à vérifier)' : (reste >= 0 ? '+' : '−') + eurC(ui, Math.abs(reste))}</div></div>`
-          + '<div class="s" style="margin-top:6px">Hors achats à amortir et dépenses encore manquantes (registre).</div></div>';
+      const T = p.total || {}, F = p.fiscal || {};
+      const ligne = (lib, v, signe, coul, gras) => `<div class="mt"><div class="s">${gras ? `<b>${lib}</b>` : lib}</div><div class="amt" style="color:${coul}">${typeof v === 'number' ? signe(v) : ''}${eurC(ui, typeof v === 'number' ? Math.abs(v) : v)}</div></div>`;
+      const plus = (v) => (v >= 0 ? '+' : '−'), moins = (v) => (v > 0 ? '−' : v < 0 ? '+' : '');
+      let tot = ligne('Loyers reçus', T.recettes, plus, '#2E9E62') + ligne('Dépenses déductibles', T.charges, moins, '#1F2937') + ligne('Avant amortissements', T.avantAmort, plus, '#1F2937', true);
+      if (typeof F.imposable === 'number') {
+        tot += ligne('Amortissements déduits', F.amortDeduit, moins, '#6B7280');
+        if (F.ardUtilise) tot += ligne('Amortissements reportés utilisés', F.ardUtilise, moins, '#6B7280');
+        if (F.defUtilise) tot += ligne('Déficits passés utilisés', F.defUtilise, moins, '#6B7280');
+        tot += ligne('Résultat imposable', F.imposable, plus, '#1F2937', true);
+        if (F.ardFin) tot += `<div class="s" style="margin-top:6px">Amortissements non déduits, reportés sur les années suivantes : ${eurC(ui, F.ardFin)} (l’amortissement ne crée jamais de déficit).</div>`;
+      } else tot += `<div class="s" style="margin-top:6px">Résultat imposable : incomplet (calcul du moteur non reçu).</div>`;
+      h += `<div class="card pad">${tot}<div class="s" style="margin-top:6px">Dépenses déductibles : hors achats à amortir et dépenses encore manquantes (registre).</div></div>`;
+      h += '<div class="card">' + p.biens.map((x) => {
+        const lu = typeof x.recettes === 'number' && typeof x.charges === 'number', r = lu ? x.recettes - x.charges : 0;
+        return ui.row(C.vert[0], C.vert[1], 'home', ui.esc(x.nom), lu ? `avant amortissements : ${r >= 0 ? '+' : '−'}${eurC(ui, Math.abs(r))}` : 'chiffres à vérifier', ' data-onglet="4"');
       }).join('') + '</div>';
       const alerte = [p.sourcesNonLues && p.sourcesNonLues.length ? `${p.sourcesNonLues.length} source${p.sourcesNonLues.length > 1 ? 's' : ''} non lue${p.sourcesNonLues.length > 1 ? 's' : ''} : incomplet` : '', p.erreursRegistre ? `${p.erreursRegistre} ligne${p.erreursRegistre > 1 ? 's' : ''} illisible${p.erreursRegistre > 1 ? 's' : ''} dans le registre : à vérifier` : ''].filter(Boolean).join(' · ');
       if (alerte) h += `<p class="copie" style="color:#9A6212">${alerte}</p>`;
-      if (p.copie && !p.figee) h += `<p class="copie">Appartements et rendez-vous de la lecture du ${ui.esc(ui.dateFr(p.copie))}${p._enCours ? ' · mise à jour en cours…' : p._echec ? ' · mise à jour impossible' : ''}</p>`;
+      if (p.copie && !p.figee) h += `<p class="copie">Chiffres et rendez-vous de la lecture du ${ui.esc(ui.dateFr(p.copie))}${p._enCours ? ' · mise à jour en cours…' : p._echec ? ' · mise à jour impossible' : ''}</p>`;
     } else if (p.biensErreur) h += `<div class="card pad"><div class="s">Incomplet : ${ui.esc(p.biensErreur)}</div></div>`;
     else h += '<div class="card pad"><div class="s">Lecture du registre en cours…</div></div>';
 
@@ -44,7 +51,7 @@
     const ok = nb(t.ok), manque = nb(t.manque) != null ? nb(t.manque) : nb(d.manquants);
     const aj = nb(b.aJustifier) != null ? nb(b.aJustifier) : nb((b.parStatut || {})['à justifier']);
     const cm = Array.isArray(b.comptesManquants) ? b.comptesManquants.length : null;
-    h += ui.H(`Bilan ${ui.esc(an)}`, p.close ? 'année close' : 'en cours');
+    h += ui.H(`Préparation du bilan ${ui.esc(an)}`, p.close ? 'année close' : 'en cours');
     const lignes = [];
     if (ok != null && manque != null) {
       const intr = nb(t.introuvable) || 0, av = nb(t.a_verifier) || 0; // lus tels quels dans etat_lmnp (année close : les manquants y deviennent introuvables)
@@ -53,8 +60,8 @@
     }
     if (cm) lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', `Relevés manquants sur ${pl(cm, 'compte', 'comptes')}`, 'à déposer', ' data-onglet="1"'));
     if (aj) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `${pl(aj, 'dépense à justifier', 'dépenses à justifier')}`, 'lignes du relevé sans papier', ' data-onglet="1"'));
-    if (b.etat) lignes.push(ui.row(C.gris[0], C.gris[1], 'search', `Vérification de l’année : ${ui.esc(b.etat)}`, 'détail dans Bilan', ' data-onglet="4"'));
-    h += `<div class="card">${lignes.join('') || '<div class="pad"><div class="s">État du bilan non reçu : à vérifier.</div></div>'}</div>`;
+    if (b.etat) lignes.push(ui.row(C.gris[0], C.gris[1], 'search', `Vérification de l’année : ${ui.esc(b.etat)}`, 'détail dans Résultats', ' data-onglet="4"'));
+    h += `<div class="card">${lignes.join('') || '<div class="pad"><div class="s">État de la préparation du bilan non reçu : à vérifier.</div></div>'}</div>`;
 
     // 3. Prochaines échéances : dates limite de d et rendez-vous de l'agenda.
     const maint = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).replace(' ', 'T'), auj = maint.slice(0, 10); // heure de Paris, maintenant
@@ -71,6 +78,21 @@
     h += ui.H('Prochaines échéances') + `<div class="card">${ech.join('') || '<div class="pad"><div class="s">Aucune date limite lue.</div></div>'}</div>`;
     return h + (p.close ? '' : ui.pills());
   }
+
+  /** Détail par appartement (D55, déplacé de l'accueil vers l'onglet Bilan) : registre de la location meublée, centimes. */
+  function cartesBiens(p, ui) {
+    if (!p || !Array.isArray(p.biens) || !p.biens.length) return '';
+    return ui.H('Chaque appartement', p.lu_le ? `registre lu le ${ui.esc(ui.jm(p.lu_le))}` : '') + '<div class="biens">' + p.biens.map((x) => {
+      const lu = typeof x.recettes === 'number' && typeof x.charges === 'number', reste = lu ? x.recettes - x.charges : 0;
+      return `<div class="card pad"><div class="t">${ui.esc(x.nom)}</div>`
+        + `<div class="mt"><div class="s">Loyers reçus</div><div class="amt" style="color:#2E9E62">${typeof x.recettes === 'number' ? '+' : ''}${eurC(ui, x.recettes)}</div></div>`
+        + `<div class="mt"><div class="s">Dépenses déductibles</div><div class="amt">${typeof x.charges === 'number' ? '−' : ''}${eurC(ui, x.charges)}</div></div>`
+        + `<div class="mt"><div class="s"><b>Avant amortissements</b></div><div class="amt" style="color:${!lu ? '#6B7280' : reste >= 0 ? '#1F2937' : '#B3442B'}">${!lu ? '— (à vérifier)' : (reste >= 0 ? '+' : '−') + eurC(ui, Math.abs(reste))}</div></div>`
+        + (typeof x.amort === 'number' ? `<div class="mt"><div class="s">Amortissements de l’année</div><div class="amt" style="color:#6B7280">${eurC(ui, x.amort)}</div></div>` : '')
+        + '</div>';
+    }).join('') + '</div><p class="copie">Dépenses déductibles : hors achats à amortir et dépenses encore manquantes (registre). Les amortissements ne sont déduits que sur le total, sans créer de déficit (voir l’accueil).</p>';
+  }
+  racine.ComptaVues.cartesBiens = cartesBiens;
 
   racine.ComptaVues.accueil = function (ent, d, ui) {
     d = d || {};

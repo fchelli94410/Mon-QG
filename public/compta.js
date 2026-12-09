@@ -5,7 +5,7 @@
 (function (racine) {
   const ui = racine.ComptaUI;
   const VUES = ['accueil', 'comptes', 'papiers', 'agenda', 'bilan'];
-  const SOUS = ['Année ', 'Comptes ', 'Papiers ', 'À faire et échéances', 'Bilan '];
+  const SOUS = ['Année ', 'Comptes ', 'Papiers ', 'À faire et échéances', 'Résultats '];
   const COULEURS = ['#2463CF', '#6D5BD0', '#C2410C', '#2E9E62', '#0F766E', '#9A6212'];
   const initiales = (nom) => String(nom || '?').split(/\s+/).filter(Boolean).map((m) => m[0]).join('').slice(0, 3).toUpperCase();
 
