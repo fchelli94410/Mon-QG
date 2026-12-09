@@ -189,7 +189,7 @@ Colonnes : **N°** · **Test** (fichier proposé : ce qu'il vérifie, avec le ch
 | AGE1 | `tests/agenda-orga.test.js` : heure précise → rendez-vous Outlook (faux Graph) dans **100 %** de 10 cas ; heure dictée à l'heure de l'appareil (fuseau du réglage) convertie juste (spec technique § 3, PO10) | U | partiel : `tests/coeur.test.js:221`, `:271` ; à écrire |
 | AGE2 | même fichier : **un seul** rappel, **60 min** avant (`reminderMinutesBeforeStart: 60`) ; aucun rappel pour une tâche | U | partiel : `tests/coeur.test.js:117-127` et `tests/mails.test.js:119` vérifient l'ancien rappel : **à remplacer** (PO12) ; à écrire |
 | AGE3 | `tests/orga-ecran.test.js` : lien « Agenda » = `calshow:` sur iPhone, `outlook:` sur PC, avec replis ; **2 cas** → 2 bons ; puis essais réels iPhone et PC (§ 5, RC-6) | E + R | à écrire |
-| AGE4 | `tests/agenda-orga.test.js` : champ `semaine` de l'accueil (`api/_coeur/api.js:271`) testé sans `fabriquerBrief`, **avant** RET1 | U | partiel : `tests/coeur.test.js:307`, `:744-768` (par le brief) ; à écrire |
+| AGE4 | `tests/agenda-orga.test.js` : champ `semaine` de l'accueil (`api/_coeur/api.js:271`) testé sans `fabriquerBrief`, **avant** RET1 | U | écrit : `tests/agenda-accueil.test.js` (champ `semaine` de la vue jour, et `semaineAVenir` seule, 09/12, C81) ; le test par le brief (`tests/coeur.test.js`) est retiré avec RET1 |
 | DOS1 | `tests/orga-dossiers.test.js` : **0** dossier en attente ou pas commencé sur l'accueil | U + E | à écrire (le test cité par le cahier ne convient pas : PO5) |
 | DOS2 | même fichier : 3 groupes, chaque dossier dans **un seul** (tâche + attente → « En cours ») ; sur l'ordinateur, « En cours » dans la colonne de droite (É9) | U + E | partiel : `tests/coeur.test.js:547` (une seule liste) ; à écrire |
 | DOS3 | même fichier : barre = étapes faites / étapes, **4 cas** (0, 1 sur 3, 1 sur 2, tout fait) | U | à écrire |
@@ -199,13 +199,13 @@ Colonnes : **N°** · **Test** (fichier proposé : ce qu'il vérifie, avec le ch
 | ORA2 | `tests/coeur.test.js` étendu : une demande Siri « pour Claude » est gardée et **visible à la prochaine discussion** (outil Claude) | U | partiel : `tests/coeur.test.js:924` ; à écrire : visible à l'ouverture de Claude |
 | ORA3 | phrase courte rangée sans IA, longue par un modèle rapide ; recette : **≤ 1** erreur sur les 100 dernières phrases réelles | U + R | **existant** `tests/coeur.test.js:892`, `:911` |
 | CLA1 | `tests/consignes.test.js` : la consigne de `api/mcp.js` demande 3 lignes au plus et le lien du mail ou du document | U | à écrire |
-| RET1 | `tests/orga-retraits.test.js` : `fabriquerBrief`, outil `mon_brief`, `secours-gemini.yml` absents ; AGE4 vert | U | à écrire |
+| RET1 | `tests/orga-retraits.test.js` : `fabriquerBrief`, outil `mon_brief`, `secours-gemini.yml` absents ; AGE4 vert | U | écrit (09/12, C81) |
 | RET2 | `tests/interdits.test.js` mis à jour : liste des envois **vide** ; `mails-claude.yml` et ops `amails` / `reponses` absents ; tâche « Préparer la réponse » présente | U | existant à modifier : `tests/interdits.test.js:25-34` |
 | RET3 | `tests/orga-retraits.test.js` : **0** lecture Notion dans les fichiers de l'organisation avant la coupure | U | à écrire |
 | RET4 | `tests/consignes.test.js` : consigne « document rangé en brouillon Outlook » absente de `api/mcp.js` | U | à écrire |
 | RET5 | un test par route retirée (fichier absent, `vercel.json` sans réécriture vers lui) ; relevé : **0** appel dans les journaux Vercel sur 7 jours | U + R | à écrire ; relevé des journaux non automatisable (PO8) |
 | RET6 | `tests/agenda-orga.test.js` : `api/_rappels.js` ne pose plus de rappel pour une tâche ; vrais rendez-vous gardés ; AGE2 vert | U | à écrire |
-| RET7 | `tests/orga-retraits.test.js` : **0** type « Objectif » créé au journal | U | à écrire |
+| RET7 | `tests/orga-retraits-journal.test.js` : **0** type « Objectif » créé au journal (refus clair ; Décision, Activité, Coach marchent ; outils annoncés à jour ; anciens objectifs intacts) | U | écrit (C83) |
 | RET8 | même fichier : phrase « dès qu'il est testé » absente de `api/_regles.js` | U | à écrire |
 | DON2 | `tests/donnees-manquantes.test.js` : inventaire de **48 h pile → normal** ; 48 h et 1 min → **0 fermeture** sur « pas de document », « Documents non vérifiés depuis … », **brouillon permis** (règle retenue : spec § 4.3, plus récente et validée, au lieu du « 0 décision » du cahier ; précision à mettre dans DC03) | U | à écrire |
 
