@@ -66,7 +66,10 @@ test('MES2 : chaque compteur T1 à T8 compte ce que dit le cadrage (jeu inventé
   assert.equal(c.T3.valeur, 2, 'TAC2 : la tâche « robot » et l’ancienne tâche de colonne ; la panne (alerte:) reste visible exprès');
   assert.deepEqual(c.T4.detail, { affichees_en_meme_temps_max: 1, reposees: 1, pas_claires: 1 });
   assert.deepEqual(c.T5.detail, { relances_non_preparees: 2, dues_absentes: 0 }, 'r1 sans marque, r7 marquée pour une ancienne échéance ; r2 r3 préparées ; r5 à décider, r6 en doute, r4 pas due');
-  assert.deepEqual(c.T6, { valeur: null, ok: null, detail: { mesure: 'test d’écran ECR2 (lignes de l’accueil, iPhone, texte au plus grand)' } });
+  assert.deepEqual(c.T6, { valeur: 0, ok: true, detail: { taches_du_jour: 3, cachees_de_l_accueil: 0, aspect: 'test d’écran ECR2 (navigateur)' } }, 'a, d (en retard) et la panne c3 sur l’accueil ; tâches de robot hors compte (T3)');
+  // T6 : une tâche du jour que la journée ne montre pas (ici : maJournee ne la voit pas) compte comme cachée
+  const cachee = compteursDuJour({ taches: [{ id: 'z', titre: 'Cachée', statut: 'ouverte', date: J, cree_le: midi(J) }] }, J, { journee: () => ({ lignes: [] }) });
+  assert.deepEqual([cachee.T6.valeur, cachee.T6.ok], [1, false]);
   assert.deepEqual(c.T7, { valeur: 1, ok: false, detail: { rouges: ['Copie de la sauvegarde'] } });
   assert.deepEqual(c.T8.detail, { corrections: 3, creees: 98 }, 'déjà répondu, en double, tâche fausse ; ce que l’utilisateur crée ne compte pas');
   assert.equal(c.T8.valeur, 3.1); assert.equal(c.T8.ok, false);
@@ -125,7 +128,8 @@ test('MES2 : 31 nuits inventées → 30 jours gardés, le 31e efface le 1er, lis
   const lu = await lireMesures(base);
   assert.equal(lu.nb_jours, 30);
   assert.deepEqual(lu.criteres.T7.jours_rates, []);
-  assert.equal(lu.criteres.T6.jours_non_mesures, 30);
+  assert.equal(lu.criteres.T6.jours_non_mesures, 0, 'T6 mesuré chaque nuit (C86)');
+  assert.deepEqual(lu.criteres.T6.jours_rates, [], 'la tâche « Arroser » sans date n’est pas une tâche du jour');
   assert.equal(lu.tirage, null);
   // T5 : la nuit lit les marques REL6 (relance-brouillon:<id>) de qg_etat
   const b2 = baseMemoire({ qg_relances: [{ id: 'r1', cle: 'r1', genre: 'attente', objet: 'Devis', statut: 'ouverte', prochaine: '2026-12-09', nb_relances: 0 }] });

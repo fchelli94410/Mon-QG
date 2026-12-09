@@ -2,11 +2,13 @@
 // REL1, par paquets, jusqu'au bout ; résultat au journal. 30 attentes inventées (aucune vraie donnée).
 // La partie migration du même point du plan (essai à blanc, paquets de 20, relance sans dégât, comparaison, retour arrière,
 // attente à `elements` vide sautée sans drapeau) est dans tests/migration-elements.test.js.
-// NON COUVERT : l'étalement des doutes (5 par jour, rang 1 ou 2) : il appartient à la file des questions (QUE2 à QUE5) ;
-// ici, on vérifie seulement que chaque doute devient une question marquée « mise-en-ligne ».
+// Étalement des doutes (QUE5, C86 du 09/12) : les doutes de la revue passent par la file des questions (api/_coeur/questionsFile.js) :
+// 5 par jour, 6 au plus avec une question du rang 1 ; les urgents (relance due) d'abord, le reste les jours suivants, aucun perdu.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { revueAttentes, texteRevue } from '../api/_fermeture.js';
+import { planDuJour, rangFile, MAX_PAR_JOUR } from '../api/_coeur/questionsFile.js';
+import { ajouterJours } from '../api/_coeur/dates.js';
 
 const ENVOI = '2026-11-20';
 // 30 attentes : 10 avec le document rangé (fermées seules), 10 avec un document qui ressemble (doute), 10 sans rien
@@ -46,4 +48,33 @@ test('REL4 : temps écoulé avant la fin d’un paquet : les attentes non vues r
   const j = { fermees: [], questions: [] };
   const res = await revueAttentes({ ouvertes: attentes, chercher, agir: agirFaux(j), aujourdhui: '2026-12-19', paquet: 12, finA: Date.now() - 1 });
   assert.deepEqual([res.etat.faites.length, res.restantes, res.fini], [0, 30, false]);
+});
+
+test('REL4 + QUE5 : les doutes de la mise en ligne sont étalés sur plusieurs jours (5 par jour, 6 avec un urgent), urgents d’abord, aucun perdu', async () => {
+  // 30 attentes, dont 10 avec un document qui ressemble (doute) ; plus 6 autres doutes pour dépasser 2 jours
+  const plus = Array.from({ length: 6 }, (_, i) => ({ id: `p${i}`, dossier: `Cabinet${i} : devis 2025`, contact: `Cabinet${i}`, envoye_le: ENVOI, notes: '' }));
+  const fichiersPlus = plus.map((r, i) => ({ source: 'document', titre: `2026-11-24 - devis 2024 - Cabinet${i}.pdf`, quand: '2026-11-24' }));
+  const j = { fermees: [], questions: [] };
+  await revueAttentes({ ouvertes: [...attentes, ...plus], chercher: async (q, o) => (o.sources[0] === 'document' ? [...fichiers, ...fichiersPlus] : []), agir: agirFaux(j), aujourdhui: '2026-12-19', paquet: 50 });
+  assert.ok(j.questions.length >= 12, `assez de doutes pour plusieurs jours (${j.questions.length})`);
+  // les questions telles que les pose passerAttentes (action fermer_relance, contexte.echeance = prochaine relance) :
+  // la moitié touche une relance déjà due (rang 1), l'autre une relance du mois prochain (rang 2)
+  const toutes = j.questions.map((q, i) => ({ id: 'q' + i, texte: q.texte, statut: 'ouverte', action: { type: 'fermer_relance', relance: q.id },
+    contexte: { source: q.source, echeance: i % 2 ? '2027-01-15' : '2026-12-18' }, cree_le: '2026-12-19T08:00:00Z' }));
+  const urgentes = toutes.filter((q) => rangFile(q, '2026-12-19') === 1).length;
+  assert.ok(urgentes > MAX_PAR_JOUR + 1, 'plus d’urgents qu’une journée n’en prend');
+  const parJour = [], ordre = [];
+  for (let d = 0; d < 10 && toutes.some((q) => q.statut === 'ouverte'); d++) {
+    const jour = ajouterJours('2026-12-19', d);
+    const p = planDuJour({ ouvertes: toutes.filter((q) => q.statut === 'ouverte'), toutes, jour });
+    for (const c of p.changements) { const q = toutes.find((x) => x.id === c.id); q.contexte = { ...q.contexte, posee_jour: c.posee_jour }; }
+    // l'utilisateur répond à toutes les questions du jour
+    for (const q of p.file) { q.statut = 'repondue'; q.reponse = 'Non'; ordre.push(rangFile(q, jour)); }
+    parJour.push(toutes.filter((q) => q.contexte.posee_jour === jour).length);
+  }
+  assert.ok(parJour.length >= 3, `étalés sur plusieurs jours : ${parJour.join(', ')}`);
+  assert.ok(parJour.every((n) => n <= MAX_PAR_JOUR + 1), `jamais plus de 6 par jour : ${parJour.join(', ')}`);
+  assert.equal(parJour[0], MAX_PAR_JOUR + 1, '1er jour : 5 + 1 urgent');
+  assert.equal(parJour.reduce((a, b) => a + b, 0), toutes.length, 'aucun doute perdu, aucun posé deux fois');
+  assert.deepEqual(ordre.slice(0, urgentes), Array(urgentes).fill(1), 'les doutes sur une relance due passent avant les autres');
 });

@@ -5,7 +5,8 @@
 //   4) tâches qui se ressemblent ; 5) rangement dans un dossier (et les autres questions) ; 6) expéditeur à ranger ;
 //   7) 30 jours dans « Un jour » ; 8) dossier sans étape ; 9) compta.
 // Une question du rang 1 n'est jamais repoussée par le plafond : elle prend la place de la dernière question non urgente
-// de la journée, qui passe au lendemain. Fonctions pures : le guichet lit et écrit (guichet.js, planifier).
+// de la journée, qui passe au lendemain ; sans place à prendre, elle devient la 6e, une seule par jour (C86, REL4 : les doutes
+// de la mise en ligne sont étalés même quand beaucoup touchent une relance due). Fonctions pures : le guichet lit et écrit (guichet.js, planifier).
 
 import { ajouterJours } from './dates.js';
 
@@ -60,7 +61,8 @@ export function planDuJour({ ouvertes, toutes, jour, max = MAX_PAR_JOUR, ordre =
     if (rangFile(q, jour) !== 1) continue;
     const place = [...file].sort(cmp).reverse().find((x) => rangFile(x, jour) > 1);
     if (place) { file.splice(file.indexOf(place), 1); changements.push({ id: place.id, posee_jour: null, reportee_le: jour }); }
-    else compte++; // aucune place à prendre : la question urgente passe quand même
+    else if (compte <= max) compte++; // aucune place à prendre : la question urgente passe quand même, en 6e
+    else continue; // C86 (REL4) : déjà une 6e aujourd'hui → elle attend demain, en tête de file (jamais plus de 6 par jour)
     file.push(q); changements.push({ id: q.id, posee_jour: jour });
   }
   file.sort(cmp);

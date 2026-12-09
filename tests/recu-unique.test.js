@@ -2,7 +2,7 @@
 // l'outil Claude (modifier_relance « repondu ») appellent UNE seule fonction (api/_coeur/recu.js, lecture du code) et donnent
 // le même état final (copie Notion « Répondu », attente de la base fermée « reponse »). Le Oui à une question de doute aussi.
 // Faux Notion en mémoire (tests/faux.js) et fausse base : aucune vraie donnée.
-// NON COUVERT : le tri des mails (api/_tri_envois.js, hors de ce lot) garde son appel ; seul son état final est comparé ici.
+// Le tri des mails (api/_tri_envois.js recuDuTri, réponse dans le même fil) appelle aussi recu() (C86, 09/12).
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24,6 +24,7 @@ const { recu } = await import('../api/_coeur/recu.js');
 const F = await import('../api/_coeur/faitSeul.js');
 const QG = await import('../api/_coeur/claude.js');
 const { OUTILS } = await import('../api/_outils_dossiers.js');
+const { recuDuTri } = await import('../api/_tri_envois.js');
 
 beforeEach(() => { M = creerMonde(); installer(M); });
 
@@ -56,6 +57,11 @@ test('lecture du code : les chemins « reçu » passent tous par recu() de api/_
   const outil = lire('api/_outils_dossiers.js');
   const mr = outil.slice(outil.indexOf("name: 'modifier_relance'"));
   assert.equal((mr.match(/recu\.js'\)\)\.recu\(/g) || []).length, 2, 'outil Claude (cœur branché ou non)');
+  const tri = lire('api/_tri_envois.js');
+  const suivre = tri.slice(tri.indexOf('export async function suivreEnvois'), tri.indexOf('// 27/11 (audit) : relances qui n'));
+  assert.equal((suivre.match(/await recuDuTri\(r, rep/g) || []).length, 2, 'tri des mails : réponse certaine (cœur branché ou non)');
+  assert.doesNotMatch(suivre, /reponseRecue|relanceModifiee\(r\.id, 'repondu'\)/, 'plus d’appel à part dans le tri');
+  assert.match(tri, /recu\.js'\)\)\.recu\(c, \{ notionId: r\.id, row: r, par: 'tri'/);
   assert.match(lire('api/relance.js'), /recu\.js'\)\)\.recu\(k, \{ notionId: row\.id, row, par: 'bouton' \}\)/, 'ancien bouton « Reçu »');
 });
 
@@ -94,11 +100,22 @@ test('Oui à la question de doute → même état final', async () => {
   assert.deepEqual(await etatFinal(A), ATTENDU);
 });
 
-test('le tri des mails (hors lot, reponseRecue + fermeture du cœur) donne le même état final', async () => {
+test('le tri des mails (réponse dans le même fil) → recu() : même état final, id du mail gardé, aucune carte « Lire la réponse »', async () => {
   const A = attente();
-  await reponseRecue(await getRelance(A.nid), 'mail', { sansCarte: true });
-  await A.k.fermerRelance('b1', 'reponse');
+  const avant = M.pages.size;
+  const r = await recuDuTri(await getRelance(A.nid), { id: 'mail-1', subject: 'Re: devis toiture' }, A.k);
+  assert.equal(r.par, 'tri');
   assert.deepEqual(await etatFinal(A), ATTENDU);
+  assert.equal((await A.base.un('qg_relances', 'id', 'b1')).ferme_par, 'mail-1', 'le mail qui a fermé l’attente est gardé');
+  assert.equal(M.pages.size, avant, '0 carte « Lire la réponse » créée');
+  // cœur pas branché : la copie Notion passe « Répondu » par le même recu()
+  const B = attente('Plomberie Martin : facture');
+  await recuDuTri(await getRelance(B.nid), { id: 'mail-2' }, null);
+  assert.equal(page(M, B.nid).properties.Statut.select.name, 'Répondu');
+  // ancien chemin (reponseRecue sans carte) : toujours le même état Notion
+  const C = attente('Garage : carte grise');
+  await reponseRecue(await getRelance(C.nid), 'mail', { sansCarte: true });
+  assert.equal(page(M, C.nid).properties.Statut.select.name, 'Répondu');
 });
 
 test('recu() deux fois : rien n’est refait ; une attente déjà close n’est pas rouverte ni changée', async () => {
