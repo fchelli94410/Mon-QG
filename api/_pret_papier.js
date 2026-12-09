@@ -56,7 +56,7 @@ export function lirePapierPret(texte) {
   // tableau rectificatif : aucun prélèvement entre le mois qui suit la modification et la 1re échéance du nouveau tableau.
   // D82 : si le tableau porte sa propre date (« Tableau d'amortissement : JJ/MM/AAAA ») avant la modification, le nouveau tableau
   // part de cette date (dernière échéance avant la pause, franchise reprise ensuite) : la pause commence le mois suivant.
-  const td = /Tableau d'amortissement\s*:\s*(\d{2})\/(\d{2})\/(\d{4})/i.exec(t);
+  const td = /Tableau d['’]amortissement\s*:\s*(\d{2})\/(\d{2})\/(\d{4})/i.exec(t);
   const depart = td && modifie && `${td[3]}-${td[2]}` < modifie ? `${td[3]}-${td[2]}` : modifie;
   if (depart) for (let m = moisPlus(depart, 1); m < echeances[0].mois; m = moisPlus(m, 1)) suspendus.add(m);
   return { numero: num[1].toUpperCase(), modifie, echeances, suspendus: [...suspendus].sort() };
@@ -76,6 +76,43 @@ export function suspendusDe(papiers, numero) {
   return [...vus].sort((a, b) => a[0].localeCompare(b[0])).map(([mois, source]) => ({ mois, source }));
 }
 
+/** Date d'un papier tirée du début de son nom (« AAAA-MM-JJ - … » ou « AAAA-MM - … »), sinon '' (le plus ancien). @param {string} chemin */
+const datePapier = (chemin) => { const m = /(?:^|\/)(\d{4}-\d{2}(?:-\d{2})?)[ _-][^/]*$/.exec(String(chemin || '')); return m ? m[1] : ''; };
+/** Date d'un papier lu : la plus tardive entre le nom du fichier et la date de modification lue dans le papier. @param {any} p */
+const dateDe = (p) => { const a = datePapier(p.fichier), b = p.modifie ? String(p.modifie) : ''; return a > b ? a : b; };
+
+/**
+ * D84 (règle d'expert-comptable, Franck 09/12 11 h) : intérêts d'emprunt d'une année = somme de la colonne « intérêts » du tableau
+ * d'amortissement de la banque à jour, report et pause compris. Pour chaque mois, l'échéance vient du papier le plus récent (date
+ * en tête du nom du fichier) qui contient ce mois ; un mois suspendu (papier) compte 0 ; un mois sans échéance lue = manquant.
+ * Rien n'est supposé : s'il manque un mois, complet = false et la liste des mois manquants est rendue.
+ * @param {any[]|null|undefined} papiers [{fichier, numero, suspendus, echeances[{mois, interets}]}] @param {any} numero @param {number} an
+ * @param {{debut?: string|null, fin?: string|null, jusqua?: string|null}} [o] mois de début et de fin du prêt (config), hors desquels rien n'est attendu
+ * jusqua : dernier mois connu d'une année ouverte (les mois à venir ne sont pas comptés)
+ * @returns {{centimes: number, complet: boolean, manquants: string[], sources: string[], lus: number}}
+ */
+export function interetsAnnee(papiers, numero, an, { debut = null, fin = null, jusqua = null } = {}) {
+  const P = (Array.isArray(papiers) ? papiers : []).filter((p) => p && memePret(p.numero, numero))
+    .sort((a, b) => dateDe(b).localeCompare(dateDe(a)));
+  let centimes = 0; const manquants = [], sources = new Set();
+  for (let m = 1; m <= 12; m++) {
+    const k = `${an}-${String(m).padStart(2, '0')}`;
+    if ((debut && k < debut) || (fin && k > fin) || (jusqua && k > jusqua)) continue;
+    let pris = false;
+    // du papier le plus récent au plus ancien : le 1er qui parle du mois décide (échéance, ou pause qui passe avant l'ancien tableau)
+    for (const p of P) {
+      const e = (p.echeances || []).find((x) => x && x.mois === k);
+      if (e) {
+        if (Number.isInteger(e.interets)) { centimes += e.interets; sources.add(String(p.fichier || 'papier de la banque')); pris = true; }
+        break; // échéance lue sans colonne intérêts : manquant, jamais un 0 supposé
+      }
+      if (Array.isArray(p.suspendus) && p.suspendus.includes(k)) { sources.add(String(p.fichier || 'papier de la banque')); pris = true; break; }
+    }
+    if (!pris) manquants.push(k);
+  }
+  return { centimes, complet: !manquants.length, manquants, sources: [...sources], lus: P.length };
+}
+
 /** Nom d'un papier de prêt de la banque (tableau, avenant, pause, report, échéancier de prêt). @param {string} nom */
 export const estPapierPret = (nom) => /\.pdf$/i.test(String(nom || '')) && /pr[eê]t|emprunt/i.test(String(nom)) && /tableau|amortissement|avenant|pause|report|modif|rectif|[ée]ch[ée]ancier/i.test(String(nom));
 
@@ -85,8 +122,8 @@ export const estPapierPret = (nom) => /\.pdf$/i.test(String(nom || '')) && /pr[e
  * @param {any[]} fichiers @param {(f: any) => string} chemin @param {(f: any) => Promise<any>} lire
  * @param {{an: number, annee: (f: any) => number, budget: number, max?: number}} o
  */
-export async function papiersPretLus(fichiers, chemin, lire, { an, annee, budget, max = 12 }) {
-  const cibles = (fichiers || []).filter((f) => f && estPapierPret(f.nom) && annee(f) >= an - 1 && annee(f) <= an + 1)
+export async function papiersPretLus(fichiers, chemin, lire, { an, annee, budget, max = 20 }) {
+  const cibles = (fichiers || []).filter((f) => f && estPapierPret(f.nom) && annee(f) <= an + 1) // D84 : un tableau plus ancien couvre encore l'année
     .sort((a, b) => annee(b) - annee(a)).slice(0, max);
   const lus = [], nonLus = [];
   let fini = false, suivant = 0;

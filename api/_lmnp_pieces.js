@@ -349,8 +349,10 @@ export function expliquerLiasseParFEC(li, fec, reglesLigne = []) {
   // avec le même écart (plafond d'amortissement non atteint : reporté = déficit réintégré), et H seulement avec le même écart que C
   const caseLi = (/** @type {string} */ c) => li.lignes.find((/** @type {any} */ x) => x.case === c);
   const r318 = caseLi('b.318'), ok318 = !!r318 && (r318.etat === 'egal' || (r318.ecart != null && attendu['b.318'].ok && Math.abs(r318.ecart - attendu['b.318'].ecart) <= tol));
-  const e318 = r318 ? (r318.etat === 'egal' ? 0 : r318.ecart) : null;
-  if (ok318 && e318 != null) { attendu['e39C.C'] = { ecart: e318, ok: true, raison: 'même écart que la réintégration du déficit (2033-B case 318, art. 39 C), elle-même égale ou expliquée' }; const cC = caseLi('e39C.C'); if (cC && Math.abs((cC.ecart || 0) - e318) <= tol) attendu['e39C.H'] = { ecart: cC.ecart || 0, ok: true, raison: 'cumul : même écart que les amortissements reportés de l’année (39 C, colonne C)' }; }
+  // relecture D83 : C et H comparés au même écart attendu (celui de 318 d'après le FEC), jamais en chaîne (tolérances non cumulées)
+  const e318 = r318 ? (r318.etat === 'egal' ? 0 : attendu['b.318'].ecart) : null;
+  if (ok318 && e318 != null) { attendu['e39C.C'] = { ecart: e318, ok: true, raison: 'même écart que la réintégration du déficit (2033-B case 318, art. 39 C), elle-même égale ou expliquée' };
+    attendu['e39C.H'] = { ecart: e318, ok: true, raison: 'cumul : même écart que les amortissements reportés de l’année (39 C, colonne C)' }; }
   const lignes = li.lignes.map((/** @type {any} */ l) => {
     if (l.etat !== 'a_expliquer') return l;
     if (l.nous == null && /^a\./.test(String(l.case))) return { ...l, etat: 'non_compare', raison: `${l.case} : case du bilan 2033-A que le registre ne calcule pas (bilan repris du cabinet)` };
