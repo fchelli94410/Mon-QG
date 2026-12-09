@@ -4,7 +4,7 @@
 // semaine (rangés par date, C29), puis « Ailleurs » : Un jour, Idées (lien, ECR5), Fait seul, Parler avec Siri (ORA2, C39).
 // Une donnée illisible s'écrit « ? » (jamais un faux 0) ; Idées sans nombre si Notion n'a pas répondu à temps (Q2).
 // Rendu pur (lu par les tests sans navigateur). Les gestes viennent de brancherAccueil (public/accueil.js) et de jour.js.
-import { esc, ic, etoile, pastille, chiffre, ligneTache, alertesDe, luLeTexte } from './accueil.js?v=7';
+import { esc, ic, etoile, pastille, chiffre, ligneTache, alertesDe, luLeTexte } from './accueil.js?v=8';
 
 const sectionTitre = (icone, titre, n, cls = '') => `<div class="section petite sec-icone ${cls}">${icone}<h2>${esc(titre)}</h2><span class="n" aria-label="${esc(n == null ? 'nombre inconnu' : `${n}`)}">${esc(chiffre(n))}</span></div>`;
 const carteListe = (lignes, cls, nom) => `<div class="carte taches-tout"><ul class="liste ${cls}" aria-label="${esc(nom)}">${lignes.map(ligneTache).join('')}</ul></div>`;

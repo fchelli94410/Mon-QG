@@ -258,7 +258,6 @@ body.v4 :focus-visible { outline: 2px solid var(--accent) !important; outline-of
 :root.grand .a4 .anneau { width: 96px; height: 96px; }
 :root.grand .a4 .tache:not(.ouverte) .t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; } /* texte agrandi : 2 lignes, sinon le titre ne dit plus rien */
 :root.grand .a4 .tache :is(.t, .s) svg.mini, :root.grand .a4 .tache .t svg.note-ic { width: .8em; height: .8em; }
-:root.grand .a4 .tache:not(.ouverte) .s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; } /* texte agrandi : la sous-ligne sur 2 lignes */
 :root.grand .a4 .anneau .centre .volet b { font-size: clamp(30px, 1.765rem, 34px); }
 :root.grand .a4 .anneau .sur, :root.grand .a4 .anneau .centre small { font-size: 16px; }
 :root.grand .a4 .cpt { min-height: 40px; }
@@ -349,4 +348,4 @@ body.v4 .feuille .d-texte a, body.v4 .feuille .d-infos a { color: var(--accent);
 .a4 .retard-liste + .jour-liste > .tache:first-child .tache-in::before, .a4 .sec-retard + .retard-liste[hidden] + .jour-liste > .tache:first-child .tache-in::before { left: 52px; }
 :root.sombre body.v4 .a4 .tache.ouverte { background: #2C2C2E; box-shadow: 0 0 0 .5px var(--filet), 0 8px 24px rgba(0, 0, 0, .5); }
 @media (prefers-color-scheme: dark) { :root:not(.clair) body.v4 .a4 .tache.ouverte { background: #2C2C2E; box-shadow: 0 0 0 .5px var(--filet), 0 8px 24px rgba(0, 0, 0, .5); } }
-:root.grand .a4 .tache .s { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+:root.grand .a4 .tache:not(.ouverte) .s { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }

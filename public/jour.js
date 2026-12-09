@@ -4,7 +4,7 @@
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
 import { pageDossiers, lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=4';
-import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile } from './accueil.js?v=7'; import { basculerCarte, agirCarte } from './carte.js?v=3';
+import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile } from './accueil.js?v=8'; import { basculerCarte, agirCarte } from './carte.js?v=3';
 import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=1';
 import { ouvrirFiche, fermerFiche } from './fiche.js?v=1';
 import { ouvrirAjouter } from './ajouter.js?v=1';
@@ -684,8 +684,7 @@ function demarrer() {
   addEventListener('pagehide', partirEnAttente);
   // M-3 : le squelette tout de suite, jamais un écran vide pendant l'envoi de la file
   document.body.classList.add('v-jour', 'v4'); if (!$('#contenu').children.length) $('#contenu').innerHTML = squeletteAccueil();
-  charger('jour'); // l'accueil se lit tout de suite ; la file part en même temps, relue s'il y avait des gestes
-  envoyerFile().then((n) => { if (n) charger(etat.vue, { garder: true }); });
+  envoyerFile().finally(() => charger('jour')); // gestes hors ligne d'abord, puis une seule lecture : jamais une vue périmée qui écrase la bonne
   trier();
 }
 if (typeof document !== 'undefined' && document.getElementById('contenu')) demarrer();
