@@ -4,14 +4,14 @@
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
 import { lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin } from './jour-plus.js?v=4';
-import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile } from './accueil.js?v=11'; import { basculerCarte, agirCarte } from './carte.js?v=4';
+import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile, fermerFiches, fermerFichesDe } from './accueil.js?v=12'; import { basculerCarte, agirCarte } from './carte.js?v=4';
 import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=2';
-import { ouvrirFiche, fermerFiche } from './fiche.js?v=3';
+import { ouvrirFiche } from './fiche.js?v=4';
 import { ouvrirAjouter } from './ajouter.js?v=1';
 import { pageAgenda, pageDate, squeletteAgenda, brancherAgenda, paramsAgenda } from './agenda.js?v=1';
-import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=1'; import { ouvrirAttente } from './attente.js?v=1'; // lot 3
-import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=2'; // lot 5 : É5 Dossiers et fiche d'un dossier
-import { ouvrirQuestion } from './question.js?v=1'; // lot 5 : É4 la question en grand
+import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=1'; import { ouvrirAttente } from './attente.js?v=2'; // lot 3
+import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=3'; // lot 5 : É5 Dossiers et fiche d'un dossier
+import { ouvrirQuestion } from './question.js?v=2'; // lot 5 : É4 la question en grand
 import { PAGES6 } from './pages6.js?v=1'; // lot 6 : Réponses prêtes, À savoir, Fait tout seul
 import { PAGES7 } from './pages7.js?v=1'; import { dureeAnnuler, sonFait, reveillerSon } from './reglages-ecran.js?v=1'; import { proposerRevue } from './idees.js?v=1';
 Object.assign(PAGES6, PAGES7); // lot 7 : Idées (revue du mois, IDE1) et Réglages (ECR20), rangées avec les pages du lot 6
@@ -193,6 +193,7 @@ const accueilAffiche = () => !!$('#contenu .a4:not(.charge) .journee');
 
 async function charger(vue = etat.vue, { garder = false } = {}) {
   if (!$('#contenu')) return; // page de connexion affichée (F-5)
+  if (vue !== etat.vue) fermerFiches(); // lot 8 (ECR19) : changer de page ferme la fiche ouverte à droite, quel que soit son type
   etat.vue = vue;
   DUREE_ANNULER = dureeAnnuler();
   const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
@@ -389,6 +390,7 @@ async function faite(li) {
   // un seul envoi par ligne : double appui ou balayage pendant l'animation ne repartent pas
   if (li.classList.contains('faite') || li.dataset.envoi) return;
   reveillerSon(); // iOS : dans le geste, avant le premier await
+  fermerFichesDe(li); // relecture du lot 8 : la fiche de cette ligne, ouverte à droite, se ferme
   const id = li.dataset.id;
   const liste = li.parentElement;
   // ECR4 : sur l'accueil v4, la case se coche tout de suite (rebond, volets, anneau, +1, étoile) ; ailleurs, la ligne se coche
@@ -415,7 +417,7 @@ async function faite(li) {
 }
 
 // Une ligne qui quitte la liste (Plus tard, échéance réglée) : plus joignable au clavier ni par VoiceOver après l'animation
-const sortir = (li) => { li.classList.remove('ouverte'); li.querySelector('.pli')?.remove(); li.classList.add('partie'); setTimeout(() => { if (li.classList.contains('partie')) li.inert = true; }, 450); };
+const sortir = (li) => { fermerFichesDe(li); li.classList.remove('ouverte'); li.querySelector('.pli')?.remove(); li.classList.add('partie'); setTimeout(() => { if (li.classList.contains('partie')) li.inert = true; }, 450); };
 const revenir = (li) => { li.inert = false; li.classList.remove('partie', 'faite', 'glisse-g', 'glisse-d', 'arme'); li.querySelector('.tache-in').style.transform = ''; delete li.dataset.envoi; };
 
 // Accueil v4 : glisser à gauche = Plus tard (demain, date absolue : juste même partie hors ligne) ;
@@ -567,7 +569,7 @@ function brancher() {
     };
   });
   document.querySelectorAll('[data-ajouter]').forEach((b) => { b.onclick = () => ouvrirAjouter(outils); });
-  document.querySelectorAll('#contenu [data-retour]').forEach((b) => { b.onclick = () => { fermerFiche({ focus: false }); window.scrollTo(0, 0); charger('jour'); }; });
+  document.querySelectorAll('#contenu [data-retour]').forEach((b) => { b.onclick = () => { fermerFiches(); window.scrollTo(0, 0); charger('jour'); }; }); // lot 8 : tâche, attente, dossier ou question
   document.querySelectorAll('.liste').forEach((liste) => {
     liste.onclick = (e) => {
       if (liste.dataset.vientDeGlisser) return;

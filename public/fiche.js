@@ -6,7 +6,7 @@
 // droite, la liste reste lisible à gauche (ECR19). Échap ferme ; le focus va au titre puis revient sur la ligne.
 // Effacer = la tâche part (Archivé dans Notion), « Annuler » 4 s, pas de confirmation (Q11). Rendu pur (tests sans navigateur) ;
 // les échanges passent par les outils de jour.js (api, action, toast…) : pas d'import circulaire.
-import { esc, ic, pastille, caseRonde, dateLongue, doux } from './accueil.js?v=11';
+import { esc, ic, pastille, caseRonde, dateLongue, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=12';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 const heureLisible = (h) => { const [a, b] = String(h).split(':'); return `${Number(a)} h ${b || '00'}`; };
@@ -86,6 +86,7 @@ export function fermerFiche({ focus = true } = {}) {
   };
   if (doux() && document.startViewTransition && sec.classList.contains('page')) document.startViewTransition(finir); else finir();
 }
+inscrireFiche('tache', fermerFiche, () => ouverte && ouverte.li); // lot 8 : une seule fiche à la fois dans la colonne de droite
 function echap(e) {
   if (e.key !== 'Escape' || !ouverte) return;
   const menu = ouverte.sec.querySelector('.menu.vu');
@@ -99,9 +100,9 @@ function echap(e) {
  * @param {HTMLElement} li @param {any} o outils de jour.js
  */
 export function ouvrirFiche(li, o) {
-  fermerFiche({ focus: false });
+  fermerFiches({ sauf: ['dossier'] }); // lot 8 : la fiche d'un dossier reste dessous (une tâche du dossier s'ouvre par-dessus)
   const id = li.dataset.id;
-  const cote = typeof matchMedia === 'function' && matchMedia('(min-width: 1000px)').matches;
+  const cote = colonneDroite();
   const sec = document.createElement('section');
   sec.className = `a4 fiche4 ${cote ? 'cote' : 'page'}`;
   sec.setAttribute('role', 'dialog');
@@ -197,6 +198,8 @@ function brancherFiche(sec, li, etat, o) {
   });
   // Fait : la case de la fiche ou le gros bouton ; sur une liste v4 : la case de la ligne se coche (Annuler 4 s, faite de jour.js)
   const fait = async () => {
+    // relecture du lot 8 : la ligne déjà cochée (ou partie) dans la liste : la fiche se ferme, rien ne repart
+    if (li && li.isConnected && (li.classList.contains('faite') || li.classList.contains('partie') || li.dataset.envoi)) { fermerFiche({ focus: false }); return; }
     if (!occuper()) return;
     if (ligneVivante()) { fermerFiche({ focus: false }); o.faite(li); return; }
     o.reveillerSon?.(); // lot 7 : son à la validation (ECR20), réveillé dans le geste (iOS)

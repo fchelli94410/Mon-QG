@@ -193,6 +193,7 @@ export function accueil(d, { maintenant = new Date(), luLe = null, retardOuvert 
     + listeAFaire(lignes, retardOuvert)
     + (faitesJour && faitesJour.length ? `<div class="faites-tete">${ic('faitseul')}<span>Faites</span></div>` : '<div class="faites-tete" hidden>' + ic('faitseul') + '<span>Faites</span></div>')
     + `<ul class="faites-liste" aria-label="Faites aujourd’hui">${(faitesJour || []).map(ligneFaite).join('')}</ul></div>`
+    + '<div class="a4-cote">' // lot 8 (écran 18) : colonne de droite sur l'ordinateur ; sur le téléphone, rien ne change (display: contents)
     + questionDuJour((d.questions || [])[0]) + (vues ? ligneBleue : '')
     + '<div class="section petite arrive" style="--d:6"><h2>Accès</h2></div>'
     + '<nav class="carte acces arrive" style="--d:6" aria-label="Accès">'
@@ -202,7 +203,7 @@ export function accueil(d, { maintenant = new Date(), luLe = null, retardOuvert 
     + ligneAcces('data-vue="rdv"', 'agenda', 'Agenda', rdvAuj)
     + ligneAcces('data-vue="faire"', 'liste', 'Tout voir', reste)
     + (fs ? ligneAcces('data-vue="faitseul"', 'faitseul', 'Fait seul', fs) : '')
-    + '</nav>'
+    + '</nav></div>'
     + `<button class="plus" data-ajouter aria-label="Ajouter">${ic('plus')}</button>`
     + '<div class="tirer" aria-hidden="true"><span class="roue"></span></div>'
     + '<div class="annonce" role="status" aria-live="polite"></div></div>';
@@ -264,6 +265,18 @@ export function appliquerReglages(doc = document) {
 }
 /** Les animations sont permises (ni l'iPhone ni l'appli ne demandent moins de mouvement). */
 export const doux = () => typeof matchMedia === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.documentElement.classList.contains('reduit');
+// lot 8 (ECR19, C75) : la colonne de droite de l'ordinateur ne montre qu'une fiche à la fois (tâche, attente, dossier, question) ;
+// chaque fiche s'inscrit ici ; Échap, « Retour » et le changement de page ferment celle qui est ouverte, quel que soit son type
+const FICHES = new Map();
+export const inscrireFiche = (nom, fermer, ligne = () => null) => { FICHES.set(nom, { fermer, ligne }); };
+export const fermerFiches = ({ sauf = [] } = {}) => { for (const [nom, { fermer }] of FICHES) if (!sauf.includes(nom)) fermer({ focus: false }); };
+// relecture du lot 8 : une ligne cochée ou sortie de la liste ferme sa fiche (sinon un 2e « faite » partirait de la fiche)
+export const fermerFichesDe = (li) => {
+  for (const { fermer, ligne } of FICHES.values()) { const l = ligne(); if (l && li && (l === li || (l.dataset && l.dataset.id && l.dataset.id === li.dataset.id))) fermer({ focus: false }); }
+};
+export const colonneDroite = () => typeof matchMedia === 'function' && matchMedia('(min-width: 1000px)').matches;
+// le mode (colonne de droite ou page entière) est choisi à l'ouverture : passer d'un côté à l'autre des 1 000 px ferme les fiches
+if (typeof matchMedia === 'function') matchMedia('(min-width: 1000px)').addEventListener?.('change', () => fermerFiches());
 
 // ---------- gestes hors ligne : gardés sur l'appareil, envoyés au retour du réseau (ECR20) ----------
 const CLE_FILE = 'qg_file';

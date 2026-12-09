@@ -9,9 +9,9 @@
 //     Téléphone : page entière par-dessus la liste ; dès 1000 px : colonne de droite (ECR19). Échap ferme, le focus revient.
 // Les données viennent du cœur (fiches qg_etat « fiche:* », jamais Notion). Illisible : « ? » et le message, jamais un faux 0.
 // Rendu pur pour les tests (pageDossiers4, pageDossier, sousLigneDossier) ; les échanges passent par les outils de jour.js.
-import { esc, ic, chiffre, ligneTache, alertesDe, luLeTexte, brancherAccueil, cocher, decocher, doux } from './accueil.js?v=11';
+import { esc, ic, chiffre, ligneTache, alertesDe, luLeTexte, brancherAccueil, cocher, decocher, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=12';
 import { basculerCarte, agirCarte, fermerCarte } from './carte.js?v=4';
-import { ouvrirFiche } from './fiche.js?v=3';
+import { ouvrirFiche } from './fiche.js?v=4';
 import { motFin } from './jour-plus.js?v=4';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
@@ -146,14 +146,15 @@ function echap(e) {
   if (carte) { fermerCarte(ouvert.sec); carte.querySelector('.corps')?.focus?.(); return; } // puis la carte dépliée, la fiche reste
   fermerDossier();
 }
+inscrireFiche('dossier', fermerDossier); // lot 8 : une seule fiche à la fois dans la colonne de droite
 
 /**
  * Ouvre la fiche du dossier id. @param {string} id @param {HTMLElement | null} depuis la ligne touchée
  * @param {any} o outils de jour.js (api, action, toast, charger, plusTard, actionsDe, mail, raisonsApres, DUREE_ANNULER…)
  */
 export function ouvrirDossier(id, depuis, o) {
-  fermerDossier({ focus: false });
-  const cote = typeof matchMedia === 'function' && matchMedia('(min-width: 1000px)').matches;
+  fermerFiches(); // lot 8 : la tâche, l'attente ou la question ouverte se ferme
+  const cote = colonneDroite();
   const sec = document.createElement('section');
   sec.className = `a4 fiche4 dos4 ${cote ? 'cote' : 'page'}`;
   sec.setAttribute('role', 'dialog');
