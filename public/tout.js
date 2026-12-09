@@ -48,7 +48,7 @@ export function toutVoir(d, { luLe = null } = {}) {
     + (retard.length ? sectionTitre(ic('alerte'), 'En retard', retard.length, 'rouge') + carteListe(retard, 'afaire-liste', 'En retard') : '')
     + sectionTitre(etoile(), 'Aujourd’hui', jour.length)
     + (jour.length ? carteListe(jour, 'afaire-liste', 'Aujourd’hui')
-      : `<div class="carte vide"><div class="tout-fait">${ic('boite')}<b>Rien à faire ici</b><p>${retard.length ? 'Seulement le retard, au-dessus.' : 'Tout est à jour. Mon QG te prévient dès qu’il y a du nouveau.'}</p></div></div>`)
+      : `<div class="carte vide"><div class="tout-fait">${ic('boite')}<b>Rien à faire ici</b><p>${retard.length ? 'Seulement le retard, au-dessus.' : alertes.length ? 'Rien à faire ici pour l’instant.' : 'Tout est à jour. Mon QG te prévient dès qu’il y a du nouveau.'}</p></div></div>`)
     + autre('demain', ic('lever'), 'Demain') + autre('semaine', ic('agenda'), 'Cette semaine')
     + '<ul class="faites-liste" hidden aria-hidden="true"></ul>'
     + '<div class="section petite"><h2>Ailleurs</h2></div><nav class="carte acces" aria-label="Ailleurs">'

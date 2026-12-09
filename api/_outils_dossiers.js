@@ -3,7 +3,7 @@ import {
   notion, toProperties, withRetry, DOMAINS, relancesDs, isDay, relance, openRelances, getRelance, modifierItem, changerRelance, chercherDocument,
   verifierCompta, memoireActive, sujetComplet, dossiersOuverts, versDossier, propsMiseAJour, etatDocuments, jourP, Fiches, QG, verdictRelance,
   relanceCreee, relanceModifiee, tacheModifiee, reglerParClaude, dayParis, allItems, norm, referencesDe, ajouterReferences, trouverDossier,
-  MAIL_PARAM, avecMail, findProject, clip, verdictTache
+  MAIL_PARAM, avecMail, findProject, clip, verdictTache, avertirSources
 } from './_outils_aides.js';
 import { SOCIETES_TENUES, PRENOM, dossierProfil } from './_config.js';
 import { avecSecretsMasques } from './_secret.js'; // V3 : mot de passe, code ou n° de carte masqué dans une note (titre de fiche refusé)
@@ -166,12 +166,12 @@ export const OUTILS = [
   {
     name: 'mes_relances',
     title: 'Mes relances',
-    description: `Attentes (${PRENOM} attend une réponse) et échéances (date butoir) en cours : celles à relancer aujourd'hui ou en retard d'abord, puis les autres. Lecture seule. Avant d'en parler à ${PRENOM} : cherche les éléments de l'attente (chercher_document, memoire), coche ce que tu trouves (modifier_relance avec la preuve) et ne lui demande que ce qui reste introuvable.`,
+    description: `Attentes (${PRENOM} attend une réponse) et échéances (date butoir) en cours : celles à relancer aujourd'hui ou en retard d'abord, puis les autres. Lecture seule. Avant d'en parler à ${PRENOM} : cherche les éléments de l'attente (chercher_document, memoire), coche ce que tu trouves (modifier_relance avec la preuve) et ne lui demande que ce qui reste introuvable. Champ avertissement (mails pas lus, robot Mémoire en panne) : à dire d'abord, la liste n'est alors pas à jour.`,
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     async run() {
       const today = dayParis(new Date());
-      if (QG.actif()) { const o = await QG.relancesOuvertes(today); return { aujourdhui: today, a_relancer: o.a_relancer.map((r) => QG.courteRelance(r)), en_attente: o.en_attente.map((r) => QG.courteRelance(r)) }; }
+      if (QG.actif()) { const [o, avert] = await Promise.all([QG.relancesOuvertes(today), avertirSources('attente')]); return { aujourdhui: today, a_relancer: o.a_relancer.map((r) => QG.courteRelance(r)), en_attente: o.en_attente.map((r) => QG.courteRelance(r)), ...(avert ? { avertissement: avert } : {}) }; } // C87 (M2)
       const all = await openRelances();
       return { aujourdhui: today, a_relancer: all.filter((r) => r.prochaine_relance && r.prochaine_relance.slice(0, 10) <= today), en_attente: all.filter((r) => !r.prochaine_relance || r.prochaine_relance.slice(0, 10) > today) };
     }
