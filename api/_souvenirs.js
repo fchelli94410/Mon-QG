@@ -8,7 +8,7 @@
 import { preparerRetenir } from './_secret.js'; // V3 : aucun mot de passe dans la mémoire (refus ou masquage en tête de retenirDiscussion)
 import { notion, withRetry, config, DEFAULT_JOURNAL, surPageEcrite } from './_lib.js';
 import { jetonServeur } from './_tri.js';
-import { relancesDs } from './_relances.js';
+import { relancesDs } from './_relances.js'; import { syncCoeur, garderSource } from './_memoire_coeur.js'; // RET3 (C91) : lue dans le cœur = seul le Journal est relu dans Notion
 import { versDossier, noter, ecrireFiche, dayParis, lirePageFiche, ecrirePageFiche } from './_dossiers.js';
 import { lienPC } from './_outlookpc.js';
 import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, objetNu, SEUIL_AUTO, SEUIL_COACH, QUESTION_UTILE, A_MOI } from './_liens.js';
@@ -416,7 +416,7 @@ export function relier(lignes, profils) {
   }
   return doutes;
 }
-async function ecrireRelie(lignes, { coach = false } = {}) {
+export async function ecrireRelie(lignes, { coach = false } = {}) {
   const profils = await profilsFiches().catch(() => []);
   const doutes = profils.length ? relier(lignes, profils) : [];
   const n = await ecrire(lignes);
@@ -459,7 +459,7 @@ export async function indexerPage(page) {
 surPageEcrite((page) => { if (memoireActive()) waitUntil(indexerPage(page).catch((e) => console.warn('index page', e.message))); });
 
 async function syncNotion(fin, stats) {
-  const sources = [[config().dataSource, 'liste'], [journalDs(), 'journal'], [relancesDs(), 'relance']].filter(([ds]) => ds);
+  const sources = [[config().dataSource, 'liste'], [journalDs(), 'journal'], [relancesDs(), 'relance']].filter(([ds, g]) => ds && garderSource(g));
   let n = 0, suite = false;
   for (const [ds, genre] of sources) {
     const k = 'notion:' + ds;
@@ -510,7 +510,7 @@ export async function synchroniser({ budgetMs = 45000, parties = ['notion', 'mai
   const stats = /** @type {any} */ ({});
   let suite = false; REFUS.n = 0; REFUS.erreur = null;
   const essais = await reecrireRefus();
-  const etapes = { notion: syncNotion, mails: syncMails, onedrive: syncOneDrive };
+  const etapes = { notion: async (/** @type {number} */ f, /** @type {any} */ s) => { const a = await syncNotion(f, s); return (await syncCoeur(f, s)) || a; }, mails: syncMails, onedrive: syncOneDrive };
   // 18/11 : les mails (gros rattrapage) passent en dernier et laissent 8 s pour relier les mails aux fiches :
   // avant, ils prenaient tout le budget, OneDrive n'était plus jamais synchronisé et la liaison dépassait les 60 s de Vercel.
   const ordre = ['notion', 'onedrive', 'mails'].filter((p) => parties.includes(p));

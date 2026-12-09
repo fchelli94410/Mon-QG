@@ -31,5 +31,9 @@
   "nOubliePas": true,
   "_note_alias": "dernier jour où les anciens noms d’outils (« mes_projets », champ « projet ») restent acceptés",
   "finAliasOutils": "2027-01-10"
+ },
+ "notion": {
+  "_note": "copie vers Notion : true (gardée, temps 1) ou false (coupée, temps 2)",
+  "copie": true
  }
 }

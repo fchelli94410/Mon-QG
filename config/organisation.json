@@ -21,15 +21,20 @@
  "expediteursRobotsNote": "TAC1 (spec technique § 6) : expéditeurs automatiques connus dont un mail ne crée jamais de tâche, en plus des adresses noreply / notification et des envois en masse : adresse entière (robot@exemple.fr) ou domaine (@exemple.fr).",
  "police": "Century Gothic 12",
  "robots": {
-  "_note": "MAI3 (G58, spec technique § 3) ; C93 (09/12, offre gratuite) : heures prévues des robots de l'organisation, en UTC, format cron « M H1-H2/P » ; lancés par les crons Vercel (vercel.json › crons, une entrée par heure, Hobby : une fois par jour et par entrée, à ± 59 min) ; la mémoire passe à 23 h UTC au lieu de 0 h pour être finie avant 7 h en Thaïlande malgré le décalage (tests/orga-robots.test.js).",
+  "_note": "MAI3 (G58, spec technique § 3) ; C96 (09/12, offre gratuite) : heures prévues des robots de l'organisation, en UTC, format cron « M H1-H2/P » ; lancés par les crons Vercel (vercel.json › crons, une entrée par heure, Hobby : une fois par jour et par entrée, à ± 59 min) ; la mémoire passe à 23 h UTC au lieu de 0 h pour être finie avant 7 h en Thaïlande malgré le décalage (tests/orga-robots.test.js).",
   "tri": "5 0-18/3 * * *",
   "memoire": "7 2-23/3 * * *",
-  "attentes": "37 2-23/3 * * *"
+  "attentes": "37 2-23/3 * * *",
+  "_memoire_t6": "7 21 * * *"
  },
  "ecran": {
   "_note": "ECR7 (G32) : la ligne « N'oublie pas » de la fiche d'une tâche est à l'essai ; false l'éteint partout (api/_reglages_ecran.js).",
   "nOubliePas": true,
   "_note_alias": "DOS5 : jusqu’à ce jour compris, Claude peut encore appeler l’outil « mes_projets » et le champ « projet » (api/_outils_noms.js).",
   "finAliasOutils": "2027-01-10"
+ },
+ "notion": {
+  "_note": "RET3 (G54, C91) : copie des tâches, attentes, fiches et idées vers Notion (les lectures passent toujours par le cœur). true = copie gardée (temps 1, la compta lit encore Notion) ; false = coupée (temps 2, quand la compta lira le cœur). api/_coeur/copieNotion.js. Le Journal Mon QG n est pas concerné.",
+  "copie": true
  }
 }

@@ -1,6 +1,6 @@
 // Recherche d'un document dans TOUTES les sources de Franck en un seul appel (09/11, décision de Franck).
 // Règle : aucun document ne se demande à Franck sans ce résultat, source par source.
-// Mon QG fouille lui-même OneDrive, Outlook (mails + pièces jointes) et Notion (tâches, relances, journal, pages).
+// Mon QG fouille lui-même OneDrive, Outlook (mails + pièces jointes) et Notion (tâches, relances, journal, pages ; RET3 : tâches, relances et dossiers lus dans le cœur).
 // Franck n'utilise ni Gmail ni Google Drive : Claude ne doit JAMAIS les fouiller (18/11).
 import { notion, withRetry } from './_lib.js';
 import { jetonServeur } from './_tri.js';
@@ -28,14 +28,33 @@ async function outlook(at, q) {
   return (d.value || []).map((m) => ({ sujet: m.subject, de: m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address), date: (m.receivedDateTime || '').slice(0, 10), pj: !!m.hasAttachments, lien: m.webLink, lien_pc: lienPC(m.webLink) }));
 }
 
+// RET3 (G54, C91) : organisation lue dans le cœur = tâches, attentes et dossiers cherchés dans le cœur (la vérité) ; la recherche
+// Notion garde son contrat (Journal, pages du mode d'emploi, autres pages) mais n'y prend plus les lignes des bases Liste et Relances
+// (copies). Dossiers illisibles = erreur claire de la source, jamais une liste vide. Sans cœur branché : comme avant.
+async function coeurCherche(q) {
+  const k = (await import('./_coeur/claude.js')).k(); // la porte des outils de Claude (cœur)
+  const mots = sansAccent(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+  const colle = (t) => { const x = sansAccent(t); return mots.length > 0 && mots.every((w) => x.includes(w)); };
+  const [taches, attentes, fiches] = await Promise.all([k.base.lire('qg_taches', { statut: 'ouverte' }), k.base.lire('qg_relances', { statut: 'ouverte' }), (await import('./_dossiers.js')).dossiersOuverts().catch((e) => { throw new Error('dossiers de Mon QG illisibles (' + e.message + ')'); })]);
+  return [
+    ...fiches.filter((d) => colle([d.titre, d.fiche.ou, d.fiche.attend, d.fiche.etape, d.contact].join(' '))).map((d) => ({ titre: 'Dossier : ' + d.titre, lien: d.url || null, modifie: String(d.edite || '').slice(0, 10) })),
+    ...taches.filter((t) => colle([t.titre, t.detail].join(' '))).map((t) => ({ titre: 'Tâche : ' + t.titre, lien: t.mail_lien || null, modifie: String(t.date || '').slice(0, 10) })),
+    ...attentes.filter((r) => colle([r.objet, r.contact].join(' '))).map((r) => ({ titre: (r.genre === 'echeance' ? 'Échéance : ' : 'Attente : ') + r.objet, lien: r.mail_lien || null, modifie: String(r.envoye_le || '').slice(0, 10) }))
+  ].slice(0, 15);
+}
 async function notionCherche(q) {
-  const d = await withRetry(() => notion('search', 'POST', { query: net(q), page_size: 15 }));
-  return (d.results || []).map((p) => {
+  const coeur = (await import('./_coeur/copieNotion.js')).lectureCoeur();
+  const [d, duCoeur] = await Promise.all([withRetry(() => notion('search', 'POST', { query: net(q), page_size: 15 })), coeur ? coeurCherche(q) : []]);
+  const { config } = await import('./_lib.js');
+  const { relancesDs } = await import('./_relances.js');
+  const copies = new Set([config().dataSource, relancesDs()].filter(Boolean).map((x) => String(x).replace(/-/g, '').toLowerCase()));
+  const garder = (p) => !coeur || !copies.has(String((p.parent && p.parent.data_source_id) || '').replace(/-/g, '').toLowerCase());
+  return [...duCoeur, ...(d.results || []).filter(garder).map((p) => {
     const props = p.properties || {};
     const t = Object.values(props).find((v) => v && v.type === 'title');
     const titre = t ? (t.title || []).map((x) => x.plain_text).join('') : ((p.title || []).map((x) => x.plain_text).join('') || '(sans titre)');
     return { titre, lien: p.url, modifie: (p.last_edited_time || '').slice(0, 10) };
-  });
+  })];
 }
 
 // 17/11 (raté « bilans FCI ») : CARTE.md (OneDrive 00 - Claude) dit où vit chaque sujet. Elle est lue AVANT toute fouille,
@@ -132,7 +151,7 @@ export async function chercherDocument(requetes) {
     fouille('Mémoire : tous les fichiers OneDrive', async (q) => (await chercher(q, { sources: ['document'], limite: 15 })).map(ligneFichier), 15),
     at ? fouille('OneDrive', (q) => oneDrive(at, q), 25) : { source: 'OneDrive', erreur: 'connexion Outlook/OneDrive à refaire dans Mon QG', trouve: null },
     at ? fouille('Outlook (mails et pièces jointes)', (q) => outlook(at, q), 15) : { source: 'Outlook', erreur: 'connexion à refaire', trouve: null },
-    fouille('Notion (tâches, relances, journal, pages)', notionCherche, 15)
+    fouille('Notion (tâches, relances, journal, pages)', notionCherche, 15) // RET3 : tâches, relances et dossiers lus dans le cœur
   ]);
   const sources = [carte, fichiers, od, ol, no];
   return {

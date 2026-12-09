@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { TABLES } from '../api/_schema.js';
-import { compteursDuJour, jourMesure, SANS_MOTIFS, mesuresNuit, resumeMesures, lireMesures, raisonDe, tirer, tirageDuMois, noterResultatTirage, moisAvant, JOURS_GARDES } from '../api/_mesures.js';
+import { compteursDuJour, jourMesure, SANS_MOTIFS, T6_SANS, mesuresNuit, resumeMesures, lireMesures, raisonDe, tirer, tirageDuMois, noterResultatTirage, moisAvant, JOURS_GARDES } from '../api/_mesures.js';
 import { ajouterJours } from '../api/_coeur/dates.js';
 
 const J = '2026-12-10';
@@ -66,7 +66,7 @@ test('MES2 : chaque compteur T1 à T8 compte ce que dit le cadrage (jeu inventé
   assert.equal(c.T3.valeur, 2, 'TAC2 : la tâche « robot » et l’ancienne tâche de colonne ; la panne (alerte:) reste visible exprès');
   assert.deepEqual(c.T4.detail, { affichees_en_meme_temps_max: 1, reposees: 1, pas_claires: 1 });
   assert.deepEqual(c.T5.detail, { relances_non_preparees: 2, dues_absentes: 0 }, 'r1 sans marque, r7 marquée pour une ancienne échéance ; r2 r3 préparées ; r5 à décider, r6 en doute, r4 pas due');
-  assert.deepEqual(c.T6, { valeur: null, ok: null, detail: { mesure: 'test d’écran ECR2 (lignes de l’accueil, iPhone, texte au plus grand)' } });
+  assert.deepEqual(c.T6, { valeur: null, ok: null, detail: { mesure: T6_SANS } }, 'sans mesure d’écran du robot : non mesuré (C93)');
   assert.deepEqual(c.T7, { valeur: 1, ok: false, detail: { rouges: ['Copie de la sauvegarde'] } });
   assert.deepEqual(c.T8.detail, { corrections: 3, creees: 98 }, 'déjà répondu, en double, tâche fausse ; ce que l’utilisateur crée ne compte pas');
   assert.equal(c.T8.valeur, 3.1); assert.equal(c.T8.ok, false);

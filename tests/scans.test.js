@@ -72,9 +72,9 @@ test('import : pas encore de dossier de lots = rien à faire, sans erreur', asyn
   finally { globalThis.fetch = vraiFetch; }
 });
 
-// C93 (09/12/2026) : un lot trop gros pour le temps donné était relu EN ENTIER à chaque passage, jamais fini : « suite » restait
+// C96 (09/12/2026) : un lot trop gros pour le temps donné était relu EN ENTIER à chaque passage, jamais fini : « suite » restait
 // vrai, memoire.yml rappelait 25 fois (18 min toutes les 3 h). Il avance maintenant par morceaux et reprend où il s'était arrêté.
-test('C93 : lot coupé par le temps : ce qui est lu est écrit, le lot est réécrit avec le reste seulement, fini au passage suivant', async () => {
+test('C96 : lot coupé par le temps : ce qui est lu est écrit, le lot est réécrit avec le reste seulement, fini au passage suivant', async () => {
   let contenu = { version: 1, elements: [{ chemin: 'A/b.pdf', texte: 'Contrat numéro un assez long' }, { chemin: 'A/inconnu.pdf', texte: 'texte suffisamment long ici' }, { chemin: 'A/c.pdf', texte: 'Contrat numéro trois assez long' }] };
   const appels = [];
   const vraiFetch = globalThis.fetch, vraiNow = Date.now;
@@ -113,7 +113,7 @@ test('C93 : lot coupé par le temps : ce qui est lu est écrit, le lot est réé
   } finally { globalThis.fetch = vraiFetch; Date.now = vraiNow; }
 });
 
-test('C93 : la synchro laisse aux mails au moins les deux tiers du temps (OneDrive et ses lots ne les affament plus)', async () => {
+test('C96 : la synchro laisse aux mails au moins les deux tiers du temps (OneDrive et ses lots ne les affament plus)', async () => {
   const { readFileSync } = await import('node:fs');
   const s = readFileSync(new URL('../api/_souvenirs.js', import.meta.url), 'utf8');
   assert.match(s, /p === 'onedrive' && parties\.includes\('mails'\) \? Math\.min\(fin, Date\.now\(\) \+ budgetMs \/ 3\)/);

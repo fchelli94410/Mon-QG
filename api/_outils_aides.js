@@ -21,6 +21,7 @@ import * as Fiches from './_coeur/fiches.js'; // 04/12 : fiches dossiers dans le
 import * as QG from './_coeur/claude.js'; // 03/12 phase 2 : Claude lit et écrit d'abord dans le cœur
 import { verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes, repondreQuestion, demandesPourClaude, demandeFaite, reglerParClaude, poserParClaude } from './_coeur/pont.js';
 import { RE_SOI, RE_MESSAGERIE_PUBLIQUE } from './_config.js';
+import { sansNotion, lectureCoeur } from './_coeur/copieNotion.js'; // RET3 (G54, C91) : copie Notion coupée = les outils ne lisent ni n'écrivent plus Notion (hors Journal)
 
 export {
   config, notion, notionErrorMessage, toItem, toProperties, patchItem, assurerNoublie, withRetry, readBody, DEFAULT_JOURNAL, DOMAINS,
@@ -30,7 +31,7 @@ export {
   ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP, memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion,
   dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide, dossiersOuverts, sommaire, versDossier, propsMiseAJour,
   etatDocuments, jourP, Fiches, QG, verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes,
-  repondreQuestion, demandesPourClaude, demandeFaite, reglerParClaude, poserParClaude
+  repondreQuestion, demandesPourClaude, demandeFaite, reglerParClaude, poserParClaude, sansNotion, lectureCoeur
 };
 
 export const TZ = 'Europe/Paris';
@@ -137,7 +138,21 @@ export async function contexteRdv(atCal, evs) {
 
 // Références d'un sujet (n° client, contrats, téléphones…) : rangées dans le CORPS de la fiche Notion, sans limite de taille
 // 04/12 : références lues dans le cœur ; pas encore recopiées → lues dans le corps de la page Notion puis gardées dans le cœur
+// RET3 (G2 de la 2e relecture) : lues dans le cœur ; tant que la reprise unique (fiches.importerReferences) n'est pas faite,
+// elle est faite d'abord ; ratée = erreur claire, jamais une réponse vide qui aurait l'air vraie.
+async function repriseReferences() {
+  if (await Fiches.referencesReprises()) return;
+  try { await Fiches.importerReferences(referencesNotion); }
+  catch (e) { throw new Error('Références des dossiers pas encore reprises de Notion dans Mon QG : ' + e.message); }
+}
 export async function referencesDe(id) {
+  if (lectureCoeur()) {
+    await repriseReferences();
+    const c = await Fiches.references(id);
+    if (c !== null) return c;
+    if (!(await Fiches.page(id))) throw new Error('Fiche introuvable dans Mon QG : références illisibles');
+    return ''; // fiche du cœur sans références (née après la reprise) : vraiment vide
+  }
   const c = await Fiches.references(id).catch(() => null);
   if (c !== null) return c;
   const txt = await referencesNotion(id);
@@ -157,9 +172,13 @@ export async function referencesNotion(id) {
 export async function ajouterReferences(id, texte) {
   const lignes = String(texte).split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 60);
   const jour = new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, day: '2-digit', month: '2-digit' }).format(new Date());
-  // 04/12 : d'abord dans le cœur (la vérité), puis copie dans le corps de la page Notion
-  if ((await Fiches.references(id).catch(() => null)) === null) await Fiches.garderReferences(id, await referencesNotion(id).catch(() => '')).catch(() => {});
-  await Fiches.garderReferences(id, ['Références (' + jour + ')', ...lignes].join('\n'), { ajouter: true }).catch((e) => console.warn('références cœur', e.message));
+  // 04/12 : d'abord dans le cœur (la vérité), puis copie dans le corps de la page Notion ; RET3 : jamais relues dans Notion
+  if (lectureCoeur()) {
+    await repriseReferences(); // les anciennes références de Notion d'abord : jamais perdues sous les nouvelles
+    if (!(await Fiches.garderReferences(id, ['Références (' + jour + ')', ...lignes].join('\n'), { ajouter: true }))) throw new Error('Fiche introuvable dans Mon QG : références pas gardées');
+    if (sansNotion()) return;
+  } else if ((await Fiches.references(id).catch(() => null)) === null) await Fiches.garderReferences(id, await referencesNotion(id).catch(() => '')).catch(() => {});
+  if (!lectureCoeur()) await Fiches.garderReferences(id, ['Références (' + jour + ')', ...lignes].join('\n'), { ajouter: true }).catch((e) => console.warn('références cœur', e.message));
   await notion(`blocks/${id}/children`, 'PATCH', { children: [
     { object: 'block', type: 'heading_3', heading_3: { rich_text: [{ type: 'text', text: { content: 'Références (' + jour + ')' } }] } },
     ...lignes.map((l) => ({ object: 'block', type: 'bulleted_list_item', bulleted_list_item: { rich_text: [{ type: 'text', text: { content: l.slice(0, 1900) } }] } }))
@@ -234,7 +253,7 @@ export async function decalerEcheance(cle, jour) {
     const j0 = isDay(jour) && jour > auj0 ? jour : prochaineRelanceParDefaut(auj0);
     const r = await QG.decalerRelance(cle, j0);
     if (!r.ok) return { ok: false, trouve: r.trouve, choix: r.choix, message: r.trouve ? 'Plusieurs attentes : redonne l’id.' : 'Aucune attente ouverte ne correspond.' };
-    if (r.relance.notion_id) await withRetry(() => notion('pages/' + r.relance.notion_id, 'PATCH', { properties: { 'Prochaine relance': { date: { start: j0 } } } })).catch(() => {});
+    if (r.relance.notion_id && !sansNotion()) await withRetry(() => notion('pages/' + r.relance.notion_id, 'PATCH', { properties: { 'Prochaine relance': { date: { start: j0 } } } })).catch(() => {});
     return { ok: true, id: r.relance.id, dossier: r.relance.objet, prochaine_relance: j0 };
   }
   const ouvertes = await openRelances();
@@ -265,7 +284,8 @@ export function parisDate(s) {
 
 export async function findProject(name) {
   const q = norm(name);
-  const projets = (await allItems()).filter((i) => i.type === 'Projet');
+  // RET3 (C91) : dossiers lus dans le cœur (fiches) quand il est branché ; Notion seulement sans cœur
+  const projets = QG.actif() ? (await dossiersOuverts()).map((d) => ({ id: d.id, title: d.titre })) : (await allItems()).filter((i) => i.type === 'Projet');
   return projets.find((p) => norm(p.title) === q) || projets.find((p) => norm(p.title).includes(q)) || null;
 }
 

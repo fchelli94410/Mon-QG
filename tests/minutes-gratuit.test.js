@@ -1,4 +1,4 @@
-// SEC4 (cahier agenda, DC09 ; décision C93 du 09/12/2026) : « il faut tout repenser pour rester sous la barre du gratuit »
+// SEC4 (cahier agenda, DC09 ; décision C96 du 09/12/2026) : « il faut tout repenser pour rester sous la barre du gratuit »
 // (Franck, 09/12). GitHub Pro comprend 3 000 minutes de robots par mois (18 $ à 0,006 $/min ; « 2 000 » était l'offre GitHub
 // Free) ; cible : 2 400 (80 %). Ce test lit les fichiers des robots de l'organisation : aucun réseau, aucun secret.
 import test from 'node:test';
@@ -10,14 +10,14 @@ const wf = (f) => lire('.github/workflows/' + f);
 
 test('SEC4 : la mémoire et le tri ne sont plus programmés sur GitHub (crons Vercel gratuits) ; secours à la main seulement', () => {
   for (const f of ['memoire.yml', 'tri-mails.yml']) {
-    assert.doesNotMatch(wf(f), /^\s*schedule:/m, f);
+    assert.doesNotMatch(wf(f).replace(/^\s*- cron: '7 21 \* \* \*'.*$/m, ''), /^\s*- cron:/m, f + ' : seule la ligne T6 de memoire.yml reste (MES2)');
     assert.match(wf(f), /workflow_dispatch:/, f + ' : lancement à la main possible');
   }
   const v = JSON.parse(lire('vercel.json'));
   assert.equal(v.crons.filter((c) => c.path.startsWith('/api/home?op=memoire&h=')).length, 8);
   assert.equal(v.crons.filter((c) => c.path.startsWith('/api/tri?passage=robot&h=')).length, 7);
   // aucune fonction de plus (12 au plus sur Vercel Hobby, déjà atteintes) : les crons appellent des routes existantes
-  for (const c of v.crons) assert.match(c.path, /^\/api\/(home|tri)\?/, c.path);
+  for (const c of v.crons) assert.match(c.path, /^\/api\/(home|tri)(\?|$)/, c.path);
 });
 
 test('SEC4 : un passage de la mémoire à la main dure 2 min au plus de travail réel (3 rappels au plus, plus 25)', () => {

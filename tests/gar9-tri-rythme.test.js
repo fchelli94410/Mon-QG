@@ -21,9 +21,9 @@ function heures(champ) {
 }
 const heureA = (h, fuseau, mois = '01') => Number(new Intl.DateTimeFormat('en-GB', { timeZone: fuseau, hour: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(`2026-${mois}-15T${String(h).padStart(2, '0')}:05:00Z`)).find((p) => p.type === 'hour').value);
 
-test('GAR9 critère 1 : le tri passe 7 fois par jour, toutes les 3 h de 0 h à 18 h UTC (crons Vercel = réglages ; C93)', () => {
+test('GAR9 critère 1 : le tri passe 7 fois par jour, toutes les 3 h de 0 h à 18 h UTC (crons Vercel = réglages ; C96)', () => {
   const y = lire('.github/workflows/tri-mails.yml');
-  // C93 (09/12, offre gratuite) : les passages sont des crons Vercel (Hobby : une entrée par heure, chacune une fois par jour)
+  // C96 (09/12, offre gratuite) : les passages sont des crons Vercel (Hobby : une entrée par heure, chacune une fois par jour)
   assert.equal([...y.matchAll(/^\s*- cron: '([^']+)'/gm)].length, 0, 'plus de passage programmé sur GitHub (secours à la main)');
   const crons = JSON.parse(lire('vercel.json')).crons.filter((c) => c.path.startsWith('/api/tri?passage=robot&h='));
   const [min, h, jm, mois, js] = REGLAGES.robots.tri.split(' ');

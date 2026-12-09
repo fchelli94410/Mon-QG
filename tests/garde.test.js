@@ -36,7 +36,7 @@ test('robots de garde présents : sauvegarde chaque nuit, surveillance des robot
   assert.match(s, /cron:/); assert.match(s, /retention-days: 90/);
   const v = readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8');
   assert.match(v, /deployment_status/);
-  // C93 (09/12) : plus de job à la fin de chaque robot (~5 000 min/mois) ; un seul job, après la mise en ligne en production
+  // C96 (09/12) : plus de job à la fin de chaque robot (~5 000 min/mois) ; un seul job, après la mise en ligne en production
   assert.doesNotMatch(v, /workflow_run/); assert.deepEqual(v.match(/^ {2}[a-z-]+:$/gm), ['  mise-en-ligne:']);
   // chaque robot planifié est surveillé : par le serveur (tous les robots GitHub, sauf ceux qui préviennent eux-mêmes)
   const { GITHUB_A_PART } = await import('../api/_orga_robots.js');
@@ -111,7 +111,7 @@ test('recette : une correction ne va dans l’appli de Franck (main) qu’après
   assert.match(r, /run: npm test/);
   assert.match(r, /merge-base --is-ancestor origin\/main HEAD/);
   assert.match(r, /git push origin HEAD:main/);
-  // C93 (09/12) : une recette rouge est vue par le serveur (robotsGithub), comme tous les robots GitHub
+  // C96 (09/12) : une recette rouge est vue par le serveur (robotsGithub), comme tous les robots GitHub
   assert.ok(!(await import('../api/_orga_robots.js')).GITHUB_A_PART.includes('.github/workflows/recette.yml'));
 });
 

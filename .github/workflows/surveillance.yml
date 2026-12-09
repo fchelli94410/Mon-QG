@@ -1,7 +1,7 @@
 name: Surveillance (robots et mise en ligne)
 # 04/12 (bonnes pratiques 6.3 et 5.4) : un robot qui échoue, ou l'appli qui ne répond plus juste après une mise en ligne,
 # devient une tâche du jour pour Franck (« le faire réparer par Claude »), une seule par robot et par jour.
-# C93 (09/12, offre gratuite : 3 000 min/mois avec GitHub Pro, cible 2 400) : ce robot coûtait ~5 000 min/mois (un job d'au moins
+# C96 (09/12, offre gratuite : 3 000 min/mois avec GitHub Pro, cible 2 400) : ce robot coûtait ~5 000 min/mois (un job d'au moins
 # 1 min à la fin de CHAQUE robot, et à chaque mise en ligne). Les robots sont maintenant lus par le serveur, à chaque passage du
 # tri (api/_orga_robots.js › robotsGithub : rouge = alerte à son nom, vert = alerte fermée), sans aucune minute GitHub.
 # Reste ici le seul contrôle après une mise en ligne en production : un job court.
