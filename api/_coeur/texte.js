@@ -38,19 +38,9 @@ export function sansAccents(s) {
   return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
-// C85 : heures et dates ramenées à une forme commune avant toute comparaison : 14h, 14 h, 14h00, 14:00 → « 14h00 » ;
-// 05/12, 05/12/2026, 2026-12-05 → « 5j12 » (l'année ne compte pas). Une durée suivie d'un mot (« 2 heures ») n'est pas touchée.
-export function formesCommunes(s) {
-  return String(s || '')
-    .replace(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/g, (_, a, m, j) => ` ${Number(j)}j${Number(m)} `)
-    .replace(/\b(\d{1,2})\/(\d{1,2})(?:\/(?:\d{4}|\d{2}))?\b/g, (_, j, m) => ` ${Number(j)}j${Number(m)} `)
-    .replace(/\b(\d{1,2}):(\d{2})\b/g, (_, h, mm) => ` ${Number(h)}h${mm} `) // « 14:00 » (jamais « Appartement 3 : … »)
-    .replace(/\b(\d{1,2})\s*h\s*(\d{2})?(?![\p{L}\d])/giu, (_, h, mm) => ` ${Number(h)}h${mm || '00'} `);
-}
-
 // Mots utiles d'une phrase, ramenés à une forme unique (pluriel simple retiré, synonymes regroupés).
 export function mots(s) {
-  const brut = sansAccents(formesCommunes(s)).toLowerCase()
+  const brut = sansAccents(s).toLowerCase()
     .replace(/(^|\s)(re|tr|fw|fwd)\s*:/g, ' ')
     .replace(/[’'`]/g, ' ')
     .replace(/[^a-z0-9@.\-\s]/g, ' ')
@@ -127,21 +117,52 @@ export function nomPropreCommun(a, b) {
 // « n°1 » / « n°2 ») : nombres et lettres capitales isolées. mots() retire chiffre seul et lettre seule, la similarité ne les voit pas.
 export function marques(s) {
   const out = [];
-  for (const w of formesCommunes(s).replace(/(^|[^\p{L}])\p{L}[’'`]/gu, '$1 ').split(/[^\p{L}\p{N}]+/u)) {
+  for (const w of String(s || '').replace(/(^|[^\p{L}])\p{L}[’'`]/gu, '$1 ').split(/[^\p{L}\p{N}]+/u)) {
     if (/\d/.test(w)) out.push(w.toLowerCase().replace(/^0+(?=\d)/, ''));
     else if (/^[A-Z]$/.test(w)) out.push(w.toLowerCase());
   }
   return out.sort().join(' ');
 }
 export const marquesDifferentes = (a, b) => marques(a) !== marques(b);
-// C85 (cahier TAC9, décision du 09/12) : mêmes mots une fois retirés les nombres, les dates et les lettres isolées, mais pas le
-// même nombre ou la même lettre (« Facture EDF 2025 » / « 2026 », « lot 12 » / « lot 14 », « SCI A » / « SCI B ») : deux choses
-// DIFFÉRENTES, sans fusion ni question, quel que soit l'avis du juge. Des mots en plus (« avant le 31 décembre ») : rien de décidé ici.
-const motsSansMarques = (s) => mots(s).filter((m) => !/\d/.test(m)).sort().join(' ');
-// Ne bloque que si les DEUX titres portent une marque et qu'elles diffèrent (« 2 photos » / « les photos » : reste au juge).
-export const autreMarque = (a, b) => { const ma = marques(a), mb = marques(b); return !!ma && !!mb && ma !== mb && motsSansMarques(a) === motsSansMarques(b); };
 // Clé unique d'une tâche ouverte : l'empreinte + les marques (« Payer loyer 2 » ne retombe plus sur « Payer loyer 1 »).
+// C85 : empreinte, marques et cleTexte NE lisent PAS formesCommunes : les clés gardées en base ne changent jamais.
 export const cleTexte = (s) => [empreinte(s), marques(s)].filter(Boolean).join(' #');
+
+// ---------- C85 : comparaison seulement (comparer, pairesRessemblantes, rattachement des rendez-vous) ----------
+// Heures et dates ramenées à une forme commune : 14h, 14 h, 14h00, 14:00 → « 14h00 » ; 05/12, 2026-12-05 → « 5j12 », l'année
+// écrite gardée à part (« an2026 ») ; « 1/2 » (deux chiffres seuls, sans année) reste une fraction ; « Appartement 3 : » n'est
+// pas une heure ; une durée suivie d'un mot (« 2 heures ») n'est pas touchée.
+const AN = (a) => (a ? ` an${a.length === 2 ? '20' + a : a}` : '');
+const jourMois = (j, m, a, avecAn) => (Number(j) >= 1 && Number(j) <= 31 && Number(m) >= 1 && Number(m) <= 12 ? ` ${Number(j)}j${Number(m)}${avecAn ? AN(a) : ''} ` : null);
+function formes(s, avecAn) {
+  return String(s || '')
+    .replace(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/g, (x, a, m, j) => jourMois(j, m, a, avecAn) || x)
+    .replace(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?\b/g, (x, j, m, a) => (!a && j.length === 1 && m.length === 1 ? x : jourMois(j, m, a, avecAn) || x))
+    .replace(/\b(\d{1,2}):(\d{2})\b/g, (x, h, mm) => ` ${Number(h)}h${mm} `)
+    .replace(/\b(\d{1,2})\s*h\s*(\d{2})?(?![\p{L}\d])/giu, (x, h, mm) => ` ${Number(h)}h${mm || '00'} `);
+}
+/** Texte à comparer (sans les années des dates : l'année est jugée à part, voir marquesEgales). */
+export const formesCommunes = (s) => formes(s, false);
+const marquesComparees = (s) => {
+  const l = marques(formes(s, true)).split(' ').filter(Boolean);
+  return { an: l.filter((x) => /^an\d+$/.test(x)).join(' '), autres: l.filter((x) => !/^an\d+$/.test(x)).join(' ') };
+};
+/** Mêmes marques ? L'année d'une date ne compte que si les DEUX titres en écrivent une. */
+export function marquesEgales(a, b) {
+  const A = marquesComparees(a), B = marquesComparees(b);
+  return A.autres === B.autres && (!A.an || !B.an || A.an === B.an);
+}
+// C85 (cahier TAC9, décision du 09/12) : mêmes mots une fois retirés les nombres, les dates et les lettres isolées, mais pas le
+// même nombre, la même date ou la même lettre (« Facture EDF 2025 » / « 2026 », « lot 12 » / « lot 14 », « avant le 15/12/2025 » /
+// « 15/12/2026 », « SCI A » / « SCI B ») : deux choses DIFFÉRENTES, sans fusion ni question, quel que soit l'avis du juge.
+// Seulement si les DEUX titres portent une marque (« 2 photos » / « les photos » reste au juge) ; des mots en plus : rien de décidé.
+const motsSansMarques = (s) => mots(formesCommunes(s)).filter((m) => !/\d/.test(m)).sort().join(' ');
+export function autreMarque(a, b) {
+  const A = marquesComparees(a), B = marquesComparees(b);
+  return !!(A.autres || A.an) && !!(B.autres || B.an) && !marquesEgales(a, b) && motsSansMarques(a) === motsSansMarques(b);
+}
+/** Similarité de deux titres pour la comparaison (heures et dates sous leur forme commune). */
+export const similariteComparee = (a, b) => similarite(formesCommunes(a), formesCommunes(b));
 
 // Verdict pour une nouvelle chose face aux choses ouvertes du même genre.
 // Renvoie { verdict: 'meme' | 'doute' | 'nouveau', element, score }.
@@ -150,14 +171,14 @@ export function comparer(texte, existants, lireTexte = (x) => x.titre) {
   let score = 0;
   for (const e of existants || []) {
     if (autreMarque(texte, lireTexte(e))) continue; // C85 : une autre chose, jamais comparée
-    const s = similarite(texte, lireTexte(e));
+    const s = similariteComparee(texte, lireTexte(e));
     if (s > score) { score = s; meilleur = e; }
   }
-  if (meilleur && score >= SEUIL_MEME && !marquesDifferentes(texte, lireTexte(meilleur))) return { verdict: 'meme', element: meilleur, score };
+  if (meilleur && score >= SEUIL_MEME && marquesEgales(texte, lireTexte(meilleur))) return { verdict: 'meme', element: meilleur, score };
   if (meilleur && score >= SEUIL_DOUTE) return { verdict: 'doute', element: meilleur, score };
   // 03/12 : même nom propre (Binance, AG2R…) : doute, que l'IA tranche (juge.js) avant de déranger Franck
   const parNom = (existants || []).find((e) => nomPropreCommun(texte, lireTexte(e)) && !autreMarque(texte, lireTexte(e)));
-  if (parNom) return { verdict: 'doute', element: parNom, score: similarite(texte, lireTexte(parNom)), parNom: true };
+  if (parNom) return { verdict: 'doute', element: parNom, score: similariteComparee(texte, lireTexte(parNom)), parNom: true };
   return { verdict: 'nouveau', element: null, score };
 }
 

@@ -304,3 +304,47 @@ test('C85 : 14h / 14 h / 14h00 / 14:00 et 05/12 / 05/12/2026 / 2026-12-05 = la m
   assert.equal(comparer('Garage pour la voiture 14 h', [{ titre: 'Garage pour la voiture 14h' }]).verdict, 'meme');
   assert.equal(comparer('Garage pour la voiture 15 h', [{ titre: 'Garage pour la voiture 14h' }]).verdict, 'nouveau', 'une autre heure : un autre rendez-vous');
 });
+
+// ---------- relecture de ab566a6c (C85) : formes communes pour la COMPARAISON seulement ; l'année écrite compte ----------
+test('C85 : clés et empreintes en base inchangées (identiques à f4462a2a) pour les titres avec heure ou date', async () => {
+  const { empreinte, cleTexte } = await import('../api/_coeur/texte.js');
+  const AVANT = [ // valeurs calculées avec api/_coeur/texte.js de f4462a2a
+    ['Garage pour la voiture à 14h', '14h garage voiture', '14h garage voiture #14h'],
+    ['Garage pour la voiture à 14 h', '14 garage voiture', '14 garage voiture #14'],
+    ['RDV 14:00 dentiste', '00 14 dentiste rdv', '00 14 dentiste rdv #0 14'],
+    ['Rendre le formulaire le 05/12', '05 12 formulaire rendre', '05 12 formulaire rendre #12 5'],
+    ['Rendre le formulaire le 05/12/2026', '05 12 2026 formulaire rendre', '05 12 2026 formulaire rendre #12 2026 5'],
+    ['Payer CFE avant le 2026-12-15', '2026-12-15 cfe payer', '2026-12-15 cfe payer #12 15 2026'],
+    ['Payer loyer 1/2', 'loyer payer', 'loyer payer #1 2']
+  ];
+  for (const [t, e, k] of AVANT) { assert.equal(empreinte(t), e, t); assert.equal(cleTexte(t), k, t); }
+  // la clé « même tâche » d'une création avec heure : celle de f4462a2a (empreinte et marques brutes)
+  const c = neuf(sansJuge);
+  await c.creerTache({ titre: 'Appeler Martin pour le devis toiture', date: JOUR, forcer: true });
+  await c.creerTache({ titre: 'Appeler Martin devis toiture lundi 14 h vite', date: JOUR });
+  assert.deepEqual(c.base.tables.qg_questions.map((q) => q.cle.split(':').slice(2).join(':')), [cleTexte('Appeler Martin devis toiture lundi 14 h vite')]);
+});
+
+test('C85 : « Payer CFE avant le 15/12/2025 » / « 15/12/2026 » restent deux (création normale et forcée) ; « 05/12 » / « 05/12/2026 » = la même ; « 1/2 » n’est pas une date', async () => {
+  const { formesCommunes, marquesEgales } = await import('../api/_coeur/texte.js');
+  const A = 'Payer CFE avant le 15/12/2025', B = 'Payer CFE avant le 15/12/2026';
+  assert.equal(autreMarque(A, B), true, 'deux années écrites qui diffèrent : deux tâches');
+  let vus = 0;
+  const c = neuf(async () => { vus++; return { verdict: 'meme', certitude: 95 }; });
+  await c.creerTache({ titre: A, date: JOUR });
+  assert.equal((await c.creerTache({ titre: B, date: JOUR })).action, 'cree', 'création normale');
+  assert.equal(vus, 0, 'jamais montrées au juge');
+  const c2 = neuf(sansJuge);
+  await c2.creerTache({ titre: A, date: JOUR, source_id: 'essai:cfe:2025', forcer: true });
+  assert.equal((await c2.creerTache({ titre: B, date: JOUR, source_id: 'essai:cfe:2026', forcer: true })).action, 'cree', 'création forcée, autre source_id');
+  for (const k of [c, c2]) { assert.equal(ouvertes(k).length, 2); assert.equal((await k.nettoyerDoublons()).questions, 0); assert.equal(ouvertes(k).length, 2); }
+  // une année d'un seul côté : seulement le jour et le mois
+  assert.equal(marquesEgales('Rendre le formulaire le 05/12', 'Rendre le formulaire le 05/12/2026'), true);
+  const c3 = neuf(enPanne);
+  await c3.creerTache({ titre: 'Rendre le formulaire le 05/12', date: JOUR });
+  assert.equal((await c3.creerTache({ titre: 'Rendre le formulaire le 05/12/2026', date: JOUR })).action, 'maj');
+  // fraction : « 1/2 » reste « 1/2 » ; « 5/12 » est une date
+  assert.match(formesCommunes('Couper 1/2 citron'), /1\/2/);
+  assert.match(formesCommunes('Rendre le 5/12'), /5j12/);
+  assert.equal(autreMarque('Couper 1/2 citron', 'Couper 1/4 citron'), true, 'deux fractions différentes : deux tâches');
+});
