@@ -34,6 +34,18 @@ export async function opComptaEtat(req, res, { send, guard }) {
  * Copie datée gardée comme pour l'état (D51).
  * @param {string} s @param {URLSearchParams} q
  */
+/** Prochains rendez-vous Outlook (60 jours), à partir de l'heure de Paris du moment ; les 3 premiers. @param {any} deps */
+async function rendezVousFrais(deps) {
+  try {
+    const { aujourdhuiParis } = await import('./_lmnp.js');
+    const auj = aujourdhuiParis(), fin = new Date(Date.parse(auj + 'T12:00:00Z') + 60 * 864e5).toISOString().slice(0, 10);
+    const maint = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).replace(' ', 'T').slice(0, 16);
+    const r = await (deps.rendezVous || (await import('./_coeur/api.js')).rendezVous)(auj, fin);
+    const futur = (/** @type {any} */ e) => e && e.debut && (String(e.debut).length > 10 && !e.journee ? String(e.debut).slice(0, 16) >= maint : String(e.debut).slice(0, 10) >= auj);
+    return { agenda: r.agenda, rdv: r.agenda === 'ok' ? r.evenements.filter(futur).slice(0, 3).map((e) => ({ titre: e.titre || '', debut: e.debut, journee: !!e.journee, lieu: e.lieu || null })) : [] };
+  } catch { return { agenda: 'erreur', rdv: [] }; }
+}
+
 export async function photo(s, q, _send, deps = {}) {
   const ce = deps.ce || (await import('./_copie_ecran.js'));
   const cle = ce.cleCopie('compta-photo', s, q.get('an') || '');
@@ -42,17 +54,10 @@ export async function photo(s, q, _send, deps = {}) {
   // du 09/12 : « pour des années déjà écoulées, cette page ne bouge plus »).
   const { ANNEES_CLOSES } = deps.closes ? { ANNEES_CLOSES: deps.closes } : await import('./_lmnp.js');
   const anQ = Number(q.get('an')) || 0, close = !!(anQ && ANNEES_CLOSES[anQ]);
-  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente) return { ...g, close: true, figee: true }; }
+  // Seule une copie gardée quand l'année était déjà close est figée ; les rendez-vous, eux, sont toujours relus.
+  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente && g.close === true) return { ...g, ...(await rendezVousFrais(deps)), close: true, figee: true }; }
   const out = /** @type {any} */ ({ entite: s, ...(close ? { close: true } : {}) });
-  // Rendez-vous : 60 jours à partir d'aujourd'hui (heure de Paris).
-  try {
-    const { aujourdhuiParis } = await import('./_lmnp.js');
-    const auj = aujourdhuiParis(), fin = new Date(Date.parse(auj + 'T12:00:00Z') + 60 * 864e5).toISOString().slice(0, 10);
-    const lire = deps.rendezVous || (await import('./_coeur/api.js')).rendezVous;
-    const r = await lire(auj, fin);
-    out.agenda = r.agenda;
-    out.rdv = r.agenda === 'ok' ? r.evenements.filter((e) => e && e.debut).slice(0, 3).map((e) => ({ titre: e.titre || '', debut: e.debut, journee: !!e.journee, lieu: e.lieu || null })) : [];
-  } catch (e) { out.agenda = 'erreur'; out.rdv = []; }
+  Object.assign(out, await rendezVousFrais(deps));
   if (s === 'lmnp') {
     try {
       const at = deps.at !== undefined ? deps.at : await (await import('./_tri.js')).jetonServeur('Files.Read.All offline_access');

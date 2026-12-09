@@ -24,8 +24,8 @@
       h += '<div class="biens">' + p.biens.map((x) => {
         const lu = typeof x.recettes === 'number' && typeof x.charges === 'number', reste = lu ? x.recettes - x.charges : 0;
         return `<div class="card pad"><div class="t">${ui.esc(x.nom)}</div>`
-          + `<div class="mt"><div class="s">Loyers reçus</div><div class="amt" style="color:#2E9E62">+${eurC(ui, x.recettes)}</div></div>`
-          + `<div class="mt"><div class="s">Dépenses déductibles</div><div class="amt">−${eurC(ui, x.charges)}</div></div>`
+          + `<div class="mt"><div class="s">Loyers reçus</div><div class="amt" style="color:#2E9E62">${typeof x.recettes === 'number' ? '+' : ''}${eurC(ui, x.recettes)}</div></div>`
+          + `<div class="mt"><div class="s">Dépenses déductibles</div><div class="amt">${typeof x.charges === 'number' ? '−' : ''}${eurC(ui, x.charges)}</div></div>`
           + (typeof x.amort === 'number' ? `<div class="mt"><div class="s">Amortissements</div><div class="amt" style="color:#6B7280">−${eurC(ui, x.amort)}</div></div>` : '')
           + `<div class="mt"><div class="s"><b>Loyers − dépenses déductibles</b></div><div class="amt" style="color:${!lu ? '#6B7280' : reste >= 0 ? '#1F2937' : '#B3442B'}">${!lu ? '— (à vérifier)' : (reste >= 0 ? '+' : '−') + eurC(ui, Math.abs(reste))}</div></div>`
           + '<div class="s" style="margin-top:6px">Hors achats à amortir et dépenses encore manquantes (registre).</div></div>';
@@ -62,6 +62,7 @@
     for (const x of avenir) ech.push(ui.row(C.bleu[0], C.bleu[1], 'cal', x.t, `date limite : ${ui.esc(ui.dateFr(x.date))}`, ' data-onglet="3"'));
     if (rdv.length) for (const r of rdv) ech.push(ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `${ui.esc(ui.dateFr(r.debut))}${r.journee ? ' · toute la journée' : String(r.debut).length > 10 ? ' à ' + ui.esc(String(r.debut).slice(11, 16)) : ''}${r.lieu ? ' · ' + ui.esc(r.lieu) : ''}`));
     else if (p.agenda && p.agenda !== 'ok') ech.push(`<div class="pad"><div class="s">Agenda Outlook non lu : rendez-vous à vérifier.</div></div>`);
+    else if (p.agenda === 'ok' && p.copie && !p.figee) ech.push('<div class="pad"><div class="s">Rendez-vous : relecture de l’agenda en cours ou impossible, à vérifier.</div></div>');
     else if (p.agenda === 'ok') ech.push('<div class="pad"><div class="s">Aucun rendez-vous dans les 60 prochains jours.</div></div>');
     h += ui.H('Prochaines échéances') + `<div class="card">${ech.join('') || '<div class="pad"><div class="s">Aucune date limite lue.</div></div>'}</div>`;
     return h + (p.close ? '' : ui.pills());

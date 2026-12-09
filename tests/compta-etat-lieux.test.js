@@ -55,7 +55,7 @@ test('photo() : registre et agenda lus, copie gardée seulement si tout est lu',
   const gardes = [];
   const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: 'x' }), copieGardee: async (c, o) => gardes.push(o) };
   const chiffres = async () => ({ an: 2026, maj: 'm', registre: 'r', biens: [{ nom: 'X', recettes: 100, charges: 50, amort: 10, lignesCharges: [1] }], total: { recettes: 100, charges: 50, amort: 10 }, erreurs: [] });
-  const rendezVous = async () => ({ agenda: 'ok', evenements: [{ titre: 'a', debut: '2026-12-10' }, { titre: 'b' }] });
+  const rendezVous = async () => ({ agenda: 'ok', evenements: [{ titre: 'a', debut: '2099-12-10' }, { titre: 'b' }, { titre: 'vieux', debut: '2000-01-01T08:00:00' }] });
   const q = new URLSearchParams('an=2026');
   const o = await photo('lmnp', q, null, { ce, chiffres, rendezVous, at: 'jeton' });
   assert.deepEqual(o.biens, [{ nom: 'X', recettes: 100, charges: 50, amort: 10 }]);
@@ -67,7 +67,7 @@ test('photo() : registre et agenda lus, copie gardée seulement si tout est lu',
 
 test('photo() année close : copie gardée renvoyée sans relire ; copie refusée si une source manque', async () => {
   let lu = 0; const gardes = [];
-  const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: '2026-01-02', biens: [] }), copieGardee: async (c, o) => gardes.push(o) };
+  const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: '2026-01-02', biens: [], close: true }), copieGardee: async (c, o) => gardes.push(o) };
   const o = await photo('lmnp', new URLSearchParams('an=2025'), null, { ce, closes: { 2025: 'x' }, chiffres: async () => { lu++; return {}; }, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j' });
   assert.equal(o.figee, true); assert.equal(o.close, true); assert.equal(lu, 0, 'année close jamais relue');
   const ce2 = { ...ce, copieLue: async () => ({ copieAbsente: true }) };
@@ -80,4 +80,19 @@ test('photo() année close : copie gardée renvoyée sans relire ; copie refusé
 test('montant absent : jamais un faux 0', () => {
   const h = accueil({ id: 'lmnp' }, { ...d, _photo: { an: 2026, agenda: 'ok', biens: [{ nom: 'Y', recettes: null, charges: 5 }] } }, ui);
   assert.match(h, /— \(à vérifier\)/);
+});
+
+test('photo() année close : une copie gardée avant la clôture n\'est pas figée ; rendez-vous toujours relus', async () => {
+  let lu = 0;
+  const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: '2025-06-01', biens: [] }), copieGardee: async () => {} };
+  await photo('lmnp', new URLSearchParams('an=2025'), null, { ce, closes: { 2025: 'x' }, chiffres: async () => { lu++; return { an: 2025, biens: [], erreurs: [] }; }, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j' });
+  assert.equal(lu, 1, 'copie sans close:true relue');
+  const ce2 = { ...ce, copieLue: async () => ({ copie: '2026-01-02', biens: [], close: true, rdv: [{ titre: 'périmé' }] }) };
+  const o = await photo('lmnp', new URLSearchParams('an=2025'), null, { ce: ce2, closes: { 2025: 'x' }, rendezVous: async () => ({ agenda: 'ok', evenements: [{ titre: 'neuf', debut: '2099-01-01' }] }), at: 'j' });
+  assert.equal(o.rdv[0].titre, 'neuf');
+});
+
+test('copie en cours de relecture : jamais « Aucun rendez-vous » sans agenda relu', () => {
+  const h = accueil({ id: 'lmnp' }, { ...d, _photo: { an: 2026, agenda: 'ok', copie: '2026-12-01', _enCours: true, biens: [], rdv: [] } }, ui);
+  assert.doesNotMatch(h, /Aucun rendez-vous/); assert.match(h, /relecture de l’agenda/);
 });
