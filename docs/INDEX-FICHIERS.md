@@ -185,6 +185,7 @@
 | `api/_coeur/pont.js` | Pont entre les outils de Claude et le cœur (anti-doublon avant d'écrire) |
 | `api/_coeur/relanceBrouillon.js` | Bouton « Préparer la relance » : brouillon Outlook Century Gothic 12, jamais envoyé |
 | `api/_coeur/relancesDues.js` | Refonte agenda (lot 1a, REL6) : le jour dû, après REL1 sans réponse sûre ni doute ouvert, brouillon de relance préparé seul (un par échéance, au plus 6 par passage, jamais après 2 relances) ; « Non » à un doute → brouillon de cette attente seule ; appelé par `api/_fermeture.js` passerAttentes et l'action `repondre` |
+| `api/_coeur/inventaireDocs.js` | DON2 (C82) : date du fichier « Inventaire des documents.csv » écrit chaque nuit par le robot du PC (lue par Microsoft Graph) ; plus de 48 h ou date illisible = périmé : REL1 ne décide rien sur « pas de document », brouillons et questions portent « Documents non vérifiés depuis … » |
 | `api/_coeur/recu.js` | Refonte agenda (lot 1a, REL9) : la seule fonction « reçu » (bouton, réponse trouvée seule, Oui à un doute, outil Claude `modifier_relance`, ancien `PATCH /api/relance`) : ligne « Fait seul » si fermeture seule, Notion « Répondu » par `changerRelance`, attente de la base fermée |
 | `api/_coeur/revue.js` | Revue du dimanche soir : questions qui améliorent Mon QG |
 | `api/_coeur/robots.js` | Les robots du tri des mails passent par le cœur : rendez-vous = question Oui/Non, relance fermée seulement si la réponse est certaine |

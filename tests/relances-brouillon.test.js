@@ -120,7 +120,7 @@ test('REL6 : Outlook injoignable → aucun brouillon noté, refait au passage su
 
 test('REL6 : branchements (lecture du code) : passage seul après REL1, « Non » de l’écran et de Claude, brouillon jamais envoyé', () => {
   const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  assert.match(lire('api/_fermeture.js'), /preparerRelancesDues\(k, \{ aujourdhui: jourJ, verifiees, finA: Date\.now\(\) \+ budgetBrouillons \}\)/, 'passerAttentes prépare les brouillons après REL1');
+  assert.match(lire('api/_fermeture.js'), /preparerRelancesDues\(k, \{ aujourdhui: jourJ, verifiees, inventaireDu, maintenant, finA: Date\.now\(\) \+ budgetBrouillons \}\)/, 'passerAttentes prépare les brouillons après REL1');
   assert.match(lire('api/_coeur/api.js'), /res\.brouillon_relance\) return \{ ok: true, message: \(await \(await import\('\.\/relancesDues\.js'\)\)\.brouillonApresNon\(c, res\.brouillon_relance/, 'Non (écran et Claude : même action repondre)');
   assert.match(lire('api/_coeur/index.js'), /case 'fermer_relance':\s*\n\s*return !oui \? \{ rien: true, brouillon_relance: action\.relance \}/, 'Non = rien fermé, brouillon demandé');
   const b = lire('api/_coeur/relanceBrouillon.js') + lire('api/_coeur/relancesDues.js');

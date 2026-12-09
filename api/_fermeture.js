@@ -222,12 +222,14 @@ export function demandeEnvoyee(el, { envoyes = /** @type {any[]} */ ([]), depuis
 }
 
 // Toute l'attente. r = relance Notion ({ id, dossier, contact, notes, envoye_le, nombre_relances, canal }).
-// sources : { fichiers, mails, envoyes (null = pas lus), aujourdhui }.
+// sources : { fichiers, mails, envoyes (null = pas lus), aujourdhui, documentsPerimes }.
+// DON2 : documentsPerimes = inventaire des documents de plus de 48 h ou de date inconnue (api/_coeur/inventaireDocs.js) :
+// un document non trouvé ne décide rien (pas de F4 « à envoyer », donc jamais de fermeture sur « pas de document »).
 /**
  * @param {any} r
- * @param {{ fichiers?: any[], mails?: any[], envoyes?: any[] | null, aujourdhui?: string }} [sources]
+ * @param {{ fichiers?: any[], mails?: any[], envoyes?: any[] | null, aujourdhui?: string, documentsPerimes?: boolean }} [sources]
  */
-export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, aujourdhui } = {}) {
+export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, aujourdhui, documentsPerimes = false } = {}) {
   // après la bascule (spec technique § 2.1, étape 6) : r.elements = éléments gardés dans la base (api/_coeur/ecrire2.js),
   // lus à la place du titre et des Notes
   const stock = Array.isArray(r.elements) && r.elements.length ? r.elements : null;
@@ -249,7 +251,7 @@ export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, a
     // REL2 : une preuve refusée par « Annuler » (r.refus, faitSeul.js) ne recoche jamais cet élément, ni ne pose de question
     if ((v.etat === 'coche' || v.etat === 'probable') && v.preuve && (r.refus || []).some((x) => sansAcc(x.libelle) === sansAcc(el.libelle) && x.texte === v.preuve.texte && (x.quand || null) === (v.preuve.quand || null) && (x.lien || null) === (v.preuve.lien || null))) v = { etat: 'ouvert' };
     // F4 : seulement pour une attente posée à la main (pas sur un mail envoyé repéré par le tri), après 2 jours
-    if (v.etat === 'ouvert' && envoyes && parMail && vieux && !demandeEnvoyee(el, { envoyes, depuisEnvoi: decaler(depuis, -3), ctx })) {
+    if (v.etat === 'ouvert' && envoyes && parMail && vieux && !(documentsPerimes && el.type === 'document') && !demandeEnvoyee(el, { envoyes, depuisEnvoi: decaler(depuis, -3), ctx })) {
       v = { etat: 'a_envoyer', titre: `Envoyer à ${court(r.contact || qui || 'ton contact', 40)} : ${el.libelle}` };
     }
     return { ...el, ...v };
@@ -316,15 +318,16 @@ export async function preuvesDe(r, chercher, { budget = 12 } = {}) {
 
 // Passe sur les attentes ouvertes. agir = { noter(r, lignes), fermer(r, resume, elements), tache(r, el), question(r, q) }.
 // Renvoie le bilan (fermées, cochées, tâches, questions) ; jamais plus de `max` attentes par passage.
-export async function verifierAttentes({ ouvertes, chercher, agir, aujourdhui, max = C.seuils.relancesParPassage, vues = {}, finA = Infinity }) {
-  const bilan = { vues: 0, fermees: /** @type {string[]} */ ([]), cochees: /** @type {string[]} */ ([]), taches: /** @type {any[]} */ ([]), questions: /** @type {any[]} */ ([]) };
+// documents = etatDocuments (DON2) : périmé → aucune décision sur « pas de document », questions marquées « Documents non vérifiés … ».
+export async function verifierAttentes({ ouvertes, chercher, agir, aujourdhui, max = C.seuils.relancesParPassage, vues = {}, finA = Infinity, documents = /** @type {{ perime: boolean, texte: string|null }} */ ({ perime: false, texte: null }) }) {
+  const bilan = { documents: documents.perime ? documents.texte : null, vues: 0, fermees: /** @type {string[]} */ ([]), cochees: /** @type {string[]} */ ([]), taches: /** @type {any[]} */ ([]), questions: /** @type {any[]} */ ([]) };
   const ordre = [...ouvertes].sort((a, b) => String(vues[a.id] || '').localeCompare(String(vues[b.id] || '')) || String(a.envoye_le || '').localeCompare(String(b.envoye_le || '')));
   for (const r of ordre.slice(0, max)) {
     if (Date.now() > finA) break;
     vues[r.id] = new Date().toISOString();
     bilan.vues++;
     const src = await preuvesDe(r, chercher);
-    const v = evaluerAttente(r, { ...src, aujourdhui });
+    const v = evaluerAttente(r, { ...src, aujourdhui, documentsPerimes: documents.perime });
     for (const e of v.nouveaux) {
       if (e.etat === 'coche') bilan.cochees.push(`${r.dossier} › ${e.libelle}`);
       else { await agir.tache(r, e); bilan.taches.push(e.titre); }
@@ -333,7 +336,7 @@ export async function verifierAttentes({ ouvertes, chercher, agir, aujourdhui, m
     if (v.fermer) {
       await agir.fermer(r, v.elements.map((e) => `${e.libelle} : ${e.etat === 'coche' ? (e.preuve ? e.preuve.texte : 'déjà noté') : 'tâche'}`).join(' ; '), v.elements);
       bilan.fermees.push(r.dossier);
-    } else for (const q of v.questions) { await agir.question(r, q); bilan.questions.push(q.texte); }
+    } else for (const q of v.questions) { await agir.question(r, documents.perime ? { ...q, documents: documents.texte } : q); bilan.questions.push(q.texte); }
   }
   return bilan;
 }
@@ -343,13 +346,13 @@ export async function verifierAttentes({ ouvertes, chercher, agir, aujourdhui, m
 // une fermée entre deux paquets compte comme vue ; quand tout est vu, une ligne au journal (texteRevue). Une revue finie ne se
 // refait pas (fini). Les doutes sont posés comme questions « mise-en-ligne » : leur étalement (5 par jour, rang 1 ou 2) est le
 // travail de la file des questions (QUE2 à QUE5), pas d'ici.
-export async function revueAttentes({ ouvertes, chercher, agir, aujourdhui, etat = /** @type {any} */ (null), paquet = 12, finA = Infinity }) {
+export async function revueAttentes({ ouvertes, chercher, agir, aujourdhui, etat = /** @type {any} */ (null), paquet = 12, finA = Infinity, documents = /** @type {any} */ (undefined) }) {
   const e = etat || { debut: aujourdhui, faites: /** @type {string[]} */ ([]), fermees: /** @type {string[]} */ ([]), cochees: 0, taches: /** @type {any[]} */ ([]), questions: /** @type {any[]} */ ([]), fini: false };
   if (e.fini) return { etat: e, restantes: 0, fini: true, deja: true };
   const faites = new Set(e.faites);
   const reste = ouvertes.filter((r) => !faites.has(String(r.id)));
   const vues = {};
-  const b = await verifierAttentes({ ouvertes: reste, chercher, agir, aujourdhui, max: paquet, vues, finA });
+  const b = await verifierAttentes({ ouvertes: reste, chercher, agir, aujourdhui, max: paquet, vues, finA, documents });
   const vuesIci = Object.keys(vues);
   const restantes = Math.max(0, reste.length - vuesIci.length);
   const neuf = { ...e, faites: [...e.faites, ...vuesIci], fermees: [...e.fermees, ...b.fermees], cochees: e.cochees + b.cochees.length,
@@ -381,6 +384,11 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
   const actif = coeurActif();
   const k = actif ? (await import('./_coeur/index.js')).coeur({ qui: 'fermeture' }) : null;
   const vues = k ? ((await k.base.etats('fermeture:vues').catch(() => ({})))[''] || {}) : {};
+  // DON2 : date de l'inventaire des documents du PC (fichier OneDrive, lu par Graph) ; illisible = âge inconnu = périmé
+  const inv = await import('./_coeur/inventaireDocs.js');
+  const maintenant = new Date().toISOString();
+  const inventaireDu = await inv.dateInventaire(await (await import('./_tri.js')).jetonServeur('Files.ReadWrite offline_access').catch(() => null));
+  const documents = inv.etatDocuments(inventaireDu, maintenant);
   // Bascule (spec technique § 2.1, étapes 3, 5 et 6 ; api/_coeur/ecrire2.js attentesAVoir) : une attente copiée dans la base
   // (même notion_id) a ses éléments lus et écrits dans qg_relances.elements (fusionnés avec le titre et les Notes : rien perdu),
   // plus dans les Notes Notion ; tant que le drapeau « migration-elements » manque, une copie à `elements` vide est sautée.
@@ -414,26 +422,26 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
       await k.poserQuestion({ cle: `fermeture:${rc.id}:${sansAcc(q.element).slice(0, 120)}`, texte: q.texte, source: revue ? 'mise-en-ligne' : 'fermeture', action: { type: 'fermer_relance', relance: rc.id, ...(q.plusieurs ? { element: q.element } : {}) },
         contexte: { document: documentDe(q.preuve), attendu: q.element, quand: (q.preuve && q.preuve.quand) || null,
           qui: q.preuve && q.preuve.genre === 'mail' ? q.preuve.de : null, objet: q.preuve && q.preuve.genre === 'mail' ? q.preuve.objet : null,
-          mail_lien: (q.preuve && q.preuve.lien) || null, echeance: rc.prochaine || null } });
+          mail_lien: (q.preuve && q.preuve.lien) || null, echeance: rc.prochaine || null, ...(q.documents ? { documents: q.documents } : {}) } });
     }
   };
   if (revue) { // REL4 : un paquet de la revue de mise en ligne (robot « Migration des éléments », mode revue)
     if (!k) return { ok: false, message: 'cœur inactif : revue impossible' };
-    const res = await revueAttentes({ ouvertes, chercher, agir, aujourdhui: jourJ, etat: (await k.base.etats('fermeture:revue'))[''] || null, paquet: max || 12, finA: Date.now() + budgetMs });
+    const res = await revueAttentes({ ouvertes, chercher, agir, aujourdhui: jourJ, etat: (await k.base.etats('fermeture:revue'))[''] || null, paquet: max || 12, finA: Date.now() + budgetMs, documents });
     if (!res.deja) await k.base.etatEcrire('fermeture:revue', res.etat);
     if (res.fini && !res.deja) { const { noterJournal } = await import('./_coeur/guichetProd.js'); await noterJournal(texteRevue(res.etat)).catch((e) => console.error('revue : journal', e.message)); }
     return { ok: true, revue: true, vues: res.etat.faites.length, restantes: res.restantes, fini: res.fini, deja: res.deja };
   }
   const budgetBrouillons = Math.min(12000, Math.round(budgetMs / 3)); // REL6 : budget à part pour les brouillons (relecture)
   const finA = Date.now() + budgetMs - budgetBrouillons;
-  const bilan = /** @type {any} */ (await verifierAttentes({ ouvertes, chercher, agir, aujourdhui: jourJ, max, vues, finA }));
+  const bilan = /** @type {any} */ (await verifierAttentes({ ouvertes, chercher, agir, aujourdhui: jourJ, max, vues, finA, documents }));
   if (k) await k.base.etatEcrire('fermeture:vues', vues).catch(() => {});
   // REL6 : brouillon des relances dues que REL1 a vues aujourd'hui sans rien trouver de sûr, ni doute ouvert (api/_coeur/relancesDues.js)
   if (k) {
     const auj = new Set(Object.entries(vues).filter(([, q]) => q && new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(String(q))) === jourJ).map(([id]) => id));
     const verifiees = new Set((await k.base.lire('qg_relances', { statut: 'ouverte' })).filter((x) => auj.has(String(x.notion_id))).map((x) => String(x.id)));
     const { preparerRelancesDues } = await import('./_coeur/relancesDues.js');
-    bilan.brouillons = await preparerRelancesDues(k, { aujourdhui: jourJ, verifiees, finA: Date.now() + budgetBrouillons }).catch((e) => ({ erreur: e.message }));
+    bilan.brouillons = await preparerRelancesDues(k, { aujourdhui: jourJ, verifiees, inventaireDu, maintenant, finA: Date.now() + budgetBrouillons }).catch((e) => ({ erreur: e.message }));
   }
   if (journal && (bilan.fermees.length || bilan.taches.length)) {
     const { noterJournal } = await import('./_coeur/guichetProd.js');
