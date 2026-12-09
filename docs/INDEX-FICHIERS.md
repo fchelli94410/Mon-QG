@@ -137,6 +137,7 @@
 | `api/_coeur/ficheVue.js` | Lot 2 : vue « fiche » d’une tâche (É3) : dossier, heure, N’oublie pas, Monter / Descendre (TAC8) ; heure et changement de dossier repris de ligneInfos.js |
 | `api/_coeur/reponsesVue.js` | Lot 6 : vue « reponses » (écran Réponses prêtes) : brouillons Outlook liés à une tâche ouverte (même compte que l’accueil), texte de la réponse et mail reçu en bref ; « Modifier » réécrit seulement le texte dans le brouillon, « Pas de réponse » retire la ligne ; jamais d’envoi, jamais d’effacement |
 | `api/_coeur/faitSeulVue.js` | Lot 6 : vue « faitseul » (écran Fait tout seul) : ce que Mon QG a fait seul aujourd’hui et les 7 jours d’avant, rangé par jour, heure de Paris, preuves ; « Annuler » reste l’action annuler_fait_seul |
+| `api/_coeur/ideesRevue.js` | Lot 7 : revue des idées (IDE1, C76) : 4 choix (tâche dans « Un jour » avec l’id de la fiche Notion, dossier « À lancer », je la garde = rien d’écrit, plus utile = Archivé) ; écritures Notion par `_cascade.modifierItem` seulement, rien n’est supprimé |
 | `api/_coeur/ligneInfos.js` | Liste « À faire » façon Things : heure et nom du dossier de chaque ligne (noms tirés des fiches dossiers du cœur, sinon retenus par la page Dossiers ; jamais Notion à l’accueil) ; changement de dossier depuis la carte dépliée (cœur puis _cascade.modifierItem) |
 | `api/_coeur/raisons.js` | MES1 : raison facultative après Effacer, Abandonner, Reçu ou Fait (« non classé » sans appui), lignes qg_historique lues par _mesures.js |
 | `public/jour-plus.js` | Morceaux d’écran de jour.js : page Dossiers en 3 groupes avec barres, animations douces (ECR4), ligne de raisons (MES1), lien de la question (QUE6), « N’oublie pas » (ECR7) |
@@ -227,6 +228,10 @@
 | `public/faitseul.js` | Lot 6 : page « Fait tout seul » (coche verte, heure, Annuler par ligne, la carte dépliée montre la preuve) |
 | `public/asavoir.js` | Lot 6 : page « À savoir » (une ligne par information, Reconnecter Outlook si l’agenda ou les mails manquent, « J’ai tout vu », la question du jour au bout) |
 | `public/pages6.css` | Lot 6 : styles des pages Réponses prêtes, À savoir et Fait tout seul (style Things 3 / Mail iOS : lignes fines, tailles permises, contraste, sombre, texte agrandi, mouvement réduit) |
+| `public/pages7.js` | Lot 7 : pages Idées et Réglages rangées pour jour.js comme celles du lot 6 (titre, vue lue, rendu, squelette, gestes) |
+| `public/idees.js` | Lot 7 : page Idées (derrière un lien, ECR5) et revue une fois par mois : invitation, « Pas maintenant » 3 jours, une idée à la fois, 4 gros boutons, Annuler, proposition au bout de la journée (mémoire qg_idees) |
+| `public/reglages-ecran.js` | Lot 7 : page Réglages (ECR20) : apparence, contraste, taille, animations, « Annuler » 4/8/12 s (MES1), son à la validation ; mémoire qg_reglages, durée d’Annuler et petit son pour jour.js |
+| `public/pages7.css` | Lot 7 : styles des pages Idées et Réglages (gros boutons en segments, revue en grand ; contraste, sombre, texte agrandi, mouvement réduit), à lier dans index.html par l’intégrateur |
 | `public/v4.css` | Styles de l'accueil v4 (contraste, sombre, texte agrandi, mouvement réduit) |
 | `public/lmnp.css` | Styles de l'écran LMNP |
 | `public/lmnp-nuits.js` | Vue « Nuits » du LMNP, ouverte depuis « Chiffres » (point 19) : par bien, total de l'année (« au moins » si une source manque), 12 mois en tuiles (« ? » = pas encore couvert), alertes du calendrier, sources et réservations lues |

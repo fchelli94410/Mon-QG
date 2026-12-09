@@ -6,7 +6,9 @@
 // Rendu pur (lu par les tests sans navigateur). Les gestes viennent de brancherAccueil (public/accueil.js) et de jour.js.
 import { esc, ic, etoile, pastille, chiffre, ligneTache, alertesDe, luLeTexte } from './accueil.js?v=10';
 
-const sectionTitre = (icone, titre, n, cls = '') => `<div class="section petite sec-icone ${cls}">${icone}<h2>${esc(titre)}</h2><span class="n" aria-label="${esc(n == null ? 'nombre inconnu' : `${n}`)}">${esc(chiffre(n))}</span></div>`;
+// lot 7 : roue des réglages (même trait que les icônes de la maquette v4)
+const REGLAGE = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.75v2.5M12 18.75v2.5M4.75 12h-2M21.25 12h-2M6.4 6.4 4.95 4.95M19.05 19.05 17.6 17.6M6.4 17.6l-1.45 1.45M19.05 4.95 17.6 6.4"/></svg>';
+const sectionTitre =(icone, titre, n, cls = '') => `<div class="section petite sec-icone ${cls}">${icone}<h2>${esc(titre)}</h2><span class="n" aria-label="${esc(n == null ? 'nombre inconnu' : `${n}`)}">${esc(chiffre(n))}</span></div>`;
 const carteListe = (lignes, cls, nom) => `<div class="carte taches-tout"><ul class="liste ${cls}" aria-label="${esc(nom)}">${lignes.map(ligneTache).join('')}</ul></div>`;
 const lien = (attr, icone, nom, n) => `<button class="a-ligne" ${attr}>${pastille(icone)}<span class="nom">${esc(nom)}</span>${n == null ? '' : `<span class="nb">${esc(String(n))}</span>`}${ic('chevD', 'chev')}</button>`;
 
@@ -53,7 +55,8 @@ export function toutVoir(d, { luLe = null } = {}) {
     + lien('data-vue="programme" data-periode-lien="sansdate"', 'unjour', 'Un jour', a.un_jour === undefined ? null : chiffre(a.un_jour))
     + lien('data-vue="idees"', 'idee', 'Idées', a.idees == null ? null : a.idees) // Q2 : sans nombre si Notion n'a pas répondu
     + lien('data-vue="faitseul"', 'faitseul', 'Fait seul', a.fait_seul == null ? null : a.fait_seul)
-    + `<a class="a-ligne lien-bas" href="/siri.html">${pastille('onde')}<span class="nom">Parler avec Siri</span>${ic('chevD', 'chev')}</a></nav>` // ORA2
+    + `<a class="a-ligne lien-bas" href="/siri.html">${pastille('onde')}<span class="nom">Parler avec Siri</span>${ic('chevD', 'chev')}</a>` // ORA2
+    + `<button class="a-ligne" data-vue="reglages"><span class="pastille">${REGLAGE}</span><span class="nom">Réglages</span>${ic('chevD', 'chev')}</button></nav>` // lot 7 (ECR20)
     + `<button class="plus" data-ajouter aria-label="Ajouter">${ic('plus')}</button>`
     + '<div class="tirer" aria-hidden="true"><span class="roue"></span></div><div class="annonce" role="status" aria-live="polite"></div></div>';
 }

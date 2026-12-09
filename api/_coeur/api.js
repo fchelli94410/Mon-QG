@@ -228,6 +228,7 @@ export const remettreTriAZero = () => { dernierTri = 0; };
 export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const auj = jourParis();
   const synchro = vue === 'jour' && params.attendre ? synchroSiBesoin(c, { attendre: params.attendre }) : null;
+  if (vue === 'reglages') return { aujourdhui: auj }; // lot 7 (ECR20) : la page Réglages lit seulement l'appareil (qg_reglages)
   // DON1 (D3, 08/12) : base illisible = « je n'arrive pas à lire tes données » (écran entier), jamais une liste vide
   const d = await donnees(c).catch((e) => { throw Object.assign(new Error('Je n’arrive pas à lire tes données. Réessaie dans un moment.'), { manque: [{ source: 'D3', texte: 'Je n’arrive pas à lire tes données.' }], cause: e }); });
   // lot 2 : Tout voir (toutVue.js) et fiche d'une tâche (ficheVue.js), sans la file des questions
@@ -524,6 +525,8 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
     // lot 6 : Réponses prêtes. « Modifier » réécrit le texte dans le brouillon Outlook (jamais d'envoi) ; « Pas de réponse » la retire de la liste
     case 'reponse_modifier': return (await import('./reponsesVue.js')).modifierReponse(c, String(a.id || ''), String(a.texte || ''), { outlook: lecteurs.outlook, avant: typeof a.texte_avant === 'string' ? a.texte_avant : undefined });
     case 'reponse_pas': return (await import('./reponsesVue.js')).pasDeReponse(c, String(a.id || ''), { annuler: !!a.annuler });
+    // lot 7 (IDE1, C76) : revue des idées ; écritures Notion par _cascade.modifierItem seulement (api/_coeur/ideesRevue.js)
+    case 'idee_decider': return (await import('./ideesRevue.js')).deciderIdee(c, a, { modifier: lecteurs.cascade });
     default: return { ok: false, message: 'Action inconnue' };
   }
 }
