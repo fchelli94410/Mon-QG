@@ -15,11 +15,13 @@ export const finBord = ({ dx, dy = 0, largeur }) => Number.isFinite(dx) && dx > 
 // pendant qu'un champ de texte a le focus (clavier ouvert), ne lance jamais le retour.
 const SAISIE = 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, select, [contenteditable]:not([contenteditable=false]), .rp-modif, .idees7.en-revue';
 const champ = (el) => !!(el && el.closest && el.closest(SAISIE));
-/** Transition de vue sans rejet perdu : fermer une fiche par-dessus une autre peut l'interrompre (« Transition was aborted
- *  because of invalid state ») ; la page est quand même mise à jour, l'erreur ne doit pas remonter jusqu'à op=erreur. */
+/** Transition de vue : fermer une fiche par-dessus une autre peut l'interrompre (« Transition was aborted because of invalid
+ *  state ») ; la page est quand même mise à jour. Seuls AbortError et InvalidStateError sont tus, sur ready et finished ; une
+ *  vraie erreur (exception dans la mise à jour, updateCallbackDone laissé tel quel) remonte toujours jusqu'à op=erreur. */
+const interrompue = (e) => !!e && (e.name === 'AbortError' || e.name === 'InvalidStateError');
 export const transition = (maj) => {
   const t = document.startViewTransition(maj);
-  for (const p of [t && t.ready, t && t.finished, t && t.updateCallbackDone]) if (p && typeof p.catch === 'function') p.catch(() => {});
+  for (const p of [t && t.ready, t && t.finished]) if (p && typeof p.catch === 'function') p.catch((e) => { if (!interrompue(e)) throw e; });
   return t;
 };
 /** Le doigt part-il d'une zone de saisie, ou un champ de texte a-t-il le focus ? */
@@ -58,7 +60,7 @@ export function brancherBordPage({ actif, retour, doux, suivre = () => {} }) {
   let g = null;
   const finir = () => { g = null; suivre(0); couperDebord(false); };
   document.addEventListener('touchstart', (e) => {
-    g = null;
+    if (g) finir(); // 2e relecture C80 : un 2e doigt pendant le geste l'annule et remet la page en place (left, débordement)
     const t = e.touches[0];
     if (e.touches.length !== 1 || !t || !departBord({ x: t.clientX, type: 'touch', doux: doux() }) || dansSaisie(e.target) || !actif()) return;
     g = { x0: t.clientX, y0: t.clientY, dx: 0, dy: 0 };

@@ -117,7 +117,8 @@ const contexte = async (vue, sombreGrand) => {
 const aller = async (pg, nom) => {
   const p = PAGES[nom];
   await pg.goto(URL_); await pg.waitForSelector('#contenu .a4 .journee', { timeout: 15000 }); await pg.waitForTimeout(700);
-  if (p.clic) { await pg.click(p.clic); await pg.waitForTimeout(300); }
+  // 2e relecture C80 : le lien de l'accueil peut encore bouger (animation d'ouverture) : on attend qu'il soit visible, et un clic resté sans effet est relancé une fois
+  if (p.clic) { await pg.waitForSelector(p.clic, { state: 'visible', timeout: 15000 }); await pg.click(p.clic, { timeout: 8000 }).catch(() => pg.waitForTimeout(500).then(() => pg.click(p.clic, { timeout: 8000 }))); await pg.waitForTimeout(300); }
   if (p.puis) { await pg.waitForSelector('#contenu .agenda4:not(.charge)', { timeout: 15000 }); await pg.waitForTimeout(400); await pg.click(p.puis); }
   await pg.waitForSelector(p.pret, { timeout: 15000 }); await pg.waitForTimeout(900);
 };
@@ -428,11 +429,27 @@ try {
       await ouvrirFiche(mp, 'dossier');
       await mp.click('.dos4 .tache[data-id="t1"] .corps'); await mp.waitForTimeout(350);
       await mp.click('.dos4 .tache.ouverte [data-p="fiche"]'); await mp.waitForSelector('.fiche4:not(.dos4) [data-fait]', { timeout: 8000 }); await mp.waitForTimeout(500);
-      await mp.click('.fiche4:not(.dos4) [data-fermer]'); await mp.waitForTimeout(600);
-      await mp.click('.dos4 [data-fermer]').catch(() => {}); await mp.waitForTimeout(600);
+      await toucher(m, mp, 6, 300, 400); // fermée par le bord (comme sur l'iPhone), pas par la flèche
+      const apresTache = await mp.evaluate(() => [...document.querySelectorAll('.fiche4')].map((f) => f.className).join(' | '));
+      verifier(apresTache.split(' | ').length === 1 && /dos4/.test(apresTache), `C80 F12 téléphone : le bord ferme la tâche, le dossier reste (${apresTache})`);
+      await toucher(m, mp, 6, 300, 400);
       const rejets = await mp.evaluate(() => window.__rejets);
       const trans = [...rejets, ...merr, ...erreurs].filter((x) => /Transition/i.test(x));
       verifier(!trans.length, `C80 F12 téléphone : fermer une tâche ouverte par-dessus un dossier ne laisse remonter aucune erreur de transition (${trans.join(' | ')})`);
+      // 2e relecture C80 : un 2e doigt posé pendant le geste l'annule ; après avoir lâché, la page est remise en place
+      await aller(mp, 'faire');
+      {
+        const cdp = await m.newCDPSession(mp);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 6, y: 300 }] });
+        for (let i = 1; i <= 4; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 6 + 15 * i, y: 300 }] }); await mp.waitForTimeout(16); }
+        const decale = await mp.evaluate(() => document.getElementById('contenu').style.left);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 66, y: 300 }, { x: 200, y: 500 }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 80, y: 300 }, { x: 210, y: 500 }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await cdp.detach(); await mp.waitForTimeout(500);
+        const st = await mp.evaluate(() => { const c = document.getElementById('contenu').style; return { pos: c.position, left: c.left, ox: document.documentElement.style.overflowX + document.body.style.overflowX }; });
+        verifier(decale && !st.pos && !st.left && !st.ox && (await ou(mp)).tout, `C80 téléphone émulé : un 2e doigt pendant le geste l'annule, page remise en place (pendant ${decale}, après ${JSON.stringify(st)})`);
+      }
       verifier(!merr.length, `C80 téléphone émulé : aucune erreur JavaScript ${merr.join(' | ')}`);
       await m.close();
     }
