@@ -90,16 +90,18 @@ export async function noterFicheLue(a, { depot = depotSupabase(), etat, porte = 
   // PDF à texte : le montant noté doit figurer dans le texte de la pièce (un scan lu à l'œil n'a pas de texte à comparer)
   if (fiche.montant_centimes != null && piece && piece.texte === true && Array.isArray(piece.montants) && piece.montants.length
     && !piece.montants.includes(Math.abs(fiche.montant_centimes))) return { erreur: `montant ${fiche.montant_centimes / 100} € absent du texte de la pièce : relis-la` };
-  // relecture du 08/12 (MOYEN 4) : sans case, ou sans période pour un document périodique, la fiche n'est jamais « sûre »
+  // relecture du 08/12 (MOYEN 4) : sans période pour un document périodique, la fiche n'est jamais « sûre » ; 09/12 (D44) : sans case,
+  // la confiance lue est gardée et l'écran la montre « hors liste » (lignePiece), jamais « fiche » ni dans le total sûr
   const docChoisi = docs.find((d) => d.id === fiche.type_doc);
-  if (!fiche.type_doc || (!fiche.periode && !(docChoisi && ['unique', 'cumul'].includes(docChoisi.freq)))) fiche.confiance = Math.min(fiche.confiance, Math.round((SEUIL_CONFIANCE - 0.1) * 100) / 100);
+  if (fiche.type_doc && !fiche.periode && !(docChoisi && ['unique', 'cumul'].includes(docChoisi.freq))) fiche.confiance = Math.min(fiche.confiance, Math.round((SEUIL_CONFIANCE - 0.1) * 100) / 100);
   // relecture du 08/12 (MINEUR 5) : relue juste avant d'écrire : une fiche classée à la main entre-temps n'est jamais écrasée
   if (parUtilisateur((await depot.lire([id])).get(id))) return { erreur: 'fiche classée à la main par l’utilisateur : jamais remplacée' };
   const ligne = { id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, source: 'contenu', lu_le: maintenant(), date_piece: dateDePiece(f.nom), ...fiche, erreur: null };
   await porte();
   await depot.ecrire([ligne]);
   const relue = (await depot.lire([id])).get(id);
-  if (!relue || relue.erreur || relue.lu_le !== ligne.lu_le) return { erreur: `fiche non relue après écriture dans ${TABLE} : réessaie` };
+  // 09/12 : dates comparées comme instants (la base rend « +00:00 » là où l'écriture envoie « Z » : fiche écrite mais dite non relue)
+  if (!relue || relue.erreur || Date.parse(String(relue.lu_le)) !== Date.parse(ligne.lu_le)) return { erreur: `fiche non relue après écriture dans ${TABLE} : réessaie` };
   try { await depot.etatEcrire(CLE_LU_PAR_CLAUDE + id, { le: ligne.lu_le, empreinte: emp, preuve: String(a.preuve).slice(0, 300), par: 'Claude (lire_piece_jointe)' }); } catch { /* trace seulement */ }
   const ecran = /** @type {any} */ (lignePiece(f, relue, v));
   return { ok: true, id, etat_ecran: ecran.etat, ...(ecran.a_verifier ? { a_verifier: ecran.a_verifier } : {}), fiche: { type_doc: relue.type_doc, periode: relue.periode, montant_centimes: relue.montant_centimes, fournisseur: relue.fournisseur, bien: relue.bien, confiance: relue.confiance } };

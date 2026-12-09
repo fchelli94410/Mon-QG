@@ -52,8 +52,11 @@ export function lignePiece(f, fi, v) {
   if (fi.bien && f.bien && fi.bien !== f.bien) raisons.push('bien lu différent du dossier');
   const biens = (v && v.biens) || [], docs = (v && v.docs && bien && v.docs[bien]) || [];
   const doc = docs.find((/** @type {any} */ x) => x.id === fi.type_doc);
+  // 09/12 (D44, accord de Franck du 09/12 1 h 21) : lecture sûre mais aucune case du catalogue = « hors liste » (ticket, contrat,
+  // relevé non attendu) : lue, jamais « à vérifier », jamais dans le total sûr (compté à part) ; une fiche classée par l'utilisateur reste « fiche »
+  const horsListe = !raisons.length && !fi.type_doc && !parUtilisateur(fi);
   return {
-    ...base, etat: raisons.length ? 'à vérifier' : 'fiche', ...(raisons.length ? { a_verifier: raisons.join(', ') } : {}),
+    ...base, etat: raisons.length ? 'à vérifier' : horsListe ? 'hors liste' : 'fiche', ...(raisons.length ? { a_verifier: raisons.join(', ') } : {}),
     fournisseur: fi.fournisseur || null,
     montant_centimes: fi.montant_centimes == null ? null : Number(fi.montant_centimes),
     mois: moisDe(fi), periode: fi.periode || null, date_piece: fi.date_piece || null,
@@ -68,11 +71,12 @@ function grouper(lignes, cle) {
   const m = new Map();
   for (const l of lignes) {
     const k = cle(l);
-    const g = m.get(k) || { cle: k, nombre: 0, total_centimes: 0, sans_montant: 0, a_verifier_nombre: 0, a_verifier_centimes: 0 };
+    const g = m.get(k) || { cle: k, nombre: 0, total_centimes: 0, sans_montant: 0, a_verifier_nombre: 0, a_verifier_centimes: 0, hors_liste_nombre: 0, hors_liste_centimes: 0 };
     g.nombre++;
     // relecture du 08/12 : un montant « à vérifier » n'entre jamais dans le total sûr, il est compté à part
     if (l.montant_centimes == null) g.sans_montant++;
     else if (l.etat === 'à vérifier') { g.a_verifier_nombre++; g.a_verifier_centimes += l.montant_centimes; }
+    else if (l.etat === 'hors liste') { g.hors_liste_nombre++; g.hors_liste_centimes += l.montant_centimes; } // 09/12 (D44) : hors du total sûr
     else g.total_centimes += l.montant_centimes;
     m.set(k, g);
   }
@@ -82,7 +86,7 @@ function grouper(lignes, cle) {
 /** Filtres de l'écran appliqués aux lignes avec fiche (pur). @param {any[]} lignes @param {{ q?: string, bien?: string, mois?: string, type?: string }} f */
 export function filtrer(lignes, { q = '', bien = '', mois = '', type = '' } = {}) {
   const mot = plat(q);
-  return lignes.filter((l) => (l.etat === 'fiche' || l.etat === 'à vérifier')
+  return lignes.filter((l) => (l.etat === 'fiche' || l.etat === 'à vérifier' || l.etat === 'hors liste')
     && (!mot || plat(l.fournisseur).includes(mot) || plat(l.nom).includes(mot))
     && (!bien || l.bien === bien)
     && (!mois || (mois === 'sans' ? !l.mois : l.mois === mois || (mois.length === 4 && String(l.mois || '').startsWith(mois))))
@@ -108,11 +112,11 @@ export async function recherchePieces(p = {}, { depot = depotSupabase(), aujourd
   // essai en production du 08/12 : seulement les fichiers lisibles, une fois chacun (même périmètre que le taux des fiches)
   const vus = new Set(), lisibles = v.fichiers.filter((/** @type {any} */ f) => f && f.id && LISIBLE.test(String(f.nom || '')) && !vus.has(f.id) && vus.add(f.id));
   const toutes = lisibles.map((/** @type {any} */ f) => lignePiece(f, fiches.get(f.id), v));
-  const compte = { suivis: toutes.length, fiche: 0, 'à vérifier': 0, 'sans fiche': 0, 'protégé': 0, illisible: 0 };
+  const compte = { suivis: toutes.length, fiche: 0, 'hors liste': 0, 'à vérifier': 0, 'sans fiche': 0, 'protégé': 0, illisible: 0 };
   for (const l of toutes) compte[/** @type {'fiche'} */ (l.etat)]++;
   const choisies = filtrer(toutes, p);
-  const total = grouper(choisies, () => 'total')[0] || { nombre: 0, total_centimes: 0, sans_montant: 0, a_verifier_nombre: 0, a_verifier_centimes: 0 };
-  const lues = toutes.filter((l) => l.etat === 'fiche' || l.etat === 'à vérifier');
+  const total = grouper(choisies, () => 'total')[0] || { nombre: 0, total_centimes: 0, sans_montant: 0, a_verifier_nombre: 0, a_verifier_centimes: 0, hors_liste_nombre: 0, hors_liste_centimes: 0 };
+  const lues = toutes.filter((l) => l.etat === 'fiche' || l.etat === 'à vérifier' || l.etat === 'hors liste');
   return {
     domaine, an, outils, bornes, compte,
     // relecture du 08/12 : des fichiers pas encore lus = totaux incomplets (jamais présentés comme complets)
@@ -123,14 +127,14 @@ export async function recherchePieces(p = {}, { depot = depotSupabase(), aujourd
       mois: [...new Set(lues.map((l) => l.mois).filter(Boolean))].sort(),
       types: grouper(lues.filter((l) => l.type_doc), (l) => l.type_doc).map((g) => ({ id: g.cle, nom: (lues.find((l) => l.type_doc === g.cle) || {}).type_nom || g.cle }))
     },
-    total: { nombre: total.nombre, total_centimes: total.total_centimes, sans_montant: total.sans_montant, a_verifier_nombre: total.a_verifier_nombre, a_verifier_centimes: total.a_verifier_centimes },
+    total: { nombre: total.nombre, total_centimes: total.total_centimes, sans_montant: total.sans_montant, a_verifier_nombre: total.a_verifier_nombre, a_verifier_centimes: total.a_verifier_centimes, hors_liste_nombre: total.hors_liste_nombre, hors_liste_centimes: total.hors_liste_centimes },
     parFournisseur: grouper(choisies, (l) => l.fournisseur || '(émetteur non lu)').slice(0, 50),
     parMois: grouper(choisies, (l) => l.mois || 'sans mois').sort((a, b) => a.cle.localeCompare(b.cle)),
     parBien: grouper(choisies, (l) => l.bien_nom || '(bien non lu)'),
     lignes: choisies.sort((a, b) => String(b.mois || '').localeCompare(String(a.mois || '')) || String(a.fournisseur || '').localeCompare(String(b.fournisseur || ''), 'fr')).slice(0, MAX_LIGNES),
     coupe: choisies.length > MAX_LIGNES ? choisies.length - MAX_LIGNES : 0,
     sansFiche: toutes.filter((l) => l.etat === 'sans fiche' || l.etat === 'illisible').slice(0, 50),
-    source: `Fiches lues sur les pièces par le robot de nuit (qg_pieces), liste des fichiers de son dernier passage. Montants = ceux lus sur la pièce ; « à vérifier » = lecture peu sûre (confiance sous ${SEUIL_CONFIANCE}).`
+    source: `Fiches lues sur les pièces par le robot de nuit (qg_pieces), liste des fichiers de son dernier passage. Montants = ceux lus sur la pièce ; « à vérifier » = lecture peu sûre (confiance sous ${SEUIL_CONFIANCE}) ; « hors liste » = lue sûrement mais sans case du catalogue, hors du total sûr.`
   };
 }
 

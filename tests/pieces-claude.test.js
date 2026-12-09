@@ -61,10 +61,11 @@ test('refus : pièce pas lue, empreinte d’une autre pièce, montant absent du 
   assert.equal(d.lignes.has('F1'), false);
 });
 
-test('sans case ou sans période pour un document mensuel : jamais « sûre »', async () => {
+test('sans période pour un document mensuel : jamais « sûre » ; sans case : « hors liste » (D44), jamais « fiche »', async () => {
   const d = depot(), o = { depot: d, etat: etat(lue), ...sansPorte };
   assert.equal((await noterFicheLue({ ...ok, periode: null }, o)).etat_ecran, 'à vérifier');
-  assert.equal((await noterFicheLue({ ...ok, type_doc: null }, o)).etat_ecran, 'à vérifier');
+  assert.equal((await noterFicheLue({ ...ok, type_doc: null }, o)).etat_ecran, 'hors liste');
+  assert.equal((await noterFicheLue({ ...ok, type_doc: null, confiance: 0.6 }, o)).etat_ecran, 'à vérifier', 'lecture douteuse sans case : reste à vérifier');
   assert.equal((await noterFicheLue({ ...ok, type_doc: 'acte', periode: null }, o)).etat_ecran, 'fiche');
 });
 
@@ -105,4 +106,12 @@ test('chaîne réelle : réponse de lire_piece_jointe → piece_lue (empreintesD
   assert.equal((await noterFicheLue(ok, o)).ok, true);
   const ancienne = fusionPiece({ noms: ['vieux.pdf'] }, empreintesDe({ ...r, onedrive_id: undefined })[0], 'x');
   assert.equal(ancienne.fichiers, undefined, 'lecture sans identifiant : aucun fichier rattaché');
+});
+
+test('09/12 : la base rend lu_le en « +00:00 » : fiche quand même relue (plus de faux « non relue »)', async () => {
+  const d = depot(), ecrire = d.ecrire.bind(d);
+  d.ecrire = async (l) => ecrire(l.map((x) => ({ ...x, lu_le: String(x.lu_le).replace('Z', '+00:00') })));
+  const r = await noterFicheLue(ok, { depot: d, etat: etat(lue), ...sansPorte, maintenant: () => '2026-12-09T01:00:00.000Z' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(d.etat.get(CLE_LU_PAR_CLAUDE + 'F1'));
 });
