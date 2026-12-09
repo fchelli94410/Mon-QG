@@ -221,7 +221,8 @@ Même appli, même adresse, mêmes données et mêmes règles que sur l'iPhone :
 Demande de Franck : `docs/DC-TRELLO.md` ; maquette web validée le 09/12/2026 (« ok ça m'a l'air bien mieux ») :
 `docs/captures-dc-trello/maquette-web-01-resume.png`, `-02-les-8-jours.png`, `-03-fiche-ouverte.png`. **Cette vue
 remplace l'accueil É1 quand elle est mise en ligne** (après les lots 5 et 6). Sur le téléphone, une page par jour, glissée
-au doigt avec des points en bas : **maquette à valider par Franck avant le code (ECR12)**.
+au doigt avec des points en bas : **maquette dessinée et validée par Franck plus tard, le web d'abord ; rien n'est codé pour le
+téléphone avant (ECR12, C95)**.
 
 - **Résumé (1re page, ECR21).** À gauche, l'anneau « Aujourd'hui : N faites sur M » et le tableau des nombres par genre
   (Tâches, Relances, Échéances, Rendez-vous, Mails à répondre) et par période (Aujourd'hui en grand, Semaine = 7 prochains
@@ -240,9 +241,9 @@ au doigt avec des points en bas : **maquette à valider par Franck avant le code
   Annuler » 4 s.
 - **Glisser (ECR23)** : souris = on tire ; doigt = appui immobile 300 ms puis on tire (un balayage fait défiler). La
   carte se soulève et penche, une place vide la suit. Même jour = nouvelle place (TAC12) ; autre jour = nouvelle date
-  (TAC11). Doublé dans la fiche par Monter, Descendre, « Déplacer à… ». Un rendez-vous ne se glisse pas (proposé).
-- **Archiver (ECR25)** : pendant le glisser, bande par-dessus le haut du tableau, « Corbeille » et « Déposer ici pour
-  archiver » (les deux archivent, rien n'est supprimé) ; aussi « Archiver » dans la fiche ; « Annuler » 4 s.
+  (TAC11). Doublé dans la fiche par Monter, Descendre, « Déplacer à… ». Un rendez-vous ne se glisse pas (son heure se change dans Outlook) ; une échéance se glisse comme les autres cartes (C95).
+- **Archiver (ECR25)** : pendant le glisser, bande par-dessus le haut du tableau, une seule zone « Déposer ici pour
+  archiver » (« Corbeille » retirée, C95 ; rien n'est supprimé) ; aussi « Archiver » dans la fiche ; « Annuler » 4 s.
 - **Ajouter sur place (ECR26)** : « + Ajouter une carte » ouvre une saisie dans la colonne ; Entrée ajoute à la date de la
   colonne et garde la saisie ouverte ; Échap ferme ; « Rangé : … · Changer » 8 s.
 - **Fiche (ECR27)** : à droite sur l'ordinateur, « Fermer » ou Échap ; boutons d'action en haut (Fait, Plus tard ;
@@ -258,8 +259,9 @@ au doigt avec des points en bas : **maquette à valider par Franck avant le code
 ### É11 — Préparation d'un rendez-vous, écrite dans Outlook (DC10 : AGE6 à AGE9)
 
 Décision de Franck du 09/12/2026 : « je pense que c'est le Outlook ou agenda iPhone ; par contre quand je cherche dans le
-détail du rdv via Outlook ou l'iPhone, là j'ai les bonnes infos ». **Aucun écran de Mon QG** : le lien « Préparé par
-Claude » de la maquette web (`maquette-web-04-dentiste-prepare-par-claude.png`) est retiré.
+détail du rdv via Outlook ou l'iPhone, là j'ai les bonnes infos ». **Pas d'écran de Mon QG, sauf pour une réunion avec
+d'autres invités** : le lien « Préparé par Claude » de la maquette web (`maquette-web-04-dentiste-prepare-par-claude.png`)
+ne reste que sur leur carte et ouvre la même préparation, avec ses sources, à droite (C95).
 
 - Toucher un rendez-vous (8 jours, Agenda, « Une date ») ouvre Outlook ou Calendrier sur ce rendez-vous (AGE3).
 - Pour chaque rendez-vous des 8 jours glissants, **à la fin de ses notes**, un bloc entre deux repères :
@@ -269,7 +271,9 @@ Claude » de la maquette web (`maquette-web-04-dentiste-prepare-par-claude.png`)
   mail du …). Une information non trouvée n'apparaît pas ; rien trouvé = pas de bloc (AGE8).
 - **Ajout seulement (AGE7)** : le texte de Franck (avant ou après le bloc) n'est jamais touché ; le bloc n'est remplacé
   que par Claude, et seulement si ses repères sont intacts ; rien n'est jamais supprimé dans Outlook ; un rendez-vous avec
-  des invités n'est pas modifié (proposé, pour n'envoyer aucune mise à jour).
+  d'autres invités n'est pas modifié, pour n'envoyer aucune mise à jour (C95) : sa préparation est gardée par Mon QG
+  et s'ouvre par « Préparé par Claude ».
+- **Trajet** : un lien gratuit, jamais de durée (C95, SEC3).
 - Quand : au passage du tri (7 par jour, G58), seulement si le contenu du bloc change.
 
 ## 4. Règles de calcul
@@ -281,7 +285,7 @@ Claude » de la maquette web (`maquette-web-04-dentiste-prepare-par-claude.png`)
 4. puis le reste du jour, dans l'ordre de création.
 Les 3 premiers = les 3 tâches du matin (ECR1).
 
-**DC09 (TAC12, TAC13), pour chacun des 8 jours** : l'ordre à la main (1) n'est jamais re-trié par Claude ni par un robot, jusqu'à la fin du jour où la carte est posée. Sans ordre à la main : d'abord ce qui a une heure, par heure ; puis par priorité (haute, normale, basse ; le retard et une date limite du jour la rendent haute, proposé) ; puis par durée (la plus courte d'abord, proposé) ; priorité et durée estimées par Claude à la création ; sans estimation, les règles 2 à 4 ci-dessus. Exception encore en vigueur (C35, cahier § 7 ter point 1) : une échéance due ou en retard reste dans les 3 premières.
+**DC09 (TAC12, TAC13), pour chacun des 8 jours** : l'ordre à la main (1) n'est jamais re-trié par Claude ni par un robot, jusqu'à la fin du jour où la carte est posée. Sans ordre à la main : d'abord ce qui a une heure, par heure ; puis par priorité (haute, normale, basse ; le retard et une date limite du jour la rendent haute, proposé) ; puis par durée (la plus courte d'abord, proposé) ; priorité et durée estimées par Claude à la création ; sans estimation, les règles 2 à 4 ci-dessus. Une échéance due ou en retard reste dans les 3 premières (C35) **seulement tant que Franck ne l'a pas déplacée** ; la plus courte d'abord à priorité égale (C95, décidé par le chef de projet le 09/12, modifiable par Franck).
 
 ### 4.2 Relance due (REL5, REL11)
 Due 5 jours ouvrés après l'envoi ou la relance précédente. Jour ouvré = du lundi au vendredi, hors jours fériés

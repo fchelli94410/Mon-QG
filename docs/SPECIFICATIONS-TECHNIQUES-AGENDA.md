@@ -363,8 +363,9 @@ Aucun mot de passe écrit ni montré ; jamais Gmail ni Google Drive (SEC2).
 - **Qui écrit** : un module nouveau (proposé : `api/_coeur/rdvPreparation.js`), lancé au passage du tri (7 par jour,
   G58), pour les rendez-vous de J à J+7 lus par `calendarView` (comme `getMsEvents`, `api/_ms.js:120`, avec en plus
   `body`, `location`, `attendees`, `isOrganizer`).
-- **Comment, sans rien effacer (AGE7)** : 1) relire le rendez-vous juste avant d'écrire ; 2) s'il a des invités, ne rien
-  faire (garde `sansInvites` d'`api/_rdvmail.js`) ; 3) Graph remplace le corps entier : le texte de Franck est recopié
+- **Comment, sans rien effacer (AGE7)** : 1) relire le rendez-vous juste avant d'écrire ; 2) s'il a d'autres invités, ne rien
+  écrire dans Outlook (garde `sansInvites` d'`api/_rdvmail.js`) : la préparation est gardée dans le cœur (`qg_etat`,
+  clé du rendez-vous) et rendue par la vue des 8 jours pour le lien « Préparé par Claude » (C95) ; 3) Graph remplace le corps entier : le texte de Franck est recopié
   **tel quel**, seul le bloc entre les repères est ajouté ou remplacé ; repères absents mais texte « Préparé par Claude »
   présent (bloc touché par Franck) : rien n'est écrit ; 4) bloc identique : rien n'est écrit ; 5) envoyer l'`@odata.etag`
   lu dans `If-Match` pour qu'une modification faite entre-temps fasse refuser l'écriture (à vérifier à l'essai, sinon
@@ -386,4 +387,5 @@ Contrôle avant d'écrire (AGE8) : chaque information doit se retrouver dans sa 
 jetée. **Durée du trajet (SEC3, à trancher par Franck)** : options relevées, conditions à relire le jour du choix :
 serveur de démonstration OSRM (gratuit, pas fait pour un usage suivi), openrouteservice (gratuit avec un compte et une
 clé : compte à créer par Franck), service d'itinéraire de Google (payant au-delà d'un quota) ; il faut aussi une adresse
-de départ dans `config/organisation.json` (IND1 : jamais dans le code). D'ici là : lien seulement.
+de départ dans `config/organisation.json` (IND1 : jamais dans le code). **C95 (chef de projet, 09/12, modifiable par
+Franck) : lien seulement, aucune durée.**
