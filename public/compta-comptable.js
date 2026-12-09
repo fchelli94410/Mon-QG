@@ -20,9 +20,9 @@
       ['Plan B (mode d’emploi manuel)', 'Cases et pièces, utilisable sans Mon QG', planb]
     ];
     return [
-      ['Déclaration et liasse', 'Préparation et édition', `/${id}?o=declaration`],
-      ['Année clôturée', 'Comptes et bilan de l’année passée', `/${id}?o=cloture`],
-      ['Année en cours', 'Écritures à clôturer', `/${id}?o=encours`],
+      ['Déclaration et liasse', 'Préparation et édition', `/societe.html?s=${id}&o=declaration`],
+      ['Année clôturée', 'Comptes et bilan de l’année passée', `/societe.html?s=${id}&o=cloture`],
+      ['Année en cours', 'Écritures à clôturer', `/societe.html?s=${id}&o=encours`],
       ['Plan B (mode d’emploi manuel)', 'Cases et pièces, utilisable sans Mon QG', planb]
     ];
   }
@@ -39,8 +39,9 @@
         + (p.fiscal.deficitsFin ? `<div class="s">Déficits reportés : ${eurC(ui, p.fiscal.deficitsFin)}</div>` : '') + '</div>';
     }
     // Feuille de contrôle (feuille.js, déjà en place sur /lmnp, /perso) : cases à saisir, pièces, « Je signe ».
-    if (an) h += ui.H(`Feuille de contrôle ${ui.esc(an)}`) + `<div class="card pad"><div class="feuille-ctrl" data-decl="${ui.esc(ent.id)}" data-an="${ui.esc(an)}"><p class="s">Lecture de la feuille…</p></div></div>`;
-    else h += ui.H('Feuille de contrôle') + '<div class="card pad"><div class="s">Année non reçue : à vérifier.</div></div>';
+    // Année choisie dans le menu : cette année-là ; sinon le serveur choisit l'année à déclarer (anneeSuivie : jusqu'à fin juin, l'année d'avant).
+    const af = d._anChoisi;
+    h += ui.H(af ? `Feuille de contrôle ${ui.esc(af)}` : 'Feuille de contrôle', af ? '' : 'année à déclarer') + `<div class="card pad"><div class="feuille-ctrl" data-decl="${ui.esc(ent.id)}"${af ? ` data-an="${ui.esc(af)}"` : ''}><p class="s">Lecture de la feuille…</p></div></div>`;
     // Papiers d'impôts à relire, chiffres des années passées, pièces de la déclaration (déplacés ici, D57).
     const V = racine.ComptaVues;
     if (V.impotsALire) h += V.impotsALire(d, ui);

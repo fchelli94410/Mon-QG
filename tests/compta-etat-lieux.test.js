@@ -75,7 +75,7 @@ test('photo() : registre et agenda lus, copie gardée seulement si tout est lu',
 
 test('photo() année close : copie gardée renvoyée sans relire ; copie refusée si une source manque', async () => {
   let lu = 0; const gardes = [];
-  const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: '2026-01-02', biens: [], close: true }), copieGardee: async (c, o) => gardes.push(o) };
+  const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: '2026-01-02', biens: [], close: true, total: { avantAmort: 0 } }), copieGardee: async (c, o) => gardes.push(o) };
   const o = await photo('lmnp', new URLSearchParams('an=2025'), null, { ce, closes: { 2025: 'x' }, chiffres: async () => { lu++; return {}; }, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j' });
   assert.equal(o.figee, true); assert.equal(o.close, true); assert.equal(lu, 0, 'année close jamais relue');
   const ce2 = { ...ce, copieLue: async () => ({ copieAbsente: true }) };
@@ -95,7 +95,7 @@ test('photo() année close : une copie gardée avant la clôture n\'est pas fig�
   const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: '2025-06-01', biens: [] }), copieGardee: async () => {} };
   await photo('lmnp', new URLSearchParams('an=2025'), null, { ce, closes: { 2025: 'x' }, chiffres: async () => { lu++; return { an: 2025, biens: [], erreurs: [] }; }, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j' });
   assert.equal(lu, 1, 'copie sans close:true relue');
-  const ce2 = { ...ce, copieLue: async () => ({ copie: '2026-01-02', biens: [], close: true, rdv: [{ titre: 'périmé' }] }) };
+  const ce2 = { ...ce, copieLue: async () => ({ copie: '2026-01-02', biens: [], close: true, total: { avantAmort: 0 }, rdv: [{ titre: 'périmé' }] }) };
   const o = await photo('lmnp', new URLSearchParams('an=2025'), null, { ce: ce2, closes: { 2025: 'x' }, rendezVous: async () => ({ agenda: 'ok', evenements: [{ titre: 'neuf', debut: '2099-01-01' }] }), at: 'j' });
   assert.equal(o.rdv[0].titre, 'neuf');
 });

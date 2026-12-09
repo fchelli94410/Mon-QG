@@ -85,7 +85,7 @@ export async function photo(s, q, _send, deps = {}) {
   const { ANNEES_CLOSES } = deps.closes ? { ANNEES_CLOSES: deps.closes } : await import('./_lmnp.js');
   const anQ = Number(q.get('an')) || 0, close = !!(anQ && ANNEES_CLOSES[anQ]);
   // Seule une copie gardée quand l'année était déjà close est figée ; les rendez-vous, eux, sont toujours relus.
-  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente && g.close === true) return { ...g, ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, deps)), close: true, figee: true }; }
+  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente && g.close === true && g.total && 'avantAmort' in g.total) return { ...g, ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, deps)), close: true, figee: true }; }
   const out = /** @type {any} */ ({ entite: s, ...(close ? { close: true } : {}) });
   Object.assign(out, await rendezVousFrais(deps), await calendrierDe(s, deps));
   if (s === 'lmnp') {

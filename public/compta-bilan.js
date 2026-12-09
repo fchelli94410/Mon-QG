@@ -145,7 +145,10 @@
   // Détail par appartement en tête du Bilan (D55) quand l'état des lieux a été lu (location meublée).
   racine.ComptaVues.bilan = function (ent, d, ui) {
     const cartes = d && d._photo && racine.ComptaVues.cartesBiens ? racine.ComptaVues.cartesBiens(d._photo, ui) : '';
-    return cartes + bilanSeul(ent, d, ui);
+    let h = bilanSeul(ent, d, ui);
+    const f = d && d._photo && d._photo.fiscal; // location meublée : résultat imposable du moteur, le même qu'à l'accueil (pas « incomplet »)
+    if (f && typeof f.imposable === 'number') h = h.replace('<b style="color:#6B7280">incomplet</b><small>pas encore calculé</small>', `<b>${ui.eur(f.imposable / 100)}</b><small>résultat imposable (registre)</small>`);
+    return cartes + h;
   };
   if (typeof module !== 'undefined') module.exports = racine.ComptaVues.bilan;
 })(typeof window !== 'undefined' ? window : globalThis);

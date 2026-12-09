@@ -129,7 +129,7 @@
     const auj = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 10);
     const p = d._photo || {};
     const tout = E.map((x) => ({ cle: x.date.slice(0, 10), html: ui.row(x.cal ? C.ambre[0] : C.bleu[0], x.cal ? C.ambre[1] : C.bleu[1], 'cal', x.t, `${x.cal ? 'à faire avant le' : 'date limite :'} ${ui.esc(ui.dateFr(x.date))}${x.date.slice(0, 10) < (calcul && !x.cal ? calcul : auj) ? ' · en retard' : ''}${x.note ? ' · ' + x.note : ''}${x.source ? `<br><small style="color:#6B7280">Source : ${x.source}</small>` : ''}`, x.cal ? '' : ' data-onglet="2"') }));
-    for (const r of tab(p.rdv)) if (r && r.debut) tout.push({ cle: String(r.debut).slice(0, 10), html: ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `rendez-vous · ${ui.esc(ui.dateFr(r.debut))}${!r.journee && String(r.debut).length > 10 ? ' à ' + ui.esc(String(r.debut).slice(11, 16)) : ''}`) });
+    for (const r of tab(p.rdv)) if (r && r.debut && String(r.debut).slice(0, 10) >= auj) tout.push({ cle: String(r.debut).slice(0, 10), html: ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `rendez-vous · ${ui.esc(ui.dateFr(r.debut))}${!r.journee && String(r.debut).length > 10 ? ' à ' + ui.esc(String(r.debut).slice(11, 16)) : ''}`) });
     tout.sort((a, b) => a.cle.localeCompare(b.cle));
     if (tout.length) h += ui.H('Agenda complet', pl(tout.length, 'échéance', 'échéances')) + '<div class="card">' + tout.map((x) => x.html).join('') + '</div>';
     if (p.calendrierErreur) h += `<p class="copie">Calendrier des déclarations non lu : ${ui.esc(p.calendrierErreur)}</p>`;

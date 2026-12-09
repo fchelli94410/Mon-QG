@@ -40,7 +40,7 @@
   const cache = {};
   const photos = {}, photoVive = {}; // état des lieux de la 1re page (D53), location meublée seulement
   const annees = () => { const e = entites.find((x) => x.id === ent); return e && Array.isArray(e.annees) ? e.annees : undefined; };
-  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (ent === 'lmnp' ? { _enCours: true } : undefined), _annees: annees() } : null, an, menu); };
+  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (ent === 'lmnp' ? { _enCours: true } : undefined), _annees: annees(), _anChoisi: q.get('an') ? an : undefined } : null, an, menu); };
   const url = () => history.replaceState(null, '', `?e=${encodeURIComponent(ent)}&o=${onglet}${q.get('an') ? '&an=' + an : ''}`);
 
   function connexion(msg) {
@@ -120,7 +120,7 @@
     const lp = t.closest('a[href="/pieces"]'); // lien sans entité (ancien) : complété au clic
     if (lp) { ev.preventDefault(); location.href = `/pieces?domaine=${encodeURIComponent(ent)}`; return; }
     const li = t.closest('[data-lien]'); // D56 : ligne qui ouvre une page existante de Mon QG (même site seulement)
-    if (li) { const h = li.getAttribute('data-lien') || ''; if (h.startsWith('/') && !h.startsWith('//')) location.href = h; return; }
+    if (li) { const h = li.getAttribute('data-lien') || ''; if (/^\/[^/\\]/.test(h)) location.href = h; return; }
     const o = t.closest('[data-onglet]'), m = t.closest('[data-action="menu"]'), x = t.closest('[data-ent]'), a = t.closest('[data-action]');
     if (o) { onglet = Number(o.getAttribute('data-onglet')); menu = false; url(); montrer(); window.scrollTo(0, 0); return; }
     if (m) { menu = !menu; montrer(); return; }
