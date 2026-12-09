@@ -95,8 +95,10 @@ test('G4 : prêt « à vérifier » dans les réglages = appartement incomplet, 
 
 test('B2 (lot D66) : réglages réels : Montévrain un seul prêt LCL, doute restant = lien 283624, non bloquant ; Saint-Maurice BRED sans assurance', () => {
   const c = configPrets(LMNP);
-  const pm = c.find((b) => b.id === 'montevrain').prets;
-  assert.equal(pm.length, 1, 'un seul prêt LCL (Franck, 09/12 15 h 26)');
+  const pm0 = c.find((b) => b.id === 'montevrain').prets;
+  // D73 : un seul prêt LCL (Franck, 09/12 15 h 26), sous 2 numéros de dossier successifs (ancien jusqu'à 2025-12, nouveau ensuite)
+  assert.equal(pm0.length, 2); assert.ok(pm0.every((p) => p.banque === 'LCL')); assert.equal(pm0[0].fin, '2025-12');
+  const pm = [pm0[1]];
   assert.match(pm[0].aVerifier, /283624/); assert.doesNotMatch(pm[0].aVerifier, /2 prêts|2e prêt/);
   assert.equal(pm[0].aVerifierBloquant, false); assert.equal(pm[0].aVerifierCourt, 'lien du prêt LCL à confirmer');
   assert.doesNotMatch(pm[0].source, /l'autre est à confirmer/);
@@ -278,4 +280,84 @@ test('F1/F2 : puces produites mesurées (10 mots au plus), « N mois » au-delà
   assert.match(loy.detail, /mars à avril, juillet à août et octobre/);
   const vide = cashflowLMNP({ an: 2026, aujourdhui: '2026-12-09', biens: [{ nom: 'A', lignesRecettes: [R('2026-01-02', 1), R('2026-02-02', 1), R('2026-03-02', 1)], lignesCharges: [] }], pointage: { lignes: [] }, config: [{ nomCourt: 'A', prets: [] }] });
   assert.ok(vide.manques.includes('Loyers d’avril à novembre à saisir au registre'), vide.manques.join(' | '));
+});
+
+// D73 (09/12/2026, Franck « non ça sort toujours incomplet » pour 2025, année close) : tests écrits avant le code.
+test('D73 : échéance impayée reprise plus tard (« echeance impayee / du 05 10 ») comptée dans le mois de l’échéance', () => {
+  const biens = [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }];
+  const L = [D('2025-08-05', 10), D('2025-10-07', 11, 'Prelevement echeance impayee / du 05 09 ECH PRET N1'), D('2025-10-07', 12, 'Prelevement echeance impayee / du 05 10 ECH PRET N1'),
+    D('2025-12-02', 13, 'Prelevement echeance impayee / du 05 11 ECH PRET N1'), D('2025-12-05', 14)];
+  const r = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L }, config: CFG, moisMax: 12, close: true });
+  const m = (k) => r.mois[k - 1].pret;
+  assert.deepEqual([m(8), m(9), m(10), m(11), m(12)], [1000, 1100, 1200, 1300, 1400]);
+  assert.ok(!r.alertes.some((a) => /plusieurs débits/.test(a.texte)), 'plus de « plusieurs débits » en octobre');
+});
+
+test('D73 : année close, relevé du mois lu sans prélèvement = toujours « non lu » (payé peut-être ailleurs), jamais un 0 supposé', () => {
+  const biens = [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }];
+  const releves = Array.from({ length: 12 }, (_, i) => ({ compte: 'BANQUE-A', mois: `2025-${String(i + 1).padStart(2, '0')}`, ok: true }));
+  const L = Array.from({ length: 12 }, (_, i) => D(`2025-${String(i + 1).padStart(2, '0')}-05`, 10)).filter((_, i) => i !== 5 && i !== 6);
+  const r = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves }, config: CFG, close: true });
+  assert.equal(r.biens[0].complet, false);
+  assert.ok(r.alertes.some((a) => /échéances BANQUE-A de juin à juillet non lues/.test(a.texte)), JSON.stringify(r.alertes));
+});
+
+test('D73 : année close, deux débits du même prêt dans un mois (retard réglé) = argent sorti, additionné, dit en doute', () => {
+  const biens = [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }];
+  const releves = Array.from({ length: 12 }, (_, i) => ({ compte: 'BANQUE-A', mois: `2025-${String(i + 1).padStart(2, '0')}`, ok: true }));
+  const L = Array.from({ length: 12 }, (_, i) => D(`2025-${String(i + 1).padStart(2, '0')}-05`, 10));
+  L.push(D('2025-06-10', 5, 'Solde Retard ECH PRET N1'));
+  const r = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves }, config: CFG, close: true });
+  assert.equal(r.mois[5].pret, 1500); assert.equal(r.total.complet, true);
+  assert.ok(r.doutes.some((d) => /plusieurs débits BANQUE-A en juin/.test(d.texte)));
+  const o = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves }, config: CFG, close: false });
+  assert.equal(o.total.complet, false, 'année ouverte : toujours à vérifier');
+  // relecture D73 (M7) : un crédit de rejet le même mois (débit rejeté puis représenté) = à vérifier, jamais additionné
+  const rj = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: [...L, { ...D('2025-06-08', 10, 'REJET PRLV ECH PRET N1'), sens: 'credit' }], releves }, config: CFG, close: true });
+  assert.equal(rj.total.complet, false);
+});
+
+test('D73 : Montévrain 2025 relié au dossier LCL lu sur les relevés 2025 (Franck 09/12 18 h 28), un seul débit par mois', () => {
+  const m = configPrets(LMNP).find((b) => b.nomCourt === 'Montévrain');
+  assert.equal(m.prets.length, 2);
+  const [a, b] = m.prets;
+  assert.equal(a.fin, '2025-12'); assert.equal(b.debut, '2026-01'); assert.match(b.debutSource, /07\/12\/2025/);
+  assert.ok(a.libelle.test('PRET IMMOBILIER ECH 07/03/25 / DOSSIER NO 50005188AN7X11AH'));
+  assert.ok(!a.libelle.test('PRET IMMOBILIER ECH 07/12/25 / DOSSIER NO 2500000000001001'));
+  assert.match(a.source, /Franck/);
+});
+
+test('D77 : mois suspendu par la banque (papier lu) = 0 €, rien d’attendu, année complète ; un débit lu ce mois-là reste compté', () => {
+  const biens = [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }];
+  const releves = Array.from({ length: 12 }, (_, i) => ({ compte: 'BANQUE-A', mois: `2025-${String(i + 1).padStart(2, '0')}`, ok: true }));
+  const L = Array.from({ length: 12 }, (_, i) => D(`2025-${String(i + 1).padStart(2, '0')}-05`, 10)).filter((_, i) => i < 6);
+  const pr = { ...PRET, suspensions: [{ mois: ['2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12'], source: 'accord de pause lu' }] };
+  const cfg = [{ nomCourt: 'A', prets: [pr] }];
+  const r = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves }, config: cfg, close: true });
+  assert.equal(r.total.complet, true, JSON.stringify(r.alertes)); assert.equal(r.mois[6].pret, 0);
+  const r2 = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: [...L, D('2025-07-05', 10)], releves }, config: cfg, close: true });
+  assert.equal(r2.mois[6].pret, 1000);
+  const cfg3 = [{ nomCourt: 'A', prets: [{ ...PRET, suspensions: [{ mois: ['2025-7'], source: 'x' }] }] }];
+  const r3 = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves }, config: cfg3, close: true });
+  assert.equal(r3.total.complet, false, 'suspension mal écrite = prêt mal décrit');
+});
+
+test('D78 : suspensions lues par l’appli dans les papiers de la banque (pointage.papiersPret), plus aucune écrite à la main', async () => {
+  const fs = await import('node:fs');
+  const { lirePapierPret } = await import('../api/_pret_papier.js');
+  const papier = { fichier: 'Courbevoie/pause.pdf', ...lirePapierPret(fs.readFileSync(new URL('./donnees/prets/ca-pause-2512919.txt', import.meta.url), 'utf8')) };
+  const biens = [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }];
+  const releves = Array.from({ length: 12 }, (_, i) => ({ compte: 'BANQUE-A', mois: `2025-${String(i + 1).padStart(2, '0')}`, ok: true }));
+  const L = Array.from({ length: 6 }, (_, i) => D(`2025-${String(i + 1).padStart(2, '0')}-05`, 10));
+  const cfg = [{ nomCourt: 'A', prets: [{ ...PRET, numero: '2512919' }] }];
+  const sans = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves }, config: cfg, close: true });
+  assert.equal(sans.total.complet, false, 'sans le papier : juillet à décembre non lus');
+  const r = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves, papiersPret: [papier] }, config: cfg, close: true });
+  assert.equal(r.total.complet, true, JSON.stringify(r.alertes));
+  assert.deepEqual(r.biens[0].prets[0].suspendus, ['2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12']);
+  assert.ok(r.sources.some((x) => /pause\.pdf/.test(x)));
+  // autre numéro de prêt : le papier ne s'applique pas
+  const autre = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves, papiersPret: [{ ...papier, numero: '999' }] }, config: cfg, close: true });
+  assert.equal(autre.total.complet, false);
+  assert.ok(LMNP.biens.flatMap((b) => b.prets || []).every((p) => !p.suspensions), 'D78 : aucune suspension écrite à la main dans les réglages');
 });

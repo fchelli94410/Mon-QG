@@ -72,7 +72,7 @@ test('navigateur : Aujourd’hui et tous les onglets s’affichent sans erreur',
     const accueil = async () => { await p.click('#onglets [data-vue="jour"]'); await p.waitForFunction(() => document.body.classList.contains('v-jour'), null, { timeout: 15000 }); await p.waitForSelector('#contenu .a4 .acces', { timeout: 15000 }); };
     await accueil();
     await ouvrir('#contenu .acces [data-vue="faire"]', 'faire');
-    await ouvrir('#contenu .liens-bas [data-vue="idees"]', 'idees');
+    await ouvrir('#contenu .acces [data-vue="idees"]', 'idees'); // lot 2 (09/12) : « Idées » est dans « Ailleurs » (nav.acces) de Tout voir
     await accueil();
     await p.setViewportSize({ width: 1440, height: 900 });
     assert.equal(await p.isVisible('#onglets [data-vue="programme"]'), true, 'grand écran : colonne d’onglets gardée (C33)');

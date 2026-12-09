@@ -21,3 +21,13 @@
 - Si la source manque ou est douteuse : « incomplet » ou « à vérifier », avec ce qu'il faut fournir. Jamais un chiffre déduit.
 - Chaque consigne envoyée à un agent la recopie ; chaque relecture classe GRAVE toute valeur déduite au lieu d'être lue.
 - Avant toute recherche sur Internet ou toute réponse sur un sujet déjà travaillé : lire d'abord ce qui existe (docs/ETUDE-*.md, docs/DECISIONS.md, outil memoire). Une étude ou une décision déjà validée passe avant un résultat web, surtout s'il est plus ancien (rappel de Franck du 07/12/2026 : export Airbnb redonné à tort).
+
+## Erreurs de méthode à ne plus refaire (décision de Franck du 09/12/2026, docs/DECISIONS.md D72)
+- Un chiffre = une source unique ; chaque écran la réutilise, jamais un nouveau calcul.
+- Test bloquant sur les vrais chiffres : l'appli refait 2025 et `npm test` échoue si un total diffère des comptes Fideliance (un écran de comparaison ne suffit pas). Test à coder.
+- Chaque robot prend l'année en paramètre ; un test le fait tourner sur une année close (le robot du pointage ne lisait que l'année en cours, D71).
+- Aucune valeur propre à Franck dans le code (prénom, sociétés, années, biens) : tout dans `config/` ; le test T13 bloque tout nouveau cas.
+- Le test d'écran `tests/navigateur.test.js` tourne en recette avec Chromium et bloque la mise en ligne (aujourd'hui il est sauté sans Chromium ; à installer dans recette.yml).
+- Aucun écran codé sans maquette validée par Franck.
+- « Fini » seulement après lecture des journaux et preuve montrée sur ses vraies données en production.
+- Un lot de code sans mise à jour du cahier, de DECISIONS, de LISTE-100 et de la matrice est bloqué par un test (D35). Test à coder ; d'ici là, chaque relecture le contrôle.

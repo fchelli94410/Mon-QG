@@ -426,7 +426,22 @@
     {
      "banque": "LCL",
      "compte": "LCL",
+     "numero": "50005188AN7X11AH",
+     "libelle": {
+      "re": "PRET IMMOBILIER.*DOSSIER NO 50005188AN7X11AH(?![0-9A-Z])"
+     },
+     "fin": "2025-12",
+     "assuranceIncluse": true,
+     "quotePart": "bien",
+     "partLibelle": "part du studio dans le prêt commun studio + F2",
+     "source": "D73 : même prêt de Montévrain sous son ancien numéro de dossier, lu sur les relevés LCL 2025 (« PRET IMMOBILIER ECH 07/MM/25 / DOSSIER NO 50005188AN7X11AH », environ 1 355 € le 7 du mois, dernier débit le 07/12/2025) ; Franck le 09/12/2026 18 h 28 : « oui c'est le prêt »"
+    },
+    {
+     "banque": "LCL",
+     "compte": "LCL",
      "numero": "2500000000001001",
+     "debut": "2026-01",
+     "debutSource": "relecture D73 (M6) : l'échéance de décembre 2025 est lue sous l'ancien dossier (dernier débit le 07/12/2025, voir le prêt précédent) ; ce numéro est attendu à partir du mois suivant. Un débit lu plus tôt sous ce numéro est quand même compté (api/_compta_cashflow.js)",
      "libelle": {
       "re": "PRET IMMOBILIER.*DOSSIER NO 2500000000001001(?!\\d)"
      },
@@ -1662,6 +1677,13 @@
    "d2031": {
     "benefice": 14096
    }
+  }
+ },
+ "deficitsParOrigine": {
+  "_note": "D74 (09/12/2026) : année d'origine des déficits passés que le registre (onglet Reports) donne sans année ; utilisée par la 2042 C PRO produite (api/_lmnp_pieces.js › deficitsAvecOrigine) seulement si le total est le même.",
+  "2025": {
+   "repartition": { "2019": 14219, "2020": 7718 },
+   "source": "Marie Soubise (Fideliance), mail du 30/11/2026 13 h 06 : 21 937 € reportables (14 219 de 2019, 7 718 de 2020) ; déclaration corrective du 30/11/2026 lue sur impots.gouv le 08/12/2026 : 5GE 14 219, 5GF 7 718"
   }
  },
  "plaquettesCorrigees": {

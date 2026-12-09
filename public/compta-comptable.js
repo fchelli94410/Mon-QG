@@ -32,7 +32,7 @@
     if (b.pieces) { // D66
       const cle = `lmnp|${b.an}`, c = b._comparaison || (comps[cle] && !comps[cle]._enCours ? comps[cle] : null);
       if (!b._comparaison && b.pieces.comparaison && !b.pieces.aucune) chargerComparaison(cle, b.pieces.comparaison, ui);
-      h += `<div data-pieces="${ui.esc(cle)}">${piecesHtml(b.pieces, c, ui)}</div>`;
+      h += `<div data-pieces="${ui.esc(cle)}">${piecesHtml(Object.assign({}, b.pieces, { cabinet: b.piecesCabinet || [] }), c, ui)}</div>`;
     }
     // Amortissements par appartement (état 39 C, registre 39 C, cumul d'ouverture)
     const a = b.amortissements;
@@ -70,6 +70,8 @@
   function piecesHtml(p, c, ui) {
     if (!p) return '';
     let h = ui.H('Pièces de l’année', ui.esc(p.texte || ''));
+    // D74 : année close, documents définitifs du cabinet (bilan et liasse corrigés, déclaration) en tête ; sans lien = où le trouver
+    if ((p.cabinet || []).length) h += '<div class="card">' + p.cabinet.map((x) => `<div class="row"><span class="ti">${ui.ic('doc')}</span><div>${x.lien ? `<a class="t" href="${ui.esc(x.lien)}" target="_blank" rel="noopener">${ui.esc(x.titre)}</a>` : `<span class="t">${ui.esc(x.titre)}</span>`}<div class="s">${ui.esc(x.format)} · du cabinet</div></div></div>`).join('') + '</div>';
     if (p.aucune || !(p.liens || []).length) return h + '<div class="card pad"><div class="s">Aucun mois fini : pas encore de pièce.</div></div>';
     h += '<div class="card">' + p.liens.map((x) => `<div class="row"><span class="ti">${ui.ic('doc')}</span><div><a class="t" href="${ui.esc(x.lien)}" download>${ui.esc(x.titre)}</a><div class="s">${ui.esc(x.format)}</div></div></div>`).join('') + '</div>';
     h += ui.H('Comparaison avec le cabinet', '');
@@ -109,7 +111,7 @@
       try { const r = await fetch(url, { credentials: 'same-origin' }); const j = await r.json().catch(() => null); comps[cle] = r.ok && j ? j : { erreur: (j && j.erreur) || `Erreur ${r.status}` }; }
       catch { comps[cle] = { erreur: 'réseau indisponible' }; }
       const el = document.querySelector(`[data-pieces="${cle}"]`), b = etats[cle];
-      if (el && b && b.pieces) el.innerHTML = piecesHtml(b.pieces, comps[cle], ui);
+      if (el && b && b.pieces) el.innerHTML = piecesHtml(Object.assign({}, b.pieces, { cabinet: b.piecesCabinet || [] }), comps[cle], ui);
       if (comps[cle].erreur) setTimeout(() => { delete comps[cle]; }, 0);
     })();
   }

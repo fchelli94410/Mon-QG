@@ -1,0 +1,25 @@
+=== Page 1 ===
+Dossier : 06146137
+Montant : 154 652,18 EUR
+Paris, le 9 janvier 2026
+Nous avons eu le plaisir de vous accorder un PRET PERSONNEL HABITAT le 05/04/2020.
+Les caractéristiques de ce prêt ont été modifiées le 09/01/2026.
+Vous trouverez ci-joint, un tableau d'amortissement rectificatif en euros prenant en compte les modifications apportées à votre prêt.
+=== Page 2 ===
+Numéro de dossier : 06146137
+Tableau d'amortissement : 05/11/2025
+Composition de l'échéance Restant à amortir
+Echéance
+N° Date Capital
+amorti
+Franchise
+amortie
+Intérêts à
+percevoir
+Intérêts de
+l'échéance Assurance Commission Capital
+restant dû
+Montant de l'échéance : 1 758,22 EUR
+1 05/12/2026 1 554,57 14,98 0,00 188,67 0,00 0,00 153 097,61 1 475,62
+2 05/01/2027 1 556,44 15,00 0,00 186,78 0,00 0,00 151 541,17 1 460,62
+3 05/02/2027 1 558,32 15,02 0,00 184,88 0,00 0,00 149 982,85 1 445,60

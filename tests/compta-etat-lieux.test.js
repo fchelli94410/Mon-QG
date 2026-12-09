@@ -38,9 +38,9 @@ test('accueil (D55, D61) : argent qui reste en chiffre principal, résultat impo
   const r = globalThis.ComptaVues.bilan({ id: 'lmnp' }, { ...d, _photo: { ...p, cashflow: { ...cashflow, biens: [{ nom: 'Courbevoie', loyers: 1234500, depenses: 0, pret: 0, impots: 0, reste: 1234500, complet: true, prets: [], manques: [] }] } } }, ui);
   assert.match(r, /Chaque appartement/); assert.match(r, new RegExp(e(12345)));
   const inc = accueil({ id: 'lmnp' }, { ...d, _photo: { ...p, cashflow: { ...cashflow, total: { ...cashflow.total, complet: false } } } }, ui);
-  assert.match(inc, /cf-gros" style="color:#6B7280">incomplet/); assert.match(inc, /sur ce qui est lu/);
+  assert.match(inc, new RegExp('cf-gros" style="color:#374151">\\+' + e(4499.33) + '.*provisoire')); assert.doesNotMatch(inc, /incomplet/i); // D79
   const sansRes = accueil({ id: 'lmnp' }, { ...d, _photo: photoOk }, ui);
-  assert.match(sansRes, /Résultat imposable \(registre\) : incomplet/); assert.match(sansRes, /calcul non reçu/);
+  assert.match(sansRes, /Résultat imposable \(registre\) : —/); assert.match(sansRes, /calcul non reçu/); assert.doesNotMatch(sansRes, /incomplet/i);
 });
 
 test('état des lieux : bilan (reçus, manquants, à justifier) et échéances (retard, à venir, rendez-vous)', () => {
@@ -58,7 +58,7 @@ test('année close : chiffres figés, rectification par V6 ; agenda non lu et re
   const h = accueil({ id: 'lmnp' }, { ...d, annee: 2025, _photo: { an: 2025, close: true, agenda: 'erreur', biensErreur: 'Connexion OneDrive indisponible' } }, ui);
   assert.match(h, /Année 2025/); assert.match(h, /Année close · chiffres finalisés/); assert.match(h, /rectification avec son motif/);
   assert.match(h, /Préparation du bilan 2025/); assert.doesNotMatch(h, /déposé/); assert.doesNotMatch(h, /Ajouter un justificatif/);
-  assert.match(h, /Incomplet : Connexion OneDrive indisponible/);
+  assert.match(h, /Registre pas encore lu.*Connexion OneDrive indisponible/s); // D79
   assert.match(h, /Agenda Outlook non lu/);
   const h2 = accueil({ id: 'lmnp' }, { ...d, _photo: { _enCours: true } }, ui);
   assert.match(h2, /Lecture du registre en cours/);
@@ -92,7 +92,7 @@ test('photo() année close : copie gardée renvoyée sans relire ; copie refusé
 
 test('montant absent : jamais un faux 0', () => {
   const h = accueil({ id: 'lmnp' }, { ...d, _photo: { an: 2026, agenda: 'ok', biens: [{ nom: 'Y', recettes: null, charges: 5 }] } }, ui);
-  assert.match(h, /incomplet/); assert.doesNotMatch(h, /\+0,00 €/);
+  assert.match(h, /cf-gros" style="color:#9CA3AF">—/); assert.match(h, /Calcul à relancer/); assert.doesNotMatch(h, /\+0,00 €/); // D79
 });
 
 test('photo() année close : une copie gardée avant la clôture n\'est pas figée ; rendez-vous toujours relus', async () => {

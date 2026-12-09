@@ -298,14 +298,21 @@ export async function sourcesPointage(at, an, { debut = Date.now() } = {}) {
   // V5 fin (07/12) : échéanciers et contrats lus (texte), seuls justificatifs exacts d'une mensualité (api/_echeanciers.js)
   // relecture du 07/12 (M3) : PDF à texte seulement, sans OCR, texte complet ; 3 à la fois ; budget min(15 s, reste des 60 s)
   const E = await import('./_echeanciers.js');
-  const { echeanciers } = await E.echeanciersLus(fichiers, (f) => `${f.dossier.slice(LMNP.length + 1)}/${f.nom}`.replace(/^\//, ''), (f) => E.lireTexteEcheancier(at, f), { an, debut });
-  return { an, releves, justifs, decisions, justifsSocietes, paypal, echeanciers };
+  const chemin = (f) => `${f.dossier.slice(LMNP.length + 1)}/${f.nom}`.replace(/^\//, '');
+  const { echeanciers } = await E.echeanciersLus(fichiers, chemin, (f) => E.lireTexteEcheancier(at, f), { an, debut });
+  // D78 (09/12) : papiers de prêt de la banque (pause, report, tableau rectificatif) lus ici, mois suspendus appliqués par le calcul
+  // de ce que rapporte la location (api/_compta_cashflow.js) ; même lecture (texte du PDF, sans OCR), reste du budget de 60 s
+  const { dateDuNom } = await import('./_rapprochement.js');
+  const annee = (f) => Number(String(dateDuNom(`${f.dossier || ''}/${f.nom}`).date || '').slice(0, 4)) || 0;
+  const PP = await import('./_pret_papier.js');
+  const { papiers: papiersPret, nonLus: papiersPretNonLus } = await PP.papiersPretLus(fichiers, chemin, (f) => E.lireTexteEcheancier(at, f), { an, annee, budget: E.budgetLecture(debut) });
+  return { an, releves, justifs, decisions, justifsSocietes, paypal, echeanciers, papiersPret, papiersPretNonLus };
 }
 export async function deposerPointage(at, an, data) {
   an = Number(an);
   if (!data || !Array.isArray(data.lignes)) return { erreur: 'données illisibles' };
   const dep = data.depenses && typeof data.depenses === 'object' ? { lignes: (data.depenses.lignes || []).slice(0, 3000), ndf: (data.depenses.ndf || []).slice(0, 60), ecarts: (data.depenses.ecarts || []).slice(0, 500) } : undefined;
-  const p = /** @type {any} */ ({ an, maj: new Date().toISOString(), compte: data.compte || {}, lignes: data.lignes.slice(0, 3000), depenses: dep, ...(Array.isArray(data.entrees) ? { entrees: data.entrees.slice(0, 3000), entreesCoupees: Math.max(0, data.entrees.length - 3000), versements: (data.versements || []).slice(0, 1000) } : {}), ...(Array.isArray(data.releves) ? { releves: data.releves.slice(0, 2000), relevesNonLus: (Array.isArray(data.relevesNonLus) ? data.relevesNonLus : []).slice(0, 500) } : {}) }); // V3 : relevés lus et non lus // 06/12 (COL12) : entrées d'argent ; au-delà de 3000 : alerte, jamais tu
+  const p = /** @type {any} */ ({ an, maj: new Date().toISOString(), compte: data.compte || {}, lignes: data.lignes.slice(0, 3000), depenses: dep, ...(Array.isArray(data.papiersPret) ? { papiersPret: (await import('./_pret_papier.js')).papiersPretValides(data.papiersPret) } : {}), ...(Array.isArray(data.entrees) ? { entrees: data.entrees.slice(0, 3000), entreesCoupees: Math.max(0, data.entrees.length - 3000), versements: (data.versements || []).slice(0, 1000) } : {}), ...(Array.isArray(data.releves) ? { releves: data.releves.slice(0, 2000), relevesNonLus: (Array.isArray(data.relevesNonLus) ? data.relevesNonLus : []).slice(0, 500) } : {}) }); // V3 : relevés lus et non lus // 06/12 (COL12) : entrées d'argent ; au-delà de 3000 : alerte, jamais tu
   // 06/12 (V6) : dans la file du fichier ; les décisions du fichier sont réappliquées au moment du dépôt (une décision prise
   // pendant le passage du robot n'est pas effacée). Décisions illisibles : dépôt tel quel, refait au prochain passage.
   await enFile(`fichier|${pointageChemin(an)}`, async () => {

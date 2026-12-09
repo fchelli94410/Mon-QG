@@ -287,6 +287,32 @@ export function documentsBilan(an, { close = null, signee = false, registre = ''
 
 /** Délai de lecture : au-delà, la source est « à vérifier » (la fonction du serveur est coupée à 55 s, api/_lib.js avantCoupure). */
 const DELAI_MS = 40000;
+/**
+ * D74 (Franck, 09/12/2026 : « je ne vois pas le bilan ni la déclaration … on a ceux de Fideliance, il faut les ajouter ») : année
+ * close = documents définitifs DU CABINET, listés avec les pièces de l'année : la liasse et le bilan corrigés (config/lmnp.json ›
+ * plaquettesCorrigees.<an>.fichier, lien OneDrive lu) et la déclaration corrective (config/perso.json › annee<an>.cases2042.corrective,
+ * PDF seulement sur impots.gouv : pas de lien, source dite). Année ouverte : rien (les pièces sont produites par Mon QG).
+ * @param {number} an @param {{ close: any, lmnp: any, perso: any, lien: (chemin: string) => Promise<string|null> }} o
+ */
+export async function documentsCabinet(an, { close, lmnp, perso, lien }) {
+  if (!close) return [];
+  /** @type {any[]} */ const out = [];
+  const pc = ((lmnp || {}).plaquettesCorrigees || {})[an];
+  if (pc && pc.fichier) {
+    let url = null; try { url = await lien(pc.fichier); } catch { url = null; }
+    const nom = String(pc.fichier).split('/').pop();
+    out.push({ id: 'cabinet-bilan', titre: `Bilan et liasse ${an} du cabinet (version corrigée)`, lien: url, cabinet: true,
+      format: url ? `PDF, OneDrive : ${nom}` : `PDF introuvable dans OneDrive : ${nom}`, source: `config/lmnp.json › plaquettesCorrigees › ${an}, lu le ${pc.luLe || '?'}` });
+  }
+  const c = ((perso || {})[`annee${an}`] || {}).cases2042 || null;
+  const cor = c && c.corrective;
+  if (c && (cor || c.source)) {
+    out.push({ id: 'cabinet-2042', titre: `Déclaration de revenus ${an}${cor ? ' (corrective)' : ''}`, lien: null, cabinet: true,
+      format: 'pas de lien : PDF sur l’espace particulier impots.gouv (voir la source)', source: String((cor && cor.source) || c.source) });
+  }
+  return out;
+}
+
 const avecDelai = (/** @type {Promise<any>} */ p, /** @type {number} */ ms) => { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('lecture trop longue')), ms); })]).finally(() => clearTimeout(t)); };
 
 /**
@@ -332,7 +358,9 @@ export async function etatBilan(s, q, deps = {}) {
     amortissements: chOk ? tableauAmortissements(chOk, cfg.LMNP.cumulOuverture) : null,
     loyers: chOk ? controleLoyers(chOk, historiques, cfg.LMNP.biens || []) : null,
     documents: documentsBilan(an, { close, signee: signature === 'signée', registre: (ch && ch.registre) || '', anEnCours: Number(auj.slice(0, 4)) }),
-    pieces: (deps.pieces || (await import('./_lmnp_pieces.js'))).piecesAnnee(an, auj) // D66 : pièces produites par Mon QG (liens), comparaison lue à part
+    pieces: (deps.pieces || (await import('./_lmnp_pieces.js'))).piecesAnnee(an, auj), // D66 : pièces produites par Mon QG (liens), comparaison lue à part
+    piecesCabinet: await documentsCabinet(an, { close, lmnp: cfg.LMNP, perso: cfg.PERSO, lien: deps.lien || (async (/** @type {string} */ c) => {
+      const J = await import('./_jsonsur.js'); const m = await avecDelai(J.g(at, J.cheminApi(c) + '?$select=webUrl'), ms); return (m && m.webUrl) || null; }) })
   };
   const complet = chOk && etat && !chErreur && !papiersErreur && !(chOk.sourcesNonLues || []).length;
   if (complet) await ce.copieGardee(cle, out);

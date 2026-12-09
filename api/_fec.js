@@ -15,8 +15,8 @@ export function montantCentimes(v) {
 }
 
 /** @param {string} texte @param {{ journauxOuverture?: string[] }} [opts] */
-/** @param {any} texte @param {{ journauxOuverture?: string[] }} [opts] */
-export function parseFEC(texte, { journauxOuverture = ['AN', 'RAN', 'ANO', 'ANX'] } = {}) {
+/** @param {any} texte @param {{ journauxOuverture?: string[], details?: boolean }} [opts] */
+export function parseFEC(texte, { journauxOuverture = ['AN', 'RAN', 'ANO', 'ANX'], details = false } = {}) {
   const erreurs = [];
   const brut = String(texte || '').replace(/^﻿/, '');
   const lignes = brut.split(/\r?\n/).filter((l) => l.trim() !== '');
@@ -36,6 +36,7 @@ export function parseFEC(texte, { journauxOuverture = ['AN', 'RAN', 'ANO', 'ANX'
   const manque = OBLIGATOIRES.filter((k) => !(k in ix));
   if (manque.length) return { erreurs: [`colonnes manquantes : ${manque.join(', ')}`], lignes: 0 };
   const comptes = {}; const ecritures = {}; const ans = {}; let debit = 0, credit = 0, n = 0, derniere = '';
+  const detail = /** @type {{ journal: string, date: string, compte: string, lib: string, debit: number, credit: number }[]} */ ([]); // D74 : lignes gardées sur demande (rapprochement)
   lignes.slice(1).forEach((l, i) => {
     const c = l.split(sep);
     if (c.length < en.length - 2) { erreurs.push(`ligne ${i + 2} : ${c.length} colonnes au lieu de ${en.length}`); return; }
@@ -51,6 +52,7 @@ export function parseFEC(texte, { journauxOuverture = ['AN', 'RAN', 'ANO', 'ANX'
     const o = comptes[num] || (comptes[num] = { lib: c[ix.CompteLib] || '', debit: 0, credit: 0, ouverture: { debit: 0, credit: 0 } }); o.debit += d; o.credit += k;
     // 05/12 (liasse IS) : à-nouveaux à part, pour le tableau des immobilisations (début, augmentations, diminutions)
     if (journauxOuverture.includes(String(c[ix.JournalCode] || '').trim().toUpperCase())) { o.ouverture.debit += d; o.ouverture.credit += k; }
+    if (details) detail.push({ journal: String(c[ix.JournalCode] || '').trim(), date: dt, compte: num, lib: String(c[ix.EcritureLib] || '').trim(), debit: d, credit: k });
     const cle = `${c[ix.JournalCode]}|${c[ix.EcritureNum]}`; const e = ecritures[cle] || (ecritures[cle] = { debit: 0, credit: 0 }); e.debit += d; e.credit += k;
   });
   const desequilibrees = Object.entries(ecritures).filter(([, e]) => e.debit !== e.credit).map(([cle, e]) => ({ ecriture: cle, ecart: e.debit - e.credit }));
@@ -68,7 +70,8 @@ export function parseFEC(texte, { journauxOuverture = ['AN', 'RAN', 'ANO', 'ANX'
     produits, chargesHorsAmort, amort,
     resultatComptable: produits - chargesHorsAmort - amort,
     resultatAvantAmort: produits - chargesHorsAmort,
-    fnp: fnp ? { debit: fnp.debit, credit: fnp.credit, solde: fnp.credit - fnp.debit } : null
+    fnp: fnp ? { debit: fnp.debit, credit: fnp.credit, solde: fnp.credit - fnp.debit } : null,
+    detail: details ? detail : undefined
   };
 }
 
