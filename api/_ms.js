@@ -4,6 +4,7 @@
 
 import crypto from 'node:crypto';
 import { PRENOM } from './_config.js';
+import { htmlBrouillon } from './_coeur/relanceBrouillon.js';
 
 // Droits demandés : lire et écrire dans l'agenda (créer les rendez-vous ajoutés depuis Mon QG).
 export const MS_SCOPE = 'Calendars.ReadWrite offline_access';
@@ -373,9 +374,9 @@ export async function getDraftToken(refreshToken) {
 }
 export async function createDraft(accessToken, { repondreA = '', a = '', sujet = '', texte = '', copie = '' }) {
   const h = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' };
-  // police de Franck dans chaque brouillon : Century Gothic 12 (son réglage Outlook ne s'applique pas aux brouillons créés ici)
-  const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const corps = `<div style="font-family:'Century Gothic',sans-serif;font-size:12pt">${esc(texte).replace(/\n/g, '<br>')}</div><br>`;
+  // police réglée dans chaque brouillon (config/organisation.json › police ; le réglage Outlook ne s'applique pas aux
+  // brouillons créés ici) ; aucune police imposée si rien n'est réglé (C79, IND1)
+  const corps = htmlBrouillon(texte);
   // chaque destinataire porte son nom (« Vanessa SOUBRIER »), pas seulement l'adresse :
   // sans nom, la recherche par contact de Mail sur iPhone ne retrouve pas le mail envoyé
   const nomDe = async (address) => {

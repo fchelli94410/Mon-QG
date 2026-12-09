@@ -9,6 +9,7 @@ import {
 import { noterPointRegle } from './_reglees_ecrire.js';
 import { avecSecretsMasques } from './_secret.js'; // V3 : mot de passe, code ou n° de carte masqué dans une note (titre de fiche refusé)
 import { chercherEchanges, CONSIGNE_ECHANGES } from './_echanges.js';
+import { nomPolice } from './_coeur/relanceBrouillon.js'; // C79 : police des brouillons lue dans les réglages (IND1)
 import { LMNP, SOCIETES_TENUES, IDS_SOCIETES, chiffresSociete, nomsSocietes, PRENOM } from './_config.js';
 
 // 04/12 : une déclaration de revenus ou un avis d'impôt lu → Claude note ses chiffres (noter_chiffre), le pointage les connaît ensuite
@@ -164,7 +165,7 @@ export const OUTILS = [
   {
     name: 'brouillon_mail',
     title: 'Brouillon de mail',
-    description: `Range un mail en BROUILLON dans l'Outlook de ${PRENOM}, toujours en Century Gothic 12. Jamais envoyé : c'est ${PRENOM} qui envoie. À utiliser à la place du connecteur Microsoft 365 (qui ne garde pas la police). Réponse à un mail reçu : donne recherche (mots de l'expéditeur ou de l'objet) ou repondreA (id du mail) + texte. Nouveau mail : a (adresse), sujet (objet du mail), texte. Si plusieurs mails correspondent, renvoie la liste : demande alors lequel. copie : adresses en copie (séparées par des virgules). Pour des pièces jointes : ensuite joindre_fichier avec le brouillonId renvoyé.`,
+    description: `Range un mail en BROUILLON dans l'Outlook de ${PRENOM}, ${nomPolice() ? `toujours en ${nomPolice()}` : 'dans la police d’Outlook'}. Jamais envoyé : c'est ${PRENOM} qui envoie. À utiliser à la place du connecteur Microsoft 365 (qui ne garde pas la police). Réponse à un mail reçu : donne recherche (mots de l'expéditeur ou de l'objet) ou repondreA (id du mail) + texte. Nouveau mail : a (adresse), sujet (objet du mail), texte. Si plusieurs mails correspondent, renvoie la liste : demande alors lequel. copie : adresses en copie (séparées par des virgules). Pour des pièces jointes : ensuite joindre_fichier avec le brouillonId renvoyé.`,
     inputSchema: { type: 'object', properties: { mail: MAIL_PARAM, texte: { type: 'string', description: 'Corps du mail, en texte simple (retours à la ligne gardés).' }, recherche: { type: 'string', description: 'Mots pour retrouver le mail auquel on répond.' }, repondreA: { type: 'string' }, a: { type: 'string' }, sujet: { type: 'string' }, copie: { type: 'string', description: 'Adresses en copie, séparées par des virgules.' }, tache: { type: 'string', description: `id de la tâche que ce mail règle (carte ouverte depuis Mon QG, ou vue dans ma_journee). Quand ${PRENOM} enverra ce brouillon, la tâche sera cochée toute seule. Sans id, le lien se fait seul si le brouillon répond au mail de la tâche.` } }, required: ['texte'] },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
@@ -202,7 +203,7 @@ export const OUTILS = [
       } catch (e) { console.warn('lien brouillon :', e.message); }
       // 04/12 garde-fou : les derniers échanges avec le destinataire, à relire avant d'en parler à Franck (api/_echanges.js)
       const deja = await chercherEchanges(at, dest);
-      return avecMail(a, { ...r, police: 'Century Gothic 12', envoye: false, ...(deja.length ? { deja_echange: deja, consigne_echanges: CONSIGNE_ECHANGES } : {}), ...(lien && lien.lie ? { tache_liee: lien.tache, quand_envoye: 'la tâche sera cochée toute seule' } : {}) });
+      return avecMail(a, { ...r, police: nomPolice(), envoye: false, ...(deja.length ? { deja_echange: deja, consigne_echanges: CONSIGNE_ECHANGES } : {}), ...(lien && lien.lie ? { tache_liee: lien.tache, quand_envoye: 'la tâche sera cochée toute seule' } : {}) });
     }
   },
   {

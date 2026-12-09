@@ -1,6 +1,6 @@
 // 03/12 (Franck) : bouton « Préparer la relance (brouillon) » sur une attente.
 // L'IA écrit une relance courte dans le style de Franck ; elle est rangée en BROUILLON dans Outlook (jamais envoyée),
-// dans la même conversation que le mail d'origine si on la trouve, sinon en nouveau mail. Century Gothic 12.
+// dans la même conversation que le mail d'origine si on la trouve, sinon en nouveau mail, dans la police réglée (config/organisation.json › police).
 // Quand Franck l'envoie, le tri voit le mail dans « Éléments envoyés » et compte la relance tout seul.
 
 import { createRequire } from 'node:module';
@@ -11,7 +11,7 @@ const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 // Le bloc porte aussi la classe « monqg-reponse » : l'écran Réponses prêtes le retrouve sans dépendre de la police.
 const req = createRequire(import.meta.url);
 const ORGA = req('../../config/organisation.json');
-/** « Century Gothic 12 » → { famille, taille, style } ; vide si aucune police n'est réglée. @param {string} [police] */
+/** « Nom 12 » →{ famille, taille, style } ; vide si aucune police n'est réglée. @param {string} [police] */
 export function policeBrouillon(police) {
   const m = /^\s*(.*?[^\d\s])\s+(\d+(?:[.,]\d+)?)\s*$/.exec(String(police || ''));
   if (!m || /['"<>;{}]/.test(m[1])) return { famille: '', taille: '', style: '' };
@@ -19,8 +19,14 @@ export function policeBrouillon(police) {
   return { famille: m[1], taille, style: `font-family:'${m[1]}',sans-serif;font-size:${taille}pt` };
 }
 export const POLICE_BROUILLON = policeBrouillon(ORGA.police);
+/** Nom de la police réglée (« Nom 12 »), vide si rien n'est réglé. @param {{famille:string,taille:string}} [p] */
+export const nomPolice = (p = POLICE_BROUILLON) => (p.famille ? `${p.famille} ${p.taille}` : '');
+/** Attribut style d'un bloc de brouillon : la police réglée, rien si aucune (C79, IND1). @param {{style:string}} [p] */
+export const attrPolice = (p = POLICE_BROUILLON) => (p.style ? ` style="${p.style}"` : '');
+/** Bloc sans classe des brouillons de _direct.js et _ms.js, dans la police réglée. @param {string} t @param {{style:string}} [p] */
+export const htmlBrouillon = (t, p = POLICE_BROUILLON) => `<div${attrPolice(p)}>${esc(t).replace(/\n/g, '<br>')}</div><br>`;
 export const CLASSE_REPONSE = 'monqg-reponse';
-export const enHtml = (t, p = POLICE_BROUILLON) => `<div class="${CLASSE_REPONSE}"${p.style ? ` style="${p.style}"` : ''}>${esc(t).replace(/\n/g, '<br>')}</div><br>`;
+export const enHtml = (t, p = POLICE_BROUILLON) => `<div class="${CLASSE_REPONSE}"${attrPolice(p)}>${esc(t).replace(/\n/g, '<br>')}</div><br>`;
 const MOI = RE_REPERES_MOI; // 07/12 (T13) : repères d'adresse lus dans config/profil.json
 
 const STYLE = `Tu écris une RELANCE au nom de ${NOM_COMPLET}, dans SON style (il ne doit pas sonner comme une IA) :
