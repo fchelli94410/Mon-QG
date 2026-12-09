@@ -219,7 +219,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         ...(p.aVerifier ? { aVerifier: String(p.aVerifier) } : {}), montant: total, moisLus: attendus - absents, moisAttendus: attendus,
         ...(suspAn.length ? { suspendus: suspAn.map((x) => x.mois), suspendusSource: [...new Set(suspAn.map((x) => x.source))] } : {}),
         // D84 : intérêts de l'année lus dans le tableau de la banque à jour (report compris), part du bien appliquée
-        ...(() => { const it = interetsAnnee(pointage && pointage.papiersPret, p.numero, an, { debut, fin }); if (!it.sources.length) return {};
+        ...(() => { const it = interetsAnnee(pointage && pointage.papiersPret, p.numero, an, { debut, fin, jusqua: `${an}-${p2(M)}` }); if (!it.lus) return {};
           const part = p.quotePart === 'bien' && qp != null ? Math.round(it.centimes * qp / 100) : it.centimes;
           return { interetsTableau: { centimes: part, complet: it.complet, ...(it.manquants.length ? { manquants: it.manquants } : {}), sources: it.sources } }; })() });
       if (suspAn.length) sources.push(`${b.nom} : prêt ${nom}, échéances suspendues par la banque (${[...new Set(suspAn.map((x) => x.source))].join(', ')})`);

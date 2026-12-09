@@ -80,3 +80,13 @@ test('D84 : intérêts 2025 du prêt de Montévrain : tableau de 2022 de janvier
   // autre numéro de prêt : rien
   assert.equal(interetsAnnee(papiers, '999', 2025).centimes, 0);
 });
+
+test('D84 (relecture) : la pause du papier le plus récent passe avant l’échéance d’un tableau plus ancien ; date lue dans le papier', () => {
+  const ancien = { fichier: 'x/2020-04-05 - Tableau amortissement prêt.pdf', numero: '42', modifie: null, suspendus: [], echeances: [{ mois: '2025-11', interets: 9900 }, { mois: '2025-12', interets: 9900 }] };
+  const rectif = { fichier: 'x/Tableau rectificatif prêt.pdf', numero: '42', modifie: '2026-01', suspendus: ['2025-12'], echeances: [{ mois: '2026-12', interets: 18867 }] };
+  const r = interetsAnnee([ancien, rectif], '42', 2025, { debut: '2025-11' });
+  assert.equal(r.centimes, 9900, 'novembre de l’ancien tableau, décembre suspendu par le rectificatif (sans date dans le nom : date de modification lue)');
+  assert.equal(r.complet, true);
+  // année ouverte : les mois après le dernier mois connu ne sont pas comptés
+  assert.equal(interetsAnnee([ancien], '42', 2025, { debut: '2025-11', jusqua: '2025-11' }).centimes, 9900);
+});

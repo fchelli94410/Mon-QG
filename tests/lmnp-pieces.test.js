@@ -434,3 +434,10 @@ test('D83 : année close : 264 sans les intérêts, 270, brut des immobilisation
   const e3 = Object.fromEntries(r3.lignes.map((l) => [l.case, l]));
   assert.equal(e3['e39C.C'].etat, 'explique'); assert.match(e3['e39C.C'].raison, /318/); assert.equal(e3['e39C.H'].etat, 'explique');
 });
+
+test('D83 (relecture) : 39 C H comparé à l’écart attendu de 318, jamais à C (tolérances non cumulées)', () => {
+  const fec = { lignes: [{ compte: '606100', ecart: 6917, etat: 'explique' }] };
+  const r = expliquerLiasseParFEC({ lignes: [{ case: 'b.318', ecart: 6917, etat: 'a_expliquer' }, { case: 'e39C.C', ecart: 6917 + 450, etat: 'a_expliquer' }, { case: 'e39C.H', ecart: 6917 + 900, etat: 'a_expliquer' }] }, fec, [{ prefixe: '6', ligne: 242 }]);
+  const e = Object.fromEntries(r.lignes.map((l) => [l.case, l.etat]));
+  assert.equal(e['e39C.C'], 'explique', 'C à 4,50 € près'); assert.equal(e['e39C.H'], 'a_expliquer', 'H à 9 € : jamais vert');
+});
