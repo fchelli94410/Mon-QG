@@ -22,10 +22,23 @@
 // C2 chaque manque est une puce courte (alertes : { texte ≤ 10 mots, detail replié : numéro, fichier, source }), mois regroupés
 // par la brique commune de l'écran (public/compta-ui.js › moisGroupes).
 import '../public/compta-ui.js';
+import { couvertureDesReleves, moisCouverts } from './_banque_juge.js';
 const UI = /** @type {any} */ (globalThis).ComptaUI;
 
 const p2 = (n) => String(n).padStart(2, '0');
 const enCentimes = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.round(n * 100) : null; };
+
+/** D72 : mois couverts par les relevés lus, compte par compte. @param {any[]} releves @returns {Map<string, Set<string>>} */
+function moisLusParCompte(releves) {
+  const out = new Map();
+  for (const c of couvertureDesReleves(releves)) {
+    if (!c || !c.du || !c.au) continue;
+    const k = String(c.compte || '');
+    if (!out.has(k)) out.set(k, new Set());
+    for (const m of moisCouverts([c])) out.get(k).add(m);
+  }
+  return out;
+}
 
 /** Dernier mois fini de l'année an à la date aujourdhui (AAAA-MM-JJ) : 12 pour une année passée, 0 si rien n'est fini. */
 export function dernierMoisClos(an, aujourdhui) {
@@ -61,6 +74,14 @@ function pretsDe(cfg) {
 /** Mois rattaché à un débit de prêt : date d'échéance écrite dans le libellé (« ECH 05/01/26 », « Echéance 05/01/2026 ») si
  * lisible, sinon date du débit (relecture du 09/12, M2 : échéance débitée le 1er du mois suivant). */
 function moisDuDebit(l, an) {
+  // D72 : échéance impayée reprise plus tard (« Prelevement echeance impayee / du 05 10 ») : mois de l'échéance ; année du débit,
+  // ou celle d'avant si ce mois est après le mois du débit (échéance de décembre reprise en janvier)
+  const imp = /impay[ée]e?s?[\s/]*du\s+(\d{2})[\s/.](\d{2})(?:[\s/.](\d{4}|\d{2}))?(?!\d)/i.exec(String(l.libelle || ''));
+  if (imp && Number(imp[2]) >= 1 && Number(imp[2]) <= 12) {
+    const d = /^(\d{4})-(\d{2})/.exec(String(l.date || ''));
+    const a = imp[3] ? (imp[3].length === 2 ? 2000 + Number(imp[3]) : Number(imp[3])) : d ? Number(d[1]) - (Number(imp[2]) > Number(d[2]) ? 1 : 0) : null;
+    return a === an ? Number(imp[2]) : -1;
+  }
   const m = /(?<![a-zà-ÿ0-9])[ée]ch(?:[ée]ance)?\b\.?[^0-9\n]{0,12}(\d{2})[/.](\d{2})[/.](\d{4}|\d{2})(?!\d)/i.exec(String(l.libelle || ''));
   if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12) {
     const a = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
@@ -92,6 +113,9 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     if (g.groupes <= 2 && UI.mots(t) <= 10) return { texte: t, liste: long };
     return { texte: fabrique(`${g.mois} mois`), liste: long };
   };
+  // D72 : année close, mois dont le relevé du compte est lu (pointage › releves) : pas de prélèvement = rien payé (0, dit en doute)
+  const relLus = close && pointage && Array.isArray(pointage.releves) ? moisLusParCompte(pointage.releves) : null;
+  const releveLu = (/** @type {string} */ compte, /** @type {number} */ m) => { const x = relLus && relLus.get(String(compte)); return !!(x && x.has(`${an}-${p2(m)}`)); };
   if (!lignesBanque) alertes.push({ texte: `Relevés ${an} à pointer : prêts inconnus`, detail: `fichier « Pointage bancaire.json » ${an} non lu : mensualités de prêt inconnues` });
   const vide = () => ({ loyers: 0, depenses: 0, pret: 0, impots: 0 });
   const moisTot = Array.from({ length: M }, (_, i) => ({ mois: `${an}-${p2(i + 1)}`, ...vide(), complet: true, loyersSaisis: false, manques: /** @type {string[]} */ ([]) }));
@@ -159,23 +183,27 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       const attendu = (m) => { const k = `${an}-${p2(m)}`; return (!debut || k >= debut) && (!fin || k <= fin); };
       const lus = (lignesBanque || []).filter((l) => l && l.sens !== 'credit' && l.compte === p.compte && p.libelle.test(String(l.libelle || '')));
       let total = 0, attendus = 0, absents = 0;
-      const sansDebit = [], negatifs = [], doubles = [];
+      const sansDebit = [], negatifs = [], doubles = [], rienPaye = [], doublesClos = [];
       for (let m = 1; m <= M; m++) {
         const du = lus.filter((l) => moisDuDebit(l, an) === m);
         if (!attendu(m)) { if (!du.length) continue; }
         else attendus++;
         const pm = parMois[m - 1];
+        if (!du.length && lignesBanque && releveLu(p.compte, m)) { rienPaye.push(m); continue; }
         if (!du.length) { absents++; if (lignesBanque) { pm.complet = false; sansDebit.push(m); pm.manques.push(`${b.nom} : échéance ${p.banque} non lue`); } continue; }
         let s = 0, negatif = false;
         for (const l of du) { const c = enCentimes(l.montant); if (c == null) continue; if (c < 0) negatif = true; else s += c; }
         if (negatif) { pm.complet = false; negatifs.push(m); pm.manques.push(`${b.nom} : remboursement ${p.banque} à vérifier`); }
-        if (du.length > 1) { pm.complet = false; doubles.push(m); pm.manques.push(`${b.nom} : plusieurs débits ${p.banque} à vérifier`); }
+        if (du.length > 1 && close && !negatif && releveLu(p.compte, m)) doublesClos.push(m);
+        else if (du.length > 1) { pm.complet = false; doubles.push(m); pm.manques.push(`${b.nom} : plusieurs débits ${p.banque} à vérifier`); }
         const part = p.quotePart === 'bien' && qp != null ? Math.round(s * qp / 100) : s;
         pm.pret += part; total += part;
       }
       if (sansDebit.length) { const x = avecMois(sansDebit, (t) => `${b.nom} : échéances ${p.banque} ${UI.de(t)} non lues`); al.push({ texte: x.texte, detail: `prêt ${nom} : aucun débit lu sur les relevés pointés (${x.liste} : ${sansDebit.map((m) => `${an}-${p2(m)}`).join(', ')}) ; source du numéro : ${p.source}` }); }
       if (negatifs.length) { const x = avecMois(negatifs, (t) => `${b.nom} : remboursement ${p.banque} en ${t} à vérifier`); al.push({ texte: x.texte, detail: `prêt ${nom} : montant négatif lu sur le relevé (${x.liste}), non compté` }); }
       if (doubles.length) { const x = avecMois(doubles, (t) => `${b.nom} : plusieurs débits ${p.banque} en ${t} à vérifier`); al.push({ texte: x.texte, detail: `prêt ${nom} : plus d’un débit lu pour le même mois (${x.liste} ; échéance d’un autre mois ?)` }); }
+      if (rienPaye.length) { const x = avecMois(rienPaye, (t) => `${b.nom} : pas de prélèvement ${p.banque} ${UI.de(t)}`); dt.push({ texte: x.texte, detail: `prêt ${nom} : relevés ${p.banque} lus pour ${x.liste} sans aucun débit de ce prêt : rien de payé ces mois-là (0 compté) ; prêt soldé, échéance reportée ou payée depuis un autre compte : à confirmer` }); }
+      if (doublesClos.length) { const x = avecMois(doublesClos, (t) => `${b.nom} : plusieurs débits ${p.banque} en ${t}`); dt.push({ texte: x.texte, detail: `prêt ${nom} : plus d’un débit lu pour le même mois (${x.liste}) : tous additionnés (argent réellement sorti, année close)` }); }
       infoPrets.push({ banque: p.banque, numero: p.numero, source: p.source, ...(p.quotePart === 'bien' && qp != null ? { quotePart: qp, ...(p.partLibelle ? { partLibelle: String(p.partLibelle) } : {}) } : {}),
         ...(p.aVerifier ? { aVerifier: String(p.aVerifier) } : {}), montant: total, moisLus: attendus - absents, moisAttendus: attendus });
       sources.push(`${b.nom} : prêt ${nom} (${p.source})`);

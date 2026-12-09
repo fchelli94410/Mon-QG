@@ -426,7 +426,21 @@
     {
      "banque": "LCL",
      "compte": "LCL",
+     "numero": "50005188AN7X11AH",
+     "libelle": {
+      "re": "PRET IMMOBILIER.*DOSSIER NO 50005188AN7X11AH(?![0-9A-Z])"
+     },
+     "fin": "2025-12",
+     "assuranceIncluse": true,
+     "quotePart": "bien",
+     "partLibelle": "part du studio dans le prêt commun studio + F2",
+     "source": "D72 : même prêt de Montévrain sous son ancien numéro de dossier, lu sur les relevés LCL 2025 (« PRET IMMOBILIER ECH 07/MM/25 / DOSSIER NO 50005188AN7X11AH », environ 1 355 € le 7 du mois, dernier débit le 07/12/2025) ; Franck le 09/12/2026 18 h 28 : « oui c'est le prêt »"
+    },
+    {
+     "banque": "LCL",
+     "compte": "LCL",
      "numero": "2500000000001001",
+     "debut": "2025-12",
      "libelle": {
       "re": "PRET IMMOBILIER.*DOSSIER NO 2500000000001001(?!\\d)"
      },
