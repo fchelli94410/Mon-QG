@@ -118,9 +118,12 @@ export async function dossierStable(at, nom, memo, ancien) {
 // dimanche) partent dès l'arrivée grâce à une règle d'Outlook tenue à jour par Mon QG (marche même si Mon QG est en panne).
 // Il faut le droit « MailboxSettings.ReadWrite » : sans lui, rien ne change (le tri toutes les 10 min les range quand même).
 export const REGLE_OUTLOOK = 'Mon QG – sans intérêt';
+// 09/12 : mots de l'objet qui gardent un mail dans la boîte malgré la règle « sans intérêt » (Outlook ne lit pas les expressions)
+export const MOTS_IMPORTANTS = ['facture', 'paiement', 'prélèvement', 'échéance', 'appel de fonds', 'compte-rendu', 'contrat', 'impôt', 'impots', 'commande', 'rendez-vous', 'virement', 'relance', 'sinistre', 'résiliation', 'avis d', 'document', 'urgent', 'remboursement', 'livraison'];
 export function corpsRegleOutlook(liste, dossier) {
   const exp = [...new Set(liste.map((x) => String(x || '').trim().toLowerCase()).filter((x) => x.length >= 4))].sort().slice(0, 400);
-  return { displayName: REGLE_OUTLOOK, sequence: 1, isEnabled: true, conditions: { senderContains: exp }, actions: { moveToFolder: dossier, stopProcessingRules: false } };
+  // 09/12 (Franck) : un mail important d'un expéditeur « sans intérêt » (paiement, facture, contrat…) reste dans la boîte
+  return { displayName: REGLE_OUTLOOK, sequence: 1, isEnabled: true, conditions: { senderContains: exp }, exceptions: { subjectContains: MOTS_IMPORTANTS }, actions: { moveToFolder: dossier, stopProcessingRules: false } };
 }
 export async function tenirRegleOutlook(rt, liste, dossier, etat) {
   if (!dossier || !liste.length) return null;
