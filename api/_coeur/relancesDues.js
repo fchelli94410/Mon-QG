@@ -1,5 +1,5 @@
 // Refonte agenda (lot 1a) — REL6 : le jour dû, et seulement si la recherche de la réponse (REL1, api/_fermeture.js) n'a rien
-// trouvé de sûr, le brouillon de relance est préparé seul dans Outlook (api/_coeur/relanceBrouillon.js : Century Gothic 12,
+// trouvé de sûr, le brouillon de relance est préparé seul dans Outlook (api/_coeur/relanceBrouillon.js : police réglée,
 // jamais envoyé). Doute = une question « Tu as déjà reçu A de X ? » ouverte sur l'attente → pas de brouillon tant qu'elle est
 // ouverte ; « Non » à cette question → le brouillon de CETTE attente, tout de suite (et d'aucune autre : raté R3).
 // Sources : cahier des charges agenda REL6 (G37, R2, R3) ; spécifications § 4.3 et § 4.10 ; spec technique § 4 ; plan de
