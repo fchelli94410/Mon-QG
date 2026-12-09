@@ -1678,6 +1678,13 @@
    }
   }
  },
+ "deficitsParOrigine": {
+  "_note": "D73 (09/12/2026) : année d'origine des déficits passés que le registre (onglet Reports) donne sans année ; utilisée par la 2042 C PRO produite (api/_lmnp_pieces.js › deficitsAvecOrigine) seulement si le total est le même.",
+  "2025": {
+   "repartition": { "2019": 14219, "2020": 7718 },
+   "source": "Marie Soubise (Fideliance), mail du 30/11/2026 13 h 06 : 21 937 € reportables (14 219 de 2019, 7 718 de 2020) ; déclaration corrective du 30/11/2026 lue sur impots.gouv le 08/12/2026 : 5GE 14 219, 5GF 7 718"
+  }
+ },
  "plaquettesCorrigees": {
   "_note": "Lot D66 (09/12/2026) : liasse 2025 CORRIGÉE par le cabinet, cases lues telles quelles (euros) ; le résultat fiscal définitif d'une année close se lit ici (jamais recalculé). Case vide sur la liasse = 0 (vide écrit dans « vides »). La version d'origine reste dans plaquettes › 2025 (recoupement L2 de la liasse de l'outil).",
   "2025": {

@@ -233,3 +233,28 @@ test('G1 : ligne de liasse en centimes affichée en euros (−10 000 € / −10
   assert.match(h, /Grand livre après modifs/);
   for (const li of h.match(/<li>[^<]*/g) || []) assert.ok(ui.mots(li.slice(4)) <= 10, li);
 });
+
+// D73 (Franck 09/12/2026 : « je ne vois pas le bilan ni la déclaration … on a ceux de Fideliance, il faut les ajouter »)
+test('D73 : année close : documents définitifs du cabinet listés avec Pièces de l’année (liasse et bilan corrigés, déclaration corrective) ; année ouverte : rien', async () => {
+  const { documentsCabinet } = await import('../api/_compta_bilan.js');
+  const lmnp = { plaquettesCorrigees: { 2025: { fichier: 'D/2026-12-02 - Comptes annuels et liasse.pdf', luLe: '2026-12-09' } } };
+  const perso = { annee2025: { cases2042: { source: 'déclaration déposée', corrective: { source: 'Déclaration corrective du 30/11/2026, impots.gouv' } } } };
+  const lus = [];
+  const d = await documentsCabinet(2025, { close: true, lmnp, perso, lien: async (c) => { lus.push(c); return 'https://onedrive/x'; } });
+  assert.equal(d.length, 2);
+  assert.match(d[0].titre, /Bilan et liasse 2025 du cabinet/); assert.equal(d[0].lien, 'https://onedrive/x'); assert.deepEqual(lus, ['D/2026-12-02 - Comptes annuels et liasse.pdf']);
+  assert.match(d[1].titre, /Déclaration de revenus 2025/); assert.equal(d[1].lien, null); assert.match(d[1].format, /impots\.gouv/);
+  assert.deepEqual(await documentsCabinet(2026, { close: false, lmnp, perso, lien: async () => 'x' }), []);
+  const sansLien = await documentsCabinet(2025, { close: true, lmnp, perso, lien: async () => null });
+  assert.equal(sansLien[0].lien, null); assert.match(sansLien[0].format, /introuvable dans OneDrive/);
+});
+
+test('D73 : Pièces de l’année montre les documents du cabinet (lien ou « où le trouver »)', () => {
+  const h = vue.pieces({ texte: '', liens: [{ titre: 'FEC', lien: '/x', format: 'txt' }], cabinet: [
+    { titre: 'Bilan et liasse 2025 du cabinet (version corrigée)', lien: 'https://onedrive/x', format: 'PDF, OneDrive : a.pdf' },
+    { titre: 'Déclaration de revenus 2025 (corrective)', lien: null, format: 'PDF dans l’espace particulier impots.gouv (lecture seule)' }] }, null, ui);
+  assert.match(h, /href="https:\/\/onedrive\/x"[^>]*>Bilan et liasse 2025 du cabinet/);
+  assert.match(h, /<span class="t">Déclaration de revenus 2025 \(corrective\)<\/span>/);
+  assert.match(h, /du cabinet/);
+  assert.doesNotMatch(vue.pieces({ texte: '', liens: [] }, null, ui), /du cabinet/);
+});

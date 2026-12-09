@@ -18,6 +18,8 @@ import { pdfDepuisLignes, euros } from './_export_pdf.js';
 const req = createRequire(import.meta.url);
 /** Plan comptable (chemin écrit en entier : Vercel embarque le fichier). */
 export const PLAN = req('../config/plan-comptable-lmnp.json');
+/** D70 : écart d'arrondi de la liasse toléré (euros), config/commun.json › arrondiLiasse. */
+const TOL_EUROS = Number((req('../config/commun.json').arrondiLiasse || {}).euros) || 0;
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const p2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
@@ -73,11 +75,11 @@ function compteImmo(plan, cat, bien, quoi) {
 
 /**
  * Écritures en partie double de l'année depuis le registre (pur).
- * @param {{ ch: any, amortissements?: any[], an: number, plan?: any, ouverture?: any, jusqua?: string|null, reglesLigne?: { prefixe: string, ligne: number }[] }} o
+ * @param {{ ch: any, amortissements?: any[], an: number, plan?: any, ouverture?: any, ouvertureAN?: any, jusqua?: string|null, reglesLigne?: { prefixe: string, ligne: number }[] }} o
  *  ch = calculerChiffres (lignes par bien, acquisitions, totaux) ; amortissements = onglet Amortissements du registre (objets) ;
  *  ouverture = FEC de l'an dernier relu (parseFEC) : à-nouveaux ; jusqua = dernière date passée (année en cours), null = toute l'année.
  */
-export function ecrituresLMNP({ ch, amortissements = [], an, plan = PLAN, ouverture = null, jusqua = null, reglesLigne = [] }) {
+export function ecrituresLMNP({ ch, amortissements = [], an, plan = PLAN, ouverture = null, ouvertureAN = null, jusqua = null, reglesLigne = [] }) {
   const erreurs = [], points = [], brutes = [];
   const X = plan.exploitant || {}, EX = { compte: String(X.compte || ''), lib: X.lib || '' };
   if (!/^\d{3,}$/.test(EX.compte)) erreurs.push('compte de l’exploitant absent de config/plan-comptable-lmnp.json');
@@ -103,6 +105,13 @@ export function ecrituresLMNP({ ch, amortissements = [], an, plan = PLAN, ouvert
     const o = aNouveaux(bal, { an, decision: { reste: EX.compte } });
     erreurs.push(...o.erreurs);
     if (o.ecriture.lignes.length) brutes.push({ ...o.ecriture, journal: 'AN', journalLib: jl('AN'), piece: `AN${an}`, lib: `A-nouveaux ${an} (soldes du FEC ${an - 1}, résultat ${an - 1} au compte de l'exploitant)` });
+  } else if (ouvertureAN && ouvertureAN.comptes && Object.values(ouvertureAN.comptes).some((/** @type {any} */ v) => v.ouverture && (v.ouverture.debit || v.ouverture.credit))) {
+    // D73 : FEC N-1 absent : soldes d'ouverture LUS dans le journal d'à-nouveaux (AN) du FEC de l'année tenu par le cabinet
+    const bal = Object.entries(ouvertureAN.comptes).filter(([, v]) => /** @type {any} */ (v).ouverture && (/** @type {any} */ (v).ouverture.debit || /** @type {any} */ (v).ouverture.credit))
+      .map(([num, v]) => ({ num, lib: /** @type {any} */ (v).lib, solde: (/** @type {any} */ (v).ouverture.debit - /** @type {any} */ (v).ouverture.credit) / 100 }));
+    const o = aNouveaux(bal, { an, decision: { reste: EX.compte } });
+    erreurs.push(...o.erreurs);
+    if (o.ecriture.lignes.length) brutes.push({ ...o.ecriture, journal: 'AN', journalLib: jl('AN'), piece: `AN${an}`, lib: `A-nouveaux ${an} (soldes d'ouverture lus dans le journal AN du FEC ${an} du cabinet)` });
   } else points.push(`À-nouveaux non passés : FEC ${an - 1} du cabinet introuvable (comptes de bilan sans solde d'ouverture).`);
   let nR = 0, nC = 0, nI = 0;
   for (const b of (ch && ch.biens) || []) {
@@ -235,9 +244,9 @@ export function csvBalance(b) {
  * exactement l'opposé de la somme des écarts des comptes non tenus et des écarts expliqués, c'est-à-dire si les écarts « à
  * expliquer » des autres comptes ne passent pas par lui ; sinon « à expliquer ». La raison dit les deux parts (non tenus, expliqués).
  * @param {any} produit parseFEC du FEC produit @param {any} cabinet parseFEC du FEC du cabinet (null = pas de document)
- * @param {{ an: number, plan?: any, nomCabinet?: string }} o
+ * @param {{ an: number, plan?: any, nomCabinet?: string, close?: boolean, ecritures?: any[]|null, detailCabinet?: any[]|null }} o
  */
-export function comparerFEC({ comptes: nous = {} } = {}, cabinet, { an, plan = PLAN, nomCabinet = '' }) {
+export function comparerFEC({ comptes: nous = {} } = {}, cabinet, { an, plan = PLAN, nomCabinet = '', close = false, ecritures = null, detailCabinet = null }) {
   if (!cabinet || !cabinet.comptes) return { sansDocument: true, message: 'Pas de document du cabinet à comparer', lignes: [], resume: { egaux: 0, expliques: 0, aExpliquer: 0, nonCompares: 0 } };
   const ex = ((plan.ecartsExpliques || {})[String(an)]) || {};
   const regles = ((plan.nonTenus && plan.nonTenus.regles) || []).map((/** @type {any} */ r) => ({ prefixe: String(r.prefixe), raison: r.raison }));
@@ -255,6 +264,17 @@ export function comparerFEC({ comptes: nous = {} } = {}, cabinet, { an, plan = P
     const r = regles.find((/** @type {any} */ x) => x.prefixe !== '108' && l.compte.startsWith(x.prefixe));
     if (r) { l.etat = 'non_compare'; l.raison = `non comparé (non tenu par le registre) : ${r.raison}`; l.source = 'config/plan-comptable-lmnp.json › nonTenus'; }
   }
+  // D73 (Franck, 09/12/2026 : « on a tout validé avec Fideliance ») : année close, écart restant d'un compte = rapprochement ligne à
+  // ligne entre les écritures produites depuis le registre et celles du FEC du cabinet (même montant au centime = même opération) ;
+  // les lignes qui restent de chaque côté sont NOMMÉES (libellé, montant) : « corrigé par le cabinet », jamais un écart muet.
+  if (close && Array.isArray(ecritures) && Array.isArray(detailCabinet)) {
+    for (const l of lignes.filter((x) => x.etat === 'a_expliquer' && !est108(x.compte))) {
+      const r = rapprocher(l.compte, ecritures, detailCabinet);
+      if (r.cabinet.reduce((s, x) => s + x.montant, 0) - r.nous.reduce((s, x) => s + x.montant, 0) !== -l.ecart) continue; // garde-fou : le rapprochement doit redonner l'écart
+      l.etat = 'explique'; l.source = `FEC ${an} du cabinet (écritures ligne à ligne)`;
+      l.raison = `Corrigé par le cabinet (année close) : ${r.cabinet.length ? `écritures du cabinet absentes du registre : ${nommer(r.cabinet)}` : ''}${r.cabinet.length && r.nous.length ? ' ; ' : ''}${r.nous.length ? `lignes du registre que le cabinet n'a pas reprises : ${nommer(r.nous)}` : ''}`;
+    }
+  }
   const sommeDe = (/** @type {string} */ etat) => lignes.filter((x) => !est108(x.compte) && x.etat === etat).reduce((s, x) => s + x.ecart, 0);
   const nonTenus = sommeDe('non_compare'), expliques = sommeDe('explique');
   for (const l of lignes.filter((x) => x.ecart && est108(x.compte))) {
@@ -267,6 +287,50 @@ export function comparerFEC({ comptes: nous = {} } = {}, cabinet, { an, plan = P
   const compte = (/** @type {string} */ e) => lignes.filter((x) => x.etat === e).length;
   return { document: nomCabinet || `FEC ${an} du cabinet`, lignes, resume: { egaux: compte('egal'), expliques: compte('explique'), aExpliquer: compte('a_expliquer'), nonCompares: compte('non_compare') },
     totaux: { produits: { nous: produitDe(nous), cabinet: cabinet.produits }, resultat: { nous: produitDe(nous) - chargesDe(nous), cabinet: cabinet.resultatComptable } } };
+}
+
+/** D73 : lignes d'un compte, hors à-nouveaux, montant signé (débit − crédit) ; les paires de même montant sont retirées.
+ * @param {string} compte @param {any[]} ecritures écritures produites @param {any[]} detail lignes du FEC du cabinet (parseFEC details) */
+function rapprocher(compte, ecritures, detail) {
+  const nous = ecritures.filter((e) => e.journal !== 'AN').flatMap((e) => (e.lignes || []).filter((x) => x.compte === compte).map((x) => ({ lib: String(x.lib || e.lib || ''), montant: x.debit - x.credit })));
+  const cab = detail.filter((x) => x.compte === compte && !/^(AN|RAN|ANO|ANX)$/i.test(x.journal)).map((x) => ({ lib: x.lib, montant: x.debit - x.credit }));
+  const reste = [...cab];
+  const seuls = [];
+  for (const n of nous) { const i = reste.findIndex((c) => c.montant === n.montant); if (i >= 0) reste.splice(i, 1); else seuls.push(n); }
+  return { nous: seuls, cabinet: reste };
+}
+const nommer = (/** @type {{ lib: string, montant: number }[]} */ L) => L.slice(0, 6).map((x) => `${x.lib || 'sans libellé'} ${eur(x.montant)}`).join(', ') + (L.length > 6 ? ` et ${L.length - 6} autre${L.length > 7 ? 's' : ''}` : '');
+
+/** D73 : année close : case de la liasse 2033-B dont l'écart est exactement (à 5 € près, D70) la somme des écarts des comptes du FEC
+ * de la même ligne, tous expliqués par le rapprochement = expliquée ; case du bilan que le registre ne calcule pas = non comparée.
+ * Comptes → lignes : 7 → 218 (et 232) ; 6 → reglesLigne (661 → 294, 63 → 244, 6 → 242) ; 681 → 254. Totaux : 264, 270, 310, 318, 39 C.
+ * @param {any} li comparaison de la liasse @param {any} fec comparaison du FEC @param {{ prefixe: string, ligne: number }[]} reglesLigne */
+export function expliquerLiasseParFEC(li, fec, reglesLigne = []) {
+  if (!li || !Array.isArray(li.lignes) || !fec || !Array.isArray(fec.lignes)) return li;
+  const R = [...reglesLigne].sort((a, b) => String(b.prefixe).length - String(a.prefixe).length);
+  const ligneDe = (/** @type {string} */ c) => (c.startsWith('7') ? 218 : c.startsWith('681') ? 254 : c.startsWith('6') ? Number((R.find((x) => c.startsWith(String(x.prefixe))) || {}).ligne) || null : null);
+  /** @type {Record<number, { ecart: number, ok: boolean }>} */ const par = {};
+  for (const l of fec.lignes) {
+    const n = ligneDe(String(l.compte)); if (!n || !l.ecart) continue;
+    const sens = n === 218 ? -1 : 1; // produits au crédit : écart de la liasse = − écart du solde du FEC
+    par[n] = par[n] || { ecart: 0, ok: true }; par[n].ecart += sens * l.ecart; if (l.etat !== 'explique') par[n].ok = false;
+  }
+  const g = (/** @type {number} */ n) => par[n] || { ecart: 0, ok: true };
+  const charges = [242, 244, 254, 294].map(g), prod = g(218);
+  const tot = { ecart: charges.reduce((s, x) => s + x.ecart, 0), ok: charges.every((x) => x.ok) };
+  const res = { ecart: prod.ecart - tot.ecart, ok: prod.ok && tot.ok };
+  const attendu = /** @type {Record<string, { ecart: number, ok: boolean }>} */ ({ 'b.218': prod, 'b.232': prod, 'b.242': g(242), 'b.244': g(244), 'b.254': g(254), 'b.294': g(294), 'b.264': tot, 'b.270': res, 'b.310': res,
+    'b.318': { ecart: -res.ecart, ok: res.ok }, 'e39C.C': { ecart: -res.ecart, ok: res.ok }, 'e39C.H': { ecart: -res.ecart, ok: res.ok } });
+  const tol = Math.max(99, TOL_EUROS * 100);
+  const lignes = li.lignes.map((/** @type {any} */ l) => {
+    if (l.etat !== 'a_expliquer') return l;
+    if (l.nous == null && /^a\./.test(String(l.case))) return { ...l, etat: 'non_compare', raison: `${l.case} : case du bilan 2033-A que le registre ne calcule pas (bilan repris du cabinet)` };
+    const a = attendu[l.case];
+    if (a && a.ok && a.ecart && typeof l.ecart === 'number' && Math.abs(l.ecart - a.ecart) <= tol) return { ...l, etat: 'explique', raison: `même écart que les comptes du FEC rapprochés ligne à ligne (corrigé par le cabinet, année close)` };
+    return l;
+  });
+  const n = (/** @type {string} */ e) => lignes.filter((/** @type {any} */ x) => x.etat === e).length;
+  return { ...li, lignes, resume: { egaux: n('egal'), expliques: n('explique'), aExpliquer: n('a_expliquer'), nonCompares: n('non_compare') } };
 }
 
 /**
@@ -310,19 +374,30 @@ const chargesDe = (/** @type {any} */ c) => Object.entries(c).filter(([n]) => n.
  * @param {any} liasse liasseLMNP @param {any} ch calculerChiffres (fiscal.deficitsParAn.debut) @param {number} an
  * @returns {Record<string, number>} case → euros (arrondi à l'euro, comme la déclaration)
  */
-export function cases2042(liasse, ch, an) {
+export function cases2042(liasse, ch, an, origine = null) {
   const e = (/** @type {number} */ c) => Math.round((c || 0) / 100);
   const out = { '5NA': e(liasse.d2042['5NA']), '5NY': e(liasse.d2042['5NY']) };
   const parAn = new Map();
-  for (const x of (ch.fiscal && ch.fiscal.deficitsParAn && ch.fiscal.deficitsParAn.debut) || []) if (x.an != null) parAn.set(x.an, (parAn.get(x.an) || 0) + x.montant);
+  for (const x of deficitsAvecOrigine(ch, origine)) if (x.an != null) parAn.set(x.an, (parAn.get(x.an) || 0) + x.montant);
   for (const [k, y] of Object.entries(casesDeficitsLMNP(an))) if (parAn.get(y)) out[k] = e(parAn.get(y));
   return out;
 }
 
+/** D73 : déficits passés du registre ; ceux SANS année d'origine sont répartis par année seulement si une répartition LUE
+ * (config/lmnp.json › deficitsParOrigine[an] : { repartition: { année: euros }, source }) a exactement le même total ; sinon inchangés.
+ * @param {any} ch @param {any} origine @returns {{ an: number|null, montant: number }[]} */
+export function deficitsAvecOrigine(ch, origine) {
+  const L = /** @type {{ an: number|null, montant: number }[]} */ ((ch && ch.fiscal && ch.fiscal.deficitsParAn && ch.fiscal.deficitsParAn.debut) || []);
+  const sans = L.filter((x) => x && x.an == null).reduce((s, x) => s + (x.montant || 0), 0);
+  const rep = origine && origine.repartition && origine.source ? Object.entries(origine.repartition).map(([a, v]) => ({ an: Number(a), montant: Math.round(Number(v) * 100) })) : [];
+  if (!sans || !rep.length || rep.reduce((s, x) => s + x.montant, 0) !== sans) return L;
+  return [...L.filter((x) => x && x.an != null), ...rep];
+}
+
 /** Relecture du lot D66 (M5) : déficits passés SANS année d'origine : aucune case 5GA-5GJ possible ; jamais perdus en silence :
  * un point « case inconnue, à vérifier » par montant (euros arrondis comme la déclaration). @param {any} ch calculerChiffres */
-export function points2042(ch) {
-  return ((ch && ch.fiscal && ch.fiscal.deficitsParAn && ch.fiscal.deficitsParAn.debut) || []).filter((/** @type {any} */ x) => x && x.an == null && x.montant)
+export function points2042(ch, origine = null) {
+  return deficitsAvecOrigine(ch, origine).filter((/** @type {any} */ x) => x && x.an == null && x.montant)
     .map((/** @type {any} */ x) => `Déficit de ${Math.round(x.montant / 100).toLocaleString('fr-FR').replace(/ /g, ' ')} € sans année d’origine : case inconnue, à vérifier`);
 }
 
@@ -412,22 +487,34 @@ export function piecesAnnee(an, auj) {
 
 /**
  * Toutes les pièces d'une année (pur) : écritures, FEC relu, grand livre, balance, liasse, 2042, amortissements, comparaisons.
- * @param {{ ch: any, amortissements?: any[], an: number, auj: string, fecPrec?: any, fecAn?: any, plan?: any, reglesLigne?: any[], plaquettes?: any, c2042?: any, tableau?: any, glCabinet?: any }} o
+ * @param {{ ch: any, amortissements?: any[], an: number, auj: string, fecPrec?: any, fecAn?: any, plan?: any, reglesLigne?: any[], plaquettes?: any, c2042?: any, tableau?: any, glCabinet?: any, origineDeficits?: any, close?: boolean, detailCabinet?: any[]|null }} o
  *  glCabinet : grand livre du cabinet de l'année (lireFECs › grandLivre : { texte, nom } ou { nonLu, erreur }), comparé compte par compte (M4)
  */
-export function construirePieces({ ch, amortissements = [], an, auj, fecPrec = null, fecAn = null, plan = PLAN, reglesLigne = [], plaquettes = null, c2042 = null, tableau = null, glCabinet = null }) {
+export function construirePieces({ ch, amortissements = [], an, auj, fecPrec = null, fecAn = null, plan = PLAN, reglesLigne = [], plaquettes = null, c2042 = null, tableau = null, glCabinet = null, origineDeficits = null, close = false, detailCabinet = null }) {
   const st = statutPieces(an, auj);
-  const e = ecrituresLMNP({ ch, amortissements, an, plan, ouverture: fecPrec, jusqua: st.jusqua, reglesLigne });
+  const e = ecrituresLMNP({ ch, amortissements, an, plan, ouverture: fecPrec, ouvertureAN: fecAn, jusqua: st.jusqua, reglesLigne });
   const fec = fecLMNP(e, plan);
   const li = ch.liasse || null;
-  const c42 = li ? cases2042(li, ch, an) : null;
+  const c42 = li ? cases2042(li, ch, an, origineDeficits) : null;
   const comparaison = {
-    fec: comparerFEC(fec.relu, fecAn, { an, plan, nomCabinet: fecAn && fecAn.nom }),
+    fec: comparerFEC(fec.relu, fecAn, { an, plan, nomCabinet: fecAn && fecAn.nom, close, ecritures: e.ecritures, detailCabinet }),
     grandlivre: comparerGrandLivre(fec.relu, glCabinet, { an, plan }),
     liasse: li ? comparerLiasse(li, plaquettes, an) : { sansDocument: true, message: 'Liasse non produite : registre illisible', lignes: [], resume: { egaux: 0, expliques: 0, aExpliquer: 0, nonCompares: 0 } },
     d2042: c42 ? comparer2042(c42, c2042) : { sansDocument: true, message: '2042 C PRO non produite : liasse absente', lignes: [], resume: { egaux: 0, expliques: 0, aExpliquer: 0, nonCompares: 0 } }
   };
-  return { an, statut: st, ecritures: e, fec, grandLivre: grandLivre(e.ecritures), balance: balance(e.ecritures), liasse: li, cases2042: c42, points2042: points2042(ch), tableau, comparaison };
+  // D73 : année close : liasse expliquée par le rapprochement du FEC ; grand livre du cabinet = même écart que le FEC du cabinet
+  // sur le même compte (FEC et grand livre « après modifs » recoupés par L14) : même explication
+  if (close) {
+    comparaison.liasse = expliquerLiasseParFEC(comparaison.liasse, comparaison.fec, reglesLigne);
+    const parCompte = new Map((comparaison.fec.lignes || []).filter((/** @type {any} */ l) => l.etat === 'explique').map((/** @type {any} */ l) => [l.compte, l]));
+    const gl = /** @type {any} */ (comparaison.grandlivre);
+    if (Array.isArray(gl.lignes) && gl.lignes.length) {
+      gl.lignes = gl.lignes.map((/** @type {any} */ l) => { const f = parCompte.get(l.compte); return l.etat === 'a_expliquer' && f && f.ecart === l.ecart ? { ...l, etat: 'explique', raison: f.raison, source: f.source } : l; });
+      const n = (/** @type {string} */ x) => gl.lignes.filter((/** @type {any} */ l) => l.etat === x).length;
+      gl.resume = { egaux: n('egal'), expliques: n('explique'), aExpliquer: n('a_expliquer'), nonCompares: n('non_compare') };
+    }
+  }
+  return { an, statut: st, ecritures: e, fec, grandLivre: grandLivre(e.ecritures), balance: balance(e.ecritures), liasse: li, cases2042: c42, points2042: points2042(ch, origineDeficits), tableau, comparaison };
 }
 
 /** Dossier complet en lignes de texte (pour le PDF). @param {ReturnType<typeof construirePieces>} p */
@@ -473,12 +560,14 @@ export async function opPiece(s, q, res, send, deps = {}) {
     const ch = await (deps.chiffres || L.chiffresLMNP)(at, { an });
     if (!ch || ch.absent) return send(res, 404, { erreur: `registre ${an} introuvable${ch && ch.registre ? ` : ${ch.registre}` : ''}` });
     const amortissements = (await (deps.onglet || L.lireOnglet)(at, L.registreChemin(an), 'Amortissements')) || [];
-    const fecs = deps.fecs || (await (await import('./_lmnp_sources.js')).lireFECs(at, an, { close: !!(cfg.LMNP.anneesCloses || {})[an] }));
+    const close = !!(cfg.LMNP.anneesCloses || {})[an];
+    const fecs = deps.fecs || (await (await import('./_lmnp_sources.js')).lireFECs(at, an, { close, texte: close }));
+    const detailCabinet = close && fecs.fecAn && fecs.fecAn.texte ? parseFEC(fecs.fecAn.texte, { details: true }).detail || null : null;
     const { tableauAmortissements } = await import('./_compta_bilan.js');
     const { reglesFEC } = await import('./_fec.js');
     const persoAn = cfg.PERSO && cfg.PERSO[`annee${an}`];
     const p = construirePieces({ ch, amortissements, an, auj, fecPrec: fecs.fecPrec, fecAn: fecs.fecAn, reglesLigne: reglesFEC(cfg.LMNP.biens || [], cfg.LMNP.fecComptes).charges,
-      plaquettes: plaquettesDefinitives(cfg.LMNP), c2042: persoAn && persoAn.cases2042, tableau: tableauAmortissements(ch, cfg.LMNP.cumulOuverture), plan: deps.plan || PLAN, glCabinet: fecs.grandLivre || null });
+      plaquettes: plaquettesDefinitives(cfg.LMNP), c2042: persoAn && persoAn.cases2042, tableau: tableauAmortissements(ch, cfg.LMNP.cumulOuverture), plan: deps.plan || PLAN, glCabinet: fecs.grandLivre || null, origineDeficits: (cfg.LMNP.deficitsParOrigine || {})[String(an)] || null, close, detailCabinet });
     if (doc === 'comparaison') return send(res, 200, { an, statut: p.statut, erreurs: p.ecritures.erreurs, points: [...p.ecritures.points, ...p.points2042, ...((p.comparaison.grandlivre.erreurs || []).map((x) => `Grand livre du cabinet : ${x}`))], controles: p.ecritures.controles, fec: { nom: p.fec.nom, conforme: p.fec.conforme, manque: p.fec.manque || null, erreurs: p.fec.erreurs }, comparaison: p.comparaison, resume: resumeComparaison(p.comparaison), sourcesNonLues: [...(ch.sourcesNonLues || [])] });
     const suffixe = p.statut.definitives ? '' : ` (provisoire, fin ${MOIS[p.statut.mois - 1]})`;
     /** @type {[string, string, string|Buffer]} */

@@ -53,8 +53,9 @@ export const GL_CLOS = new Map();
 // 06/12 (L14) : FEC de N lu → grand livre de N cherché aussi (comparaison compte par compte) ; grand livre non lu = alerte.
 // Année close : le grand livre lu une fois est gardé (GL_CLOS) et n'est plus cherché dans OneDrive.
 /** @returns {Promise<{ fecPrec: any, fecAn: any, fecRejetes: any[], alertes: string[], notesFEC: string[], fecPrecErreur: string | null, grandLivre: any }>} */
-export async function lireFECs(at, an, { close = false } = {}) {
-  const lire = (a) => fecAnnee(at, a, { entite: 'LMNP' }).then((f) => /** @type {any} */ (f)).catch((e) => { if (e.reconnect) throw e; return { nonLu: true, erreur: e.message }; });
+export async function lireFECs(at, an, { close = false, texte = false } = {}) {
+  // D73 : texte = garder le texte du FEC de l'année (rapprochement ligne à ligne des pièces avec le cabinet)
+  const lire = (a) => fecAnnee(at, a, { entite: 'LMNP', garderTexte: texte && a === an }).then((f) => /** @type {any} */ (f)).catch((e) => { if (e.reconnect) throw e; return { nonLu: true, erreur: e.message }; });
   const [prec, cour] = [await lire(an - 1), await lire(an)];
   const bon = (f) => (f && !f.rejete && !f.nonLu ? f : null);
   const alertes = [];
