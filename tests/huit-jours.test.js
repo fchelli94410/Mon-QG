@@ -240,3 +240,10 @@ test('AGE14 (C95) : une réunion avec d’autres invités dont la préparation e
   assert.match(html, /Préparé par Claude · Réunion inventée/);
   assert.doesNotMatch(html, /data-mot|data-deplacer|data-archiver/);
 });
+
+test('ECR41 : la fiche d’une carte liée à un dossier porte « Ouvrir le dossier » (page du dossier)', () => {
+  const html = pageFiche8({ titre: 'Tâche inventée', aujourdhui: AUJ, rubriques: [{ cle: 'dossier', titre: 'Dossier', texte: 'Dossier inventé', source: 'fiche du dossier dans Mon QG', lien: { genre: 'dossier', id: 'd-1' } }] });
+  assert.match(html, /data-dossier="d-1">Ouvrir le dossier</);
+  const src = fs.readFileSync(new URL('../public/huit-fiche.js', import.meta.url), 'utf8');
+  assert.match(src, /o\.dossier\(dz\.dataset\.dossier\)/);
+});

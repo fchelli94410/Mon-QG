@@ -10,6 +10,7 @@ export function pageFiche8(f) {
   if (!f || f.introuvable) return `<header class="h8-f-tete"><h2>Carte introuvable</h2><button class="h8-f-x" data-fermer aria-label="Fermer">×</button></header><p class="h8-f-vide">${esc((f && f.message) || 'Cette carte n’existe plus')}</p>`;
   const rub = (f.rubriques || []).map((r) => `<section class="h8-rub" data-rub="${esc(r.cle)}"><h3>${esc(r.titre)}</h3><p>${lignes(r.texte)}</p>`
     + (r.lien && r.lien.genre === 'mail' ? `<button class="h8-lien" data-mail="${esc(r.lien.href)}">Ouvrir le mail</button>` : '')
+    + (r.lien && r.lien.genre === 'dossier' && r.lien.id ? `<button class="h8-lien" data-dossier="${esc(r.lien.id)}">Ouvrir le dossier</button>` : '') // ECR41
     + '</section>').join('');
   // C97 (retour de Franck sur la maquette 04) : plus de « Source » sous chaque rubrique ; un seul lien « Sources » en bas les déplie (ECR38)
   const sources = (f.rubriques || []).map((r) => `<li><b>${esc(r.titre)}</b> : ${esc(r.source)}</li>`).join('');
@@ -31,7 +32,7 @@ export function fermerFiche8() {
   document.querySelectorAll('.h8-carte.choisie').forEach((x) => x.classList.remove('choisie'));
 }
 
-/** @param {string} id @param {{ api: Function, action: Function, mail?: Function, toast: Function, archiver: (id: string) => any }} o */
+/** @param {string} id @param {{ api: Function, action: Function, mail?: Function, dossier?: (id: string) => any, toast: Function, archiver: (id: string) => any }} o */
 export async function ouvrirFiche8(id, o) {
   fermerFiche8();
   const el = document.createElement('aside');
@@ -52,6 +53,7 @@ export async function ouvrirFiche8(id, o) {
   el.addEventListener('click', (e) => {
     if (e.target.closest('[data-fermer]')) { garder(); fermerFiche8(); return; }
     const m = e.target.closest('[data-mail]'); if (m && o.mail) { o.mail(m.dataset.mail); return; }
+    const dz = e.target.closest('[data-dossier]'); if (dz && o.dossier) { garder(); fermerFiche8(); o.dossier(dz.dataset.dossier); return; } // ECR41 : la page du dossier
     if (e.target.closest('[data-archiver]')) { garder(); o.archiver(id); }
     if (e.target.closest('[data-deplacer]')) { const j = el.querySelector('[data-jour]').value; if (j) o.action({ action: 'glisser', id, jour: j }).then(() => { fermerFiche8(); o.apres && o.apres(); }); }
   });
