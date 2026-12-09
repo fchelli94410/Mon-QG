@@ -326,10 +326,10 @@ try {
   {
     // C80 (ECR20 point 5) : au téléphone (375 px), balayer vers la droite depuis les 24 premiers px d'une page = la flèche retour ;
     // hors de la bande, c'est le balayage d'une ligne ; rien à la souris ; rien avec les animations réduites ; la fiche aussi
-    const toucher = async (cx, pg, x0, x1, y) => {
+    const toucher = async (cx, pg, x0, x1, y, pendant = null) => {
       const cdp = await cx.newCDPSession(pg);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
-      for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + ((x1 - x0) * i) / 8, y }] }); await pg.waitForTimeout(16); }
+      for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + ((x1 - x0) * i) / 8, y }] }); await pg.waitForTimeout(16); if (i === 4 && pendant) await pendant(); }
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await cdp.detach(); await pg.waitForTimeout(700);
     };
@@ -345,7 +345,7 @@ try {
     const { cx, pg, err } = await telephone(false);
     await aller(pg, 'faire');
     let y = await yLigne(pg);
-    await toucher(cx, pg, 6, 300, y); // part de la bande, par-dessus une ligne
+    await toucher(cx, pg, 22, 300, y); // part de la zone commune (bande du bord ET ligne, x entre 20 et 24 px) : relecture C80 F8
     let o = await ou(pg);
     const fait = monde.journal.some((x) => x.action === 'faite');
     verifier(o.accueil && !o.tout && !fait, `C80 375 px : balayer depuis le bord gauche de Tout voir revient à l’accueil, la ligne touchée n’est pas faite (accueil ${o.accueil})`);
@@ -366,6 +366,44 @@ try {
     await toucher(cx, pg, 6, 300, 400);
     o = await ou(pg);
     verifier(o.fiches === 0 && o.tout, `C80 375 px : balayer depuis le bord ferme la fiche d’une tâche, Tout voir reste (${o.fiches} fiche)`);
+    // relecture C80 (M1) : pendant le geste, la page suit le doigt mais le + fixe ne bouge pas (avant : transform sur #contenu, + sous l'écran)
+    await nouveauMonde();
+    await aller(pg, 'faire');
+    const rect = (sel) => pg.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) }; }, sel);
+    const plus0 = await rect('#contenu .a4 .plus'), titre0 = await rect('#contenu .tout4 .nav');
+    let plus1 = null, titre1 = null;
+    await toucher(cx, pg, 6, 106, 300, async () => { plus1 = await rect('#contenu .a4 .plus'); titre1 = await rect('#contenu .tout4 .nav'); });
+    verifier(plus1 && plus1.x === plus0.x && plus1.y === plus0.y && titre1.x > titre0.x + 20, `C80 M1 375 px : pendant le geste, la page glisse (${titre0.x} → ${titre1 && titre1.x}) et le + ne bouge pas (${JSON.stringify(plus0)} → ${JSON.stringify(plus1)})`);
+    verifier((await ou(pg)).tout, 'C80 M1 375 px : un geste court (moins d’un tiers) ne fait pas retour');
+    verifier(await pg.evaluate(() => !document.getElementById('contenu').style.left && !document.getElementById('contenu').style.position && !document.getElementById('contenu').style.transform), 'C80 M1 : la page est remise en place après le geste');
+    // relecture C80 (M3) : un geste qui part d'une zone de saisie, ou pendant une saisie, ne fait jamais retour
+    await pg.evaluate(() => document.querySelector('#contenu .tout4 .nav').insertAdjacentHTML('afterend', '<div class="rp-modif essai-c80"><textarea class="rp-texte" style="margin:0;width:100%"></textarea></div><input class="essai-c80b" style="margin-left:60px">'));
+    const yTexte = await pg.evaluate(() => { const r = document.querySelector('.essai-c80 textarea').getBoundingClientRect(); return Math.round(r.top + 20); });
+    await toucher(cx, pg, 6, 300, yTexte);
+    verifier((await ou(pg)).tout, 'C80 M3 375 px : un balayage qui part d’une zone de saisie (réponse en cours de modification) ne fait pas retour');
+    await pg.evaluate(() => { document.querySelector('.essai-c80').remove(); document.querySelector('.essai-c80b').focus(); });
+    await toucher(cx, pg, 6, 300, 600);
+    verifier((await ou(pg)).tout, 'C80 M3 375 px : pendant une saisie (champ de texte avec le focus), le bord ne fait pas retour');
+    await pg.evaluate(() => document.querySelector('.essai-c80b').remove());
+    // relecture C80 (F5) : #feuille ouverte, le bord ne fait rien (comme « tirer »)
+    await pg.evaluate(() => { document.getElementById('feuille').hidden = false; });
+    await toucher(cx, pg, 6, 300, 300);
+    verifier((await ou(pg)).tout, 'C80 F5 375 px : quand #feuille est ouverte, le bord ne fait pas retour');
+    await pg.evaluate(() => { document.getElementById('feuille').hidden = true; });
+    await toucher(cx, pg, 6, 300, 300);
+    verifier((await ou(pg)).accueil, 'C80 F5 375 px : feuille refermée, le bord refait retour');
+    // relecture C80 (M2) : un geste qui part du bord sur le bandeau de la semaine ne fait qu'une action : le retour (pas de semaine changée)
+    await aller(pg, 'rdv');
+    const lus = []; const noter = (q) => { if (/vue=agenda/.test(q.url())) lus.push(q.url()); }; pg.on('request', noter);
+    const ySem = await pg.evaluate(() => { const r = document.querySelector('#contenu .agenda4 .semaine').getBoundingClientRect(); return Math.round(r.top + r.height / 2); });
+    await toucher(cx, pg, 6, 300, ySem);
+    pg.off('request', noter);
+    verifier((await ou(pg)).accueil && lus.length === 0, `C80 M2 375 px : depuis le bord, sur le bandeau de la semaine, seulement le retour (accueil ${(await ou(pg)).accueil}, lectures de l’agenda ${lus.length})`);
+    await aller(pg, 'rdv');
+    pg.on('request', noter);
+    await toucher(cx, pg, 60, 300, ySem);
+    await pg.waitForTimeout(500); pg.off('request', noter);
+    verifier(!(await ou(pg)).accueil && lus.length >= 1, `C80 M2 375 px : hors de la bande, glisser le bandeau change toujours de semaine (${lus.length} lecture)`);
     verifier(!err.length, `C80 bord : aucune erreur JavaScript ${err.join(' | ')}`);
     await cx.close();
     await nouveauMonde();

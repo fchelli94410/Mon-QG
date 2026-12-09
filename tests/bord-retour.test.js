@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BANDE, departBord, finBord } from '../public/bord.js';
+import { BANDE, departBord, finBord, dansSaisie } from '../public/bord.js';
 import { inscrireFiche, fermerFiches } from '../public/accueil.js';
 
 test('C80 : le geste part des 24 premiers px, au doigt, animations permises', () => {
@@ -38,7 +38,8 @@ test('C80 : fermerFiches passe le focus demandé à chaque fiche (fermeture par 
 
 test('C80 : passer les 1 000 px ferme la fiche en rendant le focus à la ligne ; les 4 fiches passent par public/bord.js', () => {
   const lire = (f) => readFileSync(new URL('../public/' + f, import.meta.url), 'utf8');
-  assert.match(lire('accueil.js'), /matchMedia\('\(min-width: 1000px\)'\)\.addEventListener\?\.\('change', \(\) => fermerFiches\(\{ focus: true \}\)\)/);
+  assert.match(lire('accueil.js'), /matchMedia\('\(min-width: 1000px\)'\)\.addEventListener\?\.\('change', \(\) => fermerFiches\(\{ focus: focusDansFiche\(\) \}\)\)/);
+  assert.match(lire('accueil.js'), /a === document\.body \|\| !!\(a\.closest && a\.closest\('\.fiche4'\)\)/, 'F6 : le focus n’est rendu que s’il était dans la fiche ou sur body');
   for (const [f, fermer] of [['fiche.js', 'fermerFiche'], ['attente.js', 'fermerAttente'], ['dossiers.js', 'fermerDossier'], ['question.js', 'fermerQuestion']]) {
     const s = lire(f);
     assert.ok(s.includes(`brancherBordFiche(sec, ${fermer}, doux)`), `${f} : retour par le bord commun`);
@@ -46,4 +47,13 @@ test('C80 : passer les 1 000 px ferme la fiche en rendant le focus à la ligne ;
   }
   // le balayage d'une ligne ne démarre pas dans la bande du retour (hors accueil)
   assert.match(lire('accueil.js'), /!document\.body\.classList\.contains\('v-jour'\) && departBord\(\{ x: e\.clientX, type: e\.pointerType, doux: doux\(\) \}\)\) return;/);
+});
+
+test('relecture C80 (M3) : un geste parti d’une zone de saisie ne lance jamais le retour', () => {
+  const vus = [];
+  const el = (dedans) => ({ closest: (sel) => { vus.push(sel); return dedans ? {} : null; } });
+  assert.equal(dansSaisie(el(true)), true);
+  assert.equal(dansSaisie(el(false)), false);
+  assert.equal(dansSaisie(null), false);
+  for (const s of ['textarea', '.rp-modif', '.idees7.en-revue', 'input:not([type=checkbox])']) assert.ok(vus[0].includes(s), `zone de saisie : ${s}`);
 });

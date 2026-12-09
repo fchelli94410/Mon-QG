@@ -11,6 +11,13 @@ export const departBord = ({ x, type, doux }) => doux === true && type === 'touc
 /** Le geste fini vaut-il retour ? Plus d'un tiers de la largeur vers la droite, et plus horizontal que vertical. */
 export const finBord = ({ dx, dy = 0, largeur }) => Number.isFinite(dx) && dx > 0 && dx > largeur / 3 && Math.abs(dy) < dx;
 
+// Relecture C80 (M3) : un geste qui part d'une zone de saisie (champ, réponse en cours de modification, revue des idées), ou
+// pendant qu'un champ de texte a le focus (clavier ouvert), ne lance jamais le retour.
+const SAISIE = 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, select, [contenteditable]:not([contenteditable=false]), .rp-modif, .idees7.en-revue';
+const champ = (el) => !!(el && el.closest && el.closest(SAISIE));
+/** Le doigt part-il d'une zone de saisie, ou un champ de texte a-t-il le focus ? */
+export const dansSaisie = (cible) => champ(cible) || (typeof document !== 'undefined' && champ(document.activeElement));
+
 /** Fiche en page entière : la bande `.bord-retour` (24 px, au-dessus de la page) suit le doigt, puis ferme la fiche. */
 export function brancherBordFiche(sec, fermer, doux) {
   const bord = sec.querySelector('.bord-retour');
@@ -18,7 +25,7 @@ export function brancherBordFiche(sec, fermer, doux) {
   let g = null;
   const remettre = () => { g = null; sec.style.transform = ''; };
   bord.addEventListener('pointerdown', (e) => {
-    if (!departBord({ x: e.clientX, type: e.pointerType, doux: doux() })) return;
+    if (!departBord({ x: e.clientX, type: e.pointerType, doux: doux() }) || dansSaisie(e.target)) return;
     g = { x0: e.clientX, y0: e.clientY };
     try { bord.setPointerCapture(e.pointerId); } catch { /* rien */ }
   });
@@ -39,7 +46,7 @@ export function brancherBordPage({ actif, retour, doux, suivre = () => {} }) {
   document.addEventListener('touchstart', (e) => {
     g = null;
     const t = e.touches[0];
-    if (e.touches.length !== 1 || !t || !departBord({ x: t.clientX, type: 'touch', doux: doux() }) || !actif()) return;
+    if (e.touches.length !== 1 || !t || !departBord({ x: t.clientX, type: 'touch', doux: doux() }) || dansSaisie(e.target) || !actif()) return;
     g = { x0: t.clientX, y0: t.clientY, dx: 0, dy: 0 };
   }, { passive: true });
   document.addEventListener('touchmove', (e) => {

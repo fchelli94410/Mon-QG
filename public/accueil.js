@@ -277,8 +277,10 @@ export const fermerFichesDe = (li) => {
 };
 export const colonneDroite = () => typeof matchMedia === 'function' && matchMedia('(min-width: 1000px)').matches;
 // le mode (colonne de droite ou page entière) est choisi à l'ouverture : passer d'un côté à l'autre des 1 000 px ferme les fiches ;
-// C80 (ECR19, ECR20 point 7) : comme Échap ou ✕, le focus clavier revient sur la ligne qui avait ouvert la fiche
-if (typeof matchMedia === 'function') matchMedia('(min-width: 1000px)').addEventListener?.('change', () => fermerFiches({ focus: true }));
+// C80 (ECR19, ECR20 point 7) : comme Échap ou ✕, le focus clavier revient sur la ligne qui avait ouvert la fiche,
+// seulement s'il était dans la fiche ou nulle part (body) : jamais volé à un autre endroit de la page (relecture C80, F6)
+const focusDansFiche = () => { const a = document.activeElement; return !a || a === document.body || !!(a.closest && a.closest('.fiche4')); };
+if (typeof matchMedia === 'function') matchMedia('(min-width: 1000px)').addEventListener?.('change', () => fermerFiches({ focus: focusDansFiche() }));
 
 // ---------- gestes hors ligne : gardés sur l'appareil, envoyés au retour du réseau (ECR20) ----------
 const CLE_FILE = 'qg_file';
@@ -521,7 +523,9 @@ export function brancherAccueil(racine, f) {
   // tirer vers le bas pour actualiser (en haut de la page seulement)
   let tir = null;
   const ind = racine.querySelector('.tirer');
-  racine.addEventListener('touchstart', (e) => { if (scrollY <= 0 && !gl && !document.querySelector('#feuille:not([hidden])')) tir = { y0: e.touches[0].clientY, p: 0, arme: false }; }, { passive: true });
+  // relecture C80 (F4) : un doigt posé dans la bande du retour (hors accueil) ne tire pas aussi pour actualiser
+  const bordTir = (e) => !document.body.classList.contains('v-jour') && departBord({ x: e.touches[0].clientX, type: 'touch', doux: doux() });
+  racine.addEventListener('touchstart', (e) => { if (scrollY <= 0 && !gl && !document.querySelector('#feuille:not([hidden])') && !bordTir(e)) tir = { y0: e.touches[0].clientY, p: 0, arme: false }; }, { passive: true });
   racine.addEventListener('touchmove', (e) => {
     if (!tir || gl) return;
     const dy = e.touches[0].clientY - tir.y0;
