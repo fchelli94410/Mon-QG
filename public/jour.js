@@ -680,8 +680,7 @@ function demarrer() {
   addEventListener('pagehide', partirEnAttente);
   // M-3 : le squelette tout de suite, jamais un écran vide pendant l'envoi de la file
   document.body.classList.add('v-jour', 'v4'); if (!$('#contenu').children.length) $('#contenu').innerHTML = squeletteAccueil();
-  charger('jour'); // l'accueil se lit tout de suite ; la file part en même temps, relue s'il y avait des gestes
-  envoyerFile().then((n) => { if (n) charger(etat.vue, { garder: true }); });
+  envoyerFile().finally(() => charger('jour')); // gestes hors ligne d'abord, puis une seule lecture : jamais une vue périmée qui écrase la bonne
   trier();
 }
 if (typeof document !== 'undefined' && document.getElementById('contenu')) demarrer();
