@@ -57,8 +57,17 @@ export function formeRdv(e) {
   const debut = journee ? null : String(e.debut).slice(11, 16);
   const memeJour = !journee && e.fin && String(e.fin).length > 10 && String(e.fin).slice(0, 10) === jour;
   const duree = memeJour ? Math.max(0, minutes(e.fin) - minutes(e.debut)) : null;
+  // AGE3 (C92) : dernier jour couvert. Journée entière : jour de fin donné (fin incluse) ; à l'heure : jour de fin, sauf une fin à minuit pile
+  const f = String(e.fin || '');
+  let jusquau = journee ? (valide(f.slice(0, 10)) && f.length <= 10 ? f : jour) : f.length > 10 ? (f.slice(11, 16) === '00:00' ? ajouterJours(f.slice(0, 10), -1) : f.slice(0, 10)) : jour;
+  if (!(jusquau > jour)) jusquau = jour;
   return { id: e.id, titre: String(e.titre || '').trim() || 'Sans titre', jour, debut, fin: memeJour ? String(e.fin).slice(11, 16) : null, duree, journee, lieu: e.lieu || null,
-    calendrier: lienCalendrier(e.debut), bureau: lienBureau(e.id) };
+    calendrier: lienCalendrier(e.debut), bureau: lienBureau(e.id), jusquau, fin_heure: !journee && f.length > 10 ? f.slice(11, 16) : null };
+}
+/** Un rendez-vous de plusieurs jours, vu un jour après son début (AGE3, C92) : toute la journée, ou de 00:00 à sa fin le dernier jour. */
+export function suiteRdv(e, j) {
+  const dernier = j === e.jusquau && !e.journee && e.fin_heure;
+  return { ...e, id: `${e.id}@${j}`, jour: j, journee: !dernier, debut: dernier ? '00:00' : null, fin: dernier ? e.fin_heure : null, duree: dernier ? minutes(`${j}T${e.fin_heure}`) : null, suite: true };
 }
 const ranger = (a, b) => (a.journee === b.journee ? String(a.debut || '').localeCompare(String(b.debut || '')) || a.titre.localeCompare(b.titre, 'fr') : a.journee ? -1 : 1);
 
@@ -83,7 +92,8 @@ export async function vueAgenda(c, d, auj, { params = {}, rdv } = {}) {
   const ok = lu && lu.agenda === 'ok' && Array.isArray(lu.evenements);
   if (!ok) manque.push({ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' });
   const tous = ok ? lu.evenements.filter((e) => e && e.debut && !e.annule).map(formeRdv).sort((a, b) => a.jour.localeCompare(b.jour) || ranger(a, b)) : [];
-  const duJour = (j) => tous.filter((e) => e.jour === j);
+  // AGE3 (C92) : un rendez-vous de plusieurs jours (ou commencé avant la liste) compte chaque jour qu'il couvre : 0 oubli
+  const duJour = (j) => tous.flatMap((e) => (e.jour === j ? [e] : e.jour < j && j <= e.jusquau ? [suiteRdv(e, j)] : [])).sort(ranger);
   const semaine = Array.from({ length: 7 }, (_, i) => {
     const j = ajouterJours(lundi, i);
     return { date: j, long: dateLongue(j), lettre: JOURS[i].charAt(0), num: Number(j.slice(8, 10)), rdv: ok ? duJour(j).length : null, auj: j === auj, choisi: j === jour };
@@ -92,7 +102,7 @@ export async function vueAgenda(c, d, auj, { params = {}, rdv } = {}) {
   if (!jour) {
     const jours = [];
     for (let j = debutListe; j <= finListe; j = ajouterJours(j, 1)) { const l = duJour(j); if (l.length) jours.push({ date: j, titre: nomDuJour(j, auj), rendez_vous: l }); }
-    return { ...commun, mode: 'semaine', jours: ok ? jours : null, total: ok ? jours.reduce((n, x) => n + x.rendez_vous.length, 0) : null };
+    return { ...commun, mode: 'semaine', jours: ok ? jours : null, total: ok ? new Set(jours.flatMap((x) => x.rendez_vous.map((e) => (e.suite ? e.id.slice(0, e.id.lastIndexOf('@')) : e.id)))).size : null }; // un rendez-vous de plusieurs jours compte une fois
   }
   // « Une date » : les rendez-vous de ce jour, puis ce qui est à faire ce jour-là (cochable, même carte que l'accueil)
   /** @type {any[] | null} */ let taches = [];

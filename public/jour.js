@@ -8,7 +8,7 @@ import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccue
 import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=3';
 import { ouvrirFiche } from './fiche.js?v=5';
 import { ouvrirAjouter } from './ajouter.js?v=4';
-import { pageAgenda, pageDate, squeletteAgenda, brancherAgenda, paramsAgenda } from './agenda.js?v=2';
+import { pageAgenda, pageDate, squeletteAgenda, brancherAgenda, paramsAgenda } from './agenda.js?v=3'; import { appareil, uaNavigateur, REPLI_IPHONE } from './appareil.js?v=1'; // AGE3 : iPhone ou ordinateur, choisi au même endroit pour les mails et l'agenda
 import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=2'; import { ouvrirAttente } from './attente.js?v=3'; // lot 3
 import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=4'; // lot 5 : É5 Dossiers et fiche d'un dossier
 import { ouvrirQuestion } from './question.js?v=4'; // lot 5 : É4 la question en grand
@@ -277,12 +277,11 @@ function idMail(lien) {
 export function lienOuvrirMail(lien, ua = '') {
   const id = idMail(lien);
   if (/\/api\/home\?op=ouvrirmail/.test(String(lien || ''))) return lien;
-  if (/iPhone|iPad|iPod|Android/.test(ua)) return id ? 'ms-outlook://emails/message/open?restID=' + encodeURIComponent(id) : 'ms-outlook://';
+  if (appareil(ua) === 'iphone' || appareil(ua) === 'telephone') return id ? 'ms-outlook://emails/message/open?restID=' + encodeURIComponent(id) : REPLI_IPHONE;
   return id ? '/api/home?op=ouvrirmail&id=' + encodeURIComponent(id) : null;
 }
 function ouvrirMail(lien) {
-  const ua = navigator.userAgent + (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 ? ' iPad' : '');
-  const vers = lienOuvrirMail(lien, ua);
+  const vers = lienOuvrirMail(lien, uaNavigateur());
   if (!vers) { toast('Je n’arrive pas à ouvrir ce mail : cherche-le dans Outlook'); return; }
   if (/^ms-outlook:/.test(vers)) window.location.href = vers; else window.open(vers, '_blank', 'noopener');
 }

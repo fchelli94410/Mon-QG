@@ -219,6 +219,7 @@
 | `public/accueil.js` | Accueil v4 du téléphone (anneau, compteurs, À faire façon Things : « En retard (n) » repliable, 8 tâches puis « Voir les N autres », glisser, question, accès, animations, file hors ligne, réglages d'affichage) |
 | `public/carte.js` | Carte dépliée d’une ligne « À faire » (façon Things) : note complète avec liens sûrs, dossier, contact, « Ouvrir le mail » ; Fait, Plus tard, Date, Dossier, Archiver (Annuler 4 s), Reçu, Réglé |
 | `public/ajouter.js` | Lot 2 : feuille « Ajouter » (saisie, micro jusqu’à « Fini », puces « Je le range ainsi », ligne Siri ; hors ligne : rangé au retour du réseau) |
+| `public/appareil.js` | AGE3 et MAI1 (C92) : un seul choix iPhone / téléphone / ordinateur pour ouvrir un mail ou un rendez-vous (écran et serveur `api/_outlookpc.js`) ; replis `ms-outlook://`, `outlook:inbox`, `outlook:calendar` ; jamais Outlook web |
 | `public/agenda.js` | Lot 4 : écrans « Agenda » (semaine en bandeau, rendez-vous jour par jour) et « Une date » (la date en titre, ses rendez-vous, « À faire ce jour-là » cochable) ; toucher un rendez-vous déplie sa carte (heures, durée, lieu, Ouvrir dans Calendrier ou Outlook), sans aucune écriture |
 | `public/agenda.css` | Lot 4 : styles des écrans Agenda et « Une date » (filets fins façon Things 3 / Fantastical, tailles permises, sombre, contraste renforcé, texte agrandi) ; son `<link>` dans index.html est posé à l’intégration |
 | `public/fiche.js` | Lot 2 : fiche d’une tâche (É3), ouverte par « Modifier » de la carte dépliée : Quand, Heure, Dossier, N’oublie pas, Fait, Plus tard (date absolue), Effacer = Archivé avec Annuler 4 s, Monter / Descendre |
@@ -388,6 +389,7 @@
 | `tests/fausses-donnees.test.js` | V3 : jeu permanent de 10 fausses données (centime, date d'un jour, mauvaise société, doublon, pièce modifiée, source vide, note périmée, statut à la main, mot de passe dans une note, écriture sans source) passées au vrai code ; un raté = npm test rouge = pas de mise en ligne |
 | `tests/liste-afaire.test.js` | Liste « À faire » façon Things (08/12) : sous-ligne sans description, « En retard (n) » replié au-delà de 3, 8 tâches puis « Voir les N autres », carte dépliée (liens http(s) échappés, nouvel onglet), noms de dossiers retenus, changement de dossier par _cascade |
 | `tests/lot2-tout.test.js` | Lot 2 (A) : vue « tout » du cœur (sections, ordre TAC8, Cette semaine jusqu’au dimanche, Idées lues 1,5 s au plus, jamais un faux 0) |
+| `tests/age3-appareil.test.js` | AGE3 (C92) : 2 cas iPhone et PC (Calendrier à l’heure du rendez-vous, Outlook du bureau sur le rendez-vous, sinon « Ouvrir Outlook »), même choix d’appareil que les mails, page Agenda 0 oubli sur 5 cas (dimanche, minuit, plusieurs jours, journée entière, fuseau), D4 absente |
 | `tests/lot4-agenda.test.js` | Lot 4 : vue « agenda » du cœur et rendus de public/agenda.js (demain toujours compris, jamais un faux 0, une date et ses tâches, liens Calendrier / Outlook à l’heure de Paris, aucune écriture, plafonds de lignes) |
 | `tests/lot3-attente.test.js` | Lot 3 : vue « attente » du cœur (ordre, relance prête, jamais un faux 0, fiche, échéance), Reçu et Plus attendu par la route, rendu des écrans |
 | `tests/lot5-dossiers.test.js` | Lot 5 : nombre de dossiers en cours (fiches du cœur, tirets ignorés, « ? » si illisible), 3 groupes et anneaux, fiche d’un dossier, Dossier fini, question en grand, plafonds et interdits |
@@ -396,6 +398,7 @@
 | `tests/ajouter-idee.test.js` | C78 : le type Idée dans « Ajouter » (« Idée : X » sans IA, puce Idée, fiche « Idée » de Notion lue par la revue IDE1 ; « Claude » seul ne fait pas une demande pour Claude) |
 | `tests/lot2-plafonds.test.js` | Lot 2 (X-2) : plafonds de lignes des fichiers du lot et api/home.js inchangé |
 | `tests/ecrans-lot2.mjs` | Lot 2 au navigateur (hors npm test) : Tout voir, carte dépliée puis fiche, feuille Ajouter (cas D, E, F de TESTS-LOT2, sous-ensemble) |
+| `tests/ecrans-age3.mjs` | AGE3 au navigateur (hors npm test) : iPhone et PC émulés, lien de la carte d’un rendez-vous et du bas de page, rendez-vous de plusieurs jours montré chaque jour et compté une fois, 0 lien Outlook web |
 | `tests/ecrans-lot4.mjs` | Lot 4 au navigateur (hors npm test) : Agenda, carte d’un rendez-vous, « Une date » et sa case, semaine suivante, agenda illisible, Thaïlande, 200 %, sombre, contraste, ordinateur |
 | `tests/ecrans-lot3.mjs` | Lot 3 au navigateur (hors npm test) : J’attends, carte dépliée, fiches d’attente et d’échéance, envoi après « Annuler », ordinateur, erreur, Bangkok |
 | `tests/ecrans-lot5.mjs` | Lot 5 au navigateur (hors npm test) : accès Dossiers (n), page Dossiers, fiche d’un dossier (Fait, Annuler, Échap), Dossier fini, question en grand (sans jamais répondre à une vraie question) |

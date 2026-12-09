@@ -111,7 +111,7 @@ test('AG-U7 G17/AGE5 : Calendrier de l’iPhone sur l’heure de Paris (hiver et
   const e = { calendrier: 'calshow:1', bureau: 'outlook:ABC' };
   assert.equal(lienExterne(e, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)').href, 'calshow:1');
   assert.equal(lienExterne(e, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)').href, 'outlook:ABC');
-  assert.equal(lienExterne({ calendrier: 'calshow:1', bureau: null }, 'Mozilla/5.0 (Windows NT 10.0)'), null, 'jamais Outlook web');
+  assert.deepEqual(lienExterne({ calendrier: 'calshow:1', bureau: null }, 'Mozilla/5.0 (Windows NT 10.0)'), { href: 'outlook:calendar', texte: 'Ouvrir Outlook' }, 'AGE3 (C92) : sans lien précis, le gros bouton « Ouvrir Outlook » du bureau ; jamais Outlook web');
   assert.equal(lienExterne(e, 'Mozilla/5.0 (Linux; Android 14)'), null);
 });
 

@@ -59,19 +59,23 @@ export async function rendezVous(debut, fin) {
     if (!at) return { evenements: [], agenda: 'absent' };
     const r = await getMsEvents(at, `${debut}T00:00:00${decalage(debut)}`, `${fin}T23:59:59${decalage(fin)}`);
     if (!r.events) return { evenements: [], agenda: 'erreur' };
-    const evenements = r.events.map((e) => ({
-      id: e.id,
-      titre: e.title,
-      // l'heure affichée est celle de Paris
-      debut: e.date && e.date.start && e.date.start.length > 10 ? heureParis(e.date.start) : (e.date && e.date.start) || '',
-      fin: e.date && e.date.end && e.date.end.length > 10 ? heureParis(e.date.end) : null,
-      journee: !!(e.date && e.date.start && e.date.start.length <= 10),
-      lieu: e.lieu || null // lot 4 : écran Agenda (lecture seule)
-    }));
-    return { evenements, agenda: 'ok' };
+    return { evenements: r.events.map(evenementParis), agenda: 'ok' };
   } catch {
     return { evenements: [], agenda: 'erreur' };
   }
+}
+
+/** Un événement lu dans Outlook (api/_ms.js toEvent), à l'heure de Paris ; journée entière : jours seuls, fin incluse (AGE3, C92). */
+export function evenementParis(e) {
+  const d = e.date || {}, journee = !!(d.start && d.start.length <= 10);
+  return {
+    id: e.id,
+    titre: e.title,
+    debut: d.start && d.start.length > 10 ? heureParis(d.start) : d.start || '', // l'heure affichée est celle de Paris
+    fin: d.end && d.end.length > 10 ? heureParis(d.end) : journee ? d.end || null : null, // journée entière sur plusieurs jours : son dernier jour
+    journee,
+    lieu: e.lieu || null // lot 4 : écran Agenda (lecture seule)
+  };
 }
 
 // Décalage horaire de Paris ce jour-là (+01:00 l'hiver, +02:00 l'été).
