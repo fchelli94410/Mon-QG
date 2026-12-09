@@ -362,8 +362,8 @@ test('D74 : année close : écart d’un compte rapproché ligne à ligne avec l
     { an: 2025, close: true, ecritures, detailCabinet: [detailCabinet[0], ...lignesCab] }).lignes.find((x) => x.compte === '614000');
   const g = essai(mk(12, () => 'Intérêts des emprunts PRET-A'));
   assert.equal(g.etat, 'explique'); assert.match(g.raison, /Intérêts des emprunts PRET-A \(12 lignes\) 12,66 €/); assert.match(g.source, /regroupées par libellé/);
-  assert.equal(essai(mk(10, (i) => `X${i}`)).etat, 'a_expliquer', '10 libellés + 1 ligne du registre = 11 groupes');
-  assert.equal(essai(mk(9, (i) => `X${i}`)).etat, 'explique', '9 + 1 = 10 groupes');
+  const d = essai(mk(14, (i) => `X${i}`));
+  assert.equal(d.etat, 'explique', 'année close : version du cabinet retenue, toutes les lignes nommées'); for (let i = 0; i < 14; i++) assert.match(d.raison, new RegExp(`X${i} `));
   // contre-relecture (G1) : une partie de l'écart vient des à-nouveaux (non nommée) = à expliquer, jamais une trace partielle
   const cab3 = { comptes: { '614000': { lib: 'CHARGES', debit: 15500 + 320000, credit: 0 } } };
   const det3 = [...detailCabinet, { journal: 'AN', date: '20250101', compte: '614000', lib: 'AN', debit: 320000, credit: 0 }];
@@ -401,3 +401,4 @@ test('D75 : registre brut servi pour une année close seulement (copie du test b
   await opPiece('lmnp', new URLSearchParams('an=2026&doc=registre'), {}, send, deps);
   assert.equal(envoye[1][0], 409);
 });
+

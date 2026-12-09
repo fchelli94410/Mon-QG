@@ -269,7 +269,7 @@ export function comparerFEC({ comptes: nous = {} } = {}, cabinet, { an, plan = P
   // écritures produites depuis le registre et celles du FEC du cabinet (même montant au centime = même opération) ; les lignes qui
   // restent de chaque côté sont TOUTES nommées (libellé, montant, lues) : « version du cabinet retenue », jamais un écart muet.
   // Ce n'est pas une preuve que le registre est juste : c'est la liste exacte de ce qui diffère. Au-delà de MAX_LIGNES lignes
-  // différentes sur un compte, il reste « à expliquer » (registre à revoir, trop de différences pour une trace lisible).
+  // différentes sur un compte, elles sont regroupées par libellé (D80), toutes nommées.
   if (close && Array.isArray(ecritures) && Array.isArray(detailCabinet)) {
     for (const l of lignes.filter((x) => x.etat === 'a_expliquer' && !est108(x.compte))) {
       const r = rapprocher(l.compte, ecritures, detailCabinet);
@@ -278,10 +278,11 @@ export function comparerFEC({ comptes: nous = {} } = {}, cabinet, { an, plan = P
       if (r.cabinet.reduce((t, x) => t + x.montant, 0) - r.nous.reduce((t, x) => t + x.montant, 0) !== -l.ecart) continue;
       // D80 (Franck 09/12 : « on a déjà fait le travail », 2025 fini ce soir) : plus de MAX_LIGNES lignes = lignes regroupées par
       // libellé (même libellé = même opération répétée, ex. intérêts d'un prêt mois par mois), chaque groupe nommé avec son
-      // nombre de lignes et son total ; au-delà de MAX_GROUPES groupes : à expliquer. Même contrôle d'exhaustivité.
+      // nombre de lignes et son total ; tous nommés. Même contrôle d'exhaustivité.
       let c = r.cabinet, n = r.nous, groupe = false;
       if (c.length + n.length > MAX_LIGNES) { c = grouper(c); n = grouper(n); groupe = true; }
-      if (c.length + n.length > (groupe ? MAX_GROUPES : MAX_LIGNES)) continue;
+      // D80 bis : année close = la version du cabinet est retenue quelle que soit la longueur de la trace (toutes les lignes nommées,
+      // regroupées par libellé), puisque le contrôle d'exhaustivité ci-dessus garantit que rien n'est muet
       l.etat = 'explique'; l.source = `FEC ${an} du cabinet (écritures ${groupe ? 'regroupées par libellé' : 'ligne à ligne'})`;
       l.raison = `Version validée du cabinet retenue (année close) : ${c.length ? `écritures du cabinet absentes du registre : ${nommer(c)}` : ''}${c.length && n.length ? ' ; ' : ''}${n.length ? `lignes du registre que le cabinet n'a pas reprises : ${nommer(n)}` : ''}`;
     }
@@ -311,7 +312,6 @@ function rapprocher(compte, ecritures, detail) {
   return { nous: seuls, cabinet: reste };
 }
 const MAX_LIGNES = 6; // lignes différentes nommées au plus par compte (au-delà : regroupées par libellé, D80)
-const MAX_GROUPES = 10; // D80 : groupes de libellés nommés au plus par compte (au-delà : à expliquer)
 /** D80 : lignes regroupées par libellé (casse et espaces ignorés) : « libellé (N lignes) » et total ; ordre du plus gros total.
  * @param {{ lib: string, montant: number }[]} L */
 function grouper(L) {
@@ -507,10 +507,10 @@ export function piecesAnnee(an, auj) {
 
 /**
  * Toutes les pièces d'une année (pur) : écritures, FEC relu, grand livre, balance, liasse, 2042, amortissements, comparaisons.
- * @param {{ ch: any, amortissements?: any[], an: number, auj: string, fecPrec?: any, fecAn?: any, plan?: any, reglesLigne?: any[], plaquettes?: any, c2042?: any, tableau?: any, glCabinet?: any, origineDeficits?: any, close?: boolean, detailCabinet?: any[]|null }} o
+ * @param {{ ch: any, amortissements?: any[], an: number, auj: string, fecPrec?: any, fecAn?: any, plan?: any, reglesLigne?: any[], plaquettes?: any, c2042?: any, tableau?: any, glCabinet?: any, origineDeficits?: any, close?: boolean, detailCabinet?: any[]|null, ecartsGLFEC?: any }} o
  *  glCabinet : grand livre du cabinet de l'année (lireFECs › grandLivre : { texte, nom } ou { nonLu, erreur }), comparé compte par compte (M4)
  */
-export function construirePieces({ ch, amortissements = [], an, auj, fecPrec = null, fecAn = null, plan = PLAN, reglesLigne = [], plaquettes = null, c2042 = null, tableau = null, glCabinet = null, origineDeficits = null, close = false, detailCabinet = null }) {
+export function construirePieces({ ch, amortissements = [], an, auj, fecPrec = null, fecAn = null, plan = PLAN, reglesLigne = [], plaquettes = null, c2042 = null, tableau = null, glCabinet = null, origineDeficits = null, close = false, detailCabinet = null, ecartsGLFEC = null }) {
   const st = statutPieces(an, auj);
   const e = ecrituresLMNP({ ch, amortissements, an, plan, ouverture: fecPrec, ouvertureAN: fecAn, jusqua: st.jusqua, reglesLigne });
   const fec = fecLMNP(e, plan);
@@ -529,7 +529,15 @@ export function construirePieces({ ch, amortissements = [], an, auj, fecPrec = n
     const parCompte = new Map((comparaison.fec.lignes || []).filter((/** @type {any} */ l) => l.etat === 'explique').map((/** @type {any} */ l) => [l.compte, l]));
     const gl = /** @type {any} */ (comparaison.grandlivre);
     if (Array.isArray(gl.lignes) && gl.lignes.length) {
-      gl.lignes = gl.lignes.map((/** @type {any} */ l) => { const f = parCompte.get(l.compte); return l.etat === 'a_expliquer' && f && f.ecart === l.ecart ? { ...l, etat: 'explique', raison: f.raison, source: f.source } : l; });
+      // D80 : le grand livre « après modifs » du cabinet diffère de son FEC final d'écarts déjà relevés et expliqués (L14,
+      // config ecartsGrandLivreFEC, grand livre − FEC en euros) : même compte, écart du grand livre = écart du FEC − cet écart
+      const glf = (/** @type {string} */ c) => { const x = ecartsGLFEC && ecartsGLFEC[c]; return x && typeof x.ecart === 'number' ? { c: Math.round(x.ecart * 100), raison: String(x.raison || '') } : { c: 0, raison: '' }; };
+      gl.lignes = gl.lignes.map((/** @type {any} */ l) => {
+        const f = parCompte.get(l.compte); if (l.etat !== 'a_expliquer' || !f) return l;
+        if (f.ecart === l.ecart) return { ...l, etat: 'explique', raison: f.raison, source: f.source };
+        const g = glf(l.compte);
+        return g.c && f.ecart - g.c === l.ecart ? { ...l, etat: 'explique', raison: `${f.raison} ; grand livre provisoire différent du FEC final : ${g.raison}`, source: `${f.source} + config/lmnp.json › ecartsGrandLivreFEC` } : l;
+      });
       const n = (/** @type {string} */ x) => gl.lignes.filter((/** @type {any} */ l) => l.etat === x).length;
       gl.resume = { egaux: n('egal'), expliques: n('explique'), aExpliquer: n('a_expliquer'), nonCompares: n('non_compare') };
     }
@@ -598,7 +606,7 @@ export async function opPiece(s, q, res, send, deps = {}) {
     const { reglesFEC } = await import('./_fec.js');
     const persoAn = cfg.PERSO && cfg.PERSO[`annee${an}`];
     const p = construirePieces({ ch, amortissements, an, auj, fecPrec: fecs.fecPrec, fecAn: fecs.fecAn, reglesLigne: reglesFEC(cfg.LMNP.biens || [], cfg.LMNP.fecComptes).charges,
-      plaquettes: plaquettesDefinitives(cfg.LMNP), c2042: persoAn && persoAn.cases2042, tableau: tableauAmortissements(ch, cfg.LMNP.cumulOuverture), plan: deps.plan || PLAN, glCabinet: fecs.grandLivre || null, origineDeficits: (cfg.LMNP.deficitsParOrigine || {})[String(an)] || null, close, detailCabinet });
+      plaquettes: plaquettesDefinitives(cfg.LMNP), c2042: persoAn && persoAn.cases2042, tableau: tableauAmortissements(ch, cfg.LMNP.cumulOuverture), plan: deps.plan || PLAN, glCabinet: fecs.grandLivre || null, origineDeficits: (cfg.LMNP.deficitsParOrigine || {})[String(an)] || null, close, detailCabinet, ecartsGLFEC: (cfg.LMNP.ecartsGrandLivreFEC || {})[String(an)] || null });
     if (doc === 'comparaison') return send(res, 200, { an, statut: p.statut, erreurs: p.ecritures.erreurs, points: [...p.ecritures.points, ...p.points2042, ...((p.comparaison.grandlivre.erreurs || []).map((x) => `Grand livre du cabinet : ${x}`))], controles: p.ecritures.controles, fec: { nom: p.fec.nom, conforme: p.fec.conforme, manque: p.fec.manque || null, erreurs: p.fec.erreurs }, comparaison: p.comparaison, resume: resumeComparaison(p.comparaison), sourcesNonLues: [...(ch.sourcesNonLues || [])] });
     const suffixe = p.statut.definitives ? '' : ` (provisoire, fin ${MOIS[p.statut.mois - 1]})`;
     /** @type {[string, string, string|Buffer]} */
