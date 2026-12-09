@@ -300,6 +300,10 @@ export function sansInterne(r) {
   return Array.isArray(sortie.lus) ? { ...sortie, lus: sortie.lus.map(net) } : sortie;
 }
 
+// 09/12 (D45) : la base (jsonb Postgres) refuse le caractère nul \u0000 qu'ont certains PDF (factures Vercel) : « empreinte non
+// gardée », puis noter_fiche_lue refusait « empreinte inconnue ». Il est retiré de tout texte gardé (aucun autre changement).
+/** Copie sans caractère nul (pure). @param {any} v */
+export const sansNul = (v) => typeof v === 'string' ? v.replace(/\u0000/g, '') : Array.isArray(v) ? v.map(sansNul) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [sansNul(k), sansNul(x)])) : v;
 /** Fiche d'une pièce mise à jour (pure) : noms ajoutés (20 au plus), texte et montants de la dernière lecture. */
 export function fusionPiece(avant, lue, le) {
   const a = avant && typeof avant === 'object' && !Array.isArray(avant) ? avant : {};
@@ -518,9 +522,9 @@ export async function retenirEmpreintesLues(r, depot, le = new Date().toISOStrin
   await Promise.all(lues.map((x) => enFile(clePiece(x.empreinte), async () => {
     try {
       for (let essai = 0; essai < 3; essai++) {
-        await depot.etatEcrire(clePiece(x.empreinte), fusionPiece(await depot.etatLire(clePiece(x.empreinte)), x, le));
+        await depot.etatEcrire(clePiece(x.empreinte), sansNul(fusionPiece(await depot.etatLire(clePiece(x.empreinte)), x, le)));
         const relue = await depot.etatLire(clePiece(x.empreinte));
-        if (relue && Array.isArray(relue.noms) && relue.noms.includes(x.nom)) { gardees++; return; }
+        if (relue && Array.isArray(relue.noms) && relue.noms.includes(sansNul(x.nom))) { gardees++; return; }
       }
       erreurs.push(`${x.nom} : pas gardée (écritures en même temps)`);
     } catch (e) { erreurs.push(`${x.nom} : ${(e && /** @type {any} */ (e).message) || 'écriture impossible'}`); }

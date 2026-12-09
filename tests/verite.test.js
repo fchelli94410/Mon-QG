@@ -155,6 +155,17 @@ test('2e relecture 2 : pièces gardées en file d’attente puis relues ; deux l
   assert.equal(g._montants, undefined, 'champs internes jamais montrés');
 });
 
+test('D45 : un caractère nul dans le texte d’un PDF n’empêche plus de garder la pièce (jsonb le refuse)', async () => {
+  const d = depot();
+  const X = '3'.repeat(64);
+  const vu = [];
+  const m = { ...d.m, etatEcrire: async (k, v) => { vu.push(JSON.stringify(v)); return d.m.etatEcrire(k, v); } };
+  const r = await retenirEmpreintesLues({ nom: 'Vercel\u0000.pdf', empreinte: X, _texte: true, _montants: [24], _contextes: ['Total\u0000 $24.00'] }, m);
+  assert.equal(r.gardees, 1);
+  assert.ok(vu.length && vu.every((j) => !j.includes('\\u0000')), 'aucun caractère nul écrit');
+  assert.deepEqual(d.etat.get(clePiece(X)).contextes, ['Total $24.00']);
+});
+
 test('1re relecture 1 : lire_piece_jointe garde la pièce lue (texte, montants) ; une lecture en échec n’a pas d’empreinte', async () => {
   const buf = pdfTexte('Impot sur le revenu 2026 : Avance de janvier : 2 604,00 EUR et revenu fiscal 26 749 EUR');
   const d = depot();

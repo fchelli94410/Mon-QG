@@ -156,3 +156,18 @@ test('09/12 (D44) : lue sûrement sans case = « hors liste », hors du total s�
   assert.equal(r.total.hors_liste_nombre, 1); assert.equal(r.total.hors_liste_centimes, 549);
   assert.equal(r.lignes.find((l) => l.id === 'H3').etat, 'à vérifier', 'douteuse sans case : reste à vérifier');
 });
+
+test('09/12 (D45) : fichier suivi par deux outils, une fiche : un bien d’un autre outil ne contredit pas le dossier ; un bien de cet outil, si', async () => {
+  const { lignePiece } = await import('../api/_compta_pieces.js');
+  const v = { biens: [{ id: 'perso:justificatifs', nom: 'Justificatifs' }, { id: 'perso:declaration', nom: 'Déclaration' }], docs: {} };
+  const f = { id: 'T1', nom: 'tf.pdf', bien: 'perso:justificatifs' };
+  const autre = lignePiece(f, { type_doc: 'tf', bien: 'montevrain', confiance: 0.9, montant_centimes: 169800, erreur: null }, v);
+  assert.equal(autre.etat, 'hors liste', 'case de l’autre outil inconnue ici : lue, hors du total sûr');
+  assert.equal(autre.type_nom, null);
+  assert.equal(autre.bien, 'perso:justificatifs', 'bien du dossier, pas celui de l’autre outil');
+  const vCase = { ...v, docs: { 'perso:justificatifs': [{ id: 'tf', nom: 'Taxe foncière', freq: 'an' }] } };
+  assert.equal(lignePiece(f, { type_doc: 'tf', bien: 'montevrain', confiance: 0.9, erreur: null }, vCase).etat, 'fiche');
+  const ici = lignePiece(f, { type_doc: 'tf', bien: 'perso:declaration', confiance: 0.9, erreur: null }, v);
+  assert.equal(ici.etat, 'à vérifier');
+  assert.match(ici.a_verifier, /bien lu différent/);
+});

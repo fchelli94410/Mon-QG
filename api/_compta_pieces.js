@@ -41,27 +41,33 @@ export function lignePiece(f, fi, v) {
   // même tri que le taux des fiches (api/_pieces_taux.js › tauxFiches) : scan illisible compté à part, pas « sans fiche »
   if (fi && /^illisible/.test(String(fi.erreur || '')) && !/\(lecture lente|^illisible : trop gros/.test(String(fi.erreur))) return { ...base, etat: 'illisible', raison: String(fi.erreur).slice(0, 120) };
   if (!fi || fi.erreur) return { ...base, etat: 'sans fiche', raison: fi && fi.erreur ? String(fi.erreur).slice(0, 120) : 'pas encore lu' };
-  const bien = fi.bien || f.bien || null;
+  // 09/12 (D45) : un fichier suivi par deux outils (ex. taxe foncière de Montévrain, dans LMNP et dans perso) n'a qu'une fiche ;
+  // un bien lu qui n'est pas un bien de CET outil ne le contredit pas (ni « à vérifier », ni affiché) : le bien du dossier compte
+  const biensIci = ((v && v.biens) || []).map((/** @type {any} */ b) => b.id);
+  const bienLu = fi.bien && (!biensIci.length || biensIci.includes(fi.bien)) ? fi.bien : null;
+  const bien = bienLu || f.bien || null;
   // relecture du 08/12 : « à vérifier » si la lecture est peu sûre, si le fichier a changé depuis (critère de aRelire), ou si le
-  // bien lu contredit le dossier (même rejet que verdict) ; une fiche classée par l'utilisateur est sûre
+  // bien lu contredit le dossier (même rejet que verdict, sauf un bien d'un autre outil : D45) ; une fiche classée par l'utilisateur est sûre
   const raisons = [];
   if (!parUtilisateur(fi) && !(Number(fi.confiance) >= SEUIL_CONFIANCE)) raisons.push('lecture peu sûre');
   // essai en production du 08/12 : dates à comparer comme instants (formats différents entre la base et la liste), comme aRelire
   const t1 = Date.parse(String(fi.modifie || '')), t2 = Date.parse(String(f.modifie || ''));
   if (isFinite(t1) && isFinite(t2) && t1 !== t2) raisons.push('fichier changé depuis la lecture');
-  if (fi.bien && f.bien && fi.bien !== f.bien) raisons.push('bien lu différent du dossier');
+  if (bienLu && f.bien && bienLu !== f.bien) raisons.push('bien lu différent du dossier');
   const biens = (v && v.biens) || [], docs = (v && v.docs && bien && v.docs[bien]) || [];
   const doc = docs.find((/** @type {any} */ x) => x.id === fi.type_doc);
   // 09/12 (D44, accord de Franck du 09/12 1 h 21) : lecture sûre mais aucune case du catalogue = « hors liste » (ticket, contrat,
   // relevé non attendu) : lue, jamais « à vérifier », jamais dans le total sûr (compté à part) ; une fiche classée par l'utilisateur reste « fiche »
-  const horsListe = !raisons.length && !fi.type_doc && !parUtilisateur(fi);
+  // D45 (relecture 2e agent) : fiche d'un autre outil dont la case n'existe pas ici = « hors liste » aussi (jamais dans le total sûr)
+  const autreOutil = !!fi.bien && !bienLu;
+  const horsListe = !raisons.length && !parUtilisateur(fi) && (!fi.type_doc || (autreOutil && !doc));
   return {
     ...base, etat: raisons.length ? 'à vérifier' : horsListe ? 'hors liste' : 'fiche', ...(raisons.length ? { a_verifier: raisons.join(', ') } : {}),
     fournisseur: fi.fournisseur || null,
     montant_centimes: fi.montant_centimes == null ? null : Number(fi.montant_centimes),
     mois: moisDe(fi), periode: fi.periode || null, date_piece: fi.date_piece || null,
     bien, bien_nom: (biens.find((/** @type {any} */ b) => b.id === bien) || {}).nom || bien,
-    type_doc: fi.type_doc || null, type_nom: doc ? doc.nom : fi.type_doc || null,
+    type_doc: fi.type_doc || null, type_nom: doc ? doc.nom : autreOutil ? null : fi.type_doc || null,
     confiance: fi.confiance == null ? null : Number(fi.confiance)
   };
 }
