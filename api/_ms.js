@@ -148,7 +148,7 @@ export function toEvent(e) {
   } else {
     date = { start: utc(e.start), end: e.end ? utc(e.end) : null };
   }
-  return { id: `ms_${e.id}`, title: e.subject || 'Sans titre', type: 'Agenda', domain: '', date, archived: false, duration: null, source: 'outlook' };
+  return { id: `ms_${e.id}`, title: e.subject || 'Sans titre', type: 'Agenda', domain: '', date, archived: false, duration: null, source: 'outlook', lieu: (e.location && e.location.displayName) || null }; // lot 4 : le lieu, lu seulement (écran Agenda)
 }
 
 // Renvoie { events } ; { expired: true } si le jeton d'accès est périmé ; { error } si Outlook répond mal.
@@ -157,7 +157,7 @@ export async function getMsEvents(accessToken, startDate, endDate) {
   const start = typeof startDate === 'string' ? startDate : startDate.toISOString();
   const end = typeof endDate === 'string' ? endDate : endDate.toISOString();
   let url = `https://graph.microsoft.com/v1.0/me/calendarview?startDateTime=${encodeURIComponent(start)}&endDateTime=${encodeURIComponent(end)}`
-    + '&$top=100&$orderby=start/dateTime&$select=id,subject,start,end,isAllDay,isCancelled,categories';
+    + '&$top=100&$orderby=start/dateTime&$select=id,subject,start,end,isAllDay,isCancelled,categories,location';
   const events = [];
   try {
     for (let page = 0; url && page < 10; page++) {

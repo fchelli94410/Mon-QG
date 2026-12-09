@@ -146,3 +146,45 @@ body.v4 .feuille-fond { background: rgba(30, 25, 15, .28); }
   ::view-transition-old(fiche), ::view-transition-new(fiche) { animation: none !important; }
 }
 :root.reduit body.v4 .feuille.f4, :root.reduit .f4 *, :root.reduit .fiche4, :root.reduit .fiche4 * { animation: none !important; transition: none !important; }
+
+/* ---------- Lot 3 : J'attends (écran 08), fiche d'une attente (12) et d'une échéance (13), façon Things 3 (C66) ----------
+   Une ligne fine par attente (titre sur 2 lignes au plus, sous-ligne grise), rien d'écrit en gros ; le détail est dans la carte
+   dépliée (classes .pli / .p-* de v4.css) ou dans la fiche (mêmes groupes que la fiche d'une tâche). Bleu = action seulement. */
+.attends4 .titre { justify-content: space-between; padding: 6px 20px 0; font-size: 2rem; }
+.attends4 .titre .compteur { font: 400 1.294rem var(--police); color: var(--gris); font-variant-numeric: tabular-nums; }
+.a4 .ligne-info { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 20px 0; font-size: 0.941rem; line-height: 1.35; color: var(--gris); }
+.a4 .ligne-info.bleu { color: var(--accent); }
+.a4 .ligne-info svg.i { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.a4 .attends-liste { list-style: none; margin: 0; padding: 0; } /* pas de classe .liste : jour.js y brancherait son ancienne feuille */
+.attends4 .attente4 .tache-in { grid-template-columns: 24px 1fr auto; align-items: start; }
+.a4 .a-ic { display: grid; place-items: center; width: 24px; height: 22px; color: var(--accent); opacity: .8; }
+.a4 .a-ic svg.i { width: 18px; height: 18px; stroke-width: 1.8; }
+.attends4 .p-act.ligne-entiere { grid-column: 1 / -1; }
+.attends4 .attente4 .jours { padding-left: 10px; font-size: 0.941rem; line-height: 1.25; color: var(--gris); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.attends4 .attente4.ouverte .jours { display: none; }
+.a4 .tache .s .bleu { color: var(--accent); }
+.attends4 .attente4 .pli .p-note b, .attends4 .attente4 .pli .p-infos b { font-weight: 500; }
+.a4 .note-bas { margin: 0; padding: 14px 24px 0; font-size: 0.941rem; line-height: 1.4; color: var(--gris); }
+.attente-fiche .a-tete { grid-template-columns: 24px 1fr; }
+.attente-fiche .a-tete .a-ic { margin-top: 5px; }
+.attente-fiche .fiche-sous { margin: 6px max(20px, calc(50% - 300px)) 0 max(58px, calc(50% - 262px)); font-size: 1rem; line-height: 1.35; color: var(--gris); overflow-wrap: anywhere; }
+.attente-fiche > .puce { margin-left: max(58px, calc(50% - 262px)); }
+.a4 .histo { list-style: none; margin: 8px 20px 0; padding: 4px 16px; background: var(--surface); border-radius: 18px; box-shadow: var(--ombre); }
+.a4 .histo li { display: grid; grid-template-columns: 14px 1fr auto; gap: 10px; align-items: baseline; min-height: 40px; padding: 9px 0; font-size: 1rem; line-height: 1.3; }
+.a4 .histo li + li { border-top: .5px solid var(--filet); }
+.a4 .histo i { width: 8px; height: 8px; border-radius: 4px; background: var(--trait); align-self: center; }
+.a4 .histo li.a-venir i { background: none; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.a4 .histo li.a-venir span { color: var(--gris); }
+.a4 .histo small { font-size: 0.941rem; color: var(--gris); white-space: nowrap; }
+.a4 .rassure { display: flex; align-items: flex-start; gap: 8px; margin: 18px 24px 0; font-size: 0.941rem; line-height: 1.4; color: var(--gris); }
+.a4 .rassure svg.i { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.attente-fiche .btn-texte.large { display: flex; width: 100%; gap: 8px; margin-top: 4px; font-size: 1.118rem; }
+.attente-fiche .btn-texte.large svg.i { width: 20px; height: 20px; }
+.attente-fiche .continuer-choix .g-info { padding: 8px 4px 4px; }
+:root.grand .attends4 .titre { font-size: clamp(30px, 2rem, 44px); flex-wrap: wrap; }
+:root.grand .attente-fiche .fiche-sous, :root.grand .attente-fiche > .puce { margin-left: 20px; }
+:root.grand .a4 .histo li { grid-template-columns: 14px 1fr; }
+:root.grand .a4 .histo small { grid-column: 2; white-space: normal; }
+:root.contraste .a4 .histo { box-shadow: 0 0 0 1.5px var(--filet); }
+@media (prefers-contrast: more) { .a4 .histo { box-shadow: 0 0 0 1.5px var(--filet); } }
+:root.reduit .attente-fiche, :root.reduit .attente-fiche * { animation: none !important; transition: none !important; }

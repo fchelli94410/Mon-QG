@@ -1,0 +1,90 @@
+/* Mon QG — lot 4 de la refonte : écrans Agenda et « Une date » (public/agenda.js), d'après la maquette v4 validée le 08/12
+   (écrans 09 et 11). Mêmes règles que v4.css et pages-v4.css : tout sous .a4 ; tailles permises seulement (16, 19, 22, 26, 30,
+   34 pt = 0.941, 1.118, 1.294, 1.529, 1.765, 2 rem) ; bleu = accent, corail = retard seulement (lignes de tâches) ; filets fins
+   façon Things 3 / Fantastical, rien en gros sauf le titre de page. Contraste renforcé, sombre, texte agrandi et mouvement réduit
+   en bas du fichier (les couleurs viennent des variables de v4.css, déjà réglées pour ces modes). */
+
+.agenda4 .titre { justify-content: space-between; padding: 6px 20px 0; font-size: 2rem; }
+.agenda4 .titre .compteur { font: 400 1.118rem var(--police); color: var(--gris); font-variant-numeric: tabular-nums; }
+
+/* bandeau de la semaine : le mois, deux flèches fines, puis 7 jours (lettre, numéro, point des rendez-vous) */
+.agenda4 .sem-tete { display: flex; align-items: center; gap: 2px; padding: 14px 10px 0 20px; }
+.agenda4 .sem-mois { flex: 1; font-size: 0.941rem; color: var(--gris); }
+.agenda4 .sem-fl { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; color: var(--accent); }
+.agenda4 .sem-fl svg.i { width: 18px; height: 18px; stroke-width: 1.8; }
+.agenda4 .semaine { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 4px 14px 0; touch-action: pan-y; }
+.agenda4 .semaine .sj { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px; padding: 8px 0 10px; border-radius: 16px; color: var(--texte); }
+.agenda4 .semaine small { font-size: 0.941rem; color: var(--gris); }
+.agenda4 .semaine b { font: 600 1.118rem var(--police-titre); font-variant-numeric: tabular-nums; }
+.agenda4 .semaine i { width: 6px; height: 6px; border-radius: 3px; background: transparent; }
+.agenda4 .semaine i.on { background: var(--accent); }
+.agenda4 .semaine :is(.auj, .plein) { background: var(--accent-fond); color: #fff; box-shadow: 0 4px 12px rgba(var(--calque), .3); }
+.agenda4 .semaine :is(.auj, .plein) small { color: rgba(255, 255, 255, .88); }
+.agenda4 .semaine :is(.auj, .plein) i.on { background: #fff; }
+.agenda4 .semaine .ajd b { color: var(--accent); }
+.agenda4 .sq-semaine .sq { height: 66px; border-radius: 16px; }
+
+/* titre d'un jour dans la liste (touché : « Une date ») */
+.agenda4 .jour-t { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 24px 20px 10px; text-align: left; color: var(--texte); }
+.agenda4 .jour-t b { font: 600 1.118rem var(--police-titre); }
+.agenda4 .jour-t span { flex: 1; font-size: 0.941rem; color: var(--gris); }
+.agenda4 .jour-t .chev { align-self: center; }
+
+/* un rendez-vous : barre bleue, heure (durée dessous), titre (lieu dessous), filet fin entre deux */
+.agenda4 .evts { list-style: none; margin: 0; padding: 0; }
+.agenda4 .evt { position: relative; }
+.agenda4 .evt-in { display: grid; grid-template-columns: 4px 62px 1fr; column-gap: 12px; align-items: start; padding: 12px 16px; cursor: pointer; }
+.agenda4 .evt + .evt::before { content: ""; position: absolute; top: 0; left: 94px; right: 16px; border-top: .5px solid var(--filet); }
+.agenda4 .evt .barre { align-self: stretch; border-radius: 2px; background: var(--accent); }
+.agenda4 .evt .h { font: 500 1.118rem/1.22 var(--police); font-variant-numeric: tabular-nums; color: var(--texte); }
+.agenda4 .evt .h small, .agenda4 .evt-txt small { display: block; margin-top: 2px; font: 400 0.941rem/1.3 var(--police); color: var(--gris); }
+.agenda4 .evt-txt { min-width: 0; }
+.agenda4 .evt-txt b { display: block; font-size: 1.118rem; font-weight: 400; line-height: 1.22; overflow-wrap: anywhere; text-wrap: pretty; }
+.agenda4 .evt-pli { padding: 0 16px 14px 94px; background: transparent; }
+.agenda4 .evt.ouverte { background: var(--surface); box-shadow: inset 0 0 0 .5px var(--filet); border-radius: 12px; }
+.agenda4 .evt.ouverte + .evt::before, .agenda4 .evt.ouverte::before { border-top-color: transparent; }
+.agenda4 .evt-in:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.agenda4 a.p-lien { text-decoration: none; }
+
+/* « Une date » : la date en titre (26 pt), le compte dessous */
+.agenda4 .fiche-titre { margin: 0; padding: 18px 20px 0; font: 600 1.529rem/1.22 var(--police-titre); letter-spacing: -.01em; color: var(--texte); overflow-wrap: anywhere; }
+.agenda4 .fiche-titre:focus { outline: none; }
+.agenda4 .fiche-sous { margin: 0; padding: 6px 20px 0; font-size: 0.941rem; color: var(--gris); }
+.agenda4 .lien-bas { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 18px 20px 0; font-size: 0.941rem; color: var(--accent); text-decoration: none; }
+.agenda4 .lien-bas svg.i { width: 16px; height: 16px; }
+.agenda4 .lien-co { margin: 6px 20px 0; }
+
+:is(.agenda4 .evt-in, .agenda4 .jour-t, .agenda4 .semaine .sj:not(.auj):not(.plein), .agenda4 .sem-fl):active { background-image: linear-gradient(rgba(var(--calque), .10), rgba(var(--calque), .10)); }
+@media (hover: hover) { :is(.agenda4 .evt-in, .agenda4 .jour-t, .agenda4 .semaine .sj:not(.auj):not(.plein), .agenda4 .sem-fl):hover { background-image: linear-gradient(rgba(var(--calque), .06), rgba(var(--calque), .06)); } }
+
+/* contraste renforcé : filets et carte ouverte plus nets */
+:root.contraste .agenda4 .evt + .evt::before { border-top-width: 1px; }
+:root.contraste .agenda4 .evt.ouverte { box-shadow: inset 0 0 0 1.5px var(--filet); }
+@media (prefers-contrast: more) { .agenda4 .evt + .evt::before { border-top-width: 1px; } }
+/* sombre : la carte ouverte comme celle des tâches (relecture DA du 09/12) */
+:root.sombre body.v4 .agenda4 .evt.ouverte { background: #2C2C2E; }
+@media (prefers-color-scheme: dark) { :root:not(.clair) body.v4 .agenda4 .evt.ouverte { background: #2C2C2E; } }
+
+/* texte agrandi : l'heure passe au-dessus du titre, le bandeau garde ses 7 colonnes sans la lettre du jour */
+:root.grand .agenda4 .evt-in { grid-template-columns: 4px 1fr; }
+:root.grand .agenda4 .evt .h, :root.grand .agenda4 .evt-txt { grid-column: 2; }
+:root.grand .agenda4 .evt .h small { display: inline; margin-left: 8px; }
+:root.grand .agenda4 .evt + .evt::before { left: 32px; }
+:root.grand .agenda4 .evt-pli { padding-left: 32px; }
+:root.grand .agenda4 .semaine { gap: 2px; padding: 4px 8px 0; }
+:root.grand .agenda4 .semaine small { display: none; }
+:root.grand .agenda4 .jour-t { flex-wrap: wrap; }
+
+/* ordinateur : la page reste lisible au centre (ECR19, lot 8 pour les deux colonnes) */
+@media (min-width: 1000px) { .a4.agenda4 { max-width: 640px; margin-left: auto; margin-right: auto; } }
+
+@media (prefers-reduced-motion: reduce) { .agenda4 * { transition: none !important; animation: none !important; } }
+:root.reduit .agenda4 * { transition: none !important; animation: none !important; }
+
+/* relecture des captures (texte à 200 %, carte ouverte) : un nombre ne se coupe jamais ; rien n'est dit deux fois dans la carte */
+.agenda4 .titre .compteur, .agenda4 .jour-t span { white-space: nowrap; }
+:root.grand .agenda4 .titre { flex-wrap: wrap; row-gap: 2px; }
+:root.grand .agenda4 .titre .compteur { flex-basis: 100%; }
+:root.grand .agenda4 .jour-t span { flex: 1 0 100%; }
+:root.grand .agenda4 .jour-t .chev { display: none; }
+.agenda4 .evt.ouverte :is(.h small, .evt-txt small) { display: none; }

@@ -126,7 +126,7 @@ export function ouvrirFiche(li, o) {
   if (horsligne()) return;
   o.api('&vue=fiche&id=' + encodeURIComponent(id)).then((f) => {
     if (!ouverte || ouverte.sec !== sec) return;
-    if (f.renvoi) { fermerFiche({ focus: false }); o.actionsDe(li); return; } // relance, échéance : leur feuille (lot 3)
+    if (f.renvoi) { fermerFiche({ focus: false }); (o.ouvrirAttente || o.actionsDe)(li); return; } // relance, échéance : leur fiche (lot 3, public/attente.js)
     etat.f = f;
     const focus = document.activeElement && sec.contains(document.activeElement);
     rendre();
