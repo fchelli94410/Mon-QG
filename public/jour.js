@@ -232,9 +232,13 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
       const vieux = navigator.onLine === false ? dernierJour() : null;
       if (vieux) { etat.donnees = vieux.d; etat.cache = vieux.lu; montrer(vue, vieux.d); appliquerReglages(); return; }
     }
+    // G1 lot 4 : Agenda, Une date et J'attends déjà affichés restent ; sinon Réessayer et un retour à l'accueil (l'en-tête est caché en v4)
+    if (garder && (AGENDA.includes(vue) || vue === 'attends') && $(`#contenu .${vue === 'attends' ? 'attends4' : 'agenda4'}:not(.charge)`)) { appliquerReglages(); return; }
+    const v4 = vue === 'jour' || vue === 'faire' || vue === 'attends' || AGENDA.includes(vue);
     // DON1 : une réponse 503 qui dit ce qui manque est montrée seule, sans « Pas de réseau : »
-    $('#contenu').innerHTML = vue === 'jour' || vue === 'faire' || vue === 'attends' ? etatErreur(messageErreur(e)) : `<p class="vide-l" role="alert">${esc(messageErreur(e))}</p>`;
+    $('#contenu').innerHTML = v4 ? etatErreur(messageErreur(e)) + (vue === 'jour' ? '' : '<p class="vide-l"><button class="lien-b" data-accueil>Revenir à l’accueil</button></p>') : `<p class="vide-l" role="alert">${esc(messageErreur(e))}</p>`;
     document.querySelectorAll('#contenu [data-reessayer]').forEach((b) => { b.onclick = () => charger(vue); });
+    document.querySelectorAll('#contenu [data-accueil]').forEach((b) => { b.onclick = () => { window.scrollTo(0, 0); charger('jour'); }; });
     return;
   }
   const d = etat.donnees;
@@ -431,7 +435,7 @@ async function plusTard(li) {
   if (genre === 'echeance' || li.classList.contains('faite') || li.dataset.envoi) return;
   const auj = etat.donnees.aujourdhui, demain = demainReel();
   const avant = li.dataset.date || plusJours(auj, -retard);
-  if (avant >= demain) return; // rien ne changerait : jamais « Reporté à demain » pour rien
+  if (avant >= demain) { revenir(li); toast('Déjà prévue plus tard'); return; } // M1 lot 4 : rien ne change, la ligne glissée revient
   li.dataset.envoi = '1';
   const racine = li.closest('.a4');
   sortir(li);
