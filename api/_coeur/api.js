@@ -43,7 +43,8 @@ export const lecteurs = {
   projets: async () => (await import('./notion.js')).lireProjets(),
   idees: async () => (await import('./notion.js')).lireIdees(),
   ia: null, // tests : remplace l'appel au modèle qui comprend les phrases
-  rdv: undefined, cascade: /** @type {null | ((id: string, body: any) => Promise<any>)} */ (null) // tests : faux Graph de poserRendezVous (lot 2), faux _cascade.modifierItem (changement de dossier)
+  rdv: undefined, cascade: /** @type {null | ((id: string, body: any) => Promise<any>)} */ (null), // tests : faux Graph de poserRendezVous (lot 2), faux _cascade.modifierItem (changement de dossier)
+  outlook: /** @type {null | (() => Promise<any>)} */ (null) // tests : faux Outlook des réponses prêtes (lot 6 : lecture et réécriture du brouillon, jamais d'envoi)
 };
 
 // Rendez-vous Outlook du jour (ou de la semaine). Sans connexion Outlook (version de test), la liste est vide
@@ -235,6 +236,9 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   if (vue === 'attente') { const A = await import('./attenteVue.js'); return params.id ? A.vueFicheAttente(c, String(params.id), auj) : A.vueAttends(c, d, auj); } // lot 3 : J'attends, fiche d'une attente ou d'une échéance
   if (vue === 'dossiers4' || vue === 'dossier') { const D = await import('./dossiersCoeur.js'); return vue === 'dossier' ? D.vueDossier(c, String(params.id || ''), auj) : D.vueDossiers(c, auj); } // lot 5 : fiches du cœur, jamais Notion
   if (vue === 'fiche') return (await import('./ficheVue.js')).vueFiche(c, d, String(params.id || ''), auj, { projets: lecteurs.projets, nOubliePas: (await import('../_reglages_ecran.js')).nOubliePas() });
+  // lot 6 : Réponses prêtes (reponsesVue.js) et Fait tout seul (faitSeulVue.js), sans la file des questions
+  if (vue === 'reponses') return (await import('./reponsesVue.js')).vueReponses(c, d, auj, { outlook: lecteurs.outlook });
+  if (vue === 'faitseul') return (await import('./faitSeulVue.js')).vueFaitSeul(c, auj);
   // 04/12 (règles B, C, D) : le guichet vérifie chaque question ouverte (réponse déjà écrite → « Traité », doublons réunis)
   // puis la file est rangée par urgence ; UNE seule question est montrée, la suivante vient après la réponse.
   const file = ['notes', 'mois', 'metriques', 'programme', 'projets', 'dossiers', 'idees'].includes(vue) ? [] : await fileQuestions(c, d, { plan: true });
@@ -517,6 +521,9 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
     case 'comprendre': return (await import('./comprendreVue.js')).comprendrePhrase(String(a.texte || ''), auj, { ia: lecteurs.ia, fuseau: fuseauDe(a.fuseau), projets: lecteurs.projets });
     case 'dossier_tache': return (await import('./ligneInfos.js')).changerDossier(c, a.id, a.dossier_id || null, { modifier: lecteurs.cascade, nom: a.nom ? String(a.nom).slice(0, 120) : null });
     case 'dossier_fini': return (await import('./dossiersCoeur.js')).finir(c, String(a.id || '')); // lot 5 : M3, Annuler 4 s côté écran
+    // lot 6 : Réponses prêtes. « Modifier » réécrit le texte dans le brouillon Outlook (jamais d'envoi) ; « Pas de réponse » la retire de la liste
+    case 'reponse_modifier': return (await import('./reponsesVue.js')).modifierReponse(c, String(a.id || ''), String(a.texte || ''), { outlook: lecteurs.outlook, avant: typeof a.texte_avant === 'string' ? a.texte_avant : undefined });
+    case 'reponse_pas': return (await import('./reponsesVue.js')).pasDeReponse(c, String(a.id || ''), { annuler: !!a.annuler });
     default: return { ok: false, message: 'Action inconnue' };
   }
 }
