@@ -91,11 +91,12 @@
         cle: 'justifier', ic: 'tag', coul: 'ambre', onglet: 2,
         titre: `Justifier ${pl(nAj, 'ligne du relevé', 'lignes du relevé')}`,
         sous: aj.length && aDesMontants(aj) ? sommeTexte(ui, aj) : 'une ligne à la fois',
-        etapes: ['Ouvre l’onglet Comptes et choisis une ligne à justifier.', 'Retrouve la facture ou le ticket qui correspond (même date, même montant).', 'Touche « Déposer » ici pour l’ajouter.'],
+        etapes: ['Ouvre l’onglet Papiers, touche « dépenses sans papier » et choisis une ligne.', 'Retrouve la facture ou le ticket qui correspond (même date, même montant).', 'Touche « Déposer » ici pour l’ajouter.'],
       });
     }
     const q = tab(e.questions);
-    if (q.length) T.push({ cle: 'entrees', ic: 'mail', coul: 'violet', onglet: 2, titre: `${q.length > 1 ? 'Dire ce que sont' : 'Dire ce qu’est'} ${pl(q.length, 'entrée d’argent', 'entrées d’argent')}`, sous: aDesMontants(q) ? sommeTexte(ui, q) : 'une question à la fois' });
+    if (q.length) T.push({ cle: 'entrees', ic: 'mail', coul: 'violet', onglet: 2, titre: `${q.length > 1 ? 'Dire ce que sont' : 'Dire ce qu’est'} ${pl(q.length, 'entrée d’argent', 'entrées d’argent')}`, sous: aDesMontants(q) ? sommeTexte(ui, q) : 'une question à la fois',
+      etapes: ['Ouvre l’onglet Papiers : la liste est dans « Plus de détails » (Entrées d’argent à expliquer).', 'Dis à Claude ce qu’est chaque entrée (loyer, remboursement, virement entre tes comptes…).'] });
     const pa = tab(e.piecesAttendues);
     if (pa.length) T.push({ cle: 'pieces', ic: 'doc', coul: 'bleu', onglet: 2, titre: `Déposer ${pl(pa.length, 'papier d’entrée d’argent attendu', 'papiers d’entrées d’argent attendus')}`, sous: aDesMontants(pa) ? sommeTexte(ui, pa) : 'un papier par entrée' });
     const nl = tab(b.nonLus);

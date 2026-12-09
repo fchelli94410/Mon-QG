@@ -22,7 +22,7 @@ const chOk = (x = {}) => ({ an: AN, registre: 'Compta/LMNP 2040 - Registre.xlsx'
     { nom: 'Bien A', lignesRecettes: [{ source: 'Airbnb', objet: 'nuitées', montant: 100000, compte: true }, { source: 'Airbnb', objet: 'caution', montant: 50000, compte: false }], lignesCharges: [{ fournisseur: 'Airbnb', objet: 'commission', montant: 15000, traitement: 'Charge', date: `${AN}-02-01` }] },
     { nom: 'Bien B', lignesRecettes: [{ source: 'Booking', objet: 'séjours', montant: 80000, compte: true }], lignesCharges: [] }
   ], ...x });
-const papiersOk = { total: { manque: 0 }, a_verifier: [], a_classer: [], erreurs_lecture: [] };
+const papiersOk = { total: { manque: 0 }, manquants: [], banque: { moisManquants: [], aJustifier: [] }, a_verifier: [], a_classer: [], erreurs_lecture: [] };
 const par = (l, id) => l.find((e) => e.id === id);
 
 test('six étapes dans l’ordre, chacune avec un état et sa source', () => {
@@ -39,8 +39,8 @@ test('jamais un faux « fait » : source absente = à vérifier ; registre absen
   assert.equal(par(sans, 'ecritures').etat, ETATS.aVerifier);
   const abs = etapesBilan({ an: AN, auj: APRES, papiers: papiersOk, ch: { absent: true, registre: 'R.xlsx' } });
   assert.equal(par(abs, 'ecritures').etat, ETATS.bloque); assert.equal(par(abs, 'liasse').etat, ETATS.bloque); assert.equal(par(abs, 'depot').etat, ETATS.bloque);
-  const enCours = etapesBilan({ an: AN, auj: PENDANT, papiers: { total: { manque: 3 }, a_verifier: [{}], a_classer: [] }, ch: chOk(), signature: 'non signée' });
-  assert.equal(par(enCours, 'papiers').etat, ETATS.aFaire); assert.match(par(enCours, 'papiers').detail, /3 papiers manquants, 1 à vérifier/);
+  const enCours = etapesBilan({ an: AN, auj: PENDANT, papiers: { ...papiersOk, manquants: [{}, {}, {}], doublons: [{ statut: 'doublon possible' }] }, ch: chOk(), signature: 'non signée' });
+  assert.equal(par(enCours, 'papiers').etat, ETATS.aFaire); assert.match(par(enCours, 'papiers').detail, /3 papiers manquants, 1 doublon à trancher/);
   assert.equal(par(enCours, 'ecritures').etat, ETATS.aFaire); assert.equal(par(enCours, 'liasse').etat, ETATS.aFaire);
   assert.match(par(enCours, '2042cpro').detail, /5NA = 1 234,00 €/);
   assert.equal(par(enCours, 'depot').etat, ETATS.aFaire); assert.match(par(enCours, 'depot').detail, /n’envoie rien/);
@@ -85,17 +85,19 @@ test('loyers : registre (brut − commissions) contre récapitulatif au centime 
   const e = controleLoyers(chOk(), [{ an: String(AN), plateforme: 'Airbnb', bien: 'Bien A', lu: true, totalHistorique: 84999 }], biens);
   assert.equal(e.ecarts, 1); assert.equal(e.lignes.find((l) => l.plateforme === 'Airbnb').ecart, 1);
   const nl = controleLoyers(chOk(), [{ an: String(AN), plateforme: 'Booking', bien: 'Bien B', lu: false, raison: 'total absent' }], biens);
-  assert.match(nl.lignes.find((l) => l.plateforme === 'Booking').raison, /non lu : total absent/);
+  assert.match(nl.lignes.find((l) => l.plateforme === 'Booking').raison, /rangé mais pas lu : total absent/);
   assert.match(controleLoyers(chOk(), null, biens).lignes[0].raison, /pointage bancaire/);
 });
 
-test('documents : ops existantes ; année close ou feuille signée = rectification tracée avec motif (V6)', () => {
+test('documents : ops existantes ; feuille signée = rectification tracée avec motif (V6) ; année close non signée dite telle quelle', () => {
   const d = documentsBilan(AN, {});
   assert.equal(d.verrou, false); assert.equal(d.rectification, null);
   assert.ok(d.docs.some((x) => x.lien === `/api/home?op=planb&decl=lmnp&an=${AN}`));
   assert.ok(d.docs.every((x) => /^\/[^/\\]/.test(x.lien) && x.modifier));
   const c = documentsBilan(AN, { close: 'tout fourni' });
-  assert.equal(c.verrou, true); assert.match(c.rectification, /rectification tracée.*motif.*V6/);
+  assert.equal(c.verrou, false, 'année close sans signature : rien n’est verrouillé (api/_porte.js)');
+  assert.match(c.rectification, /close dans les réglages, mais pas encore signée.*sans motif/);
+  assert.match(documentsBilan(AN, { signee: true }).rectification, /rectification tracée.*motif.*V6/);
   assert.match(documentsBilan(AN, { signee: true }).rectification, /Feuille .* signée/);
 });
 
@@ -125,7 +127,7 @@ test('écran : étapes, tableau des amortissements, écart des loyers en rouge, 
   const b = await etatBilan('lmnp', new URLSearchParams(`an=${AN}`), deps);
   const h = vue({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: b }, ui);
   assert.match(h, /Parcours du bilan 2040/); assert.equal((h.match(/class="bc-n"/g) || []).length, 6);
-  assert.match(h, /Modification par rectification/);
+  assert.match(h, /pas encore signée dans Mon QG/); assert.doesNotMatch(h, /Modification par rectification/);
   assert.match(h, /Amortissements par appartement/); assert.match(h, /à reprendre/);
   assert.match(h, /class="bc-rouge">50,00 €/);
   assert.match(h, /data-lien="\/lmnp\?o=declaration"/); assert.match(h, /Modifier : /);
@@ -133,4 +135,58 @@ test('écran : étapes, tableau des amortissements, écart des loyers en rouge, 
   assert.match(vue({ id: 'lmnp' }, { annee: AN, _bilan: { _enCours: true } }, ui), /Lecture du registre/);
   assert.match(vue({ id: 'lmnp' }, { annee: AN, _bilan: { erreur: 'Connexion OneDrive indisponible' } }, ui), /Parcours indisponible/);
   assert.doesNotMatch(vue({ id: 'fci' }, { annee: AN }, ui), /data-bilan/);
+});
+
+// ——— Relecture du 09/12/2026 (G3, M1, M5, M6) ———
+test('G3 : année close non signée : jamais « rectification tracée … les outils demandent ce motif » (la porte ne verrouille qu’après signature)', () => {
+  const c = documentsBilan(AN, { close: 'tout fourni', signee: false });
+  assert.doesNotMatch(c.rectification, /demandent ce motif|rectification tracée :/);
+  assert.match(c.rectification, /les outils écrivent encore sans motif/);
+  const s = documentsBilan(AN, { close: 'tout fourni', signee: true });
+  assert.equal(s.verrou, true); assert.match(s.rectification, /Les outils de Claude .* demandent ce motif/);
+});
+
+test('M1 : l’étape « Papiers complets » compte exactement les 3 chiffres de l’onglet Papiers (même calcul, mêmes états)', async () => {
+  const { chiffresPapiers } = await import('../api/_compta_bilan.js');
+  require('../public/compta-papiers.js');
+  const listes = globalThis.ComptaVues.papiersListes;
+  const etats = [
+    {}, papiersOk,
+    { ...papiersOk, manquants: [{ document: 'Facture' }, { document: 'Quittance', debits: [{ cle: 'k1', date: '2040-01-02', montant: 5 }] }], banque: { moisManquants: ['2040-03', '2040-04'], comptesManquants: [{ compte: 'B1', mois: ['2040-03'] }], nonLus: [{ nom: 'r.pdf' }], generique: { mois: { '2040-05': { couvert: false, nonCouverts: ['B1', 'B2'] }, '2040-12': { couvert: false } } } }, calcule_le: '2040-11-02', doublons: [{ statut: 'doublon possible' }, { statut: 'doublon' }] },
+    { ...papiersOk, banque: { moisManquants: [], enRetard: [{ date: '2040-01-02', montant: 1, statut: 'à justifier' }, { date: '2040-01-03', montant: 1, statut: 'justifié' }] } },
+    { total: { manque: 0 }, manquants: [], banque: null, annee_close: 'tout fourni' },
+    { total: {}, manquants: [], banque: { moisManquants: [], aJustifier: [], voirLmnp: { aJustifier: 4 } } }
+  ];
+  for (const d of etats) {
+    const k = chiffresPapiers(d), L = listes({ id: 'lmnp' }, d);
+    assert.deepEqual([k.manquants, k.doublons, k.depenses], [L.manquants.n, L.doublons.n, L.depenses.n], JSON.stringify(d).slice(0, 80));
+  }
+  const l = etapesBilan({ an: AN, auj: APRES, papiers: etats[2], ch: chOk(), signature: 'signée' });
+  assert.equal(par(l, 'papiers').etat, ETATS.aFaire);
+  assert.match(par(l, 'papiers').detail, /6 papiers manquants, 1 doublon à trancher, 1 dépense sans papier/);
+  const vide = etapesBilan({ an: AN, auj: APRES, papiers: { total: { manque: 0 }, manquants: [] }, ch: chOk(), signature: 'signée' });
+  assert.equal(par(vide, 'papiers').etat, ETATS.aVerifier, 'relevés absents = à vérifier, jamais fait');
+  const close = etapesBilan({ an: AN, auj: APRES, papiers: etats[4], ch: chOk(), signature: 'signée', close: 'x' });
+  assert.equal(par(close, 'papiers').etat, ETATS.aVerifier); assert.match(par(close, 'papiers').detail, /Année close/);
+});
+
+test('M5 : récapitulatif rangé mais pas lu (avec ou sans appartement dit) ; pointage non lu quand les historiques manquent', async () => {
+  const biens = [{ nom: 'Bien B', nomCourt: 'Bien B' }];
+  const r = controleLoyers(chOk(), [{ an: String(AN), plateforme: 'Booking', lu: false, raison: 'PDF illisible', chemin: 'b.pdf' }], biens);
+  assert.match(r.lignes.find((l) => l.plateforme === 'Booking').raison, /rangé mais pas lu : PDF illisible/);
+  const deps = { at: 'j', auj: APRES, delaiMs: 1000, ce: { cleCopie: () => 'k', copieLue: async () => ({}), copieGardee: async () => true }, lmnp: { aujourdhuiParis: () => APRES },
+    config: { LMNP: { anneesCloses: {}, biens: [] }, PERSO: {}, CALENDRIER: {} }, chiffres: async () => chOk(), resume: () => papiersOk,
+    signature: async () => ({ signature: { etat: 'non signée' } }), archives: async () => ({ declarations: [] }) };
+  for (const etat of [async () => ({ pointage: null }), async () => ({ pointage: { juge: { entrees: {} } } })]) {
+    const b = await etatBilan('lmnp', new URLSearchParams(`an=${AN}`), { ...deps, etat });
+    assert.ok(b.loyers.lignes.every((l) => /pointage bancaire de l’année non lu/.test(l.raison)), 'jamais « pas encore rangé » sans pointage lu');
+  }
+});
+
+test('M6 : autre année que l’année en cours : la note « ces pages s’ouvrent sur l’année en cours » reste visible', () => {
+  const d = documentsBilan(AN, { anEnCours: AN + 1 });
+  assert.match(d.noteAnnee, new RegExp(`s’ouvrent sur l’année en cours \\(${AN + 1}\\) : choisis ${AN}`));
+  assert.equal(documentsBilan(AN, { anEnCours: AN }).noteAnnee, undefined);
+  const h = vue({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: { an: AN, etapes: [], documents: d } }, ui);
+  assert.match(h, /s’ouvrent sur l’année en cours/);
 });

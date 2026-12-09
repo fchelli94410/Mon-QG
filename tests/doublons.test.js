@@ -196,3 +196,11 @@ test('n° vu sur plus de 2 pièces du même fournisseur (n° client) : jamais un
   const m = D.doublonsParFiche(new Map([['A', f('A', '01')], ['B', f('B', '02')], ['C', f('C', '20')]]));
   assert.deepEqual([...m].map(([id, d]) => [id, d.signe]), [['B', null]]);
 });
+
+test('09/12 : réponse « doublon » de Franck : la question ne revient jamais sur l’autre papier', () => {
+  const f = (id, modifie) => ({ id, nom: `${id}.pdf`, bien: 'lmnp:x', fournisseur: 'EDF', montant_centimes: 5000, date_piece: '2026-03-10', type_doc: 'facture', confiance: 0.99, modifie });
+  const fiches = new Map([['A', f('A', '2026-03-11')], ['B', f('B', '2026-03-12')]]);
+  assert.deepEqual([...D.doublonsParFiche(fiches, {}).keys()], ['B']);
+  assert.deepEqual([...D.doublonsParFiche(fiches, { 'fic|B': 'doublon' }).keys()], [], 'B dit doublon : A gardé, plus de question');
+  assert.deepEqual([...D.doublonsParFiche(fiches, { 'fic|B': 'lehavre|facture' }).keys()], ['A'], 'B classé dans une case : B gardé (règle d’avant)');
+});

@@ -58,3 +58,9 @@ test('op compta-etat copie=1 : répond tout de suite, sans lire OneDrive, même 
   assert.equal(r.status, 200);
   assert.ok(r.corps && typeof r.corps === 'object');
 });
+
+test('09/12 : onglet de l’adresse par numéro (0 à 4) ou par nom (anciens favoris) ; inconnu = Accueil', () => {
+  const ongletDe = (o) => globalThis.ComptaOngletDe(o);
+  assert.deepEqual(['accueil', 'resultats', 'papiers', 'agenda', 'comptable', 'Papiers'].map(ongletDe), [0, 1, 2, 3, 4, 2]);
+  assert.deepEqual(['0', '3', '4', '5', '9', '-1', null, 'x'].map(ongletDe), [0, 3, 4, 4, 4, 0, 0, 0]);
+});

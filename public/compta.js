@@ -7,6 +7,9 @@
   const VUES = ['accueil', 'bilan', 'papiers', 'agenda', 'comptable']; // D60 (Franck, 09/12) : onglet Comptes retiré (son contenu utile est dans Papiers), Résultats en 2e
   const SOUS = ['Année ', 'Résultats ', 'Papiers ', 'À faire et échéances', 'Bilan comptable '];
   const COULEURS = ['#2463CF', '#6D5BD0', '#C2410C', '#2E9E62', '#0F766E', '#9A6212'];
+  // Onglet de l'adresse (?o=) : numéro 0 à 4, ou nom (anciens favoris et liens : accueil, resultats, papiers, agenda, comptable).
+  const NOMS_ONGLETS = ['accueil', 'resultats', 'papiers', 'agenda', 'comptable'];
+  const ongletDe = (o) => { const s = String(o == null ? '' : o).trim().toLowerCase(); const i = NOMS_ONGLETS.indexOf(s); return i >= 0 ? i : Math.min(4, Math.max(0, Number(s) || 0)); };
   const initiales = (nom) => String(nom || '?').split(/\s+/).filter(Boolean).map((m) => m[0]).join('').slice(0, 3).toUpperCase();
 
   /** Page complète (pure, testée) : entites = [{id, nom}], ent = id choisi, onglet = 0..4 (VUES), d = état reçu (ou null pendant le chargement). */
@@ -30,12 +33,13 @@
   }
 
   racine.ComptaPage = page;
-  if (typeof module !== 'undefined') module.exports = { page, initiales };
+  racine.ComptaOngletDe = ongletDe;
+  if (typeof module !== 'undefined') module.exports = { page, initiales, ongletDe };
   if (typeof document === 'undefined') return;
 
   const app = document.getElementById('app');
   const q = new URLSearchParams(location.search);
-  let entites = [], ent = q.get('e') || 'lmnp', onglet = Math.min(4, Math.max(0, Number(q.get('o')) || 0)), menu = false;
+  let entites = [], ent = q.get('e') || 'lmnp', onglet = ongletDe(q.get('o')), menu = false;
   const an = Number(q.get('an')) || Number(new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 4)); // année à l'heure de Paris, comme le serveur
   const cache = {};
   const photos = {}, photoVive = {}; // état des lieux de la 1re page (D53), location meublée seulement

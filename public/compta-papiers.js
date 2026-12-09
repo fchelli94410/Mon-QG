@@ -119,6 +119,7 @@
     const vl = bq.voirLmnp && typeof bq.voirLmnp === 'object' && nb(bq.voirLmnp.aJustifier) != null ? bq.voirLmnp : null;
     const ailleurs = aj && !aj.length && vl ? vl.aJustifier : null; // perso : débits jugés avec la location meublée
     return {
+      close: !b && !!d.annee_close, // année close : relevés plus jugés (banque: null), affiché « année close » et non « à vérifier »
       manquants: { n: nManquants, cases: cases || [], releves, malLus, banqueConnue, casesConnues: !!cases },
       doublons: { n: dbl ? dbl.length : null, liste: dbl || [] },
       depenses: { n: ailleurs != null ? ailleurs : aj ? aj.length : null, liste: aj || [], ailleurs, voirLmnp: vl },
@@ -129,7 +130,12 @@
   // ——— Décisions possibles ici (valeurs déjà acceptées par les routes existantes ; rien d'autre n'est envoyé).
   const CLE_LMNP = /^[^|]+\|20\d\d-\d\d-\d\d\|\d+,\d\d(\|r\d{1,2})?$/; // api/_lmnp_decisions.js › deciderPointage
   const CLE_SOC = /^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d$/; // api/_gestion.js › decisionGestionValide (débit d'une société)
-  const DECISIONS = { perso: 'perso', sansfacture: 'sans facture : pas besoin de facture (dit sur la page Compta)', doublon: 'doublon', pasdoublon: 'ignore' };
+  // Relecture du 09/12 (G1) : « Non, 2 papiers différents » n'envoie RIEN. Aucune valeur ne veut dire « pas un doublon » : « ignore »
+  // = « pas un document à suivre », vaut pour toutes les années et apprend une règle qui écarte tous les papiers du fournisseur
+  // (api/_boite_arrivee.js › regleDepuisDecision). « doublon » : ce fichier seul, cette année, rien appris (api/_lmnp.js › decisionValide).
+  const DECISIONS = { perso: 'perso', sansfacture: 'sans facture : pas besoin de facture (dit sur la page Compta)', doublon: 'doublon' };
+  const PAS_DOUBLON = 'Pas un doublon : rien n’est enregistré ici. Dis-le à Claude, ou garde les deux papiers.';
+  racine.ComptaVues.papiersPasDoublon = PAS_DOUBLON;
   racine.ComptaVues.papiersDecisions = DECISIONS;
 
   const bouton = (ent, an, cle, cleDec, texte) => `<span class="pill" data-pap-dec="${cleDec}" data-pap-ent="${ent}" data-pap-an="${an}" data-pap-cle="${cle}" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">${texte}</span>`;
@@ -178,7 +184,7 @@
       const carte = (titre, nom, dossier, lien) => `<div style="flex:1;min-width:0;background:#F7F8FA;border-radius:10px;padding:8px 10px"><div class="s">${titre}</div><div class="t" style="word-break:break-word">${nom ? esc(sansExt(nom)) : 'nom non lu'}</div><div class="s">${dossier ? esc(dossier) + ' · ' : ''}${info || 'montant et date à vérifier'}${lien ? ' · ' + lien : ''}</div></div>`;
       const cle = /^fic\|/.test(String(x.cle || '')) ? String(x.cle) : '';
       const actions = cle && an
-        ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${bouton(esc(ent.id || ''), an, esc(cle), 'doublon', 'Oui, c’est le même')}${bouton(esc(ent.id || ''), an, esc(cle), 'pasdoublon', 'Non, 2 papiers différents')}</div>`
+        ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${bouton(esc(ent.id || ''), an, esc(cle), 'doublon', 'Oui, c’est le même')}<span class="pill" data-pap-non="1" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">Non, 2 papiers différents</span></div>`
         : `<div class="s" style="margin-top:6px">réponse à donner dans l’ancienne page : <span class="pill" data-action="ancien" style="padding:4px 10px;font-size:12px">ouvrir</span></div>`;
       h += `<div class="mt" style="display:block"><div style="display:flex;gap:8px">${carte('Papier 1', x.fichier, x.dossier, a)}${carte('Papier 2', nomB, x.doublon_de && x.doublon_de.dossier, b)}</div><div class="s" style="margin-top:8px">Est-ce le même papier ?</div>${actions}<div class="s pap-err" style="color:#B3442B"></div></div>`;
     }
@@ -389,7 +395,7 @@
     // Les 3 chiffres : chacun ouvre sa liste.
     const L = listes(ent, d);
     const ouvert = racine.ComptaVues._papOuvert || null;
-    const val = (n) => (n == null ? 'à vérifier' : String(n));
+    const val = (n) => (n == null ? (L.close ? 'année close' : 'à vérifier') : String(n));
     const coul = (n, c) => (n == null ? '#6B7280' : n > 0 ? c : C.vert[1]);
     const tuiles = [
       ['manquants', L.manquants.n, 'papiers manquants', 'papiers attendus pas encore reçus, relevés de banque compris', C.rouge[1], 'ajouter le papier'],
@@ -398,8 +404,10 @@
     ];
     const au = d.calcule_le ? `<span class="chip" style="font-size:12px;padding:5px 10px">au ${esc(ui.jm(d.calcule_le))}</span>` : '';
     h += `<div class="h"><span>À faire sur cette page</span>${au}</div>`;
-    h += `<div class="pap3">${tuiles.map(([k, n, lib, def, c, act]) => `<div class="pap-c${ouvert === k ? ' on' : ''}" data-pap="${k}" role="button" tabindex="0"><b style="color:${coul(n, c)}">${esc(val(n))}</b><span class="t">${lib}</span><span class="s">${def}</span><span class="pap-a">${n ? act + ' ›' : n === 0 ? 'rien à faire' : 'état à vérifier'}</span></div>`).join('')}</div>`;
-    h += '<div class="note" style="padding:6px 4px 0">Touche un chiffre pour voir sa liste. En dehors de ces 3 listes, rien d’autre à faire ici : ajouter un papier (Scanner, Déposer) ou en chercher un.</div>';
+    h += `<div class="pap3">${tuiles.map(([k, n, lib, def, c, act]) => `<div class="pap-c${ouvert === k ? ' on' : ''}" data-pap="${k}" role="button" tabindex="0"><b style="color:${coul(n, c)}">${esc(val(n))}</b><span class="t">${lib}</span><span class="s">${def}</span><span class="pap-a">${n ? act + ' ›' : n === 0 ? 'rien à faire' : L.close ? 'plus rien n’est demandé' : 'état à vérifier'}</span></div>`).join('')}</div>`;
+    // M8 (relecture du 09/12) : les entrées d'argent à expliquer (envoyées ici par l'Agenda) sont dites, avec la façon d'y répondre
+    const nq = liste(((d.banque && d.banque.entrees) || {}).questions).length;
+    h += `<div class="note" style="padding:6px 4px 0">Touche un chiffre pour voir sa liste. ${nq ? `Aussi : ${nq > 1 ? `${nq} entrées d’argent à expliquer` : '1 entrée d’argent à expliquer'} (liste dans « Plus de détails ») : dis à Claude ce que c’est.` : 'En dehors de ces 3 listes, rien d’autre à faire ici : ajouter un papier (Scanner, Déposer) ou en chercher un.'}</div>`;
 
     const titres = { manquants: 'Papiers manquants', doublons: 'Doublons à trancher', depenses: 'Dépenses sans papier' };
     const corps = { manquants: () => vueManquants(L, d, ui), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };
@@ -432,6 +440,8 @@
       if (!t || !t.closest) return;
       const tuile = t.closest('[data-pap]');
       if (tuile) { montrerListe(tuile.getAttribute('data-pap')); return; }
+      const non = t.closest('[data-pap-non]');
+      if (non) { const e = non.closest('.mt') && non.closest('.mt').querySelector('.pap-err'); if (e) { e.style.color = '#6B7280'; e.textContent = PAS_DOUBLON; } return; }
       const b = t.closest('[data-pap-dec]');
       if (!b || b.dataset.papEnCours) return;
       const cleDec = b.getAttribute('data-pap-dec');
@@ -446,7 +456,7 @@
         b.dataset.papEtat = 'confirmer';
         b.textContent = `Confirmer : ${b.dataset.papTexte}`;
         b.style.background = '#1A1C21'; b.style.color = '#fff';
-        if (err) err.textContent = '';
+        if (err) { err.textContent = ''; err.style.color = ''; }
         return;
       }
       // 2e clic : envoi par la route existante, puis la page se recharge.

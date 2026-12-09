@@ -106,7 +106,7 @@ test('papiers lmnp : recherche, gestes, 3 chiffres égaux à leurs listes', () =
   const db = listeDe(h, 'doublons');
   assert.match(db, /op=pieces-ouvrir&amp;id=ID1|op=pieces-ouvrir&id=ID1/);
   assert.match(db, /data-pap-dec="doublon"[^>]*data-pap-cle="fic\|ID1"/);
-  assert.match(db, /data-pap-dec="pasdoublon"/);
+  assert.doesNotMatch(db, /data-pap-dec="pasdoublon"/); assert.match(db, /data-pap-non="1"[^>]*>Non, 2 papiers différents/);
   assert.ok(!db.includes('>Z<'), 'doublon sûr (déjà compté une fois) non montré');
   assert.match(h, /data-pap-liste="manquants" hidden/, 'listes fermées au départ');
 });
@@ -215,4 +215,31 @@ test('liste ouverte gardée au nouveau rendu (relecture en direct)', () => {
     assert.match(h, /data-pap-liste="depenses">/);
     assert.match(h, /data-pap-liste="manquants" hidden/);
   } finally { globalThis.ComptaVues._papOuvert = null; }
+});
+
+// ——— Relecture du 09/12/2026 (G1, M8, année close) ———
+test('G1 : « Non, 2 papiers différents » n’envoie rien (jamais « ignore », qui écarte tous les papiers du fournisseur, toutes années)', () => {
+  const dec = globalThis.ComptaVues.papiersDecisions;
+  assert.ok(!Object.values(dec).includes('ignore'), 'aucune décision « ignore » envoyée depuis /compta');
+  assert.equal(dec.pasdoublon, undefined);
+  assert.equal(dec.doublon, 'doublon');
+  assert.match(globalThis.ComptaVues.papiersPasDoublon, /rien n’est enregistré ici\. Dis-le à Claude, ou garde les deux/);
+});
+
+test('G1 : « doublon » ne fait apprendre aucune règle fournisseur et ne vaut que pour son année', async () => {
+  const { regleDepuisDecision } = await import('../api/_boite_arrivee.js');
+  const { decisionsCorrigees, decisionValide } = await import('../api/_lmnp.js');
+  const fiche = { bien: 'lmnp:x', fournisseur: 'EDF' };
+  assert.equal(regleDepuisDecision('fic|ABCD', 'doublon', fiche), null);
+  assert.ok(regleDepuisDecision('fic|ABCD', 'ignore', fiche), 'ignore, lui, apprend une règle (raison du retrait)');
+  assert.equal(decisionValide('fic|ABCD', 'doublon'), true);
+  assert.equal(decisionsCorrigees({}, [{ 'fic|ABCD': 'doublon' }])['fic|ABCD'], undefined, 'pas recopié sur les autres années');
+});
+
+test('M8 : entrées d’argent à expliquer dites sous les 3 chiffres (l’Agenda y envoie) ; année close au lieu de « à vérifier »', () => {
+  const h = texte(papiers({ id: 'lmnp' }, { ...LMNP }, ui));
+  assert.match(h, /Aussi : 2 entrées d’argent à expliquer \(liste dans « Plus de détails »\) : dis à Claude ce que c’est/);
+  assert.doesNotMatch(h, /rien d’autre à faire ici/);
+  const c = papiers({ id: 'lmnp' }, { annee: 2025, annee_close: 'tout fourni', total: { manque: 0 }, manquants: [], banque: null }, ui);
+  assert.equal(tuile(c, 'manquants'), 'année close'); assert.equal(tuile(c, 'depenses'), 'année close');
 });

@@ -2,7 +2,8 @@
 // 6 étapes (papiers complets, écritures, amortissements, liasse 2031/2033, 2042 C PRO, dépôt), chacune « fait », « à faire »,
 // « bloqué » ou « à vérifier » avec la source lue qui le prouve ; le tableau des amortissements par appartement ; le contrôle des
 // loyers du registre contre les récapitulatifs des plateformes ; les documents à éditer (pages et opérations EXISTANTES) et la
-// façon de les modifier (année close ou feuille signée : rectification tracée avec motif, règle V6 de api/_porte.js).
+// façon de les modifier (feuille signée : rectification tracée avec motif, règle V6 de api/_porte.js ; année close mais pas signée :
+// dit tel quel, les outils écrivent encore sans motif).
 // Rien n'est recalculé ici : chiffres du moteur (chiffresLMNP, etatLMNP de api/_lmnp.js), seules des comparaisons et des sommes
 // de lignes lues. Source absente ou douteuse = « à vérifier », jamais un faux « fait ». Montants en centimes.
 // Branché par une ligne dans api/_compta_etat.js (vue=comptable). Fonctions pures testées : tests/compta-bilan-comptable.test.js.
@@ -20,6 +21,49 @@ const dateValide = (/** @type {any} */ d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d
 const etape = (id, titre, etat, detail, source) => ({ id, titre, etat, detail, source });
 
 /**
+ * Les 3 chiffres de l'onglet Papiers (relecture du 09/12, M1) : MÊME calcul que public/compta-papiers.js › papiersListes (le
+ * navigateur ne peut pas importer ce fichier serveur, et inversement) ; tests/compta-bilan-comptable.test.js compare les deux sur
+ * les mêmes états. d = résumé etat_lmnp (resumeEtatLMNP). null = donnée absente (« à vérifier », jamais 0).
+ *  - manquants : cases du catalogue en manque sans débit + relevés manquants (banque.comptesManquants, un par compte et par mois ;
+ *    banque.moisManquants sans compte nommé ; mois fini non couvert de banque.generique.mois) + relevés mal lus (banque.nonLus) ;
+ *  - doublons : d.doublons au statut « doublon possible » ; - depenses : débits du relevé à justifier.
+ * @param {any} d
+ */
+export function chiffresPapiers(d) {
+  d = d && typeof d === 'object' ? d : {};
+  const liste = (/** @type {any} */ v) => (Array.isArray(v) ? v : []);
+  const b = d.banque && typeof d.banque === 'object' ? d.banque : null, bq = b || {};
+  const cases = Array.isArray(d.manquants) ? d.manquants.filter((m) => m && !liste(m.debits).length) : null;
+  const nommes = new Set(); let releves = 0;
+  for (const c of liste(bq.comptesManquants)) { if (!c || !c.compte) continue; for (const k of liste(c.mois)) { releves++; nommes.add(k); } }
+  for (const k of liste(bq.moisManquants)) if (!nommes.has(k)) { releves++; nommes.add(k); }
+  const gm = bq.generique && bq.generique.mois && typeof bq.generique.mois === 'object' ? bq.generique.mois : {};
+  const lu = String(d.calcule_le || bq.maj || ''), ref = /^\d{4}-\d{2}-\d{2}/.test(lu) ? new Date(lu) : new Date();
+  for (const k of Object.keys(gm).filter((x) => /^\d{4}-\d{2}$/.test(x)).sort()) {
+    const g = gm[k];
+    if (!g || g.couvert !== false || nommes.has(k) || new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)), 1) > ref) continue;
+    releves += Math.max(1, liste(g.nonCouverts).filter(Boolean).length);
+  }
+  const malLus = liste(bq.nonLus).filter(Boolean).length;
+  const manquants = cases && b && Array.isArray(bq.moisManquants) ? cases.length + releves + malLus : null;
+  const doublons = Array.isArray(d.doublons) ? d.doublons.filter((x) => x && x.statut === 'doublon possible').length : (d.total && typeof d.total === 'object' ? 0 : null);
+  const ligne = (/** @type {any} */ x) => (Array.isArray(x) ? { date: x[0], montant: x[1], libelle: x[2] || '', compte: '' } : x && typeof x === 'object' ? x : null);
+  const lignes = (/** @type {any} */ a) => (Array.isArray(a) ? a.map(ligne).filter((x) => x && x.date) : []);
+  let aj = null;
+  if (Array.isArray(bq.aJustifier)) aj = lignes(bq.aJustifier).filter((x) => !x.sens || x.sens === 'debit').length;
+  else {
+    const vus = new Set();
+    for (const m of liste(d.manquants)) for (const x of lignes(m && m.debits)) vus.add(x.cle || `${x.compte}|${x.date}|${x.montant}|${x.libelle}`);
+    if (vus.size) aj = vus.size;
+    else if (Array.isArray(bq.enRetard)) aj = lignes(bq.enRetard).filter((x) => !x.statut || x.statut === 'à justifier').length;
+    else aj = Object.keys(bq).length ? 0 : null;
+  }
+  const vl = bq.voirLmnp && typeof bq.voirLmnp === 'object' && typeof bq.voirLmnp.aJustifier === 'number' ? bq.voirLmnp.aJustifier : null;
+  const depenses = aj === 0 && vl != null ? vl : aj;
+  return { manquants, doublons, depenses, close: !b && !!d.annee_close };
+}
+
+/**
  * Les 6 étapes. Entrées toutes LUES (aucune n'est devinée) :
  * @param {{ an: number, auj: string, close?: any, papiers?: any, papiersErreur?: string|null, ch?: any, chErreur?: string|null,
  *   signature?: string|null, c2042?: any, preuve?: any, archives?: any, archivesErreur?: string|null, registreChemin?: string }} o
@@ -32,17 +76,20 @@ const etape = (id, titre, etat, detail, source) => ({ id, titre, etat, detail, s
 export function etapesBilan({ an, auj, close = null, papiers = null, papiersErreur = null, ch = null, chErreur = null, signature = null, c2042 = null, preuve = null, archives = null, archivesErreur = null, registreChemin = '' }) {
   const enCours = String(auj) < `${an + 1}-01-01`; // l'année n'est pas finie : écritures et liasse ne peuvent pas être finales
   const out = [];
-  // 1. Papiers complets : écran « Papiers » (etat_lmnp), mêmes cases
+  // 1. Papiers complets : les 3 chiffres de l'onglet Papiers (chiffresPapiers, même calcul), donnée absente = « à vérifier »
   {
-    const src = 'etat_lmnp (onglet Papiers) : papiers manquants, à vérifier, à classer';
+    const src = 'etat_lmnp : les 3 chiffres de l’onglet Papiers (papiers manquants, relevés compris ; doublons à trancher ; dépenses sans papier)';
     if (!papiers) out.push(etape('papiers', 'Papiers complets', ETATS.aVerifier, `État des papiers non lu${papiersErreur ? ` (${papiersErreur})` : ''} : réessaie dans une minute.`, src));
     else {
-      const t = papiers.total || {}, m = Number(t.manque) || 0, v = (papiers.a_verifier || []).length, c = (papiers.a_classer || []).length;
+      const k = chiffresPapiers(papiers);
       const pannes = [...(papiers.erreurs_lecture || []), ...(papiers.sources_non_lues || [])];
+      const absents = [k.manquants == null ? 'papiers manquants' : '', k.doublons == null ? 'doublons' : '', k.depenses == null ? 'dépenses sans papier' : ''].filter(Boolean);
+      const aFaire = [k.manquants ? `${pluriel(k.manquants, 'papier')} manquant${k.manquants > 1 ? 's' : ''}` : '', k.doublons ? `${pluriel(k.doublons, 'doublon')} à trancher` : '', k.depenses ? `${pluriel(k.depenses, 'dépense')} sans papier` : ''].filter(Boolean);
       if (pannes.length) out.push(etape('papiers', 'Papiers complets', ETATS.aVerifier, `Lecture incomplète (${pannes.length} source${pannes.length > 1 ? 's' : ''} non lue${pannes.length > 1 ? 's' : ''}) : ${pannes.slice(0, 2).join(' ; ')}`, src));
-      else if (typeof t.manque !== 'number') out.push(etape('papiers', 'Papiers complets', ETATS.aVerifier, 'Nombre de papiers manquants absent de l’état lu.', src));
-      else if (m || v || c) out.push(etape('papiers', 'Papiers complets', ETATS.aFaire, [m ? pluriel(m, 'papier') + ' manquant' + (m > 1 ? 's' : '') : '', v ? `${v} à vérifier` : '', c ? `${c} à classer` : ''].filter(Boolean).join(', ') + '.', src));
-      else out.push(etape('papiers', 'Papiers complets', ETATS.fait, 'Aucun papier manquant, à vérifier ou à classer.', src));
+      else if (aFaire.length) out.push(etape('papiers', 'Papiers complets', ETATS.aFaire, aFaire.join(', ') + (absents.length ? ` ; à vérifier : ${absents.join(', ')}` : '') + '.', src));
+      else if (absents.length && k.close) out.push(etape('papiers', 'Papiers complets', ETATS.aVerifier, `Année close dans les réglages : relevés et papiers ne sont plus demandés ; non recomptés (${absents.join(', ')}).`, src));
+      else if (absents.length) out.push(etape('papiers', 'Papiers complets', ETATS.aVerifier, `État non reçu : ${absents.join(', ')}.`, src));
+      else out.push(etape('papiers', 'Papiers complets', ETATS.fait, 'Aucun papier manquant, aucun doublon à trancher, aucune dépense sans papier.', src));
     }
   }
   // 2. Écritures : registre de l'année (onglets Recettes, Charges), lu et contrôlé par le moteur
@@ -188,6 +235,7 @@ export function controleLoyers(ch, historiques, biens = []) {
     }
   }
   const an = String(ch.an), lus = (historiques || []).filter((h) => h && String(h.an) === an);
+  const sansBien = lus.filter((h) => !h.lu && !h.bien); // rangé mais pas lu, appartement non dit : jamais « pas encore rangé » (M5)
   const lignes = [];
   for (const x of reg.values()) {
     const net = x.brut - x.commissions;
@@ -197,7 +245,8 @@ export function controleLoyers(ch, historiques, biens = []) {
     if (lu) {
       const ecart = net - lu.totalHistorique;
       lignes.push({ ...base, recapitulatif: lu.totalHistorique, ecart, etat: Math.abs(ecart) <= TOLERANCE_EUROS_CENTIMES ? 'ok' : 'ecart', fichier: lu.chemin });
-    } else if (h.length) lignes.push({ ...base, recapitulatif: null, ecart: null, etat: 'non vérifié', raison: `récapitulatif rangé mais non lu : ${h[0].raison || 'illisible'}`, fichier: h[0].chemin });
+    } else if (h.length) lignes.push({ ...base, recapitulatif: null, ecart: null, etat: 'non vérifié', raison: `récapitulatif rangé mais pas lu : ${h[0].raison || 'illisible'}`, fichier: h[0].chemin });
+    else if (sansBien.some((y) => y.plateforme === x.plateforme)) { const y = sansBien.find((z) => z.plateforme === x.plateforme); lignes.push({ ...base, recapitulatif: null, ecart: null, etat: 'non vérifié', raison: `récapitulatif rangé mais pas lu : ${y.raison || 'appartement du fichier introuvable'}`, fichier: y.chemin }); }
     else lignes.push({ ...base, recapitulatif: null, ecart: null, etat: 'non vérifié', raison: historiques ? `récapitulatif pas encore rangé (nom attendu : « ${an} - ${x.plateforme} - Historique des versements », dossier de l’appartement)` : 'pointage bancaire de l’année non lu : récapitulatifs non relus' });
   }
   // récapitulatif lu sans aucune ligne de cette plateforme au registre : écart = tout le récapitulatif
@@ -210,12 +259,13 @@ export function controleLoyers(ch, historiques, biens = []) {
 
 /**
  * Documents à éditer (pages et opérations EXISTANTES de Mon QG, rien de nouveau côté serveur) et façon de les modifier.
- * verrou = année close (config/lmnp.json › anneesCloses) ou feuille signée : toute modification = rectification tracée (V6).
- * @param {number} an @param {{ close?: any, signee?: boolean, registre?: string }} o
+ * verrou = feuille signée (signature:lmnp:AAAA, seule clé lue par api/_porte.js) : toute modification = rectification tracée (V6).
+ * Année close dans les réglages (anneesCloses) sans signature : rien n'est verrouillé, l'écran le dit.
+ * @param {number} an @param {{ close?: any, signee?: boolean, registre?: string, anEnCours?: number|null }} o
  */
-export function documentsBilan(an, { close = null, signee = false, registre = '' } = {}) {
+export function documentsBilan(an, { close = null, signee = false, registre = '', anEnCours = null } = {}) {
   const a = encodeURIComponent(String(an));
-  const verrou = !!close || !!signee;
+  const verrou = !!signee; // seule la signature verrouille (api/_porte.js › verrouPeriode lit signature:lmnp:AAAA) ; anneesCloses n'est pas lu par la porte
   const docs = [
     { etape: 'papiers', titre: 'Papiers de l’année', detail: 'Ce qui manque, à vérifier, à classer', lien: '/lmnp', modifier: 'Ajouter le papier (bouton « + » de l’accueil) ou le ranger dans son dossier OneDrive ; le classer : onglet Papiers' },
     { etape: 'ecritures', titre: 'Registre et écritures', detail: 'Loyers, dépenses, achats à amortir', lien: '/lmnp?o=chiffres', modifier: `Registre OneDrive${registre ? ` « ${registre.split('/').pop()} »` : ''} (onglets Recettes, Charges), ou demander à Claude (outil ajouter_charge_lmnp)` },
@@ -226,8 +276,13 @@ export function documentsBilan(an, { close = null, signee = false, registre = ''
     { etape: 'depot', titre: 'Plan B (mode d’emploi manuel)', detail: 'Cases et pièces en un fichier, utilisable sans Mon QG', lien: `/api/home?op=planb&decl=lmnp&an=${a}`, modifier: 'Téléchargé à la demande, toujours à jour du registre' },
     { etape: 'depot', titre: 'Tableau d’avancement de l’année', detail: 'Où en est chaque déclaration', lien: '/suivi', modifier: 'Lecture seule' }
   ];
-  const rectification = verrou ? `${close ? `Année ${an} close` : `Feuille ${an} signée`} : toute modification est une rectification tracée : une nouvelle version avec un motif écrit (10 caractères au moins), l’ancienne reste visible (règle V6). Les outils de Claude (ajouter_charge_lmnp, maj_report_lmnp, decider_lmnp) demandent ce motif.` : null;
-  return { docs, verrou, rectification, absents: ['FEC de la location meublée : pas encore édité par Mon QG (le cabinet le fournissait jusqu’à son dernier exercice)'] };
+  // Relecture du 09/12 (G3) : ce que fait VRAIMENT la porte d'écriture (api/_porte.js, règle V6) : verrou après la signature seulement.
+  const rectification = signee
+    ? `Feuille ${an} signée : toute modification est une rectification tracée : une nouvelle version avec un motif écrit (10 caractères au moins), l’ancienne reste visible (règle V6). Les outils de Claude (ajouter_charge_lmnp, maj_report_lmnp, decider_lmnp) demandent ce motif.`
+    : close ? `Année ${an} close dans les réglages, mais pas encore signée dans Mon QG : les outils écrivent encore sans motif ni rectification tracée (le verrou V6 ne vient qu’avec la signature de la feuille de contrôle).` : null;
+  // M6 : /lmnp ne lit pas l'année dans son adresse (public/lmnp.js) : ses pages s'ouvrent sur l'année en cours
+  const noteAnnee = anEnCours != null && Number(anEnCours) !== Number(an) ? `Ces pages s’ouvrent sur l’année en cours (${anEnCours}) : choisis ${an} en haut de chacune. Le plan B, lui, est celui de ${an}.` : null;
+  return { docs, verrou, rectification, ...(noteAnnee ? { noteAnnee } : {}), absents: ['FEC de la location meublée : pas encore édité par Mon QG (le cabinet le fournissait jusqu’à son dernier exercice)'] };
 }
 
 /** Délai de lecture : au-delà, la source est « à vérifier » (la fonction du serveur est coupée à 55 s, api/_lib.js avantCoupure). */
@@ -267,14 +322,16 @@ export async function etatBilan(s, q, deps = {}) {
   try { archives = await avecDelai((deps.archives || (async () => (await import('./_declaration_archives.js')).archivesIR(at, an, { calendrier: cfg.CALENDRIER, aujourdhui: auj })))(), ms); } catch (e) { archivesErreur = String(/** @type {any} */ (e).message || e); }
   const persoAn = cfg.PERSO && cfg.PERSO[`annee${an}`];
   const preuve = (cfg.LMNP.preuvesDepot || {})[String(an)] || null;
-  const historiques = etat && etat.pointage && etat.pointage.juge && etat.pointage.juge.entrees ? etat.pointage.juge.entrees.historiques || [] : null;
+  // null = pointage non lu (« pointage non lu ») ; [] seulement si le pointage a été lu et ne cite aucun récapitulatif (M5)
+  const ent = etat && etat.pointage && etat.pointage.juge && etat.pointage.juge.entrees;
+  const historiques = ent && Array.isArray(ent.historiques) ? ent.historiques : null;
   const chOk = ch && !ch.absent ? ch : null;
   const out = {
     entite: s, an, close: close ? String(close) : null, lu_le: (chOk && chOk.maj) || null,
     etapes: etapesBilan({ an, auj, close, papiers, papiersErreur, ch, chErreur, signature, c2042: persoAn && persoAn.cases2042, preuve, archives, archivesErreur }),
     amortissements: chOk ? tableauAmortissements(chOk, cfg.LMNP.cumulOuverture) : null,
     loyers: chOk ? controleLoyers(chOk, historiques, cfg.LMNP.biens || []) : null,
-    documents: documentsBilan(an, { close, signee: signature === 'signée', registre: (ch && ch.registre) || '' })
+    documents: documentsBilan(an, { close, signee: signature === 'signée', registre: (ch && ch.registre) || '', anEnCours: Number(auj.slice(0, 4)) })
   };
   const complet = chOk && etat && !chErreur && !papiersErreur && !(chOk.sourcesNonLues || []).length;
   if (complet) await ce.copieGardee(cle, out);

@@ -80,7 +80,10 @@ export function doublonsParFiche(fiches, decisions = {}, fichiers = new Map()) {
   if (!fiches || !fiches.size) return out;
   const t = (f) => { const x = Date.parse(String(f.modifie || '')); return isFinite(x) ? x : Infinity; };
   // celle qui remplit une case passe devant : classée par Franck, nom rangé, fiche sûre ; l'âge en dernier
-  const rang = (f) => (decisions[`fic|${f.id}`] ? 4 : 0) + (NOM_RANGE.test(String(f.nom || '')) ? 2 : 0) + (f.type_doc && Number(f.confiance) >= SEUIL_CONFIANCE ? 1 : 0);
+  // 09/12 (relecture /compta, G1) : un fichier que Franck a dit « doublon » n'est jamais celui qu'on garde (sinon l'autre papier
+  // devenait à son tour « doublon possible » de lui : la question revenait sur l'autre fichier)
+  const estDoublon = (f) => decisions[`fic|${f.id}`] === 'doublon';
+  const rang = (f) => (decisions[`fic|${f.id}`] && !estDoublon(f) ? 4 : 0) + (NOM_RANGE.test(String(f.nom || '')) ? 2 : 0) + (f.type_doc && Number(f.confiance) >= SEUIL_CONFIANCE ? 1 : 0);
   const liste = [...fiches.values()].filter(utilisable).sort((a, b) => rang(b) - rang(a) || t(a) - t(b) || String(a.id).localeCompare(String(b.id)));
   // n° présent sur plus de 2 pièces du même fournisseur : n° client, de compte ou de réservation, jamais un signe
   const vus = new Map();
@@ -88,7 +91,7 @@ export function doublonsParFiche(fiches, decisions = {}, fichiers = new Map()) {
   const gardes = [];
   for (const f of liste) {
     const o = decisions[`fic|${f.id}`] ? null : gardes.find((x) => memePiece(x, f));
-    if (!o) { gardes.push(f); continue; }
+    if (!o) { if (!estDoublon(f)) gardes.push(f); continue; }
     const par = memePiece(o, f), communs = new Set([...numeros(f.nom)].filter((n) => (vus.get(normFournisseur(f.fournisseur) + '|' + n) || 0) > 2));
     const signe = origineCommune({ ...o, ...(fichiers.get(o.id) || {}) }, { ...f, ...(fichiers.get(f.id) || {}) }, par, communs);
     out.set(f.id, { de: o.id, par, retire: signe === 'meme contenu', signe });
