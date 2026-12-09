@@ -8,9 +8,9 @@ import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { jourParis, ajouterJours } from '../api/_coeur/dates.js';
 import { reponsesPretes } from '../api/_coeur/accueilVue.js';
-import { vueReponses, modifierReponse, pasDeReponse, texteReponse, remplacerReponse, liensPrets } from '../api/_coeur/reponsesVue.js';
+import { vueReponses, modifierReponse, pasDeReponse, texteReponse, remplacerReponse, liensPrets, blocRe } from '../api/_coeur/reponsesVue.js';
 import { vueFaitSeul, ligneLisible, titreJour } from '../api/_coeur/faitSeulVue.js';
-import { enHtml } from '../api/_coeur/relanceBrouillon.js';
+import { enHtml, policeBrouillon } from '../api/_coeur/relanceBrouillon.js';
 import { pageReponses, quandCourt } from '../public/reponses.js';
 import { pageFaitSeul } from '../public/faitseul.js';
 import { aSavoir, infosDe, garderVues } from '../public/asavoir.js';
@@ -124,6 +124,48 @@ test('R-U5 Modifier : seul le bloc de la réponse change, la signature et l’hi
   assert.match((await modifierReponse(m.c, 'b1', 'x', { outlook: m.out.fab })).message, /déjà partie/);
 });
 
+test('R-U8 relecture : le bloc est repéré par sa classe, la police vient des réglages (rien en dur) ; Outlook changé entre-temps = refus', async () => {
+  const src = lire('api/_coeur/reponsesVue.js') + lire('public/reponses.js');
+  assert.ok(!/Gothic|12pt/.test(src), 'aucune police écrite dans le code du lot');
+  assert.match(enHtml('a'), /^<div class="monqg-reponse"/);
+  // une autre personne, une autre police : écrit et relu pareil ; sans police : la classe suffit
+  const autre = policeBrouillon('Ma Police (test) 11,5');
+  assert.equal(autre.style, "font-family:'Ma Police (test)',sans-serif;font-size:11.5pt");
+  const re = blocRe(autre);
+  assert.equal(re.exec(`<body><div style="${autre.style}">x<br>y</div><br></body>`)[2], 'x<br>y', 'ancien brouillon sans classe, reconnu par la police réglée (échappée)');
+  assert.equal(blocRe(policeBrouillon('')).exec('<body><div class="monqg-reponse">z</div><br>')[2], 'z');
+  assert.equal(blocRe(policeBrouillon('')).exec('<body><div style="font-size:12pt">z</div><br>'), null);
+  assert.deepEqual(policeBrouillon('x"><script> 12'), { famille: '', taille: '', style: '' }, 'police douteuse refusée');
+  assert.equal(texteReponse('<body><div class="monqg-reponse">a</div ><div>b</div><br>'), null, 'des blocs dans la réponse : refusé');
+  // texte_avant : Franck a changé la réponse dans Outlook pendant qu'elle était ouverte à l'écran
+  const m = await monde({ b1: { tache: 't1', titre: 'A' } }, [tache('t1')], { b1: brouillon('Bonjour,\n\nTexte changé dans Outlook.') });
+  const r = await modifierReponse(m.c, 'b1', 'Mon nouveau texte', { outlook: m.out.fab, avant: 'Bonjour,\n\nTexte vu à l’écran.' });
+  assert.equal(r.ok, false);
+  assert.match(r.message, /Changée dans Outlook entre-temps/);
+  assert.deepEqual(m.out.appels.map(([v]) => v), ['GET'], 'rien n’est réécrit');
+  assert.equal((await modifierReponse(m.c, 'b1', 'Mon nouveau texte', { outlook: m.out.fab, avant: 'Bonjour,\n\nTexte changé dans Outlook.' })).ok, true, 'même texte : écrit');
+  assert.match(lire('public/reponses.js'), /texte_avant: avant/);
+  assert.match(lire('api/_coeur/api.js'), /avant: typeof a\.texte_avant === 'string'/);
+});
+
+test('R-U9 relecture : au-delà de 20, le compteur dit tout (même nombre que l’accueil) et la page dit « 20 sur 25 montrées » ; réponse vide dite comme vide', async () => {
+  const liens = {}, taches = [], messages = {};
+  for (let i = 0; i < 25; i++) { const k = `b${String(i).padStart(2, '0')}`; liens[k] = { tache: 't' + i, titre: 'R' + i, cree: `2026-01-01T00:00:${String(i).padStart(2, '0')}Z` }; taches.push(tache('t' + i)); messages[k] = brouillon('Texte ' + i); }
+  const m = await monde(liens, taches, messages);
+  const v = await m.vue();
+  assert.equal(v.reponses.length, 20);
+  assert.equal(v.total, 25);
+  assert.equal(v.total, reponsesPretes(await m.base.etats('brouillon:'), taches));
+  const html = pageReponses(v);
+  assert.match(html, /data-compteur[^>]*>25<\/span>/);
+  assert.match(html, /20 sur 25 montrées/);
+  const vide = pageReponses({ aujourdhui: AUJ, total: 1, reponses: [{ id: 'v', titre: 'T', lu: true, modifiable: true, reponse: '' }] });
+  assert.ok(!/changée dans Outlook/.test(vide) && /La réponse est vide/.test(vide));
+  assert.match(lire('public/reponses.js'), /if \(!li\.isConnected\)/, 'Annuler après un retour sur l’appli relit la page');
+  assert.match(lire('public/jour.js'), /const enSaisie = \(\) => !!document\.querySelector\('#contenu \.rp-modif:not\(\[hidden\]\)'\)/);
+  assert.equal((lire('public/jour.js').match(/!enSaisie\(\)/g) || []).length, 2, 'ni « online » ni le retour sur l’appli ne redessinent pendant la saisie');
+});
+
 test('R-U6 Pas de réponse : la ligne sort de la liste et du compteur, « Annuler » la remet ; tâche et brouillon intacts', async () => {
   const m = await monde({ b1: { tache: 't1', titre: 'A', cree: 'x' } }, [tache('t1')], { b1: brouillon('Bonjour') });
   const r = await pasDeReponse(m.c, 'b1');
@@ -205,6 +247,8 @@ test('F-U2 DON1 : journal illisible = null et une phrase, jamais une liste vide 
   assert.equal(v.jours, null);
   assert.match(v.manque[0].texte, /je n’arrive pas/);
   assert.equal(ligneLisible(h('z', `${AUJ}T09:00:00Z`, { apres: { objet: 'x', preuves: [{ texte: 'y', lien: 'javascript:alert(1)' }] } })).lien, null);
+  const nul = ligneLisible(h('n', `${AUJ}T09:00:00Z`, { apres: { objet: 'x', preuves: [null, { texte: 'ok' }] } }));
+  assert.deepEqual(nul.details.slice(0, 1), ['ok'], 'une preuve null ne fait plus planter la vue');
 });
 
 test('F-E1 écran : coche verte, heure, « Annuler » sur chaque ligne ; carte avec la preuve ; « ? » si illisible', () => {
@@ -218,6 +262,10 @@ test('F-E1 écran : coche verte, heure, « Annuler » sur chaque ligne ; carte a
   assert.match(ko, /class="compteur mot"[^>]*>\?<\/span>/);
   assert.match(ko, /je n’arrive pas à lire/);
   assert.match(pageFaitSeul({ jours: [], total: 0 }), /Rien ces 7 derniers jours/);
+  const mail = pageFaitSeul({ aujourdhui: AUJ, total: 1, jours: [{ cle: AUJ, titre: 'Aujourd’hui', lignes: [{ id: 'm', titre: 'T', heure: '09:00', details: [], lien: 'https://outlook.office365.com/owa/?ItemID=AAMk&exvsurl=1' }] }] });
+  assert.match(mail, /<button class="auto-lien" data-preuve="https:\/\/outlook\.office365\.com/, 'preuve mail : ouverte dans l’appli Outlook (o.mail), jamais Outlook web');
+  assert.ok(!/<a class="auto-lien" href="https:\/\/outlook/.test(mail));
+  assert.match(lire('public/faitseul.js'), /o\.mail\(preuve\.dataset\.preuve\)/);
   assert.match(lire('public/faitseul.js'), /action: 'annuler_fait_seul'/, 'Annuler = la même action qu’avant (REL2)');
 });
 

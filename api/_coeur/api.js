@@ -515,7 +515,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
     case 'comprendre': return (await import('./comprendreVue.js')).comprendrePhrase(String(a.texte || ''), auj, { ia: lecteurs.ia, fuseau: fuseauDe(a.fuseau), projets: lecteurs.projets });
     case 'dossier_tache': return (await import('./ligneInfos.js')).changerDossier(c, a.id, a.dossier_id || null, { modifier: lecteurs.cascade, nom: a.nom ? String(a.nom).slice(0, 120) : null });
     // lot 6 : Réponses prêtes. « Modifier » réécrit le texte dans le brouillon Outlook (jamais d'envoi) ; « Pas de réponse » la retire de la liste
-    case 'reponse_modifier': return (await import('./reponsesVue.js')).modifierReponse(c, String(a.id || ''), String(a.texte || ''), { outlook: lecteurs.outlook });
+    case 'reponse_modifier': return (await import('./reponsesVue.js')).modifierReponse(c, String(a.id || ''), String(a.texte || ''), { outlook: lecteurs.outlook, avant: typeof a.texte_avant === 'string' ? a.texte_avant : undefined });
     case 'reponse_pas': return (await import('./reponsesVue.js')).pasDeReponse(c, String(a.id || ''), { annuler: !!a.annuler });
     default: return { ok: false, message: 'Action inconnue' };
   }

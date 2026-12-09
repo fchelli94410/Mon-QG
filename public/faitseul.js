@@ -8,13 +8,15 @@ import { ic, tete6, pied6, squelette6 } from './reponses.js?v=1';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 const surLien = (u) => (/^https?:\/\//i.test(String(u || '')) ? String(u) : null);
+// un mail Outlook s'ouvre dans l'appli Outlook (MAI1, o.mail de jour.js), jamais dans Outlook web
+const lienOutlook = (u) => /^https:\/\/(outlook\.(office365|office|live)\.com|[^/]*\.outlook\.com)\//i.test(String(u || ''));
 
 function ligneAuto(l) {
   const lien = surLien(l.lien);
   return `<li class="auto" data-fs="${esc(l.id)}">`
     + `<button class="auto-corps" aria-expanded="false">${ic('ok')}<span class="auto-txt"><span class="t">${esc(l.titre)}</span>${l.sous ? `<span class="s">${esc(l.sous)}</span>` : ''}</span></button>`
     + `<span class="droite"><span class="h">${esc(l.heure || '')}</span><button class="defaire" data-defaire aria-label="${esc(`Annuler : ${l.titre}${l.sous ? `, ${l.sous}` : ''}`)}">Annuler</button></span>`
-    + `<div class="auto-pli" hidden>${(l.details || []).map((x) => `<p>${esc(x)}</p>`).join('')}${lien ? `<a class="auto-lien" href="${esc(lien)}" target="_blank" rel="noopener">${ic('lien')}Voir la preuve</a>` : ''}</div>`
+    + `<div class="auto-pli" hidden>${(l.details || []).map((x) => `<p>${esc(x)}</p>`).join('')}${lien ? (lienOutlook(lien) ? `<button class="auto-lien" data-preuve="${esc(lien)}">${ic('lien')}Voir la preuve</button>` : `<a class="auto-lien" href="${esc(lien)}" target="_blank" rel="noopener">${ic('lien')}Voir la preuve</a>`) : ''}</div>`
     + '</li>';
 }
 
@@ -44,7 +46,7 @@ function compter(racine) {
 
 /**
  * @param {HTMLElement} racine la page (.faitseul6)
- * @param {{ action: Function, toast: Function }} o outils de jour.js
+ * @param {{ action: Function, toast: Function, mail?: Function }} o outils de jour.js
  */
 export function brancherFaitSeul(racine, o) {
   if (!racine || racine.dataset.branche) return;
@@ -58,6 +60,8 @@ export function brancherFaitSeul(racine, o) {
       corps.setAttribute('aria-expanded', String(ouvrir)); li.classList.toggle('ouverte', ouvrir); li.querySelector('.auto-pli').hidden = !ouvrir;
       return;
     }
+    const preuve = e.target.closest('[data-preuve]');
+    if (preuve) { if (o.mail) o.mail(preuve.dataset.preuve); return; }
     const b = e.target.closest('[data-defaire]');
     if (!b || b.disabled || li.classList.contains('annulee')) return; // un seul envoi par appui
     b.disabled = true;

@@ -3,10 +3,24 @@
 // dans la même conversation que le mail d'origine si on la trouve, sinon en nouveau mail. Century Gothic 12.
 // Quand Franck l'envoie, le tri voit le mail dans « Éléments envoyés » et compte la relance tout seul.
 
+import { createRequire } from 'node:module';
 import { PRENOM, NOM_COMPLET, RE_REPERES_MOI } from '../_config.js';
 const G = 'https://graph.microsoft.com/v1.0';
 const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-export const enHtml = (t) => `<div style="font-family:'Century Gothic',sans-serif;font-size:12pt">${esc(t).replace(/\n/g, '<br>')}</div><br>`;
+// Lot 6 (relecture) : la police des brouillons vient de config/organisation.json › police (« Nom 12 »), jamais du code.
+// Le bloc porte aussi la classe « monqg-reponse » : l'écran Réponses prêtes le retrouve sans dépendre de la police.
+const req = createRequire(import.meta.url);
+const ORGA = req('../../config/organisation.json');
+/** « Century Gothic 12 » → { famille, taille, style } ; vide si aucune police n'est réglée. @param {string} [police] */
+export function policeBrouillon(police) {
+  const m = /^\s*(.*?[^\d\s])\s+(\d+(?:[.,]\d+)?)\s*$/.exec(String(police || ''));
+  if (!m || /['"<>;{}]/.test(m[1])) return { famille: '', taille: '', style: '' };
+  const taille = m[2].replace(',', '.');
+  return { famille: m[1], taille, style: `font-family:'${m[1]}',sans-serif;font-size:${taille}pt` };
+}
+export const POLICE_BROUILLON = policeBrouillon(ORGA.police);
+export const CLASSE_REPONSE = 'monqg-reponse';
+export const enHtml = (t, p = POLICE_BROUILLON) => `<div class="${CLASSE_REPONSE}"${p.style ? ` style="${p.style}"` : ''}>${esc(t).replace(/\n/g, '<br>')}</div><br>`;
 const MOI = RE_REPERES_MOI; // 07/12 (T13) : repères d'adresse lus dans config/profil.json
 
 const STYLE = `Tu écris une RELANCE au nom de ${NOM_COMPLET}, dans SON style (il ne doit pas sonner comme une IA) :

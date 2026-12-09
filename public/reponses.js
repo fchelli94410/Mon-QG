@@ -41,9 +41,10 @@ function ligneReponse(r, auj) {
   const de = r.de || 'Mail reçu';
   const objet = r.objet || r.titre || 'Sans objet';
   const extrait = r.en_bref || (r.lu ? '' : 'Texte pas lu pour l’instant.');
-  const reponse = r.reponse
+  const vide = r.modifiable && !String(r.reponse || '').trim(); // réponse vide : rien n'a été changé dans Outlook
+  const reponse = r.reponse && !vide
     ? `<div class="apercu" data-texte>${paragraphes(r.reponse)}</div>`
-    : `<div class="apercu pas-lu-r"><small>Ta réponse</small><p>${esc(r.apercu || (r.lu ? 'Elle a été changée dans Outlook : ouvre le brouillon pour la lire.' : 'Outlook ne l’a pas encore donnée : ouvre le brouillon pour la lire.'))}</p></div>`;
+    : `<div class="apercu pas-lu-r"><small>Ta réponse</small><p>${esc(vide ? 'La réponse est vide : touche « Modifier » pour l’écrire.' : r.apercu || (r.lu ? 'Elle a été changée dans Outlook : ouvre le brouillon pour la lire.' : 'Outlook ne l’a pas encore donnée : ouvre le brouillon pour la lire.'))}</p></div>`;
   return `<li class="rp" data-id="${esc(r.id)}">`
     + `<button class="rp-ligne" aria-expanded="false"><span class="rp-haut"><span class="rp-de">${esc(de)}</span><span class="rp-h">${esc(quandCourt(r.recu_le || r.cree, auj))}</span></span>`
     + `<span class="rp-objet">${esc(objet)}</span>${extrait ? `<span class="rp-extrait">${esc(extrait)}</span>` : ''}</button>`
@@ -74,15 +75,16 @@ export const pied6 = '<div class="tirer" aria-hidden="true"><span class="roue"><
 export function pageReponses(d) {
   d = d || {};
   const l = Array.isArray(d.reponses) ? d.reponses : null;
-  const n = l ? l.length : null;
+  const n = l ? (Number.isFinite(d.total) ? Number(d.total) : l.length) : null; // toutes les réponses prêtes, même au-delà des 20 montrées
+  const plus = l && n > l.length ? `<p class="p6-note">${l.length} sur ${n} montrées : les plus anciennes d’abord.</p>` : '';
   const corps = l === null
     ? '<div class="carte"><p class="pas-lu">Je n’arrive pas à lire les réponses prêtes pour l’instant.</p></div>'
     : l.length ? `<div class="carte p6-liste"><ul class="rp-liste" aria-label="Réponses prêtes">${l.map((r) => ligneReponse(r, d.aujourdhui)).join('')}</ul></div>`
       : `<div class="carte"><div class="tout-fait p6-vide">${ic('mail')}<b>Aucune réponse prête</b><p>Quand Mon QG prépare la réponse à un mail, elle arrive ici.</p></div></div>`;
-  return `<div class="a4 p6 reponses6" data-aujourdhui="${esc(d.aujourdhui || '')}">${tete6()}`
+  return `<div class="a4 p6 reponses6" data-aujourdhui="${esc(d.aujourdhui || '')}" data-total="${n == null ? '' : n}">${tete6()}`
     + `<h1 class="titre"><span>Réponses prêtes</span><span class="compteur" data-compteur aria-label="${esc(n == null ? 'nombre inconnu' : `${n} ${pluriel(n, 'réponse')}`)}">${esc(chiffre(n))}</span></h1>`
     + '<p class="sous-titre">Mon QG les a préparées. C’est toi qui envoies.</p>'
-    + manques(d.manque) + corps + pied6 + '</div>';
+    + manques(d.manque) + corps + plus + pied6 + '</div>';
 }
 
 /** Chargement : la forme de la page en gris pâle, sans aucun chiffre. */
@@ -95,7 +97,8 @@ export const squeletteReponses = () => squelette6('reponses6', 200);
 
 // ---------- Gestes ----------
 function compteur(racine) {
-  const n = racine.querySelectorAll('.rp:not(.partie)').length;
+  const tot = racine.dataset.total, parties = racine.querySelectorAll('.rp.partie').length;
+  const n = (tot ? Number(tot) : racine.querySelectorAll('.rp').length) - parties;
   const c = racine.querySelector('[data-compteur]');
   if (c && c.textContent !== '?') { c.textContent = String(n); c.setAttribute('aria-label', `${n} ${pluriel(n, 'réponse')}`); }
 }
@@ -110,7 +113,7 @@ function basculer(li, ouvrir) {
 
 /**
  * @param {HTMLElement} racine la page (.reponses6)
- * @param {{ action: Function, toast: Function, mail?: Function, DUREE_ANNULER?: number }} o outils de jour.js
+ * @param {{ action: Function, toast: Function, mail?: Function, charger?: Function, DUREE_ANNULER?: number }} o outils de jour.js
  * @param {any} d la vue « reponses » affichée (texte et lien de chaque réponse)
  */
 export function brancherReponses(racine, o, d) {
@@ -138,7 +141,8 @@ export function brancherReponses(racine, o, d) {
       const t = texte.value.trim();
       if (!t) { o.toast('La réponse est vide'); return; }
       garder.disabled = true;
-      const r = await o.action({ action: 'reponse_modifier', id, texte: t }, null);
+      const avant = ((racine.__donnees || []).find((x) => x.id === id) || {}).reponse;
+      const r = await o.action({ action: 'reponse_modifier', id, texte: t, ...(typeof avant === 'string' ? { texte_avant: avant } : {}) }, null);
       garder.disabled = false;
       if (!r || r.ok === false) { if (r && r.message) o.toast(r.message); return; }
       if (r.horsligne) { o.toast('Pas de réseau : la modification partira à son retour'); return; }
@@ -158,6 +162,7 @@ export function brancherReponses(racine, o, d) {
       o.toast('Retirée. Le brouillon reste dans Outlook.', async () => {
         const r = await envoi; // l'annulation part après le retrait, jamais avant
         if (r && r.ok !== false) await o.action({ action: 'reponse_pas', id, annuler: true }, null);
+        if (!li.isConnected) { if (o.charger) o.charger('reponses', { garder: true }); return; } // la page a été redessinée entre-temps
         remettre(); li.querySelector('.rp-ligne').focus();
       }, { duree: o.DUREE_ANNULER });
     }

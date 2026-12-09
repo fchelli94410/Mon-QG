@@ -642,13 +642,15 @@ function demarrer() {
     return n;
   };
   // M-2 : au retour du réseau, une vue venue de l'appareil est toujours relue ; si la lecture échoue encore, elle reste (M-a)
-  window.addEventListener('online', () => envoyerFile().then((n) => { if (n || etat.cache) charger(etat.vue, { garder: true }); }));
+  // lot 6 : jamais redessiner pendant qu'une réponse est en cours de modification (le texte tapé serait perdu)
+  const enSaisie = () => !!document.querySelector('#contenu .rp-modif:not([hidden])');
+  window.addEventListener('online', () => envoyerFile().then((n) => { if ((n || etat.cache) && !enSaisie()) charger(etat.vue, { garder: true }); }));
   // 28/11 : chaque ouverture de l'appli lance aussi le tri des mails (le serveur ignore un appel trop rapproché) :
   // la boîte se range même si les robots planifiés ne passent pas
   const trier = () => fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { partirEnAttente(); return; } // une échéance réglée pendant les 4 s ne se perd pas
-    partis.then(envoyerFile).finally(() => { charger(etat.vue, { garder: true }); trier(); });
+    partis.then(envoyerFile).finally(() => { if (!enSaisie()) charger(etat.vue, { garder: true }); trier(); });
   });
   addEventListener('pagehide', partirEnAttente);
   // M-3 : le squelette tout de suite, jamais un écran vide pendant l'envoi de la file

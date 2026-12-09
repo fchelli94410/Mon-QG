@@ -22,7 +22,7 @@ export function ligneLisible(h) {
     return { ...base, genre: 'un_jour', titre: 'Mis une tâche dans « Un jour »', sous: court(a.titre || 'une tâche', 90),
       details: [a.retard ? `Elle était en retard depuis ${pluriel(Number(a.retard), 'jour')}.` : 'Elle était en retard.', 'Annuler la remet à faire, à sa date d’avant.'], lien: null };
   }
-  const preuves = Array.isArray(a.preuves) ? a.preuves : [];
+  const preuves = (Array.isArray(a.preuves) ? a.preuves : []).filter((x) => x && typeof x === 'object'); // une preuve null ne casse plus la vue
   const p = preuves[0] || {};
   return { ...base, genre: 'reponse', titre: 'Fermé une attente : réponse trouvée', sous: court(a.objet || 'une attente', 90),
     details: [...preuves.slice(0, 3).map((x) => court(`${x.libelle ? `${x.libelle} : ` : ''}${x.texte || 'déjà noté'}`, 200)), 'Annuler rouvre l’attente ; cette preuve ne la refermera plus.'],
