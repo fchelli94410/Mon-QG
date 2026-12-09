@@ -62,7 +62,8 @@ export async function rendezVous(debut, fin) {
       // l'heure affichée est celle de Paris
       debut: e.date && e.date.start && e.date.start.length > 10 ? heureParis(e.date.start) : (e.date && e.date.start) || '',
       fin: e.date && e.date.end && e.date.end.length > 10 ? heureParis(e.date.end) : null,
-      journee: !!(e.date && e.date.start && e.date.start.length <= 10)
+      journee: !!(e.date && e.date.start && e.date.start.length <= 10),
+      lieu: e.lieu || null // lot 4 : écran Agenda (lecture seule)
     }));
     return { evenements, agenda: 'ok' };
   } catch {
@@ -230,6 +231,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const d = await donnees(c).catch((e) => { throw Object.assign(new Error('Je n’arrive pas à lire tes données. Réessaie dans un moment.'), { manque: [{ source: 'D3', texte: 'Je n’arrive pas à lire tes données.' }], cause: e }); });
   // lot 2 : Tout voir (toutVue.js) et fiche d'une tâche (ficheVue.js), sans la file des questions
   if (vue === 'tout') return (await import('./toutVue.js')).vueTout(c, d, auj, { idees: lecteurs.idees });
+  if (vue === 'agenda') return (await import('./agendaVue.js')).vueAgenda(c, d, auj, { params, rdv: rendezVous }); // lot 4 : Agenda et Une date
   if (vue === 'fiche') return (await import('./ficheVue.js')).vueFiche(c, d, String(params.id || ''), auj, { projets: lecteurs.projets, nOubliePas: (await import('../_reglages_ecran.js')).nOubliePas() });
   // 04/12 (règles B, C, D) : le guichet vérifie chaque question ouverte (réponse déjà écrite → « Traité », doublons réunis)
   // puis la file est rangée par urgence ; UNE seule question est montrée, la suivante vient après la réponse.

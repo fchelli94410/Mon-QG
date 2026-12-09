@@ -8,6 +8,7 @@ import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccue
 import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=1';
 import { ouvrirFiche, fermerFiche } from './fiche.js?v=1';
 import { ouvrirAjouter } from './ajouter.js?v=1';
+import { pageAgenda, pageDate, squeletteAgenda, brancherAgenda, paramsAgenda } from './agenda.js?v=1';
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
@@ -23,8 +24,8 @@ const heure = (iso) => { if (!iso || iso.length <= 10) return 'Journée'; const 
 const plusJours = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 // M-1 : « demain » vrai même sur une vue d'un autre jour (vue gardée de la veille, onglet resté ouvert après minuit)
 const demainReel = () => { const a = plusJours(etat.donnees.aujourdhui, 1), b = plusJours(jourParis(), 1); return a > b ? a : b; };
-const TITRES = { rdv: 'Agenda', faire: 'Tout voir', faitseul: 'Fait seul', jour: 'Aujourd’hui', programme: 'Programme', mois: 'Mois', projets: 'Dossiers', idees: 'Idées' };
-const DU_JOUR = ['rdv', 'faire', 'faitseul']; // pages qui lisent les mêmes données que l'accueil
+const TITRES = { rdv: 'Agenda', date: 'Agenda', faire: 'Tout voir', faitseul: 'Fait seul', jour: 'Aujourd’hui', programme: 'Programme', mois: 'Mois', projets: 'Dossiers', idees: 'Idées' };
+const DU_JOUR = ['faire', 'faitseul']; const AGENDA = ['rdv', 'date']; // pages qui lisent les mêmes données que l'accueil
 
 // ---------- Échanges avec le serveur ----------
 // G-1 : jamais de délai maximal (un geste qui crée, coupé pendant que le serveur continue, serait recréé à chaque envoi)
@@ -145,13 +146,7 @@ const VUES = {
   // REL2 : la liste « Fait seul » avec Annuler, ouverte par l'accès « Fait seul (n) » de l'accueil
   faitseul: (d) => faitSeul(d.fait_seul || []) || '<p class="vide-l">Rien de fait seul ces 7 derniers jours.</p>',
   // Pages ouvertes depuis les liens de l'accueil
-  rdv(d) {
-    const rdvs = d.rendez_vous || [];
-    const agenda = d.agenda === 'absent' ? 'Agenda Outlook pas branché sur cette version de test.' : d.agenda === 'erreur' ? 'Agenda Outlook injoignable pour l’instant.' : 'Aucun rendez-vous aujourd’hui.';
-    const dem = d.rendez_vous_demain || [];
-    return bloc('Aujourd’hui', rdvs.length, rdvs.length ? `<ul class="liste">${rdvs.map(rdv).join('')}</ul>` : `<p class="vide-l">${agenda}</p>`, null, null, 'c-rdv')
-      + bloc('Demain', dem.length, dem.length ? `<ul class="liste">${dem.map(rdv).join('')}</ul>` : '<p class="vide-l">Aucun rendez-vous demain.</p>', null, null, 'c-rdv');
-  },
+  rdv: (d) => pageAgenda(d), date: (d) => pageDate(d), // lot 4 (public/agenda.js) : Agenda et « Une date »
   faire: (d) => toutVoir(d, { luLe: etat.cache }), // É2 (public/tout.js) : vue « tout » du cœur
   // Programme : même présentation que l'accueil ; compteurs Actions / Échéances / Relances, période au choix
   programme(d) {
@@ -218,14 +213,14 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
   document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === onglet)));
   document.body.classList.toggle('v-jour', vue === 'jour'); // accueil : pas d'onglets sur le téléphone (ECR16)
-  document.body.classList.toggle('v4', vue === 'jour' || vue === 'faire'); // v4 : accueil (public/accueil.js), Tout voir (public/tout.js)
+  document.body.classList.toggle('v4', vue === 'jour' || vue === 'faire'); if (AGENDA.includes(vue)) { document.body.classList.add('v4'); appliquerReglages(); if (!$('#contenu .agenda4')) $('#contenu').innerHTML = squeletteAgenda(); } // v4 : accueil (public/accueil.js), Tout voir (public/tout.js)
   if (vue === 'jour' || vue === 'faire') { appliquerReglages(); if (!$(`#contenu .a4${vue === 'faire' ? '.tout4' : ':not(.tout4)'}`)) $('#contenu').innerHTML = vue === 'faire' ? squeletteTout() : squeletteAccueil(); } // jamais un faux 0 pendant la lecture
   $('#titre').textContent = TITRES[vue];
   // les pages Agenda, Tout voir et Fait seul lisent les mêmes données que l'accueil
-  const source = vue === 'faire' ? 'tout' : DU_JOUR.includes(vue) ? 'jour' : vue;
+  const source = vue === 'faire' ? 'tout' : AGENDA.includes(vue) ? 'agenda' : DU_JOUR.includes(vue) ? 'jour' : vue;
   $('#retour').hidden = vue === 'jour';
   try {
-    etat.donnees = await api('&vue=' + source + (vue === 'programme' ? '&periode=' + etat.periode : '') + (vue === 'mois' && etat.mois ? '&mois=' + etat.mois : ''));
+    etat.donnees = await api('&vue=' + source + (vue === 'programme' ? '&periode=' + etat.periode : '') + (vue === 'mois' && etat.mois ? '&mois=' + etat.mois : '') + (source === 'agenda' ? paramsAgenda(vue) : ''));
   } catch (e) {
     if (e.message === 'connexion' || !$('#contenu')) return;
     if (vue === 'jour' || vue === 'faire') {
@@ -259,6 +254,7 @@ function montrer(vue, d) {
   const oc = { ...outils, fait: faite, mail: ouvrirMail, donnees: () => etat.donnees, fiche: (li) => ouvrirFiche(li, outils) }; // carte dépliée façon Things ; « Tout modifier » ouvre la fiche (É3)
   if (a4) brancherAccueil(a4, { fait: faite, plusTard, actualiser: () => charger(vue), carte: (li) => basculerCarte(li, oc), agirCarte: (b) => agirCarte(b, oc) });
   if (a4 && vue === 'faire') brancherTout(a4);
+  if (a4 && AGENDA.includes(vue)) brancherAgenda(a4, { charger, donnees: () => etat.donnees });
 }
 
 // ---------- Feuille d'actions (appui sur une ligne) ----------
