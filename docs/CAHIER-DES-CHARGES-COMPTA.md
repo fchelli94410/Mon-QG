@@ -12,7 +12,7 @@ Cadre : `docs/CADRAGE-COMPTA.md` v1.0 (validé le 05/12/2026), v1.1 proposée pa
 
 ## Synthèse d'une page (c'est elle que Franck signe)
 
-- **116 exigences** (hors « pas maintenant »), une idée chacune, chacune avec sa source, sa priorité, son critère d'acceptation et son test.
+- **117 exigences** (hors « pas maintenant »), une idée chacune, chacune avec sa source, sa priorité, son critère d'acceptation et son test.
 - **Déjà faites (Code et Réel verts) : 23** (recompté le 08/12 au soir, après DC33), dont les 4 déclarations 2025 refaites à l'euro près. Rien n'est refait.
 - **Avec du travail restant : 86** (effort non nul), estimé à **85,5 jours de travail de Claude** (les autres attendent seulement une date ou un papier).
 - **Indispensables (« Must ») : 48,5 jours sur 85,5, soit 57 %** (règle : 60 % au plus). Si le temps manque, on
@@ -224,7 +224,8 @@ Règle commune aux exigences SRV (décision D23) : pour chaque service, la ligne
 | SRV6 | GitHub Actions (robots de nuit, recette) : compte `fchelli94410`, formule et minutes incluses à relever ; coût mesuré : à relever chaque mois ; secours : robot du PC de Franck (`pc/`) pour les robots qui peuvent y tourner ; alerte à 80 % des minutes du mois ; un robot qui n'a pas tourné est vu par le contrôle quotidien (V4) et son écran passe « contrôle impossible » | S | F | minutes à 80 % simulées : alerte ; robot non lancé : alerte le lendemain matin | à écrire (étape 5) | à faire | à faire | 0,5 |
 | SRV7 | Microsoft 365 (Outlook, OneDrive par Microsoft Graph) : montant, compte qui paie et coût éventuel de Microsoft Graph pour l'appli : à relever sur la facture ; secours : dernière copie lue gardée dans la base, mails relus au passage suivant ; alerte quand le secret de l'application Microsoft expire dans moins de 30 jours ou au 2e refus d'accès de suite | S | F | secret expiré simulé : alerte 30 jours avant ; panne : « boîte non lue depuis le <date> » (COL15), jamais vert | à écrire (étape 5) | à faire | à faire | 0,5 |
 | SRV8 | Notion (journal, relances) : formule et compte qui paie à relever ; coût mesuré chaque mois ; secours : journal gardé dans la base de Mon QG (mémoire) ; alerte au 2e refus d'accès de suite ; pendant la panne : « journal non écrit dans Notion depuis le <date> », écritures en attente comptées | S | F | Notion injoignable simulé : écriture gardée et rejouée, alerte au 2e échec | à écrire (étape 5) | à faire | à faire | 0,5 |
-| MET1 | Choix de méthode : avant chaque chantier, au moins 3 façons de faire comparées, dans l'ordre fiabilité, puis vitesse, puis coût (qui paie et combien par mois) ; choix, options écartées et coût notés dans `docs/DECISIONS.md` et dits à Franck en une ligne ; comparaison refaite dès qu'une méthode tombe en panne, avant de réparer ; toute nouvelle méthode ou tout changement de méthode attend l'accord de Franck | M | F (07/12, 08/12, D24) | un chantier sans ligne de comparaison (3 options, coût) dans DECISIONS.md n'est pas relu « bon » ; une méthode changée sans accord écrit de Franck est classée GRAVE à la relecture | à écrire (étape 5) | à faire | à faire | 0,5 |
+| MET1 | Choix de méthode : avant chaque chantier et chaque tâche, chercher et comparer toutes les façons de faire connues (au moins 3), dans l'ordre fiabilité, puis efficacité et vitesse, puis coût (qui paie et combien par mois) ; la méthode gratuite est choisie par défaut et en priorité ; toutes les solutions gratuites sont étudiées avant de proposer une option payante, qui n'est proposée qu'avec son coût et n'est prise qu'avec l'accord de Franck (règle de Franck du 09/12/2026, D41) ; choix, options écartées et coût notés dans `docs/DECISIONS.md` et dits à Franck en une ligne ; comparaison refaite dès qu'une méthode tombe en panne, avant de réparer ; toute nouvelle méthode ou tout changement de méthode attend l'accord de Franck | M | F (07/12, 08/12, D24) | un chantier sans ligne de comparaison (3 options, coût) dans DECISIONS.md n'est pas relu « bon » ; une méthode changée sans accord écrit de Franck est classée GRAVE à la relecture | à écrire (étape 5) | à faire | à faire | 0,5 |
+| MET2 | Leçons de méthode du 09/12/2026 : (1) avant de coder un traitement en masse, mesurer sa vitesse sur de vrais fichiers (texte extrait en local d'abord) ; (2) lectures de pièces en parallèle bornées (constat du 09/12 : 10 lectures `lire_piece_jointe` lancées en même temps coupées à 60 s ; 3 à la fois au plus) ; (3) chercher une voie sans Franck avant de lui demander un geste (règle de Franck du 08/12, 0 h 16 : seuls paiement, envoi, suppression, code SMS lui sont demandés) | S | F (08/12) et constat du 09/12 (D42) | un traitement en masse sans mesure de vitesse sur vrais fichiers notée n'est pas relu « bon » ; une demande de geste à Franck sans voie seule essayée et écrite est classée défaut (SUI3) | à écrire (étape 5) | à faire | à faire | 0 |
 
 ### 4.9 Pas maintenant (W)
 
@@ -241,12 +242,12 @@ Règle commune aux exigences SRV (décision D23) : pour chaque service, la ligne
 | | Nombre | Effort restant (jours) |
 |---|---|---|
 | Must | 65 | 48,5 |
-| Should | 48 | 35,5 |
+| Should | 49 | 35,5 |
 | Could | 3 | 1,5 |
-| **Total (hors W)** | **116** | **85,5** |
+| **Total (hors W)** | **117** | **85,5** |
 | Part des Must dans l'effort | | **57 %** (≤ 60 %) |
 
-Comptes faits par script sur ce fichier le 05/12/2026, refaits par script le 07/12/2026 après la fusion de DC25 et DC29 et la relecture de DC24 (101 exigences, les nouvelles venues des demandes de changement ; lignes du § 4, colonnes Prio, Code, Réel et Effort). Refaits par script le 08/12/2026 après DC30, DC31 et DC32 (113 exigences). Faites (Code et Réel verts) : 21. Refaits par script le 08/12/2026 au soir après DC33 (116 exigences ; faites : 23). La colonne Effort n'a pas été réestimée par DC33 : des lignes passées « fait » en Code gardent leur effort de vérification réelle ; nouvelle estimation à faire (à confirmer par Franck).
+Comptes faits par script sur ce fichier le 05/12/2026, refaits par script le 07/12/2026 après la fusion de DC25 et DC29 et la relecture de DC24 (101 exigences, les nouvelles venues des demandes de changement ; lignes du § 4, colonnes Prio, Code, Réel et Effort). Refaits par script le 08/12/2026 après DC30, DC31 et DC32 (113 exigences). Faites (Code et Réel verts) : 21. Refaits par script le 08/12/2026 au soir après DC33 (116 exigences ; faites : 23) ; 117 le 09/12 avec MET2. La colonne Effort n'a pas été réestimée par DC33 : des lignes passées « fait » en Code gardent leur effort de vérification réelle ; nouvelle estimation à faire (à confirmer par Franck).
 
 ## 6. Ordre de travail (après signature, et après les étapes 3 à 5)
 
