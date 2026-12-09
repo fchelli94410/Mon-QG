@@ -293,21 +293,13 @@ test('D72 : échéance impayée reprise plus tard (« echeance impayee / du 05 1
   assert.ok(!r.alertes.some((a) => /plusieurs débits/.test(a.texte)), 'plus de « plusieurs débits » en octobre');
 });
 
-test('D72 : année close, relevé du mois lu sans prélèvement = rien payé (0, dit en doute), jamais « incomplet »', () => {
+test('D72 : année close, relevé du mois lu sans prélèvement = toujours « non lu » (payé peut-être ailleurs), jamais un 0 supposé', () => {
   const biens = [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }];
   const releves = Array.from({ length: 12 }, (_, i) => ({ compte: 'BANQUE-A', mois: `2025-${String(i + 1).padStart(2, '0')}`, ok: true }));
   const L = Array.from({ length: 12 }, (_, i) => D(`2025-${String(i + 1).padStart(2, '0')}-05`, 10)).filter((_, i) => i !== 5 && i !== 6);
   const r = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves }, config: CFG, close: true });
-  assert.equal(r.biens[0].pret, 10 * 1000);
-  assert.equal(r.biens[0].complet, true); assert.equal(r.total.complet, true);
-  assert.ok(r.doutes.some((d) => /A : pas de prélèvement BANQUE-A de juin à juillet/.test(d.texte)), JSON.stringify(r.doutes));
-  // année ouverte : même cas = toujours incomplet (relevé peut-être pas fini de pointer)
-  const o = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves }, config: CFG, close: false });
-  assert.equal(o.biens[0].complet, false);
-  // année close mais relevé de juin pas lu : incomplet pour juin
-  const c = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves: releves.filter((x) => x.mois !== '2025-06') }, config: CFG, close: true });
-  assert.equal(c.biens[0].complet, false);
-  assert.ok(c.alertes.some((a) => /échéances BANQUE-A de juin non lues/.test(a.texte)), JSON.stringify(c.alertes));
+  assert.equal(r.biens[0].complet, false);
+  assert.ok(r.alertes.some((a) => /échéances BANQUE-A de juin à juillet non lues/.test(a.texte)), JSON.stringify(r.alertes));
 });
 
 test('D72 : année close, deux débits du même prêt dans un mois (retard réglé) = argent sorti, additionné, dit en doute', () => {

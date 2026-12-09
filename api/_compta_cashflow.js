@@ -113,7 +113,9 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     if (g.groupes <= 2 && UI.mots(t) <= 10) return { texte: t, liste: long };
     return { texte: fabrique(`${g.mois} mois`), liste: long };
   };
-  // D72 : année close, mois dont le relevé du compte est lu (pointage › releves) : pas de prélèvement = rien payé (0, dit en doute)
+  // D72 : année close, mois dont le relevé du compte est lu (pointage › releves) : plusieurs débits du même prêt = argent sorti, additionnés.
+  // Un mois lu SANS débit reste « non lu » : le FEC 2025 du cabinet passe des échéances ces mois-là (Le Havre juin-juillet, Courbevoie
+  // juillet-décembre) : payées depuis un autre compte, jamais un 0 supposé.
   const relLus = close && pointage && Array.isArray(pointage.releves) ? moisLusParCompte(pointage.releves) : null;
   const releveLu = (/** @type {string} */ compte, /** @type {number} */ m) => { const x = relLus && relLus.get(String(compte)); return !!(x && x.has(`${an}-${p2(m)}`)); };
   if (!lignesBanque) alertes.push({ texte: `Relevés ${an} à pointer : prêts inconnus`, detail: `fichier « Pointage bancaire.json » ${an} non lu : mensualités de prêt inconnues` });
@@ -183,13 +185,12 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       const attendu = (m) => { const k = `${an}-${p2(m)}`; return (!debut || k >= debut) && (!fin || k <= fin); };
       const lus = (lignesBanque || []).filter((l) => l && l.sens !== 'credit' && l.compte === p.compte && p.libelle.test(String(l.libelle || '')));
       let total = 0, attendus = 0, absents = 0;
-      const sansDebit = [], negatifs = [], doubles = [], rienPaye = [], doublesClos = [];
+      const sansDebit = [], negatifs = [], doubles = [], doublesClos = [];
       for (let m = 1; m <= M; m++) {
         const du = lus.filter((l) => moisDuDebit(l, an) === m);
         if (!attendu(m)) { if (!du.length) continue; }
         else attendus++;
         const pm = parMois[m - 1];
-        if (!du.length && lignesBanque && releveLu(p.compte, m)) { rienPaye.push(m); continue; }
         if (!du.length) { absents++; if (lignesBanque) { pm.complet = false; sansDebit.push(m); pm.manques.push(`${b.nom} : échéance ${p.banque} non lue`); } continue; }
         let s = 0, negatif = false;
         for (const l of du) { const c = enCentimes(l.montant); if (c == null) continue; if (c < 0) negatif = true; else s += c; }
@@ -202,7 +203,6 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       if (sansDebit.length) { const x = avecMois(sansDebit, (t) => `${b.nom} : échéances ${p.banque} ${UI.de(t)} non lues`); al.push({ texte: x.texte, detail: `prêt ${nom} : aucun débit lu sur les relevés pointés (${x.liste} : ${sansDebit.map((m) => `${an}-${p2(m)}`).join(', ')}) ; source du numéro : ${p.source}` }); }
       if (negatifs.length) { const x = avecMois(negatifs, (t) => `${b.nom} : remboursement ${p.banque} en ${t} à vérifier`); al.push({ texte: x.texte, detail: `prêt ${nom} : montant négatif lu sur le relevé (${x.liste}), non compté` }); }
       if (doubles.length) { const x = avecMois(doubles, (t) => `${b.nom} : plusieurs débits ${p.banque} en ${t} à vérifier`); al.push({ texte: x.texte, detail: `prêt ${nom} : plus d’un débit lu pour le même mois (${x.liste} ; échéance d’un autre mois ?)` }); }
-      if (rienPaye.length) { const x = avecMois(rienPaye, (t) => `${b.nom} : pas de prélèvement ${p.banque} ${UI.de(t)}`); dt.push({ texte: x.texte, detail: `prêt ${nom} : relevés ${p.banque} lus pour ${x.liste} sans aucun débit de ce prêt : rien de payé ces mois-là (0 compté) ; prêt soldé, échéance reportée ou payée depuis un autre compte : à confirmer` }); }
       if (doublesClos.length) { const x = avecMois(doublesClos, (t) => `${b.nom} : plusieurs débits ${p.banque} en ${t}`); dt.push({ texte: x.texte, detail: `prêt ${nom} : plus d’un débit lu pour le même mois (${x.liste}) : tous additionnés (argent réellement sorti, année close)` }); }
       infoPrets.push({ banque: p.banque, numero: p.numero, source: p.source, ...(p.quotePart === 'bien' && qp != null ? { quotePart: qp, ...(p.partLibelle ? { partLibelle: String(p.partLibelle) } : {}) } : {}),
         ...(p.aVerifier ? { aVerifier: String(p.aVerifier) } : {}), montant: total, moisLus: attendus - absents, moisAttendus: attendus });
