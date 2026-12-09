@@ -9,9 +9,10 @@
 //     Téléphone : page entière par-dessus la liste ; dès 1000 px : colonne de droite (ECR19). Échap ferme, le focus revient.
 // Les données viennent du cœur (fiches qg_etat « fiche:* », jamais Notion). Illisible : « ? » et le message, jamais un faux 0.
 // Rendu pur pour les tests (pageDossiers4, pageDossier, sousLigneDossier) ; les échanges passent par les outils de jour.js.
-import { esc, ic, chiffre, ligneTache, alertesDe, luLeTexte, brancherAccueil, cocher, decocher, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=12';
+import { esc, ic, chiffre, ligneTache, alertesDe, luLeTexte, brancherAccueil, cocher, decocher, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=13';
+import { brancherBordFiche } from './bord.js?v=1'; // ECR20 point 5 (C80)
 import { basculerCarte, agirCarte, fermerCarte } from './carte.js?v=4';
-import { ouvrirFiche } from './fiche.js?v=4';
+import { ouvrirFiche } from './fiche.js?v=5';
 import { motFin } from './jour-plus.js?v=4';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
@@ -269,15 +270,8 @@ function brancherFicheDossier(sec, etat, o, relire) {
       o.toast('Dossier fini.', () => { annule = true; clearTimeout(t); o.oublierEnvoi?.(cle); libere(); });
     };
   }
-  // retour par balayage depuis le bord gauche (24 pt), comme la fiche d'une tâche
-  const bord = sec.querySelector('.bord-retour');
-  if (bord) {
-    let x0 = null;
-    bord.addEventListener('pointerdown', (e) => { x0 = e.clientX; try { bord.setPointerCapture(e.pointerId); } catch { /* rien */ } });
-    bord.addEventListener('pointermove', (e) => { if (x0 != null && doux()) sec.style.transform = `translateX(${Math.max(0, e.clientX - x0)}px)`; });
-    bord.addEventListener('pointerup', (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; sec.style.transform = ''; if (dx > sec.offsetWidth / 3) fermerDossier(); });
-    bord.addEventListener('pointercancel', () => { x0 = null; sec.style.transform = ''; });
-  }
+  // retour par balayage depuis le bord gauche (24 px), comme la fiche d'une tâche (public/bord.js)
+  brancherBordFiche(sec, fermerDossier, doux);
 }
 
 /** Gestes de la page Dossiers : groupes repliables, toucher (ou Entrée) un dossier ouvre sa fiche. */

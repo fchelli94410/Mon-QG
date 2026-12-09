@@ -284,6 +284,103 @@ try {
     verifier(!err.length, `J’attends au téléphone : aucune erreur JavaScript ${err.join(' | ')}`);
     await cx.close();
   }
+  {
+    // C80 (ECR19, ECR20 point 7) : fiche ouverte à droite (1 200 px), la fenêtre passe à 900 px : la fiche se ferme et le focus
+    // clavier revient sur la ligne qui l'avait ouverte, comme Échap ou ✕ (tâche, puis attente)
+    for (const [genre, ligne] of [['tache', '.tache[data-id="t3"]'], ['attente', '.attente4[data-id="r1"]']]) {
+      await nouveauMonde();
+      const { cx, pg, err } = await contexte({ width: 1200, height: 800 }, false);
+      await aller(pg, genre === 'tache' ? 'faire' : 'attends');
+      await ouvrirFiche(pg, genre);
+      const avant = await mesurer(pg);
+      await pg.setViewportSize({ width: 900, height: 800 }); await pg.waitForTimeout(600);
+      const f = await pg.evaluate((sel) => { const a = document.activeElement; return { ligne: !!(a && a.closest && a.closest('#contenu ' + sel)), quoi: a ? `${a.tagName}.${a.className}` : 'rien', fiches: document.querySelectorAll('.fiche4').length }; }, ligne);
+      verifier(avant.fiches.length === 1 && f.fiches === 0 && f.ligne, `C80 1 200 → 900 px : fiche ${genre} fermée, le focus revient sur sa ligne (${f.quoi})`);
+      verifier(!err.length, `C80 focus ${genre} : aucune erreur JavaScript ${err.join(' | ')}`);
+      await cx.close();
+    }
+  }
+  {
+    // C80 : de 1 100 à 1 316 px, la colonne des onglets s'élargit avec la fenêtre ; la liste ne saute plus (avant : 206 px d'un coup)
+    const { cx, pg, err } = await contexte({ width: 1099, height: 800 }, false);
+    for (const nom of ['jour', 'faire']) {
+      await nouveauMonde();
+      await aller(pg, nom);
+      const g = {};
+      for (const w of [1099, 1100, 1101, 1149, 1150, 1316, 1440]) {
+        await pg.setViewportSize({ width: w, height: 800 }); await pg.waitForTimeout(150);
+        g[w] = await pg.evaluate(() => {
+          const o = document.querySelector('#onglets'), l = document.querySelector('#contenu > .a4').getBoundingClientRect();
+          const vu = getComputedStyle(o).display !== 'none' && getComputedStyle(o).visibility !== 'hidden';
+          return { l: Math.round(l.left), w: Math.round(l.width), o: vu ? Math.round(o.getBoundingClientRect().width) : 0 };
+        });
+      }
+      const pas = [[1099, 1100], [1100, 1101], [1149, 1150]].map(([a, c]) => Math.abs(g[c].l - g[a].l));
+      verifier(pas.every((x) => x <= 2), `C80 ${nom} : la liste glisse sans saut autour de 1 100 px (écarts ${pas.join(', ')} px ; gauche ${[1099, 1100, 1101, 1149, 1150].map((w) => g[w].l).join(' → ')})`);
+      verifier(g[1099].o === 0 && g[1100].o === 0 && g[1149].o === 0 && g[1150].o === 50 && g[1316].o === 216 && g[1440].o === 216, `C80 ${nom} : onglets cachés sous 1 150 px, puis 50 → 216 px (${[1100, 1150, 1316, 1440].map((w) => g[w].o).join(', ')})`);
+      verifier(g[1316].l === 226 && g[1440].l === 288 && g[1440].w === 640 && g[1099].l === 10 && g[1099].w === 640, `C80 ${nom} : états extrêmes inchangés (999-1099 px : liste à 10 ; 1 316 px : 226 ; 1 440 px : 288, 640 px de large)`);
+    }
+    verifier(!err.length, `C80 onglets : aucune erreur JavaScript ${err.join(' | ')}`);
+    await cx.close();
+  }
+  {
+    // C80 (ECR20 point 5) : au téléphone (375 px), balayer vers la droite depuis les 24 premiers px d'une page = la flèche retour ;
+    // hors de la bande, c'est le balayage d'une ligne ; rien à la souris ; rien avec les animations réduites ; la fiche aussi
+    const toucher = async (cx, pg, x0, x1, y) => {
+      const cdp = await cx.newCDPSession(pg);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+      for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + ((x1 - x0) * i) / 8, y }] }); await pg.waitForTimeout(16); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach(); await pg.waitForTimeout(700);
+    };
+    const telephone = async (reduit) => {
+      const cx = await b.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, locale: 'fr-FR', timezoneId: 'Europe/Paris', reducedMotion: reduit ? 'reduce' : 'no-preference' });
+      const pg = await cx.newPage(); const err = []; pg.on('pageerror', (e) => err.push(e.message));
+      await pg.route('**/api/tri', (r) => r.fulfill({ status: 200, body: '{}' }));
+      return { cx, pg, err };
+    };
+    const ou = (pg) => pg.evaluate(() => ({ accueil: document.body.classList.contains('v-jour'), tout: !!document.querySelector('#contenu .tout4:not(.charge)'), fiches: document.querySelectorAll('.fiche4').length }));
+    const yLigne = (pg) => pg.evaluate(() => { const r = document.querySelector('#contenu .tache[data-id="t3"] .tache-in').getBoundingClientRect(); return Math.round(r.top + r.height / 2); });
+    await nouveauMonde();
+    const { cx, pg, err } = await telephone(false);
+    await aller(pg, 'faire');
+    let y = await yLigne(pg);
+    await toucher(cx, pg, 6, 300, y); // part de la bande, par-dessus une ligne
+    let o = await ou(pg);
+    const fait = monde.journal.some((x) => x.action === 'faite');
+    verifier(o.accueil && !o.tout && !fait, `C80 375 px : balayer depuis le bord gauche de Tout voir revient à l’accueil, la ligne touchée n’est pas faite (accueil ${o.accueil})`);
+    await aller(pg, 'faire');
+    await toucher(cx, pg, 40, 330, 300); // hors de la bande : pas de retour
+    o = await ou(pg);
+    verifier(o.tout && !o.accueil, 'C80 375 px : un balayage qui part à 40 px ne fait pas retour');
+    await pg.mouse.move(4, 300); await pg.mouse.down(); await pg.mouse.move(300, 300, { steps: 8 }); await pg.mouse.up(); await pg.waitForTimeout(600);
+    o = await ou(pg);
+    verifier(o.tout && !o.accueil, 'C80 375 px : à la souris, rien');
+    y = await yLigne(pg);
+    await toucher(cx, pg, 120, 360, y); // le balayage d'une ligne, hors de la bande, marche toujours (droite = Fait)
+    const partie = await pg.evaluate(() => { const li = document.querySelector('#contenu .tache[data-id="t3"]'); return !li || li.classList.contains('partie') || li.classList.contains('faite'); });
+    verifier(partie && (await ou(pg)).tout, 'C80 375 px : hors de la bande, balayer une ligne vers la droite la fait toujours');
+    await nouveauMonde();
+    await aller(pg, 'faire');
+    await ouvrirFiche(pg, 'tache');
+    await toucher(cx, pg, 6, 300, 400);
+    o = await ou(pg);
+    verifier(o.fiches === 0 && o.tout, `C80 375 px : balayer depuis le bord ferme la fiche d’une tâche, Tout voir reste (${o.fiches} fiche)`);
+    verifier(!err.length, `C80 bord : aucune erreur JavaScript ${err.join(' | ')}`);
+    await cx.close();
+    await nouveauMonde();
+    const r = await telephone(true);
+    await aller(r.pg, 'faire');
+    await toucher(r.cx, r.pg, 6, 300, 300);
+    o = await ou(r.pg);
+    verifier(o.tout && !o.accueil, 'C80 375 px, animations réduites : le bord ne fait rien, la flèche reste');
+    await ouvrirFiche(r.pg, 'tache');
+    await toucher(r.cx, r.pg, 6, 300, 400);
+    o = await ou(r.pg);
+    verifier(o.fiches === 1, 'C80 375 px, animations réduites : la fiche ne se ferme pas par le bord');
+    verifier(!r.err.length, `C80 bord réduit : aucune erreur JavaScript ${r.err.join(' | ')}`);
+    await r.cx.close();
+  }
 } finally { // b.close() peut rester bloqué sous Windows (comme ecrans-lot5)
   await Promise.race([b.close().catch(() => {}), new Promise((ok) => setTimeout(ok, 5000))]); s.closeAllConnections(); s.close();
 }

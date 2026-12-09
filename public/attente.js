@@ -8,7 +8,8 @@
 // Reçu, Plus attendu et C'est réglé partent après le bandeau « Annuler » (4 s) : rien n'est envoyé si Annuler est touché ;
 // puis les raisons MES1. Reçu = action relance_reponse (recu() côté serveur, puis _cascade.changerRelance) ; jamais rien
 // d'effacé. Même page que la fiche d'une tâche (public/fiche.js) : téléphone = page entière, dès 1000 px = colonne de droite.
-import { esc, ic, pastille, dateLongue, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=12';
+import { esc, ic, pastille, dateLongue, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=13';
+import { brancherBordFiche } from './bord.js?v=1'; // ECR20 point 5 (C80)
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 const utc = (j) => Date.UTC(Number(j.slice(0, 4)), Number(j.slice(5, 7)) - 1, Number(j.slice(8, 10)));
@@ -201,14 +202,6 @@ function brancherFicheAttente(sec, li, etat, o) {
     o.toast(r.horsligne ? 'Noté. Pas de réseau : partira à son retour.' : (r.message || 'Noté'));
     o.charger();
   });
-  // retour par balayage depuis le bord gauche (24 pt) : plus d'un tiers de la largeur = retour
-  const bord = sec.querySelector('.bord-retour');
-  if (bord) {
-    let x0 = null;
-    bord.addEventListener('pointerdown', (e) => { x0 = e.clientX; try { bord.setPointerCapture(e.pointerId); } catch { /* rien */ } });
-    bord.addEventListener('pointermove', (e) => { if (x0 != null && doux()) sec.style.transform = `translateX(${Math.max(0, e.clientX - x0)}px)`; });
-    const fin = (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; sec.style.transform = ''; if (dx > sec.offsetWidth / 3) fermerAttente(); };
-    bord.addEventListener('pointerup', fin);
-    bord.addEventListener('pointercancel', () => { x0 = null; sec.style.transform = ''; });
-  }
+  // retour par balayage depuis le bord gauche (24 px), au doigt, animations permises (public/bord.js)
+  brancherBordFiche(sec, fermerAttente, doux);
 }

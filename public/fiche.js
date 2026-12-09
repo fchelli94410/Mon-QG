@@ -6,7 +6,8 @@
 // droite, la liste reste lisible à gauche (ECR19). Échap ferme ; le focus va au titre puis revient sur la ligne.
 // Effacer = la tâche part (Archivé dans Notion), « Annuler » 4 s, pas de confirmation (Q11). Rendu pur (tests sans navigateur) ;
 // les échanges passent par les outils de jour.js (api, action, toast…) : pas d'import circulaire.
-import { esc, ic, pastille, caseRonde, dateLongue, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=12';
+import { esc, ic, pastille, caseRonde, dateLongue, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=13';
+import { brancherBordFiche } from './bord.js?v=1'; // ECR20 point 5 (C80)
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 const heureLisible = (h) => { const [a, b] = String(h).split(':'); return `${Number(a)} h ${b || '00'}`; };
@@ -256,14 +257,6 @@ function brancherFiche(sec, li, etat, o) {
     o.raisonsApres(r, id, 'tache', { apres: o.DUREE_ANNULER, annule: () => annule });
     if (!s) setTimeout(() => { if (!annule) o.charger(); }, o.DUREE_ANNULER + 200);
   });
-  // P17 : retour par balayage depuis le bord gauche (24 pt) seulement ; plus d'un tiers de la largeur = retour
-  const bord = sec.querySelector('.bord-retour');
-  if (bord) {
-    let x0 = null;
-    bord.addEventListener('pointerdown', (e) => { x0 = e.clientX; try { bord.setPointerCapture(e.pointerId); } catch { /* rien */ } });
-    bord.addEventListener('pointermove', (e) => { if (x0 != null && doux()) sec.style.transform = `translateX(${Math.max(0, e.clientX - x0)}px)`; });
-    const fin = (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; sec.style.transform = ''; if (dx > sec.offsetWidth / 3) fermerFiche(); };
-    bord.addEventListener('pointerup', fin);
-    bord.addEventListener('pointercancel', () => { x0 = null; sec.style.transform = ''; });
-  }
+  // P17, ECR20 point 5 : retour par balayage depuis le bord gauche (24 px), au doigt, animations permises (public/bord.js)
+  brancherBordFiche(sec, fermerFiche, doux);
 }
