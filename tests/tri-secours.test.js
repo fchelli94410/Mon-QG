@@ -183,6 +183,16 @@ test('MAI4 : relecture des « à vérifier » : 2 au plus, jamais pendant la pau
   assert.match(src, /budgetMs: Math\.min\(geminiOk \? 15000 : 8000, 35000 - \(Date\.now\(\) - debut\)\)/);
 });
 
+test('MAI4 : relecture à budget court : un délai dépassé ne met jamais Gemini en pause, un vrai 429 si', async () => {
+  const b = base();
+  b.kv.set('tri-ia:arelire', { '<a>': { id: 'A', recu: mails[0].receivedDateTime, le: new Date(T).toISOString(), essais: 0 } });
+  const o = { consigne: 'C', base: b, chercher: async () => ({ ...mails[0] }), completer: async () => {}, cle: CLE, maintenant: T, modeles: ['m1', 'm2'] };
+  await relireAVerifier({ ...o, fe: () => new Promise(() => {}), budgetMs: 2500 });
+  assert.ok(!(b.kv.get('tri-ia:etat') || {}).pauseJusqua, 'délai / budget épuisé : pas de pause');
+  await relireAVerifier({ ...o, fe: async () => reponse(429) });
+  assert.ok(b.kv.get('tri-ia:etat').pauseJusqua, 'vrai 429 partout : pause');
+});
+
 test('MAI4 : une fenêtre pleine de mails déjà appliqués laisse passer les récents (F-1)', async () => {
   const b = base();
   const vieux = Array.from({ length: 30 }, (_, i) => ({ id: 'V' + i, receivedDateTime: `2026-12-08T10:${String(i).padStart(2, '0')}:00Z` }));

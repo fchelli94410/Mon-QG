@@ -101,7 +101,8 @@ export async function mailsDejaLus(base) {
 export const sansDejaLus = (liste, lus) => (lus.size ? liste.filter((m) => !lus.has(hMail(m))) : liste);
 
 /**
- * Gemini, sauf pendant une pause ; modèles en 404 écartés ; budget en tout, un délai dépassé compte comme un 429.
+ * Gemini, sauf pendant une pause ; modèles en 404 écartés ; budget en tout, un délai dépassé compte comme un 429
+ * (sauf o.sansPause, relecture des « à vérifier » à budget court : délai ou budget épuisé n'écrit jamais de pause).
  * @returns {Promise<{ out: any[], model: string } | { out: null, raison: string }>}
  */
 async function essayerGemini(aLire, o, base, maintenant) {
@@ -118,7 +119,7 @@ async function essayerGemini(aLire, o, base, maintenant) {
   const finBudget = Date.now() + (o.budgetMs ?? BUDGET_GEMINI_MS);
   for (const model of liste) {
     const delai = Math.min(30000, finBudget - Date.now());
-    if (delai < 2000) { refus.push(''); break; }
+    if (delai < 2000) { if (o.sansPause) autres++; else refus.push(''); break; } // sansPause : budget épuisé ≠ quota
     const r = await appelGemini(model, texte, cle, fe(o), delai);
     if (r.ok) {
       if (change) await base.etatEcrire('tri-ia:etat', ia).catch(() => {});
@@ -127,7 +128,7 @@ async function essayerGemini(aLire, o, base, maintenant) {
     }
     console.warn('tri gemini', model, r.statut);
     if (r.statut === 404) { ia.morts[model] = new Date(maintenant).toISOString(); change = true; console.warn('tri gemini : modèle', model, 'retiré (404), mis de côté 7 jours'); }
-    else if (r.statut === 429 || r.statut === 'délai') refus.push(r.corps || '');
+    else if (r.statut === 429 || (r.statut === 'délai' && !o.sansPause)) refus.push(r.corps || ''); // sansPause : seul un vrai 429 compte
     else autres++;
   }
   if (refus.length && !autres) { ia.pauseJusqua = new Date(finPause(refus, maintenant)).toISOString(); ia.pauseLe = new Date(maintenant).toISOString(); change = true; }
@@ -224,7 +225,7 @@ export async function relireAVerifier(o) {
   }
   let relus = 0;
   if (trouves.length) {
-    const g = await essayerGemini(trouves, { ...o, budgetMs: o.budgetMs ?? 15000 }, base, maintenant);
+    const g = await essayerGemini(trouves, { ...o, budgetMs: o.budgetMs ?? 15000, sansPause: true }, base, maintenant);
     if (g.out) {
       for (const m of trouves) {
         const x = g.out.find((y) => String(y && y.id) === m.k);
