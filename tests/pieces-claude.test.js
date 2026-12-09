@@ -118,7 +118,8 @@ test('09/12 : la base rend lu_le en « +00:00 » : fiche quand même relue (plus
 
 test('D48 (09/12) : pièce illisible ou pas une pièce comptable : notée avec sa raison, comptée à part, sans empreinte ; refus clairs', async () => {
   const d = depot(), o = { depot: d, etat: etat(lue), ...sansPorte };
-  const r = await noterFicheLue({ domaine: 'lmnp', an: 2026, id: 'F2', illisible: 'pas une pièce comptable : logo', confiance: 0, preuve: 'image : logo seul, sans date ni montant' }, o);
+  assert.match((await noterFicheLue({ domaine: 'lmnp', an: 2026, id: 'F2', illisible: 'pas une pièce comptable : logo', confiance: 0, preuve: 'image : logo seul, sans date ni montant' }, o)).erreur, /lis d’abord/);
+  const r = await noterFicheLue({ domaine: 'lmnp', an: 2026, id: 'F2', empreinte: SHA2, illisible: 'pas une pièce comptable : logo', confiance: 0, preuve: 'image : logo seul, sans date ni montant' }, o);
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.etat_ecran, 'illisible');
   const l = d.lignes.get('F2');
@@ -129,4 +130,12 @@ test('D48 (09/12) : pièce illisible ou pas une pièce comptable : notée avec s
   assert.match((await noterFicheLue({ domaine: 'lmnp', an: 2026, id: 'F3', illisible: 'pas une pièce comptable : identité', confiance: 0, preuve: 'carte identité' }, o)).erreur, /locataire/);
   assert.match((await noterFicheLue({ domaine: 'lmnp', an: 2026, id: 'F1', confiance: 0.9, preuve: 'Facture EDF février 2026' }, o)).erreur, /empreinte|inconnue|pas de/i);
   assert.ok(OUTILS.find((t) => t.name === 'noter_fiche_lue').inputSchema.properties.illisible);
+  // sans empreinte : permis seulement après un échec de lecture ; jamais sur une fiche sûre ni une fiche qui attend la voie lente
+  const d2 = depot(), o2 = { depot: d2, etat: etat(lue), ...sansPorte };
+  d2.lignes.set('F2', { id: 'F2', nom: 'scan.pdf', source: 'contenu', erreur: 'ia indisponible', modifie: '2026-03-03T10:00:00Z' });
+  assert.equal((await noterFicheLue({ domaine: 'lmnp', an: 2026, id: 'F2', illisible: 'texte du PDF codé et aucune image', confiance: 0, preuve: 'lire_piece_jointe sans texte ni image' }, o2)).etat_ecran, 'illisible');
+  d2.lignes.set('F2', { id: 'F2', nom: 'scan.pdf', source: 'contenu', erreur: 'illisible : texte vide (lecture lente)', modifie: '2026-03-03T10:00:00Z' });
+  assert.match((await noterFicheLue({ domaine: 'lmnp', an: 2026, id: 'F2', illisible: 'texte du PDF codé et aucune image', confiance: 0, preuve: 'lire_piece_jointe sans texte' }, o2)).erreur, /lecture lente/);
+  assert.equal((await noterFicheLue(ok, o2)).ok, true);
+  assert.match((await noterFicheLue({ domaine: 'lmnp', an: 2026, id: 'F1', empreinte: SHA, illisible: 'pas une pièce comptable : logo', confiance: 0, preuve: 'image : logo seul' }, o2)).erreur, /fiche sûre/);
 });
