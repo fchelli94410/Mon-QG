@@ -19,8 +19,7 @@
   const ligne = (lib, val, coul, gras) => `<div class="mt"><div class="s">${gras ? `<b>${lib}</b>` : lib}</div><div class="amt"${coul ? ` style="color:${coul}"` : ''}>${val}</div></div>`;
   // Lot D66 (C2, Franck 09/12/2026) : ce qui manque = une puce par point (texte court, numéros et sources repliés), dit une seule
   // fois, en haut ; les mois et les appartements ne le répètent pas. alertes (api/_compta_cashflow.js), sinon manques (vieille copie).
-  // D79 : ce qui manque, replié (« N points à compléter ») ; liste vide mais chiffre pas définitif = un point « à vérifier »
-  const ilManque = (ui, x) => { const l = Array.isArray(x.alertes) ? x.alertes : liste(x.manques); return ui.aCompleter(l.length ? l : ['à vérifier']); };
+  const ilManque = (ui, x) => ui.puces(Array.isArray(x.alertes) ? x.alertes : liste(x.manques)) || '<ul class="puces"><li>à vérifier</li></ul>';
   /** Doutes sans effet sur le chiffre (ex. identité d'un prêt dont les échéances sont lues) : repliés ; rien pour une année close. */
   const doutes = (ui, cf, close) => { const D = liste(cf.doutes); return D.length && !close ? `<details class="cf-av" style="margin-top:8px"><summary class="s" style="cursor:pointer">${D.length > 1 ? `${D.length} points` : '1 point'} à vérifier, sans effet sur le chiffre</summary>${ui.puces(D, 'gris')}</details>` : ''; };
 
@@ -32,13 +31,13 @@
       + ligne('Impôts (taxe foncière, CFE)', sortie(ui, x.impots));
   }
 
-  /** Le chiffre phare : vert ou rouge s'il est complet ; sinon (D79) la somme de ce qui est lu, sombre, pastille « provisoire », manques repliés. */
+  /** Le chiffre phare : vert ou rouge s'il est complet ; sinon « incomplet » et la somme de ce qui est lu, dite comme telle. */
   function phare(ui, cf, an, close) {
     const T = cf.total || {}, M = Number(cf.dernierMoisClos) || 0;
-    if (!M) return `<div class="card pad cf-phare"><div class="s">Ce que la location meublée rapporte vraiment</div><div class="cf-gros" style="color:#9CA3AF">—</div><div class="s">Aucun mois fini en ${ui.esc(an)} : le premier chiffre arrive à la fin de janvier.</div></div>`;
+    if (!M) return `<div class="card pad cf-phare"><div class="s">Ce que la location meublée rapporte vraiment</div><div class="cf-gros" style="color:${GRIS}">incomplet</div><div class="s">Aucun mois fini en ${ui.esc(an)} : le premier chiffre arrive à la fin de janvier.</div></div>`;
     const periode = M === 12 ? `année ${ui.esc(an)} entière` : `de janvier à fin ${MOIS_LONG[M - 1]} ${ui.esc(an)}`;
     const gros = T.complet ? `<div class="cf-gros" style="color:${couleur(T.reste)}">${signe(ui, T.reste)}</div><div class="s">${T.reste >= 0 ? 'La location meublée te fait gagner de l’argent' : 'La location meublée te coûte de l’argent'} · ${periode}</div>`
-      : `<div class="cf-gros" style="color:#374151">${signe(ui, T.reste)}${ui.provisoire()}</div><div class="s">${periode} · chiffre provisoire, sur ce qui est lu</div>${ilManque(ui, cf)}`;
+      : `<div class="cf-gros" style="color:${GRIS}">incomplet</div><div class="s">${periode} · sur ce qui est lu : ${signe(ui, T.reste)}, pas encore le vrai chiffre</div><div class="s" style="color:#9A6212;margin-top:4px">Il manque :</div>${ilManque(ui, cf)}`;
     return `<div class="card pad cf-phare"><div class="s">Ce que la location meublée rapporte vraiment</div>${gros}${doutes(ui, cf, close)}<div style="margin-top:10px">${decomposition(ui, T)}</div>${achatsNote(ui, T.achats)}<div class="s" style="margin-top:6px">Argent qui reste = loyers − dépenses − mensualités de prêt prélevées − impôts.</div></div>`;
   }
 
@@ -54,7 +53,7 @@
       // Libellé de la part écrit dans les réglages (partLibelle : « part louée », « part du studio dans le prêt commun »…), jamais deviné (M7)
       const parts = liste(b.prets).filter((p) => p.quotePart != null).map((p) => `${ui.esc(p.partLibelle || 'part retenue')} ${String(p.quotePart).replace('.', ',')} %`);
       // Lot D66 (C2) : la raison de « incomplet » est dite une seule fois, en haut (Il manque) ; la carte ne la répète pas
-      const reste = b.complet ? `<div class="cf-moyen" style="color:${couleur(b.reste)}">${signe(ui, b.reste)}</div>` : `<div class="cf-moyen" style="color:#374151">${signe(ui, b.reste)}${ui.provisoire()}</div>`;
+      const reste = b.complet ? `<div class="cf-moyen" style="color:${couleur(b.reste)}">${signe(ui, b.reste)}</div>` : `<div class="cf-moyen" style="color:${GRIS}">incomplet</div><div class="s">sur ce qui est lu : ${signe(ui, b.reste)}</div>`;
       return `<div class="card pad"><div class="t">${ui.esc(b.nom)}</div>${reste}`
         + ligne('Loyers', signe(ui, b.loyers), VERT) + ligne('Dépenses', sortie(ui, b.depenses))
         + ligne(`Prêt${parts.length ? ` (${parts.join(', ')})` : ''}`, pret) + ligne('Impôts', sortie(ui, b.impots))
@@ -77,13 +76,13 @@
       const loyers = m.loyersSaisis === false ? 'loyers pas encore saisis' : `loyers ${signe(ui, m.loyers)}`;
       const detail = `${loyers} · dépenses ${sortie(ui, m.depenses)} · prêts ${sortie(ui, m.pret)} · impôts ${sortie(ui, m.impots)}`;
       const amt = m.complet ? `<div class="amt" style="color:${couleur(m.reste)}">${signe(ui, m.reste)}</div>`
-        : `<div class="amt" style="color:${GRIS}">${signe(ui, m.reste)}<div class="s" style="text-align:right">partiel</div></div>`;
+        : `<div class="amt" style="color:${GRIS}">${signe(ui, m.reste)}<div class="s" style="text-align:right">incomplet</div></div>`;
       return `<div class="mt"><div style="display:flex;gap:10px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${c};flex:none"></span><div><div class="t">${nom}</div><div class="s">${detail}</div></div></div>${amt}</div>`;
     });
     const hm = cf.horsMois; // lignes datées de l'année seule : total = somme des mois + cette ligne
     if (hm && nombre(hm.reste)) rows.unshift(`<div class="mt"><div><div class="t">Lignes datées de l’année seule</div><div class="s">loyers ${signe(ui, hm.loyers)} · dépenses ${sortie(ui, hm.depenses)} · impôts ${sortie(ui, hm.impots)} · sans mois, comptées dans le total</div></div><div class="amt">${signe(ui, hm.reste)}</div></div>`);
     const plus = rows.length > 3 ? `<details><summary class="mt" style="cursor:pointer;list-style:none;color:#2463CF;font-weight:600;font-size:13.5px">Voir les ${rows.length} mois</summary>${rows.slice(3).join('')}</details>` : '';
-    const gris = L.some((m) => !m.complet) ? '<div class="pad" style="padding-bottom:4px"><div class="s">Mois en gris : partiels (points à compléter en haut).</div></div>' : '';
+    const gris = L.some((m) => !m.complet) ? '<div class="pad" style="padding-bottom:4px"><div class="s">Mois en gris : partiels, manques dits en haut.</div></div>' : '';
     return ui.H('Mois après mois', 'argent qui reste chaque mois') + `<div class="card">${gris}${rows.slice(0, 3).join('')}${plus}</div>`;
   }
 
@@ -93,7 +92,7 @@
     if (!n1 || !n1.total || !n1.dernierMoisClos) return '';
     const M = n1.dernierMoisClos, a = cf.total || {}, b = n1.total;
     const per = M === 12 ? 'année entière' : `janvier à fin ${MOIS_LONG[M - 1]}`;
-    const col = (v, ok) => (ok ? v : `<span style="color:${GRIS}">—</span>`);
+    const col = (v, ok) => (ok ? v : `<span style="color:${GRIS}">incomplet</span>`);
     const tr = (lib, x, y, gras) => `<tr><td>${gras ? `<b>${lib}</b>` : lib}</td><td class="amt">${x}</td><td class="amt">${y}</td></tr>`;
     const dep = (t) => (nombre(t.depenses) && nombre(t.impots) ? t.depenses + t.impots : null);
     return ui.H(`Comparé à ${ui.esc(n1.an)}`, per) + `<div class="card pad"><table class="cf-comp"><tr><th></th><th>${ui.esc(n1.an)}</th><th>${ui.esc(cf.an)}</th></tr>`
@@ -101,7 +100,7 @@
       + tr('Dépenses et impôts', sortie(ui, dep(b)), sortie(ui, dep(a)))
       + tr('Prêts', col(sortie(ui, b.pret), b.complet), col(sortie(ui, a.pret), a.complet))
       + tr('Argent qui reste', col(`<span style="color:${couleur(b.reste)}">${signe(ui, b.reste)}</span>`, b.complet), col(`<span style="color:${couleur(a.reste)}">${signe(ui, a.reste)}</span>`, a.complet), true)
-      + `</table>${!b.complet ? `<div class="s" style="margin-top:6px;color:#6B7280">${ui.esc(n1.an)} provisoire</div>${ilManque(ui, n1)}` : ''}</div>`;
+      + `</table>${!b.complet ? `<div class="s" style="margin-top:6px;color:#9A6212">${ui.esc(n1.an)} incomplète :</div>${ilManque(ui, n1)}` : ''}</div>`;
   }
 
   /** D'où viennent les chiffres : registre, relevés, chaque prêt avec son papier. */

@@ -507,6 +507,33 @@ export function piecesAnnee(an, auj) {
 }
 
 /**
+ * D80/D81 (année close) : ligne du grand livre du cabinet expliquée par le FEC final (même écart, ou écart du FEC − écart
+ * grand livre − FEC relevé dans config ecartsGrandLivreFEC, FEC égal compris).
+ * @param {any} grandlivre @param {any} fec @param {any} ecartsGLFEC @param {number} an
+ */
+export function expliquerGLParFEC(grandlivre, fec, ecartsGLFEC, an) {
+    const parCompte = new Map((fec.lignes || []).filter((/** @type {any} */ l) => l.etat === 'explique' || l.etat === 'egal').map((/** @type {any} */ l) => [l.compte, { ...l, ecart: l.ecart || 0 }]));
+    const gl = { .../** @type {any} */ (grandlivre) };
+    if (Array.isArray(gl.lignes) && gl.lignes.length) {
+      // D80 : le grand livre « après modifs » du cabinet diffère de son FEC final d'écarts déjà relevés et expliqués (L14,
+      // config ecartsGrandLivreFEC, grand livre − FEC en euros) : même compte, écart du grand livre = écart du FEC − cet écart
+      const glf = (/** @type {string} */ c) => { const x = ecartsGLFEC && ecartsGLFEC[c]; return x && typeof x.ecart === 'number' ? { c: Math.round(x.ecart * 100), raison: String(x.raison || '') } : { c: 0, raison: '' }; };
+      gl.lignes = gl.lignes.map((/** @type {any} */ l) => {
+        const f = parCompte.get(l.compte); if (l.etat !== 'a_expliquer' || !f) return l;
+        if (f.etat === 'explique' && f.ecart === l.ecart) return { ...l, etat: 'explique', raison: f.raison, source: f.source };
+        const g = glf(l.compte);
+        // D81 : FEC égal au cabinet (aucune raison à reprendre) + écart grand livre − FEC relevé = écart du grand livre
+        const avant = f.etat === 'explique' ? `${f.raison} ; ` : 'FEC identique au cabinet ; ';
+        const src = f.etat === 'explique' ? `${f.source} + ` : `FEC ${an} du cabinet + `;
+        return g.c && f.ecart - g.c === l.ecart ? { ...l, etat: 'explique', raison: `${avant}grand livre provisoire différent du FEC final : ${g.raison}`, source: `${src}config/lmnp.json › ecartsGrandLivreFEC` } : l;
+      });
+      const n = (/** @type {string} */ x) => gl.lignes.filter((/** @type {any} */ l) => l.etat === x).length;
+      gl.resume = { egaux: n('egal'), expliques: n('explique'), aExpliquer: n('a_expliquer'), nonCompares: n('non_compare') };
+    }
+  return gl;
+}
+
+/**
  * Toutes les pièces d'une année (pur) : écritures, FEC relu, grand livre, balance, liasse, 2042, amortissements, comparaisons.
  * @param {{ ch: any, amortissements?: any[], an: number, auj: string, fecPrec?: any, fecAn?: any, plan?: any, reglesLigne?: any[], plaquettes?: any, c2042?: any, tableau?: any, glCabinet?: any, origineDeficits?: any, close?: boolean, detailCabinet?: any[]|null, ecartsGLFEC?: any }} o
  *  glCabinet : grand livre du cabinet de l'année (lireFECs › grandLivre : { texte, nom } ou { nonLu, erreur }), comparé compte par compte (M4)
@@ -527,21 +554,7 @@ export function construirePieces({ ch, amortissements = [], an, auj, fecPrec = n
   // sur le même compte (FEC et grand livre « après modifs » recoupés par L14) : même explication
   if (close) {
     comparaison.liasse = expliquerLiasseParFEC(comparaison.liasse, comparaison.fec, reglesLigne);
-    const parCompte = new Map((comparaison.fec.lignes || []).filter((/** @type {any} */ l) => l.etat === 'explique').map((/** @type {any} */ l) => [l.compte, l]));
-    const gl = /** @type {any} */ (comparaison.grandlivre);
-    if (Array.isArray(gl.lignes) && gl.lignes.length) {
-      // D80 : le grand livre « après modifs » du cabinet diffère de son FEC final d'écarts déjà relevés et expliqués (L14,
-      // config ecartsGrandLivreFEC, grand livre − FEC en euros) : même compte, écart du grand livre = écart du FEC − cet écart
-      const glf = (/** @type {string} */ c) => { const x = ecartsGLFEC && ecartsGLFEC[c]; return x && typeof x.ecart === 'number' ? { c: Math.round(x.ecart * 100), raison: String(x.raison || '') } : { c: 0, raison: '' }; };
-      gl.lignes = gl.lignes.map((/** @type {any} */ l) => {
-        const f = parCompte.get(l.compte); if (l.etat !== 'a_expliquer' || !f) return l;
-        if (f.ecart === l.ecart) return { ...l, etat: 'explique', raison: f.raison, source: f.source };
-        const g = glf(l.compte);
-        return g.c && f.ecart - g.c === l.ecart ? { ...l, etat: 'explique', raison: `${f.raison} ; grand livre provisoire différent du FEC final : ${g.raison}`, source: `${f.source} + config/lmnp.json › ecartsGrandLivreFEC` } : l;
-      });
-      const n = (/** @type {string} */ x) => gl.lignes.filter((/** @type {any} */ l) => l.etat === x).length;
-      gl.resume = { egaux: n('egal'), expliques: n('explique'), aExpliquer: n('a_expliquer'), nonCompares: n('non_compare') };
-    }
+    comparaison.grandlivre = expliquerGLParFEC(comparaison.grandlivre, comparaison.fec, ecartsGLFEC, an);
   }
   return { an, statut: st, ecritures: e, fec, grandLivre: grandLivre(e.ecritures), balance: balance(e.ecritures), liasse: li, cases2042: c42, points2042: points2042(ch, origineDeficits), tableau, comparaison };
 }

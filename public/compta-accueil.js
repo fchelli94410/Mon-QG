@@ -33,26 +33,24 @@
       if (cf && cf.total && typeof cf.total.reste === 'number') {
         const T = cf.total, M = Number(cf.dernierMoisClos) || 0;
         const per = !M ? `aucun mois fini en ${ui.esc(an)}` : M === 12 ? `année ${ui.esc(an)} entière` : `de janvier à fin ${ui.MOIS[M - 1]} ${ui.esc(an)}`;
-        // D79 : chiffre lu toujours montré ; pas encore définitif = couleur sombre + pastille « provisoire », manques repliés
-        tot += T.complet && M ? `<div class="cf-gros" style="color:${T.reste >= 0 ? '#2E9E62' : '#B3442B'}">${sg(T.reste)}</div>`
-          : M ? `<div class="cf-gros" style="color:#374151">${sg(T.reste)}${ui.provisoire()}</div>` : '<div class="cf-gros" style="color:#9CA3AF">—</div>';
+        tot += T.complet && M ? `<div class="cf-gros" style="color:${T.reste >= 0 ? '#2E9E62' : '#B3442B'}">${sg(T.reste)}</div>` : `<div class="cf-gros" style="color:#6B7280">incomplet</div>${M ? `<div class="s">sur ce qui est lu : ${sg(T.reste)}${Array.isArray(cf.alertes) ? '' : ' · ce qui manque est dans Résultats'}</div>` : ''}`;
         tot += `<div class="s">${per} · loyers − dépenses − mensualités de prêt − impôts</div>`;
-        // Lot D66 (C2) puis D79 : ce qui manque, replié (« N points à compléter ») ; année complète : rien
-        if (!(T.complet && M) && Array.isArray(cf.alertes)) tot += ui.aCompleter(cf.alertes);
-      } else tot += `<div class="cf-gros" style="color:#9CA3AF">—</div>${ui.aCompleter([{ texte: 'Calcul à relancer', detail: p.cashflowErreur ? String(p.cashflowErreur) : 'calcul non reçu' }])}`;
+        // Lot D66 (C2) : ce qui manque, une puce par point (texte court, détail replié) ; année complète : rien
+        if (!(T.complet && M) && Array.isArray(cf.alertes)) tot += ui.puces(cf.alertes);
+      } else tot += `<div class="cf-gros" style="color:#6B7280">incomplet</div><div class="s">${p.cashflowErreur ? ui.esc(p.cashflowErreur) : 'calcul non reçu'}</div>`;
       // Lot D66 (A3) : année close = résultat fiscal DÉFINITIF lu dans la liasse corrigée du cabinet (source repliée) ; sinon le registre.
       const FD = p.close && p.fiscalDefinitif && typeof p.fiscalDefinitif.resultat === 'number' ? p.fiscalDefinitif : null;
       tot += FD ? `<div class="s cf-fiscal">Résultat fiscal définitif (liasse corrigée) : ${sg(FD.resultat)}${FD.source ? `<details class="cf-det"><summary>détail</summary><div class="s">${ui.esc(FD.source)}</div></details>` : ''}</div>`
-        : `<div class="s cf-fiscal">Résultat imposable (registre) : ${typeof F.imposable === 'number' ? sg(F.imposable) : '— (calcul du moteur non reçu)'}</div>`;
+        : `<div class="s cf-fiscal">Résultat imposable (registre) : ${typeof F.imposable === 'number' ? sg(F.imposable) : 'incomplet (calcul du moteur non reçu)'}</div>`;
       h += `<div class="card pad">${tot}</div>`;
       // Un seul lien vers le détail par appartement (D59, Franck 13 h 55 : « juste un lien pour aller voir dans Résultats »).
       h += `<div class="card">${ui.row(C.vert[0], C.vert[1], 'home', 'Voir le détail par appartement', `${p.biens.length} appartement${p.biens.length > 1 ? 's' : ''} · onglet Résultats`, ' data-onglet="1"')}</div>`;
       const nsl = Array.isArray(p.sourcesNonLues) ? p.sourcesNonLues.length : 0;
       const alerte = [nsl ? { texte: `${nsl} source${nsl > 1 ? 's' : ''} non lue${nsl > 1 ? 's' : ''} : relancer la lecture`, detail: p.sourcesNonLues.join(' ; ') } : null,
         p.erreursRegistre ? `${p.erreursRegistre} ligne${p.erreursRegistre > 1 ? 's' : ''} illisible${p.erreursRegistre > 1 ? 's' : ''} au registre : à corriger` : null].filter(Boolean);
-      if (alerte.length) h += ui.aCompleter(alerte); // C2 puis D79 : replié, une puce par point
+      if (alerte.length) h += ui.puces(alerte); // C2 : une puce par point, détail replié
       if (p.copie && !p.figee) h += `<p class="copie">Chiffres et rendez-vous de la lecture du ${ui.esc(ui.dateFr(p.copie))}${p._enCours ? ' · mise à jour en cours…' : p._echec ? ' · mise à jour impossible' : ''}</p>`;
-    } else if (p.biensErreur) h += `<div class="card pad"><div class="s">Registre pas encore lu</div>${ui.aCompleter([{ texte: 'Relancer la lecture du registre', detail: String(p.biensErreur) }])}</div>`;
+    } else if (p.biensErreur) h += `<div class="card pad"><div class="s">Incomplet : ${ui.esc(p.biensErreur)}</div></div>`;
     else h += '<div class="card pad"><div class="s">Lecture du registre en cours…</div></div>';
 
     // 2. Où en est le bilan.

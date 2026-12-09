@@ -267,14 +267,14 @@
       const bits = [ui.esc(etat)];
       if (ds.length) bits.push(`${ds.length} sans papier` + (nml ? `, dont ${nml} mal lue${nml > 1 ? 's' : ''}` : ''));
       if (g && Number(g.recents)) bits.push(`${Number(g.recents)} récent${Number(g.recents) > 1 ? 's' : ''} (moins de 45 jours)`);
-      const amt = ds.length ? ui.eur(somme(ds)) : '—'; // D79 : jamais « incomplet » en gros ; l'état du mois est dit à côté
+      const amt = ds.length ? ui.eur(somme(ds)) : connu ? '—' : 'incomplet';
       out.push({ info, html: `<div class="mt"><div style="display:flex;gap:10px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${coul};flex:none"></span><div><div class="t">${ui.esc(ui.MOIS[i - 1].charAt(0).toUpperCase() + ui.MOIS[i - 1].slice(1))}</div><div class="s">${bits.join(' · ')}</div></div></div><div class="amt" style="font-size:13px">${amt}</div></div>` });
     }
     // Du plus récent au plus ancien ; les mois de fin d'année sans aucune information (à venir) ne sont pas montrés.
     let fin = 12;
     while (fin > 0 && !out[fin - 1].info) fin--;
     const vus = out.slice(0, fin).reverse();
-    if (!vus.length) return `<div class="card pad"><div class="s">Aucun relevé lu pour ${an} pour l’instant</div></div>`;
+    if (!vus.length) return `<div class="card pad"><div class="s">incomplet : aucun relevé lu pour ${an}</div></div>`;
     return `<div class="card"><div class="pad" style="padding-bottom:6px"><div class="s">Relevés lus et dépenses sans papier, mois par mois (somme des lignes du relevé).</div></div>${vus.map((x) => x.html).join('')}</div>`;
   }
 

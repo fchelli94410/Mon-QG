@@ -8,7 +8,7 @@ import { parseFEC, reglesFEC } from '../api/_fec.js';
 import { LMNP, PERSO } from '../api/_config.js';
 import { ecrituresLMNP, fecLMNP, grandLivre, balance, csvBalance, csvGrandLivre, comparerFEC, comparer2042, cases2042, comparerLiasse,
   compteCharge, nomFEC, statutPieces, piecesAnnee, construirePieces, lignesDossier, texteLiasse, dateEcriture, PLAN, opPiece,
-  plaquettesDefinitives, comparerGrandLivre, points2042, texte2042, resumeComparaison, expliquerLiasseParFEC } from '../api/_lmnp_pieces.js';
+  plaquettesDefinitives, comparerGrandLivre, points2042, texte2042, resumeComparaison, expliquerLiasseParFEC, expliquerGLParFEC } from '../api/_lmnp_pieces.js';
 import { pdfDepuisLignes, verifierPDF } from '../api/_export_pdf.js';
 
 const REG = JSON.parse(readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
@@ -406,4 +406,15 @@ test('D75 : registre brut servi pour une année close seulement (copie du test b
 test('D80 : année close : case de la liasse que le registre ne calcule pas (nous null, sans écart chiffré) = non comparée', () => {
   const r = expliquerLiasseParFEC({ lignes: [{ case: 'b.312', nous: null, cabinet: 1000, ecart: null, etat: 'a_expliquer' }], resume: {} }, { lignes: [] }, []);
   assert.equal(r.lignes[0].etat, 'non_compare'); assert.match(r.lignes[0].raison, /ne calcule pas/); assert.equal(r.resume.nonCompares, 1);
+});
+
+test('D81 : année close : grand livre expliqué quand le FEC est égal au cabinet et que l’écart grand livre − FEC est relevé', () => {
+  const fec = { lignes: [{ compte: '706500', etat: 'egal', ecart: 0 }, { compte: '706100', etat: 'egal', ecart: 0 }] };
+  const gl = { lignes: [{ compte: '706500', etat: 'a_expliquer', ecart: -61847 }, { compte: '706100', etat: 'a_expliquer', ecart: -100 }], resume: {} };
+  const r = expliquerGLParFEC(gl, fec, { '706500': { ecart: 618.47, raison: 'Cleerz février corrigé' } }, 2025);
+  assert.equal(r.lignes[0].etat, 'explique'); assert.match(r.lignes[0].raison, /FEC identique au cabinet ; .*Cleerz février/);
+  assert.equal(r.lignes[1].etat, 'a_expliquer', 'sans écart relevé, jamais vert');
+  assert.equal(r.resume.aExpliquer, 1);
+  // un écart relevé d'un autre montant n'explique rien
+  assert.equal(expliquerGLParFEC(gl, fec, { '706500': { ecart: 600, raison: 'x' } }, 2025).lignes[0].etat, 'a_expliquer');
 });

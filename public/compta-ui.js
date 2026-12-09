@@ -64,17 +64,7 @@
     for (const x of Array.isArray(items) ? items : []) { const t = typeof x === 'string' ? x : x && x.texte; if (!t) continue; const k = `${t}\u0000${typeof x === 'object' && x.detail ? x.detail : ''}`; if (vus.has(k)) continue; vus.add(k); L.push(x); }
     return L.length ? `<ul class="puces${cls ? ' ' + cls : ''}">${L.map(puce).join('')}</ul>` : '';
   }
-  /** D79 (Franck 09/12 18 h 39 : « incomplet » écrit partout, pas montrable) : ce qui reste à compléter, discret et replié :
-   * « N point(s) à compléter » ; la liste (une puce par point, détail replié) s'ouvre au toucher. '' si rien. */
-  function aCompleter(items) {
-    const h = puces(items);
-    if (!h) return '';
-    const n = (h.match(/<li>/g) || []).length;
-    return `<details class="cf-afaire"><summary class="s" style="cursor:pointer;color:#6B7280">${n} point${n > 1 ? 's' : ''} à compléter</summary>${h}</details>`;
-  }
-  /** D79 : petite pastille grise « provisoire » à côté d'un chiffre pas encore définitif (au lieu d'un gros « incomplet »). */
-  const provisoire = () => '<span class="tagg" style="margin-left:8px;font-size:12px;color:#6B7280;background:#F3F4F6;vertical-align:middle">provisoire</span>';
-  const ui = { P, GEAR, esc, eur, ic, CH, row, H, MOIS, MOIS_LONG, dateFr, jm, somme, COUL, TABS, tabs, stat, pills, moisGroupes, groupesMois, de, mots, puce, puces, aCompleter, provisoire };
+  const ui = { P, GEAR, esc, eur, ic, CH, row, H, MOIS, MOIS_LONG, dateFr, jm, somme, COUL, TABS, tabs, stat, pills, moisGroupes, groupesMois, de, mots, puce, puces };
   racine.ComptaUI = ui;
   racine.ComptaVues = racine.ComptaVues || {};
   if (typeof module !== 'undefined') module.exports = ui;
