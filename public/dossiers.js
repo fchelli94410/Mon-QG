@@ -201,9 +201,11 @@ function brancherFicheDossier(sec, etat, o, relire) {
     if (li.classList.contains('faite') || li.classList.contains('partie') || li.dataset.envoi) return;
     const id = li.dataset.id, liste = li.parentElement;
     li.dataset.envoi = '1';
+    o.reveillerSon?.(); // lot 7 : son à la validation (ECR20), réveillé dans le geste (iOS)
     cocher(li);
     const r = await o.action({ action: 'faite', id }, null);
     if (!r || r.ok === false) { decocher(li, liste); return; }
+    if (!r.horsligne) o.sonFait?.();
     delete li.dataset.envoi;
     let annule = false;
     o.toast(r.horsligne ? 'Fait. Pas de réseau : partira à son retour.' : 'Fait', async () => {

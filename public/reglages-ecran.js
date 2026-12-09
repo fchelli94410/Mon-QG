@@ -29,6 +29,16 @@ export function dureeAnnuler(stockage = globalThis.localStorage) {
 export const sonPermis = (stockage = globalThis.localStorage) => lireReglages(stockage).son !== false;
 
 let audio = null;
+/** iOS : l'AudioContext ne s'ouvre que pendant le geste. À appeler tout de suite dans le geste (avant le premier await). */
+export function reveillerSon() {
+  try {
+    if (!sonPermis()) return;
+    const AC = globalThis.AudioContext || /** @type {any} */ (globalThis).webkitAudioContext;
+    if (!AC) return;
+    audio = audio || new AC();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+  } catch { /* sans son */ }
+}
 /** Petit son doux quand c'est fait (deux notes, 0,25 s, très bas) ; rien si le réglage est coupé ou si le navigateur refuse. */
 export function sonFait({ forcer = false } = {}) {
   try {
@@ -36,7 +46,7 @@ export function sonFait({ forcer = false } = {}) {
     const AC = globalThis.AudioContext || /** @type {any} */ (globalThis).webkitAudioContext;
     if (!AC) return false;
     audio = audio || new AC();
-    if (audio.state === 'suspended') audio.resume();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
     const t = audio.currentTime;
     [[660, 0], [880, 0.09]].forEach(([f, d]) => {
       const o = audio.createOscillator(), g = audio.createGain();
@@ -47,6 +57,9 @@ export function sonFait({ forcer = false } = {}) {
     return true;
   } catch { return false; }
 }
+
+/** Taille du texte ramenée au cran le plus proche (100, 150 ou 200 %) ; illisible = 100. */
+export const tailleProche = (v) => { const n = Number(v); return !(n > 0) ? 100 : [100, 150, 200].reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a)); };
 
 // [clé, titre, aide, [[valeur, mot], ...], valeur par défaut]
 const REGLAGES = [
@@ -61,7 +74,7 @@ const valeurDe = (reg, cle, defaut) => {
   const v = reg[cle];
   if (cle === 'contraste') return !!v;
   if (cle === 'son') return v !== false;
-  if (cle === 'taille') return [150, 200].includes(Number(v)) ? Number(v) : 100;
+  if (cle === 'taille') return tailleProche(v);
   if (cle === 'annuler') return DELAIS_ANNULER.includes(Number(v)) ? Number(v) : 4;
   if (cle === 'apparence') return v === 'clair' || v === 'sombre' ? v : 'auto';
   if (cle === 'anim') return v === 'reduites' ? 'reduites' : 'normales';
@@ -99,6 +112,9 @@ const DIT = { apparence: 'Apparence', contraste: 'Contraste', taille: 'Taille du
 export function brancherReglages(racine, o = {}) {
   if (!racine || racine.dataset.branche) return;
   racine.dataset.branche = '1';
+  // relecture : une taille gardée hors des 3 crans (ancienne valeur) est ramenée au plus proche, l'écran montre la vraie taille
+  const t = lireReglages().taille;
+  if (t !== undefined && tailleProche(t) !== Number(t)) { ecrireReglages({ taille: versMemoire('taille', tailleProche(t)) }); if (o.appliquer) o.appliquer(); }
   const annonce = (t) => { const a = racine.querySelector('.rg-annonce'); if (a) { a.textContent = ''; setTimeout(() => { a.textContent = t; }, 30); } };
   racine.addEventListener('click', (e) => {
     const b = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('[data-rg]') : null);

@@ -47,6 +47,7 @@ const nouveauMonde = async ({ taches } = {}) => {
   const cascade = [];
   lecteurs.cascade = async (id, corps) => { cascade.push([id, corps]); const i = IDEES.find((x) => x.id === id); return { item: { id, title: i ? i.titre : 'x', detail: i ? i.detail : '' }, effets: [] }; };
   lecteurs.idees = async () => IDEES.map((x) => ({ ...x }));
+  lecteurs.fiche = async (id) => { const i = IDEES.find((x) => x.id === id); return i ? { type: i.genre, title: i.titre, detail: i.detail, archived: false } : null; }; // relue avant d'écrire
   monde = { base, c: coeur({ base, qui: 'test', juge: async () => ({ verdict: 'different' }), choisir: async () => null }), journal: [], cascade };
   return monde;
 };
@@ -166,7 +167,7 @@ try {
     await pg.click('.idees7 [data-retour]'); await attendre(pg, '#contenu .a4 .journee'); await versIdees(pg);
     verifier(!(await pg.$('[data-id7-propose]')), 'I-E2 rouverte : plus d’invitation avant 3 jours');
     // la revue par le lien : une idée à la fois, 4 choix
-    await pg.click('.id7-lien'); await attendre(pg, '.id7-revue');
+    await pg.click('.id7-lien'); await attendre(pg, '.id7-revue'); await pg.waitForTimeout(300);
     const carte = await pg.evaluate(() => ({ titre: document.querySelector('.id7-titre').textContent, cpt: document.querySelector('.id7-cpt').textContent, boutons: [...document.querySelectorAll('.id7-choix button')].map((x) => x.textContent), h: Math.min(...[...document.querySelectorAll('.id7-choix button')].map((x) => x.getBoundingClientRect().height)), focus: document.activeElement?.classList.contains('id7-titre') }));
     verifier(/ancienne/.test(carte.titre) && carte.cpt === '4 idées à revoir' && carte.focus, `I-E3 une idée à la fois, la plus ancienne d’abord (« ${carte.titre} », ${carte.cpt})`);
     verifier(JSON.stringify(carte.boutons) === JSON.stringify(['J’en fais une tâche', 'J’en fais un dossier', 'Je la garde', 'Plus utile']) && carte.h >= 52, `I-E3 4 gros boutons (${Math.round(carte.h)} px) : ${carte.boutons.join(' | ')}`);
@@ -178,11 +179,11 @@ try {
     const revenue = await pg.evaluate(() => document.querySelector('.id7-titre').textContent);
     verifier(/archivée, rien n’est effacé/.test(toast) && /ancienne/.test(revenue) && !actions('idee_decider').length, `I-E4 « Plus utile » puis Annuler : rien n’est envoyé, l’idée revient (« ${toast.split('\n')[0]} »)`);
     // tâche, garde, dossier, plus utile
-    await pg.click('[data-choix="tache"]'); await pg.waitForTimeout(400);
+    await pg.click('[data-choix="tache"]'); await pg.waitForTimeout(700);
     const env0 = actions('idee_decider').length;
-    await pg.click('[data-choix="garde"]'); await pg.waitForTimeout(300);
-    await pg.click('[data-choix="dossier"]'); await pg.waitForTimeout(300);
-    await pg.click('[data-choix="plus"]'); await pg.waitForTimeout(500);
+    await pg.click('[data-choix="garde"]'); await pg.waitForTimeout(700);
+    await pg.click('[data-choix="dossier"]'); await pg.waitForTimeout(700);
+    await pg.click('[data-choix="plus"]'); await pg.waitForTimeout(700);
     const fin = await pg.evaluate(() => document.querySelector('.id7-fin')?.innerText.replace(/\s+/g, ' '));
     verifier(env0 === 0 && /Idées revues/.test(fin || ''), `I-E5 rien n’est envoyé pendant le bandeau ; fin de revue : « ${fin} »`);
     await pg.waitForTimeout(4800);
@@ -212,6 +213,24 @@ try {
     const memo = await pg.evaluate(() => JSON.parse(localStorage.getItem('qg_idees') || '{}'));
     verifier(memo.propose === auj, 'I-E6 proposée une seule fois aujourd’hui (mémoire de l’appareil)');
     verifier(!err.length, `Proposition : aucune erreur JavaScript ${err.join(' | ')}`);
+    await cx.close();
+  }
+  {
+    // I-E7 (relecture GRAVE 1) : un double appui ne touche jamais la carte suivante, « Annuler » vise toujours la bonne idée
+    await nouveauMonde(); const { cx, pg, err } = await ouvrir();
+    await versIdees(pg); await pg.click('[data-id7-commencer]'); await attendre(pg, '.id7-revue'); await pg.waitForTimeout(700);
+    await pg.dblclick('[data-choix="plus"]'); await pg.waitForTimeout(150);
+    const apres2 = await pg.evaluate(() => ({ cpt: document.querySelector('.id7-cpt')?.textContent, titre: document.querySelector('.id7-titre')?.textContent }));
+    // 2e appui juste après, à l'endroit d'« Arrêter pour aujourd'hui » de la carte suivante : ignoré
+    await pg.click('[data-id7-stop]'); await pg.waitForTimeout(150);
+    const toujours = await pg.evaluate(() => !!document.querySelector('.idees7.en-revue .id7-revue'));
+    await pg.click('#t-annuler'); await pg.waitForTimeout(800);
+    const remise = await pg.evaluate(() => ({ cpt: document.querySelector('.id7-cpt')?.textContent, titre: document.querySelector('.id7-titre')?.textContent }));
+    await pg.waitForTimeout(4800);
+    verifier(apres2.cpt === '3 idées à revoir' && /moyenne/.test(apres2.titre || ''), `I-E7 double appui sur « Plus utile » : une seule idée passe (${apres2.cpt})`);
+    verifier(toujours, 'I-E7 un appui sur « Arrêter » juste après est ignoré (la revue continue)');
+    verifier(remise.cpt === '4 idées à revoir' && /ancienne/.test(remise.titre || '') && !actions('idee_decider').length, `I-E7 « Annuler » remet la bonne idée (« ${String(remise.titre).split(':')[0]} »), rien n’est envoyé`);
+    verifier(!err.length, `Double appui : aucune erreur JavaScript ${err.join(' | ')}`);
     await cx.close();
   }
   // X-E1 : ordinateur sombre, téléphone à 200 %, contraste : rien ne déborde ni ne sort des cartes

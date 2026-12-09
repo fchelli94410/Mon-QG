@@ -44,6 +44,7 @@ export const lecteurs = {
   idees: async () => (await import('./notion.js')).lireIdees(),
   ia: null, // tests : remplace l'appel au modèle qui comprend les phrases
   rdv: undefined, cascade: /** @type {null | ((id: string, body: any) => Promise<any>)} */ (null), // tests : faux Graph de poserRendezVous (lot 2), faux _cascade.modifierItem (changement de dossier)
+  fiche: /** @type {null | ((id: string) => Promise<any>)} */ (null), // tests : fiche Notion relue avant la revue des idées (lot 7)
   outlook: /** @type {null | (() => Promise<any>)} */ (null) // tests : faux Outlook des réponses prêtes (lot 6 : lecture et réécriture du brouillon, jamais d'envoi)
 };
 
@@ -526,7 +527,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
     case 'reponse_modifier': return (await import('./reponsesVue.js')).modifierReponse(c, String(a.id || ''), String(a.texte || ''), { outlook: lecteurs.outlook, avant: typeof a.texte_avant === 'string' ? a.texte_avant : undefined });
     case 'reponse_pas': return (await import('./reponsesVue.js')).pasDeReponse(c, String(a.id || ''), { annuler: !!a.annuler });
     // lot 7 (IDE1, C76) : revue des idées ; écritures Notion par _cascade.modifierItem seulement (api/_coeur/ideesRevue.js)
-    case 'idee_decider': return (await import('./ideesRevue.js')).deciderIdee(c, a, { modifier: lecteurs.cascade });
+    case 'idee_decider': return (await import('./ideesRevue.js')).deciderIdee(c, a, { modifier: lecteurs.cascade, lire: lecteurs.fiche });
     default: return { ok: false, message: 'Action inconnue' };
   }
 }

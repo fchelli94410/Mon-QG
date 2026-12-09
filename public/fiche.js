@@ -199,9 +199,11 @@ function brancherFiche(sec, li, etat, o) {
   const fait = async () => {
     if (!occuper()) return;
     if (ligneVivante()) { fermerFiche({ focus: false }); o.faite(li); return; }
+    o.reveillerSon?.(); // lot 7 : son à la validation (ECR20), réveillé dans le geste (iOS)
     fermerFiche({ focus: false });
     const r = await o.action({ action: 'faite', id }, null);
     if (!r || r.ok === false) return;
+    if (!r.horsligne) o.sonFait?.();
     let annule = false;
     o.toast(r.horsligne ? 'Fait. Pas de réseau : partira à son retour.' : 'Fait', async () => { annule = true; await o.action({ action: 'annuler', id }, 'Remis'); o.charger(); });
     o.raisonsApres(r, id, 'tache', { apres: o.DUREE_ANNULER, annule: () => annule });

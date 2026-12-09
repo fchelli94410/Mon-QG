@@ -13,7 +13,7 @@ import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=1
 import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=1'; // lot 5 : É5 Dossiers et fiche d'un dossier
 import { ouvrirQuestion } from './question.js?v=1'; // lot 5 : É4 la question en grand
 import { PAGES6 } from './pages6.js?v=1'; // lot 6 : Réponses prêtes, À savoir, Fait tout seul
-import { PAGES7 } from './pages7.js?v=1'; import { dureeAnnuler, sonFait } from './reglages-ecran.js?v=1'; import { proposerRevue } from './idees.js?v=1';
+import { PAGES7 } from './pages7.js?v=1'; import { dureeAnnuler, sonFait, reveillerSon } from './reglages-ecran.js?v=1'; import { proposerRevue } from './idees.js?v=1';
 Object.assign(PAGES6, PAGES7); // lot 7 : Idées (revue du mois, IDE1) et Réglages (ECR20), rangées avec les pages du lot 6
 let DUREE_ANNULER = dureeAnnuler(); // MES1 / ECR20 : « Annuler » 4, 8 ou 12 s (qg_reglages), relu à chaque page et après un réglage
 
@@ -388,6 +388,7 @@ const raisonsApres = (r, id, genre, o) => { if (r && r.raisons) montrerRaisons(r
 async function faite(li) {
   // un seul envoi par ligne : double appui ou balayage pendant l'animation ne repartent pas
   if (li.classList.contains('faite') || li.dataset.envoi) return;
+  reveillerSon(); // iOS : dans le geste, avant le premier await
   const id = li.dataset.id;
   const liste = li.parentElement;
   // ECR4 : sur l'accueil v4, la case se coche tout de suite (rebond, volets, anneau, +1, étoile) ; ailleurs, la ligne se coche
@@ -408,7 +409,7 @@ async function faite(li) {
   // ECR4 (É8) : « Dossier fini », « Journée finie » une fois par jour ; sans son
   if (r.dossier_fini) motFin('Dossier fini');
   if (v4 && !r.horsligne) sonFait(); // ECR20 : petit son doux, coupable dans Réglages
-  if (reste === 0 && etat.donnees) { const j = etat.donnees.aujourdhui; setTimeout(() => journeeFinie(j), r.dossier_fini ? 1200 : 1500); setTimeout(() => { if (etat.vue === 'jour' && $('#feuille').hidden) proposerRevue(outils).catch(() => {}); }, 4000); } // IDE1 : revue des idées au bout de la journée
+  if (reste === 0 && etat.donnees) { const j = etat.donnees.aujourdhui; setTimeout(() => journeeFinie(j), r.dossier_fini ? 1200 : 1500); setTimeout(() => { if (etat.vue === 'jour' && $('#feuille').hidden) proposerRevue(outils).catch(() => {}); }, DUREE_ANNULER + 500); } // après la fin du bandeau « Annuler » (4, 8 ou 12 s) // IDE1 : revue des idées au bout de la journée
   raisonsApres(r, id, 'tache', { apres: DUREE_ANNULER, annule: () => annule }); // jamais par-dessus « Fait · Annuler » (relecture 08/12)
   if (!v4) setTimeout(() => charger(), 900);
 }
@@ -612,7 +613,7 @@ function signalerErreur(msg, ou, pile) {
 }
 
 // Outils donnés à public/fiche.js, public/ajouter.js et aux pages du lot 6 (mail : ouvre un brouillon dans l'appli Outlook, MAI1)
-const outils = { api, action, toast, charger, mail: (lien) => ouvrirMail(lien), faite, plusTard, sortir, revenir, raisonsApres, actionsDe, etat, feuille, fermerFeuille, majJournee, mettreEnFile, messageErreur, get DUREE_ANNULER() { return DUREE_ANNULER; }, reglagesChanges: () => { DUREE_ANNULER = dureeAnnuler(); }, garderEnvoi: (id, corps, t) => enAttente.set(id, { corps, t }), oublierEnvoi: (id) => enAttente.delete(id), demain: () => demainReel(), ouvrirAttente: (li) => ouvrirAttente(li, { ...outils, mail: ouvrirMail, donnees: () => etat.donnees }),
+const outils = { api, action, toast, charger, mail: (lien) => ouvrirMail(lien), faite, plusTard, sortir, revenir, raisonsApres, actionsDe, etat, feuille, fermerFeuille, majJournee, mettreEnFile, messageErreur, reveillerSon, sonFait: () => sonFait(), get DUREE_ANNULER() { return DUREE_ANNULER; }, reglagesChanges: () => { DUREE_ANNULER = dureeAnnuler(); }, garderEnvoi: (id, corps, t) => enAttente.set(id, { corps, t }), oublierEnvoi: (id) => enAttente.delete(id), demain: () => demainReel(), ouvrirAttente: (li) => ouvrirAttente(li, { ...outils, mail: ouvrirMail, donnees: () => etat.donnees }),
   ouvrirFiche: (id) => { const li = document.querySelector(`#contenu .ligne[data-id="${CSS.escape(id)}"]`) || document.createElement('li'); li.dataset.id = id; ouvrirFiche(li, outils); } };
 
 // Démarrage : seulement dans un navigateur (les tests lisent les rendus sans page)
@@ -644,7 +645,7 @@ function demarrer() {
   };
   // M-2 : au retour du réseau, une vue venue de l'appareil est toujours relue ; si la lecture échoue encore, elle reste (M-a)
   // lot 6 : jamais redessiner pendant qu'une réponse est en cours de modification (le texte tapé serait perdu)
-  const enSaisie = () => !!document.querySelector('#contenu .rp-modif:not([hidden])');
+  const enSaisie = () => !!document.querySelector('#contenu .rp-modif:not([hidden])') || !!document.querySelector('#contenu .idees7.en-revue'); // lot 7 : ni pendant la revue des idées
   window.addEventListener('online', () => envoyerFile().then((n) => { if ((n || etat.cache) && !enSaisie()) charger(etat.vue, { garder: true }); }));
   // 28/11 : chaque ouverture de l'appli lance aussi le tri des mails (le serveur ignore un appel trop rapproché) :
   // la boîte se range même si les robots planifiés ne passent pas

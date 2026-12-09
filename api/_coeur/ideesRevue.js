@@ -25,25 +25,33 @@ const MESSAGES = {
  * Applique le choix fait sur une idée.
  * @param {any} c le cœur (c.base, c.creerTache)
  * @param {{ id?: string, choix?: string }} a
- * @param {{ modifier?: ((id: string, body: any) => Promise<any>) | null }} [o] modifier = _cascade.modifierItem (remplaçable dans les tests)
+ * @param {{ modifier?: ((id: string, body: any) => Promise<any>) | null, lire?: ((id: string) => Promise<any>) | null }} [o]
+ *   modifier = _cascade.modifierItem ; lire = la fiche Notion relue avant d'écrire (forme toItem) ; remplaçables dans les tests
  */
-export async function deciderIdee(c, a, { modifier = null } = {}) {
+export async function deciderIdee(c, a, { modifier = null, lire = null } = {}) {
   const id = String((a && a.id) || '').trim();
   const choix = String((a && a.choix) || '');
   if (!CHOIX_IDEE.includes(choix)) return { ok: false, message: 'Choix inconnu' };
   if (!ID_NOTION.test(id)) return { ok: false, message: 'Idée introuvable' };
   if (choix === 'garde') return { ok: true, message: MESSAGES.garde }; // rien n'est écrit : elle reviendra à la prochaine revue
   const m = modifier || (await import('../_cascade.js')).modifierItem;
+  const relire = lire || (async (x) => { const L = await import('../_lib.js'); return L.toItem(await L.withRetry(() => L.notion('pages/' + x))); }); // lecture seule
   const noter = (apres) => c.base.inserer('qg_historique', { table_nom: 'idees', element_id: id, action: 'idee', avant: { type: 'Idée' }, apres: { choix, ...apres }, par: 'ecran', quand: new Date().toISOString() }).catch(() => {});
   if (choix === 'tache') {
     // deux appuis (ou un envoi refait au retour du réseau) : une seule tâche
     const deja = await c.base.un('qg_taches', 'notion_id', id).catch(() => null);
     if (deja) return { ok: true, message: MESSAGES.tache, tache: deja.id };
+  }
+  // relecture : seule une fiche encore « Idée » (ou « Idée business ») est changée ; sinon rien n'est écrit
+  const fiche = await relire(id).catch(() => null);
+  if (!fiche) return { ok: false, message: 'Idée introuvable : rien n’est changé' };
+  if (!/^Idée/.test(String(fiche.type || '')) || fiche.archived) return { ok: false, message: 'Ce n’est plus une idée : rien n’est changé' };
+  if (choix === 'tache') {
     // Notion d'abord : si le cœur échoue ensuite, la synchronisation reprendra la fiche devenue « Tâche » (sans date = Un jour)
     const r = await m(id, { type: 'Tâche', date: null });
     const item = (r && r.item) || {};
-    const titre = String(item.title || (a && /** @type {any} */ (a).titre) || '').trim() || 'Idée à faire';
-    const t = await c.creerTache({ titre: titre.replace(/^./, (x) => x.toUpperCase()), detail: item.detail || null, date: null, source: 'idee', notion_id: id, forcer: true });
+    const titre = String(item.title || fiche.title || '').trim() || 'Idée à faire';
+    const t = await c.creerTache({ titre: titre.replace(/^./, (x) => x.toUpperCase()), detail: item.detail || fiche.detail || null, date: null, source: 'idee', notion_id: id, forcer: true });
     await noter({ tache: t && t.tache ? t.tache.id : null });
     return { ok: true, message: MESSAGES.tache, tache: t && t.tache ? t.tache.id : null };
   }

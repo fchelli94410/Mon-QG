@@ -13,6 +13,7 @@ import { ic, tete6, pied6, squelette6 } from './reponses.js?v=1';
 const CLE = 'qg_idees';
 export const JOURS_ENTRE_REVUES = 30;
 export const PAS_MAINTENANT_MS = 3 * 86400000;
+export const VERROU_MS = 600; // appuis ignorés juste après l'arrivée d'une carte
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 const joursEntre = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(String(a).slice(0, 10) + 'T12:00:00Z')) / 86400000);
 const surLien = (u) => (/^https:\/\//i.test(String(u || '')) ? String(u) : null);
@@ -33,7 +34,8 @@ export function ecrireRevue(patch, stockage = globalThis.localStorage) {
 export function revueDue(m, auj, maintenant = Date.now()) {
   const r = m || {};
   if (Number(r.revient) > maintenant) return false;
-  return !r.fait || joursEntre(r.fait, auj) >= JOURS_ENTRE_REVUES;
+  const n = /^\d{4}-\d{2}-\d{2}/.test(String(r.fait || '')) ? joursEntre(r.fait, auj) : NaN;
+  return !(n >= 0 && n < JOURS_ENTRE_REVUES); // fait absent ou illisible = jamais faite
 }
 /** Les idées dans l'ordre de la revue : la plus ancienne d'abord. */
 export const ordreRevue = (idees) => (Array.isArray(idees) ? idees : []).filter((i) => i && i.id).slice().sort((a, b) => String(a.cree || '9999').localeCompare(String(b.cree || '9999')));
@@ -99,7 +101,9 @@ export function commencerRevue(racine, idees, o) {
   const zone = racine.querySelector('.id7-zone');
   if (!zone) return;
   racine.classList.add('en-revue');
+  let verrou = 0; // relecture GRAVE 1 : un double appui ne touche jamais la carte suivante
   const montrer = () => {
+    verrou = Date.now() + VERROU_MS;
     zone.innerHTML = file.length ? carteRevue(file[0], file.length, auj) : finRevue();
     const premier = zone.querySelector(file.length ? '.id7-titre' : '.tout-fait b');
     if (premier) { premier.setAttribute('tabindex', '-1'); /** @type {HTMLElement} */ (premier).focus({ preventScroll: true }); }
@@ -107,6 +111,7 @@ export function commencerRevue(racine, idees, o) {
   };
   zone.onclick = (e) => {
     const t = e.target instanceof Element ? e.target : null;
+    if (Date.now() < verrou) return;
     if (t && t.closest('[data-id7-stop]')) { o.toast('D’accord. Les idées restantes reviendront à la prochaine revue'); o.charger('idees'); return; }
     const b = t && /** @type {HTMLElement | null} */ (t.closest('[data-choix]'));
     if (!b || !file.length) return;
@@ -115,7 +120,7 @@ export function commencerRevue(racine, idees, o) {
     if (choix === 'garde') { o.toast(DIT.garde); return; }
     const corps = { action: 'idee_decider', id: idee.id, choix, titre: idee.titre };
     const duree = o.DUREE_ANNULER;
-    const minuterie = setTimeout(async () => { o.oublierEnvoi?.(idee.id); const r = await o.action(corps, null); if (!r || r.ok === false) o.toast((r && r.message) || 'Pas enregistré : l’idée reviendra à la prochaine revue'); }, duree + 300);
+    const minuterie = setTimeout(async () => { o.oublierEnvoi?.(idee.id); await o.action(corps, null); }, duree + 300); // un seul message en cas d'échec : celui de o.action (jour.js)
     o.garderEnvoi?.(idee.id, corps, minuterie); // appli quittée pendant le bandeau : le choix part quand même
     o.toast(DIT[choix], () => { clearTimeout(minuterie); o.oublierEnvoi?.(idee.id); file.unshift(idee); montrer(); o.toast('Remise'); }, { duree });
   };
@@ -153,6 +158,8 @@ export async function proposerRevue(o, stockage = globalThis.localStorage) {
   const d = await o.api('&vue=idees').catch(() => null);
   const n = d && Array.isArray(d.idees) ? d.idees.length : 0;
   if (!n || (o.etat && o.etat.vue !== 'jour')) return false;
+  // relecture : jamais par-dessus un bandeau « Annuler » encore visible ni une autre feuille
+  if (document.querySelector('#toast.vu #t-annuler') || !document.getElementById('feuille')?.hidden) return false;
   ecrireRevue({ propose: auj }, stockage);
   o.feuille(`<div class="id7-feuille"><p class="id7-q">Tout est fait. C’est le moment de revoir tes <b>${chiffre(n)} ${pluriel(n, 'idée')}</b> (une fois par mois).</p>`
     + '<button class="id7-gros plein" data-id7-oui>On y va</button><button class="id7-gros" data-id7-plus-tard>Pas maintenant</button></div>');
