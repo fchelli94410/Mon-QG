@@ -59,9 +59,9 @@ export async function regrouperTaches(k, { max = 20, questionsMax = QUESTIONS_SO
       const j = /** @type {any} */ (await Promise.resolve().then(() => k.juge(t, g, { genre: 'tache' })).catch(() => null));
       if (!avisDonne(j)) { bilan.reportees++; continue; } // juge en panne ou sans réponse : on retente au passage suivant
       verdict = j.verdict; raison = j.raison || '';
-      // cahier TAC9 (C85) : « loyer 1 » / « loyer 2 » ne sont jamais la même tâche : même un juge sûr ne les réunit pas seul,
-      // il en reste une question (Oui = l'utilisateur les réunit lui-même)
-      if (verdict === 'meme' && marquesDifferentes(g.titre, t.titre)) verdict = 'doute';
+      // cahier TAC9 (C85) : deux titres qui ne diffèrent QUE par un nombre ou une lettre (« loyer 1 » / « loyer 2 ») ne sont jamais
+      // la même tâche : même un juge sûr ne les réunit pas seul, il en reste une question (Oui = l'utilisateur les réunit)
+      if (verdict === 'meme' && p.score >= SEUIL_MEME && marquesDifferentes(g.titre, t.titre)) verdict = 'doute';
     }
     if (verdict === 'different') { await noter(t.id, g.id, 'different'); continue; }
     if (verdict === 'meme') {
