@@ -21,9 +21,25 @@ const instant = (d) => { const s = String(d || ''); const t = Date.parse(/^\d{4}
 const jjmm = (d) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit' }).format(new Date(/** @type {number} */ (instant(d))));
 
 // MOYEN 2 (relecture) : la mention des questions est calculée à l'affichage (état lu une fois par vue), jamais figée.
+// Relecture 3 (M2) : l'inventaire change une fois par nuit → état gardé 10 min en mémoire du processus (1 min s'il est illisible) ;
+// les vues ne réattendent pas Graph à chaque geste. lire remplaçable (tests).
+export const CACHE_MS = 10 * 60000, CACHE_PANNE_MS = 60000;
+/** @type {{ p: Promise<any>, exp: number } | null} */
+let cache = null;
+export const oublierCache = () => { cache = null; };
+/** @param {{ lire?: Function }} [o] @returns {Promise<any>} */
+export function etatEnCache({ lire = lireEtatDocuments } = {}) {
+  if (cache && cache.exp > Date.now()) return cache.p;
+  const p = Promise.resolve().then(() => lire()).catch(() => etatDocuments(null));
+  const c = { p, exp: Date.now() + CACHE_MS };
+  cache = c;
+  p.then((e) => { if (cache === c && !(e && e.du)) c.exp = Date.now() + CACHE_PANNE_MS; });
+  return p;
+}
+
 /** Vue : état des documents seulement si une question cite un document (fermer_relance), sinon null (rien lu).
  * @param {any[]} questions @param {{ lire?: Function }} [o] */
-export async function documentsPourVue(questions, { lire = lireEtatDocuments } = {}) {
+export async function documentsPourVue(questions, { lire = () => etatEnCache() } = {}) {
   if (!(questions || []).some((q) => q && q.action && q.action.type === 'fermer_relance')) return null;
   return lire().catch(() => etatDocuments(null));
 }

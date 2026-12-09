@@ -246,8 +246,11 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   if (vue === 'faitseul') return (await import('./faitSeulVue.js')).vueFaitSeul(c, auj);
   // 04/12 (règles B, C, D) : le guichet vérifie chaque question ouverte (réponse déjà écrite → « Traité », doublons réunis)
   // puis la file est rangée par urgence ; UNE seule question est montrée, la suivante vient après la réponse.
-  const file = ['notes', 'mois', 'metriques', 'programme', 'projets', 'dossiers', 'idees'].includes(vue) ? [] : await fileQuestions(c, d, { plan: true });
-  const montrees = file.slice(0, MAX_QUESTIONS), dq = { ...d, documents: await (await import('./inventaireDocs.js')).documentsPourVue(montrees) }; // DON2 : lu une fois par vue
+  const sansQuestions = ['notes', 'mois', 'metriques', 'programme', 'projets', 'dossiers', 'idees'].includes(vue);
+  const inv = sansQuestions ? null : await import('./inventaireDocs.js');
+  const pDocs = inv ? inv.etatEnCache() : null; // DON2 : en parallèle de la file, gardé 10 min (jamais une attente de Graph à chaque geste)
+  const file = sansQuestions ? [] : await fileQuestions(c, d, { plan: true });
+  const montrees = file.slice(0, MAX_QUESTIONS), dq = { ...d, documents: inv && pDocs ? await inv.documentsPourVue(montrees, { lire: () => pDocs }) : null };
   const q = { questions: montrees.map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, dq) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS) };
   if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
   if (vue === 'mois') {

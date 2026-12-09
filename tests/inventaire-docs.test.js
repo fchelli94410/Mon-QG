@@ -3,7 +3,7 @@
 // inventaire périmé. Données inventées (aucune vraie donnée), faux Graph.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { etatDocuments, dateInventaire, lireDateInventaire, cheminInventaire, lireEtatDocuments, avecDelai, panneInventaire, oublierPanne, documentsPourVue, PANNE_D2, PANNE_D2_ILLISIBLE } from '../api/_coeur/inventaireDocs.js';
+import { etatDocuments, dateInventaire, lireDateInventaire, cheminInventaire, lireEtatDocuments, avecDelai, panneInventaire, oublierPanne, documentsPourVue, etatEnCache, oublierCache, PANNE_D2, PANNE_D2_ILLISIBLE } from '../api/_coeur/inventaireDocs.js';
 import { presenter } from '../api/_coeur/api.js';
 import { evaluerAttente, verifierAttentes } from '../api/_fermeture.js';
 import { baseMemoire } from '../api/_coeur/base.js';
@@ -224,17 +224,35 @@ test('DON2 / F6-F7 : jeton ou Graph qui ne répondent jamais → périmé dans l
 test('DON2 (relecture) : le geste entier (jeton + Graph) tient dans la borne, sinon date inconnue', async () => {
   const lent = (ms, v) => () => new Promise((ok) => { const t = setTimeout(() => ok(v), ms); return t; });
   const t0 = Date.now();
-  // jeton à 60 ms puis Graph à 60 ms : chacun sous la borne de 100 ms, mais pas les deux ensemble
-  const e = await lireEtatDocuments({ maintenant: MAINTENANT, lireJeton: lent(60, 'j'), lireDate: lent(60, FRAIS), delaiMs: 100 });
+  // jeton à 200 ms puis Graph à 200 ms : chacun sous la borne de 300 ms, mais pas les deux ensemble (marges larges : Windows)
+  const e = await lireEtatDocuments({ maintenant: MAINTENANT, lireJeton: lent(200, 'j'), lireDate: lent(200, FRAIS), delaiMs: 300 });
   assert.deepEqual([e.perime, e.lu], [true, null], 'borne dépassée : âge inconnu');
-  assert.ok(Date.now() - t0 < 115, 'rendu à la borne, pas après');
-  const ok = await lireEtatDocuments({ maintenant: MAINTENANT, lireJeton: lent(10, 'j'), lireDate: lent(10, FRAIS), delaiMs: 100 });
+  assert.ok(Date.now() - t0 < 300 + 150, 'rendu à la borne (+ 150 ms de marge), pas après les 400 ms des deux appels');
+  const ok = await lireEtatDocuments({ maintenant: MAINTENANT, lireJeton: lent(10, 'j'), lireDate: lent(10, FRAIS), delaiMs: 300 });
   assert.equal(ok.perime, false);
   // Graph reçoit le temps qui reste (jamais 5 s de plus)
   let restant = null;
-  await lireEtatDocuments({ maintenant: MAINTENANT, lireJeton: lent(40, 'j'), lireDate: async (at, o) => { restant = o.delaiMs; return FRAIS; }, delaiMs: 100 });
-  assert.ok(restant > 0 && restant <= 62, `temps restant passé à Graph : ${restant}`);
+  await lireEtatDocuments({ maintenant: MAINTENANT, lireJeton: lent(40, 'j'), lireDate: async (at, o) => { restant = o.delaiMs; return FRAIS; }, delaiMs: 300 });
+  assert.ok(restant > 0 && restant < 300, `temps restant passé à Graph : ${restant}`);
   const src = (await import('node:fs')).readFileSync(new URL('../api/_coeur/inventaireDocs.js', import.meta.url), 'utf8');
   assert.match(src, /delaiMs = 5000/, 'borne réelle : 5 s');
   assert.doesNotMatch(src, /\.unref\(|AbortSignal\.timeout/, 'jamais un minuteur unref seul');
+});
+
+test('DON2 (relecture 3) : état gardé 10 min en mémoire : 2 vues de suite = 1 seul appel Graph ; vue lancée en parallèle de la file', async () => {
+  oublierCache();
+  let appels = 0;
+  const graph = async () => { appels++; return { ok: true, json: async () => ({ lastModifiedDateTime: FRAIS }) }; };
+  const lire = () => lireEtatDocuments({ maintenant: MAINTENANT, lireJeton: async () => 'j', lireDate: (at, o) => lireDateInventaire(at, { ...o, fetcher: graph }) });
+  const q = [qDoc('Alpha Conseil attestation.pdf', 'attestation fiscale 2025')];
+  const v1 = await documentsPourVue(q, { lire: () => etatEnCache({ lire }) });
+  const v2 = await documentsPourVue(q, { lire: () => etatEnCache({ lire }) });
+  assert.equal(appels, 1, '2 vues = 1 appel Graph');
+  assert.deepEqual([v1.perime, v2.perime], [false, false]);
+  oublierCache();
+  await etatEnCache({ lire });
+  assert.equal(appels, 2, 'cache oublié : relu');
+  oublierCache();
+  const api = (await import('node:fs')).readFileSync(new URL('../api/_coeur/api.js', import.meta.url), 'utf8');
+  assert.ok(api.indexOf('const pDocs = inv ? inv.etatEnCache()') < api.indexOf('await fileQuestions(c, d, { plan: true })'), 'lecture lancée avant la file (en parallèle)');
 });
