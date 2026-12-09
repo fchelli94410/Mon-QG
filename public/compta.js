@@ -67,7 +67,7 @@
   }
   app.addEventListener('click', async (ev) => {
     const t = /** @type {HTMLElement} */ (ev.target);
-    const lp = t.closest('a[href="/pieces"]');
+    const lp = t.closest('a[href="/pieces"]'); // lien sans entité (ancien) : complété au clic
     if (lp) { ev.preventDefault(); location.href = `/pieces?domaine=${encodeURIComponent(ent)}`; return; }
     const o = t.closest('[data-onglet]'), m = t.closest('[data-action="menu"]'), x = t.closest('[data-ent]'), a = t.closest('[data-action]');
     if (o) { onglet = Number(o.getAttribute('data-onglet')); menu = false; url(); montrer(); window.scrollTo(0, 0); return; }

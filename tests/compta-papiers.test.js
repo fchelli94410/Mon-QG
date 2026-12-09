@@ -46,7 +46,7 @@ const CHELSY = {
 
 test('papiers lmnp : recherche, gestes, compteurs, graphique par mois, attendus, à classer, doublons', () => {
   const h = papiers({ id: 'lmnp', nom: 'L' }, LMNP, ui);
-  assert.match(h, /<a href="\/pieces"/);
+  assert.match(h, /<a href="\/pieces\?domaine=lmnp"/);
   assert.match(h, /data-action="scanner"/);
   assert.match(h, /data-action="deposer"/);
   assert.match(h, /au 09\/12/);
@@ -91,7 +91,7 @@ test('papiers perso et chelsy : impôts à relire, à classer en texte, doublon 
 test('papiers : d vide ou absent ne plante pas et le dit', () => {
   for (const d of [{}, null, undefined, { total: {}, banque: null, manquants: null }]) {
     const h = papiers({ id: 'fci' }, d, ui);
-    assert.match(h, /href="\/pieces"/);
+    assert.match(h, /href="\/pieces(\?domaine=[a-z]+)?"/);
     assert.match(h, /à vérifier/);
   }
 });

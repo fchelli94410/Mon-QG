@@ -35,7 +35,7 @@
 
     // Recherche : ouvre la page des pièces.
     const exemple = ent.id === 'lmnp' ? 'marchand, mois, bien…' : ent.id === 'perso' ? 'impôt, banque, année…' : 'fournisseur, mois…';
-    h += `<a href="/pieces" class="search" style="text-decoration:none">${ui.ic('search', 18)}Chercher : ${exemple}</a>`;
+    h += `<a href="/pieces${ent && ent.id ? `?domaine=${encodeURIComponent(ent.id)}` : ''}" class="search" style="text-decoration:none">${ui.ic('search', 18)}Chercher : ${exemple}</a>`;
 
     // Scanner / Déposer.
     if (ent.id === 'lmnp') {
