@@ -8,13 +8,15 @@ const court = (s, n = 55) => { s = String(s || '').replace(/\s+/g, ' ').trim(); 
 const h = (iso) => { const x = String(iso || '').slice(11, 16); return x ? x.replace(':', 'h').replace(/h00$/, 'h') : ''; };
 const quand = (j, auj) => (j === auj ? 'aujourd’hui' : j === ajouterJours(auj, 1) ? 'demain' : `${jourDe(j)} ${Number(j.slice(8, 10))}/${j.slice(5, 7)}`);
 // rappel « ⏰ » ou rendez-vous fait, retiré, annulé : jamais dans la ligne (le mot suivi d'une espace, de « : » ou de rien ;
-// « \b » ne marchait pas après une lettre accentuée : « Retiré : … » et « Annulé : … » passaient)
-const ECARTE = /^⏰|^(Fait|Retiré|Annulé|ANNULÉ)(?=[\s:.,-]|$)/;
+// « \b » ne marchait pas après une lettre accentuée : « Retiré : … » et « Annulé : … » passaient). Sans la casse, au masculin
+// ou au féminin, en anglais (« Canceled: », « Cancelled: »), « é » composé ou décomposé (NFC) ; « Retirer le colis » reste.
+const ECARTE = /^⏰|^(fait|retirée?|annulée?|cancell?ed)(?=[\s:.,;!-]|$)/iu;
+const ecarte = (titre) => ECARTE.test(String(titre || '').normalize('NFC').trim());
 
 // Du plus proche au plus lointain. sansRdvDemain : l'accueil montre déjà les rendez-vous de demain.
 export function semaineAVenir(d, auj, { sansRdvDemain = false } = {}) {
   const fin = ajouterJours(auj, 7), demain = ajouterJours(auj, 1);
-  const evs = (d.evenements || []).filter((e) => e.debut && !ECARTE.test(e.titre || ''));
+  const evs = (d.evenements || []).filter((e) => e.debut && !ecarte(e.titre));
   const rel = (d.relances || []).filter((r) => r.statut === 'ouverte' && r.prochaine);
   return [
     ...rel.filter((r) => r.genre === 'echeance' && r.prochaine >= auj && r.prochaine <= fin).map((r) => ({ jour: r.prochaine, heure: '', texte: `${court(r.objet, 40)}, dernier délai ${quand(r.prochaine, auj)}`, court: `${court(r.objet, 30)} ${quand(r.prochaine, auj)}` })),

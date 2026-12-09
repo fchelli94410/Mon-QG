@@ -63,4 +63,20 @@ test('AGE4 : semaineAVenir seule (échéances et rendez-vous des 7 jours, triés
   // C81 : « Retiré : » (anciens doubles coupés par RET6) et « Annulé : » étaient gardés (\b après une lettre accentuée)
   const annules = semaineAVenir({ evenements: [{ titre: 'Retiré : Tâche inventée', debut: '2026-11-30T10:00' }, { titre: 'Annulé : Réunion inventée', debut: '2026-12-01T11:00' }, { titre: 'ANNULÉ Visite', debut: '2026-12-01T12:00' }, { titre: 'Faites le plein', debut: '2026-12-01T13:00' }] }, auj);
   assert.deepEqual(annules.map((x) => x.court), ['Faites le plein mardi 1/12 13h'], 'seul un titre qui commence par un autre mot reste');
+  // C81 (relecture) : sans la casse, féminin, anglais, « é » décomposé ; un verbe à l'infinitif reste
+  const ev = (titre) => ({ titre, debut: '2026-12-01T10:00' });
+  const ecartes = ['annulé : Réunion', 'RETIRÉ : Tâche', 'Annulée : Visite', 'Retirée : Fête', 'Canceled: Call', 'Cancelled: Call', 'cancelled - Call', 'Annulé : Réunion', 'RETIRÉE : Tâche', 'fait : Dentiste'];
+  assert.deepEqual(semaineAVenir({ evenements: ecartes.map(ev) }, auj), [], 'tous écartés');
+  const gardes = ['Retirer le colis', 'Annuler la commande', 'Faites le plein', 'Cancel culture'];
+  assert.deepEqual(semaineAVenir({ evenements: gardes.map(ev) }, auj).map((x) => x.texte.replace(/ mardi 1\/12 à 10h$/, '')), gardes);
+});
+
+test('AGE4 : bornes de la semaine (échéance le jour même : oui ; rendez-vous à J+7 pile : oui ; J+8 : non ; aujourd’hui : non)', async () => {
+  const { semaineAVenir } = await import('../api/_coeur/semaine.js');
+  const auj = '2026-11-28';
+  const s = semaineAVenir({
+    relances: [{ statut: 'ouverte', genre: 'echeance', prochaine: auj, objet: 'Échéance du jour' }, { statut: 'ouverte', genre: 'echeance', prochaine: '2026-11-27', objet: 'Échéance d’hier' }],
+    evenements: [{ titre: 'RDV J+7', debut: '2026-12-05T09:00' }, { titre: 'RDV J+8', debut: '2026-12-06T09:00' }, { titre: 'RDV du jour', debut: '2026-11-28T18:00' }]
+  }, auj);
+  assert.deepEqual(s.map((x) => x.texte), ['Échéance du jour, dernier délai aujourd’hui', 'RDV J+7 samedi 5/12 à 09h']);
 });

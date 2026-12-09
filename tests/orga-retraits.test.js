@@ -28,6 +28,19 @@ test('RET1 : brief retiré (fabriquerBrief, outil mon_brief, vue « brief », br
   assert.deepEqual(await briefSecours(), { fait: false, raison: 'brief retiré (RET1)' });
   const wf = new URL('../.github/workflows/', import.meta.url);
   assert.ok(!fs.readdirSync(wf).some((f) => fs.readFileSync(new URL(f, wf), 'utf8').includes('secours-brief')), 'aucun robot ne l’appelle plus');
+  // relecture F1 : le nom du robot supprimé n'est plus surveillé, et son alerte « en panne » encore ouverte se ferme au passage du tri
+  const NOM = 'Secours Gemini (brief du matin)';
+  assert.ok(!fs.readdirSync(wf).some((f) => fs.readFileSync(new URL(f, wf), 'utf8').includes(NOM)), `${NOM} : plus cité par aucun robot (surveillance.yml)`);
+  const { ROBOTS_RETIRES, fermerAlerteTri } = await import('../api/_orga_robots.js');
+  assert.ok(ROBOTS_RETIRES.includes(NOM));
+  const { texteAlerte } = await import('../api/_garde.js');
+  const { baseMemoire } = await import('../api/_coeur/base.js');
+  const titre = texteAlerte({ robot: NOM, lien: '', quand: '' }).titre;
+  const base = baseMemoire({ qg_taches: [{ id: 'al', cle: 'al', titre, statut: 'ouverte', source: 'garde', source_id: `alerte:${NOM}:2026-12-08`, date: '2026-12-08' }] });
+  const fermees = [];
+  assert.equal(await fermerAlerteTri(base, async (o) => { fermees.push(o.robot); }), true);
+  assert.deepEqual(fermees, [NOM], 'seule l’alerte du robot retiré est fermée (aucune du tri ouverte)');
+  assert.equal(await fermerAlerteTri(baseMemoire(), async (o) => { fermees.push(o.robot); }), false, 'rien d’ouvert : rien fermé');
   const { TOOLS } = await import('../api/mcp.js');
   assert.ok(TOOLS.length > 20, 'les outils sont lus');
   assert.ok(!TOOLS.some((t) => t.name === 'mon_brief'), 'le connecteur n’annonce plus mon_brief');
