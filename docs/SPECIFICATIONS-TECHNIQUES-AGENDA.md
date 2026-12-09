@@ -236,7 +236,7 @@ Les raisons MES1 sont des lignes `qg_historique` (action `raison`) ; « non clas
 ## 10. Sécurité et coûts (SEC1 à SEC3, D7, G56, règle P3)
 
 **Mon QG n'envoie et ne paie rien** : brouillons Outlook seulement ; aucun appel Graph `sendMail` ni `send` dans le code
-de l'organisation. Le seul envoi restant, `envoyerReponse` (`api/_direct.js:213`, bouton de Franck), part avec RET2.
+de l'organisation. Le dernier envoi, `envoyerReponse` (bouton de Franck), est parti avec RET2 (C84, 09/12).
 
 **Suppressions : liste fermée**, toutes vers « Éléments supprimés » d'Outlook (récupérables ; à vérifier au lot 1a
 pour les dossiers et les rendez-vous). `tests/interdits.test.js` est étendu : tout `DELETE` envoyé à Outlook ou à
@@ -274,7 +274,7 @@ Aucun mot de passe écrit ni montré ; jamais Gmail ni Google Drive (SEC2).
 2. RET4 (consigne du connecteur) en même temps que CLA1.
 3. RET6 (doubles des tâches dans `api/_rappels.js`), après le test AGE2.
 4. RET1 (brief du matin), seulement après le test AGE4 vert.
-5. RET2 (réponses préparées par Claude, workflow `mails-claude`, `envoyerReponse`) et RET3 (copie Notion), après la
+5. RET2 (réponses préparées par Claude, workflow `mails-claude`, `envoyerReponse`) : **fait le 09/12 (C84)** ; RET3 (copie Notion), après la
    migration du § 2.1.
 6. RET5 (ancien écran, coach du matin, workflows morts), après relevé des appels réels sur 7 jours.
 

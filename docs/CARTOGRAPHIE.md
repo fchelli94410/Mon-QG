@@ -63,7 +63,7 @@ Accès : mot de passe d'appli (`/api/login`, cookie 1 an). Les outils comptables
 ### 4.2 Mails
 - Tri automatique gratuit (`_tri.js`) : à chaque nouveau mail (abonnement Graph), toutes les 30 min de 6 h à 21 h (workflow `tri-mails`), à l'ouverture, 1×/jour.
 - Un mail qui demande une action devient une tâche (drapeau + catégorie) ; un mail de rendez-vous devient une question ou, s'il confirme un rendez-vous précis, est posé seul (avec Annuler).
-- Brouillons de réponse : préparés (Claude via GitHub Actions, ou Gemini en secours), toujours en brouillon Outlook Century Gothic 12 ; `_dicte.js` (réponse dictée). **Jamais d'envoi automatique.**
+- Brouillons de réponse : « Préparer la réponse (brouillon) » sur la tâche du mail (`api/_coeur/relanceBrouillon.js`), toujours en brouillon Outlook dans la police réglée. Réponses préparées par Claude, `_dicte.js` et bouton « Envoyer » retirés (RET2, C84). **Jamais d'envoi.**
 - Boîte de rangement : un mail à l'adresse « +ranger / +justif / +docs » range une pièce jointe (`_boite.js`).
 - Pièces jointes → OneDrive sans limite de taille (`_pj.js`), zips ouverts (`_zip.js`).
 
@@ -145,7 +145,7 @@ Limite connue : la liste des outils est figée par discussion Claude ; un outil 
 | `robots-sites` | le 8 du mois | autres sites LMNP |
 | `sauvegarde` | chaque nuit vers 2 h 41 | copie des tables du cœur, sans secret, gardée 90 jours dans GitHub (`/api/home?op=garde&quoi=sauvegarde`, `api/_garde.js`) |
 | `surveillance` | à la fin de chaque robot, à chaque mise en ligne | robot raté ou appli qui ne répond plus → tâche du jour « Robot X en panne : le faire réparer par Claude » (`op=garde&quoi=alerte`) |
-| `lmnp-point`, `mails-claude`, `test-mail-claude`, `methode-franck`, `regroupement-mails` | à la demande | point LMNP, réponses de mails par Claude, tests, méthode, regroupement des dossiers mails |
+| `lmnp-point`, `test-mail-claude`, `methode-franck`, `regroupement-mails` | à la demande | point LMNP, test (faux mail, à retirer avec RET5), méthode, regroupement des dossiers mails (`mails-claude` retiré par RET2, C84) |
 Scripts PC (sans automatisme tant que Franck ne les lance pas) : rangement des PDF, OCR Windows, pièces jointes Outlook, factures SFR/Orange.
 
 ## 7. Variables d'environnement (noms seulement, jamais les valeurs)

@@ -10,10 +10,10 @@ import { htmlBrouillon } from './_coeur/relanceBrouillon.js';
 export const MS_SCOPE = 'Calendars.ReadWrite offline_access';
 // À la connexion, on demande aussi la lecture des mails et des documents OneDrive (pour la voix).
 // Mail.ReadWrite : pour les brouillons préparés par Claude (jamais d'envoi).
-// Mail.Send : seulement pour le bouton « Envoyer » de l'appli, appuyé par Franck (Claude ne peut pas l'utiliser).
+// RET2 (09/12/2026, C84) : le droit d'envoi de mails n'est plus demandé (le bouton « Envoyer » est retiré ; Mon QG n'envoie rien).
 // Files.ReadWrite : ranger les pièces jointes dans OneDrive, sans limite de taille (décision du 05/11).
 // 03/12 : MailboxSettings.ReadWrite : pour que le tri tienne à jour la règle Outlook « Sans intérêt » (pubs rangées dès l'arrivée)
-export const MS_LOGIN_SCOPE = 'Calendars.ReadWrite Mail.ReadWrite Mail.Send Files.Read.All Files.ReadWrite MailboxSettings.ReadWrite offline_access';
+export const MS_LOGIN_SCOPE = 'Calendars.ReadWrite Mail.ReadWrite Files.Read.All Files.ReadWrite MailboxSettings.ReadWrite offline_access';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REDIRECT = 'https://mon-qg.vercel.app/api/auth/callback';
@@ -345,19 +345,6 @@ export async function readMail(accessToken, id) {
   if (!r.ok) throw new Error('Outlook a répondu ' + r.status);
   const m = await r.json();
   return { sujet: m.subject, de: nomAdr(m.from), a: (m.toRecipients || []).map(nomAdr).join(', '), copie: (m.ccRecipients || []).map(nomAdr).join(', '), date: m.receivedDateTime, texte: String((m.body && m.body.content) || '').replace(/\n{3,}/g, '\n\n').slice(0, 6000) };
-}
-
-// Jeton d'envoi, pris sur la connexion Outlook de l'appareil de Franck (cookie), jamais côté serveur.
-export async function getSendToken(refreshToken) {
-  const c = msConfig();
-  if (c.error || !c.secret || !refreshToken) return { reconnect: true };
-  const body = new URLSearchParams({ client_id: c.clientId, client_secret: c.secret, refresh_token: refreshToken, grant_type: 'refresh_token', scope: 'Mail.Send Mail.ReadWrite offline_access' });
-  try {
-    const r = await fetch(`https://login.microsoftonline.com/${c.tenant}/oauth2/v2.0/token`, { method: 'POST', body });
-    const data = await r.json().catch(() => ({}));
-    if (data.access_token) return { accessToken: data.access_token };
-    return { reconnect: true };
-  } catch { return null; }
 }
 
 // Brouillon dans Outlook (jamais envoyé) : réponse à un mail (id) ou nouveau mail. Droit Mail.ReadWrite.

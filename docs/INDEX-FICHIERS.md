@@ -156,7 +156,7 @@
 | `api/event.js` | POST : crée un rendez-vous dans l'agenda Outlook |
 | `api/item.js` | PATCH : modifie une fiche (aucune suppression, « archiver » seulement) |
 | `api/items.js` | GET / POST : liste des fiches de la base et création |
-| `api/journal.js` | PATCH / GET : statut d'une ligne du Journal Mon QG, brouillon de réponse |
+| `api/journal.js` | PATCH / GET : statut d'une ligne du Journal Mon QG, mail reçu d'une ligne (`op=mail`) ; brouillon de réponse et bouton « Envoyer » retirés (RET2, C84) |
 | `api/login.js` | Connexion à l'appli (mot de passe, cookie 1 an), déconnexion |
 | `api/relance.js` | PATCH : action sur une attente (relancé, répondu) depuis l'accueil |
 | `api/auth/callback.js` | Retour de Microsoft après la connexion Outlook (codes rangés en cookies protégés) |
@@ -337,7 +337,6 @@
 | `.github/workflows/ecran.yml` | Robot d'écran, à la demande |
 | `.github/workflows/lmnp-point.yml` | Point des documents LMNP manquants, à la demande |
 | `.github/workflows/lmnp-pointage.yml` | Pointage bancaire, le 10 du mois |
-| `.github/workflows/mails-claude.yml` | Réponses de mails préparées par Claude, jamais d'envoi |
 | `.github/workflows/tri-claude.yml` | Secours du tri des mails (MAI4, 09/12) : Claude lit les nouveaux mails quand Gemini est saturé, lancé par Mon QG au plus 1 fois par heure ; même consigne et même JSON que Gemini, jamais d'envoi |
 | `.github/workflows/memoire.yml` | Mémoire totale et fermeture des attentes, chaque heure |
 | `.github/workflows/pieces.yml` | Fiches des pièces : chaque fichier suivi lu une fois dans son contenu (texte, OCR, Gemini), par lots, chaque nuit (05/12) ; puis empreintes (CON1), taux de fiches des 4 outils (COL2) et export mensuel dans OneDrive (CON2) (06/12) |
@@ -367,7 +366,7 @@
 | `tests/relances-mise-en-ligne.test.js` | REL4 (lot 1a, 07/12) : revue de mise en ligne, 30 attentes inventées, 100 % vérifiées par paquets, une seule fois, bilan au journal |
 | `tests/independance.test.js` | IND1 (lot 1a, 07/12) : aucune valeur de l'utilisateur (lue dans `config/organisation.json` et les réglages, jamais écrite dans le test) dans le code de l'organisation, hors commentaires ; familles 1 prénom et noms, 2 sociétés, lieux, fournisseurs, 3 années (année du jour − 10 à + 3), 4 adresses ; exception figée qui ne fait que rétrécir, plafond par famille |
 | `tests/aide-code.js` | Aide partagée des tests (lot 1a, 07/12) : lecteur qui rend la partie « code » de chaque ligne (commentaires retirés hors chaînes : JS, HTML, CSS, YAML, shell, .bat) ; déplacé tel quel de `tests/independance.test.js`, lu aussi par `tests/interdits.test.js` |
-| `tests/interdits.test.js` | SEC1, SEC2 (lot 3 puis lot 1a, RA-6) : dans tout le code (périmètre classé depuis la racine), aucun envoi hors la liste fermée (bouton « Envoyer », retiré avec RET2 ; invitations retirées le 07/12, G63), second filet (chaîne « send », verbe en variable), aucune suppression hors de la liste fermée P3 + G59 et des 7 exceptions techniques nommées (un appel par ligne, listes en dur, plafonds), aucun paiement, jamais Gmail ni Google Drive ; garde-fou avant commande (ST3, échec clair si jq manque) |
+| `tests/interdits.test.js` | SEC1, SEC2 (lot 3 puis lot 1a, RA-6) : dans tout le code (périmètre classé depuis la racine), aucun envoi hors la liste fermée (vide depuis RET2, C84 : bouton « Envoyer » retiré ; invitations retirées le 07/12, G63), second filet (chaîne « send », verbe en variable), aucune suppression hors de la liste fermée P3 + G59 et des 7 exceptions techniques nommées (un appel par ligne, listes en dur, plafonds), aucun paiement, jamais Gmail ni Google Drive ; garde-fou avant commande (ST3, échec clair si jq manque) |
 | `tests/donnees/independance-exception.json` | Exception IND1 figée le 07/12/2026 : empreintes SHA-256 courtes des lignes fautives par fichier et famille (ni texte ni numéro de ligne), comptes 239 / 125 / 17 / 11 sur 66 des 130 fichiers scannés ; empreinte du périmètre (jamais réécrite par IND1_FIGER) et liste des fichiers scannés (ne peut que grandir) ; refaite seulement à la baisse (commande en tête du test) |
 | `tests/verite-3.test.js` | V1/V2, 3e relecture (07/12) : « à revérifier » compté partout (bout en bout par etatGestion), preuve à côté du libellé, deux preuves en désaccord = conflit, conflit avec perso.json à faire voir à Franck, lecteur de montants, notes non lues, scan sur une case de perso.json |
 | `tests/verite-9.test.js` | V1, 9e relecture (07/12) : libellé officiel 2042 admis après le code, année suivie de « : » seulement, clé gardée après un choix de Franck, conflit avant case déposée ou sans objet (compté par l'autocontrôle et les boîtes) |
@@ -397,6 +396,6 @@
 | `tests/ecrans-lot3.mjs` | Lot 3 au navigateur (hors npm test) : J’attends, carte dépliée, fiches d’attente et d’échéance, envoi après « Annuler », ordinateur, erreur, Bangkok |
 | `tests/ecrans-lot5.mjs` | Lot 5 au navigateur (hors npm test) : accès Dossiers (n), page Dossiers, fiche d’un dossier (Fait, Annuler, Échap), Dossier fini, question en grand (sans jamais répondre à une vraie question) |
 | `tests/lot6.test.js` | Lot 6 : vues « reponses » et « faitseul », gestes Modifier et Pas de réponse (faux Outlook, jamais d’envoi), pages Réponses prêtes, Fait tout seul et À savoir, branchements et plafonds |
-| `tests/police-brouillon.test.js` | C79 (09/12, IND1) : police des brouillons Outlook lue dans config/organisation.json › police ; même HTML qu’avant avec le réglage « Nom 12 » (api/_direct.js, api/_ms.js), aucune police sans réglage, description de l’outil brouillon_mail |
+| `tests/police-brouillon.test.js` | C79 (09/12, IND1) : police des brouillons Outlook lue dans config/organisation.json › police ; même HTML qu’avant avec le réglage « Nom 12 » (api/_ms.js ; enHtml de api/_direct.js retiré par RET2), aucune police sans réglage, description de l’outil brouillon_mail |
 | `tests/ecrans-lot8.mjs` | Lot 8 au navigateur (hors npm test) : l’ordinateur (ECR19, C75) ; toutes les pages v4 à 1 440 × 900, 1 000 × 800 et 999 × 800, sans et avec fiche ouverte (tâche, attente, dossier, question), clair et sombre à 200 % : deux colonnes dès 1 000 px, rien ne se superpose, pas de défilement horizontal, une seule fiche à la fois, Échap et les deux « Retour » ferment la fiche ; captures dans %TEMP%ecrans-lot8 |
 | `tests/ecrans-lot6.mjs` | Lot 6 au navigateur (hors npm test) : Réponses prêtes (carte, Modifier, Pas de réponse et Annuler), Fait tout seul (Annuler), À savoir (J’ai tout vu, question au bout), téléphone et ordinateur |

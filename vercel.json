@@ -134,14 +134,6 @@
       "destination": "/api/home?op=notif"
     },
     {
-      "source": "/api/claude-mails",
-      "destination": "/api/home?op=amails"
-    },
-    {
-      "source": "/api/claude-reponses",
-      "destination": "/api/home?op=reponses"
-    },
-    {
       "source": "/.well-known/oauth-protected-resource/:path*",
       "destination": "/api/mcp?op=prm"
     },
