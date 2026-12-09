@@ -107,3 +107,9 @@ test('choix de l\'année (D54) : années des réglages, la plus récente d\'abor
   assert.match(h, /<option value="2026" selected>Année 2026<\/option>/);
   assert.match(h, /<option value="2025">Année 2025 · close<\/option>/);
 });
+
+test('année hors de la liste : titre simple, jamais un menu qui montre une autre année', async () => {
+  const { anneesDe } = await import('../api/_compta_etat.js');
+  const h = accueil({ id: 'lmnp' }, { ...d, annee: 2024, _annees: anneesDe(2025, 2026, {}), _photo: { ...photoOk, an: 2024 } }, ui);
+  assert.doesNotMatch(h, /<select/); assert.match(h, /Année 2024/);
+});

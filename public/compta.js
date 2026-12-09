@@ -36,7 +36,7 @@
   const app = document.getElementById('app');
   const q = new URLSearchParams(location.search);
   let entites = [], ent = q.get('e') || 'lmnp', onglet = Math.min(4, Math.max(0, Number(q.get('o')) || 0)), menu = false;
-  const an = Number(q.get('an')) || new Date().getFullYear();
+  const an = Number(q.get('an')) || Number(new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 4)); // année à l'heure de Paris, comme le serveur
   const cache = {};
   const photos = {}, photoVive = {}; // état des lieux de la 1re page (D53), location meublée seulement
   const annees = () => { const e = entites.find((x) => x.id === ent); return e && Array.isArray(e.annees) ? e.annees : undefined; };

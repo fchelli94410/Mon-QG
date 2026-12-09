@@ -21,8 +21,8 @@ export async function opComptaEtat(req, res, { send, guard }) {
     // close = anneesCloses de config/lmnp.json (les sociétés n'en ont pas). Rien d'écrit en dur.
     const { aujourdhuiParis } = await import('./_lmnp.js');
     const annees = (/** @type {any} */ c, /** @type {any} */ closes) => anneesDe(c && c.premiereAnnee, Number(aujourdhuiParis().slice(0, 4)), closes || {});
-    const soc = annees(CG, {});
-    return send(res, 200, { entites: [{ id: 'lmnp', nom: 'Location meublée', annees: annees(CL, CL && CL.anneesCloses) }, ...ST.map((x) => ({ id: x.id, nom: x.nom, annees: soc })), { id: 'perso', nom: 'Perso', annees: soc }] });
+    const soc = annees(CG, {}); // Perso : pas de premiereAnnee dans ses réglages, donc pas de liste (jamais reprise d'un autre fichier)
+    return send(res, 200, { entites: [{ id: 'lmnp', nom: 'Location meublée', annees: annees(CL, CL && CL.anneesCloses) }, ...ST.map((x) => ({ id: x.id, nom: x.nom, annees: soc })), { id: 'perso', nom: 'Perso' }] });
   }
   if (s !== 'lmnp' && s !== 'perso' && !IDS.includes(s)) return send(res, 400, { erreur: 'entité inconnue' });
   if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });

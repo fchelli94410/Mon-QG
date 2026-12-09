@@ -16,7 +16,7 @@
     const p = d._photo || {}, b = d.banque || {}, t = d.total || {}, C = ui.COUL;
     const an = p.an || d.annee || '';
     const L = Array.isArray(d._annees) ? d._annees.filter((x) => x && Number.isInteger(x.an)) : [];
-    const titre = L.length > 1 // menu déroulant des années (D54, demande de Franck du 09/12 13 h 05)
+    const titre = L.length > 1 && L.some((x) => String(x.an) === String(an)) // menu déroulant des années (D54, demande de Franck du 09/12 13 h 05)
       ? `<select class="annee" data-annee aria-label="Choisir l’année">${L.map((x) => `<option value="${x.an}"${String(x.an) === String(an) ? ' selected' : ''}>Année ${x.an}${x.close ? ' · close' : ''}</option>`).join('')}</select>`
       : `<div class="t" style="font-size:22px;font-weight:700">Année ${ui.esc(an)}</div>`;
     let h = `<div class="ext" style="margin-bottom:6px">${titre}${p.close ? '<span class="tagg" style="margin-left:10px">Année close · chiffres finalisés</span>' : ''}</div>`;
