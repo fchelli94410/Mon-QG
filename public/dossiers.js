@@ -22,6 +22,8 @@ const ICONES = {
 };
 const ic2 = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>`;
 const pastille2 = (n) => `<span class="pastille">${ic2(n)}</span>`;
+const finEnCours = new Set(); // « Dossier fini » en cours d'envoi (id), un seul à la fois par dossier
+
 export const GROUPES4 = [['en_cours', 'À toi'], ['en_attente', 'En attente'], ['pas_commences', 'Pas encore lancé']];
 
 /** Petit anneau du dossier (maquette : r = 20, « 3/5 ») ; aucune étape : cercle pointillé, sans chiffre. */
@@ -238,22 +240,30 @@ function brancherFicheDossier(sec, etat, o, relire) {
     };
   }
   // « Dossier fini » : envoyé après « Annuler » 4 s (rien ne part si Franck annule) ; les tâches encore ouvertes sont montrées
+  // l'envoi est gardé par jour.js (garderEnvoi) : appli quittée pendant les 4 s = il part quand même (partirEnAttente)
   const bf = sec.querySelector('[data-finir]');
   if (bf) {
     bf.onclick = () => {
-      if (bf.dataset.envoi) return;
-      bf.dataset.envoi = '1'; bf.disabled = true;
+      const cle = 'dossier:' + f.id;
+      if (bf.dataset.envoi || finEnCours.has(cle)) return; // jamais deux envois pour le même dossier
+      finEnCours.add(cle); bf.dataset.envoi = '1'; bf.disabled = true;
+      const corps = { action: 'dossier_fini', id: f.id };
+      const libere = () => { finEnCours.delete(cle); delete bf.dataset.envoi; bf.disabled = false; };
       let annule = false;
       const t = setTimeout(async () => {
         if (annule) return;
-        const r = await o.action({ action: 'dossier_fini', id: f.id }, null);
-        if (!r || r.ok === false) { delete bf.dataset.envoi; bf.disabled = false; return; }
+        o.oublierEnvoi?.(cle);
+        const r = await o.action(corps, null);
+        finEnCours.delete(cle);
+        if (!r || r.ok === false) { libere(); return; }
         const reste = (r.taches_ouvertes || []).length;
-        o.toast(reste ? `${r.message}. Encore ${reste} ${pluriel(reste, 'tâche')} ouverte${reste > 1 ? 's' : ''} : à toi de voir.` : r.message);
+        const base = r.message || (r.horsligne ? 'Dossier fini. Pas de réseau : partira à son retour' : 'Dossier fini');
+        o.toast(reste ? `${base}. Encore ${reste} ${pluriel(reste, 'tâche')} ouverte${reste > 1 ? 's' : ''} : à toi de voir.` : base);
         if (!r.horsligne) motFin('Dossier fini');
         rafraichir();
       }, o.DUREE_ANNULER + 300);
-      o.toast('Dossier fini.', () => { annule = true; clearTimeout(t); delete bf.dataset.envoi; bf.disabled = false; });
+      o.garderEnvoi?.(cle, corps, t);
+      o.toast('Dossier fini.', () => { annule = true; clearTimeout(t); o.oublierEnvoi?.(cle); libere(); });
     };
   }
   // retour par balayage depuis le bord gauche (24 pt), comme la fiche d'une tâche

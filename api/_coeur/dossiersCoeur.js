@@ -24,6 +24,7 @@ const nomSeul = (c) => String(c || '').replace(/<[^>]*>/g, '').replace(/\s*[(;�
 const jourDe = (iso) => (iso ? String(iso).slice(0, 10) : null);
 export const INTROUVABLE = 'Ce dossier n’existe plus dans Mon QG';
 export const PAS_COPIEES = 'Tes dossiers ne sont pas encore copiés dans Mon QG. Réessaie dans un moment.';
+export const ILLISIBLES = 'Je n’arrive pas à lire tes dossiers. Réessaie dans un moment.';
 
 /** Une fiche du cœur (forme page Notion) → { id, titre, etat, detail, lien, cree }. */
 export function ficheEnDossier(v) {
@@ -32,19 +33,24 @@ export function ficheEnDossier(v) {
 }
 
 /**
- * Fiches dossiers du cœur (ouvertes, ni archivées, ni finies). null = pas encore copiées ou illisibles (jamais une liste vide
- * à la place). @param {any} base @param {{ avecFinis?: boolean }} [o]
+ * Fiches dossiers du cœur (ouvertes, ni archivées, ni finies), avec la raison quand elles manquent : PAS_COPIEES (import
+ * jamais fait, même s'il traîne des fiches : pas de faux nombre) ou ILLISIBLES (lecture en panne). Jamais une liste vide à la
+ * place. @param {any} base @param {{ avecFinis?: boolean }} [o] @returns {Promise<{ fiches: any[] | null, erreur: string | null }>}
  */
-export async function fichesDuCoeur(base, { avecFinis = false } = {}) {
+export async function lireFiches(base, { avecFinis = false } = {}) {
   try {
     const [fiches, imp, finis] = await Promise.all([base.etats('fiche:'), base.etats('fiches:import'), base.etats('dossier-fini:').catch(() => ({}))]);
+    if (!(imp || {})['']) return { fiches: null, erreur: PAS_COPIEES }; // jamais copiées : inconnu, pas « 0 dossier »
     const valeurs = Object.values(fiches || {}).filter((v) => v && v.id);
-    if (!(imp || {})[''] && !valeurs.length) return null; // jamais copiées : inconnu, pas « 0 dossier »
     const fini = new Set(Object.keys(finis || {}).map(cleDossier));
-    return valeurs.filter(estDossier).map((v) => ({ ...ficheEnDossier(v), fini: fini.has(cleDossier(v.id)) }))
+    const liste = valeurs.filter(estDossier).map((v) => ({ ...ficheEnDossier(v), fini: fini.has(cleDossier(v.id)) }))
       .filter((d) => avecFinis || (!d.fini && !termine(d.etat)));
-  } catch { return null; }
+    return { fiches: liste, erreur: null };
+  } catch { return { fiches: null, erreur: ILLISIBLES }; }
 }
+
+/** Les fiches seules ; null = pas copiées ou illisibles. @param {any} base @param {{ avecFinis?: boolean }} [o] */
+export async function fichesDuCoeur(base, o = {}) { return (await lireFiches(base, o)).fiches; }
 
 /** DOS1 / ECR11 : nombre de dossiers en cours (au moins une tâche ouverte rattachée) ; illisible : null. */
 export async function nombreEnCours(base, tachesOuvertes) {
@@ -74,9 +80,10 @@ export function prochaineDe(e, auj) {
  * @returns {Promise<{ aujourdhui: string, groupes: null | Record<string, any[]>, en_cours: number | null, erreur?: string, manque: any[] }>}
  */
 export async function vueDossiers(c, auj) {
-  const [fiches, taches, relances, objectifs] = await Promise.all([fichesDuCoeur(c.base), c.base.lire('qg_taches').catch(() => null), c.base.lire('qg_relances').catch(() => null), c.base.etats('objectif:').catch(() => ({}))]);
+  const [lu, taches, relances, objectifs] = await Promise.all([lireFiches(c.base), c.base.lire('qg_taches').catch(() => null), c.base.lire('qg_relances').catch(() => null), c.base.etats('objectif:').catch(() => ({}))]);
+  const fiches = lu.fiches;
   if (!fiches || !taches || !relances) {
-    const erreur = !fiches ? PAS_COPIEES : 'Je n’arrive pas à lire tes tâches et tes attentes.';
+    const erreur = !fiches ? (lu.erreur || ILLISIBLES) : 'Je n’arrive pas à lire tes tâches et tes attentes.';
     return { aujourdhui: auj, groupes: null, en_cours: null, erreur, manque: [{ source: 'D3', texte: erreur }] };
   }
   const obj = Object.fromEntries(Object.entries(objectifs || {}).map(([k, v]) => [cleDossier(k), v && v.texte]));
@@ -102,8 +109,9 @@ const initiales = (qui) => (String(qui || '').match(/[A-Za-zÀ-ÿ0-9]+/g) || [])
 
 /** La fiche d'un dossier. @param {any} c @param {string} id @param {string} auj */
 export async function vueDossier(c, id, auj) {
-  const fiches = await fichesDuCoeur(c.base, { avecFinis: true });
-  if (!fiches) return { introuvable: true, message: PAS_COPIEES };
+  const lu = await lireFiches(c.base, { avecFinis: true });
+  const fiches = lu.fiches;
+  if (!fiches) return { introuvable: true, message: lu.erreur };
   const f = fiches.find((x) => cleDossier(x.id) === cleDossier(id));
   if (!id || !f) return { introuvable: true, message: INTROUVABLE };
   const [taches, relances, objectifs] = await Promise.all([c.base.lire('qg_taches'), c.base.lire('qg_relances'), c.base.etats('objectif:').catch(() => ({}))]);
@@ -124,21 +132,24 @@ export async function vueDossier(c, id, auj) {
 /**
  * « Dossier fini » (M3, D7) : l'état dossier-fini, les attentes ouvertes du dossier fermées (copie Notion par _cascade,
  * jamais un PATCH direct), les tâches encore ouvertes renvoyées pour être montrées. @param {any} c @param {string} id
- * @param {{ copier?: (r: any, quoi: string) => Promise<any> }} [o]
+ * @param {{ copier?: ((r: any, quoi: string) => Promise<any>) | null }} [o]
  */
 export async function finir(c, id, { copier = null } = {}) {
-  const fiches = await fichesDuCoeur(c.base, { avecFinis: true });
+  const lu = await lireFiches(c.base, { avecFinis: true });
+  const fiches = lu.fiches;
   const f = fiches && fiches.find((x) => cleDossier(x.id) === cleDossier(id));
-  if (!f) return { ok: false, message: fiches ? INTROUVABLE : PAS_COPIEES };
+  if (!f) return { ok: false, message: fiches ? INTROUVABLE : lu.erreur };
   const k = cleDossier(f.id);
+  const ouvertesDe = async () => (await c.base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => cleDossier(t.dossier_id) === k).map((t) => ({ id: t.id, titre: t.titre }));
+  if (f.fini) return { ok: true, deja: true, message: 'Ce dossier est déjà fini', fini: true, attentes_fermees: 0, taches_ouvertes: await ouvertesDe() }; // 2e envoi : rien réécrit
   const ouvertes = (await c.base.lire('qg_relances', { statut: 'ouverte' })).filter((r) => cleDossier(r.dossier_id) === k);
   const r = await c.finirDossier(f.id, f.titre);
   // id écrit autrement (sans tirets) : finirDossier compare l'id tel quel, les autres attentes du dossier sont fermées ici
   const restent = (await c.base.lire('qg_relances', { statut: 'ouverte' })).filter((x) => cleDossier(x.dossier_id) === k);
   for (const x of restent) await c.fermerRelance(x.id, 'dossier_fini');
   const copie = copier || (await import('./miroir.js')).copierRelance;
-  for (const x of ouvertes) await copie(x, 'abandon').catch(() => null); // Notion : « Clos » par _cascade.changerRelance
-  const taches = (await c.base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => cleDossier(t.dossier_id) === k).map((t) => ({ id: t.id, titre: t.titre }));
+  for (const x of ouvertes) await copie(x, 'abandon').catch((e) => { console.warn('dossier fini : copie Notion de l’attente ratée', x.id, e && e.message); return null; }); // « Clos » par _cascade.changerRelance
+  const taches = await ouvertesDe();
   const n = ouvertes.length;
   return { ok: true, message: `Dossier fini${n ? ` : ${n} attente${n > 1 ? 's' : ''} fermée${n > 1 ? 's' : ''}` : ''}`, fini: r && r.action === 'fini', attentes_fermees: n, taches_ouvertes: taches };
 }

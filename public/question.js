@@ -30,7 +30,7 @@ export function pageQuestion(q, { enAttente = 0 } = {}) {
   const total = 1 + Math.max(0, Number(enAttente) || 0), segments = Math.min(total, 5);
   const [oui, non] = choixDe(q);
   const quoi = [q.objet ? `« ${q.objet} »` : '', q.quand ? `le ${q.quand}` : ''].filter(Boolean).join(', ') || q.sous || '';
-  const lien = q.lien_ouvrir ? `<a class="lien" href="${esc(q.lien_ouvrir)}" target="_blank" rel="noopener" data-lien-q="${esc(q.lien_genre === 'document' ? 'document' : 'mail')}">${q.lien_genre === 'document' ? 'Ouvrir le document' : 'Ouvrir le mail'} ${ic2('sortir')}</a>` : '';
+  const lien = /^https?:/i.test(String(q.lien_ouvrir || '')) ? `<a class="lien" href="${esc(q.lien_ouvrir)}" target="_blank" rel="noopener" data-lien-q="${esc(q.lien_genre === 'document' ? 'document' : 'mail')}">${q.lien_genre === 'document' ? 'Ouvrir le document' : 'Ouvrir le mail'} ${ic2('sortir')}</a>` : '';
   return '<div class="bord-retour" aria-hidden="true"></div>' + fermer
     + `<div class="q-etapes"><span>Question 1 sur ${total}</span><i aria-hidden="true">${Array.from({ length: segments }, (_, i) => `<b${i === 0 ? ' class="on"' : ''}></b>`).join('')}</i></div>`
     + `<h1 class="q-grand" id="question-titre" tabindex="-1">${esc(q.titre || q.texte || '')}</h1>`
@@ -69,7 +69,8 @@ function echap(e) { if (e.key === 'Escape' && ouverte) { e.preventDefault(); fer
  */
 export function ouvrirQuestion(d, depuis, o) {
   fermerQuestion({ focus: false });
-  const q = ((d && d.questions) || [])[0] || null;
+  const qs = (d && d.questions) || [], qid = depuis && depuis.closest && depuis.closest('[data-q]')?.getAttribute('data-q');
+  const q = (qid ? qs.find((x) => String(x.id) === qid) : null) || (qid ? null : qs[0]) || null; // la question de la carte touchée
   const cote = typeof matchMedia === 'function' && matchMedia('(min-width: 1000px)').matches;
   const sec = document.createElement('section');
   sec.className = `a4 fiche4 q4 ${cote ? 'cote' : 'page'}`;

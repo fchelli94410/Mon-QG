@@ -7,9 +7,9 @@ import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { ajouterJours, jourParis } from '../api/_coeur/dates.js';
 import { lireVue, agir, lecteurs } from '../api/_coeur/api.js';
-import { fichesDuCoeur, nombreEnCours, vueDossiers, vueDossier, finir, PAS_COPIEES } from '../api/_coeur/dossiersCoeur.js';
+import { fichesDuCoeur, lireFiches, nombreEnCours, vueDossiers, vueDossier, finir, PAS_COPIEES, ILLISIBLES } from '../api/_coeur/dossiersCoeur.js';
 import { pageDossiers4, pageDossier, sousLigneDossier, miniAnneau } from '../public/dossiers.js';
-import { pageQuestion, choixDe } from '../public/question.js';
+import { pageQuestion, choixDe, ouvrirQuestion } from '../public/question.js';
 import { accueil } from '../public/accueil.js';
 
 const J = jourParis();
@@ -148,6 +148,33 @@ test('Dossier fini (M3) : attentes fermées et copiées par _cascade (faux), tâ
   assert.equal((await finir(c, 'inconnu')).ok, false);
   const viaApi = await agir({ action: 'dossier_fini', id: 'b-2' }, c);
   assert.equal(viaApi.ok, true);
+  // 2e envoi pour un dossier déjà fini : rien n'est réécrit, rien n'est recopié
+  const copies2 = [];
+  const avant = JSON.stringify(await base.lire('qg_relances'));
+  const r2 = await finir(c, ID_A, { copier: async (x) => { copies2.push(x.id); } });
+  assert.equal(r2.ok, true); assert.equal(r2.deja, true); assert.deepEqual(copies2, []);
+  assert.equal(JSON.stringify(await base.lire('qg_relances')), avant, 'aucune écriture au 2e envoi');
+});
+
+test('DON1 : import des fiches jamais fait = inconnu même s’il traîne des fiches ; lecture en panne = « je n’arrive pas à lire », distinct', async () => {
+  const { base, c } = await monde({ copiees: false });
+  await base.etatEcrire('fiche:x-1', { id: 'x-1', properties: { Type: { select: { name: 'Projet' } }, 'Élément': { title: [{ plain_text: 'Fiche isolée inventée' }] } } });
+  assert.deepEqual(await lireFiches(base), { fiches: null, erreur: PAS_COPIEES });
+  assert.equal(await nombreEnCours(base, [{ id: 't', statut: 'ouverte', dossier_id: 'x-1' }]), null, 'pas de faux nombre');
+  const panne = { etats: async () => { throw new Error('base en panne'); } };
+  assert.deepEqual(await lireFiches(panne), { fiches: null, erreur: ILLISIBLES });
+  assert.notEqual(ILLISIBLES, PAS_COPIEES);
+  const cPanne = { ...c, base: { ...base, etats: panne.etats, lire: base.lire.bind(base) } };
+  assert.equal((await vueDossiers(cPanne, J)).erreur, ILLISIBLES);
+});
+
+test('É4 : la question ouverte est celle de la carte touchée (id), jamais la 1re par défaut ; lien seulement en http(s)', () => {
+  const sans = pageQuestion({ id: 'q', titre: 'Question inventée ?', lien_ouvrir: 'javascript:alert(1)', lien_genre: 'document', choix: ['Oui', 'Non'] });
+  assert.ok(!/class="lien"/.test(sans) && !/javascript:/.test(sans), 'lien non http(s) : pas affiché');
+  assert.match(pageQuestion({ id: 'q', titre: 'Q ?', lien_ouvrir: 'https://exemple.test/x', lien_genre: 'document', choix: ['Oui', 'Non'] }), /class="lien" href="https:\/\/exemple\.test\/x"/);
+  const src = fs.readFileSync(new URL('../public/question.js', import.meta.url), 'utf8');
+  assert.ok(src.includes("closest('[data-q]')"), 'id lu sur la carte');
+  assert.ok(typeof ouvrirQuestion === 'function');
 });
 
 test('É4 : la question en grand dit qui, quoi (avec le lien), ce que font Oui et Non ; « 1 sur N » ; « pas claire »', () => {
