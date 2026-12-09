@@ -3,7 +3,7 @@ import {
   notion, withRetry, jetonServeur, MOI_MAIL, createDraft, listerPJ, dossierExiste, rangerPJ, lirePJ, lireFichierOneDrive, trouverBrouillons,
   joindreFichiers, dezipperOneDrive, chercherDocument, ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP, memoireActive, chercher,
   elementComplet, etatMemoire, synchroniser, retenirDiscussion, discussionComplete, reglerParClaude, poserParClaude, waitUntil, dayParis, num,
-  marquerTraite, MAIL_PARAM, avecMail, clip, cleanId, journalDs, nextWeekday, fermerCoach
+  marquerTraite, MAIL_PARAM, avecMail, clip, cleanId, journalDs, nextWeekday, fermerCoach, sel
 } from './_outils_aides.js';
 
 import { noterPointRegle } from './_reglees_ecrire.js';
@@ -14,6 +14,8 @@ import { LMNP, SOCIETES_TENUES, IDS_SOCIETES, chiffresSociete, nomsSocietes, PRE
 
 // 04/12 : une déclaration de revenus ou un avis d'impôt lu → Claude note ses chiffres (noter_chiffre), le pointage les connaît ensuite
 // 07/12 (T13) : sociétés lues dans config/gestion.json (décisions « <id>: <quoi> ») et sociétés assujetties à la TVA (config/<id>.json › tva)
+// RET7 (G51, C83) : le type « Objectif » du journal est retiré ; Claude note une Activité ou une Décision à la place.
+const OBJECTIF_RETIRE = 'Le type « Objectif » n’existe plus dans le journal : note une Activité (ce qui vient d’être fait) ou une Décision (ce qui vient d’être décidé).';
 const SOC_DECISIONS = IDS_SOCIETES.map((id) => `« ${id}: <quoi> »`).join(' ou ');
 const TVA_IDS = IDS_SOCIETES.filter((id) => { const c = /** @type {any} */ (chiffresSociete(id)); return !!(c && c.tva && c.tva.assujettie === true); });
 export const DOC_CHIFFRES = /avis d.imp[ôo]t|d[ée]claration (de |des )?revenus|2042|revenus de g[ée]rant|imp[ôo]t sur le revenu/i;
@@ -100,17 +102,14 @@ export const OUTILS = [
   {
     name: 'noter_journal',
     title: 'Noter dans le journal',
-    description: `Écrit une ligne dans le Journal Mon QG : une Décision (${PRENOM} vient de décider quelque chose : Titre = la décision en une phrase, Résumé = le contexte), une Activité (ce qui vient d'être fait), un Objectif (nouvelle mission : Statut En cours, Étape 1 à 4, Tour 1 à 3, Résumé = où on en est), ou une question (type Coach : Titre = la question courte à laquelle ${PRENOM} répond Oui ou Non sur l'accueil, Résumé = ce que tu feras s'il dit Oui ; une seule idée ; elle passe par le guichet unique : pas posée si la réponse est déjà écrite, une seule à la fois sur l'accueil). Pour mettre à jour un objectif existant, donne son id (vu dans mon_journal) ; Statut Terminé à la fin.`,
+    description: `Écrit une ligne dans le Journal Mon QG : une Décision (${PRENOM} vient de décider quelque chose : Titre = la décision en une phrase, Résumé = le contexte), une Activité (ce qui vient d'être fait), ou une question (type Coach : Titre = la question courte à laquelle ${PRENOM} répond Oui ou Non sur l'accueil, Résumé = ce que tu feras s'il dit Oui ; une seule idée ; elle passe par le guichet unique : pas posée si la réponse est déjà écrite, une seule à la fois sur l'accueil). Pour corriger une Décision ou une Activité déjà écrite, donne son id (vu dans mon_journal).`,
     inputSchema: {
       type: 'object', required: ['type'],
       properties: {
-        type: { type: 'string', enum: ['Décision', 'Activité', 'Objectif', 'Coach'] },
-        id: { type: 'string', description: 'Ligne existante à mettre à jour (objectif).' },
+        type: { type: 'string', enum: ['Décision', 'Activité', 'Coach'] },
+        id: { type: 'string', description: 'Décision ou Activité déjà écrite à corriger.' },
         titre: { type: 'string' },
         resume: { type: 'string' },
-        statut: { type: 'string', enum: ['En cours', 'Terminé'] },
-        etape: { type: 'integer', minimum: 1, maximum: 4 },
-        tour: { type: 'integer', minimum: 1, maximum: 3 },
         regle_coach: { type: 'array', items: { type: 'string' }, description: "Id des questions (question_du_moment de lire_en_premier) que cette ligne règle : elles passent « Traité » et quittent l'accueil tout de suite. Sans titre : ferme seulement ces questions." },
         reponse: { type: 'string', enum: ['Oui', 'Non', 'Autre'], description: `Réponse claire de ${PRENOM} à ces questions, si elle existe.` },
         tirage: { type: 'string', pattern: '^\\d{4}-\\d{2}$', description: 'MES3 : mois du tirage (AAAA-MM, vu dans mon_journal › mesures.tirage) dont cette Activité donne le résultat de ta vérification contre la boîte mail ; écris dans le Résumé « N écart(s) » et lesquels.' }
@@ -118,6 +117,8 @@ export const OUTILS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
+      // RET7 (G51, C83) : plus d'« Objectif » au journal ; rien n'est écrit, les anciens restent tels quels dans Notion
+      if (a.type === 'Objectif') return { ok: false, erreur: OBJECTIF_RETIRE };
       const ds = journalDs();
       // 04/12 (règle F) : les ids peuvent être ceux du guichet (cœur) ou d'anciennes questions du Coach (Notion)
       const ids = Array.isArray(a.regle_coach) ? a.regle_coach : [];
@@ -138,20 +139,17 @@ export const OUTILS = [
       const props = {};
       if (a.titre) props.Titre = { title: [{ text: { content: clip(a.titre) } }] };
       if (a.resume) props['Résumé'] = { rich_text: [{ text: { content: clip(a.resume) } }] };
-      if (a.statut) props.Statut = { select: { name: a.statut } };
-      if (a.etape) props['Étape'] = { number: a.etape };
-      if (a.tour) props.Tour = { number: a.tour };
       if (a.id) {
         if (!/^[0-9a-f-]{32,36}$/i.test(a.id)) throw new Error('Identifiant invalide.');
         const cur = await withRetry(() => notion('pages/' + a.id));
         if (cleanId(cur.parent && cur.parent.data_source_id) !== cleanId(ds)) throw new Error('Cette ligne n’est pas dans le Journal Mon QG.');
+        if (sel((cur.properties || {}).Type) === 'Objectif') return avecCoach({ ok: false, erreur: OBJECTIF_RETIRE + ' Cet ancien objectif reste tel quel.' });
         await withRetry(() => notion('pages/' + a.id, 'PATCH', { properties: props }));
         return avecCoach({ ok: true, id: a.id, ligne: 'mise à jour' });
       }
       if (!a.titre) throw new Error('Il faut un titre.');
       props.Type = { select: { name: a.type } };
       props.Quand = { date: { start: new Date().toISOString() } };
-      if (a.type === 'Objectif' && !a.statut) props.Statut = { select: { name: 'En cours' } };
       const created = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
       const tirage = a.tirage ? await (await import('./_mesures.js')).resultatTirageServeur(String(a.tirage), [a.titre, a.resume].filter(Boolean).join(' — ')).catch((e) => ({ ok: false, message: e.message })) : null;
       return avecCoach({ ok: true, id: created.id, ligne: 'créée', ...(tirage ? { tirage } : {}) });

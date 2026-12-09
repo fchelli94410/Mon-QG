@@ -182,7 +182,7 @@ export const OUTILS = [
   {
     name: 'mon_journal',
     title: 'Mon journal',
-    description: 'Dernières lignes du Journal Mon QG (bilans du soir, objectifs en cours, activité, mails à valider) des 8 derniers jours, et les mesures de « terminé » (compteurs T1 à T8 des 30 derniers jours, dernier tirage de relances à vérifier contre la boîte mail : résultat par noter_journal avec « tirage »). Lecture seule.',
+    description: 'Dernières lignes du Journal Mon QG (bilans du soir, décisions, activité, mails à valider) des 8 derniers jours, et les mesures de « terminé » (compteurs T1 à T8 des 30 derniers jours, dernier tirage de relances à vérifier contre la boîte mail : résultat par noter_journal avec « tirage »). Lecture seule.',
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     async run() {
@@ -193,13 +193,11 @@ export const OUTILS = [
       const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', {
         page_size: 60,
         sorts: [{ property: 'Quand', direction: 'descending' }],
-        filter: { or: [
-          { property: 'Quand', date: { on_or_after: since } },
-          { and: [{ property: 'Type', select: { equals: 'Objectif' } }, { property: 'Statut', select: { equals: 'En cours' } }] }
-        ] }
+        // RET7 (G51, C83) : les anciens « Objectifs » restent dans Notion, ils ne sont plus mis en avant
+        filter: { and: [{ property: 'Quand', date: { on_or_after: since } }, { property: 'Type', select: { does_not_equal: 'Objectif' } }] }
       }));
       return {
-        lignes: (d.results || []).map((r) => {
+        lignes: (d.results || []).filter((r) => sel((r.properties || {}).Type) !== 'Objectif').map((r) => {
           const p = r.properties || {};
           return {
             id: r.id, type: sel(p.Type), quand: (p.Quand && p.Quand.date && p.Quand.date.start) || null,
