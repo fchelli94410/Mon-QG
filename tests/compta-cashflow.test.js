@@ -115,6 +115,9 @@ test('M2 : début / fin du prêt dans les réglages : pas d’échéance demand�
   // échéance de janvier débitée le 1er février : rattachée à janvier par la date écrite dans le libellé
   const r2 = cashflowLMNP({ an: 2026, aujourdhui: '2026-03-02', biens, pointage: { lignes: [D('2026-02-01', 10, 'ECH PRET N1 ECH 05/01/26'), D('2026-02-28', 10, 'ECH PRET N1 ECH 05/02/26')] }, config: CFG });
   assert.deepEqual(r2.mois.map((m) => m.pret), [1000, 1000]); assert.equal(r2.biens[0].complet, true);
+  // « échéance » en minuscule (2e relecture) : aussi rattachée à son mois
+  const r2b = cashflowLMNP({ an: 2026, aujourdhui: '2026-03-02', biens, pointage: { lignes: [D('2026-02-01', 10, 'ECH PRET N1 échéance 05/01/2026'), D('2026-02-28', 10, 'ECH PRET N1 échéance 05/02/2026')] }, config: CFG });
+  assert.deepEqual(r2b.mois.map((m) => m.pret), [1000, 1000]);
   // sans date d'échéance lisible : deux débits le même mois = signalé, jamais accepté en silence
   const r3 = cashflowLMNP({ an: 2026, aujourdhui: '2026-03-02', biens, pointage: { lignes: [D('2026-02-01', 10), D('2026-02-28', 10)] }, config: CFG });
   assert.equal(r3.biens[0].complet, false);

@@ -51,7 +51,7 @@ function pretsDe(cfg) {
 /** Mois rattaché à un débit de prêt : date d'échéance écrite dans le libellé (« ECH 05/01/26 », « Echéance 05/01/2026 ») si
  * lisible, sinon date du débit (relecture du 09/12, M2 : échéance débitée le 1er du mois suivant). */
 function moisDuDebit(l, an) {
-  const m = /\b[ée]ch(?:[ée]ance)?\b\.?[^0-9\n]{0,12}(\d{2})[/.](\d{2})[/.](\d{4}|\d{2})(?!\d)/i.exec(String(l.libelle || ''));
+  const m = /(?<![a-zà-ÿ0-9])[ée]ch(?:[ée]ance)?\b\.?[^0-9\n]{0,12}(\d{2})[/.](\d{2})[/.](\d{4}|\d{2})(?!\d)/i.exec(String(l.libelle || ''));
   if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12) {
     const a = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
     return a === an ? Number(m[2]) : -1;
