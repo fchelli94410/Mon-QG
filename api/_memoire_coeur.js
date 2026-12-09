@@ -11,7 +11,7 @@ export const garderSource = (genre) => genre === 'journal' || !lectureCoeur();
 
 // 2e relecture : id_outlook (mail d'origine, « outlook:<id> » de source_id) comme la colonne « Id Outlook » de Notion ;
 // projet = NOM du dossier (comme la colonne « Projet » de Notion, lu par _liens.js ficheDuProjet), jamais son id.
-const idOutlook = (t) => (String(t.source_id || '').startsWith('outlook:') ? String(t.source_id).slice(8).trim().split(/s+/)[0] || null : null);
+const idOutlook = (t) => (String(t.source_id || '').startsWith('outlook:') ? String(t.source_id).slice(8).trim().split(/\s+/)[0] || null : null);
 const idDe = (x) => (x.notion_id ? 'notion:' + x.notion_id : 'coeur:' + x.id);
 /** Pure : une tâche du cœur → ligne de la mémoire. @param {any} t */
 export function ligneTache(t) {

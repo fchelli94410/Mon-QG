@@ -180,6 +180,22 @@ export async function garderReferences(id, texte, { ajouter = false } = {}) {
 // n'est posée qu'après une reprise réussie de TOUTES ; une reprise ratée est dite (erreur), jamais une réponse vide.
 // lire(id) = texte du corps de la page Notion (api/_outils_aides.js referencesNotion).
 const REFS = 'references:import';
+// 3e relecture : une page Notion disparue (404, object_not_found, corbeille) = « aucune référence » (''), la reprise continue ;
+// seules les vraies pannes (5xx, 429 après un nouvel essai, réseau) font échouer la reprise (marque pas posée).
+const disparue = (e) => e && (e.status === 404 || e.code === 'object_not_found' || /archiv|trash|corbeille/i.test(String(e.message || '')));
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+/** @param {(id: string) => Promise<string>} lire @param {string} id */
+async function lireUne(lire, id) {
+  for (let essai = 0; ; essai++) {
+    try { return String(await lire(id)); }
+    catch (e) {
+      if (disparue(e)) return '';
+      if (e && e.status === 429 && essai === 0) { const s = e.retryAfter === undefined || e.retryAfter === null || e.retryAfter === '' ? 1 : Number(e.retryAfter);
+        await pause(Math.min(10, Number.isFinite(s) && s >= 0 ? s : 1) * 1000); continue; } // F3 : un seul nouvel essai
+      throw e;
+    }
+  }
+}
 /** @param {(id: string) => Promise<string>} lire */
 export async function importerReferences(lire) {
   const b = await base();
@@ -191,7 +207,7 @@ export async function importerReferences(lire) {
   for (let i = 0; i < a_reprendre.length; i += 5) {
     await Promise.all(a_reprendre.slice(i, i + 5).map(async (v) => {
       try {
-        const t = String(await lire(v.id));
+        const t = await lireUne(lire, v.id);
         const a = (await lireCoeur(b, v.id)) || v; // relue : une référence ajoutée entre-temps n'est pas écrasée
         await b.etatEcrire(CLE + v.id, { ...a, references: typeof a.references === 'string' ? a.references : t });
         reprises++;

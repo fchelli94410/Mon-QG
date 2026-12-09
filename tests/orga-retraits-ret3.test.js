@@ -210,6 +210,7 @@ test('RET3 (M1) : tâches et attentes du cœur indexées dans la mémoire avec l
   assert.equal(Mc.ligneRelance({ id: 'r4', objet: 'Devis', statut: 'ouverte', dossier_id: 'dos-inconnu' }, noms).meta.projet, null);
   assert.equal(Mc.ligneTache({ id: 't2', titre: 'Répondre', statut: 'ouverte', source_id: 'outlook:AAMk-invente' }).meta.id_outlook, 'AAMk-invente');
   assert.equal(Mc.ligneTache({ id: 't3', titre: 'Répondre', statut: 'ouverte', source_id: 'oral:1' }).meta.id_outlook, undefined);
+  assert.equal(Mc.ligneTache({ id: 't4', titre: 'Répondre', statut: 'ouverte', source_id: 'outlook:AAMkAGsss_tests==' }).meta.id_outlook, 'AAMkAGsss_tests==', 'un id qui contient des « s » reste entier (F1 de la 3e relecture)');
   mode(true);
   assert.equal(Mc.garderSource('journal'), true); assert.equal(Mc.garderSource('liste'), false); assert.equal(Mc.garderSource('relance'), false);
 });
@@ -308,4 +309,44 @@ test('RET3 (F4 de la 2e relecture) : écran Dossiers ou Idées illisible = « C�
     C.imposerCopie(null); C.imposerLecture(false);
     assert.equal((await lireVue('idees', {}, k)).erreur, 'Notion : illisible inventé');
   } finally { Object.assign(lecteurs, avant); }
+});
+
+test('RET3 (3e relecture) : une page Notion disparue (404) ne bloque pas les références des autres dossiers ; 429 = un seul nouvel essai', async () => {
+  const A = await import('../api/_outils_aides.js');
+  mode(true);
+  await base.etatEcrire('references:import', null);
+  const fiche = (id, t) => base.etatEcrire('fiche:' + id, { id, url: 'https://www.notion.so/invente', properties: { Type: { select: { name: 'Projet' } }, 'Élément': { title: [{ plain_text: t }] } } });
+  const vivant = ajouterItem(M, { title: 'Dossier vivant inventé', type: 'Projet' });
+  M.blocs = M.blocs || new Map();
+  M.blocs.set(clean(vivant), [{ type: 'paragraph', paragraph: { rich_text: [{ plain_text: 'Contrat inventé : 777' }] } }]);
+  await fiche(vivant, 'Dossier vivant inventé');
+  const supprime = '11111111-2222-4333-8444-666666666666'; // page supprimée dans Notion : 404 object_not_found
+  await fiche(supprime, 'Dossier supprimé dans Notion inventé');
+  const lent = ajouterItem(M, { title: 'Dossier lent inventé', type: 'Projet' });
+  M.blocs.set(clean(lent), [{ type: 'paragraph', paragraph: { rich_text: [{ plain_text: 'Téléphone inventé : 01' }] } }]);
+  await fiche(lent, 'Dossier lent inventé');
+  const vrai = global.fetch;
+  let refus429 = 0;
+  global.fetch = /** @type {any} */ (async (u, o) => {
+    if (String(u).includes('/blocks/' + supprime)) return new Response(JSON.stringify({ object: 'error', code: 'object_not_found', message: 'Could not find block' }), { status: 404 });
+    if (String(u).includes('/blocks/' + lent) && refus429++ === 0) return new Response(JSON.stringify({ code: 'rate_limited', message: 'ralentir' }), { status: 429, headers: { 'Retry-After': '0' } });
+    return vrai(u, o);
+  });
+  try {
+    assert.match(await A.referencesDe(vivant), /777/);
+  } finally { global.fetch = vrai; }
+  assert.ok((await base.etats('references:import'))[''], 'marque posée malgré la page disparue');
+  assert.equal(await Fiches.references(supprime), '', 'page disparue = aucune référence');
+  assert.equal(refus429, 2, '429 : un seul nouvel essai');
+  assert.match(await Fiches.references(lent), /01/);
+  const r = await outil('maj_dossier').run({ id: vivant, references: 'N° client inventé : 99' });
+  assert.ok(!r.references_avertissement, JSON.stringify(r));
+  assert.match(await Fiches.references(vivant), /777[\s\S]*99/, 'maj_dossier enregistre, anciennes références gardées');
+  // une vraie panne (5xx) garde l'échec : marque pas posée
+  await base.etatEcrire('references:import', null);
+  const autre = ajouterItem(M, { title: 'Dossier en panne inventé', type: 'Projet' });
+  await fiche(autre, 'Dossier en panne inventé');
+  global.fetch = /** @type {any} */ (async (u, o) => (String(u).includes('/blocks/' + autre) ? new Response('{}', { status: 503 }) : vrai(u, o)));
+  try { await assert.rejects(() => A.referencesDe(vivant), /pas encore reprises/); } finally { global.fetch = vrai; }
+  assert.ok(!(await base.etats('references:import'))['']);
 });
