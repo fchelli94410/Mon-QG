@@ -33,6 +33,8 @@
     const gm = (b.generique && b.generique.mois) || {};
     const manquants = new Set(liste(b.moisManquants));
     const comptesM = liste(b.comptesManquants);
+    const lu = String(d.calcule_le || (d.controle && d.controle.le) || '');
+    const ref = /^\d{4}-\d{2}-\d{2}/.test(lu) ? new Date(lu) : new Date(); // fin d'un mois comparée à la date du dernier calcul lu
     const malLues = liste(b.enRetard).filter((x) => /mal lue/.test(String((x && x.question) || '')));
     const lignes = [];
     for (let i = 1; i <= 12; i++) {
@@ -43,6 +45,7 @@
       const qui = comptesM.filter((c) => liste(c && c.mois).includes(k)).map((c) => c.compte).filter(Boolean);
       let coul, etat, connu = true;
       if (manquants.has(k)) { coul = '#E3A33B'; etat = 'relevés incomplets' + (qui.length ? ' · manque ' + qui.join(' + ') : ''); }
+      else if (g && g.couvert === false && new Date(an, i, 1) > ref) { coul = '#C9CCD3'; etat = 'mois en cours'; }
       else if (g && g.couvert === false) { coul = '#C9CCD3'; etat = 'relevé manquant' + (liste(g.nonCouverts).length ? ' (' + g.nonCouverts.join(', ') + ')' : ''); connu = false; }
       else if (g && g.couvert) { coul = ds.length ? '#E3A33B' : '#2E9E62'; etat = g.total != null ? `relevés lus · ${pl(g.total, 'ligne')} ${g.total > 1 ? 'lues' : 'lue'}` : 'relevés lus'; }
       else { coul = '#C9CCD3'; etat = 'à vérifier'; }
@@ -121,9 +124,12 @@
     d = d || {};
     const an = anneeDe(d);
     const sp = lignesSansPapier(d);
+    const malCles = new Set(liste((d.banque || {}).enRetard).filter((x) => x && x.cle && /mal lue/.test(String(x.question || ''))).map((x) => x.cle));
+    const estMal = (x) => !Array.isArray(x) && !!(x && x.cle && malCles.has(x.cle));
+    const nMal = sp.lignes.filter(estMal).length;
     const titre = an ? `Bilan ${an} en construction` : 'Bilan en construction';
     let h = `<div class="card ext"><div><span class="tago">Provisoire</span><div class="t" style="margin-top:8px">${ui.esc(titre)}</div><div class="s">Il se remplit chaque mois, à partir des relevés et des papiers</div></div></div>`;
-    h += `<div class="res" style="margin-top:12px"><div class="rc"><span>Résultat ${an || ''}</span><b style="color:#6B7280">incomplet</b><small>pas encore calculé</small></div><div class="rc"><span>Dépenses ${sp.source}</span><b>${sp.lignes.length ? ui.eur(somme(sp.lignes)) : '—'}</b><small>${sp.lignes.length ? 'somme des ' + pl(sp.lignes.length, 'ligne') : 'aucune ligne lue'}</small></div></div>`;
+    h += `<div class="res" style="margin-top:12px"><div class="rc"><span>Résultat ${an || ''}</span><b style="color:#6B7280">incomplet</b><small>pas encore calculé</small></div><div class="rc"><span>Dépenses ${sp.source}</span><b>${sp.lignes.length ? ui.eur(somme(sp.lignes)) : '—'}</b><small>${sp.lignes.length ? 'somme des ' + pl(sp.lignes.length, 'ligne') + (nMal ? ` · dont ${nMal} mal lue${nMal > 1 ? 's' : ''} (${ui.eur(somme(sp.lignes.filter(estMal)))}) à vérifier` : '') : 'aucune ligne lue'}</small></div></div>`;
     h += an ? moisApresMois(d, ui, an, sp) : `${ui.H('Mois après mois')}<div class="card pad"><div class="s">incomplet : année non donnée</div></div>`;
     h += toutesLesLignes(d, ui);
     h += entrees(d, ui);

@@ -30,9 +30,11 @@
     const lignes = [];
     const cm = Array.isArray(b.comptesManquants) ? b.comptesManquants : [];
     if (cm.length) {
-      const mois = cm.reduce((a, x) => a + (Array.isArray(x && x.mois) ? x.mois.length : 0), 0);
-      const detail = cm.slice(0, 3).map((x) => `${ui.esc(x && x.compte)}${Array.isArray(x && x.mois) ? ` (${pl(x.mois.length, 'mois', 'mois')})` : ''}`).join(', ') + (cm.length > 3 ? '…' : '');
-      lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', mois ? `Ajouter ${pl(mois, 'relevé manquant', 'relevés manquants')}` : `Relevés manquants sur ${pl(cm.length, 'compte', 'comptes')}`, detail, ' data-onglet="1"'));
+      const part = (x) => (x && x.partiels && typeof x.partiels === 'object' ? x.partiels : {});
+      const mois = cm.reduce((a, x) => a + (Array.isArray(x && x.mois) ? x.mois.filter((k) => !part(x)[k]).length : 0), 0);
+      const bouts = cm.reduce((a, x) => a + (Array.isArray(x && x.mois) ? x.mois.filter((k) => part(x)[k]).length : 0), 0);
+      const detail = cm.slice(0, 3).map((x) => `${ui.esc(x && x.compte)}${Array.isArray(x && x.mois) ? ` (${x.mois.filter((k) => !part(x)[k]).length ? pl(x.mois.filter((k) => !part(x)[k]).length, 'mois', 'mois') : 'fin de mois'})` : ''}`).join(', ') + (cm.length > 3 ? '…' : '');
+      lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', mois || bouts ? `Ajouter ${[mois ? pl(mois, 'relevé manquant', 'relevés manquants') : '', bouts ? pl(bouts, 'fin de mois manquante', 'fins de mois manquantes') : ''].filter(Boolean).join(' et ')}` : `Relevés manquants sur ${pl(cm.length, 'compte', 'comptes')}`, detail, ' data-onglet="1"'));
     }
     const nonLus = nb(b.nonLus);
     if (nonLus) lignes.push(ui.row(C.gris[0], C.gris[1], 'search', `Regarder ${pl(nonLus, 'relevé', 'relevés')}`, 'Mal lus par l’appli', ' data-onglet="1"'));

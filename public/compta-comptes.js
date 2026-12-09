@@ -117,12 +117,16 @@
           const txt = nb ? `${nb} à justifier · incomplet` : qui.length && qui.length <= 2 ? `manque ${qui.join(' + ')}` : 'incomplet';
           return `<div class="mo o">${n}<small>${ui.esc(txt)}</small></div>`;
         }
-        if (nb) return `<div class="mo o">${n}<small>${nb} à justifier</small></div>`;
+        const fini = finMois <= ref;
+        const nonCouvert = g && g.couvert === false;
+        if (nb) return `<div class="mo o">${n}<small>${nb} à justifier${nonCouvert ? (fini ? ' · relevé manquant' : ' · en cours') : ''}</small></div>`;
         if (g && g.couvert) return `<div class="mo v">${n}<small>rien à justifier</small></div>`;
-        if (avenir || (g && g.couvert === false)) return `<div class="mo g">${n}<small>${avenir ? 'à venir' : 'relevé non couvert'}</small></div>`;
+        if (nonCouvert) return `<div class="mo ${fini ? 'o' : 'g'}">${n}<small>${fini ? 'relevé manquant' : 'en cours'}</small></div>`;
+        if (avenir) return `<div class="mo g">${n}<small>à venir</small></div>`;
         return `<div class="mo g">${n}<small>à vérifier</small></div>`;
       }).join('');
-      const toutLu = Array.isArray(b.moisManquants) && Array.isArray(b.comptesManquants) && !manq.size && !comptesM.length && !(Array.isArray(b.nonLus) && b.nonLus.length);
+      const finiNonCouvert = gen ? Object.keys(gen).some((k) => gen[k] && gen[k].couvert === false && new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)), 1) <= ref) : false;
+      const toutLu = !finiNonCouvert && Array.isArray(b.moisManquants) && Array.isArray(b.comptesManquants) && !manq.size && !comptesM.length && !(Array.isArray(b.nonLus) && b.nonLus.length);
       let tag;
       if (toutLu) {
         const couv = gen ? Object.keys(gen).filter((k) => gen[k] && gen[k].couvert).sort() : [];
@@ -135,9 +139,13 @@
     // 2. À justifier : nombre de lignes, les 4 plus grosses, somme des lignes.
     if (aj.length) {
       const gros = [...aj].sort((x, y) => (Number(y.montant) || 0) - (Number(x.montant) || 0)).slice(0, 4);
-      const mt = (x) => `<div class="mt"><div><div class="t">${ui.esc(court(x.libelle))}</div><div class="s">${ui.jm(x.date)}${x.compte ? ' · ' + ui.esc(x.compte) : ''}</div></div><div class="amt">−${ui.eur(x.montant)}</div></div>`;
+      // Ligne « mal lue » (question de banque.enRetard, même clé) : montant à vérifier sur le relevé, jamais présenté comme sûr.
+      const mal = new Set(lignes(b.enRetard).filter((x) => x.cle && /mal lue/.test(String(x.question || ''))).map((x) => x.cle));
+      const estMal = (x) => !!(x.cle && mal.has(x.cle));
+      const mt = (x) => `<div class="mt"><div><div class="t">${estMal(x) ? 'Ligne mal lue' : ui.esc(court(x.libelle))}</div><div class="s">${ui.jm(x.date)}${x.compte ? ' · ' + ui.esc(x.compte) : ''}${estMal(x) ? ' · à vérifier sur le relevé' : ''}</div></div><div class="amt">−${ui.eur(x.montant)}${estMal(x) ? '<small style="display:block;font-size:11px;color:#9A6212;font-weight:500">à vérifier</small>' : ''}</div></div>`;
+      const ajMal = aj.filter(estMal);
       h += ui.H('À justifier');
-      h += `<div class="card"><div class="pad"><div class="t">${aj.length} ligne${aj.length > 1 ? 's' : ''} du relevé</div><div class="s" style="margin-top:2px">${aj.length > 4 ? 'les 4 plus grosses' : 'à retrouver'}</div></div>${gros.map(mt).join('')}<div class="mt"><div class="s">somme des ${aj.length} ligne${aj.length > 1 ? 's' : ''}</div><div class="amt">−${ui.eur(ui.somme(aj))}</div></div></div>`;
+      h += `<div class="card"><div class="pad"><div class="t">${aj.length} ligne${aj.length > 1 ? 's' : ''} du relevé</div><div class="s" style="margin-top:2px">${aj.length > 4 ? 'les 4 plus grosses' : 'à retrouver'}</div></div>${gros.map(mt).join('')}<div class="mt"><div class="s">somme des ${aj.length} ligne${aj.length > 1 ? 's' : ''}</div><div class="amt">−${ui.eur(ui.somme(aj))}</div></div>${ajMal.length ? `<div class="mt"><div class="s">dont ${ajMal.length} ligne${ajMal.length > 1 ? 's' : ''} mal lue${ajMal.length > 1 ? 's' : ''} : montant à vérifier sur le relevé</div><div class="amt" style="color:#9A6212">−${ui.eur(ui.somme(ajMal))}</div></div>` : ''}</div>`;
       // Tri simple par mois (dépliable, sans script) : les lignes lues de chaque mois.
       const ks = Object.keys(parMois).sort();
       if (ks.length > 1) {
