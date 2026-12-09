@@ -15,7 +15,11 @@
   function etatDesLieux(ent, d, ui) {
     const p = d._photo || {}, b = d.banque || {}, t = d.total || {}, C = ui.COUL;
     const an = p.an || d.annee || '';
-    let h = `<div class="ext" style="margin-bottom:6px"><div class="t" style="font-size:22px;font-weight:700">Année ${ui.esc(an)}</div>${p.close ? '<span class="tagg" style="margin-left:10px">Année close · chiffres finalisés</span>' : ''}</div>`;
+    const L = Array.isArray(d._annees) ? d._annees.filter((x) => x && Number.isInteger(x.an)) : [];
+    const titre = L.length > 1 // menu déroulant des années (D54, demande de Franck du 09/12 13 h 05)
+      ? `<select class="annee" data-annee aria-label="Choisir l’année">${L.map((x) => `<option value="${x.an}"${String(x.an) === String(an) ? ' selected' : ''}>Année ${x.an}${x.close ? ' · close' : ''}</option>`).join('')}</select>`
+      : `<div class="t" style="font-size:22px;font-weight:700">Année ${ui.esc(an)}</div>`;
+    let h = `<div class="ext" style="margin-bottom:6px">${titre}${p.close ? '<span class="tagg" style="margin-left:10px">Année close · chiffres finalisés</span>' : ''}</div>`;
     if (p.close) h += `<p class="copie">${p.figee && p.copie ? `Chiffres gardés depuis la lecture du ${ui.esc(ui.dateFr(p.copie))} : ils ne sont plus relus.` : 'Chiffres de l’année close.'} Rien ne se modifie ici ; une erreur se corrige seulement par une rectification avec son motif.</p>`;
 
     // 1. L'économie de chaque appartement.

@@ -2,13 +2,28 @@
 // les outils MCP etat_lmnp / etat_gestion. Lecture seule, rien n'est calculé ici. La liste des entités vient des réglages.
 import { anValide } from './_lmnp.js';
 
+/** Années de premiere à fin (la plus récente d'abord) ; premiere absente ou plus tard que fin = l'année en cours seule.
+ * @param {any} premiere @param {number} fin @param {Record<string, any>} closes */
+export function anneesDe(premiere, fin, closes) {
+  const p = Number(premiere), d = Number.isInteger(p) && p > 1900 && p <= fin ? p : fin, L = [];
+  for (let a = fin; a >= d; a--) L.push({ an: a, close: !!closes[a] });
+  return L;
+}
+
 /** @param {any} req @param {any} res @param {{send: Function, guard: Function}} o */
 export async function opComptaEtat(req, res, { send, guard }) {
   if (!guard(req, res)) return;
   const q = new URL(req.url, 'http://x').searchParams;
   const s = String(q.get('s') || 'lmnp');
-  const { SOCIETES_TENUES: ST, IDS_SOCIETES: IDS } = await import('./_config.js');
-  if (s === 'liste') return send(res, 200, { entites: [{ id: 'lmnp', nom: 'Location meublée' }, ...ST.map((x) => ({ id: x.id, nom: x.nom })), { id: 'perso', nom: 'Perso' }] });
+  const { SOCIETES_TENUES: ST, IDS_SOCIETES: IDS, LMNP: CL, GESTION: CG } = await import('./_config.js');
+  if (s === 'liste') {
+    // Années proposées (D54) : de premiereAnnee des réglages (config/lmnp.json, config/gestion.json) à l'année en cours ;
+    // close = anneesCloses de config/lmnp.json (les sociétés n'en ont pas). Rien d'écrit en dur.
+    const { aujourdhuiParis } = await import('./_lmnp.js');
+    const annees = (/** @type {any} */ c, /** @type {any} */ closes) => anneesDe(c && c.premiereAnnee, Number(aujourdhuiParis().slice(0, 4)), closes || {});
+    const soc = annees(CG, {});
+    return send(res, 200, { entites: [{ id: 'lmnp', nom: 'Location meublée', annees: annees(CL, CL && CL.anneesCloses) }, ...ST.map((x) => ({ id: x.id, nom: x.nom, annees: soc })), { id: 'perso', nom: 'Perso', annees: soc }] });
+  }
   if (s !== 'lmnp' && s !== 'perso' && !IDS.includes(s)) return send(res, 400, { erreur: 'entité inconnue' });
   if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
   if (q.get('vue') === 'photo') return send(res, 200, await photo(s, q, send)); // D53 : état des lieux (appartements, rendez-vous)

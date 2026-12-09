@@ -96,3 +96,14 @@ test('copie en cours de relecture : jamais « Aucun rendez-vous » sans agenda r
   const h = accueil({ id: 'lmnp' }, { ...d, _photo: { an: 2026, agenda: 'ok', copie: '2026-12-01', _enCours: true, biens: [], rdv: [] } }, ui);
   assert.doesNotMatch(h, /Aucun rendez-vous/); assert.match(h, /relecture de l’agenda/);
 });
+
+test('choix de l\'année (D54) : années des réglages, la plus récente d\'abord, close marquée ; menu déroulant', async () => {
+  const { anneesDe } = await import('../api/_compta_etat.js');
+  assert.deepEqual(anneesDe(2025, 2026, { 2025: 'x' }), [{ an: 2026, close: false }, { an: 2025, close: true }]);
+  assert.deepEqual(anneesDe(undefined, 2027, {}), [{ an: 2027, close: false }], 'réglage absent : année en cours seule');
+  assert.deepEqual(anneesDe(2030, 2027, {}), [{ an: 2027, close: false }]);
+  const h = accueil({ id: 'lmnp' }, { ...d, _annees: anneesDe(2025, 2026, { 2025: 1 }), _photo: photoOk }, ui);
+  assert.match(h, /<select class="annee" data-annee/);
+  assert.match(h, /<option value="2026" selected>Année 2026<\/option>/);
+  assert.match(h, /<option value="2025">Année 2025 · close<\/option>/);
+});

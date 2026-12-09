@@ -39,7 +39,8 @@
   const an = Number(q.get('an')) || new Date().getFullYear();
   const cache = {};
   const photos = {}, photoVive = {}; // état des lieux de la 1re page (D53), location meublée seulement
-  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (ent === 'lmnp' ? { _enCours: true } : undefined) } : null, an, menu); };
+  const annees = () => { const e = entites.find((x) => x.id === ent); return e && Array.isArray(e.annees) ? e.annees : undefined; };
+  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (ent === 'lmnp' ? { _enCours: true } : undefined), _annees: annees() } : null, an, menu); };
   const url = () => history.replaceState(null, '', `?e=${encodeURIComponent(ent)}&o=${onglet}${q.get('an') ? '&an=' + an : ''}`);
 
   function connexion(msg) {
@@ -107,6 +108,13 @@
       for (const x of entites) if (x.id !== ent) copie(x.id).catch(() => {}); // changer d'entité : la copie est déjà là
     } catch (e) { if (e.message !== 'connexion') app.innerHTML = `<p class="err">Écran indisponible : ${ui.esc(e.message)}</p>`; }
   }
+  // Choix de l'année (D54) : la page se rouvre sur l'année choisie (état, appartements, échéances de cette année-là).
+  app.addEventListener('change', (ev) => {
+    const t = /** @type {any} */ (ev.target);
+    if (!t || !t.matches || !t.matches('select[data-annee]')) return;
+    const a = Number(t.value);
+    if (Number.isInteger(a)) location.href = `?e=${encodeURIComponent(ent)}&o=0&an=${a}`;
+  });
   app.addEventListener('click', async (ev) => {
     const t = /** @type {HTMLElement} */ (ev.target);
     const lp = t.closest('a[href="/pieces"]'); // lien sans entité (ancien) : complété au clic
