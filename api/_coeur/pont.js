@@ -97,7 +97,8 @@ export const questionsOuvertes = (n = 1, { notion = false, budgetMs = 4000 } = {
   const k = c();
   const [taches, relances] = await Promise.all([k.base.lire('qg_taches', { statut: 'ouverte' }), k.base.lire('qg_relances', { statut: 'ouverte' })]);
   const file = await fileQuestions(k, { taches, relances, questions: [] }, { force: true, notion, budgetMs, plan: true }); // QUE5 : une question donnée à Claude compte dans les 5 du jour
-  const vue = (q) => { const p = presenter(q, { taches, relances }); return { id: q.id, titre: p.titre, question: p.sous || q.texte, de: p.qui || 'Mon QG', objet: p.objet || null, quand: p.quand || null, choix: ['Oui', 'Non'], si_oui: p.oui, si_non: p.non }; };
+  const documents = await (await import('./inventaireDocs.js')).documentsPourVue(file.slice(0, n)); // DON2 : lu une fois
+  const vue = (q) => { const p = presenter(q, { taches, relances, documents }); return { id: q.id, titre: p.titre, question: p.sous || q.texte, ...(p.avertissement ? { avertissement: p.avertissement } : {}), de: p.qui || 'Mon QG', objet: p.objet || null, quand: p.quand || null, choix: ['Oui', 'Non'], si_oui: p.oui, si_non: p.non }; };
   return { liste: file.slice(0, n).map(vue), en_attente: Math.max(0, file.length - n) };
 }, { liste: [], en_attente: 0 });
 

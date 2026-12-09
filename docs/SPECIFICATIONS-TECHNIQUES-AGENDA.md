@@ -147,7 +147,7 @@ changement.
 | Jours ouvrés + fériés (article L3133-1, Pâques calculé) | fonction pure `joursOuvres(date, n)` dans `api/_coeur/dates.js` | à faire |
 | Délai de 5 jours ouvrés partout (REL11) | `api/_tri_envois.js` (délai de 7 jours, commentaire l. 237, calcul dans `jourP` l. 238 et ses appels), outils de `api/mcp.js`, `api/_coeur/sites.js` | à faire |
 | Recherche en 4 étapes avant le brouillon | `api/_fermeture.js` (`evaluerAttente`, `evaluerElement`), lancé par `memoire.yml` (op `attentes`) ; fil = `conversation_id` ; personne / société = mémoire des mails (`qg_memoire`) ; documents et courrier = inventaire OneDrive du PC (lecture seule) | existe sur Notion → rebranché sur `elements` (§ 2.1) |
-| Inventaire de plus de 48 h → « Documents non vérifiés depuis … » (DON2) | date du fichier d'inventaire lue par Graph | à faire |
+| Inventaire de plus de 48 h → « Documents non vérifiés depuis … » (DON2) | date du fichier d'inventaire lue par Graph (`api/_coeur/inventaireDocs.js`, C82) | fait |
 | Brouillon préparé le jour dû, même si une source n'est pas à jour | `api/_coeur/relanceBrouillon.js` | existe (bouton) → appel automatique à faire (REL6) |
 | Revérifier à l'ouverture de la fiche É3 | `api/_orga_relances.js`, op `relance-verifier` : appel Outlook direct sur la conversation (`conversation_id`), pas la mémoire (remplie toutes les 3 h), moins de 10 s | à faire |
 | « [plus utile] » au début de l'objet du brouillon quand l'attente se ferme | Graph, modification du brouillon (jamais de suppression) | à faire |

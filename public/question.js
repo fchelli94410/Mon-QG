@@ -40,6 +40,7 @@ export function pageQuestion(q, { enAttente = 0 } = {}) {
     + (q.oui ? champ(ic2('oui'), `Si tu dis ${q.choix_oui || oui}`, q.oui) : '')
     + (q.non ? champ(ic2('relance'), `Si tu dis ${q.choix_non || non}`, q.non) : '')
     + '</div>'
+    + (q.avertissement ? `<p class="q-suite">${esc(q.avertissement)}</p>` : '') // DON2 (C82) : documents non vérifiés
     + (total > 1 ? `<p class="q-suite">${total - 1 === 1 ? 'Une autre question attend' : `${total - 1} autres questions attendent`} : la suivante viendra après ta réponse.</p>` : '')
     + `<div class="pied" data-q="${esc(q.id)}"><button class="btn-plein" data-choix="${esc(oui)}">${esc(oui)}</button>${non ? `<button class="btn-texte" data-choix="${esc(non)}">${esc(non)}</button>` : ''}`
     + '<button class="discret" data-choix="pas claire">Je ne comprends pas la question</button></div>';
