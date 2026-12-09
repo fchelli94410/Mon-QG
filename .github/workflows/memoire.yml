@@ -8,11 +8,15 @@ on:
     - cron: '7 0-21/3 * * *' # 08/12 (G58) : toutes les 3 h de 0 h à 21 h UTC ; le passage de 0 h (7 h en Thaïlande) prépare les relances du jour
     - cron: '7 21 * * *' # 09/12 (MES2 T6, C93) : seulement le job ecran-t6, une fois par jour (la mémoire passe déjà par la ligne du dessus)
   workflow_dispatch:
+# C93 : le run de la ligne T6 porte un nom à lui (api/_orga_robots.js › RUN_T6 l'écarte de l'état « Mémoire » : un T6 réussi ne
+# cache jamais une mémoire en échec) et son propre groupe : GitHub ne garde qu'un run en attente par groupe, les deux runs de
+# 21 h 07 ne s'annulent donc jamais l'un l'autre, même si GitHub les lance en retard (une minute décalée ne l'empêcherait pas).
+run-name: ${{ github.event.schedule == '7 21 * * *' && 'T6 seul (écran de nuit)' || github.workflow }}
 permissions:
   id-token: write
   contents: read
 concurrency:
-  group: memoire
+  group: memoire-${{ github.event.schedule == '7 21 * * *' && 't6' || 'm' }}
   cancel-in-progress: false
 jobs:
   synchro:
@@ -64,7 +68,7 @@ jobs:
           curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=retabli" --data-urlencode "robot=${{ github.workflow }}" || true
   # 09/12 (MES2 T6, C93) : job à part, son propre délai (une lenteur du navigateur ne retarde ni ne coupe la mémoire ni les 7 autres
   # compteurs), lancé UNE fois par jour par sa propre ligne cron (ou à la main), jamais aux 7 autres passages (coût : ~2 min par jour) ;
-  # les runs du groupe « memoire » passent l'un après l'autre ; l'ordre avec les compteurs n'importe pas (noterT6 et les compteurs
+  # il tourne dans son propre groupe, peut-être en même temps que la mémoire ; l'ordre avec les compteurs n'importe pas (noterT6 et les compteurs
   # gardent chacun la mesure de l'autre) : l'accueil ouvert dans Chromium (robots/t6.mjs),
   # téléphone 390 × 844, texte 100/150/200 %, servi par la vue jour en lecture pure (op vue-jour-lecture, jeton GitHub : aucun
   # secret à ajouter ; ni synchro, ni tri ni planifier des questions) ; toute autre requête de la page est coupée. Comptes seulement

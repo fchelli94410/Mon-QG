@@ -137,7 +137,7 @@ Limite connue : la liste des outils est figée par discussion Claude ; un outil 
 |---|---|---|
 | `tri-mails` | toutes les 30 min, 6 h–21 h (UTC) | tri des mails |
 | `maintenance` | chaque nuit (éclair) + lundi (complet) | tests et corrections de maintenance (skill `maintenance-mon-qg`) |
-| `memoire` | toutes les 3 h de 0 h à 21 h (UTC) | met à jour la mémoire totale ; au passage de 21 h, les 8 compteurs MES2 (`op=garde&quoi=mesures`), puis le job `ecran-t6` : T6 au navigateur (`robots/t6.mjs`, vue jour en lecture pure, op `mesures-nuit`) |
+| `memoire` | toutes les 3 h de 0 h à 21 h (UTC) | met à jour la mémoire totale ; au passage de 21 h, les 8 compteurs MES2 (`op=garde&quoi=mesures`), et, à part (2e ligne cron, run « T6 seul », ordre libre), le job `ecran-t6` : T6 au navigateur (`robots/t6.mjs`, vue jour en lecture pure, op `mesures-nuit`) |
 | crons Vercel | 5 h 17, 22 h 47 (`?nuit=1`, rangement de nuit), 23 h 17 (`?entretien=1`) | tri du matin, rangement de nuit, entretien de la liste |
 | `lmnp-pointage` | le 10 du mois | pointage bancaire LMNP |
 | `robot-ohm` | le 8 du mois | factures OHM Énergie |

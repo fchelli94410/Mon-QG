@@ -268,7 +268,7 @@
 | `robots/pointage.mjs` | Règles du pointage : chaque débit doit avoir un justificatif (aucune IA) |
 | `robots/releves_lecture.mjs` | V3 : lecture d'un relevé par le robot du pointage (période écrite en haut du texte, 0 opération accepté seulement si soldes égaux ou « aucune opération », sous-compte bunq par l'en-tête ou l'IBAN), règles pures |
 | `robots/pointage_plusieurs.mjs` | Pointage LMNP : un papier pour plusieurs débits (COL9, 06/12) : facture payée en plusieurs fois, appel de fonds en 2 prélèvements ; jamais plus que le montant du papier |
-| `robots/t6.mjs` | MES2, compteur T6 (C93) : job ecran-t6 du robot de nuit memoire.yml (pas un robot à part, après les compteurs) ; accueil en ligne dans Chromium servi par la vue jour en lecture pure (op vue-jour-lecture, jeton GitHub), 390 × 844, texte 100/150/200 %, déplié par les boutons ; `releverLignes` (seule la fenêtre défile, cadres, point au centre) puis `etatLigne` et `compterT6` (purs) ; sortie : comptes seulement, déposés par l’op mesures-nuit ; en panne : `{ erreur }` → T6 non mesuré |
+| `robots/t6.mjs` | MES2, compteur T6 (C93) : job ecran-t6 du robot de nuit memoire.yml (pas un robot à part ; sa ligne cron de 21 h 07, son groupe, son run « T6 seul » ; ordre avec les compteurs libre, chacun garde la mesure de l’autre) ; accueil en ligne dans Chromium servi par la vue jour en lecture pure (op vue-jour-lecture, jeton GitHub), 390 × 844, texte 100/150/200 %, déplié par les boutons ; `releverLignes` (seule la fenêtre défile, cadres, point au centre) puis `etatLigne` et `compterT6` (purs) ; sortie : comptes seulement, déposés par l’op mesures-nuit ; en panne : `{ erreur }` → T6 non mesuré |
 | `robots/sites.mjs` | Robots des autres sites LMNP (une fiche par site) |
 
 ## scripts/, pc/, outils/
@@ -347,7 +347,7 @@
 | `.github/workflows/lmnp-point.yml` | Point des documents LMNP manquants, à la demande |
 | `.github/workflows/lmnp-pointage.yml` | Pointage bancaire, le 10 du mois |
 | `.github/workflows/tri-claude.yml` | Secours du tri des mails (MAI4, 09/12) : Claude lit les nouveaux mails quand Gemini est saturé, lancé par Mon QG au plus 1 fois par heure ; même consigne et même JSON que Gemini, jamais d'envoi |
-| `.github/workflows/memoire.yml` | Mémoire totale et fermeture des attentes ; au dernier passage du jour, les 8 compteurs MES2, puis le job ecran-t6 (T6 au navigateur, `robots/t6.mjs`, op mesures-nuit) |
+| `.github/workflows/memoire.yml` | Mémoire totale et fermeture des attentes ; au dernier passage du jour, les 8 compteurs MES2 ; à part (2e ligne cron 21 h 07, run « T6 seul » écarté de l’état Mémoire, groupe à lui, ordre non garanti), le job ecran-t6 (T6 au navigateur, `robots/t6.mjs`, op mesures-nuit) |
 | `.github/workflows/pieces.yml` | Fiches des pièces : chaque fichier suivi lu une fois dans son contenu (texte, OCR, Gemini), par lots, chaque nuit (05/12) ; puis empreintes (CON1), taux de fiches des 4 outils (COL2) et export mensuel dans OneDrive (CON2) (06/12) |
 | `.github/workflows/recette.yml` | Étape de test : les corrections vont sur `recette`, puis sur `main` si tout passe |
 | `.github/workflows/taux-bce.yml` | Moyennes BCE de l'année écoulée, 6, 12 et 20 janvier : branche claude/taux-bce-<année> et demande de fusion en brouillon, rien en ligne sans « validé » |

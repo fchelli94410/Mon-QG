@@ -96,6 +96,21 @@ test('MES4 : état des 4 robots lu (GitHub + passages notés par le serveur) ; r
   assert.deepEqual(sansGithub.map((r) => r.etat), ['inconnu', 'inconnu', 'ok', 'inconnu'], 'GitHub illisible = inconnu, jamais vert');
 });
 
+test('C93 : un run « T6 seul » réussi après une mémoire en échec ne rend jamais « Mémoire » verte', async () => {
+  const { RUN_T6 } = await import('../api/_orga_robots.js');
+  const gh = async (url) => {
+    if (url.includes('memoire.yml')) return { workflow_runs: [{ ...run('success', 7, 0.5), display_title: RUN_T6 }, { ...run('failure', 6, 0.6), display_title: 'Mémoire totale (mails, Notion, OneDrive)' }] };
+    return faux()(url);
+  };
+  const r = await lireRobots({ gh, nuit: nuitOk, tri: { statut: 'OK' }, maintenant: T0 });
+  assert.equal(r.find((x) => x.id === 'memoire').etat, 'rouge');
+  const seul = await lireRobots({ gh: async (url) => (url.includes('memoire.yml') ? { workflow_runs: [{ ...run('success', 7, 0.5), display_title: RUN_T6 }] } : faux()(url)), nuit: nuitOk, maintenant: T0 });
+  assert.equal(seul.find((x) => x.id === 'memoire').etat, 'inconnu', 'seulement des runs T6 : état de la mémoire inconnu, jamais vert');
+  const y = lire('.github/workflows/memoire.yml');
+  assert.ok(y.includes(`'7 21 * * *' && '${RUN_T6}' || github.workflow }}`), 'le run-name du fichier est celui que le serveur écarte');
+  assert.ok(y.includes("group: memoire-${{ github.event.schedule == '7 21 * * *' && 't6' || 'm' }}"), 'groupe à part : les deux runs de 21 h 07 ne s’annulent pas');
+});
+
 test('MES4 : à chaque passage du tri, l’état est gardé (rouges du jour pour T7) ; le rangement de nuit rouge devient une alerte le jour même', async () => {
   const base = baseMemoire();
   base.kv.set('tri:nuit', { quand: new Date(T0 - 2 * 3600e3).toISOString(), statut: 'Raté' });
