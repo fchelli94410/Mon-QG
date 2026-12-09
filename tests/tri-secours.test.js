@@ -187,7 +187,8 @@ test('MAI4 : relecture à budget court : un délai dépassé ne met jamais Gemin
   const b = base();
   b.kv.set('tri-ia:arelire', { '<a>': { id: 'A', recu: mails[0].receivedDateTime, le: new Date(T).toISOString(), essais: 0 } });
   const o = { consigne: 'C', base: b, chercher: async () => ({ ...mails[0] }), completer: async () => {}, cle: CLE, maintenant: T, modeles: ['m1', 'm2'] };
-  await relireAVerifier({ ...o, fe: () => new Promise(() => {}), budgetMs: 2500 });
+  const garde = setInterval(() => {}, 500); // le délai de appelGemini est un minuteur « unref » : sans ce minuteur, Node 22 (recette) arrête le test faute de travail en attente
+  try { await relireAVerifier({ ...o, fe: () => new Promise(() => {}), budgetMs: 2500 }); } finally { clearInterval(garde); }
   assert.ok(!(b.kv.get('tri-ia:etat') || {}).pauseJusqua, 'délai / budget épuisé : pas de pause');
   await relireAVerifier({ ...o, fe: async () => reponse(429) });
   assert.ok(b.kv.get('tri-ia:etat').pauseJusqua, 'vrai 429 partout : pause');
@@ -284,7 +285,8 @@ test('MAI4 : lancement du robot raté = verrou lâché, alerte « à faire véri
 
 test('MAI4 : Gemini a 35 s en tout ; un délai dépassé compte comme un 429 (pause)', async () => {
   const b = base();
-  const c = await lireMails(mails, { consigne: 'C', base: b, fe: () => new Promise(() => {}), cle: CLE, maintenant: T, modeles: ['m-lent'], budgetMs: 2500, declencher: async () => 'réveillé' });
+  const garde = setInterval(() => {}, 500); // minuteur « unref » du délai : voir plus haut (Node 22)
+  const c = await lireMails(mails, { consigne: 'C', base: b, fe: () => new Promise(() => {}), cle: CLE, maintenant: T, modeles: ['m-lent'], budgetMs: 2500, declencher: async () => 'réveillé' }).finally(() => clearInterval(garde));
   assert.equal(c.out, null);
   assert.ok(b.kv.get('tri-ia:etat').pauseJusqua, 'délai = pause');
 });
