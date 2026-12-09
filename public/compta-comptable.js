@@ -1,5 +1,5 @@
 // Écran Compta, onglet « Bilan comptable » (D56, demande de Franck du 09/12/2026 13 h 20) : tout ce qui sert au bilan comptable
-// et aux impôts, en REPRENANT ce qui existe déjà dans l'appli (feuille de contrôle de feuille.js, pages /lmnp, /fci, /chelsy,
+// et aux impôts, en REPRENANT ce qui existe déjà dans l'appli (lien vers la feuille de contrôle des pages, pages /lmnp, /fci, /chelsy,
 // /perso, plan B de api/_ops_compta.js). Rien n'est recalculé ici ; aucun nom, montant ni année écrits en dur.
 (function (racine) {
   racine.ComptaVues = racine.ComptaVues || {};
@@ -9,17 +9,20 @@
   function liens(ent, an) {
     const id = encodeURIComponent(ent.id), a = encodeURIComponent(an), planb = `/api/home?op=planb&decl=${id}&an=${a}`;
     if (ent.id === 'lmnp') return [
+      ['Feuille de contrôle et « Je signe »', 'Cases à recopier sur impots.gouv avec leur pièce', '/lmnp'],
       ['Déclaration pré-remplie', '2042 C PRO, liasse 2031, 2033-A bilan, 2033-B, 2033-C amortissements, 2033-D reports', '/lmnp?o=declaration'],
       ['Calcul de l’impôt', 'Impôt estimé avec ta tranche', '/lmnp?o=impot'],
       ['Écritures et amortissements', 'Registre : loyers, dépenses, achats à amortir', '/lmnp?o=chiffres'],
       ['Plan B (mode d’emploi manuel)', 'Cases et pièces, utilisable sans Mon QG', planb]
     ];
     if (ent.id === 'perso') return [
+      ['Feuille de contrôle et « Je signe »', 'Cases à recopier sur impots.gouv avec leur pièce', '/perso'],
       ['Année à clôturer', 'Déclaration de revenus en préparation', '/perso?o=encours'],
       ['Année clôturée', 'Déclaration et avis de l’année passée', '/perso?o=cloture'],
       ['Plan B (mode d’emploi manuel)', 'Cases et pièces, utilisable sans Mon QG', planb]
     ];
     return [
+      ['Feuille de contrôle et « Je signe »', 'Cases à recopier avec leur pièce', `/societe.html?s=${id}`],
       ['Déclaration et liasse', 'Préparation et édition', `/societe.html?s=${id}&o=declaration`],
       ['Année clôturée', 'Comptes et bilan de l’année passée', `/societe.html?s=${id}&o=cloture`],
       ['Année en cours', 'Écritures à clôturer', `/societe.html?s=${id}&o=encours`],
@@ -39,9 +42,6 @@
         + (p.fiscal.deficitsFin ? `<div class="s">Déficits reportés : ${eurC(ui, p.fiscal.deficitsFin)}</div>` : '') + '</div>';
     }
     // Feuille de contrôle (feuille.js, déjà en place sur /lmnp, /perso) : cases à saisir, pièces, « Je signe ».
-    // Année choisie dans le menu : cette année-là ; sinon le serveur choisit l'année à déclarer (anneeSuivie : jusqu'à fin juin, l'année d'avant).
-    const af = d._anChoisi;
-    h += ui.H(af ? `Feuille de contrôle ${ui.esc(af)}` : 'Feuille de contrôle', af ? '' : 'année à déclarer') + `<div class="card pad"><div class="feuille-ctrl" data-decl="${ui.esc(ent.id)}"${af ? ` data-an="${ui.esc(af)}"` : ''}><p class="s">Lecture de la feuille…</p></div></div>`;
     // Papiers d'impôts à relire, chiffres des années passées, pièces de la déclaration (déplacés ici, D57).
     const V = racine.ComptaVues;
     if (V.impotsALire) h += V.impotsALire(d, ui);

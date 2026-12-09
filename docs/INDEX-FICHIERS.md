@@ -215,7 +215,7 @@
 | `public/compta-papiers.js` | Onglet Papiers de /compta : où en sont les papiers, attendus par document, à classer, doublons, factures en devise, papiers d'impôts, lecture des papiers |
 | `public/compta-agenda.js` | Onglet Agenda de /compta : le plus urgent avec « Comment faire », la suite, échéances seulement si l'état en donne |
 | `public/compta-bilan.js` | Onglet Résultats de /compta (ancien Bilan, D55) : provisoire, mois après mois (3 visibles, le reste dépliable), toutes les lignes, entrées, détail des calculs (« incomplet » si absent), sortir toutes les pièces |
-| `public/compta-comptable.js` | Onglet Bilan comptable de /compta (D56) : résultat imposable lu du moteur, feuille de contrôle (feuille.js), liens vers la déclaration, l'impôt, les écritures et le plan B existants |
+| `public/compta-comptable.js` | Onglet Bilan comptable de /compta (D56) : résultat imposable lu du moteur, lien vers la feuille de contrôle, liens vers la déclaration, l'impôt, les écritures et le plan B existants |
 | `public/lmnp-pieces-recherche.html` | Page de l'écran « Pièces » (/pieces ; préfixe lmnp = rangé avec la compta, règle d'indépendance, même s'il sert aussi les sociétés et perso) |
 | `public/lmnp-pieces-recherche.js` | Écran « Pièces » : montre les nombres rendus par le serveur (op pieces-recherche), filtres marchand, bien, mois, type, liens vers les pièces |
 | `public/sites.html` | Page « Sites et sources » (`/sites`, COL14, V7, 06/12), ouverte depuis « Mes comptes » |
