@@ -482,5 +482,231 @@
       "revenusGerant",
       "facturationElectronique"
     ]
+  },
+  "quiFait": {
+    "note": "D63 (09/12/2026, demande de Franck validée : « il y a des choses indiquées que c'est par défaut à toi de faire et je le fais, ou je le fais avec toi si tu n'y arrives pas ») : qui fait chaque tâche de l'onglet Agenda de /compta. faitPar : « appli » = un chemin automatique existe vraiment (fichier de code dans preuve) ; « avecToi » = l'essai automatique n'a pas abouti (raison) ; « toi » = seulement signer, payer ou taper un code (geste) ; « pasAuto » = aucun chemin automatique. « prepare » = ce que l'appli prépare avant ton geste. Une tâche ou une échéance sans règle ici = « à vérifier ». Échéances : règle par id (« <clé>-AAAA ») d'abord, puis par obligation. Lu par api/_compta_etat.js › calendrierDe seulement ; les autres lecteurs du calendrier l'ignorent.",
+    "libelles": {
+      "appli": "l'appli s'en charge",
+      "avecToi": "à faire avec toi",
+      "toi": "à toi",
+      "pasAuto": "pas encore automatique",
+      "aVerifier": "qui le fait : à vérifier"
+    },
+    "taches": {
+      "releves": {
+        "faitPar": "avecToi",
+        "geste": "te connecter à la banque (clavier virtuel, code ou appli du téléphone) ; le robot du PC prend ensuite les relevés, en lecture seule",
+        "raison": "relevé toujours absent : le robot du PC n'entre jamais seul dans une banque (pc/sites-factures.json : connexionSeule false pour chaque banque) ; il ne prend les relevés que sur une session déjà ouverte (reconnexion : pc/connecter-sites.bat)",
+        "preuve": "pc/factures.mjs"
+      },
+      "papiers": {
+        "parCollecte": {
+          "mail": {
+            "faitPar": "avecToi",
+            "raison": "pas trouvé dans les mails lus par la collecte",
+            "preuve": "api/_tri_pieces.js"
+          },
+          "robot:ohm": {
+            "faitPar": "avecToi",
+            "raison": "pas trouvé par le robot OHM Énergie (robot-ohm.yml)",
+            "preuve": "robots/ohm.mjs"
+          },
+          "robot": {
+            "faitPar": "avecToi",
+            "raison": "pas trouvé par le robot des sites (robots-sites.yml)",
+            "preuve": "robots/sites.mjs"
+          },
+          "pointage": {
+            "faitPar": "avecToi",
+            "raison": "aucune pièce rapprochée de la dépense par le pointage",
+            "preuve": "robots/pointage.mjs"
+          },
+          "outil": {
+            "faitPar": "appli",
+            "raison": "papier produit par Mon QG à partir des écritures (collecte « outil » du catalogue)",
+            "preuve": "api/_ecritures.js, api/_liasse_is.js, api/_comptes_annuels.js"
+          },
+          "comptable": {
+            "faitPar": "pasAuto",
+            "raison": "papier fourni par le comptable : aucun robot ne le cherche (collecte « comptable » du catalogue)"
+          },
+          "toi": {
+            "faitPar": "pasAuto",
+            "raison": "papier à retrouver toi-même : aucun robot ne le cherche (collecte « toi » du catalogue)"
+          }
+        }
+      },
+      "justifier": {
+        "faitPar": "avecToi",
+        "raison": "aucune facture de même date et même montant trouvée par le rapprochement automatique",
+        "preuve": "api/_rapprochement.js"
+      },
+      "entrees": {
+        "faitPar": "avecToi",
+        "raison": "entrée reconnue par aucune règle ni famille connue : seul toi sais ce que c'est",
+        "preuve": "api/_banque_entrees.js, api/_lmnp_entrees.js"
+      },
+      "pieces": {
+        "faitPar": "avecToi",
+        "raison": "pièce de la plateforme pas encore rangée dans le dossier du bien",
+        "preuve": "robots/sites.mjs"
+      },
+      "nonlus": {
+        "faitPar": "avecToi",
+        "raison": "le robot n'a pas pu lire ce relevé en entier",
+        "preuve": "robots/releves_lecture.mjs"
+      },
+      "verifier": {
+        "faitPar": "avecToi",
+        "raison": "papier trouvé, mais sa lecture n'est pas sûre",
+        "preuve": "api/_lmnp.js, api/_gestion.js"
+      },
+      "classer": {
+        "faitPar": "avecToi",
+        "raison": "fichier qu'aucune fiche sûre ne range dans une case",
+        "preuve": "api/_boite_classement.js, api/_lmnp.js"
+      }
+    },
+    "parId": {
+      "liasse-lmnp": {
+        "faitPar": "toi",
+        "geste": "déposer et signer la liasse sur impots.gouv",
+        "prepare": {
+          "faitPar": "appli",
+          "quoi": "cases de la liasse et feuille de contrôle",
+          "preuve": "api/_lmnp_liasse.js, api/_feuille.js"
+        }
+      },
+      "2042cpro-lmnp": {
+        "faitPar": "toi",
+        "geste": "reporter le résultat sur la 2042 C PRO et signer la déclaration",
+        "prepare": {
+          "faitPar": "appli",
+          "quoi": "cases de la 2042 C PRO",
+          "preuve": "api/_lmnp_liasse.js"
+        }
+      },
+      "revenus": {
+        "faitPar": "toi",
+        "geste": "déposer et signer la déclaration des revenus sur impots.gouv",
+        "prepare": {
+          "faitPar": "appli",
+          "quoi": "contrôle avant dépôt (2042, 2044, DRI, 3916)",
+          "preuve": "api/_avant_depot.js, api/_foncier.js, api/_dri3916.js"
+        }
+      },
+      "revenus-gerant-fci": {
+        "faitPar": "toi",
+        "geste": "déclarer la rémunération de gérant et signer la déclaration des revenus",
+        "prepare": {
+          "faitPar": "appli",
+          "quoi": "cases DSAE, DSEC, DSAA de la DRI",
+          "preuve": "api/_dri3916.js"
+        }
+      },
+      "emission-fci": {
+        "faitPar": "pasAuto",
+        "raison": "l'appli n'émet pas de factures : émission par la plateforme agréée"
+      }
+    },
+    "parObligation": {
+      "2777": {
+        "faitPar": "toi",
+        "geste": "déposer la 2777 et payer le prélèvement",
+        "prepare": {
+          "faitPar": "pasAuto",
+          "quoi": "montants de la 2777"
+        }
+      },
+      "liasse": {
+        "faitPar": "toi",
+        "geste": "déposer et signer la liasse sur impots.gouv",
+        "prepare": {
+          "faitPar": "appli",
+          "quoi": "cases 2033 et 2065 tirées du FEC, feuille de contrôle",
+          "preuve": "api/_liasse_is.js, api/_feuille.js"
+        }
+      },
+      "soldeIS": {
+        "faitPar": "toi",
+        "geste": "déposer le relevé 2572 et payer le solde",
+        "prepare": {
+          "faitPar": "appli",
+          "quoi": "montants du relevé 2572",
+          "preuve": "api/_liasse_is.js"
+        }
+      },
+      "tva": {
+        "faitPar": "toi",
+        "geste": "déposer la déclaration de TVA et payer",
+        "prepare": {
+          "faitPar": "pasAuto",
+          "quoi": "montants de la déclaration",
+          "raison": "api/_tva_declarations.js compare seulement une déclaration déjà déposée aux écritures"
+        }
+      },
+      "acomptesIS": {
+        "faitPar": "toi",
+        "geste": "payer l'acompte d'IS (2571)"
+      },
+      "das2": {
+        "faitPar": "toi",
+        "geste": "déposer la DAS2",
+        "prepare": {
+          "faitPar": "pasAuto",
+          "quoi": "liste des honoraires versés"
+        }
+      },
+      "ifu": {
+        "faitPar": "toi",
+        "geste": "déposer l'IFU",
+        "prepare": {
+          "faitPar": "pasAuto",
+          "quoi": "montants de l'IFU"
+        }
+      },
+      "cfe": {
+        "faitPar": "toi",
+        "geste": "payer l'avis de CFE"
+      },
+      "acompteCFE": {
+        "faitPar": "toi",
+        "geste": "payer l'acompte de CFE"
+      },
+      "approbation": {
+        "faitPar": "toi",
+        "geste": "signer la décision d’approbation des comptes",
+        "prepare": {
+          "faitPar": "appli",
+          "quoi": "projet de décision et comptes annuels",
+          "preuve": "api/_comptes_annuels.js"
+        }
+      },
+      "greffe": {
+        "faitPar": "toi",
+        "geste": "déposer et signer les comptes sur le guichet unique",
+        "prepare": {
+          "faitPar": "appli",
+          "quoi": "comptes annuels",
+          "preuve": "api/_comptes_annuels.js"
+        }
+      },
+      "urssaf": {
+        "faitPar": "toi",
+        "geste": "payer les cotisations (prélevées selon l’échéancier)"
+      },
+      "revenusGerant": {
+        "faitPar": "toi",
+        "geste": "déclarer la rémunération de gérant et signer la déclaration des revenus",
+        "prepare": {
+          "faitPar": "pasAuto",
+          "quoi": "montants de la rémunération"
+        }
+      },
+      "facturationElectronique": {
+        "faitPar": "toi",
+        "geste": "choisir la plateforme agréée et signer son contrat"
+      }
+    }
   }
 }

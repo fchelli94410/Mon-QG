@@ -58,9 +58,19 @@ export async function calendrierDe(s, deps = {}) {
     const { echeances } = deps.calendrier || (await import('./_calendrier.js'));
     const { aujourdhuiParis } = await import('./_lmnp.js');
     const nom = s === 'lmnp' ? 'LMNP' : s === 'perso' ? PRENOM : ((SOCIETES_TENUES || []).find((x) => x.id === s) || {}).court;
-    if (!nom) return { calendrier: [], calendrierErreur: 'entité absente du calendrier' };
+    // D63 : qui fait chaque tâche (config/calendrier.json › quiFait) : règle par id « <clé>-AAAA », puis par obligation ; sans règle = rien
+    // (l'écran dit « à vérifier »). Jamais deviné ici : la règle est recopiée telle qu'écrite dans la configuration.
+    const qf = (CALENDRIER && CALENDRIER.quiFait) || null;
+    const regle = (/** @type {any} */ e) => {
+      if (!qf) return null;
+      const id = String(e.id || ''), parId = qf.parId || {};
+      const k = Object.keys(parId).find((x) => id.length === x.length + 5 && id.startsWith(x + '-') && /^\d{4}$/.test(id.slice(-4)));
+      return (k && parId[k]) || (e.obligation && (qf.parObligation || {})[e.obligation]) || null;
+    };
+    if (!nom) return { calendrier: [], calendrierErreur: 'entité absente du calendrier', ...(qf ? { quiFait: { libelles: qf.libelles || {}, taches: qf.taches || {} } } : {}) };
     const r = echeances(CALENDRIER, deps.auj || aujourdhuiParis(), { perso: PERSO });
-    return { calendrier: r.echeances.filter((e) => e.etat !== 'faite' && Array.isArray(e.qui) && e.qui.includes(nom)).map((e) => ({ date: e.date, quoi: e.quoi, etat: e.etat, confirmee: !!e.confirmee, source: e.source || null, ...(e.aConfirmer ? { aConfirmer: e.aConfirmer } : {}) })) };
+    return { calendrier: r.echeances.filter((e) => e.etat !== 'faite' && Array.isArray(e.qui) && e.qui.includes(nom)).map((e) => { const q = regle(e); return { date: e.date, quoi: e.quoi, etat: e.etat, confirmee: !!e.confirmee, source: e.source || null, ...(e.aConfirmer ? { aConfirmer: e.aConfirmer } : {}), ...(q ? { quiFait: q } : {}) }; }),
+      ...(qf ? { quiFait: { libelles: qf.libelles || {}, taches: qf.taches || {} } } : {}) };
   } catch (e) { return { calendrier: [], calendrierErreur: /** @type {Error} */ (e).message }; }
 }
 
