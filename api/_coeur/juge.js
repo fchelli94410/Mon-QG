@@ -6,6 +6,9 @@
 
 import { PRENOM } from '../_config.js';
 export const CERTITUDE_MIN = 90;
+// Le juge a-t-il donné un avis ? « doute » SANS certitude = l'IA n'a pas répondu (panne, quota, pas de clé) : pas d'avis.
+// Lu à la création (index.js) comme au passage du soir (regroupement.js) : sans avis, jamais de question (C85).
+export const avisDonne = (/** @type {any} */ j) => !!j && (['meme', 'different'].includes(j.verdict) || (j.verdict === 'doute' && typeof j.certitude === 'number'));
 
 const decrire = (x) => [
   x.titre || x.objet,
