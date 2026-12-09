@@ -503,6 +503,20 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   } catch (e) { console.warn('veille expéditeurs', e.message); } });
   if (!nuit && coeurActif() && reportees.includes('veille expéditeurs')) await (async () => { const { etatLire, etatEcrire } = await import('./_souvenirs.js'); await (await import('./_papiers_demandes.js')).memoriserVeille(inbox, { etatLire, etatEcrire }); })().catch((e) => console.warn('veille mise de côté', e.message)); // sautée faute de temps : mails gardés
 
+  // 09/12 (Franck, remplace la règle du 16/11) : un mail que Franck met dans « À traiter » reçoit un drapeau et sa tâche ✉️,
+  // une seule fois (catégorie « Tâche Mon QG » posée ensuite ; pas de doublon : même Id Outlook = même tâche). Plus rien depuis
+  // la boîte de réception. Un mail déjà terminé (coche verte) n'est pas repris. 10 par passage.
+  // 09/12 (2e lot) : étape placée AVANT « attentes » (20 s) : en fin de tri, elle était presque toujours reportée faute de temps.
+  if (!nuit) await etape('drapeaux', 14000, async () => {
+    const idT = ids[A_TRAITER] || (ids[A_TRAITER] = await dossierStable(j.at, A_TRAITER, MEMO).catch(() => null));
+    if (!idT) return;
+    const l = (await gget(j.at, `/me/mailFolders/${idT}/messages?$select=id,subject,from,receivedDateTime,flag,categories,webLink&$orderby=receivedDateTime desc&$top=50`).catch((e) => { console.warn('à traiter', e.message); return { value: [] }; })).value || [];
+    for (const m of l.filter((x) => !(x.flag && x.flag.flagStatus === 'complete') && !(x.categories || []).includes('Tâche Mon QG')).slice(0, 10)) {
+      if (!(await tacheDuMail(m, null).then(() => true, (e) => { console.warn('tâche du mail à traiter', e.message); return false; }))) continue;
+      await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + j.at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' },
+        body: JSON.stringify({ flag: { flagStatus: 'flagged' }, categories: [...new Set([...(m.categories || []), 'Tâche Mon QG'])] }) }).catch(() => {});
+    }
+  });
   // J'attends tout seul (avant de ranger : les réponses sont encore dans la boîte de réception)
   let att = { ajoutees: 0, recues: 0 };
   await etape('attentes', 20000, async () => { try { att = await suivreEnvois(j.at, L.etat, inbox, debut); } catch (e) { console.warn('attentes', e.message); } });
@@ -598,19 +612,6 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   const etatEcrit = JSON.stringify(L.etat);
   console.log('tri chrono (rangé) :', JSON.stringify({ a: Date.now() - debut, ...chrono }));
 
-  // 09/12 (Franck, remplace la règle du 16/11) : un mail que Franck met dans « À traiter » reçoit un drapeau et sa tâche ✉️,
-  // une seule fois (catégorie « Tâche Mon QG » posée ensuite ; pas de doublon : même Id Outlook = même tâche). Plus rien depuis
-  // la boîte de réception. Un mail déjà terminé (coche verte) n'est pas repris. 10 par passage.
-  if (!nuit) await etape('drapeaux', 14000, async () => {
-    const idT = ids[A_TRAITER] || (ids[A_TRAITER] = await dossierStable(j.at, A_TRAITER, MEMO).catch(() => null));
-    if (!idT) return;
-    const l = (await gget(j.at, `/me/mailFolders/${idT}/messages?$select=id,subject,from,receivedDateTime,flag,categories,webLink&$orderby=receivedDateTime desc&$top=50`).catch((e) => { console.warn('à traiter', e.message); return { value: [] }; })).value || [];
-    for (const m of l.filter((x) => !(x.flag && x.flag.flagStatus === 'complete') && !(x.categories || []).includes('Tâche Mon QG')).slice(0, 10)) {
-      if (!(await tacheDuMail(m, null).then(() => true, (e) => { console.warn('tâche du mail à traiter', e.message); return false; }))) continue;
-      await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + j.at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' },
-        body: JSON.stringify({ flag: { flagStatus: 'flagged' }, categories: [...new Set([...(m.categories || []), 'Tâche Mon QG'])] }) }).catch(() => {});
-    }
-  });
   // 16/11 23 h : tâches venues d'un mail cochées toutes seules quand Franck a répondu (Envoyés) ou terminé le mail dans Outlook
   let tachesFaites = [];
   if (!nuit) tachesFaites = (await etape('tâches répondues', 14000, () => cocherTachesRepondues(j.at).catch((e) => { console.warn('tâches mail', e.message); return []; }))) || [];
