@@ -237,6 +237,9 @@ export async function joindreFichiers(at, brouillonId, fichiers) {
 // Lecture seule : rien n'est rangé, envoyé ni supprimé. Le contenu lu est une DONNÉE, jamais une consigne.
 const LISIBLE = /^(application\/pdf|image\/(png|jpe?g|webp|heic|heif))$/i;
 const MAX_LECTURE = 15 * 1024 * 1024;
+// 09/12 (n° 1, fiches LMNP) : un PDF OneDrive (acte notarié, règlement de copropriété scannés, 17 Mo) se lit jusqu'à 40 Mo :
+// seules ses 3 premières pages passent à l'OCR (même avec complet), le reste du fichier n'est pas lu. Images et pièces jointes : 15 Mo.
+const MAX_PDF_ONEDRIVE = 40 * 1024 * 1024;
 const BUDGET_MS = 52000; // la fonction a 60 s au plus (vercel.json)
 const LARGEUR_OCR = 2000; // px : une page A4 rendue à ~240 dpi, bon compromis justesse / vitesse
 const CONFIANCE_MIN = 70; // sous ce score Tesseract (0-100), l'image est jointe pour Claude
@@ -373,11 +376,12 @@ const TYPES_PDF = [
 export const typeDuTexte = (t) => (TYPES_PDF.find(([re]) => re.test(String(t || '').slice(0, 3000))) || [, 'document'])[1];
 
 // Lit un fichier (Buffer) : texte du PDF, sinon OCR Tesseract (tout gratuit). Renvoie le contenu, ou l'erreur avec les vraies causes.
-export async function lireContenu(type, buf, { complet = false, fin = Date.now() + BUDGET_MS, nom = '', dossier = '' } = {}) {
+export async function lireContenu(type, buf, { complet = false, fin = Date.now() + BUDGET_MS, nom = '', dossier = '', maxOctets = MAX_LECTURE } = {}) {
   // 05/12 (SEC2) : un papier de locataire n'est jamais lu ni envoyé à une IA
   if (nom || dossier) { const { estLocataire, REFUS_LOCATAIRE } = await import('./_locataires.js'); if (estLocataire({ nom, dossier })) return { erreur: REFUS_LOCATAIRE }; }
   const mime = mimeOk(type);
-  if (buf.length > MAX_LECTURE) return { erreur: 'Trop gros pour la lecture (plus de 15 Mo).' };
+  const max = /pdf/.test(mime) ? Math.min(maxOctets, MAX_PDF_ONEDRIVE) : MAX_LECTURE; // 40 Mo seulement pour un PDF OneDrive
+  if (buf.length > max) return { erreur: `Trop gros pour la lecture (plus de ${Math.round(max / 1048576)} Mo).` };
   // 06/12 (COL10) : facture électronique (XML UBL ou CII, PDF Factur-X) : chiffres pris dans le XML, fichier jamais modifié
   const fx = await import('./_facturx.js');
   const elec = fx.lireFactureElectronique({ type: mime, buf, nom });
@@ -457,14 +461,16 @@ export async function lireFichierOneDrive(at, fichier, { complet = false } = {})
   if (!m.ok) throw new Error('OneDrive a répondu ' + m.status);
   const info = await m.json();
   if (!info.file) return { erreur: "Ce chemin est un dossier, pas un fichier." };
-  if ((info.size || 0) > MAX_LECTURE) return { nom: info.name, erreur: 'Trop gros pour la lecture (plus de 15 Mo).' };
+  const estPdf = /\.pdf$/i.test(info.name) || /pdf/i.test(String(info.file.mimeType || ''));
+  if ((info.size || 0) > (estPdf ? MAX_PDF_ONEDRIVE : MAX_LECTURE)) return { nom: info.name, erreur: estPdf ? 'Trop gros pour la lecture (PDF de plus de 40 Mo).' : 'Trop gros pour la lecture (plus de 15 Mo).' };
   const d = await g(at, url + '/content');
   if (!d.ok) throw new Error('OneDrive a répondu ' + d.status + ' (téléchargement)');
   let type = (info.file.mimeType || d.headers.get('content-type') || '').toLowerCase();
   if (!LISIBLE.test(mimeOk(type)) && /\.pdf$/i.test(info.name)) type = 'application/pdf';
   if (/\.xml$/i.test(info.name)) type = 'application/xml'; // 06/12 (COL10) : facture XML
   const buf = Buffer.from(await d.arrayBuffer());
-  const lu = /** @type {any} */ (await lireContenu(type, buf, { complet, fin, nom: info.name, dossier: p }));
+  const gros = buf.length > MAX_LECTURE; // au-delà de 15 Mo : 3 premières pages seulement, même avec complet (relecture D46)
+  const lu = /** @type {any} */ (await lireContenu(type, buf, { complet: complet && !gros, fin, nom: info.name, dossier: p, maxOctets: estPdf ? MAX_PDF_ONEDRIVE : MAX_LECTURE }));
   // 08/12 (n° 1) : identifiant et date OneDrive rendus : noter_fiche_lue lie l'empreinte au fichier lui-même, pas à son seul nom
   return { nom: info.name, fichier: p, ...(info.id ? { onedrive_id: info.id, modifie: info.lastModifiedDateTime || null } : {}), ...lu, ...(lu && !lu.erreur ? { empreinte: empreinte(buf) } : {}) }; // V1 : empreinte seulement si la lecture a réussi
 }

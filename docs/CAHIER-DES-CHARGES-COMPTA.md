@@ -276,7 +276,7 @@ Comptes faits par script sur ce fichier le 05/12/2026, refaits par script le 07/
 1. La fiche est écrite « en cours » avant d'ouvrir le fichier ; un plantage compte comme un essai.
 2. 20 secondes au plus par fichier ; au-delà : « trop long », on passe au suivant.
 3. Quarantaine au 2e échec, visible ; un fichier déjà en échec passe après les neufs.
-4. Fichier de plus de 15 Mo : quarantaine directe, visible.
+4. Fichier de plus de 15 Mo : quarantaine directe, visible (robot de nuit). Lecture par Claude (lire_piece_jointe) : un PDF OneDrive se lit jusqu'à 40 Mo, 3 premières pages (D47, codé, essai réel à faire).
 5. 3 passages de suite sans fiche nouvelle : le robot s'arrête en échec (alerte).
 6. Test automatique : un faux fichier qui ne répond jamais finit en quarantaine sans retenir les autres.
 7. 6 robots en même temps, chacun sa part de la pile, sans doublon.
