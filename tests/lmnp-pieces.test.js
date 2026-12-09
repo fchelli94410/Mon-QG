@@ -297,3 +297,17 @@ test('D70 : écart d’arrondi de la liasse (≤ arrondiLiasse.euros) = égal ; 
   assert.match(r.find((x) => x.case === 'b.218').nom, /arrondi/);
   assert.equal(r.find((x) => x.case === 'b.242').etat, 'ecart');
 });
+
+// 2e relecture D66 (G-a) : compte du grand livre du cabinet illisible → jamais « cabinet 0 », non comparé ; 108 non vérifiable
+test('G-a : compte illisible du grand livre du cabinet = non comparé, sans montant', async () => {
+  const P = await import('../api/_lmnp_pieces.js');
+  const produit = { comptes: { 706000: { lib: 'LOYERS', debit: 0, credit: 100000 }, 108000: { lib: 'EXPLOITANT', debit: 100000, credit: 0 } } };
+  const texte = 'Compte 706000 LOYERS\nTotal compte 706000 1 000,00\nCompte 108000 EXPLOITANT\nTotal compte 108000 1 000,00 0,00\n';
+  const r = P.comparerGrandLivre(produit, { texte, nom: 'gl' }, { an: 2025 });
+  const l706 = r.lignes.find((/** @type {any} */ l) => l.compte === '706000');
+  assert.ok(l706, JSON.stringify(r));
+  assert.equal(l706.cabinet, null);
+  assert.equal(l706.ecart, null);
+  assert.equal(l706.etat, 'non_compare');
+  assert.ok(r.erreurs.some((/** @type {string} */ e) => /706000/.test(e)));
+});

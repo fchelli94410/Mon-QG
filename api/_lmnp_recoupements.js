@@ -36,7 +36,7 @@ function caseOutil(/** @type {any} */ liasse, /** @type {string} */ partie, /** 
 }
 /**
  * Liasse de l'outil ↔ plaquette du cabinet de l'année `an`. Plaquette absente = « à venir » (pas bloquant, jamais vert).
- * Le cabinet arrondit à l'euro : moins d'1 € d'écart = ok ; au-delà, bloquant sauf écart expliqué (ecartsExpliques).
+ * Le cabinet arrondit à l'euro, case par case : écart jusqu'à config/commun.json › arrondiLiasse.euros = ok (D70) ; au-delà, bloquant sauf écart expliqué (ecartsExpliques).
  * @param {number} an @param {any} liasse { a: { cases }, b, c, d, d2031 } en centimes @param {Record<string, any>} [plaquettes] config/lmnp.json › plaquettes
  */
 export function recouperPlaquette(an, liasse, plaquettes) {

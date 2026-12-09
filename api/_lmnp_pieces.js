@@ -278,18 +278,29 @@ export function comparerFEC({ comptes: nous = {} } = {}, cabinet, { an, plan = P
  */
 export function comparerGrandLivre(produit, gl, { an, plan = PLAN }) {
   const vide = (/** @type {string} */ m) => ({ sansDocument: true, message: m, lignes: [], resume: { egaux: 0, expliques: 0, aExpliquer: 0, nonCompares: 0 }, erreurs: [] });
-  if (!gl || gl.nonLu || typeof gl.texte !== 'string') return vide(gl && gl.nonLu ? `Grand livre du cabinet non lu${gl.erreur ? ` (${gl.erreur})` : ''}` : 'Pas de grand livre du cabinet à comparer');
+  if (!gl || gl.nonLu || typeof gl.texte !== 'string') {
+    if (gl && gl.nonLu) console.warn('grand livre cabinet non lu', gl.erreur); // 2e relecture (F-d) : message brut jamais renvoyé
+    return vide(gl && gl.nonLu ? 'Grand livre du cabinet non lu' : 'Pas de grand livre du cabinet à comparer');
+  }
   const s = soldesGrandLivre(gl.texte);
   if (!s.lu) return vide('Grand livre du cabinet vide ou illisible');
   /** @type {Record<string, any>} */ const comptes = {};
   const erreurs = [...s.erreurs];
+  /** @type {Set<string>} */ const nonLus = new Set();
+  for (const e of s.erreurs) { const m = /^compte (\d+) :/.exec(String(e)); if (m) nonLus.add(m[1]); } // total illisible ou incohérent : jamais lu 0
   for (const [n, x] of Object.entries(s.comptes)) {
     /** @type {any} */ const c = x;
-    if ('solde' in c) { if (!c.sens) { erreurs.push(`compte ${n} : solde sans sens écrit, pas comparé`); continue; } comptes[n] = { lib: c.lib, debit: Math.max(c.solde, 0), credit: Math.max(-c.solde, 0) }; }
+    if ('solde' in c) { if (!c.sens) { erreurs.push(`compte ${n} : solde sans sens écrit, pas comparé`); nonLus.add(n); continue; } comptes[n] = { lib: c.lib, debit: Math.max(c.solde, 0), credit: Math.max(-c.solde, 0) }; }
     else comptes[n] = { lib: c.lib, debit: c.debit, credit: c.credit };
   }
   const r = comparerFEC(produit || {}, { comptes }, { an, plan, nomCabinet: gl.nom || `grand livre ${an} du cabinet` });
-  return { document: r.document, lignes: r.lignes, resume: r.resume, erreurs };
+  // 2e relecture D66 (G-a) : un compte du cabinet NON LU n'est jamais montré « cabinet 0 » : non comparé, sans montant ni écart ;
+  // la contrepartie 108000 ne peut alors plus être vérifiée (elle dépend de tous les écarts) : non comparée aussi.
+  const lignes = r.lignes.map((/** @type {any} */ l) => (nonLus.has(l.compte)
+    ? { ...l, cabinet: null, ecart: null, etat: 'non_compare', raison: 'compte du cabinet illisible : pas comparé' }
+    : nonLus.size && /^108/.test(l.compte) && l.etat !== 'egal' ? { ...l, etat: 'non_compare', raison: `contrepartie non vérifiable : ${nonLus.size} compte(s) du cabinet illisible(s)` } : l));
+  const n = (/** @type {string} */ e) => lignes.filter((/** @type {any} */ l) => l.etat === e).length;
+  return { document: r.document, lignes, resume: { egaux: n('egal'), expliques: n('explique'), aExpliquer: n('a_expliquer'), nonCompares: n('non_compare') }, erreurs };
 }
 const produitDe = (/** @type {any} */ c) => Object.entries(c).filter(([n]) => n.startsWith('7')).reduce((s, [, v]) => s + /** @type {any} */ (v).credit - /** @type {any} */ (v).debit, 0);
 const chargesDe = (/** @type {any} */ c) => Object.entries(c).filter(([n]) => n.startsWith('6')).reduce((s, [, v]) => s + /** @type {any} */ (v).debit - /** @type {any} */ (v).credit, 0);
