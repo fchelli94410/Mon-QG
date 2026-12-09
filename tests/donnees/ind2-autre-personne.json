@@ -1,0 +1,61 @@
+{
+ "_note": "IND2 (cahier agenda IND2, décision C88) : jeu de test INVENTÉ d'une autre personne (aucune vraie donnée). « AAAA » est remplacé par l'année du test (année du jour + 5) ; « AAAP » par l'année précédente. Lu par tests/ind2-autre-personne.test.js.",
+ "profil": {
+  "version": 1,
+  "_note": "profil inventé (mêmes clés que config/profil.json)",
+  "prenom": "Lucie",
+  "nomComplet": "Lucie Moreau",
+  "nom": "Moreau",
+  "signature": ["Lucie Moreau"],
+  "depot": "",
+  "adresses": { "boite": "lucie.moreau@exemple.test", "moi": ["lucie.moreau@exemple.test"], "domaines": [], "reperes": ["lucie.moreau"], "noms": ["Lucie Moreau"] },
+  "presentation": "graphiste indépendante, deux enfants, un appartement en location",
+  "dossiers": {},
+  "cabinet": {},
+  "gestionnaires": "",
+  "domainesPerso": [],
+  "motsCourants": []
+ },
+ "trivide": { "version": 1, "_note": "réglages de rangement des mails vides (autre personne)", "regles": [], "sansInteretAjoutes": [], "sansInteret": [], "anciensDossiers": {}, "emetteurs": [] },
+ "aujourdhui": "AAAA-03-15",
+ "evenements": [
+  { "titre": "Dentiste des enfants", "debut": "AAAA-03-18T09:30:00", "journee": false },
+  { "titre": "Réunion de copropriété", "debut": "AAAA-03-20T18:00:00", "journee": false },
+  { "titre": "Annulé : cours de poterie", "debut": "AAAA-03-17T19:00:00", "journee": false },
+  { "titre": "Salon du livre", "debut": "AAAA-04-02T10:00:00", "journee": false }
+ ],
+ "echeances": [
+  { "statut": "ouverte", "genre": "echeance", "objet": "Assurance habitation à renouveler", "prochaine": "AAAA-03-19" }
+ ],
+ "attente": {
+  "id": "att-1",
+  "dossier": "Menuiserie Girard : devis de la cuisine et plan de pose",
+  "contact": "Paul Girard <paul.girard@menuiserie-girard.test>",
+  "notes": "cid:conv-cuisine-1",
+  "envoye_le": "AAAA-03-02",
+  "nombre_relances": 0,
+  "canal": "Mail"
+ },
+ "attenteGmail": {
+  "id": "att-2",
+  "dossier": "Nadia : photos du mariage",
+  "contact": "Nadia K. <nadia.k@gmail.com>",
+  "notes": "",
+  "envoye_le": "AAAA-03-05",
+  "nombre_relances": 1,
+  "canal": "Mail"
+ },
+ "recus": [
+  { "from": { "emailAddress": { "address": "promo@boutique-deco.test", "name": "Boutique Déco" } }, "conversationId": "conv-pub", "receivedDateTime": "AAAA-03-09T08:00:00Z", "subject": "Soldes" },
+  { "from": { "emailAddress": { "address": "paul.girard@menuiserie-girard.test", "name": "Paul Girard" } }, "conversationId": "conv-cuisine-1", "receivedDateTime": "AAAA-03-12T10:15:00Z", "subject": "RE: cuisine" },
+  { "from": { "emailAddress": { "address": "inconnu.77@gmail.com", "name": "Quelqu'un" } }, "conversationId": "conv-autre", "receivedDateTime": "AAAA-03-13T11:00:00Z", "subject": "Bonjour" }
+ ],
+ "mailsMemoire": [
+  { "objet": "RE: cuisine", "texte": "Bonjour, voici le devis de la cuisine et le plan de pose. Cordialement, Paul", "de": "paul.girard@menuiserie-girard.test", "de_nom": "Paul Girard", "quand": "AAAA-03-12 10:15", "pieces": ["Devis cuisine Moreau.pdf", "Plan de pose cuisine.pdf"] }
+ ],
+ "taches": [
+  { "titre": "Rappeler Paul Girard pour la date de pose", "date": "AAAA-03-17" },
+  { "titre": "Envoyer les photos de la crèche à la mairie", "date": "AAAA-03-15" }
+ ],
+ "relance": { "objet": "Photos du mariage", "contact": "Nadia K. (amie)", "envoye_le": "AAAA-03-05", "prochaine": "AAAA-03-19" }
+}

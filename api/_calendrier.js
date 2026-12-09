@@ -122,7 +122,8 @@ export function anneeSuivie(aujourdhui) {
   return m <= 6 ? y - 1 : y;
 }
 
-export const PREMIERE_ANNEE = 2020;
+// C88 (IND1) : première année demandable = année du jour − 6 (6 ans de papiers gardés), jamais une année écrite dans le code
+export const PREMIERE_ANNEE = new Date().getFullYear() - 6;
 /** Dernière année qu'un écran peut demander : l'année en cours + 1. @param {string} aujourdhui AAAA-MM-JJ */
 export const anneeMax = (aujourdhui) => Number(String(aujourdhui).slice(0, 4)) + 1;
 

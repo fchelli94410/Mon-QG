@@ -128,7 +128,7 @@
     "re": "^\\s*(bien re[cç]u|je regarde|je reviens vers vous|je vous r[ée]ponds|merci,? (c['’]est )?not[ée])",
     "f": "i"
   },
-  "actionFranck": {
+  "actionUtilisateur": {
     "re": "\\b([àa] signer|signer votre|vous invite [àa] signer|signature (requise|en attente|[ée]lectronique)|[àa] payer|payer votre|r[ée]gler votre facture)\\b",
     "f": "i"
   },

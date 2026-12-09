@@ -43,7 +43,7 @@ function copie(transformer) {
   const d = mkdtempSync(path.join(tmpdir(), 'autre-'));
   for (const x of ['api', 'config', 'public', 'robots', 'pc', 'scripts', 'outils']) if (existsSync(path.join(RACINE, x))) cpSync(path.join(RACINE, x), path.join(d, x), { recursive: true, filter: (s) => !s.includes('node_modules') });
   writeFileSync(path.join(d, 'package.json'), readFileSync(path.join(RACINE, 'package.json')));
-  symlinkSync(path.join(RACINE, 'node_modules'), path.join(d, 'node_modules'), 'dir');
+  symlinkSync(path.join(RACINE, 'node_modules'), path.join(d, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir'); // C88 : jonction sous Windows (lien refusé sans droits, EPERM)
   for (const f of readdirSync(path.join(d, 'config')).filter((x) => x.endsWith('.json'))) {
     const p = path.join(d, 'config', f);
     writeFileSync(p, JSON.stringify(transformer(JSON.parse(readFileSync(p, 'utf8')), f), null, 1));

@@ -48,7 +48,7 @@ jobs:
           case "$C" in 2*) ;; *) echo "::warning::mesures de la nuit : code $C, $(echo "$R" | jq -r .message 2>/dev/null | head -c 200)";; esac
           echo "mesures : $(echo "$R" | jq -c '{ok, jour, effaces, tirage, rates: .["ratés"]}' 2>/dev/null || echo 'réponse illisible')"
       # 07/12 : prévient elle-même (alerte ou alerte fermée) au lieu de déclencher la surveillance après chaque passage (1 job de moins par heure)
-      - name: Prévenir Franck si la mémoire a échoué
+      - name: Prévenir l’utilisateur si la mémoire a échoué
         if: failure()
         env:
           LIEN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

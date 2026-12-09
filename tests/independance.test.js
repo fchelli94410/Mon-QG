@@ -36,8 +36,8 @@ const lire = (p) => readFileSync(join(RACINE, p), 'utf8');
 const json = (p) => JSON.parse(lire(p));
 const FICHIER_EXCEPTION = 'tests/donnees/independance-exception.json';
 
-// Plafonds (lignes figées le 07/12/2026) : ne peuvent que baisser. Planchers : garde contre un test qui ne lirait plus rien.
-const PLAFONDS = { 1: 239, 2: 125, 3: 17, 4: 11 };
+// Plafonds (lignes figées le 07/12/2026, abaissés le 09/12, C88) : ne peuvent que baisser. Planchers : garde contre un test qui ne lirait plus rien.
+const PLAFONDS = { 1: 2, 2: 18, 3: 0, 4: 0 }; // C88 (09/12/2026) : abaissés au reste réel (compta et garde-fou de Claude Code)
 const PLANCHERS = { empreintes: { 1: 16, 2: 7 }, mots: { 1: 2, 2: 61 }, fichiers: 120 };
 const MAX_EXCLUSIONS = 100;
 

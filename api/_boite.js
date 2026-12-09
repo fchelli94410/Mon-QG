@@ -30,13 +30,21 @@ const BIENS = CONFIG_LMNP.boite.ordre.map((id) => CONFIG_LMNP.biens.find((b) => 
 const SOCIETES_CONTROLE = CONFIG_LMNP.boite.societesControle.map(([nom, re, dossier]) => [nom, new RegExp(re, 'i'), dossier]); // config/lmnp.json
 
 // Nature du document : décide le sous-dossier (une facture de FCI va dans les frais du mois, une lettre de la banque dans Banque…)
+// C88 (IND1) : mots courants ici ; noms des fournisseurs de l'utilisateur lus dans config/boites.json › rangement.fournisseursNature
+const FN = R.fournisseursNature || {};
+const motsNature = (/** @type {string} */ courants, /** @type {string} */ cle) => new RegExp([courants, FN[cle]].filter(Boolean).join('|'));
+const NATURES = /** @type {[string, RegExp][]} */ ([
+  ['banque', motsNature('banque|bancaire|releve de compte|\\brib\\b|pret|emprunt|carte bancaire', 'banque')],
+  ['impots', motsNature('impot|dgfip|avis d.imposition|taxe|cfe|tva|declaration', 'impots')],
+  ['assurance', motsNature('assurance|mutuelle|prevoyance|sinistre', 'assurance')],
+  ['frais', motsNature('facture|ticket|note|repas|resto|restaurant|achat|courses|recu|abonnement|frais|peage|taxi|train|essence|parking', 'frais')]
+]);
+// LMNP nommé, location, ou une plateforme de location du réglage (config/boites.json › rangement.motsLocation)
+const LOCATION = new RegExp(['\\blmnp\\b|location|locataire', R.motsLocation].filter(Boolean).join('|'), 'i');
 export function nature(t) {
   const x = sansAcc(t).toLowerCase();
-  if (/banque|bancaire|releve de compte|\brib\b|bred|lcl|credit agricole|societe generale|\bsg\b|n26|bunq|pret|emprunt|carte bancaire/.test(x)) return 'banque';
-  if (/impot|dgfip|avis d.imposition|taxe|urssaf|cfe|tva|declaration/.test(x)) return 'impots';
-  if (/assurance|axa|ag2r|mondiale|mutuelle|prevoyance|sinistre/.test(x)) return 'assurance';
-  if (/facture|ticket|note|repas|resto|restaurant|achat|courses|recu|abonnement|frais|peage|taxi|uber|bolt|train|sncf|essence|parking|ikea|amazon|leroy|brico/.test(x)) return 'frais';
-  return 'courrier';
+  const n = NATURES.find(([, re]) => re.test(x));
+  return n ? n[0] : 'courrier';
 }
 
 // Entité et dossier OneDrive d'après le commentaire de Franck d'abord, puis le texte du document
@@ -55,7 +63,7 @@ export function destination(commentaire, texteDoc, jour) {
   const sc = SOCIETES_CONTROLE.find(([, re]) => re.test(c));
   if (sc) return { entite: sc[0], dossier: gabarit(R.sciControle, { dossier: sc[2] }), nature: nat };
   // 3. LMNP : un bien nommé, ou « lmnp » seul (dossier Commun)
-  if (bien || /\blmnp\b|location|locataire|airbnb|booking/i.test(c)) {
+  if (bien || LOCATION.test(c)) {
     const b = bien ? bien[0] : (BIENS.find(([, re]) => re.test(sansAcc(texteDoc).slice(0, 1500))) || [null])[0];
     return { entite: b || 'LMNP', dossier: gabarit(R.lmnp, { aa, bien: b || 'Commun' }), nature: nat };
   }

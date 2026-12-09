@@ -20,7 +20,7 @@ import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, etatDocuments, 
 import * as Fiches from './_coeur/fiches.js'; // 04/12 : fiches dossiers dans le cœur, copie Notion ensuite
 import * as QG from './_coeur/claude.js'; // 03/12 phase 2 : Claude lit et écrit d'abord dans le cœur
 import { verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes, repondreQuestion, demandesPourClaude, demandeFaite, reglerParClaude, poserParClaude } from './_coeur/pont.js';
-import { RE_SOI } from './_config.js';
+import { RE_SOI, RE_MESSAGERIE_PUBLIQUE } from './_config.js';
 
 export {
   config, notion, notionErrorMessage, toItem, toProperties, patchItem, assurerNoublie, withRetry, readBody, DEFAULT_JOURNAL, DOMAINS,
@@ -74,7 +74,7 @@ export async function allItems(seulement) {
 export const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 // Contexte d'un rendez-vous Outlook : description, personnes externes, derniers mails échangés avec elles,
 // fiche de sujet liée, site web de leur société (domaine de l'adresse, hors messageries grand public).
-export const PERSO_DOM = /^(gmail|googlemail|hotmail|outlook|live|yahoo|icloud|me|orange|free|sfr|wanadoo|laposte|proton|protonmail)\./i;
+export const PERSO_DOM = RE_MESSAGERIE_PUBLIQUE; // C88 : config/fermeture.json › generiques
 // Titre + description d'une page d'accueil (3 s max) : dit en une ligne ce que fait la société d'un contact
 export async function presentationSite(url) {
   try {

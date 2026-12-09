@@ -5,15 +5,16 @@
 //   B. une attente envers un de ces organismes arrive à sa date sans réponse → tâche « Vérifier sur <site> : … »
 //      au lieu d'une relance par mail qui ne sert à rien (l'attente est repoussée de 5 jours ouvrés, REL11).
 import { ajouterJoursOuvres } from './dates.js';
+import { TRI } from '../_config.js';
 import { prochaineRelanceParDefaut } from './regles.js'; // REL11 : 5 jours ouvrés, fériés compris, comme une relance
 
 export const SITES = [
   { nom: 'impots.gouv', url: 'https://www.impots.gouv.fr', adr: /dgfip|impots\.gouv/i, mots: /imp[oô]ts?\b|dgfip|\bsip\b|\bsie\b|fisc|taxe/i },
   { nom: 'Ameli', url: 'https://assure.ameli.fr', adr: /ameli|assurance-maladie/i, mots: /ameli|cpam|s[ée]curit[ée] sociale/i },
-  { nom: 'AG2R', url: 'https://www.ag2rlamondiale.fr', adr: /ag2r/i, mots: /ag2r/i },
   { nom: 'la CAF', url: 'https://caf.fr', adr: /caf\.fr/i, mots: /\bcaf\b/i },
-  { nom: 'l’Urssaf', url: 'https://www.urssaf.fr', adr: /urssaf/i, mots: /urssaf/i },
-  { nom: 'l’ANTAI', url: 'https://www.antai.gouv.fr', adr: /antai/i, mots: /antai|amende|contravention|avis de contravention/i }
+  { nom: 'l’ANTAI', url: 'https://www.antai.gouv.fr', adr: /antai/i, mots: /antai|amende|contravention|avis de contravention/i },
+  // C88 (IND1) : organismes propres à l'utilisateur (assureur, caisse…), lus dans config/tri.json › sitesReponse
+  ...(TRI.sitesReponse || []).filter((/** @type {any} */ x) => x && x.nom && x.url && x.adr instanceof RegExp && x.mots instanceof RegExp)
 ];
 
 const AVIS = /(nouveau|un) (message|document|courrier)|messagerie s[ée]curis[ée]e|disponible dans votre espace|(consulter|connectez-vous [àa]) votre espace|r[ée]ponse .{0,40}(espace|en ligne)/i;

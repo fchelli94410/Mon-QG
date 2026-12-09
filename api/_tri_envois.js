@@ -6,7 +6,7 @@ import { G, gget, journalDs, morceaux, jetonServeur } from './_tri_boite.js';
 import { openRelances, creerRelance, projetsListe, sansAcc, relanceProps, isDay } from './_relances.js';
 import { coeurActif, certitudeReponse, questionReponse, attenteDepuisEnvoi, questionAttenteEnvoi, lierNotion, lireAvantFermer, accusesLus } from './_coeur/robots.js';
 import { suivreMailsDossiers, suivreEnvoisDossiers } from './_dossiers.js';
-import { PRENOM, NOM_COMPLET, MOTS_UTILISATEUR_PLIES, RE_NOM } from './_config.js';
+import { PRENOM, NOM_COMPLET, MOTS_UTILISATEUR_PLIES, RE_NOM, MESSAGERIES_PUBLIQUES } from './_config.js';
 
 // ---------- Lignes « Mail » du Journal ----------
 export const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_text || '').join('').trim();
@@ -127,7 +127,7 @@ export const decisionEnvoi = (x) => (!x || (x.attente !== true && String(x.atten
 const CID = /cid:(\S+)/;
 const ENVOI = /envoi:(\S+)/;
 // ---------- Réponse à une relance (règles fixes, décision du 05/11) ----------
-const GENERIQUES = new Set(['gmail.com', 'googlemail.com', 'outlook.com', 'outlook.fr', 'hotmail.com', 'hotmail.fr', 'live.com', 'live.fr', 'yahoo.com', 'yahoo.fr', 'icloud.com', 'me.com', 'orange.fr', 'wanadoo.fr', 'free.fr', 'sfr.fr', 'laposte.net', 'bbox.fr', 'neuf.fr', 'gmx.fr', 'gmx.com', 'protonmail.com', 'proton.me', 'yousign.app', 'docusign.net', 'mailjet.com']);
+const GENERIQUES = new Set([...MESSAGERIES_PUBLIQUES, 'yousign.app', 'docusign.net', 'mailjet.com']); // C88 : config/fermeture.json › generiques
 const MOTS_VIDES = new Set(['cabinet', 'societe', 'groupe', 'agence', 'immobilier', 'immobiliere', 'service', 'services', 'contact', 'madame', 'monsieur', 'mail', 'customer', 'assistance', 'notification', 'notifications', 'equipe', 'gestion', 'conseil', 'france', 'pour', 'avec', 'noreply', 'reply', 'info', 'infos']);
 const domaine = (a) => String(a || '').toLowerCase().split('@')[1] || '';
 const motsDe = (s) => sansAcc(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !MOTS_VIDES.has(w));

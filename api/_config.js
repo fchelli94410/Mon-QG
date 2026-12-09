@@ -255,6 +255,11 @@ export const destinationParDefaut = (libelle, compte = '', date = '') => {
   return { destination: r[1], raison: `${String(r[1]).replace(/^(\w+):\s*/, '$1 par défaut : ')} — dis-le si perso` };
 };
 export const FERMETURE = chiffres('fermeture.json'); // fermeture automatique des attentes (04/12)
+// C88 (IND1) : messageries grand public (une seule liste, config/fermeture.json › generiques), lues par le tri des envois,
+// la fermeture des attentes, les relances du cœur et le contexte des rendez-vous (jamais réécrites dans le code).
+export const MESSAGERIES_PUBLIQUES = Object.freeze((FERMETURE.generiques || []).map((/** @type {string} */ d) => String(d).toLowerCase()));
+/** Domaine d'une messagerie grand public, quel que soit son suffixe (premier mot du domaine). */
+export const RE_MESSAGERIE_PUBLIQUE = new RegExp(`^(${[...new Set(MESSAGERIES_PUBLIQUES.map((d) => d.split('.')[0]))].map(echapper).join('|') || '(?!)'})\\.`, 'i');
 /** @type {typeof import('../config/liasse_is.json')} */
 export const LIASSE_IS = chiffres('liasse_is.json'); // 05/12 : passage des comptes aux cases 2033 (sociétés à l'IS)
 export const EFI = chiffres('efi.json'); // 05/12 (FC2) : ordre de saisie des cases sur impots.gouv, par déclaration
