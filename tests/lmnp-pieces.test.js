@@ -402,3 +402,8 @@ test('D75 : registre brut servi pour une année close seulement (copie du test b
   assert.equal(envoye[1][0], 409);
 });
 
+
+test('D80 : année close : case de la liasse que le registre ne calcule pas (nous null, sans écart chiffré) = non comparée', () => {
+  const r = expliquerLiasseParFEC({ lignes: [{ case: 'b.312', nous: null, cabinet: 1000, ecart: null, etat: 'a_expliquer' }], resume: {} }, { lignes: [] }, []);
+  assert.equal(r.lignes[0].etat, 'non_compare'); assert.match(r.lignes[0].raison, /ne calcule pas/); assert.equal(r.resume.nonCompares, 1);
+});

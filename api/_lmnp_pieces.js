@@ -345,6 +345,7 @@ export function expliquerLiasseParFEC(li, fec, reglesLigne = []) {
   const lignes = li.lignes.map((/** @type {any} */ l) => {
     if (l.etat !== 'a_expliquer') return l;
     if (l.nous == null && /^a\./.test(String(l.case))) return { ...l, etat: 'non_compare', raison: `${l.case} : case du bilan 2033-A que le registre ne calcule pas (bilan repris du cabinet)` };
+    if (l.nous === null && !l.ecart) return { ...l, etat: 'non_compare', raison: `${l.case} : case que le registre ne calcule pas (version du cabinet retenue, année close)` }; // D80
     const a = attendu[l.case];
     if (a && a.ok && a.ecart && typeof l.ecart === 'number' && Math.abs(l.ecart - a.ecart) <= tol) return { ...l, etat: 'explique', raison: `même écart que les comptes du FEC rapprochés ligne à ligne (version validée du cabinet retenue, année close)` };
     return l;
