@@ -78,7 +78,7 @@ export async function vueAgenda(c, d, auj, { params = {}, rdv } = {}) {
   const finListe = enCours && ajouterJours(auj, 1) > dimanche ? ajouterJours(auj, 1) : dimanche;
   const lecture = lecteursAgenda.rdv || rdv;
   const manque = [];
-  let lu = { evenements: [], agenda: 'erreur' };
+  /** @type {any} */ let lu = { evenements: [], agenda: 'erreur' };
   try { lu = lecture ? await lecture(lundi < debutListe ? lundi : debutListe, finListe > dimanche ? finListe : dimanche) : lu; } catch { /* agenda pas lu (DON1) */ }
   const ok = lu && lu.agenda === 'ok' && Array.isArray(lu.evenements);
   if (!ok) manque.push({ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' });
@@ -99,7 +99,7 @@ export async function vueAgenda(c, d, auj, { params = {}, rdv } = {}) {
   try {
     taches = jour === auj ? maJournee(d, auj).lignes.filter((l) => !(Number(l.retard) > 0)) // TAC8 : même ordre que l'accueil
       : programme(d, auj, 'tout').groupes.flatMap((g) => g.cartes || []).filter((x) => x.date === jour);
-    await (await import('./ligneInfos.js')).avecInfos(taches, d, c.base); // heure et dossier (noms retenus, jamais Notion), jamais la description
+    await (await import('./ligneInfos.js')).avecInfos(taches || [], d, c.base); // heure et dossier (noms retenus, jamais Notion), jamais la description
   } catch {
     taches = null;
     manque.push({ source: 'D3', texte: 'Les tâches de ce jour : je n’arrive pas à les lire pour l’instant.' });
