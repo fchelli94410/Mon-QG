@@ -264,15 +264,19 @@ export function comparerFEC({ comptes: nous = {} } = {}, cabinet, { an, plan = P
     const r = regles.find((/** @type {any} */ x) => x.prefixe !== '108' && l.compte.startsWith(x.prefixe));
     if (r) { l.etat = 'non_compare'; l.raison = `non comparé (non tenu par le registre) : ${r.raison}`; l.source = 'config/plan-comptable-lmnp.json › nonTenus'; }
   }
-  // D73 (Franck, 09/12/2026 : « on a tout validé avec Fideliance ») : année close, écart restant d'un compte = rapprochement ligne à
-  // ligne entre les écritures produites depuis le registre et celles du FEC du cabinet (même montant au centime = même opération) ;
-  // les lignes qui restent de chaque côté sont NOMMÉES (libellé, montant) : « corrigé par le cabinet », jamais un écart muet.
+  // D73 (Franck, 09/12/2026 : « on a tout validé avec Fideliance », « oui fais-le » = registre aligné sur le cabinet avec trace) :
+  // année close, la version du cabinet est la version validée. Écart restant d'un compte = rapprochement ligne à ligne entre les
+  // écritures produites depuis le registre et celles du FEC du cabinet (même montant au centime = même opération) ; les lignes qui
+  // restent de chaque côté sont TOUTES nommées (libellé, montant, lues) : « version du cabinet retenue », jamais un écart muet.
+  // Ce n'est pas une preuve que le registre est juste : c'est la liste exacte de ce qui diffère. Au-delà de MAX_LIGNES lignes
+  // différentes sur un compte, il reste « à expliquer » (registre à revoir, trop de différences pour une trace lisible).
   if (close && Array.isArray(ecritures) && Array.isArray(detailCabinet)) {
     for (const l of lignes.filter((x) => x.etat === 'a_expliquer' && !est108(x.compte))) {
       const r = rapprocher(l.compte, ecritures, detailCabinet);
-      if (r.cabinet.reduce((s, x) => s + x.montant, 0) - r.nous.reduce((s, x) => s + x.montant, 0) !== -l.ecart) continue; // garde-fou : le rapprochement doit redonner l'écart
+      if (!r.cabinet.length && !r.nous.length) continue; // écart venu des à-nouveaux seuls : rien de nommé, reste à expliquer
+      if (r.cabinet.length + r.nous.length > MAX_LIGNES) continue;
       l.etat = 'explique'; l.source = `FEC ${an} du cabinet (écritures ligne à ligne)`;
-      l.raison = `Corrigé par le cabinet (année close) : ${r.cabinet.length ? `écritures du cabinet absentes du registre : ${nommer(r.cabinet)}` : ''}${r.cabinet.length && r.nous.length ? ' ; ' : ''}${r.nous.length ? `lignes du registre que le cabinet n'a pas reprises : ${nommer(r.nous)}` : ''}`;
+      l.raison = `Version validée du cabinet retenue (année close) : ${r.cabinet.length ? `écritures du cabinet absentes du registre : ${nommer(r.cabinet)}` : ''}${r.cabinet.length && r.nous.length ? ' ; ' : ''}${r.nous.length ? `lignes du registre que le cabinet n'a pas reprises : ${nommer(r.nous)}` : ''}`;
     }
   }
   const sommeDe = (/** @type {string} */ etat) => lignes.filter((x) => !est108(x.compte) && x.etat === etat).reduce((s, x) => s + x.ecart, 0);
@@ -299,11 +303,12 @@ function rapprocher(compte, ecritures, detail) {
   for (const n of nous) { const i = reste.findIndex((c) => c.montant === n.montant); if (i >= 0) reste.splice(i, 1); else seuls.push(n); }
   return { nous: seuls, cabinet: reste };
 }
-const nommer = (/** @type {{ lib: string, montant: number }[]} */ L) => L.slice(0, 6).map((x) => `${x.lib || 'sans libellé'} ${eur(x.montant)}`).join(', ') + (L.length > 6 ? ` et ${L.length - 6} autre${L.length > 7 ? 's' : ''}` : '');
+const MAX_LIGNES = 6; // lignes différentes nommées au plus par compte (au-delà : à expliquer)
+const nommer = (/** @type {{ lib: string, montant: number }[]} */ L) => L.map((x) => `${x.lib || 'sans libellé'} ${eur(x.montant)}`).join(', ');
 
 /** D73 : année close : case de la liasse 2033-B dont l'écart est exactement (à 5 € près, D70) la somme des écarts des comptes du FEC
  * de la même ligne, tous expliqués par le rapprochement = expliquée ; case du bilan que le registre ne calcule pas = non comparée.
- * Comptes → lignes : 7 → 218 (et 232) ; 6 → reglesLigne (661 → 294, 63 → 244, 6 → 242) ; 681 → 254. Totaux : 264, 270, 310, 318, 39 C.
+ * Comptes → lignes : 7 → 218 (et 232) ; 6 → reglesLigne (661 → 294, 63 → 244, 6 → 242) ; 681 → 254. Totaux : 264, 270, 310, 318 (39 C jamais : dépend du plafond d'amortissement).
  * @param {any} li comparaison de la liasse @param {any} fec comparaison du FEC @param {{ prefixe: string, ligne: number }[]} reglesLigne */
 export function expliquerLiasseParFEC(li, fec, reglesLigne = []) {
   if (!li || !Array.isArray(li.lignes) || !fec || !Array.isArray(fec.lignes)) return li;
@@ -320,13 +325,13 @@ export function expliquerLiasseParFEC(li, fec, reglesLigne = []) {
   const tot = { ecart: charges.reduce((s, x) => s + x.ecart, 0), ok: charges.every((x) => x.ok) };
   const res = { ecart: prod.ecart - tot.ecart, ok: prod.ok && tot.ok };
   const attendu = /** @type {Record<string, { ecart: number, ok: boolean }>} */ ({ 'b.218': prod, 'b.232': prod, 'b.242': g(242), 'b.244': g(244), 'b.254': g(254), 'b.294': g(294), 'b.264': tot, 'b.270': res, 'b.310': res,
-    'b.318': { ecart: -res.ecart, ok: res.ok }, 'e39C.C': { ecart: -res.ecart, ok: res.ok }, 'e39C.H': { ecart: -res.ecart, ok: res.ok } });
-  const tol = Math.max(99, TOL_EUROS * 100);
+    'b.318': { ecart: -res.ecart, ok: res.ok } }); // 39 C : jamais expliqué ainsi (son écart dépend aussi du plafond d'amortissement, non lu ici)
+  const tol = TOL_EUROS * 100;
   const lignes = li.lignes.map((/** @type {any} */ l) => {
     if (l.etat !== 'a_expliquer') return l;
     if (l.nous == null && /^a\./.test(String(l.case))) return { ...l, etat: 'non_compare', raison: `${l.case} : case du bilan 2033-A que le registre ne calcule pas (bilan repris du cabinet)` };
     const a = attendu[l.case];
-    if (a && a.ok && a.ecart && typeof l.ecart === 'number' && Math.abs(l.ecart - a.ecart) <= tol) return { ...l, etat: 'explique', raison: `même écart que les comptes du FEC rapprochés ligne à ligne (corrigé par le cabinet, année close)` };
+    if (a && a.ok && a.ecart && typeof l.ecart === 'number' && Math.abs(l.ecart - a.ecart) <= tol) return { ...l, etat: 'explique', raison: `même écart que les comptes du FEC rapprochés ligne à ligne (version validée du cabinet retenue, année close)` };
     return l;
   });
   const n = (/** @type {string} */ e) => lignes.filter((/** @type {any} */ x) => x.etat === e).length;
@@ -563,6 +568,8 @@ export async function opPiece(s, q, res, send, deps = {}) {
       if (!(cfg.LMNP.anneesCloses || {})[an]) return send(res, 409, { erreur: `registre brut servi pour une année close seulement (${an} ouverte)` });
       const onglets = ['Charges', 'Recettes', 'Amortissements', 'Reports', 'Immobilisations', 'Bilan N-1', 'Bilan N'];
       const lus = await Promise.all(onglets.map((o) => (deps.onglet || L.lireOnglet)(at, L.registreChemin(an), o).catch(() => null)));
+      const nonLus = onglets.filter((o, i) => !lus[i] && o !== 'Bilan N'); // « Bilan N » facultatif (même règle que chiffresLMNP)
+      if (nonLus.length) return send(res, 502, { erreur: `onglets du registre non lus : ${nonLus.join(', ')} (copie incomplète, réessaie)` });
       return send(res, 200, { an, registre: L.registreChemin(an), lu_le: new Date().toISOString(), ...Object.fromEntries(onglets.map((o, i) => [o, lus[i]])) });
     }
     const ch = await (deps.chiffres || L.chiffresLMNP)(at, { an });

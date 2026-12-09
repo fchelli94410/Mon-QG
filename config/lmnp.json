@@ -440,7 +440,8 @@
      "banque": "LCL",
      "compte": "LCL",
      "numero": "2500000000001001",
-     "debut": "2025-12",
+     "debut": "2026-01",
+     "debutSource": "relecture D72 (M6) : l'échéance de décembre 2025 est lue sous l'ancien dossier (dernier débit le 07/12/2025, voir le prêt précédent) ; ce numéro est attendu à partir du mois suivant. Un débit lu plus tôt sous ce numéro est quand même compté (api/_compta_cashflow.js)",
      "libelle": {
       "re": "PRET IMMOBILIER.*DOSSIER NO 2500000000001001(?!\\d)"
      },

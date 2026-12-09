@@ -312,13 +312,16 @@ test('D72 : année close, deux débits du même prêt dans un mois (retard régl
   assert.ok(r.doutes.some((d) => /plusieurs débits BANQUE-A en juin/.test(d.texte)));
   const o = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves }, config: CFG, close: false });
   assert.equal(o.total.complet, false, 'année ouverte : toujours à vérifier');
+  // relecture D72 (M7) : un crédit de rejet le même mois (débit rejeté puis représenté) = à vérifier, jamais additionné
+  const rj = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: [...L, { ...D('2025-06-08', 10, 'REJET PRLV ECH PRET N1'), sens: 'credit' }], releves }, config: CFG, close: true });
+  assert.equal(rj.total.complet, false);
 });
 
 test('D72 : Montévrain 2025 relié au dossier LCL lu sur les relevés 2025 (Franck 09/12 18 h 28), un seul débit par mois', () => {
   const m = configPrets(LMNP).find((b) => b.nomCourt === 'Montévrain');
   assert.equal(m.prets.length, 2);
   const [a, b] = m.prets;
-  assert.equal(a.fin, '2025-12'); assert.equal(b.debut, '2025-12');
+  assert.equal(a.fin, '2025-12'); assert.equal(b.debut, '2026-01'); assert.match(b.debutSource, /07\/12\/2025/);
   assert.ok(a.libelle.test('PRET IMMOBILIER ECH 07/03/25 / DOSSIER NO 50005188AN7X11AH'));
   assert.ok(!a.libelle.test('PRET IMMOBILIER ECH 07/12/25 / DOSSIER NO 2500000000001001'));
   assert.match(a.source, /Franck/);

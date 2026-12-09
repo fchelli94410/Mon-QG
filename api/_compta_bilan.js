@@ -308,7 +308,7 @@ export async function documentsCabinet(an, { close, lmnp, perso, lien }) {
   const cor = c && c.corrective;
   if (c && (cor || c.source)) {
     out.push({ id: 'cabinet-2042', titre: `Déclaration de revenus ${an}${cor ? ' (corrective)' : ''}`, lien: null, cabinet: true,
-      format: 'PDF dans l’espace particulier impots.gouv (lecture seule)', source: String((cor && cor.source) || c.source) });
+      format: 'pas de copie dans OneDrive : voir la source', source: String((cor && cor.source) || c.source) });
   }
   return out;
 }
@@ -360,7 +360,7 @@ export async function etatBilan(s, q, deps = {}) {
     documents: documentsBilan(an, { close, signee: signature === 'signée', registre: (ch && ch.registre) || '', anEnCours: Number(auj.slice(0, 4)) }),
     pieces: (deps.pieces || (await import('./_lmnp_pieces.js'))).piecesAnnee(an, auj), // D66 : pièces produites par Mon QG (liens), comparaison lue à part
     piecesCabinet: await documentsCabinet(an, { close, lmnp: cfg.LMNP, perso: cfg.PERSO, lien: deps.lien || (async (/** @type {string} */ c) => {
-      const J = await import('./_jsonsur.js'); const m = await J.g(at, J.cheminApi(c) + '?$select=webUrl'); return (m && m.webUrl) || null; }) })
+      const J = await import('./_jsonsur.js'); const m = await avecDelai(J.g(at, J.cheminApi(c) + '?$select=webUrl'), ms); return (m && m.webUrl) || null; }) })
   };
   const complet = chOk && etat && !chErreur && !papiersErreur && !(chOk.sourcesNonLues || []).length;
   if (complet) await ce.copieGardee(cle, out);

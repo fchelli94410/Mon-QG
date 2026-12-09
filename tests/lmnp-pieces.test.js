@@ -352,10 +352,15 @@ test('D73 : année close : écart d’un compte rapproché ligne à ligne avec l
   const r = comparerFEC(nous, cab, { an: 2025, close: true, ecritures, detailCabinet });
   const l = r.lignes.find((x) => x.compte === '614000');
   assert.equal(l.etat, 'explique');
-  assert.match(l.raison, /corrigé par le cabinet/i);
+  assert.match(l.raison, /version validée du cabinet retenue/i);
   assert.match(l.raison, /REAFFECT PART PRIVE/); assert.match(l.raison, /AUTRE/); assert.match(l.raison, /Appel travaux toiture/);
   const o = comparerFEC(nous, cab, { an: 2025, close: false, ecritures, detailCabinet });
   assert.equal(o.lignes.find((x) => x.compte === '614000').etat, 'a_expliquer');
+  // relecture D73 (G1) : plus de 6 lignes différentes sur un compte = registre à revoir, jamais « vert »
+  const beaucoup = Array.from({ length: 7 }, (_, i) => ({ journal: 'OD', date: '20251231', compte: '614000', lib: `X${i}`, debit: 100 + i, credit: 0 }));
+  const cab2 = { comptes: { '614000': { lib: 'CHARGES', debit: 15000 + beaucoup.reduce((t, x) => t + x.debit, 0) - 5000, credit: 0 } } };
+  const t = comparerFEC({ comptes: { '614000': nous.comptes['614000'] } }, cab2, { an: 2025, close: true, ecritures, detailCabinet: [detailCabinet[0], ...beaucoup] });
+  assert.equal(t.lignes.find((x) => x.compte === '614000').etat, 'a_expliquer');
 });
 
 test('D73 : année close : case de la liasse dont l’écart est celui des comptes du FEC rapprochés (même ligne) = expliquée ; sinon reste à expliquer', () => {
@@ -368,6 +373,9 @@ test('D73 : année close : case de la liasse dont l’écart est celui des compt
   assert.equal(e('b.244'), 'a_expliquer', 'aucun compte du FEC ne porte cet écart');
   assert.equal(e('a.120'), 'non_compare', 'case du bilan que le registre ne calcule pas');
   assert.equal(r.resume.expliques, 2);
+  // relecture D73 (M4) : l'état 39 C n'est jamais expliqué par le FEC (dépend du plafond d'amortissement)
+  const r39 = expliquerLiasseParFEC({ lignes: [{ case: 'e39C.C', ecart: -3650, etat: 'a_expliquer' }] }, { lignes: [{ compte: '706200', ecart: 3650, etat: 'explique' }] }, []);
+  assert.equal(r39.lignes[0].etat, 'a_expliquer');
 });
 
 test('D74 : registre brut servi pour une année close seulement (copie du test bloquant)', async () => {
@@ -378,6 +386,10 @@ test('D74 : registre brut servi pour une année close seulement (copie du test b
   await opPiece('lmnp', new URLSearchParams('an=2025&doc=registre'), {}, send, deps);
   assert.equal(envoye[0][0], 200); assert.equal(envoye[0][1].registre, 'r2025.xlsx');
   assert.deepEqual(envoye[0][1].Amortissements, [{ o: 'Amortissements' }]); assert.equal(envoye[0][1]['Bilan N'], null);
+  // relecture (M8) : un onglet obligatoire non lu = erreur, jamais une copie incomplète
+  const d2 = { ...deps, onglet: async (/** @type {any} */ _a, /** @type {string} */ _c, /** @type {string} */ o) => (o === 'Amortissements' ? Promise.reject(new Error('x')) : [{ o }]) };
+  const e2 = []; await opPiece('lmnp', new URLSearchParams('an=2025&doc=registre'), {}, (/** @type {any} */ r, /** @type {number} */ c, /** @type {any} */ o) => { e2.push([c, o]); return o; }, d2);
+  assert.equal(e2[0][0], 502); assert.match(e2[0][1].erreur, /Amortissements/);
   await opPiece('lmnp', new URLSearchParams('an=2026&doc=registre'), {}, send, deps);
   assert.equal(envoye[1][0], 409);
 });

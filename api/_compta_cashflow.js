@@ -184,6 +184,9 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       const debut = p.debut ? String(p.debut) : null, fin = p.fin ? String(p.fin) : null;
       const attendu = (m) => { const k = `${an}-${p2(m)}`; return (!debut || k >= debut) && (!fin || k <= fin); };
       const lus = (lignesBanque || []).filter((l) => l && l.sens !== 'credit' && l.compte === p.compte && p.libelle.test(String(l.libelle || '')));
+      // Relecture D72 (M7) : un débit rejeté puis représenté laisse un crédit (rejet, impayé) : plusieurs débits ce mois-là ne
+      // s'additionnent alors jamais sans contrôle (« à vérifier », comme en année ouverte)
+      const rejets = (lignesBanque || []).filter((l) => l && l.sens === 'credit' && l.compte === p.compte && (p.libelle.test(String(l.libelle || '')) || /rejet|impay/i.test(String(l.libelle || ''))));
       let total = 0, attendus = 0, absents = 0;
       const sansDebit = [], negatifs = [], doubles = [], doublesClos = [];
       for (let m = 1; m <= M; m++) {
@@ -195,7 +198,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         let s = 0, negatif = false;
         for (const l of du) { const c = enCentimes(l.montant); if (c == null) continue; if (c < 0) negatif = true; else s += c; }
         if (negatif) { pm.complet = false; negatifs.push(m); pm.manques.push(`${b.nom} : remboursement ${p.banque} à vérifier`); }
-        if (du.length > 1 && close && !negatif && releveLu(p.compte, m)) doublesClos.push(m);
+        if (du.length > 1 && close && !negatif && releveLu(p.compte, m) && !rejets.some((l) => moisDuDebit(l, an) === m)) doublesClos.push(m);
         else if (du.length > 1) { pm.complet = false; doubles.push(m); pm.manques.push(`${b.nom} : plusieurs débits ${p.banque} à vérifier`); }
         const part = p.quotePart === 'bien' && qp != null ? Math.round(s * qp / 100) : s;
         pm.pret += part; total += part;
