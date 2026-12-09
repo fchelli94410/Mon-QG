@@ -1,12 +1,11 @@
 // PATCH /api/journal?id=...  { statut }  -> change le Statut d'une ligne du « Journal Mon QG »
-// GET   /api/journal?id=...&op=brouillon -> texte de la réponse préparée (si modifiable dans Mon QG)
-// PATCH /api/journal?id=...  { brouillon }  -> crée ou réécrit le brouillon Outlook avec ce texte (pas envoyé)
-// PATCH /api/journal?id=...  { envoyer: true, texte }  -> bouton « Envoyer » appuyé par Franck dans l'appli (jeton Outlook de son appareil)
 // (ex. un mail passé à « Traité », une tâche automatique « Masquée » depuis l'écran d'accueil). Uniquement les lignes de ce tableau ; rien n'est supprimé.
+// GET   /api/journal?id=...&op=mail -> le mail reçu d'une ligne (« Ce qu'il te dit »)
+// RET2 (09/12/2026, C84) : réponse préparée par Claude, « Répondre à Claude », « Dicter », brouillon de la réponse et bouton
+// « Envoyer » retirés ; une ligne qui demande une réponse a sa tâche (« Préparer la réponse (brouillon) », api/_coeur/api.js).
 import { guard, send, readBody, notion, notionErrorMessage, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import './_souvenirs.js'; // 17/11 : toute page écrite part tout de suite dans l'index (mémoire)
-import { lireBrouillon, ecrireBrouillon, envoyerReponse, reveillerClaude } from './_direct.js';
-import { readMsCookies, getSendToken, createDraft } from './_ms.js';
+import { createDraft } from './_ms.js';
 import { jetonServeur, drapeauTermine } from './_tri.js';
 import { waitUntil } from '@vercel/functions';
 import { repondreDossier, MARQUE } from './_dossiers.js';
@@ -80,55 +79,10 @@ export default async function handler(req, res) {
       if (!(await dansJournal())) return send(res, 403, { error: 'scope', message: 'Cette ligne n’appartient pas au Journal.' });
       const opg = new URL(req.url, 'http://x').searchParams.get('op');
       if (opg === 'mail') return send(res, 200, await lireMailRecu(id));
-      return send(res, 200, await lireBrouillon(id));
+      return send(res, 400, { error: 'op', message: 'Opération inconnue.' }); // RET2 : plus de réponse préparée à lire
     } catch (e) { return send(res, 502, { error: 'notion', message: notionErrorMessage(e) }); }
   }
   const b = await readBody(req);
-  // Franck répond à la question de Claude sur un mail : la ligne repart vers Claude, qui prépare la réponse avec cette précision
-  if (b.reponseClaude !== undefined) {
-    const rep = String(b.reponseClaude || '').trim().slice(0, 1500);
-    if (!rep) return send(res, 400, { error: 'input', message: 'La réponse est vide.' });
-    try {
-      const pg = await notion('pages/' + id);
-      if (clean(pg.parent && pg.parent.data_source_id) !== clean(ds0)) return send(res, 403, { error: 'scope', message: 'Cette ligne n’appartient pas au Journal.' });
-      const q = ((pg.properties.Question && pg.properties.Question.rich_text) || []).map((t) => t.plain_text || '').join('').trim();
-      const texte = (`${PRENOM} a répondu à ta question` + (q ? ' (« ' + q.slice(0, 300) + ' »)' : '') + ' : ' + rep + ' — Prépare la réponse avec ça, sans reposer la question.').slice(0, 2000);
-      await withRetry(() => notion('pages/' + id, 'PATCH', { properties: {
-        Question: { rich_text: [{ text: { content: texte } }] },
-        'Étiquettes': { rich_text: [{ text: { content: `Tri auto, réponse de ${PRENOM}` } }] }
-      } }));
-      const reveil = await reveillerClaude().catch(() => 'raté');
-      return send(res, 200, { ok: true, reveil });
-    } catch (e) { return send(res, 502, { error: 'notion', message: notionErrorMessage(e) }); }
-  }
-  // « Dicter la réponse » : Claude rédige et le brouillon arrive tout de suite dans Brouillons (jamais envoyé)
-  if (b.dicter !== undefined) {
-    return send(res, 403, { error: 'dicter', message: `Désactivé : Claude payant coupé (décision de ${PRENOM}, 04/11).` });
-  }
-  if (b.envoyer === true) {
-    try {
-      if (!(await dansJournal())) return send(res, 403, { error: 'scope', message: 'Cette ligne n’appartient pas au Journal.' });
-      const at = await jetonServeur();
-      if (!at) return send(res, 503, { error: 'outlook', message: 'Connexion Outlook indisponible. Reconnecte Outlook dans Mon QG.' });
-      const t = await getSendToken(readMsCookies(req).refresh);
-      if (!t || t.reconnect) return send(res, 403, { error: 'envoi', message: 'Pour envoyer depuis l’appli, reconnecte Outlook une fois : Réglages, puis « Reconnecter Outlook ».' });
-      return send(res, 200, await envoyerReponse(at, t.accessToken, id, b.texte));
-    } catch (e) {
-      if (e.status && e.status < 500) return send(res, e.status, { error: 'envoi', message: e.message });
-      return send(res, 502, { error: 'envoi', message: e.message || notionErrorMessage(e) });
-    }
-  }
-  if (b.brouillon !== undefined) {
-    try {
-      if (!(await dansJournal())) return send(res, 403, { error: 'scope', message: 'Cette ligne n’appartient pas au Journal.' });
-      const at = await jetonServeur();
-      if (!at) return send(res, 503, { error: 'outlook', message: 'Connexion Outlook indisponible. Reconnecte Outlook dans Mon QG.' });
-      return send(res, 200, await ecrireBrouillon(at, id, b.brouillon));
-    } catch (e) {
-      if (e.status && e.status < 500) return send(res, e.status, { error: 'brouillon', message: e.message });
-      return send(res, 502, { error: 'brouillon', message: e.message || notionErrorMessage(e) });
-    }
-  }
   if (!STATUTS.includes(b.statut)) return send(res, 400, { error: 'input', message: 'Statut inconnu.' });
   // réponse de Franck à une question du coach (Oui / Non), gardée dans l'Étiquette de la ligne
   if (b.reponse !== undefined && !['Oui', 'Non', 'Autre'].includes(b.reponse)) return send(res, 400, { error: 'input', message: 'Réponse inconnue.' });

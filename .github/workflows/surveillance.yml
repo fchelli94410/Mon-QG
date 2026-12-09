@@ -5,7 +5,7 @@ name: Surveillance (robots et mise en ligne)
 # (prévient elle-même, voir memoire.yml) ne déclenche plus la surveillance.
 on:
   workflow_run:
-    workflows: ['Tri des mails', 'Maintenance Mon QG', 'Point LMNP', 'Pointage bancaire LMNP', 'Robots des sites LMNP', 'Robot OHM Énergie', 'Mails - réponses par Claude', 'Regroupement des dossiers mails', 'Méthode de recherche', 'Tests à la mise en ligne', 'Sauvegarde de la base', 'Contrôles de nuit', 'Recette (tests avant mise en ligne)', 'Fiches des pièces (lecture du contenu)', 'Bilan de nuit (compteur des 30 nuits)', 'Taux moyens BCE (janvier)']
+    workflows: ['Tri des mails', 'Maintenance Mon QG', 'Point LMNP', 'Pointage bancaire LMNP', 'Robots des sites LMNP', 'Robot OHM Énergie', 'Regroupement des dossiers mails', 'Méthode de recherche', 'Tests à la mise en ligne', 'Sauvegarde de la base', 'Contrôles de nuit', 'Recette (tests avant mise en ligne)', 'Fiches des pièces (lecture du contenu)', 'Bilan de nuit (compteur des 30 nuits)', 'Taux moyens BCE (janvier)']
     types: [completed]
   deployment_status:
 permissions:

@@ -6,7 +6,7 @@
 // « Je ne comprends pas la question » (QUE4). Un seul appui compte ; la réponse part par l'action « repondre » du cœur.
 // Téléphone : page entière par-dessus l'accueil ; dès 1000 px : colonne de droite (ECR19). Échap ferme, le focus revient.
 // Rendu pur pour les tests (pageQuestion) ; les échanges passent par les outils de jour.js.
-import { esc, ic, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=12';
+import { esc, ic, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=13';
 
 const ICONES = {
   personne: '<circle cx="12" cy="8.5" r="3.75"/><path d="M5 19.5c1.2-3.3 3.8-5 7-5s5.8 1.7 7 5"/>',
@@ -40,6 +40,7 @@ export function pageQuestion(q, { enAttente = 0 } = {}) {
     + (q.oui ? champ(ic2('oui'), `Si tu dis ${q.choix_oui || oui}`, q.oui) : '')
     + (q.non ? champ(ic2('relance'), `Si tu dis ${q.choix_non || non}`, q.non) : '')
     + '</div>'
+    + (q.avertissement ? `<p class="q-suite">${esc(q.avertissement)}</p>` : '') // DON2 (C82) : documents non vérifiés
     + (total > 1 ? `<p class="q-suite">${total - 1 === 1 ? 'Une autre question attend' : `${total - 1} autres questions attendent`} : la suivante viendra après ta réponse.</p>` : '')
     + `<div class="pied" data-q="${esc(q.id)}"><button class="btn-plein" data-choix="${esc(oui)}">${esc(oui)}</button>${non ? `<button class="btn-texte" data-choix="${esc(non)}">${esc(non)}</button>` : ''}`
     + '<button class="discret" data-choix="pas claire">Je ne comprends pas la question</button></div>';

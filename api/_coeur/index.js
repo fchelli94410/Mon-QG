@@ -449,7 +449,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         else if (l.question) questions.push(l.question);
       } else if (v === 'probable') {
         const { question, nouvelle } = await poserQuestion({
-          cle: `reponse:${r.id}:${String(mail.internet_id || mail.id || '').toLowerCase()}`,
+          cle: `reponse:${r.id}:${String(mail.id || mail.internet_id || '').toLowerCase()}`, // id d’abord, comme cleMail (relecture C86) : la clé d’une question déjà posée ne change pas
           texte: `${mail.de_nom || mail.de} a écrit « ${court(mail.objet)} » : c'est la réponse pour « ${court(r.objet)} » ?`,
           action: { type: 'fermer_relance', relance: r.id, mail: mail.internet_id || null },
           contexte: { mail_lien: mail.lien || null, qui: mail.de_nom || mail.de || null, objet: mail.objet || null, quand: mail.recu || mail.quand || null, echeance: r.prochaine || null }

@@ -4,14 +4,14 @@
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
 import { lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin } from './jour-plus.js?v=4';
-import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile, fermerFiches, fermerFichesDe } from './accueil.js?v=12'; import { basculerCarte, agirCarte } from './carte.js?v=4';
+import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile, fermerFiches, fermerFichesDe } from './accueil.js?v=13'; import { basculerCarte, agirCarte } from './carte.js?v=4';
 import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=2';
 import { ouvrirFiche } from './fiche.js?v=4';
 import { ouvrirAjouter } from './ajouter.js?v=3';
 import { pageAgenda, pageDate, squeletteAgenda, brancherAgenda, paramsAgenda } from './agenda.js?v=1';
 import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=1'; import { ouvrirAttente } from './attente.js?v=2'; // lot 3
 import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=3'; // lot 5 : É5 Dossiers et fiche d'un dossier
-import { ouvrirQuestion } from './question.js?v=2'; // lot 5 : É4 la question en grand
+import { ouvrirQuestion } from './question.js?v=3'; // lot 5 : É4 la question en grand
 import { PAGES6 } from './pages6.js?v=1'; // lot 6 : Réponses prêtes, À savoir, Fait tout seul
 import { PAGES7 } from './pages7.js?v=3'; import { dureeAnnuler, sonFait, reveillerSon } from './reglages-ecran.js?v=1'; import { proposerRevue } from './idees.js?v=3';
 Object.assign(PAGES6, PAGES7); // lot 7 : Idées (revue du mois, IDE1) et Réglages (ECR20), rangées avec les pages du lot 6
@@ -126,7 +126,7 @@ const rdv = (e) => `<li class="rdv"><span class="h">${e.journee ? 'Journée' : e
 const questionHTML = (q) => {
   const origine = [q.qui ? `De ${q.qui}` : 'Question de Mon QG', q.objet ? `« ${q.objet} »` : '', q.quand ? `le ${q.quand}` : ''].filter(Boolean).join(' · ');
   const eff = [q.oui ? `<b>${esc(q.choix_oui || 'Oui')}</b> : ${esc(q.oui)}` : '', q.non && q.choix_non ? `<b>${esc(q.choix_non)}</b> : ${esc(q.non)}` : ''].filter(Boolean).join('<br>');
-  return `<div class="question" data-q="${esc(q.id)}"><p class="qo">${esc(origine)}</p><p class="qt">${esc(q.titre || q.texte)}</p>${q.sous ? `<p class="qs">${esc(q.sous)}</p>` : ''}${eff ? `<p class="qe">${eff}</p>` : ''}${lienQuestion(q)}<div class="choix">${(q.choix || ['Oui', 'Non']).map((c) => `<button data-choix="${esc(c)}">${esc(c)}</button>`).join('')}</div><button class="pas-claire" data-choix="pas claire">Question pas claire</button></div>`; // QUE4 (08/12) : facultatif, la question est retirée et réécrite
+  return `<div class="question" data-q="${esc(q.id)}"><p class="qo">${esc(origine)}</p><p class="qt">${esc(q.titre || q.texte)}</p>${q.sous ? `<p class="qs">${esc(q.sous)}</p>` : ''}${q.avertissement ? `<p class="qs">${esc(q.avertissement)}</p>` : ''}${eff ? `<p class="qe">${eff}</p>` : ''}${lienQuestion(q)}<div class="choix">${(q.choix || ['Oui', 'Non']).map((c) => `<button data-choix="${esc(c)}">${esc(c)}</button>`).join('')}</div><button class="pas-claire" data-choix="pas claire">Question pas claire</button></div>`; // QUE4 (08/12) : facultatif, la question est retirée et réécrite
 };
 const questions = (qs, enPlus) => qs.slice(0, 1).map(questionHTML).join('')
   + (enPlus ? `<p class="vide-l">${enPlus} autre${enPlus > 1 ? 's' : ''} en attente : la suivante viendra après ta réponse</p>` : '');
