@@ -71,3 +71,51 @@ test('import : pas encore de dossier de lots = rien à faire, sans erreur', asyn
   try { assert.deepEqual(await importerScans({ at: 'T', fin: Date.now() + 9000, lire: async () => [], ecrire: async () => 0 }), { lots: 0 }); }
   finally { globalThis.fetch = vraiFetch; }
 });
+
+// C93 (09/12/2026) : un lot trop gros pour le temps donné était relu EN ENTIER à chaque passage, jamais fini : « suite » restait
+// vrai, memoire.yml rappelait 25 fois (18 min toutes les 3 h). Il avance maintenant par morceaux et reprend où il s'était arrêté.
+test('C93 : lot coupé par le temps : ce qui est lu est écrit, le lot est réécrit avec le reste seulement, fini au passage suivant', async () => {
+  let contenu = { version: 1, elements: [{ chemin: 'A/b.pdf', texte: 'Contrat numéro un assez long' }, { chemin: 'A/inconnu.pdf', texte: 'texte suffisamment long ici' }, { chemin: 'A/c.pdf', texte: 'Contrat numéro trois assez long' }] };
+  const appels = [];
+  const vraiFetch = globalThis.fetch, vraiNow = Date.now;
+  let t = 0;
+  globalThis.fetch = /** @type {any} */ (async (url, o = {}) => {
+    appels.push([String(url), o.method || 'GET', o.body || null]);
+    if (String(url).includes(':/children')) return new Response(JSON.stringify({ value: [{ id: 'L1', name: 'lot-1.json', file: {} }] }));
+    if (String(url).endsWith('/items/L1/content') && !o.method) return new Response(JSON.stringify(contenu));
+    if (String(url).endsWith('/items/L1/content') && o.method === 'PUT') { contenu = JSON.parse(o.body); return new Response('{}'); }
+    if (o.method === 'PATCH' || o.method === 'PUT') return new Response('{}');
+    return new Response('', { status: 500 });
+  });
+  const ecrits = [];
+  const o = { at: 'T', fin: 10000, jour: '2026-12-09', ecrire: async (l) => { ecrits.push(...l.map((x) => x.id)); return l.length; },
+    lire: async (q) => { t += 5000; const d = decodeURIComponent(q); return d.includes('"b.pdf"') ? [{ id: 'fichier:B' }] : d.includes('"c.pdf"') ? [{ id: 'fichier:C' }] : []; } };
+  try {
+    Date.now = () => t;
+    const st1 = await importerScans(o);
+    assert.equal(st1.suite, true); assert.equal(st1.morceaux, 1); assert.equal(st1.lots, 0);
+    assert.deepEqual(ecrits, ['fichier:B'], 'le morceau lu est écrit tout de suite');
+    assert.deepEqual(contenu.elements.map((e) => e.chemin), ['A/c.pdf'], 'le lot ne garde que ce qui reste à lire');
+    assert.deepEqual(contenu.restes.map((e) => e.chemin), ['A/inconnu.pdf'], 'fichier inconnu gardé pour la fin');
+    assert.ok(!appels.some((a) => a[1] === 'PATCH'), 'pas encore « fait »');
+    t = 0;
+    const st2 = await importerScans(o);
+    assert.equal(st2.lots, 1); assert.ok(!st2.suite);
+    assert.deepEqual(ecrits, ['fichier:B', 'fichier:C'], 'chaque fichier écrit une seule fois');
+    assert.equal(st2.sans_fichier, 1);
+    const reste = appels.find((a) => a[1] === 'PUT' && decodeURIComponent(a[0]).includes('lot-1-reste.json'));
+    assert.deepEqual(JSON.parse(reste[2]).elements.map((e) => e.chemin), ['A/inconnu.pdf'], 'restes des morceaux précédents mis de côté');
+    // toujours au moins un élément lu, même si le temps est déjà presque passé : le lot finit toujours par avancer
+    contenu = { version: 1, elements: [{ chemin: 'A/b.pdf', texte: 'Contrat numéro un assez long' }, { chemin: 'A/c.pdf', texte: 'Contrat numéro trois assez long' }] };
+    t = 6500;
+    const st3 = await importerScans(o);
+    assert.equal(st3.morceaux, 1); assert.deepEqual(contenu.elements.map((e) => e.chemin), ['A/c.pdf']);
+  } finally { globalThis.fetch = vraiFetch; Date.now = vraiNow; }
+});
+
+test('C93 : la synchro laisse aux mails au moins les deux tiers du temps (OneDrive et ses lots ne les affament plus)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const s = readFileSync(new URL('../api/_souvenirs.js', import.meta.url), 'utf8');
+  assert.match(s, /p === 'onedrive' && parties\.includes\('mails'\) \? Math\.min\(fin, Date\.now\(\) \+ budgetMs \/ 3\)/);
+  assert.match(s, /etatEcrire\('synchro', \{[^}]*quand: new Date\(\)\.toISOString\(\)/, 'heure du dernier passage notée (MES4)');
+});

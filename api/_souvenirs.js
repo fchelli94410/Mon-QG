@@ -516,13 +516,13 @@ export async function synchroniser({ budgetMs = 45000, parties = ['notion', 'mai
   const ordre = ['notion', 'onedrive', 'mails'].filter((p) => parties.includes(p));
   for (const p of ordre) {
     if (Date.now() > fin) { suite = true; break; }
-    const finEtape = p === 'mails' && parties.includes('notion') ? fin - 8000 : fin;
+    const finEtape = p === 'mails' && parties.includes('notion') ? fin - 8000 : p === 'onedrive' && parties.includes('mails') ? Math.min(fin, Date.now() + budgetMs / 3) : fin; // C93 : OneDrive (lots des scans) n'affame plus les mails
     try { if (await etapes[p](finEtape, stats)) suite = true; } catch (e) { stats[p + '_erreur'] = String(e.message || e).slice(0, 200); console.warn('mémoire', p, e.message); }
   }
   // 26/11 : 130 coupures « 60 s dépassées » en 7 jours : la liaison partait même à 1 s de la fin du budget
   if (Date.now() < fin - 8000 && parties.includes('notion')) { try { stats.relies = await relierRecents(); } catch (e) { stats.relier_erreur = e.message; } }
   if (REFUS.n) { stats.lignes_refusees = REFUS.n; stats.refus_exemple = REFUS.erreur; } await garderRefus(essais, stats); await etatEcrire('verrou', {});
-  if (parties.length === 3) await etatEcrire('synchro', { ...stats, retard: suite, duree_s: Math.round((Date.now() - debut) / 1000) }).catch(() => {});
+  if (parties.length === 3) await etatEcrire('synchro', { ...stats, retard: suite, duree_s: Math.round((Date.now() - debut) / 1000), quand: new Date().toISOString() /* C93 : lu par MES4 */ }).catch(() => {});
   return { ok: true, suite, ...stats, duree_s: Math.round((Date.now() - debut) / 1000) };
 }
 

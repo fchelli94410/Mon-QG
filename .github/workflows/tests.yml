@@ -1,6 +1,6 @@
 # Tests à chaque mise en ligne (04/12/2026, étude des bonnes pratiques) : un push sur main lance npm test.
 # Avant, les tests ne tournaient qu'à la main et la nuit (maintenance.yml) : une erreur poussée le matin restait en ligne
-# jusqu'à la nuit. Coût : environ 2 minutes GitHub par push sur main (offre gratuite, 2 000 min/mois).
+# jusqu'à la nuit. Coût : environ 2 minutes GitHub par push sur main (offre GitHub Pro : 3 000 min/mois comprises, cible 2 400, C93).
 name: Tests à la mise en ligne
 on:
   # 07/12 : plus de lancement à chaque push sur main (doublon avec « Recette », qui a déjà passé les mêmes tests juste avant). Franck a validé. Reste lançable à la main.

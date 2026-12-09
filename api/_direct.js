@@ -71,7 +71,18 @@ async function cleGithub(kid) {
   return jwk ? crypto.createPublicKey({ key: jwk, format: 'jwk' }) : null;
 }
 const b64url = (s) => Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+// C93 (09/12, offre gratuite) : la mémoire, la fermeture des attentes et les compteurs de la nuit passent par les crons Vercel
+// (gratuits) au lieu de GitHub. Seulement ces trois appels, seulement avec le secret que Vercel envoie (CRON_SECRET) : aucun repli
+// sur le seul nom du client (falsifiable) pour des réponses qui lisent la base.
+export const OPS_CRON = ['memoire', 'attentes', 'garde:mesures'];
+export function vientDuCron(req) {
+  const s = String(process.env.CRON_SECRET || '').trim();
+  if (s.length < 16 || String((req && req.headers && req.headers.authorization) || '') !== 'Bearer ' + s) return false;
+  const u = new URL((req && req.url) || '/', 'http://x').searchParams, op = String(u.get('op') || '');
+  return OPS_CRON.includes(op === 'garde' ? 'garde:' + u.get('quoi') : op);
+}
 export async function vientDeGithub(req) {
+  if (vientDuCron(req)) return true;
   try {
     const t = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
     const [h, p, s] = t.split('.');

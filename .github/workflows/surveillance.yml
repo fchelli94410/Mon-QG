@@ -1,44 +1,19 @@
 name: Surveillance (robots et mise en ligne)
 # 04/12 (bonnes pratiques 6.3 et 5.4) : un robot qui échoue, ou l'appli qui ne répond plus juste après une mise en ligne,
 # devient une tâche du jour pour Franck (« le faire réparer par Claude »), une seule par robot et par jour.
-# 07/12 : 2000 minutes gratuites épuisées le 7 du mois (331 passages de surveillance en 7 jours, un après chaque robot) : la mémoire
-# (prévient elle-même, voir memoire.yml) ne déclenche plus la surveillance.
+# C93 (09/12, offre gratuite : 3 000 min/mois avec GitHub Pro, cible 2 400) : ce robot coûtait ~5 000 min/mois (un job d'au moins
+# 1 min à la fin de CHAQUE robot, et à chaque mise en ligne). Les robots sont maintenant lus par le serveur, à chaque passage du
+# tri (api/_orga_robots.js › robotsGithub : rouge = alerte à son nom, vert = alerte fermée), sans aucune minute GitHub.
+# Reste ici le seul contrôle après une mise en ligne en production : un job court.
 on:
-  workflow_run:
-    workflows: ['Tri des mails', 'Maintenance Mon QG', 'Point LMNP', 'Pointage bancaire LMNP', 'Robots des sites LMNP', 'Robot OHM Énergie', 'Tests à la mise en ligne', 'Sauvegarde de la base', 'Contrôles de nuit', 'Recette (tests avant mise en ligne)', 'Fiches des pièces (lecture du contenu)', 'Bilan de nuit (compteur des 30 nuits)', 'Taux moyens BCE (janvier)']
-    types: [completed]
   deployment_status:
 permissions:
   id-token: write
   contents: read
 jobs:
-  robot:
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Prévenir l’utilisateur
-        env:
-          ROBOT: ${{ github.event.workflow_run.name }}
-          LIEN: ${{ github.event.workflow_run.html_url }}
-        run: |
-          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-          curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=alerte" --data-urlencode "robot=$ROBOT" --data-urlencode "lien=$LIEN"
-  retabli:
-    # 04/12 : un passage réussi ferme l'alerte « en panne » de ce robot (sinon elle restait à l'accueil)
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Fermer l'alerte du robot
-        env:
-          ROBOT: ${{ github.event.workflow_run.name }}
-        run: |
-          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-          curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=retabli" --data-urlencode "robot=$ROBOT" || true
   mise-en-ligne:
-    # après la mise en ligne Vercel (événement de déploiement), ou à défaut 3 min après les tests d'un push sur main
-    if: (github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production') || (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Tests à la mise en ligne' && github.event.workflow_run.conclusion == 'success')
+    # après la mise en ligne Vercel en production (un job sauté par « if » ne coûte aucune minute : les aperçus ne comptent pas)
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
     runs-on: ubuntu-latest
     # 07/12 (3e relecture) : jamais deux contrôles après mise en ligne en même temps (deux mises en ligne rapprochées)
     concurrency:
@@ -50,7 +25,6 @@ jobs:
     steps:
       - name: Vérifier l'appli en ligne
         run: |
-          [ "${{ github.event_name }}" = "workflow_run" ] && sleep 180
           ok=1
           verifier() { c=$(curl -s -o /tmp/r -w '%{http_code}' --max-time 30 "https://mon-qg.vercel.app$1"); echo "$1 → $c"; echo "$c" | grep -Eq "^($2)$" || ok=0; }
           for essai in 1 2 3; do
@@ -78,5 +52,5 @@ jobs:
             echo "contrôle raté :$RATES"
           fi
           JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-          curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=alerte" --data-urlencode "robot=Appli en ligne (après mise en ligne)" --data-urlencode "lien=${{ github.event.deployment_status.target_url || github.event.workflow_run.html_url }}" || true
+          curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=alerte" --data-urlencode "robot=Appli en ligne (après mise en ligne)" --data-urlencode "lien=${{ github.event.deployment_status.target_url }}" || true
           exit 1

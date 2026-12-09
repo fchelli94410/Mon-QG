@@ -1,11 +1,11 @@
 name: Mémoire totale (mails, Notion, OneDrive)
-# 17/11 : copie cherchable de tout. 08/12 (G58) : toutes les 3 h de 0 h à 21 h UTC, heures lues dans config/organisation.json › robots (toutes les 10 min épuisait les 2 000 minutes gratuites de GitHub ; aucun paiement en plus). Tant qu'il reste du retard (premier remplissage),
-# on rappelle tout de suite, jusqu'à 25 fois par passage.
+# 17/11 : copie cherchable de tout. 08/12 (G58) : toutes les 3 h. C93 (09/12, offre gratuite : 3 000 min/mois avec GitHub Pro, cible
+# 2 400) : les passages programmés sont faits par les crons Vercel (vercel.json, heures de config/organisation.json › robots), gratuits ;
+# ce robot ne se lance plus qu'à la main (rattrapage). Avant : jusqu'à 25 rappels de suite (~18 min, 19 min facturées toutes les 3 h)
+# tant qu'un lot de scans trop gros n'était jamais fini (api/_scans.js, corrigé : il avance par morceaux). Maintenant 3 rappels au plus.
 # Audit 04/12 (M14) : les journaux de GitHub n'affichent plus la réponse entière (elle pouvait contenir du texte de mails ou de
 # documents) : seulement les compteurs, et le NOM des erreurs (jamais leur détail).
 on:
-  schedule:
-    - cron: '7 0-21/3 * * *' # 08/12 (G58) : toutes les 3 h de 0 h à 21 h UTC ; le passage de 0 h (7 h en Thaïlande) prépare les relances du jour
   workflow_dispatch:
 permissions:
   id-token: write
@@ -16,12 +16,12 @@ concurrency:
 jobs:
   synchro:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 8
     steps:
       - name: Mettre la mémoire à jour
         run: |
           COMPTEURS='{ok, suite, deja_en_cours, duree_s, notion, documents, mails, relies, lignes_refusees, scans: (if (.scans|type)=="object" then (.scans|{lots, textes, sans_fichier, suite, erreur: (if .erreur then "oui" else null end)}) else null end), erreurs: [to_entries[] | select(.key|test("erreur")) | .key]}'
-          for i in $(seq 1 25); do
+          for i in $(seq 1 3); do
             JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
             R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=memoire" || echo '{}')
             echo "$i : $(echo "$R" | jq -c "$COMPTEURS" 2>/dev/null || echo 'réponse illisible')"

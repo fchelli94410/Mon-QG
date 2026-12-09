@@ -137,6 +137,8 @@ test('MES2 : 31 nuits inventées → 30 jours gardés, le 31e efface le 1er, lis
   const y = readFileSync(new URL('../.github/workflows/memoire.yml', import.meta.url), 'utf8');
   assert.match(y, /op=garde&quoi=mesures/);
   assert.match(y, /-lt 21 \]/, 'au dernier passage du jour (21 h UTC)');
+  // C93 (09/12, offre gratuite) : chaque nuit par un cron Vercel (memoire.yml ne se lance plus qu'à la main)
+  assert.ok(JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')).crons.some((c) => c.path === '/api/home?op=garde&quoi=mesures' && c.schedule === '37 21 * * *'));
   assert.match(readFileSync(new URL('../api/home.js', import.meta.url), 'utf8'), /u\.get\('quoi'\) === 'mesures' \? await \(await import\('\.\/_mesures\.js'\)\)\.mesuresServeur\(\)/);
 });
 

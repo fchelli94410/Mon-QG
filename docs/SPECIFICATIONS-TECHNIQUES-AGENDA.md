@@ -31,7 +31,7 @@ Hors périmètre, jamais modifiés : les fichiers compta (`api/_lmnp*`, `api/_co
    d'Outlook (récupérable) seulement 5 choses, dont 2 que tu as déjà accordées. **Ta signature vaut accord pour les 3
    autres** : copies en double d'un mail déjà archivé, dossiers de mails vides, et rendez-vous posés par Mon QG quand tu
    touches « Annuler ». Un test refuse toute autre suppression.
-6. **Coûts** : rien de payant n'est ajouté ; environ 150 minutes de robot de plus par mois, sur 2 000 gratuites (on en
+6. **Coûts** : rien de payant n'est ajouté ; environ 150 minutes de robot de plus par mois, sur 3 000 comprises (GitHub Pro ; « 2 000 » était l'offre GitHub Free, corrigé par C93) (on en
    use environ 850). **Avant le code**, tu ouvres une fois la page de facturation Google et celle de Supabase dans le
    navigateur de l'appli, connecté, et je lis (§ 10).
 7. **Risque** : le 1er lot (19/12) est chargé (relances, questions, micro, migration, jours fériés). S'il ne tient pas,
@@ -51,7 +51,7 @@ Signature de Franck : « Validé », le 07/12/2026.
 | Questions | `api/_coeur/guichet.js` (guichet unique, QA) | rien d'autre n'écrit dans `qg_questions` (`tests/guichet.test.js`) |
 | Mails | `api/_tri.js`, `api/_tri_boite.js`, `api/_tri_envois.js`, `api/_fermeture.js`, Microsoft Graph | brouillons seulement, Century Gothic 12 (`api/_coeur/relanceBrouillon.js`) |
 | Agenda | `api/_rappels.js`, `api/_rdvmail.js`, `api/_coeur/api.js` (Graph) | vrais rendez-vous seulement (AGE1) |
-| Robots | `.github/workflows/tri-mails.yml`, `memoire.yml`, `maintenance.yml` | 2 000 minutes gratuites par mois ; un passage à la fois (verrou en base) |
+| Robots | `.github/workflows/tri-mails.yml`, `memoire.yml`, `maintenance.yml` | 3 000 minutes comprises par mois (GitHub Pro), cible 2 400 (C93) ; tri et mémoire par les crons Vercel depuis C93 ; un passage à la fois (verrou en base) |
 | Mise en ligne | branche `claude/refonte-agenda` → `git push origin HEAD:recette`, jamais `main` | un lot = une mise en ligne, `npm test` vert avant |
 
 **Taille des fichiers** (`tests/garde-fous.test.js:83`) : `api/home.js` (836 lignes, plafond 840) et

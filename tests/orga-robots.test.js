@@ -11,30 +11,76 @@ const ROBOTS = JSON.parse(lire('config/organisation.json')).robots;
 const crons = (y) => [...y.matchAll(/^\s*- cron: '([^']+)'/gm)].map((m) => m[1]);
 const entete = (y) => y.split('\n').filter((l) => l.startsWith('#')).join(' ');
 
-test('MAI3 : chaque robot prévu passe exactement aux heures de config/organisation.json', () => {
+// C93 (09/12/2026, offre gratuite GitHub) : les passages programmés du tri, de la mémoire et de la fermeture des attentes sont des
+// crons Vercel (gratuits) : une entrée par heure dans vercel.json (Hobby : chaque entrée une fois par jour au plus, à ± 59 min).
+const VERCEL = JSON.parse(lire('vercel.json'));
+const CHEMINS = { tri: '/api/tri?passage=robot&h=', memoire: '/api/home?op=memoire&h=', attentes: '/api/home?op=attentes&h=' };
+const heuresDe = (cron) => {
+  const [min, h] = cron.split(' ');
+  const [de, a] = h.split('/')[0].split('-').map(Number), pas = Number(h.split('/')[1]);
+  const out = []; for (let x = de; x <= a; x += pas) out.push(x);
+  return { min, heures: out };
+};
+
+test('MAI3 : chaque robot prévu passe exactement aux heures de config/organisation.json (crons Vercel, C93)', () => {
   const noms = Object.keys(ROBOTS).filter((k) => !k.startsWith('_'));
-  assert.deepEqual(noms.sort(), ['memoire.yml', 'tri-mails.yml']);
-  for (const n of noms) assert.deepEqual(crons(lire('.github/workflows/' + n)), [ROBOTS[n]], n);
-});
-
-test('MAI3 : le tri couvre le matin en Thaïlande (passage à 0 h UTC = 7 h à Bangkok), le jour reste celui de Paris (G58)', () => {
-  for (const n of ['tri-mails.yml', 'memoire.yml']) {
-    const heures = ROBOTS[n].split(' ')[1];
-    assert.match(heures, /^0-\d+\/3$/, n + ' : premier passage à 0 h UTC, puis toutes les 3 h');
+  assert.deepEqual(noms.sort(), ['attentes', 'memoire', 'tri']);
+  for (const n of noms) {
+    const { min, heures } = heuresDe(ROBOTS[n]);
+    const crons = VERCEL.crons.filter((c) => c.path.startsWith(CHEMINS[n]));
+    assert.deepEqual(crons.map((c) => [c.path, c.schedule]), heures.map((h) => [CHEMINS[n] + h, `${min} ${h} * * *`]), n);
   }
+  // plus aucun passage programmé de ces robots sur GitHub (secours à la main seulement)
+  for (const y of ['tri-mails.yml', 'memoire.yml']) assert.deepEqual(crons(lire('.github/workflows/' + y)), [], y);
+  // Hobby : chaque entrée une fois par jour (sinon la mise en ligne échoue), 100 entrées au plus
+  assert.ok(VERCEL.crons.length <= 100);
+  for (const c of VERCEL.crons) assert.match(c.schedule, /^\d{1,2} \d{1,2} \* \* \*$/, c.path);
+  // les compteurs de la nuit (MES2) : une entrée à 21 h UTC
+  assert.ok(VERCEL.crons.some((c) => c.path === '/api/home?op=garde&quoi=mesures' && / 21 \* \* \*$/.test(c.schedule)));
 });
 
-test('MAI2 : l’en-tête de tri-mails.yml dit les mêmes heures que sa ligne cron', () => {
+test('MAI3 : le tri couvre le matin en Thaïlande (passage à 0 h UTC = 7 h à Bangkok), la mémoire finit avant, le jour reste celui de Paris (G58)', () => {
+  assert.equal(heuresDe(ROBOTS.tri).heures[0], 0, 'tri : premier passage à 0 h UTC, puis toutes les 3 h');
+  // C93 : un cron Vercel Hobby part jusqu'à 59 min après l'heure : la mémoire passe à 23 h UTC (au plus tard 6 h 59 à Bangkok)
+  const mem = heuresDe(ROBOTS.memoire).heures;
+  assert.ok(mem.includes(23) && !mem.includes(0), 'mémoire à 23 h UTC');
+  assert.equal(mem.length, 8, 'toujours toutes les 3 h');
+});
+
+test('MAI2 : l’en-tête de tri-mails.yml dit les mêmes heures que les réglages', () => {
   const y = lire('.github/workflows/tri-mails.yml');
   const e = entete(y);
   assert.doesNotMatch(e, /30 minutes|7 h à 23 h/, 'ancien horaire dans l’en-tête');
-  const [min, h] = crons(y)[0].split(' ');
+  const [min, h] = ROBOTS.tri.split(' ');
   const [de, a] = h.split('/')[0].split('-').map(Number);
   const pas = Number(h.split('/')[1]);
   const passages = Math.floor((a - de) / pas) + 1;
   assert.match(e, new RegExp(`\\b${passages} passages\\b`), 'nombre de passages par jour');
   assert.match(e, new RegExp(`toutes les ${pas} h de ${de} h à ${a} h UTC`), 'plage et pas');
+  assert.match(e, /crons Vercel/, 'dit qui lance les passages');
   assert.equal(min, '5');
+});
+
+test('C93 : seuls les crons Vercel avec le secret de Vercel (CRON_SECRET) passent, et seulement pour la mémoire, les attentes et les compteurs', async () => {
+  const { vientDuCron, vientDeGithub } = await import('../api/_direct.js');
+  const avant = process.env.CRON_SECRET;
+  const req = (url, auth, ua = 'vercel-cron/1.0') => ({ url, headers: { authorization: auth, 'user-agent': ua } });
+  try {
+    process.env.CRON_SECRET = 'secret-de-test-' + 'assez-long';
+    const bon = 'Bearer ' + process.env.CRON_SECRET;
+    assert.equal(vientDuCron(req('/api/home?op=memoire&h=2', bon)), true);
+    assert.equal(vientDuCron(req('/api/home?op=attentes&h=2', bon)), true);
+    assert.equal(vientDuCron(req('/api/home?op=garde&quoi=mesures', bon)), true);
+    assert.equal(await vientDeGithub(req('/api/home?op=memoire', bon)), true);
+    for (const u of ['/api/home?op=garde&quoi=export&table=qg_memoire', '/api/home?op=garde&quoi=alerte', '/api/home?op=lmnp-identifiants', '/api/home?op=sites'])
+      assert.equal(vientDuCron(req(u, bon)), false, u);
+    assert.equal(vientDuCron(req('/api/home?op=memoire', 'Bearer faux')), false, 'mauvais secret');
+    assert.equal(vientDuCron(req('/api/home?op=memoire', undefined)), false, 'le nom du client seul ne suffit jamais');
+    process.env.CRON_SECRET = 'court';
+    assert.equal(vientDuCron(req('/api/home?op=memoire', 'Bearer court')), false, 'secret trop court (moins de 16 caractères) refusé');
+    delete process.env.CRON_SECRET;
+    assert.equal(vientDuCron(req('/api/home?op=memoire', 'Bearer ')), false, 'sans secret réglé : refusé');
+  } finally { if (avant === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = avant; }
 });
 
 // ---------- MES4 (cahier agenda ; spec technique § 9 ; plan de tests § 4.2) ----------
@@ -81,22 +127,51 @@ function faux({ tri = 'success', memoire = 'success', copie = 'success', panne =
 }
 const nuitOk = { quand: new Date(T0 - 11 * 3600e3).toISOString(), statut: 'OK' };
 
-test('MES4 : état des 4 robots lu (GitHub + passages notés par le serveur) ; rouge, vert, inconnu', async () => {
-  const ok = await lireRobots({ gh: faux(), nuit: nuitOk, tri: { statut: 'OK' }, maintenant: T0 });
+// C93 : tri et mémoire lancés par les crons Vercel : leur état est celui noté par le serveur (tri:dernier, synchro)
+const triOk = { quand: new Date(T0 - 3600e3).toISOString(), statut: 'OK', ok_le: new Date(T0 - 3600e3).toISOString() };
+const memOk = { quand: new Date(T0 - 3600e3).toISOString() };
+
+test('MES4 : état des 4 robots lu (passages notés par le serveur + GitHub pour la copie) ; rouge, vert, inconnu', async () => {
+  const ok = await lireRobots({ gh: faux(), nuit: nuitOk, tri: triOk, synchro: memOk, maintenant: T0 });
   assert.deepEqual(ok.map((r) => [r.id, r.etat]), [['tri', 'ok'], ['memoire', 'ok'], ['nuit', 'ok'], ['copie', 'ok']]);
-  const ko = await lireRobots({ gh: faux({ tri: 'failure', copie: 'failure' }), nuit: { quand: nuitOk.quand, statut: 'Raté' }, maintenant: T0 });
+  const ko = await lireRobots({ gh: faux({ copie: 'failure' }), tri: { ...triOk, statut: 'Raté' }, synchro: memOk, nuit: { quand: nuitOk.quand, statut: 'Raté' }, maintenant: T0 });
   assert.deepEqual(ko.map((r) => [r.id, r.etat]), [['tri', 'rouge'], ['memoire', 'ok'], ['nuit', 'rouge'], ['copie', 'rouge']]);
-  const serveur = await lireRobots({ gh: faux(), nuit: nuitOk, tri: { quand: new Date(T0).toISOString(), statut: 'Raté' }, maintenant: T0 });
-  assert.equal(serveur[0].etat, 'rouge', 'tri raté sur le serveur alors que le robot GitHub est vert');
-  const vieilleNuit = await lireRobots({ gh: faux(), nuit: { quand: new Date(T0 - 30 * 3600e3).toISOString(), statut: 'OK' }, maintenant: T0 });
+  const vieuxTri = await lireRobots({ gh: faux(), nuit: nuitOk, tri: { ...triOk, quand: new Date(T0 - 9 * 3600e3).toISOString() }, synchro: memOk, maintenant: T0 });
+  assert.equal(vieuxTri[0].etat, 'rouge', 'tri sans passage depuis plus de 8 h');
+  const vieilleNuit = await lireRobots({ gh: faux(), nuit: { quand: new Date(T0 - 30 * 3600e3).toISOString(), statut: 'OK' }, tri: triOk, synchro: memOk, maintenant: T0 });
   assert.equal(vieilleNuit[2].etat, 'rouge');
-  const sansGithub = await lireRobots({ gh: faux({ panne: true }), nuit: nuitOk, maintenant: T0 });
-  assert.deepEqual(sansGithub.map((r) => r.etat), ['inconnu', 'inconnu', 'ok', 'inconnu'], 'GitHub illisible = inconnu, jamais vert');
+  const sansGithub = await lireRobots({ gh: faux({ panne: true }), nuit: nuitOk, tri: triOk, synchro: memOk, maintenant: T0 });
+  assert.deepEqual(sansGithub.map((r) => r.etat), ['ok', 'ok', 'ok', 'inconnu'], 'GitHub illisible = inconnu, jamais vert');
+  const rien = await lireRobots({ gh: faux(), nuit: nuitOk, maintenant: T0 });
+  assert.deepEqual(rien.slice(0, 2).map((r) => r.etat), ['inconnu', 'inconnu'], 'aucun passage noté = inconnu');
+});
+
+test('C93 : tous les robots GitHub lus en une seule lecture ; rouge = alerte à son nom (une fois), vert = alerte fermée ; mémoire et tri à part', async () => {
+  const { robotsGithub, GITHUB_A_PART } = await import('../api/_orga_robots.js');
+  const r = (name, conclusion, h, path = '.github/workflows/' + name + '.yml', id = name) => ({ name, workflow_id: id, path, status: 'completed', conclusion, created_at: new Date(T0 - h * 3600e3).toISOString(), html_url: 'https://exemple.test/' + name });
+  const runs = [r('Robot A', 'failure', 1), r('Robot A', 'success', 5), r('Robot B', 'success', 2), r('Robot B', 'cancelled', 1), r('Robot C', 'skipped', 1),
+    r('Mémoire', 'failure', 1, GITHUB_A_PART[1]), r('Surveillance', 'failure', 1, GITHUB_A_PART[0])];
+  assert.deepEqual(robotsGithub(runs).map((x) => [x.nom, x.etat]), [['Robot A', 'rouge'], ['Robot B', 'ok']], 'le dernier passage compte ; annulé ou sauté ignoré ; robots à part exclus');
+  let vus = runs;
+  const gh = async (url) => (url.startsWith('/actions/runs?') ? (assert.match(url, /status=completed&created=%3E%3D2026-12-08$/), { workflow_runs: vus }) : faux()(url));
+  const base = baseMemoire(); base.kv.set('tri:nuit', nuitOk); base.kv.set('tri:dernier', triOk); base.kv.set('synchro', memOk);
+  const alertes = [], retablis = [];
+  const o = (i) => ({ base, gh, alerter: async (x) => { alertes.push(x.robot); return { ok: true }; }, retablir: async (x) => { retablis.push(x.robot); return { ok: true }; }, maintenant: T0 + i * 60e3 });
+  await surveillerRobots(o(0));
+  assert.deepEqual(alertes, ['Robot A']);
+  assert.deepEqual(retablis, ['Robot B'], 'vu vert la première fois : l’alerte que surveillance.yml avait pu ouvrir est fermée');
+  await surveillerRobots(o(1)); await surveillerRobots(o(2));
+  assert.deepEqual(alertes, ['Robot A'], 'une seule alerte tant qu’il reste rouge'); assert.deepEqual(retablis, ['Robot B']);
+  vus = [r('Robot A', 'success', 0), ...runs];
+  await surveillerRobots(o(3));
+  assert.deepEqual(retablis, ['Robot B', 'Robot A'], 'repassé vert : alerte fermée');
+  assert.ok(base.kv.get('robots:etat').rouges_du_jour.includes('Robot A'), 'T7 compte le robot rouge du jour');
 });
 
 test('MES4 : à chaque passage du tri, l’état est gardé (rouges du jour pour T7) ; le rangement de nuit rouge devient une alerte le jour même', async () => {
   const base = baseMemoire();
   base.kv.set('tri:nuit', { quand: new Date(T0 - 2 * 3600e3).toISOString(), statut: 'Raté' });
+  base.kv.set('tri:dernier', triOk); base.kv.set('synchro', memOk);
   const alertes = [], retablis = [];
   const e = await surveillerRobots({ base, gh: faux({ copie: 'failure' }), alerter: async (o) => alertes.push(o.robot), retablir: async (o) => retablis.push(o.robot), maintenant: T0 });
   assert.deepEqual(e.rouges_du_jour.sort(), ['Copie de la sauvegarde', 'Rangement de nuit des mails']);
@@ -191,17 +266,19 @@ test('MES4 : un passage robot du tri terminé « OK » (même lent) ferme l’al
   assert.match(lire('.github/workflows/tri-mails.yml'), /if: success\(\) && steps\.tri\.outputs\.reussi == '1'[\s\S]*quoi=retabli/);
 });
 
-test('MES4 (C86) : un robot GitHub arrêté (mémoire sans passage depuis plus de 8 h, copie depuis plus de 30 h) est rouge, prévenu ici une fois, fermé quand il repasse', async () => {
+test('MES4 (C86, C93) : un robot arrêté (mémoire sans passage depuis plus de 8 h, copie depuis plus de 30 h) est rouge, prévenu ici une fois, fermé quand il repasse', async () => {
   const { lectureRobots } = await import('../api/_orga_robots.js');
-  let memH = 9, copieH = 8;
+  let copieH = 8;
   const gh = async (url) => {
-    if (url.includes('memoire.yml')) return { workflow_runs: [run('success', 2, memH)] };
     if (url.includes('sauvegarde.yml')) return { workflow_runs: [run('success', 3, copieH)] };
     if (url.includes('/actions/runs/3/jobs')) return { jobs: [{ steps: [{ name: 'Copier les tables', conclusion: 'success' }] }] };
     return faux()(url);
   };
   const base = baseMemoire();
-  base.kv.set('tri:nuit', nuitOk);
+  base.kv.set('tri:nuit', nuitOk); base.kv.set('tri:dernier', triOk);
+  // C93 : la mémoire (cron Vercel) est jugée sur son dernier passage noté par le serveur (qg_etat « synchro »)
+  const memoireIlYA = (h) => base.kv.set('synchro', { quand: new Date(T0 - h * 3600e3).toISOString() });
+  memoireIlYA(9);
   const alertes = [], retablis = [];
   const o = (i) => ({ base, gh, alerter: async (x) => { alertes.push(x.robot); return { ok: true }; }, retablir: async (x) => { retablis.push(x.robot); }, maintenant: T0 + i * 60e3 });
   const e = await surveillerRobots(o(0));
@@ -217,16 +294,11 @@ test('MES4 (C86) : un robot GitHub arrêté (mémoire sans passage depuis plus d
   await surveillerRobots(o(6));
   assert.deepEqual(alertes, ['Mémoire et robots de nuit', 'Copie de la sauvegarde']);
   // les deux repassent : chaque alerte donnée ici est fermée ici, une fois
-  memH = 1; copieH = 2;
+  memoireIlYA(1); copieH = 2;
   for (let i = 7; i < 10; i++) await surveillerRobots(o(i));
   assert.deepEqual(retablis.sort(), ['Copie de la sauvegarde', 'Mémoire et robots de nuit']);
-  // un échec ordinaire (le robot tourne) reste prévenu par le robot lui-même, pas en double ici
-  const b2 = baseMemoire(); b2.kv.set('tri:nuit', nuitOk);
-  const a2 = [];
-  await surveillerRobots({ base: b2, gh: faux({ memoire: 'failure' }), alerter: async (x) => { a2.push(x.robot); }, retablir: async () => {}, maintenant: T0 });
-  assert.deepEqual(a2, []);
   // alerte pas donnée : « inconnu », retentée au passage suivant
-  const b3 = baseMemoire(); b3.kv.set('tri:nuit', nuitOk); memH = 9;
+  const b3 = baseMemoire(); b3.kv.set('tri:nuit', nuitOk); b3.kv.set('tri:dernier', triOk); b3.kv.set('synchro', { quand: new Date(T0 - 9 * 3600e3).toISOString() });
   let n = 0;
   const e3 = await surveillerRobots({ base: b3, gh, alerter: async () => { n++; throw new Error('journal injoignable'); }, retablir: async () => {}, maintenant: T0 });
   assert.equal(e3.robots.find((r) => r.id === 'memoire').etat, 'inconnu');
@@ -235,19 +307,15 @@ test('MES4 (C86) : un robot GitHub arrêté (mémoire sans passage depuis plus d
 });
 
 test('MES4 (relecture C86, M1) : base injoignable au moment du « rétabli » : la marque reste, l’alerte se ferme au passage suivant', async () => {
-  let memH = 9;
-  const gh = async (url) => {
-    if (url.includes('memoire.yml')) return { workflow_runs: [run('success', 2, memH)] };
-    return faux()(url);
-  };
   const base = baseMemoire();
   base.kv.set('tri:nuit', { quand: new Date(T0 - 2 * 3600e3).toISOString(), statut: 'Raté' });
+  base.kv.set('tri:dernier', triOk); base.kv.set('synchro', { quand: new Date(T0 - 9 * 3600e3).toISOString() });
   let panne = false;
   const retablis = [];
-  const o = (i) => ({ base, gh, alerter: async () => ({ ok: true }), maintenant: T0 + i * 60e3,
+  const o = (i) => ({ base, gh: faux(), alerter: async () => ({ ok: true }), maintenant: T0 + i * 60e3,
     retablir: async (x) => { if (panne) throw new Error('base injoignable'); retablis.push(x.robot); return { ok: true }; } });
   await surveillerRobots(o(0)); // mémoire arrêtée et rangement de nuit raté : les deux prévenus ici
-  memH = 1; base.kv.set('tri:nuit', { quand: new Date(T0).toISOString(), statut: 'OK' }); panne = true;
+  base.kv.set('synchro', memOk); base.kv.set('tri:nuit', { quand: new Date(T0).toISOString(), statut: 'OK' }); panne = true;
   const e1 = await surveillerRobots(o(1));
   assert.deepEqual(retablis, [], 'fermeture ratée');
   assert.equal(e1.robots.find((r) => r.id === 'memoire').alerte_ici, true, 'robot arrêté : marque gardée');

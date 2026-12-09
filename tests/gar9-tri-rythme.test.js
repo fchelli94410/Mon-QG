@@ -21,14 +21,16 @@ function heures(champ) {
 }
 const heureA = (h, fuseau, mois = '01') => Number(new Intl.DateTimeFormat('en-GB', { timeZone: fuseau, hour: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(`2026-${mois}-15T${String(h).padStart(2, '0')}:05:00Z`)).find((p) => p.type === 'hour').value);
 
-test('GAR9 critère 1 : le robot du tri passe 7 fois par jour, toutes les 3 h de 0 h à 18 h UTC (même ligne dans le robot et les réglages)', () => {
+test('GAR9 critère 1 : le tri passe 7 fois par jour, toutes les 3 h de 0 h à 18 h UTC (crons Vercel = réglages ; C93)', () => {
   const y = lire('.github/workflows/tri-mails.yml');
-  const crons = [...y.matchAll(/^\s*- cron: '([^']+)'/gm)].map((m) => m[1]);
-  assert.equal(crons.length, 1, 'une seule ligne cron');
-  assert.equal(crons[0], REGLAGES.robots['tri-mails.yml'], 'robot = réglages');
-  const [min, h, jm, mois, js] = crons[0].split(' ');
+  // C93 (09/12, offre gratuite) : les passages sont des crons Vercel (Hobby : une entrée par heure, chacune une fois par jour)
+  assert.equal([...y.matchAll(/^\s*- cron: '([^']+)'/gm)].length, 0, 'plus de passage programmé sur GitHub (secours à la main)');
+  const crons = JSON.parse(lire('vercel.json')).crons.filter((c) => c.path.startsWith('/api/tri?passage=robot&h='));
+  const [min, h, jm, mois, js] = REGLAGES.robots.tri.split(' ');
   assert.equal(min, '5'); assert.deepEqual([jm, mois, js], ['*', '*', '*'], 'tous les jours');
   const hs = heures(h);
+  assert.deepEqual(crons.map((c) => c.schedule), hs.map((x) => `5 ${x} * * *`), 'crons Vercel = réglages');
+  assert.deepEqual(crons.map((c) => c.path), hs.map((x) => '/api/tri?passage=robot&h=' + x));
   assert.equal(hs.length, 7, '7 passages par jour');
   assert.deepEqual(hs, [0, 3, 6, 9, 12, 15, 18]);
   // de 1 h à 19 h à Paris l'hiver, de 7 h à 1 h en Thaïlande (cahier GAR9)

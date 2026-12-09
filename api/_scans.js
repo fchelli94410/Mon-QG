@@ -162,14 +162,18 @@ export async function importerScans({ at, fin, lire, ecrire, jour = new Date().t
     if (!c.ok) { st.erreur = f.name + ' illisible (' + c.status + ')'; continue; }
     let lot;
     try { lot = JSON.parse(await c.text()); } catch { st.erreur = f.name + ' : pas du JSON, lot gardé'; continue; } // audit 2 (F4)
-    const lignes = [], restes = []; let ko = null;
-    for (const el of elementsDuLot(lot)) {
-      if (Date.now() > fin - 2000) break;
+    const lignes = [], restes = []; let ko = null, faits = 0;
+    const els = elementsDuLot(lot);
+    for (const el of els) {
+      if (faits && Date.now() > fin - 2000) break; // C93 : au moins un élément lu par passage
       const q = `qg_memoire?select=id,meta&source=eq.document&id=gte.fichier:&id=lt.${FIN_FICHIER}&titre=in.${dansListe(variantes(el.nom))}&meta->>dossier=in.${dansListe(variantes(el.dossier))}&limit=1`;
       let t; try { t = await lire(q); } catch (e) { ko = e; break; } // audit 2 (G2) : base illisible ≠ fichier absent
       if (t && t[0]) lignes.push(ligneScan(t[0], el, jour)); else restes.push(el);
+      faits++;
     }
-    if (Date.now() > fin - 2000) { st.suite = true; break; } // lot pas fini : relu en entier au prochain passage (écriture sans doublon)
+    // C93 (09/12) : un lot pas fini dans le temps donné n'est plus relu en entier (boucle sans fin d'un gros lot, passages de 18 min) :
+    // ce qui est lu est écrit, et le lot est réécrit avec le reste seulement ; il avance par morceaux et reprend où il s'était arrêté.
+    if (!ko && faits < els.length) { await reprendreLot(h, f, lot, lignes, restes, els.slice(faits), ecrire, refus, st); st.suite = true; break; }
     if (ko) { st.erreur = f.name + ' : base illisible (' + String((ko && ko.message) || ko).slice(0, 120) + '), lot gardé'; continue; }
     const voulues = new Set(lignes.map((x) => x.id)).size; // un même fichier deux fois dans le lot = une seule ligne écrite
     if (lignes.length) {
@@ -182,13 +186,35 @@ export async function importerScans({ at, fin, lire, ecrire, jour = new Date().t
       if (ecrites + deCote < voulues) { st.erreur = f.name + ' : ' + (voulues - ecrites) + ' ligne(s) refusée(s) par la base, lot gardé pour le prochain passage'; continue; }
       if (deCote) st.mis_de_cote = (st.mis_de_cote || 0) + deCote;
     }
-    st.sans_fichier += restes.length;
-    if (restes.length && !(await garderReste(h, f, lot, restes, st, jour))) continue;
+    const tousRestes = [...elementsDuLot(lot && lot.restes), ...restes]; // restes des morceaux précédents (C93)
+    st.sans_fichier += tousRestes.length;
+    if (tousRestes.length && !(await garderReste(h, f, lot, tousRestes, st, jour))) continue;
     const p = await fetch(`${G}/me/drive/items/${f.id}`, { method: 'PATCH', headers: { ...h, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: PREFIXE_FAIT + f.name }) });
     if (!p.ok) { st.erreur = f.name + ' : pas renommé (' + p.status + '), relu au prochain passage'; continue; }
     st.lots++;
   }
   return st;
+}
+
+/**
+ * C93 (09/12) : lot coupé par le temps. Les lignes déjà lues sont écrites (toutes prises par la base, sinon le lot reste entier) ;
+ * le lot est réécrit sous le même nom avec les éléments pas encore lus, et les fichiers inconnus déjà vus dans « restes ».
+ * Toujours au moins un élément lu par passage : le lot finit par être vidé.
+ */
+export async function reprendreLot(h, f, lot, lignes, restes, aLire, ecrire, refus, st) {
+  if (lignes.length) {
+    let ecrites = 0;
+    try { ecrites = await ecrire(lignes); } catch (e) { st.erreur = f.name + ' : écriture refusée (' + String((e && e.message) || e).slice(0, 120) + ')'; return false; }
+    st.textes += ecrites;
+    const deCote = refus ? [...new Set(lignes.map((x) => x.id))].filter((id) => refus.has(id)).length : 0;
+    if (ecrites + deCote < new Set(lignes.map((x) => x.id)).size) { st.erreur = f.name + ' : ligne(s) refusée(s), lot gardé entier'; return false; }
+  }
+  const brut = (/** @type {any} */ e) => ({ chemin: (e.dossier ? e.dossier + '/' : '') + e.nom, texte: e.texte });
+  const corps = { version: 1, ...(lot && lot.depuis ? { depuis: lot.depuis } : {}), elements: aLire.map(brut), restes: [...elementsDuLot(lot && lot.restes), ...restes].map(brut) };
+  const r = await fetch(`${G}/me/drive/items/${f.id}/content`, { method: 'PUT', headers: { ...h, 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+  if (!r.ok) { st.erreur = f.name + ' : reste du lot pas réécrit (' + r.status + '), relu au prochain passage'; return false; }
+  st.morceaux = (st.morceaux || 0) + 1;
+  return true;
 }
 
 /** Étape de la synchro OneDrive (api/_souvenirs.js) : ne la fait jamais échouer. Renvoie true s'il reste des lots. */

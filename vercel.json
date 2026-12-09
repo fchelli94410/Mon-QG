@@ -186,6 +186,102 @@
     {
       "path": "/api/tri?entretien=1",
       "schedule": "17 23 * * *"
+    },
+    {
+      "path": "/api/tri?passage=robot&h=0",
+      "schedule": "5 0 * * *"
+    },
+    {
+      "path": "/api/tri?passage=robot&h=3",
+      "schedule": "5 3 * * *"
+    },
+    {
+      "path": "/api/tri?passage=robot&h=6",
+      "schedule": "5 6 * * *"
+    },
+    {
+      "path": "/api/tri?passage=robot&h=9",
+      "schedule": "5 9 * * *"
+    },
+    {
+      "path": "/api/tri?passage=robot&h=12",
+      "schedule": "5 12 * * *"
+    },
+    {
+      "path": "/api/tri?passage=robot&h=15",
+      "schedule": "5 15 * * *"
+    },
+    {
+      "path": "/api/tri?passage=robot&h=18",
+      "schedule": "5 18 * * *"
+    },
+    {
+      "path": "/api/home?op=memoire&h=2",
+      "schedule": "7 2 * * *"
+    },
+    {
+      "path": "/api/home?op=memoire&h=5",
+      "schedule": "7 5 * * *"
+    },
+    {
+      "path": "/api/home?op=memoire&h=8",
+      "schedule": "7 8 * * *"
+    },
+    {
+      "path": "/api/home?op=memoire&h=11",
+      "schedule": "7 11 * * *"
+    },
+    {
+      "path": "/api/home?op=memoire&h=14",
+      "schedule": "7 14 * * *"
+    },
+    {
+      "path": "/api/home?op=memoire&h=17",
+      "schedule": "7 17 * * *"
+    },
+    {
+      "path": "/api/home?op=memoire&h=20",
+      "schedule": "7 20 * * *"
+    },
+    {
+      "path": "/api/home?op=memoire&h=23",
+      "schedule": "7 23 * * *"
+    },
+    {
+      "path": "/api/home?op=attentes&h=2",
+      "schedule": "37 2 * * *"
+    },
+    {
+      "path": "/api/home?op=attentes&h=5",
+      "schedule": "37 5 * * *"
+    },
+    {
+      "path": "/api/home?op=attentes&h=8",
+      "schedule": "37 8 * * *"
+    },
+    {
+      "path": "/api/home?op=attentes&h=11",
+      "schedule": "37 11 * * *"
+    },
+    {
+      "path": "/api/home?op=attentes&h=14",
+      "schedule": "37 14 * * *"
+    },
+    {
+      "path": "/api/home?op=attentes&h=17",
+      "schedule": "37 17 * * *"
+    },
+    {
+      "path": "/api/home?op=attentes&h=20",
+      "schedule": "37 20 * * *"
+    },
+    {
+      "path": "/api/home?op=attentes&h=23",
+      "schedule": "37 23 * * *"
+    },
+    {
+      "path": "/api/home?op=garde&quoi=mesures",
+      "schedule": "37 21 * * *"
     }
   ],
   "git": {

@@ -6,6 +6,9 @@
 //    inconnu » (alerte, DON1).
 //  - D1 (DON1) : « mails non lus depuis … » quand le dernier tri réussi est plus vieux que le passage prévu
 //    (config/organisation.json › robots, MAI3).
+//  - C93 (09/12, offre gratuite GitHub) : tri et mémoire lancés par les crons Vercel (heures de config/organisation.json ›
+//    robots, une entrée par heure dans vercel.json) ; surveillance.yml ne se lance plus à la fin de chaque robot : le dernier
+//    passage de CHAQUE robot GitHub est lu ici (robotsGithub), rouge = alerte « en panne » à son nom, vert = alerte fermée.
 // Aucune écriture hors de qg_etat (clés tri:dernier, tri:nuit, robots:etat) et des alertes existantes (api/_garde.js).
 import { createRequire } from 'node:module';
 import { DEPOT } from './_config.js';
@@ -16,9 +19,11 @@ export const HEURES = (() => { try { return req('../config/organisation.json').r
 const MIN = 60e3, H = 60 * MIN;
 
 /** Robots suivis (MES4). `alerteIci` : personne d'autre ne prévient (les robots GitHub préviennent eux-mêmes ou par surveillance.yml). */
+// C93 (09/12, offre gratuite) : le tri et la mémoire passent par les crons Vercel (vercel.json) ; leur état est celui noté par le
+// serveur (tri:dernier, synchro), plus les passages de GitHub (tri-mails.yml et memoire.yml ne sont plus lancés qu'à la main).
 export const ROBOTS = [
-  { id: 'tri', nom: 'Tri des mails', workflow: 'tri-mails.yml' },
-  { id: 'memoire', nom: 'Mémoire et robots de nuit', workflow: 'memoire.yml' },
+  { id: 'tri', nom: 'Tri des mails', alerteIci: true },
+  { id: 'memoire', nom: 'Mémoire et robots de nuit' },
   { id: 'nuit', nom: 'Rangement de nuit des mails', alerteIci: true },
   { id: 'copie', nom: 'Copie de la sauvegarde', workflow: 'sauvegarde.yml', etape: 'copie', etapeNom: 'Copier les tables' }
 ];
@@ -29,6 +34,26 @@ export const RETARD_GITHUB_MS = 60 * MIN; // GitHub lance souvent ses robots en 
 /** C86 (MES4) : la mémoire passe toutes les 3 h (MAI3) ; plus de 8 h sans passage = robot arrêté (GitHub coupe parfois les robots
  *  programmés), rouge et prévenu ici : un robot qui ne tourne plus ne peut pas prévenir lui-même. */
 export const MEMOIRE_MAX_MS = 8 * H;
+/** C93 : le tri passe toutes les 3 h (cron Vercel, ± 59 min) : plus de 8 h sans passage réussi = rouge. */
+export const TRI_MAX_MS = 8 * H;
+
+// ---------- C93 (09/12) : tous les robots GitHub, lus ici au lieu de surveillance.yml (un job à chaque fin de robot, ~5 000 min/mois) ----------
+// Une seule lecture : les passages terminés depuis 2 jours, le dernier de chaque robot. Le nom de l'alerte est le nom du robot
+// (« name: » du fichier), comme surveillance.yml : une alerte déjà ouverte par elle se ferme ici. Aucun nom de robot écrit ici.
+/** Robots qui préviennent eux-mêmes ou lus à part (pas d'alerte en double). */
+export const GITHUB_A_PART = ['.github/workflows/surveillance.yml', '.github/workflows/memoire.yml', '.github/workflows/tri-mails.yml'];
+/** @param {any[]} runs passages (API GitHub /actions/runs) @returns {{ id: string, nom: string, etat: 'ok'|'rouge', quand: string|null, lien: string|null }[]} */
+export function robotsGithub(runs) {
+  const parWf = new Map();
+  for (const r of runs || []) {
+    if (!r || r.status !== 'completed' || ['cancelled', 'skipped', 'neutral'].includes(r.conclusion) || GITHUB_A_PART.includes(r.path)) continue;
+    const k = String(r.workflow_id || r.name);
+    const avant = parWf.get(k);
+    if (!avant || String(r.created_at) > String(avant.created_at)) parWf.set(k, r);
+  }
+  return [...parWf.values()].filter((r) => ROUGE.has(r.conclusion) || r.conclusion === 'success').sort((a, b) => String(a.name).localeCompare(String(b.name)))
+    .map((r) => ({ id: 'gh:' + (r.workflow_id || r.name), nom: String(r.name || 'robot'), etat: ROUGE.has(r.conclusion) ? 'rouge' : 'ok', quand: r.created_at || null, lien: r.html_url || null, github: true }));
+}
 
 /**
  * Passage prévu le plus récent à `t` ou avant, pour un cron « M H1-H2/P * * * » (UTC). null si la forme n'est pas lue.
@@ -62,7 +87,7 @@ export const jourParisDe = (/** @type {number} */ t) => new Intl.DateTimeFormat(
  * @param {number} [maintenant] @param {string} [cron] heures prévues du tri
  * @returns {null | { source: 'D1', texte: string }} null = mails lus à temps
  */
-export function manqueMails(dernier, maintenant = Date.now(), cron = HEURES['tri-mails.yml']) {
+export function manqueMails(dernier, maintenant = Date.now(), cron = HEURES.tri) {
   const ok = dernier && dernier.ok_le ? Date.parse(dernier.ok_le) : NaN;
   if (Number.isNaN(ok)) return { source: 'D1', texte: 'Mails non lus : aucun tri des mails connu. Rien n’est fermé ni créé depuis les mails.' };
   const prevu = passagePrecedent(cron, maintenant - RETARD_GITHUB_MS);
@@ -106,16 +131,22 @@ export async function ghLire(url) {
 
 /**
  * Lit l'état des 4 robots (MES4). Dépendances injectables (tests).
- * @param {{ gh?: (url: string) => Promise<any>, tri?: any, nuit?: any, maintenant?: number }} [o] tri, nuit : valeurs tri:dernier et tri:nuit
+ * @param {{ gh?: (url: string) => Promise<any>, tri?: any, nuit?: any, synchro?: any, maintenant?: number }} [o] tri, nuit : valeurs tri:dernier et tri:nuit ; synchro : dernier passage de la mémoire (C93)
  * @returns {Promise<{ id: string, nom: string, etat: 'ok'|'rouge'|'inconnu', quand: string|null, lien?: string|null, detail?: string, arrete?: boolean }[]>} arrete : plus aucun passage (C86)
  */
-export async function lireRobots({ gh = ghLire, tri = null, nuit = null, maintenant = Date.now() } = {}) {
+export async function lireRobots({ gh = ghLire, tri = null, nuit = null, synchro = null, maintenant = Date.now() } = {}) {
   const lu = (/** @type {() => Promise<any>} */ p) => Promise.resolve().then(p).then((x) => (x && !x.erreur ? x : null), () => null);
   const runs = async (wf) => { const x = await lu(() => gh(`/actions/workflows/${wf}/runs?per_page=5&status=completed`)); return x && Array.isArray(x.workflow_runs) ? x.workflow_runs : null; };
-  return Promise.all(ROBOTS.map(async (r) => {
+  // C93 : tous les autres robots GitHub (lecture qui ne coûte aucune minute GitHub), en même temps ; illisible = rien de plus
+  // (la copie dit déjà « inconnu » quand GitHub ne répond pas)
+  const depuis = new Date(maintenant - 2 * 24 * H).toISOString().slice(0, 10);
+  const tousP = lu(() => gh(`/actions/runs?per_page=100&status=completed&created=%3E%3D${depuis}`));
+  const fixes = await Promise.all(ROBOTS.map(async (r) => {
     /** @type {any} */
     let e;
     if (r.id === 'nuit') e = etatServeur(nuit, NUIT_MAX_MS, maintenant);
+    else if (r.id === 'tri') e = etatServeur(tri, TRI_MAX_MS, maintenant);
+    else if (r.id === 'memoire') { e = etatServeur(synchro, MEMOIRE_MAX_MS, maintenant); if (e.etat === 'rouge') e = { ...e, arrete: true }; }
     else if (r.id === 'copie') {
       const l = await runs(/** @type {string} */ (r.workflow));
       const der = l && l.find((x) => x.status === 'completed');
@@ -129,12 +160,11 @@ export async function lireRobots({ gh = ghLire, tri = null, nuit = null, mainten
     } else {
       const l = await runs(/** @type {string} */ (r.workflow));
       e = l ? etatRuns(l) : { etat: 'inconnu', quand: null, detail: 'GitHub ne répond pas' };
-      if (r.id === 'memoire' && e.etat === 'ok' && e.quand && maintenant - Date.parse(e.quand) > MEMOIRE_MAX_MS) e = { ...e, etat: 'rouge', detail: `pas passé depuis le ${parisCourt(e.quand)}`, arrete: true };
-      // le tri lancé par GitHub n'attend pas la fin : le serveur dit si le passage a raté (tri:dernier)
-      if (r.id === 'tri' && e.etat !== 'rouge' && tri && tri.statut === 'Raté') e = { etat: 'rouge', quand: tri.quand, detail: 'tri raté sur le serveur' };
     }
     return { id: r.id, nom: r.nom, ...e };
   }));
+  const tous = await tousP;
+  return [...fixes, ...(tous && Array.isArray(tous.workflow_runs) ? robotsGithub(tous.workflow_runs) : [])];
 }
 
 /**
@@ -148,8 +178,8 @@ export async function lireRobots({ gh = ghLire, tri = null, nuit = null, mainten
 export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, maintenant = Date.now() }) {
   if (!(await base.prendreVerrou(VERROU_ROBOTS, 30000, maintenant))) return null;
   try {
-    const [tri, rob] = await Promise.all([base.etats('tri:'), base.etats('robots:')]);
-    const robots = await lireRobots({ gh, tri: tri.dernier || null, nuit: tri.nuit || null, maintenant });
+    const [tri, rob, syn] = await Promise.all([base.etats('tri:'), base.etats('robots:'), base.etats('synchro').catch(() => ({}))]);
+    const robots = await lireRobots({ gh, tri: tri.dernier || null, nuit: tri.nuit || null, synchro: syn[''] || null, maintenant });
     const jour = jourParisDe(maintenant), avant = rob.etat || null;
     const rouges = [...new Set([...(avant && avant.jour === jour ? avant.rouges_du_jour || [] : []), ...robots.filter((r) => r.etat === 'rouge').map((r) => r.nom)])];
     const g = alerter || retablir ? null : await import('./_garde.js');
@@ -164,7 +194,7 @@ export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, m
       // relecture C86 (M1) : « rétabli » raté (base injoignable…) = marque alerte_ici gardée, la fermeture est retentée au passage suivant
       const fermer = () => Promise.resolve().then(() => (retablir || /** @type {any} */ (g).retabli)({ robot: r.nom })).then((x) => !(x && x.ok === false), () => false);
       const ouverte = !!avantDe(r.id).alerte_ici;
-      if (!ROBOTS.find((y) => y.id === r.id)?.alerteIci) {
+      if (!r.github && !ROBOTS.find((y) => y.id === r.id)?.alerteIci) {
         // C86 (MES4) : un robot GitHub arrêté (plus aucun passage, `arrete`) ne prévient pas lui-même : l'alerte est donnée ici
         // (marque alerte_ici gardée tant qu'elle est ouverte) et fermée ici quand il repasse vert (son propre « rétabli » porte
         // le nom du robot GitHub, pas celui de l'alerte). Alerte pas donnée : « inconnu », retentée au passage suivant.
@@ -177,7 +207,8 @@ export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, m
         const ok = await donner();
         gardes.push(ok ? r : { ...r, etat: 'inconnu', detail: 'alerte pas donnée, retentée au prochain passage' });
       } else {
-        if (r.etat === 'ok' && (a === 'rouge' || ouverte)) gardes.push((await fermer()) ? r : { ...r, alerte_ici: true });
+        // C93 : un robot GitHub vu pour la première fois vert ferme l'alerte que surveillance.yml avait pu ouvrir
+        if (r.etat === 'ok' && (a === 'rouge' || ouverte || (r.github && a === null))) gardes.push((await fermer()) ? r : { ...r, alerte_ici: true });
         else gardes.push(ouverte && r.etat !== 'ok' ? { ...r, alerte_ici: true } : r);
       }
     }

@@ -1,12 +1,11 @@
 # Tri des mails de Mon QG : 7 passages par jour, toutes les 3 h de 0 h à 18 h UTC (1 h, 4 h … 19 h à Paris l'hiver ; 7 h, 10 h … 1 h en Thaïlande),
-# heures lues dans config/organisation.json › robots (G58, spec technique § 3, MAI2 et MAI3). Toutes les 10 min dépassait les 2 000 minutes
-# gratuites de GitHub (robots bloqués du 27/11 au 01/12, aucun paiement en plus). Le serveur ignore un appel trop rapproché.
+# heures lues dans config/organisation.json › robots (G58, spec technique § 3, MAI2 et MAI3). C93 (09/12, offre gratuite : 3 000 min/mois
+# avec GitHub Pro, cible 2 400) : ces 7 passages sont faits par les crons Vercel (vercel.json, gratuits) ; ce robot GitHub ne se lance
+# plus qu'à la main, en secours. Le serveur ignore un appel trop rapproché.
 # 08/12 (MES4, spec technique § 9) : prévient lui-même si l'appel au serveur échoue (comme memoire.yml) ; le serveur note
 # chaque passage (tri:dernier) et lit l'état des robots de l'organisation (api/_orga_robots.js).
 name: Tri des mails
 on:
-  schedule:
-    - cron: '5 0-18/3 * * *' # 08/12 (G58) : toutes les 3 h de 0 h à 18 h UTC, le matin en Thaïlande compris
   workflow_dispatch:
 permissions:
   id-token: write

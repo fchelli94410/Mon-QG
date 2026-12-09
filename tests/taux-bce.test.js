@@ -65,7 +65,8 @@ test('robot de janvier : branche claude/ et demande de fusion en brouillon, jama
   const y = readFileSync(new URL('../.github/workflows/taux-bce.yml', import.meta.url), 'utf8');
   assert.match(y, /br="claude\/taux-bce-\$ANNEES"/);
   assert.match(y, /pulls\?state=open/); // branche sans demande ouverte = robot en rouge
-  assert.match(readFileSync(new URL("../.github/workflows/surveillance.yml", import.meta.url), "utf8"), /Taux moyens BCE \(janvier\)/);
+  // C93 (09/12) : surveillé par le serveur comme tous les robots GitHub (api/_orga_robots.js › robotsGithub), plus par surveillance.yml
+  assert.doesNotMatch(readFileSync(new URL("../api/_orga_robots.js", import.meta.url), "utf8"), /GITHUB_A_PART = \[[^\]]*taux-bce/);
   assert.match(y, /draft=true/);
   assert.doesNotMatch(y, /push origin (main|recette|HEAD:)/);
 });
