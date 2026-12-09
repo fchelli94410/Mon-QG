@@ -243,6 +243,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     };
     const { ligne: t, cree } = await insererOuRetrouver('qg_taches', ligne);
     if (cree) await trace('qg_taches', t.id, 'creee', null, { titre: t.titre, date: t.date });
+    if (cree) await (await import('./estimations.js')).estimerALaCreation(base, t, d.estimation).catch(() => {}); // TAC13 : priorité et durée gardées avec la tâche
     return { action: cree ? 'cree' : 'maj', tache: t };
   }
 

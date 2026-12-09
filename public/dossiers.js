@@ -12,7 +12,7 @@
 import { esc, ic, chiffre, ligneTache, alertesDe, luLeTexte, brancherAccueil, cocher, decocher, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=14';
 import { brancherBordFiche, transition } from './bord.js?v=1'; // ECR20 point 5 (C80)
 import { basculerCarte, agirCarte, fermerCarte } from './carte.js?v=5';
-import { ouvrirFiche } from './fiche.js?v=5';
+import { ouvrirFiche } from './fiche.js?v=6';
 import { motFin } from './jour-plus.js?v=4';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;

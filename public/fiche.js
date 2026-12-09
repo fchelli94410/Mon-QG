@@ -1,7 +1,7 @@
 // Mon QG — lot 2 de la refonte : fiche d'une tâche (spec É3, maquette v4 écran 04, cahier ECR7, ECR9, ECR19, TAC8, AGE1, MES1,
 // DON1, DOS5 ; décisions Q6, Q9, Q11). En haut : retour et « … » (Monter, Descendre, Changer de dossier). Puis la case ronde et
 // le titre en 26 pt, UNE puce corail « En retard de N jours », la note, le groupe Quand / Heure précise / Dossier, « N'oublie
-// pas » (si le réglage est allumé), « Fait » en gros bouton, « Plus tard » (Demain, Dans une semaine, Un jour) et « Effacer ».
+// pas » (si le réglage est allumé), « Fait » en gros bouton, « Plus tard » (Dans une semaine, Un jour ; plus de « Demain » : C97, le déplacement se fait sur les 8 jours ou par une date) et « Effacer ».
 // Téléphone : page entière par-dessus la liste (le reste inert), retour par le bord gauche (24 pt) ; dès 1000 px : colonne de
 // droite, la liste reste lisible à gauche (ECR19). Échap ferme ; le focus va au titre puis revient sur la ligne.
 // Effacer = la tâche part (Archivé dans Notion), « Annuler » 4 s, pas de confirmation (Q11). Rendu pur (tests sans navigateur) ;
@@ -57,7 +57,7 @@ export function pageFiche(f, { horsligne = false, charge = false } = {}) {
     + (noublie ? `<div class="groupe noublie4"><div class="g-ligne haute">${pastille('signet')}<span class="nom"><small>N’oublie pas</small>${esc(noublie)}</span></div></div>` : '')
     + `<div class="actions"><button class="btn-plein" data-fait>${ic('ok')}Fait</button>`
     + '<div class="deux"><button class="btn-texte" data-plus-tard aria-expanded="false">Plus tard</button><button class="btn-texte efface" data-effacer>Effacer</button></div>'
-    + `<div class="plus-tard-choix" hidden><button class="btn-doux" data-quand="demain">${ic('lever')}Demain</button><button class="btn-doux" data-quand="semaine">${ic('agenda')}Dans une semaine</button><button class="btn-doux" data-quand="">${ic('unjour')}Un jour</button></div></div>`;
+    + `<div class="plus-tard-choix" hidden><button class="btn-doux" data-quand="semaine">${ic('agenda')}Dans une semaine</button><button class="btn-doux" data-quand="">${ic('unjour')}Un jour</button></div></div>`;
 }
 
 // ---------- Ouverture, fermeture ----------

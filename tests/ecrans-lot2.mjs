@@ -137,9 +137,9 @@ try {
     await pg.click('.tout4 .tache.ouverte [data-p="fiche"]'); await pg.waitForSelector('.fiche4 [data-fait]'); await pg.waitForTimeout(800);
     verifier((await pg.evaluate(() => document.querySelectorAll('.fiche4 .puce.corail').length)) === 1, 'F-E2 tâche en retard : une seule puce corail');
     monde.journal.length = 0;
-    await pg.click('.fiche4 [data-plus-tard]'); await pg.click('.fiche4 [data-quand="demain"]'); await pg.waitForTimeout(800);
+    await pg.click('.fiche4 [data-plus-tard]'); await pg.click('.fiche4 [data-quand="semaine"]'); await pg.waitForTimeout(800); // C97 : plus de « Demain »
     const dep = actions('deplacer')[0] || {};
-    verifier(dep.date === ajouterJours(auj, 1), `F-E7 Plus tard → Demain : deplacer ${JSON.stringify(dep.date)} (attendu la vraie date, jamais « demain »)`);
+    verifier(/^\d{4}-\d{2}-\d{2}$/.test(dep.date || '') && dep.date > auj, `F-E7 Plus tard → Dans une semaine : deplacer ${JSON.stringify(dep.date)} (attendu la vraie date, jamais « demain »)`);
     verifier(!err.length, `F-E7 : aucune erreur JavaScript ${err.join(' | ')}`);
     await cx.close();
   }

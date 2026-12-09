@@ -6,14 +6,15 @@ import { brancherChamp, entreeValide } from './micro.js?v=2';
 import { lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin } from './jour-plus.js?v=4';
 import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile, fermerFiches, fermerFichesDe, doux, colonneDroite } from './accueil.js?v=14'; import { basculerCarte, agirCarte } from './carte.js?v=5'; import { brancherBordPage } from './bord.js?v=1';
 import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=3';
-import { ouvrirFiche } from './fiche.js?v=5';
+import { ouvrirFiche } from './fiche.js?v=6';
 import { ouvrirAjouter } from './ajouter.js?v=4';
 import { pageAgenda, pageDate, squeletteAgenda, brancherAgenda, paramsAgenda } from './agenda.js?v=3'; import { appareil, uaNavigateur, REPLI_IPHONE } from './appareil.js?v=1'; // AGE3 : iPhone ou ordinateur, choisi au même endroit pour les mails et l'agenda
 import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=2'; import { ouvrirAttente } from './attente.js?v=3'; // lot 3
-import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=4'; // lot 5 : É5 Dossiers et fiche d'un dossier
+import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=5'; // lot 5 : É5 Dossiers et fiche d'un dossier
 import { ouvrirQuestion } from './question.js?v=4'; // lot 5 : É4 la question en grand
 import { PAGES6 } from './pages6.js?v=2'; // lot 6 : Réponses prêtes, À savoir, Fait tout seul
 import { PAGES7 } from './pages7.js?v=4'; import { dureeAnnuler, sonFait, reveillerSon } from './reglages-ecran.js?v=2'; import { proposerRevue } from './idees.js?v=4';
+import { brancherPlanche, chargerPlanche } from './huit.js?v=3'; // DC09 : Résumé et 8 jours sur l'ordinateur (É9, É10)
 Object.assign(PAGES6, PAGES7); // lot 7 : Idées (revue du mois, IDE1) et Réglages (ECR20), rangées avec les pages du lot 6
 let DUREE_ANNULER = dureeAnnuler(); // MES1 / ECR20 : « Annuler » 4, 8 ou 12 s (qg_reglages), relu à chaque page et après un réglage
 
@@ -196,6 +197,7 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   if (vue !== etat.vue) fermerFiches(); // lot 8 (ECR19) : changer de page ferme la fiche ouverte à droite, quel que soit son type
   etat.vue = vue;
   DUREE_ANNULER = dureeAnnuler();
+  if (await chargerPlanche(vue)) { etat.vue = 'jour'; return; } // DC09 : sur l'ordinateur, l'accueil devient Résumé ou 8 jours
   const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
   document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === onglet)));
   document.body.classList.toggle('v-jour', vue === 'jour'); // accueil : pas d'onglets sur le téléphone (ECR16)
@@ -666,6 +668,7 @@ function demarrer() {
   });
   addEventListener('pagehide', partirEnAttente);
   // M-3 : le squelette tout de suite, jamais un écran vide pendant l'envoi de la file
+  brancherPlanche(outils, appareil(uaNavigateur())); // DC09 (É9) : ordinateur et fenêtre d'au moins 1 000 px
   document.body.classList.add('v-jour', 'v4'); if (!$('#contenu').children.length) $('#contenu').innerHTML = squeletteAccueil();
   envoyerFile().finally(() => charger('jour')); // gestes hors ligne d'abord, puis une seule lecture : jamais une vue périmée qui écrase la bonne
   trier();

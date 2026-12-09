@@ -12,12 +12,8 @@ import { cleDossier } from './dossiersVue.js';
 
 export const INTROUVABLE = 'Cette tâche n’existe plus';
 
-/** « … Rendez-vous prévu à 15 h 00 (…) » ou « à 15 h 00 (agenda) » → « 15:00 » ; sinon null (jamais une heure inventée). */
-export function heureDe(detail) {
-  const m = /Rendez-vous prévu à (\d{1,2}) h ?(\d{2})?/.exec(String(detail || '')) || /(?:^|\s)à (\d{1,2}) h (\d{2}) \(agenda\)/.exec(String(detail || ''));
-  if (!m || Number(m[1]) > 23) return null;
-  return `${m[1].padStart(2, '0')}:${m[2] || '00'}`;
-}
+import { heureDe } from './regles.js'; // TAC13 : écrite une seule fois, l'ordre par défaut s'en sert
+export { heureDe };
 
 export const CLE_NOMS = 'noms_dossiers';
 /** Noms des dossiers retenus dans le cœur ({ clé du dossier: titre }) ; illisible : {}. @param {any} base */
