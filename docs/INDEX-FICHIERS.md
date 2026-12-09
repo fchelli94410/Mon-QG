@@ -130,6 +130,7 @@
 | `api/_coeur/lienQuestion.js` | QUE6 : lien du mail (appli Outlook via ouvrirmail) ou du document cité par une question, rangé dans contexte.lien_ouvrir |
 | `api/_coeur/noublie.js` | ECR7 : le « N’oublie pas » d’une tâche gardé dans qg_etat (noublie:<id>) et posé sur les tâches de la journée et du programme |
 | `api/_coeur/toutVue.js` | Lot 2 : vue « tout » (écran Tout voir) : En retard, Aujourd’hui (ordre TAC8), Demain, Cette semaine (jusqu’au dimanche, jour de Paris), Ailleurs (Un jour, Idées lues 1,5 s au plus, Fait seul) ; total = reste de l’accueil |
+| `api/_coeur/attenteVue.js` | Lot 3 : vue « attente » (lecture seule) : J’attends (attentes ouvertes, la plus ancienne en haut, relance prête si le brouillon vaut pour la date actuelle) et, avec un id, la fiche d’une attente (éléments, histoire, brouillon) ou d’une échéance (date limite, dans N jours) ; illisible = null, jamais un faux 0 |
 | `api/_coeur/comprendreVue.js` | Lot 2, feuille Ajouter : action « comprendre » (la phrase devient des puces « Je le range ainsi », rien n’est écrit), repli en tâche, dossier connu trouvé dans la phrase, rendez-vous dicté au fuseau de l’appareil (jamais d’Annuler qui supprime) |
 | `api/_coeur/ficheVue.js` | Lot 2 : vue « fiche » d’une tâche (É3) : dossier, heure, N’oublie pas, Monter / Descendre (TAC8) ; heure et changement de dossier repris de ligneInfos.js |
 | `api/_coeur/ligneInfos.js` | Liste « À faire » façon Things : heure et nom du dossier de chaque ligne (noms tirés des fiches dossiers du cœur, sinon retenus par la page Dossiers ; jamais Notion à l’accueil) ; changement de dossier depuis la carte dépliée (cœur puis _cascade.modifierItem) |
@@ -211,7 +212,9 @@
 | `public/agenda.js` | Lot 4 : écrans « Agenda » (semaine en bandeau, rendez-vous jour par jour) et « Une date » (la date en titre, ses rendez-vous, « À faire ce jour-là » cochable) ; toucher un rendez-vous déplie sa carte (heures, durée, lieu, Ouvrir dans Calendrier ou Outlook), sans aucune écriture |
 | `public/agenda.css` | Lot 4 : styles des écrans Agenda et « Une date » (filets fins façon Things 3 / Fantastical, tailles permises, sombre, contraste renforcé, texte agrandi) ; son `<link>` dans index.html est posé à l’intégration |
 | `public/fiche.js` | Lot 2 : fiche d’une tâche (É3), ouverte par « Modifier » de la carte dépliée : Quand, Heure, Dossier, N’oublie pas, Fait, Plus tard (date absolue), Effacer = Archivé avec Annuler 4 s, Monter / Descendre |
-| `public/pages-v4.css` | Lot 2 : styles des écrans Tout voir, Fiche et feuille Ajouter (mêmes règles que v4.css : tailles permises, corail = retard seulement) |
+| `public/pages-v4.css` | Lots 2 et 3 : styles des écrans Tout voir, Fiche, feuille Ajouter, J’attends et fiches d’attente / d’échéance (mêmes règles que v4.css : tailles permises, corail = retard seulement) |
+| `public/attends.js` | Lot 3 : écran « J’attends » façon Things (une ligne fine par attente, carte dépliée : détail, liens, Reçu, relance, Plus attendu, Voir le détail) |
+| `public/attente.js` | Lot 3 : fiche d’une attente et d’une échéance (page entière, à droite dès 1 000 px) ; Reçu, Plus attendu, C’est réglé partent après « Annuler » 4 s ; Préparer / Ouvrir la relance ; Continuer une échéance |
 | `public/tout.js` | Lot 2 : écran « Tout voir » (sections, compteur égal à l’accès de l’accueil, Ailleurs, Parler avec Siri) ; lignes et carte dépliée comme l’accueil |
 | `public/v4.css` | Styles de l'accueil v4 (contraste, sombre, texte agrandi, mouvement réduit) |
 | `public/lmnp.css` | Styles de l'écran LMNP |
@@ -364,8 +367,10 @@
 | `tests/liste-afaire.test.js` | Liste « À faire » façon Things (08/12) : sous-ligne sans description, « En retard (n) » replié au-delà de 3, 8 tâches puis « Voir les N autres », carte dépliée (liens http(s) échappés, nouvel onglet), noms de dossiers retenus, changement de dossier par _cascade |
 | `tests/lot2-tout.test.js` | Lot 2 (A) : vue « tout » du cœur (sections, ordre TAC8, Cette semaine jusqu’au dimanche, Idées lues 1,5 s au plus, jamais un faux 0) |
 | `tests/lot4-agenda.test.js` | Lot 4 : vue « agenda » du cœur et rendus de public/agenda.js (demain toujours compris, jamais un faux 0, une date et ses tâches, liens Calendrier / Outlook à l’heure de Paris, aucune écriture, plafonds de lignes) |
+| `tests/lot3-attente.test.js` | Lot 3 : vue « attente » du cœur (ordre, relance prête, jamais un faux 0, fiche, échéance), Reçu et Plus attendu par la route, rendu des écrans |
 | `tests/lot2-fiche.test.js` | Lot 2 (B) : vue « fiche » et ses actions (Monter / Descendre, Plus tard, Effacer = Archivé, changer de dossier) |
 | `tests/lot2-ajouter.test.js` | Lot 2 (C) : actions « comprendre » (n’écrit rien) et « ajouter » (fuseau de l’appareil, dossier connu, rendez-vous dicté sans Annuler qui supprime) |
 | `tests/lot2-plafonds.test.js` | Lot 2 (X-2) : plafonds de lignes des fichiers du lot et api/home.js inchangé |
 | `tests/ecrans-lot2.mjs` | Lot 2 au navigateur (hors npm test) : Tout voir, carte dépliée puis fiche, feuille Ajouter (cas D, E, F de TESTS-LOT2, sous-ensemble) |
 | `tests/ecrans-lot4.mjs` | Lot 4 au navigateur (hors npm test) : Agenda, carte d’un rendez-vous, « Une date » et sa case, semaine suivante, agenda illisible, Thaïlande, 200 %, sombre, contraste, ordinateur |
+| `tests/ecrans-lot3.mjs` | Lot 3 au navigateur (hors npm test) : J’attends, carte dépliée, fiches d’attente et d’échéance, envoi après « Annuler », ordinateur, erreur, Bangkok |
