@@ -18,7 +18,41 @@
   const tabs = (on) => '<div class="tabs">' + TABS.map(([k, t], i) => `<div class="${i === on ? 'on' : ''}" data-onglet="${i}">${ic(k, 22, 1.8)}${t}</div>`).join('') + '</div>';
   const stat = (a) => `<div class="card"><div class="stat5" style="grid-template-columns:repeat(${a.length},1fr)">` + a.map(([n, l, c]) => `<div><b style="color:${c}">${esc(n)}</b><span>${esc(l)}</span></div>`).join('') + '</div></div>';
   const pills = () => `<div class="pills" style="margin-top:16px"><span class="pill dark" data-action="deposer">${ic('up', 14)}Ajouter un justificatif</span><span class="pill" data-action="scanner">${ic('cam', 14)}Scanner</span></div>`;
-  const ui = { P, GEAR, esc, eur, ic, CH, row, H, MOIS, dateFr, jm, somme, COUL, TABS, tabs, stat, pills };
+  // ——— Messages (règle C2 de Franck, 09/12/2026, lot D66) : une puce par point, 10 mots au plus, l'action à faire ;
+  // numéros, fichiers, sources dans un détail replié ; mois qui se suivent regroupés (« février à novembre »).
+  // Utilisé par l'écran ET par le serveur (api/_compta_cashflow.js l'importe) : une seule façon d'écrire les mois.
+  const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  /** Mois « AAAA-MM » (ou nombres 1-12 avec an) regroupés : ['2026-02', …, '2026-11'] → « février à novembre » ;
+   * trous dits (« janvier, mars à mai ») ; plusieurs années : l'année suit chaque mois (« décembre 2025 à janvier 2026 »). */
+  function moisGroupes(liste, an) {
+    const idx = [...new Set((Array.isArray(liste) ? liste : []).map((m) => {
+      if (typeof m === 'number' && an) return Number(an) * 12 + m - 1;
+      const r = /^(\d{4})-(\d{2})/.exec(String(m || ''));
+      return r && Number(r[2]) >= 1 && Number(r[2]) <= 12 ? Number(r[1]) * 12 + Number(r[2]) - 1 : null;
+    }).filter((x) => x != null))].sort((a, b) => a - b);
+    if (!idx.length) return '';
+    const plusieursAns = Math.floor(idx[0] / 12) !== Math.floor(idx[idx.length - 1] / 12);
+    const nom = (i) => MOIS_LONG[i % 12] + (plusieursAns ? ` ${Math.floor(i / 12)}` : '');
+    const plages = [];
+    for (const i of idx) { const d = plages[plages.length - 1]; if (d && i === d[1] + 1) d[1] = i; else plages.push([i, i]); }
+    const bouts = plages.map(([a, b]) => (a === b ? nom(a) : b === a + 1 ? `${nom(a)}, ${nom(b)}` : `${nom(a)} à ${nom(b)}`));
+    return bouts.length > 1 ? `${bouts.slice(0, -1).join(', ')} et ${bouts[bouts.length - 1]}` : bouts[0];
+  }
+  /** Nombre de mots d'un message (le « : » seul ne compte pas). */
+  const mots = (t) => String(t || '').split(/\s+/).filter((w) => w && !/^[:;·,–—-]$/.test(w)).length;
+  /** Une puce : texte court, détail (numéros, fichiers, sources) replié dessous. item = texte ou { texte, detail }. */
+  function puce(item) {
+    const t = typeof item === 'string' ? item : (item && item.texte) || '';
+    const det = item && typeof item === 'object' && item.detail ? `<details class="cf-det"><summary>détail</summary><div class="s">${esc(item.detail)}</div></details>` : '';
+    return `<li>${esc(t)}${det}</li>`;
+  }
+  /** Liste de puces (doublons retirés) ; '' si vide. */
+  function puces(items, cls = '') {
+    const vus = new Set(), L = [];
+    for (const x of Array.isArray(items) ? items : []) { const k = typeof x === 'string' ? x : x && x.texte; if (!k || vus.has(k)) continue; vus.add(k); L.push(x); }
+    return L.length ? `<ul class="puces${cls ? ' ' + cls : ''}">${L.map(puce).join('')}</ul>` : '';
+  }
+  const ui = { P, GEAR, esc, eur, ic, CH, row, H, MOIS, MOIS_LONG, dateFr, jm, somme, COUL, TABS, tabs, stat, pills, moisGroupes, mots, puce, puces };
   racine.ComptaUI = ui;
   racine.ComptaVues = racine.ComptaVues || {};
   if (typeof module !== 'undefined') module.exports = ui;

@@ -95,7 +95,7 @@ async function rendezVousFrais(deps) {
  * Dépendances injectées (tests) : sans lecteur de pointage ni de registre N-1 fourni, rien n'est lu sur le réseau (null = non lu).
  * @param {any} out @param {any} ch @param {any} at @param {any} deps
  */
-async function ajouterCashflow(out, ch, at, deps) {
+async function ajouterCashflow(out, ch, at, deps, closes = {}) {
   try {
     const CF = await import('./_compta_cashflow.js');
     const L = deps.lmnp || (await import('./_lmnp.js'));
@@ -106,8 +106,10 @@ async function ajouterCashflow(out, ch, at, deps) {
     const lu = async (/** @type {number} */ a) => { try { return { v: await lirePointage(a) }; } catch (e) { return { v: null, e: /** @type {Error} */ (e).message }; } };
     const an = Number(ch.an);
     const p = await lu(an);
-    const cf = CF.cashflowLMNP({ an, aujourdhui: auj, biens: ch.biens || [], acquisitions: ch.acquisitions || [], pointage: p.v, config: cfg });
-    if (p.e) cf.manques.unshift(`Relevés pointés ${an} illisibles (${p.e})`);
+    // Lot D66 (A3) : année close = registre fourni en entier ; un doute d'une autre année ne la rend jamais incomplète (B3)
+    const cf = CF.cashflowLMNP({ an, aujourdhui: auj, biens: ch.biens || [], acquisitions: ch.acquisitions || [], pointage: p.v, config: cfg, close: !!closes[an] });
+    const illisible = (/** @type {any} */ c, /** @type {number} */ a, /** @type {string} */ e) => { const x = { texte: `Relevés pointés ${a} illisibles : relancer la lecture`, detail: `« Pointage bancaire.json » ${a} : ${e}` }; c.alertes = [x, ...(c.alertes || []).filter((y) => !/^Relevés \d{4} à pointer/.test(y.texte))]; c.manques = c.alertes.map((y) => y.texte); };
+    if (p.e) illisible(cf, an, p.e);
     out.cashflow = cf;
     // Année d'avant, mêmes mois : registre N-1 (onglets Recettes et Charges) et relevés pointés N-1 ; absent = pas de comparaison.
     const lireN1 = deps.chiffresN1 || (sansReseau ? async () => null : async (/** @type {number} */ a) => {
@@ -125,13 +127,21 @@ async function ajouterCashflow(out, ch, at, deps) {
       if (e1) { out.n1Erreur = `comparaison avec ${an - 1} : lecture impossible (${e1})`; n1Sur = false; }
       else if (c1 && Array.isArray(c1.biens)) {
         const p1 = await lu(an - 1);
-        out.n1 = CF.cashflowLMNP({ an: an - 1, aujourdhui: auj, biens: c1.biens, acquisitions: c1.acquisitions || [], pointage: p1.v, config: cfg, moisMax: cf.dernierMoisClos });
-        if (p1.e) out.n1.manques.unshift(`Relevés pointés ${an - 1} illisibles (${p1.e})`);
+        out.n1 = CF.cashflowLMNP({ an: an - 1, aujourdhui: auj, biens: c1.biens, acquisitions: c1.acquisitions || [], pointage: p1.v, config: cfg, moisMax: cf.dernierMoisClos, close: !!closes[an - 1] });
+        if (p1.e) illisible(out.n1, an - 1, p1.e);
         n1Sur = !p1.e && p1.v != null && !!out.n1.total.complet;
       } else { out.n1Erreur = `comparaison avec ${an - 1} : registre ${an - 1} non lu`; n1Sur = false; }
     }
     out.cashflowComplet = !p.e && p.v != null && !!cf.total.complet && !cf.manques.length && n1Sur;
   } catch (e) { out.cashflowErreur = /** @type {Error} */ (e).message; out.cashflowComplet = false; }
+}
+
+/** Lot D66 (A3) : résultat fiscal définitif d'une année close, lu dans config/lmnp.json › plaquettesCorrigees (liasse corrigée
+ * du cabinet, cases lues), en centimes, avec sa source ; {} si absent. @param {any} an @param {any} deps */
+export async function fiscalDefinitif(an, deps = {}) {
+  const pc = (((deps.configLmnp || (await import('./_config.js')).LMNP) || {}).plaquettesCorrigees || {})[an];
+  if (!pc || typeof pc.resultatFiscal !== 'number') return {};
+  return { fiscalDefinitif: { resultat: Math.round(pc.resultatFiscal * 100), source: `${pc.fichier || 'liasse corrigée'}${pc.luLe ? `, lue le ${pc.luLe}` : ''}${pc.resultatFiscalSource ? ` : ${pc.resultatFiscalSource}` : ''}` } };
 }
 
 export async function photo(s, q, _send, deps = {}) {
@@ -145,7 +155,7 @@ export async function photo(s, q, _send, deps = {}) {
   // Seule une copie gardée quand l'année était déjà close est figée ; les rendez-vous, eux, sont toujours relus.
   // D61 : une copie d'avant l'argent qui reste (sans cashflow) est relue une fois pour l'ajouter. Relecture du 09/12 (G2) : seule une
   // copie dont l'argent qui reste ET la comparaison N-1 ont été lus sans panne ni manque (cashflowComplet) est figée ; sinon relue.
-  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente && g.close === true && g.total && 'avantAmort' in g.total && (s !== 'lmnp' || (g.cashflow && g.cashflowComplet === true))) return { ...g, ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, deps)), close: true, figee: true }; }
+  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente && g.close === true && g.total && 'avantAmort' in g.total && (s !== 'lmnp' || (g.cashflow && g.cashflowComplet === true))) return { ...g, ...(s === 'lmnp' ? await fiscalDefinitif(anQ, deps) : {}), ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, deps)), close: true, figee: true }; }
   const out = /** @type {any} */ ({ entite: s, ...(close ? { close: true } : {}) });
   Object.assign(out, await rendezVousFrais(deps), await calendrierDe(s, deps));
   if (s === 'lmnp') {
@@ -163,8 +173,11 @@ export async function photo(s, q, _send, deps = {}) {
           // Résultat de la location meublée tel que calculé par le moteur (fiscalite, règle de l'article 39 C : l'amortissement
           // ne crée jamais de déficit, le surplus est reporté). Lu tel quel, jamais recalculé à l'écran (D55).
           const f = ch.fiscal, et = (/** @type {number} */ i) => (f && Array.isArray(f.etapes) && f.etapes[i] ? -Number(f.etapes[i].montant) || 0 : null);
+          // Lot D66 (A3) : année close = résultat fiscal DÉFINITIF lu dans la liasse corrigée du cabinet (config/lmnp.json ›
+          // plaquettesCorrigees), jamais recalculé ; absent = rien (l'écran garde le résultat du registre, dit comme tel).
+          if (out.close) Object.assign(out, await fiscalDefinitif(ch.an, deps));
           if (f && typeof f.imposable === 'number') out.fiscal = { amortDeduit: et(0), ardUtilise: et(1), defUtilise: et(2), imposable: f.imposable, ardFin: f.reportsFin ? f.reportsFin.ard : null, deficitsFin: f.reportsFin ? f.reportsFin.deficits : null };
-          await ajouterCashflow(out, ch, at, deps); // D61 : ce que la location rapporte vraiment (prêts compris), et l'année d'avant
+          await ajouterCashflow(out, ch, at, deps, ANNEES_CLOSES); // D61 : ce que la location rapporte vraiment (prêts compris), et l'année d'avant
           if (Array.isArray(ch.sourcesNonLues) && ch.sourcesNonLues.length) out.sourcesNonLues = ch.sourcesNonLues;
           if (Array.isArray(ch.erreurs) && ch.erreurs.length) out.erreursRegistre = ch.erreurs.length;
         }

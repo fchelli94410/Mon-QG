@@ -30,9 +30,8 @@
     if (mois.length === l.length) {
       const idx = mois.map((p) => Number(p.slice(0, 4)) * 12 + Number(p.slice(5, 7)));
       const suite = idx.every((v, i) => i === 0 || v === idx[i - 1] + 1);
-      const lib = (p) => ui.MOIS[Number(p.slice(5, 7)) - 1];
-      if (suite) return `${mois.length} mois, ${lib(mois[0])} à ${lib(mois[mois.length - 1])}`;
-      return `${mois.length} mois : ${mois.map(lib).join(', ')}`;
+      // Lot D66 (C2) : mois qui se suivent regroupés par la brique commune (« janvier à octobre »)
+      return `${mois.length} mois : ${ui.moisGroupes(mois)}`;
     }
     return l.map((m) => libPeriode(m, ui)).join(', ');
   };
@@ -134,7 +133,7 @@
   // = « pas un document à suivre », vaut pour toutes les années et apprend une règle qui écarte tous les papiers du fournisseur
   // (api/_boite_arrivee.js › regleDepuisDecision). « doublon » : ce fichier seul, cette année, rien appris (api/_lmnp.js › decisionValide).
   const DECISIONS = { perso: 'perso', sansfacture: 'sans facture : pas besoin de facture (dit sur la page Compta)', doublon: 'doublon' };
-  const PAS_DOUBLON = 'Pas un doublon : rien n’est enregistré ici. Dis-le à Claude, ou garde les deux papiers.';
+  const PAS_DOUBLON = 'Rien n’est enregistré : garde les deux papiers.'; // C2 (lot D66) : 10 mots au plus
   racine.ComptaVues.papiersPasDoublon = PAS_DOUBLON;
   racine.ComptaVues.papiersDecisions = DECISIONS;
 
@@ -162,11 +161,16 @@
     const parCompte = new Map();
     for (const r of m.releves) { const k = r.compte || ''; if (!parCompte.has(k)) parCompte.set(k, []); parCompte.get(k).push(r); }
     for (const [compte, l] of parCompte) {
-      const per = l.sort((a, b) => String(a.mois).localeCompare(String(b.mois))).map((r) => (r.manque && r.manque.length ? r.manque.map((p) => (Array.isArray(p) ? `du ${ui.jm(p[0])} au ${ui.jm(p[1])}` : nomMois(ui, r.mois))).join(', ') : nomMois(ui, r.mois))).join(', ');
+      // C2 (lot D66) : mois entiers regroupés (« janvier à mars »), puis les bouts de mois manquants
+      const tri = l.sort((a, b) => String(a.mois).localeCompare(String(b.mois)));
+      const entiers = ui.moisGroupes(tri.filter((r) => !(r.manque && r.manque.length)).map((r) => r.mois));
+      const bouts = tri.filter((r) => r.manque && r.manque.length).flatMap((r) => r.manque.map((p) => (Array.isArray(p) ? `du ${ui.jm(p[0])} au ${ui.jm(p[1])}` : nomMois(ui, r.mois))));
+      const per = [entiers, ...bouts].filter(Boolean).join(', ');
       h += `<div class="mt"><div><div class="t">Relevé${l.length > 1 ? `s (${l.length})` : ''} ${compte ? esc(compte) : '· compte non précisé'}</div><div class="s">${esc(per)}</div></div>${deposer(ui)}</div>`;
     }
     for (const x of m.malLus) {
-      h += `<div class="mt"><div><div class="t">Relevé mal lu${x.compte ? ` · ${esc(x.compte)}` : ''}</div><div class="s">${esc(sansExt(x.nom || x.fichier || '')) || 'fichier non nommé'} · à redéposer lisible</div></div>${deposer(ui)}</div>`;
+      const fic = sansExt(x.nom || x.fichier || ''); // C2 (lot D66) : nom du fichier replié
+      h += `<div class="mt"><div><div class="t">Relevé mal lu${x.compte ? ` · ${esc(x.compte)}` : ''}</div><div class="s">redéposer un relevé lisible${fic ? `<details class="cf-det"><summary>détail</summary><div class="s">${esc(fic)}</div></details>` : ''}</div></div>${deposer(ui)}</div>`;
     }
     if (m.n === 0) h += '<div class="mt"><div class="s">Aucun papier manquant.</div></div>';
     return h;
@@ -218,7 +222,7 @@
     }
     if (l.length) {
       h += `<div class="mt"><div class="s">somme des ${pl(l.length, 'ligne')}</div><div class="amt">−${ui.eur(ui.somme(l))}</div></div>`;
-      if (estLmnp) h += '<div class="mt"><div class="s">« Pas besoin de facture » (prêt, virement entre comptes…) : pas encore possible ici pour la location meublée, dis-le à Claude.</div></div>';
+      if (estLmnp) h += `<div class="mt"><div class="s">${ui.puces([{ texte: 'Pas besoin de facture ? Dis-le à Claude.', detail: 'prêt, virement entre comptes… : pas encore possible ici pour la location meublée' }], 'gris')}</div></div>`;
     }
     if (dp.n === 0) h += '<div class="mt"><div class="s">Aucune dépense sans papier.</div></div>';
     if (dp.n == null) h += '<div class="mt"><div class="s">Relevés de banque : état non reçu, à vérifier.</div></div>';
@@ -312,7 +316,8 @@
     let h = '';
 
     // Contrôle des relevés.
-    if (b.etat) h += `${ui.H('Contrôle des relevés')}<div class="card">${ui.row(C.rouge[0], C.rouge[1], 'search', `Contrôle des relevés : ${esc(b.etat)}`, esc(raisonCourte(b.raison)))}</div>`;
+    // C2 (lot D66) : la raison (liste de relevés) est repliée
+    if (b.etat) h += `${ui.H('Contrôle des relevés')}<div class="card">${ui.row(C.rouge[0], C.rouge[1], 'search', `Contrôle des relevés : ${esc(b.etat)}`, `<details class="cf-det"><summary>pourquoi</summary><div class="s">${esc(raisonCourte(b.raison))}</div></details>`)}</div>`;
 
     // Mois après mois.
     const an = anneeDe(d);
@@ -407,7 +412,8 @@
     h += `<div class="pap3">${tuiles.map(([k, n, lib, def, c, act]) => `<div class="pap-c${ouvert === k ? ' on' : ''}" data-pap="${k}" role="button" tabindex="0"><b style="color:${coul(n, c)}">${esc(val(n))}</b><span class="t">${lib}</span><span class="s">${def}</span><span class="pap-a">${n ? act + ' ›' : n === 0 ? 'rien à faire' : L.close ? 'plus rien n’est demandé' : 'état à vérifier'}</span></div>`).join('')}</div>`;
     // M8 (relecture du 09/12) : les entrées d'argent à expliquer (envoyées ici par l'Agenda) sont dites, avec la façon d'y répondre
     const nq = liste(((d.banque && d.banque.entrees) || {}).questions).length;
-    h += `<div class="note" style="padding:6px 4px 0">Touche un chiffre pour voir sa liste. ${nq ? `Aussi : ${nq > 1 ? `${nq} entrées d’argent à expliquer` : '1 entrée d’argent à expliquer'} (liste dans « Plus de détails ») : dis à Claude ce que c’est.` : 'En dehors de ces 3 listes, rien d’autre à faire ici : ajouter un papier (Scanner, Déposer) ou en chercher un.'}</div>`;
+    // C2 (lot D66) : une puce par point, 10 mots au plus, l'action à faire
+    h += `<div class="note" style="padding:6px 4px 0">${ui.puces(['Touche un chiffre pour voir sa liste.', nq ? { texte: `${nq > 1 ? `${nq} entrées d’argent` : '1 entrée d’argent'} à expliquer : dis-le à Claude`, detail: 'liste dans « Plus de détails »' } : 'Rien d’autre à faire ici.'], 'gris')}</div>`;
 
     const titres = { manquants: 'Papiers manquants', doublons: 'Doublons à trancher', depenses: 'Dépenses sans papier' };
     const corps = { manquants: () => vueManquants(L, d, ui), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };
