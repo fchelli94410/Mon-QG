@@ -176,3 +176,16 @@ test('statut Notion vide = ouvert (comme public/dominos.js) : reçu le passe à 
   await recu(A.k, { id: 'b1', notionId: A.nid, row, par: 'bouton', changer: async () => { appels++; return { effets: [] }; } });
   assert.equal(appels, 1);
 });
+
+test('relecture C86 (M1’) : le même mail relu avec son internetMessageId ne repose pas la question « c’est la réponse ? »', async () => {
+  const base = baseMemoire();
+  const k = coeur({ base, aujourdhui: () => AUJ });
+  await k.creerRelance({ objet: 'Devis toiture', contact: 'Paul', destinataires: ['paul@toitures.example'], envoye_le: '2026-11-20' });
+  const mail = { id: 'graph-9', de: 'paul@toitures.example', de_nom: 'Paul', objet: 'Bonjour', recu: '2026-12-07T09:00:00Z' };
+  const avant = await k.mailRecu(mail); // probable : même destinataire, autre fil
+  assert.equal(avant.questions.length, 1, 'question posée la 1re fois (sans internetMessageId, comme avant)');
+  // l'utilisateur a répondu « Non » (j'attends encore) : la question est close ; seule sa clé empêche qu'elle revienne
+  await base.modifier('qg_questions', avant.questions[0], { statut: 'repondue', reponse: 'Non' });
+  const apres = await k.mailRecu({ ...mail, internet_id: '<rep-9@toitures.example>' });
+  assert.deepEqual(apres.questions, [], 'même mail, internetMessageId en plus : même clé, pas de nouvelle question');
+});
