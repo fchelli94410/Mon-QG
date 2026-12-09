@@ -53,6 +53,7 @@ jobs:
         env:
           OUT: ${{ steps.claude.outputs.structured_output }}
         run: |
+          set -o pipefail
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           echo "$OUT" | curl -sS --fail-with-body --max-time 120 -X POST -H "Authorization: Bearer $JWT" -H 'Content-Type: application/json' --data-binary @- "https://mon-qg.vercel.app/api/home?op=tri-secours-depot" | jq -c '{ok,gardes,attendus}'
       - name: Effacer les mails du robot

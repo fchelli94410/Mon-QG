@@ -443,7 +443,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
           if (coeurActif()) { const { coeur } = await import('./_coeur/index.js'); await (await import('./_coeur/revue.js')).noterDouteux(coeur({ qui: 'tri' }).base, adr(m), nomDe(m)).catch(() => {}); }
           continue;
         }
-        if (x.type === 'action' && !expediteurPersonne(m, { masse })) { console.log('tri : pas de tâche, expéditeur automatique', adr(m)); continue; } // TAC1
+        if (x.type === 'action' && !x.a_verifier && !expediteurPersonne(m, { masse })) { console.log('tri : pas de tâche, expéditeur automatique', adr(m)); continue; } // TAC1 (sauf « à vérifier », MAI4 : trace toujours visible)
         if (x.type === 'action' && !deja.some((d) => d.titre === String(m.subject || '').slice(0, 200) && d.de === nomDe(m).slice(0, 100))) {
           // 16/11 23 h (décision de Franck) : le mail à traiter devient une TÂCHE (liste unique, ✉️), cochée seule quand il a répondu
           if (!(await tacheDuMail(m, x.question, x.limite || null).then(() => true, (e) => { console.warn('tâche du mail', e.message); return false; }))) { rates.set(m.id, +new Date(m.receivedDateTime)); const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1); continue; }
