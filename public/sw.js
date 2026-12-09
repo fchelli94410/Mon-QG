@@ -1,8 +1,8 @@
 // Garde l'appli disponible même avec un réseau faible.
 // Les données (/api) passent toujours par internet, jamais par le cache.
-const VERSION = 'qg-v266';
+const VERSION = 'qg-v267';
 // 27/11 refonte : le nouvel écran (jour.js) est l'accueil ; l'ancien écran a été retiré le 03/12
-const SHELL = ['/', '/index.html', '/jour.css?v=34', '/jour.js?v=59', '/jour-plus.js?v=4', '/micro.js?v=2', '/accueil.js?v=14', '/carte.js?v=5', '/v4.css?v=9', '/pages-v4.css?v=6', '/tout.js?v=3', '/fiche.js?v=6', '/ajouter.js?v=4', '/agenda.js?v=3', '/appareil.js?v=1', '/attends.js?v=2', '/attente.js?v=3', '/dossiers.js?v=5', '/question.js?v=4', '/bord.js?v=1', '/pages6.js?v=2', '/pages6.css?v=2', '/reponses.js?v=2', '/faitseul.js?v=2', '/asavoir.js?v=2', '/agenda.css?v=1', '/idees.js?v=4', '/pages7.js?v=4', '/reglages-ecran.js?v=2', '/pages7.css?v=1', '/huit.js?v=5', '/huit-glisser.js?v=1', '/huit-fiche.js?v=4', '/huit.css?v=4', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
+const SHELL = ['/', '/index.html', '/jour.css?v=34', '/jour.js?v=59', '/jour-plus.js?v=4', '/micro.js?v=2', '/accueil.js?v=14', '/carte.js?v=5', '/v4.css?v=9', '/pages-v4.css?v=6', '/tout.js?v=3', '/fiche.js?v=6', '/ajouter.js?v=4', '/agenda.js?v=3', '/appareil.js?v=1', '/attends.js?v=2', '/attente.js?v=3', '/dossiers.js?v=5', '/question.js?v=4', '/bord.js?v=1', '/pages6.js?v=2', '/pages6.css?v=2', '/reponses.js?v=2', '/faitseul.js?v=2', '/asavoir.js?v=2', '/agenda.css?v=1', '/idees.js?v=4', '/pages7.js?v=4', '/reglages-ecran.js?v=2', '/pages7.css?v=1', '/huit.js?v=5', '/huit-glisser.js?v=1', '/huit-fiche.js?v=4', '/huit.css?v=5', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

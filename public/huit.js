@@ -141,7 +141,7 @@ function clicPlanche(e) {
 function ouvrir(li) {
   document.querySelectorAll('.h8-carte.choisie').forEach((x) => x.classList.remove('choisie'));
   li.classList.add('choisie');
-  ouvrirFiche8(li.dataset.id, { api: o.api, action: o.action, mail: o.mail, toast: o.toast, dossier: (id) => import('./dossiers.js?v=5').then((m) => m.ouvrirDossier(id, null, o)), apres: () => chargerPlanche('jour'), archiver: (id) => archiver(id) });
+  ouvrirFiche8(li.dataset.id, { api: o.api, action: o.action, mail: o.mail, toast: o.toast, dossier: (id) => import('./dossiers.js?v=5').then((m) => m.ouvrirDossier(id, null, o)).catch(() => o.toast('Le dossier ne s’ouvre pas : réessaie')), apres: () => chargerPlanche('jour'), archiver: (id) => archiver(id) });
 }
 
 // ECR24 : cocher ne fait pas disparaître la carte : elle reste à sa place, cochée ; un 2e clic la remet à faire
