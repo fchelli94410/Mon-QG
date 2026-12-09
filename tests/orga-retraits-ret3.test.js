@@ -1,21 +1,28 @@
-// RET3 (cahier des charges agenda l.248, source G54 ; décision C91) : la copie de l'organisation vers Notion est coupée, après
-// avoir déplacé dans le cœur ce que Claude y lisait encore. Critère : « lectures Notion restantes = 0 avant coupure ».
-// Ce test le prouve : avec le réglage par défaut (config/organisation.json › notion.copie = false) et un cœur branché, les outils
-// de Claude pour l'organisation, la recherche, la fermeture des attentes et la revue des idées ne lisent ni n'écrivent plus
-// aucune page des bases Notion « Liste » et « Relances ». Seul le Journal Mon QG (exception de C91) peut encore être touché.
+// RET3 (cahier des charges agenda l.248, source G54 ; décision C91) : l'organisation quitte Notion en deux temps.
+// Temps 1 (réglage par défaut, config/organisation.json › notion.copie = true) : toutes les LECTURES de l'organisation passent par
+// le cœur (critère « lectures Notion restantes = 0 ») ; la copie vers Notion (écritures, et la relecture de la fiche que _cascade
+// écrit) continue, parce que la compta lit encore les bases Notion « Liste » et « Relances ».
+// Temps 2 (copie = false, quand la compta lira le cœur) : plus aucun appel aux bases Liste et Relances.
+// Ce fichier le prouve dans les deux modes, sur les outils de Claude, la recherche, les idées, la synchro et la fermeture des
+// attentes (G3 de la relecture) ; le tri des mails (G2) est prouvé dans tests/orga-retraits-ret3-tri.test.js.
 // Faux Notion en mémoire (tests/faux.js) et base en mémoire : aucune vraie donnée, aucun réseau.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { creerMonde, installer, ajouterItem, ajouterRelance, LISTE, RELANCES } from './faux.js';
+import { creerMonde, installer, ajouterItem, ajouterRelance, LISTE, RELANCES, JOURNAL } from './faux.js';
 
 process.env.NOTION_TOKEN = 'x';
 process.env.APP_PASSWORD = 'mdp';
 process.env.NOTION_DATA_SOURCE_ID = LISTE;
 process.env.NOTION_RELANCES_ID = RELANCES;
+process.env.NOTION_JOURNAL_ID = JOURNAL;
 
 const M = creerMonde();
 installer(M);
+// pile d'appel gardée pour chaque appel Notion : une lecture faite par la copie (_cascade, miroir, création de la copie) se reconnaît
+const fauxNotion = global.fetch;
+const piles = new Map();
+global.fetch = /** @type {any} */ (async (url, o) => { const r = fauxNotion(url, o); piles.set(M.appels[M.appels.length - 1], String(new Error().stack)); return r; });
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const C = await import('../api/_coeur/copieNotion.js');
 const { baseMemoire } = await import('../api/_coeur/base.js');
@@ -26,12 +33,11 @@ const { OUTILS: JOURNEE } = await import('../api/_outils_journee.js');
 const { OUTILS: DOSSIERS } = await import('../api/_outils_dossiers.js');
 const outil = (n) => [...JOURNEE, ...DOSSIERS].find((o) => o.name === n);
 
-// Une ancienne fiche Notion de chaque base : si un code relit Notion, il la trouvera (et le test le verra).
-ajouterItem(M, { title: 'Tâche Notion inventée', type: 'Tâche', date: '2026-12-09' });
-ajouterRelance(M, { dossier: 'Attente Notion inventée', contact: 'Société Exemple', envoye_le: '2026-12-01', statut: 'En attente' });
+// Une ancienne fiche Notion de chaque base : si un code relit Notion, il la trouve (et le test le voit).
+ajouterItem(M, { title: 'Tâche Notion inventée chaudière', type: 'Tâche', date: '2026-12-09' });
+ajouterRelance(M, { dossier: 'Attente Notion inventée chaudière', contact: 'Société Exemple', envoye_le: '2026-12-01', statut: 'En attente' });
 
 const clean = (s) => String(s || '').replace(/-/g, '').toLowerCase();
-// base Notion visée par un appel (null = aucune base de l'organisation : Journal, recherche filtrée, autre)
 function baseVisee(a) {
   const u = a.url.replace('https://api.notion.com/v1/', '');
   let m;
@@ -40,92 +46,201 @@ function baseVisee(a) {
   if ((m = u.match(/^(?:pages|blocks)\/([0-9a-f-]+)/i))) { const p = M.pages.get(clean(m[1])); return p ? clean(p.parent.data_source_id) : null; }
   return null;
 }
-const organisation = () => M.appels.filter((a) => a.url.startsWith('https://api.notion.com/')).filter((a) => [clean(LISTE), clean(RELANCES)].includes(baseVisee(a)));
+const notionOrga = () => M.appels.filter((a) => a.url.startsWith('https://api.notion.com/') && [clean(LISTE), clean(RELANCES)].includes(baseVisee(a)));
+const estLecture = (a) => a.method === 'GET' || /\/query$/.test(a.url) || a.url.endsWith('/search');
+// la copie vers Notion (temps 1) : _cascade relit la fiche qu'il écrit (et ses dominos) ; miroir et création de la copie
+const COPIE = /_cascade\.js|miroir\.js|at (async )?(copieNotion|creer|pageNotion|creerRelance|assurerNoublie|copieNotionDuMail) /;
+const lecturesOrga = () => notionOrga().filter(estLecture).filter((a) => !COPIE.test(piles.get(a) || ''));
 
 const base = baseMemoire();
+await base.etatEcrire('fiches:import', { le: '2026-12-04', importees: 0 }); // reprise unique des fiches déjà faite (comme en service depuis le 04/12)
 QG.brancherBase(base); pont.brancherBase(base); Fiches.brancher({ base });
-C.imposerCopie(false);
-after(() => { C.imposerCopie(null); QG.brancherBase(null); pont.brancherBase(null); Fiches.brancher(); });
+after(() => { C.imposerCopie(null); C.imposerLecture(null); QG.brancherBase(null); pont.brancherBase(null); Fiches.brancher(); });
+const mode = (copie) => { C.imposerCopie(copie); C.imposerLecture(true); M.appels.length = 0; };
 
-test('RET3 : réglage par défaut = copie coupée ; la seule porte des écritures Notion s’arrête d’elle-même', async () => {
+test('RET3 : réglage par défaut = temps 1 (copie gardée, lectures dans le cœur) ; COPIE_NOTION et COEUR_SANS_PONT (M3)', () => {
   const cfg = JSON.parse(lire('config/organisation.json'));
-  assert.equal(cfg.notion.copie, false, 'config/organisation.json › notion.copie = false');
-  assert.equal(C.copieNotion(cfg.notion), false);
-  assert.equal(C.sansNotion(), true);
+  assert.equal(cfg.notion.copie, true, 'temps 1 : la compta lit encore Notion, la copie continue');
+  assert.equal(JSON.parse(lire('config/organisation.exemple.json')).notion.copie, true);
+  C.imposerCopie(null); C.imposerLecture(null);
+  const env = (o, fn) => { const v = Object.fromEntries(Object.keys(o).map((k) => [k, process.env[k]])); Object.assign(process.env, o); for (const [k, x] of Object.entries(o)) if (x === undefined) delete process.env[k]; try { return fn(); } finally { for (const [k, x] of Object.entries(v)) { if (x === undefined) delete process.env[k]; else process.env[k] = x; } } };
+  assert.equal(C.copieNotion(cfg.notion), true);
+  assert.equal(C.copieNotion({ copie: false }), false, 'temps 2 : copie = false');
+  env({ COPIE_NOTION: '0' }, () => assert.equal(C.copieNotion(cfg.notion), false, 'COPIE_NOTION=0 coupe'));
+  env({ COPIE_NOTION: '1' }, () => assert.equal(C.copieNotion({ copie: false }), true, 'COPIE_NOTION=1 : secours'));
+  const cle = 'cle-' + 'inventee';
+  env({ SUPABASE_URL: 'https://faux.supabase.local', SUPABASE_SERVICE_KEY: cle, COPIE_NOTION: undefined, COEUR_SANS_PONT: undefined }, () => {
+    assert.equal(C.lectureCoeur(), true, 'cœur branché : lectures dans le cœur');
+    assert.equal(C.sansNotion(), false, 'temps 1 : écritures copiées');
+    env({ COPIE_NOTION: '0' }, () => assert.equal(C.sansNotion(), true, 'temps 2 : écritures coupées'));
+    env({ COEUR_SANS_PONT: '1', COPIE_NOTION: '0' }, () => { assert.equal(C.lectureCoeur(), false, 'pont arrêté : Notion reste la source'); assert.equal(C.sansNotion(), false, 'pont arrêté : jamais coupé'); });
+  });
+  env({ SUPABASE_URL: undefined, SUPABASE_SERVICE_KEY: undefined }, () => { assert.equal(C.lectureCoeur(), false, 'sans cœur : comme avant'); assert.equal(C.sansNotion(), false); });
+});
+
+test('RET3 temps 2 : la seule porte des écritures Notion (_cascade) s’arrête d’elle-même', async () => {
+  mode(false);
   const { modifierItem, changerRelance } = await import('../api/_cascade.js');
-  M.appels.length = 0;
   assert.equal((await modifierItem('id-inventé', { done: true })).coupe, C.COUPEE);
   assert.equal((await changerRelance('id-inventé', 'recu')).coupe, C.COUPEE);
   assert.equal(M.appels.length, 0, 'aucun appel Notion');
 });
 
-test('RET3 : lectures Notion restantes = 0 pour les outils de Claude (tâches, attentes, dossiers)', async () => {
-  M.appels.length = 0;
-  const t = await outil('ajouter_tache').run({ titre: 'Appeler le plombier inventé', detail: 'Le plombier inventé doit passer pour la fuite de la cuisine.', date: '2026-12-09' });
-  assert.ok(t.id, 'tâche créée dans le cœur');
-  assert.equal(base.tables.qg_taches.length, 1);
-  assert.equal(base.tables.qg_taches[0].notion_id || null, null, 'aucune copie Notion');
-  const j = await outil('ma_journee').run({ jour: '2026-12-09' });
-  assert.ok([...j.du_jour, ...j.en_retard].some((x) => x.titre === 'Appeler le plombier inventé'));
-  assert.ok(![...j.du_jour, ...j.en_retard].some((x) => x.titre === 'Tâche Notion inventée'), 'l’ancienne fiche Notion n’est pas relue');
-  assert.equal((await outil('modifier_tache').run({ id: t.id, fait: true })).modifie, true);
-  const absente = await outil('modifier_tache').run({ id: 'id-inconnu', fait: true });
-  assert.equal(absente.modifie, false);
-  const d = await outil('maj_dossier').run({ nouveau: true, titre: 'Changer la chaudière inventée', objectif: 'Chaudière posée', note: 'Devis demandé' });
-  assert.ok(d.ok && d.id, JSON.stringify(d));
-  assert.equal(d.lien, null, 'fiche née dans le cœur, sans page Notion');
-  const md = await outil('mes_dossiers').run({});
-  assert.deepEqual(md.dossiers.map((x) => x.titre), ['Changer la chaudière inventée'], 'dossiers lus dans le cœur');
-  const un = await outil('mon_dossier').run({ recherche: 'chaudière' });
-  assert.equal(un.titre, 'Changer la chaudière inventée');
-  const r = await outil('ajouter_relance').run({ dossier: 'Devis chaudière inventé', contact: 'Chauffage Exemple' });
-  assert.ok(r.id || r.relance || r.ok !== false, JSON.stringify(r));
-  const mr = await outil('mes_relances').run({});
-  const toutes = [...mr.a_relancer, ...mr.en_attente];
-  assert.ok(toutes.some((x) => /Devis chaudière/.test(x.dossier || x.objet || '')), 'attente du cœur');
-  assert.ok(!toutes.some((x) => /Attente Notion inventée/.test(x.dossier || x.objet || '')), 'l’ancienne attente Notion n’est pas relue');
-  const rid = base.tables.qg_relances[0].id;
-  assert.equal((await outil('modifier_relance').run({ id: rid, action: 'relance' })).modifie, true);
-  assert.equal((await outil('modifier_relance').run({ id: rid, action: 'repondu' })).modifie, true);
-  assert.deepEqual(organisation().map((a) => a.method + ' ' + a.url), [], 'aucune lecture ni écriture des bases Liste et Relances');
-});
+for (const copie of [true, false]) {
+  const nom = copie ? 'temps 1 (copie gardée)' : 'temps 2 (copie coupée)';
+  test(`RET3 ${nom} : lectures Notion restantes = 0 pour les outils de Claude (tâches, attentes, dossiers)`, async () => {
+    mode(copie);
+    const n0 = base.tables.qg_taches.length, r0 = base.tables.qg_relances.length;
+    const titre = 'Appeler le plombier inventé ' + (copie ? 'un' : 'deux');
+    const t = await outil('ajouter_tache').run({ titre, detail: 'Le plombier inventé doit passer pour la fuite de la cuisine.', date: '2026-12-09' });
+    assert.ok(t.id, 'tâche créée dans le cœur');
+    assert.equal(base.tables.qg_taches.length, n0 + 1);
+    const neuve = base.tables.qg_taches[n0];
+    assert.equal(!!neuve.notion_id, copie, copie ? 'copiée dans Notion (la compta la voit)' : 'aucune copie Notion');
+    const j = await outil('ma_journee').run({ jour: '2026-12-09' });
+    const vues = [...j.du_jour, ...j.en_retard].map((x) => x.titre);
+    assert.ok(vues.includes(titre));
+    assert.ok(!vues.includes('Tâche Notion inventée chaudière'), 'l’ancienne fiche Notion n’est pas relue');
+    assert.equal((await outil('modifier_tache').run({ id: t.id, fait: true })).modifie, true);
+    assert.equal((await outil('modifier_tache').run({ id: 'id-inconnu', fait: true })).modifie, false, 'inconnue du cœur : jamais cherchée dans Notion');
+    const d = await outil('maj_dossier').run({ nouveau: true, titre: copie ? 'Changer la chaudière inventée' : 'Réparer le portail du jardin', objectif: 'Chaudière posée', note: 'Devis demandé' });
+    assert.ok(d.ok && d.id, JSON.stringify(d));
+    assert.equal(!!d.lien, copie, copie ? 'fiche copiée dans Notion' : 'fiche née dans le cœur, sans page Notion');
+    const md = await outil('mes_dossiers').run({});
+    assert.ok(md.dossiers.some((x) => x.id === d.id), 'dossiers lus dans le cœur');
+    const un = await outil('mon_dossier').run({ id: d.id });
+    assert.equal(un.id, d.id);
+    assert.equal(un.titre, d.titre, 'fiche relue dans le cœur');
+    await outil('ajouter_relance').run({ dossier: copie ? 'Devis chaudière inventé' : 'Devis portail du jardin', contact: 'Chauffage Exemple' });
+    assert.equal(base.tables.qg_relances.length, r0 + 1);
+    const mr = await outil('mes_relances').run({});
+    const toutes = [...mr.a_relancer, ...mr.en_attente].map((x) => x.dossier || x.objet || '');
+    assert.ok(toutes.some((x) => /Devis (chaudière inventé|portail du jardin)/.test(x)), 'attente du cœur');
+    assert.ok(!toutes.some((x) => /Attente Notion inventée/.test(x)), 'l’ancienne attente Notion n’est pas relue');
+    const rid = base.tables.qg_relances[r0].id;
+    assert.equal(!!base.tables.qg_relances[r0].notion_id, copie);
+    assert.equal((await outil('modifier_relance').run({ id: rid, action: 'relance' })).modifie, true);
+    assert.equal((await outil('modifier_relance').run({ id: rid, action: 'repondu' })).modifie, true);
+    assert.equal((await outil('modifier_relance').run({ id: 'id-inconnu', action: 'clos' })).modifie, false, 'inconnue du cœur : jamais relue dans Notion');
+    if (process.env.DBG) for (const a of lecturesOrga()) console.error(a.url, piles.get(a));
+    assert.deepEqual(lecturesOrga().map((a) => a.method + ' ' + a.url), [], 'aucune lecture des bases Liste et Relances hors de la copie');
+    if (copie) assert.ok(notionOrga().some((a) => a.method !== 'GET' && !/\/query$/.test(a.url)), 'temps 1 : la copie est bien écrite');
+    else assert.deepEqual(notionOrga().map((a) => a.method + ' ' + a.url), [], 'temps 2 : aucun appel du tout');
+  });
+}
 
-test('RET3 : idées déplacées dans le cœur ; une seule reprise des idées de Notion (marque « idees:import »), puis 0 lecture', async () => {
+test('RET3 : idées dans le cœur ; une seule reprise des idées de Notion (marque posée après lecture complète), puis 0 lecture', async () => {
+  mode(true);
   ajouterItem(M, { title: 'Idée Notion inventée', type: 'Idée' });
-  M.appels.length = 0;
   const N = await import('../api/_coeur/notion.js');
   const avant = await N.lireIdees();
-  assert.deepEqual(avant.map((i) => i.titre || i.title), ['Idée Notion inventée'], 'reprise unique des idées encore dans Notion');
-  assert.equal(organisation().length, 1, 'une seule lecture (la reprise)');
-  M.appels.length = 0;
-  await Fiches.creerIdee({ titre: 'Idée inventée', detail: 'à creuser' });
-  const apres = await N.lireIdees();
-  assert.deepEqual(apres.map((i) => i.titre || i.title).sort(), ['Idée Notion inventée', 'Idée inventée']);
-  assert.deepEqual(organisation(), [], 'ensuite : 0 lecture, 0 écriture Notion');
-});
-
-test('RET3 : la synchro Notion → cœur s’arrête (jamais une liste vide prise pour vraie)', async () => {
-  M.appels.length = 0;
-  const N = await import('../api/_coeur/notion.js');
-  await assert.rejects(() => N.lireNotionPourTransfert(), /Synchro Notion → cœur arrêtée/);
-  assert.deepEqual(organisation(), []);
-});
-
-test('RET3 : recherche (chercher_document) = cœur + Journal seulement', async () => {
-  const src = lire('api/_chercher.js');
-  assert.match(src, /sansNotion\(\)/);
-  assert.match(src, /coeurCherche/);
-  assert.match(src, /filter\(garder\)/, 'résultats Notion filtrés sur le Journal quand la copie est coupée');
-});
-
-test('RET3 : lecture du code, chaque appel Notion restant de l’organisation est coupé ou une exception de C91', () => {
-  // fichier → nombre d'appels notion( / openRelances( / allItems( / getRelance( gardés et pourquoi (décision C91)
-  const garde = /sansNotion\(\)|coupe\b|!QG\.actif\(\)|QG\.actif\(\)/;
-  for (const f of ['api/_outils_journee.js', 'api/_outils_dossiers.js', 'api/_outils_aides.js', 'api/_coeur/fiches.js', 'api/_coeur/miroir.js', 'api/_tri_envois.js', 'api/_mailtache.js', 'api/_fermeture.js']) {
-    assert.match(lire(f), /sansNotion|copieNotion/, f + ' : branché sur le réglage de la copie');
+  assert.deepEqual(avant.map((i) => i.titre), ['Idée Notion inventée'], 'reprise unique des idées encore dans Notion');
+  assert.equal(notionOrga().filter(estLecture).length, 1, 'une seule lecture (la reprise)');
+  for (const copie of [true, false]) {
+    mode(copie);
+    await Fiches.creerIdee({ titre: 'Idée inventée ' + copie, detail: 'à creuser' });
+    assert.ok((await N.lireIdees()).some((i) => i.titre === 'Idée inventée ' + copie));
+    assert.deepEqual(lecturesOrga(), [], 'ensuite : 0 lecture Notion');
+    assert.equal(notionOrga().length > 0, copie, copie ? 'temps 1 : idée copiée dans Notion' : 'temps 2 : rien dans Notion');
   }
-  void garde;
+});
+
+test('RET3 : la synchro Notion → cœur s’arrête dès que l’organisation est lue dans le cœur (jamais une liste vide prise pour vraie)', async () => {
+  for (const copie of [true, false]) {
+    mode(copie);
+    const N = await import('../api/_coeur/notion.js');
+    await assert.rejects(() => N.lireNotionPourTransfert(), /Synchro Notion → cœur arrêtée/);
+    assert.deepEqual(notionOrga(), []);
+  }
+});
+
+test('RET3 (M5) : chercher_document = tâches, attentes et dossiers du cœur + pages Notion hors bases Liste et Relances ; dossiers illisibles = erreur claire', async () => {
+  mode(true);
+  const pid = ajouterItem(M, { title: 'Mode d’emploi chaudière inventé' }); // page d'une autre base de Notion
+  const pageAutre = M.pages.get(clean(pid));
+  pageAutre.parent.data_source_id = JOURNAL; pageAutre.properties['Élément'].type = 'title';
+  await base.inserer('qg_relances', { objet: 'Facture chaudière inventée', contact: 'Chauffage Exemple', statut: 'ouverte', genre: 'attente', cree_le: '2026-12-09' });
+  const { chercherDocument } = await import('../api/_chercher.js');
+  const r = await chercherDocument('chaudière');
+  const no = r.sources.find((s) => /^Notion/.test(s.source));
+  const titres = (no.resultats || []).map((x) => x.titre);
+  assert.ok(titres.some((t) => /^Dossier : Changer la chaudière inventée/.test(t)), 'dossier du cœur ' + JSON.stringify(no));
+  assert.ok(titres.some((t) => /^Attente : Facture chaudière inventée/.test(t)), 'attente du cœur');
+  assert.ok(titres.includes('Mode d’emploi chaudière inventé'), 'pages Notion hors Liste et Relances gardées (contrat)');
+  assert.ok(!titres.some((t) => /Notion inventée chaudière/.test(t)), 'lignes des bases Liste et Relances (copies) écartées');
+  const Fsave = await Fiches.liste();
+  Fiches.brancher({ base: { ...base, etats: async () => { throw new Error('base en panne inventée'); } } });
+  try {
+    const r2 = await chercherDocument('chaudière');
+    const no2 = r2.sources.find((s) => /^Notion/.test(s.source));
+    assert.match(String(no2.erreur || ''), /dossiers de Mon QG illisibles/, 'erreur claire, jamais une liste vide ' + JSON.stringify(no2));
+  } finally { Fiches.brancher({ base }); }
+  assert.ok(Fsave.length > 0);
+});
+
+test('RET3 (G3, M2) : attente née dans le cœur : élément coché gardé, fil gardé ; pas de drapeau = pas migré', async () => {
+  const e2 = await import('../api/_coeur/ecrire2.js');
+  const F = await import('../api/_fermeture.js');
+  const rc = { id: 'rc-1', notion_id: null, objet: 'Notaire Exemple : acte et facture', contact: 'Notaire Exemple', statut: 'ouverte', genre: 'attente', envoye_le: '2026-12-01', cree_le: '2026-12-01T10:00:00Z', conversation_id: 'fil-xyz',
+    elements: [{ libelle: 'acte', mots: ['acte'], type: 'document', etat: 'coche', preuve: 'confirmé à la question', le: '2026-12-05' }, { libelle: 'facture', mots: ['facture'], type: 'document', etat: 'ouvert' }] };
+  for (const r of [rc, { ...rc, notion_id: 'n-1' }]) {
+    const [l] = e2.attentesAVoir([r].map(e2.ligneDuCoeur), [r], { le: '2026-12-08' });
+    assert.equal(l.rc_id, 'rc-1');
+    assert.equal(l.conversation_id, 'fil-xyz', 'fil gardé');
+    const v = F.evaluerAttente(l, { aujourdhui: '2026-12-09' });
+    assert.deepEqual(v.elements.map((x) => [x.libelle, x.etat]), [['acte', 'coche'], ['facture', 'ouvert']], 'ce que Franck a coché reste coché');
+  }
+  assert.deepEqual(e2.attentesAVoir([{ ...rc, elements: [] }].map(e2.ligneDuCoeur), [{ ...rc, elements: [] }], null), [], 'pas de drapeau : une attente sans éléments est sautée (jamais « migrée » par défaut)');
+  assert.equal(e2.migre(null), false);
+});
+
+test('RET3 (M1) : tâches et attentes du cœur indexées dans la mémoire avec leur statut à jour', async () => {
+  const Mc = await import('../api/_memoire_coeur.js');
+  const t = Mc.ligneTache({ id: 't1', notion_id: 'n1', titre: 'Appeler inventé', statut: 'faite', fait_le: '2026-12-09T10:00:00Z', cree_le: '2026-12-01' });
+  assert.equal(t.id, 'notion:n1', 'même ligne que celle tirée de Notion (mise à jour, pas doublée)');
+  assert.equal(t.meta.statut, 'faite'); assert.equal(t.meta.clos, true);
+  const r = Mc.ligneRelance({ id: 'r1', objet: 'Devis inventé', statut: 'fermee', ferme_raison: 'reponse', cree_le: '2026-12-01' });
+  assert.equal(r.id, 'coeur:r1'); assert.equal(r.meta.statut, 'Répondu'); assert.equal(r.meta.clos, true);
+  assert.equal(Mc.ligneRelance({ id: 'r2', objet: 'x', statut: 'ouverte', nb_relances: 1 }).meta.statut, 'Relancé');
+  mode(true);
+  assert.equal(Mc.garderSource('journal'), true); assert.equal(Mc.garderSource('liste'), false); assert.equal(Mc.garderSource('relance'), false);
+});
+
+// Inventaire (M4) : chaque appel qui LIT les bases Notion encore présent dans le code de l'organisation, avec sa raison. Un
+// nouvel appel (ou un appel retiré) change le compte : le test échoue tant que ce tableau et la décision C91 ne sont pas revus.
+const LECTURES = {
+  'api/home.js': [4, 'gelé (C89) : ancien GET sans op et op=coeur-transfert, sans appelant (coeur-transfert répond l’erreur de RET3)'],
+  'api/_cascade.js': [2, 'copie (temps 1) : relit la fiche qu’il écrit ; coupé en temps 2'],
+  'api/_chercher.js': [1, 'recherche Notion : pages hors Liste et Relances (contrat de chercher_document)'],
+  'api/_dossiers.js': [1, 'sans cœur seulement (erreur claire sinon)'],
+  'api/_fermeture.js': [1, 'sans cœur seulement (liste du cœur sinon)'],
+  'api/_mailtache.js': [4, 'copie (doublon de la copie) ou sans cœur seulement'],
+  'api/_outils_aides.js': [4, 'allItems (définition), Journal « Mail à valider », sans cœur seulement (×2)'],
+  'api/_outils_dossiers.js': [4, 'sans cœur seulement'],
+  'api/_outils_journee.js': [6, 'Journal (×2), sans cœur seulement (×4)'],
+  'api/_outils_notes.js': [1, 'Journal (noter_bilan)'],
+  'api/_relances.js': [3, 'openRelances (compta), projetsListe sans cœur, doublon de la copie'],
+  'api/_souvenirs.js': [1, 'Journal seulement quand l’organisation est lue dans le cœur'],
+  'api/_tri.js': [2, 'Journal (règles) ; code coupé depuis le 08/11 (if false)'],
+  'api/_tri_boite.js': [1, 'Journal (ligne d’état)'],
+  'api/_tri_envois.js': [2, 'sans cœur seulement'],
+  'api/_coeur/api.js': [1, 'synchro Notion → cœur : sans cœur seulement'],
+  'api/_coeur/fiches.js': [1, 'reprise unique (fiches, idées), marque posée après lecture complète'],
+  'api/_coeur/guichetProd.js': [2, 'Journal'],
+  'api/_coeur/notion.js': [1, 'lecteur de la synchro et sans cœur seulement']
+};
+test('RET3 (M4) : inventaire des lectures Notion restantes dans le code de l’organisation, chacune justifiée', () => {
+  const RE = /openRelances\(|allItems\(|getRelance\(|lireNotionPourTransfert\(|data_sources\/\$\{[^}]*\}\/query|notion\('search'/g;
+  const COMPTA = /_lmnp|_gestion|_compta|_banque|_sites|_pieces|_agenda_societes|_societes_modules|_echeanciers|_fci/;
+  const fichiers = [...fs.readdirSync(new URL('../api', import.meta.url)).map((f) => 'api/' + f), ...fs.readdirSync(new URL('../api/_coeur', import.meta.url)).map((f) => 'api/_coeur/' + f)].filter((f) => f.endsWith('.js') && !COMPTA.test(f));
+  const vu = {};
+  for (const f of fichiers) {
+    const n = lire(f).split('\n').filter((x) => !/^\s*(export )?(async )?function /.test(x) && !/^\s*\/\//.test(x)).reduce((a, x) => a + (x.match(RE) || []).length, 0);
+    if (n) vu[f] = n;
+  }
+  assert.deepEqual(vu, Object.fromEntries(Object.entries(LECTURES).map(([f, [n]]) => [f, n])));
   const dec = lire('docs/DECISIONS-AGENDA.md');
-  assert.match(dec, /\| C91 \|/, 'décision C91 écrite');
-  for (const exc of ['Journal', 'compta', 'home.js']) assert.match(dec.slice(dec.indexOf('| C91 |')), new RegExp(exc), 'exception « ' + exc + ' » justifiée dans C91');
+  const c91 = dec.slice(dec.indexOf('| C91 |'));
+  assert.ok(dec.includes('| C91 |'), 'décision C91 écrite');
+  for (const mot of ['Journal', 'compta', 'home.js', 'temps 2', 'partiel']) assert.match(c91, new RegExp(mot), '« ' + mot + ' » dans C91');
 });

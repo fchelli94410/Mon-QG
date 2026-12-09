@@ -32,7 +32,7 @@
   "finAliasOutils": "2027-01-10"
  },
  "notion": {
-  "_note": "RET3 (G54, C91) : copie des tâches, attentes, fiches et idées vers Notion. false = coupée (par défaut : le cœur est la seule vérité) ; true = réglage de secours qui la rallume (api/_coeur/copieNotion.js). Le Journal Mon QG n'est pas concerné.",
-  "copie": false
+  "_note": "RET3 (G54, C91) : copie des tâches, attentes, fiches et idées vers Notion (les lectures passent toujours par le cœur). true = copie gardée (temps 1, la compta lit encore Notion) ; false = coupée (temps 2, quand la compta lira le cœur). api/_coeur/copieNotion.js. Le Journal Mon QG n est pas concerné.",
+  "copie": true
  }
 }

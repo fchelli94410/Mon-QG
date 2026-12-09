@@ -79,7 +79,8 @@ export async function annulerFaitSeul(base, id, { changer, par = 'ecran' } = {})
   const a = h.avant || {};
   const chg = changer || (await import('../_cascade.js')).changerRelance;
   // 1. Notion d'abord : s'il échoue, rien n'a bougé ; refaire Annuler est sans dégât (retour = valeurs d'avant)
-  await chg(h.element_id, 'retour', { avant: a.notion || {}, ...(a.rc_id ? {} : { remettreNotes: (a.notion && a.notion.notes) || '' }) });
+  // RET3 : attente née dans le cœur (élément = id du cœur) : pas de copie Notion à remettre
+  if (String(h.element_id) !== String(a.rc_id || '')) await chg(h.element_id, 'retour', { avant: a.notion || {}, ...(a.rc_id ? {} : { remettreNotes: (a.notion && a.notion.notes) || '' }) });
   // 2. la copie dans la base
   if (a.rc_id) {
     const rc = await base.un('qg_relances', 'id', a.rc_id);

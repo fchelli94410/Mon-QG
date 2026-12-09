@@ -32,7 +32,7 @@
   "finAliasOutils": "2027-01-10"
  },
  "notion": {
-  "_note": "copie vers Notion : false (coupée, par défaut) ou true (secours)",
-  "copie": false
+  "_note": "copie vers Notion : true (gardée, temps 1) ou false (coupée, temps 2)",
+  "copie": true
  }
 }

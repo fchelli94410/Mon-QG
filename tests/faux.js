@@ -203,6 +203,11 @@ function notion(M, method, path, corps) {
     const exemple = [...M.pages.values()].find((p) => clean(p.parent.data_source_id) === clean(ds));
     return rep(200, { properties: { ...(exemple ? exemple.properties : {}), ...(M.schemas[ds] || {}) } });
   }
+  if (method === 'POST' && path === 'search') { // recherche : pages dont le titre contient la demande (toutes bases)
+    const q = String((corps && corps.query) || '').toLowerCase();
+    const l = [...M.pages.values()].filter((p) => !p.in_trash && Object.values(p.properties).some((v) => v && v.title && v.title.map((t) => t.plain_text || '').join('').toLowerCase().includes(q)));
+    return rep(200, { results: structuredClone(l.slice(0, (corps && corps.page_size) || 100)), has_more: false });
+  }
   return rep(400, { message: 'faux Notion : chemin non géré ' + method + ' ' + path });
 }
 

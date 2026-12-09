@@ -3,7 +3,7 @@
 //   l'id du mail est noté dans la colonne « Id Outlook » de la tâche ; cocher la tâche dans l'appli passe le mail « terminé ».
 // - « Retirer » : la ligne sort de la liste Mails ; le mail reste rangé dans Outlook. Rien n'est jamais supprimé.
 import { notion, withRetry } from './_lib.js';
-import { sansNotion } from './_coeur/copieNotion.js'; // RET3 (G54, C91) : copie Notion coupée = tâches des mails dans le cœur seul
+import { sansNotion, lectureCoeur } from './_coeur/copieNotion.js'; // RET3 (G54, C91) : copie Notion coupée = tâches des mails dans le cœur seul
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { ajouterJours, ecartJours } from './_coeur/dates.js';
@@ -172,7 +172,7 @@ export async function mailsAvecTache() {
   const QG = await import('./_coeur/claude.js');
   if (QG.actif()) {
     for (const t of await QG.k().base.lire('qg_taches', { statut: 'ouverte' })) if (String(t.source_id || '').startsWith('outlook:')) out.add(t.source_id.slice(8));
-    if (!sansNotion()) await mailsAvecTacheNotion(out).catch((e) => console.warn('mails avec tâche (copie Notion)', e.message)); // RET3 : cœur seul
+    if (!lectureCoeur()) await mailsAvecTacheNotion(out).catch((e) => console.warn('mails avec tâche (copie Notion)', e.message)); // RET3 : cœur seul
     return out;
   }
   return mailsAvecTacheNotion(out);

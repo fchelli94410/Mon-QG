@@ -4,7 +4,7 @@
 // Une copie qui échoue ne bloque jamais l'écran : elle est signalée dans les journaux et la synchro rattrape.
 // RET3 (G54, C91) : copie COUPÉE par défaut (api/_coeur/copieNotion.js) : chaque fonction rend null sans lire ni écrire Notion ;
 // le commentaire reste noté dans l'historique de la fiche du dossier (cœur). Les idées naissent dans le cœur (fiches.js).
-import { sansNotion } from './copieNotion.js';
+import { sansNotion, lectureCoeur } from './copieNotion.js';
 
 const prudent = async (fn) => { try { return await fn(); } catch (e) { console.warn('copie Notion :', e.message); return null; } };
 const parisJour = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
@@ -21,7 +21,7 @@ async function creerFiche(type, t) {
 // C78 (09/12) : une idée dictée (« Idée : … ») devient une fiche « Idée » de la base « Liste », celle que lit la revue
 // des idées (IDE1, notion.js lireIdees). Renvoie la page créée ({ id, … }) ou null si Notion ne répond pas.
 export async function creerIdee(t) {
-  if (sansNotion()) return t && t.titre ? (await import('./fiches.js')).creerIdee({ titre: t.titre, detail: t.detail || null }) : null; // RET3 : idée gardée dans le cœur
+  if (lectureCoeur()) return t && t.titre ? (await import('./fiches.js')).creerIdee({ titre: t.titre, detail: t.detail || null }) : null; // RET3 : idée gardée dans le cœur
   return t && t.titre ? creerFiche('Idée', { titre: t.titre, detail: t.detail || null }) : null;
 }
 

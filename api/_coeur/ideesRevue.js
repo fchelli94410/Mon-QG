@@ -5,7 +5,7 @@
 // La tâche créée garde l'id de la fiche Notion (notion_id) : la synchronisation la reconnaît et ne la recrée jamais.
 // Test : tests/lot7.test.js (base en mémoire, faux _cascade).
 // RET3 (G54, C91) : copie Notion coupée = l'idée est relue et changée dans le cœur (fiches.js), jamais dans Notion.
-import { sansNotion } from './copieNotion.js';
+import { lectureCoeur } from './copieNotion.js';
 
 export const CHOIX_IDEE = ['tache', 'dossier', 'garde', 'plus'];
 const ID_NOTION = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
@@ -36,7 +36,7 @@ export async function deciderIdee(c, a, { modifier = null, lire = null } = {}) {
   if (!CHOIX_IDEE.includes(choix)) return { ok: false, message: 'Choix inconnu' };
   if (!ID_NOTION.test(id)) return { ok: false, message: 'Idée introuvable' };
   if (choix === 'garde') return { ok: true, message: MESSAGES.garde }; // rien n'est écrit : elle reviendra à la prochaine revue
-  const F = sansNotion() ? await import('./fiches.js') : null; // RET3
+  const F = lectureCoeur() ? await import('./fiches.js') : null; // RET3 : fiche « Idée » du cœur (copiée dans Notion tant que la copie est gardée)
   const m = modifier || (F ? F.modifierItemCoeur : (await import('../_cascade.js')).modifierItem);
   const relire = lire || (F ? F.lireItemCoeur : null) || (async (x) => { const L = await import('../_lib.js'); return L.toItem(await L.withRetry(() => L.notion('pages/' + x))); }); // lecture seule
   const noter = (apres) => c.base.inserer('qg_historique', { table_nom: 'idees', element_id: id, action: 'idee', avant: { type: 'Idée' }, apres: { choix, ...apres }, par: 'ecran', quand: new Date().toISOString() }).catch(() => {});

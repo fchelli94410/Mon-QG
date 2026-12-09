@@ -7,7 +7,7 @@
 // SEULEMENT dans le cœur (nouvel id sans Notion, lien vide) ; rien n'est relu dans Notion. Seule exception : la copie unique des
 // idées encore dans Notion (importerIdees, une fois, marque « idees:import »). Réglage de secours copie = true : comme avant.
 import { baseActive, baseMemoire } from './base.js';
-import { sansNotion } from './copieNotion.js';
+import { sansNotion, lectureCoeur } from './copieNotion.js';
 
 const CLE = 'fiche:';
 const IMPORT = 'fiches:import';
@@ -52,15 +52,15 @@ export async function page(id) {
     const v = await lireCoeur(b, id);
     if (v) return versPage(v);
   }
-  if (sansNotion()) return null; // RET3 : pas dans le cœur = introuvable, jamais relue dans Notion
+  if (lectureCoeur()) return null; // RET3 : pas dans le cœur = introuvable, jamais relue dans Notion
   const pg = await (await lib()).appel('pages/' + id);
   if (b && pg && !pg.in_trash) await b.etatEcrire(CLE + pg.id, deLaPage(pg));
   return pg;
 }
 
-// RET3 : copie coupée = la mémoire (index lu par mon_dossier, liens mail → fiche) suit la fiche du cœur, plus la page Notion.
+// RET3 : lue dans le cœur = la mémoire (index lu par mon_dossier, liens mail → fiche) suit la fiche du cœur, plus la page Notion.
 async function indexer(v) {
-  if (!v || !sansNotion()) return;
+  if (!v || !lectureCoeur()) return;
   try {
     const { config } = await import('../_lib.js');
     await (await import('../_souvenirs.js')).indexerPage({ object: 'page', parent: { data_source_id: config().dataSource }, ...versPage(v) });
@@ -79,7 +79,7 @@ export async function modifier(id, props) {
   id = idFiche(id);
   const b = await base();
   if (!b) return (await lib()).appel('pages/' + id, 'PATCH', { properties: props });
-  const lue = (await lireCoeur(b, id)) || (sansNotion() ? null : deLaPage(await (await lib()).appel('pages/' + id)));
+  const lue = (await lireCoeur(b, id)) || (lectureCoeur() ? null : deLaPage(await (await lib()).appel('pages/' + id)));
   if (!lue) throw Object.assign(new Error('Fiche introuvable dans Mon QG'), { status: 404 }); // RET3 : jamais relue dans Notion
   const avant = lue;
   const apres = { ...avant, edite: new Date().toISOString(), properties: { ...avant.properties, ...normaliser(props) } };
@@ -105,6 +105,7 @@ export async function creer(properties) {
   const pg = await n.appel('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: n.dataSource() }, properties });
   const b = await base();
   if (b) await b.etatEcrire(CLE + pg.id, deLaPage(pg));
+  if (b) await indexer(deLaPage(pg));
   return pg;
 }
 
@@ -113,21 +114,26 @@ export async function creer(properties) {
 export async function importer({ tout = false } = {}) {
   const b = await base();
   if (!b) return { importees: 0 };
-  if (sansNotion()) { // RET3 : plus rien n'arrive de Notion ; la marque dit « rien à copier » (jamais une liste inconnue)
-    if (!(await b.etats(IMPORT))['']) await b.etatEcrire(IMPORT, { le: new Date().toISOString(), importees: 0, coupe: true });
-    return { importees: 0, coupe: true };
-  }
+  // RET3 : lue dans le cœur = plus de reprise de Notion chaque nuit (M3b) ; seule la première reprise (marque absente) a lieu
+  if (lectureCoeur() && (await b.etats(IMPORT))['']) return { importees: 0, deja: true };
+  return reprendre(b, IMPORT, (pg, deja) => !pg.in_trash && (tout || !deja[pg.id]), { property: 'Type', select: { equals: 'Projet' } });
+}
+
+// Reprise de Notion (fiches ou idées) : la marque n'est posée qu'après une lecture complète ; au-delà de 20 pages de 100,
+// rien n'est marqué et la limite est dite (F1 de la relecture) : la reprise suivante reprend ce qui manque.
+async function reprendre(b, marque, garder, filter) {
   const n = await lib();
   const deja = await b.etats(CLE);
   let cursor, tours = 0, importees = 0;
   do {
-    const r = await n.appel(`data_sources/${n.dataSource()}/query`, 'POST', { page_size: 100, filter: { property: 'Type', select: { equals: 'Projet' } }, ...(cursor ? { start_cursor: cursor } : {}) });
-    const neuves = (r.results || []).filter((pg) => !pg.in_trash && (tout || !deja[pg.id]));
+    const r = await n.appel(`data_sources/${n.dataSource()}/query`, 'POST', { page_size: 100, filter, ...(cursor ? { start_cursor: cursor } : {}) });
+    const neuves = (r.results || []).filter((pg) => garder(pg, deja));
     for (let i = 0; i < neuves.length; i += 10) await Promise.all(neuves.slice(i, i + 10).map((pg) => b.etatEcrire(CLE + pg.id, deLaPage(pg))));
     importees += neuves.length;
     cursor = r.has_more ? r.next_cursor : null;
   } while (cursor && ++tours < 20);
-  await b.etatEcrire(IMPORT, { le: new Date().toISOString(), importees });
+  if (cursor) { console.warn('reprise Notion', marque, ': plus de 2 000 fiches, à finir au passage suivant'); return { importees, limite: true }; }
+  await b.etatEcrire(marque, { le: new Date().toISOString(), importees });
   return { importees };
 }
 
@@ -161,7 +167,7 @@ export async function garderReferences(id, texte, { ajouter = false } = {}) {
   const b = await base();
   if (!b) return false;
   id = idFiche(id);
-  const v = (await lireCoeur(b, id)) || (sansNotion() ? null : deLaPage(await (await lib()).appel('pages/' + id)));
+  const v = (await lireCoeur(b, id)) || (lectureCoeur() ? null : deLaPage(await (await lib()).appel('pages/' + id)));
   if (!v) return false; // RET3 : fiche absente du cœur, jamais relue dans Notion
   const avant = typeof v.references === 'string' ? v.references : '';
   const references = (ajouter && avant ? avant + '\n' + texte : texte).slice(-8000);
@@ -175,18 +181,7 @@ export async function importerIdees() {
   const b = await base();
   if (!b) return { importees: 0 };
   if ((await b.etats(IDEES))['']) return { importees: 0, deja: true };
-  const n = await lib();
-  const deja = await b.etats(CLE);
-  let cursor, tours = 0, importees = 0;
-  do {
-    const r = await n.appel(`data_sources/${n.dataSource()}/query`, 'POST', { page_size: 100, filter: { property: 'Archivé', checkbox: { equals: false } }, ...(cursor ? { start_cursor: cursor } : {}) });
-    const neuves = (r.results || []).filter((pg) => !pg.in_trash && estIdee(pg) && !deja[pg.id]);
-    for (const pg of neuves) await b.etatEcrire(CLE + pg.id, deLaPage(pg));
-    importees += neuves.length;
-    cursor = r.has_more ? r.next_cursor : null;
-  } while (cursor && ++tours < 20);
-  await b.etatEcrire(IDEES, { le: new Date().toISOString(), importees });
-  return { importees };
+  return reprendre(b, IDEES, (pg, deja) => !pg.in_trash && estIdee(pg) && !deja[pg.id], { property: 'Archivé', checkbox: { equals: false } });
 }
 /** Idées ouvertes (non archivées), forme page ; null sans base (l'appelant lit Notion, comme avant). */
 export async function idees() {

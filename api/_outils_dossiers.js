@@ -3,7 +3,7 @@ import {
   notion, toProperties, withRetry, DOMAINS, relancesDs, isDay, relance, openRelances, getRelance, modifierItem, changerRelance, chercherDocument,
   verifierCompta, memoireActive, sujetComplet, dossiersOuverts, versDossier, propsMiseAJour, etatDocuments, jourP, Fiches, QG, verdictRelance,
   relanceCreee, relanceModifiee, tacheModifiee, reglerParClaude, dayParis, allItems, norm, referencesDe, ajouterReferences, trouverDossier,
-  MAIL_PARAM, avecMail, findProject, clip, verdictTache, avertirSources, sansNotion
+  MAIL_PARAM, avecMail, findProject, clip, verdictTache, avertirSources, sansNotion, lectureCoeur
 } from './_outils_aides.js';
 import { SOCIETES_TENUES, PRENOM, dossierProfil } from './_config.js';
 import { avecSecretsMasques } from './_secret.js'; // V3 : mot de passe, code ou n° de carte masqué dans une note (titre de fiche refusé)
@@ -56,7 +56,7 @@ export const OUTILS = [
   {
     name: 'chercher_document',
     title: 'Chercher un document partout',
-    description: `Trouve un document : lit d'abord CARTE.md (OneDrive ${dossierProfil('claude')}, où vit chaque dossier) et fouille le dossier qu'elle indique, cherche dans la liste de tous les fichiers OneDrive de la mémoire (1 s), puis fouille en un appel OneDrive, Outlook (mails et pièces jointes) et Mon QG (tâches, attentes, dossiers, journal), avec 1 à 4 formulations. Renvoie le résultat source par source. Ne fouille JAMAIS Gmail ni Google Drive : ${PRENOM} ne s'en sert pas. Lecture seule.`,
+    description: `Trouve un document : lit d'abord CARTE.md (OneDrive ${dossierProfil('claude')}, où vit chaque dossier) et fouille le dossier qu'elle indique, cherche dans la liste de tous les fichiers OneDrive de la mémoire (1 s), puis fouille en un appel OneDrive, Outlook (mails et pièces jointes) et Notion (tâches, relances, journal), avec 1 à 4 formulations. Renvoie le résultat source par source. Ne fouille JAMAIS Gmail ni Google Drive : ${PRENOM} ne s'en sert pas. Lecture seule.`,
     inputSchema: { type: 'object', required: ['requetes'], properties: { requetes: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 4, description: "Formulations à chercher, du plus précis au plus large (ex. [\"facture eau AAAA\", \"eau\", \"nom du fournisseur\"])" } } },
     annotations: { readOnlyHint: true },
     async run(a) { return chercherDocument(a.requetes); }
@@ -310,13 +310,13 @@ export const OUTILS = [
           let effets = [], note;
           if (r0.notion_id && !sansNotion()) { // RET3 : copie Notion coupée = jamais relue
             try {
-              const row = await getRelance(r0.notion_id);
+              const row = { id: r0.notion_id }; // copie : _cascade relit la fiche qu'il écrit, pas de lecture en plus
               effets = (await changerRelance(row.id, action, { row, prochaine: isDay(a.prochaine_relance) ? a.prochaine_relance : apres.prochaine, notes: a.notes })).effets || [];
             } catch (e) { note = 'Copie Notion pas mise à jour (' + e.message + ') : sans effet sur Mon QG.'; }
           }
           return { modifie: true, ...QG.courteRelance(apres), statut: apres.statut, ...(effets.length ? { effets } : {}), ...(note ? { note } : {}) };
         }
-        if (sansNotion()) return { modifie: false, raison: 'Aucune attente de Mon QG ne porte cet id.' }; // RET3 : jamais de fiche Notion relue
+        if (lectureCoeur()) return { modifie: false, raison: 'Aucune attente de Mon QG ne porte cet id.' }; // RET3 : jamais de fiche Notion relue
       }
       let row;
       if (a.id) {

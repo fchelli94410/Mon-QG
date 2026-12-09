@@ -192,19 +192,20 @@ export function versStocke(e, aujourdhui) {
 //  - copie dans la base à `elements` vide et pas encore de drapeau : sautée (rien coché, aucun brouillon préparé à tort) ;
 //  - sinon : éléments = base + Notion fusionnés (titre changé, coche écrite dans les Notes : jamais perdues), rc_id pour l'écriture ;
 //    un élément encore ouvert que le titre ne cite plus est laissé de côté (titre corrigé ou raccourci : le titre fait foi, comme avant).
-// RET3 (G54, C91) : copie Notion coupée = la liste des attentes à revoir vient du cœur, sous la forme d'une ligne de la base Notion
+// RET3 (G54, C91) : organisation lue dans le cœur = la liste des attentes à revoir vient du cœur, sous la forme d'une ligne de la base Notion
 // (api/_relances.js relance()) pour garder la fermeture telle quelle ; id = l'ancien id Notion s'il existe (marques « vues »,
 // preuves refusées et lignes « Fait seul » d'avant gardées), sinon l'id du cœur. @param {any} rc ligne qg_relances ouverte
 export function ligneDuCoeur(rc) {
   return { id: rc.notion_id || rc.id, dossier: rc.objet || '', contact: rc.contact || null, statut: (rc.nb_relances || 0) > 0 ? 'Relancé' : 'En attente', canal: null,
     envoye_le: rc.envoye_le || null, prochaine_relance: rc.prochaine || null, nombre_relances: rc.nb_relances || 0, projet: null, notes: '', lien: null, lienQG: '',
-    cree_le: rc.cree_le ? String(rc.cree_le).slice(0, 10) : null, rc_id: rc.id };
+    cree_le: rc.cree_le ? String(rc.cree_le).slice(0, 10) : null, rc_id: rc.id, notion_id: rc.notion_id || null };
 }
 export function attentesAVoir(ouvertes, baseOuvertes, drapeau) {
   if (drapeau && drapeau.retour) return ouvertes;
   const parNotion = new Map(baseOuvertes.filter((x) => x.notion_id).map((x) => [x.notion_id, x]));
+  const parId = new Map(baseOuvertes.map((x) => [String(x.id), x])); // RET3 (G3 de la relecture) : attente née dans le cœur, sans copie Notion
   return ouvertes.flatMap((r) => {
-    const rc = parNotion.get(r.id);
+    const rc = (r.rc_id && parId.get(String(r.rc_id))) || parNotion.get(r.id) || parId.get(String(r.id));
     if (!rc) return [r];
     if (vide(rc.elements) && !migre(drapeau)) return [];
     const titre = elementsDepuisNotion(r).elements, cites = new Set(titre.map((e) => sansAcc(e.libelle)));
@@ -221,7 +222,7 @@ export function attentesAVoir(ouvertes, baseOuvertes, drapeau) {
 export async function migrationServeur({ mode = 'essai', porte = null } = {}) {
   const { coeurActif } = await import('./robots.js');
   if (!coeurActif()) return { ok: false, message: 'cœur non branché : rien à migrer' };
-  if ((await import('./copieNotion.js')).sansNotion()) return { ok: false, message: 'copie Notion coupée (RET3, C91) : les Notes Notion ne sont plus lues ; les éléments vivent dans le cœur' };
+  if ((await import('./copieNotion.js')).lectureCoeur()) return { ok: false, message: 'organisation lue dans le cœur (RET3, C91) : les Notes Notion ne sont plus lues ; les éléments vivent dans le cœur' };
   const k = (await import('./index.js')).coeur({ qui: 'migration' });
   const { openRelances } = await import('../_relances.js');
   const { jourParis } = await import('./dates.js');

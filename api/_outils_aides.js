@@ -21,7 +21,7 @@ import * as Fiches from './_coeur/fiches.js'; // 04/12 : fiches dossiers dans le
 import * as QG from './_coeur/claude.js'; // 03/12 phase 2 : Claude lit et écrit d'abord dans le cœur
 import { verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes, repondreQuestion, demandesPourClaude, demandeFaite, reglerParClaude, poserParClaude } from './_coeur/pont.js';
 import { RE_SOI, RE_MESSAGERIE_PUBLIQUE } from './_config.js';
-import { sansNotion } from './_coeur/copieNotion.js'; // RET3 (G54, C91) : copie Notion coupée = les outils ne lisent ni n'écrivent plus Notion (hors Journal)
+import { sansNotion, lectureCoeur } from './_coeur/copieNotion.js'; // RET3 (G54, C91) : copie Notion coupée = les outils ne lisent ni n'écrivent plus Notion (hors Journal)
 
 export {
   config, notion, notionErrorMessage, toItem, toProperties, patchItem, assurerNoublie, withRetry, readBody, DEFAULT_JOURNAL, DOMAINS,
@@ -31,7 +31,7 @@ export {
   ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP, memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion,
   dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide, dossiersOuverts, sommaire, versDossier, propsMiseAJour,
   etatDocuments, jourP, Fiches, QG, verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes,
-  repondreQuestion, demandesPourClaude, demandeFaite, reglerParClaude, poserParClaude, sansNotion
+  repondreQuestion, demandesPourClaude, demandeFaite, reglerParClaude, poserParClaude, sansNotion, lectureCoeur
 };
 
 export const TZ = 'Europe/Paris';
@@ -141,7 +141,7 @@ export async function contexteRdv(atCal, evs) {
 export async function referencesDe(id) {
   const c = await Fiches.references(id).catch(() => null);
   if (c !== null) return c;
-  if (sansNotion()) return ''; // RET3 : jamais relues dans Notion
+  if (lectureCoeur()) return ''; // RET3 : jamais relues dans Notion
   const txt = await referencesNotion(id);
   await Fiches.garderReferences(id, txt).catch(() => {});
   return txt;
@@ -159,10 +159,12 @@ export async function referencesNotion(id) {
 export async function ajouterReferences(id, texte) {
   const lignes = String(texte).split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 60);
   const jour = new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, day: '2-digit', month: '2-digit' }).format(new Date());
-  // 04/12 : d'abord dans le cœur (la vérité), puis copie dans le corps de la page Notion ; RET3 : cœur seul
-  if (sansNotion()) { if (!(await Fiches.garderReferences(id, ['Références (' + jour + ')', ...lignes].join('\n'), { ajouter: true }))) throw new Error('Fiche introuvable dans Mon QG : références pas gardées'); return; }
-  if ((await Fiches.references(id).catch(() => null)) === null) await Fiches.garderReferences(id, await referencesNotion(id).catch(() => '')).catch(() => {});
-  await Fiches.garderReferences(id, ['Références (' + jour + ')', ...lignes].join('\n'), { ajouter: true }).catch((e) => console.warn('références cœur', e.message));
+  // 04/12 : d'abord dans le cœur (la vérité), puis copie dans le corps de la page Notion ; RET3 : jamais relues dans Notion
+  if (lectureCoeur()) {
+    if (!(await Fiches.garderReferences(id, ['Références (' + jour + ')', ...lignes].join('\n'), { ajouter: true }))) throw new Error('Fiche introuvable dans Mon QG : références pas gardées');
+    if (sansNotion()) return;
+  } else if ((await Fiches.references(id).catch(() => null)) === null) await Fiches.garderReferences(id, await referencesNotion(id).catch(() => '')).catch(() => {});
+  if (!lectureCoeur()) await Fiches.garderReferences(id, ['Références (' + jour + ')', ...lignes].join('\n'), { ajouter: true }).catch((e) => console.warn('références cœur', e.message));
   await notion(`blocks/${id}/children`, 'PATCH', { children: [
     { object: 'block', type: 'heading_3', heading_3: { rich_text: [{ type: 'text', text: { content: 'Références (' + jour + ')' } }] } },
     ...lignes.map((l) => ({ object: 'block', type: 'bulleted_list_item', bulleted_list_item: { rich_text: [{ type: 'text', text: { content: l.slice(0, 1900) } }] } }))

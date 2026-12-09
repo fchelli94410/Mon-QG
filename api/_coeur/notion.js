@@ -1,7 +1,7 @@
 // Cœur de Mon QG — lecture complète des bases Notion pour le transfert (toutes les pages, aucune limite muette).
 import { notion, withRetry, config, toItem } from '../_lib.js';
 import { relancesDs, relance } from '../_relances.js';
-import { sansNotion, COUPEE } from './copieNotion.js';
+import { lectureCoeur, LECTURE } from './copieNotion.js';
 // RET3 (G54, C91) : copie coupée = ce fichier ne lit plus Notion : pas de synchro Notion → cœur, fiches et idées lues dans le cœur.
 
 async function toutLire(ds, filtre) {
@@ -16,7 +16,7 @@ async function toutLire(ds, filtre) {
 }
 
 export async function lireNotionPourTransfert() {
-  if (sansNotion()) throw new Error('Synchro Notion → cœur arrêtée : ' + COUPEE); // jamais une liste vide (qui fermerait tout)
+  if (lectureCoeur()) throw new Error('Synchro Notion → cœur arrêtée : ' + LECTURE); // jamais une liste vide (qui fermerait tout)
   const lu_a = new Date().toISOString(); // moment de la lecture : ce qui change dans le cœur après n'est jamais fermé
   const [pages, rel] = await Promise.all([
     toutLire(config().dataSource, { property: 'Archivé', checkbox: { equals: false } }),
@@ -30,7 +30,7 @@ const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_te
 export async function lireProjets() {
   // 04/12 : fiches dossiers lues dans le cœur (écran Dossiers, revue du dimanche) ; Notion seulement sans base
   const duCoeur = await (await import('./fiches.js')).liste().catch(() => null);
-  if (!duCoeur && sansNotion()) throw new Error('Fiches des dossiers illisibles dans le cœur'); // RET3 : pas de repli Notion
+  if (!duCoeur && lectureCoeur()) throw new Error('Fiches des dossiers illisibles dans le cœur'); // RET3 : pas de repli Notion
   const pages = duCoeur || await toutLire(config().dataSource, { and: [{ property: 'Type', select: { equals: 'Projet' } }, { property: 'Archivé', checkbox: { equals: false } }] });
   return pages.map((r) => {
     const p = r.properties || {};
@@ -41,8 +41,8 @@ export async function lireIdees() {
   // 27/11 : le filtre Notion sur « Idée business » échouait (option absente de la liste Notion) et l'onglet Idées
   // restait vide : on lit les fiches non archivées et on garde les idées ici.
   // RET3 (C91) : idées lues dans le cœur (copie unique des anciennes, puis plus jamais Notion) ; sans base : Notion, comme avant
-  const duCoeur = sansNotion() ? await (await import('./fiches.js')).idees() : null;
-  if (sansNotion() && !duCoeur) throw new Error('Idées illisibles dans le cœur');
+  const duCoeur = lectureCoeur() ? await (await import('./fiches.js')).idees() : null;
+  if (lectureCoeur() && !duCoeur) throw new Error('Idées illisibles dans le cœur');
   const pages = duCoeur || await toutLire(config().dataSource, { property: 'Archivé', checkbox: { equals: false } });
   return pages.filter((r) => /^Idée/.test((r.properties && r.properties.Type && r.properties.Type.select && r.properties.Type.select.name) || '')).map((r) => {
     const p = r.properties || {};

@@ -16,12 +16,12 @@ import { tableau, programme, maJournee, codeOrdre, pointsDuMois, moisDetail, met
 // Synchronisation de transition avec Notion, en arrière-plan, au plus une fois toutes les 10 minutes par serveur.
 let derniereSynchro = 0;
 async function synchroNotion(c) {
-  // RET3 (G54, C91) : copie Notion coupée = plus de synchro Notion → cœur (une fiche changée dans Notion n'est plus recopiée) ;
+  // RET3 (G54, C91) : organisation lue dans le cœur = plus de synchro Notion → cœur (une fiche changée dans Notion n'est plus recopiée) ;
   // le filet des brouillons ci-dessous continue
-  const { sansNotion, COUPEE } = await import('./copieNotion.js');
+  const { lectureCoeur, LECTURE } = await import('./copieNotion.js');
   /** @type {any} */
-  let bilan = { notion: COUPEE };
-  if (!sansNotion()) {
+  let bilan = { notion: LECTURE };
+  if (!lectureCoeur()) {
     const { lireNotionPourTransfert } = await import('./notion.js');
     const { synchroniser } = await import('./transfert.js');
     bilan = await synchroniser(c, await lireNotionPourTransfert());

@@ -158,7 +158,7 @@ export async function dossiersOuverts({ archives = false } = {}) {
   const duCoeur = await F.liste({ archives }).catch((e) => { console.warn('fiches du cœur', e.message); return null; });
   if (duCoeur) return duCoeur.map(versDossier);
   // RET3 (C91) : copie Notion coupée = pas de repli sur Notion (une copie périmée passerait pour la vérité)
-  if ((await import('./_coeur/copieNotion.js')).sansNotion()) throw new Error('Fiches des dossiers illisibles dans Mon QG');
+  if ((await import('./_coeur/copieNotion.js')).lectureCoeur()) throw new Error('Fiches des dossiers illisibles dans Mon QG');
   const { dataSource } = config();
   const out = [];
   let cursor, n = 0;

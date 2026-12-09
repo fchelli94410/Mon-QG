@@ -394,14 +394,14 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
   // (même notion_id) a ses éléments lus et écrits dans qg_relances.elements (fusionnés avec le titre et les Notes : rien perdu),
   // plus dans les Notes Notion ; tant que le drapeau « migration-elements » manque, une copie à `elements` vide est sautée.
   // Une attente sans copie dans la base, ou un retour arrière en cours, passe comme avant par ses Notes.
-  // RET3 (G54, C91) : copie Notion coupée = la liste vient du cœur (attentes ouvertes, même forme), plus de la base Notion
-  const coupe = !!k && (await import('./_coeur/copieNotion.js')).sansNotion();
+  // RET3 (G54, C91) : organisation lue dans le cœur = la liste vient du cœur (attentes ouvertes, même forme), plus de la base Notion ;
+  // éléments, fil et coches retrouvés par l'id du cœur (attentesAVoir), jamais perdus pour une attente sans copie Notion
+  const coupe = !!k && (await import('./_coeur/copieNotion.js')).lectureCoeur();
   let ouvertes = coupe ? (await k.base.lire('qg_relances', { statut: 'ouverte' })).filter((x) => (x.genre || 'attente') === 'attente').map((await import('./_coeur/ecrire2.js')).ligneDuCoeur) : await openRelances(), versStocke = null;
   if (k) {
     const e2 = await import('./_coeur/ecrire2.js');
     versStocke = e2.versStocke;
-    const drapeau = (await k.base.etats(e2.DRAPEAU))[''] || null; // RET3 : copie coupée = plus de Notes Notion à attendre, l'attente sans éléments est revue avec ceux de son titre
-    ouvertes = e2.attentesAVoir(ouvertes, await k.base.lire('qg_relances', { statut: 'ouverte' }), coupe && !drapeau ? { coupe: true } : drapeau);
+    ouvertes = e2.attentesAVoir(ouvertes, await k.base.lire('qg_relances', { statut: 'ouverte' }), (await k.base.etats(e2.DRAPEAU))[''] || null); // M2 : pas de drapeau = pas migré
     const refus = await k.base.etats('fermeture:refus:').catch(() => ({})); // preuves refusées par Annuler (faitSeul.js)
     ouvertes = ouvertes.map((r) => (refus[r.id] ? { ...r, refus: refus[r.id] } : r));
   }
