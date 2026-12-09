@@ -38,7 +38,7 @@
   let entites = [], ent = q.get('e') || 'lmnp', onglet = Math.min(4, Math.max(0, Number(q.get('o')) || 0)), menu = false;
   const an = Number(q.get('an')) || new Date().getFullYear();
   const cache = {};
-  const photos = {}, photoVive = {}; // état des lieux de la 1re page (D52), location meublée seulement
+  const photos = {}, photoVive = {}; // état des lieux de la 1re page (D53), location meublée seulement
   const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (ent === 'lmnp' ? { _enCours: true } : undefined) } : null, an, menu); };
   const url = () => history.replaceState(null, '', `?e=${encodeURIComponent(ent)}&o=${onglet}${q.get('an') ? '&an=' + an : ''}`);
 
@@ -51,7 +51,7 @@
       if (r.ok) demarrer(); else connexion('Mot de passe incorrect.');
     };
   }
-  // Ouverture rapide (D51) : la dernière lecture gardée sur le serveur s'affiche tout de suite, avec sa date ; la relecture
+  // Ouverture rapide (D52) : la dernière lecture gardée sur le serveur s'affiche tout de suite, avec sa date ; la relecture
   // en direct de OneDrive (souvent plus de 30 s) la remplace dès qu'elle arrive. Jamais une copie sans sa date.
   const vivant = {};
   async function lirePhoto(s) {

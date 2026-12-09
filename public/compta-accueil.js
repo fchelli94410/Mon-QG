@@ -8,7 +8,7 @@
   const eurC = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '— (à vérifier)'); // montants du registre en centimes
 
   /**
-   * État des lieux (D52, demande de Franck du 09/12 12 h 35) : l'économie de chaque appartement (registre de la location
+   * État des lieux (D53, demande de Franck du 09/12 12 h 35) : l'économie de chaque appartement (registre de la location
    * meublée, d._photo), où en est le bilan de l'année (d), les prochaines échéances (dates limite de d, rendez-vous Outlook).
    * Rien d'inventé : une source absente est écrite « incomplet » avec sa raison.
    */

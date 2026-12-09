@@ -11,8 +11,8 @@ export async function opComptaEtat(req, res, { send, guard }) {
   if (s === 'liste') return send(res, 200, { entites: [{ id: 'lmnp', nom: 'Location meublée' }, ...ST.map((x) => ({ id: x.id, nom: x.nom })), { id: 'perso', nom: 'Perso' }] });
   if (s !== 'lmnp' && s !== 'perso' && !IDS.includes(s)) return send(res, 400, { erreur: 'entité inconnue' });
   if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
-  if (q.get('vue') === 'photo') return send(res, 200, await photo(s, q, send)); // D52 : état des lieux (appartements, rendez-vous)
-  // Copie datée de la dernière lecture réussie (D43, D51) : renvoyée tout de suite, la relecture en direct (OneDrive, lente) suit.
+  if (q.get('vue') === 'photo') return send(res, 200, await photo(s, q, send)); // D53 : état des lieux (appartements, rendez-vous)
+  // Copie datée de la dernière lecture réussie (D43, D52) : renvoyée tout de suite, la relecture en direct (OneDrive, lente) suit.
   const ce = await import('./_copie_ecran.js');
   const cle = ce.cleCopie('compta', s, q.get('an') || '');
   if (q.get('copie') === '1') return send(res, 200, await ce.copieLue(cle));
@@ -28,10 +28,10 @@ export async function opComptaEtat(req, res, { send, guard }) {
 }
 
 /**
- * État des lieux de la 1re page (D52, demande de Franck du 09/12 12 h 35) : l'économie de chaque bien, lue dans le registre
+ * État des lieux de la 1re page (D53, demande de Franck du 09/12 12 h 35) : l'économie de chaque bien, lue dans le registre
  * de la location meublée (même moteur que l'onglet Chiffres de /lmnp : recettes, charges, amortissements par bien), et les
  * prochains rendez-vous de l'agenda Outlook. Rien n'est calculé ici ; une source absente est dite, jamais remplacée par 0.
- * Copie datée gardée comme pour l'état (D51).
+ * Copie datée gardée comme pour l'état (D52).
  * @param {string} s @param {URLSearchParams} q
  */
 /** Prochains rendez-vous Outlook (60 jours), à partir de l'heure de Paris du moment ; les 3 premiers. @param {any} deps */

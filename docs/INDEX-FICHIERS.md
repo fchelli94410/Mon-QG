@@ -414,5 +414,5 @@
 | `tests/compta-papiers.test.js` | Page /compta, onglet papiers : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
 | `tests/compta-agenda.test.js` | Page /compta, onglet agenda : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
 | `tests/compta-bilan.test.js` | Page /compta, onglet bilan : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
-| `tests/compta-etat-lieux.test.js` | Page /compta, état des lieux Location meublée (D52) : cartes des appartements en centimes, bilan, échéances, année close figée, photo() serveur avec dépendances injectées |
+| `tests/compta-etat-lieux.test.js` | Page /compta, état des lieux Location meublée (D53) : cartes des appartements en centimes, bilan, échéances, année close figée, photo() serveur avec dépendances injectées |
 | `tests/compta-page.test.js` | Page /compta : cadre (entités, onglets, initiales) et op compta-etat (connexion exigée, entité inconnue refusée, liste lue dans les réglages) |
