@@ -7,6 +7,7 @@ const require = createRequire(import.meta.url);
 require('../public/compta-ui.js');
 require('../public/compta-accueil.js');
 require('../public/compta-agenda.js');
+require('../public/compta-bilan.js'); // DC40 : l'accueil reprend le bloc phare de Résultats
 const ui = globalThis.ComptaUI;
 const accueil = globalThis.ComptaVues.accueil;
 
@@ -22,13 +23,17 @@ const photoOk = { an: 2026, close: false, lu_le: '2026-12-09T11:01:00Z', agenda:
 
 test('accueil (D55, D61) : argent qui reste en chiffre principal, résultat imposable en second ; détail dans Résultats', () => {
   const cashflow = { an: 2026, dernierMoisClos: 11, total: { loyers: 1244500, depenses: 284567, pret: 500000, impots: 10000, reste: 449933, complet: true }, biens: [], mois: [], manques: [], sources: [] };
-  const p = { ...photoOk, total: { recettes: 1244500, charges: 284567, avantAmort: 959933, amort: 100000 }, fiscal: { amortDeduit: 100000, ardUtilise: 0, defUtilise: 0, imposable: 859933, ardFin: 0 }, cashflow };
+  const p = { ...photoOk, total: { recettes: 1244500, charges: 284567, avantAmort: 959933, amort: 100000, resultatComptable: 859933 }, fiscal: { amortDeduit: 100000, ardUtilise: 0, defUtilise: 0, imposable: 859933, ardFin: 0 }, cashflow };
   const h = accueil({ id: 'lmnp' }, { ...d, _photo: p }, ui);
   const e = (n) => ui.eur(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   assert.match(h, /Année 2026/); assert.doesNotMatch(h, /Année close/);
   assert.match(h, /Location meublée 2026/);
   assert.match(h, new RegExp('cf-gros" style="color:#2E9E62">\\+' + e(4499.33)));
-  assert.match(h, /de janvier à fin nov\. 2026/);
+  assert.match(h, /de janvier à fin novembre 2026/);
+  // DC40 / DC42 : à gauche le bloc phare de Résultats (4 composantes), à droite le résultat comptable du registre
+  assert.match(h, /Prêts \(mensualités complètes\)/); assert.match(h, /Résultat comptable<\/div><div class="cf-gros" style="color:#2E9E62">\+/);
+  assert.ok(h.indexOf('Ce que la location meublée rapporte vraiment') < h.indexOf('Résultat comptable'), 'argent réel à gauche, comptable à droite');
+  assert.doesNotMatch(h, /Bilan 2026/, 'bilan synthétique seulement pour une année close');
   assert.match(h, new RegExp('cf-fiscal">Résultat imposable \\(registre\\) : \\+' + e(8599.33)));
   assert.ok(h.indexOf('cf-gros') < h.indexOf('Résultat imposable'), 'le résultat fiscal vient en second');
   assert.doesNotMatch(h, /Courbevoie/); assert.match(h, /Voir le détail par appartement/); assert.match(h, /2 appartements · onglet Résultats/);
@@ -40,7 +45,8 @@ test('accueil (D55, D61) : argent qui reste en chiffre principal, résultat impo
   const inc = accueil({ id: 'lmnp' }, { ...d, _photo: { ...p, cashflow: { ...cashflow, total: { ...cashflow.total, complet: false } } } }, ui);
   assert.match(inc, new RegExp('cf-gros" style="color:#374151">\\+' + e(4499.33) + '.*provisoire')); assert.doesNotMatch(inc, /incomplet/i); // D79
   const sansRes = accueil({ id: 'lmnp' }, { ...d, _photo: photoOk }, ui);
-  assert.match(sansRes, /Résultat imposable \(registre\) : —/); assert.match(sansRes, /calcul non reçu/); assert.doesNotMatch(sansRes, /incomplet/i);
+  assert.match(sansRes, /Résultat comptable<\/div><div class="cf-gros" style="color:#9CA3AF">—<\/div><div class="s">à vérifier/); // DC42 : registre non lu, jamais un faux 0
+  assert.match(sansRes, /calcul non reçu/); assert.doesNotMatch(sansRes, /incomplet/i);
 });
 
 test('état des lieux : bilan (reçus, manquants, à justifier) et échéances (retard, à venir, rendez-vous)', () => {
@@ -71,7 +77,7 @@ test('photo() : registre et agenda lus, copie gardée seulement si tout est lu',
   const rendezVous = async () => ({ agenda: 'ok', evenements: [{ titre: 'a', debut: '2099-12-10' }, { titre: 'b' }, { titre: 'vieux', debut: '2000-01-01T08:00:00' }] });
   const q = new URLSearchParams('an=2026');
   const o = await photo('lmnp', q, null, { ce, chiffres, rendezVous, at: 'jeton' });
-  assert.deepEqual(o.biens, [{ nom: 'X', recettes: 100, charges: 50, amort: 10 }]);
+  assert.deepEqual(o.biens, [{ nom: 'X', recettes: 100, charges: 50, amort: 10, resultatComptable: 40 }]); // DC42 : 100 − 50 − 10
   assert.equal(o.rdv.length, 1); assert.equal(o.close, false); assert.equal(gardes.length, 1);
   const o2 = await photo('lmnp', q, null, { ce, chiffres, rendezVous: async () => ({ agenda: 'absent', evenements: [] }), at: null });
   assert.equal(o2.biensErreur, 'Connexion OneDrive indisponible'); assert.equal(gardes.length, 1, 'erreur jamais gardée');
@@ -80,7 +86,7 @@ test('photo() : registre et agenda lus, copie gardée seulement si tout est lu',
 
 test('photo() année close : copie gardée renvoyée sans relire ; copie refusée si une source manque', async () => {
   let lu = 0; const gardes = [];
-  const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: '2026-01-02', biens: [], close: true, total: { avantAmort: 0 }, cashflow: { an: 2025 }, cashflowComplet: true }), copieGardee: async (c, o) => gardes.push(o) };
+  const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: '2026-01-02', biens: [], close: true, total: { avantAmort: 0 }, cashflow: { an: 2025, total: { familles: [] } }, cashflowComplet: true }), copieGardee: async (c, o) => gardes.push(o) };
   const o = await photo('lmnp', new URLSearchParams('an=2025'), null, { ce, closes: { 2025: 'x' }, chiffres: async () => { lu++; return {}; }, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j' });
   assert.equal(o.figee, true); assert.equal(o.close, true); assert.equal(lu, 0, 'année close jamais relue');
   const ce2 = { ...ce, copieLue: async () => ({ copieAbsente: true }) };
@@ -187,14 +193,15 @@ test('A3 : année close : résultat fiscal définitif de la liasse corrigée (lu
   assert.match(f.fiscalDefinitif.source, /2026-12-02 - Comptes annuels et liasse fiscale.*lue le 2026-12-09/);
   assert.deepEqual(await fiscalDefinitif(2026, {}), {});
   const configLmnp = { plaquettesCorrigees: { 2025: { resultatFiscal: 0, fichier: 'liasse.pdf', luLe: '2026-12-09' } } };
-  const ce = { cleCopie: (...a) => a.join('|'), copieLue: async () => ({ copie: '2026-12-01', biens: [], close: true, total: { avantAmort: 0 }, cashflow: { an: 2025 }, cashflowComplet: true }), copieGardee: async () => {} };
+  const ce = { cleCopie: (...a) => a.join('|'), copieLue: async () => ({ copie: '2026-12-01', biens: [], close: true, total: { avantAmort: 0 }, cashflow: { an: 2025, total: { familles: [] } }, cashflowComplet: true }), copieGardee: async () => {} };
   const o = await photo('lmnp', new URLSearchParams('an=2025'), null, { ce, closes: { 2025: 'x' }, configLmnp, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j', calendrier: { echeances: () => ({ echeances: [] }) } });
-  assert.equal(o.figee, true); assert.deepEqual(o.fiscalDefinitif, { resultat: 0, source: 'liasse.pdf, lue le 2026-12-09' });
+  assert.equal(o.figee, true); assert.equal(o.fiscalDefinitif.resultat, 0); assert.equal(o.fiscalDefinitif.source, 'liasse.pdf, lue le 2026-12-09');
   // accueil : chiffre définitif dit comme tel, source repliée
   const h = accueil({ id: 'lmnp' }, { ...d, annee: 2025, _photo: { an: 2025, close: true, agenda: 'ok', biens: [{ nom: 'X', recettes: 1, charges: 1 }], fiscal: { imposable: 99900 }, fiscalDefinitif: o.fiscalDefinitif,
     cashflow: { an: 2025, dernierMoisClos: 12, total: { loyers: 1, depenses: 0, pret: 0, impots: 0, reste: 1, complet: true }, alertes: [], doutes: [{ texte: 'X : lien du prêt à confirmer', detail: 'n° 1' }] } } }, ui);
-  assert.match(h, /Résultat fiscal définitif \(liasse corrigée\) : \+0,00 €/); assert.doesNotMatch(h, /Résultat imposable \(registre\)/);
-  assert.match(h, /<details class="cf-det"><summary>détail<\/summary><div class="s">liasse\.pdf, lue le 2026-12-09/);
+  // DC40 : année close = bilan synthétique (résultat fiscal définitif lu, reports, lien vers les documents)
+  assert.match(h, /Bilan 2025/); assert.match(h, /<b>Résultat fiscal définitif<\/b><\/div><div class="amt">0,00 €/); assert.doesNotMatch(h, /Résultat imposable \(registre\)/);
+  assert.match(h, /Documents de l’année/); assert.match(h, /data-onglet="4"/);
   assert.doesNotMatch(h, /cf-gros" style="color:#6B7280">incomplet/, 'année close complète : jamais « incomplet »');
 });
 
@@ -203,4 +210,48 @@ test('C2 accueil : année incomplète = « incomplet » et une puce par manque (
   const h = accueil({ id: 'lmnp' }, { ...d, _photo: { ...photoOk, cashflow, sourcesNonLues: ['FEC', 'X'], erreursRegistre: 2 } }, ui);
   assert.match(h, /<li>Loyers de novembre à saisir au registre<details/);
   assert.match(h, /<li>2 sources non lues : relancer la lecture<details/); assert.match(h, /<li>2 lignes illisibles au registre : à corriger<\/li>/);
+});
+
+// DC40 / DC42 (Franck, 09/12/2026) : bilan synthétique et résultat comptable d'une année close = cases LUES de la liasse corrigée
+test('DC40/DC42 : fiscalDefinitif 2025 lit les cases 218, 242, 244, 294, 254, 310, 318 et les déficits reportables (jamais recalculés)', async () => {
+  const { fiscalDefinitif } = await import('../api/_compta_etat.js');
+  const { LMNP } = await import('../api/_config.js');
+  const b = LMNP.plaquettesCorrigees['2025'].b, F = (await fiscalDefinitif(2025, {})).fiscalDefinitif;
+  assert.equal(F.comptable.resultat, b['310'] * 100);
+  assert.deepEqual(F.comptable.lignes.map((l) => [l.case, l.montant]), ['218', '242', '244', '294', '254'].map((c) => [c, b[c] * 100]));
+  assert.equal(F.amortReportes, b['318'] * 100);
+  const rep = LMNP.deficitsParOrigine['2025'].repartition;
+  assert.equal(F.deficits.total, Object.values(rep).reduce((s, v) => s + v * 100, 0));
+  // case absente = null (à vérifier), jamais 0
+  const G = (await fiscalDefinitif(2025, { configLmnp: { plaquettesCorrigees: { 2025: { resultatFiscal: 0, b: {} } } } })).fiscalDefinitif;
+  assert.equal(G.comptable.resultat, null); assert.equal(G.amortReportes, null); assert.equal(G.deficits, null);
+  const h = accueil({ id: 'lmnp' }, { ...d, annee: 2025, _photo: { an: 2025, close: true, agenda: 'ok', biens: [{ nom: 'X' }], fiscalDefinitif: G, cashflow: { an: 2025, dernierMoisClos: 12, total: { loyers: 1, depenses: 0, pret: 0, impots: 0, reste: 1, complet: true }, alertes: [] } } }, ui);
+  assert.match(h, /Amortissements reportés, total \(art\. 39 C\)<\/div><div class="amt">— \(à vérifier\)/);
+  assert.equal(F.amortReportesCumul, LMNP.plaquettesCorrigees['2025'].e39C.H * 100);
+  const H = (await fiscalDefinitif(2025, { configLmnp: { plaquettesCorrigees: { 2025: { resultatFiscal: 0, b: {} } }, deficitsParOrigine: { 2025: { repartition: { 2019: 1, 2020: null } } } } })).fiscalDefinitif;
+  assert.equal(H.deficits.total, null, 'année de déficit non lue : total à vérifier, jamais un 0 ajouté');
+});
+
+test('DC41/DC42 : Résultats, chaque appartement montre argent réel ET résultat comptable, puis ses dépenses par famille', () => {
+  const cf = { an: 2025, dernierMoisClos: 12, total: { loyers: 1000, depenses: 300, pret: 0, impots: 0, reste: 700, complet: true, familles: [{ nom: 'Ménage', montant: 300 }] },
+    biens: [{ nom: 'A', loyers: 1000, depenses: 300, pret: 0, impots: 0, reste: 700, complet: true, prets: [], familles: [{ nom: 'Ménage', montant: 300 }] }], mois: [], alertes: [], sources: [] };
+  const r = globalThis.ComptaVues.bilan({ id: 'lmnp' }, { _photo: { an: 2025, close: true, cashflow: cf, biens: [{ nom: 'A', resultatComptable: -5000 }] } }, ui);
+  assert.match(r, /Argent réel<\/div><div class="cf-moyen" style="color:#2E9E62">\+/);
+  assert.match(r, /Résultat comptable<\/div><div class="cf-moyen" style="color:#B3442B">−/);
+  assert.match(r, /Dépenses par famille/); assert.match(r, /Ménage/);
+  const sans = globalThis.ComptaVues.bilan({ id: 'lmnp' }, { _photo: { an: 2025, cashflow: cf, biens: [{ nom: 'A', resultatComptable: null }] } }, ui);
+  assert.match(sans, /Résultat comptable<\/div><div class="cf-moyen" style="color:#6B7280">—<\/div><div class="s">à vérifier/);
+});
+
+test('relecture M5 : copie figée d’une année close sans familles ni résultat comptable = relue une fois, puis la copie complète est figée', async () => {
+  let lu = 0; const gardes = [];
+  const vieille = { copie: '2026-12-01', biens: [{ nom: 'X', recettes: 1, charges: 1, amort: 0 }], close: true, total: { avantAmort: 0 }, cashflow: { an: 2025, total: {} }, cashflowComplet: true };
+  const ce = { cleCopie: (...a) => a.join('|'), copieLue: async () => (gardes.length ? gardes[gardes.length - 1] : vieille), copieGardee: async (c, o) => { gardes.push(o); } };
+  const chiffres = async () => { lu++; return { an: 2025, maj: 'm', registre: 'r', biens: [{ nom: 'X', recettes: 100, charges: 50, amort: 10, apresAmort: 40, lignesRecettes: [], lignesCharges: [] }], total: { recettes: 100, charges: 50, avantAmort: 50, amort: 10 }, erreurs: [], acquisitions: [] }; };
+  const deps = { ce, closes: { 2025: 'x' }, chiffres, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j', pointage: async () => ({ lignes: [], releves: [] }), chiffresN1: async () => null, configLmnp: { premiereAnnee: 2025, biens: [{ type: 'bien', nomCourt: 'X', prets: [] }] } };
+  const o1 = await photo('lmnp', new URLSearchParams('an=2025'), null, deps);
+  assert.equal(lu, 1, 'vieille copie relue'); assert.equal(o1.biens[0].resultatComptable, 40);
+  assert.ok(Array.isArray(o1.cashflow.total.familles));
+  const o2 = await photo('lmnp', new URLSearchParams('an=2025'), null, deps);
+  assert.equal(gardes.length, 1, 'copie complète gardée'); assert.equal(lu, 1); assert.equal(o2.figee, true, 'copie complète figée, plus relue');
 });

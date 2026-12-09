@@ -44,7 +44,8 @@ test('B3 : doute sans effet sur le chiffre : replié « à vérifier », pas dan
   const h = bilan({ id: 'lmnp' }, { _photo: PH }, ui);
   assert.match(h, /<details class="cf-av"[^>]*><summary[^>]*>1 point à vérifier, sans effet sur le chiffre<\/summary><ul class="puces gris"><li>Montévrain : lien du prêt LCL à confirmer/);
   const complet = { ...CF, total: { ...CF.total, complet: true }, biens: [{ ...CF.biens[0], complet: true, alertes: [], manques: [] }], alertes: [], manques: [], mois: [M('2026-01')] };
-  const c = bilan({ id: 'lmnp' }, { _photo: { ...PH, an: 2025, close: true, cashflow: { ...complet, an: 2025 } } }, ui);
+  // DC42 : année close complète, résultat comptable de chaque appartement lu (registre) : rien « à vérifier »
+  const c = bilan({ id: 'lmnp' }, { _photo: { ...PH, an: 2025, close: true, biens: complet.biens.map((b) => ({ nom: b.nom, resultatComptable: 100 })), cashflow: { ...complet, an: 2025 } } }, ui);
   assert.doesNotMatch(c, /incomplet|à vérifier|Il manque/); assert.match(c, /te fait gagner de l’argent/);
 });
 

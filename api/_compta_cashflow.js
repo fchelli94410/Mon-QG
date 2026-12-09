@@ -93,6 +93,14 @@ function moisDuDebit(l, an) {
   return moisDe(l.date, an);
 }
 
+const ACHATS = 'Achats à amortir';
+/** DC41 : additionne des tables famille → centimes ; plus gros montant d'abord (nom en cas d'égalité) ; familles à 0 retirées. */
+function triFamilles(/** @type {Map<string, number>[]} */ tables) {
+  const t = new Map();
+  for (const x of tables) for (const [k, v] of x) t.set(k, (t.get(k) || 0) + v);
+  return [...t].filter(([, v]) => v !== 0).map(([nom, montant]) => ({ nom, montant })).sort((a, b) => b.montant - a.montant || a.nom.localeCompare(b.nom, 'fr'));
+}
+
 /**
  * @param {{ an: number, aujourdhui: string, biens: any[], acquisitions?: any[], pointage?: any, config?: any[], moisMax?: number, close?: boolean }} o
  *  biens : biens de calculerChiffres (nom, lignesRecettes, lignesCharges) ; acquisitions : achats à amortir de l'année (base, bien, date) ;
@@ -135,6 +143,10 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     const aVerifier = /** @type {string[]} */ ([]); // doutes bloquants (raison longue des réglages)
     let achats = 0;
     const ajoute = (m, cle, v) => { if (m === null) finAn[cle] += v; else if (m >= 1 && m <= M) parMois[m - 1][cle] += v; };
+    // DC41 (Franck, 09/12/2026) : dépenses par famille = colonne « Catégorie » du registre telle qu'écrite (vide = « Divers », comme
+    // api/_lmnp.js) ; achats à amortir à part ; mêmes mois que les dépenses (somme des familles = dépenses, testé).
+    const famMois = Array.from({ length: M }, () => new Map()), famAn = new Map();
+    const ajouteFam = (m, nom, v) => { const t = m === null ? famAn : m >= 1 && m <= M ? famMois[m - 1] : null; if (t) t.set(nom, (t.get(nom) || 0) + v); };
     const moisLoyer = new Set(); // relecture du lot D66 (M6) : mois (1-12) où CE bien a au moins une ligne de loyer
     for (const r of b.lignesRecettes || []) {
       if (!r || !r.compte) continue;
@@ -161,6 +173,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         melanges.push(`${c.date || an} ${String(c.objet || c.categorie || '').trim()}`.trim());
       } else if (sansAssurance && reAssur && reAssur.test(texte)) continue; // assurance déjà dans la mensualité
       ajoute(m, c.ligne === 244 ? 'impots' : 'depenses', v);
+      if (c.ligne !== 244) ajouteFam(m, String(c.categorie || '').trim() || 'Divers', v);
     }
     if (melanges.length) {
       aVerifier.push('ligne intérêts + assurance à séparer dans le registre');
@@ -172,6 +185,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       if (m === -1) continue;
       const v = Number(a.montant) || 0;
       ajoute(m, 'depenses', v);
+      ajouteFam(m, ACHATS, v);
       if (m === null ? M === 12 : m >= 1 && m <= M) achats += v;
     }
     const infoPrets = [];
@@ -237,6 +251,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     parMois.forEach((x) => { for (const k of Object.keys(somme)) somme[k] += x[k]; });
     if (M === 12) for (const k of Object.keys(somme)) { somme[k] += finAn[k]; horsMois[k] += finAn[k]; }
     const finAnNote = (finAn.loyers || finAn.depenses || finAn.impots) ? (M === 12 ? 'lignes datées de l’année seule comptées' : 'lignes datées de l’année seule : comptées quand l’année sera close') : null;
+    const familles = triFamilles([...famMois, ...(M === 12 ? [famAn] : [])]);
     const complet = prets !== undefined && !aVerifier.length && parMois.every((x) => x.complet) && !!lignesBanque; // loyers manquants : ajoutés après (M6)
     parMois.forEach((x, i) => {
       const t = moisTot[i];
@@ -247,7 +262,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       }
     });
     alertes.push(...al); doutes.push(...dt);
-    return { nom: b.nom, ...somme, reste: somme.loyers - somme.depenses - somme.pret - somme.impots, complet, prets: infoPrets, achats, _sansLoyer: sansLoyer, moisSansLoyer,
+    return { nom: b.nom, ...somme, familles, reste: somme.loyers - somme.depenses - somme.pret - somme.impots, complet, prets: infoPrets, achats, _sansLoyer: sansLoyer, moisSansLoyer,
       ...(prets === undefined ? { pretAVerifier: true } : {}), ...(aVerifier.length ? { aVerifier } : {}), alertes: al, doutes: dt, manques: al.map((a) => a.texte), ...(finAnNote ? { note: finAnNote } : {}) };
   });
   // C1 : année ouverte, mois fini sans AUCUNE ligne de loyer au registre (tous biens) = « loyers pas encore saisis », jamais un 0 sûr.
@@ -275,7 +290,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   const avecHorsMois = horsMois.loyers || horsMois.depenses || horsMois.pret || horsMois.impots;
   return {
     an, dernierMoisClos: M,
-    total: { ...total, reste: total.loyers - total.depenses - total.pret - total.impots, achats, complet: M > 0 && sortie.length > 0 && sortie.every((x) => x.complet) && mois.every((t) => t.complet) },
+    total: { ...total, reste: total.loyers - total.depenses - total.pret - total.impots, achats, familles: triFamilles(sortie.map((x) => new Map(x.familles.map((f) => [f.nom, f.montant])))), complet: M > 0 && sortie.length > 0 && sortie.every((x) => x.complet) && mois.every((t) => t.complet) },
     biens: sortie, mois, ...(avecHorsMois ? { horsMois: { ...horsMois, reste: horsMois.loyers - horsMois.depenses - horsMois.pret - horsMois.impots } } : {}),
     alertes, doutes, manques: alertes.map((a) => a.texte), sources
   };
