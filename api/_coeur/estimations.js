@@ -49,7 +49,7 @@ export async function placerRelance(base, id, code) {
 /**
  * Recopie priorité, durée (tâches) et place à la main (relances) sur les éléments lus, sans écrire. Illisible : rien n'est
  * ajouté (ordre de création, jamais une erreur qui bloque la journée).
- * @param {any} base @param {{ taches?: any[], relances?: any[] }} d @returns {Promise<any>} d, modifié sur place
+ * @param {any} base @param {{ taches?: any[], relances?: any[], questions?: any[] }} d @returns {Promise<any>} d, modifié sur place
  */
 export async function avecRangs(base, d) {
   const lire = (p) => Promise.resolve().then(() => base.etats(p)).catch(() => ({}));

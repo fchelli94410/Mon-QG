@@ -625,7 +625,7 @@ async function deplacerRdv(a, auj) {
  * @param {any} c
  * @param {string} texte
  * @param {string} auj
- * @param {{ comprendreAvec?: any, fuseau?: string | null }} [opts]
+ * @param {{ comprendreAvec?: any, fuseau?: string | null, jour?: string | null }} [opts]
  */
 async function ajouter(c, texte, auj, { comprendreAvec, fuseau = null, jour = null } = {}) {
   texte = String(texte || '').trim();

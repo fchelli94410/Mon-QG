@@ -108,7 +108,7 @@ for (const vue of [{ width: 1903, height: 1000 }, { width: 1269, height: 900 }])
   const de = await pg.locator('.h8-carte[data-id="t4"]').boundingBox();
   const vers = await pg.locator(`.h8-col[data-jour="${cible}"] .h8-cartes`).boundingBox();
   if (process.env.DEBUG8) console.log("de", JSON.stringify(de), "vers", JSON.stringify(vers));
-  await pg.mouse.move(de.x + 30, de.y + 15); await pg.mouse.down(); await pg.mouse.move(de.x + 50, de.y + 30, { steps: 3 });
+  await pg.mouse.move(de.x + de.width / 2, de.y + de.height / 2); await pg.mouse.down(); await pg.mouse.move(de.x + de.width / 2 + 20, de.y + de.height / 2 + 15, { steps: 3 }); // milieu de la carte (le rond à gauche coche, il ne glisse pas)
   await pg.mouse.move(vers.x + 40, vers.y + 10, { steps: 12 }); await pg.mouse.up(); await pg.waitForTimeout(900);
   verifier((await monde.base.un('qg_taches', 'id', 't4')).date === cible, `${L} TAC11 : la carte glissée a la date du jour visé`);
   verifier(monde.journal.some((a) => a.action === 'glisser' && a.id === 't4' && a.jour === cible), `${L} TAC11 : action glisser envoyée`);

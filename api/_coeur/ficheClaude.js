@@ -17,6 +17,7 @@ const ORIGINES = { oral: 'Ajoutée par toi (voix ou écrit)', ecran: 'Ajoutée d
 const MOTS_VIDES = new Set('avec dans pour chez sans mais elle elles leur leurs nous vous votre notre cette faire refaire appeler envoyer relancer payer prendre demander répondre repondre mettre voir aller acheter'.split(' '));
 /** Les mots qui comptent dans un titre (3 au plus, les plus longs), pour chercher les documents. */
 export const motsCles = (t) => [...new Set(String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter((m) => m.length >= 4 && !MOTS_VIDES.has(m)))].sort((a, b) => b.length - a.length).slice(0, 3);
+/** @param {string} cle @param {string} titre @param {any} texte @param {string} source @param {any} [lien] */
 const rub = (cle, titre, texte, source, lien = null) => (texte && String(texte).trim() ? { cle, titre, texte: String(texte).trim(), source, ...(lien ? { lien } : {}) } : null);
 
 /**
@@ -69,7 +70,7 @@ export async function ficheClaude(c, id, auj, { chercher = null, etatDocs = null
   const adresse = t ? (String(t.detail || '').match(/[\w.+-]+@[\w-]+\.[\w.-]+/) || [null])[0] : null;
   rubriques.push(rub('contact', 'Contact', r ? r.contact : adresse, r ? 'attente gardée dans Mon QG' : 'texte de la tâche'));
   // Documents trouvés (D2) : la mémoire des fichiers OneDrive ; inventaire périmé dit en clair (DON2)
-  const [docs, etat] = await Promise.all([documentsDe(el.titre || el.objet, chercher), etatDocs ? etatDocs().catch(() => null) : null]);
+  const [docs, etat] = await Promise.all([(chercher ? documentsDe(el.titre || el.objet, chercher) : Promise.resolve(null)), etatDocs ? etatDocs().catch(() => null) : null]);
   if (docs && docs.length) {
     const r0 = rub('documents', 'Documents trouvés', docs.map((x) => x.nom).join('\n'), `liste des fichiers OneDrive de Mon QG${etat && etat.perime && etat.texte ? ` (${etat.texte})` : ''}`);
     if (r0) rubriques.push({ ...r0, liens: docs.map((x) => ({ genre: 'document', texte: x.nom, href: x.lien || null })) });

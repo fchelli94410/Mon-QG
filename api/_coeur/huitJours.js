@@ -155,6 +155,7 @@ const avant = (p, ms) => Promise.race([p, new Promise((ok) => setTimeout(() => o
  */
 export async function vueHuit(c, d, auj, { rdv, sources, q, idees = null }) {
   const debutAn = `${auj.slice(0, 4)}-01-01`, finAn = `${auj.slice(0, 4)}-12-31`, fin8 = ajouterJours(auj, NB_JOURS - 1);
+  /** @type {(p: () => any) => Promise<any>} */
   const lire = (p) => Promise.resolve().then(p).catch(() => null);
   const [rv, toutesT, toutesR, liens, rdvTache, s, dossiersN, faitSeul, lesIdees] = await Promise.all([
     rdv(debutAn, fin8 > finAn ? fin8 : finAn).catch(() => ({ evenements: [], agenda: 'erreur' })),

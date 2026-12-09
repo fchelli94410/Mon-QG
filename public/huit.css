@@ -10,6 +10,7 @@ body.pc8 {
 }
 body.pc8 .onglets { display: none; }
 body.pc8.h8-plein .haut { display: none; }
+body.pc8.v4 #contenu { margin-left: 0; margin-right: 0; max-width: none; } /* DC09 : la planche prend toute la largeur (sinon la colonne v4 de 640 px et la place de la fiche v4 la réduisaient à ~380 px) */
 body.pc8.h8-fiche { padding-right: calc(var(--h8-fiche) + 1.5rem); }
 body.pc8 :focus-visible { outline: 0.15rem solid var(--h8-bleu); outline-offset: 0.15rem; }
 
