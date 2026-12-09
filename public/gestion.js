@@ -21,7 +21,7 @@
     const btn = document.getElementById('actu');
     if (btn) { btn.disabled = true; btn.textContent = 'Lecture de OneDrive…'; }
     const s0 = societe, a0 = an, memeEcran = () => s0 === societe && a0 === an; echecDirect = '';
-    if (!donnees && window.QG_copie) window.QG_copie.lire(`/api/gestion?s=${s0}&an=${a0}`).then((c) => { if (c && !donnees && memeEcran()) { donnees = c; rendu(); } });
+    let echec = ''; if (!donnees && window.QG_copie) window.QG_copie.lire(`/api/gestion?s=${s0}&an=${a0}`).then((c) => { if (c && !donnees && memeEcran()) { donnees = c; echecDirect = echec; rendu(); } });
     try {
       const r = await fetch(`/api/gestion?s=${societe}&an=${an}${frais ? '&frais=1' : ''}`, { credentials: 'same-origin' });
       if (r.status === 401) return connexion();
@@ -32,7 +32,7 @@
       rendu();
     } catch (e) {
       if (!memeEcran()) return;
-      if (donnees && donnees.copie) { echecDirect = window.QG_lisible(e.message); rendu(); return; } // la copie datée reste, l'échec est dit
+      echec = window.QG_lisible(e.message); if (donnees && donnees.copie) { echecDirect = echec; rendu(); return; } // la copie datée reste, l'échec est dit
       app.innerHTML = entete() + `<div class="bloc"><p class="erreur">${esc(window.QG_lisible(e.message))}</p><button class="btn" onclick="location.reload()">Réessayer</button></div>`;
       brancher();
     }

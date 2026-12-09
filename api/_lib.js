@@ -337,7 +337,7 @@ export function avantCoupure(handler, { ms = AVANT_COUPURE_MS } = {}) {
     const t = setTimeout(() => {
       if (res.writableEnded || res.headersSent) return;
       const op = new URL(req.url || '/', 'http://x').searchParams.get('op') || '';
-      console.warn('coupure évitée (55 s) :', op);
+      console.warn(`coupure évitée (${Math.round(ms / 1000)} s) :`, op);
       send(res, 503, { error: 'lent', message: 'Mon QG a mis trop de temps à répondre. Réessaie dans un instant.' });
       const rien = () => res; res.end = rien; res.write = () => true; res.setHeader = rien; res.writeHead = rien;
     }, ms);

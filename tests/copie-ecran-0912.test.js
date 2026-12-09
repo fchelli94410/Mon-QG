@@ -32,8 +32,8 @@ test('copie : jamais une erreur, une absence ou une copie ; panne de la base = r
 
 test('serveur : /api/lmnp et /api/gestion servent et gardent la copie ; délai 300 s', () => {
   const home = fs.readFileSync(new URL('../api/home.js', import.meta.url), 'utf8');
-  assert.match(home, /copieLue\(copieLmnp\)/);
-  assert.match(home, /copieGardee\(copieLmnp, etat\)/);
+  assert.match(home, /copieLue\(ce\.cleCopie\('lmnp'/);
+  assert.match(home, /copieGardee\(ce\.cleCopie\('lmnp', etat\.an\), etat\)/);
   assert.match(home, /copieLue\(copieGestion\)/);
   assert.match(home, /copieGardee\(copieGestion, d\)/);
   const v = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
@@ -87,4 +87,28 @@ test('Trade Republic : le texte d’une autre opération n’est jamais repris',
     col('17 janv.  Avoir         UBER * EATS PENDINGnull', '17,72 €', '4415,86 €'),
   ];
   assert.equal(libelleSurPlusieursLignes(lignes, 1, 2, 110), ''); // rien de lisible : reste « mal lue » (montrée, jamais devinée)
+});
+
+test('relecture : Trade Republic, ligne d’une autre opération au-dessus du montant = rien repris', () => {
+  const lignes = [
+    col('16 janv.  Avoir         UBER * EATS PENDINGnull', '11,99 €', '4584,87 €'),
+    '2026',
+    col('          ', '50,00 €', '4534,87 €'),
+  ];
+  assert.equal(libelleSurPlusieursLignes(lignes, 0, 2, 110), '');
+  const ops = lireTradeRepublic([ENTETE, ...lignes, '2026'].join('\n'));
+  const cinquante = ops.find((o) => o.montant === 50);
+  assert.ok(cinquante);
+  assert.equal(ligneMalLue(cinquante.libelle), true); // reste « mal lue » : montrée, jamais prise à une autre ligne
+});
+
+test('relecture : coupure propre à 290 s (pas 55 s), copie gardée sous l’année lue, jamais depuis le cache', () => {
+  const home = fs.readFileSync(new URL('../api/home.js', import.meta.url), 'utf8');
+  assert.match(home, /avantCoupure\(handler, \{ ms: 290000 \}\)/);
+  assert.match(home, /cleCopie\('lmnp', etat\.an\)/);
+  assert.match(home, /!etat\.depuisCache/);
+  assert.match(home, /!d\.depuisCache/);
+  const lmnp = fs.readFileSync(new URL('../public/lmnp.js', import.meta.url), 'utf8');
+  assert.match(lmnp, /entete\(\) \+ bandeauCopie\(\) \+ corps/); // date dite sur tous les onglets
+  assert.match(lmnp, /echecDirect = echec; rendu\(\)/); // copie arrivée après un échec rapide : l'échec est dit
 });

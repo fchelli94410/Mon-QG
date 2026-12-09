@@ -73,7 +73,7 @@ const DEBUT_DATE_TR = /^\s*\d{2}(\s+(janv|f[ée]vr|mars|avr|mai|juin|juil|ao[ûu
 export function libelleSurPlusieursLignes(lignes, kDate, i, col) {
   const morceaux = [];
   const garder = (t) => { const x = t.slice(0, col).replace(/^\s*\d{2}\s+\S+\.(?=\s|$)/, ' ').replace(/(^|\s)(20\d\d)(?=\s|$)/g, ' ').replace(/\s{2,}/g, ' ').trim(); if (x) morceaux.push(x); };
-  for (let k = kDate; k < i; k++) garder(lignes[k]);
+  for (let k = kDate; k < i; k++) { if (/\d,\d{2} €/.test(lignes[k])) return ''; garder(lignes[k]); } // ligne d'une autre opération : rien repris (reste « mal lue »)
   garder(lignes[i]);
   for (let k = i + 1; k <= Math.min(lignes.length - 1, i + 2); k++) {
     const t = lignes[k];

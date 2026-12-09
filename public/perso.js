@@ -322,9 +322,9 @@
     else if (onglet === 'encours') corps = chiffres(vueEstimee);
     else if (/^\d{4}$/.test(onglet)) corps = chiffres(() => ''); // ancien lien : en attente des chiffres pour choisir l'année
     else if (onglet === 'manque') corps = vueManque();
-    else if (onglet === 'collecte') corps = window.OuTrouver.html(manque, 'de tes impôts perso');
+    else if (onglet === 'collecte') corps = bandeauCopie(manque) + window.OuTrouver.html(manque, 'de tes impôts perso');
     else if (onglet === 'commun') corps = vueCommun();
-    else corps = chiffres(vueCourant);
+    else corps = bandeauCopie(manque) + chiffres(vueCourant); // 09/12 (D43) : cet onglet lit aussi « manque » : la date d'une copie est dite
     app.innerHTML = entete() + corps;
     brancher();
     brancherJeu();

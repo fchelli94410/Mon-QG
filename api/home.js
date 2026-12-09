@@ -266,7 +266,7 @@ export function reponseErreur(e, defaut) {
   return e && e.lecture ? { status: 503, corps: { error: 'serveur', message: e.message } } : { status: 500, corps: { error: 'serveur', message: defaut } };
 }
 
-export default avantCoupure(handler); async function handler(req, res) { // 04/12 : réponse propre avant la coupure de Vercel à 60 s
+export default avantCoupure(handler, { ms: 290000 }); async function handler(req, res) { // 04/12 : réponse propre avant la coupure de Vercel à 60 s
   // /api/tri (réécrit vers /api/home?op=tri) : tri des mails, ouvert sans mot de passe (GitHub Actions, Vercel),
   // mais sans danger : il ne renvoie qu'un résumé et ne tourne pas plus d'une fois toutes les 20 minutes.
   const op = String((req.query && req.query.op) || new URL(req.url, 'http://x').searchParams.get('op') || '');
@@ -455,7 +455,7 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
       const q = new URL(req.url, 'http://x').searchParams;
       if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
       const d = await etatGestion(at, { societe: /** @type {any} */ (q.get('s')), an: /** @type {any} */ (q.get('an')), frais: q.get('frais') === '1' });
-      if (!d.erreur) await ce.copieGardee(copieGestion, d); // 09/12 (D43) : gardée pour l'ouverture suivante
+      if (!d.erreur && !d.depuisCache) await ce.copieGardee(copieGestion, d); // 09/12 (D43) : gardée pour l'ouverture suivante
       return send(res, d.erreur ? 400 : 200, d);
     } catch (e) {
       console.warn(op, e.message);
@@ -467,8 +467,8 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
     // lecture seule : l'appli (mot de passe) ou un robot GitHub de Franck (point des documents manquants)
     if (!(await vientDeGithub(req)) && !guard(req, res)) return;
     const q0 = new URL(req.url, 'http://x').searchParams;
-    const copieLmnp = (await import('./_copie_ecran.js')).cleCopie('lmnp', anValide(q0.get('an')) ? q0.get('an') : new Date().getFullYear());
-    if (q0.get('copie') === '1' && !q0.get('vue')) return send(res, 200, await (await import('./_copie_ecran.js')).copieLue(copieLmnp)); // 09/12 (D43) : dernière lecture, tout de suite
+    const ce = await import('./_copie_ecran.js');
+    if (q0.get('copie') === '1' && !q0.get('vue')) return send(res, 200, await ce.copieLue(ce.cleCopie('lmnp', anValide(q0.get('an')) || (await import('./_lmnp.js')).aujourdhuiParis().slice(0, 4)))); // 09/12 (D43) : dernière lecture, tout de suite
     try {
       const at = await jetonServeur('Files.Read.All offline_access');
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible : reconnecte Outlook dans Mon QG.' });
@@ -486,7 +486,7 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
       }
       if (q.get('vue') === 'chiffres') return send(res, 200, await chiffresLMNP(at, opts));
       const etat = await etatLMNP(at, opts);
-      await (await import('./_copie_ecran.js')).copieGardee(copieLmnp, etat); // 09/12 (D43) : gardée pour l'ouverture suivante
+      if (!etat.depuisCache) await ce.copieGardee(ce.cleCopie('lmnp', etat.an), etat); // 09/12 (D43) : gardée pour l'ouverture suivante, sous l'année lue
       return send(res, 200, etat);
     } catch (e) {
       console.warn('lmnp', e.message);
