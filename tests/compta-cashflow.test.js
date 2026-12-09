@@ -326,3 +326,28 @@ test('D73 : Montévrain 2025 relié au dossier LCL lu sur les relevés 2025 (Fra
   assert.ok(!a.libelle.test('PRET IMMOBILIER ECH 07/12/25 / DOSSIER NO 2500000000001001'));
   assert.match(a.source, /Franck/);
 });
+
+test('D77 : mois suspendu par la banque (papier lu) = 0 €, rien d’attendu, année complète ; un débit lu ce mois-là reste compté', () => {
+  const biens = [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }];
+  const releves = Array.from({ length: 12 }, (_, i) => ({ compte: 'BANQUE-A', mois: `2025-${String(i + 1).padStart(2, '0')}`, ok: true }));
+  const L = Array.from({ length: 12 }, (_, i) => D(`2025-${String(i + 1).padStart(2, '0')}-05`, 10)).filter((_, i) => i < 6);
+  const pr = { ...PRET, suspensions: [{ mois: ['2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12'], source: 'accord de pause lu' }] };
+  const cfg = [{ nomCourt: 'A', prets: [pr] }];
+  const r = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves }, config: cfg, close: true });
+  assert.equal(r.total.complet, true, JSON.stringify(r.alertes)); assert.equal(r.mois[6].pret, 0);
+  const r2 = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: [...L, D('2025-07-05', 10)], releves }, config: cfg, close: true });
+  assert.equal(r2.mois[6].pret, 1000);
+  const cfg3 = [{ nomCourt: 'A', prets: [{ ...PRET, suspensions: [{ mois: ['2025-7'], source: 'x' }] }] }];
+  const r3 = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves }, config: cfg3, close: true });
+  assert.equal(r3.total.complet, false, 'suspension mal écrite = prêt mal décrit');
+});
+
+test('D77 : suspensions 2025 lues dans les papiers de la banque (Courbevoie 6 mois, Arles 1, Le Havre 2)', () => {
+  const tous = LMNP.biens.flatMap((b) => b.prets || []);
+  const s = (n) => (tous.find((p) => p.numero === n).suspensions || []).flatMap((x) => x.mois);
+  assert.deepEqual(s('00002512919'), ['2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12']);
+  assert.deepEqual(s('00002512920'), s('00002512919'));
+  assert.deepEqual(s('00001689190'), ['2025-07']);
+  assert.deepEqual(s('500051862HCX11GH'), ['2025-06', '2025-07']);
+  assert.ok(tous.every((p) => (p.suspensions || []).every((x) => /\.pdf/.test(x.source))));
+});

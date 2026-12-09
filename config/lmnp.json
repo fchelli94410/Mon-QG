@@ -217,6 +217,7 @@
      "banque": "LCL",
      "compte": "LCL",
      "numero": "500051862HCX11GH",
+     "suspensions": [{"mois": ["2025-06", "2025-07"], "source": "01 - Immobilier/11.LMNP/111-Le Havre - Raspail/1 - Achat, prêt et gros travaux/2025-06-12 - LH Pret LCL 83700 - Tableau amortissement (report echeance).pdf : échéances 076 (13/06/2025) et 077 (13/07/2025) à 0,00 € ; lu le 09/12/2026"}],
      "libelle": {
       "re": "PRET IMMOBILIER.*DOSSIER NO 500051862HCX11GH(?![0-9A-Z])"
      },
@@ -1046,6 +1047,7 @@
      "banque": "Crédit Agricole",
      "compte": "Crédit Agricole",
      "numero": "00001689190",
+     "suspensions": [{"mois": ["2025-07"], "source": "01 - Immobilier/11.LMNP/115-Arles - André Benoît/1 - Achat, prêt et gros travaux/2025-06-11 - ARL Pret CA 1689190 - Accord pause 1 echeance.pdf : 1 échéance pausée, 05/07/2025 à 0,00 €, reprise le 05/08/2025 ; lu le 09/12/2026"}],
      "libelle": {
       "re": "Ech Pr[êe]t 0*1689190\\b"
      },
@@ -1368,6 +1370,7 @@
      "banque": "Crédit Agricole",
      "compte": "Crédit Agricole",
      "numero": "00002512919",
+     "suspensions": [{"mois": ["2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12"], "source": "01 - Immobilier/11.LMNP/112-Courbevoie/1 - Achat, prêt et gros travaux/2025-06-11 - CBV Pret CA 2512919 - Accord pause 6 echeances.pdf : 6 échéances pausées à 0,00 € à partir du 05/07/2025, reprise le 05/01/2026 ; lu le 09/12/2026 (Franck le 09/12 : « tu dois avoir 6 mois pour Courbevoie »)"}],
      "libelle": {
       "re": "Ech Pr[êe]t 0*2512919\\b"
      },
@@ -1378,6 +1381,7 @@
      "banque": "Crédit Agricole",
      "compte": "Crédit Agricole",
      "numero": "00002512920",
+     "suspensions": [{"mois": ["2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12"], "source": "01 - Immobilier/11.LMNP/112-Courbevoie/1 - Achat, prêt et gros travaux/2025-06-11 - CBV Pret CA 2512920 - Accord pause 6 echeances.pdf : 6 échéances pausées à 0,00 € à partir du 05/07/2025, reprise le 05/01/2026 ; lu le 09/12/2026 (Franck le 09/12 : « tu dois avoir 6 mois pour Courbevoie »)"}],
      "libelle": {
       "re": "Ech Pr[êe]t 0*2512920\\b"
      },

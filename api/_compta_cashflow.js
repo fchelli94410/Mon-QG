@@ -67,7 +67,9 @@ function pretsDe(cfg) {
   const ok = cfg.prets.filter((p) => p && p.numero && p.libelle instanceof RegExp && p.compte && p.source
     && (p.debut == null || MOIS_RE.test(String(p.debut))) && (p.fin == null || MOIS_RE.test(String(p.fin)))
     && (p.aVerifierAnnees == null || (Array.isArray(p.aVerifierAnnees) && p.aVerifierAnnees.every((a) => Number.isInteger(a))))
-    && (p.aVerifierBloquant == null || typeof p.aVerifierBloquant === 'boolean'));
+    && (p.aVerifierBloquant == null || typeof p.aVerifierBloquant === 'boolean')
+    // D77 : suspension d'échéances accordée par la banque (mois « AAAA-MM » à 0 €), toujours avec le papier de la banque en source
+    && (p.suspensions == null || (Array.isArray(p.suspensions) && p.suspensions.every((x) => x && x.source && Array.isArray(x.mois) && x.mois.every((m) => MOIS_RE.test(String(m)))))));
   return { prets: ok, malDecrits: cfg.prets.length - ok.length };
 }
 
@@ -182,7 +184,9 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         if (p.aVerifierBloquant === false) dt.push(d); else { aVerifier.push(String(p.aVerifier)); al.push(d); }
       }
       const debut = p.debut ? String(p.debut) : null, fin = p.fin ? String(p.fin) : null;
-      const attendu = (m) => { const k = `${an}-${p2(m)}`; return (!debut || k >= debut) && (!fin || k <= fin); };
+      const suspendus = new Set((p.suspensions || []).flatMap((x) => x.mois.map(String)));
+      // D77 : mois suspendu par la banque = échéance de 0 € (papier lu), rien n'est attendu ; un débit lu ce mois-là reste compté
+      const attendu = (m) => { const k = `${an}-${p2(m)}`; return (!debut || k >= debut) && (!fin || k <= fin) && !suspendus.has(k); };
       const lus = (lignesBanque || []).filter((l) => l && l.sens !== 'credit' && l.compte === p.compte && p.libelle.test(String(l.libelle || '')));
       // Relecture D73 (M7) : un débit rejeté puis représenté laisse un crédit (rejet, impayé) : plusieurs débits ce mois-là ne
       // s'additionnent alors jamais sans contrôle (« à vérifier », comme en année ouverte)
