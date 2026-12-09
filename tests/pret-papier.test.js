@@ -41,7 +41,8 @@ test('D78 tableau BRED rectificatif : modifié le 09/01/2026, 1re échéance le 
   assert.equal(p.modifie, '2026-01');
   const d = p.echeances[0];
   assert.deepEqual([d.mois, d.centimes, d.interets, d.assurance], ['2026-12', 175822, 18867, 0]);
-  assert.deepEqual(p.suspendus, ['2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11']);
+  // D82 : tableau daté du 05/11/2025 (avant la modification du 09/01/2026) : pause de décembre 2025 à novembre 2026 (12 mois)
+  assert.deepEqual(p.suspendus, ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11']);
 });
 
 test('D78 papier sans numéro de prêt ou sans échéance lisible : null (rien n’est deviné)', () => {

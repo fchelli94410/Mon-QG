@@ -53,8 +53,12 @@ export function lirePapierPret(texte) {
   const suspendus = new Set(echeances.filter((e) => e.centimes === 0).map((e) => e.mois));
   const md = /modifi[ée]e?s?\s+le\s+(\d{2})\/(\d{2})\/(\d{4})/i.exec(t);
   const modifie = md ? `${md[3]}-${md[2]}` : null;
-  // tableau rectificatif : aucun prélèvement entre le mois qui suit la modification et la 1re échéance du nouveau tableau
-  if (modifie) for (let m = moisPlus(modifie, 1); m < echeances[0].mois; m = moisPlus(m, 1)) suspendus.add(m);
+  // tableau rectificatif : aucun prélèvement entre le mois qui suit la modification et la 1re échéance du nouveau tableau.
+  // D82 : si le tableau porte sa propre date (« Tableau d'amortissement : JJ/MM/AAAA ») avant la modification, le nouveau tableau
+  // part de cette date (dernière échéance avant la pause, franchise reprise ensuite) : la pause commence le mois suivant.
+  const td = /Tableau d'amortissement\s*:\s*(\d{2})\/(\d{2})\/(\d{4})/i.exec(t);
+  const depart = td && modifie && `${td[3]}-${td[2]}` < modifie ? `${td[3]}-${td[2]}` : modifie;
+  if (depart) for (let m = moisPlus(depart, 1); m < echeances[0].mois; m = moisPlus(m, 1)) suspendus.add(m);
   return { numero: num[1].toUpperCase(), modifie, echeances, suspendus: [...suspendus].sort() };
 }
 
