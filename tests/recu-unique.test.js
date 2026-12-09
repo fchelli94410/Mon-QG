@@ -62,7 +62,6 @@ test('lecture du code : les chemins « reçu » passent tous par recu() de api/_
   assert.equal((suivre.match(/await recuDuTri\(r, rep/g) || []).length, 2, 'tri des mails : réponse certaine (cœur branché ou non)');
   assert.doesNotMatch(suivre, /reponseRecue|relanceModifiee\(r\.id, 'repondu'\)/, 'plus d’appel à part dans le tri');
   assert.match(tri, /recu\.js'\)\)\.recu\(c, \{ notionId: r\.id, row: r, par: 'tri'/);
-  assert.match(lire('api/relance.js'), /recu\.js'\)\)\.recu\(k, \{ notionId: row\.id, row, par: 'bouton' \}\)/, 'ancien bouton « Reçu »');
 });
 
 test('bouton « Réponse reçue » de l’écran → état final attendu', async () => {

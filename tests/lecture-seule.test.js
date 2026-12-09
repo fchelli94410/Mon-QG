@@ -15,7 +15,7 @@ test('lecture seule : GET permis, écriture refusée, ops sensibles refusées, f
   assert.ok(!checkRobot('y'.repeat(40)));
   assert.ok(lectureSeule({ headers: { cookie } }));
   assert.equal(guard({ method: 'GET', url: '/api/home?op=lmnp&an=2025', headers: { cookie } }, rep()), true);
-  for (const [method, url] of [['POST', '/api/home?op=coeur'], ['PATCH', '/api/item'], ['GET', '/api/home?op=siri-cle'], ['GET', '/api/home?op=lmnp-coffre'], ['GET', '/api/home?op=lmnp-identifiants']]) {
+  for (const [method, url] of [['POST', '/api/home?op=coeur'], ['PATCH', '/api/journal'], ['GET', '/api/home?op=siri-cle'], ['GET', '/api/home?op=lmnp-coffre'], ['GET', '/api/home?op=lmnp-identifiants']]) {
     const r = rep();
     assert.equal(guard({ method, url, headers: { cookie } }, r), false, method + ' ' + url);
     assert.equal(r.statusCode, 403);

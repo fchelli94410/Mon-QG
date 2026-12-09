@@ -151,14 +151,13 @@ test('AGE1 (PO10) : heure dite à l’heure de l’appareil convertie à l’heu
   assert.equal(g.appels.find((a) => a.method === 'POST').corps.start.dateTime, '2026-12-10T09:00:00', 'posé à 9 h à Paris = 15 h en Thaïlande');
 });
 
-test('AGE1 : l’outil ajouter_tache et l’ancien écran posent le vrai rendez-vous ; la tâche n’est gardée que sans Outlook', () => {
+test('AGE1 : l’outil ajouter_tache pose le vrai rendez-vous (ancien écran retiré, RET5) ; la tâche n’est gardée que sans Outlook', () => {
   const journee = fs.readFileSync(new URL('../api/_outils_journee.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const run = journee.slice(journee.indexOf("name: 'ajouter_tache'"), journee.indexOf("name: 'modifier_tache'"));
   assert.ok(run.indexOf('rendezVousOutil(a)') > 0 && run.indexOf('rendezVousOutil(a)') < run.indexOf('verdictTache(a.titre)'), 'le rendez-vous passe avant la création d’une tâche');
   assert.ok(run.includes('if (rdv && !rdv.garder) return avecMail(a, '), 'le paramètre mail n’est pas ignoré sur le chemin du rendez-vous');
   assert.ok(run.includes('if (rdv && rdv.detail) a = { ...a, detail: rdv.detail }'), 'pas posé : la tâche est créée avec l’heure dans le détail');
   assert.equal(run.split('...rdvNote').length - 1, 5, 'les 2 chemins de création et les 3 réponses « doublon » disent pourquoi le rendez-vous n’est pas posé');
-  assert.match(fs.readFileSync(new URL('../api/items.js', import.meta.url), 'utf8'), /rendezVousDepuisNotion\(input\.title, input\.date\.start\)/);
 });
 
 // ---------- AGE2 (G42, C08) : un seul rappel, 60 min avant ----------

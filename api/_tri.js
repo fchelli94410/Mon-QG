@@ -1,5 +1,5 @@
 import { collecterPiecesJointes } from './_tri_pieces.js'; // 06/12 : étape « pièces jointes » (collecte, Indésirables, passage des boîtes)
-import { suivreDocumentsDossiers, verifierDocumentsDossiers, questionsDuJour } from './_dossiers.js';
+import { suivreDocumentsDossiers, verifierDocumentsDossiers } from './_dossiers.js';
 // Tri automatique des mails (fchelli@altedis.com), sans Claude, gratuit.
 // Déclenché à chaque nouveau mail (Outlook, « direct »), toutes les 2 h (GitHub Actions), à l'ouverture de l'appli, et une fois par jour (Vercel).
 // 1. Pubs et notifications sans intérêt → dossier « Sans intérêt » ; plus de 30 jours → « Éléments supprimés » (récupérable).
@@ -498,8 +498,6 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   // J'attends tout seul (avant de ranger : les réponses sont encore dans la boîte de réception)
   let att = { ajoutees: 0, recues: 0 };
   await etape('attentes', 20000, async () => { try { att = await suivreEnvois(j.at, L.etat, inbox, debut); } catch (e) { console.warn('attentes', e.message); } });
-  // 11/11 : questions du Coach sur les sujets (une fois par jour, au premier passage entre 5 h et 11 h, heure de Paris)
-  const hParis = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(new Date()));
   // 23/11 : documents attendus arrivés autrement (scan, copie à la main) : cochés depuis la liste des fichiers OneDrive de la mémoire
   // 04/12 : « documents attendus » (11-14 s) et « questions » (3-15 s) passaient toujours avant la fin du tri, qui était reportée
   // à chaque passage (tâches répondues, rappels, drapeaux, mails à valider jamais faits). Documents attendus : au plus toutes les 2 h ;
@@ -513,9 +511,8 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     // audit 3 (M-2b) : 20 recherches par passage, fiches à tour de rôle ; noté fait seulement quand le tour complet est fini
     if ((await verifierDocumentsDossiers(chercherFichiers, L.etat, { budget: 20 })).tourFini) L.etat.docsLe = debut;
   }).catch((e) => console.warn('documents attendus', e.message));
-  // 03/12 : les questions du Coach (Journal Notion) ne sont plus posées quand le cœur est branché : l'accueil ne les montre pas ;
-  // les dossiers immobiles sont traités par la revue du dimanche (etape_dossier) et le rattachement de nuit.
-  if (!nuit && !coeurActif() && hParis >= 5 && hParis < 11) await etape('coach', 22000, () => questionsDuJour()).catch((e) => console.warn('coach dossiers', e.message));
+  // RET5 (09/12, C89) : le Coach du matin (questions des dossiers, coupé depuis le 03/12) est retiré ; les dossiers immobiles sont
+  // traités par la revue du dimanche (etape_dossier) et le rattachement de nuit.
   // 04/12 (règles B, C) : à chaque tri, le guichet des questions relit toutes les questions ouvertes (et les anciennes du Coach
   // Notion) : réponse déjà écrite → « Traité » avec une ligne au journal ; doublons (même mail, fil, attente) réunis.
   if (coeurActif() && finEnRetard) await sauter('questions');

@@ -6,14 +6,12 @@
 // - Question de Claude : la question que le Coach posera (Oui / Non / Autre chose).
 // - Nombre de relances : nombre de « Non » d'affilée ; Envoyé le : date du dernier fait nouveau.
 // Jamais de suppression : un sujet clos = case Archivé cochée.
-import { notion, withRetry, config, DEFAULT_JOURNAL } from './_lib.js';
+import { notion, withRetry, config } from './_lib.js';
 import { GESTION, LMNP, PRENOM, SIGNATURE } from './_config.js';
 import * as F from './_coeur/fiches.js'; // 04/12 : fiches lues et écrites dans le cœur, copie Notion ensuite
 
 const TZ = 'Europe/Paris';
 export const MARQUE = 'dossier:';
-export const MAX_COACH = 5;
-const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
 export const dayParis = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 export function plusJours(day, n) { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 const ecart = (a, b) => Math.round((new Date(b + 'T12:00:00Z').getTime() - new Date(a + 'T12:00:00Z').getTime()) / 86400000);
@@ -254,49 +252,6 @@ export function propsMiseAJour(d, champs, aujourdhui = dayParis()) {
   if (!change) { delete props['Reporté au']; delete props['Envoyé le']; delete props.Date; }
   if (champs.clos) props['Archivé'] = { checkbox: true };
   return props;
-}
-
-// ---------- Questions du Coach (chaque matin) ----------
-async function coachEnCours() {
-  const r = await withRetry(() => notion(`data_sources/${journalDs()}/query`, 'POST', {
-    page_size: 100,
-    filter: { and: [{ property: 'Type', select: { equals: 'Coach' } }, { property: 'Statut', select: { equals: 'À valider' } }] }
-  }));
-  return r.results || [];
-}
-export function texteQuestion(d) {
-  if (d.relances >= 3 && d.contact) return `${d.titre} : toujours rien après ${d.relances} fois. Tu appelles ${d.contact.replace(MAIL_RE, '').replace(/[()<>,;]/g, ' ').trim() || 'la personne'} ?`;
-  return `${d.titre} : ${d.question}`;
-}
-export function aPoser(dossiers, dejaPosees, aujourdhui = dayParis(), max = MAX_COACH) {
-  return dossiers
-    .filter((d) => d.question && d.prochain && d.prochain <= aujourdhui && !dejaPosees.has(d.id.replace(/-/g, '')))
-    .sort((a, b) => String(a.echeance || '9').localeCompare(String(b.echeance || '9')) || String(a.prochain).localeCompare(String(b.prochain)))
-    .slice(0, max);
-}
-// 04/12 (règle A) : la question du matin sur un sujet passe par le guichet unique (api/_coeur/guichet.js) : réponse déjà écrite
-// (journal, fiche « RÉGLÉ », sujet clos) → pas de question ; sinon elle entre dans la file (une seule question à la fois).
-// Plus aucune question « Coach » écrite dans le Journal Notion.
-export async function questionsDuJour({ k = null } = {}) {
-  const aujourdhui = dayParis();
-  const { baseActive } = await import('./_coeur/base.js');
-  if (!k && !baseActive()) return { posees: 0, en_attente: 0 };
-  const c = k || (await import('./_coeur/index.js')).coeur({ qui: 'coach' });
-  const dossiers = await dossiersOuverts();
-  const ouvertes = await c.base.lire('qg_questions', { statut: 'ouverte' });
-  const deja = new Set(ouvertes.filter((q) => (q.action || {}).type === 'coach_dossier').map((q) => String(q.action.dossier).replace(/-/g, '')));
-  const liste = aPoser(dossiers, deja, aujourdhui, Math.max(0, MAX_COACH - deja.size));
-  let posees = 0;
-  for (const d of liste) {
-    const r = await c.poserQuestion({
-      cle: `coach:${d.id.replace(/-/g, '')}:${d.prochain}`,
-      texte: texteQuestion(d),
-      action: { type: 'coach_dossier', dossier: d.id },
-      contexte: { dossier_id: d.id, titre: d.titre, sous: d.relances >= 3 && d.contact ? texteQuestion(d).slice(d.titre.length + 3) : d.question, qui: d.contact ? d.contact.replace(MAIL_RE, '').replace(/[()<>,;]/g, ' ').trim() : null, echeance: d.echeance || null, source: 'coach' }
-    });
-    if (r.nouvelle) posees++;
-  }
-  return { posees, en_attente: deja.size };
 }
 
 // ---------- Réponse de Franck à une question du Coach ----------

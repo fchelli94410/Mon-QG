@@ -18,7 +18,6 @@ installer(M);
 const { TOOLS } = await import('../api/mcp.js');
 const T = await import('../api/_tri.js');
 const C = await import('../api/_cascade.js');
-const item = (await import('../api/item.js')).default;
 C.brancherRappels(() => {});
 const outil = (nom) => TOOLS.find((t) => t.name === nom).run;
 const ajd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
@@ -78,29 +77,6 @@ test('rendez-vous Outlook : changer l’heure n’est pas fait ici (rien écrit)
   const r = await outil('modifier_tache')({ id: 'ms_suffren', date: ajd + 'T15:00' });
   assert.equal(r.modifie, false);
   assert.equal(M.appels.filter((a) => a.method === 'PATCH' && a.url.includes('graph')).length, 0);
-});
-
-test('appli : cocher un rendez-vous Outlook (PATCH /api/item?id=ms_…) marche et ne supprime rien', async () => {
-  ajouterRdv(M, { id: 'suffren', subject: 'Signature vente Suffren', start: ajd + 'T09:00:00.0000000' });
-  const appel = async (body) => {
-    const crypto = await import('node:crypto');
-    const cookie = 'qg_session=' + crypto.createHmac('sha256', 'mdp').update('mon-qg-session-v1').digest('hex');
-    let status = 0, corps = '';
-    await item({ method: 'PATCH', url: '/api/item?id=ms_suffren', headers: { cookie }, query: { id: 'ms_suffren' }, body },
-      { setHeader() {}, set statusCode(v) { status = v; }, get statusCode() { return status; }, end(b) { corps = b; } });
-    return { status, data: JSON.parse(corps) };
-  };
-  const r = await appel({ archived: true, faitLe: ajd });
-  assert.equal(r.status, 200);
-  assert.equal(r.data.item.id, 'ms_suffren');
-  assert.equal(r.data.item.archived, true);
-  assert.deepEqual(categories('suffren'), ['Fait (Mon QG)']);
-  const r2 = await appel({ archived: false, faitLe: null });
-  assert.equal(r2.status, 200);
-  assert.deepEqual(categories('suffren'), []);
-  const r3 = await appel({ date: { start: ajd } });
-  assert.equal(r3.status, 400);
-  assert.equal(suppressions(), 0);
 });
 
 // ---------- règles de Franck : rien n'est supprimé, envoyé ni payé ----------

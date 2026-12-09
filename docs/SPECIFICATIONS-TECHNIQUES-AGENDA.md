@@ -46,7 +46,7 @@ Signature de Franck : « Validé », le 07/12/2026.
 | Pièce | Où | Contrainte |
 |---|---|---|
 | Écrans | `public/index.html`, `public/jour.js`, `public/jour.css`, cache `public/sw.js` | sans framework ; à chaque changement, monter le numéro `?v=` dans `index.html` **et** dans `sw.js` (`CLAUDE.md`) |
-| Serveur | `api/home.js` (opérations `?op=…`, partagé avec la compta), `api/mcp.js` (connecteur Claude), `api/items.js`, `api/item.js` | Vercel Hobby : 11 fonctions sur 12 (`api/*.js` + `api/auth/*.js`), 60 s par appel |
+| Serveur | `api/home.js` (opérations `?op=…`, partagé avec la compta), `api/mcp.js` (connecteur Claude), `api/journal.js`, `api/login.js` (routes de l'ancien écran retirées par RET5, C89) | Vercel Hobby : 6 fonctions sur 12 depuis RET5 (`api/*.js` + `api/auth/*.js`), 60 s par appel |
 | Écriture unique | `api/_coeur/index.js` (tâches, attentes, questions, dossiers) | aucun autre code n'écrit ces tables ; chaque ligne a un numéro de `version` : une modification faite entre-temps est relue, jamais écrasée |
 | Questions | `api/_coeur/guichet.js` (guichet unique, QA) | rien d'autre n'écrit dans `qg_questions` (`tests/guichet.test.js`) |
 | Mails | `api/_tri.js`, `api/_tri_boite.js`, `api/_tri_envois.js`, `api/_fermeture.js`, Microsoft Graph | brouillons seulement, Century Gothic 12 (`api/_coeur/relanceBrouillon.js`) |

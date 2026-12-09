@@ -6,8 +6,6 @@ import crypto from 'node:crypto';
 import { PRENOM } from './_config.js';
 import { htmlBrouillon } from './_coeur/relanceBrouillon.js';
 
-// Droits demandés : lire et écrire dans l'agenda (créer les rendez-vous ajoutés depuis Mon QG).
-export const MS_SCOPE = 'Calendars.ReadWrite offline_access';
 // À la connexion, on demande aussi la lecture des mails et des documents OneDrive (pour la voix).
 // Mail.ReadWrite : brouillons de relance et de réponse (« Préparer la relance », « Préparer la réponse »), tri des mails
 // (ranger, drapeaux, catégories) et outil brouillon_mail du connecteur. Jamais d'envoi.
@@ -54,10 +52,6 @@ function addCookies(res, list) {
   res.setHeader('Set-Cookie', [...old, ...list]);
 }
 
-export function readMsCookies(req) {
-  return { access: readCookie(req, C_ACCESS) || null, refresh: readCookie(req, C_REFRESH) || null };
-}
-
 export function saveMsCookies(res, t) {
   const list = [cookie(C_ACCESS, t.accessToken, 3000)];
   if (t.refreshToken) list.push(cookie(C_REFRESH, t.refreshToken, 60 * 60 * 24 * 90));
@@ -79,37 +73,6 @@ export function checkMsState(req, res, state) {
   const want = readCookie(req, C_STATE);
   addCookies(res, [cookie(C_STATE, '', 0, '/api/auth')]);
   return !!state && !!want && state.length === want.length && crypto.timingSafeEqual(Buffer.from(state), Buffer.from(want));
-}
-
-// ---------- Jetons ----------
-// Renvoie { accessToken, refreshToken } ; { invalid: true } si Microsoft refuse la connexion (à refaire) ;
-// null en cas de souci passager (réseau, Microsoft indisponible) : on garde la connexion.
-export async function getMsToken(refreshToken) {
-  const c = msConfig();
-  if (c.error || !c.secret) return null;
-
-  const tokenUrl = `https://login.microsoftonline.com/${c.tenant}/oauth2/v2.0/token`;
-  const body = new URLSearchParams({
-    client_id: c.clientId,
-    client_secret: c.secret,
-    refresh_token: refreshToken,
-    grant_type: 'refresh_token',
-    scope: MS_SCOPE
-  });
-
-  try {
-    let r = await fetch(tokenUrl, { method: 'POST', body });
-    let data = await r.json().catch(() => ({}));
-    if (!data.access_token && data.error === 'invalid_scope') {
-      // ancienne connexion (lecture seule) : on garde au moins la lecture de l'agenda
-      body.set('scope', 'Calendars.Read offline_access');
-      r = await fetch(tokenUrl, { method: 'POST', body });
-      data = await r.json().catch(() => ({}));
-    }
-    if (data.access_token) return { accessToken: data.access_token, refreshToken: data.refresh_token || refreshToken };
-    if (['invalid_grant', 'invalid_scope', 'interaction_required'].includes(data.error)) return { invalid: true };
-    return null;
-  } catch { return null; }
 }
 
 // Graph renvoie l'heure en UTC sans « Z » : on l'ajoute pour un affichage à l'heure locale
@@ -174,20 +137,6 @@ export async function getMsEvents(accessToken, startDate, endDate) {
   } catch { return { error: 'Outlook injoignable' }; }
 }
 
-// Récupère les rendez-vous, en renouvelant le jeton si besoin.
-// Renvoie { events, tokens?, expired?, error? } : expired = connexion à refaire ; error = souci passager.
-export async function getMsEventsAuto(accessToken, refreshToken, startDate, endDate) {
-  let r = accessToken ? await getMsEvents(accessToken, startDate, endDate) : { expired: true };
-  if (!r.expired) return r.error ? { events: [], error: r.error } : { events: r.events };
-  if (!refreshToken) return { events: [], expired: true };
-  const t = await getMsToken(refreshToken);
-  if (!t) return { events: [], error: 'Outlook injoignable' };
-  if (t.invalid) return { events: [], expired: true };
-  r = await getMsEvents(t.accessToken, startDate, endDate);
-  if (r.events) return { events: r.events, tokens: t };
-  return { events: [], tokens: t, error: r.error || 'Outlook injoignable' };
-}
-
 export async function getMsAuthUrl(state) {
   const c = msConfig();
   if (c.error) return { error: c.error };
@@ -226,40 +175,6 @@ export async function exchangeCodeForToken(code) {
   } catch { return null; }
 }
 
-// Crée un rendez-vous dans l'agenda Outlook. start/end : "AAAA-MM-JJ" (journée) ou ISO avec heure.
-// Jamais d'invités : Outlook leur enverrait lui-même une invitation (un envoi sans appui de l'utilisateur, SEC1 ; G63).
-export async function createMsEvent(accessToken, { title, start, end }) {
-  const allDay = String(start).length <= 10;
-  const tz = 'Europe/Paris';
-  const local = (iso) => {
-    // « 2026-11-02T10:00:00+01:00 » -> heure locale de Paris sans décalage, comme l'attend Graph avec timeZone
-    const d = new Date(iso);
-    const p = new Intl.DateTimeFormat('sv-SE', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(d);
-    return p.replace(' ', 'T');
-  };
-  /** @type {Record<string, any>} */
-  let body;
-  if (allDay) {
-    const s = String(start).slice(0, 10);
-    const e = new Date(s + 'T00:00:00Z'); e.setUTCDate(e.getUTCDate() + 1);
-    body = { subject: title, isAllDay: true, start: { dateTime: s + 'T00:00:00', timeZone: tz }, end: { dateTime: e.toISOString().slice(0, 10) + 'T00:00:00', timeZone: tz } };
-  } else {
-    const fin = end || new Date(new Date(start).getTime() + 60 * 60000).toISOString();
-    body = { subject: title, start: { dateTime: local(start), timeZone: tz }, end: { dateTime: local(fin), timeZone: tz } };
-  }
-  const r = await fetch('https://graph.microsoft.com/v1.0/me/events', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
-  if (r.status === 401) return { expired: true };
-  if (r.status === 403) return { forbidden: true };
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok || !data.id) return { error: (data.error && data.error.message) || 'Outlook a refusé le rendez-vous.' };
-  return { id: data.id };
-}
-
-
 // ---------- Mails (lecture seule) ----------
 // Jeton de lecture des mails à partir de la connexion Outlook de l'appareil. Ne touche pas aux cookies :
 // si le droit « lire les mails » manque (ancienne connexion), on renvoie { reconnect: true }.
@@ -294,7 +209,6 @@ export async function getInboxMails(accessToken, { top = 10, nonLus = false, rec
     apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 300)
   }));
 }
-
 
 // Recherche dans toute la boîte (reçus ET envoyés) : mot, personne, période. Pour Claude derrière la voix.
 const nomAdr = (e) => (e && e.emailAddress ? (e.emailAddress.name ? `${e.emailAddress.name} <${e.emailAddress.address}>` : e.emailAddress.address) : '');

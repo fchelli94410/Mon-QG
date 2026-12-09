@@ -212,22 +212,6 @@ test('relecture : notes très longues -> le repère le plus récent est gardé (
   assert.equal(statut(r), 'En attente');
 });
 
-test('relecture : pouls — robot qui réécrit sa ligne = pas de rechargement ; 2e changement dans la même minute = vu', async () => {
-  const { pouls } = await import('../api/items.js');
-  const { JOURNAL } = await import('./faux.js');
-  const t = ajouterItem(M, { title: 'A', date: ajd });
-  const robot = ajouterItem(M, { title: 'Tri des mails (Mon QG)' }); // déplacé dans le Journal
-  page(M, robot).parent.data_source_id = JOURNAL; page(M, robot).properties.Type = { select: { name: 'Tâche auto' } };
-  const p1 = await pouls();
-  page(M, robot).properties['Résumé'] = { rich_text: [{ plain_text: 'jeton renouvelé' }] }; page(M, robot).last_edited_time = M.horloge();
-  const p2 = await pouls();
-  assert.equal(p2.j, p1.j, 'la ligne du robot ne déclenche rien');
-  const fige = page(M, t).last_edited_time;
-  page(M, t).properties['Archivé'] = { checkbox: true }; page(M, t).last_edited_time = fige; // même minute
-  const p3 = await pouls();
-  assert.notEqual(p3.l, p2.l, 'changement vu malgré la même heure');
-});
-
 test('tour 3 : dossier rouvert -> ses tâches rangées avec lui reviennent (pas celles faites)', async () => {
   const p = ajouterItem(M, { title: 'Plombier', type: 'Projet', projState: 'En cours' });
   const t1 = ajouterItem(M, { title: 'Appeler le plombier', parent: p });

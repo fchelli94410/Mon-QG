@@ -143,8 +143,6 @@
 | `api/_coeur/ligneInfos.js` | Liste « À faire » façon Things : heure et nom du dossier de chaque ligne (noms tirés des fiches dossiers du cœur, sinon retenus par la page Dossiers ; jamais Notion à l’accueil) ; changement de dossier depuis la carte dépliée (cœur puis _cascade.modifierItem) |
 | `api/_coeur/raisons.js` | MES1 : raison facultative après Effacer, Abandonner, Reçu ou Fait (« non classé » sans appui), lignes qg_historique lues par _mesures.js |
 | `public/jour-plus.js` | Morceaux d’écran de jour.js : page Dossiers en 3 groupes avec barres, animations douces (ECR4), ligne de raisons (MES1), lien de la question (QUE6), « N’oublie pas » (ECR7) |
-| `api/_proposer.js` | Bouton « Ajouter » : Gemini propose une fiche rangée à partir d'une phrase dite ou écrite |
-| `api/_ranger.js` | Rangement automatique des tâches du jour (case 1–4 et domaine) par Gemini |
 | `api/_rappels.js` | Rappels des tâches à heure fixe : double dans le calendrier Outlook, rappel 15 min avant |
 | `api/_rdvmail.js` | Un mail qui prend, déplace ou annule un rendez-vous va seul dans l'agenda Outlook |
 | `api/_reglees.js` | Registre des points réglés : un point réglé ne ressort plus (empreinte bien + document + période + code + montant) |
@@ -152,14 +150,8 @@
 | `api/_relances.js` | Base Notion « Relances » (ancien système) : relances en cours, jamais de suppression |
 | `api/_scans.js` | Texte des scans du portable déposé dans la mémoire de Mon QG |
 | `api/_schema.js` | Schéma attendu de la base, comparé chaque nuit à la vraie base |
-| `api/_titres.js` | Titres trop longs ou confus résumés en 60 caractères (Gemini), texte d'origine gardé |
-| `api/batch.js` | POST : plusieurs modifications d'un coup (nouvel ordre d'une liste) |
-| `api/event.js` | POST : crée un rendez-vous dans l'agenda Outlook |
-| `api/item.js` | PATCH : modifie une fiche (aucune suppression, « archiver » seulement) |
-| `api/items.js` | GET / POST : liste des fiches de la base et création |
 | `api/journal.js` | PATCH / GET : statut d'une ligne du Journal Mon QG, mail reçu d'une ligne (`op=mail`) ; brouillon de réponse et bouton « Envoyer » retirés (RET2, C84) |
 | `api/login.js` | Connexion à l'appli (mot de passe, cookie 1 an), déconnexion |
-| `api/relance.js` | PATCH : action sur une attente (relancé, répondu) depuis l'accueil |
 | `api/auth/callback.js` | Retour de Microsoft après la connexion Outlook (codes rangés en cookies protégés) |
 | `api/auth/login.js` | Adresse de connexion Microsoft, déconnexion Outlook de l'appareil |
 
@@ -351,9 +343,7 @@
 | `.github/workflows/tri-claude.yml` | Secours du tri des mails (MAI4, 09/12) : Claude lit les nouveaux mails quand Gemini est saturé, lancé par Mon QG au plus 1 fois par heure ; même consigne et même JSON que Gemini, jamais d'envoi |
 | `.github/workflows/memoire.yml` | Mémoire totale et fermeture des attentes, chaque heure |
 | `.github/workflows/pieces.yml` | Fiches des pièces : chaque fichier suivi lu une fois dans son contenu (texte, OCR, Gemini), par lots, chaque nuit (05/12) ; puis empreintes (CON1), taux de fiches des 4 outils (COL2) et export mensuel dans OneDrive (CON2) (06/12) |
-| `.github/workflows/methode-franck.yml` | Recherche complète par Claude avec garde-fou des 100 sources |
 | `.github/workflows/recette.yml` | Étape de test : les corrections vont sur `recette`, puis sur `main` si tout passe |
-| `.github/workflows/regroupement-mails.yml` | Regroupement des anciens dossiers mails, à la main |
 | `.github/workflows/taux-bce.yml` | Moyennes BCE de l'année écoulée, 6, 12 et 20 janvier : branche claude/taux-bce-<année> et demande de fusion en brouillon, rien en ligne sans « validé » |
 | `.github/workflows/robot-ohm.yml` | Factures OHM Énergie, le 8 du mois |
 | `.github/workflows/robots-sites.yml` | Robots des sites LMNP, le 8 du mois |
@@ -362,7 +352,6 @@
 | `.github/workflows/sauvegarde.yml` | Sauvegarde nocturne des tables du cœur, gardée 90 jours ; 07/12 : export complet lisible sans service (mémoire et discussions comprises, op `garde` quoi=export), artefact « export-complet-… » gardé 90 jours (CON2) ; 07/12 : ne fait plus que copie, restauration et artefacts (contrôles dans controles-nuit.yml) |
 | `.github/workflows/migration-elements.yml` | Migration des éléments des attentes (spec technique § 2.1), lancée à la main une fois après la mise en ligne du lot 1a : essai, ecrire (paquets jusqu'au bout, sauvegarde de moins de 26 h), retour-essai, retour, revue (REL4 : toutes les attentes ouvertes passent par la recherche de réponse, par paquets, bilan au journal) |
 | `.github/workflows/surveillance.yml` | Robot raté ou appli muette : tâche « le faire réparer par Claude » |
-| `.github/workflows/test-mail-claude.yml` | Test de réponse de mail avec un faux mail |
 | `.github/workflows/tri-mails.yml` | Tri des mails toutes les 30 minutes |
 
 ## tests/ — jeux permanents

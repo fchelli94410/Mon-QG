@@ -89,12 +89,6 @@ export function depuisDateNotion(start) {
   return { date: `${p.year}-${p.month}-${p.day}`, heure: `${p.hour}:${p.minute}` };
 }
 
-// Ancien écran (api/items.js, fiche Notion avec une heure) : le vrai rendez-vous est posé aussi (AGE1) ; la fiche reste.
-/** @param {string} titre @param {string} start @param {{ jeton?: () => Promise<string | null>, lire?: typeof fetch }} [deps] */
-export async function rendezVousDepuisNotion(titre, start, deps) {
-  const q = depuisDateNotion(start);
-  return q ? poserRendezVous({ titre, ...q }, deps) : { pose: false, raison: 'sans_heure' };
-}
 
 /**
  * Outil de Claude ajouter_tache (api/_outils_journee.js) : une date avec heure (AAAA-MM-JJTHH:MM, heure de Paris) devient un
