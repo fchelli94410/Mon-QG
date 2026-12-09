@@ -129,6 +129,7 @@
 | `api/_coeur/lienQuestion.js` | QUE6 : lien du mail (appli Outlook via ouvrirmail) ou du document cité par une question, rangé dans contexte.lien_ouvrir |
 | `api/_coeur/noublie.js` | ECR7 : le « N’oublie pas » d’une tâche gardé dans qg_etat (noublie:<id>) et posé sur les tâches de la journée et du programme |
 | `api/_coeur/toutVue.js` | Lot 2 : vue « tout » (écran Tout voir) : En retard, Aujourd’hui (ordre TAC8), Demain, Cette semaine (jusqu’au dimanche, jour de Paris), Ailleurs (Un jour, Idées lues 1,5 s au plus, Fait seul) ; total = reste de l’accueil |
+| `api/_coeur/dossiersCoeur.js` | Lot 5 : écran Dossiers et nombre de dossiers en cours de l’accueil, lus seulement dans les fiches du cœur (qg_etat fiche:*, jamais Notion) ; 3 groupes, anneau étapes faites / prévues, fiche d’un dossier, « Dossier fini » (attentes fermées par _cascade, tâches montrées) ; illisible = null, jamais un faux 0 |
 | `api/_coeur/comprendreVue.js` | Lot 2, feuille Ajouter : action « comprendre » (la phrase devient des puces « Je le range ainsi », rien n’est écrit), repli en tâche, dossier connu trouvé dans la phrase, rendez-vous dicté au fuseau de l’appareil (jamais d’Annuler qui supprime) |
 | `api/_coeur/ficheVue.js` | Lot 2 : vue « fiche » d’une tâche (É3) : dossier, heure, N’oublie pas, Monter / Descendre (TAC8) ; heure et changement de dossier repris de ligneInfos.js |
 | `api/_coeur/ligneInfos.js` | Liste « À faire » façon Things : heure et nom du dossier de chaque ligne (noms tirés des fiches dossiers du cœur, sinon retenus par la page Dossiers ; jamais Notion à l’accueil) ; changement de dossier depuis la carte dépliée (cœur puis _cascade.modifierItem) |
@@ -209,6 +210,8 @@
 | `public/fiche.js` | Lot 2 : fiche d’une tâche (É3), ouverte par « Modifier » de la carte dépliée : Quand, Heure, Dossier, N’oublie pas, Fait, Plus tard (date absolue), Effacer = Archivé avec Annuler 4 s, Monter / Descendre |
 | `public/pages-v4.css` | Lot 2 : styles des écrans Tout voir, Fiche et feuille Ajouter (mêmes règles que v4.css : tailles permises, corail = retard seulement) |
 | `public/tout.js` | Lot 2 : écran « Tout voir » (sections, compteur égal à l’accès de l’accueil, Ailleurs, Parler avec Siri) ; lignes et carte dépliée comme l’accueil |
+| `public/dossiers.js` | Lot 5 : écran Dossiers (À toi, En attente, Pas encore lancé ; petit anneau par dossier) et fiche d’un dossier façon Things (objectif, note, Ensuite, tâches avec case et carte dépliée, attentes, déjà fait, Dossier fini avec Annuler 4 s) |
+| `public/question.js` | Lot 5 : la question en grand (Question 1 sur N, De, Quoi avec le lien du mail ou du document, Si tu dis Oui / Non, « Je ne comprends pas la question ») |
 | `public/v4.css` | Styles de l'accueil v4 (contraste, sombre, texte agrandi, mouvement réduit) |
 | `public/lmnp.css` | Styles de l'écran LMNP |
 | `public/lmnp-nuits.js` | Vue « Nuits » du LMNP, ouverte depuis « Chiffres » (point 19) : par bien, total de l'année (« au moins » si une source manque), 12 mois en tuiles (« ? » = pas encore couvert), alertes du calendrier, sources et réservations lues |
@@ -359,7 +362,9 @@
 | `tests/fausses-donnees.test.js` | V3 : jeu permanent de 10 fausses données (centime, date d'un jour, mauvaise société, doublon, pièce modifiée, source vide, note périmée, statut à la main, mot de passe dans une note, écriture sans source) passées au vrai code ; un raté = npm test rouge = pas de mise en ligne |
 | `tests/liste-afaire.test.js` | Liste « À faire » façon Things (08/12) : sous-ligne sans description, « En retard (n) » replié au-delà de 3, 8 tâches puis « Voir les N autres », carte dépliée (liens http(s) échappés, nouvel onglet), noms de dossiers retenus, changement de dossier par _cascade |
 | `tests/lot2-tout.test.js` | Lot 2 (A) : vue « tout » du cœur (sections, ordre TAC8, Cette semaine jusqu’au dimanche, Idées lues 1,5 s au plus, jamais un faux 0) |
+| `tests/lot5-dossiers.test.js` | Lot 5 : nombre de dossiers en cours (fiches du cœur, tirets ignorés, « ? » si illisible), 3 groupes et anneaux, fiche d’un dossier, Dossier fini, question en grand, plafonds et interdits |
 | `tests/lot2-fiche.test.js` | Lot 2 (B) : vue « fiche » et ses actions (Monter / Descendre, Plus tard, Effacer = Archivé, changer de dossier) |
 | `tests/lot2-ajouter.test.js` | Lot 2 (C) : actions « comprendre » (n’écrit rien) et « ajouter » (fuseau de l’appareil, dossier connu, rendez-vous dicté sans Annuler qui supprime) |
 | `tests/lot2-plafonds.test.js` | Lot 2 (X-2) : plafonds de lignes des fichiers du lot et api/home.js inchangé |
 | `tests/ecrans-lot2.mjs` | Lot 2 au navigateur (hors npm test) : Tout voir, carte dépliée puis fiche, feuille Ajouter (cas D, E, F de TESTS-LOT2, sous-ensemble) |
+| `tests/ecrans-lot5.mjs` | Lot 5 au navigateur (hors npm test) : accès Dossiers (n), page Dossiers, fiche d’un dossier (Fait, Annuler, Échap), Dossier fini, question en grand (sans jamais répondre à une vraie question) |

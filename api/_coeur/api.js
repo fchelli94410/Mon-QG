@@ -230,6 +230,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const d = await donnees(c).catch((e) => { throw Object.assign(new Error('Je n’arrive pas à lire tes données. Réessaie dans un moment.'), { manque: [{ source: 'D3', texte: 'Je n’arrive pas à lire tes données.' }], cause: e }); });
   // lot 2 : Tout voir (toutVue.js) et fiche d'une tâche (ficheVue.js), sans la file des questions
   if (vue === 'tout') return (await import('./toutVue.js')).vueTout(c, d, auj, { idees: lecteurs.idees });
+  if (vue === 'dossiers4' || vue === 'dossier') { const D = await import('./dossiersCoeur.js'); return vue === 'dossier' ? D.vueDossier(c, String(params.id || ''), auj) : D.vueDossiers(c, auj); } // lot 5 : fiches du cœur, jamais Notion
   if (vue === 'fiche') return (await import('./ficheVue.js')).vueFiche(c, d, String(params.id || ''), auj, { projets: lecteurs.projets, nOubliePas: (await import('../_reglages_ecran.js')).nOubliePas() });
   // 04/12 (règles B, C, D) : le guichet vérifie chaque question ouverte (réponse déjà écrite → « Traité », doublons réunis)
   // puis la file est rangée par urgence ; UNE seule question est montrée, la suivante vient après la réponse.
@@ -296,6 +297,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   await infos;
   const demain = ajouterJours(auj, 1);
   const rdvDemain = rv.evenements.filter((e) => e.debut && e.debut.slice(0, 10) === demain).sort((a, b) => a.debut.localeCompare(b.debut));
+  const dossiersN = await (await import('./dossiersCoeur.js')).nombreEnCours(c.base, d.taches); // lot 5 (DOS1, ECR11) : fiches du cœur, jamais Notion ; illisible = null
   const accueil = vueAccueil({ faites, lignes: j.lignes, relances: d.relances, taches: d.taches, liens, prenom: PRENOM }, auj); // ECR8, ECR11
   return {
     aujourdhui: auj,
@@ -307,11 +309,12 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     synchro,
     agenda: rv.agenda,
     reste: j.reste,
+    dossiers_en_cours: dossiersN,
     ...accueil, // faites_jour, fait, en_retard, attends, reponses_pretes, prenom (lot 1)
     a_decider: relancesADecider(d.relances, auj).length,
     un_jour_a_revoir: unJourAReproposer(d.taches, auj).length,
     // DON1 (08/12) : sources qui ne répondent pas (D1 mails, D4 agenda, D6 robots), dites en clair ; MES4 : robots en panne
-    manque: [...(rv.agenda !== 'ok' ? [{ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' }] : []), ...sources.manque, ...manqueAccueil(accueil)], // M6 : un « ? » se dit aussi
+    manque: [...(rv.agenda !== 'ok' ? [{ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' }] : []), ...sources.manque, ...manqueAccueil(accueil), ...(dossiersN == null ? [{ source: 'D3', texte: 'Dossiers en cours : illisibles pour l’instant (« ? » à l’écran, jamais un faux 0).' }] : [])], // M6 : un « ? » se dit aussi
     alertes_robots: sources.alertes,
     fait_seul: await (await import('./faitSeul.js')).faitsSeulsVue(c.base, auj).catch(() => []), // REL2 : lignes « Fait seul » avec Annuler (DC03)
     n_oublie_pas: (await import('../_reglages_ecran.js')).nOubliePas(), // ECR7 : un seul réglage (config/organisation.json › ecran)
@@ -510,6 +513,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
     // lot 2 (feuille Ajouter) : les puces « Je le range ainsi », sans rien écrire ; changer de dossier (Q6, par _cascade, carte et fiche)
     case 'comprendre': return (await import('./comprendreVue.js')).comprendrePhrase(String(a.texte || ''), auj, { ia: lecteurs.ia, fuseau: fuseauDe(a.fuseau), projets: lecteurs.projets });
     case 'dossier_tache': return (await import('./ligneInfos.js')).changerDossier(c, a.id, a.dossier_id || null, { modifier: lecteurs.cascade, nom: a.nom ? String(a.nom).slice(0, 120) : null });
+    case 'dossier_fini': return (await import('./dossiersCoeur.js')).finir(c, String(a.id || '')); // lot 5 : M3, Annuler 4 s côté écran
     default: return { ok: false, message: 'Action inconnue' };
   }
 }

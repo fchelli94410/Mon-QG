@@ -1,5 +1,6 @@
 // Refonte « organisation » — DOS1 : seulement les dossiers en cours sur l'accueil. L'accueil v4 n'a qu'un accès « Dossiers »
-// (sans nombre jusqu'au lot 5) : aucun dossier n'y est affiché, et la vue « jour » ne lit plus les dossiers. Données inventées, aucun réseau.
+// avec le nombre de dossiers en cours (lot 5, lu dans les fiches du cœur) : aucun dossier n'y est affiché, et la vue « jour » ne
+// lit jamais les dossiers dans Notion. Données inventées, aucun réseau.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { coeur } from '../api/_coeur/index.js';
@@ -24,7 +25,8 @@ test('DOS1 : 0 dossier en attente ou pas commencé sur l’accueil ; les dossier
     const html = accueil(v);
     for (const t of ['en attente inventé', 'pas commencé inventé']) assert.ok(!html.includes(t), `« ${t} » absent de l’accueil`);
     assert.equal((html.match(/data-vue="projets"/g) || []).length, 1, 'un seul lien vers la page Dossiers');
-    assert.match(html, /<span class="nom">Dossiers<\/span><svg/, 'sans nombre (jamais un faux 0)');
+    assert.equal(v.dossiers_en_cours, null, 'fiches pas copiées dans le cœur : inconnu');
+    assert.match(html, /<span class="nom">Dossiers<\/span><span class="nb">\?<\/span>/, '« ? » (jamais un faux 0) ; lot 5 : nombre lu dans le cœur');
   } finally { api.lecteurs.projets = lecteur; }
 });
 
