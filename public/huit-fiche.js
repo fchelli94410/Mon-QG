@@ -16,10 +16,10 @@ export function pageFiche8(f) {
   const mot = (f.mot && f.mot.texte) || '';
   return `<header class="h8-f-tete"><h2>${esc(f.titre)}</h2><button class="h8-f-x" data-fermer aria-label="Fermer">×</button></header>`
     + `<p class="h8-f-claude">Rempli par Claude</p>${rub}`
-    + `<section class="h8-rub h8-mot"><h3>Ton mot</h3><textarea rows="3" data-mot aria-label="Ton mot" placeholder="Une note à toi, gardée telle quelle">${esc(mot)}</textarea></section>`
-    + (f.due || f.faite ? '' : `<section class="h8-rub h8-deplacer"><h3>Déplacer à…</h3><input type="date" data-jour min="${esc(f.aujourdhui)}" value="${esc(f.date && f.date >= f.aujourdhui ? f.date : f.aujourdhui)}" aria-label="Nouveau jour"><button class="h8-f-b" data-deplacer>Déplacer</button></section>`) // ECR35, C97 : plus de « À demain »
+    + (f.prep ? '' : `<section class="h8-rub h8-mot"><h3>Ton mot</h3><textarea rows="3" data-mot aria-label="Ton mot" placeholder="Une note à toi, gardée telle quelle">${esc(mot)}</textarea></section>`)
+    + (f.due || f.faite || f.prep ? '' : `<section class="h8-rub h8-deplacer"><h3>Déplacer à…</h3><input type="date" data-jour min="${esc(f.aujourdhui)}" value="${esc(f.date && f.date >= f.aujourdhui ? f.date : f.aujourdhui)}" aria-label="Nouveau jour"><button class="h8-f-b" data-deplacer>Déplacer</button></section>`) // ECR35, C97 : plus de « À demain »
     + `<div class="h8-f-boutons">${f.mail ? `<button class="h8-f-b" data-mail="${esc(f.mail)}">Ouvrir le mail</button>` : ''}`
-    + `${f.due || f.faite ? '' : '<button class="h8-f-b doux" data-archiver>Archiver</button>'}</div>`
+    + `${f.due || f.faite || f.prep ? '' : '<button class="h8-f-b doux" data-archiver>Archiver</button>'}</div>`
     + (sources ? `<details class="h8-sources"><summary>Sources</summary><ul>${sources}</ul></details>` : '');
 }
 

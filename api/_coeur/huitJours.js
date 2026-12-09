@@ -168,6 +168,9 @@ export async function vueHuit(c, d, auj, { rdv, sources, q, idees = null }) {
   const fermees = toutesR ? toutesR.filter((r) => r.statut !== 'ouverte') : null;
   if (toutesT) await (await import('./estimations.js')).avecRangs(c.base, { taches: faites || [] }); // cartes faites rangées comme avant
   const jours = colonnes(d, { faites, fermees, evenements: rv.evenements, liens, rdvTache: rdvTache || {} }, auj);
+  // AGE14 (C95) : un rendez-vous avec d'autres invités dont Claude a gardé la préparation porte le lien « Préparé par Claude »
+  const preps = await lire(async () => (await import('./rdvPreparation.js')).preparationsGardees(c.base));
+  if (preps) for (const j of jours) for (const k of j.cartes) if (k.genre === 'rdv' && preps[k.id]) k.prepare = true;
   const manque = [...(agendaOk ? [] : [{ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' }]), ...s.manque,
     ...(toutesT ? [] : [{ source: 'D3', texte: 'Tâches faites : illisibles pour l’instant (« ? » à l’écran, jamais un faux 0).' }])];
   const mailsLus = !s.manque.some((m) => m && m.source === 'D1');

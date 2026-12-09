@@ -5,7 +5,7 @@
 // desarchiver, ajouter avec jour) : le cœur, puis Notion par api/_cascade.js. Gestes : public/huit-glisser.js ; fiche : public/huit-fiche.js.
 // Test : tests/huit-ecran.test.js (rendus sans navigateur), tests/ecrans-8jours.mjs (navigateur).
 import { brancherGlisser } from './huit-glisser.js?v=1';
-import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=2';
+import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=3';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chiffre = (n) => (n == null ? '?' : String(n));
@@ -27,7 +27,7 @@ export function carte(c) {
   const point = c.genre !== 'tache' ? `<span class="h8-sorte h8-${c.genre}">${SORTE[c.genre] || ''}</span>` : '';
   const pr = c.priorite === 'haute' && !c.faite ? '<span class="h8-prio" title="Priorité haute">●</span>' : '';
   return `<li class="h8-carte${c.faite ? ' faite' : ''}${c.retard ? ' retard' : ''}" data-id="${esc(c.id)}" data-genre="${esc(c.genre)}" data-glisse="${c.glissable ? '1' : '0'}"${c.bureau ? ` data-lien="${esc(c.bureau)}"` : ''}${c.mail ? ` data-mail="${esc(c.mail)}"` : ''} tabindex="0">`
-    + `${coche}<div class="h8-texte">${point}<p class="h8-t">${pr}${esc(c.titre)}</p>${c.detail ? `<p class="h8-d">${esc(c.detail)}</p>` : ''}</div></li>`;
+    + `${coche}<div class="h8-texte">${point}<p class="h8-t">${pr}${esc(c.titre)}</p>${c.detail ? `<p class="h8-d">${esc(c.detail)}</p>` : ''}${c.prepare ? '<button class="h8-prep" data-prep>Préparé par Claude</button>' : ''}</div></li>`;
 }
 
 /** Une colonne d'un jour (ECR22) : en-tête (nom, nombre fait / prévu), cartes, « + Ajouter une carte » (ECR26). */
@@ -132,6 +132,7 @@ function clicPlanche(e) {
   const aj = e.target.closest('[data-ajout]'); if (aj) { formAjout(aj.closest('.h8-col')); return; }
   const li = e.target.closest('.h8-carte'); if (!li) return;
   if (e.target.closest('[data-cocher]')) { cocher(li); return; }
+  if (e.target.closest('[data-prep]')) { ouvrir(li); return; } // AGE14 : la préparation gardée d'une réunion avec d'autres invités
   if (li.dataset.genre === 'rdv') { if (li.dataset.lien) location.href = li.dataset.lien; return; } // C95 : le rendez-vous s'ouvre dans Outlook
   if (li.dataset.genre === 'mail' && li.dataset.mail && o.mail) { o.mail(li.dataset.mail); return; }
   ouvrir(li);
