@@ -7,13 +7,13 @@ import { lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, 
 import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile, fermerFiches, fermerFichesDe } from './accueil.js?v=12'; import { basculerCarte, agirCarte } from './carte.js?v=4';
 import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=2';
 import { ouvrirFiche } from './fiche.js?v=4';
-import { ouvrirAjouter } from './ajouter.js?v=2';
+import { ouvrirAjouter } from './ajouter.js?v=3';
 import { pageAgenda, pageDate, squeletteAgenda, brancherAgenda, paramsAgenda } from './agenda.js?v=1';
 import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=1'; import { ouvrirAttente } from './attente.js?v=2'; // lot 3
 import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=3'; // lot 5 : É5 Dossiers et fiche d'un dossier
 import { ouvrirQuestion } from './question.js?v=2'; // lot 5 : É4 la question en grand
 import { PAGES6 } from './pages6.js?v=1'; // lot 6 : Réponses prêtes, À savoir, Fait tout seul
-import { PAGES7 } from './pages7.js?v=2'; import { dureeAnnuler, sonFait, reveillerSon } from './reglages-ecran.js?v=1'; import { proposerRevue } from './idees.js?v=2';
+import { PAGES7 } from './pages7.js?v=3'; import { dureeAnnuler, sonFait, reveillerSon } from './reglages-ecran.js?v=1'; import { proposerRevue } from './idees.js?v=3';
 Object.assign(PAGES6, PAGES7); // lot 7 : Idées (revue du mois, IDE1) et Réglages (ECR20), rangées avec les pages du lot 6
 let DUREE_ANNULER = dureeAnnuler(); // MES1 / ECR20 : « Annuler » 4, 8 ou 12 s (qg_reglages), relu à chaque page et après un réglage
 

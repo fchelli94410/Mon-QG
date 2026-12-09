@@ -27,18 +27,19 @@ const A_CLAUDE = /^\s*(?:(?:dis|hey|ok|bonjour|salut)\s+)?(?:claude\s*[,:!]|clau
 /** Une demande « pour Claude » est-elle vraiment un travail pour Claude ? (C78) */
 export function vraiTravailClaude(demande) {
   const d = String(demande || '').normalize('NFC');
+  if (TRAVAIL_CLAUDE.test(d)) return true; // un travail demandé (écrire, chercher…) : pour Claude, même si « Claude » est un destinataire
   if (/\bclaude\b/i.test(d)) {
-    // le nom de Claude est dit : seulement si la phrase s'adresse à lui et demande plus que 3 mots
+    // sans verbe de travail, le nom de Claude est dit : seulement si la phrase s'adresse à lui et demande plus que 3 mots
     const mots = d.replace(/\bclaude\b/ig, ' ').replace(/[^\p{L}\p{N}'’-]+/gu, ' ').trim().split(/\s+/).filter(Boolean);
     return A_CLAUDE.test(d) && mots.length > 3;
   }
-  return TRAVAIL_CLAUDE.test(d);
+  return false;
 }
 
 /** « Idée : ouvrir un salon de thé » → { titre: 'Ouvrir un salon de thé', detail } ; null si la phrase ne commence pas par « idée ». */
 export function ideeDite(texte, auj = jourParis()) {
   const m = IDEE_DITE.exec(String(texte || '').normalize('NFC'));
-  const reste = m ? m[1].replace(/\s+/g, ' ').trim().replace(/^(?:de\s+|d['’]\s*)/i, '') : '';
+  const reste = m ? m[1].replace(/\s+/g, ' ').trim().replace(/^(?:de(?:\s+|$)|d['’]\s*)/i, '').trim() : '';
   if (!reste) return null;
   const entier = majuscule(reste);
   const q = lireQuand(reste, auj);

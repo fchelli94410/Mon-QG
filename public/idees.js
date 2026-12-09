@@ -74,7 +74,7 @@ export function pageIdees(d, stockage = globalThis.localStorage) {
 export const squeletteIdees = () => squelette6('idees7', 120);
 
 /** Une idée de la revue, en grand, avec les 4 choix. */
-export function carteRevue(i, reste, auj) {
+export function carteRevue(i, reste, auj, seule = false) {
   const lien = surLien(i.lien);
   return `<div class="id7-revue" data-idee="${esc(i.id)}"><p class="id7-cpt" aria-live="polite">${chiffre(reste)} ${pluriel(reste, 'idée')} à revoir</p>`
     + `<div class="carte id7-carte"><p class="id7-genre">${esc(i.genre === 'Idée business' ? 'Idée business' : 'Idée')}</p><h2 class="id7-titre">${esc(i.titre)}</h2>`
@@ -83,7 +83,7 @@ export function carteRevue(i, reste, auj) {
     + '<p class="id7-q2">Qu’est-ce qu’on en fait ?</p><div class="id7-choix">'
     + '<button class="btn-plein" data-choix="tache">J’en fais une tâche</button><button class="btn-plein" data-choix="dossier">J’en fais un dossier</button>'
     + '<button class="id7-doux" data-choix="garde">Je la garde</button><button class="id7-doux" data-choix="plus">Plus utile</button></div>'
-    + '<button class="btn-texte id7-stop" data-id7-stop>Arrêter pour aujourd’hui</button></div>';
+    + (seule ? '' : '<button class="btn-texte id7-stop" data-id7-stop>Arrêter pour aujourd’hui</button>') + '</div>'; // C78 : une seule idée, rien à arrêter
 }
 export const finRevue = (seule = false) => seule
   ? `<div class="carte vide id7-fin"><div class="tout-fait">${ic('ok')}<b>C’est noté</b><p>Tes autres idées attendent la revue du mois.</p></div></div><button class="btn-large" data-id7-liste>Voir mes idées</button>`
@@ -107,7 +107,7 @@ export function commencerRevue(racine, idees, o, { seule = false } = {}) {
   let verrou = 0; // relecture GRAVE 1 : un double appui ne touche jamais la carte suivante
   const montrer = () => {
     verrou = Date.now() + VERROU_MS;
-    zone.innerHTML = file.length ? carteRevue(file[0], file.length, auj) : finRevue(seule);
+    zone.innerHTML = file.length ? carteRevue(file[0], file.length, auj, seule) : finRevue(seule);
     const premier = zone.querySelector(file.length ? '.id7-titre' : '.tout-fait b');
     if (premier) { premier.setAttribute('tabindex', '-1'); /** @type {HTMLElement} */ (premier).focus({ preventScroll: true }); }
     zone.querySelectorAll('[data-retour]').forEach((b) => { /** @type {HTMLElement} */ (b).onclick = () => { window.scrollTo(0, 0); o.charger('jour'); }; });
@@ -150,8 +150,11 @@ export function brancherIdees(racine, o, d) {
   });
   // C78 : « Changer » après une idée dictée : cette idée seule, en grand, avec ses 4 choix
   if (o.etat && o.etat.revueIdee) {
-    const id = o.etat.revueIdee; o.etat.revueIdee = null;
-    const i = d && Array.isArray(d.idees) ? d.idees.find((x) => x && x.id === id) : null;
+    const v = o.etat.revueIdee; o.etat.revueIdee = null;
+    const id = typeof v === 'string' ? v : v && v.id;
+    // pas encore lue dans Notion (création toute fraîche) : ajoutée ici avec son id et son titre
+    const i = (d && Array.isArray(d.idees) ? d.idees.find((x) => x && x.id === id) : null)
+      || (id && v && v.titre ? { id, titre: v.titre, genre: 'Idée', cree: new Date().toISOString() } : null);
     if (i) { commencerRevue(racine, [i], o, { seule: true }); return; }
     o.toast('Ton idée n’est pas encore dans la liste : réessaie dans un instant');
   }

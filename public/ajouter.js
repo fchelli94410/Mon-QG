@@ -54,6 +54,26 @@ export function texteRange(r) {
 }
 
 /**
+ * Le bouton « Changer » du bandeau. Q4 : la fiche de la tâche rangée ; C78 : l'idée, en grand dans la revue (tâche, dossier,
+ * je la garde, plus utile ; public/idees.js) ; Q5 : rien sur un rendez-vous (null).
+ * @param {any} r réponse de « ajouter » @param {any} o outils de jour.js
+ */
+export function actionChanger(r, o) {
+  const range = r && Array.isArray(r.range) ? r.range : [];
+  const x = range.find((y) => y && y.genre === 'tache' && y.id);
+  const idee = range[0] && range[0].genre === 'idee' ? range[0] : null;
+  if (idee) {
+    return () => {
+      if (o.etat) o.etat.revueIdee = idee.notion_id ? { id: idee.notion_id, titre: idee.titre } : null;
+      globalThis.scrollTo?.(0, 0);
+      // page lue ou non : la demande ne reste jamais en attente (elle ouvrirait la revue plus tard, par surprise)
+      return Promise.resolve().then(() => o.charger('idees')).catch(() => {}).finally(() => { if (o.etat) o.etat.revueIdee = null; });
+    };
+  }
+  return x ? () => o.ouvrirFiche(x.id) : null;
+}
+
+/**
  * Ouvre la feuille Ajouter.
  * @param {any} o outils de jour.js (feuille, fermerFeuille, api, action, toast, charger, mettreEnFile, ouvrirFiche)
  */
@@ -129,12 +149,7 @@ export function ouvrirAjouter(o) {
     fermer();
     if (r.horsligne) { o.toast('Pas de réseau : je le rangerai dès le retour du réseau'); return; }
     await o.charger();
-    const x = Array.isArray(r.range) ? r.range.find((y) => y && y.genre === 'tache' && y.id) : null;
-    const idee = Array.isArray(r.range) && r.range[0] && r.range[0].genre === 'idee' ? r.range[0] : null;
-    // Q4 : Changer ouvre la fiche de la tâche rangée ; C78 : l'idée s'ouvre en grand dans la revue (tâche, dossier, je la garde,
-    // plus utile ; public/idees.js) ; Q5 : rien à annuler sur un rendez-vous
-    const changer = idee ? () => { if (o.etat) o.etat.revueIdee = idee.notion_id || null; window.scrollTo(0, 0); o.charger('idees'); } : x ? () => o.ouvrirFiche(x.id) : null;
-    o.toast(texteRange(r), changer, { duree: DUREE_RANGE, bouton: 'Changer' });
+    o.toast(texteRange(r), actionChanger(r, o), { duree: DUREE_RANGE, bouton: 'Changer' });
   };
   ok.onclick = valider;
   f.querySelector('.f-form').onsubmit = (e) => { e.preventDefault(); valider(); };

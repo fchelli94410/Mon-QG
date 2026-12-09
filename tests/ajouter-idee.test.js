@@ -8,9 +8,9 @@ import { baseMemoire } from '../api/_coeur/base.js';
 import { jourParis } from '../api/_coeur/dates.js';
 import { comprendre, valider, ideeDite, vraiTravailClaude, DETAIL_MAX } from '../api/_coeur/oral.js';
 import { ajouterJours } from '../api/_coeur/dates.js';
-import { finRevue, commencerRevue, brancherIdees } from '../public/idees.js';
+import { finRevue, commencerRevue, brancherIdees, carteRevue } from '../public/idees.js';
 import { comprendrePhrase, ideeDictee } from '../api/_coeur/comprendreVue.js';
-import { pucesHTML, texteRange } from '../public/ajouter.js';
+import { pucesHTML, texteRange, actionChanger } from '../public/ajouter.js';
 
 const AUJ = jourParis();
 const ID = '0a1b2c3d-' + '4e5f-6071-8293-a4b5c6d7e8f9';
@@ -181,5 +181,51 @@ test('M3 : « Changer » ouvre la revue sur cette idée seule, sans noter la rev
     assert.match(finRevue(true), /data-id7-liste/);
     commencerRevue(racine, [], {});
     assert.ok(memoire.get('qg_idees')); // la vraie revue du mois, elle, est notée
+  } finally { globalThis.localStorage = avant; }
+});
+
+// Relecture 2 de C78 (N1, F-b, F-c, F-d, F-e)
+test('N1 : un verbe de travail suffit, même si « Claude » est dit (destinataire ou interpellation)', () => {
+  for (const d of ['Claude, cherche le contrat', 'Claude, écris à Paul', 'Claude : prépare le mail', 'Écris un mail à Claude Martin pour le devis', 'Envoie un mail à Claude du garage']) {
+    assert.equal(vraiTravailClaude(d), true, d);
+    assert.equal(valider([{ genre: 'pour_claude', demande: d }], AUJ)[0].genre, 'pour_claude', d);
+  }
+  assert.equal(valider([{ genre: 'pour_claude', demande: 'essai Claude, ouvrir un salon de thé' }], AUJ)[0].genre, 'tache');
+});
+
+test('F-b : « Idée de » tout seul n’est pas une idée (jamais « De »)', () => {
+  assert.equal(ideeDite('Idée de'), null);
+  assert.equal(ideeDite('Idée d’'), null);
+  assert.equal(ideeDite('Idée de cadeau')?.titre, 'Cadeau');
+  assert.equal(ideeDite('Idée : demain la plage')?.titre, 'Demain la plage'); // « de » collé à un mot n'est pas retiré
+});
+
+test('F-c : revue d’une seule idée sans « Arrêter pour aujourd’hui » ; la revue du mois le garde', () => {
+  const i = { id: ID, titre: 'Un salon' };
+  assert.doesNotMatch(carteRevue(i, 1, AUJ, true), /data-id7-stop/);
+  assert.match(carteRevue(i, 1, AUJ), /data-id7-stop/);
+});
+
+test('F-d : la page Idées ne se charge pas → la demande de revue est oubliée ; F-e : idée pas encore lue dans Notion → ajoutée ici', async () => {
+  const r = { range: [{ genre: 'idee', titre: 'Un salon', notion_id: ID }] };
+  const o = { etat: {}, charger: async () => { assert.deepEqual(o.etat.revueIdee, { id: ID, titre: 'Un salon' }); throw new Error('réseau'); } };
+  await actionChanger(r, o)();
+  assert.equal(o.etat.revueIdee, null);
+  assert.equal(actionChanger({ range: [{ genre: 'rdv', titre: 'x' }] }, o), null);
+  // F-e : d.idees ne la contient pas encore : la revue s'ouvre quand même sur elle, sans message
+  const memoire = new Map();
+  const avant = globalThis.localStorage;
+  globalThis.localStorage = /** @type {any} */ ({ getItem: (k) => memoire.get(k) ?? null, setItem: (k, v) => memoire.set(k, v) });
+  try {
+    let zone = '';
+    const racine = /** @type {any} */ ({ dataset: { aujourdhui: AUJ }, addEventListener: () => {}, classList: { contains: () => false, add: () => {} },
+      querySelector: (q) => (q === '.id7-zone' ? { set innerHTML(h) { zone = h; }, get innerHTML() { return zone; }, querySelector: () => null, querySelectorAll: () => [] } : null) });
+    const toasts = [];
+    const o2 = { etat: { revueIdee: { id: ID, titre: 'Un salon' } }, toast: (m) => toasts.push(m) };
+    brancherIdees(racine, o2, { idees: [] });
+    assert.deepEqual(toasts, []);
+    assert.match(zone, /Un salon/);
+    assert.doesNotMatch(zone, /data-id7-stop/);
+    assert.equal(memoire.size, 0);
   } finally { globalThis.localStorage = avant; }
 });
