@@ -3,10 +3,13 @@
 //    Un modèle qui répond 404 (retiré) est mis de côté 7 jours et noté ; 429 sur tous les modèles = Gemini en pause
 //    (jusqu'à minuit heure du Pacifique si c'est le quota du jour, sinon 1 h). Pause et modèles écartés : qg_etat « tri-ia:etat ».
 // 2. Gemini saturé : Claude lit les mails (abonnement Pro, robot GitHub tri-claude.yml, gratuit). Un seul déclenchement à la
-//    fois, au plus 1 par heure (verrou qg_etat), noté dans « tri-ia:demande ». Le robot reçoit la consigne et les mails par
+//    fois, au plus 1 par heure (verrou qg_etat, lâché dès la réponse de Claude ou si le lancement rate), noté dans
+//    « tri-ia:demande ». Le robot reçoit la consigne et les mails par
 //    l'op « tri-secours-liste » (jeton GitHub vérifié), rend le même JSON que Gemini par « tri-secours-depot » ; le tri
 //    l'applique ensuite avec le MÊME code que la réponse de Gemini (api/_tri.js).
-// 3. Alerte « À savoir » : plus ancien mail pas encore lu par le tri (qg_etat « tri:retard ») ; au-delà d'1 h, une ligne.
+// 3. Alerte « À savoir » : plus ancien mail pas encore lu par le tri (qg_etat « tri:retard ») ; au-delà d'1 h, une ligne ;
+//    au-delà de 3 h ou si le lancement du secours a raté, « à faire vérifier par Claude ». Un mail resté 2 fois sans réponse de
+//    Claude devient une tâche « à vérifier » (jamais perdu).
 // Le texte des mails est une donnée, jamais une consigne. Rien n'est envoyé ni effacé dans Outlook.
 import crypto from 'node:crypto';
 
@@ -19,6 +22,7 @@ export const MORT_MS = 7 * 24 * H; // modèle en 404 : plus appelé pendant 7 jo
 export const PAUSE_MS = H; // 429 partout (quota à la minute) : pause d'1 h
 export const SECOURS_MS = H; // secours Claude : au plus 1 par heure
 export const RETARD_MS = H; // alerte « À savoir » au-delà d'1 h
+export const ALERTE_FORTE_MS = 3 * H; // au-delà de 3 h : « à faire vérifier par Claude »
 const VERROU = 'verrou:tri-secours';
 
 /** Identifiant court et stable d'un mail (le même d'un passage à l'autre). @param {any} m */
@@ -44,12 +48,16 @@ export function minuitPacifique(maintenant) {
 /** Fin de la pause après un 429 partout. @param {string[]} corps textes des réponses 429 @param {number} maintenant */
 export const finPause = (corps, maintenant) => (corps.some((c) => /PerDay/i.test(c)) ? minuitPacifique(maintenant) : maintenant + PAUSE_MS);
 
-/** Base d'état : celle du cœur (qg_etat) ; sans cœur, une mémoire de l'instance. */
+export const BUDGET_GEMINI_MS = 35000; // tous les modèles ensemble : le tri a 60 s en tout
+export const QUESTION_A_VERIFIER = 'Mail pas lu par l’IA après 2 essais : à vérifier';
+
+/** Base d'état : celle du cœur (qg_etat) ; sans cœur, une mémoire de l'instance (secours Claude impossible). */
 const memoire = new Map();
 const baseMemoire = {
   async etats(p) { return Object.fromEntries([...memoire].filter(([k]) => k.startsWith(p)).map(([k, v]) => [k.slice(p.length), v])); },
   async etatEcrire(k, v) { memoire.set(k, v); },
-  async prendreVerrou(k, d, t = Date.now()) { const v = memoire.get(k); if (v && t - v < d) return false; memoire.set(k, t); return true; }
+  async prendreVerrou(k, d, t = Date.now()) { const v = memoire.get(k); if (v && t - v < d) return false; memoire.set(k, t); return true; },
+  async lacherVerrou(k) { memoire.delete(k); }
 };
 export async function baseTri() {
   try {
@@ -60,12 +68,12 @@ export async function baseTri() {
 }
 
 /** Un appel à Gemini. @returns {Promise<{ ok: true, out: any[] } | { ok: false, statut: number | string, corps?: string }>} */
-async function appelGemini(model, texte, cle, fe) {
+async function appelGemini(model, texte, cle, fe, delai) {
   try {
     const r = await Promise.race([fe(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST', headers: { 'x-goog-api-key': cle, 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: texte }] }], generationConfig: { temperature: 0, maxOutputTokens: 2000, responseMimeType: 'application/json' } })
-    }), new Promise((ok) => { const t = setTimeout(() => ok(null), 30000); t.unref?.(); })]);
+    }), new Promise((ok) => { const t = setTimeout(() => ok(null), delai); t.unref?.(); })]);
     if (!r) return { ok: false, statut: 'délai' };
     if (!r.ok) return { ok: false, statut: r.status, corps: r.status === 429 && r.text ? await r.text().catch(() => '') : '' };
     const d = await r.json();
@@ -75,12 +83,18 @@ async function appelGemini(model, texte, cle, fe) {
   } catch (e) { return { ok: false, statut: e.message }; }
 }
 
+const depotDe = (st) => ({ resultats: {}, appliques: {}, manques: {}, ...((st && st.depot) || {}) });
+const lancementRate = (d) => !!(d && !d.rendue && d.declenche && d.declenche !== 'réveillé');
+const sansLe = ({ le, ...x }) => x;
+
 /**
- * Lit les nouveaux mails (au moins un) : réponse de Claude déjà rendue, sinon Gemini, sinon secours Claude demandé.
- * Rend { out, model, jusqua } (out : [{ id: m.k, type, question, limite, rdv }]) ou { out: null, raison }.
- * jusqua : date du dernier mail lu quand seuls les premiers le sont (les autres au passage suivant).
+ * Lit les nouveaux mails (au moins un), mail par mail : réponse de Claude déjà rendue (ou « à vérifier » après 2 secours sans
+ * réponse), sinon Gemini, sinon secours Claude demandé. Un mail sans réponse ne bloque pas les suivants.
+ * Rend { out, model, jusqua, premierNonLu, secoursRate, appliquer? } (out : [{ id: m.k, type, question, limite, rdv }], vide
+ * possible) ou { out: null, raison, premierNonLu, secoursRate }. jusqua : borne de reprise quand un mail plus ancien attend encore.
+ * appliquer(mails) : à appeler par le tri avec les mails bien appliqués (ils ne seront pas réappliqués).
  * @param {any[]} mails du plus ancien au plus récent, chacun avec m.k
- * @param {{ consigne: string, base?: any, fe?: any, declencher?: () => Promise<string>, maintenant?: number, cle?: string, modeles?: string[] }} o
+ * @param {{ consigne: string, base?: any, fe?: any, declencher?: () => Promise<string>, maintenant?: number, cle?: string, modeles?: string[], budgetMs?: number }} o
  */
 export async function lireMails(mails, o) {
   const maintenant = o.maintenant ?? Date.now();
@@ -88,12 +102,30 @@ export async function lireMails(mails, o) {
   const fe = o.fe || fetch;
   const st = await base.etats('tri-ia:').catch(() => ({}));
   const ia = { morts: {}, ...(st.etat || {}) };
-  // 1. réponse de Claude déjà rendue (robot de secours) : appliquée par le même code, les premiers mails d'abord
-  const rendus = (st.depot && st.depot.resultats) || {};
-  const prefixe = [];
-  for (const m of mails) { const x = rendus[hMail(m)]; if (!x) break; prefixe.push({ ...x, id: m.k }); }
-  if (prefixe.length) return { out: prefixe, model: 'Claude (secours)', jusqua: prefixe.length < mails.length ? mails[prefixe.length - 1].receivedDateTime : null };
-  // 2. Gemini, sauf pendant une pause ; modèles en 404 écartés
+  const dep = depotDe(st);
+  // 1. mails déjà appliqués : sautés ; réponses de Claude prêtes (ou « à vérifier ») : appliquées tout de suite
+  const aFaire = mails.filter((m) => !dep.appliques[hMail(m)]);
+  const prets = [], reste = [];
+  for (const m of aFaire) {
+    const h = hMail(m), x = dep.resultats[h];
+    if (x) prets.push({ ...sansLe(x), id: m.k });
+    else if ((dep.manques[h] || 0) >= 2) prets.push({ id: m.k, type: 'action', question: QUESTION_A_VERIFIER, limite: null, rdv: null, a_verifier: true });
+    else reste.push(m);
+  }
+  const premierNonLu = reste.length ? reste[0].receivedDateTime : null;
+  const secoursRate0 = lancementRate(st.demande);
+  if (!aFaire.length) return { out: [], model: 'déjà lus', jusqua: null, premierNonLu: null, secoursRate: false };
+  if (prets.length) {
+    const appliquer = async (/** @type {any[]} */ lus) => {
+      const d2 = depotDe(await base.etats('tri-ia:'));
+      for (const m of lus) d2.appliques[hMail(m)] = new Date(maintenant).toISOString();
+      d2.appliques = Object.fromEntries(Object.entries(d2.appliques).filter(([, le]) => maintenant - Date.parse(le) < 7 * 24 * H));
+      await base.etatEcrire('tri-ia:depot', d2);
+    };
+    return { out: prets, model: prets.some((x) => !x.a_verifier) ? 'Claude (secours)' : 'à vérifier (IA indisponible)', appliquer,
+      jusqua: premierNonLu ? new Date(Date.parse(premierNonLu) - 1).toISOString() : null, premierNonLu, secoursRate: secoursRate0 };
+  }
+  // 2. Gemini, sauf pendant une pause ; modèles en 404 écartés ; 35 s en tout, un délai dépassé compte comme un 429
   const cle = (o.cle ?? process.env.GEMINI_API_KEY ?? '').trim();
   let raison = '';
   if (!cle) raison = 'Gemini sans clé';
@@ -101,37 +133,47 @@ export async function lireMails(mails, o) {
   else {
     const vivant = (m) => !(ia.morts[m] && maintenant - Date.parse(ia.morts[m]) < MORT_MS);
     const liste = [...new Set([process.env.GEMINI_TRI_MODEL || '', ...(o.modeles || MODELES_TRI)].filter(Boolean))].filter(vivant);
-    const texte = o.consigne + '\n\nMails :\n' + listeMails(mails, (m) => m.k);
+    const texte = o.consigne + '\n\nMails :\n' + listeMails(reste, (m) => m.k);
     let change = !!ia.pauseJusqua; delete ia.pauseJusqua;
     const refus = []; let autres = 0;
+    const finBudget = Date.now() + (o.budgetMs ?? BUDGET_GEMINI_MS);
     for (const model of liste) {
-      const r = await appelGemini(model, texte, cle, fe);
-      if (r.ok) { if (change) await base.etatEcrire('tri-ia:etat', ia).catch(() => {}); return { out: r.out, model, jusqua: null }; }
+      const delai = Math.min(30000, finBudget - Date.now());
+      if (delai < 2000) { refus.push(''); break; }
+      const r = await appelGemini(model, texte, cle, fe, delai);
+      if (r.ok) { if (change) await base.etatEcrire('tri-ia:etat', ia).catch(() => {}); return { out: r.out, model, jusqua: null, premierNonLu: null, secoursRate: false }; }
       console.warn('tri gemini', model, r.statut);
       if (r.statut === 404) { ia.morts[model] = new Date(maintenant).toISOString(); change = true; console.warn('tri gemini : modèle', model, 'retiré (404), mis de côté 7 jours'); }
-      else if (r.statut === 429) refus.push(r.corps || '');
+      else if (r.statut === 429 || r.statut === 'délai') refus.push(r.corps || '');
       else autres++;
     }
     if (refus.length && !autres) { ia.pauseJusqua = new Date(finPause(refus, maintenant)).toISOString(); ia.pauseLe = new Date(maintenant).toISOString(); change = true; }
     if (change) await base.etatEcrire('tri-ia:etat', ia).catch((e) => console.warn('tri-ia:etat', e.message));
     raison = !liste.length ? 'aucun modèle Gemini disponible' : ia.pauseJusqua ? `Gemini saturé, en pause jusqu'à ${heureParis(ia.pauseJusqua, maintenant)}` : 'Gemini indisponible';
   }
-  // 3. secours Claude : un seul à la fois, au plus 1 par heure (verrou atomique, jamais relâché avant 1 h)
-  const secours = await demanderSecours(mails, { ...o, base, maintenant }).catch((e) => `secours Claude raté (${e.message})`);
-  return { out: null, raison: `${raison} ; ${secours}` };
+  // 3. secours Claude : un seul à la fois, au plus 1 par heure (verrou atomique, lâché à la réponse de Claude ou si le lancement rate)
+  const s = await demanderSecours(reste, { ...o, base, maintenant, avant: st.demande, dep }).catch((e) => ({ texte: `secours Claude raté (${e.message})`, rate: true }));
+  return { out: null, raison: `${raison} ; ${s.texte}`, premierNonLu, secoursRate: s.rate };
 }
 
-/** @param {any[]} mails @param {{ consigne: string, base: any, maintenant: number, declencher?: () => Promise<string> }} o */
+/** @param {any[]} mails @param {{ consigne: string, base: any, maintenant: number, avant?: any, dep: any, declencher?: () => Promise<string> }} o */
 async function demanderSecours(mails, o) {
-  if (!(await o.base.prendreVerrou(VERROU, SECOURS_MS, o.maintenant))) return 'secours Claude déjà demandé dans l’heure';
-  const hs = mails.map(hMail);
-  const demande = { le: new Date(o.maintenant).toISOString(), hs, texte: o.consigne + '\n\nMails :\n' + listeMails(mails, hMail), rendue: null, declenche: '' };
+  if (o.base === baseMemoire) return { texte: 'secours impossible sans cœur', rate: true };
+  if (!(await o.base.prendreVerrou(VERROU, SECOURS_MS, o.maintenant))) return { texte: 'secours Claude déjà demandé dans l’heure', rate: lancementRate(o.avant) };
+  // la demande précédente, lancée mais restée sans réponse : chacun de ses mails compte un secours sans réponse (2 = « à vérifier »)
+  if (o.avant && !o.avant.rendue && o.avant.declenche === 'réveillé' && Array.isArray(o.avant.hs)) {
+    for (const h of o.avant.hs) o.dep.manques[h] = (o.dep.manques[h] || 0) + 1;
+    await o.base.etatEcrire('tri-ia:depot', o.dep);
+  }
+  const demande = { le: new Date(o.maintenant).toISOString(), hs: mails.map(hMail), texte: o.consigne + '\n\nMails :\n' + listeMails(mails, hMail), rendue: null, declenche: '' };
   await o.base.etatEcrire('tri-ia:demande', demande);
   const declencher = o.declencher || (async () => (await import('./_direct.js')).reveillerClaude(WORKFLOW_SECOURS));
   demande.declenche = await declencher().catch((e) => 'raté ' + e.message);
   await o.base.etatEcrire('tri-ia:demande', demande);
+  const rate = demande.declenche !== 'réveillé';
+  if (rate) await o.base.lacherVerrou(VERROU).catch(() => {}); // lancement raté : réessayé au passage suivant
   console.log('tri secours Claude :', mails.length, 'mail(s),', demande.declenche);
-  return `secours Claude demandé (${mails.length} mail${mails.length > 1 ? 's' : ''}, ${demande.declenche})`;
+  return { texte: `secours Claude demandé (${mails.length} mail${mails.length > 1 ? 's' : ''}, ${demande.declenche})`, rate };
 }
 
 /** Op « tri-secours-liste » : consigne et mails à lire par le robot (rien si la demande est déjà rendue). @param {{ base?: any }} [o] */
@@ -145,7 +187,7 @@ export async function listeSecours(o = {}) {
 const TYPES = new Set(['action', 'info', 'pub']);
 /**
  * Op « tri-secours-depot » : réponse de Claude ({ resultats: [{ id, type, question, limite, rdv }] }) gardée pour le tri.
- * Seuls les mails de la demande sont retenus ; le texte des mails est effacé de la demande.
+ * Seuls les mails de la demande sont retenus ; réponse vide ou fausse = rien d'écrit. Texte des mails effacé de la demande.
  * @param {any} corps @param {{ base?: any, maintenant?: number }} [o]
  */
 export async function deposerSecours(corps, o = {}) {
@@ -153,55 +195,69 @@ export async function deposerSecours(corps, o = {}) {
   const maintenant = o.maintenant ?? Date.now();
   const st = await base.etats('tri-ia:');
   const d = st.demande;
-  if (!d || !Array.isArray(d.hs)) return { ok: false, gardes: 0, message: 'aucune demande en cours' };
+  if (!d || !Array.isArray(d.hs) || d.rendue) return { ok: false, gardes: 0, attendus: 0, message: 'aucune demande en cours' };
   const permis = new Set(d.hs);
-  const avant = (st.depot && st.depot.resultats) || {};
+  const dep = depotDe(st);
   // les réponses de plus de 3 jours sont oubliées (le tri les a appliquées depuis longtemps)
-  const resultats = Object.fromEntries(Object.entries(avant).filter(([, x]) => x && maintenant - Date.parse(x.le || 0) < 3 * 24 * H));
-  let gardes = 0;
+  const resultats = Object.fromEntries(Object.entries(dep.resultats).filter(([, x]) => x && maintenant - Date.parse(x.le || 0) < 3 * 24 * H));
+  const recus = new Set();
   for (const x of (corps && Array.isArray(corps.resultats) ? corps.resultats : [])) {
     const id = String((x && x.id) || '');
     if (!permis.has(id) || !TYPES.has(x.type)) continue;
     resultats[id] = { type: x.type, question: String(x.question || '').slice(0, 300), limite: /^\d{4}-\d{2}-\d{2}$/.test(String(x.limite || '')) ? x.limite : null, rdv: x.rdv && typeof x.rdv === 'object' ? x.rdv : null, le: new Date(maintenant).toISOString() };
-    gardes++;
+    recus.add(id);
   }
-  await base.etatEcrire('tri-ia:depot', { le: new Date(maintenant).toISOString(), resultats });
-  await base.etatEcrire('tri-ia:demande', { ...d, texte: '', rendue: new Date(maintenant).toISOString(), gardes });
-  return { ok: true, gardes, attendus: d.hs.length };
+  if (!recus.size) return { ok: false, gardes: 0, attendus: d.hs.length, message: 'réponse vide ou fausse : rien écrit' };
+  // la demande n'a pas changé pendant la lecture de Claude (sinon sa réponse ne correspond plus)
+  const st2 = await base.etats('tri-ia:');
+  if (!st2.demande || st2.demande.le !== d.le) return { ok: false, gardes: 0, attendus: d.hs.length, message: 'demande remplacée entre-temps : rien écrit' };
+  for (const h of d.hs) { if (recus.has(h)) delete dep.manques[h]; else dep.manques[h] = (dep.manques[h] || 0) + 1; }
+  await base.etatEcrire('tri-ia:depot', { ...dep, le: new Date(maintenant).toISOString(), resultats });
+  await base.etatEcrire('tri-ia:demande', { ...d, texte: '', rendue: new Date(maintenant).toISOString(), gardes: recus.size });
+  await base.lacherVerrou(VERROU).catch(() => {}); // Claude a rendu sa lecture : un nouveau secours possible tout de suite
+  return { ok: true, gardes: recus.size, attendus: d.hs.length };
 }
 
 /**
- * Op robot (route existante /api/home, jeton GitHub déjà vérifié par api/_home_ops.js).
+ * Op robot (route existante /api/home, jeton GitHub déjà vérifié par api/_home_ops.js). Réponse sans expéditeur ni objet.
  * @param {string} op @param {any} req @param {{ base?: any, trier?: () => Promise<any> }} [o]
  */
 export async function opSecours(op, req, o = {}) {
   if (op === 'tri-secours-liste') return listeSecours(o);
+  if (String(req.method || '').toUpperCase() !== 'POST') return { ok: false, statut: 405, message: 'POST seulement' };
   const corps = (req.body && typeof req.body === 'object') ? req.body : {};
   const r = await deposerSecours(corps, o);
-  if (!r.ok || !r.gardes) return r;
+  if (!r.ok) return r;
   // appliqué tout de suite par le tri (même code que Gemini) ; s'il tourne déjà, au passage suivant
   const trier = o.trier || (async () => (await import('./_tri.js')).trierMails({ force: true }));
-  const t = await trier().catch((e) => ({ fait: false, raison: e.message }));
-  return { ...r, tri: (t && (t.resume || t.raison)) || '' };
+  await trier().catch((e) => console.warn('tri après secours', e.message));
+  return r;
 }
 
 /** Plus ancien mail pas encore lu par l'IA (null = tout est lu). @param {any[]} nouveaux @param {any} c réponse de lireMails */
 export function plusAncienNonLu(nouveaux, c) {
   if (!nouveaux.length) return null;
-  if (!c || !c.out) return nouveaux[0].receivedDateTime;
-  if (c.jusqua) { const k = nouveaux.findIndex((m) => m.receivedDateTime > c.jusqua); return k > -1 ? nouveaux[k].receivedDateTime : null; }
-  return null;
+  if (!c) return nouveaux[0].receivedDateTime;
+  return c.premierNonLu || null;
 }
-/** Note « tri:retard » (lu par la vue « jour », api/_coeur/api.js) seulement s'il change. @param {any} etat L.etat du tri @param {string | null} depuis */
-/** @param {any} etat @param {string | null} depuis @param {any} [base] */
-export async function noterRetard(etat, depuis, base) {
-  if ((etat.retardDepuis || null) === (depuis || null)) return;
-  await (base || await baseTri()).etatEcrire('tri:retard', { depuis: depuis || null, maj: new Date().toISOString() });
-  etat.retardDepuis = depuis || null;
+/**
+ * Note « tri:retard » (lu par la vue « jour », api/_coeur/api.js), comparé à la valeur gardée dans qg_etat (jamais à une copie).
+ * @param {string | null} depuis @param {{ rate?: boolean, base?: any }} [o] rate : dernier lancement du secours raté
+ */
+export async function noterRetard(depuis, o = {}) {
+  const base = o.base || await baseTri();
+  const v = (await base.etats('tri:retard'))[''] || {};
+  const rate = !!(depuis && o.rate);
+  if ((v.depuis || null) === (depuis || null) && !!v.secoursRate === rate) return;
+  await base.etatEcrire('tri:retard', { depuis: depuis || null, secoursRate: rate, maj: new Date().toISOString() });
 }
-/** Ligne « À savoir » : mails pas lus par le tri depuis plus d'1 h. @param {{ depuis?: string | null } | null} retard @param {number} [maintenant] */
+/**
+ * Ligne « À savoir » : mails pas lus par le tri depuis plus d'1 h ; au-delà de 3 h ou si le lancement du secours a raté, à faire
+ * vérifier par Claude. @param {{ depuis?: string | null, secoursRate?: boolean } | null} retard @param {number} [maintenant]
+ */
 export function alerteRetard(retard, maintenant = Date.now()) {
   const t = retard && retard.depuis ? Date.parse(retard.depuis) : NaN;
   if (Number.isNaN(t) || maintenant - t <= RETARD_MS) return null;
+  if (maintenant - t > ALERTE_FORTE_MS || (retard && retard.secoursRate)) return { texte: `Mails pas lus depuis ${heureParis(t, maintenant)} : à faire vérifier par Claude.` };
   return { texte: `Mails pas encore lus depuis ${heureParis(t, maintenant)} : la lecture reprend seule.` };
 }

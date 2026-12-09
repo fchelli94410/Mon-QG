@@ -407,7 +407,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     };
     for (const m of nouveaux) await poser(m, rdvDuSite(m));
     const c = await etape('IA (nouveaux mails)', -1e6, () => classer(nouveaux));
-    await noterRetard(L.etat, plusAncienNonLu(nouveaux, c)).catch((e) => console.warn('tri:retard', e.message)); // MAI4 : alerte « À savoir » après 1 h
+    await noterRetard(plusAncienNonLu(nouveaux, c), { rate: !!(c && c.secoursRate) }).catch((e) => console.warn('tri:retard', e.message)); // MAI4 : alerte « À savoir » après 1 h
     if (c && c.out) {
       gemini = c.model;
       const deja = await mailsAValider(); const rates = new Map(); // audit 2 : tâche pas créée → mail gardé dans la boîte, curseur avant lui
@@ -456,7 +456,10 @@ export async function trierMails({ force = false, direct = false, nuit = false }
           if (ids[A_TRAITER]) { const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1); moves.push({ id: m.id, vers: ids[A_TRAITER] }); parDossier[A_TRAITER] = (parDossier[A_TRAITER] || 0) + 1; }
         }
       }
-      L.etat.classeJusqua = rates.size ? new Date(Math.min(...rates.values()) - 1).toISOString() : (c.jusqua || nouveaux[nouveaux.length - 1].receivedDateTime);
+      // MAI4 : borne de reprise = avant le 1er mail raté (tâche pas créée) ou pas encore lu (secours), sinon après le dernier
+      const bornes = [...[...rates.values()].map((t) => t - 1), ...(c.jusqua ? [Date.parse(c.jusqua)] : [])];
+      L.etat.classeJusqua = bornes.length ? new Date(Math.min(...bornes)).toISOString() : nouveaux[nouveaux.length - 1].receivedDateTime;
+      if (c.appliquer) await c.appliquer(nouveaux.filter((m) => c.out.some((x) => String(x && x.id) === m.k) && !rates.has(m.id))).catch((e) => console.warn('secours appliqué', e.message)); // pas réappliqués
     } else gemini = `en attente (${(c && c.raison) || 'IA indisponible'})`; // MAI4 : le tri reste OK, l'alerte « À savoir » dit le retard
     const MOTS = { cree: 'ajouté', deplace: 'déplacé', annule: 'marqué annulé' };
     if (poses.length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
@@ -464,7 +467,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } },
       'Résumé': { rich_text: [{ text: { content: poses.map((p) => `• ${p.titre} : ${MOTS[p.fait]}, ${p.quand}`).join('\n').slice(0, 1900) } }] }
     } })).catch((e) => console.warn('journal rdv', e.message));
-  } else await noterRetard(L.etat, null).catch((e) => console.warn('tri:retard', e.message)); // rien de nouveau : IA jamais appelée, retard effacé
+  } else await noterRetard(null).catch((e) => console.warn('tri:retard', e.message)); // rien de nouveau : IA jamais appelée, retard effacé
 
   // 09/11 (outil LMNP) : pièces jointes rangées seules dans OneDrive (avant tout déplacement) ; Indésirables et passage de la boîte
   // (COL15) : étape sortie dans api/_tri_pieces.js le 06/12 (plafond de lignes)

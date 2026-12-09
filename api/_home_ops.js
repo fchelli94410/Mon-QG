@@ -26,7 +26,7 @@ export async function opRobot(op, req, res, d = {}) {
   const vientDeGithub = d.vientDeGithub || (await import('./_direct.js')).vientDeGithub;
   if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
   try {
-    if (op.startsWith('tri-secours-')) return send(res, 200, await (d.triSecours || (await import('./_tri_secours.js'))).opSecours(op, req));
+    if (op.startsWith('tri-secours-')) { const r = await (d.triSecours || (await import('./_tri_secours.js'))).opSecours(op, req); return send(res, r.statut || 200, r); }
     if (op === 'pieces-fiche') { const q0 = new URL(req.url, 'http://x').searchParams; return send(res, 200, await (await import('./_pieces_taux.js')).ficheDuFichier({ id: q0.get('id') || '', nom: q0.get('nom') || '' })); }
     const jetonServeur = d.jetonServeur || (await import('./_tri.js')).jetonServeur;
     const q = new URL(req.url, 'http://x').searchParams;

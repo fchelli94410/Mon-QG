@@ -4,7 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { lireMails, deposerSecours, listeSecours, opSecours, hMail, alerteRetard, plusAncienNonLu, noterRetard, minuitPacifique, finPause, MODELES_TRI } from '../api/_tri_secours.js';
+import { lireMails, deposerSecours, listeSecours, opSecours, hMail, alerteRetard, plusAncienNonLu, noterRetard, minuitPacifique, finPause, MODELES_TRI, QUESTION_A_VERIFIER } from '../api/_tri_secours.js';
+import { opRobot } from '../api/_home_ops.js';
 
 const CLE = 'cle' + '-' + 'essai'; // faux secret, construit par morceaux
 function base() {
@@ -12,7 +13,8 @@ function base() {
   return { kv,
     async etats(p) { return Object.fromEntries([...kv].filter(([k]) => k.startsWith(p)).map(([k, v]) => [k.slice(p.length), structuredClone(v)])); },
     async etatEcrire(k, v) { kv.set(k, structuredClone(v)); },
-    async prendreVerrou(k, d, t = Date.now()) { const v = verrous.get(k); if (v != null && t - v < d) return false; verrous.set(k, t); return true; } };
+    async prendreVerrou(k, d, t = Date.now()) { const v = verrous.get(k); if (v != null && t - v < d) return false; verrous.set(k, t); return true; },
+    async lacherVerrou(k) { verrous.delete(k); } };
 }
 const mails = [
   { id: 'AAA1', k: '1', receivedDateTime: '2026-12-09T00:49:00Z', subject: 'Devis', from: { emailAddress: { name: 'Artisan', address: 'a@exemple.fr' } }, bodyPreview: 'Voici le devis' },
@@ -72,32 +74,110 @@ test('MAI4 : 429 à la minute = pause d’1 h ; minuit du Pacifique bien calcul�
   assert.equal(new Date(minuitPacifique(T)).toISOString(), '2026-12-09T08:00:00.000Z'); // 18 h 20 à Los Angeles le 08/12
 });
 
-test('MAI4 : réponse de Claude gardée puis appliquée comme celle de Gemini (mêmes ids que le tri), texte des mails effacé', async () => {
+test('MAI4 : réponse de Claude appliquée mail par mail (un mail sans réponse ne bloque pas les suivants), texte des mails effacé', async () => {
   const b = base();
   await lireMails(mails, { consigne: 'C', base: b, fe: async () => reponse(429), cle: CLE, maintenant: T, declencher: async () => 'réveillé' });
-  const l = await listeSecours({ base: b });
-  assert.equal(l.mails, 2);
+  assert.equal((await listeSecours({ base: b })).mails, 2);
   const [h1, h2] = mails.map(hMail);
-  const r = await deposerSecours({ resultats: [{ id: h1, type: 'action', question: 'Répondre ?', limite: '2026-12-15' }, { id: 'inconnu', type: 'action' }, { id: h2, type: 'bizarre' }] }, { base: b, maintenant: T + 5 * 60e3 });
+  const r = await deposerSecours({ resultats: [{ id: h2, type: 'action', question: 'Répondre ?', limite: '2026-12-15' }, { id: 'inconnu', type: 'action' }, { id: h1, type: 'bizarre' }] }, { base: b, maintenant: T + 5 * 60e3 });
   assert.deepEqual(r, { ok: true, gardes: 1, attendus: 2 });
   assert.equal(b.kv.get('tri-ia:demande').texte, '', 'texte des mails effacé après dépôt');
   assert.equal((await listeSecours({ base: b })).mails, 0);
   let gemini = 0;
-  const c = await lireMails(mails, { consigne: 'C', base: b, fe: async () => { gemini++; return reponse(200); }, cle: CLE, maintenant: T + 6 * 60e3 });
+  const fe = async () => { gemini++; return reponse(200); };
+  const c = await lireMails(mails, { consigne: 'C', base: b, fe, cle: CLE, maintenant: T + 6 * 60e3 });
   assert.equal(gemini, 0, 'réponse de Claude utilisée, Gemini pas appelé');
   assert.equal(c.model, 'Claude (secours)');
-  assert.deepEqual(c.out.map((x) => [x.id, x.type, x.limite]), [['1', 'action', '2026-12-15']]);
-  assert.equal(c.jusqua, mails[0].receivedDateTime, 'le 2e mail attend le passage suivant');
-  assert.equal(plusAncienNonLu(mails, c), mails[1].receivedDateTime);
+  assert.deepEqual(c.out.map((x) => [x.id, x.type, x.limite]), [['2', 'action', '2026-12-15']], 'le 2e mail est appliqué même si le 1er attend');
+  assert.equal(c.jusqua, new Date(Date.parse(mails[0].receivedDateTime) - 1).toISOString(), 'reprise avant le 1er mail pas lu');
+  assert.equal(plusAncienNonLu(mails, c), mails[0].receivedDateTime);
+  await c.appliquer([mails[1]]);
+  // passage suivant : le 2e mail n'est plus réappliqué, le 1er seul va à Gemini
+  const c2 = await lireMails(mails, { consigne: 'C', base: b, fe: async (u, o2) => { assert.doesNotMatch(JSON.parse(o2.body).contents[0].parts[0].text, /objet : Info/); return reponse(200); }, cle: CLE, maintenant: T + 61 * 60e3 }); // après la pause d'1 h
+  assert.equal(c2.premierNonLu, null);
+});
+
+test('MAI4 : après 2 secours sans réponse, le mail devient « à vérifier » (tâche visible, jamais perdu)', async () => {
+  const b = base(); const fe = async () => reponse(429);
+  const o = { consigne: 'C', base: b, fe, cle: CLE, declencher: async () => 'réveillé' };
+  await lireMails(mails, { ...o, maintenant: T });
+  const [h1, h2] = mails.map(hMail);
+  await deposerSecours({ resultats: [{ id: h2, type: 'info', question: '' }] }, { base: b, maintenant: T + 60e3 }); // 1er sans réponse : 1
+  await (await lireMails(mails, { ...o, maintenant: T + 2 * 60e3 })).appliquer([mails[1]]);
+  const c = await lireMails(mails, { ...o, maintenant: T + 3 * 60e3 }); // verrou lâché par le dépôt : 2e secours
+  assert.match(c.raison, /secours Claude demandé \(1 mail/);
+  assert.deepEqual(b.kv.get('tri-ia:demande').hs, [h1]);
+  const d = await lireMails(mails, { ...o, maintenant: T + 64 * 60e3 }); // resté sans réponse : 2e secours sans réponse
+  assert.equal(d.out, null);
+  assert.equal(b.kv.get('tri-ia:depot').manques[h1], 2);
+  const e = await lireMails(mails, { ...o, maintenant: T + 70 * 60e3 });
+  assert.deepEqual(e.out.map((x) => [x.id, x.type, x.question]), [['1', 'action', QUESTION_A_VERIFIER]]);
+  assert.equal(e.premierNonLu, null);
+});
+
+test('MAI4 : dépôt vide, faux, en double ou après une nouvelle demande : rien écrit ; POST seulement ; verrou lâché à la réponse', async () => {
+  const b = base();
+  await lireMails(mails, { consigne: 'C', base: b, fe: async () => reponse(429), cle: CLE, maintenant: T, declencher: async () => 'réveillé' });
+  const avant = JSON.stringify([...b.kv]);
+  assert.equal((await deposerSecours({ resultats: [] }, { base: b })).ok, false);
+  assert.equal((await deposerSecours({ resultats: [{ id: 'faux', type: 'info' }] }, { base: b })).ok, false);
+  assert.equal(JSON.stringify([...b.kv]), avant, 'rien écrit');
+  assert.equal((await opSecours('tri-secours-depot', { method: 'GET', body: {} }, { base: b })).statut, 405);
+  // demande remplacée pendant la lecture de Claude (F4)
+  const etats = b.etats.bind(b); let n = 0;
+  b.etats = async (p) => { const r = await etats(p); if (p === 'tri-ia:' && ++n === 2) r.demande = { ...r.demande, le: 'autre' }; return r; };
+  assert.match((await deposerSecours({ resultats: [{ id: hMail(mails[0]), type: 'info' }] }, { base: b })).message, /remplacée/);
+  b.etats = etats;
+  let declenches = 0;
+  const o = { consigne: 'C', base: b, fe: async () => reponse(429), cle: CLE, declencher: async () => { declenches++; return 'réveillé'; } };
+  await lireMails(mails, { ...o, maintenant: T + 60e3 });
+  assert.equal(declenches, 0, 'verrou tenu tant que Claude n’a pas répondu');
+  const r = await deposerSecours({ resultats: [{ id: hMail(mails[0]), type: 'info' }] }, { base: b, maintenant: T + 2 * 60e3 });
+  assert.equal(r.ok, true);
+  assert.equal((await deposerSecours({ resultats: [{ id: hMail(mails[0]), type: 'info' }] }, { base: b })).ok, false, 'demande déjà rendue');
+  await lireMails([mails[1]], { ...o, maintenant: T + 3 * 60e3 });
+  assert.equal(declenches, 1, 'verrou lâché dès la réponse de Claude');
+});
+
+test('MAI4 : lancement du robot raté = verrou lâché, alerte « à faire vérifier par Claude » ; sans cœur = secours impossible', async () => {
+  const b = base(); let declenches = 0;
+  const o = { consigne: 'C', base: b, fe: async () => reponse(429), cle: CLE, declencher: async () => { declenches++; return 'raté 401'; } };
+  const c = await lireMails(mails, { ...o, maintenant: T });
+  assert.equal(c.secoursRate, true);
+  await lireMails(mails, { ...o, maintenant: T + 10 * 60e3 });
+  assert.equal(declenches, 2, 'réessayé au passage suivant');
+  assert.deepEqual(alerteRetard({ depuis: '2026-12-09T00:49:00Z', secoursRate: true }, T), { texte: 'Mails pas lus depuis 01 h 49 : à faire vérifier par Claude.' });
+  const { baseTri } = await import('../api/_tri_secours.js');
+  const bm = await baseTri();
+  const s = await lireMails(mails, { consigne: 'C', base: bm, fe: async () => reponse(429), cle: CLE, maintenant: T, declencher: async () => { throw new Error('jamais'); } });
+  assert.match(s.raison, /secours impossible sans cœur/);
+});
+
+test('MAI4 : Gemini a 35 s en tout ; un délai dépassé compte comme un 429 (pause)', async () => {
+  const b = base();
+  const c = await lireMails(mails, { consigne: 'C', base: b, fe: () => new Promise(() => {}), cle: CLE, maintenant: T, modeles: ['m-lent'], budgetMs: 2500, declencher: async () => 'réveillé' });
+  assert.equal(c.out, null);
+  assert.ok(b.kv.get('tri-ia:etat').pauseJusqua, 'délai = pause');
+});
+
+test('MAI4 : les deux actions du robot refusent un appel sans jeton GitHub (401)', async () => {
+  for (const op of ['tri-secours-liste', 'tri-secours-depot']) {
+    let code = 0; let touche = false;
+    await opRobot(op, { url: '/api/home?op=' + op, method: 'POST', headers: {} }, {}, { vientDeGithub: async () => false, send: (_res, c) => { code = c; }, triSecours: { opSecours: async () => { touche = true; return {}; } } });
+    assert.equal(code, 401, op); assert.equal(touche, false, op + ' : rien lu ni écrit');
+  }
+  const { vientDeGithub } = await import('../api/_direct.js');
+  assert.equal(await vientDeGithub({ headers: {} }), false, 'sans jeton : refusé');
 });
 
 test('MAI4 : op de dépôt (robot) puis tri lancé ; op inconnue de la demande refusée', async () => {
   const b = base();
-  assert.deepEqual(await opSecours('tri-secours-depot', { body: { resultats: [] } }, { base: b }), { ok: false, gardes: 0, message: 'aucune demande en cours' });
+  assert.equal((await opSecours('tri-secours-depot', { method: 'POST', body: { resultats: [] } }, { base: b })).message, 'aucune demande en cours');
   await lireMails(mails, { consigne: 'C', base: b, fe: async () => reponse(429), cle: CLE, maintenant: T, declencher: async () => 'réveillé' });
   let tri = 0;
-  const r = await opSecours('tri-secours-depot', { body: { resultats: mails.map((m) => ({ id: hMail(m), type: 'info', question: '' })) } }, { base: b, trier: async () => { tri++; return { resume: 'trié' }; } });
-  assert.equal(r.gardes, 2); assert.equal(tri, 1); assert.equal(r.tri, 'trié');
+  const r = await opSecours('tri-secours-depot', { method: 'POST', body: { resultats: mails.map((m) => ({ id: hMail(m), type: 'info', question: '' })) } }, { base: b, trier: async () => { tri++; return { resume: 'Devis de Artisan' }; } });
+  assert.deepEqual(r, { ok: true, gardes: 2, attendus: 2 }, 'réponse sans expéditeur ni objet'); assert.equal(tri, 1);
+  assert.match(readFileSync(new URL('../.github/workflows/tri-claude.yml', import.meta.url), 'utf8'), /jq -c '\{ok,gardes,attendus\}'/);
   const ops = readFileSync(new URL('../api/_home_ops.js', import.meta.url), 'utf8');
   assert.match(ops, /'tri-secours-liste', 'tri-secours-depot'/, 'actions dans une route existante (jeton GitHub vérifié)');
   const wf = readFileSync(new URL('../.github/workflows/tri-claude.yml', import.meta.url), 'utf8');
@@ -107,18 +187,23 @@ test('MAI4 : op de dépôt (robot) puis tri lancé ; op inconnue de la demande r
 test('MAI4 : alerte « À savoir » seulement au-delà d’1 h, effacée quand tout est lu', async () => {
   assert.equal(alerteRetard({ depuis: '2026-12-09T01:30:00Z' }, T), null, '50 min : rien');
   assert.deepEqual(alerteRetard({ depuis: '2026-12-08T23:49:00Z' }, T), { texte: 'Mails pas encore lus depuis 00 h 49 : la lecture reprend seule.' });
-  assert.match(alerteRetard({ depuis: '2026-12-07T10:00:00Z' }, T).texte, /depuis le 07\/12 à 11 h 00/);
+  assert.equal(alerteRetard({ depuis: '2026-12-08T22:00:00Z' }, T).texte, 'Mails pas lus depuis le 08/12 à 23 h 00 : à faire vérifier par Claude.', 'au-delà de 3 h');
   assert.equal(alerteRetard({ depuis: null }, T), null);
   assert.equal(plusAncienNonLu(mails, null), mails[0].receivedDateTime);
-  assert.equal(plusAncienNonLu(mails, { out: [], jusqua: null }), null);
+  assert.equal(plusAncienNonLu(mails, { out: [], premierNonLu: null }), null);
   assert.equal(plusAncienNonLu([], null), null);
-  const b = base(); const etat = {};
-  await noterRetard(etat, mails[0].receivedDateTime, b);
+  const b = base();
+  await noterRetard(mails[0].receivedDateTime, { base: b });
   assert.equal(b.kv.get('tri:retard').depuis, mails[0].receivedDateTime);
-  b.kv.clear(); await noterRetard(etat, mails[0].receivedDateTime, b);
-  assert.equal(b.kv.size, 0, 'pas réécrit s’il ne change pas');
-  await noterRetard(etat, null, b);
+  let ecrit = 0; const ecr = b.etatEcrire.bind(b); b.etatEcrire = async (k, v) => { ecrit++; return ecr(k, v); };
+  await noterRetard(mails[0].receivedDateTime, { base: b });
+  assert.equal(ecrit, 0, 'pas réécrit s’il ne change pas dans qg_etat');
+  // M3 : comparé à qg_etat, jamais à une copie : effacé même si une autre copie le croyait déjà effacé
+  await noterRetard(null, { base: b });
   assert.equal(b.kv.get('tri:retard').depuis, null);
+  b.kv.set('tri:retard', { depuis: mails[0].receivedDateTime });
+  await noterRetard(null, { base: b });
+  assert.equal(b.kv.get('tri:retard').depuis, null, 'alerte effacée de qg_etat');
   const api = readFileSync(new URL('../api/_coeur/api.js', import.meta.url), 'utf8');
   assert.match(api, /alerteRetard\(tri\.retard/, 'lu par la vue « jour » (À savoir)');
 });
@@ -126,5 +211,5 @@ test('MAI4 : alerte « À savoir » seulement au-delà d’1 h, effacée quand t
 test('MAI4 : rien n’est appelé sans nouveau mail (ni Gemini ni Claude)', async () => {
   const src = readFileSync(new URL('../api/_tri.js', import.meta.url), 'utf8');
   assert.match(src, /async function classer\(mails\) \{\n {2}if \(!mails\.length\) return null;/);
-  assert.match(src, /if \(nouveaux\.length\) \{[\s\S]*classer\(nouveaux\)[\s\S]*\} else await noterRetard\(L\.etat, null\)/);
+  assert.match(src, /if \(nouveaux\.length\) \{[\s\S]*classer\(nouveaux\)[\s\S]*\} else await noterRetard\(null\)/);
 });
