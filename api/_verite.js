@@ -290,7 +290,7 @@ export function empreintesDe(r) {
   if (!r || typeof r !== 'object') return [];
   const l = [r, ...(Array.isArray(r.lus) ? r.lus : [])];
   return l.filter((x) => x && !x.erreur && SHA.test(String(x.empreinte || '')) && plein(x.nom))
-    .map((x) => ({ nom: String(x.nom).slice(0, 200), empreinte: x.empreinte, texte: x._texte === true, montants: x._texte === true && Array.isArray(x._montants) ? x._montants : [], ...(x._texte === true && Array.isArray(x._contextes) ? { contextes: x._contextes } : {}), ...(x._texte === true && Array.isArray(x._formulaires) ? { formulaires: x._formulaires } : {}), ...(x._texte === true && Array.isArray(x._periodes) ? { periodes: x._periodes } : {}) }));
+    .map((x) => ({ nom: String(x.nom).slice(0, 200), empreinte: x.empreinte, texte: x._texte === true, montants: x._texte === true && Array.isArray(x._montants) ? x._montants : [], ...(x._texte === true && Array.isArray(x._contextes) ? { contextes: x._contextes } : {}), ...(x._texte === true && Array.isArray(x._formulaires) ? { formulaires: x._formulaires } : {}), ...(x._texte === true && Array.isArray(x._periodes) ? { periodes: x._periodes } : {}), ...(x.onedrive_id ? { onedrive_id: String(x.onedrive_id), modifie: x.modifie || null } : {}) }));
 }
 /** Réponse montrée à Claude : sans les champs internes (_texte, _montants, _contextes). @param {any} r */
 export function sansInterne(r) {
@@ -304,7 +304,10 @@ export function sansInterne(r) {
 export function fusionPiece(avant, lue, le) {
   const a = avant && typeof avant === 'object' && !Array.isArray(avant) ? avant : {};
   const noms = [...new Set([...(Array.isArray(a.noms) ? a.noms : []), lue.nom])].slice(-20);
-  return { noms, le, texte: lue.texte, montants: lue.montants, ...(lue.contextes ? { contextes: lue.contextes } : {}), ...(lue.formulaires ? { formulaires: lue.formulaires } : {}), ...(lue.periodes ? { periodes: lue.periodes } : {}) };
+  // 08/12 (n° 1) : fichiers OneDrive lus avec cette empreinte (id → date de modification), 20 au plus
+  const fichiers = { ...(a.fichiers && typeof a.fichiers === 'object' && !Array.isArray(a.fichiers) ? a.fichiers : {}), ...(lue.onedrive_id ? { [lue.onedrive_id]: lue.modifie || null } : {}) };
+  const f20 = Object.fromEntries(Object.entries(fichiers).slice(-20));
+  return { noms, le, ...(Object.keys(f20).length ? { fichiers: f20 } : {}), texte: lue.texte, montants: lue.montants, ...(lue.contextes ? { contextes: lue.contextes } : {}), ...(lue.formulaires ? { formulaires: lue.formulaires } : {}), ...(lue.periodes ? { periodes: lue.periodes } : {}) };
 }
 
 /** Raison du refus d'une empreinte pour une source nommée, ou null si la pièce est connue sous ce nom. @param {any} fiche lue sous clePiece(empreinte) */
