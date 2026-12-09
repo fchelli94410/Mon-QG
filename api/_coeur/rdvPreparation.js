@@ -25,19 +25,24 @@ export const CLE = 'rdvprep:ev:'; // + id du rendez-vous : trace et préparation
 export const CLE_PASSAGES = 'rdvprep:passages';
 export const MAX_PAR_JOUR = 7; // G58 : 7 passages du robot du tri par jour
 export const ECART_MIN_MS = 2 * 3600e3;
+export const MARGE_MS = 15000; // relecture du 09/12 : on s'arrête proprement s'il reste moins de 15 s
 const MAX_RDV = 15; // rendez-vous préparés par passage, au plus
 const TYPES_PERMIS = new Set(['singleInstance', 'occurrence', 'exception']); // jamais 'seriesMaster' (AGE17)
 const RE_PASSAGER = /version changée|illisible|refusé/;
-const FIXES = new Set(['lieu', 'adresse', 'trajet', 'téléphone', 'dernier rendez-vous', 'dernier échange']);
+// Relecture du 09/12 : le modèle d'IA ne choisit jamais un titre ; il prend un des titres de cette liste fermée, et sa phrase
+// (12 caractères au moins) doit se retrouver dans la source citée.
+export const TITRES_RELEVES = ['Quoi apporter', 'Mutuelle', 'Code d’accès', 'Étage', 'Préparation demandée', 'Documents demandés', 'Prix'];
+export const TEXTE_MIN = 12;
 const VIDES = new Set(['rendez', 'vous', 'avec', 'chez', 'pour', 'dans', 'une', 'des', 'les', 'aux', 'rdv', 'reunion', 'réunion', 'appel', 'point']);
 
 // ---------- Texte ----------
-const ENTITES = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", mdash: '—', ndash: '–', eacute: 'é', egrave: 'è', agrave: 'à', ecirc: 'ê', ccedil: 'ç' };
+const ENTITES = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", mdash: '—', ndash: '–', eacute: 'é', egrave: 'è', agrave: 'à', ecirc: 'ê', ccedil: 'ç',
+  laquo: '«', raquo: '»', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', hellip: '…', ocirc: 'ô', ucirc: 'û', icirc: 'î', iuml: 'ï', euml: 'ë', ugrave: 'ù', acirc: 'â', oelig: 'œ', Eacute: 'É' };
 /** Texte lisible d'un corps HTML ou texte : balises retirées, entités lues, espaces réduits. @param {string} s */
 export function texteBrut(s) {
   return String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, ' ')
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-    .replace(/&([a-z]+);/gi, (x, n) => ENTITES[n.toLowerCase()] ?? x).replace(/\s+/g, ' ').trim();
+    .replace(/&([a-z]+);/gi, (x, n) => ENTITES[n] ?? ENTITES[n.toLowerCase()] ?? x).replace(/\s+/g, ' ').trim();
 }
 const plie = (s) => texteBrut(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[«»"“”’']/g, ' ').replace(/\s+/g, ' ').trim();
 const echapper = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -47,8 +52,10 @@ const motif = (s) => new RegExp([...s].map((c) => (/\s/.test(c) ? '(?:\\s|&nbsp;
   .join('').replace(/(\(\?:\\s\|&nbsp;\|&#160;\)\+)+/g, '(?:\\s|&nbsp;|&#160;)+'), 'gi');
 const RE_DEBUT = motif(DEBUT), RE_FIN = motif(FIN), RE_NOM = motif('Préparé par Claude');
 const toutes = (re, s) => [...String(s).matchAll(re)];
-/** Empreinte du texte d'un bloc (ce que Claude a écrit), insensible à la mise en forme d'Outlook. @param {string} s */
-export const empreinte = (s) => crypto.createHash('sha256').update(plie(s)).digest('hex').slice(0, 24);
+/** Empreinte d'un bloc tel qu'écrit, balises comprises (relecture du 09/12 : une image, un lien ou une mise en forme ajoutés par
+ *  l'utilisateur dans le bloc changent l'empreinte, et le bloc n'est alors plus jamais touché ; AGE7, AGE12). Seuls les espaces
+ *  sont réduits. @param {string} s */
+export const empreinte = (s) => crypto.createHash('sha256').update(String(s || '').replace(/\s+/g, ' ').trim()).digest('hex').slice(0, 24);
 
 /**
  * Où est le bloc dans un corps : absent, présent (un seul début, une seule fin, dans l'ordre) ou touché (repères abîmés).
@@ -158,22 +165,40 @@ export function rubriquesDe(e, { passes = [], sources = [], releve = null } = {}
     const l = lienTrajet(adresse);
     r.push({ titre: 'Trajet', texte: l, lien: l, source: 'lien d’itinéraire construit depuis l’adresse, sans durée' });
   }
-  const tel = sources.map((s) => ({ s, m: RE_TEL.exec(s.texte || '') })).find((x) => x.m);
+  const recus = sources.filter((s) => deLOrganisateurOuDuLieu(s, e)); // relecture du 09/12 : jamais un mail envoyé, jamais sa signature
+  const tel = recus.map((s) => ({ s, m: RE_TEL.exec(s.texte || '') })).find((x) => x.m);
   if (tel && tel.m) r.push({ titre: 'Téléphone', texte: tel.m[0].trim(), source: nomSource(tel.s) });
   const mots = motsCles(e.subject || ''), debut = Date.parse(utc(e.start));
-  const passe = mots.length ? passes.filter((p) => !p.isCancelled && Date.parse(utc(p.start)) < debut && p.id !== e.id && mots.every((w) => plie(p.subject || '').includes(w)))
+  const passe = mots.length ? passes.filter((p) => !p.isCancelled && !(p.categories || []).some((c) => /Mon QG/.test(c)) && Date.parse(utc(p.start)) < debut && p.id !== e.id && mots.every((w) => plie(p.subject || '').includes(w)))
     .sort((a, b) => Date.parse(utc(b.start)) - Date.parse(utc(a.start)))[0] : null;
   if (passe) r.push({ titre: 'Dernier rendez-vous', texte: dateLongue(utc(passe.start)), source: 'agenda Outlook' });
-  const mail = sources.filter((s) => /^mail_/.test(s.genre) && s.titre).sort((a, b) => String(b.quand || '').localeCompare(String(a.quand || '')))[0];
+  const mail = recus.filter((s) => s.titre).sort((a, b) => String(b.quand || '').localeCompare(String(a.quand || '')))[0];
   if (mail) r.push({ titre: 'Dernier échange', texte: `« ${mail.titre} »`, source: nomSource(mail) });
   for (const x of Array.isArray(releve) ? releve : []) {
-    const s = sources[Number(x && x.source) - 1], titre = String((x && x.titre) || '').trim().slice(0, 40), texte = String((x && x.texte) || '').trim();
-    if (!s || !titre || texte.length < 3 || FIXES.has(titre.toLowerCase()) || r.some((y) => y.titre.toLowerCase() === titre.toLowerCase())) continue;
+    const s = sources[Number(x && x.source) - 1], texte = String((x && x.texte) || '').trim();
+    const titre = TITRES_RELEVES.find((t) => plie(t) === plie(String((x && x.titre) || '')));
+    if (!s || !titre || texte.length < TEXTE_MIN || r.some((y) => y.titre === titre)) continue;
     if (!plie(s.texte).includes(plie(texte))) continue; // AGE8 : pas dans la source = inventé, jeté
-    r.push({ titre: titre[0].toUpperCase() + titre.slice(1), texte: texte.slice(0, 300), source: nomSource(s) });
+    r.push({ titre, texte: texte.slice(0, 300), source: nomSource(s) });
   }
   return r;
 }
+
+/**
+ * Mail REÇU dont l'expéditeur est l'organisateur (rendez-vous envoyé par quelqu'un d'autre) ou le lieu du rendez-vous (un mot
+ * parlant du lieu dans ses personnes). Jamais un mail envoyé par l'utilisateur.
+ * @param {Source} s @param {any} e
+ */
+export function deLOrganisateurOuDuLieu(s, e) {
+  if (!/^mail_recu/.test(s.genre || '')) return false;
+  const qui = plie(s.personnes || '');
+  if (!qui) return false;
+  const org = (e.organizer && e.organizer.emailAddress) || {};
+  if (!e.isOrganizer && [org.address, org.name].some((x) => x && qui.includes(plie(x)))) return true;
+  const mots = plie(((e.location || {}).displayName) || '').split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !VIDES.has(w) && !LIEU_VIDES.has(w));
+  return mots.some((w) => qui.includes(w));
+}
+const LIEU_VIDES = new Set(['cabinet', 'centre', 'bureau', 'salle', 'rendez', 'domicile', 'maison', 'agence', 'clinique', 'hopital', 'docteur']);
 
 /** Consigne du modèle d'IA : relever mot pour mot, rien deviner. @param {any} e @param {Source[]} sources */
 export function consigneReleve(e, sources) {
@@ -182,7 +207,8 @@ export function consigneReleve(e, sources) {
 relève seulement ce qui est utile pour CE rendez-vous (par exemple : papiers ou objets à apporter, mutuelle, code d'accès, étage, préparation demandée).
 Copie la phrase MOT POUR MOT depuis l'extrait ; n'invente rien, ne complète rien, ne reformule pas. Rien d'utile : liste vide.
 N'écris ni adresse, ni téléphone, ni trajet, ni date d'un rendez-vous passé (déjà relevés).
-Réponds UNIQUEMENT en JSON : {"rubriques":[{"titre":"2 à 4 mots","texte":"copie exacte","source":numéro de l'extrait}]}
+Titre : UN de ceux-ci, écrit tel quel : ${TITRES_RELEVES.join(' ; ')}.
+Réponds UNIQUEMENT en JSON : {"rubriques":[{"titre":"un titre de la liste","texte":"copie exacte","source":numéro de l'extrait}]}
 
 ${extraits}`;
 }
@@ -231,9 +257,12 @@ export function gardeEcriture(ev) {
  * Un passage : rendez-vous de J à J+7, préparés, écrits ou gardés pour Mon QG. Toutes les dépendances sont remplaçables (faux Graph).
  * @param {{ base: any, jeton?: () => Promise<string | null>, lire?: typeof fetch, maintenant?: Date,
  *   chercherSources?: (q: string) => Promise<Source[]>, relever?: ((texte: string, o?: { maxTokens?: number }) => Promise<any>) | null, budgetMs?: number }} deps
+ * budgetMs : temps restant de la fonction du tri (api/_orga_robots.js) ; arrêt propre s'il reste moins de 15 s.
  */
 export async function passagePreparation({ base, jeton, lire = fetch, maintenant = new Date(), chercherSources, relever, budgetMs = 120000 }) {
-  const t0 = Date.now(), now = maintenant, jour = jourParis(now);
+  const finAu = Date.now() + budgetMs, reste = () => finAu - Date.now() >= MARGE_MS;
+  if (!reste()) return 'préparation : pas assez de temps restant';
+  const now = maintenant, jour = jourParis(now);
   let traces;
   try { traces = await base.etats('rdvprep:'); } catch (err) { return 'trace illisible : rien n’est écrit (' + /** @type {Error} */ (err).message + ')'; } // AGE16
   const p = traces['passages'] || {};
@@ -243,9 +272,9 @@ export async function passagePreparation({ base, jeton, lire = fetch, maintenant
   const at = await (jeton || (async () => (await import('../_tri_boite.js')).jetonServeur('Calendars.ReadWrite offline_access')))();
   if (!at) return 'préparation : pas de connexion Outlook';
   const h = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'outlook.timezone="UTC"' };
-  const vue = async (de, a, sel) => {
+  const vue = async (de, a, sel, ordre = '') => {
     const out = [];
-    let url = `${G}/me/calendarview?startDateTime=${enc(de.toISOString())}&endDateTime=${enc(a.toISOString())}&$top=100&$select=${sel}`;
+    let url = `${G}/me/calendarview?startDateTime=${enc(de.toISOString())}&endDateTime=${enc(a.toISOString())}&$top=100&$select=${sel}${ordre}`;
     for (let page = 0; url && page < 10; page++) {
       const r = await lire(url, { headers: h });
       if (!r.ok) throw new Error('Outlook ' + r.status);
@@ -257,23 +286,24 @@ export async function passagePreparation({ base, jeton, lire = fetch, maintenant
   };
   let rdvs, passes;
   try {
-    rdvs = await vue(now, minuitParis(ajouterJours(jour, 8)), 'id,subject,start,end,isAllDay,isCancelled,categories,type,isOrganizer,attendees,location');
-    passes = await vue(new Date(now.getTime() - 400 * 86400e3), now, 'id,subject,start,isCancelled');
+    rdvs = await vue(now, minuitParis(ajouterJours(jour, 8)), 'id,subject,start,end,isAllDay,isCancelled,categories,type,isOrganizer,attendees,location,organizer');
+    passes = await vue(new Date(now.getTime() - 400 * 86400e3), now, 'id,subject,start,isCancelled,categories', '&$orderby=start/dateTime desc'); // le plus récent d'abord
   } catch (err) { return 'préparation : agenda pas lu (' + /** @type {Error} */ (err).message + ')'; }
   const chercher = chercherSources || chercherMemoire;
   const ia = relever === undefined ? (await import('./juge.js')).appelIA : relever;
   const compte = { ecrits: 0, gardes: 0, rien: 0 };
   for (const e of rdvs.filter((x) => !x.isCancelled && !x.isAllDay && !(x.categories || []).some((c) => /Mon QG/.test(c))).slice(0, MAX_RDV)) {
-    if (Date.now() - t0 > budgetMs) break;
+    if (!reste()) break; // arrêt propre : la suite au passage suivant
     if (e.type === 'seriesMaster' || !TYPES_PERMIS.has(e.type)) { compte.rien++; continue; } // AGE17
     const cle = CLE + e.id, trace = traces['ev:' + e.id] || null;
     if (trace && trace.prepare_le === jour && !trace.ia_absente) { compte.rien++; continue; } // une fois par jour suffit
     const q = motsCles(e.subject || '').join(' ');
     const sources = q ? (await chercher(q).catch(() => [])).slice(0, 8) : [];
     let releve = null;
-    if (sources.length && ia) { try { const j = await ia(consigneReleve(e, sources), { maxTokens: 500 }); releve = j && Array.isArray(j.rubriques) ? j.rubriques : null; } catch { releve = null; } }
+    if (sources.length && ia && reste()) { try { const j = await ia(consigneReleve(e, sources), { maxTokens: 500 }); releve = j && Array.isArray(j.rubriques) ? j.rubriques : null; } catch { releve = null; } }
     const rubriques = rubriquesDe(e, { passes, sources, releve });
     const ia_absente = !!(sources.length && ia && !releve);
+    if (!reste()) break;
     const garde = gardeEcriture(e);
     if (garde === 'réunion avec d’autres invités') { // C95 : rien dans Outlook, la préparation reste visible dans Mon QG (AGE14)
       await base.etatEcrire(cle, { ...(trace || {}), prepare_le: jour, debut: utc(e.start), sujet: e.subject || '', invites: true, rubriques, ia_absente });
@@ -293,7 +323,7 @@ export async function passagePreparation({ base, jeton, lire = fetch, maintenant
 /** Sources par défaut : la mémoire de Mon QG (mails reçus et envoyés, documents, notes), D1 à D3. @param {string} q @returns {Promise<Source[]>} */
 async function chercherMemoire(q) {
   const { chercher } = await import('../_souvenirs.js');
-  return (await chercher(q, { limite: 8 })).map((x) => ({ genre: String(x.source || ''), titre: String(x.titre || ''), quand: x.quand ? String(x.quand).replace(' ', 'T') + ':00Z' : null, texte: [x.titre, x.extrait].filter(Boolean).join(' — ') }));
+  return (await chercher(q, { limite: 8 })).map((x) => ({ genre: String(x.source || ''), titre: String(x.titre || ''), quand: x.quand ? String(x.quand).replace(' ', 'T') + ':00Z' : null, texte: [x.titre, x.extrait].filter(Boolean).join(' — '), personnes: String(x.personnes || '') }));
 }
 
 /**

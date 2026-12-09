@@ -142,21 +142,30 @@ test('AGE8 et AGE10 : rien sans source ; le cas du dentiste : 8 rubriques ; une 
   assert.equal(g0.patchs().length, 0);
   // dentiste
   const sources = [
-    { genre: 'mail_recu', titre: 'Confirmation de votre rendez-vous', quand: '2026-12-02T10:00:00Z', texte: 'Votre rendez-vous est confirmé. Cabinet : 01 23 45 67 89. Merci d’apporter votre carte Vitale et votre carte de mutuelle.' },
-    { genre: 'document', titre: 'Carte mutuelle', quand: '2026-01-05T10:00:00Z', texte: 'Mutuelle Exemple, adhérent n° 000123' }
+    { genre: 'mail_recu', personnes: 'Accueil du Parc <accueil@parc-dentaire.test>', titre: 'Confirmation de votre rendez-vous', quand: '2026-12-02T10:00:00Z', texte: 'Votre rendez-vous est confirmé. Cabinet : 01 23 45 67 89. Merci d’apporter votre carte Vitale et votre carte de mutuelle.' },
+    { genre: 'document', titre: 'Carte mutuelle', quand: '2026-01-05T10:00:00Z', texte: 'Mutuelle Exemple, adhérent n° 000123' },
+    // relecture du 09/12 : un mail ENVOYÉ (signature de l'utilisateur) et un mail reçu d'un autre expéditeur, plus récents : ignorés
+    { genre: 'mail_envoye', personnes: 'Parc dentaire <accueil@parc-dentaire.test>', titre: 'Re: rendez-vous', quand: '2026-12-05T10:00:00Z', texte: 'Merci. Signature : 06 99 99 99 99' },
+    { genre: 'mail_recu', personnes: 'Lettre d’information <info@autre.test>', titre: 'Offre du mois', quand: '2026-12-06T10:00:00Z', texte: 'Appelez le 01 11 11 11 11' }
   ];
   const passe = { ...ev({ id: 'juin', debut: new Date('2026-06-03T08:00:00Z') }) };
+  const ancienDouble = { ...ev({ id: 'double', debut: new Date('2026-09-01T08:00:00Z') }), categories: ['Mon QG'] }; // ancien double Mon QG : pas un rendez-vous
   const dentiste = ev({ id: 'dent', subject: 'Dentiste' });
-  const g = fauxGraph([passe, dentiste]);
+  const g = fauxGraph([passe, ancienDouble, dentiste]);
   const relever = async () => ({ rubriques: [
-    { titre: 'Papiers à apporter', texte: 'apporter votre carte Vitale et votre carte de mutuelle', source: 1 },
+    { titre: 'Quoi apporter', texte: 'apporter votre carte Vitale et votre carte de mutuelle', source: 1 },
+    { titre: 'Couleur préférée', texte: 'Votre rendez-vous est confirmé', source: 1 }, // titre hors de la liste fermée : jeté
+    { titre: 'Documents demandés', texte: 'votre carte', source: 1 }, // moins de 12 caractères (11) : jeté
     { titre: 'Mutuelle', texte: 'Mutuelle Exemple, adhérent n° 000123', source: 2 },
     { titre: 'Code d’accès', texte: 'code 4567 au portail', source: 1 } // pas dans la source : inventé
   ] });
   await passage(g, baseMemoire(), { sources: async () => sources, relever });
   const c = g.evs.get('dent').body.content;
   const b = lireBloc(c);
-  assert.deepEqual(b.rubriques.map((x) => x.titre), ['Lieu', 'Adresse', 'Trajet', 'Téléphone', 'Dernier rendez-vous', 'Dernier échange', 'Papiers à apporter', 'Mutuelle']);
+  assert.deepEqual(b.rubriques.map((x) => x.titre), ['Lieu', 'Adresse', 'Trajet', 'Téléphone', 'Dernier rendez-vous', 'Dernier échange', 'Quoi apporter', 'Mutuelle']);
+  assert.doesNotMatch(c, /06 99 99 99 99|01 11 11 11 11|Offre du mois|Re: rendez-vous|Couleur/);
+  const lecturePasse = g.appels.find((a) => a.url.includes('/calendarview') && a.url.includes('2025-'));
+  assert.ok(lecturePasse && new URL(lecturePasse.url).searchParams.get('$orderby') === 'start/dateTime desc', 'rendez-vous passés : le plus récent d’abord');
   assert.doesNotMatch(c, /4567/);
   // chaque information écrite se retrouve dans sa source (lieu, agenda, mail, document)
   const tout = JSON.stringify(ADR) + sources.map((s) => s.titre + ' ' + s.texte).join(' ');
@@ -174,6 +183,29 @@ test('AGE8 et AGE10 : rien sans source ; le cas du dentiste : 8 rubriques ; une 
   assert.ok(c.includes('\n\nSources :\nLieu : lieu du rendez-vous\nAdresse : lieu du rendez-vous\n'), 'sources groupées à la fin');
   // rendez-vous où rien d'utile n'existe : 0 rubrique
   assert.deepEqual(rubriquesDe(ev({ subject: 'Rien', location: null }), {}), []);
+});
+
+test('AGE7 (relecture) : une image ajoutée par l’utilisateur dans le bloc le fige : jamais réécrit, image gardée', async () => {
+  const g = fauxGraph([ev({ id: 'img', body: { contentType: 'html', content: '<html><body><div>Notes</div></body></html>' } })]), base = baseMemoire();
+  await passage(g, base);
+  const e = g.evs.get('img');
+  e.body = { ...e.body, content: e.body.content.replace('Adresse<br>', 'Adresse<br><img src="cid:plan@x"><br>') };
+  const avant = e.body.content;
+  const autres = async () => [{ genre: 'mail_recu', personnes: 'Accueil du Parc', titre: 'Nouveau mail', quand: '2026-12-09T07:00:00Z', texte: 'Texte' }];
+  await passage(g, base, { maintenant: jourPlus(0.9, 8), sources: autres }); // le lendemain, avec une rubrique de plus
+  assert.equal(g.patchs().length, 1);
+  assert.equal(e.body.content, avant);
+  assert.match(e.body.content, /cid:plan@x/);
+});
+
+test('Budget (relecture) : moins de 15 s restantes = arrêt propre, aucun appel à l’IA ni écriture', async () => {
+  const g = fauxGraph([ev({ id: 'b1' })]);
+  let appelsIA = 0;
+  const r = await passagePreparation({ base: baseMemoire(), jeton: async () => 'jeton', lire: g.lire, maintenant: T0, budgetMs: 14000,
+    chercherSources: async () => [{ genre: 'mail_recu', titre: 't', texte: 'x' }], relever: async () => { appelsIA++; return null; } });
+  assert.match(r, /pas assez de temps/);
+  assert.equal(appelsIA, 0);
+  assert.equal(g.appels.length, 0);
 });
 
 test('AGE9 : trajet = lien gratuit seulement avec une adresse ; jamais de durée', () => {
@@ -264,11 +296,12 @@ test('G58 : au plus 7 passages par jour, pas deux en moins de 2 h ; branché sur
   await passage(g, b1);
   assert.match(await passage(g, b1, { maintenant: new Date(T0.getTime() + 3600e3) }), /récemment/, 'moins de 2 h après le précédent');
   const appels = [];
-  const prep = async (b) => { appels.push(b); return 'ok'; };
+  const prep = async (b, o) => { appels.push(o); return 'ok'; };
   const b2 = baseMemoire();
   await passageTri(async () => ({ fait: true, statut: 'OK' }), { base: b2, robots: true, surveiller: async () => {}, preparer: prep });
   await passageTri(async () => ({ fait: true, statut: 'OK' }), { base: b2, robots: true, nuit: true, surveiller: async () => {}, preparer: prep });
   await passageTri(async () => ({ fait: true, statut: 'OK' }), { base: b2, robots: false, surveiller: async () => {}, preparer: prep });
   assert.equal(appels.length, 1);
+  assert.ok(appels[0].budgetMs > 200e3 && appels[0].budgetMs <= 280e3, 'budget = temps restant de la fonction du tri');
   assert.ok([...base.kv.keys()].every((k) => k === 'rdvprep:passages' || k.startsWith(CLE)));
 });

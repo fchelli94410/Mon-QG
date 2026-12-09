@@ -29,6 +29,8 @@ export const RETARD_GITHUB_MS = 60 * MIN; // GitHub lance souvent ses robots en 
 /** C86 (MES4) : la mémoire passe toutes les 3 h (MAI3) ; plus de 8 h sans passage = robot arrêté (GitHub coupe parfois les robots
  *  programmés), rouge et prévenu ici : un robot qui ne tourne plus ne peut pas prévenir lui-même. */
 export const MEMOIRE_MAX_MS = 8 * H;
+/** Durée permise de la fonction du tri (vercel.json › api/home.js › maxDuration, 300 s), moins 20 s pour finir proprement. */
+export const DUREE_TRI_MS = 280e3;
 
 /**
  * Passage prévu le plus récent à `t` ou avant, pour un cron « M H1-H2/P * * * » (UTC). null si la forme n'est pas lue.
@@ -244,10 +246,11 @@ async function sousVerrouTri(b, fn) {
  * coupé à 15 s, ne voit presque jamais la fin du tri). Une erreur du tri est notée puis relancée. DC10 : ensuite, la préparation
  * des rendez-vous (AGE6), aux passages robots de jour.
  * @template T
- * @param {() => Promise<T>} trier @param {{ nuit?: boolean, robots?: boolean, base?: any, surveiller?: () => Promise<any>, retablir?: (o: { robot: string }) => Promise<any>, preparer?: (b: any) => Promise<any>, maintenant?: () => number }} [o]
+ * @param {() => Promise<T>} trier @param {{ nuit?: boolean, robots?: boolean, base?: any, surveiller?: () => Promise<any>, retablir?: (o: { robot: string }) => Promise<any>, preparer?: (b: any, o: { budgetMs: number }) => Promise<any>, maintenant?: () => number }} [o]
  * @returns {Promise<T>}
  */
 export async function passageTri(trier, { nuit = false, robots = false, base = null, surveiller, retablir, preparer, maintenant = Date.now } = {}) {
+  const t0 = Date.now(); // DC10 : la préparation n'a que le temps restant de la fonction
   const b = base || await (async () => { const { coeurActif } = await import('./_coeur/robots.js'); return coeurActif() ? (await import('./_coeur/base.js')).baseSupabase() : null; })().catch(() => null);
   const borne = (p) => Promise.race([p, new Promise((ok) => { const t = setTimeout(ok, 12000); t.unref?.(); })]).catch(() => null);
   const veille = nuit || !robots || !b ? null : borne(Promise.resolve().then(surveiller || (() => surveillerRobots({ base: b }))));
@@ -272,8 +275,9 @@ export async function passageTri(trier, { nuit = false, robots = false, base = n
   }
   // DC10 (AGE6, G58) : préparation des rendez-vous après le tri, aux passages des robots de jour seulement (au plus 7 par jour,
   // compté dans api/_coeur/rdvPreparation.js). Sans `preparer` donné, seulement en service (base lue ici, jamais un faux).
-  const prep = preparer || (base ? null : async (/** @type {any} */ x) => (await import('./_coeur/rdvPreparation.js')).passagePreparation({ base: x }));
-  if (prep && robots && !nuit && b) await Promise.resolve().then(() => prep(b)).then((x) => { if (x) console.log(x); }, (e) => console.warn('préparation des rendez-vous', e.message));
+  const prep = preparer || (base ? null : async (/** @type {any} */ x, /** @type {any} */ o) => (await import('./_coeur/rdvPreparation.js')).passagePreparation({ base: x, ...o }));
+  const budgetMs = t0 + DUREE_TRI_MS - Date.now();
+  if (prep && robots && !nuit && b) await Promise.resolve().then(() => prep(b, { budgetMs })).then((x) => { if (x) console.log(x); }, (e) => console.warn('préparation des rendez-vous', e.message));
   await veille;
   return r;
 }
