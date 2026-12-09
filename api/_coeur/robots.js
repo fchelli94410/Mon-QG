@@ -9,6 +9,7 @@ import { coeur } from './index.js';
 import { baseActive } from './base.js';
 import { reponseFerme } from './regles.js';
 import { jourParis } from './dates.js';
+import { RE_MESSAGERIE_PUBLIQUE } from '../_config.js';
 
 let baseImposee = null; // tests : base en mémoire
 export const brancherBase = (b) => { baseImposee = b; };
@@ -106,7 +107,7 @@ export async function questionEnvoiTache(m, tacheNotion, pourquoi = '') {
 }
 
 // R4/R5 : la réponse rep (mail reçu) ferme-t-elle la relance Notion r ? adresses = destinataires du mail d'origine.
-const GENERIQUES = /^(gmail|googlemail|hotmail|outlook|live|yahoo|icloud|me|orange|wanadoo|free|sfr|laposte|bbox|neuf|gmx|proton|protonmail)\./i;
+const GENERIQUES = RE_MESSAGERIE_PUBLIQUE; // C88 : config/fermeture.json › generiques
 const domaine = (a) => String(a || '').toLowerCase().split('@')[1] || '';
 export function certitudeReponse(r, rep, adresses, cid) {
   const de = String(((rep.from || {}).emailAddress || {}).address || '').toLowerCase();

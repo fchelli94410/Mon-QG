@@ -9,7 +9,7 @@
     "resolveJsonModule": true,
     "module": "nodenext",
     "moduleResolution": "nodenext",
-    "target": "es2022",
+    "target": "esnext",
     "skipLibCheck": true,
     "types": [
       "node"

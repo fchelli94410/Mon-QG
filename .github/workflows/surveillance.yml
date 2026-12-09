@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Prévenir Franck
+      - name: Prévenir l’utilisateur
         env:
           ROBOT: ${{ github.event.workflow_run.name }}
           LIEN: ${{ github.event.workflow_run.html_url }}

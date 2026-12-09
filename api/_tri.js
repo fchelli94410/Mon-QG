@@ -104,9 +104,9 @@ export const estConnexion = (m) => (AUTO.test(adr(m)) && SUJET_CONNEXION.test(m.
 
 // 06/12 (COL8, relecture) : mails jamais pris pour un « nouveau papier à suivre ? » : pubs connues, mails de connexion,
 // newsletters, envois en masse, expéditeurs que Franck a fait ranger.
-/** @param {any} m @param {{ newsletters?: Set<string>, masse?: Set<string>, reglesFranck?: Record<string, any> }} [o] */
-export const ignorerVeille = (m, { newsletters = new Set(), masse = new Set(), reglesFranck = {} } = {}) =>
-  estPub(m) || estConnexion(m) || newsletters.has(m.id) || masse.has(m.id) || enMasse(m) || reglesFranck[adr(m).toLowerCase()] === true;
+/** @param {any} m @param {{ newsletters?: Set<string>, masse?: Set<string>, reglesUtilisateur?: Record<string, any> }} [o] */
+export const ignorerVeille = (m, { newsletters = new Set(), masse = new Set(), reglesUtilisateur = {} } = {}) =>
+  estPub(m) || estConnexion(m) || newsletters.has(m.id) || masse.has(m.id) || enMasse(m) || reglesUtilisateur[adr(m).toLowerCase()] === true;
 // ---------- Règles des mails : fichier unique OneDrive « passages/mails.md » (décision du 04/11) ----------
 // Les sections « (lu par le code) » remplacent les listes ci-dessus ; si le fichier ne se lit pas, on garde les listes du code.
 const FICHIER_REGLES = `/me/drive/root:/${dossierProfil('reglesMails')}:/content`; // 07/12 (T13) : config/profil.json
@@ -267,9 +267,9 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   let pubs = 0;
   const PUB = await dossierNom(j.at, SANS, 'Pub'); // sans ce dossier : la pub reste dans la boîte (jamais de corbeille)
   // règles permanentes données par Franck à la revue du dimanche : { adresse: true = ranger, false = garder }
-  let reglesFranck = {};
-  if (coeurActif()) { try { const { coeur } = await import('./_coeur/index.js'); reglesFranck = await (await import('./_coeur/revue.js')).reglesExpediteurs(coeur({ qui: 'tri' }).base); } catch (e) { console.warn('règles expéditeurs', e.message); } }
-  const regleOutlook = await tenirRegleOutlook(L.etat.rt, [...POUBELLE, ...Object.keys(reglesFranck).filter((a) => reglesFranck[a] === true)], PUB, L.etat).catch((e) => 'règle Outlook : ' + e.message);
+  let reglesUtilisateur = {};
+  if (coeurActif()) { try { const { coeur } = await import('./_coeur/index.js'); reglesUtilisateur = await (await import('./_coeur/revue.js')).reglesExpediteurs(coeur({ qui: 'tri' }).base); } catch (e) { console.warn('règles expéditeurs', e.message); } }
+  const regleOutlook = await tenirRegleOutlook(L.etat.rt, [...POUBELLE, ...Object.keys(reglesUtilisateur).filter((a) => reglesUtilisateur[a] === true)], PUB, L.etat).catch((e) => 'règle Outlook : ' + e.message);
   if (regleOutlook && regleOutlook !== 'à jour') console.log('règle Outlook sans intérêt :', regleOutlook);
   // Dans la journée : pubs + mails traités (drapeau terminé). La nuit : tout ce qui n'est pas À TRAITER sort de la Réception (décision du 05/11).
   const ranger = nuit;
@@ -288,7 +288,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   const newsletters = new Set();
   // seulement les non lus (un mail lu part déjà au passage suivant), 20 au plus, tous en même temps
   const masse = new Set(); // 03/12 soir : non lus envoyés en masse (lien de désabonnement), pour ranger les pubs évidentes non lues
-  const candidats = inbox.filter((m) => !m.isRead && !(m.flag && m.flag.flagStatus === 'flagged') && !estPub(m) && !estConnexion(m) && !(adr(m).toLowerCase() in reglesFranck)
+  const candidats = inbox.filter((m) => !m.isRead && !(m.flag && m.flag.flagStatus === 'flagged') && !estPub(m) && !estConnexion(m) && !(adr(m).toLowerCase() in reglesUtilisateur)
     && debut - new Date(m.receivedDateTime).getTime() > 10 * 60 * 1000).slice(0, 20);
   {
     await Promise.all(candidats.map(async (m) => {
@@ -304,7 +304,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       const base = coeur({ qui: 'tri' }).base;
       for (const m of inbox.filter((x) => newsletters.has(x.id))) {
         const a = adr(m).toLowerCase();
-        if (a && !(a in reglesFranck)) { await base.etatEcrire('regle-mail:' + a, { ranger: true, nom: nomDe(m), le: new Date().toISOString().slice(0, 10), auto: 'newsletter' }); reglesFranck[a] = true; }
+        if (a && !(a in reglesUtilisateur)) { await base.etatEcrire('regle-mail:' + a, { ranger: true, nom: nomDe(m), le: new Date().toISOString().slice(0, 10), auto: 'newsletter' }); reglesUtilisateur[a] = true; }
       }
     } catch (e) { console.warn('règles newsletters', e.message); }
   }
@@ -322,9 +322,9 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       }
       gardes++; continue;
     }
-    if (estConnexion(m) && reglesFranck[adr(m).toLowerCase()] !== false) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
+    if (estConnexion(m) && reglesUtilisateur[adr(m).toLowerCase()] !== false) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
     // 27/11 refonte (M7) : expéditeur classé « je range » par Franck à la revue du dimanche = pub connue
-    if (reglesFranck[adr(m).toLowerCase()] !== false && (estPub(m) || reglesFranck[adr(m).toLowerCase()] === true || newsletters.has(m.id))) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // B7 (audit 03/12) : « je garde » gagne sur pub
+    if (reglesUtilisateur[adr(m).toLowerCase()] !== false && (estPub(m) || reglesUtilisateur[adr(m).toLowerCase()] === true || newsletters.has(m.id))) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // B7 (audit 03/12) : « je garde » gagne sur pub
     // 27/11 refonte (cahier des charges M5-M6, cas SNCF) : un mail qui n'est pas une pub connue ne quitte la boîte que s'il a
     // été LU, et seulement la nuit ; un mail à suivre (drapeau) ne bouge jamais. Règle unique : api/_coeur/regles.js (peutRanger).
     // « À ranger » : rangé dès que l'IA l'a lu (Franck l'a déjà vu) ; sinon il attend dans « À ranger » le passage suivant
@@ -435,7 +435,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
         // un mail jugé pub par l'IA ne part dans « Sans intérêt » qu'une fois LU ; non lu, il reste dans la boîte.
         if (x.type === 'pub') {
           const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1);
-          if (reglesFranck[adr(m).toLowerCase()] === false) continue; // Franck a dit « je garde » : jamais rangé comme pub
+          if (reglesUtilisateur[adr(m).toLowerCase()] === false) continue; // Franck a dit « je garde » : jamais rangé comme pub
           // 03/12 soir (accord de Franck) : une pub évidente part même non lue = jugée pub par l'IA ET envoyée en masse
           // (lien de désabonnement) ET sans mot de facture, paiement, contrat, impôt… (TRANSACTIONNEL)
           const evidente = masse.has(m.id) && !TRANSACTIONNEL.test(`${m.subject || ''} ${String(m.bodyPreview || '').slice(0, 300)}`);
@@ -489,7 +489,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     const { coeur } = await import('./_coeur/index.js'); const k = coeur({ qui: 'tri' });
     const config = await import('./_config.js');
     const r = await P.veilleMails(inbox, { etatLire, etatEcrire, poser: (q) => k.poserQuestion(q), config, auj: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()),
-      ignorer: (m) => ignorerVeille(m, { newsletters, masse, reglesFranck: /** @type {any} */ (reglesFranck) }), historique: () => P.historiqueAdresses((ch) => gget(j.at, ch)),
+      ignorer: (m) => ignorerVeille(m, { newsletters, masse, reglesUtilisateur: /** @type {any} */ (reglesUtilisateur) }), historique: () => P.historiqueAdresses((ch) => gget(j.at, ch)),
       entetes: async (m) => (await gget(j.at, `/me/messages/${m.id}?$select=internetMessageHeaders`)).internetMessageHeaders || [] });
     if (r.questions || r.premier) console.log('veille expéditeurs :', JSON.stringify(r));
   } catch (e) { console.warn('veille expéditeurs', e.message); } });
@@ -554,7 +554,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     const sansRegle = [];
     for (const m of l) {
       const a = adr(m).toLowerCase();
-      if (reglesFranck[a] !== false && (estPub(m) || estConnexion(m) || reglesFranck[a] === true)) { if (PUB) { moves.push({ id: m.id, vers: PUB }); parDossier[SANS] = (parDossier[SANS] || 0) + 1; } continue; }
+      if (reglesUtilisateur[a] !== false && (estPub(m) || estConnexion(m) || reglesUtilisateur[a] === true)) { if (PUB) { moves.push({ id: m.id, vers: PUB }); parDossier[SANS] = (parDossier[SANS] || 0) + 1; } continue; }
       const r = regleDe(m);
       if (r) {
         if (!(r.nom in ids)) ids[r.nom] = await dossierNom(j.at, r.nom);

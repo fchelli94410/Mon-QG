@@ -15,15 +15,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      # nom de variable lu par le garde-fou .claude/hooks/verif-sources.sh (réglage de Claude Code, hors appli) : gardé tel quel
       METHODE_FRANCK: "1"
     steps:
       - uses: actions/checkout@v4
-      - name: Claude fait la méthode Franck
+      - name: Claude fait la méthode de recherche
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
-            Méthode Franck. Sujet : ${{ inputs.sujet }}
+            Méthode de recherche. Sujet : ${{ inputs.sujet }}
             1. Écris le besoin et les limites obligatoires.
             2. Cherche en expert, large et en entier (GitHub, Reddit, forums, doc officielle) ; ouvre les sources ; au moins 3 pistes.
             3. Choisis la meilleure face à chaque limite (3 options max si vrai choix).
@@ -37,6 +38,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: resultat-methode-franck
+          name: resultat-methode-recherche
           path: resultat.md
           if-no-files-found: ignore
