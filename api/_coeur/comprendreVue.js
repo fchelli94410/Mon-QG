@@ -14,6 +14,7 @@ import { avantDelai } from './toutVue.js';
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 export const LIMITE_IA_MS = 6000;
+export const IDEES_MS = 2000; // C78 : contrôle de doublon d'une idée dictée
 const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const fmt = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const hh = (h) => String(h || '').replace(':', ' h ').replace(' h 00', ' h');
@@ -112,10 +113,11 @@ export async function rdvDicte(c, a, { fuseau = null, deps, copier } = {}) {
  * Déjà notée (même titre) : rien n'est écrit. Notion injoignable : gardée en tâche « Un jour », jamais une phrase perdue.
  * Renvoie { message, range? }.
  * @param {any} c @param {{ titre: string, detail?: string | null }} a
- * @param {{ idees?: (() => Promise<any[]>) | null, creer: (t: any) => Promise<any>, copier?: (t: any, quoi: string) => Promise<any> }} o
+ * @param {{ idees?: (() => Promise<any[]>) | null, creer: (t: any) => Promise<any>, copier?: (t: any, quoi: string) => Promise<any>, delai?: number }} o
  */
-export async function ideeDictee(c, a, { idees = null, creer, copier } = /** @type {any} */ ({})) {
-  const liste = idees ? await idees().catch(() => null) : null;
+export async function ideeDictee(c, a, { idees = null, creer, copier, delai = IDEES_MS } = /** @type {any} */ ({})) {
+  // lecture de toute la base : 2 s au plus ; au-delà, l'idée est créée sans contrôle de doublon (jamais d'attente)
+  const liste = idees ? await avantDelai(Promise.resolve().then(idees), delai).catch(() => null) : null;
   if (liste && liste.length) {
     const { comparer } = await import('./texte.js');
     const v = comparer(a.titre, liste);

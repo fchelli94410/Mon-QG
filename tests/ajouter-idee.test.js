@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { jourParis } from '../api/_coeur/dates.js';
-import { comprendre, valider, ideeDite } from '../api/_coeur/oral.js';
+import { comprendre, valider, ideeDite, vraiTravailClaude, DETAIL_MAX } from '../api/_coeur/oral.js';
+import { ajouterJours } from '../api/_coeur/dates.js';
+import { finRevue, commencerRevue, brancherIdees } from '../public/idees.js';
 import { comprendrePhrase, ideeDictee } from '../api/_coeur/comprendreVue.js';
 import { pucesHTML, texteRange } from '../public/ajouter.js';
 
@@ -99,4 +101,85 @@ test('I-8 : Notion injoignable → gardée en tâche « Un jour », jamais une p
   assert.equal(t.length, 1);
   assert.equal(t[0].date || null, null);
   assert.equal(r.range.genre, 'tache');
+});
+
+// Relecture de C78 (M1, M2, M3, F1, F2, F3, F5)
+test('M1 : la lecture des idées trop lente (plus de 2 s) ne bloque pas : l’idée est créée sans contrôle de doublon', async () => {
+  const c = neuf(), creees = [];
+  const t0 = Date.now();
+  const r = await ideeDictee(c, { titre: 'Un potager sur le toit', detail: null }, { idees: () => new Promise(() => {}), creer: async (t) => { creees.push(t); return { id: ID }; }, delai: 50 });
+  assert.ok(Date.now() - t0 < 1000);
+  assert.equal(creees.length, 1);
+  assert.equal(r.range.genre, 'idee');
+  const { IDEES_MS } = await import('../api/_coeur/comprendreVue.js');
+  assert.equal(IDEES_MS, 2000);
+});
+
+test('M2 : vraies demandes à Claude (verbe hors liste) gardées ; « essai Claude, ouvrir un salon de thé » rétrogradé', () => {
+  for (const d of ['Claude, regarde le devis du plombier', 'Demande à Claude de faire le point sur mes impôts', 'Claude, liste mes factures EDF', 'Claude, lis le PDF et dis-moi']) {
+    assert.equal(vraiTravailClaude(d), true, d);
+    assert.equal(valider([{ genre: 'pour_claude', demande: d }], AUJ)[0].genre, 'pour_claude', d);
+  }
+  assert.equal(vraiTravailClaude('essai Claude, ouvrir un salon de thé'), false);
+  assert.equal(vraiTravailClaude('Claude, le devis'), false); // 2 mots une fois « Claude » retiré
+  assert.equal(vraiTravailClaude('écris un mail à Paul'), true);
+  const long = 'essai Claude, ouvrir un salon de thé sur la lune avec des tables rondes et des tasses en porcelaine';
+  const v = valider([{ genre: 'pour_claude', demande: long }], AUJ)[0];
+  assert.equal(v.genre, 'tache');
+  assert.equal(v.titre.length, 60);
+  assert.equal(v.detail, long.replace(/^./, (x) => x.toUpperCase()));
+});
+
+test('F2 : séparateurs ? ! … ; « de / d’ » retiré ; « j’ai une idée géniale : potager » → Potager', () => {
+  assert.equal(ideeDite('Idée ? un salon de thé')?.titre, 'Un salon de thé');
+  assert.equal(ideeDite('Idée ! un salon de thé')?.titre, 'Un salon de thé');
+  assert.equal(ideeDite('Idée… un salon de thé')?.titre, 'Un salon de thé');
+  assert.equal(ideeDite('Idée de cadeau pour Marie')?.titre, 'Cadeau pour Marie');
+  assert.equal(ideeDite('Idée d’ouvrir un salon')?.titre, 'Ouvrir un salon');
+  assert.equal(ideeDite("j'ai une idée géniale : potager")?.titre, 'Potager');
+  assert.equal(ideeDite('Une idée folle : un potager')?.titre, 'Un potager');
+});
+
+test('F3 : « idée » écrite en lettres décomposées (e + accent) est reconnue', async () => {
+  const r = await comprendre('Ide\u0301e : un salon de the\u0301', AUJ, { ia: pasIA });
+  assert.equal(r.actions[0].genre, 'idee');
+  assert.equal(r.actions[0].titre, 'Un salon de thé');
+});
+
+test('F5 : le détail garde la phrase entière jusqu’à 1 900 caractères ; F1 : une date dite est gardée dans le détail', () => {
+  const longue = ideeDite('Idée : ' + 'mot '.repeat(600));
+  assert.equal(DETAIL_MAX, 1900);
+  assert.equal(longue.detail.length, 1900);
+  const v = valider([{ genre: 'idee', titre: 'x'.repeat(300) }], AUJ)[0];
+  assert.equal(v.titre.length, 60);
+  assert.equal(v.detail.length, 300);
+  const d = ajouterJours(AUJ, 1);
+  const r = ideeDite('Idée : fêter Noël au chalet demain', AUJ);
+  assert.equal(r.titre, 'Fêter Noël au chalet demain');
+  assert.ok(r.detail.includes(`date dite : ${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`), r.detail);
+  assert.equal(ideeDite('Idée : un salon', AUJ).detail, null);
+});
+
+test('M3 : « Changer » ouvre la revue sur cette idée seule, sans noter la revue du mois faite', () => {
+  const memoire = new Map();
+  const avant = globalThis.localStorage;
+  globalThis.localStorage = /** @type {any} */ ({ getItem: (k) => memoire.get(k) ?? null, setItem: (k, v) => memoire.set(k, v) });
+  try {
+    const racine = /** @type {any} */ ({ dataset: { aujourdhui: AUJ }, querySelector: () => null, addEventListener: () => {}, classList: { contains: () => false, add: () => {} } });
+    commencerRevue(racine, [{ id: ID, titre: 'Un salon' }], {}, { seule: true });
+    assert.equal(memoire.size, 0);
+    const toasts = [];
+    const o = { etat: { revueIdee: ID }, toast: (m) => toasts.push(m) };
+    brancherIdees(racine, o, { idees: [{ id: ID, titre: 'Un salon' }] });
+    assert.equal(o.etat.revueIdee, null);
+    assert.equal(memoire.size, 0); // la revue ouverte sur l'idée seule n'écrit pas « fait »
+    assert.deepEqual(toasts, []);
+    const r2 = { ...racine, dataset: { aujourdhui: AUJ } };
+    const o2 = { etat: { revueIdee: ID }, toast: (m) => toasts.push(m) };
+    brancherIdees(r2, o2, { idees: [] });
+    assert.match(toasts[0], /pas encore dans la liste/);
+    assert.match(finRevue(true), /data-id7-liste/);
+    commencerRevue(racine, [], {});
+    assert.ok(memoire.get('qg_idees')); // la vraie revue du mois, elle, est notée
+  } finally { globalThis.localStorage = avant; }
 });

@@ -85,18 +85,21 @@ export function carteRevue(i, reste, auj) {
     + '<button class="id7-doux" data-choix="garde">Je la garde</button><button class="id7-doux" data-choix="plus">Plus utile</button></div>'
     + '<button class="btn-texte id7-stop" data-id7-stop>Arrêter pour aujourd’hui</button></div>';
 }
-export const finRevue = () => `<div class="carte vide id7-fin"><div class="tout-fait">${ic('ok')}<b>Idées revues</b><p>Prochaine revue dans un mois.</p></div></div>`
+export const finRevue = (seule = false) => seule
+  ? `<div class="carte vide id7-fin"><div class="tout-fait">${ic('ok')}<b>C’est noté</b><p>Tes autres idées attendent la revue du mois.</p></div></div><button class="btn-large" data-id7-liste>Voir mes idées</button>`
+  : `<div class="carte vide id7-fin"><div class="tout-fait">${ic('ok')}<b>Idées revues</b><p>Prochaine revue dans un mois.</p></div></div>`
   + '<button class="btn-large" data-retour>Retour à l’accueil</button>';
 
 const DIT = { tache: 'C’est une tâche, rangée dans « Un jour »', dossier: 'C’est un dossier, « Pas encore lancé »', plus: 'Plus utile : archivée, rien n’est effacé', garde: 'Gardée. On la revoit dans un mois' };
 
 /**
  * Lance la revue dans la page (une idée à la fois).
- * @param {HTMLElement} racine la page (.idees7) @param {any[]} idees @param {any} o outils de jour.js
+ * C78 : seule = une seule idée, celle qu'on vient de dicter (« Changer » de la feuille Ajouter) : la revue du mois n'est pas notée faite.
+ * @param {HTMLElement} racine la page (.idees7) @param {any[]} idees @param {any} o outils de jour.js @param {{ seule?: boolean }} [opt]
  */
-export function commencerRevue(racine, idees, o) {
+export function commencerRevue(racine, idees, o, { seule = false } = {}) {
   const auj = racine.dataset.aujourdhui || '';
-  ecrireRevue({ fait: auj, revient: 0 });
+  if (!seule) ecrireRevue({ fait: auj, revient: 0 });
   const file = ordreRevue(idees);
   const zone = racine.querySelector('.id7-zone');
   if (!zone) return;
@@ -104,10 +107,11 @@ export function commencerRevue(racine, idees, o) {
   let verrou = 0; // relecture GRAVE 1 : un double appui ne touche jamais la carte suivante
   const montrer = () => {
     verrou = Date.now() + VERROU_MS;
-    zone.innerHTML = file.length ? carteRevue(file[0], file.length, auj) : finRevue();
+    zone.innerHTML = file.length ? carteRevue(file[0], file.length, auj) : finRevue(seule);
     const premier = zone.querySelector(file.length ? '.id7-titre' : '.tout-fait b');
     if (premier) { premier.setAttribute('tabindex', '-1'); /** @type {HTMLElement} */ (premier).focus({ preventScroll: true }); }
     zone.querySelectorAll('[data-retour]').forEach((b) => { /** @type {HTMLElement} */ (b).onclick = () => { window.scrollTo(0, 0); o.charger('jour'); }; });
+    zone.querySelectorAll('[data-id7-liste]').forEach((b) => { /** @type {HTMLElement} */ (b).onclick = () => { window.scrollTo(0, 0); o.charger('idees'); }; });
   };
   zone.onclick = (e) => {
     const t = e.target instanceof Element ? e.target : null;
@@ -144,6 +148,13 @@ export function brancherIdees(racine, o, d) {
       o.toast('D’accord, je te le repropose dans 3 jours');
     }
   });
+  // C78 : « Changer » après une idée dictée : cette idée seule, en grand, avec ses 4 choix
+  if (o.etat && o.etat.revueIdee) {
+    const id = o.etat.revueIdee; o.etat.revueIdee = null;
+    const i = d && Array.isArray(d.idees) ? d.idees.find((x) => x && x.id === id) : null;
+    if (i) { commencerRevue(racine, [i], o, { seule: true }); return; }
+    o.toast('Ton idée n’est pas encore dans la liste : réessaie dans un instant');
+  }
   if (o.etat && o.etat.revueDemandee) { o.etat.revueDemandee = false; if (d && Array.isArray(d.idees) && d.idees.length) commencerRevue(racine, d.idees, o); }
 }
 

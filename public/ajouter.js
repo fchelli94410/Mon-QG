@@ -130,9 +130,10 @@ export function ouvrirAjouter(o) {
     if (r.horsligne) { o.toast('Pas de réseau : je le rangerai dès le retour du réseau'); return; }
     await o.charger();
     const x = Array.isArray(r.range) ? r.range.find((y) => y && y.genre === 'tache' && y.id) : null;
-    const idee = Array.isArray(r.range) && r.range[0] && r.range[0].genre === 'idee';
-    // Q4 : Changer ouvre la fiche de la tâche rangée ; C78 : l'idée, la page Idées (en faire une tâche, un dossier…) ; Q5 : rien à annuler sur un rendez-vous
-    const changer = idee ? () => o.charger('idees') : x ? () => o.ouvrirFiche(x.id) : null;
+    const idee = Array.isArray(r.range) && r.range[0] && r.range[0].genre === 'idee' ? r.range[0] : null;
+    // Q4 : Changer ouvre la fiche de la tâche rangée ; C78 : l'idée s'ouvre en grand dans la revue (tâche, dossier, je la garde,
+    // plus utile ; public/idees.js) ; Q5 : rien à annuler sur un rendez-vous
+    const changer = idee ? () => { if (o.etat) o.etat.revueIdee = idee.notion_id || null; window.scrollTo(0, 0); o.charger('idees'); } : x ? () => o.ouvrirFiche(x.id) : null;
     o.toast(texteRange(r), changer, { duree: DUREE_RANGE, bouton: 'Changer' });
   };
   ok.onclick = valider;
