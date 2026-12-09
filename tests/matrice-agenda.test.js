@@ -14,7 +14,7 @@ const existe = (f) => existsSync(new URL(`../${f}`, import.meta.url)) && statSyn
 test('matrice agenda : mêmes numéros que le cahier des charges, chacun une fois', () => {
   const cdc = lire('docs/CAHIER-DES-CHARGES-AGENDA.md').split(/\r?\n/)
     .filter((l) => /^\| [A-Z]+\d+ \|/.test(l) && l.split('|').length >= 11).map((l) => l.split('|')[1].trim());
-  assert.equal(cdc.length, 97, 'les 97 exigences du cahier sont lues (DC04 : ECR8 à ECR12 ; DC06 : ECR13, ECR14 ; DC07 : ECR15 à ECR20, AGE5 ; DC08 : IDE1 ; 09/12 : MAI4, MAI5)');
+  assert.equal(cdc.length, 137, 'les 137 exigences du cahier sont lues (DC04 : ECR8 à ECR12 ; DC06 : ECR13, ECR14 ; DC07 : ECR15 à ECR20, AGE5 ; DC08 : IDE1 ; 09/12 : MAI4, MAI5 ; DC09 : ECR21 à ECR42, TAC11 à TAC13 ; DC10 : AGE6 à AGE17 ; découpe de TAC8 : TAC14 à TAC16)');
   assert.equal(new Set(lignes.map((l) => l[0])).size, lignes.length, 'numéro en double');
   assert.deepEqual(lignes.map((l) => l[0]).sort(), [...cdc].sort());
 });
@@ -43,9 +43,9 @@ test('matrice agenda : « fait » = au moins un test et un fichier de code ; sin
   }
 });
 
-// relecture du 07/12 : une ligne « fait » de la refonte (REL, SEC, QUE, IND) cite un test qui nomme l'exigence, pas un test quelconque
+// relecture du 07/12 : une ligne « fait » de la refonte (REL, SEC, QUE, IND ; TAC, ECR, AGE depuis la 2e relecture de DC09) cite un test qui nomme l'exigence, pas un test quelconque
 test('matrice agenda : une exigence « fait » de la refonte a un test cité qui porte son numéro', () => {
-  for (const l of lignes.filter((x) => x[2] === 'fait' && /^(REL|SEC|QUE|IND)\d+$/.test(x[0]))) {
+  for (const l of lignes.filter((x) => x[2] === 'fait' && /^(REL|SEC|QUE|IND|TAC|ECR|AGE)\d+$/.test(x[0]))) {
     assert.ok(liste(l[3]).some((f) => new RegExp(`\\b${l[0]}\\b`).test(lire(f))), `${l[0]} : aucun test cité ne nomme l'exigence`);
   }
 });

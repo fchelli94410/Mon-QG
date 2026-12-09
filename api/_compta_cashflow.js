@@ -28,7 +28,7 @@ const UI = /** @type {any} */ (globalThis).ComptaUI;
 const p2 = (n) => String(n).padStart(2, '0');
 const enCentimes = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.round(n * 100) : null; };
 
-/** D72 : mois couverts par les relevés lus, compte par compte. @param {any[]} releves @returns {Map<string, Set<string>>} */
+/** D73 : mois couverts par les relevés lus, compte par compte. @param {any[]} releves @returns {Map<string, Set<string>>} */
 function moisLusParCompte(releves) {
   const out = new Map();
   for (const c of couvertureDesReleves(releves)) {
@@ -74,7 +74,7 @@ function pretsDe(cfg) {
 /** Mois rattaché à un débit de prêt : date d'échéance écrite dans le libellé (« ECH 05/01/26 », « Echéance 05/01/2026 ») si
  * lisible, sinon date du débit (relecture du 09/12, M2 : échéance débitée le 1er du mois suivant). */
 function moisDuDebit(l, an) {
-  // D72 : échéance impayée reprise plus tard (« Prelevement echeance impayee / du 05 10 ») : mois de l'échéance ; année du débit,
+  // D73 : échéance impayée reprise plus tard (« Prelevement echeance impayee / du 05 10 ») : mois de l'échéance ; année du débit,
   // ou celle d'avant si ce mois est après le mois du débit (échéance de décembre reprise en janvier)
   const imp = /impay[ée]e?s?[\s/]*du\s+(\d{2})[\s/.](\d{2})(?:[\s/.](\d{4}|\d{2}))?(?!\d)/i.exec(String(l.libelle || ''));
   if (imp && Number(imp[2]) >= 1 && Number(imp[2]) <= 12) {
@@ -113,7 +113,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     if (g.groupes <= 2 && UI.mots(t) <= 10) return { texte: t, liste: long };
     return { texte: fabrique(`${g.mois} mois`), liste: long };
   };
-  // D72 : année close, mois dont le relevé du compte est lu (pointage › releves) : plusieurs débits du même prêt = argent sorti, additionnés.
+  // D73 : année close, mois dont le relevé du compte est lu (pointage › releves) : plusieurs débits du même prêt = argent sorti, additionnés.
   // Un mois lu SANS débit reste « non lu » : le FEC 2025 du cabinet passe des échéances ces mois-là (Le Havre juin-juillet, Courbevoie
   // juillet-décembre) : payées depuis un autre compte, jamais un 0 supposé.
   const relLus = close && pointage && Array.isArray(pointage.releves) ? moisLusParCompte(pointage.releves) : null;
@@ -184,7 +184,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       const debut = p.debut ? String(p.debut) : null, fin = p.fin ? String(p.fin) : null;
       const attendu = (m) => { const k = `${an}-${p2(m)}`; return (!debut || k >= debut) && (!fin || k <= fin); };
       const lus = (lignesBanque || []).filter((l) => l && l.sens !== 'credit' && l.compte === p.compte && p.libelle.test(String(l.libelle || '')));
-      // Relecture D72 (M7) : un débit rejeté puis représenté laisse un crédit (rejet, impayé) : plusieurs débits ce mois-là ne
+      // Relecture D73 (M7) : un débit rejeté puis représenté laisse un crédit (rejet, impayé) : plusieurs débits ce mois-là ne
       // s'additionnent alors jamais sans contrôle (« à vérifier », comme en année ouverte)
       const rejets = (lignesBanque || []).filter((l) => l && l.sens === 'credit' && l.compte === p.compte && (p.libelle.test(String(l.libelle || '')) || /rejet|impay/i.test(String(l.libelle || ''))));
       let total = 0, attendus = 0, absents = 0;

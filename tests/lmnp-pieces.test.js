@@ -312,8 +312,8 @@ test('G-a : compte illisible du grand livre du cabinet = non comparé, sans mont
   assert.ok(r.erreurs.some((/** @type {string} */ e) => /706000/.test(e)));
 });
 
-// D73 (09/12/2026, Franck « il ne doit plus y avoir d'écarts ») : tests écrits avant le code.
-test('D73 : sans FEC de l’an dernier, les à-nouveaux sont repris du journal AN du FEC de l’année du cabinet (soldes d’ouverture lus)', () => {
+// D74 (09/12/2026, Franck « il ne doit plus y avoir d'écarts ») : tests écrits avant le code.
+test('D74 : sans FEC de l’an dernier, les à-nouveaux sont repris du journal AN du FEC de l’année du cabinet (soldes d’ouverture lus)', () => {
   const ch = chiffres2026();
   const e = ecrituresLMNP({ ch, amortissements: AMORT, an: 2025, ouverture: null, ouvertureAN: FEC25, reglesLigne: REGLES });
   const an = e.ecritures.find((x) => x.journal === 'AN');
@@ -330,7 +330,7 @@ test('D73 : sans FEC de l’an dernier, les à-nouveaux sont repris du journal A
   assert.match(e2.ecritures.find((x) => x.journal === 'AN').lib, /soldes du FEC 2025/);
 });
 
-test('D73 : déficit du registre sans année, réparti par année d’origine lue (config deficitsParOrigine) : cases 5GE / 5GF ; total différent = rien réparti', () => {
+test('D74 : déficit du registre sans année, réparti par année d’origine lue (config deficitsParOrigine) : cases 5GE / 5GF ; total différent = rien réparti', () => {
   const liasse = { d2042: { '5NA': 0, '5NY': 0 } };
   const ch = { fiscal: { deficitsParAn: { debut: [{ an: null, montant: 2193700 }] } } };
   const orig = { repartition: { 2019: 14219, 2020: 7718 }, source: 'mail du cabinet' };
@@ -343,7 +343,7 @@ test('D73 : déficit du registre sans année, réparti par année d’origine lu
   assert.ok(LMNP.deficitsParOrigine && LMNP.deficitsParOrigine['2025'] && /Soubise|corrective/i.test(LMNP.deficitsParOrigine['2025'].source));
 });
 
-test('D73 : année close : écart d’un compte rapproché ligne à ligne avec les écritures du cabinet (version du cabinet retenue, chaque ligne nommée) ; année ouverte : à expliquer', () => {
+test('D74 : année close : écart d’un compte rapproché ligne à ligne avec les écritures du cabinet (version du cabinet retenue, chaque ligne nommée) ; année ouverte : à expliquer', () => {
   const nous = { comptes: { '614000': { lib: 'CHARGES', debit: 15000, credit: 0 }, '108000': { lib: 'EXPL', debit: 0, credit: 15000 } } };
   const cab = { comptes: { '614000': { lib: 'CHARGES', debit: 10000 + 3000 + 2500, credit: 0 }, '108000': { lib: 'EXPL', debit: 0, credit: 15000 } } };
   const ecritures = [{ journal: 'AC', lignes: [{ compte: '614000', debit: 10000, credit: 0 }] }, { journal: 'AC', lib: 'Appel travaux toiture', lignes: [{ compte: '614000', debit: 5000, credit: 0 }] }];
@@ -356,7 +356,7 @@ test('D73 : année close : écart d’un compte rapproché ligne à ligne avec l
   assert.match(l.raison, /REAFFECT PART PRIVE/); assert.match(l.raison, /AUTRE/); assert.match(l.raison, /Appel travaux toiture/);
   const o = comparerFEC(nous, cab, { an: 2025, close: false, ecritures, detailCabinet });
   assert.equal(o.lignes.find((x) => x.compte === '614000').etat, 'a_expliquer');
-  // relecture D73 (G1) : plus de 6 lignes différentes sur un compte = registre à revoir, jamais « vert »
+  // relecture D74 (G1) : plus de 6 lignes différentes sur un compte = registre à revoir, jamais « vert »
   const beaucoup = Array.from({ length: 7 }, (_, i) => ({ journal: 'OD', date: '20251231', compte: '614000', lib: `X${i}`, debit: 100 + i, credit: 0 }));
   const cab2 = { comptes: { '614000': { lib: 'CHARGES', debit: 15000 + beaucoup.reduce((t, x) => t + x.debit, 0) - 5000, credit: 0 } } };
   const t = comparerFEC({ comptes: { '614000': nous.comptes['614000'] } }, cab2, { an: 2025, close: true, ecritures, detailCabinet: [detailCabinet[0], ...beaucoup] });
@@ -368,7 +368,7 @@ test('D73 : année close : écart d’un compte rapproché ligne à ligne avec l
   assert.equal(u.lignes.find((x) => x.compte === '614000').etat, 'a_expliquer');
 });
 
-test('D73 : année close : case de la liasse dont l’écart est celui des comptes du FEC rapprochés (même ligne) = expliquée ; sinon reste à expliquer', () => {
+test('D74 : année close : case de la liasse dont l’écart est celui des comptes du FEC rapprochés (même ligne) = expliquée ; sinon reste à expliquer', () => {
   const fec = { lignes: [{ compte: '614000', ecart: 8000, etat: 'explique' }, { compte: '615200', ecart: -2000, etat: 'explique' }, { compte: '706200', ecart: 3650, etat: 'explique' }, { compte: '661100', ecart: -100, etat: 'a_expliquer' }] };
   const li = { lignes: [{ case: 'b.242', ecart: 6000, etat: 'a_expliquer' }, { case: 'b.218', ecart: -3650, etat: 'a_expliquer' }, { case: 'b.294', ecart: -100, etat: 'a_expliquer' }, { case: 'b.244', ecart: 999, etat: 'a_expliquer' }, { case: 'a.120', ecart: null, nous: null, etat: 'a_expliquer' }], resume: {} };
   const r = expliquerLiasseParFEC(li, fec, [{ prefixe: '661', ligne: 294 }, { prefixe: '63', ligne: 244 }, { prefixe: '6', ligne: 242 }]);
@@ -378,12 +378,12 @@ test('D73 : année close : case de la liasse dont l’écart est celui des compt
   assert.equal(e('b.244'), 'a_expliquer', 'aucun compte du FEC ne porte cet écart');
   assert.equal(e('a.120'), 'non_compare', 'case du bilan que le registre ne calcule pas');
   assert.equal(r.resume.expliques, 2);
-  // relecture D73 (M4) : l'état 39 C n'est jamais expliqué par le FEC (dépend du plafond d'amortissement)
+  // relecture D74 (M4) : l'état 39 C n'est jamais expliqué par le FEC (dépend du plafond d'amortissement)
   const r39 = expliquerLiasseParFEC({ lignes: [{ case: 'e39C.C', ecart: -3650, etat: 'a_expliquer' }] }, { lignes: [{ compte: '706200', ecart: 3650, etat: 'explique' }] }, []);
   assert.equal(r39.lignes[0].etat, 'a_expliquer');
 });
 
-test('D74 : registre brut servi pour une année close seulement (copie du test bloquant)', async () => {
+test('D75 : registre brut servi pour une année close seulement (copie du test bloquant)', async () => {
   const deps = { at: 'j', auj: '2026-12-09', lmnp: { aujourdhuiParis: () => '2026-12-09', registreChemin: (/** @type {number} */ a) => `r${a}.xlsx` },
     onglet: async (/** @type {any} */ _a, /** @type {string} */ _c, /** @type {string} */ o) => (o === 'Bilan N' ? [] : [{ o }]), config: { LMNP: { ...LMNP, anneesCloses: { 2025: '2026-05-29' } }, PERSO: {} } };
   const envoye = [];

@@ -53,7 +53,8 @@ test('ECR2 : l’accueil défile (maquette v4) : en-tête, carte de la journée,
   }
   const css = lire('public/v4.css');
   assert.match(css, /html:has\(body\.v4\) \{[^}]*font-size: 17px/, '08/12 (décision de l’utilisateur) : base fixe 17 px ; le grand texte vient du réglage de l’appli');
-  assert.match(css, /@media \(max-width: 1099px\) \{ body\.v4 \.onglets \{ display: none; \} \}/, 'pas d’onglets sur l’accueil du téléphone');
+  assert.match(css, /@media \(max-width: 1099px\) \{ body\.v4\.v-jour \.onglets \{ display: none; \} \}/, 'pas d’onglets sur l’accueil du téléphone');
+  assert.doesNotMatch(css, /body\.v4 \.onglets \{ display: none/, 'C96 (ECR16) : les autres pages du téléphone gardent les onglets');
   assert.match(lire('public/jour.css'), /body\.v-jour \.onglets \{ display: none; \}/);
   for (const sel of ['\\.a4 \\.a-ligne', '\\.a4 \\.ligne-bleue', '\\.a4 \\.plus-info']) {
     const r = new RegExp(`${sel} \\{[^}]*min-height: (\\d+)px`).exec(css);

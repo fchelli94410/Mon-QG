@@ -106,7 +106,7 @@ export function ecrituresLMNP({ ch, amortissements = [], an, plan = PLAN, ouvert
     erreurs.push(...o.erreurs);
     if (o.ecriture.lignes.length) brutes.push({ ...o.ecriture, journal: 'AN', journalLib: jl('AN'), piece: `AN${an}`, lib: `A-nouveaux ${an} (soldes du FEC ${an - 1}, résultat ${an - 1} au compte de l'exploitant)` });
   } else if (ouvertureAN && ouvertureAN.comptes && Object.values(ouvertureAN.comptes).some((/** @type {any} */ v) => v.ouverture && (v.ouverture.debit || v.ouverture.credit))) {
-    // D73 : FEC N-1 absent : soldes d'ouverture LUS dans le journal d'à-nouveaux (AN) du FEC de l'année tenu par le cabinet
+    // D74 : FEC N-1 absent : soldes d'ouverture LUS dans le journal d'à-nouveaux (AN) du FEC de l'année tenu par le cabinet
     const bal = Object.entries(ouvertureAN.comptes).filter(([, v]) => /** @type {any} */ (v).ouverture && (/** @type {any} */ (v).ouverture.debit || /** @type {any} */ (v).ouverture.credit))
       .map(([num, v]) => ({ num, lib: /** @type {any} */ (v).lib, solde: (/** @type {any} */ (v).ouverture.debit - /** @type {any} */ (v).ouverture.credit) / 100 }));
     const o = aNouveaux(bal, { an, decision: { reste: EX.compte } });
@@ -264,7 +264,7 @@ export function comparerFEC({ comptes: nous = {} } = {}, cabinet, { an, plan = P
     const r = regles.find((/** @type {any} */ x) => x.prefixe !== '108' && l.compte.startsWith(x.prefixe));
     if (r) { l.etat = 'non_compare'; l.raison = `non comparé (non tenu par le registre) : ${r.raison}`; l.source = 'config/plan-comptable-lmnp.json › nonTenus'; }
   }
-  // D73 (Franck, 09/12/2026 : « on a tout validé avec Fideliance », « oui fais-le » = registre aligné sur le cabinet avec trace) :
+  // D74 (Franck, 09/12/2026 : « on a tout validé avec Fideliance », « oui fais-le » = registre aligné sur le cabinet avec trace) :
   // année close, la version du cabinet est la version validée. Écart restant d'un compte = rapprochement ligne à ligne entre les
   // écritures produites depuis le registre et celles du FEC du cabinet (même montant au centime = même opération) ; les lignes qui
   // restent de chaque côté sont TOUTES nommées (libellé, montant, lues) : « version du cabinet retenue », jamais un écart muet.
@@ -295,7 +295,7 @@ export function comparerFEC({ comptes: nous = {} } = {}, cabinet, { an, plan = P
     totaux: { produits: { nous: produitDe(nous), cabinet: cabinet.produits }, resultat: { nous: produitDe(nous) - chargesDe(nous), cabinet: cabinet.resultatComptable } } };
 }
 
-/** D73 : lignes d'un compte, hors à-nouveaux, montant signé (débit − crédit) ; les paires de même montant sont retirées.
+/** D74 : lignes d'un compte, hors à-nouveaux, montant signé (débit − crédit) ; les paires de même montant sont retirées.
  * @param {string} compte @param {any[]} ecritures écritures produites @param {any[]} detail lignes du FEC du cabinet (parseFEC details) */
 function rapprocher(compte, ecritures, detail) {
   const nous = ecritures.filter((e) => e.journal !== 'AN').flatMap((e) => (e.lignes || []).filter((x) => x.compte === compte).map((x) => ({ lib: String(x.lib || e.lib || ''), montant: x.debit - x.credit })));
@@ -308,7 +308,7 @@ function rapprocher(compte, ecritures, detail) {
 const MAX_LIGNES = 6; // lignes différentes nommées au plus par compte (au-delà : à expliquer)
 const nommer = (/** @type {{ lib: string, montant: number }[]} */ L) => L.map((x) => `${x.lib || 'sans libellé'} ${eur(x.montant)}`).join(', ');
 
-/** D73 : année close : case de la liasse 2033-B dont l'écart est exactement (à 5 € près, D70) la somme des écarts des comptes du FEC
+/** D74 : année close : case de la liasse 2033-B dont l'écart est exactement (à 5 € près, D70) la somme des écarts des comptes du FEC
  * de la même ligne, tous expliqués par le rapprochement = expliquée ; case du bilan que le registre ne calcule pas = non comparée.
  * Comptes → lignes : 7 → 218 (et 232) ; 6 → reglesLigne (661 → 294, 63 → 244, 6 → 242) ; 681 → 254. Totaux : 264, 270, 310, 318 (39 C jamais : dépend du plafond d'amortissement).
  * @param {any} li comparaison de la liasse @param {any} fec comparaison du FEC @param {{ prefixe: string, ligne: number }[]} reglesLigne */
@@ -390,7 +390,7 @@ export function cases2042(liasse, ch, an, origine = null) {
   return out;
 }
 
-/** D73 : déficits passés du registre ; ceux SANS année d'origine sont répartis par année seulement si une répartition LUE
+/** D74 : déficits passés du registre ; ceux SANS année d'origine sont répartis par année seulement si une répartition LUE
  * (config/lmnp.json › deficitsParOrigine[an] : { repartition: { année: euros }, source }) a exactement le même total ; sinon inchangés.
  * @param {any} ch @param {any} origine @returns {{ an: number|null, montant: number }[]} */
 export function deficitsAvecOrigine(ch, origine) {
@@ -509,7 +509,7 @@ export function construirePieces({ ch, amortissements = [], an, auj, fecPrec = n
     liasse: li ? comparerLiasse(li, plaquettes, an) : { sansDocument: true, message: 'Liasse non produite : registre illisible', lignes: [], resume: { egaux: 0, expliques: 0, aExpliquer: 0, nonCompares: 0 } },
     d2042: c42 ? comparer2042(c42, c2042) : { sansDocument: true, message: '2042 C PRO non produite : liasse absente', lignes: [], resume: { egaux: 0, expliques: 0, aExpliquer: 0, nonCompares: 0 } }
   };
-  // D73 : année close : liasse expliquée par le rapprochement du FEC ; grand livre du cabinet = même écart que le FEC du cabinet
+  // D74 : année close : liasse expliquée par le rapprochement du FEC ; grand livre du cabinet = même écart que le FEC du cabinet
   // sur le même compte (FEC et grand livre « après modifs » recoupés par L14) : même explication
   if (close) {
     comparaison.liasse = expliquerLiasseParFEC(comparaison.liasse, comparaison.fec, reglesLigne);
@@ -564,7 +564,7 @@ export async function opPiece(s, q, res, send, deps = {}) {
   const at = deps.at !== undefined ? deps.at : await (await import('./_tri.js')).jetonServeur('Files.Read.All offline_access');
   if (!at) return send(res, 503, { erreur: 'Connexion OneDrive indisponible : reconnecte Outlook dans Mon QG.' });
   try {
-    // D74 : année CLOSE seulement : onglets bruts du registre (lecture seule), copiés une fois dans tests/donnees pour le test
+    // D75 : année CLOSE seulement : onglets bruts du registre (lecture seule), copiés une fois dans tests/donnees pour le test
     // bloquant « comparaison 2025 verte » (registre figé après clôture ; même format que tests/registre-2026.json)
     if (doc === 'registre') {
       if (!(cfg.LMNP.anneesCloses || {})[an]) return send(res, 409, { erreur: `registre brut servi pour une année close seulement (${an} ouverte)` });

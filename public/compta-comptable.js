@@ -70,7 +70,7 @@
   function piecesHtml(p, c, ui) {
     if (!p) return '';
     let h = ui.H('Pièces de l’année', ui.esc(p.texte || ''));
-    // D73 : année close, documents définitifs du cabinet (bilan et liasse corrigés, déclaration) en tête ; sans lien = où le trouver
+    // D74 : année close, documents définitifs du cabinet (bilan et liasse corrigés, déclaration) en tête ; sans lien = où le trouver
     if ((p.cabinet || []).length) h += '<div class="card">' + p.cabinet.map((x) => `<div class="row"><span class="ti">${ui.ic('doc')}</span><div>${x.lien ? `<a class="t" href="${ui.esc(x.lien)}" target="_blank" rel="noopener">${ui.esc(x.titre)}</a>` : `<span class="t">${ui.esc(x.titre)}</span>`}<div class="s">${ui.esc(x.format)} · du cabinet</div></div></div>`).join('') + '</div>';
     if (p.aucune || !(p.liens || []).length) return h + '<div class="card pad"><div class="s">Aucun mois fini : pas encore de pièce.</div></div>';
     h += '<div class="card">' + p.liens.map((x) => `<div class="row"><span class="ti">${ui.ic('doc')}</span><div><a class="t" href="${ui.esc(x.lien)}" download>${ui.esc(x.titre)}</a><div class="s">${ui.esc(x.format)}</div></div></div>`).join('') + '</div>';

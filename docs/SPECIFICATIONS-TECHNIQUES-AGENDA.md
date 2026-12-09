@@ -5,6 +5,8 @@
 | 0.2 | 07/12/2026 | relue deux fois : 0 GRAVE | — | — |
 | 1.0 | 07/12/2026 | **validée par Franck** (« Validé » ; choix A+ du § 3 et 3 suppressions du § 10 accordés) | parties techniques de l'ancien cahier des charges (`docs/archives/CAHIER-DES-CHARGES.md` § 5, 6, 7) | — |
 | 1.1 | 07/12/2026 | DC01 : § 14 « Appli indépendante » ajouté, lot 1a complété ; **validée par Franck le 07/12/2026** (« Validé ») | v1.0 | — |
+| 1.2 | 09/12/2026 | DC09 et DC10 (cahier v1.7) : § 15 ajouté (vue des 8 jours, ordre, gestes ; préparation des rendez-vous dans Outlook, avec la règle de la donnée d'entrée vérifiée dans le code) | v1.1 | — |
+| 1.3 | 09/12/2026 | relecture de DC09 et DC10 : § 15.2 complété (occurrences seulement, `If-Match`, trace « déjà écrit », rubriques ouvertes, preuve d'usage du droit Outlook) | v1.2 | — |
 
 Cadre : `docs/SPECIFICATIONS-AGENDA.md` v1.0 (le « quoi », validé le 07/12/2026). Ici : **où vivent les données, quel
 fichier calcule quoi, quel robot tourne quand, comment les interdits sont tenus**. Chaque paragraphe cite ce qu'il
@@ -325,3 +327,66 @@ Aucun mot de passe écrit ni montré ; jamais Gmail ni Google Drive (SEC2).
   l'organisation tourne sans erreur et n'affiche rien de Franck.
 - Les fichiers compta ne sont pas concernés ici (hors périmètre) ; le même travail leur revient dans leur propre
   discussion.
+
+## 15. Vue des 8 jours et préparation des rendez-vous (DC09, DC10 ; ECR21 à ECR42, TAC11 à TAC16, AGE6 à AGE17)
+
+**À faire**, après les lots 5 et 6 ; relevé du code fait le 09/12/2026 sur `origin/main`.
+
+### 15.1 Vue des 8 jours (DC09)
+
+- **Aucune fonction Vercel nouvelle** (12 au plus, déjà 12) : le Résumé et les 8 jours sont une vue de plus de la route
+  existante (vue jour du cœur, `api/_coeur/api.js`, servie par `api/home.js`), calculée par le serveur pour J à J+7 au
+  jour de Paris (AGE5). Les nombres par période (ECR21) sont comptés par le serveur ; une source absente rend « ? »
+  (champ `manque`, comme ECR11).
+- **Écritures** : seulement par `api/_cascade.js` (règle DOMINOS) : nouvelle date d'une tâche par `modifierItem`, date
+  de relance par `changerRelance`, Archivé par `modifierItem` ; jamais d'écriture directe dans Notion. Le geste montre
+  son résultat tout de suite ; la mémoire « en vol » (`public/etat.js`) garde le geste jusqu'à la réponse ; hors ligne,
+  il part au retour du réseau (ECR20).
+- **Ordre (TAC12, TAC13)** : l'ordre à la main réutilise le champ `ordre` du cœur (`docs/schema-coeur.sql`,
+  `ordonnerTache` dans `api/_coeur/index.js`). **Champs à ajouter** au cœur : `priorite` (haute, normale, basse) et
+  `duree_min` (nombre entier), remplis à la création par le rangement (`api/_coeur/` ; modèle d'IA déjà en place :
+  Gemini gratuit, relais Claude par l'abonnement, MAI4, C77 ; 0 € de plus) ; absents : règle de TAC8. Aucun robot
+  n'écrit `ordre`.
+- **Écran** : fichiers `public/` nouveaux (vue des 8 jours et sa feuille de style), avec le `?v=` et la VERSION de
+  `sw.js` montés à la mise en ligne (`CLAUDE.md` du projet). Défilement natif (`scroll-snap`) ; glisser par les
+  événements de pointeur (souris et doigt), sans bibliothèque.
+- **Fiche (ECR27)** : chaque information est rendue avec sa source par le serveur (`{ texte, source }`) ; une rubrique
+  sans information n'est pas envoyée à l'écran. Sources : `api/_chercher.js` (Outlook, OneDrive, Notion), mémoire
+  (`api/_souvenirs.js`), inventaire des documents (D2, âge lu par `api/_coeur/inventaireDocs.js`, DON2).
+
+### 15.2 Préparation d'un rendez-vous dans Outlook (DC10)
+
+- **Droits Microsoft Graph : rien de nouveau.** `Calendars.ReadWrite` est déjà demandé à la connexion
+  (`MS_LOGIN_SCOPE`, `api/_ms.js:15`) et déjà pris par le serveur (`jetonServeur('Calendars.ReadWrite offline_access')`,
+  `api/_rappels.js:37`, `api/_coeur/api.js:59`) ; Mon QG écrit déjà dans les rendez-vous (`PATCH /me/events/{id}` :
+  `api/_rappels.js:57`, `api/_rdvmail.js:179`, `:210`) et pose déjà un texte dans le corps d'un rendez-vous qu'il crée
+  (`api/_rdvmail.js:247`). Aucune reconnexion d'Outlook n'est demandée à Franck. Preuve que le droit est accordé, et pas seulement demandé : le `PATCH` d'`api/_rappels.js:57`, à vérifier dans les journaux Vercel (« à faire » n° 3 du `CLAUDE.md` du projet).
+- **Qui écrit** : un module nouveau (proposé : `api/_coeur/rdvPreparation.js`), lancé au passage du tri (7 par jour,
+  G58), pour les rendez-vous de J à J+7 lus par `calendarView` (comme `getMsEvents`, `api/_ms.js:120`, avec en plus
+  `body`, `location`, `attendees`, `isOrganizer`, `type`) ; **seulement les occurrences et les rendez-vous simples, jamais le
+  `seriesMaster` d'une série** (AGE17) ; écrire sur une occurrence crée une exception dans la série Outlook, et c'est accepté.
+- **Comment, sans rien effacer (AGE7)** : 1) relire le rendez-vous juste avant d'écrire ; 2) s'il a d'autres invités, ne rien
+  écrire dans Outlook (garde `sansInvites` d'`api/_rdvmail.js`) : la préparation est gardée dans le cœur (`qg_etat`,
+  clé du rendez-vous) et rendue par la vue des 8 jours pour le lien « Préparé par Claude » (C95) ; 3) Graph remplace le corps entier : le texte de Franck est recopié
+  **tel quel**, seul le bloc entre les repères est ajouté ou remplacé ; repères absents mais texte « Préparé par Claude »
+  présent (bloc touché par Franck) : rien n'est écrit ; 4) bloc identique : rien n'est écrit ; 5) envoyer l'`@odata.etag` lu dans `If-Match` (AGE15) : refus pour version changée = relire et réessayer **une seule fois**, sinon rien n'est écrit (retenté au passage suivant) ; Graph qui n'accepte pas `If-Match` : rien n'est écrit, l'essai réel le dit ; 5 bis) **trace « déjà écrit »** gardée dans le cœur (`qg_etat`, clé du rendez-vous et date) : bloc absent alors que la trace existe = effacé par Franck, plus jamais réécrit (AGE16) ; id changé (rendez-vous déplacé vers un autre calendrier) : trace perdue, le bloc est retrouvé par son repère dans `body` et n'est jamais doublé ; 6) jamais de `DELETE` (le test des interdits, `tests/interdits.test.js`, est étendu).
+  Corps en HTML ou en texte : le bloc est ajouté dans le même format, à la fin (avant `</body>` en HTML).
+- **Essai réel obligatoire (recette)** : le bloc se lit dans Outlook du PC et dans Calendrier de l'iPhone (compte Outlook
+  synchronisé), avec ses retours à la ligne.
+
+**Règle de la donnée d'entrée, information par information (vérifié dans le code le 09/12/2026)**
+
+| Information | D'où elle vient | Qui la récupère, comment | La source existe ? | Si elle manque |
+|---|---|---|---|---|
+| Adresse | lieu du rendez-vous (`location`) ; sinon le mail de confirmation (site de rendez-vous, cabinet) | lieu : Graph, déjà lu par `toEvent` (`api/_ms.js:117`, champ `lieu`) ; mail : `searchMails` (`api/_ms.js:215`), `api/_chercher.js`, mémoire | oui (lieu lu depuis le lot 4 ; mails dans la mémoire, GAR10) | rubrique absente ; pas de Trajet non plus |
+| Trajet | l'adresse ci-dessus | lien d'itinéraire construit par le module (aucun appel réseau) | lien : oui, gratuit. **Durée : aucun outil dans le code** (relevé du 09/12 : rien dans `api/` ni `config/` ; pas d'adresse de départ dans les réglages) | pas d'adresse : rubrique absente ; durée : jamais écrite sans choix de Franck |
+| Quoi apporter | mail de l'organisateur ou du site de rendez-vous ; note de Franck (fiche, dossier) ; documents rangés | `api/_chercher.js` (Outlook, OneDrive, Notion), mémoire ; le modèle d'IA ne fait que **relever** ce qui est écrit, avec la phrase de la source | oui | rubrique absente |
+| Dernier échange | dernier mail reçu ou envoyé avec l'organisateur, un invité ou la même société | `searchMails` (`api/_ms.js:215`), mémoire | oui | rubrique absente |
+| Autres rubriques utiles pour CE rendez-vous (AGE10 ; ex. du dentiste : cabinet, téléphone, dernier rendez-vous, mutuelle, papiers) | mails (confirmation, signature), rendez-vous passés du même nom (agenda), documents rangés (carte de mutuelle…), notes de Franck | `api/_chercher.js`, mémoire, `calendarView` sur les mois passés (`api/_ms.js:120`) ; le modèle d'IA choisit ce qui est utile et ne fait que **relever** | oui | rubrique absente |
+
+Contrôle avant d'écrire (AGE8) : chaque information doit se retrouver dans sa source (texte relu) ; sinon elle est
+jetée. **Durée du trajet (SEC3, à trancher par Franck)** : options relevées, conditions à relire le jour du choix :
+serveur de démonstration OSRM (gratuit, pas fait pour un usage suivi), openrouteservice (gratuit avec un compte et une
+clé : compte à créer par Franck), service d'itinéraire de Google (payant au-delà d'un quota) ; il faut aussi une adresse
+de départ dans `config/organisation.json` (IND1 : jamais dans le code). **C95 (chef de projet, 09/12, modifiable par
+Franck) : lien seulement, aucune durée.**

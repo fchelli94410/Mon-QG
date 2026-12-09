@@ -55,14 +55,14 @@ test('TAC8 cas 3 : puis les dates limites, de la plus proche à la plus lointain
   assert.deepEqual(ids(j), ['auj', 'demain', 'cree1', 'cree2']);
 });
 
-test('TAC8 : l’ordre à la main ne vaut que le jour où il a été donné ; les anciens ordres (1, 2, 3…) sont ignorés', () => {
+test('TAC8, TAC14 : l’ordre à la main ne vaut que le jour où il a été donné ; les anciens ordres (1, 2, 3…) sont ignorés', () => {
   const t = [tache('a', { date: '2026-11-20' }), tache('b', { date: '2026-12-01', ordre: codeOrdre('2026-12-07', 0) }), tache('c', { date: '2026-12-05', ordre: 1 })];
   assert.deepEqual(ids(maJournee({ taches: t }, JOUR)), ['a', 'b', 'c'], 'place d’hier et ancien ordre : ordre automatique');
   assert.equal(placeMain({ ordre: codeOrdre(JOUR, 2) }, JOUR), 2);
   assert.equal(placeMain({ ordre: codeOrdre(JOUR, 2) }, DEMAIN), null);
 });
 
-test('GAR2 + TAC8 : une échéance « dernier délai aujourd’hui » ou dépassée n’est jamais sortie des 3 premières par un ordre à la main', () => {
+test('GAR2 + TAC8, TAC15 : une échéance « dernier délai aujourd’hui » ou dépassée n’est jamais sortie des 3 premières par un ordre à la main', () => {
   const relances = [{ id: 'ech', statut: 'ouverte', genre: 'echeance', objet: 'Taxe inventée', prochaine: JOUR }];
   const taches = ['m1', 'm2', 'm3'].map((id, i) => tache(id, { date: JOUR, ordre: codeOrdre(JOUR, i) })).concat([tache('x', { date: JOUR })]);
   const j = maJournee({ taches, relances }, JOUR);
@@ -74,7 +74,7 @@ test('GAR2 + TAC8 : une échéance « dernier délai aujourd’hui » ou dépass
   assert.equal(typeof trierListe, 'function');
 });
 
-test('TAC8 : un glissement ne donne une place qu’à la tâche déplacée (action ordonner_liste)', async () => {
+test('TAC8, TAC14 : un glissement ne donne une place qu’à la tâche déplacée (action ordonner_liste)', async () => {
   const auj = jourParis();
   const base = baseMemoire({ qg_taches: [tache('a', { date: auj }), tache('b', { date: auj }), tache('c', { date: auj })], qg_relances: [{ id: 'r', statut: 'ouverte', genre: 'attente', objet: 'O', prochaine: auj }] });
   const api = await import('../api/_coeur/api.js');

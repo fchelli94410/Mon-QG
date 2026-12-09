@@ -36,7 +36,7 @@ export function parseFEC(texte, { journauxOuverture = ['AN', 'RAN', 'ANO', 'ANX'
   const manque = OBLIGATOIRES.filter((k) => !(k in ix));
   if (manque.length) return { erreurs: [`colonnes manquantes : ${manque.join(', ')}`], lignes: 0 };
   const comptes = {}; const ecritures = {}; const ans = {}; let debit = 0, credit = 0, n = 0, derniere = '';
-  const detail = /** @type {{ journal: string, date: string, compte: string, lib: string, debit: number, credit: number }[]} */ ([]); // D73 : lignes gardées sur demande (rapprochement)
+  const detail = /** @type {{ journal: string, date: string, compte: string, lib: string, debit: number, credit: number }[]} */ ([]); // D74 : lignes gardées sur demande (rapprochement)
   lignes.slice(1).forEach((l, i) => {
     const c = l.split(sep);
     if (c.length < en.length - 2) { erreurs.push(`ligne ${i + 2} : ${c.length} colonnes au lieu de ${en.length}`); return; }

@@ -288,7 +288,7 @@ export function documentsBilan(an, { close = null, signee = false, registre = ''
 /** Délai de lecture : au-delà, la source est « à vérifier » (la fonction du serveur est coupée à 55 s, api/_lib.js avantCoupure). */
 const DELAI_MS = 40000;
 /**
- * D73 (Franck, 09/12/2026 : « je ne vois pas le bilan ni la déclaration … on a ceux de Fideliance, il faut les ajouter ») : année
+ * D74 (Franck, 09/12/2026 : « je ne vois pas le bilan ni la déclaration … on a ceux de Fideliance, il faut les ajouter ») : année
  * close = documents définitifs DU CABINET, listés avec les pièces de l'année : la liasse et le bilan corrigés (config/lmnp.json ›
  * plaquettesCorrigees.<an>.fichier, lien OneDrive lu) et la déclaration corrective (config/perso.json › annee<an>.cases2042.corrective,
  * PDF seulement sur impots.gouv : pas de lien, source dite). Année ouverte : rien (les pièces sont produites par Mon QG).

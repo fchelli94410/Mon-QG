@@ -234,8 +234,8 @@ test('G1 : ligne de liasse en centimes affichée en euros (−10 000 € / −10
   for (const li of h.match(/<li>[^<]*/g) || []) assert.ok(ui.mots(li.slice(4)) <= 10, li);
 });
 
-// D73 (Franck 09/12/2026 : « je ne vois pas le bilan ni la déclaration … on a ceux de Fideliance, il faut les ajouter »)
-test('D73 : année close : documents définitifs du cabinet listés avec Pièces de l’année (liasse et bilan corrigés, déclaration corrective) ; année ouverte : rien', async () => {
+// D74 (Franck 09/12/2026 : « je ne vois pas le bilan ni la déclaration … on a ceux de Fideliance, il faut les ajouter »)
+test('D74 : année close : documents définitifs du cabinet listés avec Pièces de l’année (liasse et bilan corrigés, déclaration corrective) ; année ouverte : rien', async () => {
   const { documentsCabinet } = await import('../api/_compta_bilan.js');
   const lmnp = { plaquettesCorrigees: { 2025: { fichier: 'D/2026-12-02 - Comptes annuels et liasse.pdf', luLe: '2026-12-09' } } };
   const perso = { annee2025: { cases2042: { source: 'déclaration déposée', corrective: { source: 'Déclaration corrective du 30/11/2026, impots.gouv' } } } };
@@ -249,7 +249,7 @@ test('D73 : année close : documents définitifs du cabinet listés avec Pièces
   assert.equal(sansLien[0].lien, null); assert.match(sansLien[0].format, /introuvable dans OneDrive/);
 });
 
-test('D73 : Pièces de l’année montre les documents du cabinet (lien ou « où le trouver »)', () => {
+test('D74 : Pièces de l’année montre les documents du cabinet (lien ou « où le trouver »)', () => {
   const h = vue.pieces({ texte: '', liens: [{ titre: 'FEC', lien: '/x', format: 'txt' }], cabinet: [
     { titre: 'Bilan et liasse 2025 du cabinet (version corrigée)', lien: 'https://onedrive/x', format: 'PDF, OneDrive : a.pdf' },
     { titre: 'Déclaration de revenus 2025 (corrective)', lien: null, format: 'PDF dans l’espace particulier impots.gouv (lecture seule)' }] }, null, ui);

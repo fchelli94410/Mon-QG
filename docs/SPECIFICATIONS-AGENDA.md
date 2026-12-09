@@ -6,6 +6,8 @@
 | 1.0 | 07/12/2026 | **validée par Franck** (« accord ») | partie organisation de `docs/REGLES.md` (table de passage § 7) | — |
 | 1.1 | 07/12/2026 | DC01 : ligne IND ajoutée au § 8 (aucun écran ne change) ; **validée par Franck le 07/12/2026** (« Validé ») | v1.0 | v1.2 |
 | 1.2 | 08/12/2026 | corrections de DC07 (cahier v1.5, § 4 de DC07) : encadré « Corrections DC07 » ci-dessous et lignes marquées « (DC07) » ; l'aspect des écrans suit la maquette v4 validée par Franck le 08/12/2026 | v1.1 | — |
+| 1.3 | 09/12/2026 | DC09 et DC10 (cahier v1.7, validées par Franck le 09/12/2026) : écrans É10 (Résumé et 8 jours glissants) et É11 (préparation d'un rendez-vous dans Outlook), § 4.1 complété (TAC12, TAC13), § 8 complété ; l'aspect suit la maquette web validée le 09/12/2026 (`docs/captures-dc-trello/`) | v1.2 | — |
+| 1.4 | 09/12/2026 | relecture de DC09 et DC10 (cahier v1.8) : périodes du Résumé, 450 ms, échéance non glissable (GAR2), une seule zone « Archiver », nombre du jour, bouton principal visible, rubriques ouvertes d'un rendez-vous, contrôle de version, bloc effacé jamais réécrit, occurrence seulement | v1.3 | — |
 
 Cadre : `docs/CADRAGE-AGENDA.md` v1.0 et `docs/CAHIER-DES-CHARGES-AGENDA.md` v1.0 (validés le 07/12/2026), aujourd'hui v1.5.
 
@@ -215,6 +217,72 @@ Même appli, même adresse, mêmes données et mêmes règles que sur l'iPhone :
   micro de Chrome passe par Google, celui d'Edge par Microsoft (même chose que Safari, qui passe par Apple).
 - Maquette : artboard « É9 Ordinateur » de la toile.
 
+### É10 — Résumé et les 8 jours glissants (DC09 : ECR21 à ECR42, TAC11 à TAC16)
+
+Demande de Franck : `docs/DC-TRELLO.md` ; maquette web validée le 09/12/2026 (« ok ça m'a l'air bien mieux ») :
+`docs/captures-dc-trello/maquette-web-01-resume.png`, `-02-les-8-jours.png`, `-03-fiche-ouverte.png`. **Cette vue
+remplace l'accueil É1 quand elle est mise en ligne** (après les lots 5 et 6). Sur le téléphone, une page par jour, glissée
+au doigt avec des points en bas : **maquette dessinée et validée par Franck plus tard, le web d'abord ; rien n'est codé pour le
+téléphone avant (ECR12, C95)**.
+
+- **Résumé (1re page, ECR21).** À gauche, l'anneau « Aujourd'hui : N faites sur M » et le tableau des nombres par genre
+  (Tâches, Relances, Échéances, Rendez-vous, Mails à répondre) et par période (Aujourd'hui en grand, Semaine = 7 prochains
+  jours, Mois, Année). À droite, « Ouvrir » : « Les 8 jours » en bouton plein, puis une tuile par onglet avec son chiffre
+  (J'attends, Réponses prêtes, Agenda, Dossiers, Idées, Un jour, À savoir, Fait seul, Réglages). Dessous, la question du
+  jour (Oui / Non / En savoir plus), puis la panne s'il y en a. Une source absente : « ? », jamais 0 (DON1). Périodes : Aujourd'hui = le jour
+  de Paris ; Semaine = J à J+6 ; Mois = le mois civil en cours ; Année = l'année civile en cours ; actions ouvertes et faites,
+  jamais les archivées (ECR21).
+- **Les 8 jours (ECR22).** Une colonne par jour, d'aujourd'hui à J+7 (jour de Paris). Tête fixe : le jour (« vendredi
+  11 »), « aujourd'hui » / « demain », le nombre d'actions, une barre fine (0,3 rem) si elle tient. Cartes blanches qui
+  défilent **dans** la colonne : rond à cocher (icône d'agenda pour un rendez-vous), titre, au plus une ligne de détail
+  (retard en rouge, « Relance · 9 j », « Réponse prête », lieu). « + Ajouter une carte » fixe en bas. Ordinateur :
+  colonnes côte à côte (18 rem), défilement de gauche à droite dans le tableau, 8 points pour aller à un jour ; la page
+  ne défile pas. Retards, échéances, relances dues et réponses prêtes sont des cartes de leur jour.
+- **Toucher une carte** : sa fiche (ECR27) ; une carte mail : le mail et sa réponse (MAI1) ; un rendez-vous : Outlook
+  ou Calendrier, directement (AGE3, É11).
+- **Cocher (ECR24)** : rond vert, texte grisé, la carte **reste à sa place** ; toucher de nouveau la décoche ; « Fait ·
+  Annuler » 4 s ; le nombre du jour compte toutes les cartes non archivées, faites comprises (ECR24).
+- **Glisser (ECR23)** : souris = on tire ; doigt = appui long immobile 450 ms puis on tire (un balayage fait défiler). La
+  carte se soulève et penche, une place vide la suit. Même jour = nouvelle place (TAC12) ; autre jour = nouvelle date
+  (TAC11). Doublé dans la fiche par Monter, Descendre, « Déplacer à… ». Un rendez-vous (son heure se change dans Outlook, C95) et une échéance due ou en retard (GAR2 : elle reste en tête) ne se glissent pas (ECR37) ; une échéance future se glisse comme les autres cartes. Glisser ne fusionne jamais deux cartes (ECR36).
+- **Archiver (ECR25)** : pendant le glisser, bande par-dessus le haut du tableau, une seule zone « Déposer ici pour
+  archiver » (« Corbeille » retirée, C95 ; rien n'est supprimé) ; aussi « Archiver » dans la fiche ; « Annuler » 4 s.
+- **Ajouter sur place (ECR26)** : « + Ajouter une carte » ouvre une saisie dans la colonne ; Entrée ajoute à la date de la
+  colonne et garde la saisie ouverte ; Échap ferme ; « Rangé : … · Changer » 8 s.
+- **Fiche (ECR27)** : à droite sur l'ordinateur, « Fermer » ou Échap ; boutons d'action en haut (Fait, Plus tard ;
+  Finir, Continuer ; Reçu, Préparer la relance) ; rubriques remplies par Claude, **chacune avec sa source écrite dessous** :
+  D'où ça vient (« Ouvrir le mail »), Quand, Dossier (lien), Contact, Documents trouvés, Dates, Déjà fait, Prochaine étape,
+  « N'oublie pas » ; **une rubrique vide est cachée** ; le bouton principal reste visible sans défiler (ECR42) ; « Écrire un mot » pour la note de Franck ; liens Monter, Descendre,
+  Déplacer à…, Archiver.
+- **Fluidité et aspect (ECR28, ECR29)** : défilement natif (`scroll-snap`), résultat d'un geste à l'écran tout de suite
+  (enregistrement derrière, gardé hors ligne) ; style Trello : fond doux derrière les colonnes, colonnes gris clair aux
+  coins arrondis (1 rem), cartes blanches à ombre légère (0,6 rem), texte gris foncé, jamais de noir ; couleurs d'ECR4 ;
+  tailles et contrastes d'ECR15 ; coach dans une bande fixe en bas qui ne cache rien.
+
+### É11 — Préparation d'un rendez-vous, écrite dans Outlook (DC10 : AGE6 à AGE17)
+
+Décision de Franck du 09/12/2026 : « je pense que c'est le Outlook ou agenda iPhone ; par contre quand je cherche dans le
+détail du rdv via Outlook ou l'iPhone, là j'ai les bonnes infos ». **Pas d'écran de Mon QG, sauf pour une réunion avec
+d'autres invités** : le lien « Préparé par Claude » de la maquette web (`maquette-web-04-dentiste-prepare-par-claude.png`)
+ne reste que sur leur carte et ouvre la même préparation, avec ses sources, à droite (C95).
+
+- Toucher un rendez-vous (8 jours, Agenda, « Une date ») ouvre Outlook ou Calendrier sur ce rendez-vous (AGE3).
+- Pour chaque rendez-vous des 8 jours glissants (l'occurrence, jamais la série : AGE17), **à la fin de ses notes**, un bloc
+  entre deux repères : `——— Préparé par Claude (Mon QG) ———` … `——— fin de la préparation ———` (AGE6 ; écrire dans les
+  notes est une déduction du chef de projet, à confirmer à la recette).
+- **Rubriques ouvertes (AGE10)** : seulement ce qui est utile pour CE rendez-vous, chacune avec sa source entre parenthèses
+  (AGE11). Exemple du dentiste : cabinet, adresse, téléphone, dernier rendez-vous, mutuelle, papiers à apporter, trajet
+  (lien gratuit, sans durée : AGE9), dernier échange. Une information non trouvée n'apparaît pas ; rien trouvé = pas de
+  bloc (AGE8).
+- **Sûreté de l'écriture** : contrôle de version (`If-Match`) ; conflit = relire et réessayer une fois, sinon rien
+  (AGE15) ; un bloc effacé par Franck n'est jamais réécrit (AGE16) ; id changé (autre calendrier) : bloc retrouvé par son repère, jamais doublé. Écrire sur une occurrence crée une exception dans la série Outlook, et c'est accepté (AGE17).
+- **Ajout seulement (AGE7)** : le texte de Franck (avant ou après le bloc) n'est jamais touché ; le bloc n'est remplacé
+  que par Claude, et seulement si ses repères sont intacts ; rien n'est jamais supprimé dans Outlook ; un rendez-vous avec
+  d'autres invités n'est pas modifié, pour n'envoyer aucune mise à jour (C95) : sa préparation est gardée par Mon QG
+  et s'ouvre par « Préparé par Claude ».
+- **Trajet** : un lien gratuit, jamais de durée (C95, SEC3).
+- Quand : au passage du tri (7 par jour, G58), seulement si le contenu du bloc change.
+
 ## 4. Règles de calcul
 
 ### 4.1 Ordre de la liste (TAC8, ECR1, GAR2)
@@ -223,6 +291,8 @@ Même appli, même adresse, mêmes données et mêmes règles que sur l'iPhone :
 3. puis les dates limites, de la plus proche à la plus lointaine ;
 4. puis le reste du jour, dans l'ordre de création.
 Les 3 premiers = les 3 tâches du matin (ECR1).
+
+**DC09 (TAC12, TAC13), pour chacun des 8 jours** : l'ordre à la main (1) n'est jamais re-trié par Claude ni par un robot, jusqu'à la fin du jour où la carte est posée. Sans ordre à la main : d'abord ce qui a une heure, par heure ; puis par priorité (haute, normale, basse) ; puis par durée (la plus courte d'abord, proposé) ; priorité et durée estimées par Claude à la création ; sans estimation, les règles 2 à 4 ci-dessus. Une échéance due ou en retard reste dans les 3 premières et ne se glisse pas (GAR2, TAC15, ECR37) ; une échéance future se glisse ; à priorité égale, la plus courte d'abord (C95, décidé par le chef de projet le 09/12, modifiable par Franck).
 
 ### 4.2 Relance due (REL5, REL11)
 Due 5 jours ouvrés après l'envoi ou la relance précédente. Jour ouvré = du lundi au vendredi, hors jours fériés
@@ -410,6 +480,8 @@ gardées telles quelles (GAR, QUE1, SEC1…).
 | QUE1-QUE6 | É4, § 4.5, § 4.10 |
 | ECR1-ECR7 | É1, É2, É8, § 1 ; ECR6 : rien à l'écran |
 | AGE1, AGE2 | § 5 ; AGE3 : lien « Agenda » de É1 (ouvre Calendrier de l'iPhone, Outlook sur le PC ; faisabilité à l'étape 4) ; AGE4 É1 |
+| ECR21 à ECR42, TAC11 à TAC16 (DC09 ; TAC14 à TAC16 : découpe de TAC8) | É10, § 4.1 ; technique : spec technique § 15 |
+| AGE6 à AGE17 (DC10) | É11 ; technique : spec technique § 15 |
 | DOS1-DOS4 | É5, § 4.6, § 4.10 |
 | DOS5 (le mot « dossier » partout) | tous les écrans ; renommage de l'outil et du champ à l'étape 4 |
 | MAI1 | § 2 ; MAI2, MAI3 : étape 4 (§ 4.9) |

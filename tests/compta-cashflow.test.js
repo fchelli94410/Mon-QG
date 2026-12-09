@@ -96,7 +96,7 @@ test('G4 : prêt « à vérifier » dans les réglages = appartement incomplet, 
 test('B2 (lot D66) : réglages réels : Montévrain un seul prêt LCL, doute restant = lien 283624, non bloquant ; Saint-Maurice BRED sans assurance', () => {
   const c = configPrets(LMNP);
   const pm0 = c.find((b) => b.id === 'montevrain').prets;
-  // D72 : un seul prêt LCL (Franck, 09/12 15 h 26), sous 2 numéros de dossier successifs (ancien jusqu'à 2025-12, nouveau ensuite)
+  // D73 : un seul prêt LCL (Franck, 09/12 15 h 26), sous 2 numéros de dossier successifs (ancien jusqu'à 2025-12, nouveau ensuite)
   assert.equal(pm0.length, 2); assert.ok(pm0.every((p) => p.banque === 'LCL')); assert.equal(pm0[0].fin, '2025-12');
   const pm = [pm0[1]];
   assert.match(pm[0].aVerifier, /283624/); assert.doesNotMatch(pm[0].aVerifier, /2 prêts|2e prêt/);
@@ -282,8 +282,8 @@ test('F1/F2 : puces produites mesurées (10 mots au plus), « N mois » au-delà
   assert.ok(vide.manques.includes('Loyers d’avril à novembre à saisir au registre'), vide.manques.join(' | '));
 });
 
-// D72 (09/12/2026, Franck « non ça sort toujours incomplet » pour 2025, année close) : tests écrits avant le code.
-test('D72 : échéance impayée reprise plus tard (« echeance impayee / du 05 10 ») comptée dans le mois de l’échéance', () => {
+// D73 (09/12/2026, Franck « non ça sort toujours incomplet » pour 2025, année close) : tests écrits avant le code.
+test('D73 : échéance impayée reprise plus tard (« echeance impayee / du 05 10 ») comptée dans le mois de l’échéance', () => {
   const biens = [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }];
   const L = [D('2025-08-05', 10), D('2025-10-07', 11, 'Prelevement echeance impayee / du 05 09 ECH PRET N1'), D('2025-10-07', 12, 'Prelevement echeance impayee / du 05 10 ECH PRET N1'),
     D('2025-12-02', 13, 'Prelevement echeance impayee / du 05 11 ECH PRET N1'), D('2025-12-05', 14)];
@@ -293,7 +293,7 @@ test('D72 : échéance impayée reprise plus tard (« echeance impayee / du 05 1
   assert.ok(!r.alertes.some((a) => /plusieurs débits/.test(a.texte)), 'plus de « plusieurs débits » en octobre');
 });
 
-test('D72 : année close, relevé du mois lu sans prélèvement = toujours « non lu » (payé peut-être ailleurs), jamais un 0 supposé', () => {
+test('D73 : année close, relevé du mois lu sans prélèvement = toujours « non lu » (payé peut-être ailleurs), jamais un 0 supposé', () => {
   const biens = [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }];
   const releves = Array.from({ length: 12 }, (_, i) => ({ compte: 'BANQUE-A', mois: `2025-${String(i + 1).padStart(2, '0')}`, ok: true }));
   const L = Array.from({ length: 12 }, (_, i) => D(`2025-${String(i + 1).padStart(2, '0')}-05`, 10)).filter((_, i) => i !== 5 && i !== 6);
@@ -302,7 +302,7 @@ test('D72 : année close, relevé du mois lu sans prélèvement = toujours « no
   assert.ok(r.alertes.some((a) => /échéances BANQUE-A de juin à juillet non lues/.test(a.texte)), JSON.stringify(r.alertes));
 });
 
-test('D72 : année close, deux débits du même prêt dans un mois (retard réglé) = argent sorti, additionné, dit en doute', () => {
+test('D73 : année close, deux débits du même prêt dans un mois (retard réglé) = argent sorti, additionné, dit en doute', () => {
   const biens = [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }];
   const releves = Array.from({ length: 12 }, (_, i) => ({ compte: 'BANQUE-A', mois: `2025-${String(i + 1).padStart(2, '0')}`, ok: true }));
   const L = Array.from({ length: 12 }, (_, i) => D(`2025-${String(i + 1).padStart(2, '0')}-05`, 10));
@@ -312,12 +312,12 @@ test('D72 : année close, deux débits du même prêt dans un mois (retard régl
   assert.ok(r.doutes.some((d) => /plusieurs débits BANQUE-A en juin/.test(d.texte)));
   const o = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves }, config: CFG, close: false });
   assert.equal(o.total.complet, false, 'année ouverte : toujours à vérifier');
-  // relecture D72 (M7) : un crédit de rejet le même mois (débit rejeté puis représenté) = à vérifier, jamais additionné
+  // relecture D73 (M7) : un crédit de rejet le même mois (débit rejeté puis représenté) = à vérifier, jamais additionné
   const rj = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: [...L, { ...D('2025-06-08', 10, 'REJET PRLV ECH PRET N1'), sens: 'credit' }], releves }, config: CFG, close: true });
   assert.equal(rj.total.complet, false);
 });
 
-test('D72 : Montévrain 2025 relié au dossier LCL lu sur les relevés 2025 (Franck 09/12 18 h 28), un seul débit par mois', () => {
+test('D73 : Montévrain 2025 relié au dossier LCL lu sur les relevés 2025 (Franck 09/12 18 h 28), un seul débit par mois', () => {
   const m = configPrets(LMNP).find((b) => b.nomCourt === 'Montévrain');
   assert.equal(m.prets.length, 2);
   const [a, b] = m.prets;
