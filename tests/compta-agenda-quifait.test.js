@@ -97,13 +97,19 @@ test('D63 écran : chaque tâche dit qui la fait, avec sa raison et sa preuve ; 
     { date: '2099-05-04', quoi: 'Liasse', etat: 'à venir', confirmee: false, quiFait: QF.parId['liasse-lmnp'] },
     { date: '2099-06-01', quoi: 'Point perso', etat: 'à venir', confirmee: true }] };
   const h = agenda({ id: 'lmnp' }, { ...D, _photo: photo }, ui), t = texte(h);
-  assert.match(t, /Le plus urgent Ajouter 1 relevé du compte Banque A .*à faire avec toi : te connecter à la banque/);
+  assert.match(t, /Ajouter 1 relevé du compte Banque A .*à faire avec toi : te connecter à la banque/);
+  // C3 : le responsable reste sur chaque ligne (pastille), le détail (raison, preuve) est replié
+  const lignes = h.split('class="ag2-it').slice(1);
+  assert.ok(lignes.length >= 5);
+  for (const l of lignes) assert.match(l, /<span class="ag2-qui[^"]*" data-qui>/, l.slice(0, 120));
+  assert.match(h, /<span class="ag2-qui q-toi" data-qui>à toi<\/span><span class="ag2-qui q-appli">préparation : l&#39;appli s&#39;en charge<\/span>/);
+  assert.match(h, /<span class="ag2-qui q-aVerifier" data-qui>qui le fait : à vérifier<\/span>/);
   assert.match(t, /Preuve : pc\/factures\.mjs/);
-  assert.match(t, /1 papier : à faire avec toi \(pas trouvé par le robot des sites/);
+  assert.match(t, /Facture robot · janv\. .*à faire avec toi \(pas trouvé par le robot des sites/);
   assert.match(t, /1 papier : pas encore automatique \(papier à retrouver toi-même/);
   assert.match(t, /1 papier : qui le fait : à vérifier/);
   assert.match(t, /Justifier 2 lignes du relevé .*à faire avec toi .*Preuve : api\/_rapprochement\.js/);
   assert.match(t, /Liasse .*à toi : déposer et signer la liasse sur impots\.gouv · préparation \(cases de la liasse et feuille de contrôle\) : l'appli s'en charge Preuve : api\/_lmnp_liasse\.js, api\/_feuille\.js/);
   assert.match(t, /Point perso .*qui le fait : à vérifier/);
-  assert.equal((h.match(/<li>/g) || []).length, 3, 'Comment faire inchangé');
+  assert.equal((h.match(/<div class="ag2-how">/g) || []).length, 1, 'une seule aide dépliée');
 });

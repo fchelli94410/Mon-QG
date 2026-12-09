@@ -1,0 +1,41 @@
+# Extrait anonymisé (09/12/2026) du relevé N26 « 2026-08-31 - Releve N26 compte ….pdf », texte lu par lire_piece_jointe (texte du PDF).
+# IBAN, nom et adresse remplacés ; montants, dates et mise en page gardés.
+=== Page 1 ===
+M. TITULAIRE
+IBAN: FR00 0000 0000 0000 0000 0000 000 • BIC: XXXXFRM1XXX
+Émis le
+26.10.2026
+N° 08/2026
+1 / 3
+Description Date de réservation Montant
+N26
+Adhésion N26 Go
+Date de valeur 27.08.2026
+27.08.2026 -9,90€
+Relevé de compte N° 08/2026
+01.08.2026 jusqu'au 31.08.2026
+
+=== Page 2 ===
+M. TITULAIRE
+Émis le
+26.10.2026
+N° 08/2026
+2 / 3
+Description
+Ancien solde +530,47€
+Transactions sortantes -9,90€
+Transactions entrantes 0,00€
+Votre nouveau solde +520,57€
+Vue d’ensemble N° 08/2026
+01.08.2026 jusqu'au 31.08.2026
+
+=== Page 3 ===
+M. TITULAIRE
+Émis le
+26.10.2026
+N° 08/2026
+3 / 3
+Remarque
+L’équipe N26
+Relevé de compte
+01.08.2026 jusqu'au 31.08.2026

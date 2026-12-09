@@ -6,12 +6,14 @@
 // Jamais de faux vert : sans donnée, l'état est « a_venir », « a_renseigner » ou « inconnu », et ok = false.
 // Chaque ligne rendue : { exigence, code, etat, ok, bloquant, nom, … }. etat : ok, explique, ecart, a_renseigner, a_venir, inconnu, sans_objet (07/12, DC24 : plaquette dès 2026, D01).
 // Règles pures, sans réseau. Montants de l'outil et du FEC en centimes ; montants de la config en euros.
-import { LMNP } from './_config.js';
+import { LMNP, COMMUN } from './_config.js';
 import { quotePart } from './_controles.js';
 import { controlesAmortissement } from './_controles_compta.js';
 import { reglesFEC } from './_fec.js';
 
 const euros = (c) => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+// D70 : écart d'arrondi de la liasse (cases en euros entiers) toléré, lu dans config/commun.json › arrondiLiasse (défaut : moins d'1 €)
+const TOL_ARRONDI = Number.isFinite(Number(COMMUN && COMMUN.arrondiLiasse && COMMUN.arrondiLiasse.euros)) ? Number(COMMUN.arrondiLiasse.euros) * 100 : 99;
 const enCentimes = (e) => (e === null || e === undefined || e === '' || !Number.isFinite(Number(e)) ? null : Math.round(Number(e) * 100));
 const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const nomBien = (b) => b.nomCourt || b.nom;
@@ -22,10 +24,19 @@ const explique = (x, ecart, marge = 0) => !!(x && String(x.raison || '').trim() 
 /** D01 (03/12/2026) : plus d'expert-comptable dès l'exercice 2026 (ni plaquette, ni grand livre du cabinet). */
 // 07/12 (T13) : lue dans config/lmnp.json › cabinet.dernierExercice (+1) ; sans cabinet déclaré : jamais « sans objet »
 export const PREMIERE_ANNEE_SANS_CABINET = Number.isInteger(LMNP.cabinet && LMNP.cabinet.dernierExercice) ? LMNP.cabinet.dernierExercice + 1 : Infinity;
-const PARTIES = ['a', 'b', 'c', 'd', 'd2031'];
+const PARTIES = ['a', 'b', 'c', 'd', 'd2031', 'e39C'];
+/** Case de la liasse de l'outil (centimes) pour une case de plaquette. Relecture du lot D66 (M4) : « c.dotation » = dotations de la
+ * 2033-C (liasse.c.dotations) ; « e39C.B/C/G/H » = total de l'état de suivi 39 C (liasse.e39.total). */
+function caseOutil(/** @type {any} */ liasse, /** @type {string} */ partie, /** @type {string} */ k) {
+  if (!liasse) return undefined;
+  if (partie === 'a') return liasse.a && liasse.a.cases && liasse.a.cases[k];
+  if (partie === 'e39C') return liasse.e39 && liasse.e39.total && liasse.e39.total[k];
+  if (partie === 'c' && k === 'dotation') return liasse.c && liasse.c.dotations;
+  return liasse[partie] && liasse[partie][k];
+}
 /**
  * Liasse de l'outil ↔ plaquette du cabinet de l'année `an`. Plaquette absente = « à venir » (pas bloquant, jamais vert).
- * Le cabinet arrondit à l'euro : moins d'1 € d'écart = ok ; au-delà, bloquant sauf écart expliqué (ecartsExpliques).
+ * Le cabinet arrondit à l'euro, case par case : écart jusqu'à config/commun.json › arrondiLiasse.euros = ok (D70) ; au-delà, bloquant sauf écart expliqué (ecartsExpliques).
  * @param {number} an @param {any} liasse { a: { cases }, b, c, d, d2031 } en centimes @param {Record<string, any>} [plaquettes] config/lmnp.json › plaquettes
  */
 export function recouperPlaquette(an, liasse, plaquettes) {
@@ -38,17 +49,38 @@ export function recouperPlaquette(an, liasse, plaquettes) {
   for (const partie of PARTIES) {
     for (const [k, valeur] of Object.entries(p[partie] || {})) {
       const cle = `${partie}.${k}`, attendu = enCentimes(valeur);
-      const outil = partie === 'a' ? liasse && liasse.a && liasse.a.cases && liasse.a.cases[k] : liasse && liasse[partie] && liasse[partie][k];
+      const outil = caseOutil(liasse, partie, k);
       const base = { exigence: 'L2', case: cle, plaquette: attendu, outil: Number.isInteger(outil) ? outil : null, bloquant: true };
       if (!Number.isInteger(outil) || attendu === null) { res.push({ ...base, code: 'plaquette_inconnu', etat: 'inconnu', ok: false, nom: `Plaquette ${an}, case ${cle} : ${attendu === null ? 'valeur illisible dans la config' : 'case non calculée par l\'outil'}, pas recoupée` }); continue; }
       const ecart = outil - attendu;
-      if (Math.abs(ecart) < 100) { res.push({ ...base, code: 'plaquette_ok', etat: 'ok', ok: true, ecart, nom: `Plaquette ${an}, case ${cle} : outil ${euros(outil)} = plaquette ${euros(attendu)}` }); continue; }
+      if (Math.abs(ecart) <= Math.max(99, TOL_ARRONDI)) { res.push({ ...base, code: 'plaquette_ok', etat: 'ok', ok: true, ecart, nom: `Plaquette ${an}, case ${cle} : outil ${euros(outil)} = plaquette ${euros(attendu)}${Math.abs(ecart) >= 100 ? ' (écart d\'arrondi à l\'euro)' : ''}` }); continue; }
       const x = (p.ecartsExpliques || {})[cle];
       if (explique(x, ecart, 99)) res.push({ ...base, code: 'plaquette_explique', etat: 'explique', ok: true, ecart, nom: `Plaquette ${an}, case ${cle} : écart ${euros(ecart)} expliqué (${x.raison})` });
       else res.push({ ...base, code: 'plaquette_ecart', etat: 'ecart', ok: false, ecart, nom: `Plaquette ${an}, case ${cle} : outil ${euros(outil)} ≠ plaquette ${euros(attendu)} (écart ${euros(ecart)}, non expliqué)` });
     }
   }
   return res;
+}
+
+/**
+ * Liasse de référence par année (D68) : la liasse CORRIGÉE du cabinet (config/lmnp.json › plaquettesCorrigees, cases lues) remplace
+ * celle d'origine (plaquettes) quand elle existe : c'est la version définitive déposée. Cases vides lues = 0 ; « Néant » (2033-D) pas
+ * comparé. Relecture du lot D66 (M3, M4) : utilisée aussi par le recoupement L2 ; garde la dotation (2033-C) et l'état 39 C (B, C, H).
+ * La liasse d'origine reste lisible telle quelle dans config/lmnp.json › plaquettes (tests/lmnp.mjs).
+ * @param {any} cl config/lmnp.json
+ */
+export function plaquettesDefinitives(cl) {
+  const out = { ...((cl && cl.plaquettes) || {}) };
+  for (const [an, pc] of Object.entries((cl && cl.plaquettesCorrigees) || {})) {
+    if (an.startsWith('_') || !pc || typeof pc !== 'object') continue;
+    /** @type {any} */ const x = pc;
+    const b = { ...(x.b || {}) };
+    for (const k of x.vides || []) b[k] = 0;
+    const c = x.c ? Object.fromEntries(['brutFin', 'amortFin', 'dotation'].filter((k) => x.c[k] != null).map((k) => [k, x.c[k]])) : undefined;
+    const e39C = x.e39C ? Object.fromEntries(['B', 'C', 'G', 'H'].filter((k) => x.e39C[k] != null).map((k) => [k, x.e39C[k]])) : undefined;
+    out[an] = { source: `Liasse ${an} corrigée du cabinet (${String(x.fichier || '').split('/').pop()}, lue le ${x.luLe || '?'})`, ...(x.a ? { a: x.a } : {}), b, ...(c ? { c } : {}), ...(e39C ? { e39C } : {}) };
+  }
+  return out;
 }
 
 // ---------- L7 ----------
@@ -257,7 +289,7 @@ export function recoupementsLMNP({ an, ch, liasse, fecPrec = null, fecAn = null,
   const c = /** @type {any} */ (cfg || {}), biens = (c.biens || []).filter((b) => b.type === 'bien');
   const gl = grandLivre && typeof grandLivre.texte === 'string' ? soldesGrandLivre(grandLivre.texte) : null;
   const res = [
-    ...recouperPlaquette(an, liasse, c.plaquettes),
+    ...recouperPlaquette(an, liasse, plaquettesDefinitives(c)), // relecture du lot D66 (M3) : liasse corrigée = référence (D68)
     ...controleComposants(composantsDepuisFEC(fecAn || fecPrec, biens, c.fecComptes), biens),
     ...controleQuotesParts(ch, biens),
     ...comparerGrandLivreFEC(gl, fecAn, (c.ecartsGrandLivreFEC || {})[String(an)], { an, cabinet: c.cabinet })

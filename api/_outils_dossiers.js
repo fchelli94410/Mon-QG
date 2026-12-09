@@ -3,7 +3,7 @@ import {
   notion, toProperties, withRetry, DOMAINS, relancesDs, isDay, relance, openRelances, getRelance, modifierItem, changerRelance, chercherDocument,
   verifierCompta, memoireActive, sujetComplet, dossiersOuverts, versDossier, propsMiseAJour, etatDocuments, jourP, Fiches, QG, verdictRelance,
   relanceCreee, relanceModifiee, tacheModifiee, reglerParClaude, dayParis, allItems, norm, referencesDe, ajouterReferences, trouverDossier,
-  MAIL_PARAM, avecMail, findProject, clip, verdictTache, avertirSources
+  MAIL_PARAM, avecMail, findProject, clip, verdictTache, avertirSources, sansNotion, lectureCoeur
 } from './_outils_aides.js';
 import { SOCIETES_TENUES, PRENOM, dossierProfil } from './_config.js';
 import { avecSecretsMasques } from './_secret.js'; // V3 : mot de passe, code ou n° de carte masqué dans une note (titre de fiche refusé)
@@ -36,6 +36,25 @@ async function dossierEnTache(a) {
   await copier(n.tache);
   return { dossier: false, cree: n.cree, tache: QG.courteTache(n.tache), consigne: dit(n.cree ? ', créée sans date (« Un jour »)' : ' déjà dans la liste') };
 }
+
+// RET3 (G54, C91) : mon_dossier lu dans l'index : la fiche (où, attend, étape, documents, références, contact, échéance) est
+// remplacée par celle du cœur, la seule tenue à jour depuis l'arrêt de la copie Notion ; le reste de l'index (mails, journal,
+// discussions) ne change pas. Fiche absente du cœur : l'index reste tel quel. r = réponse de sujetComplet, d = r.fiche.dossier.
+async function ficheDuCoeur(r, d) {
+  const pg = await Fiches.page(r.fiche.id);
+  if (!pg) return;
+  const v = versDossier(pg);
+  for (const k of Object.keys(d)) delete d[k];
+  Object.assign(d, v);
+  r.fiche.titre = v.titre;
+  const refs = await referencesDe(v.id).catch((e) => ({ erreur: e.message })); // G2 : reprise unique d'abord ; ratée = avertissement
+  Object.assign(r.fiche, typeof refs === 'object' ? { references_avertissement: refs.erreur } : { references: refs || null });
+  if (pg.url !== undefined) r.fiche.lien = pg.url;
+  if (v.archive) r.fiche.clos = true;
+}
+
+// G2 (2e relecture RET3) : références illisibles = avertissement clair, jamais un « null » qui aurait l'air vrai
+const refsVues = (r) => (r && typeof r === 'object' ? { references: null, references_avertissement: r.erreur } : { references: r || null });
 
 export const OUTILS = [
   {
@@ -72,6 +91,8 @@ export const OUTILS = [
           const d = r.fiche.dossier || {};
           // 03/12 phase 2 : tâches et attentes du dossier lues dans le cœur (la vérité), pas dans l'index
           if (QG.actif()) { const o = await QG.duDossier(r.fiche.id).catch(() => null); if (o) { r.taches_ouvertes = o.taches_ouvertes; r.relances = o.attentes; } }
+          // RET3 (C91) : la fiche elle-même (où on en est, documents, références) est relue dans le cœur, jamais la copie de l'index
+          if (QG.actif()) await ficheDuCoeur(r, d).catch((e) => console.warn('fiche du cœur', e.message));
           return { source: 'index (à jour à chaque changement)', id: r.fiche.id, titre: r.fiche.titre, domaine: d.domaine || null, etat: d.etat || null, ...(d.fiche || {}),
             references: r.fiche.references || null, contact: d.contact || null, echeance: d.echeance || null, prochain_point: d.prochain || null,
             question_du_coach: d.question || null, non_d_affilee: d.relances || 0, ...(r.fiche.clos ? { clos: true } : {}),
@@ -92,12 +113,12 @@ export const OUTILS = [
       if (Array.isArray(d)) return d.length ? { plusieurs: d.map((x) => ({ id: x.id, titre: x.titre })) } : { introuvable: true, sujets: tous.map((x) => x.titre) };
       if (QG.actif()) {
         // 03/12 phase 2 : tâches et attentes du dossier lues dans le cœur
-        const [ouvert, refs] = await Promise.all([QG.duDossier(d.id), referencesDe(d.id).catch(() => '')]);
-        return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, documents: etatDocuments(d.fiche), references: refs || null, contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, ...ouvert, lien: d.url };
+        const [ouvert, refs] = await Promise.all([QG.duDossier(d.id), referencesDe(d.id).catch((e) => ({ erreur: e.message }))]);
+        return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, documents: etatDocuments(d.fiche), ...refsVues(refs), contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, ...ouvert, lien: d.url };
       }
-      const [items, refs] = await Promise.all([allItems(), referencesDe(d.id).catch(() => '')]);
+      const [items, refs] = await Promise.all([allItems(), referencesDe(d.id).catch((e) => ({ erreur: e.message }))]);
       const taches = items.filter((i) => i.parent === d.id && i.type !== 'Projet').map((i) => ({ id: i.id, titre: i.title, date: i.date ? i.date.start : null }));
-      return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, documents: etatDocuments(d.fiche), references: refs || null, contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, taches_ouvertes: taches, lien: d.url };
+      return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, documents: etatDocuments(d.fiche), ...refsVues(refs), contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, taches_ouvertes: taches, lien: d.url };
     }
   },
   {
@@ -144,7 +165,8 @@ export const OUTILS = [
       const props = propsMiseAJour(d, a, aujourdhui);
       if (a.titre && !a.nouveau) Object.assign(props, toProperties({ title: a.titre }));
       const page = await Fiches.modifier(d.id, props);
-      if (a.references) await ajouterReferences(d.id, a.references).catch((e) => console.warn('références', e.message));
+      let refsAvert = null; // G2 (2e relecture RET3) : références pas gardées = dit dans la réponse, pas seulement dans les logs
+      if (a.references) await ajouterReferences(d.id, a.references).catch((e) => { console.warn('références', e.message); refsAvert = 'Références pas gardées : ' + e.message; });
       const n = versDossier(page);
       // 03/12 : objectif de fin et fin du dossier gardés dans le cœur (là où l'écran Dossiers et la revue les lisent)
       let fin = null;
@@ -160,7 +182,7 @@ export const OUTILS = [
       } catch (e) { console.warn('dossier cœur :', e.message); }
       // 04/12 (règle F) : le point réglé sur la fiche (ou le sujet clos) ferme la question ouverte qui le concernait
       const qf = await reglerParClaude({ dossier: n.id, clos: !!a.clos, texte: [a.ou, a.note].filter(Boolean).join(' — ') });
-      return { ok: true, id: n.id, titre: n.titre, clos: !!a.clos, ...(qf && qf.length ? { questions_fermees: qf.map((x) => x.texte) } : {}), ...(fin ? { attentes_fermees: fin.attentes_fermees, taches_encore_ouvertes: (fin.taches_ouvertes || []).map((t) => t.titre) } : {}), prochain_point: n.prochain, question_du_coach: n.question || null, documents: etatDocuments(n.fiche), lien: n.url };
+      return { ok: true, id: n.id, titre: n.titre, clos: !!a.clos, ...(refsAvert ? { references_avertissement: refsAvert } : {}), ...(qf && qf.length ? { questions_fermees: qf.map((x) => x.texte) } : {}), ...(fin ? { attentes_fermees: fin.attentes_fermees, taches_encore_ouvertes: (fin.taches_ouvertes || []).map((t) => t.titre) } : {}), prochain_point: n.prochain, question_du_coach: n.question || null, documents: etatDocuments(n.fiche), lien: n.url };
     }
   },
   {
@@ -228,14 +250,14 @@ export const OUTILS = [
         const n = await QG.creerRelance({ objet: a.dossier, contact: a.contact || null, envoye_le: envoye, prochaine: isDay(a.prochaine_relance) ? a.prochaine_relance : null, dossier_id: p ? p.id : null });
         if (!n.cree) return { cree: false, deja: true, raison: `Cette attente est déjà suivie. Dis à ${PRENOM} : « Déjà suivie. »`, existante: QG.courteRelance(n.relance) };
         let note;
-        try { const pg = await pageNotion(); await QG.lierNotion('qg_relances', n.relance.id, pg.id); }
+        if (!sansNotion()) try { const pg = await pageNotion(); await QG.lierNotion('qg_relances', n.relance.id, pg.id); } // RET3 : copie coupée par défaut
         catch (e) { note = 'Attente enregistrée ; la copie Notion a échoué (sans effet sur Mon QG).'; }
         let tacheRangee;
         if (a.tache && !String(a.tache).startsWith('ms_')) {
           const t = await QG.tacheParId(a.tache);
           if (t) {
             await QG.modifierTache(t, { effacer: true });
-            if (t.notion_id) await modifierItem(t.notion_id, { archived: true, faitLe: null, effacer: true }, { dominos: false }).catch(() => {});
+            if (t.notion_id && !sansNotion()) await modifierItem(t.notion_id, { archived: true, faitLe: null, effacer: true }, { dominos: false }).catch(() => {});
             tacheRangee = { id: t.id, titre: t.titre, rangee: true };
           } else tacheRangee = { id: a.tache, rangee: false, raison: 'tâche introuvable' };
         }
@@ -286,19 +308,20 @@ export const OUTILS = [
           if (!action) throw new Error('Rien à modifier.');
           if (action === 'repondu') { // REL9 : le même « reçu » que le bouton et la réponse trouvée seule (api/_coeur/recu.js)
             const x = await (await import('./_coeur/recu.js')).recu(QG.k(), { id: r0.id, par: 'claude' });
-            if (a.notes) { await QG.modifierRelance(r0, 'notes', { notes: a.notes }); if (r0.notion_id) await changerRelance(r0.notion_id, 'notes', { notes: a.notes, dominos: false }).catch(() => {}); }
+            if (a.notes) { await QG.modifierRelance(r0, 'notes', { notes: a.notes }); if (r0.notion_id && !sansNotion()) await changerRelance(r0.notion_id, 'notes', { notes: a.notes, dominos: false }).catch(() => {}); }
             return { modifie: true, ...QG.courteRelance(x.relance || r0), statut: (x.relance || r0).statut, ...(x.effets.length ? { effets: x.effets } : {}), ...(x.note ? { note: x.note } : {}) };
           }
           const apres = await QG.modifierRelance(r0, action, { prochaine: isDay(a.prochaine_relance) ? a.prochaine_relance : null, notes: a.notes });
           let effets = [], note;
-          if (r0.notion_id) {
+          if (r0.notion_id && !sansNotion()) { // RET3 : copie Notion coupée = jamais relue
             try {
-              const row = await getRelance(r0.notion_id);
+              const row = { id: r0.notion_id }; // copie : _cascade relit la fiche qu'il écrit, pas de lecture en plus
               effets = (await changerRelance(row.id, action, { row, prochaine: isDay(a.prochaine_relance) ? a.prochaine_relance : apres.prochaine, notes: a.notes })).effets || [];
             } catch (e) { note = 'Copie Notion pas mise à jour (' + e.message + ') : sans effet sur Mon QG.'; }
           }
           return { modifie: true, ...QG.courteRelance(apres), statut: apres.statut, ...(effets.length ? { effets } : {}), ...(note ? { note } : {}) };
         }
+        if (lectureCoeur()) return { modifie: false, raison: 'Aucune attente de Mon QG ne porte cet id.' }; // RET3 : jamais de fiche Notion relue
       }
       let row;
       if (a.id) {

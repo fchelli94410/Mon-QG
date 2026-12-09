@@ -1,0 +1,59 @@
+# Extrait anonymisé (09/12/2026) du relevé BRED « 2026-01-02 - Releve … n01.pdf », texte lu par lire_piece_jointe (texte du PDF).
+# Numéro de compte, IBAN, noms, adresses et références remplacés ; montants, dates et mise en page gardés.
+=== Page 1 ===
+Date N° de compte N° de relevé Page
+Envoi précédent effectué le 8 décembre 2025
+Relevé de comptes
+123.45.6789 1 1/4
+M. TITULAIRE
+2 janvier 2026
+Situation de vos comptes
+Plafond en Euros Euros
+Poste principal Débit 1.154,79
+LDD Solidaire 12.000,00 151,36
+Impayés prêts 1.764,74
+Autorisation de découvert au 31.12.2025
+plafonné à 1.500,00
+au taux débiteur annuel de 21,04 % jusqu'à 1.500,00 Euros
+Relevé d'opérations du poste principal
+Date Référence Débit Crédit Valeur
+05.12 Solde précédent 1.085,18
+09.12 Prélèvement SEPA 0000001 69,61 09.12.25
+edf clients particuliers
+Total des mouvements 69,61
+Nouveau solde02.01 1.154,79
+Total des frais de gestion débités du 01.12 au 31.12.2025 1,40
+
+=== Page 2 ===
+Date N° de compte N° de relevé Page
+M. TITULAIRE
+123.45.6789 1 2/42 janvier 2026
+Relevé d'opérations poste annexe
+Date Référence Débit Crédit Valeur
+LDD Solidaire
+26.09 Solde précédent 10,10
+31.12 Intérêts créditeurs 0000002 141,26 31.12.25
+Total des mouvements 141,26
+02.01 Nouveau solde 151,36
+Informations complémentaires
+Euros
+LDD Solidaire n° 00000000
+intérêts depuis le 01.01.2026
+Au taux nominal à ce jour de 1,700 %
+0,00
+
+=== Page 3 ===
+Relevé de frais
+Période Du 01/01/2025 au 31/12/2025
+Date 31/12/2025
+Total des frais payés (frais afférents aux offres
+groupées de services ou tous autres frais)
+36,80 €
+Total des intérêts payés 3,00 €
+
+=== Page 4 ===
+Frais impayé 1 Cf. Plaquette 1 20,00
+Abonnement BREDConnect Service illimité 3,30 €/mois 12 16,80
+Total des frais payés 36,80
+Intérêts forfaitaires TBB 9,75 % 3,00
+Total des intérêts payés 3,00

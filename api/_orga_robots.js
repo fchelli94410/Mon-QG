@@ -29,6 +29,8 @@ export const RETARD_GITHUB_MS = 60 * MIN; // GitHub lance souvent ses robots en 
 /** C86 (MES4) : la mémoire passe toutes les 3 h (MAI3) ; plus de 8 h sans passage = robot arrêté (GitHub coupe parfois les robots
  *  programmés), rouge et prévenu ici : un robot qui ne tourne plus ne peut pas prévenir lui-même. */
 export const MEMOIRE_MAX_MS = 8 * H;
+/** Durée permise de la fonction du tri (vercel.json › api/home.js › maxDuration, 300 s), moins 20 s pour finir proprement. */
+export const DUREE_TRI_MS = 280e3;
 
 /**
  * Passage prévu le plus récent à `t` ou avant, pour un cron « M H1-H2/P * * * » (UTC). null si la forme n'est pas lue.
@@ -73,6 +75,9 @@ export function manqueMails(dernier, maintenant = Date.now(), cron = HEURES['tri
 
 // ---------- D6 et MES4 : état des robots ----------
 const ROUGE = new Set(['failure', 'timed_out', 'startup_failure']);
+/** C93 : nom des runs « T6 seul » de memoire.yml (run-name) ; ils ne lancent pas la mémoire, donc ne disent rien de son état. */
+export const RUN_T6 = 'T6 seul (écran de nuit)';
+const runT6 = (x) => !!x && String(x.display_title || '') === RUN_T6;
 /** État d'un robot GitHub d'après ses derniers passages terminés (du plus récent au plus ancien). @param {any[]} runs */
 export function etatRuns(runs) {
   const r = (runs || []).find((x) => x && x.status === 'completed' && !['cancelled', 'skipped', 'neutral'].includes(x.conclusion));
@@ -128,7 +133,8 @@ export async function lireRobots({ gh = ghLire, tri = null, nuit = null, mainten
       }
     } else {
       const l = await runs(/** @type {string} */ (r.workflow));
-      e = l ? etatRuns(l) : { etat: 'inconnu', quand: null, detail: 'GitHub ne répond pas' };
+      // C93 : un run « T6 seul » réussi ne cache jamais une mémoire en échec (il est écarté de l'état de la mémoire)
+      e = l ? etatRuns(r.id === 'memoire' ? l.filter((x) => !runT6(x)) : l) : { etat: 'inconnu', quand: null, detail: 'GitHub ne répond pas' };
       if (r.id === 'memoire' && e.etat === 'ok' && e.quand && maintenant - Date.parse(e.quand) > MEMOIRE_MAX_MS) e = { ...e, etat: 'rouge', detail: `pas passé depuis le ${parisCourt(e.quand)}`, arrete: true };
       // le tri lancé par GitHub n'attend pas la fin : le serveur dit si le passage a raté (tri:dernier)
       if (r.id === 'tri' && e.etat !== 'rouge' && tri && tri.statut === 'Raté') e = { etat: 'rouge', quand: tri.quand, detail: 'tri raté sur le serveur' };
@@ -241,12 +247,14 @@ async function sousVerrouTri(b, fn) {
  * Passage du tri (route /api/tri) : note tri:dernier / tri:nuit (D1, MES4). Si `robots` (passage lancé par le robot GitHub
  * tri-mails.yml ou par le cron, jamais par l'ouverture de l'écran), lit aussi l'état des robots en même temps (D6, au plus 12 s,
  * jamais bloquant), et un passage robot terminé « OK » ferme l'alerte « Tri des mails » si elle est ouverte (le robot GitHub,
- * coupé à 15 s, ne voit presque jamais la fin du tri). Une erreur du tri est notée puis relancée.
+ * coupé à 15 s, ne voit presque jamais la fin du tri). Une erreur du tri est notée puis relancée. DC10 : ensuite, la préparation
+ * des rendez-vous (AGE6), aux passages robots de jour.
  * @template T
- * @param {() => Promise<T>} trier @param {{ nuit?: boolean, robots?: boolean, base?: any, surveiller?: () => Promise<any>, retablir?: (o: { robot: string }) => Promise<any>, maintenant?: () => number }} [o]
+ * @param {() => Promise<T>} trier @param {{ nuit?: boolean, robots?: boolean, base?: any, surveiller?: () => Promise<any>, retablir?: (o: { robot: string }) => Promise<any>, preparer?: (b: any, o: { budgetMs: number }) => Promise<any>, maintenant?: () => number }} [o]
  * @returns {Promise<T>}
  */
-export async function passageTri(trier, { nuit = false, robots = false, base = null, surveiller, retablir, maintenant = Date.now } = {}) {
+export async function passageTri(trier, { nuit = false, robots = false, base = null, surveiller, retablir, preparer, maintenant = Date.now } = {}) {
+  const t0 = Date.now(); // DC10 : la préparation n'a que le temps restant de la fonction
   const b = base || await (async () => { const { coeurActif } = await import('./_coeur/robots.js'); return coeurActif() ? (await import('./_coeur/base.js')).baseSupabase() : null; })().catch(() => null);
   const borne = (p) => Promise.race([p, new Promise((ok) => { const t = setTimeout(ok, 12000); t.unref?.(); })]).catch(() => null);
   const veille = nuit || !robots || !b ? null : borne(Promise.resolve().then(surveiller || (() => surveillerRobots({ base: b }))));
@@ -269,6 +277,11 @@ export async function passageTri(trier, { nuit = false, robots = false, base = n
       if (v.statut !== 'Raté' && (!v.ok_le || d > v.ok_le)) await b.etatEcrire(cle, { ...v, ok_le: d, quand: v.quand || d, statut: v.statut || 'OK' });
     }).catch(() => null);
   }
+  // DC10 (AGE6, G58) : préparation des rendez-vous après le tri, aux passages des robots de jour seulement (au plus 7 par jour,
+  // compté dans api/_coeur/rdvPreparation.js). Sans `preparer` donné, seulement en service (base lue ici, jamais un faux).
+  const prep = preparer || (base ? null : async (/** @type {any} */ x, /** @type {any} */ o) => (await import('./_coeur/rdvPreparation.js')).passagePreparation({ base: x, ...o }));
+  const budgetMs = t0 + DUREE_TRI_MS - Date.now();
+  if (prep && robots && !nuit && b) await Promise.resolve().then(() => prep(b, { budgetMs })).then((x) => { if (x) console.log(x); }, (e) => console.warn('préparation des rendez-vous', e.message));
   await veille;
   return r;
 }

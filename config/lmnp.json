@@ -433,8 +433,11 @@
      "assuranceIncluse": true,
      "quotePart": "bien",
      "partLibelle": "part du studio dans le prêt commun studio + F2",
-     "aVerifier": "Franck parle de 2 prêts LCL pour Montévrain : un seul est débité sur les relevés LCL lus de 2026, l'autre est à confirmer (fournir son tableau d'amortissement) ; le numéro 2500000000001001 est lu dans un fichier nommé « prêt LCL 283624 » : lien entre les deux numéros à confirmer",
-     "source": "numéro lu sur le tableau d'amortissement (« 01 - Immobilier/11.LMNP/114-Montévrain - Studio FM/5 - Commun studio + F2/1 - Achat et prêt/2026-11 - Tableau amortissement prêt LCL 283624 (édité le 03-11-2026) - Montévrain.pdf » : « Numéro Prêt : 2500000000001001 », colonne Assurance comprise dans le montant de l'échéance) ; prêt commun studio + F2 : part du studio = quotePart du bien (clé du prêt = prix d'achat, quotePartNote) ; débits lus sur les relevés LCL « PRET IMMOBILIER ECH … / DOSSIER NO 2500000000001001 » (lu le 09/12/2026). Franck parle de 2 prêts LCL pour Montévrain : un seul est débité sur les relevés LCL lus de 2026, l'autre est à confirmer"
+     "aVerifier": "le numéro 2500000000001001 est lu dans un fichier nommé « prêt LCL 283624 » : lien entre le numéro du prêt et ce nom de fichier à confirmer",
+     "aVerifierCourt": "lien du prêt LCL à confirmer",
+     "aVerifierBloquant": false,
+     "aVerifierNote": "Lot D66 (09/12/2026) : doute sur l'identité du prêt, pas sur son montant (les échéances sont lues sur les relevés LCL par le numéro 2500000000001001) : dit en « à vérifier » replié, jamais « incomplet » ; vaut pour toutes les années (pas d'aVerifierAnnees).",
+     "source": "numéro lu sur le tableau d'amortissement (« 01 - Immobilier/11.LMNP/114-Montévrain - Studio FM/5 - Commun studio + F2/1 - Achat et prêt/2026-11 - Tableau amortissement prêt LCL 283624 (édité le 03-11-2026) - Montévrain.pdf » : « Numéro Prêt : 2500000000001001 », colonne Assurance comprise dans le montant de l'échéance) ; un seul prêt LCL pour Montévrain (Franck, 09/12/2026 15 h 26 : bien modulable studio LMNP + F2 Pinel, échéance déjà comptée au prorata du studio) ; prêt commun studio + F2 : part du studio = quotePart du bien (clé du prêt = prix d'achat, quotePartNote) ; débits lus sur les relevés LCL « PRET IMMOBILIER ECH … / DOSSIER NO 2500000000001001 » (lu le 09/12/2026)"
     }
    ]
   },
@@ -726,8 +729,8 @@
      "assuranceIncluse": false,
      "quotePart": "bien",
      "partLibelle": "part louée de la résidence principale",
-     "aVerifier": "assurance comprise ou non dans l'échéance BRED n° 06146137 : à vérifier sur le tableau d'amortissement (assurance du registre gardée en dépenses en attendant)",
-     "source": "numéro lu dans le nom du tableau d'amortissement rangé avec Saint-Maurice (« 01 - Immobilier/11.LMNP/113-Saint-Maurice - Résidence principale/1 - Achat, prêt et gros travaux/2026-01-09 - BRED tableau amortissement pret 06146137.pdf ») et dans le libellé du relevé BRED « … pret personnel habitat / / n°06146137 » (06/01/2026) ; résidence principale : part louée = quotePart du bien (D13) ; assurance comprise ou non dans l'échéance : à vérifier (assurance du registre gardée)"
+     "assuranceSource": "pas d'assurance dans l'échéance : tableau d'amortissement BRED rectificatif du 09/01/2026 (même fichier que la source du numéro ci-dessous), colonne Assurance 0,00 à chaque échéance, montant de l'échéance 1 758,22 EUR (lu le 09/12/2026)",
+     "source": "numéro lu dans le nom du tableau d'amortissement rangé avec Saint-Maurice (« 01 - Immobilier/11.LMNP/113-Saint-Maurice - Résidence principale/1 - Achat, prêt et gros travaux/2026-01-09 - BRED tableau amortissement pret 06146137.pdf ») et dans le libellé du relevé BRED « … pret personnel habitat / / n°06146137 » (06/01/2026) ; résidence principale : part louée = quotePart du bien (D13) ; pas d'assurance dans l'échéance (assuranceSource)"
     }
    ]
   },
@@ -1632,7 +1635,7 @@
  "plaquettes": {
   "_note": "L2 (06/12/2026) : cases de la plaquette (liasse) du cabinet par année, en euros, recoupées avec la liasse de l'outil (écart d'1 € ou plus = bloquant, sauf écart expliqué dans ecartsExpliques : { \"b.310\": { \"ecart\": outil − plaquette en euros, \"raison\": \"…\" } }). Année absente = « à venir », jamais vert.",
   "2025": {
-   "source": "Liasse 2025 déposée par Fideliance (bilan du 29/05/2026), version d'origine reprise par tests/lmnp.mjs ; la liasse corrigée du 25/11/2026 a d'autres chiffres (résultat −9 548 €) : à saisir ici à la place quand elle sera recoupée",
+   "source": "Liasse 2025 déposée par Fideliance (bilan du 29/05/2026), version d'origine reprise par tests/lmnp.mjs ; la liasse corrigée par le cabinet est dans plaquettesCorrigees › 2025 (cases lues le 09/12/2026)",
    "b": {
     "218": 88955,
     "232": 88955,
@@ -1658,6 +1661,69 @@
    },
    "d2031": {
     "benefice": 14096
+   }
+  }
+ },
+ "plaquettesCorrigees": {
+  "_note": "Lot D66 (09/12/2026) : liasse 2025 CORRIGÉE par le cabinet, cases lues telles quelles (euros) ; le résultat fiscal définitif d'une année close se lit ici (jamais recalculé). Case vide sur la liasse = 0 (vide écrit dans « vides »). La version d'origine reste dans plaquettes › 2025 (recoupement L2 de la liasse de l'outil).",
+  "2025": {
+   "fichier": "03 - Finances personnelles/31 - Impôts/2026-12-02 - Comptes annuels et liasse fiscale - Impôts perso - Vanessa SOUBRIER (plaquette du 01 01 2025 au 31 12 2025).pdf",
+   "luLe": "2026-12-09",
+   "pages": "pages 16 (2033-A), 17 (2033-B), 20 (2033-C), 22 (2033-D : Néant), 27 (état de suivi 39 C) du PDF ; texte lu par lire_piece_jointe complet",
+   "a": {
+    "120": 94353,
+    "136": -10069,
+    "142": 84284,
+    "156": 471324,
+    "166": 1032,
+    "176": 472356,
+    "180": 556640
+   },
+   "b": {
+    "218": 66435,
+    "232": 66435,
+    "242": 36035,
+    "244": 3214,
+    "254": 29926,
+    "264": 69175,
+    "270": -2739,
+    "294": 7330,
+    "310": -10069,
+    "312": 10069,
+    "318": 10069
+   },
+   "vides": [
+    "352",
+    "354",
+    "360",
+    "370",
+    "372"
+   ],
+   "resultatFiscal": 0,
+   "resultatFiscalSource": "2033-B : déficit comptable 10 069 (case 312) réintégré en amortissements non déductibles (case 318, art. 39 C) : cases 352 à 372 vides, donc résultat fiscal 0 ; aucun déficit antérieur imputé (case 360 vide, 2033-D « Néant »)",
+   "c": {
+    "brutFin": 715194,
+    "amortFin": 158553,
+    "dotation": 29926
+   },
+   "d": {
+    "neant": true
+   },
+   "e39C": {
+    "B": 13292,
+    "C": 10069,
+    "H": 23361
+   },
+   "versionPrecedente": {
+    "fichier": "03 - Finances personnelles/31 - Impôts/2026-11-25 - Comptes annuels et liasse fiscale - Impôts perso - Vanessa SOUBRIER (plaquette du 01 01 2025 au 31 12 2025).pdf",
+    "luLe": "2026-12-09",
+    "b": {
+     "218": 65817,
+     "242": 35618,
+     "294": 6606,
+     "310": -9548
+    },
+    "note": "version du 25/11/2026 (résultat −9 548), remplacée par celle du 02/12/2026 ; gardée pour la trace"
    }
   }
  },

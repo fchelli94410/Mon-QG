@@ -48,7 +48,7 @@ test('incomplet : grand chiffre « incomplet », somme de ce qui est lu dite com
     mois: [{ ...CF.mois[0], complet: false, manques: ['B : prêt à vérifier'] }, CF.mois[1]] };
   const t = txt(bilan(E('lmnp'), { _photo: { ...PHOTO, cashflow: cf } }, ui));
   assert.match(t, /incomplet\s+de janvier à fin février 2026 · sur ce qui est lu : \+1 200,00 €, pas encore le vrai chiffre/);
-  assert.match(t, /Il manque : B : prêt à vérifier/);
+  assert.match(t, /Il manque :\s+B : prêt à vérifier/); // lot D66 (C2) : une puce par point
   assert.match(t, /prêt à vérifier/);
   assert.match(t, /Janvier .*incomplet/);
 });
@@ -61,7 +61,7 @@ test('comparaison avec l’année d’avant seulement si elle est lue ; année d
   assert.match(t, /Loyers encaissés\s+\+2 500,00 €\s+\+3 000,00 €/);
   assert.match(t, /Dépenses et impôts\s+−450,00 €\s+−600,00 €/);
   assert.match(t, /Argent qui reste\s+incomplet\s+\+1 200,00 €/);
-  assert.match(t, /2025 : relevés 2025 non lus/);
+  assert.match(t, /2025 incomplète :\s+relevés 2025 non lus/); // lot D66 (C2)
 });
 
 test('lecture en cours, erreur, aucun mois fini : dits, sans chiffre', () => {
@@ -99,10 +99,10 @@ test('libellé de la part lu dans les réglages (Montévrain : part du studio da
 });
 
 test('prêt « à vérifier » (raison des réglages), achats à amortir dits à part, lignes sans mois, panne de l’année d’avant', () => {
-  const cf = { ...CF, total: { ...CF.total, complet: false, achats: 250000 }, horsMois: { loyers: 5000, depenses: 0, pret: 0, impots: 0, reste: 5000 },
+  const cf = { ...CF, total: { ...CF.total, complet: false, achats: 250000 }, alertes: [{ texte: 'A : prêt à vérifier', detail: '2e prêt à confirmer' }], horsMois: { loyers: 5000, depenses: 0, pret: 0, impots: 0, reste: 5000 },
     biens: [{ ...CF.biens[0], complet: false, achats: 250000, aVerifier: ['2e prêt à confirmer'], manques: ['à vérifier : 2e prêt à confirmer'] }, CF.biens[1]] };
   const t = txt(bilan(E('lmnp'), { _photo: { ...PHOTO, cashflow: cf, n1Erreur: 'comparaison avec 2025 : lecture impossible (panne)' } }, ui));
-  assert.match(t, /à vérifier : 2e prêt à confirmer/);
+  assert.match(t, /Il manque :\s+A : prêt à vérifier\s+détail\s+2e prêt à confirmer/); // lot D66 (C2) : raison dite une fois, en haut, détail replié
   assert.match(t, /Dont achats à amortir : 2 500,00 € comptés en sortie \(si financés par le prêt, à retirer\)/);
   assert.match(t, /Lignes datées de l’année seule/);
   assert.match(t, /comparaison avec 2025 : lecture impossible \(panne\)/);

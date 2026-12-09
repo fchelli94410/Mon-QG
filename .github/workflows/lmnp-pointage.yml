@@ -9,6 +9,9 @@ on:
       dump:
         description: 'compte dont afficher le texte (diagnostic)'
         required: false
+      an:
+        description: 'année à pointer (vide = année en cours ; ex. une année close jamais pointée)'
+        required: false
 permissions:
   contents: read
   id-token: write
@@ -29,4 +32,5 @@ jobs:
         env:
           DUMP: ${{ inputs.dump }}
           DEPOSER: ${{ inputs.dump == '' && '1' || '' }}
+          AN: ${{ inputs.an }}
         run: node pointage-run.mjs

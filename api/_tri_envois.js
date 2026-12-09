@@ -174,14 +174,22 @@ export async function recuDuTri(r, rep, k) {
   const c = k === undefined ? (await import('./_coeur/index.js')).coeur({ qui: 'tri' }) : k;
   return (await import('./_coeur/recu.js')).recu(c, { notionId: r.id, row: r, par: 'tri', mail: (rep && rep.internetMessageId) || null });
 }
+const coeurDuTri = async () => (await import('./_coeur/index.js')).coeur({ qui: 'tri' });
 export async function suivreEnvois(at, etat, inbox, debut) {
   let ajoutees = 0, recues = 0, relancees = 0;
-  const ouvertes = await openRelances();
+  // RET3 (G54, C91) : organisation lue dans le cœur = la base Notion des relances n'est plus lue : la liste vient du cœur, sous la
+  // forme d'une ligne Notion (fil = conversation_id). Les attentes qui ont une copie Notion passent par la boucle ci-dessous (comme
+  // avant), les autres par mailRecu (plus bas) : toutes sont suivies, copie gardée ou coupée (G2 de la relecture).
+  const C = await import('./_coeur/copieNotion.js');
+  const lecture = coeurActif() && C.lectureCoeur(), coupe = coeurActif() && C.sansNotion();
+  const { ligneDuCoeur } = await import('./_coeur/ecrire2.js');
+  const suivies = lecture ? (await coeurDuTri().then((k) => k.base.lire('qg_relances', { statut: 'ouverte' }))).filter((r) => r.genre === 'attente').map((r) => ({ ...ligneDuCoeur(r), notes: r.conversation_id ? 'cid:' + r.conversation_id : '' })) : await openRelances();
+  const ouvertes = lecture ? suivies.filter((r) => r.notion_id) : suivies;
   // 1. réponses reçues (décision du 05/11) : tout mail reçu après l'envoi, dans N'IMPORTE QUEL dossier, qui vient
   // de la même conversation, de la même adresse, du même domaine (hors Gmail & co) ou dont l'expéditeur porte le nom du contact
   // (ex. « Youtrust pour Cabinet POULET Immobilier ») -> « Répondu » + carte « Réponse reçue ». Règles fixes, pas d'IA, gratuit.
   const env = (await gget(at, '/me/mailFolders/sentitems/messages?$select=id,subject,toRecipients,sentDateTime,bodyPreview,conversationId,internetMessageId,webLink&$orderby=sentDateTime desc&$top=30')).value || [];
-  const plusVieux = ouvertes.map((r) => (String(r.notes || '').match(ENVOI) || [])[1] || r.envoye_le).filter(Boolean).sort()[0];
+  const plusVieux = suivies.map((r) => (String(r.notes || '').match(ENVOI) || [])[1] || r.envoye_le).filter(Boolean).sort()[0];
   const limite = new Date(Date.now() - 60 * 24 * 3600 * 1000).toISOString();
   const depuisTous = !plusVieux || plusVieux < limite ? limite : (isDay(plusVieux) ? plusVieux + 'T00:00:00Z' : plusVieux);
   let recus = inbox;
@@ -226,7 +234,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
   if (coeurActif()) {
     const { coeur } = await import('./_coeur/index.js');
     const k = coeur({ qui: 'tri' });
-    const seules = (await k.base.lire('qg_relances', { statut: 'ouverte' }).catch(() => [])).filter((r) => !r.notion_id && r.genre === 'attente');
+    const seules = (await k.base.lire('qg_relances', { statut: 'ouverte' }).catch(() => [])).filter((r) => !r.notion_id && r.genre === 'attente'); // les autres sont vues plus haut (boucle « ouvertes »)
     // audit 10 : accusés illisibles (lus = null) → rien n'est fermé (un accusé déjà lu pourrait passer pour la réponse) ; au passage suivant
     if (seules.length && lus) for (const m of recus.slice(0, 100)) await k.mailRecu({ id: m.id, internet_id: m.internetMessageId || null, de: ((m.from || {}).emailAddress || {}).address, de_nom: ((m.from || {}).emailAddress || {}).name, objet: m.subject, conversation_id: m.conversationId, recu: m.receivedDateTime, lien: m.webLink, texte: m.bodyPreview }, { seulementSansNotion: true, lus }).catch(() => {});
   }
@@ -253,7 +261,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
   // le jour de l'échéance ou après -> la fiche passe « Relancé » toute seule (prochaine relance dans 5 jours ouvrés, REL11) et sort du placard
   const jourP = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
   const aujP = jourP(new Date().toISOString());
-  for (const r of ouvertes) {
+  for (const r of suivies) {
     const c = String(r.notes || '').match(CID);
     if (r.fini || !c || !r.prochaine_relance || r.prochaine_relance > aujP) continue;
     let orig = env.filter((e) => e.conversationId === c[1]).sort((a, b) => String(a.sentDateTime).localeCompare(String(b.sentDateTime)))[0];
@@ -261,6 +269,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
     const adr = new Set(((orig && orig.toRecipients) || []).map((x) => String((x.emailAddress || {}).address || '').toLowerCase()).filter(Boolean));
     const fait = env.find((e) => jourP(e.sentDateTime) >= r.prochaine_relance && (e.conversationId === c[1] || (e.toRecipients || []).some((x) => adr.has(String((x.emailAddress || {}).address || '').toLowerCase()))));
     if (!fait) continue;
+    if (r.rc_id && (coupe || !r.notion_id)) { await coeurDuTri().then((k) => k.relanceEnvoyee(r.rc_id, aujP)).then(() => { relancees++; }).catch((e) => console.warn('relance auto', e.message)); continue; } // RET3 : cœur seul
     await withRetry(() => notion('pages/' + r.id, 'PATCH', { properties: relanceProps(r, aujP) })).then(async () => {
       relancees++;
       const { relanceModifiee } = await import('./_coeur/pont.js'); // 27/11 (audit) : le cœur compte aussi cette relance
@@ -288,7 +297,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
   try { dossiers = await projetsListe(); } catch { /* sans dossiers */ }
   const out = await classerEnvois(neufs, dossiers);
   if (!out) return { ajoutees, recues, relancees, ia: 'indisponible' };
-  const deja = new Set(ouvertes.map((r) => (String(r.notes || '').match(CID) || [])[1]).filter(Boolean));
+  const deja = new Set(suivies.map((r) => (String(r.notes || '').match(CID) || [])[1]).filter(Boolean));
   // pas de doublon : une attente déjà ouverte pour la même personne ou le même organisme suffit
   const mots = (s) => sansAcc(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !['mail', 'customer', 'contact', 'service', 'assistance'].includes(w));
   const memePersonne = (a, b) => { const x = new Set(mots(a)); return mots(b).some((w) => x.has(w)); };
@@ -305,6 +314,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
       deja.add(m.conversationId); tentes++;
       const res = await attenteDepuisEnvoi(m, x).catch((e) => { console.warn('attente cœur', e.message); rates.push({ m, e }); return null; }); // audit 3 : cœur en panne ≠ rien à faire
       if (!res || res.action !== 'cree') continue;
+      if (coupe) { ajoutees++; continue; } // RET3 temps 2 : l'attente vit dans le cœur seul, plus de copie Notion
       await creerRelance({
         dossier: res.relance.objet, contact: res.relance.contact, canal: 'Mail',
         projet: dossiers.some((d) => d.title === x.projet) ? x.projet : '',

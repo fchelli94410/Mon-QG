@@ -25,10 +25,19 @@ export async function recu(k, { id = null, notionId = null, row = null, par = 'b
   let rc = null;
   if (base && id) rc = await base.un('qg_relances', 'id', id);
   if (base && !rc && notionId) rc = await (await import('./robots.js')).relanceDuCoeur(base, notionId);
-  const nid = notionId || (rc && rc.notion_id) || null;
-  if (!rc && !nid) return { ok: false, message: 'Attente introuvable' };
+  // id du cœur passé comme « notionId » (attente née dans le cœur, RET3) : jamais pris pour un id Notion
+  const nid0 = (notionId && !(rc && String(notionId) === String(rc.id)) ? notionId : null) || (rc && rc.notion_id) || null;
+  if (!rc && !nid0) return { ok: false, message: 'Attente introuvable' };
+  // RET3 (G54, C91) : copie Notion coupée = ni relue ni écrite (sauf lecteur / écrivain donnés par un test)
+  const nid = (await import('./copieNotion.js')).sansNotion() && !changer && !lireNotion ? null : nid0;
+  if (!rc && !nid) return { ok: false, message: 'Attente introuvable dans Mon QG' };
   const res = /** @type {any} */ ({ ok: true, par, effets: [] });
   let r0 = row;
+  // RET3 (C91) : organisation lue dans le cœur = l'attente d'avant vient du cœur (forme d'une ligne Notion), jamais relue dans Notion
+  if (nid && !r0 && rc && !lireNotion && (await import('./copieNotion.js')).lectureCoeur()) {
+    const l = (await import('./ecrire2.js')).ligneDuCoeur(rc);
+    r0 = { ...l, id: nid, statut: rc.statut === 'ouverte' ? l.statut : 'Répondu' };
+  }
   if (nid && !r0) {
     const lire = lireNotion || (await import('../_relances.js')).getRelance;
     r0 = await lire(nid).catch((e) => { if (faitSeul || !rc) throw e; res.note = `Copie Notion pas lue (${e.message})`; return null; });
