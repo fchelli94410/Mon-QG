@@ -547,7 +547,7 @@ export function resumeComparaison(c) {
 export async function opPiece(s, q, res, send, deps = {}) {
   if (s !== 'lmnp') return send(res, 400, { erreur: 'pièces produites pour la location meublée seulement' });
   const doc = String(q.get('doc') || '');
-  if (doc !== 'comparaison' && !PIECES.some((p) => p.id === doc)) return send(res, 400, { erreur: 'pièce inconnue' });
+  if (doc !== 'comparaison' && doc !== 'registre' && !PIECES.some((p) => p.id === doc)) return send(res, 400, { erreur: 'pièce inconnue' });
   const L = deps.lmnp || (await import('./_lmnp.js'));
   const cfg = deps.config || (await import('./_config.js'));
   const auj = deps.auj || L.aujourdhuiParis();
@@ -557,6 +557,14 @@ export async function opPiece(s, q, res, send, deps = {}) {
   const at = deps.at !== undefined ? deps.at : await (await import('./_tri.js')).jetonServeur('Files.Read.All offline_access');
   if (!at) return send(res, 503, { erreur: 'Connexion OneDrive indisponible : reconnecte Outlook dans Mon QG.' });
   try {
+    // D74 : année CLOSE seulement : onglets bruts du registre (lecture seule), copiés une fois dans tests/donnees pour le test
+    // bloquant « comparaison 2025 verte » (registre figé après clôture ; même format que tests/registre-2026.json)
+    if (doc === 'registre') {
+      if (!(cfg.LMNP.anneesCloses || {})[an]) return send(res, 409, { erreur: `registre brut servi pour une année close seulement (${an} ouverte)` });
+      const onglets = ['Charges', 'Recettes', 'Amortissements', 'Reports', 'Immobilisations', 'Bilan N-1', 'Bilan N'];
+      const lus = await Promise.all(onglets.map((o) => (deps.onglet || L.lireOnglet)(at, L.registreChemin(an), o).catch(() => null)));
+      return send(res, 200, { an, registre: L.registreChemin(an), lu_le: new Date().toISOString(), ...Object.fromEntries(onglets.map((o, i) => [o, lus[i]])) });
+    }
     const ch = await (deps.chiffres || L.chiffresLMNP)(at, { an });
     if (!ch || ch.absent) return send(res, 404, { erreur: `registre ${an} introuvable${ch && ch.registre ? ` : ${ch.registre}` : ''}` });
     const amortissements = (await (deps.onglet || L.lireOnglet)(at, L.registreChemin(an), 'Amortissements')) || [];

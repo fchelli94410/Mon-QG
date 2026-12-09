@@ -369,3 +369,15 @@ test('D73 : année close : case de la liasse dont l’écart est celui des compt
   assert.equal(e('a.120'), 'non_compare', 'case du bilan que le registre ne calcule pas');
   assert.equal(r.resume.expliques, 2);
 });
+
+test('D74 : registre brut servi pour une année close seulement (copie du test bloquant)', async () => {
+  const deps = { at: 'j', auj: '2026-12-09', lmnp: { aujourdhuiParis: () => '2026-12-09', registreChemin: (/** @type {number} */ a) => `r${a}.xlsx` },
+    onglet: async (/** @type {any} */ _a, /** @type {string} */ _c, /** @type {string} */ o) => (o === 'Bilan N' ? Promise.reject(new Error('x')) : [{ o }]), config: { LMNP: { ...LMNP, anneesCloses: { 2025: '2026-05-29' } }, PERSO: {} } };
+  const envoye = [];
+  const send = (/** @type {any} */ r, /** @type {number} */ c, /** @type {any} */ o) => { envoye.push([c, o]); return o; };
+  await opPiece('lmnp', new URLSearchParams('an=2025&doc=registre'), {}, send, deps);
+  assert.equal(envoye[0][0], 200); assert.equal(envoye[0][1].registre, 'r2025.xlsx');
+  assert.deepEqual(envoye[0][1].Amortissements, [{ o: 'Amortissements' }]); assert.equal(envoye[0][1]['Bilan N'], null);
+  await opPiece('lmnp', new URLSearchParams('an=2026&doc=registre'), {}, send, deps);
+  assert.equal(envoye[1][0], 409);
+});
