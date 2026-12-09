@@ -101,3 +101,13 @@ test('texte venu de d échappé', () => {
   assert.ok(!h.includes('<img'));
   assert.ok(h.includes('&lt;img src=x&gt;'));
 });
+
+test('09/12 (relecture M8) : les gestes renvoient à l’onglet qui existe (Papiers), jamais à l’ex-onglet Comptes', () => {
+  const src = require('node:fs').readFileSync(require.resolve('../public/compta-agenda.js'), 'utf8');
+  assert.doesNotMatch(src, /onglet Comptes/);
+  const seul = { annee: 2026, total: { manque: 0 }, manquants: [], a_classer: [], banque: { comptesManquants: [], moisManquants: [], aJustifier: [], entrees: { questions: [{ date: '2026-01-09', montant: 12.23 }] } } };
+  const t = texte(agenda({ id: 'lmnp' }, seul, ui));
+  assert.match(t, /Dire ce qu’est 1 entrée d’argent/);
+  assert.match(t, /Ouvre l’onglet Papiers : la liste est dans « Plus de détails »/);
+  assert.match(t, /Dis à Claude ce qu’est chaque entrée/);
+});

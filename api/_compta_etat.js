@@ -26,6 +26,7 @@ export async function opComptaEtat(req, res, { send, guard }) {
   }
   if (s !== 'lmnp' && s !== 'perso' && !IDS.includes(s)) return send(res, 400, { erreur: 'entité inconnue' });
   if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
+  if (q.get('vue') === 'comptable') return send(res, 200, await (await import('./_compta_bilan.js')).etatBilan(s, q)); // D64 : parcours du bilan comptable (api/_compta_bilan.js)
   if (q.get('vue') === 'photo') return send(res, 200, await photo(s, q, send)); // D53 : état des lieux (appartements, rendez-vous)
   // Copie datée de la dernière lecture réussie (D43, D52) : renvoyée tout de suite, la relecture en direct (OneDrive, lente) suit.
   const ce = await import('./_copie_ecran.js');
@@ -58,9 +59,19 @@ export async function calendrierDe(s, deps = {}) {
     const { echeances } = deps.calendrier || (await import('./_calendrier.js'));
     const { aujourdhuiParis } = await import('./_lmnp.js');
     const nom = s === 'lmnp' ? 'LMNP' : s === 'perso' ? PRENOM : ((SOCIETES_TENUES || []).find((x) => x.id === s) || {}).court;
-    if (!nom) return { calendrier: [], calendrierErreur: 'entité absente du calendrier' };
+    // D63 : qui fait chaque tâche (config/calendrier.json › quiFait) : règle par id « <clé>-AAAA », puis par obligation ; sans règle = rien
+    // (l'écran dit « à vérifier »). Jamais deviné ici : la règle est recopiée telle qu'écrite dans la configuration.
+    const qf = (CALENDRIER && CALENDRIER.quiFait) || null;
+    const regle = (/** @type {any} */ e) => {
+      if (!qf) return null;
+      const id = String(e.id || ''), parId = qf.parId || {};
+      const k = Object.keys(parId).find((x) => id.length === x.length + 5 && id.startsWith(x + '-') && /^\d{4}$/.test(id.slice(-4)));
+      return (k && parId[k]) || (e.obligation && (qf.parObligation || {})[e.obligation]) || null;
+    };
+    if (!nom) return { calendrier: [], calendrierErreur: 'entité absente du calendrier', ...(qf ? { quiFait: { libelles: qf.libelles || {}, taches: qf.taches || {} } } : {}) };
     const r = echeances(CALENDRIER, deps.auj || aujourdhuiParis(), { perso: PERSO });
-    return { calendrier: r.echeances.filter((e) => e.etat !== 'faite' && Array.isArray(e.qui) && e.qui.includes(nom)).map((e) => ({ date: e.date, quoi: e.quoi, etat: e.etat, confirmee: !!e.confirmee, source: e.source || null, ...(e.aConfirmer ? { aConfirmer: e.aConfirmer } : {}) })) };
+    return { calendrier: r.echeances.filter((e) => e.etat !== 'faite' && Array.isArray(e.qui) && e.qui.includes(nom)).map((e) => { const q = regle(e); return { date: e.date, quoi: e.quoi, etat: e.etat, confirmee: !!e.confirmee, source: e.source || null, ...(e.aConfirmer ? { aConfirmer: e.aConfirmer } : {}), ...(q ? { quiFait: q } : {}) }; }),
+      ...(qf ? { quiFait: { libelles: qf.libelles || {}, taches: qf.taches || {} } } : {}) };
   } catch (e) { return { calendrier: [], calendrierErreur: /** @type {Error} */ (e).message }; }
 }
 
@@ -76,6 +87,52 @@ async function rendezVousFrais(deps) {
   } catch { return { agenda: 'erreur', rdv: [] }; }
 }
 
+/**
+ * D61 (demande de Franck du 09/12/2026) : argent qui reste à la fin du dernier mois clos, en total, par appartement et par mois
+ * (api/_compta_cashflow.js, pur), et la même chose pour l'année d'avant sur les mêmes mois si son registre est lu.
+ * Sources : registre de l'année (ch, déjà lu), relevés pointés (« Pointage bancaire.json »), prêts de config/lmnp.json.
+ * Dépendances injectées (tests) : sans lecteur de pointage ni de registre N-1 fourni, rien n'est lu sur le réseau (null = non lu).
+ * @param {any} out @param {any} ch @param {any} at @param {any} deps
+ */
+async function ajouterCashflow(out, ch, at, deps) {
+  try {
+    const CF = await import('./_compta_cashflow.js');
+    const L = deps.lmnp || (await import('./_lmnp.js'));
+    const cfg = CF.configPrets(deps.configLmnp || (await import('./_config.js')).LMNP);
+    const auj = deps.auj || L.aujourdhuiParis();
+    const sansReseau = !!deps.chiffres;
+    const lirePointage = deps.pointage || (sansReseau ? async () => null : (/** @type {number} */ a) => L.contenuJson(at, L.pointageChemin(a)));
+    const lu = async (/** @type {number} */ a) => { try { return { v: await lirePointage(a) }; } catch (e) { return { v: null, e: /** @type {Error} */ (e).message }; } };
+    const an = Number(ch.an);
+    const p = await lu(an);
+    const cf = CF.cashflowLMNP({ an, aujourdhui: auj, biens: ch.biens || [], acquisitions: ch.acquisitions || [], pointage: p.v, config: cfg });
+    if (p.e) cf.manques.unshift(`Relevés pointés ${an} illisibles (${p.e})`);
+    out.cashflow = cf;
+    // Année d'avant, mêmes mois : registre N-1 (onglets Recettes et Charges) et relevés pointés N-1 ; absent = pas de comparaison.
+    const lireN1 = deps.chiffresN1 || (sansReseau ? async () => null : async (/** @type {number} */ a) => {
+      const [recettes, charges] = await Promise.all(['Recettes', 'Charges'].map((o) => L.lireOnglet(at, L.registreChemin(a), o)));
+      if (!recettes || !charges) return null;
+      return L.calculerChiffres({ charges, recettes, amortissements: [], reports: [], an: a });
+    });
+    // Relecture du 09/12 (G2, M3) : une panne de la comparaison est dite (n1Erreur), jamais un « pas de comparaison » muet ;
+    // cashflowComplet = relevés N et N-1 lus sans panne, rien d'incomplet : seule une telle copie d'année close est figée.
+    let n1Sur = true;
+    const premiere = Number(((deps.configLmnp || (await import('./_config.js')).LMNP) || {}).premiereAnnee) || 0;
+    if (cf.dernierMoisClos > 0 && !(premiere && an - 1 < premiere)) {
+      let c1 = null, e1 = null;
+      try { c1 = await lireN1(an - 1); } catch (e) { e1 = /** @type {Error} */ (e).message || String(e); }
+      if (e1) { out.n1Erreur = `comparaison avec ${an - 1} : lecture impossible (${e1})`; n1Sur = false; }
+      else if (c1 && Array.isArray(c1.biens)) {
+        const p1 = await lu(an - 1);
+        out.n1 = CF.cashflowLMNP({ an: an - 1, aujourdhui: auj, biens: c1.biens, acquisitions: c1.acquisitions || [], pointage: p1.v, config: cfg, moisMax: cf.dernierMoisClos });
+        if (p1.e) out.n1.manques.unshift(`Relevés pointés ${an - 1} illisibles (${p1.e})`);
+        n1Sur = !p1.e && p1.v != null && !!out.n1.total.complet;
+      } else { out.n1Erreur = `comparaison avec ${an - 1} : registre ${an - 1} non lu`; n1Sur = false; }
+    }
+    out.cashflowComplet = !p.e && p.v != null && !!cf.total.complet && !cf.manques.length && n1Sur;
+  } catch (e) { out.cashflowErreur = /** @type {Error} */ (e).message; out.cashflowComplet = false; }
+}
+
 export async function photo(s, q, _send, deps = {}) {
   const ce = deps.ce || (await import('./_copie_ecran.js'));
   const cle = ce.cleCopie('compta-photo', s, q.get('an') || '');
@@ -85,7 +142,9 @@ export async function photo(s, q, _send, deps = {}) {
   const { ANNEES_CLOSES } = deps.closes ? { ANNEES_CLOSES: deps.closes } : await import('./_lmnp.js');
   const anQ = Number(q.get('an')) || 0, close = !!(anQ && ANNEES_CLOSES[anQ]);
   // Seule une copie gardée quand l'année était déjà close est figée ; les rendez-vous, eux, sont toujours relus.
-  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente && g.close === true && g.total && 'avantAmort' in g.total) return { ...g, ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, deps)), close: true, figee: true }; }
+  // D61 : une copie d'avant l'argent qui reste (sans cashflow) est relue une fois pour l'ajouter. Relecture du 09/12 (G2) : seule une
+  // copie dont l'argent qui reste ET la comparaison N-1 ont été lus sans panne ni manque (cashflowComplet) est figée ; sinon relue.
+  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente && g.close === true && g.total && 'avantAmort' in g.total && (s !== 'lmnp' || (g.cashflow && g.cashflowComplet === true))) return { ...g, ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, deps)), close: true, figee: true }; }
   const out = /** @type {any} */ ({ entite: s, ...(close ? { close: true } : {}) });
   Object.assign(out, await rendezVousFrais(deps), await calendrierDe(s, deps));
   if (s === 'lmnp') {
@@ -104,12 +163,13 @@ export async function photo(s, q, _send, deps = {}) {
           // ne crée jamais de déficit, le surplus est reporté). Lu tel quel, jamais recalculé à l'écran (D55).
           const f = ch.fiscal, et = (/** @type {number} */ i) => (f && Array.isArray(f.etapes) && f.etapes[i] ? -Number(f.etapes[i].montant) || 0 : null);
           if (f && typeof f.imposable === 'number') out.fiscal = { amortDeduit: et(0), ardUtilise: et(1), defUtilise: et(2), imposable: f.imposable, ardFin: f.reportsFin ? f.reportsFin.ard : null, deficitsFin: f.reportsFin ? f.reportsFin.deficits : null };
+          await ajouterCashflow(out, ch, at, deps); // D61 : ce que la location rapporte vraiment (prêts compris), et l'année d'avant
           if (Array.isArray(ch.sourcesNonLues) && ch.sourcesNonLues.length) out.sourcesNonLues = ch.sourcesNonLues;
           if (Array.isArray(ch.erreurs) && ch.erreurs.length) out.erreursRegistre = ch.erreurs.length;
         }
       }
     } catch (e) { out.biensErreur = /** @type {Error} */ (e).message; }
   }
-  if (!out.biensErreur && !out.sourcesNonLues && !out.erreursRegistre && out.agenda === 'ok') await ce.copieGardee(cle, out); // copie complète seulement
+  if (!out.biensErreur && !out.cashflowErreur && !out.sourcesNonLues && !out.erreursRegistre && out.agenda === 'ok') await ce.copieGardee(cle, out); // copie complète seulement
   return out;
 }

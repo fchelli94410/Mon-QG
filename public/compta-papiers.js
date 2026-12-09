@@ -1,9 +1,21 @@
 // Écran Compta v4 (09/12/2026, maquettes validées par Franck, D47) : onglet « Papiers ».
-// Pur et testable : tout vient de d (etat_lmnp ou etat_gestion) ; champ absent → la ligne n'est pas affichée.
+// D62 (09/12/2026, Franck : « pas plus de 3/4 chiffres », « est-ce que j'ai une autre chose à faire sur cette page ») :
+// en haut Chercher, Scanner, Déposer ; puis 3 chiffres cliquables, chacun ouvre SA liste avec l'action à faire :
+//   1. papiers manquants  = cases du catalogue en « manque » (d.manquants, hors justificatifs de dépenses qui portent leurs
+//      lignes de relevé, comptées au 3) + relevés de banque manquants (banque.comptesManquants : un relevé par compte et par mois ;
+//      mois de banque.moisManquants sans compte nommé : un par mois) + relevés mal lus (banque.nonLus) ;
+//   2. doublons à trancher = d.doublons au statut « doublon possible » ;
+//   3. dépenses sans papier = débits du relevé à justifier (banque.aJustifier, sinon manquants[].debits, sinon banque.enRetard).
+// Chaque chiffre compte exactement les lignes de la liste qu'il ouvre. Le reste (ex-onglet Comptes, blocs détaillés) est replié
+// sous « Plus de détails ». Pur et testé (tests/compta-papiers.test.js) : tout vient de d (etat_lmnp ou etat_gestion) ; champ
+// absent → « à vérifier », jamais un 0 inventé. Décisions : routes existantes /api/lmnp-decision et /api/gestion-decision
+// (mêmes valeurs que /lmnp, /gestion et les outils decider_lmnp / decider_gestion), 2e clic « Confirmer » obligatoire.
 (function (racine) {
   racine.ComptaVues = racine.ComptaVues || {};
 
   const nb = (x) => (typeof x === 'number' && isFinite(x) ? x : null);
+  const liste = (v) => (Array.isArray(v) ? v : []);
+  const pl = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
   const sansExt = (s) => String(s || '').replace(/\.[a-z0-9]{2,4}$/i, '');
   // Libellé court d'une période lue : 'AAAA-MM' → mois, 'AAAA' → année, sinon le libellé fourni.
   const libPeriode = (m, ui) => {
@@ -12,17 +24,17 @@
     return m.libelle || p;
   };
   // Liste des périodes d'un même document : « 10 mois, janv. à oct. » si mois consécutifs, sinon énumérées.
-  const periodes = (liste, ui) => {
-    if (liste.length === 1) return liste[0].libelle || libPeriode(liste[0], ui);
-    const mois = liste.map((m) => String(m.periode || '')).filter((p) => /^\d{4}-\d{2}$/.test(p)).sort();
-    if (mois.length === liste.length) {
+  const periodes = (l, ui) => {
+    if (l.length === 1) return l[0].libelle || libPeriode(l[0], ui);
+    const mois = l.map((m) => String(m.periode || '')).filter((p) => /^\d{4}-\d{2}$/.test(p)).sort();
+    if (mois.length === l.length) {
       const idx = mois.map((p) => Number(p.slice(0, 4)) * 12 + Number(p.slice(5, 7)));
       const suite = idx.every((v, i) => i === 0 || v === idx[i - 1] + 1);
       const lib = (p) => ui.MOIS[Number(p.slice(5, 7)) - 1];
       if (suite) return `${mois.length} mois, ${lib(mois[0])} à ${lib(mois[mois.length - 1])}`;
       return `${mois.length} mois : ${mois.map(lib).join(', ')}`;
     }
-    return liste.map((m) => libPeriode(m, ui)).join(', ');
+    return l.map((m) => libPeriode(m, ui)).join(', ');
   };
 
   /** Papiers d'impôts à relire (D57 : affichés dans l'onglet Bilan comptable). */
@@ -40,109 +52,301 @@
   }
   racine.ComptaVues.impotsALire = impotsALire;
 
-  racine.ComptaVues.papiers = function (ent, d, ui) {
-    d = d || {};
-    ent = ent || {};
+  // ——— Lignes du relevé (repris de l'ex-onglet Comptes, public/compta-comptes.js, supprimé le 09/12, D62).
+  /** Ligne de relevé : objet {date, montant, libelle, compte} ou, par sécurité, tableau [date, montant, libellé]. */
+  const ligne = (x) => (Array.isArray(x) ? { date: x[0], montant: x[1], libelle: x[2] || '', compte: '' } : x && typeof x === 'object' ? x : null);
+  const lignes = (a) => (Array.isArray(a) ? a.map(ligne).filter((x) => x && x.date) : []);
+  const court = (l) => (String(l || '').split(' / ').map((x) => x.replace(/\s+/g, ' ').trim()).find(Boolean) || 'libellé non lu').slice(0, 40);
+
+  /** Débits à justifier : banque.aJustifier (sociétés, perso) ; sinon manquants[].debits (location meublée) ; sinon banque.enRetard.
+   *  null = aucune de ces sources dans d (à vérifier). */
+  function aJustifier(d, b) {
+    if (Array.isArray(b.aJustifier)) return lignes(b.aJustifier).filter((x) => !x.sens || x.sens === 'debit');
+    const vus = new Set(), out = [];
+    for (const m of liste(d.manquants)) {
+      for (const x of lignes(m && m.debits)) {
+        const k = x.cle || `${x.compte}|${x.date}|${x.montant}|${x.libelle}`;
+        if (!vus.has(k)) { vus.add(k); out.push(x); }
+      }
+    }
+    if (out.length) {
+      // Même ligne de relevé (même clé) dans banque.enRetard : son libellé sert si celui de manquants est vide.
+      const lib = new Map(lignes(b.enRetard).filter((x) => x.cle && x.libelle).map((x) => [x.cle, x.libelle]));
+      return out.map((x) => (!x.libelle && lib.has(x.cle) ? { ...x, libelle: lib.get(x.cle) } : x));
+    }
+    if (Array.isArray(b.enRetard)) return lignes(b.enRetard).filter((x) => !x.statut || x.statut === 'à justifier');
+    return Object.keys(b).length ? [] : null; // banque lue sans ligne à justifier = 0 ; banque absente = à vérifier
+  }
+
+  const nomMois = (ui, k) => ui.MOIS[Number(String(k).slice(5, 7)) - 1] || String(k);
+
+  // ——— Les 3 listes (pures). Chaque chiffre = longueur de sa liste (ou somme des « n » de ses groupes), null = à vérifier.
+  function listes(ent, d) {
+    d = d && typeof d === 'object' ? d : {};
+    const b = d.banque && typeof d.banque === 'object' ? d.banque : null;
+    const bq = b || {};
+
+    // 1. Papiers manquants.
+    const cases = Array.isArray(d.manquants) ? d.manquants.filter((m) => m && !liste(m.debits).length) : null;
+    const releves = [];
+    for (const c of liste(bq.comptesManquants)) {
+      if (!c || !c.compte) continue;
+      const part = c.partiels && typeof c.partiels === 'object' ? c.partiels : {};
+      for (const k of liste(c.mois)) releves.push({ compte: c.compte, mois: k, manque: part[k] && Array.isArray(part[k].manque) ? part[k].manque : null });
+    }
+    const nommes = new Set(releves.map((r) => r.mois));
+    for (const k of liste(bq.moisManquants)) if (!nommes.has(k)) { releves.push({ compte: '', mois: k, manque: null }); nommes.add(k); }
+    // Mois fini dont le relevé n'est pas lu (banque.generique.mois[k].couvert === false), même règle que « Mois après mois ».
+    const gm = bq.generique && bq.generique.mois && typeof bq.generique.mois === 'object' ? bq.generique.mois : {};
+    const lu = String(d.calcule_le || bq.maj || '');
+    const ref = /^\d{4}-\d{2}-\d{2}/.test(lu) ? new Date(lu) : new Date();
+    for (const k of Object.keys(gm).filter((x) => /^\d{4}-\d{2}$/.test(x)).sort()) {
+      const g = gm[k];
+      if (!g || g.couvert !== false || nommes.has(k) || new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)), 1) > ref) continue;
+      const qui = liste(g.nonCouverts).filter(Boolean);
+      if (qui.length) for (const c of qui) releves.push({ compte: String(c), mois: k, manque: null });
+      else releves.push({ compte: '', mois: k, manque: null });
+    }
+    const malLus = liste(bq.nonLus).filter(Boolean);
+    const banqueConnue = !!b && Array.isArray(bq.moisManquants);
+    const nManquants = cases && banqueConnue ? cases.length + releves.length + malLus.length : null;
+
+    // 2. Doublons à trancher (le champ n'est écrit que s'il y en a : état lu sans « doublons » = aucun).
+    const dbl = Array.isArray(d.doublons) ? d.doublons.filter((x) => x && x.statut === 'doublon possible') : (d.total && typeof d.total === 'object' ? [] : null);
+
+    // 3. Dépenses sans papier.
+    const aj = aJustifier(d, bq);
+    const vl = bq.voirLmnp && typeof bq.voirLmnp === 'object' && nb(bq.voirLmnp.aJustifier) != null ? bq.voirLmnp : null;
+    const ailleurs = aj && !aj.length && vl ? vl.aJustifier : null; // perso : débits jugés avec la location meublée
+    return {
+      close: !b && !!d.annee_close, // année close : relevés plus jugés (banque: null), affiché « année close » et non « à vérifier »
+      manquants: { n: nManquants, cases: cases || [], releves, malLus, banqueConnue, casesConnues: !!cases },
+      doublons: { n: dbl ? dbl.length : null, liste: dbl || [] },
+      depenses: { n: ailleurs != null ? ailleurs : aj ? aj.length : null, liste: aj || [], ailleurs, voirLmnp: vl },
+    };
+  }
+  racine.ComptaVues.papiersListes = listes;
+
+  // ——— Décisions possibles ici (valeurs déjà acceptées par les routes existantes ; rien d'autre n'est envoyé).
+  const CLE_LMNP = /^[^|]+\|20\d\d-\d\d-\d\d\|\d+,\d\d(\|r\d{1,2})?$/; // api/_lmnp_decisions.js › deciderPointage
+  const CLE_SOC = /^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d$/; // api/_gestion.js › decisionGestionValide (débit d'une société)
+  // Relecture du 09/12 (G1) : « Non, 2 papiers différents » n'envoie RIEN. Aucune valeur ne veut dire « pas un doublon » : « ignore »
+  // = « pas un document à suivre », vaut pour toutes les années et apprend une règle qui écarte tous les papiers du fournisseur
+  // (api/_boite_arrivee.js › regleDepuisDecision). « doublon » : ce fichier seul, cette année, rien appris (api/_lmnp.js › decisionValide).
+  const DECISIONS = { perso: 'perso', sansfacture: 'sans facture : pas besoin de facture (dit sur la page Compta)', doublon: 'doublon' };
+  const PAS_DOUBLON = 'Pas un doublon : rien n’est enregistré ici. Dis-le à Claude, ou garde les deux papiers.';
+  racine.ComptaVues.papiersPasDoublon = PAS_DOUBLON;
+  racine.ComptaVues.papiersDecisions = DECISIONS;
+
+  const bouton = (ent, an, cle, cleDec, texte) => `<span class="pill" data-pap-dec="${cleDec}" data-pap-ent="${ent}" data-pap-an="${an}" data-pap-cle="${cle}" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">${texte}</span>`;
+  const deposer = (ui) => `<span class="pill" data-action="deposer" style="padding:6px 12px;font-size:12.5px;flex:none">${ui.ic('up', 13)}Déposer</span>`;
+
+  function vueManquants(L, d, ui) {
     const esc = ui.esc;
-    const t = d.total || {};
-    const C = ui.COUL;
+    const m = L.manquants;
+    let h = '';
+    if (!m.casesConnues) h += '<div class="mt"><div class="s">Papiers du catalogue : état non reçu, à vérifier.</div></div>';
+    const groupes = new Map();
+    for (const x of m.cases) {
+      const k = x.document || x.libelle || 'document non nommé';
+      if (!groupes.has(k)) groupes.set(k, []);
+      groupes.get(k).push(x);
+    }
+    for (const [doc, l] of groupes) {
+      const ou = l[0].ou ? ` · ${esc(l[0].ou)}` : '';
+      const qui = l[0].bien || l[0].groupe ? `${esc(l[0].bien || l[0].groupe)} · ` : '';
+      h += `<div class="mt"><div><div class="t">${esc(doc)}${l.length > 1 ? ` (${l.length})` : ''}</div><div class="s">${qui}${esc(periodes(l, ui))}${ou}</div></div>${deposer(ui)}</div>`;
+    }
+    if (!m.banqueConnue) h += '<div class="mt"><div class="s">Relevés de banque : état non reçu, à vérifier.</div></div>';
+    // Relevés manquants, regroupés par compte.
+    const parCompte = new Map();
+    for (const r of m.releves) { const k = r.compte || ''; if (!parCompte.has(k)) parCompte.set(k, []); parCompte.get(k).push(r); }
+    for (const [compte, l] of parCompte) {
+      const per = l.sort((a, b) => String(a.mois).localeCompare(String(b.mois))).map((r) => (r.manque && r.manque.length ? r.manque.map((p) => (Array.isArray(p) ? `du ${ui.jm(p[0])} au ${ui.jm(p[1])}` : nomMois(ui, r.mois))).join(', ') : nomMois(ui, r.mois))).join(', ');
+      h += `<div class="mt"><div><div class="t">Relevé${l.length > 1 ? `s (${l.length})` : ''} ${compte ? esc(compte) : '· compte non précisé'}</div><div class="s">${esc(per)}</div></div>${deposer(ui)}</div>`;
+    }
+    for (const x of m.malLus) {
+      h += `<div class="mt"><div><div class="t">Relevé mal lu${x.compte ? ` · ${esc(x.compte)}` : ''}</div><div class="s">${esc(sansExt(x.nom || x.fichier || '')) || 'fichier non nommé'} · à redéposer lisible</div></div>${deposer(ui)}</div>`;
+    }
+    if (m.n === 0) h += '<div class="mt"><div class="s">Aucun papier manquant.</div></div>';
+    return h;
+  }
+
+  function vueDoublons(L, ent, d, ui) {
+    const esc = ui.esc;
+    const an = Number(d.annee) || null;
+    let h = '';
+    for (const x of L.doublons.liste) {
+      const info = [x.fournisseur, x.montant, x.date ? ui.dateFr(x.date) : ''].filter(Boolean).map(esc).join(' · ');
+      const a = x.id ? `<a href="/api/home?op=pieces-ouvrir&id=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">ouvrir</a>` : '';
+      const nomB = x.doublon_de && x.doublon_de.nom ? x.doublon_de.nom : '';
+      const b = nomB ? `<a href="/pieces?domaine=${encodeURIComponent(ent.id || '')}&q=${encodeURIComponent(sansExt(nomB))}" target="_blank" rel="noopener">chercher</a>` : '';
+      const carte = (titre, nom, dossier, lien) => `<div style="flex:1;min-width:0;background:#F7F8FA;border-radius:10px;padding:8px 10px"><div class="s">${titre}</div><div class="t" style="word-break:break-word">${nom ? esc(sansExt(nom)) : 'nom non lu'}</div><div class="s">${dossier ? esc(dossier) + ' · ' : ''}${info || 'montant et date à vérifier'}${lien ? ' · ' + lien : ''}</div></div>`;
+      const cle = /^fic\|/.test(String(x.cle || '')) ? String(x.cle) : '';
+      const actions = cle && an
+        ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${bouton(esc(ent.id || ''), an, esc(cle), 'doublon', 'Oui, c’est le même')}<span class="pill" data-pap-non="1" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">Non, 2 papiers différents</span></div>`
+        : `<div class="s" style="margin-top:6px">réponse à donner dans l’ancienne page : <span class="pill" data-action="ancien" style="padding:4px 10px;font-size:12px">ouvrir</span></div>`;
+      h += `<div class="mt" style="display:block"><div style="display:flex;gap:8px">${carte('Papier 1', x.fichier, x.dossier, a)}${carte('Papier 2', nomB, x.doublon_de && x.doublon_de.dossier, b)}</div><div class="s" style="margin-top:8px">Est-ce le même papier ?</div>${actions}<div class="s pap-err" style="color:#B3442B"></div></div>`;
+    }
+    if (L.doublons.n === 0) h += '<div class="mt"><div class="s">Aucun doublon à trancher.</div></div>';
+    if (L.doublons.n == null) h += '<div class="mt"><div class="s">Doublons : état non reçu, à vérifier.</div></div>';
+    return h;
+  }
+
+  function vueDepenses(L, ent, d, ui) {
+    const esc = ui.esc;
+    const dp = L.depenses;
+    const an = Number(d.annee) || null;
+    const b = d.banque && typeof d.banque === 'object' ? d.banque : {};
+    const mal = new Set(lignes(b.enRetard).filter((x) => x.cle && /mal lue/.test(String(x.question || ''))).map((x) => x.cle));
+    let h = '';
+    if (dp.ailleurs != null) {
+      h += `<div class="mt"><div><div class="t">${pl(dp.ailleurs, 'dépense')} perso sans papier</div><div class="s">elles se règlent avec la location meublée${nb(dp.voirLmnp.total) != null ? ` · sur ${dp.voirLmnp.total} lignes` : ''}</div></div><span class="pill" data-ent="lmnp" style="padding:6px 12px;font-size:12.5px;flex:none">Ouvrir</span></div>`;
+      return h;
+    }
+    const l = [...dp.liste].sort((x, y) => String(y.date).localeCompare(String(x.date)));
+    const estLmnp = ent.id === 'lmnp';
+    for (const x of l) {
+      const cle = String(x.cle || '');
+      const ok = an && (estLmnp ? CLE_LMNP.test(cle) : CLE_SOC.test(cle));
+      const e = esc(ent.id || ''), c = esc(cle);
+      const acts = ok
+        ? bouton(e, an, c, 'perso', 'Perso') + (estLmnp ? '' : bouton(e, an, c, 'sansfacture', 'Pas besoin de facture'))
+        : '<span class="pill" data-action="ancien" style="padding:6px 12px;font-size:12.5px;flex:none">Ancienne page</span>';
+      const estMal = !!(x.cle && mal.has(x.cle));
+      h += `<div class="mt" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><div><div class="t">${estMal ? 'Ligne mal lue' : esc(court(x.libelle))}</div><div class="s">${esc(ui.dateFr(x.date))}${x.compte ? ' · ' + esc(x.compte) : ''}${estMal ? ' · montant à vérifier sur le relevé' : ''}</div></div><div class="amt">−${ui.eur(x.montant)}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${deposer(ui).replace('Déposer', 'Joindre la facture')}${acts}</div><div class="s pap-err" style="color:#B3442B"></div></div>`;
+    }
+    if (l.length) {
+      h += `<div class="mt"><div class="s">somme des ${pl(l.length, 'ligne')}</div><div class="amt">−${ui.eur(ui.somme(l))}</div></div>`;
+      if (estLmnp) h += '<div class="mt"><div class="s">« Pas besoin de facture » (prêt, virement entre comptes…) : pas encore possible ici pour la location meublée, dis-le à Claude.</div></div>';
+    }
+    if (dp.n === 0) h += '<div class="mt"><div class="s">Aucune dépense sans papier.</div></div>';
+    if (dp.n == null) h += '<div class="mt"><div class="s">Relevés de banque : état non reçu, à vérifier.</div></div>';
+    return h;
+  }
+
+  // ——— Blocs repris de l'onglet Résultats (public/compta-bilan.js, D62) et de l'ex-onglet Comptes : repliés sous « Plus de détails ».
+  const dateDe = (x) => (Array.isArray(x) ? x[0] : x && x.date) || '';
+  const montantDe = (x) => Number(Array.isArray(x) ? x[1] : x && x.montant) || 0;
+  const somme = (l) => l.reduce((a, x) => a + montantDe(x), 0);
+
+  /** Année : d.annee, sinon celle des mois lus dans d ; null si rien. */
+  function anneeDe(d) {
+    if (Number(d.annee) > 1900) return Number(d.annee);
+    const b = d.banque || {};
+    const cles = [...Object.keys((b.generique && b.generique.mois) || {}), ...liste(b.moisManquants)].filter((k) => /^\d{4}-\d{2}$/.test(k));
+    return cles.length ? Number(cles.sort()[0].slice(0, 4)) : null;
+  }
+
+  function moisApresMois(d, ui, an, sp) {
+    const b = d.banque || {};
+    const gm = (b.generique && b.generique.mois) || {};
+    const manquants = new Set(liste(b.moisManquants));
+    const comptesM = liste(b.comptesManquants);
+    const lu = String(d.calcule_le || (d.controle && d.controle.le) || '');
+    const ref = /^\d{4}-\d{2}-\d{2}/.test(lu) ? new Date(lu) : new Date(); // fin d'un mois comparée à la date du dernier calcul lu
+    const malLues = liste(b.enRetard).filter((x) => /mal lue/.test(String((x && x.question) || '')));
+    const out = [];
+    for (let i = 1; i <= 12; i++) {
+      const k = `${an}-${String(i).padStart(2, '0')}`;
+      const ds = sp.filter((x) => String(dateDe(x)).slice(0, 7) === k);
+      const nml = malLues.filter((x) => String(dateDe(x)).slice(0, 7) === k).length;
+      const g = gm[k];
+      const qui = comptesM.filter((c) => liste(c && c.mois).includes(k)).map((c) => c.compte).filter(Boolean);
+      let coul, etat, connu = true;
+      if (manquants.has(k)) { coul = '#E3A33B'; etat = 'relevés incomplets' + (qui.length ? ' · manque ' + qui.join(' + ') : ''); }
+      else if (g && g.couvert === false && new Date(an, i, 1) > ref) { coul = '#C9CCD3'; etat = 'mois en cours'; }
+      else if (g && g.couvert === false) { coul = '#C9CCD3'; etat = 'relevé manquant' + (liste(g.nonCouverts).length ? ' (' + g.nonCouverts.join(', ') + ')' : ''); connu = false; }
+      else if (g && g.couvert) { coul = ds.length ? '#E3A33B' : '#2E9E62'; etat = g.total != null ? `relevés lus · ${pl(g.total, 'ligne')} ${g.total > 1 ? 'lues' : 'lue'}` : 'relevés lus'; }
+      else { coul = '#C9CCD3'; etat = 'à vérifier'; }
+      const info = !!(g || manquants.has(k) || ds.length);
+      const bits = [ui.esc(etat)];
+      if (ds.length) bits.push(`${ds.length} sans papier` + (nml ? `, dont ${nml} mal lue${nml > 1 ? 's' : ''}` : ''));
+      if (g && Number(g.recents)) bits.push(`${Number(g.recents)} récent${Number(g.recents) > 1 ? 's' : ''} (moins de 45 jours)`);
+      const amt = ds.length ? ui.eur(somme(ds)) : connu ? '—' : 'incomplet';
+      out.push({ info, html: `<div class="mt"><div style="display:flex;gap:10px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${coul};flex:none"></span><div><div class="t">${ui.esc(ui.MOIS[i - 1].charAt(0).toUpperCase() + ui.MOIS[i - 1].slice(1))}</div><div class="s">${bits.join(' · ')}</div></div></div><div class="amt" style="font-size:13px">${amt}</div></div>` });
+    }
+    // Du plus récent au plus ancien ; les mois de fin d'année sans aucune information (à venir) ne sont pas montrés.
+    let fin = 12;
+    while (fin > 0 && !out[fin - 1].info) fin--;
+    const vus = out.slice(0, fin).reverse();
+    if (!vus.length) return `<div class="card pad"><div class="s">incomplet : aucun relevé lu pour ${an}</div></div>`;
+    return `<div class="card"><div class="pad" style="padding-bottom:6px"><div class="s">Relevés lus et dépenses sans papier, mois par mois (somme des lignes du relevé).</div></div>${vus.map((x) => x.html).join('')}</div>`;
+  }
+
+  function toutesLesLignes(d, ui) {
+    const b = d.banque || {};
+    const ps = b.parStatut;
+    if (!ps || typeof ps !== 'object') return '';
+    const seg = [['justifié', '#2E9E62', 'justifiées'], ['décidé', '#7FC8A0', 'décidées'], ['à justifier', '#E3A33B', 'à justifier'], ['sans facture', '#C9CCD3', 'pas besoin de facture (règle)']]
+      .filter(([k]) => ps[k] != null).map(([k, c, t]) => [Number(ps[k]) || 0, c, t]);
+    const tot = Number(b.total) || seg.reduce((a, [v]) => a + v, 0);
+    const sbar = tot ? seg.filter(([v]) => v).map(([v, c]) => `<i style="width:${(v / tot * 100).toFixed(1)}%;background:${c};display:block"></i>`).join('') : '';
+    const lg = seg.map(([v, c, t]) => `<div><b style="background:${c}"></b>${t}<em>${v}</em></div>`).join('');
+    return `${ui.H('Toutes les lignes du relevé', b.total != null ? ui.esc(b.total) : '')}<div class="card pad"><div class="sbar" style="margin-top:0">${sbar}</div><div class="lg2">${lg}</div></div>`;
+  }
+
+  function entrees(d, ui) {
+    const e = (d.banque || {}).entrees;
+    if (!e || typeof e !== 'object') return '';
+    const q = liste(e.questions);
+    const lus = e.total != null ? `${ui.esc(e.total)} lues` : 'nombre lu : à vérifier';
+    const cl = e.classees != null ? `${ui.esc(e.classees)} classées · ` : '';
+    const det = q.map((x) => `<div class="mt"><div><div class="t">${ui.esc(court(x.libelle))}</div><div class="s">${ui.esc(ui.dateFr(x.date))}${x.compte ? ' · ' + ui.esc(x.compte) : ''}</div></div><div class="amt">+${ui.eur(x.montant)}</div></div>`).join('');
+    return `${ui.H('Entrées d’argent à expliquer', String(q.length))}<div class="card">${ui.row('#F1ECFB', '#6D5BD0', 'mail', `Entrées d’argent : ${lus}`, `${cl}${q.length} à expliquer (dis à Claude ce que c’est)`)}${det}${q.length ? `<div class="mt"><div class="s">somme des ${pl(q.length, 'ligne')} à expliquer</div><div class="amt">+${ui.eur(somme(q))}</div></div>` : ''}</div>`;
+  }
+
+  const MOISL = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  // La raison du contrôle peut lister des dizaines de relevés : 2 premiers motifs, puis leur nombre.
+  function raisonCourte(r) {
+    r = String(r || '').replace(/\b(\d{4})-(\d{2})\b/g, (m0, a, mm) => (MOISL[Number(mm) - 1] ? `${MOISL[Number(mm) - 1]} ${a}` : m0)); // « AAAA-MM » → « mois AAAA »
+    if (!r) return 'raison : à vérifier';
+    const p = String(r).split(' ; ');
+    return p.length > 2 ? `${p.slice(0, 2).join(' ; ')} ; et ${p.length - 2} autre${p.length > 3 ? 's' : ''}` : String(r);
+  }
+
+  function plusDeDetails(ent, d, ui, L) {
+    const esc = ui.esc, C = ui.COUL;
+    const t = d.total && typeof d.total === 'object' ? d.total : {};
+    const b = d.banque && typeof d.banque === 'object' ? d.banque : {};
     let h = '';
 
-    // Recherche : ouvre la page des pièces.
-    const exemple = ent.id === 'lmnp' ? 'marchand, mois, bien…' : ent.id === 'perso' ? 'impôt, banque, année…' : 'fournisseur, mois…';
-    h += `<a href="/pieces${ent && ent.id ? `?domaine=${encodeURIComponent(ent.id)}` : ''}" class="search" style="text-decoration:none">${ui.ic('search', 18)}Chercher : ${exemple}</a>`;
+    // Contrôle des relevés.
+    if (b.etat) h += `${ui.H('Contrôle des relevés')}<div class="card">${ui.row(C.rouge[0], C.rouge[1], 'search', `Contrôle des relevés : ${esc(b.etat)}`, esc(raisonCourte(b.raison)))}</div>`;
 
-    // Scanner / Déposer.
-    if (ent.id === 'lmnp') {
-      h += `<div class="big3" style="margin-top:12px"><div class="bt" data-action="scanner"><i style="background:#1A1C21;color:#fff">${ui.ic('cam', 20)}</i>Scanner</div><div class="bt" data-action="deposer"><i style="background:${C.bleu[0]};color:${C.bleu[1]}">${ui.ic('up', 20)}</i>Déposer</div></div>`;
-    } else {
-      h += `<div class="pills" style="margin:12px 0 4px"><span class="pill dark" data-action="scanner">${ui.ic('cam', 14)}Scanner</span><span class="pill" data-action="deposer">${ui.ic('up', 14)}Déposer</span></div>`;
-    }
+    // Mois après mois.
+    const an = anneeDe(d);
+    if (an && Object.keys(b).length) h += ui.H('Mois après mois') + moisApresMois(d, ui, an, L.depenses.liste);
 
-    // Où en sont mes papiers.
-    const gris = '#6B7280';
+    h += entrees(d, ui);
+    h += toutesLesLignes(d, ui);
+
+    // Cases du catalogue (compteurs lus dans d.total).
     const cases = [];
-    if (nb(t.ok) != null) cases.push([t.ok, 'reçus', C.vert[1], 'ok']);
-    if (nb(t.manque) != null) cases.push([t.manque, 'attendus', t.manque > 0 ? C.rouge[1] : gris, 'manque']);
-    if (nb(t.a_verifier) != null) cases.push([t.a_verifier, 'à vérifier', t.a_verifier > 0 ? C.ambre[1] : gris, 'a_verifier']);
-    if (nb(t.a_classer) != null) cases.push([t.a_classer, 'à classer', t.a_classer > 0 ? '#1A1C21' : gris, 'a_classer']);
-    if (nb(t.a_venir) != null) cases.push([t.a_venir, 'à venir', gris, 'a_venir']);
-    if (nb(t.introuvable) > 0) cases.push([t.introuvable, 'introuvables', C.ambre[1], 'introuvable']);
-    // 5 cases au plus : on retire d'abord les cases à zéro (à vérifier, puis attendus).
-    for (const k of ['a_verifier', 'manque']) {
-      if (cases.length <= 5) break;
-      const i = cases.findIndex((c) => c[3] === k && c[0] === 0);
-      if (i >= 0) cases.splice(i, 1);
-    }
-    if (cases.length) {
-      const au = d.calcule_le ? `<span class="chip" style="font-size:12px;padding:5px 10px">au ${esc(ui.jm(d.calcule_le))}</span>` : '';
-      h += `<div class="h"><span>Où en sont mes papiers</span>${au}</div>`;
-      h += ui.stat(cases.map((c) => [c[0], c[1], c[2]]));
-    }
+    if (nb(t.ok) != null) cases.push(`${t.ok} reçues`);
+    if (nb(t.manque) != null) cases.push(`${t.manque} en manque`);
+    if (nb(t.a_verifier) != null) cases.push(`${t.a_verifier} à vérifier`);
+    if (nb(t.a_venir) != null) cases.push(`${t.a_venir} à venir`);
+    if (nb(t.introuvable) != null) cases.push(`${t.introuvable} introuvables (déjà tranchées)`);
+    if (cases.length) h += `${ui.H('Cases du catalogue des papiers')}<div class="card pad"><div class="s">${cases.map(esc).join(' · ')}${d.calcule_le ? ` · au ${esc(ui.jm(d.calcule_le))}` : ''}</div><div class="s" style="margin-top:4px">Une case = un papier attendu pour un mois ou une année (catalogue de l’entité).</div></div>`;
 
-    const manquants = Array.isArray(d.manquants) ? d.manquants : [];
-
-    // Dépenses sans justificatif, mois par mois (lignes du relevé lues : manquants[].debits).
-    const parMois = new Map();
-    for (const m of manquants) {
-      const n = Array.isArray(m.debits) ? m.debits.length : 0;
-      if (!n) continue;
-      const k = String(m.periode || '');
-      parMois.set(k, (parMois.get(k) || { n: 0, lib: libPeriode(m, ui) }));
-      parMois.get(k).n += n;
-    }
-    if (parMois.size) {
-      const cles = [...parMois.keys()].sort();
-      const mx = Math.max(...cles.map((k) => parMois.get(k).n));
-      const tot = cles.reduce((a, k) => a + parMois.get(k).n, 0);
-      const bars = cles.map((k) => { const v = parMois.get(k); return `<div data-periode="${esc(k)}"><em>${v.n}</em><span style="height:${Math.max(4, Math.round(v.n / mx * 70))}px"></span>${esc(v.lib)}</div>`; }).join('');
-      h += ui.H(`Dépenses à justifier · ${tot}`);
-      h += `<div class="card" style="padding:16px 0 12px"><div class="bars">${bars}</div><div class="note" style="padding-top:10px;padding-bottom:0">Nombre de lignes du relevé sans papier, par mois.</div></div>`;
-    }
-
-    // Papiers attendus : regroupés par document, avec leurs périodes.
-    if (manquants.length) {
-      const groupes = new Map();
-      for (const m of manquants) {
-        const k = m.document || m.libelle || '?';
-        if (!groupes.has(k)) groupes.set(k, []);
-        groupes.get(k).push(m);
-      }
-      const lignes = [...groupes.entries()].map(([doc, liste]) => {
-        const ou = liste[0].ou ? ` · ${esc(liste[0].ou)}` : '';
-        return `<div class="mt"><div><div class="t">${esc(doc)}</div><div class="s">${esc(periodes(liste, ui))}${ou}</div></div><span class="pill" data-action="deposer" style="padding:6px 12px;font-size:12.5px;flex:none">${ui.ic('up', 13)}Déposer</span></div>`;
-      }).join('');
-      h += ui.H(`Papiers attendus · ${manquants.length}`);
-      h += `<div class="card">${lignes}</div>`;
-    }
+    // À vérifier (cases).
+    const av = liste(d.a_verifier);
+    if (av.length) h += `${ui.H('Papiers reçus à vérifier', String(av.length))}<div class="card">${av.slice(0, 5).map((x) => `<div class="mt"><div><div class="t">${esc(x.document || x.libelle || 'document non nommé')}</div><div class="s">${esc([x.bien || x.groupe, libPeriode(x, ui)].filter(Boolean).join(' · '))}</div></div></div>`).join('')}${av.length > 5 ? `<div class="mt"><div class="s">+ ${av.length - 5} autres</div></div>` : ''}</div>`;
 
     // À classer.
-    const aClasser = Array.isArray(d.a_classer) ? d.a_classer : [];
+    const aClasser = liste(d.a_classer);
     if (aClasser.length) {
       const nom = (x) => (typeof x === 'string' ? x : x.fichier || x.nom || '');
       const sous = (x) => (typeof x === 'string' ? '' : x.bien || x.groupe || x.dossier || '');
-      const vus = aClasser.slice(0, 3).map((x) => ui.row(C.bleu[0], C.bleu[1], 'box', esc(sansExt(nom(x))), esc(sous(x)), ' data-action="pieces"')).join('');
+      const vus = aClasser.slice(0, 3).map((x) => ui.row(C.bleu[0], C.bleu[1], 'box', esc(sansExt(nom(x))), esc(sous(x)), ' data-action="ancien"')).join('');
       const reste = aClasser.length > 3 ? `<div class="mt"><div class="s">+ ${aClasser.length - 3} autre${aClasser.length - 3 > 1 ? 's' : ''} papier${aClasser.length - 3 > 1 ? 's' : ''} à ranger</div></div>` : '';
-      h += ui.H('À classer', String(aClasser.length));
-      h += `<div class="card">${vus}${reste}</div>`;
-    }
-
-    // Doublons possibles.
-    const doublons = (Array.isArray(d.doublons) ? d.doublons : []).filter((x) => x && x.statut === 'doublon possible');
-    if (doublons.length) {
-      const lig = doublons.slice(0, 3).map((x) => {
-        const s = [x.fournisseur, x.montant, x.date ? ui.dateFr(x.date) : ''].filter(Boolean).map(esc).join(' · ');
-        const titre = x.fichier ? esc(sansExt(x.fichier)) : 'Doublon possible';
-        const sous = x.doublon_de && x.doublon_de.nom ? `${s}${s ? ' · ' : ''}même papier que « ${esc(sansExt(x.doublon_de.nom))} » ?` : s;
-        return ui.row(C.ambre[0], C.ambre[1], 'search', titre, sous, ' data-action="pieces"');
-      }).join('');
-      const reste = doublons.length > 3 ? `<div class="mt"><div class="s">+ ${doublons.length - 3} ${doublons.length - 3 > 1 ? 'autres doublons possibles' : 'autre doublon possible'}</div></div>` : '';
-      h += ui.H(`Doublon${doublons.length > 1 ? 's' : ''} possible${doublons.length > 1 ? 's' : ''} · ${doublons.length}`);
-      h += `<div class="card">${lig}${reste}</div>`;
+      h += ui.H('Papiers à classer', String(aClasser.length));
+      h += `<div class="card">${vus}${reste}<div class="mt"><div class="s">reçus mais pas reconnus : dire ce que c’est dans l’ancienne page</div></div></div>`;
     }
 
     // Factures en devise sans débit trouvé.
-    const devise = ((d.banque && Array.isArray(d.banque.facturesDevise)) ? d.banque.facturesDevise : []).filter((x) => x && x.statut === 'manque');
+    const devise = liste(b.facturesDevise).filter((x) => x && x.statut === 'manque');
     if (devise.length) {
       const lig = devise.slice(0, 3).map((x) => {
         const s = [x.devise ? `en ${x.devise}` : '', x.raison || ''].filter(Boolean).map(esc).join(' · ');
@@ -166,9 +370,118 @@
       h += `<div class="card ext"><span class="${ok ? 'tagg' : 'tago'}">${f.avec_fiche} sur ${lus}</span><div class="s" style="margin-left:4px">papiers${f.an ? ` ${esc(f.an)}` : ''} qui ont leur fiche · ${det}${ecart}</div></div>`;
     }
 
-    if (!h.includes('class="h"')) h += '<div class="note" style="padding:16px 4px">Aucun état des papiers reçu : à vérifier.</div>';
+    if (!h) return '';
+    return `<details class="pap-plus"><summary class="h" style="cursor:pointer;list-style:none"><span>Plus de détails</span><small style="font-size:12px;font-weight:600;color:#6B7280">relevés, entrées d’argent, cases, lecture</small></summary>${h}</details>`;
+  }
+
+  racine.ComptaVues.papiers = function (ent, d, ui) {
+    d = d && typeof d === 'object' ? d : {};
+    ent = ent || {};
+    const esc = ui.esc;
+    const C = ui.COUL;
+    let h = '';
+
+    // Recherche : ouvre la page des pièces.
+    const exemple = ent.id === 'lmnp' ? 'marchand, mois, bien…' : ent.id === 'perso' ? 'impôt, banque, année…' : 'fournisseur, mois…';
+    h += `<a href="/pieces${ent && ent.id ? `?domaine=${encodeURIComponent(ent.id)}` : ''}" class="search" style="text-decoration:none">${ui.ic('search', 18)}Chercher : ${exemple}</a>`;
+
+    // Scanner / Déposer.
+    if (ent.id === 'lmnp') {
+      h += `<div class="big3" style="margin-top:12px"><div class="bt" data-action="scanner"><i style="background:#1A1C21;color:#fff">${ui.ic('cam', 20)}</i>Scanner</div><div class="bt" data-action="deposer"><i style="background:${C.bleu[0]};color:${C.bleu[1]}">${ui.ic('up', 20)}</i>Déposer</div></div>`;
+    } else {
+      h += `<div class="pills" style="margin:12px 0 4px"><span class="pill dark" data-action="scanner">${ui.ic('cam', 14)}Scanner</span><span class="pill" data-action="deposer">${ui.ic('up', 14)}Déposer</span></div>`;
+    }
+
+    // Les 3 chiffres : chacun ouvre sa liste.
+    const L = listes(ent, d);
+    const ouvert = racine.ComptaVues._papOuvert || null;
+    const val = (n) => (n == null ? (L.close ? 'année close' : 'à vérifier') : String(n));
+    const coul = (n, c) => (n == null ? '#6B7280' : n > 0 ? c : C.vert[1]);
+    const tuiles = [
+      ['manquants', L.manquants.n, 'papiers manquants', 'papiers attendus pas encore reçus, relevés de banque compris', C.rouge[1], 'ajouter le papier'],
+      ['doublons', L.doublons.n, 'doublons à trancher', 'deux papiers qui se ressemblent : même papier ou non ?', C.ambre[1], 'répondre oui ou non'],
+      ['depenses', L.depenses.n, 'dépenses sans papier', 'paiements du relevé sans facture trouvée', '#1A1C21', 'joindre la facture ou dire ce que c’est'],
+    ];
+    const au = d.calcule_le ? `<span class="chip" style="font-size:12px;padding:5px 10px">au ${esc(ui.jm(d.calcule_le))}</span>` : '';
+    h += `<div class="h"><span>À faire sur cette page</span>${au}</div>`;
+    h += `<div class="pap3">${tuiles.map(([k, n, lib, def, c, act]) => `<div class="pap-c${ouvert === k ? ' on' : ''}" data-pap="${k}" role="button" tabindex="0"><b style="color:${coul(n, c)}">${esc(val(n))}</b><span class="t">${lib}</span><span class="s">${def}</span><span class="pap-a">${n ? act + ' ›' : n === 0 ? 'rien à faire' : L.close ? 'plus rien n’est demandé' : 'état à vérifier'}</span></div>`).join('')}</div>`;
+    // M8 (relecture du 09/12) : les entrées d'argent à expliquer (envoyées ici par l'Agenda) sont dites, avec la façon d'y répondre
+    const nq = liste(((d.banque && d.banque.entrees) || {}).questions).length;
+    h += `<div class="note" style="padding:6px 4px 0">Touche un chiffre pour voir sa liste. ${nq ? `Aussi : ${nq > 1 ? `${nq} entrées d’argent à expliquer` : '1 entrée d’argent à expliquer'} (liste dans « Plus de détails ») : dis à Claude ce que c’est.` : 'En dehors de ces 3 listes, rien d’autre à faire ici : ajouter un papier (Scanner, Déposer) ou en chercher un.'}</div>`;
+
+    const titres = { manquants: 'Papiers manquants', doublons: 'Doublons à trancher', depenses: 'Dépenses sans papier' };
+    const corps = { manquants: () => vueManquants(L, d, ui), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };
+    for (const k of Object.keys(corps)) {
+      const n = L[k].n;
+      h += `<div class="pap-l" data-pap-liste="${k}"${ouvert === k ? '' : ' hidden'}>${ui.H(titres[k], esc(val(n)))}<div class="card">${corps[k]()}</div></div>`;
+    }
+
+    h += plusDeDetails(ent, d, ui, L);
     return h;
   };
+
+  // ——— Clics propres à cet onglet (compta.js garde data-action, data-onglet, data-lien, data-ent).
+  if (typeof document !== 'undefined' && !racine.ComptaVues._papBranche) {
+    racine.ComptaVues._papBranche = true;
+    const montrerListe = (k) => {
+      racine.ComptaVues._papOuvert = racine.ComptaVues._papOuvert === k ? null : k;
+      const o = racine.ComptaVues._papOuvert;
+      document.querySelectorAll('[data-pap-liste]').forEach((el) => { el.hidden = el.getAttribute('data-pap-liste') !== o; });
+      document.querySelectorAll('[data-pap]').forEach((el) => el.classList.toggle('on', el.getAttribute('data-pap') === o));
+      const cible = o && document.querySelector(`[data-pap-liste="${o}"]`);
+      if (cible && cible.scrollIntoView) cible.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    document.addEventListener('keydown', (ev) => {
+      const t = /** @type {any} */ (ev.target);
+      if ((ev.key === 'Enter' || ev.key === ' ') && t && t.getAttribute && t.getAttribute('data-pap')) { ev.preventDefault(); montrerListe(t.getAttribute('data-pap')); }
+    });
+    document.addEventListener('click', async (ev) => {
+      const t = /** @type {any} */ (ev.target);
+      if (!t || !t.closest) return;
+      const tuile = t.closest('[data-pap]');
+      if (tuile) { montrerListe(tuile.getAttribute('data-pap')); return; }
+      const non = t.closest('[data-pap-non]');
+      if (non) { const e = non.closest('.mt') && non.closest('.mt').querySelector('.pap-err'); if (e) { e.style.color = '#6B7280'; e.textContent = PAS_DOUBLON; } return; }
+      const b = t.closest('[data-pap-dec]');
+      if (!b || b.dataset.papEnCours) return;
+      const cleDec = b.getAttribute('data-pap-dec');
+      const decision = DECISIONS[cleDec];
+      if (!decision) return;
+      const ligneEl = b.closest('.mt');
+      const err = ligneEl && ligneEl.querySelector('.pap-err');
+      // 1er clic : demande de confirmation à l'écran (jamais alert ni confirm du navigateur).
+      if (b.dataset.papEtat !== 'confirmer') {
+        document.querySelectorAll('[data-pap-etat="confirmer"]').forEach((x) => { x.dataset.papEtat = ''; x.textContent = x.dataset.papTexte || x.textContent; x.style.background = ''; x.style.color = ''; });
+        b.dataset.papTexte = b.textContent;
+        b.dataset.papEtat = 'confirmer';
+        b.textContent = `Confirmer : ${b.dataset.papTexte}`;
+        b.style.background = '#1A1C21'; b.style.color = '#fff';
+        if (err) { err.textContent = ''; err.style.color = ''; }
+        return;
+      }
+      // 2e clic : envoi par la route existante, puis la page se recharge.
+      const ent = b.getAttribute('data-pap-ent') || '';
+      const an = Number(b.getAttribute('data-pap-an'));
+      const cle = b.getAttribute('data-pap-cle') || '';
+      const url = ent === 'lmnp' ? '/api/lmnp-decision' : '/api/gestion-decision';
+      const corpsEnvoi = ent === 'lmnp' ? { an, cle, decision } : { societe: ent, an, cle, decision };
+      b.dataset.papEnCours = '1';
+      b.textContent = 'Envoi…';
+      try {
+        const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpsEnvoi) });
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 401) throw new Error('reconnecte-toi (mot de passe Mon QG), puis réessaie');
+        if (!r.ok || j.erreur) throw new Error(j.erreur || j.message || `erreur ${r.status}`);
+        location.reload();
+      } catch (e) {
+        delete b.dataset.papEnCours;
+        b.dataset.papEtat = '';
+        b.textContent = b.dataset.papTexte || b.textContent;
+        b.style.background = ''; b.style.color = '';
+        if (err) err.textContent = `Pas enregistré : ${String((e && e.message) || e)}. L’ancienne page reste possible.`;
+      }
+    });
+  }
 
   if (typeof module !== 'undefined') module.exports = racine.ComptaVues.papiers;
 })(typeof window !== 'undefined' ? window : globalThis);

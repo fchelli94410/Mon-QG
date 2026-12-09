@@ -1,0 +1,339 @@
+// Onglet « Bilan comptable » de /compta (D64, demandes de Franck du 09/12/2026) : le parcours du bilan de la location meublée en
+// 6 étapes (papiers complets, écritures, amortissements, liasse 2031/2033, 2042 C PRO, dépôt), chacune « fait », « à faire »,
+// « bloqué » ou « à vérifier » avec la source lue qui le prouve ; le tableau des amortissements par appartement ; le contrôle des
+// loyers du registre contre les récapitulatifs des plateformes ; les documents à éditer (pages et opérations EXISTANTES) et la
+// façon de les modifier (feuille signée : rectification tracée avec motif, règle V6 de api/_porte.js ; année close mais pas signée :
+// dit tel quel, les outils écrivent encore sans motif).
+// Rien n'est recalculé ici : chiffres du moteur (chiffresLMNP, etatLMNP de api/_lmnp.js), seules des comparaisons et des sommes
+// de lignes lues. Source absente ou douteuse = « à vérifier », jamais un faux « fait ». Montants en centimes.
+// Branché par une ligne dans api/_compta_etat.js (vue=comptable). Fonctions pures testées : tests/compta-bilan-comptable.test.js.
+import { plateformeDe } from './_lmnp_entrees.js';
+import { TOLERANCE_EUROS_CENTIMES } from './_rapprochement.js';
+import { controle2042CPro } from './_controles_compta.js';
+import { casesEnVigueur } from './_comparer_cases.js';
+import { deduitDe } from './_registre39c.js';
+
+export const ETATS = { fait: 'fait', aFaire: 'à faire', bloque: 'bloqué', aVerifier: 'à vérifier' };
+const euros = (/** @type {number} */ c) => `${(c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ /g, ' ')} €`;
+const pluriel = (/** @type {number} */ n, /** @type {string} */ mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+const dateValide = (/** @type {any} */ d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(Date.parse(String(d)));
+/** @param {string} id @param {string} titre @param {string} etat @param {string} detail @param {string} source */
+const etape = (id, titre, etat, detail, source) => ({ id, titre, etat, detail, source });
+
+/**
+ * Les 3 chiffres de l'onglet Papiers (relecture du 09/12, M1) : MÊME calcul que public/compta-papiers.js › papiersListes (le
+ * navigateur ne peut pas importer ce fichier serveur, et inversement) ; tests/compta-bilan-comptable.test.js compare les deux sur
+ * les mêmes états. d = résumé etat_lmnp (resumeEtatLMNP). null = donnée absente (« à vérifier », jamais 0).
+ *  - manquants : cases du catalogue en manque sans débit + relevés manquants (banque.comptesManquants, un par compte et par mois ;
+ *    banque.moisManquants sans compte nommé ; mois fini non couvert de banque.generique.mois) + relevés mal lus (banque.nonLus) ;
+ *  - doublons : d.doublons au statut « doublon possible » ; - depenses : débits du relevé à justifier.
+ * @param {any} d
+ */
+export function chiffresPapiers(d) {
+  d = d && typeof d === 'object' ? d : {};
+  const liste = (/** @type {any} */ v) => (Array.isArray(v) ? v : []);
+  const b = d.banque && typeof d.banque === 'object' ? d.banque : null, bq = b || {};
+  const cases = Array.isArray(d.manquants) ? d.manquants.filter((m) => m && !liste(m.debits).length) : null;
+  const nommes = new Set(); let releves = 0;
+  for (const c of liste(bq.comptesManquants)) { if (!c || !c.compte) continue; for (const k of liste(c.mois)) { releves++; nommes.add(k); } }
+  for (const k of liste(bq.moisManquants)) if (!nommes.has(k)) { releves++; nommes.add(k); }
+  const gm = bq.generique && bq.generique.mois && typeof bq.generique.mois === 'object' ? bq.generique.mois : {};
+  const lu = String(d.calcule_le || bq.maj || ''), ref = /^\d{4}-\d{2}-\d{2}/.test(lu) ? new Date(lu) : new Date();
+  for (const k of Object.keys(gm).filter((x) => /^\d{4}-\d{2}$/.test(x)).sort()) {
+    const g = gm[k];
+    if (!g || g.couvert !== false || nommes.has(k) || new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)), 1) > ref) continue;
+    releves += Math.max(1, liste(g.nonCouverts).filter(Boolean).length);
+  }
+  const malLus = liste(bq.nonLus).filter(Boolean).length;
+  const manquants = cases && b && Array.isArray(bq.moisManquants) ? cases.length + releves + malLus : null;
+  const doublons = Array.isArray(d.doublons) ? d.doublons.filter((x) => x && x.statut === 'doublon possible').length : (d.total && typeof d.total === 'object' ? 0 : null);
+  const ligne = (/** @type {any} */ x) => (Array.isArray(x) ? { date: x[0], montant: x[1], libelle: x[2] || '', compte: '' } : x && typeof x === 'object' ? x : null);
+  const lignes = (/** @type {any} */ a) => (Array.isArray(a) ? a.map(ligne).filter((x) => x && x.date) : []);
+  let aj = null;
+  if (Array.isArray(bq.aJustifier)) aj = lignes(bq.aJustifier).filter((x) => !x.sens || x.sens === 'debit').length;
+  else {
+    const vus = new Set();
+    for (const m of liste(d.manquants)) for (const x of lignes(m && m.debits)) vus.add(x.cle || `${x.compte}|${x.date}|${x.montant}|${x.libelle}`);
+    if (vus.size) aj = vus.size;
+    else if (Array.isArray(bq.enRetard)) aj = lignes(bq.enRetard).filter((x) => !x.statut || x.statut === 'à justifier').length;
+    else aj = Object.keys(bq).length ? 0 : null;
+  }
+  const vl = bq.voirLmnp && typeof bq.voirLmnp === 'object' && typeof bq.voirLmnp.aJustifier === 'number' ? bq.voirLmnp.aJustifier : null;
+  const depenses = aj === 0 && vl != null ? vl : aj;
+  return { manquants, doublons, depenses, close: !b && !!d.annee_close };
+}
+
+/**
+ * Les 6 étapes. Entrées toutes LUES (aucune n'est devinée) :
+ * @param {{ an: number, auj: string, close?: any, papiers?: any, papiersErreur?: string|null, ch?: any, chErreur?: string|null,
+ *   signature?: string|null, c2042?: any, preuve?: any, archives?: any, archivesErreur?: string|null, registreChemin?: string }} o
+ *  papiers = résumé etat_lmnp (resumeEtatLMNP : comptés par chiffresPapiers comme l’onglet Papiers ; erreurs_lecture, sources_non_lues) ;
+ *  ch = chiffresLMNP (registre, liasse, feuille, état 39 C, cumul) ; signature = état de la feuille LMNP (« signée », « à resigner »,
+ *  « non signée », api/_signature.js) ; c2042 = config/perso.json › anneeAAAA.cases2042 (cases relues dans la déclaration déposée) ;
+ *  preuve = config/lmnp.json › preuvesDepot[an] (accusé de réception de la liasse) ; archives = archivesIR (PDF de la déclaration
+ *  des revenus rangé, op archives).
+ */
+export function etapesBilan({ an, auj, close = null, papiers = null, papiersErreur = null, ch = null, chErreur = null, signature = null, c2042 = null, preuve = null, archives = null, archivesErreur = null, registreChemin = '' }) {
+  const enCours = String(auj) < `${an + 1}-01-01`; // l'année n'est pas finie : écritures et liasse ne peuvent pas être finales
+  const out = [];
+  // 1. Papiers complets : les 3 chiffres de l'onglet Papiers (chiffresPapiers, même calcul), donnée absente = « à vérifier »
+  {
+    const src = 'etat_lmnp : les 3 chiffres de l’onglet Papiers (papiers manquants, relevés compris ; doublons à trancher ; dépenses sans papier)';
+    if (!papiers) out.push(etape('papiers', 'Papiers complets', ETATS.aVerifier, `État des papiers non lu${papiersErreur ? ` (${papiersErreur})` : ''} : réessaie dans une minute.`, src));
+    else {
+      const k = chiffresPapiers(papiers);
+      const pannes = [...(papiers.erreurs_lecture || []), ...(papiers.sources_non_lues || [])];
+      const absents = [k.manquants == null ? 'papiers manquants' : '', k.doublons == null ? 'doublons' : '', k.depenses == null ? 'dépenses sans papier' : ''].filter(Boolean);
+      const aFaire = [k.manquants ? `${pluriel(k.manquants, 'papier')} manquant${k.manquants > 1 ? 's' : ''}` : '', k.doublons ? `${pluriel(k.doublons, 'doublon')} à trancher` : '', k.depenses ? `${pluriel(k.depenses, 'dépense')} sans papier` : ''].filter(Boolean);
+      if (pannes.length) out.push(etape('papiers', 'Papiers complets', ETATS.aVerifier, `Lecture incomplète (${pannes.length} source${pannes.length > 1 ? 's' : ''} non lue${pannes.length > 1 ? 's' : ''}) : ${pannes.slice(0, 2).join(' ; ')}`, src));
+      else if (aFaire.length) out.push(etape('papiers', 'Papiers complets', ETATS.aFaire, aFaire.join(', ') + (absents.length ? ` ; à vérifier : ${absents.join(', ')}` : '') + '.', src));
+      else if (absents.length && k.close) out.push(etape('papiers', 'Papiers complets', ETATS.aVerifier, `Année close dans les réglages : relevés et papiers ne sont plus demandés ; non recomptés (${absents.join(', ')}).`, src));
+      else if (absents.length) out.push(etape('papiers', 'Papiers complets', ETATS.aVerifier, `État non reçu : ${absents.join(', ')}.`, src));
+      else out.push(etape('papiers', 'Papiers complets', ETATS.fait, 'Aucun papier manquant, aucun doublon à trancher, aucune dépense sans papier.', src));
+    }
+  }
+  // 2. Écritures : registre de l'année (onglets Recettes, Charges), lu et contrôlé par le moteur
+  const srcReg = `registre ${registreChemin || (ch && ch.registre) || ''}`.trim() + ' (onglets Recettes, Charges ; contrôles du moteur)';
+  let e2;
+  if (!ch) e2 = etape('ecritures', 'Écritures', ETATS.aVerifier, `Registre non lu${chErreur ? ` (${chErreur})` : ''} : réessaie dans une minute.`, srcReg);
+  else if (ch.absent) e2 = etape('ecritures', 'Écritures', ETATS.bloque, `Registre de l’année introuvable : ${ch.registre || ''}.`, srcReg);
+  else if (ch.liasseBloquee) e2 = etape('ecritures', 'Écritures', ETATS.bloque, ch.liasseBloquee.join(' ; '), srcReg);
+  else if ((ch.erreurs || []).length) e2 = etape('ecritures', 'Écritures', ETATS.aFaire, `${pluriel(ch.erreurs.length, 'erreur')} du registre à corriger : ${ch.erreurs.slice(0, 2).join(' ; ')}${ch.erreurs.length > 2 ? '…' : ''}`, srcReg);
+  else if ((ch.sourcesNonLues || []).length) e2 = etape('ecritures', 'Écritures', ETATS.aVerifier, `Contrôle incomplet : ${ch.sourcesNonLues.slice(0, 2).join(' ; ')}`, srcReg);
+  else if (ch.autocontrole && ch.autocontrole.ok === false) e2 = etape('ecritures', 'Écritures', ETATS.aFaire, `${pluriel((ch.autocontrole.anomalies || []).length, 'point')} du contrôle automatique à régler (onglet Résultats de /lmnp).`, srcReg);
+  else if (enCours) e2 = etape('ecritures', 'Écritures', ETATS.aFaire, `Registre sans erreur à ce jour ; l’année se termine le 31/12/${an}.`, srcReg);
+  else e2 = etape('ecritures', 'Écritures', ETATS.fait, 'Registre lu sans erreur ni point ouvert.', srcReg);
+  out.push(e2);
+  const amont = e2.etat === ETATS.bloque || e2.etat === ETATS.aVerifier ? e2.etat : null; // les étapes suivantes en dépendent
+  const liasse = ch && !ch.absent ? ch.liasse : null;
+  // 3. Amortissements : état 39 C (l'amortissement ne crée jamais de déficit), cumul déduit par bien, dates de mise en location
+  {
+    const src = 'moteur : état 39 C (art. 39 C du CGI), registre 39 C par bien, onglets Amortissements, Reports, Immobilisations';
+    const e39 = ch && ch.e39;
+    if (amont) out.push(etape('amortissements', 'Amortissements', amont, 'Dépend des écritures (étape 2).', src));
+    else if (!e39) out.push(etape('amortissements', 'Amortissements', ETATS.aVerifier, 'État 39 C absent des chiffres lus.', src));
+    else {
+      const constats = ((ch.cumulAmortissements && ch.cumulAmortissements.constats) || []).map((c) => c.detail);
+      const dml = ((ch.controles && ch.controles.a_verifier) || []).filter((a) => a.code === 'date_mise_en_location');
+      const bloquants = dml.filter((a) => a.bloquant).map((a) => a.detail);
+      const prorata = e39.sourceB !== 'onglet Reports (colonne Bien)' && (e39.total.B || e39.total.C);
+      if (bloquants.length) out.push(etape('amortissements', 'Amortissements', ETATS.bloque, bloquants.slice(0, 2).join(' ; '), src));
+      else if (constats.length || dml.length) out.push(etape('amortissements', 'Amortissements', ETATS.aVerifier, [...constats, ...dml.map((a) => a.detail)].slice(0, 2).join(' ; '), src));
+      else if (prorata) out.push(etape('amortissements', 'Amortissements', ETATS.aVerifier, 'Total sûr ; répartition par appartement des amortissements reportés faite au prorata des dotations, à confirmer (question à trancher).', src));
+      else if (enCours) out.push(etape('amortissements', 'Amortissements', ETATS.aFaire, `Dotations calculées à ce jour ; à revoir au 31/12/${an} (achats de l’année).`, src));
+      else out.push(etape('amortissements', 'Amortissements', ETATS.fait, 'Dotations, reports et cumul par appartement lus sans écart.', src));
+    }
+  }
+  // 4. Liasse 2031 / 2033 : générée par le moteur depuis le registre ; « fait » = contrôles tous verts ET feuille signée
+  let e4;
+  {
+    const src = 'liasse 2031 / 2033 du moteur (api/_lmnp_liasse.js) et feuille de contrôle « Je signe » (api/_signature.js)';
+    const rouges = liasse ? (liasse.controles || []).filter((c) => !c.ok).map((c) => c.libelle) : [];
+    const f = ch && ch.feuille;
+    if (amont) e4 = etape('liasse', 'Liasse 2031 / 2033', amont, 'Dépend des écritures (étape 2).', src);
+    else if (!liasse) e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.bloque, 'Liasse non générée : registre illisible.', src);
+    else if (rouges.length) e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.bloque, `${pluriel(rouges.length, 'contrôle')} rouge${rouges.length > 1 ? 's' : ''} : ${rouges.slice(0, 2).join(' ; ')}`, src);
+    else if (f && f.signable === false) e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.bloque, `Feuille de contrôle non signable : ${(f.raisons || []).slice(0, 2).join(' ; ')}`, src);
+    else if (signature === 'signée') e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.fait, 'Contrôles verts, feuille de contrôle signée.', src);
+    else if (close && !signature) e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.aVerifier, 'Année close : la liasse déposée fait foi ; aucune signature dans Mon QG pour cette année.', src);
+    else if (signature === null || signature === undefined) e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.aVerifier, 'État de la signature non lu.', src);
+    else if (enCours) e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.aFaire, `Contrôles verts à ce jour ; à relire et signer après le 31/12/${an}.`, src);
+    else e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.aFaire, signature === 'à resigner' ? 'Un chiffre a changé depuis la signature : relire et signer à nouveau.' : 'Contrôles verts : relire la feuille de contrôle et signer.', src);
+  }
+  out.push(e4);
+  // 5. 2042 C PRO : résultat de la liasse (ligne 7 de la 2031) à reporter en 5NA / 5NY ; déclarée = cases relues dans la déclaration
+  let e5;
+  {
+    const src = `liasse (2031 ligne 7, cases 5NA / 5NY)${c2042 ? ` ; cases déclarées : ${c2042.source || 'config/perso.json'}` : ' ; config/perso.json (cases déclarées)'}`;
+    const d = liasse && liasse.d2042;
+    if (amont) e5 = etape('2042cpro', '2042 C PRO', amont, 'Dépend des écritures (étape 2).', src);
+    else if (!d) e5 = etape('2042cpro', '2042 C PRO', ETATS.bloque, 'Cases non calculées : liasse absente.', src);
+    else {
+      const aReporter = `5NA = ${euros(d['5NA'] || 0)}, 5NY = ${euros(d['5NY'] || 0)}`;
+      const cases = c2042 ? casesEnVigueur(c2042) : null;
+      const declare = cases && ('5NA' in cases || '5NY' in cases);
+      if (declare) {
+        const c = controle2042CPro(liasse.d2031, cases);
+        e5 = c.ok ? etape('2042cpro', '2042 C PRO', ETATS.fait, `Déclarée et égale à la liasse (${aReporter}).`, src)
+          : etape('2042cpro', '2042 C PRO', ETATS.bloque, `Écart : ${c.nom}. Correction par une déclaration rectificative.`, src);
+      } else if (e4.etat === ETATS.bloque) e5 = etape('2042cpro', '2042 C PRO', ETATS.bloque, `En attente de la liasse (étape 4). Calcul du moment : ${aReporter}.`, src);
+      else e5 = etape('2042cpro', '2042 C PRO', ETATS.aFaire, `À reporter sur la déclaration des revenus : ${aReporter}.`, src);
+    }
+  }
+  out.push(e5);
+  // 6. Dépôt : accusé de réception de la liasse (config/lmnp.json › preuvesDepot) et PDF de la déclaration des revenus rangé (op archives)
+  {
+    const src = 'config/lmnp.json › preuvesDepot (accusé de réception de la liasse) ; PDF de la déclaration des revenus rangé (op archives)';
+    const accuse = preuve && dateValide(preuve.depot) && String(preuve.depot) > `${an}-12-31` ? String(preuve.depot) : null;
+    const pdf = archives && Array.isArray(archives.declarations) && archives.declarations.length ? archives.declarations[0] : null;
+    const manque = [accuse ? '' : 'accusé de réception de la liasse non lu', pdf ? '' : archives ? 'PDF de la déclaration des revenus non rangé' : `déclaration des revenus non cherchée${archivesErreur ? ` (${archivesErreur})` : ''}`].filter(Boolean);
+    const fr = (/** @type {string} */ x) => x.split('-').reverse().join('/');
+    if (accuse && pdf) out.push(etape('depot', 'Dépôt', ETATS.fait, `Liasse déposée le ${fr(accuse)} ; déclaration des revenus rangée (${pdf.split('/').pop()}).`, src));
+    else if (close) out.push(etape('depot', 'Dépôt', ETATS.aVerifier, `Année close, preuve à ranger : ${manque.join(' ; ')}.`, src));
+    else if (e4.etat === ETATS.bloque || e5.etat === ETATS.bloque) out.push(etape('depot', 'Dépôt', ETATS.bloque, 'Liasse ou 2042 C PRO bloquée (étapes 4 et 5).', src));
+    else if (e4.etat !== ETATS.fait) out.push(etape('depot', 'Dépôt', e4.etat === ETATS.aVerifier ? ETATS.aVerifier : ETATS.aFaire, 'Après la signature de la liasse (étape 4) : tu déposes toi-même sur impots.gouv (Mon QG n’envoie rien).', src));
+    else out.push(etape('depot', 'Dépôt', ETATS.aFaire, `Tu déposes sur impots.gouv ; puis ranger : ${manque.join(' ; ')}.`, src));
+  }
+  return out;
+}
+
+/**
+ * Tableau des amortissements par appartement (lu, jamais recalculé) : dotation de l'année, déduite cette année (dotations − C + G,
+ * registre 39 C), reportés au début (B) et à la fin (H, art. 39 C), cumul déduit depuis le début du suivi, amortissements comptabilisés
+ * au 31/12 de l'année d'avant (cumul d'ouverture de config/lmnp.json, seulement l'année qui suit l'ouverture).
+ * @param {any} ch chiffresLMNP @param {any} [ouverture] config/lmnp.json › cumulOuverture (euros)
+ */
+export function tableauAmortissements(ch, ouverture = null) {
+  const e39 = ch && ch.e39;
+  if (!e39 || !Array.isArray(e39.biens)) return null;
+  const cumul = (ch.cumulAmortissements && ch.cumulAmortissements.parBien) || {};
+  const ouvAn = ouverture && /^(\d{4})-12-31$/.exec(String(ouverture.au || '')), avecOuv = !!ouvAn && Number(ouvAn[1]) === Number(ch.an) - 1;
+  const cts = (/** @type {any} */ x) => (typeof x === 'number' && isFinite(x) ? Math.round(x * 100) : null);
+  const lignes = e39.biens.map((/** @type {any} */ b) => {
+    const c = cumul[b.nom] || null, o = avecOuv && ouverture.parBien ? ouverture.parBien[b.nom] : null;
+    return { nom: b.nom, dotation: b.dotations, deduite: deduitDe(b), reportDebut: b.B, reportFin: b.H,
+      cumulDeduit: c ? c.cumul : null, cumulComplet: !!(c && c.complet), cumulDepuis: c ? c.depuis ?? null : null,
+      comptabiliseAvant: o ? cts(o.comptabilise) : null };
+  });
+  const t = e39.total, net = ch.liasse && ch.liasse.a && ch.liasse.c && ch.liasse.c.brutFin > 0 && !(ch.liasse.erreurs || []).length ? ch.liasse.a.net : null;
+  return {
+    an: ch.an, lignes,
+    total: { dotation: t.dotations, deduite: t.dotations - t.C + t.G, reportDebut: t.B, reportFin: t.H },
+    resteAAmortir: net, // 2033-A : valeur nette des immobilisations au 31/12 (brut − amortissements) ; par appartement : non tenu
+    prorata: e39.sourceB !== 'onglet Reports (colonne Bien)' && !!(t.B || t.C),
+    sourceB: e39.sourceB,
+    ouverture: avecOuv ? ouverture.au : null
+  };
+}
+
+/**
+ * Contrôle des loyers (L16) : pour chaque appartement et chaque plateforme, loyers du registre (recettes comptées de la plateforme,
+ * brut) moins commissions notées (onglet Charges, même plateforme, ni Exclu, ni Perso, ni À venir, ni Manquant) = versements du
+ * récapitulatif annuel de la plateforme (historique des versements relu, api/_historique_versements.js), au centime (V5).
+ * Même règle que le rapprochement des entrées (api/_lmnp_entrees.js, étape 3). Récapitulatif absent ou non lu = « non vérifié ».
+ * @param {any} ch chiffresLMNP @param {any[]|null} historiques banque.entrees.historiques (null = pointage non lu)
+ * @param {{ nom: string, nomCourt?: string, type?: string }[]} biens config/lmnp.json › biens (nom du dossier → nom du registre)
+ */
+export function controleLoyers(ch, historiques, biens = []) {
+  if (!ch || !Array.isArray(ch.biens)) return null;
+  const court = (/** @type {string} */ n) => { const b = biens.find((x) => x.nom === n || x.nomCourt === n); return b ? b.nomCourt || b.nom : n; };
+  /** @type {Map<string, { bien: string, plateforme: string, brut: number, commissions: number }>} */
+  const reg = new Map();
+  const cle = (/** @type {string} */ b, /** @type {string} */ p) => `${b}|${p}`;
+  for (const b of ch.biens) {
+    for (const r of b.lignesRecettes || []) {
+      const pf = plateformeDe(`${r.source || ''} ${r.objet || ''}`);
+      if (!pf || !r.compte || typeof r.montant !== 'number') continue;
+      const k = cle(b.nom, pf), x = reg.get(k) || { bien: b.nom, plateforme: pf, brut: 0, commissions: 0 };
+      x.brut += r.montant; reg.set(k, x);
+    }
+    for (const c of b.lignesCharges || []) {
+      const pf = plateformeDe(`${c.fournisseur || ''} ${c.objet || ''}`);
+      if (!pf || !c.date || typeof c.montant !== 'number' || /exclu|perso|venir|manquant/i.test(String(c.traitement || ''))) continue;
+      const k = cle(b.nom, pf), x = reg.get(k) || { bien: b.nom, plateforme: pf, brut: 0, commissions: 0 };
+      x.commissions += c.montant; reg.set(k, x);
+    }
+  }
+  const an = String(ch.an), lus = (historiques || []).filter((h) => h && String(h.an) === an);
+  const sansBien = lus.filter((h) => !h.lu && !h.bien); // rangé mais pas lu, appartement non dit : jamais « pas encore rangé » (M5)
+  const lignes = [];
+  for (const x of reg.values()) {
+    const net = x.brut - x.commissions;
+    const h = lus.filter((y) => y.plateforme === x.plateforme && court(y.bien) === x.bien);
+    const base = { bien: x.bien, plateforme: x.plateforme, brut: x.brut, commissions: x.commissions, registre: net };
+    const lu = h.find((y) => y.lu);
+    if (lu) {
+      const ecart = net - lu.totalHistorique;
+      lignes.push({ ...base, recapitulatif: lu.totalHistorique, ecart, etat: Math.abs(ecart) <= TOLERANCE_EUROS_CENTIMES ? 'ok' : 'ecart', fichier: lu.chemin });
+    } else if (h.length) lignes.push({ ...base, recapitulatif: null, ecart: null, etat: 'non vérifié', raison: `récapitulatif rangé mais pas lu : ${h[0].raison || 'illisible'}`, fichier: h[0].chemin });
+    else if (sansBien.some((y) => y.plateforme === x.plateforme)) { const y = sansBien.find((z) => z.plateforme === x.plateforme); lignes.push({ ...base, recapitulatif: null, ecart: null, etat: 'non vérifié', raison: `récapitulatif rangé mais pas lu : ${y.raison || 'appartement du fichier introuvable'}`, fichier: y.chemin }); }
+    else lignes.push({ ...base, recapitulatif: null, ecart: null, etat: 'non vérifié', raison: historiques ? `récapitulatif pas encore rangé (nom attendu : « ${an} - ${x.plateforme} - Historique des versements », dossier de l’appartement)` : 'pointage bancaire de l’année non lu : récapitulatifs non relus' });
+  }
+  // récapitulatif lu sans aucune ligne de cette plateforme au registre : écart = tout le récapitulatif
+  for (const y of lus.filter((y) => y.lu && !reg.has(cle(court(y.bien), y.plateforme)))) {
+    lignes.push({ bien: court(y.bien), plateforme: y.plateforme, brut: 0, commissions: 0, registre: 0, recapitulatif: y.totalHistorique, ecart: -y.totalHistorique, etat: y.totalHistorique ? 'ecart' : 'ok', fichier: y.chemin });
+  }
+  lignes.sort((a, b) => a.bien.localeCompare(b.bien) || a.plateforme.localeCompare(b.plateforme));
+  return { an: ch.an, lignes, ecarts: lignes.filter((l) => l.etat === 'ecart').length, nonVerifies: lignes.filter((l) => l.etat === 'non vérifié').length };
+}
+
+/**
+ * Documents à éditer (pages et opérations EXISTANTES de Mon QG, rien de nouveau côté serveur) et façon de les modifier.
+ * verrou = feuille signée (signature:lmnp:AAAA, seule clé lue par api/_porte.js) : toute modification = rectification tracée (V6).
+ * Année close dans les réglages (anneesCloses) sans signature : rien n'est verrouillé, l'écran le dit.
+ * @param {number} an @param {{ close?: any, signee?: boolean, registre?: string, anEnCours?: number|null }} o
+ */
+export function documentsBilan(an, { close = null, signee = false, registre = '', anEnCours = null } = {}) {
+  const a = encodeURIComponent(String(an));
+  const verrou = !!signee; // seule la signature verrouille (api/_porte.js › verrouPeriode lit signature:lmnp:AAAA) ; anneesCloses n'est pas lu par la porte
+  const docs = [
+    { etape: 'papiers', titre: 'Papiers de l’année', detail: 'Ce qui manque, à vérifier, à classer', lien: '/lmnp', modifier: 'Ajouter le papier (bouton « + » de l’accueil) ou le ranger dans son dossier OneDrive ; le classer : onglet Papiers' },
+    { etape: 'ecritures', titre: 'Registre et écritures', detail: 'Loyers, dépenses, achats à amortir', lien: '/lmnp?o=chiffres', modifier: `Registre OneDrive${registre ? ` « ${registre.split('/').pop()} »` : ''} (onglets Recettes, Charges), ou demander à Claude (outil ajouter_charge_lmnp)` },
+    { etape: 'amortissements', titre: '2033-C et état 39 C par appartement', detail: 'Immobilisations, dotations, amortissements reportés', lien: '/lmnp?o=declaration', modifier: 'Onglets Amortissements, Immobilisations et Reports du registre, ou Claude (outil maj_report_lmnp) ; répartition par appartement : décision (outil decider_lmnp)' },
+    { etape: 'liasse', titre: 'Liasse 2031, 2031 bis, 2033-A à D', detail: 'Générée par Mon QG à partir du registre', lien: '/lmnp?o=declaration', modifier: 'Jamais à la main : corriger le registre (étapes 2 et 3), la liasse se régénère ; bilan 2033-A : onglet « Bilan N » du registre' },
+    { etape: 'liasse', titre: 'Feuille de contrôle et « Je signe »', detail: 'Cases à recopier sur impots.gouv avec leur pièce', lien: '/lmnp', modifier: 'Se recalcule seule ; un chiffre changé annule la signature (à resigner)' },
+    { etape: '2042cpro', titre: '2042 C PRO et calcul de l’impôt', detail: 'Cases 5NA / 5NY, impôt estimé avec ta tranche', lien: '/lmnp?o=impot', modifier: 'Reprise de la liasse ; cases déclarées relues dans la déclaration (page /perso)' },
+    { etape: 'depot', titre: 'Plan B (mode d’emploi manuel)', detail: 'Cases et pièces en un fichier, utilisable sans Mon QG', lien: `/api/home?op=planb&decl=lmnp&an=${a}`, modifier: 'Téléchargé à la demande, toujours à jour du registre' },
+    { etape: 'depot', titre: 'Tableau d’avancement de l’année', detail: 'Où en est chaque déclaration', lien: '/suivi', modifier: 'Lecture seule' }
+  ];
+  // Relecture du 09/12 (G3) : ce que fait VRAIMENT la porte d'écriture (api/_porte.js, règle V6) : verrou après la signature seulement.
+  const rectification = signee
+    ? `Feuille ${an} signée : toute modification est une rectification tracée : une nouvelle version avec un motif écrit (10 caractères au moins), l’ancienne reste visible (règle V6). Les outils de Claude (ajouter_charge_lmnp, maj_report_lmnp, decider_lmnp) demandent ce motif.`
+    : close ? `Année ${an} close dans les réglages, mais pas encore signée dans Mon QG : les outils écrivent encore sans motif ni rectification tracée (le verrou V6 ne vient qu’avec la signature de la feuille de contrôle).` : null;
+  // M6 : /lmnp ne lit pas l'année dans son adresse (public/lmnp.js) : ses pages s'ouvrent sur l'année en cours
+  const noteAnnee = anEnCours != null && Number(anEnCours) !== Number(an) ? `Ces pages s’ouvrent sur l’année en cours (${anEnCours}) : choisis ${an} en haut de chacune. Le plan B, lui, est celui de ${an}.` : null;
+  return { docs, verrou, rectification, ...(noteAnnee ? { noteAnnee } : {}), absents: ['FEC de la location meublée : pas encore édité par Mon QG (le cabinet le fournissait jusqu’à son dernier exercice)'] };
+}
+
+/** Délai de lecture : au-delà, la source est « à vérifier » (la fonction du serveur est coupée à 55 s, api/_lib.js avantCoupure). */
+const DELAI_MS = 40000;
+const avecDelai = (/** @type {Promise<any>} */ p, /** @type {number} */ ms) => { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('lecture trop longue')), ms); })]).finally(() => clearTimeout(t)); };
+
+/**
+ * Vue « comptable » de /api/compta-etat (une ligne dans api/_compta_etat.js). Location meublée : parcours complet ; autres entités :
+ * rien de calculé (l'écran garde ses liens). Copie datée gardée comme les autres vues (D43, D52). Lecture seule.
+ * @param {string} s entité @param {URLSearchParams} q @param {any} [deps] tests : at, chiffres, etat, resume, signature, archives, ce, config, auj, delaiMs
+ */
+export async function etatBilan(s, q, deps = {}) {
+  if (s !== 'lmnp') return { entite: s, parcours: null, message: 'Parcours en 6 étapes : d’abord pour la location meublée.' };
+  const ce = deps.ce || (await import('./_copie_ecran.js'));
+  const L = deps.lmnp || (await import('./_lmnp.js'));
+  const cfg = deps.config || (await import('./_config.js'));
+  const auj = deps.auj || L.aujourdhuiParis();
+  const an = Number(q.get('an')) || Number(auj.slice(0, 4));
+  const cle = ce.cleCopie('compta-bilan', s, String(an));
+  if (q.get('copie') === '1') return ce.copieLue(cle);
+  const closes = cfg.LMNP.anneesCloses || {}, close = closes[an] || null;
+  const at = deps.at !== undefined ? deps.at : await (await import('./_tri.js')).jetonServeur('Files.Read.All offline_access');
+  if (!at) return { entite: s, an, erreur: 'Connexion OneDrive indisponible : reconnecte Outlook dans Mon QG.' };
+  const ms = deps.delaiMs || DELAI_MS;
+  const [rch, ret] = await Promise.allSettled([
+    avecDelai((deps.chiffres || L.chiffresLMNP)(at, { an }), ms),
+    avecDelai((deps.etat || L.etatLMNP)(at, { an }), ms) // copie de 5 min du moteur : déjà lue par l'onglet Accueil
+  ]);
+  const ch = rch.status === 'fulfilled' ? rch.value : null, chErreur = rch.status === 'rejected' ? String(rch.reason && rch.reason.message || rch.reason) : null;
+  const etat = ret.status === 'fulfilled' ? ret.value : null, papiersErreur = ret.status === 'rejected' ? String(ret.reason && ret.reason.message || ret.reason) : null;
+  const papiers = etat ? (deps.resume || L.resumeEtatLMNP)(etat) : null;
+  let signature = null;
+  if (ch && ch.feuille) {
+    try { const f = await (deps.signature || (async (/** @type {any} */ x) => (await import('./_signature.js')).avecSignature(x, 'lmnp', an)))(ch.feuille); signature = (f && f.signature && f.signature.etat) || null; } catch { signature = null; }
+  }
+  let archives = null, archivesErreur = null;
+  try { archives = await avecDelai((deps.archives || (async () => (await import('./_declaration_archives.js')).archivesIR(at, an, { calendrier: cfg.CALENDRIER, aujourdhui: auj })))(), ms); } catch (e) { archivesErreur = String(/** @type {any} */ (e).message || e); }
+  const persoAn = cfg.PERSO && cfg.PERSO[`annee${an}`];
+  const preuve = (cfg.LMNP.preuvesDepot || {})[String(an)] || null;
+  // null = pointage non lu (« pointage non lu ») ; [] seulement si le pointage a été lu et ne cite aucun récapitulatif (M5)
+  const ent = etat && etat.pointage && etat.pointage.juge && etat.pointage.juge.entrees;
+  const historiques = ent && Array.isArray(ent.historiques) ? ent.historiques : null;
+  const chOk = ch && !ch.absent ? ch : null;
+  const out = {
+    entite: s, an, close: close ? String(close) : null, lu_le: (chOk && chOk.maj) || null,
+    etapes: etapesBilan({ an, auj, close, papiers, papiersErreur, ch, chErreur, signature, c2042: persoAn && persoAn.cases2042, preuve, archives, archivesErreur }),
+    amortissements: chOk ? tableauAmortissements(chOk, cfg.LMNP.cumulOuverture) : null,
+    loyers: chOk ? controleLoyers(chOk, historiques, cfg.LMNP.biens || []) : null,
+    documents: documentsBilan(an, { close, signee: signature === 'signée', registre: (ch && ch.registre) || '', anEnCours: Number(auj.slice(0, 4)) })
+  };
+  const complet = chOk && etat && !chErreur && !papiersErreur && !(chOk.sourcesNonLues || []).length;
+  if (complet) await ce.copieGardee(cle, out);
+  return out;
+}

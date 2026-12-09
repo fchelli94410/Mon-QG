@@ -25,6 +25,6 @@ test('société et perso : pages existantes, aucun résultat inventé ; année a
   assert.match(vue({ id: 'perso' }, {}, ui), /data-lien="\/perso"/);
 });
 
-test('six onglets, « Résultats » et « Bilan comptable » séparés', () => {
-  assert.deepEqual(ui.TABS.map((x) => x[1]), ['Accueil', 'Comptes', 'Papiers', 'Agenda', 'Résultats', 'Bilan comptable']);
+test('cinq onglets (D60) : Comptes retiré, Résultats en 2e, « Bilan comptable » séparé', () => {
+  assert.deepEqual(ui.TABS.map((x) => x[1]), ['Accueil', 'Résultats', 'Papiers', 'Agenda', 'Bilan comptable']);
 });

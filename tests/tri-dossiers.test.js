@@ -63,7 +63,7 @@ test('MAI5 : le tri ne sort de la boîte de réception que les sans intérêt ; 
 
 test('MAI5 : « À ranger » rangé une fois par jour (passage de nuit), sans question à Franck', () => {
   const src = readFileSync(new URL('../api/_tri.js', import.meta.url), 'utf8');
-  assert.match(src, /const idARanger = nuit \? await dossierStable\(j\.at, A_RANGER, MEMO\)/, '« À ranger » lu seulement la nuit');
+  assert.match(src, /const idARanger = nuit \? await chercherDossierSansCreer\(j\.at, A_RANGER, MEMO\)/, '« À ranger » lu seulement la nuit');
   assert.doesNotMatch(src, /!r && m\.aRanger && !avecTache\.has\(String\(m\.id\)\) && coeurActif\(\)\) \{ try/, 'pas de question du dimanche pour un mail de « À ranger » sans règle');
 });
 
@@ -82,4 +82,16 @@ test('09/12 : un expéditeur avec règle de dossier n’est jamais « sans inté
   const c = corpsRegleOutlook(['exemple.fr'], 'dossier');
   assert.deepEqual(c.exceptions.subjectContains, MOTS_IMPORTANTS);
   assert.ok(MOTS_IMPORTANTS.includes('paiement') && MOTS_IMPORTANTS.includes('compte-rendu') && MOTS_IMPORTANTS.includes('appel de fonds'));
+});
+
+test('09/12 : « Archive » remplace « À ranger » : rangé la nuit, jamais supprimé, « À ranger » jamais recréé', () => {
+  const src = readFileSync(new URL('../api/_tri.js', import.meta.url), 'utf8');
+  assert.match(src, /ARCHIVE_TRIEE_DEPUIS = COPIE_ARCHIVE_JUSQUA/);
+  assert.match(src, /const idARanger = nuit \? await chercherDossierSansCreer\(/, 'À ranger lu sans être recréé');
+  assert.match(src, /if \(nuit\) \{\s*const ar = \(await gget\(j\.at, `\/me\/mailFolders\/archive\/messages/, 'Archive lu la nuit seulement');
+  assert.match(src, /m\.aRanger = true; m\.deArchive = true;/);
+  assert.match(src, /if \(m\.deArchive\) \{ await fetch\(/, 'sans règle : reste dans Archive, marqué vu');
+  assert.match(src, /if \(m\.deArchive\) \{ if \(PUB\)/, 'pub archivée : Sans intérêt, jamais corbeille');
+  assert.match(src, /if \(!m\.deArchive && estConnexion\(m\)/, 'code de connexion archivé : jamais corbeille');
+  assert.match(src, /< ARCHIVE_TRIEE_DEPUIS\) \{/, 'plus de copie supposée après l’arrêt des copies');
 });
