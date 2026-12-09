@@ -246,6 +246,7 @@ téléphone, après validation de sa maquette). Critères chiffrés : ceux du ca
 | ECR40 | `tests/fiche-claude.test.js` : note écrite puis fiche rouverte et passage d'un robot : texte identique, 2 cas, 2 bons | U | à écrire |
 | ECR41 | `tests/ecrans-8jours.mjs` : 4 liens (dossier, mail, attente, document) : 4 ouvertures justes | E | à écrire |
 | ECR42 | `tests/ecrans-8jours.mjs` : fenêtres de 1 269 et 1 903 px, texte à 100 et 200 % : bouton principal visible sans défiler, 4 cas, 4 bons | E | à écrire |
+| ECR43 | `tests/huit-jours.test.js` : titre et description écrits dans la fiche, Échap annule, appui ailleurs enregistre ; passe par le cœur : 4 cas, 4 bons | U | à écrire |
 | TAC11 | `tests/huit-jours.test.js` (faux Notion, faux cœur) : 2 cas (tâche, relance) : date enregistrée et la même dans `ma_journee` : 2 bons ; Annuler : ancienne date, 1 cas, 1 bon ; 0 écriture de date hors `api/_cascade.js` (lecture du code) | U | à écrire |
 | TAC12 | `tests/orga-liste-ordre.test.js` : 3 cas (carte nouvelle, passage d'un robot, nouvel appel de `ma_journee`) : place gardée 3 fois sur 3 | U | à écrire |
 | TAC13 | `tests/orga-liste-ordre.test.js` : 6 cas (heures, priorités, durées égales ou non, estimation absente) : 6 bons ; 100 % des tâches créées après la mise en ligne ont une priorité et une durée, ou « non estimée » | U | à écrire |
