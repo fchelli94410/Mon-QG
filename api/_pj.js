@@ -469,7 +469,7 @@ export async function lireFichierOneDrive(at, fichier, { complet = false } = {})
   if (!LISIBLE.test(mimeOk(type)) && /\.pdf$/i.test(info.name)) type = 'application/pdf';
   if (/\.xml$/i.test(info.name)) type = 'application/xml'; // 06/12 (COL10) : facture XML
   const buf = Buffer.from(await d.arrayBuffer());
-  const gros = buf.length > MAX_LECTURE; // au-delà de 15 Mo : 3 premières pages seulement, même avec complet (relecture D46)
+  const gros = buf.length > MAX_LECTURE; // au-delà de 15 Mo : 3 premières pages seulement, même avec complet (relecture D47)
   const lu = /** @type {any} */ (await lireContenu(type, buf, { complet: complet && !gros, fin, nom: info.name, dossier: p, maxOctets: estPdf ? MAX_PDF_ONEDRIVE : MAX_LECTURE }));
   // 08/12 (n° 1) : identifiant et date OneDrive rendus : noter_fiche_lue lie l'empreinte au fichier lui-même, pas à son seul nom
   return { nom: info.name, fichier: p, ...(info.id ? { onedrive_id: info.id, modifie: info.lastModifiedDateTime || null } : {}), ...lu, ...(lu && !lu.erreur ? { empreinte: empreinte(buf) } : {}) }; // V1 : empreinte seulement si la lecture a réussi
