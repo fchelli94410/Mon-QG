@@ -95,3 +95,11 @@ test('papiers : d vide ou absent ne plante pas et le dit', () => {
     assert.match(h, /à vérifier/);
   }
 });
+
+test('lecture des papiers : papiers de locataire et illisibles comptés à part, total recoupé', async () => {
+  const h = (await import('node:module')).createRequire(import.meta.url) && globalThis.ComptaVues.papiers({ id: 'x', nom: 'X' }, { fiches_pieces: { lisibles: 972, avec_fiche: 911, sans_fiche: 17, proteges: 43, illisibles: 1 } }, globalThis.ComptaUI);
+  const t = h.replace(/<[^>]+>/g, ' ');
+  assert.match(t, /911 sur 928/);
+  assert.match(t, /17 sans fiche · 43 papiers de locataire \(jamais lus\) · 1 illisible/);
+  assert.doesNotMatch(t, /total à vérifier/);
+});

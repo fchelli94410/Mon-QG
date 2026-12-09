@@ -150,9 +150,13 @@
     // Lecture des papiers (fiches_pieces).
     const f = d.fiches_pieces || {};
     if (nb(f.lisibles) != null && nb(f.avec_fiche) != null) {
-      const ok = f.avec_fiche >= f.lisibles;
+      const sf = nb(f.sans_fiche) || 0, pr = nb(f.proteges) || 0, il = nb(f.illisibles) || 0;
+      const lus = f.lisibles - pr - il; // papiers que l'appli doit lire : hors papiers de locataire (jamais lus) et illisibles, nombres lus dans fiches_pieces
+      const ok = f.avec_fiche >= lus && !sf;
+      const det = [`${sf} sans fiche`, pr ? `${pr} papiers de locataire (jamais lus)` : '', il ? `${il} illisible${il > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+      const ecart = f.avec_fiche + sf + pr + il !== f.lisibles ? ' · total à vérifier' : '';
       h += ui.H('Lecture des papiers');
-      h += `<div class="card ext"><span class="${ok ? 'tagg' : 'tago'}">${f.avec_fiche} sur ${f.lisibles}</span><div class="s" style="margin-left:4px">papiers lisibles${f.an ? ` ${esc(f.an)}` : ''} qui ont leur fiche</div></div>`;
+      h += `<div class="card ext"><span class="${ok ? 'tagg' : 'tago'}">${f.avec_fiche} sur ${lus}</span><div class="s" style="margin-left:4px">papiers${f.an ? ` ${esc(f.an)}` : ''} qui ont leur fiche · ${det}${ecart}</div></div>`;
     }
 
     if (!h.includes('class="h"')) h += '<div class="note" style="padding:16px 4px">Aucun état des papiers reçu : à vérifier.</div>';

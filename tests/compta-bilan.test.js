@@ -21,7 +21,7 @@ const LMNP = {
   }
 };
 const FCI = {
-  annee: 2026,
+  annee: 2026, calcule_le: '2027-01-05T09:00:00Z', // décembre fini : son relevé non couvert est « manquant » (en cours avant)
   banque: {
     total: 9, parStatut: { justifié: 1, décidé: 0, 'sans facture': 6, 'à justifier': 2 }, enRetard: [], moisManquants: [],
     aJustifier: [{ date: '2026-02-05', montant: 46.14 }, { date: '2026-11-03', montant: 10 }],
@@ -86,4 +86,11 @@ test('Résumé (lignes en tableaux) et données vides ne plantent pas', () => {
 test('Texte venant des données échappé', () => {
   const h = bilan(E('x'), { annee: 2026, banque: { etat: '<script>', moisManquants: ['2026-01'], comptesManquants: [{ compte: '<b>', mois: ['2026-01'] }] } }, ui);
   assert.doesNotMatch(h, /<script>|manque <b>/);
+});
+
+test('lignes mal lues : le total les signale « à vérifier » ; mois pas fini = « mois en cours »', () => {
+  const d = { annee: 2026, calcule_le: '2026-12-09T10:00:00Z', banque: { aJustifier: [{ cle: 'k1', date: '2026-12-02', montant: 10 }, { cle: 'k2', date: '2026-11-03', montant: 5 }], enRetard: [{ cle: 'k1', question: 'ligne du relevé mal lue (pas de libellé lisible)' }], generique: { mois: { '2026-12': { couvert: false }, '2026-11': { couvert: true } } } } };
+  const t = bilan(E('x'), d, ui).replace(/<[^>]+>/g, ' ');
+  assert.match(t, /dont 1 mal lue \(10,00 €\) à vérifier/);
+  assert.match(t, /mois en cours/);
 });

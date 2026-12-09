@@ -106,3 +106,13 @@ test('texte venu des données échappé', () => {
   const h = comptes({ id: 'x' }, d, ui);
   assert.ok(!/<script>|<i>c<\/i>|<b>x<\/b>|<u>/.test(h));
 });
+
+test('lignes mal lues : montant marqué « à vérifier » et compté à part ; relevé non couvert d’un mois fini = « relevé manquant »', () => {
+  const d = { annee: 2026, calcule_le: '2026-12-09T10:00:00Z', banque: { moisManquants: [], comptesManquants: [], aJustifier: [{ cle: 'k1', date: '2026-11-02', montant: 10, libelle: 'X' }, { cle: 'k2', date: '2026-11-03', montant: 5, libelle: 'Y' }], enRetard: [{ cle: 'k1', date: '2026-11-02', montant: 10, question: 'ligne du relevé mal lue' }], generique: { mois: { '2026-11': { couvert: false }, '2026-12': { couvert: false } } } } };
+  const t = texte(comptes({ id: 'x', nom: 'X' }, d, ui));
+  assert.match(t, /Ligne mal lue/);
+  assert.match(t, /dont 1 ligne mal lue : montant à vérifier sur le relevé −10,00 €/);
+  assert.match(t, /nov\. 2 à justifier · relevé manquant/);
+  assert.match(t, /déc\. en cours/);
+  assert.doesNotMatch(t, /tous lus/);
+});

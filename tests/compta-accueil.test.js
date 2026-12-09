@@ -70,3 +70,8 @@ test('d vide : pas d’exception, pas de carte, pas de chiffre inventé', () => 
   assert.match(h, /Aucune tâche trouvée dans l’état reçu : à vérifier/);
   assert.doesNotThrow(() => accueil(null, null, ui));
 });
+
+test('relevés : mois entiers et fins de mois (partiels) comptés à part', () => {
+  const h = accueil({ id: 'x', nom: 'X' }, { banque: { comptesManquants: [{ compte: 'A', mois: ['2026-02', '2026-03'] }, { compte: 'B', mois: ['2026-10'], partiels: { '2026-10': { manque: [['2026-10-27', '2026-10-31']] } } }] } }, ui);
+  assert.match(h, /Ajouter 2 relevés manquants et 1 fin de mois manquante/);
+});
