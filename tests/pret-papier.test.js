@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { lirePapierPret, suspendusDe, numeroPret, memePret } from '../api/_pret_papier.js';
+import { lirePapierPret, suspendusDe, numeroPret, memePret, interetsAnnee } from '../api/_pret_papier.js';
 
 const T = (n) => fs.readFileSync(new URL(`./donnees/prets/${n}`, import.meta.url), 'utf8');
 
@@ -60,4 +60,23 @@ test('D78 numéro : zéros de tête et espaces ignorés ; suspendusDe réunit le
   assert.equal(suspendusDe(papiers, '2512919')[0].source, 'a.pdf');
   assert.deepEqual(suspendusDe(papiers, 'X'), []);
   assert.deepEqual(suspendusDe(null, '2512919'), []);
+});
+
+// D84 : intérêts de l'année = colonne « intérêts » du tableau de la banque à jour (le papier le plus récent gagne, report compris)
+test('D84 : intérêts 2025 du prêt de Montévrain : tableau de 2022 de janvier à juin, tableau après report de juillet à décembre', () => {
+  const a = lirePapierPret(T('lcl-initial-mtv-2022.txt')), b = lirePapierPret(T('lcl-report-mtv.txt'));
+  assert.ok(a && b);
+  const papiers = [
+    { fichier: 'x/2022-07-07 - Tableau amortissement prêt LCL (studio + F2) - Montévrain.pdf', ...a },
+    { fichier: 'x/2025-06-12 - Tableau amortissement prêt LCL (studio + F2) - report échéance - Montévrain.pdf', ...b }];
+  const r = interetsAnnee(papiers, '50005188AN7X11AH', 2025);
+  // 363,85 + 362,72 + 361,59 + 360,46 + 359,32 + 358,19 (2022) + 0 + 0 + 1 071,15 + 356,81 + 355,67 + 354,53 (report)
+  assert.equal(r.centimes, 430429); assert.equal(r.complet, true); assert.equal(r.sources.length, 2);
+  // part du studio (clé prix d'achat 27,94 %) : 1 202,62 €
+  assert.equal(Math.round(r.centimes * 27.94 / 100), 120262);
+  // sans le tableau de 2022 : janvier à juin manquants, jamais un 0 supposé
+  const s = interetsAnnee([papiers[1]], '50005188AN7X11AH', 2025);
+  assert.equal(s.complet, false); assert.deepEqual(s.manquants, ['2025-01', '2025-02', '2025-03', '2025-04', '2025-05', '2025-06']);
+  // autre numéro de prêt : rien
+  assert.equal(interetsAnnee(papiers, '999', 2025).centimes, 0);
 });

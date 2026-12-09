@@ -21,7 +21,7 @@
 // « incomplet ») ; C1 mois sans aucune ligne de loyer au registre (année ouverte) = « loyers pas encore saisis », jamais 0,00 € ;
 // C2 chaque manque est une puce courte (alertes : { texte ≤ 10 mots, detail replié : numéro, fichier, source }), mois regroupés
 // par la brique commune de l'écran (public/compta-ui.js › moisGroupes).
-import { suspendusDe } from './_pret_papier.js';
+import { suspendusDe, interetsAnnee } from './_pret_papier.js';
 import '../public/compta-ui.js';
 import { couvertureDesReleves, moisCouverts } from './_banque_juge.js';
 const UI = /** @type {any} */ (globalThis).ComptaUI;
@@ -217,7 +217,11 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       if (doublesClos.length) { const x = avecMois(doublesClos, (t) => `${b.nom} : plusieurs débits ${p.banque} en ${t}`); dt.push({ texte: x.texte, detail: `prêt ${nom} : plus d’un débit lu pour le même mois (${x.liste}) : tous additionnés (argent réellement sorti, année close)` }); }
       infoPrets.push({ banque: p.banque, numero: p.numero, source: p.source, ...(p.quotePart === 'bien' && qp != null ? { quotePart: qp, ...(p.partLibelle ? { partLibelle: String(p.partLibelle) } : {}) } : {}),
         ...(p.aVerifier ? { aVerifier: String(p.aVerifier) } : {}), montant: total, moisLus: attendus - absents, moisAttendus: attendus,
-        ...(suspAn.length ? { suspendus: suspAn.map((x) => x.mois), suspendusSource: [...new Set(suspAn.map((x) => x.source))] } : {}) });
+        ...(suspAn.length ? { suspendus: suspAn.map((x) => x.mois), suspendusSource: [...new Set(suspAn.map((x) => x.source))] } : {}),
+        // D84 : intérêts de l'année lus dans le tableau de la banque à jour (report compris), part du bien appliquée
+        ...(() => { const it = interetsAnnee(pointage && pointage.papiersPret, p.numero, an, { debut, fin }); if (!it.sources.length) return {};
+          const part = p.quotePart === 'bien' && qp != null ? Math.round(it.centimes * qp / 100) : it.centimes;
+          return { interetsTableau: { centimes: part, complet: it.complet, ...(it.manquants.length ? { manquants: it.manquants } : {}), sources: it.sources } }; })() });
       if (suspAn.length) sources.push(`${b.nom} : prêt ${nom}, échéances suspendues par la banque (${[...new Set(suspAn.map((x) => x.source))].join(', ')})`);
       sources.push(`${b.nom} : prêt ${nom} (${p.source})`);
     }

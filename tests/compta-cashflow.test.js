@@ -361,3 +361,21 @@ test('D78 : suspensions lues par l’appli dans les papiers de la banque (pointa
   assert.equal(autre.total.complet, false);
   assert.ok(LMNP.biens.flatMap((b) => b.prets || []).every((p) => !p.suspensions), 'D78 : aucune suspension écrite à la main dans les réglages');
 });
+
+test('D84 : intérêts de l’année lus dans le tableau de la banque, part du bien appliquée, mois manquants dits', async () => {
+  const fs = await import('node:fs');
+  const { lirePapierPret } = await import('../api/_pret_papier.js');
+  const T = (n) => fs.readFileSync(new URL(`./donnees/prets/${n}`, import.meta.url), 'utf8');
+  const papiers = [{ fichier: 'M/2022-07-07 - Tableau amortissement prêt.pdf', ...lirePapierPret(T('lcl-initial-mtv-2022.txt')) },
+    { fichier: 'M/2025-06-12 - Tableau amortissement prêt report.pdf', ...lirePapierPret(T('lcl-report-mtv.txt')) }];
+  const biens = [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }];
+  const cfg = [{ nomCourt: 'A', prets: [{ ...PRET, numero: '50005188AN7X11AH', quotePart: 'bien' }], quotePart: 27.94 }];
+  const r = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: [], releves: [], papiersPret: papiers }, config: cfg, close: true });
+  const it = r.biens[0].prets[0].interetsTableau;
+  assert.ok(it, JSON.stringify(r.biens[0].prets[0]));
+  assert.equal(it.complet, true); assert.equal(it.sources.length, 2);
+  assert.equal(it.centimes, 120262, 'part du studio 27,94 % de 4 304,29 €');
+  const sans = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: [], releves: [], papiersPret: [papiers[1]] }, config: cfg, close: true });
+  assert.equal(sans.biens[0].prets[0].interetsTableau.complet, false);
+  assert.equal(sans.biens[0].prets[0].interetsTableau.manquants.length, 6);
+});
