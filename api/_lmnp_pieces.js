@@ -275,6 +275,8 @@ export function comparerFEC({ comptes: nous = {} } = {}, cabinet, { an, plan = P
       const r = rapprocher(l.compte, ecritures, detailCabinet);
       if (!r.cabinet.length && !r.nous.length) continue; // écart venu des à-nouveaux seuls : rien de nommé, reste à expliquer
       if (r.cabinet.length + r.nous.length > MAX_LIGNES) continue;
+      // contrôle d'exhaustivité : les lignes nommées couvrent TOUT l'écart (sinon il vient aussi des à-nouveaux : à expliquer)
+      if (r.cabinet.reduce((t, x) => t + x.montant, 0) - r.nous.reduce((t, x) => t + x.montant, 0) !== -l.ecart) continue;
       l.etat = 'explique'; l.source = `FEC ${an} du cabinet (écritures ligne à ligne)`;
       l.raison = `Version validée du cabinet retenue (année close) : ${r.cabinet.length ? `écritures du cabinet absentes du registre : ${nommer(r.cabinet)}` : ''}${r.cabinet.length && r.nous.length ? ' ; ' : ''}${r.nous.length ? `lignes du registre que le cabinet n'a pas reprises : ${nommer(r.nous)}` : ''}`;
     }
@@ -568,7 +570,7 @@ export async function opPiece(s, q, res, send, deps = {}) {
       if (!(cfg.LMNP.anneesCloses || {})[an]) return send(res, 409, { erreur: `registre brut servi pour une année close seulement (${an} ouverte)` });
       const onglets = ['Charges', 'Recettes', 'Amortissements', 'Reports', 'Immobilisations', 'Bilan N-1', 'Bilan N'];
       const lus = await Promise.all(onglets.map((o) => (deps.onglet || L.lireOnglet)(at, L.registreChemin(an), o).catch(() => null)));
-      const nonLus = onglets.filter((o, i) => !lus[i] && o !== 'Bilan N'); // « Bilan N » facultatif (même règle que chiffresLMNP)
+      const nonLus = onglets.filter((o, i) => !lus[i]); // tout onglet absent ou illisible = copie refusée (le test exige la copie entière)
       if (nonLus.length) return send(res, 502, { erreur: `onglets du registre non lus : ${nonLus.join(', ')} (copie incomplète, réessaie)` });
       return send(res, 200, { an, registre: L.registreChemin(an), lu_le: new Date().toISOString(), ...Object.fromEntries(onglets.map((o, i) => [o, lus[i]])) });
     }

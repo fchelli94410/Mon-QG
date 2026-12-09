@@ -308,7 +308,7 @@ export async function documentsCabinet(an, { close, lmnp, perso, lien }) {
   const cor = c && c.corrective;
   if (c && (cor || c.source)) {
     out.push({ id: 'cabinet-2042', titre: `Déclaration de revenus ${an}${cor ? ' (corrective)' : ''}`, lien: null, cabinet: true,
-      format: 'pas de copie dans OneDrive : voir la source', source: String((cor && cor.source) || c.source) });
+      format: 'pas de lien : PDF sur l’espace particulier impots.gouv (voir la source)', source: String((cor && cor.source) || c.source) });
   }
   return out;
 }

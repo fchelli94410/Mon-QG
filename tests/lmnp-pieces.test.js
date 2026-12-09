@@ -343,7 +343,7 @@ test('D73 : déficit du registre sans année, réparti par année d’origine lu
   assert.ok(LMNP.deficitsParOrigine && LMNP.deficitsParOrigine['2025'] && /Soubise|corrective/i.test(LMNP.deficitsParOrigine['2025'].source));
 });
 
-test('D73 : année close : écart d’un compte rapproché ligne à ligne avec les écritures du cabinet (corrigé par le cabinet, chaque ligne nommée) ; année ouverte : à expliquer', () => {
+test('D73 : année close : écart d’un compte rapproché ligne à ligne avec les écritures du cabinet (version du cabinet retenue, chaque ligne nommée) ; année ouverte : à expliquer', () => {
   const nous = { comptes: { '614000': { lib: 'CHARGES', debit: 15000, credit: 0 }, '108000': { lib: 'EXPL', debit: 0, credit: 15000 } } };
   const cab = { comptes: { '614000': { lib: 'CHARGES', debit: 10000 + 3000 + 2500, credit: 0 }, '108000': { lib: 'EXPL', debit: 0, credit: 15000 } } };
   const ecritures = [{ journal: 'AC', lignes: [{ compte: '614000', debit: 10000, credit: 0 }] }, { journal: 'AC', lib: 'Appel travaux toiture', lignes: [{ compte: '614000', debit: 5000, credit: 0 }] }];
@@ -361,6 +361,11 @@ test('D73 : année close : écart d’un compte rapproché ligne à ligne avec l
   const cab2 = { comptes: { '614000': { lib: 'CHARGES', debit: 15000 + beaucoup.reduce((t, x) => t + x.debit, 0) - 5000, credit: 0 } } };
   const t = comparerFEC({ comptes: { '614000': nous.comptes['614000'] } }, cab2, { an: 2025, close: true, ecritures, detailCabinet: [detailCabinet[0], ...beaucoup] });
   assert.equal(t.lignes.find((x) => x.compte === '614000').etat, 'a_expliquer');
+  // contre-relecture (G1) : une partie de l'écart vient des à-nouveaux (non nommée) = à expliquer, jamais une trace partielle
+  const cab3 = { comptes: { '614000': { lib: 'CHARGES', debit: 15500 + 320000, credit: 0 } } };
+  const det3 = [...detailCabinet, { journal: 'AN', date: '20250101', compte: '614000', lib: 'AN', debit: 320000, credit: 0 }];
+  const u = comparerFEC({ comptes: { '614000': nous.comptes['614000'] } }, cab3, { an: 2025, close: true, ecritures, detailCabinet: det3 });
+  assert.equal(u.lignes.find((x) => x.compte === '614000').etat, 'a_expliquer');
 });
 
 test('D73 : année close : case de la liasse dont l’écart est celui des comptes du FEC rapprochés (même ligne) = expliquée ; sinon reste à expliquer', () => {
@@ -380,12 +385,12 @@ test('D73 : année close : case de la liasse dont l’écart est celui des compt
 
 test('D74 : registre brut servi pour une année close seulement (copie du test bloquant)', async () => {
   const deps = { at: 'j', auj: '2026-12-09', lmnp: { aujourdhuiParis: () => '2026-12-09', registreChemin: (/** @type {number} */ a) => `r${a}.xlsx` },
-    onglet: async (/** @type {any} */ _a, /** @type {string} */ _c, /** @type {string} */ o) => (o === 'Bilan N' ? Promise.reject(new Error('x')) : [{ o }]), config: { LMNP: { ...LMNP, anneesCloses: { 2025: '2026-05-29' } }, PERSO: {} } };
+    onglet: async (/** @type {any} */ _a, /** @type {string} */ _c, /** @type {string} */ o) => (o === 'Bilan N' ? [] : [{ o }]), config: { LMNP: { ...LMNP, anneesCloses: { 2025: '2026-05-29' } }, PERSO: {} } };
   const envoye = [];
   const send = (/** @type {any} */ r, /** @type {number} */ c, /** @type {any} */ o) => { envoye.push([c, o]); return o; };
   await opPiece('lmnp', new URLSearchParams('an=2025&doc=registre'), {}, send, deps);
   assert.equal(envoye[0][0], 200); assert.equal(envoye[0][1].registre, 'r2025.xlsx');
-  assert.deepEqual(envoye[0][1].Amortissements, [{ o: 'Amortissements' }]); assert.equal(envoye[0][1]['Bilan N'], null);
+  assert.deepEqual(envoye[0][1].Amortissements, [{ o: 'Amortissements' }]); assert.deepEqual(envoye[0][1]['Bilan N'], []);
   // relecture (M8) : un onglet obligatoire non lu = erreur, jamais une copie incomplète
   const d2 = { ...deps, onglet: async (/** @type {any} */ _a, /** @type {string} */ _c, /** @type {string} */ o) => (o === 'Amortissements' ? Promise.reject(new Error('x')) : [{ o }]) };
   const e2 = []; await opPiece('lmnp', new URLSearchParams('an=2025&doc=registre'), {}, (/** @type {any} */ r, /** @type {number} */ c, /** @type {any} */ o) => { e2.push([c, o]); return o; }, d2);

@@ -243,7 +243,7 @@ test('D73 : année close : documents définitifs du cabinet listés avec Pièces
   const d = await documentsCabinet(2025, { close: true, lmnp, perso, lien: async (c) => { lus.push(c); return 'https://onedrive/x'; } });
   assert.equal(d.length, 2);
   assert.match(d[0].titre, /Bilan et liasse 2025 du cabinet/); assert.equal(d[0].lien, 'https://onedrive/x'); assert.deepEqual(lus, ['D/2026-12-02 - Comptes annuels et liasse.pdf']);
-  assert.match(d[1].titre, /Déclaration de revenus 2025/); assert.equal(d[1].lien, null); assert.match(d[1].format, /voir la source/); assert.match(d[1].source, /impots\.gouv/);
+  assert.match(d[1].titre, /Déclaration de revenus 2025/); assert.equal(d[1].lien, null); assert.match(d[1].format, /pas de lien/); assert.match(d[1].source, /impots\.gouv/);
   assert.deepEqual(await documentsCabinet(2026, { close: false, lmnp, perso, lien: async () => 'x' }), []);
   const sansLien = await documentsCabinet(2025, { close: true, lmnp, perso, lien: async () => null });
   assert.equal(sansLien[0].lien, null); assert.match(sansLien[0].format, /introuvable dans OneDrive/);
