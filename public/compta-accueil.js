@@ -71,12 +71,12 @@
     const E = racine.ComptaVues.echeances ? racine.ComptaVues.echeances(d, ui) : [];
     const retard = E.filter((x) => x.date.slice(0, 10) < auj);
     const items = [];
-    if (retard.length) items.push({ cle: '0', html: ui.row(C.rouge[0], C.rouge[1], 'cal', `${pl(retard.length, 'papier en retard', 'papiers en retard')}`, `date limite dépassée · le plus ancien : ${ui.esc(ui.dateFr(retard[0].date))}`, ' data-onglet="3"') });
-    for (const x of E.filter((y) => y.date.slice(0, 10) >= auj)) items.push({ cle: '1' + x.date.slice(0, 10), html: ui.row(C.bleu[0], C.bleu[1], 'cal', x.t, `date limite : ${ui.esc(ui.dateFr(x.date))}`, ' data-onglet="3"') });
+    if (retard.length) items.push({ cle: '0', html: ui.row(C.rouge[0], C.rouge[1], 'cal', `${pl(retard.length, 'échéance dépassée', 'échéances dépassées')}`, `la plus ancienne : ${ui.esc(ui.dateFr(retard[0].date))}`, ' data-onglet="3"') });
+    for (const x of E.filter((y) => y.date.slice(0, 10) >= auj)) items.push({ cle: '1' + x.date.slice(0, 10), html: ui.row(x.cal ? C.ambre[0] : C.bleu[0], x.cal ? C.ambre[1] : C.bleu[1], 'cal', x.t, `${x.cal ? 'à faire avant le' : 'date limite :'} ${ui.esc(ui.dateFr(x.date))}${x.note ? ' · ' + x.note : ''}`, ' data-onglet="3"') });
     for (const r of rdv) items.push({ cle: '1' + String(r.debut).slice(0, 16), html: ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `${ui.esc(ui.dateFr(r.debut))}${r.journee ? ' · toute la journée' : String(r.debut).length > 10 ? ' à ' + ui.esc(String(r.debut).slice(11, 16)) : ''}${r.lieu ? ' · ' + ui.esc(r.lieu) : ''}`) });
     items.sort((x, y) => x.cle.localeCompare(y.cle));
     const ech = items.slice(0, 3).map((x) => x.html);
-    if (items.length > 3) ech.push(`<div class="pad"><div class="s">+ ${pl(items.length - 3, 'autre échéance', 'autres échéances')} dans l’onglet Agenda</div></div>`);
+    ech.push(ui.row(C.gris[0], C.gris[1], 'cal', 'Tout voir', items.length > 3 ? `${pl(items.length - 3, 'autre échéance', 'autres échéances')} dans l’agenda complet` : 'agenda complet de l’année', ' data-onglet="3"'));
     if (!rdv.length) {
       if (p.agenda && p.agenda !== 'ok') ech.push('<div class="pad"><div class="s">Agenda Outlook non lu : rendez-vous à vérifier.</div></div>');
       else if (p.agenda === 'ok' && p.copie && !p.figee) ech.push('<div class="pad"><div class="s">Rendez-vous : relecture de l’agenda en cours ou impossible, à vérifier.</div></div>');

@@ -49,6 +49,21 @@ export async function opComptaEtat(req, res, { send, guard }) {
  * Copie datée gardée comme pour l'état (D52).
  * @param {string} s @param {URLSearchParams} q
  */
+/** Déclarations et paiements de l'année pour une entité (D58) : calendrier fiscal déjà dans l'appli (config/calendrier.json,
+ * api/_calendrier.js, sources citées), filtré sur le nom de l'entité ; les faites et « sans objet » sont retirées.
+ * @param {string} s entité @param {any} deps */
+export async function calendrierDe(s, deps = {}) {
+  try {
+    const { CALENDRIER, PERSO, SOCIETES_TENUES, PRENOM } = deps.config || (await import('./_config.js'));
+    const { echeances } = deps.calendrier || (await import('./_calendrier.js'));
+    const { aujourdhuiParis } = await import('./_lmnp.js');
+    const nom = s === 'lmnp' ? 'LMNP' : s === 'perso' ? PRENOM : ((SOCIETES_TENUES || []).find((x) => x.id === s) || {}).court;
+    if (!nom) return { calendrier: [], calendrierErreur: 'entité absente du calendrier' };
+    const r = echeances(CALENDRIER, deps.auj || aujourdhuiParis(), { perso: PERSO });
+    return { calendrier: r.echeances.filter((e) => e.etat !== 'faite' && Array.isArray(e.qui) && e.qui.includes(nom)).map((e) => ({ date: e.date, quoi: e.quoi, etat: e.etat, confirmee: !!e.confirmee, source: e.source || null, ...(e.aConfirmer ? { aConfirmer: e.aConfirmer } : {}) })) };
+  } catch (e) { return { calendrier: [], calendrierErreur: /** @type {Error} */ (e).message }; }
+}
+
 /** Prochains rendez-vous Outlook (60 jours), à partir de l'heure de Paris du moment ; les 3 premiers. @param {any} deps */
 async function rendezVousFrais(deps) {
   try {
@@ -70,9 +85,9 @@ export async function photo(s, q, _send, deps = {}) {
   const { ANNEES_CLOSES } = deps.closes ? { ANNEES_CLOSES: deps.closes } : await import('./_lmnp.js');
   const anQ = Number(q.get('an')) || 0, close = !!(anQ && ANNEES_CLOSES[anQ]);
   // Seule une copie gardée quand l'année était déjà close est figée ; les rendez-vous, eux, sont toujours relus.
-  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente && g.close === true) return { ...g, ...(await rendezVousFrais(deps)), close: true, figee: true }; }
+  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente && g.close === true) return { ...g, ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, deps)), close: true, figee: true }; }
   const out = /** @type {any} */ ({ entite: s, ...(close ? { close: true } : {}) });
-  Object.assign(out, await rendezVousFrais(deps));
+  Object.assign(out, await rendezVousFrais(deps), await calendrierDe(s, deps));
   if (s === 'lmnp') {
     try {
       const at = deps.at !== undefined ? deps.at : await (await import('./_tri.js')).jetonServeur('Files.Read.All offline_access');

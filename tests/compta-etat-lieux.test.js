@@ -44,7 +44,7 @@ test('état des lieux : bilan (reçus, manquants, à justifier) et échéances (
   assert.doesNotMatch(h, /%/, 'aucun pourcentage calculé');
   assert.match(h, /90 dépenses à justifier/);
   assert.match(h, /Relevés manquants sur 2 comptes/);
-  assert.match(h, /1 papier en retard/);
+  assert.match(h, /1 échéance dépassée/);
   assert.match(h, /20\/12\/2026/);
   assert.match(h, /Banque/); assert.match(h, /à 09:00/); assert.doesNotMatch(h, /Passé/, 'rendez-vous passé retiré');
 });
@@ -126,7 +126,21 @@ test('échéances (D57) : 3 prochaines seulement, retard d\'abord, puis par date
   const dd = { ...d, manquants: [{ document: 'Vieux', limite: '2000-01-01' }, { document: 'A', limite: '2099-03-01' }, { document: 'B', limite: '2099-01-01' }, { document: 'C', limite: '2099-05-01' }] };
   const h = accueil({ id: 'lmnp' }, { ...dd, _photo: { ...photoOk, rdv: [{ titre: 'RDV', debut: '2099-02-01T10:00:00' }] } }, ui);
   const sect = h.slice(h.indexOf('Prochaines échéances'));
-  assert.match(sect, /1 papier en retard[\s\S]*B[\s\S]*RDV/);
+  assert.match(sect, /1 échéance dépassée[\s\S]*B[\s\S]*RDV/);
   assert.doesNotMatch(sect, />A</); assert.doesNotMatch(sect, />C</);
-  assert.match(sect, /\+ 2 autres échéances dans l’onglet Agenda/);
+  assert.match(sect, /2 autres échéances dans l’agenda complet/);
+});
+
+test('calendrier (D58) : déclarations de l\'entité tirées du calendrier fiscal de l\'appli, faites retirées ; dans l\'agenda complet', async () => {
+  const { calendrierDe } = await import('../api/_compta_etat.js');
+  const config = { CALENDRIER: { echeances: [] }, PERSO: {}, SOCIETES_TENUES: [{ id: 'fci', court: 'FCI' }], PRENOM: 'P' };
+  const calendrier = { echeances: () => ({ echeances: [{ date: '2099-05-04', quoi: 'Liasse', qui: ['LMNP'], etat: 'à venir', confirmee: false, source: 'CGI art. 175' }, { date: '2099-01-01', quoi: 'Fait', qui: ['LMNP'], etat: 'faite' }, { date: '2099-01-15', quoi: 'TVA', qui: ['FCI'], etat: 'à venir' }] }) };
+  const r = await calendrierDe('lmnp', { config, calendrier, auj: '2098-01-01' });
+  assert.deepEqual(r.calendrier.map((x) => x.quoi), ['Liasse']);
+  assert.deepEqual((await calendrierDe('fci', { config, calendrier })).calendrier.map((x) => x.quoi), ['TVA']);
+  require('../public/compta-agenda.js');
+  const a = globalThis.ComptaVues.agenda({ id: 'lmnp' }, { ...d, _photo: { ...photoOk, calendrier: r.calendrier } }, ui);
+  assert.match(a, /Agenda complet/); assert.match(a, /Liasse/); assert.match(a, /Source : CGI art\. 175/); assert.match(a, /date estimée, à confirmer/);
+  const h = accueil({ id: 'lmnp' }, { ...d, _photo: { ...photoOk, calendrier: r.calendrier } }, ui);
+  assert.match(h, /Tout voir/);
 });
