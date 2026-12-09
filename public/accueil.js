@@ -194,7 +194,7 @@ export function accueil(d, { maintenant = new Date(), luLe = null, retardOuvert 
     + '<nav class="carte acces arrive" style="--d:6" aria-label="Accès">'
     + ligneAcces('data-reponses', 'mail', 'Réponses prêtes', d.reponses_pretes)
     + ligneAcces('data-attends', 'attente', 'J’attends', d.attends)
-    + ligneAcces('data-vue="projets"', 'dossier', 'Dossiers') // le nombre de dossiers viendra au lot 5 (jamais un faux 0)
+    + ligneAcces('data-vue="projets"', 'dossier', 'Dossiers', d.dossiers_en_cours) // lot 5 (DOS1, ECR11) : dossiers en cours, lus dans le cœur ; null = « ? » ; absent (vieille vue gardée) = sans nombre
     + ligneAcces('data-vue="rdv"', 'agenda', 'Agenda', rdvAuj)
     + ligneAcces('data-vue="faire"', 'liste', 'Tout voir', reste)
     + (fs ? ligneAcces('data-vue="faitseul"', 'faitseul', 'Fait seul', fs) : '')

@@ -196,7 +196,7 @@ test('jour.js et les versions : accueil v4 branché, fichiers dans sw.js, numér
   assert.ok(v && sw.includes(`'/accueil.js?v=${v}'`), 'accueil.js : même version dans jour.js et sw.js');
   const vc = html.match(/\/v4\.css\?v=(\d+)/)?.[1];
   assert.ok(vc && sw.includes(`'/v4.css?v=${vc}'`), 'v4.css : même version dans index.html et sw.js');
-  assert.match(js, /document\.body\.classList\.toggle\('v4', vue === 'jour' \|\| vue === 'faire' \|\| vue === 'attends'\)/); // lot 3 : J’attends aussi en v4
+  assert.match(js, /document\.body\.classList\.toggle\('v4', vue === 'jour' \|\| vue === 'faire' \|\| vue === 'attends' \|\| vue === 'projets'\)/); // lots 3 et 5 : J’attends et Dossiers aussi en v4
   for (const f of ['tout', 'fiche', 'ajouter']) {
     const vf = js.match(new RegExp(`from '\\./${f}\\.js\\?v=(\\d+)'`))?.[1];
     assert.ok(vf && sw.includes(`'/${f}.js?v=${vf}'`), `${f}.js : même version dans jour.js et sw.js`);

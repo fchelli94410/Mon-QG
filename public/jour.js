@@ -3,13 +3,15 @@
 // (Fait, Plus tard, Annuler, question, accès) et les autres pages. Idées derrière un lien (ECR5), plus de Métriques (ECR6).
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
-import { pageDossiers, lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=4';
-import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile } from './accueil.js?v=8'; import { basculerCarte, agirCarte } from './carte.js?v=4';
+import { lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=4';
+import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile } from './accueil.js?v=9'; import { basculerCarte, agirCarte } from './carte.js?v=4';
 import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=1';
 import { ouvrirFiche, fermerFiche } from './fiche.js?v=2';
 import { ouvrirAjouter } from './ajouter.js?v=1';
 import { pageAgenda, pageDate, squeletteAgenda, brancherAgenda, paramsAgenda } from './agenda.js?v=1';
 import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=1'; import { ouvrirAttente } from './attente.js?v=1'; // lot 3
+import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=1'; // lot 5 : É5 Dossiers et fiche d'un dossier
+import { ouvrirQuestion } from './question.js?v=1'; // lot 5 : É4 la question en grand
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
@@ -194,8 +196,7 @@ const VUES = {
   // ECR6 : plus d'écran « Métriques » ; les mesures restent calculées par le serveur (vue « metriques », MES2)
   // 03/12 (Franck) : il n'y a que des tâches et des DOSSIERS (un objectif de fin, plusieurs tâches). Un dossier sans objectif
   // de fin montre le bouton pour l'écrire. DOS2, DOS3 (08/12) : 3 groupes (En cours, En attente, Pas commencés), une barre chacun.
-  projets: (d) => pageDossiers(d)
-    + '<p class="vide-l">Outlook ne répond plus, ou Mon QG demande de nouveaux droits ?</p><button class="act outlook-co">Reconnecter Outlook</button>',
+  projets: (d) => pageDossiers4(d, { luLe: etat.cache }), // lot 5 (public/dossiers.js) : vue « dossiers4 » du cœur, fiches du cœur seulement
   idees(d) {
     if (!d.idees) return `<p class="vide-l">${esc(d.erreur || '')}</p>`;
     const business = d.idees.filter((i) => i.genre === 'Idée business');
@@ -215,11 +216,12 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
   document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === onglet)));
   document.body.classList.toggle('v-jour', vue === 'jour'); // accueil : pas d'onglets sur le téléphone (ECR16)
-  document.body.classList.toggle('v4', vue === 'jour' || vue === 'faire' || vue === 'attends'); if (AGENDA.includes(vue)) { document.body.classList.add('v4'); appliquerReglages(); if (!$('#contenu .agenda4')) $('#contenu').innerHTML = squeletteAgenda(); } // v4 : accueil, Tout voir, J'attends, Agenda
+  document.body.classList.toggle('v4', vue === 'jour' || vue === 'faire' || vue === 'attends' || vue === 'projets'); if (AGENDA.includes(vue)) { document.body.classList.add('v4'); appliquerReglages(); if (!$('#contenu .agenda4')) $('#contenu').innerHTML = squeletteAgenda(); } // v4 : accueil, Tout voir, J'attends, Dossiers, Agenda
   if (vue === 'attends') { appliquerReglages(); if (!$('#contenu .attends4')) $('#contenu').innerHTML = squeletteAttends(); } // lot 3
+  if (vue === 'projets') { appliquerReglages(); if (!$('#contenu .dos4-page')) $('#contenu').innerHTML = squeletteDossiers(); } // lot 5
   if (vue === 'jour' || vue === 'faire') { appliquerReglages(); if (!$(`#contenu .a4${vue === 'faire' ? '.tout4' : ':not(.tout4)'}`)) $('#contenu').innerHTML = vue === 'faire' ? squeletteTout() : squeletteAccueil(); } // jamais un faux 0 pendant la lecture
   $('#titre').textContent = TITRES[vue];
-  const source = vue === 'faire' ? 'tout' : vue === 'attends' ? 'attente' : AGENDA.includes(vue) ? 'agenda' : DU_JOUR.includes(vue) ? 'jour' : vue;
+  const source = vue === 'faire' ? 'tout' : vue === 'attends' ? 'attente' : vue === 'projets' ? 'dossiers4' : AGENDA.includes(vue) ? 'agenda' : DU_JOUR.includes(vue) ? 'jour' : vue;
   $('#retour').hidden = vue === 'jour';
   try {
     etat.donnees = await api('&vue=' + source + (vue === 'programme' ? '&periode=' + etat.periode : '') + (vue === 'mois' && etat.mois ? '&mois=' + etat.mois : '') + (source === 'agenda' ? paramsAgenda(vue) : ''));
@@ -262,6 +264,7 @@ function montrer(vue, d) {
   if (a4) brancherAccueil(a4, { fait: faite, plusTard, actualiser: () => charger(vue), carte: (li) => basculerCarte(li, oc), agirCarte: (b) => agirCarte(b, oc) });
   if (a4 && vue === 'faire') brancherTout(a4);
   if (a4 && AGENDA.includes(vue)) brancherAgenda(a4, { charger, donnees: () => etat.donnees });
+  if (a4 && vue === 'projets') brancherDossiers(a4, { ...outils, mail: ouvrirMail });
 }
 
 // ---------- Feuille d'actions (appui sur une ligne) ----------
@@ -547,7 +550,7 @@ function brancherQuestions(racine = document) {
   racine.querySelectorAll('.question').forEach((q) => {
     q.onclick = async (e) => {
       // accueil : toucher le texte ouvre la question en grand (qui, quoi, ce que font Oui et Non, « pas claire »)
-      if (e.target.closest('[data-ouvrir-q]')) { const d = etat.donnees; feuille(questions(d.questions || [], d.questions_en_attente)); brancherQuestions($('#feuille')); return; }
+      if (e.target.closest('[data-ouvrir-q]')) { ouvrirQuestion(etat.donnees, e.target.closest('[data-ouvrir-q]'), { ...outils, mail: ouvrirMail }); return; } // lot 5 : É4 (public/question.js)
       const b = e.target.closest('[data-choix]');
       if (!b) return;
       if (q.classList.contains('partie')) return; // un seul appui compte

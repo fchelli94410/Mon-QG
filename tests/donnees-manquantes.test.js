@@ -20,6 +20,7 @@ test('DON1 : sources à jour → aucun message de manque pour les mails ni les r
   const base = baseMemoire({ qg_taches: [{ id: 't1', cle: 'a', titre: 'Appeler le plombier', statut: 'ouverte', date: '2026-01-01' }] });
   base.kv.set('tri:dernier', { quand: new Date().toISOString(), statut: 'OK', ok_le: new Date().toISOString() });
   base.kv.set('robots:etat', robotsOk());
+  base.kv.set('fiches:import', { le: new Date().toISOString(), importees: 0 }); // lot 5 : fiches des dossiers copiées (sinon « Dossiers ? » dit dans À savoir)
   const v = await vue(base);
   assert.deepEqual(v.manque.filter((m) => m.source !== 'D4').map((m) => m.source), []);
   assert.deepEqual(v.alertes_robots, []);
@@ -59,6 +60,7 @@ test('DON1 panne D4 : agenda pas lu → « Agenda pas lu », jamais « aucun ren
   const base = baseMemoire();
   base.kv.set('tri:dernier', { quand: new Date().toISOString(), statut: 'OK', ok_le: new Date().toISOString() });
   base.kv.set('robots:etat', robotsOk());
+  base.kv.set('fiches:import', { le: new Date().toISOString(), importees: 0 }); // lot 5 : fiches des dossiers copiées (sinon « Dossiers ? » dit dans À savoir)
   const v = await vue(base); // sans connexion Outlook (tests) : l'agenda n'est pas lu
   assert.notEqual(v.agenda, 'ok');
   assert.deepEqual(v.manque, [{ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' }]);
