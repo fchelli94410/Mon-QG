@@ -49,7 +49,27 @@ export function ordreListe(a, b) {
   const la = limiteDe(a), lb = limiteDe(b);
   if (!!la !== !!lb) return la ? -1 : 1;
   if (la && lb && la !== lb) return la < lb ? -1 : 1;
+  return ordreDefaut(a, b);
+}
+// TAC13 (DC09, C95) : le reste (ni placé à la main, ni en retard, ni à date limite) : d'abord ce qui a une heure, par heure ;
+// puis la priorité (haute, normale, basse) ; puis la durée, les plus courtes d'abord ; sans estimation : création, puis titre.
+// Priorité et durée sont estimées à la création (api/_coeur/estimations.js) et gardées avec la tâche.
+const RANG_PRIORITE = { haute: 0, normale: 1, basse: 2 };
+const dureeDe = (l) => (l.duree_min != null && Number(l.duree_min) > 0 ? Number(l.duree_min) : 1e6);
+export function ordreDefaut(a, b) {
+  const ha = a.heure || '', hb = b.heure || '';
+  if (!!ha !== !!hb) return ha ? -1 : 1;
+  if (ha !== hb) return ha < hb ? -1 : 1;
+  const pa = RANG_PRIORITE[a.priorite] ?? 1, pb = RANG_PRIORITE[b.priorite] ?? 1;
+  if (pa !== pb) return pa - pb;
+  if (dureeDe(a) !== dureeDe(b)) return dureeDe(a) - dureeDe(b);
   return String(a.cree_le || '').localeCompare(String(b.cree_le || '')) || String(a.titre || '').localeCompare(String(b.titre || ''), 'fr');
+}
+/** « … Rendez-vous prévu à 15 h 00 (…) » ou « à 15 h 00 (agenda) » → « 15:00 » ; sinon null (jamais une heure inventée). */
+export function heureDe(detail) {
+  const m = /Rendez-vous prévu à (\d{1,2}) h ?(\d{2})?/.exec(String(detail || '')) || /(?:^|\s)à (\d{1,2}) h (\d{2}) \(agenda\)/.exec(String(detail || ''));
+  if (!m || Number(m[1]) > 23) return null;
+  return `${m[1].padStart(2, '0')}:${m[2] || '00'}`;
 }
 // GAR2 (« une tâche due ou en retard reste en tête de la journée ») : une échéance « dernier délai aujourd'hui » ou dépassée
 // qui est dans les 3 premières sans ordre à la main n'en est jamais sortie par un ordre à la main.
@@ -70,7 +90,8 @@ export function maJournee({ taches = /** @type {any[]} */ ([]), relances = /** @
   const lignes = [];
   for (const t of taches) {
     if (t.statut !== 'ouverte' || !t.date || t.date > aujourdhui) continue;
-    lignes.push({ genre: 'tache', sorte: sorteTache(t), id: t.id, ordre: t.ordre ?? null, titre: t.titre, detail: t.detail || '', date: t.date, retard: ecartJours(t.date, aujourdhui), mail: lienMail(t), nb: t.nb_groupe || 1, cree_le: t.cree_le || null });
+    lignes.push({ genre: 'tache', sorte: sorteTache(t), id: t.id, ordre: t.ordre ?? null, titre: t.titre, detail: t.detail || '', date: t.date, retard: ecartJours(t.date, aujourdhui), mail: lienMail(t), nb: t.nb_groupe || 1, cree_le: t.cree_le || null,
+      heure: heureDe(t.detail), priorite: t.priorite || null, duree_min: t.duree_min ?? null }); // TAC13
   }
   const demain = ajouterJours(aujourdhui, 1);
   for (const r of relances) {
@@ -81,7 +102,7 @@ export function maJournee({ taches = /** @type {any[]} */ ([]), relances = /** @
     const detail = echeance
       ? (r.prochaine === demain ? 'demain dernier délai' : r.prochaine === aujourdhui ? 'dernier délai aujourd’hui' : `date butoir dépassée (${r.prochaine.slice(8, 10)}/${r.prochaine.slice(5, 7)})`)
       : [r.envoye_le ? `envoyé le ${r.envoye_le.slice(8, 10)}/${r.envoye_le.slice(5, 7)}` : '', r.nb_relances ? `déjà relancé ${r.nb_relances} fois` : ''].filter(Boolean).join(' · ');
-    lignes.push({ genre: echeance ? 'echeance' : 'relance', id: r.id, titre: titreRelanceDuJour(r), detail, retard: Math.max(0, ecartJours(r.prochaine, aujourdhui)), mail: r.mail_lien || null,
+    lignes.push({ genre: echeance ? 'echeance' : 'relance', id: r.id, ordre: r.ordre ?? null, titre: titreRelanceDuJour(r), detail, // TAC12 : place à la main (estimations.js) retard: Math.max(0, ecartJours(r.prochaine, aujourdhui)), mail: r.mail_lien || null,
       contact: r.contact ? r.contact.replace(/\s*[(;–,].*$/, '').trim() : '', objet: r.objet || '', echeance_le: echeance ? r.prochaine : null,
       prochaine: r.prochaine, // la vraie date d'avant, remise telle quelle par « Annuler » de « Plus tard » (écran)
       attente_jours: r.envoye_le ? Math.max(0, ecartJours(r.envoye_le, aujourdhui)) : null, nb_relances: r.nb_relances || 0, cree_le: r.cree_le || null });

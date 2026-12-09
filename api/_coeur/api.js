@@ -47,6 +47,7 @@ export const lecteurs = {
   nouvelleIdee: /** @type {(t: any) => Promise<any>} */ (async (t) => (await import('./miroir.js')).creerIdee(t)), // C78 : fiche « Idée » de Notion (faux Notion dans les tests)
   rdv: undefined, cascade: /** @type {null | ((id: string, body: any) => Promise<any>)} */ (null), // tests : faux Graph de poserRendezVous (lot 2), faux _cascade.modifierItem (changement de dossier)
   fiche: /** @type {null | ((id: string) => Promise<any>)} */ (null), // tests : fiche Notion relue avant la revue des idées (lot 7)
+  documents: /** @type {null | ((q: string) => Promise<any[]>)} */ (async (q) => { const [{ chercher }, { ligneFichier }] = await Promise.all([import('../_souvenirs.js'), import('../_chercher.js')]); return (await chercher(q, { sources: ['document'], limite: 10 })).map(ligneFichier); }), // DC09 (ECR27) : fichiers OneDrive de la mémoire
   outlook: /** @type {null | (() => Promise<any>)} */ (null) // tests : faux Outlook des réponses prêtes (lot 6 : lecture et réécriture du brouillon, jamais d'envoi)
 };
 
@@ -81,7 +82,7 @@ async function donnees(c) {
     c.base.lire('qg_relances', { statut: 'ouverte' }),
     c.base.lire('qg_questions', { statut: 'ouverte' })
   ]);
-  return { taches, relances, questions };
+  return (await import('./estimations.js')).avecRangs(c.base, { taches, relances, questions }); // TAC12, TAC13 : place à la main, priorité, durée
 }
 
 // Une question en deux lignes (Franck, 27/11) : le sujet en gras, et dessous ce que Mon QG demande, en court.
@@ -229,6 +230,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   if (vue === 'agenda') return (await import('./agendaVue.js')).vueAgenda(c, d, auj, { params, rdv: rendezVous }); // lot 4 : Agenda et Une date
   if (vue === 'attente') { const A = await import('./attenteVue.js'); if (params.id) return A.vueFicheAttente(c, String(params.id), auj); const [v, s] = await Promise.all([A.vueAttends(c, d, auj), sourcesSures(c).then(pourAttentes)]); return { ...v, manque: [...(v.manque || []), ...s.manque], alertes_robots: s.alertes }; } // lot 3 : J'attends, fiche d'une attente ou d'une échéance
   if (vue === 'dossiers4' || vue === 'dossier') { const D = await import('./dossiersCoeur.js'); return vue === 'dossier' ? D.vueDossier(c, String(params.id || ''), auj) : D.vueDossiers(c, auj); } // lot 5 : fiches du cœur, jamais Notion
+  if (vue === 'fiche8') return (await import('./ficheClaude.js')).ficheClaude(c, String(params.id || ''), auj, { chercher: lecteurs.documents, etatDocs: async () => (await import('./inventaireDocs.js')).etatEnCache() }); // DC09 : fiche remplie par Claude (ECR27)
   if (vue === 'fiche') return (await import('./ficheVue.js')).vueFiche(c, d, String(params.id || ''), auj, { projets: lecteurs.projets, nOubliePas: (await import('../_reglages_ecran.js')).nOubliePas() });
   // lot 6 : Réponses prêtes (reponsesVue.js) et Fait tout seul (faitSeulVue.js), sans la file des questions
   if (vue === 'reponses') return (await import('./reponsesVue.js')).vueReponses(c, d, auj, { outlook: lecteurs.outlook });
@@ -241,7 +243,8 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const file = sansQuestions ? [] : await fileQuestions(c, d, { plan: true });
   const montrees = file.slice(0, MAX_QUESTIONS), dq = { ...d, documents: inv && pDocs ? await inv.documentsPourVue(montrees, { lire: () => pDocs }) : null };
   const q = { questions: montrees.map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, dq) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS) };
-  if (vue === 'questions') return { aujourdhui: auj, ...q }; // C90 (M-a) : la question du jour seule (guichet, QUE1, QUE5), pour « À savoir » d'une autre page
+  if (vue === 'questions') return { aujourdhui: auj, ...q };
+  if (vue === 'huit') return (await import('./huitJours.js')).vueHuit(c, d, auj, { rdv: rendezVous, sources: () => sourcesSures(c), q, idees: lecteurs.idees }); // DC09 : Résumé et 8 jours (ordinateur) // C90 (M-a) : la question du jour seule (guichet, QUE1, QUE5), pour « À savoir » d'une autre page
   if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
   if (vue === 'mois') {
     const mois = /^\d{4}-\d{2}$/.test(params.mois || '') ? params.mois : auj.slice(0, 7);
@@ -419,6 +422,8 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       return { ok: true, message: date ? `Déplacé au ${date.slice(8, 10)}/${date.slice(5, 7)}` : 'Rangé dans « Un jour »' };
     }
     case 'ordonner': await c.ordonnerTache(a.id, a.ordre); return { ok: true, message: '' };
+    case 'glisser': case 'archiver': case 'desarchiver': return (await import('./huitJours.js')).agirHuit(c, a, auj); // DC09 : 8 jours (TAC11, TAC12, ECR25)
+    case 'mot': return (await import('./ficheClaude.js')).noterMot(c.base, String(a.id || ''), a.texte); // ECR40
     // la liste des tâches dans l'ordre choisi à la main (T11) : 1, 2, 3…
     // TAC8 : seule la tâche déplacée reçoit une place (son rang dans la liste après le glissement), valable aujourd'hui seulement
     case 'ordonner_liste': {
@@ -536,7 +541,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       const r = await c.objectifDossier(a.id, a.texte);
       return r.action === 'refus' ? { ok: false, message: 'Objectif vide' } : { ok: true, message: 'Objectif noté' };
     }
-    case 'ajouter': return ajouter(c, String(a.texte || ''), auj, { comprendreAvec: lecteurs.ia, fuseau: fuseauDe(a.fuseau) });
+    case 'ajouter': return ajouter(c, String(a.texte || ''), auj, { comprendreAvec: lecteurs.ia, fuseau: fuseauDe(a.fuseau), jour: /^\d{4}-\d{2}-\d{2}$/.test(String(a.jour || '')) && a.jour >= auj ? a.jour : null }); // ECR26 : ajout dans la colonne d'un jour
     // lot 2 (feuille Ajouter) : les puces « Je le range ainsi », sans rien écrire ; changer de dossier (Q6, par _cascade, carte et fiche)
     case 'comprendre': return (await import('./comprendreVue.js')).comprendrePhrase(String(a.texte || ''), auj, { ia: lecteurs.ia, fuseau: fuseauDe(a.fuseau), projets: lecteurs.projets });
     case 'dossier_tache': return (await import('./ligneInfos.js')).changerDossier(c, a.id, a.dossier_id || null, { modifier: lecteurs.cascade, nom: a.nom ? String(a.nom).slice(0, 120) : null });
@@ -608,7 +613,7 @@ async function deplacerRdv(a, auj) {
  * @param {string} auj
  * @param {{ comprendreAvec?: any, fuseau?: string | null }} [opts]
  */
-async function ajouter(c, texte, auj, { comprendreAvec, fuseau = null } = {}) {
+async function ajouter(c, texte, auj, { comprendreAvec, fuseau = null, jour = null } = {}) {
   texte = String(texte || '').trim();
   if (!texte) return { ok: false, message: 'Rien à ajouter' };
   const C = await import('./comprendreVue.js');
@@ -622,13 +627,13 @@ async function ajouter(c, texte, auj, { comprendreAvec, fuseau = null } = {}) {
     else if (a.genre === 'deplacer_rdv') dits.push(await deplacerRdv(a, auj));
     else if (a.genre === 'idee') { const r = await C.ideeDictee(c, a, { idees: lecteurs.idees, creer: lecteurs.nouvelleIdee, copier: copierTache }); dits.push(r.message); if (r.range) range.push(r.range); if (r.question) question = true; } // C78
     else if (a.genre === 'tache') {
-      const r = await c.creerTache({ titre: a.titre.replace(/^./, (x) => x.toUpperCase()), date: a.date, detail: a.detail, source: 'oral', ...(dossier ? { dossier_id: dossier.id } : {}) });
+      const r = await c.creerTache({ titre: a.titre.replace(/^./, (x) => x.toUpperCase()), date: a.date || jour || null, detail: a.detail, source: 'oral', ...(dossier ? { dossier_id: dossier.id } : {}), ...(a.priorite ? { estimation: { priorite: a.priorite, duree_min: a.duree_min, par: 'ia' } } : {}) }); // ECR26 : sans date dite, le jour de la colonne ; TAC13
       if (r.action === 'cree') range.push({ genre: 'tache', titre: r.tache.titre, date: r.tache.date || null, id: r.tache.id, dossier: dossier && dossier.nom });
       if (r.action === 'question') { question = true; dits.push(`Question en haut : « ${a.titre} » existe peut-être déjà`); }
       else if (r.action === 'cree') { await copierTache(r.tache, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_taches', r.tache.id, { notion_id: n.id }); }); dits.push(`C'est fait : ${a.titre}${a.date && a.date !== auj ? `, le ${fmt(a.date)}` : a.date ? '' : ', un jour'}`); }
       else dits.push(`Déjà dans ta liste : ${r.tache.titre}`);
     } else if (a.genre === 'relance') {
-      const r = await c.creerRelance({ objet: a.objet, contact: a.contact, prochaine: a.date || undefined, source: 'oral' });
+      const r = await c.creerRelance({ objet: a.objet, contact: a.contact, prochaine: a.date || jour || undefined, source: 'oral' });
       if (r.action === 'question') { question = true; dits.push('Question en haut : cette attente existe peut-être déjà'); }
       else if (r.action === 'cree') { await copierRelance(r.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', r.relance.id, { notion_id: n.id }); }); dits.push(`C'est fait : relance ${a.contact ? a.contact + ' ' : ''}le ${fmt(r.relance.prochaine)}`); }
       else dits.push('Déjà suivi');

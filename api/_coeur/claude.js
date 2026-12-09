@@ -62,6 +62,7 @@ export async function journee(day = jourParis()) {
   const [taches, relances] = await Promise.all([c.base.lire('qg_taches', { statut: 'ouverte' }), c.base.lire('qg_relances', { statut: 'ouverte' })]);
   // TAC8 : même ordre que l'écran (règle unique ordreListe, appliquée par maJournee)
   const { maJournee } = await import('./regles.js');
+  await (await import('./estimations.js')).avecRangs(c.base, { taches, relances }); // TAC12, TAC13 : même ordre que l'écran
   const lignes = maJournee({ taches, relances }, day).lignes;
   const rang = new Map(lignes.map((l, i) => [l.id, i]));
   const ordre = (a, b) => (rang.get(a.id) ?? 1e9) - (rang.get(b.id) ?? 1e9);

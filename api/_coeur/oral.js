@@ -50,7 +50,7 @@ export function ideeDite(texte, auj = jourParis()) {
 
 export const CONSIGNE = (auj) => `Tu aides ${PRENOM} à noter ce qu'il dit, en français. Aujourd'hui : ${JOURS[jourSemaine(auj)]} ${auj}.
 Transforme sa phrase en une liste d'actions. Genres possibles :
-- "tache" : quelque chose à faire. Champs : titre (verbe + quoi, 60 caractères max), date (AAAA-MM-JJ si un jour est dit ; "aujourdhui" s'il dit aujourd'hui ou ce soir ; null s'il ne dit aucune date : la tâche va dans « Un jour »), detail (une phrase, facultatif).
+- "tache" : quelque chose à faire. Champs : titre (verbe + quoi, 60 caractères max), date (AAAA-MM-JJ si un jour est dit ; "aujourdhui" s'il dit aujourd'hui ou ce soir ; null s'il ne dit aucune date : la tâche va dans « Un jour »), detail (une phrase, facultatif), priorite ("haute" si c'est urgent ou s'il y a une date limite, "basse" si ça peut attendre, sinon "normale"), duree_min (minutes qu'il faut pour le faire, estimation honnête : 5 pour un appel, 30 pour un dossier à préparer).
 - "idee" : une envie, un concept, une piste, sans démarche décidée (ex. « vendre de l'eau tiède aux Esquimaux, pas mal »). Champs : titre (60 caractères max, sans le mot idée), detail (facultatif). En cas de doute entre idée et tâche : c'est une tache.
 - "rdv" : un rendez-vous À HEURE PRÉCISE. Champs : titre (court, sans le mot rdv), date, heure (HH:MM), duree_min (60 par défaut), lieu (facultatif). Sans heure précise ce n'est PAS un rdv : c'est une tache.
 - "relance" : ${PRENOM} attend quelqu'un. Champs : objet (ce qu'il attend), contact (qui), date (quand relancer, facultatif).
@@ -71,7 +71,7 @@ export function valider(actions, auj) {
       // TAC5 (G27, spec § 4.4) : sans date dite, la tâche va dans « Un jour », jamais dans la journée
       const date = a.date === 'aujourdhui' ? auj : a.date === null || a.date === undefined ? null : estJour(a.date) ? a.date : 'faux';
       if (!titre || date === 'faux') { out.push({ genre: 'inconnu', raison: 'tâche mal comprise' }); continue; }
-      out.push({ genre: g, titre, date, detail: texteCourt(a.detail, 300) || null });
+      out.push({ genre: g, titre, date, detail: texteCourt(a.detail, 300) || null, ...(['haute', 'normale', 'basse'].includes(a.priorite) && Number(a.duree_min) > 0 ? { priorite: a.priorite, duree_min: Math.min(480, Math.round(Number(a.duree_min))) } : {}) }); // TAC13
     } else if (g === 'idee') {
       const entier = texteCourt(String(a.titre || '').normalize('NFC').replace(/^\s*id[ée]e\s*[:,.!?…-]?\s*/i, ''), DETAIL_MAX);
       if (!entier) { out.push({ genre: 'inconnu', raison: 'idée vide' }); continue; }
