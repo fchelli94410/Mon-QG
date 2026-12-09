@@ -1,0 +1,59 @@
+// Mon QG — DC09 (ECR27, ECR38 à ECR41 ; spec É10 « Fiche ») : la fiche d'une carte des 8 jours, à droite, déjà remplie par
+// Claude (GET ?op=coeur&vue=fiche8&id=…). Chaque rubrique montre sa source dessous ; aucune rubrique vide. « Ton mot » (ECR40)
+// est gardé tel quel (action « mot »). Boutons : Ouvrir le mail, Archiver (rien n'est supprimé). Échap ou × ferme.
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const lignes = (t) => esc(t).replace(/\n/g, '<br>');
+
+/** Rendu de la fiche (tests sans navigateur). */
+export function pageFiche8(f) {
+  if (!f || f.introuvable) return `<header class="h8-f-tete"><h2>Carte introuvable</h2><button class="h8-f-x" data-fermer aria-label="Fermer">×</button></header><p class="h8-f-vide">${esc((f && f.message) || 'Cette carte n’existe plus')}</p>`;
+  const rub = (f.rubriques || []).map((r) => `<section class="h8-rub" data-rub="${esc(r.cle)}"><h3>${esc(r.titre)}</h3><p>${lignes(r.texte)}</p>`
+    + (r.lien && r.lien.genre === 'mail' ? `<button class="h8-lien" data-mail="${esc(r.lien.href)}">Ouvrir le mail</button>` : '')
+    + '</section>').join('');
+  // C97 (retour de Franck sur la maquette 04) : plus de « Source » sous chaque rubrique ; un seul lien « Sources » en bas les déplie (ECR38)
+  const sources = (f.rubriques || []).map((r) => `<li><b>${esc(r.titre)}</b> : ${esc(r.source)}</li>`).join('');
+  const mot = (f.mot && f.mot.texte) || '';
+  return `<header class="h8-f-tete"><h2>${esc(f.titre)}</h2><button class="h8-f-x" data-fermer aria-label="Fermer">×</button></header>`
+    + `<p class="h8-f-claude">Rempli par Claude</p>${rub}`
+    + `<section class="h8-rub h8-mot"><h3>Ton mot</h3><textarea rows="3" data-mot aria-label="Ton mot" placeholder="Une note à toi, gardée telle quelle">${esc(mot)}</textarea></section>`
+    + (f.due || f.faite ? '' : `<section class="h8-rub h8-deplacer"><h3>Déplacer à…</h3><input type="date" data-jour min="${esc(f.aujourdhui)}" value="${esc(f.date && f.date >= f.aujourdhui ? f.date : f.aujourdhui)}" aria-label="Nouveau jour"><button class="h8-f-b" data-deplacer>Déplacer</button></section>`) // ECR35, C97 : plus de « À demain »
+    + `<div class="h8-f-boutons">${f.mail ? `<button class="h8-f-b" data-mail="${esc(f.mail)}">Ouvrir le mail</button>` : ''}`
+    + `${f.due ? '' : '<button class="h8-f-b doux" data-archiver>Archiver</button>'}</div>`
+    + (sources ? `<details class="h8-sources"><summary>Sources</summary><ul>${sources}</ul></details>` : '');
+}
+
+let ouverte = null;
+export function fermerFiche8() {
+  if (!ouverte) return;
+  ouverte.el.remove(); ouverte = null;
+  document.body.classList.remove('h8-fiche');
+  document.querySelectorAll('.h8-carte.choisie').forEach((x) => x.classList.remove('choisie'));
+}
+
+/** @param {string} id @param {{ api: Function, action: Function, mail?: Function, toast: Function, archiver: (id: string) => any }} o */
+export async function ouvrirFiche8(id, o) {
+  fermerFiche8();
+  const el = document.createElement('aside');
+  el.className = 'h8-fiche'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Fiche');
+  el.innerHTML = '<p class="h8-charge">Claude prépare la fiche…</p>';
+  document.body.appendChild(el); document.body.classList.add('h8-fiche');
+  ouverte = { el, id };
+  let f;
+  try { f = await o.api('&vue=fiche8&id=' + encodeURIComponent(id)); } catch (e) { f = { introuvable: true, message: e.message }; }
+  if (!ouverte || ouverte.el !== el) return;
+  el.innerHTML = pageFiche8(f);
+  let motAvant = (f.mot && f.mot.texte) || '';
+  const garder = async () => {
+    const ta = el.querySelector('[data-mot]'); if (!ta || ta.value === motAvant) return;
+    motAvant = ta.value; await o.action({ action: 'mot', id, texte: ta.value }, null);
+  };
+  el.addEventListener('focusout', (e) => { if (e.target.matches('[data-mot]')) garder(); });
+  el.addEventListener('click', (e) => {
+    if (e.target.closest('[data-fermer]')) { garder(); fermerFiche8(); return; }
+    const m = e.target.closest('[data-mail]'); if (m && o.mail) { o.mail(m.dataset.mail); return; }
+    if (e.target.closest('[data-archiver]')) { garder(); o.archiver(id); }
+    if (e.target.closest('[data-deplacer]')) { const j = el.querySelector('[data-jour]').value; if (j) o.action({ action: 'glisser', id, jour: j }).then(() => { fermerFiche8(); o.apres && o.apres(); }); }
+  });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { garder(); fermerFiche8(); } });
+}
+if (typeof document !== 'undefined') document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ouverte && !ouverte.el.contains(e.target)) fermerFiche8(); });

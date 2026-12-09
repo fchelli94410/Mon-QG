@@ -102,9 +102,9 @@ export function maJournee({ taches = /** @type {any[]} */ ([]), relances = /** @
     const detail = echeance
       ? (r.prochaine === demain ? 'demain dernier délai' : r.prochaine === aujourdhui ? 'dernier délai aujourd’hui' : `date butoir dépassée (${r.prochaine.slice(8, 10)}/${r.prochaine.slice(5, 7)})`)
       : [r.envoye_le ? `envoyé le ${r.envoye_le.slice(8, 10)}/${r.envoye_le.slice(5, 7)}` : '', r.nb_relances ? `déjà relancé ${r.nb_relances} fois` : ''].filter(Boolean).join(' · ');
-    lignes.push({ genre: echeance ? 'echeance' : 'relance', id: r.id, ordre: r.ordre ?? null, titre: titreRelanceDuJour(r), detail, // TAC12 : place à la main (estimations.js) retard: Math.max(0, ecartJours(r.prochaine, aujourdhui)), mail: r.mail_lien || null,
+    lignes.push({ genre: echeance ? 'echeance' : 'relance', id: r.id, ordre: r.ordre ?? null, titre: titreRelanceDuJour(r), detail, retard: Math.max(0, ecartJours(r.prochaine, aujourdhui)), mail: r.mail_lien || null,
       contact: r.contact ? r.contact.replace(/\s*[(;–,].*$/, '').trim() : '', objet: r.objet || '', echeance_le: echeance ? r.prochaine : null,
-      prochaine: r.prochaine, // la vraie date d'avant, remise telle quelle par « Annuler » de « Plus tard » (écran)
+      prochaine: r.prochaine, // TAC12 : ordre = place à la main (estimations.js) ; prochaine = la vraie date d'avant, remise telle quelle par « Annuler » de « Plus tard » (écran)
       attente_jours: r.envoye_le ? Math.max(0, ecartJours(r.envoye_le, aujourdhui)) : null, nb_relances: r.nb_relances || 0, cree_le: r.cree_le || null });
   }
   const triees = trierListe(lignes, aujourdhui); // TAC8 : la règle unique (écran et Claude)

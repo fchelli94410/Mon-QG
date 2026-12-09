@@ -171,6 +171,9 @@
 | `api/_coeur/dates.js` | Dates à l'heure de Paris, jours ouvrés avec jours fériés (`joursOuvres`, REL5), lecture rapide des phrases courtes dites à l'oral (sans IA) |
 | `api/_coeur/ecrire2.js` | Refonte agenda (lot 1a, spec technique § 2.1) : éléments des attentes gardés dans la base (`qg_relances.elements`) : remplis à la création, migration des Notes Notion (essai à blanc, paquets de 20, drapeau `migration-elements`, comparaison avant / après, retour arrière), garde et forme stockée pour la fermeture (`api/_fermeture.js`) ; op `garde` quoi=migration-elements ; REL3 : `cocherElement` (Oui à la question sur un élément) |
 | `api/_coeur/faitSeul.js` | Refonte agenda (lot 1a, REL2) : ligne « Fait seul » (`qg_historique`, action fait_seul) avec la preuve à chaque attente fermée seule, liste des lignes non annulées (et celles des 7 derniers jours pour le bloc « Fait seul » de l’accueil), « Annuler » (attente rouverte côté Notion par `changerRelance` retour et côté base, éléments et Notes d'avant remis) ; action d'écran `annuler_fait_seul` |
+| `api/_coeur/huitJours.js` | DC09 (ECR21 à ECR26, TAC11, TAC12) : vue « huit » de l’ordinateur (Résumé : 5 genres × 4 périodes, « ? » si une source manque ; 8 colonnes de J à J+7, aujourd’hui = ma_journee) et actions glisser, archiver, desarchiver (le cœur puis Notion par miroir.js et _cascade) |
+| `api/_coeur/ficheClaude.js` | DC09 (ECR27, ECR38 à ECR40) : fiche d’une carte remplie par Claude (rubriques avec leur source, aucune vide) et « Ton mot » gardé tel quel (qg_etat mot:) |
+| `api/_coeur/estimations.js` | DC09 (TAC12, TAC13) : priorité et durée estimées à la création (IA du rangement, sinon règle de mots), place à la main des relances (qg_etat estim:, ordre:), recopiées par avecRangs pour l’écran et Claude |
 | `api/_coeur/juge.js` | Doublons : l'IA juge chaque ressemblance, seuil de certitude 90 % |
 | `api/_coeur/rdvHeure.js` | AGE1 : une heure précise devient un vrai rendez-vous Outlook (rappel 1 h avant), conversion de l'heure de l'appareil vers Paris |
 | `api/_coeur/regroupement.js` | Tâches ressemblantes (TAC3, TAC9) : ≥ 90 % réunies, 50 à 90 % une question par paire au passage du soir |
@@ -241,6 +244,10 @@
 | `public/idees.js` | Lot 7 : page Idées (derrière un lien, ECR5) et revue une fois par mois : invitation, « Pas maintenant » 3 jours, une idée à la fois, 4 gros boutons, Annuler, proposition au bout de la journée (mémoire qg_idees) |
 | `public/reglages-ecran.js` | Lot 7 : page Réglages (ECR20) : apparence, contraste, taille, animations, « Annuler » 4/8/12 s (MES1), son à la validation ; mémoire qg_reglages, durée d’Annuler et petit son pour jour.js |
 | `public/pages7.css` | Lot 7 : styles des pages Idées et Réglages (gros boutons en segments, revue en grand ; contraste, sombre, texte agrandi, mouvement réduit), à lier dans index.html par l’intégrateur |
+| `public/huit.js` | DC09 (É9, É10) : version ordinateur (≥ 1 000 px, appareil bureau) : menu de gauche, Résumé, 8 jours façon Trello (rond à cocher, + Ajouter une carte, archive) ; branché par jour.js |
+| `public/huit-glisser.js` | DC09 (TAC11, TAC12, ECR25) : glisser une carte (souris 6 px, doigt 450 ms), fantôme penché, place vide, bande « Archiver » |
+| `public/huit-fiche.js` | DC09 (ECR27, ECR35, ECR38 à ECR40, C97) : fiche à droite remplie par Claude, « Sources » dépliables en bas, Déplacer à…, Ton mot, Archiver |
+| `public/huit.css` | DC09 : styles de la version ordinateur (seulement sous body.pc8 ; couleurs de la maquette validée) |
 | `public/v4.css` | Styles de l'accueil v4 (contraste, sombre, texte agrandi, mouvement réduit) |
 | `public/lmnp.css` | Styles de l'écran LMNP |
 | `public/lmnp-nuits.js` | Vue « Nuits » du LMNP, ouverte depuis « Chiffres » (point 19) : par bien, total de l'année (« au moins » si une source manque), 12 mois en tuiles (« ? » = pas encore couvert), alertes du calendrier, sources et réservations lues |
