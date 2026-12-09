@@ -8,8 +8,7 @@
 import { preparerRetenir } from './_secret.js'; // V3 : aucun mot de passe dans la mémoire (refus ou masquage en tête de retenirDiscussion)
 import { notion, withRetry, config, DEFAULT_JOURNAL, surPageEcrite } from './_lib.js';
 import { jetonServeur } from './_tri.js';
-import { relancesDs } from './_relances.js';
-import { syncCoeur, garderSource } from './_memoire_coeur.js'; // RET3 (C91) : lue dans le cœur = seul le Journal est relu dans Notion, tâches et attentes viennent du cœur
+import { relancesDs } from './_relances.js'; import { syncCoeur, garderSource } from './_memoire_coeur.js'; // RET3 (C91) : lue dans le cœur = seul le Journal est relu dans Notion
 import { versDossier, noter, ecrireFiche, dayParis, lirePageFiche, ecrirePageFiche } from './_dossiers.js';
 import { lienPC } from './_outlookpc.js';
 import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, objetNu, SEUIL_AUTO, SEUIL_COACH, QUESTION_UTILE, A_MOI } from './_liens.js';
