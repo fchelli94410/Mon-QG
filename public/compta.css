@@ -116,3 +116,16 @@ select.annee{font:inherit;font-size:22px;font-weight:700;color:#1F2937;backgroun
 .pap-l[hidden]{display:none}
 .pap-plus summary::-webkit-details-marker{display:none}
 @media (max-width:420px){.pap3{grid-template-columns:1fr}}
+/* D64 bilan comptable */
+.tagv{font-size:11px;font-weight:600;color:#3B3F47;background:#EEF0F3;border-radius:20px;padding:3px 9px}
+.bc-et{padding:12px 14px;border-top:1px solid #F1F2F4}.bc-et:first-child{border-top:0}
+.bc-et .row{padding:8px 0 4px;border-top:0}
+.bc-l{display:flex;align-items:center;gap:8px;font-size:14px}.bc-l span:last-child{margin-left:auto}
+.bc-n{width:22px;height:22px;border-radius:50%;background:#1A1C21;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}
+.bc-src{font-size:11px;color:#9AA0AA;margin-top:3px}
+.bc-rect{border-left:4px solid #9A6212;margin-top:12px}
+.bc-tab{overflow-x:auto}.bc-tab table{width:100%;border-collapse:collapse;font-size:12px}
+.bc-tab th,.bc-tab td{padding:8px 10px;text-align:right;border-top:1px solid #F1F2F4;white-space:nowrap}.bc-tab th{color:#737A86;font-weight:600;border-top:0}
+.bc-tab th:first-child,.bc-tab td:first-child,.bc-tab td:nth-child(2):not(:last-child){text-align:left}
+.bc-tot td{font-weight:700}.bc-pad{padding:8px 12px 12px}
+.bc-rouge{color:#B3442B;font-weight:700;background:#FDECEA}.bc-ok{color:#2E9E62}.bc-av{color:#9A6212;font-weight:600}

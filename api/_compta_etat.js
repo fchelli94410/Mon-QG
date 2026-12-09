@@ -26,6 +26,7 @@ export async function opComptaEtat(req, res, { send, guard }) {
   }
   if (s !== 'lmnp' && s !== 'perso' && !IDS.includes(s)) return send(res, 400, { erreur: 'entité inconnue' });
   if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
+  if (q.get('vue') === 'comptable') return send(res, 200, await (await import('./_compta_bilan.js')).etatBilan(s, q)); // D64 : parcours du bilan comptable (api/_compta_bilan.js)
   if (q.get('vue') === 'photo') return send(res, 200, await photo(s, q, send)); // D53 : état des lieux (appartements, rendez-vous)
   // Copie datée de la dernière lecture réussie (D43, D52) : renvoyée tout de suite, la relecture en direct (OneDrive, lente) suit.
   const ce = await import('./_copie_ecran.js');
