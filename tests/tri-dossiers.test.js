@@ -71,3 +71,15 @@ test('MAI5 : l’étape « drapeaux » (À traiter) passe avant « attentes », 
   const src = readFileSync(new URL('../api/_tri.js', import.meta.url), 'utf8');
   assert.ok(src.indexOf("await etape('drapeaux'") > -1 && src.indexOf("await etape('drapeaux'") < src.indexOf("await etape('attentes'"));
 });
+
+test('09/12 : un expéditeur avec règle de dossier n’est jamais « sans intérêt » appris ; la règle Outlook garde les mails importants', async () => {
+  const src = readFileSync(new URL('../api/_tri.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(reglesUtilisateur\[a\] === true && aRegleDossier\(a\)\) delete reglesUtilisateur\[a\]/, 'ancien apprentissage contraire ignoré (Panda)');
+  assert.match(src, /if \(a && !\(a in reglesUtilisateur\) && !regleDe\(m\)\) \{ await base\.etatEcrire/, 'jamais appris s’il a une règle de dossier');
+  assert.match(src, /&& !regleDe\(m\) && !TRANSACTIONNEL\.test/, 'appris ou newsletter : jamais un mail de paiement, facture… (mon-bien.immo)');
+  assert.match(src, /if \(regleDe\(m\)\) continue; \/\/ 09\/12/, 'pub selon l’IA : jamais pour un expéditeur avec règle de dossier');
+  const { corpsRegleOutlook, MOTS_IMPORTANTS } = await import('../api/_tri_boite.js');
+  const c = corpsRegleOutlook(['exemple.fr'], 'dossier');
+  assert.deepEqual(c.exceptions.subjectContains, MOTS_IMPORTANTS);
+  assert.ok(MOTS_IMPORTANTS.includes('paiement') && MOTS_IMPORTANTS.includes('compte-rendu') && MOTS_IMPORTANTS.includes('appel de fonds'));
+});

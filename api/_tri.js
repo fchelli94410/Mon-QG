@@ -84,6 +84,8 @@ export function aTraiter(m, envoi = {}) {
 const low = (s) => String(s || '').toLowerCase();
 const expediteur = (m) => low(((m.from || {}).emailAddress || {}).address) + ' ' + low(((m.from || {}).emailAddress || {}).name);
 const nomDe = (m) => ((m.from || {}).emailAddress || {}).name || ((m.from || {}).emailAddress || {}).address || 'Inconnu';
+// 09/12 : l'adresse a-t-elle une règle de dossier (passages/mails.md) ? (sert à ne jamais l'apprendre « sans intérêt »)
+const aRegleDossier = (a) => !!regleDe({ from: { emailAddress: { address: a } }, subject: '' });
 function regleDe(m) {
   const e = expediteur(m);
   const s = low(m.subject);
@@ -279,6 +281,10 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   // règles permanentes données par Franck à la revue du dimanche : { adresse: true = ranger, false = garder }
   let reglesUtilisateur = {};
   if (coeurActif()) { try { const { coeur } = await import('./_coeur/index.js'); reglesUtilisateur = await (await import('./_coeur/revue.js')).reglesExpediteurs(coeur({ qui: 'tri' }).base); } catch (e) { console.warn('règles expéditeurs', e.message); } }
+  // 09/12 (Franck : Panda et mon-bien.immo partis à tort dans « Sans intérêt ») : un expéditeur qui a une règle de dossier
+  // (passages/mails.md : Immobilier, Sociétés, Pro et projets, Perso) n'est jamais « sans intérêt » appris tout seul ; un
+  // ancien apprentissage contraire est ignoré (ni tri, ni règle Outlook). La liste fixe écrite par Franck reste prioritaire.
+  for (const a of Object.keys(reglesUtilisateur)) if (reglesUtilisateur[a] === true && aRegleDossier(a)) delete reglesUtilisateur[a];
   const regleOutlook = await tenirRegleOutlook(L.etat.rt, [...POUBELLE, ...Object.keys(reglesUtilisateur).filter((a) => reglesUtilisateur[a] === true)], PUB, L.etat).catch((e) => 'règle Outlook : ' + e.message);
   if (regleOutlook && regleOutlook !== 'à jour') console.log('règle Outlook sans intérêt :', regleOutlook);
   // Dans la journée : pubs + mails traités (drapeau terminé). La nuit : tout ce qui n'est pas À TRAITER sort de la Réception (décision du 05/11).
@@ -314,7 +320,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       const base = coeur({ qui: 'tri' }).base;
       for (const m of inbox.filter((x) => newsletters.has(x.id))) {
         const a = adr(m).toLowerCase();
-        if (a && !(a in reglesUtilisateur)) { await base.etatEcrire('regle-mail:' + a, { ranger: true, nom: nomDe(m), le: new Date().toISOString().slice(0, 10), auto: 'newsletter' }); reglesUtilisateur[a] = true; }
+        if (a && !(a in reglesUtilisateur) && !regleDe(m)) { await base.etatEcrire('regle-mail:' + a, { ranger: true, nom: nomDe(m), le: new Date().toISOString().slice(0, 10), auto: 'newsletter' }); reglesUtilisateur[a] = true; }
       }
     } catch (e) { console.warn('règles newsletters', e.message); }
   }
@@ -330,7 +336,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     if (!m.aRanger && m.flag && m.flag.flagStatus === 'flagged') { gardes++; continue; }
     if (estConnexion(m) && reglesUtilisateur[adr(m).toLowerCase()] !== false) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
     // 27/11 refonte (M7) : expéditeur classé « je range » par Franck à la revue du dimanche = pub connue
-    if (reglesUtilisateur[adr(m).toLowerCase()] !== false && (estPub(m) || reglesUtilisateur[adr(m).toLowerCase()] === true || newsletters.has(m.id))) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // B7 (audit 03/12) : « je garde » gagne sur pub
+    if (reglesUtilisateur[adr(m).toLowerCase()] !== false && (estPub(m) || ((reglesUtilisateur[adr(m).toLowerCase()] === true || newsletters.has(m.id)) && !regleDe(m) && !TRANSACTIONNEL.test(`${m.subject || ''} ${String(m.bodyPreview || '').slice(0, 300)}`)))) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // B7 (audit 03/12) : « je garde » gagne sur pub
     // 27/11 refonte (cahier des charges M5-M6, cas SNCF) : un mail qui n'est pas une pub connue ne quitte la boîte que s'il a
     // été LU, et seulement la nuit ; un mail à suivre (drapeau) ne bouge jamais. Règle unique : api/_coeur/regles.js (peutRanger).
     // « À ranger » : rangé dès que l'IA l'a lu (Franck l'a déjà vu) ; sinon il attend dans « À ranger » le passage suivant
@@ -443,6 +449,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
         // un mail jugé pub par l'IA ne part dans « Sans intérêt » qu'une fois LU ; non lu, il reste dans la boîte.
         if (x.type === 'pub') {
           const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1);
+          if (regleDe(m)) continue; // 09/12 : expéditeur avec règle de dossier : jamais rangé comme pub par l'IA
           if (reglesUtilisateur[adr(m).toLowerCase()] === false) continue; // Franck a dit « je garde » : jamais rangé comme pub
           // 03/12 soir (accord de Franck) : une pub évidente part même non lue = jugée pub par l'IA ET envoyée en masse
           // (lien de désabonnement) ET sans mot de facture, paiement, contrat, impôt… (TRANSACTIONNEL)
