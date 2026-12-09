@@ -5,7 +5,7 @@
 // L'appli n'envoie JAMAIS rien : c'est Franck qui envoie depuis Outlook. Elle n'efface jamais rien dans Outlook.
 // Une donnée illisible se dit en clair (DON1), jamais une liste vide ni un faux 0. Rendu pur (tests sans navigateur) ;
 // les échanges passent par les outils de jour.js (action, toast, mail…) : pas d'import circulaire.
-import { esc, ic as ic4, chiffre } from './accueil.js?v=10';
+import { esc, ic as ic4, chiffre } from './accueil.js?v=12';
 
 // Icônes du lot 6 absentes de l'accueil (même trait que la maquette v4) ; les autres viennent de public/accueil.js.
 const P6 = {

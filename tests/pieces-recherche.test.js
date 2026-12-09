@@ -28,8 +28,8 @@ const AUJ = { aujourdhui: '2026-12-08' };
 
 test('pièces : comptes justes (fiche, à vérifier, sans fiche, protégé) et totaux lus sur les pièces seulement', async () => {
   const r = await R.recherchePieces({ domaine: 'lmnp', an: 2026 }, { depot: depot(), ...AUJ });
-  assert.deepEqual(r.compte, { suivis: 6, fiche: 2, 'à vérifier': 1, 'sans fiche': 2, 'protégé': 1, illisible: 0 });
-  assert.deepEqual(r.total, { nombre: 3, total_centimes: 13050, sans_montant: 1, a_verifier_nombre: 0, a_verifier_centimes: 0 }, 'sans montant lu = pas compté à 0 €, signalé');
+  assert.deepEqual(r.compte, { suivis: 6, fiche: 2, 'hors liste': 0, 'à vérifier': 1, 'sans fiche': 2, 'protégé': 1, illisible: 0 });
+  assert.deepEqual(r.total, { nombre: 3, total_centimes: 13050, sans_montant: 1, a_verifier_nombre: 0, a_verifier_centimes: 0, hors_liste_nombre: 0, hors_liste_centimes: 0 }, 'sans montant lu = pas compté à 0 €, signalé');
   assert.equal(r.incompletFichiers, 2, 'fichiers pas encore lus : totaux incomplets');
   assert.equal(r.lignes.find((l) => l.id === 'B1').etat, 'à vérifier', 'confiance sous le seuil');
   assert.ok(!JSON.stringify(r).includes('Dupont'), 'papier de locataire jamais montré');
@@ -107,9 +107,9 @@ test('pièces : page (public/lmnp-pieces-recherche.js) montre les nombres reçus
 
 test('relecture 08/12 : montant « à vérifier » hors du total sûr ; fichier changé, bien contredit, fiche de Franck', async () => {
   const d = depotMemoire([
-    { id: 'X1', fournisseur: 'Eau', montant_centimes: 1000, periode: '2026-01', bien: 'ba', confiance: 0.95, modifie: '2026-01-01T00:00:00Z', erreur: null },
-    { id: 'X2', fournisseur: 'Eau', montant_centimes: 2000, periode: '2026-02', bien: 'ba', confiance: 0.95, modifie: '2026-01-01T00:00:00Z', erreur: null },
-    { id: 'X3', fournisseur: 'Eau', montant_centimes: 4000, periode: '2026-03', bien: 'bb', confiance: 0.95, erreur: null },
+    { id: 'X1', type_doc: 'eau', fournisseur: 'Eau', montant_centimes: 1000, periode: '2026-01', bien: 'ba', confiance: 0.95, modifie: '2026-01-01T00:00:00Z', erreur: null },
+    { id: 'X2', type_doc: 'eau', fournisseur: 'Eau', montant_centimes: 2000, periode: '2026-02', bien: 'ba', confiance: 0.95, modifie: '2026-01-01T00:00:00Z', erreur: null },
+    { id: 'X3', type_doc: 'eau', fournisseur: 'Eau', montant_centimes: 4000, periode: '2026-03', bien: 'bb', confiance: 0.95, erreur: null },
     { id: 'X4', fournisseur: 'Eau', montant_centimes: 8000, periode: '2026-04', bien: 'ba', confiance: 0.2, source: 'franck', erreur: null }
   ]);
   d.etat.set('pieces-liste:lmnp:2026', { fichiers: [
@@ -134,10 +134,25 @@ test('relecture 08/12 (SEC2) : jamais de lien vers un papier de locataire ni une
 });
 
 test('essai en production 08/12 : dates de modification comparées comme instants ; fichier non lisible ou en double hors du compte ; illisible à part', async () => {
-  const d = depotMemoire([{ id: 'M1', fournisseur: 'Eau', montant_centimes: 100, periode: '2026-01', confiance: 0.9, modifie: '2026-01-01T10:00:00+00:00', erreur: null }, { id: 'I1', erreur: 'illisible : texte vide, lu par le robot GitHub' }]);
+  const d = depotMemoire([{ id: 'M1', type_doc: 'eau', fournisseur: 'Eau', montant_centimes: 100, periode: '2026-01', confiance: 0.9, modifie: '2026-01-01T10:00:00+00:00', erreur: null }, { id: 'I1', erreur: 'illisible : texte vide, lu par le robot GitHub' }]);
   d.etat.set('pieces-liste:lmnp:2026', { fichiers: [{ id: 'M1', nom: 'a.pdf', modifie: '2026-01-01T10:00:00Z' }, { id: 'M1', nom: 'a.pdf' }, { id: 'X', nom: 'tableau.xlsx' }, { id: 'I1', nom: 'scan.pdf' }], biens: [], docs: {} });
   const r = await R.recherchePieces({ domaine: 'lmnp', an: 2026 }, { depot: d, ...AUJ });
-  assert.deepEqual(r.compte, { suivis: 2, fiche: 1, 'à vérifier': 0, 'sans fiche': 0, 'protégé': 0, illisible: 1 });
+  assert.deepEqual(r.compte, { suivis: 2, fiche: 1, 'hors liste': 0, 'à vérifier': 0, 'sans fiche': 0, 'protégé': 0, illisible: 1 });
   assert.equal(r.incompletFichiers, 1, 'un scan illisible rend les totaux incomplets');
   assert.deepEqual(r.sansFiche.map((x) => x.id), ['I1']);
+});
+
+test('09/12 (D44) : lue sûrement sans case = « hors liste », hors du total sûr et compté à part ; classée par l’utilisateur = fiche', async () => {
+  const d = depotMemoire([
+    { id: 'H1', fournisseur: 'Ticket', montant_centimes: 549, periode: '2026-03', bien: 'ba', confiance: 0.9, erreur: null },
+    { id: 'H2', type_doc: 'eau', fournisseur: 'Eau', montant_centimes: 1000, periode: '2026-01', bien: 'ba', confiance: 0.9, erreur: null },
+    { id: 'H3', fournisseur: 'Contrat', montant_centimes: null, bien: 'ba', confiance: 0.6, erreur: null },
+    { id: 'H4', fournisseur: 'Ticket', montant_centimes: 300, bien: 'ba', confiance: 1, source: 'franck', erreur: null }
+  ]);
+  d.etat.set('pieces-liste:lmnp:2026', { fichiers: [{ id: 'H1', nom: 'a.pdf', bien: 'ba' }, { id: 'H2', nom: 'b.pdf', bien: 'ba' }, { id: 'H3', nom: 'c.pdf', bien: 'ba' }, { id: 'H4', nom: 'd.pdf', bien: 'ba' }], biens: [], docs: {} });
+  const r = await R.recherchePieces({ domaine: 'lmnp', an: 2026 }, { depot: d, ...AUJ });
+  assert.deepEqual(r.compte, { suivis: 4, fiche: 2, 'hors liste': 1, 'à vérifier': 1, 'sans fiche': 0, 'protégé': 0, illisible: 0 });
+  assert.equal(r.total.total_centimes, 1300, 'H2 + H4 seulement');
+  assert.equal(r.total.hors_liste_nombre, 1); assert.equal(r.total.hors_liste_centimes, 549);
+  assert.equal(r.lignes.find((l) => l.id === 'H3').etat, 'à vérifier', 'douteuse sans case : reste à vérifier');
 });

@@ -104,8 +104,7 @@
 
 /* ordinateur : la page reste à 640 px, centrée (comme Tout voir) */
 @media (min-width: 1000px) { .p6 .rp.ouverte { background: transparent; } }
-/* dès 1100 px, la colonne des onglets est à gauche (216 px) : la page passe à côté, jamais dessous (même règle que la fiche) */
-@media (min-width: 1100px) { body.v4 #contenu:has(> .p6) { margin-left: 216px; } }
+/* dès 1000 px : deux colonnes, la page à gauche (règle commune du lot 8, public/pages-v4.css) */
 
 /* mouvement réduit */
 @media (prefers-reduced-motion: reduce) { .p6, .p6 * { animation: none !important; transition: none !important; } }

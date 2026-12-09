@@ -138,6 +138,7 @@
 | `api/_coeur/ficheVue.js` | Lot 2 : vue « fiche » d’une tâche (É3) : dossier, heure, N’oublie pas, Monter / Descendre (TAC8) ; heure et changement de dossier repris de ligneInfos.js |
 | `api/_coeur/reponsesVue.js` | Lot 6 : vue « reponses » (écran Réponses prêtes) : brouillons Outlook liés à une tâche ouverte (même compte que l’accueil), texte de la réponse et mail reçu en bref ; « Modifier » réécrit seulement le texte dans le brouillon, « Pas de réponse » retire la ligne ; jamais d’envoi, jamais d’effacement |
 | `api/_coeur/faitSeulVue.js` | Lot 6 : vue « faitseul » (écran Fait tout seul) : ce que Mon QG a fait seul aujourd’hui et les 7 jours d’avant, rangé par jour, heure de Paris, preuves ; « Annuler » reste l’action annuler_fait_seul |
+| `api/_coeur/ideesRevue.js` | Lot 7 : revue des idées (IDE1, C76) : 4 choix (tâche dans « Un jour » avec l’id de la fiche Notion, dossier « À lancer », je la garde = rien d’écrit, plus utile = Archivé) ; écritures Notion par `_cascade.modifierItem` seulement, rien n’est supprimé |
 | `api/_coeur/ligneInfos.js` | Liste « À faire » façon Things : heure et nom du dossier de chaque ligne (noms tirés des fiches dossiers du cœur, sinon retenus par la page Dossiers ; jamais Notion à l’accueil) ; changement de dossier depuis la carte dépliée (cœur puis _cascade.modifierItem) |
 | `api/_coeur/raisons.js` | MES1 : raison facultative après Effacer, Abandonner, Reçu ou Fait (« non classé » sans appui), lignes qg_historique lues par _mesures.js |
 | `public/jour-plus.js` | Morceaux d’écran de jour.js : page Dossiers en 3 groupes avec barres, animations douces (ECR4), ligne de raisons (MES1), lien de la question (QUE6), « N’oublie pas » (ECR7) |
@@ -217,7 +218,7 @@
 | `public/agenda.js` | Lot 4 : écrans « Agenda » (semaine en bandeau, rendez-vous jour par jour) et « Une date » (la date en titre, ses rendez-vous, « À faire ce jour-là » cochable) ; toucher un rendez-vous déplie sa carte (heures, durée, lieu, Ouvrir dans Calendrier ou Outlook), sans aucune écriture |
 | `public/agenda.css` | Lot 4 : styles des écrans Agenda et « Une date » (filets fins façon Things 3 / Fantastical, tailles permises, sombre, contraste renforcé, texte agrandi) ; son `<link>` dans index.html est posé à l’intégration |
 | `public/fiche.js` | Lot 2 : fiche d’une tâche (É3), ouverte par « Modifier » de la carte dépliée : Quand, Heure, Dossier, N’oublie pas, Fait, Plus tard (date absolue), Effacer = Archivé avec Annuler 4 s, Monter / Descendre |
-| `public/pages-v4.css` | Lots 2 et 3 : styles des écrans Tout voir, Fiche, feuille Ajouter, J’attends et fiches d’attente / d’échéance (mêmes règles que v4.css : tailles permises, corail = retard seulement) |
+| `public/pages-v4.css` | Lots 2, 3, 5 et 8 : styles des écrans Tout voir, Fiche, feuille Ajouter, J’attends, fiches d’attente / d’échéance, Dossiers, question en grand, et l’ordinateur (lot 8 : deux colonnes dès 1 000 px, colonne de droite de l’accueil et des fiches) (mêmes règles que v4.css : tailles permises, corail = retard seulement) |
 | `public/attends.js` | Lot 3 : écran « J’attends » façon Things (une ligne fine par attente, carte dépliée : détail, liens, Reçu, relance, Plus attendu, Voir le détail) |
 | `public/attente.js` | Lot 3 : fiche d’une attente et d’une échéance (page entière, à droite dès 1 000 px) ; Reçu, Plus attendu, C’est réglé partent après « Annuler » 4 s ; Préparer / Ouvrir la relance ; Continuer une échéance |
 | `public/tout.js` | Lot 2 : écran « Tout voir » (sections, compteur égal à l’accès de l’accueil, Ailleurs, Parler avec Siri) ; lignes et carte dépliée comme l’accueil |
@@ -228,6 +229,10 @@
 | `public/faitseul.js` | Lot 6 : page « Fait tout seul » (coche verte, heure, Annuler par ligne, la carte dépliée montre la preuve) |
 | `public/asavoir.js` | Lot 6 : page « À savoir » (une ligne par information, Reconnecter Outlook si l’agenda ou les mails manquent, « J’ai tout vu », la question du jour au bout) |
 | `public/pages6.css` | Lot 6 : styles des pages Réponses prêtes, À savoir et Fait tout seul (style Things 3 / Mail iOS : lignes fines, tailles permises, contraste, sombre, texte agrandi, mouvement réduit) |
+| `public/pages7.js` | Lot 7 : pages Idées et Réglages rangées pour jour.js comme celles du lot 6 (titre, vue lue, rendu, squelette, gestes) |
+| `public/idees.js` | Lot 7 : page Idées (derrière un lien, ECR5) et revue une fois par mois : invitation, « Pas maintenant » 3 jours, une idée à la fois, 4 gros boutons, Annuler, proposition au bout de la journée (mémoire qg_idees) |
+| `public/reglages-ecran.js` | Lot 7 : page Réglages (ECR20) : apparence, contraste, taille, animations, « Annuler » 4/8/12 s (MES1), son à la validation ; mémoire qg_reglages, durée d’Annuler et petit son pour jour.js |
+| `public/pages7.css` | Lot 7 : styles des pages Idées et Réglages (gros boutons en segments, revue en grand ; contraste, sombre, texte agrandi, mouvement réduit), à lier dans index.html par l’intégrateur |
 | `public/v4.css` | Styles de l'accueil v4 (contraste, sombre, texte agrandi, mouvement réduit) |
 | `public/lmnp.css` | Styles de l'écran LMNP |
 | `public/lmnp-nuits.js` | Vue « Nuits » du LMNP, ouverte depuis « Chiffres » (point 19) : par bien, total de l'année (« au moins » si une source manque), 12 mois en tuiles (« ? » = pas encore couvert), alertes du calendrier, sources et réservations lues |
@@ -391,4 +396,5 @@
 | `tests/ecrans-lot3.mjs` | Lot 3 au navigateur (hors npm test) : J’attends, carte dépliée, fiches d’attente et d’échéance, envoi après « Annuler », ordinateur, erreur, Bangkok |
 | `tests/ecrans-lot5.mjs` | Lot 5 au navigateur (hors npm test) : accès Dossiers (n), page Dossiers, fiche d’un dossier (Fait, Annuler, Échap), Dossier fini, question en grand (sans jamais répondre à une vraie question) |
 | `tests/lot6.test.js` | Lot 6 : vues « reponses » et « faitseul », gestes Modifier et Pas de réponse (faux Outlook, jamais d’envoi), pages Réponses prêtes, Fait tout seul et À savoir, branchements et plafonds |
+| `tests/ecrans-lot8.mjs` | Lot 8 au navigateur (hors npm test) : l’ordinateur (ECR19, C75) ; toutes les pages v4 à 1 440 × 900, 1 000 × 800 et 999 × 800, sans et avec fiche ouverte (tâche, attente, dossier, question), clair et sombre à 200 % : deux colonnes dès 1 000 px, rien ne se superpose, pas de défilement horizontal, une seule fiche à la fois, Échap et les deux « Retour » ferment la fiche ; captures dans %TEMP%ecrans-lot8 |
 | `tests/ecrans-lot6.mjs` | Lot 6 au navigateur (hors npm test) : Réponses prêtes (carte, Modifier, Pas de réponse et Annuler), Fait tout seul (Annuler), À savoir (J’ai tout vu, question au bout), téléphone et ordinateur |
