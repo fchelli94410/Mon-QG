@@ -15,7 +15,7 @@ import { dossierProfil, TRI, PROFIL, PRENOM, NOM_COMPLET, RE_BOITE_DANS, RE_NOM,
 import { txt, mailsAValider, nouvelleLigneMail, refMail, drapeauTermine, lignesDesMails, dejaRepondus, reponsePour, suivreEnvois } from './_tri_envois.js';
 // 04/12 (bonne pratique 3.4) : connexion et dossiers Outlook dans _tri_boite.js, suivi des envois dans _tri_envois.js ; mêmes exports qu'avant.
 export { TRI_NOM, ligneEtat, ecrireEtat, garderConnexion, COPIE_ARCHIVE_DEPUIS, jetonMail, REGLE_OUTLOOK, corpsRegleOutlook, inventaireDossiers, regrouperTout, jetonServeur, oublierJetons, entretienListe, drapeauTermine, lignesDesMails, dejaRepondus, reponsePour };
-import { garderAbonnement, reveillerClaude } from './_direct.js';
+import { garderAbonnement } from './_direct.js';
 import { tacheDuMail, cocherTachesRepondues, liensVersTexte, mailsAvecTache, expediteurPersonne } from './_mailtache.js';
 import { rdvDuSite, rdvValide, poserRdv } from './_rdvmail.js';
 import { openRelances, creerRelance } from './_relances.js';
@@ -628,11 +628,11 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     }
   } catch (e) { console.warn('tri suivi', e.message); } });
 
-  // abonnement Outlook (mails en direct) gardé à jour à chaque tri normal ; Claude réveillé s'il y a des mails à préparer
+  // abonnement Outlook (mails en direct) gardé à jour à chaque tri normal (RET2, 09/12 : plus de réveil de Claude pour préparer
+  // les réponses ; un mail qui demande une action a sa tâche, créée plus haut par tacheDuMail)
   let abo = '';
   abo = (await etape('abonnement', 7000, () => garderAbonnement(j.at, L.etat).catch((e) => 'raté ' + e.message))) || '';
   if (abo) console.log('abonnement outlook :', abo, L.etat.subFin || '');
-  const claude = actions ? ((await etape('claude', 6000, () => reveillerClaude().catch((e) => 'raté ' + e.message))) || '') : '';
   // 04/12 (coupure à 60 s de 10 h 16) : documents rangés -> fiches, avec budget ; reporté = gardé pour le passage suivant (jamais perdu)
   const fiches = [...(L.etat.fichesAttente || []), ...(lmnp.chemins || [])]; if (fiches.length) { const ok = await etape('fiches documents', 16000, () => suivreDocumentsDossiers(fiches).then(() => true).catch((e) => { console.warn('fiches documents', e.message); return false; })); if (ok) delete L.etat.fichesAttente; else L.etat.fichesAttente = fiches.slice(-50); }
   L.etat.reportees = reportees.filter((n) => ETAPES_DE_FIN.has(n));
@@ -654,7 +654,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     regroupe && regroupe.inconnus.length ? `dossiers non classés (demander à ${PRENOM}) : ${regroupe.inconnus.slice(0, 8).join(', ')}` : '',
     ...resumeCollecte(lmnp),
     `${pubs + pubsIA} dans « Sans intérêt »`, attentes ? `${attentes} attente(s) créée(s) depuis des mails reçus` : '',
-    `${actions} à valider`, att.ajoutees ? `${att.ajoutees} attente${att.ajoutees > 1 ? 's' : ''} ajoutée${att.ajoutees > 1 ? 's' : ''}` : '', att.relancees ? `${att.relancees} relance${att.relancees > 1 ? 's' : ''} faite${att.relancees > 1 ? 's' : ''}` : '', att.recues ? `${att.recues} réponse${att.recues > 1 ? 's' : ''} reçue${att.recues > 1 ? 's' : ''}` : '', att.mis_de_cote ? `${att.mis_de_cote} envoi(s) mis de côté (attente impossible à créer)` : '', traites ? `${traites} marqué${traites > 1 ? 's' : ''} traité${traites > 1 ? 's' : ''}` : '', nouveaux.length ? `IA : ${gemini}` : '', direct ? 'direct' : '', reportees.length ? `reporté au prochain passage : ${reportees.join(', ')}` : '', abo && abo !== 'ok' ? `direct Outlook : ${abo}` : '', claude ? `Claude : ${claude}` : ''].filter(Boolean).join(' · ');
+    `${actions} à valider`, att.ajoutees ? `${att.ajoutees} attente${att.ajoutees > 1 ? 's' : ''} ajoutée${att.ajoutees > 1 ? 's' : ''}` : '', att.relancees ? `${att.relancees} relance${att.relancees > 1 ? 's' : ''} faite${att.relancees > 1 ? 's' : ''}` : '', att.recues ? `${att.recues} réponse${att.recues > 1 ? 's' : ''} reçue${att.recues > 1 ? 's' : ''}` : '', att.mis_de_cote ? `${att.mis_de_cote} envoi(s) mis de côté (attente impossible à créer)` : '', traites ? `${traites} marqué${traites > 1 ? 's' : ''} traité${traites > 1 ? 's' : ''}` : '', nouveaux.length ? `IA : ${gemini}` : '', direct ? 'direct' : '', reportees.length ? `reporté au prochain passage : ${reportees.join(', ')}` : '', abo && abo !== 'ok' ? `direct Outlook : ${abo}` : ''].filter(Boolean).join(' · ');
   return fin(gemini.startsWith('indispo') ? 'Raté' : 'OK', resume, { deplaces, duree_s: Math.round((Date.now() - debut) / 1000) });
 }
 

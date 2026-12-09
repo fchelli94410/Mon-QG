@@ -1,13 +1,12 @@
 {
  "_note": "IND1 : lignes du code de l’organisation qui contiennent encore une valeur de l’utilisateur (empreinte SHA-256 de la ligne, 12 signes ; ni texte ni numéro de ligne). Ne peut que rétrécir : chaque famille corrigée retire ses lignes. Familles : 1 prénom et noms, 2 sociétés, lieux et fournisseurs, 3 années fixes, 4 adresses mail. empreinte_perimetre : jamais réécrite par IND1_FIGER (la changer à la main si le périmètre change). scannes : fichiers lus, la liste ne peut que grandir.",
  "fige_le": "2026-12-07",
- "retreci_le": "2026-12-08",
+ "retreci_le": "2026-12-09",
  "commande": "IND1_FIGER=1 TZ=Europe/Paris node --test tests/independance.test.js",
  "empreinte_perimetre": "94eccdcbc2bc075df9a2780b006c116e77d7c3d5cec0de21e14b19852a8a0528",
  "scannes": [
   ".github/workflows/bilan-nuit.yml",
   ".github/workflows/ecran.yml",
-  ".github/workflows/mails-claude.yml",
   ".github/workflows/maintenance.yml",
   ".github/workflows/memoire.yml",
   ".github/workflows/methode-franck.yml",
@@ -15,7 +14,6 @@
   ".github/workflows/recette.yml",
   ".github/workflows/regroupement-mails.yml",
   ".github/workflows/sauvegarde.yml",
-  ".github/workflows/secours-gemini.yml",
   ".github/workflows/surveillance.yml",
   ".github/workflows/taux-bce.yml",
   ".github/workflows/test-mail-claude.yml",
@@ -30,7 +28,6 @@
   "api/_cle_pc.js",
   "api/_coeur/api.js",
   "api/_coeur/base.js",
-  "api/_coeur/brief.js",
   "api/_coeur/brouillons.js",
   "api/_coeur/claude.js",
   "api/_coeur/dates.js",
@@ -59,7 +56,6 @@
   "api/_comparaison_word.js",
   "api/_config.js",
   "api/_conservation.js",
-  "api/_dicte.js",
   "api/_direct.js",
   "api/_doc_annee.js",
   "api/_dossiers.js",
@@ -156,23 +152,12 @@
   "vercel.json"
  ],
  "comptes": {
-  "1": 31,
+  "1": 24,
   "2": 33,
   "3": 4,
   "4": 0
  },
  "fichiers": {
-  ".github/workflows/mails-claude.yml": {
-   "1": [
-    "3273dd9ce740",
-    "3cc1d7478db9",
-    "49f89092fbf8",
-    "52c1388f7768",
-    "7b17fbfa56f4",
-    "852edc23ac76",
-    "e24e0f7d6586"
-   ]
-  },
   ".github/workflows/memoire.yml": {
    "1": [
     "899bcc99b8a7"

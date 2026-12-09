@@ -5,13 +5,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { policeBrouillon, htmlBrouillon, nomPolice, attrPolice, enHtml as enHtmlRelance, POLICE_BROUILLON } from '../api/_coeur/relanceBrouillon.js';
-import { enHtml } from '../api/_direct.js';
 import { createDraft } from '../api/_ms.js';
 import { descBrouillon } from '../api/_outils_notes.js';
 
 const ORGA = JSON.parse(readFileSync(new URL('../config/organisation.json', import.meta.url), 'utf8'));
 const EXEMPLE = 'Century Gothic 12';
-// Le code d'avant C79 (api/_direct.js enHtml et api/_ms.js createDraft), recopié tel quel pour comparer la sortie.
+// Le code d'avant C79 (api/_direct.js enHtml, retiré par RET2 le 09/12, et api/_ms.js createDraft), recopié tel quel pour comparer.
+// RET2 : l'ancien enHtml de api/_direct.js valait htmlBrouillon ; la comparaison se fait sur htmlBrouillon seul.
 const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const avant = (t) => `<div style="font-family:'Century Gothic',sans-serif;font-size:12pt">${esc(t).replace(/\n/g, '<br>')}</div><br>`;
 const TEXTES = ['Bonjour,\n\nMerci pour votre retour.\nCordialement', 'a < b & c > d', '', 'Ligne seule'];
@@ -20,13 +20,11 @@ test('C79 : avec le réglage « Century Gothic 12 », même HTML qu’avant (dir
   const p = policeBrouillon(EXEMPLE);
   for (const t of TEXTES) {
     assert.equal(htmlBrouillon(t, p), avant(t));
-    assert.equal(enHtml(t, p), avant(t), 'api/_direct.js enHtml');
   }
   assert.equal(nomPolice(p), EXEMPLE);
   // le réglage réel est bien celui qui est appliqué par défaut
   assert.deepEqual(POLICE_BROUILLON, policeBrouillon(ORGA.police));
-  for (const t of TEXTES) assert.equal(enHtml(t), htmlBrouillon(t, policeBrouillon(ORGA.police)));
-  if (ORGA.police === EXEMPLE) for (const t of TEXTES) assert.equal(enHtml(t), avant(t), 'réglage de l’utilisateur : rendu inchangé');
+  if (ORGA.police === EXEMPLE) for (const t of TEXTES) assert.equal(htmlBrouillon(t, POLICE_BROUILLON), avant(t), 'réglage de l’utilisateur : rendu inchangé');
 });
 
 test('C79 : sans réglage, aucune police imposée (pas de police inventée)', () => {
@@ -34,7 +32,6 @@ test('C79 : sans réglage, aucune police imposée (pas de police inventée)', ()
   assert.equal(attrPolice(vide), '');
   assert.equal(nomPolice(vide), '');
   assert.equal(htmlBrouillon('a\nb', vide), '<div>a<br>b</div><br>');
-  assert.equal(enHtml('a', vide), '<div>a</div><br>');
   assert.doesNotMatch(enHtmlRelance('a', vide), /font-family/);
   assert.equal(enHtmlRelance('a', vide), '<div class="monqg-reponse">a</div><br>');
   assert.equal(attrPolice(policeBrouillon('x"><script> 12')), '', 'police douteuse : rien');

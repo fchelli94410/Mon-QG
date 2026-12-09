@@ -746,36 +746,6 @@ test('Mail envoyé qui ressemble à une tâche ouverte : une question (jamais co
   } finally { robots.brancherBase(null); }
 });
 
-test('Brief du matin fabriqué par Mon QG : phrases claires, heures de Paris, dates exactes, 8 lignes au plus', async () => {
-  const { fabriquerBrief } = await import('../api/_coeur/brief.js');
-  const auj = '2026-11-28';
-  const b = fabriquerBrief({
-    taches: [
-      { statut: 'ouverte', date: '2026-11-27', titre: 'Retire tes actifs numériques de Binance avant le 31 décembre' },
-      { statut: 'ouverte', date: auj, titre: 'Faire les achats chez IKEA' },
-      { statut: 'faite', date: auj, titre: 'Déjà fait' }
-    ],
-    relances: [
-      { statut: 'ouverte', genre: 'attente', prochaine: auj, contact: 'Vanessa (gestion)', objet: 'charges LMNP' },
-      { statut: 'ouverte', genre: 'echeance', prochaine: '2026-11-30', objet: 'Pinel' }
-    ],
-    evenements: [
-      { titre: 'Mots de passe des sites dans l’outil LMNP', debut: '2026-11-28T10:00' },
-      { titre: '⏰ Dans 1 h : RDV de suivi Uncode School', debut: '2026-12-04T14:30' },
-      { titre: 'RDV de suivi Uncode School', debut: '2026-12-04T15:30' }
-    ],
-    questions: [{}, {}]
-  }, auj);
-  assert.equal(b.lignes[0], 'Bonjour Franck, nous sommes samedi 28 novembre.');
-  assert.equal(b.lignes[1], 'Rendez-vous aujourd’hui : 10h Mots de passe des sites dans l’outil LMNP.');
-  assert.match(b.texte, /À faire \(2, dont 1 en retard\) : Retire tes actifs numériques de Binance avant le 31 décemb/);
-  assert.match(b.texte, /À relancer : Vanessa \(charges LMNP\)\./);
-  assert.match(b.texte, /Cette semaine : Pinel, dernier délai lundi 30\/11 et RDV de suivi Uncode School vendredi 4\/12 à 15h30\./);
-  assert.ok(!/⏰|📅|🎯/.test(b.texte), 'sans émoji ni alarme');
-  assert.match(b.texte, /2 questions t’attendent/);
-  assert.ok(b.lignes.length <= 8);
-});
-
 test('Newsletter sûre (lien de désabonnement) rangée même non lue ; jamais une commande, un billet, un document', () => {
   const desab = [{ name: 'List-Unsubscribe', value: '<mailto:x@y>' }];
   assert.equal(estNewsletter({ entetes: desab, sujet: '7 × 7 € offerts pour le Black Friday', apercu: 'Les bonnes affaires se savourent' }), true);

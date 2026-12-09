@@ -71,7 +71,7 @@ export async function noterFicheLue(a, { depot = depotSupabase(), etat, porte = 
   if (estLocataire(f)) return { erreur: 'papier de locataire : jamais lu ni fiché (SEC2)' };
   const avant = (await depot.lire([id])).get(id);
   if (parUtilisateur(avant)) return { erreur: 'fiche classée à la main par l’utilisateur : jamais remplacée' };
-  // 09/12 (D48) : pièce vraiment illisible (ni texte ni image exploitable) ou pas une pièce comptable (logo, pièce d'identité,
+  // 09/12 (D50) : pièce vraiment illisible (ni texte ni image exploitable) ou pas une pièce comptable (logo, pièce d'identité,
   // capture sans date ni montant, facture d'un tiers) : notée « illisible : raison », comptée à part comme les scans illisibles
   // (lignePiece, tauxFiches), jamais dans le total sûr ; relue par le robot seulement si le fichier change (aRelire)
   // la pièce doit avoir été lue par lire_piece_jointe, sous ce nom (empreinte gardée dans qg_etat « piece_lue:<sha256> »)
@@ -80,7 +80,7 @@ export async function noterFicheLue(a, { depot = depotSupabase(), etat, porte = 
   const piece = /^[0-9a-f]{64}$/.test(emp) ? await lireEtat(clePiece(emp)) : null;
   const refus = raisonEmpreinte(piece, emp, f.nom);
   if (a.illisible != null && a.illisible !== '') {
-    // relecture D48 (GRAVE) : sans empreinte de CE fichier, « illisible » seulement si la lecture a déjà échoué (fiche en erreur) ;
+    // relecture D50 (GRAVE) : sans empreinte de CE fichier, « illisible » seulement si la lecture a déjà échoué (fiche en erreur) ;
     // une fiche sûre n'est jamais remplacée par « illisible » ; une fiche qui attend la voie lente (trop gros, lecture lente) non plus
     const errAvant = String((avant && avant.erreur) || '');
     const deCeFichier = !refus && piece && piece.fichiers && typeof piece.fichiers === 'object' && Object.prototype.hasOwnProperty.call(piece.fichiers, id);
@@ -120,7 +120,7 @@ export async function noterFicheLue(a, { depot = depotSupabase(), etat, porte = 
   return { ok: true, id, etat_ecran: ecran.etat, ...(ecran.a_verifier ? { a_verifier: ecran.a_verifier } : {}), fiche: { type_doc: relue.type_doc, periode: relue.periode, montant_centimes: relue.montant_centimes, fournisseur: relue.fournisseur, bien: relue.bien, confiance: relue.confiance } };
 }
 
-/** 09/12 (D48) : « illisible » ou « pas une pièce comptable », avec sa raison ; aucun champ lu n'est écrit. */
+/** 09/12 (D50) : « illisible » ou « pas une pièce comptable », avec sa raison ; aucun champ lu n'est écrit. */
 async function noterIllisible(f, id, raison, preuve, { depot, porte, maintenant, v }) {
   const r = raison.replace(/\s+/g, ' ').trim();
   if (r.length < 10) return { erreur: 'raison de « illisible » trop courte : dis pourquoi (ex. « pas une pièce comptable : logo »)' };

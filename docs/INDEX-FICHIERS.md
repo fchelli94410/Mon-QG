@@ -117,6 +117,7 @@
 | `api/_pieces.js` | Fiche d’identité de chaque fichier suivi (table `qg_pieces`) : lue dans le contenu (texte du PDF / OCR puis Gemini), une fois par fichier ; le moteur des cases la prend si elle est sûre, sinon le nom ; base en panne = orange (05/12, plan collecte sans trou) |
 | `api/_pieces_taux.js` | Taux de fichiers lisibles avec fiche d’identité, pour les 4 outils (COL2, 06/12) : mesuré chaque nuit (op `pieces-taux`), gardé dans `qg_etat`, montré par etat_lmnp et etat_gestion ; sous 100 % = alerte avec la liste ; scans illisibles comptés à part avec leur raison, quarantaine = sans fiche ; jusqu’au 30/06, l’année précédente aussi ; aussi la fiche d'un fichier (n° 2, 08/12, `ficheDuFichier`, outil MCP `fiche_fichier`) : fiche gardée, facture électronique et contrôle de facture, par identifiant OneDrive ou morceau de nom (10 au plus), lecture seule |
 | `api/_compta_pieces_claude.js` | Fiches des pièces lues par Claude dans l'appli Claude (n° 1, COL2, 08/12) : outils MCP `pieces_a_lire` (lecture seule) et `noter_fiche_lue` (même table qg_pieces que le robot, source « contenu », pièce prouvée lue : empreinte de lire_piece_jointe liée à l'identifiant OneDrive et à sa version, montant contrôlé contre le texte du PDF ; jamais un papier de locataire ni une fiche classée à la main) |
+| `api/_compta_etat.js` | Page /compta (D47, 09/12, 21 maquettes validées par Franck) : op `compta-etat`, liste des entités (réglages SOCIETES_TENUES) et état d'une entité lu en direct par le moteur des outils MCP etat_lmnp / etat_gestion ; lecture seule, rien calculé |
 | `api/_compta_pieces.js` | Écran « Pièces » (08/12, « go » de Franck après l'étude d'indexation) : chercher et compter les pièces déjà lues (qg_pieces) par marchand, bien, mois et type, pour LMNP, les sociétés et perso ; montants lus sur la pièce, « à vérifier » sous le seuil de confiance, sans fiche compté à part, papier de locataire jamais montré ; lien OneDrive d'une pièce suivie (op `pieces-ouvrir`) ; lecture seule |
 | `api/_mailtache.js` | Un mail devient une tâche (drapeau + catégorie) ; cocher la tâche règle le mail |
 | `api/_mesures.js` | Mesures de « terminé » de l’organisation (MES2, MES3, 08/12) : 8 compteurs T1 à T8 chaque nuit (op `garde` quoi `mesures`, robot memoire.yml à 21 h UTC), 30 jours dans `qg_etat` « mesures:jours » ; tirage du mois de 10 relances fermées, écrit au journal, résultat noté par Claude (noter_journal « tirage ») ; lus par mon_journal |
@@ -156,7 +157,7 @@
 | `api/event.js` | POST : crée un rendez-vous dans l'agenda Outlook |
 | `api/item.js` | PATCH : modifie une fiche (aucune suppression, « archiver » seulement) |
 | `api/items.js` | GET / POST : liste des fiches de la base et création |
-| `api/journal.js` | PATCH / GET : statut d'une ligne du Journal Mon QG, brouillon de réponse |
+| `api/journal.js` | PATCH / GET : statut d'une ligne du Journal Mon QG, mail reçu d'une ligne (`op=mail`) ; brouillon de réponse et bouton « Envoyer » retirés (RET2, C84) |
 | `api/login.js` | Connexion à l'appli (mot de passe, cookie 1 an), déconnexion |
 | `api/relance.js` | PATCH : action sur une attente (relancé, répondu) depuis l'accueil |
 | `api/auth/callback.js` | Retour de Microsoft après la connexion Outlook (codes rangés en cookies protégés) |
@@ -169,7 +170,7 @@
 | `api/_coeur/accueilVue.js` | Chiffres de l'accueil v4 (faites du jour, en retard, j'attends, réponses prêtes, prénom), fonctions pures |
 | `api/_coeur/agendaVue.js` | Lot 4 : vue « agenda » (écrans Agenda et « Une date ») : semaine en bandeau (lundi → dimanche, point des jours de rendez-vous), rendez-vous Outlook à partir d’aujourd’hui (demain toujours compris, AGE3), ou une date avec ses rendez-vous et ses tâches ; liens Calendrier de l’iPhone (calshow:) et Outlook du bureau (outlook:EntryID) ; agenda illisible = null + « manque » (DON1) ; lecture seule, rien n’est écrit dans Outlook (C59) |
 | `api/_coeur/base.js` | Accès unique à la base ; index unique = anti-doublon physique |
-| `api/_coeur/brief.js` | Brief du matin fabriqué par Mon QG à partir du cœur et de l'agenda (8 lignes, sans IA) |
+| `api/_coeur/semaine.js` | Ligne « Cette semaine » de l'accueil (AGE4) : dates butoirs et rendez-vous des 7 jours (`semaineAVenir`), sortie de l'ancien brief retiré par RET1 (C81) |
 | `api/_coeur/documentsAttente.js` | REL10 : les documents attendus d'un dossier deviennent une attente (un élément par document), appelé par maj_dossier et l'entretien de nuit |
 | `api/_coeur/brouillons.js` | Lien brouillon préparé par Claude ↔ tâche, réglée quand le brouillon part |
 | `api/_coeur/dates.js` | Dates à l'heure de Paris, jours ouvrés avec jours fériés (`joursOuvres`, REL5), lecture rapide des phrases courtes dites à l'oral (sans IA) |
@@ -185,6 +186,7 @@
 | `api/_coeur/pont.js` | Pont entre les outils de Claude et le cœur (anti-doublon avant d'écrire) |
 | `api/_coeur/relanceBrouillon.js` | Bouton « Préparer la relance » : brouillon Outlook Century Gothic 12, jamais envoyé |
 | `api/_coeur/relancesDues.js` | Refonte agenda (lot 1a, REL6) : le jour dû, après REL1 sans réponse sûre ni doute ouvert, brouillon de relance préparé seul (un par échéance, au plus 6 par passage, jamais après 2 relances) ; « Non » à un doute → brouillon de cette attente seule ; appelé par `api/_fermeture.js` passerAttentes et l'action `repondre` |
+| `api/_coeur/inventaireDocs.js` | DON2 (C82) : date du fichier « Inventaire des documents.csv » écrit chaque nuit par le robot du PC (lue par Microsoft Graph) ; plus de 48 h ou date illisible = périmé : REL1 ne décide rien sur « pas de document », brouillons et questions portent « Documents non vérifiés depuis … » |
 | `api/_coeur/recu.js` | Refonte agenda (lot 1a, REL9) : la seule fonction « reçu » (bouton, réponse trouvée seule, Oui à un doute, outil Claude `modifier_relance`, ancien `PATCH /api/relance`) : ligne « Fait seul » si fermeture seule, Notion « Répondu » par `changerRelance`, attente de la base fermée |
 | `api/_coeur/revue.js` | Revue du dimanche soir : questions qui améliorent Mon QG |
 | `api/_coeur/robots.js` | Les robots du tri des mails passent par le cœur : rendez-vous = question Oui/Non, relance fermée seulement si la réponse est certaine |
@@ -204,6 +206,15 @@
 | `public/liasse-is.js` | Onglet « Déclaration » de FCI et Chelsy : chaque case de la liasse à recopier sur impots.gouv (05/12) |
 | `public/suivi.html` | Page « Tableau d’avancement » (`/suivi`, SUI1, 06/12), ouverte depuis « Mes comptes » |
 | `public/suivi.js` | Écran du tableau d'avancement : montre les nombres calculés par le serveur (op suivi), choix de l'année |
+| `public/compta.html` | Page /compta (D47) : un seul cadre pour Location meublée, sociétés tenues et Perso, 5 onglets Accueil · Comptes · Papiers · Agenda · Bilan (style v4b validé le 09/12) |
+| `public/compta.css` | Styles de la page /compta (repris des maquettes v4b validées) |
+| `public/compta.js` | Page /compta : choix de l'entité (bandeau à initiales), onglets, chargement de /api/compta-etat, connexion si besoin, actions Déposer / Scanner / Sortir les pièces |
+| `public/compta-ui.js` | Page /compta : briques d'affichage communes (lignes, titres, euros, dates, onglets, pastilles), texte toujours échappé |
+| `public/compta-accueil.js` | Onglet Accueil de /compta : état de la déclaration ou des comptes, « À faire » et « En chiffres », tout lu dans l'état de l'entité |
+| `public/compta-comptes.js` | Onglet Comptes de /compta : 12 mois, relevés manquants, lignes à justifier (4 plus grosses, somme), entrées d'argent, toutes les lignes par statut |
+| `public/compta-papiers.js` | Onglet Papiers de /compta : où en sont les papiers, attendus par document, à classer, doublons, factures en devise, papiers d'impôts, lecture des papiers |
+| `public/compta-agenda.js` | Onglet Agenda de /compta : le plus urgent avec « Comment faire », la suite, échéances seulement si l'état en donne |
+| `public/compta-bilan.js` | Onglet Bilan de /compta : provisoire, mois après mois (3 visibles, le reste dépliable), toutes les lignes, entrées, détail des calculs (« incomplet » si absent), sortir toutes les pièces |
 | `public/lmnp-pieces-recherche.html` | Page de l'écran « Pièces » (/pieces ; préfixe lmnp = rangé avec la compta, règle d'indépendance, même s'il sert aussi les sociétés et perso) |
 | `public/lmnp-pieces-recherche.js` | Écran « Pièces » : montre les nombres rendus par le serveur (op pieces-recherche), filtres marchand, bien, mois, type, liens vers les pièces |
 | `public/sites.html` | Page « Sites et sources » (`/sites`, COL14, V7, 06/12), ouverte depuis « Mes comptes » |
@@ -337,7 +348,6 @@
 | `.github/workflows/ecran.yml` | Robot d'écran, à la demande |
 | `.github/workflows/lmnp-point.yml` | Point des documents LMNP manquants, à la demande |
 | `.github/workflows/lmnp-pointage.yml` | Pointage bancaire, le 10 du mois |
-| `.github/workflows/mails-claude.yml` | Réponses de mails préparées par Claude, jamais d'envoi |
 | `.github/workflows/tri-claude.yml` | Secours du tri des mails (MAI4, 09/12) : Claude lit les nouveaux mails quand Gemini est saturé, lancé par Mon QG au plus 1 fois par heure ; même consigne et même JSON que Gemini, jamais d'envoi |
 | `.github/workflows/memoire.yml` | Mémoire totale et fermeture des attentes, chaque heure |
 | `.github/workflows/pieces.yml` | Fiches des pièces : chaque fichier suivi lu une fois dans son contenu (texte, OCR, Gemini), par lots, chaque nuit (05/12) ; puis empreintes (CON1), taux de fiches des 4 outils (COL2) et export mensuel dans OneDrive (CON2) (06/12) |
@@ -351,7 +361,6 @@
 | `.github/workflows/controles-nuit.yml` | 07/12 : contrôles de nuit sortis de la sauvegarde (lancés à la fin des fiches des pièces, secours à 4 h 07 UTC) : contrôle du contrôle (V8), bout en bout en 7 parties (une par étape lourde, coupée à 45 s, « lente » signalée au-delà de 20 s), papiers jamais demandés, RIB (COL17), texte des fonctions ; tout échec, réponse coupée ou lecture incomplète = robot rouge, surveillé par surveillance.yml |
 | `.github/workflows/sauvegarde.yml` | Sauvegarde nocturne des tables du cœur, gardée 90 jours ; 07/12 : export complet lisible sans service (mémoire et discussions comprises, op `garde` quoi=export), artefact « export-complet-… » gardé 90 jours (CON2) ; 07/12 : ne fait plus que copie, restauration et artefacts (contrôles dans controles-nuit.yml) |
 | `.github/workflows/migration-elements.yml` | Migration des éléments des attentes (spec technique § 2.1), lancée à la main une fois après la mise en ligne du lot 1a : essai, ecrire (paquets jusqu'au bout, sauvegarde de moins de 26 h), retour-essai, retour, revue (REL4 : toutes les attentes ouvertes passent par la recherche de réponse, par paquets, bilan au journal) |
-| `.github/workflows/secours-gemini.yml` | Brief du matin de secours par Gemini si Claude n'a pas pu |
 | `.github/workflows/surveillance.yml` | Robot raté ou appli muette : tâche « le faire réparer par Claude » |
 | `.github/workflows/test-mail-claude.yml` | Test de réponse de mail avec un faux mail |
 | `.github/workflows/tri-mails.yml` | Tri des mails toutes les 30 minutes |
@@ -367,7 +376,7 @@
 | `tests/relances-mise-en-ligne.test.js` | REL4 (lot 1a, 07/12) : revue de mise en ligne, 30 attentes inventées, 100 % vérifiées par paquets, une seule fois, bilan au journal |
 | `tests/independance.test.js` | IND1 (lot 1a, 07/12) : aucune valeur de l'utilisateur (lue dans `config/organisation.json` et les réglages, jamais écrite dans le test) dans le code de l'organisation, hors commentaires ; familles 1 prénom et noms, 2 sociétés, lieux, fournisseurs, 3 années (année du jour − 10 à + 3), 4 adresses ; exception figée qui ne fait que rétrécir, plafond par famille |
 | `tests/aide-code.js` | Aide partagée des tests (lot 1a, 07/12) : lecteur qui rend la partie « code » de chaque ligne (commentaires retirés hors chaînes : JS, HTML, CSS, YAML, shell, .bat) ; déplacé tel quel de `tests/independance.test.js`, lu aussi par `tests/interdits.test.js` |
-| `tests/interdits.test.js` | SEC1, SEC2 (lot 3 puis lot 1a, RA-6) : dans tout le code (périmètre classé depuis la racine), aucun envoi hors la liste fermée (bouton « Envoyer », retiré avec RET2 ; invitations retirées le 07/12, G63), second filet (chaîne « send », verbe en variable), aucune suppression hors de la liste fermée P3 + G59 et des 7 exceptions techniques nommées (un appel par ligne, listes en dur, plafonds), aucun paiement, jamais Gmail ni Google Drive ; garde-fou avant commande (ST3, échec clair si jq manque) |
+| `tests/interdits.test.js` | SEC1, SEC2 (lot 3 puis lot 1a, RA-6) : dans tout le code (périmètre classé depuis la racine), aucun envoi hors la liste fermée (vide depuis RET2, C84 : bouton « Envoyer » retiré ; invitations retirées le 07/12, G63), second filet (chaîne « send », verbe en variable), aucune suppression hors de la liste fermée P3 + G59 et des 7 exceptions techniques nommées (un appel par ligne, listes en dur, plafonds), aucun paiement, jamais Gmail ni Google Drive ; garde-fou avant commande (ST3, échec clair si jq manque) |
 | `tests/donnees/independance-exception.json` | Exception IND1 figée le 07/12/2026 : empreintes SHA-256 courtes des lignes fautives par fichier et famille (ni texte ni numéro de ligne), comptes 239 / 125 / 17 / 11 sur 66 des 130 fichiers scannés ; empreinte du périmètre (jamais réécrite par IND1_FIGER) et liste des fichiers scannés (ne peut que grandir) ; refaite seulement à la baisse (commande en tête du test) |
 | `tests/verite-3.test.js` | V1/V2, 3e relecture (07/12) : « à revérifier » compté partout (bout en bout par etatGestion), preuve à côté du libellé, deux preuves en désaccord = conflit, conflit avec perso.json à faire voir à Franck, lecteur de montants, notes non lues, scan sur une case de perso.json |
 | `tests/verite-9.test.js` | V1, 9e relecture (07/12) : libellé officiel 2042 admis après le code, année suivie de « : » seulement, clé gardée après un choix de Franck, conflit avant case déposée ou sans objet (compté par l'autocontrôle et les boîtes) |
@@ -397,6 +406,12 @@
 | `tests/ecrans-lot3.mjs` | Lot 3 au navigateur (hors npm test) : J’attends, carte dépliée, fiches d’attente et d’échéance, envoi après « Annuler », ordinateur, erreur, Bangkok |
 | `tests/ecrans-lot5.mjs` | Lot 5 au navigateur (hors npm test) : accès Dossiers (n), page Dossiers, fiche d’un dossier (Fait, Annuler, Échap), Dossier fini, question en grand (sans jamais répondre à une vraie question) |
 | `tests/lot6.test.js` | Lot 6 : vues « reponses » et « faitseul », gestes Modifier et Pas de réponse (faux Outlook, jamais d’envoi), pages Réponses prêtes, Fait tout seul et À savoir, branchements et plafonds |
-| `tests/police-brouillon.test.js` | C79 (09/12, IND1) : police des brouillons Outlook lue dans config/organisation.json › police ; même HTML qu’avant avec le réglage « Nom 12 » (api/_direct.js, api/_ms.js), aucune police sans réglage, description de l’outil brouillon_mail |
+| `tests/police-brouillon.test.js` | C79 (09/12, IND1) : police des brouillons Outlook lue dans config/organisation.json › police ; même HTML qu’avant avec le réglage « Nom 12 » (api/_ms.js ; enHtml de api/_direct.js retiré par RET2), aucune police sans réglage, description de l’outil brouillon_mail |
 | `tests/ecrans-lot8.mjs` | Lot 8 au navigateur (hors npm test) : l’ordinateur (ECR19, C75) ; toutes les pages v4 à 1 440 × 900, 1 000 × 800 et 999 × 800, sans et avec fiche ouverte (tâche, attente, dossier, question), clair et sombre à 200 % : deux colonnes dès 1 000 px, rien ne se superpose, pas de défilement horizontal, une seule fiche à la fois, Échap et les deux « Retour » ferment la fiche ; captures dans %TEMP%ecrans-lot8 |
 | `tests/ecrans-lot6.mjs` | Lot 6 au navigateur (hors npm test) : Réponses prêtes (carte, Modifier, Pas de réponse et Annuler), Fait tout seul (Annuler), À savoir (J’ai tout vu, question au bout), téléphone et ordinateur |
+| `tests/compta-accueil.test.js` | Page /compta, onglet accueil : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
+| `tests/compta-comptes.test.js` | Page /compta, onglet comptes : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
+| `tests/compta-papiers.test.js` | Page /compta, onglet papiers : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
+| `tests/compta-agenda.test.js` | Page /compta, onglet agenda : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
+| `tests/compta-bilan.test.js` | Page /compta, onglet bilan : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
+| `tests/compta-page.test.js` | Page /compta : cadre (entités, onglets, initiales) et op compta-etat (connexion exigée, entité inconnue refusée, liste lue dans les réglages) |

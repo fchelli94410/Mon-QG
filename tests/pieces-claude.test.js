@@ -93,7 +93,7 @@ test('outils MCP : pieces_a_lire en lecture seule, noter_fiche_lue en écriture 
   assert.equal(OUTILS.find((x) => x.name === 'pieces_a_lire').annotations.readOnlyHint, true);
   const n = OUTILS.find((x) => x.name === 'noter_fiche_lue');
   assert.equal(n.annotations.destructiveHint, false);
-  assert.deepEqual(n.inputSchema.required, ['id', 'confiance', 'preuve']); // 09/12 (D48) : empreinte obligatoire sauf « illisible » (contrôlée par noterFicheLue)
+  assert.deepEqual(n.inputSchema.required, ['id', 'confiance', 'preuve']); // 09/12 (D50) : empreinte obligatoire sauf « illisible » (contrôlée par noterFicheLue)
 });
 
 test('chaîne réelle : réponse de lire_piece_jointe → piece_lue (empreintesDe, fusionPiece) → noter_fiche_lue accepte CE fichier seulement', async () => {
@@ -116,7 +116,7 @@ test('09/12 : la base rend lu_le en « +00:00 » : fiche quand même relue (plus
   assert.ok(d.etat.get(CLE_LU_PAR_CLAUDE + 'F1'));
 });
 
-test('D48 (09/12) : pièce illisible ou pas une pièce comptable : notée avec sa raison, comptée à part, sans empreinte ; refus clairs', async () => {
+test('D50 (09/12) : pièce illisible ou pas une pièce comptable : notée avec sa raison, comptée à part, sans empreinte ; refus clairs', async () => {
   const d = depot(), o = { depot: d, etat: etat(lue), ...sansPorte };
   assert.match((await noterFicheLue({ domaine: 'lmnp', an: 2026, id: 'F2', illisible: 'pas une pièce comptable : logo', confiance: 0, preuve: 'image : logo seul, sans date ni montant' }, o)).erreur, /lis d’abord/);
   const r = await noterFicheLue({ domaine: 'lmnp', an: 2026, id: 'F2', empreinte: SHA2, illisible: 'pas une pièce comptable : logo', confiance: 0, preuve: 'image : logo seul, sans date ni montant' }, o);

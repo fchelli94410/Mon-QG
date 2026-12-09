@@ -26,6 +26,9 @@ export const ETAT_PERIME_MS = 8 * H; // le tri passe toutes les 3 h, 6 h la nuit
 export const NUIT_MAX_MS = 26 * H; // rangement de nuit : une fois par nuit (cron Vercel)
 export const COPIE_MAX_MS = 30 * H; // sauvegarde : une fois par nuit
 export const RETARD_GITHUB_MS = 60 * MIN; // GitHub lance souvent ses robots en retard : 1 h de tolérance
+/** C86 (MES4) : la mémoire passe toutes les 3 h (MAI3) ; plus de 8 h sans passage = robot arrêté (GitHub coupe parfois les robots
+ *  programmés), rouge et prévenu ici : un robot qui ne tourne plus ne peut pas prévenir lui-même. */
+export const MEMOIRE_MAX_MS = 8 * H;
 
 /**
  * Passage prévu le plus récent à `t` ou avant, pour un cron « M H1-H2/P * * * » (UTC). null si la forme n'est pas lue.
@@ -104,7 +107,7 @@ export async function ghLire(url) {
 /**
  * Lit l'état des 4 robots (MES4). Dépendances injectables (tests).
  * @param {{ gh?: (url: string) => Promise<any>, tri?: any, nuit?: any, maintenant?: number }} [o] tri, nuit : valeurs tri:dernier et tri:nuit
- * @returns {Promise<{ id: string, nom: string, etat: 'ok'|'rouge'|'inconnu', quand: string|null, lien?: string|null, detail?: string }[]>}
+ * @returns {Promise<{ id: string, nom: string, etat: 'ok'|'rouge'|'inconnu', quand: string|null, lien?: string|null, detail?: string, arrete?: boolean }[]>} arrete : plus aucun passage (C86)
  */
 export async function lireRobots({ gh = ghLire, tri = null, nuit = null, maintenant = Date.now() } = {}) {
   const lu = (/** @type {() => Promise<any>} */ p) => Promise.resolve().then(p).then((x) => (x && !x.erreur ? x : null), () => null);
@@ -121,11 +124,12 @@ export async function lireRobots({ gh = ghLire, tri = null, nuit = null, mainten
       else {
         const jobs = await lu(() => gh(`/actions/runs/${der.id}/jobs`));
         e = jobs ? { ...etatEtape(jobs, r.etapeNom), lien: der.html_url || null } : { etat: 'inconnu', quand: null, detail: 'GitHub ne répond pas' };
-        if (e.etat === 'ok' && maintenant - Date.parse(der.created_at) > COPIE_MAX_MS) e = { etat: 'rouge', quand: der.created_at, detail: `pas de copie depuis le ${parisCourt(der.created_at)}`, lien: e.lien };
+        if (e.etat === 'ok' && maintenant - Date.parse(der.created_at) > COPIE_MAX_MS) e = { etat: 'rouge', quand: der.created_at, detail: `pas de copie depuis le ${parisCourt(der.created_at)}`, lien: e.lien, arrete: true };
       }
     } else {
       const l = await runs(/** @type {string} */ (r.workflow));
       e = l ? etatRuns(l) : { etat: 'inconnu', quand: null, detail: 'GitHub ne répond pas' };
+      if (r.id === 'memoire' && e.etat === 'ok' && e.quand && maintenant - Date.parse(e.quand) > MEMOIRE_MAX_MS) e = { ...e, etat: 'rouge', detail: `pas passé depuis le ${parisCourt(e.quand)}`, arrete: true };
       // le tri lancé par GitHub n'attend pas la fin : le serveur dit si le passage a raté (tri:dernier)
       if (r.id === 'tri' && e.etat !== 'rouge' && tri && tri.statut === 'Raté') e = { etat: 'rouge', quand: tri.quand, detail: 'tri raté sur le serveur' };
     }
@@ -149,19 +153,32 @@ export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, m
     const jour = jourParisDe(maintenant), avant = rob.etat || null;
     const rouges = [...new Set([...(avant && avant.jour === jour ? avant.rouges_du_jour || [] : []), ...robots.filter((r) => r.etat === 'rouge').map((r) => r.nom)])];
     const g = alerter || retablir ? null : await import('./_garde.js');
-    const ancien = (id) => ((avant && Array.isArray(avant.robots) ? avant.robots : []).find((x) => x.id === id) || {}).etat || null;
+    const avantDe = (/** @type {string} */ id) => (avant && Array.isArray(avant.robots) ? avant.robots : []).find((x) => x.id === id) || {};
+    const ancien = (id) => avantDe(id).etat || null;
     // Relecture du 08/12 : si l'alerte n'a pas pu être donnée, l'état « rouge » n'est pas gardé (« inconnu » à la place) :
     // le passage suivant la retente, au lieu de croire qu'elle a déjà été donnée.
     const gardes = [];
     for (const r of robots) {
       const a = ancien(r.id);
-      if (!ROBOTS.find((y) => y.id === r.id)?.alerteIci) { gardes.push(r); continue; }
+      const donner = () => Promise.resolve().then(() => (alerter || /** @type {any} */ (g).alerte)({ robot: r.nom, lien: r.lien || '' })).then((x) => !(x && x.ok === false), () => false);
+      // relecture C86 (M1) : « rétabli » raté (base injoignable…) = marque alerte_ici gardée, la fermeture est retentée au passage suivant
+      const fermer = () => Promise.resolve().then(() => (retablir || /** @type {any} */ (g).retabli)({ robot: r.nom })).then((x) => !(x && x.ok === false), () => false);
+      const ouverte = !!avantDe(r.id).alerte_ici;
+      if (!ROBOTS.find((y) => y.id === r.id)?.alerteIci) {
+        // C86 (MES4) : un robot GitHub arrêté (plus aucun passage, `arrete`) ne prévient pas lui-même : l'alerte est donnée ici
+        // (marque alerte_ici gardée tant qu'elle est ouverte) et fermée ici quand il repasse vert (son propre « rétabli » porte
+        // le nom du robot GitHub, pas celui de l'alerte). Alerte pas donnée : « inconnu », retentée au passage suivant.
+        if (r.arrete && !ouverte) gardes.push((await donner()) ? { ...r, alerte_ici: true } : { ...r, etat: 'inconnu', detail: 'alerte pas donnée, retentée au prochain passage' });
+        else if (ouverte && r.etat === 'ok') gardes.push((await fermer()) ? r : { ...r, alerte_ici: true });
+        else gardes.push(ouverte ? { ...r, alerte_ici: true } : r);
+        continue;
+      }
       if (r.etat === 'rouge' && a !== 'rouge') {
-        const ok = await Promise.resolve().then(() => (alerter || /** @type {any} */ (g).alerte)({ robot: r.nom, lien: r.lien || '' })).then((x) => !(x && x.ok === false), () => false);
+        const ok = await donner();
         gardes.push(ok ? r : { ...r, etat: 'inconnu', detail: 'alerte pas donnée, retentée au prochain passage' });
       } else {
-        if (r.etat === 'ok' && a === 'rouge') await Promise.resolve().then(() => (retablir || /** @type {any} */ (g).retabli)({ robot: r.nom })).catch(() => {});
-        gardes.push(r);
+        if (r.etat === 'ok' && (a === 'rouge' || ouverte)) gardes.push((await fermer()) ? r : { ...r, alerte_ici: true });
+        else gardes.push(ouverte && r.etat !== 'ok' ? { ...r, alerte_ici: true } : r);
       }
     }
     const etat = { quand: new Date(maintenant).toISOString(), jour, robots: gardes, rouges_du_jour: rouges };
@@ -186,19 +203,27 @@ export function lectureRobots(v, maintenant = Date.now()) {
   return { alertes, manque: inconnus.length ? { source: 'D6', texte: `État des robots inconnu (${inconnus.join(', ')}) : à faire vérifier par Claude.` } : null };
 }
 
+/** Robots GitHub supprimés : plus aucun passage réussi ne fermera leur alerte « en panne » ; le passage du tri la ferme (RET1, C81). */
+export const ROBOTS_RETIRES = ['Secours Gemini (brief du matin)'];
+
 /**
- * Ferme l'alerte du robot du tri (tâche « en panne » ou ligne du journal technique) si elle est ouverte ; rien sinon.
- * @param {any} b base @param {(o: { robot: string }) => Promise<any>} [retablir] @returns {Promise<boolean>} fermée ou non
+ * Ferme l'alerte du robot du tri, et celle d'un robot retiré (tâche « en panne » ou ligne du journal technique), si elle est
+ * ouverte ; rien sinon. Mêmes deux lectures qu'avant, quel que soit le nombre de robots.
+ * @param {any} b base @param {(o: { robot: string }) => Promise<any>} [retablir] @returns {Promise<boolean>} au moins une fermée
  */
 export async function fermerAlerteTri(b, retablir) {
-  const nom = /** @type {any} */ (ROBOTS.find((r) => r.id === 'tri')).nom;
+  const noms = [/** @type {any} */ (ROBOTS.find((r) => r.id === 'tri')).nom, ...ROBOTS_RETIRES];
   const g = await import('./_garde.js');
-  const titre = g.texteAlerte({ robot: nom, lien: '', quand: '' }).titre;
-  const taches = g.alertesAFermer(await b.lire('qg_taches', { statut: 'ouverte' }).catch(() => []), nom);
-  const lignes = (await (await import('./_coeur/technique.js')).ouvertesTechniques(b).catch(() => [])).filter((l) => l.titre === titre);
-  if (!taches.length && !lignes.length) return false;
-  await (retablir || g.retabli)({ robot: nom });
-  return true;
+  const ouvertes = await b.lire('qg_taches', { statut: 'ouverte' }).catch(() => []);
+  const techniques = await (await import('./_coeur/technique.js')).ouvertesTechniques(b).catch(() => []);
+  let ferme = false;
+  for (const nom of noms) {
+    const titre = g.texteAlerte({ robot: nom, lien: '', quand: '' }).titre;
+    if (!g.alertesAFermer(ouvertes, nom).length && !techniques.some((l) => l.titre === titre)) continue;
+    await (retablir || g.retabli)({ robot: nom });
+    ferme = true;
+  }
+  return ferme;
 }
 
 /** Lecture-écriture de tri:dernier / tri:nuit sous verrou (deux passages du tri en même temps ne s'écrasent pas). */
