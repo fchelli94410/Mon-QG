@@ -15,7 +15,7 @@ export function pageFiche8(f) {
   const sources = (f.rubriques || []).map((r) => `<li><b>${esc(r.titre)}</b> : ${esc(r.source)}</li>`).join('');
   const mot = (f.mot && f.mot.texte) || '';
   return `<header class="h8-f-tete"><h2>${esc(f.titre)}</h2><button class="h8-f-x" data-fermer aria-label="Fermer">×</button></header>`
-    + `<p class="h8-f-claude">Rempli par Claude</p>${rub}`
+    + (f.prep ? '' : '<p class="h8-f-claude">Rempli par Claude</p>') + rub
     + (f.prep ? '' : `<section class="h8-rub h8-mot"><h3>Ton mot</h3><textarea rows="3" data-mot aria-label="Ton mot" placeholder="Une note à toi, gardée telle quelle">${esc(mot)}</textarea></section>`)
     + (f.due || f.faite || f.prep ? '' : `<section class="h8-rub h8-deplacer"><h3>Déplacer à…</h3><input type="date" data-jour min="${esc(f.aujourdhui)}" value="${esc(f.date && f.date >= f.aujourdhui ? f.date : f.aujourdhui)}" aria-label="Nouveau jour"><button class="h8-f-b" data-deplacer>Déplacer</button></section>`) // ECR35, C97 : plus de « À demain »
     + `<div class="h8-f-boutons">${f.mail ? `<button class="h8-f-b" data-mail="${esc(f.mail)}">Ouvrir le mail</button>` : ''}`

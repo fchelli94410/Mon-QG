@@ -157,11 +157,12 @@ export async function vueHuit(c, d, auj, { rdv, sources, q, idees = null }) {
   const debutAn = `${auj.slice(0, 4)}-01-01`, finAn = `${auj.slice(0, 4)}-12-31`, fin8 = ajouterJours(auj, NB_JOURS - 1);
   /** @type {(p: () => any) => Promise<any>} */
   const lire = (p) => Promise.resolve().then(p).catch(() => null);
-  const [rv, toutesT, toutesR, liens, rdvTache, s, dossiersN, faitSeul, lesIdees] = await Promise.all([
+  const [rv, toutesT, toutesR, liens, rdvTache, s, dossiersN, faitSeul, lesIdees, preps] = await Promise.all([
     rdv(debutAn, fin8 > finAn ? fin8 : finAn).catch(() => ({ evenements: [], agenda: 'erreur' })),
     lire(() => c.base.lire('qg_taches')), lire(() => c.base.lire('qg_relances')), lire(() => c.base.etats('brouillon:')), lire(() => c.base.etats('rdv-tache:')),
     sources(), lire(async () => (await import('./dossiersCoeur.js')).nombreEnCours(c.base, d.taches)),
-    lire(async () => (await import('./faitSeul.js')).faitsSeulsVue(c.base, auj)), idees ? avant(lire(idees), 2500) : null
+    lire(async () => (await import('./faitSeul.js')).faitsSeulsVue(c.base, auj)), idees ? avant(lire(idees), 2500) : null,
+    avant(lire(async () => (await import('./rdvPreparation.js')).preparationsGardees(c.base)), 2500) // AGE14 (C95), en même temps que le reste
   ]);
   const agendaOk = rv.agenda === 'ok';
   const faites = toutesT ? toutesT.filter((t) => t.statut === 'faite') : null;
@@ -169,7 +170,6 @@ export async function vueHuit(c, d, auj, { rdv, sources, q, idees = null }) {
   if (toutesT) await (await import('./estimations.js')).avecRangs(c.base, { taches: faites || [] }); // cartes faites rangées comme avant
   const jours = colonnes(d, { faites, fermees, evenements: rv.evenements, liens, rdvTache: rdvTache || {} }, auj);
   // AGE14 (C95) : un rendez-vous avec d'autres invités dont Claude a gardé la préparation porte le lien « Préparé par Claude »
-  const preps = await lire(async () => (await import('./rdvPreparation.js')).preparationsGardees(c.base));
   if (preps) for (const j of jours) for (const k of j.cartes) if (k.genre === 'rdv' && preps[k.id]) k.prepare = true;
   const manque = [...(agendaOk ? [] : [{ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' }]), ...s.manque,
     ...(toutesT ? [] : [{ source: 'D3', texte: 'Tâches faites : illisibles pour l’instant (« ? » à l’écran, jamais un faux 0).' }])];
