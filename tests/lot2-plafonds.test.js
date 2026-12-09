@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 
 const RACINE = new URL('../', import.meta.url);
 const lignes = (f) => fs.readFileSync(new URL(f, RACINE), 'utf8').split('\n').length;
-const DEPART = '46ca4a0'; // 09/12 : home.js a reçu l'aiguillage d'une ligne vers la page /compta (D47) ; avant : 71ce280, départ de ce lot : la liste « À faire » en ligne (home.js a reçu depuis des lignes de main, hors lot : dernière fois le 09/12, copie datée des écrans, D43)
+const DEPART = 'adc4e22'; // 09/12 : home.js passe le paramètre t6 à la route des mesures (MES2, C93, même ligne) ; avant : 46ca4a0 ; home.js a reçu l'aiguillage d'une ligne vers la page /compta (D47) ; avant : 71ce280, départ de ce lot : la liste « À faire » en ligne (home.js a reçu depuis des lignes de main, hors lot : dernière fois le 09/12, copie datée des écrans, D43)
 
 test('X-2 : fichiers du lot 2 sous leur plafond', () => {
   const plafonds = {
