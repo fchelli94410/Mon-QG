@@ -41,6 +41,11 @@
     // Feuille de contrôle (feuille.js, déjà en place sur /lmnp, /perso) : cases à saisir, pièces, « Je signe ».
     if (an) h += ui.H(`Feuille de contrôle ${ui.esc(an)}`) + `<div class="card pad"><div class="feuille-ctrl" data-decl="${ui.esc(ent.id)}" data-an="${ui.esc(an)}"><p class="s">Lecture de la feuille…</p></div></div>`;
     else h += ui.H('Feuille de contrôle') + '<div class="card pad"><div class="s">Année non reçue : à vérifier.</div></div>';
+    // Papiers d'impôts à relire, chiffres des années passées, pièces de la déclaration (déplacés ici, D57).
+    const V = racine.ComptaVues;
+    if (V.impotsALire) h += V.impotsALire(d, ui);
+    if (V.anneesPassees) h += V.anneesPassees(d, ui);
+    if (V.piecesDeclaration) h += V.piecesDeclaration(ui);
     // Préparation et édition : pages existantes.
     h += ui.H('Préparer et éditer', 'pages existantes de Mon QG') + '<div class="card">' + liens(ent, an).map(([t, s, href]) => ui.row(C.bleu[0], C.bleu[1], 'doc', ui.esc(t), ui.esc(s), ` data-lien="${ui.esc(href)}"`)).join('') + '</div>';
     h += '<p class="copie">Ces pages s’ouvrent sur l’année en cours ; l’année se choisit en haut de chacune.</p>';

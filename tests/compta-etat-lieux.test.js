@@ -121,3 +121,12 @@ test('année hors de la liste : titre simple, jamais un menu qui montre une autr
   const h = accueil({ id: 'lmnp' }, { ...d, annee: 2024, _annees: anneesDe(2025, 2026, {}), _photo: { ...photoOk, an: 2024 } }, ui);
   assert.doesNotMatch(h, /<select/); assert.match(h, /Année 2024/);
 });
+
+test('échéances (D57) : 3 prochaines seulement, retard d\'abord, puis par date ; le reste renvoie à l\'Agenda', () => {
+  const dd = { ...d, manquants: [{ document: 'Vieux', limite: '2000-01-01' }, { document: 'A', limite: '2099-03-01' }, { document: 'B', limite: '2099-01-01' }, { document: 'C', limite: '2099-05-01' }] };
+  const h = accueil({ id: 'lmnp' }, { ...dd, _photo: { ...photoOk, rdv: [{ titre: 'RDV', debut: '2099-02-01T10:00:00' }] } }, ui);
+  const sect = h.slice(h.indexOf('Prochaines échéances'));
+  assert.match(sect, /1 papier en retard[\s\S]*B[\s\S]*RDV/);
+  assert.doesNotMatch(sect, />A</); assert.doesNotMatch(sect, />C</);
+  assert.match(sect, /\+ 2 autres échéances dans l’onglet Agenda/);
+});

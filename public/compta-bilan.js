@@ -122,6 +122,10 @@
     return `<div class="h"><span>Années passées</span><span class="tago">pas encore vérifiés</span></div><div class="card">${blocs}<div class="note" style="padding-top:10px">À confirmer en relisant chaque papier d’impôt.</div></div>`;
   }
 
+  // D57 : chiffres des années passées et pièces de la déclaration passent dans l'onglet Bilan comptable.
+  racine.ComptaVues.anneesPassees = anneesPassees;
+  racine.ComptaVues.piecesDeclaration = (ui) => { let h = ''; h += `${ui.H('Déclaration')}<div class="cta" data-action="pieces" style="cursor:pointer"><span class="ti" style="background:#2A2D34;color:#fff">${ui.ic('dl')}</span><div><div class="t">Retrouver toutes les pièces</div><div class="s">Chercher et ouvrir chaque papier de l’année</div></div>${ui.CH}</div>`; return h; };
+
   const bilanSeul = function (ent, d, ui) {
     d = d || {};
     const an = anneeDe(d);
@@ -136,8 +140,6 @@
     h += toutesLesLignes(d, ui);
     h += entrees(d, ui);
     h += detail(d, ui, sp);
-    h += anneesPassees(d, ui);
-    h += `${ui.H('Déclaration')}<div class="cta" data-action="pieces" style="cursor:pointer"><span class="ti" style="background:#2A2D34;color:#fff">${ui.ic('dl')}</span><div><div class="t">Retrouver toutes les pièces</div><div class="s">Chercher et ouvrir chaque papier de l’année</div></div>${ui.CH}</div>`;
     return h;
   };
   // Détail par appartement en tête du Bilan (D55) quand l'état des lieux a été lu (location meublée).

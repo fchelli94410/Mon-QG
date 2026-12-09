@@ -6,6 +6,8 @@ await import('../public/compta-ui.js');
 await import('../public/compta-papiers.js');
 const ui = globalThis.ComptaUI;
 const papiers = globalThis.ComptaVues.papiers;
+await import('../public/compta-comptable.js');
+const comptable = globalThis.ComptaVues.comptable;
 
 // Extraits minimaux de la forme réelle d'etat_lmnp / etat_gestion (valeurs fictives).
 const LMNP = {
@@ -78,9 +80,10 @@ test('papiers fci : périodes regroupées, factures en devise, lecture des fiche
 });
 
 test('papiers perso et chelsy : impôts à relire, à classer en texte, doublon daté', () => {
-  const p = papiers({ id: 'perso', nom: 'P' }, PERSO, ui);
-  assert.match(p, /Papiers d’impôts à relire · 3/);
-  assert.match(p, /revenus 2021 à 2025/);
+  const p = papiers({ id: 'perso', nom: 'P' }, PERSO, ui), pc = comptable({ id: 'perso', nom: 'P' }, PERSO, ui); // D57 : impôts dans Bilan comptable
+  assert.match(pc, /Papiers d’impôts à relire · 3/);
+  assert.match(pc, /revenus 2021 à 2025/);
+  assert.doesNotMatch(p, /Papiers d’impôts/);
   assert.ok(!p.includes('Papiers attendus'));
   const c = papiers({ id: 'chelsy', nom: 'C' }, CHELSY, ui);
   assert.match(c, /2026-01-12 - Tarification/);

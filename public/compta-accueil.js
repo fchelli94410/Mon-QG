@@ -66,16 +66,23 @@
     // 3. Prochaines échéances : dates limite de d et rendez-vous de l'agenda.
     const maint = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).replace(' ', 'T'), auj = maint.slice(0, 10); // heure de Paris, maintenant
     const rdv = (Array.isArray(p.rdv) ? p.rdv : []).filter((r) => r && r.debut && (String(r.debut).length > 10 && !r.journee ? String(r.debut).slice(0, 16) >= maint.slice(0, 16) : String(r.debut).slice(0, 10) >= auj));
+    // Les 3 prochaines seulement (D57, demande de Franck du 09/12 13 h 24) : papiers en retard d'abord, puis dates limite et
+    // rendez-vous mêlés par date. Un papier trouvé ou un rendez-vous passé sort de la liste tout seul à la lecture suivante.
     const E = racine.ComptaVues.echeances ? racine.ComptaVues.echeances(d, ui) : [];
-    const retard = E.filter((x) => x.date.slice(0, 10) < auj), avenir = E.filter((x) => x.date.slice(0, 10) >= auj).slice(0, 3);
-    const ech = [];
-    if (retard.length) ech.push(ui.row(C.rouge[0], C.rouge[1], 'cal', `${pl(retard.length, 'papier en retard', 'papiers en retard')}`, `date limite dépassée · le plus ancien : ${ui.esc(ui.dateFr(retard[0].date))}`, ' data-onglet="3"'));
-    for (const x of avenir) ech.push(ui.row(C.bleu[0], C.bleu[1], 'cal', x.t, `date limite : ${ui.esc(ui.dateFr(x.date))}`, ' data-onglet="3"'));
-    if (rdv.length) for (const r of rdv) ech.push(ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `${ui.esc(ui.dateFr(r.debut))}${r.journee ? ' · toute la journée' : String(r.debut).length > 10 ? ' à ' + ui.esc(String(r.debut).slice(11, 16)) : ''}${r.lieu ? ' · ' + ui.esc(r.lieu) : ''}`));
-    else if (p.agenda && p.agenda !== 'ok') ech.push(`<div class="pad"><div class="s">Agenda Outlook non lu : rendez-vous à vérifier.</div></div>`);
-    else if (p.agenda === 'ok' && p.copie && !p.figee) ech.push('<div class="pad"><div class="s">Rendez-vous : relecture de l’agenda en cours ou impossible, à vérifier.</div></div>');
-    else if (p.agenda === 'ok') ech.push('<div class="pad"><div class="s">Aucun rendez-vous dans les 60 prochains jours.</div></div>');
-    h += ui.H('Prochaines échéances') + `<div class="card">${ech.join('') || '<div class="pad"><div class="s">Aucune date limite lue.</div></div>'}</div>`;
+    const retard = E.filter((x) => x.date.slice(0, 10) < auj);
+    const items = [];
+    if (retard.length) items.push({ cle: '0', html: ui.row(C.rouge[0], C.rouge[1], 'cal', `${pl(retard.length, 'papier en retard', 'papiers en retard')}`, `date limite dépassée · le plus ancien : ${ui.esc(ui.dateFr(retard[0].date))}`, ' data-onglet="3"') });
+    for (const x of E.filter((y) => y.date.slice(0, 10) >= auj)) items.push({ cle: '1' + x.date.slice(0, 10), html: ui.row(C.bleu[0], C.bleu[1], 'cal', x.t, `date limite : ${ui.esc(ui.dateFr(x.date))}`, ' data-onglet="3"') });
+    for (const r of rdv) items.push({ cle: '1' + String(r.debut).slice(0, 16), html: ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `${ui.esc(ui.dateFr(r.debut))}${r.journee ? ' · toute la journée' : String(r.debut).length > 10 ? ' à ' + ui.esc(String(r.debut).slice(11, 16)) : ''}${r.lieu ? ' · ' + ui.esc(r.lieu) : ''}`) });
+    items.sort((x, y) => x.cle.localeCompare(y.cle));
+    const ech = items.slice(0, 3).map((x) => x.html);
+    if (items.length > 3) ech.push(`<div class="pad"><div class="s">+ ${pl(items.length - 3, 'autre échéance', 'autres échéances')} dans l’onglet Agenda</div></div>`);
+    if (!rdv.length) {
+      if (p.agenda && p.agenda !== 'ok') ech.push('<div class="pad"><div class="s">Agenda Outlook non lu : rendez-vous à vérifier.</div></div>');
+      else if (p.agenda === 'ok' && p.copie && !p.figee) ech.push('<div class="pad"><div class="s">Rendez-vous : relecture de l’agenda en cours ou impossible, à vérifier.</div></div>');
+      else if (p.agenda === 'ok' && !items.length) ech.push('<div class="pad"><div class="s">Aucun rendez-vous dans les 60 prochains jours.</div></div>');
+    }
+    h += ui.H('Prochaines échéances', '3 prochaines') + `<div class="card">${ech.join('') || '<div class="pad"><div class="s">Aucune date limite lue.</div></div>'}</div>`;
     return h + (p.close ? '' : ui.pills());
   }
 
