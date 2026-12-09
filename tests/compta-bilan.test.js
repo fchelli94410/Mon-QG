@@ -31,7 +31,7 @@ test('chiffre phare vert, décomposition, cartes par appartement, mois en vert e
   assert.match(t, /de janvier à fin février 2026/);
   assert.match(t, /Prêts \(mensualités complètes\)\s+−1 200,00 €/);
   assert.match(t, /Impôts \(taxe foncière, CFE\)\s+−100,00 €/);
-  assert.match(t, /Chaque appartement/); assert.match(t, /part louée 64,1 %/);
+  assert.match(t, /Chaque appartement/); assert.match(t, /part retenue 64,1 %/);
   assert.match(h, /color:#B3442B">−100,00 €/, 'janvier en rouge');
   assert.doesNotMatch(t, /imposable|1 234,56/);
   assert.match(t, /D’où viennent les chiffres/); assert.match(t, /prêt B1 n° N1/);
@@ -87,4 +87,23 @@ test('texte venant des données échappé', () => {
   const cf = { ...CF, biens: [{ ...CF.biens[0], nom: '<script>', manques: ['<b>'] }], sources: ['<i>'] };
   const h = bilan(E('lmnp'), { _photo: { ...PHOTO, registre: '<u>', cashflow: cf } }, ui);
   assert.doesNotMatch(h, /<script>|<b>x|<i>|<u>/);
+});
+
+// Relecture du 09/12/2026 (M3, M7, M10, G4, faibles)
+test('libellé de la part lu dans les réglages (Montévrain : part du studio dans le prêt commun), « tu », mensualités prélevées', () => {
+  const cf = { ...CF, biens: [{ ...CF.biens[0], prets: [{ banque: 'LCL', numero: 'N', quotePart: 27.94, partLibelle: 'part du studio dans le prêt commun studio + F2', montant: 1 }] }, CF.biens[1]] };
+  const t = txt(bilan(E('lmnp'), { _photo: { ...PHOTO, cashflow: cf } }, ui));
+  assert.match(t, /part du studio dans le prêt commun studio \+ F2 27,94 %/); assert.doesNotMatch(t, /part louée 27,94/);
+  assert.match(t, /te fait gagner de l’argent/); assert.doesNotMatch(t, /vous /);
+  assert.match(t, /mensualités de prêt prélevées/); assert.doesNotMatch(t, /capital, intérêts, assurance/);
+});
+
+test('prêt « à vérifier » (raison des réglages), achats à amortir dits à part, lignes sans mois, panne de l’année d’avant', () => {
+  const cf = { ...CF, total: { ...CF.total, complet: false, achats: 250000 }, horsMois: { loyers: 5000, depenses: 0, pret: 0, impots: 0, reste: 5000 },
+    biens: [{ ...CF.biens[0], complet: false, achats: 250000, aVerifier: ['2e prêt à confirmer'], manques: ['à vérifier : 2e prêt à confirmer'] }, CF.biens[1]] };
+  const t = txt(bilan(E('lmnp'), { _photo: { ...PHOTO, cashflow: cf, n1Erreur: 'comparaison avec 2025 : lecture impossible (panne)' } }, ui));
+  assert.match(t, /à vérifier : 2e prêt à confirmer/);
+  assert.match(t, /Dont achats à amortir : 2 500,00 € comptés en sortie \(si financés par le prêt, à retirer\)/);
+  assert.match(t, /Lignes datées de l’année seule/);
+  assert.match(t, /comparaison avec 2025 : lecture impossible \(panne\)/);
 });

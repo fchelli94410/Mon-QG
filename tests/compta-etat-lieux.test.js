@@ -80,7 +80,7 @@ test('photo() : registre et agenda lus, copie gardée seulement si tout est lu',
 
 test('photo() année close : copie gardée renvoyée sans relire ; copie refusée si une source manque', async () => {
   let lu = 0; const gardes = [];
-  const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: '2026-01-02', biens: [], close: true, total: { avantAmort: 0 }, cashflow: { an: 2025 } }), copieGardee: async (c, o) => gardes.push(o) };
+  const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: '2026-01-02', biens: [], close: true, total: { avantAmort: 0 }, cashflow: { an: 2025 }, cashflowComplet: true }), copieGardee: async (c, o) => gardes.push(o) };
   const o = await photo('lmnp', new URLSearchParams('an=2025'), null, { ce, closes: { 2025: 'x' }, chiffres: async () => { lu++; return {}; }, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j' });
   assert.equal(o.figee, true); assert.equal(o.close, true); assert.equal(lu, 0, 'année close jamais relue');
   const ce2 = { ...ce, copieLue: async () => ({ copieAbsente: true }) };
@@ -100,7 +100,7 @@ test('photo() année close : une copie gardée avant la clôture n\'est pas fig�
   const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: '2025-06-01', biens: [] }), copieGardee: async () => {} };
   await photo('lmnp', new URLSearchParams('an=2025'), null, { ce, closes: { 2025: 'x' }, chiffres: async () => { lu++; return { an: 2025, biens: [], erreurs: [] }; }, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j' });
   assert.equal(lu, 1, 'copie sans close:true relue');
-  const ce2 = { ...ce, copieLue: async () => ({ copie: '2026-01-02', biens: [], close: true, total: { avantAmort: 0 }, cashflow: { an: 2025 }, rdv: [{ titre: 'périmé' }] }) };
+  const ce2 = { ...ce, copieLue: async () => ({ copie: '2026-01-02', biens: [], close: true, total: { avantAmort: 0 }, cashflow: { an: 2025 }, cashflowComplet: true, rdv: [{ titre: 'périmé' }] }) };
   const o = await photo('lmnp', new URLSearchParams('an=2025'), null, { ce: ce2, closes: { 2025: 'x' }, rendezVous: async () => ({ agenda: 'ok', evenements: [{ titre: 'neuf', debut: '2099-01-01' }] }), at: 'j' });
   assert.equal(o.rdv[0].titre, 'neuf');
 });
@@ -148,4 +148,29 @@ test('calendrier (D58) : déclarations de l\'entité tirées du calendrier fisca
   assert.match(a, /Agenda complet/); assert.match(a, /Liasse/); assert.match(a, /Source : CGI art\. 175/); assert.match(a, /date estimée, à confirmer/);
   const h = accueil({ id: 'lmnp' }, { ...d, _photo: { ...photoOk, calendrier: r.calendrier } }, ui);
   assert.match(h, /Tout voir/);
+});
+
+// Relecture du 09/12/2026 (G2, M3) : une copie d'année close n'est figée que si l'argent qui reste ET la comparaison N-1 sont lus
+test('photo() année close : panne des relevés ou de l’année d’avant = jamais figée, relue la fois suivante ; panne N-1 dite', async () => {
+  let garde = null, lus = 0;
+  const ce = { cleCopie: (...a) => a.join('|'), copieLue: async () => (garde ? { ...garde, copie: '2026-12-09' } : { copieAbsente: true }), copieGardee: async (_c, o) => { garde = JSON.parse(JSON.stringify(o)); } };
+  const chiffres = async () => { lus++; return { an: 2025, biens: [{ nom: 'X', recettes: 0, charges: 0, amort: 0, lignesRecettes: [], lignesCharges: [] }], total: { recettes: 0, charges: 0, avantAmort: 0, amort: 0 }, erreurs: [] }; };
+  const configLmnp = { premiereAnnee: 2020, biens: [{ type: 'bien', nomCourt: 'X', prets: [] }] };
+  const base = { ce, closes: { 2025: 'x' }, chiffres, configLmnp, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j', auj: '2026-12-09', calendrier: { echeances: () => ({ echeances: [] }) } };
+  const q = new URLSearchParams('an=2025');
+  // 1. relevés en panne
+  const o1 = await photo('lmnp', q, null, { ...base, pointage: async () => { throw new Error('OneDrive 503'); }, chiffresN1: async () => ({ biens: [] }) });
+  assert.equal(o1.cashflowComplet, false); assert.match(o1.cashflow.manques.join(), /illisibles \(OneDrive 503\)/);
+  // 2. relevés lus, année d'avant en panne : dite, pas figée
+  const o2 = await photo('lmnp', q, null, { ...base, pointage: async () => ({ lignes: [] }), chiffresN1: async () => { throw new Error('panne'); } });
+  assert.equal(lus, 2, 'copie précédente pas figée : relue'); assert.notEqual(o2.figee, true);
+  assert.match(o2.n1Erreur, /comparaison avec 2024 : lecture impossible \(panne\)/); assert.equal(o2.cashflowComplet, false);
+  // 3. registre N-1 absent : dit aussi
+  const o3 = await photo('lmnp', q, null, { ...base, pointage: async () => ({ lignes: [] }), chiffresN1: async () => null });
+  assert.match(o3.n1Erreur, /registre 2024 non lu/); assert.equal(lus, 3);
+  // 4. tout lu sans manque : gardée complète, puis figée sans relire
+  const o4 = await photo('lmnp', q, null, { ...base, pointage: async () => ({ lignes: [] }), chiffresN1: async () => ({ biens: [{ nom: 'X', lignesRecettes: [], lignesCharges: [] }] }) });
+  assert.equal(o4.cashflowComplet, true); assert.equal(lus, 4);
+  const o5 = await photo('lmnp', q, null, { ...base, pointage: async () => { throw new Error('ne doit pas être relu'); } });
+  assert.equal(o5.figee, true); assert.equal(lus, 4, 'année close complète : plus relue');
 });

@@ -218,7 +218,7 @@
      "compte": "LCL",
      "numero": "500051862HCX11GH",
      "libelle": {
-      "re": "PRET IMMOBILIER.*DOSSIER NO 500051862HCX11GH"
+      "re": "PRET IMMOBILIER.*DOSSIER NO 500051862HCX11GH(?![0-9A-Z])"
      },
      "assuranceIncluse": false,
      "source": "numéro lu sur le tableau d'amortissement du prêt (« 01 - Immobilier/11.LMNP/111-Le Havre - Raspail/1 - Achat, prêt et gros travaux/LH Pret LCL - Echeancier scan illisible.pdf », page 1, 22.03.2019 : « Numéro du prêt : 500051862HCX11GH », « ne comprend pas les cotisations des assurances ») ; débits lus sur les relevés LCL : « PRET IMMOBILIER ECH … / DOSSIER NO 500051862HCX11GH » (lu le 09/12/2026)"
@@ -428,10 +428,12 @@
      "compte": "LCL",
      "numero": "2500000000001001",
      "libelle": {
-      "re": "PRET IMMOBILIER.*DOSSIER NO 2500000000001001"
+      "re": "PRET IMMOBILIER.*DOSSIER NO 2500000000001001(?!\\d)"
      },
      "assuranceIncluse": true,
      "quotePart": "bien",
+     "partLibelle": "part du studio dans le prêt commun studio + F2",
+     "aVerifier": "Franck parle de 2 prêts LCL pour Montévrain : un seul est débité sur les relevés LCL lus de 2026, l'autre est à confirmer (fournir son tableau d'amortissement) ; le numéro 2500000000001001 est lu dans un fichier nommé « prêt LCL 283624 » : lien entre les deux numéros à confirmer",
      "source": "numéro lu sur le tableau d'amortissement (« 01 - Immobilier/11.LMNP/114-Montévrain - Studio FM/5 - Commun studio + F2/1 - Achat et prêt/2026-11 - Tableau amortissement prêt LCL 283624 (édité le 03-11-2026) - Montévrain.pdf » : « Numéro Prêt : 2500000000001001 », colonne Assurance comprise dans le montant de l'échéance) ; prêt commun studio + F2 : part du studio = quotePart du bien (clé du prêt = prix d'achat, quotePartNote) ; débits lus sur les relevés LCL « PRET IMMOBILIER ECH … / DOSSIER NO 2500000000001001 » (lu le 09/12/2026). Franck parle de 2 prêts LCL pour Montévrain : un seul est débité sur les relevés LCL lus de 2026, l'autre est à confirmer"
     }
    ]
@@ -719,10 +721,12 @@
      "compte": "BRED",
      "numero": "06146137",
      "libelle": {
-      "re": "pr[eê]t.*n°\\s*0*6146137"
+      "re": "pr[eê]t.*n°\\s*0*6146137(?!\\d)"
      },
      "assuranceIncluse": false,
      "quotePart": "bien",
+     "partLibelle": "part louée de la résidence principale",
+     "aVerifier": "assurance comprise ou non dans l'échéance BRED n° 06146137 : à vérifier sur le tableau d'amortissement (assurance du registre gardée en dépenses en attendant)",
      "source": "numéro lu dans le nom du tableau d'amortissement rangé avec Saint-Maurice (« 01 - Immobilier/11.LMNP/113-Saint-Maurice - Résidence principale/1 - Achat, prêt et gros travaux/2026-01-09 - BRED tableau amortissement pret 06146137.pdf ») et dans le libellé du relevé BRED « … pret personnel habitat / / n°06146137 » (06/01/2026) ; résidence principale : part louée = quotePart du bien (D13) ; assurance comprise ou non dans l'échéance : à vérifier (assurance du registre gardée)"
     }
    ]

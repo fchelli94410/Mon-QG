@@ -114,15 +114,23 @@ async function ajouterCashflow(out, ch, at, deps) {
       if (!recettes || !charges) return null;
       return L.calculerChiffres({ charges, recettes, amortissements: [], reports: [], an: a });
     });
-    if (cf.dernierMoisClos > 0) {
-      let c1 = null;
-      try { c1 = await lireN1(an - 1); } catch { c1 = null; }
-      if (c1 && Array.isArray(c1.biens)) {
+    // Relecture du 09/12 (G2, M3) : une panne de la comparaison est dite (n1Erreur), jamais un « pas de comparaison » muet ;
+    // cashflowComplet = relevés N et N-1 lus sans panne, rien d'incomplet : seule une telle copie d'année close est figée.
+    let n1Sur = true;
+    const premiere = Number(((deps.configLmnp || (await import('./_config.js')).LMNP) || {}).premiereAnnee) || 0;
+    if (cf.dernierMoisClos > 0 && !(premiere && an - 1 < premiere)) {
+      let c1 = null, e1 = null;
+      try { c1 = await lireN1(an - 1); } catch (e) { e1 = /** @type {Error} */ (e).message || String(e); }
+      if (e1) { out.n1Erreur = `comparaison avec ${an - 1} : lecture impossible (${e1})`; n1Sur = false; }
+      else if (c1 && Array.isArray(c1.biens)) {
         const p1 = await lu(an - 1);
         out.n1 = CF.cashflowLMNP({ an: an - 1, aujourdhui: auj, biens: c1.biens, acquisitions: c1.acquisitions || [], pointage: p1.v, config: cfg, moisMax: cf.dernierMoisClos });
-      }
+        if (p1.e) out.n1.manques.unshift(`Relevés pointés ${an - 1} illisibles (${p1.e})`);
+        n1Sur = !p1.e && p1.v != null && !!out.n1.total.complet;
+      } else { out.n1Erreur = `comparaison avec ${an - 1} : registre ${an - 1} non lu`; n1Sur = false; }
     }
-  } catch (e) { out.cashflowErreur = /** @type {Error} */ (e).message; }
+    out.cashflowComplet = !p.e && p.v != null && !!cf.total.complet && !cf.manques.length && n1Sur;
+  } catch (e) { out.cashflowErreur = /** @type {Error} */ (e).message; out.cashflowComplet = false; }
 }
 
 export async function photo(s, q, _send, deps = {}) {
@@ -134,8 +142,9 @@ export async function photo(s, q, _send, deps = {}) {
   const { ANNEES_CLOSES } = deps.closes ? { ANNEES_CLOSES: deps.closes } : await import('./_lmnp.js');
   const anQ = Number(q.get('an')) || 0, close = !!(anQ && ANNEES_CLOSES[anQ]);
   // Seule une copie gardée quand l'année était déjà close est figée ; les rendez-vous, eux, sont toujours relus.
-  // D61 : une copie d'avant l'argent qui reste (sans cashflow) est relue une fois pour l'ajouter.
-  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente && g.close === true && g.total && 'avantAmort' in g.total && (s !== 'lmnp' || g.cashflow)) return { ...g, ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, deps)), close: true, figee: true }; }
+  // D61 : une copie d'avant l'argent qui reste (sans cashflow) est relue une fois pour l'ajouter. Relecture du 09/12 (G2) : seule une
+  // copie dont l'argent qui reste ET la comparaison N-1 ont été lus sans panne ni manque (cashflowComplet) est figée ; sinon relue.
+  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente && g.close === true && g.total && 'avantAmort' in g.total && (s !== 'lmnp' || (g.cashflow && g.cashflowComplet === true))) return { ...g, ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, deps)), close: true, figee: true }; }
   const out = /** @type {any} */ ({ entite: s, ...(close ? { close: true } : {}) });
   Object.assign(out, await rendezVousFrais(deps), await calendrierDe(s, deps));
   if (s === 'lmnp') {

@@ -33,10 +33,13 @@
     const T = cf.total || {}, M = Number(cf.dernierMoisClos) || 0;
     if (!M) return `<div class="card pad cf-phare"><div class="s">Ce que la location meublée rapporte vraiment</div><div class="cf-gros" style="color:${GRIS}">incomplet</div><div class="s">Aucun mois fini en ${ui.esc(an)} : le premier chiffre arrive à la fin de janvier.</div></div>`;
     const periode = M === 12 ? `année ${ui.esc(an)} entière` : `de janvier à fin ${MOIS_LONG[M - 1]} ${ui.esc(an)}`;
-    const gros = T.complet ? `<div class="cf-gros" style="color:${couleur(T.reste)}">${signe(ui, T.reste)}</div><div class="s">${T.reste >= 0 ? 'La location meublée vous fait gagner de l’argent' : 'La location meublée vous coûte de l’argent'} · ${periode}</div>`
+    const gros = T.complet ? `<div class="cf-gros" style="color:${couleur(T.reste)}">${signe(ui, T.reste)}</div><div class="s">${T.reste >= 0 ? 'La location meublée te fait gagner de l’argent' : 'La location meublée te coûte de l’argent'} · ${periode}</div>`
       : `<div class="cf-gros" style="color:${GRIS}">incomplet</div><div class="s">${periode} · sur ce qui est lu : ${signe(ui, T.reste)}, pas encore le vrai chiffre</div><div class="s" style="color:#9A6212;margin-top:4px">Il manque : ${manquesCourts(ui, cf.manques) || 'à vérifier'}</div>`;
-    return `<div class="card pad cf-phare"><div class="s">Ce que la location meublée rapporte vraiment</div>${gros}<div style="margin-top:10px">${decomposition(ui, T)}</div><div class="s" style="margin-top:6px">Argent qui reste = loyers − dépenses − mensualités de prêt (capital, intérêts, assurance) − impôts.</div></div>`;
+    return `<div class="card pad cf-phare"><div class="s">Ce que la location meublée rapporte vraiment</div>${gros}<div style="margin-top:10px">${decomposition(ui, T)}</div>${achatsNote(ui, T.achats)}<div class="s" style="margin-top:6px">Argent qui reste = loyers − dépenses − mensualités de prêt prélevées − impôts.</div></div>`;
   }
+
+  /** Achats à amortir comptés en sortie : leur paiement (compte ou déblocage du prêt) n'est pas lu, dit à part (relecture du 09/12, M10). */
+  const achatsNote = (ui, c) => (nombre(c) && c > 0 ? `<div class="s" style="margin-top:6px;color:#9A6212">Dont achats à amortir : ${ui.eur(c / 100)} comptés en sortie (si financés par le prêt, à retirer).</div>` : '');
 
   /** Une carte par appartement. */
   function cartes(ui, cf) {
@@ -44,12 +47,16 @@
     if (!B.length) return '';
     return ui.H('Chaque appartement', 'même période') + '<div class="biens">' + B.map((b) => {
       const pret = b.pretAVerifier ? '<span style="color:#9A6212">prêt à vérifier</span>' : sortie(ui, b.pret);
-      const parts = liste(b.prets).filter((p) => p.quotePart != null).map((p) => `part louée ${String(p.quotePart).replace('.', ',')} %`);
+      // Libellé de la part écrit dans les réglages (partLibelle : « part louée », « part du studio dans le prêt commun »…), jamais deviné (M7)
+      const parts = liste(b.prets).filter((p) => p.quotePart != null).map((p) => `${ui.esc(p.partLibelle || 'part retenue')} ${String(p.quotePart).replace('.', ',')} %`);
+      const av = liste(b.aVerifier).map((r) => `<div class="s" style="color:#9A6212;margin-top:6px">à vérifier : ${ui.esc(r)}</div>`).join('');
+      const autres = liste(b.manques).filter((m) => !/^à vérifier : /.test(m));
       const reste = b.complet ? `<div class="cf-moyen" style="color:${couleur(b.reste)}">${signe(ui, b.reste)}</div>` : `<div class="cf-moyen" style="color:${GRIS}">incomplet</div><div class="s">sur ce qui est lu : ${signe(ui, b.reste)}</div>`;
       return `<div class="card pad"><div class="t">${ui.esc(b.nom)}</div>${reste}`
         + ligne('Loyers', signe(ui, b.loyers), VERT) + ligne('Dépenses', sortie(ui, b.depenses))
         + ligne(`Prêt${parts.length ? ` (${parts.join(', ')})` : ''}`, pret) + ligne('Impôts', sortie(ui, b.impots))
-        + (b.manques && b.manques.length ? `<div class="s" style="color:#9A6212;margin-top:6px">${manquesCourts(ui, b.manques)}</div>` : '')
+        + av + (autres.length ? `<div class="s" style="color:#9A6212;margin-top:6px">${manquesCourts(ui, autres)}</div>` : '')
+        + achatsNote(ui, b.achats)
         + (b.note ? `<div class="s" style="margin-top:4px">${ui.esc(b.note)}</div>` : '')
         + '</div>';
     }).join('') + '</div>';
@@ -66,12 +73,15 @@
       const detail = `loyers ${signe(ui, m.loyers)} · dépenses ${sortie(ui, m.depenses)} · prêts ${sortie(ui, m.pret)} · impôts ${sortie(ui, m.impots)}`;
       return `<div class="mt"><div style="display:flex;gap:10px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${c};flex:none"></span><div><div class="t">${nom}</div><div class="s">${detail}${m.complet ? '' : ` · incomplet : ${manquesCourts(ui, m.manques) || 'à vérifier'}`}</div></div></div><div class="amt" style="color:${m.complet ? couleur(m.reste) : GRIS}">${m.complet ? signe(ui, m.reste) : 'incomplet'}</div></div>`;
     });
+    const hm = cf.horsMois; // lignes datées de l'année seule : total = somme des mois + cette ligne
+    if (hm && nombre(hm.reste)) rows.unshift(`<div class="mt"><div><div class="t">Lignes datées de l’année seule</div><div class="s">loyers ${signe(ui, hm.loyers)} · dépenses ${sortie(ui, hm.depenses)} · impôts ${sortie(ui, hm.impots)} · sans mois, comptées dans le total</div></div><div class="amt">${signe(ui, hm.reste)}</div></div>`);
     const plus = rows.length > 3 ? `<details><summary class="mt" style="cursor:pointer;list-style:none;color:#2463CF;font-weight:600;font-size:13.5px">Voir les ${rows.length} mois</summary>${rows.slice(3).join('')}</details>` : '';
     return ui.H('Mois après mois', 'argent qui reste chaque mois') + `<div class="card">${rows.slice(0, 3).join('')}${plus}</div>`;
   }
 
   /** Même période de l'année d'avant, seulement si elle est lue. */
-  function comparaison(ui, cf, n1) {
+  function comparaison(ui, cf, n1, n1Erreur) {
+    if (n1Erreur && !(n1 && n1.total)) return ui.H('Comparé à l’année d’avant') + `<div class="card pad"><div class="s" style="color:#9A6212">${ui.esc(n1Erreur)}</div></div>`; // panne dite (M3)
     if (!n1 || !n1.total || !n1.dernierMoisClos) return '';
     const M = n1.dernierMoisClos, a = cf.total || {}, b = n1.total;
     const per = M === 12 ? 'année entière' : `janvier à fin ${MOIS_LONG[M - 1]}`;
@@ -99,7 +109,7 @@
     if (p.biensErreur) return `<div class="card pad"><div class="s">Incomplet : ${ui.esc(p.biensErreur)}</div></div>`;
     if (!p.cashflow) return `<div class="card pad"><div class="s">Incomplet : ${p.cashflowErreur ? ui.esc(p.cashflowErreur) : 'calcul de l’argent qui reste non reçu'}</div></div>`;
     const cf = p.cashflow, an = cf.an || p.an || '';
-    let h = phare(ui, cf, an) + comparaison(ui, cf, p.n1) + cartes(ui, cf) + mois(ui, cf) + sources(ui, p, cf);
+    let h = phare(ui, cf, an) + comparaison(ui, cf, p.n1, p.n1Erreur) + cartes(ui, cf) + mois(ui, cf) + sources(ui, p, cf);
     if (p.copie && !p.figee) h += `<p class="copie">Chiffres de la lecture du ${ui.esc(ui.dateFr(p.copie))}${p._enCours ? ' · mise à jour en cours…' : p._echec ? ' · mise à jour impossible' : ''}</p>`;
     return h;
   }

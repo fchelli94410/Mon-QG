@@ -78,3 +78,82 @@ test('rien d’écrit en dur : prêts des réglages réels avec numéro, motif e
   }
   assert.ok(c.every((b) => b._assurancePret instanceof RegExp));
 });
+
+// ——— Relecture du 09/12/2026 (lot D60-D64) ———
+test('G4 : prêt « à vérifier » dans les réglages = appartement incomplet, raison affichée, total incomplet (jamais complet par défaut)', () => {
+  const cfg = [{ nomCourt: 'A', prets: [{ ...PRET, aVerifier: '2e prêt à confirmer' }] }];
+  const biens = [{ nom: 'A', lignesRecettes: [R('2026-01-10', 1000)], lignesCharges: [] }];
+  const r = cashflowLMNP({ an: 2026, aujourdhui: '2026-02-02', biens, pointage: { lignes: [D('2026-01-05', 1)] }, config: cfg });
+  assert.equal(r.biens[0].complet, false);
+  assert.deepEqual(r.biens[0].aVerifier, ['2e prêt à confirmer']);
+  assert.ok(r.biens[0].manques.includes('à vérifier : 2e prêt à confirmer'));
+  assert.equal(r.biens[0].prets[0].aVerifier, '2e prêt à confirmer');
+  assert.equal(r.total.complet, false); assert.equal(r.mois[0].complet, false);
+  assert.match(r.mois[0].manques.join(), /A : à vérifier : 2e prêt à confirmer/);
+});
+
+test('G4 : réglages réels : Montévrain (2e prêt) et Saint-Maurice (assurance) sont « à vérifier », avec la raison écrite', () => {
+  const c = configPrets(LMNP);
+  const av = (id) => (c.find((b) => b.id === id).prets || []).map((p) => p.aVerifier || '').join(' ');
+  assert.match(av('montevrain'), /2 prêts LCL/);
+  assert.match(av('saintmaurice'), /assurance comprise ou non/);
+});
+
+test('M4 : prêt mal écrit dans les réglages : jamais retiré en silence, appartement « à vérifier »', () => {
+  const cfg = [{ nomCourt: 'A', prets: [PRET, { banque: 'X', numero: 'N2', libelle: 'pas une expression', compte: 'X' }] }];
+  const r = cashflowLMNP({ an: 2026, aujourdhui: '2026-02-02', biens: [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }], pointage: { lignes: [D('2026-01-05', 1)] }, config: cfg });
+  assert.equal(r.biens[0].complet, false);
+  assert.match(r.biens[0].manques.join(), /prêt mal décrit dans les réglages/);
+});
+
+test('M2 : début / fin du prêt dans les réglages : pas d’échéance demandée hors période ; date d’échéance du libellé ; deux débits un même mois signalés', () => {
+  const cfg = [{ nomCourt: 'A', prets: [{ ...PRET, debut: '2026-03', fin: '2026-04' }] }];
+  const biens = [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }];
+  const r = cashflowLMNP({ an: 2026, aujourdhui: '2026-06-02', biens, pointage: { lignes: [D('2026-03-05', 10), D('2026-04-05', 10)] }, config: cfg });
+  assert.equal(r.biens[0].complet, true, 'janvier, février et mai hors du prêt : rien à lire');
+  assert.equal(r.biens[0].prets[0].moisAttendus, 2);
+  // échéance de janvier débitée le 1er février : rattachée à janvier par la date écrite dans le libellé
+  const r2 = cashflowLMNP({ an: 2026, aujourdhui: '2026-03-02', biens, pointage: { lignes: [D('2026-02-01', 10, 'ECH PRET N1 ECH 05/01/26'), D('2026-02-28', 10, 'ECH PRET N1 ECH 05/02/26')] }, config: CFG });
+  assert.deepEqual(r2.mois.map((m) => m.pret), [1000, 1000]); assert.equal(r2.biens[0].complet, true);
+  // sans date d'échéance lisible : deux débits le même mois = signalé, jamais accepté en silence
+  const r3 = cashflowLMNP({ an: 2026, aujourdhui: '2026-03-02', biens, pointage: { lignes: [D('2026-02-01', 10), D('2026-02-28', 10)] }, config: CFG });
+  assert.equal(r3.biens[0].complet, false);
+  assert.match(r3.mois[1].manques.join(), /2 débits lus pour 2026-02/);
+});
+
+test('faible : montant négatif (remboursement) jamais compté comme mensualité', () => {
+  const r = cashflowLMNP({ an: 2026, aujourdhui: '2026-02-02', biens: [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }], pointage: { lignes: [D('2026-01-05', -50)] }, config: CFG });
+  assert.equal(r.biens[0].pret, 0); assert.equal(r.biens[0].complet, false);
+  assert.match(r.mois[0].manques.join(), /montant négatif/);
+});
+
+test('M9 : ligne 294 qui mêle intérêts et assurance, assurance hors mensualité : rien retiré, « à vérifier : à séparer »', () => {
+  const biens = [{ nom: 'A', lignesRecettes: [], lignesCharges: [C('2026-01-02', 900, 294, 'Charge', 'Intérêts', 'Intérêts et assurance du prêt'), C('2026-01-03', 100, 294, 'Charge', 'Intérêts', 'Intérêts')] }];
+  const r = cashflowLMNP({ an: 2026, aujourdhui: '2026-02-02', biens, pointage: { lignes: [D('2026-01-05', 1)] }, config: CFG });
+  assert.equal(r.biens[0].depenses, 900, 'intérêts seuls retirés ; ligne mêlée gardée');
+  assert.equal(r.biens[0].complet, false);
+  assert.match(r.biens[0].manques.join(), /intérêts \+ assurance à séparer/);
+  // assurance comprise dans la mensualité : toute la ligne est dans le débit, retirée sans question
+  const cfg = [{ nomCourt: 'A', prets: [{ ...PRET, assuranceIncluse: true }] }];
+  const r2 = cashflowLMNP({ an: 2026, aujourdhui: '2026-02-02', biens, pointage: { lignes: [D('2026-01-05', 1)] }, config: cfg });
+  assert.equal(r2.biens[0].depenses, 0); assert.equal(r2.biens[0].complet, true);
+});
+
+test('M10 et total : achats à amortir dits à part ; total = somme des mois + lignes datées de l’année seule', () => {
+  const biens = [{ nom: 'A', lignesRecettes: [R('2025-01-02', 1000), R('2025', 500)], lignesCharges: [] }];
+  const pt = { lignes: Array.from({ length: 12 }, (_, i) => D(`2025-${String(i + 1).padStart(2, '0')}-05`, 1)) };
+  const r = cashflowLMNP({ an: 2025, aujourdhui: '2026-03-01', biens, acquisitions: [{ bien: 'A', date: '2025-03-20', montant: 2000 }], pointage: pt, config: CFG });
+  assert.equal(r.biens[0].achats, 2000); assert.equal(r.total.achats, 2000);
+  assert.equal(r.horsMois.loyers, 500);
+  const somme = r.mois.reduce((s, m) => s + m.reste, 0) + r.horsMois.reste;
+  assert.equal(somme, r.total.reste);
+});
+
+test('faible : motifs des numéros de prêt réels fermés (un numéro plus long n’est jamais pris)', () => {
+  const c = configPrets(LMNP);
+  for (const b of c) for (const p of b.prets || []) {
+    const lib = b.id === 'saintmaurice' ? `pret personnel habitat / / n°${p.numero}` : b.id === 'arles' || b.id === 'courbevoie' ? `Ech Prêt ${p.numero} Echéance` : `PRET IMMOBILIER ECH / DOSSIER NO ${p.numero}`;
+    assert.ok(p.libelle.test(lib), `${b.id} : libellé réel reconnu`);
+    assert.ok(!p.libelle.test(lib.replace(p.numero, p.numero + '7')), `${b.id} : numéro plus long refusé`);
+  }
+});
