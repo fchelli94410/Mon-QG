@@ -4,13 +4,13 @@
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
 import { lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin } from './jour-plus.js?v=4';
-import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile, fermerFiches, fermerFichesDe } from './accueil.js?v=13'; import { basculerCarte, agirCarte } from './carte.js?v=4';
+import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile, fermerFiches, fermerFichesDe, doux, colonneDroite } from './accueil.js?v=13'; import { basculerCarte, agirCarte } from './carte.js?v=4'; import { brancherBordPage } from './bord.js?v=1';
 import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=2';
-import { ouvrirFiche } from './fiche.js?v=4';
+import { ouvrirFiche } from './fiche.js?v=5';
 import { ouvrirAjouter } from './ajouter.js?v=3';
 import { pageAgenda, pageDate, squeletteAgenda, brancherAgenda, paramsAgenda } from './agenda.js?v=1';
-import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=1'; import { ouvrirAttente } from './attente.js?v=2'; // lot 3
-import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=3'; // lot 5 : É5 Dossiers et fiche d'un dossier
+import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=1'; import { ouvrirAttente } from './attente.js?v=3'; // lot 3
+import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=4'; // lot 5 : É5 Dossiers et fiche d'un dossier
 import { ouvrirQuestion } from './question.js?v=3'; // lot 5 : É4 la question en grand
 import { PAGES6 } from './pages6.js?v=1'; // lot 6 : Réponses prêtes, À savoir, Fait tout seul
 import { PAGES7 } from './pages7.js?v=3'; import { dureeAnnuler, sonFait, reveillerSon } from './reglages-ecran.js?v=1'; import { proposerRevue } from './idees.js?v=3';
@@ -639,6 +639,11 @@ function demarrer() {
   $('#onglets').onclick = (e) => { const b = e.target.closest('[data-vue]'); if (b) { window.scrollTo(0, 0); charger(b.dataset.vue); } };
   $('#fond').onclick = fermerFeuille;
   $('#retour').onclick = () => charger('jour');
+  // lot 6 : jamais redessiner pendant qu'une réponse est en cours de modification (le texte tapé serait perdu)
+  const enSaisie = () => !!document.querySelector('#contenu .rp-modif:not([hidden])') || !!document.querySelector('#contenu .idees7.en-revue'); // lot 7 : ni pendant la revue des idées
+  // ECR20 point 5 (C80) : au téléphone, balayer depuis le bord gauche d'une page = la flèche retour, qui reste ; relecture C80 : rien si #feuille est ouverte (F5) ni pendant une saisie (M3) ; la page glisse par `left`, jamais par un transform qui ferait de #contenu le repère du + fixe (M1)
+  const fleche = () => $('#contenu .nav .retour4') || ($('#retour').hidden ? null : $('#retour'));
+  brancherBordPage({ doux, actif: () => { const b = fleche(); return !!b && !b.closest('[inert]') && !colonneDroite() && !$('#feuille:not([hidden])') && !enSaisie(); }, retour: () => fleche()?.click(), suivre: (dx) => { const c = $('#contenu'); c.style.position = dx ? 'relative' : ''; c.style.left = dx ? `${dx}px` : ''; } });
   $('#ajouter').onclick = () => ouvrirAjouter(outils);
   appliquerReglages();
   // ECR20 : les gestes faits hors ligne partent au retour du réseau
@@ -652,8 +657,6 @@ function demarrer() {
     return n;
   };
   // M-2 : au retour du réseau, une vue venue de l'appareil est toujours relue ; si la lecture échoue encore, elle reste (M-a)
-  // lot 6 : jamais redessiner pendant qu'une réponse est en cours de modification (le texte tapé serait perdu)
-  const enSaisie = () => !!document.querySelector('#contenu .rp-modif:not([hidden])') || !!document.querySelector('#contenu .idees7.en-revue'); // lot 7 : ni pendant la revue des idées
   window.addEventListener('online', () => envoyerFile().then((n) => { if ((n || etat.cache) && !enSaisie()) charger(etat.vue, { garder: true }); }));
   // 28/11 : chaque ouverture de l'appli lance aussi le tri des mails (le serveur ignore un appel trop rapproché) :
   // la boîte se range même si les robots planifiés ne passent pas

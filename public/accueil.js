@@ -5,6 +5,7 @@
 // puis « Faites » ; la question du jour, petite ; les accès ; le bouton + rond.
 // Une valeur illisible (null) s'affiche « ? », jamais 0 (ECR11). La série « N jours de suite » viendra au lot 7.
 // Rendu pur (lu par les tests sans navigateur) ; les effets (volets, anneau, +1, étoile, fête, balayage, tirer) ne tournent que dans une page.
+import { departBord } from './bord.js?v=1'; // ECR20 point 5 (C80) : la bande du bord gauche est au retour, pas au balayage d'une ligne
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -269,14 +270,17 @@ export const doux = () => typeof matchMedia === 'function' && !matchMedia('(pref
 // chaque fiche s'inscrit ici ; Échap, « Retour » et le changement de page ferment celle qui est ouverte, quel que soit son type
 const FICHES = new Map();
 export const inscrireFiche = (nom, fermer, ligne = () => null) => { FICHES.set(nom, { fermer, ligne }); };
-export const fermerFiches = ({ sauf = [] } = {}) => { for (const [nom, { fermer }] of FICHES) if (!sauf.includes(nom)) fermer({ focus: false }); };
+export const fermerFiches = ({ sauf = [], focus = false } = {}) => { for (const [nom, { fermer }] of FICHES) if (!sauf.includes(nom)) fermer({ focus }); };
 // relecture du lot 8 : une ligne cochée ou sortie de la liste ferme sa fiche (sinon un 2e « faite » partirait de la fiche)
 export const fermerFichesDe = (li) => {
   for (const { fermer, ligne } of FICHES.values()) { const l = ligne(); if (l && li && (l === li || (l.dataset && l.dataset.id && l.dataset.id === li.dataset.id))) fermer({ focus: false }); }
 };
 export const colonneDroite = () => typeof matchMedia === 'function' && matchMedia('(min-width: 1000px)').matches;
-// le mode (colonne de droite ou page entière) est choisi à l'ouverture : passer d'un côté à l'autre des 1 000 px ferme les fiches
-if (typeof matchMedia === 'function') matchMedia('(min-width: 1000px)').addEventListener?.('change', () => fermerFiches());
+// le mode (colonne de droite ou page entière) est choisi à l'ouverture : passer d'un côté à l'autre des 1 000 px ferme les fiches ;
+// C80 (ECR19, ECR20 point 7) : comme Échap ou ✕, le focus clavier revient sur la ligne qui avait ouvert la fiche,
+// seulement s'il était dans la fiche ou nulle part (body) : jamais volé à un autre endroit de la page (relecture C80, F6)
+const focusDansFiche = () => { const a = document.activeElement; return !a || a === document.body || !!(a.closest && a.closest('.fiche4')); };
+if (typeof matchMedia === 'function') matchMedia('(min-width: 1000px)').addEventListener?.('change', () => fermerFiches({ focus: focusDansFiche() }));
 
 // ---------- gestes hors ligne : gardés sur l'appareil, envoyés au retour du réseau (ECR20) ----------
 const CLE_FILE = 'qg_file';
@@ -480,6 +484,7 @@ export function brancherAccueil(racine, f) {
   racine.addEventListener('pointerdown', (e) => {
     const ti = e.target.closest('.afaire-liste .tache-in');
     if (!ti || e.button > 0 || e.target.closest('.case')) return;
+    if (!document.body.classList.contains('v-jour') && departBord({ x: e.clientX, type: e.pointerType, doux: doux() })) return; // C80 : bande du retour (public/bord.js)
     const li = ti.closest('.tache');
     if (li.classList.contains('faite') || li.classList.contains('partie') || li.dataset.envoi) return; // un geste déjà parti ne repart pas
     gl = { ti, li, x0: e.clientX, y0: e.clientY, dx: 0, actif: false, arme: false, id: e.pointerId };
@@ -518,7 +523,9 @@ export function brancherAccueil(racine, f) {
   // tirer vers le bas pour actualiser (en haut de la page seulement)
   let tir = null;
   const ind = racine.querySelector('.tirer');
-  racine.addEventListener('touchstart', (e) => { if (scrollY <= 0 && !gl && !document.querySelector('#feuille:not([hidden])')) tir = { y0: e.touches[0].clientY, p: 0, arme: false }; }, { passive: true });
+  // relecture C80 (F4) : un doigt posé dans la bande du retour (hors accueil) ne tire pas aussi pour actualiser
+  const bordTir = (e) => !document.body.classList.contains('v-jour') && departBord({ x: e.touches[0].clientX, type: 'touch', doux: doux() });
+  racine.addEventListener('touchstart', (e) => { if (scrollY <= 0 && !gl && !document.querySelector('#feuille:not([hidden])') && !bordTir(e)) tir = { y0: e.touches[0].clientY, p: 0, arme: false }; }, { passive: true });
   racine.addEventListener('touchmove', (e) => {
     if (!tir || gl) return;
     const dy = e.touches[0].clientY - tir.y0;

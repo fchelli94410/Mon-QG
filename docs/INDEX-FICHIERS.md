@@ -227,6 +227,7 @@
 | `public/tout.js` | Lot 2 : écran « Tout voir » (sections, compteur égal à l’accès de l’accueil, Ailleurs, Parler avec Siri) ; lignes et carte dépliée comme l’accueil |
 | `public/dossiers.js` | Lot 5 : écran Dossiers (À toi, En attente, Pas encore lancé ; petit anneau par dossier) et fiche d’un dossier façon Things (objectif, note, Ensuite, tâches avec case et carte dépliée, attentes, déjà fait, Dossier fini avec Annuler 4 s) |
 | `public/question.js` | Lot 5 : la question en grand (Question 1 sur N, De, Quoi avec le lien du mail ou du document, Si tu dis Oui / Non, « Je ne comprends pas la question ») |
+| `public/bord.js` | C80 (ECR20 point 5) : balayer depuis le bord gauche (24 px) = retour, au doigt et animations permises seulement ; une seule règle pour les pages (brancherBordPage) et les fiches (brancherBordFiche) ; le balayage d’une ligne part hors de la bande |
 | `public/pages6.js` | Lot 6 : les 3 pages du lot rangées pour jour.js (titre, vue lue, rendu, squelette, gestes) : un seul import, branchements minimes |
 | `public/reponses.js` | Lot 6 : page « Réponses prêtes » façon Mail iOS (une ligne fine par réponse, la carte dépliée : mail reçu, réponse, Ouvrir dans Outlook, Modifier, Pas de réponse avec Annuler 4 s) ; en-tête et icônes communs du lot |
 | `public/faitseul.js` | Lot 6 : page « Fait tout seul » (coche verte, heure, Annuler par ligne, la carte dépliée montre la preuve) |

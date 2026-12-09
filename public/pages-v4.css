@@ -42,6 +42,8 @@ body.v4 .toast .decompte::after { animation-duration: var(--duree, 4s); }
 body.fiche-page { overflow: hidden; }
 body.v4.fiche-page .a4:not(.fiche4) .plus, body.v4:has(.fiche4) .a4 .plus { opacity: 0; pointer-events: none; }
 .fiche4 .bord-retour { position: fixed; left: 0; top: 0; bottom: 0; width: 24px; z-index: 6; touch-action: none; max-width: none; margin: 0; }
+:root.reduit .fiche4 .bord-retour { display: none; } /* C80 : animations réduites = pas de retour par le bord (ECR20 point 5) */
+@media (prefers-reduced-motion: reduce) { .fiche4 .bord-retour { display: none; } }
 .fiche4 .fiche-tete { display: grid; grid-template-columns: 28px 1fr; column-gap: 14px; align-items: start; padding: 18px 20px 0; }
 .fiche4 .fiche-tete .case { margin-top: 4px; }
 .fiche4 .tache-titre { margin: 0; font: 600 1.529rem/1.22 var(--police-titre); letter-spacing: -.01em; color: var(--texte); overflow-wrap: anywhere; text-wrap: pretty; }
@@ -276,7 +278,10 @@ body.v4:has(.dos4.page, .q4.page) .a4 .plus { opacity: 0; pointer-events: none; 
    Dès 1000 px, toutes les pages v4 ont deux colonnes : la page (la liste) à gauche, la colonne de droite à côté ; la liste ne
    bouge jamais quand une fiche s'ouvre ou se ferme. La colonne de droite montre la fiche ouverte (tâche, attente, échéance,
    dossier, question en grand) ; sur l'accueil, sans fiche ouverte, elle montre la question du jour, « À savoir » et les accès.
-   Dès 1100 px, les onglets sont à gauche (216 px) : la page passe à côté. Le tout est centré, 640 px de liste au plus. */
+   Dès 1100 px, les onglets sont à gauche (216 px) : la page passe à côté. Le tout est centré, 640 px de liste au plus.
+   C80 (09/12) : de 1100 à 1316 px, la colonne des onglets s'élargit au rythme de la fenêtre (--gauche de 0 à 216 px, icônes
+   d'abord, mots coupés au bord) au lieu d'apparaître d'un coup (la liste sautait de 206 px et perdait 196 px de large) ;
+   sous 1150 px, moins que les icônes : cachée, comme sous 1100 px. Sous 1100 et dès 1316 px, rien ne change. */
 .a4-cote { display: contents; } /* téléphone : rien ne change */
 :root.grand .a4-cote > * { flex: none; order: 2; }
 :root.grand .a4-cote > .ligne-bleue { order: 1; }
@@ -293,4 +298,8 @@ body.v4:has(.dos4.page, .q4.page) .a4 .plus { opacity: 0; pointer-events: none; 
   .a4 .a4-cote .question { margin: 0 20px; }
   body.v4:is(.fiche-cote, .dossier-cote, .question-cote) .a4-cote { visibility: hidden; }
 }
-@media (min-width: 1100px) { body.v4 { --gauche: 216px; } }
+@media (min-width: 1100px) {
+  body.v4 { --gauche: clamp(0px, 100vw - 1100px, 216px); }
+}
+@media (min-width: 1100px) and (max-width: 1315.98px) { body.v4 .onglets { width: var(--gauche); overflow: hidden; } body.v4 .onglets :is(button, .pc) { width: 192px; flex: none; } }
+@media (min-width: 1100px) and (max-width: 1149.98px) { body.v4 .onglets { visibility: hidden; } }

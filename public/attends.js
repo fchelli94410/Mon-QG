@@ -7,7 +7,7 @@
 // (api/_coeur/attenteVue.js). Rendu pur (tests sans navigateur) ; les échanges passent par les outils de jour.js.
 import { esc, ic, chiffre, alertesDe, luLeTexte } from './accueil.js?v=13';
 import { lienner } from './carte.js?v=4';
-import { ouvrirAttente, envoiDiffere, quandRelatif, jjmm, preparerRelance } from './attente.js?v=2';
+import { ouvrirAttente, envoiDiffere, quandRelatif, jjmm, preparerRelance } from './attente.js?v=3';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 
