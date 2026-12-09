@@ -4,9 +4,9 @@
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
 import { lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=4';
-import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile } from './accueil.js?v=10'; import { basculerCarte, agirCarte } from './carte.js?v=4';
+import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile, fermerFiches } from './accueil.js?v=10'; import { basculerCarte, agirCarte } from './carte.js?v=4';
 import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=1';
-import { ouvrirFiche, fermerFiche } from './fiche.js?v=2';
+import { ouvrirFiche } from './fiche.js?v=2';
 import { ouvrirAjouter } from './ajouter.js?v=1';
 import { pageAgenda, pageDate, squeletteAgenda, brancherAgenda, paramsAgenda } from './agenda.js?v=1';
 import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=1'; import { ouvrirAttente } from './attente.js?v=1'; // lot 3
@@ -201,6 +201,7 @@ const accueilAffiche = () => !!$('#contenu .a4:not(.charge) .journee');
 
 async function charger(vue = etat.vue, { garder = false } = {}) {
   if (!$('#contenu')) return; // page de connexion affichée (F-5)
+  if (vue !== etat.vue) fermerFiches(); // lot 8 (ECR19) : changer de page ferme la fiche ouverte à droite, quel que soit son type
   etat.vue = vue;
   const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
   document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === onglet)));
@@ -572,7 +573,7 @@ function brancher() {
     };
   });
   document.querySelectorAll('[data-ajouter]').forEach((b) => { b.onclick = () => ouvrirAjouter(outils); });
-  document.querySelectorAll('#contenu [data-retour]').forEach((b) => { b.onclick = () => { fermerFiche({ focus: false }); window.scrollTo(0, 0); charger('jour'); }; });
+  document.querySelectorAll('#contenu [data-retour]').forEach((b) => { b.onclick = () => { fermerFiches(); window.scrollTo(0, 0); charger('jour'); }; }); // lot 8 : tâche, attente, dossier ou question
   document.querySelectorAll('.liste').forEach((liste) => {
     liste.onclick = (e) => {
       if (liste.dataset.vientDeGlisser) return;

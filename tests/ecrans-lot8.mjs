@@ -1,0 +1,253 @@
+// Lot 8 dans un vrai navigateur (Chromium), hors de npm test : node tests/ecrans-lot8.mjs [dossier des captures]
+// L'ordinateur (ECR19, spec É9, maquette v4 écran 18, décision C75) : toutes les pages v4 à 1 440 × 900, 1 000 × 800 et
+// 999 × 800 (F-E14), sans et avec fiche ouverte, en clair et en sombre avec le texte agrandi (200 %). On vérifie : deux
+// colonnes dès 1 000 px (la liste à gauche, la fiche ou la colonne de l'accueil à droite), rien ne se superpose (onglets dès
+// 1 100 px compris), aucun défilement horizontal, la liste ne bouge pas quand une fiche s'ouvre, une seule fiche à la fois,
+// Échap, « Retour » de la fiche et « Retour » de la page ferment la fiche quel que soit son type (tâche, attente, dossier,
+// question). Vrai code de l'écran (public/) et vrai cœur (api/_coeur) sur une base en mémoire ; données inventées, aucun réseau ;
+// aucune réponse n'est envoyée à la question. Harnais repris de tests/ecrans-lot5.mjs et tests/ecrans-lot6.mjs.
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { baseMemoire } from '../api/_coeur/base.js';
+import { coeur } from '../api/_coeur/index.js';
+import { lireVue, agir, lecteurs } from '../api/_coeur/api.js';
+import { lecteursAgenda } from '../api/_coeur/agendaVue.js';
+import { ajouterJours } from '../api/_coeur/dates.js';
+
+let pw = null;
+try { pw = createRequire(import.meta.url)('playwright'); } catch { /* pas dans ce dossier */ }
+if (!pw) try { pw = createRequire(new URL('../../code/package.json', import.meta.url))('playwright'); } catch { /* ni dans la copie code/ */ }
+if (!pw) { console.log('Playwright absent : test sauté'); process.exit(0); }
+
+const DOSSIER = process.argv[2] || path.join(os.tmpdir(), 'ecrans-lot8');
+mkdirSync(DOSSIER, { recursive: true });
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+process.env.TEST_SANS_RESEAU = '1';
+lecteurs.idees = async () => [];
+lecteurs.projets = async () => { throw new Error('Notion ne doit jamais être lu'); };
+lecteurs.ia = async () => null;
+lecteurs.cascade = async () => ({});
+lecteurs.outlook = async () => ({ lire: async () => ({ statut: 404 }), ecrire: async () => ({ statut: 404 }) });
+
+const auj = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+const demain = ajouterJours(auj, 1);
+const maintenant = new Date().toISOString();
+const DA = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+const fiche = (id, titre) => ({ id, url: null, properties: { Type: { select: { name: 'Projet' } }, 'Élément': { title: [{ plain_text: titre }] }, 'Archivé': { checkbox: false } } });
+const QUESTION = { id: 'q-inventee', titre: 'As-tu déjà reçu le devis inventé ?', qui: 'Société Exemple', objet: 'Devis inventé', quand: '04/12', oui: 'Je ferme l’attente.', non: 'Je prépare une relance.', choix: ['Oui', 'Non'] };
+let monde;
+const nouveauMonde = async () => {
+  const base = baseMemoire({
+    qg_taches: [
+      { id: 't1', statut: 'ouverte', titre: 'Envoyer le relevé inventé', date: auj, dossier_id: DA, cree_le: maintenant },
+      { id: 't2', statut: 'ouverte', titre: 'Étape inventée en retard', date: ajouterJours(auj, -2), dossier_id: DA, cree_le: maintenant },
+      { id: 't3', statut: 'ouverte', titre: 'Tâche inventée sans dossier, avec un titre assez long pour tenir sur deux lignes', date: auj, cree_le: maintenant },
+      { id: 't4', statut: 'ouverte', titre: 'Tâche inventée de demain', date: demain, cree_le: maintenant }
+    ],
+    qg_relances: [
+      { id: 'r1', statut: 'ouverte', genre: 'attente', objet: 'Devis inventé', contact: 'Société Exemple', envoye_le: ajouterJours(auj, -6), prochaine: ajouterJours(auj, 3), version: 1, cree_le: maintenant, source: 'tri' },
+      { id: 'r2', statut: 'ouverte', genre: 'attente', objet: 'Pièce inventée', contact: 'Agence Test', envoye_le: ajouterJours(auj, -1), prochaine: ajouterJours(auj, 3), dossier_id: DA, version: 1, cree_le: maintenant, source: 'tri' }
+    ],
+    qg_historique: [
+      { id: 'h1', table_nom: 'qg_taches', element_id: 'tx', action: 'fait_seul', avant: { date: ajouterJours(auj, -9) }, apres: { titre: 'Tâche inventée rangée toute seule', retard: 9 }, quand: maintenant }
+    ]
+  });
+  await base.etatEcrire('fiches:import', { le: maintenant, importees: 2 });
+  await base.etatEcrire('fiche:' + DA, fiche(DA, 'Dossier inventé A'));
+  await base.etatEcrire('fiche:b-2', fiche('b-2', 'Dossier inventé qui attend'));
+  lecteursAgenda.rdv = async (debut, fin) => ({ evenements: [{ id: 'e1', titre: 'Visite inventée', debut: `${demain}T10:00`, fin: `${demain}T11:00`, journee: false }].filter((e) => e.debut.slice(0, 10) >= debut && e.debut.slice(0, 10) <= fin), agenda: 'ok' });
+  monde = { base, c: coeur({ base, qui: 'test', juge: async () => ({ verdict: 'different' }), choisir: async () => null }), journal: [] };
+  return monde;
+};
+await nouveauMonde();
+
+const s = http.createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://x');
+  try {
+    if (u.pathname === '/api/home' && u.searchParams.get('op') === 'coeur') {
+      let corps = '';
+      for await (const b of req) corps += b;
+      const vue = u.searchParams.get('vue') || 'jour';
+      const a = req.method === 'POST' ? JSON.parse(corps || '{}') : null;
+      if (a) monde.journal.push(a);
+      let r;
+      if (a && a.action === 'repondre') r = { ok: true, message: 'Noté (faux serveur : rien n’est passé au cœur)' }; // jamais une vraie réponse
+      else r = a ? await agir(a, monde.c) : await lireVue(vue, Object.fromEntries(u.searchParams), monde.c);
+      if (!a && vue === 'jour') r = { ...r, rendez_vous: [], agenda: 'ok', questions: [QUESTION], questions_en_attente: 1, manque: [], alertes_robots: ['Alerte inventée : la box a redémarré cette nuit'] };
+      res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(r));
+    }
+    if (u.pathname.startsWith('/api/')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{}'); }
+    const f = u.pathname === '/' ? '/index.html' : u.pathname;
+    const data = await readFile(new URL('../public' + f, import.meta.url));
+    res.writeHead(200, { 'Content-Type': TYPES[f.slice(f.lastIndexOf('.'))] || 'application/octet-stream' }); res.end(data);
+  } catch (e) { res.writeHead(404); res.end(String(e.message)); }
+});
+await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
+const URL_ = `http://127.0.0.1:${s.address().port}/`;
+
+const echecs = [];
+let nbOk = 0;
+const verifier = (ok, msg) => { if (!ok) echecs.push(msg); else nbOk++; console.log(`${ok ? 'ok ' : 'NON'} ${msg}`); };
+
+// les pages v4 : comment y aller depuis l'accueil, ce qu'on attend, et la fiche qu'on peut y ouvrir
+const PAGES = {
+  jour: { pret: '#contenu .a4 .journee', fiche: 'tache' },
+  faire: { clic: '.a4 .carte.acces [data-vue="faire"]', pret: '#contenu .tout4:not(.charge)', fiche: 'tache' },
+  attends: { clic: '.a4 .carte.acces [data-attends]', pret: '#contenu .attends4:not(.charge)', fiche: 'attente' },
+  rdv: { clic: '.a4 .carte.acces [data-vue="rdv"]', pret: '#contenu .agenda4:not(.charge):not(.date4)', fiche: null },
+  date: { clic: '.a4 .carte.acces [data-vue="rdv"]', puis: `.agenda4 .semaine [data-date="${auj}"]`, pret: '#contenu .date4:not(.charge)', fiche: 'tache' },
+  projets: { clic: '.a4 .carte.acces [data-vue="projets"]', pret: '#contenu .dos4-page:not(.charge)', fiche: 'dossier' },
+  reponses: { clic: '.a4 .carte.acces [data-reponses]', pret: '#contenu .reponses6:not(.charge)', fiche: null },
+  asavoir: { clic: '.a4 .ligne-bleue', pret: '#contenu .asavoir6:not(.charge)', fiche: null },
+  faitseul: { clic: '.a4 .carte.acces [data-vue="faitseul"]', pret: '#contenu .faitseul6:not(.charge)', fiche: null }
+};
+const b = await pw.chromium.launch();
+const contexte = async (vue, sombreGrand) => {
+  const cx = await b.newContext({ viewport: vue, locale: 'fr-FR', timezoneId: 'Europe/Paris', colorScheme: sombreGrand ? 'dark' : 'light' });
+  await cx.addInitScript((r) => localStorage.setItem('qg_reglages', JSON.stringify(r)), sombreGrand ? { apparence: 'sombre', taille: 200 } : {});
+  const pg = await cx.newPage();
+  const err = []; pg.on('pageerror', (e) => err.push(e.message));
+  await pg.route('**/api/tri', (r) => r.fulfill({ status: 200, body: '{}' }));
+  return { cx, pg, err };
+};
+const aller = async (pg, nom) => {
+  const p = PAGES[nom];
+  await pg.goto(URL_); await pg.waitForSelector('#contenu .a4 .journee', { timeout: 15000 }); await pg.waitForTimeout(700);
+  if (p.clic) { await pg.click(p.clic); await pg.waitForTimeout(300); }
+  if (p.puis) { await pg.waitForSelector('#contenu .agenda4:not(.charge)', { timeout: 15000 }); await pg.waitForTimeout(400); await pg.click(p.puis); }
+  await pg.waitForSelector(p.pret, { timeout: 15000 }); await pg.waitForTimeout(900);
+};
+// ouvre une fiche du type donné depuis la page affichée ; rend le sélecteur de la fiche ouverte
+const ouvrirFiche = async (pg, genre) => {
+  if (genre === 'tache') {
+    await pg.click('#contenu .tache[data-id="t3"] .corps'); await pg.waitForTimeout(350);
+    await pg.click('#contenu .tache.ouverte [data-p="fiche"]'); await pg.waitForSelector('.fiche4 [data-fait]', { timeout: 8000 });
+  } else if (genre === 'attente') {
+    await pg.click('#contenu .attente4[data-id="r1"] .corps'); await pg.waitForTimeout(350);
+    await pg.click('#contenu .attente4.ouverte [data-p="fiche"]'); await pg.waitForSelector('.attente-fiche [data-recu]', { timeout: 8000 });
+  } else if (genre === 'dossier') {
+    await pg.click(`#contenu .dossier4[data-dossier="${DA}"]`); await pg.waitForSelector('.dos4 #dossier-titre:not([aria-busy])', { timeout: 8000 });
+  } else if (genre === 'question') {
+    await pg.click('#contenu [data-ouvrir-q]'); await pg.waitForSelector('.q4 #question-titre', { timeout: 8000 });
+  }
+  await pg.waitForTimeout(600);
+};
+// mesures : défilement horizontal, rectangles de la liste, de la colonne de droite (fiche ou colonne de l'accueil), des onglets
+const mesurer = (pg) => pg.evaluate(() => {
+  const r = (e) => { if (!e) return null; const x = e.getBoundingClientRect(); return x.width && x.height ? { g: Math.round(x.left), d: Math.round(x.right), h: Math.round(x.top), w: Math.round(x.width) } : null; };
+  const vu = (e) => e && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none' ? e : null;
+  const fiches = [...document.querySelectorAll('.fiche4')];
+  const cote = document.querySelector('#contenu .a4-cote');
+  return {
+    deborde: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    liste: r(document.querySelector('#contenu > .a4')), largeur: document.documentElement.clientWidth,
+    fiche: r(fiches[fiches.length - 1]), fiches: fiches.map((f) => f.className.replace(/\ba4 fiche4 /, '')), cote: r(vu(cote) && getComputedStyle(cote).display !== 'contents' ? cote : null),
+    question: r(document.querySelector('#contenu .a4-q')), onglets: r(vu(document.querySelector('#onglets'))),
+    ouvertes: document.querySelectorAll('.fiche4.cote:not(.dos4)').length, vue: document.body.className,
+    retour: !!document.querySelector('#contenu [data-retour]'), grand: document.documentElement.classList.contains('grand')
+  };
+});
+const recouvre = (a, c) => a && c && a.d > c.g + 1 && c.d > a.g + 1;
+
+const TAILLES = [{ width: 1440, height: 900 }, { width: 1000, height: 800 }, { width: 999, height: 800 }];
+try {
+  for (const vue of TAILLES) {
+    for (const sombreGrand of [false, true]) {
+      const deux = vue.width >= 1000, mode = `${vue.width}${sombreGrand ? ' sombre 200 %' : ''}`;
+      const { cx, pg, err } = await contexte(vue, sombreGrand);
+      for (const [nom, p] of Object.entries(PAGES)) {
+        await nouveauMonde();
+        await aller(pg, nom);
+        const m = await mesurer(pg);
+        const cap = `${nom}-${vue.width}${sombreGrand ? '-sombre-grand' : ''}`;
+        await pg.screenshot({ path: path.join(DOSSIER, cap + '.png') });
+        verifier(!m.deborde, `${mode} ${nom} : aucun défilement horizontal`);
+        verifier(!sombreGrand || m.grand, `${mode} ${nom} : texte agrandi actif`);
+        if (deux) {
+          verifier(m.liste && m.liste.d <= m.largeur - Math.min(440, vue.width * 0.42) + 1, `${mode} ${nom} : la liste reste à gauche (bord droit ${m.liste && m.liste.d})`);
+          verifier(!recouvre(m.liste, m.onglets), `${mode} ${nom} : la liste ne passe pas sous les onglets${m.onglets ? ` (onglets 0-${m.onglets.d}, liste dès ${m.liste.g})` : ''}`);
+          if (vue.width < 1100) verifier(!m.onglets, `${mode} ${nom} : pas d’onglets sous 1 100 px`);
+          else verifier(!!m.onglets, `${mode} ${nom} : onglets à gauche dès 1 100 px`);
+          if (nom === 'jour') verifier(m.cote && m.question && m.question.g >= m.liste.d && !recouvre(m.liste, m.cote), `${mode} accueil : question du jour, « À savoir » et accès dans la colonne de droite (écran 18)`);
+        } else {
+          verifier(!m.cote && (nom !== 'jour' || (m.question && m.question.g < m.liste.d)), `${mode} ${nom} : écran du téléphone (une colonne, F-E14)`);
+        }
+        const genres = [p.fiche, nom === 'jour' ? 'question' : null].filter(Boolean);
+        for (const genre of genres) {
+          await ouvrirFiche(pg, genre);
+          const f = await mesurer(pg);
+          await pg.screenshot({ path: path.join(DOSSIER, `${cap}-fiche-${genre}.png`) });
+          verifier(!f.deborde, `${mode} ${nom} + fiche ${genre} : aucun défilement horizontal`);
+          if (deux) {
+            verifier(f.fiches.length === 1 && /\bcote\b/.test(f.fiches[0]), `${mode} ${nom} + fiche ${genre} : une seule fiche, à droite (${f.fiches.join(' | ')})`);
+            verifier(f.fiche && f.liste && !recouvre(f.liste, f.fiche) && !recouvre(f.fiche, f.onglets), `${mode} ${nom} + fiche ${genre} : rien ne se superpose (liste ${f.liste && f.liste.g}-${f.liste && f.liste.d}, fiche ${f.fiche && f.fiche.g}-${f.fiche && f.fiche.d})`);
+            verifier(f.liste && m.liste && f.liste.g === m.liste.g && f.liste.d === m.liste.d, `${mode} ${nom} + fiche ${genre} : la liste ne bouge pas`);
+            if (nom === 'jour') verifier(!f.cote, `${mode} accueil + fiche ${genre} : la fiche prend la place de la colonne de l’accueil`);
+          } else {
+            verifier(f.fiches.length === 1 && /\bpage\b/.test(f.fiches[0]) && f.fiche && f.fiche.g <= 0 && f.fiche.w >= vue.width - 20, `${mode} ${nom} + fiche ${genre} : page entière comme sur le téléphone (${f.fiches.join(' | ')})`);
+          }
+          // Échap ferme la fiche, quel que soit son type ; puis « Retour » de la fiche ; puis « Retour » de la page (ordinateur)
+          await pg.keyboard.press('Escape'); await pg.waitForTimeout(500);
+          verifier(!(await pg.$('.fiche4')), `${mode} ${nom} : Échap ferme la fiche ${genre}`);
+          await ouvrirFiche(pg, genre);
+          await pg.click('.fiche4 .nav [data-fermer]'); await pg.waitForTimeout(500);
+          verifier(!(await pg.$('.fiche4')), `${mode} ${nom} : « Retour » de la fiche ${genre} la ferme`);
+          if (deux && f.retour) {
+            await ouvrirFiche(pg, genre);
+            await pg.click('#contenu [data-retour]'); await pg.waitForSelector('#contenu .a4 .journee', { timeout: 15000 }); await pg.waitForTimeout(500);
+            verifier(!(await pg.$('.fiche4')) && (await pg.evaluate(() => document.body.classList.contains('v-jour') && !/fiche-cote|dossier-cote|question-cote/.test(document.body.className))),
+              `${mode} ${nom} : « Retour » de la page ferme la fiche ${genre} et revient à l’accueil`);
+            await aller(pg, nom);
+          }
+        }
+      }
+      verifier(!err.length, `${mode} : aucune erreur JavaScript ${err.join(' | ')}`);
+      await cx.close();
+    }
+  }
+  {
+    // une seule fiche à la fois (1 440 px) : une attente ouverte depuis Tout voir remplace la fiche d'une tâche ; dans un dossier,
+    // la fiche d'une tâche s'ouvre par-dessus la fiche du dossier, Échap ferme la tâche puis le dossier ; changer de page ferme tout
+    await nouveauMonde();
+    const { cx, pg, err } = await contexte({ width: 1440, height: 900 }, false);
+    await aller(pg, 'faire');
+    await ouvrirFiche(pg, 'tache');
+    await pg.click('#contenu .tache[data-id="r1"] .corps').catch(() => {}); await pg.waitForTimeout(350);
+    if (await pg.$('#contenu .tache.ouverte[data-id="r1"] [data-p="fiche"]')) {
+      await pg.click('#contenu .tache.ouverte [data-p="fiche"]'); await pg.waitForSelector('.attente-fiche [data-recu]', { timeout: 8000 }); await pg.waitForTimeout(500);
+      const f = await mesurer(pg);
+      verifier(f.fiches.length === 1 && /attente-fiche/.test(f.fiches[0]), `une seule fiche : l’attente remplace la tâche (${f.fiches.join(' | ')})`);
+    } else verifier(true, 'une seule fiche : aucune attente dans Tout voir aujourd’hui (rien à comparer)');
+    await aller(pg, 'projets');
+    await ouvrirFiche(pg, 'dossier');
+    await pg.click('.dos4 .tache[data-id="t1"] .corps'); await pg.waitForTimeout(350);
+    await pg.click('.dos4 .tache.ouverte [data-p="fiche"]'); await pg.waitForSelector('.fiche4:not(.dos4) [data-fait]', { timeout: 8000 }); await pg.waitForTimeout(500);
+    const d = await mesurer(pg);
+    verifier(d.fiches.length === 2 && d.ouvertes === 1, `dossier + tâche : la tâche par-dessus le dossier (${d.fiches.join(' | ')})`);
+    await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);
+    const d1 = await mesurer(pg);
+    await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);
+    const d2 = await mesurer(pg);
+    verifier(d1.fiches.length === 1 && /dos4/.test(d1.fiches[0]) && d2.fiches.length === 0, `Échap ferme la tâche, puis le dossier (${d1.fiches.join(' | ')} → ${d2.fiches.length})`);
+    await ouvrirFiche(pg, 'dossier');
+    await pg.click('#onglets [data-vue="jour"]'); await pg.waitForSelector('#contenu .a4 .journee', { timeout: 15000 }); await pg.waitForTimeout(500);
+    const j = await mesurer(pg);
+    verifier(!j.fiches.length && !!j.cote, `changer de page par les onglets ferme la fiche du dossier ; la colonne de l’accueil revient (${j.fiches.length})`);
+    await ouvrirFiche(pg, 'question');
+    await ouvrirFiche(pg, 'tache');
+    const q = await mesurer(pg);
+    verifier(q.fiches.length === 1 && !/q4/.test(q.fiches[0]), `la fiche d’une tâche remplace la question en grand (${q.fiches.join(' | ')})`);
+    verifier(!monde.journal.some((x) => x.action === 'repondre'), 'aucune réponse envoyée à la question');
+    verifier(!err.length, `une seule fiche : aucune erreur JavaScript ${err.join(' | ')}`);
+    await cx.close();
+  }
+} finally { // b.close() peut rester bloqué sous Windows (comme ecrans-lot5)
+  await Promise.race([b.close().catch(() => {}), new Promise((ok) => setTimeout(ok, 5000))]); s.closeAllConnections(); s.close();
+}
+console.log(`\n${nbOk} ok, ${echecs.length} NON ; captures dans ${DOSSIER}`);
+if (echecs.length) { console.log('ÉCHECS :\n- ' + echecs.join('\n- ')); process.exit(1); }
+process.exit(0);
