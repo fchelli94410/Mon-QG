@@ -7,8 +7,8 @@
   const eur = (n) => (n == null || isNaN(Number(n)) ? '—' : Number(n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\u202f/g, ' ') + ' €');
   const ic = (k, sz = 16, sw = 2) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${P[k] || ''}</svg>`;
   const CH = '<svg style="margin-left:auto;flex:none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B9BDC6" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>';
-  const row = (bg, fg, k, t, s, attrs = '') => `<div class="row"${attrs}><span class="ti" style="background:${bg};color:${fg}">${ic(k)}</span><div><div class="t">${t}</div><div class="s">${s}</div></div>${CH}</div>`;
-  const H = (t, a = '') => `<div class="h"><span>${t}</span><a>${a}</a></div>`;
+  const row = (bg, fg, k, t, s, attrs = '') => `<div class="row"${attrs}><span class="ti" style="background:${bg};color:${fg}">${ic(k)}</span><div><div class="t">${t}</div><div class="s">${s}</div></div>${/data-(onglet|action|ent)/.test(attrs) ? CH : ''}</div>`; // chevron seulement si la ligne mène quelque part
+  const H = (t, a = '') => `<div class="h"><span>${t}</span><small style="font-size:12px;font-weight:600;color:#6B7280">${a}</small></div>`;
   const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const dateFr = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
   const jm = (d) => (d ? `${String(d).slice(8, 10)}/${String(d).slice(5, 7)}` : '');

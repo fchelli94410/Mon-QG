@@ -172,7 +172,7 @@ export function accueil(d, { maintenant = new Date(), luLe = null, retardOuvert 
   const ligneBleue = alertes.length ? `<button class="ligne-bleue arrive${vues ? ' vue' : ''}" style="--d:${vues ? 5 : 2}" data-alertes>${ic('alerte')}<span>À savoir (${alertes.length})</span></button>` : '';
   const rdvAuj = Array.isArray(d.rendez_vous) && (!d.agenda || d.agenda === 'ok') ? d.rendez_vous.length : null;
   const vide = total === 0
-    ? `<div class="tout-fait">${ic('boite')}<b>Rien à faire ici</b><p>${alertes.length ? 'Rien à faire ici pour l’instant.' : 'Tout est à jour. Mon QG te prévient dès qu’il y a du nouveau.'}</p></div>` // C87 (F1) : jamais « à jour » avec une panne
+    ? `<div class="tout-fait">${ic('boite')}<b>Rien à faire ici</b><p>${alertes.length ? 'Rien à faire ici pour l’instant.' : 'Tout est à jour. Mon QG te prévient dès qu’il y a du nouveau.'}</p></div>` // C90 (F1) : jamais « à jour » avec une panne
     : `<div class="tout-fait"><b>Tout est fait pour aujourd’hui</b><p>${total > 1 ? `Les ${total} tâches sont cochées.` : 'La tâche est cochée.'}</p></div>`;
   return `<div class="a4${luLe ? ' vue-gardee' : ''}" data-aujourdhui="${esc(d.aujourdhui || '')}" data-fait="${connu(fait) ? fait : ''}" data-total="${total}" data-prenom="${esc(d.prenom || '')}">`
     + `<div class="nav coin"><button class="rond-b ouvrir-menu" aria-label="Plus d’options" aria-expanded="false" aria-haspopup="menu">${ic('points')}</button>`

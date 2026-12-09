@@ -171,7 +171,7 @@ export const OUTILS = [
     annotations: { readOnlyHint: true },
     async run() {
       const today = dayParis(new Date());
-      if (QG.actif()) { const [o, avert] = await Promise.all([QG.relancesOuvertes(today), avertirSources('attente')]); return { aujourdhui: today, a_relancer: o.a_relancer.map((r) => QG.courteRelance(r)), en_attente: o.en_attente.map((r) => QG.courteRelance(r)), ...(avert ? { avertissement: avert } : {}) }; } // C87 (M2)
+      if (QG.actif()) { const [o, avert] = await Promise.all([QG.relancesOuvertes(today), avertirSources('attente')]); return { aujourdhui: today, a_relancer: o.a_relancer.map((r) => QG.courteRelance(r)), en_attente: o.en_attente.map((r) => QG.courteRelance(r)), ...(avert ? { avertissement: avert } : {}) }; } // C90 (M2)
       const all = await openRelances();
       return { aujourdhui: today, a_relancer: all.filter((r) => r.prochaine_relance && r.prochaine_relance.slice(0, 10) <= today), en_attente: all.filter((r) => !r.prochaine_relance || r.prochaine_relance.slice(0, 10) > today) };
     }

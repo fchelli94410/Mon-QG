@@ -98,7 +98,7 @@ export const OUTILS = [
       // 03/12 phase 2 : les tâches viennent du cœur (la vérité) ; Notion ne sert plus qu'au nom des dossiers
       if (QG.actif()) {
         // 04/12 : noms des dossiers lus dans le cœur (fiches), plus dans Notion
-        const [fiches, j, avert] = await Promise.all([dossiersOuverts().catch(() => []), QG.journee(day), avertirSources('jour')]); // C87 (M2) : D1, D6 lus en parallèle
+        const [fiches, j, avert] = await Promise.all([dossiersOuverts().catch(() => []), QG.journee(day), avertirSources('jour')]); // C90 (M2) : D1, D6 lus en parallèle
         const dossiers = Object.fromEntries(fiches.map((d) => [d.id, d.titre]));
         let outlook = [], note = null;
         try {

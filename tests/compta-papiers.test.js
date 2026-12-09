@@ -46,14 +46,14 @@ const CHELSY = {
 
 test('papiers lmnp : recherche, gestes, compteurs, graphique par mois, attendus, à classer, doublons', () => {
   const h = papiers({ id: 'lmnp', nom: 'L' }, LMNP, ui);
-  assert.match(h, /<a href="\/pieces"/);
+  assert.match(h, /<a href="\/pieces\?domaine=lmnp"/);
   assert.match(h, /data-action="scanner"/);
   assert.match(h, /data-action="deposer"/);
   assert.match(h, /au 09\/12/);
   assert.match(h, /<b style="color:#2E9E62">232<\/b><span>reçus/);
   assert.match(h, /introuvables/);
   assert.ok(!h.includes('à vérifier</span>'), 'case à zéro retirée quand il y a 6 cases');
-  assert.match(h, /Dépenses sans justificatif · 3/);
+  assert.match(h, /Dépenses à justifier · 3/);
   assert.match(h, /<em>2<\/em>.*janv\./);
   assert.match(h, /Papiers attendus · 3/);
   assert.match(h, /2 mois : janv\., mars/);
@@ -91,7 +91,7 @@ test('papiers perso et chelsy : impôts à relire, à classer en texte, doublon 
 test('papiers : d vide ou absent ne plante pas et le dit', () => {
   for (const d of [{}, null, undefined, { total: {}, banque: null, manquants: null }]) {
     const h = papiers({ id: 'fci' }, d, ui);
-    assert.match(h, /href="\/pieces"/);
+    assert.match(h, /href="\/pieces(\?domaine=[a-z]+)?"/);
     assert.match(h, /à vérifier/);
   }
 });

@@ -94,3 +94,6 @@ body{background:#F4F5F7}
 .menu-ent{position:fixed;top:76px;left:16px;right:auto;width:300px}
 .months{grid-template-columns:repeat(6,1fr)!important}
 }
+.copie{font-size:12px;color:#6B7280;margin:0 0 10px}
+.biens{display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:1000px){.biens{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}}

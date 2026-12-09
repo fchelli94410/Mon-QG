@@ -56,7 +56,7 @@ export async function piecesALire(a = {}, depot = depotSupabase()) {
 
 /**
  * Fiche écrite après lecture par Claude (outil noter_fiche_lue). Refus clair au lieu d'une fiche douteuse.
- * @param {{ domaine?: string, an?: any, id: string, empreinte: string, type_doc?: any, periode?: any, montant?: any, fournisseur?: any, bien?: any, confiance?: any, preuve?: string }} a
+ * @param {{ domaine?: string, an?: any, id: string, empreinte?: string, illisible?: string, type_doc?: any, periode?: any, montant?: any, fournisseur?: any, bien?: any, confiance?: any, preuve?: string }} a
  * @param {{ depot?: any, etat?: { etatLire: (k: string) => Promise<any> }, porte?: () => Promise<any>, maintenant?: () => string }} [o]
  */
 export async function noterFicheLue(a, { depot = depotSupabase(), etat, porte = porteEcriture, maintenant = () => new Date().toISOString() } = {}) {
@@ -71,11 +71,24 @@ export async function noterFicheLue(a, { depot = depotSupabase(), etat, porte = 
   if (estLocataire(f)) return { erreur: 'papier de locataire : jamais lu ni fiché (SEC2)' };
   const avant = (await depot.lire([id])).get(id);
   if (parUtilisateur(avant)) return { erreur: 'fiche classée à la main par l’utilisateur : jamais remplacée' };
+  // 09/12 (D50) : pièce vraiment illisible (ni texte ni image exploitable) ou pas une pièce comptable (logo, pièce d'identité,
+  // capture sans date ni montant, facture d'un tiers) : notée « illisible : raison », comptée à part comme les scans illisibles
+  // (lignePiece, tauxFiches), jamais dans le total sûr ; relue par le robot seulement si le fichier change (aRelire)
   // la pièce doit avoir été lue par lire_piece_jointe, sous ce nom (empreinte gardée dans qg_etat « piece_lue:<sha256> »)
   const lireEtat = etat ? etat.etatLire.bind(etat) : (await import('./_souvenirs.js')).etatLire;
   const emp = String(a.empreinte || '').trim().toLowerCase();
   const piece = /^[0-9a-f]{64}$/.test(emp) ? await lireEtat(clePiece(emp)) : null;
   const refus = raisonEmpreinte(piece, emp, f.nom);
+  if (a.illisible != null && a.illisible !== '') {
+    // relecture D50 (GRAVE) : sans empreinte de CE fichier, « illisible » seulement si la lecture a déjà échoué (fiche en erreur) ;
+    // une fiche sûre n'est jamais remplacée par « illisible » ; une fiche qui attend la voie lente (trop gros, lecture lente) non plus
+    const errAvant = String((avant && avant.erreur) || '');
+    const deCeFichier = !refus && piece && piece.fichiers && typeof piece.fichiers === 'object' && Object.prototype.hasOwnProperty.call(piece.fichiers, id);
+    if (!deCeFichier && !errAvant) return { erreur: 'illisible refusé : lis d’abord la pièce avec lire_piece_jointe (empreinte de ce fichier), ou attends l’échec de lecture du robot' };
+    if (/\(lecture lente|trop gros/.test(errAvant)) return { erreur: 'fichier qui attend la lecture lente ou trop gros : pas « illisible », il sera relu' };
+    if (avant && !errAvant && Number(avant.confiance) >= SEUIL_CONFIANCE) return { erreur: 'fiche sûre déjà écrite : jamais remplacée par « illisible »' };
+    return noterIllisible(f, id, String(a.illisible), String(a.preuve), { depot, porte, maintenant, v });
+  }
   if (refus) return { erreur: refus };
   // relecture du 08/12 (GRAVE 2) : l'empreinte doit venir de CE fichier OneDrive (même id), pas d'un homonyme ; même version (MOYEN 3)
   const lusId = piece && piece.fichiers && typeof piece.fichiers === 'object' ? piece.fichiers : {};
@@ -105,4 +118,21 @@ export async function noterFicheLue(a, { depot = depotSupabase(), etat, porte = 
   try { await depot.etatEcrire(CLE_LU_PAR_CLAUDE + id, { le: ligne.lu_le, empreinte: emp, preuve: String(a.preuve).slice(0, 300), par: 'Claude (lire_piece_jointe)' }); } catch { /* trace seulement */ }
   const ecran = /** @type {any} */ (lignePiece(f, relue, v));
   return { ok: true, id, etat_ecran: ecran.etat, ...(ecran.a_verifier ? { a_verifier: ecran.a_verifier } : {}), fiche: { type_doc: relue.type_doc, periode: relue.periode, montant_centimes: relue.montant_centimes, fournisseur: relue.fournisseur, bien: relue.bien, confiance: relue.confiance } };
+}
+
+/** 09/12 (D50) : « illisible » ou « pas une pièce comptable », avec sa raison ; aucun champ lu n'est écrit. */
+async function noterIllisible(f, id, raison, preuve, { depot, porte, maintenant, v }) {
+  const r = raison.replace(/\s+/g, ' ').trim();
+  if (r.length < 10) return { erreur: 'raison de « illisible » trop courte : dis pourquoi (ex. « pas une pièce comptable : logo »)' };
+  if (/trop gros|texte vide|lecture lente/i.test(r)) return { erreur: 'fichier trop gros ou texte vide : pas « illisible », il doit être relu (PDF jusqu’à 40 Mo, robot GitHub)' };
+  const ligne = { id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, source: 'contenu', lu_le: maintenant(), date_piece: dateDePiece(f.nom),
+    type_doc: null, periode: null, montant_centimes: null, fournisseur: null, bien: null, confiance: 0, erreur: ('illisible : ' + r).slice(0, 200) };
+  if (parUtilisateur((await depot.lire([id])).get(id))) return { erreur: 'fiche classée à la main par l’utilisateur : jamais remplacée' };
+  await porte();
+  await depot.ecrire([ligne]);
+  const relue = (await depot.lire([id])).get(id);
+  if (!relue || relue.erreur !== ligne.erreur) return { erreur: `fiche non relue après écriture dans ${TABLE} : réessaie` };
+  try { await depot.etatEcrire(CLE_LU_PAR_CLAUDE + id, { le: ligne.lu_le, illisible: r, preuve: preuve.slice(0, 300), par: 'Claude' }); } catch { /* trace seulement */ }
+  const ecran = /** @type {any} */ (lignePiece(f, relue, v));
+  return { ok: true, id, etat_ecran: ecran.etat, raison: ecran.raison || ligne.erreur };
 }

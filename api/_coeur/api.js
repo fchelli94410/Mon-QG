@@ -236,7 +236,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   // DON1 (D3, 08/12) : base illisible = « je n'arrive pas à lire tes données » (écran entier), jamais une liste vide
   const d = await donnees(c).catch((e) => { throw Object.assign(new Error('Je n’arrive pas à lire tes données. Réessaie dans un moment.'), { manque: [{ source: 'D3', texte: 'Je n’arrive pas à lire tes données.' }], cause: e }); });
   // lot 2 : Tout voir (toutVue.js) et fiche d'une tâche (ficheVue.js), sans la file des questions
-  // DON1 (C87) : Tout voir dit aussi les sources communes de l'accueil (D1 mails, D6 robots, alertes MES4) ; J'attends dit celles
+  // DON1 (C90) : Tout voir dit aussi les sources communes de l'accueil (D1 mails, D6 robots, alertes MES4) ; J'attends dit celles
   // dont ses attentes dépendent (tri des mails et robot Mémoire, qui ferment les attentes seuls) : jamais une liste qui passerait pour « à jour »
   if (vue === 'tout') { const [v, s] = await Promise.all([(await import('./toutVue.js')).vueTout(c, d, auj, { idees: lecteurs.idees }), sourcesSures(c)]); return { ...v, manque: [...v.manque, ...s.manque], alertes_robots: s.alertes }; }
   if (vue === 'agenda') return (await import('./agendaVue.js')).vueAgenda(c, d, auj, { params, rdv: rendezVous }); // lot 4 : Agenda et Une date
@@ -254,7 +254,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const file = sansQuestions ? [] : await fileQuestions(c, d, { plan: true });
   const montrees = file.slice(0, MAX_QUESTIONS), dq = { ...d, documents: inv && pDocs ? await inv.documentsPourVue(montrees, { lire: () => pDocs }) : null };
   const q = { questions: montrees.map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, dq) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS) };
-  if (vue === 'questions') return { aujourdhui: auj, ...q }; // C87 (M-a) : la question du jour seule (guichet, QUE1, QUE5), pour « À savoir » d'une autre page
+  if (vue === 'questions') return { aujourdhui: auj, ...q }; // C90 (M-a) : la question du jour seule (guichet, QUE1, QUE5), pour « À savoir » d'une autre page
   if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
   if (vue === 'mois') {
     const mois = /^\d{4}-\d{2}$/.test(params.mois || '') ? params.mois : auj.slice(0, 7);
@@ -340,7 +340,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
 async function etatSources(c, maintenant = Date.now()) {
   const R = await import('../_orga_robots.js');
   const [tri, rob] = await Promise.all([c.base.etats('tri:').catch(() => null), c.base.etats('robots:').catch(() => null)]);
-  // C87 (F-b) : chaque partie a son filet : un état des robots abîmé ne fait jamais dire que les mails ne sont pas lus, et l'inverse
+  // C90 (F-b) : chaque partie a son filet : un état des robots abîmé ne fait jamais dire que les mails ne sont pas lus, et l'inverse
   const r = await (async () => (rob ? R.lectureRobots(rob.etat || null, maintenant) : { alertes: [], manque: D6_INCONNU }))().catch(() => ({ alertes: [], manque: D6_INCONNU }));
   const m = await (async () => (tri ? R.manqueMails(tri.dernier || null, maintenant) : D1_ILLISIBLE))().catch(() => D1_ILLISIBLE);
   const retard = tri ? await import('../_tri_secours.js').then((T) => T.alerteRetard(tri.retard || null, maintenant)).catch(() => null) : null; // MAI4 : mails pas lus par l'IA depuis plus d'1 h
@@ -348,10 +348,10 @@ async function etatSources(c, maintenant = Date.now()) {
 }
 const D6_INCONNU = { source: 'D6', texte: 'État des robots inconnu : à faire vérifier par Claude.' };
 const D1_ILLISIBLE = { source: 'D1', texte: 'Mails non lus : état du tri illisible. Rien n’est fermé ni créé depuis les mails.' };
-// C87 (F3) : un état abîmé (lecture qui plante) n'empêche jamais la vue de s'afficher ; les deux sources sont alors dites inconnues
+// C90 (F3) : un état abîmé (lecture qui plante) n'empêche jamais la vue de s'afficher ; les deux sources sont alors dites inconnues
 const SOURCES_INCONNUES = () => ({ alertes: [], manque: [D1_ILLISIBLE, D6_INCONNU] });
 const sourcesSures = (c) => etatSources(c).catch((e) => { console.warn('état des sources', e && e.message); return SOURCES_INCONNUES(); });
-// C87 (M1) : J'attends dépend du tri des mails (D1) et du robot Mémoire (memoire.yml → op=attentes → _fermeture) ; leur alerte et
+// C90 (M1) : J'attends dépend du tri des mails (D1) et du robot Mémoire (memoire.yml → op=attentes → _fermeture) ; leur alerte et
 // leur état inconnu y sont dits, pas ceux des autres robots (copie de la sauvegarde, rangement de nuit)
 const LIES_ATTENTES = ['tri', 'memoire'];
 async function pourAttentes(s) {
@@ -360,7 +360,7 @@ async function pourAttentes(s) {
   return { manque: s.manque.filter(lie), alertes: s.alertes.filter((a) => noms.includes(a.robot)) };
 }
 /**
- * C87 (M2, F-a) : avertissement pour Claude (ma_journee, mes_relances) quand une source dont la liste dépend est en panne : D1 (tri
+ * C90 (M2, F-a) : avertissement pour Claude (ma_journee, mes_relances) quand une source dont la liste dépend est en panne : D1 (tri
  * des mails) et les robots qui la remplissent (tri, Mémoire) ; jamais pour les autres (copie de la sauvegarde, rangement de nuit),
  * qui ne rendent pas la liste fausse. D3 illisible fait déjà échouer l'outil ; D4 (agenda) est dit par la note de ma_journee. null si tout va bien.
  * @param {'jour' | 'attente'} pour @param {any} [c]

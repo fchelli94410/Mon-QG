@@ -19,7 +19,7 @@ let DUREE_ANNULER = dureeAnnuler(); // MES1 / ECR20 : « Annuler » 4, 8 ou 12 s
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
-const etat = { vue: 'jour', donnees: null, periode: 'semaine', filtre: null, mois: null, jourChoisi: null, cache: null, lu: /** @type {any} */ (null), asavoirDe: /** @type {any} */ (null) }; // lu, asavoirDe : C87 (F2) ; cache : heure de lecture de la vue gardée affichée
+const etat = { vue: 'jour', donnees: null, periode: 'semaine', filtre: null, mois: null, jourChoisi: null, cache: null, lu: /** @type {any} */ (null), asavoirDe: /** @type {any} */ (null) }; // lu, asavoirDe : C90 (F2) ; cache : heure de lecture de la vue gardée affichée
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -206,14 +206,14 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   if (vue === 'jour' || vue === 'faire') { appliquerReglages(); if (!$(`#contenu .a4${vue === 'faire' ? '.tout4' : ':not(.tout4):not(.p6)'}`)) $('#contenu').innerHTML = vue === 'faire' ? squeletteTout() : squeletteAccueil(); } // jamais un faux 0 pendant la lecture
   if (PAGES6[vue]) { appliquerReglages(); if (!$(`#contenu .a4.${PAGES6[vue].classe}`)) $('#contenu').innerHTML = PAGES6[vue].squelette(); } // lot 6
   $('#titre').textContent = PAGES6[vue] ? PAGES6[vue].titre : TITRES[vue];
-  // C87 (F2) : « À savoir » lit la même vue que la page qui l'a ouverte (même nombre que sa ligne bleue)
+  // C90 (F2) : « À savoir » lit la même vue que la page qui l'a ouverte (même nombre que sa ligne bleue)
   const de = vue === 'asavoir' ? etat.asavoirDe : null;
   const source = de ? de.source : vue === 'faire' ? 'tout' : vue === 'attends' ? 'attente' : vue === 'projets' ? 'dossiers4' : AGENDA.includes(vue) ? 'agenda' : PAGES6[vue] ? PAGES6[vue].source : DU_JOUR.includes(vue) ? 'jour' : vue;
   const extra = de ? de.extra : (vue === 'programme' ? '&periode=' + etat.periode : '') + (vue === 'mois' && etat.mois ? '&mois=' + etat.mois : '') + (source === 'agenda' ? paramsAgenda(vue) : '');
   etat.lu = { source, extra };
   $('#retour').hidden = vue === 'jour';
   try {
-    // C87 (M-a, ECR17) : « À savoir » ouverte depuis une autre page finit aussi par la question du jour (vue légère « questions », même guichet)
+    // C90 (M-a, ECR17) : « À savoir » ouverte depuis une autre page finit aussi par la question du jour (vue légère « questions », même guichet)
     const [d0, q0] = await Promise.all([api('&vue=' + source + extra), de && de.source !== 'jour' ? api('&vue=questions').catch(() => null) : null]);
     etat.donnees = q0 ? { ...d0, questions: q0.questions, questions_en_attente: q0.questions_en_attente } : d0;
   } catch (e) {

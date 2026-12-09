@@ -228,13 +228,12 @@ test('Agenda : sans heure précise ce n’est pas un rendez-vous', () => {
 });
 
 // ---------- 5. Mails : rangement prudent ----------
-test('Rangement : jamais un mail non lu sauf expéditeur sans intérêt ; réglé = rangé au passage suivant (28/11)', () => {
-  assert.equal(peutRanger({ lu: false }, { nuit: true }), false, 'cas SNCF : non lu, jamais rangé');
+test('Rangement : la boîte de réception ne sort que les sans intérêt (09/12) ; le reste attend « À ranger »', () => {
+  assert.equal(peutRanger({ lu: false }), false, 'cas SNCF : non lu, jamais rangé');
   assert.equal(peutRanger({ lu: false }, { sansInteret: true }), true);
-  assert.equal(peutRanger({ lu: true }, { nuit: false }), true, '28/11 : plus besoin d’attendre la nuit');
-  assert.equal(peutRanger({ lu: true }, { nuit: true }), true);
-  assert.equal(peutRanger({ lu: true }, { nuit: true, tacheOuverte: true }), false);
-  assert.equal(peutRanger({ lu: true, drapeau: 'flagged' }, { nuit: true, sansInteret: true }), false);
+  assert.equal(peutRanger({ lu: true }), false, '09/12 : lu ne suffit plus, Franck le met lui-même dans « À ranger »');
+  assert.equal(peutRanger({ lu: true }, { sansInteret: true }), true);
+  assert.equal(peutRanger({ lu: true, drapeau: 'flagged' }, { sansInteret: true }), false);
 });
 
 // ---------- 6. Dossiers ----------

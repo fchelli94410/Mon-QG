@@ -6,7 +6,7 @@
 (function (racine) {
   racine.ComptaVues = racine.ComptaVues || {};
 
-  const STATUTS = [['justifié', '#2E9E62', 'justifiées'], ['décidé', '#7CC9A0', 'décidées'], ['à justifier', '#E3A33B', 'à justifier'], ['sans facture', '#C9CCD3', 'sans facture (règle)']];
+  const STATUTS = [['justifié', '#2E9E62', 'justifiées'], ['décidé', '#7CC9A0', 'décidées'], ['à justifier', '#E3A33B', 'à justifier'], ['sans facture', '#C9CCD3', 'pas besoin de facture (règle)']];
 
   /** Ligne de relevé : objet {date, montant, libelle, compte} ou, par sécurité, tableau [date, montant, libellé]. */
   const ligne = (x) => (Array.isArray(x) ? { date: x[0], montant: x[1], libelle: x[2] || '', compte: '' } : x && typeof x === 'object' ? x : null);
@@ -169,7 +169,7 @@
     const vl = b.voirLmnp && typeof b.voirLmnp === 'object' ? b.voirLmnp : null;
     if (vl && vl.aJustifier != null) {
       const n = Number(vl.aJustifier) || 0;
-      h += `<div class="card" style="margin-top:12px">${ui.row('#FFF4E0', '#9A6212', 'bank', `${n} débit${n > 1 ? 's' : ''} perso à justifier`, `traités avec la location meublée${vl.total != null ? ` · sur ${ui.esc(vl.total)} lignes` : ''}`)}</div>`;
+      h += `<div class="card" style="margin-top:12px">${ui.row('#FFF4E0', '#9A6212', 'bank', `${n} débit${n > 1 ? 's' : ''} perso à justifier`, `traités avec la location meublée${vl.total != null ? ` · sur ${ui.esc(vl.total)} lignes` : ''}`, ' data-ent="lmnp"')}</div>`;
     }
 
     // 5. Toutes les lignes, par statut.

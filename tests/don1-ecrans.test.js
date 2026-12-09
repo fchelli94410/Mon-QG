@@ -1,4 +1,4 @@
-// DON1 (cahier agenda, l. 258 ; décision C87) : si une source D1, D3, D4 ou D6 ne répond pas, l'écran le dit en clair ; jamais
+// DON1 (cahier agenda, l. 258 ; décision C90) : si une source D1, D3, D4 ou D6 ne répond pas, l'écran le dit en clair ; jamais
 // une liste vide ni un faux zéro. Critères : 4 pannes simulées → 4 messages justes dans « À savoir » ; n = pannes + alertes ;
 // 0 rouge pour une alerte ; 503 qui porte le message montré seul ; D3 entièrement illisible = « Je n'arrive pas à lire tes
 // données » avec « Réessayer ». Base en mémoire, données inventées, aucun réseau (sans Outlook, l'agenda D4 n'est jamais lu).
@@ -100,7 +100,7 @@ test('DON1 critère 4 : D3 entièrement illisible sur chaque page v4 → 503 « 
   }
 });
 
-test('DON1 critère 3 bis (C87, M1) : J’attends dit l’alerte et l’état inconnu du robot Mémoire (il ferme les attentes), pas ceux des autres robots', async () => {
+test('DON1 critère 3 bis (C90, M1) : J’attends dit l’alerte et l’état inconnu du robot Mémoire (il ferme les attentes), pas ceux des autres robots', async () => {
   const base = baseMemoire({ qg_taches: [], qg_relances: [] });
   base.kv.set('tri:dernier', triFrais());
   base.kv.set('robots:etat', robots(['ok', 'rouge', 'rouge', 'ok']));
@@ -114,7 +114,7 @@ test('DON1 critère 3 bis (C87, M1) : J’attends dit l’alerte et l’état in
   assert.deepEqual(sources(await vue('attente', base)), ['D6']);
 });
 
-test('C87 (F3, F-b) : état des robots abîmé → la vue s’affiche quand même, robots dits inconnus, mails jamais dits « non lus » pour autant', async () => {
+test('C90 (F3, F-b) : état des robots abîmé → la vue s’affiche quand même, robots dits inconnus, mails jamais dits « non lus » pour autant', async () => {
   const base = baseMemoire({ qg_taches: [{ id: 't1', cle: 'a', titre: 'Tâche inventée', statut: 'ouverte', date: AUJ }] });
   base.kv.set('tri:dernier', triFrais());
   base.kv.set('robots:etat', { quand: new Date().toISOString(), robots: [null] }); // valeur abîmée : la lecture plante
@@ -125,7 +125,7 @@ test('C87 (F3, F-b) : état des robots abîmé → la vue s’affiche quand mêm
   }
 });
 
-test('C87 (M2) : ma_journee et mes_relances avertissent Claude quand D1 ou D6 est en panne, jamais une liste présentée à jour', async () => {
+test('C90 (M2) : ma_journee et mes_relances avertissent Claude quand D1 ou D6 est en panne, jamais une liste présentée à jour', async () => {
   const base = baseMemoire();
   base.kv.set('tri:dernier', triVieux()); base.kv.set('robots:etat', robots(['ok', 'rouge', 'ok', 'rouge']));
   const c = coeur({ base, qui: 'claude' });
@@ -145,7 +145,7 @@ test('C87 (M2) : ma_journee et mes_relances avertissent Claude quand D1 ou D6 es
   assert.equal(outils.split('...(avert ? { avertissement: avert } : {})').length - 1, 2, 'renvoyé par les deux outils');
 });
 
-test('C87 (F1) : liste vide avec une panne → jamais « Tout est à jour », une phrase neutre', () => {
+test('C90 (F1) : liste vide avec une panne → jamais « Tout est à jour », une phrase neutre', () => {
   const panne = { aujourdhui: AUJ, lignes: [], fait: 0, faites_jour: [], manque: [{ source: 'D1', texte: 'Mails non lus depuis le 01/01 à 9 h 00.' }], alertes_robots: [], agenda: 'ok', rendez_vous: [] };
   for (const html of [accueil(panne), toutVoir({ ...panne, sections: [{ cle: 'retard', lignes: [] }, { cle: 'jour', lignes: [] }, { cle: 'demain', lignes: [] }, { cle: 'semaine', lignes: [] }], total: 0, ailleurs: {} })]) {
     assert.doesNotMatch(html, /Tout est à jour/);
@@ -154,7 +154,7 @@ test('C87 (F1) : liste vide avec une panne → jamais « Tout est à jour », un
   assert.match(accueil({ ...panne, manque: [] }), /Tout est à jour/, 'sans panne : inchangé');
 });
 
-test('C87 (F2) : « À savoir » lit la vue de la page qui l’ouvre : même nombre que sa ligne bleue (Tout voir)', async () => {
+test('C90 (F2) : « À savoir » lit la vue de la page qui l’ouvre : même nombre que sa ligne bleue (Tout voir)', async () => {
   const base = baseMemoire({ qg_taches: [] });
   base.kv.set('tri:dernier', triVieux()); base.kv.set('robots:etat', robots(['rouge']));
   const v = await vue('tout', base);
@@ -169,7 +169,7 @@ test('C87 (F2) : « À savoir » lit la vue de la page qui l’ouvre : même nom
   assert.ok(jour.includes("if (etat.vue !== 'asavoir') etat.asavoirDe = etat.lu || null; charger('asavoir');"));
 });
 
-test('C87 (M-a, ECR17) : « À savoir » ouverte depuis une autre page finit aussi par la question du jour (vue « questions », même guichet)', async () => {
+test('C90 (M-a, ECR17) : « À savoir » ouverte depuis une autre page finit aussi par la question du jour (vue « questions », même guichet)', async () => {
   const question = () => [{ id: 'q1', cle: 'essai:q1', statut: 'ouverte', posee_le: AUJ, cree_le: `${AUJ}T08:00:00Z`, choix: ['Oui', 'Non'], texte: 'Question inventée pour le test ?', contexte: {} }];
   const base = baseMemoire({ qg_taches: [], qg_questions: question() });
   base.kv.set('tri:dernier', triVieux()); base.kv.set('robots:etat', robots([]));
@@ -185,7 +185,7 @@ test('C87 (M-a, ECR17) : « À savoir » ouverte depuis une autre page finit aus
   assert.ok(jour.includes('questions: q0.questions, questions_en_attente: q0.questions_en_attente'));
 });
 
-test('C87 (F-c) : « J’ai tout vu » complète les alertes déjà vues du jour, sans les écraser', () => {
+test('C90 (F-c) : « J’ai tout vu » complète les alertes déjà vues du jour, sans les écraser', () => {
   const m = new Map(); const stock = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
   garderVues(['Alerte A'], stock, AUJ);
   garderVues(['Alerte B'], stock, AUJ);

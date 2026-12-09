@@ -98,6 +98,22 @@ export async function dossierNom(at, nom, ancien) {
   const c = await (await fetch(G + '/me/mailFolders', { method: 'POST', headers: h, body: JSON.stringify({ displayName: nom }) })).json().catch(() => ({}));
   return c.id || null;
 }
+// 09/12 (Franck : « si ce dossier est déplacé ou renommé, il garde toujours cette règle ») : chaque dossier du tri est
+// retrouvé par son identifiant fixe, noté la première fois (memo = état du tri › dossiers). Renommé ou glissé dans un autre
+// dossier, il garde le même identifiant : les règles le suivent. Le nom ne sert que si l'identifiant n'existe plus
+// (dossier supprimé pour de bon) ; un dossier mis dans « Éléments supprimés » (memo.corbeille) ne reçoit plus rien.
+/** @param {any} at @param {string} nom @param {{ ids: Record<string, string>, corbeille?: string }} memo @param {string} [ancien] */
+export async function dossierStable(at, nom, memo, ancien) {
+  const connu = memo.ids[nom];
+  if (connu) {
+    const f = await gget(at, `/me/mailFolders/${encodeURIComponent(connu)}?$select=id,parentFolderId`).catch((e) => (e.status === 404 ? null : { id: connu, garde: true }));
+    if (f && f.garde) return connu; // Outlook injoignable un instant : on garde l'identifiant noté, jamais un nouveau dossier
+    if (f && f.id && !(memo.corbeille && f.parentFolderId === memo.corbeille)) return f.id;
+  }
+  const id = await dossierNom(at, nom, ancien);
+  if (id) memo.ids[nom] = id;
+  return id;
+}
 // 28/11 (Franck : « que ça se classe plus vite ») : les expéditeurs SÛRS (liste sans intérêt + « je range » de la revue du
 // dimanche) partent dès l'arrivée grâce à une règle d'Outlook tenue à jour par Mon QG (marche même si Mon QG est en panne).
 // Il faut le droit « MailboxSettings.ReadWrite » : sans lui, rien ne change (le tri toutes les 10 min les range quand même).

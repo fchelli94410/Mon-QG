@@ -234,7 +234,7 @@ test('MAI4 : robot muet (aucune réponse) : jamais « à vérifier » ; après 2
 test('MAI4 : un « à vérifier » d’un expéditeur automatique crée quand même une tâche (TAC1 ne s’applique pas)', () => {
   const src = readFileSync(new URL('../api/_tri.js', import.meta.url), 'utf8');
   assert.match(src, /if \(x\.type === 'action' && !x\.a_verifier && !expediteurPersonne\(m, \{ masse \}\)\)/);
-  assert.match(src, /if \(x\.type === 'action' && !deja\.some\(/, 'puis la tâche est créée par le code habituel');
+  assert.match(src, /if \(x\.type === 'action' && TACHES_PAR_IA && !deja\.some\(/,'puis la tâche est créée par le code habituel, si l’interrupteur TACHES_PAR_IA est rallumé (coupé le 09/12 : MAI5)');
 });
 
 test('MAI4 : une partie prête (Claude) n’empêche pas Gemini de lire le reste', async () => {

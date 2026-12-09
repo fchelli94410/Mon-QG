@@ -42,7 +42,7 @@ test('Location meublée : mois, lignes, mal lue, entrées, pièces', () => {
   assert.match(h, /Provisoire/);
   assert.match(h, /Bilan 2026 en construction/);
   assert.match(h, /165,88 €/); // somme des 3 débits sans papier
-  assert.match(h, /2 sans papier, dont 1 mal lue/);
+  assert.match(h, /2 à justifier, dont 1 mal lue/);
   assert.match(h, /relevés incomplets · manque BANQUE-X/);
   assert.match(h, /Toutes les lignes/);
   assert.match(h, /\+210,50 €/); // entrées à expliquer
@@ -60,7 +60,7 @@ test('FCI : 3 mois visibles puis « Voir les N mois », relevé manquant = incom
   assert.match(avant, /relevé manquant \(512001\)/);
   assert.match(h, /3 récents/);
   assert.match(h, /56,14 €/);
-  assert.match(h, /sans facture par règle : 6/);
+  assert.match(h, /sans besoin de facture : 6/);
 });
 
 test('Perso : chiffres des années passées marqués « pas encore vérifiés »', () => {

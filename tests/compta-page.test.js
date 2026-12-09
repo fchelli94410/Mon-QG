@@ -33,3 +33,28 @@ test('op compta-etat : connexion exigée, entité inconnue et année illisible r
   assert.equal((await appel('/api/home?op=compta-etat&s=inconnue')).status, 400);
   assert.equal((await appel('/api/home?op=compta-etat&s=lmnp&an=abc')).status, 400);
 });
+
+test('lignes : le chevron ›, seulement quand la ligne mène quelque part', () => {
+  const ui = globalThis.ComptaUI;
+  assert.match(ui.row('#fff', '#000', 'doc', 'A', 'b', ' data-onglet="1"'), /M9 6l6 6-6 6/);
+  assert.doesNotMatch(ui.row('#fff', '#000', 'doc', 'A', 'b'), /M9 6l6 6-6 6/);
+  assert.doesNotMatch(ui.H('Titre', '3'), /<a\b/, 'un en-tête de section n’a pas l’air d’un lien');
+});
+
+test('ouverture rapide (D52) : la copie gardée s’affiche avec sa date et « mise à jour en cours »', () => {
+  const page = globalThis.ComptaPage;
+  const ents = [{ id: 'a', nom: 'Entité A' }];
+  const h = page(ents, 'a', 0, { copie: '2026-12-09T11:01:00Z', _enCours: true, banque: {} }, 2026, false);
+  assert.match(h, /Chiffres de la lecture du 09\/12 à 12:01 · mise à jour en cours/);
+  const h2 = page(ents, 'a', 0, { copie: '2026-12-09T11:01:00Z', _echec: '<b>' }, 2026, false);
+  assert.match(h2, /mise à jour impossible : &lt;b&gt;/);
+  assert.doesNotMatch(page(ents, 'a', 0, { banque: {} }, 2026, false), /Chiffres de la lecture/, 'lecture en direct : pas de bandeau');
+});
+
+test('op compta-etat copie=1 : répond tout de suite, sans lire OneDrive, même sans copie gardée', async () => {
+  const { opComptaEtat } = await import('../api/_compta_etat.js');
+  let r = null;
+  await opComptaEtat({ url: '/api/home?op=compta-etat&s=lmnp&copie=1' }, {}, { send: (_x, status, corps) => { r = { status, corps }; }, guard: () => true });
+  assert.equal(r.status, 200);
+  assert.ok(r.corps && typeof r.corps === 'object');
+});

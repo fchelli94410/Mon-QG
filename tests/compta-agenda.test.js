@@ -70,10 +70,10 @@ test('« Ensuite » : les autres tâches avec leurs nombres lus dans d', () => {
 });
 test('échéances : seulement les champs « limite » de d, triées, date passée signalée par rapport au dernier calcul', () => {
   const t = texte(agenda({ id: 'lmnp' }, LMNP, ui));
-  assert.match(t, /Échéances Relevé de recettes · janv\. date limite : 08\/02\/2026 · déjà passée au dernier calcul/);
+  assert.match(t, /Échéances Relevé de recettes · janv\. date limite : 08\/02\/2026 · en retard/);
   assert.match(t, /1 papier d’entrée d’argent attendu date limite : 15\/12\/2026 /);
   assert.ok(t.indexOf('15/12/2026') < t.indexOf('15/01/2027'));
-  assert.ok(!/15\/12\/2026 · déjà passée/.test(t) && !/15\/01\/2027 · déjà passée/.test(t), 'une date à venir n’est pas « passée »');
+  assert.ok(!/15\/12\/2026 · en retard/.test(t) && !/15\/01\/2027 · en retard/.test(t), 'une date à venir n’est pas « passée »');
   assert.ok(!/Échéances/.test(texte(agenda({ id: 'fci' }, FCI, ui))), 'pas de limite dans d : pas d’échéance');
 });
 test('sans relevé manquant : les papiers attendus passent en premier, avec où les chercher', () => {

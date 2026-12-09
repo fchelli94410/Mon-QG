@@ -15,7 +15,7 @@
     const e = entites[i] || { id: ent, nom: ent };
     const coul = COULEURS[i % COULEURS.length];
     const sous = onglet === 3 ? SOUS[3] : SOUS[onglet] + an + (onglet === 0 ? ' ▾' : '');
-    const haut = `<div class="top"><div class="sel" data-action="menu"><span class="av" style="background:${coul}${initiales(e.nom).length > 2 ? ';font-size:11px' : ''}">${ui.esc(initiales(e.nom))}</span><span class="nm">${ui.esc(e.nom)}<small>${ui.esc(sous)}</small></span>${ui.ic('down', 11, 2.8)}</div><a class="ico" href="/" aria-label="Réglages">${ui.GEAR}</a></div>`;
+    const haut = `<div class="top"><div class="sel" data-action="menu"><span class="av" style="background:${coul}${initiales(e.nom).length > 2 ? ';font-size:11px' : ''}">${ui.esc(initiales(e.nom))}</span><span class="nm">${ui.esc(e.nom)}<small>${ui.esc(sous)}</small></span>${ui.ic('down', 11, 2.8)}</div><a class="ico" href="/" aria-label="Accueil Mon QG" title="Accueil Mon QG">${ui.GEAR}</a></div>`;
     const liste = menu ? `<div class="card menu-ent">${entites.map((x, k) => ui.row(COULEURS[k % COULEURS.length] + '1A', COULEURS[k % COULEURS.length], 'home', ui.esc(x.nom), x.id === ent ? 'ouverte' : 'ouvrir', ` data-ent="${ui.esc(x.id)}"`)).join('')}</div>` : '';
     let corps;
     if (!d) corps = '<p class="charge">Lecture des relevés et des papiers…</p>';
@@ -24,7 +24,9 @@
       const vue = racine.ComptaVues && racine.ComptaVues[VUES[onglet]];
       try { corps = vue ? vue(e, d, ui) : '<p class="charge">Écran en préparation.</p>'; } catch (err) { corps = `<p class="err">Écran indisponible : ${ui.esc(err.message)}</p>`; }
     }
-    return `<div class="tel">${haut}${liste}<div class="main">${corps}</div>${ui.tabs(onglet)}</div>`;
+    const quand = d && d.copie && !isNaN(new Date(d.copie).getTime()) ? new Date(d.copie).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(' ', ' à ') : '';
+    const bandeau = quand ? `<p class="copie">Chiffres de la lecture du ${ui.esc(quand)}${d._enCours ? ' · mise à jour en cours…' : d._echec ? ` · mise à jour impossible : ${ui.esc(d._echec)}` : ''}</p>` : '';
+    return `<div class="tel">${haut}${liste}<div class="main">${bandeau}${corps}</div>${ui.tabs(onglet)}</div>`;
   }
 
   racine.ComptaPage = page;
@@ -36,7 +38,8 @@
   let entites = [], ent = q.get('e') || 'lmnp', onglet = Math.min(4, Math.max(0, Number(q.get('o')) || 0)), menu = false;
   const an = Number(q.get('an')) || new Date().getFullYear();
   const cache = {};
-  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] || null, an, menu); };
+  const photos = {}, photoVive = {}; // état des lieux de la 1re page (D53), location meublée seulement
+  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (ent === 'lmnp' ? { _enCours: true } : undefined) } : null, an, menu); };
   const url = () => history.replaceState(null, '', `?e=${encodeURIComponent(ent)}&o=${onglet}${q.get('an') ? '&an=' + an : ''}`);
 
   function connexion(msg) {
@@ -48,13 +51,51 @@
       if (r.ok) demarrer(); else connexion('Mot de passe incorrect.');
     };
   }
-  async function lire(s) {
+  // Ouverture rapide (D52) : la dernière lecture gardée sur le serveur s'affiche tout de suite, avec sa date ; la relecture
+  // en direct de OneDrive (souvent plus de 30 s) la remplace dès qu'elle arrive. Jamais une copie sans sa date.
+  const vivant = {};
+  async function lirePhoto(s) {
+    if (s !== 'lmnp' || photoVive[s]) return;
+    photoVive[s] = true;
+    const base = `/api/compta-etat?s=${encodeURIComponent(s)}&vue=photo${qa()}`;
+    try {
+      if (!photos[s]) { const rc = await fetch(base + '&copie=1', { credentials: 'same-origin' }); const jc = rc.ok ? await rc.json().catch(() => null) : null; if (jc && !jc.copieAbsente && jc.copie && !photos[s]) { photos[s] = { ...jc, _enCours: true }; if (s === ent) montrer(); } }
+      const r = await fetch(base, { credentials: 'same-origin' });
+      const j = await r.json().catch(() => null);
+      if (r.ok && j && !(j.biensErreur && photos[s] && photos[s].biens)) photos[s] = j; else { photoVive[s] = false; if (photos[s]) photos[s] = { ...photos[s], _enCours: false, _echec: true }; else photos[s] = { biensErreur: (j && (j.erreur || j.message)) || `Erreur ${r.status}` }; }
+    } catch { photoVive[s] = false; if (!photos[s]) photos[s] = { biensErreur: 'réseau indisponible' }; }
+    if (s === ent) montrer();
+  }
+  const qa = () => (q.get('an') ? '&an=' + an : '');
+  async function copie(s) {
     if (cache[s]) return;
-    montrer();
-    const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}${q.get('an') ? '&an=' + an : ''}`, { credentials: 'same-origin' });
+    const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&copie=1${qa()}`, { credentials: 'same-origin' });
     if (r.status === 401) { connexion(); throw new Error('connexion'); }
-    const j = await r.json().catch(() => ({ erreur: `Erreur ${r.status}` }));
-    cache[s] = r.ok ? j : { erreur: j.erreur || j.message || `Erreur ${r.status}` };
+    const j = await r.json().catch(() => null);
+    if (r.ok && j && !j.copieAbsente && !j.erreur && j.copie && !isNaN(new Date(j.copie).getTime()) && !cache[s]) cache[s] = { ...j, _enCours: true };
+  }
+  async function relire(s) {
+    if (vivant[s]) return;
+    vivant[s] = true;
+    try {
+      const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}${qa()}`, { credentials: 'same-origin' });
+      if (r.status === 401) { vivant[s] = false; connexion(); return; }
+      const j = await r.json().catch(() => ({ erreur: `Erreur ${r.status}` }));
+      if (r.ok) cache[s] = j;
+      else if (cache[s] && cache[s].copie) cache[s] = { ...cache[s], _enCours: false, _echec: j.erreur || j.message || `Erreur ${r.status}` };
+      else cache[s] = { erreur: j.erreur || j.message || `Erreur ${r.status}` };
+      if (!r.ok) vivant[s] = false; // relecture en échec (ex. délai dépassé) : relancée au prochain choix de l'entité
+    } catch (e) {
+      vivant[s] = false; // réseau coupé : on pourra relire
+      cache[s] = cache[s] && cache[s].copie ? { ...cache[s], _enCours: false, _echec: 'réseau indisponible' } : { erreur: 'réseau indisponible' };
+    }
+    if (s === ent) montrer();
+  }
+  async function lire(s) {
+    lirePhoto(s);
+    if (!cache[s]) { montrer(); try { await copie(s); } catch (e) { if (e.message === 'connexion') throw e; } }
+    if (cache[s] && cache[s].copie) { montrer(); relire(s); return; } // copie à l'écran, relecture derrière
+    await relire(s);
   }
   async function demarrer() {
     try {
@@ -63,10 +104,13 @@
       entites = (await r.json()).entites || [];
       if (!entites.some((x) => x.id === ent)) ent = entites[0] ? entites[0].id : 'lmnp';
       await lire(ent); montrer();
+      for (const x of entites) if (x.id !== ent) copie(x.id).catch(() => {}); // changer d'entité : la copie est déjà là
     } catch (e) { if (e.message !== 'connexion') app.innerHTML = `<p class="err">Écran indisponible : ${ui.esc(e.message)}</p>`; }
   }
   app.addEventListener('click', async (ev) => {
     const t = /** @type {HTMLElement} */ (ev.target);
+    const lp = t.closest('a[href="/pieces"]'); // lien sans entité (ancien) : complété au clic
+    if (lp) { ev.preventDefault(); location.href = `/pieces?domaine=${encodeURIComponent(ent)}`; return; }
     const o = t.closest('[data-onglet]'), m = t.closest('[data-action="menu"]'), x = t.closest('[data-ent]'), a = t.closest('[data-action]');
     if (o) { onglet = Number(o.getAttribute('data-onglet')); menu = false; url(); montrer(); window.scrollTo(0, 0); return; }
     if (m) { menu = !menu; montrer(); return; }
@@ -74,7 +118,7 @@
     if (a) {
       const act = a.getAttribute('data-action');
       if (act === 'deposer' || act === 'scanner') location.href = '/'; // dépôt existant : bouton « + » de l'accueil (photo, fichier)
-      else if (act === 'pieces') location.href = '/pieces';
+      else if (act === 'pieces') location.href = `/pieces?domaine=${encodeURIComponent(ent)}`; // pièces de l'entité ouverte (sinon /pieces montre la location meublée)
       else if (act === 'ancien') location.href = ent === 'lmnp' ? '/lmnp' : ent === 'perso' ? '/perso' : `/gestion?s=${encodeURIComponent(ent)}`;
     }
   });

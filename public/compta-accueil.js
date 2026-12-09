@@ -5,8 +5,72 @@
   const nb = (v) => (Array.isArray(v) ? v.length : typeof v === 'number' && isFinite(v) ? v : null);
   const pl = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
 
+  const eurC = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '— (à vérifier)'); // montants du registre en centimes
+
+  /**
+   * État des lieux (D53, demande de Franck du 09/12 12 h 35) : l'économie de chaque appartement (registre de la location
+   * meublée, d._photo), où en est le bilan de l'année (d), les prochaines échéances (dates limite de d, rendez-vous Outlook).
+   * Rien d'inventé : une source absente est écrite « incomplet » avec sa raison.
+   */
+  function etatDesLieux(ent, d, ui) {
+    const p = d._photo || {}, b = d.banque || {}, t = d.total || {}, C = ui.COUL;
+    const an = p.an || d.annee || '';
+    let h = `<div class="ext" style="margin-bottom:6px"><div class="t" style="font-size:22px;font-weight:700">Année ${ui.esc(an)}</div>${p.close ? '<span class="tagg" style="margin-left:10px">Année close · chiffres finalisés</span>' : ''}</div>`;
+    if (p.close) h += `<p class="copie">${p.figee && p.copie ? `Chiffres gardés depuis la lecture du ${ui.esc(ui.dateFr(p.copie))} : ils ne sont plus relus.` : 'Chiffres de l’année close.'} Rien ne se modifie ici ; une erreur se corrige seulement par une rectification avec son motif.</p>`;
+
+    // 1. L'économie de chaque appartement.
+    h += ui.H('Mes appartements', p.lu_le ? `registre lu le ${ui.esc(ui.jm(p.lu_le))}` : '');
+    if (Array.isArray(p.biens) && p.biens.length) {
+      h += '<div class="biens">' + p.biens.map((x) => {
+        const lu = typeof x.recettes === 'number' && typeof x.charges === 'number', reste = lu ? x.recettes - x.charges : 0;
+        return `<div class="card pad"><div class="t">${ui.esc(x.nom)}</div>`
+          + `<div class="mt"><div class="s">Loyers reçus</div><div class="amt" style="color:#2E9E62">${typeof x.recettes === 'number' ? '+' : ''}${eurC(ui, x.recettes)}</div></div>`
+          + `<div class="mt"><div class="s">Dépenses déductibles</div><div class="amt">${typeof x.charges === 'number' ? '−' : ''}${eurC(ui, x.charges)}</div></div>`
+          + (typeof x.amort === 'number' ? `<div class="mt"><div class="s">Amortissements</div><div class="amt" style="color:#6B7280">−${eurC(ui, x.amort)}</div></div>` : '')
+          + `<div class="mt"><div class="s"><b>Loyers − dépenses déductibles</b></div><div class="amt" style="color:${!lu ? '#6B7280' : reste >= 0 ? '#1F2937' : '#B3442B'}">${!lu ? '— (à vérifier)' : (reste >= 0 ? '+' : '−') + eurC(ui, Math.abs(reste))}</div></div>`
+          + '<div class="s" style="margin-top:6px">Hors achats à amortir et dépenses encore manquantes (registre).</div></div>';
+      }).join('') + '</div>';
+      const alerte = [p.sourcesNonLues && p.sourcesNonLues.length ? `${p.sourcesNonLues.length} source${p.sourcesNonLues.length > 1 ? 's' : ''} non lue${p.sourcesNonLues.length > 1 ? 's' : ''} : incomplet` : '', p.erreursRegistre ? `${p.erreursRegistre} ligne${p.erreursRegistre > 1 ? 's' : ''} illisible${p.erreursRegistre > 1 ? 's' : ''} dans le registre : à vérifier` : ''].filter(Boolean).join(' · ');
+      if (alerte) h += `<p class="copie" style="color:#9A6212">${alerte}</p>`;
+      if (p.copie && !p.figee) h += `<p class="copie">Appartements et rendez-vous de la lecture du ${ui.esc(ui.dateFr(p.copie))}${p._enCours ? ' · mise à jour en cours…' : p._echec ? ' · mise à jour impossible' : ''}</p>`;
+    } else if (p.biensErreur) h += `<div class="card pad"><div class="s">Incomplet : ${ui.esc(p.biensErreur)}</div></div>`;
+    else h += '<div class="card pad"><div class="s">Lecture du registre en cours…</div></div>';
+
+    // 2. Où en est le bilan.
+    const ok = nb(t.ok), manque = nb(t.manque) != null ? nb(t.manque) : nb(d.manquants);
+    const aj = nb(b.aJustifier) != null ? nb(b.aJustifier) : nb((b.parStatut || {})['à justifier']);
+    const cm = Array.isArray(b.comptesManquants) ? b.comptesManquants.length : null;
+    h += ui.H(`Bilan ${ui.esc(an)}`, p.close ? 'année close' : 'en cours');
+    const lignes = [];
+    if (ok != null && manque != null) {
+      const intr = nb(t.introuvable) || 0, av = nb(t.a_verifier) || 0; // lus tels quels dans etat_lmnp (année close : les manquants y deviennent introuvables)
+      const det = [av ? `${av} à vérifier` : '', intr ? `${intr} introuvable${intr > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+      lignes.push(`<div class="pad"><div class="t">${ok} papiers reçus · ${manque} manquant${manque > 1 ? 's' : ''} à ce jour</div>${det ? `<div class="s">${det}</div>` : ''}<div class="sbar" style="margin-top:8px"><span style="flex:${ok};background:#2E9E62"></span><span style="flex:${av};background:#6B7280"></span><span style="flex:${manque + intr};background:#E3A33B"></span></div></div>`);
+    }
+    if (cm) lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', `Relevés manquants sur ${pl(cm, 'compte', 'comptes')}`, 'à déposer', ' data-onglet="1"'));
+    if (aj) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `${pl(aj, 'dépense à justifier', 'dépenses à justifier')}`, 'lignes du relevé sans papier', ' data-onglet="1"'));
+    if (b.etat) lignes.push(ui.row(C.gris[0], C.gris[1], 'search', `Vérification de l’année : ${ui.esc(b.etat)}`, 'détail dans Bilan', ' data-onglet="4"'));
+    h += `<div class="card">${lignes.join('') || '<div class="pad"><div class="s">État du bilan non reçu : à vérifier.</div></div>'}</div>`;
+
+    // 3. Prochaines échéances : dates limite de d et rendez-vous de l'agenda.
+    const maint = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).replace(' ', 'T'), auj = maint.slice(0, 10); // heure de Paris, maintenant
+    const rdv = (Array.isArray(p.rdv) ? p.rdv : []).filter((r) => r && r.debut && (String(r.debut).length > 10 && !r.journee ? String(r.debut).slice(0, 16) >= maint.slice(0, 16) : String(r.debut).slice(0, 10) >= auj));
+    const E = racine.ComptaVues.echeances ? racine.ComptaVues.echeances(d, ui) : [];
+    const retard = E.filter((x) => x.date.slice(0, 10) < auj), avenir = E.filter((x) => x.date.slice(0, 10) >= auj).slice(0, 3);
+    const ech = [];
+    if (retard.length) ech.push(ui.row(C.rouge[0], C.rouge[1], 'cal', `${pl(retard.length, 'papier en retard', 'papiers en retard')}`, `date limite dépassée · le plus ancien : ${ui.esc(ui.dateFr(retard[0].date))}`, ' data-onglet="3"'));
+    for (const x of avenir) ech.push(ui.row(C.bleu[0], C.bleu[1], 'cal', x.t, `date limite : ${ui.esc(ui.dateFr(x.date))}`, ' data-onglet="3"'));
+    if (rdv.length) for (const r of rdv) ech.push(ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `${ui.esc(ui.dateFr(r.debut))}${r.journee ? ' · toute la journée' : String(r.debut).length > 10 ? ' à ' + ui.esc(String(r.debut).slice(11, 16)) : ''}${r.lieu ? ' · ' + ui.esc(r.lieu) : ''}`));
+    else if (p.agenda && p.agenda !== 'ok') ech.push(`<div class="pad"><div class="s">Agenda Outlook non lu : rendez-vous à vérifier.</div></div>`);
+    else if (p.agenda === 'ok' && p.copie && !p.figee) ech.push('<div class="pad"><div class="s">Rendez-vous : relecture de l’agenda en cours ou impossible, à vérifier.</div></div>');
+    else if (p.agenda === 'ok') ech.push('<div class="pad"><div class="s">Aucun rendez-vous dans les 60 prochains jours.</div></div>');
+    h += ui.H('Prochaines échéances') + `<div class="card">${ech.join('') || '<div class="pad"><div class="s">Aucune date limite lue.</div></div>'}</div>`;
+    return h + (p.close ? '' : ui.pills());
+  }
+
   racine.ComptaVues.accueil = function (ent, d, ui) {
     d = d || {};
+    if (d._photo) return etatDesLieux(ent, d, ui);
     const b = d.banque || {};
     const t = d.total || {};
     const an = d.annee ? ' ' + ui.esc(d.annee) : '';
@@ -19,7 +83,7 @@
     if (b.etat || b.bloquant != null || manque != null) {
       const bloque = b.bloquant === true || /impossible|bloquant/i.test(String(b.etat || ''));
       const reste = (manque || 0) + (aJustifier || 0) > 0;
-      const tag = bloque ? '<span class="tagr">Pas encore prête</span>' : reste ? '<span class="tago">À compléter</span>' : '<span class="tago">À vérifier</span>';
+      const tag = bloque ? `<span class="tagr">${ent && ent.id === 'lmnp' ? 'Pas encore prête' : 'Pas encore prêts'}</span>` : reste ? '<span class="tago">À compléter</span>' : '<span class="tago">À vérifier</span>';
       const titre = (ent && ent.id === 'lmnp' ? 'Déclaration' : 'Comptes') + an;
       const sous = b.etat ? `Contrôle des relevés : ${ui.esc(b.etat)}` : reste ? 'Des papiers ou des lignes restent à fournir' : 'État de la déclaration pas lu : à vérifier';
       carte = `<div class="card" style="display:flex;align-items:center;padding:16px"><div><span>${tag}</span><div class="t" style="margin-top:8px">${titre}</div><div class="s">${sous}</div></div><span class="btn" data-onglet="1">Voir</span></div>`;
