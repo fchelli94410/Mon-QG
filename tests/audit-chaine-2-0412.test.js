@@ -318,7 +318,7 @@ test('famille : panne injectée à chaque point d’entrée → rien marqué fai
     assert.match(src, /suivreDocumentsDossiers\(fiches\)\.then\(\(\) => true\)\.catch\(\(e\) => \{ console\.warn\('fiches documents', e\.message\); return false; \}\)/, 'fiches documents ratées : gardées pour le passage suivant');
     assert.match(src, /if \(\(await verifierDocumentsDossiers\(chercherFichiers, L\.etat, \{ budget: 20 \}\)\)\.tourFini\) L\.etat\.docsLe = debut;/, 'documents attendus : noté fait après le tour complet (audit 3)');
     assert.match(src, /rates\.set\(m\.id, \+new Date\(m\.receivedDateTime\)\); const k = moves\.findIndex/, 'tâche du mail pas créée : mail gardé');
-    assert.match(src, /L\.etat\.classeJusqua = rates\.size \? new Date\(Math\.min\(\.\.\.rates\.values\(\)\) - 1\)\.toISOString\(\)/, 'curseur des mails classés : avant le mail raté');
+    assert.match(src, /const bornes = \[\.\.\.\[\.\.\.rates\.values\(\)\]\.map\(\(t\) => t - 1\), \.\.\.\(c\.jusqua \? \[Date\.parse\(c\.jusqua\)\] : \[\]\)\];\s*L\.etat\.classeJusqua = bornes\.length \? new Date\(Math\.min\(\.\.\.bornes\)\)\.toISOString\(\)/, 'curseur des mails classés : avant le mail raté (MAI4 : ou avant le 1er mail pas encore lu par le secours)');
     assert.match(lire('api/_souvenirs.js'), /refsDeFiche\(l\.meta\.notion_id\)\.catch\(\(\) => null\); if \(r !== null\) l\.refs = r;/, 'références de fiche illisibles : pas effacées');
     assert.match(lire('api/_tri_envois.js'), /if \(bloquants\.length\) return \{ ajoutees, recues, relancees, \.\.\.misDeCote, erreur:/, 'attente pas créée : curseur des envois inchangé (sauf envoi mis de côté, audit 3)');
   });
