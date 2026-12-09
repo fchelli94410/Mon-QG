@@ -12,6 +12,7 @@ import { estMonNom, PRENOM } from '../_config.js';
 import { vueAccueil, manqueAccueil } from './accueilVue.js';
 import { lienAOuvrir } from './lienQuestion.js';
 import { lectureCoeur as lectureCoeurSync } from './copieNotion.js';
+import { evenementParis, heureParis } from './rdvJour.js';
 import { tableau, programme, maJournee, codeOrdre, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
 // Synchronisation de transition avec Notion, en arrière-plan, au plus une fois toutes les 10 minutes par serveur.
@@ -69,16 +70,7 @@ export async function rendezVous(debut, fin) {
     if (!at) return { evenements: [], agenda: 'absent' };
     const r = await getMsEvents(at, `${debut}T00:00:00${decalage(debut)}`, `${fin}T23:59:59${decalage(fin)}`);
     if (!r.events) return { evenements: [], agenda: 'erreur' };
-    const evenements = r.events.map((e) => ({
-      id: e.id,
-      titre: e.title,
-      // l'heure affichée est celle de Paris
-      debut: e.date && e.date.start && e.date.start.length > 10 ? heureParis(e.date.start) : (e.date && e.date.start) || '',
-      fin: e.date && e.date.end && e.date.end.length > 10 ? heureParis(e.date.end) : null,
-      journee: !!(e.date && e.date.start && e.date.start.length <= 10),
-      lieu: e.lieu || null // lot 4 : écran Agenda (lecture seule)
-    }));
-    return { evenements, agenda: 'ok' };
+    return { evenements: r.events.map(evenementParis), agenda: 'ok' };
   } catch {
     return { evenements: [], agenda: 'erreur' };
   }
@@ -91,12 +83,7 @@ export function decalage(jour) {
   return `${h >= 0 ? '+' : '-'}${String(Math.abs(h)).padStart(2, '0')}:00`;
 }
 
-export function heureParis(iso) {
-  const d = new Date(iso);
-  const j = jourParis(d);
-  const h = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
-  return `${j}T${h}`;
-}
+export { heureParis, evenementParis } from './rdvJour.js'; // AGE3 (C92) : sortis vers rdvJour.js (une seule règle des jours d'un rendez-vous)
 
 async function donnees(c) {
   const [taches, relances, questions] = await Promise.all([

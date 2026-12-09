@@ -8,6 +8,7 @@
 // Style Things 3 / Fantastical : filets fins, texte courant 19 pt, rien en gros sauf le titre de page.
 // Rendu pur (tests sans navigateur) ; les échanges passent par jour.js (charger) : brancherAgenda reçoit ses outils.
 import { esc, ic, ligneTache, alertesDe, luLeTexte, doux, colonneDroite } from './accueil.js?v=14';
+import { appareil, uaNavigateur, REPLI_IPHONE, REPLI_AGENDA_BUREAU } from './appareil.js?v=1'; // AGE3 : même choix iPhone / ordinateur que les mails (MAI1)
 import { departBord } from './bord.js?v=1'; // relecture C80 (M2) : un geste parti de la bande du bord gauche est le retour, pas un changement de semaine
 
 /** La semaine ou la date demandée (gardée ici, lue par jour.js pour construire l'adresse de la vue). */
@@ -20,12 +21,16 @@ const pluriel = (n, mot) => `${n} ${mot}${n > 1 && !mot.endsWith('s') ? 's' : ''
 const hh = (h) => { const [a, b] = String(h).split(':'); return `${a.padStart(2, '0')}:${b}`; };
 /** « 45 min », « 1 h », « 1 h 30 » ; rien si inconnue. */
 export const dureeLisible = (m) => (m == null || m <= 0 ? '' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`);
-const ua = () => (typeof navigator === 'undefined' ? '' : navigator.userAgent + (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 ? ' iPad' : ''));
-const iOS = (u) => /iPhone|iPad|iPod/.test(u);
-/** Le lien qui ouvre le rendez-vous hors de Mon QG (G17) : Calendrier sur l'iPhone, Outlook du bureau sur l'ordinateur ; sinon rien. */
+const ua = uaNavigateur;
+/**
+ * Le lien qui ouvre le rendez-vous hors de Mon QG (AGE3, G17) : iPhone = Calendrier à l'heure du rendez-vous (calshow:), sinon
+ * l'appli Outlook ; ordinateur = Outlook du bureau sur le rendez-vous (outlook:EntryID), sinon le gros bouton « Ouvrir Outlook »
+ * sur le calendrier. Jamais Outlook web (MAI1). Autre appareil : rien.
+ */
 export function lienExterne(e, u = ua()) {
-  if (iOS(u)) return e.calendrier ? { href: e.calendrier, texte: 'Ouvrir dans Calendrier' } : null;
-  if (/Windows|Macintosh/.test(u) && !/Android/.test(u)) return e.bureau ? { href: e.bureau, texte: 'Ouvrir dans Outlook' } : null;
+  const a = appareil(u);
+  if (a === 'iphone') return e.calendrier ? { href: e.calendrier, texte: 'Ouvrir dans Calendrier' } : { href: REPLI_IPHONE, texte: 'Ouvrir Outlook' };
+  if (a === 'bureau') return e.bureau ? { href: e.bureau, texte: 'Ouvrir dans Outlook' } : { href: REPLI_AGENDA_BUREAU, texte: 'Ouvrir Outlook' };
   return null;
 }
 

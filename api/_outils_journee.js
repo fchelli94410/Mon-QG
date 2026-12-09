@@ -6,6 +6,7 @@ import {
   contexteRdv, avertirSources, ECHEANCE_PARAM, avecEcheance, MAIL_PARAM, avecMail, parisDate, findProject, journalDs, rdvParTitre, rdvOutlookFait, sansNotion, lectureCoeur
 } from './_outils_aides.js';
 import { echeances } from './_calendrier.js';
+import { rdvTouche, evenementParis } from './_coeur/rdvJour.js'; // AGE3 (C92) : mêmes rendez-vous du jour que l'accueil et la page Agenda
 import { CALENDRIER, PERSO, PRENOM } from './_config.js';
 // 05/12 (faille A12) : dates limites fiscales en retard ou à moins de 30 jours, rappelées chaque jour
 const echeancesFiscales = (day) => echeances(CALENDRIER, day, { perso: PERSO }).aRappeler;
@@ -90,7 +91,7 @@ export const OUTILS = [
         const fin = new Date(day + 'T00:00:00Z'); fin.setUTCHours(fin.getUTCHours() + 38);
         const r = at ? await getMsEvents(at, debut.toISOString(), fin.toISOString()) : { error: 'Outlook non connecté' };
         // 18/11 (chrono) : le contexte des rendez-vous se prépare pendant la lecture de Notion (avant : après, à la suite)
-        const duJour = r.events ? r.events.filter((e) => (String(e.date.start).length > 10 ? dayParis(new Date(e.date.start)) : e.date.start) === day) : [];
+        const duJour = r.events ? r.events.filter((e) => rdvTouche(evenementParis(e), day)) : [];
         const ctx = r.events ? await contexteRdv(at, duJour.slice(0, 6)).catch((e) => ({ _erreur: e.message })) : {};
         return { r, duJour, ctx };
       })();
