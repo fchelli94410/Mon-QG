@@ -7,7 +7,7 @@
 // « Annuler » est touché. Proposée une fois par mois : au bout de la journée (« Journée finie », tout est fait) ou par le lien
 // de la page ; « Pas maintenant » la repousse de 3 jours. Mémoire de l'appareil : qg_idees { fait, revient, propose }.
 // Rendu pur (tests sans navigateur) ; les échanges passent par les outils de jour.js.
-import { esc, chiffre } from './accueil.js?v=10';
+import { esc, chiffre } from './accueil.js?v=11';
 import { ic, tete6, pied6, squelette6 } from './reponses.js?v=1';
 
 const CLE = 'qg_idees';

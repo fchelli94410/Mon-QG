@@ -3,7 +3,7 @@
 // Sombre), contraste, taille du texte (100, 150, 200 %), animations, délai pour annuler (4, 8 ou 12 s) et son à la validation.
 // Chaque réglage change l'écran tout de suite et reste après la réouverture. Mémoire effacée = valeurs par défaut
 // (Auto, contraste normal, 100 %, animations normales, 4 s, son oui). Rendu pur (tests sans navigateur).
-import { esc, ic, tailleCran } from './accueil.js?v=10';
+import { esc, ic, tailleCran } from './accueil.js?v=11';
 import { tete6, pied6 } from './reponses.js?v=1';
 
 const CLE = 'qg_reglages';

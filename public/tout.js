@@ -4,7 +4,7 @@
 // semaine (rangés par date, C29), puis « Ailleurs » : Un jour, Idées (lien, ECR5), Fait seul, Parler avec Siri (ORA2, C39).
 // Une donnée illisible s'écrit « ? » (jamais un faux 0) ; Idées sans nombre si Notion n'a pas répondu à temps (Q2).
 // Rendu pur (lu par les tests sans navigateur). Les gestes viennent de brancherAccueil (public/accueil.js) et de jour.js.
-import { esc, ic, etoile, pastille, chiffre, ligneTache, alertesDe, luLeTexte } from './accueil.js?v=10';
+import { esc, ic, etoile, pastille, chiffre, ligneTache, alertesDe, luLeTexte } from './accueil.js?v=11';
 
 // lot 7 : roue des réglages (même trait que les icônes de la maquette v4)
 const REGLAGE = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.75v2.5M12 18.75v2.5M4.75 12h-2M21.25 12h-2M6.4 6.4 4.95 4.95M19.05 19.05 17.6 17.6M6.4 17.6l-1.45 1.45M19.05 4.95 17.6 6.4"/></svg>';

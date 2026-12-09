@@ -6,7 +6,7 @@
 // « Je ne comprends pas la question » (QUE4). Un seul appui compte ; la réponse part par l'action « repondre » du cœur.
 // Téléphone : page entière par-dessus l'accueil ; dès 1000 px : colonne de droite (ECR19). Échap ferme, le focus revient.
 // Rendu pur pour les tests (pageQuestion) ; les échanges passent par les outils de jour.js.
-import { esc, ic, doux } from './accueil.js?v=10';
+import { esc, ic, doux } from './accueil.js?v=11';
 
 const ICONES = {
   personne: '<circle cx="12" cy="8.5" r="3.75"/><path d="M5 19.5c1.2-3.3 3.8-5 7-5s5.8 1.7 7 5"/>',
