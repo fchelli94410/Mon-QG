@@ -1,4 +1,4 @@
-# Mon QG organisation (agenda) — plan de tests et de recette (étape 5 sur 10)
+# Mon QG organisation (agenda) — plan de tests et de recette (étape 5 sur 10)existant (DC10, 09/12) |existant (DC10, 09/12) |existant (DC10, 09/12) |existant (DC10, 09/12) |existant (DC10, 09/12) |existant (DC10, 09/12) |existant (DC10, 09/12) |existant (DC10, 09/12) |existant (DC10, 09/12) |existant (DC10, 09/12) |existant (DC10, 09/12) |
 
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|

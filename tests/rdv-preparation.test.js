@@ -55,6 +55,23 @@ function fauxGraph(evenements, { conflits = 0, refus = 0 } = {}) {
   };
   return { lire, evs, appels, patchs: () => appels.filter((x) => x.m === 'PATCH') };
 }
+/** Bloc en texte relu : paragraphes { titre, valeur } (titre seul sur sa ligne, valeur dessous, ligne vide entre deux) et
+ *  sources groupées à la fin sous « Sources : », une ligne par rubrique, plus sous chaque rubrique (demande du 09/12). */
+const lireBloc = (c) => {
+  const l = c.slice(c.indexOf(DEBUT) + DEBUT.length, c.indexOf(FIN)).split('\n').slice(1); // la fin de la ligne du repère
+  const k = l.indexOf('Sources :');
+  assert.ok(k > 0, 'sources groupées sous « Sources : »');
+  const rubriques = [];
+  for (let i = 0; i + 2 < k; i += 3) {
+    assert.equal(l[i], '', 'ligne vide avant chaque rubrique');
+    assert.ok(l[i + 1] && l[i + 2], 'titre seul sur sa ligne, valeur dessous');
+    rubriques.push({ titre: l[i + 1], valeur: l[i + 2] });
+  }
+  assert.equal(l[k - 1], '', 'ligne vide avant « Sources : »');
+  const sources = l.slice(k + 1).filter(Boolean).map((x) => { const j = x.indexOf(' : '); return { titre: x.slice(0, j), source: x.slice(j + 3) }; });
+  assert.deepEqual(sources.map((x) => x.titre), rubriques.map((x) => x.titre), 'une ligne de source par rubrique, dans le même ordre');
+  return { rubriques, sources };
+};
 const passage = (g, base, o = {}) => passagePreparation({ base, jeton: async () => 'jeton', lire: g.lire, maintenant: o.maintenant || T0,
   chercherSources: o.sources || (async () => []), relever: o.relever ?? null });
 
@@ -68,8 +85,8 @@ test('AGE6 et AGE11 : 5 rendez-vous de J à J+7 : un bloc à la fin des notes, c
     const c = g.evs.get(e.id).body.content;
     assert.ok(c.startsWith(e.body.content), 'texte de l’utilisateur gardé devant');
     assert.ok(c.trimEnd().endsWith(FIN), 'bloc à la fin');
-    const l = c.slice(c.indexOf(DEBUT) + DEBUT.length, c.indexOf(FIN)).split('\n').filter(Boolean);
-    assert.ok(l.length >= 3 && l.every((x) => /\([^)]+\)$/.test(x)), 'chaque rubrique porte sa source : ' + l.join(' | '));
+    const b = lireBloc(c);
+    assert.ok(b.rubriques.length >= 3 && b.sources.every((x) => x.source.length > 3), 'chaque rubrique a sa source (à la fin)');
   }
   assert.equal(g.evs.get('loin').body.content, '', 'hors des 8 jours : rien');
   assert.ok(!g.appels.some((a) => a.url.includes('loin')), 'hors des 8 jours : pas même lu');
@@ -138,17 +155,23 @@ test('AGE8 et AGE10 : rien sans source ; le cas du dentiste : 8 rubriques ; une 
   ] });
   await passage(g, baseMemoire(), { sources: async () => sources, relever });
   const c = g.evs.get('dent').body.content;
-  const l = c.slice(c.indexOf(DEBUT) + DEBUT.length, c.indexOf(FIN)).split('\n').filter(Boolean);
-  assert.deepEqual(l.map((x) => x.split(' : ')[0]), ['Lieu', 'Adresse', 'Trajet', 'Téléphone', 'Dernier rendez-vous', 'Dernier échange', 'Papiers à apporter', 'Mutuelle']);
+  const b = lireBloc(c);
+  assert.deepEqual(b.rubriques.map((x) => x.titre), ['Lieu', 'Adresse', 'Trajet', 'Téléphone', 'Dernier rendez-vous', 'Dernier échange', 'Papiers à apporter', 'Mutuelle']);
   assert.doesNotMatch(c, /4567/);
   // chaque information écrite se retrouve dans sa source (lieu, agenda, mail, document)
   const tout = JSON.stringify(ADR) + sources.map((s) => s.titre + ' ' + s.texte).join(' ');
   for (const x of ['Cabinet du Parc', '12 rue des Lilas', '01 23 45 67 89', 'Confirmation de votre rendez-vous', 'carte Vitale', 'adhérent n° 000123']) {
     assert.ok(c.includes(x) && tout.includes(x), x);
   }
-  assert.match(c, /Dernier rendez-vous : mercredi 3 juin 2026 \(agenda Outlook\)/);
-  assert.match(c, /\(mail reçu le 02\/12\/2026\)/);
-  assert.match(c, /\(document « Carte mutuelle »\)/);
+  const de = (t) => b.rubriques.find((x) => x.titre === t), src = (t) => (b.sources.find((x) => x.titre === t) || {}).source;
+  assert.equal(de('Dernier rendez-vous').valeur, 'mercredi 3 juin 2026');
+  assert.equal(src('Dernier rendez-vous'), 'agenda Outlook');
+  assert.equal(src('Dernier échange'), 'mail reçu le 02/12/2026');
+  assert.equal(src('Mutuelle'), 'document « Carte mutuelle »');
+  assert.match(de('Trajet').valeur, /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=\S+$/, 'trajet = le lien seul');
+  assert.ok(c.includes(DEBUT + '\n\nLieu\nCabinet du Parc\n\nAdresse\n12 rue des Lilas, 75011 Paris\n\nTrajet\nhttps://'),
+    'titre seul sur sa ligne, valeur dessous, ligne vide entre rubriques');
+  assert.ok(c.includes('\n\nSources :\nLieu : lieu du rendez-vous\nAdresse : lieu du rendez-vous\n'), 'sources groupées à la fin');
   // rendez-vous où rien d'utile n'existe : 0 rubrique
   assert.deepEqual(rubriquesDe(ev({ subject: 'Rien', location: null }), {}), []);
 });

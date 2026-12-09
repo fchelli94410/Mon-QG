@@ -64,13 +64,22 @@ export function trouverBloc(contenu) {
 }
 
 /** @typedef {{ titre: string, texte: string, source: string, lien?: string }} Rubrique */
-/** Lignes du bloc, chacune avec sa source (AGE11). @param {Rubrique[]} rubriques */
-export const lignes = (rubriques) => rubriques.map((r) => `${r.titre} : ${r.texte} (${r.source})`);
+// Mise en page demandée par l'utilisateur le 09/12 (« pas lisible ») : une rubrique par paragraphe, titre seul sur sa ligne,
+// valeur dessous, ligne vide entre deux rubriques ; les sources regroupées à la fin sous « Sources : », une ligne par
+// rubrique (AGE11 : chaque rubrique garde sa source). Trajet : le lien seul, jamais de durée (AGE9).
+/**
+ * Lignes du bloc, repères non compris ('' = ligne vide). `ech` échappe le texte (HTML) ; `valeur` rend la valeur d'une rubrique.
+ * @param {Rubrique[]} rubriques @param {(s: string) => string} [ech] @param {(r: Rubrique) => string} [valeur]
+ */
+export const lignes = (rubriques, ech = (s) => s, valeur = (r) => ech(r.texte)) => [
+  ...rubriques.flatMap((r) => ['', ech(r.titre), valeur(r)]),
+  '', ech('Sources :'), ...rubriques.map((r) => ech(`${r.titre} : ${r.source}`)), ''
+];
 /** Bloc complet, repères compris, au format du corps. @param {Rubrique[]} rubriques @param {boolean} html */
 export function bloc(rubriques, html) {
   if (!html) return [DEBUT, ...lignes(rubriques), FIN].join('\n');
-  const l = rubriques.map((r) => `${echapper(r.titre)} : ${r.lien ? `<a href="${echapper(r.lien)}">${echapper(r.texte)}</a>` : echapper(r.texte)} (${echapper(r.source)})`);
-  return [echapper(DEBUT), ...l, echapper(FIN)].join('<br>');
+  const valeur = (/** @type {Rubrique} */ r) => (r.lien ? `<a href="${echapper(r.lien)}">${echapper(r.texte)}</a>` : echapper(r.texte));
+  return [echapper(DEBUT), ...lignes(rubriques, echapper, valeur), echapper(FIN)].join('<br>');
 }
 
 /**
