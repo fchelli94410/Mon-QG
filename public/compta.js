@@ -24,7 +24,9 @@
       const vue = racine.ComptaVues && racine.ComptaVues[VUES[onglet]];
       try { corps = vue ? vue(e, d, ui) : '<p class="charge">Écran en préparation.</p>'; } catch (err) { corps = `<p class="err">Écran indisponible : ${ui.esc(err.message)}</p>`; }
     }
-    return `<div class="tel">${haut}${liste}<div class="main">${corps}</div>${ui.tabs(onglet)}</div>`;
+    const quand = d && d.copie && !isNaN(new Date(d.copie).getTime()) ? new Date(d.copie).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(' ', ' à ') : '';
+    const bandeau = quand ? `<p class="copie">Chiffres de la lecture du ${ui.esc(quand)}${d._enCours ? ' · mise à jour en cours…' : d._echec ? ` · mise à jour impossible : ${ui.esc(d._echec)}` : ''}</p>` : '';
+    return `<div class="tel">${haut}${liste}<div class="main">${bandeau}${corps}</div>${ui.tabs(onglet)}</div>`;
   }
 
   racine.ComptaPage = page;
@@ -48,13 +50,37 @@
       if (r.ok) demarrer(); else connexion('Mot de passe incorrect.');
     };
   }
-  async function lire(s) {
+  // Ouverture rapide (D50) : la dernière lecture gardée sur le serveur s'affiche tout de suite, avec sa date ; la relecture
+  // en direct de OneDrive (souvent plus de 30 s) la remplace dès qu'elle arrive. Jamais une copie sans sa date.
+  const vivant = {};
+  const qa = () => (q.get('an') ? '&an=' + an : '');
+  async function copie(s) {
     if (cache[s]) return;
-    montrer();
-    const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}${q.get('an') ? '&an=' + an : ''}`, { credentials: 'same-origin' });
+    const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&copie=1${qa()}`, { credentials: 'same-origin' });
     if (r.status === 401) { connexion(); throw new Error('connexion'); }
-    const j = await r.json().catch(() => ({ erreur: `Erreur ${r.status}` }));
-    cache[s] = r.ok ? j : { erreur: j.erreur || j.message || `Erreur ${r.status}` };
+    const j = await r.json().catch(() => null);
+    if (r.ok && j && !j.copieAbsente && !j.erreur && !cache[s]) cache[s] = { ...j, _enCours: true };
+  }
+  async function relire(s) {
+    if (vivant[s]) return;
+    vivant[s] = true;
+    try {
+      const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}${qa()}`, { credentials: 'same-origin' });
+      if (r.status === 401) { vivant[s] = false; connexion(); return; }
+      const j = await r.json().catch(() => ({ erreur: `Erreur ${r.status}` }));
+      if (r.ok) cache[s] = j;
+      else if (cache[s] && cache[s].copie) cache[s] = { ...cache[s], _enCours: false, _echec: j.erreur || j.message || `Erreur ${r.status}` };
+      else cache[s] = { erreur: j.erreur || j.message || `Erreur ${r.status}` };
+    } catch (e) {
+      vivant[s] = false; // réseau coupé : on pourra relire
+      cache[s] = cache[s] && cache[s].copie ? { ...cache[s], _enCours: false, _echec: 'réseau indisponible' } : { erreur: 'réseau indisponible' };
+    }
+    if (s === ent) montrer();
+  }
+  async function lire(s) {
+    if (!cache[s]) { montrer(); try { await copie(s); } catch (e) { if (e.message === 'connexion') throw e; } }
+    if (cache[s] && cache[s].copie) { montrer(); relire(s); return; } // copie à l'écran, relecture derrière
+    await relire(s);
   }
   async function demarrer() {
     try {
@@ -63,6 +89,7 @@
       entites = (await r.json()).entites || [];
       if (!entites.some((x) => x.id === ent)) ent = entites[0] ? entites[0].id : 'lmnp';
       await lire(ent); montrer();
+      for (const x of entites) if (x.id !== ent) copie(x.id).catch(() => {}); // changer d'entité : la copie est déjà là
     } catch (e) { if (e.message !== 'connexion') app.innerHTML = `<p class="err">Écran indisponible : ${ui.esc(e.message)}</p>`; }
   }
   app.addEventListener('click', async (ev) => {
