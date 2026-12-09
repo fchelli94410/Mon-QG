@@ -306,10 +306,10 @@ test('MAI4 : op de dépôt (robot) puis tri lancé ; op inconnue de la demande r
   let tri = 0;
   const r = await opSecours('tri-secours-depot', { method: 'POST', body: { resultats: mails.map((m) => ({ id: hMail(m), type: 'info', question: '' })) } }, { base: b, trier: async () => { tri++; return { resume: 'Devis de Artisan' }; } });
   assert.deepEqual(r, { ok: true, gardes: 2, attendus: 2 }, 'réponse sans expéditeur ni objet'); assert.equal(tri, 1);
-  assert.match(readFileSync(new URL('../.github/workflows/tri-claude.yml', import.meta.url), 'utf8'), /jq -c '\{ok,gardes,attendus\}'/);
+  assert.match(readFileSync(new URL('../docs/robots-a-poser/tri-claude.yml', import.meta.url), 'utf8'), /jq -c '\{ok,gardes,attendus\}'/);
   const ops = readFileSync(new URL('../api/_home_ops.js', import.meta.url), 'utf8');
   assert.match(ops, /'tri-secours-liste', 'tri-secours-depot'/, 'actions dans une route existante (jeton GitHub vérifié)');
-  const wf = readFileSync(new URL('../.github/workflows/tri-claude.yml', import.meta.url), 'utf8');
+  const wf = readFileSync(new URL('../docs/robots-a-poser/tri-claude.yml', import.meta.url), 'utf8');
   assert.match(wf, /op=tri-secours-liste/); assert.match(wf, /op=tri-secours-depot/); assert.match(wf, /CLAUDE_CODE_OAUTH_TOKEN/);
 });
 
