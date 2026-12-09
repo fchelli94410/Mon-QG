@@ -41,7 +41,7 @@ test('lignes : le chevron ›, seulement quand la ligne mène quelque part', () 
   assert.doesNotMatch(ui.H('Titre', '3'), /<a\b/, 'un en-tête de section n’a pas l’air d’un lien');
 });
 
-test('ouverture rapide (D50) : la copie gardée s’affiche avec sa date et « mise à jour en cours »', () => {
+test('ouverture rapide (D51) : la copie gardée s’affiche avec sa date et « mise à jour en cours »', () => {
   const page = globalThis.ComptaPage;
   const ents = [{ id: 'a', nom: 'Entité A' }];
   const h = page(ents, 'a', 0, { copie: '2026-12-09T11:01:00Z', _enCours: true, banque: {} }, 2026, false);

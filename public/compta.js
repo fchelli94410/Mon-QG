@@ -50,7 +50,7 @@
       if (r.ok) demarrer(); else connexion('Mot de passe incorrect.');
     };
   }
-  // Ouverture rapide (D50) : la dernière lecture gardée sur le serveur s'affiche tout de suite, avec sa date ; la relecture
+  // Ouverture rapide (D51) : la dernière lecture gardée sur le serveur s'affiche tout de suite, avec sa date ; la relecture
   // en direct de OneDrive (souvent plus de 30 s) la remplace dès qu'elle arrive. Jamais une copie sans sa date.
   const vivant = {};
   const qa = () => (q.get('an') ? '&an=' + an : '');
