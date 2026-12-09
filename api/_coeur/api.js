@@ -258,11 +258,6 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     const [taches, relances, historique, questions] = await Promise.all([c.base.lire('qg_taches'), c.base.lire('qg_relances'), c.base.lire('qg_historique'), c.base.lire('qg_questions')]);
     return { aujourdhui: auj, ...metriques({ taches, relances, historique, questions }, auj) };
   }
-  if (vue === 'brief') {
-    const { fabriquerBrief } = await import('./brief.js');
-    const rv = await rendezVous(auj, ajouterJours(auj, 7));
-    return { aujourdhui: auj, agenda: rv.agenda, ...fabriquerBrief({ ...d, evenements: rv.evenements, questions: file }, auj) };
-  }
   if (vue === 'programme') {
     const p = programme(d, auj, params.periode || 'semaine');
     await (await import('./noublie.js')).avecNoublie(c.base, (p.groupes || []).flatMap((g) => g.cartes || [])); // ECR7
@@ -315,7 +310,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     rendez_vous: j.rendez_vous,
     rendez_vous_demain: rdvDemain,
     // 28/11 : ligne « Cette semaine » sous les compteurs (dates butoirs et rendez-vous des 7 jours, sans ceux de demain déjà affichés)
-    semaine: (await import('./brief.js')).semaineAVenir({ ...d, evenements: rv.evenements }, auj, { sansRdvDemain: true }).slice(0, 5).map((x) => x.court),
+    semaine: (await import('./semaine.js')).semaineAVenir({ ...d, evenements: rv.evenements }, auj, { sansRdvDemain: true }).slice(0, 5).map((x) => x.court),
     synchro,
     agenda: rv.agenda,
     reste: j.reste,

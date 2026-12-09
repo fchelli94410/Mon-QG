@@ -33,7 +33,7 @@ test('AGE4 : champ `semaine` de l’accueil (dates butoirs des 7 jours), sans fa
 // AGE4 (09/12, avant RET1) : la fonction de la ligne « Cette semaine » seule, sans le brief : dates butoirs et rendez-vous des
 // 7 jours, du plus proche au plus lointain ; rappels « ⏰ » et rendez-vous annulés écartés ; ceux de demain retirés pour l'accueil.
 test('AGE4 : semaineAVenir seule (échéances et rendez-vous des 7 jours, triés, sans rappel ni annulé, sans demain pour l’accueil)', async () => {
-  const { semaineAVenir } = await import('../api/_coeur/brief.js');
+  const { semaineAVenir } = await import('../api/_coeur/semaine.js');
   const auj = '2026-11-28';
   const d = {
     relances: [
@@ -60,4 +60,7 @@ test('AGE4 : semaineAVenir seule (échéances et rendez-vous des 7 jours, triés
   ]);
   assert.deepEqual(semaineAVenir(d, auj, { sansRdvDemain: true }).map((x) => x.court), ['Taxe inventée lundi 30/11', 'Salon inventé mercredi 2/12', 'Visite inventée vendredi 4/12 15h30']);
   assert.deepEqual(semaineAVenir({}, auj), [], 'rien à lire : liste vide');
+  // C81 : « Retiré : » (anciens doubles coupés par RET6) et « Annulé : » étaient gardés (\b après une lettre accentuée)
+  const annules = semaineAVenir({ evenements: [{ titre: 'Retiré : Tâche inventée', debut: '2026-11-30T10:00' }, { titre: 'Annulé : Réunion inventée', debut: '2026-12-01T11:00' }, { titre: 'ANNULÉ Visite', debut: '2026-12-01T12:00' }, { titre: 'Faites le plein', debut: '2026-12-01T13:00' }] }, auj);
+  assert.deepEqual(annules.map((x) => x.court), ['Faites le plein mardi 1/12 13h'], 'seul un titre qui commence par un autre mot reste');
 });
