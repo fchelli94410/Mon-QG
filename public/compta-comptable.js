@@ -1,9 +1,80 @@
 // Écran Compta, onglet « Bilan comptable » (D56, demande de Franck du 09/12/2026 13 h 20) : tout ce qui sert au bilan comptable
 // et aux impôts, en REPRENANT ce qui existe déjà dans l'appli (lien vers la feuille de contrôle des pages, pages /lmnp, /fci, /chelsy,
 // /perso, plan B de api/_ops_compta.js). Rien n'est recalculé ici ; aucun nom, montant ni année écrits en dur.
+// D64 (Franck, 09/12/2026) : location meublée = parcours en 6 étapes (fait / à faire / bloqué / à vérifier, avec leur source),
+// tableau des amortissements par appartement, contrôle des loyers du registre contre les récapitulatifs des plateformes (écart en
+// rouge), documents à éditer et façon de les modifier (année close ou feuille signée : rectification tracée, règle V6). Tout est lu
+// par le serveur (api/_compta_bilan.js, /api/compta-etat?vue=comptable), chargé ici quand l'onglet s'ouvre ; rien n'est calculé.
 (function (racine) {
   racine.ComptaVues = racine.ComptaVues || {};
   const eurC = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '— (à vérifier)');
+  const etats = {}; // parcours lu par entité et année : { _enCours } puis la réponse du serveur
+  const TAG = { 'fait': 'tagg', 'à faire': 'tago', 'bloqué': 'tagr', 'à vérifier': 'tagv' };
+  const cel = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '<span class="bc-av">à vérifier</span>');
+
+  /** Corps du parcours (pur, testé) : b = réponse de /api/compta-etat?vue=comptable (ou null pendant la lecture). */
+  function parcours(b, ui) {
+    if (!b || (b._enCours && !b.etapes)) return '<p class="charge">Lecture du registre, de la liasse et des papiers…</p>';
+    if (b.erreur || b._echec && !b.etapes) return `<p class="err">Parcours indisponible : ${ui.esc(b.erreur || b._echec)}</p>`;
+    if (!Array.isArray(b.etapes)) return '';
+    const C = ui.COUL, quand = b.copie && !isNaN(new Date(b.copie).getTime()) ? new Date(b.copie).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(' ', ' à ') : '';
+    const docs = (b.documents && b.documents.docs) || [];
+    let h = quand ? `<p class="copie">Parcours de la lecture du ${ui.esc(quand)}${b._enCours ? ' · mise à jour en cours…' : ''}</p>` : '';
+    if (b.documents && b.documents.rectification) h += `<div class="card pad bc-rect"><b>${b.documents.verrou ? 'Modification par rectification' : 'Modification'}</b><div class="s">${ui.esc(b.documents.rectification)}</div></div>`;
+    if (b.documents && b.documents.noteAnnee) h += `<p class="copie">${ui.esc(b.documents.noteAnnee)}</p>`; // /lmnp s'ouvre sur l'année en cours (M6)
+    h += ui.H(`Parcours du bilan ${ui.esc(b.an || '')}`, '6 étapes') + '<div class="card">' + b.etapes.map((e, i) => {
+      const ds = docs.filter((x) => x.etape === e.id);
+      return `<div class="bc-et"><div class="bc-l"><span class="bc-n">${i + 1}</span><b>${ui.esc(e.titre)}</b><span class="${TAG[e.etat] || 'tagv'}">${ui.esc(e.etat)}</span></div>`
+        + `<div class="s">${ui.esc(e.detail)}</div><div class="bc-src">Source : ${ui.esc(e.source)}</div>`
+        + ds.map((x) => `<div class="row" data-lien="${ui.esc(x.lien)}"><span class="ti" style="background:${C.bleu[0]};color:${C.bleu[1]}">${ui.ic('doc')}</span><div><div class="t">${ui.esc(x.titre)}</div><div class="s">${ui.esc(x.detail)}</div><div class="s">Modifier : ${ui.esc(x.modifier)}</div></div>${ui.CH}</div>`).join('') + '</div>';
+    }).join('') + '</div>';
+    if (b.documents && (b.documents.absents || []).length) h += `<p class="copie">${b.documents.absents.map(ui.esc).join(' · ')}</p>`;
+    // Amortissements par appartement (état 39 C, registre 39 C, cumul d'ouverture)
+    const a = b.amortissements;
+    h += ui.H('Amortissements par appartement', 'art. 39 C : jamais de déficit créé');
+    if (!a) h += '<div class="card pad"><div class="s">À vérifier : état 39 C non lu (registre illisible ou absent).</div></div>';
+    else {
+      const avant = a.ouverture ? `Amorti au ${ui.esc(ui.dateFr(a.ouverture))}` : null;
+      h += '<div class="card bc-tab"><table><thead><tr><th>Appartement</th>' + (avant ? `<th>${avant}</th>` : '') + '<th>Dotation de l’année</th><th>Déduite</th><th>Reportée début</th><th>Reportée fin</th><th>Cumul déduit</th></tr></thead><tbody>'
+        + a.lignes.map((l) => `<tr><td>${ui.esc(l.nom)}</td>` + (avant ? `<td>${cel(ui, l.comptabiliseAvant)}</td>` : '') + `<td>${cel(ui, l.dotation)}</td><td>${cel(ui, l.deduite)}</td><td>${cel(ui, l.reportDebut)}</td><td>${cel(ui, l.reportFin)}</td><td>${typeof l.cumulDeduit === 'number' ? ui.eur(l.cumulDeduit / 100) + (l.cumulComplet ? '' : ` <small>depuis ${ui.esc(l.cumulDepuis || '?')}</small>`) : '<span class="bc-av">à reprendre</span>'}</td></tr>`).join('')
+        + `<tr class="bc-tot"><td>Total</td>` + (avant ? '<td></td>' : '') + `<td>${cel(ui, a.total.dotation)}</td><td>${cel(ui, a.total.deduite)}</td><td>${cel(ui, a.total.reportDebut)}</td><td>${cel(ui, a.total.reportFin)}</td><td></td></tr></tbody></table>`
+        + `<div class="s bc-pad">Reste à amortir (valeur nette des immobilisations au 31/12, 2033-A) : ${cel(ui, a.resteAAmortir)} ; par appartement : non tenu, à vérifier.${a.prorata ? ' Répartition par appartement des reports : au prorata des dotations, à confirmer.' : ''}</div></div>`;
+    }
+    // Contrôle des loyers : registre (brut − commissions) contre récapitulatif de la plateforme
+    const L = b.loyers;
+    h += ui.H('Loyers du registre et récapitulatifs des plateformes', L && L.ecarts ? `${L.ecarts} écart${L.ecarts > 1 ? 's' : ''}` : '');
+    if (!L) h += '<div class="card pad"><div class="s">À vérifier : registre non lu.</div></div>';
+    else if (!L.lignes.length) h += '<div class="card pad"><div class="s">Aucun loyer de plateforme de location dans le registre de l’année.</div></div>';
+    else h += '<div class="card bc-tab"><table><thead><tr><th>Appartement</th><th>Plateforme</th><th>Registre (brut − commissions)</th><th>Récapitulatif</th><th>Écart</th></tr></thead><tbody>'
+      + L.lignes.map((l) => `<tr><td>${ui.esc(l.bien)}</td><td>${ui.esc(l.plateforme)}</td><td>${ui.eur(l.registre / 100)}</td>`
+        + (l.etat === 'non vérifié' ? `<td colspan="2"><span class="bc-av">non vérifié</span> <small>${ui.esc(l.raison || '')}</small></td>`
+          : `<td>${ui.eur(l.recapitulatif / 100)}</td><td class="${l.etat === 'ecart' ? 'bc-rouge' : 'bc-ok'}">${l.etat === 'ecart' ? ui.eur(l.ecart / 100) : '0 €'}</td>`) + '</tr>').join('')
+      + '</tbody></table><div class="s bc-pad">Récapitulatif = historique annuel des versements de la plateforme, relu dans le dossier de l’appartement ; comparaison au centime.</div></div>';
+    return h;
+  }
+
+  /** Lecture du parcours (navigateur seulement) : copie datée d'abord, puis lecture en direct ; la zone se redessine seule. */
+  function charger(cle, s, an, ui) {
+    if (typeof document === 'undefined' || typeof fetch === 'undefined' || etats[cle]) return;
+    etats[cle] = { _enCours: true };
+    const base = `/api/compta-etat?s=${encodeURIComponent(s)}&vue=comptable${an ? '&an=' + encodeURIComponent(an) : ''}`;
+    const dessiner = () => { const el = document.querySelector(`[data-bilan="${cle}"]`); if (el) el.innerHTML = parcours(etats[cle], ui); };
+    (async () => {
+      try {
+        const rc = await fetch(base + '&copie=1', { credentials: 'same-origin' });
+        const jc = rc.ok ? await rc.json().catch(() => null) : null;
+        if (jc && !jc.copieAbsente && Array.isArray(jc.etapes)) { etats[cle] = { ...jc, _enCours: true }; dessiner(); }
+      } catch { /* la lecture en direct suit */ }
+      try {
+        const r = await fetch(base, { credentials: 'same-origin' });
+        const j = await r.json().catch(() => null);
+        if (r.ok && j && Array.isArray(j.etapes)) etats[cle] = j;
+        else { const m = (j && (j.erreur || j.message)) || `Erreur ${r.status}`; etats[cle] = etats[cle] && etats[cle].etapes ? { ...etats[cle], _enCours: false, _echec: m } : { erreur: m }; }
+      } catch { etats[cle] = etats[cle] && etats[cle].etapes ? { ...etats[cle], _enCours: false } : { erreur: 'réseau indisponible' }; }
+      if (etats[cle].erreur) setTimeout(() => { if (etats[cle] && etats[cle].erreur) delete etats[cle]; }, 0); // réessayé à la prochaine ouverture
+      dessiner();
+    })();
+  }
 
   /** Pages existantes par entité : [titre, sous-titre, adresse]. Sociétés : page /<id> (societe.html). */
   function liens(ent, an) {
@@ -43,14 +114,22 @@
     }
     // Feuille de contrôle (feuille.js, déjà en place sur /lmnp, /perso) : cases à saisir, pièces, « Je signe ».
     // Papiers d'impôts à relire, chiffres des années passées, pièces de la déclaration (déplacés ici, D57).
+    // D64 : parcours en 6 étapes (location meublée) : fourni par les tests (d._bilan) ou lu quand l'onglet s'ouvre
+    const bil = ent.id === 'lmnp' ? (d._bilan || etats[`${ent.id}|${an}`] || null) : null;
+    if (ent.id === 'lmnp') {
+      const cle = `${ent.id}|${an}`;
+      if (!d._bilan) charger(cle, ent.id, an, ui);
+      h += `<div data-bilan="${ui.esc(cle)}">${parcours(bil, ui)}</div>`;
+    }
     const V = racine.ComptaVues;
     if (V.impotsALire) h += V.impotsALire(d, ui);
     if (V.anneesPassees) h += V.anneesPassees(d, ui);
     if (V.piecesDeclaration) h += V.piecesDeclaration(ui);
-    // Préparation et édition : pages existantes.
-    h += ui.H('Préparer et éditer', 'pages existantes de Mon QG') + '<div class="card">' + liens(ent, an).map(([t, s, href]) => ui.row(C.bleu[0], C.bleu[1], 'doc', ui.esc(t), ui.esc(s), ` data-lien="${ui.esc(href)}"`)).join('') + '</div>';
-    h += '<p class="copie">Ces pages s’ouvrent sur l’année en cours ; l’année se choisit en haut de chacune.</p>';
+    // Préparation et édition : pages existantes (pour la location meublée, les documents sont rangés sous chaque étape une fois lus).
+    if (!(bil && Array.isArray(bil.etapes))) h += ui.H('Préparer et éditer', 'pages existantes de Mon QG') + '<div class="card">' + liens(ent, an).map(([t, s, href]) => ui.row(C.bleu[0], C.bleu[1], 'doc', ui.esc(t), ui.esc(s), ` data-lien="${ui.esc(href)}"`)).join('') + '</div>';
+    if (!(bil && Array.isArray(bil.etapes))) h += '<p class="copie">Ces pages s’ouvrent sur l’année en cours ; l’année se choisit en haut de chacune.</p>';
     return h;
   };
+  racine.ComptaVues.comptable.parcours = parcours;
   if (typeof module !== 'undefined') module.exports = racine.ComptaVues.comptable;
 })(typeof window !== 'undefined' ? window : globalThis);

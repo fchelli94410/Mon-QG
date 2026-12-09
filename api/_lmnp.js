@@ -570,7 +570,7 @@ export const registreLMNP = (/** @type {number|null} */ an = null) => [...REGLES
 export function resumeEtatLMNP(d, registre = registreLMNP(d && d.an)) {
   const manquants = [], aVerifier = [], introuvables = [];
   for (const b of d.biens || []) for (const doc of b.docs || []) for (const c of doc.cases || []) {
-    const ligne = { bien: b.nom, document: doc.nom, periode: c.periode, libelle: c.libelle, ou: doc.ou || '', limite: c.limite || null, ...(c.debits ? { debits: c.debits } : {}), ...(c.motif ? { motif: c.motif } : {}) };
+    const ligne = { bien: b.nom, document: doc.nom, periode: c.periode, libelle: c.libelle, ou: doc.ou || '', limite: c.limite || null, ...(doc.collecte ? { collecte: doc.collecte } : {}), ...(c.debits ? { debits: c.debits } : {}), ...(c.motif ? { motif: c.motif } : {}) };
     if (c.etat === 'introuvable') (c.close ? manquants : introuvables).push(ligne); // close : Claude la cherche lui-même (a_clore)
     else if (c.etat === 'manque') (registre.some((e) => correspond({ ...ligne, manque: true }, e)) ? introuvables : manquants).push(ligne);
     else if (c.etat === 'a_verifier') aVerifier.push(ligne);

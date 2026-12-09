@@ -242,7 +242,7 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   // autre année, plus celles d'à côté servies par celui-ci : versement du 30/12 reçu le 03/01)
   const servieAilleurs = (l, x) => { const t = sures.get(l.cle); return !!t && t.x !== x && t.x.an !== x.an; };
   const historiquesLus = annuels.map((x) => {
-    if (!x.versements) return { chemin: x.v, plateforme: x.pf, an: x.an, lu: false, raison: x.nonLu };
+    if (!x.versements) return { chemin: x.v, plateforme: x.pf, an: x.an, ...(x.bien ? { bien: x.bien.nom } : {}), lu: false, raison: x.nonLu }; // 09/12 : bien dit (contrôle des loyers : « rangé mais pas lu »)
     const recues = lignes.filter((l) => vaAvec(l, x) && ((sures.get(l.cle) || {}).x === x || (l.date.slice(0, 4) === x.an && !servieAilleurs(l, x))));
     const totalHistorique = somme(x.versements, (v) => v.centimes), recu = somme(recues, (l) => cents(l.montant)), comptes = [...new Set(recues.map((l) => l.compte))];
     const sur = comptes.length ? comptes.join(', ') : 'ses comptes';

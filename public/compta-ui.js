@@ -14,7 +14,7 @@
   const jm = (d) => (d ? `${String(d).slice(8, 10)}/${String(d).slice(5, 7)}` : '');
   const somme = (l) => (l || []).reduce((a, x) => a + (Number(x.montant) || 0), 0);
   const COUL = { vert: ['#E6F4EE', '#2E9E62'], rouge: ['#FDECEA', '#B3442B'], ambre: ['#FFF4E0', '#9A6212'], bleu: ['#EAF1FD', '#2463CF'], violet: ['#F1ECFB', '#6D5BD0'], gris: ['#EEF0F3', '#3B3F47'] };
-  const TABS = [['home', 'Accueil'], ['bank', 'Comptes'], ['doc', 'Papiers'], ['cal', 'Agenda'], ['chart', 'Résultats'], ['doc', 'Bilan comptable']];
+  const TABS = [['home', 'Accueil'], ['chart', 'Résultats'], ['doc', 'Papiers'], ['cal', 'Agenda'], ['box', 'Bilan comptable']]; // D60 : Comptes retiré, Résultats en 2e (Franck, 09/12)
   const tabs = (on) => '<div class="tabs">' + TABS.map(([k, t], i) => `<div class="${i === on ? 'on' : ''}" data-onglet="${i}">${ic(k, 22, 1.8)}${t}</div>`).join('') + '</div>';
   const stat = (a) => `<div class="card"><div class="stat5" style="grid-template-columns:repeat(${a.length},1fr)">` + a.map(([n, l, c]) => `<div><b style="color:${c}">${esc(n)}</b><span>${esc(l)}</span></div>`).join('') + '</div></div>';
   const pills = () => `<div class="pills" style="margin-top:16px"><span class="pill dark" data-action="deposer">${ic('up', 14)}Ajouter un justificatif</span><span class="pill" data-action="scanner">${ic('cam', 14)}Scanner</span></div>`;

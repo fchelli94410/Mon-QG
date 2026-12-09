@@ -19,7 +19,7 @@ import * as Gm from '../api/_gestion.js';
 const require = createRequire(import.meta.url);
 const REFERENCE = require('./donnees/reference-avant-config.json');
 // Champs ajoutés exprès par la configuration (absents de l'instantané d'avant)
-const NOUVEAUX_CHAMPS_BIEN = ['nomCourt', 'type', 'reconnaitre', 'entite', 'couleur', 'nomDansMail', 'motsBoite', 'residencePrincipale', 'nuitsMax', 'nuitsMaxConfirme', 'nuitsMaxNote', 'prixAchatHorsTerrain', 'composantsEcart', 'quotePart', 'quotePartNote', 'nuits']; // 06/12 (L13) : limite des nuits par bien, testée dans tests/lmnp-relecture-0612.test.js ; 06/12 (L7, L8) : testés dans tests/recoupements-lmnp.test.js
+const NOUVEAUX_CHAMPS_BIEN = ['nomCourt', 'type', 'reconnaitre', 'entite', 'couleur', 'nomDansMail', 'motsBoite', 'residencePrincipale', 'nuitsMax', 'nuitsMaxConfirme', 'nuitsMaxNote', 'prixAchatHorsTerrain', 'composantsEcart', 'quotePart', 'quotePartNote', 'nuits', 'prets']; // 06/12 (L13) : limite des nuits par bien, testée dans tests/lmnp-relecture-0612.test.js ; 06/12 (L7, L8) : testés dans tests/recoupements-lmnp.test.js ; 09/12 (D61) : prêts de chaque bien, testés dans tests/compta-cashflow.test.js
 
 const ser = (v) => JSON.parse(JSON.stringify(v, (k, x) => {
   if (x instanceof RegExp) return { re: x.source, f: x.flags };

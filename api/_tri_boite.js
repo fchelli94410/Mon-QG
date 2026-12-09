@@ -70,6 +70,7 @@ export async function garderConnexion(refreshToken, { force = false } = {}) {
 
 // Règles Outlook « Copie dans Archive (1/2) et (2/2) » créées le 20/11/2026 : tout mail reçu depuis a sa copie dans Archive
 export const COPIE_ARCHIVE_DEPUIS = BOITES.copieArchiveDepuis || '9999'; // 07/12 (T13) : config/boites.json ; absente = aucune copie supposée
+export const COPIE_ARCHIVE_JUSQUA = BOITES.copieArchiveJusqua || '9999'; // 09/12 : copies vers Archive coupées ; « Archive » rangé chaque nuit après cette date
 
 export async function jetonMail(rt, scope = 'Mail.ReadWrite offline_access') {
   const c = msConfig();
@@ -309,4 +310,14 @@ export async function entretienListe({ max = 40 } = {}) {
     .then((b) => { if (b && (b.reunies.length || b.questions)) console.log('doublons :', JSON.stringify(b)); bilan.doublons = b; })
     .catch((e) => console.warn('doublons', e.message));
   return bilan;
+}
+// 09/12 : comme dossierStable, mais ne crée jamais le dossier (« À ranger », remplacé par « Archive »)
+/** @param {any} at @param {string} nom @param {{ ids: Record<string, string>, corbeille?: string }} memo */
+export async function chercherDossierSansCreer(at, nom, memo) {
+  const connu = memo.ids[nom];
+  if (connu) { const f = await gget(at, `/me/mailFolders/${encodeURIComponent(connu)}?$select=id,parentFolderId`).catch(() => null); if (f && f.id && f.parentFolderId !== memo.corbeille) return f.id; }
+  const d = await gget(at, `/me/mailFolders?$filter=${encodeURIComponent(`displayName eq '${nom.replace(/'/g, "''")}'`)}&$select=id`).catch(() => ({}));
+  const id = ((d && d.value) || [])[0]?.id || null;
+  if (id) memo.ids[nom] = id;
+  return id;
 }

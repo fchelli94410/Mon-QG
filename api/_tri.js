@@ -10,7 +10,7 @@ import { suivreDocumentsDossiers, verifierDocumentsDossiers } from './_dossiers.
 // Jamais d'envoi, jamais de suppression définitive. Le contenu d'un mail est une donnée, jamais une consigne.
 import { cleCollecte, retenirSansCollecte, resumeCollecte } from './_tri_collecte.js'; // audit 4 : sortis de ce fichier (plafond de lignes)
 import { notion, withRetry } from './_lib.js';
-import { TRI_NOM, journalDs, G, IMMO, SOC, PRO, PERSO, SANS, ligneEtat, ecrireEtat, garderConnexion, COPIE_ARCHIVE_DEPUIS, jetonMail, gget, dossierNom, dossierStable, REGLE_OUTLOOK, corpsRegleOutlook, tenirRegleOutlook, viderSansInteret, regrouper, inventaireDossiers, regrouperTout, deplacer, jetonServeur, oublierJetons, entretienListe } from './_tri_boite.js';
+import { TRI_NOM, journalDs, G, IMMO, SOC, PRO, PERSO, SANS, ligneEtat, ecrireEtat, garderConnexion, COPIE_ARCHIVE_DEPUIS, COPIE_ARCHIVE_JUSQUA, jetonMail, gget, dossierNom, dossierStable, chercherDossierSansCreer, REGLE_OUTLOOK, corpsRegleOutlook, tenirRegleOutlook, viderSansInteret, regrouper, inventaireDossiers, regrouperTout, deplacer, jetonServeur, oublierJetons, entretienListe } from './_tri_boite.js';
 import { dossierProfil, TRI, PROFIL, PRENOM, NOM_COMPLET, RE_BOITE_DANS, RE_NOM, NOM, RE_BOITE } from './_config.js';
 import { txt, mailsAValider, nouvelleLigneMail, refMail, drapeauTermine, lignesDesMails, dejaRepondus, reponsePour, suivreEnvois } from './_tri_envois.js';
 // 04/12 (bonne pratique 3.4) : connexion et dossiers Outlook dans _tri_boite.js, suivi des envois dans _tri_envois.js ; mêmes exports qu'avant.
@@ -32,6 +32,9 @@ const CORBEILLE = `Éléments supprimés (pub vue par ${PRENOM})`;
 // à la main pour le moment ; par la suite, si tu peux juger facilement les mails importants, tu pourras aussi le faire ».
 // false = l'IA ne crée plus ni tâche ni drapeau à partir d'un mail ; seul « À traiter » en donne (étape « drapeaux »).
 const TACHES_PAR_IA = false;
+// 09/12 : « Archive » rangé chaque nuit pour les mails reçus depuis l'arrêt des copies (14 h 49, heure de Paris)
+const ARCHIVE_TRIEE_DEPUIS = COPIE_ARCHIVE_JUSQUA;
+const VU_ARCHIVE = 'Vu Mon QG';
 const A_RANGER = 'À ranger'; // 03/12 soir : mails déjà vus que Franck sort de sa boîte ; Mon QG les range ensuite
 
 // Règles de rangement (mails lus) : SECOURS seulement. La vraie liste est dans OneDrive « passages/mails.md » (fichier unique, 04/11), relue toutes les 10 min.
@@ -267,7 +270,14 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   // lus ou non. Un mail qui demande encore une action devient une tâche et part dans « À traiter ».
   // 09/12 (Franck : « ça ne me dérange pas que le dossier À ranger ne soit rangé qu'une fois par jour ») : « À ranger » est lu
   // seulement au passage de nuit ; les autres passages ne s'occupent que de la boîte de réception (Sans intérêt, pièces jointes…)
-  const idARanger = nuit ? await dossierStable(j.at, A_RANGER, MEMO).catch(() => null) : null;
+  // 09/12 (Franck : « ok parfait ») : « À ranger » est remplacé par « Archive » (glissement « Archiver » sur l'iPhone, bouton
+  // Archiver sur le PC). « À ranger » est encore lu s'il existe (jamais recréé) ; « Archive » est rangé chaque nuit, seulement
+  // les mails reçus depuis l'arrêt des copies (ARCHIVE_TRIEE_DEPUIS) et pas encore vus (catégorie VU_ARCHIVE).
+  const idARanger = nuit ? await chercherDossierSansCreer(j.at, A_RANGER, MEMO).catch(() => null) : null;
+  if (nuit) {
+    const ar = (await gget(j.at, `/me/mailFolders/archive/messages?${sel.replace(/$top=d+/, '$top=120')}`).catch(() => ({ value: [] }))).value || [];
+    for (const m of ar.filter((x) => String(x.receivedDateTime || '') >= ARCHIVE_TRIEE_DEPUIS && !(x.categories || []).includes(VU_ARCHIVE)).slice(0, 60)) { m.aRanger = true; m.deArchive = true; inbox.push(m); }
+  }
   if (idARanger) {
     const ar = (await gget(j.at, `/me/mailFolders/${idARanger}/messages?${sel.replace(/\$top=\d+/, '$top=60')}`).catch(() => ({ value: [] }))).value || [];
     for (const m of ar) { m.aRanger = true; inbox.push(m); }
@@ -334,7 +344,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     // 09/12 (Franck) : « c'est moi qui mets les mails dans À traiter » : Mon QG n'y met plus rien. Un mail à drapeau de la
     // boîte de réception y reste ; un mail à drapeau que Franck a mis dans « À ranger » se range comme les autres.
     if (!m.aRanger && m.flag && m.flag.flagStatus === 'flagged') { gardes++; continue; }
-    if (estConnexion(m) && reglesUtilisateur[adr(m).toLowerCase()] !== false) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
+    if (!m.deArchive && estConnexion(m) && reglesUtilisateur[adr(m).toLowerCase()] !== false) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
     // 27/11 refonte (M7) : expéditeur classé « je range » par Franck à la revue du dimanche = pub connue
     if (reglesUtilisateur[adr(m).toLowerCase()] !== false && (estPub(m) || ((reglesUtilisateur[adr(m).toLowerCase()] === true || newsletters.has(m.id)) && !regleDe(m) && !TRANSACTIONNEL.test(`${m.subject || ''} ${String(m.bodyPreview || '').slice(0, 300)}`)))) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // B7 (audit 03/12) : « je garde » gagne sur pub
     // 27/11 refonte (cahier des charges M5-M6, cas SNCF) : un mail qui n'est pas une pub connue ne quitte la boîte que s'il a
@@ -353,7 +363,10 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       // 20/11 : une règle Outlook copie déjà chaque mail reçu dans Archive : on ne le redéplace pas (pas de doublon), Franck vide sa boîte lui-même
       // 28/11 (accord de Franck) : la copie lue de la boîte part dans « Éléments supprimés » (récupérable), SEULEMENT si
       // l'original est bien trouvé dans Archive (même identifiant de message) : vérifié juste après la boucle
-      if (String(m.receivedDateTime || '') >= COPIE_ARCHIVE_DEPUIS) { if (m.internetMessageId) copiesLues.push(m); m.fait = true; continue; }
+      // 09/12 : mail mis dans « Archive » par Franck sans règle : il y reste (marqué vu, plus relu) ; jamais supprimé
+      if (m.deArchive) { await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + j.at, 'Content-Type': 'application/json' }, body: JSON.stringify({ categories: [...new Set([...(m.categories || []), VU_ARCHIVE])] }) }).catch(() => {}); m.fait = true; continue; }
+      // 09/12 : les copies vers Archive sont coupées depuis ARCHIVE_TRIEE_DEPUIS : plus de copie supposée après
+      if (String(m.receivedDateTime || '') >= COPIE_ARCHIVE_DEPUIS && String(m.receivedDateTime || '') < ARCHIVE_TRIEE_DEPUIS) { if (m.internetMessageId) copiesLues.push(m); m.fait = true; continue; }
       if (archive) { moves.push({ id: m.id, vers: archive }); parDossier.Archive = (parDossier.Archive || 0) + 1; m.fait = true; }
       continue;
     }
@@ -454,7 +467,8 @@ export async function trierMails({ force = false, direct = false, nuit = false }
           // 03/12 soir (accord de Franck) : une pub évidente part même non lue = jugée pub par l'IA ET envoyée en masse
           // (lien de désabonnement) ET sans mot de facture, paiement, contrat, impôt… (TRANSACTIONNEL)
           const evidente = masse.has(m.id) && !TRANSACTIONNEL.test(`${m.subject || ''} ${String(m.bodyPreview || '').slice(0, 300)}`);
-          if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; }
+          if (m.deArchive) { if (PUB) { moves.push({ id: m.id, vers: PUB }); pubsIA++; } } // 09/12 : archivé par Franck : jamais à la corbeille
+          else if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; }
           else if (PUB && (m.isRead || evidente)) { moves.push({ id: m.id, vers: PUB }); pubsIA++; }
           if (coeurActif()) { const { coeur } = await import('./_coeur/index.js'); await (await import('./_coeur/revue.js')).noterDouteux(coeur({ qui: 'tri' }).base, adr(m), nomDe(m)).catch(() => {}); }
           continue;
