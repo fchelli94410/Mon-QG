@@ -29,3 +29,35 @@ test('AGE4 : champ `semaine` de l’accueil (dates butoirs des 7 jours), sans fa
     assert.match(html, /class="journee/);
   } finally { api.lecteurs.projets = lecteur; }
 });
+
+// AGE4 (09/12, avant RET1) : la fonction de la ligne « Cette semaine » seule, sans le brief : dates butoirs et rendez-vous des
+// 7 jours, du plus proche au plus lointain ; rappels « ⏰ » et rendez-vous annulés écartés ; ceux de demain retirés pour l'accueil.
+test('AGE4 : semaineAVenir seule (échéances et rendez-vous des 7 jours, triés, sans rappel ni annulé, sans demain pour l’accueil)', async () => {
+  const { semaineAVenir } = await import('../api/_coeur/brief.js');
+  const auj = '2026-11-28';
+  const d = {
+    relances: [
+      { statut: 'ouverte', genre: 'echeance', prochaine: '2026-11-30', objet: 'Taxe inventée' },
+      { statut: 'ouverte', genre: 'attente', prochaine: '2026-11-29', objet: 'Pas une échéance' },
+      { statut: 'close', genre: 'echeance', prochaine: '2026-11-30', objet: 'Close' },
+      { statut: 'ouverte', genre: 'echeance', prochaine: '2026-12-09', objet: 'Trop loin' }
+    ],
+    evenements: [
+      { titre: 'Rendez-vous du jour', debut: '2026-11-28T10:00' },
+      { titre: 'Dentiste inventé', debut: '2026-11-29T09:30' },
+      { titre: '⏰ Dans 1 h : Visite inventée', debut: '2026-12-04T14:30' },
+      { titre: 'Fait : Réunion inventée', debut: '2026-12-03T11:00' },
+      { titre: 'Visite inventée', debut: '2026-12-04T15:30' },
+      { titre: 'Salon inventé', debut: '2026-12-02', journee: true }
+    ]
+  };
+  const tout = semaineAVenir(d, auj);
+  assert.deepEqual(tout.map((x) => x.texte), [
+    'Dentiste inventé demain à 09h30',
+    'Taxe inventée, dernier délai lundi 30/11',
+    'Salon inventé mercredi 2/12',
+    'Visite inventée vendredi 4/12 à 15h30'
+  ]);
+  assert.deepEqual(semaineAVenir(d, auj, { sansRdvDemain: true }).map((x) => x.court), ['Taxe inventée lundi 30/11', 'Salon inventé mercredi 2/12', 'Visite inventée vendredi 4/12 15h30']);
+  assert.deepEqual(semaineAVenir({}, auj), [], 'rien à lire : liste vide');
+});
