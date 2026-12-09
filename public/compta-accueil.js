@@ -22,21 +22,22 @@
     let h = `<div class="ext" style="margin-bottom:6px">${titre}${p.close ? '<span class="tagg" style="margin-left:10px">Année close · chiffres finalisés</span>' : ''}</div>`;
     if (p.close) h += `<p class="copie">${p.figee && p.copie ? `Chiffres gardés depuis la lecture du ${ui.esc(ui.dateFr(p.copie))} : ils ne sont plus relus.` : 'Chiffres de l’année close.'} Rien ne se modifie ici ; une erreur se corrige seulement par une rectification avec son motif.</p>`;
 
-    // 1. Où en est la location meublée, en un coup d'œil (D55) : total du registre et résultat du moteur ; une ligne par appartement.
+    // 1. Où en est la location meublée, en un coup d'œil (D55, D61) : argent qui reste vraiment, puis résultat imposable en second.
     h += ui.H(`Location meublée ${ui.esc(an)}`, p.lu_le ? `registre lu le ${ui.esc(ui.jm(p.lu_le))}` : '');
     if (Array.isArray(p.biens) && p.biens.length) {
-      const T = p.total || {}, F = p.fiscal || {};
-      const ligne = (lib, v, signe, coul, gras) => `<div class="mt"><div class="s">${gras ? `<b>${lib}</b>` : lib}</div><div class="amt" style="color:${coul}">${typeof v === 'number' ? signe(v) : ''}${eurC(ui, typeof v === 'number' ? Math.abs(v) : v)}</div></div>`;
-      const plus = (v) => (v >= 0 ? '+' : '−'), moins = (v) => (v > 0 ? '−' : v < 0 ? '+' : '');
-      let tot = ligne('Loyers reçus', T.recettes, plus, '#2E9E62') + ligne('Dépenses déductibles', T.charges, moins, '#1F2937') + ligne('Avant amortissements', T.avantAmort, plus, '#1F2937', true);
-      if (typeof F.imposable === 'number') {
-        tot += ligne('Amortissements déduits', F.amortDeduit, moins, '#6B7280');
-        if (F.ardUtilise) tot += ligne('Amortissements reportés utilisés', F.ardUtilise, moins, '#6B7280');
-        if (F.defUtilise) tot += ligne('Déficits passés utilisés', F.defUtilise, moins, '#6B7280');
-        tot += ligne('Résultat imposable', F.imposable, plus, '#1F2937', true);
-        if (F.ardFin) tot += `<div class="s" style="margin-top:6px">Amortissements non déduits, reportés sur les années suivantes : ${eurC(ui, F.ardFin)} (l’amortissement ne crée jamais de déficit).</div>`;
-      } else tot += `<div class="s" style="margin-top:6px">Résultat imposable : incomplet (calcul du moteur non reçu).</div>`;
-      h += `<div class="card pad">${tot}<div class="s" style="margin-top:6px">Dépenses déductibles : hors achats à amortir et dépenses encore manquantes (registre).</div></div>`;
+      // D61 (demande de Franck du 09/12) : le chiffre principal est l'argent qui reste vraiment (prêts compris, api/_compta_cashflow.js) ;
+      // le résultat imposable passe en second, sur une ligne discrète. Incomplet = dit, avec la somme de ce qui est lu.
+      const cf = p.cashflow, F = p.fiscal || {};
+      const sg = (c) => `${c >= 0 ? '+' : '−'}${eurC(ui, Math.abs(c))}`;
+      let tot = '<div class="s">Ce que la location meublée rapporte vraiment</div>';
+      if (cf && cf.total && typeof cf.total.reste === 'number') {
+        const T = cf.total, M = Number(cf.dernierMoisClos) || 0;
+        const per = !M ? `aucun mois fini en ${ui.esc(an)}` : M === 12 ? `année ${ui.esc(an)} entière` : `de janvier à fin ${ui.MOIS[M - 1]} ${ui.esc(an)}`;
+        tot += T.complet && M ? `<div class="cf-gros" style="color:${T.reste >= 0 ? '#2E9E62' : '#B3442B'}">${sg(T.reste)}</div>` : `<div class="cf-gros" style="color:#6B7280">incomplet</div>${M ? `<div class="s">sur ce qui est lu : ${sg(T.reste)} · ce qui manque est dans Résultats</div>` : ''}`;
+        tot += `<div class="s">${per} · loyers − dépenses − mensualités de prêt − impôts</div>`;
+      } else tot += `<div class="cf-gros" style="color:#6B7280">incomplet</div><div class="s">${p.cashflowErreur ? ui.esc(p.cashflowErreur) : 'calcul non reçu'}</div>`;
+      tot += `<div class="s cf-fiscal">Résultat imposable (registre) : ${typeof F.imposable === 'number' ? sg(F.imposable) : 'incomplet (calcul du moteur non reçu)'}</div>`;
+      h += `<div class="card pad">${tot}</div>`;
       // Un seul lien vers le détail par appartement (D59, Franck 13 h 55 : « juste un lien pour aller voir dans Résultats »).
       h += `<div class="card">${ui.row(C.vert[0], C.vert[1], 'home', 'Voir le détail par appartement', `${p.biens.length} appartement${p.biens.length > 1 ? 's' : ''} · onglet Résultats`, ' data-onglet="1"')}</div>`;
       const alerte = [p.sourcesNonLues && p.sourcesNonLues.length ? `${p.sourcesNonLues.length} source${p.sourcesNonLues.length > 1 ? 's' : ''} non lue${p.sourcesNonLues.length > 1 ? 's' : ''} : incomplet` : '', p.erreursRegistre ? `${p.erreursRegistre} ligne${p.erreursRegistre > 1 ? 's' : ''} illisible${p.erreursRegistre > 1 ? 's' : ''} dans le registre : à vérifier` : ''].filter(Boolean).join(' · ');
@@ -58,7 +59,7 @@
     }
     if (cm) lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', `Relevés manquants sur ${pl(cm, 'compte', 'comptes')}`, 'à déposer', ' data-onglet="2"'));
     if (aj) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `${pl(aj, 'dépense à justifier', 'dépenses à justifier')}`, 'lignes du relevé sans papier', ' data-onglet="2"'));
-    if (b.etat) lignes.push(ui.row(C.gris[0], C.gris[1], 'search', `Vérification de l’année : ${ui.esc(b.etat)}`, 'détail dans Résultats', ' data-onglet="1"'));
+    if (b.etat) lignes.push(ui.row(C.gris[0], C.gris[1], 'search', `Vérification de l’année : ${ui.esc(b.etat)}`, 'détail dans Papiers', ' data-onglet="2"'));
     h += `<div class="card">${lignes.join('') || '<div class="pad"><div class="s">État de la préparation du bilan non reçu : à vérifier.</div></div>'}</div>`;
 
     // 3. Prochaines échéances : dates limite de d et rendez-vous de l'agenda.

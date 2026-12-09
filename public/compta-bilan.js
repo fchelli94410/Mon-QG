@@ -1,112 +1,107 @@
-// Écran Compta v4, onglet « Bilan » (09/12/2026, maquettes validées par Franck, D47 : onglet-bilan, fci-bilan, perso-bilan, chelsy-bilan).
-// Pur et testé (tests/compta-bilan.test.js). Rien n'est calculé hors nombres de lignes et sommes de lignes lues dans d
-// (réponse de etat_lmnp ou etat_gestion) ; aucun résultat comptable : il est affiché « incomplet » tant que d ne le donne pas.
+// Écran Compta v4, onglet « Résultats » (2e onglet). D61 (09/12/2026, demande de Franck : « est-ce que mon LMNP me fait gagner
+// de l'argent ou m'en fait perdre ? … il manque le remboursement de prêt … et pareil pour chaque appartement ») : en haut ce que la
+// location meublée rapporte vraiment à la fin du dernier mois clos (loyers − dépenses − mensualités de prêt − impôts), puis une
+// carte par appartement, les mois en vert ou rouge, et la même période de l'année d'avant si elle est lue.
+// Tout vient de d._photo.cashflow (api/_compta_cashflow.js, centimes) : rien n'est calculé ici hors l'écriture des montants.
+// Retirés de cet onglet (D61) : dépenses à justifier, mois après mois des relevés, toutes les lignes, entrées d'argent et
+// détail des calculs (onglet Papiers) ; le résultat imposable (onglet Bilan comptable). Pur et testé (tests/compta-bilan.test.js).
 (function (racine) {
   racine.ComptaVues = racine.ComptaVues || {};
-  const MOISL = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-
-  // Une ligne lue peut arriver en objet {date, montant} ou, dans un résumé, en tableau [date, montant, ...].
-  const dateDe = (x) => (Array.isArray(x) ? x[0] : x && x.date) || '';
-  const montantDe = (x) => Number(Array.isArray(x) ? x[1] : x && x.montant) || 0;
-  const somme = (l) => l.reduce((a, x) => a + montantDe(x), 0);
   const pl = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
   const liste = (v) => (Array.isArray(v) ? v : []);
+  const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const VERT = '#2E9E62', ROUGE = '#B3442B', GRIS = '#6B7280';
+  const nombre = (v) => typeof v === 'number' && isFinite(v);
+  /** Montant signé en centimes : « +1 234,00 € » ou « −56,00 € ». */
+  const signe = (ui, c) => (nombre(c) ? `${c >= 0 ? '+' : '−'}${ui.eur(Math.abs(c) / 100)}` : '—');
+  const sortie = (ui, c) => (nombre(c) ? `${c > 0 ? '−' : ''}${ui.eur(Math.abs(c) / 100)}` : '—');
+  const couleur = (c) => (c >= 0 ? VERT : ROUGE);
+  const ligne = (lib, val, coul, gras) => `<div class="mt"><div class="s">${gras ? `<b>${lib}</b>` : lib}</div><div class="amt"${coul ? ` style="color:${coul}"` : ''}>${val}</div></div>`;
+  /** Ce qui manque, en clair : 3 premiers points, puis leur nombre. */
+  const manquesCourts = (ui, m) => { m = liste(m); return m.length ? m.slice(0, 3).map((x) => ui.esc(x)).join(' ; ') + (m.length > 3 ? ` ; et ${m.length - 3} autre${m.length > 4 ? 's' : ''}` : '') : ''; };
 
-  /** Lignes de débit sans papier : banque.aJustifier, sinon les débits des manquants (etat_lmnp), sinon banque.enRetard. */
-  function lignesSansPapier(d) {
-    const b = d.banque || {};
-    if (Array.isArray(b.aJustifier)) return { lignes: b.aJustifier, source: 'à justifier' };
-    const deb = liste(d.manquants).flatMap((m) => liste(m && m.debits));
-    if (deb.length) return { lignes: deb, source: 'à justifier' };
-    return { lignes: liste(b.enRetard), source: 'en retard' };
+  /** Les 4 composantes, dans l'ordre du calcul. */
+  function decomposition(ui, x) {
+    return ligne('Loyers encaissés', signe(ui, x.loyers), VERT)
+      + ligne('Dépenses payées', sortie(ui, x.depenses))
+      + ligne('Prêts (mensualités complètes)', sortie(ui, x.pret))
+      + ligne('Impôts (taxe foncière, CFE)', sortie(ui, x.impots));
   }
 
-  /** Année : d.annee, sinon celle des mois lus dans d ; null si rien. */
-  function anneeDe(d) {
-    if (Number(d.annee) > 1900) return Number(d.annee);
-    const b = d.banque || {};
-    const cles = [...Object.keys((b.generique && b.generique.mois) || {}), ...liste(b.moisManquants)].filter((k) => /^\d{4}-\d{2}$/.test(k));
-    return cles.length ? Number(cles.sort()[0].slice(0, 4)) : null;
+  /** Le chiffre phare : vert ou rouge s'il est complet ; sinon « incomplet » et la somme de ce qui est lu, dite comme telle. */
+  function phare(ui, cf, an) {
+    const T = cf.total || {}, M = Number(cf.dernierMoisClos) || 0;
+    if (!M) return `<div class="card pad cf-phare"><div class="s">Ce que la location meublée rapporte vraiment</div><div class="cf-gros" style="color:${GRIS}">incomplet</div><div class="s">Aucun mois fini en ${ui.esc(an)} : le premier chiffre arrive à la fin de janvier.</div></div>`;
+    const periode = M === 12 ? `année ${ui.esc(an)} entière` : `de janvier à fin ${MOIS_LONG[M - 1]} ${ui.esc(an)}`;
+    const gros = T.complet ? `<div class="cf-gros" style="color:${couleur(T.reste)}">${signe(ui, T.reste)}</div><div class="s">${T.reste >= 0 ? 'La location meublée vous fait gagner de l’argent' : 'La location meublée vous coûte de l’argent'} · ${periode}</div>`
+      : `<div class="cf-gros" style="color:${GRIS}">incomplet</div><div class="s">${periode} · sur ce qui est lu : ${signe(ui, T.reste)}, pas encore le vrai chiffre</div><div class="s" style="color:#9A6212;margin-top:4px">Il manque : ${manquesCourts(ui, cf.manques) || 'à vérifier'}</div>`;
+    return `<div class="card pad cf-phare"><div class="s">Ce que la location meublée rapporte vraiment</div>${gros}<div style="margin-top:10px">${decomposition(ui, T)}</div><div class="s" style="margin-top:6px">Argent qui reste = loyers − dépenses − mensualités de prêt (capital, intérêts, assurance) − impôts.</div></div>`;
   }
 
-  function moisApresMois(d, ui, an, sp) {
-    const b = d.banque || {};
-    const gm = (b.generique && b.generique.mois) || {};
-    const manquants = new Set(liste(b.moisManquants));
-    const comptesM = liste(b.comptesManquants);
-    const lu = String(d.calcule_le || (d.controle && d.controle.le) || '');
-    const ref = /^\d{4}-\d{2}-\d{2}/.test(lu) ? new Date(lu) : new Date(); // fin d'un mois comparée à la date du dernier calcul lu
-    const malLues = liste(b.enRetard).filter((x) => /mal lue/.test(String((x && x.question) || '')));
-    const lignes = [];
-    for (let i = 1; i <= 12; i++) {
-      const k = `${an}-${String(i).padStart(2, '0')}`;
-      const ds = sp.lignes.filter((x) => String(dateDe(x)).slice(0, 7) === k);
-      const nml = malLues.filter((x) => String(dateDe(x)).slice(0, 7) === k).length;
-      const g = gm[k];
-      const qui = comptesM.filter((c) => liste(c && c.mois).includes(k)).map((c) => c.compte).filter(Boolean);
-      let coul, etat, connu = true;
-      if (manquants.has(k)) { coul = '#E3A33B'; etat = 'relevés incomplets' + (qui.length ? ' · manque ' + qui.join(' + ') : ''); }
-      else if (g && g.couvert === false && new Date(an, i, 1) > ref) { coul = '#C9CCD3'; etat = 'mois en cours'; }
-      else if (g && g.couvert === false) { coul = '#C9CCD3'; etat = 'relevé manquant' + (liste(g.nonCouverts).length ? ' (' + g.nonCouverts.join(', ') + ')' : ''); connu = false; }
-      else if (g && g.couvert) { coul = ds.length ? '#E3A33B' : '#2E9E62'; etat = g.total != null ? `relevés lus · ${pl(g.total, 'ligne')} ${g.total > 1 ? 'lues' : 'lue'}` : 'relevés lus'; }
-      else { coul = '#C9CCD3'; etat = 'à vérifier'; }
-      const info = !!(g || manquants.has(k) || ds.length);
-      const bits = [ui.esc(etat)];
-      if (ds.length) bits.push(`${ds.length} ${sp.source}` + (nml ? `, dont ${nml} mal lue${nml > 1 ? 's' : ''}` : ''));
-      if (g && Number(g.recents)) bits.push(`${Number(g.recents)} récent${Number(g.recents) > 1 ? 's' : ''} (moins de 45 jours)`);
-      const amt = ds.length ? ui.eur(somme(ds)) : connu ? '—' : 'incomplet';
-      lignes.push({ k, info, html: `<div class="mt"><div style="display:flex;gap:10px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${coul};flex:none"></span><div><div class="t">${ui.esc(ui.MOIS[i - 1].charAt(0).toUpperCase() + ui.MOIS[i - 1].slice(1))}</div><div class="s">${bits.join(' · ')}</div></div></div><div class="amt" style="font-size:13px">${amt}</div></div>` });
-    }
-    // Du plus récent au plus ancien ; les mois de fin d'année sans aucune information (à venir) ne sont pas montrés.
-    let fin = 12;
-    while (fin > 0 && !lignes[fin - 1].info) fin--;
-    const vus = lignes.slice(0, fin).reverse();
-    if (!vus.length) return `${ui.H('Mois après mois')}<div class="card pad"><div class="s">incomplet : aucun relevé lu pour ${an}</div></div>`;
-    const nInc = [...manquants].filter((k) => String(k).startsWith(an + '-')).length;
-    const tete = `<div class="h"><span>Mois après mois</span><span style="font-size:13px;font-weight:600">${nInc ? `${nInc} mois incomplet${nInc > 1 ? 's' : ''}` : ''}</span></div>`;
-    const reste = vus.slice(3);
-    const plus = reste.length ? `<details><summary class="mt" style="cursor:pointer;list-style:none;color:#2463CF;font-weight:600;font-size:13.5px">Voir les ${vus.length} mois</summary>${reste.map((x) => x.html).join('')}</details>` : '';
-    return `${tete}<div class="card"><div class="pad" style="padding-bottom:6px"><div class="s">Lignes ${sp.source} par mois : somme des lignes du relevé.</div></div>${vus.slice(0, 3).map((x) => x.html).join('')}${plus}${sp.lignes.length ? `<div class="mt"><div class="s">somme des ${pl(sp.lignes.length, 'ligne')}</div><div class="amt">${ui.eur(somme(sp.lignes))}</div></div>` : ''}</div>`;
+  /** Une carte par appartement. */
+  function cartes(ui, cf) {
+    const B = liste(cf.biens);
+    if (!B.length) return '';
+    return ui.H('Chaque appartement', 'même période') + '<div class="biens">' + B.map((b) => {
+      const pret = b.pretAVerifier ? '<span style="color:#9A6212">prêt à vérifier</span>' : sortie(ui, b.pret);
+      const parts = liste(b.prets).filter((p) => p.quotePart != null).map((p) => `part louée ${String(p.quotePart).replace('.', ',')} %`);
+      const reste = b.complet ? `<div class="cf-moyen" style="color:${couleur(b.reste)}">${signe(ui, b.reste)}</div>` : `<div class="cf-moyen" style="color:${GRIS}">incomplet</div><div class="s">sur ce qui est lu : ${signe(ui, b.reste)}</div>`;
+      return `<div class="card pad"><div class="t">${ui.esc(b.nom)}</div>${reste}`
+        + ligne('Loyers', signe(ui, b.loyers), VERT) + ligne('Dépenses', sortie(ui, b.depenses))
+        + ligne(`Prêt${parts.length ? ` (${parts.join(', ')})` : ''}`, pret) + ligne('Impôts', sortie(ui, b.impots))
+        + (b.manques && b.manques.length ? `<div class="s" style="color:#9A6212;margin-top:6px">${manquesCourts(ui, b.manques)}</div>` : '')
+        + (b.note ? `<div class="s" style="margin-top:4px">${ui.esc(b.note)}</div>` : '')
+        + '</div>';
+    }).join('') + '</div>';
   }
 
-  function toutesLesLignes(d, ui) {
-    const b = d.banque || {};
-    const ps = b.parStatut;
-    if (!ps || typeof ps !== 'object') return '';
-    const seg = [['justifié', '#2E9E62', 'justifiées'], ['décidé', '#7FC8A0', 'décidées'], ['à justifier', '#E3A33B', 'à justifier'], ['sans facture', '#C9CCD3', 'pas besoin de facture (règle)']]
-      .filter(([k]) => ps[k] != null).map(([k, c, t]) => [Number(ps[k]) || 0, c, t]);
-    const tot = Number(b.total) || seg.reduce((a, [v]) => a + v, 0);
-    const sbar = tot ? seg.filter(([v]) => v).map(([v, c]) => `<i style="width:${(v / tot * 100).toFixed(1)}%;background:${c};display:block"></i>`).join('') : '';
-    const lg = seg.map(([v, c, t]) => `<div><b style="background:${c}"></b>${t}<em>${v}</em></div>`).join('');
-    return `<div class="h"><span>Toutes les lignes</span><span style="font-size:16px;font-weight:700">${b.total != null ? ui.esc(b.total) : ''}</span></div><div class="card pad"><div class="sbar" style="margin-top:0">${sbar}</div><div class="lg2">${lg}</div></div>`;
+  /** Les mois en vert ou rouge (argent qui reste chaque mois), le plus récent d'abord. */
+  function mois(ui, cf) {
+    const L = liste(cf.mois);
+    if (!L.length) return '';
+    const rows = L.slice().reverse().map((m) => {
+      const i = Number(String(m.mois).slice(5, 7)) - 1;
+      const nom = MOIS_LONG[i] ? MOIS_LONG[i].charAt(0).toUpperCase() + MOIS_LONG[i].slice(1) : ui.esc(m.mois);
+      const c = m.complet ? couleur(m.reste) : '#C9CCD3';
+      const detail = `loyers ${signe(ui, m.loyers)} · dépenses ${sortie(ui, m.depenses)} · prêts ${sortie(ui, m.pret)} · impôts ${sortie(ui, m.impots)}`;
+      return `<div class="mt"><div style="display:flex;gap:10px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${c};flex:none"></span><div><div class="t">${nom}</div><div class="s">${detail}${m.complet ? '' : ` · incomplet : ${manquesCourts(ui, m.manques) || 'à vérifier'}`}</div></div></div><div class="amt" style="color:${m.complet ? couleur(m.reste) : GRIS}">${m.complet ? signe(ui, m.reste) : 'incomplet'}</div></div>`;
+    });
+    const plus = rows.length > 3 ? `<details><summary class="mt" style="cursor:pointer;list-style:none;color:#2463CF;font-weight:600;font-size:13.5px">Voir les ${rows.length} mois</summary>${rows.slice(3).join('')}</details>` : '';
+    return ui.H('Mois après mois', 'argent qui reste chaque mois') + `<div class="card">${rows.slice(0, 3).join('')}${plus}</div>`;
   }
 
-  function entrees(d, ui) {
-    const e = (d.banque || {}).entrees;
-    if (!e || typeof e !== 'object') return '';
-    const q = liste(e.questions);
-    const lus = e.total != null ? `${ui.esc(e.total)} lues` : 'nombre lu : à vérifier';
-    const cl = e.classees != null ? `${ui.esc(e.classees)} classées · ` : '';
-    return `${ui.H('Entrées d’argent')}<div class="card">${ui.row('#F1ECFB', '#6D5BD0', 'mail', `Entrées d’argent : ${lus}`, `${cl}${q.length} à expliquer`)}${q.length ? `<div class="mt"><div class="s">somme des ${pl(q.length, 'ligne')} à expliquer</div><div class="amt">+${ui.eur(somme(q))}</div></div>` : ''}</div>`;
+  /** Même période de l'année d'avant, seulement si elle est lue. */
+  function comparaison(ui, cf, n1) {
+    if (!n1 || !n1.total || !n1.dernierMoisClos) return '';
+    const M = n1.dernierMoisClos, a = cf.total || {}, b = n1.total;
+    const per = M === 12 ? 'année entière' : `janvier à fin ${MOIS_LONG[M - 1]}`;
+    const col = (v, ok) => (ok ? v : `<span style="color:${GRIS}">incomplet</span>`);
+    const tr = (lib, x, y, gras) => `<tr><td>${gras ? `<b>${lib}</b>` : lib}</td><td class="amt">${x}</td><td class="amt">${y}</td></tr>`;
+    const dep = (t) => (nombre(t.depenses) && nombre(t.impots) ? t.depenses + t.impots : null);
+    return ui.H(`Comparé à ${ui.esc(n1.an)}`, per) + `<div class="card pad"><table class="cf-comp"><tr><th></th><th>${ui.esc(n1.an)}</th><th>${ui.esc(cf.an)}</th></tr>`
+      + tr('Loyers encaissés', signe(ui, b.loyers), signe(ui, a.loyers))
+      + tr('Dépenses et impôts', sortie(ui, dep(b)), sortie(ui, dep(a)))
+      + tr('Prêts', col(sortie(ui, b.pret), b.complet), col(sortie(ui, a.pret), a.complet))
+      + tr('Argent qui reste', col(`<span style="color:${couleur(b.reste)}">${signe(ui, b.reste)}</span>`, b.complet), col(`<span style="color:${couleur(a.reste)}">${signe(ui, a.reste)}</span>`, a.complet), true)
+      + `</table>${!b.complet ? `<div class="s" style="margin-top:6px;color:#9A6212">${ui.esc(n1.an)} : ${manquesCourts(ui, n1.manques) || 'à vérifier'}</div>` : ''}</div>`;
   }
 
-  // La raison du contrôle peut lister des dizaines de relevés : 2 premiers motifs, puis leur nombre.
-  function raisonCourte(r) {
-    r = String(r || '').replace(/\b(\d{4})-(\d{2})\b/g, (m0, a, mm) => (MOISL[Number(mm) - 1] ? `${MOISL[Number(mm) - 1]} ${a}` : m0)); // « 2026-02 » → « févr. 2026 »
-    if (!r) return 'raison : à vérifier';
-    const p = String(r).split(' ; ');
-    return p.length > 2 ? `${p.slice(0, 2).join(' ; ')} ; et ${p.length - 2} autre${p.length > 3 ? 's' : ''}` : String(r);
+  /** D'où viennent les chiffres : registre, relevés, chaque prêt avec son papier. */
+  function sources(ui, p, cf) {
+    const S = liste(cf.sources);
+    return `<details class="card pad"><summary style="cursor:pointer;font-weight:600;font-size:13.5px">D’où viennent les chiffres</summary><div class="s" style="margin-top:6px">Loyers, dépenses et impôts : registre${p.registre ? ` « ${ui.esc(p.registre)} »` : ''}${p.lu_le ? `, lu le ${ui.esc(ui.dateFr(p.lu_le))}` : ''} (dépenses : part de la location, achats à amortir compris, intérêts du prêt retirés car déjà dans la mensualité). Mensualités : débits lus sur les relevés bancaires pointés.</div>${S.map((x) => `<div class="s" style="margin-top:4px">${ui.esc(x)}</div>`).join('')}</details>`;
   }
 
-  function detail(d, ui, sp) {
-    const b = d.banque || {};
-    const ps = b.parStatut || {};
-    const r = [];
-    r.push(ui.row('#EEF0F3', '#3B3F47', 'chart', 'Résultat de l’année', 'incomplet · pas donné par les relevés ni les papiers lus'));
-    if (sp.lignes.length) r.push(ui.row('#FFF4E0', '#9A6212', 'bank', `Dépenses ${sp.source} : ${pl(sp.lignes.length, 'ligne')}`, `somme des lignes : ${ui.eur(somme(sp.lignes))}`));
-    if (ps['sans facture'] != null) r.push(ui.row('#EEF0F3', '#3B3F47', 'doc', `Dépenses sans besoin de facture : ${ui.esc(ps['sans facture'])}`, 'impôts, virements entre comptes… (règle)'));
-    if (b.etat) r.push(ui.row('#FDECEA', '#B3442B', 'search', `Contrôle des relevés : ${ui.esc(b.etat)}`, ui.esc(raisonCourte(b.raison))));
-    return `${ui.H('Détail des calculs')}<div class="card">${r.join('')}</div>`;
+  /** Location meublée : état des lieux (d._photo) lu ; sinon lecture en cours ou erreur dite. */
+  function location(d, ui) {
+    const p = d._photo;
+    if (!p || (!p.cashflow && p._enCours)) return '<div class="card pad"><div class="s">Lecture du registre et des relevés en cours…</div></div>';
+    if (p.biensErreur) return `<div class="card pad"><div class="s">Incomplet : ${ui.esc(p.biensErreur)}</div></div>`;
+    if (!p.cashflow) return `<div class="card pad"><div class="s">Incomplet : ${p.cashflowErreur ? ui.esc(p.cashflowErreur) : 'calcul de l’argent qui reste non reçu'}</div></div>`;
+    const cf = p.cashflow, an = cf.an || p.an || '';
+    let h = phare(ui, cf, an) + comparaison(ui, cf, p.n1) + cartes(ui, cf) + mois(ui, cf) + sources(ui, p, cf);
+    if (p.copie && !p.figee) h += `<p class="copie">Chiffres de la lecture du ${ui.esc(ui.dateFr(p.copie))}${p._enCours ? ' · mise à jour en cours…' : p._echec ? ' · mise à jour impossible' : ''}</p>`;
+    return h;
   }
 
   /** Perso : chiffres des années passées (chiffres_a_relire), regroupés par année, jamais présentés comme vérifiés. */
@@ -126,29 +121,13 @@
   racine.ComptaVues.anneesPassees = anneesPassees;
   racine.ComptaVues.piecesDeclaration = (ui) => { let h = ''; h += `${ui.H('Déclaration')}<div class="cta" data-action="pieces" style="cursor:pointer"><span class="ti" style="background:#2A2D34;color:#fff">${ui.ic('dl')}</span><div><div class="t">Retrouver toutes les pièces</div><div class="s">Chercher et ouvrir chaque papier de l’année</div></div>${ui.CH}</div>`; return h; };
 
-  const bilanSeul = function (ent, d, ui) {
-    d = d || {};
-    const an = anneeDe(d);
-    const sp = lignesSansPapier(d);
-    const malCles = new Set(liste((d.banque || {}).enRetard).filter((x) => x && x.cle && /mal lue/.test(String(x.question || ''))).map((x) => x.cle));
-    const estMal = (x) => !Array.isArray(x) && !!(x && x.cle && malCles.has(x.cle));
-    const nMal = sp.lignes.filter(estMal).length;
-    const titre = an ? `Résultats ${an} en construction` : 'Résultats en construction';
-    let h = `<div class="card ext"><div><span class="tago">Provisoire</span><div class="t" style="margin-top:8px">${ui.esc(titre)}</div><div class="s">Il se remplit chaque mois, à partir des relevés et des papiers</div></div></div>`;
-    h += `<div class="res" style="margin-top:12px"><div class="rc"><span>Résultat ${an || ''}</span><b style="color:#6B7280">incomplet</b><small>pas encore calculé</small></div><div class="rc"><span>Dépenses ${sp.source}</span><b>${sp.lignes.length ? ui.eur(somme(sp.lignes)) : '—'}</b><small>${sp.lignes.length ? 'somme des ' + pl(sp.lignes.length, 'ligne') + (nMal ? ` · dont ${nMal} mal lue${nMal > 1 ? 's' : ''} (${ui.eur(somme(sp.lignes.filter(estMal)))}) à vérifier` : '') : 'aucune ligne lue'}</small></div></div>`;
-    h += an ? moisApresMois(d, ui, an, sp) : `${ui.H('Mois après mois')}<div class="card pad"><div class="s">incomplet : année non donnée</div></div>`;
-    h += toutesLesLignes(d, ui);
-    h += entrees(d, ui);
-    h += detail(d, ui, sp);
-    return h;
-  };
-  // Détail par appartement en tête du Bilan (D55) quand l'état des lieux a été lu (location meublée).
   racine.ComptaVues.bilan = function (ent, d, ui) {
-    const cartes = d && d._photo && racine.ComptaVues.cartesBiens ? racine.ComptaVues.cartesBiens(d._photo, ui) : '';
-    let h = bilanSeul(ent, d, ui);
-    const f = d && d._photo && d._photo.fiscal; // location meublée : résultat imposable du moteur, le même qu'à l'accueil (pas « incomplet »)
-    if (f && typeof f.imposable === 'number') h = h.replace('<b style="color:#6B7280">incomplet</b><small>pas encore calculé</small>', `<b>${ui.eur(f.imposable / 100)}</b><small>résultat imposable (registre)</small>`);
-    return cartes + h;
+    d = d || {};
+    if ((ent && ent.id === 'lmnp') || d._photo) return location(d, ui);
+    // Autres entités (sociétés, perso) : pas encore de calcul de l'argent qui reste ; rien d'inventé, renvoi vers les onglets utiles.
+    const an = Number(d.annee) > 1900 ? ` ${ui.esc(d.annee)}` : '';
+    return `<div class="card pad"><div class="t">Résultats${an}</div><div class="s">Ce que cette entité rapporte : pas encore calculé pour cette entité. Il faut un registre des recettes et des dépenses, comme pour la location meublée.</div></div>`
+      + `<div class="card">${ui.row(ui.COUL.gris[0], ui.COUL.gris[1], 'doc', 'Relevés, lignes à justifier et entrées d’argent', 'onglet Papiers', ' data-onglet="2"')}</div>`;
   };
   if (typeof module !== 'undefined') module.exports = racine.ComptaVues.bilan;
 })(typeof window !== 'undefined' ? window : globalThis);

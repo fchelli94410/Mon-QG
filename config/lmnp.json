@@ -211,7 +211,19 @@
    },
    "motsBoite": {
     "re": "havre|raspail"
-   }
+   },
+   "prets": [
+    {
+     "banque": "LCL",
+     "compte": "LCL",
+     "numero": "500051862HCX11GH",
+     "libelle": {
+      "re": "PRET IMMOBILIER.*DOSSIER NO 500051862HCX11GH"
+     },
+     "assuranceIncluse": false,
+     "source": "numéro lu sur le tableau d'amortissement du prêt (« 01 - Immobilier/11.LMNP/111-Le Havre - Raspail/1 - Achat, prêt et gros travaux/LH Pret LCL - Echeancier scan illisible.pdf », page 1, 22.03.2019 : « Numéro du prêt : 500051862HCX11GH », « ne comprend pas les cotisations des assurances ») ; débits lus sur les relevés LCL : « PRET IMMOBILIER ECH … / DOSSIER NO 500051862HCX11GH » (lu le 09/12/2026)"
+    }
+   ]
   },
   {
    "id": "montevrain",
@@ -409,7 +421,20 @@
    },
    "motsBoite": {
     "re": "montevrain|\\bmtv\\b"
-   }
+   },
+   "prets": [
+    {
+     "banque": "LCL",
+     "compte": "LCL",
+     "numero": "2500000000001001",
+     "libelle": {
+      "re": "PRET IMMOBILIER.*DOSSIER NO 2500000000001001"
+     },
+     "assuranceIncluse": true,
+     "quotePart": "bien",
+     "source": "numéro lu sur le tableau d'amortissement (« 01 - Immobilier/11.LMNP/114-Montévrain - Studio FM/5 - Commun studio + F2/1 - Achat et prêt/2026-11 - Tableau amortissement prêt LCL 283624 (édité le 03-11-2026) - Montévrain.pdf » : « Numéro Prêt : 2500000000001001 », colonne Assurance comprise dans le montant de l'échéance) ; prêt commun studio + F2 : part du studio = quotePart du bien (clé du prêt = prix d'achat, quotePartNote) ; débits lus sur les relevés LCL « PRET IMMOBILIER ECH … / DOSSIER NO 2500000000001001 » (lu le 09/12/2026). Franck parle de 2 prêts LCL pour Montévrain : un seul est débité sur les relevés LCL lus de 2026, l'autre est à confirmer"
+    }
+   ]
   },
   {
    "id": "saintmaurice",
@@ -687,7 +712,20 @@
     ],
     "aVerifier": "export Airbnb recoupé seulement en janvier 2026 (rapport mensuel Airbnb) ; à recouper pour les autres mois (rapports mensuels Airbnb ou versements Airbnb sur le compte)",
     "note": "6526564 = Saint-Maurice (colonne City des relevés Booking). Franck, 08/12/2026 : pas d'Abritel ni de location en direct en 2026 (« s'il n'y a rien d'écrit, ça doit être le cas ») ; logement loué en moyenne durée du 02/12/2026 à février 2027 (HMNTAH3WDR, Airbnb)."
-   }
+   },
+   "prets": [
+    {
+     "banque": "BRED",
+     "compte": "BRED",
+     "numero": "06146137",
+     "libelle": {
+      "re": "pr[eê]t.*n°\\s*0*6146137"
+     },
+     "assuranceIncluse": false,
+     "quotePart": "bien",
+     "source": "numéro lu dans le nom du tableau d'amortissement rangé avec Saint-Maurice (« 01 - Immobilier/11.LMNP/113-Saint-Maurice - Résidence principale/1 - Achat, prêt et gros travaux/2026-01-09 - BRED tableau amortissement pret 06146137.pdf ») et dans le libellé du relevé BRED « … pret personnel habitat / / n°06146137 » (06/01/2026) ; résidence principale : part louée = quotePart du bien (D13) ; assurance comprise ou non dans l'échéance : à vérifier (assurance du registre gardée)"
+    }
+   ]
   },
   {
    "id": "arles",
@@ -980,7 +1018,19 @@
      "autres plateformes de la conciergerie d'Arles"
     ],
     "note": "6144915 = Arles (colonne City des relevés Booking). Airbnb et autres plateformes d'Arles : aucune source lue (08/12/2026)."
-   }
+   },
+   "prets": [
+    {
+     "banque": "Crédit Agricole",
+     "compte": "Crédit Agricole",
+     "numero": "00001689190",
+     "libelle": {
+      "re": "Ech Pr[êe]t 0*1689190\\b"
+     },
+     "assuranceIncluse": false,
+     "source": "numéro lu dans le nom du tableau d'amortissement rangé avec Arles (« 01 - Immobilier/11.LMNP/115-Arles - André Benoît/1 - Achat, prêt et gros travaux/2020-04-09 - Tableau amortissement prêt CA 00001689190 - Arles.pdf ») ; débits lus sur le relevé Crédit Agricole « Ech Prêt 00001689190 Echéance … » ; assurance prélevée à part sur le relevé (assurance du registre gardée)"
+    }
+   ]
   },
   {
    "id": "courbevoie",
@@ -1290,7 +1340,29 @@
     ],
     "aVerifier": "export Airbnb non recoupé : un séjour du rapport de la conciergerie (HMB2WFJ34C, avril 2026) y manque",
     "note": "Deux annonces de la conciergerie = un seul logement (Franck, 07/12/2026), les deux rapports sont exigés. 16012647 = Courbevoie (nom de l'établissement), présent dans le relevé de versements (versé sur le compte de la conciergerie) : pris comme source ; une même réservation lue deux fois avec des dates différentes passe « à vérifier », deux réservations la même nuit en rouge."
-   }
+   },
+   "prets": [
+    {
+     "banque": "Crédit Agricole",
+     "compte": "Crédit Agricole",
+     "numero": "00002512919",
+     "libelle": {
+      "re": "Ech Pr[êe]t 0*2512919\\b"
+     },
+     "assuranceIncluse": false,
+     "source": "numéro lu dans le nom du tableau d'amortissement rangé avec Courbevoie (« 01 - Immobilier/11.LMNP/112-Courbevoie/1 - Achat, prêt et gros travaux/2026-10-26 - CBV Pret CA 2512919 - Tableau amortissement.pdf ») ; débits lus sur le relevé Crédit Agricole « Ech Prêt 00002512919 … »"
+    },
+    {
+     "banque": "Crédit Agricole",
+     "compte": "Crédit Agricole",
+     "numero": "00002512920",
+     "libelle": {
+      "re": "Ech Pr[êe]t 0*2512920\\b"
+     },
+     "assuranceIncluse": false,
+     "source": "numéro lu dans le nom du tableau d'amortissement rangé avec Courbevoie (« 01 - Immobilier/11.LMNP/112-Courbevoie/1 - Achat, prêt et gros travaux/2026-10-26 - CBV Pret CA 2512920 - Tableau amortissement.pdf ») ; débits lus sur le relevé Crédit Agricole « Ech Prêt 00002512920 … »"
+    }
+   ]
   },
   {
    "id": "fiscal",
@@ -2897,6 +2969,12 @@
   },
   "conciergerie": {
    "re": "Rapport (de )?gestion Cleerz.*\\.pdf$"
+  }
+ },
+ "cashflow": {
+  "_note": "D61 (09/12/2026) : ce que la location meublée rapporte vraiment (api/_compta_cashflow.js). Mensualités de prêt = débits lus sur les relevés (« Pointage bancaire.json »), reliés au bien par biens[].prets (numéro du prêt dans le libellé, source citée). assurancePret : lignes du registre qui sont l'assurance d'un prêt, retirées des dépenses seulement si la mensualité du relevé la contient (assuranceIncluse).",
+  "assurancePret": {
+   "re": "assurance.{0,20}(pr[êe]t|emprunt)|emprunteur"
   }
  }
 }

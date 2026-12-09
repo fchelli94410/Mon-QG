@@ -1,4 +1,5 @@
-// Onglet « Bilan » de l'écran Compta v4 (public/compta-bilan.js) : extraits réduits des réponses etat_lmnp / etat_gestion.
+// Onglet « Résultats » de l'écran Compta v4 (public/compta-bilan.js), refait en D61 (09/12/2026) : ce que la location meublée
+// rapporte vraiment (d._photo.cashflow, centimes), par appartement, par mois, et comparé à l'année d'avant si elle est lue.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -10,90 +11,80 @@ require('../public/compta-comptable.js'); // D57 : années passées et pièces d
 const ui = globalThis.ComptaUI;
 const bilan = globalThis.ComptaVues.bilan;
 const comptable = globalThis.ComptaVues.comptable;
-
-const LMNP = {
-  annee: 2026,
-  manquants: [{ periode: '2026-01', debits: [{ date: '2026-01-08', montant: 15.88 }, { date: '2026-01-20', montant: 100 }] }, { periode: '2026-03', debits: [{ date: '2026-03-02', montant: 50 }] }],
-  banque: {
-    total: 20, parStatut: { justifié: 5, décidé: 2, 'sans facture': 10, 'à justifier': 3 },
-    enRetard: [{ date: '2026-01-20', montant: 100, question: 'relevé : ligne mal lue, à relire' }],
-    moisManquants: ['2026-01'], comptesManquants: [{ compte: 'BANQUE-X', mois: ['2026-01'] }],
-    etat: 'contrôle impossible', raison: 'relevé de janvier manquant',
-    entrees: { total: 7, classees: 4, questions: [{ date: '2026-01-02', montant: 200 }, { date: '2026-02-02', montant: 10.5 }] }
-  }
-};
-const FCI = {
-  annee: 2026, calcule_le: '2027-01-05T09:00:00Z', // décembre fini : son relevé non couvert est « manquant » (en cours avant)
-  banque: {
-    total: 9, parStatut: { justifié: 1, décidé: 0, 'sans facture': 6, 'à justifier': 2 }, enRetard: [], moisManquants: [],
-    aJustifier: [{ date: '2026-02-05', montant: 46.14 }, { date: '2026-11-03', montant: 10 }],
-    generique: { mois: { '2026-01': { couvert: true, total: 3 }, '2026-02': { couvert: true, total: 4 }, '2026-11': { couvert: true, total: 7, recents: 3 }, '2026-12': { couvert: false, nonCouverts: ['512001'], total: 0 } } },
-    entrees: { total: 3, classees: 2, questions: [{ date: '2026-01-09', montant: 12.23 }] }
-  }
-};
-const PERSO = {
-  annee: 2026,
-  chiffres_a_relire: [{ an: 2021, libelle: 'Salaires', montant: 4420 }, { an: 2022, libelle: 'Salaires', montant: 5000 }],
-  banque: { total: 4, parStatut: { justifié: 0, décidé: 1, 'sans facture': 3, 'à justifier': 0 }, aJustifier: [], moisManquants: ['2026-01', '2026-02'] }
-};
-const CHELSY_RESUME = { banque: { total: 3, parStatut: { justifié: 1, 'à justifier': 2 }, aJustifier: [['2026-01-06', 249], ['2026-02-06', 249]], moisManquants: ['2026-09'], entrees: { total: 2, classees: 1, questions: [['2026-01-09', 3000, 'X']] } } };
 const E = (id) => ({ id, nom: id });
+const txt = (h) => h.replace(/<[^>]+>/g, ' ');
 
-test('Location meublée : mois, lignes, mal lue, entrées, pièces', () => {
-  const h = bilan(E('lmnp'), LMNP, ui);
-  assert.match(h, /Provisoire/);
-  assert.match(h, /Résultats 2026 en construction/);
-  assert.match(h, /165,88 €/); // somme des 3 débits sans papier
-  assert.match(h, /2 à justifier, dont 1 mal lue/);
-  assert.match(h, /relevés incomplets · manque BANQUE-X/);
-  assert.match(h, /Toutes les lignes/);
-  assert.match(h, /\+210,50 €/); // entrées à expliquer
-  assert.match(comptable(E('lmnp'), LMNP, ui), /data-action="pieces"/); assert.doesNotMatch(h, /data-action="pieces"/);
-  assert.match(h, /Résultat 2026<\/span><b style="color:#6B7280">incomplet/);
-  assert.match(h, /contrôle impossible/);
+const CF = {
+  an: 2026, dernierMoisClos: 2,
+  total: { loyers: 300000, depenses: 50000, pret: 120000, impots: 10000, reste: 120000, complet: true },
+  biens: [{ nom: 'A', loyers: 200000, depenses: 30000, pret: 80000, impots: 10000, reste: 80000, complet: true, prets: [{ banque: 'B1', numero: 'N1', quotePart: 64.1, montant: 80000 }], manques: [] },
+    { nom: 'B', loyers: 100000, depenses: 20000, pret: 40000, impots: 0, reste: 40000, complet: true, prets: [], manques: [] }],
+  mois: [{ mois: '2026-01', loyers: 100000, depenses: 50000, pret: 60000, impots: 0, reste: -10000, complet: true, manques: [] },
+    { mois: '2026-02', loyers: 200000, depenses: 0, pret: 60000, impots: 10000, reste: 130000, complet: true, manques: [] }],
+  manques: [], sources: ['A : prêt B1 n° N1 (tableau lu)']
+};
+const PHOTO = { an: 2026, registre: 'Registre.xlsx', lu_le: '2026-12-09T10:00:00Z', biens: [{ nom: 'A' }], fiscal: { imposable: 123456 }, cashflow: CF };
+
+test('chiffre phare vert, décomposition, cartes par appartement, mois en vert et rouge ; pas de résultat imposable', () => {
+  const h = bilan(E('lmnp'), { annee: 2026, _photo: PHOTO }, ui), t = txt(h);
+  assert.match(h, /cf-gros" style="color:#2E9E62">\+1 200,00 €/);
+  assert.match(t, /de janvier à fin février 2026/);
+  assert.match(t, /Prêts \(mensualités complètes\)\s+−1 200,00 €/);
+  assert.match(t, /Impôts \(taxe foncière, CFE\)\s+−100,00 €/);
+  assert.match(t, /Chaque appartement/); assert.match(t, /part louée 64,1 %/);
+  assert.match(h, /color:#B3442B">−100,00 €/, 'janvier en rouge');
+  assert.doesNotMatch(t, /imposable|1 234,56/);
+  assert.match(t, /D’où viennent les chiffres/); assert.match(t, /prêt B1 n° N1/);
 });
 
-test('FCI : 3 mois visibles puis « Voir les N mois », relevé manquant = incomplet', () => {
-  const h = bilan(E('fci'), FCI, ui);
-  assert.match(h, /Voir les 12 mois/);
-  const avant = h.split('<details>')[0];
-  assert.match(avant, /Déc\./);
-  assert.match(avant, /Nov\./);
-  assert.match(avant, /relevé manquant \(512001\)/);
-  assert.match(h, /3 récents/);
-  assert.match(h, /56,14 €/);
-  assert.match(h, /sans besoin de facture : 6/);
+test('blocs retirés (D61) : dépenses à justifier, mois des relevés, toutes les lignes, entrées d’argent, détail des calculs', () => {
+  const d = { annee: 2026, banque: { total: 20, parStatut: { 'à justifier': 3 }, aJustifier: [{ date: '2026-01-02', montant: 5 }], entrees: { total: 2, questions: [{ date: '2026-01-02', montant: 1 }] }, etat: 'contrôle impossible' }, _photo: PHOTO };
+  const t = txt(bilan(E('lmnp'), d, ui));
+  for (const r of [/à justifier/, /Toutes les lignes/, /Entrées d’argent/, /Détail des calculs/, /relevés lus/, /contrôle impossible/, /Provisoire/]) assert.doesNotMatch(t, r);
 });
 
-test('Perso : chiffres des années passées marqués « pas encore vérifiés »', () => {
-  const h = bilan(E('perso'), PERSO, ui), c = comptable(E('perso'), PERSO, ui); // D57 : années passées dans Bilan comptable
-  assert.match(c, /pas encore vérifiés/);
-  assert.match(c, /2022 · 1 chiffre/);
-  assert.match(c, /4 420,00 €/);
-  assert.doesNotMatch(h, /Années passées/);
-  assert.match(h, /2 mois incomplets/);
-  assert.doesNotMatch(bilan(E('fci'), FCI, ui), /Années passées/);
+test('incomplet : grand chiffre « incomplet », somme de ce qui est lu dite comme telle, ce qui manque ; jamais un faux 0', () => {
+  const cf = { ...CF, total: { ...CF.total, complet: false }, manques: ['B : prêt à vérifier'], biens: [CF.biens[0], { ...CF.biens[1], complet: false, pretAVerifier: true, manques: ['prêt à vérifier : aucun prêt écrit'] }],
+    mois: [{ ...CF.mois[0], complet: false, manques: ['B : prêt à vérifier'] }, CF.mois[1]] };
+  const t = txt(bilan(E('lmnp'), { _photo: { ...PHOTO, cashflow: cf } }, ui));
+  assert.match(t, /incomplet\s+de janvier à fin février 2026 · sur ce qui est lu : \+1 200,00 €, pas encore le vrai chiffre/);
+  assert.match(t, /Il manque : B : prêt à vérifier/);
+  assert.match(t, /prêt à vérifier/);
+  assert.match(t, /Janvier .*incomplet/);
 });
 
-test('Résumé (lignes en tableaux) et données vides ne plantent pas', () => {
-  const h = bilan(E('chelsy'), CHELSY_RESUME, ui);
-  assert.match(h, /498,00 €/);
-  assert.match(h, /\+3 000,00 €/);
-  for (const d of [{}, null, { banque: {} }, { annee: 2027 }]) {
-    const v = bilan(E('x'), d, ui);
-    assert.match(v, /Provisoire/);
-    assert.match(comptable(E('x'), {}, ui), /data-action="pieces"/);
+test('comparaison avec l’année d’avant seulement si elle est lue ; année d’avant incomplète dite', () => {
+  assert.doesNotMatch(txt(bilan(E('lmnp'), { _photo: PHOTO }, ui)), /Comparé à/);
+  const n1 = { an: 2025, dernierMoisClos: 2, total: { loyers: 250000, depenses: 40000, pret: 100000, impots: 5000, reste: 105000, complet: false }, manques: ['relevés 2025 non lus'] };
+  const t = txt(bilan(E('lmnp'), { _photo: { ...PHOTO, n1 } }, ui));
+  assert.match(t, /Comparé à 2025\s+janvier à fin février/);
+  assert.match(t, /Loyers encaissés\s+\+2 500,00 €\s+\+3 000,00 €/);
+  assert.match(t, /Dépenses et impôts\s+−450,00 €\s+−600,00 €/);
+  assert.match(t, /Argent qui reste\s+incomplet\s+\+1 200,00 €/);
+  assert.match(t, /2025 : relevés 2025 non lus/);
+});
+
+test('lecture en cours, erreur, aucun mois fini : dits, sans chiffre', () => {
+  assert.match(bilan(E('lmnp'), {}, ui), /en cours/);
+  assert.match(bilan(E('lmnp'), { _photo: { _enCours: true } }, ui), /en cours/);
+  assert.match(bilan(E('lmnp'), { _photo: { biensErreur: 'registre absent' } }, ui), /Incomplet : registre absent/);
+  assert.match(bilan(E('lmnp'), { _photo: { biens: [], cashflowErreur: 'boum' } }, ui), /Incomplet : boum/);
+  const t = txt(bilan(E('lmnp'), { _photo: { ...PHOTO, cashflow: { ...CF, dernierMoisClos: 0, mois: [] } } }, ui));
+  assert.match(t, /Aucun mois fini en 2026/);
+});
+
+test('autres entités : ni vide ni cassé, « pas encore calculé pour cette entité » ; années passées dans Bilan comptable', () => {
+  for (const [id, d] of [['fci', { annee: 2026, banque: { aJustifier: [['2026-01-06', 249]] } }], ['perso', { chiffres_a_relire: [{ an: 2022, libelle: 'Salaires', montant: 5000 }] }], ['x', null], ['chelsy', {}]]) {
+    const h = bilan(E(id), d, ui);
+    assert.match(h, /pas encore calculé pour cette entité/); assert.match(h, /data-onglet="2"/);
+    assert.doesNotMatch(h, /Années passées|249/);
   }
+  const c = comptable(E('perso'), { chiffres_a_relire: [{ an: 2022, libelle: 'Salaires', montant: 5000 }] }, ui);
+  assert.match(c, /pas encore vérifiés/); assert.match(c, /data-action="pieces"/);
 });
 
-test('Texte venant des données échappé', () => {
-  const h = bilan(E('x'), { annee: 2026, banque: { etat: '<script>', moisManquants: ['2026-01'], comptesManquants: [{ compte: '<b>', mois: ['2026-01'] }] } }, ui);
-  assert.doesNotMatch(h, /<script>|manque <b>/);
-});
-
-test('lignes mal lues : le total les signale « à vérifier » ; mois pas fini = « mois en cours »', () => {
-  const d = { annee: 2026, calcule_le: '2026-12-09T10:00:00Z', banque: { aJustifier: [{ cle: 'k1', date: '2026-12-02', montant: 10 }, { cle: 'k2', date: '2026-11-03', montant: 5 }], enRetard: [{ cle: 'k1', question: 'ligne du relevé mal lue (pas de libellé lisible)' }], generique: { mois: { '2026-12': { couvert: false }, '2026-11': { couvert: true } } } } };
-  const t = bilan(E('x'), d, ui).replace(/<[^>]+>/g, ' ');
-  assert.match(t, /dont 1 mal lue \(10,00 €\) à vérifier/);
-  assert.match(t, /mois en cours/);
+test('texte venant des données échappé', () => {
+  const cf = { ...CF, biens: [{ ...CF.biens[0], nom: '<script>', manques: ['<b>'] }], sources: ['<i>'] };
+  const h = bilan(E('lmnp'), { _photo: { ...PHOTO, registre: '<u>', cashflow: cf } }, ui);
+  assert.doesNotMatch(h, /<script>|<b>x|<i>|<u>/);
 });
