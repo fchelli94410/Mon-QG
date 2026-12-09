@@ -1,7 +1,7 @@
 # Matrice exigence → code → test (version 2, 05/12/2026)
 
 Remplace la version 1 du 04/12 (22 exigences). Source des exigences : `docs/CAHIER-DES-CHARGES-COMPTA.md` v2 (77
-exigences validées le 05/12, 101 au 07/12, 113 au 08/12 avec les demandes de changement, 116 au 08/12 au soir avec DC33, 117 le 09/12 avec MET2, 118 le 09/12 avec SUI6, 122 le 09/12 avec SUI8 à SUI11) ; règles détaillées : `docs/SPECIFICATIONS-COMPTA.md` ; plan de tests :
+exigences validées le 05/12, 101 au 07/12, 113 au 08/12 avec les demandes de changement, 116 au 08/12 au soir avec DC33, 117 le 09/12 avec MET2, 118 le 09/12 avec SUI6, 122 le 09/12 avec SUI8 à SUI11, 126 le 09/12 au soir avec SUI12 à SUI15) ; règles détaillées : `docs/SPECIFICATIONS-COMPTA.md` ; plan de tests :
 `docs/PLAN-TESTS-COMPTA.md`. Mise à jour à chaque lot (étape 6) dans le même changement que le code.
 
 État : `fait` (code + test qui passe), `partiel` (une partie codée et testée ; le test d'acceptation dit ce qui
@@ -108,6 +108,10 @@ d'acceptation pour tout ce qui n'est pas `fait`.
 | SUI9 | Onglet Papiers en 3 chiffres cliquables, actions par les routes de décision existantes (D62) | fait | tests/compta-papiers.test.js, tests/doublons.test.js | demandé par Franck le 09/12 (DC36) ; à voir par Franck | public/compta-papiers.js, api/_doublons.js | M |
 | SUI10 | Agenda : qui fait chaque tâche, règles et preuves en config (D63) | fait | tests/compta-agenda-quifait.test.js | demandé par Franck le 09/12 (DC36) ; à voir par Franck | config/calendrier.json, api/_compta_etat.js, public/compta-agenda.js | M |
 | SUI11 | Bilan comptable en 6 étapes sourcées, amortissements, contrôle des loyers, documents (D64) | fait | tests/compta-bilan-comptable.test.js, tests/compta-comptable.test.js | demandé par Franck le 09/12 (DC36) ; à voir par Franck | api/_compta_bilan.js, public/compta-comptable.js | M |
+| SUI12 | Pièces comptables LMNP produites par l'appli, téléchargeables (D66) | fait | tests/lmnp-pieces.test.js, tests/compta-bilan-comptable.test.js | demandé par Franck le 09/12 (DC37) ; à voir par Franck | api/_lmnp_pieces.js, config/plan-comptable-lmnp.json, api/_compta_bilan.js, public/compta-comptable.js | M |
+| SUI13 | Comparaison automatique avec le cabinet (FEC, liasse corrigée, 2042) (D66, D68) | fait | tests/lmnp-pieces.test.js | demandé par Franck le 09/12 (DC37) | api/_lmnp_pieces.js | M |
+| SUI14 | Année close définitive, doutes de prêt par année, mois en lignes courtes, messages en puces (D66, D67) | fait | tests/compta-cashflow.test.js, tests/compta-etat-lieux.test.js, tests/compta-messages.test.js, tests/compta-messages-resultats.test.js | demandé par Franck le 09/12 (DC37) | api/_compta_cashflow.js, api/_compta_etat.js, config/lmnp.json, public/compta-ui.js, public/compta-bilan.js, public/compta-accueil.js, public/compta-papiers.js | M |
+| SUI15 | Agenda en une liste par date ; relevés BRED/N26/LCL/Trade Republic mieux lus (D66) | fait | tests/compta-agenda.test.js, tests/compta-agenda-quifait.test.js, tests/releves-lecture-d66.test.js | demandé par Franck le 09/12 (DC37) | public/compta-agenda.js, robots/releves_lecture.mjs | M |
 | DOC1 | Index des documents (`docs/INDEX-DOCUMENTS.md`), contrôlé par `tests/cartographie.test.js` | fait | tests/cartographie.test.js |  | docs/INDEX-DOCUMENTS.md | S |
 | DOC2 | Carte de la compta : par déclaration, papier → collecte → fiche → calcul → contrôle → case | fait | tests/plan-tests.test.js, tests/cartographie.test.js |  | docs/CARTOGRAPHIE.md | S |
 | DOC3 | Matrice exigence → code → test, à jour à chaque lot | fait | tests/matrice.test.js |  | docs/MATRICE-EXIGENCES.md | S |

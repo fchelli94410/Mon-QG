@@ -173,3 +173,16 @@ test('opPiece : FEC téléchargé en pièce jointe, comparaison en JSON, pièce 
   await opPiece('lmnp', new URLSearchParams('an=2026&doc=x'), res, send, deps);
   assert.equal(envoye[1][0], 400);
 });
+
+// D66 : la liasse corrigée du cabinet remplace celle d'origine pour la comparaison (version définitive déposée)
+test('D66 : plaquettesDefinitives prend la liasse corrigée, cases vides = 0', async () => {
+  const { plaquettesDefinitives } = await import('../api/_lmnp_pieces.js');
+  const r = plaquettesDefinitives({ plaquettes: { 2024: { b: { 218: 1 } }, 2025: { b: { 218: 88955 } } },
+    plaquettesCorrigees: { _note: 'x', 2025: { fichier: 'd/liasse.pdf', luLe: '2026-12-09', a: { 120: 5 }, b: { 218: 66435 }, vides: ['352'], c: { brutFin: 7, amortFin: 8, dotation: 9 }, d: { neant: true } } } });
+  assert.equal(r['2024'].b['218'], 1);
+  assert.equal(r['2025'].b['218'], 66435);
+  assert.equal(r['2025'].b['352'], 0);
+  assert.deepEqual(r['2025'].c, { brutFin: 7, amortFin: 8 });
+  assert.equal(r['2025'].d, undefined);
+  assert.match(r['2025'].source, /corrigée.*liasse\.pdf.*2026-12-09/);
+});

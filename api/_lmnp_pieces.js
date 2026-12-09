@@ -285,6 +285,24 @@ export function comparer2042(produite, c2042) {
   return { lignes, resume: { egaux: lignes.filter((l) => l.etat === 'egal').length, expliques: 0, aExpliquer: lignes.filter((l) => l.etat !== 'egal').length } };
 }
 
+/**
+ * Liasse de référence par année : la liasse CORRIGÉE du cabinet (config/lmnp.json › plaquettesCorrigees, cases lues) remplace celle
+ * d'origine (plaquettes) quand elle existe : c'est la version définitive déposée. Cases vides lues = 0 ; « Néant » (2033-D) pas comparé.
+ * @param {any} cl config/lmnp.json
+ */
+export function plaquettesDefinitives(cl) {
+  const out = { ...((cl && cl.plaquettes) || {}) };
+  for (const [an, pc] of Object.entries((cl && cl.plaquettesCorrigees) || {})) {
+    if (an.startsWith('_') || !pc || typeof pc !== 'object') continue;
+    /** @type {any} */ const x = pc;
+    const b = { ...(x.b || {}) };
+    for (const k of x.vides || []) b[k] = 0;
+    const c = x.c ? Object.fromEntries(['brutFin', 'amortFin'].filter((k) => x.c[k] != null).map((k) => [k, x.c[k]])) : undefined;
+    out[an] = { source: `Liasse ${an} corrigée du cabinet (${String(x.fichier || '').split('/').pop()}, lue le ${x.luLe || '?'})`, ...(x.a ? { a: x.a } : {}), b, ...(c ? { c } : {}) };
+  }
+  return out;
+}
+
 /** Liasse produite ↔ liasse déposée (config/lmnp.json › plaquettes, recouperPlaquette) ; année sans plaquette = pas de document. */
 export function comparerLiasse(/** @type {any} */ liasse, /** @type {any} */ plaquettes, /** @type {number} */ an) {
   if (!plaquettes || !plaquettes[String(an)]) return { sansDocument: true, message: 'Pas de liasse du cabinet à comparer', lignes: [], resume: { egaux: 0, expliques: 0, aExpliquer: 0 } };
@@ -418,7 +436,7 @@ export async function opPiece(s, q, res, send, deps = {}) {
     const { reglesFEC } = await import('./_fec.js');
     const persoAn = cfg.PERSO && cfg.PERSO[`annee${an}`];
     const p = construirePieces({ ch, amortissements, an, auj, fecPrec: fecs.fecPrec, fecAn: fecs.fecAn, reglesLigne: reglesFEC(cfg.LMNP.biens || [], cfg.LMNP.fecComptes).charges,
-      plaquettes: cfg.LMNP.plaquettes, c2042: persoAn && persoAn.cases2042, tableau: tableauAmortissements(ch, cfg.LMNP.cumulOuverture), plan: deps.plan || PLAN });
+      plaquettes: plaquettesDefinitives(cfg.LMNP), c2042: persoAn && persoAn.cases2042, tableau: tableauAmortissements(ch, cfg.LMNP.cumulOuverture), plan: deps.plan || PLAN });
     if (doc === 'comparaison') return send(res, 200, { an, statut: p.statut, erreurs: p.ecritures.erreurs, points: p.ecritures.points, controles: p.ecritures.controles, fec: { nom: p.fec.nom, conforme: p.fec.conforme, manque: p.fec.manque || null, erreurs: p.fec.erreurs }, comparaison: p.comparaison, resume: resumeComparaison(p.comparaison), sourcesNonLues: [...(ch.sourcesNonLues || [])] });
     const suffixe = p.statut.definitives ? '' : ` (provisoire, fin ${MOIS[p.statut.mois - 1]})`;
     /** @type {[string, string, string|Buffer]} */
