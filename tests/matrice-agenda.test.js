@@ -43,9 +43,9 @@ test('matrice agenda : « fait » = au moins un test et un fichier de code ; sin
   }
 });
 
-// relecture du 07/12 : une ligne « fait » de la refonte (REL, SEC, QUE, IND) cite un test qui nomme l'exigence, pas un test quelconque
+// relecture du 07/12 : une ligne « fait » de la refonte (REL, SEC, QUE, IND ; TAC, ECR, AGE depuis la 2e relecture de DC09) cite un test qui nomme l'exigence, pas un test quelconque
 test('matrice agenda : une exigence « fait » de la refonte a un test cité qui porte son numéro', () => {
-  for (const l of lignes.filter((x) => x[2] === 'fait' && /^(REL|SEC|QUE|IND)\d+$/.test(x[0]))) {
+  for (const l of lignes.filter((x) => x[2] === 'fait' && /^(REL|SEC|QUE|IND|TAC|ECR|AGE)\d+$/.test(x[0]))) {
     assert.ok(liste(l[3]).some((f) => new RegExp(`\\b${l[0]}\\b`).test(lire(f))), `${l[0]} : aucun test cité ne nomme l'exigence`);
   }
 });

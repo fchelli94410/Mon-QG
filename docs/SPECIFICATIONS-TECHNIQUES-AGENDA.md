@@ -364,12 +364,12 @@ Aucun mot de passe écrit ni montré ; jamais Gmail ni Google Drive (SEC2).
 - **Qui écrit** : un module nouveau (proposé : `api/_coeur/rdvPreparation.js`), lancé au passage du tri (7 par jour,
   G58), pour les rendez-vous de J à J+7 lus par `calendarView` (comme `getMsEvents`, `api/_ms.js:120`, avec en plus
   `body`, `location`, `attendees`, `isOrganizer`, `type`) ; **seulement les occurrences et les rendez-vous simples, jamais le
-  `seriesMaster` d'une série** (AGE17).
+  `seriesMaster` d'une série** (AGE17) ; écrire sur une occurrence crée une exception dans la série Outlook, et c'est accepté.
 - **Comment, sans rien effacer (AGE7)** : 1) relire le rendez-vous juste avant d'écrire ; 2) s'il a d'autres invités, ne rien
   écrire dans Outlook (garde `sansInvites` d'`api/_rdvmail.js`) : la préparation est gardée dans le cœur (`qg_etat`,
   clé du rendez-vous) et rendue par la vue des 8 jours pour le lien « Préparé par Claude » (C95) ; 3) Graph remplace le corps entier : le texte de Franck est recopié
   **tel quel**, seul le bloc entre les repères est ajouté ou remplacé ; repères absents mais texte « Préparé par Claude »
-  présent (bloc touché par Franck) : rien n'est écrit ; 4) bloc identique : rien n'est écrit ; 5) envoyer l'`@odata.etag` lu dans `If-Match` (AGE15) : refus pour version changée = relire et réessayer **une seule fois**, sinon rien n'est écrit (retenté au passage suivant) ; Graph qui n'accepte pas `If-Match` : rien n'est écrit, l'essai réel le dit ; 5 bis) **trace « déjà écrit »** gardée dans le cœur (`qg_etat`, clé du rendez-vous et date) : bloc absent alors que la trace existe = effacé par Franck, plus jamais réécrit (AGE16) ; 6) jamais de `DELETE` (le test des interdits, `tests/interdits.test.js`, est étendu).
+  présent (bloc touché par Franck) : rien n'est écrit ; 4) bloc identique : rien n'est écrit ; 5) envoyer l'`@odata.etag` lu dans `If-Match` (AGE15) : refus pour version changée = relire et réessayer **une seule fois**, sinon rien n'est écrit (retenté au passage suivant) ; Graph qui n'accepte pas `If-Match` : rien n'est écrit, l'essai réel le dit ; 5 bis) **trace « déjà écrit »** gardée dans le cœur (`qg_etat`, clé du rendez-vous et date) : bloc absent alors que la trace existe = effacé par Franck, plus jamais réécrit (AGE16) ; id changé (rendez-vous déplacé vers un autre calendrier) : trace perdue, le bloc est retrouvé par son repère dans `body` et n'est jamais doublé ; 6) jamais de `DELETE` (le test des interdits, `tests/interdits.test.js`, est étendu).
   Corps en HTML ou en texte : le bloc est ajouté dans le même format, à la fin (avant `</body>` en HTML).
 - **Essai réel obligatoire (recette)** : le bloc se lit dans Outlook du PC et dans Calendrier de l'iPhone (compte Outlook
   synchronisé), avec ses retours à la ligne.

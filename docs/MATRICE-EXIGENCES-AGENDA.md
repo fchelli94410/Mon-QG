@@ -92,7 +92,7 @@ Coach ; GAR2 était partiel (fait depuis C85) ; ORA2 a un test partiel. `tests/m
 | ECR34 | Toucher une carte : fiche, mail ou agenda selon le genre (DC09) | manque |  | 4 genres : 4 ouvertures justes |  | non mesuré | S |
 | ECR35 | Monter, Descendre, Déplacer à… dans la fiche doublent le glisser (DC09) | manque |  | 3 boutons : mêmes résultats que le glisser |  | non mesuré | S |
 | ECR36 | Glisser ne fait que déplacer, jamais de fusion (DC09) | manque |  | 3 cas : 0 fusion |  | non mesuré | S |
-| ECR37 | Un rendez-vous et une échéance ne se glissent pas (GAR2, C95) | manque |  | 2 cas : rien ne se soulève |  | non mesuré | S |
+| ECR37 | Un rendez-vous et une échéance due ou en retard ne se glissent pas ; une échéance future se glisse (GAR2, C95) | manque |  | 2 cas : rien ne se soulève ; échéance future glissée : nouvelle date |  | non mesuré | S |
 | ECR38 | Chaque information de la fiche porte sa source (DC09) | manque |  | 10 fiches : 100 % avec source |  | non mesuré | S |
 | ECR39 | Rubrique vide cachée, rien d'inventé (DC09) | manque |  | 10 fiches : 0 rubrique vide, 0 information inventée |  | non mesuré | S |
 | ECR40 | Note libre de Franck gardée telle quelle (DC09) | manque |  | 2 cas : texte identique |  | non mesuré | S |
@@ -114,8 +114,8 @@ Coach ; GAR2 était partiel (fait depuis C85) ; ORA2 a un test partiel. `tests/m
 | AGE13 | Rendez-vous avec d'autres invités jamais modifié (DC10, C95) | manque |  | 3 cas : 0 écriture avec invités |  | non mesuré | M |
 | AGE14 | Lien « Préparé par Claude » seulement sur les réunions avec d'autres invités (DC10, C95) | manque |  | 2 cas : lien seulement avec invités |  | non mesuré | S |
 | AGE15 | If-Match sur @odata.etag ; conflit : un seul nouvel essai, sinon rien (DC10) | manque |  | 3 cas de conflit : 3 bons |  | non mesuré | M |
-| AGE16 | Bloc effacé par Franck jamais réécrit (trace « déjà écrit » dans le cœur) (DC10) | manque |  | 7 passages après effacement : 0 écriture |  | non mesuré | M |
-| AGE17 | Rendez-vous répétés : écrire sur l'occurrence, jamais sur la série (DC10) | manque |  | 0 écriture sur la série |  | non mesuré | S |
+| AGE16 | Bloc effacé par Franck jamais réécrit (trace « déjà écrit » dans le cœur ; id changé : bloc retrouvé par son repère, jamais doublé) (DC10) | manque |  | 7 passages après effacement : 0 écriture |  | non mesuré | M |
+| AGE17 | Rendez-vous répétés : écrire sur l'occurrence (exception acceptée dans la série), jamais sur la série (DC10) | manque |  | 0 écriture sur la série |  | non mesuré | S |
 | DOS1 | Seulement les dossiers en cours sur l'accueil | fait | tests/orga-dossiers.test.js, tests/orga-ecran.test.js, tests/lot5-dossiers.test.js | lot 5 : seul le nombre des dossiers en cours est sur l’accueil, compté dans les fiches du cœur (jamais Notion) | api/_coeur/api.js, api/_coeur/dossiersCoeur.js, public/jour.js, public/accueil.js | vu en vrai le 09/12 : accueil sans dossier, seulement « Dossiers 13 » | S |
 | DOS2 | Page dossiers en 3 groupes : en cours, en attente, pas commencés | fait | tests/orga-dossiers.test.js, tests/lot5-dossiers.test.js, tests/ecrans-lot5.mjs | chaque dossier dans un seul groupe ; lot 5 : page v4 (À toi, En attente, Pas encore lancé), fiches lues dans le cœur, fiche d’un dossier | api/_coeur/dossiersVue.js, api/_coeur/dossiersCoeur.js, api/_coeur/api.js, public/dossiers.js | non mesuré | S |
 | DOS3 | Barre d'avancement par dossier | fait | tests/orga-dossiers.test.js, tests/lot5-dossiers.test.js, tests/ecrans-lot5.mjs | barre = étapes faites / étapes ; lot 5 : petit anneau « 1/4 » par dossier | api/_coeur/dossiersVue.js, public/dossiers.js, public/pages-v4.css | non mesuré | S |

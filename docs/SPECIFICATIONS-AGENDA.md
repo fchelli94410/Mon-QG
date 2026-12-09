@@ -244,7 +244,7 @@ téléphone avant (ECR12, C95)**.
   Annuler » 4 s ; le nombre du jour compte toutes les cartes non archivées, faites comprises (ECR24).
 - **Glisser (ECR23)** : souris = on tire ; doigt = appui long immobile 450 ms puis on tire (un balayage fait défiler). La
   carte se soulève et penche, une place vide la suit. Même jour = nouvelle place (TAC12) ; autre jour = nouvelle date
-  (TAC11). Doublé dans la fiche par Monter, Descendre, « Déplacer à… ». Un rendez-vous (son heure se change dans Outlook, C95) et une échéance (GAR2 : elle reste en tête) ne se glissent pas (ECR37). Glisser ne fusionne jamais deux cartes (ECR36).
+  (TAC11). Doublé dans la fiche par Monter, Descendre, « Déplacer à… ». Un rendez-vous (son heure se change dans Outlook, C95) et une échéance due ou en retard (GAR2 : elle reste en tête) ne se glissent pas (ECR37) ; une échéance future se glisse comme les autres cartes. Glisser ne fusionne jamais deux cartes (ECR36).
 - **Archiver (ECR25)** : pendant le glisser, bande par-dessus le haut du tableau, une seule zone « Déposer ici pour
   archiver » (« Corbeille » retirée, C95 ; rien n'est supprimé) ; aussi « Archiver » dans la fiche ; « Annuler » 4 s.
 - **Ajouter sur place (ECR26)** : « + Ajouter une carte » ouvre une saisie dans la colonne ; Entrée ajoute à la date de la
@@ -275,7 +275,7 @@ ne reste que sur leur carte et ouvre la même préparation, avec ses sources, à
   (lien gratuit, sans durée : AGE9), dernier échange. Une information non trouvée n'apparaît pas ; rien trouvé = pas de
   bloc (AGE8).
 - **Sûreté de l'écriture** : contrôle de version (`If-Match`) ; conflit = relire et réessayer une fois, sinon rien
-  (AGE15) ; un bloc effacé par Franck n'est jamais réécrit (AGE16).
+  (AGE15) ; un bloc effacé par Franck n'est jamais réécrit (AGE16) ; id changé (autre calendrier) : bloc retrouvé par son repère, jamais doublé. Écrire sur une occurrence crée une exception dans la série Outlook, et c'est accepté (AGE17).
 - **Ajout seulement (AGE7)** : le texte de Franck (avant ou après le bloc) n'est jamais touché ; le bloc n'est remplacé
   que par Claude, et seulement si ses repères sont intacts ; rien n'est jamais supprimé dans Outlook ; un rendez-vous avec
   d'autres invités n'est pas modifié, pour n'envoyer aucune mise à jour (C95) : sa préparation est gardée par Mon QG
@@ -292,7 +292,7 @@ ne reste que sur leur carte et ouvre la même préparation, avec ses sources, à
 4. puis le reste du jour, dans l'ordre de création.
 Les 3 premiers = les 3 tâches du matin (ECR1).
 
-**DC09 (TAC12, TAC13), pour chacun des 8 jours** : l'ordre à la main (1) n'est jamais re-trié par Claude ni par un robot, jusqu'à la fin du jour où la carte est posée. Sans ordre à la main : d'abord ce qui a une heure, par heure ; puis par priorité (haute, normale, basse) ; puis par durée (la plus courte d'abord, proposé) ; priorité et durée estimées par Claude à la création ; sans estimation, les règles 2 à 4 ci-dessus. Une échéance due ou en retard reste dans les 3 premières et ne se déplace pas (GAR2, TAC15, ECR37) ; à priorité égale, la plus courte d'abord (C95, décidé par le chef de projet le 09/12, modifiable par Franck).
+**DC09 (TAC12, TAC13), pour chacun des 8 jours** : l'ordre à la main (1) n'est jamais re-trié par Claude ni par un robot, jusqu'à la fin du jour où la carte est posée. Sans ordre à la main : d'abord ce qui a une heure, par heure ; puis par priorité (haute, normale, basse) ; puis par durée (la plus courte d'abord, proposé) ; priorité et durée estimées par Claude à la création ; sans estimation, les règles 2 à 4 ci-dessus. Une échéance due ou en retard reste dans les 3 premières et ne se glisse pas (GAR2, TAC15, ECR37) ; une échéance future se glisse ; à priorité égale, la plus courte d'abord (C95, décidé par le chef de projet le 09/12, modifiable par Franck).
 
 ### 4.2 Relance due (REL5, REL11)
 Due 5 jours ouvrés après l'envoi ou la relance précédente. Jour ouvré = du lundi au vendredi, hors jours fériés
