@@ -274,11 +274,16 @@ export function comparerFEC({ comptes: nous = {} } = {}, cabinet, { an, plan = P
     for (const l of lignes.filter((x) => x.etat === 'a_expliquer' && !est108(x.compte))) {
       const r = rapprocher(l.compte, ecritures, detailCabinet);
       if (!r.cabinet.length && !r.nous.length) continue; // écart venu des à-nouveaux seuls : rien de nommé, reste à expliquer
-      if (r.cabinet.length + r.nous.length > MAX_LIGNES) continue;
       // contrôle d'exhaustivité : les lignes nommées couvrent TOUT l'écart (sinon il vient aussi des à-nouveaux : à expliquer)
       if (r.cabinet.reduce((t, x) => t + x.montant, 0) - r.nous.reduce((t, x) => t + x.montant, 0) !== -l.ecart) continue;
-      l.etat = 'explique'; l.source = `FEC ${an} du cabinet (écritures ligne à ligne)`;
-      l.raison = `Version validée du cabinet retenue (année close) : ${r.cabinet.length ? `écritures du cabinet absentes du registre : ${nommer(r.cabinet)}` : ''}${r.cabinet.length && r.nous.length ? ' ; ' : ''}${r.nous.length ? `lignes du registre que le cabinet n'a pas reprises : ${nommer(r.nous)}` : ''}`;
+      // D80 (Franck 09/12 : « on a déjà fait le travail », 2025 fini ce soir) : plus de MAX_LIGNES lignes = lignes regroupées par
+      // libellé (même libellé = même opération répétée, ex. intérêts d'un prêt mois par mois), chaque groupe nommé avec son
+      // nombre de lignes et son total ; au-delà de MAX_GROUPES groupes : à expliquer. Même contrôle d'exhaustivité.
+      let c = r.cabinet, n = r.nous, groupe = false;
+      if (c.length + n.length > MAX_LIGNES) { c = grouper(c); n = grouper(n); groupe = true; }
+      if (c.length + n.length > (groupe ? MAX_GROUPES : MAX_LIGNES)) continue;
+      l.etat = 'explique'; l.source = `FEC ${an} du cabinet (écritures ${groupe ? 'regroupées par libellé' : 'ligne à ligne'})`;
+      l.raison = `Version validée du cabinet retenue (année close) : ${c.length ? `écritures du cabinet absentes du registre : ${nommer(c)}` : ''}${c.length && n.length ? ' ; ' : ''}${n.length ? `lignes du registre que le cabinet n'a pas reprises : ${nommer(n)}` : ''}`;
     }
   }
   const sommeDe = (/** @type {string} */ etat) => lignes.filter((x) => !est108(x.compte) && x.etat === etat).reduce((s, x) => s + x.ecart, 0);
@@ -305,7 +310,15 @@ function rapprocher(compte, ecritures, detail) {
   for (const n of nous) { const i = reste.findIndex((c) => c.montant === n.montant); if (i >= 0) reste.splice(i, 1); else seuls.push(n); }
   return { nous: seuls, cabinet: reste };
 }
-const MAX_LIGNES = 6; // lignes différentes nommées au plus par compte (au-delà : à expliquer)
+const MAX_LIGNES = 6; // lignes différentes nommées au plus par compte (au-delà : regroupées par libellé, D80)
+const MAX_GROUPES = 10; // D80 : groupes de libellés nommés au plus par compte (au-delà : à expliquer)
+/** D80 : lignes regroupées par libellé (casse et espaces ignorés) : « libellé (N lignes) » et total ; ordre du plus gros total.
+ * @param {{ lib: string, montant: number }[]} L */
+function grouper(L) {
+  /** @type {Map<string, { lib: string, montant: number, n: number }>} */ const m = new Map();
+  for (const x of L) { const k = String(x.lib || '').trim().toLowerCase().replace(/\s+/g, ' '); const g = m.get(k) || { lib: String(x.lib || '').trim(), montant: 0, n: 0 }; g.montant += x.montant; g.n++; m.set(k, g); }
+  return [...m.values()].sort((a, b) => Math.abs(b.montant) - Math.abs(a.montant)).map((g) => ({ lib: g.n > 1 ? `${g.lib || 'sans libellé'} (${g.n} lignes)` : g.lib, montant: g.montant }));
+}
 const nommer = (/** @type {{ lib: string, montant: number }[]} */ L) => L.map((x) => `${x.lib || 'sans libellé'} ${eur(x.montant)}`).join(', ');
 
 /** D74 : année close : case de la liasse 2033-B dont l'écart est exactement (à 5 € près, D70) la somme des écarts des comptes du FEC
@@ -569,8 +582,9 @@ export async function opPiece(s, q, res, send, deps = {}) {
     if (doc === 'registre') {
       if (!(cfg.LMNP.anneesCloses || {})[an]) return send(res, 409, { erreur: `registre brut servi pour une année close seulement (${an} ouverte)` });
       const onglets = ['Charges', 'Recettes', 'Amortissements', 'Reports', 'Immobilisations', 'Bilan N-1', 'Bilan N'];
-      const lus = await Promise.all(onglets.map((o) => (deps.onglet || L.lireOnglet)(at, L.registreChemin(an), o).catch(() => null)));
-      const nonLus = onglets.filter((o, i) => !lus[i]); // tout onglet absent ou illisible = copie refusée (le test exige la copie entière)
+      // D80 (prod 09/12 : 2025 n'a pas d'onglet « Bilan N » = 502) : onglet absent (null, comme chiffresLMNP) = vide ; panne = refus
+      const lus = await Promise.all(onglets.map((o) => (deps.onglet || L.lireOnglet)(at, L.registreChemin(an), o).then((x) => x || [], () => false)));
+      const nonLus = onglets.filter((o, i) => lus[i] === false); // onglet illisible (panne) = copie refusée (le test exige la copie entière)
       if (nonLus.length) return send(res, 502, { erreur: `onglets du registre non lus : ${nonLus.join(', ')} (copie incomplète, réessaie)` });
       return send(res, 200, { an, registre: L.registreChemin(an), lu_le: new Date().toISOString(), ...Object.fromEntries(onglets.map((o, i) => [o, lus[i]])) });
     }

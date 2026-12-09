@@ -356,11 +356,14 @@ test('D74 : année close : écart d’un compte rapproché ligne à ligne avec l
   assert.match(l.raison, /REAFFECT PART PRIVE/); assert.match(l.raison, /AUTRE/); assert.match(l.raison, /Appel travaux toiture/);
   const o = comparerFEC(nous, cab, { an: 2025, close: false, ecritures, detailCabinet });
   assert.equal(o.lignes.find((x) => x.compte === '614000').etat, 'a_expliquer');
-  // relecture D74 (G1) : plus de 6 lignes différentes sur un compte = registre à revoir, jamais « vert »
-  const beaucoup = Array.from({ length: 7 }, (_, i) => ({ journal: 'OD', date: '20251231', compte: '614000', lib: `X${i}`, debit: 100 + i, credit: 0 }));
-  const cab2 = { comptes: { '614000': { lib: 'CHARGES', debit: 15000 + beaucoup.reduce((t, x) => t + x.debit, 0) - 5000, credit: 0 } } };
-  const t = comparerFEC({ comptes: { '614000': nous.comptes['614000'] } }, cab2, { an: 2025, close: true, ecritures, detailCabinet: [detailCabinet[0], ...beaucoup] });
-  assert.equal(t.lignes.find((x) => x.compte === '614000').etat, 'a_expliquer');
+  // D80 : plus de 6 lignes = regroupées par libellé (nombre de lignes et total) ; plus de 10 groupes = à expliquer, jamais « vert »
+  const mk = (n, lib) => Array.from({ length: n }, (_, i) => ({ journal: 'OD', date: '20251231', compte: '614000', lib: lib(i), debit: 100 + i, credit: 0 }));
+  const essai = (lignesCab) => comparerFEC({ comptes: { '614000': nous.comptes['614000'] } }, { comptes: { '614000': { lib: 'CHARGES', debit: 15000 + lignesCab.reduce((t, x) => t + x.debit, 0) - 5000, credit: 0 } } },
+    { an: 2025, close: true, ecritures, detailCabinet: [detailCabinet[0], ...lignesCab] }).lignes.find((x) => x.compte === '614000');
+  const g = essai(mk(12, () => 'Intérêts des emprunts PRET-A'));
+  assert.equal(g.etat, 'explique'); assert.match(g.raison, /Intérêts des emprunts PRET-A \(12 lignes\) 12,66 €/); assert.match(g.source, /regroupées par libellé/);
+  assert.equal(essai(mk(10, (i) => `X${i}`)).etat, 'a_expliquer', '10 libellés + 1 ligne du registre = 11 groupes');
+  assert.equal(essai(mk(9, (i) => `X${i}`)).etat, 'explique', '9 + 1 = 10 groupes');
   // contre-relecture (G1) : une partie de l'écart vient des à-nouveaux (non nommée) = à expliquer, jamais une trace partielle
   const cab3 = { comptes: { '614000': { lib: 'CHARGES', debit: 15500 + 320000, credit: 0 } } };
   const det3 = [...detailCabinet, { journal: 'AN', date: '20250101', compte: '614000', lib: 'AN', debit: 320000, credit: 0 }];
