@@ -6,12 +6,14 @@
 // Jamais de faux vert : sans donnée, l'état est « a_venir », « a_renseigner » ou « inconnu », et ok = false.
 // Chaque ligne rendue : { exigence, code, etat, ok, bloquant, nom, … }. etat : ok, explique, ecart, a_renseigner, a_venir, inconnu, sans_objet (07/12, DC24 : plaquette dès 2026, D01).
 // Règles pures, sans réseau. Montants de l'outil et du FEC en centimes ; montants de la config en euros.
-import { LMNP } from './_config.js';
+import { LMNP, COMMUN } from './_config.js';
 import { quotePart } from './_controles.js';
 import { controlesAmortissement } from './_controles_compta.js';
 import { reglesFEC } from './_fec.js';
 
 const euros = (c) => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+// D70 : écart d'arrondi de la liasse (cases en euros entiers) toléré, lu dans config/commun.json › arrondiLiasse (défaut : moins d'1 €)
+const TOL_ARRONDI = Number.isFinite(Number(COMMUN && COMMUN.arrondiLiasse && COMMUN.arrondiLiasse.euros)) ? Number(COMMUN.arrondiLiasse.euros) * 100 : 99;
 const enCentimes = (e) => (e === null || e === undefined || e === '' || !Number.isFinite(Number(e)) ? null : Math.round(Number(e) * 100));
 const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const nomBien = (b) => b.nomCourt || b.nom;
@@ -51,7 +53,7 @@ export function recouperPlaquette(an, liasse, plaquettes) {
       const base = { exigence: 'L2', case: cle, plaquette: attendu, outil: Number.isInteger(outil) ? outil : null, bloquant: true };
       if (!Number.isInteger(outil) || attendu === null) { res.push({ ...base, code: 'plaquette_inconnu', etat: 'inconnu', ok: false, nom: `Plaquette ${an}, case ${cle} : ${attendu === null ? 'valeur illisible dans la config' : 'case non calculée par l\'outil'}, pas recoupée` }); continue; }
       const ecart = outil - attendu;
-      if (Math.abs(ecart) < 100) { res.push({ ...base, code: 'plaquette_ok', etat: 'ok', ok: true, ecart, nom: `Plaquette ${an}, case ${cle} : outil ${euros(outil)} = plaquette ${euros(attendu)}` }); continue; }
+      if (Math.abs(ecart) <= Math.max(99, TOL_ARRONDI)) { res.push({ ...base, code: 'plaquette_ok', etat: 'ok', ok: true, ecart, nom: `Plaquette ${an}, case ${cle} : outil ${euros(outil)} = plaquette ${euros(attendu)}${Math.abs(ecart) >= 100 ? ' (écart d\'arrondi à l\'euro)' : ''}` }); continue; }
       const x = (p.ecartsExpliques || {})[cle];
       if (explique(x, ecart, 99)) res.push({ ...base, code: 'plaquette_explique', etat: 'explique', ok: true, ecart, nom: `Plaquette ${an}, case ${cle} : écart ${euros(ecart)} expliqué (${x.raison})` });
       else res.push({ ...base, code: 'plaquette_ecart', etat: 'ecart', ok: false, ecart, nom: `Plaquette ${an}, case ${cle} : outil ${euros(outil)} ≠ plaquette ${euros(attendu)} (écart ${euros(ecart)}, non expliqué)` });

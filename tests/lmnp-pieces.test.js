@@ -284,3 +284,16 @@ test('M3 : recoupement L2 sur la liasse CORRIGÉE (référence D68) ; la liasse 
   assert.deepEqual(l2.map((x) => [x.case, x.etat]), [['b.218', 'ok']], 'comparé à la liasse corrigée, pas à l’origine (écart 500 €)');
   assert.equal(LMNP.plaquettes['2025'].b['310'], 14096, 'liasse d’origine 2025 toujours lisible en config (tests/lmnp.mjs)');
 });
+
+// D70 (Franck 09/12 : « pour les centimes on réfléchit comme un expert-comptable ») : liasse en euros arrondis, petit écart d'arrondi = égal
+test('D70 : écart d’arrondi de la liasse (≤ arrondiLiasse.euros) = égal ; au-delà = écart', async () => {
+  const { recouperPlaquette } = await import('../api/_lmnp_recoupements.js');
+  const { COMMUN } = await import('../api/_config.js');
+  const tol = COMMUN.arrondiLiasse.euros;
+  assert.ok(Number.isFinite(tol) && tol >= 1);
+  const liasse = { b: { 218: 6643500 + tol * 100, 242: 3603500 + (tol + 1) * 100 } };
+  const r = recouperPlaquette(2025, liasse, { 2025: { b: { 218: 66435, 242: 36035 } } });
+  assert.equal(r.find((x) => x.case === 'b.218').etat, 'ok');
+  assert.match(r.find((x) => x.case === 'b.218').nom, /arrondi/);
+  assert.equal(r.find((x) => x.case === 'b.242').etat, 'ecart');
+});
