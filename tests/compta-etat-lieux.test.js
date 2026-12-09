@@ -29,7 +29,7 @@ test('accueil (D55) : total de la location meublée et résultat lus du moteur, 
   assert.match(h, new RegExp('Résultat imposable.*\\+' + e(8599.33)));
   assert.doesNotMatch(h, /Courbevoie/); assert.match(h, /Voir le détail par appartement/); assert.match(h, /2 appartements · onglet Résultats/);
   assert.equal((h.match(/hors achats à amortir/g) || []).length, 1, 'phrase une seule fois');
-  assert.match(h, /data-onglet="4"/);
+  assert.match(h, /data-onglet="1"/); // D60 : Résultats = 2e onglet
   assert.doesNotMatch(h, /Déclaration 2026/);
   require('../public/compta-bilan.js');
   const r = globalThis.ComptaVues.bilan({ id: 'lmnp' }, { ...d, _photo: p }, ui);

@@ -44,7 +44,7 @@
     if (comptes.length) {
       const nMois = comptes.reduce((a, c) => a + tab(c.mois).length, 0);
       T.push({
-        cle: 'releves', ic: 'bank', coul: 'rouge', onglet: 1,
+        cle: 'releves', ic: 'bank', coul: 'rouge', onglet: 2,
         titre: comptes.length === 1 ? `Ajouter ${pl(nMois, 'relevé', 'relevés')} du compte ${ui.esc(comptes[0].compte)}` : `Ajouter les relevés de ${comptes.length} comptes`,
         sous: comptes.length === 1 ? moisTexte(ui, comptes[0], annee) || 'mois à vérifier' : '',
         detail: comptes.length === 1 ? [] : comptes.map((c) => ({ t: ui.esc(c.compte || 'compte à vérifier'), s: moisTexte(ui, c, annee) || 'mois à vérifier' })),
@@ -67,18 +67,18 @@
     const aj = tab(b.aJustifier), nAj = aj.length || nb(b.parStatut && b.parStatut['à justifier']);
     if (nAj) {
       T.push({
-        cle: 'justifier', ic: 'tag', coul: 'ambre', onglet: 1,
+        cle: 'justifier', ic: 'tag', coul: 'ambre', onglet: 2,
         titre: `Justifier ${pl(nAj, 'ligne du relevé', 'lignes du relevé')}`,
         sous: aj.length && aDesMontants(aj) ? sommeTexte(ui, aj) : 'une ligne à la fois',
         etapes: ['Ouvre l’onglet Comptes et choisis une ligne à justifier.', 'Retrouve la facture ou le ticket qui correspond (même date, même montant).', 'Touche « Déposer » ici pour l’ajouter.'],
       });
     }
     const q = tab(e.questions);
-    if (q.length) T.push({ cle: 'entrees', ic: 'mail', coul: 'violet', onglet: 1, titre: `${q.length > 1 ? 'Dire ce que sont' : 'Dire ce qu’est'} ${pl(q.length, 'entrée d’argent', 'entrées d’argent')}`, sous: aDesMontants(q) ? sommeTexte(ui, q) : 'une question à la fois' });
+    if (q.length) T.push({ cle: 'entrees', ic: 'mail', coul: 'violet', onglet: 2, titre: `${q.length > 1 ? 'Dire ce que sont' : 'Dire ce qu’est'} ${pl(q.length, 'entrée d’argent', 'entrées d’argent')}`, sous: aDesMontants(q) ? sommeTexte(ui, q) : 'une question à la fois' });
     const pa = tab(e.piecesAttendues);
     if (pa.length) T.push({ cle: 'pieces', ic: 'doc', coul: 'bleu', onglet: 2, titre: `Déposer ${pl(pa.length, 'papier d’entrée d’argent attendu', 'papiers d’entrées d’argent attendus')}`, sous: aDesMontants(pa) ? sommeTexte(ui, pa) : 'un papier par entrée' });
     const nl = tab(b.nonLus);
-    if (nl.length) T.push({ cle: 'nonlus', ic: 'search', coul: 'ambre', onglet: 1, titre: nl.length > 1 ? `${nl.length} relevés lus en partie ou pas lus` : '1 relevé lu en partie ou pas lu', sous: 'à vérifier' });
+    if (nl.length) T.push({ cle: 'nonlus', ic: 'search', coul: 'ambre', onglet: 2, titre: nl.length > 1 ? `${nl.length} relevés lus en partie ou pas lus` : '1 relevé lu en partie ou pas lu', sous: 'à vérifier' });
     const av = tab(d.a_verifier);
     if (av.length) T.push({ cle: 'verifier', ic: 'search', coul: 'ambre', onglet: 2, titre: `Vérifier ${pl(av.length, 'papier', 'papiers')}`, sous: [...new Set(av.map((x) => x.document).filter(Boolean))].slice(0, 2).map(ui.esc).join(', ') || 'à vérifier' });
     const ac = tab(d.a_classer);

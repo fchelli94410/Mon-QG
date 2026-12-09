@@ -38,7 +38,7 @@
       } else tot += `<div class="s" style="margin-top:6px">Résultat imposable : incomplet (calcul du moteur non reçu).</div>`;
       h += `<div class="card pad">${tot}<div class="s" style="margin-top:6px">Dépenses déductibles : hors achats à amortir et dépenses encore manquantes (registre).</div></div>`;
       // Un seul lien vers le détail par appartement (D59, Franck 13 h 55 : « juste un lien pour aller voir dans Résultats »).
-      h += `<div class="card">${ui.row(C.vert[0], C.vert[1], 'home', 'Voir le détail par appartement', `${p.biens.length} appartement${p.biens.length > 1 ? 's' : ''} · onglet Résultats`, ' data-onglet="4"')}</div>`;
+      h += `<div class="card">${ui.row(C.vert[0], C.vert[1], 'home', 'Voir le détail par appartement', `${p.biens.length} appartement${p.biens.length > 1 ? 's' : ''} · onglet Résultats`, ' data-onglet="1"')}</div>`;
       const alerte = [p.sourcesNonLues && p.sourcesNonLues.length ? `${p.sourcesNonLues.length} source${p.sourcesNonLues.length > 1 ? 's' : ''} non lue${p.sourcesNonLues.length > 1 ? 's' : ''} : incomplet` : '', p.erreursRegistre ? `${p.erreursRegistre} ligne${p.erreursRegistre > 1 ? 's' : ''} illisible${p.erreursRegistre > 1 ? 's' : ''} dans le registre : à vérifier` : ''].filter(Boolean).join(' · ');
       if (alerte) h += `<p class="copie" style="color:#9A6212">${alerte}</p>`;
       if (p.copie && !p.figee) h += `<p class="copie">Chiffres et rendez-vous de la lecture du ${ui.esc(ui.dateFr(p.copie))}${p._enCours ? ' · mise à jour en cours…' : p._echec ? ' · mise à jour impossible' : ''}</p>`;
@@ -56,9 +56,9 @@
       const det = [av ? `${av} à vérifier` : '', intr ? `${intr} introuvable${intr > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
       lignes.push(`<div class="pad"><div class="t">${ok} papiers reçus · ${manque} manquant${manque > 1 ? 's' : ''} à ce jour</div>${det ? `<div class="s">${det}</div>` : ''}<div class="sbar" style="margin-top:8px"><span style="flex:${ok};background:#2E9E62"></span><span style="flex:${av};background:#6B7280"></span><span style="flex:${manque + intr};background:#E3A33B"></span></div></div>`);
     }
-    if (cm) lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', `Relevés manquants sur ${pl(cm, 'compte', 'comptes')}`, 'à déposer', ' data-onglet="1"'));
-    if (aj) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `${pl(aj, 'dépense à justifier', 'dépenses à justifier')}`, 'lignes du relevé sans papier', ' data-onglet="1"'));
-    if (b.etat) lignes.push(ui.row(C.gris[0], C.gris[1], 'search', `Vérification de l’année : ${ui.esc(b.etat)}`, 'détail dans Résultats', ' data-onglet="4"'));
+    if (cm) lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', `Relevés manquants sur ${pl(cm, 'compte', 'comptes')}`, 'à déposer', ' data-onglet="2"'));
+    if (aj) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `${pl(aj, 'dépense à justifier', 'dépenses à justifier')}`, 'lignes du relevé sans papier', ' data-onglet="2"'));
+    if (b.etat) lignes.push(ui.row(C.gris[0], C.gris[1], 'search', `Vérification de l’année : ${ui.esc(b.etat)}`, 'détail dans Résultats', ' data-onglet="1"'));
     h += `<div class="card">${lignes.join('') || '<div class="pad"><div class="s">État de la préparation du bilan non reçu : à vérifier.</div></div>'}</div>`;
 
     // 3. Prochaines échéances : dates limite de d et rendez-vous de l'agenda.
@@ -117,7 +117,7 @@
       const tag = bloque ? `<span class="tagr">${ent && ent.id === 'lmnp' ? 'Pas encore prête' : 'Pas encore prêts'}</span>` : reste ? '<span class="tago">À compléter</span>' : '<span class="tago">À vérifier</span>';
       const titre = (ent && ent.id === 'lmnp' ? 'Déclaration' : 'Comptes') + an;
       const sous = b.etat ? `Contrôle des relevés : ${ui.esc(b.etat)}` : reste ? 'Des papiers ou des lignes restent à fournir' : 'État de la déclaration pas lu : à vérifier';
-      carte = `<div class="card" style="display:flex;align-items:center;padding:16px"><div><span>${tag}</span><div class="t" style="margin-top:8px">${titre}</div><div class="s">${sous}</div></div><span class="btn" data-onglet="1">Voir</span></div>`;
+      carte = `<div class="card" style="display:flex;align-items:center;padding:16px"><div><span>${tag}</span><div class="t" style="margin-top:8px">${titre}</div><div class="s">${sous}</div></div><span class="btn" data-onglet="2">Voir</span></div>`;
     }
 
     // À faire : une ligne par sujet présent dans d, avec son nombre lu.
@@ -129,10 +129,10 @@
       const mois = cm.reduce((a, x) => a + (Array.isArray(x && x.mois) ? x.mois.filter((k) => !part(x)[k]).length : 0), 0);
       const bouts = cm.reduce((a, x) => a + (Array.isArray(x && x.mois) ? x.mois.filter((k) => part(x)[k]).length : 0), 0);
       const detail = cm.slice(0, 3).map((x) => `${ui.esc(x && x.compte)}${Array.isArray(x && x.mois) ? ` (${x.mois.filter((k) => !part(x)[k]).length ? pl(x.mois.filter((k) => !part(x)[k]).length, 'mois', 'mois') : 'fin de mois'})` : ''}`).join(', ') + (cm.length > 3 ? '…' : '');
-      lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', mois || bouts ? `Ajouter ${[mois ? pl(mois, 'relevé manquant', 'relevés manquants') : '', bouts ? pl(bouts, 'fin de mois manquante', 'fins de mois manquantes') : ''].filter(Boolean).join(' et ')}` : `Relevés manquants sur ${pl(cm.length, 'compte', 'comptes')}`, detail, ' data-onglet="1"'));
+      lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', mois || bouts ? `Ajouter ${[mois ? pl(mois, 'relevé manquant', 'relevés manquants') : '', bouts ? pl(bouts, 'fin de mois manquante', 'fins de mois manquantes') : ''].filter(Boolean).join(' et ')}` : `Relevés manquants sur ${pl(cm.length, 'compte', 'comptes')}`, detail, ' data-onglet="2"'));
     }
     const nonLus = nb(b.nonLus);
-    if (nonLus) lignes.push(ui.row(C.gris[0], C.gris[1], 'search', `Regarder ${pl(nonLus, 'relevé', 'relevés')}`, 'Mal lus par l’appli', ' data-onglet="1"'));
+    if (nonLus) lignes.push(ui.row(C.gris[0], C.gris[1], 'search', `Regarder ${pl(nonLus, 'relevé', 'relevés')}`, 'Mal lus par l’appli', ' data-onglet="2"'));
     if (manque) {
       const docs = [...new Set((Array.isArray(d.manquants) ? d.manquants : []).map((x) => x && x.document).filter(Boolean))];
       const detail = docs.length ? docs.slice(0, 2).map(ui.esc).join(' · ') + (docs.length > 2 ? '…' : '') : 'Voir l’onglet Papiers';
@@ -140,9 +140,9 @@
     }
     const questions = nb(b.entrees && b.entrees.questions);
     if (aJustifier) {
-      lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `Justifier ${pl(aJustifier, 'ligne du relevé', 'lignes du relevé')}`, questions ? `et dire ${questions > 1 ? 'ce que sont' : 'ce qu’est'} ${pl(questions, 'entrée d’argent', 'entrées d’argent')}` : 'Débits sans papier', ' data-onglet="1"'));
+      lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `Justifier ${pl(aJustifier, 'ligne du relevé', 'lignes du relevé')}`, questions ? `et dire ${questions > 1 ? 'ce que sont' : 'ce qu’est'} ${pl(questions, 'entrée d’argent', 'entrées d’argent')}` : 'Débits sans papier', ' data-onglet="2"'));
     } else if (questions) {
-      lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `Dire ${questions > 1 ? 'ce que sont' : 'ce qu’est'} ${pl(questions, 'entrée d’argent', 'entrées d’argent')}`, 'Lues sur les relevés', ' data-onglet="1"'));
+      lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `Dire ${questions > 1 ? 'ce que sont' : 'ce qu’est'} ${pl(questions, 'entrée d’argent', 'entrées d’argent')}`, 'Lues sur les relevés', ' data-onglet="2"'));
     }
     const aClasser = nb(t.a_classer) != null ? nb(t.a_classer) : nb(d.a_classer);
     if (aClasser) lignes.push(ui.row(C.bleu[0], C.bleu[1], 'box', `Classer ${pl(aClasser, 'papier', 'papiers')}`, 'Reçus, pas encore rangés', ' data-onglet="2"'));
