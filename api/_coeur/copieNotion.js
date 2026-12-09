@@ -1,8 +1,9 @@
 // RET3 (G54, décision C91) : l'organisation (tâches, attentes, fiches des dossiers, idées) quitte Notion EN DEUX TEMPS.
 // Temps 1 (maintenant) : toutes les LECTURES de l'organisation passent par le cœur (Supabase, qg_*), la seule vérité, dès qu'il
 // est branché (lectureCoeur) ; la COPIE vers Notion (écritures) continue par défaut, parce que la compta lit encore les bases
-// Notion « Liste » et « Relances » (api/_gestion.js, api/_lmnp.js : jamais modifiées par l'organisation).
-// Temps 2 (quand la refonte compta lira le cœur) : config/organisation.json › notion › copie = false, ou COPIE_NOTION=0,
+// Notion « Liste » et « Relances » (api/_gestion.js, api/_lmnp.js : jamais modifiées par l'organisation) ; la synchro
+// Notion → cœur continue aussi (elle ramène dans le cœur les dominos appliqués dans Notion : G1 de la 2e relecture).
+// Temps 2 (quand la refonte compta lira le cœur ET que le cœur appliquera lui-même les dominos) : config/organisation.json › notion › copie = false, ou COPIE_NOTION=0,
 // coupe aussi les écritures (sansNotion) : plus aucun appel aux bases Liste et Relances. COPIE_NOTION=1 la force (secours).
 // Le pont du cœur arrêté (COEUR_SANS_PONT, Claude lit Notion comme avant) : ni lecture du cœur ici, ni coupure (M3 de la relecture).
 // Hors de ce réglage (exceptions de C91) : le Journal Mon QG, la mémoire, la compta.

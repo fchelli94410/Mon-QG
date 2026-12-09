@@ -175,6 +175,39 @@ export async function garderReferences(id, texte, { ajouter = false } = {}) {
   return true;
 }
 
+// RET3 (G2 de la 2e relecture) : reprise UNIQUE des références encore rangées seulement dans le corps des pages Notion des
+// dossiers (fiches recopiées avant le 04/12 sans leurs références), sur le modèle de importerIdees : la marque « references:import »
+// n'est posée qu'après une reprise réussie de TOUTES ; une reprise ratée est dite (erreur), jamais une réponse vide.
+// lire(id) = texte du corps de la page Notion (api/_outils_aides.js referencesNotion).
+const REFS = 'references:import';
+/** @param {(id: string) => Promise<string>} lire */
+export async function importerReferences(lire) {
+  const b = await base();
+  if (!b) return { reprises: 0 };
+  if ((await b.etats(REFS))['']) return { reprises: 0, deja: true };
+  const a_reprendre = Object.values(await b.etats(CLE)).filter((v) => v && v.id && v.url && estProjet(v) && typeof v.references !== 'string');
+  let reprises = 0;
+  const ratees = [];
+  for (let i = 0; i < a_reprendre.length; i += 5) {
+    await Promise.all(a_reprendre.slice(i, i + 5).map(async (v) => {
+      try {
+        const t = String(await lire(v.id));
+        const a = (await lireCoeur(b, v.id)) || v; // relue : une référence ajoutée entre-temps n'est pas écrasée
+        await b.etatEcrire(CLE + v.id, { ...a, references: typeof a.references === 'string' ? a.references : t });
+        reprises++;
+      } catch (e) { ratees.push((((v.properties || {})['Élément'] || {}).title || []).map((x) => x.plain_text || '').join('') || v.id); console.warn('références Notion', v.id, e.message); }
+    }));
+  }
+  if (ratees.length) throw new Error(`références de ${ratees.length} dossier(s) pas encore reprises de Notion (${ratees.slice(0, 3).join(', ')}) : réessayer plus tard`);
+  await b.etatEcrire(REFS, { le: new Date().toISOString(), reprises });
+  return { reprises };
+}
+/** La reprise unique des références est-elle faite (ou inutile, sans base) ? */
+export async function referencesReprises() {
+  const b = await base();
+  return !b || !!(await b.etats(REFS))[''];
+}
+
 // RET3 (IDE1, C78) : les idées vivent dans le cœur, comme les fiches (même clé « fiche:<id> », type « Idée »).
 // Copie unique de celles encore dans Notion (une seule lecture, la première fois ; marque « idees:import »), puis plus jamais.
 export async function importerIdees() {

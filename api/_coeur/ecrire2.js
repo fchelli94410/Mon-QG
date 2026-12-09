@@ -222,7 +222,8 @@ export function attentesAVoir(ouvertes, baseOuvertes, drapeau) {
 export async function migrationServeur({ mode = 'essai', porte = null } = {}) {
   const { coeurActif } = await import('./robots.js');
   if (!coeurActif()) return { ok: false, message: 'cœur non branché : rien à migrer' };
-  if ((await import('./copieNotion.js')).lectureCoeur()) return { ok: false, message: 'organisation lue dans le cœur (RET3, C91) : les Notes Notion ne sont plus lues ; les éléments vivent dans le cœur' };
+  // RET3 (C91, M-a de la 2e relecture) : permise en temps 1 (Notion encore écrit) ; refusée en temps 2 seulement (copie coupée)
+  if ((await import('./copieNotion.js')).sansNotion()) return { ok: false, message: 'copie Notion coupée (RET3, C91, temps 2) : les Notes Notion ne sont plus lues ni écrites ; les éléments vivent dans le cœur' };
   const k = (await import('./index.js')).coeur({ qui: 'migration' });
   const { openRelances } = await import('../_relances.js');
   const { jourParis } = await import('./dates.js');

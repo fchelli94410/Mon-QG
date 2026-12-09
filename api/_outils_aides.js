@@ -138,10 +138,23 @@ export async function contexteRdv(atCal, evs) {
 
 // Références d'un sujet (n° client, contrats, téléphones…) : rangées dans le CORPS de la fiche Notion, sans limite de taille
 // 04/12 : références lues dans le cœur ; pas encore recopiées → lues dans le corps de la page Notion puis gardées dans le cœur
+// RET3 (G2 de la 2e relecture) : lues dans le cœur ; tant que la reprise unique (fiches.importerReferences) n'est pas faite,
+// elle est faite d'abord ; ratée = erreur claire, jamais une réponse vide qui aurait l'air vraie.
+async function repriseReferences() {
+  if (await Fiches.referencesReprises()) return;
+  try { await Fiches.importerReferences(referencesNotion); }
+  catch (e) { throw new Error('Références des dossiers pas encore reprises de Notion dans Mon QG : ' + e.message); }
+}
 export async function referencesDe(id) {
+  if (lectureCoeur()) {
+    await repriseReferences();
+    const c = await Fiches.references(id);
+    if (c !== null) return c;
+    if (!(await Fiches.page(id))) throw new Error('Fiche introuvable dans Mon QG : références illisibles');
+    return ''; // fiche du cœur sans références (née après la reprise) : vraiment vide
+  }
   const c = await Fiches.references(id).catch(() => null);
   if (c !== null) return c;
-  if (lectureCoeur()) return ''; // RET3 : jamais relues dans Notion
   const txt = await referencesNotion(id);
   await Fiches.garderReferences(id, txt).catch(() => {});
   return txt;
@@ -161,6 +174,7 @@ export async function ajouterReferences(id, texte) {
   const jour = new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, day: '2-digit', month: '2-digit' }).format(new Date());
   // 04/12 : d'abord dans le cœur (la vérité), puis copie dans le corps de la page Notion ; RET3 : jamais relues dans Notion
   if (lectureCoeur()) {
+    await repriseReferences(); // les anciennes références de Notion d'abord : jamais perdues sous les nouvelles
     if (!(await Fiches.garderReferences(id, ['Références (' + jour + ')', ...lignes].join('\n'), { ajouter: true }))) throw new Error('Fiche introuvable dans Mon QG : références pas gardées');
     if (sansNotion()) return;
   } else if ((await Fiches.references(id).catch(() => null)) === null) await Fiches.garderReferences(id, await referencesNotion(id).catch(() => '')).catch(() => {});

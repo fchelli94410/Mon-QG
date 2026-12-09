@@ -47,10 +47,14 @@ async function ficheDuCoeur(r, d) {
   for (const k of Object.keys(d)) delete d[k];
   Object.assign(d, v);
   r.fiche.titre = v.titre;
-  r.fiche.references = (await Fiches.references(v.id).catch(() => null)) ?? r.fiche.references ?? null;
+  const refs = await referencesDe(v.id).catch((e) => ({ erreur: e.message })); // G2 : reprise unique d'abord ; ratée = avertissement
+  Object.assign(r.fiche, typeof refs === 'object' ? { references_avertissement: refs.erreur } : { references: refs || null });
   if (pg.url !== undefined) r.fiche.lien = pg.url;
   if (v.archive) r.fiche.clos = true;
 }
+
+// G2 (2e relecture RET3) : références illisibles = avertissement clair, jamais un « null » qui aurait l'air vrai
+const refsVues = (r) => (r && typeof r === 'object' ? { references: null, references_avertissement: r.erreur } : { references: r || null });
 
 export const OUTILS = [
   {
@@ -109,12 +113,12 @@ export const OUTILS = [
       if (Array.isArray(d)) return d.length ? { plusieurs: d.map((x) => ({ id: x.id, titre: x.titre })) } : { introuvable: true, sujets: tous.map((x) => x.titre) };
       if (QG.actif()) {
         // 03/12 phase 2 : tâches et attentes du dossier lues dans le cœur
-        const [ouvert, refs] = await Promise.all([QG.duDossier(d.id), referencesDe(d.id).catch(() => '')]);
-        return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, documents: etatDocuments(d.fiche), references: refs || null, contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, ...ouvert, lien: d.url };
+        const [ouvert, refs] = await Promise.all([QG.duDossier(d.id), referencesDe(d.id).catch((e) => ({ erreur: e.message }))]);
+        return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, documents: etatDocuments(d.fiche), ...refsVues(refs), contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, ...ouvert, lien: d.url };
       }
-      const [items, refs] = await Promise.all([allItems(), referencesDe(d.id).catch(() => '')]);
+      const [items, refs] = await Promise.all([allItems(), referencesDe(d.id).catch((e) => ({ erreur: e.message }))]);
       const taches = items.filter((i) => i.parent === d.id && i.type !== 'Projet').map((i) => ({ id: i.id, titre: i.title, date: i.date ? i.date.start : null }));
-      return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, documents: etatDocuments(d.fiche), references: refs || null, contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, taches_ouvertes: taches, lien: d.url };
+      return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, documents: etatDocuments(d.fiche), ...refsVues(refs), contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, taches_ouvertes: taches, lien: d.url };
     }
   },
   {
@@ -161,7 +165,8 @@ export const OUTILS = [
       const props = propsMiseAJour(d, a, aujourdhui);
       if (a.titre && !a.nouveau) Object.assign(props, toProperties({ title: a.titre }));
       const page = await Fiches.modifier(d.id, props);
-      if (a.references) await ajouterReferences(d.id, a.references).catch((e) => console.warn('références', e.message));
+      let refsAvert = null; // G2 (2e relecture RET3) : références pas gardées = dit dans la réponse, pas seulement dans les logs
+      if (a.references) await ajouterReferences(d.id, a.references).catch((e) => { console.warn('références', e.message); refsAvert = 'Références pas gardées : ' + e.message; });
       const n = versDossier(page);
       // 03/12 : objectif de fin et fin du dossier gardés dans le cœur (là où l'écran Dossiers et la revue les lisent)
       let fin = null;
@@ -177,7 +182,7 @@ export const OUTILS = [
       } catch (e) { console.warn('dossier cœur :', e.message); }
       // 04/12 (règle F) : le point réglé sur la fiche (ou le sujet clos) ferme la question ouverte qui le concernait
       const qf = await reglerParClaude({ dossier: n.id, clos: !!a.clos, texte: [a.ou, a.note].filter(Boolean).join(' — ') });
-      return { ok: true, id: n.id, titre: n.titre, clos: !!a.clos, ...(qf && qf.length ? { questions_fermees: qf.map((x) => x.texte) } : {}), ...(fin ? { attentes_fermees: fin.attentes_fermees, taches_encore_ouvertes: (fin.taches_ouvertes || []).map((t) => t.titre) } : {}), prochain_point: n.prochain, question_du_coach: n.question || null, documents: etatDocuments(n.fiche), lien: n.url };
+      return { ok: true, id: n.id, titre: n.titre, clos: !!a.clos, ...(refsAvert ? { references_avertissement: refsAvert } : {}), ...(qf && qf.length ? { questions_fermees: qf.map((x) => x.texte) } : {}), ...(fin ? { attentes_fermees: fin.attentes_fermees, taches_encore_ouvertes: (fin.taches_ouvertes || []).map((t) => t.titre) } : {}), prochain_point: n.prochain, question_du_coach: n.question || null, documents: etatDocuments(n.fiche), lien: n.url };
     }
   },
   {

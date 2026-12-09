@@ -1,8 +1,9 @@
 // Cœur de Mon QG — lecture complète des bases Notion pour le transfert (toutes les pages, aucune limite muette).
 import { notion, withRetry, config, toItem } from '../_lib.js';
 import { relancesDs, relance } from '../_relances.js';
-import { lectureCoeur, LECTURE } from './copieNotion.js';
-// RET3 (G54, C91) : copie coupée = ce fichier ne lit plus Notion : pas de synchro Notion → cœur, fiches et idées lues dans le cœur.
+import { lectureCoeur, sansNotion, COUPEE } from './copieNotion.js';
+// RET3 (G54, C91) : fiches et idées lues dans le cœur ; la synchro Notion → cœur continue en temps 1 (dominos écrits dans Notion
+// ramenés dans le cœur) et s'arrête en temps 2 seulement (copie coupée).
 
 async function toutLire(ds, filtre) {
   const out = [];
@@ -16,7 +17,7 @@ async function toutLire(ds, filtre) {
 }
 
 export async function lireNotionPourTransfert() {
-  if (lectureCoeur()) throw new Error('Synchro Notion → cœur arrêtée : ' + LECTURE); // jamais une liste vide (qui fermerait tout)
+  if (sansNotion()) throw new Error('Synchro Notion → cœur arrêtée : ' + COUPEE); // temps 2 ; jamais une liste vide (qui fermerait tout)
   const lu_a = new Date().toISOString(); // moment de la lecture : ce qui change dans le cœur après n'est jamais fermé
   const [pages, rel] = await Promise.all([
     toutLire(config().dataSource, { property: 'Archivé', checkbox: { equals: false } }),

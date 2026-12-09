@@ -54,6 +54,7 @@ const lecturesOrga = () => notionOrga().filter(estLecture).filter((a) => !COPIE.
 
 const base = baseMemoire();
 await base.etatEcrire('fiches:import', { le: '2026-12-04', importees: 0 }); // reprise unique des fiches déjà faite (comme en service depuis le 04/12)
+await base.etatEcrire('references:import', { le: '2026-12-09', reprises: 0 }); // reprise unique des références faite (prouvée à part, G2)
 QG.brancherBase(base); pont.brancherBase(base); Fiches.brancher({ base });
 after(() => { C.imposerCopie(null); C.imposerLecture(null); QG.brancherBase(null); pont.brancherBase(null); Fiches.brancher(); });
 const mode = (copie) => { C.imposerCopie(copie); C.imposerLecture(true); M.appels.length = 0; };
@@ -145,13 +146,14 @@ test('RET3 : idées dans le cœur ; une seule reprise des idées de Notion (marq
   }
 });
 
-test('RET3 : la synchro Notion → cœur s’arrête dès que l’organisation est lue dans le cœur (jamais une liste vide prise pour vraie)', async () => {
-  for (const copie of [true, false]) {
-    mode(copie);
-    const N = await import('../api/_coeur/notion.js');
-    await assert.rejects(() => N.lireNotionPourTransfert(), /Synchro Notion → cœur arrêtée/);
-    assert.deepEqual(notionOrga(), []);
-  }
+test('RET3 (G1 de la 2e relecture) : synchro Notion → cœur comme avant en temps 1 (dominos ramenés), arrêtée en temps 2 seulement', async () => {
+  const N = await import('../api/_coeur/notion.js');
+  mode(true);
+  const lu = await N.lireNotionPourTransfert();
+  assert.ok(lu.items.length > 0 && lu.relances.length > 0, 'temps 1 : Liste et Relances lues pour la synchro (preuve complète : orga-retraits-ret3-dominos.test.js)');
+  mode(false);
+  await assert.rejects(() => N.lireNotionPourTransfert(), /Synchro Notion → cœur arrêtée/);
+  assert.deepEqual(notionOrga(), [], 'temps 2 : 0 appel');
 });
 
 test('RET3 (M5) : chercher_document = tâches, attentes et dossiers du cœur + pages Notion hors bases Liste et Relances ; dossiers illisibles = erreur claire', async () => {
@@ -202,6 +204,12 @@ test('RET3 (M1) : tâches et attentes du cœur indexées dans la mémoire avec l
   const r = Mc.ligneRelance({ id: 'r1', objet: 'Devis inventé', statut: 'fermee', ferme_raison: 'reponse', cree_le: '2026-12-01' });
   assert.equal(r.id, 'coeur:r1'); assert.equal(r.meta.statut, 'Répondu'); assert.equal(r.meta.clos, true);
   assert.equal(Mc.ligneRelance({ id: 'r2', objet: 'x', statut: 'ouverte', nb_relances: 1 }).meta.statut, 'Relancé');
+  // 2e relecture : projet = NOM du dossier (jamais son id) ; id_outlook rempli pour une tâche née d'un mail
+  const noms = new Map([['dos-1', 'Chaudière inventée']]);
+  assert.equal(Mc.ligneRelance({ id: 'r3', objet: 'Devis', statut: 'ouverte', dossier_id: 'dos-1' }, noms).meta.projet, 'Chaudière inventée');
+  assert.equal(Mc.ligneRelance({ id: 'r4', objet: 'Devis', statut: 'ouverte', dossier_id: 'dos-inconnu' }, noms).meta.projet, null);
+  assert.equal(Mc.ligneTache({ id: 't2', titre: 'Répondre', statut: 'ouverte', source_id: 'outlook:AAMk-invente' }).meta.id_outlook, 'AAMk-invente');
+  assert.equal(Mc.ligneTache({ id: 't3', titre: 'Répondre', statut: 'ouverte', source_id: 'oral:1' }).meta.id_outlook, undefined);
   mode(true);
   assert.equal(Mc.garderSource('journal'), true); assert.equal(Mc.garderSource('liste'), false); assert.equal(Mc.garderSource('relance'), false);
 });
@@ -215,7 +223,7 @@ const LECTURES = {
   'api/_dossiers.js': [1, 'sans cœur seulement (erreur claire sinon)'],
   'api/_fermeture.js': [1, 'sans cœur seulement (liste du cœur sinon)'],
   'api/_mailtache.js': [4, 'copie (doublon de la copie) ou sans cœur seulement'],
-  'api/_outils_aides.js': [4, 'allItems (définition), Journal « Mail à valider », sans cœur seulement (×2)'],
+  'api/_outils_aides.js': [4, 'allItems (définition), Journal « Mail à valider », sans cœur seulement (×2) ; corps des pages = reprise unique des références (G2)'],
   'api/_outils_dossiers.js': [4, 'sans cœur seulement'],
   'api/_outils_journee.js': [6, 'Journal (×2), sans cœur seulement (×4)'],
   'api/_outils_notes.js': [1, 'Journal (noter_bilan)'],
@@ -224,10 +232,10 @@ const LECTURES = {
   'api/_tri.js': [2, 'Journal (règles) ; code coupé depuis le 08/11 (if false)'],
   'api/_tri_boite.js': [1, 'Journal (ligne d’état)'],
   'api/_tri_envois.js': [2, 'sans cœur seulement'],
-  'api/_coeur/api.js': [1, 'synchro Notion → cœur : sans cœur seulement'],
+  'api/_coeur/api.js': [1, 'synchro Notion → cœur : temps 1 (ramène les dominos écrits dans Notion, G1 de la 2e relecture) ; arrêtée en temps 2'],
   'api/_coeur/fiches.js': [1, 'reprise unique (fiches, idées), marque posée après lecture complète'],
   'api/_coeur/guichetProd.js': [2, 'Journal'],
-  'api/_coeur/notion.js': [1, 'lecteur de la synchro et sans cœur seulement']
+  'api/_coeur/notion.js': [1, 'lecteur de la synchro (temps 1) et sans cœur ; arrêté en temps 2']
 };
 test('RET3 (M4) : inventaire des lectures Notion restantes dans le code de l’organisation, chacune justifiée', () => {
   const RE = /openRelances\(|allItems\(|getRelance\(|lireNotionPourTransfert\(|data_sources\/\$\{[^}]*\}\/query|notion\('search'/g;
@@ -243,4 +251,61 @@ test('RET3 (M4) : inventaire des lectures Notion restantes dans le code de l’o
   const c91 = dec.slice(dec.indexOf('| C91 |'));
   assert.ok(dec.includes('| C91 |'), 'décision C91 écrite');
   for (const mot of ['Journal', 'compta', 'home.js', 'temps 2', 'partiel']) assert.match(c91, new RegExp(mot), '« ' + mot + ' » dans C91');
+});
+
+test('RET3 (M-a de la 2e relecture) : migration des éléments permise en temps 1 (Notion encore écrit), refusée en temps 2 seulement', async () => {
+  const R = await import('../api/_coeur/robots.js');
+  const { migrationServeur } = await import('../api/_coeur/ecrire2.js');
+  R.brancherBase(base);
+  try {
+    mode(true);
+    await assert.rejects(() => migrationServeur({ mode: 'mode-de-test' }), /mode inconnu/, 'temps 1 : la garde RET3 laisse passer');
+    mode(false);
+    const r = await migrationServeur({ mode: 'essai' });
+    assert.equal(r.ok, false);
+    assert.match(r.message, /temps 2/);
+  } finally { R.brancherBase(null); }
+});
+
+test('RET3 (G2 de la 2e relecture) : références du corps des pages Notion reprises UNE fois dans le cœur ; ratée = erreur claire, jamais du vide', async () => {
+  const A = await import('../api/_outils_aides.js');
+  mode(true);
+  await base.etatEcrire('references:import', null); // reprise pas encore faite
+  const pid = ajouterItem(M, { title: 'Dossier ancien inventé', type: 'Projet' });
+  M.blocs = M.blocs || new Map();
+  M.blocs.set(clean(pid), [{ type: 'paragraph', paragraph: { rich_text: [{ plain_text: 'N° client inventé : 4242' }] } }]);
+  // fiche recopiée dans le cœur avant le 04/12, sans ses références (elles ne sont que dans le corps de la page Notion)
+  await base.etatEcrire('fiche:' + pid, { id: pid, url: 'https://www.notion.so/invente', properties: { Type: { select: { name: 'Projet' } }, 'Élément': { title: [{ plain_text: 'Dossier ancien inventé' }] } } });
+  // 1. Notion ne répond pas : erreur claire, marque pas posée
+  const vrai = global.fetch;
+  global.fetch = /** @type {any} */ (async (u, o) => (String(u).includes('/blocks/') ? new Response(JSON.stringify({ message: 'panne inventée' }), { status: 400 }) : vrai(u, o)));
+  try { await assert.rejects(() => A.referencesDe(pid), /pas encore reprises de Notion/); } finally { global.fetch = vrai; }
+  assert.ok(!(await base.etats('references:import'))[''], 'reprise ratée : pas de marque');
+  // 2. reprise réussie : les références sont dans le cœur, la marque est posée
+  assert.match(await A.referencesDe(pid), /4242/);
+  assert.ok((await base.etats('references:import'))[''], 'marque posée après la reprise réussie');
+  // 3. ensuite : lues dans le cœur, plus jamais dans Notion
+  M.appels.length = 0;
+  assert.match(await A.referencesDe(pid), /4242/);
+  assert.deepEqual(M.appels.filter((a) => a.url.includes('/blocks/')), []);
+  await assert.rejects(() => A.referencesDe('11111111-2222-4333-8444-555555555555'), /introuvable/, 'fiche absente : erreur claire');
+  // F2 : versDossier(null) = erreur claire
+  const { versDossier } = await import('../api/_dossiers.js');
+  assert.throws(() => versDossier(null), /introuvable dans Mon QG/);
+});
+
+test('RET3 (F4 de la 2e relecture) : écran Dossiers ou Idées illisible = « Cœur : … » en lecture du cœur, « Notion : … » sinon', async () => {
+  const { lireVue, lecteurs } = await import('../api/_coeur/api.js');
+  const { coeur } = await import('../api/_coeur/index.js');
+  const k = coeur({ qui: 'test', base });
+  const avant = { projets: lecteurs.projets, idees: lecteurs.idees };
+  lecteurs.projets = async () => { throw new Error('illisible inventé'); };
+  lecteurs.idees = lecteurs.projets;
+  try {
+    mode(true);
+    assert.equal((await lireVue('dossiers', {}, k)).erreur, 'Cœur : illisible inventé');
+    assert.equal((await lireVue('idees', {}, k)).erreur, 'Cœur : illisible inventé');
+    C.imposerCopie(null); C.imposerLecture(false);
+    assert.equal((await lireVue('idees', {}, k)).erreur, 'Notion : illisible inventé');
+  } finally { Object.assign(lecteurs, avant); }
 });
