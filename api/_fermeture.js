@@ -389,7 +389,7 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
   const maintenant = new Date().toISOString();
   const documents = await inv.lireEtatDocuments({ maintenant }); // lue une seule fois (jeton et Graph bornés dans le temps)
   const inventaireDu = documents.lu;
-  const panneD2 = await inv.panneInventaire(k && k.base, documents, { jour: jourJ }).catch(() => ({ source: 'D2', texte: inv.PANNE_D2 })); // F4 : DON1, une fois par jour au journal
+  const panneD2 = await inv.panneInventaire(k && k.base, documents, { jour: jourJ }).catch(() => ({ source: 'D2', texte: inv.PANNE_D2_ILLISIBLE })); // F4 : DON1, une fois par jour au journal
   // Bascule (spec technique § 2.1, étapes 3, 5 et 6 ; api/_coeur/ecrire2.js attentesAVoir) : une attente copiée dans la base
   // (même notion_id) a ses éléments lus et écrits dans qg_relances.elements (fusionnés avec le titre et les Notes : rien perdu),
   // plus dans les Notes Notion ; tant que le drapeau « migration-elements » manque, une copie à `elements` vide est sautée.

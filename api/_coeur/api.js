@@ -131,12 +131,12 @@ export function presenter(q, d = {}) {
   const r = { ...p, sous: (on && on.question) || p.sous, qui: fr ? p.qui : (qui || null), objet: fr ? p.objet : (objet ? court(objet, 90) : null),
     quand: fr ? (String(p.quand_doc || '').length > 10 ? quandLisible(p.quand_doc) : (jjmmCourt(p.quand_doc) || null)) : quandLisible(ctx.quand || q.cree_le || q.posee_le),
     oui: (on && on.oui) || p.oui || e.oui, non: (on && on.non) || p.non || e.non, choix: ['Oui', 'Non'], choix_oui: 'Oui', choix_non: 'Non' };
-  if (fr && ctx.documents) r.sous = `${r.sous || ''}
-${ctx.documents}`; // DON2 (C82) : inventaire périmé → une ligne sous la question
   const lo = lienAOuvrir(a, ctx) || lienAOuvrir(a, { document: documentQuestion(q) }); // QUE6 : le mail ou le document cité, à un appui
   if (lo) Object.assign(r, { lien_ouvrir: lo.url, lien_genre: lo.genre });
   // 04/12 (Franck) : « un enfant de 10 ans doit comprendre la question, sinon ne la pose pas »
   if (!questionClaire(r)) return { titre: '', sous: '', inutile: true, pas_claire: true };
+  // DON2 (C82, relecture) : champ à part, hors du calcul de clarté ; calculé à l'affichage (d.documents = état lu une fois par vue)
+  if (fr && d.documents && d.documents.perime && d.documents.texte) r.avertissement = d.documents.texte;
   return r;
 }
 // Mots de la machine que Franck ne doit jamais lire dans une question (ni dans ce que Oui / Non déclenchent).
@@ -247,7 +247,8 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   // 04/12 (règles B, C, D) : le guichet vérifie chaque question ouverte (réponse déjà écrite → « Traité », doublons réunis)
   // puis la file est rangée par urgence ; UNE seule question est montrée, la suivante vient après la réponse.
   const file = ['notes', 'mois', 'metriques', 'programme', 'projets', 'dossiers', 'idees'].includes(vue) ? [] : await fileQuestions(c, d, { plan: true });
-  const q = { questions: file.slice(0, MAX_QUESTIONS).map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, d) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS) };
+  const montrees = file.slice(0, MAX_QUESTIONS), dq = { ...d, documents: await (await import('./inventaireDocs.js')).documentsPourVue(montrees) }; // DON2 : lu une fois par vue
+  const q = { questions: montrees.map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, dq) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS) };
   if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
   if (vue === 'mois') {
     const mois = /^\d{4}-\d{2}$/.test(params.mois || '') ? params.mois : auj.slice(0, 7);

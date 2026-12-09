@@ -3,7 +3,7 @@
 // inventaire périmé. Données inventées (aucune vraie donnée), faux Graph.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { etatDocuments, dateInventaire, cheminInventaire, lireEtatDocuments, avecDelai, panneInventaire, PANNE_D2 } from '../api/_coeur/inventaireDocs.js';
+import { etatDocuments, dateInventaire, lireDateInventaire, cheminInventaire, lireEtatDocuments, avecDelai, panneInventaire, oublierPanne, documentsPourVue, PANNE_D2, PANNE_D2_ILLISIBLE } from '../api/_coeur/inventaireDocs.js';
 import { presenter } from '../api/_coeur/api.js';
 import { evaluerAttente, verifierAttentes } from '../api/_fermeture.js';
 import { baseMemoire } from '../api/_coeur/base.js';
@@ -104,15 +104,45 @@ test('DON2 : branchement (lecture du code) : REL1 lit la date une fois et la pas
   assert.match(f, /\.\.\.\(q\.documents \? \{ documents: q\.documents \} : \{\}\)/, 'la question garde la mention');
 });
 
-test('DON2 / M1 : la carte de la question montre « Documents non vérifiés … » (une ligne de plus), rien si l’inventaire est frais', () => {
-  const q = (documents) => ({ texte: 'Fichier « Alpha Conseil attestation.pdf » le 05/12', action: { type: 'fermer_relance', relance: 'r1' },
-    contexte: { document: { genre: 'fichier', nom: 'Alpha Conseil attestation.pdf', quand: '2026-12-05' }, attendu: 'attestation fiscale 2025', ...(documents ? { documents } : {}) } });
-  const d = { relances: [{ id: 'r1', objet: 'Alpha Conseil : attestation fiscale 2025', contact: 'Jean Martin' }] };
-  const perime = presenter(q('Documents non vérifiés depuis le 07/12'), d);
-  assert.match(perime.sous, /\nDocuments non vérifiés depuis le 07\/12$/);
-  const frais = presenter(q(null), d);
-  assert.doesNotMatch(frais.sous, /non vérifiés/);
-  assert.equal(perime.sous, frais.sous + '\nDocuments non vérifiés depuis le 07/12');
+const qDoc = (doc, attendu) => ({ texte: `Fichier « ${doc} » le 05/12`, action: { type: 'fermer_relance', relance: 'r1' },
+  contexte: { document: { genre: 'fichier', nom: doc, quand: '2026-12-05' }, attendu } });
+const dRel = (contact, objet, documents) => ({ relances: [{ id: 'r1', objet, contact }], documents });
+
+test('DON2 / M1 : la carte de la question porte « Documents non vérifiés … » dans un champ à part ; rien si l’inventaire est frais', () => {
+  const q = qDoc('Alpha Conseil attestation.pdf', 'attestation fiscale 2025');
+  const perime = presenter(q, dRel('Jean Martin', 'Alpha Conseil : attestation fiscale 2025', etatDocuments(VIEUX, MAINTENANT)));
+  const frais = presenter(q, dRel('Jean Martin', 'Alpha Conseil : attestation fiscale 2025', etatDocuments(FRAIS, MAINTENANT)));
+  assert.equal(perime.avertissement, 'Documents non vérifiés depuis le 07/12');
+  assert.equal(perime.sous, frais.sous, 'la question elle-même ne change pas');
+  assert.equal(frais.avertissement, undefined);
+  assert.equal(presenter(q, dRel('Jean Martin', 'Alpha Conseil : attestation fiscale 2025')).avertissement, undefined, 'vue sans état lu : rien');
+});
+
+test('DON2 (relecture) : expéditeur sans nom et document attendu long → la question reste visible, mention à part', () => {
+  const de = 'service.attestations-urssaf@cabinet-expertise-comptable.fr';
+  const attendu = 'attestation de vigilance URSSAF et attestation de régularité fiscale pour le marché public de rénovation énergétique du bâtiment administratif';
+  const q = { texte: `Mail de ${de} « Vos attestations »`, action: { type: 'fermer_relance', relance: 'r1' },
+    contexte: { document: { genre: 'mail', de, objet: 'Vos attestations', quand: '2026-12-05' }, attendu, documents: 'Documents non vérifiés depuis le 07/12' } };
+  const frais = presenter(q, dRel(de, 'Cabinet : ' + attendu, etatDocuments(FRAIS, MAINTENANT)));
+  assert.notEqual(frais.inutile, true, 'cas de départ visible');
+  const inconnu = etatDocuments(null, MAINTENANT);
+  assert.ok(frais.sous.length + 1 + inconnu.texte.length > 200, 'collée au texte, la mention dépasserait 200 caractères (questionClaire)');
+  const p = presenter(q, dRel(de, 'Cabinet : ' + attendu, inconnu));
+  assert.notEqual(p.inutile, true, 'la mention ne rend jamais la question « pas claire »');
+  assert.equal(p.sous, frais.sous);
+  assert.equal(p.avertissement, 'Documents non vérifiés depuis une date inconnue');
+});
+
+test('DON2 (relecture) : la mention disparaît quand l’inventaire redevient frais (contexte figé ignoré)', async () => {
+  const q = { ...qDoc('Alpha Conseil attestation.pdf', 'attestation fiscale 2025') };
+  q.contexte = { ...q.contexte, documents: 'Documents non vérifiés depuis le 07/12' }; // écrit à la création, PC éteint
+  let lectures = 0;
+  const lire = async () => { lectures++; return etatDocuments(FRAIS, MAINTENANT); }; // PC revenu
+  const etat = await documentsPourVue([q, q], { lire });
+  assert.equal(lectures, 1, 'lu une fois par vue');
+  assert.equal(presenter(q, dRel('Jean Martin', 'Alpha Conseil : attestation fiscale 2025', etat)).avertissement, undefined);
+  assert.equal(await documentsPourVue([{ action: { type: 'autre' } }], { lire }), null, 'aucune question de document : rien lu');
+  assert.equal(lectures, 1);
 });
 
 test('DON2 / M2 : bouton « Préparer la relance » et « Non » portent la mention ; date lue une seule fois par geste', async () => {
@@ -136,18 +166,37 @@ test('DON2 / M2 : bouton « Préparer la relance » et « Non » portent la ment
   assert.equal((await base2.etats(CLE)).c.avertissement, 'Documents non vérifiés depuis une date inconnue');
 });
 
-test('DON2 / F4 : inventaire introuvable = panne D2 dans le bilan, au journal une fois par jour au plus', async () => {
+test('DON2 / F4 : inventaire introuvable ou illisible = panne D2 dans le bilan, au journal une fois par jour au plus', async () => {
+  oublierPanne();
   const base = baseMemoire({});
   const journal = [];
   const noter = async (l) => { journal.push(l); };
-  const inconnu = etatDocuments(null, MAINTENANT);
-  assert.deepEqual(await panneInventaire(base, inconnu, { jour: '2026-12-09', noter }), { source: 'D2', texte: PANNE_D2 });
-  assert.deepEqual(await panneInventaire(base, inconnu, { jour: '2026-12-09', noter }), { source: 'D2', texte: PANNE_D2 }, 'toujours dans le bilan');
+  const introuvable = { ...etatDocuments(null, MAINTENANT), cause: 'introuvable' };
+  assert.deepEqual(await panneInventaire(base, introuvable, { jour: '2026-12-09', noter }), { source: 'D2', texte: PANNE_D2 });
+  assert.deepEqual(await panneInventaire(base, introuvable, { jour: '2026-12-09', noter }), { source: 'D2', texte: PANNE_D2 }, 'toujours dans le bilan');
   assert.equal(journal.length, 1, 'une seule ligne au journal le même jour');
-  await panneInventaire(base, inconnu, { jour: '2026-12-10', noter });
+  assert.match(journal[0].titre, /introuvable/);
+  const illisible = await panneInventaire(base, { ...etatDocuments(null, MAINTENANT), cause: 'illisible' }, { jour: '2026-12-10', noter });
+  assert.deepEqual(illisible, { source: 'D2', texte: PANNE_D2_ILLISIBLE });
   assert.equal(journal.length, 2, 'le lendemain : de nouveau');
+  assert.match(journal[1].titre, /illisible ou à dater/);
   assert.equal(await panneInventaire(base, etatDocuments(VIEUX, MAINTENANT), { jour: '2026-12-11', noter }), null, 'date lue (même vieille) : pas une panne');
   assert.equal(journal.length, 2);
+  // sans cœur (base absente) : mémoire du processus, une ligne par jour
+  oublierPanne();
+  await panneInventaire(null, introuvable, { jour: '2026-12-12', noter });
+  await panneInventaire(null, introuvable, { jour: '2026-12-12', noter });
+  assert.equal(journal.length, 3, 'sans cœur : pas une ligne à chaque passage');
+});
+
+test('DON2 / F3 : cause de la panne lue par Graph (404 = introuvable, autre = illisible, date future = à dater)', async () => {
+  const graph = (r) => async () => r;
+  const e404 = await lireEtatDocuments({ maintenant: MAINTENANT, lireJeton: async () => 'j', lireDate: (at, o) => lireDateInventaire(at, { ...o, fetcher: graph({ ok: false, status: 404 }) }) });
+  assert.equal(e404.cause, 'introuvable');
+  const e500 = await lireEtatDocuments({ maintenant: MAINTENANT, lireJeton: async () => 'j', lireDate: (at, o) => lireDateInventaire(at, { ...o, fetcher: graph({ ok: false, status: 500 }) }) });
+  assert.equal(e500.cause, 'illisible');
+  const fut = await lireEtatDocuments({ maintenant: MAINTENANT, lireJeton: async () => 'j', lireDate: async () => '2026-12-10T08:00:00Z' });
+  assert.deepEqual([fut.perime, fut.du, fut.cause], [true, null, 'a_dater']);
 });
 
 test('DON2 / F5 : une date de plus d’1 h dans le futur compte comme inconnue', () => {
@@ -170,4 +219,22 @@ test('DON2 / F6-F7 : jeton ou Graph qui ne répondent jamais → périmé dans l
   const e3 = await lireEtatDocuments({ maintenant: MAINTENANT, lireJeton: async () => 'j', lireDate: async () => FRAIS, delaiMs: 30 });
   assert.deepEqual([e3.perime, e3.lu], [false, FRAIS]);
   assert.ok(Date.now() - t0 < 2000);
+});
+
+test('DON2 (relecture) : le geste entier (jeton + Graph) tient dans la borne, sinon date inconnue', async () => {
+  const lent = (ms, v) => () => new Promise((ok) => { const t = setTimeout(() => ok(v), ms); return t; });
+  const t0 = Date.now();
+  // jeton à 60 ms puis Graph à 60 ms : chacun sous la borne de 100 ms, mais pas les deux ensemble
+  const e = await lireEtatDocuments({ maintenant: MAINTENANT, lireJeton: lent(60, 'j'), lireDate: lent(60, FRAIS), delaiMs: 100 });
+  assert.deepEqual([e.perime, e.lu], [true, null], 'borne dépassée : âge inconnu');
+  assert.ok(Date.now() - t0 < 115, 'rendu à la borne, pas après');
+  const ok = await lireEtatDocuments({ maintenant: MAINTENANT, lireJeton: lent(10, 'j'), lireDate: lent(10, FRAIS), delaiMs: 100 });
+  assert.equal(ok.perime, false);
+  // Graph reçoit le temps qui reste (jamais 5 s de plus)
+  let restant = null;
+  await lireEtatDocuments({ maintenant: MAINTENANT, lireJeton: lent(40, 'j'), lireDate: async (at, o) => { restant = o.delaiMs; return FRAIS; }, delaiMs: 100 });
+  assert.ok(restant > 0 && restant <= 62, `temps restant passé à Graph : ${restant}`);
+  const src = (await import('node:fs')).readFileSync(new URL('../api/_coeur/inventaireDocs.js', import.meta.url), 'utf8');
+  assert.match(src, /delaiMs = 5000/, 'borne réelle : 5 s');
+  assert.doesNotMatch(src, /\.unref\(|AbortSignal\.timeout/, 'jamais un minuteur unref seul');
 });

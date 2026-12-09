@@ -149,7 +149,7 @@ export function questionDuJour(q) {
   const de = [q.qui || 'Mon QG', q.objet ? `« ${q.objet} »` : ''].filter(Boolean).join(' · ');
   const choix = (q.choix || ['Oui', 'Non']).map((c, i) => `<button class="${i ? 'btn-texte' : 'btn-plein'}" data-choix="${esc(c)}">${esc(c)}</button>`).join('');
   return `<div class="section petite arrive" style="--d:5"><h2>Question du jour</h2></div>`
-    + `<div class="carte question a4-q arrive" style="--d:5" data-q="${esc(q.id)}"><p class="q-de">${esc(de)}</p><p class="q-texte">${esc(q.titre || q.texte)}</p><div class="choix">${choix}</div><button class="plus-info" data-ouvrir-q>En savoir plus</button></div>`;
+    + `<div class="carte question a4-q arrive" style="--d:5" data-q="${esc(q.id)}"><p class="q-de">${esc(de)}</p><p class="q-texte">${esc(q.titre || q.texte)}</p>${q.avertissement ? `<p class="q-de">${esc(q.avertissement)}</p>` : ''}<div class="choix">${choix}</div><button class="plus-info" data-ouvrir-q>En savoir plus</button></div>`;
 }
 
 const ligneAcces = (attr, icone, nom, n) => `<button class="a-ligne" ${attr}>${pastille(icone)}<span class="nom">${nom}</span>${n === undefined ? '' : `<span class="nb">${esc(chiffre(n))}</span>`}${ic('chevD', 'chev')}</button>`;
