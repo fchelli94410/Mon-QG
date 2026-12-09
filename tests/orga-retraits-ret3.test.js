@@ -350,3 +350,24 @@ test('RET3 (3e relecture) : une page Notion disparue (404) ne bloque pas les ré
   try { await assert.rejects(() => A.referencesDe(vivant), /pas encore reprises/); } finally { global.fetch = vrai; }
   assert.ok(!(await base.etats('references:import'))['']);
 });
+
+test('RET3 (4e relecture) : toutes les pages en 404 (accès Notion perdu) = erreur claire, pas de marque, références gardées ; un 400 n’est jamais « disparue »', async () => {
+  const A = await import('../api/_outils_aides.js');
+  mode(true);
+  await base.etatEcrire('references:import', null);
+  const ids = ['21111111-2222-4333-8444-000000000001', '21111111-2222-4333-8444-000000000002', '21111111-2222-4333-8444-000000000003'];
+  for (const id of ids) await base.etatEcrire('fiche:' + id, { id, url: 'https://www.notion.so/invente', properties: { Type: { select: { name: 'Projet' } }, 'Élément': { title: [{ plain_text: 'Dossier inventé ' + id.slice(-1) }] } } });
+  const garde = '21111111-2222-4333-8444-000000000009'; // fiche déjà reprise : ses références ne bougent pas
+  await base.etatEcrire('fiche:' + garde, { id: garde, url: 'https://www.notion.so/invente', references: 'Ancienne référence inventée', properties: { Type: { select: { name: 'Projet' } }, 'Élément': { title: [{ plain_text: 'Dossier gardé inventé' }] } } });
+  const vrai = global.fetch;
+  global.fetch = /** @type {any} */ (async (u, o) => (String(u).includes('/blocks/') ? new Response(JSON.stringify({ object: 'error', code: 'object_not_found', message: 'Could not find block' }), { status: 404 }) : vrai(u, o)));
+  try { await assert.rejects(() => A.referencesDe(garde), /accès Notion perdu/); } finally { global.fetch = vrai; }
+  assert.ok(!(await base.etats('references:import'))[''], 'pas de marque');
+  for (const id of ids) assert.equal(await Fiches.references(id), null, 'rien écrit pour les pages en 404');
+  assert.equal(await Fiches.references(garde), 'Ancienne référence inventée');
+  // un 400 qui parle d'archive est une vraie panne, pas une page disparue
+  global.fetch = /** @type {any} */ (async (u, o) => (String(u).includes('/blocks/') ? new Response(JSON.stringify({ code: 'validation_error', message: 'block is archived' }), { status: 400 }) : vrai(u, o)));
+  try { await assert.rejects(() => A.referencesDe(garde), /pas encore reprises/); } finally { global.fetch = vrai; }
+  assert.ok(!(await base.etats('references:import'))['']);
+  for (const id of ids) await base.etatEcrire('fiche:' + id, null); // hors des tests suivants
+});

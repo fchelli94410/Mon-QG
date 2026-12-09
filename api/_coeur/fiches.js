@@ -182,14 +182,16 @@ export async function garderReferences(id, texte, { ajouter = false } = {}) {
 const REFS = 'references:import';
 // 3e relecture : une page Notion disparue (404, object_not_found, corbeille) = « aucune référence » (''), la reprise continue ;
 // seules les vraies pannes (5xx, 429 après un nouvel essai, réseau) font échouer la reprise (marque pas posée).
-const disparue = (e) => e && (e.status === 404 || e.code === 'object_not_found' || /archiv|trash|corbeille/i.test(String(e.message || '')));
+// 4e relecture : seulement 404 ou object_not_found (jamais un 400, quel que soit son message) ; et si plus de la moitié des fiches
+// lues (au moins 3) répondent ainsi, c'est sans doute l'accès de l'intégration à la base qui est perdu : rien n'est écrit, pas de marque.
+const disparue = (e) => !!e && (e.status === 404 || e.code === 'object_not_found');
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 /** @param {(id: string) => Promise<string>} lire @param {string} id */
 async function lireUne(lire, id) {
   for (let essai = 0; ; essai++) {
     try { return String(await lire(id)); }
     catch (e) {
-      if (disparue(e)) return '';
+      if (disparue(e)) return null;
       if (e && e.status === 429 && essai === 0) { const s = e.retryAfter === undefined || e.retryAfter === null || e.retryAfter === '' ? 1 : Number(e.retryAfter);
         await pause(Math.min(10, Number.isFinite(s) && s >= 0 ? s : 1) * 1000); continue; } // F3 : un seul nouvel essai
       throw e;
@@ -204,17 +206,25 @@ export async function importerReferences(lire) {
   const a_reprendre = Object.values(await b.etats(CLE)).filter((v) => v && v.id && v.url && estProjet(v) && typeof v.references !== 'string');
   let reprises = 0;
   const ratees = [];
+  const disparues = [];
+  const garder = async (v, t) => {
+    const a = (await lireCoeur(b, v.id)) || v; // relue : une référence ajoutée entre-temps n'est pas écrasée
+    await b.etatEcrire(CLE + v.id, { ...a, references: typeof a.references === 'string' ? a.references : t });
+    reprises++;
+  };
   for (let i = 0; i < a_reprendre.length; i += 5) {
     await Promise.all(a_reprendre.slice(i, i + 5).map(async (v) => {
       try {
         const t = await lireUne(lire, v.id);
-        const a = (await lireCoeur(b, v.id)) || v; // relue : une référence ajoutée entre-temps n'est pas écrasée
-        await b.etatEcrire(CLE + v.id, { ...a, references: typeof a.references === 'string' ? a.references : t });
-        reprises++;
+        if (t === null) disparues.push(v); else await garder(v, t);
       } catch (e) { ratees.push((((v.properties || {})['Élément'] || {}).title || []).map((x) => x.plain_text || '').join('') || v.id); console.warn('références Notion', v.id, e.message); }
     }));
   }
   if (ratees.length) throw new Error(`références de ${ratees.length} dossier(s) pas encore reprises de Notion (${ratees.slice(0, 3).join(', ')}) : réessayer plus tard`);
+  if (a_reprendre.length >= 3 && disparues.length * 2 > a_reprendre.length) {
+    throw new Error(`${disparues.length} page(s) Notion sur ${a_reprendre.length} introuvables : accès Notion perdu ? Références pas reprises, rien n'est marqué ; réessayer quand l'accès à la base est rendu`);
+  }
+  for (const v of disparues) await garder(v, ''); // vraiment supprimées : aucune référence
   await b.etatEcrire(REFS, { le: new Date().toISOString(), reprises });
   return { reprises };
 }
