@@ -8,7 +8,7 @@ Les mentions « État au 08/12 au soir » viennent du relevé DC33 du cahier des
 ## A. Ramasser les papiers tout seul (13)
 1. Reconnaître chaque fichier par ce qu'il contient, pas par son nom. — État au 08/12 au soir : en ligne ; 08/12 au soir : 135 fichiers lisibles sans fiche et 351 « à vérifier » : pas fini.
 2. Pour un fichier inconnu, poser la question « c'est quoi ? » une seule fois, puis retenir la réponse.
-3. Chaque dépense sur les relevés de banque a son papier, ou la mention « sans facture » décidée. — État au 08/12 au soir : en ligne le 08/12 (compte mixte : perso par défaut, D28 ; recherche ciblée de la facture de chaque débit, COL23) ; pas fini, voir X10 de DECISIONS.
+3. Chaque dépense sur les relevés de banque a son papier, ou la mention « sans facture » décidée. — État au 08/12 au soir : en ligne le 08/12 (compte mixte : perso par défaut, D28 ; recherche ciblée de la facture de chaque débit, COL23) ; pas fini ; D39 de DECISIONS (« à justifier » et revue commune à la fin) décidée, pas encore codée.
 4. Aller chercher seul les factures sur les sites : avec mot de passe, avec SMS, dans les mails. — État au 08/12 au soir : séance des sites faite avec Franck le 08/12 au soir (Airbnb, Booking, RED, Orange, Canal+, OpenAI, Cleerz, AXA, AG2R, ETC, Notion, Free, OVH) ; Hostinger « manquant » ; corrections du robot du PC pas encore en ligne.
 5. Récupérer les factures électroniques (nouvelle loi) et garder le fichier d'origine. — État au 08/12 au soir : **Fait le 08/12** : réception Tiime réglée pour FCI, Chelsy et LMNP, circuit vu marcher avec 3 fichiers TEST lus puis retirés ; aucune vraie facture reçue.
 6. Chaque entrée d'argent (coupons, dividendes) a son papier.
