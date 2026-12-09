@@ -215,7 +215,9 @@ details.pb .bien-carte { margin: 0 0 12px; }
 .pb-aide { margin-top: 10px !important; }
 .legende-pli > summary { font-size: 14px; font-weight: 600; color: var(--accent); padding: 8px 0; }
 .lien-reglages { border: 0; background: none; padding: 10px 0; color: var(--accent); font-weight: 600; font-size: 15px; cursor: pointer; }
-@media (max-width: 640px) { .onglets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; -webkit-mask-image: none; mask-image: none; padding-right: 0; } .onglets button { padding: 10px 2px; font-size: 14px; } } /* 05/12 : 4 onglets tiennent sur l'écran */
+@media (max-width: 640px) { .onglets { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 0; -webkit-mask-image: none; mask-image: none; padding-right: 0; } .onglets button { padding: 10px 4px; font-size: 14px; white-space: normal; line-height: 1.2; text-align: center; overflow-wrap: anywhere; } } /* 05/12 : 4 onglets tiennent sur l'écran ; 09/12 : au-delà de 4 (/perso en a 6), 2e rangée et texte sur 2 lignes, plus de chevauchement */
+.copie-ecran { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: var(--venir-fond, #f3f4f6); color: var(--doux); font-size: 14px; } /* 09/12 (D43) : dernière lecture affichée pendant la relecture */
+.copie-ecran.erreur { color: #c0392b; }
 /* point 3 (07/12) : écran des marchands (public/marchands.js), sous la page LMNP */
 .page-m { max-width: 1180px; margin: -48px auto 0; padding: 0 16px 64px; }
 .page-m:empty { display: none; }

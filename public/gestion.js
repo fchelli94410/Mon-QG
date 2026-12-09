@@ -14,17 +14,25 @@
   let an = new Date().getFullYear();
   let donnees = null;
 
+  // 09/12 (D43) : dernière lecture gardée affichée tout de suite (avec sa date), remplacée par la relecture en direct
+  let echecDirect = '';
+  const bandeauCopie = () => (window.QG_copie ? window.QG_copie.bandeau(donnees, echecDirect, esc) : '');
   async function charger(frais) {
     const btn = document.getElementById('actu');
     if (btn) { btn.disabled = true; btn.textContent = 'Lecture de OneDrive…'; }
+    const s0 = societe, a0 = an, memeEcran = () => s0 === societe && a0 === an; echecDirect = '';
+    let echec = ''; if (!donnees && window.QG_copie) window.QG_copie.lire(`/api/gestion?s=${s0}&an=${a0}`).then((c) => { if (c && !donnees && memeEcran()) { donnees = c; echecDirect = echec; rendu(); } });
     try {
       const r = await fetch(`/api/gestion?s=${societe}&an=${an}${frais ? '&frais=1' : ''}`, { credentials: 'same-origin' });
       if (r.status === 401) return connexion();
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.message || d.erreur || 'Erreur ' + r.status);
+      if (!memeEcran()) return;
       donnees = d;
       rendu();
     } catch (e) {
+      if (!memeEcran()) return;
+      echec = window.QG_lisible(e.message); if (donnees && donnees.copie) { echecDirect = echec; rendu(); return; } // la copie datée reste, l'échec est dit
       app.innerHTML = entete() + `<div class="bloc"><p class="erreur">${esc(window.QG_lisible(e.message))}</p><button class="btn" onclick="location.reload()">Réessayer</button></div>`;
       brancher();
     }
@@ -174,7 +182,7 @@
     const sombre = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light';
     document.documentElement.style.setProperty('--accent', sombre ? `color-mix(in srgb, ${d.couleur} 40%, #fff)` : d.couleur);
     document.documentElement.style.setProperty('--sur-accent', sombre ? '#0B1F14' : '#fff');
-    app.innerHTML = entete() + `<p class="phrase-soc">${esc(d.resume)}</p>
+    app.innerHTML = entete() + bandeauCopie() + `<p class="phrase-soc">${esc(d.resume)}</p>
       <div class="resume">
       <div class="tuile" style="--c:var(--ok)"><div class="nb">${t.ok}</div><div class="nom">Reçus</div></div>
       <div class="tuile" style="--c:var(--manque)"><div class="nb">${t.manque}</div><div class="nom">Manquants</div></div>

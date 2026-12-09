@@ -99,6 +99,7 @@
 | `api/_saisie_relue.js` | Montants relus sur impots.gouv (06/12, FC3 et P7) : corps de op=saisie contrôlé (50 Ko au plus, objets simples de nombres), saisie manuelle et lecture du PDF gardées côte à côte (la manuelle passe avant), cases utilisées par P7 (« rien de relu » sinon) |
 | `api/_declaration_archives.js` | PDF de la déclaration et de l'avis d'impôt de chaque année cherchés dans OneDrive (31 - Impôts), manque signalé (P9, 06/12) |
 | `api/_plan_b.js` | Plan B d'une déclaration (FC4, 06/12) : mode d'emploi manuel + cases, montants, pièces, totaux en un fichier Markdown qui suffit sans Mon QG |
+| `api/_copie_ecran.js` | Copie de la dernière lecture réussie d'un écran (09/12, D43, SUI6) : gardée dans qg_etat « ecran:… », servie avec sa date par /api/lmnp?copie=1 et /api/gestion?copie=1 |
 | `api/_etat.js` | Lecture de l'état du serveur dans sa vraie forme (06/12) : etatLire rend {} pour une clé absente et un objet pour une liste ; listeEtat, listeDe, valeurEtat rendent la liste ou null |
 | `api/_suivi.js` | Tableau d'avancement (SUI1, 06/12) d'une année d'imposition en paramètre : étapes, exigences Code / Réel, échéances, lois, préalables, tous calculés |
 | `api/_suivi_lire.js` | Tableau d'avancement : lit la matrice des exigences, les 10 étapes de la méthode et le registre des décisions (étape fermée = validée) |
@@ -237,6 +238,7 @@
 | `public/manifest.webmanifest` | Déclaration de l'appli installable (PWA) |
 | `public/ou-trouver.js` | Onglet « Collecte » commun à Perso et Chelsy : où trouver chaque document |
 | `public/trancher.js` | Page Gestion, « Deux valeurs prouvées » (8e relecture V1) : valeurs, pièces et un bouton par valeur ; POST /api/home?op=trancher avec la session de Franck |
+| `public/copie-ecran.js` | Pages /lmnp, /perso, /gestion (09/12, D43, SUI6) : dernière lecture datée montrée tout de suite, bandeau « Lecture du … affichée, relecture en cours », échec écrit |
 | `public/marchands.js` | Page LMNP, point 3 (07/12) : lignes du relevé mal lues, règles « sans facture » à valider, dépenses sans papier par marchand (case « perso », rien coché d'avance) |
 
 ## robots/ — GitHub Actions

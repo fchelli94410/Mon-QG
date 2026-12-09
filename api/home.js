@@ -266,7 +266,7 @@ export function reponseErreur(e, defaut) {
   return e && e.lecture ? { status: 503, corps: { error: 'serveur', message: e.message } } : { status: 500, corps: { error: 'serveur', message: defaut } };
 }
 
-export default avantCoupure(handler); async function handler(req, res) { // 04/12 : réponse propre avant la coupure de Vercel à 60 s
+export default avantCoupure(handler, { ms: 290000 }); async function handler(req, res) { // 04/12 : réponse propre avant la coupure de Vercel à 60 s
   // /api/tri (réécrit vers /api/home?op=tri) : tri des mails, ouvert sans mot de passe (GitHub Actions, Vercel),
   // mais sans danger : il ne renvoie qu'un résumé et ne tourne pas plus d'une fois toutes les 20 minutes.
   const op = String((req.query && req.query.op) || new URL(req.url, 'http://x').searchParams.get('op') || '');
@@ -437,6 +437,9 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
   if (op === 'trancher') return (await import('./_trancher.js')).opTrancher(req, res, { send, guard, isLoggedIn }); // 8e relecture V1 : conflit levé par le seul clic de Franck (session connectée)
   if (op === 'gestion' || op === 'gestion-decision') {
     if (!guard(req, res)) return;
+    const q0 = new URL(req.url, 'http://x').searchParams, ce = await import('./_copie_ecran.js');
+    const copieGestion = ce.cleCopie('gestion', q0.get('s') || '', anValide(q0.get('an')) ? q0.get('an') : '');
+    if (op === 'gestion' && q0.get('copie') === '1') return send(res, 200, await ce.copieLue(copieGestion)); // 09/12 (D43) : dernière lecture, tout de suite
     try {
       const at = await jetonServeur(op === 'gestion' ? 'Files.Read.All offline_access' : 'Files.ReadWrite offline_access');
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible : reconnecte Outlook dans Mon QG.' });
@@ -452,6 +455,7 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
       const q = new URL(req.url, 'http://x').searchParams;
       if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
       const d = await etatGestion(at, { societe: /** @type {any} */ (q.get('s')), an: /** @type {any} */ (q.get('an')), frais: q.get('frais') === '1' });
+      if (!d.erreur && !d.depuisCache) await ce.copieGardee(copieGestion, d); // 09/12 (D43) : gardée pour l'ouverture suivante
       return send(res, d.erreur ? 400 : 200, d);
     } catch (e) {
       console.warn(op, e.message);
@@ -462,6 +466,9 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
   if (op === 'lmnp') {
     // lecture seule : l'appli (mot de passe) ou un robot GitHub de Franck (point des documents manquants)
     if (!(await vientDeGithub(req)) && !guard(req, res)) return;
+    const q0 = new URL(req.url, 'http://x').searchParams;
+    const ce = await import('./_copie_ecran.js');
+    if (q0.get('copie') === '1' && !q0.get('vue')) return send(res, 200, await ce.copieLue(ce.cleCopie('lmnp', anValide(q0.get('an')) || (await import('./_lmnp.js')).aujourdhuiParis().slice(0, 4)))); // 09/12 (D43) : dernière lecture, tout de suite
     try {
       const at = await jetonServeur('Files.Read.All offline_access');
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible : reconnecte Outlook dans Mon QG.' });
@@ -477,7 +484,10 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
         const { plus, illisibles } = (await import('./_lmnp.js')).saisiesProjection(q.get('plus'));
         return send(res, 200, { an: ch.an, registre: ch.registre, actuel: ch.fiscal, ...projeter(ch, { tmi: q.get('tmi'), plus }), saisiesIllisibles: illisibles });
       }
-      return send(res, 200, q.get('vue') === 'chiffres' ? await chiffresLMNP(at, opts) : await etatLMNP(at, opts));
+      if (q.get('vue') === 'chiffres') return send(res, 200, await chiffresLMNP(at, opts));
+      const etat = await etatLMNP(at, opts);
+      if (!etat.depuisCache) await ce.copieGardee(ce.cleCopie('lmnp', etat.an), etat); // 09/12 (D43) : gardée pour l'ouverture suivante, sous l'année lue
+      return send(res, 200, etat);
     } catch (e) {
       console.warn('lmnp', e.message);
       return send(res, e.reconnect ? 503 : 500, { error: 'serveur', message: e.reconnect ? 'Accès OneDrive refusé : reconnecte Outlook dans Mon QG.' : 'OneDrive ne répond pas, réessaie dans une minute.' });

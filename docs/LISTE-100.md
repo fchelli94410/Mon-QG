@@ -58,4 +58,4 @@ Les mentions « État au 08/12 au soir » viennent du relevé DC33 du cahier des
 38. Chaque information nécessaire a un moyen de récupération écrit et testé.
 
 ## H. Ajouté par Franck le 07/12 (1)
-39. Chaque écran marche sur ordinateur et sur téléphone (responsive design, ou une version adaptée à chaque appareil), vérifié sur les deux avant chaque mise en ligne.
+39. Chaque écran marche sur ordinateur et sur téléphone (responsive design, ou une version adaptée à chaque appareil), vérifié sur les deux avant chaque mise en ligne. — État au 09/12 : /lmnp, /perso et /gestion s'ouvrent avec la dernière lecture datée puis se mettent à jour (D43, SUI6) ; onglets de /perso sur 2 rangées ; reste : capture de chaque écran avant chaque mise en ligne.

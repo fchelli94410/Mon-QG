@@ -40,10 +40,18 @@
     rendu();
   }
   async function chargerManque() {
+    // 09/12 (D43) : la dernière lecture gardée s'affiche tout de suite, avec sa date ; la relecture en direct la remplace
+    const montrer = () => { if (onglet === 'manque' || onglet === 'courant' || onglet === 'collecte') rendu(); };
+    if (!manque && window.QG_copie) window.QG_copie.lire('/api/gestion?s=perso&an=' + AN).then((c) => { if (c && !manque) { manque = c; montrer(); } });
     // 20/11 (audit) : après un 401, le formulaire de connexion reste affiché (pas de re-rendu)
-    try { manque = await api('/api/gestion?s=perso&an=' + AN); } catch (e) { if (e.message === 'connexion') return; manque = { erreur: window.QG_lisible(e.message) }; }
-    if (onglet === 'manque' || onglet === 'courant' || onglet === 'collecte') rendu();
+    try { manque = await api('/api/gestion?s=perso&an=' + AN); } catch (e) {
+      if (e.message === 'connexion') return;
+      if (manque && manque.copie) manque = { ...manque, echecDirect: window.QG_lisible(e.message) }; // la copie datée reste, l'échec est dit
+      else manque = { erreur: window.QG_lisible(e.message) };
+    }
+    montrer();
   }
+  const bandeauCopie = (m) => (window.QG_copie ? window.QG_copie.bandeau(m, m && m.echecDirect, esc) : '');
   function connexion(msg) {
     app.innerHTML = `<form class="connexion"><h1>Mes comptes perso</h1><input type="password" autocomplete="current-password" placeholder="Mot de passe Mon QG" required>
       <button class="btn" type="submit">Entrer</button>${msg ? `<p class="erreur">${esc(msg)}</p>` : ''}</form>`;
@@ -270,7 +278,7 @@
       const c = doc.cases.filter((x) => x.etat === 'manque');
       if (c.length) lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span>${esc(doc.nom)}<br><span class="ou">${esc(doc.ou)}</span></span><span class="quand">${esc(c.map((x) => x.libelle).join(', '))}</span></li>`);
     }
-    return `${window.LMNPJeu && window.LMNPJeu.alerte ? '<p>' + window.LMNPJeu.alerte(manque) + '</p>' : ''}<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants ${AN}</h2><p class="sous">Comparés à ton OneDrive (dossier des impôts).</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
+    return `${bandeauCopie(manque)}${window.LMNPJeu && window.LMNPJeu.alerte ? '<p>' + window.LMNPJeu.alerte(manque) + '</p>' : ''}<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants ${AN}</h2><p class="sous">Comparés à ton OneDrive (dossier des impôts).</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
   }
 
   // Étape 3 (20/11) : les papiers de la déclaration du printemps suivant, reçus ou attendus, et l'impôt de l'année estimé
@@ -314,9 +322,9 @@
     else if (onglet === 'encours') corps = chiffres(vueEstimee);
     else if (/^\d{4}$/.test(onglet)) corps = chiffres(() => ''); // ancien lien : en attente des chiffres pour choisir l'année
     else if (onglet === 'manque') corps = vueManque();
-    else if (onglet === 'collecte') corps = window.OuTrouver.html(manque, 'de tes impôts perso');
+    else if (onglet === 'collecte') corps = bandeauCopie(manque) + window.OuTrouver.html(manque, 'de tes impôts perso');
     else if (onglet === 'commun') corps = vueCommun();
-    else corps = chiffres(vueCourant);
+    else corps = bandeauCopie(manque) + chiffres(vueCourant); // 09/12 (D43) : cet onglet lit aussi « manque » : la date d'une copie est dite
     app.innerHTML = entete() + corps;
     brancher();
     brancherJeu();
