@@ -5,7 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { maJournee, codeOrdre } from '../api/_coeur/regles.js';
-import { aSavoir, messageErreur } from '../public/jour.js';
+import { messageErreur } from '../public/jour.js';
+import { aSavoir } from '../public/asavoir.js'; // lot 6 : « À savoir » devient une page (public/asavoir.js), même contenu
 import { toutVoir } from '../public/tout.js'; // lot 2 : « Tout voir » sort de jour.js (public/tout.js)
 import { accueil } from '../public/accueil.js';
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
@@ -65,7 +66,8 @@ test('ECR18 : « Fait seul (n) » dans les accès si n ≥ 1 (REL2 gardé) ; la 
   const html = accueil(pleine(), { maintenant: MATIN });
   assert.match(html, /data-vue="faitseul">.*<span class="nom">Fait seul<\/span><span class="nb">2<\/span>/);
   assert.doesNotMatch(accueil(pleine({ fait_seul: [] }), { maintenant: MATIN }), /Fait seul/);
-  assert.match(lire('public/jour.js'), /faitseul: \(d\) => faitSeul\(d\.fait_seul/);
+  assert.match(lire('public/pages6.js'), /faitseul: \{[^}]*page: pageFaitSeul/); // lot 6 : la page « Fait tout seul » (public/faitseul.js)
+  assert.match(lire('public/jour.js'), /\.\.\.Object\.fromEntries\(Object\.entries\(PAGES6\)/);
 });
 
 test('ECR17, DON1, MES4 : alertes derrière « À savoir (n) », qui finit par la question et propose « Reconnecter Outlook »', () => {

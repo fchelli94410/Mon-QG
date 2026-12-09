@@ -219,7 +219,7 @@ test('REL2 écran : chaque fermeture seule du jeu a sa ligne visible (titre, pre
   assert.equal(jeu.map(statut).filter((s) => s === 'En attente').length, 1, 'une seule attente rouverte');
 });
 
-test('REL2 écran : seulement les 7 derniers jours ; l’accueil (public/jour.js) montre le bloc « Fait seul » avec un bouton Annuler', async () => {
+test('REL2 écran : seulement les 7 derniers jours ; la page « Fait tout seul » (lot 6, public/faitseul.js) garde un bouton Annuler par ligne', async () => {
   const base = baseMemoire({ qg_historique: [
     { id: 'v1', table_nom: 'qg_relances', element_id: 'n1', action: 'fait_seul', apres: { objet: 'Vieux : devis', preuves: [{ texte: 'fichier' }] }, quand: '2026-11-20T08:00:00Z' },
     { id: 'v2', table_nom: 'qg_relances', element_id: 'n2', action: 'fait_seul', apres: { objet: 'Récent : devis', preuves: [{ texte: 'fichier « devis.pdf »' }] }, quand: '2026-12-05T08:00:00Z' }] });
@@ -227,9 +227,9 @@ test('REL2 écran : seulement les 7 derniers jours ; l’accueil (public/jour.js
   assert.deepEqual(vue.map((l) => l.id), ['v2']);
   assert.equal(vue[0].le, '05/12');
   const fs = await import('node:fs');
-  const ecran = fs.readFileSync(new URL('../public/jour.js', import.meta.url), 'utf8');
-  assert.match(ecran, /bloc\('Fait seul'/);
-  assert.match(ecran, /class="fs-annuler">Annuler<\/button>/);
+  const ecran = fs.readFileSync(new URL('../public/faitseul.js', import.meta.url), 'utf8');
+  assert.match(ecran, /<span>Fait tout seul<\/span>/);
+  assert.match(ecran, /<button class="defaire" data-defaire[\s\S]*?>Annuler<\/button>/);
   assert.match(ecran, /action: 'annuler_fait_seul'/);
   const api = fs.readFileSync(new URL('../api/_coeur/api.js', import.meta.url), 'utf8');
   assert.match(api, /fait_seul: await \(await import\('\.\/faitSeul\.js'\)\)\.faitsSeulsVue/, 'la vue « jour » donne les lignes');

@@ -8,6 +8,7 @@ import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccue
 import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=1';
 import { ouvrirFiche, fermerFiche } from './fiche.js?v=1';
 import { ouvrirAjouter } from './ajouter.js?v=1';
+import { PAGES6 } from './pages6.js?v=1'; // lot 6 : Réponses prêtes, À savoir, Fait tout seul
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
@@ -23,8 +24,9 @@ const heure = (iso) => { if (!iso || iso.length <= 10) return 'Journée'; const 
 const plusJours = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 // M-1 : « demain » vrai même sur une vue d'un autre jour (vue gardée de la veille, onglet resté ouvert après minuit)
 const demainReel = () => { const a = plusJours(etat.donnees.aujourdhui, 1), b = plusJours(jourParis(), 1); return a > b ? a : b; };
-const TITRES = { rdv: 'Agenda', faire: 'Tout voir', faitseul: 'Fait seul', jour: 'Aujourd’hui', programme: 'Programme', mois: 'Mois', projets: 'Dossiers', idees: 'Idées' };
-const DU_JOUR = ['rdv', 'faire', 'faitseul']; // pages qui lisent les mêmes données que l'accueil
+const TITRES = { rdv: 'Agenda', faire: 'Tout voir', jour: 'Aujourd’hui', programme: 'Programme', mois: 'Mois', projets: 'Dossiers', idees: 'Idées' };
+const DU_JOUR = ['rdv', 'faire']; // pages qui lisent les mêmes données que l'accueil
+const V4 = (vue) => vue === 'jour' || vue === 'faire' || !!PAGES6[vue]; // pages v4 (accueil, Tout voir, lot 6)
 
 // ---------- Échanges avec le serveur ----------
 // G-1 : jamais de délai maximal (un geste qui crée, coupé pendant que le serveur continue, serait recréé à chaque envoi)
@@ -38,7 +40,6 @@ async function api(params = '', corps) {
 
 // DON1 : une donnée manquante se dit en clair (« Mails non lus depuis 10 h ») ; { source, texte } ou texte seul
 const texteManque = (m) => (typeof m === 'string' ? m : (m && (m.texte || m.message || m.titre)) || (m && m.source ? `${m.source} : pas lu` : ''));
-const alertesDe = (d) => [...(Array.isArray(d.manque) ? d.manque : []), ...(Array.isArray(d.alertes_robots) ? d.alertes_robots : d.alertes_robots ? [d.alertes_robots] : [])].map(texteManque).filter(Boolean);
 // « Pas de réseau » seulement quand le serveur n'a pas répondu ; une erreur du serveur (500…) se dit comme telle
 export const messageErreur = (e) => (Array.isArray(e.manque) && e.manque.length ? e.manque.map(texteManque).filter(Boolean).join(' · ')
   : e.status ? `Le serveur de Mon QG a un souci (erreur ${e.status}). Ce n’est pas toi : réessaie dans un moment.` : `Pas de réseau : ${e.message}`);
@@ -124,26 +125,14 @@ const questionHTML = (q) => {
 const questions = (qs, enPlus) => qs.slice(0, 1).map(questionHTML).join('')
   + (enPlus ? `<p class="vide-l">${enPlus} autre${enPlus > 1 ? 's' : ''} en attente : la suivante viendra après ta réponse</p>` : '');
 
-// REL2 (refonte agenda, écran provisoire du lot 1a, DC03) : ce que Mon QG a fait seul ces 7 derniers jours, avec « Annuler »
-// (remet l'attente comme avant ; la preuve refusée ne revient plus). Remplacé par l'écran « Fait seul » (É7) au lot suivant.
-const faitSeul = (l) => (l.length ? bloc('Fait seul', l.length, `<ul class="liste-fs">${l.map((x) => `<li class="fs" data-fs="${esc(x.id)}"><span class="t">${esc(x.titre)}</span>${x.preuve ? `<span class="s">${esc(x.preuve)}${x.le ? ` · le ${esc(x.le)}` : ''}</span>` : ''}<button class="fs-annuler">Annuler</button></li>`).join('')}</ul>`, null, 'b-fs', 'c-rdv') : '');
-
 // Groupe repliable (onglets) : fermé par défaut, sauf le premier
 const groupe = (titre, n, corps, ouvert) => `<details class="groupe"${ouvert ? ' open' : ''}><summary><span class="g-t">${esc(titre)}</span><span class="nb">${n}</span></summary>${corps}</details>`;
-
-// Fenêtre « À savoir » : toutes les alertes en clair, « Reconnecter Outlook » si l'agenda n'est pas lu (D4), et la question au bout
-export function aSavoir(d) {
-  const agenda = (Array.isArray(d.manque) ? d.manque : []).some((m) => m && m.source === 'D4');
-  return `<p class="ft">À savoir</p><ul class="notes a-toutes">${alertesDe(d).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`
-    + (agenda ? '<button class="act principal outlook-co">Reconnecter Outlook</button>' : '')
-    + ((d.questions || []).length ? questions(d.questions, d.questions_en_attente) : '');
-}
 
 // ---------- Écrans ----------
 const VUES = {
   jour: (d) => accueil(enAttente.size ? { ...d, lignes: (d.lignes || []).filter((l) => !enAttente.has(l.id)) } : d, { luLe: etat.cache, retardOuvert: retardOuvertGarde() }), // échéance réglée pas encore envoyée ; M-2 : « Lu le … » sur la vue gardée
-  // REL2 : la liste « Fait seul » avec Annuler, ouverte par l'accès « Fait seul (n) » de l'accueil
-  faitseul: (d) => faitSeul(d.fait_seul || []) || '<p class="vide-l">Rien de fait seul ces 7 derniers jours.</p>',
+  // lot 6 (public/pages6.js) : Réponses prêtes, À savoir (ligne bleue), Fait tout seul (REL2, avec Annuler)
+  ...Object.fromEntries(Object.entries(PAGES6).map(([k, p]) => [k, (d) => p.page(d)])),
   // Pages ouvertes depuis les liens de l'accueil
   rdv(d) {
     const rdvs = d.rendez_vous || [];
@@ -218,11 +207,12 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
   document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === onglet)));
   document.body.classList.toggle('v-jour', vue === 'jour'); // accueil : pas d'onglets sur le téléphone (ECR16)
-  document.body.classList.toggle('v4', vue === 'jour' || vue === 'faire'); // v4 : accueil (public/accueil.js), Tout voir (public/tout.js)
-  if (vue === 'jour' || vue === 'faire') { appliquerReglages(); if (!$(`#contenu .a4${vue === 'faire' ? '.tout4' : ':not(.tout4)'}`)) $('#contenu').innerHTML = vue === 'faire' ? squeletteTout() : squeletteAccueil(); } // jamais un faux 0 pendant la lecture
-  $('#titre').textContent = TITRES[vue];
+  document.body.classList.toggle('v4', V4(vue)); // v4 : accueil (public/accueil.js), Tout voir (public/tout.js), pages du lot 6
+  if (vue === 'jour' || vue === 'faire') { appliquerReglages(); if (!$(`#contenu .a4${vue === 'faire' ? '.tout4' : ':not(.tout4):not(.p6)'}`)) $('#contenu').innerHTML = vue === 'faire' ? squeletteTout() : squeletteAccueil(); } // jamais un faux 0 pendant la lecture
+  if (PAGES6[vue]) { appliquerReglages(); if (!$(`#contenu .a4.${PAGES6[vue].classe}`)) $('#contenu').innerHTML = PAGES6[vue].squelette(); }
+  $('#titre').textContent = PAGES6[vue] ? PAGES6[vue].titre : TITRES[vue];
   // les pages Agenda, Tout voir et Fait seul lisent les mêmes données que l'accueil
-  const source = vue === 'faire' ? 'tout' : DU_JOUR.includes(vue) ? 'jour' : vue;
+  const source = vue === 'faire' ? 'tout' : PAGES6[vue] ? PAGES6[vue].source : DU_JOUR.includes(vue) ? 'jour' : vue;
   $('#retour').hidden = vue === 'jour';
   try {
     etat.donnees = await api('&vue=' + source + (vue === 'programme' ? '&periode=' + etat.periode : '') + (vue === 'mois' && etat.mois ? '&mois=' + etat.mois : ''));
@@ -236,7 +226,7 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
       if (vieux) { etat.donnees = vieux.d; etat.cache = vieux.lu; montrer(vue, vieux.d); appliquerReglages(); return; }
     }
     // DON1 : une réponse 503 qui dit ce qui manque est montrée seule, sans « Pas de réseau : »
-    $('#contenu').innerHTML = vue === 'jour' || vue === 'faire' ? etatErreur(messageErreur(e)) : `<p class="vide-l" role="alert">${esc(messageErreur(e))}</p>`;
+    $('#contenu').innerHTML = V4(vue) ? etatErreur(messageErreur(e)) : `<p class="vide-l" role="alert">${esc(messageErreur(e))}</p>`;
     document.querySelectorAll('#contenu [data-reessayer]').forEach((b) => { b.onclick = () => charger(vue); });
     return;
   }
@@ -259,6 +249,7 @@ function montrer(vue, d) {
   const oc = { ...outils, fait: faite, mail: ouvrirMail, donnees: () => etat.donnees, fiche: (li) => ouvrirFiche(li, outils) }; // carte dépliée façon Things ; « Tout modifier » ouvre la fiche (É3)
   if (a4) brancherAccueil(a4, { fait: faite, plusTard, actualiser: () => charger(vue), carte: (li) => basculerCarte(li, oc), agirCarte: (b) => agirCarte(b, oc) });
   if (a4 && vue === 'faire') brancherTout(a4);
+  if (a4 && PAGES6[vue]) PAGES6[vue].brancher(a4, outils, d);
 }
 
 // ---------- Feuille d'actions (appui sur une ligne) ----------
@@ -560,9 +551,9 @@ function brancherQuestions(racine = document) {
 function brancher() {
   brancherQuestions();
   // « À savoir (n) » ouvre toutes les alertes en clair, qui finissent par la question (ECR17)
-  document.querySelectorAll('#contenu [data-alertes]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); feuille(aSavoir(etat.donnees)); brancherQuestions($('#feuille')); }; });
+  document.querySelectorAll('#contenu [data-alertes]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); window.scrollTo(0, 0); charger('asavoir'); }; });
   document.querySelectorAll('#contenu [data-attends]').forEach((b) => { b.onclick = () => { etat.filtre = 'relances'; etat.periode = 'tout'; window.scrollTo(0, 0); charger('programme'); }; });
-  document.querySelectorAll('#contenu [data-reponses]').forEach((b) => { b.onclick = reponsesPretes; });
+  document.querySelectorAll('#contenu [data-reponses]').forEach((b) => { b.onclick = () => { window.scrollTo(0, 0); charger('reponses'); }; });
   document.querySelectorAll('#contenu .faites-liste').forEach((l) => {
     l.onclick = async (e) => {
       const c = e.target.closest('.case'), li = c && c.closest('[data-faite]');
@@ -575,15 +566,6 @@ function brancher() {
   });
   document.querySelectorAll('[data-ajouter]').forEach((b) => { b.onclick = () => ouvrirAjouter(outils); });
   document.querySelectorAll('#contenu [data-retour]').forEach((b) => { b.onclick = () => { fermerFiche({ focus: false }); window.scrollTo(0, 0); charger('jour'); }; });
-  document.querySelectorAll('.fs-annuler').forEach((b) => {
-    b.onclick = async () => {
-      if (b.disabled) return; // un seul appui compte
-      b.disabled = true;
-      const r = await action({ action: 'annuler_fait_seul', id: b.closest('.fs').dataset.fs });
-      if (!r || r.ok === false) { b.disabled = false; return; }
-      charger();
-    };
-  });
   document.querySelectorAll('.liste').forEach((liste) => {
     liste.onclick = (e) => {
       if (liste.dataset.vientDeGlisser) return;
@@ -628,17 +610,8 @@ function signalerErreur(msg, ou, pile) {
   } catch { /* jamais bloquant */ }
 }
 
-// Réponses prêtes (lot 6 : leur page) : les brouillons sont dans Outlook ; l'appli Outlook s'ouvre sur le téléphone (jamais Outlook web)
-function reponsesPretes() {
-  const n = etat.donnees && etat.donnees.reponses_pretes;
-  const ua = navigator.userAgent + (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 ? ' iPad' : '');
-  const vers = lienOuvrirMail('', ua);
-  feuille(`<p class="ft">Réponses prêtes</p><p class="exemple">${n == null ? 'Je n’arrive pas à compter les brouillons.' : n ? `${n} réponse${n > 1 ? 's' : ''} préparée${n > 1 ? 's' : ''} t’attend${n > 1 ? 'ent' : ''} dans Outlook, dans « Brouillons ».` : 'Aucune réponse préparée en ce moment.'}</p>`
-    + (vers ? `<a class="act principal" href="${esc(vers)}">Ouvrir Outlook</a>` : ''));
-}
-
-// Outils donnés à public/fiche.js et public/ajouter.js
-const outils = { api, action, toast, charger, faite, plusTard, sortir, revenir, raisonsApres, actionsDe, etat, feuille, fermerFeuille, majJournee, mettreEnFile, messageErreur, DUREE_ANNULER, demain: () => demainReel(),
+// Outils donnés à public/fiche.js, public/ajouter.js et aux pages du lot 6 (mail : ouvre un brouillon dans l'appli Outlook, MAI1)
+const outils = { api, action, toast, charger, mail: (lien) => ouvrirMail(lien), faite, plusTard, sortir, revenir, raisonsApres, actionsDe, etat, feuille, fermerFeuille, majJournee, mettreEnFile, messageErreur, DUREE_ANNULER, demain: () => demainReel(),
   ouvrirFiche: (id) => { const li = document.querySelector(`#contenu .ligne[data-id="${CSS.escape(id)}"]`) || document.createElement('li'); li.dataset.id = id; ouvrirFiche(li, outils); } };
 
 // Démarrage : seulement dans un navigateur (les tests lisent les rendus sans page)

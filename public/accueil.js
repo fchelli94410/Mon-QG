@@ -138,10 +138,13 @@ function carteRdv(e, maintenant) {
 
 // DON1, MES4 : les alertes en clair (donnée manquante, robot en panne) derrière « À savoir (n) »
 const texteManque = (m) => (typeof m === 'string' ? m : (m && (m.texte || m.message || m.titre)) || (m && m.source ? `${m.source} : pas lu` : ''));
+// lot 6 (MES4) : « J'ai tout vu » sur la page À savoir garde les textes vus aujourd'hui ; la ligne bleue passe alors après la question
+export const CLE_ALERTES_VUES = 'qg_alertes_vues';
+export const alertesToutesVues = (alertes, jour, stockage = globalThis.localStorage) => { try { const v = JSON.parse(stockage.getItem(CLE_ALERTES_VUES) || 'null'); return !!(v && v.jour === jour && alertes.length && alertes.every((t) => v.textes.includes(t))); } catch { return false; } };
 export const alertesDe = (d) => [...(Array.isArray(d.manque) ? d.manque : []), ...(Array.isArray(d.alertes_robots) ? d.alertes_robots : d.alertes_robots ? [d.alertes_robots] : [])].map(texteManque).filter(Boolean);
 
 /** ECR10 : sur l'accueil, qui (et l'objet) + la question ; Oui en bleu plein, Non en texte ; « En savoir plus » ouvre les 4 éléments en grand. */
-function questionDuJour(q) {
+export function questionDuJour(q) {
   if (!q) return '';
   const de = [q.qui || 'Mon QG', q.objet ? `« ${q.objet} »` : ''].filter(Boolean).join(' · ');
   const choix = (q.choix || ['Oui', 'Non']).map((c, i) => `<button class="${i ? 'btn-texte' : 'btn-plein'}" data-choix="${esc(c)}">${esc(c)}</button>`).join('');
@@ -164,7 +167,8 @@ export function accueil(d, { maintenant = new Date(), luLe = null, retardOuvert 
   const reste = lignes.length, total = reste + (fait || 0);
   const [tb, tp] = texteJournee(reste, fait, total, d.prenom);
   const fini = total > 0 && reste === 0;
-  const alertes = alertesDe(d), fs = (d.fait_seul || []).length;
+  const alertes = alertesDe(d), fs = (d.fait_seul || []).length, vues = alertesToutesVues(alertes, d.aujourdhui);
+  const ligneBleue = alertes.length ? `<button class="ligne-bleue arrive${vues ? ' vue' : ''}" style="--d:${vues ? 5 : 2}" data-alertes>${ic('alerte')}<span>À savoir (${alertes.length})</span></button>` : '';
   const rdvAuj = Array.isArray(d.rendez_vous) && (!d.agenda || d.agenda === 'ok') ? d.rendez_vous.length : null;
   const vide = total === 0
     ? `<div class="tout-fait">${ic('boite')}<b>Rien à faire ici</b><p>Tout est à jour. Mon QG te prévient dès qu’il y a du nouveau.</p></div>`
@@ -183,13 +187,13 @@ export function accueil(d, { maintenant = new Date(), luLe = null, retardOuvert 
     + compteur('attends', d.attends, 'J’attends', (n) => `J’attends ${n} ${pluriel(n, 'réponse')}`)
     + '</div></div></div>'
     + carteRdv(prochainRdv(d.rendez_vous, maintenant), maintenant)
-    + (alertes.length ? `<button class="ligne-bleue arrive" style="--d:2" data-alertes>${ic('alerte')}<span>À savoir (${alertes.length})</span></button>` : '')
+    + (vues ? '' : ligneBleue)
     + '<div class="section arrive" style="--d:3"><h2>À faire</h2></div>'
     + `<div class="carte taches arrive${reste === 0 ? ' vide' : ''}" style="--d:4">${vide}`
     + listeAFaire(lignes, retardOuvert)
     + (faitesJour && faitesJour.length ? `<div class="faites-tete">${ic('faitseul')}<span>Faites</span></div>` : '<div class="faites-tete" hidden>' + ic('faitseul') + '<span>Faites</span></div>')
     + `<ul class="faites-liste" aria-label="Faites aujourd’hui">${(faitesJour || []).map(ligneFaite).join('')}</ul></div>`
-    + questionDuJour((d.questions || [])[0])
+    + questionDuJour((d.questions || [])[0]) + (vues ? ligneBleue : '')
     + '<div class="section petite arrive" style="--d:6"><h2>Accès</h2></div>'
     + '<nav class="carte acces arrive" style="--d:6" aria-label="Accès">'
     + ligneAcces('data-reponses', 'mail', 'Réponses prêtes', d.reponses_pretes)

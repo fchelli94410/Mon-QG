@@ -131,6 +131,8 @@
 | `api/_coeur/toutVue.js` | Lot 2 : vue « tout » (écran Tout voir) : En retard, Aujourd’hui (ordre TAC8), Demain, Cette semaine (jusqu’au dimanche, jour de Paris), Ailleurs (Un jour, Idées lues 1,5 s au plus, Fait seul) ; total = reste de l’accueil |
 | `api/_coeur/comprendreVue.js` | Lot 2, feuille Ajouter : action « comprendre » (la phrase devient des puces « Je le range ainsi », rien n’est écrit), repli en tâche, dossier connu trouvé dans la phrase, rendez-vous dicté au fuseau de l’appareil (jamais d’Annuler qui supprime) |
 | `api/_coeur/ficheVue.js` | Lot 2 : vue « fiche » d’une tâche (É3) : dossier, heure, N’oublie pas, Monter / Descendre (TAC8) ; heure et changement de dossier repris de ligneInfos.js |
+| `api/_coeur/reponsesVue.js` | Lot 6 : vue « reponses » (écran Réponses prêtes) : brouillons Outlook liés à une tâche ouverte (même compte que l’accueil), texte de la réponse et mail reçu en bref ; « Modifier » réécrit seulement le texte dans le brouillon, « Pas de réponse » retire la ligne ; jamais d’envoi, jamais d’effacement |
+| `api/_coeur/faitSeulVue.js` | Lot 6 : vue « faitseul » (écran Fait tout seul) : ce que Mon QG a fait seul aujourd’hui et les 7 jours d’avant, rangé par jour, heure de Paris, preuves ; « Annuler » reste l’action annuler_fait_seul |
 | `api/_coeur/ligneInfos.js` | Liste « À faire » façon Things : heure et nom du dossier de chaque ligne (noms tirés des fiches dossiers du cœur, sinon retenus par la page Dossiers ; jamais Notion à l’accueil) ; changement de dossier depuis la carte dépliée (cœur puis _cascade.modifierItem) |
 | `api/_coeur/raisons.js` | MES1 : raison facultative après Effacer, Abandonner, Reçu ou Fait (« non classé » sans appui), lignes qg_historique lues par _mesures.js |
 | `public/jour-plus.js` | Morceaux d’écran de jour.js : page Dossiers en 3 groupes avec barres, animations douces (ECR4), ligne de raisons (MES1), lien de la question (QUE6), « N’oublie pas » (ECR7) |
@@ -209,6 +211,11 @@
 | `public/fiche.js` | Lot 2 : fiche d’une tâche (É3), ouverte par « Modifier » de la carte dépliée : Quand, Heure, Dossier, N’oublie pas, Fait, Plus tard (date absolue), Effacer = Archivé avec Annuler 4 s, Monter / Descendre |
 | `public/pages-v4.css` | Lot 2 : styles des écrans Tout voir, Fiche et feuille Ajouter (mêmes règles que v4.css : tailles permises, corail = retard seulement) |
 | `public/tout.js` | Lot 2 : écran « Tout voir » (sections, compteur égal à l’accès de l’accueil, Ailleurs, Parler avec Siri) ; lignes et carte dépliée comme l’accueil |
+| `public/pages6.js` | Lot 6 : les 3 pages du lot rangées pour jour.js (titre, vue lue, rendu, squelette, gestes) : un seul import, branchements minimes |
+| `public/reponses.js` | Lot 6 : page « Réponses prêtes » façon Mail iOS (une ligne fine par réponse, la carte dépliée : mail reçu, réponse, Ouvrir dans Outlook, Modifier, Pas de réponse avec Annuler 4 s) ; en-tête et icônes communs du lot |
+| `public/faitseul.js` | Lot 6 : page « Fait tout seul » (coche verte, heure, Annuler par ligne, la carte dépliée montre la preuve) |
+| `public/asavoir.js` | Lot 6 : page « À savoir » (une ligne par information, Reconnecter Outlook si l’agenda ou les mails manquent, « J’ai tout vu », la question du jour au bout) |
+| `public/pages6.css` | Lot 6 : styles des pages Réponses prêtes, À savoir et Fait tout seul (style Things 3 / Mail iOS : lignes fines, tailles permises, contraste, sombre, texte agrandi, mouvement réduit) |
 | `public/v4.css` | Styles de l'accueil v4 (contraste, sombre, texte agrandi, mouvement réduit) |
 | `public/lmnp.css` | Styles de l'écran LMNP |
 | `public/lmnp-nuits.js` | Vue « Nuits » du LMNP, ouverte depuis « Chiffres » (point 19) : par bien, total de l'année (« au moins » si une source manque), 12 mois en tuiles (« ? » = pas encore couvert), alertes du calendrier, sources et réservations lues |
@@ -363,3 +370,5 @@
 | `tests/lot2-ajouter.test.js` | Lot 2 (C) : actions « comprendre » (n’écrit rien) et « ajouter » (fuseau de l’appareil, dossier connu, rendez-vous dicté sans Annuler qui supprime) |
 | `tests/lot2-plafonds.test.js` | Lot 2 (X-2) : plafonds de lignes des fichiers du lot et api/home.js inchangé |
 | `tests/ecrans-lot2.mjs` | Lot 2 au navigateur (hors npm test) : Tout voir, carte dépliée puis fiche, feuille Ajouter (cas D, E, F de TESTS-LOT2, sous-ensemble) |
+| `tests/lot6.test.js` | Lot 6 : vues « reponses » et « faitseul », gestes Modifier et Pas de réponse (faux Outlook, jamais d’envoi), pages Réponses prêtes, Fait tout seul et À savoir, branchements et plafonds |
+| `tests/ecrans-lot6.mjs` | Lot 6 au navigateur (hors npm test) : Réponses prêtes (carte, Modifier, Pas de réponse et Annuler), Fait tout seul (Annuler), À savoir (J’ai tout vu, question au bout), téléphone et ordinateur |
