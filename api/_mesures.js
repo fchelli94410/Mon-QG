@@ -1,7 +1,7 @@
 // Mesures de « terminé » de l'organisation (08/12/2026, refonte agenda).
 //  - MES2 (cahier agenda § MES ; cadrage § 5 T1 à T8 ; spec technique § 2 et § 9 ; plan de tests § 4.2) :
 //    les 8 compteurs sont calculés chaque nuit (dernier passage de memoire.yml), gardés 30 jours glissants (le 31e jour efface
-//    le 1er), lisibles par Claude (outil mon_journal) ; T6 = 0 tâche du jour cachée de l’accueil (C86). Rangés dans UNE clé de qg_etat, « mesures:jours » (un jour par date),
+//    le 1er), lisibles par Claude (outil mon_journal). Rangés dans UNE clé de qg_etat, « mesures:jours » (un jour par date),
 //    et non une clé par jour : ainsi rien n'est jamais supprimé de la base (SEC1 ; décision C23 de DECISIONS-AGENDA).
 //  - MES3 (cadrage T1) : le 1er du mois, tirage de 10 relances fermées le mois précédent, liste au journal ; Claude les vérifie
 //    contre la boîte mail dans une discussion (connecteur Mon QG) et note le résultat (noter_journal, champ « tirage »).
@@ -59,9 +59,9 @@ export function pairesSansQuestion(taches, questions, maintenant) {
 /**
  * Les 8 compteurs d'un jour (pur). Chaque compteur : { valeur, ok, detail } ; ok = critère tenu ce jour-là (null = mesuré ailleurs).
  * @param {{ taches?: any[], relances?: any[], questions?: any[], historique?: any[], robots?: any, prepares?: Record<string, any> }} d tables lues (historique : au moins ce jour ; prepares : marques REL6 par id)
- * @param {string} jour AAAA-MM-JJ (Paris) @param {{ maintenant?: number, journee?: (d: any, jour: string) => { lignes: any[] } }} [o] journee : la journée de l'accueil (maJournee)
+ * @param {string} jour AAAA-MM-JJ (Paris) @param {{ maintenant?: number }} [o]
  */
-export function compteursDuJour({ taches = [], relances = [], questions = [], historique = [], robots = null, prepares = {} }, jour, { maintenant = Date.parse(`${jour}T21:00:00Z`), journee = maJournee } = {}) {
+export function compteursDuJour({ taches = [], relances = [], questions = [], historique = [], robots = null, prepares = {} }, jour, { maintenant = Date.parse(`${jour}T21:00:00Z`) } = {}) {
   const duJour = historique.filter((h) => jourDe(h.quand) === jour);
   // Faux zéro interdit : tant qu'aucun motif n'a jamais été noté (fenêtre lue), « 0 motif » ne veut rien dire.
   const motifsVus = historique.some((h) => h.action === 'raison');
@@ -83,10 +83,8 @@ export function compteursDuJour({ taches = [], relances = [], questions = [], hi
   const doutes = doutesOuverts(questions);
   const nonPreparees = relances.filter((r) => relanceDue(r, jour) && (r.nb_relances || 0) < RELANCES_AVANT_DECISION && !doutes.has(String(r.id))
     && !(prepares[r.id] && prepares[r.id].prochaine === r.prochaine)).length;
-  const ids = new Set(journee({ taches: ouvertes, relances: relances.filter((r) => r.statut === 'ouverte') }, jour).lignes.map((l) => l.id));
-  const aFaire = ouvertes.filter((t) => t.date && t.date <= jour && !tacheDeRobot(t));
-  const cachees = aFaire.filter((t) => !ids.has(t.id)).length;
-  const absentes = cachees
+  const ids = new Set(maJournee({ taches: ouvertes, relances: relances.filter((r) => r.statut === 'ouverte') }, jour).lignes.map((l) => l.id));
+  const absentes = ouvertes.filter((t) => t.date && t.date <= jour && !tacheDeRobot(t) && !ids.has(t.id)).length
     + relances.filter((r) => r.statut === 'ouverte' && r.genre === 'echeance' && r.prochaine && r.prochaine <= jour && !ids.has(r.id)).length;
   // T7 : robots de l'organisation rouges ce jour-là (api/_orga_robots.js, robots:etat) ; état non lu = inconnu, jamais 0
   const rob = robots && robots.jour === jour ? robots.rouges_du_jour || [] : null;
@@ -103,10 +101,9 @@ export function compteursDuJour({ taches = [], relances = [], questions = [], hi
     T3: c(robotsJour, robotsJour === 0, { taches_robot_dans_la_journee: robotsJour }),
     T4: c(reposees + pasClaires, reposees + pasClaires === 0, { affichees_en_meme_temps_max: 1, reposees, pas_claires: pasClaires, ...(motifsVus ? {} : { mesure: `motif « pas claire » : ${SANS_MOTIFS}` }) }),
     T5: c(nonPreparees + absentes, nonPreparees + absentes === 0, { relances_non_preparees: nonPreparees, dues_absentes: absentes }),
-    // T6 (C86) : depuis la maquette v4 (ECR2, G65), l'accueil défile et montre TOUTES les tâches du jour : « écran pas chargé »
-    // se mesure par 0 tâche du jour cachée de l'accueil (lignes de maJournee, celles que la vue jour affiche) ; l'aspect
-    // (rien de coupé, 3 tâches sans défiler) reste mesuré au navigateur (tests/ecrans-v4.mjs, ECR2).
-    T6: c(cachees, cachees === 0, { taches_du_jour: aFaire.length, cachees_de_l_accueil: cachees, aspect: 'test d’écran ECR2 (navigateur)' }),
+    // T6 reste non mesuré la nuit (relecture C86, M2) : la vue jour envoie TOUTES les tâches du jour (lignes de maJournee),
+    // donc « 0 tâche cachée » calculé ici serait toujours vrai (faux vert) ; seul le navigateur voit si l'écran est chargé (ECR2).
+    T6: c(null, null, { mesure: 'test d’écran ECR2 (lignes de l’accueil, iPhone, texte au plus grand)' }),
     T7: c(rob ? rob.length : null, rob ? rob.length === 0 : null, rob ? { rouges: rob } : { mesure: 'état des robots non lu ce jour-là' }),
     T8: !motifsVus ? c(null, null, { mesure: SANS_MOTIFS, creees }) : c(pour100, pour100 === null ? corrections === 0 : pour100 <= 1, { corrections, creees })
   };

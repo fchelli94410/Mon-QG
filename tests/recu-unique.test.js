@@ -100,14 +100,31 @@ test('Oui à la question de doute → même état final', async () => {
   assert.deepEqual(await etatFinal(A), ATTENDU);
 });
 
-test('le tri des mails (réponse dans le même fil) → recu() : même état final, id du mail gardé, aucune carte « Lire la réponse »', async () => {
+test('le tri des mails (réponse dans le même fil) → recu() : même état final, internetMessageId gardé, aucune carte « Lire la réponse »', async () => {
+  // le chemin du tri, sans rien sauter : lireAvantFermer (l'IA lit la réponse, reponseLue ferme la base) puis recuDuTri
+  const robots = await import('../api/_coeur/robots.js');
+  const IMID = '<rep-1@toitures.example>';
+  const mail = { id: 'graph-1', internetMessageId: IMID, subject: 'Re: devis toiture', bodyPreview: 'Voici le devis.', webLink: 'https://outlook.example/1', from: { emailAddress: { address: 'paul@toitures.example', name: 'Paul' } } };
+  const fetchAvant = global.fetch, cle = process.env.GEMINI_API_KEY;
+  const ia = (url, o) => (String(url).includes('generativelanguage.googleapis.com')
+    ? { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ genre: 'reponse', certitude: 95 }) }] } }] }) }
+    : fetchAvant(url, o));
   const A = attente();
-  const avant = M.pages.size;
-  const r = await recuDuTri(await getRelance(A.nid), { id: 'mail-1', subject: 'Re: devis toiture' }, A.k);
-  assert.equal(r.par, 'tri');
-  assert.deepEqual(await etatFinal(A), ATTENDU);
-  assert.equal((await A.base.un('qg_relances', 'id', 'b1')).ferme_par, 'mail-1', 'le mail qui a fermé l’attente est gardé');
-  assert.equal(M.pages.size, avant, '0 carte « Lire la réponse » créée');
+  robots.brancherBase(A.base); process.env.GEMINI_API_KEY = 'faux'; global.fetch = ia;
+  try {
+    const avant = M.pages.size;
+    assert.equal(await robots.lireAvantFermer(await getRelance(A.nid), mail), 'fermer', 'vraie réponse lue par l’IA (fausse)');
+    assert.equal((await A.base.un('qg_relances', 'id', 'b1')).ferme_par, IMID, 'reponseLue ferme d’abord : internetMessageId gardé');
+    const r = await recuDuTri(await getRelance(A.nid), mail, A.k);
+    assert.equal(r.par, 'tri');
+    assert.deepEqual(await etatFinal(A), ATTENDU);
+    assert.equal((await A.base.un('qg_relances', 'id', 'b1')).ferme_par, IMID, 'recu() ne refait rien : toujours le même identifiant');
+    assert.equal(M.pages.size, avant, '0 carte « Lire la réponse » créée');
+  } finally { robots.brancherBase(null); global.fetch = fetchAvant; if (cle === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = cle; }
+  // base encore ouverte (lecture déjà faite) : recuDuTri ferme avec le même internetMessageId, comme mailRecu et reponseLue
+  const D = attente('Électricien : devis');
+  await recuDuTri(await getRelance(D.nid), { ...mail, internetMessageId: '<rep-4@elec.example>' }, D.k);
+  assert.equal((await D.base.un('qg_relances', 'id', 'b1')).ferme_par, '<rep-4@elec.example>');
   // cœur pas branché : la copie Notion passe « Répondu » par le même recu()
   const B = attente('Plomberie Martin : facture');
   await recuDuTri(await getRelance(B.nid), { id: 'mail-2' }, null);

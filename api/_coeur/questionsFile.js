@@ -5,8 +5,9 @@
 //   4) tâches qui se ressemblent ; 5) rangement dans un dossier (et les autres questions) ; 6) expéditeur à ranger ;
 //   7) 30 jours dans « Un jour » ; 8) dossier sans étape ; 9) compta.
 // Une question du rang 1 n'est jamais repoussée par le plafond : elle prend la place de la dernière question non urgente
-// de la journée, qui passe au lendemain ; sans place à prendre, elle devient la 6e, une seule par jour (C86, REL4 : les doutes
-// de la mise en ligne sont étalés même quand beaucoup touchent une relance due). Fonctions pures : le guichet lit et écrit (guichet.js, planifier).
+// de la journée, qui passe au lendemain ; sans place à prendre, elle passe quand même (jamais repoussée). Les doutes de la mise
+// en ligne (REL4, source « mise-en-ligne ») ne sont pas du rang 1 : doutes de reprise, un jour de retard ne rate rien, ils suivent
+// la file normale, 5 par jour (C86, décision du chef de projet du 09/12). Fonctions pures : le guichet lit et écrit (guichet.js, planifier).
 
 import { ajouterJours } from './dates.js';
 
@@ -32,8 +33,9 @@ export function rangFile(q, jour) {
   const demain = ajouterJours(jour, 1);
   const proche = (d) => !!d && String(d).slice(0, 10) <= demain;
   if (AGENDA.has(a.type)) return proche((a.rdv && a.rdv.jour) || a.jour || ctx.echeance) ? 1 : 5;
-  // REL3, F5 et les doutes de la mise en ligne (REL4) : rang 1 si la relance est due aujourd'hui ou demain, sinon rang 2
-  if (a.type === 'fermer_relance') return proche(ctx.echeance) ? 1 : 2;
+  // REL3, F5 : rang 1 si la relance est due aujourd'hui ou demain, sinon rang 2 ; doutes de la mise en ligne (REL4) : rang 2,
+  // toujours (C86) : sinon plus de 5 urgents le même jour, tous passés au-delà du plafond
+  if (a.type === 'fermer_relance') return ctx.source !== 'mise-en-ligne' && proche(ctx.echeance) ? 1 : 2;
   if (RANGS[a.type]) return RANGS[a.type];
   if (COMPTA.has(ctx.source)) return 9;
   return 5;
@@ -61,8 +63,7 @@ export function planDuJour({ ouvertes, toutes, jour, max = MAX_PAR_JOUR, ordre =
     if (rangFile(q, jour) !== 1) continue;
     const place = [...file].sort(cmp).reverse().find((x) => rangFile(x, jour) > 1);
     if (place) { file.splice(file.indexOf(place), 1); changements.push({ id: place.id, posee_jour: null, reportee_le: jour }); }
-    else if (compte <= max) compte++; // aucune place à prendre : la question urgente passe quand même, en 6e
-    else continue; // C86 (REL4) : déjà une 6e aujourd'hui → elle attend demain, en tête de file (jamais plus de 6 par jour)
+    else compte++; // aucune place à prendre : la question urgente passe quand même
     file.push(q); changements.push({ id: q.id, posee_jour: jour });
   }
   file.sort(cmp);

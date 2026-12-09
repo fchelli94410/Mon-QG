@@ -189,7 +189,8 @@ export async function lireAvantFermer(r, rep) {
   const k = c();
   const rc = await relanceDuCoeur(k.base, r.id);
   const e = (rep.from || {}).emailAddress || {};
-  const mail = { id: rep.id, de: e.address, de_nom: e.name, objet: rep.subject, texte: rep.bodyPreview, lien: rep.webLink };
+  // relecture C86 (F1) : internet_id = internetMessageId, gardé dans ferme_par quand reponseLue ferme (comme mailRecu et recu())
+  const mail = { id: rep.id, internet_id: rep.internetMessageId || null, de: e.address, de_nom: e.name, objet: rep.subject, texte: rep.bodyPreview, lien: rep.webLink };
   if (!rc) return lireSansCopie(k, r, mail);
   if (rc.statut !== 'ouverte') return 'fermer';
   const l = await k.reponseLue(rc, mail);

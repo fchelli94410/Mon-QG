@@ -25,10 +25,10 @@ export const ROBOTS = [
 export const ETAT_PERIME_MS = 8 * H; // le tri passe toutes les 3 h, 6 h la nuit (MAI3) : au-delà de 8 h, l'état n'est plus su
 export const NUIT_MAX_MS = 26 * H; // rangement de nuit : une fois par nuit (cron Vercel)
 export const COPIE_MAX_MS = 30 * H; // sauvegarde : une fois par nuit
-export const RETARD_GITHUB_MS = 60 * MIN;
+export const RETARD_GITHUB_MS = 60 * MIN; // GitHub lance souvent ses robots en retard : 1 h de tolérance
 /** C86 (MES4) : la mémoire passe toutes les 3 h (MAI3) ; plus de 8 h sans passage = robot arrêté (GitHub coupe parfois les robots
  *  programmés), rouge et prévenu ici : un robot qui ne tourne plus ne peut pas prévenir lui-même. */
-export const MEMOIRE_MAX_MS = 8 * H; // GitHub lance souvent ses robots en retard : 1 h de tolérance
+export const MEMOIRE_MAX_MS = 8 * H;
 
 /**
  * Passage prévu le plus récent à `t` ou avant, pour un cron « M H1-H2/P * * * » (UTC). null si la forme n'est pas lue.
@@ -161,13 +161,15 @@ export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, m
     for (const r of robots) {
       const a = ancien(r.id);
       const donner = () => Promise.resolve().then(() => (alerter || /** @type {any} */ (g).alerte)({ robot: r.nom, lien: r.lien || '' })).then((x) => !(x && x.ok === false), () => false);
+      // relecture C86 (M1) : « rétabli » raté (base injoignable…) = marque alerte_ici gardée, la fermeture est retentée au passage suivant
+      const fermer = () => Promise.resolve().then(() => (retablir || /** @type {any} */ (g).retabli)({ robot: r.nom })).then((x) => !(x && x.ok === false), () => false);
+      const ouverte = !!avantDe(r.id).alerte_ici;
       if (!ROBOTS.find((y) => y.id === r.id)?.alerteIci) {
         // C86 (MES4) : un robot GitHub arrêté (plus aucun passage, `arrete`) ne prévient pas lui-même : l'alerte est donnée ici
         // (marque alerte_ici gardée tant qu'elle est ouverte) et fermée ici quand il repasse vert (son propre « rétabli » porte
         // le nom du robot GitHub, pas celui de l'alerte). Alerte pas donnée : « inconnu », retentée au passage suivant.
-        const ouverte = !!avantDe(r.id).alerte_ici;
         if (r.arrete && !ouverte) gardes.push((await donner()) ? { ...r, alerte_ici: true } : { ...r, etat: 'inconnu', detail: 'alerte pas donnée, retentée au prochain passage' });
-        else if (ouverte && r.etat === 'ok') { await Promise.resolve().then(() => (retablir || /** @type {any} */ (g).retabli)({ robot: r.nom })).catch(() => {}); gardes.push(r); }
+        else if (ouverte && r.etat === 'ok') gardes.push((await fermer()) ? r : { ...r, alerte_ici: true });
         else gardes.push(ouverte ? { ...r, alerte_ici: true } : r);
         continue;
       }
@@ -175,8 +177,8 @@ export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, m
         const ok = await donner();
         gardes.push(ok ? r : { ...r, etat: 'inconnu', detail: 'alerte pas donnée, retentée au prochain passage' });
       } else {
-        if (r.etat === 'ok' && a === 'rouge') await Promise.resolve().then(() => (retablir || /** @type {any} */ (g).retabli)({ robot: r.nom })).catch(() => {});
-        gardes.push(r);
+        if (r.etat === 'ok' && (a === 'rouge' || ouverte)) gardes.push((await fermer()) ? r : { ...r, alerte_ici: true });
+        else gardes.push(ouverte && r.etat !== 'ok' ? { ...r, alerte_ici: true } : r);
       }
     }
     const etat = { quand: new Date(maintenant).toISOString(), jour, robots: gardes, rouges_du_jour: rouges };

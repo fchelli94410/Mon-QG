@@ -166,12 +166,13 @@ async function adressesDe(at, env, cid) {
 }
 /**
  * REL9 (C86) : réponse certaine dans le même fil → recu() (api/_coeur/recu.js), comme le bouton « Réponse reçue » : copie Notion
- * « Répondu » par _cascade, attente de la base fermée « reponse » avec l'id du mail (ferme_par), pas de carte « Lire la réponse ».
+ * « Répondu » par _cascade, attente de la base fermée « reponse » avec l'internetMessageId du mail (ferme_par, le même que mailRecu
+ * et reponseLue : quand reponseLue a déjà fermé, recu() ne refait rien et ferme_par est déjà le bon), pas de carte « Lire la réponse ».
  * @param {any} r attente Notion (openRelances) @param {any} rep mail reçu @param {any} [k] cœur ; null = cœur pas branché ; absent = cœur du tri
  */
 export async function recuDuTri(r, rep, k) {
   const c = k === undefined ? (await import('./_coeur/index.js')).coeur({ qui: 'tri' }) : k;
-  return (await import('./_coeur/recu.js')).recu(c, { notionId: r.id, row: r, par: 'tri', mail: (rep && rep.id) || null });
+  return (await import('./_coeur/recu.js')).recu(c, { notionId: r.id, row: r, par: 'tri', mail: (rep && rep.internetMessageId) || null });
 }
 export async function suivreEnvois(at, etat, inbox, debut) {
   let ajoutees = 0, recues = 0, relancees = 0;
@@ -186,7 +187,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
   let recus = inbox;
   try {
     const f = encodeURIComponent(`receivedDateTime ge ${new Date(depuisTous).toISOString()}`);
-    recus = (await gget(at, `/me/messages?$select=id,subject,from,receivedDateTime,conversationId,webLink,bodyPreview&$filter=${f}&$orderby=receivedDateTime desc&$top=300`)).value || inbox;
+    recus = (await gget(at, `/me/messages?$select=id,subject,from,receivedDateTime,conversationId,internetMessageId,webLink,bodyPreview&$filter=${f}&$orderby=receivedDateTime desc&$top=300`)).value || inbox;
   } catch (e) { console.warn('reçus tous dossiers', e.message); }
   // 03/12 : un mail lu comme simple accusé de réception n'est plus jamais pris pour la réponse (la vraie viendra après)
   // 05/12 (audit 9) : liste des accusés illisible → aucune réponse cherchée ce passage (jamais un accusé pris pour la réponse)
@@ -227,7 +228,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
     const k = coeur({ qui: 'tri' });
     const seules = (await k.base.lire('qg_relances', { statut: 'ouverte' }).catch(() => [])).filter((r) => !r.notion_id && r.genre === 'attente');
     // audit 10 : accusés illisibles (lus = null) → rien n'est fermé (un accusé déjà lu pourrait passer pour la réponse) ; au passage suivant
-    if (seules.length && lus) for (const m of recus.slice(0, 100)) await k.mailRecu({ id: m.id, de: ((m.from || {}).emailAddress || {}).address, de_nom: ((m.from || {}).emailAddress || {}).name, objet: m.subject, conversation_id: m.conversationId, recu: m.receivedDateTime, lien: m.webLink, texte: m.bodyPreview }, { seulementSansNotion: true, lus }).catch(() => {});
+    if (seules.length && lus) for (const m of recus.slice(0, 100)) await k.mailRecu({ id: m.id, internet_id: m.internetMessageId || null, de: ((m.from || {}).emailAddress || {}).address, de_nom: ((m.from || {}).emailAddress || {}).name, objet: m.subject, conversation_id: m.conversationId, recu: m.receivedDateTime, lien: m.webLink, texte: m.bodyPreview }, { seulementSansNotion: true, lus }).catch(() => {});
   }
   // 03/12 (Franck) : « nouveau message dans votre espace » d'un organisme (impôts, Ameli, AG2R…) avec une attente ouverte
   // → tâche « Lire sur <site> la réponse » (la réponse n'arrive jamais par mail)
