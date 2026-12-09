@@ -335,7 +335,8 @@ async function etatSources(c, maintenant = Date.now()) {
   const [tri, rob] = await Promise.all([c.base.etats('tri:').catch(() => null), c.base.etats('robots:').catch(() => null)]);
   const r = rob ? R.lectureRobots(rob.etat || null, maintenant) : { alertes: [], manque: { source: 'D6', texte: 'État des robots inconnu : à faire vérifier par Claude.' } };
   const m = tri ? R.manqueMails(tri.dernier || null, maintenant) : { source: 'D1', texte: 'Mails non lus : état du tri illisible. Rien n’est fermé ni créé depuis les mails.' };
-  return { alertes: r.alertes, manque: [m, r.manque].filter(Boolean) };
+  const retard = tri ? (await import('../_tri_secours.js')).alerteRetard(tri.retard || null, maintenant) : null; // MAI4 : mails pas lus par l'IA depuis plus d'1 h
+  return { alertes: r.alertes, manque: [m, retard, r.manque].filter(Boolean) };
 }
 
 // Une action venue de l'écran. Renvoie toujours { ok, message } en mots simples.

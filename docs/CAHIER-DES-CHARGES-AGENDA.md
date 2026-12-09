@@ -220,6 +220,7 @@ thème sombre » de DC07 § 5 ter. Un écran de la maquette sans exigence ici n'
 | MAI1 | Un mail s'ouvre dans l'appli Outlook (iPhone ou ordinateur), jamais Outlook web ; **plus aucun lien « Ouvrir sur le web » ; iPhone : une page essaie d'ouvrir le mail précis, avec un gros bouton « Ouvrir Outlook » et les mots à chercher (objet du mail) ; ordinateur : le mail précis si son identifiant est connu, sinon le gros bouton « Ouvrir Outlook » et les mots à chercher** ; lien de l'iPhone à vérifier sur l'appareil (RA-6) ; aspect de la page selon la maquette v4 validée | S | G55 ; **C54, l. 142** ; C27, l. 115 | 0 lien web ; 3 cas (iPhone, ordinateur avec identifiant, ordinateur sans) : 3 bons | D1 (identifiant et objet du mail). Identifiant absent : bouton « Ouvrir Outlook » + mots à chercher | `tests/outlookpc.test.js`, `tests/liens-outlook.test.js` | partiel | 1 |
 | MAI2 | En-tête de `tri-mails.yml` aligné sur l'horaire réel (aujourd'hui « 30 minutes » et « 7 h à 23 h ») | S | C06 | en-tête = cron | — | revue | à faire | 0,25 |
 | MAI3 | Heures du tri revues selon le fuseau de Franck | C | Cad. § 7 | décision écrite à l'étape 4 | — | revue | à faire | 0,25 |
+| MAI4 | Lecture des nouveaux mails toujours assurée et gratuite : Gemini gratuit n'est appelé que s'il y a de nouveaux mails à lire ; un modèle qui répond 404 est mis de côté et noté ; 429 sur tous les modèles = plus d'appel à Gemini pendant une pause (jusqu'à minuit heure du Pacifique pour le quota du jour, sinon 1 h) ; pendant ce temps Claude lit les mails (abonnement Pro, robot GitHub, même consigne, même JSON, appliqué par le même code), un seul déclenchement à la fois, au plus 1 par heure, noté ; aucune nouvelle route ; si le plus ancien mail pas encore lu a plus d'1 h, une ligne « À savoir » : « Mails pas encore lus depuis HH h MM : la lecture reprend seule. », qui disparaît d'elle-même une fois rattrapé | S | décision du 09/12 (Journal Mon QG) ; C77 | 0 appel IA sans nouveau mail ; 0 appel au modèle en 404 au passage suivant ; 0 appel Gemini pendant la pause ; 1 déclenchement Claude par heure au plus ; alerte à 1 h, pas avant | D1 (mails) | `tests/tri-secours.test.js` | fait | 1 |
 
 ### 4.8 Oral (ORA)
 
@@ -298,7 +299,7 @@ thème sombre » de DC07 § 5 ter. Un écran de la maquette sans exigence ici n'
 | ECR | 20 | 15,5 | 8,5 |
 | AGE | 5 | 2,25 | 0 |
 | DOS | 5 | 3 | 0 |
-| MAI | 3 | 1,5 | 0 |
+| MAI | 4 | 2,5 | 0 |
 | ORA | 3 | 1,5 | 1 |
 | CLA | 1 | 0,25 | 0 |
 | RET | 8 | 5,75 | 0 |
@@ -306,9 +307,9 @@ thème sombre » de DC07 § 5 ter. Un écran de la maquette sans exigence ici n'
 | MES | 4 | 3,5 | 3,5 |
 | SEC | 3 | 0,5 | 0,5 |
 | IND (DC01) | 2 | 3,5 | 3,5 |
-| **Total** | **94** | **57,5** | **29,25 (51 %)** |
+| **Total** | **95** | **58,5** | **29,25 (50 %)** |
 
-Répartition MoSCoW (v1.5) : **40 M**, **46 S**, **8 C** (et 3 W hors total, § 4.14). DC07 ajoute 8,25 jours (v1.4 : 49,25) :
+Répartition MoSCoW (v1.5, plus MAI4 du 09/12) : **40 M**, **47 S**, **8 C** (et 3 W hors total, § 4.14). DC07 ajoute 8,25 jours (v1.4 : 49,25) :
 ECR15 2 (M), ECR18 0,25 (M), ECR16 0,25, ECR17 0,25, ECR19 2, ECR20 2, AGE5 0 ; ECR11 +0,5 (M), DON1 +0,5 (M), ECR4 +0,5
 (animations de la maquette v4). Les Must passent de 26 à 29,25 jours, soit **51 %** de l'effort (règle : 60 % au plus).
 

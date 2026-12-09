@@ -48,10 +48,11 @@ export async function garderAbonnement(at, etat) {
 }
 
 // ---------- Réveiller Claude sur GitHub ----------
-export async function reveillerClaude() {
+/** @param {string} [workflow] robot GitHub à lancer (09/12, MAI4 : aussi le secours du tri, tri-claude.yml) */
+export async function reveillerClaude(workflow = WORKFLOW) {
   const tok = (process.env.GITHUB_DISPATCH_TOKEN || '').trim();
   if (!tok) return 'pas de clé GitHub';
-  const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
+  const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${workflow}/dispatches`, {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'User-Agent': 'mon-qg', 'X-GitHub-Api-Version': '2022-11-28' },
     body: JSON.stringify({ ref: 'main' })

@@ -123,6 +123,7 @@
 | `api/_orga_robots.js` | Robots de l’organisation et sources (MES4, DON1, 08/12) : état du tri, de la mémoire, du rangement de nuit et de l’étape « copie » de la sauvegarde (API GitHub), lu à chaque passage du tri (`robots:etat`) ; `tri:dernier` / `tri:nuit` notés ; « mails non lus depuis … » et « état des robots inconnu » pour l’accueil |
 | `api/_memoire_onedrive.js` | Synchro OneDrive de la mémoire et file des lignes refusées (sorti de `_souvenirs.js` le 04/12) |
 | `api/_tri_pieces.js` | Étape « pièces jointes » du tri des mails (sortie de `_tri.js` le 06/12) : collecte LMNP et FCI, Indésirables lus en même temps qu'« Immobilier », passage de la boîte noté après succès (COL15), adresse de rangement |
+| `api/_tri_secours.js` | Lecture des nouveaux mails par l'IA (MAI4, 09/12, sorti de `_tri.js`) : Gemini gratuit (modèles vérifiés, 404 mis de côté, pause après 429 partout), secours par Claude (robot `tri-claude.yml`, 1 fois par heure au plus, actions `tri-secours-liste` / `tri-secours-depot` de /api/home), alerte « À savoir » des mails pas lus depuis plus d'1 h (`tri:retard`) |
 | `api/_tri_collecte.js` | Tri des mails : clé de collecte, mails retenus tant que leurs pièces jointes ne sont pas rangées, résumé de la collecte (sorti de `_tri.js` le 04/12) |
 | `api/_outlookpc.js` | Ouvre un mail dans Outlook classique du PC (conversion de l'identifiant Graph en EntryID) |
 | `api/_outils_noms.js` | DOS5 : renomme les outils Claude avec le mot « dossier » (`mes_projets` → `mes_dossiers`, champ `projet` → `dans_dossier`), anciens noms acceptés jusqu’au réglage `ecran.finAliasOutils` |
@@ -332,6 +333,7 @@
 | `.github/workflows/lmnp-point.yml` | Point des documents LMNP manquants, à la demande |
 | `.github/workflows/lmnp-pointage.yml` | Pointage bancaire, le 10 du mois |
 | `.github/workflows/mails-claude.yml` | Réponses de mails préparées par Claude, jamais d'envoi |
+| `.github/workflows/tri-claude.yml` | Secours du tri des mails (MAI4, 09/12) : Claude lit les nouveaux mails quand Gemini est saturé, lancé par Mon QG au plus 1 fois par heure ; même consigne et même JSON que Gemini, jamais d'envoi |
 | `.github/workflows/memoire.yml` | Mémoire totale et fermeture des attentes, chaque heure |
 | `.github/workflows/pieces.yml` | Fiches des pièces : chaque fichier suivi lu une fois dans son contenu (texte, OCR, Gemini), par lots, chaque nuit (05/12) ; puis empreintes (CON1), taux de fiches des 4 outils (COL2) et export mensuel dans OneDrive (CON2) (06/12) |
 | `.github/workflows/methode-franck.yml` | Recherche complète par Claude avec garde-fou des 100 sources |

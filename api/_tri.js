@@ -21,6 +21,7 @@ import { rdvDuSite, rdvValide, poserRdv } from './_rdvmail.js';
 import { openRelances, creerRelance } from './_relances.js';
 import { peutRanger, rdvDirect, estNewsletter, TRANSACTIONNEL } from './_coeur/regles.js';
 import { coeurActif, questionRdv, rdvAjouteSeul } from './_coeur/robots.js';
+import { lireMails, plusAncienNonLu, noterRetard } from './_tri_secours.js';
 
 const PAUSE_MIN = 8; // 28/11 : tri toutes les 10 min (avant 20) ; pas deux passages à moins de 8 min d'écart
 const A_TRAITER = 'À traiter'; // 28/11 : les mails devenus tâches
@@ -190,28 +191,10 @@ export async function apprendreImportant(adresse, sujet) {
   APPRIS.at = 0;
   return { ok: true };
 }
+// 09/12 (MAI4) : Gemini, modèles en 404 écartés, pause après 429 partout, secours par Claude : api/_tri_secours.js
 async function classer(mails) {
-  const key = (process.env.GEMINI_API_KEY || '').trim();
-  if (!key || !mails.length) return null;
-  const appris = await importantsAppris();
-  const liste = mails.map((m) => `- id=${m.k} | reçu le ${String(m.receivedDateTime || '').slice(0, 16)} | de : ${nomDe(m)} <${((m.from || {}).emailAddress || {}).address || ''}> | objet : ${m.subject || ''} | texte : ${String(m.texte || m.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 1500)}`).join('\n');
-  // Flash normal d'abord (comprend mieux les mails, décision du 03/11) ; Lite seulement en secours
-  const modeles = [process.env.GEMINI_TRI_MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'].filter(Boolean); // 28/11 : gemini-2.5-flash retiré (404)
-  for (const model of [...new Set(modeles)]) {
-    try {
-      const r = await withTimeout(fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: consigneTri(appris) + '\n\nMails :\n' + liste }] }], generationConfig: { temperature: 0, maxOutputTokens: 2000, responseMimeType: 'application/json' } })
-      }), 30000);
-      if (!r || !r.ok) { console.warn('tri gemini', model, r ? r.status : 'délai'); continue; }
-      const d = await r.json();
-      const t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');
-      const out = JSON.parse(t.replace(/^```(json)?|```$/g, '').trim());
-      if (Array.isArray(out)) return { out, model };
-    } catch (e) { console.warn('tri gemini', model, e.message); }
-  }
-  return null;
+  if (!mails.length) return null;
+  return lireMails(mails, { consigne: consigneTri(await importantsAppris()) });
 }
 
 const MOI = new RegExp([RE_BOITE_DANS.source, NOM && RE_NOM.source].filter(Boolean).join('|'), 'i'); // 07/12 (T13) : boîte, domaines et nom lus dans config/profil.json
@@ -424,7 +407,8 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     };
     for (const m of nouveaux) await poser(m, rdvDuSite(m));
     const c = await etape('IA (nouveaux mails)', -1e6, () => classer(nouveaux));
-    if (c) {
+    await noterRetard(L.etat, plusAncienNonLu(nouveaux, c)).catch((e) => console.warn('tri:retard', e.message)); // MAI4 : alerte « À savoir » après 1 h
+    if (c && c.out) {
       gemini = c.model;
       const deja = await mailsAValider(); const rates = new Map(); // audit 2 : tâche pas créée → mail gardé dans la boîte, curseur avant lui
       for (const x of c.out) {
@@ -472,15 +456,15 @@ export async function trierMails({ force = false, direct = false, nuit = false }
           if (ids[A_TRAITER]) { const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1); moves.push({ id: m.id, vers: ids[A_TRAITER] }); parDossier[A_TRAITER] = (parDossier[A_TRAITER] || 0) + 1; }
         }
       }
-      L.etat.classeJusqua = rates.size ? new Date(Math.min(...rates.values()) - 1).toISOString() : nouveaux[nouveaux.length - 1].receivedDateTime;
-    } else gemini = 'indisponible (réessai au prochain passage)';
+      L.etat.classeJusqua = rates.size ? new Date(Math.min(...rates.values()) - 1).toISOString() : (c.jusqua || nouveaux[nouveaux.length - 1].receivedDateTime);
+    } else gemini = `en attente (${(c && c.raison) || 'IA indisponible'})`; // MAI4 : le tri reste OK, l'alerte « À savoir » dit le retard
     const MOTS = { cree: 'ajouté', deplace: 'déplacé', annule: 'marqué annulé' };
     if (poses.length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
       Titre: { title: [{ text: { content: poses.length === 1 ? `Agenda : ${poses[0].titre} ${MOTS[poses[0].fait]} (${poses[0].quand})`.slice(0, 200) : `${poses.length} rendez-vous mis à jour dans l'agenda` } }] },
       Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } },
       'Résumé': { rich_text: [{ text: { content: poses.map((p) => `• ${p.titre} : ${MOTS[p.fait]}, ${p.quand}`).join('\n').slice(0, 1900) } }] }
     } })).catch((e) => console.warn('journal rdv', e.message));
-  }
+  } else await noterRetard(L.etat, null).catch((e) => console.warn('tri:retard', e.message)); // rien de nouveau : IA jamais appelée, retard effacé
 
   // 09/11 (outil LMNP) : pièces jointes rangées seules dans OneDrive (avant tout déplacement) ; Indésirables et passage de la boîte
   // (COL15) : étape sortie dans api/_tri_pieces.js le 06/12 (plafond de lignes)
