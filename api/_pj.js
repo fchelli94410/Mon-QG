@@ -452,7 +452,7 @@ export async function lireFichierOneDrive(at, fichier, { complet = false } = {})
   const p = propre(String(fichier || '').replace(/^.*?\/Documents\//, '').replace(/%[0-9A-F]{2}/gi, (x) => { try { return decodeURIComponent(x); } catch { return x; } }));
   if (!p) return { erreur: 'Donne le chemin du fichier OneDrive.' };
   const url = '/me/drive/root:/' + p.split('/').map(encodeURIComponent).join('/') + ':';
-  const m = await g(at, url + '?$select=name,size,file');
+  const m = await g(at, url + '?$select=id,name,size,file,lastModifiedDateTime');
   if (m.status === 404) return { erreur: 'Fichier OneDrive introuvable : ' + p };
   if (!m.ok) throw new Error('OneDrive a répondu ' + m.status);
   const info = await m.json();
@@ -465,7 +465,8 @@ export async function lireFichierOneDrive(at, fichier, { complet = false } = {})
   if (/\.xml$/i.test(info.name)) type = 'application/xml'; // 06/12 (COL10) : facture XML
   const buf = Buffer.from(await d.arrayBuffer());
   const lu = /** @type {any} */ (await lireContenu(type, buf, { complet, fin, nom: info.name, dossier: p }));
-  return { nom: info.name, fichier: p, ...lu, ...(lu && !lu.erreur ? { empreinte: empreinte(buf) } : {}) }; // V1 : empreinte seulement si la lecture a réussi
+  // 08/12 (n° 1) : identifiant et date OneDrive rendus : noter_fiche_lue lie l'empreinte au fichier lui-même, pas à son seul nom
+  return { nom: info.name, fichier: p, ...(info.id ? { onedrive_id: info.id, modifie: info.lastModifiedDateTime || null } : {}), ...lu, ...(lu && !lu.erreur ? { empreinte: empreinte(buf) } : {}) }; // V1 : empreinte seulement si la lecture a réussi
 }
 
 // ---------- Ouvrir un zip rangé dans OneDrive (20/11) ----------
