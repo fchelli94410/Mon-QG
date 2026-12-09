@@ -4,8 +4,8 @@
 // Liste des entités lue sur le serveur (réglages), jamais écrite ici.
 (function (racine) {
   const ui = racine.ComptaUI;
-  const VUES = ['accueil', 'comptes', 'papiers', 'agenda', 'bilan'];
-  const SOUS = ['Année ', 'Comptes ', 'Papiers ', 'À faire et échéances', 'Bilan '];
+  const VUES = ['accueil', 'comptes', 'papiers', 'agenda', 'bilan', 'comptable'];
+  const SOUS = ['Année ', 'Comptes ', 'Papiers ', 'À faire et échéances', 'Résultats ', 'Bilan comptable '];
   const COULEURS = ['#2463CF', '#6D5BD0', '#C2410C', '#2E9E62', '#0F766E', '#9A6212'];
   const initiales = (nom) => String(nom || '?').split(/\s+/).filter(Boolean).map((m) => m[0]).join('').slice(0, 3).toUpperCase();
 
@@ -35,11 +35,12 @@
 
   const app = document.getElementById('app');
   const q = new URLSearchParams(location.search);
-  let entites = [], ent = q.get('e') || 'lmnp', onglet = Math.min(4, Math.max(0, Number(q.get('o')) || 0)), menu = false;
-  const an = Number(q.get('an')) || new Date().getFullYear();
+  let entites = [], ent = q.get('e') || 'lmnp', onglet = Math.min(5, Math.max(0, Number(q.get('o')) || 0)), menu = false;
+  const an = Number(q.get('an')) || Number(new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 4)); // année à l'heure de Paris, comme le serveur
   const cache = {};
   const photos = {}, photoVive = {}; // état des lieux de la 1re page (D53), location meublée seulement
-  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (ent === 'lmnp' ? { _enCours: true } : undefined) } : null, an, menu); };
+  const annees = () => { const e = entites.find((x) => x.id === ent); return e && Array.isArray(e.annees) ? e.annees : undefined; };
+  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (ent === 'lmnp' ? { _enCours: true } : undefined), _annees: annees(), _anChoisi: q.get('an') ? an : undefined } : null, an, menu); };
   const url = () => history.replaceState(null, '', `?e=${encodeURIComponent(ent)}&o=${onglet}${q.get('an') ? '&an=' + an : ''}`);
 
   function connexion(msg) {
@@ -107,10 +108,19 @@
       for (const x of entites) if (x.id !== ent) copie(x.id).catch(() => {}); // changer d'entité : la copie est déjà là
     } catch (e) { if (e.message !== 'connexion') app.innerHTML = `<p class="err">Écran indisponible : ${ui.esc(e.message)}</p>`; }
   }
+  // Choix de l'année (D54) : la page se rouvre sur l'année choisie (état, appartements, échéances de cette année-là).
+  app.addEventListener('change', (ev) => {
+    const t = /** @type {any} */ (ev.target);
+    if (!t || !t.matches || !t.matches('select[data-annee]')) return;
+    const a = Number(t.value);
+    if (Number.isInteger(a)) location.href = `?e=${encodeURIComponent(ent)}&o=0&an=${a}`;
+  });
   app.addEventListener('click', async (ev) => {
     const t = /** @type {HTMLElement} */ (ev.target);
     const lp = t.closest('a[href="/pieces"]'); // lien sans entité (ancien) : complété au clic
     if (lp) { ev.preventDefault(); location.href = `/pieces?domaine=${encodeURIComponent(ent)}`; return; }
+    const li = t.closest('[data-lien]'); // D56 : ligne qui ouvre une page existante de Mon QG (même site seulement)
+    if (li) { const h = li.getAttribute('data-lien') || ''; if (/^\/[^/\\]/.test(h)) location.href = h; return; }
     const o = t.closest('[data-onglet]'), m = t.closest('[data-action="menu"]'), x = t.closest('[data-ent]'), a = t.closest('[data-action]');
     if (o) { onglet = Number(o.getAttribute('data-onglet')); menu = false; url(); montrer(); window.scrollTo(0, 0); return; }
     if (m) { menu = !menu; montrer(); return; }

@@ -2,13 +2,28 @@
 // les outils MCP etat_lmnp / etat_gestion. Lecture seule, rien n'est calculé ici. La liste des entités vient des réglages.
 import { anValide } from './_lmnp.js';
 
+/** Années de premiere à fin (la plus récente d'abord) ; premiere absente ou plus tard que fin = l'année en cours seule.
+ * @param {any} premiere @param {number} fin @param {Record<string, any>} closes */
+export function anneesDe(premiere, fin, closes) {
+  const p = Number(premiere), d = Number.isInteger(p) && p > 1900 && p <= fin ? p : fin, L = [];
+  for (let a = fin; a >= d; a--) L.push({ an: a, close: !!closes[a] });
+  return L;
+}
+
 /** @param {any} req @param {any} res @param {{send: Function, guard: Function}} o */
 export async function opComptaEtat(req, res, { send, guard }) {
   if (!guard(req, res)) return;
   const q = new URL(req.url, 'http://x').searchParams;
   const s = String(q.get('s') || 'lmnp');
-  const { SOCIETES_TENUES: ST, IDS_SOCIETES: IDS } = await import('./_config.js');
-  if (s === 'liste') return send(res, 200, { entites: [{ id: 'lmnp', nom: 'Location meublée' }, ...ST.map((x) => ({ id: x.id, nom: x.nom })), { id: 'perso', nom: 'Perso' }] });
+  const { SOCIETES_TENUES: ST, IDS_SOCIETES: IDS, LMNP: CL, GESTION: CG } = await import('./_config.js');
+  if (s === 'liste') {
+    // Années proposées (D54) : de premiereAnnee des réglages (config/lmnp.json, config/gestion.json) à l'année en cours ;
+    // close = anneesCloses de config/lmnp.json (les sociétés n'en ont pas). Rien d'écrit en dur.
+    const { aujourdhuiParis } = await import('./_lmnp.js');
+    const annees = (/** @type {any} */ c, /** @type {any} */ closes) => anneesDe(c && c.premiereAnnee, Number(aujourdhuiParis().slice(0, 4)), closes || {});
+    const soc = annees(CG, {}); // Perso : pas de premiereAnnee dans ses réglages, donc pas de liste (jamais reprise d'un autre fichier)
+    return send(res, 200, { entites: [{ id: 'lmnp', nom: 'Location meublée', annees: annees(CL, CL && CL.anneesCloses) }, ...ST.map((x) => ({ id: x.id, nom: x.nom, annees: soc })), { id: 'perso', nom: 'Perso' }] });
+  }
   if (s !== 'lmnp' && s !== 'perso' && !IDS.includes(s)) return send(res, 400, { erreur: 'entité inconnue' });
   if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
   if (q.get('vue') === 'photo') return send(res, 200, await photo(s, q, send)); // D53 : état des lieux (appartements, rendez-vous)
@@ -34,6 +49,21 @@ export async function opComptaEtat(req, res, { send, guard }) {
  * Copie datée gardée comme pour l'état (D52).
  * @param {string} s @param {URLSearchParams} q
  */
+/** Déclarations et paiements de l'année pour une entité (D58) : calendrier fiscal déjà dans l'appli (config/calendrier.json,
+ * api/_calendrier.js, sources citées), filtré sur le nom de l'entité ; les faites et « sans objet » sont retirées.
+ * @param {string} s entité @param {any} deps */
+export async function calendrierDe(s, deps = {}) {
+  try {
+    const { CALENDRIER, PERSO, SOCIETES_TENUES, PRENOM } = deps.config || (await import('./_config.js'));
+    const { echeances } = deps.calendrier || (await import('./_calendrier.js'));
+    const { aujourdhuiParis } = await import('./_lmnp.js');
+    const nom = s === 'lmnp' ? 'LMNP' : s === 'perso' ? PRENOM : ((SOCIETES_TENUES || []).find((x) => x.id === s) || {}).court;
+    if (!nom) return { calendrier: [], calendrierErreur: 'entité absente du calendrier' };
+    const r = echeances(CALENDRIER, deps.auj || aujourdhuiParis(), { perso: PERSO });
+    return { calendrier: r.echeances.filter((e) => e.etat !== 'faite' && Array.isArray(e.qui) && e.qui.includes(nom)).map((e) => ({ date: e.date, quoi: e.quoi, etat: e.etat, confirmee: !!e.confirmee, source: e.source || null, ...(e.aConfirmer ? { aConfirmer: e.aConfirmer } : {}) })) };
+  } catch (e) { return { calendrier: [], calendrierErreur: /** @type {Error} */ (e).message }; }
+}
+
 /** Prochains rendez-vous Outlook (60 jours), à partir de l'heure de Paris du moment ; les 3 premiers. @param {any} deps */
 async function rendezVousFrais(deps) {
   try {
@@ -55,9 +85,9 @@ export async function photo(s, q, _send, deps = {}) {
   const { ANNEES_CLOSES } = deps.closes ? { ANNEES_CLOSES: deps.closes } : await import('./_lmnp.js');
   const anQ = Number(q.get('an')) || 0, close = !!(anQ && ANNEES_CLOSES[anQ]);
   // Seule une copie gardée quand l'année était déjà close est figée ; les rendez-vous, eux, sont toujours relus.
-  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente && g.close === true) return { ...g, ...(await rendezVousFrais(deps)), close: true, figee: true }; }
+  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente && g.close === true && g.total && 'avantAmort' in g.total) return { ...g, ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, deps)), close: true, figee: true }; }
   const out = /** @type {any} */ ({ entite: s, ...(close ? { close: true } : {}) });
-  Object.assign(out, await rendezVousFrais(deps));
+  Object.assign(out, await rendezVousFrais(deps), await calendrierDe(s, deps));
   if (s === 'lmnp') {
     try {
       const at = deps.at !== undefined ? deps.at : await (await import('./_tri.js')).jetonServeur('Files.Read.All offline_access');
@@ -69,7 +99,11 @@ export async function photo(s, q, _send, deps = {}) {
           out.close = !!ANNEES_CLOSES[ch.an]; // année close (config/lmnp.json) : chiffres finalisés, une rectification suit V6 (nouvelle version avec motif)
           out.an = ch.an; out.registre = ch.registre || null; out.lu_le = ch.maj || null;
           out.biens = (Array.isArray(ch.biens) ? ch.biens : []).map((b) => ({ nom: b.nom, recettes: b.recettes, charges: b.charges, amort: b.amort }));
-          out.total = ch.total ? { recettes: ch.total.recettes, charges: ch.total.charges, amort: ch.total.amort } : null;
+          out.total = ch.total ? { recettes: ch.total.recettes, charges: ch.total.charges, avantAmort: ch.total.avantAmort, amort: ch.total.amort } : null;
+          // Résultat de la location meublée tel que calculé par le moteur (fiscalite, règle de l'article 39 C : l'amortissement
+          // ne crée jamais de déficit, le surplus est reporté). Lu tel quel, jamais recalculé à l'écran (D55).
+          const f = ch.fiscal, et = (/** @type {number} */ i) => (f && Array.isArray(f.etapes) && f.etapes[i] ? -Number(f.etapes[i].montant) || 0 : null);
+          if (f && typeof f.imposable === 'number') out.fiscal = { amortDeduit: et(0), ardUtilise: et(1), defUtilise: et(2), imposable: f.imposable, ardFin: f.reportsFin ? f.reportsFin.ard : null, deficitsFin: f.reportsFin ? f.reportsFin.deficits : null };
           if (Array.isArray(ch.sourcesNonLues) && ch.sourcesNonLues.length) out.sourcesNonLues = ch.sourcesNonLues;
           if (Array.isArray(ch.erreurs) && ch.erreurs.length) out.erreursRegistre = ch.erreurs.length;
         }

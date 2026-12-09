@@ -7,14 +7,14 @@
   const eur = (n) => (n == null || isNaN(Number(n)) ? '—' : Number(n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\u202f/g, ' ') + ' €');
   const ic = (k, sz = 16, sw = 2) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${P[k] || ''}</svg>`;
   const CH = '<svg style="margin-left:auto;flex:none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B9BDC6" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>';
-  const row = (bg, fg, k, t, s, attrs = '') => `<div class="row"${attrs}><span class="ti" style="background:${bg};color:${fg}">${ic(k)}</span><div><div class="t">${t}</div><div class="s">${s}</div></div>${/data-(onglet|action|ent)/.test(attrs) ? CH : ''}</div>`; // chevron seulement si la ligne mène quelque part
+  const row = (bg, fg, k, t, s, attrs = '') => `<div class="row"${attrs}><span class="ti" style="background:${bg};color:${fg}">${ic(k)}</span><div><div class="t">${t}</div><div class="s">${s}</div></div>${/data-(onglet|action|ent|lien)/.test(attrs) ? CH : ''}</div>`; // chevron seulement si la ligne mène quelque part
   const H = (t, a = '') => `<div class="h"><span>${t}</span><small style="font-size:12px;font-weight:600;color:#6B7280">${a}</small></div>`;
   const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const dateFr = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
   const jm = (d) => (d ? `${String(d).slice(8, 10)}/${String(d).slice(5, 7)}` : '');
   const somme = (l) => (l || []).reduce((a, x) => a + (Number(x.montant) || 0), 0);
   const COUL = { vert: ['#E6F4EE', '#2E9E62'], rouge: ['#FDECEA', '#B3442B'], ambre: ['#FFF4E0', '#9A6212'], bleu: ['#EAF1FD', '#2463CF'], violet: ['#F1ECFB', '#6D5BD0'], gris: ['#EEF0F3', '#3B3F47'] };
-  const TABS = [['home', 'Accueil'], ['bank', 'Comptes'], ['doc', 'Papiers'], ['cal', 'Agenda'], ['chart', 'Bilan']];
+  const TABS = [['home', 'Accueil'], ['bank', 'Comptes'], ['doc', 'Papiers'], ['cal', 'Agenda'], ['chart', 'Résultats'], ['doc', 'Bilan comptable']];
   const tabs = (on) => '<div class="tabs">' + TABS.map(([k, t], i) => `<div class="${i === on ? 'on' : ''}" data-onglet="${i}">${ic(k, 22, 1.8)}${t}</div>`).join('') + '</div>';
   const stat = (a) => `<div class="card"><div class="stat5" style="grid-template-columns:repeat(${a.length},1fr)">` + a.map(([n, l, c]) => `<div><b style="color:${c}">${esc(n)}</b><span>${esc(l)}</span></div>`).join('') + '</div></div>';
   const pills = () => `<div class="pills" style="margin-top:16px"><span class="pill dark" data-action="deposer">${ic('up', 14)}Ajouter un justificatif</span><span class="pill" data-action="scanner">${ic('cam', 14)}Scanner</span></div>`;
