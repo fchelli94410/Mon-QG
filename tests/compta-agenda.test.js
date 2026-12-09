@@ -1,5 +1,5 @@
-// Écran Compta v4, onglet « Agenda » : le plus urgent choisi selon d, « Ensuite » avec les nombres lus,
-// échéances seulement si d donne une date « limite ». Extraits réduits des réponses etat_lmnp / etat_gestion.
+// Écran Compta v4, onglet « Agenda » : une seule liste par date limite (C3, D66), nombres lus dans d,
+// dates seulement si d donne une date « limite ». Extraits réduits des réponses etat_lmnp / etat_gestion.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -48,51 +48,96 @@ const FCI = {
 // Résumé (lignes en tableau [date, montant, note]) : seulement des lignes à justifier.
 const RESUME = { annee: 2026, total: { manque: 0 }, a_classer: [], banque: { comptesManquants: [], aJustifier: [['2026-01-06', 249], ['2026-01-12', 1000, 'chèque']], entrees: { questions: [] } } };
 
-test('relevés manquants : le plus urgent, comptes et mois lus dans d, mois lu en partie avec ses dates', () => {
-  const h = agenda({ id: 'lmnp', nom: 'Location' }, LMNP, ui), t = texte(h);
-  assert.match(t, /Le plus urgent Ajouter les relevés de 2 comptes/);
+// C3 (lot D66, 09/12/2026, remarque de Franck : « je ne comprends pas la différence entre le 1er bloc et Ensuite ») :
+// une seule liste triée par date limite, retards en haut, date sur chaque ligne, sans date à la fin, la 1re garde « Comment faire ».
+const ordre = (h) => [...h.matchAll(/<div class="ag2-it[^"]*" data-tache="([^"]+)" data-date="([^"]*)"/g)].map((m) => [m[1], m[2]]);
+const groupes = (h) => [...h.matchAll(/<section class="ag2-g" data-groupe="([^"]+)"/g)].map((m) => m[1]);
+
+test('C3 : une seule liste, plus de « Le plus urgent » ni « Ensuite »', () => {
+  const t = texte(agenda({ id: 'lmnp' }, LMNP, ui));
+  assert.doesNotMatch(t, /Le plus urgent|Ensuite/);
+  assert.match(t, /Agenda complet/);
+});
+test('C3 : retards en haut, puis par date limite, sans date à la fin', () => {
+  const h = agenda({ id: 'lmnp' }, LMNP, ui), o = ordre(h);
+  assert.deepEqual(groupes(h), ['retard', '2026-12', '2027-01', 'sans-date']);
+  assert.deepEqual(o.slice(0, 3).map((x) => x[1]), ['2026-02-08', '2026-12-15', '2027-01-15']);
+  assert.ok(o.slice(3).every((x) => x[1] === ''), 'sans date après les dates');
+  const dates = o.map((x) => x[1]).filter(Boolean);
+  assert.deepEqual(dates, [...dates].sort(), 'tri par date limite');
+  // sans date : relevés, papiers sans limite, lignes à justifier, entrées, relevés lus en partie, papiers à classer
+  assert.deepEqual(o.slice(3).map((x) => x[0]), ['releves', 'papiers', 'justifier', 'entrees', 'nonlus', 'classer']);
+});
+test('C3 : retard en rouge avec « en retard de N jours » (par rapport au dernier calcul) et la date', () => {
+  const h = agenda({ id: 'lmnp' }, LMNP, ui), t = texte(h);
+  assert.match(t, /En retard 1 Relevé de recettes · janv\. en retard de 304 jours · 08\/02\/2026/);
+  assert.match(h, /ag2-it ag2-retard" data-tache="papier"/);
+  assert.match(h, /ag2-dt-r/);
+  assert.ok(!/15\/12\/2026[^·]*en retard|en retard de \d+ jours? · 15\/12/.test(t), 'une date à venir n’est pas en retard');
+  assert.equal((t.match(/en retard de/g) || []).length, 1);
+});
+test('C3 : la date sur chaque ligne datée ; « sans date » sur les autres', () => {
+  const h = agenda({ id: 'lmnp' }, LMNP, ui), t = texte(h);
+  assert.match(t, /1 papier d’entrée d’argent attendu 15\/12\/2026/);
+  assert.match(t, /1 papier d’entrée d’argent attendu 15\/01\/2027/);
+  assert.equal((h.match(/class="ag2-dt[^"]*"/g) || []).length, ordre(h).length, 'une date (ou « sans date ») par ligne');
+  assert.match(t, /Sans date 6/);
+});
+test('C3 : la 1re tâche a « Comment faire » déplié et les boutons ; les autres l’ont replié', () => {
+  const h = agenda({ id: 'lmnp' }, LMNP, ui);
+  const premiere = h.slice(h.indexOf('class="ag2-it'), h.indexOf('class="ag2-it', h.indexOf('class="ag2-it') + 5));
+  assert.match(premiere, /<div class="ag2-how"><p>Comment faire<\/p>/);
+  assert.match(premiere, /data-action="deposer"/);
+  assert.equal((h.match(/<div class="ag2-how">/g) || []).length, 1, 'une seule aide dépliée');
+  assert.ok((h.match(/<details class="ag2-aide"><summary>Comment faire<\/summary>/g) || []).length >= 5, 'aide repliée sur les autres');
+  assert.doesNotMatch(h, /<details[^>]* open/);
+});
+test('C3 : textes de l’aide en 10 mots au plus (règle C2)', () => {
+  const h = agenda({ id: 'lmnp' }, LMNP, ui) + agenda({ id: 'fci' }, FCI, ui);
+  const li = [...h.matchAll(/<(?:div class="ag2-how"|details class="ag2-aide")>[\s\S]*?<\/ul>/g)].flatMap((m) => [...m[0].matchAll(/<li>(.*?)<\/li>/g)].map((x) => x[1]));
+  assert.ok(li.length > 5);
+  for (const x of li) assert.ok(texte(x).trim().split(/\s+/).length <= 10, x);
+});
+test('C3 : tâches lues dans d, nombres et mois gardés (détails repliés)', () => {
+  const t = texte(agenda({ id: 'lmnp' }, LMNP, ui));
+  assert.match(t, /Ajouter les relevés de 2 comptes/);
   assert.match(t, /Banque A févr\. à avr\., oct\./);
   assert.match(t, /Banque B du 27\/10 au 31\/10/);
   assert.match(t, /État du contrôle : contrôle impossible/);
-  assert.match(t, /Comment faire/);
-  assert.equal((h.match(/<li>/g) || []).length, 3);
-  assert.ok(h.includes('data-action="deposer"'));
-});
-test('« Ensuite » : les autres tâches avec leurs nombres lus dans d', () => {
-  const t = texte(agenda({ id: 'lmnp' }, LMNP, ui));
-  assert.match(t, /Ensuite 6 tâches/);
-  assert.match(t, /Déposer 2 papiers attendus/);
+  assert.match(t, /Déposer 1 papier attendu/, 'le papier daté n’est pas compté deux fois');
   assert.match(t, /Justifier 90 lignes du relevé/);
-  assert.match(t, /Dire ce que sont 2 entrées d’argent somme des 2 lignes : 150,50 €/);
-  assert.match(t, /Déposer 2 papiers d’entrées d’argent attendus somme des 2 lignes : 30,00 €/);
-  assert.match(t, /1 relevé lu en partie ou pas lu /);
+  assert.match(t, /Dire ce que sont 2 entrées d’argent sans date somme des 2 lignes : 150,50 €/);
+  assert.match(t, /1 relevé lu en partie ou pas lu sans date lecture partielle/);
   assert.match(t, /Ranger 2 papiers à classer/);
+  assert.doesNotMatch(t, /Déposer 2 papiers d’entrées d’argent attendus/, 'pièces datées : une ligne par date, pas de doublon');
 });
-test('échéances : seulement les champs « limite » de d, triées, date passée signalée par rapport au dernier calcul', () => {
-  const t = texte(agenda({ id: 'lmnp' }, LMNP, ui));
-  assert.match(t, /Agenda complet \d+ échéances? Relevé de recettes · janv\. date limite : 08\/02\/2026 · en retard/);
-  assert.match(t, /1 papier d’entrée d’argent attendu date limite : 15\/12\/2026 /);
-  assert.ok(t.indexOf('15/12/2026') < t.indexOf('15/01/2027'));
-  assert.ok(!/15\/12\/2026 · en retard/.test(t) && !/15\/01\/2027 · en retard/.test(t), 'une date à venir n’est pas « passée »');
-  assert.ok(!/Échéances/.test(texte(agenda({ id: 'fci' }, FCI, ui))), 'pas de limite dans d : pas d’échéance');
+test('sans aucune date : ordre des tâches sans date, la 1re ouverte', () => {
+  const h = agenda({ id: 'fci' }, FCI, ui), t = texte(h);
+  assert.deepEqual(groupes(h), ['sans-date']);
+  assert.equal(ordre(h)[0][0], 'papiers');
+  assert.match(t, /Déposer 2 papiers attendus/);
+  assert.match(t, /Avis de couponnement · oct\. · où : compte-titres/);
+  assert.match(t, /Justifier 2 lignes du relevé sans date somme des 2 lignes : 100,00 €/);
+  assert.match(t, /Vérifier 1 papier sans date Navigo/);
+  assert.match(t, /Dire ce qu’est 1 entrée d’argent sans date montant : 12,23 €/);
 });
-test('sans relevé manquant : les papiers attendus passent en premier, avec où les chercher', () => {
-  const t = texte(agenda({ id: 'fci' }, FCI, ui));
-  assert.match(t, /Le plus urgent Déposer 2 papiers attendus/);
-  assert.match(t, /Avis de couponnement · oct\. où : compte-titres/);
-  assert.match(t, /Justifier 2 lignes du relevé somme des 2 lignes : 100,00 €/);
-  assert.match(t, /Vérifier 1 papier Navigo/);
-  assert.match(t, /Dire ce qu’est 1 entrée d’argent montant : 12,23 €/);
-});
-test('ni relevé ni papier : les lignes à justifier passent en premier (lignes en tableau lues aussi)', () => {
+test('lignes en tableau lues aussi', () => {
   const t = texte(agenda({ id: 'chelsy' }, RESUME, ui));
-  assert.match(t, /Le plus urgent Justifier 2 lignes du relevé somme des 2 lignes : 1 249,00 €/);
-  assert.ok(!/Ensuite/.test(t));
+  assert.match(t, /Justifier 2 lignes du relevé sans date somme des 2 lignes : 1 249,00 €/);
+});
+test('calendrier et rendez-vous dans la même liste, triés par date ; source repliée', () => {
+  const photo = { calendrier: [{ date: '2099-05-04', quoi: 'Liasse', confirmee: false, source: 'CGI art. 175' }], rdv: [{ titre: 'RDV comptable', debut: '2099-02-01T10:00:00' }] };
+  const h = agenda({ id: 'lmnp' }, { ...LMNP, _photo: photo }, ui), t = texte(h);
+  const o = ordre(h).map((x) => x[1]).filter(Boolean);
+  assert.deepEqual(o, ['2026-02-08', '2026-12-15', '2027-01-15', '2099-02-01', '2099-05-04']);
+  assert.match(t, /RDV comptable 01\/02\/2099 rendez-vous à 10:00/);
+  assert.match(t, /Liasse 04\/05\/2099 date estimée, à confirmer/);
+  assert.match(h, /<details><summary>Détails et sources<\/summary>[\s\S]*Source : CGI art\. 175/);
 });
 test('d vide ou absent : pas d’exception, rien d’inventé', () => {
   for (const d of [{}, null, undefined, { banque: {} }, { banque: { entrees: {} }, manquants: null }]) {
     const t = texte(agenda({ id: 'x' }, d, ui));
-    assert.match(t, /À vérifier Aucune tâche urgente/);
+    assert.match(t, /À vérifier Aucune tâche trouvée/);
     assert.ok(!/\d/.test(t), 'aucun nombre quand d ne donne rien');
   }
 });
@@ -108,6 +153,6 @@ test('09/12 (relecture M8) : les gestes renvoient à l’onglet qui existe (Papi
   const seul = { annee: 2026, total: { manque: 0 }, manquants: [], a_classer: [], banque: { comptesManquants: [], moisManquants: [], aJustifier: [], entrees: { questions: [{ date: '2026-01-09', montant: 12.23 }] } } };
   const t = texte(agenda({ id: 'lmnp' }, seul, ui));
   assert.match(t, /Dire ce qu’est 1 entrée d’argent/);
-  assert.match(t, /Ouvre l’onglet Papiers : la liste est dans « Plus de détails »/);
+  assert.match(t, /Ouvre Papiers, puis « Plus de détails »/);
   assert.match(t, /Dis à Claude ce qu’est chaque entrée/);
 });
