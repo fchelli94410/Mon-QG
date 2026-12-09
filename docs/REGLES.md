@@ -26,7 +26,7 @@ Outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) : règles communes en sect
 | # | Règle | Où |
 |---|---|---|
 | T1 | 3 états : Aujourd'hui / une date / « Un jour ». Un retard reste visible. | `_coeur/regles.js` |
-| T2 | Titre = verbe + objet, 60 caractères. | `mcp.js` `ajouter_tache`, `_titres.js`, `_coeur/texte.js` |
+| T2 | Titre = verbe + objet, 60 caractères. | `mcp.js` `ajouter_tache`, `_coeur/texte.js` (`_titres.js` retiré par RET5, C89) |
 | T3 | Ne plus suivre une tâche = **Effacer** (jamais supprimée : historique). | `public/jour.js` menu, `_coeur/index.js` `supprimerTache` |
 | T4 | Doublons : réunis seuls si sûrs à **90 %** (`CERTITUDE_MIN`), sinon question Oui/Non. Rien n'est effacé. | `_coeur/juge.js`, `_coeur/index.js` `nettoyerDoublons` / `reunirTaches` |
 | T5 | Commentaire = simple note, recopiée dans l'historique de la fiche du dossier ; ne ferme rien. | `_coeur/api.js` `commentaire`, `_coeur/miroir.js` |

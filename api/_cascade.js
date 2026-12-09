@@ -1,7 +1,7 @@
 // PORTE UNIQUE des modifications de Mon QG (serveur). Toute modification d'une fiche ou d'une attente passe ici :
 // 1. on lit l'état d'avant, 2. on écrit le changement, 3. on calcule les dominos (public/dominos.js, mêmes règles que l'écran),
 // 4. on les applique tout de suite (avant de répondre), 5. les rappels Outlook suivent en arrière-plan.
-// Utilisé par /api/item, /api/batch, /api/relance et le connecteur Claude (mcp). Jamais de suppression.
+// Utilisé par /api/home (écran, op=coeur) et le connecteur Claude (mcp) ; routes de l’ancien écran retirées (RET5, C89). Jamais de suppression.
 import { notion, withRetry, config, toItem, patchItem } from './_lib.js';
 import { relancesDs, relance as versRelance, getRelance, relanceProps, isDay, STATUTS } from './_relances.js';
 import { effetsItem, effetsRelance, OUVERTE } from '../public/dominos.js';

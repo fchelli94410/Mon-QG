@@ -347,7 +347,7 @@ appliquée par cette table. « Gardée » = reprise telle quelle.
 | M5 rattachement au dossier | gardée (`_liens.js`, non touché) | TAC3 |
 | M6 une seule liste « Dossiers » | remplacée par 3 groupes | G20, DOS2 |
 | T1 trois états, retard visible | gardée, complétée | GAR2, TAC4, TAC5 |
-| T2 titre verbe + objet, 60 caractères | gardée, code non touché (`_titres.js`) | aucune exigence nouvelle |
+| T2 titre verbe + objet, 60 caractères | gardée (`mcp.js` `ajouter_tache`, `_coeur/texte.js` ; `_titres.js` retiré par RET5, C89) | aucune exigence nouvelle |
 | T3 Effacer | gardée, étendue | TAC10 (C03) |
 | T4 doublons 90 % (`CERTITUDE_MIN` du juge, `juge.js:7`) | gardée, non touchée ; distincte du seuil de ressemblance de `texte.js` (TAC3) | aucune exigence nouvelle |
 | T5 commentaire dans l'historique | gardée (sans copie Notion) | RET3 |

@@ -10,14 +10,11 @@
   ".github/workflows/ecran.yml",
   ".github/workflows/maintenance.yml",
   ".github/workflows/memoire.yml",
-  ".github/workflows/methode-franck.yml",
   ".github/workflows/migration-elements.yml",
   ".github/workflows/recette.yml",
-  ".github/workflows/regroupement-mails.yml",
   ".github/workflows/sauvegarde.yml",
   ".github/workflows/surveillance.yml",
   ".github/workflows/taux-bce.yml",
-  ".github/workflows/test-mail-claude.yml",
   ".github/workflows/tests.yml",
   ".github/workflows/tri-claude.yml",
   ".github/workflows/tri-mails.yml",
@@ -119,9 +116,7 @@
   "api/_outlookpc.js",
   "api/_papiers_demandes.js",
   "api/_pj.js",
-  "api/_proposer.js",
   "api/_push.js",
-  "api/_ranger.js",
   "api/_rappels.js",
   "api/_rdvmail.js",
   "api/_reception.js",
@@ -136,7 +131,6 @@
   "api/_secret.js",
   "api/_societe_commun.js",
   "api/_souvenirs.js",
-  "api/_titres.js",
   "api/_tri.js",
   "api/_tri_boite.js",
   "api/_tri_collecte.js",
@@ -147,15 +141,10 @@
   "api/_zip.js",
   "api/auth/callback.js",
   "api/auth/login.js",
-  "api/batch.js",
-  "api/event.js",
   "api/home.js",
-  "api/item.js",
-  "api/items.js",
   "api/journal.js",
   "api/login.js",
   "api/mcp.js",
-  "api/relance.js",
   "eslint.config.js",
   "outils/lien-outlook-pc.bat",
   "package.json",
@@ -224,17 +213,12 @@
   "vercel.json"
  ],
  "comptes": {
-  "1": 2,
+  "1": 1,
   "2": 18,
   "3": 2,
   "4": 0
  },
  "fichiers": {
-  ".github/workflows/methode-franck.yml": {
-   "1": [
-    "cfb39af27eb0"
-   ]
-  },
   "api/_calendrier.js": {
    "3": [
     "c9dfbc475546"

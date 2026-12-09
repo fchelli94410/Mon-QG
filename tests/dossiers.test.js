@@ -1,7 +1,7 @@
-// Tests du suivi des sujets (11/11) : rythme du Coach, fiche, questions du jour, réponses Oui / Non / Autre, mails reçus.
+// Tests du suivi des sujets (11/11) : rythme du Coach, fiche, réponses Oui / Non / Autre, mails reçus.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { prochainPoint, lireFiche, ecrireFiche, aPoser, effetReponse, mailsPourDossiers, envoisPourDossiers, ligneSommaire, texteQuestion, propsMiseAJour } from '../api/_dossiers.js';
+import { prochainPoint, lireFiche, ecrireFiche, effetReponse, mailsPourDossiers, envoisPourDossiers, ligneSommaire, propsMiseAJour } from '../api/_dossiers.js';
 
 const A = '2026-11-11';
 const D = (o = {}) => ({ id: 'aaaa-1', titre: 'AG2R', etat: 'En attente', fiche: { ou: 'Versements PER validés', attend: 'documents à signer (Mme Gaspard)', etape: 'Signer et renvoyer', histo: [] },
@@ -34,25 +34,6 @@ test('fiche : écrite puis relue à l’identique ; un ancien Détail libre devi
   const longue = ecrireFiche({ ou: 'A', histo: Array.from({ length: 200 }, (_, i) => 'ligne ' + i + ' ' + 'x'.repeat(30)) });
   assert.ok(longue.length <= 1990, 'limite Notion respectée');
   assert.equal(lireFiche(longue).histo[0].startsWith('ligne 0'), true, 'les plus récentes gardées');
-});
-
-test('questions du jour : seulement les sujets dus avec une question, pas en double, 5 au plus, échéance proche d’abord', () => {
-  const liste = [
-    D({ id: '1', prochain: '2026-11-12' }),
-    D({ id: '2', question: '' }),
-    D({ id: '3' }),
-    D({ id: '4', echeance: '2026-11-15' }),
-    ...Array.from({ length: 6 }, (_, i) => D({ id: 'x' + i }))
-  ];
-  const r = aPoser(liste, new Set(['3']), A);
-  assert.equal(r.length, 5);
-  assert.equal(r[0].id, '4');
-  assert.ok(!r.some((d) => ['1', '2', '3'].includes(d.id)));
-});
-
-test('après 3 « non », le Coach propose d’appeler', () => {
-  assert.match(texteQuestion(D({ relances: 3 })), /toujours rien après 3 fois\. Tu appelles Elisabeth Gaspard/);
-  assert.equal(texteQuestion(D()), 'AG2R : Documents reçus ?');
 });
 
 test('réponse Oui : étape notée, la prochaine étape devient la question suivante', () => {

@@ -266,16 +266,3 @@ export async function garderMail(at, id, tacheId) {
   }
 }
 
-// Tâche cochée (règle 8 : tâche cochée = mail lié « Traité ») : si sa fiche porte un mail lié (colonne « Id Outlook »),
-// ce mail passe « terminé » et perd la catégorie Tâche Mon QG (il partira se ranger)
-export async function fermerMailDeTache(at, tacheId) {
-  const page = await withRetry(() => notion('pages/' + tacheId));
-  const p = (page.properties || {})['Id Outlook'];
-  const ids = idsOutlook(((p && p.rich_text) || []).map((x) => x.plain_text || (x.text && x.text.content) || '').join(''));
-  if (!ids.length) return false;
-  for (const id of ids) { // tâche groupée : tous ses mails passent « terminé »
-    const cats = (await categories(at, id).catch(() => null));
-    if (cats) await patch(at, id, { flag: { flagStatus: 'complete' }, isRead: true, categories: cats.filter((c) => c !== CAT_TACHE) }).catch(() => {});
-  }
-  return true;
-}
