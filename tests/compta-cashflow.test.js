@@ -38,18 +38,19 @@ test('prêt non lu pour un appartement : « prêt à vérifier », total incompl
   const b = r.biens[1];
   assert.equal(b.pretAVerifier, true); assert.equal(b.complet, false);
   assert.equal(b.depenses, 100, 'sans prêt lu, les intérêts du registre restent comptés');
-  assert.match(b.manques[0], /prêt à vérifier/);
+  assert.equal(b.manques[0], 'B : tableau du prêt à fournir');
   assert.equal(r.total.complet, false);
-  assert.match(r.mois[0].manques.join(' '), /B : prêt à vérifier/);
+  assert.match(r.mois[0].manques.join(' '), /B : tableau du prêt à fournir/);
 });
 
 test('mois sans échéance lue = mois incomplet ; relevés non lus = tout incomplet', () => {
-  const biens = [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }];
+  const biens = [{ nom: 'A', lignesRecettes: [R('2026-01-02', 1), R('2026-02-02', 1), R('2026-03-02', 1)], lignesCharges: [] }];
   const r = cashflowLMNP({ an: 2026, aujourdhui: '2026-04-01', biens, pointage: { lignes: [D('2026-01-05', 10), D('2026-03-05', 10)] }, config: CFG });
   assert.deepEqual(r.mois.map((m) => m.complet), [true, false, true]);
-  assert.equal(r.biens[0].complet, false); assert.match(r.biens[0].manques.join(), /2026-02/);
+  assert.equal(r.biens[0].complet, false); assert.deepEqual(r.biens[0].manques, ['A : échéances BANQUE-A de février non lues']);
+  assert.match(r.biens[0].alertes[0].detail, /BANQUE-A n° N1.*2026-02/, 'numéro et mois exact dans le détail replié');
   const r2 = cashflowLMNP({ an: 2026, aujourdhui: '2026-04-01', biens, pointage: null, config: CFG });
-  assert.equal(r2.total.complet, false); assert.match(r2.manques[0], /non lus/);
+  assert.equal(r2.total.complet, false); assert.equal(r2.manques[0], 'Relevés 2026 à pointer : prêts inconnus');
 });
 
 test('part louée du prêt (quotePart du bien) ; assurance comprise dans la mensualité retirée des dépenses', () => {
@@ -86,17 +87,23 @@ test('G4 : prêt « à vérifier » dans les réglages = appartement incomplet, 
   const r = cashflowLMNP({ an: 2026, aujourdhui: '2026-02-02', biens, pointage: { lignes: [D('2026-01-05', 1)] }, config: cfg });
   assert.equal(r.biens[0].complet, false);
   assert.deepEqual(r.biens[0].aVerifier, ['2e prêt à confirmer']);
-  assert.ok(r.biens[0].manques.includes('à vérifier : 2e prêt à confirmer'));
+  assert.deepEqual(r.biens[0].alertes, [{ texte: 'A : prêt BANQUE-A à vérifier', detail: 'prêt BANQUE-A n° N1 : 2e prêt à confirmer' }]);
   assert.equal(r.biens[0].prets[0].aVerifier, '2e prêt à confirmer');
   assert.equal(r.total.complet, false); assert.equal(r.mois[0].complet, false);
-  assert.match(r.mois[0].manques.join(), /A : à vérifier : 2e prêt à confirmer/);
+  assert.match(r.mois[0].manques.join(), /A : prêt BANQUE-A à vérifier/);
 });
 
-test('G4 : réglages réels : Montévrain (2e prêt) et Saint-Maurice (assurance) sont « à vérifier », avec la raison écrite', () => {
+test('B2 (lot D66) : réglages réels : Montévrain un seul prêt LCL, doute restant = lien 283624, non bloquant ; Saint-Maurice BRED sans assurance', () => {
   const c = configPrets(LMNP);
-  const av = (id) => (c.find((b) => b.id === id).prets || []).map((p) => p.aVerifier || '').join(' ');
-  assert.match(av('montevrain'), /2 prêts LCL/);
-  assert.match(av('saintmaurice'), /assurance comprise ou non/);
+  const pm = c.find((b) => b.id === 'montevrain').prets;
+  assert.equal(pm.length, 1, 'un seul prêt LCL (Franck, 09/12 15 h 26)');
+  assert.match(pm[0].aVerifier, /283624/); assert.doesNotMatch(pm[0].aVerifier, /2 prêts|2e prêt/);
+  assert.equal(pm[0].aVerifierBloquant, false); assert.equal(pm[0].aVerifierCourt, 'lien du prêt LCL à confirmer');
+  assert.doesNotMatch(pm[0].source, /l'autre est à confirmer/);
+  const ps = c.find((b) => b.id === 'saintmaurice').prets;
+  assert.equal(ps[0].aVerifier, undefined); assert.equal(ps[0].assuranceIncluse, false);
+  assert.match(ps[0].assuranceSource, /Assurance 0,00.*1 758,22.*lu le 09\/12\/2026/);
+  assert.doesNotMatch(ps[0].assuranceSource, new RegExp(ps[0].numero), 'numéro du prêt pas réécrit');
 });
 
 test('M4 : prêt mal écrit dans les réglages : jamais retiré en silence, appartement « à vérifier »', () => {
@@ -121,13 +128,14 @@ test('M2 : début / fin du prêt dans les réglages : pas d’échéance demand�
   // sans date d'échéance lisible : deux débits le même mois = signalé, jamais accepté en silence
   const r3 = cashflowLMNP({ an: 2026, aujourdhui: '2026-03-02', biens, pointage: { lignes: [D('2026-02-01', 10), D('2026-02-28', 10)] }, config: CFG });
   assert.equal(r3.biens[0].complet, false);
-  assert.match(r3.mois[1].manques.join(), /2 débits lus pour 2026-02/);
+  assert.match(r3.mois[1].manques.join(), /plusieurs débits BANQUE-A à vérifier/);
+  assert.ok(r3.manques.includes('A : plusieurs débits BANQUE-A en février à vérifier'));
 });
 
 test('faible : montant négatif (remboursement) jamais compté comme mensualité', () => {
   const r = cashflowLMNP({ an: 2026, aujourdhui: '2026-02-02', biens: [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }], pointage: { lignes: [D('2026-01-05', -50)] }, config: CFG });
   assert.equal(r.biens[0].pret, 0); assert.equal(r.biens[0].complet, false);
-  assert.match(r.mois[0].manques.join(), /montant négatif/);
+  assert.ok(r.manques.includes('A : remboursement BANQUE-A en janvier à vérifier'));
 });
 
 test('M9 : ligne 294 qui mêle intérêts et assurance, assurance hors mensualité : rien retiré, « à vérifier : à séparer »', () => {
@@ -135,7 +143,7 @@ test('M9 : ligne 294 qui mêle intérêts et assurance, assurance hors mensualit
   const r = cashflowLMNP({ an: 2026, aujourdhui: '2026-02-02', biens, pointage: { lignes: [D('2026-01-05', 1)] }, config: CFG });
   assert.equal(r.biens[0].depenses, 900, 'intérêts seuls retirés ; ligne mêlée gardée');
   assert.equal(r.biens[0].complet, false);
-  assert.match(r.biens[0].manques.join(), /intérêts \+ assurance à séparer/);
+  assert.ok(r.biens[0].manques.includes('A : séparer intérêts et assurance au registre'));
   // assurance comprise dans la mensualité : toute la ligne est dans le débit, retirée sans question
   const cfg = [{ nomCourt: 'A', prets: [{ ...PRET, assuranceIncluse: true }] }];
   const r2 = cashflowLMNP({ an: 2026, aujourdhui: '2026-02-02', biens, pointage: { lignes: [D('2026-01-05', 1)] }, config: cfg });
@@ -159,4 +167,69 @@ test('faible : motifs des numéros de prêt réels fermés (un numéro plus long
     assert.ok(p.libelle.test(lib), `${b.id} : libellé réel reconnu`);
     assert.ok(!p.libelle.test(lib.replace(p.numero, p.numero + '7')), `${b.id} : numéro plus long refusé`);
   }
+});
+
+// ——— Lot D66 (Franck, 09/12/2026) : B3 doute limité à son année, A3 année close, C1 loyers pas saisis, C2 puces courtes ———
+import { createRequire } from 'node:module';
+const ui = (createRequire(import.meta.url)('../public/compta-ui.js'), globalThis.ComptaUI);
+const douze = (an) => Array.from({ length: 12 }, (_, i) => `${an}-${String(i + 1).padStart(2, '0')}`);
+const loyersAn = (an) => douze(an).map((m) => R(`${m}-02`, 1000));
+const echAn = (an) => douze(an).map((m) => D(`${m}-05`, 1));
+
+test('B3 : un doute de prêt limité à 2026 (aVerifierAnnees) laisse 2025 complète ; il rend 2026 incomplète', () => {
+  const cfg = [{ nomCourt: 'A', prets: [{ ...PRET, aVerifier: 'montant 2026 à confirmer', aVerifierAnnees: [2026] }] }];
+  const r25 = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens: [{ nom: 'A', lignesRecettes: loyersAn(2025), lignesCharges: [] }], pointage: { lignes: echAn(2025) }, config: cfg, close: true });
+  assert.equal(r25.total.complet, true); assert.deepEqual(r25.alertes, []); assert.deepEqual(r25.doutes, []);
+  assert.equal(r25.total.reste, 12 * (1000 - 100));
+  const r26 = cashflowLMNP({ an: 2026, aujourdhui: '2026-12-09', biens: [{ nom: 'A', lignesRecettes: loyersAn(2026), lignesCharges: [] }], pointage: { lignes: echAn(2026) }, config: cfg });
+  assert.equal(r26.total.complet, false); assert.deepEqual(r26.manques, ['A : prêt BANQUE-A à vérifier']);
+});
+
+test('B3 : doute sur l’identité du prêt (aVerifierBloquant false) : jamais « incomplet », dit en « à vérifier » avec le détail replié', () => {
+  const cfg = [{ nomCourt: 'A', prets: [{ ...PRET, aVerifier: 'numéro lu dans un fichier nommé « prêt 283624 »', aVerifierCourt: 'lien du prêt à confirmer', aVerifierBloquant: false }] }];
+  const r = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens: [{ nom: 'A', lignesRecettes: loyersAn(2025), lignesCharges: [] }], pointage: { lignes: echAn(2025) }, config: cfg, close: true });
+  assert.equal(r.total.complet, true); assert.equal(r.biens[0].complet, true); assert.deepEqual(r.manques, []);
+  assert.deepEqual(r.doutes, [{ texte: 'A : lien du prêt à confirmer', detail: 'prêt BANQUE-A n° N1 : numéro lu dans un fichier nommé « prêt 283624 »' }]);
+  // portée mal écrite : jamais ignorée en silence
+  const mal = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens: [{ nom: 'A', lignesRecettes: loyersAn(2025), lignesCharges: [] }], pointage: { lignes: echAn(2025) }, config: [{ nomCourt: 'A', prets: [{ ...PRET, aVerifier: 'x', aVerifierAnnees: '2026' }] }], close: true });
+  assert.equal(mal.total.complet, false); assert.match(mal.manques.join(), /prêt mal décrit/);
+});
+
+test('A3 : réglages réels, année close 2025 : aucun « incomplet » venu d’un doute de prêt (seuls les vrais manques de 2025)', () => {
+  const cfg = configPrets(LMNP);
+  const biens = cfg.map((b) => ({ nom: b.nomCourt, lignesRecettes: loyersAn(2025), lignesCharges: [] }));
+  const lignes = cfg.flatMap((b) => (b.prets || []).flatMap((p) => douze(2025).map((m) => {
+    const lib = b.id === 'saintmaurice' ? `pret personnel habitat / / n°${p.numero}` : b.id === 'arles' || b.id === 'courbevoie' ? `Ech Prêt ${p.numero} Echéance` : `PRET IMMOBILIER ECH / DOSSIER NO ${p.numero}`;
+    return { date: `${m}-05`, montant: 100, libelle: lib, compte: p.compte };
+  })));
+  const r = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes }, config: cfg, close: true });
+  const horsDebut = r.alertes.filter((a) => !/échéances/.test(a.texte)); // prêts commencés en cours d'année : vrai manque de 2025, dit
+  assert.deepEqual(horsDebut, [], JSON.stringify(horsDebut));
+  assert.ok(r.doutes.some((d) => d.texte === 'Montévrain : lien du prêt LCL à confirmer'));
+});
+
+test('C1 : mois sans aucune ligne de loyer (année ouverte) = « loyers pas encore saisis », mois incomplet, montant partiel gardé ; année close : non', () => {
+  const biens = [{ nom: 'A', lignesRecettes: [R('2026-01-02', 1000)], lignesCharges: [C('2026-11-03', 500)] }, { nom: 'B', lignesRecettes: [R('2026-02-02', 700)], lignesCharges: [] }];
+  const cfg = [{ nomCourt: 'A', prets: [] }, { nomCourt: 'B', prets: [] }];
+  const r = cashflowLMNP({ an: 2026, aujourdhui: '2026-12-09', biens, pointage: { lignes: [] }, config: cfg });
+  const nov = r.mois[10];
+  assert.equal(nov.loyersSaisis, false); assert.equal(nov.loyers, 0); assert.equal(nov.complet, false);
+  assert.equal(nov.reste, -500, 'montant partiel visible');
+  assert.deepEqual(r.mois.map((m) => m.loyersSaisis), [true, true, false, false, false, false, false, false, false, false, false]);
+  assert.ok(r.manques.includes('Loyers de mars à novembre à saisir au registre'));
+  assert.equal(r.total.complet, false);
+  const c = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens: [{ nom: 'A', lignesRecettes: [R('2025-01-02', 1)], lignesCharges: [] }], pointage: { lignes: [] }, config: [{ nomCourt: 'A', prets: [] }], close: true });
+  assert.equal(c.total.complet, true); assert.ok(c.mois.every((m) => m.loyersSaisis && m.complet));
+});
+
+test('C2 : chaque manque est une puce de 10 mots au plus, mois qui se suivent regroupés, numéro et source dans le détail', () => {
+  const cfg = [{ nomCourt: 'Saint-Maurice', prets: [{ ...PRET, banque: 'BRED' }] }, { nomCourt: 'B' }];
+  const biens = [{ nom: 'Saint-Maurice', lignesRecettes: loyersAn(2026), lignesCharges: [C('2026-01-02', 9, 294, 'Charge', 'Intérêts', 'Intérêts et assurance')] }, { nom: 'B', lignesRecettes: [], lignesCharges: [] }];
+  const r = cashflowLMNP({ an: 2026, aujourdhui: '2026-12-09', biens, pointage: { lignes: [D('2026-01-05', 1), D('2026-01-06', -1)] }, config: cfg });
+  assert.ok(r.manques.includes('Saint-Maurice : échéances BRED de février à novembre non lues'), r.manques.join(' | '));
+  for (const a of [...r.alertes, ...r.doutes]) {
+    assert.ok(ui.mots(a.texte) <= 10, `trop long : ${a.texte}`);
+    assert.doesNotMatch(a.texte, /N1|tableau lu|\.json|\d{4}-\d{2}/, `numéro, source ou date brute visible : ${a.texte}`);
+  }
+  assert.match(r.alertes.find((a) => /échéances/.test(a.texte)).detail, /n° N1/);
 });

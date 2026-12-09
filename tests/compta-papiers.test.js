@@ -93,9 +93,9 @@ test('papiers lmnp : recherche, gestes, 3 chiffres égaux à leurs listes', () =
   const m = texte(listeDe(h, 'manquants'));
   assert.match(m, /Relevé banque &lt;X&gt;|Relevé banque <X>/);
   assert.ok(!/Justificatifs des dépenses/.test(m), 'justificatifs de dépenses comptés au 3e chiffre, pas au 1er');
-  assert.match(m, /Relevé Banque C févr\./);
+  assert.match(m, /Relevé Banque C février/); // C2 (lot D66) : mois en toutes lettres, regroupés
   assert.match(m, /Relevé Banque D du 27\/10 au 31\/10/);
-  assert.match(m, /Relevé mal lu · Banque E r3 · à redéposer lisible/);
+  assert.match(m, /Relevé mal lu · Banque E redéposer un relevé lisible détail r3/); // C2 : nom du fichier replié sous « détail »
   assert.match(listeDe(h, 'manquants'), /data-action="deposer"/);
   const dp = texte(listeDe(h, 'depenses'));
   assert.match(dp, /somme des 3 lignes −615,88 €/);
@@ -115,7 +115,7 @@ test('plus de détails : contrôle, mois après mois, entrées, toutes les ligne
   const h = papiers({ id: 'lmnp', nom: 'L' }, LMNP, ui);
   assert.match(h, /<details class="pap-plus">/);
   const d = texte(h.slice(h.indexOf('pap-plus')));
-  assert.match(d, /Contrôle des relevés : contrôle impossible relevé févr\. 2031 absent/);
+  assert.match(d, /Contrôle des relevés : contrôle impossible pourquoi relevé févr\. 2031 absent/); // C2 : raison repliée sous « pourquoi »
   assert.match(d, /Mois après mois/);
   assert.match(d, /Mars .*1 sans papier/);
   assert.match(d, /Entrées d’argent à expliquer 2/);
@@ -131,7 +131,7 @@ test('société : décisions perso et sans facture par la route gestion, crédit
   assert.equal(tuile(h, 'manquants'), '12');
   assert.equal(tuile(h, 'doublons'), '0');
   assert.equal(tuile(h, 'depenses'), '3');
-  assert.match(texte(listeDe(h, 'manquants')), /Factures et justificatifs du mois \(10\) Factures · 10 mois, janv\. à oct\./);
+  assert.match(texte(listeDe(h, 'manquants')), /Factures et justificatifs du mois \(10\) Factures · 10 mois : janvier à octobre/);
   const dp = listeDe(h, 'depenses');
   assert.match(dp, /data-pap-dec="sansfacture" data-pap-ent="fci"/);
   assert.match(dp, /data-pap-dec="perso" data-pap-ent="fci"/);
@@ -147,7 +147,7 @@ test('perso : dépenses traitées avec la location meublée, relevés manquants 
   assert.equal(tuile(h, 'depenses'), '75');
   assert.match(listeDe(h, 'depenses'), /data-ent="lmnp"/);
   assert.equal(tuile(h, 'manquants'), '3');
-  assert.match(texte(listeDe(h, 'manquants')), /Relevés \(3\) Banque N janv\., févr\., mars/);
+  assert.match(texte(listeDe(h, 'manquants')), /Relevés \(3\) Banque N janvier à mars/);
   const pc = comptable({ id: 'perso', nom: 'P' }, PERSO, ui); // D57 : impôts dans Bilan comptable
   assert.match(pc, /Papiers d’impôts à relire · 3/);
   assert.match(pc, /revenus 2021 à 2025/);
@@ -191,7 +191,7 @@ test('lignes mal lues : montant marqué à vérifier sur le relevé', () => {
   assert.match(texte(h), /Nov\. relevé manquant · 2 sans papier, dont 1 mal lue/);
   // relevé de novembre (mois fini, non lu) compté dans les papiers manquants ; décembre (en cours) non
   assert.equal(tuile(h, 'manquants'), '1');
-  assert.match(texte(listeDe(h, 'manquants')), /Relevé · compte non précisé nov\./);
+  assert.match(texte(listeDe(h, 'manquants')), /Relevé · compte non précisé novembre/);
 });
 
 test('lecture des papiers : papiers de locataire et illisibles comptés à part, total recoupé', () => {
@@ -223,7 +223,7 @@ test('G1 : « Non, 2 papiers différents » n’envoie rien (jamais « ignore »
   assert.ok(!Object.values(dec).includes('ignore'), 'aucune décision « ignore » envoyée depuis /compta');
   assert.equal(dec.pasdoublon, undefined);
   assert.equal(dec.doublon, 'doublon');
-  assert.match(globalThis.ComptaVues.papiersPasDoublon, /rien n’est enregistré ici\. Dis-le à Claude, ou garde les deux/);
+  assert.equal(globalThis.ComptaVues.papiersPasDoublon, 'Rien n’est enregistré : garde les deux papiers.'); // C2 : 10 mots au plus
 });
 
 test('G1 : « doublon » ne fait apprendre aucune règle fournisseur et ne vaut que pour son année', async () => {
@@ -238,7 +238,8 @@ test('G1 : « doublon » ne fait apprendre aucune règle fournisseur et ne vaut 
 
 test('M8 : entrées d’argent à expliquer dites sous les 3 chiffres (l’Agenda y envoie) ; année close au lieu de « à vérifier »', () => {
   const h = texte(papiers({ id: 'lmnp' }, { ...LMNP }, ui));
-  assert.match(h, /Aussi : 2 entrées d’argent à expliquer \(liste dans « Plus de détails »\) : dis à Claude ce que c’est/);
+  assert.match(h, /2 entrées d’argent à expliquer : dis-le à Claude détail liste dans « Plus de détails »/); // C2 : une puce, détail replié
+  assert.match(papiers({ id: 'lmnp' }, { ...LMNP }, ui), /<li>2 entrées d’argent à expliquer : dis-le à Claude<details class="cf-det">/);
   assert.doesNotMatch(h, /rien d’autre à faire ici/);
   const c = papiers({ id: 'lmnp' }, { annee: 2025, annee_close: 'tout fourni', total: { manque: 0 }, manquants: [], banque: null }, ui);
   assert.equal(tuile(c, 'manquants'), 'année close'); assert.equal(tuile(c, 'depenses'), 'année close');

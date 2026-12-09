@@ -16,6 +16,14 @@
 // ligne 294 qui mêle intérêts et assurance (assurance hors mensualité) : rien retiré, « à séparer » ; achats à amortir dits à part
 // (achats) car leur paiement (compte ou déblocage du prêt) n'est pas lu ; total = somme des mois + horsMois (lignes datées de l'année seule).
 
+// Lot D66 (Franck, 09/12/2026) : B3 un doute de prêt ne vaut que pour SON année (aVerifierAnnees) et seulement s'il touche le
+// montant (aVerifierBloquant false = doute sur l'identité du prêt, débits lus quand même : dit en « à vérifier » replié, jamais
+// « incomplet ») ; C1 mois sans aucune ligne de loyer au registre (année ouverte) = « loyers pas encore saisis », jamais 0,00 € ;
+// C2 chaque manque est une puce courte (alertes : { texte ≤ 10 mots, detail replié : numéro, fichier, source }), mois regroupés
+// par la brique commune de l'écran (public/compta-ui.js › moisGroupes).
+import '../public/compta-ui.js';
+const UI = /** @type {any} */ (globalThis).ComptaUI;
+
 const p2 = (n) => String(n).padStart(2, '0');
 const enCentimes = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.round(n * 100) : null; };
 
@@ -44,7 +52,9 @@ const MOIS_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 function pretsDe(cfg) {
   if (!cfg || !Array.isArray(cfg.prets)) return { prets: undefined, malDecrits: 0 };
   const ok = cfg.prets.filter((p) => p && p.numero && p.libelle instanceof RegExp && p.compte && p.source
-    && (p.debut == null || MOIS_RE.test(String(p.debut))) && (p.fin == null || MOIS_RE.test(String(p.fin))));
+    && (p.debut == null || MOIS_RE.test(String(p.debut))) && (p.fin == null || MOIS_RE.test(String(p.fin)))
+    && (p.aVerifierAnnees == null || (Array.isArray(p.aVerifierAnnees) && p.aVerifierAnnees.every((a) => Number.isInteger(a))))
+    && (p.aVerifierBloquant == null || typeof p.aVerifierBloquant === 'boolean'));
   return { prets: ok, malDecrits: cfg.prets.length - ok.length };
 }
 
@@ -60,19 +70,23 @@ function moisDuDebit(l, an) {
 }
 
 /**
- * @param {{ an: number, aujourdhui: string, biens: any[], acquisitions?: any[], pointage?: any, config?: any[], moisMax?: number }} o
+ * @param {{ an: number, aujourdhui: string, biens: any[], acquisitions?: any[], pointage?: any, config?: any[], moisMax?: number, close?: boolean }} o
  *  biens : biens de calculerChiffres (nom, lignesRecettes, lignesCharges) ; acquisitions : achats à amortir de l'année (base, bien, date) ;
  *  pointage : contenu de « Pointage bancaire.json » (null = non lu) ; config : biens de config/lmnp.json (nomCourt, quotePart, prets) ;
- *  moisMax : arrêter à ce mois (comparaison avec l'année d'avant sur les mêmes mois).
+ *  moisMax : arrêter à ce mois (comparaison avec l'année d'avant sur les mêmes mois) ; close : année close (config/lmnp.json ›
+ *  anneesCloses : registre fourni en entier, un mois sans loyer y est un vrai mois sans loyer).
+ * Sortie : alertes (manques qui rendent incomplet) et doutes (« à vérifier » sans effet sur le chiffre) = [{ texte, detail }] ;
+ * manques = leurs textes (compatibilité) ; chaque mois porte loyersSaisis.
  */
-export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointage = null, config = [], moisMax }) {
+export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointage = null, config = [], moisMax, close = false }) {
   an = Number(an);
   const M = Math.min(dernierMoisClos(an, aujourdhui), moisMax == null ? 12 : Number(moisMax));
   const lignesBanque = pointage && Array.isArray(pointage.lignes) ? pointage.lignes : null;
-  const manques = [], sources = [];
-  if (!lignesBanque) manques.push(`Relevés pointés ${an} non lus (« Pointage bancaire.json ») : mensualités de prêt inconnues`);
+  const alertes = /** @type {{texte: string, detail?: string}[]} */ ([]), doutes = /** @type {{texte: string, detail?: string}[]} */ ([]), sources = [];
+  const grp = (l) => UI.moisGroupes(l, an);
+  if (!lignesBanque) alertes.push({ texte: `Relevés ${an} à pointer : prêts inconnus`, detail: `fichier « Pointage bancaire.json » ${an} non lu : mensualités de prêt inconnues` });
   const vide = () => ({ loyers: 0, depenses: 0, pret: 0, impots: 0 });
-  const moisTot = Array.from({ length: M }, (_, i) => ({ mois: `${an}-${p2(i + 1)}`, ...vide(), complet: true, manques: /** @type {string[]} */ ([]) }));
+  const moisTot = Array.from({ length: M }, (_, i) => ({ mois: `${an}-${p2(i + 1)}`, ...vide(), complet: true, loyersSaisis: false, manques: /** @type {string[]} */ ([]) }));
   const horsMois = vide(); // lignes datées de l'année seule, comptées quand l'année entière est close : total = somme des mois + horsMois
   const sortie = (biens || []).map((b) => {
     const cfg = (config || []).find((c) => c && (c.nomCourt === b.nom || c.nom === b.nom)) || null;
@@ -80,7 +94,8 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     const qp = cfg && typeof cfg.quotePart === 'number' ? cfg.quotePart : null;
     const parMois = Array.from({ length: M }, () => ({ ...vide(), complet: true, manques: /** @type {string[]} */ ([]) }));
     const finAn = vide(); // lignes datées de l'année seule : comptées seulement quand l'année entière est close
-    const bm = [], aVerifier = /** @type {string[]} */ ([]);
+    const al = /** @type {{texte: string, detail?: string}[]} */ ([]), dt = /** @type {{texte: string, detail?: string}[]} */ ([]);
+    const aVerifier = /** @type {string[]} */ ([]); // doutes bloquants (raison longue des réglages)
     let achats = 0;
     const ajoute = (m, cle, v) => { if (m === null) finAn[cle] += v; else if (m >= 1 && m <= M) parMois[m - 1][cle] += v; };
     for (const r of b.lignesRecettes || []) {
@@ -88,6 +103,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       const m = moisDe(r.date, an);
       if (m === -1) continue; // autre année ou date illisible : déjà signalé par le registre (erreurs)
       ajoute(m, 'loyers', Number(r.montant) || 0);
+      if (m && m >= 1 && m <= M) moisTot[m - 1].loyersSaisis = true;
     }
     const sansInterets = Array.isArray(prets) && prets.length > 0; // les mensualités du relevé contiennent les intérêts
     const sansAssurance = sansInterets && prets.some((p) => p.assuranceIncluse === true);
@@ -107,7 +123,10 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       } else if (sansAssurance && reAssur && reAssur.test(texte)) continue; // assurance déjà dans la mensualité
       ajoute(m, c.ligne === 244 ? 'impots' : 'depenses', v);
     }
-    if (melanges.length) aVerifier.push(`ligne intérêts + assurance à séparer dans le registre (${melanges.slice(0, 2).join(' ; ')}${melanges.length > 2 ? '…' : ''}) : comptée en entier en dépenses`);
+    if (melanges.length) {
+      aVerifier.push('ligne intérêts + assurance à séparer dans le registre');
+      al.push({ texte: `${b.nom} : séparer intérêts et assurance au registre`, detail: `ligne 294 comptée en entier en dépenses : ${melanges.slice(0, 3).join(' ; ')}${melanges.length > 3 ? '…' : ''}` });
+    }
     for (const a of acquisitions || []) {
       if (!a || a.bien !== b.nom) continue;
       const m = moisDe(a.date, an);
@@ -117,30 +136,39 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       if (m === null ? M === 12 : m >= 1 && m <= M) achats += v;
     }
     const infoPrets = [];
-    if (prets === undefined) bm.push(`prêt à vérifier : aucun prêt écrit dans les réglages pour ${b.nom} (fournir le tableau d'amortissement)`);
-    if (malDecrits) aVerifier.push(`prêt mal décrit dans les réglages (${malDecrits} : numéro, motif du libellé, compte, source ou dates à corriger dans config/lmnp.json)`);
+    if (prets === undefined) al.push({ texte: `${b.nom} : tableau du prêt à fournir`, detail: 'aucun prêt écrit dans les réglages (config/lmnp.json › biens[].prets) : fournir le tableau d’amortissement' });
+    if (malDecrits) { aVerifier.push('prêt mal décrit dans les réglages'); al.push({ texte: `${b.nom} : prêt mal décrit dans les réglages`, detail: `${malDecrits} prêt(s) : numéro, motif du libellé, compte, source, dates ou portée du doute à corriger dans config/lmnp.json` }); }
     for (const p of prets || []) {
-      if (p.aVerifier) aVerifier.push(String(p.aVerifier));
+      const nom = `${p.banque} n° ${p.numero}`;
+      // B3 : un doute ne vaut que pour ses années (aVerifierAnnees), et ne rend incomplet que s'il touche le montant
+      if (p.aVerifier && (!p.aVerifierAnnees || p.aVerifierAnnees.includes(an))) {
+        const d = { texte: `${b.nom} : ${p.aVerifierCourt ? String(p.aVerifierCourt) : `prêt ${p.banque} à vérifier`}`, detail: `prêt ${nom} : ${p.aVerifier}` };
+        if (p.aVerifierBloquant === false) dt.push(d); else { aVerifier.push(String(p.aVerifier)); al.push(d); }
+      }
       const debut = p.debut ? String(p.debut) : null, fin = p.fin ? String(p.fin) : null;
       const attendu = (m) => { const k = `${an}-${p2(m)}`; return (!debut || k >= debut) && (!fin || k <= fin); };
       const lus = (lignesBanque || []).filter((l) => l && l.sens !== 'credit' && l.compte === p.compte && p.libelle.test(String(l.libelle || '')));
       let total = 0, attendus = 0, absents = 0;
+      const sansDebit = [], negatifs = [], doubles = [];
       for (let m = 1; m <= M; m++) {
         const du = lus.filter((l) => moisDuDebit(l, an) === m);
         if (!attendu(m)) { if (!du.length) continue; }
         else attendus++;
-        const pm = parMois[m - 1], nom = `${p.banque} n° ${p.numero}`;
-        if (!du.length) { absents++; pm.complet = false; pm.manques.push(`${nom} : aucune échéance lue (${an}-${p2(m)})`); continue; }
+        const pm = parMois[m - 1];
+        if (!du.length) { absents++; if (lignesBanque) { pm.complet = false; sansDebit.push(m); pm.manques.push(`${b.nom} : échéance ${p.banque} non lue`); } continue; }
         let s = 0, negatif = false;
         for (const l of du) { const c = enCentimes(l.montant); if (c == null) continue; if (c < 0) negatif = true; else s += c; }
-        if (negatif) { pm.complet = false; pm.manques.push(`${nom} : montant négatif lu en ${an}-${p2(m)} (remboursement ?), non compté : à vérifier`); }
-        if (du.length > 1) { pm.complet = false; pm.manques.push(`${nom} : ${du.length} débits lus pour ${an}-${p2(m)} (échéance d'un autre mois ?) : à vérifier`); }
+        if (negatif) { pm.complet = false; negatifs.push(m); pm.manques.push(`${b.nom} : remboursement ${p.banque} à vérifier`); }
+        if (du.length > 1) { pm.complet = false; doubles.push(m); pm.manques.push(`${b.nom} : plusieurs débits ${p.banque} à vérifier`); }
         const part = p.quotePart === 'bien' && qp != null ? Math.round(s * qp / 100) : s;
         pm.pret += part; total += part;
       }
+      if (sansDebit.length) al.push({ texte: `${b.nom} : échéances ${p.banque} de ${grp(sansDebit)} non lues`, detail: `prêt ${nom} : aucun débit lu sur les relevés pointés (${sansDebit.map((m) => `${an}-${p2(m)}`).join(', ')}) ; source du numéro : ${p.source}` });
+      if (negatifs.length) al.push({ texte: `${b.nom} : remboursement ${p.banque} en ${grp(negatifs)} à vérifier`, detail: `prêt ${nom} : montant négatif lu sur le relevé, non compté` });
+      if (doubles.length) al.push({ texte: `${b.nom} : plusieurs débits ${p.banque} en ${grp(doubles)} à vérifier`, detail: `prêt ${nom} : plus d’un débit lu pour le même mois (échéance d’un autre mois ?)` });
       infoPrets.push({ banque: p.banque, numero: p.numero, source: p.source, ...(p.quotePart === 'bien' && qp != null ? { quotePart: qp, ...(p.partLibelle ? { partLibelle: String(p.partLibelle) } : {}) } : {}),
         ...(p.aVerifier ? { aVerifier: String(p.aVerifier) } : {}), montant: total, moisLus: attendus - absents, moisAttendus: attendus });
-      sources.push(`${b.nom} : prêt ${p.banque} n° ${p.numero} (${p.source})`);
+      sources.push(`${b.nom} : prêt ${nom} (${p.source})`);
     }
     if (prets !== undefined && !lignesBanque) parMois.forEach((x) => { x.complet = false; });
     const somme = vide();
@@ -148,21 +176,25 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     if (M === 12) for (const k of Object.keys(somme)) { somme[k] += finAn[k]; horsMois[k] += finAn[k]; }
     const finAnNote = (finAn.loyers || finAn.depenses || finAn.impots) ? (M === 12 ? 'lignes datées de l’année seule comptées' : 'lignes datées de l’année seule : comptées quand l’année sera close') : null;
     const complet = prets !== undefined && !aVerifier.length && parMois.every((x) => x.complet) && !!lignesBanque;
-    const nonLus = parMois.map((x, i) => (x.complet ? null : `${an}-${p2(i + 1)}`)).filter(Boolean);
-    if (prets !== undefined && lignesBanque && nonLus.length) bm.push(`mensualités de prêt non lues ou à vérifier sur le relevé : ${nonLus.join(', ')}`);
-    bm.push(...aVerifier.map((r) => `à vérifier : ${r}`));
     parMois.forEach((x, i) => {
       const t = moisTot[i];
       for (const k of ['loyers', 'depenses', 'pret', 'impots']) t[k] += x[k];
-      if (!x.complet || prets === undefined || aVerifier.length) {
+      if (!x.complet || prets === undefined || aVerifier.length || !lignesBanque) {
         t.complet = false;
-        t.manques.push(...(prets === undefined ? [`${b.nom} : prêt à vérifier`] : [...x.manques.map((s) => `${b.nom} : ${s}`), ...aVerifier.map((r) => `${b.nom} : à vérifier : ${r}`)]));
+        t.manques.push(...(prets === undefined ? [`${b.nom} : tableau du prêt à fournir`] : [...x.manques, ...al.filter((a) => !/échéances|remboursement|plusieurs débits/.test(a.texte)).map((a) => a.texte)]));
       }
     });
-    manques.push(...bm.map((s) => `${b.nom} : ${s}`));
+    alertes.push(...al); doutes.push(...dt);
     return { nom: b.nom, ...somme, reste: somme.loyers - somme.depenses - somme.pret - somme.impots, complet, prets: infoPrets, achats,
-      ...(prets === undefined ? { pretAVerifier: true } : {}), ...(aVerifier.length ? { aVerifier } : {}), manques: bm, ...(finAnNote ? { note: finAnNote } : {}) };
+      ...(prets === undefined ? { pretAVerifier: true } : {}), ...(aVerifier.length ? { aVerifier } : {}), alertes: al, doutes: dt, manques: al.map((a) => a.texte), ...(finAnNote ? { note: finAnNote } : {}) };
   });
+  // C1 : année ouverte, mois fini sans AUCUNE ligne de loyer au registre (tous biens) = « loyers pas encore saisis », jamais un 0 sûr.
+  // Année close : registre fourni en entier (anneesCloses), un mois sans loyer y est un vrai mois sans loyer.
+  if (!close && sortie.length) {
+    const vides = moisTot.filter((t) => !t.loyersSaisis).map((t) => t.mois);
+    for (const t of moisTot) if (!t.loyersSaisis) { t.complet = false; t.manques.push('loyers pas encore saisis'); }
+    if (vides.length) alertes.push({ texte: `Loyers de ${grp(vides)} à saisir au registre`, detail: `aucune ligne de loyer dans l’onglet Recettes du registre ${an} pour ${vides.join(', ')}` });
+  } else for (const t of moisTot) t.loyersSaisis = t.loyersSaisis || !!close;
   const total = vide();
   sortie.forEach((x) => { for (const k of Object.keys(total)) total[k] += x[k]; });
   const achats = sortie.reduce((s, x) => s + x.achats, 0);
@@ -170,8 +202,9 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   const avecHorsMois = horsMois.loyers || horsMois.depenses || horsMois.pret || horsMois.impots;
   return {
     an, dernierMoisClos: M,
-    total: { ...total, reste: total.loyers - total.depenses - total.pret - total.impots, achats, complet: M > 0 && sortie.length > 0 && sortie.every((x) => x.complet) },
-    biens: sortie, mois, ...(avecHorsMois ? { horsMois: { ...horsMois, reste: horsMois.loyers - horsMois.depenses - horsMois.pret - horsMois.impots } } : {}), manques, sources
+    total: { ...total, reste: total.loyers - total.depenses - total.pret - total.impots, achats, complet: M > 0 && sortie.length > 0 && sortie.every((x) => x.complet) && mois.every((t) => t.complet) },
+    biens: sortie, mois, ...(avecHorsMois ? { horsMois: { ...horsMois, reste: horsMois.loyers - horsMois.depenses - horsMois.pret - horsMois.impots } } : {}),
+    alertes, doutes, manques: alertes.map((a) => a.texte), sources
   };
 }
 
