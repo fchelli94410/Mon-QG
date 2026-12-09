@@ -15,7 +15,7 @@
     const e = entites[i] || { id: ent, nom: ent };
     const coul = COULEURS[i % COULEURS.length];
     const sous = onglet === 3 ? SOUS[3] : SOUS[onglet] + an + (onglet === 0 ? ' ▾' : '');
-    const haut = `<div class="top"><div class="sel" data-action="menu"><span class="av" style="background:${coul}${initiales(e.nom).length > 2 ? ';font-size:11px' : ''}">${ui.esc(initiales(e.nom))}</span><span class="nm">${ui.esc(e.nom)}<small>${ui.esc(sous)}</small></span>${ui.ic('down', 11, 2.8)}</div><a class="ico" href="/" aria-label="Réglages">${ui.GEAR}</a></div>`;
+    const haut = `<div class="top"><div class="sel" data-action="menu"><span class="av" style="background:${coul}${initiales(e.nom).length > 2 ? ';font-size:11px' : ''}">${ui.esc(initiales(e.nom))}</span><span class="nm">${ui.esc(e.nom)}<small>${ui.esc(sous)}</small></span>${ui.ic('down', 11, 2.8)}</div><a class="ico" href="/" aria-label="Accueil Mon QG" title="Accueil Mon QG">${ui.GEAR}</a></div>`;
     const liste = menu ? `<div class="card menu-ent">${entites.map((x, k) => ui.row(COULEURS[k % COULEURS.length] + '1A', COULEURS[k % COULEURS.length], 'home', ui.esc(x.nom), x.id === ent ? 'ouverte' : 'ouvrir', ` data-ent="${ui.esc(x.id)}"`)).join('')}</div>` : '';
     let corps;
     if (!d) corps = '<p class="charge">Lecture des relevés et des papiers…</p>';
@@ -67,6 +67,8 @@
   }
   app.addEventListener('click', async (ev) => {
     const t = /** @type {HTMLElement} */ (ev.target);
+    const lp = t.closest('a[href="/pieces"]');
+    if (lp) { ev.preventDefault(); location.href = `/pieces?domaine=${encodeURIComponent(ent)}`; return; }
     const o = t.closest('[data-onglet]'), m = t.closest('[data-action="menu"]'), x = t.closest('[data-ent]'), a = t.closest('[data-action]');
     if (o) { onglet = Number(o.getAttribute('data-onglet')); menu = false; url(); montrer(); window.scrollTo(0, 0); return; }
     if (m) { menu = !menu; montrer(); return; }
@@ -74,7 +76,7 @@
     if (a) {
       const act = a.getAttribute('data-action');
       if (act === 'deposer' || act === 'scanner') location.href = '/'; // dépôt existant : bouton « + » de l'accueil (photo, fichier)
-      else if (act === 'pieces') location.href = '/pieces';
+      else if (act === 'pieces') location.href = `/pieces?domaine=${encodeURIComponent(ent)}`; // pièces de l'entité ouverte (sinon /pieces montre la location meublée)
       else if (act === 'ancien') location.href = ent === 'lmnp' ? '/lmnp' : ent === 'perso' ? '/perso' : `/gestion?s=${encodeURIComponent(ent)}`;
     }
   });

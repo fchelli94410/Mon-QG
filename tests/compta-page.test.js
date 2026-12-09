@@ -33,3 +33,10 @@ test('op compta-etat : connexion exigée, entité inconnue et année illisible r
   assert.equal((await appel('/api/home?op=compta-etat&s=inconnue')).status, 400);
   assert.equal((await appel('/api/home?op=compta-etat&s=lmnp&an=abc')).status, 400);
 });
+
+test('lignes : le chevron ›, seulement quand la ligne mène quelque part', () => {
+  const ui = globalThis.ComptaUI;
+  assert.match(ui.row('#fff', '#000', 'doc', 'A', 'b', ' data-onglet="1"'), /M9 6l6 6-6 6/);
+  assert.doesNotMatch(ui.row('#fff', '#000', 'doc', 'A', 'b'), /M9 6l6 6-6 6/);
+  assert.doesNotMatch(ui.H('Titre', '3'), /<a\b/, 'un en-tête de section n’a pas l’air d’un lien');
+});

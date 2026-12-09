@@ -3,6 +3,7 @@
 // (réponse de etat_lmnp ou etat_gestion) ; aucun résultat comptable : il est affiché « incomplet » tant que d ne le donne pas.
 (function (racine) {
   racine.ComptaVues = racine.ComptaVues || {};
+  const MOISL = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
   // Une ligne lue peut arriver en objet {date, montant} ou, dans un résumé, en tableau [date, montant, ...].
   const dateDe = (x) => (Array.isArray(x) ? x[0] : x && x.date) || '';
@@ -16,7 +17,7 @@
     const b = d.banque || {};
     if (Array.isArray(b.aJustifier)) return { lignes: b.aJustifier, source: 'à justifier' };
     const deb = liste(d.manquants).flatMap((m) => liste(m && m.debits));
-    if (deb.length) return { lignes: deb, source: 'sans papier' };
+    if (deb.length) return { lignes: deb, source: 'à justifier' };
     return { lignes: liste(b.enRetard), source: 'en retard' };
   }
 
@@ -72,7 +73,7 @@
     const b = d.banque || {};
     const ps = b.parStatut;
     if (!ps || typeof ps !== 'object') return '';
-    const seg = [['justifié', '#2E9E62', 'justifiées'], ['décidé', '#7FC8A0', 'décidées'], ['à justifier', '#E3A33B', 'à justifier'], ['sans facture', '#C9CCD3', 'sans facture (règle)']]
+    const seg = [['justifié', '#2E9E62', 'justifiées'], ['décidé', '#7FC8A0', 'décidées'], ['à justifier', '#E3A33B', 'à justifier'], ['sans facture', '#C9CCD3', 'pas besoin de facture (règle)']]
       .filter(([k]) => ps[k] != null).map(([k, c, t]) => [Number(ps[k]) || 0, c, t]);
     const tot = Number(b.total) || seg.reduce((a, [v]) => a + v, 0);
     const sbar = tot ? seg.filter(([v]) => v).map(([v, c]) => `<i style="width:${(v / tot * 100).toFixed(1)}%;background:${c};display:block"></i>`).join('') : '';
@@ -91,6 +92,7 @@
 
   // La raison du contrôle peut lister des dizaines de relevés : 2 premiers motifs, puis leur nombre.
   function raisonCourte(r) {
+    r = String(r || '').replace(/\b(\d{4})-(\d{2})\b/g, (m0, a, mm) => (MOISL[Number(mm) - 1] ? `${MOISL[Number(mm) - 1]} ${a}` : m0)); // « 2026-02 » → « févr. 2026 »
     if (!r) return 'raison : à vérifier';
     const p = String(r).split(' ; ');
     return p.length > 2 ? `${p.slice(0, 2).join(' ; ')} ; et ${p.length - 2} autre${p.length > 3 ? 's' : ''}` : String(r);
@@ -102,7 +104,7 @@
     const r = [];
     r.push(ui.row('#EEF0F3', '#3B3F47', 'chart', 'Résultat de l’année', 'incomplet · pas donné par les relevés ni les papiers lus'));
     if (sp.lignes.length) r.push(ui.row('#FFF4E0', '#9A6212', 'bank', `Dépenses ${sp.source} : ${pl(sp.lignes.length, 'ligne')}`, `somme des lignes : ${ui.eur(somme(sp.lignes))}`));
-    if (ps['sans facture'] != null) r.push(ui.row('#EEF0F3', '#3B3F47', 'doc', `Dépenses sans facture par règle : ${ui.esc(ps['sans facture'])}`, 'statut « sans facture » (règle)'));
+    if (ps['sans facture'] != null) r.push(ui.row('#EEF0F3', '#3B3F47', 'doc', `Dépenses sans besoin de facture : ${ui.esc(ps['sans facture'])}`, 'impôts, virements entre comptes… (règle)'));
     if (b.etat) r.push(ui.row('#FDECEA', '#B3442B', 'search', `Contrôle des relevés : ${ui.esc(b.etat)}`, ui.esc(raisonCourte(b.raison))));
     return `${ui.H('Détail des calculs')}<div class="card">${r.join('')}</div>`;
   }
@@ -135,7 +137,7 @@
     h += entrees(d, ui);
     h += detail(d, ui, sp);
     h += anneesPassees(d, ui);
-    h += `${ui.H('Déclaration')}<div class="cta" data-action="pieces" style="cursor:pointer"><span class="ti" style="background:#2A2D34;color:#fff">${ui.ic('dl')}</span><div><div class="t">Sortir toutes les pièces</div><div class="s">Un dossier prêt pour la déclaration ou le comptable</div></div>${ui.CH}</div>`;
+    h += `${ui.H('Déclaration')}<div class="cta" data-action="pieces" style="cursor:pointer"><span class="ti" style="background:#2A2D34;color:#fff">${ui.ic('dl')}</span><div><div class="t">Retrouver toutes les pièces</div><div class="s">Chercher et ouvrir chaque papier de l’année</div></div>${ui.CH}</div>`;
     return h;
   };
   if (typeof module !== 'undefined') module.exports = racine.ComptaVues.bilan;

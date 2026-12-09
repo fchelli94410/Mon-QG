@@ -58,7 +58,7 @@ test('Société : carte « Comptes », lignes à justifier lues dans aJustifier'
 });
 test('Résumé à listes de tableaux : ne plante pas, nombres justes', () => {
   const h = accueil({ id: 'chelsy', nom: 'C' }, chelsy, ui);
-  assert.match(h, /Pas encore prête/, 'état « contrôle impossible » lu sans bloquant');
+  assert.match(h, /Pas encore prêts/, 'état « contrôle impossible » lu sans bloquant');
   assert.match(h, /Ajouter 2 relevés manquants/);
   assert.match(h, /Justifier 1 ligne du relevé/);
   assert.match(h, /Classer 1 papier</);

@@ -53,7 +53,7 @@ test('papiers lmnp : recherche, gestes, compteurs, graphique par mois, attendus,
   assert.match(h, /<b style="color:#2E9E62">232<\/b><span>reçus/);
   assert.match(h, /introuvables/);
   assert.ok(!h.includes('à vérifier</span>'), 'case à zéro retirée quand il y a 6 cases');
-  assert.match(h, /Dépenses sans justificatif · 3/);
+  assert.match(h, /Dépenses à justifier · 3/);
   assert.match(h, /<em>2<\/em>.*janv\./);
   assert.match(h, /Papiers attendus · 3/);
   assert.match(h, /2 mois : janv\., mars/);

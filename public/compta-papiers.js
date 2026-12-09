@@ -37,11 +37,11 @@
     const exemple = ent.id === 'lmnp' ? 'marchand, mois, bien…' : ent.id === 'perso' ? 'impôt, banque, année…' : 'fournisseur, mois…';
     h += `<a href="/pieces" class="search" style="text-decoration:none">${ui.ic('search', 18)}Chercher : ${exemple}</a>`;
 
-    // Scanner / Déposer / Par mail.
+    // Scanner / Déposer.
     if (ent.id === 'lmnp') {
-      h += `<div class="big3" style="margin-top:12px"><div class="bt" data-action="scanner"><i style="background:#1A1C21;color:#fff">${ui.ic('cam', 20)}</i>Scanner</div><div class="bt" data-action="deposer"><i style="background:${C.bleu[0]};color:${C.bleu[1]}">${ui.ic('up', 20)}</i>Déposer</div><div class="bt" data-action="mail"><i style="background:${C.violet[0]};color:${C.violet[1]}">${ui.ic('mail', 20)}</i>Par mail</div></div>`;
+      h += `<div class="big3" style="margin-top:12px"><div class="bt" data-action="scanner"><i style="background:#1A1C21;color:#fff">${ui.ic('cam', 20)}</i>Scanner</div><div class="bt" data-action="deposer"><i style="background:${C.bleu[0]};color:${C.bleu[1]}">${ui.ic('up', 20)}</i>Déposer</div></div>`;
     } else {
-      h += `<div class="pills" style="margin:12px 0 4px"><span class="pill dark" data-action="scanner">${ui.ic('cam', 14)}Scanner</span><span class="pill" data-action="deposer">${ui.ic('up', 14)}Déposer</span><span class="pill" data-action="mail">${ui.ic('mail', 14)}Par mail</span></div>`;
+      h += `<div class="pills" style="margin:12px 0 4px"><span class="pill dark" data-action="scanner">${ui.ic('cam', 14)}Scanner</span><span class="pill" data-action="deposer">${ui.ic('up', 14)}Déposer</span></div>`;
     }
 
     // Où en sont mes papiers.
@@ -81,7 +81,7 @@
       const mx = Math.max(...cles.map((k) => parMois.get(k).n));
       const tot = cles.reduce((a, k) => a + parMois.get(k).n, 0);
       const bars = cles.map((k) => { const v = parMois.get(k); return `<div data-periode="${esc(k)}"><em>${v.n}</em><span style="height:${Math.max(4, Math.round(v.n / mx * 70))}px"></span>${esc(v.lib)}</div>`; }).join('');
-      h += ui.H(`Dépenses sans justificatif · ${tot}`);
+      h += ui.H(`Dépenses à justifier · ${tot}`);
       h += `<div class="card" style="padding:16px 0 12px"><div class="bars">${bars}</div><div class="note" style="padding-top:10px;padding-bottom:0">Nombre de lignes du relevé sans papier, par mois.</div></div>`;
     }
 
@@ -121,7 +121,7 @@
         const sous = x.doublon_de && x.doublon_de.nom ? `${s}${s ? ' · ' : ''}même papier que « ${esc(sansExt(x.doublon_de.nom))} » ?` : s;
         return ui.row(C.ambre[0], C.ambre[1], 'search', titre, sous, ' data-action="pieces"');
       }).join('');
-      const reste = doublons.length > 3 ? `<div class="mt"><div class="s">+ ${doublons.length - 3} autres doublons possibles</div></div>` : '';
+      const reste = doublons.length > 3 ? `<div class="mt"><div class="s">+ ${doublons.length - 3} ${doublons.length - 3 > 1 ? 'autres doublons possibles' : 'autre doublon possible'}</div></div>` : '';
       h += ui.H(`Doublon${doublons.length > 1 ? 's' : ''} possible${doublons.length > 1 ? 's' : ''} · ${doublons.length}`);
       h += `<div class="card">${lig}${reste}</div>`;
     }
@@ -133,7 +133,7 @@
         const s = [x.devise ? `en ${x.devise}` : '', x.raison || ''].filter(Boolean).map(esc).join(' · ');
         return ui.row(C.rouge[0], C.rouge[1], 'doc', esc(sansExt(x.fichier) || 'Facture en devise'), s, ' data-action="pieces"');
       }).join('');
-      const reste = devise.length > 3 ? `<div class="mt"><div class="s">+ ${devise.length - 3} autres factures en devise</div></div>` : '';
+      const reste = devise.length > 3 ? `<div class="mt"><div class="s">+ ${devise.length - 3} ${devise.length - 3 > 1 ? 'autres factures en devise' : 'autre facture en devise'}</div></div>` : '';
       h += ui.H(`Factures en devise sans débit trouvé · ${devise.length}`);
       h += `<div class="card">${lig}${reste}</div>`;
     }

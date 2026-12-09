@@ -19,7 +19,7 @@
     if (b.etat || b.bloquant != null || manque != null) {
       const bloque = b.bloquant === true || /impossible|bloquant/i.test(String(b.etat || ''));
       const reste = (manque || 0) + (aJustifier || 0) > 0;
-      const tag = bloque ? '<span class="tagr">Pas encore prête</span>' : reste ? '<span class="tago">À compléter</span>' : '<span class="tago">À vérifier</span>';
+      const tag = bloque ? `<span class="tagr">${ent && ent.id === 'lmnp' ? 'Pas encore prête' : 'Pas encore prêts'}</span>` : reste ? '<span class="tago">À compléter</span>' : '<span class="tago">À vérifier</span>';
       const titre = (ent && ent.id === 'lmnp' ? 'Déclaration' : 'Comptes') + an;
       const sous = b.etat ? `Contrôle des relevés : ${ui.esc(b.etat)}` : reste ? 'Des papiers ou des lignes restent à fournir' : 'État de la déclaration pas lu : à vérifier';
       carte = `<div class="card" style="display:flex;align-items:center;padding:16px"><div><span>${tag}</span><div class="t" style="margin-top:8px">${titre}</div><div class="s">${sous}</div></div><span class="btn" data-onglet="1">Voir</span></div>`;
