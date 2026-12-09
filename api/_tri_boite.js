@@ -70,6 +70,7 @@ export async function garderConnexion(refreshToken, { force = false } = {}) {
 
 // Règles Outlook « Copie dans Archive (1/2) et (2/2) » créées le 20/11/2026 : tout mail reçu depuis a sa copie dans Archive
 export const COPIE_ARCHIVE_DEPUIS = BOITES.copieArchiveDepuis || '9999'; // 07/12 (T13) : config/boites.json ; absente = aucune copie supposée
+export const COPIE_ARCHIVE_JUSQUA = BOITES.copieArchiveJusqua || '9999'; // 09/12 : copies vers Archive coupées ; « Archive » rangé chaque nuit après cette date
 
 export async function jetonMail(rt, scope = 'Mail.ReadWrite offline_access') {
   const c = msConfig();
