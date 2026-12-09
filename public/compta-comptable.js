@@ -20,8 +20,20 @@
     const C = ui.COUL, quand = b.copie && !isNaN(new Date(b.copie).getTime()) ? new Date(b.copie).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(' ', ' à ') : '';
     const docs = (b.documents && b.documents.docs) || [];
     let h = quand ? `<p class="copie">Parcours de la lecture du ${ui.esc(quand)}${b._enCours ? ' · mise à jour en cours…' : ''}</p>` : '';
-    if (b.documents && b.documents.rectification) h += `<div class="card pad bc-rect"><b>${b.documents.verrou ? 'Modification par rectification' : 'Modification'}</b><div class="s">${ui.esc(b.documents.rectification)}</div></div>`;
+    if (b.documents && b.documents.rectification && !b.close) h += `<div class="card pad bc-rect"><b>${b.documents.verrou ? 'Modification par rectification' : 'Modification'}</b><div class="s">${ui.esc(b.documents.rectification)}</div></div>`;
     if (b.documents && b.documents.noteAnnee) h += `<p class="copie">${ui.esc(b.documents.noteAnnee)}</p>`; // /lmnp s'ouvre sur l'année en cours (M6)
+    // D79 (Franck 09/12 : année close sans jargon ni « à faire ») : année close = comptes du cabinet retenus, en tête ; le parcours
+    // en 6 étapes et le contrôle de l'appli restent consultables, repliés.
+    const close = !!b.close;
+    if (close) {
+      const cab = b.piecesCabinet || [];
+      h += ui.H(`Comptes ${ui.esc(b.an || '')}`, 'année close') + `<div class="card pad bc-clos"><div class="t" style="font-size:17px">Comptes ${ui.esc(b.an || '')} établis par le cabinet <span class="tagg">version retenue</span></div>`
+        + '<div class="s">Bilan, liasse et déclaration de l’année close : ceux du cabinet font foi. Rien n’est à faire.</div>'
+        + cab.map((x) => `<div class="row"><span class="ti">${ui.ic('doc')}</span><div>${x.lien ? `<a class="t" href="${ui.esc(x.lien)}" target="_blank" rel="noopener">${ui.esc(x.titre)}</a>` : `<span class="t">${ui.esc(x.titre)}</span>`}<div class="s">${ui.esc(x.format)}</div></div></div>`).join('')
+        + (b.documents && b.documents.rectification ? `<details class="bc-rectif"><summary class="s" style="cursor:pointer;color:#6B7280">Rectifier</summary><div class="s">${ui.esc(b.documents.rectification)}</div></details>` : '')
+        + '</div>';
+      h += '<details class="bc-plie"><summary class="s" style="cursor:pointer;color:#6B7280;margin:10px 0">Voir le parcours détaillé et le contrôle de l’appli</summary>';
+    }
     h += ui.H(`Parcours du bilan ${ui.esc(b.an || '')}`, '6 étapes') + '<div class="card">' + b.etapes.map((e, i) => {
       const ds = docs.filter((x) => x.etape === e.id);
       return `<div class="bc-et"><div class="bc-l"><span class="bc-n">${i + 1}</span><b>${ui.esc(e.titre)}</b><span class="${TAG[e.etat] || 'tagv'}">${ui.esc(e.etat)}</span></div>`
@@ -32,8 +44,9 @@
     if (b.pieces) { // D66
       const cle = `lmnp|${b.an}`, c = b._comparaison || (comps[cle] && !comps[cle]._enCours ? comps[cle] : null);
       if (!b._comparaison && b.pieces.comparaison && !b.pieces.aucune) chargerComparaison(cle, b.pieces.comparaison, ui);
-      h += `<div data-pieces="${ui.esc(cle)}">${piecesHtml(Object.assign({}, b.pieces, { cabinet: b.piecesCabinet || [] }), c, ui)}</div>`;
+      h += `<div data-pieces="${ui.esc(cle)}">${piecesHtml(Object.assign({}, b.pieces, { cabinet: close ? [] : b.piecesCabinet || [], close }), c, ui)}</div>`;
     }
+    if (close) h += '</details>';
     // Amortissements par appartement (état 39 C, registre 39 C, cumul d'ouverture)
     const a = b.amortissements;
     h += ui.H('Amortissements par appartement', 'art. 39 C : jamais de déficit créé');
@@ -74,7 +87,7 @@
     if ((p.cabinet || []).length) h += '<div class="card">' + p.cabinet.map((x) => `<div class="row"><span class="ti">${ui.ic('doc')}</span><div>${x.lien ? `<a class="t" href="${ui.esc(x.lien)}" target="_blank" rel="noopener">${ui.esc(x.titre)}</a>` : `<span class="t">${ui.esc(x.titre)}</span>`}<div class="s">${ui.esc(x.format)} · du cabinet</div></div></div>`).join('') + '</div>';
     if (p.aucune || !(p.liens || []).length) return h + '<div class="card pad"><div class="s">Aucun mois fini : pas encore de pièce.</div></div>';
     h += '<div class="card">' + p.liens.map((x) => `<div class="row"><span class="ti">${ui.ic('doc')}</span><div><a class="t" href="${ui.esc(x.lien)}" download>${ui.esc(x.titre)}</a><div class="s">${ui.esc(x.format)}</div></div></div>`).join('') + '</div>';
-    h += ui.H('Comparaison avec le cabinet', '');
+    h += ui.H(p.close ? 'Contrôle de l’appli : son recalcul comparé au cabinet' : 'Comparaison avec le cabinet', '');
     if (!c) return h + '<p class="charge">Production des pièces et comparaison…</p>';
     if (c.erreur) return h + `<div class="card pad"><div class="s">À vérifier : comparaison pas faite.</div><details><summary>Pourquoi</summary><div class="s">${ui.esc(c.erreur)}</div></details></div>`;
     const cp = c.comparaison || {};

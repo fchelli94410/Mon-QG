@@ -258,3 +258,18 @@ test('D74 : Pièces de l’année montre les documents du cabinet (lien ou « o�
   assert.match(h, /du cabinet/);
   assert.doesNotMatch(vue.pieces({ texte: '', liens: [] }, null, ui), /du cabinet/);
 });
+
+// D79 (Franck 09/12/2026 : année close sans jargon ni « à faire », « Rectifier » discret)
+test('D79 : année close : comptes du cabinet en tête, « rien n’est à faire », parcours et contrôle repliés ; année ouverte : inchangé', () => {
+  const base = { an: AN, etapes: [{ id: 'papiers', titre: 'Papiers complets', etat: 'à faire', detail: 'd', source: 's' }], documents: { docs: [], rectification: 'motif exigé', absents: [] },
+    pieces: { texte: '', aucune: true, liens: [] } };
+  const cab = [{ titre: 'Liasse et bilan corrigés', lien: 'https://x/l.pdf', format: 'PDF', cabinet: true }];
+  const h = vue({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: { ...base, close: 'tout fourni', piecesCabinet: cab } }, ui);
+  assert.match(h, /Comptes 2040 établis par le cabinet/); assert.match(h, /Rien n’est à faire/);
+  assert.ok(h.indexOf('établis par le cabinet') < h.indexOf('<details class="bc-plie"'), 'comptes du cabinet avant le replié');
+  assert.ok(h.indexOf('<details class="bc-plie"') < h.indexOf('Parcours du bilan'), 'parcours replié');
+  assert.match(h, /<summary[^>]*>Rectifier<\/summary>/); assert.doesNotMatch(h, /bc-rect"/);
+  assert.match(h, /href="https:\/\/x\/l\.pdf"/);
+  const o = vue({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: base }, ui);
+  assert.doesNotMatch(o, /établis par le cabinet|bc-plie/); assert.match(o, /Parcours du bilan/);
+});

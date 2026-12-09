@@ -26,15 +26,15 @@ test('C1 : novembre sans loyer saisi = « loyers pas encore saisis », jamais «
   const h = bilan({ id: 'lmnp' }, { _photo: PH }, ui), t = txt(h);
   assert.match(t, /Novembre loyers pas encore saisis · dépenses −100,00 € · prêts −500,00 € · impôts —? ?0?/);
   assert.doesNotMatch(t, /Novembre loyers \+0,00 €/);
-  assert.match(h, /color:#6B7280">−600,00 €<div class="s" style="text-align:right">incomplet/, 'partiel visible, dit incomplet');
+  assert.match(h, /color:#6B7280">−600,00 €<div class="s" style="text-align:right">partiel/, 'partiel visible, dit « partiel » (D79)');
   assert.match(h, /color:#2E9E62">\+400,00 €/, 'janvier complet en vert');
 });
 
 test('C1/C2 : la raison « incomplet » dite UNE fois, en puces, au-dessus de la liste ; ni les mois ni les cartes ne la répètent', () => {
   const h = bilan({ id: 'lmnp' }, { _photo: PH }, ui), t = txt(h);
-  assert.equal(t.split('échéances BRED de février à novembre non lues').length - 1, 1);
+  assert.equal(h.split('échéances BRED de février à novembre non lues').length - 1, 1); // D79 : replié dans « points à compléter »
   assert.doesNotMatch(t, /échéance BRED non lue/, 'pas de raison par mois');
-  assert.ok(h.indexOf('Il manque') < h.indexOf('Mois après mois'));
+  assert.ok(h.indexOf('à compléter') > 0 && h.indexOf('à compléter') < h.indexOf('Mois après mois')); assert.doesNotMatch(h, /incomplet/i); // D79
   assert.match(h, /<li>Saint-Maurice : échéances BRED de février à novembre non lues<details class="cf-det">/);
   assert.doesNotMatch(t, /999|tableau\.pdf/, 'numéro et fichier repliés');
   for (const li of h.match(/<li>[^<]*/g)) assert.ok(ui.mots(li.slice(4)) <= 10, li);
@@ -51,7 +51,8 @@ test('B3 : doute sans effet sur le chiffre : replié « à vérifier », pas dan
 test('C2 : année d’avant incomplète et panne de comparaison en puces, raison repliée', () => {
   const n1 = { an: 2025, dernierMoisClos: 11, total: { loyers: 1, depenses: 0, pret: 0, impots: 0, reste: 1, complet: false }, alertes: [{ texte: 'Relevés 2025 à pointer : prêts inconnus', detail: 'Pointage bancaire.json' }] };
   const t = txt(bilan({ id: 'lmnp' }, { _photo: { ...PH, n1 } }, ui));
-  assert.match(t, /2025 incomplète : Relevés 2025 à pointer : prêts inconnus/); assert.doesNotMatch(t, /\.json/);
+  assert.match(t, /2025 provisoire/); const hn = bilan({ id: 'lmnp' }, { _photo: { ...PH, n1 } }, ui);
+  assert.match(hn, /1 point à compléter<\/summary><ul class="puces"><li>Relevés 2025 à pointer : prêts inconnus<details/); assert.doesNotMatch(t, /\.json/);
   const p = bilan({ id: 'lmnp' }, { _photo: { ...PH, n1Erreur: 'comparaison avec 2025 : lecture impossible (OneDrive 503)' } }, ui);
   assert.match(txt(p), /Comparaison impossible : réessayer plus tard/); assert.doesNotMatch(txt(p), /503/); assert.match(p, /503/);
 });

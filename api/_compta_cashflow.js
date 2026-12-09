@@ -21,6 +21,7 @@
 // « incomplet ») ; C1 mois sans aucune ligne de loyer au registre (année ouverte) = « loyers pas encore saisis », jamais 0,00 € ;
 // C2 chaque manque est une puce courte (alertes : { texte ≤ 10 mots, detail replié : numéro, fichier, source }), mois regroupés
 // par la brique commune de l'écran (public/compta-ui.js › moisGroupes).
+import { suspendusDe } from './_pret_papier.js';
 import '../public/compta-ui.js';
 import { couvertureDesReleves, moisCouverts } from './_banque_juge.js';
 const UI = /** @type {any} */ (globalThis).ComptaUI;
@@ -184,7 +185,10 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         if (p.aVerifierBloquant === false) dt.push(d); else { aVerifier.push(String(p.aVerifier)); al.push(d); }
       }
       const debut = p.debut ? String(p.debut) : null, fin = p.fin ? String(p.fin) : null;
-      const suspendus = new Set((p.suspensions || []).flatMap((x) => x.mois.map(String)));
+      // D78 : mois suspendus lus dans les papiers de la banque (pointage.papiersPret, api/_pret_papier.js), même numéro de prêt
+      const lusPapiers = suspendusDe(pointage && pointage.papiersPret, p.numero);
+      const suspendus = new Set([...(p.suspensions || []).flatMap((x) => x.mois.map(String)), ...lusPapiers.map((x) => x.mois)]);
+      const suspAn = lusPapiers.filter((x) => x.mois.startsWith(`${an}-`));
       // D77 : mois suspendu par la banque = échéance de 0 € (papier lu), rien n'est attendu ; un débit lu ce mois-là reste compté
       const attendu = (m) => { const k = `${an}-${p2(m)}`; return (!debut || k >= debut) && (!fin || k <= fin) && !suspendus.has(k); };
       const lus = (lignesBanque || []).filter((l) => l && l.sens !== 'credit' && l.compte === p.compte && p.libelle.test(String(l.libelle || '')));
@@ -212,7 +216,9 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       if (doubles.length) { const x = avecMois(doubles, (t) => `${b.nom} : plusieurs débits ${p.banque} en ${t} à vérifier`); al.push({ texte: x.texte, detail: `prêt ${nom} : plus d’un débit lu pour le même mois (${x.liste} ; échéance d’un autre mois ?)` }); }
       if (doublesClos.length) { const x = avecMois(doublesClos, (t) => `${b.nom} : plusieurs débits ${p.banque} en ${t}`); dt.push({ texte: x.texte, detail: `prêt ${nom} : plus d’un débit lu pour le même mois (${x.liste}) : tous additionnés (argent réellement sorti, année close)` }); }
       infoPrets.push({ banque: p.banque, numero: p.numero, source: p.source, ...(p.quotePart === 'bien' && qp != null ? { quotePart: qp, ...(p.partLibelle ? { partLibelle: String(p.partLibelle) } : {}) } : {}),
-        ...(p.aVerifier ? { aVerifier: String(p.aVerifier) } : {}), montant: total, moisLus: attendus - absents, moisAttendus: attendus });
+        ...(p.aVerifier ? { aVerifier: String(p.aVerifier) } : {}), montant: total, moisLus: attendus - absents, moisAttendus: attendus,
+        ...(suspAn.length ? { suspendus: suspAn.map((x) => x.mois), suspendusSource: [...new Set(suspAn.map((x) => x.source))] } : {}) });
+      if (suspAn.length) sources.push(`${b.nom} : prêt ${nom}, échéances suspendues par la banque (${[...new Set(suspAn.map((x) => x.source))].join(', ')})`);
       sources.push(`${b.nom} : prêt ${nom} (${p.source})`);
     }
     if (prets !== undefined && !lignesBanque) parMois.forEach((x) => { x.complet = false; });

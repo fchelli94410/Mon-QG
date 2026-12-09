@@ -28,23 +28,23 @@ export function lirePapierPret(texte) {
   /** @type {Map<string, {mois: string, centimes: number, interets: number|null, assurance: number|null, horsAssurance?: boolean}>} */
   const ech = new Map();
   const ajoute = (/** @type {any} */ e) => { if (!ech.has(e.mois)) ech.set(e.mois, e); };
-  const bred = /Int[ée]r[êe]ts de\s+l['’][ée]ch[ée]ance/i.test(t);
-  const lcl = /AMORT\.\s+INTERETS\s+ASSURANCE\s+FRAIS\s+MONTANT/i.test(t);
+  const colonnesInterets = /Int[ée]r[êe]ts de\s+l['’][ée]ch[ée]ance/i.test(t);
+  const colonnesMontant = /AMORT\.\s+INTERETS\s+ASSURANCE\s+FRAIS\s+MONTANT/i.test(t);
   const ligneTableau = new RegExp(String.raw`^(\d{1,3})\s+(\d{2})\/(\d{2})\/(\d{4})\s+((?:${MONTANT}\s+){5,}${MONTANT})`);
   const lettre = new RegExp(String.raw`^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{1,3})\s+(${MONTANT})$`);
   for (const l of lignes) {
     let m;
-    if ((bred || lcl) && (m = ligneTableau.exec(l))) {
+    if ((colonnesInterets || colonnesMontant) && (m = ligneTableau.exec(l))) {
       const v = (m[5].match(new RegExp(MONTANT, 'g')) || []).map(centimes);
       const mois = `${m[4]}-${m[3]}`;
-      // LCL : amortissement, intérêts, assurance, frais, montant de l'échéance
-      if (lcl && !bred) ajoute({ mois, centimes: v[4], interets: v[1], assurance: v[2] });
-      // BRED : capital amorti, franchise amortie, intérêts à percevoir, intérêts de l'échéance, assurance, commission
-      else if (bred && v.length >= 6) ajoute({ mois, centimes: v[0] + v[1] + v[3] + v[4] + v[5], interets: v[3], assurance: v[4] });
+      // tableau « AMORT. INTERETS ASSURANCE FRAIS MONTANT » : amortissement, intérêts, assurance, frais, montant de l'échéance
+      if (colonnesMontant && !colonnesInterets) ajoute({ mois, centimes: v[4], interets: v[1], assurance: v[2] });
+      // tableau « Intérêts de l'échéance » : capital amorti, franchise amortie, intérêts à percevoir, intérêts de l'échéance, assurance, commission
+      else if (colonnesInterets && v.length >= 6) ajoute({ mois, centimes: v[0] + v[1] + v[3] + v[4] + v[5], interets: v[3], assurance: v[4] });
     } else if ((m = lettre.exec(l))) {
       // lettre de pause : N échéances mensuelles à partir de la date, montant « en capital et intérêts » (hors assurance)
       const n = Number(m[4]), c = centimes(m[5]), debut = `${m[3]}-${m[2]}`;
-      if (!(n >= 1) || /hors assurance/i.test(t) === false && false) continue;
+      if (!(n >= 1)) continue;
       for (let k = 0; k < Math.min(n, 24); k++) ajoute({ mois: moisPlus(debut, k), centimes: c, interets: null, assurance: null, horsAssurance: /hors assurance/i.test(t) || undefined });
     }
   }
@@ -104,4 +104,15 @@ export async function papiersPretLus(fichiers, chemin, lire, { an, annee, budget
   fini = true;
   const faits = new Set([...lus.map((p) => p.fichier), ...nonLus]);
   return { papiers: lus, nonLus: [...nonLus, ...cibles.map(chemin).filter((c) => !faits.has(c))] };
+}
+
+/** Papiers de prêt reçus du robot : seuls les champs connus, mois au format AAAA-MM (30 papiers, 60 échéances chacun au plus). @param {any[]} l */
+export function papiersPretValides(l) {
+  const M = /^\d{4}-\d{2}$/;
+  return (Array.isArray(l) ? l : []).slice(0, 30).filter((p) => p && typeof p.numero === 'string' && p.numero && Array.isArray(p.suspendus)).map((p) => ({
+    fichier: String(p.fichier || '').slice(0, 400), numero: p.numero.slice(0, 40), modifie: M.test(String(p.modifie)) ? String(p.modifie) : null,
+    suspendus: p.suspendus.map(String).filter((m) => M.test(m)).slice(0, 60),
+    echeances: (Array.isArray(p.echeances) ? p.echeances : []).filter((e) => e && M.test(String(e.mois)) && Number.isInteger(e.centimes)).slice(0, 60)
+      .map((e) => ({ mois: String(e.mois), centimes: e.centimes, interets: Number.isInteger(e.interets) ? e.interets : null, assurance: Number.isInteger(e.assurance) ? e.assurance : null, ...(e.horsAssurance ? { horsAssurance: true } : {}) }))
+  }));
 }

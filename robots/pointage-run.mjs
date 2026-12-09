@@ -19,7 +19,7 @@ const rs = await fetch(`${QG}?op=lmnp-pointage-sources&an=${an}`, { headers: H }
 if (!rs.ok) throw new Error('Mon QG (sources) ' + rs.status + ' ' + await rs.text());
 // V5 fin (07/12) : échéanciers et contrats LMNP lus par le serveur (échéances au centime, api/_rapprochement.js › lireEcheancier) ;
 // absent (serveur ancien) = aucun : les mensualités restent des questions
-const { releves, justifs, decisions, justifsSocietes = { FCI: [], Chelsy: [] }, paypal = { lignes: [], erreur: 'serveur ancien' }, echeanciers: echeanciersLus } = await rs.json();
+const { releves, justifs, decisions, justifsSocietes = { FCI: [], Chelsy: [] }, paypal = { lignes: [], erreur: 'serveur ancien' }, echeanciers: echeanciersLus, papiersPret } = await rs.json();
 const echeanciers = echeanciersLus || {}; // relecture du 07/12 : null = aucun échéancier lu
 console.log(`${releves.length} relevés, ${justifs.length} justificatifs, ${Object.keys(decisions).length} décisions`);
 
@@ -86,7 +86,7 @@ if (!process.env.DEPOSER && process.env.DUMP) process.exit(0);
 const entrees = ops.filter((o) => o.sens === 'credit' && !POINTAGE.entrees.societes.test(o.compte)).map(({ compte: c, date, libelle, montant, sens }) => ({ compte: c, date, libelle, montant, sens }));
 const versements = justifs.filter((j) => POINTAGE.entrees.plateformes.some(([, re]) => re.test(j)));
 console.log(`${entrees.length} entrées d'argent, ${versements.length} papiers de plateformes`);
-const rd = await fetch(`${QG}?op=lmnp-pointage-depot&an=${an}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ compte, lignes, depenses, entrees, versements, releves: relevesLus, relevesNonLus }) });
+const rd = await fetch(`${QG}?op=lmnp-pointage-depot&an=${an}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ compte, lignes, depenses, entrees, versements, releves: relevesLus, relevesNonLus, ...(Array.isArray(papiersPret) ? { papiersPret } : {}) }) }); // D78 : papiers de prêt lus par le serveur
 const d = await rd.json().catch(() => ({}));
 if (!rd.ok || d.erreur) throw new Error('Mon QG (dépôt) ' + rd.status + ' ' + (d.erreur || d.message || ''));
 console.log('Résultat déposé dans OneDrive.');

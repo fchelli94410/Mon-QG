@@ -342,12 +342,22 @@ test('D77 : mois suspendu par la banque (papier lu) = 0 €, rien d’attendu, a
   assert.equal(r3.total.complet, false, 'suspension mal écrite = prêt mal décrit');
 });
 
-test('D77 : suspensions 2025 lues dans les papiers de la banque (Courbevoie 6 mois, Arles 1, Le Havre 2)', () => {
-  const tous = LMNP.biens.flatMap((b) => b.prets || []);
-  const s = (n) => (tous.find((p) => p.numero === n).suspensions || []).flatMap((x) => x.mois);
-  assert.deepEqual(s('00002512919'), ['2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12']);
-  assert.deepEqual(s('00002512920'), s('00002512919'));
-  assert.deepEqual(s('00001689190'), ['2025-07']);
-  assert.deepEqual(s('500051862HCX11GH'), ['2025-06', '2025-07']);
-  assert.ok(tous.every((p) => (p.suspensions || []).every((x) => /\.pdf/.test(x.source))));
+test('D78 : suspensions lues par l’appli dans les papiers de la banque (pointage.papiersPret), plus aucune écrite à la main', async () => {
+  const fs = await import('node:fs');
+  const { lirePapierPret } = await import('../api/_pret_papier.js');
+  const papier = { fichier: 'Courbevoie/pause.pdf', ...lirePapierPret(fs.readFileSync(new URL('./donnees/prets/ca-pause-2512919.txt', import.meta.url), 'utf8')) };
+  const biens = [{ nom: 'A', lignesRecettes: [], lignesCharges: [] }];
+  const releves = Array.from({ length: 12 }, (_, i) => ({ compte: 'BANQUE-A', mois: `2025-${String(i + 1).padStart(2, '0')}`, ok: true }));
+  const L = Array.from({ length: 6 }, (_, i) => D(`2025-${String(i + 1).padStart(2, '0')}-05`, 10));
+  const cfg = [{ nomCourt: 'A', prets: [{ ...PRET, numero: '2512919' }] }];
+  const sans = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves }, config: cfg, close: true });
+  assert.equal(sans.total.complet, false, 'sans le papier : juillet à décembre non lus');
+  const r = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves, papiersPret: [papier] }, config: cfg, close: true });
+  assert.equal(r.total.complet, true, JSON.stringify(r.alertes));
+  assert.deepEqual(r.biens[0].prets[0].suspendus, ['2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12']);
+  assert.ok(r.sources.some((x) => /pause\.pdf/.test(x)));
+  // autre numéro de prêt : le papier ne s'applique pas
+  const autre = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, pointage: { lignes: L, releves, papiersPret: [{ ...papier, numero: '999' }] }, config: cfg, close: true });
+  assert.equal(autre.total.complet, false);
+  assert.ok(LMNP.biens.flatMap((b) => b.prets || []).every((p) => !p.suspensions), 'D78 : aucune suspension écrite à la main dans les réglages');
 });
