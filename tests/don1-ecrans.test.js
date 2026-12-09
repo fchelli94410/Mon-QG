@@ -9,8 +9,9 @@ import { baseMemoire } from '../api/_coeur/base.js';
 import { jourParis, ajouterJours } from '../api/_coeur/dates.js';
 import { lireVue, lecteurs, avertissementSources } from '../api/_coeur/api.js';
 import { readFileSync } from 'node:fs';
-import { accueil, etatErreur, esc } from '../public/accueil.js';
-import { aSavoir, infosDe } from '../public/asavoir.js';
+import { accueil, etatErreur, esc, CLE_ALERTES_VUES } from '../public/accueil.js';
+import { aSavoir, infosDe, garderVues } from '../public/asavoir.js';
+
 import { toutVoir } from '../public/tout.js';
 import { pageAttends } from '../public/attends.js';
 import { messageErreur } from '../public/jour.js';
@@ -113,24 +114,29 @@ test('DON1 critère 3 bis (C87, M1) : J’attends dit l’alerte et l’état in
   assert.deepEqual(sources(await vue('attente', base)), ['D6']);
 });
 
-test('C87 (F3) : état des sources abîmé → la vue s’affiche quand même, mails et robots dits inconnus', async () => {
+test('C87 (F3, F-b) : état des robots abîmé → la vue s’affiche quand même, robots dits inconnus, mails jamais dits « non lus » pour autant', async () => {
   const base = baseMemoire({ qg_taches: [{ id: 't1', cle: 'a', titre: 'Tâche inventée', statut: 'ouverte', date: AUJ }] });
   base.kv.set('tri:dernier', triFrais());
   base.kv.set('robots:etat', { quand: new Date().toISOString(), robots: [null] }); // valeur abîmée : la lecture plante
   for (const nom of ['tout', 'attente', 'jour']) {
     const v = await vue(nom, base);
-    assert.ok(sources(v).includes('D1') && sources(v).includes('D6'), nom + ' : D1 et D6 dits inconnus');
+    assert.ok(sources(v).includes('D6'), nom + ' : robots dits inconnus');
+    assert.ok(!sources(v).includes('D1'), nom + ' : tri à jour, mails pas dits « non lus » (F-b)');
   }
 });
 
 test('C87 (M2) : ma_journee et mes_relances avertissent Claude quand D1 ou D6 est en panne, jamais une liste présentée à jour', async () => {
   const base = baseMemoire();
-  base.kv.set('tri:dernier', triVieux()); base.kv.set('robots:etat', robots(['ok', 'ok', 'ok', 'rouge']));
+  base.kv.set('tri:dernier', triVieux()); base.kv.set('robots:etat', robots(['ok', 'rouge', 'ok', 'rouge']));
   const c = coeur({ base, qui: 'claude' });
-  const j = await avertissementSources('jour', c);
-  assert.match(j, /^Attention, cette liste n’est peut-être pas à jour : Mails non lus depuis le .*Copie de la sauvegarde.* Dis-le en clair avant la liste\.$/);
-  const a = await avertissementSources('attente', c);
-  assert.match(a, /Mails non lus depuis le /); assert.doesNotMatch(a, /Copie de la sauvegarde/, 'mes_relances : seulement les robots des attentes');
+  for (const pour of /** @type {const} */ (['jour', 'attente'])) {
+    const t = await avertissementSources(pour, c);
+    assert.match(t, /^Attention, cette liste n’est peut-être pas à jour : Mails non lus depuis le .*Mémoire et robots de nuit.* Dis-le en clair avant la liste\.$/, pour);
+    assert.doesNotMatch(t, /Copie de la sauvegarde/, pour + ' (F-a) : la copie de la sauvegarde ne rend pas la liste fausse');
+  }
+  // F-a : seule la copie de la sauvegarde en panne → aucun avertissement
+  base.kv.set('tri:dernier', triFrais()); base.kv.set('robots:etat', robots(['ok', 'ok', 'ok', 'rouge']));
+  assert.equal(await avertissementSources('jour', c), null);
   base.kv.set('tri:dernier', triFrais()); base.kv.set('robots:etat', robots([]));
   assert.equal(await avertissementSources('jour', c), null, 'tout va bien : aucun avertissement');
   const outils = readFileSync(new URL('../api/_outils_journee.js', import.meta.url), 'utf8') + readFileSync(new URL('../api/_outils_dossiers.js', import.meta.url), 'utf8');
@@ -159,6 +165,31 @@ test('C87 (F2) : « À savoir » lit la vue de la page qui l’ouvre : même nom
   const jour = readFileSync(new URL('../public/jour.js', import.meta.url), 'utf8');
   assert.ok(jour.includes("const de = vue === 'asavoir' ? etat.asavoirDe : null;"));
   assert.ok(jour.includes('const source = de ? de.source : '));
-  assert.ok(jour.includes("etat.donnees = await api('&vue=' + source + extra);"));
+  assert.ok(jour.includes("api('&vue=' + source + extra)"));
   assert.ok(jour.includes("if (etat.vue !== 'asavoir') etat.asavoirDe = etat.lu || null; charger('asavoir');"));
+});
+
+test('C87 (M-a, ECR17) : « À savoir » ouverte depuis une autre page finit aussi par la question du jour (vue « questions », même guichet)', async () => {
+  const question = () => [{ id: 'q1', cle: 'essai:q1', statut: 'ouverte', posee_le: AUJ, cree_le: `${AUJ}T08:00:00Z`, choix: ['Oui', 'Non'], texte: 'Question inventée pour le test ?', contexte: {} }];
+  const base = baseMemoire({ qg_taches: [], qg_questions: question() });
+  base.kv.set('tri:dernier', triVieux()); base.kv.set('robots:etat', robots([]));
+  const q = await vue('questions', base);
+  const j = await vue('jour', baseMemoire({ qg_taches: [], qg_questions: question() }));
+  assert.equal(q.questions.length, 1);
+  assert.deepEqual(q.questions.map((x) => x.id), j.questions.map((x) => x.id), 'même question que l’accueil');
+  assert.equal(q.lignes, undefined, 'lecture légère : pas la vue jour entière');
+  const html = aSavoir({ ...(await vue('tout', base)), questions: q.questions });
+  assert.match(html, /J’ai tout vu[\s\S]*data-q="q1"[\s\S]*data-choix="Oui"/, 'la page finit par la question');
+  const jour = readFileSync(new URL('../public/jour.js', import.meta.url), 'utf8');
+  assert.ok(jour.includes("de && de.source !== 'jour' ? api('&vue=questions').catch(() => null) : null"));
+  assert.ok(jour.includes('questions: q0.questions, questions_en_attente: q0.questions_en_attente'));
+});
+
+test('C87 (F-c) : « J’ai tout vu » complète les alertes déjà vues du jour, sans les écraser', () => {
+  const m = new Map(); const stock = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+  garderVues(['Alerte A'], stock, AUJ);
+  garderVues(['Alerte B'], stock, AUJ);
+  assert.deepEqual(JSON.parse(m.get(CLE_ALERTES_VUES)).textes.sort(), ['Alerte A', 'Alerte B']);
+  garderVues(['Alerte C'], stock, ajouterJours(AUJ, 1));
+  assert.deepEqual(JSON.parse(m.get(CLE_ALERTES_VUES)).textes, ['Alerte C'], 'un autre jour repart de zéro');
 });

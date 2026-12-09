@@ -213,7 +213,9 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   etat.lu = { source, extra };
   $('#retour').hidden = vue === 'jour';
   try {
-    etat.donnees = await api('&vue=' + source + extra);
+    // C87 (M-a, ECR17) : « À savoir » ouverte depuis une autre page finit aussi par la question du jour (vue légère « questions », même guichet)
+    const [d0, q0] = await Promise.all([api('&vue=' + source + extra), de && de.source !== 'jour' ? api('&vue=questions').catch(() => null) : null]);
+    etat.donnees = q0 ? { ...d0, questions: q0.questions, questions_en_attente: q0.questions_en_attente } : d0;
   } catch (e) {
     if (e.message === 'connexion' || !$('#contenu')) return;
     if (vue === 'jour' || vue === 'faire') {

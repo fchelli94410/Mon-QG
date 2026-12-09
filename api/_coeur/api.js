@@ -254,6 +254,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const file = sansQuestions ? [] : await fileQuestions(c, d, { plan: true });
   const montrees = file.slice(0, MAX_QUESTIONS), dq = { ...d, documents: inv && pDocs ? await inv.documentsPourVue(montrees, { lire: () => pDocs }) : null };
   const q = { questions: montrees.map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, dq) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS) };
+  if (vue === 'questions') return { aujourdhui: auj, ...q }; // C87 (M-a) : la question du jour seule (guichet, QUE1, QUE5), pour « À savoir » d'une autre page
   if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
   if (vue === 'mois') {
     const mois = /^\d{4}-\d{2}$/.test(params.mois || '') ? params.mois : auj.slice(0, 7);
@@ -339,13 +340,16 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
 async function etatSources(c, maintenant = Date.now()) {
   const R = await import('../_orga_robots.js');
   const [tri, rob] = await Promise.all([c.base.etats('tri:').catch(() => null), c.base.etats('robots:').catch(() => null)]);
-  const r = rob ? R.lectureRobots(rob.etat || null, maintenant) : { alertes: [], manque: { source: 'D6', texte: 'État des robots inconnu : à faire vérifier par Claude.' } };
-  const m = tri ? R.manqueMails(tri.dernier || null, maintenant) : { source: 'D1', texte: 'Mails non lus : état du tri illisible. Rien n’est fermé ni créé depuis les mails.' };
-  const retard = tri ? (await import('../_tri_secours.js')).alerteRetard(tri.retard || null, maintenant) : null; // MAI4 : mails pas lus par l'IA depuis plus d'1 h
+  // C87 (F-b) : chaque partie a son filet : un état des robots abîmé ne fait jamais dire que les mails ne sont pas lus, et l'inverse
+  const r = await (async () => (rob ? R.lectureRobots(rob.etat || null, maintenant) : { alertes: [], manque: D6_INCONNU }))().catch(() => ({ alertes: [], manque: D6_INCONNU }));
+  const m = await (async () => (tri ? R.manqueMails(tri.dernier || null, maintenant) : D1_ILLISIBLE))().catch(() => D1_ILLISIBLE);
+  const retard = tri ? await import('../_tri_secours.js').then((T) => T.alerteRetard(tri.retard || null, maintenant)).catch(() => null) : null; // MAI4 : mails pas lus par l'IA depuis plus d'1 h
   return { alertes: r.alertes, manque: [m, retard, r.manque].filter(Boolean) };
 }
+const D6_INCONNU = { source: 'D6', texte: 'État des robots inconnu : à faire vérifier par Claude.' };
+const D1_ILLISIBLE = { source: 'D1', texte: 'Mails non lus : état du tri illisible. Rien n’est fermé ni créé depuis les mails.' };
 // C87 (F3) : un état abîmé (lecture qui plante) n'empêche jamais la vue de s'afficher ; les deux sources sont alors dites inconnues
-const SOURCES_INCONNUES = () => ({ alertes: [], manque: [{ source: 'D1', texte: 'Mails non lus : état du tri illisible. Rien n’est fermé ni créé depuis les mails.' }, { source: 'D6', texte: 'État des robots inconnu : à faire vérifier par Claude.' }] });
+const SOURCES_INCONNUES = () => ({ alertes: [], manque: [D1_ILLISIBLE, D6_INCONNU] });
 const sourcesSures = (c) => etatSources(c).catch((e) => { console.warn('état des sources', e && e.message); return SOURCES_INCONNUES(); });
 // C87 (M1) : J'attends dépend du tri des mails (D1) et du robot Mémoire (memoire.yml → op=attentes → _fermeture) ; leur alerte et
 // leur état inconnu y sont dits, pas ceux des autres robots (copie de la sauvegarde, rangement de nuit)
@@ -356,13 +360,13 @@ async function pourAttentes(s) {
   return { manque: s.manque.filter(lie), alertes: s.alertes.filter((a) => noms.includes(a.robot)) };
 }
 /**
- * C87 (M2) : avertissement pour Claude (ma_journee, mes_relances) quand D1 ou D6 est en panne : une liste n'est jamais présentée
- * comme à jour quand elle ne l'est pas. null si tout va bien.
+ * C87 (M2, F-a) : avertissement pour Claude (ma_journee, mes_relances) quand une source dont la liste dépend est en panne : D1 (tri
+ * des mails) et les robots qui la remplissent (tri, Mémoire) ; jamais pour les autres (copie de la sauvegarde, rangement de nuit),
+ * qui ne rendent pas la liste fausse. D3 illisible fait déjà échouer l'outil ; D4 (agenda) est dit par la note de ma_journee. null si tout va bien.
  * @param {'jour' | 'attente'} pour @param {any} [c]
  */
 export async function avertissementSources(pour = 'jour', c = coeur({ qui: 'claude' })) {
-  const s0 = await sourcesSures(c);
-  const s = pour === 'attente' ? await pourAttentes(s0) : s0;
+  const s = await pourAttentes(await sourcesSures(c)); // même filtre pour « jour » et « attente » (F-a)
   const textes = [...s.manque.filter(Boolean).map((m) => m.texte), ...s.alertes.map((a) => a.texte)].filter(Boolean);
   return textes.length ? `Attention, cette liste n’est peut-être pas à jour : ${textes.join(' ')} Dis-le en clair avant la liste.` : null;
 }
