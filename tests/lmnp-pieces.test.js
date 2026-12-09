@@ -418,3 +418,19 @@ test('D81 : année close : grand livre expliqué quand le FEC est égal au cabin
   // un écart relevé d'un autre montant n'explique rien
   assert.equal(expliquerGLParFEC(gl, fec, { '706500': { ecart: 600, raison: 'x' } }, 2025).lignes[0].etat, 'a_expliquer');
 });
+
+test('D83 : année close : 264 sans les intérêts, 270, brut des immobilisations et 39 C expliqués par les mêmes écarts ; sinon à expliquer', () => {
+  const fec = { lignes: [{ compte: '614000', ecart: 72421, etat: 'explique' }, { compte: '635120', ecart: 88015, etat: 'explique' }, { compte: '661100', ecart: -157189, etat: 'explique' },
+    { compte: '706200', ecart: 3650, etat: 'explique' }, { compte: '213400', ecart: -10546800, etat: 'explique' }, { compte: '211400', ecart: -3102000, etat: 'explique' }] };
+  const L = (c, e, et = 'a_expliquer') => ({ case: c, nous: 1, cabinet: 1, ecart: e, etat: et });
+  const li = { lignes: [L('b.264', 160436), L('b.270', -164151), L('b.318', 6917, 'egal'), L('e39C.C', 6917), L('e39C.H', 6917), L('c.brutFin', -13648800 + 30)], resume: {} };
+  const r = expliquerLiasseParFEC(li, fec, [{ prefixe: '661', ligne: 294 }, { prefixe: '63', ligne: 244 }, { prefixe: '6', ligne: 242 }]);
+  const e = Object.fromEntries(r.lignes.map((l) => [l.case, l]));
+  assert.equal(e['b.264'].etat, 'explique'); assert.equal(e['b.270'].etat, 'explique'); assert.equal(e['c.brutFin'].etat, 'explique');
+  // b.318 « égal » (écart 0) : 39 C avec un écart de 69,17 € n'est PAS expliqué
+  assert.equal(e['e39C.C'].etat, 'a_expliquer'); assert.equal(e['e39C.H'].etat, 'a_expliquer');
+  // b.318 déjà expliqué avec le même écart que celui attendu (charges + 69,17 → résultat − 69,17 → 318 + 69,17) : 39 C C et H expliqués
+  const r3 = expliquerLiasseParFEC({ lignes: [{ case: 'b.318', ecart: 6917, etat: 'explique' }, L('e39C.C', 6917), L('e39C.H', 6917)] }, { lignes: [{ compte: '606100', ecart: 6917, etat: 'explique' }] }, [{ prefixe: '6', ligne: 242 }]);
+  const e3 = Object.fromEntries(r3.lignes.map((l) => [l.case, l]));
+  assert.equal(e3['e39C.C'].etat, 'explique'); assert.match(e3['e39C.C'].raison, /318/); assert.equal(e3['e39C.H'].etat, 'explique');
+});
