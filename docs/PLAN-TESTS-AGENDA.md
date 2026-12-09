@@ -205,7 +205,7 @@ Colonnes : **N°** · **Test** (fichier proposé : ce qu'il vérifie, avec le ch
 | RET4 | `tests/consignes.test.js` : consigne « document rangé en brouillon Outlook » absente de `api/mcp.js` | U | à écrire |
 | RET5 | un test par route retirée (fichier absent, `vercel.json` sans réécriture vers lui) ; relevé : **0** appel dans les journaux Vercel sur 7 jours | U + R | à écrire ; relevé des journaux non automatisable (PO8) |
 | RET6 | `tests/agenda-orga.test.js` : `api/_rappels.js` ne pose plus de rappel pour une tâche ; vrais rendez-vous gardés ; AGE2 vert | U | à écrire |
-| RET7 | `tests/orga-retraits.test.js` : **0** type « Objectif » créé au journal | U | à écrire |
+| RET7 | `tests/orga-retraits-journal.test.js` : **0** type « Objectif » créé au journal (refus clair ; Décision, Activité, Coach marchent ; outils annoncés à jour ; anciens objectifs intacts) | U | écrit (C83) |
 | RET8 | même fichier : phrase « dès qu'il est testé » absente de `api/_regles.js` | U | à écrire |
 | DON2 | `tests/donnees-manquantes.test.js` : inventaire de **48 h pile → normal** ; 48 h et 1 min → **0 fermeture** sur « pas de document », « Documents non vérifiés depuis … », **brouillon permis** (règle retenue : spec § 4.3, plus récente et validée, au lieu du « 0 décision » du cahier ; précision à mettre dans DC03) | U | à écrire |
 
