@@ -241,12 +241,13 @@ async function sousVerrouTri(b, fn) {
  * Passage du tri (route /api/tri) : note tri:dernier / tri:nuit (D1, MES4). Si `robots` (passage lancé par le robot GitHub
  * tri-mails.yml ou par le cron, jamais par l'ouverture de l'écran), lit aussi l'état des robots en même temps (D6, au plus 12 s,
  * jamais bloquant), et un passage robot terminé « OK » ferme l'alerte « Tri des mails » si elle est ouverte (le robot GitHub,
- * coupé à 15 s, ne voit presque jamais la fin du tri). Une erreur du tri est notée puis relancée.
+ * coupé à 15 s, ne voit presque jamais la fin du tri). Une erreur du tri est notée puis relancée. DC10 : ensuite, la préparation
+ * des rendez-vous (AGE6), aux passages robots de jour.
  * @template T
- * @param {() => Promise<T>} trier @param {{ nuit?: boolean, robots?: boolean, base?: any, surveiller?: () => Promise<any>, retablir?: (o: { robot: string }) => Promise<any>, maintenant?: () => number }} [o]
+ * @param {() => Promise<T>} trier @param {{ nuit?: boolean, robots?: boolean, base?: any, surveiller?: () => Promise<any>, retablir?: (o: { robot: string }) => Promise<any>, preparer?: (b: any) => Promise<any>, maintenant?: () => number }} [o]
  * @returns {Promise<T>}
  */
-export async function passageTri(trier, { nuit = false, robots = false, base = null, surveiller, retablir, maintenant = Date.now } = {}) {
+export async function passageTri(trier, { nuit = false, robots = false, base = null, surveiller, retablir, preparer, maintenant = Date.now } = {}) {
   const b = base || await (async () => { const { coeurActif } = await import('./_coeur/robots.js'); return coeurActif() ? (await import('./_coeur/base.js')).baseSupabase() : null; })().catch(() => null);
   const borne = (p) => Promise.race([p, new Promise((ok) => { const t = setTimeout(ok, 12000); t.unref?.(); })]).catch(() => null);
   const veille = nuit || !robots || !b ? null : borne(Promise.resolve().then(surveiller || (() => surveillerRobots({ base: b }))));
@@ -269,6 +270,10 @@ export async function passageTri(trier, { nuit = false, robots = false, base = n
       if (v.statut !== 'Raté' && (!v.ok_le || d > v.ok_le)) await b.etatEcrire(cle, { ...v, ok_le: d, quand: v.quand || d, statut: v.statut || 'OK' });
     }).catch(() => null);
   }
+  // DC10 (AGE6, G58) : préparation des rendez-vous après le tri, aux passages des robots de jour seulement (au plus 7 par jour,
+  // compté dans api/_coeur/rdvPreparation.js). Sans `preparer` donné, seulement en service (base lue ici, jamais un faux).
+  const prep = preparer || (base ? null : async (/** @type {any} */ x) => (await import('./_coeur/rdvPreparation.js')).passagePreparation({ base: x }));
+  if (prep && robots && !nuit && b) await Promise.resolve().then(() => prep(b)).then((x) => { if (x) console.log(x); }, (e) => console.warn('préparation des rendez-vous', e.message));
   await veille;
   return r;
 }
