@@ -27,7 +27,7 @@ test('accueil (D55) : total de la location meublée et résultat lus du moteur, 
   assert.match(h, /Année 2026/); assert.doesNotMatch(h, /Année close/);
   assert.match(h, /Location meublée 2026/);
   assert.match(h, new RegExp('Résultat imposable.*\\+' + e(8599.33)));
-  assert.match(h, /Courbevoie/); assert.match(h, new RegExp('avant amortissements : −' + e(400)));
+  assert.doesNotMatch(h, /Courbevoie/); assert.match(h, /Voir le détail par appartement/); assert.match(h, /2 appartements · onglet Résultats/);
   assert.equal((h.match(/hors achats à amortir/g) || []).length, 1, 'phrase une seule fois');
   assert.match(h, /data-onglet="4"/);
   assert.doesNotMatch(h, /Déclaration 2026/);

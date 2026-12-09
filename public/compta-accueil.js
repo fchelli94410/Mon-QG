@@ -37,10 +37,8 @@
         if (F.ardFin) tot += `<div class="s" style="margin-top:6px">Amortissements non déduits, reportés sur les années suivantes : ${eurC(ui, F.ardFin)} (l’amortissement ne crée jamais de déficit).</div>`;
       } else tot += `<div class="s" style="margin-top:6px">Résultat imposable : incomplet (calcul du moteur non reçu).</div>`;
       h += `<div class="card pad">${tot}<div class="s" style="margin-top:6px">Dépenses déductibles : hors achats à amortir et dépenses encore manquantes (registre).</div></div>`;
-      h += '<div class="card">' + p.biens.map((x) => {
-        const lu = typeof x.recettes === 'number' && typeof x.charges === 'number', r = lu ? x.recettes - x.charges : 0;
-        return ui.row(C.vert[0], C.vert[1], 'home', ui.esc(x.nom), lu ? `avant amortissements : ${r >= 0 ? '+' : '−'}${eurC(ui, Math.abs(r))}` : 'chiffres à vérifier', ' data-onglet="4"');
-      }).join('') + '</div>';
+      // Un seul lien vers le détail par appartement (D59, Franck 13 h 55 : « juste un lien pour aller voir dans Résultats »).
+      h += `<div class="card">${ui.row(C.vert[0], C.vert[1], 'home', 'Voir le détail par appartement', `${p.biens.length} appartement${p.biens.length > 1 ? 's' : ''} · onglet Résultats`, ' data-onglet="4"')}</div>`;
       const alerte = [p.sourcesNonLues && p.sourcesNonLues.length ? `${p.sourcesNonLues.length} source${p.sourcesNonLues.length > 1 ? 's' : ''} non lue${p.sourcesNonLues.length > 1 ? 's' : ''} : incomplet` : '', p.erreursRegistre ? `${p.erreursRegistre} ligne${p.erreursRegistre > 1 ? 's' : ''} illisible${p.erreursRegistre > 1 ? 's' : ''} dans le registre : à vérifier` : ''].filter(Boolean).join(' · ');
       if (alerte) h += `<p class="copie" style="color:#9A6212">${alerte}</p>`;
       if (p.copie && !p.figee) h += `<p class="copie">Chiffres et rendez-vous de la lecture du ${ui.esc(ui.dateFr(p.copie))}${p._enCours ? ' · mise à jour en cours…' : p._echec ? ' · mise à jour impossible' : ''}</p>`;
