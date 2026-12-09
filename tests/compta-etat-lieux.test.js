@@ -160,7 +160,8 @@ test('photo() année close : panne des relevés ou de l’année d’avant = jam
   const q = new URLSearchParams('an=2025');
   // 1. relevés en panne
   const o1 = await photo('lmnp', q, null, { ...base, pointage: async () => { throw new Error('OneDrive 503'); }, chiffresN1: async () => ({ biens: [] }) });
-  assert.equal(o1.cashflowComplet, false); assert.match(o1.cashflow.manques.join(), /illisibles \(OneDrive 503\)/);
+  assert.equal(o1.cashflowComplet, false); assert.deepEqual(o1.cashflow.manques, ['Relevés pointés 2025 illisibles : relancer la lecture']);
+  assert.match(o1.cashflow.alertes[0].detail, /OneDrive 503/, 'raison de la panne dans le détail replié');
   // 2. relevés lus, année d'avant en panne : dite, pas figée
   const o2 = await photo('lmnp', q, null, { ...base, pointage: async () => ({ lignes: [] }), chiffresN1: async () => { throw new Error('panne'); } });
   assert.equal(lus, 2, 'copie précédente pas figée : relue'); assert.notEqual(o2.figee, true);
@@ -169,8 +170,37 @@ test('photo() année close : panne des relevés ou de l’année d’avant = jam
   const o3 = await photo('lmnp', q, null, { ...base, pointage: async () => ({ lignes: [] }), chiffresN1: async () => null });
   assert.match(o3.n1Erreur, /registre 2024 non lu/); assert.equal(lus, 3);
   // 4. tout lu sans manque : gardée complète, puis figée sans relire
-  const o4 = await photo('lmnp', q, null, { ...base, pointage: async () => ({ lignes: [] }), chiffresN1: async () => ({ biens: [{ nom: 'X', lignesRecettes: [], lignesCharges: [] }] }) });
+  // 2024 n'est pas close : chaque mois porte au moins une ligne de loyer (sinon « loyers pas encore saisis », lot D66 C1)
+  const loyers24 = Array.from({ length: 12 }, (_, i) => ({ date: `2024-${String(i + 1).padStart(2, '0')}-02`, montant: 1, compte: true }));
+  const o4 = await photo('lmnp', q, null, { ...base, pointage: async () => ({ lignes: [] }), chiffresN1: async () => ({ biens: [{ nom: 'X', lignesRecettes: loyers24, lignesCharges: [] }] }) });
   assert.equal(o4.cashflowComplet, true); assert.equal(lus, 4);
   const o5 = await photo('lmnp', q, null, { ...base, pointage: async () => { throw new Error('ne doit pas être relu'); } });
   assert.equal(o5.figee, true); assert.equal(lus, 4, 'année close complète : plus relue');
+});
+
+// Lot D66 (A3, Franck 09/12/2026) : année close = résultat fiscal définitif lu dans la liasse corrigée (config/lmnp.json › plaquettesCorrigees)
+test('A3 : année close : résultat fiscal définitif de la liasse corrigée (lu, avec sa source), copie figée comprise ; année ouverte : rien', async () => {
+  const { fiscalDefinitif } = await import('../api/_compta_etat.js');
+  const { LMNP } = await import('../api/_config.js');
+  const f = await fiscalDefinitif(2025, {});
+  assert.equal(f.fiscalDefinitif.resultat, LMNP.plaquettesCorrigees['2025'].resultatFiscal * 100);
+  assert.match(f.fiscalDefinitif.source, /2026-12-02 - Comptes annuels et liasse fiscale.*lue le 2026-12-09/);
+  assert.deepEqual(await fiscalDefinitif(2026, {}), {});
+  const configLmnp = { plaquettesCorrigees: { 2025: { resultatFiscal: 0, fichier: 'liasse.pdf', luLe: '2026-12-09' } } };
+  const ce = { cleCopie: (...a) => a.join('|'), copieLue: async () => ({ copie: '2026-12-01', biens: [], close: true, total: { avantAmort: 0 }, cashflow: { an: 2025 }, cashflowComplet: true }), copieGardee: async () => {} };
+  const o = await photo('lmnp', new URLSearchParams('an=2025'), null, { ce, closes: { 2025: 'x' }, configLmnp, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j', calendrier: { echeances: () => ({ echeances: [] }) } });
+  assert.equal(o.figee, true); assert.deepEqual(o.fiscalDefinitif, { resultat: 0, source: 'liasse.pdf, lue le 2026-12-09' });
+  // accueil : chiffre définitif dit comme tel, source repliée
+  const h = accueil({ id: 'lmnp' }, { ...d, annee: 2025, _photo: { an: 2025, close: true, agenda: 'ok', biens: [{ nom: 'X', recettes: 1, charges: 1 }], fiscal: { imposable: 99900 }, fiscalDefinitif: o.fiscalDefinitif,
+    cashflow: { an: 2025, dernierMoisClos: 12, total: { loyers: 1, depenses: 0, pret: 0, impots: 0, reste: 1, complet: true }, alertes: [], doutes: [{ texte: 'X : lien du prêt à confirmer', detail: 'n° 1' }] } } }, ui);
+  assert.match(h, /Résultat fiscal définitif \(liasse corrigée\) : \+0,00 €/); assert.doesNotMatch(h, /Résultat imposable \(registre\)/);
+  assert.match(h, /<details class="cf-det"><summary>détail<\/summary><div class="s">liasse\.pdf, lue le 2026-12-09/);
+  assert.doesNotMatch(h, /cf-gros" style="color:#6B7280">incomplet/, 'année close complète : jamais « incomplet »');
+});
+
+test('C2 accueil : année incomplète = « incomplet » et une puce par manque (10 mots au plus), sources non lues en puce', () => {
+  const cashflow = { an: 2026, dernierMoisClos: 11, total: { loyers: 1, depenses: 0, pret: 0, impots: 0, reste: 1, complet: false }, alertes: [{ texte: 'Loyers de novembre à saisir au registre', detail: 'onglet Recettes' }], doutes: [] };
+  const h = accueil({ id: 'lmnp' }, { ...d, _photo: { ...photoOk, cashflow, sourcesNonLues: ['FEC', 'X'], erreursRegistre: 2 } }, ui);
+  assert.match(h, /<li>Loyers de novembre à saisir au registre<details/);
+  assert.match(h, /<li>2 sources non lues : relancer la lecture<details/); assert.match(h, /<li>2 lignes illisibles au registre : à corriger<\/li>/);
 });

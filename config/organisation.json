@@ -23,12 +23,17 @@
  "robots": {
   "_note": "MAI3 (G58, spec technique § 3) : heures prévues des robots de l'organisation, en UTC, au format cron de GitHub ; le fichier du robot doit dire la même chose (tests/orga-robots.test.js).",
   "tri-mails.yml": "5 0-18/3 * * *",
-  "memoire.yml": "7 0-21/3 * * *"
+  "memoire.yml": "7 0-21/3 * * *",
+  "_memoire_t6": "7 21 * * *"
  },
  "ecran": {
   "_note": "ECR7 (G32) : la ligne « N'oublie pas » de la fiche d'une tâche est à l'essai ; false l'éteint partout (api/_reglages_ecran.js).",
   "nOubliePas": true,
   "_note_alias": "DOS5 : jusqu’à ce jour compris, Claude peut encore appeler l’outil « mes_projets » et le champ « projet » (api/_outils_noms.js).",
   "finAliasOutils": "2027-01-10"
+ },
+ "notion": {
+  "_note": "RET3 (G54, C91) : copie des tâches, attentes, fiches et idées vers Notion (les lectures passent toujours par le cœur). true = copie gardée (temps 1, la compta lit encore Notion) ; false = coupée (temps 2, quand la compta lira le cœur). api/_coeur/copieNotion.js. Le Journal Mon QG n est pas concerné.",
+  "copie": true
  }
 }

@@ -282,7 +282,7 @@ export function documentsBilan(an, { close = null, signee = false, registre = ''
     : close ? `Année ${an} close dans les réglages, mais pas encore signée dans Mon QG : les outils écrivent encore sans motif ni rectification tracée (le verrou V6 ne vient qu’avec la signature de la feuille de contrôle).` : null;
   // M6 : /lmnp ne lit pas l'année dans son adresse (public/lmnp.js) : ses pages s'ouvrent sur l'année en cours
   const noteAnnee = anEnCours != null && Number(anEnCours) !== Number(an) ? `Ces pages s’ouvrent sur l’année en cours (${anEnCours}) : choisis ${an} en haut de chacune. Le plan B, lui, est celui de ${an}.` : null;
-  return { docs, verrou, rectification, ...(noteAnnee ? { noteAnnee } : {}), absents: ['FEC de la location meublée : pas encore édité par Mon QG (le cabinet le fournissait jusqu’à son dernier exercice)'] };
+  return { docs, verrou, rectification, ...(noteAnnee ? { noteAnnee } : {}), absents: [] }; // D66 : le FEC est produit par Mon QG (pièces de l'année, api/_lmnp_pieces.js)
 }
 
 /** Délai de lecture : au-delà, la source est « à vérifier » (la fonction du serveur est coupée à 55 s, api/_lib.js avantCoupure). */
@@ -331,7 +331,8 @@ export async function etatBilan(s, q, deps = {}) {
     etapes: etapesBilan({ an, auj, close, papiers, papiersErreur, ch, chErreur, signature, c2042: persoAn && persoAn.cases2042, preuve, archives, archivesErreur }),
     amortissements: chOk ? tableauAmortissements(chOk, cfg.LMNP.cumulOuverture) : null,
     loyers: chOk ? controleLoyers(chOk, historiques, cfg.LMNP.biens || []) : null,
-    documents: documentsBilan(an, { close, signee: signature === 'signée', registre: (ch && ch.registre) || '', anEnCours: Number(auj.slice(0, 4)) })
+    documents: documentsBilan(an, { close, signee: signature === 'signée', registre: (ch && ch.registre) || '', anEnCours: Number(auj.slice(0, 4)) }),
+    pieces: (deps.pieces || (await import('./_lmnp_pieces.js'))).piecesAnnee(an, auj) // D66 : pièces produites par Mon QG (liens), comparaison lue à part
   };
   const complet = chOk && etat && !chErreur && !papiersErreur && !(chOk.sourcesNonLues || []).length;
   if (complet) await ce.copieGardee(cle, out);

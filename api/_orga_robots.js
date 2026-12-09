@@ -75,6 +75,9 @@ export function manqueMails(dernier, maintenant = Date.now(), cron = HEURES['tri
 
 // ---------- D6 et MES4 : état des robots ----------
 const ROUGE = new Set(['failure', 'timed_out', 'startup_failure']);
+/** C93 : nom des runs « T6 seul » de memoire.yml (run-name) ; ils ne lancent pas la mémoire, donc ne disent rien de son état. */
+export const RUN_T6 = 'T6 seul (écran de nuit)';
+const runT6 = (x) => !!x && String(x.display_title || '') === RUN_T6;
 /** État d'un robot GitHub d'après ses derniers passages terminés (du plus récent au plus ancien). @param {any[]} runs */
 export function etatRuns(runs) {
   const r = (runs || []).find((x) => x && x.status === 'completed' && !['cancelled', 'skipped', 'neutral'].includes(x.conclusion));
@@ -130,7 +133,8 @@ export async function lireRobots({ gh = ghLire, tri = null, nuit = null, mainten
       }
     } else {
       const l = await runs(/** @type {string} */ (r.workflow));
-      e = l ? etatRuns(l) : { etat: 'inconnu', quand: null, detail: 'GitHub ne répond pas' };
+      // C93 : un run « T6 seul » réussi ne cache jamais une mémoire en échec (il est écarté de l'état de la mémoire)
+      e = l ? etatRuns(r.id === 'memoire' ? l.filter((x) => !runT6(x)) : l) : { etat: 'inconnu', quand: null, detail: 'GitHub ne répond pas' };
       if (r.id === 'memoire' && e.etat === 'ok' && e.quand && maintenant - Date.parse(e.quand) > MEMOIRE_MAX_MS) e = { ...e, etat: 'rouge', detail: `pas passé depuis le ${parisCourt(e.quand)}`, arrete: true };
       // le tri lancé par GitHub n'attend pas la fin : le serveur dit si le passage a raté (tri:dernier)
       if (r.id === 'tri' && e.etat !== 'rouge' && tri && tri.statut === 'Raté') e = { etat: 'rouge', quand: tri.quand, detail: 'tri raté sur le serveur' };

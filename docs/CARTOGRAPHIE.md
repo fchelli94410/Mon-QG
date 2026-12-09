@@ -17,7 +17,7 @@ Mon QG est l'assistant personnel de Franck : suivi de ses tâches / rendez-vous 
 | Serveur | Fonctions Vercel (Node, ES modules) | `api/` |
 | Routage | `vercel.json` : réécrit `/api/lmnp`, `/api/fci`… vers `/api/home?op=…` (une seule fonction pour limiter le nombre de fonctions) | `vercel.json`, `api/home.js` |
 | Données « vérité » | Supabase (Postgres) = le « cœur » (tâches, relances, questions, dossiers) ; mémoire totale (mails, discussions) | `api/_coeur/`, `api/_souvenirs.js`, `docs/schema-coeur.sql` |
-| Copie / ancien système | Notion (base « Planning par date », Relances, Journal, Apprend) : recopiée depuis le cœur | `api/_coeur/miroir.js`, `api/_lib.js` |
+| Copie / ancien système | Notion : depuis RET3 temps 1 (C91), l'organisation ne lit plus les bases « Planning par date » et Relances (lectures dans le cœur) mais continue d'y copier ses changements, car la compta les lit encore ; temps 2 (copie coupée, `notion.copie` = false) après la refonte compta. Le Journal Mon QG reste dans Notion (sa propre source) | `api/_coeur/copieNotion.js`, `api/_coeur/miroir.js`, `api/_lib.js` |
 | Documents | OneDrive via Microsoft Graph (lecture, rangement, dépôt) | `api/_ms.js`, `api/_jsonsur.js`, `api/_pj.js` |
 | Mails / agenda | Outlook via Microsoft Graph (abonnement « direct », brouillons, agenda) | `api/_tri.js` (passage), `api/_tri_boite.js` (connexion, dossiers Outlook), `api/_tri_envois.js` (suivi des envois), `api/_direct.js`, `api/_ms.js` |
 | IA | Claude (API et abonnement via GitHub Actions), Gemini (gratuit : résumés, tri) | `api/_resume.js`, `api/_secours.js` |
@@ -137,7 +137,7 @@ Limite connue : la liste des outils est figée par discussion Claude ; un outil 
 |---|---|---|
 | `tri-mails` | toutes les 30 min, 6 h–21 h (UTC) | tri des mails |
 | `maintenance` | chaque nuit (éclair) + lundi (complet) | tests et corrections de maintenance (skill `maintenance-mon-qg`) |
-| `memoire` | toutes les heures de 6 h à minuit | met à jour la mémoire totale |
+| `memoire` | toutes les 3 h de 0 h à 21 h (UTC) | met à jour la mémoire totale ; au passage de 21 h, les 8 compteurs MES2 (`op=garde&quoi=mesures`), et, à part (2e ligne cron, run « T6 seul », ordre libre), le job `ecran-t6` : T6 au navigateur (`robots/t6.mjs`, vue jour en lecture pure, op `mesures-nuit`) |
 | crons Vercel | 5 h 17, 22 h 47 (`?nuit=1`, rangement de nuit), 23 h 17 (`?entretien=1`) | tri du matin, rangement de nuit, entretien de la liste |
 | `lmnp-pointage` | le 10 du mois | pointage bancaire LMNP |
 | `robot-ohm` | le 8 du mois | factures OHM Énergie |
@@ -174,7 +174,7 @@ Corrigés aujourd'hui : (1) changement d'année avec cache de 5 min ; (2) lectur
 4. **Règles fragiles** : datation par nom de fichier, mots-clés par regex, `MARGE_JOURS = 7`, dossiers « archive » ignorés, profondeur 5 : un fichier mal nommé ou rangé en archive devient « manque » ou « à classer ».
 5. **Erreurs avalées restantes** : `.catch(() => null)` sur les onglets du registre (« Les chiffres ») et sur le suivi des automatismes ; échec de l'index mémoire ignoré (signalé maintenant dans l'alerte, mais la case reste rouge).
 6. **Une grosse fonction `home.js`** (routeur unique de ~800 lignes) et `_lmnp.js` (~1 080 lignes) : difficiles à tester par morceaux.
-7. **Deux systèmes en parallèle** (Notion + cœur Supabase) pendant la transition : risque de divergence tant que le miroir existe.
+7. **Deux systèmes en parallèle** (Notion + cœur Supabase) : l'organisation ne lit plus que le cœur depuis RET3 temps 1 (C91) ; la copie vers Notion reste tant que la compta lit Liste et Relances (temps 2 à venir).
 8. **Sécurité** : mot de passe d'appli unique ; clés dans Vercel (bien) ; jetons OneDrive côté serveur. À revoir : limitation des tentatives de connexion (**À CONFIRMER**).
 
 ## 11. Conventions de travail (pour toute évolution)

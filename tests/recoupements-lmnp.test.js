@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { recouperPlaquette, composantsDepuisFEC, controleComposants, controleQuotesParts, soldesGrandLivre, comparerGrandLivreFEC, recoupementsLMNP } from '../api/_lmnp_recoupements.js';
 import { controlesAmortissement } from '../api/_controles_compta.js';
 import { parseFEC } from '../api/_fec.js';
-import { LMNP } from '../api/_config.js';
+import { LMNP, COMMUN } from '../api/_config.js';
 
 const cfg = /** @type {any} */ (LMNP);
 const biens = cfg.biens.filter((b) => b.type === 'bien');
@@ -17,14 +17,16 @@ const ko = (r) => r.filter((x) => !x.ok);
 const LIASSE = { b: { 218: 8895500, 310: 1409600 }, c: { brutFin: 71519400 }, d: { 870: 784100 }, d2031: { benefice: 1409600 } };
 const PLAQ = { 2025: { source: 'plaquette test', b: { 218: 88955, 310: 14096 }, c: { brutFin: 715194 }, d: { 870: 7841 }, d2031: { benefice: 14096 } } };
 
-test('L2 : plaquette de l’année présente et identique → chaque case ok ; écart d’1 € ou plus → bloquant', () => {
+// D70 (Franck 09/12) : la liasse est en euros arrondis ; un écart jusqu'à config/commun.json › arrondiLiasse.euros = arrondi, ok
+const TOL = COMMUN.arrondiLiasse.euros * 100;
+test('L2 : plaquette de l’année présente et identique → chaque case ok ; écart au-delà de l’arrondi → bloquant', () => {
   const r = recouperPlaquette(2025, LIASSE, PLAQ);
   assert.equal(r.length, 5);
   assert.deepEqual(ko(r), []);
   assert.ok(r.every((x) => x.etat === 'ok' && x.bloquant));
-  const faux = recouperPlaquette(2025, { ...LIASSE, b: { ...LIASSE.b, 310: 1409600 + 100 } }, PLAQ);
+  const faux = recouperPlaquette(2025, { ...LIASSE, b: { ...LIASSE.b, 310: 1409600 + TOL + 100 } }, PLAQ);
   assert.deepEqual(ko(faux).map((x) => [x.code, x.case, x.etat, x.bloquant]), [['plaquette_ecart', 'b.310', 'ecart', true]]);
-  assert.deepEqual(ko(recouperPlaquette(2025, { ...LIASSE, b: { ...LIASSE.b, 310: 1409600 + 99 } }, PLAQ)), [], 'cabinet arrondi à l’euro : moins d’1 € = ok');
+  assert.deepEqual(ko(recouperPlaquette(2025, { ...LIASSE, b: { ...LIASSE.b, 310: 1409600 + TOL } }, PLAQ)), [], 'cabinet arrondi à l’euro : écart d’arrondi = ok (D70)');
 });
 
 test('L2 : plaquette absente avant 2026 → « à venir », jamais vert, pas bloquant ; à partir de 2026 → sans objet (D01), relecture de l’expert (D07)', () => {
@@ -44,9 +46,9 @@ test('L2 : plaquette absente avant 2026 → « à venir », jamais vert, pas blo
 test('L2 : case de la plaquette que l’outil ne calcule pas → inconnu (jamais vert) ; écart expliqué dans la config → ok « expliqué »', () => {
   const r = recouperPlaquette(2025, LIASSE, { 2025: { b: { 999: 10 } } });
   assert.deepEqual(r.map((x) => [x.etat, x.ok, x.bloquant]), [['inconnu', false, true]]);
-  const e = recouperPlaquette(2025, { ...LIASSE, b: { 218: 8895500 + 100 } }, { 2025: { b: { 218: 88955 }, ecartsExpliques: { 'b.218': { ecart: 1, raison: 'arrondi du cabinet' } } } });
+  const e = recouperPlaquette(2025, { ...LIASSE, b: { 218: 8895500 + TOL + 100 } }, { 2025: { b: { 218: 88955 }, ecartsExpliques: { 'b.218': { ecart: TOL / 100 + 1, raison: 'écart connu du cabinet' } } } });
   assert.deepEqual(e.map((x) => [x.etat, x.ok]), [['explique', true]]);
-  const mauvais = recouperPlaquette(2025, { ...LIASSE, b: { 218: 8895500 + 200 } }, { 2025: { b: { 218: 88955 }, ecartsExpliques: { 'b.218': { ecart: 1, raison: 'arrondi' } } } });
+  const mauvais = recouperPlaquette(2025, { ...LIASSE, b: { 218: 8895500 + TOL + 300 } }, { 2025: { b: { 218: 88955 }, ecartsExpliques: { 'b.218': { ecart: TOL / 100 + 1, raison: 'écart connu' } } } });
   assert.equal(mauvais[0].ok, false, 'explication d’un autre montant : l’écart reste bloquant');
 });
 

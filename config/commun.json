@@ -232,6 +232,7 @@
    }
   }
  ],
+ "arrondiLiasse": {"note": "D70 (09/12/2026) : comme un expert-comptable, écritures, grand livre et FEC au centime ; liasse 2031/2033 et 2042 C PRO en euros entiers arrondis à l'euro le plus proche (formulaire 2033-A-SD : « Les montants sont arrondis à l'euro le plus proche »). Chaque case est arrondie à part : un total peut s'écarter de quelques euros. Écart de liasse jusqu'à « euros » = égal (arrondi), jamais signalé.", "euros": 5},
  "seuilsEcartN1": {"note": "Écart N/N-1 (DC4, 06/12) : un seul seuil bloquant partout (liasses et feuille de contrôle) : plus de « pourcent » ET au moins « euros » (nouveau ou disparu : les euros seuls). Second niveau « verifier », non bloquant : plus de « verifier.euros » OU plus de « verifier.pourcent ».", "pourcent": 0.2, "euros": 500, "verifier": {"pourcent": 0.2, "euros": 1000}},
  "ecartsExpliques": [
   {"libelle": "Intérêts du prêt LCL (part du studio)", "an": 2025, "ecart": -101575, "cause": "2025 close : la liasse déposée par Fideliance (FEC du 02/12/2026) fait foi ; le registre de l'outil garde l'ancienne saisie. Grand livre 2025 : intérêts LCL 2 119,31 €."},

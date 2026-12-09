@@ -190,3 +190,46 @@ test('M6 : autre année que l’année en cours : la note « ces pages s’ouvre
   const h = vue({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: { an: AN, etapes: [], documents: d } }, ui);
   assert.match(h, /s’ouvrent sur l’année en cours/);
 });
+
+test('D66 : pièces de l’année (liens, statut), FEC plus dit « pas encore édité », comparaison résumée et détail replié', async () => {
+  assert.deepEqual(documentsBilan(AN, {}).absents, [], 'le FEC est produit par Mon QG');
+  const deps = { at: 'j', auj: APRES, ce: { cleCopie: () => 'k', copieLue: async () => ({}), copieGardee: async () => true }, lmnp: { aujourdhuiParis: () => APRES },
+    config: { LMNP: { anneesCloses: {}, biens: [] }, PERSO: {}, CALENDRIER: {} }, chiffres: async () => chOk(), etat: async () => ({}), resume: () => papiersOk,
+    signature: async () => ({ signature: { etat: 'non signée' } }), archives: async () => ({ declarations: [] }) };
+  const b = await etatBilan('lmnp', new URLSearchParams(`an=${AN}`), deps);
+  assert.equal(b.pieces.texte, 'définitives');
+  assert.ok(b.pieces.liens.some((x) => x.id === 'fec' && x.lien === `/api/compta-etat?s=lmnp&an=${AN}&vue=piece&doc=fec`));
+  const enCours = await etatBilan('lmnp', new URLSearchParams(`an=${AN}`), { ...deps, auj: `${AN}-12-09`, lmnp: { aujourdhuiParis: () => `${AN}-12-09` } });
+  assert.equal(enCours.pieces.texte, 'provisoires, jusqu’à fin novembre');
+  const comparaison = { erreurs: [], points: [], fec: { conforme: false, manque: 'SIREN absent' }, comparaison: {
+    fec: { document: 'FEC du cabinet', resume: { egaux: 50, expliques: 2, aExpliquer: 1 }, lignes: [{ compte: '606100', lib: 'EAU', nous: 100, cabinet: 0, ecart: 100, etat: 'a_expliquer' }, { compte: '164100', lib: 'EMPRUNT', nous: 0, cabinet: 500, ecart: -500, etat: 'explique', raison: 'capital pas dans le registre' }] },
+    liasse: { sansDocument: true, message: 'Pas de liasse du cabinet à comparer', lignes: [], resume: {} }, d2042: { resume: { egaux: 3, expliques: 0, aExpliquer: 0 }, lignes: [] } } };
+  const h = vue({ id: 'lmnp' }, { annee: AN, _bilan: { ...b, _comparaison: comparaison } }, ui);
+  assert.match(h, /Pièces de l’année/); assert.match(h, /définitives/);
+  assert.match(h, /href="\/api\/compta-etat\?s=lmnp&amp;an=2040&amp;vue=piece&amp;doc=dossier" download/);
+  assert.match(h, /<li>FEC : 50 égaux, 2 expliqués, 1 à expliquer<\/li>/);
+  assert.match(h, /<li>Liasse : pas de document du cabinet<\/li>/);
+  assert.match(h, /<details><summary>Détail des écarts/); assert.match(h, /capital pas dans le registre/); assert.match(h, /bc-av">à expliquer/);
+  assert.doesNotMatch(h, /pas encore édité/);
+  for (const li of h.match(/<li>[^<]*<\/li>/g) || []) assert.ok(li.replace(/<\/?li>/g, '').split(/\s+/).length <= 10, li);
+  assert.match(vue({ id: 'lmnp' }, { annee: AN, _bilan: b }, ui), /Production des pièces et comparaison/);
+});
+
+// Relecture du lot D66 (G1, M1, M4) : liasse comparée en CENTIMES (affichée en euros), 2042 en euros ; comptes non tenus
+// « non comparé » à part ; grand livre du cabinet comparé ; chaque puce mesurée (10 mots au plus).
+test('G1 : ligne de liasse en centimes affichée en euros (−10 000 € / −10 069 € → écart 69 €) ; 2042 en euros ; non comparés à part', () => {
+  const c = { erreurs: [], points: [], fec: { conforme: true }, comparaison: {
+    fec: { document: 'FEC', resume: { egaux: 50, expliques: 1, aExpliquer: 0, nonCompares: 2 }, lignes: [{ compte: '164100', lib: 'EMPRUNT', nous: 0, cabinet: 500000, ecart: -500000, etat: 'non_compare', raison: 'non comparé (non tenu par le registre) : capital' }] },
+    grandlivre: { document: 'Grand livre après modifs', resume: { egaux: 40, expliques: 2, aExpliquer: 1, nonCompares: 3 }, lignes: [{ compte: '606100', lib: 'EAU', nous: 100, cabinet: 0, ecart: 100, etat: 'a_expliquer' }] },
+    liasse: { document: 'Liasse 2025 corrigée', resume: { egaux: 10, expliques: 0, aExpliquer: 1 }, lignes: [{ case: 'b.310', nous: -1000000, cabinet: -1006900, ecart: 6900, etat: 'a_expliquer', raison: 'x' }] },
+    d2042: { resume: { egaux: 2, expliques: 0, aExpliquer: 1 }, lignes: [{ case: '5GF', nous: 7841, declare: 7718, ecart: 123, etat: 'a_expliquer' }] } } };
+  const h = vue.pieces({ texte: 'définitives', liens: [{ id: 'fec', titre: 'FEC', format: 'x', lien: '/x' }] }, c, ui);
+  const ligne = (/** @type {string} */ cle) => (h.split('<tr>').find((x) => x.includes(`<td>${cle}`)) || '');
+  assert.match(ligne('b.310'), /<td>-10 000,00 €<\/td><td>-10 069,00 €<\/td><td class="bc-rouge">69,00 €<\/td>/);
+  assert.match(ligne('5GF'), /<td>7 841,00 €<\/td><td>7 718,00 €<\/td><td class="bc-rouge">123,00 €<\/td>/, '2042 en euros, pas divisée par 100');
+  assert.match(ligne('164100'), /5 000,00 €/); assert.match(ligne('164100'), /non comparé/); assert.doesNotMatch(ligne('164100'), /bc-rouge|à expliquer/);
+  assert.match(h, /<li>FEC : 50 égaux, 1 expliqués, 2 non comparés<\/li>/);
+  assert.match(h, /<li>Grand livre : 1 à expliquer<details/, 'trop long : le reste replié');
+  assert.match(h, /Grand livre après modifs/);
+  for (const li of h.match(/<li>[^<]*/g) || []) assert.ok(ui.mots(li.slice(4)) <= 10, li);
+});

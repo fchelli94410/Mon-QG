@@ -1,0 +1,82 @@
+{
+  "_note": "D66 (09/12/2026) : plan comptable de la location meublée utilisé par Mon QG pour produire les écritures, le FEC, le grand livre et la balance (api/_lmnp_pieces.js). Modèle : le FEC 2025 du cabinet (tests/donnees/lmnp-fec-2025.txt, numéros et libellés de comptes recopiés). Une ligne du registre sans compte ici = erreur signalée, jamais un compte inventé. Biens : noms courts du registre (colonne Bien).",
+  "source": "FEC 2025 du cabinet (reçu le 02/12/2026), comptes et libellés recopiés ; règles de rattachement : choix de Mon QG à valider par Franck (D66)",
+  "siren": null,
+  "_siren": "SIREN de l'activité de location meublée (avis de situation SIRENE) : à écrire ici pour nommer le FEC « <SIREN>FEC<AAAAMMJJ>.txt » (art. A47 A-1 du LPF). Absent = nom provisoire, dit à l'écran.",
+  "exploitant": { "compte": "108000", "lib": "COMPTE DE L'EXPLOITANT", "_note": "Contrepartie de chaque loyer, dépense et achat : pas de compte bancaire propre à l'activité (comme le cabinet)." },
+  "journaux": { "AN": "A NOUVEAUX", "VT": "VENTES", "AC": "ACHATS", "OD": "OPERATIONS DIVERSES" },
+  "recettes": {
+    "Arles": { "compte": "706100", "lib": "LOYERS ARLES" },
+    "Le Havre": { "compte": "706200", "lib": "LOYERS LE HAVRE" },
+    "Saint-Maurice": { "compte": "706300", "lib": "LOCATION HABITATION PRINCIPALE" },
+    "Montévrain": { "compte": "706400", "lib": "STUDIO MONTEVRAIN" },
+    "Courbevoie": { "compte": "706500", "lib": "COURBEVOIE" }
+  },
+  "charges": {
+    "_note": "Règles lues dans l'ordre, la première qui convient gagne : categorie (exacte), objet (expression, sans accents ni majuscules), bien. Le compte choisi doit donner la même ligne de liasse que le moteur (fecComptes.charges de config/lmnp.json), sinon erreur.",
+    "regles": [
+      { "categorie": "Prêt", "objet": "assurance", "compte": "616110", "lib": "ASSURANCES SUR PRET" },
+      { "categorie": "Prêt", "compte": "661100", "lib": "INTERETS SUR EMPRUNT" },
+      { "objet": "^\\s*cfe\\b|cotisation fonciere", "compte": "635100", "lib": "CFE" },
+      { "categorie": "Impôts", "compte": "635120", "lib": "TAXES  FONCIERES" },
+      { "categorie": "Copropriété", "compte": "614000", "lib": "CHARGES LOCATIVES" },
+      { "categorie": "Énergie", "compte": "606100", "lib": "EAU ELECTRICITE" },
+      { "categorie": "Équipement", "compte": "606300", "lib": "PETIT EQUIP" },
+      { "categorie": "Consommables", "compte": "606300", "lib": "PETIT EQUIP" },
+      { "categorie": "Entretien", "compte": "615200", "lib": "ENTRETIEN IMMOBILIERS" },
+      { "categorie": "Accueil voyageurs", "compte": "615200", "lib": "ENTRETIEN IMMOBILIERS" },
+      { "categorie": "Assurance", "objet": "pr[eê]t|emprunt", "compte": "616110", "lib": "ASSURANCES SUR PRET" },
+      { "categorie": "Assurance", "objet": "pno|non occupant", "compte": "616100", "lib": "ASS PROPRIETAIRE NON OCCUPANT" },
+      { "categorie": "Assurance", "compte": "616120", "lib": "ASSURANCES" },
+      { "categorie": "Gestion", "compte": "622620", "lib": "HONORAIRES GESTION" },
+      { "categorie": "Commissions", "compte": "622620", "lib": "HONORAIRES GESTION" },
+      { "categorie": "Honoraires", "compte": "622600", "lib": "HONORAIRES" },
+      { "categorie": "Internet", "bien": "Courbevoie", "compte": "626100", "lib": "BOX INTERNET COURBEVOIE" },
+      { "categorie": "Internet", "bien": "Arles", "compte": "626200", "lib": "BOX FIBRE ARLES" },
+      { "categorie": "Internet", "bien": "Saint-Maurice", "compte": "626300", "lib": "BOX ST MAURICE" },
+      { "categorie": "Divers", "compte": "658000", "lib": "CHARGES DIV.GEST.COURANTE" }
+    ]
+  },
+  "immobilisations": {
+    "_note": "Catégories du 2033-C (moteur : categorieImmo). compte = immobilisation (achat de l'année), amort = amortissements cumulés (dotation). Bien absent = erreur si le registre en a besoin.",
+    "Terrains": {
+      "Arles": { "compte": "211000", "lib": "TERRAIN ARLES" }, "Le Havre": { "compte": "211100", "lib": "TERRAIN LE HAVRE" },
+      "Courbevoie": { "compte": "211200", "lib": "TERRAIN COURBEVOIE" }, "Montévrain": { "compte": "211300", "lib": "STUDIO MONTEVRAIN" },
+      "Saint-Maurice": { "compte": "211400", "lib": "TERRAIN ST MAURICE" }
+    },
+    "Constructions": {
+      "Arles": { "compte": "213000", "lib": "APPARTEMENT ARLES", "amort": "281300", "amortLib": "AMORT. APPT ARLES" },
+      "Le Havre": { "compte": "213100", "lib": "APPARTEMENT LE HAVRE", "amort": "281310", "amortLib": "AMORT APPT.LE HAVRE" },
+      "Courbevoie": { "compte": "213200", "lib": "APPARTEMENT COURBEVOIE", "amort": "281320", "amortLib": "AMT APPT COURBEVOIE" },
+      "Montévrain": { "compte": "213300", "lib": "STUDIO MONTEVRAIN", "amort": "281330", "amortLib": "AMORT. APPT MONTEVRAIN" },
+      "Saint-Maurice": { "compte": "213400", "lib": "APPARTEMENT ST MAURICE", "amort": "281340", "amortLib": "AMORT APPART ST MAURICE" }
+    },
+    "Agencements": {
+      "Arles": { "compte": "218100", "lib": "AGENCEMENTS ARLES", "amort": "281810", "amortLib": "AMORT. AGENCEMENTS ARLES" },
+      "Le Havre": { "compte": "218110", "lib": "AGENCEMENTS LE HAVRE", "amort": "281811", "amortLib": "AMORT.AGENCEMENTS LE HAVRE" },
+      "Courbevoie": { "compte": "218120", "lib": "AGENCEMENTS COURBEVOIE", "amort": "281812", "amortLib": "AMORT. AGENCEMENTS COURBEVOIE" },
+      "Montévrain": { "compte": "218130", "lib": "AGENCEMENTS MONTEVRAIN", "amort": "281813", "amortLib": "AMORT AGENCEMENTS MONTEVRAIN" },
+      "Saint-Maurice": { "compte": "218140", "lib": "AGENCEMENTS ST MAURICE", "amort": "281814", "amortLib": "AMORT AGENCEMENTS ST MAURICE" }
+    },
+    "Mobilier": {
+      "Arles": { "compte": "218400", "lib": "MOBILIER ARLES", "amort": "281840", "amortLib": "AMORT. MOBILIER ARLES" },
+      "Le Havre": { "compte": "218410", "lib": "MOBILIER LE HAVRE", "amort": "281841", "amortLib": "AMORT. MOBILIER LE HAVRE" },
+      "Courbevoie": { "compte": "218420", "lib": "MOBILIER COURBEVOIE", "amort": "281842", "amortLib": "AMORT. MOBILIER COURBEVOIE" },
+      "Montévrain": { "compte": "218430", "lib": "MOBILIER MONTEVRAIN", "amort": "281843", "amortLib": "AMORT.MOBILIER MONTEVRAIN" }
+    }
+  },
+  "dotations": { "compte": "681120", "lib": "DOTATIONS AUX AMORTISSEMENTS" },
+  "nonTenus": {
+    "_note": "Comptes que le registre ne tient pas : un écart avec le FEC du cabinet sur ces comptes est expliqué par la raison écrite ici (règle de Mon QG, pas un chiffre).",
+    "regles": [
+      { "prefixe": "164", "raison": "Remboursement du capital des emprunts : pas dans le registre (seuls les intérêts y sont)" },
+      { "prefixe": "408", "raison": "Factures non parvenues : le registre passe la dépense à sa date, sans provision" },
+      { "prefixe": "401", "raison": "Fournisseurs : le registre passe chaque dépense directement au compte de l'exploitant" },
+      { "prefixe": "120", "raison": "Affectation du résultat de l'an dernier : faite dans les à-nouveaux (compte de l'exploitant)" },
+      { "prefixe": "108", "raison": "Compte de l'exploitant : contrepartie de tout le reste, il porte la somme des autres écarts" }
+    ]
+  },
+  "ecartsExpliques": {
+    "_note": "Écarts compte par compte entre les écritures de Mon QG et le FEC du cabinet, expliqués après lecture : { \"2025\": { \"606100\": { \"ecart\": écart Mon QG − cabinet en euros, \"raison\": \"…\", \"source\": \"…\" } } }. Vide = tout écart non couvert par nonTenus est « à expliquer »."
+  }
+}

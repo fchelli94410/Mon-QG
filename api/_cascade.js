@@ -8,6 +8,7 @@ import { effetsItem, effetsRelance, OUVERTE } from '../public/dominos.js';
 import { waitUntil } from '@vercel/functions';
 import { syncRappels } from './_rappels.js';
 import { PRENOM } from './_config.js';
+import { sansNotion, COUPEE } from './_coeur/copieNotion.js'; // RET3 (C91) : copie vers Notion coupée = cette porte n'écrit plus
 
 const dayParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 const clip = (s, n = 1900) => String(s || '').slice(0, n);
@@ -94,6 +95,7 @@ export async function appliquer(effets) {
 
 // ---------- modifier une fiche (tâche, rendez-vous, dossier, idée, habitude) ----------
 export async function modifierItem(id, body, { dominos = true } = {}) {
+  if (sansNotion()) return { item: null, effets: [], coupe: COUPEE }; // RET3 : le cœur a déjà fait le changement ; Notion n'est plus copié
   const out = {};
   // 18/11 (chrono) : les attentes ouvertes sont lues PENDANT l'écriture de la fiche (avant : après) quand le changement peut
   // les toucher (fait, date, titre) ; la fiche n'écrit rien dans les attentes, donc la lecture est la même.
@@ -140,6 +142,7 @@ export async function modifierItem(id, body, { dominos = true } = {}) {
 // ---------- modifier une attente (base Relances) ----------
 // action : relance | repondu | recu | clos | retour | date | tard
 export async function changerRelance(id, action, opts = {}) {
+  if (sansNotion()) return { relance: null, effets: [], coupe: COUPEE }; // RET3 : idem pour une attente
   const row = opts.row || await getRelance(id);
   const cur = await withRetry(() => notion('pages/' + row.id));
   const avant = relanceDe(cur);
