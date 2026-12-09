@@ -7,7 +7,7 @@
 // Effacer = la tâche part (Archivé dans Notion), « Annuler » 4 s, pas de confirmation (Q11). Rendu pur (tests sans navigateur) ;
 // les échanges passent par les outils de jour.js (api, action, toast…) : pas d'import circulaire.
 import { esc, ic, pastille, caseRonde, dateLongue, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=13';
-import { brancherBordFiche } from './bord.js?v=1'; // ECR20 point 5 (C80)
+import { brancherBordFiche, transition } from './bord.js?v=1'; // ECR20 point 5 (C80)
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 const heureLisible = (h) => { const [a, b] = String(h).split(':'); return `${Number(a)} h ${b || '00'}`; };
@@ -85,7 +85,7 @@ export function fermerFiche({ focus = true } = {}) {
     [...document.body.children].forEach((x) => { if (x.dataset.inertFiche) { x.inert = false; delete x.dataset.inertFiche; } });
     if (focus && li && li.isConnected && !li.inert) (li.querySelector('.corps') || li).focus?.({ preventScroll: false });
   };
-  if (doux() && document.startViewTransition && sec.classList.contains('page')) document.startViewTransition(finir); else finir();
+  if (doux() && document.startViewTransition && sec.classList.contains('page')) transition(finir); else finir();
 }
 inscrireFiche('tache', fermerFiche, () => ouverte && ouverte.li); // lot 8 : une seule fiche à la fois dans la colonne de droite
 function echap(e) {
@@ -122,7 +122,7 @@ export function ouvrirFiche(li, o) {
     if (!cote) [...document.body.children].forEach((x) => { if (x !== sec && !x.inert && !['toast', 'feuille', 'fond', 'raisons'].includes(x.id)) { x.inert = true; x.dataset.inertFiche = '1'; } });
     sec.querySelector('#fiche-titre')?.focus({ preventScroll: true }); // après l'ajout dans la page (la transition l'appelle plus tard)
   };
-  if (doux() && document.startViewTransition && !cote) document.startViewTransition(montrer); else montrer();
+  if (doux() && document.startViewTransition && !cote) transition(montrer); else montrer();
   document.addEventListener('keydown', echap, true);
   sec.querySelector('#fiche-titre')?.focus({ preventScroll: true });
   if (horsligne()) return;

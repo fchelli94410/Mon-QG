@@ -9,7 +9,7 @@
 // puis les raisons MES1. Reçu = action relance_reponse (recu() côté serveur, puis _cascade.changerRelance) ; jamais rien
 // d'effacé. Même page que la fiche d'une tâche (public/fiche.js) : téléphone = page entière, dès 1000 px = colonne de droite.
 import { esc, ic, pastille, dateLongue, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=13';
-import { brancherBordFiche } from './bord.js?v=1'; // ECR20 point 5 (C80)
+import { brancherBordFiche, transition } from './bord.js?v=1'; // ECR20 point 5 (C80)
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 const utc = (j) => Date.UTC(Number(j.slice(0, 4)), Number(j.slice(5, 7)) - 1, Number(j.slice(8, 10)));
@@ -130,7 +130,7 @@ export function fermerAttente({ focus = true } = {}) {
     [...document.body.children].forEach((x) => { if (x.dataset.inertFiche) { x.inert = false; delete x.dataset.inertFiche; } });
     if (focus && li && li.isConnected && !li.inert) (li.querySelector('.corps') || li).focus?.({ preventScroll: false });
   };
-  if (doux() && document.startViewTransition && sec.classList.contains('page')) document.startViewTransition(finir); else finir();
+  if (doux() && document.startViewTransition && sec.classList.contains('page')) transition(finir); else finir();
 }
 function echap(e) { if (e.key === 'Escape' && ouverte) { e.preventDefault(); fermerAttente(); } }
 inscrireFiche('attente', fermerAttente, () => ouverte && ouverte.li); // lot 8 : une seule fiche à la fois dans la colonne de droite
@@ -170,7 +170,7 @@ export function ouvrirAttente(li, o) {
     if (!cote) [...document.body.children].forEach((x) => { if (x !== sec && !x.inert && !['toast', 'feuille', 'fond', 'raisons'].includes(x.id)) { x.inert = true; x.dataset.inertFiche = '1'; } });
     sec.querySelector('#fiche-titre')?.focus({ preventScroll: true });
   };
-  if (doux() && document.startViewTransition && !cote) document.startViewTransition(montrer); else montrer();
+  if (doux() && document.startViewTransition && !cote) transition(montrer); else montrer();
   document.addEventListener('keydown', echap, true);
   if (typeof navigator !== 'undefined' && navigator.onLine === false) { etat.f = { introuvable: true, message: 'Pas de réseau : la fiche s’ouvrira au retour du réseau.' }; rendre(); return; }
   relire();

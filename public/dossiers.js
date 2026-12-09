@@ -10,7 +10,7 @@
 // Les données viennent du cœur (fiches qg_etat « fiche:* », jamais Notion). Illisible : « ? » et le message, jamais un faux 0.
 // Rendu pur pour les tests (pageDossiers4, pageDossier, sousLigneDossier) ; les échanges passent par les outils de jour.js.
 import { esc, ic, chiffre, ligneTache, alertesDe, luLeTexte, brancherAccueil, cocher, decocher, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=13';
-import { brancherBordFiche } from './bord.js?v=1'; // ECR20 point 5 (C80)
+import { brancherBordFiche, transition } from './bord.js?v=1'; // ECR20 point 5 (C80)
 import { basculerCarte, agirCarte, fermerCarte } from './carte.js?v=4';
 import { ouvrirFiche } from './fiche.js?v=5';
 import { motFin } from './jour-plus.js?v=4';
@@ -136,7 +136,7 @@ export function fermerDossier({ focus = true } = {}) {
     [...document.body.children].forEach((x) => { if (x.dataset.inertDossier) { x.inert = false; delete x.dataset.inertDossier; } });
     if (focus && depuis && depuis.isConnected) depuis.focus?.({ preventScroll: false });
   };
-  if (doux() && document.startViewTransition && sec.classList.contains('page')) document.startViewTransition(finir); else finir();
+  if (doux() && document.startViewTransition && sec.classList.contains('page')) transition(finir); else finir();
 }
 function echap(e) {
   const feuille = document.querySelector('#feuille');
@@ -182,7 +182,7 @@ export function ouvrirDossier(id, depuis, o) {
     if (!cote) [...document.body.children].forEach((x) => { if (x !== sec && !x.inert && !['toast', 'feuille', 'fond', 'raisons'].includes(x.id)) { x.inert = true; x.dataset.inertDossier = '1'; } });
     sec.querySelector('#dossier-titre')?.focus({ preventScroll: true });
   };
-  if (doux() && document.startViewTransition && !cote) document.startViewTransition(montrer); else montrer();
+  if (doux() && document.startViewTransition && !cote) transition(montrer); else montrer();
   document.addEventListener('keydown', echap, true);
   if (!ouvrirDossier.retour) { document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#contenu [data-retour]')) fermerDossier({ focus: false }); }, true); ouvrirDossier.retour = true; } // ordinateur : quitter la page ferme la colonne
   lire().catch((e) => {

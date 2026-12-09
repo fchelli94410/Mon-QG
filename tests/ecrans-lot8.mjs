@@ -406,6 +406,36 @@ try {
     verifier(!(await ou(pg)).accueil && lus.length >= 1, `C80 M2 375 px : hors de la bande, glisser le bandeau change toujours de semaine (${lus.length} lecture)`);
     verifier(!err.length, `C80 bord : aucune erreur JavaScript ${err.join(' | ')}`);
     await cx.close();
+    {
+      // 2e relecture C80 (M1) : vrai téléphone émulé (isMobile : la page déborde = elle dézoome). Pendant le geste, le + ne bouge pas
+      // et innerHeight ne change pas (avant : 812 → 1 029 px, le + sortait de l'écran) ; fermer une tâche ouverte par-dessus un dossier
+      // ne laisse remonter aucun « Transition was aborted »
+      await nouveauMonde();
+      const m = await b.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3, locale: 'fr-FR', timezoneId: 'Europe/Paris' });
+      await m.addInitScript(() => { window.__rejets = []; addEventListener('unhandledrejection', (e) => window.__rejets.push(String(e.reason && (e.reason.message || e.reason)))); });
+      const mp = await m.newPage(); const merr = []; mp.on('pageerror', (e) => merr.push(e.message));
+      await mp.route('**/api/tri', (r) => r.fulfill({ status: 200, body: '{}' }));
+      const erreurs = []; await mp.route('**/api/**op=erreur**', (r) => { erreurs.push(r.request().postData() || ''); r.fulfill({ status: 200, body: '{}' }); });
+      await aller(mp, 'faire');
+      const mesure = () => mp.evaluate(() => { const r = document.querySelector('#contenu .a4 .plus').getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), h: innerHeight, w: innerWidth }; });
+      const avant = await mesure(); let pendant = null;
+      await toucher(m, mp, 6, 116, 300, async () => { pendant = await mesure(); });
+      verifier(pendant && pendant.x === avant.x && pendant.y === avant.y && pendant.h === avant.h && pendant.w === avant.w, `C80 M1 téléphone émulé (isMobile) : pendant le geste, le + ne bouge pas et innerHeight ne change pas (${JSON.stringify(avant)} → ${JSON.stringify(pendant)})`);
+      verifier(await mp.evaluate(() => !document.documentElement.style.overflowX && !document.body.style.overflowX && !document.getElementById('contenu').style.left), 'C80 M1 téléphone émulé : débordement rendu et page remise en place après le geste');
+      await toucher(m, mp, 6, 300, 300);
+      verifier((await ou(mp)).accueil, 'C80 M1 téléphone émulé : le retour par le bord marche toujours');
+      await aller(mp, 'projets');
+      await ouvrirFiche(mp, 'dossier');
+      await mp.click('.dos4 .tache[data-id="t1"] .corps'); await mp.waitForTimeout(350);
+      await mp.click('.dos4 .tache.ouverte [data-p="fiche"]'); await mp.waitForSelector('.fiche4:not(.dos4) [data-fait]', { timeout: 8000 }); await mp.waitForTimeout(500);
+      await mp.click('.fiche4:not(.dos4) [data-fermer]'); await mp.waitForTimeout(600);
+      await mp.click('.dos4 [data-fermer]').catch(() => {}); await mp.waitForTimeout(600);
+      const rejets = await mp.evaluate(() => window.__rejets);
+      const trans = [...rejets, ...merr, ...erreurs].filter((x) => /Transition/i.test(x));
+      verifier(!trans.length, `C80 F12 téléphone : fermer une tâche ouverte par-dessus un dossier ne laisse remonter aucune erreur de transition (${trans.join(' | ')})`);
+      verifier(!merr.length, `C80 téléphone émulé : aucune erreur JavaScript ${merr.join(' | ')}`);
+      await m.close();
+    }
     await nouveauMonde();
     const r = await telephone(true);
     await aller(r.pg, 'faire');

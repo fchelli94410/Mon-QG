@@ -7,7 +7,7 @@
 // Téléphone : page entière par-dessus l'accueil ; dès 1000 px : colonne de droite (ECR19). Échap ferme, le focus revient.
 // Rendu pur pour les tests (pageQuestion) ; les échanges passent par les outils de jour.js.
 import { esc, ic, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=13';
-import { brancherBordFiche } from './bord.js?v=1'; // ECR20 point 5 (C80)
+import { brancherBordFiche, transition } from './bord.js?v=1'; // ECR20 point 5 (C80)
 
 const ICONES = {
   personne: '<circle cx="12" cy="8.5" r="3.75"/><path d="M5 19.5c1.2-3.3 3.8-5 7-5s5.8 1.7 7 5"/>',
@@ -60,7 +60,7 @@ export function fermerQuestion({ focus = true } = {}) {
     [...document.body.children].forEach((x) => { if (x.dataset.inertQuestion) { x.inert = false; delete x.dataset.inertQuestion; } });
     if (focus && depuis && depuis.isConnected) depuis.focus?.({ preventScroll: false });
   };
-  if (doux() && document.startViewTransition && sec.classList.contains('page')) document.startViewTransition(finir); else finir();
+  if (doux() && document.startViewTransition && sec.classList.contains('page')) transition(finir); else finir();
 }
 function echap(e) { if (e.key === 'Escape' && ouverte) { e.preventDefault(); fermerQuestion(); } }
 inscrireFiche('question', fermerQuestion); // lot 8 : une seule fiche à la fois dans la colonne de droite
@@ -87,7 +87,7 @@ export function ouvrirQuestion(d, depuis, o) {
     if (!cote) [...document.body.children].forEach((x) => { if (x !== sec && !x.inert && !['toast', 'feuille', 'fond', 'raisons'].includes(x.id)) { x.inert = true; x.dataset.inertQuestion = '1'; } });
     sec.querySelector('#question-titre')?.focus({ preventScroll: true });
   };
-  if (doux() && document.startViewTransition && !cote) document.startViewTransition(montrer); else montrer();
+  if (doux() && document.startViewTransition && !cote) transition(montrer); else montrer();
   document.addEventListener('keydown', echap, true);
   sec.querySelectorAll('[data-fermer]').forEach((b) => { b.onclick = () => fermerQuestion(); });
   // MAI1 : le mail s'ouvre dans l'appli Outlook (jamais Outlook web) par l'outil de jour.js ; un document s'ouvre tel quel

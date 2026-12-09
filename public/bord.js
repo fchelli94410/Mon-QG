@@ -15,6 +15,13 @@ export const finBord = ({ dx, dy = 0, largeur }) => Number.isFinite(dx) && dx > 
 // pendant qu'un champ de texte a le focus (clavier ouvert), ne lance jamais le retour.
 const SAISIE = 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, select, [contenteditable]:not([contenteditable=false]), .rp-modif, .idees7.en-revue';
 const champ = (el) => !!(el && el.closest && el.closest(SAISIE));
+/** Transition de vue sans rejet perdu : fermer une fiche par-dessus une autre peut l'interrompre (« Transition was aborted
+ *  because of invalid state ») ; la page est quand même mise à jour, l'erreur ne doit pas remonter jusqu'à op=erreur. */
+export const transition = (maj) => {
+  const t = document.startViewTransition(maj);
+  for (const p of [t && t.ready, t && t.finished, t && t.updateCallbackDone]) if (p && typeof p.catch === 'function') p.catch(() => {});
+  return t;
+};
 /** Le doigt part-il d'une zone de saisie, ou un champ de texte a-t-il le focus ? */
 export const dansSaisie = (cible) => champ(cible) || (typeof document !== 'undefined' && champ(document.activeElement));
 
@@ -39,15 +46,23 @@ export function brancherBordFiche(sec, fermer, doux) {
   bord.addEventListener('pointercancel', remettre);
 }
 
+// 2e relecture C80 (M1) : la page qui glisse vers la droite déborde ; sur un téléphone, ce débordement agrandit la page et la
+// fait dézoomer (innerHeight 812 → 1 029 px, le + sort de l'écran). Pendant le geste seulement, html et body coupent le
+// débordement horizontal : overflow-x: clip (Safari iOS 16+, ne crée pas de zone de défilement), sinon hidden (Safari plus ancien).
+const coupe = (el, oui) => { if (!oui) { el.style.overflowX = ''; return; } el.style.overflowX = 'clip'; if (el.style.overflowX !== 'clip') el.style.overflowX = 'hidden'; };
+/** Coupe (ou rend) le débordement horizontal de la page pendant le geste du bord. */
+export const couperDebord = (oui) => { if (typeof document !== 'undefined') for (const el of [document.documentElement, document.body]) if (el) coupe(el, oui); };
+
 /** Pages : un doigt posé dans la bande puis glissé vers la droite fait comme la flèche retour (événements tactiles seulement). */
 export function brancherBordPage({ actif, retour, doux, suivre = () => {} }) {
   let g = null;
-  const finir = () => { g = null; suivre(0); };
+  const finir = () => { g = null; suivre(0); couperDebord(false); };
   document.addEventListener('touchstart', (e) => {
     g = null;
     const t = e.touches[0];
     if (e.touches.length !== 1 || !t || !departBord({ x: t.clientX, type: 'touch', doux: doux() }) || dansSaisie(e.target) || !actif()) return;
     g = { x0: t.clientX, y0: t.clientY, dx: 0, dy: 0 };
+    couperDebord(true);
   }, { passive: true });
   document.addEventListener('touchmove', (e) => {
     const t = e.touches[0];
