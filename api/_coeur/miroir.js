@@ -2,6 +2,9 @@
 // Tant que l'ancienne appli, l'oral et les robots lisent Notion, chaque changement fait dans le cœur y est recopié,
 // avec les mêmes « dominos » que l'ancienne appli (ex. tâche d'un mail cochée = le mail est rangé).
 // Une copie qui échoue ne bloque jamais l'écran : elle est signalée dans les journaux et la synchro rattrape.
+// RET3 (G54, C91) : copie COUPÉE par défaut (api/_coeur/copieNotion.js) : chaque fonction rend null sans lire ni écrire Notion ;
+// le commentaire reste noté dans l'historique de la fiche du dossier (cœur). Les idées naissent dans le cœur (fiches.js).
+import { sansNotion, lectureCoeur } from './copieNotion.js';
 
 const prudent = async (fn) => { try { return await fn(); } catch (e) { console.warn('copie Notion :', e.message); return null; } };
 const parisJour = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
@@ -18,10 +21,12 @@ async function creerFiche(type, t) {
 // C78 (09/12) : une idée dictée (« Idée : … ») devient une fiche « Idée » de la base « Liste », celle que lit la revue
 // des idées (IDE1, notion.js lireIdees). Renvoie la page créée ({ id, … }) ou null si Notion ne répond pas.
 export async function creerIdee(t) {
+  if (lectureCoeur()) return t && t.titre ? (await import('./fiches.js')).creerIdee({ titre: t.titre, detail: t.detail || null }) : null; // RET3 : idée gardée dans le cœur
   return t && t.titre ? creerFiche('Idée', { titre: t.titre, detail: t.detail || null }) : null;
 }
 
 export async function copierTache(t, quoi) {
+  if (sansNotion()) return null;
   // nouvelle tâche du nouvel écran ou de l'oral : créée aussi dans Notion (l'ancienne appli la voit)
   if (t && quoi === 'creee' && !t.notion_id) return creerFiche('Tâche', t);
   if (!t || !t.notion_id) return null;
@@ -36,7 +41,7 @@ export async function copierTache(t, quoi) {
 }
 
 export async function copierRelance(r, quoi) {
-  if (!r) return null;
+  if (!r || sansNotion()) return null;
   if (quoi === 'creee') {
     if (r.notion_id) return null;
     const { creerRelance } = await import('../_relances.js');
@@ -53,7 +58,7 @@ export async function copierRelance(r, quoi) {
 export async function copierCommentaire(table, el, texte, jourCourt, { ficheId = null } = {}) {
   const ligne = `${jourCourt} : ${texte}`;
   if (!el) return { fiche: null };
-  if (el.notion_id) {
+  if (el.notion_id && !sansNotion()) {
     if (table === 'qg_taches') {
       const { notion, withRetry } = await import('../_lib.js');
       await prudent(() => withRetry(() => notion(`blocks/${el.notion_id}/children`, 'PATCH', { children: [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: ligne.slice(0, 1900) } }] } }] })));
@@ -72,7 +77,7 @@ export async function copierCommentaire(table, el, texte, jourCourt, { ficheId =
 export async function ficheDe(table, el, ficheId = null) {
   if (ficheId) return ficheId;
   if (el && el.dossier_id && /^[0-9a-f-]{32,36}$/i.test(el.dossier_id)) return el.dossier_id;
-  if (!el || !el.notion_id) return null;
+  if (!el || !el.notion_id || sansNotion()) return null; // RET3 : jamais de lecture Notion pour trouver la fiche
   const { notion, withRetry, toItem } = await import('../_lib.js');
   const page = await withRetry(() => notion('pages/' + el.notion_id));
   if (table === 'qg_taches') return toItem(page).parent || null;
@@ -100,7 +105,7 @@ async function noterSurFiche(table, el, texte, ficheId) {
 
 // 03/12 : rattachement au dossier recopié dans Notion (tâche : « Projet parent » ; attente : texte « Projet »)
 export async function copierDossier(table, el, dossierId, titre) {
-  if (!el || !el.notion_id || !dossierId) return null;
+  if (!el || !el.notion_id || !dossierId || sansNotion()) return null;
   const { notion, withRetry } = await import('../_lib.js');
   const props = table === 'qg_taches'
     ? { 'Projet parent': { relation: [{ id: dossierId }] } }
