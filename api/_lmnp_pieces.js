@@ -323,7 +323,7 @@ const nommer = (/** @type {{ lib: string, montant: number }[]} */ L) => L.map((x
 
 /** D74 : année close : case de la liasse 2033-B dont l'écart est exactement (à 5 € près, D70) la somme des écarts des comptes du FEC
  * de la même ligne, tous expliqués par le rapprochement = expliquée ; case du bilan que le registre ne calcule pas = non comparée.
- * Comptes → lignes : 7 → 218 (et 232) ; 6 → reglesLigne (661 → 294, 63 → 244, 6 → 242) ; 681 → 254. Totaux : 264, 270, 310, 318 (39 C jamais : dépend du plafond d'amortissement).
+ * Comptes → lignes : 7 → 218 (et 232) ; 6 → reglesLigne (661 → 294, 63 → 244, 6 → 242) ; 681 → 254. Totaux : 264, 270, 310, 318 ; 2033-C brut fin = comptes 20-21 ; 39 C seulement via b.318 (D83).
  * @param {any} li comparaison de la liasse @param {any} fec comparaison du FEC @param {{ prefixe: string, ligne: number }[]} reglesLigne */
 export function expliquerLiasseParFEC(li, fec, reglesLigne = []) {
   if (!li || !Array.isArray(li.lignes) || !fec || !Array.isArray(fec.lignes)) return li;
@@ -336,18 +336,27 @@ export function expliquerLiasseParFEC(li, fec, reglesLigne = []) {
     par[n] = par[n] || { ecart: 0, ok: true }; par[n].ecart += sens * l.ecart; if (l.etat !== 'explique') par[n].ok = false;
   }
   const g = (/** @type {number} */ n) => par[n] || { ecart: 0, ok: true };
-  const charges = [242, 244, 254, 294].map(g), prod = g(218);
-  const tot = { ecart: charges.reduce((s, x) => s + x.ecart, 0), ok: charges.every((x) => x.ok) };
-  const res = { ecart: prod.ecart - tot.ecart, ok: prod.ok && tot.ok };
-  const attendu = /** @type {Record<string, { ecart: number, ok: boolean }>} */ ({ 'b.218': prod, 'b.232': prod, 'b.242': g(242), 'b.244': g(244), 'b.254': g(254), 'b.294': g(294), 'b.264': tot, 'b.270': res, 'b.310': res,
-    'b.318': { ecart: -res.ecart, ok: res.ok } }); // 39 C : jamais expliqué ainsi (son écart dépend aussi du plafond d'amortissement, non lu ici)
+  // D83 : 264 = charges d'exploitation (242 à 262, sans les intérêts 294) ; 270 = produits − 264 ; 310 = produits − toutes les charges
+  const somme = (/** @type {{ ecart: number, ok: boolean }[]} */ L) => ({ ecart: L.reduce((t, x) => t + x.ecart, 0), ok: L.every((x) => x.ok) });
+  const prod = g(218), expl = somme([242, 244, 254].map(g)), tot = somme([expl, g(294)]);
+  const res270 = { ecart: prod.ecart - expl.ecart, ok: prod.ok && expl.ok }, res = { ecart: prod.ecart - tot.ecart, ok: prod.ok && tot.ok };
+  // D83 : immobilisations brutes de fin (2033-C) = somme des écarts expliqués des comptes 20 et 21 du FEC
+  const immo = fec.lignes.filter((/** @type {any} */ l) => /^2[01]/.test(String(l.compte)) && l.ecart);
+  const attendu = /** @type {Record<string, { ecart: number, ok: boolean, raison?: string }>} */ ({ 'b.218': prod, 'b.232': prod, 'b.242': g(242), 'b.244': g(244), 'b.254': g(254), 'b.294': g(294), 'b.264': expl, 'b.270': res270, 'b.310': res,
+    'b.318': { ecart: -res.ecart, ok: res.ok }, 'c.brutFin': { ecart: immo.reduce((t, l) => t + l.ecart, 0), ok: immo.every((l) => l.etat === 'explique'), raison: 'même écart que les immobilisations (comptes 20-21) du FEC, toutes expliquées par le rapprochement ligne à ligne (version du cabinet retenue, année close)' } });
   const tol = TOL_EUROS * 100;
+  // D83 : 39 C (amortissements reportés de l'année C, cumul H) : expliqué seulement si la réintégration (b.318) est égale ou expliquée
+  // avec le même écart (plafond d'amortissement non atteint : reporté = déficit réintégré), et H seulement avec le même écart que C
+  const caseLi = (/** @type {string} */ c) => li.lignes.find((/** @type {any} */ x) => x.case === c);
+  const r318 = caseLi('b.318'), ok318 = !!r318 && (r318.etat === 'egal' || (r318.ecart != null && attendu['b.318'].ok && Math.abs(r318.ecart - attendu['b.318'].ecart) <= tol));
+  const e318 = r318 ? (r318.etat === 'egal' ? 0 : r318.ecart) : null;
+  if (ok318 && e318 != null) { attendu['e39C.C'] = { ecart: e318, ok: true, raison: 'même écart que la réintégration du déficit (2033-B case 318, art. 39 C), elle-même égale ou expliquée' }; const cC = caseLi('e39C.C'); if (cC && Math.abs((cC.ecart || 0) - e318) <= tol) attendu['e39C.H'] = { ecart: cC.ecart || 0, ok: true, raison: 'cumul : même écart que les amortissements reportés de l’année (39 C, colonne C)' }; }
   const lignes = li.lignes.map((/** @type {any} */ l) => {
     if (l.etat !== 'a_expliquer') return l;
     if (l.nous == null && /^a\./.test(String(l.case))) return { ...l, etat: 'non_compare', raison: `${l.case} : case du bilan 2033-A que le registre ne calcule pas (bilan repris du cabinet)` };
     if (l.nous === null && !l.ecart) return { ...l, etat: 'non_compare', raison: `${l.case} : case que le registre ne calcule pas (version du cabinet retenue, année close)` }; // D80
     const a = attendu[l.case];
-    if (a && a.ok && a.ecart && typeof l.ecart === 'number' && Math.abs(l.ecart - a.ecart) <= tol) return { ...l, etat: 'explique', raison: `même écart que les comptes du FEC rapprochés ligne à ligne (version validée du cabinet retenue, année close)` };
+    if (a && a.ok && a.ecart && typeof l.ecart === 'number' && Math.abs(l.ecart - a.ecart) <= tol) return { ...l, etat: 'explique', raison: a.raison || `même écart que les comptes du FEC rapprochés ligne à ligne (version validée du cabinet retenue, année close)` };
     return l;
   });
   const n = (/** @type {string} */ e) => lignes.filter((/** @type {any} */ x) => x.etat === e).length;
