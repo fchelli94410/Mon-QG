@@ -141,6 +141,8 @@ export const noter = (f, jour, texte) => ({ ...f, histo: [jjmm(jour) + ' ' + tex
 
 // ---------- Lecture des fiches ----------
 export function versDossier(page) {
+  // F2 (2e relecture RET3) : fiche absente (page() du cœur rend null, jamais relue dans Notion) = erreur claire, pas « Cannot read properties of null »
+  if (!page) throw Object.assign(new Error('Fiche du dossier introuvable dans Mon QG'), { status: 404 });
   const p = page.properties || {};
   const d = (k) => (p[k] && p[k].date && p[k].date.start) || null;
   return {
@@ -157,6 +159,8 @@ export async function dossiersOuverts({ archives = false } = {}) {
   // 04/12 : fiches lues dans le cœur ; Notion seulement si la base n'est pas branchée ou ne répond pas
   const duCoeur = await F.liste({ archives }).catch((e) => { console.warn('fiches du cœur', e.message); return null; });
   if (duCoeur) return duCoeur.map(versDossier);
+  // RET3 (C91) : copie Notion coupée = pas de repli sur Notion (une copie périmée passerait pour la vérité)
+  if ((await import('./_coeur/copieNotion.js')).lectureCoeur()) throw new Error('Fiches des dossiers illisibles dans Mon QG');
   const { dataSource } = config();
   const out = [];
   let cursor, n = 0;
