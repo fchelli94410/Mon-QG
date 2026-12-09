@@ -30,5 +30,9 @@
   "nOubliePas": true,
   "_note_alias": "DOS5 : jusqu’à ce jour compris, Claude peut encore appeler l’outil « mes_projets » et le champ « projet » (api/_outils_noms.js).",
   "finAliasOutils": "2027-01-10"
+ },
+ "notion": {
+  "_note": "RET3 (G54, C91) : copie des tâches, attentes, fiches et idées vers Notion. false = coupée (par défaut : le cœur est la seule vérité) ; true = réglage de secours qui la rallume (api/_coeur/copieNotion.js). Le Journal Mon QG n'est pas concerné.",
+  "copie": false
  }
 }

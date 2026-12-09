@@ -17,7 +17,7 @@ Mon QG est l'assistant personnel de Franck : suivi de ses tâches / rendez-vous 
 | Serveur | Fonctions Vercel (Node, ES modules) | `api/` |
 | Routage | `vercel.json` : réécrit `/api/lmnp`, `/api/fci`… vers `/api/home?op=…` (une seule fonction pour limiter le nombre de fonctions) | `vercel.json`, `api/home.js` |
 | Données « vérité » | Supabase (Postgres) = le « cœur » (tâches, relances, questions, dossiers) ; mémoire totale (mails, discussions) | `api/_coeur/`, `api/_souvenirs.js`, `docs/schema-coeur.sql` |
-| Copie / ancien système | Notion (base « Planning par date », Relances, Journal, Apprend) : recopiée depuis le cœur | `api/_coeur/miroir.js`, `api/_lib.js` |
+| Copie / ancien système | Notion : depuis RET3 (C91), plus aucune copie de l'organisation (bases « Planning par date » et Relances ni lues ni écrites, réglage `config/organisation.json` › `notion.copie` = false ; secours `true`) ; le Journal Mon QG reste dans Notion (sa propre source) ; la compta lit encore Relances | `api/_coeur/copieNotion.js`, `api/_coeur/miroir.js`, `api/_lib.js` |
 | Documents | OneDrive via Microsoft Graph (lecture, rangement, dépôt) | `api/_ms.js`, `api/_jsonsur.js`, `api/_pj.js` |
 | Mails / agenda | Outlook via Microsoft Graph (abonnement « direct », brouillons, agenda) | `api/_tri.js` (passage), `api/_tri_boite.js` (connexion, dossiers Outlook), `api/_tri_envois.js` (suivi des envois), `api/_direct.js`, `api/_ms.js` |
 | IA | Claude (API et abonnement via GitHub Actions), Gemini (gratuit : résumés, tri) | `api/_resume.js`, `api/_secours.js` |
@@ -174,7 +174,7 @@ Corrigés aujourd'hui : (1) changement d'année avec cache de 5 min ; (2) lectur
 4. **Règles fragiles** : datation par nom de fichier, mots-clés par regex, `MARGE_JOURS = 7`, dossiers « archive » ignorés, profondeur 5 : un fichier mal nommé ou rangé en archive devient « manque » ou « à classer ».
 5. **Erreurs avalées restantes** : `.catch(() => null)` sur les onglets du registre (« Les chiffres ») et sur le suivi des automatismes ; échec de l'index mémoire ignoré (signalé maintenant dans l'alerte, mais la case reste rouge).
 6. **Une grosse fonction `home.js`** (routeur unique de ~800 lignes) et `_lmnp.js` (~1 080 lignes) : difficiles à tester par morceaux.
-7. **Deux systèmes en parallèle** (Notion + cœur Supabase) pendant la transition : risque de divergence tant que le miroir existe.
+7. **Deux systèmes en parallèle** (Notion + cœur Supabase) : fini pour l'organisation depuis RET3 (C91, copie coupée par défaut) ; restent le Journal (Notion) et les lectures de Relances par la compta.
 8. **Sécurité** : mot de passe d'appli unique ; clés dans Vercel (bien) ; jetons OneDrive côté serveur. À revoir : limitation des tentatives de connexion (**À CONFIRMER**).
 
 ## 11. Conventions de travail (pour toute évolution)

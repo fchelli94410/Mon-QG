@@ -3,7 +3,7 @@ import {
   config, notion, toItem, toProperties, assurerNoublie, withRetry, DOMAINS, modifierItem, REGLES, waitUntil, syncRappels, jetonServeur, getMsEvents,
   memoireActive, synchroniser, dernieresDiscussions, dossiersRapides, journalRapide, dossiersOuverts, sommaire, Fiches, QG, verdictTache, tacheCreee,
   tacheModifiee, questionsOuvertes, repondreQuestion, demandesPourClaude, demandeFaite, TZ, dayParis, txt, sel, num, CASE_NAMES, allItems, norm,
-  contexteRdv, avertirSources, ECHEANCE_PARAM, avecEcheance, MAIL_PARAM, avecMail, parisDate, findProject, journalDs, rdvParTitre, rdvOutlookFait
+  contexteRdv, avertirSources, ECHEANCE_PARAM, avecEcheance, MAIL_PARAM, avecMail, parisDate, findProject, journalDs, rdvParTitre, rdvOutlookFait, sansNotion
 } from './_outils_aides.js';
 import { echeances } from './_calendrier.js';
 import { CALENDRIER, PERSO, PRENOM } from './_config.js';
@@ -235,7 +235,7 @@ export const OUTILS = [
       const verdict = a.forcer || a.type === 'Agenda' ? null : await verdictTache(a.titre);
       if (verdict && verdict.verdict === 'meme') return { ...rdvNote, cree: false, deja: true, raison: `Cette tâche existe déjà : ne la recrée pas. Pour la déplacer ou la cocher, modifier_tache avec son id. Dis à ${PRENOM} : « Déjà dans ta liste. »`, existante: verdict.proche };
       if (verdict && verdict.verdict === 'doute') return { ...rdvNote, cree: false, doublon_possible: true, raison: `Tâche proche déjà ouverte. Pose UNE question Oui/Non à ${PRENOM} : « C’est la même que « … » ? ». Oui = ne recrée pas. Non = renvoie avec forcer=true.`, proches: [verdict.proche] };
-      if (!a.forcer && !verdict) {
+      if (!a.forcer && !verdict && !(QG.actif() && sansNotion())) { // RET3 : copie Notion coupée = jamais de liste Notion relue
         // anti-doublon : une tâche ouverte avec 2 mots-clés en commun, ou un titre inclus dans l’autre
         const mots = (t) => norm(t).split(/[^a-z0-9]+/).filter((m) => m.length > 3);
         const mien = mots(a.titre);
@@ -254,7 +254,7 @@ export const OUTILS = [
       if (a.duree_min) input.duration = a.duree_min;
       input.detail = a.detail;
       if (a.noublie) input.noublie = a.noublie;
-      await assurerNoublie();
+      if (!sansNotion()) await assurerNoublie(); // RET3 : colonnes de la base Notion plus jamais lues
       let projetTrouve = null;
       const dansDossier = a.dans_dossier || a.projet; // DOS5 : « projet » = ancien nom du champ, encore accepté
       if (dansDossier) {
@@ -268,12 +268,14 @@ export const OUTILS = [
         ...(a.detail ? { children: [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: String(a.detail).slice(0, 1900) } }] } }] } : {})
       }));
       // 03/12 phase 2 : la tâche naît dans le cœur (rattachée à son dossier) ; Notion ne reçoit qu'une copie
-      if (input.type !== 'Agenda' && QG.actif()) {
+      // RET3 (C91) : copie coupée = un « Agenda » sans heure naît aussi dans le cœur (Notion n'est plus lu par personne)
+      if ((input.type !== 'Agenda' || sansNotion()) && QG.actif()) {
         const d = a.date ? parisDate(a.date) : null;
         const n = await QG.creerTache({ noublie: a.noublie || null, titre: a.titre, detail: a.detail, date: d ? d.slice(0, 10) : null, heure: d && d.length > 10 ? d.slice(11, 16) : null, dossier_id: input.parent || null });
         if (!n.cree) return { cree: false, deja: true, raison: `Cette tâche existe déjà : ne la recrée pas. Dis à ${PRENOM} : « Déjà dans ta liste. »`, existante: QG.courteTache(n.tache) };
         let copie = null;
-        try { const it = toItem(await pageNotion()); await QG.lierNotion('qg_taches', n.tache.id, it.id); copie = it; }
+        if (sansNotion()) copie = { url: null }; // RET3 : pas de copie Notion, champ lien gardé (vide)
+        else try { const it = toItem(await pageNotion()); await QG.lierNotion('qg_taches', n.tache.id, it.id); copie = it; }
         catch (e) { console.warn('copie Notion de la tâche :', e.message); }
         if (d && d.length > 10) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
         return avecMail(a, await avecEcheance(a, n.tache.date, { cree: true, id: n.tache.id, titre: n.tache.titre, date: d, domaine: a.domaine || null,
@@ -336,7 +338,7 @@ export const OUTILS = [
           if (typeof a.noublie === 'string') corps.noublie = a.noublie;
           if (typeof a.detail === 'string') corps.detail = a.detail;
           let effets = [], note;
-          if (t.notion_id && Object.keys(corps).length) {
+          if (t.notion_id && Object.keys(corps).length && !sansNotion()) { // RET3 : copie Notion coupée
             try { effets = (await modifierItem(t.notion_id, corps)).effets || []; }
             catch (e) { note = 'Copie Notion pas mise à jour (' + e.message + ') : sans effet sur Mon QG.'; }
           }
@@ -344,6 +346,15 @@ export const OUTILS = [
             ...(effets.length ? { aussi: effets.map((e) => e.pourquoi + ' : ' + e.id) } : {}), ...(note ? { note } : {}) }), { garder: apres.statut === 'ouverte' });
         }
         // pas dans le cœur : ancienne fiche Notion ou rendez-vous Outlook (suite ci-dessous)
+        // RET3 (C91) : copie Notion coupée = jamais de fiche Notion relue ; seul un rendez-vous Outlook peut encore correspondre
+        if (sansNotion()) {
+          if (!id && (typeof a.fait === 'boolean' || a.effacer === true)) {
+            const rdv = await rdvParTitre(norm(a.titre_recherche || '')).catch(() => []);
+            if (rdv.length === 1) return rdvOutlookFait(a, rdv[0].id);
+            if (rdv.length > 1) return { modifie: false, raison: 'Plusieurs rendez-vous Outlook correspondent, demande lequel.', choix: rdv.slice(0, 8).map((e) => ({ id: e.id, titre: e.title, date: e.date.start })) };
+          }
+          return { modifie: false, raison: id ? 'Aucune tâche de Mon QG ne porte cet id.' : 'Aucune tâche non faite ne correspond à « ' + (a.titre_recherche || '') + ' ».' };
+        }
       }
       if (!id) {
         const q = norm(a.titre_recherche || '');

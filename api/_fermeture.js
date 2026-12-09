@@ -394,11 +394,14 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
   // (même notion_id) a ses éléments lus et écrits dans qg_relances.elements (fusionnés avec le titre et les Notes : rien perdu),
   // plus dans les Notes Notion ; tant que le drapeau « migration-elements » manque, une copie à `elements` vide est sautée.
   // Une attente sans copie dans la base, ou un retour arrière en cours, passe comme avant par ses Notes.
-  let ouvertes = await openRelances(), versStocke = null;
+  // RET3 (G54, C91) : copie Notion coupée = la liste vient du cœur (attentes ouvertes, même forme), plus de la base Notion
+  const coupe = !!k && (await import('./_coeur/copieNotion.js')).sansNotion();
+  let ouvertes = coupe ? (await k.base.lire('qg_relances', { statut: 'ouverte' })).filter((x) => (x.genre || 'attente') === 'attente').map((await import('./_coeur/ecrire2.js')).ligneDuCoeur) : await openRelances(), versStocke = null;
   if (k) {
     const e2 = await import('./_coeur/ecrire2.js');
     versStocke = e2.versStocke;
-    ouvertes = e2.attentesAVoir(ouvertes, await k.base.lire('qg_relances', { statut: 'ouverte' }), (await k.base.etats(e2.DRAPEAU))[''] || null);
+    const drapeau = (await k.base.etats(e2.DRAPEAU))[''] || null; // RET3 : copie coupée = plus de Notes Notion à attendre, l'attente sans éléments est revue avec ceux de son titre
+    ouvertes = e2.attentesAVoir(ouvertes, await k.base.lire('qg_relances', { statut: 'ouverte' }), coupe && !drapeau ? { coupe: true } : drapeau);
     const refus = await k.base.etats('fermeture:refus:').catch(() => ({})); // preuves refusées par Annuler (faitSeul.js)
     ouvertes = ouvertes.map((r) => (refus[r.id] ? { ...r, refus: refus[r.id] } : r));
   }
@@ -418,7 +421,7 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
     },
     question: async (r, q) => {
       if (!k) return;
-      const rc = (await k.base.lire('qg_relances', { notion_id: r.id }))[0];
+      const rc = r.rc_id ? await k.base.un('qg_relances', 'id', r.rc_id) : (await k.base.lire('qg_relances', { notion_id: r.id }))[0]; // RET3 : attente sans copie Notion aussi
       if (!rc || rc.statut !== 'ouverte') return;
       await k.poserQuestion({ cle: `fermeture:${rc.id}:${sansAcc(q.element).slice(0, 120)}`, texte: q.texte, source: revue ? 'mise-en-ligne' : 'fermeture', action: { type: 'fermer_relance', relance: rc.id, ...(q.plusieurs ? { element: q.element } : {}) },
         contexte: { document: documentDe(q.preuve), attendu: q.element, quand: (q.preuve && q.preuve.quand) || null,
@@ -441,7 +444,7 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
   // REL6 : brouillon des relances dues que REL1 a vues aujourd'hui sans rien trouver de sûr, ni doute ouvert (api/_coeur/relancesDues.js)
   if (k) {
     const auj = new Set(Object.entries(vues).filter(([, q]) => q && new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(String(q))) === jourJ).map(([id]) => id));
-    const verifiees = new Set((await k.base.lire('qg_relances', { statut: 'ouverte' })).filter((x) => auj.has(String(x.notion_id))).map((x) => String(x.id)));
+    const verifiees = new Set((await k.base.lire('qg_relances', { statut: 'ouverte' })).filter((x) => auj.has(String(x.notion_id || x.id))).map((x) => String(x.id))); // RET3 : id du cœur sans copie Notion
     const { preparerRelancesDues } = await import('./_coeur/relancesDues.js');
     bilan.brouillons = await preparerRelancesDues(k, { aujourdhui: jourJ, verifiees, inventaireDu, maintenant, finA: Date.now() + budgetBrouillons }).catch((e) => ({ erreur: e.message }));
   }

@@ -17,7 +17,7 @@ Outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) : règles communes en sect
 | M1 | Il n'y a que **deux choses** : des **tâches** (une chose précise) et des **dossiers** (un objectif, plusieurs tâches). Une **attente** (j'attends quelqu'un) et une **échéance** (date butoir) sont des tâches à vie particulière (table `qg_relances`, `genre`). | `_coeur/index.js`, `docs/schema-coeur.sql` |
 | M2 | Un dossier a un **objectif de fin** (« Fini quand : … »). Sans objectif : bouton « Écrire l'objectif de fin » et question à la revue du dimanche. | `_coeur/index.js` `objectifDossier`, `_coeur/revue.js` D2, `public/jour.js` `projets()` |
 | M3 | **Dossier fini** : les attentes ouvertes du dossier sont fermées ; les tâches encore ouvertes sont signalées (pas fermées en silence). | `_coeur/index.js` `finirDossier`, `mcp.js` `maj_dossier` (clos) |
-| M3b | Fiche dossier = cœur (04/12) : lue et écrite dans Supabase d'abord, puis copiée dans Notion (copie ratée = signalée, jamais bloquante). Une fiche changée dans Notion à la main est recopiée dans le cœur à la nuit si elle n'y est pas encore ; sinon le cœur reste la vérité. | `_coeur/fiches.js`, `_dossiers.js` |
+| M3b | Fiche dossier = cœur (04/12) : lue et écrite dans Supabase d'abord, puis copiée dans Notion (copie ratée = signalée, jamais bloquante). Une fiche changée dans Notion à la main est recopiée dans le cœur à la nuit si elle n'y est pas encore ; sinon le cœur reste la vérité. RET3 (C91) : copie et synchro Notion coupées par défaut. | `_coeur/fiches.js`, `_dossiers.js` |
 | M4 | Les petits dossiers « · » deviennent une tâche ou une attente ; la fiche Notion est archivée. | `_coeur/petits.js` |
 | M5 | Chaque tâche / attente est rattachée à son dossier (`dossier_id`) : la nuit, seule si sûre, sinon question. | `_coeur/index.js` `rattacher` (entretien de nuit, `_tri.js` `entretienListe`) |
 | M6 | Écran Dossiers : **une seule liste** « Dossiers » (plus de Projets / Suivis / À trier). | `public/jour.js` `projets()`, `_coeur/api.js` vue `projets` |
@@ -79,7 +79,7 @@ Outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) : règles communes en sect
 ### Agenda et principes
 | # | Règle | Où |
 |---|---|---|
-| P1 | Une seule vérité : Supabase (cœur). Notion = copie. Outlook = vérité agenda et mails. L'écran, Claude et le tri écrivent d'abord dans le cœur (03/12). | `_coeur/`, `_coeur/claude.js`, `_coeur/miroir.js` |
+| P1 | Une seule vérité : Supabase (cœur). Notion = copie, coupée pour l'organisation depuis RET3 (C91, réglage `notion.copie`) ; le Journal reste dans Notion. Outlook = vérité agenda et mails. L'écran, Claude et le tri écrivent d'abord dans le cœur (03/12). | `_coeur/`, `_coeur/claude.js`, `_coeur/miroir.js` |
 | P2 | Rendez-vous : Outlook seul agenda ; jamais posé sans prévenir (sauf mail qui confirme jour + heure : posé avec Annuler) ; jamais deux fois ; pas de chevauchement sans accord. | `_coeur/index.js` `verifierRendezVous`, `_tri.js` |
 | P3 | Seul Franck envoie, supprime, paie. Rien n'est supprimé (archivé / historique). Exceptions accordées par Franck : « Sans intérêt » de plus de 30 jours (150 par nuit) et, depuis le 03/12 soir, pub / avis de connexion / code qu'il a lui-même mis dans « À ranger » → « Éléments supprimés » (récupérable dans Outlook). | partout, `_tri.js` |
 | P4 | Pas de limite muette : une limite atteinte est dite (voir audit, points restants). | — |

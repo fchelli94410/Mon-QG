@@ -9,6 +9,7 @@ import { preparerRetenir } from './_secret.js'; // V3 : aucun mot de passe dans 
 import { notion, withRetry, config, DEFAULT_JOURNAL, surPageEcrite } from './_lib.js';
 import { jetonServeur } from './_tri.js';
 import { relancesDs } from './_relances.js';
+import { sansNotion } from './_coeur/copieNotion.js'; // RET3 (C91) : copie Notion coupée = seul le Journal est encore relu dans Notion
 import { versDossier, noter, ecrireFiche, dayParis, lirePageFiche, ecrirePageFiche } from './_dossiers.js';
 import { lienPC } from './_outlookpc.js';
 import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, objetNu, SEUIL_AUTO, SEUIL_COACH, QUESTION_UTILE, A_MOI } from './_liens.js';
@@ -459,7 +460,7 @@ export async function indexerPage(page) {
 surPageEcrite((page) => { if (memoireActive()) waitUntil(indexerPage(page).catch((e) => console.warn('index page', e.message))); });
 
 async function syncNotion(fin, stats) {
-  const sources = [[config().dataSource, 'liste'], [journalDs(), 'journal'], [relancesDs(), 'relance']].filter(([ds]) => ds);
+  const sources = [[config().dataSource, 'liste'], [journalDs(), 'journal'], [relancesDs(), 'relance']].filter(([ds, g]) => ds && (g === 'journal' || !sansNotion()));
   let n = 0, suite = false;
   for (const [ds, genre] of sources) {
     const k = 'notion:' + ds;

@@ -3,7 +3,7 @@ import {
   notion, toProperties, withRetry, DOMAINS, relancesDs, isDay, relance, openRelances, getRelance, modifierItem, changerRelance, chercherDocument,
   verifierCompta, memoireActive, sujetComplet, dossiersOuverts, versDossier, propsMiseAJour, etatDocuments, jourP, Fiches, QG, verdictRelance,
   relanceCreee, relanceModifiee, tacheModifiee, reglerParClaude, dayParis, allItems, norm, referencesDe, ajouterReferences, trouverDossier,
-  MAIL_PARAM, avecMail, findProject, clip, verdictTache, avertirSources
+  MAIL_PARAM, avecMail, findProject, clip, verdictTache, avertirSources, sansNotion
 } from './_outils_aides.js';
 import { SOCIETES_TENUES, PRENOM, dossierProfil } from './_config.js';
 import { avecSecretsMasques } from './_secret.js'; // V3 : mot de passe, code ou n° de carte masqué dans une note (titre de fiche refusé)
@@ -37,11 +37,26 @@ async function dossierEnTache(a) {
   return { dossier: false, cree: n.cree, tache: QG.courteTache(n.tache), consigne: dit(n.cree ? ', créée sans date (« Un jour »)' : ' déjà dans la liste') };
 }
 
+// RET3 (G54, C91) : mon_dossier lu dans l'index : la fiche (où, attend, étape, documents, références, contact, échéance) est
+// remplacée par celle du cœur, la seule tenue à jour depuis l'arrêt de la copie Notion ; le reste de l'index (mails, journal,
+// discussions) ne change pas. Fiche absente du cœur : l'index reste tel quel. r = réponse de sujetComplet, d = r.fiche.dossier.
+async function ficheDuCoeur(r, d) {
+  const pg = await Fiches.page(r.fiche.id);
+  if (!pg) return;
+  const v = versDossier(pg);
+  for (const k of Object.keys(d)) delete d[k];
+  Object.assign(d, v);
+  r.fiche.titre = v.titre;
+  r.fiche.references = (await Fiches.references(v.id).catch(() => null)) ?? r.fiche.references ?? null;
+  if (pg.url !== undefined) r.fiche.lien = pg.url;
+  if (v.archive) r.fiche.clos = true;
+}
+
 export const OUTILS = [
   {
     name: 'chercher_document',
     title: 'Chercher un document partout',
-    description: `Trouve un document : lit d'abord CARTE.md (OneDrive ${dossierProfil('claude')}, où vit chaque dossier) et fouille le dossier qu'elle indique, cherche dans la liste de tous les fichiers OneDrive de la mémoire (1 s), puis fouille en un appel OneDrive, Outlook (mails et pièces jointes) et Notion (tâches, relances, journal), avec 1 à 4 formulations. Renvoie le résultat source par source. Ne fouille JAMAIS Gmail ni Google Drive : ${PRENOM} ne s'en sert pas. Lecture seule.`,
+    description: `Trouve un document : lit d'abord CARTE.md (OneDrive ${dossierProfil('claude')}, où vit chaque dossier) et fouille le dossier qu'elle indique, cherche dans la liste de tous les fichiers OneDrive de la mémoire (1 s), puis fouille en un appel OneDrive, Outlook (mails et pièces jointes) et Mon QG (tâches, attentes, dossiers, journal), avec 1 à 4 formulations. Renvoie le résultat source par source. Ne fouille JAMAIS Gmail ni Google Drive : ${PRENOM} ne s'en sert pas. Lecture seule.`,
     inputSchema: { type: 'object', required: ['requetes'], properties: { requetes: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 4, description: "Formulations à chercher, du plus précis au plus large (ex. [\"facture eau AAAA\", \"eau\", \"nom du fournisseur\"])" } } },
     annotations: { readOnlyHint: true },
     async run(a) { return chercherDocument(a.requetes); }
@@ -72,6 +87,8 @@ export const OUTILS = [
           const d = r.fiche.dossier || {};
           // 03/12 phase 2 : tâches et attentes du dossier lues dans le cœur (la vérité), pas dans l'index
           if (QG.actif()) { const o = await QG.duDossier(r.fiche.id).catch(() => null); if (o) { r.taches_ouvertes = o.taches_ouvertes; r.relances = o.attentes; } }
+          // RET3 (C91) : la fiche elle-même (où on en est, documents, références) est relue dans le cœur, jamais la copie de l'index
+          if (QG.actif()) await ficheDuCoeur(r, d).catch((e) => console.warn('fiche du cœur', e.message));
           return { source: 'index (à jour à chaque changement)', id: r.fiche.id, titre: r.fiche.titre, domaine: d.domaine || null, etat: d.etat || null, ...(d.fiche || {}),
             references: r.fiche.references || null, contact: d.contact || null, echeance: d.echeance || null, prochain_point: d.prochain || null,
             question_du_coach: d.question || null, non_d_affilee: d.relances || 0, ...(r.fiche.clos ? { clos: true } : {}),
@@ -228,14 +245,14 @@ export const OUTILS = [
         const n = await QG.creerRelance({ objet: a.dossier, contact: a.contact || null, envoye_le: envoye, prochaine: isDay(a.prochaine_relance) ? a.prochaine_relance : null, dossier_id: p ? p.id : null });
         if (!n.cree) return { cree: false, deja: true, raison: `Cette attente est déjà suivie. Dis à ${PRENOM} : « Déjà suivie. »`, existante: QG.courteRelance(n.relance) };
         let note;
-        try { const pg = await pageNotion(); await QG.lierNotion('qg_relances', n.relance.id, pg.id); }
+        if (!sansNotion()) try { const pg = await pageNotion(); await QG.lierNotion('qg_relances', n.relance.id, pg.id); } // RET3 : copie coupée par défaut
         catch (e) { note = 'Attente enregistrée ; la copie Notion a échoué (sans effet sur Mon QG).'; }
         let tacheRangee;
         if (a.tache && !String(a.tache).startsWith('ms_')) {
           const t = await QG.tacheParId(a.tache);
           if (t) {
             await QG.modifierTache(t, { effacer: true });
-            if (t.notion_id) await modifierItem(t.notion_id, { archived: true, faitLe: null, effacer: true }, { dominos: false }).catch(() => {});
+            if (t.notion_id && !sansNotion()) await modifierItem(t.notion_id, { archived: true, faitLe: null, effacer: true }, { dominos: false }).catch(() => {});
             tacheRangee = { id: t.id, titre: t.titre, rangee: true };
           } else tacheRangee = { id: a.tache, rangee: false, raison: 'tâche introuvable' };
         }
@@ -286,12 +303,12 @@ export const OUTILS = [
           if (!action) throw new Error('Rien à modifier.');
           if (action === 'repondu') { // REL9 : le même « reçu » que le bouton et la réponse trouvée seule (api/_coeur/recu.js)
             const x = await (await import('./_coeur/recu.js')).recu(QG.k(), { id: r0.id, par: 'claude' });
-            if (a.notes) { await QG.modifierRelance(r0, 'notes', { notes: a.notes }); if (r0.notion_id) await changerRelance(r0.notion_id, 'notes', { notes: a.notes, dominos: false }).catch(() => {}); }
+            if (a.notes) { await QG.modifierRelance(r0, 'notes', { notes: a.notes }); if (r0.notion_id && !sansNotion()) await changerRelance(r0.notion_id, 'notes', { notes: a.notes, dominos: false }).catch(() => {}); }
             return { modifie: true, ...QG.courteRelance(x.relance || r0), statut: (x.relance || r0).statut, ...(x.effets.length ? { effets: x.effets } : {}), ...(x.note ? { note: x.note } : {}) };
           }
           const apres = await QG.modifierRelance(r0, action, { prochaine: isDay(a.prochaine_relance) ? a.prochaine_relance : null, notes: a.notes });
           let effets = [], note;
-          if (r0.notion_id) {
+          if (r0.notion_id && !sansNotion()) { // RET3 : copie Notion coupée = jamais relue
             try {
               const row = await getRelance(r0.notion_id);
               effets = (await changerRelance(row.id, action, { row, prochaine: isDay(a.prochaine_relance) ? a.prochaine_relance : apres.prochaine, notes: a.notes })).effets || [];
@@ -299,6 +316,7 @@ export const OUTILS = [
           }
           return { modifie: true, ...QG.courteRelance(apres), statut: apres.statut, ...(effets.length ? { effets } : {}), ...(note ? { note } : {}) };
         }
+        if (sansNotion()) return { modifie: false, raison: 'Aucune attente de Mon QG ne porte cet id.' }; // RET3 : jamais de fiche Notion relue
       }
       let row;
       if (a.id) {

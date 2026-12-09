@@ -25,8 +25,11 @@ export async function recu(k, { id = null, notionId = null, row = null, par = 'b
   let rc = null;
   if (base && id) rc = await base.un('qg_relances', 'id', id);
   if (base && !rc && notionId) rc = await (await import('./robots.js')).relanceDuCoeur(base, notionId);
-  const nid = notionId || (rc && rc.notion_id) || null;
-  if (!rc && !nid) return { ok: false, message: 'Attente introuvable' };
+  const nid0 = notionId || (rc && rc.notion_id) || null;
+  if (!rc && !nid0) return { ok: false, message: 'Attente introuvable' };
+  // RET3 (G54, C91) : copie Notion coupée = ni relue ni écrite (sauf lecteur / écrivain donnés par un test)
+  const nid = (await import('./copieNotion.js')).sansNotion() && !changer && !lireNotion ? null : nid0;
+  if (!rc && !nid) return { ok: false, message: 'Attente introuvable dans Mon QG' };
   const res = /** @type {any} */ ({ ok: true, par, effets: [] });
   let r0 = row;
   if (nid && !r0) {
