@@ -3,7 +3,7 @@
 // Sombre), contraste, taille du texte (100, 150, 200 %), animations, délai pour annuler (4, 8 ou 12 s) et son à la validation.
 // Chaque réglage change l'écran tout de suite et reste après la réouverture. Mémoire effacée = valeurs par défaut
 // (Auto, contraste normal, 100 %, animations normales, 4 s, son oui). Rendu pur (tests sans navigateur).
-import { esc, ic } from './accueil.js?v=10';
+import { esc, ic, tailleCran } from './accueil.js?v=10';
 import { tete6, pied6 } from './reponses.js?v=1';
 
 const CLE = 'qg_reglages';
@@ -59,7 +59,7 @@ export function sonFait({ forcer = false } = {}) {
 }
 
 /** Taille du texte ramenée au cran le plus proche (100, 150 ou 200 %) ; illisible = 100. */
-export const tailleProche = (v) => { const n = Number(v); return !(n > 0) ? 100 : [100, 150, 200].reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a)); };
+export const tailleProche = tailleCran; // une seule règle, dans public/accueil.js (appliquerReglages)
 
 // [clé, titre, aide, [[valeur, mot], ...], valeur par défaut]
 const REGLAGES = [
@@ -112,9 +112,7 @@ const DIT = { apparence: 'Apparence', contraste: 'Contraste', taille: 'Taille du
 export function brancherReglages(racine, o = {}) {
   if (!racine || racine.dataset.branche) return;
   racine.dataset.branche = '1';
-  // relecture : une taille gardée hors des 3 crans (ancienne valeur) est ramenée au plus proche, l'écran montre la vraie taille
-  const t = lireReglages().taille;
-  if (t !== undefined && tailleProche(t) !== Number(t)) { ecrireReglages({ taille: versMemoire('taille', tailleProche(t)) }); if (o.appliquer) o.appliquer(); }
+  // une taille gardée hors des 3 crans est montrée et appliquée au cran le plus proche (appliquerReglages), sans rien réécrire
   const annonce = (t) => { const a = racine.querySelector('.rg-annonce'); if (a) { a.textContent = ''; setTimeout(() => { a.textContent = t; }, 30); } };
   racine.addEventListener('click', (e) => {
     const b = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('[data-rg]') : null);

@@ -89,10 +89,21 @@ test('IDE1 serveur (relecture) : seule une fiche encore « Idée » est changée
   const { base, c } = monde(); const k = fauxCascade();
   for (const f of [{ type: 'Tâche', title: 'x' }, { type: 'Projet', title: 'x' }, { type: 'Idée', title: 'x', archived: true }, null]) {
     for (const choix of ['tache', 'dossier', 'plus']) {
+      if (choix === 'plus' && f && f.archived) continue; // déjà archivée : envoi rejoué (test suivant)
       const r = await deciderIdee(c, { id: ID, choix }, { modifier: k.fn, lire: async () => f });
       assert.equal(r.ok, false, (f && f.type) + ' ' + choix);
     }
   }
+  // 2e relecture (FAIBLE A) : envoi rejoué, la fiche est déjà dans l'état demandé = ok sans rien écrire, jamais une fausse erreur
+  const deja = [[{ type: 'Projet', projState: 'À lancer' }, 'dossier'], [{ type: 'Idée', archived: true }, 'plus']];
+  for (const [f, choix] of deja) {
+    const r = await deciderIdee(c, { id: ID, choix }, { modifier: k.fn, lire: async () => f });
+    assert.equal(r.ok, true, choix); assert.equal(r.deja, true, choix);
+  }
+  const { c: c2, base: b2 } = monde(); const k2 = fauxCascade();
+  await deciderIdee(c2, { id: ID, choix: 'tache' }, { modifier: k2.fn, lire: fiche });
+  const rejoue = await deciderIdee(c2, { id: ID, choix: 'tache' }, { modifier: k2.fn, lire: async () => ({ type: 'Tâche', title: 'x' }) });
+  assert.equal(rejoue.ok, true); assert.equal((await b2.lire('qg_taches', {})).length, 1); assert.equal(k2.appels.length, 1);
   const panne = await deciderIdee(c, { id: ID, choix: 'plus' }, { modifier: k.fn, lire: async () => { throw new Error('Notion'); } });
   assert.equal(panne.ok, false);
   assert.equal(k.appels.length, 0); assert.equal((await base.lire('qg_taches', {})).length, 0);
@@ -164,6 +175,7 @@ test('MES1 : jour.js lit le réglage à chaque page et le donne aux autres écra
   assert.match(js, /etat\.vue = vue;\n  DUREE_ANNULER = dureeAnnuler\(\);/);
   assert.match(js, /get DUREE_ANNULER\(\) \{ return DUREE_ANNULER; \}/);
   assert.match(js, /proposerRevue\(outils\)\.catch\(\(\) => \{\}\); \}, DUREE_ANNULER \+ 500\)/, 'la revue n’est proposée qu’après le bandeau Annuler');
+  assert.match(js, /if \(!annule && etat\.vue === 'jour'/, 'pas de revue proposée si « Annuler » a été touché');
   assert.match(js, /reveillerSon\(\); \/\/ iOS/, 'son réveillé dans le geste');
   for (const f of ['public/fiche.js', 'public/dossiers.js']) assert.match(lire(f), /o\.reveillerSon\?\.\(\)[\s\S]*o\.sonFait\?\.\(\)/, f + ' : son à la validation');
   assert.match(js, /reglagesChanges: \(\) => \{ DUREE_ANNULER = dureeAnnuler\(\); \}/);
@@ -184,6 +196,9 @@ test('ECR20 : page Réglages = 6 réglages, la valeur gardée est marquée ; mé
   // relecture : une taille hors des 3 crans est montrée au cran le plus proche
   assert.deepEqual([120, 130, 170, 180, 260, 'x', 0].map(tailleProche), [100, 150, 150, 200, 200, 100, 100]);
   assert.match(pageReglages({}, memoire({ qg_reglages: '{"taille":180}' })), /data-rg="taille" data-val="200" aria-pressed="true"/);
+  // 2e relecture (FAIBLE B) : l'accueil applique le même cran ; ouvrir Réglages ne réécrit rien
+  assert.match(lire('public/accueil.js'), /const cran = tailleCran\(reg\.taille\)/);
+  assert.doesNotMatch(lire('public/reglages-ecran.js').split('export function brancherReglages')[1].split('racine.addEventListener')[0], /ecrireReglages/);
 });
 
 test('ECR20 : écrire un réglage garde les autres ; null remet la valeur par défaut ; son oui par défaut', () => {

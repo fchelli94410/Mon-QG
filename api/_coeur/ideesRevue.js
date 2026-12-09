@@ -45,6 +45,9 @@ export async function deciderIdee(c, a, { modifier = null, lire = null } = {}) {
   // relecture : seule une fiche encore « Idée » (ou « Idée business ») est changée ; sinon rien n'est écrit
   const fiche = await relire(id).catch(() => null);
   if (!fiche) return { ok: false, message: 'Idée introuvable : rien n’est changé' };
+  // envoi rejoué (file hors ligne, double envoi) : la fiche est déjà dans l'état demandé = ok, rien n'est écrit (2e relecture, FAIBLE A)
+  if (choix === 'dossier' && fiche.type === 'Projet' && fiche.projState === 'À lancer' && !fiche.archived) return { ok: true, message: MESSAGES.dossier, deja: true };
+  if (choix === 'plus' && fiche.archived && /^Idée/.test(String(fiche.type || ''))) return { ok: true, message: MESSAGES.plus, deja: true };
   if (!/^Idée/.test(String(fiche.type || '')) || fiche.archived) return { ok: false, message: 'Ce n’est plus une idée : rien n’est changé' };
   if (choix === 'tache') {
     // Notion d'abord : si le cœur échoue ensuite, la synchronisation reprendra la fiche devenue « Tâche » (sans date = Un jour)

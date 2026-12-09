@@ -250,11 +250,14 @@ export function classesReglages(reg, taillePx) {
   const r = reg || {};
   return { grand: taillePx >= 22, contraste: !!r.contraste, sombre: r.apparence === 'sombre', clair: r.apparence === 'clair', reduit: r.anim === 'reduites' };
 }
+/** Taille du texte ramenée au cran le plus proche (100, 150 ou 200 %) ; illisible = 100 (lot 7, même règle que la page Réglages). */
+export const tailleCran = (v) => { const n = Number(v); return !(n > 0) ? 100 : [100, 150, 200].reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a)); };
 export function appliquerReglages(doc = document) {
   let reg = {};
   try { reg = JSON.parse(localStorage.getItem('qg_reglages') || '{}') || {}; } catch { reg = {}; }
   const html = doc.documentElement;
-  html.style.fontSize = Number(reg.taille) > 100 ? `${Math.round(Math.min(200, Number(reg.taille)) * 17 / 100)}px` : ''; // retour à 100 % : la taille de l'iPhone
+  const cran = tailleCran(reg.taille); // lot 7 : même cran que la page Réglages (100, 150 ou 200 %)
+  html.style.fontSize = cran > 100 ? `${Math.round(cran * 17 / 100)}px` : ''; // retour à 100 % : la taille de l'iPhone
   const taille = parseFloat(getComputedStyle(html).fontSize) || 17;
   for (const [k, v] of Object.entries(classesReglages(reg, taille))) html.classList.toggle(k, v);
   html.classList.toggle('hors-ligne', typeof navigator !== 'undefined' && navigator.onLine === false);

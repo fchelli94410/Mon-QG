@@ -409,7 +409,7 @@ async function faite(li) {
   // ECR4 (É8) : « Dossier fini », « Journée finie » une fois par jour ; sans son
   if (r.dossier_fini) motFin('Dossier fini');
   if (v4 && !r.horsligne) sonFait(); // ECR20 : petit son doux, coupable dans Réglages
-  if (reste === 0 && etat.donnees) { const j = etat.donnees.aujourdhui; setTimeout(() => journeeFinie(j), r.dossier_fini ? 1200 : 1500); setTimeout(() => { if (etat.vue === 'jour' && $('#feuille').hidden) proposerRevue(outils).catch(() => {}); }, DUREE_ANNULER + 500); } // après la fin du bandeau « Annuler » (4, 8 ou 12 s) // IDE1 : revue des idées au bout de la journée
+  if (reste === 0 && etat.donnees) { const j = etat.donnees.aujourdhui; setTimeout(() => journeeFinie(j), r.dossier_fini ? 1200 : 1500); setTimeout(() => { if (!annule && etat.vue === 'jour' && $('#feuille').hidden) proposerRevue(outils).catch(() => {}); }, DUREE_ANNULER + 500); } // après la fin du bandeau « Annuler » (4, 8 ou 12 s) // IDE1 : revue des idées au bout de la journée
   raisonsApres(r, id, 'tache', { apres: DUREE_ANNULER, annule: () => annule }); // jamais par-dessus « Fait · Annuler » (relecture 08/12)
   if (!v4) setTimeout(() => charger(), 900);
 }
