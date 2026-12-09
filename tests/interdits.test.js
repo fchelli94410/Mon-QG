@@ -36,10 +36,20 @@ test('RET2 : robot mails-claude et ops amails / reponses / secours-mails absents
   const existe = (p) => { try { statSync(new URL(p, racine)); return true; } catch { return false; } };
   assert.ok(!existe('.github/workflows/mails-claude.yml'), 'robot mails-claude retiré');
   assert.ok(!existe('api/_dicte.js'), '« Dicter la réponse » retiré (dépendait du brouillon de la réponse préparée)');
-  // aucun appelant : robots GitHub, routes, écrans, outils du connecteur, robots
-  const tousFichiers = ['.github', 'api', 'public', 'robots', 'scripts'].flatMap(fichiers).filter((p) => p !== 'api/home.js' && p !== 'api/_lib.js');
-  // partie « code » seulement (commentaires retirés, tests/aide-code.js) : un commentaire qui raconte le retrait ne compte pas
-  const appels = tousFichiers.filter((p) => lignesDeCode(p, lire(p)).some((l) => /claude-mails|claude-reponses|op=amails|op=reponses\b|op=secours-mails|mails-claude/.test(l)));
+  // aucun appelant : robots GitHub, routes, écrans, outils du connecteur, robots, réglages et skills de Claude Code, tests
+  // (sauf ce test, qui cite les noms). Les .zip de skills-a-installer ne sont pas ouverts (seuls les fichiers texte sont lus).
+  const texte = (dir) => readdirSync(new URL(dir, racine)).flatMap((n) => {
+    const p = `${dir}/${n}`;
+    if (statSync(new URL(p, racine)).isDirectory()) return n === 'node_modules' ? [] : texte(p);
+    return /\.(m?js|ya?ml|sh|json|md)$/.test(n) ? [p] : [];
+  });
+  const tousFichiers = [...['.github', 'api', 'public', 'robots', 'scripts'].flatMap(fichiers), ...['.claude', 'skills-a-installer', 'tests'].flatMap(texte)]
+    .filter((p) => !['api/home.js', 'api/_lib.js', 'tests/interdits.test.js'].includes(p));
+  // partie « code » seulement (commentaires retirés, tests/aide-code.js) : un commentaire qui raconte le retrait ne compte pas ;
+  // un .md est lu en entier (pas de commentaires)
+  const CIRCUIT = /claude-mails|claude-reponses|op=amails|op=reponses\b|op=secours-mails|mails-claude/;
+  const appels = tousFichiers.filter((p) => (/\.md$/.test(p) ? lire(p).split(/\r?\n/) : lignesDeCode(p, lire(p))).some((l) => CIRCUIT.test(l)));
+  assert.ok(tousFichiers.some((p) => p.startsWith('.claude/')) && tousFichiers.some((p) => p.startsWith('tests/')), '.claude et tests lus');
   assert.deepEqual(appels, [], 'plus rien n’appelle le circuit');
   const v = JSON.parse(lire('vercel.json'));
   assert.deepEqual(v.rewrites.filter((r) => /op=(amails|reponses|secours-mails)\b/.test(r.destination)), [], 'routes /api/claude-mails et /api/claude-reponses retirées');

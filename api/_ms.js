@@ -9,7 +9,8 @@ import { htmlBrouillon } from './_coeur/relanceBrouillon.js';
 // Droits demandés : lire et écrire dans l'agenda (créer les rendez-vous ajoutés depuis Mon QG).
 export const MS_SCOPE = 'Calendars.ReadWrite offline_access';
 // À la connexion, on demande aussi la lecture des mails et des documents OneDrive (pour la voix).
-// Mail.ReadWrite : pour les brouillons préparés par Claude (jamais d'envoi).
+// Mail.ReadWrite : brouillons de relance et de réponse (« Préparer la relance », « Préparer la réponse »), tri des mails
+// (ranger, drapeaux, catégories) et outil brouillon_mail du connecteur. Jamais d'envoi.
 // RET2 (09/12/2026, C84) : le droit d'envoi de mails n'est plus demandé (le bouton « Envoyer » est retiré ; Mon QG n'envoie rien).
 // Files.ReadWrite : ranger les pièces jointes dans OneDrive, sans limite de taille (décision du 05/11).
 // 03/12 : MailboxSettings.ReadWrite : pour que le tri tienne à jour la règle Outlook « Sans intérêt » (pubs rangées dès l'arrivée)
