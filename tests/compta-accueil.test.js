@@ -13,7 +13,7 @@ const lmnp = {
   annee: 2026, calcule_le: '2026-12-09T03:11:19.868Z',
   total: { ok: 232, manque: 14, a_verifier: 0, a_venir: 33, introuvable: 4, a_classer: 10 },
   manquants: [{ bien: 'Relevés bancaires', document: 'Justificatifs de toutes les dépenses', periode: '2026-01' }],
-  doublons: [{ fichier: 'a.pdf' }, { fichier: 'b.pdf' }],
+  doublons: [{ fichier: 'a.pdf', statut: 'doublon possible' }, { fichier: 'b.pdf', statut: 'doublon possible' }, { fichier: 'c.pdf', statut: 'doublon' }],
   fiches_pieces: { sans_fiche: 17 },
   banque: { total: 1259, parStatut: { 'justifié': 151, 'décidé': 122, 'sans facture': 896, 'à justifier': 90 },
     comptesManquants: [{ compte: 'Banque A', mois: ['2026-02', '2026-03'] }, { compte: '<b>B</b>', mois: ['2026-01'] }],
@@ -67,6 +67,6 @@ test('Résumé à listes de tableaux : ne plante pas, nombres justes', () => {
 test('d vide : pas d’exception, pas de carte, pas de chiffre inventé', () => {
   const h = accueil({ id: 'perso', nom: 'P' }, {}, ui);
   assert.ok(!/Déclaration|Comptes \d|En chiffres/.test(h));
-  assert.match(h, /Rien à faire/);
+  assert.match(h, /Aucune tâche trouvée dans l’état reçu : à vérifier/);
   assert.doesNotThrow(() => accueil(null, null, ui));
 });

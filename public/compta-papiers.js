@@ -1,4 +1,4 @@
-// Écran Compta v4 (09/12/2026, maquettes validées par Franck, D45) : onglet « Papiers ».
+// Écran Compta v4 (09/12/2026, maquettes validées par Franck, D47) : onglet « Papiers ».
 // Pur et testable : tout vient de d (etat_lmnp ou etat_gestion) ; champ absent → la ligne n'est pas affichée.
 (function (racine) {
   racine.ComptaVues = racine.ComptaVues || {};

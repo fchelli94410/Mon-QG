@@ -1,4 +1,4 @@
-// Écran Compta v4, onglet « Agenda » (09/12/2026, maquettes validées par Franck, D45).
+// Écran Compta v4, onglet « Agenda » (09/12/2026, maquettes validées par Franck, D47).
 // Pur et testable : ComptaVues.agenda(ent, d, ui) → HTML. d = réponse de etat_lmnp ou etat_gestion.
 // Rien n'est écrit en dur : chaque nom, nombre, mois ou date vient d'un champ de d. Aucune échéance
 // n'est inventée : la partie « Échéances » ne montre que les champs « limite » présents dans d.
@@ -105,7 +105,8 @@
     let h = '';
     const u = T[0];
     if (!u) {
-      h += `<div class="card"><div class="ext"><span class="tagg">À jour</span></div><div style="padding:0 16px 14px"><div class="t">Rien d’urgent dans le dernier état lu</div><div class="s">Aucun relevé manquant, papier attendu ni ligne à justifier.</div></div></div>`;
+      const etatB = d.banque && d.banque.etat ? ui.esc(d.banque.etat) : '';
+      h += `<div class="card"><div class="ext"><span class="tago">À vérifier</span></div><div style="padding:0 16px 14px"><div class="t">Aucune tâche urgente trouvée dans l’état reçu</div><div class="s">${etatB ? `Contrôle des relevés : ${etatB}` : 'Aucun relevé manquant, papier attendu ni ligne à justifier n’est listé.'}</div></div></div>`;
     } else {
       const det = tab(u.detail).map((x) => `<div class="mt"><div><div class="t">${x.t}</div>${x.s ? `<div class="s">${x.s}</div>` : ''}</div></div>`).join('') + (u.plus ? `<div class="mt"><div class="s">+ ${pl(u.plus, 'autre', 'autres')}</div></div>` : '');
       const etapes = u.etapes || ['Ouvre l’onglet indiqué.', 'Traite un élément à la fois.', 'Touche « Déposer » ici pour ajouter un papier.'];

@@ -27,6 +27,7 @@
     return `<div class="tel">${haut}${liste}<div class="main">${corps}</div>${ui.tabs(onglet)}</div>`;
   }
 
+  racine.ComptaPage = page;
   if (typeof module !== 'undefined') module.exports = { page, initiales };
   if (typeof document === 'undefined') return;
 

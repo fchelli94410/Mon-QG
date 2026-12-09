@@ -1,4 +1,4 @@
-// Écran Compta v4, onglet « Comptes » (09/12/2026, maquettes validées par Franck, D45 : onglet-comptes, fci-comptes,
+// Écran Compta v4, onglet « Comptes » (09/12/2026, maquettes validées par Franck, D47 : onglet-comptes, fci-comptes,
 // perso-comptes, chelsy-comptes). Pur et testé (tests/compta-comptes.test.js). Tout vient de d (etat_lmnp ou etat_gestion) :
 // grille des 12 mois, relevés manquants, lignes à justifier (nombre, 4 plus grosses, somme des lignes), entrées d'argent
 // à expliquer, toutes les lignes par statut. Champ absent : la ligne n'est pas affichée. Aucun montant calculé autrement
@@ -94,7 +94,7 @@
     const b = d.banque && typeof d.banque === 'object' ? d.banque : {};
     const aj = aJustifier(d, b);
     const ref = dateRef(d, b);
-    const annee = Number(d.annee) || Number(String((aj[0] && aj[0].date) || '').slice(0, 4)) || ref.getFullYear();
+    const annee = Number(d.annee) || Number(d.an) || 0;
     const manq = new Set(Array.isArray(b.moisManquants) ? b.moisManquants : []);
     const comptesM = Array.isArray(b.comptesManquants) ? b.comptesManquants : [];
     const gen = b.generique && b.generique.mois && typeof b.generique.mois === 'object' ? b.generique.mois : null;
@@ -103,7 +103,7 @@
     let h = '';
 
     // 1. Grille des 12 mois.
-    const aBanque = Object.keys(b).length > 0;
+    const aBanque = Object.keys(b).length > 0 && annee > 0;
     if (aBanque) {
       const cases = ui.MOIS.map((n, i) => {
         const k = `${annee}-${String(i + 1).padStart(2, '0')}`;
@@ -122,7 +122,7 @@
         if (avenir || (g && g.couvert === false)) return `<div class="mo g">${n}<small>${avenir ? 'à venir' : 'relevé non couvert'}</small></div>`;
         return `<div class="mo g">${n}<small>à vérifier</small></div>`;
       }).join('');
-      const toutLu = !manq.size && !comptesM.length && !(Array.isArray(b.nonLus) && b.nonLus.length);
+      const toutLu = Array.isArray(b.moisManquants) && Array.isArray(b.comptesManquants) && !manq.size && !comptesM.length && !(Array.isArray(b.nonLus) && b.nonLus.length);
       let tag;
       if (toutLu) {
         const couv = gen ? Object.keys(gen).filter((k) => gen[k] && gen[k].couvert).sort() : [];

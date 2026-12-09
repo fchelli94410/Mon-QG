@@ -1,4 +1,4 @@
-/* Compta v4 (maquettes validées par Franck le 09/12/2026, docs/DECISIONS.md D45) */
+/* Compta v4 (maquettes validées par Franck le 09/12/2026, docs/DECISIONS.md D47) */
 
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:Inter,"SF Pro Text",-apple-system,"Segoe UI",Roboto,sans-serif;background:#E9EBF0;-webkit-font-smoothing:antialiased;color:#1A1C21}
@@ -81,3 +81,16 @@ body{font-family:Inter,"SF Pro Text",-apple-system,"Segoe UI",Roboto,sans-serif;
 .err{padding:16px;color:#B3442B;font-size:14px}
 .sel{cursor:pointer}
 .menu-ent{position:absolute;top:64px;left:16px;right:16px;z-index:5}
+/* Ordinateur (≥ 1000 px) : menu à gauche comme les maquettes « -ordinateur » (Franck 09/12 : la version complète se valide d'abord sur ordinateur) */
+@media (min-width:1000px){
+body{background:#F4F5F7}
+.tel{max-width:none;padding:0 0 0 260px;background:#F4F5F7;min-height:100vh}
+.top{position:fixed;top:0;left:0;width:260px;padding:20px 16px;z-index:4;background:#fff}
+.tabs{position:fixed;top:84px;bottom:0;left:0;right:auto;width:260px;max-width:none;height:auto;margin:0;flex-direction:column;padding:8px 12px;border-top:0;border-right:1px solid #ECEDF0;gap:4px}
+.tabs div{flex:none;display:flex;align-items:center;gap:12px;text-align:left;font-size:15px!important;padding:11px 14px;border-radius:10px}
+.tabs div svg{margin:0}
+.tabs div.on{background:#F0F1F4}
+.main{max-width:980px;margin:0 auto;padding:36px 40px 60px}
+.menu-ent{position:fixed;top:76px;left:16px;right:auto;width:300px}
+.months{grid-template-columns:repeat(6,1fr)!important}
+}

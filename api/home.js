@@ -462,7 +462,6 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
       return send(res, e.verrou ? 423 : e.reconnect || e.lecture ? 503 : 500, { error: e.verrou ? 'verrou' : 'serveur', message: e.reconnect ? 'Accès OneDrive refusé : reconnecte Outlook dans Mon QG.' : e.lecture || e.verrou ? e.message : 'OneDrive ne répond pas, réessaie dans une minute.' }); // gestion ; 06/12 (V6)
     }
   }
-  // /api/compta-etat (09/12/2026, D45, maquettes validées par Franck) : écran Compta v4. Renvoie EXACTEMENT l'état des outils
   if (op === 'compta-etat') return (await import('./_compta_etat.js')).opComptaEtat(req, res, { send, guard }); // D47 : page /compta, lecture seule
   // /api/lmnp : outil LMNP (page /lmnp, séparée de l'accueil) — documents attendus vs OneDrive. Lecture seule.
   if (op === 'lmnp') {

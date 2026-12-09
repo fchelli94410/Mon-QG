@@ -1,4 +1,4 @@
-// Écran Compta v4, onglet « Bilan » (09/12/2026, maquettes validées par Franck, D45 : onglet-bilan, fci-bilan, perso-bilan, chelsy-bilan).
+// Écran Compta v4, onglet « Bilan » (09/12/2026, maquettes validées par Franck, D47 : onglet-bilan, fci-bilan, perso-bilan, chelsy-bilan).
 // Pur et testé (tests/compta-bilan.test.js). Rien n'est calculé hors nombres de lignes et sommes de lignes lues dans d
 // (réponse de etat_lmnp ou etat_gestion) ; aucun résultat comptable : il est affiché « incomplet » tant que d ne le donne pas.
 (function (racine) {
@@ -49,7 +49,7 @@
       const info = !!(g || manquants.has(k) || ds.length);
       const bits = [ui.esc(etat)];
       if (ds.length) bits.push(`${ds.length} ${sp.source}` + (nml ? `, dont ${nml} mal lue${nml > 1 ? 's' : ''}` : ''));
-      if (g && g.recents) bits.push(`${g.recents} récent${g.recents > 1 ? 's' : ''} (moins de 45 jours)`);
+      if (g && Number(g.recents)) bits.push(`${Number(g.recents)} récent${Number(g.recents) > 1 ? 's' : ''} (moins de 45 jours)`);
       const amt = ds.length ? ui.eur(somme(ds)) : connu ? '—' : 'incomplet';
       lignes.push({ k, info, html: `<div class="mt"><div style="display:flex;gap:10px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${coul};flex:none"></span><div><div class="t">${ui.esc(ui.MOIS[i - 1].charAt(0).toUpperCase() + ui.MOIS[i - 1].slice(1))}</div><div class="s">${bits.join(' · ')}</div></div></div><div class="amt" style="font-size:13px">${amt}</div></div>` });
     }

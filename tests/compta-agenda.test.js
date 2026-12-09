@@ -92,7 +92,7 @@ test('ni relevé ni papier : les lignes à justifier passent en premier (lignes 
 test('d vide ou absent : pas d’exception, rien d’inventé', () => {
   for (const d of [{}, null, undefined, { banque: {} }, { banque: { entrees: {} }, manquants: null }]) {
     const t = texte(agenda({ id: 'x' }, d, ui));
-    assert.match(t, /Rien d’urgent/);
+    assert.match(t, /À vérifier Aucune tâche urgente/);
     assert.ok(!/\d/.test(t), 'aucun nombre quand d ne donne rien');
   }
 });
