@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
-import { similarite, SEUIL_MEME, SEUIL_DOUTE } from '../api/_coeur/texte.js';
+import { similarite, autreMarque, comparer, SEUIL_MEME, SEUIL_DOUTE } from '../api/_coeur/texte.js';
 import { pairesRessemblantes, texteRegroupement, RANG_REGROUPEMENT, QUESTIONS_SOIR } from '../api/_coeur/regroupement.js';
 
 const JOUR = '2026-12-08';
@@ -129,7 +129,7 @@ test('TAC9 : le juge sûr tranche seul (même = réunies, différent = deux tâc
   assert.equal(ouvertes(c2).length, 1);
 });
 
-test('Relecture G1 : « loyer 1 » / « loyer 2 », « SCI A » / « SCI B »… (score 1,000) → 0 réunion directe ; au mieux un doute passé au juge', async () => {
+test('Relecture G1, puis C85 : « loyer 1 » / « loyer 2 », « SCI A » / « SCI B »… (score 1,000) → 0 réunion, 0 juge, 0 question', async () => {
   const PAIRES = [['Payer loyer 1', 'Payer loyer 2'], ['Appartement 3 : changer serrure', 'Appartement 4 : changer serrure'], ['Déclaration TVA SCI A', 'Déclaration TVA SCI B'], ['Acompte IS n°1', 'Acompte IS n°2']];
   for (const [a, b] of PAIRES) assert.equal(similarite(a, b), 1, `${a} / ${b} : la normalisation retire la différence`);
   const vues = [];
@@ -139,13 +139,13 @@ test('Relecture G1 : « loyer 1 » / « loyer 2 », « SCI A » / « SCI B »…
   assert.equal(r.reunies.length, 0, '0 réunion directe');
   assert.equal(r.questions, 0, 'juge en panne : rien n’est demandé');
   assert.equal(ouvertes(c).length, 8);
-  assert.equal(vues.length, 4, 'chaque paire passe au juge');
-  // juge qui hésite : questions (3 au plus ce soir), toujours rien de réuni
+  assert.equal(vues.length, 0, 'C85 : deux choses différentes, jamais montrées au juge');
+  // juge qui hésite : C85, aucune question non plus
   const c2 = neuf();
   for (const [a, b] of PAIRES) { await c2.creerTache({ titre: a, date: JOUR, forcer: true }); await c2.creerTache({ titre: b, date: JOUR, forcer: true }); }
   const r2 = await c2.nettoyerDoublons();
   assert.equal(r2.reunies.length, 0);
-  assert.equal(r2.questions, 3);
+  assert.equal(r2.questions, 0);
   assert.equal(ouvertes(c2).length, 8);
   // mêmes numéros : la règle des 90 % réunit toujours seule, sans le juge
   const c3 = neuf(enPanne);
@@ -160,7 +160,8 @@ test('Relecture G1 : « loyer 1 » / « loyer 2 », « SCI A » / « SCI B »…
   const y = await c4.creerTache({ titre: 'Déclaration TVA SCI B', date: JOUR });
   await c4.creerTache({ titre: 'Déclaration TVA SCI A', date: JOUR });
   assert.equal(y.action, 'cree');
-  assert.equal(ouvertes(c4).length, 3, 'SCI A : doute (question), jamais fondue en silence dans SCI B');
+  assert.equal(ouvertes(c4).length, 4, 'SCI A : créée, jamais fondue dans SCI B, sans question');
+  assert.equal(c4.base.tables.qg_questions.length, 0);
 });
 
 test('Relecture G2 : 10 tâches « Arles » (45 paires) : juge en panne ou sans réponse → 0 question ; juge qui répond → 3 au plus', async () => {
@@ -184,4 +185,166 @@ test('Relecture G2 : 10 tâches « Arles » (45 paires) : juge en panne ou sans 
     assert.ok(c.base.tables.qg_questions.length <= QUESTIONS_SOIR);
     assert.equal(ouvertes(c).length, 10, 'rien n’est réuni sans un juge sûr');
   }
+});
+
+// ---------- cahier TAC9 (texte exact, C85, décision du 09/12) ----------
+// mêmes mots une fois retirés nombres, dates et lettres isolées, mais pas le même nombre ou la même lettre = deux choses DIFFÉRENTES
+const PAIRES_AUTRES = [['Facture EDF 2025', 'Facture EDF 2026'], ['Appeler Martin lot 12', 'Appeler Martin lot 14'], ['Payer loyer 1', 'Payer loyer 2'], ['Déclaration TVA SCI A', 'Déclaration TVA SCI B']];
+const sur = async () => ({ verdict: 'meme', raison: 'essai', certitude: 95 });
+
+test('TAC9 (C85) : « Facture EDF 2025 » / « 2026 », « lot 12 » / « lot 14 »… jamais réunies, ni au soir ni à la création, même avec un juge sûr ; 0 question', async () => {
+  for (const [a, b] of PAIRES_AUTRES) {
+    assert.equal(autreMarque(a, b), true, `${a} / ${b}`);
+    let juge = 0;
+    const c = neuf(async () => { juge++; return sur(); });
+    await c.creerTache({ titre: a, date: JOUR });
+    const x = await c.creerTache({ titre: b, date: JOUR });
+    assert.equal(x.action, 'cree', `${b} : créée à la création`);
+    const s2 = await c.nettoyerDoublons();
+    assert.equal(s2.reunies.length, 0);
+    assert.equal(s2.questions, 0);
+    assert.equal(ouvertes(c).length, 2);
+    assert.equal(c.base.tables.qg_questions.length, 0);
+    assert.equal(juge, 0, 'le juge n’est jamais appelé');
+  }
+});
+
+test('TAC9 (C85) : « Payer loyer 1 » à « 6 » → 6 tâches, 0 question ; « loyer 2 » puis « loyer 3 » : aucune perte', async () => {
+  const c = neuf(sur);
+  for (let i = 1; i <= 6; i++) assert.equal((await c.creerTache({ titre: 'Payer loyer ' + i, date: JOUR })).action, 'cree');
+  assert.equal((await c.nettoyerDoublons()).questions, 0);
+  assert.equal(c.base.tables.qg_questions.length, 0);
+  assert.equal(ouvertes(c).length, 6);
+  // M1 : clé de la question « même tâche » = empreinte ET marques de la nouvelle tâche (deux créations jamais confondues)
+  const c2 = neuf(sansJuge);
+  await c2.creerTache({ titre: 'Appeler Martin pour le devis toiture', date: JOUR, forcer: true });
+  const A = 'Appeler Martin devis toiture lot 2 vite', B = 'Appeler Martin devis toiture lot 3 vite';
+  assert.equal(autreMarque(A, 'Appeler Martin pour le devis toiture'), false, 'un vrai doute avec la tâche ouverte');
+  const q2 = await c2.creerTache({ titre: A, date: JOUR });
+  const q3 = await c2.creerTache({ titre: B, date: JOUR });
+  assert.deepEqual([q2.action, q3.action], ['question', 'question']);
+  const qs = c2.base.tables.qg_questions;
+  assert.equal(qs.length, 2, 'deux créations, deux questions (avant : même clé, la 2e perdue)');
+  assert.deepEqual(qs.map((q) => q.action.donnees.titre).sort(), [A, B].sort(), 'chaque question garde SA tâche');
+  for (const q of qs) await c2.repondre(q.id, 'Non');
+  assert.deepEqual(ouvertes(c2).map((t) => t.titre).sort(), ['Appeler Martin pour le devis toiture', A, B].sort(), 'aucune perte');
+  const c3 = neuf(sansJuge);
+  await c3.creerTache({ titre: 'Payer loyer 2', date: JOUR });
+  await c3.creerTache({ titre: 'Payer loyer 3', date: JOUR });
+  assert.deepEqual(ouvertes(c3).map((t) => t.titre).sort(), ['Payer loyer 2', 'Payer loyer 3']);
+});
+
+test('TAC9 (C85) : « Binance avant le 29/11 » / « avant le 31 décembre » reste au juge ; juge en panne à la création = tâche créée, sans question, revue au soir', async () => {
+  const A = 'Vider le compte Binance avant le 29/11', B = 'Retire tes actifs de Binance avant le 31 décembre';
+  assert.equal(autreMarque(A, B), false, 'des mots en plus : pas « autre chose » d’office');
+  let vus = 0;
+  const c = neuf(async () => { vus++; return { verdict: 'meme', raison: 'même compte' }; });
+  await c.creerTache({ titre: A, date: JOUR });
+  const r = await c.creerTache({ titre: B, date: JOUR });
+  assert.equal(r.raison, 'doublon_auto');
+  assert.equal(vus, 1, 'le juge a tranché');
+  // M2 : juge en panne → la tâche est créée normalement, sans question ; le passage du soir revoit la paire
+  let panne = true;
+  const c2 = neuf(async () => { if (panne) throw new Error('juge en panne'); return { verdict: 'doute', certitude: 60 }; });
+  await c2.creerTache({ titre: A, date: JOUR });
+  const r2 = await c2.creerTache({ titre: B, date: JOUR });
+  assert.equal(r2.action, 'cree');
+  assert.equal(c2.base.tables.qg_questions.length, 0);
+  assert.equal(ouvertes(c2).length, 2);
+  panne = false;
+  assert.equal((await c2.nettoyerDoublons()).questions, 1, 'revue au passage du soir');
+});
+
+test('TAC9 (cahier) : seulement après l’avis du juge, une paire par question, à 0,50 oui et à 0,49 non ; juge en panne puis rétabli = question au passage suivant', async () => {
+  assert.equal(similarite(P50[0], P50[1]), 0.5);
+  assert.ok(similarite(P49[0], P49[1]) < 0.5 && similarite('cyan mint pois', 'cyan mint turquoise') < 0.5, 'sous 0,50 : aucune question');
+  let panne = true, appels = 0;
+  const c = neuf(async () => { appels++; if (panne) throw new Error('juge en panne'); return { verdict: 'doute', certitude: 60 }; });
+  for (const t of [...P50, 'cyan mint pois', 'cyan mint turquoise']) await c.creerTache({ titre: t, date: JOUR, forcer: true });
+  assert.equal((await c.nettoyerDoublons()).questions, 0, 'juge en panne : aucune question');
+  assert.equal(c.base.tables.qg_questions.length, 0);
+  panne = false;
+  assert.equal((await c.nettoyerDoublons()).questions, 1, 'retenté au passage suivant : la question arrive après l’avis');
+  const q = c.base.tables.qg_questions[0];
+  assert.deepEqual([q.action.garder, q.action.retirer].map((id) => c.base.tables.qg_taches.find((t) => t.id === id).titre).sort(), [...P50].sort(), 'une seule paire, celle à 0,50');
+  assert.equal((await c.nettoyerDoublons()).questions, 0, 'jamais reposée');
+  assert.equal(c.base.tables.qg_questions.length, 1);
+  assert.ok(appels >= 2);
+});
+
+// ---------- relecture de f4462a2a (C85) : vrai retour du juge en panne ; heures et dates sous une forme commune ----------
+test('C85 : juge réel en panne à la création (« doute » sans certitude, juge.js) → tâche créée normalement, aucune question', async () => {
+  const { jugerDoublon } = await import('../api/_coeur/juge.js');
+  const vrai = (a, b, o) => jugerDoublon(a, b, { ...o, ia: async () => { throw new Error('IA injoignable'); } });
+  assert.deepEqual(await vrai({ titre: 'x' }, { titre: 'y' }, { genre: 'tache' }), { verdict: 'doute', raison: 'pas de réponse sûre' }, 'le retour réel, sans erreur levée');
+  const c = neuf(vrai);
+  await c.creerTache({ titre: 'Appeler Inès pour le bail', date: JOUR });
+  const r = await c.creerTache({ titre: 'Envoyer le bail à Inès', date: JOUR });
+  assert.equal(r.action, 'cree');
+  assert.equal(c.base.tables.qg_questions.length, 0);
+  assert.equal(ouvertes(c).length, 2);
+  assert.equal((await c.nettoyerDoublons()).questions, 0, 'au soir non plus, tant que le juge ne répond pas');
+});
+
+test('C85 : 14h / 14 h / 14h00 / 14:00 et 05/12 / 05/12/2026 / 2026-12-05 = la même tâche ; « 2 photos » / « les photos » passe au juge ; EDF 2025 / 2026, loyer 1 / 2 restent deux', async () => {
+  const c = neuf(enPanne);
+  assert.equal((await c.creerTache({ titre: 'Garage pour la voiture à 14h', date: JOUR })).action, 'cree');
+  for (const t of ['Garage pour la voiture à 14 h', 'Garage pour la voiture à 14h00', 'Garage pour la voiture à 14:00']) assert.equal((await c.creerTache({ titre: t, date: JOUR })).action, 'maj', t);
+  assert.equal((await c.creerTache({ titre: 'Rendre le formulaire le 05/12', date: JOUR })).action, 'cree');
+  for (const t of ['Rendre le formulaire le 05/12/2026', 'Rendre le formulaire le 2026-12-05']) assert.equal((await c.creerTache({ titre: t, date: JOUR })).action, 'maj', t);
+  assert.equal(ouvertes(c).length, 2);
+  // un nombre d'un seul côté : le juge décide (ici il hésite : une question)
+  let vus = 0;
+  const c2 = neuf(async () => { vus++; return { verdict: 'doute', certitude: 60 }; });
+  await c2.creerTache({ titre: 'Envoyer les photos', date: JOUR });
+  assert.equal((await c2.creerTache({ titre: 'Envoyer 2 photos', date: JOUR })).action, 'question');
+  assert.equal(vus, 1);
+  for (const [a, b] of [['Facture EDF 2025', 'Facture EDF 2026'], ['Payer loyer 1', 'Payer loyer 2']]) assert.equal(autreMarque(a, b), true, `${a} / ${b}`);
+  // api.js (vue jour) : un rendez-vous « … 14 h » se rattache encore à la tâche « … 14h » (comparer « même »)
+  assert.equal(comparer('Garage pour la voiture 14 h', [{ titre: 'Garage pour la voiture 14h' }]).verdict, 'meme');
+  assert.equal(comparer('Garage pour la voiture 15 h', [{ titre: 'Garage pour la voiture 14h' }]).verdict, 'nouveau', 'une autre heure : un autre rendez-vous');
+});
+
+// ---------- relecture de ab566a6c (C85) : formes communes pour la COMPARAISON seulement ; l'année écrite compte ----------
+test('C85 : clés et empreintes en base inchangées (identiques à f4462a2a) pour les titres avec heure ou date', async () => {
+  const { empreinte, cleTexte } = await import('../api/_coeur/texte.js');
+  const AVANT = [ // valeurs calculées avec api/_coeur/texte.js de f4462a2a
+    ['Garage pour la voiture à 14h', '14h garage voiture', '14h garage voiture #14h'],
+    ['Garage pour la voiture à 14 h', '14 garage voiture', '14 garage voiture #14'],
+    ['RDV 14:00 dentiste', '00 14 dentiste rdv', '00 14 dentiste rdv #0 14'],
+    ['Rendre le formulaire le 05/12', '05 12 formulaire rendre', '05 12 formulaire rendre #12 5'],
+    ['Rendre le formulaire le 05/12/2026', '05 12 2026 formulaire rendre', '05 12 2026 formulaire rendre #12 2026 5'],
+    ['Payer CFE avant le 2026-12-15', '2026-12-15 cfe payer', '2026-12-15 cfe payer #12 15 2026'],
+    ['Payer loyer 1/2', 'loyer payer', 'loyer payer #1 2']
+  ];
+  for (const [t, e, k] of AVANT) { assert.equal(empreinte(t), e, t); assert.equal(cleTexte(t), k, t); }
+  // la clé « même tâche » d'une création avec heure : celle de f4462a2a (empreinte et marques brutes)
+  const c = neuf(sansJuge);
+  await c.creerTache({ titre: 'Appeler Martin pour le devis toiture', date: JOUR, forcer: true });
+  await c.creerTache({ titre: 'Appeler Martin devis toiture lundi 14 h vite', date: JOUR });
+  assert.deepEqual(c.base.tables.qg_questions.map((q) => q.cle.split(':').slice(2).join(':')), [cleTexte('Appeler Martin devis toiture lundi 14 h vite')]);
+});
+
+test('C85 : « Payer CFE avant le 15/12/2025 » / « 15/12/2026 » restent deux (création normale et forcée) ; « 05/12 » / « 05/12/2026 » = la même ; « 1/2 » n’est pas une date', async () => {
+  const { formesCommunes, marquesEgales } = await import('../api/_coeur/texte.js');
+  const A = 'Payer CFE avant le 15/12/2025', B = 'Payer CFE avant le 15/12/2026';
+  assert.equal(autreMarque(A, B), true, 'deux années écrites qui diffèrent : deux tâches');
+  let vus = 0;
+  const c = neuf(async () => { vus++; return { verdict: 'meme', certitude: 95 }; });
+  await c.creerTache({ titre: A, date: JOUR });
+  assert.equal((await c.creerTache({ titre: B, date: JOUR })).action, 'cree', 'création normale');
+  assert.equal(vus, 0, 'jamais montrées au juge');
+  const c2 = neuf(sansJuge);
+  await c2.creerTache({ titre: A, date: JOUR, source_id: 'essai:cfe:2025', forcer: true });
+  assert.equal((await c2.creerTache({ titre: B, date: JOUR, source_id: 'essai:cfe:2026', forcer: true })).action, 'cree', 'création forcée, autre source_id');
+  for (const k of [c, c2]) { assert.equal(ouvertes(k).length, 2); assert.equal((await k.nettoyerDoublons()).questions, 0); assert.equal(ouvertes(k).length, 2); }
+  // une année d'un seul côté : seulement le jour et le mois
+  assert.equal(marquesEgales('Rendre le formulaire le 05/12', 'Rendre le formulaire le 05/12/2026'), true);
+  const c3 = neuf(enPanne);
+  await c3.creerTache({ titre: 'Rendre le formulaire le 05/12', date: JOUR });
+  assert.equal((await c3.creerTache({ titre: 'Rendre le formulaire le 05/12/2026', date: JOUR })).action, 'maj');
+  // fraction : « 1/2 » reste « 1/2 » ; « 5/12 » est une date
+  assert.match(formesCommunes('Couper 1/2 citron'), /1\/2/);
+  assert.match(formesCommunes('Rendre le 5/12'), /5j12/);
+  assert.equal(autreMarque('Couper 1/2 citron', 'Couper 1/4 citron'), true, 'deux fractions différentes : deux tâches');
 });

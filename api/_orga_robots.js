@@ -203,8 +203,8 @@ export function lectureRobots(v, maintenant = Date.now()) {
   return { alertes, manque: inconnus.length ? { source: 'D6', texte: `État des robots inconnu (${inconnus.join(', ')}) : à faire vérifier par Claude.` } : null };
 }
 
-/** Robots GitHub supprimés : plus aucun passage réussi ne fermera leur alerte « en panne » ; le passage du tri la ferme (RET1, C81). */
-export const ROBOTS_RETIRES = ['Secours Gemini (brief du matin)'];
+/** Robots GitHub supprimés : plus aucun passage réussi ne fermera leur alerte « en panne » ; le passage du tri la ferme (RET1, C81 ; RET5, C89). */
+export const ROBOTS_RETIRES = ['Secours Gemini (brief du matin)', 'Regroupement des dossiers mails', 'Méthode de recherche'];
 
 /**
  * Ferme l'alerte du robot du tri, et celle d'un robot retiré (tâche « en panne » ou ligne du journal technique), si elle est

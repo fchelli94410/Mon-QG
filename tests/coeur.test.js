@@ -49,7 +49,7 @@ test('Doublon : un mail ne crée jamais deux tâches, même après l’avoir coc
 });
 
 test('Doute : tâche proche mais pas sûre = une question Oui/Non, rien créé ; Oui = fusion, Non = création', async () => {
-  const c = neuf();
+  const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge: async () => ({ verdict: 'doute', certitude: 60 }) }); // C85 : le juge a répondu sans être sûr
   await c.creerTache({ titre: 'Appeler Inès pour le bail' });
   const r = await c.creerTache({ titre: 'Envoyer le bail à Inès' });
   assert.equal(r.action, 'question');
@@ -60,7 +60,7 @@ test('Doute : tâche proche mais pas sûre = une question Oui/Non, rien créé ;
 });
 
 test('Doute : la même question n’est jamais posée deux fois', async () => {
-  const c = neuf();
+  const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge: async () => ({ verdict: 'doute', certitude: 60 }) }); // C85 : le juge a répondu sans être sûr
   await c.creerTache({ titre: 'Appeler Inès pour le bail' });
   const a = await c.creerTache({ titre: 'Envoyer le bail à Inès' });
   const b = await c.creerTache({ titre: 'Envoyer le bail à Inès' });

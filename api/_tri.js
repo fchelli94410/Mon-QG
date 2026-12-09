@@ -1,5 +1,5 @@
 import { collecterPiecesJointes } from './_tri_pieces.js'; // 06/12 : étape « pièces jointes » (collecte, Indésirables, passage des boîtes)
-import { suivreDocumentsDossiers, verifierDocumentsDossiers, questionsDuJour } from './_dossiers.js';
+import { suivreDocumentsDossiers, verifierDocumentsDossiers } from './_dossiers.js';
 // Tri automatique des mails (fchelli@altedis.com), sans Claude, gratuit.
 // Déclenché à chaque nouveau mail (Outlook, « direct »), toutes les 2 h (GitHub Actions), à l'ouverture de l'appli, et une fois par jour (Vercel).
 // 1. Pubs et notifications sans intérêt → dossier « Sans intérêt » ; plus de 30 jours → « Éléments supprimés » (récupérable).
@@ -108,9 +108,9 @@ export const estConnexion = (m) => (AUTO.test(adr(m)) && SUJET_CONNEXION.test(m.
 
 // 06/12 (COL8, relecture) : mails jamais pris pour un « nouveau papier à suivre ? » : pubs connues, mails de connexion,
 // newsletters, envois en masse, expéditeurs que Franck a fait ranger.
-/** @param {any} m @param {{ newsletters?: Set<string>, masse?: Set<string>, reglesFranck?: Record<string, any> }} [o] */
-export const ignorerVeille = (m, { newsletters = new Set(), masse = new Set(), reglesFranck = {} } = {}) =>
-  estPub(m) || estConnexion(m) || newsletters.has(m.id) || masse.has(m.id) || enMasse(m) || reglesFranck[adr(m).toLowerCase()] === true;
+/** @param {any} m @param {{ newsletters?: Set<string>, masse?: Set<string>, reglesUtilisateur?: Record<string, any> }} [o] */
+export const ignorerVeille = (m, { newsletters = new Set(), masse = new Set(), reglesUtilisateur = {} } = {}) =>
+  estPub(m) || estConnexion(m) || newsletters.has(m.id) || masse.has(m.id) || enMasse(m) || reglesUtilisateur[adr(m).toLowerCase()] === true;
 // ---------- Règles des mails : fichier unique OneDrive « passages/mails.md » (décision du 04/11) ----------
 // Les sections « (lu par le code) » remplacent les listes ci-dessus ; si le fichier ne se lit pas, on garde les listes du code.
 const FICHIER_REGLES = `/me/drive/root:/${dossierProfil('reglesMails')}:/content`; // 07/12 (T13) : config/profil.json
@@ -277,9 +277,9 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   let pubs = 0;
   const PUB = await dossierStable(j.at, SANS, MEMO, 'Pub'); // sans ce dossier : la pub reste dans la boîte (jamais de corbeille)
   // règles permanentes données par Franck à la revue du dimanche : { adresse: true = ranger, false = garder }
-  let reglesFranck = {};
-  if (coeurActif()) { try { const { coeur } = await import('./_coeur/index.js'); reglesFranck = await (await import('./_coeur/revue.js')).reglesExpediteurs(coeur({ qui: 'tri' }).base); } catch (e) { console.warn('règles expéditeurs', e.message); } }
-  const regleOutlook = await tenirRegleOutlook(L.etat.rt, [...POUBELLE, ...Object.keys(reglesFranck).filter((a) => reglesFranck[a] === true)], PUB, L.etat).catch((e) => 'règle Outlook : ' + e.message);
+  let reglesUtilisateur = {};
+  if (coeurActif()) { try { const { coeur } = await import('./_coeur/index.js'); reglesUtilisateur = await (await import('./_coeur/revue.js')).reglesExpediteurs(coeur({ qui: 'tri' }).base); } catch (e) { console.warn('règles expéditeurs', e.message); } }
+  const regleOutlook = await tenirRegleOutlook(L.etat.rt, [...POUBELLE, ...Object.keys(reglesUtilisateur).filter((a) => reglesUtilisateur[a] === true)], PUB, L.etat).catch((e) => 'règle Outlook : ' + e.message);
   if (regleOutlook && regleOutlook !== 'à jour') console.log('règle Outlook sans intérêt :', regleOutlook);
   // Dans la journée : pubs + mails traités (drapeau terminé). La nuit : tout ce qui n'est pas À TRAITER sort de la Réception (décision du 05/11).
   const ranger = nuit;
@@ -298,7 +298,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   const newsletters = new Set();
   // seulement les non lus (un mail lu part déjà au passage suivant), 20 au plus, tous en même temps
   const masse = new Set(); // 03/12 soir : non lus envoyés en masse (lien de désabonnement), pour ranger les pubs évidentes non lues
-  const candidats = inbox.filter((m) => !m.isRead && !(m.flag && m.flag.flagStatus === 'flagged') && !estPub(m) && !estConnexion(m) && !(adr(m).toLowerCase() in reglesFranck)
+  const candidats = inbox.filter((m) => !m.isRead && !(m.flag && m.flag.flagStatus === 'flagged') && !estPub(m) && !estConnexion(m) && !(adr(m).toLowerCase() in reglesUtilisateur)
     && debut - new Date(m.receivedDateTime).getTime() > 10 * 60 * 1000).slice(0, 20);
   {
     await Promise.all(candidats.map(async (m) => {
@@ -314,7 +314,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       const base = coeur({ qui: 'tri' }).base;
       for (const m of inbox.filter((x) => newsletters.has(x.id))) {
         const a = adr(m).toLowerCase();
-        if (a && !(a in reglesFranck)) { await base.etatEcrire('regle-mail:' + a, { ranger: true, nom: nomDe(m), le: new Date().toISOString().slice(0, 10), auto: 'newsletter' }); reglesFranck[a] = true; }
+        if (a && !(a in reglesUtilisateur)) { await base.etatEcrire('regle-mail:' + a, { ranger: true, nom: nomDe(m), le: new Date().toISOString().slice(0, 10), auto: 'newsletter' }); reglesUtilisateur[a] = true; }
       }
     } catch (e) { console.warn('règles newsletters', e.message); }
   }
@@ -328,9 +328,9 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     // 09/12 (Franck) : « c'est moi qui mets les mails dans À traiter » : Mon QG n'y met plus rien. Un mail à drapeau de la
     // boîte de réception y reste ; un mail à drapeau que Franck a mis dans « À ranger » se range comme les autres.
     if (!m.aRanger && m.flag && m.flag.flagStatus === 'flagged') { gardes++; continue; }
-    if (estConnexion(m) && reglesFranck[adr(m).toLowerCase()] !== false) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
+    if (estConnexion(m) && reglesUtilisateur[adr(m).toLowerCase()] !== false) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
     // 27/11 refonte (M7) : expéditeur classé « je range » par Franck à la revue du dimanche = pub connue
-    if (reglesFranck[adr(m).toLowerCase()] !== false && (estPub(m) || reglesFranck[adr(m).toLowerCase()] === true || newsletters.has(m.id))) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // B7 (audit 03/12) : « je garde » gagne sur pub
+    if (reglesUtilisateur[adr(m).toLowerCase()] !== false && (estPub(m) || reglesUtilisateur[adr(m).toLowerCase()] === true || newsletters.has(m.id))) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // B7 (audit 03/12) : « je garde » gagne sur pub
     // 27/11 refonte (cahier des charges M5-M6, cas SNCF) : un mail qui n'est pas une pub connue ne quitte la boîte que s'il a
     // été LU, et seulement la nuit ; un mail à suivre (drapeau) ne bouge jamais. Règle unique : api/_coeur/regles.js (peutRanger).
     // « À ranger » : rangé dès que l'IA l'a lu (Franck l'a déjà vu) ; sinon il attend dans « À ranger » le passage suivant
@@ -443,7 +443,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
         // un mail jugé pub par l'IA ne part dans « Sans intérêt » qu'une fois LU ; non lu, il reste dans la boîte.
         if (x.type === 'pub') {
           const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1);
-          if (reglesFranck[adr(m).toLowerCase()] === false) continue; // Franck a dit « je garde » : jamais rangé comme pub
+          if (reglesUtilisateur[adr(m).toLowerCase()] === false) continue; // Franck a dit « je garde » : jamais rangé comme pub
           // 03/12 soir (accord de Franck) : une pub évidente part même non lue = jugée pub par l'IA ET envoyée en masse
           // (lien de désabonnement) ET sans mot de facture, paiement, contrat, impôt… (TRANSACTIONNEL)
           const evidente = masse.has(m.id) && !TRANSACTIONNEL.test(`${m.subject || ''} ${String(m.bodyPreview || '').slice(0, 300)}`);
@@ -497,17 +497,29 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     const { coeur } = await import('./_coeur/index.js'); const k = coeur({ qui: 'tri' });
     const config = await import('./_config.js');
     const r = await P.veilleMails(inbox, { etatLire, etatEcrire, poser: (q) => k.poserQuestion(q), config, auj: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()),
-      ignorer: (m) => ignorerVeille(m, { newsletters, masse, reglesFranck: /** @type {any} */ (reglesFranck) }), historique: () => P.historiqueAdresses((ch) => gget(j.at, ch)),
+      ignorer: (m) => ignorerVeille(m, { newsletters, masse, reglesUtilisateur: /** @type {any} */ (reglesUtilisateur) }), historique: () => P.historiqueAdresses((ch) => gget(j.at, ch)),
       entetes: async (m) => (await gget(j.at, `/me/messages/${m.id}?$select=internetMessageHeaders`)).internetMessageHeaders || [] });
     if (r.questions || r.premier) console.log('veille expéditeurs :', JSON.stringify(r));
   } catch (e) { console.warn('veille expéditeurs', e.message); } });
   if (!nuit && coeurActif() && reportees.includes('veille expéditeurs')) await (async () => { const { etatLire, etatEcrire } = await import('./_souvenirs.js'); await (await import('./_papiers_demandes.js')).memoriserVeille(inbox, { etatLire, etatEcrire }); })().catch((e) => console.warn('veille mise de côté', e.message)); // sautée faute de temps : mails gardés
 
+  // 09/12 (Franck, remplace la règle du 16/11) : un mail que Franck met dans « À traiter » reçoit un drapeau et sa tâche ✉️,
+  // une seule fois (catégorie « Tâche Mon QG » posée ensuite ; pas de doublon : même Id Outlook = même tâche). Plus rien depuis
+  // la boîte de réception. Un mail déjà terminé (coche verte) n'est pas repris. 10 par passage.
+  // 09/12 (2e lot) : étape placée AVANT « attentes » (20 s) : en fin de tri, elle était presque toujours reportée faute de temps.
+  if (!nuit) await etape('drapeaux', 14000, async () => {
+    const idT = ids[A_TRAITER] || (ids[A_TRAITER] = await dossierStable(j.at, A_TRAITER, MEMO).catch(() => null));
+    if (!idT) return;
+    const l = (await gget(j.at, `/me/mailFolders/${idT}/messages?$select=id,subject,from,receivedDateTime,flag,categories,webLink&$orderby=receivedDateTime desc&$top=50`).catch((e) => { console.warn('à traiter', e.message); return { value: [] }; })).value || [];
+    for (const m of l.filter((x) => !(x.flag && x.flag.flagStatus === 'complete') && !(x.categories || []).includes('Tâche Mon QG')).slice(0, 10)) {
+      if (!(await tacheDuMail(m, null).then(() => true, (e) => { console.warn('tâche du mail à traiter', e.message); return false; }))) continue;
+      await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + j.at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' },
+        body: JSON.stringify({ flag: { flagStatus: 'flagged' }, categories: [...new Set([...(m.categories || []), 'Tâche Mon QG'])] }) }).catch(() => {});
+    }
+  });
   // J'attends tout seul (avant de ranger : les réponses sont encore dans la boîte de réception)
   let att = { ajoutees: 0, recues: 0 };
   await etape('attentes', 20000, async () => { try { att = await suivreEnvois(j.at, L.etat, inbox, debut); } catch (e) { console.warn('attentes', e.message); } });
-  // 11/11 : questions du Coach sur les sujets (une fois par jour, au premier passage entre 5 h et 11 h, heure de Paris)
-  const hParis = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(new Date()));
   // 23/11 : documents attendus arrivés autrement (scan, copie à la main) : cochés depuis la liste des fichiers OneDrive de la mémoire
   // 04/12 : « documents attendus » (11-14 s) et « questions » (3-15 s) passaient toujours avant la fin du tri, qui était reportée
   // à chaque passage (tâches répondues, rappels, drapeaux, mails à valider jamais faits). Documents attendus : au plus toutes les 2 h ;
@@ -521,9 +533,8 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     // audit 3 (M-2b) : 20 recherches par passage, fiches à tour de rôle ; noté fait seulement quand le tour complet est fini
     if ((await verifierDocumentsDossiers(chercherFichiers, L.etat, { budget: 20 })).tourFini) L.etat.docsLe = debut;
   }).catch((e) => console.warn('documents attendus', e.message));
-  // 03/12 : les questions du Coach (Journal Notion) ne sont plus posées quand le cœur est branché : l'accueil ne les montre pas ;
-  // les dossiers immobiles sont traités par la revue du dimanche (etape_dossier) et le rattachement de nuit.
-  if (!nuit && !coeurActif() && hParis >= 5 && hParis < 11) await etape('coach', 22000, () => questionsDuJour()).catch((e) => console.warn('coach dossiers', e.message));
+  // RET5 (09/12, C89) : le Coach du matin (questions des dossiers, coupé depuis le 03/12) est retiré ; les dossiers immobiles sont
+  // traités par la revue du dimanche (etape_dossier) et le rattachement de nuit.
   // 04/12 (règles B, C) : à chaque tri, le guichet des questions relit toutes les questions ouvertes (et les anciennes du Coach
   // Notion) : réponse déjà écrite → « Traité » avec une ligne au journal ; doublons (même mail, fil, attente) réunis.
   if (coeurActif() && finEnRetard) await sauter('questions');
@@ -562,7 +573,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     const sansRegle = [];
     for (const m of l) {
       const a = adr(m).toLowerCase();
-      if (reglesFranck[a] !== false && (estPub(m) || estConnexion(m) || reglesFranck[a] === true)) { if (PUB) { moves.push({ id: m.id, vers: PUB }); parDossier[SANS] = (parDossier[SANS] || 0) + 1; } continue; }
+      if (reglesUtilisateur[a] !== false && (estPub(m) || estConnexion(m) || reglesUtilisateur[a] === true)) { if (PUB) { moves.push({ id: m.id, vers: PUB }); parDossier[SANS] = (parDossier[SANS] || 0) + 1; } continue; }
       const r = regleDe(m);
       if (r) {
         if (!(r.nom in ids)) ids[r.nom] = await dossierStable(j.at, r.nom, MEMO);
@@ -598,19 +609,6 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   const etatEcrit = JSON.stringify(L.etat);
   console.log('tri chrono (rangé) :', JSON.stringify({ a: Date.now() - debut, ...chrono }));
 
-  // 09/12 (Franck, remplace la règle du 16/11) : un mail que Franck met dans « À traiter » reçoit un drapeau et sa tâche ✉️,
-  // une seule fois (catégorie « Tâche Mon QG » posée ensuite ; pas de doublon : même Id Outlook = même tâche). Plus rien depuis
-  // la boîte de réception. Un mail déjà terminé (coche verte) n'est pas repris. 10 par passage.
-  if (!nuit) await etape('drapeaux', 14000, async () => {
-    const idT = ids[A_TRAITER] || (ids[A_TRAITER] = await dossierStable(j.at, A_TRAITER, MEMO).catch(() => null));
-    if (!idT) return;
-    const l = (await gget(j.at, `/me/mailFolders/${idT}/messages?$select=id,subject,from,receivedDateTime,flag,categories,webLink&$orderby=receivedDateTime desc&$top=50`).catch((e) => { console.warn('à traiter', e.message); return { value: [] }; })).value || [];
-    for (const m of l.filter((x) => !(x.flag && x.flag.flagStatus === 'complete') && !(x.categories || []).includes('Tâche Mon QG')).slice(0, 10)) {
-      if (!(await tacheDuMail(m, null).then(() => true, (e) => { console.warn('tâche du mail à traiter', e.message); return false; }))) continue;
-      await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + j.at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' },
-        body: JSON.stringify({ flag: { flagStatus: 'flagged' }, categories: [...new Set([...(m.categories || []), 'Tâche Mon QG'])] }) }).catch(() => {});
-    }
-  });
   // 16/11 23 h : tâches venues d'un mail cochées toutes seules quand Franck a répondu (Envoyés) ou terminé le mail dans Outlook
   let tachesFaites = [];
   if (!nuit) tachesFaites = (await etape('tâches répondues', 14000, () => cocherTachesRepondues(j.at).catch((e) => { console.warn('tâches mail', e.message); return []; }))) || [];

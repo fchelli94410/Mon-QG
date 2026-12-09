@@ -46,7 +46,7 @@ Signature de Franck : « Validé », le 07/12/2026.
 | Pièce | Où | Contrainte |
 |---|---|---|
 | Écrans | `public/index.html`, `public/jour.js`, `public/jour.css`, cache `public/sw.js` | sans framework ; à chaque changement, monter le numéro `?v=` dans `index.html` **et** dans `sw.js` (`CLAUDE.md`) |
-| Serveur | `api/home.js` (opérations `?op=…`, partagé avec la compta), `api/mcp.js` (connecteur Claude), `api/items.js`, `api/item.js` | Vercel Hobby : 11 fonctions sur 12 (`api/*.js` + `api/auth/*.js`), 60 s par appel |
+| Serveur | `api/home.js` (opérations `?op=…`, partagé avec la compta), `api/mcp.js` (connecteur Claude), `api/journal.js`, `api/login.js` (routes de l'ancien écran retirées par RET5, C89) | Vercel Hobby : 6 fonctions sur 12 depuis RET5 (`api/*.js` + `api/auth/*.js`), 60 s par appel |
 | Écriture unique | `api/_coeur/index.js` (tâches, attentes, questions, dossiers) | aucun autre code n'écrit ces tables ; chaque ligne a un numéro de `version` : une modification faite entre-temps est relue, jamais écrasée |
 | Questions | `api/_coeur/guichet.js` (guichet unique, QA) | rien d'autre n'écrit dans `qg_questions` (`tests/guichet.test.js`) |
 | Mails | `api/_tri.js`, `api/_tri_boite.js`, `api/_tri_envois.js`, `api/_fermeture.js`, Microsoft Graph | brouillons seulement, Century Gothic 12 (`api/_coeur/relanceBrouillon.js`) |
@@ -117,7 +117,7 @@ lot 1b.
 **Constat** : 131 lignes de 56 fichiers parlent de l'heure de Paris (`Europe/Paris` ou `jourParis`). Environ 100 sont
 dans l'organisation (dont `_rdvmail.js` 11, `_coeur/api.js` 9, `_tri_boite.js` 7, `_ms.js` 6, `_tri.js` 5,
 `_tri_envois.js` 5, `_coeur/index.js` 5, `_coeur/robots.js` 5), 29 dans la compta, 2 à classer (`_ranger.js`,
-`_pj.js`). Les rendez-vous sont posés avec `timeZone: 'Europe/Paris'` (`_coeur/index.js:774-775`, `_coeur/api.js:507`),
+retiré depuis par RET5, C89, et `_pj.js`). Les rendez-vous sont posés avec `timeZone: 'Europe/Paris'` (`_coeur/index.js:774-775`, `_coeur/api.js:507`),
 les créneaux et les rappels calculés à Paris (`_coeur/regles.js:172`, `_rappels.js:146-151`).
 
 **Choix proposé (A+) — le jour reste celui de Paris, les robots couvrent ton matin en Thaïlande** :
@@ -241,7 +241,7 @@ de l'organisation. Le dernier envoi, `envoyerReponse` (bouton de Franck), est pa
 **Suppressions : liste fermée**, toutes vers « Éléments supprimés » d'Outlook (récupérables ; à vérifier au lot 1a
 pour les dossiers et les rendez-vous). `tests/interdits.test.js` est étendu : tout `DELETE` envoyé à Outlook ou à
 OneDrive (messages, dossiers de mails, rendez-vous, fichiers) et tout déplacement `vers: 'deleteditems'` hors de ces
-5 lignes fait échouer les tests. Exceptions techniques nommées dans le test (elles ne touchent aucune donnée de
+4 lignes (5 avant RET5 : la suppression du dossier de mails vide est retirée, C89) fait échouer les tests. Exceptions techniques nommées dans le test (elles ne touchent aucune donnée de
 Franck) : verrou en base (`api/_coeur/base.js:140`), ménage de la mémoire (`api/_souvenirs.js:104`), abonnements
 Outlook (`api/_direct.js:29`), envoi interrompu vers OneDrive (`api/_pj.js:117`), déconnexion (`api/auth/login.js:8`,
 `api/login.js:35`), ordre du veilleur (`pc/veilleur.bat:15` et `:30` : fichiers d’ordre déposés par Claude dans le
@@ -253,7 +253,6 @@ dossier OneDrive « 00 - Claude », effacés une fois lus). Les lectures du mot 
 | « Sans intérêt » de plus de 30 jours (150 par nuit) | `api/_tri_boite.js:135` | accordé par Franck (P3) |
 | Pub, avis de connexion, code mis par Franck dans « À ranger » | `api/_tri.js:357`, `:359`, `:472` | accordé par Franck le 03/12 (P3) |
 | Copie en double d'un mail dont l'original est dans « Archive » | `api/_tri.js:390`, `:591` | **à accorder par la signature** |
-| Dossier de mails vide créé par le rangement | `api/_tri_boite.js:241` | **à accorder par la signature** |
 | Rendez-vous posé par Mon QG (catégorie Mon QG, sans invité), quand Franck touche « Annuler » | `api/_rdvmail.js:137` | **à accorder par la signature** |
 
 Aucun mot de passe écrit ni montré ; jamais Gmail ni Google Drive (SEC2).

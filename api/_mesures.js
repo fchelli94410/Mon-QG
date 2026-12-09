@@ -10,14 +10,12 @@
 import { similarite } from './_coeur/texte.js';
 import { maJournee, RELANCES_AVANT_DECISION } from './_coeur/regles.js';
 import { relanceDue, doutesOuverts, CLE as CLE_BROUILLON } from './_coeur/relancesDues.js';
-import { ANCIENNE_TACHE_ROBOT } from './_coeur/technique.js';
+import { tacheDeRobot } from './_coeur/technique.js';
 import { ajouterJours } from './_coeur/dates.js';
 
 export const JOURS_GARDES = 30;
 export const TIRAGE_TAILLE = 10;
-/** Tâche qu'un robot fabrique pour lui-même (TAC2, api/_coeur/technique.js) : source « robot », ou ancienne tâche « garde »
- *  d'une colonne à ajouter. Les pannes (alerte:) et secrets (signal:) restent visibles exprès (relecture G3) : pas comptées. */
-export const tacheDeRobot = (t) => !!t && (t.source === 'robot' || (t.source === 'garde' && ANCIENNE_TACHE_ROBOT.test(String(t.source_id || ''))));
+export { tacheDeRobot }; // la règle vit dans api/_coeur/technique.js (C85 : une seule copie)
 /** MES1 (motifs) n'existe pas encore : sans aucune ligne « raison », T1, la partie « effacées » de T2 et T8 ne sont pas mesurés. */
 export const SANS_MOTIFS = 'motifs MES1 pas encore notés';
 /** Ceux qui créent pour l'utilisateur sans qu'il le dise (T8 : « éléments créés par Mon QG ») ; l'écran, le micro, Siri et Claude non. */

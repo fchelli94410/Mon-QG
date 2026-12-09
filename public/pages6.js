@@ -2,9 +2,9 @@
 // Pour chaque page : le titre, la vue du cœur à lire (`source`), le rendu, le squelette (jamais un faux 0 pendant la lecture)
 // et les gestes. « À savoir » lit la vue « jour » (mêmes alertes que la ligne bleue de l'accueil) ; les deux autres ont leur vue
 // (api/_coeur/reponsesVue.js, api/_coeur/faitSeulVue.js).
-import { pageReponses, squeletteReponses, brancherReponses, squelette6 } from './reponses.js?v=1';
-import { pageFaitSeul, squeletteFaitSeul, brancherFaitSeul } from './faitseul.js?v=1';
-import { aSavoir, brancherASavoir } from './asavoir.js?v=1';
+import { pageReponses, squeletteReponses, brancherReponses, squelette6 } from './reponses.js?v=2';
+import { pageFaitSeul, squeletteFaitSeul, brancherFaitSeul } from './faitseul.js?v=2';
+import { aSavoir, brancherASavoir } from './asavoir.js?v=2';
 
 export const PAGES6 = {
   reponses: { titre: 'Réponses prêtes', source: 'reponses', classe: 'reponses6', page: pageReponses, squelette: squeletteReponses, brancher: brancherReponses },

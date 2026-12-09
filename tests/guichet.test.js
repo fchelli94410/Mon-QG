@@ -45,9 +45,9 @@ test('A : aucun module n’écrit une question sans passer par le guichet (qg_qu
   const idx = fs.readFileSync(path.join(RACINE, 'api/_coeur/index.js'), 'utf8');
   assert.match(idx, /const poserQuestion = \(d\) => leGuichet\(\)\.poser\(d\)/);
   assert.equal((idx.match(/insererQuestion\(/g) || []).length, 1, 'insererQuestion n’est appelée que par le guichet (passée en paramètre)');
-  // tous les générateurs connus passent par poserQuestion (donc par le guichet)
+  // tous les générateurs connus passent par poserQuestion (donc par le guichet) ; api/_dossiers.js n'en est plus un (Coach du matin retiré, RET5, C89)
   const generateurs = MODULES.filter((f) => /poserQuestion\(|questionCoach\(|poserParClaude\(/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(RACINE, f).split(path.sep).join('/'));
-  for (const g of ['api/_coeur/robots.js', 'api/_coeur/revue.js', 'api/_coeur/brouillons.js', 'api/_coeur/index.js', 'api/_dossiers.js', 'api/_souvenirs.js', 'api/_outils_notes.js']) assert.ok(generateurs.includes(g), `${g} passe par le guichet`);
+  for (const g of ['api/_coeur/robots.js', 'api/_coeur/revue.js', 'api/_coeur/brouillons.js', 'api/_coeur/index.js', 'api/_souvenirs.js', 'api/_outils_notes.js']) assert.ok(generateurs.includes(g), `${g} passe par le guichet`);
 });
 
 test('A : une question posée par n’importe quel générateur porte la marque du guichet (thème, liens, effets)', async () => {

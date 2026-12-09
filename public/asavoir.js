@@ -4,8 +4,8 @@
 // réessaie tout seul). « Reconnecter Outlook » quand l'agenda (D4) ou les mails (D1) ne sont pas lus. « J'ai tout vu » garde les
 // informations vues aujourd'hui sur l'appareil (qg_alertes_vues) : la ligne bleue de l'accueil passe alors après la question
 // (MES4). La page finit par la question du jour, toujours à un appui (ECR17). Rendu pur (tests sans navigateur).
-import { esc, chiffre, questionDuJour, CLE_ALERTES_VUES, jourParis } from './accueil.js?v=13';
-import { ic, pastille, tete6, pied6 } from './reponses.js?v=1';
+import { esc, chiffre, questionDuJour, CLE_ALERTES_VUES, jourParis } from './accueil.js?v=14';
+import { ic, pastille, tete6, pied6 } from './reponses.js?v=2';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 const texteDe = (m) => (typeof m === 'string' ? m : (m && (m.texte || m.message || m.titre)) || (m && m.source ? `${m.source} : pas lu` : ''));
@@ -53,8 +53,12 @@ export function aSavoir(d) {
 }
 
 /** « J'ai tout vu » : les textes vus aujourd'hui (jour de Paris), gardés sur l'appareil. */
+// C90 (F-c) : complète les textes déjà vus le même jour (« À savoir » d'une autre page n'efface pas ceux de l'accueil)
 export function garderVues(textes, stockage = globalThis.localStorage, jour = jourParis()) {
-  try { stockage.setItem(CLE_ALERTES_VUES, JSON.stringify({ jour, textes: [...new Set(textes)].slice(0, 50) })); return true; } catch { return false; }
+  try {
+    let avant = []; try { const v = JSON.parse(stockage.getItem(CLE_ALERTES_VUES) || 'null'); if (v && v.jour === jour && Array.isArray(v.textes)) avant = v.textes; } catch { /* valeur abîmée : repartir de zéro */ }
+    stockage.setItem(CLE_ALERTES_VUES, JSON.stringify({ jour, textes: [...new Set([...textes, ...avant])].slice(0, 50) })); return true;
+  } catch { return false; }
 }
 
 /**

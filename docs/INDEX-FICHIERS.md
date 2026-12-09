@@ -143,8 +143,6 @@
 | `api/_coeur/ligneInfos.js` | Liste « À faire » façon Things : heure et nom du dossier de chaque ligne (noms tirés des fiches dossiers du cœur, sinon retenus par la page Dossiers ; jamais Notion à l’accueil) ; changement de dossier depuis la carte dépliée (cœur puis _cascade.modifierItem) |
 | `api/_coeur/raisons.js` | MES1 : raison facultative après Effacer, Abandonner, Reçu ou Fait (« non classé » sans appui), lignes qg_historique lues par _mesures.js |
 | `public/jour-plus.js` | Morceaux d’écran de jour.js : page Dossiers en 3 groupes avec barres, animations douces (ECR4), ligne de raisons (MES1), lien de la question (QUE6), « N’oublie pas » (ECR7) |
-| `api/_proposer.js` | Bouton « Ajouter » : Gemini propose une fiche rangée à partir d'une phrase dite ou écrite |
-| `api/_ranger.js` | Rangement automatique des tâches du jour (case 1–4 et domaine) par Gemini |
 | `api/_rappels.js` | Rappels des tâches à heure fixe : double dans le calendrier Outlook, rappel 15 min avant |
 | `api/_rdvmail.js` | Un mail qui prend, déplace ou annule un rendez-vous va seul dans l'agenda Outlook |
 | `api/_reglees.js` | Registre des points réglés : un point réglé ne ressort plus (empreinte bien + document + période + code + montant) |
@@ -152,14 +150,8 @@
 | `api/_relances.js` | Base Notion « Relances » (ancien système) : relances en cours, jamais de suppression |
 | `api/_scans.js` | Texte des scans du portable déposé dans la mémoire de Mon QG |
 | `api/_schema.js` | Schéma attendu de la base, comparé chaque nuit à la vraie base |
-| `api/_titres.js` | Titres trop longs ou confus résumés en 60 caractères (Gemini), texte d'origine gardé |
-| `api/batch.js` | POST : plusieurs modifications d'un coup (nouvel ordre d'une liste) |
-| `api/event.js` | POST : crée un rendez-vous dans l'agenda Outlook |
-| `api/item.js` | PATCH : modifie une fiche (aucune suppression, « archiver » seulement) |
-| `api/items.js` | GET / POST : liste des fiches de la base et création |
 | `api/journal.js` | PATCH / GET : statut d'une ligne du Journal Mon QG, mail reçu d'une ligne (`op=mail`) ; brouillon de réponse et bouton « Envoyer » retirés (RET2, C84) |
 | `api/login.js` | Connexion à l'appli (mot de passe, cookie 1 an), déconnexion |
-| `api/relance.js` | PATCH : action sur une attente (relancé, répondu) depuis l'accueil |
 | `api/auth/callback.js` | Retour de Microsoft après la connexion Outlook (codes rangés en cookies protégés) |
 | `api/auth/login.js` | Adresse de connexion Microsoft, déconnexion Outlook de l'appareil |
 
@@ -187,7 +179,7 @@
 | `api/_coeur/relanceBrouillon.js` | Bouton « Préparer la relance » : brouillon Outlook Century Gothic 12, jamais envoyé |
 | `api/_coeur/relancesDues.js` | Refonte agenda (lot 1a, REL6) : le jour dû, après REL1 sans réponse sûre ni doute ouvert, brouillon de relance préparé seul (un par échéance, au plus 6 par passage, jamais après 2 relances) ; « Non » à un doute → brouillon de cette attente seule ; appelé par `api/_fermeture.js` passerAttentes et l'action `repondre` |
 | `api/_coeur/inventaireDocs.js` | DON2 (C82) : date du fichier « Inventaire des documents.csv » écrit chaque nuit par le robot du PC (lue par Microsoft Graph) ; plus de 48 h ou date illisible = périmé : REL1 ne décide rien sur « pas de document », brouillons et questions portent « Documents non vérifiés depuis … » |
-| `api/_coeur/recu.js` | Refonte agenda (lot 1a, REL9) : la seule fonction « reçu » (bouton, réponse trouvée seule, Oui à un doute, outil Claude `modifier_relance`, ancien `PATCH /api/relance`) : ligne « Fait seul » si fermeture seule, Notion « Répondu » par `changerRelance`, attente de la base fermée |
+| `api/_coeur/recu.js` | Refonte agenda (lot 1a, REL9) : la seule fonction « reçu » (bouton, réponse trouvée seule, Oui à un doute, outil Claude `modifier_relance` ; l'ancien `PATCH /api/relance` est retiré par RET5, C89) : ligne « Fait seul » si fermeture seule, Notion « Répondu » par `changerRelance`, attente de la base fermée |
 | `api/_coeur/revue.js` | Revue du dimanche soir : questions qui améliorent Mon QG |
 | `api/_coeur/robots.js` | Les robots du tri des mails passent par le cœur : rendez-vous = question Oui/Non, relance fermée seulement si la réponse est certaine |
 | `api/_coeur/siri.js` | Clé du raccourci Siri, tirée du mot de passe de l'appli |
@@ -236,6 +228,7 @@
 | `public/tout.js` | Lot 2 : écran « Tout voir » (sections, compteur égal à l’accès de l’accueil, Ailleurs, Parler avec Siri) ; lignes et carte dépliée comme l’accueil |
 | `public/dossiers.js` | Lot 5 : écran Dossiers (À toi, En attente, Pas encore lancé ; petit anneau par dossier) et fiche d’un dossier façon Things (objectif, note, Ensuite, tâches avec case et carte dépliée, attentes, déjà fait, Dossier fini avec Annuler 4 s) |
 | `public/question.js` | Lot 5 : la question en grand (Question 1 sur N, De, Quoi avec le lien du mail ou du document, Si tu dis Oui / Non, « Je ne comprends pas la question ») |
+| `public/bord.js` | C80 (ECR20 point 5) : balayer depuis le bord gauche (24 px) = retour, au doigt et animations permises seulement ; une seule règle pour les pages (brancherBordPage) et les fiches (brancherBordFiche) ; le balayage d’une ligne part hors de la bande |
 | `public/pages6.js` | Lot 6 : les 3 pages du lot rangées pour jour.js (titre, vue lue, rendu, squelette, gestes) : un seul import, branchements minimes |
 | `public/reponses.js` | Lot 6 : page « Réponses prêtes » façon Mail iOS (une ligne fine par réponse, la carte dépliée : mail reçu, réponse, Ouvrir dans Outlook, Modifier, Pas de réponse avec Annuler 4 s) ; en-tête et icônes communs du lot |
 | `public/faitseul.js` | Lot 6 : page « Fait tout seul » (coche verte, heure, Annuler par ligne, la carte dépliée montre la preuve) |
@@ -352,9 +345,7 @@
 | `.github/workflows/tri-claude.yml` | Secours du tri des mails (MAI4, 09/12) : Claude lit les nouveaux mails quand Gemini est saturé, lancé par Mon QG au plus 1 fois par heure ; même consigne et même JSON que Gemini, jamais d'envoi |
 | `.github/workflows/memoire.yml` | Mémoire totale et fermeture des attentes, chaque heure |
 | `.github/workflows/pieces.yml` | Fiches des pièces : chaque fichier suivi lu une fois dans son contenu (texte, OCR, Gemini), par lots, chaque nuit (05/12) ; puis empreintes (CON1), taux de fiches des 4 outils (COL2) et export mensuel dans OneDrive (CON2) (06/12) |
-| `.github/workflows/methode-franck.yml` | Recherche complète par Claude avec garde-fou des 100 sources |
 | `.github/workflows/recette.yml` | Étape de test : les corrections vont sur `recette`, puis sur `main` si tout passe |
-| `.github/workflows/regroupement-mails.yml` | Regroupement des anciens dossiers mails, à la main |
 | `.github/workflows/taux-bce.yml` | Moyennes BCE de l'année écoulée, 6, 12 et 20 janvier : branche claude/taux-bce-<année> et demande de fusion en brouillon, rien en ligne sans « validé » |
 | `.github/workflows/robot-ohm.yml` | Factures OHM Énergie, le 8 du mois |
 | `.github/workflows/robots-sites.yml` | Robots des sites LMNP, le 8 du mois |
@@ -363,7 +354,6 @@
 | `.github/workflows/sauvegarde.yml` | Sauvegarde nocturne des tables du cœur, gardée 90 jours ; 07/12 : export complet lisible sans service (mémoire et discussions comprises, op `garde` quoi=export), artefact « export-complet-… » gardé 90 jours (CON2) ; 07/12 : ne fait plus que copie, restauration et artefacts (contrôles dans controles-nuit.yml) |
 | `.github/workflows/migration-elements.yml` | Migration des éléments des attentes (spec technique § 2.1), lancée à la main une fois après la mise en ligne du lot 1a : essai, ecrire (paquets jusqu'au bout, sauvegarde de moins de 26 h), retour-essai, retour, revue (REL4 : toutes les attentes ouvertes passent par la recherche de réponse, par paquets, bilan au journal) |
 | `.github/workflows/surveillance.yml` | Robot raté ou appli muette : tâche « le faire réparer par Claude » |
-| `.github/workflows/test-mail-claude.yml` | Test de réponse de mail avec un faux mail |
 | `.github/workflows/tri-mails.yml` | Tri des mails toutes les 30 minutes |
 
 ## tests/ — jeux permanents
@@ -378,7 +368,10 @@
 | `tests/independance.test.js` | IND1 (lot 1a, 07/12) : aucune valeur de l'utilisateur (lue dans `config/organisation.json` et les réglages, jamais écrite dans le test) dans le code de l'organisation, hors commentaires ; familles 1 prénom et noms, 2 sociétés, lieux, fournisseurs, 3 années (année du jour − 10 à + 3), 4 adresses ; exception figée qui ne fait que rétrécir, plafond par famille |
 | `tests/aide-code.js` | Aide partagée des tests (lot 1a, 07/12) : lecteur qui rend la partie « code » de chaque ligne (commentaires retirés hors chaînes : JS, HTML, CSS, YAML, shell, .bat) ; déplacé tel quel de `tests/independance.test.js`, lu aussi par `tests/interdits.test.js` |
 | `tests/interdits.test.js` | SEC1, SEC2 (lot 3 puis lot 1a, RA-6) : dans tout le code (périmètre classé depuis la racine), aucun envoi hors la liste fermée (vide depuis RET2, C84 : bouton « Envoyer » retiré ; invitations retirées le 07/12, G63), second filet (chaîne « send », verbe en variable), aucune suppression hors de la liste fermée P3 + G59 et des 7 exceptions techniques nommées (un appel par ligne, listes en dur, plafonds), aucun paiement, jamais Gmail ni Google Drive ; garde-fou avant commande (ST3, échec clair si jq manque) |
-| `tests/donnees/independance-exception.json` | Exception IND1 figée le 07/12/2026 : empreintes SHA-256 courtes des lignes fautives par fichier et famille (ni texte ni numéro de ligne), comptes 239 / 125 / 17 / 11 sur 66 des 130 fichiers scannés ; empreinte du périmètre (jamais réécrite par IND1_FIGER) et liste des fichiers scannés (ne peut que grandir) ; refaite seulement à la baisse (commande en tête du test) |
+| `tests/donnees/independance-exception.json` | Exception IND1 figée le 07/12/2026 : empreintes SHA-256 courtes des lignes fautives par fichier et famille (ni texte ni numéro de ligne), comptes 239 / 125 / 17 / 11 sur 66 des 130 fichiers scannés (2 / 18 / 2 / 0 dans 7 fichiers le 09/12, C88) ; empreinte du périmètre (jamais réécrite par IND1_FIGER) et liste des fichiers scannés (ne peut que grandir) ; refaite seulement à la baisse (commande en tête du test) |
+| `tests/ind2-autre-personne.test.js` | IND2 (09/12, C88) : l’organisation copiée à part tourne pour une autre personne (profil inventé), réglages de l’organisation vides, année du jour + 5, fuseau America/New_York : identité, années des écrans, fériés sur deux années, brouillon sans police, réponse reçue, fermeture d’une attente, cœur, semaine ; rien de Franck ni de l’année réelle dans les résultats ; node_modules relié par une jonction sous Windows |
+| `tests/ind1-non-regression.test.js` | IND1 (09/12, C88, relecture) : avec les réglages réels, nature d’une pièce, destination « location » et sites des organismes identiques à l’ancien code (45 cas relevés sur le commit 67d0d3ff) ; ordre des organismes du réglage ; motif illisible écarté avec un avertissement sans sa valeur |
+| `tests/donnees/ind2-autre-personne.json` | Jeu de test INVENTÉ d’IND2 (C88) : profil, mails, attentes, tâches, rendez-vous et échéances d’une autre personne ; « AAAA » = année du test |
 | `tests/verite-3.test.js` | V1/V2, 3e relecture (07/12) : « à revérifier » compté partout (bout en bout par etatGestion), preuve à côté du libellé, deux preuves en désaccord = conflit, conflit avec perso.json à faire voir à Franck, lecteur de montants, notes non lues, scan sur une case de perso.json |
 | `tests/verite-9.test.js` | V1, 9e relecture (07/12) : libellé officiel 2042 admis après le code, année suivie de « : » seulement, clé gardée après un choix de Franck, conflit avant case déposée ou sans objet (compté par l'autocontrôle et les boîtes) |
 | `tests/verite-8.test.js` | V1, 8e relecture (07/12) : autre libellé connu après un code refusé, decision_franck = simple proposition, clic de Franck (session connectée, hors MCP, graphe des imports), historique, une seule année entre libellé et montant |
@@ -410,6 +403,8 @@
 | `tests/police-brouillon.test.js` | C79 (09/12, IND1) : police des brouillons Outlook lue dans config/organisation.json › police ; même HTML qu’avant avec le réglage « Nom 12 » (api/_ms.js ; enHtml de api/_direct.js retiré par RET2), aucune police sans réglage, description de l’outil brouillon_mail |
 | `tests/ecrans-lot8.mjs` | Lot 8 au navigateur (hors npm test) : l’ordinateur (ECR19, C75) ; toutes les pages v4 à 1 440 × 900, 1 000 × 800 et 999 × 800, sans et avec fiche ouverte (tâche, attente, dossier, question), clair et sombre à 200 % : deux colonnes dès 1 000 px, rien ne se superpose, pas de défilement horizontal, une seule fiche à la fois, Échap et les deux « Retour » ferment la fiche ; captures dans %TEMP%ecrans-lot8 |
 | `tests/ecrans-lot6.mjs` | Lot 6 au navigateur (hors npm test) : Réponses prêtes (carte, Modifier, Pas de réponse et Annuler), Fait tout seul (Annuler), À savoir (J’ai tout vu, question au bout), téléphone et ordinateur |
+| `tests/don1-ecrans.test.js` | DON1 (C90, 09/12) : 4 pannes simulées (D1, D3, D4, D6) + 1 robot rouge = 4 messages justes dans « À savoir », n = pannes + alertes, ligne bleue jamais rouge ; Tout voir et J’attends disent les pannes communes ; D3 entièrement illisible = écran « Je n’arrive pas à lire tes données » avec Réessayer sur chaque page v4 ; robot Mémoire dans J’attends, avertissement de ma_journee et mes_relances, état abîmé, « Rien à faire ici pour l’instant. », À savoir de la page appelante (base en mémoire, aucun réseau) |
+| `tests/gar9-tri-rythme.test.js` | GAR9 (C90, 09/12) : tri des mails 7 fois par jour (cron du robot = réglages, heures de Paris et de Thaïlande) ; alerte à l’arrivée d’un mail (abonnement Outlook vers /api/notif, faux Graph ; tri en direct signé, 15 s au plus) |
 | `tests/compta-accueil.test.js` | Page /compta, onglet accueil : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
 | `tests/compta-comptes.test.js` | Page /compta, onglet comptes : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
 | `tests/compta-papiers.test.js` | Page /compta, onglet papiers : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |

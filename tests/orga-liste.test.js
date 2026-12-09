@@ -241,3 +241,42 @@ test('TAC4 (relecture) : la ligne « Fait seul » est écrite avant le déplacem
   assert.equal(base.tables.qg_taches.find((x) => x.id === tc.id).date, ajouterJours(UJ, -9));
   assert.equal((await faitsSeuls(base)).length, 0, 'rien à « Annuler » sur l’accueil');
 });
+
+// ---------- GAR2 (PO5) : une tâche due ou en retard reste en tête de la journée, « en retard (n j) » ----------
+test('GAR2 : la tâche en retard reste en tête (calcul, écran, Claude) et dit son retard en jours ; la date limite du jour suit', async () => {
+  const { coeur } = await import('../api/_coeur/index.js');
+  const { baseMemoire } = await import('../api/_coeur/base.js');
+  const { maJournee, codeOrdre } = await import('../api/_coeur/regles.js');
+  const { accueil, sousLigne } = await import('../public/accueil.js');
+  const QG = await import('../api/_coeur/claude.js');
+  const JOUR = '2026-12-08';
+  const base = baseMemoire();
+  const c = coeur({ base, aujourdhui: () => JOUR });
+  // créées dans cet ordre : la tâche en retard est la plus récente, elle passe quand même devant
+  await c.creerTache({ titre: 'Tâche du jour inventée', date: JOUR, forcer: true });
+  await c.creerTache({ titre: 'Autre tâche du jour inventée', date: JOUR, forcer: true });
+  await c.creerTache({ titre: 'Tâche inventée en retard', date: '2026-12-05', forcer: true });
+  await c.creerRelance({ objet: 'Échéance inventée', genre: 'echeance', prochaine: JOUR, forcer: true });
+  const lignes = maJournee({ taches: base.tables.qg_taches, relances: base.tables.qg_relances }, JOUR).lignes;
+  assert.deepEqual(lignes.slice(0, 2).map((l) => [l.titre, l.retard]), [['Tâche inventée en retard', 3], ['Échéance inventée', 0]]);
+  assert.deepEqual(lignes.slice(2).map((l) => [l.titre, l.retard]).sort(), [['Autre tâche du jour inventée', 0], ['Tâche du jour inventée', 0]], 'les tâches du jour suivent');
+  assert.match(sousLigne(lignes[0]), /En retard de 3 jours/, '« en retard (n j) » sur la ligne');
+  assert.equal(sousLigne(lignes[2]), '', 'rien sur une tâche à l’heure');
+  // écran : la tâche en retard est la première de la liste, avec ses 3 jours
+  const html = accueil({ aujourdhui: JOUR, lignes, fait: 0, en_retard: 1, attends: 0 }, { maintenant: new Date('2026-12-08T13:00:00Z') }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const pos = (t) => html.indexOf(t);
+  assert.ok(pos('Tâche inventée en retard') > -1 && pos('Tâche inventée en retard') < pos('Échéance inventée') && pos('Échéance inventée') < pos('Tâche du jour inventée') && pos('Échéance inventée') < pos('Autre tâche du jour inventée'), html);
+  assert.match(html, /En retard 1 .*Tâche inventée en retard Depuis 3 jours/);
+  // Claude lit la même liste, dans le même ordre, avec le retard en jours
+  QG.brancherBase(base);
+  try {
+    const j = await QG.journee(JOUR);
+    assert.deepEqual(j.liste.slice(0, 2).map((l) => [l.titre, l.retard_jours]), [['Tâche inventée en retard', 3], ['Échéance inventée', undefined]]);
+  } finally { QG.brancherBase(null); }
+  // le lendemain, toujours en tête avec un jour de plus ; une échéance du jour en tête n'en sort pas par un ordre à la main (C35)
+  const demain = maJournee({ taches: base.tables.qg_taches, relances: base.tables.qg_relances }, '2026-12-09').lignes;
+  assert.deepEqual([demain[0].titre, demain[0].retard], ['Tâche inventée en retard', 4]);
+  const autre = base.tables.qg_taches.find((t) => t.titre === 'Autre tâche du jour inventée');
+  const main = maJournee({ taches: base.tables.qg_taches.map((t) => (t === autre ? { ...t, ordre: codeOrdre(JOUR, 0) } : t)), relances: base.tables.qg_relances }, JOUR).lignes;
+  assert.equal(main.findIndex((l) => l.titre === 'Échéance inventée'), 1, 'l’échéance du jour garde sa place');
+});

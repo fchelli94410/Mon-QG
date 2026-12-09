@@ -10,6 +10,9 @@ export const MAX_LIGNES = 200;
 // colonnes à ajouter sortent ; la panne d'un robot (alerte:) et le secret trouvé dans la sauvegarde (signal:) restent des
 // tâches visibles tant que l'écran du journal technique (MES4) n'existe pas.
 export const ANCIENNE_TACHE_ROBOT = /^colonne:/;
+/** LA règle « tâche de robot » (TAC2, C85), seule copie, lue par la liste, l'accueil, les métriques et les mesures : source
+ *  « robot », ou ancienne tâche « garde » d'une colonne à ajouter. Pannes (alerte:) et secrets (signal:) restent visibles (G3). */
+export const tacheDeRobot = (/** @type {any} */ t) => !!t && (t.source === 'robot' || (t.source === 'garde' && ANCIENNE_TACHE_ROBOT.test(String(t.source_id || ''))));
 // M1 : un seul écrivain à la fois sur la clé du journal (lecture puis réécriture de toute la liste)
 const VERROU = 'verrou:' + CLE_JOURNAL_TECHNIQUE;
 /** @template T @param {any} base @param {() => Promise<T>} fn @returns {Promise<T>} */
@@ -79,7 +82,7 @@ export const fermerTechnique = (base, choisir, maintenant = new Date().toISOStri
 // technique et sortent de la liste (marquées faites, copie Notion marquée faite comme retabli, api/_garde.js).
 /** @param {{ base: any, terminerTache: Function, copier?: Function }} k @returns {Promise<number>} */
 export async function sortirTachesRobots(k) {
-  const vieilles = (await k.base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => t.source === 'robot' || (t.source === 'garde' && ANCIENNE_TACHE_ROBOT.test(String(t.source_id || ''))));
+  const vieilles = (await k.base.lire('qg_taches', { statut: 'ouverte' })).filter(tacheDeRobot);
   for (const t of vieilles) {
     await noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: t.date, source_id: t.source_id, par: 'liste' });
     try {

@@ -9,9 +9,10 @@
 //     Téléphone : page entière par-dessus la liste ; dès 1000 px : colonne de droite (ECR19). Échap ferme, le focus revient.
 // Les données viennent du cœur (fiches qg_etat « fiche:* », jamais Notion). Illisible : « ? » et le message, jamais un faux 0.
 // Rendu pur pour les tests (pageDossiers4, pageDossier, sousLigneDossier) ; les échanges passent par les outils de jour.js.
-import { esc, ic, chiffre, ligneTache, alertesDe, luLeTexte, brancherAccueil, cocher, decocher, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=13';
-import { basculerCarte, agirCarte, fermerCarte } from './carte.js?v=4';
-import { ouvrirFiche } from './fiche.js?v=4';
+import { esc, ic, chiffre, ligneTache, alertesDe, luLeTexte, brancherAccueil, cocher, decocher, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=14';
+import { brancherBordFiche, transition } from './bord.js?v=1'; // ECR20 point 5 (C80)
+import { basculerCarte, agirCarte, fermerCarte } from './carte.js?v=5';
+import { ouvrirFiche } from './fiche.js?v=5';
 import { motFin } from './jour-plus.js?v=4';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
@@ -135,7 +136,7 @@ export function fermerDossier({ focus = true } = {}) {
     [...document.body.children].forEach((x) => { if (x.dataset.inertDossier) { x.inert = false; delete x.dataset.inertDossier; } });
     if (focus && depuis && depuis.isConnected) depuis.focus?.({ preventScroll: false });
   };
-  if (doux() && document.startViewTransition && sec.classList.contains('page')) document.startViewTransition(finir); else finir();
+  if (doux() && document.startViewTransition && sec.classList.contains('page')) transition(finir); else finir();
 }
 function echap(e) {
   const feuille = document.querySelector('#feuille');
@@ -181,7 +182,7 @@ export function ouvrirDossier(id, depuis, o) {
     if (!cote) [...document.body.children].forEach((x) => { if (x !== sec && !x.inert && !['toast', 'feuille', 'fond', 'raisons'].includes(x.id)) { x.inert = true; x.dataset.inertDossier = '1'; } });
     sec.querySelector('#dossier-titre')?.focus({ preventScroll: true });
   };
-  if (doux() && document.startViewTransition && !cote) document.startViewTransition(montrer); else montrer();
+  if (doux() && document.startViewTransition && !cote) transition(montrer); else montrer();
   document.addEventListener('keydown', echap, true);
   if (!ouvrirDossier.retour) { document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#contenu [data-retour]')) fermerDossier({ focus: false }); }, true); ouvrirDossier.retour = true; } // ordinateur : quitter la page ferme la colonne
   lire().catch((e) => {
@@ -269,15 +270,8 @@ function brancherFicheDossier(sec, etat, o, relire) {
       o.toast('Dossier fini.', () => { annule = true; clearTimeout(t); o.oublierEnvoi?.(cle); libere(); });
     };
   }
-  // retour par balayage depuis le bord gauche (24 pt), comme la fiche d'une tâche
-  const bord = sec.querySelector('.bord-retour');
-  if (bord) {
-    let x0 = null;
-    bord.addEventListener('pointerdown', (e) => { x0 = e.clientX; try { bord.setPointerCapture(e.pointerId); } catch { /* rien */ } });
-    bord.addEventListener('pointermove', (e) => { if (x0 != null && doux()) sec.style.transform = `translateX(${Math.max(0, e.clientX - x0)}px)`; });
-    bord.addEventListener('pointerup', (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; sec.style.transform = ''; if (dx > sec.offsetWidth / 3) fermerDossier(); });
-    bord.addEventListener('pointercancel', () => { x0 = null; sec.style.transform = ''; });
-  }
+  // retour par balayage depuis le bord gauche (24 px), comme la fiche d'une tâche (public/bord.js)
+  brancherBordFiche(sec, fermerDossier, doux);
 }
 
 /** Gestes de la page Dossiers : groupes repliables, toucher (ou Entrée) un dossier ouvre sa fiche. */

@@ -4,7 +4,7 @@
 // semaine (rangés par date, C29), puis « Ailleurs » : Un jour, Idées (lien, ECR5), Fait seul, Parler avec Siri (ORA2, C39).
 // Une donnée illisible s'écrit « ? » (jamais un faux 0) ; Idées sans nombre si Notion n'a pas répondu à temps (Q2).
 // Rendu pur (lu par les tests sans navigateur). Les gestes viennent de brancherAccueil (public/accueil.js) et de jour.js.
-import { esc, ic, etoile, pastille, chiffre, ligneTache, alertesDe, luLeTexte } from './accueil.js?v=13';
+import { esc, ic, etoile, pastille, chiffre, ligneTache, alertesDe, luLeTexte } from './accueil.js?v=14';
 
 // lot 7 : roue des réglages (même trait que les icônes de la maquette v4)
 const REGLAGE = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.75v2.5M12 18.75v2.5M4.75 12h-2M21.25 12h-2M6.4 6.4 4.95 4.95M19.05 19.05 17.6 17.6M6.4 17.6l-1.45 1.45M19.05 4.95 17.6 6.4"/></svg>';
@@ -48,7 +48,7 @@ export function toutVoir(d, { luLe = null } = {}) {
     + (retard.length ? sectionTitre(ic('alerte'), 'En retard', retard.length, 'rouge') + carteListe(retard, 'afaire-liste', 'En retard') : '')
     + sectionTitre(etoile(), 'Aujourd’hui', jour.length)
     + (jour.length ? carteListe(jour, 'afaire-liste', 'Aujourd’hui')
-      : `<div class="carte vide"><div class="tout-fait">${ic('boite')}<b>Rien à faire ici</b><p>${retard.length ? 'Seulement le retard, au-dessus.' : 'Tout est à jour. Mon QG te prévient dès qu’il y a du nouveau.'}</p></div></div>`)
+      : `<div class="carte vide"><div class="tout-fait">${ic('boite')}<b>Rien à faire ici</b><p>${retard.length ? 'Seulement le retard, au-dessus.' : alertes.length ? 'Rien à faire ici pour l’instant.' : 'Tout est à jour. Mon QG te prévient dès qu’il y a du nouveau.'}</p></div></div>`)
     + autre('demain', ic('lever'), 'Demain') + autre('semaine', ic('agenda'), 'Cette semaine')
     + '<ul class="faites-liste" hidden aria-hidden="true"></ul>'
     + '<div class="section petite"><h2>Ailleurs</h2></div><nav class="carte acces" aria-label="Ailleurs">'

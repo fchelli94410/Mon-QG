@@ -1,4 +1,4 @@
-// Base Notion « Relances » (dossiers où Franck attend une réponse). Partagé par /api/mcp, /api/home et /api/relance.
+// Base Notion « Relances » (dossiers où l’utilisateur attend une réponse). Partagé par /api/mcp et /api/home (route de l’ancien écran retirée : RET5, C89).
 // Jamais de suppression : une relance finie passe à « Répondu » ou « Clos ».
 import { notion, withRetry } from './_lib.js';
 import { lienPC } from './_outlookpc.js';

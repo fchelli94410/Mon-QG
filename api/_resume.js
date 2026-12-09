@@ -11,7 +11,7 @@ const CONSIGNE = `Tu es l'assistante de ${NOM_COMPLET} (${PROFIL.presentation}).
 Pour chaque conversation mail ci-dessous, écris :
 - "phrase" : UNE phrase courte et très simple.
   S'il y a quelque chose à faire (afaire = true) : l'action concrète à l'infinitif, 8 mots maximum, avec le nom court de la personne ou de la société (16/11, brief de ${PRENOM} : une ligne = une action).
-  Exemples : « Signer le document Gaspard » ; « Donner une date à Cesare pour le technicien Orange » ; « Accepter ou refuser le devis termites SDI (110 €) » ; « Payer 52,98 € à Armor ».
+  Exemples : « Signer le document du notaire » ; « Donner une date à Paul pour le technicien » ; « Accepter ou refuser le devis du couvreur (110 €) » ; « Payer 52,98 € au garage ».
   S'il n'y a rien à faire (afaire = false) : le nom court de l'expéditeur, « : », ce qui se passe, 14 mots maximum. Exemple : « Julie (le cabinet) : RDV bien décalé au 25/11, rien à faire. »
 - "afaire" : true si ${PRENOM} doit faire quelque chose (répondre, décider, payer, signer, envoyer, appeler), false si c'est une simple info, un accusé de réception, un merci, ou une confirmation de ce que ${PRENOM} a lui-même demandé ou proposé.
 Si ${PRENOM} a déjà répondu dans la conversation et que le dernier mail ne lui demande rien de nouveau : afaire = false.

@@ -6,18 +6,17 @@
  "empreinte_perimetre": "94eccdcbc2bc075df9a2780b006c116e77d7c3d5cec0de21e14b19852a8a0528",
  "scannes": [
   ".github/workflows/bilan-nuit.yml",
+  ".github/workflows/cibler-rattrapage.yml",
   ".github/workflows/ecran.yml",
   ".github/workflows/maintenance.yml",
   ".github/workflows/memoire.yml",
-  ".github/workflows/methode-franck.yml",
   ".github/workflows/migration-elements.yml",
   ".github/workflows/recette.yml",
-  ".github/workflows/regroupement-mails.yml",
   ".github/workflows/sauvegarde.yml",
   ".github/workflows/surveillance.yml",
   ".github/workflows/taux-bce.yml",
-  ".github/workflows/test-mail-claude.yml",
   ".github/workflows/tests.yml",
+  ".github/workflows/tri-claude.yml",
   ".github/workflows/tri-mails.yml",
   "api/_bilan_nuit.js",
   "api/_boite.js",
@@ -26,36 +25,63 @@
   "api/_cascade.js",
   "api/_chercher.js",
   "api/_cle_pc.js",
+  "api/_coeur/accueilVue.js",
+  "api/_coeur/agendaVue.js",
   "api/_coeur/api.js",
+  "api/_coeur/attenteVue.js",
   "api/_coeur/base.js",
   "api/_coeur/brouillons.js",
   "api/_coeur/claude.js",
+  "api/_coeur/comprendreVue.js",
   "api/_coeur/dates.js",
+  "api/_coeur/documentsAttente.js",
+  "api/_coeur/dossiersCoeur.js",
+  "api/_coeur/dossiersVue.js",
   "api/_coeur/ecrire2.js",
   "api/_coeur/faitSeul.js",
+  "api/_coeur/faitSeulVue.js",
+  "api/_coeur/ficheVue.js",
   "api/_coeur/fiches.js",
   "api/_coeur/guichet.js",
   "api/_coeur/guichetProd.js",
+  "api/_coeur/ideesRevue.js",
   "api/_coeur/index.js",
+  "api/_coeur/inventaireDocs.js",
   "api/_coeur/juge.js",
   "api/_coeur/lecteur.js",
+  "api/_coeur/lienQuestion.js",
+  "api/_coeur/ligneInfos.js",
   "api/_coeur/miroir.js",
   "api/_coeur/notion.js",
+  "api/_coeur/noublie.js",
   "api/_coeur/oral.js",
   "api/_coeur/petits.js",
   "api/_coeur/pont.js",
+  "api/_coeur/questionsFile.js",
+  "api/_coeur/questionsForme.js",
+  "api/_coeur/raisons.js",
+  "api/_coeur/rdvHeure.js",
+  "api/_coeur/recu.js",
   "api/_coeur/regles.js",
+  "api/_coeur/regroupement.js",
   "api/_coeur/relanceBrouillon.js",
+  "api/_coeur/relancesDues.js",
+  "api/_coeur/reponsesVue.js",
   "api/_coeur/revue.js",
   "api/_coeur/robots.js",
+  "api/_coeur/semaine.js",
   "api/_coeur/siri.js",
   "api/_coeur/sites.js",
+  "api/_coeur/technique.js",
   "api/_coeur/texte.js",
+  "api/_coeur/toutVue.js",
   "api/_coeur/transfert.js",
+  "api/_coeur/unJour.js",
   "api/_commun.js",
   "api/_comparaison_word.js",
   "api/_config.js",
   "api/_conservation.js",
+  "api/_copie_ecran.js",
   "api/_direct.js",
   "api/_doc_annee.js",
   "api/_dossiers.js",
@@ -68,6 +94,7 @@
   "api/_formats.js",
   "api/_garde.js",
   "api/_home_ops.js",
+  "api/_imap.js",
   "api/_jsonsur.js",
   "api/_lectures_dossiers.js",
   "api/_lib.js",
@@ -77,20 +104,23 @@
   "api/_mailtache.js",
   "api/_marchands.js",
   "api/_memoire_onedrive.js",
+  "api/_mesures.js",
   "api/_ms.js",
   "api/_oauth.js",
+  "api/_orga_robots.js",
   "api/_outils_aides.js",
   "api/_outils_dossiers.js",
   "api/_outils_journee.js",
+  "api/_outils_noms.js",
   "api/_outils_notes.js",
   "api/_outlookpc.js",
   "api/_papiers_demandes.js",
   "api/_pj.js",
-  "api/_proposer.js",
-  "api/_ranger.js",
+  "api/_push.js",
   "api/_rappels.js",
   "api/_rdvmail.js",
   "api/_reception.js",
+  "api/_reglages_ecran.js",
   "api/_regles.js",
   "api/_relances.js",
   "api/_resume.js",
@@ -101,46 +131,77 @@
   "api/_secret.js",
   "api/_societe_commun.js",
   "api/_souvenirs.js",
-  "api/_titres.js",
   "api/_tri.js",
   "api/_tri_boite.js",
   "api/_tri_collecte.js",
   "api/_tri_envois.js",
   "api/_tri_pieces.js",
+  "api/_tri_secours.js",
   "api/_verite.js",
   "api/_zip.js",
   "api/auth/callback.js",
   "api/auth/login.js",
-  "api/batch.js",
-  "api/event.js",
   "api/home.js",
-  "api/item.js",
-  "api/items.js",
   "api/journal.js",
   "api/login.js",
   "api/mcp.js",
-  "api/relance.js",
   "eslint.config.js",
   "outils/lien-outlook-pc.bat",
   "package.json",
+  "public/accueil.js",
+  "public/agenda.css",
+  "public/agenda.js",
+  "public/ajouter.js",
+  "public/asavoir.js",
+  "public/attends.js",
+  "public/attente.js",
+  "public/carte.js",
+  "public/compta-accueil.js",
+  "public/compta-agenda.js",
+  "public/compta-bilan.js",
+  "public/compta-comptes.js",
+  "public/compta-papiers.js",
+  "public/compta-ui.js",
+  "public/compta.css",
+  "public/compta.html",
+  "public/compta.js",
+  "public/copie-ecran.js",
   "public/decision-erreur.js",
   "public/dominos.js",
+  "public/dossiers.js",
   "public/etat.js",
+  "public/faitseul.js",
+  "public/fiche.js",
+  "public/idees.js",
   "public/index.html",
+  "public/jour-plus.js",
   "public/jour.css",
   "public/jour.js",
   "public/manifest.webmanifest",
   "public/marchands.js",
+  "public/micro.js",
+  "public/notifications.html",
+  "public/pages-v4.css",
+  "public/pages6.css",
+  "public/pages6.js",
+  "public/pages7.css",
+  "public/pages7.js",
+  "public/question.js",
+  "public/reglages-ecran.js",
+  "public/reponses.js",
   "public/siri.html",
   "public/societe.js",
   "public/suivi.html",
   "public/suivi.js",
   "public/sw.js",
+  "public/tout.js",
   "public/trancher.js",
+  "public/v4.css",
   "robots/agenda-du-jour.mjs",
   "robots/commun.mjs",
   "robots/ecran.mjs",
   "robots/package.json",
+  "scripts/cles-vapid.mjs",
   "scripts/comparer-fonctions.mjs",
   "scripts/compteur-failles.mjs",
   "scripts/preuves-sites.mjs",
@@ -152,67 +213,15 @@
   "vercel.json"
  ],
  "comptes": {
-  "1": 24,
-  "2": 33,
-  "3": 4,
+  "1": 1,
+  "2": 18,
+  "3": 2,
   "4": 0
  },
  "fichiers": {
-  ".github/workflows/memoire.yml": {
-   "1": [
-    "899bcc99b8a7"
-   ]
-  },
-  ".github/workflows/methode-franck.yml": {
-   "1": [
-    "3770328c552b",
-    "b135b047086a",
-    "c1512cc0fdeb",
-    "cfb39af27eb0"
-   ]
-  },
-  ".github/workflows/surveillance.yml": {
-   "1": [
-    "060dc2adc311"
-   ]
-  },
-  ".github/workflows/test-mail-claude.yml": {
-   "1": [
-    "54102cffc24d",
-    "d0b00f92a585",
-    "d395d5310127"
-   ]
-  },
-  "api/_boite.js": {
-   "2": [
-    "1c5bfcae1583",
-    "374ae31a0b13",
-    "4d1349147e49",
-    "75feed360a88",
-    "b02d3f8fd07d"
-   ]
-  },
   "api/_calendrier.js": {
    "3": [
     "c9dfbc475546"
-   ]
-  },
-  "api/_coeur/juge.js": {
-   "2": [
-    "b1652cc0cd62",
-    "ddd8247f70d7",
-    "ea0929ef6ce6"
-   ]
-  },
-  "api/_coeur/robots.js": {
-   "2": [
-    "5be012ec9a61"
-   ]
-  },
-  "api/_coeur/sites.js": {
-   "2": [
-    "38f01347e78f",
-    "928ad696f4d0"
    ]
   },
   "api/_config.js": {
@@ -222,27 +231,9 @@
     "3f7526adc48f"
    ]
   },
-  "api/_fermeture.js": {
-   "1": [
-    "2759c6404792"
-   ]
-  },
-  "api/_outils_aides.js": {
-   "2": [
-    "a327ba4060cf"
-   ]
-  },
   "api/_papiers_demandes.js": {
    "1": [
     "aca7c9f3eada"
-   ]
-  },
-  "api/_resume.js": {
-   "1": [
-    "3a5dcfa16d45"
-   ],
-   "2": [
-    "3a5dcfa16d45"
    ]
   },
   "api/_rien_en_trop.js": {
@@ -258,45 +249,9 @@
     "fb2ad7fde33f"
    ]
   },
-  "api/_titres.js": {
-   "2": [
-    "d29aa56ed8b7"
-   ]
-  },
-  "api/_tri.js": {
-   "1": [
-    "0041c78a991f",
-    "0f67a3e7aa07",
-    "153728120866",
-    "155da817d7d1",
-    "1d739ffd1c2b",
-    "42775fbb3692",
-    "71f231dab792",
-    "822c99f3868f",
-    "8a8a8fa808a2",
-    "abfba4d618f8",
-    "b51270141298",
-    "bab908ef9749"
-   ]
-  },
-  "api/_tri_envois.js": {
-   "2": [
-    "6496c752c8e7"
-   ]
-  },
-  "eslint.config.js": {
-   "3": [
-    "c6fcc65972b5"
-   ]
-  },
   "robots/ecran.mjs": {
    "3": [
     "2c33df8c1ebc"
-   ]
-  },
-  "tsconfig.json": {
-   "3": [
-    "4d44f4484b17"
    ]
   },
   "vercel.json": {

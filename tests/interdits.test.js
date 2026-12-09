@@ -285,17 +285,17 @@ const SUPPRESSION = [
 ];
 const P3 = 'P3, accordé par l’utilisateur (spec technique § 10)';
 const G59 = 'G59, docs/DECISIONS-AGENDA.md:76 (spec technique § 10, signée le 07/12)';
-// Les 5 lignes du tableau de la spec technique § 10 (8 lignes de code).
+// Les lignes du tableau de la spec technique § 10 (5 au départ, 8 lignes de code ; 4 et 7 depuis RET5, C89).
 const SUPPRESSIONS_PERMISES = [
   { fichier: 'api/_tri_boite.js', motif: /deplacer\(at, d\.value\.map\(\(m\) => \(\{ id: m\.id, vers: 'deleteditems' \}\)\)\)/, n: 1, source: `« Sans intérêt » de plus de 30 jours (150 par nuit) ; ${P3}` },
   { fichier: 'api/_tri.js', motif: /if \(m\.aRanger\) \{ moves\.push\(\{ id: m\.id, vers: 'deleteditems' \}\); parDossier\[CORBEILLE\]/, n: 3, source: `pub, avis de connexion, code mis dans « À ranger » ; ${P3}, accord du 03/12` },
   { fichier: 'api/_tri.js', motif: /\.some\(\(x\) => x\.id !== m\.id\)\) \{ moves\.push\(\{ id: m\.id, vers: 'deleteditems' \}\)/, n: 2, source: `copie en double d’un mail dont l’original est dans « Archive » ; ${G59}` },
-  { fichier: 'api/_tri_boite.js', motif: /fetch\(`\$\{G\}\/me\/mailFolders\/\$\{f\.id\}`, \{ method: 'DELETE'/, n: 1, source: `dossier de mails vide créé par le rangement ; ${G59}` },
+  // RET5 (09/12, C89) : la suppression des dossiers de mails vides (regroupement manuel, G59) est retirée avec le workflow « Regroupement des dossiers mails ».
   { fichier: 'api/_rdvmail.js', motif: /fetch\(`\$\{G\}\/me\/events\/\$\{encodeURIComponent\(id\)\}`, \{ method: 'DELETE'/, n: 1, source: `rendez-vous posé par Mon QG, sur « Annuler » ; ${G59}` },
   // 08/12 : fiche d'un fichier déjà supprimé de OneDrive (404 vérifié dans api/_pieces_taux.js › retirerFichesSupprimees) ; docs/DECISIONS.md D26
   { fichier: 'api/_pieces.js', motif: /const (etats|fiches) = \(await appel\(`(qg_etat|\$\{TABLE\})\?select=(cle|id)&(cle=in|id=eq)|await appel\(`qg_etat\?cle=like\.\$\{encodeURIComponent\('pieces-liste:\*'\)\}`, \{ method: 'DELETE' \}\)/, n: 3, source: 'fiche, facture et contrôle d’un fichier supprimé de OneDrive (404 vérifié), liste en cache vidée ; D26, choix de Franck du 08/12' },
 ];
-const SUPPRESSIONS_ATTENDUES = ['api/_pieces.js × 3', 'api/_rdvmail.js × 1', 'api/_tri.js × 2', 'api/_tri.js × 3', 'api/_tri_boite.js × 1', 'api/_tri_boite.js × 1'];
+const SUPPRESSIONS_ATTENDUES = ['api/_pieces.js × 3', 'api/_rdvmail.js × 1', 'api/_tri.js × 2', 'api/_tri.js × 3', 'api/_tri_boite.js × 1'];
 const T = 'exception technique nommée, spec technique § 10 (aucune donnée de l’utilisateur)';
 const EXCEPTIONS_TECHNIQUES = [
   { nom: 'verrou', fichier: 'api/_coeur/base.js', motif: /rest\(`qg_etat\?cle=eq\.\$\{enc\(cle\)\}`, \{ method: 'DELETE'/, n: 1, source: `verrou en base ; ${T}` },
@@ -323,7 +323,7 @@ test('SEC1 : aucune suppression hors de la liste fermée P3 + G59 et des excepti
   assert.deepEqual(figer(SUPPRESSIONS_PERMISES), SUPPRESSIONS_ATTENDUES);
   assert.deepEqual(figer(EXCEPTIONS_TECHNIQUES), TECHNIQUES_ATTENDUES);
   assert.deepEqual(figer(LECTURES), LECTURES_ATTENDUES);
-  assert.ok(SUPPRESSIONS_PERMISES.length <= 6 && somme(SUPPRESSIONS_PERMISES) <= 11, 'P3 + G59 + D26 : 6 entrées et 11 lignes de code au plus');
+  assert.ok(SUPPRESSIONS_PERMISES.length <= 5 && somme(SUPPRESSIONS_PERMISES) <= 10, 'P3 + G59 + D26 : 5 entrées et 10 lignes de code au plus (RET5 : dossier vide retiré)');
   assert.ok(EXCEPTIONS_TECHNIQUES.length <= 7 && somme(EXCEPTIONS_TECHNIQUES) <= 8, 'exceptions techniques : 7 entrées et 8 lignes au plus');
   assert.ok(LECTURES.length <= 4 && somme(LECTURES) <= 4, '4 lectures au plus');
   for (const [nom, max] of Object.entries(NOMS_TECHNIQUES)) assert.ok(EXCEPTIONS_TECHNIQUES.filter((e) => e.nom === nom).length <= max, `« ${nom} » : ${max} entrée(s) au plus`);

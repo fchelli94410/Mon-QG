@@ -6,6 +6,9 @@
 
 import { PRENOM } from '../_config.js';
 export const CERTITUDE_MIN = 90;
+// Le juge a-t-il donné un avis ? « doute » SANS certitude = l'IA n'a pas répondu (panne, quota, pas de clé) : pas d'avis.
+// Lu à la création (index.js) comme au passage du soir (regroupement.js) : sans avis, jamais de question (C85).
+export const avisDonne = (/** @type {any} */ j) => !!j && (['meme', 'different'].includes(j.verdict) || (j.verdict === 'doute' && typeof j.certitude === 'number'));
 
 const decrire = (x) => [
   x.titre || x.objet,
@@ -16,9 +19,9 @@ const decrire = (x) => [
 
 const CONSIGNE = (genre) => `Tu aides ${PRENOM} à ne pas avoir deux fois la même ${genre === 'relance' ? 'attente (réponse attendue de quelqu’un)' : 'tâche'} dans sa liste.
 Deux lignes sont « la même » si faire l'une rend l'autre inutile (même but, même personne ou organisme), même formulées autrement
-(ex. « Retire tes actifs de Binance avant le 31/12 » et « Vider le compte Binance avant le 29/11 » = même chose).
-Elles sont « différentes » si ce sont deux actions distinctes, même dans le même dossier (ex. « Payer la taxe d'habitation Arles » et
-« Contester la taxe d'habitation Arles » = différentes).
+(ex. « Résilie l’abonnement de la salle de sport avant le 31/12 » et « Arrêter la salle de sport avant le 29/11 » = même chose).
+Elles sont « différentes » si ce sont deux actions distinctes, même dans le même dossier (ex. « Payer la taxe foncière de la maison » et
+« Contester la taxe foncière de la maison » = différentes).
 Réponds UNIQUEMENT en JSON : {"verdict":"meme"|"different","certitude":0-100,"raison":"une phrase courte"}.`;
 
 // Renvoie { verdict: 'meme' | 'different' | 'doute', raison } ; 'doute' si l'IA hésite ou ne répond pas.

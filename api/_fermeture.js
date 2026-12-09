@@ -162,7 +162,7 @@ export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]
   // F3 : un mail demande à Franck de signer ou payer ce qui était attendu (« votre mandat reste à signer »)
   const nomsForts = el.mots.filter((w) => w.length >= 4 && !DOC.has(w) && !/^\d+$/.test(w));
   for (const m of recus) {
-    if (!C.actionFranck.test(`${m.objet || ''} ${m.texte || ''}`)) continue;
+    if (!C.actionUtilisateur.test(`${m.objet || ''} ${m.texte || ''}`)) continue;
     const exp = jetons(`${m.de_nom || ''} ${domaine(m.de).split('.')[0]}`);
     if (nomsForts.some((w) => exp.has(w))) return { etat: 'tache', preuve: preuveMail(m), titre: `À faire : ${el.libelle} (${court(m.objet, 60)})` };
   }

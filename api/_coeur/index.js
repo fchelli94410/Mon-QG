@@ -7,7 +7,7 @@ import { baseSupabase } from './base.js';
 import { empreinte, cleTexte, comparer, contactCle, hash, mots } from './texte.js';
 import { jourParis, ajouterJours, joursOuvres } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement, relancesADecider } from './regles.js';
-import { jugerDoublon, choisirDossier } from './juge.js';
+import { jugerDoublon, choisirDossier, avisDonne } from './juge.js';
 import { lireReponse, titreRepondre, echecLecture, lectureRatee } from './lecteur.js';
 import { guichet, brancheCoach, choixReel } from './guichet.js'; import { PRENOM } from '../_config.js';
 
@@ -204,15 +204,16 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       if (v.verdict === 'meme') return fusionnerTache(v.element.id, { ...d, date });
       if (v.verdict === 'doute') {
         // 03/12 : l'IA tranche d'abord ; Franck n'est dérangé que si elle n'est pas sûre à 90 %
-        const j = /** @type {{ verdict: string, raison?: string, certitude?: number }} */ (await juge({ titre, detail: d.detail, date }, v.element, { genre: 'tache' }).catch(() => ({ verdict: 'doute' })));
-        if (j.verdict === 'meme') {
+        const j = /** @type {{ verdict: string, raison?: string, certitude?: number } | null} */ (await Promise.resolve().then(() => juge({ titre, detail: d.detail, date }, v.element, { genre: 'tache' })).catch(() => null));
+        if (!avisDonne(j)) return creerTache({ ...d, date, forcer: true }); // C85 : juge en panne ou muet = tâche créée, le passage du soir revoit la paire
+        if (j && j.verdict === 'meme') {
           const r = await fusionnerTache(v.element.id, { ...d, date });
           await trace('qg_taches', v.element.id, 'doublon-auto', null, { titre, raison: j.raison || '' });
           return { ...r, raison: 'doublon_auto' };
         }
-        if (j.verdict === 'different') return creerTache({ ...d, date, forcer: true });
+        if (j && j.verdict === 'different') return creerTache({ ...d, date, forcer: true });
         const { question } = await poserQuestion({
-          cle: `meme_tache:${v.element.id}:${empreinte(titre)}`,
+          cle: `meme_tache:${v.element.id}:${cleTexte(titre)}`, // C85 : empreinte ET marques de la nouvelle tâche
           texte: `« ${court(titre)} » : c'est la même chose que « ${court(v.element.titre)} » ?`,
           action: { type: 'meme_tache', existant: v.element.id, donnees: { ...d, date } }
         });

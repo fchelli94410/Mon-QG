@@ -228,7 +228,7 @@ test('Relecture 2 : « même tâche ? » / « même attente ? » répondu « pas
   calme();
   try {
     const base = baseMemoire();
-    const c = coeur({ base, aujourdhui: () => JOUR, qui: 'ecran', juge: async () => ({ verdict: 'doute' }) });
+    const c = coeur({ base, aujourdhui: () => JOUR, qui: 'ecran', juge: async () => ({ verdict: 'doute', certitude: 60 }) });
     await c.creerTache({ titre: 'Payer la facture Durandal', date: JOUR, forcer: true });
     const t1 = await c.creerTache({ titre: 'Envoyer le chèque à Durandal', date: JOUR });
     assert.equal(t1.action, 'question');

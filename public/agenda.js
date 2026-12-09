@@ -7,7 +7,8 @@
 // modifie ni ne supprime jamais rien dans Outlook (décision du 08/12, C59) : aucune action d'écriture sur un rendez-vous.
 // Style Things 3 / Fantastical : filets fins, texte courant 19 pt, rien en gros sauf le titre de page.
 // Rendu pur (tests sans navigateur) ; les échanges passent par jour.js (charger) : brancherAgenda reçoit ses outils.
-import { esc, ic, ligneTache, alertesDe, luLeTexte } from './accueil.js?v=13';
+import { esc, ic, ligneTache, alertesDe, luLeTexte, doux, colonneDroite } from './accueil.js?v=14';
+import { departBord } from './bord.js?v=1'; // relecture C80 (M2) : un geste parti de la bande du bord gauche est le retour, pas un changement de semaine
 
 /** La semaine ou la date demandée (gardée ici, lue par jour.js pour construire l'adresse de la vue). */
 export const choix = { lundi: /** @type {string | null} */ (null), jour: /** @type {string | null} */ (null) };
@@ -171,7 +172,7 @@ export function brancherAgenda(racine, o) {
   const sem = racine.querySelector('.semaine');
   let x0 = null, y0 = 0;
   if (sem) {
-    sem.addEventListener('pointerdown', (ev) => { x0 = ev.clientX; y0 = ev.clientY; });
+    sem.addEventListener('pointerdown', (ev) => { x0 = !colonneDroite() && departBord({ x: ev.clientX, type: ev.pointerType, doux: doux() }) ? null : ev.clientX; y0 = ev.clientY; });
     sem.addEventListener('pointerup', (ev) => {
       if (x0 == null) return;
       const dx = ev.clientX - x0, dy = ev.clientY - y0; x0 = null;

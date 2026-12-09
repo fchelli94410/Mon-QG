@@ -66,3 +66,8 @@ test('MAI5 : « À ranger » rangé une fois par jour (passage de nuit), sans qu
   assert.match(src, /const idARanger = nuit \? await dossierStable\(j\.at, A_RANGER, MEMO\)/, '« À ranger » lu seulement la nuit');
   assert.doesNotMatch(src, /!r && m\.aRanger && !avecTache\.has\(String\(m\.id\)\) && coeurActif\(\)\) \{ try/, 'pas de question du dimanche pour un mail de « À ranger » sans règle');
 });
+
+test('MAI5 : l’étape « drapeaux » (À traiter) passe avant « attentes », pour ne plus être reportée faute de temps', () => {
+  const src = readFileSync(new URL('../api/_tri.js', import.meta.url), 'utf8');
+  assert.ok(src.indexOf("await etape('drapeaux'") > -1 && src.indexOf("await etape('drapeaux'") < src.indexOf("await etape('attentes'"));
+});
