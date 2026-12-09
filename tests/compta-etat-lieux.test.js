@@ -18,7 +18,7 @@ const d = {
 };
 const photoOk = { an: 2026, close: false, lu_le: '2026-12-09T11:01:00Z', agenda: 'ok',
   biens: [{ nom: 'Courbevoie', recettes: 1234500, charges: 234567, amort: 100000 }, { nom: 'Le Havre', recettes: 10000, charges: 50000, amort: 0 }],
-  rdv: [{ titre: 'Banque', debut: '2026-12-11T09:00:00', journee: false, lieu: null }] };
+  rdv: [{ titre: 'Banque', debut: '2099-12-11T09:00:00', journee: false, lieu: null }, { titre: 'Passé', debut: '2000-01-01T09:00:00', journee: false }] };
 
 test('état des lieux : année seule, une carte par appartement, montants en centimes convertis', () => {
   const h = accueil({ id: 'lmnp' }, { ...d, _photo: photoOk }, ui);
@@ -33,17 +33,18 @@ test('état des lieux : année seule, une carte par appartement, montants en cen
 test('état des lieux : bilan (reçus, manquants, à justifier) et échéances (retard, à venir, rendez-vous)', () => {
   const h = accueil({ id: 'lmnp' }, { ...d, _photo: photoOk }, ui);
   assert.match(h, /232 papiers reçus · 14 manquants à ce jour/);
-  assert.match(h, /94 %/);
+  assert.doesNotMatch(h, /%/, 'aucun pourcentage calculé');
   assert.match(h, /90 dépenses à justifier/);
   assert.match(h, /Relevés manquants sur 2 comptes/);
   assert.match(h, /1 papier en retard/);
   assert.match(h, /20\/12\/2026/);
-  assert.match(h, /Banque/); assert.match(h, /à 09:00/);
+  assert.match(h, /Banque/); assert.match(h, /à 09:00/); assert.doesNotMatch(h, /Passé/, 'rendez-vous passé retiré');
 });
 
 test('année close : chiffres figés, rectification par V6 ; agenda non lu et registre en erreur = incomplet', () => {
   const h = accueil({ id: 'lmnp' }, { ...d, annee: 2025, _photo: { an: 2025, close: true, agenda: 'erreur', biensErreur: 'Connexion OneDrive indisponible' } }, ui);
-  assert.match(h, /Année 2025/); assert.match(h, /Année close · chiffres finalisés/); assert.match(h, /V6/);
+  assert.match(h, /Année 2025/); assert.match(h, /Année close · chiffres finalisés/); assert.match(h, /rectification avec son motif/);
+  assert.match(h, /Bilan 2025<\/small>|année close/); assert.doesNotMatch(h, /déposé/); assert.doesNotMatch(h, /Ajouter un justificatif/);
   assert.match(h, /Incomplet : Connexion OneDrive indisponible/);
   assert.match(h, /Agenda Outlook non lu/);
   const h2 = accueil({ id: 'lmnp' }, { ...d, _photo: { _enCours: true } }, ui);
@@ -62,4 +63,21 @@ test('photo() : registre et agenda lus, copie gardée seulement si tout est lu',
   const o2 = await photo('lmnp', q, null, { ce, chiffres, rendezVous: async () => ({ agenda: 'absent', evenements: [] }), at: null });
   assert.equal(o2.biensErreur, 'Connexion OneDrive indisponible'); assert.equal(gardes.length, 1, 'erreur jamais gardée');
   assert.deepEqual(await photo('lmnp', new URLSearchParams('copie=1'), null, { ce }), { copie: 'x' });
+});
+
+test('photo() année close : copie gardée renvoyée sans relire ; copie refusée si une source manque', async () => {
+  let lu = 0; const gardes = [];
+  const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: '2026-01-02', biens: [] }), copieGardee: async (c, o) => gardes.push(o) };
+  const o = await photo('lmnp', new URLSearchParams('an=2025'), null, { ce, closes: { 2025: 'x' }, chiffres: async () => { lu++; return {}; }, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j' });
+  assert.equal(o.figee, true); assert.equal(o.close, true); assert.equal(lu, 0, 'année close jamais relue');
+  const ce2 = { ...ce, copieLue: async () => ({ copieAbsente: true }) };
+  const o2 = await photo('lmnp', new URLSearchParams('an=2026'), null, { ce: ce2, closes: {}, chiffres: async () => ({ an: 2026, biens: [], sourcesNonLues: ['FEC'], erreurs: [] }), rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j' });
+  assert.deepEqual(o2.sourcesNonLues, ['FEC']); assert.equal(gardes.length, 0, 'copie incomplète jamais gardée');
+  const o3 = await photo('lmnp', new URLSearchParams('an=2025'), null, { ce: ce2, closes: { 2025: 'x' }, at: null, rendezVous: async () => ({ agenda: 'ok', evenements: [] }) });
+  assert.equal(o3.close, true, 'année close connue même si OneDrive est en panne');
+});
+
+test('montant absent : jamais un faux 0', () => {
+  const h = accueil({ id: 'lmnp' }, { ...d, _photo: { an: 2026, agenda: 'ok', biens: [{ nom: 'Y', recettes: null, charges: 5 }] } }, ui);
+  assert.match(h, /— \(à vérifier\)/);
 });

@@ -62,7 +62,7 @@
       if (!photos[s]) { const rc = await fetch(base + '&copie=1', { credentials: 'same-origin' }); const jc = rc.ok ? await rc.json().catch(() => null) : null; if (jc && !jc.copieAbsente && jc.copie && !photos[s]) { photos[s] = { ...jc, _enCours: true }; if (s === ent) montrer(); } }
       const r = await fetch(base, { credentials: 'same-origin' });
       const j = await r.json().catch(() => null);
-      if (r.ok && j) photos[s] = j; else { photoVive[s] = false; if (photos[s]) photos[s] = { ...photos[s], _enCours: false }; else photos[s] = { biensErreur: (j && (j.erreur || j.message)) || `Erreur ${r.status}` }; }
+      if (r.ok && j && !(j.biensErreur && photos[s] && photos[s].biens)) photos[s] = j; else { photoVive[s] = false; if (photos[s]) photos[s] = { ...photos[s], _enCours: false, _echec: true }; else photos[s] = { biensErreur: (j && (j.erreur || j.message)) || `Erreur ${r.status}` }; }
     } catch { photoVive[s] = false; if (!photos[s]) photos[s] = { biensErreur: 'réseau indisponible' }; }
     if (s === ent) montrer();
   }

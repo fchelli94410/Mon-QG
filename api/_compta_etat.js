@@ -38,7 +38,12 @@ export async function photo(s, q, _send, deps = {}) {
   const ce = deps.ce || (await import('./_copie_ecran.js'));
   const cle = ce.cleCopie('compta-photo', s, q.get('an') || '');
   if (q.get('copie') === '1') return ce.copieLue(cle);
-  const out = /** @type {any} */ ({ entite: s });
+  // Année close (config/lmnp.json anneesCloses) : chiffres figés. Une fois gardés, ils ne sont plus relus (demande de Franck
+  // du 09/12 : « pour des années déjà écoulées, cette page ne bouge plus »).
+  const { ANNEES_CLOSES } = deps.closes ? { ANNEES_CLOSES: deps.closes } : await import('./_lmnp.js');
+  const anQ = Number(q.get('an')) || 0, close = !!(anQ && ANNEES_CLOSES[anQ]);
+  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente) return { ...g, close: true, figee: true }; }
+  const out = /** @type {any} */ ({ entite: s, ...(close ? { close: true } : {}) });
   // Rendez-vous : 60 jours à partir d'aujourd'hui (heure de Paris).
   try {
     const { aujourdhuiParis } = await import('./_lmnp.js');
@@ -56,7 +61,6 @@ export async function photo(s, q, _send, deps = {}) {
         const ch = await (deps.chiffres || (await import('./_lmnp.js')).chiffresLMNP)(at, { an: q.get('an') || undefined });
         if (ch.absent) out.biensErreur = `registre absent : ${ch.registre || ''}`;
         else {
-          const { ANNEES_CLOSES } = await import('./_lmnp.js');
           out.close = !!ANNEES_CLOSES[ch.an]; // année close (config/lmnp.json) : chiffres finalisés, une rectification suit V6 (nouvelle version avec motif)
           out.an = ch.an; out.registre = ch.registre || null; out.lu_le = ch.maj || null;
           out.biens = (Array.isArray(ch.biens) ? ch.biens : []).map((b) => ({ nom: b.nom, recettes: b.recettes, charges: b.charges, amort: b.amort }));
@@ -67,6 +71,6 @@ export async function photo(s, q, _send, deps = {}) {
       }
     } catch (e) { out.biensErreur = /** @type {Error} */ (e).message; }
   }
-  if (!out.biensErreur && out.agenda === 'ok') await ce.copieGardee(cle, out);
+  if (!out.biensErreur && !out.sourcesNonLues && !out.erreursRegistre && out.agenda === 'ok') await ce.copieGardee(cle, out); // copie complète seulement
   return out;
 }
