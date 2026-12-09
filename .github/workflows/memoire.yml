@@ -6,15 +6,21 @@ name: Mémoire totale (mails, Notion, OneDrive)
 on:
   schedule:
     - cron: '7 0-21/3 * * *' # 08/12 (G58) : toutes les 3 h de 0 h à 21 h UTC ; le passage de 0 h (7 h en Thaïlande) prépare les relances du jour
+    - cron: '7 21 * * *' # 09/12 (MES2 T6, C93) : seulement le job ecran-t6, une fois par jour (la mémoire passe déjà par la ligne du dessus)
   workflow_dispatch:
+# C93 : le run de la ligne T6 porte un nom à lui (api/_orga_robots.js › RUN_T6 l'écarte de l'état « Mémoire » : un T6 réussi ne
+# cache jamais une mémoire en échec) et son propre groupe : GitHub ne garde qu'un run en attente par groupe, les deux runs de
+# 21 h 07 ne s'annulent donc jamais l'un l'autre, même si GitHub les lance en retard (une minute décalée ne l'empêcherait pas).
+run-name: ${{ github.event.schedule == '7 21 * * *' && 'T6 seul (écran de nuit)' || github.workflow }}
 permissions:
   id-token: write
   contents: read
 concurrency:
-  group: memoire
+  group: memoire-${{ github.event.schedule == '7 21 * * *' && 't6' || 'm' }}
   cancel-in-progress: false
 jobs:
   synchro:
+    if: github.event.schedule != '7 21 * * *' # la ligne T6 ne relance pas la mémoire (déjà passée à 21 h par la 1re ligne)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -60,3 +66,42 @@ jobs:
         run: |
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=retabli" --data-urlencode "robot=${{ github.workflow }}" || true
+  # 09/12 (MES2 T6, C93) : job à part, son propre délai (une lenteur du navigateur ne retarde ni ne coupe la mémoire ni les 7 autres
+  # compteurs), lancé UNE fois par jour par sa propre ligne cron (ou à la main), jamais aux 7 autres passages (coût : ~2 min par jour) ;
+  # il tourne dans son propre groupe, peut-être en même temps que la mémoire ; l'ordre avec les compteurs n'importe pas (noterT6 et les compteurs
+  # gardent chacun la mesure de l'autre) : l'accueil ouvert dans Chromium (robots/t6.mjs),
+  # téléphone 390 × 844, texte 100/150/200 %, servi par la vue jour en lecture pure (op vue-jour-lecture, jeton GitHub : aucun
+  # secret à ajouter ; ni synchro, ni tri ni planifier des questions) ; toute autre requête de la page est coupée. Comptes seulement
+  # dans le journal, jamais un titre ; dépôt par l'op mesures-nuit. Une panne ici ne fait jamais échouer la mémoire.
+  ecran-t6:
+    needs: synchro
+    # condition au niveau du job : aux 7 autres passages, aucune machine n'est démarrée (relecture 2, M1)
+    if: always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 21 * * *')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        continue-on-error: true
+      - uses: actions/setup-node@v4
+        continue-on-error: true
+        with:
+          node-version: 22
+      - name: T6, accueil dans le navigateur (lecture pure)
+        continue-on-error: true
+        timeout-minutes: 8
+        working-directory: robots
+        run: |
+          npm install --no-audit --no-fund --silent && npx playwright install --with-deps chromium > /dev/null
+          node t6.mjs "$RUNNER_TEMP/t6.json"
+      - name: Noter T6 avec les compteurs de la nuit
+        if: always()
+        continue-on-error: true
+        run: |
+          # sans fichier, la raison est donnée : T6 « non mesuré », jamais un faux zéro
+          T6=$(cat "$RUNNER_TEMP/t6.json" 2>/dev/null || echo '{"erreur":"mesure d’écran pas faite ce soir (étape du navigateur en échec)"}')
+          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          echo "::add-mask::$JWT"
+          R=$(curl -sS --max-time 70 -w "\n%{http_code}" -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=mesures-nuit" --data-urlencode "t6=$T6" || echo "000")
+          C=$(echo "$R" | tail -n1); R=$(echo "$R" | sed '$d')
+          case "$C" in 2*) ;; *) echo "::warning::T6 : code $C";; esac
+          echo "T6 : $(echo "$R" | jq -c '{ok, jour, T6, valeur, garde, raison}' 2>/dev/null || echo 'réponse illisible')"
