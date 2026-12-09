@@ -40,6 +40,7 @@ export function carteHTML(l, auj = null) {
     + (l.noublie ? `<p class="p-note"><b>N’oublie pas :</b> ${lienner(l.noublie)}</p>` : '')
     + (infos.length ? `<p class="p-infos">${infos.join(' · ')}</p>` : '')
     + (l.genre === 'tache' ? `<button class="p-lien" data-p="voir-dossier"${l.dossier ? '' : ' hidden'}>${ic('dossier')}<span>Rattachée à : <b>${esc(l.dossier || '')}</b></span></button>` : '')
+    + (l.genre === 'relance' || l.genre === 'echeance' ? `<button class="p-lien" data-p="fiche">${ic('note')}<span>Voir le détail</span></button>` : '') // lot 3 : fiche attente / échéance
     + (l.mail ? `<button class="p-lien" data-p="mail">${ic('mail')}<span>${l.genre === 'mail' || l.brouillon ? 'Ouvrir la réponse' : 'Ouvrir le mail'}</span></button>` : '')
     + `<div class="p-actions">${actions}</div><div class="p-sous" hidden></div></div>`;
 }
