@@ -87,7 +87,7 @@ const dateDe = (p) => { const a = datePapier(p.fichier), b = p.modifie ? String(
  * en tête du nom du fichier) qui contient ce mois ; un mois suspendu (papier) compte 0 ; un mois sans échéance lue = manquant.
  * Rien n'est supposé : s'il manque un mois, complet = false et la liste des mois manquants est rendue.
  * @param {any[]|null|undefined} papiers [{fichier, numero, suspendus, echeances[{mois, interets}]}] @param {any} numero @param {number} an
- * @param {{debut?: string|null, fin?: string|null}} [o] mois de début et de fin du prêt (config), hors desquels rien n'est attendu
+ * @param {{debut?: string|null, fin?: string|null, jusqua?: string|null}} [o] mois de début et de fin du prêt (config), hors desquels rien n'est attendu
  * jusqua : dernier mois connu d'une année ouverte (les mois à venir ne sont pas comptés)
  * @returns {{centimes: number, complet: boolean, manquants: string[], sources: string[], lus: number}}
  */
