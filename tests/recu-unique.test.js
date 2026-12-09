@@ -110,7 +110,7 @@ test('le tri des mails (réponse dans le même fil) → recu() : même état fin
     ? { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ genre: 'reponse', certitude: 95 }) }] } }] }) }
     : fetchAvant(url, o));
   const A = attente();
-  robots.brancherBase(A.base); process.env.GEMINI_API_KEY = 'faux'; global.fetch = ia;
+  robots.brancherBase(A.base); process.env.GEMINI_API_KEY = A.nid; global.fetch = ia; // clé factice (l’id de la fiche) : seul le faux réseau répond
   try {
     const avant = M.pages.size;
     assert.equal(await robots.lireAvantFermer(await getRelance(A.nid), mail), 'fermer', 'vraie réponse lue par l’IA (fausse)');
