@@ -1,7 +1,7 @@
 # Matrice exigence → code → test (version 2, 05/12/2026)
 
 Remplace la version 1 du 04/12 (22 exigences). Source des exigences : `docs/CAHIER-DES-CHARGES-COMPTA.md` v2 (77
-exigences validées le 05/12, 101 au 07/12, 113 au 08/12 avec les demandes de changement, 116 au 08/12 au soir avec DC33, 117 le 09/12 avec MET2) ; règles détaillées : `docs/SPECIFICATIONS-COMPTA.md` ; plan de tests :
+exigences validées le 05/12, 101 au 07/12, 113 au 08/12 avec les demandes de changement, 116 au 08/12 au soir avec DC33, 117 le 09/12 avec MET2, 118 le 09/12 avec SUI6) ; règles détaillées : `docs/SPECIFICATIONS-COMPTA.md` ; plan de tests :
 `docs/PLAN-TESTS-COMPTA.md`. Mise à jour à chaque lot (étape 6) dans le même changement que le code.
 
 État : `fait` (code + test qui passe), `partiel` (une partie codée et testée ; le test d'acceptation dit ce qui
@@ -101,7 +101,8 @@ d'acceptation pour tout ce qui n'est pas `fait`.
 | SUI2 | Compteur des nuits sans alerte bloquante (vers 30), dernière alerte et sa cause | fait | tests/bilan-nuit.test.js | alerte bloquante = compteur à 0, mineure non | api/_bilan_nuit.js, .github/workflows/bilan-nuit.yml | M |
 | SUI3 | Mesure du critère 3 : toute demande faite à Franck est classée H1 à H4 ou « défaut » | fait | tests/bilan-nuit.test.js | demande hors H1-H4 enregistrée « défaut » | api/_bilan_nuit.js, api/_coeur/guichet.js | M |
 | SUI4 | Les 3 critères de « terminé » en haut de l'écran Ligne d'arrivée | fait | tests/bilan-nuit.test.js | les 3 feux visibles en haut de « Mes comptes » | api/_bilan_nuit.js, public/comptes.js | M |
-| SUI5 | Chaque écran marche sur ordinateur et sur téléphone (responsive design, ou une version adaptée à chaque appareil), vérifié en 390 px et 1440 px avant chaque mise en ligne | manque |  | demandé par Franck le 07/12 |  | M |
+| SUI5 | Chaque écran marche sur ordinateur et sur téléphone (responsive design, ou une version adaptée à chaque appareil), vérifié en 390 px et 1440 px avant chaque mise en ligne | partiel | tests/copie-ecran-0912.test.js | demandé par Franck le 07/12 ; 09/12 : onglets de /perso sur 2 rangées (DC34) ; manque : capture de chaque écran avant chaque mise en ligne | public/lmnp.css | M |
+| SUI6 | Écran de compta ouvert tout de suite : dernière lecture réussie montrée avec sa date, relecture en direct derrière (300 s au plus), échec écrit (D43) | fait | tests/copie-ecran-0912.test.js | demandé par Franck le 09/12 (DC34) ; réel : à voir sur téléphone | api/_copie_ecran.js, api/home.js, public/copie-ecran.js, public/lmnp.js, public/perso.js, public/gestion.js, vercel.json | M |
 | DOC1 | Index des documents (`docs/INDEX-DOCUMENTS.md`), contrôlé par `tests/cartographie.test.js` | fait | tests/cartographie.test.js |  | docs/INDEX-DOCUMENTS.md | S |
 | DOC2 | Carte de la compta : par déclaration, papier → collecte → fiche → calcul → contrôle → case | fait | tests/plan-tests.test.js, tests/cartographie.test.js |  | docs/CARTOGRAPHIE.md | S |
 | DOC3 | Matrice exigence → code → test, à jour à chaque lot | fait | tests/matrice.test.js |  | docs/MATRICE-EXIGENCES.md | S |

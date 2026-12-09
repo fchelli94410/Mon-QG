@@ -17,17 +17,17 @@
   let coffre = null;
   const eur = (c) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 
+  let echecDirect = ''; const bandeauCopie = () => (window.QG_copie ? window.QG_copie.bandeau(donnees, echecDirect, esc) : ''); // 09/12 (D43) : dernière lecture datée affichée tout de suite (public/copie-ecran.js)
   async function charger(frais) {
-    const btn = document.getElementById('actu');
-    if (btn) { btn.disabled = true; btn.textContent = 'Lecture de OneDrive…'; }
+    const btn = document.getElementById('actu'); if (btn) { btn.disabled = true; btn.textContent = 'Lecture de OneDrive…'; }
+    const pour = an; echecDirect = ''; if (!donnees && window.QG_copie) window.QG_copie.lire('/api/lmnp?an=' + pour).then((c) => { if (c && !donnees && pour === an) { donnees = c; rendu(); } });
     try {
       const r = await fetch('/api/lmnp?an=' + an + (frais ? '&frais=1' : ''), { credentials: 'same-origin' });
-      if (r.status === 401) return connexion();
-      const d = await r.json().catch(() => ({}));
+      if (r.status === 401) return connexion(); const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.message || 'Erreur ' + r.status);
-      donnees = d;
-      rendu();
+      if (pour === an) { donnees = d; rendu(); }
     } catch (e) {
+      if (pour !== an) return; if (donnees && donnees.copie) { echecDirect = window.QG_lisible(e.message); rendu(); return; } // la copie datée reste affichée, l'échec est dit
       app.innerHTML = entete() + `<div class="bloc"><p class="erreur">${esc(window.QG_lisible(e.message))}</p><button class="btn" onclick="location.reload()">Réessayer</button></div>`;
       brancher();
     }
@@ -684,7 +684,7 @@
     } else {
       corps = vueAcces();
     }
-    app.innerHTML = entete() + corps;
+    app.innerHTML = entete() + (onglet === 'manque' ? bandeauCopie() : '') + corps;
     brancher();
   }
 

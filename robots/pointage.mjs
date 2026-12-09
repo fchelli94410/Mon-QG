@@ -68,6 +68,21 @@ export function lireN26(texte) {
 
 // Relevé Trade Republic : date « 08 janv. » (année sur une ligne voisine), colonnes ENTRÉE / SORTIE puis solde
 const MOIS_TR = { janv: 1, 'févr': 2, fevr: 2, mars: 3, avr: 4, mai: 5, juin: 6, juil: 7, 'août': 8, aout: 8, sept: 9, oct: 10, nov: 11, 'déc': 12, dec: 12 };
+const DEBUT_DATE_TR = /^\s*\d{2}(\s+(janv|f[ée]vr|mars|avr|mai|juin|juil|ao[ûu]t|sept|oct|nov|d[ée]c)\.?)?\s*(\s{2,}|$)/i;
+/** Texte d'une opération Trade Republic écrite sur plusieurs lignes (colonnes à gauche du montant). @param {string[]} lignes @param {number} kDate @param {number} i @param {number} col */
+export function libelleSurPlusieursLignes(lignes, kDate, i, col) {
+  const morceaux = [];
+  const garder = (t) => { const x = t.slice(0, col).replace(/^\s*\d{2}\s+\S+\.(?=\s|$)/, ' ').replace(/(^|\s)(20\d\d)(?=\s|$)/g, ' ').replace(/\s{2,}/g, ' ').trim(); if (x) morceaux.push(x); };
+  for (let k = kDate; k < i; k++) garder(lignes[k]);
+  garder(lignes[i]);
+  for (let k = i + 1; k <= Math.min(lignes.length - 1, i + 2); k++) {
+    const t = lignes[k];
+    if (/\d,\d{2} €/.test(t) || DEBUT_DATE_TR.test(t) || /ENTR[ÉE]E|SYNTH[ÈE]SE|APER[ÇC]U/.test(t) || !t.trim()) break;
+    garder(t);
+  }
+  const lib = morceaux.join(' ').replace(/\s{2,}/g, ' ').trim();
+  return /\p{L}/u.test(lib) ? lib : '';
+}
 export function lireTradeRepublic(texte) {
   const ops = [];
   const lignes = texte.split('\n');
@@ -77,14 +92,18 @@ export function lireTradeRepublic(texte) {
     if (/ENTR[ÉE]E\s+SORTIE/.test(l)) { colE = l.search(/ENTR[ÉE]E/); colS = l.search(/SORTIE/); continue; }
     const nums = [...l.matchAll(/(\d+(?:[ .]\d{3})*,\d{2}) €/g)];
     if (colE < 0 || nums.length < 2) continue;
-    let d = null, an = null;
-    for (let k = i; k >= Math.max(0, i - 2) && !d; k--) d = /^(\d{2}) (janv|f[ée]vr|mars|avr|mai|juin|juil|ao[ûu]t|sept|oct|nov|d[ée]c)\./i.exec(lignes[k]);
+    let d = null, an = null, kDate = i;
+    for (let k = i; k >= Math.max(0, i - 2) && !d; k--) { d = /^(\d{2}) (janv|f[ée]vr|mars|avr|mai|juin|juil|ao[ûu]t|sept|oct|nov|d[ée]c)\./i.exec(lignes[k]); if (d) kDate = k; }
     for (let k = i; k <= Math.min(lignes.length - 1, i + 2) && !an; k++) an = /^(20\d\d)\b/.exec(lignes[k]);
     if (!d || !an) continue;
     const mt = nums[nums.length - 2];
     const sens = Math.abs(mt.index - colE) < Math.abs(mt.index - colS) ? 'credit' : 'debit';
     const mois = MOIS_TR[d[2].toLowerCase().normalize('NFC')] || MOIS_TR[norm(d[2])];
-    const libelle = l.slice(0, mt.index).replace(/^\s*\d{2} \S+\.?/, '').replace(/\s{2,}/g, ' ').trim();
+    let libelle = l.slice(0, mt.index).replace(/^\s*\d{2} \S+\.?/, '').replace(/\s{2,}/g, ' ').trim();
+    // 09/12 : description sur 2 lignes (« Savings plan execution … quantity: » puis « 1.727533  50,00 € ») : la ligne du
+    // montant n'a pas de mot, la ligne s'affichait « mal lue, libellé vide ». On reprend le texte de la même opération
+    // (de la ligne de la date jusqu'à la ligne d'après, sans montant ni autre date), lu sur le relevé, rien d'ajouté.
+    if (!/\p{L}/u.test(libelle)) libelle = libelleSurPlusieursLignes(lignes, kDate, i, mt.index) || libelle;
     ops.push({ date: `${an[1]}-${String(mois).padStart(2, '0')}-${d[1]}`, libelle, montant: montant(mt[1]), sens });
   }
   return ops;
