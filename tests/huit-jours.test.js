@@ -247,3 +247,13 @@ test('ECR41 : la fiche d’une carte liée à un dossier porte « Ouvrir le doss
   const src = fs.readFileSync(new URL('../public/huit-fiche.js', import.meta.url), 'utf8');
   assert.match(src, /o\.dossier\(dz\.dataset\.dossier\)/);
 });
+
+test('ECR41 : « Ouvrir l’attente » pour une relance ; chaque document trouvé s’ouvre (lien https seulement, jamais javascript:)', async () => {
+  const { c } = monde();
+  const f = await vue(c, 'fiche8', { id: 'r-1' });
+  assert.deepEqual(f.rubriques.find((r) => r.cle === 'contact').lien, { genre: 'attente', id: 'r-1' });
+  assert.match(pageFiche8(f), /data-attente>Ouvrir l’attente</);
+  const html = pageFiche8({ titre: 'x', aujourdhui: AUJ, rubriques: [{ cle: 'documents', titre: 'Documents trouvés', texte: 'devis inventé.pdf', source: 's', liens: [{ genre: 'document', texte: 'devis inventé.pdf', href: 'https://exemple.invalid/devis' }, { genre: 'document', texte: 'piège', href: 'javascript:alert(1)' }] }] });
+  assert.match(html, /<a class="h8-lien" href="https:\/\/exemple.invalid\/devis" target="_blank" rel="noopener">Ouvrir devis inventé.pdf<\/a>/);
+  assert.doesNotMatch(html, /javascript:/);
+});

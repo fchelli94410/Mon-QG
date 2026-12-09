@@ -68,7 +68,7 @@ export async function ficheClaude(c, id, auj, { chercher = null, etatDocs = null
   rubriques.push(rub('dossier', 'Dossier', nomDossier, 'fiche du dossier dans Mon QG', nomDossier ? { genre: 'dossier', id: el.dossier_id } : null));
   // Contact
   const adresse = t ? (String(t.detail || '').match(/[\w.+-]+@[\w-]+\.[\w.-]+/) || [null])[0] : null;
-  rubriques.push(rub('contact', 'Contact', r ? r.contact : adresse, r ? 'attente gardée dans Mon QG' : 'texte de la tâche'));
+  rubriques.push(rub('contact', 'Contact', r ? r.contact : adresse, r ? 'attente gardée dans Mon QG' : 'texte de la tâche', r && genre === 'relance' ? { genre: 'attente', id } : null)); // ECR41 : la page de l'attente
   // Documents trouvés (D2) : la mémoire des fichiers OneDrive ; inventaire périmé dit en clair (DON2)
   const [docs, etat] = await Promise.all([(chercher ? documentsDe(el.titre || el.objet, chercher) : Promise.resolve(null)), etatDocs ? etatDocs().catch(() => null) : null]);
   if (docs && docs.length) {
