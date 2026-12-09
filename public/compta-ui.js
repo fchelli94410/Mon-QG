@@ -24,20 +24,31 @@
   const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   /** Mois « AAAA-MM » (ou nombres 1-12 avec an) regroupés : ['2026-02', …, '2026-11'] → « février à novembre » ;
    * trous dits (« janvier, mars à mai ») ; plusieurs années : l'année suit chaque mois (« décembre 2025 à janvier 2026 »). */
-  function moisGroupes(liste, an) {
-    const idx = [...new Set((Array.isArray(liste) ? liste : []).map((m) => {
+  function indexMois(liste, an) {
+    return [...new Set((Array.isArray(liste) ? liste : []).map((m) => {
       if (typeof m === 'number' && an) return Number(an) * 12 + m - 1;
       const r = /^(\d{4})-(\d{2})/.exec(String(m || ''));
       return r && Number(r[2]) >= 1 && Number(r[2]) <= 12 ? Number(r[1]) * 12 + Number(r[2]) - 1 : null;
     }).filter((x) => x != null))].sort((a, b) => a - b);
+  }
+  function plagesMois(idx) {
+    const plages = [];
+    for (const i of idx) { const d = plages[plages.length - 1]; if (d && i === d[1] + 1) d[1] = i; else plages.push([i, i]); }
+    return plages;
+  }
+  // Relecture du lot D66 (F2) : deux mois qui se suivent = « octobre à novembre » (comme une suite plus longue).
+  function moisGroupes(liste, an) {
+    const idx = indexMois(liste, an);
     if (!idx.length) return '';
     const plusieursAns = Math.floor(idx[0] / 12) !== Math.floor(idx[idx.length - 1] / 12);
     const nom = (i) => MOIS_LONG[i % 12] + (plusieursAns ? ` ${Math.floor(i / 12)}` : '');
-    const plages = [];
-    for (const i of idx) { const d = plages[plages.length - 1]; if (d && i === d[1] + 1) d[1] = i; else plages.push([i, i]); }
-    const bouts = plages.map(([a, b]) => (a === b ? nom(a) : b === a + 1 ? `${nom(a)}, ${nom(b)}` : `${nom(a)} à ${nom(b)}`));
+    const bouts = plagesMois(idx).map(([a, b]) => (a === b ? nom(a) : `${nom(a)} à ${nom(b)}`));
     return bouts.length > 1 ? `${bouts.slice(0, -1).join(', ')} et ${bouts[bouts.length - 1]}` : bouts[0];
   }
+  /** Nombre de groupes de mois (plages qui se suivent) et de mois distincts d'une liste. */
+  const groupesMois = (liste, an) => { const idx = indexMois(liste, an); return { groupes: plagesMois(idx).length, mois: idx.length }; };
+  /** « de » + mots, élidé devant une voyelle (« d’avril », « d’octobre à novembre », « de 5 mois »). */
+  const de = (t) => (/^[aeiouyàâéèêîôûh]/i.test(String(t || '')) ? `d’${t}` : `de ${t}`);
   /** Nombre de mots d'un message (le « : » seul ne compte pas). */
   const mots = (t) => String(t || '').split(/\s+/).filter((w) => w && !/^[:;·,–—-]$/.test(w)).length;
   /** Une puce : texte court, détail (numéros, fichiers, sources) replié dessous. item = texte ou { texte, detail }. */
@@ -46,13 +57,14 @@
     const det = item && typeof item === 'object' && item.detail ? `<details class="cf-det"><summary>détail</summary><div class="s">${esc(item.detail)}</div></details>` : '';
     return `<li>${esc(t)}${det}</li>`;
   }
-  /** Liste de puces (doublons retirés) ; '' si vide. */
+  /** Liste de puces (doublons texte + détail retirés) ; '' si vide. */
   function puces(items, cls = '') {
     const vus = new Set(), L = [];
-    for (const x of Array.isArray(items) ? items : []) { const k = typeof x === 'string' ? x : x && x.texte; if (!k || vus.has(k)) continue; vus.add(k); L.push(x); }
+    // relecture du lot D66 (F3) : doublon = même texte ET même détail (deux biens au même texte court gardent chacun leur détail)
+    for (const x of Array.isArray(items) ? items : []) { const t = typeof x === 'string' ? x : x && x.texte; if (!t) continue; const k = `${t}\u0000${typeof x === 'object' && x.detail ? x.detail : ''}`; if (vus.has(k)) continue; vus.add(k); L.push(x); }
     return L.length ? `<ul class="puces${cls ? ' ' + cls : ''}">${L.map(puce).join('')}</ul>` : '';
   }
-  const ui = { P, GEAR, esc, eur, ic, CH, row, H, MOIS, MOIS_LONG, dateFr, jm, somme, COUL, TABS, tabs, stat, pills, moisGroupes, mots, puce, puces };
+  const ui = { P, GEAR, esc, eur, ic, CH, row, H, MOIS, MOIS_LONG, dateFr, jm, somme, COUL, TABS, tabs, stat, pills, moisGroupes, groupesMois, de, mots, puce, puces };
   racine.ComptaUI = ui;
   racine.ComptaVues = racine.ComptaVues || {};
   if (typeof module !== 'undefined') module.exports = ui;

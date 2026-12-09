@@ -113,7 +113,7 @@ function montantDe(l) {
   return /d[eé]biteur|\bDB\b/i.test(l) ? -Math.abs(v) : v;
 }
 const RE_DATE_OP = /(?<!\d)(?:\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?|20\d\d-\d\d-\d\d|\d{1,2}\s+(?:janv|fev|f[ée]v|mars|avr|mai|juin|juil|ao[uû]t|sept|oct|nov|d[ée]c|jan|feb|mar|apr|may|jun|jul|aug|sep|dec)[a-zéû]*\.?)(?!\d)/i;
-// D66 (C4, 09/12) : un montant n'est jamais un morceau d'un nombre à points : « 27.08.2026 » (date), « 626.02.1896 » (numéro de
+// D66 (C4, 09/12) : un montant n'est jamais un morceau d'un nombre à points : « 27.08.2026 » (date), « 123.45.6789 » (numéro de
 // compte BRED) faisaient lire « 7.08 », « 6.02 » comme des montants ; en-têtes de page, « Date de valeur », « Émis le » étaient
 // comptés comme opérations « vues » (BRED « 13 vues, 4 lues », N26 « 166 vues, 72 lues » : relevés justes mis « non lus »).
 // Montant : « 1 234,56 » (virgule) ou « 1,234.56 » / « 12.50 » (point) seul, sans point ni chiffre collé ; la date et le montant

@@ -2,7 +2,7 @@
 // Tests écrits AVANT le correctif, sur des extraits RÉELS anonymisés (tests/donnees/releves-perso-2026, texte du PDF lu par
 // lire_piece_jointe le 09/12). Sur ces extraits, l'ancien code redonne EXACTEMENT les chiffres du robot (« 13 vues, 4 lues »,
 // « 6 vues, 2 lues », « 8 vues, 1 lues ») : la cause est la même.
-// Cause 1 (BRED, N26) : une date à points (« 27.08.2026 », « 30.09.2026 ») ou le numéro de compte BRED (« 626.02.1896 ») était pris
+// Cause 1 (BRED, N26) : une date à points (« 27.08.2026 », « 30.09.2026 ») ou le numéro de compte BRED (« 123.45.6789 ») était pris
 // pour un montant (« 7.08 », « 6.02 ») : en-têtes de page, « Date de valeur », « Émis le », « Autorisation de découvert au … »
 // comptés comme des opérations « vues ». Correctif : un montant n'est jamais un morceau d'un nombre à points.
 // Cause 2 (LCL) : nom de la banque « COMPTEDEDEPOTS_<compte>_AAAAMMJJ.pdf » ; la période « du 06.01.2026 au 05.02.2026 » est écrite

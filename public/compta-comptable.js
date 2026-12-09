@@ -61,7 +61,11 @@
   // D66 : pièces comptables produites par Mon QG (FEC, grand livre, balance, liasse, amortissements, 2042 C PRO, dossier) et
   // comparaison avec les documents du cabinet (lue à part : /api/compta-etat?vue=piece&doc=comparaison). Rien n'est calculé ici.
   const comps = {}; // comparaison lue par entité et année
-  const NOMS = { fec: 'FEC', liasse: 'Liasse', d2042: '2042 C PRO' };
+  const NOMS = { fec: 'FEC', grandlivre: 'Grand livre', liasse: 'Liasse', d2042: '2042 C PRO' };
+  // Relecture du lot D66 (G1) : unité de chaque source : FEC, grand livre et liasse en CENTIMES (la liasse passe par recouperPlaquette,
+  // qui convertit les euros de la config) ; 2042 C PRO en EUROS (cases arrondies à l'euro, comme la déclaration).
+  const ENCENTIMES = { fec: true, grandlivre: true, liasse: true, d2042: false };
+  const ETAT = { explique: '', non_compare: '<span class="bc-av">non comparé</span> ' };
   /** Bloc « Pièces de l'année » et « Comparaison avec le cabinet » (pur, testé). p = b.pieces ; c = comparaison lue (null = en cours). */
   function piecesHtml(p, c, ui) {
     if (!p) return '';
@@ -74,20 +78,24 @@
     const cp = c.comparaison || {};
     const puces = [];
     if ((c.erreurs || []).length) puces.push(`${c.erreurs.length} ligne${c.erreurs.length > 1 ? 's' : ''} du registre sans compte : corriger le registre`);
-    for (const k of ['fec', 'liasse', 'd2042']) {
+    for (const k of ['fec', 'grandlivre', 'liasse', 'd2042']) {
       const x = cp[k]; if (!x) continue;
-      const r = x.resume || {}, parts = [r.egaux ? `${r.egaux} égaux` : '', r.expliques ? `${r.expliques} expliqués` : '', r.aExpliquer ? `${r.aExpliquer} à expliquer` : ''].filter(Boolean);
-      puces.push(x.sansDocument ? `${NOMS[k]} : pas de document du cabinet` : `${NOMS[k]} : ${parts.join(', ') || 'rien à comparer'}`);
+      const r = x.resume || {}, parts = [r.egaux ? `${r.egaux} égaux` : '', r.expliques ? `${r.expliques} expliqués` : '', r.aExpliquer ? `${r.aExpliquer} à expliquer` : '', r.nonCompares ? `${r.nonCompares} non comparés` : ''].filter(Boolean);
+      if (x.sansDocument) { puces.push(`${NOMS[k]} : pas de document du cabinet`); continue; }
+      const t = `${NOMS[k]} : ${parts.join(', ') || 'rien à comparer'}`;
+      // C2 : 10 mots au plus ; sinon l'essentiel (à expliquer) visible, le compte complet replié
+      puces.push(ui.mots(t) <= 10 ? t : { texte: `${NOMS[k]} : ${r.aExpliquer ? `${r.aExpliquer} à expliquer` : 'aucun écart à expliquer'}`, detail: parts.join(', ') + (r.nonCompares ? ' (non comparés : comptes non tenus par le registre)' : '') });
     }
     if (c.fec && !c.fec.conforme) puces.push('Nom du FEC provisoire : ajouter le SIREN');
-    h += '<div class="card pad"><ul style="margin:0;padding-left:18px">' + puces.map((x) => `<li>${ui.esc(x)}</li>`).join('') + '</ul>';
+    h += '<div class="card pad">' + ui.puces(puces);
     const det = [];
-    for (const k of ['fec', 'liasse', 'd2042']) {
+    for (const k of ['fec', 'grandlivre', 'liasse', 'd2042']) {
       const x = cp[k]; if (!x || x.sansDocument) continue;
       const L = (x.lignes || []).filter((l) => l.etat !== 'egal');
       if (!L.length) continue;
-      det.push(`<div class="s"><b>${NOMS[k]}</b>${x.document ? ` (${ui.esc(x.document)})` : ''}</div><table><thead><tr><th>${k === 'fec' ? 'Compte' : 'Case'}</th><th>Mon QG</th><th>Cabinet</th><th>Écart</th><th>Explication</th></tr></thead><tbody>`
-        + L.map((l) => `<tr><td>${ui.esc(l.compte || l.case)}${l.lib ? ` ${ui.esc(l.lib)}` : ''}</td><td>${k === 'fec' ? cel(ui, l.nous) : ui.esc(l.nous)}</td><td>${k === 'fec' ? cel(ui, l.cabinet) : ui.esc(l.cabinet ?? l.declare)}</td><td class="${l.etat === 'explique' ? '' : 'bc-rouge'}">${k === 'fec' ? cel(ui, l.ecart) : ui.esc(l.ecart)}</td><td>${l.etat === 'explique' ? ui.esc(l.raison || '') : '<span class="bc-av">à expliquer</span>'}</td></tr>`).join('') + '</tbody></table>');
+      const m = (v) => (ENCENTIMES[k] ? cel(ui, v) : typeof v === 'number' && isFinite(v) ? ui.eur(v) : '<span class="bc-av">à vérifier</span>');
+      det.push(`<div class="s"><b>${NOMS[k]}</b>${x.document ? ` (${ui.esc(x.document)})` : ''}</div><table><thead><tr><th>${k === 'fec' || k === 'grandlivre' ? 'Compte' : 'Case'}</th><th>Mon QG</th><th>Cabinet</th><th>Écart</th><th>Explication</th></tr></thead><tbody>`
+        + L.map((l) => `<tr><td>${ui.esc(l.compte || l.case)}${l.lib ? ` ${ui.esc(l.lib)}` : ''}</td><td>${m(l.nous)}</td><td>${m(l.cabinet ?? l.declare)}</td><td class="${l.etat in ETAT ? '' : 'bc-rouge'}">${m(l.ecart)}</td><td>${l.etat in ETAT ? ETAT[l.etat] + ui.esc(l.raison || '') : '<span class="bc-av">à expliquer</span>'}</td></tr>`).join('') + '</tbody></table>');
     }
     const notes = [...(c.erreurs || []), ...(c.points || []), ...(c.fec && c.fec.manque ? [c.fec.manque] : []), ...(c.sourcesNonLues || [])];
     if (det.length || notes.length) h += `<details><summary>Détail des écarts et sources</summary><div class="bc-tab">${det.join('')}</div>${notes.map((x) => `<div class="s">${ui.esc(x)}</div>`).join('')}</details>`;
@@ -159,9 +167,18 @@
     const an = (d._photo && d._photo.an) || d.annee || d.an || '';
     const C = ui.COUL, p = d._photo || {};
     let h = '';
-    // Résultat lu dans le moteur (location meublée), rappel en tête.
-    if (p.fiscal && typeof p.fiscal.imposable === 'number') {
-      h += ui.H(`Résultat imposable ${ui.esc(an)}`, 'calcul du moteur') + `<div class="card pad"><div class="mt"><div class="s"><b>Résultat imposable</b></div><div class="amt">${eurC(ui, p.fiscal.imposable)}</div></div>`
+    // Résultat lu dans le moteur (location meublée), rappel en tête. Relecture du lot D66 (M2) : année close = même source que
+    // l'Accueil (fiscalDefinitif : liasse corrigée du cabinet, lue) en premier ; le calcul du moteur à côté, écart nommé s'il diffère.
+    const FD = p.close && p.fiscalDefinitif && typeof p.fiscalDefinitif.resultat === 'number' ? p.fiscalDefinitif : null;
+    const moteur = p.fiscal && typeof p.fiscal.imposable === 'number' ? p.fiscal.imposable : null;
+    if (FD) {
+      const ec = moteur == null ? null : moteur - FD.resultat;
+      h += ui.H(`Résultat fiscal définitif ${ui.esc(an)}`, 'liasse corrigée') + `<div class="card pad"><div class="mt"><div class="s"><b>Résultat fiscal définitif</b> (liasse corrigée)</div><div class="amt">${eurC(ui, FD.resultat)}</div></div>`
+        + `<div class="s" style="margin-top:6px">Calcul du moteur (registre) : ${moteur == null ? 'non reçu' : eurC(ui, moteur) + (ec ? '' : ' (identique)')}</div>`
+        + (ec ? `<div class="s bc-rouge">Écart moteur − liasse corrigée : ${eurC(ui, ec)}</div>` : '')
+        + (FD.source ? `<details class="cf-det"><summary>source</summary><div class="s">${ui.esc(FD.source)}</div></details>` : '') + '</div>';
+    } else if (moteur != null) {
+      h += ui.H(`Résultat imposable ${ui.esc(an)}`, 'calcul du moteur') + `<div class="card pad"><div class="mt"><div class="s"><b>Résultat imposable</b></div><div class="amt">${eurC(ui, moteur)}</div></div>`
         + (p.fiscal.ardFin ? `<div class="s" style="margin-top:6px">Amortissements reportés sur les années suivantes : ${eurC(ui, p.fiscal.ardFin)}</div>` : '')
         + (p.fiscal.deficitsFin ? `<div class="s">Déficits reportés : ${eurC(ui, p.fiscal.deficitsFin)}</div>` : '') + '</div>';
     }

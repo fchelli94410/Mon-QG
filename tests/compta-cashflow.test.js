@@ -233,3 +233,49 @@ test('C2 : chaque manque est une puce de 10 mots au plus, mois qui se suivent re
   }
   assert.match(r.alertes.find((a) => /échéances/.test(a.texte)).detail, /n° N1/);
 });
+
+// Relecture du lot D66 (M6) : loyers suivis appartement par appartement (année ouverte) ; seulement pour un appartement qui a au
+// moins un loyer daté d'un mois dans l'année (sinon il peut être vide ou non loué : rien inventé) ; dit « à vérifier », pas « manquant ».
+test('M6 : appartement sans loyer un mois où un autre en a = mois incomplet pour lui, « à vérifier » ; jamais de faux vert', () => {
+  const cfg = [{ nomCourt: 'A', prets: [] }, { nomCourt: 'B', prets: [] }, { nomCourt: 'C', prets: [] }];
+  const douzeA = Array.from({ length: 11 }, (_, i) => R(`2026-${String(i + 1).padStart(2, '0')}-02`, 1000));
+  const biens = [{ nom: 'A', lignesRecettes: douzeA, lignesCharges: [] },
+    { nom: 'B', lignesRecettes: douzeA.filter((_, i) => i !== 3 && i !== 4).map((r) => ({ ...r })), lignesCharges: [] }, // B : rien en avril et mai
+    { nom: 'C', lignesRecettes: [], lignesCharges: [] }]; // C : aucun loyer de l'année : vide ou non loué, rien supposé
+  const r = cashflowLMNP({ an: 2026, aujourdhui: '2026-12-09', biens, pointage: { lignes: [] }, config: cfg });
+  assert.deepEqual(r.mois.map((m) => m.complet), [true, true, true, false, false, true, true, true, true, true, true]);
+  assert.ok(r.mois[3].manques.includes('loyers de B pas encore saisis'), r.mois[3].manques.join(' | '));
+  assert.equal(r.mois[3].loyersSaisis, true, 'loyersSaisis reste « au moins un loyer ce mois » (tous biens)');
+  const b = r.biens.find((x) => x.nom === 'B');
+  assert.equal(b.complet, false); assert.deepEqual(b.moisSansLoyer, ['2026-04', '2026-05']);
+  assert.ok(r.manques.includes('B : loyers d’avril à mai à vérifier au registre'), r.manques.join(' | '));
+  assert.match(r.alertes.find((a) => /^B : loyers/.test(a.texte)).detail, /2026-04, 2026-05/);
+  assert.equal(r.biens.find((x) => x.nom === 'C').complet, true, 'C sans aucun loyer : règle non appliquée (rien inventé)');
+  assert.equal(r.total.complet, false);
+  // mois où personne n'a de loyer : dit une fois (« Loyers de … à saisir »), pas répété par appartement
+  const vide = cashflowLMNP({ an: 2026, aujourdhui: '2026-12-09', biens: [{ nom: 'A', lignesRecettes: douzeA.slice(0, 10), lignesCharges: [] }, { nom: 'B', lignesRecettes: douzeA.slice(0, 10).map((x) => ({ ...x })), lignesCharges: [] }], pointage: { lignes: [] }, config: cfg });
+  assert.deepEqual(vide.manques, ['Loyers de novembre à saisir au registre']);
+  // année close : registre fourni en entier, rien à vérifier
+  const c = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens: [{ nom: 'A', lignesRecettes: [R('2025-01-02', 1), R('2025-02-02', 1)], lignesCharges: [] }, { nom: 'B', lignesRecettes: [R('2025-01-02', 1)], lignesCharges: [] }], pointage: { lignes: [] }, config: cfg, close: true });
+  assert.equal(c.total.complet, true); assert.equal(c.alertes.length, 0);
+});
+
+// Relecture du lot D66 (F1, F2) : chaque puce produite fait 10 mots au plus ; au-delà de 2 groupes de mois (ou si la phrase dépasse
+// 10 mots), la puce dit « N mois » et la liste va dans le détail ; « de » élidé devant une voyelle.
+test('F1/F2 : puces produites mesurées (10 mots au plus), « N mois » au-delà de 2 groupes, « d’avril »', () => {
+  const cfg = [{ nomCourt: 'Saint-Maurice', prets: [{ ...PRET, banque: 'BRED' }] }, { nomCourt: 'Montévrain', prets: [{ ...PRET, banque: 'LCL', numero: 'N2', libelle: /ECH PRET N2/ }] }];
+  const lus = [1, 3, 5, 7, 9].map((m) => D(`2026-${String(m).padStart(2, '0')}-05`, 1)); // BRED : trous en 2, 4, 6, 8, 10, 11
+  const lcl = [1, 2, 3, 5, 6, 7, 8, 9, 10, 11].map((m) => D(`2026-${String(m).padStart(2, '0')}-05`, 1, 'ECH PRET N2')); // LCL : seul avril manque
+  const biens = [{ nom: 'Saint-Maurice', lignesRecettes: loyersAn(2026), lignesCharges: [] }, { nom: 'Montévrain', lignesRecettes: loyersAn(2026).filter((x) => !/2026-0[3-4]|2026-0[7-8]|2026-10/.test(x.date)), lignesCharges: [] }];
+  const r = cashflowLMNP({ an: 2026, aujourdhui: '2026-12-09', biens, pointage: { lignes: [...lus, ...lcl] }, config: cfg });
+  for (const a of [...r.alertes, ...r.doutes]) assert.ok(ui.mots(a.texte) <= 10, `trop long (${ui.mots(a.texte)} mots) : ${a.texte}`);
+  const bred = r.alertes.find((a) => /BRED/.test(a.texte));
+  assert.equal(bred.texte, 'Saint-Maurice : échéances BRED de 6 mois non lues');
+  assert.match(bred.detail, /février, avril, juin, août et octobre à novembre/);
+  assert.ok(r.manques.includes('Montévrain : échéances LCL d’avril non lues'), r.manques.join(' | '));
+  const loy = r.alertes.find((a) => /^Montévrain : loyers/.test(a.texte));
+  assert.equal(loy.texte, 'Montévrain : loyers de 5 mois à vérifier au registre');
+  assert.match(loy.detail, /mars à avril, juillet à août et octobre/);
+  const vide = cashflowLMNP({ an: 2026, aujourdhui: '2026-12-09', biens: [{ nom: 'A', lignesRecettes: [R('2026-01-02', 1), R('2026-02-02', 1), R('2026-03-02', 1)], lignesCharges: [] }], pointage: { lignes: [] }, config: [{ nomCourt: 'A', prets: [] }] });
+  assert.ok(vide.manques.includes('Loyers d’avril à novembre à saisir au registre'), vide.manques.join(' | '));
+});

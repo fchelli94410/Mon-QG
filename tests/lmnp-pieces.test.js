@@ -7,7 +7,8 @@ import { calculerChiffres, liasseLMNP } from '../api/_lmnp.js';
 import { parseFEC, reglesFEC } from '../api/_fec.js';
 import { LMNP, PERSO } from '../api/_config.js';
 import { ecrituresLMNP, fecLMNP, grandLivre, balance, csvBalance, csvGrandLivre, comparerFEC, comparer2042, cases2042, comparerLiasse,
-  compteCharge, nomFEC, statutPieces, piecesAnnee, construirePieces, lignesDossier, texteLiasse, dateEcriture, PLAN, opPiece } from '../api/_lmnp_pieces.js';
+  compteCharge, nomFEC, statutPieces, piecesAnnee, construirePieces, lignesDossier, texteLiasse, dateEcriture, PLAN, opPiece,
+  plaquettesDefinitives, comparerGrandLivre, points2042, texte2042, resumeComparaison } from '../api/_lmnp_pieces.js';
 import { pdfDepuisLignes, verifierPDF } from '../api/_export_pdf.js';
 
 const REG = JSON.parse(readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
@@ -108,11 +109,16 @@ test('comparaison FEC compte par compte : égal, expliqué (config), à explique
   const a = comparerFEC(nous, FEC25, { an: 2025 });
   assert.equal(a.lignes.find((l) => l.compte === '606100').etat, 'a_expliquer');
   assert.equal(a.lignes.find((l) => l.compte === '606100').ecart, 1000);
-  assert.equal(a.lignes.find((l) => l.compte === '164100').etat, 'explique', 'règle nonTenus : capital des emprunts');
-  assert.equal(a.lignes.find((l) => l.compte === '108000').etat, 'explique', 'contrepartie = somme exacte des autres écarts');
+  // relecture du lot D66 (M1) : compte non tenu par le registre = « non comparé », jamais « expliqué » (avant : expliqué sans borne) ;
+  // 108 = contrepartie : expliqué seulement s'il porte exactement les écarts des non tenus et des expliqués (ici 606100 ne l'est pas)
+  assert.equal(a.lignes.find((l) => l.compte === '164100').etat, 'non_compare', 'règle nonTenus : capital des emprunts, non comparé');
+  assert.equal(a.lignes.find((l) => l.compte === '108000').etat, 'a_expliquer', '108 porte aussi l’écart non expliqué de 606100');
+  assert.equal(a.resume.nonCompares, 1); assert.equal(a.resume.expliques, 0); assert.equal(a.resume.aExpliquer, 2);
   const plan = { ...PLAN, ecartsExpliques: { 2025: { 606100: { ecart: 10, raison: 'facture EDF passée deux fois', source: 'test' } } } };
   const b = comparerFEC(nous, FEC25, { an: 2025, plan });
   assert.equal(b.lignes.find((l) => l.compte === '606100').etat, 'explique'); assert.equal(b.resume.aExpliquer, 0);
+  assert.equal(b.lignes.find((l) => l.compte === '108000').etat, 'explique', '108 = −(non tenus + expliqués) au centime');
+  assert.match(b.lignes.find((l) => l.compte === '108000').raison, /contrepartie.*5,00 €.*10,00 €/);
   const faux = { ...PLAN, ecartsExpliques: { 2025: { 606100: { ecart: 9.99, raison: 'x' } } } };
   assert.equal(comparerFEC(nous, FEC25, { an: 2025, plan: faux }).lignes.find((l) => l.compte === '606100').etat, 'a_expliquer', 'au centime');
   const s = comparerFEC(nous, null, { an: 2026 });
@@ -182,7 +188,99 @@ test('D66 : plaquettesDefinitives prend la liasse corrigée, cases vides = 0', a
   assert.equal(r['2024'].b['218'], 1);
   assert.equal(r['2025'].b['218'], 66435);
   assert.equal(r['2025'].b['352'], 0);
-  assert.deepEqual(r['2025'].c, { brutFin: 7, amortFin: 8 });
+  assert.deepEqual(r['2025'].c, { brutFin: 7, amortFin: 8, dotation: 9 }, 'relecture D66 (M4) : la dotation de la 2033-C est comparée aussi');
   assert.equal(r['2025'].d, undefined);
   assert.match(r['2025'].source, /corrigée.*liasse\.pdf.*2026-12-09/);
+});
+
+// ——— Relecture indépendante du lot D66 ———
+test('M1 : 99 999 € injectés sur 164100 / 108000 : 164 « non comparé » (compté à part), 108 expliqué seulement comme contrepartie exacte', () => {
+  const nous = JSON.parse(JSON.stringify(FEC25));
+  nous.comptes['164100'].debit += 9999900; nous.comptes['108000'].credit += 9999900;
+  const r = comparerFEC(nous, FEC25, { an: 2025 });
+  const l164 = r.lignes.find((l) => l.compte === '164100'), l108 = r.lignes.find((l) => l.compte === '108000');
+  assert.equal(l164.etat, 'non_compare'); assert.match(l164.raison, /non tenu par le registre/);
+  assert.equal(l108.etat, 'explique'); assert.equal(r.resume.nonCompares, 1); assert.equal(r.resume.expliques, 1);
+  // même injection, mais le 108 ne porte pas la contrepartie (elle est passée sur 606100) : 108 n'a pas d'écart, 606100 est à expliquer
+  const autre = JSON.parse(JSON.stringify(FEC25));
+  autre.comptes['164100'].debit += 9999900; autre.comptes['606100'].credit += 9999900;
+  const a = comparerFEC(autre, FEC25, { an: 2025 });
+  assert.equal(a.lignes.find((l) => l.compte === '164100').etat, 'non_compare');
+  assert.equal(a.lignes.find((l) => l.compte === '606100').etat, 'a_expliquer');
+  // 108 avec un écart qui n'est PAS celui des non tenus (99 999 € sur 164100, 100 € de plus sur 108000) : à expliquer
+  const faux = JSON.parse(JSON.stringify(nous));
+  faux.comptes['108000'].credit += 10000; faux.comptes['512000'] = { lib: 'BANQUE', debit: 10000, credit: 0 };
+  const f = comparerFEC(faux, FEC25, { an: 2025 });
+  assert.equal(f.lignes.find((l) => l.compte === '108000').etat, 'a_expliquer');
+  assert.equal(f.lignes.find((l) => l.compte === '164100').etat, 'non_compare');
+});
+
+test('M4 : liasse corrigée : état 39 C (B, C, H) et dotation (2033-C) comparés à ceux produits par l’appli', () => {
+  const li = chiffres2026().liasse;
+  const e = (/** @type {number} */ c) => Math.round(c / 100);
+  const plaq = { 2026: { source: 'test', c: { dotation: e(li.c.dotations) }, e39C: { B: e(li.e39.total.B), C: e(li.e39.total.C) + 7, H: e(li.e39.total.H) } } };
+  const r = comparerLiasse(li, plaq, 2026);
+  assert.deepEqual(r.lignes.map((l) => [l.case, l.etat]), [['c.dotation', 'egal'], ['e39C.B', 'egal'], ['e39C.C', 'a_expliquer'], ['e39C.H', 'egal']]);
+  assert.equal(r.lignes.find((l) => l.case === 'e39C.C').ecart, li.e39.total.C - (e(li.e39.total.C) + 7) * 100, 'écart en centimes (config en euros)');
+  // plaquettesDefinitives garde e39C et la dotation de la liasse corrigée
+  const d = plaquettesDefinitives({ plaquettesCorrigees: { 2025: { fichier: 'x.pdf', b: {}, c: { brutFin: 1, amortFin: 2, dotation: 29926 }, e39C: { B: 13292, C: 10069, H: 23361 } } } });
+  assert.deepEqual(d['2025'].c, { brutFin: 1, amortFin: 2, dotation: 29926 });
+  assert.deepEqual(d['2025'].e39C, { B: 13292, C: 10069, H: 23361 });
+  const vraie = plaquettesDefinitives(LMNP)['2025'];
+  assert.deepEqual(vraie.e39C, LMNP.plaquettesCorrigees['2025'].e39C); assert.equal(vraie.c.dotation, LMNP.plaquettesCorrigees['2025'].c.dotation);
+});
+
+test('M4 : grand livre produit ↔ grand livre « après modifs » du cabinet, compte par compte ; sans grand livre = pas de document', () => {
+  const ch = chiffres2026();
+  const p = construirePieces({ ch, amortissements: AMORT, an: 2026, auj: '2027-02-01', fecPrec: FEC25, reglesLigne: REGLES });
+  assert.equal(p.comparaison.grandlivre.sansDocument, true);
+  const bal = balance(p.ecritures.ecritures);
+  const m = (/** @type {number} */ x) => { const [e, d] = (x / 100).toFixed(2).split('.'); return `${e.replace(/\B(?=(\d{3})+$)/g, '.')},${d}`; };
+  const ligne = (/** @type {any} */ c) => `Compte ${c.num} ${c.lib}\nTotal compte ${c.num} ${m(c.debit)} ${m(c.credit)}`;
+  const texte = bal.comptes.map(ligne).join('\n');
+  const glCab = { texte, nom: 'Grand livre 2026 après modifs.pdf' };
+  const r = comparerGrandLivre(p.fec.relu, glCab, { an: 2026 });
+  assert.equal(r.resume.aExpliquer, 0, JSON.stringify(r.lignes.filter((l) => l.etat !== 'egal').slice(0, 3)));
+  assert.equal(r.resume.egaux, bal.comptes.length); assert.match(r.document, /après modifs/);
+  const k = bal.comptes.find((c) => c.num === '213000') || bal.comptes[0];
+  const r2 = comparerGrandLivre(p.fec.relu, { texte: texte.replace(ligne(k), ligne({ ...k, debit: k.debit + 100 })), nom: 'gl' }, { an: 2026 });
+  assert.equal(r2.lignes.find((l) => l.compte === k.num).ecart, -100);
+  const p2 = construirePieces({ ch, amortissements: AMORT, an: 2026, auj: '2027-02-01', fecPrec: FEC25, reglesLigne: REGLES, glCabinet: glCab });
+  assert.equal(p2.comparaison.grandlivre.resume.aExpliquer, 0);
+  assert.match(resumeComparaison(p2.comparaison).join(' | '), /Grand livre : \d+ comptes égaux/);
+  assert.equal(comparerGrandLivre(p.fec.relu, { nonLu: true, erreur: 'x' }, { an: 2026 }).sansDocument, true);
+});
+
+test('M5 : déficit sans année d’origine : jamais perdu en silence dans la 2042 produite (point « à vérifier »)', () => {
+  const liasse = { d2042: { '5NA': 0, '5NY': 0 } };
+  const ch = { fiscal: { deficitsParAn: { debut: [{ an: 2019, montant: 1421900 }, { an: null, montant: 50000 }] } } };
+  assert.deepEqual(cases2042(liasse, ch, 2025), { '5NA': 0, '5NY': 0, '5GE': 14219 });
+  const pts = points2042(ch);
+  assert.deepEqual(pts, ['Déficit de 500 € sans année d’origine : case inconnue, à vérifier']);
+  assert.match(texte2042(cases2042(liasse, ch, 2025), 2025, '', pts), /Déficit de 500 € sans année d’origine : case inconnue, à vérifier/);
+  assert.deepEqual(points2042({ fiscal: { deficitsParAn: { debut: [{ an: 2019, montant: 1 }] } } }), []);
+});
+
+test('F5 : panne pendant la production : message générique au client, détail (chemin) seulement dans le journal du serveur', async () => {
+  const envoye = [];
+  const send = (/** @type {any} */ r, /** @type {number} */ c, /** @type {any} */ o) => { envoye.push([c, o]); return o; };
+  const avant = console.warn; const vus = []; console.warn = (...a) => { vus.push(a.join(' ')); };
+  try {
+    await opPiece('lmnp', new URLSearchParams('an=2026&doc=comparaison'), {}, send, { at: 'j', auj: '2027-02-01', lmnp: { aujourdhuiParis: () => '2027-02-01' },
+      chiffres: async () => { throw new Error('ENOENT /drives/x/root:/03 - Finances personnelles/registre.xlsx'); }, config: { LMNP: { ...LMNP, anneesCloses: {} }, PERSO: {} } });
+  } finally { console.warn = avant; }
+  assert.equal(envoye[0][0], 500);
+  assert.doesNotMatch(JSON.stringify(envoye[0][1]), /Finances|drives|registre\.xlsx/);
+  assert.match(envoye[0][1].erreur, /réessayer/);
+  assert.ok(vus.some((x) => /registre\.xlsx/.test(x)), 'détail gardé dans le journal du serveur');
+});
+
+test('M3 : recoupement L2 sur la liasse CORRIGÉE (référence D68) ; la liasse d’origine reste lisible dans la config', async () => {
+  const { recoupementsLMNP } = await import('../api/_lmnp_recoupements.js');
+  const ch = chiffres2026(), li = ch.liasse;
+  const e = (/** @type {number} */ c) => Math.round(c / 100);
+  const cfg = { ...LMNP, plaquettes: { 2026: { source: 'origine', b: { 218: e(li.b[218]) + 500 } } }, plaquettesCorrigees: { 2026: { fichier: 'corrigee.pdf', b: { 218: e(li.b[218]) } } } };
+  const l2 = recoupementsLMNP({ an: 2026, ch, liasse: li, cfg }).filter((x) => x.exigence === 'L2');
+  assert.deepEqual(l2.map((x) => [x.case, x.etat]), [['b.218', 'ok']], 'comparé à la liasse corrigée, pas à l’origine (écart 500 €)');
+  assert.equal(LMNP.plaquettes['2025'].b['310'], 14096, 'liasse d’origine 2025 toujours lisible en config (tests/lmnp.mjs)');
 });
