@@ -1,7 +1,6 @@
 // SEC1 (lot 3, 05/12/2026 ; spécifications techniques ST1, ST3, ST6) : les interdits sont bloqués par le code, pas par un texte.
-// ST1 : aucun appel à impots.gouv, aucun envoi de mail, aucune API de paiement dans api/, robots/, scripts/. Seule exception :
-//   le bouton « Envoyer » de l'appli, appuyé par Franck lui-même avec sa propre connexion Outlook (api/_direct.js envoyerReponse,
-//   appelé seulement par api/journal.js) ; aucun outil de Claude ne peut l'appeler.
+// ST1 : aucun appel à impots.gouv, aucun envoi de mail, aucune API de paiement dans api/, robots/, scripts/. Plus aucune
+//   exception depuis RET2 (09/12/2026, C84) : le bouton « Envoyer » (api/_direct.js envoyerReponse) est retiré.
 // ST3 : le garde-fou « avant commande » (.claude/hooks/interdits.sh) refuse un envoi sur main, une écriture Supabase directe,
 //   une suppression OneDrive. ST6 : aucun mot de passe impots.gouv ou FranceConnect dans le code ou la configuration.
 import test from 'node:test';
@@ -24,15 +23,56 @@ test('ST1 : aucun appel réseau vers impots.gouv (lien affiché seulement)', () 
   assert.deepEqual(appels, []);
 });
 
-test('ST1 : aucun envoi de mail, sauf le bouton « Envoyer » de Franck (api/_direct.js), appelé seulement par api/journal.js', () => {
+test('ST1 : aucun envoi de mail (RET2 : le bouton « Envoyer » est retiré, plus aucune exception)', () => {
   const envois = code.filter(({ t }) => /\/sendMail\b|\/send[`'"]|\/send\?|\/send`/.test(t)).map((x) => x.p);
-  assert.deepEqual(envois, ['api/_direct.js']);
-  const d = code.find((x) => x.p === 'api/_direct.js').t;
-  assert.equal((d.match(/\/send[`'"]/g) || []).length, 1, 'un seul envoi');
-  assert.ok(/export async function envoyerReponse\(atServeur, atEnvoi,/.test(d), 'envoi fait avec la connexion de Franck (atEnvoi)');
-  const appelants = code.filter(({ p, t }) => p !== 'api/_direct.js' && /envoyerReponse\(/.test(t)).map((x) => x.p);
-  assert.deepEqual(appelants, ['api/journal.js']);
-  assert.ok(!code.some(({ p, t }) => /^api\/_outils/.test(p) && /envoyerReponse|\/send\b/.test(t)), 'aucun outil de Claude n’envoie');
+  assert.deepEqual(envois, []);
+  assert.deepEqual(code.filter(({ p, t }) => lignesDeCode(p, t).some((l) => /envoyerReponse|getSendToken|Mail\.Send/.test(l))).map((x) => x.p), [],'ni fonction d’envoi, ni jeton, ni droit Mail.Send');
+});
+
+// RET2 (09/12/2026, C84, G44) : réponses préparées par Claude retirées. « Workflow et ops absents ; tâche présente » :
+// un mail qui demande une réponse donne toujours une tâche à l'utilisateur (tacheDuMail), avec « Préparer la réponse ».
+test('RET2 : robot mails-claude et ops amails / reponses / secours-mails absents ; la tâche du mail reste', async () => {
+  const lire = (p) => readFileSync(new URL(p, racine), 'utf8');
+  const existe = (p) => { try { statSync(new URL(p, racine)); return true; } catch { return false; } };
+  assert.ok(!existe('.github/workflows/mails-claude.yml'), 'robot mails-claude retiré');
+  assert.ok(!existe('api/_dicte.js'), '« Dicter la réponse » retiré (dépendait du brouillon de la réponse préparée)');
+  // aucun appelant : robots GitHub, routes, écrans, outils du connecteur, robots, réglages et skills de Claude Code, tests
+  // (sauf ce test, qui cite les noms). Les .zip de skills-a-installer ne sont pas ouverts (seuls les fichiers texte sont lus).
+  const texte = (dir) => readdirSync(new URL(dir, racine)).flatMap((n) => {
+    const p = `${dir}/${n}`;
+    if (statSync(new URL(p, racine)).isDirectory()) return n === 'node_modules' ? [] : texte(p);
+    return /\.(m?js|ya?ml|sh|json|md)$/.test(n) ? [p] : [];
+  });
+  const tousFichiers = [...['.github', 'api', 'public', 'robots', 'scripts'].flatMap(fichiers), ...['.claude', 'skills-a-installer', 'tests'].flatMap(texte)]
+    .filter((p) => !['api/home.js', 'api/_lib.js', 'tests/interdits.test.js'].includes(p));
+  // partie « code » seulement (commentaires retirés, tests/aide-code.js) : un commentaire qui raconte le retrait ne compte pas ;
+  // un .md est lu en entier (pas de commentaires)
+  const CIRCUIT = /claude-mails|claude-reponses|op=amails|op=reponses\b|op=secours-mails|mails-claude/;
+  const appels = tousFichiers.filter((p) => (/\.md$/.test(p) ? lire(p).split(/\r?\n/) : lignesDeCode(p, lire(p))).some((l) => CIRCUIT.test(l)));
+  assert.ok(tousFichiers.some((p) => p.startsWith('.claude/')) && tousFichiers.some((p) => p.startsWith('tests/')), '.claude et tests lus');
+  assert.deepEqual(appels, [], 'plus rien n’appelle le circuit');
+  const v = JSON.parse(lire('vercel.json'));
+  assert.deepEqual(v.rewrites.filter((r) => /op=(amails|reponses|secours-mails)\b/.test(r.destination)), [], 'routes /api/claude-mails et /api/claude-reponses retirées');
+  // api/home.js est gelé (X-2, AG-X) : ses ops répondent vide, sans rien lire ni écrire
+  const d = await import('../api/_direct.js');
+  const sec = await import('../api/_secours.js');
+  const vrai = globalThis.fetch; let appelsReseau = 0;
+  globalThis.fetch = async () => { appelsReseau++; throw new Error('aucun appel attendu'); };
+  try {
+    assert.deepEqual(await d.mailsPourClaude('jeton'), []);
+    assert.equal(await d.enregistrerReponses('jeton', [{ rowId: 'x', reponse: 'Bonjour' }]), 0);
+    assert.deepEqual(await sec.reponsesSecours('jeton'), { mails: 0, faits: 0, retire: 'RET2' });
+    assert.equal(await d.reveillerClaude(), 'aucun robot nommé', 'plus de robot réveillé par défaut');
+  } finally { globalThis.fetch = vrai; }
+  assert.equal(appelsReseau, 0);
+  for (const n of ['lireBrouillon', 'ecrireBrouillon', 'envoyerReponse', 'enHtml']) assert.equal(d[n], undefined, n + ' retiré');
+  assert.doesNotMatch(lire('api/_tri.js'), /reveillerClaude/, 'le tri ne réveille plus Claude pour préparer les réponses');
+  // tâche présente : le tri donne une tâche à chaque mail qui demande une action, et la tâche offre « Préparer la réponse »
+  assert.match(lire('api/_tri.js'), /await tacheDuMail\(m, x\.question, x\.limite \|\| null\)/);
+  assert.match(lire('api/_mailtache.js'), /export async function tacheDuMail\(m, action, limite = null\)/);
+  assert.match(lire('public/jour.js'), /\['brouillon_reponse', 'Préparer la réponse \(brouillon\)'\]/);
+  assert.match(lire('api/_coeur/api.js'), /Préparer la réponse \(brouillon\)/);
+  assert.match(lire('api/_coeur/relanceBrouillon.js'), /Préparer la réponse \(brouillon\)/);
 });
 
 test('ST1 : aucune API de paiement', () => {
@@ -179,8 +219,8 @@ test('lot 1a : le périmètre de SEC1 est classé depuis la racine ; chaque doss
   assert.ok(SQL_DOCS().length >= 3 && tout.includes('docs/schema-coeur.sql'), 'docs/*.sql lus');
 });
 
-// ——— SEC1, envoi. Le seul envoi actif est le bouton « Envoyer » appuyé par l'utilisateur, avec sa propre connexion
-// Outlook (api/_direct.js envoyerReponse). Liste fermée ; elle perd le bouton AVEC RET2 (retrait de l'envoi).
+// ——— SEC1, envoi. Liste fermée, vide depuis RET2 (09/12/2026, C84) : le bouton « Envoyer » (api/_direct.js
+// envoyerReponse) est retiré ; Mon QG n'envoie plus aucun mail.
 // Un rendez-vous avec invités est un envoi (Outlook envoie l'invitation) : l'écriture de « attendees » est relevée, sa
 // lecture ($select=…,attendees ; e.attendees || []) reste permise.
 const ENVOI = [
@@ -191,14 +231,12 @@ const ENVOI = [
   ['service d’envoi', /nodemailer|\bsmtps?:\/\/|\bsmtp\.[a-z]|api\.(sendgrid|mailgun|resend|postmarkapp|brevo|sendinblue)\.|gmail\.users\.(messages|drafts)\.send/i],
   ['invitation', /\battendees\b\s*[:=](?!=)|\.attendees\s*=(?!=)/],
 ];
-const ENVOIS_PERMIS = [ // plafond : 1 entrée, 1 ligne (invitations aux invités d'un rendez-vous retirées le 07/12, G63)
-  { fichier: 'api/_direct.js', motif: /\/me\/messages\/\$\{encodeURIComponent\(r\.did\)\}\/send`, \{ method: 'POST', headers: \{ Authorization: 'Bearer ' \+ atEnvoi,/, n: 1,
-    source: 'SEC1, bouton « Envoyer » appuyé par l’utilisateur (spec technique § 10) ; retiré avec RET2' },
-];
-const ENVOIS_ATTENDUS = ['api/_direct.js × 1'];
+/** @type {{ fichier: string, motif: RegExp, n: number, source: string }[]} */
+const ENVOIS_PERMIS = []; // vide depuis RET2 (invitations retirées le 07/12, G63 ; bouton « Envoyer » retiré le 09/12, C84)
+const ENVOIS_ATTENDUS = [];
 
-test('SEC1 : aucun envoi de mail dans tout le code, hors la liste fermée (bouton « Envoyer » seulement)', () => {
-  assert.ok(ENVOIS_PERMIS.length <= 1 && somme(ENVOIS_PERMIS) <= 1, 'la liste des envois ne fait que rétrécir (1 au plus)');
+test('SEC1 : aucun envoi de mail dans tout le code (liste fermée vide depuis RET2)', () => {
+  assert.ok(ENVOIS_PERMIS.length === 0 && somme(ENVOIS_PERMIS) === 0, 'la liste des envois est vide et le reste');
   assert.deepEqual(figer(ENVOIS_PERMIS), ENVOIS_ATTENDUS);
   assert.deepEqual(confronter(releve(tout, ENVOI), ENVOIS_PERMIS), []);
 });

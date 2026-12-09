@@ -7,7 +7,7 @@
 // modifie ni ne supprime jamais rien dans Outlook (décision du 08/12, C59) : aucune action d'écriture sur un rendez-vous.
 // Style Things 3 / Fantastical : filets fins, texte courant 19 pt, rien en gros sauf le titre de page.
 // Rendu pur (tests sans navigateur) ; les échanges passent par jour.js (charger) : brancherAgenda reçoit ses outils.
-import { esc, ic, ligneTache, alertesDe, luLeTexte } from './accueil.js?v=12';
+import { esc, ic, ligneTache, alertesDe, luLeTexte } from './accueil.js?v=13';
 
 /** La semaine ou la date demandée (gardée ici, lue par jour.js pour construire l'adresse de la vue). */
 export const choix = { lundi: /** @type {string | null} */ (null), jour: /** @type {string | null} */ (null) };

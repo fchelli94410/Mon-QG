@@ -1,0 +1,98 @@
+// État des lieux de la 1re page Location meublée (D53, demande de Franck du 09/12/2026) : appartements, bilan, échéances.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { photo } from '../api/_compta_etat.js';
+const require = createRequire(import.meta.url);
+require('../public/compta-ui.js');
+require('../public/compta-accueil.js');
+require('../public/compta-agenda.js');
+const ui = globalThis.ComptaUI;
+const accueil = globalThis.ComptaVues.accueil;
+
+const d = {
+  annee: 2026, calcule_le: '2026-12-09T11:00:00Z',
+  total: { ok: 232, manque: 14 },
+  manquants: [{ document: 'Relevé SG', limite: '2026-02-08' }, { document: 'Relevé bunq', limite: '2026-12-20' }],
+  banque: { parStatut: { 'à justifier': 90 }, comptesManquants: [{ compte: 'A' }, { compte: 'B' }], etat: 'contrôle impossible' }
+};
+const photoOk = { an: 2026, close: false, lu_le: '2026-12-09T11:01:00Z', agenda: 'ok',
+  biens: [{ nom: 'Courbevoie', recettes: 1234500, charges: 234567, amort: 100000 }, { nom: 'Le Havre', recettes: 10000, charges: 50000, amort: 0 }],
+  rdv: [{ titre: 'Banque', debut: '2099-12-11T09:00:00', journee: false, lieu: null }, { titre: 'Passé', debut: '2000-01-01T09:00:00', journee: false }] };
+
+test('état des lieux : année seule, une carte par appartement, montants en centimes convertis', () => {
+  const h = accueil({ id: 'lmnp' }, { ...d, _photo: photoOk }, ui);
+  assert.match(h, /Année 2026/);
+  assert.doesNotMatch(h, /Année close/);
+  assert.match(h, /Courbevoie/); assert.match(h, /Le Havre/);
+  assert.match(h, new RegExp(ui.eur(12345).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.match(h, new RegExp('−' + ui.eur(400).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'loyers − dépenses négatif');
+  assert.doesNotMatch(h, /Déclaration 2026/, 'ancien accueil remplacé');
+});
+
+test('état des lieux : bilan (reçus, manquants, à justifier) et échéances (retard, à venir, rendez-vous)', () => {
+  const h = accueil({ id: 'lmnp' }, { ...d, _photo: photoOk }, ui);
+  assert.match(h, /232 papiers reçus · 14 manquants à ce jour/);
+  assert.doesNotMatch(h, /%/, 'aucun pourcentage calculé');
+  assert.match(h, /90 dépenses à justifier/);
+  assert.match(h, /Relevés manquants sur 2 comptes/);
+  assert.match(h, /1 papier en retard/);
+  assert.match(h, /20\/12\/2026/);
+  assert.match(h, /Banque/); assert.match(h, /à 09:00/); assert.doesNotMatch(h, /Passé/, 'rendez-vous passé retiré');
+});
+
+test('année close : chiffres figés, rectification par V6 ; agenda non lu et registre en erreur = incomplet', () => {
+  const h = accueil({ id: 'lmnp' }, { ...d, annee: 2025, _photo: { an: 2025, close: true, agenda: 'erreur', biensErreur: 'Connexion OneDrive indisponible' } }, ui);
+  assert.match(h, /Année 2025/); assert.match(h, /Année close · chiffres finalisés/); assert.match(h, /rectification avec son motif/);
+  assert.match(h, /Bilan 2025<\/small>|année close/); assert.doesNotMatch(h, /déposé/); assert.doesNotMatch(h, /Ajouter un justificatif/);
+  assert.match(h, /Incomplet : Connexion OneDrive indisponible/);
+  assert.match(h, /Agenda Outlook non lu/);
+  const h2 = accueil({ id: 'lmnp' }, { ...d, _photo: { _enCours: true } }, ui);
+  assert.match(h2, /Lecture du registre en cours/);
+});
+
+test('photo() : registre et agenda lus, copie gardée seulement si tout est lu', async () => {
+  const gardes = [];
+  const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: 'x' }), copieGardee: async (c, o) => gardes.push(o) };
+  const chiffres = async () => ({ an: 2026, maj: 'm', registre: 'r', biens: [{ nom: 'X', recettes: 100, charges: 50, amort: 10, lignesCharges: [1] }], total: { recettes: 100, charges: 50, amort: 10 }, erreurs: [] });
+  const rendezVous = async () => ({ agenda: 'ok', evenements: [{ titre: 'a', debut: '2099-12-10' }, { titre: 'b' }, { titre: 'vieux', debut: '2000-01-01T08:00:00' }] });
+  const q = new URLSearchParams('an=2026');
+  const o = await photo('lmnp', q, null, { ce, chiffres, rendezVous, at: 'jeton' });
+  assert.deepEqual(o.biens, [{ nom: 'X', recettes: 100, charges: 50, amort: 10 }]);
+  assert.equal(o.rdv.length, 1); assert.equal(o.close, false); assert.equal(gardes.length, 1);
+  const o2 = await photo('lmnp', q, null, { ce, chiffres, rendezVous: async () => ({ agenda: 'absent', evenements: [] }), at: null });
+  assert.equal(o2.biensErreur, 'Connexion OneDrive indisponible'); assert.equal(gardes.length, 1, 'erreur jamais gardée');
+  assert.deepEqual(await photo('lmnp', new URLSearchParams('copie=1'), null, { ce }), { copie: 'x' });
+});
+
+test('photo() année close : copie gardée renvoyée sans relire ; copie refusée si une source manque', async () => {
+  let lu = 0; const gardes = [];
+  const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: '2026-01-02', biens: [], close: true }), copieGardee: async (c, o) => gardes.push(o) };
+  const o = await photo('lmnp', new URLSearchParams('an=2025'), null, { ce, closes: { 2025: 'x' }, chiffres: async () => { lu++; return {}; }, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j' });
+  assert.equal(o.figee, true); assert.equal(o.close, true); assert.equal(lu, 0, 'année close jamais relue');
+  const ce2 = { ...ce, copieLue: async () => ({ copieAbsente: true }) };
+  const o2 = await photo('lmnp', new URLSearchParams('an=2026'), null, { ce: ce2, closes: {}, chiffres: async () => ({ an: 2026, biens: [], sourcesNonLues: ['FEC'], erreurs: [] }), rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j' });
+  assert.deepEqual(o2.sourcesNonLues, ['FEC']); assert.equal(gardes.length, 0, 'copie incomplète jamais gardée');
+  const o3 = await photo('lmnp', new URLSearchParams('an=2025'), null, { ce: ce2, closes: { 2025: 'x' }, at: null, rendezVous: async () => ({ agenda: 'ok', evenements: [] }) });
+  assert.equal(o3.close, true, 'année close connue même si OneDrive est en panne');
+});
+
+test('montant absent : jamais un faux 0', () => {
+  const h = accueil({ id: 'lmnp' }, { ...d, _photo: { an: 2026, agenda: 'ok', biens: [{ nom: 'Y', recettes: null, charges: 5 }] } }, ui);
+  assert.match(h, /— \(à vérifier\)/);
+});
+
+test('photo() année close : une copie gardée avant la clôture n\'est pas figée ; rendez-vous toujours relus', async () => {
+  let lu = 0;
+  const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: '2025-06-01', biens: [] }), copieGardee: async () => {} };
+  await photo('lmnp', new URLSearchParams('an=2025'), null, { ce, closes: { 2025: 'x' }, chiffres: async () => { lu++; return { an: 2025, biens: [], erreurs: [] }; }, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j' });
+  assert.equal(lu, 1, 'copie sans close:true relue');
+  const ce2 = { ...ce, copieLue: async () => ({ copie: '2026-01-02', biens: [], close: true, rdv: [{ titre: 'périmé' }] }) };
+  const o = await photo('lmnp', new URLSearchParams('an=2025'), null, { ce: ce2, closes: { 2025: 'x' }, rendezVous: async () => ({ agenda: 'ok', evenements: [{ titre: 'neuf', debut: '2099-01-01' }] }), at: 'j' });
+  assert.equal(o.rdv[0].titre, 'neuf');
+});
+
+test('copie en cours de relecture : jamais « Aucun rendez-vous » sans agenda relu', () => {
+  const h = accueil({ id: 'lmnp' }, { ...d, _photo: { an: 2026, agenda: 'ok', copie: '2026-12-01', _enCours: true, biens: [], rdv: [] } }, ui);
+  assert.doesNotMatch(h, /Aucun rendez-vous/); assert.match(h, /relecture de l’agenda/);
+});

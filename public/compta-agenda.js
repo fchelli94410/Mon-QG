@@ -97,6 +97,7 @@
   }
 
   racine.ComptaVues = racine.ComptaVues || {};
+  racine.ComptaVues.echeances = echeances; // reprise par l'état des lieux de l'accueil (D53)
   racine.ComptaVues.agenda = function (ent, d, ui) {
     d = d || {};
     const T = taches(d, ui), E = echeances(d, ui), C = ui.COUL;
@@ -123,7 +124,7 @@
     }
     if (E.length) {
       h += ui.H('Échéances');
-      h += '<div class="card">' + E.map((x) => ui.row(C.bleu[0], C.bleu[1], 'cal', x.t, `date limite : ${ui.esc(ui.dateFr(x.date))}` + (calcul && x.date.slice(0, 10) < calcul ? ' · déjà passée au dernier calcul' : ''))).join('') + '</div>';
+      h += '<div class="card">' + E.map((x) => ui.row(C.bleu[0], C.bleu[1], 'cal', x.t, `date limite : ${ui.esc(ui.dateFr(x.date))}` + (calcul && x.date.slice(0, 10) < calcul ? ' · en retard' : ''), ' data-onglet="2"')).join('') + '</div>';
     }
     return h;
   };

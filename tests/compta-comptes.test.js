@@ -65,7 +65,7 @@ test('location meublée : grille, phrase des relevés manquants, lignes à justi
   assert.match(t, /Ref 1/, 'libellé commençant par « / » : premier morceau non vide');
   assert.match(t, /Dire ce que sont 2 entrées d’argent/);
   assert.match(t, /Toutes les lignes 40/);
-  assert.match(t, /sans facture \(règle\) 22/);
+  assert.match(t, /pas besoin de facture \(règle\) 22/);
 });
 
 test('société : couleur par mois depuis aJustifier et generique.mois, 4 plus grosses, crédits ignorés', () => {

@@ -388,3 +388,17 @@ test('1re relecture 8 : la matrice dit ce que fait le code (case introuvable ou 
   assert.equal(c('a_venir').etat, 'a_venir');
   assert.equal(c('manque').etat, 'a_verifier');
 });
+
+test('n° 1 (09/12) : un PDF OneDrive de 17 Mo se lit (3 premières pages) ; une image de 17 Mo ou un PDF de plus de 40 Mo restent « trop gros »', async () => {
+  const gros = Buffer.alloc(17 * 1024 * 1024, 0x20);
+  const pdf = /** @type {any} */ (await avecOneDrive('Acte 17 Mo.pdf', 'application/pdf', gros, () => lireFichierOneDrive('T', 'Acte 17 Mo.pdf')));
+  assert.doesNotMatch(String(pdf.erreur || ''), /Trop gros/, 'PDF 17 Mo : plus refusé pour sa taille');
+  const img = /** @type {any} */ (await avecOneDrive('photo.png', 'image/png', gros, () => lireFichierOneDrive('T', 'photo.png')));
+  assert.match(img.erreur, /Trop gros.*15 Mo/);
+  const vrai = globalThis.fetch;
+  globalThis.fetch = /** @type {any} */ (async () => new Response(JSON.stringify({ name: 'x.pdf', size: 41 * 1024 * 1024, file: { mimeType: 'application/pdf' } }), { status: 200 }));
+  try { assert.match(/** @type {any} */ (await lireFichierOneDrive('T', 'x.pdf')).erreur, /40 Mo/); } finally { globalThis.fetch = vrai; }
+  // le robot de nuit (lireContenu sans maxOctets, api/_pieces.js) garde 15 Mo
+  const { lireContenu } = await import('../api/_pj.js');
+  assert.match(/** @type {any} */ (await lireContenu('application/pdf', gros, { nom: 'Acte 17 Mo.pdf' })).erreur, /Trop gros.*15 Mo/);
+});

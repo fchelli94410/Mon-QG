@@ -190,3 +190,73 @@ test('MES4 : un passage robot du tri terminé « OK » (même lent) ferme l’al
   // la fermeture par le workflow sur une réponse 2xx reste
   assert.match(lire('.github/workflows/tri-mails.yml'), /if: success\(\) && steps\.tri\.outputs\.reussi == '1'[\s\S]*quoi=retabli/);
 });
+
+test('MES4 (C86) : un robot GitHub arrêté (mémoire sans passage depuis plus de 8 h, copie depuis plus de 30 h) est rouge, prévenu ici une fois, fermé quand il repasse', async () => {
+  const { lectureRobots } = await import('../api/_orga_robots.js');
+  let memH = 9, copieH = 8;
+  const gh = async (url) => {
+    if (url.includes('memoire.yml')) return { workflow_runs: [run('success', 2, memH)] };
+    if (url.includes('sauvegarde.yml')) return { workflow_runs: [run('success', 3, copieH)] };
+    if (url.includes('/actions/runs/3/jobs')) return { jobs: [{ steps: [{ name: 'Copier les tables', conclusion: 'success' }] }] };
+    return faux()(url);
+  };
+  const base = baseMemoire();
+  base.kv.set('tri:nuit', nuitOk);
+  const alertes = [], retablis = [];
+  const o = (i) => ({ base, gh, alerter: async (x) => { alertes.push(x.robot); return { ok: true }; }, retablir: async (x) => { retablis.push(x.robot); }, maintenant: T0 + i * 60e3 });
+  const e = await surveillerRobots(o(0));
+  const mem = e.robots.find((r) => r.id === 'memoire');
+  assert.equal(mem.etat, 'rouge'); assert.match(mem.detail, /^pas passé depuis le 10\/12 à 2 h 00$/);
+  assert.deepEqual(alertes, ['Mémoire et robots de nuit'], 'le robot arrêté ne peut pas prévenir lui-même : alerte ici');
+  assert.deepEqual(e.rouges_du_jour, ['Mémoire et robots de nuit'], 'T7');
+  assert.deepEqual(lectureRobots(e, T0).alertes.map((a) => a.robot), ['Mémoire et robots de nuit'], 'à l’écran le jour même (À savoir)');
+  for (let i = 1; i < 5; i++) await surveillerRobots(o(i));
+  assert.equal(alertes.length, 1, 'une seule alerte tant qu’il reste arrêté');
+  // la copie s'arrête à son tour : même chose
+  copieH = 31;
+  await surveillerRobots(o(6));
+  assert.deepEqual(alertes, ['Mémoire et robots de nuit', 'Copie de la sauvegarde']);
+  // les deux repassent : chaque alerte donnée ici est fermée ici, une fois
+  memH = 1; copieH = 2;
+  for (let i = 7; i < 10; i++) await surveillerRobots(o(i));
+  assert.deepEqual(retablis.sort(), ['Copie de la sauvegarde', 'Mémoire et robots de nuit']);
+  // un échec ordinaire (le robot tourne) reste prévenu par le robot lui-même, pas en double ici
+  const b2 = baseMemoire(); b2.kv.set('tri:nuit', nuitOk);
+  const a2 = [];
+  await surveillerRobots({ base: b2, gh: faux({ memoire: 'failure' }), alerter: async (x) => { a2.push(x.robot); }, retablir: async () => {}, maintenant: T0 });
+  assert.deepEqual(a2, []);
+  // alerte pas donnée : « inconnu », retentée au passage suivant
+  const b3 = baseMemoire(); b3.kv.set('tri:nuit', nuitOk); memH = 9;
+  let n = 0;
+  const e3 = await surveillerRobots({ base: b3, gh, alerter: async () => { n++; throw new Error('journal injoignable'); }, retablir: async () => {}, maintenant: T0 });
+  assert.equal(e3.robots.find((r) => r.id === 'memoire').etat, 'inconnu');
+  await surveillerRobots({ base: b3, gh, alerter: async () => { n++; return { ok: true }; }, retablir: async () => {}, maintenant: T0 + 60e3 });
+  assert.equal(n, 2);
+});
+
+test('MES4 (relecture C86, M1) : base injoignable au moment du « rétabli » : la marque reste, l’alerte se ferme au passage suivant', async () => {
+  let memH = 9;
+  const gh = async (url) => {
+    if (url.includes('memoire.yml')) return { workflow_runs: [run('success', 2, memH)] };
+    return faux()(url);
+  };
+  const base = baseMemoire();
+  base.kv.set('tri:nuit', { quand: new Date(T0 - 2 * 3600e3).toISOString(), statut: 'Raté' });
+  let panne = false;
+  const retablis = [];
+  const o = (i) => ({ base, gh, alerter: async () => ({ ok: true }), maintenant: T0 + i * 60e3,
+    retablir: async (x) => { if (panne) throw new Error('base injoignable'); retablis.push(x.robot); return { ok: true }; } });
+  await surveillerRobots(o(0)); // mémoire arrêtée et rangement de nuit raté : les deux prévenus ici
+  memH = 1; base.kv.set('tri:nuit', { quand: new Date(T0).toISOString(), statut: 'OK' }); panne = true;
+  const e1 = await surveillerRobots(o(1));
+  assert.deepEqual(retablis, [], 'fermeture ratée');
+  assert.equal(e1.robots.find((r) => r.id === 'memoire').alerte_ici, true, 'robot arrêté : marque gardée');
+  assert.equal(e1.robots.find((r) => r.id === 'nuit').alerte_ici, true, 'rangement de nuit : marque gardée');
+  assert.equal(e1.robots.find((r) => r.id === 'memoire').etat, 'ok', 'l’état affiché reste vrai (vert)');
+  panne = false;
+  const e2 = await surveillerRobots(o(2));
+  assert.deepEqual(retablis.sort(), ['Mémoire et robots de nuit', 'Rangement de nuit des mails'], 'retentée et fermée au passage suivant');
+  assert.ok(e2.robots.every((r) => !r.alerte_ici), 'marques retirées une fois fermées');
+  await surveillerRobots(o(3));
+  assert.equal(retablis.length, 2, 'fermée une seule fois');
+});

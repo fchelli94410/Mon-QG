@@ -101,6 +101,8 @@ export function compteursDuJour({ taches = [], relances = [], questions = [], hi
     T3: c(robotsJour, robotsJour === 0, { taches_robot_dans_la_journee: robotsJour }),
     T4: c(reposees + pasClaires, reposees + pasClaires === 0, { affichees_en_meme_temps_max: 1, reposees, pas_claires: pasClaires, ...(motifsVus ? {} : { mesure: `motif « pas claire » : ${SANS_MOTIFS}` }) }),
     T5: c(nonPreparees + absentes, nonPreparees + absentes === 0, { relances_non_preparees: nonPreparees, dues_absentes: absentes }),
+    // T6 reste non mesuré la nuit (relecture C86, M2) : la vue jour envoie TOUTES les tâches du jour (lignes de maJournee),
+    // donc « 0 tâche cachée » calculé ici serait toujours vrai (faux vert) ; seul le navigateur voit si l'écran est chargé (ECR2).
     T6: c(null, null, { mesure: 'test d’écran ECR2 (lignes de l’accueil, iPhone, texte au plus grand)' }),
     T7: c(rob ? rob.length : null, rob ? rob.length === 0 : null, rob ? { rouges: rob } : { mesure: 'état des robots non lu ce jour-là' }),
     T8: !motifsVus ? c(null, null, { mesure: SANS_MOTIFS, creees }) : c(pour100, pour100 === null ? corrections === 0 : pour100 <= 1, { corrections, creees })
