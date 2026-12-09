@@ -38,7 +38,8 @@
   let entites = [], ent = q.get('e') || 'lmnp', onglet = Math.min(4, Math.max(0, Number(q.get('o')) || 0)), menu = false;
   const an = Number(q.get('an')) || new Date().getFullYear();
   const cache = {};
-  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] || null, an, menu); };
+  const photos = {}, photoVive = {}; // état des lieux de la 1re page (D52), location meublée seulement
+  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (ent === 'lmnp' ? { _enCours: true } : undefined) } : null, an, menu); };
   const url = () => history.replaceState(null, '', `?e=${encodeURIComponent(ent)}&o=${onglet}${q.get('an') ? '&an=' + an : ''}`);
 
   function connexion(msg) {
@@ -53,6 +54,18 @@
   // Ouverture rapide (D51) : la dernière lecture gardée sur le serveur s'affiche tout de suite, avec sa date ; la relecture
   // en direct de OneDrive (souvent plus de 30 s) la remplace dès qu'elle arrive. Jamais une copie sans sa date.
   const vivant = {};
+  async function lirePhoto(s) {
+    if (s !== 'lmnp' || photoVive[s]) return;
+    photoVive[s] = true;
+    const base = `/api/compta-etat?s=${encodeURIComponent(s)}&vue=photo${qa()}`;
+    try {
+      if (!photos[s]) { const rc = await fetch(base + '&copie=1', { credentials: 'same-origin' }); const jc = rc.ok ? await rc.json().catch(() => null) : null; if (jc && !jc.copieAbsente && jc.copie && !photos[s]) { photos[s] = { ...jc, _enCours: true }; if (s === ent) montrer(); } }
+      const r = await fetch(base, { credentials: 'same-origin' });
+      const j = await r.json().catch(() => null);
+      if (r.ok && j) photos[s] = j; else { photoVive[s] = false; if (photos[s]) photos[s] = { ...photos[s], _enCours: false }; else photos[s] = { biensErreur: (j && (j.erreur || j.message)) || `Erreur ${r.status}` }; }
+    } catch { photoVive[s] = false; if (!photos[s]) photos[s] = { biensErreur: 'réseau indisponible' }; }
+    if (s === ent) montrer();
+  }
   const qa = () => (q.get('an') ? '&an=' + an : '');
   async function copie(s) {
     if (cache[s]) return;
@@ -79,6 +92,7 @@
     if (s === ent) montrer();
   }
   async function lire(s) {
+    lirePhoto(s);
     if (!cache[s]) { montrer(); try { await copie(s); } catch (e) { if (e.message === 'connexion') throw e; } }
     if (cache[s] && cache[s].copie) { montrer(); relire(s); return; } // copie à l'écran, relecture derrière
     await relire(s);

@@ -5,8 +5,68 @@
   const nb = (v) => (Array.isArray(v) ? v.length : typeof v === 'number' && isFinite(v) ? v : null);
   const pl = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
 
+  const eurC = (ui, c) => ui.eur((Number(c) || 0) / 100); // montants du registre en centimes
+
+  /**
+   * État des lieux (D52, demande de Franck du 09/12 12 h 35) : l'économie de chaque appartement (registre de la location
+   * meublée, d._photo), où en est le bilan de l'année (d), les prochaines échéances (dates limite de d, rendez-vous Outlook).
+   * Rien d'inventé : une source absente est écrite « incomplet » avec sa raison.
+   */
+  function etatDesLieux(ent, d, ui) {
+    const p = d._photo || {}, b = d.banque || {}, t = d.total || {}, C = ui.COUL;
+    const an = p.an || d.annee || '';
+    let h = `<div class="ext" style="margin-bottom:6px"><div class="t" style="font-size:22px;font-weight:700">Année ${ui.esc(an)}</div>${p.close ? '<span class="tagg" style="margin-left:10px">Année close · chiffres finalisés</span>' : ''}</div>`;
+    if (p.close) h += '<p class="copie">Chiffres figés. Une erreur se rectifie par une nouvelle version avec son motif (règle V6), jamais en changeant les chiffres ici.</p>';
+
+    // 1. L'économie de chaque appartement.
+    h += ui.H('Mes appartements', p.lu_le ? `registre lu le ${ui.esc(ui.jm(p.lu_le))}` : '');
+    if (Array.isArray(p.biens) && p.biens.length) {
+      h += '<div class="biens">' + p.biens.map((x) => {
+        const reste = (Number(x.recettes) || 0) - (Number(x.charges) || 0);
+        return `<div class="card pad"><div class="t">${ui.esc(x.nom)}</div>`
+          + `<div class="mt"><div class="s">Loyers reçus</div><div class="amt" style="color:#2E9E62">+${eurC(ui, x.recettes)}</div></div>`
+          + `<div class="mt"><div class="s">Dépenses</div><div class="amt">−${eurC(ui, x.charges)}</div></div>`
+          + (typeof x.amort === 'number' ? `<div class="mt"><div class="s">Amortissements</div><div class="amt" style="color:#6B7280">−${eurC(ui, x.amort)}</div></div>` : '')
+          + `<div class="mt"><div class="s"><b>Loyers − dépenses</b></div><div class="amt" style="color:${reste >= 0 ? '#2E9E62' : '#B3442B'}">${reste >= 0 ? '+' : '−'}${eurC(ui, Math.abs(reste))}</div></div></div>`;
+      }).join('') + '</div>';
+      const alerte = [p.sourcesNonLues && p.sourcesNonLues.length ? `${p.sourcesNonLues.length} source${p.sourcesNonLues.length > 1 ? 's' : ''} non lue${p.sourcesNonLues.length > 1 ? 's' : ''} : incomplet` : '', p.erreursRegistre ? `${p.erreursRegistre} ligne${p.erreursRegistre > 1 ? 's' : ''} illisible${p.erreursRegistre > 1 ? 's' : ''} dans le registre : à vérifier` : ''].filter(Boolean).join(' · ');
+      if (alerte) h += `<p class="copie" style="color:#9A6212">${alerte}</p>`;
+      if (p.copie) h += `<p class="copie">Chiffres des appartements de la lecture du ${ui.esc(ui.jm(p.copie))}${p._enCours ? ' · mise à jour en cours…' : ''}</p>`;
+    } else if (p.biensErreur) h += `<div class="card pad"><div class="s">Incomplet : ${ui.esc(p.biensErreur)}</div></div>`;
+    else h += '<div class="card pad"><div class="s">Lecture du registre en cours…</div></div>';
+
+    // 2. Où en est le bilan.
+    const ok = nb(t.ok), manque = nb(t.manque) != null ? nb(t.manque) : nb(d.manquants);
+    const aj = nb(b.aJustifier) != null ? nb(b.aJustifier) : nb((b.parStatut || {})['à justifier']);
+    const cm = Array.isArray(b.comptesManquants) ? b.comptesManquants.length : null;
+    h += ui.H(`Bilan ${ui.esc(an)}`, p.close ? 'déposé' : 'en cours');
+    const lignes = [];
+    if (ok != null && manque != null) {
+      const pct = ok + manque ? Math.round((ok / (ok + manque)) * 100) : 0;
+      lignes.push(`<div class="pad"><div class="t">${ok} papiers reçus · ${manque} manquant${manque > 1 ? 's' : ''} à ce jour</div><div class="sbar" style="margin-top:8px"><span style="flex:${ok};background:#2E9E62"></span><span style="flex:${manque};background:#E3A33B"></span></div><div class="s" style="margin-top:4px">${pct} % des papiers attendus</div></div>`);
+    }
+    if (cm) lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', `Relevés manquants sur ${pl(cm, 'compte', 'comptes')}`, 'à déposer', ' data-onglet="1"'));
+    if (aj) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `${pl(aj, 'dépense à justifier', 'dépenses à justifier')}`, 'lignes du relevé sans papier', ' data-onglet="1"'));
+    if (b.etat) lignes.push(ui.row(C.gris[0], C.gris[1], 'search', `Vérification de l’année : ${ui.esc(b.etat)}`, 'détail dans Bilan', ' data-onglet="4"'));
+    h += `<div class="card">${lignes.join('') || '<div class="pad"><div class="s">État du bilan non reçu : à vérifier.</div></div>'}</div>`;
+
+    // 3. Prochaines échéances : dates limite de d et rendez-vous de l'agenda.
+    const auj = String(d.calcule_le || (d.controle && d.controle.le) || new Date().toISOString()).slice(0, 10);
+    const E = racine.ComptaVues.echeances ? racine.ComptaVues.echeances(d, ui) : [];
+    const retard = E.filter((x) => x.date.slice(0, 10) < auj), avenir = E.filter((x) => x.date.slice(0, 10) >= auj).slice(0, 3);
+    const ech = [];
+    if (retard.length) ech.push(ui.row(C.rouge[0], C.rouge[1], 'cal', `${pl(retard.length, 'papier en retard', 'papiers en retard')}`, `date limite dépassée · le plus ancien : ${ui.esc(ui.dateFr(retard[0].date))}`, ' data-onglet="3"'));
+    for (const x of avenir) ech.push(ui.row(C.bleu[0], C.bleu[1], 'cal', x.t, `date limite : ${ui.esc(ui.dateFr(x.date))}`, ' data-onglet="3"'));
+    if (Array.isArray(p.rdv) && p.rdv.length) for (const r of p.rdv) ech.push(ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `${ui.esc(ui.dateFr(r.debut))}${r.journee ? ' · toute la journée' : String(r.debut).length > 10 ? ' à ' + ui.esc(String(r.debut).slice(11, 16)) : ''}${r.lieu ? ' · ' + ui.esc(r.lieu) : ''}`));
+    else if (p.agenda && p.agenda !== 'ok') ech.push(`<div class="pad"><div class="s">Agenda Outlook non lu : rendez-vous à vérifier.</div></div>`);
+    else if (p.agenda === 'ok') ech.push('<div class="pad"><div class="s">Aucun rendez-vous dans les 60 prochains jours.</div></div>');
+    h += ui.H('Prochaines échéances') + `<div class="card">${ech.join('') || '<div class="pad"><div class="s">Aucune date limite lue.</div></div>'}</div>`;
+    return h + ui.pills();
+  }
+
   racine.ComptaVues.accueil = function (ent, d, ui) {
     d = d || {};
+    if (d._photo) return etatDesLieux(ent, d, ui);
     const b = d.banque || {};
     const t = d.total || {};
     const an = d.annee ? ' ' + ui.esc(d.annee) : '';

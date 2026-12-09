@@ -1,0 +1,65 @@
+// État des lieux de la 1re page Location meublée (D52, demande de Franck du 09/12/2026) : appartements, bilan, échéances.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { photo } from '../api/_compta_etat.js';
+const require = createRequire(import.meta.url);
+require('../public/compta-ui.js');
+require('../public/compta-accueil.js');
+require('../public/compta-agenda.js');
+const ui = globalThis.ComptaUI;
+const accueil = globalThis.ComptaVues.accueil;
+
+const d = {
+  annee: 2026, calcule_le: '2026-12-09T11:00:00Z',
+  total: { ok: 232, manque: 14 },
+  manquants: [{ document: 'Relevé SG', limite: '2026-02-08' }, { document: 'Relevé bunq', limite: '2026-12-20' }],
+  banque: { parStatut: { 'à justifier': 90 }, comptesManquants: [{ compte: 'A' }, { compte: 'B' }], etat: 'contrôle impossible' }
+};
+const photoOk = { an: 2026, close: false, lu_le: '2026-12-09T11:01:00Z', agenda: 'ok',
+  biens: [{ nom: 'Courbevoie', recettes: 1234500, charges: 234567, amort: 100000 }, { nom: 'Le Havre', recettes: 10000, charges: 50000, amort: 0 }],
+  rdv: [{ titre: 'Banque', debut: '2026-12-11T09:00:00', journee: false, lieu: null }] };
+
+test('état des lieux : année seule, une carte par appartement, montants en centimes convertis', () => {
+  const h = accueil({ id: 'lmnp' }, { ...d, _photo: photoOk }, ui);
+  assert.match(h, /Année 2026/);
+  assert.doesNotMatch(h, /Année close/);
+  assert.match(h, /Courbevoie/); assert.match(h, /Le Havre/);
+  assert.match(h, new RegExp(ui.eur(12345).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.match(h, new RegExp('−' + ui.eur(400).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'loyers − dépenses négatif');
+  assert.doesNotMatch(h, /Déclaration 2026/, 'ancien accueil remplacé');
+});
+
+test('état des lieux : bilan (reçus, manquants, à justifier) et échéances (retard, à venir, rendez-vous)', () => {
+  const h = accueil({ id: 'lmnp' }, { ...d, _photo: photoOk }, ui);
+  assert.match(h, /232 papiers reçus · 14 manquants à ce jour/);
+  assert.match(h, /94 %/);
+  assert.match(h, /90 dépenses à justifier/);
+  assert.match(h, /Relevés manquants sur 2 comptes/);
+  assert.match(h, /1 papier en retard/);
+  assert.match(h, /20\/12\/2026/);
+  assert.match(h, /Banque/); assert.match(h, /à 09:00/);
+});
+
+test('année close : chiffres figés, rectification par V6 ; agenda non lu et registre en erreur = incomplet', () => {
+  const h = accueil({ id: 'lmnp' }, { ...d, annee: 2025, _photo: { an: 2025, close: true, agenda: 'erreur', biensErreur: 'Connexion OneDrive indisponible' } }, ui);
+  assert.match(h, /Année 2025/); assert.match(h, /Année close · chiffres finalisés/); assert.match(h, /V6/);
+  assert.match(h, /Incomplet : Connexion OneDrive indisponible/);
+  assert.match(h, /Agenda Outlook non lu/);
+  const h2 = accueil({ id: 'lmnp' }, { ...d, _photo: { _enCours: true } }, ui);
+  assert.match(h2, /Lecture du registre en cours/);
+});
+
+test('photo() : registre et agenda lus, copie gardée seulement si tout est lu', async () => {
+  const gardes = [];
+  const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: 'x' }), copieGardee: async (c, o) => gardes.push(o) };
+  const chiffres = async () => ({ an: 2026, maj: 'm', registre: 'r', biens: [{ nom: 'X', recettes: 100, charges: 50, amort: 10, lignesCharges: [1] }], total: { recettes: 100, charges: 50, amort: 10 }, erreurs: [] });
+  const rendezVous = async () => ({ agenda: 'ok', evenements: [{ titre: 'a', debut: '2026-12-10' }, { titre: 'b' }] });
+  const q = new URLSearchParams('an=2026');
+  const o = await photo('lmnp', q, null, { ce, chiffres, rendezVous, at: 'jeton' });
+  assert.deepEqual(o.biens, [{ nom: 'X', recettes: 100, charges: 50, amort: 10 }]);
+  assert.equal(o.rdv.length, 1); assert.equal(o.close, false); assert.equal(gardes.length, 1);
+  const o2 = await photo('lmnp', q, null, { ce, chiffres, rendezVous: async () => ({ agenda: 'absent', evenements: [] }), at: null });
+  assert.equal(o2.biensErreur, 'Connexion OneDrive indisponible'); assert.equal(gardes.length, 1, 'erreur jamais gardée');
+  assert.deepEqual(await photo('lmnp', new URLSearchParams('copie=1'), null, { ce }), { copie: 'x' });
+});

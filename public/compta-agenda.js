@@ -97,6 +97,7 @@
   }
 
   racine.ComptaVues = racine.ComptaVues || {};
+  racine.ComptaVues.echeances = echeances; // reprise par l'état des lieux de l'accueil (D52)
   racine.ComptaVues.agenda = function (ent, d, ui) {
     d = d || {};
     const T = taches(d, ui), E = echeances(d, ui), C = ui.COUL;
