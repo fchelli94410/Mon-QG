@@ -162,33 +162,51 @@ test('GAR7 : 2 cas → 2 bons : sans objectif de fin (ou « · ») = une tâche 
     return pages.find((p) => 'pages/' + p.id === chemin) || null;
   } };
   const fetchAvant = globalThis.fetch;
-  let copies = 0;
-  globalThis.fetch = async () => { copies++; return new Response(JSON.stringify({ id: 'copie-notion-' + copies }), { status: 200, headers: { 'content-type': 'application/json' } }); };
+  let copies = 0, notionEnPanne = false;
+  globalThis.fetch = async () => {
+    if (notionEnPanne) return new Response(JSON.stringify({ message: 'panne inventée' }), { status: 500, headers: { 'content-type': 'application/json' } });
+    copies++; return new Response(JSON.stringify({ id: 'copie-notion-' + copies }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
   QG.brancherBase(base); pont.brancherBase(base); Fiches.brancher({ base, notion });
+  const ouvertes = () => base.tables.qg_taches.filter((x) => x.statut === 'ouverte');
   try {
     const maj = DOSSIERS.find((t) => t.name === 'maj_dossier');
-    // cas 1 : sans objectif de fin → une tâche, aucun dossier
-    const r1 = await maj.run({ nouveau: true, titre: 'Changer le joint du robinet inventé', note: 'Joint qui fuit sous l’évier' });
+    // cas 1 : sans objectif de fin → une tâche, aucun dossier ; références et documents gardés dans son détail (F1)
+    const r1 = await maj.run({ nouveau: true, titre: 'Changer le joint du robinet inventé', note: 'Joint qui fuit sous l’évier',
+      references: 'Modèle : JX-inventé', documents_attendus: [{ libelle: 'Facture du joint inventée', mots: 'facture joint' }] });
     assert.equal(r1.dossier, false);
     assert.equal(r1.cree, true);
     assert.equal(pages.length, 0, 'aucune fiche de dossier');
-    const t = base.tables.qg_taches.filter((x) => x.statut === 'ouverte');
-    assert.deepEqual(t.map((x) => [x.titre, x.date, x.source]), [['Changer le joint du robinet inventé', null, 'claude']], 'une tâche, sans date (« Un jour »)');
-    assert.match(t[0].detail, /Joint qui fuit/);
-    assert.equal(t[0].notion_id, 'copie-notion-1', 'copiée dans Notion comme les autres');
+    assert.deepEqual(ouvertes().map((x) => [x.titre, x.date, x.source]), [['Changer le joint du robinet inventé', null, 'claude']], 'une tâche, sans date (« Un jour »)');
+    assert.match(ouvertes()[0].detail, /Joint qui fuit/);
+    assert.match(ouvertes()[0].detail, /Références : Modèle : JX-inventé/);
+    assert.match(ouvertes()[0].detail, /Documents attendus : Facture du joint inventée/);
+    assert.equal(ouvertes()[0].notion_id, 'copie-notion-1', 'copiée dans Notion comme les autres');
     assert.match(r1.consigne, /c'est une tâche/);
-    // « · » (petit dossier) même avec un objectif = une tâche ; redemandé = jamais deux
-    const r2 = await maj.run({ nouveau: true, titre: '· Rendre le badge inventé', objectif: 'Badge rendu' });
-    assert.equal(r2.dossier, false);
-    assert.equal(base.tables.qg_taches.filter((x) => x.statut === 'ouverte').length, 2);
-    assert.equal((await maj.run({ nouveau: true, titre: 'Changer le joint du robinet inventé' })).cree, false, 'la même tâche n’est pas recréée');
-    assert.equal(base.tables.qg_taches.filter((x) => x.statut === 'ouverte').length, 2);
+    // même vérification de doublon qu'ajouter_tache (M4) : la même = rien de neuf ; une proche = question à Claude
+    const r2 = await maj.run({ nouveau: true, titre: 'Changer le joint du robinet inventé' });
+    assert.equal(r2.deja, true);
+    assert.equal(ouvertes().length, 1, 'la même tâche n’est pas recréée');
+    const r3 = await maj.run({ nouveau: true, titre: 'Changer le joint du robinet de la cuisine inventé vite' });
+    assert.equal(r3.doublon_possible, true);
+    assert.equal(ouvertes().length, 1);
+    assert.equal((await maj.run({ nouveau: true, titre: 'Changer le joint du robinet de la cuisine inventé vite', forcer: true })).cree, true, 'Non = renvoyée avec forcer');
+    // F3 : copie Notion ratée au 1er appel, refaite au 2e
+    notionEnPanne = true;
+    const r4 = await maj.run({ nouveau: true, titre: '· Rendre le badge inventé', objectif: 'Badge rendu' });
+    assert.equal(r4.dossier, false, '« · » même avec un objectif = une tâche');
+    const badge = () => ouvertes().find((x) => x.titre === 'Rendre le badge inventé');
+    assert.equal(badge().notion_id || null, null, 'Notion en panne : pas de copie');
+    notionEnPanne = false;
+    assert.equal((await maj.run({ nouveau: true, titre: 'Rendre le badge inventé' })).deja, true);
+    assert.match(String(badge().notion_id), /^copie-notion-/, '2e appel : copie refaite');
+    const n = ouvertes().length;
     // cas 2 : avec un objectif de fin → un dossier, l'objectif gardé dans le cœur, aucune tâche de plus
-    const r3 = await maj.run({ nouveau: true, titre: 'Vente du garage inventé', objectif: 'Garage vendu et acte signé' });
-    assert.ok(r3.ok && r3.id, JSON.stringify(r3));
+    const r5 = await maj.run({ nouveau: true, titre: 'Vente du garage inventé', objectif: 'Garage vendu et acte signé' });
+    assert.ok(r5.ok && r5.id, JSON.stringify(r5));
     assert.equal(pages.length, 1);
     assert.equal(((pages[0].properties.Type || {}).select || {}).name, 'Projet');
-    assert.equal((await base.etats('objectif:' + r3.id))[''].texte, 'Garage vendu et acte signé');
-    assert.equal(base.tables.qg_taches.filter((x) => x.statut === 'ouverte').length, 2);
+    assert.equal((await base.etats('objectif:' + r5.id))[''].texte, 'Garage vendu et acte signé');
+    assert.equal(ouvertes().length, n);
   } finally { QG.brancherBase(null); pont.brancherBase(null); Fiches.brancher({}); globalThis.fetch = fetchAvant; }
 });

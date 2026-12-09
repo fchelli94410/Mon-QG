@@ -133,6 +133,9 @@ test('TAC2 (cahier) : 20 tâches de robots par toutes les entrées → 0 dans l�
   for (const col of ['bien', 'lot']) { const titre = `Ajouter la colonne ${col} inventée`; robots.push(titre); await c.creerTache({ titre, date: auj, source: 'garde', source_id: `colonne:qg_pieces.${col}`, forcer: true }); }
   assert.equal(await sortirTachesRobots({ ...c, copier: async () => {} }), 2);
   await c.creerTache({ titre: 'Appeler le plombier inventé', date: auj, source: 'ecran', forcer: true });
+  // F5 : une vraie tâche faite aujourd'hui compte encore (Faites, anneau, métriques)
+  const vraie = await c.creerTache({ titre: 'Poster le colis inventé', date: auj, source: 'ecran', forcer: true });
+  await c.terminerTache(vraie.tache.id);
   assert.equal(robots.length, 19);
   robots.push((await c.creerTache({ titre: 'Robot inventé : dernier essai', source: 'robot', source_id: 'essai:fin', forcer: true })).tache.titre);
   // 0 dans la journée et la liste
@@ -146,6 +149,11 @@ test('TAC2 (cahier) : 20 tâches de robots par toutes les entrées → 0 dans l�
       assert.deepEqual(robots.filter((t) => texte.includes(t)), [], `${nom} : 0 tâche de robot`);
     }
     assert.deepEqual(vues.taches.map((t) => t.titre), ['Appeler le plombier inventé']);
+    assert.deepEqual(vues.jour.faites_jour.map((t) => t.titre), ['Poster le colis inventé'], 'la vraie tâche faite compte, les 2 colonnes sorties au soir non');
+    assert.equal(vues.jour.fait, 1);
+    const { metriques } = await import('../api/_coeur/regles.js');
+    const m = metriques({ taches: base.tables.qg_taches }, auj);
+    assert.equal(m.semaines.reduce((n, x) => n + x.faites, 0), 1, 'métriques : 1 tâche faite (les 2 de robots exclues)');
   } finally { lecteurs.idees = avant; QG.brancherBase(null); }
   // 100 % au journal technique
   const jt = (await lignesTechniques(base)).map((l) => l.titre);

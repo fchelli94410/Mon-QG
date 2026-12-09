@@ -9,16 +9,13 @@
 // Une valeur illisible donne null : l'écran affiche « ? » ou rien, jamais 0 (DON1, ECR11, ECR20).
 
 import { jourParis } from './dates.js';
-import { ANCIENNE_TACHE_ROBOT } from './technique.js';
-
-// TAC2 (C85) : une tâche de robot sortie de la liste au passage du soir (marquée faite) n'est pas une tâche faite par l'utilisateur
-const deRobot = (t) => t.source === 'robot' || (t.source === 'garde' && ANCIENNE_TACHE_ROBOT.test(String(t.source_id || '')));
+import { tacheDeRobot } from './technique.js'; // TAC2 (C85) : une tâche de robot sortie au soir n'est pas faite par l'utilisateur
 
 /** Tâches faites aujourd'hui (heure de Paris), la plus récente d'abord : [{ id, titre }]. Illisible : null. */
 export function faitesDuJour(faites, aujourdhui) {
   if (!Array.isArray(faites)) return null;
   return faites
-    .filter((t) => t && t.fait_le && !deRobot(t) && jourParis(new Date(t.fait_le)) === aujourdhui)
+    .filter((t) => t && t.fait_le && !tacheDeRobot(t) && jourParis(new Date(t.fait_le)) === aujourdhui)
     .sort((a, b) => String(b.fait_le).localeCompare(String(a.fait_le)))
     .map((t) => ({ id: t.id, titre: String(t.titre || '').trim() || 'Tâche sans titre' }));
 }

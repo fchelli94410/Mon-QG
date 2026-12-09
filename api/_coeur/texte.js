@@ -124,6 +124,11 @@ export function marques(s) {
   return out.sort().join(' ');
 }
 export const marquesDifferentes = (a, b) => marques(a) !== marques(b);
+// C85 (cahier TAC9, décision du 09/12) : mêmes mots une fois retirés les nombres, les dates et les lettres isolées, mais pas le
+// même nombre ou la même lettre (« Facture EDF 2025 » / « 2026 », « lot 12 » / « lot 14 », « SCI A » / « SCI B ») : deux choses
+// DIFFÉRENTES, sans fusion ni question, quel que soit l'avis du juge. Des mots en plus (« avant le 31 décembre ») : rien de décidé ici.
+const motsSansMarques = (s) => mots(s).filter((m) => !/\d/.test(m)).sort().join(' ');
+export const autreMarque = (a, b) => marquesDifferentes(a, b) && motsSansMarques(a) === motsSansMarques(b);
 // Clé unique d'une tâche ouverte : l'empreinte + les marques (« Payer loyer 2 » ne retombe plus sur « Payer loyer 1 »).
 export const cleTexte = (s) => [empreinte(s), marques(s)].filter(Boolean).join(' #');
 
@@ -133,13 +138,14 @@ export function comparer(texte, existants, lireTexte = (x) => x.titre) {
   let meilleur = null;
   let score = 0;
   for (const e of existants || []) {
+    if (autreMarque(texte, lireTexte(e))) continue; // C85 : une autre chose, jamais comparée
     const s = similarite(texte, lireTexte(e));
     if (s > score) { score = s; meilleur = e; }
   }
   if (meilleur && score >= SEUIL_MEME && !marquesDifferentes(texte, lireTexte(meilleur))) return { verdict: 'meme', element: meilleur, score };
   if (meilleur && score >= SEUIL_DOUTE) return { verdict: 'doute', element: meilleur, score };
   // 03/12 : même nom propre (Binance, AG2R…) : doute, que l'IA tranche (juge.js) avant de déranger Franck
-  const parNom = (existants || []).find((e) => nomPropreCommun(texte, lireTexte(e)));
+  const parNom = (existants || []).find((e) => nomPropreCommun(texte, lireTexte(e)) && !autreMarque(texte, lireTexte(e)));
   if (parNom) return { verdict: 'doute', element: parNom, score: similarite(texte, lireTexte(parNom)), parNom: true };
   return { verdict: 'nouveau', element: null, score };
 }

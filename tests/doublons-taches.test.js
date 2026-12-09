@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
-import { similarite, SEUIL_MEME, SEUIL_DOUTE } from '../api/_coeur/texte.js';
+import { similarite, autreMarque, SEUIL_MEME, SEUIL_DOUTE } from '../api/_coeur/texte.js';
 import { pairesRessemblantes, texteRegroupement, RANG_REGROUPEMENT, QUESTIONS_SOIR } from '../api/_coeur/regroupement.js';
 
 const JOUR = '2026-12-08';
@@ -129,7 +129,7 @@ test('TAC9 : le juge sûr tranche seul (même = réunies, différent = deux tâc
   assert.equal(ouvertes(c2).length, 1);
 });
 
-test('Relecture G1 : « loyer 1 » / « loyer 2 », « SCI A » / « SCI B »… (score 1,000) → 0 réunion directe ; au mieux un doute passé au juge', async () => {
+test('Relecture G1, puis C85 : « loyer 1 » / « loyer 2 », « SCI A » / « SCI B »… (score 1,000) → 0 réunion, 0 juge, 0 question', async () => {
   const PAIRES = [['Payer loyer 1', 'Payer loyer 2'], ['Appartement 3 : changer serrure', 'Appartement 4 : changer serrure'], ['Déclaration TVA SCI A', 'Déclaration TVA SCI B'], ['Acompte IS n°1', 'Acompte IS n°2']];
   for (const [a, b] of PAIRES) assert.equal(similarite(a, b), 1, `${a} / ${b} : la normalisation retire la différence`);
   const vues = [];
@@ -139,13 +139,13 @@ test('Relecture G1 : « loyer 1 » / « loyer 2 », « SCI A » / « SCI B »…
   assert.equal(r.reunies.length, 0, '0 réunion directe');
   assert.equal(r.questions, 0, 'juge en panne : rien n’est demandé');
   assert.equal(ouvertes(c).length, 8);
-  assert.equal(vues.length, 4, 'chaque paire passe au juge');
-  // juge qui hésite : questions (3 au plus ce soir), toujours rien de réuni
+  assert.equal(vues.length, 0, 'C85 : deux choses différentes, jamais montrées au juge');
+  // juge qui hésite : C85, aucune question non plus
   const c2 = neuf();
   for (const [a, b] of PAIRES) { await c2.creerTache({ titre: a, date: JOUR, forcer: true }); await c2.creerTache({ titre: b, date: JOUR, forcer: true }); }
   const r2 = await c2.nettoyerDoublons();
   assert.equal(r2.reunies.length, 0);
-  assert.equal(r2.questions, 3);
+  assert.equal(r2.questions, 0);
   assert.equal(ouvertes(c2).length, 8);
   // mêmes numéros : la règle des 90 % réunit toujours seule, sans le juge
   const c3 = neuf(enPanne);
@@ -160,7 +160,8 @@ test('Relecture G1 : « loyer 1 » / « loyer 2 », « SCI A » / « SCI B »…
   const y = await c4.creerTache({ titre: 'Déclaration TVA SCI B', date: JOUR });
   await c4.creerTache({ titre: 'Déclaration TVA SCI A', date: JOUR });
   assert.equal(y.action, 'cree');
-  assert.equal(ouvertes(c4).length, 3, 'SCI A : doute (question), jamais fondue en silence dans SCI B');
+  assert.equal(ouvertes(c4).length, 4, 'SCI A : créée, jamais fondue dans SCI B, sans question');
+  assert.equal(c4.base.tables.qg_questions.length, 0);
 });
 
 test('Relecture G2 : 10 tâches « Arles » (45 paires) : juge en panne ou sans réponse → 0 question ; juge qui répond → 3 au plus', async () => {
@@ -186,29 +187,72 @@ test('Relecture G2 : 10 tâches « Arles » (45 paires) : juge en panne ou sans 
   }
 });
 
-// ---------- cahier TAC9 (texte exact, C85) ----------
-test('TAC9 (cahier) : « loyer 1 » / « loyer 2 » jamais la même tâche, même si le juge se dit sûr : 0 fusion, au soir comme à la création ; une question au plus', async () => {
-  const sur = async () => ({ verdict: 'meme', raison: 'essai', certitude: 95 });
-  const PAIRES = [['Payer loyer 1', 'Payer loyer 2'], ['Déclaration TVA SCI A', 'Déclaration TVA SCI B']];
-  // au soir
+// ---------- cahier TAC9 (texte exact, C85, décision du 09/12) ----------
+// mêmes mots une fois retirés nombres, dates et lettres isolées, mais pas le même nombre ou la même lettre = deux choses DIFFÉRENTES
+const PAIRES_AUTRES = [['Facture EDF 2025', 'Facture EDF 2026'], ['Appeler Martin lot 12', 'Appeler Martin lot 14'], ['Payer loyer 1', 'Payer loyer 2'], ['Déclaration TVA SCI A', 'Déclaration TVA SCI B']];
+const sur = async () => ({ verdict: 'meme', raison: 'essai', certitude: 95 });
+
+test('TAC9 (C85) : « Facture EDF 2025 » / « 2026 », « lot 12 » / « lot 14 »… jamais réunies, ni au soir ni à la création, même avec un juge sûr ; 0 question', async () => {
+  for (const [a, b] of PAIRES_AUTRES) {
+    assert.equal(autreMarque(a, b), true, `${a} / ${b}`);
+    let juge = 0;
+    const c = neuf(async () => { juge++; return sur(); });
+    await c.creerTache({ titre: a, date: JOUR });
+    const x = await c.creerTache({ titre: b, date: JOUR });
+    assert.equal(x.action, 'cree', `${b} : créée à la création`);
+    const s2 = await c.nettoyerDoublons();
+    assert.equal(s2.reunies.length, 0);
+    assert.equal(s2.questions, 0);
+    assert.equal(ouvertes(c).length, 2);
+    assert.equal(c.base.tables.qg_questions.length, 0);
+    assert.equal(juge, 0, 'le juge n’est jamais appelé');
+  }
+});
+
+test('TAC9 (C85) : « Payer loyer 1 » à « 6 » → 6 tâches, 0 question ; « loyer 2 » puis « loyer 3 » : aucune perte', async () => {
   const c = neuf(sur);
-  for (const [a, b] of PAIRES) { await c.creerTache({ titre: a, date: JOUR, forcer: true }); await c.creerTache({ titre: b, date: JOUR, forcer: true }); }
-  const b = await c.nettoyerDoublons();
-  assert.equal(b.reunies.length, 0, '0 fusion de titres qui diffèrent par un nombre ou une lettre');
-  assert.equal(ouvertes(c).length, 4);
-  assert.equal(b.questions, 2, 'une question par paire, le choix revient à l’utilisateur');
-  assert.equal((await c.nettoyerDoublons()).questions, 0, 'jamais reposée');
-  // à la création
-  const c2 = neuf(sur);
-  await c2.creerTache({ titre: 'Payer loyer 1', date: JOUR });
-  const x = await c2.creerTache({ titre: 'Payer loyer 2', date: JOUR });
-  assert.notEqual(x.action, 'maj', 'jamais fondue dans « loyer 1 »');
-  assert.ok(!c2.base.tables.qg_taches.some((t) => t.statut !== 'ouverte'), 'rien de fermé');
-  // sans marque différente, le juge sûr réunit toujours seul (TAC9 : « le juge sûr tranche seul »)
-  const c3 = neuf(sur);
-  await c3.creerTache({ titre: P50[0], date: JOUR, forcer: true });
-  await c3.creerTache({ titre: P50[1], date: JOUR, forcer: true });
-  assert.equal((await c3.nettoyerDoublons()).reunies.length, 1);
+  for (let i = 1; i <= 6; i++) assert.equal((await c.creerTache({ titre: 'Payer loyer ' + i, date: JOUR })).action, 'cree');
+  assert.equal((await c.nettoyerDoublons()).questions, 0);
+  assert.equal(c.base.tables.qg_questions.length, 0);
+  assert.equal(ouvertes(c).length, 6);
+  // M1 : clé de la question « même tâche » = empreinte ET marques de la nouvelle tâche (deux créations jamais confondues)
+  const c2 = neuf(sansJuge);
+  await c2.creerTache({ titre: 'Appeler Martin pour le devis toiture', date: JOUR, forcer: true });
+  const A = 'Appeler Martin devis toiture lot 2 vite', B = 'Appeler Martin devis toiture lot 3 vite';
+  assert.equal(autreMarque(A, 'Appeler Martin pour le devis toiture'), false, 'un vrai doute avec la tâche ouverte');
+  const q2 = await c2.creerTache({ titre: A, date: JOUR });
+  const q3 = await c2.creerTache({ titre: B, date: JOUR });
+  assert.deepEqual([q2.action, q3.action], ['question', 'question']);
+  const qs = c2.base.tables.qg_questions;
+  assert.equal(qs.length, 2, 'deux créations, deux questions (avant : même clé, la 2e perdue)');
+  assert.deepEqual(qs.map((q) => q.action.donnees.titre).sort(), [A, B].sort(), 'chaque question garde SA tâche');
+  for (const q of qs) await c2.repondre(q.id, 'Non');
+  assert.deepEqual(ouvertes(c2).map((t) => t.titre).sort(), ['Appeler Martin pour le devis toiture', A, B].sort(), 'aucune perte');
+  const c3 = neuf(sansJuge);
+  await c3.creerTache({ titre: 'Payer loyer 2', date: JOUR });
+  await c3.creerTache({ titre: 'Payer loyer 3', date: JOUR });
+  assert.deepEqual(ouvertes(c3).map((t) => t.titre).sort(), ['Payer loyer 2', 'Payer loyer 3']);
+});
+
+test('TAC9 (C85) : « Binance avant le 29/11 » / « avant le 31 décembre » reste au juge ; juge en panne à la création = tâche créée, sans question, revue au soir', async () => {
+  const A = 'Vider le compte Binance avant le 29/11', B = 'Retire tes actifs de Binance avant le 31 décembre';
+  assert.equal(autreMarque(A, B), false, 'des mots en plus : pas « autre chose » d’office');
+  let vus = 0;
+  const c = neuf(async () => { vus++; return { verdict: 'meme', raison: 'même compte' }; });
+  await c.creerTache({ titre: A, date: JOUR });
+  const r = await c.creerTache({ titre: B, date: JOUR });
+  assert.equal(r.raison, 'doublon_auto');
+  assert.equal(vus, 1, 'le juge a tranché');
+  // M2 : juge en panne → la tâche est créée normalement, sans question ; le passage du soir revoit la paire
+  let panne = true;
+  const c2 = neuf(async () => { if (panne) throw new Error('juge en panne'); return { verdict: 'doute', certitude: 60 }; });
+  await c2.creerTache({ titre: A, date: JOUR });
+  const r2 = await c2.creerTache({ titre: B, date: JOUR });
+  assert.equal(r2.action, 'cree');
+  assert.equal(c2.base.tables.qg_questions.length, 0);
+  assert.equal(ouvertes(c2).length, 2);
+  panne = false;
+  assert.equal((await c2.nettoyerDoublons()).questions, 1, 'revue au passage du soir');
 });
 
 test('TAC9 (cahier) : seulement après l’avis du juge, une paire par question, à 0,50 oui et à 0,49 non ; juge en panne puis rétabli = question au passage suivant', async () => {
@@ -217,12 +261,10 @@ test('TAC9 (cahier) : seulement après l’avis du juge, une paire par question,
   let panne = true, appels = 0;
   const c = neuf(async () => { appels++; if (panne) throw new Error('juge en panne'); return { verdict: 'doute', certitude: 60 }; });
   for (const t of [...P50, 'cyan mint pois', 'cyan mint turquoise']) await c.creerTache({ titre: t, date: JOUR, forcer: true });
-  const soir1 = await c.nettoyerDoublons();
-  assert.equal(soir1.questions, 0, 'juge en panne : aucune question');
+  assert.equal((await c.nettoyerDoublons()).questions, 0, 'juge en panne : aucune question');
   assert.equal(c.base.tables.qg_questions.length, 0);
   panne = false;
-  const soir2 = await c.nettoyerDoublons();
-  assert.equal(soir2.questions, 1, 'retenté au passage suivant : la question arrive après l’avis');
+  assert.equal((await c.nettoyerDoublons()).questions, 1, 'retenté au passage suivant : la question arrive après l’avis');
   const q = c.base.tables.qg_questions[0];
   assert.deepEqual([q.action.garder, q.action.retirer].map((id) => c.base.tables.qg_taches.find((t) => t.id === id).titre).sort(), [...P50].sort(), 'une seule paire, celle à 0,50');
   assert.equal((await c.nettoyerDoublons()).questions, 0, 'jamais reposée');

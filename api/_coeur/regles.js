@@ -3,6 +3,7 @@
 
 import { ajouterJours, ajouterJoursOuvres, joursOuvres, jourParis, ecartJours, jourSemaine } from './dates.js';
 import { RE_MES_ADRESSES } from '../_config.js';
+import { tacheDeRobot } from './technique.js';
 
 export const DELAI_RELANCE_JOURS = 5; // « relance sans date : 5 jours par défaut après un mail envoyé »
 export const RELANCES_AVANT_DECISION = 2; // « après plusieurs relances sans réponse, Mon QG me demande de décider »
@@ -361,7 +362,7 @@ export function metriques({ taches = /** @type {any[]} */ ([]), relances = /** @
   const semaines = [];
   for (let i = 7; i >= 0; i--) semaines.push({ debut: ajouterJours(lundi, -7 * i), faites: 0 });
   for (const t of taches) {
-    if (t.statut !== 'faite' || !t.fait_le) continue;
+    if (t.statut !== 'faite' || !t.fait_le || tacheDeRobot(t)) continue; // TAC2 (C85) : une tâche de robot n'est pas « faite »
     const l = lundiDe(jourDe(t.fait_le));
     const s = semaines.find((x) => x.debut === l);
     if (s) s.faites++;
