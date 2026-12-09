@@ -169,7 +169,7 @@
 | `api/_coeur/accueilVue.js` | Chiffres de l'accueil v4 (faites du jour, en retard, j'attends, réponses prêtes, prénom), fonctions pures |
 | `api/_coeur/agendaVue.js` | Lot 4 : vue « agenda » (écrans Agenda et « Une date ») : semaine en bandeau (lundi → dimanche, point des jours de rendez-vous), rendez-vous Outlook à partir d’aujourd’hui (demain toujours compris, AGE3), ou une date avec ses rendez-vous et ses tâches ; liens Calendrier de l’iPhone (calshow:) et Outlook du bureau (outlook:EntryID) ; agenda illisible = null + « manque » (DON1) ; lecture seule, rien n’est écrit dans Outlook (C59) |
 | `api/_coeur/base.js` | Accès unique à la base ; index unique = anti-doublon physique |
-| `api/_coeur/brief.js` | Brief du matin fabriqué par Mon QG à partir du cœur et de l'agenda (8 lignes, sans IA) |
+| `api/_coeur/semaine.js` | Ligne « Cette semaine » de l'accueil (AGE4) : dates butoirs et rendez-vous des 7 jours (`semaineAVenir`), sortie de l'ancien brief retiré par RET1 (C81) |
 | `api/_coeur/documentsAttente.js` | REL10 : les documents attendus d'un dossier deviennent une attente (un élément par document), appelé par maj_dossier et l'entretien de nuit |
 | `api/_coeur/brouillons.js` | Lien brouillon préparé par Claude ↔ tâche, réglée quand le brouillon part |
 | `api/_coeur/dates.js` | Dates à l'heure de Paris, jours ouvrés avec jours fériés (`joursOuvres`, REL5), lecture rapide des phrases courtes dites à l'oral (sans IA) |
@@ -351,7 +351,6 @@
 | `.github/workflows/controles-nuit.yml` | 07/12 : contrôles de nuit sortis de la sauvegarde (lancés à la fin des fiches des pièces, secours à 4 h 07 UTC) : contrôle du contrôle (V8), bout en bout en 7 parties (une par étape lourde, coupée à 45 s, « lente » signalée au-delà de 20 s), papiers jamais demandés, RIB (COL17), texte des fonctions ; tout échec, réponse coupée ou lecture incomplète = robot rouge, surveillé par surveillance.yml |
 | `.github/workflows/sauvegarde.yml` | Sauvegarde nocturne des tables du cœur, gardée 90 jours ; 07/12 : export complet lisible sans service (mémoire et discussions comprises, op `garde` quoi=export), artefact « export-complet-… » gardé 90 jours (CON2) ; 07/12 : ne fait plus que copie, restauration et artefacts (contrôles dans controles-nuit.yml) |
 | `.github/workflows/migration-elements.yml` | Migration des éléments des attentes (spec technique § 2.1), lancée à la main une fois après la mise en ligne du lot 1a : essai, ecrire (paquets jusqu'au bout, sauvegarde de moins de 26 h), retour-essai, retour, revue (REL4 : toutes les attentes ouvertes passent par la recherche de réponse, par paquets, bilan au journal) |
-| `.github/workflows/secours-gemini.yml` | Brief du matin de secours par Gemini si Claude n'a pas pu |
 | `.github/workflows/surveillance.yml` | Robot raté ou appli muette : tâche « le faire réparer par Claude » |
 | `.github/workflows/test-mail-claude.yml` | Test de réponse de mail avec un faux mail |
 | `.github/workflows/tri-mails.yml` | Tri des mails toutes les 30 minutes |

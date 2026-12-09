@@ -62,18 +62,6 @@ export const OUTILS = [
     }
   },
   {
-    name: 'mon_brief',
-    title: 'Brief du matin (prêt)',
-    description: `Le brief du matin de ${PRENOM}, déjà écrit par Mon QG à partir de ses vraies données (heures de Paris, dates exactes) : rendez-vous, à faire, relances, cette semaine, questions en attente. À RECOPIER TEL QUEL, sans abréger, sans émoji, sans rien changer aux dates ni aux heures ; tu peux seulement ajouter à la fin UNE phrase de coach. Lecture seule.`,
-    inputSchema: { type: 'object', properties: {} },
-    annotations: { readOnlyHint: true },
-    async run() {
-      const { lireVue } = await import('./_coeur/api.js');
-      const v = /** @type {any} */ (await lireVue('brief'));
-      return { brief: v.texte, ...(v.agenda !== 'ok' ? { note: 'Agenda Outlook non lu : rendez-vous peut-être incomplets.' } : {}), consigne: 'Recopie « brief » tel quel (lignes séparées), puis au plus une phrase de coach. Rien d’autre.' };
-    }
-  },
-  {
     name: 'demande_faite',
     title: 'Demande pour Claude faite',
     description: `Coche une demande de ${PRENOM} dite au micro ou à Siri (demandes_pour_claude de lire_en_premier), une fois que tu l'as réellement faite. compte_rendu : une phrase (ex. « Brouillon prêt dans Outlook »).`,

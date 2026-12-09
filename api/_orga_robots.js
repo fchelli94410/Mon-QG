@@ -186,19 +186,27 @@ export function lectureRobots(v, maintenant = Date.now()) {
   return { alertes, manque: inconnus.length ? { source: 'D6', texte: `État des robots inconnu (${inconnus.join(', ')}) : à faire vérifier par Claude.` } : null };
 }
 
+/** Robots GitHub supprimés : plus aucun passage réussi ne fermera leur alerte « en panne » ; le passage du tri la ferme (RET1, C81). */
+export const ROBOTS_RETIRES = ['Secours Gemini (brief du matin)'];
+
 /**
- * Ferme l'alerte du robot du tri (tâche « en panne » ou ligne du journal technique) si elle est ouverte ; rien sinon.
- * @param {any} b base @param {(o: { robot: string }) => Promise<any>} [retablir] @returns {Promise<boolean>} fermée ou non
+ * Ferme l'alerte du robot du tri, et celle d'un robot retiré (tâche « en panne » ou ligne du journal technique), si elle est
+ * ouverte ; rien sinon. Mêmes deux lectures qu'avant, quel que soit le nombre de robots.
+ * @param {any} b base @param {(o: { robot: string }) => Promise<any>} [retablir] @returns {Promise<boolean>} au moins une fermée
  */
 export async function fermerAlerteTri(b, retablir) {
-  const nom = /** @type {any} */ (ROBOTS.find((r) => r.id === 'tri')).nom;
+  const noms = [/** @type {any} */ (ROBOTS.find((r) => r.id === 'tri')).nom, ...ROBOTS_RETIRES];
   const g = await import('./_garde.js');
-  const titre = g.texteAlerte({ robot: nom, lien: '', quand: '' }).titre;
-  const taches = g.alertesAFermer(await b.lire('qg_taches', { statut: 'ouverte' }).catch(() => []), nom);
-  const lignes = (await (await import('./_coeur/technique.js')).ouvertesTechniques(b).catch(() => [])).filter((l) => l.titre === titre);
-  if (!taches.length && !lignes.length) return false;
-  await (retablir || g.retabli)({ robot: nom });
-  return true;
+  const ouvertes = await b.lire('qg_taches', { statut: 'ouverte' }).catch(() => []);
+  const techniques = await (await import('./_coeur/technique.js')).ouvertesTechniques(b).catch(() => []);
+  let ferme = false;
+  for (const nom of noms) {
+    const titre = g.texteAlerte({ robot: nom, lien: '', quand: '' }).titre;
+    if (!g.alertesAFermer(ouvertes, nom).length && !techniques.some((l) => l.titre === titre)) continue;
+    await (retablir || g.retabli)({ robot: nom });
+    ferme = true;
+  }
+  return ferme;
 }
 
 /** Lecture-écriture de tri:dernier / tri:nuit sous verrou (deux passages du tri en même temps ne s'écrasent pas). */
