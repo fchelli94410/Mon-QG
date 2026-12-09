@@ -98,3 +98,17 @@ test('RET7 : la liste des outils annoncés ne propose plus Objectif (enum, descr
   const tout = JSON.stringify(TOOLS.filter((t) => ['noter_journal', 'mon_journal', 'lire_en_premier'].includes(t.name)).map((t) => [t.description, t.inputSchema]));
   assert.doesNotMatch(tout, /'Objectif'|"Objectif"/);
 });
+
+test('RET7 : regle_coach sans type (ni titre ni id) ferme toujours la question ; Décision en accents décomposés acceptée', async () => {
+  const posee = await outil('noter_journal').run({ type: 'Coach', titre: 'On range le garage samedi ?' });
+  assert.ok(posee.question, JSON.stringify(posee));
+  const r = await outil('noter_journal').run({ regle_coach: [posee.question], reponse: 'Oui' });
+  assert.notEqual(r.ok, false, JSON.stringify(r));
+  const q = (await base.lire('qg_questions')).find((x) => x.id === posee.question);
+  assert.notEqual(q.statut, 'ouverte', 'la question est fermée');
+  const d = await outil('noter_journal').run({ type: 'Décision'.normalize('NFD'), titre: 'Décision inventée', resume: 'contexte' });
+  assert.notEqual(d.ok, false, JSON.stringify(d));
+  assert.ok(lignesJournal().some((p) => typeDe(p) === 'Décision'), 'type écrit en NFC');
+  const sansRien = await outil('noter_journal').run({ titre: 'sans type' });
+  assert.equal(sansRien.ok, false, 'sans type et avec un titre : refusé');
+});

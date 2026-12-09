@@ -120,7 +120,10 @@ export const OUTILS = [
     async run(a) {
       // RET7 (G51, C83) : plus d'« Objectif » au journal ; rien n'est écrit, les anciens restent tels quels dans Notion
       // seuls ces 3 types sont acceptés, au mot près (« objectif », « Objectifs »… refusés aussi)
-      if (!TYPES_JOURNAL.includes(a.type)) return { ok: false, erreur: OBJECTIF_RETIRE };
+      // sans type mais avec regle_coach seul (ni titre ni id) : simple fermeture de questions, comme type Coach
+      const type = a.type == null && Array.isArray(a.regle_coach) && a.regle_coach.length && !a.titre && !a.id ? 'Coach' : String(a.type || '').normalize('NFC');
+      if (!TYPES_JOURNAL.includes(type)) return { ok: false, erreur: OBJECTIF_RETIRE };
+      a = { ...a, type };
       const ds = journalDs();
       // ligne à corriger lue AVANT tout effet : un ancien Objectif est refusé sans fermer aucune question
       if (a.id) {
