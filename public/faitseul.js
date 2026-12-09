@@ -3,7 +3,7 @@
 // une coche verte par ligne, l'heure à droite et « Annuler » discret. Toucher une ligne la déplie : la preuve en entier, ce que
 // fait « Annuler », le lien vers la preuve s'il existe. « Annuler » = action annuler_fait_seul (inchangée), un seul envoi.
 // Une donnée illisible se dit en clair (DON1). Rendu pur (tests sans navigateur) ; les échanges passent par les outils de jour.js.
-import { esc, chiffre } from './accueil.js?v=12';
+import { esc, chiffre } from './accueil.js?v=13';
 import { ic, tete6, pied6, squelette6 } from './reponses.js?v=1';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
