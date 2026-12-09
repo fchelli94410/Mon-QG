@@ -163,7 +163,7 @@ test('R-U9 relecture : au-delà de 20, le compteur dit tout (même nombre que l�
   assert.ok(!/changée dans Outlook/.test(vide) && /La réponse est vide/.test(vide));
   assert.match(lire('public/reponses.js'), /if \(!li\.isConnected\)/, 'Annuler après un retour sur l’appli relit la page');
   assert.match(lire('public/jour.js'), /const enSaisie = \(\) => !!document\.querySelector\('#contenu \.rp-modif:not\(\[hidden\]\)'\)/);
-  assert.equal((lire('public/jour.js').match(/!enSaisie\(\)/g) || []).length, 2, 'ni « online » ni le retour sur l’appli ne redessinent pendant la saisie');
+  assert.equal((lire('public/jour.js').match(/!enSaisie\(\)\) charger/g) || []).length, 2, 'ni « online » ni le retour sur l’appli ne redessinent pendant la saisie');
 });
 
 test('R-U6 Pas de réponse : la ligne sort de la liste et du compteur, « Annuler » la remet ; tâche et brouillon intacts', async () => {
