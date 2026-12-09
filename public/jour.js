@@ -19,7 +19,7 @@ let DUREE_ANNULER = dureeAnnuler(); // MES1 / ECR20 : « Annuler » 4, 8 ou 12 s
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
-const etat = { vue: 'jour', donnees: null, periode: 'semaine', filtre: null, mois: null, jourChoisi: null, cache: null }; // cache : heure de lecture de la vue gardée affichée
+const etat = { vue: 'jour', donnees: null, periode: 'semaine', filtre: null, mois: null, jourChoisi: null, cache: null, lu: /** @type {any} */ (null), asavoirDe: /** @type {any} */ (null) }; // lu, asavoirDe : C87 (F2) ; cache : heure de lecture de la vue gardée affichée
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -206,10 +206,14 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   if (vue === 'jour' || vue === 'faire') { appliquerReglages(); if (!$(`#contenu .a4${vue === 'faire' ? '.tout4' : ':not(.tout4):not(.p6)'}`)) $('#contenu').innerHTML = vue === 'faire' ? squeletteTout() : squeletteAccueil(); } // jamais un faux 0 pendant la lecture
   if (PAGES6[vue]) { appliquerReglages(); if (!$(`#contenu .a4.${PAGES6[vue].classe}`)) $('#contenu').innerHTML = PAGES6[vue].squelette(); } // lot 6
   $('#titre').textContent = PAGES6[vue] ? PAGES6[vue].titre : TITRES[vue];
-  const source = vue === 'faire' ? 'tout' : vue === 'attends' ? 'attente' : vue === 'projets' ? 'dossiers4' : AGENDA.includes(vue) ? 'agenda' : PAGES6[vue] ? PAGES6[vue].source : DU_JOUR.includes(vue) ? 'jour' : vue;
+  // C87 (F2) : « À savoir » lit la même vue que la page qui l'a ouverte (même nombre que sa ligne bleue)
+  const de = vue === 'asavoir' ? etat.asavoirDe : null;
+  const source = de ? de.source : vue === 'faire' ? 'tout' : vue === 'attends' ? 'attente' : vue === 'projets' ? 'dossiers4' : AGENDA.includes(vue) ? 'agenda' : PAGES6[vue] ? PAGES6[vue].source : DU_JOUR.includes(vue) ? 'jour' : vue;
+  const extra = de ? de.extra : (vue === 'programme' ? '&periode=' + etat.periode : '') + (vue === 'mois' && etat.mois ? '&mois=' + etat.mois : '') + (source === 'agenda' ? paramsAgenda(vue) : '');
+  etat.lu = { source, extra };
   $('#retour').hidden = vue === 'jour';
   try {
-    etat.donnees = await api('&vue=' + source + (vue === 'programme' ? '&periode=' + etat.periode : '') + (vue === 'mois' && etat.mois ? '&mois=' + etat.mois : '') + (source === 'agenda' ? paramsAgenda(vue) : ''));
+    etat.donnees = await api('&vue=' + source + extra);
   } catch (e) {
     if (e.message === 'connexion' || !$('#contenu')) return;
     if (vue === 'jour' || vue === 'faire') {
@@ -555,7 +559,7 @@ function brancherQuestions(racine = document) {
 function brancher() {
   brancherQuestions();
   // « À savoir (n) » ouvre toutes les alertes en clair, qui finissent par la question (ECR17)
-  document.querySelectorAll('#contenu [data-alertes]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); window.scrollTo(0, 0); charger('asavoir'); }; });
+  document.querySelectorAll('#contenu [data-alertes]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); window.scrollTo(0, 0); if (etat.vue !== 'asavoir') etat.asavoirDe = etat.lu || null; charger('asavoir'); }; });
   document.querySelectorAll('#contenu [data-attends]').forEach((b) => { b.onclick = () => { window.scrollTo(0, 0); charger('attends'); }; }); // lot 3 : écran J'attends
   document.querySelectorAll('#contenu [data-reponses]').forEach((b) => { b.onclick = () => { window.scrollTo(0, 0); charger('reponses'); }; });
   document.querySelectorAll('#contenu .faites-liste').forEach((l) => {

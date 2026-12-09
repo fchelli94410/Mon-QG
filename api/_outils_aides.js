@@ -313,3 +313,7 @@ export async function rdvOutlookFait(a, id) {
   return avecMail(a, await avecEcheance(a, null, { modifie: true, id: it.id, titre: it.title, type: 'Rendez-vous Outlook', fait: fait && a.effacer !== true, ...(a.effacer === true ? { effacee: true } : {}),
     date: it.date ? it.date.start : null, outlook: fait ? 'Catégorie « ' + CAT_FAIT + ' » posée : sorti de Mon QG, toujours dans l’agenda Outlook (rien supprimé).' : 'Catégorie « ' + CAT_FAIT + ' » retirée : il revient dans Mon QG.' }), { garder: !fait });
 }
+// C87 (M2, DON1) : avertissement pour Claude quand le tri des mails (D1) ou les robots (D6) sont en panne, lu en parallèle de la
+// liste (ma_journee, mes_relances) : une liste n'est jamais présentée comme à jour quand elle ne l'est pas ; lecture ratée = le dire aussi
+export const avertirSources = (pour) => import('./_coeur/api.js').then((m) => m.avertissementSources(pour))
+  .catch(() => 'Attention, cette liste n’est peut-être pas à jour : état des mails et des robots illisible. Dis-le en clair avant la liste.');

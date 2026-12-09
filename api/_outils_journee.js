@@ -3,7 +3,7 @@ import {
   config, notion, toItem, toProperties, assurerNoublie, withRetry, DOMAINS, modifierItem, REGLES, waitUntil, syncRappels, jetonServeur, getMsEvents,
   memoireActive, synchroniser, dernieresDiscussions, dossiersRapides, journalRapide, dossiersOuverts, sommaire, Fiches, QG, verdictTache, tacheCreee,
   tacheModifiee, questionsOuvertes, repondreQuestion, demandesPourClaude, demandeFaite, TZ, dayParis, txt, sel, num, CASE_NAMES, allItems, norm,
-  contexteRdv, ECHEANCE_PARAM, avecEcheance, MAIL_PARAM, avecMail, parisDate, findProject, journalDs, rdvParTitre, rdvOutlookFait
+  contexteRdv, avertirSources, ECHEANCE_PARAM, avecEcheance, MAIL_PARAM, avecMail, parisDate, findProject, journalDs, rdvParTitre, rdvOutlookFait
 } from './_outils_aides.js';
 import { echeances } from './_calendrier.js';
 import { CALENDRIER, PERSO, PRENOM } from './_config.js';
@@ -78,7 +78,7 @@ export const OUTILS = [
   {
     name: 'ma_journee',
     title: 'Ma journée',
-    description: `Journée de ${PRENOM} pour aujourd'hui (ou une date donnée). LIS D'ABORD liste_du_jour : la liste de l'écran de Mon QG, dans son ordre (ce qui est en tête est à faire d'abord ; échéances de la veille comprises) ; les listes du_jour, en_retard et attentes_a_relancer en sont le détail. Aussi : rendez-vous de l'agenda Outlook (acceptés et provisoires), tâches du jour, tâches en retard non faites, attentes et échéances arrivées à date, et dates limites fiscales en retard ou à moins de 30 jours (echeances_fiscales : à dire à ${PRENOM}). Chaque rendez-vous Outlook arrive avec son contexte : personnes, derniers mails échangés, fiche du dossier liée, site de leur société, et son id (ms_…) : rendez-vous passé ou fait = modifier_tache avec cet id et fait=true. Lecture seule.`,
+    description: `Journée de ${PRENOM} pour aujourd'hui (ou une date donnée). LIS D'ABORD liste_du_jour : la liste de l'écran de Mon QG, dans son ordre (ce qui est en tête est à faire d'abord ; échéances de la veille comprises) ; les listes du_jour, en_retard et attentes_a_relancer en sont le détail. Aussi : rendez-vous de l'agenda Outlook (acceptés et provisoires), tâches du jour, tâches en retard non faites, attentes et échéances arrivées à date, et dates limites fiscales en retard ou à moins de 30 jours (echeances_fiscales : à dire à ${PRENOM}). Champ avertissement (mails pas lus, robot en panne) : à dire d'abord, la liste n'est alors pas à jour. Chaque rendez-vous Outlook arrive avec son contexte : personnes, derniers mails échangés, fiche du dossier liée, site de leur société, et son id (ms_…) : rendez-vous passé ou fait = modifier_tache avec cet id et fait=true. Lecture seule.`,
     inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'Jour voulu au format AAAA-MM-JJ. Par défaut : aujourd’hui (heure de Paris).' } } },
     annotations: { readOnlyHint: true },
     async run(args) {
@@ -98,7 +98,7 @@ export const OUTILS = [
       // 03/12 phase 2 : les tâches viennent du cœur (la vérité) ; Notion ne sert plus qu'au nom des dossiers
       if (QG.actif()) {
         // 04/12 : noms des dossiers lus dans le cœur (fiches), plus dans Notion
-        const [fiches, j] = await Promise.all([dossiersOuverts().catch(() => []), QG.journee(day)]);
+        const [fiches, j, avert] = await Promise.all([dossiersOuverts().catch(() => []), QG.journee(day), avertirSources('jour')]); // C87 (M2) : D1, D6 lus en parallèle
         const dossiers = Object.fromEntries(fiches.map((d) => [d.id, d.titre]));
         let outlook = [], note = null;
         try {
@@ -109,7 +109,7 @@ export const OUTILS = [
           } else note = 'Rendez-vous Outlook indisponibles (' + (r.error || 'connexion') + ') : utiliser le connecteur Microsoft 365.';
         } catch { note = 'Rendez-vous Outlook indisponibles : utiliser le connecteur Microsoft 365.'; }
         return { jour: day, liste_du_jour: j.liste || [], rendez_vous_outlook: outlook, du_jour: j.du_jour.map((t) => QG.courteTache(t, dossiers)), en_retard: j.en_retard.map((t) => QG.courteTache(t, dossiers)),
-          attentes_a_relancer: j.a_relancer.map((r) => QG.courteRelance(r, dossiers)), echeances_fiscales: echeancesFiscales(day), ...(note ? { note } : {}) };
+          attentes_a_relancer: j.a_relancer.map((r) => QG.courteRelance(r, dossiers)), echeances_fiscales: echeancesFiscales(day), ...(note ? { note } : {}), ...(avert ? { avertissement: avert } : {}) };
       }
       // 18/11 (chrono) : seulement les fiches utiles ici (datées, et les dossiers pour leur nom) : moins de pages à lire
       const items = await allItems({ or: [{ property: 'Date', date: { is_not_empty: true } }, { property: 'Type', select: { equals: 'Projet' } }] });

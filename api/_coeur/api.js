@@ -236,11 +236,11 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   // DON1 (D3, 08/12) : base illisible = « je n'arrive pas à lire tes données » (écran entier), jamais une liste vide
   const d = await donnees(c).catch((e) => { throw Object.assign(new Error('Je n’arrive pas à lire tes données. Réessaie dans un moment.'), { manque: [{ source: 'D3', texte: 'Je n’arrive pas à lire tes données.' }], cause: e }); });
   // lot 2 : Tout voir (toutVue.js) et fiche d'une tâche (ficheVue.js), sans la file des questions
-  // DON1 (C87) : Tout voir dit aussi les sources communes de l'accueil (D1 mails, D6 robots, alertes MES4) ; J'attends dit D1
-  // (sans tri des mails, aucune attente n'est fermée seule) : jamais une liste qui passerait pour « à jour »
-  if (vue === 'tout') { const [v, s] = await Promise.all([(await import('./toutVue.js')).vueTout(c, d, auj, { idees: lecteurs.idees }), etatSources(c)]); return { ...v, manque: [...v.manque, ...s.manque], alertes_robots: s.alertes }; }
+  // DON1 (C87) : Tout voir dit aussi les sources communes de l'accueil (D1 mails, D6 robots, alertes MES4) ; J'attends dit celles
+  // dont ses attentes dépendent (tri des mails et robot Mémoire, qui ferment les attentes seuls) : jamais une liste qui passerait pour « à jour »
+  if (vue === 'tout') { const [v, s] = await Promise.all([(await import('./toutVue.js')).vueTout(c, d, auj, { idees: lecteurs.idees }), sourcesSures(c)]); return { ...v, manque: [...v.manque, ...s.manque], alertes_robots: s.alertes }; }
   if (vue === 'agenda') return (await import('./agendaVue.js')).vueAgenda(c, d, auj, { params, rdv: rendezVous }); // lot 4 : Agenda et Une date
-  if (vue === 'attente') { const A = await import('./attenteVue.js'); if (params.id) return A.vueFicheAttente(c, String(params.id), auj); const [v, s] = await Promise.all([A.vueAttends(c, d, auj), etatSources(c)]); return { ...v, manque: [...(v.manque || []), ...s.manque.filter((m) => m && m.source !== 'D6')] }; } // lot 3 : J'attends, fiche d'une attente ou d'une échéance
+  if (vue === 'attente') { const A = await import('./attenteVue.js'); if (params.id) return A.vueFicheAttente(c, String(params.id), auj); const [v, s] = await Promise.all([A.vueAttends(c, d, auj), sourcesSures(c).then(pourAttentes)]); return { ...v, manque: [...(v.manque || []), ...s.manque], alertes_robots: s.alertes }; } // lot 3 : J'attends, fiche d'une attente ou d'une échéance
   if (vue === 'dossiers4' || vue === 'dossier') { const D = await import('./dossiersCoeur.js'); return vue === 'dossier' ? D.vueDossier(c, String(params.id || ''), auj) : D.vueDossiers(c, auj); } // lot 5 : fiches du cœur, jamais Notion
   if (vue === 'fiche') return (await import('./ficheVue.js')).vueFiche(c, d, String(params.id || ''), auj, { projets: lecteurs.projets, nOubliePas: (await import('../_reglages_ecran.js')).nOubliePas() });
   // lot 6 : Réponses prêtes (reponsesVue.js) et Fait tout seul (faitSeulVue.js), sans la file des questions
@@ -287,7 +287,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   // vue « jour » (accueil) : rendez-vous, à faire, questions, données manquantes
   // DOS1 : l'accueil n'affiche aucun dossier (lien « Dossiers » seul, spec É1 ligne 6) : ils ne sont plus lus ici
   // lot 1 (accueil v4) : faites du jour et brouillons liés (Réponses prêtes) ; illisible = null, jamais un faux 0
-  const [rv, faites, sources, liens] = await Promise.all([rendezVous(auj, ajouterJours(auj, 7)), c.base.lire('qg_taches', { statut: 'faite' }).catch(() => null), etatSources(c), c.base.etats('brouillon:').catch(() => null)]);
+  const [rv, faites, sources, liens] = await Promise.all([rendezVous(auj, ajouterJours(auj, 7)), c.base.lire('qg_taches', { statut: 'faite' }).catch(() => null), sourcesSures(c), c.base.etats('brouillon:').catch(() => null)]);
   // 03/12 (Franck) : un rendez-vous qui dit la même chose qu'une tâche ouverte n'est montré qu'une fois (la tâche, avec l'heure)
   const { comparer: comparerTexte } = await import('./texte.js');
   const lies = await c.base.etats('rdv-tache:').catch(() => ({}));
@@ -343,6 +343,28 @@ async function etatSources(c, maintenant = Date.now()) {
   const m = tri ? R.manqueMails(tri.dernier || null, maintenant) : { source: 'D1', texte: 'Mails non lus : état du tri illisible. Rien n’est fermé ni créé depuis les mails.' };
   const retard = tri ? (await import('../_tri_secours.js')).alerteRetard(tri.retard || null, maintenant) : null; // MAI4 : mails pas lus par l'IA depuis plus d'1 h
   return { alertes: r.alertes, manque: [m, retard, r.manque].filter(Boolean) };
+}
+// C87 (F3) : un état abîmé (lecture qui plante) n'empêche jamais la vue de s'afficher ; les deux sources sont alors dites inconnues
+const SOURCES_INCONNUES = () => ({ alertes: [], manque: [{ source: 'D1', texte: 'Mails non lus : état du tri illisible. Rien n’est fermé ni créé depuis les mails.' }, { source: 'D6', texte: 'État des robots inconnu : à faire vérifier par Claude.' }] });
+const sourcesSures = (c) => etatSources(c).catch((e) => { console.warn('état des sources', e && e.message); return SOURCES_INCONNUES(); });
+// C87 (M1) : J'attends dépend du tri des mails (D1) et du robot Mémoire (memoire.yml → op=attentes → _fermeture) ; leur alerte et
+// leur état inconnu y sont dits, pas ceux des autres robots (copie de la sauvegarde, rangement de nuit)
+const LIES_ATTENTES = ['tri', 'memoire'];
+async function pourAttentes(s) {
+  const noms = (await import('../_orga_robots.js')).ROBOTS.filter((r) => LIES_ATTENTES.includes(r.id)).map((r) => r.nom);
+  const lie = (m) => m && (m.source !== 'D6' || !/\(([^)]*)\)/.test(m.texte) || noms.some((n) => m.texte.includes(n)));
+  return { manque: s.manque.filter(lie), alertes: s.alertes.filter((a) => noms.includes(a.robot)) };
+}
+/**
+ * C87 (M2) : avertissement pour Claude (ma_journee, mes_relances) quand D1 ou D6 est en panne : une liste n'est jamais présentée
+ * comme à jour quand elle ne l'est pas. null si tout va bien.
+ * @param {'jour' | 'attente'} pour @param {any} [c]
+ */
+export async function avertissementSources(pour = 'jour', c = coeur({ qui: 'claude' })) {
+  const s0 = await sourcesSures(c);
+  const s = pour === 'attente' ? await pourAttentes(s0) : s0;
+  const textes = [...s.manque.filter(Boolean).map((m) => m.texte), ...s.alertes.map((a) => a.texte)].filter(Boolean);
+  return textes.length ? `Attention, cette liste n’est peut-être pas à jour : ${textes.join(' ')} Dis-le en clair avant la liste.` : null;
 }
 
 // Une action venue de l'écran. Renvoie toujours { ok, message } en mots simples.
