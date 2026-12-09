@@ -4,7 +4,7 @@
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
 import { lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin, DUREE_ANNULER } from './jour-plus.js?v=4';
-import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile, fermerFiches } from './accueil.js?v=10'; import { basculerCarte, agirCarte } from './carte.js?v=4';
+import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile, fermerFiches, fermerFichesDe } from './accueil.js?v=10'; import { basculerCarte, agirCarte } from './carte.js?v=4';
 import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=1';
 import { ouvrirFiche } from './fiche.js?v=2';
 import { ouvrirAjouter } from './ajouter.js?v=1';
@@ -396,6 +396,7 @@ const raisonsApres = (r, id, genre, o) => { if (r && r.raisons) montrerRaisons(r
 async function faite(li) {
   // un seul envoi par ligne : double appui ou balayage pendant l'animation ne repartent pas
   if (li.classList.contains('faite') || li.dataset.envoi) return;
+  fermerFichesDe(li); // relecture du lot 8 : la fiche de cette ligne, ouverte à droite, se ferme
   const id = li.dataset.id;
   const liste = li.parentElement;
   // ECR4 : sur l'accueil v4, la case se coche tout de suite (rebond, volets, anneau, +1, étoile) ; ailleurs, la ligne se coche
@@ -421,7 +422,7 @@ async function faite(li) {
 }
 
 // Une ligne qui quitte la liste (Plus tard, échéance réglée) : plus joignable au clavier ni par VoiceOver après l'animation
-const sortir = (li) => { li.classList.remove('ouverte'); li.querySelector('.pli')?.remove(); li.classList.add('partie'); setTimeout(() => { if (li.classList.contains('partie')) li.inert = true; }, 450); };
+const sortir = (li) => { fermerFichesDe(li); li.classList.remove('ouverte'); li.querySelector('.pli')?.remove(); li.classList.add('partie'); setTimeout(() => { if (li.classList.contains('partie')) li.inert = true; }, 450); };
 const revenir = (li) => { li.inert = false; li.classList.remove('partie', 'faite', 'glisse-g', 'glisse-d', 'arme'); li.querySelector('.tache-in').style.transform = ''; delete li.dataset.envoi; };
 
 // Accueil v4 : glisser à gauche = Plus tard (demain, date absolue : juste même partie hors ligne) ;

@@ -86,7 +86,7 @@ export function fermerFiche({ focus = true } = {}) {
   };
   if (doux() && document.startViewTransition && sec.classList.contains('page')) document.startViewTransition(finir); else finir();
 }
-inscrireFiche('tache', fermerFiche); // lot 8 : une seule fiche à la fois dans la colonne de droite
+inscrireFiche('tache', fermerFiche, () => ouverte && ouverte.li); // lot 8 : une seule fiche à la fois dans la colonne de droite
 function echap(e) {
   if (e.key !== 'Escape' || !ouverte) return;
   const menu = ouverte.sec.querySelector('.menu.vu');
@@ -198,6 +198,8 @@ function brancherFiche(sec, li, etat, o) {
   });
   // Fait : la case de la fiche ou le gros bouton ; sur une liste v4 : la case de la ligne se coche (Annuler 4 s, faite de jour.js)
   const fait = async () => {
+    // relecture du lot 8 : la ligne déjà cochée (ou partie) dans la liste : la fiche se ferme, rien ne repart
+    if (li && li.isConnected && (li.classList.contains('faite') || li.classList.contains('partie') || li.dataset.envoi)) { fermerFiche({ focus: false }); return; }
     if (!occuper()) return;
     if (ligneVivante()) { fermerFiche({ focus: false }); o.faite(li); return; }
     fermerFiche({ focus: false });

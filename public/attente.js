@@ -132,7 +132,7 @@ export function fermerAttente({ focus = true } = {}) {
   if (doux() && document.startViewTransition && sec.classList.contains('page')) document.startViewTransition(finir); else finir();
 }
 function echap(e) { if (e.key === 'Escape' && ouverte) { e.preventDefault(); fermerAttente(); } }
-inscrireFiche('attente', fermerAttente); // lot 8 : une seule fiche à la fois dans la colonne de droite
+inscrireFiche('attente', fermerAttente, () => ouverte && ouverte.li); // lot 8 : une seule fiche à la fois dans la colonne de droite
 
 /**
  * Ouvre la fiche de l'attente ou de l'échéance de la ligne li (J'attends, accueil, Tout voir).

@@ -265,9 +265,15 @@ export const doux = () => typeof matchMedia === 'function' && !matchMedia('(pref
 // lot 8 (ECR19, C75) : la colonne de droite de l'ordinateur ne montre qu'une fiche à la fois (tâche, attente, dossier, question) ;
 // chaque fiche s'inscrit ici ; Échap, « Retour » et le changement de page ferment celle qui est ouverte, quel que soit son type
 const FICHES = new Map();
-export const inscrireFiche = (nom, fermer) => { FICHES.set(nom, fermer); };
-export const fermerFiches = ({ sauf = [] } = {}) => { for (const [nom, fermer] of FICHES) if (!sauf.includes(nom)) fermer({ focus: false }); };
+export const inscrireFiche = (nom, fermer, ligne = () => null) => { FICHES.set(nom, { fermer, ligne }); };
+export const fermerFiches = ({ sauf = [] } = {}) => { for (const [nom, { fermer }] of FICHES) if (!sauf.includes(nom)) fermer({ focus: false }); };
+// relecture du lot 8 : une ligne cochée ou sortie de la liste ferme sa fiche (sinon un 2e « faite » partirait de la fiche)
+export const fermerFichesDe = (li) => {
+  for (const { fermer, ligne } of FICHES.values()) { const l = ligne(); if (l && li && (l === li || (l.dataset && l.dataset.id && l.dataset.id === li.dataset.id))) fermer({ focus: false }); }
+};
 export const colonneDroite = () => typeof matchMedia === 'function' && matchMedia('(min-width: 1000px)').matches;
+// le mode (colonne de droite ou page entière) est choisi à l'ouverture : passer d'un côté à l'autre des 1 000 px ferme les fiches
+if (typeof matchMedia === 'function') matchMedia('(min-width: 1000px)').addEventListener?.('change', () => fermerFiches());
 
 // ---------- gestes hors ligne : gardés sur l'appareil, envoyés au retour du réseau (ECR20) ----------
 const CLE_FILE = 'qg_file';

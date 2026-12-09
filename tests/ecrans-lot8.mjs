@@ -241,8 +241,47 @@ try {
     await ouvrirFiche(pg, 'tache');
     const q = await mesurer(pg);
     verifier(q.fiches.length === 1 && !/q4/.test(q.fiches[0]), `la fiche d’une tâche remplace la question en grand (${q.fiches.join(' | ')})`);
+
+    // relecture du lot 8 : cocher dans la liste la tâche dont la fiche est ouverte à droite ferme la fiche (un seul « faite »)
+    await nouveauMonde();
+    await aller(pg, 'faire');
+    await ouvrirFiche(pg, 'tache');
+    await pg.click('#contenu .tache[data-id="t3"] .case'); await pg.waitForTimeout(800);
+    const c = await mesurer(pg);
+    verifier(!c.fiches.length && !/fiche-cote|fiche-page/.test(c.vue), `coche dans la liste : la fiche de la tâche se ferme (${c.fiches.join(' | ')})`);
+    await pg.waitForTimeout(4800);
+    const faites = monde.journal.filter((x) => x.action === 'faite' && x.id === 't3').length;
+    verifier(faites === 1, `coche dans la liste : un seul « faite » envoyé (${faites})`);
+    // redimensionner avec une fiche ouverte : passer sous 1 000 px la ferme ; rouverte, elle prend la page entière
+    await nouveauMonde();
+    await aller(pg, 'faire');
+    await ouvrirFiche(pg, 'tache');
+    await pg.setViewportSize({ width: 999, height: 800 }); await pg.waitForTimeout(600);
+    const r1 = await mesurer(pg);
+    verifier(!r1.fiches.length && !/fiche-cote|fiche-page/.test(r1.vue) && !r1.deborde, `passer à 999 px ferme la fiche ouverte à droite (${r1.fiches.join(' | ')})`);
+    await ouvrirFiche(pg, 'tache');
+    const r2 = await mesurer(pg);
+    verifier(r2.fiches.length === 1 && /\bpage\b/.test(r2.fiches[0]), `rouverte à 999 px : page entière (${r2.fiches.join(' | ')})`);
+    await pg.setViewportSize({ width: 1440, height: 900 }); await pg.waitForTimeout(600);
+    const r3 = await mesurer(pg);
+    verifier(!r3.fiches.length && !(await pg.evaluate(() => [...document.body.children].some((x) => x.inert))), `repasser à 1 440 px ferme la fiche en page, rien ne reste inerte (${r3.fiches.join(' | ')})`);
     verifier(!monde.journal.some((x) => x.action === 'repondre'), 'aucune réponse envoyée à la question');
     verifier(!err.length, `une seule fiche : aucune erreur JavaScript ${err.join(' | ')}`);
+    await cx.close();
+  }
+  {
+    // J'attends au téléphone (390 px) : le titre de chaque attente se voit, la colonne du texte a une largeur
+    await nouveauMonde();
+    const { cx, pg, err } = await contexte({ width: 390, height: 844 }, false);
+    await aller(pg, 'attends');
+    const t = await pg.evaluate(() => [...document.querySelectorAll('#contenu .attends4 .attente4')].map((li) => {
+      const c = li.querySelector('.corps'), x = li.querySelector('.corps .t');
+      const rc = c ? c.getBoundingClientRect() : { width: 0 }, rx = x ? x.getBoundingClientRect() : { width: 0, height: 0 };
+      return { w: Math.round(rc.width), t: x ? x.textContent : '', vu: rx.width > 0 && rx.height > 0 && getComputedStyle(x).visibility !== 'hidden' };
+    }));
+    await pg.screenshot({ path: path.join(DOSSIER, 'attends-390.png') });
+    verifier(t.length === 2 && t.every((x) => x.w > 0 && x.vu && x.t), `J’attends au téléphone : titres visibles, .corps large (${t.map((x) => `${x.t} ${x.w} px`).join(' | ')})`);
+    verifier(!err.length, `J’attends au téléphone : aucune erreur JavaScript ${err.join(' | ')}`);
     await cx.close();
   }
 } finally { // b.close() peut rester bloqué sous Windows (comme ecrans-lot5)
