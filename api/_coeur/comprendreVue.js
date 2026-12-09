@@ -5,7 +5,8 @@
 //    (AGE1, AGE2 rappel 1 h avant), sinon gardé en tâche « Rendez-vous prévu à HH h MM (pas encore dans l'agenda Outlook : …) ».
 // Le jour reste celui de Paris (G58, P1) : les dates des puces sont écrites en clair (« demain, mercredi 9 »).
 // Décision Q5 (08/12) : jamais d'effacement d'un rendez-vous Outlook par l'appli (pas d'« Annuler » sur un rendez-vous).
-// Test : tests/lot2-ajouter.test.js (base en mémoire, faux Graph, IA simulée).
+// C78 (09/12) : une idée dictée devient une fiche « Idée » de Notion (ideeDictee), celle que lit la revue des idées (IDE1).
+// Test : tests/lot2-ajouter.test.js (base en mémoire, faux Graph, IA simulée), tests/ajouter-idee.test.js.
 import { ajouterJours, jourSemaine, lireQuand } from './dates.js';
 import { versParis, rendezVousOutil } from './rdvHeure.js';
 import { avantDelai } from './toutVue.js';
@@ -13,6 +14,7 @@ import { avantDelai } from './toutVue.js';
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 export const LIMITE_IA_MS = 6000;
+export const IDEES_MS = 2000; // C78 : contrôle de doublon d'une idée dictée
 const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const fmt = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const hh = (h) => String(h || '').replace(':', ' h ').replace(' h 00', ' h');
@@ -76,6 +78,7 @@ export async function comprendrePhrase(texte, auj, { ia = null, fuseau = null, p
       return { genre: 'rdv', titre: a.titre, date: p.date, date_lisible: dateLisible(p.date, auj), heure: a.heure, heure_paris: p.heure, dossier };
     }
     if (a.genre === 'tache') return { genre: 'tache', titre: a.titre, date: a.date || null, date_lisible: dateLisible(a.date, auj), heure: null, dossier };
+    if (a.genre === 'idee') return { genre: 'idee', titre: a.titre, date: null, date_lisible: null, heure: null, dossier: null }; // C78 : jamais « Un jour »
     if (a.genre === 'relance') return { genre: 'relance', titre: a.objet, date: a.date || null, date_lisible: dateLisible(a.date, auj), heure: null, dossier: null };
     if (a.genre === 'faite') return { genre: 'faite', titre: a.cible, date: null, date_lisible: null, heure: null, dossier: null };
     if (a.genre === 'pour_claude') return { genre: 'pour_claude', titre: a.demande, date: null, date_lisible: null, heure: null, dossier: null };
@@ -103,4 +106,28 @@ export async function rdvDicte(c, a, { fuseau = null, deps, copier } = {}) {
   if (n.action === 'question') return { message: `Question en haut : « ${a.titre} » existe peut-être déjà`, question: true };
   if (n.action === 'cree' && copier) await copier(n.tache, 'creee').then(async (x) => { if (x && x.id) await c.base.modifier('qg_taches', n.tache.id, { notion_id: x.id }); }).catch(() => {});
   return { message: `Gardé en tâche : ${a.titre}, ${quand} (pas encore dans l’agenda Outlook : ${pourquoi})`, range: { genre: 'tache', titre: n.tache.titre, date: p.date, heure: p.heure, id: n.tache.id } };
+}
+
+/**
+ * C78 (09/12) : une idée dictée devient une fiche « Idée » de Notion, celle que lit la revue des idées (IDE1).
+ * Déjà notée (même titre) : rien n'est écrit. Notion injoignable : gardée en tâche « Un jour », jamais une phrase perdue.
+ * Renvoie { message, range? }.
+ * @param {any} c @param {{ titre: string, detail?: string | null }} a
+ * @param {{ idees?: (() => Promise<any[]>) | null, creer: (t: any) => Promise<any>, copier?: (t: any, quoi: string) => Promise<any>, delai?: number }} o
+ */
+export async function ideeDictee(c, a, { idees = null, creer, copier, delai = IDEES_MS } = /** @type {any} */ ({})) {
+  // lecture de toute la base : 2 s au plus ; au-delà, l'idée est créée sans contrôle de doublon (jamais d'attente)
+  const liste = idees ? await avantDelai(Promise.resolve().then(idees), delai).catch(() => null) : null;
+  if (liste && liste.length) {
+    const { comparer } = await import('./texte.js');
+    const v = comparer(a.titre, liste);
+    if (v.verdict === 'meme') return { message: `Déjà dans tes idées : ${v.element.titre}` };
+  }
+  const page = await Promise.resolve(creer({ titre: a.titre, detail: a.detail || null })).catch(() => null);
+  if (page && page.id) return { message: `C'est fait : idée « ${a.titre} »`, range: { genre: 'idee', titre: a.titre, notion_id: page.id } };
+  const n = await c.creerTache({ titre: a.titre, date: null, detail: 'Idée notée (Notion injoignable : à remettre dans les idées)', source: 'oral' });
+  if (n.action === 'question') return { message: `Question en haut : « ${a.titre} » existe peut-être déjà`, question: true };
+  if (n.action !== 'cree') return { message: `Déjà dans ta liste : ${n.tache.titre}` };
+  if (copier) await copier(n.tache, 'creee').then(async (x) => { if (x && x.id) await c.base.modifier('qg_taches', n.tache.id, { notion_id: x.id }); }).catch(() => {});
+  return { message: `Gardé en tâche : ${a.titre} (Notion injoignable : idée non rangée)`, range: { genre: 'tache', titre: n.tache.titre, date: null, id: n.tache.id } };
 }

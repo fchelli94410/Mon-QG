@@ -1,6 +1,6 @@
 // « Dicter la réponse » (03/11, 23 h 58) : Franck dit l'essentiel en une phrase,
 // Claude rédige le mail dans son style et le brouillon arrive tout de suite dans Outlook / l'appli Mail
-// (dossier Brouillons, Century Gothic 12). Rien n'est jamais envoyé.
+// (dossier Brouillons, police réglée). Rien n'est jamais envoyé.
 import Anthropic from '@anthropic-ai/sdk';
 import { notion, withRetry } from './_lib.js';
 import { ecrireBrouillon } from './_direct.js';

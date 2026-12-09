@@ -3,6 +3,7 @@
 // sur GitHub Actions) prépare la réponse, gardée dans Mon QG. Le brouillon Outlook n'est créé que quand Franck valide. Jamais d'envoi.
 import crypto from 'node:crypto';
 import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js'; import { DEPOT } from './_config.js';
+import { htmlBrouillon, POLICE_BROUILLON } from './_coeur/relanceBrouillon.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const REPO = DEPOT; // 07/12 (T13) : lu dans config/profil.json
@@ -48,10 +49,11 @@ export async function garderAbonnement(at, etat) {
 }
 
 // ---------- Réveiller Claude sur GitHub ----------
-export async function reveillerClaude() {
+/** @param {string} [workflow] robot GitHub à lancer (09/12, MAI4 : aussi le secours du tri, tri-claude.yml) */
+export async function reveillerClaude(workflow = WORKFLOW) {
   const tok = (process.env.GITHUB_DISPATCH_TOKEN || '').trim();
   if (!tok) return 'pas de clé GitHub';
-  const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
+  const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${workflow}/dispatches`, {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'User-Agent': 'mon-qg', 'X-GitHub-Api-Version': '2022-11-28' },
     body: JSON.stringify({ ref: 'main' })
@@ -133,10 +135,11 @@ export async function mailsPourClaude(at) {
 // ---------- Enregistrer les réponses de Claude : gardées dans Mon QG, PAS dans Outlook ----------
 // Décision du 03/11 : aucun brouillon Outlook tant que Franck n'a pas lu le mail et validé la réponse dans Mon QG
 // (sinon Outlook affiche « [Brouillon] » sur le mail reçu et Franck croit qu'il est traité).
-const echappe = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const morceaux = (s) => { const out = []; for (let i = 0; i < s.length; i += 1900) out.push({ type: 'text', text: { content: s.slice(i, i + 1900) } }); return out; };
 const insere = (html, t) => (/<body[^>]*>/i.test(html) ? html.replace(/<body[^>]*>/i, (b) => b + enHtml(t)) : enHtml(t) + html);
-export const enHtml = (t) => `<div style="font-family:'Century Gothic',sans-serif;font-size:12pt">${echappe(t).replace(/\n/g, '<br>')}</div><br>`;
+// C79 (09/12/2026, IND1) : police lue dans config/organisation.json › police ; aucune imposée si rien n'est réglé.
+/** @param {string} t @param {{style:string}} [p] */
+export const enHtml = (t, p = POLICE_BROUILLON) => htmlBrouillon(t, p);
 // une réponse avec un trou à remplir n'est pas « sûre » : on pose la question à la place
 const aTrou = (t) => /\[\s*(À|A) COMPL[ÉE]TER/i.test(String(t || ''));
 export async function enregistrerReponses(at, reponses) {

@@ -6,7 +6,7 @@
 // convertie en heure de Paris par le serveur), puis bandeau « Rangé : … » + Changer 8 s. Jamais d'Annuler après un rendez-vous
 // dicté : l'appli ne supprime pas un rendez-vous d'Outlook (Q5). Hors ligne : pas d'aperçu, la phrase part au retour du réseau.
 // Rendu pur (tests sans navigateur) ; les échanges passent par les outils de jour.js.
-import { esc, ic, pastille, doux } from './accueil.js?v=10';
+import { esc, ic, pastille, doux } from './accueil.js?v=12';
 import { creerDictee, entreeValide } from './micro.js?v=2';
 
 export const PAUSE_MS = 600;
@@ -15,7 +15,8 @@ const FIN_DITE = /[\s,.]*\bfini[.!]?\s*$/i; // ORA1 : « … fini » dit à la f
 export const sansFini = (t) => String(t || '').replace(FIN_DITE, '').trim();
 export const fuseauAppareil = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } };
 
-const GENRES = { tache: ['liste', 'Tâche'], rdv: ['agenda', 'Rendez-vous'], relance: ['attente', 'J’attends'], faite: ['ok', 'Je coche'], pour_claude: ['idee', 'Pour Claude'], inconnu: ['liste', 'Tâche'] };
+// C78 (09/12) : « idee » revient (critères de rangement du 03/11) : puce Idée, jamais « Un jour »
+const GENRES = { tache: ['liste', 'Tâche'], idee: ['idee', 'Idée'], rdv: ['agenda', 'Rendez-vous'], relance: ['attente', 'J’attends'], faite: ['ok', 'Je coche'], pour_claude: ['idee', 'Pour Claude'], inconnu: ['liste', 'Tâche'] };
 const majuscule = (t) => String(t || '').replace(/^./, (x) => x.toUpperCase());
 const heureLisible = (h) => { const [a, b] = String(h).split(':'); return `${Number(a)} h${b && b !== '00' ? ' ' + b : ''}`; };
 
@@ -46,9 +47,30 @@ export function feuilleAjouter() {
 /** Bandeau après l'écriture : ce qui a été rangé, en clair. */
 export function texteRange(r) {
   const x = r && Array.isArray(r.range) ? r.range[0] : null;
+  if (x && x.genre === 'idee') return `Rangé : idée « ${x.titre} »`; // C78 : on la revoit à la revue des idées (IDE1)
   if (!x || x.genre !== 'tache') return r && r.message ? r.message : 'C’est fait';
   const quand = x.date ? `, le ${x.date.slice(8, 10)}/${x.date.slice(5, 7)}` : ', un jour';
   return `Rangé : tâche « ${x.titre} »${quand}${x.dossier ? `, dossier ${x.dossier}` : ''}`;
+}
+
+/**
+ * Le bouton « Changer » du bandeau. Q4 : la fiche de la tâche rangée ; C78 : l'idée, en grand dans la revue (tâche, dossier,
+ * je la garde, plus utile ; public/idees.js) ; Q5 : rien sur un rendez-vous (null).
+ * @param {any} r réponse de « ajouter » @param {any} o outils de jour.js
+ */
+export function actionChanger(r, o) {
+  const range = r && Array.isArray(r.range) ? r.range : [];
+  const x = range.find((y) => y && y.genre === 'tache' && y.id);
+  const idee = range[0] && range[0].genre === 'idee' ? range[0] : null;
+  if (idee) {
+    return () => {
+      if (o.etat) o.etat.revueIdee = idee.notion_id ? { id: idee.notion_id, titre: idee.titre } : null;
+      globalThis.scrollTo?.(0, 0);
+      // page lue ou non : la demande ne reste jamais en attente (elle ouvrirait la revue plus tard, par surprise)
+      return Promise.resolve().then(() => o.charger('idees')).catch(() => {}).finally(() => { if (o.etat) o.etat.revueIdee = null; });
+    };
+  }
+  return x ? () => o.ouvrirFiche(x.id) : null;
 }
 
 /**
@@ -127,9 +149,7 @@ export function ouvrirAjouter(o) {
     fermer();
     if (r.horsligne) { o.toast('Pas de réseau : je le rangerai dès le retour du réseau'); return; }
     await o.charger();
-    const x = Array.isArray(r.range) ? r.range.find((y) => y && y.genre === 'tache' && y.id) : null;
-    // Q4 : Changer ouvre la fiche de la tâche rangée ; Q5 : rien à annuler sur un rendez-vous
-    o.toast(texteRange(r), x ? () => o.ouvrirFiche(x.id) : null, { duree: DUREE_RANGE, bouton: 'Changer' });
+    o.toast(texteRange(r), actionChanger(r, o), { duree: DUREE_RANGE, bouton: 'Changer' });
   };
   ok.onclick = valider;
   f.querySelector('.f-form').onsubmit = (e) => { e.preventDefault(); valider(); };

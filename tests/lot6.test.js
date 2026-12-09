@@ -129,13 +129,13 @@ test('R-U8 relecture : le bloc est repéré par sa classe, la police vient des r
   assert.ok(!/Gothic|12pt/.test(src), 'aucune police écrite dans le code du lot');
   assert.match(enHtml('a'), /^<div class="monqg-reponse"/);
   // une autre personne, une autre police : écrit et relu pareil ; sans police : la classe suffit
-  const autre = policeBrouillon('Ma Police (test) 11,5');
-  assert.equal(autre.style, "font-family:'Ma Police (test)',sans-serif;font-size:11.5pt");
+  const autre = policeBrouillon('Ma Police-test 11,5'); // C79 : parenthèses refusées dans le nom (lettres, chiffres, espaces, tirets)
+  assert.equal(autre.style, "font-family:'Ma Police-test',sans-serif;font-size:11.5pt");
   const re = blocRe(autre);
   assert.equal(re.exec(`<body><div style="${autre.style}">x<br>y</div><br></body>`)[2], 'x<br>y', 'ancien brouillon sans classe, reconnu par la police réglée (échappée)');
   assert.equal(blocRe(policeBrouillon('')).exec('<body><div class="monqg-reponse">z</div><br>')[2], 'z');
   assert.equal(blocRe(policeBrouillon('')).exec('<body><div style="font-size:12pt">z</div><br>'), null);
-  assert.deepEqual(policeBrouillon('x"><script> 12'), { famille: '', taille: '', style: '' }, 'police douteuse refusée');
+  assert.deepEqual(policeBrouillon('x"><script> 12', () => {}), { famille: '', taille: '', style: '' }, 'police douteuse refusée');
   assert.equal(texteReponse('<body><div class="monqg-reponse">a</div ><div>b</div><br>'), null, 'des blocs dans la réponse : refusé');
   // texte_avant : Franck a changé la réponse dans Outlook pendant qu'elle était ouverte à l'écran
   const m = await monde({ b1: { tache: 't1', titre: 'A' } }, [tache('t1')], { b1: brouillon('Bonjour,\n\nTexte changé dans Outlook.') });

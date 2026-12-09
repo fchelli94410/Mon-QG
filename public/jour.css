@@ -61,9 +61,6 @@ h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.15; font-weight: 800; lett
 .tuile:active { background: rgba(255, 255, 255, .28); }
 .tuile b { display: block; font-size: 36px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
 .tuile span { display: block; margin-top: 6px; font-size: 13px; font-weight: 600; opacity: .92; line-height: 1.2; }
-.resume .barre { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .25); margin: 14px 2px 8px; overflow: hidden; }
-.resume .barre i { display: block; height: 100%; background: #fff; border-radius: 4px; }
-.prog { margin: 0 2px; font-size: 15px; }
 
 /* Choix de la période (Programme) */
 .astuce { margin: 10px 2px 0; font-size: 14px; opacity: .9; }
@@ -78,9 +75,6 @@ h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.15; font-weight: 800; lett
 /* Les blocs : une carte par bloc */
 .bloc { margin-top: 16px; scroll-margin-top: 16px; background: var(--carte); border-radius: 20px; padding: 16px 16px 6px; box-shadow: var(--ombre); --c: var(--accent); --c-doux: var(--accent-doux); }
 .c-faire { --c: var(--accent); --c-doux: var(--accent-doux); }
-.c-rdv { --c: var(--bleu); --c-doux: var(--bleu-doux); }
-.c-dossiers { --c: var(--vert); --c-doux: var(--vert-doux); }
-.c-q { --c: var(--doux); --c-doux: var(--doux-fond); }
 .bloc-t { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--trait); }
 .compte { flex: none; min-width: 46px; height: 46px; padding: 0 10px; border-radius: 14px; display: grid; place-items: center; background: var(--c); color: #fff; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
 h2 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -.01em; }
@@ -240,16 +234,13 @@ h2 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -.01em; }
   .onglets button[aria-current="true"] { background: var(--accent-doux); }
   .ajouter { right: 48px; bottom: 40px; }
 }
-/* REL2 (refonte agenda, lot 1a) : lignes « Fait seul » avec Annuler, gros bouton pleine largeur */
-.liste-fs { list-style: none; margin: 0; padding: 0; }
-.fs { display: flex; flex-direction: column; gap: 6px; padding: 14px 0; border-bottom: 1px solid var(--trait); }
-.fs .t { font-size: 20px; }
-.fs .s { font-size: 17px; color: var(--doux); }
-.fs-annuler { margin-top: 6px; width: 100%; padding: 14px; border-radius: 12px; font-size: 20px; font-weight: 600; color: var(--accent); background: var(--accent-doux); }
 
 /* ---------- Accueil É1 (ECR1, ECR2) : 7 lignes au plus, crème et doux, très grand ----------
    Le texte suit la taille choisie dans l'iPhone (Dynamic Type, -apple-system-body) : base 22 pt = 1.294rem au cran normal.
-   Couleurs de la spec § 2 (contraste ≥ 6,5:1) ; pas d'onglets ni de bouton rond sur l'accueil : la ligne 7 est « Ajouter ». */
+   Couleurs de la spec § 2 (contraste ≥ 6,5:1) ; pas d'onglets ni de bouton rond sur l'accueil : la ligne 7 est « Ajouter ».
+   Lot 8 (ménage) : les lignes de l'ancien accueil (.a-l, .a-taches, .a-question, .a-liens…), « Fait seul » de l'écran provisoire
+   (.fs) et les liens du bas (.liens-bas) sont partis, plus aucun écran ne les dessine ; restent la barre du jour (.a-prog, .a-jauge,
+   lue par public/jour-plus.js) et les couleurs de body.v-jour. */
 /* seulement sur l'accueil : les autres pages gardent leurs tailles en px */
 html:has(body.v-jour) { background: #F6F5F1; font-size: 17px; }
 @supports (font: -apple-system-body) { html:has(body.v-jour) { font: -apple-system-body; } }
@@ -261,51 +252,10 @@ body.v-jour h1 { font-size: 1.647rem; font-weight: 700; letter-spacing: 0; }
 body.v-jour .sur:empty { display: none; }
 body.v-jour .ajouter { display: none; }
 @media (max-width: 1099px) { body.v-jour .onglets { display: none; } }
-.a-l { display: block; width: 100%; margin-top: .45rem; }
 .a-prog { margin: 0; }
-.a-rang { display: flex; align-items: center; gap: .7rem; margin-top: .3rem; }
-.a-rang .a-jauge { flex: 1; }
 .a-prog b { font-weight: 700; }
-.a-lien { flex: none; min-height: 56px; padding: 0 .7rem; border-radius: 14px; background: var(--accent-doux); color: var(--bleu); font-size: 1.176rem; font-weight: 600; }
 .a-jauge { height: 10px; border-radius: 5px; background: var(--trait); overflow: hidden; }
 .a-jauge i { display: block; height: 100%; background: var(--vert); border-radius: 5px; }
-.a-taches { background: var(--carte); border-radius: 16px; padding: 0 .6rem 0 0; }
-.a-taches .ligne { align-items: center; gap: .3rem; padding: .2rem 0; min-height: 56px; }
-.a-taches .rond { position: relative; width: 56px; height: 56px; margin: 0; border: 0; background: transparent; }
-.a-taches .rond::before { content: ""; position: absolute; inset: 11px; border-radius: 50%; border: 3px solid var(--rond); }
-.a-taches .r-mail::before, .a-taches .r-relance::before { border-color: var(--bleu); }
-.a-taches .r-echeance::before { border-color: var(--rouge); }
-.a-taches .ligne.cochee .rond { background: transparent; }
-.a-taches .ligne.cochee .rond::before { background: var(--vert); border-color: var(--vert); }
-.a-taches .corps { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.a-taches .t, .a-taches .s { display: inline; font-size: 1.294rem; margin: 0; white-space: normal; }
-.a-taches .t { font-weight: 600; }
-.a-taches .s { color: var(--doux); }
-.a-taches .genre { font-size: 1.294rem; font-weight: 700; letter-spacing: 0; text-transform: none; }
-.a-repere, .a-alerte { text-align: left; background: var(--carte); border-radius: 16px; padding: .45rem .8rem; min-height: 56px; }
-.a-c { display: block; font-size: 1.176rem; color: var(--doux); }
-.a-t, .a-alerte span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; }
-.a-alerte { background: #F1EBE4; color: var(--rouge); }
-.a-alerte .a-plus { font-weight: 400; font-size: 1.176rem; }
-.a-proche { padding: .45rem .8rem .6rem; }
-.a-rdv { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; width: 100%; text-align: left; }
-.a-proche .a-c, .a-proche .a-t { display: inline; font-size: 1.294rem; }
-.a-proche .a-c { color: var(--rouge); font-weight: 600; }
-.a-proche .a-c::after { content: " · "; }
-.a-aussi { display: block; width: 100%; min-height: 56px; margin-top: .4rem; border-radius: 14px; background: #E4EAF0; color: var(--bleu); font-size: 1.176rem; font-weight: 600; }
-.a-l.question.a-question { background: #E4EAF0; border-radius: 16px; padding: .45rem .8rem .6rem; }
-.a-qt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; width: 100%; text-align: left; font-weight: 600; }
-.a-question .choix { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-top: .4rem; }
-.a-question .choix button { min-height: 56px; border-radius: 14px; background: var(--carte); color: var(--texte); font-size: 1.294rem; font-weight: 600; }
-.a-question .choix button:first-child { background: var(--bleu); color: #fff; }
-.a-liens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; }
-.a-liens button { min-height: 56px; padding: .2rem .1rem; border-radius: 14px; background: var(--carte); color: var(--bleu); font-size: 1.176rem; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
-.a-ajouter { display: flex; align-items: center; justify-content: center; gap: .6rem; min-height: 64px; border-radius: 18px; background: var(--vert); color: #fff; font-size: 1.294rem; font-weight: 700; }
-.a-toutes li { font-size: 20px; color: var(--texte); padding: 8px 0; }
-/* « Tout voir » : liens du bas (Un jour, Idées, Fait seul), gros boutons pleine largeur */
-.liens-bas { display: grid; gap: 10px; margin-top: 18px; }
-.liens-bas .lien-bas { display: grid; place-items: center; min-height: 56px; color: var(--doux); font-size: 20px; text-decoration: underline; }
-.liens-bas button { min-height: 56px; border-radius: 14px; background: var(--carte); color: var(--accent); font-size: 20px; font-weight: 600; box-shadow: var(--ombre); }
 /* DOS2, DOS3 (É5) : dossiers en 3 groupes, une barre d'avancement par dossier (texte 20 px et plus, couleurs douces) */
 .dossiers .dossier { padding: 14px 0; border-bottom: 1px solid #ECEAE3; }
 .dossiers .dossier a { display: grid; gap: 6px; color: #3A3F45; text-decoration: none; }

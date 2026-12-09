@@ -123,6 +123,7 @@
 | `api/_orga_robots.js` | Robots de l’organisation et sources (MES4, DON1, 08/12) : état du tri, de la mémoire, du rangement de nuit et de l’étape « copie » de la sauvegarde (API GitHub), lu à chaque passage du tri (`robots:etat`) ; `tri:dernier` / `tri:nuit` notés ; « mails non lus depuis … » et « état des robots inconnu » pour l’accueil |
 | `api/_memoire_onedrive.js` | Synchro OneDrive de la mémoire et file des lignes refusées (sorti de `_souvenirs.js` le 04/12) |
 | `api/_tri_pieces.js` | Étape « pièces jointes » du tri des mails (sortie de `_tri.js` le 06/12) : collecte LMNP et FCI, Indésirables lus en même temps qu'« Immobilier », passage de la boîte noté après succès (COL15), adresse de rangement |
+| `api/_tri_secours.js` | Lecture des nouveaux mails par l'IA (MAI4, 09/12, sorti de `_tri.js`) : Gemini gratuit (modèles vérifiés, 404 mis de côté, pause après 429 partout), secours par Claude (robot `tri-claude.yml`, 1 fois par heure au plus, actions `tri-secours-liste` / `tri-secours-depot` de /api/home), alerte « À savoir » des mails pas lus depuis plus d'1 h (`tri:retard`) |
 | `api/_tri_collecte.js` | Tri des mails : clé de collecte, mails retenus tant que leurs pièces jointes ne sont pas rangées, résumé de la collecte (sorti de `_tri.js` le 04/12) |
 | `api/_outlookpc.js` | Ouvre un mail dans Outlook classique du PC (conversion de l'identifiant Graph en EntryID) |
 | `api/_outils_noms.js` | DOS5 : renomme les outils Claude avec le mot « dossier » (`mes_projets` → `mes_dossiers`, champ `projet` → `dans_dossier`), anciens noms acceptés jusqu’au réglage `ecran.finAliasOutils` |
@@ -137,6 +138,7 @@
 | `api/_coeur/ficheVue.js` | Lot 2 : vue « fiche » d’une tâche (É3) : dossier, heure, N’oublie pas, Monter / Descendre (TAC8) ; heure et changement de dossier repris de ligneInfos.js |
 | `api/_coeur/reponsesVue.js` | Lot 6 : vue « reponses » (écran Réponses prêtes) : brouillons Outlook liés à une tâche ouverte (même compte que l’accueil), texte de la réponse et mail reçu en bref ; « Modifier » réécrit seulement le texte dans le brouillon, « Pas de réponse » retire la ligne ; jamais d’envoi, jamais d’effacement |
 | `api/_coeur/faitSeulVue.js` | Lot 6 : vue « faitseul » (écran Fait tout seul) : ce que Mon QG a fait seul aujourd’hui et les 7 jours d’avant, rangé par jour, heure de Paris, preuves ; « Annuler » reste l’action annuler_fait_seul |
+| `api/_coeur/ideesRevue.js` | Lot 7 : revue des idées (IDE1, C76) : 4 choix (tâche dans « Un jour » avec l’id de la fiche Notion, dossier « À lancer », je la garde = rien d’écrit, plus utile = Archivé) ; écritures Notion par `_cascade.modifierItem` seulement, rien n’est supprimé |
 | `api/_coeur/ligneInfos.js` | Liste « À faire » façon Things : heure et nom du dossier de chaque ligne (noms tirés des fiches dossiers du cœur, sinon retenus par la page Dossiers ; jamais Notion à l’accueil) ; changement de dossier depuis la carte dépliée (cœur puis _cascade.modifierItem) |
 | `api/_coeur/raisons.js` | MES1 : raison facultative après Effacer, Abandonner, Reçu ou Fait (« non classé » sans appui), lignes qg_historique lues par _mesures.js |
 | `public/jour-plus.js` | Morceaux d’écran de jour.js : page Dossiers en 3 groupes avec barres, animations douces (ECR4), ligne de raisons (MES1), lien de la question (QUE6), « N’oublie pas » (ECR7) |
@@ -216,7 +218,7 @@
 | `public/agenda.js` | Lot 4 : écrans « Agenda » (semaine en bandeau, rendez-vous jour par jour) et « Une date » (la date en titre, ses rendez-vous, « À faire ce jour-là » cochable) ; toucher un rendez-vous déplie sa carte (heures, durée, lieu, Ouvrir dans Calendrier ou Outlook), sans aucune écriture |
 | `public/agenda.css` | Lot 4 : styles des écrans Agenda et « Une date » (filets fins façon Things 3 / Fantastical, tailles permises, sombre, contraste renforcé, texte agrandi) ; son `<link>` dans index.html est posé à l’intégration |
 | `public/fiche.js` | Lot 2 : fiche d’une tâche (É3), ouverte par « Modifier » de la carte dépliée : Quand, Heure, Dossier, N’oublie pas, Fait, Plus tard (date absolue), Effacer = Archivé avec Annuler 4 s, Monter / Descendre |
-| `public/pages-v4.css` | Lots 2 et 3 : styles des écrans Tout voir, Fiche, feuille Ajouter, J’attends et fiches d’attente / d’échéance (mêmes règles que v4.css : tailles permises, corail = retard seulement) |
+| `public/pages-v4.css` | Lots 2, 3, 5 et 8 : styles des écrans Tout voir, Fiche, feuille Ajouter, J’attends, fiches d’attente / d’échéance, Dossiers, question en grand, et l’ordinateur (lot 8 : deux colonnes dès 1 000 px, colonne de droite de l’accueil et des fiches) (mêmes règles que v4.css : tailles permises, corail = retard seulement) |
 | `public/attends.js` | Lot 3 : écran « J’attends » façon Things (une ligne fine par attente, carte dépliée : détail, liens, Reçu, relance, Plus attendu, Voir le détail) |
 | `public/attente.js` | Lot 3 : fiche d’une attente et d’une échéance (page entière, à droite dès 1 000 px) ; Reçu, Plus attendu, C’est réglé partent après « Annuler » 4 s ; Préparer / Ouvrir la relance ; Continuer une échéance |
 | `public/tout.js` | Lot 2 : écran « Tout voir » (sections, compteur égal à l’accès de l’accueil, Ailleurs, Parler avec Siri) ; lignes et carte dépliée comme l’accueil |
@@ -227,6 +229,10 @@
 | `public/faitseul.js` | Lot 6 : page « Fait tout seul » (coche verte, heure, Annuler par ligne, la carte dépliée montre la preuve) |
 | `public/asavoir.js` | Lot 6 : page « À savoir » (une ligne par information, Reconnecter Outlook si l’agenda ou les mails manquent, « J’ai tout vu », la question du jour au bout) |
 | `public/pages6.css` | Lot 6 : styles des pages Réponses prêtes, À savoir et Fait tout seul (style Things 3 / Mail iOS : lignes fines, tailles permises, contraste, sombre, texte agrandi, mouvement réduit) |
+| `public/pages7.js` | Lot 7 : pages Idées et Réglages rangées pour jour.js comme celles du lot 6 (titre, vue lue, rendu, squelette, gestes) |
+| `public/idees.js` | Lot 7 : page Idées (derrière un lien, ECR5) et revue une fois par mois : invitation, « Pas maintenant » 3 jours, une idée à la fois, 4 gros boutons, Annuler, proposition au bout de la journée (mémoire qg_idees) |
+| `public/reglages-ecran.js` | Lot 7 : page Réglages (ECR20) : apparence, contraste, taille, animations, « Annuler » 4/8/12 s (MES1), son à la validation ; mémoire qg_reglages, durée d’Annuler et petit son pour jour.js |
+| `public/pages7.css` | Lot 7 : styles des pages Idées et Réglages (gros boutons en segments, revue en grand ; contraste, sombre, texte agrandi, mouvement réduit), à lier dans index.html par l’intégrateur |
 | `public/v4.css` | Styles de l'accueil v4 (contraste, sombre, texte agrandi, mouvement réduit) |
 | `public/lmnp.css` | Styles de l'écran LMNP |
 | `public/lmnp-nuits.js` | Vue « Nuits » du LMNP, ouverte depuis « Chiffres » (point 19) : par bien, total de l'année (« au moins » si une source manque), 12 mois en tuiles (« ? » = pas encore couvert), alertes du calendrier, sources et réservations lues |
@@ -332,6 +338,7 @@
 | `.github/workflows/lmnp-point.yml` | Point des documents LMNP manquants, à la demande |
 | `.github/workflows/lmnp-pointage.yml` | Pointage bancaire, le 10 du mois |
 | `.github/workflows/mails-claude.yml` | Réponses de mails préparées par Claude, jamais d'envoi |
+| `.github/workflows/tri-claude.yml` | Secours du tri des mails (MAI4, 09/12) : Claude lit les nouveaux mails quand Gemini est saturé, lancé par Mon QG au plus 1 fois par heure ; même consigne et même JSON que Gemini, jamais d'envoi |
 | `.github/workflows/memoire.yml` | Mémoire totale et fermeture des attentes, chaque heure |
 | `.github/workflows/pieces.yml` | Fiches des pièces : chaque fichier suivi lu une fois dans son contenu (texte, OCR, Gemini), par lots, chaque nuit (05/12) ; puis empreintes (CON1), taux de fiches des 4 outils (COL2) et export mensuel dans OneDrive (CON2) (06/12) |
 | `.github/workflows/methode-franck.yml` | Recherche complète par Claude avec garde-fou des 100 sources |
@@ -383,10 +390,13 @@
 | `tests/lot5-dossiers.test.js` | Lot 5 : nombre de dossiers en cours (fiches du cœur, tirets ignorés, « ? » si illisible), 3 groupes et anneaux, fiche d’un dossier, Dossier fini, question en grand, plafonds et interdits |
 | `tests/lot2-fiche.test.js` | Lot 2 (B) : vue « fiche » et ses actions (Monter / Descendre, Plus tard, Effacer = Archivé, changer de dossier) |
 | `tests/lot2-ajouter.test.js` | Lot 2 (C) : actions « comprendre » (n’écrit rien) et « ajouter » (fuseau de l’appareil, dossier connu, rendez-vous dicté sans Annuler qui supprime) |
+| `tests/ajouter-idee.test.js` | C78 : le type Idée dans « Ajouter » (« Idée : X » sans IA, puce Idée, fiche « Idée » de Notion lue par la revue IDE1 ; « Claude » seul ne fait pas une demande pour Claude) |
 | `tests/lot2-plafonds.test.js` | Lot 2 (X-2) : plafonds de lignes des fichiers du lot et api/home.js inchangé |
 | `tests/ecrans-lot2.mjs` | Lot 2 au navigateur (hors npm test) : Tout voir, carte dépliée puis fiche, feuille Ajouter (cas D, E, F de TESTS-LOT2, sous-ensemble) |
 | `tests/ecrans-lot4.mjs` | Lot 4 au navigateur (hors npm test) : Agenda, carte d’un rendez-vous, « Une date » et sa case, semaine suivante, agenda illisible, Thaïlande, 200 %, sombre, contraste, ordinateur |
 | `tests/ecrans-lot3.mjs` | Lot 3 au navigateur (hors npm test) : J’attends, carte dépliée, fiches d’attente et d’échéance, envoi après « Annuler », ordinateur, erreur, Bangkok |
 | `tests/ecrans-lot5.mjs` | Lot 5 au navigateur (hors npm test) : accès Dossiers (n), page Dossiers, fiche d’un dossier (Fait, Annuler, Échap), Dossier fini, question en grand (sans jamais répondre à une vraie question) |
 | `tests/lot6.test.js` | Lot 6 : vues « reponses » et « faitseul », gestes Modifier et Pas de réponse (faux Outlook, jamais d’envoi), pages Réponses prêtes, Fait tout seul et À savoir, branchements et plafonds |
+| `tests/police-brouillon.test.js` | C79 (09/12, IND1) : police des brouillons Outlook lue dans config/organisation.json › police ; même HTML qu’avant avec le réglage « Nom 12 » (api/_direct.js, api/_ms.js), aucune police sans réglage, description de l’outil brouillon_mail |
+| `tests/ecrans-lot8.mjs` | Lot 8 au navigateur (hors npm test) : l’ordinateur (ECR19, C75) ; toutes les pages v4 à 1 440 × 900, 1 000 × 800 et 999 × 800, sans et avec fiche ouverte (tâche, attente, dossier, question), clair et sombre à 200 % : deux colonnes dès 1 000 px, rien ne se superpose, pas de défilement horizontal, une seule fiche à la fois, Échap et les deux « Retour » ferment la fiche ; captures dans %TEMP%ecrans-lot8 |
 | `tests/ecrans-lot6.mjs` | Lot 6 au navigateur (hors npm test) : Réponses prêtes (carte, Modifier, Pas de réponse et Annuler), Fait tout seul (Annuler), À savoir (J’ai tout vu, question au bout), téléphone et ordinateur |

@@ -1,0 +1,59 @@
+/* Mon QG — lot 7 de la refonte : pages Idées (revue du mois, public/idees.js) et Réglages (public/reglages-ecran.js).
+   Mêmes règles que v4.css, pages-v4.css et pages6.css : tout sous .a4 (body.v4), tailles permises seulement (16, 19, 22, 26,
+   30 pt = 0.941 → 1.765 rem), fond crème, bleu = actions, gros boutons pleine largeur (52 px au moins), rien de noir.
+   Contraste renforcé, sombre, texte agrandi et mouvement réduit suivent les variables de v4.css. */
+
+/* ---------- Réglages : un choix par carte, boutons en segments ---------- */
+.p7 .rg-carte { padding: 6px; }
+.p7 .rg-choix { display: grid; gap: 6px; }
+.p7 .rg-choix.n2 { grid-template-columns: 1fr 1fr; }
+.p7 .rg-choix.n3 { grid-template-columns: 1fr 1fr 1fr; }
+.p7 .rg-btn { min-height: 52px; padding: 6px 8px; border-radius: 13px; background: var(--pale); color: var(--texte); font-size: 1.118rem; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+.p7 .rg-btn[aria-pressed="true"] { background: var(--accent-fond); color: #fff; font-weight: 500; box-shadow: 0 2px 8px rgba(var(--calque), .25); }
+.p7 .rg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.p7 .rg-aide { margin: 0; padding: 8px 10px 6px; font-size: 0.941rem; line-height: 1.35; color: var(--gris); }
+.p7 .rg-defaut { display: flex; gap: 8px; margin: 22px 20px 0; width: calc(100% - 40px); font-size: 1.118rem; }
+.p7 .rg-defaut svg.i { width: 22px; height: 22px; }
+.p7 .rg-annonce, .p7 .annonce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:root.grand .p7 .rg-choix.n3, :root.grand .p7 .rg-choix.n2 { grid-template-columns: 1fr; }
+
+/* ---------- Idées : liste fine, invitation du mois ---------- */
+.id7-liste { list-style: none; margin: 0; padding: 0; }
+.id7 { position: relative; display: block; padding: 11px 16px 12px; }
+.id7 + .id7::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: .5px solid var(--filet); }
+.id7-t { display: block; font-size: 1.118rem; line-height: 1.3; color: var(--texte); overflow-wrap: anywhere; }
+.id7-s { display: block; margin-top: 2px; font-size: 0.941rem; color: var(--gris); }
+.p7 .id7-lien { margin-top: 18px; }
+.p7 .id7-propose { margin-top: 16px; padding: 16px; background: var(--bleu-pale); box-shadow: none; }
+.id7-q { margin: 0 0 14px; font-size: 1.118rem; line-height: 1.4; color: var(--texte); }
+.id7-q b { font-weight: 600; }
+.p7 .id7-deux { display: grid; gap: 6px; }
+.p7 .id7-deux .btn-texte { width: 100%; }
+
+/* ---------- Revue : une idée en grand, 4 gros boutons ---------- */
+.id7-revue { padding: 0 20px; }
+.id7-cpt { margin: 14px 0 8px; font-size: 0.941rem; color: var(--gris); }
+.p7 .id7-carte { margin: 0; padding: 18px 18px 16px; }
+.id7-genre { margin: 0 0 6px; font-size: 0.941rem; color: var(--gris); }
+.id7-titre { margin: 0; font: 600 1.529rem/1.25 var(--police-titre); color: var(--texte); overflow-wrap: anywhere; }
+.id7-titre:focus { outline: none; }
+.id7-detail { margin: 10px 0 0; font-size: 1.118rem; line-height: 1.4; color: var(--texte); overflow-wrap: anywhere; }
+.id7-age { margin: 10px 0 0; font-size: 0.941rem; color: var(--gris); }
+.id7-fiche { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 6px; color: var(--accent); font-size: 1.118rem; text-decoration: none; }
+.id7-fiche svg.i { width: 20px; height: 20px; }
+.id7-q2 { margin: 20px 0 10px; font-size: 1.118rem; font-weight: 600; color: var(--texte); }
+.p7 .id7-choix { display: grid; gap: 10px; }
+.p7 .id7-doux { min-height: 56px; border-radius: 16px; background: var(--surface); color: var(--accent); font-size: 1.294rem; text-align: center; box-shadow: 0 0 0 1px var(--filet); }
+.p7 .id7-stop { width: 100%; margin-top: 10px; font-size: 1.118rem; }
+.p7 .id7-fin { margin-top: 16px; }
+.p7 .id7-fin + .btn-large { margin-top: 16px; }
+
+/* ---------- Feuille « On revoit tes idées ? » (au bout de la journée) ---------- */
+.f4 .id7-feuille { padding: 12px 0 4px; }
+.f4 .id7-gros { display: block; width: 100%; min-height: 56px; margin-top: 10px; border-radius: 16px; background: var(--pale); color: var(--accent); font-size: 1.294rem; text-align: center; }
+.f4 .id7-gros.plein { background: var(--accent-fond); color: #fff; font-weight: 500; }
+
+/* appui visible, mouvement réduit */
+.p7 :is(.rg-btn, .id7-doux):active, .f4 .id7-gros:active { transform: scale(.97); }
+:root.reduit .p7 :is(.rg-btn, .id7-doux):active, :root.reduit .f4 .id7-gros:active { transform: none; }
+@media (prefers-reduced-motion: reduce) { .p7 :is(.rg-btn, .id7-doux):active, .f4 .id7-gros:active { transform: none; } }

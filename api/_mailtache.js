@@ -116,13 +116,15 @@ export async function tacheDuMail(m, action, limite = null) {
     ...(auto ? { groupe: 'auto:' + String(de.address).toLowerCase(), titre_groupe: (n) => titreGroupe(n, de, [ligne]) } : {}),
     source: 'tri', forcer: true
   });
-  if (r.raison === 'meme_source') return { deja: true, id: r.tache.id };
+  // MAI4 (M-1) : tâche déjà là (ex. « à vérifier » relu plus tard par l'IA) : l'échéance est quand même créée, une seule fois
+  // (source_id « echeance:outlook:<id> » : un 2e appel retrouve la même relance)
   let echeance = null;
   if (plan.echeance) {
     const e = await QG.k().creerRelance({ genre: 'echeance', objet: titre, contact: de.name || de.address || null, prochaine: plan.echeance,
       source_id: 'echeance:outlook:' + m.id, mail_lien: m.webLink || null, source: 'tri', forcer: true }).catch((er) => { console.warn('échéance du mail', er.message); return null; });
     echeance = e && e.relance ? e.relance.id : null;
   }
+  if (r.raison === 'meme_source') return { deja: true, id: r.tache.id, ...(echeance ? { echeance } : {}) };
   const copie = await copieNotionDuMail(m, action, plan.date).catch((e) => { console.warn('copie Notion du mail', e.message); return null; });
   if (copie && copie.id && r.action === 'cree') await QG.lierNotion('qg_taches', r.tache.id, copie.id);
   return { id: r.tache.id, ...(r.raison === 'groupe' ? { groupe: r.tache.nb_groupe } : {}), ...(echeance ? { echeance } : {}) };

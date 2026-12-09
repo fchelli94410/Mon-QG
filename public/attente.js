@@ -8,7 +8,7 @@
 // Reçu, Plus attendu et C'est réglé partent après le bandeau « Annuler » (4 s) : rien n'est envoyé si Annuler est touché ;
 // puis les raisons MES1. Reçu = action relance_reponse (recu() côté serveur, puis _cascade.changerRelance) ; jamais rien
 // d'effacé. Même page que la fiche d'une tâche (public/fiche.js) : téléphone = page entière, dès 1000 px = colonne de droite.
-import { esc, ic, pastille, dateLongue, doux } from './accueil.js?v=10';
+import { esc, ic, pastille, dateLongue, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=12';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 const utc = (j) => Date.UTC(Number(j.slice(0, 4)), Number(j.slice(5, 7)) - 1, Number(j.slice(8, 10)));
@@ -132,15 +132,16 @@ export function fermerAttente({ focus = true } = {}) {
   if (doux() && document.startViewTransition && sec.classList.contains('page')) document.startViewTransition(finir); else finir();
 }
 function echap(e) { if (e.key === 'Escape' && ouverte) { e.preventDefault(); fermerAttente(); } }
+inscrireFiche('attente', fermerAttente, () => ouverte && ouverte.li); // lot 8 : une seule fiche à la fois dans la colonne de droite
 
 /**
  * Ouvre la fiche de l'attente ou de l'échéance de la ligne li (J'attends, accueil, Tout voir).
  * @param {HTMLElement} li @param {any} o outils de jour.js (api, action, toast, charger, mail, sortir, revenir…)
  */
 export function ouvrirAttente(li, o) {
-  fermerAttente({ focus: false });
+  fermerFiches({ sauf: ['dossier'] }); // lot 8 : la fiche d'un dossier reste dessous
   const id = li.dataset.id;
-  const cote = typeof matchMedia === 'function' && matchMedia('(min-width: 1000px)').matches;
+  const cote = colonneDroite();
   const sec = document.createElement('section');
   sec.className = `a4 fiche4 attente-fiche ${cote ? 'cote' : 'page'}`;
   sec.setAttribute('role', 'dialog');

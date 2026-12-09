@@ -6,15 +6,24 @@
 const prudent = async (fn) => { try { return await fn(); } catch (e) { console.warn('copie Notion :', e.message); return null; } };
 const parisJour = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 
+// Création d'une fiche dans la base « Liste » (création seulement : toute modification passe par _cascade.js)
+async function creerFiche(type, t) {
+  const { notion, withRetry, config, toProperties } = await import('../_lib.js');
+  return prudent(async () => {
+    const props = toProperties({ title: t.titre, type, ...(t.date ? { date: { start: t.date } } : {}), ...(t.detail ? { detail: t.detail } : {}) });
+    return withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: config().dataSource }, properties: props }));
+  });
+}
+
+// C78 (09/12) : une idée dictée (« Idée : … ») devient une fiche « Idée » de la base « Liste », celle que lit la revue
+// des idées (IDE1, notion.js lireIdees). Renvoie la page créée ({ id, … }) ou null si Notion ne répond pas.
+export async function creerIdee(t) {
+  return t && t.titre ? creerFiche('Idée', { titre: t.titre, detail: t.detail || null }) : null;
+}
+
 export async function copierTache(t, quoi) {
-  if (t && quoi === 'creee' && !t.notion_id) {
-    // nouvelle tâche du nouvel écran ou de l'oral : créée aussi dans Notion (l'ancienne appli la voit)
-    const { notion, withRetry, config, toProperties } = await import('../_lib.js');
-    return prudent(async () => {
-      const props = toProperties({ title: t.titre, type: 'Tâche', ...(t.date ? { date: { start: t.date } } : {}), ...(t.detail ? { detail: t.detail } : {}) });
-      return withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: config().dataSource }, properties: props }));
-    });
-  }
+  // nouvelle tâche du nouvel écran ou de l'oral : créée aussi dans Notion (l'ancienne appli la voit)
+  if (t && quoi === 'creee' && !t.notion_id) return creerFiche('Tâche', t);
   if (!t || !t.notion_id) return null;
   const { modifierItem } = await import('../_cascade.js');
   const corps = quoi === 'faite' ? { archived: true, faitLe: parisJour() }

@@ -144,7 +144,10 @@ export function valeursUtilisateur(org = json('config/organisation.json')) {
   const net = (l) => [...new Set(l.map((x) => String(x || '').trim()).filter((x) => x.length >= 3))];
   const emp = org.empreintes || {};
   const ambigus = net(org.motsAmbigus || []);
-  const tous2 = net([...(org.societes || []), ...(org.lieux || []), ...(org.fournisseurs || []), ...biens, ...societes, ...contacts, ...sci]);
+  // C79 (09/12/2026) : la police des brouillons (« Nom 12 » → « Nom ») est aussi une valeur de l'utilisateur ; elle n'était
+  // pas cherchée (aucune famille ne lisait organisation.json › police), d'où les « … 12 » écrits en dur restés invisibles.
+  const police = String(org.police || '').replace(/\s+\d+(?:[.,]\d+)?\s*$/, '').trim();
+  const tous2 = net([...(org.societes || []), ...(org.lieux || []), ...(org.fournisseurs || []), ...biens, ...societes, ...contacts, ...sci, police]);
   return {
     1: { mots: net([org.prenom, org.nom, ...(org.personnes || [])]), empreintes: emp.personnes || [] },
     2: { mots: tous2.filter((m) => !ambigus.includes(m)), ambigus, empreintes: emp.societesLieux || [] },
@@ -356,6 +359,10 @@ test('IND1 : la recherche voit les cas difficiles et ignore commentaires, versio
   assert.deepEqual(familles('formulaires 2031, 2033 et 2035', v, 2033), [], 'numéros de formulaires DANS la fenêtre (année du jour 2033)');
   assert.deepEqual(familles(`'2032-01-01'`, v, 2033), [3], 'une vraie année dans la même fenêtre reste trouvée');
   assert.deepEqual(familles(`'${AN - 11}-01-01'`, v), [], 'année sortie de la fenêtre (vieillie) : plus cherchée');
+  if (org.police) {
+    const fam = String(org.police).replace(/\s+\d+(?:[.,]\d+)?\s*$/, '').trim();
+    assert.ok(familles(`const s = "font-family:'${fam}',sans-serif";`, v).includes(2), 'police des brouillons écrite en dur (C79)');
+  }
   assert.ok(familles(`m = 'x@${org.adresses.domaines[0]}'`, v).includes(4), 'adresse');
   assert.ok(familles(`/@${org.adresses.domaines[0].replace('.', '\\.')}$/`, v).includes(4), 'adresse dans une expression régulière');
   for (const amb of v[2].ambigus.filter((m) => m !== m.toLowerCase())) {

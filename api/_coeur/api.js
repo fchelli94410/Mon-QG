@@ -43,7 +43,9 @@ export const lecteurs = {
   projets: async () => (await import('./notion.js')).lireProjets(),
   idees: async () => (await import('./notion.js')).lireIdees(),
   ia: null, // tests : remplace l'appel au modèle qui comprend les phrases
+  nouvelleIdee: /** @type {(t: any) => Promise<any>} */ (async (t) => (await import('./miroir.js')).creerIdee(t)), // C78 : fiche « Idée » de Notion (faux Notion dans les tests)
   rdv: undefined, cascade: /** @type {null | ((id: string, body: any) => Promise<any>)} */ (null), // tests : faux Graph de poserRendezVous (lot 2), faux _cascade.modifierItem (changement de dossier)
+  fiche: /** @type {null | ((id: string) => Promise<any>)} */ (null), // tests : fiche Notion relue avant la revue des idées (lot 7)
   outlook: /** @type {null | (() => Promise<any>)} */ (null) // tests : faux Outlook des réponses prêtes (lot 6 : lecture et réécriture du brouillon, jamais d'envoi)
 };
 
@@ -228,6 +230,7 @@ export const remettreTriAZero = () => { dernierTri = 0; };
 export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const auj = jourParis();
   const synchro = vue === 'jour' && params.attendre ? synchroSiBesoin(c, { attendre: params.attendre }) : null;
+  if (vue === 'reglages') return { aujourdhui: auj }; // lot 7 (ECR20) : la page Réglages lit seulement l'appareil (qg_reglages)
   // DON1 (D3, 08/12) : base illisible = « je n'arrive pas à lire tes données » (écran entier), jamais une liste vide
   const d = await donnees(c).catch((e) => { throw Object.assign(new Error('Je n’arrive pas à lire tes données. Réessaie dans un moment.'), { manque: [{ source: 'D3', texte: 'Je n’arrive pas à lire tes données.' }], cause: e }); });
   // lot 2 : Tout voir (toutVue.js) et fiche d'une tâche (ficheVue.js), sans la file des questions
@@ -335,7 +338,8 @@ async function etatSources(c, maintenant = Date.now()) {
   const [tri, rob] = await Promise.all([c.base.etats('tri:').catch(() => null), c.base.etats('robots:').catch(() => null)]);
   const r = rob ? R.lectureRobots(rob.etat || null, maintenant) : { alertes: [], manque: { source: 'D6', texte: 'État des robots inconnu : à faire vérifier par Claude.' } };
   const m = tri ? R.manqueMails(tri.dernier || null, maintenant) : { source: 'D1', texte: 'Mails non lus : état du tri illisible. Rien n’est fermé ni créé depuis les mails.' };
-  return { alertes: r.alertes, manque: [m, r.manque].filter(Boolean) };
+  const retard = tri ? (await import('../_tri_secours.js')).alerteRetard(tri.retard || null, maintenant) : null; // MAI4 : mails pas lus par l'IA depuis plus d'1 h
+  return { alertes: r.alertes, manque: [m, retard, r.manque].filter(Boolean) };
 }
 
 // Une action venue de l'écran. Renvoie toujours { ok, message } en mots simples.
@@ -524,6 +528,8 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
     // lot 6 : Réponses prêtes. « Modifier » réécrit le texte dans le brouillon Outlook (jamais d'envoi) ; « Pas de réponse » la retire de la liste
     case 'reponse_modifier': return (await import('./reponsesVue.js')).modifierReponse(c, String(a.id || ''), String(a.texte || ''), { outlook: lecteurs.outlook, avant: typeof a.texte_avant === 'string' ? a.texte_avant : undefined });
     case 'reponse_pas': return (await import('./reponsesVue.js')).pasDeReponse(c, String(a.id || ''), { annuler: !!a.annuler });
+    // lot 7 (IDE1, C76) : revue des idées ; écritures Notion par _cascade.modifierItem seulement (api/_coeur/ideesRevue.js)
+    case 'idee_decider': return (await import('./ideesRevue.js')).deciderIdee(c, a, { modifier: lecteurs.cascade, lire: lecteurs.fiche });
     default: return { ok: false, message: 'Action inconnue' };
   }
 }
@@ -598,6 +604,7 @@ async function ajouter(c, texte, auj, { comprendreAvec, fuseau = null } = {}) {
   for (const a of actions) {
     if (a.genre === 'rdv') { const r = await C.rdvDicte(c, a, { fuseau, deps: lecteurs.rdv, copier: copierTache }); dits.push(r.message); if (r.range) range.push(r.range); if (r.question) question = true; }
     else if (a.genre === 'deplacer_rdv') dits.push(await deplacerRdv(a, auj));
+    else if (a.genre === 'idee') { const r = await C.ideeDictee(c, a, { idees: lecteurs.idees, creer: lecteurs.nouvelleIdee, copier: copierTache }); dits.push(r.message); if (r.range) range.push(r.range); if (r.question) question = true; } // C78
     else if (a.genre === 'tache') {
       const r = await c.creerTache({ titre: a.titre.replace(/^./, (x) => x.toUpperCase()), date: a.date, detail: a.detail, source: 'oral', ...(dossier ? { dossier_id: dossier.id } : {}) });
       if (r.action === 'cree') range.push({ genre: 'tache', titre: r.tache.titre, date: r.tache.date || null, id: r.tache.id, dossier: dossier && dossier.nom });
