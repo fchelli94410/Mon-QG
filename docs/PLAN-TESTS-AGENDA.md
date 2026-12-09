@@ -7,6 +7,7 @@
 | 0.3 | 07/12/2026 | corrections de la contre-relecture de la v0.2 | v0.2 | v1.0 |
 | 1.0 | 07/12/2026 | **validé par Franck le 07/12/2026** (« Validé »), calendrier et DC03 compris ; figé | v0.3 | v1.1 |
 | 1.1 | 08/12/2026 | corrections de DC07 (cahier v1.5, validée par Franck le 08/12/2026) : encadré « Corrections DC07 » ci-dessous et lignes marquées « (DC07) » ; les tests des 7 exigences nouvelles (ECR15 à ECR20, AGE5) sont dans le cahier et la matrice, et s'écrivent avec chaque lot de `docs/PLAN-V4-AGENDA.md` | v1.0 | — |
+| 1.2 | 09/12/2026 | DC09 et DC10 (cahier v1.7) : § 4.4, un test pour chacune des 16 exigences nouvelles (ECR21 à ECR29, TAC11 à TAC13, AGE6 à AGE9) ; aucun autre test ne change | v1.1 | — |
 
 Cadre : `docs/CAHIER-DES-CHARGES-AGENDA.md` v1.1 (80 exigences, DC01 et DC02), `docs/SPECIFICATIONS-AGENDA.md` v1.1,
 `docs/SPECIFICATIONS-TECHNIQUES-AGENDA.md` v1.1, `docs/CADRAGE-AGENDA.md` v1.0, tous validés par Franck le 07/12/2026.
@@ -213,6 +214,32 @@ Colonnes : **N°** · **Test** (fichier proposé : ce qu'il vérifie, avec le ch
 qui commencent par un numéro d'exigence ont été extraites par `grep` puis comparées aux numéros du cahier § 4.0 à
 § 4.15 (W exclus). Résultat : **80 lignes, 80 numéros distincts, 0 manquant, 0 en double, 0 en trop** (19 au lot 1a,
 14 au lot 1b, 47 dans le reste). Commande au § 6.
+
+### 4.4 DC09 et DC10 (09/12/2026) : Résumé, 8 jours glissants, préparation des rendez-vous
+
+Fichiers nouveaux (à écrire avec le lot de la vue, après les lots 5 et 6) : `tests/resume.test.js`, `tests/huit-jours.test.js`,
+`tests/fiche-claude.test.js`, `tests/rdv-preparation.test.js` (faux Notion, faux cœur, faux Graph, aucune vraie donnée) et
+`tests/ecrans-8jours.mjs` (navigateur, Playwright : 1 903 × 1 000 et 1 269 × 900 sur l'ordinateur ; 390 × 844 pour le
+téléphone, après validation de sa maquette). Critères chiffrés : ceux du cahier, ligne par ligne.
+
+| N° | Test | Type | Existant ou à écrire |
+|---|---|---|---|
+| ECR21 | `tests/resume.test.js` : jeu inventé de tâches, relances, échéances, rendez-vous et brouillons sur une année → **20 nombres** (5 genres × aujourd'hui, 7 jours, mois, année) justes ; D1, D3, D4, D6 coupés tour à tour → « ? », **0 faux zéro** ; `tests/ecrans-8jours.mjs` : chaque onglet du Résumé a son chiffre et ouvre sa page | U + E | à écrire |
+| ECR22 | `tests/huit-jours.test.js` : 8 colonnes de J à J+7 au jour de Paris (téléphone à l'heure de Thaïlande compris) ; 5 jours de test comparés à `ma_journee` : **100 %** des éléments, **0** dans un autre jour ; navigateur : tête du jour et « + Ajouter une carte » visibles après 30 cartes défilées ; points = jour affiché | U + E | à écrire |
+| ECR23 | `tests/ecrans-8jours.mjs` : **6 gestes** (souris et toucher × même jour, autre jour, retour à sa place) → 6 bons ; Monter, Descendre, « Déplacer à… » donnent les mêmes résultats (3 cas) ; balayage commencé sur une carte = défilement (2 cas) ; **0** fusion ; un rendez-vous ne se soulève pas | E | à écrire |
+| ECR24 | même fichier : cocher, décocher, Annuler (3 cas) → la carte **ne change pas de place**, rond vert et texte grisé, nombre du jour juste après chaque geste | E | à écrire |
+| ECR25 | `tests/huit-jours.test.js` : zone « Corbeille » et zone « Archiver » × tâche et relance → **Archivé 4 fois sur 4** par `api/_cascade.js` ; lecture du code : **0** mise à la corbeille Notion, **0** DELETE ; Annuler remet la carte ; navigateur : la bande apparaît sans rien pousser | U + E | à écrire |
+| ECR26 | `tests/ecrans-8jours.mjs` : 3 cartes tapées d'affilée dans J+3 (Entrée × 3) → **3 cartes datées J+3**, dans l'ordre, sans changer de page ; Échap ferme ; écriture refusée (faux serveur) → texte gardé dans la saisie | E | à écrire |
+| ECR27 | `tests/fiche-claude.test.js` : **10 fiches** de test (mail, dossier, documents, inventaire périmé, rien trouvé) → 100 % des informations avec leur source, **0 rubrique vide** affichée, inventaire périmé dit (DON2) ; recette : 10 vraies fiches relues avec Franck, **≤ 1** information fausse | U + E + R | à écrire |
+| ECR28 | `tests/ecrans-8jours.mjs` (Chromium, processeur ralenti 4 fois) : pendant un glisser et un passage de jour, **0 image de plus de 50 ms** (Long Animation Frames), carte à 1 image (16 ms) du pointeur, résultat d'un geste à l'écran en **≤ 100 ms** ; lecture du CSS : `scroll-snap` sur les jours ; recette : Franck juge « aussi fluide que Trello » sur l'iPhone et le PC | E + R | à écrire |
+| ECR29 | même fichier, test de style sur le Résumé et les 8 jours : **0** carte avec plus d'une ligne de détail, **0** noir pur, **0** bordure de plus de 1 px, couleurs d'accent seulement celles d'ECR4 ; contrastes d'ECR15 ; recette : « réussi » signé par Franck (ECR14) | E + R | à écrire |
+| TAC11 | `tests/huit-jours.test.js` : carte posée dans un autre jour → **3 cas** (tâche, relance, échéance) : date enregistrée par `api/_cascade.js` et la même dans `ma_journee` ; date limite d'une échéance inchangée ; Annuler → ancienne date ; lecture du code : **0** écriture de date hors `_cascade.js` | U | à écrire |
+| TAC12 | `tests/orga-liste-ordre.test.js` : carte placée à la main puis **3 cas** (carte nouvelle, passage d'un robot, nouvel appel de `ma_journee`) → place gardée 3 fois sur 3, même ordre à l'écran et pour Claude ; un jour futur (J+2) garde aussi son ordre | U | à écrire |
+| TAC13 | même fichier : **6 cas** (heures, priorités haute / normale / basse, durées, retard, estimation absente → règle de TAC8) → 6 bons ; le rangement d'une phrase écrit priorité et durée, ou « non estimée » | U | à écrire |
+| AGE6 | `tests/rdv-preparation.test.js` (faux Graph) : **5 rendez-vous** des 8 jours → bloc « Préparé par Claude » à la fin des notes, 4 rubriques au plus, chacune avec sa source ; rendez-vous hors des 8 jours : rien ; Outlook injoignable : rien d'écrit, « agenda pas lu » ; essai réel (recette) : le bloc se lit dans Outlook du PC et dans Calendrier de l'iPhone | U + R | à écrire |
+| AGE7 | même fichier : **6 cas** (notes vides, texte de Franck en texte ou en HTML, bloc déjà là, bloc changé par Franck, rendez-vous avec invités, deux passages de suite) → texte de Franck **identique à l'octet près**, **0** écriture avec invités, **1** seul bloc ; lecture du code : **0** DELETE sur un rendez-vous | U | à écrire |
+| AGE8 | même fichier : **5 rendez-vous** sans aucune source → **0 bloc** ; 10 informations écrites → 10 retrouvées dans leur source (faux mails, faux documents) ; recette : 10 vrais blocs relus, **≤ 1** erreur | U + R | à écrire |
+| AGE9 | même fichier : **3 cas** (adresse trouvée, lieu sans adresse, pas de lieu) → lien d'itinéraire seulement avec une adresse ; **0** durée écrite ; lecture du code : **0** appel à un service d'itinéraire payant | U | à écrire |
 
 ## 5. Scénario de recette sur les vraies données (étape 8)
 
