@@ -1,6 +1,7 @@
 // Mon QG — DC09 (ECR27, ECR38 à ECR41 ; spec É10 « Fiche ») : la fiche d'une carte des 8 jours, à droite, déjà remplie par
-// Claude (GET ?op=coeur&vue=fiche8&id=…). Chaque rubrique montre sa source dessous ; aucune rubrique vide. « Ton mot » (ECR40)
-// est gardé tel quel (action « mot »). Boutons : Ouvrir le mail, Archiver (rien n'est supprimé). Échap ou × ferme.
+// Claude (GET ?op=coeur&vue=fiche8&id=…). Aucune rubrique vide ; les sources se lisent toutes sous le lien « Sources » en bas (C97). « Ton mot » (ECR40)
+// est gardé tel quel (action « mot »). Boutons : Déplacer à… (ECR35), Ouvrir le mail, Archiver (rien n'est supprimé ; jamais pour une carte faite
+// ni une échéance due). Échap ou × ferme.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const lignes = (t) => esc(t).replace(/\n/g, '<br>');
 
@@ -18,7 +19,7 @@ export function pageFiche8(f) {
     + `<section class="h8-rub h8-mot"><h3>Ton mot</h3><textarea rows="3" data-mot aria-label="Ton mot" placeholder="Une note à toi, gardée telle quelle">${esc(mot)}</textarea></section>`
     + (f.due || f.faite ? '' : `<section class="h8-rub h8-deplacer"><h3>Déplacer à…</h3><input type="date" data-jour min="${esc(f.aujourdhui)}" value="${esc(f.date && f.date >= f.aujourdhui ? f.date : f.aujourdhui)}" aria-label="Nouveau jour"><button class="h8-f-b" data-deplacer>Déplacer</button></section>`) // ECR35, C97 : plus de « À demain »
     + `<div class="h8-f-boutons">${f.mail ? `<button class="h8-f-b" data-mail="${esc(f.mail)}">Ouvrir le mail</button>` : ''}`
-    + `${f.due ? '' : '<button class="h8-f-b doux" data-archiver>Archiver</button>'}</div>`
+    + `${f.due || f.faite ? '' : '<button class="h8-f-b doux" data-archiver>Archiver</button>'}</div>`
     + (sources ? `<details class="h8-sources"><summary>Sources</summary><ul>${sources}</ul></details>` : '');
 }
 

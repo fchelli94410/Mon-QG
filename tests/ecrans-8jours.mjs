@@ -103,9 +103,9 @@ for (const vue of [{ width: 1903, height: 1000 }, { width: 1269, height: 900 }])
   verifier(await pg.locator('.h8-carte[data-id="t1"].faite').count() === 1, `${L} ECR24 : la carte cochée reste, barrée`);
   verifier((await monde.base.un('qg_taches', 'id', 't1')).statut === 'faite', `${L} ECR24 : faite dans le cœur`);
   // TAC11 : glisser t4 (demain) vers J+3
-  const cible = ajouterJours(auj, 3);
+  const cible = ajouterJours(auj, 2);
+  await pg.locator(`.h8-col[data-jour="${cible}"]`).scrollIntoViewIfNeeded(); await pg.waitForTimeout(400);
   const de = await pg.locator('.h8-carte[data-id="t4"]').boundingBox();
-  await pg.locator(`.h8-col[data-jour="${cible}"]`).scrollIntoViewIfNeeded();
   const vers = await pg.locator(`.h8-col[data-jour="${cible}"] .h8-cartes`).boundingBox();
   await pg.mouse.move(de.x + 30, de.y + 15); await pg.mouse.down(); await pg.mouse.move(de.x + 50, de.y + 30, { steps: 3 });
   await pg.mouse.move(vers.x + 40, vers.y + 10, { steps: 12 }); await pg.mouse.up(); await pg.waitForTimeout(900);

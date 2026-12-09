@@ -5,7 +5,7 @@
 // desarchiver, ajouter avec jour) : le cœur, puis Notion par api/_cascade.js. Gestes : public/huit-glisser.js ; fiche : public/huit-fiche.js.
 // Test : tests/huit-ecran.test.js (rendus sans navigateur), tests/ecrans-8jours.mjs (navigateur).
 import { brancherGlisser } from './huit-glisser.js?v=1';
-import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=1';
+import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=2';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chiffre = (n) => (n == null ? '?' : String(n));
@@ -146,13 +146,17 @@ function ouvrir(li) {
 // ECR24 : cocher ne fait pas disparaître la carte : elle reste à sa place, cochée ; un 2e clic la remet à faire
 async function cocher(li) {
   const id = li.dataset.id, genre = li.dataset.genre, faite = li.classList.contains('faite');
+  if (li.dataset.envoi) return; // relecture DC09 (6) : un seul envoi à la fois par carte
+  if (faite && genre !== 'tache' && genre !== 'mail') { o.toast('Déjà reçue : c’est fait'); return; } // C97 : une relance ou échéance réglée ne se décoche pas
+  li.dataset.envoi = '1';
   li.classList.toggle('faite', !faite);
   li.querySelector('[data-cocher]').setAttribute('aria-pressed', String(!faite));
   if (!faite && o.sonFait) o.sonFait();
   const corps = genre === 'tache' || genre === 'mail' ? { action: faite ? 'annuler' : 'faite', id }
-    : faite ? { action: 'desarchiver', id } : { action: 'relance_reponse', id };
-  const r = await o.action(corps, null);
+    : { action: 'relance_reponse', id };
+  const r = await o.action(corps, null).finally(() => { delete li.dataset.envoi; });
   if (!r || r.ok === false) { li.classList.toggle('faite', faite); return; }
+  li.dataset.glisse = faite ? '1' : '0'; // une carte faite ne se glisse pas
   majNombres();
 }
 function majNombres() {

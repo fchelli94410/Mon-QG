@@ -67,10 +67,10 @@ body.pc8 :focus-visible { outline: 0.15rem solid var(--h8-bleu); outline-offset:
 .h8-d { font-size: 1rem; color: var(--h8-gris); margin-top: 0.1rem; }
 .h8-carte.retard .h8-d { color: var(--h8-rouge); font-weight: 600; }
 .h8-carte.faite .h8-t, .h8-carte.faite .h8-d { color: #6B6A64; text-decoration: line-through; text-decoration-color: #8A8880; font-weight: 400; }
-.h8-sorte { display: inline-block; font-size: 0.85rem; color: var(--h8-gris); margin-bottom: 0.1rem; }
+.h8-sorte { display: inline-block; font-size: 1rem; color: var(--h8-gris); margin-bottom: 0.1rem; }
 .h8-sorte.h8-echeance { color: var(--h8-ambre); }
 .h8-sorte.h8-rdv, .h8-sorte.h8-mail { color: var(--h8-bleu); }
-.h8-prio { color: #B5651D; font-size: 0.7rem; vertical-align: 0.2em; margin-right: 0.3rem; }
+.h8-prio { color: #B5651D; font-size: 1rem; vertical-align: 0.2em; margin-right: 0.3rem; }
 .h8-rond { flex: none; width: 1.75rem; height: 1.75rem; margin-top: 0.05rem; padding: 0; border-radius: 50%; border: 0.1rem solid #6A6A63; background: #FFFFFF; display: grid; place-items: center; cursor: pointer; transition: background var(--h8-d), border-color var(--h8-d); }
 .h8-rond svg { width: 1.4rem; height: 1.4rem; fill: none; }
 .h8-rond circle { stroke: none; }
@@ -98,7 +98,7 @@ body.h8-glisse .h8-archive { display: block; }
 .h8-f-tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; }
 .h8-f-tete h2 { font-size: 1.4rem; font-weight: 600; line-height: 1.3; }
 .h8-f-x { border: 0; background: transparent; font-size: 1.8rem; line-height: 1; color: var(--h8-gris); cursor: pointer; padding: 0 0.3rem; }
-.h8-f-claude { color: var(--h8-bleu); font-size: 0.95rem; margin: 0.25rem 0 0.9rem; }
+.h8-f-claude { color: var(--h8-bleu); font-size: 1rem; margin: 0.25rem 0 0.9rem; }
 .h8-rub { padding: 0.9rem 0 1rem; border-top: 1px solid #EEECE6; } /* C97 : blocs aérés (≥ 16 px), texte de base 19 pt (ECR15), jamais d italique */
 .h8-rub p { font-size: 19pt; line-height: 1.35; font-style: normal; }
 .h8-rub h3 { font-size: 1.05rem; font-weight: 600; color: var(--h8-texte); margin-bottom: 0.15rem; }

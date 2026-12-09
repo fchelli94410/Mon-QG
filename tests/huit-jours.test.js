@@ -163,3 +163,45 @@ test('ECR23, ECR28, ECR29, ECR30, ECR31, ECR32, ECR34, ECR36, ECR41, ECR42, TAC1
   assert.match(rg, /protegee/, 'TAC15 : échéance due jamais sortie des 3 premières');
   assert.equal((rg.match(/export function trierListe/g) || []).length, 1, 'TAC16 : une seule règle de tri, Programme et Mois compris');
 });
+
+test('Relecture DC09 (GRAVE 1, E3) : une échéance de demain, affichée aujourd’hui, posée aujourd’hui ou demain ne change jamais de date', async () => {
+  const { c, base } = monde();
+  base.tables.qg_relances.push({ id: 'e-demain', statut: 'ouverte', genre: 'echeance', objet: 'Butoir inventé', prochaine: J(1) });
+  await api.agir({ action: 'glisser', id: 'e-demain', jour: AUJ, ids: ['e-demain', 't-auj'] }, c);
+  assert.equal(base.tables.qg_relances.find((r) => r.id === 'e-demain').prochaine, J(1), 'réordonnée dans « aujourd’hui » : date limite inchangée');
+  await api.agir({ action: 'glisser', id: 'e-demain', jour: J(1), ids: ['e-demain'] }, c);
+  assert.equal(base.tables.qg_relances.find((r) => r.id === 'e-demain').prochaine, J(1), 'posée sur demain : rien');
+  const t = await api.agir({ action: 'glisser', id: 't-retard', jour: AUJ, ids: ['t-retard'] }, c);
+  assert.equal(base.tables.qg_taches.find((x) => x.id === 't-retard').date, J(-1), 'tâche en retard réordonnée aujourd’hui : sa date ne bouge pas');
+  assert.equal(t.message, '');
+});
+
+test('Relecture DC09 (2, 4, 11) : une carte faite ne se glisse ni ne s’archive ; une échéance due ne s’archive pas', async () => {
+  const { c } = monde();
+  assert.equal((await api.agir({ action: 'glisser', id: 't-faite', jour: J(2) }, c)).ok, false);
+  assert.equal((await api.agir({ action: 'archiver', id: 't-faite' }, c)).ok, false);
+  assert.equal((await api.agir({ action: 'archiver', id: 'e-due' }, c)).ok, false);
+  const v = await vue(c, 'huit');
+  assert.equal(v.jours[0].cartes.find((x) => x.id === 't-faite').glissable, false);
+});
+
+test('Relecture DC09 (3, TAC12) : chaque glisser réécrit toutes les places du jour ; C, D, A, B reste C, D, A, B après relecture', async () => {
+  const base = baseMemoire({ qg_taches: ['A', 'B', 'C', 'D'].map((x, i) => ({ id: x, statut: 'ouverte', titre: x, date: J(2), cree_le: `2026-12-0${i + 1}T00:00:00Z` })), qg_relances: [], qg_historique: [] });
+  const c = coeur({ base, qui: 'test' });
+  await api.agir({ action: 'glisser', id: 'C', jour: J(2), ids: ['C', 'A', 'B', 'D'] }, c);
+  await api.agir({ action: 'glisser', id: 'D', jour: J(2), ids: ['C', 'D', 'A', 'B'] }, c);
+  const v = await vue(c, 'huit');
+  assert.deepEqual(v.jours[2].cartes.map((x) => x.id), ['C', 'D', 'A', 'B']);
+});
+
+test('C97 (5) : une relance reçue ne se « désarchive » pas (dominos déjà joués) ; seule une relance archivée se remet', async () => {
+  const { c, base } = monde();
+  await api.agir({ action: 'relance_reponse', id: 'r-1' }, c);
+  const r = await api.agir({ action: 'desarchiver', id: 'r-1' }, c);
+  assert.equal(r.ok, false);
+  assert.notEqual(base.tables.qg_relances.find((x) => x.id === 'r-1').statut, 'ouverte');
+  const h = fs.readFileSync(new URL('../public/huit.js', import.meta.url), 'utf8');
+  assert.match(h, /dataset\.envoi/, '(6) un seul envoi à la fois');
+  const css = fs.readFileSync(new URL('../public/huit.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /font-size: 0\.\d+rem/, '(7) rien sous 16 px');
+});

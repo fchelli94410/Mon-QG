@@ -47,7 +47,7 @@ function carteDe(l, j, auj, { faite = false, reponse = false } = {}) {
           : l.heure ? hhmm(l.heure) : (l.dossier || '');
   const due = l.genre === 'echeance' && !!l.echeance_le && l.echeance_le <= auj;
   return { id: l.id, genre, titre: l.titre, detail, retard, faite, ordre: l.ordre ?? null, heure: l.heure || null, priorite: l.priorite || null, duree_min: l.duree_min ?? null,
-    date: l.genre === 'tache' ? (l.date || null) : (l.prochaine || null), mail: l.mail || null, glissable: !due, echeance_le: l.echeance_le || null, cree_le: l.cree_le || null, jour: j };
+    date: l.genre === 'tache' ? (l.date || null) : (l.prochaine || null), mail: l.mail || null, glissable: !due && !faite, echeance_le: l.echeance_le || null, cree_le: l.cree_le || null, jour: j };
 }
 // Une tâche ou relance (ouverte ou faite) mise au format des lignes de maJournee pour le jour j (même règle de tri).
 function ligneTache(t, j) {
@@ -181,6 +181,21 @@ export async function vueHuit(c, d, auj, { rdv, sources, q, idees = null }) {
   };
 }
 
+// Le jour où une carte est affichée : tâche en retard ou du jour = aujourd'hui ; relance due = aujourd'hui ; échéance due demain = aujourd'hui (E3).
+export function colonneDe(t, r, auj) {
+  if (t) return !t.date || t.date <= auj ? auj : t.date;
+  const borne = r.genre === 'echeance' ? ajouterJours(auj, 1) : auj;
+  return r.prochaine && r.prochaine <= borne ? auj : r.prochaine;
+}
+async function placerTout(c, ids, jour) {
+  for (const [i, x] of ids.entries()) {
+    const tt = await c.base.un('qg_taches', 'id', x).catch(() => null);
+    if (tt) { if (tt.ordre !== codeOrdre(jour, i)) await c.ordonnerTache(x, codeOrdre(jour, i)); continue; }
+    const rr = await c.base.un('qg_relances', 'id', x).catch(() => null);
+    if (rr) await placerRelance(c.base, x, codeOrdre(jour, i));
+  }
+}
+
 /**
  * Écritures des 8 jours (TAC11, TAC12, ECR25). Le cœur, puis Notion par miroir.js (api/_cascade.js).
  * - glisser { id, jour, ids? } : nouvelle date si le jour change (tâche : deplacerTache ; relance ou échéance future :
@@ -198,18 +213,22 @@ export async function agirHuit(c, a, auj) {
     const jour = String(a.jour || '');
     if (!JOUR_OK.test(jour) || jour < auj) return { ok: false, message: 'Jour refusé' };
     if (r && r.genre === 'echeance' && r.prochaine && r.prochaine <= auj) return { ok: false, message: 'Une échéance due ou en retard reste en tête : elle ne se déplace pas' }; // GAR2, ECR37
+    if (t ? t.statut !== 'ouverte' : r.statut !== 'ouverte') return { ok: false, message: 'Une carte faite ne se déplace pas' };
     const dateAvant = t ? t.date : r.prochaine;
-    const change = t ? (t.date || '') !== jour && !(jour === auj && t.date && t.date <= auj) : r.prochaine !== jour && !(jour === auj && r.prochaine && r.prochaine <= auj);
+    // relecture DC09 (GRAVE 1) : comparer au jour où la carte est AFFICHÉE ; une échéance de demain, montrée aujourd'hui (E3), posée
+    // aujourd'hui ou demain ne change jamais de date (sa date limite ne recule pas d'un geste)
+    const affiche = colonneDe(t, r, auj);
+    const change = jour !== affiche && (t || jour !== r.prochaine);
     if (change && t) { const x = await c.deplacerTache(id, jour); await copierTache(x && x.tache, 'deplacee'); }
     if (change && r) { const x = await c.reporterRelance(id, jour); await copierRelance(x && x.relance, 'reportee'); }
-    const ids = Array.isArray(a.ids) ? a.ids.slice(0, 300).map(String) : null;
-    const place = ids ? ids.indexOf(id) : -1;
-    if (place >= 0) {
-      if (t) await c.ordonnerTache(id, codeOrdre(jour, place)); else await placerRelance(c.base, id, codeOrdre(jour, place));
-    } else if (change && t && t.ordre != null) await c.ordonnerTache(id, null); // TAC14 : une ancienne place ne suit pas la carte
+    const ids = Array.isArray(a.ids) ? [...new Set(a.ids.slice(0, 300).map(String))] : null;
+    if (ids && ids.includes(id)) await placerTout(c, ids, jour); // relecture DC09 (3) : toutes les places du jour réécrites (0..n), ordre stable
+    else if (change && t && t.ordre != null) await c.ordonnerTache(id, null); // TAC14 : une ancienne place ne suit pas la carte
     return { ok: true, message: change ? `Déplacée à ${nomJour(jour)}` : '', avant: dateAvant || null };
   }
   if (a.action === 'archiver') {
+    if (t ? t.statut !== 'ouverte' : r.statut !== 'ouverte') return { ok: false, message: 'Une carte faite ne s’archive pas' }; // relecture DC09 (2)
+    if (r && r.genre === 'echeance' && r.prochaine && r.prochaine <= auj) return { ok: false, message: 'Une échéance due ne s’archive pas : règle-la' }; // relecture DC09 (11), GAR2
     if (t) { const x = await c.supprimerTache(id); await copierTache(x && x.tache, 'supprimee'); }
     else { const x = await c.fermerRelance(id, 'abandon'); await copierRelance(x && x.relance, 'abandon'); }
     return { ok: true, message: 'Archivée (rien n’est supprimé)' };
@@ -218,6 +237,7 @@ export async function agirHuit(c, a, auj) {
     if (t) { const x = await c.rouvrirTache(id); await copierTache(x && x.tache, 'rouverte'); return { ok: true, message: 'Remise' }; }
     const avantR = await c.base.un('qg_relances', 'id', id);
     if (avantR.statut === 'ouverte') return { ok: true, message: 'Déjà ouverte' };
+    if (avantR.ferme_raison !== 'abandon') return { ok: false, message: 'Réponse déjà reçue : c’est fait' }; // C97 : seul « Archiver » se défait ; une réponse reçue a déjà fait ses dominos
     const apres = await c.base.modifier('qg_relances', id, { statut: 'ouverte', ferme_raison: null, ferme_par: null, ferme_le: null }, avantR.version);
     if (apres && apres.notion_id) {
       const { changerRelance } = await import('../_cascade.js');
