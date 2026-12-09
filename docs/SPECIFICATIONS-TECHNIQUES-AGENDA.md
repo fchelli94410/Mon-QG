@@ -6,6 +6,7 @@
 | 1.0 | 07/12/2026 | **validée par Franck** (« Validé » ; choix A+ du § 3 et 3 suppressions du § 10 accordés) | parties techniques de l'ancien cahier des charges (`docs/archives/CAHIER-DES-CHARGES.md` § 5, 6, 7) | — |
 | 1.1 | 07/12/2026 | DC01 : § 14 « Appli indépendante » ajouté, lot 1a complété ; **validée par Franck le 07/12/2026** (« Validé ») | v1.0 | — |
 | 1.2 | 09/12/2026 | DC09 et DC10 (cahier v1.7) : § 15 ajouté (vue des 8 jours, ordre, gestes ; préparation des rendez-vous dans Outlook, avec la règle de la donnée d'entrée vérifiée dans le code) | v1.1 | — |
+| 1.3 | 09/12/2026 | relecture de DC09 et DC10 : § 15.2 complété (occurrences seulement, `If-Match`, trace « déjà écrit », rubriques ouvertes, preuve d'usage du droit Outlook) | v1.2 | — |
 
 Cadre : `docs/SPECIFICATIONS-AGENDA.md` v1.0 (le « quoi », validé le 07/12/2026). Ici : **où vivent les données, quel
 fichier calcule quoi, quel robot tourne quand, comment les interdits sont tenus**. Chaque paragraphe cite ce qu'il
@@ -327,7 +328,7 @@ Aucun mot de passe écrit ni montré ; jamais Gmail ni Google Drive (SEC2).
 - Les fichiers compta ne sont pas concernés ici (hors périmètre) ; le même travail leur revient dans leur propre
   discussion.
 
-## 15. Vue des 8 jours et préparation des rendez-vous (DC09, DC10 ; ECR21 à ECR29, TAC11 à TAC13, AGE6 à AGE9)
+## 15. Vue des 8 jours et préparation des rendez-vous (DC09, DC10 ; ECR21 à ECR42, TAC11 à TAC16, AGE6 à AGE17)
 
 **À faire**, après les lots 5 et 6 ; relevé du code fait le 09/12/2026 sur `origin/main`.
 
@@ -359,17 +360,16 @@ Aucun mot de passe écrit ni montré ; jamais Gmail ni Google Drive (SEC2).
   (`MS_LOGIN_SCOPE`, `api/_ms.js:15`) et déjà pris par le serveur (`jetonServeur('Calendars.ReadWrite offline_access')`,
   `api/_rappels.js:37`, `api/_coeur/api.js:59`) ; Mon QG écrit déjà dans les rendez-vous (`PATCH /me/events/{id}` :
   `api/_rappels.js:57`, `api/_rdvmail.js:179`, `:210`) et pose déjà un texte dans le corps d'un rendez-vous qu'il crée
-  (`api/_rdvmail.js:247`). Aucune reconnexion d'Outlook n'est demandée à Franck.
+  (`api/_rdvmail.js:247`). Aucune reconnexion d'Outlook n'est demandée à Franck. Preuve que le droit est accordé, et pas seulement demandé : le `PATCH` d'`api/_rappels.js:57`, à vérifier dans les journaux Vercel (« à faire » n° 3 du `CLAUDE.md` du projet).
 - **Qui écrit** : un module nouveau (proposé : `api/_coeur/rdvPreparation.js`), lancé au passage du tri (7 par jour,
   G58), pour les rendez-vous de J à J+7 lus par `calendarView` (comme `getMsEvents`, `api/_ms.js:120`, avec en plus
-  `body`, `location`, `attendees`, `isOrganizer`).
+  `body`, `location`, `attendees`, `isOrganizer`, `type`) ; **seulement les occurrences et les rendez-vous simples, jamais le
+  `seriesMaster` d'une série** (AGE17).
 - **Comment, sans rien effacer (AGE7)** : 1) relire le rendez-vous juste avant d'écrire ; 2) s'il a d'autres invités, ne rien
   écrire dans Outlook (garde `sansInvites` d'`api/_rdvmail.js`) : la préparation est gardée dans le cœur (`qg_etat`,
   clé du rendez-vous) et rendue par la vue des 8 jours pour le lien « Préparé par Claude » (C95) ; 3) Graph remplace le corps entier : le texte de Franck est recopié
   **tel quel**, seul le bloc entre les repères est ajouté ou remplacé ; repères absents mais texte « Préparé par Claude »
-  présent (bloc touché par Franck) : rien n'est écrit ; 4) bloc identique : rien n'est écrit ; 5) envoyer l'`@odata.etag`
-  lu dans `If-Match` pour qu'une modification faite entre-temps fasse refuser l'écriture (à vérifier à l'essai, sinon
-  relecture juste avant) ; 6) jamais de `DELETE` (le test des interdits, `tests/interdits.test.js`, est étendu).
+  présent (bloc touché par Franck) : rien n'est écrit ; 4) bloc identique : rien n'est écrit ; 5) envoyer l'`@odata.etag` lu dans `If-Match` (AGE15) : refus pour version changée = relire et réessayer **une seule fois**, sinon rien n'est écrit (retenté au passage suivant) ; Graph qui n'accepte pas `If-Match` : rien n'est écrit, l'essai réel le dit ; 5 bis) **trace « déjà écrit »** gardée dans le cœur (`qg_etat`, clé du rendez-vous et date) : bloc absent alors que la trace existe = effacé par Franck, plus jamais réécrit (AGE16) ; 6) jamais de `DELETE` (le test des interdits, `tests/interdits.test.js`, est étendu).
   Corps en HTML ou en texte : le bloc est ajouté dans le même format, à la fin (avant `</body>` en HTML).
 - **Essai réel obligatoire (recette)** : le bloc se lit dans Outlook du PC et dans Calendrier de l'iPhone (compte Outlook
   synchronisé), avec ses retours à la ligne.
@@ -382,6 +382,7 @@ Aucun mot de passe écrit ni montré ; jamais Gmail ni Google Drive (SEC2).
 | Trajet | l'adresse ci-dessus | lien d'itinéraire construit par le module (aucun appel réseau) | lien : oui, gratuit. **Durée : aucun outil dans le code** (relevé du 09/12 : rien dans `api/` ni `config/` ; pas d'adresse de départ dans les réglages) | pas d'adresse : rubrique absente ; durée : jamais écrite sans choix de Franck |
 | Quoi apporter | mail de l'organisateur ou du site de rendez-vous ; note de Franck (fiche, dossier) ; documents rangés | `api/_chercher.js` (Outlook, OneDrive, Notion), mémoire ; le modèle d'IA ne fait que **relever** ce qui est écrit, avec la phrase de la source | oui | rubrique absente |
 | Dernier échange | dernier mail reçu ou envoyé avec l'organisateur, un invité ou la même société | `searchMails` (`api/_ms.js:215`), mémoire | oui | rubrique absente |
+| Autres rubriques utiles pour CE rendez-vous (AGE10 ; ex. du dentiste : cabinet, téléphone, dernier rendez-vous, mutuelle, papiers) | mails (confirmation, signature), rendez-vous passés du même nom (agenda), documents rangés (carte de mutuelle…), notes de Franck | `api/_chercher.js`, mémoire, `calendarView` sur les mois passés (`api/_ms.js:120`) ; le modèle d'IA choisit ce qui est utile et ne fait que **relever** | oui | rubrique absente |
 
 Contrôle avant d'écrire (AGE8) : chaque information doit se retrouver dans sa source (texte relu) ; sinon elle est
 jetée. **Durée du trajet (SEC3, à trancher par Franck)** : options relevées, conditions à relire le jour du choix :

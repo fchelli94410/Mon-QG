@@ -7,7 +7,7 @@ quelle pour que la source des exigences ne se perde pas. Inscrite au cahier des 
 - **Maquette web validée par Franck le 09/12/2026** (« ok ça m'a l'air bien mieux ») : 4 captures dans
   `docs/captures-dc-trello/` (`maquette-web-01-resume.png`, `maquette-web-02-les-8-jours.png`,
   `maquette-web-03-fiche-ouverte.png`, `maquette-web-04-dentiste-prepare-par-claude.png`). La 4e montre le lien
-  « Préparé par Claude » dans l'appli : **remplacé par DC10** (la préparation est écrite dans le rendez-vous Outlook).
+  « Préparé par Claude » dans l'appli : avec DC10, il **ne reste que pour les réunions avec d'autres invités** (C95) ; sinon la préparation est écrite dans le rendez-vous Outlook.
 - **Captures du tableau Trello de Franck** : `trello-idee.png`, `trello-jour.png`, `trello-fiche.png` (ce qu'il ne veut
   pas : une fiche pleine de champs vides), `trello-coche.png`, `trello-archiver.png`, même dossier.
 - Comparatif ECR3 (sections 5, 5 bis, 5 quater) : fichier de travail `comparatif-ecr3.md`, repris dans
@@ -18,10 +18,10 @@ quelle pour que la source des exigences ne se perde pas. Inscrite au cahier des 
 Mot pour mot : « je pense que c'est le Outlook ou agenda iPhone ; par contre quand je cherche dans le détail du rdv via
 Outlook ou l'iPhone, là j'ai les bonnes infos ».
 
-Donc : toucher un rendez-vous ouvre Outlook ou Calendrier (AGE3) ; Claude écrit sa préparation **dans les notes du
+Ce qu'en déduit le chef de projet (**à confirmer à la recette** pour l'écriture dans les notes) : toucher un rendez-vous ouvre Outlook ou Calendrier (AGE3) ; Claude écrit sa préparation **dans les notes du
 rendez-vous Outlook**, synchronisées sur l'iPhone, en **ajout seulement** (bloc « Préparé par Claude » à la fin, remplacé
 seulement par Claude, texte de Franck jamais effacé ni modifié, rien n'est jamais supprimé dans Outlook) ; une
-information non trouvée n'est jamais inventée. Exigences AGE6 à AGE9.
+information non trouvée n'est jamais inventée. Exigences AGE6 à AGE17 (cahier v1.8).
 
 ---
 
