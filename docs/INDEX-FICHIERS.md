@@ -160,6 +160,7 @@
 |---|---|
 | `api/_coeur/api.js` | Ce que l'écran « Ma journée » lit et écrit (route `/api/home?op=coeur`), toujours par le point d'écriture unique |
 | `api/_coeur/accueilVue.js` | Chiffres de l'accueil v4 (faites du jour, en retard, j'attends, réponses prêtes, prénom), fonctions pures |
+| `api/_coeur/rdvJour.js` | AGE3 (C92) : la règle unique « ce rendez-vous touche-t-il ce jour ? » (`rdvTouche`, `dernierJourRdv`), lue par la page Agenda, l’accueil et `ma_journee` ; `heureParis` et `evenementParis` (lecture Outlook à l’heure de Paris) |
 | `api/_coeur/agendaVue.js` | Lot 4 : vue « agenda » (écrans Agenda et « Une date ») : semaine en bandeau (lundi → dimanche, point des jours de rendez-vous), rendez-vous Outlook à partir d’aujourd’hui (demain toujours compris, AGE3), ou une date avec ses rendez-vous et ses tâches ; liens Calendrier de l’iPhone (calshow:) et Outlook du bureau (outlook:EntryID) ; agenda illisible = null + « manque » (DON1) ; lecture seule, rien n’est écrit dans Outlook (C59) |
 | `api/_coeur/base.js` | Accès unique à la base ; index unique = anti-doublon physique |
 | `api/_coeur/semaine.js` | Ligne « Cette semaine » de l'accueil (AGE4) : dates butoirs et rendez-vous des 7 jours (`semaineAVenir`), sortie de l'ancien brief retiré par RET1 (C81) |
@@ -390,6 +391,7 @@
 | `tests/liste-afaire.test.js` | Liste « À faire » façon Things (08/12) : sous-ligne sans description, « En retard (n) » replié au-delà de 3, 8 tâches puis « Voir les N autres », carte dépliée (liens http(s) échappés, nouvel onglet), noms de dossiers retenus, changement de dossier par _cascade |
 | `tests/lot2-tout.test.js` | Lot 2 (A) : vue « tout » du cœur (sections, ordre TAC8, Cette semaine jusqu’au dimanche, Idées lues 1,5 s au plus, jamais un faux 0) |
 | `tests/age3-appareil.test.js` | AGE3 (C92) : 2 cas iPhone et PC (Calendrier à l’heure du rendez-vous, Outlook du bureau sur le rendez-vous, sinon « Ouvrir Outlook »), même choix d’appareil que les mails, page Agenda 0 oubli sur 5 cas (dimanche, minuit, plusieurs jours, journée entière, fuseau), D4 absente |
+| `tests/age3-meme-compte.test.js` | AGE3 (C92, M1) : le même jour, la page Agenda, l’accueil et `ma_journee` donnent le même compte (rendez-vous commencé la veille, journée entière sur plusieurs jours, fin à minuit pile), faux Outlook et faux Notion |
 | `tests/lot4-agenda.test.js` | Lot 4 : vue « agenda » du cœur et rendus de public/agenda.js (demain toujours compris, jamais un faux 0, une date et ses tâches, liens Calendrier / Outlook à l’heure de Paris, aucune écriture, plafonds de lignes) |
 | `tests/lot3-attente.test.js` | Lot 3 : vue « attente » du cœur (ordre, relance prête, jamais un faux 0, fiche, échéance), Reçu et Plus attendu par la route, rendu des écrans |
 | `tests/lot5-dossiers.test.js` | Lot 5 : nombre de dossiers en cours (fiches du cœur, tirets ignorés, « ? » si illisible), 3 groupes et anneaux, fiche d’un dossier, Dossier fini, question en grand, plafonds et interdits |

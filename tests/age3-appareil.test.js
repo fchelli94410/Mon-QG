@@ -9,7 +9,7 @@ import { appareil, REPLI_IPHONE, REPLI_BUREAU, REPLI_AGENDA_BUREAU } from '../pu
 import { lienExterne, carteRdv, pageAgenda } from '../public/agenda.js';
 import { lienOuvrirMail } from '../public/jour.js';
 import { ouvrirMail } from '../api/_outlookpc.js';
-import { vueAgenda, formeRdv, lundiDe } from '../api/_coeur/agendaVue.js';
+import { vueAgenda, formeRdv, lundiDe, lienCalendrier } from '../api/_coeur/agendaVue.js';
 import { evenementParis } from '../api/_coeur/api.js';
 import { toEvent } from '../api/_ms.js';
 import { coeur } from '../api/_coeur/index.js';
@@ -125,4 +125,33 @@ test('AGE3 D4 absente : « agenda pas lu », jamais « 0 rendez-vous »', async 
   }
   const sans = await vueAgenda(monde(), { taches: [], relances: [] }, AUJ, {});
   assert.match(pageAgenda(sans), /Agenda pas lu pour l’instant/);
+});
+
+test('AGE3 F2 : Calendrier de l’iPhone à l’heure juste les jours de changement d’heure (décalage pris à l’heure du rendez-vous)', () => {
+  const cs = (ms) => `calshow:${(ms - Date.UTC(2001, 0, 1)) / 1000}`;
+  assert.equal(lienCalendrier('2026-03-29T01:30'), cs(Date.UTC(2026, 2, 29, 0, 30)), 'mars, avant le passage à l’heure d’été (UTC+1)');
+  assert.equal(lienCalendrier('2026-03-29T12:00'), cs(Date.UTC(2026, 2, 29, 10, 0)), 'mars, après (UTC+2)');
+  assert.equal(lienCalendrier('2026-10-25T01:30'), cs(Date.UTC(2026, 9, 24, 23, 30)), 'octobre, avant le retour à l’heure d’hiver (UTC+2)');
+  assert.equal(lienCalendrier('2026-10-25T12:00'), cs(Date.UTC(2026, 9, 25, 11, 0)), 'octobre, après (UTC+1)');
+});
+
+test('AGE3 F3, F4 : la suite ouvre Calendrier sur SON jour ; une fin à minuit pile garde son heure (22:00 – 00:00 · 2 h)', async () => {
+  const j1 = ajouterJours(AUJ, 1), j2 = ajouterJours(AUJ, 2);
+  const v = await vueAgenda(monde(), { taches: [], relances: [] }, AUJ, { rdv: lu([{ id: 'long', titre: 'Long', debut: AUJ, fin: j2, journee: true }, { id: 'soir', titre: 'Soir', debut: `${AUJ}T22:00`, fin: `${j1}T00:00` }]) });
+  const suite = v.jours.find((j) => j.date === j1).rendez_vous.find((e) => e.rdv === 'long');
+  assert.equal(suite.calendrier, lienCalendrier(j1), 'Calendrier sur le jour de la suite');
+  assert.notEqual(suite.calendrier, lienCalendrier(AUJ));
+  const soir = v.jours.find((j) => j.date === AUJ).rendez_vous.find((e) => e.id === 'soir');
+  assert.deepEqual([soir.debut, soir.fin, soir.duree], ['22:00', '00:00', 120]);
+  assert.match(carteRdv(soir, PC), /22:00 – 00:00 · 2 h/);
+  assert.ok(!v.jours.some((j) => j.date === j1 && j.rendez_vous.some((e) => (e.rdv || e.id) === 'soir')), 'pas de suite le lendemain');
+});
+
+test('AGE3 F5 : un rendez-vous lié à une tâche n’est montré qu’une fois, aussi les jours de suite', async () => {
+  const c = coeur({ base: baseMemoire({ qg_taches: [{ id: 't', titre: 'Tâche liée', date: AUJ, statut: 'ouverte', version: 1, cree_le: `${AUJ}T08:00:00Z` }], qg_relances: [] }), qui: 'ecran' });
+  const etats = c.base.etats.bind(c.base);
+  c.base.etats = async (p) => (p === 'rdv-tache:' ? { lie: { tache: 't' } } : etats(p));
+  const d = { taches: await c.base.lire('qg_taches', { statut: 'ouverte' }), relances: [] };
+  const v = await vueAgenda(c, d, AUJ, { params: { jour: AUJ }, rdv: lu([{ id: 'lie', titre: 'Tâche liée', debut: ajouterJours(AUJ, -1), fin: ajouterJours(AUJ, 1), journee: true }]) });
+  assert.deepEqual(v.rendez_vous, [], 'la suite du jour est retirée comme le premier jour');
 });

@@ -4,6 +4,7 @@
 import { ajouterJours, ajouterJoursOuvres, joursOuvres, jourParis, ecartJours, jourSemaine } from './dates.js';
 import { RE_MES_ADRESSES } from '../_config.js';
 import { tacheDeRobot } from './technique.js';
+import { rdvTouche } from './rdvJour.js'; // AGE3 (C92) : même règle que la page Agenda et ma_journee
 
 export const DELAI_RELANCE_JOURS = 5; // « relance sans date : 5 jours par défaut après un mail envoyé »
 export const RELANCES_AVANT_DECISION = 2; // « après plusieurs relances sans réponse, Mon QG me demande de décider »
@@ -87,7 +88,7 @@ export function maJournee({ taches = /** @type {any[]} */ ([]), relances = /** @
   }
   const triees = trierListe(lignes, aujourdhui); // TAC8 : la règle unique (écran et Claude)
   const rdv = evenements
-    .filter((e) => !e.annule && e.debut && e.debut.slice(0, 10) === aujourdhui)
+    .filter((e) => rdvTouche(e, aujourdhui)) // un rendez-vous commencé la veille et pas fini compte aussi (C92)
     .sort((a, b) => a.debut.localeCompare(b.debut));
   return { lignes: triees, rendez_vous: rdv, reste: triees.length };
 }
@@ -105,7 +106,7 @@ export function cetteSemaine(donnees, aujourdhui) {
     const j = ajouterJours(aujourdhui, i);
     const t = (donnees.taches || []).filter((x) => x.statut === 'ouverte' && x.date && (i === 0 ? x.date <= j : x.date === j));
     const r = (donnees.relances || []).filter((x) => x.statut === 'ouverte' && x.prochaine && (i === 0 ? x.prochaine <= j : x.prochaine === j));
-    const e = (donnees.evenements || []).filter((x) => !x.annule && x.debut && x.debut.slice(0, 10) === j);
+    const e = (donnees.evenements || []).filter((x) => rdvTouche(x, j));
     jours.push({ jour: j, taches: t, relances: r, rendez_vous: e });
   }
   return jours;
@@ -287,7 +288,7 @@ export function tableau({ taches = [], relances = [], evenements = [] }, aujourd
     return (b.retard - a.retard) || String(a.date || '').localeCompare(String(b.date || '')) || a.titre.localeCompare(b.titre, 'fr');
   };
   for (const c of cols) c.cartes.sort(tri);
-  const rdv = (j) => evenements.filter((e) => !e.annule && e.debut && e.debut.slice(0, 10) === j).sort((a, b) => a.debut.localeCompare(b.debut));
+  const rdv = (j) => evenements.filter((e) => rdvTouche(e, j)).sort((a, b) => a.debut.localeCompare(b.debut));
   parCle.aujourdhui.rendez_vous = rdv(aujourdhui);
   parCle.demain.rendez_vous = rdv(ajouterJours(aujourdhui, 1));
   return cols;

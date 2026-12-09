@@ -11,6 +11,7 @@ import { texteDoute, estMoi } from '../_fermeture.js';
 import { estMonNom, PRENOM } from '../_config.js';
 import { vueAccueil, manqueAccueil } from './accueilVue.js';
 import { lienAOuvrir } from './lienQuestion.js';
+import { evenementParis, heureParis } from './rdvJour.js';
 import { tableau, programme, maJournee, codeOrdre, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
 // Synchronisation de transition avec Notion, en arrière-plan, au plus une fois toutes les 10 minutes par serveur.
@@ -65,19 +66,6 @@ export async function rendezVous(debut, fin) {
   }
 }
 
-/** Un événement lu dans Outlook (api/_ms.js toEvent), à l'heure de Paris ; journée entière : jours seuls, fin incluse (AGE3, C92). */
-export function evenementParis(e) {
-  const d = e.date || {}, journee = !!(d.start && d.start.length <= 10);
-  return {
-    id: e.id,
-    titre: e.title,
-    debut: d.start && d.start.length > 10 ? heureParis(d.start) : d.start || '', // l'heure affichée est celle de Paris
-    fin: d.end && d.end.length > 10 ? heureParis(d.end) : journee ? d.end || null : null, // journée entière sur plusieurs jours : son dernier jour
-    journee,
-    lieu: e.lieu || null // lot 4 : écran Agenda (lecture seule)
-  };
-}
-
 // Décalage horaire de Paris ce jour-là (+01:00 l'hiver, +02:00 l'été).
 export function decalage(jour) {
   const t = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Paris', timeZoneName: 'shortOffset' }).format(new Date(`${jour}T12:00:00Z`));
@@ -85,12 +73,7 @@ export function decalage(jour) {
   return `${h >= 0 ? '+' : '-'}${String(Math.abs(h)).padStart(2, '0')}:00`;
 }
 
-export function heureParis(iso) {
-  const d = new Date(iso);
-  const j = jourParis(d);
-  const h = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
-  return `${j}T${h}`;
-}
+export { heureParis, evenementParis } from './rdvJour.js'; // AGE3 (C92) : sortis vers rdvJour.js (une seule règle des jours d'un rendez-vous)
 
 async function donnees(c) {
   const [taches, relances, questions] = await Promise.all([
