@@ -185,3 +185,47 @@ test('Relecture G2 : 10 tâches « Arles » (45 paires) : juge en panne ou sans 
     assert.equal(ouvertes(c).length, 10, 'rien n’est réuni sans un juge sûr');
   }
 });
+
+// ---------- cahier TAC9 (texte exact, C85) ----------
+test('TAC9 (cahier) : « loyer 1 » / « loyer 2 » jamais la même tâche, même si le juge se dit sûr : 0 fusion, au soir comme à la création ; une question au plus', async () => {
+  const sur = async () => ({ verdict: 'meme', raison: 'essai', certitude: 95 });
+  const PAIRES = [['Payer loyer 1', 'Payer loyer 2'], ['Déclaration TVA SCI A', 'Déclaration TVA SCI B']];
+  // au soir
+  const c = neuf(sur);
+  for (const [a, b] of PAIRES) { await c.creerTache({ titre: a, date: JOUR, forcer: true }); await c.creerTache({ titre: b, date: JOUR, forcer: true }); }
+  const b = await c.nettoyerDoublons();
+  assert.equal(b.reunies.length, 0, '0 fusion de titres qui diffèrent par un nombre ou une lettre');
+  assert.equal(ouvertes(c).length, 4);
+  assert.equal(b.questions, 2, 'une question par paire, le choix revient à l’utilisateur');
+  assert.equal((await c.nettoyerDoublons()).questions, 0, 'jamais reposée');
+  // à la création
+  const c2 = neuf(sur);
+  await c2.creerTache({ titre: 'Payer loyer 1', date: JOUR });
+  const x = await c2.creerTache({ titre: 'Payer loyer 2', date: JOUR });
+  assert.notEqual(x.action, 'maj', 'jamais fondue dans « loyer 1 »');
+  assert.ok(!c2.base.tables.qg_taches.some((t) => t.statut !== 'ouverte'), 'rien de fermé');
+  // sans marque différente, le juge sûr réunit toujours seul (TAC9 : « le juge sûr tranche seul »)
+  const c3 = neuf(sur);
+  await c3.creerTache({ titre: P50[0], date: JOUR, forcer: true });
+  await c3.creerTache({ titre: P50[1], date: JOUR, forcer: true });
+  assert.equal((await c3.nettoyerDoublons()).reunies.length, 1);
+});
+
+test('TAC9 (cahier) : seulement après l’avis du juge, une paire par question, à 0,50 oui et à 0,49 non ; juge en panne puis rétabli = question au passage suivant', async () => {
+  assert.equal(similarite(P50[0], P50[1]), 0.5);
+  assert.ok(similarite(P49[0], P49[1]) < 0.5 && similarite('cyan mint pois', 'cyan mint turquoise') < 0.5, 'sous 0,50 : aucune question');
+  let panne = true, appels = 0;
+  const c = neuf(async () => { appels++; if (panne) throw new Error('juge en panne'); return { verdict: 'doute', certitude: 60 }; });
+  for (const t of [...P50, 'cyan mint pois', 'cyan mint turquoise']) await c.creerTache({ titre: t, date: JOUR, forcer: true });
+  const soir1 = await c.nettoyerDoublons();
+  assert.equal(soir1.questions, 0, 'juge en panne : aucune question');
+  assert.equal(c.base.tables.qg_questions.length, 0);
+  panne = false;
+  const soir2 = await c.nettoyerDoublons();
+  assert.equal(soir2.questions, 1, 'retenté au passage suivant : la question arrive après l’avis');
+  const q = c.base.tables.qg_questions[0];
+  assert.deepEqual([q.action.garder, q.action.retirer].map((id) => c.base.tables.qg_taches.find((t) => t.id === id).titre).sort(), [...P50].sort(), 'une seule paire, celle à 0,50');
+  assert.equal((await c.nettoyerDoublons()).questions, 0, 'jamais reposée');
+  assert.equal(c.base.tables.qg_questions.length, 1);
+  assert.ok(appels >= 2);
+});

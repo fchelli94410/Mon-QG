@@ -109,3 +109,51 @@ test('M1 : dix écritures en même temps dans le journal technique → dix ligne
   assert.equal(await fermerTechnique(c.base, () => true), 10);
   assert.equal((await ouvertesTechniques(c.base)).length, 0);
 });
+
+// ---------- cahier TAC2 (C85) : 0 tâche de robot dans la journée NI dans la liste (accueil, Tout voir, Claude) ; 100 % au journal ----------
+test('TAC2 (cahier) : 20 tâches de robots par toutes les entrées → 0 dans l’accueil, Tout voir et la liste de Claude ; 20 sur 20 au journal technique (200 lignes au plus)', async () => {
+  const { lireVue, lecteurs } = await import('../api/_coeur/api.js');
+  const QG = await import('../api/_coeur/claude.js');
+  const { jourParis, ajouterJours } = await import('../api/_coeur/dates.js');
+  const auj = jourParis();
+  const base = baseMemoire();
+  const c = coeur({ base, qui: 'garde' });
+  const robots = [];
+  // entrée 1 : creerTache source « robot » (aujourd'hui, en retard, demain, sans date)
+  for (const [i, date] of [auj, ajouterJours(auj, -2), ajouterJours(auj, 1), null].entries()) {
+    for (let n = 0; n < 4; n++) { const titre = `Robot inventé ${i}-${n} : vérifier la sauvegarde`; robots.push(titre); await c.creerTache({ titre, date, source: 'robot', source_id: `essai:${i}:${n}`, forcer: true }); }
+  }
+  // entrée 2 : colonnes à ajouter (k du journal technique, comme api/_garde.js)
+  const J = await import('../api/_coeur/technique.js');
+  const k = { taches: () => J.ouvertesTechniques(base), creer: (t) => c.creerTache({ ...t, date: auj, source: 'robot', forcer: true }), modifier: (id, x) => J.modifierTechnique(base, id, x), terminer: (id) => J.fermerTechnique(base, (l) => l.id === id) };
+  const manque = [{ table: 'qg_pieces', colonne: 'date_piece', sql: 'alter table qg_pieces add column if not exists date_piece date;' }];
+  assert.equal((await suivreColonnes(manque, k)).creees, 1);
+  robots.push((await lignesTechniques(base)).at(-1).titre);
+  // entrée 3 : anciennes tâches « colonne » encore dans la liste, sorties au passage du soir
+  for (const col of ['bien', 'lot']) { const titre = `Ajouter la colonne ${col} inventée`; robots.push(titre); await c.creerTache({ titre, date: auj, source: 'garde', source_id: `colonne:qg_pieces.${col}`, forcer: true }); }
+  assert.equal(await sortirTachesRobots({ ...c, copier: async () => {} }), 2);
+  await c.creerTache({ titre: 'Appeler le plombier inventé', date: auj, source: 'ecran', forcer: true });
+  assert.equal(robots.length, 19);
+  robots.push((await c.creerTache({ titre: 'Robot inventé : dernier essai', source: 'robot', source_id: 'essai:fin', forcer: true })).tache.titre);
+  // 0 dans la journée et la liste
+  const avant = lecteurs.idees; lecteurs.idees = async () => [];
+  QG.brancherBase(base);
+  try {
+    const vues = { jour: await lireVue('jour', {}, coeur({ base, qui: 'ecran' })), tout: await lireVue('tout', {}, coeur({ base, qui: 'ecran' })), claude: await QG.journee(auj), taches: await base.lire('qg_taches', { statut: 'ouverte' }) };
+    for (const [nom, v] of Object.entries(vues)) {
+      const texte = JSON.stringify(v);
+      assert.ok(texte.includes('plombier inventé'), `${nom} : la vraie tâche est là`);
+      assert.deepEqual(robots.filter((t) => texte.includes(t)), [], `${nom} : 0 tâche de robot`);
+    }
+    assert.deepEqual(vues.taches.map((t) => t.titre), ['Appeler le plombier inventé']);
+  } finally { lecteurs.idees = avant; QG.brancherBase(null); }
+  // 100 % au journal technique
+  const jt = (await lignesTechniques(base)).map((l) => l.titre);
+  assert.equal(robots.filter((t) => jt.includes(t)).length, robots.length, '20 sur 20');
+  // 200 lignes au plus : les lignes faites partent les premières, aucune ligne ouverte perdue
+  await fermerTechnique(base, () => true);
+  for (let i = 0; i < 200; i++) await noterTechnique(base, { titre: 'Essai ' + i, source_id: 'plein:' + i });
+  const toutes = await lignesTechniques(base);
+  assert.equal(toutes.length, 200);
+  assert.equal(toutes.filter((l) => l.statut === 'ouverte').length, 200);
+});

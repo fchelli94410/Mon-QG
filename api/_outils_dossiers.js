@@ -8,6 +8,22 @@ import {
 import { SOCIETES_TENUES, PRENOM, dossierProfil } from './_config.js';
 import { avecSecretsMasques } from './_secret.js'; // V3 : mot de passe, code ou n° de carte masqué dans une note (titre de fiche refusé)
 
+// GAR7 (G45, C85) : un « dossier » demandé sans objectif de fin est une tâche du cœur, sans date (« Un jour », TAC5), copiée
+// dans Notion comme les autres ; la même déjà ouverte = rien de neuf. Cœur injoignable : refus, comme avant (Claude crée la tâche).
+/** @param {any} a */
+async function dossierEnTache(a) {
+  const titre = String(a.titre).replace(/^\s*·\s*/, '').trim().slice(0, 90);
+  if (!QG.actif()) return { refuse: true, consigne: 'Pas de dossier sans objectif de fin : crée une tâche (ajouter_tache) ou une attente (ajouter_relance). Un dossier = un objectif à atteindre avec plusieurs étapes : redonne nouveau=true avec objectif.' };
+  const detail = [a.note, a.ou, a.etape].map((x) => String(x || '').trim()).filter(Boolean).join(' · ') || null;
+  const n = await QG.creerTache({ titre, detail: /** @type {any} */ (detail) });
+  if (n.cree) {
+    const { copierTache } = await import('./_coeur/miroir.js');
+    await copierTache(n.tache, 'creee').then(async (x) => { if (x && x.id) await QG.lierNotion('qg_taches', n.tache.id, x.id); }).catch(() => {});
+  }
+  return { dossier: false, cree: n.cree, tache: QG.courteTache(n.tache),
+    consigne: `Pas d'objectif de fin : ce n'est pas un dossier, c'est une tâche${n.cree ? ', créée sans date (« Un jour »)' : ' déjà dans la liste'}. Dis à ${PRENOM} : « Gardé en tâche : ${titre}. » S'il donne un objectif de fin, redonne nouveau=true avec objectif.` };
+}
+
 export const OUTILS = [
   {
     name: 'chercher_document',
@@ -84,17 +100,17 @@ export const OUTILS = [
       cocher: { type: 'array', items: { type: 'object', properties: { libelle: { type: 'string' }, fichier: { type: 'string', description: 'nom ou chemin du fichier vu (preuve)' } }, required: ['libelle', 'fichier'] } },
       retirer_documents: { type: 'array', items: { type: 'string' } },
       vider_documents: { type: 'boolean', description: 'true = vider toute la liste de documents (réparation)' },
-      objectif: { type: 'string', description: "Objectif de fin (obligatoire pour un dossier nouveau ; peut aussi être donné ou corrigé pour un dossier existant) : l'objectif à atteindre qui le fermera (ex. « Amende annulée ou payée au bon montant »). Sans objectif, pas de dossier : c'est une tâche (ajouter_tache) ou une attente (ajouter_relance)." },
+      objectif: { type: 'string', description: "Objectif de fin (obligatoire pour un dossier nouveau ; peut aussi être donné ou corrigé pour un dossier existant) : l'objectif à atteindre qui le fermera (ex. « Amende annulée ou payée au bon montant »). Sans objectif, pas de dossier : c'est une tâche, créée toute seule à la place (sans date) ; une chose attendue de quelqu'un = une attente (ajouter_relance)." },
       references: { type: 'string', description: "Références utiles à garder (n° client, contrat, dossier, facture, téléphones, adresses, identifiant de connexion — JAMAIS un mot de passe, seulement où il se trouve), une par ligne « libellé : valeur ». Ajoutées au corps de la fiche." }
     } },
     async run(a) {
       const aujourdhui = jourP();
+      if (a.nouveau && !String(a.titre || '').trim()) return { erreur: 'titre manquant' };
+      // GAR7 (G45, C85) : sans objectif de fin (ou petit dossier « · », 03/12), pas de dossier : c'est une tâche, créée tout de suite
+      if (a.nouveau && (/^\s*·/.test(a.titre) || !String(a.objectif || '').trim())) return dossierEnTache(a);
       const tous = await dossiersOuverts();
       let d;
       if (a.nouveau) {
-        if (!String(a.titre || '').trim()) return { erreur: 'titre manquant' };
-        // 03/12 (Franck) : plus de petits dossiers « · » : une seule chose à faire ou attendre = une tâche
-        if (/^\s*·/.test(a.titre) || !String(a.objectif || '').trim()) return { refuse: true, consigne: 'Pas de dossier pour une seule chose : crée une tâche (ajouter_tache) ou une attente (ajouter_relance). Un dossier = un objectif à atteindre avec plusieurs étapes : redonne nouveau=true avec objectif.' };
         a.note = [a.note, `Objectif : ${String(a.objectif).trim()}`].filter(Boolean).join(' · ');
         const proche = trouverDossier(tous, { recherche: a.titre });
         const motsT = norm(a.titre).split(/[^a-z0-9]+/).filter((w) => w.length > 3);
@@ -119,9 +135,8 @@ export const OUTILS = [
       // 03/12 : objectif de fin et fin du dossier gardés dans le cœur (là où l'écran Dossiers et la revue les lisent)
       let fin = null;
       try {
-        const { baseActive } = await import('./_coeur/base.js');
-        if (baseActive()) {
-          const k = (await import('./_coeur/index.js')).coeur({ qui: 'claude' });
+        if (QG.actif()) { // le cœur de Claude (claude.js : même base, branchable dans les tests)
+          const k = QG.k();
           if (String(a.objectif || '').trim()) await k.objectifDossier(n.id, a.objectif);
           if (a.clos) fin = await k.finirDossier(n.id, n.titre);
           // REL10 (G47) : les documents attendus de la fiche = une attente du dossier, un élément par document

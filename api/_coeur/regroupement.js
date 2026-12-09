@@ -2,7 +2,7 @@
 // Au passage du soir (entretien de la liste) : chaque paire de tâches ouvertes est comparée (texte.js, sans IA).
 //  - ressemblance ≥ 0,9 (SEUIL_MEME) et mêmes numéros / lettres isolées : même tâche, réunies tout de suite (la plus
 //    ancienne est gardée) ; numéros ou lettres différents (« loyer 1 » / « loyer 2 », « SCI A » / « SCI B ») : jamais
-//    réunies sans le juge (relecture G1, 08/12/2026) ;
+//    réunies sans le juge (relecture G1, 08/12/2026), ni par un juge sûr : au mieux une question (cahier TAC9, C85) ;
 //  - de 0,5 à 0,9 : le juge (juge.js, inchangé) tranche s'il est sûr à 90 % ; s'il hésite (avis « doute » donné), UNE question
 //    par paire, rang 4 de la file (spec § 4.5), posée par le guichet ; QUESTIONS_SOIR au plus par passage, le reste au suivant ;
 //  - moins de 0,5 : deux tâches ; avec un nom propre commun (règle du 03/12 gardée), le juge passe d'abord, comme ci-dessus.
@@ -59,6 +59,9 @@ export async function regrouperTaches(k, { max = 20, questionsMax = QUESTIONS_SO
       const j = /** @type {any} */ (await Promise.resolve().then(() => k.juge(t, g, { genre: 'tache' })).catch(() => null));
       if (!avisDonne(j)) { bilan.reportees++; continue; } // juge en panne ou sans réponse : on retente au passage suivant
       verdict = j.verdict; raison = j.raison || '';
+      // cahier TAC9 (C85) : « loyer 1 » / « loyer 2 » ne sont jamais la même tâche : même un juge sûr ne les réunit pas seul,
+      // il en reste une question (Oui = l'utilisateur les réunit lui-même)
+      if (verdict === 'meme' && marquesDifferentes(g.titre, t.titre)) verdict = 'doute';
     }
     if (verdict === 'different') { await noter(t.id, g.id, 'different'); continue; }
     if (verdict === 'meme') {
