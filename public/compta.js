@@ -1,4 +1,4 @@
-// Écran Compta v4 (09/12/2026, 21 maquettes validées par Franck, D45) : une page par entité (Location meublée, sociétés, perso),
+// Écran Compta v4 (09/12/2026, 21 maquettes validées par Franck, D47) : une page par entité (Location meublée, sociétés, perso),
 // 5 onglets Accueil · Comptes · Papiers · Agenda · Bilan. Les données sont celles des outils etat_lmnp / etat_gestion
 // (/api/compta-etat), affichées sans rien calculer d'autre que des nombres de lignes et des sommes de lignes lues.
 // Liste des entités lue sur le serveur (réglages), jamais écrite ici.

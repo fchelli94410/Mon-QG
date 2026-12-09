@@ -463,24 +463,7 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
     }
   }
   // /api/compta-etat (09/12/2026, D45, maquettes validées par Franck) : écran Compta v4. Renvoie EXACTEMENT l'état des outils
-  // MCP etat_lmnp / etat_gestion (même moteur), lu en direct, pour l'entité demandée. Lecture seule, rien n'est calculé ici.
-  if (op === 'compta-etat') {
-    if (!guard(req, res)) return;
-    const q = new URL(req.url, 'http://x').searchParams;
-    const s = String(q.get('s') || 'lmnp');
-    const { SOCIETES_TENUES: ST, IDS_SOCIETES: IDS } = await import('./_config.js');
-    if (s === 'liste') return send(res, 200, { entites: [{ id: 'lmnp', nom: 'Location meublée' }, ...ST.map((x) => ({ id: x.id, nom: x.nom })), { id: 'perso', nom: 'Perso' }] });
-    if (s !== 'lmnp' && s !== 'perso' && !IDS.includes(s)) return send(res, 400, { erreur: 'entité inconnue' });
-    if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
-    try {
-      const { OUTILS } = await import('./_outils_notes.js');
-      const outil = OUTILS.find((o) => o.name === (s === 'lmnp' ? 'etat_lmnp' : 'etat_gestion'));
-      if (!outil) return send(res, 500, { erreur: 'outil introuvable' });
-      const an = q.get('an') ? Number(q.get('an')) : undefined;
-      const d = await /** @type {any} */ (outil).run(s === 'lmnp' ? { an } : { societe: s, an });
-      return send(res, d && d.erreur ? 400 : 200, d);
-    } catch (e) { console.warn(op, e.message); return send(res, 500, { erreur: e.message }); }
-  }
+  if (op === 'compta-etat') return (await import('./_compta_etat.js')).opComptaEtat(req, res, { send, guard }); // D47 : page /compta, lecture seule
   // /api/lmnp : outil LMNP (page /lmnp, séparée de l'accueil) — documents attendus vs OneDrive. Lecture seule.
   if (op === 'lmnp') {
     // lecture seule : l'appli (mot de passe) ou un robot GitHub de Franck (point des documents manquants)
