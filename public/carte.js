@@ -5,7 +5,7 @@
 // Annuler 4 s) ; attente : Reçu, Plus tard, Date ; échéance : Réglé (Annuler 4 s, sa date butoir ne bouge pas d'un geste).
 // Un seul pli ouvert à la fois ; un 2e toucher, un balayage vers le bas ou Échap le referme. Rien de la description n'est perdu :
 // elle n'est plus dans la ligne, elle est ici. Rendu pur (tests sans navigateur) ; les échanges passent par les outils de jour.js.
-import { esc, ic, dateLongue } from './accueil.js?v=8';
+import { esc, ic, dateLongue } from './accueil.js?v=10';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 const heureLisible = (h) => { const [a, b] = String(h).split(':'); return `${Number(a)} h ${b || '00'}`; };

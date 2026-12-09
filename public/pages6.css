@@ -1,0 +1,112 @@
+/* Mon QG — lot 6 de la refonte : pages Réponses prêtes (public/reponses.js), À savoir (public/asavoir.js) et Fait tout seul
+   (public/faitseul.js), d'après la maquette v4 validée le 08/12 (écrans « Mon QG a fait ça tout seul », « Réponse prête »,
+   « À savoir »). Style Things 3 / Mail iOS : lignes fines, rien d'écrit en gros, une ligne touchée se déplie en carte.
+   Mêmes règles que v4.css et pages-v4.css : tout sous .a4 (body.v4), tailles permises seulement (16, 19, 22, 26, 30 pt =
+   0.941 → 1.765 rem), bleu = actions, vert = fait seulement, corail = retard seulement (ici : « Pas de réponse », texte).
+   Contraste renforcé, sombre, texte agrandi et mouvement réduit en bas du fichier. */
+
+/* en-tête : titre 30 pt et compteur gris à droite, sous-titre gris */
+.p6 .titre { justify-content: space-between; padding: 6px 20px 0; }
+.p6 .titre .compteur { font: 400 1.118rem var(--police); color: var(--gris); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.p6 .sous-titre { margin: 4px 20px 0; font-size: 0.941rem; color: var(--gris); }
+.p6 > .carte { margin-top: 14px; }
+.p6 .section.petite + .carte { margin-top: 0; }
+.p6 .p6-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.p6 .p6-vide { display: block; }
+.p6 .p6-manque { margin: 12px 20px 0; }
+.p6 .p6-manque p { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 4px 0; font-size: 0.941rem; color: var(--gris); line-height: 1.35; }
+.p6 .p6-manque svg.i { width: 18px; height: 18px; margin-top: 1px; color: var(--accent); flex: none; }
+.p6 .p6-note { margin: 0 0 4px; font-size: 0.941rem; color: var(--gris); }
+.p6 .p6-sec { margin: 0; padding: 18px 16px 8px; font-size: 0.941rem; font-weight: 600; color: var(--gris); }
+.p6 .btn-large { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 20px 20px 0; width: calc(100% - 40px); min-height: 50px; border-radius: 14px; background: var(--bleu-pale); color: var(--accent); font-size: 1.118rem; }
+.p6 .btn-large svg.i { width: 22px; height: 22px; }
+.p6 .btn-texte.fort { font-weight: 600; }
+.p6 .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 6px; }
+.p6 .deux .btn-texte { width: 100%; font-size: 1.118rem; min-height: 48px; }
+
+/* ---------- Réponses prêtes : lignes façon Mail iOS ---------- */
+.rp-liste, .auto-liste, .info-liste { list-style: none; margin: 0; padding: 0; }
+.rp { position: relative; }
+.rp + .rp::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: .5px solid var(--filet); }
+.p6 .rp-ligne { display: block; width: 100%; padding: 11px 16px 12px; text-align: left; min-height: 44px; }
+.rp-haut { display: flex; align-items: baseline; gap: 10px; }
+.rp-de { flex: 1; min-width: 0; font-size: 1.118rem; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texte); }
+.rp-h { flex: none; font-size: 0.941rem; color: var(--gris); font-variant-numeric: tabular-nums; }
+.rp-objet { display: block; margin-top: 1px; font-size: 0.941rem; line-height: 1.3; color: var(--texte); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-extrait { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin-top: 2px; font-size: 0.941rem; line-height: 1.35; color: var(--gris); }
+.rp.ouverte { background: var(--fond); }
+.rp.ouverte .rp-extrait { display: none; }
+.rp-carte { padding: 0 0 14px; }
+.rp-carte[hidden], .rp-modif[hidden], .auto-pli[hidden], .info-pli[hidden] { display: none; }
+.p6 .rp-carte .groupe { border-bottom: 0; margin: 0 12px; box-shadow: 0 0 0 .5px var(--filet); }
+.p6 .rp-carte .g-ligne { min-height: 52px; }
+.p6 .apercu { margin: 0 12px; background: var(--surface); border-radius: 14px; box-shadow: 0 0 0 .5px var(--filet); padding: 12px 14px; font-size: 1.118rem; line-height: 1.4; overflow-wrap: anywhere; }
+.p6 .apercu p { margin: 0; }
+.p6 .apercu p + p { margin-top: 8px; }
+.p6 .apercu small { display: block; font-size: 0.941rem; color: var(--gris); margin-bottom: 4px; }
+.p6 .apercu.pas-lu-r p { font-size: 0.941rem; color: var(--gris); }
+.rp-modif { margin: 0 12px; }
+.rp-texte { display: block; width: 100%; min-height: 180px; padding: 12px 14px; border: 1px solid var(--trait); border-radius: 14px; background: var(--surface); color: var(--texte); font: 400 1.118rem/1.4 var(--police); resize: vertical; }
+.rp-texte:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.p6 .rassure { display: flex; align-items: center; gap: 8px; margin: 10px 16px 0; font-size: 0.941rem; color: var(--gris); }
+.p6 .rassure svg.i { width: 18px; height: 18px; color: var(--accent); flex: none; }
+.rp-actions { margin: 10px 12px 0; }
+.p6 .rp-actions .btn-large { margin: 0; width: 100%; }
+
+/* ---------- Fait tout seul : coche verte, heure et « Annuler » à droite ---------- */
+.auto { display: grid; grid-template-columns: minmax(0, 1fr) auto; position: relative; }
+.auto + .auto::before { content: ""; position: absolute; top: 0; left: 54px; right: 16px; border-top: .5px solid var(--filet); }
+.p6 .auto-corps { display: grid; grid-template-columns: 26px 1fr; column-gap: 12px; align-items: start; padding: 12px 0 12px 16px; text-align: left; min-height: 44px; }
+.auto-corps > svg.i { width: 24px; height: 24px; margin-top: 1px; color: var(--vert); }
+.p6 .auto .t { display: block; font-weight: 400; font-size: 1.118rem; line-height: 1.25; color: var(--texte); }
+.p6 .auto .s { display: block; white-space: normal; overflow: visible; margin-top: 2px; font-size: 0.941rem; line-height: 1.3; color: var(--gris); overflow-wrap: anywhere; }
+.auto .droite { display: flex; flex-direction: column; align-items: flex-end; padding: 12px 16px 0 8px; }
+.auto .h { font-size: 0.941rem; color: var(--gris); font-variant-numeric: tabular-nums; }
+.auto .defaire { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; font-size: 0.941rem; color: var(--accent); }
+.auto .defaire:disabled { color: var(--gris); }
+.auto.annulee .t, .auto.annulee .s { color: var(--gris); text-decoration: line-through; text-decoration-thickness: 1px; }
+.auto.annulee .auto-corps > svg.i { color: var(--gris); }
+.auto-pli { grid-column: 1 / -1; padding: 0 16px 12px 54px; }
+.auto-pli p { margin: 0 0 4px; font-size: 0.941rem; line-height: 1.4; color: var(--gris); overflow-wrap: anywhere; }
+.auto-lien { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 0.941rem; color: var(--accent); text-decoration: none; }
+.auto-lien svg.i { width: 18px; height: 18px; }
+
+/* ---------- À savoir ---------- */
+.info { position: relative; }
+.info + .info::before { content: ""; position: absolute; top: 0; left: 66px; right: 16px; border-top: .5px solid var(--filet); }
+.p6 .info-corps { display: grid; grid-template-columns: 36px 1fr; column-gap: 14px; align-items: start; width: 100%; padding: 12px 16px; text-align: left; min-height: 44px; }
+.p6 .info .t { display: block; font-weight: 400; font-size: 1.118rem; line-height: 1.25; color: var(--texte); overflow-wrap: anywhere; }
+.p6 .info .s { display: block; white-space: normal; overflow: visible; margin-top: 2px; font-size: 0.941rem; color: var(--gris); }
+.info-pli { padding: 0 16px 12px 66px; }
+.info-pli p { margin: 0; font-size: 0.941rem; line-height: 1.4; color: var(--gris); }
+.info-pli .btn-texte { min-height: 44px; padding: 0; font-size: 1.118rem; }
+.asavoir6 .section.petite { padding-top: 30px; }
+.a4 .ligne-bleue.vue { margin-top: 14px; }
+
+/* focus clavier bien visible (ordinateur) */
+.p6 :is(.rp-ligne, .auto-corps, .info-corps, .defaire):focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: 10px; }
+
+/* contraste renforcé */
+:root.contraste .p6 :is(.apercu, .rp-carte .groupe) { box-shadow: 0 0 0 1.5px var(--filet); }
+:root.contraste .p6 :is(.rp + .rp, .auto + .auto, .info + .info)::before { border-top-width: 1px; border-top-color: var(--trait); }
+@media (prefers-contrast: more) {
+  .p6 :is(.apercu, .rp-carte .groupe) { box-shadow: 0 0 0 1.5px var(--filet); }
+  .p6 :is(.rp + .rp, .auto + .auto, .info + .info)::before { border-top-width: 1px; border-top-color: var(--trait); }
+}
+
+/* texte agrandi (jusqu'à 200 %) : rien n'est coupé, l'heure passe sous le nom */
+:root.grand .p6 .titre { flex-wrap: wrap; }
+:root.grand .rp-haut { flex-wrap: wrap; }
+:root.grand .rp-de, :root.grand .rp-objet { white-space: normal; }
+:root.grand .p6 .deux { grid-template-columns: 1fr; }
+:root.grand .auto { grid-template-columns: 1fr; }
+:root.grand .auto .droite { flex-direction: row; justify-content: space-between; align-items: center; padding: 0 16px 8px 54px; }
+
+/* ordinateur : la page reste à 640 px, centrée (comme Tout voir) */
+@media (min-width: 1000px) { .p6 .rp.ouverte { background: transparent; } }
+/* dès 1100 px, la colonne des onglets est à gauche (216 px) : la page passe à côté, jamais dessous (même règle que la fiche) */
+@media (min-width: 1100px) { body.v4 #contenu:has(> .p6) { margin-left: 216px; } }
+
+/* mouvement réduit */
+@media (prefers-reduced-motion: reduce) { .p6, .p6 * { animation: none !important; transition: none !important; } }
+:root.reduit .p6, :root.reduit .p6 * { animation: none !important; transition: none !important; }

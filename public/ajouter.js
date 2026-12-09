@@ -6,7 +6,7 @@
 // convertie en heure de Paris par le serveur), puis bandeau « Rangé : … » + Changer 8 s. Jamais d'Annuler après un rendez-vous
 // dicté : l'appli ne supprime pas un rendez-vous d'Outlook (Q5). Hors ligne : pas d'aperçu, la phrase part au retour du réseau.
 // Rendu pur (tests sans navigateur) ; les échanges passent par les outils de jour.js.
-import { esc, ic, pastille, doux } from './accueil.js?v=8';
+import { esc, ic, pastille, doux } from './accueil.js?v=10';
 import { creerDictee, entreeValide } from './micro.js?v=2';
 
 export const PAUSE_MS = 600;
