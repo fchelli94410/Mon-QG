@@ -105,7 +105,7 @@ export async function ficheClaude(c, id, auj, { chercher = null, etatDocs = null
     rubriques: lesRub, mot: mot && mot.texte ? { texte: mot.texte, le: mot.le } : null,
     // ECR43, C105 : la description (celle de Franck si elle existe, sinon celle de Claude) ; le titre d'une relance ou échéance est calculé : pas modifiable
     description: sienne && String(sienne.texte || '').trim() ? { texte: sienne.texte, par: 'moi', le: sienne.le || null, claude } : { texte: claude, par: 'claude', claude },
-    titre_modifiable: genre === 'tache', dossier_id: el.dossier_id || null,
+    titre_modifiable: genre === 'tache' && el.statut === 'ouverte', dossier_id: el.dossier_id || null,
     mail_perdu: !mail && (el.source === 'mail' || el.source === 'tri' || genre === 'relance'), // C101 : « mail introuvable », jamais un lien mort
     activite: activiteDe(historique, el),
     aujourdhui: auj, demain: ajouterJours(auj, 1)
@@ -152,7 +152,9 @@ export async function agirFiche(c, a) {
   const t = id ? await c.base.un('qg_taches', 'id', id).catch(() => null) : null;
   if (!t) return { ok: false, message: 'Le titre d’une relance ou d’une échéance ne se change pas ici' };
   if (t.statut === 'supprimee') return { ok: false, message: 'Cette carte n’existe plus' };
-  const x = await c.renommerTache(id, texte);
+  if (t.statut !== 'ouverte') return { ok: false, message: 'Une action faite ne se renomme pas : remets-la à faire d’abord' }; // relecture : Notion n’est plus à jour d’une page archivée
+  let x;
+  try { x = await c.renommerTache(id, texte); } catch (e) { return { ok: false, message: String((e && e.message) || 'Titre non enregistré') }; } // relecture : doublon = refus propre, pas une erreur 500
   const { copierTache } = await import('./miroir.js');
   await copierTache(x && x.tache, 'renommee');
   return { ok: true, message: 'Titre enregistré', titre: x && x.tache ? x.tache.titre : texte.trim() };

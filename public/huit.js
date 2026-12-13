@@ -210,7 +210,7 @@ function formAjout(col, avant = null) {
     const rang = place ? place.findIndex((x) => x === avant || (avant.compareDocumentPosition(x) & 4)) : -1; // -1 : en bas
     ta.value = ''; fermer();
     const r = await o.action({ action: 'ajouter', texte, jour: col.dataset.jour, fuseau: Intl.DateTimeFormat().resolvedOptions().timeZone });
-    const nv = r && r.ok !== false && place && (r.range || []).find((x) => x.genre === 'tache' && x.id);
+    const nv = r && r.ok !== false && place && (r.range || []).find((x) => x.genre === 'tache' && x.id && (!x.date || x.date === col.dataset.jour)); // relecture : une date dite (« vendredi ») n'est jamais écrasée par la colonne
     if (nv) { const ids = place.map((x) => x.dataset.id); ids.splice(rang < 0 ? ids.length : rang, 0, nv.id); await o.action({ action: 'glisser', id: nv.id, jour: col.dataset.jour, ids }, null); }
     if (r && r.ok !== false) chargerPlanche('jour');
   };
