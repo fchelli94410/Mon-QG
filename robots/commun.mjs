@@ -29,7 +29,11 @@ export async function trace(page, nom) {
   await page.screenshot({ path: base + '.png', fullPage: true }).catch(() => {});
   fs.writeFileSync(base + '.html', await page.content().catch(() => ''));
 }
-export const log = (...a) => { console.log(...a); fs.appendFileSync(`${TRACES}/journal.txt`, a.join(' ') + '\n'); };
+// 13/12/2026 (D104) : le dépôt est public, donc le journal GitHub d'un passage est lisible par tous. Le détail (biens, noms de
+// fichiers, textes de page) va SEULEMENT dans traces/journal.txt, envoyé chiffré (scripts/verrouiller.sh) ; rien sur la console.
+export const log = (...a) => { fs.appendFileSync(`${TRACES}/journal.txt`, a.join(' ') + '\n'); };
+// Seule ligne autorisée dans le journal public : un message fixe, sans donnée (aucun bien, montant, nom ni texte d'écran).
+export const journalPublic = (message) => console.log(message);
 // « 21/08/2026 » ou « 2026-08-21 » → « 2026-08 »
 const MOIS = ['janv', 'f[ée]v', 'mars', 'avr', 'mai', 'juin', 'juil', 'ao[ûu]', 'sept', 'oct', 'nov', 'd[ée]c'];
 export function moisDe(texte) {
@@ -50,5 +54,5 @@ export async function comptesDuCoffre(site) {
 export async function envoyerBilan(site, b) {
   try {
     await fetch(`${QG}?op=lmnp-robot-bilan`, { method: 'POST', headers: { Authorization: 'Bearer ' + await jeton(), 'Content-Type': 'application/json' }, body: JSON.stringify({ site, an: new Date().getFullYear(), ...b }) });
-  } catch (e) { console.log('bilan non envoyé : ' + e.message); }
+  } catch (e) { log('bilan non envoyé : ' + e.message); }
 }

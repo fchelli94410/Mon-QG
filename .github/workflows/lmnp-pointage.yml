@@ -33,4 +33,20 @@ jobs:
           DUMP: ${{ inputs.dump }}
           DEPOSER: ${{ inputs.dump == '' && '1' || '' }}
           AN: ${{ inputs.an }}
-        run: node pointage-run.mjs
+        # D104 (13/12/2026) : dépôt public : relevés, montants et libellés ne vont plus dans le journal ; toute la sortie part CHIFFRÉE
+        run: |
+          mkdir -p traces
+          node pointage-run.mjs > traces/sortie.txt 2>&1
+      - name: Chiffrer avant l'envoi (D104)
+        id: verrou
+        continue-on-error: true
+        if: always()
+        run: bash ../scripts/verrouiller.sh traces ../config/sauvegarde-cle-publique.pem
+      - name: Garder la sortie chiffrée
+        continue-on-error: true
+        if: always() && steps.verrou.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sortie-pointage
+          path: robots/traces
+          retention-days: 7
