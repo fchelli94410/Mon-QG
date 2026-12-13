@@ -250,7 +250,7 @@ export function blocStatut(ch, close = false) {
   if (!c) return null;
   const statut = c.code === 'lmp' ? 'LMP' : c.code === 'lmnp' ? 'LMNP' : 'à vérifier';
   const texte = close ? String(c.nom || '').replace(/\s*:\s*autre régime, ne pas déclarer en LMNP\s*$/, '') : String(c.nom || '');
-  const aConfirmer = statut === 'LMNP' ? null : close ? 'Année déjà déclarée : statut à confirmer avec le cabinet.' : 'À confirmer par le cabinet avant la déclaration (statut lu par l\u2019appli, pas encore validé par l\u2019expert-comptable).';
+  const aConfirmer = statut === 'LMNP' ? null : close ? 'Année déjà déclarée : statut à confirmer avec le cabinet.' : 'À confirmer par le cabinet avant la déclaration.';
   return { statut, ok: !!c.ok, texte, ...(aConfirmer ? { aConfirmer } : {}), regle: 'LMP si les loyers meublés du foyer dépassent 23 000 € ET dépassent les autres revenus d\u2019activité (salaires, gérance, BIC, BNC) : CGI art. 155, IV' };
 }
 

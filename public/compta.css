@@ -169,8 +169,8 @@ select.annee{font:inherit;font-size:22px;font-weight:700;color:#1F2937;backgroun
 @media (max-width:480px){.exo{padding:7px 11px}.exo:not(.on) .exo-e{display:none}}
 @media (min-width:1000px){.haut{bottom:28px;right:auto;left:28px}.top{position:fixed;background:#fff}}
 /* D91 : montant = bouton vers sa fiche (souligné en pointillé) ; fiche en panneau à droite (ordinateur), en bas (téléphone) */
-.chf{all:unset;cursor:pointer;color:inherit;font:inherit;border-bottom:1px dotted currentColor;border-radius:2px}
-.chf:hover{background:rgba(36,99,207,.07)}.chf:focus-visible{outline:2px solid #2463CF;outline-offset:2px}
+.chf{all:unset;cursor:pointer;color:inherit;font:inherit;border-bottom:1px solid transparent;border-radius:2px}
+.chf:hover{background:rgba(36,99,207,.07);border-bottom-color:currentColor}.chf:focus-visible{outline:2px solid #2463CF;outline-offset:2px}
 .fi-fond{position:fixed;inset:0;z-index:20;background:rgba(17,24,39,.32);display:flex;justify-content:flex-end;align-items:flex-end}
 .fi{background:#fff;width:100%;max-height:86vh;overflow:auto;border-radius:18px 18px 0 0;padding:20px 18px 28px;box-shadow:0 -8px 30px rgba(0,0,0,.15)}
 .fi-x{float:right;border:0;background:#EEF0F3;border-radius:16px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
@@ -221,3 +221,5 @@ a.bc-a{color:#1F2937;text-decoration:none}a.bc-a:hover{color:#2463CF}
 /* D103 (note de forme du 13/12) : « Plus de détails » se lit comme un dépliant (chevron) */
 .pap-plus>summary::-webkit-details-marker{display:none}.pap-plus>summary>span::before{content:'▸ ';color:#6B7280}.pap-plus[open]>summary>span::before{content:'▾ '}
 .biens>.card{height:100%;box-sizing:border-box}
+/* D103 tour 3 : la dernière ligne de cartes d'appartement s'étire, plus de trou à droite */
+@media (min-width:1000px){.biens{display:flex;flex-wrap:wrap}.biens>.card{flex:1 1 300px;min-width:0;height:auto}}

@@ -80,16 +80,18 @@
       // Remarque 2 de Franck (09/12 22 h 04) : 0 manquant = barre pleine. Les papiers « à vérifier » sont reçus (vert clair) ; année
       // close : les introuvables ne sont plus demandés (anneesCloses), ils sortent de la barre et sont dits à part.
       const ouverts = manque + (p.close ? 0 : intr);
-      const det = [av ? `${av} à vérifier` : '', intr ? `${intr} introuvable${intr > 1 ? 's' : ''}${p.close ? ', plus demandés (année close)' : ''}` : ''].filter(Boolean).join(' · ');
+      const det = [av ? `${av} à vérifier` : '', intr ? `${intr} papier${intr > 1 ? 's' : ''} introuvable${intr > 1 ? 's' : ''} (cherché${intr > 1 ? 's' : ''} partout)${p.close ? ', plus demandés (année close)' : ''}` : ''].filter(Boolean).join(' · ');
       lignes.push(`<div class="pad"><div class="t">${ok} papiers reçus · ${manque} manquant${manque > 1 ? 's' : ''} à ce jour</div>${det ? `<div class="s">${det}</div>` : ''}<div class="sbar" style="margin-top:8px"><span style="flex:${ok};background:#2E9E62"></span><span style="flex:${av};background:#9BD4B4"></span><span style="flex:${ouverts};background:#E3A33B"></span></div></div>`);
     }
     if (cm) lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', `Relevés manquants sur ${pl(cm, 'compte', 'comptes')}`, 'à déposer', ' data-onglet="2"'));
     if (aj) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `${pl(aj, 'dépense à justifier', 'dépenses à justifier')}`, 'lignes du relevé sans papier', ' data-onglet="2"'));
     // D103 (note de forme) : le motif lu (bloquantDebits, entrees.bloquant du pointage), jamais le mot seul « bloquant »
     if (b.etat) {
-      const mot = [b.bloquantDebits ? 'lignes du relevé en retard' : '', b.entrees && b.entrees.bloquant ? 'entrées d’argent à expliquer' : ''].filter(Boolean);
-      const titre = b.etat === 'bloquant' ? `Contrôle de l’année pas encore vert${mot.length ? ' : ' + mot.join(' et ') : ''}` : `Contrôle de l’année : ${ui.esc(b.etat)}`;
-      lignes.push(ui.row(C.gris[0], C.gris[1], 'search', titre, 'détail dans Papiers', ' data-onglet="2"'));
+      // D103 tour 3 : le chiffre en tête, comme « 55 dépenses à justifier »
+      const nq = nb(b.entrees && b.entrees.questions);
+      const mot = [b.entrees && b.entrees.bloquant ? (nq ? pl(nq, 'entrée d’argent à expliquer', 'entrées d’argent à expliquer') : 'Entrées d’argent à expliquer') : '', b.bloquantDebits ? 'lignes du relevé en retard' : ''].filter(Boolean);
+      const titre = b.etat === 'bloquant' ? (mot.length ? mot.join(' · ') : 'Contrôle de l’année pas encore vert') : `Contrôle de l’année : ${ui.esc(b.etat)}`;
+      lignes.push(ui.row(C.gris[0], C.gris[1], 'search', titre, 'contrôle de l’année · détail dans Papiers', ' data-onglet="2"'));
     }
     h += `<div class="card">${lignes.join('') || '<div class="pad"><div class="s">État de la préparation du bilan non reçu : à vérifier.</div></div>'}</div>`;
 

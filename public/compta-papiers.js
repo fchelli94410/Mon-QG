@@ -381,7 +381,7 @@
     }
 
     if (!h) return '';
-    return `<details class="pap-plus"><summary class="h" style="cursor:pointer;list-style:none"><span>Plus de détails</span><small style="font-size:12px;font-weight:600;color:#6B7280">relevés, entrées d’argent, cases, lecture</small></summary>${h}</details>`;
+    return `<details class="pap-plus"><summary class="h" style="cursor:pointer;list-style:none"><span>Plus de détails</span><small style="font-size:12px;font-weight:600;color:#6B7280">relevés de banque et historique</small></summary>${h}</details>`;
   }
 
   racine.ComptaVues.papiers = function (ent, d, ui) {
@@ -414,20 +414,24 @@
 
     // Les 3 chiffres : chacun ouvre sa liste.
     const L = listes(ent, d);
-    const ouvert = racine.ComptaVues._papOuvert || null;
+    let ouvert = racine.ComptaVues._papOuvert || null;
     const val = (n) => (n == null ? (L.close ? 'année close' : 'à vérifier') : String(n));
-    const coul = (n) => (n == null ? '#6B7280' : n > 0 ? C.ambre[1] : '#1A1C21'); // D103 : une seule couleur d'alerte, pour ce qui reste à faire
+    const coul = (n) => (n == null ? '#6B7280' : n > 0 ? C.ambre[1] : '#2E9E62'); // D103 : une seule couleur d'alerte, pour ce qui reste à faire
     const tuiles = [
       ['manquants', L.manquants.n, 'papiers manquants', 'papiers attendus pas encore reçus, relevés de banque compris', C.rouge[1], 'ajouter le papier'],
       ['doublons', L.doublons.n, 'doublons à trancher', 'deux papiers qui se ressemblent : même papier ou non ?', C.ambre[1], 'répondre oui ou non'],
       ['depenses', L.depenses.n, 'dépenses à justifier', 'paiements du relevé sans facture trouvée', '#1A1C21', 'joindre la facture ou dire ce que c’est'],
     ];
+    tuiles.sort((a, b) => (a[1] > 0 ? 0 : 1) - (b[1] > 0 ? 0 : 1)); // D103 tour 3 : ce qui demande une action d'abord, le 0 à la fin
+    // D103 tour 3 (page vide sous les chiffres) : la 1re liste à traiter est ouverte d'office tant que rien n'a été choisi
+    if (racine.ComptaVues._papOuvert === undefined && !L.close) { const t1 = tuiles.find((t) => t[1] > 0); ouvert = t1 ? t1[0] : null; racine.ComptaVues._papOuvert = ouvert; }
     h += `<div class="h"><span>À faire sur cette page</span></div>`; // D103 : la date est déjà dans « À jour au » en haut
     h += `<div class="pap3">${tuiles.map(([k, n, lib, def, c, act]) => `<div class="pap-c${ouvert === k ? ' on' : ''}" data-pap="${k}" role="button" tabindex="0"><b style="color:${coul(n)}">${esc(val(n))}</b><span class="t">${lib}</span><span class="s">${def}</span><span class="pap-a">${n ? act + ' ›' : n === 0 ? 'rien à faire' : L.close ? 'plus rien n’est demandé' : 'état à vérifier'}</span></div>`).join('')}</div>`;
     // M8 (relecture du 09/12) : les entrées d'argent à expliquer (envoyées ici par l'Agenda) sont dites, avec la façon d'y répondre
     const nq = liste(((d.banque && d.banque.entrees) || {}).questions).length;
     // C2 (lot D66) : une puce par point, 10 mots au plus, l'action à faire
-    h += `<div class="note" style="padding:6px 4px 0">${ui.puces([nq ? { texte: `${nq > 1 ? `${nq} entrées d’argent` : '1 entrée d’argent'} à expliquer : dis-le à Claude`, detail: 'liste dans « Plus de détails »' } : 'Rien d’autre à faire ici.'], 'gris')}</div>`;
+    // D103 tour 3 : une ligne comme celles de l'Accueil, plus une puce grise
+    if (nq) h += `<div class="card" style="margin-top:10px">${ui.row(C.ambre[0], C.ambre[1], 'bank', `${nq > 1 ? `${nq} entrées d’argent` : '1 entrée d’argent'} à expliquer`, 'dire à Claude d’où vient chaque virement · liste dans « Plus de détails »', '')}</div>`;
 
     const titres = { manquants: 'Papiers manquants', doublons: 'Doublons à trancher', depenses: 'Dépenses à justifier' };
     const corps = { manquants: () => vueManquants(L, d, ui), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };

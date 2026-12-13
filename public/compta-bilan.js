@@ -42,7 +42,7 @@
     if (!M) return `<div class="card pad cf-phare">${TITRE_TRESO}<div class="cf-gros" style="color:#9CA3AF">—</div><div class="s">Aucun mois fini en ${ui.esc(an)} : le premier chiffre arrive à la fin de janvier.</div></div>`;
     const periode = M === 12 ? `année ${ui.esc(an)} entière` : `de janvier à fin ${MOIS_LONG[M - 1]} ${ui.esc(an)}`;
     const gros = T.complet ? `<div class="cf-gros" style="color:${couleur(T.reste)}">${BC(ui, 'treso.reste', {}, signe(ui, T.reste))}</div><div class="s">${T.reste >= 0 ? 'La location meublée te fait gagner de l’argent' : 'La location meublée te coûte de l’argent'} · ${periode}</div>`
-      : `<div class="cf-gros" style="color:#374151">${BC(ui, 'treso.reste', {}, signe(ui, T.reste))}${ui.provisoire()}</div><div class="s">${periode} · chiffre provisoire, sur ce qui est lu</div>${ilManque(ui, cf)}`;
+      : `<div class="cf-gros" style="color:#374151">${BC(ui, 'treso.reste', {}, signe(ui, T.reste))}${ui.provisoire()}</div><div class="s">${periode}</div>${ilManque(ui, cf)}`;
     return `<div class="card pad cf-phare">${TITRE_TRESO}${gros}${doutes(ui, cf, close)}<details class="cf-pli"><summary>Détail du calcul</summary><div style="margin-top:6px">${decomposition(ui, T)}</div>${achatsNote(ui, T.achats)}<div class="s" style="margin-top:6px">Trésorerie nette = loyers − dépenses − mensualités de prêt prélevées − impôts.</div></details></div>`; // D103 : gros chiffre + phrase, le calcul replié
   }
 
@@ -66,8 +66,8 @@
     const B = liste(cf.biens);
     if (!B.length) return '';
     // D103 (note de forme du 13/12) : légende et « provisoire » dits une seule fois, dans l'en-tête
-    const prov = B.some((b) => !b.complet) ? ' · trésorerie en gris = provisoire' : '';
-    return ui.H('Chaque appartement', `trésorerie nette jusqu’au dernier mois fini · résultat comptable de l’année${prov}`) + '<div class="biens">' + B.map((b) => {
+    const prov = B.some((b) => !b.complet) ? 'trésorerie en gris : provisoire' : ''; // D103 tour 3 : légende courte
+    return ui.H('Chaque appartement', prov) + '<div class="biens">' + B.map((b) => {
       const pret = b.pretAVerifier ? '<span style="color:#9A6212">prêt à vérifier</span>' : BC(ui, 'bien.pret', { bien: b.nom }, sortie(ui, b.pret));
       // Libellé de la part écrit dans les réglages (partLibelle : « part louée », « part du studio dans le prêt commun »…), jamais deviné (M7)
       const parts = liste(b.prets).filter((p) => p.quotePart != null).map((p) => `${ui.esc(p.partLibelle || 'part retenue')} ${String(p.quotePart).replace('.', ',')} %`);
@@ -107,7 +107,7 @@
     const gris = L.some((m) => !m.complet) ? '<div class="pad" style="padding-bottom:4px"><div class="s">Mois en gris : partiels (points à compléter en haut).</div></div>' : '';
     const rouges = L.filter((m) => m.complet && m.reste < 0).length, verts = L.filter((m) => m.complet && m.reste >= 0).length;
     const partiels = L.filter((m) => !m.complet).length; // D102 (chiffre « à vérifier » de l'audit) : les mois partiels sont comptés aussi
-    return pli('Mois après mois', `trésorerie nette de chaque mois · ${verts} en vert, ${rouges} en rouge${partiels ? `, ${partiels} partiel${partiels > 1 ? 's' : ''} (gris)` : ''}`, gris + rows.join(''));
+    return pli('Mois après mois', `${L.length} mois${partiels ? ` dont ${partiels} partiel${partiels > 1 ? 's' : ''}` : ''}${verts + rouges ? ` · ${verts} en vert, ${rouges} en rouge` : ''}`, gris + rows.join(''));
   }
 
   /** Même période de l'année d'avant, seulement si elle est lue. */
@@ -169,7 +169,7 @@
     if (!M) return vide(`<div class="s">Aucun mois fini en ${ui.esc(an)} : le premier chiffre arrive à la fin de janvier.</div>`);
     const periode = M === 12 ? `année ${ui.esc(an)} entière` : `janvier à fin ${MOIS_LONG[M - 1]} ${ui.esc(an)}`;
     const treso = `<div><div class="s">Trésorerie nette · ${periode}</div><div class="cf-moyen" style="color:${T.complet ? couleur(T.reste) : '#374151'}">${BC(ui, 'treso.reste', {}, signe(ui, T.reste))}</div>${T.complet ? '' : `<div class="cf-prov">${ui.provisoire()}</div>`}</div>`;
-    const phrase = T.complet ? `<div class="s" style="margin-top:6px">${T.reste >= 0 ? 'La location meublée te fait gagner de l’argent' : 'La location meublée te coûte de l’argent'}</div>` : `<div class="s" style="margin-top:6px">chiffre provisoire, sur ce qui est lu</div>`; // D103 : période déjà dans le libellé
+    const phrase = T.complet ? `<div class="s" style="margin-top:6px">${T.reste >= 0 ? 'La location meublée te fait gagner de l’argent' : 'La location meublée te coûte de l’argent'}</div>` : ''; // D103 : période dans le libellé, « provisoire » dit par la pastille
     const detail = `<details class="cf-pli"><summary>Détail de la trésorerie</summary>${decomposition(ui, T)}${achatsNote(ui, T.achats)}<div class="s" style="margin-top:6px">Trésorerie nette = loyers − dépenses − mensualités de prêt prélevées − impôts.</div></details>`;
     return `<div class="card pad cf-total"><div class="t">Total de la location meublée</div><div class="cf-2">${treso}${compta}</div>${phrase}${T.complet ? '' : ilManque(ui, cf)}${doutes(ui, cf, !!p.close)}${detail}</div>`;
   }
@@ -201,7 +201,7 @@
     // appartements, puis les sections repliées (familles, comparaison, mois, sources).
     // D102 (audit de forme du 13/12, correction 4) : les 2 grands chiffres de l'année restent sur l'Accueil ; ici le détail seulement
     // D103 : le total sous les appartements (les grands chiffres sont sur l'Accueil)
-    let h = cartes(ui, cf, p) + totalCompact(ui, p, cf, an) + ecartLiasse(ui, p) + ui.H('En détail', 'clique sur une ligne pour l’ouvrir') + fam + comparaison(ui, cf, p.n1, p.n1Erreur) + mois(ui, cf) + sources(ui, p, cf);
+    let h = cartes(ui, cf, p) + totalCompact(ui, p, cf, an) + ecartLiasse(ui, p) + ui.H('En détail', '') + fam + comparaison(ui, cf, p.n1, p.n1Erreur) + mois(ui, cf) + sources(ui, p, cf);
     if (p.copie && !p.figee && p._echec) h += `<p class="copie">Chiffres de la lecture du ${ui.esc(ui.dateFr(p.copie))} · mise à jour impossible</p>`; // D102 (correction 6)
     return h;
   }

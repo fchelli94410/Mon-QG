@@ -102,7 +102,7 @@ test('D63 écran : chaque tâche dit qui la fait, avec sa raison et sa preuve ; 
   const lignes = h.split('class="ag2-it').slice(1);
   assert.ok(lignes.length >= 5);
   for (const l of lignes) assert.match(l, /<span class="ag2-qui[^"]*" data-qui>/, l.slice(0, 120));
-  assert.match(h, /<span class="ag2-qui q-toi" data-qui>à toi<\/span><span class="ag2-qui q-appli">préparation : l&#39;appli s&#39;en charge<\/span>/);
+  assert.match(h, /<span class="ag2-qui q-toi" data-qui>à toi<\/span><span class="ag2-qui q-appli">l’appli prépare<\/span>/);
   assert.match(h, /<span class="ag2-qui q-aVerifier" data-qui>qui le fait : à vérifier<\/span>/);
   assert.match(t, /Preuve : pc\/factures\.mjs/);
   assert.match(t, /Facture robot · janv\. .*à faire avec toi \(pas trouvé par le robot des sites/);
