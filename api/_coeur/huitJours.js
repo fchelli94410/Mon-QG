@@ -18,6 +18,7 @@ import { rdvTouche } from './rdvJour.js';
 import { formeRdv } from './agendaVue.js';
 import { attentesOuvertes, reponsesPretes } from './accueilVue.js';
 import { placerRelance } from './estimations.js';
+import { sansAdresse } from './ficheClaude.js';
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -46,7 +47,7 @@ function carteDe(l, j, auj, { faite = false, reponse = false } = {}) {
         : genre === 'mail' ? 'Réponse prête'
           : l.heure ? hhmm(l.heure) : (l.dossier || '');
   const due = l.genre === 'echeance' && !!l.echeance_le && l.echeance_le <= auj;
-  return { id: l.id, genre, titre: l.titre, detail, retard, faite, ordre: l.ordre ?? null, heure: l.heure || null, priorite: l.priorite || null, duree_min: l.duree_min ?? null,
+  return { id: l.id, genre, titre: sansAdresse(l.titre) || l.titre, detail, retard, faite, ordre: l.ordre ?? null, heure: l.heure || null, priorite: l.priorite || null, duree_min: l.duree_min ?? null,
     date: l.genre === 'tache' ? (l.date || null) : (l.prochaine || null), mail: l.mail || null, glissable: !due && !faite, echeance_le: l.echeance_le || null, cree_le: l.cree_le || null, jour: j };
 }
 // Une tâche ou relance (ouverte ou faite) mise au format des lignes de maJournee pour le jour j (même règle de tri).

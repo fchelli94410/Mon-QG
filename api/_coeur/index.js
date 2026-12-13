@@ -286,6 +286,8 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   const ordonnerTache = (id, ordre) => changerTache(id, () => ({ ordre: Number(ordre) }), 'ordonnee');
   // Déplacer : une date, ou null pour « Un jour ».
   const deplacerTache = (id, date) => changerTache(id, (t) => ({ date: date || null, un_jour_depuis: date ? null : (t.un_jour_depuis || aujourdhui()) }), 'deplacee');
+  // ECR43 (C100) : le titre écrit sur place dans la fiche des 8 jours (120 caractères au plus)
+  const renommerTache = (id, titre) => changerTache(id, () => ({ titre: String(titre).trim().slice(0, 120) }), 'renommee');
 
   // ---------- Relances (j'attends quelqu'un) et échéances (je dois agir avant une date) ----------
   // donnees : { objet, contact, destinataires [adresses], genre 'attente'|'echeance', envoye_le, prochaine,
@@ -656,7 +658,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   return {
     base, poserQuestion, guichet: leGuichet, executer, repondre, commenter, commentaires, reunirTaches, reunirRelances, nettoyerDoublons, rattacher, rattacherDossiers,
     demanderAClaude, demandesPourClaude, demandeFaite,
-    creerTache, terminerTache, supprimerTache, rouvrirTache, deplacerTache, ordonnerTache,
+    creerTache, terminerTache, supprimerTache, rouvrirTache, deplacerTache, ordonnerTache, renommerTache,
     creerRelance, fermerRelance, reporterRelance, relanceEnvoyee, mailRecu, reponseLue,
     objectifDossier, finirDossier, deciderRelances
   };

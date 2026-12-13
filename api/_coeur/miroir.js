@@ -35,6 +35,7 @@ export async function copierTache(t, quoi) {
     : quoi === 'supprimee' ? { archived: true, faitLe: null, effacer: true }
     : quoi === 'rouverte' ? { archived: false, faitLe: null }
     : quoi === 'deplacee' ? { date: t.date ? { start: t.date } : null }
+    : quoi === 'renommee' ? { title: t.titre } // ECR43 : le titre écrit dans la fiche (par _cascade.modifierItem)
     : null;
   if (!corps) return null;
   return prudent(() => modifierItem(t.notion_id, corps));

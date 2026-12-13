@@ -1,42 +1,56 @@
-// Mon QG — DC09 (cahier § 7, ECR21 à ECR42, TAC11 à TAC16 ; spec É10) : la version ordinateur. Menu à gauche, Résumé (nombres
-// par genre et par période) et 8 jours glissants à la façon de Trello (une colonne par jour, d'aujourd'hui à J+7), fiche à droite.
+// Mon QG — DC09 (cahier § 7, ECR21 à ECR43, TAC11 à TAC16 ; spec É10) et revue d'écran du 10/12 (C99 à C108, maquette validée
+// C107) : la version ordinateur, écrite comme Trello (police système, 14 px, colonnes #F1F2F4, cartes blanches). Barre de menu
+// blanche en bas (C103), Résumé (nombres par genre et par période) et 8 jours glissants pleine largeur (une colonne par jour,
+// d'aujourd'hui à J+7, hauteur selon ses cartes : C108), fiche au milieu de l'écran (C105).
 // Seulement sur un ordinateur (appareil() = 'bureau') dans une fenêtre d'au moins 1 000 px (É9) ; l'iPhone garde son écran.
 // Lit GET /api/home?op=coeur&vue=huit ; écrit par les actions du cœur (faite, annuler, relance_reponse, glisser, archiver,
-// desarchiver, ajouter avec jour) : le cœur, puis Notion par api/_cascade.js. Gestes : public/huit-glisser.js ; fiche : public/huit-fiche.js.
-// Test : tests/huit-ecran.test.js (rendus sans navigateur), tests/ecrans-8jours.mjs (navigateur).
+// desarchiver, ajouter avec jour, titre, description) : le cœur, puis Notion par api/_cascade.js. Gestes : public/huit-glisser.js ;
+// fiche : public/huit-fiche.js ; écrire sur place : public/huit-ecrire.js.
+// Test : tests/huit-jours.test.js (rendus sans navigateur), tests/ecrans-8jours.mjs (navigateur).
 import { brancherGlisser } from './huit-glisser.js?v=1';
-import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=5';
+import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=6';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chiffre = (n) => (n == null ? '?' : String(n));
 const maj = (t) => String(t || '').charAt(0).toUpperCase() + String(t || '').slice(1);
 export const PERIODES = ['Aujourd’hui', 'Semaine', 'Mois', 'Année'];
 /** Les onglets du menu : [vue, nom, clé du nombre dans « tuiles »] ; « resume » et « huit » sont dessinés ici, les autres par jour.js. */
-export const MENU = [['resume', 'Résumé', null], ['huit', '8 jours', null], ['attends', 'J’attends', 'attends'], ['reponses', 'Réponses prêtes', 'reponses'], ['rdv', 'Agenda', 'agenda'],
+export const MENU = [['resume', 'Résumé', null], ['huit', '8 jours', null], ['rdv', 'Agenda', 'agenda'], ['attends', 'J’attends', 'attends'], ['reponses', 'Réponses prêtes', 'reponses'],
   ['projets', 'Dossiers', 'dossiers'], ['idees', 'Idées', 'idees'], ['programme', 'Un jour', 'unjour'], ['asavoir', 'À savoir', 'asavoir'], ['faitseul', 'Fait seul', 'faitseul'], ['reglages', 'Réglages', null]];
+/** C103 : sous « Plus » dans la barre du bas, les pages les moins utilisées. */
+export const MENU_PLUS = ['programme', 'asavoir', 'faitseul', 'reglages'];
 
 /** É9 : grand écran d'ordinateur seulement. */
 export function surOrdinateur(app, largeur) { return app === 'bureau' && Number(largeur) >= 1000; }
 
 const ROND = `<svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.5"/><path d="M6.8 11.4l2.9 2.9 5.6-6"/></svg>`;
+const CRAYON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 const SORTE = { relance: 'Relance', echeance: 'Échéance', rdv: 'Rendez-vous', mail: 'Mail' };
 
-/** Une carte (ECR23, ECR29) : un rond à cocher, le titre, au plus une ligne de détail ; rendez-vous sans rond (C95). */
-export function carte(c) {
+/**
+ * Une carte (ECR29 ; C102) : le rond à cocher et le crayon n'apparaissent qu'au passage du curseur (une carte faite garde sa coche
+ * verte) ; relance, échéance, rendez-vous, mail = petite barre de couleur en haut ; retard = petite étiquette rouge ; « Ouvrir le
+ * mail » sur la carte quand elle vient d'un mail (C101) ; rendez-vous sans rond (C95). entre = la ligne « + » au-dessus (C104).
+ */
+export function carte(c, entre = false) {
   const coche = c.genre === 'rdv' ? '' : `<button class="h8-rond" data-cocher aria-label="${esc(c.faite ? `Faite : ${c.titre}. Remettre à faire` : `Cocher : ${c.titre}`)}" aria-pressed="${c.faite ? 'true' : 'false'}">${ROND}</button>`;
-  const point = c.genre !== 'tache' ? `<span class="h8-sorte h8-${c.genre}">${SORTE[c.genre] || ''}</span>` : '';
+  const bande = c.genre !== 'tache' ? `<span class="h8-sorte h8-${c.genre}" title="${SORTE[c.genre] || ''}"><span class="h8-cache">${SORTE[c.genre] || ''}</span></span>` : '';
   const pr = c.priorite === 'haute' && !c.faite ? '<span class="h8-prio" title="Priorité haute">●</span>' : '';
+  const detail = !c.detail ? '' : c.retard ? `<p class="h8-r">${esc(c.detail)}</p>` : `<p class="h8-d">${esc(c.detail)}</p>`;
   return `<li class="h8-carte${c.faite ? ' faite' : ''}${c.retard ? ' retard' : ''}" data-id="${esc(c.id)}" data-genre="${esc(c.genre)}" data-glisse="${c.glissable ? '1' : '0'}"${c.bureau ? ` data-lien="${esc(c.bureau)}"` : ''}${c.mail ? ` data-mail="${esc(c.mail)}"` : ''} tabindex="0">`
-    + `${coche}<div class="h8-texte">${point}<p class="h8-t">${pr}${esc(c.titre)}</p>${c.detail ? `<p class="h8-d">${esc(c.detail)}</p>` : ''}${c.prepare ? '<button class="h8-prep" data-prep>Préparé par Claude</button>' : ''}</div></li>`;
+    + (entre ? '<button class="h8-entre" data-entre aria-label="Ajouter une action ici" title="Ajouter une action ici"><i></i><b>+</b></button>' : '')
+    + `${coche}<div class="h8-texte">${bande}<p class="h8-t">${pr}${esc(c.titre)}</p>${detail}`
+    + `${c.mail ? '<button class="h8-mail" data-ouvrir-mail>✉ Ouvrir le mail</button>' : ''}${c.prepare ? '<button class="h8-prep" data-prep>Préparé par Claude</button>' : ''}</div>`
+    + `<button class="h8-crayon" data-crayon aria-label="${esc(`Ouvrir la fiche : ${c.titre}`)}">${CRAYON}</button></li>`;
 }
 
-/** Une colonne d'un jour (ECR22) : en-tête (nom, nombre fait / prévu), cartes, « + Ajouter une carte » (ECR26). */
+/** Une colonne d'un jour (ECR22) : en-tête (nom, nombre fait / prévu), cartes, « + Ajouter une action » (ECR26, C104). */
 export function colonne(j) {
   const titre = j.quand ? `${maj(j.quand)} <span>${esc(j.nom)}</span>` : maj(esc(j.nom));
   return `<section class="h8-col${j.quand === 'aujourd’hui' ? ' auj' : ''}" data-jour="${esc(j.date)}" aria-label="${esc(maj(j.long))}">`
     + `<header class="h8-tete"><h2>${titre}</h2><p>${j.cochables ? `${j.faites} / ${j.cochables}` : ''}</p></header>`
-    + `<ol class="h8-cartes">${j.cartes.map(carte).join('')}</ol>`
-    + `<button class="h8-ajout" data-ajout>+ Ajouter une carte</button></section>`;
+    + `<ol class="h8-cartes">${j.cartes.map((c, i) => carte(c, i > 0)).join('')}</ol>`
+    + `<button class="h8-ajout" data-ajout>+ Ajouter une action</button></section>`;
 }
 
 /** La planche des 8 jours et la bande « Archiver » (ECR25 : une seule zone, rien n'est supprimé). */
@@ -61,11 +75,13 @@ export function resume(d) {
     + `<button class="h8-voir" data-aller="huit">Voir les 8 jours</button><div class="h8-tuiles">${tuiles}</div></div>`;
 }
 
-/** Le menu de gauche (ECR28) avec ses nombres. */
+/** C103 : la barre blanche flottante en bas (comme Trello), « Plus » pour Un jour, À savoir, Fait seul, Réglages ; « + Ajouter » en haut à droite. */
 export function menu(d, actif) {
   const t = (d && d.tuiles) || {};
-  return `<nav class="h8-menu" aria-label="Menu"><p class="h8-marque">Mon QG</p><button class="h8-plus" data-ajouter-pc>+ Ajouter</button>`
-    + MENU.map(([v, nom, k]) => `<button data-aller="${v}"${v === actif ? ' aria-current="true"' : ''}><span>${esc(nom)}</span>${k && t[k] ? `<span class="n">${chiffre(t[k])}</span>` : ''}</button>`).join('') + '</nav>';
+  const b = ([v, nom, k]) => `<button data-aller="${v}"${v === actif ? ' aria-current="true"' : ''}><span>${esc(nom)}</span>${k && t[k] ? `<span class="n">${chiffre(t[k])}</span>` : ''}</button>`;
+  const plusActif = MENU_PLUS.includes(actif);
+  return `<button class="h8-plus" data-ajouter-pc>+ Ajouter</button><nav class="h8-barre" aria-label="Pages">${MENU.filter(([v]) => !MENU_PLUS.includes(v)).map(b).join('')}<span class="h8-sep" aria-hidden="true"></span>`
+    + `<div class="h8-plusmenu"><button data-plus aria-expanded="false"${plusActif ? ' aria-current="true"' : ''}>Plus ▾</button><div class="h8-sous" hidden>${MENU.filter(([v]) => MENU_PLUS.includes(v)).map(b).join('')}</div></div></nav>`;
 }
 
 // ---------- Navigateur ----------
@@ -85,6 +101,7 @@ export function brancherPlanche(outils, app) {
   if (!oui) return false;
   if (!$('#h8-nav')) { const n = document.createElement('div'); n.id = 'h8-nav'; document.body.prepend(n); }
   $('#h8-nav').addEventListener('click', clicMenu);
+  document.addEventListener('click', (e) => { if (!e.target.closest('.h8-plusmenu')) fermerPlus(); });
   $('#contenu').addEventListener('click', clicPlanche);
   $('#contenu').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.h8-carte')) ouvrir(e.target); });
   brancherGlisser($('#contenu'), { deposer, archiver });
@@ -92,6 +109,7 @@ export function brancherPlanche(outils, app) {
 }
 
 function dessinerMenu(vue) { const n = $('#h8-nav'); if (n) n.innerHTML = menu(donnees, vue); }
+function fermerPlus() { const s = document.querySelector('.h8-sous'); if (s && !s.hidden) { s.hidden = true; s.previousElementSibling.setAttribute('aria-expanded', 'false'); } }
 
 /** Appelé par charger() de jour.js : la vue « jour » devient le Résumé ou les 8 jours ; les autres vues gardent leur page. */
 export async function chargerPlanche(vue) {
@@ -115,7 +133,10 @@ function dessiner() {
 
 function clicMenu(e) {
   if (e.target.closest('[data-ajouter-pc]')) { $('#ajouter') && $('#ajouter').click(); return; }
+  const p = e.target.closest('[data-plus]');
+  if (p) { const s = p.nextElementSibling; s.hidden = !s.hidden; p.setAttribute('aria-expanded', String(!s.hidden)); return; }
   const b = e.target.closest('[data-aller]'); if (!b) return;
+  fermerPlus();
   aller(b.dataset.aller);
 }
 function aller(v) {
@@ -131,17 +152,22 @@ function clicPlanche(e) {
   const a = e.target.closest('[data-aller]'); if (a) { aller(a.dataset.aller); return; }
   const aj = e.target.closest('[data-ajout]'); if (aj) { formAjout(aj.closest('.h8-col')); return; }
   const li = e.target.closest('.h8-carte'); if (!li) return;
+  if (e.target.closest('[data-entre]')) { formAjout(li.closest('.h8-col'), li); return; } // C104 : ajouter une action entre deux
   if (e.target.closest('[data-cocher]')) { cocher(li); return; }
-  if (e.target.closest('[data-prep]')) { ouvrir(li); return; } // AGE14 : la préparation gardée d'une réunion avec d'autres invités
-  if (li.dataset.genre === 'rdv') { if (li.dataset.lien) location.href = li.dataset.lien; return; } // C95 : le rendez-vous s'ouvre dans Outlook
-  if (li.dataset.genre === 'mail' && li.dataset.mail && o.mail) { o.mail(li.dataset.mail); return; }
-  ouvrir(li);
+  if (e.target.closest('[data-ouvrir-mail]')) { if (o.mail) o.mail(li.dataset.mail); return; } // C101 : le mail depuis la carte
+  if (li.dataset.genre === 'mail' && li.dataset.mail && o.mail && !e.target.closest('[data-crayon]')) { o.mail(li.dataset.mail); return; }
+  ouvrir(li); // C106 : un rendez-vous ouvre aussi la fiche (« Ouvrir dans l'agenda », préparation AGE14)
 }
 
 function ouvrir(li) {
   document.querySelectorAll('.h8-carte.choisie').forEach((x) => x.classList.remove('choisie'));
   li.classList.add('choisie');
-  ouvrirFiche8(li.dataset.id, { api: o.api, action: o.action, mail: o.mail, toast: o.toast, dossier: (id) => import('./dossiers.js?v=5').then((m) => m.ouvrirDossier(id, null, o)).catch(() => o.toast('Le dossier ne s’ouvre pas : réessaie')), attente: () => import('./attente.js?v=3').then((m) => m.ouvrirAttente(li, o)).catch(() => o.toast('L’attente ne s’ouvre pas : réessaie')), apres: () => chargerPlanche('jour'), archiver: (id) => archiver(id) });
+  const col = li.closest('.h8-col');
+  const t = li.querySelector('.h8-t');
+  const rdv = li.dataset.genre === 'rdv' ? { titre: t ? t.textContent : '', detail: (li.querySelector('.h8-d') || {}).textContent || '', lien: li.dataset.lien || null, jour: col ? col.dataset.jour : null } : null;
+  ouvrirFiche8(li.dataset.id, { api: o.api, action: o.action, mail: o.mail, toast: o.toast, rdv, cocher: () => cocher(li),
+    titreChange: (x) => { if (t && t.lastChild) t.lastChild.textContent = x; },
+    dossier: (id) => import('./dossiers.js?v=5').then((m) => m.ouvrirDossier(id, null, o)).catch(() => o.toast('Le dossier ne s’ouvre pas : réessaie')), attente: () => import('./attente.js?v=3').then((m) => m.ouvrirAttente(li, o)).catch(() => o.toast('L’attente ne s’ouvre pas : réessaie')), apres: () => chargerPlanche('jour'), archiver: (id) => archiver(id) });
 }
 
 // ECR24 : cocher ne fait pas disparaître la carte : elle reste à sa place, cochée ; un 2e clic la remet à faire
@@ -167,24 +193,30 @@ function majNombres() {
   });
 }
 
-// ECR26 : « + Ajouter une carte » écrit au clavier ; sans date dite, la carte prend le jour de la colonne
-function formAjout(col) {
+// ECR26 : « + Ajouter une action » écrit au clavier ; sans date dite, l'action prend le jour de la colonne.
+// C104 : avant = la carte sous le « + » d'entre deux : l'action créée prend cette place à la main (action glisser, TAC12).
+function formAjout(col, avant = null) {
   if (!col || col.querySelector('.h8-form')) return;
-  const f = document.createElement('form'); f.className = 'h8-form';
-  f.innerHTML = '<textarea rows="2" aria-label="Nouvelle carte" placeholder="Ce qu’il y a à faire…"></textarea><div><button type="submit" class="h8-ok">Ajouter</button><button type="button" class="h8-non" aria-label="Fermer">×</button></div>';
-  col.querySelector('[data-ajout]').hidden = true;
-  col.insertBefore(f, col.querySelector('[data-ajout]'));
+  const f = document.createElement(avant ? 'li' : 'form'); f.className = 'h8-form';
+  f.innerHTML = '<textarea rows="2" aria-label="Nouvelle action" placeholder="Ce qu’il y a à faire…"></textarea><div><button type="submit" class="h8-ok">Ajouter</button><button type="button" class="h8-non" aria-label="Fermer">×</button></div>';
+  const bas = col.querySelector('[data-ajout]');
+  if (avant) avant.before(f); else { bas.hidden = true; col.insertBefore(f, bas); }
   const ta = f.querySelector('textarea'); ta.focus();
-  const fermer = () => { f.remove(); col.querySelector('[data-ajout]').hidden = false; };
+  const fermer = () => { f.remove(); bas.hidden = false; };
   f.querySelector('.h8-non').onclick = fermer;
-  ta.onkeydown = (e) => { if (e.key === 'Escape') fermer(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } };
-  f.onsubmit = async (e) => {
-    e.preventDefault();
+  const envoyer = async () => {
     const texte = ta.value.trim(); if (!texte) return;
+    const place = avant ? [...col.querySelectorAll('.h8-carte:not([data-genre="rdv"])')] : null;
+    const rang = place ? place.findIndex((x) => x === avant || (avant.compareDocumentPosition(x) & 4)) : -1; // -1 : en bas
     ta.value = ''; fermer();
     const r = await o.action({ action: 'ajouter', texte, jour: col.dataset.jour, fuseau: Intl.DateTimeFormat().resolvedOptions().timeZone });
+    const nv = r && r.ok !== false && place && (r.range || []).find((x) => x.genre === 'tache' && x.id);
+    if (nv) { const ids = place.map((x) => x.dataset.id); ids.splice(rang < 0 ? ids.length : rang, 0, nv.id); await o.action({ action: 'glisser', id: nv.id, jour: col.dataset.jour, ids }, null); }
     if (r && r.ok !== false) chargerPlanche('jour');
   };
+  ta.onkeydown = (e) => { if (e.key === 'Escape') fermer(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); envoyer(); } };
+  f.querySelector('.h8-ok').onclick = (e) => { e.preventDefault(); envoyer(); };
+  if (!avant) f.onsubmit = (e) => { e.preventDefault(); envoyer(); };
 }
 
 // TAC11, TAC12 : glisser vers un autre jour (nouvelle date) ou dans le jour (place à la main) ; ids = l'ordre affiché
@@ -192,10 +224,19 @@ async function deposer(li, col) {
   const ids = [...col.querySelectorAll('.h8-carte:not([data-genre="rdv"])')].map((x) => x.dataset.id);
   const r = await o.action({ action: 'glisser', id: li.dataset.id, jour: col.dataset.jour, ids }, null);
   if (r && r.ok && r.message) o.toast(r.message);
-  if (!r || r.ok === false || r.message) chargerPlanche('jour'); else majNombres();
+  if (!r || r.ok === false || r.message) chargerPlanche('jour'); else { majNombres(); remettreEntres(col); }
+}
+// C104 : après un glisser dans le jour, la ligne « + » d'entre deux suit l'ordre (jamais au-dessus de la 1re carte)
+function remettreEntres(col) {
+  col.querySelectorAll('.h8-carte').forEach((li, i) => {
+    const e = li.querySelector(':scope > .h8-entre');
+    if (i === 0 && e) e.remove();
+    if (i > 0 && !e) li.insertAdjacentHTML('afterbegin', '<button class="h8-entre" data-entre aria-label="Ajouter une action ici" title="Ajouter une action ici"><i></i><b>+</b></button>');
+  });
 }
 async function archiver(id) {
-  const li = document.querySelector(`.h8-carte[data-id="${CSS.escape(id)}"]`); if (li) li.remove();
+  const li = document.querySelector(`.h8-carte[data-id="${CSS.escape(id)}"]`); const col = li && li.closest('.h8-col'); if (li) li.remove();
+  if (col) remettreEntres(col);
   fermerFiche8();
   const r = await o.action({ action: 'archiver', id }, null);
   if (!r || r.ok === false) { chargerPlanche('jour'); return; }
