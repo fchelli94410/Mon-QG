@@ -1,7 +1,9 @@
 // DC09 dans un vrai navigateur (Chromium), hors de npm test : node tests/ecrans-8jours.mjs [dossier des captures]
-// Résumé et 8 jours de l’ordinateur à 1 903 × 1 000 et 1 269 × 900 (?pc8=1) : 8 colonnes, cocher sans effacer (ECR24), glisser
-// vers un autre jour = action glisser et nouvelle date dans le cœur (TAC11), bande Archiver (ECR25), + Ajouter une carte (ECR26),
-// fiche à droite avec « Sources » (ECR27, C97), aucune erreur JavaScript, aucun défilement de la page. Harnais de tests/ecrans-lot8.mjs.
+// Résumé et 8 jours de l’ordinateur à 1 903 × 1 000 et 1 269 × 900 (?pc8=1) : 8 colonnes, survol façon Trello (rond, crayon, contour
+// bleu : C102, C103), cocher sans effacer (ECR24), barre de menu en bas (C103), hauteur des colonnes et défilement (C108), glisser
+// vers un autre jour (TAC11), + Ajouter une action en bas et entre deux (ECR26, C104), fiche au milieu (C105) avec Fait en haut
+// (ECR42), titre et description écrits sur place (ECR43), rendez-vous (C106), bande Archiver (ECR25), aucune erreur JavaScript,
+// aucun défilement de la page. Harnais de tests/ecrans-lot8.mjs.
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -42,7 +44,8 @@ const nouveauMonde = async () => {
       { id: 't1', statut: 'ouverte', titre: 'Envoyer le relevé inventé', date: auj, dossier_id: DA, cree_le: maintenant },
       { id: 't2', statut: 'ouverte', titre: 'Étape inventée en retard', date: ajouterJours(auj, -2), dossier_id: DA, cree_le: maintenant },
       { id: 't3', statut: 'ouverte', titre: 'Tâche inventée sans dossier, avec un titre assez long pour tenir sur deux lignes', date: auj, cree_le: maintenant },
-      { id: 't4', statut: 'ouverte', titre: 'Tâche inventée de demain', date: demain, cree_le: maintenant }
+      { id: 't4', statut: 'ouverte', titre: 'Tâche inventée de demain', date: demain, cree_le: maintenant },
+      ...Array.from({ length: 24 }, (_, i) => ({ id: 'l' + i, statut: 'ouverte', titre: 'Tâche inventée de la longue liste n° ' + (i + 1), date: ajouterJours(auj, 3), cree_le: maintenant })) // C108 : une colonne longue
     ],
     qg_relances: [
       { id: 'r1', statut: 'ouverte', genre: 'attente', objet: 'Devis inventé', contact: 'Société Exemple', envoye_le: ajouterJours(auj, -6), prochaine: ajouterJours(auj, 3), version: 1, cree_le: maintenant, source: 'tri' },
@@ -98,33 +101,89 @@ for (const vue of [{ width: 1903, height: 1000 }, { width: 1269, height: 900 }])
   verifier((await pg.locator('.h8-col').count()) === 8, `${L} : 8 colonnes`);
   verifier(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${L} : la page ne défile pas de côté (seule la planche défile)`);
   await pg.screenshot({ path: path.join(DOSSIER, `8jours-${vue.width}.png`) });
+  // C102, C103 : rond et crayon seulement au passage du curseur, contour bleu ; carte faite = coche verte
+  const c1 = '.h8-carte[data-id="t1"]';
+  verifier(!(await pg.locator(`${c1} [data-cocher]`).isVisible()), `${L} C102 : rond caché sans le curseur`);
+  await pg.hover(`${c1} .h8-t`); await pg.waitForTimeout(250);
+  verifier(await pg.locator(`${c1} [data-cocher]`).isVisible() && await pg.locator(`${c1} [data-crayon]`).isVisible(), `${L} C102 : rond et crayon au passage du curseur`);
+  verifier(/56, 139, 255/.test(await pg.locator(c1).evaluate((e) => getComputedStyle(e).boxShadow)), `${L} C103 : contour bleu au passage du curseur`);
+  const fs14 = await pg.evaluate(() => [getComputedStyle(document.querySelector('.h8-t')).fontSize, getComputedStyle(document.documentElement).fontSize]);
+  verifier(fs14[0] === '14px' || fs14[0] === (parseFloat(fs14[1]) * 0.875) + 'px', `${L} C102 : 14 px comme Trello (0.875 de la taille de base, réglage ECR15 : ${fs14.join(' / ')})`);
+  await pg.screenshot({ path: path.join(DOSSIER, `8jours-survol-${vue.width}.png`) });
   // ECR24 : cocher n'efface pas
-  await pg.click('.h8-carte[data-id="t1"] [data-cocher]'); await pg.waitForTimeout(600);
-  verifier(await pg.locator('.h8-carte[data-id="t1"].faite').count() === 1, `${L} ECR24 : la carte cochée reste, barrée`);
+  await pg.click(`${c1} [data-cocher]`); await pg.waitForTimeout(600);
+  verifier(await pg.locator('.h8-carte[data-id="t1"].faite').count() === 1, `${L} ECR24 : la carte cochée reste`);
   verifier((await monde.base.un('qg_taches', 'id', 't1')).statut === 'faite', `${L} ECR24 : faite dans le cœur`);
-  // TAC11 : glisser t4 (demain) vers J+3
+  await pg.mouse.move(5, 300); await pg.waitForTimeout(200);
+  verifier(await pg.locator(`${c1} [data-cocher]`).isVisible(), `${L} C103 : une carte faite garde sa coche verte sans le curseur`);
+  // C103 : barre de menu en bas, plus de menu à gauche ; C108 : hauteur des colonnes, défilement dedans et de côté
+  const bb = await pg.locator('.h8-barre').boundingBox();
+  verifier(!!bb && bb.y + bb.height > vue.height - 40 && bb.y > vue.height - 120 && (await pg.locator('.h8-menu').count()) === 0, `${L} C103 : menu dans une barre en bas`);
+  verifier(await pg.locator('.h8-barre [aria-current="true"]', { hasText: '8 jours' }).count() === 1, `${L} C103 : page active en bleu`);
+  const pl = await pg.locator('#h8-planche').boundingBox();
+  verifier(pl.x < 40 && pl.width > vue.width - 80, `${L} C103 : les 8 jours prennent toute la largeur`);
+  const longue = await pg.locator(`.h8-col[data-jour="${ajouterJours(auj, 3)}"]`).evaluate((c) => { const r = c.getBoundingClientRect(), l = c.querySelector('.h8-cartes'); return { bas: r.bottom, h: r.height, defile: l.scrollHeight > l.clientHeight + 5, ajout: c.querySelector('[data-ajout]').getBoundingClientRect().bottom }; });
+  const courte = await pg.locator(`.h8-col[data-jour="${ajouterJours(auj, 4)}"]`).evaluate((c) => c.getBoundingClientRect().height);
+  verifier(courte < longue.h - 100, `${L} C108 : une colonne courte est plus basse qu’une longue (${Math.round(courte)} < ${Math.round(longue.h)})`);
+  verifier(longue.bas <= bb.y && longue.ajout <= bb.y && longue.defile, `${L} C108 (${JSON.stringify(longue)} menu ${Math.round(bb.y)}) : la longue s’arrête au-dessus du menu, ses cartes défilent dedans, « + Ajouter une action » visible`);
+  verifier(await pg.locator('#h8-planche').evaluate((p) => p.scrollWidth > p.clientWidth && getComputedStyle(p).overflowX === 'auto'), `${L} C108 : la planche défile à l’horizontale`);
+  // TAC11 : glisser t4 (demain) vers J+2
   const cible = ajouterJours(auj, 2);
   await pg.locator(`.h8-col[data-jour="${cible}"]`).scrollIntoViewIfNeeded(); await pg.waitForTimeout(400);
   const de = await pg.locator('.h8-carte[data-id="t4"]').boundingBox();
   const vers = await pg.locator(`.h8-col[data-jour="${cible}"] .h8-cartes`).boundingBox();
-  if (process.env.DEBUG8) console.log("de", JSON.stringify(de), "vers", JSON.stringify(vers));
-  await pg.mouse.move(de.x + de.width / 2, de.y + de.height / 2); await pg.mouse.down(); await pg.mouse.move(de.x + de.width / 2 + 20, de.y + de.height / 2 + 15, { steps: 3 }); // milieu de la carte (le rond à gauche coche, il ne glisse pas)
+  await pg.mouse.move(de.x + de.width / 2, de.y + de.height / 2); await pg.mouse.down(); await pg.mouse.move(de.x + de.width / 2 + 20, de.y + de.height / 2 + 15, { steps: 3 });
   await pg.mouse.move(vers.x + 40, vers.y + 10, { steps: 12 }); await pg.mouse.up(); await pg.waitForTimeout(900);
   verifier((await monde.base.un('qg_taches', 'id', 't4')).date === cible, `${L} TAC11 : la carte glissée a la date du jour visé`);
   verifier(monde.journal.some((a) => a.action === 'glisser' && a.id === 't4' && a.jour === cible), `${L} TAC11 : action glisser envoyée`);
-  if (process.env.DEBUG8) console.log(JSON.stringify(monde.journal), await pg.evaluate(() => [document.body.className, document.querySelector(".h8-carte[data-id=t4]")?.outerHTML.slice(0, 200), [...document.querySelectorAll(".h8-col")].map((c) => c.dataset.jour + ":" + Math.round(c.getBoundingClientRect().x)).join(" ")]));
-  // ECR26 : + Ajouter une carte
+  await pg.locator('#h8-planche').evaluate((p) => { p.scrollLeft = 0; }); await pg.waitForTimeout(300);
+  // ECR26, C104 : « + Ajouter une action » en bas
+  verifier(await pg.locator(`.h8-col[data-jour="${auj}"] [data-ajout]`).textContent() === '+ Ajouter une action', `${L} C104 : « + Ajouter une action »`);
   await pg.click(`.h8-col[data-jour="${auj}"] [data-ajout]`); await pg.fill('.h8-form textarea', 'Carte inventée ajoutée'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(900);
   const nt = (await monde.base.lire('qg_taches')).find((t) => /Carte inventée ajoutée/i.test(t.titre));
-  verifier(!!nt && nt.date === auj, `${L} ECR26 : carte ajoutée au jour de la colonne`);
-  // ECR27, C97 : fiche à droite
-  await pg.click('.h8-carte[data-id="t3"] .h8-t'); await pg.waitForSelector('.h8-fiche .h8-rub'); await pg.waitForTimeout(300);
+  verifier(!!nt && nt.date === auj, `${L} ECR26 : action ajoutée au jour de la colonne`);
+  // C104 : ajouter entre deux (ligne pointillée et « + » au survol), l'action prend cette place
+  const col0 = `.h8-col[data-jour="${auj}"]`;
+  const deuxieme = pg.locator(`${col0} .h8-carte`).nth(1);
+  const idSous = await deuxieme.getAttribute('data-id');
+  await deuxieme.locator('[data-entre]').hover(); await pg.waitForTimeout(200);
+  verifier(await deuxieme.locator('[data-entre] b').isVisible(), `${L} C104 : petit « + » entre deux cartes au survol`);
+  await pg.screenshot({ path: path.join(DOSSIER, `8jours-entre-${vue.width}.png`) });
+  await deuxieme.locator('[data-entre]').click(); await pg.fill(`${col0} .h8-form textarea`, 'Action inventée entre deux'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(1500);
+  const ordre = await pg.locator(`${col0} .h8-carte`).evaluateAll((l) => l.map((x) => x.querySelector('.h8-t').textContent));
+  const ie = ordre.findIndex((t) => /Action inventée entre deux/.test(t));
+  const titreSous = (await monde.base.un('qg_taches', 'id', idSous) || await monde.base.un('qg_relances', 'id', idSous) || {}).titre;
+  verifier(ie === 1 && (!titreSous || ordre[2].includes(titreSous)), `${L} C104 : l’action ajoutée entre deux garde sa place (${ordre.slice(0, 3).join(' | ')})`);
+  // C105, ECR27 : la fiche au milieu de l'écran ; ECR42 : Fait en haut ; C97 : « Sources »
+  await pg.click('.h8-carte[data-id="t3"] .h8-t'); await pg.waitForSelector('.h8-fiche [data-desc]'); await pg.waitForTimeout(300);
+  const fb = await pg.locator('.h8-f-boite').boundingBox();
+  verifier(Math.abs(fb.x + fb.width / 2 - vue.width / 2) < 30, `${L} C105 : fiche au milieu de l’écran`);
   verifier(await pg.locator('.h8-fiche summary', { hasText: 'Sources' }).count() === 1, `${L} C97 : un seul lien « Sources » en bas`);
-  verifier(await pg.locator('.h8-fiche [data-archiver]').isVisible(), `${L} ECR42 : bouton visible`);
+  const pb = await pg.locator('.h8-fiche [data-principal]').boundingBox();
+  verifier(!!pb && pb.y >= 0 && pb.y + pb.height <= vue.height, `${L} ECR42 : bouton principal (Fait) visible sans défiler`);
+  verifier(await pg.locator('.h8-fiche [data-archiver]').isVisible(), `${L} ECR42 : Archiver visible`);
+  verifier(await pg.locator('.h8-fiche', { hasText: 'Commentaires et activité' }).count() === 1, `${L} C105 : Commentaires et activité`);
   await pg.screenshot({ path: path.join(DOSSIER, `8jours-fiche-${vue.width}.png`) });
+  // ECR43 : écrire le titre (Entrée), Échap annule, la description (appui ailleurs enregistre ; Échap annule)
+  const t3 = 'Tâche inventée sans dossier, avec un titre assez long pour tenir sur deux lignes';
+  await pg.click('.h8-fiche [data-titre]'); await pg.keyboard.press('Control+A'); await pg.keyboard.type('Titre inventé réécrit'); await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
+  verifier((await monde.base.un('qg_taches', 'id', 't3')).titre === t3 && await pg.locator('.h8-fiche').count() === 1, `${L} ECR43 : Échap annule le titre (fiche restée ouverte)`);
+  await pg.click('.h8-fiche [data-titre]'); await pg.keyboard.press('Control+A'); await pg.keyboard.type('Titre inventé réécrit'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(600);
+  verifier((await monde.base.un('qg_taches', 'id', 't3')).titre === 'Titre inventé réécrit', `${L} ECR43 : titre écrit sur place, Entrée enregistre (cœur)`);
+  verifier((await pg.locator('.h8-carte[data-id="t3"] .h8-t').textContent()).includes('Titre inventé réécrit'), `${L} ECR43 : la carte montre le nouveau titre`);
+  await pg.click('.h8-fiche [data-desc] p'); await pg.keyboard.type(' Ajout inventé.'); await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
+  verifier(!monde.journal.some((a) => a.action === 'description'), `${L} ECR43 : Échap annule la description`);
+  await pg.click('.h8-fiche [data-desc] p'); await pg.keyboard.press('Control+A'); await pg.keyboard.type('Description inventée par Franck'); await pg.click('.h8-fiche .h8-f-g > .h8-titre2'); await pg.waitForTimeout(600);
+  const dsc = (await monde.base.etats('desc:t3'))[''];
+  verifier(!!dsc && dsc.texte === 'Description inventée par Franck' && (await pg.locator('.h8-fiche [data-desc]').textContent()).includes('Description inventée par Franck'), `${L} ECR43 : description écrite sur place, appui ailleurs enregistre`);
   // ECR25 : archiver depuis la fiche
   await pg.click('.h8-fiche [data-archiver]'); await pg.waitForTimeout(700);
   verifier((await monde.base.un('qg_taches', 'id', 't3')).statut === 'supprimee', `${L} ECR25 : archivée (rien de supprimé)`);
+  // C106 : un rendez-vous ouvre la même fiche (au lieu d'Outlook directement)
+  await pg.click('.h8-carte[data-genre="rdv"] .h8-t'); await pg.waitForSelector('.h8-fiche .h8-f-titre'); await pg.waitForTimeout(300);
+  verifier((await pg.locator('.h8-fiche .h8-f-titre').textContent()).includes('Visite inventée') && await pg.locator('.h8-fiche [data-archiver], .h8-fiche [data-titre]').count() === 0, `${L} C106 : le rendez-vous ouvre sa fiche`);
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
+  verifier(await pg.locator('.h8-fiche').count() === 0, `${L} : Échap ferme la fiche`);
   // Résumé
   await pg.click('#h8-nav [data-aller="resume"]'); await pg.waitForSelector('.h8-table'); 
   verifier(await pg.locator('.h8-table tbody tr').count() === 5, `${L} ECR21 : 5 genres au Résumé`);

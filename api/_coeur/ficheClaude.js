@@ -9,6 +9,9 @@ import { ecartJours, ajouterJours } from './dates.js';
 import { cleDossier } from './dossiersVue.js';
 
 export const MOT = 'mot:';
+export const DESC = 'desc:'; // ECR43 (C105) : la description écrite ou corrigée par Franck, gardée telle quelle (qg_etat)
+/** C107 (maquette) : jamais d'adresse mail dans un titre, seulement le nom (« Bruno Exemple <b@x.fr> » → « Bruno Exemple »). */
+export const sansAdresse = (t) => String(t ?? '').replace(/\s*[<(][^<>()]*@[^<>()]*[>)]/g, '').replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '').replace(/\s{2,}/g, ' ').replace(/\s+([,.])/g, '$1').trim();
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const long = (j) => { const d = new Date(String(j).slice(0, 10) + 'T12:00:00Z'); return Number.isNaN(d.getTime()) ? '' : `${JOURS[d.getUTCDay()]} ${d.getUTCDate()} ${MOIS[d.getUTCMonth()]}`; };
@@ -45,9 +48,9 @@ export async function ficheClaude(c, id, auj, { chercher = null, etatDocs = null
   const el = t || r;
   if (!el || (t && t.statut === 'supprimee')) return { id, introuvable: true, message: 'Cette carte n’existe plus' };
   const genre = t ? 'tache' : r.genre === 'echeance' ? 'echeance' : 'relance';
-  const [historique, mots, noublie, fiches, liens] = await Promise.all([
+  const [historique, mots, noublie, fiches, liens, descs] = await Promise.all([
     c.base.lire('qg_historique', { element_id: id }).catch(() => []), c.base.etats(MOT + id).catch(() => ({})),
-    c.base.etats('noublie:' + id).catch(() => ({})), c.base.etats('fiche:').catch(() => ({})), c.base.etats('brouillon:').catch(() => ({}))
+    c.base.etats('noublie:' + id).catch(() => ({})), c.base.etats('fiche:').catch(() => ({})), c.base.etats('brouillon:').catch(() => ({})), c.base.etats(DESC + id).catch(() => ({}))
   ]);
   const cree = (historique || []).find((h) => h.action === 'creee');
   const quandCree = (el.cree_le || (cree && cree.quand) || '').slice(0, 10);
@@ -68,7 +71,7 @@ export async function ficheClaude(c, id, auj, { chercher = null, etatDocs = null
   rubriques.push(rub('dossier', 'Dossier', nomDossier, 'fiche du dossier dans Mon QG', nomDossier ? { genre: 'dossier', id: el.dossier_id } : null));
   // Contact
   const adresse = t ? (String(t.detail || '').match(/[\w.+-]+@[\w-]+\.[\w.-]+/) || [null])[0] : null;
-  rubriques.push(rub('contact', 'Contact', r ? r.contact : adresse, r ? 'attente gardée dans Mon QG' : 'texte de la tâche'));
+  rubriques.push(rub('contact', 'Contact', r ? r.contact : adresse, r ? 'attente gardée dans Mon QG' : 'texte de la tâche', r && genre === 'relance' ? { genre: 'attente', id } : null)); // ECR41 : la page de l'attente
   // Documents trouvés (D2) : la mémoire des fichiers OneDrive ; inventaire périmé dit en clair (DON2)
   const [docs, etat] = await Promise.all([(chercher ? documentsDe(el.titre || el.objet, chercher) : Promise.resolve(null)), etatDocs ? etatDocs().catch(() => null) : null]);
   if (docs && docs.length) {
@@ -92,13 +95,69 @@ export async function ficheClaude(c, id, auj, { chercher = null, etatDocs = null
   const n = t ? (noublie || {})[''] : null; // ECR7 : seulement les tâches
   rubriques.push(rub('noublie', 'N’oublie pas', n && n.texte, n && n.le ? `ta note du ${jjmm(String(n.le).slice(0, 10))}` : 'ta note'));
   const mot = (mots || {})[''];
+  const lesRub = rubriques.filter(Boolean);
+  const sienne = (descs || {})[''];
+  const claude = descriptionClaude(lesRub, genre);
   return {
-    id: el.id, genre, titre: t ? t.titre : (genre === 'echeance' ? r.objet : `Relancer${r.contact ? ' ' + String(r.contact).replace(/\s*\(.*\)\s*/, '').trim() : ''} : ${r.objet}`),
+    id: el.id, genre, titre: sansAdresse(t ? t.titre : (genre === 'echeance' ? r.objet : `Relancer${r.contact ? ' ' + String(r.contact).replace(/\s*\(.*\)\s*/, '').trim() : ''} : ${r.objet}`)),
     statut: el.statut, faite: t ? t.statut === 'faite' : r.statut !== 'ouverte', date: date || null, mail,
     due: genre === 'echeance' && !!r.prochaine && r.prochaine <= auj,
-    rubriques: rubriques.filter(Boolean), mot: mot && mot.texte ? { texte: mot.texte, le: mot.le } : null,
+    rubriques: lesRub, mot: mot && mot.texte ? { texte: mot.texte, le: mot.le } : null,
+    // ECR43, C105 : la description (celle de Franck si elle existe, sinon celle de Claude) ; le titre d'une relance ou échéance est calculé : pas modifiable
+    description: sienne && String(sienne.texte || '').trim() ? { texte: sienne.texte, par: 'moi', le: sienne.le || null, claude } : { texte: claude, par: 'claude', claude },
+    titre_modifiable: genre === 'tache' && el.statut === 'ouverte', dossier_id: el.dossier_id || null,
+    mail_perdu: !mail && (el.source === 'mail' || el.source === 'tri' || genre === 'relance'), // C101 : « mail introuvable », jamais un lien mort
+    activite: activiteDe(historique, el),
     aujourdhui: auj, demain: ajouterJours(auj, 1)
   };
+}
+
+/** C105 : la description écrite par Claude, en quelques phrases, à partir des rubriques déjà calculées (rien d'inventé). */
+export function descriptionClaude(rubs, genre) {
+  const de = (cle) => { const x = rubs.find((r) => r && r.cle === cle); return x ? x.texte : ''; };
+  const maj = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const p = [];
+  if (de('origine')) p.push(`${de('origine')}.`);
+  if (de('quand')) p.push(genre === 'echeance' ? `À régler : ${de('quand')}.` : `Prévue ${de('quand').replace(/^Un jour/, '« un jour »')}.`);
+  if (de('contact')) p.push(`${genre === 'tache' ? 'Contact' : 'Tu attends'} : ${sansAdresse(de('contact')) || de('contact')}.`);
+  if (de('dates')) p.push(`${maj(de('dates'))}.`);
+  if (de('fait')) p.push(`Déjà fait : ${de('fait').replace(/\n/g, ' ; ')}.`);
+  if (de('noublie')) p.push(`N’oublie pas : ${de('noublie')}`);
+  return p.join('\n');
+}
+
+const FORMAT_QUAND = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const QUAND = (q) => { const d = new Date(q); return q && !Number.isNaN(d.getTime()) ? FORMAT_QUAND.format(d) : ''; }; // « 10 déc. 2026, 08:02 »
+/** C105 : « Commentaires et activité » : ce que le journal a noté, daté, le plus récent en haut (10 au plus). */
+export function activiteDe(historique, el) {
+  const DIT = { creee: () => ORIGINES[el.source] || 'Créée', faite: () => 'Cochée : faite', deplacee: (h) => (h.apres && h.apres.date ? `Déplacée au ${jjmm(h.apres.date)}` : 'Rangée dans « Un jour »'), reportee: (h) => (h.apres && h.apres.prochaine ? `Relance repoussée au ${jjmm(h.apres.prochaine)}` : null),
+    relancee: () => 'Relance envoyée', rouverte: () => 'Remise à faire', renommee: () => 'Titre corrigé', supprimee: () => 'Archivée', fermee: () => 'Close', commentaire: (h) => (h.apres && h.apres.texte) || null };
+  return (historique || []).filter((h) => h && DIT[h.action]).sort((a, b) => String(b.quand).localeCompare(String(a.quand)))
+    .map((h) => ({ quand: QUAND(h.quand), qui: h.par === 'ecran' ? 'Toi' : 'Claude', texte: DIT[h.action](h) })).filter((x) => x.texte).slice(0, 10);
+}
+
+/**
+ * ECR43 (C100) : écrire sur place dans la fiche. « titre » : tâche seulement, par le cœur puis Notion par _cascade.modifierItem
+ * (miroir.js) ; « description » : gardée telle quelle dans le cœur (qg_etat « desc:<id> »), vide = celle de Claude revient.
+ * @param {any} c @param {{ action: string, id?: any, texte?: any }} a
+ */
+export async function agirFiche(c, a) {
+  const id = String(a.id || ''), texte = typeof a.texte === 'string' ? a.texte : '';
+  if (a.action === 'description') {
+    if (!id) return { ok: false, message: 'Carte introuvable' };
+    await c.base.etatEcrire(DESC + id, { texte: texte.slice(0, 4000), le: new Date().toISOString(), par: 'ecran' });
+    return { ok: true, message: texte.trim() ? 'Description gardée' : 'Description de Claude remise' };
+  }
+  if (!texte.trim()) return { ok: false, message: 'Titre vide : rien changé' };
+  const t = id ? await c.base.un('qg_taches', 'id', id).catch(() => null) : null;
+  if (!t) return { ok: false, message: 'Le titre d’une relance ou d’une échéance ne se change pas ici' };
+  if (t.statut === 'supprimee') return { ok: false, message: 'Cette carte n’existe plus' };
+  if (t.statut !== 'ouverte') return { ok: false, message: 'Une action faite ne se renomme pas : remets-la à faire d’abord' }; // relecture : Notion n’est plus à jour d’une page archivée
+  let x;
+  try { x = await c.renommerTache(id, texte); } catch (e) { return { ok: false, message: String((e && e.message) || 'Titre non enregistré') }; } // relecture : doublon = refus propre, pas une erreur 500
+  const { copierTache } = await import('./miroir.js');
+  await copierTache(x && x.tache, 'renommee');
+  return { ok: true, message: 'Titre enregistré', titre: x && x.tache ? x.tache.titre : texte.trim() };
 }
 
 /** ECR40 : le mot de Franck, gardé tel quel (aucun nettoyage du texte, 2 000 caractères au plus). */

@@ -118,3 +118,21 @@ test('TAC8 : une seule règle, la même liste pour l’écran (vue jour) et pour
   assert.match(outil, /LIS D'ABORD liste_du_jour/, 'et dit à Claude de la lire en premier');
   assert.equal(typeof ordreListe, 'function');
 });
+
+test('TAC16 : « Programme » et « Mois » restent rangés par date, même avec une place mise à la main dans un jour', async () => {
+  const { programme, moisDetail } = await import('../api/_coeur/regles.js');
+  const J = (n) => ajouterJours(JOUR, n);
+  const donnees = { taches: [
+    tache('c', { date: J(3), ordre: codeOrdre(J(3), 0) }), tache('a', { date: J(1) }), tache('dd', { date: J(5) }), tache('bb', { date: J(2), ordre: codeOrdre(J(2), 9) })
+  ], relances: [{ id: 'r', statut: 'ouverte', genre: 'attente', objet: 'devis inventé', contact: 'Société Exemple', prochaine: J(4) }] };
+  // Programme (semaine) : un groupe par jour, dans l'ordre des dates
+  const p = programme(donnees, JOUR, 'semaine');
+  const dates = p.groupes.flatMap((g) => g.cartes.map((c) => c.date));
+  assert.deepEqual(dates, [...dates].sort());
+  assert.deepEqual(p.groupes.map((g) => g.cle), [J(1), J(2), J(3), J(4), J(5)]);
+  // Mois : chaque carte sous son jour, jours rangés par date
+  const m = moisDetail(donnees, JOUR.slice(0, 7), JOUR);
+  const jours = Object.keys(m).sort();
+  for (const j of jours) for (const g of ['taches', 'relances']) for (const c of m[j][g]) assert.equal(c.date, j);
+  assert.deepEqual(jours.filter((j) => j.startsWith(JOUR.slice(0, 7))), jours);
+});

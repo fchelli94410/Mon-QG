@@ -131,7 +131,7 @@ test('ECR27, ECR38, ECR39, ECR40 : fiche remplie par Claude, sources consultable
   assert.doesNotMatch(html, /À demain/, 'C97 : plus de « À demain »');
 });
 
-test('É9 : la version 8 jours seulement sur un ordinateur d’au moins 1 000 px ; écran : cartes à rond, Ajouter une carte, bande Archiver', async () => {
+test('É9 : la version 8 jours seulement sur un ordinateur d’au moins 1 000 px ; écran : cartes à rond, C104 « + Ajouter une action », C103 menu en bas, bande Archiver', async () => {
   assert.equal(surOrdinateur('bureau', 1269), true);
   assert.equal(surOrdinateur('iphone', 1300), false);
   assert.equal(surOrdinateur('bureau', 900), false);
@@ -139,10 +139,17 @@ test('É9 : la version 8 jours seulement sur un ordinateur d’au moins 1 000 px
   const v = await vue(c, 'huit');
   const html = planche(v);
   assert.equal((html.match(/class="h8-col/g) || []).length, 8);
-  assert.match(html, /\+ Ajouter une carte/);
+  assert.match(html, /\+ Ajouter une action/, 'C104 : « + Ajouter une action »');
+  assert.doesNotMatch(html, /Ajouter une carte/, 'C104');
   assert.match(html, /h8-archive/);
   assert.match(carte({ id: 'x', genre: 'tache', titre: 'T', faite: true, glissable: true }), /aria-pressed="true"/);
-  assert.match(menu(v, 'huit'), /Résumé/);
+  const m = menu(v, 'huit');
+  assert.match(m, /class="h8-barre"/, 'C103 : barre de menu en bas');
+  assert.doesNotMatch(m, /h8-menu/, 'C103 : plus de menu à gauche');
+  const ordre = ['Résumé', '8 jours', 'Agenda', 'J’attends', 'Réponses prêtes', 'Dossiers', 'Idées', 'Plus'].map((x) => m.indexOf(x));
+  assert.deepEqual(ordre, [...ordre].sort((a, b) => a - b), 'C103 : ordre de la barre');
+  assert.match(m.slice(m.indexOf('data-plus')), /Un jour[\s\S]*À savoir[\s\S]*Fait seul[\s\S]*Réglages/, 'C103 : « Plus » pour Un jour, À savoir, Fait seul, Réglages');
+  assert.match(m, /data-ajouter-pc>\+ Ajouter/, 'C103 : « + Ajouter » en haut à droite');
 });
 
 test('ECR23, ECR28, ECR29, ECR30, ECR31, ECR32, ECR34, ECR36, ECR41, ECR42, TAC15, TAC16 : gestes et aspect de la version ordinateur (lus dans le code de l’écran)', () => {
@@ -155,10 +162,11 @@ test('ECR23, ECR28, ECR29, ECR30, ECR31, ECR32, ECR34, ECR36, ECR41, ECR42, TAC1
   assert.match(h, /data-aller="\$\{v\}"/, 'ECR30 : accès aux onglets sous les nombres');
   assert.match(css, /\.h8-cartes \{[^}]*overflow-y: auto/, 'ECR31 : les cartes défilent dans la colonne, tête et pied fixes');
   assert.match(css, /\.h8-planche \{[^}]*overflow-x: auto[^}]*scroll-snap-type/, 'ECR32 : passer d’un jour à l’autre');
-  assert.match(h, /dataset\.genre === 'rdv'[^\n]*location\.href/, 'ECR34 : un rendez-vous s’ouvre dans Outlook, une tâche ouvre sa fiche');
+  assert.doesNotMatch(h, /location\.href/, 'ECR34 remplacé par C106 : un rendez-vous ouvre sa fiche (plus Outlook directement)');
+  assert.match(fi, /Ouvrir dans l’agenda/, 'C106 : la fiche d’un rendez-vous porte « Ouvrir dans l’agenda »');
   assert.match(h, /action: 'glisser'/, 'ECR36 : glisser ne fait que déplacer (date ou place), rien d’autre');
   assert.match(fi, /Dossier|data-rub/, 'ECR41 : le dossier est nommé dans la fiche');
-  assert.match(css, /\.h8-f-boutons \{[^}]*position: sticky/, 'ECR42 : le bouton principal reste visible');
+  assert.match(css, /\.h8-f-tete \{[^}]*position: sticky/, 'ECR42, C105 : le bouton principal est dans l’en-tête de la fiche, qui reste visible');
   const rg = fs.readFileSync(new URL('../api/_coeur/regles.js', import.meta.url), 'utf8');
   assert.match(rg, /protegee/, 'TAC15 : échéance due jamais sortie des 3 premières');
   assert.equal((rg.match(/export function trierListe/g) || []).length, 1, 'TAC16 : une seule règle de tri, Programme et Mois compris');
@@ -203,7 +211,7 @@ test('C97 (5) : une relance reçue ne se « désarchive » pas (dominos déjà j
   const h = fs.readFileSync(new URL('../public/huit.js', import.meta.url), 'utf8');
   assert.match(h, /dataset\.envoi/, '(6) un seul envoi à la fois');
   const css = fs.readFileSync(new URL('../public/huit.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(css, /font-size: 0\.\d+rem/, '(7) rien sous 16 px');
+  assert.doesNotMatch(css, /font-size: 0\.[0-6]\d*rem|font-size: \d+px/, '(7) remplacé par C102 : 14 px de Trello en rem (le réglage ECR15 agit encore), jamais sous 12 px');
 });
 
 test('2e relecture DC09 (GAR2) : colonne [échéance due, A, B], glisser B en haut : l’échéance due reste 1re (écran, liste, ma_journee) et n’a jamais de place à la main', async () => {
@@ -246,4 +254,97 @@ test('ECR41 : la fiche d’une carte liée à un dossier porte « Ouvrir le doss
   assert.match(html, /data-dossier="d-1">Ouvrir le dossier</);
   const src = fs.readFileSync(new URL('../public/huit-fiche.js', import.meta.url), 'utf8');
   assert.match(src, /o\.dossier\(dz\.dataset\.dossier\)/);
+});
+
+test('ECR41 : « Ouvrir l’attente » pour une relance ; chaque document trouvé s’ouvre (lien https seulement, jamais javascript:)', async () => {
+  const { c } = monde();
+  const f = await vue(c, 'fiche8', { id: 'r-1' });
+  assert.deepEqual(f.rubriques.find((r) => r.cle === 'contact').lien, { genre: 'attente', id: 'r-1' });
+  assert.match(pageFiche8(f), /data-attente>Ouvrir l’attente</);
+  const html = pageFiche8({ titre: 'x', aujourdhui: AUJ, rubriques: [{ cle: 'documents', titre: 'Documents trouvés', texte: 'devis inventé.pdf', source: 's', liens: [{ genre: 'document', texte: 'devis inventé.pdf', href: 'https://exemple.invalid/devis' }, { genre: 'document', texte: 'piège', href: 'javascript:alert(1)' }] }] });
+  assert.match(html, /<a class="h8-lien" href="https:\/\/exemple.invalid\/devis" target="_blank" rel="noopener">Ouvrir devis inventé.pdf<\/a>/);
+  assert.doesNotMatch(html, /javascript:/);
+});
+
+test('ECR43 (C100) : titre et description écrits dans la fiche passent par le cœur ; Échap annule, appui ailleurs enregistre ; titre d’une relance non modifiable', async () => {
+  const { c, base } = monde();
+  // 1) titre : par le cœur (renommerTache), puis Notion par _cascade.modifierItem (miroir.js), jamais un PATCH direct
+  const r = await api.agir({ action: 'titre', id: 't-auj', texte: '  Relire le devis inventé corrigé ' }, c);
+  assert.equal(r.ok, true);
+  assert.equal(base.tables.qg_taches.find((x) => x.id === 't-auj').titre, 'Relire le devis inventé corrigé');
+  assert.ok(base.tables.qg_historique.some((h) => h.element_id === 't-auj' && h.action === 'renommee'), 'noté au journal');
+  const mi = fs.readFileSync(new URL('../api/_coeur/miroir.js', import.meta.url), 'utf8');
+  assert.match(mi, /quoi === 'renommee' \? \{ title: t\.titre \}/, 'titre recopié par modifierItem (_cascade)');
+  const fc = fs.readFileSync(new URL('../api/_coeur/ficheClaude.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(fc, /api\.notion\.com|notion\(/, 'aucun PATCH Notion direct');
+  assert.equal((await api.agir({ action: 'titre', id: 't-auj', texte: '   ' }, c)).ok, false, 'titre vide refusé');
+  const rr = await api.agir({ action: 'titre', id: 'r-1', texte: 'Autre' }, c);
+  assert.equal(rr.ok, false, 'relance : titre calculé, pas modifiable'); assert.match(rr.message, /relance/);
+  // 2) description : gardée telle quelle dans le cœur ; vide = celle de Claude revient
+  const f0 = await vue(c, 'fiche8', { id: 'r-1' });
+  assert.equal(f0.description.par, 'claude'); assert.ok(f0.description.texte.length > 10, 'Claude a écrit quelques phrases');
+  assert.equal(f0.titre_modifiable, false);
+  await api.agir({ action: 'description', id: 'r-1', texte: 'Ma description  inventée' }, c);
+  const f1 = await vue(c, 'fiche8', { id: 'r-1' });
+  assert.deepEqual([f1.description.par, f1.description.texte], ['moi', 'Ma description  inventée']);
+  await api.agir({ action: 'description', id: 'r-1', texte: '' }, c);
+  assert.equal((await vue(c, 'fiche8', { id: 'r-1' })).description.par, 'claude');
+  // 3) Échap annule et 4) appui ailleurs (blur) enregistre : lus dans l'écran (le navigateur le joue dans tests/ecrans-8jours.mjs)
+  const e = fs.readFileSync(new URL('../public/huit-ecrire.js', import.meta.url), 'utf8');
+  assert.match(e, /e\.key === 'Escape'\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); annule = true; ta\.value = avant/, 'Échap annule le titre');
+  assert.match(e, /addEventListener\('blur', \(\) => fin\(true\)\)/, 'appui ailleurs enregistre la description');
+  assert.match(e, /e\.key === 'Escape'\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); fin\(false\)/, 'Échap annule la description');
+  assert.match(pageFiche8((await vue(c, 'fiche8', { id: 't-auj' }))), /data-titre/, 'titre d’une tâche écrit sur place');
+});
+
+test('C105, C101 : description de Claude avec « Ouvrir le mail » dedans ; mail perdu = « mail introuvable » ; trois lignes seulement ; commentaires et activité', async () => {
+  const { c, base } = monde();
+  base.tables.qg_relances.push({ id: 'r-mail', statut: 'ouverte', genre: 'attente', objet: 'contrat inventé', contact: 'Bruno Exemple <bruno@exemple.invalid>', prochaine: J(2), envoye_le: J(-6), mail_lien: 'https://outlook.exemple.invalid/mail/1', source: 'tri', cree_le: '2026-12-04T09:12:00Z' });
+  base.tables.qg_historique.push({ id: 'h-x', table_nom: 'qg_relances', element_id: 'r-mail', action: 'creee', par: 'tri', quand: '2026-12-04T09:12:00Z' });
+  const f = await vue(c, 'fiche8', { id: 'r-mail' });
+  assert.equal(f.titre, 'Relancer Bruno Exemple : contrat inventé', 'C107 : pas d’adresse dans le titre');
+  assert.match(f.description.texte, /Ton mail envoyé/);
+  const html = pageFiche8(f);
+  const desc = html.slice(html.indexOf('data-desc'), html.indexOf('h8-infos') > 0 ? html.indexOf('h8-infos') : undefined);
+  assert.match(desc, /data-mail="https:\/\/outlook\.exemple\.invalid\/mail\/1">✉ Ouvrir le mail/, 'le lien du mail est dans la description');
+  assert.match(html, /data-principal>Reçu</, 'ECR42 : Reçu en haut');
+  assert.match(html, /Commentaires et activité/); assert.ok(f.activite.length >= 1 && f.activite[0].quand, 'activité datée');
+  assert.deepEqual([...html.matchAll(/class="h8-info" data-rub="([a-z]+)"/g)].map((x) => x[1]).filter((k) => !['prochaine', 'dossier', 'documents'].includes(k)), [], 'C106 : trois lignes seulement');
+  base.tables.qg_taches.push({ id: 't-perdu', statut: 'ouverte', titre: 'Répondre à la société inventée', date: AUJ, source: 'tri' });
+  const fp = await vue(c, 'fiche8', { id: 't-perdu' });
+  assert.equal(fp.mail_perdu, true); assert.match(pageFiche8(fp), /mail introuvable/);
+  assert.doesNotMatch(pageFiche8(fp), /Ouvrir le mail/, 'jamais un lien mort');
+});
+
+test('C106 : un rendez-vous ouvre la fiche avec « Ouvrir dans l’agenda » (lien https) ; C101 : « Ouvrir le mail » sur la carte ; C107 : titre sans adresse ; C104 : ligne « + » entre deux', async () => {
+  const html = pageFiche8({ genre: 'rdv', titre: '10 h · Visite inventée', detail: 'Rue inventée', lien: 'https://outlook.exemple.invalid/cal/1', date: J(1), aujourdhui: AUJ, demain: J(1) });
+  assert.match(html, /data-agenda href="https:\/\/outlook\.exemple\.invalid\/cal\/1"[^>]*>📅 Ouvrir dans l’agenda/);
+  assert.match(html, /class="h8-puce">Demain</);
+  assert.doesNotMatch(html, /data-titre|data-archiver|data-mot/, 'rendez-vous : rien à écrire ni archiver');
+  assert.doesNotMatch(pageFiche8({ genre: 'rdv', titre: 'x', lien: 'javascript:alert(1)' }), /javascript:/);
+  assert.match(pageFiche8({ genre: 'rdv', titre: 'x', lien: 'outlook:00AB12' }), /data-agenda href="outlook:00AB12">📅 Ouvrir dans l’agenda/, 'Outlook du bureau (lien déjà connu de la carte)');
+  assert.match(carte({ id: 'm', genre: 'tache', titre: 'T', mail: 'https://outlook.exemple.invalid/m' }), /data-ouvrir-mail>✉ Ouvrir le mail/);
+  const { sansAdresse } = await import('../api/_coeur/ficheClaude.js');
+  assert.equal(sansAdresse('Relancer Bruno Exemple <bruno.exemple@exemple.invalid> : confirmation'), 'Relancer Bruno Exemple : confirmation');
+  assert.equal(sansAdresse('Répondre à Amazon (retour@exemple.invalid) : colis'), 'Répondre à Amazon : colis');
+  const { c, base } = monde();
+  base.tables.qg_taches.push({ id: 't-adr', statut: 'ouverte', titre: 'Écrire à Marie Exemple <marie@exemple.invalid>', date: AUJ });
+  const v = await vue(c, 'huit');
+  assert.equal(v.jours[0].cartes.find((x) => x.id === 't-adr').titre, 'Écrire à Marie Exemple');
+  const col = planche(v);
+  const n = v.jours[0].cartes.length;
+  assert.equal((col.split('data-jour="' + AUJ + '"')[1].split('</section>')[0].match(/data-entre/g) || []).length, n - 1, 'une ligne « + » entre deux cartes, pas au-dessus de la 1re');
+});
+
+test('C104 : ajouter entre deux = action ajouter avec le jour puis glisser à cette place (TAC12) : l’action garde sa place', async () => {
+  const { c, base } = monde();
+  base.tables.qg_taches.push({ id: 'a', statut: 'ouverte', titre: 'A inventée', date: J(4) }, { id: 'b', statut: 'ouverte', titre: 'B inventée', date: J(4) });
+  const avant = api.lecteurs.ia; api.lecteurs.ia = async () => null;
+  let r; try { r = await api.agir({ action: 'ajouter', texte: 'Entre deux inventée', jour: J(4) }, c); } finally { api.lecteurs.ia = avant; }
+  const nv = r.range.find((x) => x.genre === 'tache');
+  await api.agir({ action: 'glisser', id: nv.id, jour: J(4), ids: ['a', nv.id, 'b'] }, c);
+  const v = await vue(c, 'huit');
+  assert.deepEqual(v.jours[4].cartes.map((x) => x.id), ['a', nv.id, 'b']);
+  const h = fs.readFileSync(new URL('../public/huit.js', import.meta.url), 'utf8');
+  assert.match(h, /ids\.splice\(rang < 0 \? ids\.length : rang, 0, nv\.id\); await o\.action\(\{ action: 'glisser'/);
 });

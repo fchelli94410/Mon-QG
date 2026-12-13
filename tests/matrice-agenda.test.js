@@ -14,7 +14,7 @@ const existe = (f) => existsSync(new URL(`../${f}`, import.meta.url)) && statSyn
 test('matrice agenda : mêmes numéros que le cahier des charges, chacun une fois', () => {
   const cdc = lire('docs/CAHIER-DES-CHARGES-AGENDA.md').split(/\r?\n/)
     .filter((l) => /^\| [A-Z]+\d+ \|/.test(l) && l.split('|').length >= 11).map((l) => l.split('|')[1].trim());
-  assert.equal(cdc.length, 137, 'les 137 exigences du cahier sont lues (DC04 : ECR8 à ECR12 ; DC06 : ECR13, ECR14 ; DC07 : ECR15 à ECR20, AGE5 ; DC08 : IDE1 ; 09/12 : MAI4, MAI5 ; DC09 : ECR21 à ECR42, TAC11 à TAC13 ; DC10 : AGE6 à AGE17 ; découpe de TAC8 : TAC14 à TAC16)');
+  assert.equal(cdc.length, 138, 'les 138 exigences du cahier sont lues (10/12 : ECR43 ; DC04 : ECR8 à ECR12 ; DC06 : ECR13, ECR14 ; DC07 : ECR15 à ECR20, AGE5 ; DC08 : IDE1 ; 09/12 : MAI4, MAI5 ; DC09 : ECR21 à ECR42, TAC11 à TAC13 ; DC10 : AGE6 à AGE17 ; découpe de TAC8 : TAC14 à TAC16)');
   assert.equal(new Set(lignes.map((l) => l[0])).size, lignes.length, 'numéro en double');
   assert.deepEqual(lignes.map((l) => l[0]).sort(), [...cdc].sort());
 });

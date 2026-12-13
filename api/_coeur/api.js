@@ -259,7 +259,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' }), { l
   const montrees = file.slice(0, MAX_QUESTIONS), dq = { ...d, documents: inv && pDocs ? await inv.documentsPourVue(montrees, { lire: () => pDocs }) : null };
   const q = { questions: montrees.map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, dq) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS) };
   if (vue === 'questions') return { aujourdhui: auj, ...q };
-  if (vue === 'huit') return (await import('./huitJours.js')).vueHuit(c, d, auj, { rdv: rendezVous, sources: () => sourcesSures(c), q, idees: lecteurs.idees }); // DC09 : Résumé et 8 jours (ordinateur) // C90 (M-a) : la question du jour seule (guichet, QUE1, QUE5), pour « À savoir » d'une autre page
+  if (vue === 'huit') return (await import('./huitJours.js')).vueHuit(c, d, auj, { rdv: async (a, b) => ((await import('./agendaVue.js')).lecteursAgenda.rdv || rendezVous)(a, b), sources: () => sourcesSures(c), q, idees: lecteurs.idees }); // DC09 : Résumé et 8 jours (ordinateur) // C90 (M-a) : la question du jour seule (guichet, QUE1, QUE5), pour « À savoir » d'une autre page
   if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
   if (vue === 'mois') {
     const mois = /^\d{4}-\d{2}$/.test(params.mois || '') ? params.mois : auj.slice(0, 7);
@@ -439,6 +439,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
     case 'ordonner': await c.ordonnerTache(a.id, a.ordre); return { ok: true, message: '' };
     case 'glisser': case 'archiver': case 'desarchiver': return (await import('./huitJours.js')).agirHuit(c, a, auj); // DC09 : 8 jours (TAC11, TAC12, ECR25)
     case 'mot': return (await import('./ficheClaude.js')).noterMot(c.base, String(a.id || ''), a.texte); // ECR40
+    case 'titre': case 'description': return (await import('./ficheClaude.js')).agirFiche(c, a); // ECR43 : écrire sur place dans la fiche (cœur, puis _cascade)
     // la liste des tâches dans l'ordre choisi à la main (T11) : 1, 2, 3…
     // TAC8 : seule la tâche déplacée reçoit une place (son rang dans la liste après le glissement), valable aujourd'hui seulement
     case 'ordonner_liste': {
