@@ -23,7 +23,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { unEssai, essaiDuJour, bilanSeance } from './seance.mjs';
-import { validerConfig, avecDefauts, lienPermis, boutonPermis, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS } from './sites.mjs';
+import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS } from './sites.mjs';
 import { lireCoffre } from './coffre.mjs';
 import { totp } from './totp.mjs';
 import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; // V8 : passage signé envoyé à Mon QG
@@ -160,10 +160,87 @@ async function bloqueApresEnvoi(page) {
   return blocage(await texteDe(page));
 }
 
+// D94 (13/12/2026) : site à pavé de chiffres (Crédit Agricole). Le robot tape l'identifiant du coffre, clique « suivant »,
+// puis un bouton par chiffre du code du coffre (boutons nommés par le chiffre, placés au hasard), puis « bouton ».
+// Nouvel appareil : « appareil » envoie la demande sur le téléphone de Franck ; attente de sa validation (2 min au plus),
+// sinon « code » (une seule demande). Code refusé : « refuse » (plus d'essai). Aucun identifiant ni code dans le journal.
+async function premierVisibleDe(l) {
+  for (let i = 0, n = Math.min(await l.count().catch(() => 0), 10); i < n; i++) { const e = l.nth(i); if (await e.isVisible().catch(() => false)) return e; }
+  return null;
+}
+const boutonNomme = async (page, nom) => nom ? (await premierVisibleDe(page.getByRole('button', { name: nom, exact: true }))) || (await premierVisibleDe(page.getByRole('link', { name: nom, exact: true }))) : null;
+async function connecterClavier(page, s, fin, acces) {
+  const cv = s.clavierVirtuel;
+  let mode = 'identifiant et code du coffre, pavé de chiffres du site';
+  let touches = null;
+  try {
+    await page.goto(s.connexion, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await attendre(page);
+    await refuserCookies(page);
+    if (await visiblePremier(page, CAPTCHA_VISIBLE)) return { resultat: 'captcha', mode };
+    let champ = await premierVisibleDe(page.getByRole('textbox'));
+    if (!champ && cv.autres) {
+      // espace d'un autre compte de la même banque encore ouvert : « Autres comptes » ramène à l'écran de l'identifiant (vu le 13/12)
+      const a = (await boutonNomme(page, cv.autres)) || (await premierVisibleDe(page.getByText(cv.autres, { exact: true })));
+      if (a) {
+        await a.click({ timeout: 10000 });
+        await attendre(page);
+        await page.getByRole('textbox').first().waitFor({ timeout: 15000 }).catch(() => {});
+        champ = await premierVisibleDe(page.getByRole('textbox'));
+        mode += ` ; espace suivant par « ${cv.autres} »`;
+      }
+    }
+    if (!champ) return { resultat: 'page', mode: `${mode} ; champ identifiant introuvable (rien saisi)` };
+    // jamais une zone de texte d'un espace déjà ouvert (recherche…) : seulement sur la page de connexion (motif « déconnecté » de la fiche)
+    if (!s.deconnecte.test(page.url())) return { resultat: 'page', mode: `${mode} ; pas sur la page de connexion (rien saisi)` };
+    if (!acces.identifiant) return { resultat: 'absent', mode: 'identifiant absent du coffre' };
+    if (horsDomaine(page, s)) return HORS_DOMAINE;
+    await champ.fill(acces.identifiant);
+    const identifiant = acces.identifiant;
+    const suivant = await boutonNomme(page, cv.suivant);
+    if (!suivant) return { resultat: 'page', mode: `bouton « ${cv.suivant} » introuvable (code pas tapé)` };
+    await suivant.click({ timeout: 10000 });
+    await page.getByRole('button', { name: '0', exact: true }).first().waitFor({ timeout: 20000 }).catch(() => {});
+    if (Date.now() > fin) return TEMPS;
+    if (horsDomaine(page, s)) return HORS_DOMAINE;
+    touches = touchesDuCode(acces.motDePasse);
+    acces = null;
+    if (!touches) return { resultat: 'page', mode: 'code du coffre : pas un code de 4 à 12 chiffres (rien tapé)' };
+    for (const ch of touches) {
+      const t = await premierVisibleDe(page.getByRole('button', { name: ch, exact: true }));
+      if (!t) return { resultat: 'page', mode: 'pavé de chiffres introuvable (rien envoyé)' };
+      await t.click({ timeout: 5000 });
+    }
+    touches = null;
+    const envoi = await boutonNomme(page, cv.bouton);
+    if (!envoi) return { resultat: 'page', mode: `bouton « ${cv.bouton} » introuvable (rien envoyé)` };
+    await envoi.click({ timeout: 10000 });
+    await attendre(page);
+    // nouvel appareil : seulement si la page parle de sécuriser la connexion (« Sécurisation de votre connexion », vu le 13/12)
+    const appareil = /s[ée]curis/i.test(await texteDe(page)) ? await boutonNomme(page, cv.appareil) : null;
+    if (appareil) {
+      await appareil.click({ timeout: 10000 });
+      mode += ' + validation sur le téléphone de Franck (nouvel appareil)';
+      const attente = Math.min(120000, fin - Date.now());
+      if (attente < 1000) return { resultat: 'code', mode }; // jamais waitFor({ timeout: 0 }) = attente sans fin
+      const fini = cv.apres ? await page.getByRole('button', { name: cv.apres, exact: true }).first().waitFor({ state: 'visible', timeout: attente }).then(() => true).catch(() => false) : false;
+      if (!fini) return { resultat: 'code', mode };
+      await (await boutonNomme(page, cv.apres))?.click({ timeout: 10000 });
+      await attendre(page);
+    }
+    const b = await bloqueApresEnvoi(page);
+    if (b) return { resultat: b, mode };
+    // toujours sur la page de connexion (ou pavé encore là) : code refusé ou écran inconnu, plus d'essai jusqu'au nouveau rangement
+    if (s.deconnecte.test(page.url()) || (await boutonNomme(page, cv.bouton))) return { resultat: 'refuse', mode };
+    return { resultat: 'seul', mode, identifiant };
+  } finally { acces = null; touches = null; }
+}
+
 // Renvoie { resultat, mode } ; resultat : seul, code, captcha, refuse, absent, franck, page. fin : heure limite du site.
 async function connecterSeul(page, s, fin) {
   if (!s.connexionSeule) return { resultat: 'franck', mode: s.remarque || 'connexion par Franck' };
-  if (demandes[s.id]) return { resultat: demandes[s.id].raison, mode: 'demande déjà faite à Franck : aucun nouvel essai' };
+  // D94 : validation sur le téléphone pas faite à temps (pavé) = nouvel essai le jour suivant permis (aucun risque de blocage du compte)
+  if (demandes[s.id] && !(s.clavierVirtuel && demandes[s.id].raison === 'code')) return { resultat: demandes[s.id].raison, mode: 'demande déjà faite à Franck : aucun nouvel essai' };
   let acces = lireCoffre(s.id) || (s.n ? lireCoffre(`n${s.n}`) : null);
   if (!acces) return { resultat: 'absent', mode: 'mot de passe pas encore rangé' };
   let identifiant = ''; // V8 : identifiant TAPÉ dans un champ trouvé (envoyé à Mon QG si le site l'accepte, jamais dans le journal)
@@ -171,6 +248,7 @@ async function connecterSeul(page, s, fin) {
   fs.writeFileSync(ESSAIS_F, JSON.stringify(essais, null, 1));
   let mode = 'identifiant et mot de passe du coffre';
   try {
+    if (s.clavierVirtuel) return await connecterClavier(page, s, fin, acces); // D94 : pavé de chiffres
     await page.goto(s.connexion, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await attendre(page);
     await refuserCookies(page);
@@ -374,7 +452,9 @@ async function passerLesSites() {
       const url = PASSAGE ? (s.documents || s.paiement || s.profil) : s.documents;
       let r = { resultat: 'page', mode: 'page des documents inconnue' };
       if (url) {
-        if (await estConnecte(page, url, s)) r = { resultat: 'deja', mode: 'session gardée dans le profil du robot' };
+        // D94 : site à pavé (plusieurs espaces d'une même banque) : la session ouverte peut être celle d'un autre espace,
+        // donc jamais réutilisée ; connexion à chaque fois (l'appareil reste reconnu : pas de nouvelle validation)
+        if (!s.clavierVirtuel && (await estConnecte(page, url, s))) r = { resultat: 'deja', mode: 'session gardée dans le profil du robot' };
         else {
           r = await connecterSeul(page, s, fin);
           if (r.resultat === 'seul' && !(await estConnecte(page, url, s))) r = { resultat: 'page', mode: `${r.mode} ; page des documents pas atteinte` };
@@ -402,6 +482,9 @@ async function passerLesSites() {
           : e.etat !== 'noté' ? `contrôle impossible : ${e.raison}` : connecte ? 'passage noté dans Mon QG' : 'passage noté dans Mon QG : pas connecté, rien de lu (contrôle impossible)';
         log(`[${s.id}] Mon QG : ${b.qg}`);
       }
+      // D94 : plusieurs espaces d'une même banque partagent la page des documents ; tant que le bon espace n'est pas prouvé
+      // sur la page, rien n'est téléchargé (jamais les relevés d'un compte rangés sous un autre)
+      else if (['seul', 'deja'].includes(r.resultat) && s.clavierVirtuel) { b.erreur = 'connecté ; téléchargement des relevés pas encore fait par le robot (espace à prouver sur la page)'; log(`[${s.id}] ${b.erreur}`); }
       else if (['seul', 'deja'].includes(r.resultat)) await telecharger(page, s, b, fin);
     } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${sansRequete(b.erreur)}`); }
     for (const p of ctx.pages()) if (!avant.has(p)) await p.close().catch(() => {}); // onglets du site, ceux ouverts par target=_blank compris

@@ -18,7 +18,10 @@ export function lireColonnes(texte, an) {
   for (const l of lignes) {
     const h = /\b(D[ÉEé]BIT|D[ée]bit)\b.*\b(CR[ÉEé]DIT|Cr[ée]dit)\b/.exec(l);
     if (h && !/A DEBITER|perçus|Total/i.test(l)) { colDeb = l.search(/D[ÉEé]BIT|D[ée]bit/) + 5; colCre = l.search(/CR[ÉEé]DIT|Cr[ée]dit/) + 6; continue; }
-    const m = /^\s*(\d{2})[./](\d{2})(?:\/(20\d\d))?\s+(?:\d{2}\/\d{2}\/20\d\d\s+)?(.*)$/.exec(l);
+    // D93 (13/12) : détail en retrait d'un paiement carte en devise (« 15/09 788,74 EUR THAILANDE », Société Générale) :
+    // jamais une opération (sinon « 09 788,74 » = débit fantôme de 9 788,74 €) ; il reste dans le libellé de l'opération au-dessus
+    const detailDevise = /^\s{8,}\d{2}\/\d{2}\s+\d[\d .]*,\d{2}\s+[A-Z]{3}\b/.test(l);
+    const m = detailDevise ? null : /^\s*(\d{2})[./](\d{2})(?:\/(20\d\d))?\s+(?:\d{2}\/\d{2}\/20\d\d\s+)?(.*)$/.exec(l);
     if (m && colDeb > 0) {
       const nums = [...l.matchAll(NB)];
       if (!nums.length || /SOLDE|Solde|Total des mouvements|Nouveau solde|TOTAUX/.test(l)) { cur = null; continue; }

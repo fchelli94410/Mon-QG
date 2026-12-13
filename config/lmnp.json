@@ -1492,6 +1492,7 @@
       "f": ""
      },
      "dossier": "{BANQUES}/BRED",
+     "moisSuivant": true,
      "collecte": "toi",
      "ou": "BRED (code SMS)"
     },

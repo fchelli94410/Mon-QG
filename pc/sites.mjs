@@ -16,8 +16,16 @@ export const ETATS = {
 };
 
 // Champs permis dans une fiche de site : aucun champ de secret (identifiant, mot de passe, code, numéro de compte).
-const CHAMPS = ['n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine
+const CHAMPS = ['n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg', 'clavierVirtuel']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine
 const SELECTEURS = ['identifiant', 'motDePasse', 'bouton', 'suivant'];
+// D94 (13/12/2026) : pavé de chiffres du site (Crédit Agricole). Noms exacts des boutons : suivant (après l'identifiant),
+// bouton (envoi du code), appareil (« sécuriser ce nouvel appareil » : validation sur le téléphone de Franck),
+// apres (fin de cette validation), autres (passer à un autre espace de la même banque sans fermer le navigateur).
+export const CLAVIER = ['suivant', 'bouton', 'appareil', 'apres', 'autres'];
+// Code du coffre → un bouton par chiffre ; autre chose qu'un code de 4 à 12 chiffres : rien tapé.
+export function touchesDuCode(code) {
+  return typeof code === 'string' && /^\d{4,12}$/.test(code) ? code.split('') : null;
+}
 const TYPES = ['operateur', 'energie', 'plateforme', 'copropriete', 'assurance', 'administration', 'logiciel', 'banque'];
 const EXCLUS_TOUJOURS = /impots\.gouv|franceconnect/i; // SEC3
 export const ADRESSES_INTERDITES = /franceconnect\.gouv\.fr|impots\.gouv\.fr/i; // SEC3 : aucune navigation vers ces sites
@@ -47,6 +55,15 @@ export function validerConfig(conf) {
     if (s.domaines !== undefined && (!Array.isArray(s.domaines) || !s.domaines.every((d) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)))) pb.push(`${n} : domaines = liste de noms de domaine`);
     if (s.qg !== undefined && !/^s-[a-z0-9-]{1,60}$/.test(String(s.qg))) pb.push(`${n} : qg = id d'un site de Mon QG (s-…)`);
     if (s.deconnecte) { try { new RegExp(s.deconnecte, 'i'); } catch { pb.push(`${n} : motif « déconnecté » illisible`); } }
+    if (s.clavierVirtuel !== undefined) {
+      const cv = s.clavierVirtuel;
+      if (!cv || typeof cv !== 'object' || Array.isArray(cv)) pb.push(`${n} : clavierVirtuel = noms des boutons du pavé`);
+      else for (const [k, v] of Object.entries(cv)) {
+        if (!CLAVIER.includes(k)) pb.push(`${n} : clavierVirtuel « ${k} » non permis`);
+        // « Valider » est permis ici seulement (bouton nommé dans la fiche, écran de l'identifiant) ; jamais payer, virement…
+        else if (typeof v !== 'string' || !v.trim() || v.length > 40 || TIERS.test(v) || INTERDIT.test(k === 'suivant' ? v.replace(/^valider$/i, '') : v)) pb.push(`${n} : clavierVirtuel « ${k} » : nom de bouton interdit ou illisible`);
+      }
+    }
     for (const [k, v] of Object.entries(s.selecteurs || {})) {
       if (!SELECTEURS.includes(k)) pb.push(`${n} : sélecteur « ${k} » non permis`);
       if (typeof v !== 'string' || !/[[#.:=]|^[a-z]+$/i.test(v)) pb.push(`${n} : sélecteur « ${k} » n'est pas un sélecteur CSS`);

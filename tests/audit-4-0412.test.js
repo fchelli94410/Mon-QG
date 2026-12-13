@@ -33,8 +33,11 @@ test('A (G1) : relevé « décembre 2026 » reçu en janvier 2027 = décembre 20
     assert.deepEqual(ok(cs), ['2026-12'], nom);
   }
   // sans année dans le nom : règle de la date (année ET mois), inchangée
-  const sans = '2027-01-05 - BRED - Relevé de compte décembre - Saint-Maurice.pdf';
-  assert.deepEqual(periodeDuDocument(sans, dateDuNom(sans), dl('banques', 'bred'), 'nom'), { annee: 2027, mois: 1 });
+  const sans = '2027-01-05 - Banque - Relevé de compte décembre.pdf';
+  assert.deepEqual(periodeDuDocument(sans, dateDuNom(sans), { freq: 'mois', jour: 5 }, 'nom'), { annee: 2027, mois: 1 });
+  // D94 (13/12/2026) : relevé BRED envoyé début du mois suivant (moisSuivant) : daté du 05/01/2027 = décembre 2026
+  const bred = '2027-01-05 - BRED - Relevé de compte décembre - Saint-Maurice.pdf';
+  assert.deepEqual(periodeDuDocument(bred, dateDuNom(bred), dl('banques', 'bred'), 'nom'), { annee: 2026, mois: 12 });
   // année citée sans mois à côté : la date seule, jamais { année du nom, mois de la date }
   assert.deepEqual(periodeDuDocument('2026-01-10 - Syndic - Relevé 2025.pdf', { an: 2026, mois: 1, jour: 10 }, { freq: 'mois' }), { annee: 2026, mois: 1 });
   // un numéro de pièce n'est pas un mois cité
