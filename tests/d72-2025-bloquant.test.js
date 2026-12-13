@@ -12,13 +12,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import { dechiffrer } from '../scripts/donnees-test.mjs';
-// D105 (13/12/2026) : dépôt public : la copie du registre n'y est plus que chiffrée (lmnp-registre-2025.json.enc). Clé : secret
+// D107 (13/12/2026) : dépôt public : la copie du registre n'y est plus que chiffrée (lmnp-registre-2025.json.enc). Clé : secret
 // GitHub QG_CLE_DONNEES_TEST. Sans clé : en recette ou sur GitHub (CI), le test ÉCHOUE (jamais sauté sans le dire) ; sur un poste
 // sans la clé, il est sauté avec la raison ; la maintenance de nuit (agent avec Bash, journal public) ne reçoit jamais la clé et le
 // dit par QG_SANS_DONNEES_REELLES=1.
 const CLAIR = new URL('./donnees/lmnp-registre-2025.json', import.meta.url), ENC = new URL('./donnees/lmnp-registre-2025.json.enc', import.meta.url);
 const CLE = process.env.QG_CLE_DONNEES_TEST;
-if (!fs.existsSync(CLAIR) && !CLE && process.env.CI && !process.env.QG_SANS_DONNEES_REELLES) throw new Error('D105 : secret QG_CLE_DONNEES_TEST absent : le test bloquant 2025 ne peut pas lire le registre chiffré');
+if (!fs.existsSync(CLAIR) && !CLE && process.env.CI && !process.env.QG_SANS_DONNEES_REELLES) throw new Error('D107 : secret QG_CLE_DONNEES_TEST absent : le test bloquant 2025 ne peut pas lire le registre chiffré');
 const REGISTRE = fs.existsSync(CLAIR) ? JSON.parse(fs.readFileSync(CLAIR, 'utf8')) : CLE ? JSON.parse(dechiffrer(CLE, fs.readFileSync(ENC, 'utf8')).toString('utf8')) : null;
 const SAUTE = REGISTRE ? false : 'clé QG_CLE_DONNEES_TEST absente sur ce poste (le test tourne en recette)';
 // Valeurs en centimes, relevées le 13/12/2026 sur le moteur en ligne (main 8212e036). Écart = appli − cabinet ; 0 = égal.

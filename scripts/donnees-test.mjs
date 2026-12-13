@@ -1,4 +1,4 @@
-// D105 (13/12/2026, accord de Franck : « oui ») : le dépôt est public ; les vrais chiffres qui servent aux tests bloquants
+// D107 (13/12/2026, accord de Franck : « oui ») : le dépôt est public ; les vrais chiffres qui servent aux tests bloquants
 // (copie du registre LMNP 2025, D92) n'y sont plus qu'en version CHIFFRÉE (AES-256-GCM). La clé n'est jamais dans le dépôt :
 // secret GitHub QG_CLE_DONNEES_TEST (recette, tests, maintenance) et fichier gardé hors du dépôt sur le PC de l'utilisateur.
 // Chiffrer : node scripts/donnees-test.mjs chiffrer <fichier clé (64 caractères hexadécimaux)> <fichier clair> <fichier .enc>
