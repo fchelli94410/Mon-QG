@@ -15,7 +15,7 @@
 import crypto from 'node:crypto';
 
 // C117 (14/12) : liste des modèles, état « tri-ia:etat » et appel partagés avec tous les appels Gemini de l'organisation.
-import { MODELES, MORT_MS, PAUSE_MS, BUDGET_GEMINI_MS, heureParis, minuitPacifique, finPause, baseMemoire, baseTri, appelerGemini, json } from './_gemini.js';
+import { MODELES, MORT_MS, PAUSE_MS, BUDGET_GEMINI_MS, heureParis, minuitPacifique, finPause, baseMemoire, baseTri, appelerGemini, json, actif } from './_gemini.js';
 export { MORT_MS, PAUSE_MS, BUDGET_GEMINI_MS, minuitPacifique, finPause, baseTri };
 export const MODELES_TRI = MODELES;
 export const WORKFLOW_SECOURS = 'tri-claude.yml';
@@ -57,7 +57,7 @@ export const sansDejaLus = (liste, lus) => (lus.size ? liste.filter((m) => !lus.
 export async function essayerGemini(aLire, o, base, maintenant) {
   const texte = o.consigne + '\n\nMails :\n' + listeMails(aLire, (m) => m.k);
   const lire = (t) => { const out = json(t); if (!Array.isArray(out)) throw new Error('sans liste'); return out; };
-  const g = /** @type {any} */ (await appelerGemini(texte, { ...o, base, maintenant, prefere: [process.env.GEMINI_TRI_MODEL], lire, nom: 'tri gemini' }));
+  const g = /** @type {any} */ (await appelerGemini(texte, { ...o, base, maintenant, prefere: [process.env.GEMINI_TRI_MODEL], lire, nom: 'tri gemini', tri: true }));
   if (!g.out) return g;
   const permis = new Set(aLire.map((m) => m.k));
   return { out: g.out.filter((x) => permis.has(String(x && x.id))), model: g.model };
@@ -139,7 +139,7 @@ export async function relireAVerifier(o) {
   const rel = { ...(st.arelire || {}) };
   const ids = Object.keys(rel).slice(0, o.max ?? 2); // 2 au plus par passage
   if (!ids.length) return { relus: 0 };
-  if (st.etat && st.etat.pauseJusqua && Date.parse(st.etat.pauseJusqua) > maintenant) return { relus: 0, restent: Object.keys(rel).length, raison: 'Gemini en pause' };
+  if (st.etat && (actif(st.etat.pauseJusqua, maintenant) || actif(st.etat.pauseTri, maintenant))) return { relus: 0, restent: Object.keys(rel).length, raison: 'Gemini en pause' };
   if ((o.budgetMs ?? 15000) < 2000) return { relus: 0, restent: Object.keys(rel).length, raison: 'plus de temps' };
   // un essai de plus pour ce mail ; retiré après 3 essais ou 7 jours (la tâche « à vérifier » reste, rien n'est perdu)
   const essai = (imid) => { rel[imid].essais = (rel[imid].essais || 0) + 1; if (rel[imid].essais >= 3 || maintenant - Date.parse(rel[imid].le || 0) >= JOURS_7) delete rel[imid]; };

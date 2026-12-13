@@ -8,7 +8,7 @@
 
 import { jourParis, ajouterJours, jourSemaine } from './dates.js';
 import { PRENOM } from '../_config.js';
-import { demanderGemini, json } from '../_gemini.js';
+import { demanderGemini, json, MODELES_LEGERS } from '../_gemini.js';
 
 const court = (s, n = 48) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 
@@ -92,5 +92,5 @@ export async function proposerObjectif(p) {
   if (!key) return null;
   const consigne = `Propose l'objectif de fin de ce projet de ${PRENOM}, en UNE phrase courte au passé composé ou en résultat observable (ex. « Appartement vendu et acte signé », « Contrat signé avec la conciergerie »). Pas de verbe à l'infinitif, pas de conseil. Projet : « ${p.titre} »${p.detail ? ` — où on en est : ${p.detail}` : ''}. Réponds UNIQUEMENT en JSON : {"objectif":"..."}`;
   // C117 : appel partagé (modèles en 404 écartés, pause après 429 partout) ; même consigne, même repli (null)
-  return demanderGemini(consigne, { maxTokens: 120, prefere: [process.env.GEMINI_TEXT_MODEL], delaiMs: 15000, budgetMs: 30000, lire: (t) => { const o = String((json(t) || {}).objectif || '').trim(); return o && o.length <= 140 ? o : undefined; }, nom: 'objectif' });
+  return demanderGemini(consigne, { modeles: MODELES_LEGERS, maxTokens: 120, prefere: [process.env.GEMINI_TEXT_MODEL], delaiMs: 15000, budgetMs: 30000, lire: (t) => { const o = String((json(t) || {}).objectif || '').trim(); return o && o.length <= 140 ? o : undefined; }, nom: 'objectif' });
 }

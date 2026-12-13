@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lireMails, deposerSecours, listeSecours, opSecours, hMail, alerteRetard, plusAncienNonLu, noterRetard, minuitPacifique, finPause, MODELES_TRI, QUESTION_A_VERIFIER, mailsDejaLus, sansDejaLus, relireAVerifier } from '../api/_tri_secours.js';
 import { opRobot } from '../api/_home_ops.js';
+import { ecrituresFinies } from '../api/_gemini.js';
 
 const CLE = 'cle' + '-' + 'essai'; // faux secret, construit par morceaux
 function base() {
@@ -36,6 +37,7 @@ test('MAI4 : un modèle en 404 est mis de côté et n’est plus appelé au pass
   const c = await lireMails(mails, { consigne: 'C', base: b, fe, cle: CLE, maintenant: T, declencher: async () => 'non' });
   assert.equal(c.model, 'gemini-3.6-flash');
   assert.equal(c.out.length, 2);
+  await ecrituresFinies(); // C117 : après un succès, l'état s'écrit en arrière-plan
   assert.ok(b.kv.get('tri-ia:etat').morts['gemini-3.8-flash'], '404 noté');
   appels.length = 0;
   await lireMails(mails, { consigne: 'C', base: b, fe, cle: CLE, maintenant: T + 60e3, declencher: async () => 'non' });
@@ -69,8 +71,8 @@ test('MAI4 : 429 sur tous les modèles = pause (quota du jour : minuit du Pacifi
   assert.equal(declenches, 2, 'nouveau secours après 1 h');
 });
 
-test('MAI4 : 429 à la minute = pause d’1 h ; minuit du Pacifique bien calculé', () => {
-  assert.equal(finPause(['trop de requêtes par minute'], T), T + 3600e3);
+test('MAI4 : 429 à la minute = pause courte (C117 : 2 min) ; minuit du Pacifique bien calculé', () => {
+  assert.equal(finPause(['trop de requêtes par minute'], T), T + 2 * 60e3);
   assert.equal(new Date(minuitPacifique(T)).toISOString(), '2026-12-09T08:00:00.000Z'); // 18 h 20 à Los Angeles le 08/12
 });
 
@@ -79,21 +81,21 @@ test('MAI4 : réponse de Claude appliquée mail par mail (un mail sans réponse 
   await lireMails(mails, { consigne: 'C', base: b, fe: async () => reponse(429), cle: CLE, maintenant: T, declencher: async () => 'réveillé' });
   assert.equal((await listeSecours({ base: b })).mails, 2);
   const [h1, h2] = mails.map(hMail);
-  const r = await deposerSecours({ resultats: [{ id: h2, type: 'action', question: 'Répondre ?', limite: '2026-12-15' }, { id: 'inconnu', type: 'action' }, { id: h1, type: 'bizarre' }] }, { base: b, maintenant: T + 5 * 60e3 });
+  const r = await deposerSecours({ resultats: [{ id: h2, type: 'action', question: 'Répondre ?', limite: '2026-12-15' }, { id: 'inconnu', type: 'action' }, { id: h1, type: 'bizarre' }] }, { base: b, maintenant: T + 30e3 });
   assert.deepEqual(r, { ok: true, gardes: 1, attendus: 2 });
   assert.equal(b.kv.get('tri-ia:demande').texte, '', 'texte des mails effacé après dépôt');
   assert.equal((await listeSecours({ base: b })).mails, 0);
   let gemini = 0;
   const fe = async () => { gemini++; return reponse(200); };
-  const c = await lireMails(mails, { consigne: 'C', base: b, fe, cle: CLE, maintenant: T + 6 * 60e3 });
-  assert.equal(gemini, 0, 'réponse de Claude utilisée ; Gemini en pause (429 à T)');
+  const c = await lireMails(mails, { consigne: 'C', base: b, fe, cle: CLE, maintenant: T + 60e3 });
+  assert.equal(gemini, 0, 'réponse de Claude utilisée ; Gemini en pause (429 à T, pause courte de 2 min, C117)');
   assert.equal(c.model, 'Claude (secours)');
   assert.deepEqual(c.out.map((x) => [x.id, x.type, x.limite]), [['2', 'action', '2026-12-15']], 'le 2e mail est appliqué même si le 1er attend');
   assert.equal(c.jusqua, new Date(Date.parse(mails[0].receivedDateTime) - 1).toISOString(), 'reprise avant le 1er mail pas lu');
   assert.equal(plusAncienNonLu(mails, c), mails[0].receivedDateTime);
   await c.appliquer([mails[1]]);
   // passage suivant : le 2e mail n'est plus réappliqué, le 1er seul va à Gemini
-  const c2 = await lireMails(mails, { consigne: 'C', base: b, fe: async (u, o2) => { assert.doesNotMatch(JSON.parse(o2.body).contents[0].parts[0].text, /objet : Info/); return reponse(200); }, cle: CLE, maintenant: T + 61 * 60e3 }); // après la pause d'1 h
+  const c2 = await lireMails(mails, { consigne: 'C', base: b, fe: async (u, o2) => { assert.doesNotMatch(JSON.parse(o2.body).contents[0].parts[0].text, /objet : Info/); return reponse(200); }, cle: CLE, maintenant: T + 3 * 60e3 }); // après la pause courte
   assert.equal(c2.premierNonLu, null);
 });
 
@@ -288,7 +290,8 @@ test('MAI4 : Gemini a 35 s en tout ; un délai dépassé compte comme un 429 (pa
   const garde = setInterval(() => {}, 500); // minuteur « unref » du délai : voir plus haut (Node 22)
   const c = await lireMails(mails, { consigne: 'C', base: b, fe: () => new Promise(() => {}), cle: CLE, maintenant: T, modeles: ['m-lent'], budgetMs: 2500, declencher: async () => 'réveillé' }).finally(() => clearInterval(garde));
   assert.equal(c.out, null);
-  assert.ok(b.kv.get('tri-ia:etat').pauseJusqua, 'délai = pause');
+  assert.ok(b.kv.get('tri-ia:etat').pauseTri, 'délai = pause du tri (C117 : jamais la pause commune)');
+  assert.equal(b.kv.get('tri-ia:etat').pauseJusqua, undefined);
 });
 
 test('MAI4 : les deux actions du robot refusent un appel sans jeton GitHub (401)', async () => {

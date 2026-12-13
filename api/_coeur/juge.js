@@ -5,7 +5,7 @@
 // Rien n'est supprimé : une réunion range l'une des deux lignes et garde son texte dans l'autre (historique).
 
 import { PRENOM } from '../_config.js';
-import { demanderGemini } from '../_gemini.js';
+import { demanderGemini, MODELES_LEGERS } from '../_gemini.js';
 export const CERTITUDE_MIN = 90;
 // Le juge a-t-il donné un avis ? « doute » SANS certitude = l'IA n'a pas répondu (panne, quota, pas de clé) : pas d'avis.
 // Lu à la création (index.js) comme au passage du soir (regroupement.js) : sans avis, jamais de question (C85).
@@ -40,7 +40,7 @@ export async function appelIA(texte, { maxTokens = 200 } = {}) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) return null;
   // C117 : appel partagé (modèles en 404 écartés, pause après 429 partout) ; même consigne, même repli (null)
-  return demanderGemini(texte, { maxTokens, prefere: [process.env.GEMINI_TEXT_MODEL], delaiMs: 6000, budgetMs: 12000, nom: 'juge' });
+  return demanderGemini(texte, { modeles: MODELES_LEGERS, maxTokens, prefere: [process.env.GEMINI_TEXT_MODEL], delaiMs: 6000, budgetMs: 12000, nom: 'juge' });
 }
 
 // 03/12 (Franck) : chaque tâche ou attente rattachée à son dossier. L'IA choisit parmi les dossiers ouverts ;
