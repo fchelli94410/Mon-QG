@@ -101,3 +101,23 @@ test('D106 Accueil : « N papiers reçus · N introuvables » puis « aucun autr
   assert.match(t, /2 entrées d’argent à expliquer dire d’où vient chaque virement · dans Papiers/); assert.doesNotMatch(t, /lignes du relevé en retard/);
   assert.match(h, /background:#FFF4E0;color:#9A6212"><svg[^>]*><path d="M3 10l9-6/, 'icône banque, comme dans Papiers');
 });
+
+// D107 (5e passage de forme, K11) : texte secondaire lisible : la dernière règle de chaque petit texte gris de public/compta.css donne
+// 13 px au moins et le gris #4B5563 ; aucune taille sous 12 px ne reste (chaque règle plus petite est reprise plus bas) ; aucun gris
+// plus clair que #4B5563 écrit dans les écrans (sauf les tirets « — » et les puces, qui ne sont pas du texte).
+test('D107 (K11) : petits textes gris à 13 px et #4B5563 au moins ; aucune taille sous 12 px', () => {
+  const fs = require('node:fs');
+  const css = fs.readFileSync(new URL('../public/compta.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const regles = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].split(',').map((x) => x.trim()), corps: m[2] }));
+  const px = (c) => { const r = /font-size:\s*([\d.]+)px/.exec(c); return r ? Number(r[1]) : null; };
+  const derniere = (sel, prop) => { let v = null; for (const r of regles) if (r.sel.includes(sel)) { const x = prop === 'taille' ? px(r.corps) : (/(?:^|;)\s*color:\s*(#[0-9A-Fa-f]{6})/.exec(r.corps) || [])[1]; if (x != null) v = x; } return v; };
+  for (const sel of ['.s', '.mt .s', '.pap-c .s', '.tli .s', '.nm small', '.note', '.copie', '.cf-fiscal', '.bc-src', '.sbar-lg', '.cf-lh', '.stat5 span', '.exo-e', '.bc-plus>summary', '.cf-det summary', '.bc-tab th', '.cf-comp th', '.aj-s', '.fi-n']) {
+    assert.ok(derniere(sel, 'taille') >= 13, `${sel} : ${derniere(sel, 'taille')} px`);
+    assert.equal(derniere(sel, 'couleur'), '#4B5563', sel);
+  }
+  for (const r of regles) for (const sel of r.sel) { const t = px(r.corps); if (t != null && t < 12) assert.ok(derniere(sel, 'taille') >= 12, `${sel} : ${t} px jamais repris`); }
+  const src = ['compta-ui', 'compta-accueil', 'compta-papiers', 'compta-agenda', 'compta-bilan', 'compta-comptable', 'compta'].map((f) => fs.readFileSync(new URL(`../public/${f}.js`, import.meta.url), 'utf8')).join('\n');
+  assert.doesNotMatch(src, /#6B7280|#737A86|#5F6673|#9AA0AA/, 'gris trop clair pour du texte');
+  assert.doesNotMatch(src, /font-size:\s*(1[01]|[0-9])(\.\d+)?px/, 'taille sous 12 px dans un écran');
+  assert.match(ui.H('Titre', 'sous-titre'), /<small style="font-size:13px;font-weight:600;color:#4B5563">sous-titre<\/small>/);
+});

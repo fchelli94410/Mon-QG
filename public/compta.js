@@ -19,7 +19,7 @@
     const e = entites[i] || { id: ent, nom: ent };
     const coul = COULEURS[i % COULEURS.length];
     const sous = `Année ${an} ▾`;
-    const haut = `<div class="top"><div class="sel" data-action="menu"><span class="av" style="background:${coul}${initiales(e.nom).length > 2 ? ';font-size:11px' : ''}">${ui.esc(initiales(e.nom))}</span><span class="nm">${ui.esc(e.nom)}<small>${ui.esc(sous)}</small></span>${ui.ic('down', 11, 2.8)}</div><a class="ico" href="/" aria-label="Accueil Mon QG" title="Accueil Mon QG">${ui.ic('home', 18)}</a></div>`
+    const haut = `<div class="top"><div class="sel" data-action="menu"><span class="av" style="background:${coul}${initiales(e.nom).length > 2 ? ';font-size:12px' : ''}">${ui.esc(initiales(e.nom))}</span><span class="nm">${ui.esc(e.nom)}<small>${ui.esc(sous)}</small></span>${ui.ic('down', 11, 2.8)}</div><a class="ico" href="/" aria-label="Accueil Mon QG" title="Accueil Mon QG">${ui.ic('home', 18)}</a></div>`
       // D102 (correction 5) : menu ordinateur comme la maquette validée : « Toutes mes entités » en haut, « Réglages » en bas (page des sites
       // et de la collecte, /sites, en attendant l'onglet Réglages complet)
       + `<div class="lien-ent" data-action="menu">‹ Toutes mes entités</div><a class="regl" href="/sites">${ui.GEAR}Réglages</a>`;

@@ -339,22 +339,24 @@ export function documentsBilan(an, { close = null, signee = false, definitif = f
   // remarque 8 de Franck (09/12 22 h 05) : sur une année définitive, ni ce bloc ni la phrase « Ces pages s'ouvrent sur l'année en cours… »
   if (definitif) return { docs: [], verrou: true, rectification: null, absents: [] };
   const verrou = !!signee; // seule la signature verrouille (api/_porte.js › verrouPeriode lit signature:lmnp:AAAA) ; anneesCloses n'est pas lu par la porte
+  // D107 (K1) : titres et sous-titres en mots simples (bloc « Documents de l'année ») ; id = la ligne où l'écran joint la pièce téléchargeable
+  // de même nature (api/_lmnp_pieces.js : liasse, amortissements, 2042) ; numéro de formulaire gardé seulement s'il est le nom officiel
   const docs = [
-    { etape: 'papiers', titre: 'Papiers de l’année', detail: 'Ce qui manque, à vérifier, à classer', lien: '/lmnp', modifier: 'Ajouter le papier (bouton « Ajouter un papier ») ou le ranger dans son dossier ; le classer : onglet Papiers' },
-    { etape: 'ecritures', titre: 'Registre et écritures', detail: 'Loyers, dépenses, achats à amortir', lien: '/lmnp?o=chiffres', modifier: `Registre OneDrive${registre ? ` « ${registre.split('/').pop()} »` : ''} (onglets Recettes, Charges), ou le demander à Claude` },
-    { etape: 'amortissements', titre: '2033-C et état 39 C par appartement', detail: 'Immobilisations, dotations, amortissements reportés', lien: '/lmnp?o=declaration', modifier: 'Onglets Amortissements, Immobilisations et Reports du registre, ou le demander à Claude ; répartition par appartement : à décider avec Claude' },
-    { etape: 'liasse', titre: 'Liasse 2031, 2031 bis, 2033-A à D', detail: 'Générée par Mon QG à partir du registre', lien: '/lmnp?o=declaration', modifier: 'Jamais à la main : corriger le registre (étapes 2 et 3), la liasse se régénère ; bilan 2033-A : onglet « Bilan N » du registre' },
-    { etape: 'liasse', titre: 'Feuille de contrôle et « Je signe »', detail: 'Cases à recopier sur impots.gouv avec leur pièce', lien: '/lmnp', modifier: 'Se recalcule seule ; un chiffre changé annule la signature (à resigner)' },
-    { etape: '2042cpro', titre: '2042 C PRO et calcul de l’impôt', detail: 'Cases 5NA / 5NY, impôt estimé avec ta tranche', lien: '/lmnp?o=impot', modifier: 'Reprise de la liasse ; cases déclarées relues dans la déclaration des revenus' },
-    { etape: 'depot', titre: 'Plan B (mode d’emploi manuel)', detail: 'Cases et pièces en un fichier, utilisable sans Mon QG', lien: `/api/home?op=planb&decl=lmnp&an=${a}`, modifier: 'Téléchargé à la demande, toujours à jour du registre' },
-    { etape: 'depot', titre: 'Tableau d’avancement de l’année', detail: 'Où en est chaque déclaration', lien: '/suivi', modifier: 'Lecture seule' }
+    { id: 'papiers', etape: 'papiers', titre: 'Papiers de l’année', detail: 'Ce qui manque, à vérifier, à classer', lien: '/lmnp', modifier: 'Ajouter le papier (bouton « Ajouter un papier ») ou le ranger dans son dossier ; le classer : onglet Papiers' },
+    { id: 'registre', etape: 'ecritures', titre: 'Registre des recettes et dépenses', detail: 'Loyers, dépenses, achats à amortir', lien: '/lmnp?o=chiffres', modifier: `Registre OneDrive${registre ? ` « ${registre.split('/').pop()} »` : ''} (onglets Recettes, Charges), ou le demander à Claude` },
+    { id: 'amortissements', etape: 'amortissements', titre: 'Amortissements par appartement', detail: 'Part déduite chaque année et part reportée', lien: '/lmnp?o=declaration', modifier: 'Onglets Amortissements, Immobilisations et Reports du registre, ou le demander à Claude ; répartition par appartement : à décider avec Claude' },
+    { id: 'liasse', etape: 'liasse', titre: 'Liasse fiscale (2031 et 2033)', detail: 'Préparée par l’appli à partir du registre', lien: '/lmnp?o=declaration', modifier: 'Jamais à la main : corriger le registre (étapes 2 et 3), la liasse se régénère ; bilan 2033-A : onglet « Bilan N » du registre' },
+    { id: 'feuille', etape: 'liasse', titre: 'Feuille de contrôle et « Je signe »', detail: 'Cases à recopier sur impots.gouv avec leur pièce', lien: '/lmnp', modifier: 'Se recalcule seule ; un chiffre changé annule la signature (à resigner)' },
+    { id: 'd2042', etape: '2042cpro', titre: 'Déclaration 2042 C PRO', detail: 'Cases à reporter et impôt estimé avec ta tranche', lien: '/lmnp?o=impot', modifier: 'Reprise de la liasse ; cases déclarées relues dans la déclaration des revenus' },
+    { id: 'planb', etape: 'depot', titre: 'Mode d’emploi sans l’appli', detail: 'Cases et pièces en un fichier', lien: `/api/home?op=planb&decl=lmnp&an=${a}`, modifier: 'Téléchargé à la demande, toujours à jour du registre' },
+    { id: 'suivi', etape: 'depot', titre: 'Tableau d’avancement de l’année', detail: 'Où en est chaque déclaration', lien: '/suivi', modifier: 'Lecture seule' }
   ];
   // Relecture du 09/12 (G3) : ce que fait VRAIMENT la porte d'écriture (api/_porte.js, règle V6) : verrou après la signature seulement.
   const rectification = signee
     ? `Feuille ${an} signée : toute modification est une rectification tracée : une nouvelle version avec un motif écrit (10 caractères au moins), l’ancienne reste visible. Claude demande ce motif avant tout changement.`
     : close ? `Année ${an} close dans les réglages, mais pas encore signée dans Mon QG : les changements s’écrivent encore sans motif (le verrou vient avec la signature de la feuille de contrôle).` : null;
   // M6 : /lmnp ne lit pas l'année dans son adresse (public/lmnp.js) : ses pages s'ouvrent sur l'année en cours (gardé hors année définitive)
-  const noteAnnee = anEnCours != null && Number(anEnCours) !== Number(an) ? `Ces pages s’ouvrent sur l’année en cours (${anEnCours}) : choisis ${an} en haut de chacune. Le plan B, lui, est celui de ${an}.` : null;
+  const noteAnnee = anEnCours != null && Number(anEnCours) !== Number(an) ? `Ces pages s’ouvrent sur l’année en cours (${anEnCours}) : choisis ${an} en haut de chacune. Le mode d’emploi sans l’appli, lui, est celui de ${an}.` : null;
   return { docs, verrou, rectification, ...(noteAnnee ? { noteAnnee } : {}), absents: [] }; // D66 : le FEC est produit par Mon QG (pièces de l'année, api/_lmnp_pieces.js)
 }
 

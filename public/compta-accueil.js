@@ -113,7 +113,7 @@
     const items = [];
     if (retard.length) items.push({ cle: '0', html: ui.row(C.rouge[0], C.rouge[1], 'cal', `${pl(retard.length, 'échéance dépassée', 'échéances dépassées')}`, `la plus ancienne : ${ui.esc(ui.dateFr(retard[0].date))}`, ' data-onglet="3"') });
     for (const x of E.filter((y) => y.date.slice(0, 10) >= auj)) items.push({ cle: '1' + x.date.slice(0, 10), html: ui.row(x.cal ? C.ambre[0] : C.bleu[0], x.cal ? C.ambre[1] : C.bleu[1], 'cal', x.t, `${x.cal ? 'à faire avant le' : 'date limite :'} ${ui.esc(ui.dateFr(x.date))}${x.note ? ' · ' + x.note : ''}`, ' data-onglet="3"') });
-    for (const r of rdv) items.push({ cle: '1' + String(r.debut).slice(0, 16), html: ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `${ui.esc(ui.dateFr(r.debut))}${r.journee ? ' · toute la journée' : String(r.debut).length > 10 ? ' à ' + ui.esc(String(r.debut).slice(11, 16)) : ''}${r.lieu ? ' · ' + ui.esc(r.lieu) : ''}`) });
+    for (const r of rdv) items.push({ cle: '1' + String(r.debut).slice(0, 16), html: ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `${ui.esc(ui.dateFr(r.debut))}${r.journee ? ' · toute la journée' : String(r.debut).length > 10 ? ' à ' + ui.esc(String(r.debut).slice(11, 16)) : ''}${r.lieu ? ' · ' + ui.esc(r.lieu) : ''}`, ' data-onglet="3"') }); // D107 (K9) : même flèche › et même lien vers l'Agenda que les autres lignes
     items.sort((x, y) => x.cle.localeCompare(y.cle));
     const ech = items.slice(0, 3).map((x) => x.html);
     ech.push(ui.row(C.gris[0], C.gris[1], 'cal', 'Tout voir', items.length > 3 ? `${pl(items.length - 3, 'autre échéance', 'autres échéances')} dans l’agenda complet` : 'agenda complet de l’année', ' data-onglet="3"'));
@@ -134,8 +134,8 @@
       return `<div class="card pad"><div class="t">${ui.esc(x.nom)}</div>`
         + `<div class="mt"><div class="s">Loyers reçus</div><div class="amt" style="color:#2E9E62">${typeof x.recettes === 'number' ? '+' : ''}${eurC(ui, x.recettes)}</div></div>`
         + `<div class="mt"><div class="s">Dépenses déductibles</div><div class="amt">${typeof x.charges === 'number' ? '−' : ''}${eurC(ui, x.charges)}</div></div>`
-        + `<div class="mt"><div class="s"><b>Avant amortissements</b></div><div class="amt" style="color:${!lu ? '#6B7280' : reste >= 0 ? '#1F2937' : '#B3442B'}">${!lu ? '— (à vérifier)' : (reste >= 0 ? '+' : '−') + eurC(ui, Math.abs(reste))}</div></div>`
-        + (typeof x.amort === 'number' ? `<div class="mt"><div class="s">Amortissements de l’année</div><div class="amt" style="color:#6B7280">${eurC(ui, x.amort)}</div></div>` : '')
+        + `<div class="mt"><div class="s"><b>Avant amortissements</b></div><div class="amt" style="color:${!lu ? '#4B5563' : reste >= 0 ? '#1F2937' : '#B3442B'}">${!lu ? '— (à vérifier)' : (reste >= 0 ? '+' : '−') + eurC(ui, Math.abs(reste))}</div></div>`
+        + (typeof x.amort === 'number' ? `<div class="mt"><div class="s">Amortissements de l’année</div><div class="amt" style="color:#4B5563">${eurC(ui, x.amort)}</div></div>` : '')
         + '</div>';
     }).join('') + '</div><p class="copie">Dépenses déductibles : hors achats à amortir et dépenses encore manquantes (registre). Les amortissements ne sont déduits que sur le total, sans créer de déficit (voir l’accueil).</p>';
   }

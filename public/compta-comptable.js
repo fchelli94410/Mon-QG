@@ -13,13 +13,13 @@
   const cel = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '<span class="bc-av">à vérifier</span>');
 
   /** Corps du parcours (pur, testé) : b = réponse de /api/compta-etat?vue=comptable (ou null pendant la lecture).
-   * D106 (B1, audit « ce qui manque pour 9 ») : ordre de la page : résultat imposable (au-dessus, dans la vue), parcours, préparer et
-   * éditer, pièces de l'année, vérifications (statut, prix d'achat, loyers des plateformes), amortissements, simulations repliées,
+   * D106 (B1, audit « ce qui manque pour 9 ») : ordre de la page : résultat imposable (au-dessus, dans la vue), parcours, documents de
+   * l'année (D107 : préparer et éditer + pièces), vérifications (statut, prix d'achat, loyers des plateformes), amortissements, simulations repliées,
    * comparaison avec le cabinet en dernier (B6). Rien n'est calculé ici : seulement l'ordre et les mots. */
   function parcours(b, ui, an = '') {
-    // pendant la lecture ou en panne : les pages existantes restent à portée (« Préparer et éditer »), dans la zone qui se redessine
-    if (!b || (b._enCours && !b.etapes)) return '<p class="charge">Lecture du registre, de la liasse et des papiers…</p>' + preparer(ui, null, an);
-    if (b.erreur || b._echec && !b.etapes) return `<p class="err">Parcours indisponible : ${ui.esc(b.erreur || b._echec)}</p>` + preparer(ui, null, an);
+    // pendant la lecture ou en panne : les pages existantes restent à portée (« Documents de l'année », D107), dans la zone qui se redessine
+    if (!b || (b._enCours && !b.etapes)) return '<p class="charge">Lecture du registre, de la liasse et des papiers…</p>' + documentsAnnee(ui, null, null, an);
+    if (b.erreur || b._echec && !b.etapes) return `<p class="err">Parcours indisponible : ${ui.esc(b.erreur || b._echec)}</p>` + documentsAnnee(ui, null, null, an);
     if (!Array.isArray(b.etapes)) return '';
     const quand = b.copie && !isNaN(new Date(b.copie).getTime()) ? new Date(b.copie).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(' ', ' à ') : '';
     const docs = (b.documents && b.documents.docs) || [];
@@ -37,19 +37,18 @@
     }).join('')
       + `<details class="bc-plus bc-pad"><summary>Sources</summary>${b.etapes.map((e, i) => `<div class="bc-src">${i + 1}. ${ui.esc(e.titre)} : ${ui.esc(e.source)}</div>`).join('')}</details></div>`;
     if (b.documents && (b.documents.absents || []).length) h += `<p class="copie">${b.documents.absents.map(ui.esc).join(' · ')}</p>`;
-    h += preparer(ui, docs, b.an || '');
     const cle = `lmnp|${b.an}`;
-    let comparaison = '';
+    let comparaison = '', p = null;
     if (b.pieces) { // D66
       const c = b._comparaison || (comps[cle] && !comps[cle]._enCours ? comps[cle] : null);
       if (!b._comparaison && b.pieces.comparaison && !b.pieces.aucune) chargerComparaison(cle, b.pieces.comparaison, ui);
-      const p = Object.assign({}, b.pieces, { cabinet: b.piecesCabinet || [] });
-      h += piecesListe(p, ui);
+      p = Object.assign({}, b.pieces, { cabinet: b.piecesCabinet || [] });
       if (!p.aucune && (p.liens || []).length) comparaison = `<div data-comparaison="${ui.esc(cle)}">${comparaisonHtml(c, ui)}</div>`;
     }
+    h += documentsAnnee(ui, docs, p, b.an || ''); // D107 (K1) : « Préparer et éditer » et « Pièces de l'année » en un seul bloc
     // D95 : statut fiscal de l'année (contrôle L13 du moteur, CGI art. 155 IV) et prix d'achat hors terrain = composants (L7)
     const S = b.statut;
-    h += `<div id="bc-statut"></div>` + ui.H('Statut de l’année : LMNP ou LMP', '');
+    h += `<div id="bc-statut"></div>` + ui.H('Loueur professionnel ou non ?', ''); // D107 (K2)
     // D103 (note de forme) : une phrase simple ; le texte du contrôle et la règle (article de loi) repliés
     const simpleS = S && (S.statut === 'LMNP' ? 'Location meublée non professionnelle.' : S.statut === 'LMP' ? 'Location meublée professionnelle.' : 'Recettes au-dessus de 23 000 € : le statut dépend des autres revenus d’activité du foyer.');
     if (!S) h += '<div class="card pad"><div class="s">À vérifier : contrôle non lu (registre illisible ou absent).</div></div>';
@@ -110,13 +109,31 @@
     if (e.id === '2042cpro') return b('data-lien="/lmnp?o=impot"', 'Voir la 2042 C PRO', e.etat === 'bloqué');
     return '';
   }
-  /** D106 (B1) : « Préparer et éditer » en 3e : documents du parcours (lus par le serveur), sinon les pages existantes de Mon QG. */
-  function preparer(ui, docs, an) {
-    const C = ui.COUL;
-    const L = docs && docs.length ? docs.map((x) => [x.titre, x.detail, x.lien, x.modifier]) : liens({ id: 'lmnp' }, an).map(([t, s, l]) => [t, s, l, '']);
-    const mod = L.filter((x) => x[3]);
-    return ui.H('Préparer et éditer', 'nouvel onglet') + '<div class="card">' + L.map(([t, s, l]) => ui.row(C.bleu[0], C.bleu[1], 'doc', ui.esc(t), ui.esc(s), ` data-lien="${ui.esc(l)}"`)).join('')
-      + (mod.length ? `<details class="bc-plus bc-pad"><summary>Sources</summary>${mod.map((x) => `<div class="bc-src">${ui.esc(x[0])} : ${ui.esc(x[3])}</div>`).join('')}</details>` : '') + '</div>';
+  /** D107 (K1) : un seul bloc « Documents de l'année » (avant : « Préparer et éditer » et « Pièces de l'année ») : une ligne par document,
+   * titre et sous-titre en mots simples, à droite les actions existantes : « Ouvrir » (page de Mon QG, document du cabinet) et
+   * « Télécharger » (pièce produite par Mon QG). Aucun lien perdu : documents du parcours lus par le serveur (sinon les pages existantes),
+   * documents du cabinet en tête (D74), pièces jointes au document de même id (liasse, amortissements, 2042), les autres à la suite.
+   * docs = b.documents.docs (null = parcours pas encore lu) ; p = pièces de l'année avec cabinet (null = pas lues). Rien n'est calculé. */
+  function documentsAnnee(ui, docs, p, an, ent = { id: 'lmnp' }, pages = true) {
+    const L = docs && docs.length ? docs.map((x) => ({ id: x.id || '', titre: x.titre, sous: x.detail, ouvrir: x.lien, modifier: x.modifier }))
+      : pages ? liens(ent, an).map(([t, s, l]) => ({ id: '', titre: t, sous: s, ouvrir: l })) : [];
+    const lignes = ((p && p.cabinet) || []).map((x) => ({ id: '', titre: x.titre, sous: `${x.format} · du cabinet`, externe: x.lien || '' })).concat(L);
+    const sansPiece = p && (p.aucune || !(p.liens || []).length);
+    if (p && !sansPiece) for (const x of p.liens) {
+      const P = PIECE[x.id] || [], id = LIE[x.id] || '';
+      const d = id && lignes.find((l) => l.id === id && !l.telecharger);
+      if (d) d.telecharger = x.lien;
+      else lignes.push({ id: '', titre: P[0] || x.titre, sous: [P[1], fmtPiece(x.format)].filter(Boolean).join(' · '), telecharger: x.lien });
+    }
+    const C = ui.COUL, e = ui.esc;
+    const acts = (l) => (l.ouvrir ? `<button type="button" class="bc-nt" data-lien="${e(l.ouvrir)}">Ouvrir</button>` : '')
+      + (l.externe ? `<a class="bc-nt" href="${e(l.externe)}" target="_blank" rel="noopener">Ouvrir</a>` : '')
+      + (l.telecharger ? `<a class="bc-nt" href="${e(l.telecharger)}" download>Télécharger</a>` : '');
+    const mod = L.filter((x) => x.modifier);
+    return ui.H('Documents de l’année', e((p && p.texte) || '')) + '<div class="card">'
+      + lignes.map((l) => { const a = acts(l); return `<div class="row bc-doc"><span class="ti" style="background:${C.bleu[0]};color:${C.bleu[1]}">${ui.ic('doc')}</span><div><div class="t">${e(l.titre)}</div><div class="s">${e(l.sous || '')}</div></div>${a ? `<span class="bc-acts">${a}</span>` : ''}</div>`; }).join('')
+      + (sansPiece ? '<div class="mt"><div class="s">Aucun mois fini : pas encore de pièce à télécharger.</div></div>' : '')
+      + (mod.length ? `<details class="bc-plus bc-pad"><summary>Sources</summary>${mod.map((x) => `<div class="bc-src">${e(x.titre)} : ${e(x.modifier)}</div>`).join('')}</details>` : '') + '</div>';
   }
   /** D106 (B9) : loyers du registre contre relevés des plateformes ; rien de déposé = une phrase et un bouton, sans colonnes vides. */
   function loyers(L, ui) {
@@ -252,18 +269,17 @@
     const h = piecesListe(p, ui);
     return p.aucune || !(p.liens || []).length ? h : h + comparaisonHtml(c, ui);
   }
-  // D106 (B5) : noms des pièces en mots simples (« tableur » au lieu de « CSV »)
-  const TITRE_PIECE = { fec: 'Fichier des écritures pour l’administration (FEC)' };
+  // D106 (B5) puis D107 (K1) : noms des pièces en mots simples [titre, sous-titre] (« tableur » au lieu de « CSV ») ; LIE = document du parcours
+  // (id de api/_compta_bilan.js › documentsBilan) sur la ligne duquel la pièce se télécharge (même document, une seule ligne)
+  const PIECE = { fec: ['Fichier des écritures pour l’administration (FEC)', ''], grandlivre: ['Grand livre', 'Écritures classées par compte'], balance: ['Balance des comptes', 'Total de chaque compte'],
+    liasse: ['Liasse fiscale (2031 et 2033)', ''], amortissements: ['Amortissements par appartement', ''], 2042: ['Déclaration 2042 C PRO', ''], dossier: ['Dossier complet de l’année', ''] };
+  const LIE = { liasse: 'liasse', amortissements: 'amortissements', 2042: 'd2042' };
   const FORMAT_PIECE = { CSV: 'tableur', 'texte tabulé': '', texte: '' };
-  /** D106 (B1) : « Pièces de l'année » seules ; la comparaison avec le cabinet est en fin de page. */
+  const fmtPiece = (f) => (f in FORMAT_PIECE ? FORMAT_PIECE[f] : f);
+  /** Pièces seules (pur, testé ; même bloc « Documents de l'année », D107) : pièces et documents du cabinet, sans les pages du parcours. */
   function piecesListe(p, ui) {
     if (!p) return '';
-    let h = ui.H('Pièces de l’année', ui.esc(p.texte || ''));
-    // D74 : année close, documents définitifs du cabinet (bilan et liasse corrigés, déclaration) en tête ; sans lien = où le trouver
-    if ((p.cabinet || []).length) h += '<div class="card">' + p.cabinet.map((x) => `<div class="row"><span class="ti">${ui.ic('doc')}</span><div>${x.lien ? `<a class="t bc-a" href="${ui.esc(x.lien)}" target="_blank" rel="noopener">${ui.esc(x.titre)} ↗</a>` : `<span class="t">${ui.esc(x.titre)}</span>`}<div class="s">${ui.esc(x.format)} · du cabinet</div></div></div>`).join('') + '</div>';
-    if (p.aucune || !(p.liens || []).length) return h + '<div class="card pad"><div class="s">Aucun mois fini : pas encore de pièce.</div></div>';
-    const fmt = (f) => (f in FORMAT_PIECE ? FORMAT_PIECE[f] : f);
-    return h + '<div class="card">' + p.liens.map((x) => `<a class="row bc-lien" href="${ui.esc(x.lien)}" download><span class="ti">${ui.ic('doc')}</span><div><div class="t">${ui.esc(TITRE_PIECE[x.id] || x.titre)}</div><div class="s">${ui.esc(fmt(x.format))}</div></div><span class="bc-nt">Télécharger</span></a>`).join('') + '</div>';
+    return documentsAnnee(ui, null, p, '', { id: '' }, false);
   }
   /** Comparaison avec le cabinet (pur) : c = comparaison lue, null = en cours (D106, B6 : message court, bloc en fin de page). */
   function comparaisonHtml(c, ui) {
@@ -335,28 +351,28 @@
     })();
   }
 
-  /** Pages existantes par entité : [titre, sous-titre, adresse]. Sociétés : page /<id> (societe.html). */
+  /** Pages existantes par entité : [titre, sous-titre, adresse]. Sociétés : page /<id> (societe.html). D107 (K1) : mots simples. */
   function liens(ent, an) {
     const id = encodeURIComponent(ent.id), a = encodeURIComponent(an), planb = `/api/home?op=planb&decl=${id}&an=${a}`;
     if (ent.id === 'lmnp') return [
       ['Feuille de contrôle et « Je signe »', 'Cases à recopier sur impots.gouv avec leur pièce', '/lmnp'],
-      ['Déclaration pré-remplie', '2042 C PRO, liasse 2031, 2033-A bilan, 2033-B, 2033-C amortissements, 2033-D reports', '/lmnp?o=declaration'],
+      ['Déclaration pré-remplie', 'Liasse fiscale et déclaration 2042 C PRO', '/lmnp?o=declaration'], // D107 (K1) : sans numéros de formulaires
       ['Calcul de l’impôt', 'Impôt estimé avec ta tranche', '/lmnp?o=impot'],
-      ['Écritures et amortissements', 'Registre : loyers, dépenses, achats à amortir', '/lmnp?o=chiffres'],
-      ['Plan B (mode d’emploi manuel)', 'Cases et pièces, utilisable sans Mon QG', planb]
+      ['Registre des recettes et dépenses', 'Loyers, dépenses, achats à amortir', '/lmnp?o=chiffres'],
+      ['Mode d’emploi sans l’appli', 'Cases et pièces en un fichier', planb]
     ];
     if (ent.id === 'perso') return [
       ['Feuille de contrôle et « Je signe »', 'Cases à recopier sur impots.gouv avec leur pièce', '/perso'],
       ['Année à clôturer', 'Déclaration de revenus en préparation', '/perso?o=encours'],
       ['Année clôturée', 'Déclaration et avis de l’année passée', '/perso?o=cloture'],
-      ['Plan B (mode d’emploi manuel)', 'Cases et pièces, utilisable sans Mon QG', planb]
+      ['Mode d’emploi sans l’appli', 'Cases et pièces en un fichier', planb]
     ];
     return [
       ['Feuille de contrôle et « Je signe »', 'Cases à recopier avec leur pièce', `/societe.html?s=${id}`],
       ['Déclaration et liasse', 'Préparation et édition', `/societe.html?s=${id}&o=declaration`],
       ['Année clôturée', 'Comptes et bilan de l’année passée', `/societe.html?s=${id}&o=cloture`],
       ['Année en cours', 'Écritures à clôturer', `/societe.html?s=${id}&o=encours`],
-      ['Plan B (mode d’emploi manuel)', 'Cases et pièces, utilisable sans Mon QG', planb]
+      ['Mode d’emploi sans l’appli', 'Cases et pièces en un fichier', planb]
     ];
   }
 
@@ -381,7 +397,7 @@
       + ln('<b>Résultat fiscal</b>', `<b>${sg(FD.resultat)}</b>`, 'bc-tot')
       + ln('Amortissements reportés, total', typeof FD.amortReportesCumul === 'number' ? ui.eur(FD.amortReportesCumul / 100) : '<span class="bc-av">à vérifier</span>')
       + ln(`Déficits reportables${D && Array.isArray(D.parAnnee) ? ` (${D.parAnnee.map((x) => `${ui.esc(x.an)} : ${typeof x.montant === 'number' ? ui.eur(x.montant / 100) : 'à vérifier'}`).join(' · ')})` : ''}`, D && typeof D.total === 'number' ? ui.eur(D.total / 100) : '<span class="bc-av">à vérifier</span>')
-      + ln(`<b>Impôt sur la location meublée</b>${FD.impot ? '<br><span style="font-size:11px">résultat fiscal nul et case 5NA déclarée à 0 : rien d’imposé</span>' : ''}`, FD.impot ? `<b>${ui.eur(FD.impot.montant / 100)}</b>` : '<span class="bc-av">à vérifier</span>');
+      + ln(`<b>Impôt sur la location meublée</b>${FD.impot ? '<br><span style="font-size:13px">résultat fiscal nul et case 5NA déclarée à 0 : rien d’imposé</span>' : ''}`, FD.impot ? `<b>${ui.eur(FD.impot.montant / 100)}</b>` : '<span class="bc-av">à vérifier</span>');
     const ec = moteur == null ? null : moteur - FD.resultat;
     const src = [FD.source, CP.source, FD.amortCumulSource, D && D.source, FD.impot && FD.impot.source].filter(Boolean);
     h += `<details class="cf-det" style="margin-top:8px"><summary class="s">Sources</summary>`
@@ -393,7 +409,7 @@
   racine.ComptaVues.comptable = function (ent, d, ui) {
     d = d || {};
     const an = (d._photo && d._photo.an) || d.annee || d.an || '';
-    const C = ui.COUL, p = d._photo || {};
+    const p = d._photo || {};
     let h = '';
     // Résultat lu dans le moteur (location meublée), rappel en tête. Relecture du lot D66 (M2) : année close = même source que
     // l'Accueil (fiscalDefinitif : liasse corrigée du cabinet, lue) en premier ; le calcul du moteur à côté, écart nommé s'il diffère.
@@ -418,10 +434,10 @@
     const V = racine.ComptaVues;
     if (V.impotsALire) h += V.impotsALire(d, ui);
     if (V.anneesPassees) h += V.anneesPassees(d, ui);
-    // D102 (correction 8) : location meublée, plus de bloc « Déclaration » répété (documents sous chaque étape) ; « Préparer et éditer » seulement tant que le parcours n'est pas lu
+    // D102 (correction 8) : location meublée, plus de bloc « Déclaration » répété (documents sous chaque étape)
     if (V.piecesDeclaration && ent.id !== 'lmnp') h += V.piecesDeclaration(ui);
-    // D106 (B1) : location meublée, « Préparer et éditer » est dans le parcours (3e bloc), jamais en bas de page
-    if (ent.id !== 'lmnp') h += ui.H('Préparer et éditer', '') + '<div class="card">' + liens(ent, an).map(([t, s, href]) => ui.row(C.bleu[0], C.bleu[1], 'doc', ui.esc(t), ui.esc(s), ` data-lien="${ui.esc(href)}"`)).join('') + '</div>';
+    // D106 (B1) puis D107 (K1) : location meublée, « Documents de l'année » est dans le parcours (3e bloc), jamais en bas de page
+    if (ent.id !== 'lmnp') h += documentsAnnee(ui, null, null, an, ent); // D107 (K1) : même bloc « Documents de l'année » pour chaque entité
     return h;
   };
   racine.ComptaVues.comptable.parcours = parcours;

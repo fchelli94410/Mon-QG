@@ -95,7 +95,7 @@ test('D95 : onglet Bilan comptable affiche le statut et le tableau des prix hors
   const ui = /** @type {any} */ (globalThis).ComptaUI, parcours = /** @type {any} */ (globalThis).ComptaVues.comptable.parcours;
   const base = { an: 2025, etapes: [], documents: { docs: [] } };
   const h = parcours({ ...base, statut: { statut: 'LMP', ok: false, texte: 'Passage en LMP : 66 398,85 €', aConfirmer: 'À confirmer par le cabinet', regle: 'CGI art. 155, IV' }, composants: [{ bien: 'Arles', ok: true, etat: 'explique', composants: 8544166, prix: 7413000, ecart: 1131166, texte: 'x', raison: 'meubles <b>', source: 'acte.pdf', nature: 'acte' }, { bien: 'Saint-Maurice', ok: true, etat: 'ok', composants: 1, prix: 1, texte: 'y', source: 'FEC', nature: 'valeur d’entrée', aConfirmer: 'même écriture' }] }, ui);
-  assert.match(h, /Statut de l’année/);
+  assert.match(h, /Loueur professionnel ou non \?/); // D107 (K2)
   assert.match(h, /tagr">LMP/);
   assert.match(h, /66 398,85/);
   assert.match(h, /À confirmer par le cabinet/);

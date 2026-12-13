@@ -245,3 +245,19 @@ a.bc-nt{text-decoration:none}
 a.pap-lien{color:#2463CF;text-decoration:underline}
 .pap-autres>summary{padding:12px 16px;font-size:13px;font-weight:600;color:#2463CF;cursor:pointer;list-style:none}.pap-autres>summary::-webkit-details-marker{display:none}
 
+/* D107 (K11) : texte secondaire (sous-titres, légendes, notes, sources, petits textes gris) lisible : 13 px au moins, gris #4B5563 au plus
+   clair ; pastilles, boutons et étiquettes de graphiques : 12 px au moins. (K5) question et boutons d'une paire sur une ligne ; (K1) actions
+   « Ouvrir » / « Télécharger » à droite de chaque document */
+.s,.mt .s,.pap-c .s,.tli .s,.nm small,.sum .lab,.note,.copie,.cf-fiscal,.bc-src,.sbar-lg,.cf-lh,.aj-s,.fi-n,.fi-f b,.stat5 span,.rc span,.exo-e,.charge,.search{font-size:13px;color:#4B5563}
+.s.bc-rouge{color:#B3442B}
+.cf-comp th,.bc-tab th{font-size:13px;color:#4B5563}.bc-tab table{font-size:13px}
+.li,.lg2 div,.puces,.help ol,.help p,.h a,.pap-a,.bc-nt,.fi-ok,.aj-l,.aj-l small,.cf-pli>summary{font-size:13px}
+.bc-plus>summary,.cf-det,.cf-det summary{font-size:13px;color:#4B5563}
+.aj-l em,.fi-d,.mo.g{color:#4B5563}
+.aj-g{font-size:12px;color:#4B5563}
+.tagr,.tago,.tagg,.tagv,.bc-n,.exo-i,.av,.rc small,.bars em{font-size:12px}
+.mo small{font-size:12px!important}.bars div{font-size:12px;color:#4B5563}
+.pap-q{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}.pap-q>.s{margin:0 4px 0 0}
+.bc-doc .bc-acts{margin-left:auto;display:flex;gap:6px;flex:none;align-items:center}.bc-doc .bc-acts .bc-bt{margin:0}
+@media (max-width:480px){.bc-doc{flex-wrap:wrap}.bc-doc .bc-acts{margin-left:46px}}
+button.bc-nt{font:inherit;font-size:13px;font-weight:600;cursor:pointer}button.bc-nt:hover,a.bc-nt:hover{background:#F3F4F6}

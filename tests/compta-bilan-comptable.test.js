@@ -131,9 +131,10 @@ test('écran : étapes, tableau des amortissements, écart des loyers en rouge, 
   assert.match(h, /Amortissements par appartement/); assert.match(h, /pas encore disponible/); // D106 (B7)
   assert.match(h, /class="bc-rouge">50,00 €/);
   assert.match(h, /data-lien="\/lmnp\?o=declaration"/); assert.match(h, /<summary>Sources<\/summary><div class="bc-src">Papiers de l’année : /);
-  // D106 (B1) : ordre de la page : parcours, préparer et éditer (une seule fois), pièces, vérifications, amortissements, simulations
-  assert.equal((h.match(/Préparer et éditer/g) || []).length, 1);
-  const ordre = ['Parcours du bilan', 'Préparer et éditer', 'Statut de l’année', 'Prix d’achat hors terrain', 'Loyers notés et relevés des plateformes', 'Amortissements par appartement', 'Plan d’amortissement', '<span class="t">Simulations</span>'].map((x) => h.indexOf(x));
+  // D106 (B1) puis D107 (K1, K2) : ordre de la page : parcours, documents de l'année (une seule fois, préparer et éditer + pièces),
+  // vérifications, amortissements, simulations
+  assert.equal((h.match(/Documents de l’année/g) || []).length, 1); assert.doesNotMatch(h, /Préparer et éditer|Pièces de l’année|nouvel onglet/);
+  const ordre = ['Parcours du bilan', 'Documents de l’année', 'Loueur professionnel ou non ?', 'Prix d’achat hors terrain', 'Loyers notés et relevés des plateformes', 'id="bc-amort"', 'Plan d’amortissement', '<span class="t">Simulations</span>'].map((x) => h.indexOf(x));
   assert.ok(ordre.every((x, i) => x >= 0 && (i === 0 || x > ordre[i - 1])), JSON.stringify(ordre));
   // D106 (B2) : un bouton par étape (6 : aucun) ; sources regroupées en un seul « Sources »
   for (const t of ['Aller aux papiers', 'Voir le registre', 'Voir les amortissements', 'Voir la 2042 C PRO']) assert.match(h, new RegExp(`class="pill bc-bt"[^>]*>${t}<`));
@@ -212,8 +213,15 @@ test('D66 : pièces de l’année (liens, statut), FEC plus dit « pas encore é
     fec: { document: 'FEC du cabinet', resume: { egaux: 50, expliques: 2, aExpliquer: 1 }, lignes: [{ compte: '606100', lib: 'EAU', nous: 100, cabinet: 0, ecart: 100, etat: 'a_expliquer' }, { compte: '164100', lib: 'EMPRUNT', nous: 0, cabinet: 500, ecart: -500, etat: 'explique', raison: 'capital pas dans le registre' }] },
     liasse: { sansDocument: true, message: 'Pas de liasse du cabinet à comparer', lignes: [], resume: {} }, d2042: { resume: { egaux: 3, expliques: 0, aExpliquer: 0 }, lignes: [] } } };
   const h = vue({ id: 'lmnp' }, { annee: AN, _bilan: { ...b, _comparaison: comparaison } }, ui);
-  assert.match(h, /Pièces de l’année/); assert.match(h, /définitives/);
-  assert.match(h, /href="\/api\/compta-etat\?s=lmnp&amp;an=2040&amp;vue=piece&amp;doc=dossier" download/);
+  assert.match(h, /Documents de l’année<\/span><small[^>]*>définitives/); // D107 (K1) : un seul bloc, sous-titre des pièces gardé
+  assert.match(h, /href="\/api\/compta-etat\?s=lmnp&amp;an=2040&amp;vue=piece&amp;doc=dossier" download>Télécharger/);
+  // D107 (K1) : aucun lien ni téléchargement perdu : chaque pièce et chaque page du parcours ont leur bouton
+  for (const x of b.pieces.liens) assert.ok(h.includes(`href="${x.lien.replace(/&/g, '&amp;')}" download>Télécharger`), x.id);
+  for (const x of b.documents.docs) assert.ok(h.includes(`data-lien="${x.lien.replace(/&/g, '&amp;')}">Ouvrir`), x.titre);
+  const bloc = h.slice(h.indexOf('Documents de l’année'), h.indexOf('<details class="bc-plus bc-pad"><summary>Sources', h.indexOf('Documents de l’année')));
+  assert.doesNotMatch(bloc, /2033-C|39 C|2031 bis|5NA|5NY|Plan B|Générée par|dotation|Mon QG/, 'D107 (K1) : titres et sous-titres sans jargon');
+  assert.match(bloc, /<div class="t">Liasse fiscale \(2031 et 2033\)<\/div>[\s\S]*?>Ouvrir<\/button><a class="bc-nt" href="[^"]*doc=liasse" download>Télécharger/, 'même document : une ligne, deux actions');
+  assert.match(bloc, /<div class="t">Mode d’emploi sans l’appli<\/div>/); assert.match(bloc, /<div class="t">Amortissements par appartement<\/div>/);
   assert.match(h, /<li>FEC : 50 égaux, 2 expliqués, 1 à expliquer<\/li>/);
   assert.match(h, /<li>Liasse : pas de document du cabinet<\/li>/);
   assert.match(h, /<details class="bc-plus"><summary>Sources<\/summary><div class="bc-tab">/); // D106 (B10) assert.match(h, /capital pas dans le registre/); assert.match(h, /bc-av">à expliquer/);
@@ -262,8 +270,8 @@ test('D74 : Pièces de l’année montre les documents du cabinet (lien ou « o�
   const h = vue.pieces({ texte: '', liens: [{ titre: 'FEC', lien: '/x', format: 'txt' }], cabinet: [
     { titre: 'Bilan et liasse 2025 du cabinet (version corrigée)', lien: 'https://onedrive/x', format: 'PDF, OneDrive : a.pdf' },
     { titre: 'Déclaration de revenus 2025 (corrective)', lien: null, format: 'PDF dans l’espace particulier impots.gouv (lecture seule)' }] }, null, ui);
-  assert.match(h, /href="https:\/\/onedrive\/x"[^>]*>Bilan et liasse 2025 du cabinet/);
-  assert.match(h, /<span class="t">Déclaration de revenus 2025 \(corrective\)<\/span>/);
+  assert.match(h, /<div class="t">Bilan et liasse 2025 du cabinet \(version corrigée\)<\/div>[\s\S]*?<a class="bc-nt" href="https:\/\/onedrive\/x" target="_blank" rel="noopener">Ouvrir<\/a>/); // D107 (K1)
+  assert.match(h, /<div class="t">Déclaration de revenus 2025 \(corrective\)<\/div><div class="s">PDF dans l’espace particulier impots\.gouv \(lecture seule\) · du cabinet<\/div><\/div><\/div>/, 'sans lien : où le trouver, aucun bouton');
   assert.match(h, /du cabinet/);
   assert.doesNotMatch(vue.pieces({ texte: '', liens: [] }, null, ui), /du cabinet/);
 });
@@ -283,7 +291,7 @@ test('D106 : statut LMP dit en mots simples, 2042 sans numéros de case quand bl
   assert.match(h, /data-bc-aller="bc-statut">Voir le statut à vérifier/, 'étape 4 bloquée par le statut');
   assert.match(h, /<button type="button" class="pill bc-bt" disabled>Voir la 2042 C PRO/, 'étape 5 grisée tant qu’elle est bloquée');
   assert.match(h, /en cours jusqu’au 31\/12/, 'B3');
-  assert.match(h, /Fichier des écritures pour l’administration \(FEC\)<\/div><div class="s"><\/div>/); assert.match(h, /Grand livre<\/div><div class="s">tableur/); assert.doesNotMatch(h, /CSV|texte tabulé/);
+  assert.match(h, /Fichier des écritures pour l’administration \(FEC\)<\/div><div class="s"><\/div>/); assert.match(h, /Grand livre<\/div><div class="s">Écritures classées par compte · tableur/); assert.doesNotMatch(h, /CSV|texte tabulé/);
   const r = vue({ id: 'lmnp' }, { annee: AN, _photo: { an: AN, fiscal: { imposable: 0, ardFin: 2382938, deficitsFin: 2193700 } }, _bilan: b }, ui);
   assert.equal((r.match(/Résultat imposable/g) || []).length, 1, 'B12 : le titre seul, plus d’étiquette répétée');
   assert.match(r, /class="cf-2 bc-reports"><div><div class="s">Amortissements reportés sur les années suivantes<\/div><div class="bc-petit">23 829,38 €<\/div><\/div><div><div class="s">Déficits reportés<\/div><div class="bc-petit">21 937,00 €/);

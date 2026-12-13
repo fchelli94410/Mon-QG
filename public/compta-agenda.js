@@ -9,7 +9,8 @@
   // Une ligne de banque arrive en objet { date, montant } ou, dans certains résumés, en tableau [date, montant, note].
   const montantDe = (x) => (Array.isArray(x) ? Number(x[1]) : x && Number(x.montant));
   const sommeLignes = (l) => tab(l).reduce((a, x) => a + (Number.isFinite(montantDe(x)) ? montantDe(x) : 0), 0);
-  const sommeTexte = (ui, l) => (tab(l).length > 1 ? `somme des ${tab(l).length} lignes : ${ui.eur(sommeLignes(l))}` : `montant : ${ui.eur(sommeLignes(l))}`);
+  // D107 (K7) : « N lignes · X » (au lieu de « somme des N lignes : X ») ; une seule ligne : « montant : X »
+  const sommeTexte = (ui, l) => (tab(l).length > 1 ? `${tab(l).length} lignes · ${ui.eur(sommeLignes(l))}` : `montant : ${ui.eur(sommeLignes(l))}`);
   const aDesMontants = (l) => tab(l).some((x) => Number.isFinite(montantDe(x)));
 
   // « 2026-10 » → « oct. » (avec l'année si elle diffère de celle de d).
@@ -53,22 +54,26 @@
     const p = r.prepare;
     if (p) t += ` · préparation${p.quoi ? ' (' + ui.esc(p.quoi) + ')' : ''} : ${ui.esc(libQui(QF, p.faitPar))}${p.raison ? ` (${ui.esc(p.raison)})` : ''}`;
     const preuves = [r.preuve, p && p.preuve].filter(Boolean);
-    if (preuves.length) t += `<br><small style="color:#6B7280">Preuve : ${preuves.map(ui.esc).join(' ; ')}</small>`;
+    if (preuves.length) t += `<br><small style="color:#4B5563">Preuve : ${preuves.map(ui.esc).join(' ; ')}</small>`;
     return t;
   }
 
-  // Pastilles « qui le fait » d'une ou plusieurs règles (D63) : libellé seul sur la ligne, détail (raison, preuve) replié.
+  // Pastille « qui le fait » (D63) : D107 (K6) : UNE seule étiquette par tâche, « toi », « l'appli » ou « toi + l'appli » (libellés lus dans
+  // config/calendrier.json › quiFait.libelles), couleur fixe par étiquette ; le détail (raison, preuve) reste replié dans « Sources ».
+  // « pas encore automatique » = c'est toi qui le fais (« toi ») ; une règle absente (même une seule) = « à vérifier », rien deviné.
+  const ROLE = { toi: 'toi', pasAuto: 'toi', appli: 'appli', avecToi: 'avecToi' };
   function pastilles(ui, QF, regles) {
     if (!QF) return '';
-    const vus = new Set(), h = [];
+    const vus = new Set();
+    let inconnu = false;
     for (const r of regles) {
-      const k = (r && r.faitPar) || 'aVerifier';
-      if (!vus.has(k)) { vus.add(k); h.push(`<span class="ag2-qui q-${ui.esc(k)}" data-qui>${ui.esc(libQui(QF, r && r.faitPar))}</span>`); }
-      const p = r && r.prepare;
-      // D106 (G3) : 3 mots nets (« toi », « toi + l'appli », « l'appli ») ; la préparation par l'appli s'écrit « l'appli », comme le reste
-      if (p && !vus.has('prep-' + p.faitPar) && !vus.has(p.faitPar)) { vus.add('prep-' + p.faitPar); { const lq = libQui(QF, p.faitPar); h.push(`<span class="ag2-qui q-${ui.esc(p.faitPar || 'aVerifier')}">${p.faitPar === 'appli' ? ui.esc(lq) : 'préparation : ' + ui.esc(lq)}</span>`); } }
+      if (!r || !ROLE[r.faitPar]) { inconnu = true; continue; }
+      vus.add(ROLE[r.faitPar]);
+      const p = r.prepare;
+      if (p) { if (ROLE[p.faitPar]) vus.add(ROLE[p.faitPar]); else inconnu = true; }
     }
-    return h.join('');
+    const k = inconnu || !vus.size ? 'aVerifier' : vus.has('avecToi') || (vus.has('toi') && vus.has('appli')) ? 'avecToi' : vus.has('appli') ? 'appli' : 'toi';
+    return `<span class="ag2-qui q-${k}" data-qui>${ui.esc(libQui(QF, k))}</span>`;
   }
 
   // Aide « Comment faire » de chaque sorte de tâche : une puce, 10 mots au plus (règle C2).
@@ -76,9 +81,9 @@
     releves: ['Ouvre l’espace en ligne de la banque.', 'Télécharge les mois indiqués, en PDF.', 'Clique sur « Déposer » pour les ajouter.'],
     papiers: ['Retrouve chaque papier : où chercher, dans le détail.', 'Garde-le en PDF ou en photo lisible.', 'Clique sur « Déposer » pour l’ajouter.'],
     justifier: ['Ouvre Papiers, puis « dépenses à justifier ».', 'Retrouve la facture : même date, même montant.', 'Clique sur « Déposer » pour l’ajouter.'],
-    entrees: ['Ouvre Papiers, puis « Plus de détails ».', 'Dis à Claude ce qu’est chaque entrée.'],
+    entrees: ['Ouvre Papiers, puis « Sources ».', 'Dis à Claude ce qu’est chaque entrée.'],
     pieces: ['Retrouve le papier de chaque entrée d’argent.', 'Clique sur « Déposer » pour l’ajouter.'],
-    nonlus: ['Ouvre Papiers, puis « Plus de détails ».', 'Vérifie chaque relevé cité.'],
+    nonlus: ['Ouvre Papiers, puis « Sources ».', 'Vérifie chaque relevé cité.'],
     verifier: ['Ouvre Papiers et regarde chaque papier cité.', 'Dis à Claude ce qui ne va pas.'],
     classer: ['Ouvre Papiers et choisis un papier.', 'Dis où le ranger.'],
   };
@@ -113,7 +118,7 @@
     // D106 (G4) : même mot que l'Accueil et Papiers (« dépenses »)
     if (nAj) T.push({ cle: 'justifier', ic: 'tag', titre: `Justifier ${pl(nAj, 'dépense', 'dépenses')}`, sous: aj.length && aDesMontants(aj) ? sommeTexte(ui, aj) : 'une ligne à la fois', regles: regle('justifier') });
     const q = tab(e.questions);
-    if (q.length) T.push({ cle: 'entrees', ic: 'mail', titre: `${q.length > 1 ? 'Dire ce que sont' : 'Dire ce qu’est'} ${pl(q.length, 'entrée d’argent', 'entrées d’argent')}`, sous: aDesMontants(q) ? sommeTexte(ui, q) : 'une question à la fois', regles: regle('entrees') });
+    if (q.length) T.push({ cle: 'entrees', ic: 'mail', titre: `${pl(q.length, 'entrée d’argent', 'entrées d’argent')} à expliquer`, sous: aDesMontants(q) ? sommeTexte(ui, q) : 'une question à la fois', regles: regle('entrees') });
     const pa = tab(e.piecesAttendues).filter((p) => p && !p.limite);
     if (pa.length) T.push({ cle: 'pieces', ic: 'doc', titre: `Déposer ${pl(pa.length, 'papier d’entrée d’argent attendu', 'papiers d’entrées d’argent attendus')}`, sous: aDesMontants(pa) ? sommeTexte(ui, pa) : 'un papier par entrée', regles: regle('pieces') });
     const nl = tab(b.nonLus);
@@ -170,13 +175,13 @@
   const jour = (s) => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10))) / 864e5;
 
   // Style de l'onglet (texte fin, fond clair, une couleur d'action, rouge = retard), ajouté une fois dans la page.
-  const CSS = '.ag2-som{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}.ag2-som span{font-size:13px;color:#6B7280}.ag2-som span+span::before{content:"· ";color:#9CA3AF}.ag2-som b{font-weight:700;margin-right:3px}.ag2-som .r b{color:#B3442B}'
-    + '.ag2-g{margin-top:18px}.ag2-gh{display:flex;align-items:baseline;gap:8px;padding:0 4px 8px;border-bottom:1px solid #DDE0E5;margin-bottom:10px}.ag2-gh span{font-size:15px;font-weight:700}.ag2-gh em{font-style:normal;font-size:13px;color:#6B7280;margin-left:auto}.ag2-gh.r span,.ag2-gh.r em{color:#B3442B}'
+  const CSS = '.ag2-som{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}.ag2-som span{font-size:13px;color:#4B5563}.ag2-som span+span::before{content:"· ";color:#9CA3AF}.ag2-som b{font-weight:700;margin-right:3px}.ag2-som .r b{color:#B3442B}'
+    + '.ag2-g{margin-top:18px}.ag2-gh{display:flex;align-items:baseline;gap:8px;padding:0 4px 8px;border-bottom:1px solid #DDE0E5;margin-bottom:10px}.ag2-gh span{font-size:15px;font-weight:700}.ag2-gh em{font-style:normal;font-size:13px;color:#4B5563;margin-left:auto}.ag2-gh.r span,.ag2-gh.r em{color:#B3442B}'
     + '.ag2-it{display:flex;gap:12px;padding:14px 14px 12px;border-top:1px solid #F0F1F4}.ag2-it:first-child{border-top:0}.ag2-pt{width:10px;height:10px;border-radius:50%;flex:none;margin-top:6px;background:#C9CDD4}.ag2-retard .ag2-pt{background:#B3442B}.ag2-proche .ag2-pt{background:#E3A33B}'
-    + '.ag2-rb{flex:1;min-width:0}.ag2-r1{display:flex;align-items:flex-start;gap:10px}.ag2-tt{font-size:15px;font-weight:600;line-height:1.3;flex:1}.ag2-dt{font-size:12px;font-weight:600;white-space:nowrap;border-radius:20px;padding:3px 9px}.ag2-dt-r{background:#FDECEA;color:#B3442B}.ag2-dt-a{background:#FFF4E0;color:#9A6212}.ag2-dt-l{background:#EEF0F3;color:#3B3F47}.ag2-dt-n{color:#6B7280;padding-right:0}'
-    + '.ag2-r2{font-size:13px;color:#6B7280;margin-top:3px;line-height:1.35}.ag2-r3{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ag2-qui{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:20px;padding:3px 9px;background:#EEF0F3;color:#3B3F47}.q-avecToi{background:#EAF1FD;color:#2463CF}.q-appli{background:#F1ECFB;color:#5A48BE}.q-pasAuto{background:#F4F5F7;color:#6B7280}.q-aVerifier{background:#fff;color:#6B7280;box-shadow:inset 0 0 0 1px #C9CDD4}'
-    + '.ag2-how{background:#F7F8FA;border-radius:12px;padding:12px 14px;margin-top:12px}.ag2-how p{font-size:12px;font-weight:700;color:#1A1C21;margin:0 0 6px}.ag2-it ul{list-style:none;margin:6px 0 0;padding:0}.ag2-it li{font-size:13px;color:#3B3F47;padding:2px 0 2px 14px;position:relative;line-height:1.4}.ag2-it li:before{content:"";position:absolute;left:2px;top:9px;width:5px;height:5px;border-radius:50%;background:#9CA3AF}'
-    + '.ag2-acts{display:flex;gap:8px;margin-top:12px}.ag2-it details{margin-top:8px}.ag2-it summary{font-size:12px;font-weight:600;color:#6B7280;cursor:pointer}.ag2-it details li{font-size:12px;color:#6B7280}';
+    + '.ag2-rb{flex:1;min-width:0}.ag2-r1{display:flex;align-items:flex-start;gap:10px}.ag2-tt{font-size:15px;font-weight:600;line-height:1.3;flex:1}.ag2-dt{font-size:12px;font-weight:600;white-space:nowrap;border-radius:20px;padding:3px 9px}.ag2-dt-r{background:#FDECEA;color:#B3442B}.ag2-dt-a{background:#FFF4E0;color:#9A6212}.ag2-dt-l{background:#EEF0F3;color:#3B3F47}'
+    + '.ag2-r2{font-size:13px;color:#4B5563;margin-top:3px;line-height:1.35}.ag2-r3{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ag2-qui{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:20px;padding:3px 9px;background:#EEF0F3;color:#3B3F47}.q-toi{background:#E5E7EB;color:#1F2937}.q-avecToi{background:#EAF1FD;color:#2463CF}.q-appli{background:#F1ECFB;color:#5A48BE}.q-aVerifier{background:#fff;color:#4B5563;box-shadow:inset 0 0 0 1px #C9CDD4}'
+    + '.ag2-how{background:#F7F8FA;border-radius:12px;padding:12px 14px;margin-top:12px}.ag2-how p{font-size:13px;font-weight:700;color:#1A1C21;margin:0 0 6px}.ag2-it ul{list-style:none;margin:6px 0 0;padding:0}.ag2-it li{font-size:13px;color:#3B3F47;padding:2px 0 2px 14px;position:relative;line-height:1.4}.ag2-it li:before{content:"";position:absolute;left:2px;top:9px;width:5px;height:5px;border-radius:50%;background:#9CA3AF}'
+    + '.ag2-acts{display:flex;gap:8px;margin-top:12px}.ag2-it details{margin-top:8px}.ag2-it summary{font-size:13px;font-weight:600;color:#4B5563;cursor:pointer}.ag2-it details li{font-size:13px;color:#4B5563}';
   function ajouteStyle() {
     if (typeof document === 'undefined' || document.getElementById('ag2-css')) return;
     const s = document.createElement('style'); s.id = 'ag2-css'; s.textContent = CSS; document.head.appendChild(s);
@@ -216,7 +221,7 @@
     const ligne = (x) => {
       const proche = !x.retard && x.date && jour(x.date) - jour(x.ref) <= 7;
       const dt = x.retard ? `<span class="ag2-dt ag2-dt-r">en retard de ${pl(x.retard, 'jour', 'jours')} · ${ui.esc(ui.dateFr(x.date))}</span>`
-        : x.date ? `<span class="ag2-dt ${proche ? 'ag2-dt-a' : 'ag2-dt-l'}">${ui.esc(ui.dateFr(x.date))}</span>` : '<span class="ag2-dt ag2-dt-n">sans date</span>';
+        : x.date ? `<span class="ag2-dt ${proche ? 'ag2-dt-a' : 'ag2-dt-l'}">${ui.esc(ui.dateFr(x.date))}</span>` : ''; // D107 (K8) : plus de pastille « sans date » (le titre du groupe suffit)
       const sous = [x.sous, x.note].filter(Boolean).join(' · ');
       const qui = x.rdv ? '' : pastilles(ui, QF, x.regles.length ? x.regles : [null]);
       const lis = (a) => '<ul>' + a.map((e) => `<li>${e}</li>`).join('') + '</ul>';

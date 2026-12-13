@@ -76,11 +76,12 @@ test('C3 : retard en rouge avec « en retard de N jours » (par rapport au derni
   assert.ok(!/15\/12\/2026[^·]*en retard|en retard de \d+ jours? · 15\/12/.test(t), 'une date à venir n’est pas en retard');
   assert.equal((t.match(/en retard de/g) || []).length, 1);
 });
-test('C3 : la date sur chaque ligne datée ; « sans date » sur les autres', () => {
+test('C3 puis D107 (K8) : la date sur chaque ligne datée ; plus de pastille « sans date » (le titre du groupe suffit)', () => {
   const h = agenda({ id: 'lmnp' }, LMNP, ui), t = texte(h);
   assert.match(t, /1 papier d’entrée d’argent attendu 15\/12\/2026/);
   assert.match(t, /1 papier d’entrée d’argent attendu 15\/01\/2027/);
-  assert.equal((h.match(/class="ag2-dt[^"]*"/g) || []).length, ordre(h).length, 'une date (ou « sans date ») par ligne');
+  assert.equal((h.match(/class="ag2-dt[^"]*"/g) || []).length, ordre(h).filter((x) => x[1]).length, 'une date sur chaque ligne datée, aucune pastille sur les autres');
+  assert.doesNotMatch(h, /ag2-dt-n|<span class="ag2-dt[^"]*">sans date</, 'D107 (K8)');
   assert.match(t, /Sans date 6/);
 });
 test('C3 puis D103 : la 1re tâche a ses boutons ; « Comment faire » replié partout', () => {
@@ -106,8 +107,8 @@ test('C3 : tâches lues dans d, nombres et mois gardés (détails repliés)', ()
   assert.match(t, /État du contrôle : contrôle impossible/);
   assert.match(t, /Déposer 1 papier attendu/, 'le papier daté n’est pas compté deux fois');
   assert.match(t, /Justifier 90 dépenses/);
-  assert.match(t, /Dire ce que sont 2 entrées d’argent sans date somme des 2 lignes : 150,50 €/);
-  assert.match(t, /1 relevé lu en partie ou pas lu sans date lecture partielle/);
+  assert.match(t, /2 entrées d’argent à expliquer 2 lignes · 150,50 €/); // D107 (K7)
+  assert.match(t, /1 relevé lu en partie ou pas lu lecture partielle/);
   assert.match(t, /Ranger 2 papiers à classer/);
   assert.doesNotMatch(t, /Déposer 2 papiers d’entrées d’argent attendus/, 'pièces datées : une ligne par date, pas de doublon');
 });
@@ -117,13 +118,14 @@ test('sans aucune date : ordre des tâches sans date, la 1re ouverte', () => {
   assert.equal(ordre(h)[0][0], 'papiers');
   assert.match(t, /Déposer 2 papiers attendus/);
   assert.match(t, /Avis de couponnement · oct\. · où : compte-titres/);
-  assert.match(t, /Justifier 2 dépenses sans date somme des 2 lignes : 100,00 €/);
-  assert.match(t, /Vérifier 1 papier sans date Navigo/);
-  assert.match(t, /Dire ce qu’est 1 entrée d’argent sans date montant : 12,23 €/);
+  assert.match(t, /Justifier 2 dépenses 2 lignes · 100,00 €/);
+  assert.match(t, /Vérifier 1 papier Navigo/);
+  assert.match(t, /1 entrée d’argent à expliquer montant : 12,23 €/);
+  assert.doesNotMatch(t, /somme des|Dire ce qu/, 'D107 (K7)');
 });
 test('lignes en tableau lues aussi', () => {
   const t = texte(agenda({ id: 'chelsy' }, RESUME, ui));
-  assert.match(t, /Justifier 2 dépenses sans date somme des 2 lignes : 1 249,00 €/);
+  assert.match(t, /Justifier 2 dépenses 2 lignes · 1 249,00 €/);
 });
 test('calendrier et rendez-vous dans la même liste, triés par date ; source repliée', () => {
   const photo = { calendrier: [{ date: '2099-05-04', quoi: 'Liasse', confirmee: false, source: 'CGI art. 175' }], rdv: [{ titre: 'RDV comptable', debut: '2099-02-01T10:00:00' }] };
@@ -152,8 +154,8 @@ test('09/12 (relecture M8) : les gestes renvoient à l’onglet qui existe (Papi
   assert.doesNotMatch(src, /onglet Comptes/);
   const seul = { annee: 2026, total: { manque: 0 }, manquants: [], a_classer: [], banque: { comptesManquants: [], moisManquants: [], aJustifier: [], entrees: { questions: [{ date: '2026-01-09', montant: 12.23 }] } } };
   const t = texte(agenda({ id: 'lmnp' }, seul, ui));
-  assert.match(t, /Dire ce qu’est 1 entrée d’argent/);
-  assert.match(t, /Ouvre Papiers, puis « Plus de détails »/);
+  assert.match(t, /1 entrée d’argent à expliquer/);
+  assert.match(t, /Ouvre Papiers, puis « Sources »/); // D107 (K3) : le dépliant de Papiers s'appelle « Sources »
   assert.match(t, /Dis à Claude ce qu’est chaque entrée/);
 });
 

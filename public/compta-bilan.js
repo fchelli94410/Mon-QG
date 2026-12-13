@@ -10,7 +10,7 @@
   const pl = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
   const liste = (v) => (Array.isArray(v) ? v : []);
   const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-  const VERT = '#2E9E62', ROUGE = '#B3442B', GRIS = '#6B7280';
+  const VERT = '#2E9E62', ROUGE = '#B3442B', GRIS = '#4B5563';
   const CALC = 'Comment c’est calculé'; // D106 (B10) : deux libellés de dépliant seulement (« Comment c'est calculé », « Sources »)
   // Remarque 6 de Franck (09/12 22 h 04) : « argent réel » devient le terme pro « Trésorerie nette » (cash-flow net de la location)
   const TITRE_TRESO = '<div class="t" style="font-weight:700">Trésorerie nette</div><div class="s">ce que la location meublée rapporte vraiment</div>';
@@ -122,7 +122,7 @@
       + tr('Dépenses et impôts', sortie(ui, dep(b)), sortie(ui, dep(a)))
       + tr('Prêts', col(sortie(ui, b.pret), b.complet), col(sortie(ui, a.pret), a.complet))
       + tr('Trésorerie nette', col(`<span style="color:${couleur(b.reste)}">${signe(ui, b.reste)}</span>`, b.complet), col(`<span style="color:${couleur(a.reste)}">${signe(ui, a.reste)}</span>`, a.complet), true)
-      + `</table>${!b.complet ? `<div class="s" style="margin-top:6px;color:#6B7280">${ui.esc(n1.an)} provisoire</div>${ilManque(ui, n1)}` : ''}</div>`);
+      + `</table>${!b.complet ? `<div class="s" style="margin-top:6px;color:#4B5563">${ui.esc(n1.an)} provisoire</div>${ilManque(ui, n1)}` : ''}</div>`);
   }
 
   /** D'où viennent les chiffres : registre, relevés, chaque prêt avec son papier. */
@@ -178,7 +178,8 @@
     if (!p.cashflow) return `<div class="card pad"><div class="s">Incomplet : ${p.cashflowErreur ? ui.esc(p.cashflowErreur) : 'calcul de l’argent qui reste non reçu'}</div></div>`;
     const cf = p.cashflow, an = cf.an || p.an || '';
     const T = cf.total || {};
-    const fam = liste(T.familles).length ? pli('Dépenses par famille', `toute la location · ${sortie(ui, T.depenses)}`, `<div class="pad">${familles(ui, T.familles)}<div class="s" style="margin-top:6px">Familles = catégories du registre ; la somme redonne les dépenses payées.</div></div>`) : '';
+    const fam = liste(T.familles).length ? pli('Dépenses par famille', `toute la location · ${nombre(T.depenses) ? `<span class="cf-sig" style="color:${couleur(-T.depenses)}">${sortie(ui, T.depenses)}</span>` : sortie(ui, T.depenses)}`, // D107 (K10) : même règle de couleur que les montants (affiché « − » = rouge)
+      `<div class="pad">${familles(ui, T.familles)}<div class="s" style="margin-top:6px">Familles = catégories du registre ; la somme redonne les dépenses payées.</div></div>`) : '';
     // Remarques 4 et 5 de Franck (09/12 22 h 04) : en haut les deux chiffres séparés côte à côte (même bloc que l'accueil), puis les
     // appartements, puis les sections repliées (familles, comparaison, mois, sources).
     // D102 (audit de forme du 13/12, correction 4) : les 2 grands chiffres de l'année restent sur l'Accueil ; ici le détail seulement

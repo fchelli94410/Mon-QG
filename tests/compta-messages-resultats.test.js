@@ -27,7 +27,7 @@ test('C1 : novembre sans loyer saisi = « loyers pas encore saisis », jamais «
   const h = bilan({ id: 'lmnp' }, { _photo: PH }, ui), t = txt(h);
   assert.match(t, /Novembre loyers pas encore saisis · dépenses −100,00 € · prêts −500,00 € · impôts —? ?0?/);
   assert.doesNotMatch(t, /Novembre loyers \+0,00 €/);
-  assert.match(h, /color:#6B7280">−600,00 €<div class="s" style="text-align:right">incomplet/, 'montant visible, dit « incomplet » (D79, mot de D106 R5)');
+  assert.match(h, /color:#4B5563">−600,00 €<div class="s" style="text-align:right">incomplet/, 'montant visible, dit « incomplet » (D79, mot de D106 R5)');
   assert.match(h, /color:#2E9E62">\+400,00 €/, 'janvier complet en vert');
 });
 

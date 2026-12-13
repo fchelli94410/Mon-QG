@@ -8,7 +8,7 @@
 //   3. dépenses sans papier = débits du relevé à justifier (banque.aJustifier, sinon banque.aJustifierListe (D102), sinon
 //      manquants[].debits, sinon banque.enRetard).
 // Chaque chiffre compte exactement les lignes de la liste qu'il ouvre. Le reste (ex-onglet Comptes, blocs détaillés) est replié
-// sous « Plus de détails ». Pur et testé (tests/compta-papiers.test.js) : tout vient de d (etat_lmnp ou etat_gestion) ; champ
+// sous « Sources » (D107, K3 ; « Plus de détails » avant). Pur et testé (tests/compta-papiers.test.js) : tout vient de d (etat_lmnp ou etat_gestion) ; champ
 // absent → « à vérifier », jamais un 0 inventé. Décisions : routes existantes /api/lmnp-decision et /api/gestion-decision
 // (mêmes valeurs que /lmnp, /gestion et les outils decider_lmnp / decider_gestion), 2e clic « Confirmer » obligatoire.
 (function (racine) {
@@ -185,14 +185,21 @@
   const MONTANT = /^-?\d[\d\s.]*(,\d{1,2})?\s*€$/;
   function nomLisible(nom, ui, dossier) {
     const n = sansExt(nom).trim(), r = /^(\d{4})-(\d{2})(?:-(\d{2}))?\s+-\s+(.+)$/.exec(n);
-    if (!r || !ui.MOIS[Number(r[2]) - 1]) return { titre: n, date: '' };
+    if (!r || !ui.MOIS[Number(r[2]) - 1]) return { titre: sansRef(n) || n, date: '' };
     const bouts = r[4].split(/\s+-\s+/), i = bouts.findIndex((b) => MONTANT.test(b.trim()));
     let garde = (i > 0 ? bouts.slice(0, i) : bouts).map((b) => b.trim()).filter(Boolean);
     const dc = dossierCourt(dossier).toLowerCase(); // dernier bout = nom du dossier où il est rangé (le bien) : déjà dit dessous
     if (i < 0 && garde.length > 1 && dc && garde[garde.length - 1].toLowerCase() === dc) garde = garde.slice(0, -1);
-    return { titre: garde.join(' · ') || n, date: `${r[3] ? `${Number(r[3])} ` : ''}${ui.MOIS[Number(r[2]) - 1]} ${r[1]}` };
+    return { titre: sansRef(garde.join(' · ')) || n, date: `${r[3] ? `${Number(r[3])} ` : ''}${ui.MOIS[Number(r[2]) - 1]} ${r[1]}` };
   }
   const dossierCourt = (d) => String(d || '').split('/').map((x) => x.trim()).filter(Boolean).pop() || '';
+  // D107 (K4) : dossier monté sans son numéro de rangement (« 1 - Achat, prêt et gros travaux » → « Achat, prêt et gros travaux »)
+  const dossierAffiche = (d) => dossierCourt(d).replace(/^\d+\s*-\s*/, '');
+  // D107 (K4) : références de facture longues retirées du titre (mot de 6 caractères ou plus avec au moins 5 chiffres, ex. « FAC00000712 ») ;
+  // les dates (AAAA-MM-JJ) et les montants (1234,56) restent ; le reste du titre n'est pas touché ; titre vide = nom gardé tel quel.
+  const REF_DATE = /^\d{4}-\d{2}(-\d{2})?$/, REF_MONTANT = /^-?[\d.]+,\d{1,2}$/;
+  const estRef = (w) => w.length >= 6 && (w.match(/\d/g) || []).length >= 5 && !REF_DATE.test(w) && !REF_MONTANT.test(w);
+  const sansRef = (t) => String(t || '').split(' · ').map((b) => (b.split(/\s+/).some(estRef) ? b.split(/\s+/).filter((w) => w && !estRef(w)).join(' ').replace(/^[-–_,;:]+\s*|\s*[-–_,;:]+$/g, '') : b)).filter(Boolean).join(' · ');
   const AUTRES_DOUBLONS = 5; // D106 (P6) : 5 paires visibles, les autres derrière « Voir les N autres »
 
   function vueDoublons(L, ent, d, ui) {
@@ -210,14 +217,14 @@
       const carte = (titre, nom, dossier, lnk) => {
         const N = nom ? nomLisible(nom, ui, dossier) : { titre: '', date: '' };
         const r = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(x.date || '')), quand = N.date || (r && ui.MOIS[Number(r[2]) - 1] ? `${Number(r[3])} ${ui.MOIS[Number(r[2]) - 1]} ${r[1]}` : '');
-        const bas = [dossierCourt(dossier) ? esc(dossierCourt(dossier)) : '', info || 'montant à vérifier'].filter(Boolean).join(' · ');
+        const bas = [dossierAffiche(dossier) ? esc(dossierAffiche(dossier)) : '', info || 'montant à vérifier'].filter(Boolean).join(' · ');
         return `<div style="flex:1;min-width:0;background:#F7F8FA;border-radius:10px;padding:8px 10px"><div class="s">${titre}</div><div class="t" style="word-break:break-word">${N.titre ? esc(N.titre) : 'nom non lu'}</div>${quand ? `<div class="s">${esc(quand)}</div>` : ''}<div class="s"${!lnk && dossier ? ` title="${esc(dossier)}"` : ''}>${bas}${lnk ? ' · ' + lnk : ''}</div></div>`;
       };
       const cle = /^fic\|/.test(String(x.cle || '')) ? String(x.cle) : '';
       const actions = cle && an
-        ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${bouton(esc(ent.id || ''), an, esc(cle), 'doublon', 'Oui, c’est le même')}<span class="pill" data-pap-non="1" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">Non, 2 papiers différents</span></div>`
-        : `<div class="s" style="margin-top:6px">réponse à donner dans l’ancienne page : <span class="pill" data-action="ancien" style="padding:4px 10px;font-size:12px">ouvrir</span></div>`;
-      h += `<div class="mt" style="display:block"><div style="display:flex;gap:8px">${carte('Papier 1', x.fichier, x.dossier, a)}${carte('Papier 2', nomB, x.doublon_de && x.doublon_de.dossier, b)}</div><div class="s" style="margin-top:8px">Est-ce le même papier ?</div>${actions}<div class="s pap-err" style="color:#B3442B"></div></div>`;
+        ? `${bouton(esc(ent.id || ''), an, esc(cle), 'doublon', 'Oui, c’est le même')}<span class="pill" data-pap-non="1" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">Non, 2 papiers différents</span>`
+        : `<span class="s">réponse à donner dans l’ancienne page :</span><span class="pill" data-action="ancien" style="padding:4px 10px;font-size:13px">ouvrir</span>`;
+      h += `<div class="mt" style="display:block"><div style="display:flex;gap:8px">${carte('Papier 1', x.fichier, x.dossier, a)}${carte('Papier 2', nomB, x.doublon_de && x.doublon_de.dossier, b)}</div><div class="pap-q"><span class="s">Est-ce le même papier ?</span>${actions}</div><div class="s pap-err" style="color:#B3442B"></div></div>`;
       paires.push(h);
     }
     const reste = paires.length - AUTRES_DOUBLONS;
@@ -259,7 +266,7 @@
     return h;
   }
 
-  // ——— Blocs repris de l'onglet Résultats (public/compta-bilan.js, D62) et de l'ex-onglet Comptes : repliés sous « Plus de détails ».
+  // ——— Blocs repris de l'onglet Résultats (public/compta-bilan.js, D62) et de l'ex-onglet Comptes : repliés sous « Sources » (D107, K3).
   const dateDe = (x) => (Array.isArray(x) ? x[0] : x && x.date) || '';
   const montantDe = (x) => Number(Array.isArray(x) ? x[1] : x && x.montant) || 0;
   const somme = (l) => l.reduce((a, x) => a + montantDe(x), 0);
@@ -408,7 +415,7 @@
     }
 
     if (!h) return '';
-    return `<details class="pap-plus"><summary class="h" style="cursor:pointer;list-style:none"><span>Plus de détails</span><small style="font-size:12px;font-weight:600;color:#6B7280">relevés de banque et historique</small></summary>${h}</details>`;
+    return `<details class="pap-plus"><summary class="h" style="cursor:pointer;list-style:none"><span>Sources</span><small style="font-size:13px;font-weight:600;color:#4B5563">relevés de banque et historique</small></summary>${h}</details>`;
   }
 
   racine.ComptaVues.papiers = function (ent, d, ui) {
@@ -443,7 +450,7 @@
     const L = listes(ent, d);
     let ouvert = racine.ComptaVues._papOuvert || null;
     const val = (n) => (n == null ? (L.close ? 'année close' : 'à vérifier') : String(n));
-    const coul = (n) => (n == null ? '#6B7280' : n > 0 ? C.ambre[1] : '#2E9E62'); // D103 : une seule couleur d'alerte, pour ce qui reste à faire
+    const coul = (n) => (n == null ? '#4B5563' : n > 0 ? C.ambre[1] : '#2E9E62'); // D103 : une seule couleur d'alerte, pour ce qui reste à faire
     const tuiles = [
       ['manquants', L.manquants.n, 'papiers manquants', 'papiers attendus pas encore reçus, relevés de banque compris', C.rouge[1], 'ajouter le papier'],
       ['doublons', L.doublons.n, 'papiers peut-être en double', 'deux papiers qui se ressemblent : même papier ou non ?', C.ambre[1], 'répondre oui ou non'],
@@ -490,12 +497,12 @@
     document.addEventListener('click', async (ev) => {
       const t = /** @type {any} */ (ev.target);
       if (!t || !t.closest) return;
-      const voir = t.closest('[data-pap-voir]'); // D106 (P5) : « Voir la liste » ouvre « Plus de détails » et descend jusqu'à la liste
+      const voir = t.closest('[data-pap-voir]'); // D106 (P5) : « Voir la liste » ouvre « Sources » (D107) et descend jusqu'à la liste
       if (voir) { const pd = document.querySelector('details.pap-plus'); if (pd) /** @type {any} */ (pd).open = true; const c = document.getElementById('pap-entrees'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       const tuile = t.closest('[data-pap]');
       if (tuile) { montrerListe(tuile.getAttribute('data-pap')); return; }
       const non = t.closest('[data-pap-non]');
-      if (non) { const e = non.closest('.mt') && non.closest('.mt').querySelector('.pap-err'); if (e) { e.style.color = '#6B7280'; e.textContent = PAS_DOUBLON; } return; }
+      if (non) { const e = non.closest('.mt') && non.closest('.mt').querySelector('.pap-err'); if (e) { e.style.color = '#4B5563'; e.textContent = PAS_DOUBLON; } return; }
       const b = t.closest('[data-pap-dec]');
       if (!b || b.dataset.papEnCours) return;
       const cleDec = b.getAttribute('data-pap-dec');

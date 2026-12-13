@@ -264,3 +264,19 @@ test('D106 : doublons lisibles (nom, date en français, dossier court, chemin en
   assert.match(db, /<summary>Voir les 2 autres<\/summary>/);
   assert.equal((db.match(/data-pap-dec="doublon"/g) || []).length, 7, 'chaque paire garde sa décision');
 });
+
+// D107 (5e passage de forme, K3 à K5) : « Sources » au lieu de « Plus de détails » ; dossier sans numéro de rangement ; références
+// de facture longues retirées du titre (le reste du titre gardé) ; question et boutons d'une paire sur une seule ligne
+test('D107 : « Sources », dossier sans « 1 - », référence de facture retirée, question et boutons sur une ligne', () => {
+  const x = { id: 'ID9', cle: 'fic|ID9', fichier: '2031-02-03 - Syndic - Appel de fonds FAC00000712 - 120,00 € - Bien A.pdf', dossier: 'Racine/Bien A/3 - Appels de fonds',
+    fournisseur: 'Syndic', montant: '120,00 €', statut: 'doublon possible', doublon_de: { nom: '2031-02 - Syndic - Facture FAC00000712 du 2031-02-03.pdf', dossier: 'Racine/Bien A/1 - Achat, prêt et gros travaux' } };
+  const h = papiers({ id: 'lmnp' }, { ...LMNP, doublons: [x] }, ui);
+  const db = listeDe(h, 'doublons');
+  assert.match(h, /<summary class="h"[^>]*><span>Sources<\/span><small[^>]*>relevés de banque et historique<\/small>/); assert.doesNotMatch(h, /Plus de détails/);
+  assert.match(db, />Syndic · Appel de fonds<\/div>/, 'référence retirée, le reste du titre gardé');
+  assert.match(db, />Syndic · Facture du 2031-02-03<\/div>/, 'date gardée (pas une référence)');
+  assert.doesNotMatch(texte(db), /FAC00000712|\d+ - (Appels|Achat)/);
+  assert.match(db, /<div class="s">Appels de fonds · Syndic · 120,00 €/); assert.match(db, />Achat, prêt et gros travaux · Syndic · 120,00 €/);
+  assert.match(db, /title="Racine\/Bien A\/3 - Appels de fonds\/[^"]*">ouvrir/, 'chemin complet toujours dans l’infobulle');
+  assert.match(db, /<div class="pap-q"><span class="s">Est-ce le même papier \?<\/span><span class="pill" data-pap-dec="doublon"[^>]*>Oui, c’est le même<\/span><span class="pill" data-pap-non="1"[^>]*>Non, 2 papiers différents<\/span><\/div>/);
+});
