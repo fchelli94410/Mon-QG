@@ -6,7 +6,7 @@
 // « Je ne comprends pas la question » (QUE4). Un seul appui compte ; la réponse part par l'action « repondre » du cœur.
 // Téléphone : page entière par-dessus l'accueil ; dès 1000 px : colonne de droite (ECR19). Échap ferme, le focus revient.
 // Rendu pur pour les tests (pageQuestion) ; les échanges passent par les outils de jour.js.
-import { esc, ic, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=14';
+import { esc, ic, doux, inscrireFiche, fermerFiches, colonneDroite, phraseQuestion, nomLisible } from './accueil.js?v=15'; // ECR10 (13/12) : même phrase que l'accueil, noms à la place des adresses
 import { brancherBordFiche, transition } from './bord.js?v=1'; // ECR20 point 5 (C80)
 
 const ICONES = {
@@ -30,13 +30,13 @@ export function pageQuestion(q, { enAttente = 0 } = {}) {
   if (!q) return fermer + `<div class="etat" role="status"><span class="rond-etat">${ic('ok')}</span><h2 id="question-titre" tabindex="-1">Plus de question pour l’instant</h2><button class="btn-plein reessayer" data-fermer>${ic('chevG')}Retour</button></div>`;
   const total = 1 + Math.max(0, Number(enAttente) || 0), segments = Math.min(total, 5);
   const [oui, non] = choixDe(q);
-  const quoi = [q.objet ? `« ${q.objet} »` : '', q.quand ? `le ${q.quand}` : ''].filter(Boolean).join(', ') || q.sous || '';
+  const quoi = [q.objet ? `« ${q.objet} »` : '', q.quand ? `le ${q.quand}` : ''].filter(Boolean).join(', '); // la question (titre + sous) est déjà en grand
   const lien = /^(https?:|\/api\/home\?op=ouvrirmail)/i.test(String(q.lien_ouvrir || '')) ? `<a class="lien" href="${esc(q.lien_ouvrir)}" target="_blank" rel="noopener" data-lien-q="${esc(q.lien_genre === 'document' ? 'document' : 'mail')}">${q.lien_genre === 'document' ? 'Ouvrir le document' : 'Ouvrir le mail'} ${ic2('sortir')}</a>` : '';
   return '<div class="bord-retour" aria-hidden="true"></div>' + fermer
     + `<div class="q-etapes"><span>Question 1 sur ${total}</span><i aria-hidden="true">${Array.from({ length: segments }, (_, i) => `<b${i === 0 ? ' class="on"' : ''}></b>`).join('')}</i></div>`
-    + `<h1 class="q-grand" id="question-titre" tabindex="-1">${esc(q.titre || q.texte || '')}</h1>`
+    + `<h1 class="q-grand" id="question-titre" tabindex="-1">${esc(phraseQuestion(q))}</h1>`
     + '<div class="groupe">'
-    + champ(ic2('personne'), 'De', q.qui || 'Mon QG')
+    + champ(ic2('personne'), 'De', nomLisible(q.qui) || 'Mon QG')
     + (quoi || lien ? champ(ic(q.lien_genre === 'document' ? 'note' : 'mail'), 'Quoi', quoi || (q.lien_genre === 'document' ? 'Le document cité' : 'Le mail cité'), lien) : '')
     + (q.oui ? champ(ic2('oui'), `Si tu dis ${q.choix_oui || oui}`, q.oui) : '')
     + (q.non ? champ(ic2('relance'), `Si tu dis ${q.choix_non || non}`, q.non) : '')

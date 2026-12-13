@@ -9,10 +9,10 @@
 //     Téléphone : page entière par-dessus la liste ; dès 1000 px : colonne de droite (ECR19). Échap ferme, le focus revient.
 // Les données viennent du cœur (fiches qg_etat « fiche:* », jamais Notion). Illisible : « ? » et le message, jamais un faux 0.
 // Rendu pur pour les tests (pageDossiers4, pageDossier, sousLigneDossier) ; les échanges passent par les outils de jour.js.
-import { esc, ic, chiffre, ligneTache, alertesDe, luLeTexte, brancherAccueil, cocher, decocher, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=14';
+import { esc, ic, chiffre, ligneTache, alertesDe, luLeTexte, brancherAccueil, cocher, decocher, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=15';
 import { brancherBordFiche, transition } from './bord.js?v=1'; // ECR20 point 5 (C80)
-import { basculerCarte, agirCarte, fermerCarte } from './carte.js?v=5';
-import { ouvrirFiche } from './fiche.js?v=6';
+import { basculerCarte, agirCarte, fermerCarte } from './carte.js?v=6';
+import { ouvrirFiche } from './fiche.js?v=7';
 import { motFin } from './jour-plus.js?v=4';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;

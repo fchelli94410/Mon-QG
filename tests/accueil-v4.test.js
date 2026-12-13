@@ -97,8 +97,8 @@ test('ECR1, TAC8 : toutes les tâches du jour, dans l’ordre du serveur, puis �
 
 test('ECR10, ECR17, DON1, MES4 : question du jour (qui + question, Oui, Non, En savoir plus) ; « À savoir (n) » en bleu', () => {
   const html = accueil(vue({ manque: [{ source: 'D4', texte: 'Agenda pas lu' }], alertes_robots: ['Robot inventé arrêté'] }), { maintenant: APRES_MIDI });
-  assert.match(html, /data-q="q1"><p class="q-de">Société Exemple · « Devis inventé »<\/p><p class="q-texte">Le mail inventé est-il la réponse \?<\/p>/);
-  assert.match(html, /<button class="btn-plein" data-choix="Oui">Oui<\/button><button class="btn-texte" data-choix="Non">Non<\/button><\/div><button class="plus-info" data-ouvrir-q>En savoir plus/);
+  assert.match(html, /data-q="q1"><p class="q-de">Société Exemple · «\u00a0Devis inventé\u00a0»<\/p><p class="q-texte">Le mail inventé est-il la réponse \?<\/p>/);
+  assert.match(html, /<div class="choix-un"><button class="btn-plein" data-choix="Oui">Oui<\/button><\/div><div class="choix-un"><button class="btn-texte" data-choix="Non">Non<\/button><\/div><\/div><button class="plus-info" data-ouvrir-q>En savoir plus/, 'sans « oui » / « non » fournis : rien sous les boutons');
   assert.match(html, /class="ligne-bleue[^"]*"[^>]*data-alertes>.*À savoir \(2\)/);
   assert.doesNotMatch(accueil(vue()), /À savoir/, 'sans alerte : pas de ligne');
   assert.doesNotMatch(accueil(vue({ questions: [] })), /Question du jour/);

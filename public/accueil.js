@@ -144,13 +144,51 @@ export const CLE_ALERTES_VUES = 'qg_alertes_vues';
 export const alertesToutesVues = (alertes, jour, stockage = globalThis.localStorage) => { try { const v = JSON.parse(stockage.getItem(CLE_ALERTES_VUES) || 'null'); return !!(v && v.jour === jour && alertes.length && alertes.every((t) => v.textes.includes(t))); } catch { return false; } };
 export const alertesDe = (d) => [...(Array.isArray(d.manque) ? d.manque : []), ...(Array.isArray(d.alertes_robots) ? d.alertes_robots : d.alertes_robots ? [d.alertes_robots] : [])].map(texteManque).filter(Boolean);
 
-/** ECR10 : sur l'accueil, qui (et l'objet) + la question ; Oui en bleu plein, Non en texte ; « En savoir plus » ouvre les 4 éléments en grand. */
+// ECR10 (capture de l’utilisateur, 13/12) : jamais une adresse mail à lire ; le nom de la personne ou de la société.
+// « jean.dupont@gmail.com » → « Jean Dupont » ; « contact-serris@agence-inventee.fr » → « Agence Inventee Serris » ; « contact@x.fr » → « X ».
+const ADRESSE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+const GENERIQUE = /^(contact|info|infos|noreply|no|reply|ne|pas|repondre|bonjour|hello|service|services|client|clients|clientele|support|admin|mail|mails|newsletter|notification|notifications|accueil|secretariat|compta|comptabilite|facture|factures|facturation|direction|equipe|team|webmaster|postmaster|\d+)$/i;
+const mots = (t) => String(t || '').split(/[._+-]+/).filter(Boolean);
+const capitale = (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+export function nomLisible(qui) {
+  const s = String(qui || '').trim();
+  const avant = s.replace(/\s*<[^>]*>.*$/, '').replace(/^["']|["']$/g, '').trim(); // « Jean Dupont <jean@x.fr> » → le nom
+  if (avant && !avant.includes('@')) return avant;
+  const m = /([\w.+-]+)@([\w-]+(?:\.[\w-]+)+)/.exec(s);
+  if (!m) return s;
+  const etiquettes = m[2].split('.'); let i = Math.max(0, etiquettes.length - 2);
+  if (i > 0 && /^(gouv|co|com|asso|org|net|ac)$/i.test(etiquettes[i])) i--; // impots.gouv.fr → « Impots »
+  const societe = etiquettes[i];
+  const local = mots(m[1]), restent = local.filter((w) => !GENERIQUE.test(w));
+  const nomSociete = mots(societe).map((w) => (w.length <= 4 ? w.toUpperCase() : capitale(w))).join(' '); // nom court en capitales
+  if (restent.length === local.length) return restent.map(capitale).join(' '); // une personne (prénom.nom), même chez une messagerie
+  return [nomSociete, ...restent.map(capitale)].join(' ');
+}
+const minusculeDebut = (t) => (/^[A-ZÀ-Ý][a-zà-ÿ’']/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+const cleTexte = (t) => String(t || '').toLowerCase().replace(/[«»"'’.,:;!?()·]/g, ' ').replace(/\s+/g, ' ').trim();
+/** ECR10 : la question entière, une phrase qui se comprend seule (qui, quoi, quand + la question), noms à la place des adresses. */
+export function phraseQuestion(q) {
+  if (!q) return '';
+  const net = (t) => String(t || '').replace(ADRESSE, (a) => nomLisible(a)).replace(/\bde (?=[AEIOUYÉÈÊÀÂÎÔ])/g, 'd’').replace(/\s+/g, ' ').trim(); // « de Agence » → « d’Agence »
+  const titre = net(q.titre || q.texte), sous = net(q.sous);
+  if (!sous) return titre;
+  if (!titre || cleTexte(sous).includes(cleTexte(titre)) || (/^(mail d(e |’)|fichier reçu)/i.test(titre) && /^ce mail d(e |’)/i.test(sous))) return sous;
+  if (/^fichier reçu/i.test(titre)) return `${titre}${q.objet ? ` (« ${net(q.objet)} »)` : ''} : ${minusculeDebut(sous)}`;
+  if (/^mail d(e |’)/i.test(titre)) return `${titre} : ${minusculeDebut(sous)}`;
+  return `« ${titre.replace(/ \?$/, '')} » : ${minusculeDebut(sous)}`;
+}
+/** Ce que fait un bouton, en petit sous lui (« c’est réglé… » → « C’est réglé… »). */
+const ditBouton = (t) => (t ? `<small class="q-dit">${esc(String(t).charAt(0).toUpperCase() + String(t).slice(1))}</small>` : '');
+
+/** ECR10 : sur l'accueil, qui (et l'objet) en petit, puis la question entière en grand ; Oui en bleu plein, Non en texte, chacun avec ce
+ * qu'il fait en petit dessous ; « En savoir plus » ouvre les 4 éléments en grand. */
 export function questionDuJour(q) {
   if (!q) return '';
-  const de = [q.qui || 'Mon QG', q.objet ? `« ${q.objet} »` : ''].filter(Boolean).join(' · ');
-  const choix = (q.choix || ['Oui', 'Non']).map((c, i) => `<button class="${i ? 'btn-texte' : 'btn-plein'}" data-choix="${esc(c)}">${esc(c)}</button>`).join('');
+  const de = [nomLisible(q.qui) || 'Mon QG', q.objet ? `«\u00a0${q.objet}\u00a0»` : ''].filter(Boolean).join(' · ');
+  const effets = [q.oui, q.non];
+  const choix = (q.choix || ['Oui', 'Non']).slice(0, 2).map((c, i) => `<div class="choix-un"><button class="${i ? 'btn-texte' : 'btn-plein'}" data-choix="${esc(c)}">${esc(c)}</button>${ditBouton(effets[i])}</div>`).join('');
   return `<div class="section petite arrive" style="--d:5"><h2>Question du jour</h2></div>`
-    + `<div class="carte question a4-q arrive" style="--d:5" data-q="${esc(q.id)}"><p class="q-de">${esc(de)}</p><p class="q-texte">${esc(q.titre || q.texte)}</p>${q.avertissement ? `<p class="qs">${esc(q.avertissement)}</p>` : ''}<div class="choix">${choix}</div><button class="plus-info" data-ouvrir-q>En savoir plus</button></div>`;
+    + `<div class="carte question a4-q arrive" style="--d:5" data-q="${esc(q.id)}"><p class="q-de">${esc(de)}</p><p class="q-texte">${esc(phraseQuestion(q))}</p>${q.avertissement ? `<p class="qs">${esc(q.avertissement)}</p>` : ''}<div class="choix">${choix}</div><button class="plus-info" data-ouvrir-q>En savoir plus</button></div>`;
 }
 
 const ligneAcces = (attr, icone, nom, n) => `<button class="a-ligne" ${attr}>${pastille(icone)}<span class="nom">${nom}</span>${n === undefined ? '' : `<span class="nb">${esc(chiffre(n))}</span>`}${ic('chevD', 'chev')}</button>`;
@@ -325,6 +363,52 @@ export function dernierJour(stockage = globalThis.localStorage, maintenant = Dat
   if (x) oublierJour(stockage);
   return null;
 }
+// Ouverture rapide (13/12, retour de l’utilisateur : « l'ouverture prend au moins 20 secondes ») : la journée gardée s'affiche tout de suite si elle
+// est d'aujourd'hui (jour de l'appareil), puis la lecture du serveur la remplace. Les gestes faits depuis (Fait, Plus tard, Effacer…)
+// sont notés avec leur heure : appliqués à toute vue lue AVANT eux (gardée ou lecture partie avant le geste), jamais une tâche
+// cochée qui revient. Une lecture partie après un geste le contient déjà : la note est alors oubliée.
+const CLE_GESTES = 'qg_gestes_jour';
+const pad2 = (n) => String(n).padStart(2, '0');
+export const jourAppareil = (q = new Date()) => `${q.getFullYear()}-${pad2(q.getMonth() + 1)}-${pad2(q.getDate())}`;
+export const gestesNotes = (stockage = globalThis.localStorage) => { try { const g = JSON.parse(stockage.getItem(CLE_GESTES) || '[]'); return Array.isArray(g) ? g : []; } catch { return []; } };
+const ecrireGestes = (g, stockage) => { try { stockage.setItem(CLE_GESTES, JSON.stringify(g.slice(-100))); } catch { /* plein */ } };
+/** Note un geste réussi sur une ligne : fait = elle passe dans « Faites », sinon elle quitte seulement la liste. */
+export function noterGeste(id, fait, stockage = globalThis.localStorage, quand = Date.now()) {
+  if (id == null || id === '') return;
+  ecrireGestes([...gestesNotes(stockage).filter((x) => x.id !== String(id)), { id: String(id), fait: !!fait, quand }], stockage);
+}
+/** « Annuler » : la ligne revient, sa note part. */
+export const oublierGeste = (id, stockage = globalThis.localStorage) => ecrireGestes(gestesNotes(stockage).filter((x) => x.id !== String(id)), stockage);
+/** Les notes plus anciennes qu'une lecture réussie ne servent plus (cette lecture les contient). */
+export const oublierGestesAvant = (t, stockage = globalThis.localStorage) => ecrireGestes(gestesNotes(stockage).filter((x) => Number(x.quand) >= t), stockage);
+/** La vue « jour » corrigée des gestes notés depuis `depuis` (ms) : lignes retirées, faites ajoutées, compteurs justes. */
+export function avecGestes(d, gestes, depuis = 0) {
+  const g = new Map((gestes || []).filter((x) => x && Number(x.quand) >= depuis).map((x) => [String(x.id), x]));
+  const lignes = Array.isArray(d && d.lignes) ? d.lignes : [];
+  const parties = lignes.filter((l) => g.has(String(l.id)));
+  if (!parties.length) return d;
+  const faites = parties.filter((l) => g.get(String(l.id)).fait);
+  return { ...d, lignes: lignes.filter((l) => !g.has(String(l.id))),
+    en_retard: connu(d.en_retard) ? Math.max(0, Number(d.en_retard) - parties.filter((l) => Number(l.retard) > 0).length) : d.en_retard,
+    fait: connu(d.fait) ? Number(d.fait) + faites.length : d.fait,
+    faites_jour: Array.isArray(d.faites_jour) ? [...d.faites_jour, ...faites] : d.faites_jour };
+}
+/** La journée gardée, seulement si elle est d'aujourd'hui (jour de l'appareil), corrigée des gestes notés depuis sa lecture. */
+export function journeeGardeeDuJour(stockage = globalThis.localStorage, maintenant = new Date()) {
+  const x = dernierJour(stockage, maintenant.getTime());
+  if (!x || !x.d || x.d.aujourdhui !== jourAppareil(maintenant)) return null;
+  return { lu: x.lu, d: avecGestes(x.d, gestesNotes(stockage), new Date(x.lu).getTime()) };
+}
+/** Le geste envoyé au cœur → la note à prendre : { fait } (la ligne quitte la liste), 'oublier' (Annuler) ou null (rien). */
+export function noteDuGeste(corps, aujourdhui) {
+  const a = corps && corps.action;
+  if (!corps || !corps.id) return null;
+  if (a === 'annuler') return 'oublier';
+  if (a === 'faite' || a === 'faite_attente') return { fait: true };
+  if (['relance_reponse', 'effacer', 'relance_abandon', 'relance_faite'].includes(a)) return { fait: false };
+  if ((a === 'deplacer' || a === 'relance_reporter') && (!corps.date || !aujourdhui || String(corps.date) > aujourdhui)) return { fait: false };
+  return null;
+}
 
 // ---------- effets (dans une page seulement) ----------
 /** À l'ouverture : les chiffres comptent de 0 à N en 600 ms pendant que l'anneau se remplit. */
@@ -336,6 +420,8 @@ export function compter(v, n) {
   requestAnimationFrame(pas);
 }
 export function animerOuverture(racine) {
+  // relecture d'un accueil déjà affiché (journée gardée puis serveur) : rien ne remonte ni ne recompte, l'écran ne saute pas
+  if (racine.classList.contains('sans-entree')) { racine.querySelectorAll('[data-cible]').forEach((c) => { c.style.transition = 'none'; c.style.strokeDashoffset = c.dataset.cible; }); return; }
   requestAnimationFrame(() => setTimeout(() => {
     racine.querySelectorAll('[data-cible]').forEach((c) => { c.style.strokeDashoffset = c.dataset.cible; });
     racine.querySelectorAll('.volet[data-n]').forEach((v) => compter(v, Number(v.dataset.n)));

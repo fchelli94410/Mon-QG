@@ -7,7 +7,7 @@
 // modifie ni ne supprime jamais rien dans Outlook (décision du 08/12, C59) : aucune action d'écriture sur un rendez-vous.
 // Style Things 3 / Fantastical : filets fins, texte courant 19 pt, rien en gros sauf le titre de page.
 // Rendu pur (tests sans navigateur) ; les échanges passent par jour.js (charger) : brancherAgenda reçoit ses outils.
-import { esc, ic, ligneTache, alertesDe, luLeTexte, doux, colonneDroite } from './accueil.js?v=14';
+import { esc, ic, ligneTache, alertesDe, luLeTexte, doux, colonneDroite } from './accueil.js?v=15';
 import { appareil, uaNavigateur, REPLI_IPHONE, REPLI_AGENDA_BUREAU } from './appareil.js?v=1'; // AGE3 : même choix iPhone / ordinateur que les mails (MAI1)
 import { departBord } from './bord.js?v=1'; // relecture C80 (M2) : un geste parti de la bande du bord gauche est le retour, pas un changement de semaine
 

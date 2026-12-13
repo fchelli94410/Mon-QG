@@ -8,7 +8,7 @@
 // fiche : public/huit-fiche.js ; écrire sur place : public/huit-ecrire.js.
 // Test : tests/huit-jours.test.js (rendus sans navigateur), tests/ecrans-8jours.mjs (navigateur).
 import { brancherGlisser } from './huit-glisser.js?v=1';
-import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=6';
+import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=7';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chiffre = (n) => (n == null ? '?' : String(n));
@@ -167,7 +167,7 @@ function ouvrir(li) {
   const rdv = li.dataset.genre === 'rdv' ? { titre: t ? t.textContent : '', detail: (li.querySelector('.h8-d') || {}).textContent || '', lien: li.dataset.lien || null, jour: col ? col.dataset.jour : null } : null;
   ouvrirFiche8(li.dataset.id, { api: o.api, action: o.action, mail: o.mail, toast: o.toast, rdv, cocher: () => cocher(li),
     titreChange: (x) => { if (t && t.lastChild) t.lastChild.textContent = x; },
-    dossier: (id) => import('./dossiers.js?v=5').then((m) => m.ouvrirDossier(id, null, o)).catch(() => o.toast('Le dossier ne s’ouvre pas : réessaie')), attente: () => import('./attente.js?v=3').then((m) => m.ouvrirAttente(li, o)).catch(() => o.toast('L’attente ne s’ouvre pas : réessaie')), apres: () => chargerPlanche('jour'), archiver: (id) => archiver(id) });
+    dossier: (id) => import('./dossiers.js?v=6').then((m) => m.ouvrirDossier(id, null, o)).catch(() => o.toast('Le dossier ne s’ouvre pas : réessaie')), attente: () => import('./attente.js?v=4').then((m) => m.ouvrirAttente(li, o)).catch(() => o.toast('L’attente ne s’ouvre pas : réessaie')), apres: () => chargerPlanche('jour'), archiver: (id) => archiver(id) });
 }
 
 // ECR24 : cocher ne fait pas disparaître la carte : elle reste à sa place, cochée ; un 2e clic la remet à faire
