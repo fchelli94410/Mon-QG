@@ -29,12 +29,20 @@
     }
     const quand = d && d.copie && !isNaN(new Date(d.copie).getTime()) ? new Date(d.copie).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(' ', ' à ') : '';
     const bandeau = quand ? `<p class="copie">Chiffres de la lecture du ${ui.esc(quand)}${d._enCours ? ' · mise à jour en cours…' : d._echec ? ` · mise à jour impossible : ${ui.esc(d._echec)}` : ''}</p>` : '';
-    return `<div class="tel">${haut}${liste}<div class="main">${bandeau}${corps}</div>${ui.tabs(onglet)}</div>`;
+    // D90 : « Haut de page » (NN/g, Back-to-Top : bas à droite, libellé texte, montré seulement en remontant après plusieurs écrans)
+    const btnHaut = `<button type="button" class="haut" data-action="haut" aria-label="Revenir en haut de la page" hidden>${ui.ic('up', 14)}Haut de page</button>`;
+    return `<div class="tel">${haut}${liste}<div class="main">${bandeau}${corps}</div>${ui.tabs(onglet)}${btnHaut}</div>`;
+  }
+
+  /** D90 : bouton « Haut de page » visible seulement après 2 écrans de défilement ET quand on remonte (NN/g, Back-to-Top). */
+  function hautVisible(y, hauteur, monte) {
+    return Number.isFinite(y) && Number.isFinite(hauteur) && hauteur > 0 && !!monte && y > 2 * hauteur;
   }
 
   racine.ComptaPage = page;
   racine.ComptaOngletDe = ongletDe;
-  if (typeof module !== 'undefined') module.exports = { page, initiales, ongletDe };
+  racine.ComptaHautVisible = hautVisible;
+  if (typeof module !== 'undefined') module.exports = { page, initiales, ongletDe, hautVisible };
   if (typeof document === 'undefined') return;
 
   const app = document.getElementById('app');
@@ -45,7 +53,14 @@
   const photos = {}, photoVive = {}; // état des lieux de la 1re page (D53), location meublée seulement
   const annees = () => { const e = entites.find((x) => x.id === ent); return e && Array.isArray(e.annees) ? e.annees : undefined; };
   const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (ent === 'lmnp' ? { _enCours: true } : undefined), _annees: annees(), _anChoisi: q.get('an') ? an : undefined } : null, an, menu); };
-  const url = () => history.replaceState(null, '', `?e=${encodeURIComponent(ent)}&o=${onglet}${q.get('an') ? '&an=' + an : ''}`);
+  // D90 : changer d'onglet ajoute une étape à l'historique (le bouton Retour du navigateur ramène à l'onglet d'avant, à sa place)
+  const adresse = () => `?e=${encodeURIComponent(ent)}&o=${onglet}${q.get('an') ? '&an=' + an : ''}`;
+  const url = (pousser) => (pousser ? history.pushState({ onglet }, '', adresse()) : history.replaceState({ onglet }, '', adresse()));
+  const places = {}; // D90 : place gardée par onglet (Apple HIG, Tab bars), pour cette visite
+  const ouvrir = (o, pousser) => {
+    places[onglet] = window.scrollY; onglet = o; menu = false; url(pousser); montrer();
+    window.scrollTo(0, places[o] || 0);
+  };
 
   function connexion(msg) {
     app.innerHTML = `<div class="tel"><div class="main"><form class="card pad"><div class="t">Mon QG · Compta</div><p class="s">${ui.esc(msg || 'Mot de passe')}</p><input type="password" autocomplete="current-password" style="width:100%;margin:10px 0;padding:10px;border-radius:10px;border:1px solid #E1E3E7;font:inherit"><button class="pill dark" type="submit">Entrer</button></form></div></div>`;
@@ -112,21 +127,22 @@
       for (const x of entites) if (x.id !== ent) copie(x.id).catch(() => {}); // changer d'entité : la copie est déjà là
     } catch (e) { if (e.message !== 'connexion') app.innerHTML = `<p class="err">Écran indisponible : ${ui.esc(e.message)}</p>`; }
   }
-  // Choix de l'année (D54) : la page se rouvre sur l'année choisie (état, appartements, échéances de cette année-là).
-  app.addEventListener('change', (ev) => {
-    const t = /** @type {any} */ (ev.target);
-    if (!t || !t.matches || !t.matches('select[data-annee]')) return;
-    const a = Number(t.value);
-    if (Number.isInteger(a)) location.href = `?e=${encodeURIComponent(ent)}&o=0&an=${a}`;
-  });
   app.addEventListener('click', async (ev) => {
     const t = /** @type {HTMLElement} */ (ev.target);
+    const ex = t.closest('[data-an]'); // D90 : pastille d'exercice : rouvre la page sur cette année, même onglet
+    if (ex) { const a = Number(ex.getAttribute('data-an')); if (Number.isInteger(a)) location.href = `?e=${encodeURIComponent(ent)}&o=${onglet}&an=${a}`; return; }
     const lp = t.closest('a[href="/pieces"]'); // lien sans entité (ancien) : complété au clic
     if (lp) { ev.preventDefault(); location.href = `/pieces?domaine=${encodeURIComponent(ent)}`; return; }
     const li = t.closest('[data-lien]'); // D56 : ligne qui ouvre une page existante de Mon QG (même site seulement)
     if (li) { const h = li.getAttribute('data-lien') || ''; if (/^\/[^/\\]/.test(h)) location.href = h; return; }
     const o = t.closest('[data-onglet]'), m = t.closest('[data-action="menu"]'), x = t.closest('[data-ent]'), a = t.closest('[data-action]');
-    if (o) { onglet = Number(o.getAttribute('data-onglet')); menu = false; url(); montrer(); window.scrollTo(0, 0); return; }
+    if (o) {
+      const n = Number(o.getAttribute('data-onglet'));
+      // D90 : onglet déjà ouvert retouché = haut de page (comme une barre d'onglets iOS) ; lien vers un autre onglet = sa place gardée
+      if (n === onglet && o.closest('.tabs')) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      ouvrir(n, true); return;
+    }
+    if (t.closest('[data-action="haut"]')) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (m) { menu = !menu; montrer(); return; }
     if (x) { ent = x.getAttribute('data-ent') || ent; menu = false; onglet = 0; url(); try { await lire(ent); } catch { return; } montrer(); return; }
     if (a) {
@@ -136,5 +152,16 @@
       else if (act === 'ancien') location.href = ent === 'lmnp' ? '/lmnp' : ent === 'perso' ? '/perso' : `/gestion?s=${encodeURIComponent(ent)}`;
     }
   });
+  // D90 : bouton Retour du navigateur = onglet d'avant ; « Haut de page » montré en remontant après 2 écrans (NN/g)
+  window.addEventListener('popstate', (ev) => {
+    const o = ev.state && Number.isInteger(ev.state.onglet) ? ev.state.onglet : ongletDe(new URLSearchParams(location.search).get('o'));
+    if (o !== onglet) ouvrir(o, false);
+  });
+  let dernierY = window.scrollY;
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY, b = app.querySelector('[data-action="haut"]');
+    if (b) b.hidden = !hautVisible(y, window.innerHeight, y < dernierY);
+    dernierY = y;
+  }, { passive: true });
   demarrer();
 })(typeof window !== 'undefined' ? window : globalThis);

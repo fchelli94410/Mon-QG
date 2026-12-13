@@ -16,10 +16,15 @@
     const p = d._photo || {}, b = d.banque || {}, t = d.total || {}, C = ui.COUL;
     const an = p.an || d.annee || '';
     const L = Array.isArray(d._annees) ? d._annees.filter((x) => x && Number.isInteger(x.an)) : [];
-    const titre = L.length > 1 && L.some((x) => String(x.an) === String(an)) // menu déroulant des années (D54, demande de Franck du 09/12 13 h 05)
-      ? `<select class="annee" data-annee aria-label="Choisir l’année">${L.map((x) => `<option value="${x.an}"${String(x.an) === String(an) ? ' selected' : ''}>Année ${x.an}${x.close ? ' · close' : ''}</option>`).join('')}</select>`
+    // D90 (Franck, 13/12/2026 : « faire mieux pour passer d'une année à une autre … pas comme ça ») : plus de menu déroulant ; une
+    // rangée de pastilles d'exercice comme Pennylane / Qonto (sélecteur de période segmenté) : année en cours marquée « en cours »,
+    // années closes « close » avec une coche, l'année ouverte à l'écran pleine. Un toucher ouvre l'année (D54, même adresse ?an=).
+    const anneeCourante = (L.find((x) => !x.close) || {}).an;
+    const titre = L.length > 1 && L.some((x) => String(x.an) === String(an))
+      ? `<div class="exos" role="tablist" aria-label="Exercices">${L.map((x) => { const sel = String(x.an) === String(an);
+        return `<button type="button" role="tab" class="exo${sel ? ' on' : ''}${x.close ? ' clos' : ''}" data-an="${x.an}" aria-selected="${sel}">${x.close ? '<span class="exo-i">✓</span>' : x.an === anneeCourante ? '<span class="exo-p"></span>' : ''}<b>${x.an}</b><span class="exo-e">${x.close ? 'close' : x.an === anneeCourante ? 'en cours' : ''}</span></button>`; }).join('')}</div>`
       : `<div class="t" style="font-size:22px;font-weight:700">Année ${ui.esc(an)}</div>`;
-    let h = `<div class="ext" style="margin-bottom:6px">${titre}${p.close ? '<span class="tagg" style="margin-left:10px">Année close · chiffres finalisés</span>' : ''}</div>`;
+    let h = `<div class="ext" style="margin-bottom:10px">${titre}${p.close && !/class="exos"/.test(titre) ? '<span class="tagg" style="margin-left:10px">Année close · chiffres finalisés</span>' : ''}</div>`;
     if (p.close) h += `<p class="copie">${p.figee && p.copie ? `Chiffres gardés depuis la lecture du ${ui.esc(ui.dateFr(p.copie))} : ils ne sont plus relus.` : 'Chiffres de l’année close.'} Rien ne se modifie ici ; une erreur se corrige seulement par une rectification avec son motif.</p>`;
 
     // 1. Où en est la location meublée, en un coup d'œil (D55, D61) : argent qui reste vraiment, puis résultat imposable en second.

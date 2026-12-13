@@ -116,15 +116,17 @@ test('copie en cours de relecture : jamais « Aucun rendez-vous » sans agenda r
   assert.doesNotMatch(h, /Aucun rendez-vous/); assert.match(h, /relecture de l’agenda/);
 });
 
-test('choix de l\'année (D54) : années des réglages, la plus récente d\'abord, close marquée ; menu déroulant', async () => {
+test('choix de l\'année (D54, D90) : années des réglages, la plus récente d\'abord, close marquée ; pastilles d\'exercice', async () => {
   const { anneesDe } = await import('../api/_compta_etat.js');
   assert.deepEqual(anneesDe(2025, 2026, { 2025: 'x' }), [{ an: 2026, close: false }, { an: 2025, close: true }]);
   assert.deepEqual(anneesDe(undefined, 2027, {}), [{ an: 2027, close: false }], 'réglage absent : année en cours seule');
   assert.deepEqual(anneesDe(2030, 2027, {}), [{ an: 2027, close: false }]);
   const h = accueil({ id: 'lmnp' }, { ...d, _annees: anneesDe(2025, 2026, { 2025: 1 }), _photo: photoOk }, ui);
-  assert.match(h, /<select class="annee" data-annee/);
-  assert.match(h, /<option value="2026" selected>Année 2026<\/option>/);
-  assert.match(h, /<option value="2025">Année 2025 · close<\/option>/);
+  // D90 : pastilles d'exercice, plus de menu déroulant ; année en cours marquée, année close cochée, année ouverte sélectionnée
+  assert.doesNotMatch(h, /<select/);
+  assert.match(h, /class="exo on" data-an="2026" aria-selected="true"><span class="exo-p"><\/span><b>2026<\/b><span class="exo-e">en cours/);
+  assert.match(h, /class="exo clos" data-an="2025" aria-selected="false"><span class="exo-i">✓<\/span><b>2025<\/b><span class="exo-e">close/);
+  assert.ok(h.indexOf('data-an="2026"') < h.indexOf('data-an="2025"'), 'la plus récente d’abord');
 });
 
 test('année hors de la liste : titre simple, jamais un menu qui montre une autre année', async () => {

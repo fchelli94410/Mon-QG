@@ -147,4 +147,23 @@ select.annee{font:inherit;font-size:22px;font-weight:700;color:#1F2937;backgroun
 .cf-corps{border-top:1px solid #F1F2F4}
 .cf-pli{margin-top:8px}.cf-pli>summary{cursor:pointer;font-size:12.5px;color:#2463CF;font-weight:600}
 .bc-resume .mt{padding:7px 0}.bc-resume .bc-tot{border-top:1.5px solid #D9DCE1}
-.cf-2 .cf-moyen{font-size:19px;white-space:nowrap}
+/* D90 : pastilles d'exercice (remplacent le menu déroulant des années) */
+.exos{display:inline-flex;gap:4px;padding:4px;background:#E9EBEF;border-radius:12px;max-width:100%;overflow-x:auto;scrollbar-width:none}.exos::-webkit-scrollbar{display:none}
+.exo{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;border-radius:9px;padding:7px 12px;white-space:nowrap;flex:none;font:inherit;font-size:14px;color:#4B5563;cursor:pointer}
+.exo b{font-size:15px;font-weight:700}.exo-e{font-size:11.5px;color:#6B7280}
+.exo:hover{background:#F4F5F7}
+.exo.on{background:#fff;color:#111827;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.exo-p{width:7px;height:7px;border-radius:50%;background:#2463CF}
+.exo-i{font-size:11px;color:#2E9E62;font-weight:800}
+.cf-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 12px;margin:6px 0 4px}
+.cf-2>div{min-width:0}
+.cf-2 .cf-moyen{font-size:19px;white-space:nowrap;margin:2px 0 2px}
+.cf-prov .tagg{margin-left:0!important}
+@media (min-width:1000px){.biens{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}}
+/* D90 : « Haut de page » (NN/g : bas à droite, libellé, immobile) ; au-dessus de la barre d'onglets sur téléphone ; en-tête collé en haut */
+.haut{position:fixed;right:16px;bottom:100px;z-index:6;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:20px;padding:9px 14px;background:#1F2937;color:#fff;font:inherit;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.18);cursor:pointer}
+.haut[hidden]{display:none}
+.tel{overflow:clip}
+.top{position:sticky;top:0;z-index:5;background:#F4F5F7}
+@media (max-width:480px){.exo{padding:7px 11px}.exo:not(.on) .exo-e{display:none}}
+@media (min-width:1000px){.haut{bottom:28px;right:auto;left:28px}.top{position:fixed;background:#fff}}

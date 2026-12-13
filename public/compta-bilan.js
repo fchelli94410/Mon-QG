@@ -52,8 +52,10 @@
   const familles = (ui, F) => (liste(F).length ? `<div class="cf-fam">${liste(F).map((f) => `<div class="mt"><div class="s">${ui.esc(f.nom)}</div><div class="amt" style="font-size:13px">${sortie(ui, f.montant)}</div></div>`).join('')}</div>` : '');
   /** DC42 : résultat comptable d'un appartement (api/_compta_etat.js, registre : loyers − charges − amortissements). */
   const comptableDe = (p, nom) => { const x = liste(p && p.biens).find((y) => y && y.nom === nom); return x && nombre(x.resultatComptable) ? x.resultatComptable : null; };
-  const deuxChiffres = (ui, reel, complet, rc) => `<div class="cf-2" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 4px">`
-    + `<div><div class="s">Trésorerie nette</div>${complet ? `<div class="cf-moyen" style="color:${couleur(reel)}">${signe(ui, reel)}</div>` : `<div class="cf-moyen" style="color:#374151">${signe(ui, reel)}${ui.provisoire()}</div>`}</div>`
+  // D90 (Franck 13/12 : « ça dépasse ») : les 2 chiffres tiennent toujours dans la carte : colonnes qui passent l'une sous l'autre
+  // quand la carte est étroite, pastille « provisoire » sous le chiffre (public/compta.css .cf-2)
+  const deuxChiffres = (ui, reel, complet, rc) => `<div class="cf-2">`
+    + `<div><div class="s">Trésorerie nette</div>${complet ? `<div class="cf-moyen" style="color:${couleur(reel)}">${signe(ui, reel)}</div>` : `<div class="cf-moyen" style="color:#374151">${signe(ui, reel)}</div><div class="cf-prov">${ui.provisoire()}</div>`}</div>`
     + `<div><div class="s">Résultat comptable</div>${rc == null ? `<div class="cf-moyen" style="color:${GRIS}">—</div><div class="s">à vérifier</div>` : `<div class="cf-moyen" style="color:${couleur(rc)}">${signe(ui, rc)}</div>`}</div></div>`;
 
   /** Une carte par appartement (remarques 4 et 5 de Franck, 09/12 22 h 04) : en haut les deux chiffres séparés (trésorerie nette,
