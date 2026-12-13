@@ -65,28 +65,41 @@ export function anneesTouchees(cle, decision, an, ancienne) {
 }
 
 /** Années signées parmi `ans` (lecture seule). Lève si la base est illisible ; sans base : [].
- * @param {string} decl @param {number[]} ans @param {((k: string) => Promise<any>) | null} [lireEtat] */
-export async function anneesSignees(decl, ans, lireEtat = null) {
+ * @param {string} decl @param {number[]} ans @param {((k: string) => Promise<any>) | null} [lireEtat] @param {any} [configLmnp] */
+export async function anneesSignees(decl, ans, lireEtat = null, configLmnp = null) {
   const lit = lireEtat || await etatParDefaut();
   const { valeurEtat } = await import('./_etat.js');
+  const lm = decl === 'lmnp' ? (configLmnp || (await import('./_config.js')).LMNP || {}) : null;
   const out = [];
+  let sansBase = false;
   for (const a of [...new Set(ans.map(Number))].sort()) {
-    let s;
-    try { s = await lit(`signature:${decl}:${a}`); } catch (e) { if (e && e.pasBranchee && !lireEtat) return []; throw e; }
-    const sig = valeurEtat(s);
+    const def = lm ? anneeDefinitive(lm, a) : null; // D88 : liasse corrigée du cabinet déposée = année signée (la base n'est pas lue)
+    if (def) { out.push(def); continue; }
+    let s = null;
+    if (!sansBase) { try { s = await lit(`signature:${decl}:${a}`); } catch (e) { if (e && e.pasBranchee && !lireEtat) sansBase = true; else throw e; } }
+    const sig = s ? valeurEtat(s) : null;
     if (sig && sig.empreinte) out.push({ an: a, quand: sig.quand || null, qui: sig.qui || null, empreinte: sig.empreinte });
   }
   return out;
 }
 
+/** D88 (Franck, 09/12/2026, « comme un expert-comptable ») : année close (anneesCloses) dont la liasse corrigée du cabinet est déposée
+ * (plaquettesCorrigees.<an>.fichier, lue) = année signée : verrou V6 sans signature dans Mon QG. null sinon.
+ * @param {any} lm config/lmnp.json @param {number} a */
+export function anneeDefinitive(lm, a) {
+  const pc = ((lm && lm.plaquettesCorrigees) || {})[a], close = ((lm && lm.anneesCloses) || {})[a];
+  if (!close || !pc || !pc.fichier) return null;
+  return { an: Number(a), quand: null, qui: 'liasse corrigée déposée', empreinte: `liasse:${hash(pc.fichier)}`, definitive: true, fichier: String(pc.fichier) };
+}
+
 /** Période verrouillée ? Lève 423 si une année touchée est signée et que le motif manque.
- * @param {{ decl: string, an: number, ans?: number[], motif?: string, lireEtat?: (k: string) => Promise<any> }} o */
-export async function verrouPeriode({ decl, an, ans, motif, lireEtat }) {
+ * @param {{ decl: string, an: number, ans?: number[], motif?: string, lireEtat?: (k: string) => Promise<any>, configLmnp?: any }} o */
+export async function verrouPeriode({ decl, an, ans, motif, lireEtat, configLmnp }) {
   let signes;
-  try { signes = await anneesSignees(decl, ans && ans.length ? [an, ...ans] : [an], lireEtat || null); }
+  try { signes = await anneesSignees(decl, ans && ans.length ? [an, ...ans] : [an], lireEtat || null, configLmnp || null); }
   catch (e) { throw Object.assign(new Error(`Enregistrement refusé : impossible de savoir si ${decl} ${an} est validée (${String((e && e.message) || e).slice(0, 80)}). Réessaie dans quelques minutes.`), { status: 423, lecture: true }); }
   if (!signes.length) return { verrouillee: false };
-  if (!motifValide(motif)) throw Object.assign(new Error(`${MESSAGE_VERROU} (${decl} ${signes.map((x) => x.an).join(', ')}, signée le ${String(signes[0].quand || '').slice(0, 10) || '?'}).`), { status: 423, verrou: true, annees: signes.map((x) => x.an) });
+  if (!motifValide(motif)) throw Object.assign(new Error(`${MESSAGE_VERROU} (${decl} ${signes.map((x) => x.an).join(', ')}, ${/** @type {any} */ (signes[0]).definitive ? 'liasse corrigée déposée' : `signée le ${String(signes[0].quand || '').slice(0, 10) || '?'}`}).`), { status: 423, verrou: true, annees: signes.map((x) => x.an) });
   return { verrouillee: true, decl, an, motif: String(motif).trim(), signes, signature: signes[0] };
 }
 

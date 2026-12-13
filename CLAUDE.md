@@ -15,6 +15,7 @@
 - Une demande est figée et listée avant tout code ; une remarque arrivée pendant le codage va au lot suivant.
 - Les tests des calculs (argent réel, impôts, amortissements) sont écrits avant le code.
 - Un écran à la fois : jamais plusieurs agents en parallèle sur les mêmes fichiers.
+- Relecture par un 2e agent seulement si un calcul ou une donnée change ; pur affichage (texte, mise en page) : pas de relecture, mais tests et recette toujours ; remarques groupées en un seul lot, une seule mise en ligne (décision de Franck du 09/12/2026, D87).
 
 ## Rien n'est deviné (rappel de Franck du 07/12/2026)
 - Règle déjà écrite dans le skill fabrication-appli (section 6) : toute valeur affichée vient d'une source lue (fichier, relevé, mail), jamais d'une déduction entre plusieurs fichiers ou d'une supposition.
@@ -24,7 +25,7 @@
 
 ## Erreurs de méthode à ne plus refaire (décision de Franck du 09/12/2026, docs/DECISIONS.md D72)
 - Un chiffre = une source unique ; chaque écran la réutilise, jamais un nouveau calcul.
-- Test bloquant sur les vrais chiffres : l'appli refait 2025 et `npm test` échoue si un total diffère des comptes Fideliance (un écran de comparaison ne suffit pas). Test à coder.
+- Test bloquant sur les vrais chiffres : l'appli refait 2025 et `npm test` échoue si un total diffère des comptes Fideliance (un écran de comparaison ne suffit pas). Codé le 13/12/2026 : `tests/d72-2025-bloquant.test.js` (D92).
 - Chaque robot prend l'année en paramètre ; un test le fait tourner sur une année close (le robot du pointage ne lisait que l'année en cours, D71).
 - Aucune valeur propre à Franck dans le code (prénom, sociétés, années, biens) : tout dans `config/` ; le test T13 bloque tout nouveau cas.
 - Le test d'écran `tests/navigateur.test.js` tourne en recette avec Chromium et bloque la mise en ligne (aujourd'hui il est sauté sans Chromium ; à installer dans recette.yml).

@@ -16,10 +16,15 @@
     const p = d._photo || {}, b = d.banque || {}, t = d.total || {}, C = ui.COUL;
     const an = p.an || d.annee || '';
     const L = Array.isArray(d._annees) ? d._annees.filter((x) => x && Number.isInteger(x.an)) : [];
-    const titre = L.length > 1 && L.some((x) => String(x.an) === String(an)) // menu déroulant des années (D54, demande de Franck du 09/12 13 h 05)
-      ? `<select class="annee" data-annee aria-label="Choisir l’année">${L.map((x) => `<option value="${x.an}"${String(x.an) === String(an) ? ' selected' : ''}>Année ${x.an}${x.close ? ' · close' : ''}</option>`).join('')}</select>`
+    // D90 (Franck, 13/12/2026 : « faire mieux pour passer d'une année à une autre … pas comme ça ») : plus de menu déroulant ; une
+    // rangée de pastilles d'exercice comme Pennylane / Qonto (sélecteur de période segmenté) : année en cours marquée « en cours »,
+    // années closes « close » avec une coche, l'année ouverte à l'écran pleine. Un toucher ouvre l'année (D54, même adresse ?an=).
+    const anneeCourante = (L.find((x) => !x.close) || {}).an;
+    const titre = L.length > 1 && L.some((x) => String(x.an) === String(an))
+      ? `<div class="exos" role="tablist" aria-label="Exercices">${L.map((x) => { const sel = String(x.an) === String(an);
+        return `<button type="button" role="tab" class="exo${sel ? ' on' : ''}${x.close ? ' clos' : ''}" data-an="${x.an}" aria-selected="${sel}">${x.close ? '<span class="exo-i">✓</span>' : x.an === anneeCourante ? '<span class="exo-p"></span>' : ''}<b>${x.an}</b><span class="exo-e">${x.close ? 'close' : x.an === anneeCourante ? 'en cours' : ''}</span></button>`; }).join('')}</div>`
       : `<div class="t" style="font-size:22px;font-weight:700">Année ${ui.esc(an)}</div>`;
-    let h = `<div class="ext" style="margin-bottom:6px">${titre}${p.close ? '<span class="tagg" style="margin-left:10px">Année close · chiffres finalisés</span>' : ''}</div>`;
+    let h = `<div class="ext" style="margin-bottom:10px">${titre}${p.close && !/class="exos"/.test(titre) ? '<span class="tagg" style="margin-left:10px">Année close · chiffres finalisés</span>' : ''}</div>`;
     if (p.close) h += `<p class="copie">${p.figee && p.copie ? `Chiffres gardés depuis la lecture du ${ui.esc(ui.dateFr(p.copie))} : ils ne sont plus relus.` : 'Chiffres de l’année close.'} Rien ne se modifie ici ; une erreur se corrige seulement par une rectification avec son motif.</p>`;
 
     // 1. Où en est la location meublée, en un coup d'œil (D55, D61) : argent qui reste vraiment, puis résultat imposable en second.
@@ -27,24 +32,22 @@
     if (Array.isArray(p.biens) && p.biens.length) {
       // D61 (demande de Franck du 09/12) : le chiffre principal est l'argent qui reste vraiment (prêts compris, api/_compta_cashflow.js) ;
       // le résultat imposable passe en second, sur une ligne discrète. Incomplet = dit, avec la somme de ce qui est lu.
-      const cf = p.cashflow, F = p.fiscal || {};
-      const sg = (c) => `${c >= 0 ? '+' : '−'}${eurC(ui, Math.abs(c))}`;
-      let tot = '<div class="s">Ce que la location meublée rapporte vraiment</div>';
-      if (cf && cf.total && typeof cf.total.reste === 'number') {
-        const T = cf.total, M = Number(cf.dernierMoisClos) || 0;
-        const per = !M ? `aucun mois fini en ${ui.esc(an)}` : M === 12 ? `année ${ui.esc(an)} entière` : `de janvier à fin ${ui.MOIS[M - 1]} ${ui.esc(an)}`;
-        // D79 : chiffre lu toujours montré ; pas encore définitif = couleur sombre + pastille « provisoire », manques repliés
-        tot += T.complet && M ? `<div class="cf-gros" style="color:${T.reste >= 0 ? '#2E9E62' : '#B3442B'}">${sg(T.reste)}</div>`
-          : M ? `<div class="cf-gros" style="color:#374151">${sg(T.reste)}${ui.provisoire()}</div>` : '<div class="cf-gros" style="color:#9CA3AF">—</div>';
-        tot += `<div class="s">${per} · loyers − dépenses − mensualités de prêt − impôts</div>`;
-        // Lot D66 (C2) puis D79 : ce qui manque, replié (« N points à compléter ») ; année complète : rien
-        if (!(T.complet && M) && Array.isArray(cf.alertes)) tot += ui.aCompleter(cf.alertes);
-      } else tot += `<div class="cf-gros" style="color:#9CA3AF">—</div>${ui.aCompleter([{ texte: 'Calcul à relancer', detail: p.cashflowErreur ? String(p.cashflowErreur) : 'calcul non reçu' }])}`;
-      // Lot D66 (A3) : année close = résultat fiscal DÉFINITIF lu dans la liasse corrigée du cabinet (source repliée) ; sinon le registre.
+      const cf = p.cashflow;
+      const sg = (c) => `${c > 0 ? '+' : c < 0 ? '−' : ''}${eurC(ui, Math.abs(c))}`; // relecture (F9) : 0 sans signe
+      const mt = (lib, val, style) => `<div class="mt"><div class="s">${lib}</div><div class="amt"${style ? ` style="${style}"` : ''}>${val}</div></div>`;
+      // DC40 / DC42 (Franck, 09/12/2026 20 h 15-20 h 18) et remarque 1 (22 h 04, blocs de même taille) : la trésorerie nette (même
+      // fonction phare que Résultats, api/_compta_cashflow.js) et le résultat comptable côte à côte (public/compta-bilan.js › duo).
       const FD = p.close && p.fiscalDefinitif && typeof p.fiscalDefinitif.resultat === 'number' ? p.fiscalDefinitif : null;
-      tot += FD ? `<div class="s cf-fiscal">Résultat fiscal définitif (liasse corrigée) : ${sg(FD.resultat)}${FD.source ? `<details class="cf-det"><summary>détail</summary><div class="s">${ui.esc(FD.source)}</div></details>` : ''}</div>`
-        : `<div class="s cf-fiscal">Résultat imposable (registre) : ${typeof F.imposable === 'number' ? sg(F.imposable) : '— (calcul du moteur non reçu)'}</div>`;
-      h += `<div class="card pad">${tot}</div>`;
+      if (racine.ComptaVues.duo) h += racine.ComptaVues.duo(ui, p, cf, an);
+      // DC40 : année close, bilan très synthétique sous les 2 cases (cases lues de la liasse corrigée et de la déclaration corrective).
+      if (FD) {
+        const D = FD.deficits;
+        h += ui.H(`Bilan ${ui.esc(an)}`, 'liasse corrigée') + '<div class="card">'
+          + `<div class="pad" style="padding-bottom:4px">${mt('<b>Résultat fiscal définitif</b>', sg(FD.resultat))}`
+          + mt(`Amortissements reportés, total (art. 39 C)${typeof FD.amortReportes === 'number' ? ` · dont ${ui.esc(an)} : ${eurC(ui, FD.amortReportes)}` : ''}`, typeof FD.amortReportesCumul === 'number' ? eurC(ui, FD.amortReportesCumul) : '— (à vérifier)')
+          + mt(`Déficits reportables${D && Array.isArray(D.parAnnee) ? ` (${D.parAnnee.map((x) => `${ui.esc(x.an)} : ${eurC(ui, x.montant)}`).join(' · ')})` : ''}`, D && typeof D.total === 'number' ? eurC(ui, D.total) : '— (à vérifier)')
+          + '</div>' + ui.row(C.bleu[0], C.bleu[1], 'doc', 'Documents de l’année', 'liasse, bilan, déclaration · onglet Bilan comptable', ' data-onglet="4"') + '</div>';
+      }
       // Un seul lien vers le détail par appartement (D59, Franck 13 h 55 : « juste un lien pour aller voir dans Résultats »).
       h += `<div class="card">${ui.row(C.vert[0], C.vert[1], 'home', 'Voir le détail par appartement', `${p.biens.length} appartement${p.biens.length > 1 ? 's' : ''} · onglet Résultats`, ' data-onglet="1"')}</div>`;
       const nsl = Array.isArray(p.sourcesNonLues) ? p.sourcesNonLues.length : 0;
@@ -63,8 +66,11 @@
     const lignes = [];
     if (ok != null && manque != null) {
       const intr = nb(t.introuvable) || 0, av = nb(t.a_verifier) || 0; // lus tels quels dans etat_lmnp (année close : les manquants y deviennent introuvables)
-      const det = [av ? `${av} à vérifier` : '', intr ? `${intr} introuvable${intr > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
-      lignes.push(`<div class="pad"><div class="t">${ok} papiers reçus · ${manque} manquant${manque > 1 ? 's' : ''} à ce jour</div>${det ? `<div class="s">${det}</div>` : ''}<div class="sbar" style="margin-top:8px"><span style="flex:${ok};background:#2E9E62"></span><span style="flex:${av};background:#6B7280"></span><span style="flex:${manque + intr};background:#E3A33B"></span></div></div>`);
+      // Remarque 2 de Franck (09/12 22 h 04) : 0 manquant = barre pleine. Les papiers « à vérifier » sont reçus (vert clair) ; année
+      // close : les introuvables ne sont plus demandés (anneesCloses), ils sortent de la barre et sont dits à part.
+      const ouverts = manque + (p.close ? 0 : intr);
+      const det = [av ? `${av} à vérifier` : '', intr ? `${intr} introuvable${intr > 1 ? 's' : ''}${p.close ? ', plus demandés (année close)' : ''}` : ''].filter(Boolean).join(' · ');
+      lignes.push(`<div class="pad"><div class="t">${ok} papiers reçus · ${manque} manquant${manque > 1 ? 's' : ''} à ce jour</div>${det ? `<div class="s">${det}</div>` : ''}<div class="sbar" style="margin-top:8px"><span style="flex:${ok};background:#2E9E62"></span><span style="flex:${av};background:#9BD4B4"></span><span style="flex:${ouverts};background:#E3A33B"></span></div></div>`);
     }
     if (cm) lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', `Relevés manquants sur ${pl(cm, 'compte', 'comptes')}`, 'à déposer', ' data-onglet="2"'));
     if (aj) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `${pl(aj, 'dépense à justifier', 'dépenses à justifier')}`, 'lignes du relevé sans papier', ' data-onglet="2"'));

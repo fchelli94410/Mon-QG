@@ -379,3 +379,28 @@ test('D84 : intérêts de l’année lus dans le tableau de la banque, part du b
   assert.equal(sans.biens[0].prets[0].interetsTableau.complet, false);
   assert.equal(sans.biens[0].prets[0].interetsTableau.manquants.length, 6);
 });
+
+// DC41 (Franck, 09/12/2026 20 h 16 : « je veux tous les détails des grandes familles de dépenses ») : dépenses par famille =
+// colonne « Catégorie » du registre telle qu'écrite ; achats à amortir à part ; la somme des familles = les dépenses, toujours.
+test('DC41 : dépenses par famille (catégorie du registre), par appartement et au total ; somme = dépenses', () => {
+  const biens = [
+    { nom: 'A', lignesRecettes: [R('2025-01-10', 100000)], lignesCharges: [C('2025-01-05', 20000, 242, 'Charge', 'Ménage'), C('2025-03-05', 5000, 242, 'Charge', 'Ménage'),
+      C('2025-02-01', 30000, 244, 'Charge', 'Impôts', 'Taxe foncière'), C('2025-04-01', 7000, 294, 'Charge', 'Intérêts'), C('2025-05-01', 4000, 242, 'Charge', '  Énergie '),
+      C('2025-06-01', 9999, 242, 'Perso', 'Ménage'), C('2025', 1500, 242, 'Charge', 'Copropriété')] },
+    { nom: 'B', lignesRecettes: [], lignesCharges: [C('2025-02-02', 3000, 242, 'Charge', 'Énergie'), C('2025-02-03', 200, 242, 'Charge', '')] }];
+  const acq = [{ bien: 'A', date: '2025-07-01', montant: 117755 }];
+  const r = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, acquisitions: acq, pointage: { lignes: [] }, config: [{ nomCourt: 'A', prets: [PRET] }, { nomCourt: 'B', prets: [] }], close: true });
+  const a = r.biens[0], b = r.biens[1];
+  assert.deepEqual(a.familles, [{ nom: 'Achats à amortir', montant: 117755 }, { nom: 'Ménage', montant: 25000 }, { nom: 'Énergie', montant: 4000 }, { nom: 'Copropriété', montant: 1500 }]);
+  assert.deepEqual(b.familles, [{ nom: 'Énergie', montant: 3000 }, { nom: 'Divers', montant: 200 }]);
+  for (const x of [a, b]) assert.equal(x.familles.reduce((s, f) => s + f.montant, 0), x.depenses);
+  assert.deepEqual(r.total.familles, [{ nom: 'Achats à amortir', montant: 117755 }, { nom: 'Ménage', montant: 25000 }, { nom: 'Énergie', montant: 7000 }, { nom: 'Copropriété', montant: 1500 }, { nom: 'Divers', montant: 200 }]);
+  assert.equal(r.total.familles.reduce((s, f) => s + f.montant, 0), r.total.depenses);
+});
+
+test('DC41 : année ouverte, familles limitées aux mois finis (comme les dépenses) ; lignes sans mois exclues tant que l’année n’est pas close', () => {
+  const biens = [{ nom: 'A', lignesRecettes: [R('2026-01-10', 1000)], lignesCharges: [C('2026-01-05', 100, 242, 'Charge', 'Ménage'), C('2026-03-05', 900, 242, 'Charge', 'Ménage'), C('2026', 50, 242, 'Charge', 'Copropriété')] }];
+  const r = cashflowLMNP({ an: 2026, aujourdhui: '2026-03-02', biens, pointage: { lignes: [] }, config: [{ nomCourt: 'A', prets: [] }] });
+  assert.deepEqual(r.biens[0].familles, [{ nom: 'Ménage', montant: 100 }]);
+  assert.equal(r.biens[0].depenses, 100);
+});

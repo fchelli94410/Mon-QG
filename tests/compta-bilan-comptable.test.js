@@ -183,12 +183,13 @@ test('M5 : récapitulatif rangé mais pas lu (avec ou sans appartement dit) ; po
   }
 });
 
-test('M6 : autre année que l’année en cours : la note « ces pages s’ouvrent sur l’année en cours » reste visible', () => {
+test('M6 : autre année non définitive : la note « ces pages s’ouvrent sur l’année en cours » reste ; année définitive : retirée (remarque 8)', () => {
   const d = documentsBilan(AN, { anEnCours: AN + 1 });
   assert.match(d.noteAnnee, new RegExp(`s’ouvrent sur l’année en cours \\(${AN + 1}\\) : choisis ${AN}`));
   assert.equal(documentsBilan(AN, { anEnCours: AN }).noteAnnee, undefined);
   const h = vue({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: { an: AN, etapes: [], documents: d } }, ui);
   assert.match(h, /s’ouvrent sur l’année en cours/);
+  assert.equal(documentsBilan(AN, { anEnCours: AN + 1, definitif: true }).noteAnnee, undefined);
 });
 
 test('D66 : pièces de l’année (liens, statut), FEC plus dit « pas encore édité », comparaison résumée et détail replié', async () => {
