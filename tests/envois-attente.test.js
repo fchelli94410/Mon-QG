@@ -54,7 +54,7 @@ test('REL8 : 20 mails envoyés → attente si sûr (10, dont R4), question rang 
     assert.equal(qs.length, 5, 'une question par mail douteux');
     for (const q of qs) {
       assert.equal(rangFile(q, '2026-12-08'), 2, 'rang 2 de la file (§ 4.5)');
-      assert.match(q.texte, /^Tu attends une réponse de .+ pour « .+ » \?$/);
+      assert.match(q.texte, /^Ton mail du 07\/12 à .+, “.+” : tu attends sa réponse \?$/); // C113 (règle 8)
       assert.ok(q.texte.split(/\s+/).length <= 20, '20 mots au plus');
     }
     // 2e passage avec les mêmes mails (tri relancé) : 0 doublon

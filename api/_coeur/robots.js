@@ -10,6 +10,7 @@ import { baseActive } from './base.js';
 import { reponseFerme } from './regles.js';
 import { jourParis } from './dates.js';
 import { RE_MESSAGERIE_PUBLIQUE } from '../_config.js';
+import { ajuster } from './questionsForme.js';
 
 let baseImposee = null; // tests : base en mémoire
 export const brancherBase = (b) => { baseImposee = b; };
@@ -159,15 +160,26 @@ export async function attenteDepuisEnvoi(m, x) {
 
 // REL8 (G38, spec § 4.5 rang 2) : mail envoyé dont l'IA ne sait pas s'il attend une réponse → une question Oui/Non, posée une
 // seule fois par mail (clé du mail). Oui = l'attente est créée (action creer_relance du cœur) ; Non = rien n'est suivi.
+// 13/12 (C113, règle 8, ECR10) : « Ton mail du JJ/MM à X, “objet” : tu attends sa réponse ? » (jour d'envoi en heure de Paris),
+// Oui = « je la suis et je te prépare une relance dans 5 jours ouvrés », Non = « je laisse tomber » (libellés du contexte, ctx.oui / ctx.non).
+export const OUI_ATTENTE_ENVOI = 'je la suis et je te prépare une relance dans 5 jours ouvrés';
+export const NON_ATTENTE_ENVOI = 'je laisse tomber';
+/** @param {string} envoye sentDateTime @param {string} qui @param {string} objet */
+export function texteAttenteEnvoi(envoye, qui, objet) {
+  const t = new Date(envoye || '');
+  const le = isNaN(t.getTime()) ? '' : ` du ${jj(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(t))}`;
+  return ajuster(([x, o]) => `Ton mail${le} à ${x}, “${o}” : tu attends sa réponse ?`, [qui, objet]);
+}
 export async function questionAttenteEnvoi(m, x) {
   const d = donneesEnvoi(m, x);
   const dest = ((m.toRecipients || [])[0] || {}).emailAddress || {};
   const qui = court(x.contact || dest.name || dest.address || 'ton contact', 30);
+  const texte = texteAttenteEnvoi(m.sentDateTime, qui, court(m.subject || d.objet, 60));
   const { question } = await c().poserQuestion({
     cle: `envoi-attente:${m.internetMessageId || m.id}`,
-    texte: `Tu attends une réponse de ${qui} pour « ${court(d.objet, 50)} » ?`,
+    texte,
     action: { type: 'creer_relance', donnees: d },
-    contexte: { titre: court(d.objet), sous: `Ton mail à ${qui} : tu attends une réponse ?`, qui: `toi (à ${qui})`, objet: m.subject || null, quand: m.sentDateTime || null, mail_id: m.internetMessageId || m.id || null, fil: m.conversationId || null }
+    contexte: { titre: court(d.objet), sous: texte, oui: OUI_ATTENTE_ENVOI, non: NON_ATTENTE_ENVOI, qui: `toi (à ${qui})`, objet: m.subject || null, quand: m.sentDateTime || null, mail_id: m.internetMessageId || m.id || null, fil: m.conversationId || null }
   });
   return question;
 }

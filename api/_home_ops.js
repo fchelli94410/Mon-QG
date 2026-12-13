@@ -14,15 +14,18 @@
 // vue-jour-lecture, mesures-nuit (09/12, MES2 T6, C93) : vue « jour » en lecture pure pour le robot d'écran de nuit (robots/t6.mjs :
 //   ni synchro, ni tri ni planifier des questions), puis dépôt de sa mesure T6 (comptes seulement) dans les compteurs de la nuit. Sans OneDrive.
 // lmnp-pointage-sources, lmnp-pointage-depot : pointage bancaire LMNP (robot GitHub) : sources à pointer, puis dépôt du résultat.
+// notif-atraiter (13/12, C112, règle 4) : avis d'Outlook « mail mis dans À traiter » (/api/notif-atraiter) : PAS de jeton GitHub,
+//   mais la signature de l'abonnement (clientState), comme /api/notif ; tâche créée en moins d'une minute (api/_atraiter.js).
 import { send as sendLib } from './_lib.js';
 
-export const OPS_ROBOTS = ['pieces', 'pieces-lent-liste', 'pieces-lent-url', 'pieces-lent-fiche', 'empreintes', 'pieces-taux', 'pieces-controle', 'export-mensuel', 'lmnp-pointage-sources', 'lmnp-pointage-depot', 'pieces-fiche', 'pieces-retirer', 'tri-secours-liste', 'tri-secours-depot', 'vue-jour-lecture', 'mesures-nuit'];
+export const OPS_ROBOTS = ['pieces', 'pieces-lent-liste', 'pieces-lent-url', 'pieces-lent-fiche', 'empreintes', 'pieces-taux', 'pieces-controle', 'export-mensuel', 'lmnp-pointage-sources', 'lmnp-pointage-depot', 'pieces-fiche', 'pieces-retirer', 'tri-secours-liste', 'tri-secours-depot', 'vue-jour-lecture', 'mesures-nuit', 'notif-atraiter'];
 
 /**
  * @param {string} op @param {any} req @param {any} res
- * @param {{ send?: any, vientDeGithub?: (req: any) => Promise<boolean>, jetonServeur?: (portee: string) => Promise<any>, pieces?: any, lmnp?: any, triSecours?: any, lireVue?: any, noterT6?: any }} [d]
+ * @param {{ send?: any, vientDeGithub?: (req: any) => Promise<boolean>, jetonServeur?: (portee: string) => Promise<any>, pieces?: any, lmnp?: any, triSecours?: any, lireVue?: any, noterT6?: any, notifATraiter?: any }} [d]
  */
 export async function opRobot(op, req, res, d = {}) {
+  if (op === 'notif-atraiter') return (d.notifATraiter || (await import('./_atraiter.js')).opNotifATraiter)(req, res); // signé par clientState, pas par GitHub
   const debutRequete = Date.now(); // M3 (07/12) : début de la requête, budget de lecture des échéanciers
   const send = d.send || sendLib;
   const vientDeGithub = d.vientDeGithub || (await import('./_direct.js')).vientDeGithub;

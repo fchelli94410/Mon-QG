@@ -138,6 +138,10 @@
       "destination": "/api/home?op=notif-envoyes"
     },
     {
+      "source": "/api/notif-atraiter",
+      "destination": "/api/home?op=notif-atraiter"
+    },
+    {
       "source": "/api/notif",
       "destination": "/api/home?op=notif"
     },

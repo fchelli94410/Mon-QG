@@ -15,17 +15,24 @@ export const clientState = () => crypto.createHash('sha256').update('mon-qg-noti
 const NOTIF_URL = () => (process.env.MONQG_URL || 'https://mon-qg.vercel.app') + '/api/notif';
 // 17/11 : 2e abonnement sur les mails ENVOYÉS (un mail envoyé à un contact est rattaché à sa fiche et coche sa tâche dès l'envoi)
 const NOTIF_ENV_URL = () => (process.env.MONQG_URL || 'https://mon-qg.vercel.app') + '/api/notif-envoyes';
+// 13/12 (C112, règle 4) : 3e abonnement sur le dossier « À traiter » (identifiant fixe noté par le tri, dossierStable) : un mail
+// que Franck y met devient une tâche en moins d'une minute (api/_atraiter.js). Adresse à part : un abonnement par adresse.
+const NOTIF_AT_URL = () => (process.env.MONQG_URL || 'https://mon-qg.vercel.app') + '/api/notif-atraiter';
 
-async function unAbonnement(at, etat, { url, resource, kId, kFin }) {
+async function unAbonnement(at, etat, { url, resource, kId, kFin, kRes = '' }) {
   const dans = (h) => new Date(Date.now() + h * 3600 * 1000).toISOString();
   const h = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' };
+  // dossier suivi changé (« À traiter » recréé) : les anciens abonnements de cette adresse sont tous effacés (boucle des doublons), un nouveau est créé
+  const perime = !!(kRes && etat[kRes] && etat[kRes] !== resource);
+  if (perime) { delete etat[kId]; delete etat[kFin]; }
   // un seul abonnement par adresse : on supprime les doublons (sinon Outlook prévient plusieurs fois pour le même mail)
   try {
     const l = await (await fetch(`${G}/subscriptions`, { headers: h })).json();
     const miens = (l.value || []).filter((x) => x.notificationUrl === url)
       .sort((x, y) => (x.id === etat[kId] ? -1 : y.id === etat[kId] ? 1 : String(y.expirationDateTime).localeCompare(String(x.expirationDateTime))));
-    if (miens.length) { etat[kId] = miens[0].id; etat[kFin] = miens[0].expirationDateTime; }
-    for (const x of miens.slice(1)) await fetch(`${G}/subscriptions/${x.id}`, { method: 'DELETE', headers: h });
+    if (miens.length && !perime) { etat[kId] = miens[0].id; etat[kFin] = miens[0].expirationDateTime; }
+    for (const x of miens.slice(perime ? 0 : 1)) await fetch(`${G}/subscriptions/${x.id}`, { method: 'DELETE', headers: h });
+    if (kRes) etat[kRes] = resource;
   } catch (e) { console.warn('abonnements', e.message); }
   if (etat[kId] && etat[kFin] && new Date(etat[kFin]).getTime() - Date.now() > 24 * 3600 * 1000) return 'ok';
   if (etat[kId]) {
@@ -37,13 +44,17 @@ async function unAbonnement(at, etat, { url, resource, kId, kFin }) {
   }) });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) { console.warn('abonnement outlook', resource, r.status, d.error && d.error.message); return 'raté ' + r.status; }
-  etat[kId] = d.id; etat[kFin] = d.expirationDateTime;
+  etat[kId] = d.id; etat[kFin] = d.expirationDateTime; if (kRes) etat[kRes] = resource;
   return 'créé';
 }
 export async function garderAbonnement(at, etat) {
   const recus = await unAbonnement(at, etat, { url: NOTIF_URL(), resource: "me/mailFolders('inbox')/messages", kId: 'subId', kFin: 'subFin' });
   const envoyes = await unAbonnement(at, etat, { url: NOTIF_ENV_URL(), resource: "me/mailFolders('sentitems')/messages", kId: 'subEnvId', kFin: 'subEnvFin' }).catch((e) => 'raté ' + e.message);
-  return envoyes === 'ok' || envoyes === 'renouvelé' || envoyes === 'créé' ? recus : recus + ' (envoyés : ' + envoyes + ')';
+  // « À traiter » : seulement si le tri connaît déjà le dossier ; un abonnement raté ne casse rien (l'étape « drapeaux » reste le filet)
+  const idAT = (etat.dossiers || {})['À traiter'];
+  const aTraiter = idAT ? await unAbonnement(at, etat, { url: NOTIF_AT_URL(), resource: `me/mailFolders('${idAT}')/messages`, kId: 'subATId', kFin: 'subATFin', kRes: 'subATRes' }).catch((e) => 'raté ' + e.message) : 'ok';
+  const bon = (x) => x === 'ok' || x === 'renouvelé' || x === 'créé';
+  return recus + (bon(envoyes) ? '' : ' (envoyés : ' + envoyes + ')') + (bon(aTraiter) ? '' : ' (à traiter : ' + aTraiter + ')');
 }
 
 // ---------- Réveiller Claude sur GitHub ----------

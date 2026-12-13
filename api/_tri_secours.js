@@ -105,7 +105,7 @@ export const sansDejaLus = (liste, lus) => (lus.size ? liste.filter((m) => !lus.
  * (sauf o.sansPause, relecture des « à vérifier » à budget court : délai ou budget épuisé n'écrit jamais de pause).
  * @returns {Promise<{ out: any[], model: string } | { out: null, raison: string }>}
  */
-async function essayerGemini(aLire, o, base, maintenant) {
+export async function essayerGemini(aLire, o, base, maintenant) {
   const st = await base.etats('tri-ia:').catch(() => ({}));
   const ia = { morts: {}, ...(st.etat || {}) };
   const cle = (o.cle ?? process.env.GEMINI_API_KEY ?? '').trim();

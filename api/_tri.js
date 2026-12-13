@@ -16,6 +16,7 @@ import { txt, mailsAValider, nouvelleLigneMail, refMail, drapeauTermine, lignesD
 // 04/12 (bonne pratique 3.4) : connexion et dossiers Outlook dans _tri_boite.js, suivi des envois dans _tri_envois.js ; mêmes exports qu'avant.
 export { TRI_NOM, ligneEtat, ecrireEtat, garderConnexion, COPIE_ARCHIVE_DEPUIS, jetonMail, REGLE_OUTLOOK, corpsRegleOutlook, inventaireDossiers, regrouperTout, jetonServeur, oublierJetons, entretienListe, drapeauTermine, lignesDesMails, dejaRepondus, reponsePour };
 import { garderAbonnement } from './_direct.js';
+import { tachesATraiter } from './_atraiter.js'; // 13/12 (C112, règle 4) : tâche de « À traiter » = action concrète lue dans le mail
 import { tacheDuMail, cocherTachesRepondues, liensVersTexte, mailsAvecTache, expediteurPersonne } from './_mailtache.js';
 import { rdvDuSite, rdvValide, poserRdv } from './_rdvmail.js';
 import { openRelances, creerRelance } from './_relances.js';
@@ -531,12 +532,9 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   if (!nuit) await etape('drapeaux', 14000, async () => {
     const idT = ids[A_TRAITER] || (ids[A_TRAITER] = await dossierStable(j.at, A_TRAITER, MEMO).catch(() => null));
     if (!idT) return;
-    const l = (await gget(j.at, `/me/mailFolders/${idT}/messages?$select=id,subject,from,receivedDateTime,flag,categories,webLink&$orderby=receivedDateTime desc&$top=50`).catch((e) => { console.warn('à traiter', e.message); return { value: [] }; })).value || [];
-    for (const m of l.filter((x) => !(x.flag && x.flag.flagStatus === 'complete') && !(x.categories || []).includes('Tâche Mon QG')).slice(0, 10)) {
-      if (!(await tacheDuMail(m, null).then(() => true, (e) => { console.warn('tâche du mail à traiter', e.message); return false; }))) continue;
-      await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + j.at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' },
-        body: JSON.stringify({ flag: { flagStatus: 'flagged' }, categories: [...new Set([...(m.categories || []), 'Tâche Mon QG'])] }) }).catch(() => {});
-    }
+    const l = (await gget(j.at, `/me/mailFolders/${idT}/messages?$select=id,subject,from,receivedDateTime,flag,categories,webLink,bodyPreview&$orderby=receivedDateTime desc&$top=50`).catch((e) => { console.warn('à traiter', e.message); return { value: [] }; })).value || [];
+    // 13/12 (C112) : titre = l'action concrète lue par Gemini (gratuit), date limite comprise ; lecteur muet = ancien titre, jamais de retard
+    await tachesATraiter(j.at, l, { gget, budgetMs: Math.min(8000, 38000 - (Date.now() - debut)) });
   });
   // J'attends tout seul (avant de ranger : les réponses sont encore dans la boîte de réception)
   let att = { ajoutees: 0, recues: 0 };
