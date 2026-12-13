@@ -5,6 +5,7 @@
 // Rien n'est supprimé : une réunion range l'une des deux lignes et garde son texte dans l'autre (historique).
 
 import { PRENOM } from '../_config.js';
+import { demanderGemini } from '../_gemini.js';
 export const CERTITUDE_MIN = 90;
 // Le juge a-t-il donné un avis ? « doute » SANS certitude = l'IA n'a pas répondu (panne, quota, pas de clé) : pas d'avis.
 // Lu à la création (index.js) comme au passage du soir (regroupement.js) : sans avis, jamais de question (C85).
@@ -38,23 +39,8 @@ export async function jugerDoublon(a, b, { genre = 'tache', ia = appelIA } = {})
 export async function appelIA(texte, { maxTokens = 200 } = {}) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) return null;
-  const modeles = [...new Set([process.env.GEMINI_TEXT_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'].filter(Boolean))];
-  for (const model of modeles) {
-    try {
-      const r = await Promise.race([
-        fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-          method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: texte }] }], generationConfig: { temperature: 0, maxOutputTokens: maxTokens, responseMimeType: 'application/json' } })
-        }),
-        new Promise((ok) => setTimeout(() => ok(null), 6000))
-      ]);
-      if (!r || !r.ok) continue;
-      const d = await r.json();
-      const t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');
-      return JSON.parse(t.replace(/^```(json)?|```$/g, '').trim());
-    } catch (e) { console.warn('juge', model, e.message); }
-  }
-  return null;
+  // C117 : appel partagé (modèles en 404 écartés, pause après 429 partout) ; même consigne, même repli (null)
+  return demanderGemini(texte, { maxTokens, prefere: [process.env.GEMINI_TEXT_MODEL], delaiMs: 6000, budgetMs: 12000, nom: 'juge' });
 }
 
 // 03/12 (Franck) : chaque tâche ou attente rattachée à son dossier. L'IA choisit parmi les dossiers ouverts ;

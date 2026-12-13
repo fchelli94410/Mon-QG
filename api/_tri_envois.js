@@ -1,11 +1,12 @@
 // Suivi des mails envoyés et lignes « Mail » du Journal (04/12 : sorti de api/_tri.js, trop gros, bonne pratique 3.4).
-// MOI, nomDe et withTimeout viennent de _tri.js : boucle d'import sans risque (servis seulement dans les fonctions).
+// MOI et nomDe viennent de _tri.js : boucle d'import sans risque (servis seulement dans les fonctions).
 import { notion, withRetry } from './_lib.js';
-import { MOI, nomDe, withTimeout } from './_tri.js';
+import { MOI, nomDe } from './_tri.js';
 import { G, gget, journalDs, morceaux, jetonServeur } from './_tri_boite.js';
 import { openRelances, creerRelance, projetsListe, sansAcc, relanceProps, isDay } from './_relances.js';
 import { coeurActif, certitudeReponse, questionReponse, attenteDepuisEnvoi, questionAttenteEnvoi, lierNotion, lireAvantFermer, accusesLus } from './_coeur/robots.js';
 import { suivreMailsDossiers, suivreEnvoisDossiers } from './_dossiers.js';
+import { demanderGemini, json } from './_gemini.js';
 import { PRENOM, NOM_COMPLET, MOTS_UTILISATEUR_PLIES, RE_NOM, MESSAGERIES_PUBLIQUES } from './_config.js';
 
 // ---------- Lignes « Mail » du Journal ----------
@@ -104,21 +105,8 @@ async function classerEnvois(mails, dossiers) {
   const dest = (m) => (m.toRecipients || []).map((r) => (r.emailAddress || {}).name || (r.emailAddress || {}).address).filter(Boolean).join(', ');
   const liste = mails.map((m) => `- id=${m.k} | à : ${dest(m)} | objet : ${m.subject || ''} | début : ${String(m.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 300)}`).join('\n');
   const consigne = CONSIGNE_ENVOI.replace('{DOSSIERS}', dossiers.map((d) => d.title).join(' ; ').slice(0, 2500) || '(aucun)');
-  for (const model of [...new Set([process.env.GEMINI_TEXT_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3.8-flash'].filter(Boolean))]) {
-    try {
-      const r = await withTimeout(fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: consigne + '\n\nMails envoyés :\n' + liste }] }], generationConfig: { temperature: 0, maxOutputTokens: 1500, responseMimeType: 'application/json' } })
-      }), 12000);
-      if (!r || !r.ok) continue;
-      const d = await r.json();
-      const t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');
-      const out = JSON.parse(t.replace(/^```(json)?|```$/g, '').trim());
-      if (Array.isArray(out)) return out;
-    } catch (e) { console.warn('envois gemini', model, e.message); }
-  }
-  return null;
+  // C117 : appel partagé (modèles en 404 écartés, pause après 429 partout) ; même consigne, même repli (null)
+  return demanderGemini(consigne + '\n\nMails envoyés :\n' + liste, { maxTokens: 1500, prefere: [process.env.GEMINI_TEXT_MODEL], delaiMs: 12000, budgetMs: 36000, lire: (t) => { const out = json(t); return Array.isArray(out) ? out : undefined; }, nom: 'envois gemini' });
 }
 // REL8 (G38) : sûr → l'attente est créée seule ; doute (sur=false) → une question Oui/Non (rang 2) ; pas d'attente → rien.
 // « sur » absent (ancienne réponse) = sûr, comme avant (G38 : fonctionnement actuel gardé).

@@ -4,6 +4,7 @@
 // Si l'IA ne répond pas, la ligne reste comptée et affichée comme avant (jamais un mail caché par erreur de connexion).
 
 import { PRENOM, NOM_COMPLET, PROFIL } from './_config.js';
+import { demanderGemini, json } from './_gemini.js';
 const CACHE = new Map(); // clé = conversation + date du dernier mail -> { phrase, afaire }
 const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
 
@@ -23,21 +24,8 @@ async function demander(liste) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key || !liste.length) return null;
   const txt = liste.map((g) => `- id=${g.k} | de : ${g.de} | objet : ${g.sujet}${g.ecritLe ? ` | ${PRENOM} a déjà écrit dans cette conversation le ` + g.ecritLe.slice(0, 16).replace('T', ' ') : ''}${g.drapeau ? ' | drapeau posé' : ''}\n  ${g.mails.map((m) => '[' + m.recu.slice(0, 16).replace('T', ' ') + '] ' + m.texte).join('\n  ')}`).join('\n');
-  for (const model of [process.env.GEMINI_RESUME_MODEL, 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3.8-flash'].filter(Boolean)) {
-    try {
-      const r = await withTimeout(fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: CONSIGNE + '\n\nConversations :\n' + txt }] }], generationConfig: { temperature: 0, maxOutputTokens: 1500, responseMimeType: 'application/json' } })
-      }), 6000);
-      if (!r || !r.ok) { console.warn('résumé mails', model, r ? r.status : 'délai'); continue; }
-      const d = await r.json();
-      const t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');
-      const out = JSON.parse(t.replace(/^```(json)?|```$/g, '').trim());
-      if (Array.isArray(out)) return out;
-    } catch (e) { console.warn('résumé mails', model, e.message); }
-  }
-  return null;
+  // C117 : appel partagé (modèles en 404 écartés, pause après 429 partout) ; même consigne, même repli (null)
+  return demanderGemini(CONSIGNE + '\n\nConversations :\n' + txt, { maxTokens: 1500, prefere: [process.env.GEMINI_RESUME_MODEL], delaiMs: 6000, budgetMs: 12000, lire: (t) => { const out = json(t); return Array.isArray(out) ? out : undefined; }, nom: 'résumé mails' });
 }
 
 // Regroupe les mails par conversation (le plus récent en tête) ; garde tous les identifiants pour « traité »

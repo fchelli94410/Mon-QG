@@ -1,0 +1,137 @@
+// C117 (14/12, MAI4, SEC3) : un seul appel Gemini pour toute l'organisation. Un modèle en 404 n'est essayé qu'une fois en
+// 7 jours par TOUS les appelants ; un 429 sur tous les modèles met tous les appelants en pause ; le repli de chacun est
+// inchangé ; l'état « tri-ia:etat » est écrit par fusion (deux appels en même temps n'effacent ni pause ni modèle écarté).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { appelerGemini, ecrireEtat, lireEtat, baseTri, baseMemoire, CLE_ETAT, MODELES, MODELES_LEGERS } from '../api/_gemini.js';
+import { essayerGemini, MODELES_TRI } from '../api/_tri_secours.js';
+import { appelIA } from '../api/_coeur/juge.js';
+import { comprendre } from '../api/_coeur/oral.js';
+import { proposerObjectif } from '../api/_coeur/revue.js';
+import { resumer, regrouper, _cache } from '../api/_resume.js';
+
+const CLE = 'cle' + '-' + 'essai'; // faux secret, construit par morceaux
+const T = Date.parse('2026-12-14T10:00:00Z');
+const J = 24 * 3600e3;
+function base() {
+  const kv = new Map(); const verrous = new Map();
+  return { kv,
+    async prendreVerrou(k, d, t = Date.now()) { const v = verrous.get(k); if (v != null && t - v < d) return false; verrous.set(k, t); return true; },
+    async lacherVerrou(k) { verrous.delete(k); },
+    async etats(p) { return Object.fromEntries([...kv].filter(([k]) => k.startsWith(p)).map(([k, v]) => [k.slice(p.length), structuredClone(v)])); },
+    async etatEcrire(k, v) { kv.set(k, structuredClone(v)); } };
+}
+const modele = (u) => String(u).split('/models/')[1].split(':')[0];
+// une réponse qui convient à chaque appelant (tableau pour le résumé des mails, objet sinon)
+const bonne = (o) => {
+  const texte = JSON.parse(o.body).contents[0].parts[0].text;
+  const t = texte.includes('\n\nMails :') ? '[{"id":"1","type":"info"}]' : texte.includes('Conversations :') ? '[{"id":"0","phrase":"Paul : rien à faire.","afaire":false}]'
+    : '{"verdict":"meme","certitude":95,"actions":[{"genre":"tache","titre":"Appeler le plombier"}],"objectif":"Travaux finis"}';
+  return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: t }] } }] }) };
+};
+const refus = (status, corps = '') => ({ ok: false, status, text: async () => corps });
+async function avec(fe, f) {
+  const avant = globalThis.fetch, cle = process.env.GEMINI_API_KEY;
+  globalThis.fetch = fe; process.env.GEMINI_API_KEY = CLE;
+  await baseMemoire.etatEcrire(CLE_ETAT, {});
+  try { return await f(); } finally { globalThis.fetch = avant; if (cle === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = cle; await baseMemoire.etatEcrire(CLE_ETAT, {}); }
+}
+const groupes = () => regrouper([{ id: 'm1', conv: 'c-' + Math.random(), recu: '2026-12-14T09:00:00Z', de: 'Paul', sujet: 'Devis', apercu: 'Voici le devis.' }]);
+
+test('MAI4 / C117 : une seule liste de modèles, sans gemini-2.5-flash-lite ; plus aucun appel Gemini en dehors du fichier partagé (hors compta)', () => {
+  assert.ok(!MODELES.includes('gemini-2.5-flash-lite'));
+  assert.equal(MODELES_TRI, MODELES, 'le tri lit la même liste');
+  assert.deepEqual([...MODELES_LEGERS].sort(), [...MODELES].sort());
+  for (const f of ['api/journal.js', 'api/_tri.js', 'api/_tri_envois.js', 'api/_resume.js', 'api/_tri_secours.js', 'api/_atraiter.js', 'api/_coeur/juge.js', 'api/_coeur/oral.js', 'api/_coeur/revue.js']) {
+    const s = readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+    assert.doesNotMatch(s, /generativelanguage|gemini-\d/, `${f} : appel ou modèle Gemini en dur`);
+  }
+});
+
+test('MAI4 / C117 : un modèle en 404 n’est essayé qu’une fois en 7 jours, pour tous les appelants', async () => {
+  assert.equal(await baseTri(), baseMemoire, 'tests sans cœur : état partagé en mémoire');
+  const appels = [];
+  await avec(async (u, o) => { appels.push(modele(u)); return modele(u) === 'gemini-3.5-flash-lite' ? refus(404) : bonne(o); }, async () => {
+    assert.equal((await appelIA('A et B ?')).verdict, 'meme', 'juge : réponse du modèle suivant');
+    const etat = await lireEtat(baseMemoire);
+    assert.ok(etat.morts['gemini-3.5-flash-lite'], '404 noté dans tri-ia:etat');
+    assert.equal((await comprendre('bidule machin chouette')).par, 'ia', 'voix');
+    assert.equal(await proposerObjectif({ titre: 'Salle de bain' }), 'Travaux finis', 'objectif de dossier');
+    const r = await resumer(groupes(), {}, 3000);
+    assert.equal(r.groupes[0].resume, 'Paul : rien à faire.', 'résumé des mails');
+    const g = await essayerGemini([{ k: '1', id: 'x', subject: 'S' }], { consigne: 'C', cle: CLE, modeles: ['gemini-3.5-flash-lite', 'gemini-3.8-flash'] }, baseMemoire, Date.now());
+    assert.equal(g.model, 'gemini-3.8-flash', 'tri des mails : le modèle écarté est sauté');
+  });
+  assert.equal(appels.filter((m) => m === 'gemini-3.5-flash-lite').length, 1, 'essayé une seule fois pour 5 appelants');
+  // 8 jours plus tard : réessayé une fois
+  const b = base(); const vus = [];
+  await ecrireEtat(b, { morts: { 'gemini-3.5-flash-lite': new Date(T).toISOString() } }, T);
+  const fe = async (u, o) => { vus.push(modele(u)); return bonne(o); };
+  await appelerGemini('x', { base: b, cle: CLE, fe, leger: true, maintenant: T + 6 * J });
+  assert.deepEqual(vus, ['gemini-3.1-flash-lite'], 'encore écarté au 6e jour');
+  await appelerGemini('x', { base: b, cle: CLE, fe, leger: true, maintenant: T + 8 * J });
+  assert.equal(vus[1], 'gemini-3.5-flash-lite', 'réessayé après 7 jours');
+});
+
+test('MAI4 / C117 : 429 sur tous les modèles = tous les appelants en pause, chacun garde son repli', async () => {
+  const appels = [];
+  await avec(async (u) => { appels.push(modele(u)); return refus(429, '{"error":"GenerateRequestsPerMinute"}'); }, async () => {
+    assert.equal(await appelIA('A et B ?'), null, 'juge : pas d’avis (repli)');
+    assert.equal(appels.length, MODELES.length, 'chaque modèle essayé une fois');
+    const etat = await lireEtat(baseMemoire);
+    assert.ok(Date.parse(etat.pauseJusqua) > Date.now(), 'pause notée');
+    assert.deepEqual((await comprendre('bidule machin chouette')).actions, [{ genre: 'inconnu', raison: 'compréhension indisponible' }], 'voix : même repli');
+    assert.equal(await proposerObjectif({ titre: 'Salle de bain' }), null, 'objectif : même repli');
+    const r = await resumer(groupes(), {}, 3000);
+    assert.deepEqual([r.groupes[0].resume, r.groupes[0].afaire], ['', true], 'résumé : la ligne reste comptée');
+    const g = await essayerGemini([{ k: '1', id: 'x' }], { consigne: 'C', cle: CLE }, baseMemoire, Date.now());
+    assert.match(g.raison, /en pause jusqu'à/, 'tri des mails : en pause aussi');
+  });
+  assert.equal(appels.length, MODELES.length, 'aucun appel pendant la pause');
+  _cache.clear();
+});
+
+test('MAI4 / C117 : quota du jour = pause jusqu’à minuit heure du Pacifique ; pause finie retirée au premier succès', async () => {
+  const b = base();
+  await appelerGemini('x', { base: b, cle: CLE, maintenant: T, sansPause: true, fe: async () => refus(429, 'GenerateRequestsPerDay') });
+  assert.equal(b.kv.get(CLE_ETAT).pauseJusqua, '2026-12-15T08:00:00.000Z');
+  const ok = await appelerGemini('x', { base: b, cle: CLE, maintenant: T + J, fe: async (u, o) => bonne(o) });
+  assert.ok(ok.out);
+  assert.equal(b.kv.get(CLE_ETAT).pauseJusqua, undefined);
+});
+
+test('MAI4 / C117 : délai dépassé ou erreur autre que 429 : jamais de pause pour les appels de l’organisation', async () => {
+  const b = base();
+  const g = await appelerGemini('x', { base: b, cle: CLE, maintenant: T, sansPause: true, fe: async () => refus(500) });
+  assert.equal(g.out, null);
+  assert.equal(b.kv.get(CLE_ETAT), undefined, 'rien écrit');
+  const sansCle = await appelerGemini('x', { base: b, cle: '', fe: async () => { throw new Error('jamais'); } });
+  assert.equal(sansCle.raison, 'Gemini sans clé');
+});
+
+test('MAI4 / C117 : écriture fusionnée, deux appels en même temps n’effacent ni la pause ni un modèle écarté', async () => {
+  const b = base();
+  // l'appel A a lu l'état (pause finie) ; pendant ce temps B écarte un modèle et pose une nouvelle pause
+  await b.etatEcrire(CLE_ETAT, { pauseJusqua: new Date(T - 1000).toISOString(), morts: {} });
+  const lent = appelerGemini('x', { base: b, cle: CLE, maintenant: T, fe: async (u, o) => { await new Promise((ok) => setTimeout(ok, 30)); return bonne(o); } });
+  await new Promise((ok) => setTimeout(ok, 5));
+  await ecrireEtat(b, { morts: { 'gemini-3.6-flash': new Date(T).toISOString() }, pauseJusqua: new Date(T + 3600e3).toISOString(), pauseLe: new Date(T).toISOString() }, T);
+  assert.ok((await lent).out, 'A a réussi');
+  const e = b.kv.get(CLE_ETAT);
+  assert.equal(e.pauseJusqua, new Date(T + 3600e3).toISOString(), 'la pause posée par B reste');
+  assert.ok(e.morts['gemini-3.6-flash'], 'le modèle écarté par B reste');
+  // deux 404 en même temps sur deux modèles différents : les deux restent écartés
+  const b2 = base();
+  const f404 = (mort) => async (u, o) => (modele(u) === mort ? refus(404) : bonne(o));
+  await Promise.all([
+    appelerGemini('x', { base: b2, cle: CLE, maintenant: T, modeles: ['gemini-3.8-flash', 'gemini-3.1-flash-lite'], fe: f404('gemini-3.8-flash') }),
+    appelerGemini('x', { base: b2, cle: CLE, maintenant: T, modeles: ['gemini-3.6-flash', 'gemini-3.1-flash-lite'], fe: f404('gemini-3.6-flash') })
+  ]);
+  assert.deepEqual(Object.keys(b2.kv.get(CLE_ETAT).morts).sort(), ['gemini-3.6-flash', 'gemini-3.8-flash']);
+  // une pause plus courte n'écrase pas une plus longue ; un modèle écarté depuis plus de 7 jours est oublié
+  await ecrireEtat(b2, { pauseJusqua: new Date(T + 1000).toISOString(), morts: { vieux: new Date(T - 8 * J).toISOString() } }, T);
+  await ecrireEtat(b2, { pauseJusqua: new Date(T + 500).toISOString() }, T);
+  assert.equal(b2.kv.get(CLE_ETAT).pauseJusqua, new Date(T + 1000).toISOString());
+  assert.equal(b2.kv.get(CLE_ETAT).morts.vieux, undefined);
+});
