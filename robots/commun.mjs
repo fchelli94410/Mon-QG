@@ -29,7 +29,7 @@ export async function trace(page, nom) {
   await page.screenshot({ path: base + '.png', fullPage: true }).catch(() => {});
   fs.writeFileSync(base + '.html', await page.content().catch(() => ''));
 }
-// 13/12/2026 (D103) : le dépôt est public, donc le journal GitHub d'un passage est lisible par tous. Le détail (biens, noms de
+// 13/12/2026 (D104) : le dépôt est public, donc le journal GitHub d'un passage est lisible par tous. Le détail (biens, noms de
 // fichiers, textes de page) va SEULEMENT dans traces/journal.txt, envoyé chiffré (scripts/verrouiller.sh) ; rien sur la console.
 export const log = (...a) => { fs.appendFileSync(`${TRACES}/journal.txt`, a.join(' ') + '\n'); };
 // Seule ligne autorisée dans le journal public : un message fixe, sans donnée (aucun bien, montant, nom ni texte d'écran).

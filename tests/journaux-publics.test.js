@@ -1,4 +1,4 @@
-// D103 (13/12/2026) : le dépôt GitHub est public, donc le journal de chaque passage d'un robot est lisible par tous. Les robots
+// D104 (13/12/2026) : le dépôt GitHub est public, donc le journal de chaque passage d'un robot est lisible par tous. Les robots
 // d'écran, OHM et des sites n'écrivent plus rien de LMNP sur la console (ni chiffre, ni texte d'écran, ni capture, ni nom de
 // fichier) ; leur détail part en pièce jointe CHIFFRÉE (scripts/verrouiller.sh), et rien n'est envoyé si le chiffrement échoue.
 import { test } from 'node:test';
@@ -11,7 +11,7 @@ const RACINE = fileURLToPath(new URL('..', import.meta.url));
 const lire = (f) => readFileSync(join(RACINE, f), 'utf8');
 const sansCommentaires = (s) => s.split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.replace(/\s\/\/ .*$/, '')).join('\n');
 
-test('D103 : robots/ecran.mjs n’écrit sur la console que le nombre de défauts (pas de capture, texte ni chiffre)', () => {
+test('D104 : robots/ecran.mjs n’écrit sur la console que le nombre de défauts (pas de capture, texte ni chiffre)', () => {
   const s = sansCommentaires(lire('robots/ecran.mjs'));
   const appels = s.match(/(console\.\w+|process\.std(out|err)\.write)\([^\n]*/g) || [];
   assert.equal(appels.length, 1, appels.join('\n'));
@@ -20,7 +20,7 @@ test('D103 : robots/ecran.mjs n’écrit sur la console que le nombre de défaut
   for (const mot of ['TEXTE ${nom}', 'CHIFFRES ${an}', 'DÉFAUT ·']) assert.ok(s.includes('journal(`' + mot), mot + ' va seulement dans captures/journal.txt');
 });
 
-test('D103 : robots/commun.mjs et ohm.mjs : log() écrit seulement dans traces/journal.txt ; console limitée à des messages fixes', () => {
+test('D104 : robots/commun.mjs et ohm.mjs : log() écrit seulement dans traces/journal.txt ; console limitée à des messages fixes', () => {
   const c = sansCommentaires(lire('robots/commun.mjs'));
   assert.match(c, /export const log = \(\.\.\.a\) => \{ fs\.appendFileSync\(`\$\{TRACES\}\/journal\.txt`/);
   assert.deepEqual(c.match(/console\.\w+\(|process\.std(out|err)\.write/g), ['console.log('], 'seule journalPublic touche la console');
@@ -34,7 +34,7 @@ test('D103 : robots/commun.mjs et ohm.mjs : log() écrit seulement dans traces/j
   }
 });
 
-test('D103 : ecran.yml, robot-ohm.yml, robots-sites.yml et lmnp-pointage.yml chiffrent avant tout envoi ; envoi seulement si le chiffrement a réussi', () => {
+test('D104 : ecran.yml, robot-ohm.yml, robots-sites.yml et lmnp-pointage.yml chiffrent avant tout envoi ; envoi seulement si le chiffrement a réussi', () => {
   for (const [f, dossier] of [['ecran.yml', 'captures'], ['robot-ohm.yml', 'traces'], ['robots-sites.yml', 'traces'], ['lmnp-pointage.yml', 'traces']]) {
     const y = lire('.github/workflows/' + f);
     const iV = y.indexOf(`bash ../scripts/verrouiller.sh ${dossier} ../config/sauvegarde-cle-publique.pem`);
@@ -48,7 +48,7 @@ test('D103 : ecran.yml, robot-ohm.yml, robots-sites.yml et lmnp-pointage.yml chi
   }
 });
 
-test('D103 : aucun workflow n’envoie un artefact sans le chiffrer avant (dépôt public)', () => {
+test('D104 : aucun workflow n’envoie un artefact sans le chiffrer avant (dépôt public)', () => {
   for (const f of readdirSync(join(RACINE, '.github/workflows'))) {
     const y = lire('.github/workflows/' + f);
     const envois = [...y.matchAll(/uses: actions\/upload-artifact/g)].map((m) => m.index);
@@ -56,7 +56,7 @@ test('D103 : aucun workflow n’envoie un artefact sans le chiffrer avant (dép�
   }
 });
 
-test('D103 : la sortie entière des robots LMNP va dans le dossier chiffré (une erreur imprévue ne sort pas non plus)', () => {
+test('D104 : la sortie entière des robots LMNP va dans le dossier chiffré (une erreur imprévue ne sort pas non plus)', () => {
   for (const [f, cmd] of [['ecran.yml', 'node ecran.mjs > captures/sortie.txt 2>&1'], ['robot-ohm.yml', 'node ohm.mjs > traces/sortie.txt 2>&1'], ['robots-sites.yml', 'node sites.mjs > traces/sortie.txt 2>&1'], ['lmnp-pointage.yml', 'node pointage-run.mjs > traces/sortie.txt 2>&1']]) {
     const y = lire('.github/workflows/' + f);
     assert.ok(y.includes(cmd), f + ' : ' + cmd);

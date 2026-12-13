@@ -1,6 +1,6 @@
 # 04/12 (accord de Franck) : robot d'écran en lecture seule. Ouvre l'outil LMNP en ligne avec les vraies données (téléphone, PC,
 # mode sombre), parcourt chaque écran et onglet sans rien modifier, et liste les défauts (erreurs, textes techniques,
-# chargements sans fin, débordements). À la demande. D103 (13/12/2026) : dépôt public : le journal ne dit que le nombre de
+# chargements sans fin, débordements). À la demande. D104 (13/12/2026) : dépôt public : le journal ne dit que le nombre de
 # défauts ; captures, textes d'écran et chiffres partent CHIFFRÉS en pièce jointe (scripts/verrouiller.sh) ; échec = rien n'est envoyé.
 name: Robot d'écran (lecture seule)
 on:
@@ -29,13 +29,13 @@ jobs:
       - name: Parcourir les écrans
         env:
           PAGES: ${{ inputs.pages }}
-        # D103 : toute la sortie (y compris une erreur imprévue) va dans le fichier chiffré ; seule la ligne fixe « Robot d'écran : … » est recopiée
+        # D104 : toute la sortie (y compris une erreur imprévue) va dans le fichier chiffré ; seule la ligne fixe « Robot d'écran : … » est recopiée
         run: |
           mkdir -p captures
           s=0; node ecran.mjs > captures/sortie.txt 2>&1 || s=$?
           grep -E "^Robot d'écran : [0-9]+ défaut\(s\) ; détail dans l'artefact chiffré « captures-ecran »\.$" captures/sortie.txt || true
           exit $s
-      - name: Chiffrer les captures avant l'envoi (D103)
+      - name: Chiffrer les captures avant l'envoi (D104)
         id: verrou
         if: always()
         run: bash ../scripts/verrouiller.sh captures ../config/sauvegarde-cle-publique.pem

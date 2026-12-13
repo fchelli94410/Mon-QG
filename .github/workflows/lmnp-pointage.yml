@@ -33,11 +33,11 @@ jobs:
           DUMP: ${{ inputs.dump }}
           DEPOSER: ${{ inputs.dump == '' && '1' || '' }}
           AN: ${{ inputs.an }}
-        # D103 (13/12/2026) : dépôt public : relevés, montants et libellés ne vont plus dans le journal ; toute la sortie part CHIFFRÉE
+        # D104 (13/12/2026) : dépôt public : relevés, montants et libellés ne vont plus dans le journal ; toute la sortie part CHIFFRÉE
         run: |
           mkdir -p traces
           node pointage-run.mjs > traces/sortie.txt 2>&1
-      - name: Chiffrer avant l'envoi (D103)
+      - name: Chiffrer avant l'envoi (D104)
         id: verrou
         continue-on-error: true
         if: always()

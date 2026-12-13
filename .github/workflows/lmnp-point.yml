@@ -1,4 +1,4 @@
-# Point des documents LMNP manquants (lecture seule). À la demande. D103 (13/12/2026) : dépôt public : la liste ne va plus dans le
+# Point des documents LMNP manquants (lecture seule). À la demande. D104 (13/12/2026) : dépôt public : la liste ne va plus dans le
 # journal du passage ; elle part en pièce jointe CHIFFRÉE (scripts/verrouiller.sh) ; échec du chiffrement = rien n'est envoyé.
 name: Point LMNP
 on:
@@ -20,7 +20,7 @@ jobs:
           jq -r '.biens[] as $b | $b.docs[] as $d | ($d.cases | map(select(.etat=="manque" or .etat=="a_verifier")) | map(.libelle) | join(", ")) as $m | select($m != "") | "\($b.nom) | \($d.nom) | \($d.collecte) | \($d.ou) | \($m)"' etat.json > point.txt
           jq -r '.attendus[]? | "ATTENDU | \(.bien) | \(.titre) | \(.source)"' etat.json >> point.txt
           jq -c '.total' etat.json >> point.txt
-      - name: Chiffrer avant l'envoi (D103)
+      - name: Chiffrer avant l'envoi (D104)
         id: verrou
         run: bash scripts/verrouiller.sh point
       - uses: actions/upload-artifact@v4

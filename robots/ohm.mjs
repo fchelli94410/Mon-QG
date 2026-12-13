@@ -2,7 +2,7 @@
 // Le robot se connecte, passe sur chaque contrat, télécharge les factures absentes de OneDrive et les dépose dans Mon QG.
 // Accès : saisis par Franck dans l'appli LMNP (onglet « Accès des robots »), ou secret GitHub OHM_COMPTES.
 // Les traces (captures d'écran, adresses de l'API, journal, sans mot de passe) sont gardées 7 jours dans l'artefact GitHub,
-// CHIFFRÉES (D103, dépôt public) ; le journal public du passage ne dit que « fini » ou « en échec », sans aucune donnée.
+// CHIFFRÉES (D104, dépôt public) ; le journal public du passage ne dit que « fini » ou « en échec », sans aucune donnée.
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { dejaRanges, deposer, trace, log, journalPublic, moisDe, TRACES, comptesDuCoffre, envoyerBilan } from './commun.mjs';
@@ -16,7 +16,7 @@ const AN = new Date().getFullYear();
 const bilan = { deposes: 0, deja: 0, erreurs: 0 };
 
 let comptes;
-// D103 : un secret mal formé ferait recopier un morceau du texte (mot de passe) dans le message d'erreur : jamais affiché
+// D104 : un secret mal formé ferait recopier un morceau du texte (mot de passe) dans le message d'erreur : jamais affiché
 try { comptes = JSON.parse(process.env.OHM_COMPTES || '[]'); } catch { journalPublic('Robot OHM : accès mal formés.'); process.exit(1); }
 if (!comptes.length) comptes = await comptesDuCoffre('ohm');
 if (!comptes.length) { log("Aucun compte OHM : à saisir dans l'appli LMNP, onglet « Accès des robots »."); journalPublic('Robot OHM : aucun compte enregistré.'); process.exit(1); }

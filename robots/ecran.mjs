@@ -2,7 +2,7 @@
 // sans rien modifier, et rend un rapport : erreurs, messages techniques, chargements sans fin, débordements, captures.
 // Identité : jeton GitHub (OIDC, branche main) ajouté aux seules lectures /api/lmnp (accès déjà ouvert au point LMNP) ; toute requête autre que GET est bloquée ici,
 // et le serveur n'accepte ce jeton que pour lire /api/lmnp.
-// Lancé par .github/workflows/ecran.yml. 13/12/2026 (D103) : le dépôt est public, le journal GitHub est lisible par tous : captures,
+// Lancé par .github/workflows/ecran.yml. 13/12/2026 (D104) : le dépôt est public, le journal GitHub est lisible par tous : captures,
 // textes d'écran, chiffres et défauts vont SEULEMENT dans captures/ (journal.txt, defauts.json, images), envoyé chiffré
 // (scripts/verrouiller.sh). Le journal public ne dit que le nombre de défauts.
 import { chromium } from 'playwright';
@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 const BASE = process.env.QG_URL || 'https://mon-qg.vercel.app';
 const DOSSIER = 'captures';
 fs.mkdirSync(DOSSIER, { recursive: true });
-const journal = (...a) => fs.appendFileSync(`${DOSSIER}/journal.txt`, a.join(' ') + '\n'); // jamais console.log (D103)
+const journal = (...a) => fs.appendFileSync(`${DOSSIER}/journal.txt`, a.join(' ') + '\n'); // jamais console.log (D104)
 
 let jeton = '', jetonLe = 0;
 async function jwt() {
@@ -139,4 +139,4 @@ await navigateur.close();
 fs.writeFileSync(`${DOSSIER}/defauts.json`, JSON.stringify(defauts, null, 1));
 journal(`\nBILAN : ${defauts.length} défaut(s)`);
 for (const d of defauts) journal(`- ${d.ecran} : ${d.quoi}`);
-console.log(`Robot d'écran : ${defauts.length} défaut(s) ; détail dans l'artefact chiffré « captures-ecran ».`); // seule ligne publique (D103)
+console.log(`Robot d'écran : ${defauts.length} défaut(s) ; détail dans l'artefact chiffré « captures-ecran ».`); // seule ligne publique (D104)
