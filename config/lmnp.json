@@ -25,6 +25,7 @@
    "prixAchatSource": {"document": "2019 - LH Acte de vente Fauvel-Chelli (lots 2 et 3).pdf", "passage": "prix de vente 65 000 €, sans meubles", "prix": 65000, "compteTerrain": "211100", "terrain": 19500},
    "type": "bien",
    "gestion": "Agence Poulet (longue durée)",
+   "micro": {"type": "longue", "source": "bail meublé longue durée (gestion Agence Poulet)"},
    "reconnaitre": {
     "re": "havre|poulet"
    },
@@ -236,6 +237,7 @@
    "quotePartNote": "Part du studio dans les lignes partagées (clé du prêt = prix d'achat, config/commun.json) : chaque ligne « Mixte 27,94 % » est recalculée au centime (L8, 06/12/2026).",
    "type": "bien",
    "gestion": "Immo Baltard (longue durée)",
+   "micro": {"type": "longue", "source": "bail meublé longue durée (gestion Immo Baltard)"},
    "reconnaitre": {
     "re": "mont[ée]vrain|baltard|citya|matera"
    },
@@ -472,6 +474,7 @@
    "quotePartNote": "Part louée de la résidence principale (décision D13 du 04/12/2026) : chaque ligne « Mixte 64,1 % » est recalculée au centime (L8, 06/12/2026).",
    "type": "bien",
    "gestion": "Toi (courte durée)",
+   "micro": {"type": "tourisme", "classe": null, "source": "aucune décision de classement trouvée le 13/12/2026 (chercher_document : seulement le mail « Classez votre logement ! » du 10/12/2025) : compté non classé, à vérifier", "aVerifier": "résidence principale louée en courte durée : régime micro à confirmer par le cabinet"},
    "reconnaitre": {
     "re": "saint[- ]?maurice|st[- ]maurice|leclerc"
    },
@@ -760,6 +763,7 @@
    "prixAchatSource": {"document": "2019-02-05 - ARL Attestation de vente avec prix.pdf", "passage": "page 2 : prix 110 000 € dont meubles 4 100 €, bien 105 900 €", "prix": 105900, "compteTerrain": "211000", "terrain": 31770},
    "type": "bien",
    "gestion": "Conciergerie arlésienne (courte durée)",
+   "micro": {"type": "tourisme", "classe": null, "source": "aucune décision de classement trouvée le 13/12/2026 (chercher_document : seulement le mail « Classez votre logement ! » du 10/12/2025) : compté non classé, à vérifier ; n° d'enregistrement 1300400270017"},
    "reconnaitre": {
     "re": "arles|allovoisins|conciergerie|ana[iï]s"
    },
@@ -1066,6 +1070,7 @@
    "prixAchatSource": {"document": "2026-08-06 - Attestation - Courbevoie.pdf", "passage": "page 2 : prix 187 000 € (vente du 30/06/2020)", "prix": 187000, "compteTerrain": "211200", "terrain": 56100},
    "type": "bien",
    "gestion": "Cleerz (courte durée)",
+   "micro": {"type": "tourisme", "classe": null, "source": "aucune décision de classement trouvée le 13/12/2026 (chercher_document : seulement le mail « Classez votre logement ! » du 10/12/2025) : compté non classé, à vérifier ; n° d'enregistrement 92026-000383-35"},
    "reconnaitre": {
     "re": "courbevoie|cleerz|l.?adb|estale|\\bpaix\\b"
    },

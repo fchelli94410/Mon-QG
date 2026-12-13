@@ -416,13 +416,17 @@ export async function etatBilan(s, q, deps = {}) {
   const chOk = ch && !ch.absent ? ch : null;
   const def = anneeDefinitive(cfg.LMNP, an); // D88 : liasse corrigée déposée = année signée (même règle que la porte V6)
   if (def && signature !== 'signée') signature = 'signée';
+  const amortB = chOk ? tableauAmortissements(chOk, cfg.LMNP.cumulOuverture) : null, statutB = chOk ? blocStatut(chOk, !!close || !!def) : null;
+  const S = deps.simulations || (await import('./_simulations.js'));
   const out = {
     entite: s, an, close: close ? String(close) : null, lu_le: (chOk && chOk.maj) || null, ...(def ? { definitif: true } : {}),
     etapes: etapesBilan({ an, auj, close, definitif: def, papiers, papiersErreur, ch, chErreur, signature, c2042: persoAn && persoAn.cases2042, preuve, archives, archivesErreur }),
-    amortissements: chOk ? tableauAmortissements(chOk, cfg.LMNP.cumulOuverture) : null,
+    amortissements: amortB,
     loyers: chOk ? controleLoyers(chOk, historiques, cfg.LMNP.biens || []) : null,
-    statut: chOk ? blocStatut(chOk, !!close || !!def) : null, // D95
+    statut: statutB, // D95
     composants: chOk ? blocComposants(chOk, cfg.LMNP.biens || []) : null, // D95
+    simulations: chOk ? { micro: S.simulationMicro(chOk, cfg.LMNP.biens || [], cfg.FISCALITE.microBIC), cfe: S.cfeAnnee(chOk),
+      plusValue: S.departPlusValue(chOk, cfg.LMNP.biens || [], amortB, statutB, cfg.FISCALITE) } : null, // D96 (point 5)
     documents: documentsBilan(an, { close, signee: signature === 'signée', definitif: !!def, registre: (ch && ch.registre) || '', anEnCours: Number(auj.slice(0, 4)) }),
     pieces: (deps.pieces || (await import('./_lmnp_pieces.js'))).piecesAnnee(an, auj), // D66 : pièces produites par Mon QG (liens), comparaison lue à part
     piecesCabinet: await documentsCabinet(an, { close, lmnp: cfg.LMNP, perso: cfg.PERSO, lien: deps.lien || (async (/** @type {string} */ c) => {
