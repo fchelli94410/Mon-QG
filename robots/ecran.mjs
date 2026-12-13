@@ -2,7 +2,9 @@
 // sans rien modifier, et rend un rapport : erreurs, messages techniques, chargements sans fin, débordements, captures.
 // Identité : jeton GitHub (OIDC, branche main) ajouté aux seules lectures /api/lmnp (accès déjà ouvert au point LMNP) ; toute requête autre que GET est bloquée ici,
 // et le serveur n'accepte ce jeton que pour lire /api/lmnp.
-// Lancé par .github/workflows/ecran.yml ; les captures sortent dans le journal (blocs base64) et en pièce jointe.
+// Lancé par .github/workflows/ecran.yml. 13/12/2026 (D103) : le dépôt est public, le journal GitHub est lisible par tous : captures,
+// textes d'écran, chiffres et défauts vont SEULEMENT dans captures/ (journal.txt, defauts.json, images), envoyé chiffré
+// (scripts/verrouiller.sh). Le journal public ne dit que le nombre de défauts.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -10,6 +12,7 @@ import crypto from 'node:crypto';
 const BASE = process.env.QG_URL || 'https://mon-qg.vercel.app';
 const DOSSIER = 'captures';
 fs.mkdirSync(DOSSIER, { recursive: true });
+const journal = (...a) => fs.appendFileSync(`${DOSSIER}/journal.txt`, a.join(' ') + '\n'); // jamais console.log (D103)
 
 let jeton = '', jetonLe = 0;
 async function jwt() {
@@ -23,7 +26,7 @@ async function jwt() {
 // textes qui ne doivent jamais se voir à l'écran (messages techniques, anglais, valeurs vides)
 const INTERDITS = [/Invalid Date/, /\bNaN\b/, /\bundefined\b/, /\bnull\b/, /Cannot read/i, /TypeError/, /is not a function/, /Failed to fetch/i, /\[object Object\]/, /Internal Server Error/i, /Unexpected token/i];
 const defauts = [];
-const noter = (ecran, quoi) => { defauts.push({ ecran, quoi }); console.log(`DÉFAUT · ${ecran} · ${quoi}`); };
+const noter = (ecran, quoi) => { defauts.push({ ecran, quoi }); journal(`DÉFAUT · ${ecran} · ${quoi}`); };
 
 async function attendre(p) {
   await p.waitForTimeout(1500); // laisse partir la lecture lancée par le clic
@@ -57,13 +60,7 @@ async function examiner(p, ecran, nom) {
   if (petits.length && /390/.test(nom)) noter(ecran, `boutons trop petits pour le doigt : ${petits.join(' | ')}`);
   const fichier = `${DOSSIER}/${nom}.jpg`;
   await p.screenshot({ path: fichier, fullPage: true, type: 'jpeg', quality: 45 });
-  const b64 = fs.readFileSync(fichier).toString('base64');
-  console.log(`::group::CAPTURE ${nom}`);
-  console.log(`CAPTURE-DEBUT ${nom}`);
-  for (let i = 0; i < b64.length; i += 8000) console.log('B64 ' + b64.slice(i, i + 8000));
-  console.log(`CAPTURE-FIN ${nom}`);
-  console.log('::endgroup::');
-  console.log(`TEXTE ${nom} : ${t.replace(/\s+/g, ' ').slice(0, 3000)}`);
+  journal(`TEXTE ${nom} : ${t.replace(/\s+/g, ' ').slice(0, 3000)}`);
 }
 
 const nomFichier = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
@@ -109,7 +106,7 @@ for (const an of [2025, 2026]) {
     const c = await r.json();
     for (const a of (c.autocontrole && c.autocontrole.anomalies) || []) noter(`/lmnp › ${an} › calculs`, `écart : ${JSON.stringify(a).slice(0, 600)}`);
     for (const x of (c.coherence || []).filter((x) => !x.ok)) noter(`/lmnp › ${an} › cohérence`, `${x.bien} — ${x.libelle} : base ${x.attendu / 100} € · registre ${x.registre / 100} € · écart ${x.ecart / 100} € (${x.lignes} lignes)`);
-    console.log(`CHIFFRES ${an} : ${JSON.stringify({ total: c.total, fiscal: c.fiscal, coherence: c.coherence, second_moteur: c.autocontrole && c.autocontrole.second_moteur }).slice(0, 4000)}`);
+    journal(`CHIFFRES ${an} : ${JSON.stringify({ total: c.total, fiscal: c.fiscal, coherence: c.coherence, second_moteur: c.autocontrole && c.autocontrole.second_moteur }).slice(0, 4000)}`);
   } catch (e) { noter(`/lmnp › ${an} › calculs`, 'lecture impossible : ' + e.message); }
 }
 
@@ -123,7 +120,7 @@ for (const [taille, opts] of Object.entries(TAILLES)) {
   await c.route('**/*', async (route) => {
     const req = route.request();
     if (!req.url().startsWith(BASE)) return route.continue();
-    if (req.method() !== 'GET' && req.method() !== 'HEAD') { console.log('bloqué (lecture seule) : ' + req.method() + ' ' + req.url().replace(BASE, '')); return route.abort(); }
+    if (req.method() !== 'GET' && req.method() !== 'HEAD') { journal('bloqué (lecture seule) : ' + req.method() + ' ' + req.url().replace(BASE, '')); return route.abort(); }
     if (!req.url().includes('/api/')) return route.continue();
     // le tri des mails écrit (il range, crée des tâches) : jamais lancé par le robot
     if (/\/api\/tri\b/.test(req.url())) return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
@@ -140,5 +137,6 @@ for (const [taille, opts] of Object.entries(TAILLES)) {
 }
 await navigateur.close();
 fs.writeFileSync(`${DOSSIER}/defauts.json`, JSON.stringify(defauts, null, 1));
-console.log(`\nBILAN : ${defauts.length} défaut(s)`);
-for (const d of defauts) console.log(`- ${d.ecran} : ${d.quoi}`);
+journal(`\nBILAN : ${defauts.length} défaut(s)`);
+for (const d of defauts) journal(`- ${d.ecran} : ${d.quoi}`);
+console.log(`Robot d'écran : ${defauts.length} défaut(s) ; détail dans l'artefact chiffré « captures-ecran ».`); // seule ligne publique (D103)

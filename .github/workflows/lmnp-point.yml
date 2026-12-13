@@ -1,4 +1,5 @@
-# Point des documents LMNP manquants (lecture seule) : affiche la liste dans le journal du passage. À la demande.
+# Point des documents LMNP manquants (lecture seule). À la demande. D103 (13/12/2026) : dépôt public : la liste ne va plus dans le
+# journal du passage ; elle part en pièce jointe CHIFFRÉE (scripts/verrouiller.sh) ; échec du chiffrement = rien n'est envoyé.
 name: Point LMNP
 on:
   workflow_dispatch:
@@ -10,10 +11,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
       - name: Documents manquants
         run: |
+          mkdir -p point && cd point
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           curl -sS --max-time 90 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/lmnp?frais=1" > etat.json
-          jq -r '.biens[] as $b | $b.docs[] as $d | ($d.cases | map(select(.etat=="manque" or .etat=="a_verifier")) | map(.libelle) | join(", ")) as $m | select($m != "") | "\($b.nom) | \($d.nom) | \($d.collecte) | \($d.ou) | \($m)"' etat.json
-          jq -r '.attendus[]? | "ATTENDU | \(.bien) | \(.titre) | \(.source)"' etat.json
-          jq -c '.total' etat.json
+          jq -r '.biens[] as $b | $b.docs[] as $d | ($d.cases | map(select(.etat=="manque" or .etat=="a_verifier")) | map(.libelle) | join(", ")) as $m | select($m != "") | "\($b.nom) | \($d.nom) | \($d.collecte) | \($d.ou) | \($m)"' etat.json > point.txt
+          jq -r '.attendus[]? | "ATTENDU | \(.bien) | \(.titre) | \(.source)"' etat.json >> point.txt
+          jq -c '.total' etat.json >> point.txt
+      - name: Chiffrer avant l'envoi (D103)
+        id: verrou
+        run: bash scripts/verrouiller.sh point
+      - uses: actions/upload-artifact@v4
+        if: steps.verrou.outcome == 'success'
+        with:
+          name: point-lmnp
+          path: point
+          retention-days: 7

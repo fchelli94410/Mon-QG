@@ -69,4 +69,22 @@ jobs:
         env:
           SITE: ${{ inputs.site }}
           SITES: ${{ github.event_name == 'schedule' && needs.agenda.outputs.sites || '' }}
-        run: node sites.mjs
+        # D103 : toute la sortie (y compris une erreur imprévue) va dans le fichier chiffré, rien dans le journal public
+        run: |
+          mkdir -p traces
+          node sites.mjs > traces/sortie.txt 2>&1
+      # D103 (13/12/2026) : dépôt public : robots/commun.mjs n'écrit plus rien dans le journal public ; le détail
+      # (traces/journal.txt, sortie, captures) part après chaque passage, CHIFFRÉ (scripts/verrouiller.sh), sinon rien n'est envoyé.
+      - name: Chiffrer les traces avant l'envoi (D103)
+        id: verrou
+        continue-on-error: true
+        if: always()
+        run: bash ../scripts/verrouiller.sh traces ../config/sauvegarde-cle-publique.pem
+      - name: Garder les traces chiffrées
+        continue-on-error: true
+        if: always() && steps.verrou.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: traces-sites
+          path: robots/traces
+          retention-days: 7
