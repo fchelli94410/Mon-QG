@@ -256,13 +256,23 @@ export function repartirProrata(total, poids) {
 // chiffres de la liasse. Le formulaire demande un état par bien : C est réparti au prorata des dotations de chaque bien,
 // B au prorata des reports par bien (colonne « Bien » de l'onglet Reports) sinon au prorata des dotations, G au prorata de B.
 // Toute répartition est signalée « au prorata » (à confirmer avec l'expert qui relit 2026).
-export function etat39C(biens, { B, C, G, ardParBien = {} }) {
+// D98 (13/12/2026) : sans reports par bien lus (onglet Reports ou registre 39 C de l'an dernier), B suit la répartition décidée (config/lmnp.json › deduitsHistorique.repartitionDecidee : stock de chaque bien au 31/12, prorata), poidsB en centimes.
+export function etat39C(biens, { B, C, G, ardParBien = {}, sourceArd = null, poidsB = null, sourcePoids = null }) {
   const noms = biens.map((b) => b.nom);
   const dot = biens.map((b) => b.amort || 0);
   const connusB = noms.map((n) => ardParBien[n] || 0);
   const sommeConnus = connusB.reduce((s, x) => s + x, 0);
-  const bParBien = sommeConnus === B ? { parts: connusB, nonReparti: 0, source: 'onglet Reports (colonne Bien)' }
-    : { ...repartirProrata(B, dot), source: 'prorata des dotations (pas de colonne Bien dans l\'onglet Reports)' };
+  const poids = poidsB ? noms.map((n) => poidsB[n] || 0) : null;
+  // Relecture D98 : la décision ne s'applique que si chacun de ses biens est retrouvé (sinon un stock serait partagé en silence)
+  // et si aucune colonne Bien n'a été lue en partie (une valeur lue qui ne colle pas reste « à vérifier », jamais remplacée).
+  const sommePoids = poidsB ? Object.values(poidsB).reduce((s, x) => s + x, 0) : 0;
+  const poidsComplets = !!poids && sommePoids > 0 && poids.reduce((s, x) => s + x, 0) === sommePoids;
+  const luEnPartie = sommeConnus > 0 && sommeConnus !== B;
+  const bParBien = sommeConnus === B && B > 0 ? { parts: connusB, nonReparti: 0, source: sourceArd || 'onglet Reports (colonne Bien)', decide: true }
+    : luEnPartie ? { ...repartirProrata(B, dot), source: `colonne Bien lue en partie (${sommeConnus / 100} € sur ${B / 100} €) : à vérifier ; prorata des dotations en attendant`, decide: false }
+    : poidsComplets ? { ...repartirProrata(B, poids), source: sourcePoids || 'répartition décidée (stock de chaque bien au 31/12 de l\'an dernier, au prorata)', decide: true }
+    : poids ? { ...repartirProrata(B, dot), source: 'répartition décidée illisible (un bien de la décision introuvable) : à vérifier ; prorata des dotations en attendant', decide: false }
+    : { ...repartirProrata(B, dot), source: 'prorata des dotations (pas de colonne Bien dans l\'onglet Reports)', decide: !B };
   const cParBien = repartirProrata(C, dot);
   const gParBien = repartirProrata(G, bParBien.parts);
   const lignes = biens.map((b, i) => {
@@ -272,7 +282,22 @@ export function etat39C(biens, { B, C, G, ardParBien = {} }) {
   const loyers = biens.reduce((s, b) => s + b.recettes, 0), charges = biens.reduce((s, b) => s + b.charges, 0);
   const total = { detention: 100, loyers, autresCharges: charges, limite: Math.max(0, loyers - charges), dotations: dot.reduce((s, x) => s + x, 0), B, C, D: B + C, G, H: B + C - G };
   const nonReparti = { B: bParBien.nonReparti, C: cParBien.nonReparti, G: gParBien.nonReparti };
-  return { total, biens: lignes, sourceB: bParBien.source, nonReparti, prorata: true };
+  return { total, biens: lignes, sourceB: bParBien.source, decide: bParBien.decide, nonReparti, prorata: true };
+}
+
+/** D98 : poids (centimes, par nom de bien) des reports de l'année `an` = stock décidé au 31/12 de an − 1 ; null si absent ou illisible. */
+export function poidsReportsDecides(dec, an) {
+  const m = dec && dec[`differeFin${an - 1}`];
+  if (!m || typeof m !== 'object') return null;
+  const out = {};
+  for (const [n, v] of Object.entries(m)) { if (typeof v !== 'number' || !isFinite(v) || v < 0) return null; out[n] = Math.round(v * 100); }
+  return Object.keys(out).length ? out : null;
+}
+
+/** D98 : libellé de source de la répartition décidée, date lue dans la décision (jamais écrite dans le code). */
+export function sourcePoidsDecides(dec) {
+  const d = dec && typeof dec.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dec.date) ? dec.date.split('-').reverse().join('/') : null;
+  return `répartition décidée${d ? ` le ${d}` : ''} (stock de chaque bien au 31/12 de l'an dernier, au prorata)`;
 }
 
 // Bilan de fin d'exercice (onglet « Bilan N » du registre : Poste, Montant, Remarque) → montants en centimes.

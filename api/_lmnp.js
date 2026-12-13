@@ -23,7 +23,7 @@ import { provisionsDepuisFEC, fusionProvisions, comparerFEC, reglesFEC } from '.
 import { LMNP as CONFIG_LMNP, FISCALITE, PERSO, EFI, POINTAGE, CABINET, SOCIETE_GERANT, chiffresSociete, PRENOM, DEPOT } from './_config.js';
 import { construireFeuille } from './_feuille.js'; // 05/12 (FC1, FC2) : feuille de contrôle
 import { dateDuNom, dateModif, nfc, anneeDuNom, anneesDuNom, periodeDuDocument, moisCouvert, exerciceDe, anValide } from './_lmnp_dates.js';
-import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, horsTotaux, dateVide, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
+import { poidsReportsDecides, sourcePoidsDecides, centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, horsTotaux, dateVide, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
 export * from './_lmnp_dates.js';
 export * from './_lmnp_calculs.js';
 import { liasseLMNP } from './_lmnp_liasse.js';
@@ -851,7 +851,9 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   // 05/12 (audit 8) : base non lue, correction ignorée ou contrôle en échec → sourcesNonLues (fiable = false, bandeau orange)
   const { coherence, sourceCommune } = await coherenceCommune(at, ch, an), sourcesNonLues = sourceCommune ? [sourceCommune.message] : [];
   const fecs = await lireFECsLMNP(at, an, sourcesNonLues, { close: !!ANNEES_CLOSES[an] }), { fecPrec, fecAn, fecRejetes, notesFEC, grandLivre } = fecs; // audit 9 : FEC en panne ≠ absent (alertes dans sourcesNonLues) ; 06/12 : lus une fois, avant la liasse (L7, L14)
-  if (!Object.keys(ch.ardParBien || {}).length) ch.ardParBien = await (await import('./_registre39c.js')).bDuRegistre(an).catch(() => ({})); // 05/12 (L5) : B par bien = H du registre de l'an dernier
+  if (!Object.keys(ch.ardParBien || {}).length) { ch.ardParBien = await (await import('./_registre39c.js')).bDuRegistre(an).catch(() => ({})); if (Object.keys(ch.ardParBien).length) ch.ardParBienSource = `registre 39 C ${an - 1}`; } // 05/12 (L5) : B par bien = H du registre de l'an dernier
+  ch.poidsReports = poidsReportsDecides((CONFIG_LMNP.deduitsHistorique || {}).repartitionDecidee, an);
+  ch.sourcePoids = sourcePoidsDecides((CONFIG_LMNP.deduitsHistorique || {}).repartitionDecidee); // D98 : sinon répartition décidée le 07/12
   const liasse = liasseLMNP(ch, { immobilisations, bilan, bilanN, cases2042: (PERSO[`annee${an}`] && PERSO[`annee${an}`].cases2042) || null, verifs: { an, fecPrec, fecAn, grandLivre, close: !!ANNEES_CLOSES[an] } }); // 05/12 (P6) : 2042 C PRO comparée à la 2031 ; 06/12 : recoupements L2, L7, L8, L14
   ch.erreurs.push(...liasse.erreurs);
   const ecartsN1 = ecartN1Apres(liasse, fecs, an); // 06/12 (DC4) : écart N/N-1, calculé sur la liasse avec les FEC déjà lus
