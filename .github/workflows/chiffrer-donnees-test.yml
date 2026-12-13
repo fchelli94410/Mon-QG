@@ -9,8 +9,8 @@ on:
       branche:
         description: 'Branche claude/... où pousser le résultat'
         required: true
-      fichier:
-        description: 'Fichier en clair sous tests/donnees/ à chiffrer (.json)'
+      fichiers:
+        description: 'Fichiers en clair sous tests/donnees/ à chiffrer (.json, séparés par une espace)'
         required: true
 permissions:
   contents: write
@@ -19,9 +19,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # le script de chiffrement est pris sur main (jamais sur la branche, qu'un agent a pu modifier) ; seules les données viennent de la branche
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: outil
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.branche }}
+          path: travail
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -29,17 +35,22 @@ jobs:
         env:
           CLE: ${{ secrets.QG_CLE_DONNEES_TEST }}
           BRANCHE: ${{ inputs.branche }}
-          F: ${{ inputs.fichier }}
+          FICHIERS: ${{ inputs.fichiers }}
+        working-directory: travail
         run: |
           case "$BRANCHE" in claude/*) ;; *) echo "::error::branche claude/... attendue"; exit 1;; esac
-          case "$F" in tests/donnees/*.json) ;; *) echo "::error::fichier tests/donnees/*.json attendu"; exit 1;; esac
-          [ -f "$F" ] || { echo "::error::fichier absent"; exit 1; }
           [ -n "$CLE" ] || { echo "::error::secret QG_CLE_DONNEES_TEST absent"; exit 1; }
+          OUTIL="$GITHUB_WORKSPACE/outil/scripts/donnees-test.mjs"
           K=$(mktemp); trap 'rm -f "$K"' EXIT; printf '%s' "$CLE" > "$K"
-          node scripts/donnees-test.mjs chiffrer "$K" "$F" "$F.enc"
-          node scripts/donnees-test.mjs verifier "$K" "$F" "$F.enc"
-          git rm -q "$F"
-          git add "$F.enc"
+          for F in $FICHIERS; do
+            case "$F" in *..*|*//*) echo "::error::chemin refusé"; exit 1;; tests/donnees/*.json) ;; *) echo "::error::fichier tests/donnees/*.json attendu"; exit 1;; esac
+            [ -f "$F" ] && [ ! -L "$F" ] || { echo "::error::fichier absent ou lien"; exit 1; }
+            case "$(realpath -e "$F")" in "$PWD"/tests/donnees/*.json) ;; *) echo "::error::chemin refusé"; exit 1;; esac
+            node "$OUTIL" chiffrer "$K" "$F" "$F.enc"
+            node "$OUTIL" verifier "$K" "$F" "$F.enc"
+            git rm -q "$F"
+            git add "$F.enc"
+          done
           git config user.name "Mon QG (chiffrement)"; git config user.email "robot@mon-qg.local"
-          git commit -qm "D107 : données de test chiffrées chez GitHub, copie en clair retirée"
+          git commit -qm "D107 : données de test chiffrées chez GitHub, copies en clair retirées"
           git push origin "HEAD:refs/heads/$BRANCHE"

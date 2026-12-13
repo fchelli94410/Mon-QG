@@ -66,3 +66,18 @@ test('D104 : la sortie entière des robots LMNP va dans le dossier chiffré (une
   assert.ok(p.includes('> point.txt') && p.indexOf('bash scripts/verrouiller.sh point') < p.indexOf('uses: actions/upload-artifact'), 'lmnp-point.yml : liste dans un fichier chiffré');
   for (const l of p.split('\n').filter((x) => /^\s+jq /.test(x))) assert.match(l, />>? point\.txt$/, 'lmnp-point.yml : rien dans le journal : ' + l.trim());
 });
+
+test('D107 : la clé des vraies données de test ne va qu’à la recette et à main ; la maintenance ne peut pas changer tests ni scripts', () => {
+  for (const f of readdirSync(join(RACINE, '.github/workflows'))) {
+    const y = lire('.github/workflows/' + f);
+    if (!y.includes('secrets.QG_CLE_DONNEES_TEST')) continue;
+    assert.ok(['recette.yml', 'tests.yml', 'chiffrer-donnees-test.yml'].includes(f), f + ' ne doit pas recevoir la clé');
+  }
+  assert.match(lire('.github/workflows/tests.yml'), /QG_CLE_DONNEES_TEST: \$\{\{ github\.ref == 'refs\/heads\/main' && secrets\.QG_CLE_DONNEES_TEST \|\| '' \}\}/);
+  const m = lire('.github/workflows/maintenance.yml');
+  assert.match(m, /QG_SANS_DONNEES_REELLES: '1'/);
+  assert.ok(m.includes('git checkout -- tests scripts package.json package-lock.json') && m.includes('git clean -fdq -- .github .claude tests scripts'), 'maintenance : tests et scripts remis tels quels');
+  const c = lire('.github/workflows/chiffrer-donnees-test.yml');
+  assert.ok(c.includes('ref: main') && c.includes('OUTIL="$GITHUB_WORKSPACE/outil/scripts/donnees-test.mjs"'), 'chiffrement : script pris sur main');
+  assert.doesNotMatch(c, /\$\{\{ inputs\.[a-z]+ \}\}[^\n]*\n?\s*(run|node|git)/, 'entrées jamais collées dans le script');
+});

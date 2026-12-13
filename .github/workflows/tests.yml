@@ -24,4 +24,5 @@ jobs:
       - run: npm test
         env:
           # D107 : clé du registre 2025 chiffré (test bloquant D92) ; jamais affichée
-          QG_CLE_DONNEES_TEST: ${{ secrets.QG_CLE_DONNEES_TEST }}
+          # seulement sur main (un lancement à la main sur une autre branche ne reçoit pas la clé)
+          QG_CLE_DONNEES_TEST: ${{ github.ref == 'refs/heads/main' && secrets.QG_CLE_DONNEES_TEST || '' }}

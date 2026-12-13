@@ -20,8 +20,10 @@ export function chiffrer(cleHex, clair) {
 
 export function dechiffrer(cleHex, enc) {
   const e = JSON.parse(enc);
-  const d = crypto.createDecipheriv('aes-256-gcm', cleDe(cleHex), Buffer.from(e.iv, 'base64'));
-  d.setAuthTag(Buffer.from(e.tag, 'base64'));
+  const iv = Buffer.from(String(e.iv), 'base64'), tag = Buffer.from(String(e.tag), 'base64');
+  if (e.format !== 'aes-256-gcm' || iv.length !== 12 || tag.length !== 16) throw new Error('fichier chiffré de forme inattendue');
+  const d = crypto.createDecipheriv('aes-256-gcm', cleDe(cleHex), iv, { authTagLength: 16 });
+  d.setAuthTag(tag);
   return Buffer.concat([d.update(Buffer.from(e.data, 'base64')), d.final()]);
 }
 
