@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { TABLES } from '../api/_schema.js';
-import { compteursDuJour, jourMesure, SANS_MOTIFS, T6_SANS, mesuresNuit, resumeMesures, lireMesures, raisonDe, tirer, tirageDuMois, noterResultatTirage, moisAvant, JOURS_GARDES } from '../api/_mesures.js';
+import { compteursDuJour, pairesSansQuestion, jourMesure, SANS_MOTIFS, T6_SANS, mesuresNuit, resumeMesures, lireMesures, raisonDe, tirer, tirageDuMois, noterResultatTirage, moisAvant, JOURS_GARDES } from '../api/_mesures.js';
 import { ajouterJours } from '../api/_coeur/dates.js';
 
 const J = '2026-12-10';
@@ -184,4 +184,13 @@ test('MES3 : un seul tirage par mois, écrit au journal ; le résultat de Claude
   assert.equal((await lireMesures(base)).tirage.mois, '2026-12');
   // la vérification est faite par Claude (connecteur) : noter_journal accepte le mois du tirage
   assert.match(readFileSync(new URL('../api/_outils_notes.js', import.meta.url), 'utf8'), /resultatTirageServeur\(String\(a\.tirage\)/);
+});
+
+test('MES2/T2 suit TAC9 : paire jugée « différente » ou « loyer 1 / loyer 2 » = pas un doublon ; « a-poser » compte encore', () => {
+  const vieux = '2026-12-01T08:00:00Z', m = Date.parse('2026-12-10T21:00:00Z');
+  const t = (id, titre) => ({ id, titre, statut: 'ouverte', cree_le: vieux });
+  const taches = [t('a', 'Appeler le plombier pour le devis'), t('b', 'Appeler le plombier pour la facture'), t('c', 'Payer loyer 1 maison inventée'), t('d', 'Payer loyer 2 maison inventée')];
+  assert.equal(pairesSansQuestion(taches, [], m), 1, 'sans avis : la paire plombier compte, pas loyer 1 / loyer 2');
+  assert.equal(pairesSansQuestion(taches, [], m, { 'a:b': { verdict: 'different' } }), 0, 'juge sûr : deux choses différentes');
+  assert.equal(pairesSansQuestion(taches, [], m, { 'a:b': { verdict: 'a-poser' } }), 1, 'question pas encore posée : compte');
 });

@@ -7,7 +7,7 @@
 //    contre la boîte mail dans une discussion (connecteur Mon QG) et note le résultat (noter_journal, champ « tirage »).
 // Règle C10 (docs/DECISIONS-AGENDA.md) : mesuré indépendamment des règles contrôlées (motifs donnés par l’utilisateur, tirage).
 // Les motifs (MES1) sont des lignes qg_historique « raison » (spec technique § 2) : apres.raison = un des 5 motifs ou « non classé ».
-import { similarite } from './_coeur/texte.js';
+import { similariteComparee, autreMarque } from './_coeur/texte.js';
 import { maJournee, RELANCES_AVANT_DECISION } from './_coeur/regles.js';
 import { relanceDue, doutesOuverts, CLE as CLE_BROUILLON } from './_coeur/relancesDues.js';
 import { tacheDeRobot } from './_coeur/technique.js';
@@ -41,14 +41,19 @@ const jourDe = (iso) => (iso ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Eur
 const texteQ = (q) => plier(q && q.texte).replace(/\s+/g, ' ');
 
 /** Paires de tâches ouvertes ressemblantes (50 à 90 %), ouvertes depuis plus de 24 h, sur lesquelles aucune question n'a été posée (T2). */
-export function pairesSansQuestion(taches, questions, maintenant) {
+// T2 suit les règles de TAC9 (C85, regroupement.js) : « loyer 1 » / « loyer 2 » ne sont pas un doublon, ni une paire que le juge a dite
+// « différente » (clé juge:a:b) ; une paire en attente de sa question (« a-poser ») compte toujours.
+export function pairesSansQuestion(taches, questions, maintenant, juges = {}) {
   const vieilles = taches.filter((t) => t.statut === 'ouverte' && t.cree_le && maintenant - Date.parse(t.cree_le) > 24 * 3600e3);
   const textes = (questions || []).map((q) => JSON.stringify([q.action || null, q.contexte || null]));
   let n = 0;
   for (let i = 0; i < vieilles.length; i++) for (let j = i + 1; j < vieilles.length; j++) {
-    const s = similarite(vieilles[i].titre, vieilles[j].titre);
+    if (autreMarque(vieilles[i].titre, vieilles[j].titre)) continue;
+    const s = similariteComparee(vieilles[i].titre, vieilles[j].titre);
     if (s < 0.5 || s >= 0.9) continue;
     const a = String(vieilles[i].id), b = String(vieilles[j].id);
+    const v = juges[[a, b].sort().join(':')];
+    if (v && v.verdict === 'different') continue;
     if (!textes.some((x) => x.includes(a) && x.includes(b))) n++;
   }
   return n;
@@ -56,10 +61,10 @@ export function pairesSansQuestion(taches, questions, maintenant) {
 
 /**
  * Les 8 compteurs d'un jour (pur). Chaque compteur : { valeur, ok, detail } ; ok = critère tenu ce jour-là (null = mesuré ailleurs).
- * @param {{ taches?: any[], relances?: any[], questions?: any[], historique?: any[], robots?: any, prepares?: Record<string, any>, t6?: any }} d tables lues (historique : au moins ce jour ; prepares : marques REL6 par id ; t6 : mesure d'écran déjà notée ce jour-là)
+ * @param {{ taches?: any[], relances?: any[], questions?: any[], historique?: any[], robots?: any, prepares?: Record<string, any>, t6?: any, juges?: Record<string, any> }} d tables lues (historique : au moins ce jour ; prepares : marques REL6 par id ; juges : avis du juge TAC9 par clé « a:b » ; t6 : mesure d'écran déjà notée ce jour-là)
  * @param {string} jour AAAA-MM-JJ (Paris) @param {{ maintenant?: number }} [o]
  */
-export function compteursDuJour({ taches = [], relances = [], questions = [], historique = [], robots = null, prepares = {}, t6 = null }, jour, { maintenant = Date.parse(`${jour}T21:00:00Z`) } = {}) {
+export function compteursDuJour({ taches = [], relances = [], questions = [], historique = [], robots = null, prepares = {}, t6 = null, juges = {} }, jour, { maintenant = Date.parse(`${jour}T21:00:00Z`) } = {}) {
   const duJour = historique.filter((h) => jourDe(h.quand) === jour);
   // Faux zéro interdit : tant qu'aucun motif n'a jamais été noté (fenêtre lue), « 0 motif » ne veut rien dire.
   const motifsVus = historique.some((h) => h.action === 'raison');
@@ -69,7 +74,7 @@ export function compteursDuJour({ taches = [], relances = [], questions = [], hi
   // T1 : relances fermées à la main avec le motif « déjà répondu » (le tirage du mois est compté à part, MES3)
   const t1 = motifsVus ? nb('deja_repondu', 'qg_relances') : null;
   // T2 : tâches effacées « en double » + paires ressemblantes laissées plus de 24 h sans question
-  const effaceesDouble = motifsVus ? nb('en_double', 'qg_taches') : null, paires = pairesSansQuestion(ouvertes, questions, maintenant);
+  const effaceesDouble = motifsVus ? nb('en_double', 'qg_taches') : null, paires = pairesSansQuestion(ouvertes, questions, maintenant, juges);
   // T3 : tâches de robot (TAC2) dans la journée de l’utilisateur
   const robotsJour = ouvertes.filter((t) => t.date && t.date <= jour && tacheDeRobot(t)).length;
   // T4 : questions reposées après réponse ; marquées « pas claire » (réponse ou motif)
@@ -192,12 +197,12 @@ export function resumeMesures(etats) {
 export async function mesuresNuit({ base, maintenant = Date.now() }) {
   const jour = jourMesure(maintenant);
   const depuis = ajouterJours(jour, -31); // T5 : une relance due depuis longtemps a pu être préparée il y a des jours
-  const [taches, relances, questions, historique, rob, deja, marques] = await Promise.all([
+  const [taches, relances, questions, historique, rob, deja, marques, juges] = await Promise.all([
     base.lire('qg_taches', { statut: 'ouverte' }), base.lire('qg_relances'), base.lire('qg_questions'),
-    base.lire('qg_historique', { quand: { gte: depuis } }), base.etats('robots:'), base.etats('mesures:'), base.etats(CLE_BROUILLON)
+    base.lire('qg_historique', { quand: { gte: depuis } }), base.etats('robots:'), base.etats('mesures:'), base.etats(CLE_BROUILLON), base.etats('juge:').catch(() => ({}))
   ]);
   const prepares = Object.fromEntries(Object.entries(marques || {}).map(([k, v]) => [k.startsWith(CLE_BROUILLON) ? k.slice(CLE_BROUILLON.length) : k, v]));
-  const compteurs = compteursDuJour({ taches, relances, questions, historique, robots: rob.etat || null, prepares, t6: t6Garde(((deja.jours && deja.jours.jours) || {})[jour]) }, jour, { maintenant });
+  const compteurs = compteursDuJour({ taches, relances, questions, historique, robots: rob.etat || null, prepares, juges: juges || {}, t6: t6Garde(((deja.jours && deja.jours.jours) || {})[jour]) }, jour, { maintenant });
   const avant = (deja.jours && deja.jours.jours) || {};
   const jours = garderTrente({ ...avant, [jour]: compteurs }, jour);
   const effaces = Object.keys(avant).filter((j) => !(j in jours));
