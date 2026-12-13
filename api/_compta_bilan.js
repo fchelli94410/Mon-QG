@@ -422,7 +422,9 @@ export async function etatBilan(s, q, deps = {}) {
   const S = deps.simulations || (await import('./_simulations.js'));
   // D102 (audit du 13/12, chiffre « à vérifier ») : année signée, le tableau vient du registre et la liasse du cabinet fait foi (D74) :
   // le total reporté LU dans la liasse (état 39 C, colonne H) et l'écart avec le registre sont donnés, jamais recalculés à l'écran.
-  const pcAn = def ? ((cfg.LMNP.plaquettesCorrigees || {})[an] || null) : null, hCab = pcAn && pcAn.e39C && typeof pcAn.e39C.H === 'number' ? Math.round(pcAn.e39C.H * 100) : null;
+  // relecture (M6) : une seule lecture, celle de fiscalDefinitif (api/_compta_etat.js › amortReportesCumul, centimes)
+  let hCab = null;
+  if (def) { try { const FD = await (await import('./_compta_etat.js')).fiscalDefinitif(an, { configLmnp: cfg.LMNP, configPerso: cfg.PERSO || {} }); const v = FD && FD.fiscalDefinitif && FD.fiscalDefinitif.amortReportesCumul; hCab = typeof v === 'number' ? v : null; } catch { hCab = null; } }
   if (amortB && amortB.total && hCab != null) amortB.cabinet = { reportFin: hCab, ecart: typeof amortB.total.reportFin === 'number' ? amortB.total.reportFin - hCab : null };
   const out = {
     entite: s, an, close: close ? String(close) : null, lu_le: (chOk && chOk.maj) || null, ...(def ? { definitif: true } : {}),

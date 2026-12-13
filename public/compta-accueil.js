@@ -68,7 +68,8 @@
     // D102 (audit de forme du 13/12, correction 2) : papiers manquants et dépenses sans papier = les 2 chiffres de l'onglet Papiers
     // (public/compta-papiers.js › papiersListes, même liste) ; les justificatifs de dépenses du mois sont comptés en dépenses, pas en papiers
     const PL = racine.ComptaVues.papiersListes ? racine.ComptaVues.papiersListes(ent, d) : null;
-    const ok = nb(t.ok), manque = PL && PL.manquants.n != null ? PL.manquants.n : nb(t.manque) != null ? nb(t.manque) : nb(d.manquants);
+    // relecture D102 (G2) : seules les cases de papiers (sans les relevés, dits juste en dessous, ni les justificatifs du mois)
+    const ok = nb(t.ok), manque = PL && PL.manquants.casesConnues ? PL.manquants.cases.length : nb(t.manque) != null ? nb(t.manque) : nb(d.manquants);
     const aj = PL && PL.depenses.n != null ? PL.depenses.n : nb(b.aJustifier) != null ? nb(b.aJustifier) : nb((b.parStatut || {})['à justifier']);
     const cm = Array.isArray(b.comptesManquants) ? b.comptesManquants.length : null;
     h += ui.H(`Préparation du bilan ${ui.esc(an)}`, p.close ? 'année close' : 'en cours');
@@ -135,9 +136,10 @@
     const ps = b.parStatut || {};
 
     // Carte d'état : déclaration (Location meublée) ou comptes (autres), d'après banque.etat / banque.bloquant / total.manque lus.
-    const PL = racine.ComptaVues.papiersListes ? racine.ComptaVues.papiersListes(ent, d) : null; // D102 : mêmes chiffres que Papiers
+    // D102 : location meublée seulement (relecture G1 : les autres entités gardent total.manque, leurs relevés sont dits à part)
+    const PL = ent && ent.id === 'lmnp' && racine.ComptaVues.papiersListes ? racine.ComptaVues.papiersListes(ent, d) : null;
     const aJustifier = PL && PL.depenses.n != null ? PL.depenses.n : nb(b.aJustifier) != null ? nb(b.aJustifier) : nb(ps['à justifier']);
-    const manque = PL && PL.manquants.n != null ? PL.manquants.n : nb(t.manque) != null ? nb(t.manque) : nb(d.manquants);
+    const manque = PL && PL.manquants.casesConnues ? PL.manquants.cases.length : nb(t.manque) != null ? nb(t.manque) : nb(d.manquants);
     let carte = '';
     if (b.etat || b.bloquant != null || manque != null) {
       const bloque = b.bloquant === true || /impossible|bloquant/i.test(String(b.etat || ''));

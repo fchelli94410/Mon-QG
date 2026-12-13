@@ -157,13 +157,15 @@
    * de toute la location en petit, avec ce qui manque dit une fois (même source : cashflow, liasse ou registre). */
   function totalCompact(ui, p, cf, an) {
     const T = cf.total || {}, M = Number(cf.dernierMoisClos) || 0;
-    if (!nombre(T.reste)) return `<div class="card pad cf-total"><div class="t">Toute la location meublée</div>${ui.aCompleter([{ texte: 'Calcul à relancer', detail: p.cashflowErreur ? String(p.cashflowErreur) : 'calcul non reçu' }])}</div>`;
-    if (!M) return `<div class="card pad cf-total"><div class="t">Toute la location meublée</div><div class="s">Aucun mois fini en ${ui.esc(an)} : le premier chiffre arrive à la fin de janvier.</div></div>`;
     const FD = p.close && p.fiscalDefinitif && p.fiscalDefinitif.comptable && nombre(p.fiscalDefinitif.comptable.resultat) ? p.fiscalDefinitif.comptable.resultat : null;
     const rc = FD != null ? FD : nombre((p.total || {}).resultatComptable) ? p.total.resultatComptable : null;
+    const compta = `<div><div class="s">Résultat comptable · ${FD != null ? 'liasse du cabinet' : 'registre'}</div>${rc == null ? `<div class="cf-moyen" style="color:${GRIS}">—</div><div class="s">à vérifier</div>` : `<div class="cf-moyen" style="color:${couleur(rc)}">${BC(ui, 'comptable.total', {}, signe(ui, rc))}</div>`}</div>`;
+    // relecture D102 (M7) : sans mois fini ou sans calcul, le résultat comptable reste affiché à côté
+    const vide = (msg) => `<div class="card pad cf-total"><div class="t">Toute la location meublée</div><div class="cf-2"><div><div class="s">Trésorerie nette</div>${msg}</div>${compta}</div></div>`;
+    if (!nombre(T.reste)) return vide(ui.aCompleter([{ texte: 'Calcul à relancer', detail: p.cashflowErreur ? String(p.cashflowErreur) : 'calcul non reçu' }]));
+    if (!M) return vide(`<div class="s">Aucun mois fini en ${ui.esc(an)} : le premier chiffre arrive à la fin de janvier.</div>`);
     const periode = M === 12 ? `année ${ui.esc(an)} entière` : `janvier à fin ${MOIS_LONG[M - 1]} ${ui.esc(an)}`;
     const treso = `<div><div class="s">Trésorerie nette · ${periode}</div><div class="cf-moyen" style="color:${T.complet ? couleur(T.reste) : '#374151'}">${BC(ui, 'treso.reste', {}, signe(ui, T.reste))}</div>${T.complet ? '' : `<div class="cf-prov">${ui.provisoire()}</div>`}</div>`;
-    const compta = `<div><div class="s">Résultat comptable · ${FD != null ? 'liasse du cabinet' : 'registre'}</div>${rc == null ? `<div class="cf-moyen" style="color:${GRIS}">—</div><div class="s">à vérifier</div>` : `<div class="cf-moyen" style="color:${couleur(rc)}">${BC(ui, 'comptable.total', {}, signe(ui, rc))}</div>`}</div>`;
     const phrase = T.complet ? `<div class="s" style="margin-top:6px">${T.reste >= 0 ? 'La location meublée te fait gagner de l’argent' : 'La location meublée te coûte de l’argent'} · ${periode}</div>` : `<div class="s" style="margin-top:6px">${periode} · chiffre provisoire, sur ce qui est lu</div>`;
     const detail = `<details class="cf-pli"><summary>Détail de la trésorerie</summary>${decomposition(ui, T)}${achatsNote(ui, T.achats)}<div class="s" style="margin-top:6px">Trésorerie nette = loyers − dépenses − mensualités de prêt prélevées − impôts.</div></details>`;
     return `<div class="card pad cf-total"><div class="t">Toute la location meublée</div><div class="cf-2">${treso}${compta}</div>${phrase}${T.complet ? '' : ilManque(ui, cf)}${doutes(ui, cf, !!p.close)}${detail}</div>`;
@@ -174,7 +176,7 @@
     const CP = p.close && p.fiscalDefinitif && p.fiscalDefinitif.comptable, e = CP && CP.ecartRegistre, T = (p.total || {}).resultatComptable;
     if (!CP || !nombre(e) || !nombre(T) || !nombre(CP.resultat)) return '';
     if (!e) return `<p class="copie">Résultat comptable des appartements (registre) : ${signe(ui, T)}, égal à la liasse du cabinet.</p>`;
-    return `<p class="copie">Résultat comptable des appartements (registre) : ${signe(ui, T)} au total ; la liasse corrigée du cabinet retient ${signe(ui, CP.resultat)} (écart de ${ui.eur(Math.abs(e) / 100)}, déjà rapproché ligne à ligne : Bilan comptable › comparaison avec le cabinet). La liasse fait foi.</p>`;
+    return `<p class="copie">Résultat comptable des appartements (registre) : ${signe(ui, T)} au total ; la liasse corrigée du cabinet retient ${signe(ui, CP.resultat)} (écart de ${ui.eur(Math.abs(e) / 100)}, registre ${e > 0 ? 'plus haut' : 'plus bas'} ; détail : Bilan comptable › comparaison avec le cabinet). La liasse déposée fait foi.</p>`;
   }
   /** Les deux blocs côte à côte, même hauteur (remarque 1 de Franck, 09/12 22 h 04). */
   function duo(ui, p, cf, an) {

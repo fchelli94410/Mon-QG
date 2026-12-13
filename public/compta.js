@@ -39,7 +39,7 @@
     const close = !!(d && ((d._photo && d._photo.close) || d.annee_close));
     const exos = d && racine.ComptaVues && racine.ComptaVues.exercices ? racine.ComptaVues.exercices(d, an, ui) : '';
     const actions = close ? '' : `<div class="pact"><button type="button" class="pbtn fonce" data-action="deposer">${ui.ic('up', 15)}Ajouter un justificatif</button><button type="button" class="pbtn" data-action="scanner">${ui.ic('cam', 15)}Scanner</button></div>`;
-    const tete = `<div class="ptete"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><h1>${ui.esc(TITRES[onglet] || e.nom)}${TITRES[onglet] ? ' ' + ui.esc(an) : ''}</h1>${exos}</div>${actions}</div>`;
+    const tete = `<div class="ptete"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><h1>${ui.esc(TITRES[onglet] || e.nom)} ${ui.esc(an)}</h1>${close ? '<span class="tagg">Année close · chiffres finalisés</span>' : ''}${exos}</div>${actions}</div>`;
     // D90 : « Haut de page » (NN/g, Back-to-Top : bas à droite, libellé texte, montré seulement en remontant après plusieurs écrans)
     const btnHaut = `<button type="button" class="haut" data-action="haut" aria-label="Revenir en haut de la page" hidden>${ui.ic('up', 14)}Haut de page</button>`;
     return `<div class="tel">${haut}${liste}<div class="main">${d ? aJour(d._fraicheur, d._ajOuvert, ui) : ''}${tete}${bandeau}${corps}</div>${ui.tabs(onglet)}${btnHaut}</div>`;

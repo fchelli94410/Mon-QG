@@ -97,7 +97,7 @@
         details: b.etat ? [`État du contrôle : ${ui.esc(b.etat)}`] : [], regles: regle('releves'),
       });
     }
-    const manq = tab(d.manquants).filter((m) => m && !m.limite);
+    const manq = tab(d.manquants).filter((m) => m && !m.limite && !tab(m.debits).length); // D102 (relecture M5) : justificatifs du mois = « Justifier N lignes », comme Papiers
     if (manq.length) {
       const docs = [...new Set(manq.map((m) => m.document).filter(Boolean))];
       T.push({

@@ -36,7 +36,8 @@ test('Résultats : total compact (pas les 2 grandes cartes de l’Accueil), mois
   assert.doesNotMatch(h, /cf-duo|cf-gros/);
   assert.match(t, /Toute la location meublée/); assert.match(t, /Résultat comptable · liasse du cabinet/); assert.match(t, /−10 069,00 €/);
   assert.match(t, /1 en vert, 0 en rouge, 1 partiel \(gris\)/);
-  assert.match(t, /la liasse corrigée du cabinet retient −10 069,00 € \(écart de 69,17 €/); assert.match(t, /La liasse fait foi/);
+  assert.match(t, /la liasse corrigée du cabinet retient −10 069,00 € \(écart de 69,17 €, registre plus bas/); assert.match(t, /La liasse déposée fait foi/);
+  assert.doesNotMatch(t, /déjà rapproché/); // relecture G4 : rien d'affirmé sans le lire
   assert.match(t, /clique sur une ligne/); assert.doesNotMatch(t, /[Tt]ouche /);
 });
 
@@ -66,5 +67,28 @@ test('Bilan comptable : aucun texte technique (chemin, outil, moteur, prénom) ;
   assert.doesNotMatch(h, /<th>Cumul déduit<\/th>/); assert.match(txt(h), /Cumul déduit par appartement : à reprendre/);
   // liasse du cabinet lue : note sous le tableau
   const b2 = { ...b, amortissements: { ...b.amortissements, cabinet: { reportFin: 2336100, ecart: 6917 } } };
-  assert.match(txt(V.comptable({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: b2 }, ui)), /Liasse du cabinet \(état 39 C\) : 23 361,00 € reportés.*écart de 69,17 €.*la liasse fait foi/);
+  assert.match(txt(V.comptable({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: b2 }, ui)), /Liasse du cabinet \(état 39 C\) : 23 361,00 € reportés.*le registre en compte 69,17 € de plus.*la liasse déposée fait foi/);
+  // relecture G3 : écart inconnu = « à vérifier », jamais « égal au registre »
+  const b3 = { ...b, amortissements: { ...b.amortissements, cabinet: { reportFin: 2336100, ecart: null } } };
+  const t3 = txt(V.comptable({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: b3 }, ui));
+  assert.match(t3, /écart avec le registre : à vérifier/); assert.doesNotMatch(t3, /égal au registre/);
+});
+
+test('relecture G1-G2 : l’Accueil compte les papiers comme Papiers (cases seules) ; les autres entités gardent leur total', async () => {
+  require('../public/compta-accueil.js');
+  const cases = [{ document: 'Avis de taxe', debits: [] }, { document: 'Justificatifs du mois', debits: [deb(1)] }];
+  const banque = { parStatut: { 'à justifier': 7 }, aJustifierListe: LISTE, moisManquants: ['2040-03'], comptesManquants: [{ compte: 'Banque', mois: ['2040-03'] }], nonLus: ['x.pdf'] };
+  const h = txt(V.accueil({ id: 'lmnp' }, { annee: 2040, total: { ok: 5, manque: 2 }, manquants: cases, banque, _photo: { an: 2040 } }, ui));
+  assert.match(h, /5 papiers reçus · 1 manquant à ce jour/); assert.match(h, /7 dépenses à justifier/);
+  const f = txt(V.accueil({ id: 'fci', nom: 'FCI' }, { annee: 2040, total: { ok: 5, manque: 12 }, manquants: [], banque: { ...banque, aJustifierListe: undefined } }, ui));
+  assert.match(f, /12 papiers attendus/);
+});
+
+test('serveur : écart registre − liasse en centimes ; total reporté de la liasse lu par fiscalDefinitif', async () => {
+  const { fiscalDefinitif } = await import('../api/_compta_etat.js');
+  const cfg = { plaquettesCorrigees: { 2040: { resultatFiscal: 0, b: { 310: -10069 }, e39C: { H: 23361 } } } };
+  const r = await fiscalDefinitif(2040, { configLmnp: cfg, configPerso: {} }, -1013817);
+  assert.equal(r.fiscalDefinitif.comptable.resultat, -1006900); assert.equal(r.fiscalDefinitif.comptable.ecartRegistre, -6917);
+  assert.equal(r.fiscalDefinitif.amortReportesCumul, 2336100);
+  assert.equal((await fiscalDefinitif(2040, { configLmnp: cfg, configPerso: {} })).fiscalDefinitif.comptable.ecartRegistre, undefined);
 });

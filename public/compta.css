@@ -202,7 +202,7 @@ select.annee{font:inherit;font-size:22px;font-weight:700;color:#1F2937;backgroun
 .bc-nt{margin-left:auto;white-space:nowrap;color:#2463CF}
 a.row.bc-lien{text-decoration:none;color:inherit}a.row.bc-lien:hover{background:#F7F8FA}
 a.bc-a{color:#1F2937;text-decoration:none}a.bc-a:hover{color:#2463CF}
-.bc-tab table.bc-num td:nth-child(2):not(:last-child){text-align:right}
+.bc-tab table.bc-num td:nth-child(n+2),.bc-tab table.bc-num th:nth-child(n+2){text-align:right;white-space:nowrap}
 .ptete,.lien-ent,.regl{display:none}
 @media (min-width:1000px){.pills-bas,.mob-seul{display:none!important}}
 @media (min-width:1000px){
