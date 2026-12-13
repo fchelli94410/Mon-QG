@@ -21,9 +21,11 @@
    "id": "lehavre",
    "nom": "Le Havre",
    "nomCourt": "Le Havre",
-   "prixAchatHorsTerrain": null,
+   "prixAchatHorsTerrain": 45500,
+   "prixAchatSource": {"document": "2019 - LH Acte de vente Fauvel-Chelli (lots 2 et 3).pdf", "passage": "prix de vente 65 000 €, sans meubles", "prix": 65000, "compteTerrain": "211100", "terrain": 19500},
    "type": "bien",
    "gestion": "Agence Poulet (longue durée)",
+   "micro": {"type": "longue", "source": "bail meublé longue durée (gestion Agence Poulet)"},
    "reconnaitre": {
     "re": "havre|poulet"
    },
@@ -229,11 +231,13 @@
    "id": "montevrain",
    "nom": "Montévrain (studio)",
    "nomCourt": "Montévrain",
-   "prixAchatHorsTerrain": null,
+   "prixAchatHorsTerrain": 61600,
+   "prixAchatSource": {"document": "2019 - MTV Acte de vente VEFA Artenova (lots 75, 76, 154, 161).pdf", "passage": "lot 76 (studio) 88 000 € TTC ; lot 75 (F2 Pinel) et lots 154, 161 hors LMNP", "prix": 88000, "compteTerrain": "211300", "terrain": 26400},
    "quotePart": 27.94,
    "quotePartNote": "Part du studio dans les lignes partagées (clé du prêt = prix d'achat, config/commun.json) : chaque ligne « Mixte 27,94 % » est recalculée au centime (L8, 06/12/2026).",
    "type": "bien",
    "gestion": "Immo Baltard (longue durée)",
+   "micro": {"type": "longue", "source": "bail meublé longue durée (gestion Immo Baltard)"},
    "reconnaitre": {
     "re": "mont[ée]vrain|baltard|citya|matera"
    },
@@ -464,11 +468,13 @@
    "nuitsMaxConfirme": false,
    "nuitsMaxNote": "Résidence principale louée : 120 nuits par an au plus ; la commune peut abaisser la limite à 90 (loi du 19/11/2024) : à vérifier en mairie, puis mettre nuitsMax et nuitsMaxConfirme à jour (L13, 06/12/2026).",
    "nomCourt": "Saint-Maurice",
-   "prixAchatHorsTerrain": null,
+   "prixAchatHorsTerrain": 105468,
+   "prixAchatSource": {"document": "FEC 2025 du cabinet, écriture 2501-OD-000001 du 01/01/2025 « ST MAURICE INTEGRATION HABITATION PRINCIPALE »", "passage": "valeur d'entrée 155 100 € (résidence principale mise en location meublée : valeur au jour de l'entrée, pas le prix d'achat de 2013), dont agencements 18 612 € (218140)", "nature": "valeur d'entrée", "prix": 155100, "compteTerrain": "211400", "terrain": 31020, "compteAgencements": "218140", "agencements": 18612, "aConfirmer": "terrain, construction et agencements viennent tous de la même écriture du cabinet : contrôle sans source indépendante"},
    "quotePart": 64.1,
    "quotePartNote": "Part louée de la résidence principale (décision D13 du 04/12/2026) : chaque ligne « Mixte 64,1 % » est recalculée au centime (L8, 06/12/2026).",
    "type": "bien",
    "gestion": "Toi (courte durée)",
+   "micro": {"type": "tourisme", "classe": null, "source": "aucune décision de classement trouvée le 13/12/2026 (chercher_document : seulement le mail « Classez votre logement ! » du 10/12/2025) : compté non classé, à vérifier", "aVerifier": "résidence principale louée en courte durée : régime micro à confirmer par le cabinet"},
    "reconnaitre": {
     "re": "saint[- ]?maurice|st[- ]maurice|leclerc"
    },
@@ -753,9 +759,11 @@
    "id": "arles",
    "nom": "Arles",
    "nomCourt": "Arles",
-   "prixAchatHorsTerrain": null,
+   "prixAchatHorsTerrain": 74130,
+   "prixAchatSource": {"document": "2019-02-05 - ARL Attestation de vente avec prix.pdf", "passage": "page 2 : prix 110 000 € dont meubles 4 100 €, bien 105 900 €", "prix": 105900, "compteTerrain": "211000", "terrain": 31770},
    "type": "bien",
    "gestion": "Conciergerie arlésienne (courte durée)",
+   "micro": {"type": "tourisme", "classe": null, "source": "aucune décision de classement trouvée le 13/12/2026 (chercher_document : seulement le mail « Classez votre logement ! » du 10/12/2025) : compté non classé, à vérifier ; n° d'enregistrement 1300400270017"},
    "reconnaitre": {
     "re": "arles|allovoisins|conciergerie|ana[iï]s"
    },
@@ -1058,9 +1066,11 @@
    "id": "courbevoie",
    "nom": "Courbevoie",
    "nomCourt": "Courbevoie",
-   "prixAchatHorsTerrain": null,
+   "prixAchatHorsTerrain": 130900,
+   "prixAchatSource": {"document": "2026-08-06 - Attestation - Courbevoie.pdf", "passage": "page 2 : prix 187 000 € (vente du 30/06/2020)", "prix": 187000, "compteTerrain": "211200", "terrain": 56100},
    "type": "bien",
    "gestion": "Cleerz (courte durée)",
+   "micro": {"type": "tourisme", "classe": null, "source": "aucune décision de classement trouvée le 13/12/2026 (chercher_document : seulement le mail « Classez votre logement ! » du 10/12/2025) : compté non classé, à vérifier ; n° d'enregistrement 92026-000383-35"},
    "reconnaitre": {
     "re": "courbevoie|cleerz|l.?adb|estale|\\bpaix\\b"
    },
@@ -1647,7 +1657,7 @@
  "horsLmnp": {
   "re": "suffren|othenys|nogent"
  },
- "prixAchatHorsTerrainNote": "L7 (06/12/2026) : prixAchatHorsTerrain de chaque bien = prix d'achat de l'acte (frais compris) moins la part du terrain, en euros. null = à renseigner : contrôle « composants = prix hors terrain » bloquant à la clôture. Un écart voulu (meubles ou travaux achetés après l'acte) s'explique dans composantsEcart du bien : { \"ecart\": composants − prix en euros, \"raison\": \"…\" }.",
+ "prixAchatHorsTerrainNote": "L7 (06/12/2026) : prixAchatHorsTerrain de chaque bien = prix d'achat de l'acte (sans les frais, comme le cabinet les a inscrits) moins la part du terrain, en euros. null = à renseigner : contrôle « composants = prix hors terrain » bloquant à la clôture. Un écart voulu (meubles ou travaux achetés après l'acte) s'explique dans composantsEcart du bien : { \"ecart\": composants − prix en euros, \"raison\": \"…\" }. D95 (13/12/2026) : prix lu sur l'acte (prixAchatSource : document, passage, prix) moins la part du terrain lue au FEC du cabinet (compteTerrain 211…, terrain) : l'acte ne sépare jamais le terrain, on garde la répartition inscrite par le cabinet (à valider par Franck) ; résidence principale mise en location = valeur d'entrée inscrite au FEC, pas le prix d'achat ancien.",
  "plaquettes": {
   "_note": "L2 (06/12/2026) : cases de la plaquette (liasse) du cabinet par année, en euros, recoupées avec la liasse de l'outil (écart d'1 € ou plus = bloquant, sauf écart expliqué dans ecartsExpliques : { \"b.310\": { \"ecart\": outil − plaquette en euros, \"raison\": \"…\" } }). Année absente = « à venir », jamais vert.",
   "2025": {
@@ -2288,12 +2298,14 @@
    "68"
   ],
   "composants": {
-   "_note": "L7 (06/12/2026) : composants d'un bien = ses comptes d'immobilisations (inclure) hors terrain (exclure), rattachés au bien par le libellé (comme les recettes).",
+   "_note": "L7 (06/12/2026) : composants d'un bien = ses comptes d'immobilisations (inclure) hors terrain (exclure), rattachés au bien par le libellé (comme les recettes). D95 (13/12/2026) : agencements (2181) et mobilier (2184) exclus aussi : ils s'achètent après l'acte et changent chaque année ; on compare la construction (213) au prix hors terrain.",
    "inclure": [
     "21"
    ],
    "exclure": [
-    "211"
+    "211",
+    "2181",
+    "2184"
    ]
   }
  },

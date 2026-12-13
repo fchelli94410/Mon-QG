@@ -163,6 +163,7 @@ select.annee{font:inherit;font-size:22px;font-weight:700;color:#1F2937;backgroun
 /* D90 : « Haut de page » (NN/g : bas à droite, libellé, immobile) ; au-dessus de la barre d'onglets sur téléphone ; en-tête collé en haut */
 .haut{position:fixed;right:16px;bottom:100px;z-index:6;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:20px;padding:9px 14px;background:#1F2937;color:#fff;font:inherit;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.18);cursor:pointer}
 .haut[hidden]{display:none}
+.bc-px{padding:10px 14px;border-top:1px solid #F1F2F4}.bc-px:first-child{border-top:0}.bc-px .bc-l2{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .tel{overflow:clip}
 .top{position:sticky;top:0;z-index:5;background:#F4F5F7}
 @media (max-width:480px){.exo{padding:7px 11px}.exo:not(.on) .exo-e{display:none}}
@@ -181,3 +182,8 @@ select.annee{font:inherit;font-size:22px;font-weight:700;color:#1F2937;backgroun
 .fi-tot{display:flex;justify-content:space-between;border-top:2px solid #1A1C21;padding:8px 4px;font-size:14px;margin-top:2px}
 .fi-ok{font-size:12.5px;color:#2E9E62;margin-top:4px}
 @media (min-width:1000px){.fi-fond{align-items:stretch}.fi{width:520px;max-height:none;height:100vh;border-radius:0;padding:26px 26px 40px}}
+/* D96 : formulaire de simulation de plus-value (une colonne sur téléphone, deux sur ordinateur) */
+.sim{display:grid;grid-template-columns:1fr;gap:8px;margin:8px 0}.sim label{display:flex;flex-direction:column;gap:4px}
+.sim input,.sim select{font:inherit;font-size:14px;padding:8px 10px;border:1px solid #D9DCE1;border-radius:10px;background:#fff;min-width:0}
+.sim .btn{margin:4px 0 0;justify-self:start;border:0;cursor:pointer}
+@media (min-width:760px){.sim{grid-template-columns:1fr 1fr}.sim .btn{grid-column:1/-1}}

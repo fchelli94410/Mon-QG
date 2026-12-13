@@ -64,10 +64,10 @@ const FEC25 = parseFEC(fs.readFileSync(new URL('./donnees/lmnp-fec-2025.txt', im
 test('L7 : composants de chaque bien lus dans le FEC (immobilisations hors terrain 211), rattachés par le libellé', () => {
   const c = composantsDepuisFEC(FEC25, biens, cfg.fecComptes);
   assert.deepEqual(c.nonRattaches, []);
-  // Arles : 213000 74 130 + 218100 5 322 + 218400 5 989,66 ; Saint-Maurice : 105 468 + 18 612 (terrain 211400 exclu)
-  assert.equal(c.parBien.Arles, 7413000 + 532200 + 598966);
-  assert.equal(c.parBien['Saint-Maurice'], 10546800 + 1861200);
-  assert.equal(c.parBien['Montévrain'], 6160000 + 573678 + 181701, '211300 STUDIO MONTEVRAIN est un terrain : exclu');
+  // D95 (13/12) : construction seule (213) ; terrain 211, agencements 2181 et mobilier 2184 exclus
+  assert.equal(c.parBien.Arles, 7413000);
+  assert.equal(c.parBien['Saint-Maurice'], 10546800);
+  assert.equal(c.parBien['Montévrain'], 6160000, '211300 STUDIO MONTEVRAIN est un terrain : exclu');
   assert.equal(Object.keys(c.parBien).length, 5);
 });
 
@@ -180,7 +180,7 @@ test('recoupementsLMNP : 2026 sans plaquette ni FEC 2026 → plaquette sans obje
   const r = recoupementsLMNP({ an: 2026, ch, liasse: LIASSE, fecPrec: FEC25, fecAn: null, grandLivre: null, cfg });
   const codes = new Set(r.map((x) => x.code));
   // 07/12 (D01) : plaquette et grand livre du cabinet sans objet dès 2026
-  for (const c of ['plaquette_sans_objet', 'grand_livre_sans_objet', 'prix_a_renseigner', 'quote_part_a_noter']) assert.ok(codes.has(c), c);
+  for (const c of ['plaquette_sans_objet', 'grand_livre_sans_objet', 'composants_prix', 'quote_part_a_noter'] /* D95 (13/12) : prix hors terrain renseignés */) assert.ok(codes.has(c), c);
   assert.ok(r.every((x) => x.exigence && ['L2', 'L7', 'L8', 'L14'].includes(x.exigence)));
   assert.ok(!r.some((x) => x.ok && !['ok', 'explique'].includes(x.etat)), 'vert seulement si vérifié');
   const close = recoupementsLMNP({ an: 2026, ch, liasse: LIASSE, fecPrec: FEC25, fecAn: null, grandLivre: null, cfg, close: true });

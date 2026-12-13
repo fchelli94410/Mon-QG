@@ -232,6 +232,39 @@ export function tableauAmortissements(ch, ouverture = null) {
 }
 
 /**
+ * D95 (13/12/2026) : statut fiscal de l'année (LMNP ou LMP), repris tel quel du contrôle L13 du moteur (chiffresLMNP › controles.seuils,
+ * api/_controles_compta.js › controlesSeuils, CGI art. 155, IV). Aucun calcul ici. null = contrôle non lu.
+ * Année close (liasse déposée) : le statut lu est montré « à confirmer avec le cabinet », jamais « ne pas déclarer » (déjà déposée).
+ * @param {any} ch chiffresLMNP @param {boolean} [close]
+ */
+export function blocStatut(ch, close = false) {
+  const s = ch && ch.controles && Array.isArray(ch.controles.seuils) ? ch.controles.seuils : null;
+  const c = s && s.find((/** @type {any} */ x) => ['lmnp', 'lmp', 'lmp_a_verifier'].includes(x.code));
+  if (!c) return null;
+  const statut = c.code === 'lmp' ? 'LMP' : c.code === 'lmnp' ? 'LMNP' : 'à vérifier';
+  const texte = close ? String(c.nom || '').replace(/\s*:\s*autre régime, ne pas déclarer en LMNP\s*$/, '') : String(c.nom || '');
+  const aConfirmer = statut === 'LMNP' ? null : close ? 'Année déjà déclarée : statut à confirmer avec le cabinet.' : 'À confirmer par le cabinet avant la déclaration (statut lu par l\u2019appli, pas encore validé par l\u2019expert-comptable).';
+  return { statut, ok: !!c.ok, texte, ...(aConfirmer ? { aConfirmer } : {}), regle: 'LMP si les loyers meublés du foyer dépassent 23 000 € ET dépassent les autres revenus d\u2019activité (salaires, gérance, BIC, BNC) : CGI art. 155, IV' };
+}
+
+/**
+ * D95 : prix d'achat hors terrain = composants du FEC, une ligne par bien, repris des recoupements L7 (api/_lmnp_recoupements.js).
+ * Source du prix et raison d'un écart lues dans config/lmnp.json › biens (prixAchatSource, composantsEcart). Aucune ligne L7 = null (« à vérifier »).
+ * @param {any} ch chiffresLMNP (recoupements de la liasse) @param {any[]} [biens]
+ */
+export function blocComposants(ch, biens = []) {
+  const r = ch && Array.isArray(ch.recoupements) ? ch.recoupements : null;
+  if (!r) return null;
+  const deB = (/** @type {string} */ n) => (biens || []).find((b) => (b.nomCourt || b.nom) === n) || {};
+  const l = r.filter((/** @type {any} */ x) => x.exigence === 'L7' && x.bien).map((/** @type {any} */ x) => {
+    const b = deB(x.bien), s = b.prixAchatSource || null;
+    return { bien: x.bien, ok: !!x.ok, etat: x.etat, composants: x.composants ?? null, prix: x.prix ?? null, ecart: x.ecart ?? null, texte: String(x.nom || ''),
+      raison: (b.composantsEcart && b.composantsEcart.raison) || null, source: s ? String(s.document || '') : null, nature: s ? String(s.nature || 'acte') : null, aConfirmer: s && s.aConfirmer ? String(s.aConfirmer) : null };
+  });
+  return l.length ? l : null;
+}
+
+/**
  * Contrôle des loyers (L16) : pour chaque appartement et chaque plateforme, loyers du registre (recettes comptées de la plateforme,
  * brut) moins commissions notées (onglet Charges, même plateforme, ni Exclu, ni Perso, ni À venir, ni Manquant) = versements du
  * récapitulatif annuel de la plateforme (historique des versements relu, api/_historique_versements.js), au centime (V5).
@@ -383,11 +416,17 @@ export async function etatBilan(s, q, deps = {}) {
   const chOk = ch && !ch.absent ? ch : null;
   const def = anneeDefinitive(cfg.LMNP, an); // D88 : liasse corrigée déposée = année signée (même règle que la porte V6)
   if (def && signature !== 'signée') signature = 'signée';
+  const amortB = chOk ? tableauAmortissements(chOk, cfg.LMNP.cumulOuverture) : null, statutB = chOk ? blocStatut(chOk, !!close || !!def) : null;
+  const S = deps.simulations || (await import('./_simulations.js'));
   const out = {
     entite: s, an, close: close ? String(close) : null, lu_le: (chOk && chOk.maj) || null, ...(def ? { definitif: true } : {}),
     etapes: etapesBilan({ an, auj, close, definitif: def, papiers, papiersErreur, ch, chErreur, signature, c2042: persoAn && persoAn.cases2042, preuve, archives, archivesErreur }),
-    amortissements: chOk ? tableauAmortissements(chOk, cfg.LMNP.cumulOuverture) : null,
+    amortissements: amortB,
     loyers: chOk ? controleLoyers(chOk, historiques, cfg.LMNP.biens || []) : null,
+    statut: statutB, // D95
+    composants: chOk ? blocComposants(chOk, cfg.LMNP.biens || []) : null, // D95
+    simulations: chOk ? { micro: S.simulationMicro(chOk, cfg.LMNP.biens || [], (cfg.FISCALITE || {}).microBIC), cfe: S.cfeAnnee(chOk),
+      plusValue: S.departPlusValue(chOk, cfg.LMNP.biens || [], amortB, statutB, cfg.FISCALITE || {}) } : null, // D96 (point 5)
     documents: documentsBilan(an, { close, signee: signature === 'signée', definitif: !!def, registre: (ch && ch.registre) || '', anEnCours: Number(auj.slice(0, 4)) }),
     pieces: (deps.pieces || (await import('./_lmnp_pieces.js'))).piecesAnnee(an, auj), // D66 : pièces produites par Mon QG (liens), comparaison lue à part
     piecesCabinet: await documentsCabinet(an, { close, lmnp: cfg.LMNP, perso: cfg.PERSO, lien: deps.lien || (async (/** @type {string} */ c) => {

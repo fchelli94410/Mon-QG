@@ -863,6 +863,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const feuille = illisibles.length ? null : construireFeuille(EFI.lmnp, { ...liasse, controles: [...liasse.controles, ...seuils.filter((c) => c.bloquant && !c.ok).map((c) => ({ libelle: c.nom, ok: false })), ...dml.alertes.filter((a) => a.bloquant).map((a) => ({ libelle: `registre 39 C : ${a.texte}`, ok: false })), ...ch.erreurs.map((e) => ({ libelle: `erreur du registre : ${e}`, ok: false }))] }, { an, sources: { bilan: src('Bilan N, Immobilisations'), resultat: src('Recettes, Charges, Amortissements, Reports'), immobilisations: src('Immobilisations, Charges (À amortir)'), reports: src('Reports') } });
   const data = /** @type {any} */ ({ registre: chemin, feuille, e39: liasse.e39, maj: new Date().toISOString(), ...ch, coherence, ...(sourceCommune ? { sourceCommune, ...(sourceCommune.incomplet ? { incomplet: true } : {}), ...(sourceCommune.ignorees ? { ignorees: sourceCommune.ignorees } : {}) } : {}), liasse: illisibles.length ? null : liasse, ...(illisibles.length ? { liasseBloquee: illisibles } : {}) });
   if (notesFEC.length) data.notesFEC = notesFEC; // audit 12 (m3)
+  if (liasse.recoupements) data.recoupements = liasse.recoupements; // D95 : L7 (prix hors terrain = composants) lu par l'onglet Bilan comptable
   // 03/12 : second moteur indépendant (écart zéro) ; doublons possibles = points à trancher, masqués s'ils sont déjà réglés (registre)
   const ac = autocontroleChiffres(ch);
   const sm = deuxiemeMoteur({ charges, recettes, amortissements, an }, ch);
