@@ -22,7 +22,7 @@ const couper = (s, n) => sansDemi(s.length > n ? s.slice(0, n - 1) + '…' : s);
 /**
  * Lot déposé par le portable → éléments propres (chemin OneDrive coupé en dossier + nom, texte nettoyé).
  * Un élément sans chemin, hors OneDrive (« C:\… ») ou presque sans texte est ignoré.
- * @param {any} lot @returns {{ dossier: string, nom: string, texte: string }[]}
+ * @param {any} lot @returns {{ dossier: string, nom: string, texte: string, echecs?: number }[]}
  */
 export function elementsDuLot(lot) {
   const l = Array.isArray(lot) ? lot : (lot && Array.isArray(lot.elements) ? lot.elements : []);
@@ -33,7 +33,9 @@ export function elementsDuLot(lot) {
     const texte = plat(x.texte);
     if (texte.replace(/\s/g, '').length < 20) continue;
     const i = chemin.lastIndexOf('/');
-    out.push({ dossier: i < 0 ? '' : chemin.slice(0, i), nom: i < 0 ? chemin : chemin.slice(i + 1), texte });
+    const el = /** @type {any} */ ({ dossier: i < 0 ? '' : chemin.slice(0, i), nom: i < 0 ? chemin : chemin.slice(i + 1), texte });
+    if (Number(x.echecs) > 0) el.echecs = Number(x.echecs); // C116 (F6) : recherches ratées sur ce texte, gardées dans le lot
+    out.push(el);
   }
   return out;
 }
@@ -129,18 +131,44 @@ async function listerLots(h) {
   return out;
 }
 export const RESTE = /-reste\.json$/i; export const RESTE_JOURS = 30;
+// C116 (relecture) : recherche par paquets (une requête pour PAQUET textes au plus) ; un texte dont la recherche rate ECHECS_MAX
+// fois (texte « poison », nom qui fait planter la requête) passe dans les « restes » au lieu de bloquer le lot.
+export const PAQUET = 50, ECHECS_MAX = 3;
+const LIMITE_URL = 6000, LIMITE_LIGNES = 1000;
+const brut = (/** @type {any} */ e) => ({ chemin: (e.dossier ? e.dossier + '/' : '') + e.nom, texte: e.texte, ...(e.echecs ? { echecs: e.echecs } : {}) });
 // Audit 2 (G2) : textes dont le fichier n'est pas (encore) en base → lot « …-reste.json » relu aux passages suivants
 // (avant : comptés « sans_fichier » et perdus au renommage « fait »). Abandon après 30 jours, compté dans « abandonnes ».
+// C116 : le lot « reste » note le jour de sa lecture (« vu ») : il n'est relu qu'une fois par jour.
 // Renvoie true si le lot lu peut être marqué « fait ».
 async function garderReste(h, f, lot, restes, st, jour) {
   const depuis = (RESTE.test(f.name) && lot && lot.depuis) || jour;
   if ((Date.parse(jour) - Date.parse(depuis)) / 86400000 > RESTE_JOURS) { st.abandonnes = (st.abandonnes || 0) + restes.length; return true; }
   const url = RESTE.test(f.name) ? `${G}/me/drive/items/${f.id}/content` : `${G}/me/drive/root:/${chem(DOSSIER_LOTS + '/' + f.name.replace(/\.json$/i, '-reste.json'))}:/content`;
-  const corps = JSON.stringify({ version: 1, depuis, elements: restes.map((e) => ({ chemin: (e.dossier ? e.dossier + '/' : '') + e.nom, texte: e.texte })) });
+  const corps = JSON.stringify({ version: 1, depuis, vu: jour, elements: restes.map(brut) }); // échecs gardés (F6)
   const r = await fetch(url, { method: 'PUT', headers: { ...h, 'Content-Type': 'application/json' }, body: corps });
   if (!r.ok) { st.erreur = f.name + ' : textes sans fichier pas mis de côté (' + r.status + '), lot gardé'; return false; }
   st.en_attente = (st.en_attente || 0) + restes.length;
-  return !RESTE.test(f.name); // un lot « reste » réécrit garde son nom : relu au prochain passage
+  return !RESTE.test(f.name); // un lot « reste » réécrit garde son nom : relu le lendemain
+}
+
+/** C116 : prochain paquet à chercher (PAQUET textes au plus, adresse de la requête bornée), à partir de i. */
+function paquetDe(els, i, max) {
+  const p = []; let n = 0;
+  for (let k = i; k < els.length && p.length < max; k++) {
+    const l = encodeURIComponent(variantes(els[k].nom).join('","')).length + 8;
+    if (p.length && n + l > LIMITE_URL) break;
+    p.push(els[k]); n += l;
+  }
+  return p;
+}
+/** C116 : une requête pour tout le paquet (titres), le dossier est rapproché ici ; renvoie la ligne trouvée de chaque texte ou null. */
+async function lirePaquet(paquet, lire) {
+  const noms = [...new Set(paquet.flatMap((el) => variantes(el.nom)))];
+  const t = (await lire(`qg_memoire?select=id,titre,meta&source=eq.document&id=gte.fichier:&id=lt.${FIN_FICHIER}&titre=in.${dansListe(noms)}&limit=${LIMITE_LIGNES}`)) || [];
+  return paquet.map((el) => {
+    const n = new Set(variantes(el.nom)), d = new Set(variantes(el.dossier));
+    return t.find((x) => n.has(x.titre) && x.meta && typeof x.meta.dossier === 'string' && d.has(x.meta.dossier)) || null;
+  });
 }
 
 /**
@@ -148,29 +176,49 @@ async function garderReste(h, f, lot, restes, st, jour) {
  * Audit 2 : un lot n'est marqué « fait » qu'après lecture complète (JSON valide, base lisible, chaque texte écrit ou mis de côté).
  * Audit 3 (G-1) : refus = lignes refusées mises de côté par ecrire (REFUS.lignes de _souvenirs.js, réécrites par la file
  * « a_reecrire », abandon compté après 20 essais). Une ligne refusée ET mise de côté ne bloque plus le lot (avant : relu sans fin).
+ * C116 (13/12) : un lot pas fini dans le temps donné était relu EN ENTIER au passage suivant : un gros lot n'était jamais fini,
+ * « suite » restait vrai et memoire.yml rappelait 25 fois (17,5 min toutes les 3 h). Maintenant ce qui est lu est écrit, le lot
+ * est réécrit avec le reste seulement et reprend là où il s'était arrêté. Au moins un paquet est lu par appel : un appel peut
+ * dépasser son temps de la durée d'une requête. Les lots nouveaux passent avant les « reste », relus une fois par jour au plus,
+ * et un « reste » ne met jamais « suite » à vrai (il ne fait pas rappeler la mémoire).
  * @param {{ at: string, fin: number, lire: (path: string, opts?: any) => Promise<any>, ecrire: (l: any[]) => Promise<number>, jour?: string, refus?: Map<string, any> }} o
  */
 export async function importerScans({ at, fin, lire, ecrire, jour = new Date().toISOString().slice(0, 10), refus }) {
   const h = { Authorization: 'Bearer ' + at };
   const tous = await listerLots(h);
   if (!tous) return { lots: 0 };
-  const lots = tous.filter((f) => f.file && /^lot-.*\.json$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
+  const rang = (/** @type {any} */ f) => (RESTE.test(f.name) ? 1 : 0);
+  const lots = tous.filter((f) => f.file && /^lot-.*\.json$/i.test(f.name)).sort((a, b) => rang(a) - rang(b) || a.name.localeCompare(b.name));
   const st = /** @type {any} */ ({ lots: 0, textes: 0, sans_fichier: 0 });
   for (const f of lots) {
-    if (Date.now() > fin - 3000) { st.suite = true; break; }
+    const reste = RESTE.test(f.name);
+    if (Date.now() > fin - 3000) { if (!reste) st.suite = true; break; }
     const c = await fetch(`${G}/me/drive/items/${f.id}/content`, { headers: h });
     if (!c.ok) { st.erreur = f.name + ' illisible (' + c.status + ')'; continue; }
     let lot;
     try { lot = JSON.parse(await c.text()); } catch { st.erreur = f.name + ' : pas du JSON, lot gardé'; continue; } // audit 2 (F4)
-    const lignes = [], restes = []; let ko = null;
-    for (const el of elementsDuLot(lot)) {
-      if (Date.now() > fin - 2000) break;
-      const q = `qg_memoire?select=id,meta&source=eq.document&id=gte.fichier:&id=lt.${FIN_FICHIER}&titre=in.${dansListe(variantes(el.nom))}&meta->>dossier=in.${dansListe(variantes(el.dossier))}&limit=1`;
-      let t; try { t = await lire(q); } catch (e) { ko = e; break; } // audit 2 (G2) : base illisible ≠ fichier absent
-      if (t && t[0]) lignes.push(ligneScan(t[0], el, jour)); else restes.push(el);
+    if (reste && lot && lot.vu === jour) continue; // C116 : déjà relu aujourd'hui
+    const lignes = [], restes = [], aChercher = []; let ko = null, faits = 0, unParUn = 0;
+    for (const el of elementsDuLot(lot)) ((el.echecs || 0) >= ECHECS_MAX ? restes : aChercher).push(el); // F6 : texte poison mis de côté
+    while (faits < aChercher.length) {
+      if (faits && Date.now() > fin - 2000) break;
+      const paquet = paquetDe(aChercher, faits, faits < unParUn ? 1 : PAQUET);
+      let trouves;
+      try { trouves = await lirePaquet(paquet, lire); } catch (e) { // audit 2 (G2) : base illisible ≠ fichier absent
+        if (paquet.length > 1) { unParUn = faits + paquet.length; continue; } // F6 : paquet refusé → un par un pour trouver le texte en cause
+        const el = paquet[0]; el.echecs = (el.echecs || 0) + 1;
+        if (el.echecs >= ECHECS_MAX) { restes.push(el); faits++; continue; } // F6 : 3e échec sur ce texte : mis de côté, le lot avance
+        ko = e; break;
+      }
+      paquet.forEach((el, k) => { if (trouves[k]) lignes.push(ligneScan(trouves[k], el, jour)); else restes.push(el); });
+      faits += paquet.length;
     }
-    if (Date.now() > fin - 2000) { st.suite = true; break; } // lot pas fini : relu en entier au prochain passage (écriture sans doublon)
-    if (ko) { st.erreur = f.name + ' : base illisible (' + String((ko && ko.message) || ko).slice(0, 120) + '), lot gardé'; continue; }
+    if (ko || faits < aChercher.length) {
+      await reprendreLot(h, f, lot, lignes, restes, aChercher.slice(faits), ecrire, refus, st);
+      if (ko) st.erreur = f.name + ' : base illisible (' + String((ko && ko.message) || ko).slice(0, 120) + '), reste du lot gardé';
+      if (!reste) st.suite = true;
+      break;
+    }
     const voulues = new Set(lignes.map((x) => x.id)).size; // un même fichier deux fois dans le lot = une seule ligne écrite
     if (lignes.length) {
       // Audit 04/12 (H2) : le lot n'est marqué « fait » que si la base a VRAIMENT pris toutes ses lignes ;
@@ -182,13 +230,34 @@ export async function importerScans({ at, fin, lire, ecrire, jour = new Date().t
       if (ecrites + deCote < voulues) { st.erreur = f.name + ' : ' + (voulues - ecrites) + ' ligne(s) refusée(s) par la base, lot gardé pour le prochain passage'; continue; }
       if (deCote) st.mis_de_cote = (st.mis_de_cote || 0) + deCote;
     }
-    st.sans_fichier += restes.length;
-    if (restes.length && !(await garderReste(h, f, lot, restes, st, jour))) continue;
+    const tousRestes = [...elementsDuLot(lot && lot.restes), ...restes]; // C116 : fichiers inconnus vus aux morceaux précédents
+    st.sans_fichier += tousRestes.length;
+    if (tousRestes.length && !(await garderReste(h, f, lot, tousRestes, st, jour))) continue;
     const p = await fetch(`${G}/me/drive/items/${f.id}`, { method: 'PATCH', headers: { ...h, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: PREFIXE_FAIT + f.name }) });
     if (!p.ok) { st.erreur = f.name + ' : pas renommé (' + p.status + '), relu au prochain passage'; continue; }
     st.lots++;
   }
   return st;
+}
+
+/**
+ * C116 : lot coupé par le temps (ou par une recherche ratée). Les lignes déjà lues sont écrites (si la base ne les prend pas
+ * toutes, le lot reste entier) ; le lot est réécrit sous le même nom avec les éléments pas encore lus (« elements », avec leurs
+ * échecs) et les fichiers inconnus déjà vus (« restes »). Sans « vu » : un « reste » coupé reprend au passage suivant.
+ */
+async function reprendreLot(h, f, lot, lignes, restes, aLire, ecrire, refus, st) {
+  if (lignes.length) {
+    let ecrites = 0;
+    try { ecrites = await ecrire(lignes); } catch (e) { st.erreur = f.name + ' : écriture refusée (' + String((e && e.message) || e).slice(0, 120) + ')'; return false; }
+    st.textes += ecrites;
+    const deCote = refus ? [...new Set(lignes.map((x) => x.id))].filter((id) => refus.has(id)).length : 0;
+    if (ecrites + deCote < new Set(lignes.map((x) => x.id)).size) { st.erreur = f.name + ' : ligne(s) refusée(s), lot gardé entier'; return false; }
+  }
+  const corps = { version: 1, ...(lot && lot.depuis ? { depuis: lot.depuis } : {}), elements: aLire.map(brut), restes: [...elementsDuLot(lot && lot.restes), ...restes].map(brut) };
+  const r = await fetch(`${G}/me/drive/items/${f.id}/content`, { method: 'PUT', headers: { ...h, 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+  if (!r.ok) { st.erreur = f.name + ' : reste du lot pas réécrit (' + r.status + '), relu au prochain passage'; return false; }
+  st.morceaux = (st.morceaux || 0) + 1;
+  return true;
 }
 
 /** Étape de la synchro OneDrive (api/_souvenirs.js) : ne la fait jamais échouer. Renvoie true s'il reste des lots. */

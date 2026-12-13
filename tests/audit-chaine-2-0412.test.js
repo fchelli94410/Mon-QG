@@ -124,7 +124,7 @@ test('G2 : fichier pas (encore) en base → textes mis de côté dans un lot « 
   // le fichier arrive en base → texte écrit, lot « reste » fait
   const ecrits = [];
   const g3 = lots({ liste: [{ id: 'R', name: 'lot-20261205-020000-001-reste.json', file: {} }], contenus: { R: reste } });
-  const st3 = await avecFetch(g3.fetch, () => importer({ lire: async (q) => [{ id: 'fichier:' + (decodeURIComponent(q).includes('Bail') ? 'B' : 'A'), meta: {} }], ecrire: async (l) => { ecrits.push(...l); return l.length; }, jour: '2026-12-07' }));
+  const st3 = await avecFetch(g3.fetch, () => importer({ lire: async () => [{ id: 'fichier:B', titre: 'Bail Arles.pdf', meta: { dossier: '01 - Immobilier/Arles' } }, { id: 'fichier:A', titre: 'Attestation.pdf', meta: { dossier: '02 - Pro/21.FCI' } }] /* C116 : une requête pour tout le paquet */, ecrire: async (l) => { ecrits.push(...l); return l.length; }, jour: '2026-12-07' }));
   assert.equal(st3.textes, 2);
   assert.match(ecrits[1].texte, /4455/);
   assert.deepEqual(g3.patchs(), ['fait - lot-20261205-020000-001-reste.json']);
@@ -143,7 +143,7 @@ test('F4 : lot qui n’est pas du JSON valide → pas renommé, erreur dite', as
 test('G3 : plus de 200 fichiers dans vers-qg → la page suivante est lue, le nouveau lot est importé', async () => {
   const faits = Array.from({ length: 200 }, (_, i) => ({ id: 'F' + i, name: `fait - lot-2026${String(i).padStart(4, '0')}-001.json`, file: {} }));
   const g = lots({ liste: faits, page2: [{ id: 'NEUF', name: 'lot-20270601-020000-001.json', file: {} }], contenus: { NEUF: { elements: [{ chemin: 'A/b.pdf', texte: 'texte du scan assez long pour être gardé' }] } } });
-  const st = await avecFetch(g.fetch, () => importer({ lire: async () => [{ id: 'fichier:B', meta: {} }] }));
+  const st = await avecFetch(g.fetch, () => importer({ lire: async () => [{ id: 'fichier:B', titre: 'b.pdf', meta: { dossier: 'A' } }] }));
   assert.ok(g.appels.some((a) => a.url.includes('page2')));
   assert.equal(st.lots, 1); assert.equal(st.textes, 1);
   assert.deepEqual(g.patchs(), ['fait - lot-20270601-020000-001.json']);
@@ -261,7 +261,7 @@ test('famille : panne injectée à chaque point d’entrée → rien marqué fai
   });
   await t.test('importerScans : écriture en base qui lève', async () => {
     const g = lots({ liste: lot, contenus: { L1: DEUX } });
-    const st = await avecFetch(g.fetch, () => importer({ lire: async () => [{ id: 'fichier:X' }], ecrire: async () => { throw new Error('mémoire 503'); } }));
+    const st = await avecFetch(g.fetch, () => importer({ lire: async () => [{ id: 'fichier:X', titre: 'Bail Arles.pdf', meta: { dossier: '01 - Immobilier/Arles' } }], ecrire: async () => { throw new Error('mémoire 503'); } }));
     assert.deepEqual(g.patchs(), []); assert.match(st.erreur, /écriture refusée/);
   });
   await t.test('importerScans : lot « reste » pas enregistré (PUT 503)', async () => {

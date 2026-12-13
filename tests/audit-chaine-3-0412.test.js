@@ -76,7 +76,7 @@ test('G-1 : scans, ligne refusée et mise de côté → lot marqué « fait », 
     if (o.method === 'PATCH') { patchs.push(u); return json({}); }
     return json({}, 404);
   };
-  const o = { at: 'T', fin: Date.now() + 20000, lire: async () => [{ id: 'fichier:F0', meta: {} }], ecrire: S.ecrire };
+  const o = { at: 'T', fin: Date.now() + 20000, lire: async () => [{ id: 'fichier:F0', titre: 'refuse.pdf', meta: { dossier: 'Docs' } }], ecrire: S.ecrire };
   S.REFUS.lignes.clear();
   const p1 = [];
   const st = /** @type {any} */ (await avecFetch(fauxLots(p1), () => importerScans({ ...o, refus: S.REFUS.lignes })));
@@ -144,7 +144,7 @@ test('famille 1 : pour chaque chemin de réessai, un élément toujours en éche
       return json({}, 404);
     };
     S.REFUS.lignes.clear();
-    for (let p = 1; p <= 3; p++) await avecFetch(fetch, () => importerScans({ at: 'T', fin: Date.now() + 20000, lire: async () => [{ id: 'fichier:F0', meta: {} }], ecrire: S.ecrire, refus: S.REFUS.lignes }));
+    for (let p = 1; p <= 3; p++) await avecFetch(fetch, () => importerScans({ at: 'T', fin: Date.now() + 20000, lire: async () => [{ id: 'fichier:F0', titre: 'refuse.pdf', meta: { dossier: 'Docs' } }], ecrire: S.ecrire, refus: S.REFUS.lignes }));
     assert.equal(patchs.length, 1, 'lot fait une seule fois, plus relu');
     S.REFUS.lignes.clear(); S.REFUS.n = 0;
   });

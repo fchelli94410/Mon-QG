@@ -34,7 +34,7 @@ function baseSimulee(lignes = {}) {
       for (const r of rows) base.set(r.id, { ...base.get(r.id), ...r });
       return new Response('', { status: 201 });
     }
-    if (url.includes('/rest/v1/qg_memoire?select=id,meta')) return json([{ id: 'fichier:A1', meta: { dossier: '01 - Immobilier/Arles' } }]);
+    if (url.includes('/rest/v1/qg_memoire?select=id,titre,meta')) return json([{ id: 'fichier:A1', titre: 'Bail Arles.pdf', meta: { dossier: '01 - Immobilier/Arles' } }]);
     if (url.includes(':/children')) return json({ value: [{ id: 'L1', name: 'lot-20261204.json', file: {} }] });
     if (url.includes('/items/L1/content')) return json({ elements: [{ chemin: '01 - Immobilier/Arles/Bail Arles.pdf', texte: 'Bail meublé n° contrat 778899 loyer 650 euros' }, { chemin: '01 - Immobilier/Arles/Bail Arles.pdf', texte: 'Avenant au bail meublé n° contrat 778899' }] });
     if (url.includes('/items/L1') && o.method === 'PATCH') { appels.renommes.push(JSON.parse(o.body).name); return json({}); }
@@ -68,7 +68,7 @@ test('H2 : ligne refusée par la base → ecrire le dit (compte réel + REFUS) e
     return json({}, 404);
   });
   try {
-    const st = await importerScans({ at: 'T', fin: Date.now() + 20000, lire: async () => [{ id: 'fichier:B', meta: {} }], ecrire: async () => 0 });
+    const st = await importerScans({ at: 'T', fin: Date.now() + 20000, lire: async () => [{ id: 'fichier:B', titre: 'b.pdf', meta: { dossier: 'A' } }], ecrire: async () => 0 });
     assert.equal(patchs.length, 0, 'lot non renommé : relu au prochain passage');
     assert.match(String(st.erreur), /refusée/);
   } finally { globalThis.fetch = vrai; }

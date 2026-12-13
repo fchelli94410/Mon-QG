@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { elementsDuLot, ligneScan, importerScans, TEXTE_MAX } from '../api/_scans.js';
 import { fichierTechnique } from '../api/_souvenirs.js';
+import { readFileSync } from 'node:fs';
 
 test('lot : chemin coupé en dossier + nom, texte nettoyé, éléments vides ou hors OneDrive ignorés', () => {
   const l = elementsDuLot({ version: 1, elements: [
@@ -47,11 +48,12 @@ test('import : texte recopié dans la ligne du fichier trouvé, lot renommé « 
   const lus = [], ecrits = [];
   try {
     const st = await importerScans({ at: 'T', fin: Date.now() + 30000, jour: '2026-12-05',
-      lire: async (q) => { lus.push(q); return decodeURIComponent(q).includes('titre=in.("b.pdf"') ? [{ id: 'fichier:B', meta: { dossier: 'A' } }] : []; },
+      lire: async (q) => { lus.push(q); return decodeURIComponent(q).includes('titre=in.("b.pdf"') ? [{ id: 'fichier:B', titre: 'b.pdf', meta: { dossier: 'A' } }, { id: 'fichier:X', titre: 'b.pdf', meta: { dossier: 'Autre' } }] : []; },
       ecrire: async (l) => { ecrits.push(...l); return l.length; } });
     assert.deepEqual(st, { lots: 1, textes: 1, sans_fichier: 1, en_attente: 1 }); // audit 2 (G2) : fichier inconnu mis de côté dans un lot « reste »
   } finally { globalThis.fetch = vraiFetch; }
-  assert.match(decodeURIComponent(lus[0]), /meta->>dossier=in\.\("A"\)&/);
+  assert.equal(lus.length, 1, 'C116 (M3) : une seule requête pour le lot');
+  assert.match(decodeURIComponent(lus[0]), /titre=in\.\("b\.pdf","inconnu\.pdf"\)&/);
   assert.match(lus[0], /id=gte\.fichier:/);
   assert.equal(ecrits[0].id, 'fichier:B');
   assert.match(ecrits[0].texte, /5037839052/);
@@ -70,4 +72,122 @@ test('import : pas encore de dossier de lots = rien à faire, sans erreur', asyn
   globalThis.fetch = /** @type {any} */ (async () => new Response('', { status: 404 }));
   try { assert.deepEqual(await importerScans({ at: 'T', fin: Date.now() + 9000, lire: async () => [], ecrire: async () => 0 }), { lots: 0 }); }
   finally { globalThis.fetch = vraiFetch; }
+});
+
+// C116 (13/12/2026) : un lot de scans trop gros pour un appel était relu EN ENTIER à l'appel suivant, jamais fini : « suite »
+// restait vrai et memoire.yml rappelait la mémoire 25 fois (17,5 min à chaque passage, 8 passages par jour).
+// Faux OneDrive commun : des lots par nom, contenu réécrit par PUT, renommés par PATCH, « reste » créés par PUT sur un chemin.
+function fauxOneDrive(lots) {
+  const d = { lots: new Map(Object.entries(lots).map(([nom, c], i) => ['L' + i, { nom, c }])) };
+  d.fetch = async (url, o = {}) => {
+    const u = decodeURIComponent(String(url));
+    if (u.includes(':/children')) return new Response(JSON.stringify({ value: [...d.lots].map(([id, x]) => ({ id, name: x.nom, file: {} })) }));
+    const m = u.match(/\/items\/(L\d+)(\/content)?$/);
+    if (m && m[2] && !o.method) return new Response(JSON.stringify(d.lots.get(m[1]).c));
+    if (m && m[2] && o.method === 'PUT') { d.lots.get(m[1]).c = JSON.parse(o.body); return new Response('{}'); }
+    if (m && o.method === 'PATCH') { d.lots.get(m[1]).nom = JSON.parse(o.body).name; return new Response('{}'); }
+    const r = u.match(/vers-qg\/(lot-[^/:]*-reste\.json):\/content$/);
+    if (r && o.method === 'PUT') { d.lots.set('L' + d.lots.size, { nom: r[1], c: JSON.parse(o.body) }); return new Response('{}'); }
+    return new Response('', { status: 500 });
+  };
+  return d;
+}
+// Faux Supabase : fichiers connus doc-N.pdf du dossier « Dossier » (sauf N % 5 = 4, inconnus) ; chaque requête coûte 1 s.
+const nomsDe = (q) => [...decodeURIComponent(q).matchAll(/doc-(\d+)\.pdf/g)].map((x) => Number(x[1]));
+const connus = (q) => nomsDe(q).filter((n) => n % 5 !== 4).map((n) => ({ id: 'fichier:' + n, titre: `doc-${n}.pdf`, meta: { dossier: 'Dossier' } }));
+const texte = (i) => ({ chemin: `Dossier/doc-${i}.pdf`, texte: `Texte inventé numéro ${i} assez long pour compter` });
+
+test('C116 : un lot plus long qu’un passage finit en 3 passages, par paquets de 50, sans jamais repartir du début ni rien oublier', async () => {
+  const N = 1300; // 26 paquets de 50 ; 4 paquets par appel (1 s par requête, 5 s par appel) ; 3 appels au plus par passage
+  const od = fauxOneDrive({ 'lot-1.json': { version: 1, elements: Array.from({ length: N }, (_, i) => texte(i)) } });
+  const vraiFetch = globalThis.fetch, vraiNow = Date.now;
+  let t = 0; const cherches = [], ecrits = []; let requetes = 0;
+  const o = { at: 'T', fin: 5000, jour: '2026-12-13', ecrire: async (l) => { ecrits.push(...l.map((x) => x.id)); return l.length; },
+    lire: async (q) => { t += 1000; requetes++; cherches.push(...nomsDe(q)); return connus(q); } };
+  const lot = () => od.lots.get('L0'), passages = [];
+  try {
+    globalThis.fetch = /** @type {any} */ (od.fetch); Date.now = () => t;
+    for (let p = 1; p <= 10 && !lot().nom.startsWith('fait - '); p++) {
+      const appels = [];
+      for (let i = 0; i < 3; i++) { t = 0; const st = await importerScans(o); appels.push(st); if (!st.suite) break; }
+      passages.push({ appels: appels.length, restants: lot().c.elements.length, fait: lot().nom.startsWith('fait - ') });
+    }
+  } finally { globalThis.fetch = vraiFetch; Date.now = vraiNow; }
+  assert.deepEqual(passages, [{ appels: 3, restants: 700, fait: false }, { appels: 3, restants: 100, fait: false }, { appels: 1, restants: 100, fait: true }],
+    'fini au 3e passage ; chaque passage reprend où le précédent s’est arrêté ; 3 appels au plus par passage');
+  assert.equal(requetes, 26, 'une requête par paquet de 50 textes (M3), pas une par texte');
+  assert.deepEqual(cherches, Array.from({ length: N }, (_, i) => i), 'chaque texte cherché une seule fois, dans l’ordre : aucun recommencement');
+  assert.deepEqual(ecrits, Array.from({ length: N }, (_, i) => i).filter((i) => i % 5 !== 4).map((i) => 'fichier:' + i), 'chaque texte trouvé écrit une seule fois');
+  const reste = [...od.lots.values()].find((x) => x.nom === 'lot-1-reste.json');
+  assert.equal(reste.c.elements.length, N / 5, 'fichiers inconnus de tous les morceaux mis de côté, rien d’oublié');
+  assert.equal(reste.c.vu, '2026-12-13');
+});
+
+test('C116 : un « reste » de 30 inconnus n’affame pas un nouveau lot, ne fait jamais rappeler la mémoire, et n’est relu qu’une fois par jour', async () => {
+  const od = fauxOneDrive({
+    'lot-1-reste.json': { version: 1, depuis: '2026-12-10', elements: Array.from({ length: 30 }, (_, i) => texte(5 * i + 4)) },
+    'lot-2.json': { version: 1, elements: Array.from({ length: 5 }, (_, i) => texte(1000 + i * 5)) }
+  });
+  const vraiFetch = globalThis.fetch, vraiNow = Date.now;
+  let t = 0; const ordre = [];
+  const o = { at: 'T', fin: 5000, jour: '2026-12-13', ecrire: async (l) => l.length,
+    lire: async (q) => { t += 1000; ordre.push(nomsDe(q).length); return connus(q); } };
+  try {
+    globalThis.fetch = /** @type {any} */ (od.fetch); Date.now = () => t;
+    t = 0; const st1 = await importerScans(o);
+    assert.ok(!st1.suite, 'passage sans retard : 1 seul appel');
+    assert.equal(st1.lots, 1); assert.equal(st1.textes, 5);
+    assert.deepEqual(ordre, [5, 30], 'le nouveau lot d’abord, le « reste » ensuite (une requête chacun)');
+    assert.equal(od.lots.get('L0').c.vu, '2026-12-13');
+    t = 0; const st2 = await importerScans(o);
+    assert.ok(!st2.suite); assert.deepEqual(ordre, [5, 30], 'même jour : le « reste » n’est pas relu');
+    t = 4500; od.lots.get('L0').c.vu = '2026-12-12'; const st3 = await importerScans(o);
+    assert.ok(!st3.suite, 'plus le temps de lire le « reste » : la mémoire n’est pas rappelée pour lui');
+    t = 0; const st4 = await importerScans({ ...o, jour: '2026-12-14' });
+    assert.ok(!st4.suite); assert.deepEqual(ordre, [5, 30, 30], 'relu le lendemain');
+  } finally { globalThis.fetch = vraiFetch; Date.now = vraiNow; }
+});
+
+test('C116 : même si la 1re recherche dépasse le temps restant, un appel lit au moins un paquet (le lot avance toujours)', async () => {
+  const od = fauxOneDrive({ 'lot-1.json': { version: 1, elements: Array.from({ length: 60 }, (_, i) => texte(i)) } });
+  const vraiFetch = globalThis.fetch, vraiNow = Date.now;
+  try {
+    let t = 6900; globalThis.fetch = /** @type {any} */ (od.fetch); Date.now = () => t; // fin à 10 000 : 3,1 s restantes, la base met 5 s
+    const st = await importerScans({ at: 'T', fin: 10000, jour: '2026-12-13', lire: async (q) => { t += 5000; return connus(q); }, ecrire: async (l) => l.length });
+    assert.equal(st.morceaux, 1); assert.equal(st.textes, 40); assert.ok(st.suite);
+    assert.equal(od.lots.get('L0').c.elements.length, 10);
+  } finally { globalThis.fetch = vraiFetch; Date.now = vraiNow; }
+});
+
+test('C116 (F6) : un texte « poison » qui fait rater la recherche est mis de côté au 3e échec ; les autres textes avancent', async () => {
+  const od = fauxOneDrive({ 'lot-1.json': { version: 1, elements: [texte(0), { chemin: 'Dossier/poison.pdf', texte: 'Texte inventé qui fait planter la base' }, texte(1), texte(2)] } });
+  const vraiFetch = globalThis.fetch, vraiNow = Date.now;
+  const ecrits = [];
+  const o = { at: 'T', fin: 60000, jour: '2026-12-13', ecrire: async (l) => { ecrits.push(...l.map((x) => x.id)); return l.length; },
+    lire: async (q) => { if (decodeURIComponent(q).includes('poison')) throw new Error('requête refusée'); return connus(q); } };
+  try {
+    globalThis.fetch = /** @type {any} */ (od.fetch); Date.now = () => 0;
+    const st1 = await importerScans(o);
+    assert.ok(st1.suite && /base illisible/.test(st1.erreur));
+    assert.deepEqual(ecrits, ['fichier:0'], 'le texte avant le poison est écrit');
+    assert.deepEqual(od.lots.get('L0').c.elements.map((e) => [e.chemin, e.echecs || 0]), [['Dossier/poison.pdf', 1], ['Dossier/doc-1.pdf', 0], ['Dossier/doc-2.pdf', 0]]);
+    await importerScans(o);
+    const st3 = await importerScans(o);
+    assert.ok(!st3.suite); assert.equal(st3.lots, 1);
+    assert.deepEqual(ecrits, ['fichier:0', 'fichier:1', 'fichier:2']);
+    const reste = [...od.lots.values()].find((x) => x.nom === 'lot-1-reste.json');
+    assert.deepEqual(reste.c.elements.map((e) => [e.chemin, e.echecs]), [['Dossier/poison.pdf', 3]], 'mis de côté avec ses échecs : plus jamais cherché');
+  } finally { globalThis.fetch = vraiFetch; Date.now = vraiNow; }
+});
+
+test('C116 : memoire.yml garde ses 8 passages par jour, mais chacun court (3 rappels, 10 min au plus) ; OneDrive au plus 1/3 du temps', () => {
+  const lire = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const y = lire('.github/workflows/memoire.yml');
+  assert.ok(y.includes("- cron: '7 0-21/3 * * *'"), '8 passages par jour, inchangés');
+  assert.equal(Number(y.match(/for i in \$\(seq 1 (\d+)\); do/)[1]), 3);
+  const synchro = y.slice(y.indexOf('  synchro:'), y.indexOf('  ecran-t6:'));
+  assert.equal(Number(synchro.match(/timeout-minutes: (\d+)/)[1]), 10);
+  assert.ok(!/curl -sS -H "Authorization: bearer/.test(y), 'jeton GitHub demandé avec --max-time 15');
+  assert.match(synchro, /if: failure\(\) \|\| cancelled\(\)[\s\S]*quoi=alerte/, 'alerte aussi si le passage est coupé');
+  assert.match(lire('api/_souvenirs.js'), /p === 'onedrive' && parties\.includes\('mails'\) \? Math\.min\(fin, Date\.now\(\) \+ budgetMs \/ 3\)/, 'les mails gardent au moins 2/3 du temps');
 });
