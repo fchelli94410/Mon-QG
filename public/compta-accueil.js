@@ -35,7 +35,7 @@
 
     // 1. Où en est la location meublée, en un coup d'œil (D55, D61) : argent qui reste vraiment, puis résultat imposable en second.
     // D103 (Franck 13/12 : titre en double) : le titre « Location meublée AAAA » est dans l’en-tête de la page (public/compta.js)
-    h += ui.H('En un coup d’œil', p.lu_le ? `registre lu le ${ui.esc(ui.jm(p.lu_le))}` : '');
+    h += ui.H('En un coup d’œil', ''); // D106 (A1) : la date est dans « À jour au … » en haut de page, plus redite ici
     if (Array.isArray(p.biens) && p.biens.length) {
       // D61 (demande de Franck du 09/12) : le chiffre principal est l'argent qui reste vraiment (prêts compris, api/_compta_cashflow.js) ;
       // le résultat imposable passe en second, sur une ligne discrète. Incomplet = dit, avec la somme de ce qui est lu.
@@ -80,8 +80,12 @@
       // Remarque 2 de Franck (09/12 22 h 04) : 0 manquant = barre pleine. Les papiers « à vérifier » sont reçus (vert clair) ; année
       // close : les introuvables ne sont plus demandés (anneesCloses), ils sortent de la barre et sont dits à part.
       const ouverts = manque + (p.close ? 0 : intr);
-      const det = [av ? `${av} à vérifier` : '', intr ? `${intr} papier${intr > 1 ? 's' : ''} introuvable${intr > 1 ? 's' : ''} (cherché${intr > 1 ? 's' : ''} partout)${p.close ? ', plus demandés (année close)' : ''}` : ''].filter(Boolean).join(' · ');
-      lignes.push(`<div class="pad"><div class="t">${ok} papiers reçus · ${manque} manquant${manque > 1 ? 's' : ''} à ce jour</div>${det ? `<div class="s">${det}</div>` : ''}<div class="sbar" style="margin-top:8px"><span style="flex:${ok};background:#2E9E62"></span><span style="flex:${av};background:#9BD4B4"></span><span style="flex:${ouverts};background:#E3A33B"></span></div></div>`);
+      // D106 (A2) : une seule ligne qui ne se contredit pas (« 240 papiers reçus · 3 introuvables »), puis ce qui reste attendu ;
+      // la barre a sa légende (mêmes nombres, lus tels quels)
+      const tete = [`${ok} papiers reçus`, manque ? `${manque} manquant${manque > 1 ? 's' : ''}` : '', intr ? `${intr} introuvable${intr > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+      const det = [manque ? '' : `aucun autre papier attendu à ce jour`, av ? `${av} à vérifier` : '', intr && p.close ? 'introuvables : plus demandés (année close)' : ''].filter(Boolean).join(' · ');
+      const lg = [[ok, '#2E9E62', 'reçus'], [av, '#9BD4B4', 'à vérifier'], [ouverts, '#E3A33B', p.close ? 'manquants' : 'manquants ou introuvables']].filter(([n]) => n).map(([n, c, t]) => `<span><b style="background:${c}"></b>${t} ${n}</span>`).join('');
+      lignes.push(`<div class="pad"><div class="t">${tete}</div>${det ? `<div class="s">${det}</div>` : ''}<div class="sbar" style="margin-top:8px"><span style="flex:${ok};background:#2E9E62"></span><span style="flex:${av};background:#9BD4B4"></span><span style="flex:${ouverts};background:#E3A33B"></span></div><div class="sbar-lg">${lg}</div></div>`);
     }
     if (cm) lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', `Relevés manquants sur ${pl(cm, 'compte', 'comptes')}`, 'à déposer', ' data-onglet="2"'));
     if (aj) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `${pl(aj, 'dépense à justifier', 'dépenses à justifier')}`, 'lignes du relevé sans papier', ' data-onglet="2"'));
@@ -91,7 +95,9 @@
       const nq = nb(b.entrees && b.entrees.questions);
       const mot = [b.entrees && b.entrees.bloquant ? (nq ? pl(nq, 'entrée d’argent à expliquer', 'entrées d’argent à expliquer') : 'Entrées d’argent à expliquer') : '', b.bloquantDebits ? 'lignes du relevé en retard' : ''].filter(Boolean);
       const titre = b.etat === 'bloquant' ? (mot.length ? mot.join(' · ') : 'Contrôle de l’année pas encore vert') : `Contrôle de l’année : ${ui.esc(b.etat)}`;
-      lignes.push(ui.row(C.gris[0], C.gris[1], 'search', titre, 'contrôle de l’année · détail dans Papiers', ' data-onglet="2"'));
+      // D106 (A3) : entrées d'argent à expliquer = mêmes mots et même icône que dans Papiers
+      if (b.etat === 'bloquant' && nq && b.entrees && b.entrees.bloquant) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', pl(nq, 'entrée d’argent à expliquer', 'entrées d’argent à expliquer'), 'dire d’où vient chaque virement · dans Papiers', ' data-onglet="2"'));
+      else lignes.push(ui.row(C.gris[0], C.gris[1], 'search', titre, 'contrôle de l’année · détail dans Papiers', ' data-onglet="2"'));
     }
     h += `<div class="card">${lignes.join('') || '<div class="pad"><div class="s">État de la préparation du bilan non reçu : à vérifier.</div></div>'}</div>`;
 

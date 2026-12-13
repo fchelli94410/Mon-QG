@@ -92,7 +92,8 @@ export function controlesSeuils(x) {
   res.slice(avant).forEach((c) => { c.bien = bien; });
   // CFE (L13) : cotisation minimum non due si recettes ≤ 5 000 € (CGI art. 1647 D, I) ; au-dessus, avis à prendre et charge à compter
   if (r <= SEUIL_CFE) res.push({ code: 'cfe_exoneree', nom: `CFE : recettes ${euros(r)} ≤ 5 000 €, pas de cotisation minimum (CGI art. 1647 D)`, ok: true, bloquant: false });
-  else res.push({ code: 'cfe_due', nom: `CFE due (recettes ${euros(r)} > 5 000 €) : avis de l'année dans l'espace professionnel impots.gouv, à payer avant le 15/12`, ok: false, bloquant: false });
+  // D106 (B7) : phrase sans signe « > » ; espace normale dans le montant (l'espace fine ne s'affichait pas)
+  else res.push({ code: 'cfe_due', nom: `CFE due : recettes de ${euros(r).replace(/\u202f/g, ' ')}, au-dessus du seuil de 5 000 € ; avis de l'année dans l'espace professionnel impots.gouv, à payer avant le 15/12`, ok: false, bloquant: false });
   return res;
 }
 

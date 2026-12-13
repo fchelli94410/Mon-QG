@@ -43,7 +43,7 @@ test('accueil (D55, D61) : argent qui reste en chiffre principal, résultat impo
   const r = globalThis.ComptaVues.bilan({ id: 'lmnp' }, { ...d, _photo: { ...p, cashflow: { ...cashflow, biens: [{ nom: 'Courbevoie', loyers: 1234500, depenses: 0, pret: 0, impots: 0, reste: 1234500, complet: true, prets: [], manques: [] }] } } }, ui);
   assert.match(r, /Chaque appartement/); assert.match(r, new RegExp(e(12345)));
   const inc = accueil({ id: 'lmnp' }, { ...d, _photo: { ...p, cashflow: { ...cashflow, total: { ...cashflow.total, complet: false } } } }, ui);
-  assert.match(inc, new RegExp('cf-gros" style="color:#374151">\\+' + e(4499.33) + '.*provisoire')); assert.doesNotMatch(inc, /incomplet/i); // D79
+  assert.match(inc, new RegExp('cf-gros" style="color:#2E9E62">\\+' + e(4499.33) + '.*provisoire')); assert.doesNotMatch(inc, /incomplet/i); // D79 ; D106 (R3) : vert ou rouge même provisoire
   const sansRes = accueil({ id: 'lmnp' }, { ...d, _photo: photoOk }, ui);
   assert.match(sansRes, /Résultat comptable<\/div><div class="s">[^<]*<\/div><div class="cf-gros" style="color:#9CA3AF">—<\/div><div class="s">à vérifier/); // DC42 : registre non lu, jamais un faux 0
   assert.match(sansRes, /calcul non reçu/); assert.doesNotMatch(sansRes, /incomplet/i);
@@ -51,7 +51,7 @@ test('accueil (D55, D61) : argent qui reste en chiffre principal, résultat impo
 
 test('état des lieux : bilan (reçus, manquants, à justifier) et échéances (retard, à venir, rendez-vous)', () => {
   const h = accueil({ id: 'lmnp' }, { ...d, _photo: photoOk }, ui);
-  assert.match(h, /232 papiers reçus · 14 manquants à ce jour/);
+  assert.match(h, /232 papiers reçus · 14 manquants/); assert.match(h, /class="sbar-lg"><span><b style="background:#2E9E62"><\/b>reçus 232/); // D106 (A2) : barre avec légende
   assert.doesNotMatch(h, /%/, 'aucun pourcentage calculé');
   assert.match(h, /90 dépenses à justifier/);
   assert.match(h, /Relevés manquants sur 2 comptes/);
@@ -63,7 +63,7 @@ test('état des lieux : bilan (reçus, manquants, à justifier) et échéances (
 test('année close : chiffres figés, rectification par V6 ; agenda non lu et registre en erreur = incomplet', () => {
   const h = accueil({ id: 'lmnp' }, { ...d, annee: 2025, _photo: { an: 2025, close: true, agenda: 'erreur', biensErreur: 'Connexion OneDrive indisponible' } }, ui);
   assert.match(h, /Année 2025/); assert.match(h, /Année close · chiffres finalisés/); assert.match(h, /rectification avec son motif/);
-  assert.match(h, /Préparation du bilan 2025/); assert.doesNotMatch(h, /déposé/); assert.doesNotMatch(h, /Ajouter un justificatif/);
+  assert.match(h, /Préparation du bilan 2025/); assert.doesNotMatch(h, /déposé/); assert.doesNotMatch(h, /Ajouter un (papier|justificatif)/);
   assert.match(h, /Registre pas encore lu.*Connexion OneDrive indisponible/s); // D79
   assert.doesNotMatch(h, /Prochaines échéances|Agenda Outlook non lu/); // D102 (correction 9) : année close, plus d'échéance ici
   const o = accueil({ id: 'lmnp' }, { ...d, _photo: { an: 2026, agenda: 'erreur', biensErreur: 'x' } }, ui);
@@ -240,11 +240,11 @@ test('DC41/DC42 : Résultats, chaque appartement montre argent réel ET résulta
   const cf = { an: 2025, dernierMoisClos: 12, total: { loyers: 1000, depenses: 300, pret: 0, impots: 0, reste: 700, complet: true, familles: [{ nom: 'Ménage', montant: 300 }] },
     biens: [{ nom: 'A', loyers: 1000, depenses: 300, pret: 0, impots: 0, reste: 700, complet: true, prets: [], familles: [{ nom: 'Ménage', montant: 300 }] }], mois: [], alertes: [], sources: [] };
   const r = globalThis.ComptaVues.bilan({ id: 'lmnp' }, { _photo: { an: 2025, close: true, cashflow: cf, biens: [{ nom: 'A', resultatComptable: -5000 }] } }, ui);
-  assert.match(r, /Trésorerie nette<\/div><div class="cf-moyen" style="color:#2E9E62">\+/);
-  assert.match(r, /Résultat comptable<\/div><div class="cf-moyen" style="color:#B3442B">−/);
+  // D106 (R2, R3) : une ligne par appartement, les 2 colonnes en vert ou rouge
+  assert.match(r, /<span class="t">A<\/span><span class="amt" style="color:#2E9E62">(<button[^>]*>)?\+[^<]*(<\/button>)?<\/span><span class="amt" style="color:#B3442B">(<button[^>]*>)?−/);
   assert.match(r, /Dépenses par famille/); assert.match(r, /Ménage/);
   const sans = globalThis.ComptaVues.bilan({ id: 'lmnp' }, { _photo: { an: 2025, cashflow: cf, biens: [{ nom: 'A', resultatComptable: null }] } }, ui);
-  assert.match(sans, /Résultat comptable<\/div><div class="cf-moyen" style="color:#6B7280">—<\/div><div class="s">à vérifier/);
+  assert.match(sans, /<span class="amt" style="color:#6B7280">— <small>à vérifier<\/small><\/span><span class="cf-chev"/);
 });
 
 test('relecture M5 : copie figée d’une année close sans familles ni résultat comptable = relue une fois, puis la copie complète est figée', async () => {

@@ -3,16 +3,29 @@
   "echeances": [
     {
       "id": "cfe-2026",
-      "quoi": "CFE 2026 : payer les avis de l'espace professionnel (LMNP, FCI)",
+      "quoi": "Payer la CFE 2026 (impôt local des loueurs) sur impots.gouv",
       "qui": [
-        "LMNP",
+        "LMNP"
+      ],
+      "date": "2026-12-15",
+      "confirmee": true,
+      "source": "CGI art. 1679 quinquies : solde de la CFE au 15 décembre",
+      "fait": null,
+      "obligation": "cfe",
+      "note": "D106 (13/12/2026) : échéance « CFE » séparée par entité (texte de la location meublée en mots simples) ; même date, même source"
+    },
+    {
+      "id": "cfe-fci-2026",
+      "quoi": "CFE 2026 de FCI : payer l'avis de l'espace professionnel",
+      "qui": [
         "FCI"
       ],
       "date": "2026-12-15",
       "confirmee": true,
       "source": "CGI art. 1679 quinquies : solde de la CFE au 15 décembre",
       "fait": null,
-      "obligation": "cfe"
+      "obligation": "cfe",
+      "note": "D106 (13/12/2026) : échéance « CFE » séparée par entité (texte de la location meublée en mots simples) ; même date, même source"
     },
     {
       "id": "cfe-chelsy-2026",
@@ -31,7 +44,7 @@
     },
     {
       "id": "liasse-lmnp-2026",
-      "quoi": "Liasse 2031 et 2033 du LMNP (revenus 2026), en ligne",
+      "quoi": "Déclarer en ligne les comptes 2026 de la location (liasse 2031 et 2033)",
       "qui": [
         "LMNP"
       ],
@@ -84,7 +97,7 @@
     },
     {
       "id": "2042cpro-lmnp-2026",
-      "quoi": "Résultat 2026 du LMNP à reporter sur la 2042 C PRO, avec la déclaration des revenus",
+      "quoi": "Reporter le résultat 2026 sur ta déclaration de revenus (2042 C PRO)",
       "qui": [
         "LMNP"
       ],
@@ -282,16 +295,29 @@
     },
     {
       "id": "cfe-2027",
-      "quoi": "CFE 2027 : payer les avis de l'espace professionnel (LMNP, FCI)",
+      "quoi": "Payer la CFE 2027 (impôt local des loueurs) sur impots.gouv",
       "qui": [
-        "LMNP",
+        "LMNP"
+      ],
+      "obligation": "cfe",
+      "date": "2027-12-15",
+      "confirmee": true,
+      "source": "CGI art. 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae (solde au 15 décembre)",
+      "fait": null,
+      "note": "D106 (13/12/2026) : échéance « CFE » séparée par entité (texte de la location meublée en mots simples) ; même date, même source"
+    },
+    {
+      "id": "cfe-fci-2027",
+      "quoi": "CFE 2027 de FCI : payer l'avis de l'espace professionnel",
+      "qui": [
         "FCI"
       ],
       "obligation": "cfe",
       "date": "2027-12-15",
       "confirmee": true,
       "source": "CGI art. 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae (solde au 15 décembre)",
-      "fait": null
+      "fait": null,
+      "note": "D106 (13/12/2026) : échéance « CFE » séparée par entité (texte de la location meublée en mots simples) ; même date, même source"
     },
     {
       "id": "cfe-chelsy-2027",
@@ -486,9 +512,9 @@
   "quiFait": {
     "note": "D63 (09/12/2026, demande de Franck validée : « il y a des choses indiquées que c'est par défaut à toi de faire et je le fais, ou je le fais avec toi si tu n'y arrives pas ») : qui fait chaque tâche de l'onglet Agenda de /compta. faitPar : « appli » = un chemin automatique existe vraiment (fichier de code dans preuve) ; « avecToi » = l'essai automatique n'a pas abouti (raison) ; « toi » = seulement signer, payer ou taper un code (geste) ; « pasAuto » = aucun chemin automatique. « prepare » = ce que l'appli prépare avant ton geste. Une tâche ou une échéance sans règle ici = « à vérifier ». Échéances : règle par id (« <clé>-AAAA ») d'abord, puis par obligation. Lu par api/_compta_etat.js › calendrierDe seulement ; les autres lecteurs du calendrier l'ignorent.",
     "libelles": {
-      "appli": "l'appli s'en charge",
-      "avecToi": "à faire avec toi",
-      "toi": "à toi",
+      "appli": "l’appli",
+      "avecToi": "toi + l’appli",
+      "toi": "toi",
       "pasAuto": "pas encore automatique",
       "aVerifier": "qui le fait : à vérifier"
     },

@@ -105,7 +105,7 @@ test('C3 : tâches lues dans d, nombres et mois gardés (détails repliés)', ()
   assert.match(t, /Banque B du 27\/10 au 31\/10/);
   assert.match(t, /État du contrôle : contrôle impossible/);
   assert.match(t, /Déposer 1 papier attendu/, 'le papier daté n’est pas compté deux fois');
-  assert.match(t, /Justifier 90 lignes du relevé/);
+  assert.match(t, /Justifier 90 dépenses/);
   assert.match(t, /Dire ce que sont 2 entrées d’argent sans date somme des 2 lignes : 150,50 €/);
   assert.match(t, /1 relevé lu en partie ou pas lu sans date lecture partielle/);
   assert.match(t, /Ranger 2 papiers à classer/);
@@ -117,13 +117,13 @@ test('sans aucune date : ordre des tâches sans date, la 1re ouverte', () => {
   assert.equal(ordre(h)[0][0], 'papiers');
   assert.match(t, /Déposer 2 papiers attendus/);
   assert.match(t, /Avis de couponnement · oct\. · où : compte-titres/);
-  assert.match(t, /Justifier 2 lignes du relevé sans date somme des 2 lignes : 100,00 €/);
+  assert.match(t, /Justifier 2 dépenses sans date somme des 2 lignes : 100,00 €/);
   assert.match(t, /Vérifier 1 papier sans date Navigo/);
   assert.match(t, /Dire ce qu’est 1 entrée d’argent sans date montant : 12,23 €/);
 });
 test('lignes en tableau lues aussi', () => {
   const t = texte(agenda({ id: 'chelsy' }, RESUME, ui));
-  assert.match(t, /Justifier 2 lignes du relevé sans date somme des 2 lignes : 1 249,00 €/);
+  assert.match(t, /Justifier 2 dépenses sans date somme des 2 lignes : 1 249,00 €/);
 });
 test('calendrier et rendez-vous dans la même liste, triés par date ; source repliée', () => {
   const photo = { calendrier: [{ date: '2099-05-04', quoi: 'Liasse', confirmee: false, source: 'CGI art. 175' }], rdv: [{ titre: 'RDV comptable', debut: '2099-02-01T10:00:00' }] };
@@ -132,7 +132,7 @@ test('calendrier et rendez-vous dans la même liste, triés par date ; source re
   assert.deepEqual(o, ['2026-02-08', '2026-12-15', '2027-01-15', '2099-02-01', '2099-05-04']);
   assert.match(t, /RDV comptable 01\/02\/2099 rendez-vous à 10:00/);
   assert.match(t, /Liasse 04\/05\/2099 date estimée, à confirmer/);
-  assert.match(h, /<details><summary>Détails et sources<\/summary>[\s\S]*Source : CGI art\. 175/);
+  assert.match(h, /<details><summary>Sources<\/summary>[\s\S]*Source : CGI art\. 175/); // D106 (B10)
 });
 test('d vide ou absent : pas d’exception, rien d’inventé', () => {
   for (const d of [{}, null, undefined, { banque: {} }, { banque: { entrees: {} }, manquants: null }]) {
@@ -155,4 +155,14 @@ test('09/12 (relecture M8) : les gestes renvoient à l’onglet qui existe (Papi
   assert.match(t, /Dire ce qu’est 1 entrée d’argent/);
   assert.match(t, /Ouvre Papiers, puis « Plus de détails »/);
   assert.match(t, /Dis à Claude ce qu’est chaque entrée/);
+});
+
+// D106 (G2, G4) : mêmes boutons sur tous les éléments d'un même type, pas seulement le 1er
+test('D106 : chaque élément à déposer a « Déposer » et « Voir dans Papiers » ; justifier = « dépenses »', () => {
+  const h = agenda({ id: 'lmnp' }, LMNP, ui);
+  const lignes = h.split('class="ag2-it').slice(1);
+  const aDeposer = lignes.filter((l) => /data-tache="(papier|pieces|releves|papiers|justifier)"/.test(l));
+  assert.ok(aDeposer.length >= 3);
+  for (const l of aDeposer) { assert.match(l, /data-action="deposer"/); assert.match(l, /data-onglet="2">Voir dans Papiers/); }
+  for (const l of lignes.filter((x) => /data-tache="(entrees|nonlus|verifier|classer)"/.test(x))) assert.match(l, /data-onglet="2">Voir dans Papiers/);
 });

@@ -17,7 +17,7 @@ body{font-family:Inter,"SF Pro Text",-apple-system,"Segoe UI",Roboto,sans-serif;
 .card{background:#fff;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid #F1F2F4}.row:first-child{border-top:0}
 .ti{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none}
-.t{font-size:14px;font-weight:600}.s{font-size:12px;color:#737A86;margin-top:2px}
+.t{font-size:14px;font-weight:600}.s{font-size:12px;color:#5F6673;margin-top:2px}
 .sum{padding:16px}
 .sum .lab{font-size:12px;color:#737A86;text-align:center}
 .sum .num{font-size:30px;font-weight:700;letter-spacing:-.5px;text-align:center;margin:2px 0 14px}.sum .num small{font-size:16px;color:#9AA0AA;font-weight:600}
@@ -49,7 +49,7 @@ body{font-family:Inter,"SF Pro Text",-apple-system,"Segoe UI",Roboto,sans-serif;
 .lg2 div{display:flex;align-items:center;gap:7px;font-size:12.5px;color:#3B3F47}.lg2 b{width:8px;height:8px;border-radius:50%}.lg2 em{margin-left:auto;font-style:normal;font-weight:600}
 .pad{padding:14px 16px}
 .mt{display:flex;justify-content:space-between;align-items:center;padding:11px 16px;border-top:1px solid #F1F2F4}
-.mt .t{font-size:13.5px}.mt .s{font-size:11.5px}
+.mt .t{font-size:13.5px}.mt .s{font-size:12px}
 .amt{font-size:14px;font-weight:600;text-align:right;white-space:nowrap}
 .search{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:12px 14px;font-size:14px;color:#6B7280;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .big3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
@@ -67,7 +67,7 @@ body{font-family:Inter,"SF Pro Text",-apple-system,"Segoe UI",Roboto,sans-serif;
 .tl{padding:6px 16px 14px}
 .tli{display:flex;gap:12px;align-items:flex-start;padding:8px 0}
 .tli .d{width:12px;height:12px;border-radius:50%;margin-top:4px;flex:none}
-.tli .t{font-size:13.5px}.tli .s{font-size:11.5px}
+.tli .t{font-size:13.5px}.tli .s{font-size:12px}
 .res{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rc{background:#fff;border-radius:16px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .rc span{font-size:12px;color:#737A86}.rc b{display:block;font-size:22px;font-weight:700;margin:4px 0 2px;letter-spacing:-.3px}.rc small{font-size:11px;color:#9A6212}
@@ -101,7 +101,7 @@ select.annee{font:inherit;font-size:22px;font-weight:700;color:#1F2937;backgroun
 /* D61 cash-flow : chiffre phare de l'onglet Résultats et de l'accueil, cartes par appartement, comparaison avec l'année d'avant */
 .cf-gros{font-size:34px;font-weight:800;letter-spacing:-.5px;margin:6px 0 2px}
 .cf-moyen{font-size:22px;font-weight:700;margin:4px 0 6px}
-.cf-fiscal{margin-top:8px;color:#9AA0AA;font-size:12px}
+.cf-fiscal{margin-top:8px;color:#5F6673;font-size:12px}
 .cf-comp{width:100%;border-collapse:collapse;font-size:13.5px}
 .cf-comp th{font-size:12px;color:#737A86;font-weight:600;text-align:right;padding:4px 0}
 .cf-comp td{padding:6px 0;border-top:1px solid #F0F1F4}
@@ -109,9 +109,9 @@ select.annee{font:inherit;font-size:22px;font-weight:700;color:#1F2937;backgroun
 /* D62 papiers */
 .pap3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .pap-c{background:#fff;border-radius:16px;padding:14px 12px;box-shadow:0 1px 3px rgba(0,0,0,.06);cursor:pointer;display:flex;flex-direction:column;gap:3px;border:2px solid transparent}
-.pap-c.on{border-color:#1A1C21}
+.pap-c.on{border-color:#2463CF;background:#F5F8FE}
 .pap-c b{font-size:26px;font-weight:700;letter-spacing:-.3px}
-.pap-c .t{font-size:13.5px}.pap-c .s{font-size:11.5px}
+.pap-c .t{font-size:13.5px}.pap-c .s{font-size:12px}
 .pap-a{margin-top:auto;padding-top:6px;font-size:12px;font-weight:600;color:#2463CF}
 .pap-l[hidden]{display:none}
 .pap-plus summary::-webkit-details-marker{display:none}
@@ -122,7 +122,7 @@ select.annee{font:inherit;font-size:22px;font-weight:700;color:#1F2937;backgroun
 .bc-et .row{padding:8px 0 4px;border-top:0}
 .bc-l{display:flex;align-items:center;gap:8px;font-size:14px}.bc-l span:last-child{margin-left:auto}
 .bc-n{width:22px;height:22px;border-radius:50%;background:#1A1C21;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}
-.bc-src{font-size:11px;color:#9AA0AA;margin-top:3px}
+.bc-src{font-size:12px;color:#5F6673;margin-top:3px}
 .bc-rect{border-left:4px solid #9A6212;margin-top:12px}
 .bc-tab{overflow-x:auto}.bc-tab table{width:100%;border-collapse:collapse;font-size:12px}
 .bc-tab th,.bc-tab td{padding:8px 10px;text-align:right;border-top:1px solid #F1F2F4;white-space:nowrap}.bc-tab th{color:#737A86;font-weight:600;border-top:0}
@@ -132,7 +132,7 @@ select.annee{font:inherit;font-size:22px;font-weight:700;color:#1F2937;backgroun
 /* Lot D66 (règle C2 de Franck, 09/12/2026) : une puce par point, détail replié */
 .puces{margin:6px 0 0 18px;padding:0;font-size:12.5px;color:#9A6212}.puces li{margin:3px 0}
 .puces.gris{color:#3B3F47}
-.cf-det{display:inline;margin-left:6px;color:#737A86}.cf-det summary{display:inline;cursor:pointer;font-size:11.5px;text-decoration:underline}
+.cf-det{display:inline;margin-left:6px;color:#737A86}.cf-det summary{display:inline;cursor:pointer;font-size:12px;text-decoration:underline}
 .cf-det[open]{display:block;margin:2px 0 0}
 
 /* Lot 2025 (remarques de Franck, 09/12/2026 22 h 04) : deux blocs de même hauteur ; sections repliables façon Pennylane / Qonto */
@@ -223,3 +223,25 @@ a.bc-a{color:#1F2937;text-decoration:none}a.bc-a:hover{color:#2463CF}
 .biens>.card{height:100%;box-sizing:border-box}
 /* D103 tour 3 : la dernière ligne de cartes d'appartement s'étire, plus de trou à droite */
 @media (min-width:1000px){.biens{display:flex;flex-wrap:wrap}.biens>.card{flex:1 1 300px;min-width:0;height:auto}}
+/* D106 (audit « ce qui manque pour 9 ») : petits textes gris lisibles (X3) ; année une seule fois sur ordinateur (X1) ; boutons des étapes
+   du bilan (B2) ; liste des appartements (R2) ; légende de la barre des papiers (A2) ; liens des doublons (P3, P6) ; un seul style « Télécharger » (B11) */
+.exo-e,.stat5 span,.bars div,.mo small{font-size:12px}
+@media (min-width:1000px){.top .nm small{display:none}}
+.bc-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.bc-bt,.pap-voir{border:0;font:inherit;font-size:12.5px;font-weight:600;padding:6px 12px;cursor:pointer}.bc-bt[disabled]{opacity:.45;cursor:not-allowed}
+.bc-l2{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.bc-petit{font-size:15px;font-weight:700;color:#1F2937;margin-top:2px}
+a.bc-nt{text-decoration:none}
+.bc-simus{margin-top:14px}.bc-simus .card{box-shadow:none;border:1px solid #EEF0F3}
+.cf-liste{overflow:hidden}
+.cf-lh,.cf-li>summary{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 18px;gap:10px;align-items:center;padding:12px 16px}
+.cf-lh{font-size:12px;color:#5F6673;font-weight:600;padding-bottom:6px}.cf-lh span:nth-child(2),.cf-lh span:nth-child(3){text-align:right}
+.cf-li{border-top:1px solid #F1F2F4}.cf-li>summary{cursor:pointer;list-style:none}.cf-li>summary::-webkit-details-marker{display:none}
+.cf-li>summary:hover{background:#F7F8FA}.cf-li>summary .amt{text-align:right;font-size:15px;font-weight:700;white-space:nowrap;min-width:0;padding-left:0}
+.cf-chev{color:#B9BDC6;font-size:18px;transition:transform .15s;text-align:center}.cf-li[open] .cf-chev{transform:rotate(90deg)}
+.cf-li-corps{padding:0 16px 12px}
+@media (max-width:480px){.cf-lh,.cf-li>summary{padding:10px 12px;gap:6px}.cf-li>summary .amt{font-size:13.5px}}
+.sbar-lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:#5F6673}.sbar-lg b{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+a.pap-lien{color:#2463CF;text-decoration:underline}
+.pap-autres>summary{padding:12px 16px;font-size:13px;font-weight:600;color:#2463CF;cursor:pointer;list-style:none}.pap-autres>summary::-webkit-details-marker{display:none}
+

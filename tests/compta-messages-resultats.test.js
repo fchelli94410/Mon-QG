@@ -27,7 +27,7 @@ test('C1 : novembre sans loyer saisi = « loyers pas encore saisis », jamais «
   const h = bilan({ id: 'lmnp' }, { _photo: PH }, ui), t = txt(h);
   assert.match(t, /Novembre loyers pas encore saisis · dépenses −100,00 € · prêts −500,00 € · impôts —? ?0?/);
   assert.doesNotMatch(t, /Novembre loyers \+0,00 €/);
-  assert.match(h, /color:#6B7280">−600,00 €<div class="s" style="text-align:right">partiel/, 'partiel visible, dit « partiel » (D79)');
+  assert.match(h, /color:#6B7280">−600,00 €<div class="s" style="text-align:right">incomplet/, 'montant visible, dit « incomplet » (D79, mot de D106 R5)');
   assert.match(h, /color:#2E9E62">\+400,00 €/, 'janvier complet en vert');
 });
 
@@ -35,7 +35,8 @@ test('C1/C2 : la raison « incomplet » dite UNE fois, en puces, au-dessus de la
   const h = bilan({ id: 'lmnp' }, { _photo: PH }, ui), t = txt(h);
   assert.equal(h.split('échéances BRED de février à novembre non lues').length - 1, 1); // D79 : replié dans « points à compléter »
   assert.doesNotMatch(t, /échéance BRED non lue/, 'pas de raison par mois');
-  assert.ok(h.indexOf('à compléter') > 0 && h.indexOf('à compléter') < h.indexOf('Mois après mois')); assert.doesNotMatch(h, /incomplet/i); // D79
+  // D79 : jamais un gros « incomplet » à la place d'un chiffre ; D106 (R5) : « incomplet » seulement pour compter et marquer les mois
+  assert.ok(h.indexOf('à compléter') > 0 && h.indexOf('à compléter') < h.indexOf('Mois après mois')); assert.doesNotMatch(h.replace(/dont \d+ incomplets?|text-align:right">incomplet|Mois en gris : incomplets/g, ''), /incomplet/i);
   assert.match(h, /<li>Saint-Maurice : échéances BRED de février à novembre non lues<details class="cf-det">/);
   assert.doesNotMatch(t, /999|tableau\.pdf/, 'numéro et fichier repliés');
   for (const li of h.match(/<li>[^<]*/g)) assert.ok(ui.mots(li.slice(4)) <= 10, li);

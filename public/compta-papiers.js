@@ -179,24 +179,51 @@
     return h;
   }
 
+  // D106 (P1, P2) : un nom de fichier « AAAA-MM-JJ - Fournisseur - Objet - 24,46 € - Bien » se lit « Fournisseur · Objet », la date en
+  // français dessous (« 20 janv. 2026 », « janv. 2026 » pour un mois) ; le dossier se réduit à son dernier nom, le chemin complet va
+  // dans l'infobulle du lien. Rien n'est deviné : un nom sans ce format est montré tel quel (sans extension).
+  const MONTANT = /^-?\d[\d\s.]*(,\d{1,2})?\s*€$/;
+  function nomLisible(nom, ui, dossier) {
+    const n = sansExt(nom).trim(), r = /^(\d{4})-(\d{2})(?:-(\d{2}))?\s+-\s+(.+)$/.exec(n);
+    if (!r || !ui.MOIS[Number(r[2]) - 1]) return { titre: n, date: '' };
+    const bouts = r[4].split(/\s+-\s+/), i = bouts.findIndex((b) => MONTANT.test(b.trim()));
+    let garde = (i > 0 ? bouts.slice(0, i) : bouts).map((b) => b.trim()).filter(Boolean);
+    const dc = dossierCourt(dossier).toLowerCase(); // dernier bout = nom du dossier où il est rangé (le bien) : déjà dit dessous
+    if (i < 0 && garde.length > 1 && dc && garde[garde.length - 1].toLowerCase() === dc) garde = garde.slice(0, -1);
+    return { titre: garde.join(' · ') || n, date: `${r[3] ? `${Number(r[3])} ` : ''}${ui.MOIS[Number(r[2]) - 1]} ${r[1]}` };
+  }
+  const dossierCourt = (d) => String(d || '').split('/').map((x) => x.trim()).filter(Boolean).pop() || '';
+  const AUTRES_DOUBLONS = 5; // D106 (P6) : 5 paires visibles, les autres derrière « Voir les N autres »
+
   function vueDoublons(L, ent, d, ui) {
     const esc = ui.esc;
     const an = Number(d.annee) || null;
-    let h = '';
+    const paires = [];
     for (const x of L.doublons.liste) {
-      const info = [x.fournisseur, x.montant, x.date ? ui.dateFr(x.date) : ''].filter(Boolean).map(esc).join(' · ');
-      const a = x.id ? `<a href="/api/home?op=pieces-ouvrir&id=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">ouvrir</a>` : '';
-      const nomB = x.doublon_de && x.doublon_de.nom ? x.doublon_de.nom : '';
-      const b = nomB ? `<a href="/pieces?domaine=${encodeURIComponent(ent.id || '')}&q=${encodeURIComponent(sansExt(nomB))}" target="_blank" rel="noopener">chercher</a>` : '';
-      const carte = (titre, nom, dossier, lien) => `<div style="flex:1;min-width:0;background:#F7F8FA;border-radius:10px;padding:8px 10px"><div class="s">${titre}</div><div class="t" style="word-break:break-word">${nom ? esc(sansExt(nom)) : 'nom non lu'}</div><div class="s">${dossier ? esc(dossier) + ' · ' : ''}${info || 'montant et date à vérifier'}${lien ? ' · ' + lien : ''}</div></div>`;
+      let h = '';
+      const info = [x.fournisseur, x.montant].filter(Boolean).map(esc).join(' · ');
+      const lien = (href, texte, chemin) => `<a class="pap-lien" href="${href}" target="_blank" rel="noopener"${chemin ? ` title="${esc(chemin)}"` : ''}>${texte}</a>`;
+      const cheminA = [x.dossier, x.fichier].filter(Boolean).join('/'), nomB = x.doublon_de && x.doublon_de.nom ? x.doublon_de.nom : '';
+      const cheminB = [x.doublon_de && x.doublon_de.dossier, nomB].filter(Boolean).join('/');
+      const a = x.id ? lien(`/api/home?op=pieces-ouvrir&id=${encodeURIComponent(x.id)}`, 'ouvrir', cheminA) : '';
+      const b = nomB ? lien(`/pieces?domaine=${encodeURIComponent(ent.id || '')}&q=${encodeURIComponent(sansExt(nomB))}`, 'retrouver le fichier', cheminB) : '';
+      const carte = (titre, nom, dossier, lnk) => {
+        const N = nom ? nomLisible(nom, ui, dossier) : { titre: '', date: '' };
+        const r = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(x.date || '')), quand = N.date || (r && ui.MOIS[Number(r[2]) - 1] ? `${Number(r[3])} ${ui.MOIS[Number(r[2]) - 1]} ${r[1]}` : '');
+        const bas = [dossierCourt(dossier) ? esc(dossierCourt(dossier)) : '', info || 'montant à vérifier'].filter(Boolean).join(' · ');
+        return `<div style="flex:1;min-width:0;background:#F7F8FA;border-radius:10px;padding:8px 10px"><div class="s">${titre}</div><div class="t" style="word-break:break-word">${N.titre ? esc(N.titre) : 'nom non lu'}</div>${quand ? `<div class="s">${esc(quand)}</div>` : ''}<div class="s"${!lnk && dossier ? ` title="${esc(dossier)}"` : ''}>${bas}${lnk ? ' · ' + lnk : ''}</div></div>`;
+      };
       const cle = /^fic\|/.test(String(x.cle || '')) ? String(x.cle) : '';
       const actions = cle && an
         ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${bouton(esc(ent.id || ''), an, esc(cle), 'doublon', 'Oui, c’est le même')}<span class="pill" data-pap-non="1" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">Non, 2 papiers différents</span></div>`
         : `<div class="s" style="margin-top:6px">réponse à donner dans l’ancienne page : <span class="pill" data-action="ancien" style="padding:4px 10px;font-size:12px">ouvrir</span></div>`;
       h += `<div class="mt" style="display:block"><div style="display:flex;gap:8px">${carte('Papier 1', x.fichier, x.dossier, a)}${carte('Papier 2', nomB, x.doublon_de && x.doublon_de.dossier, b)}</div><div class="s" style="margin-top:8px">Est-ce le même papier ?</div>${actions}<div class="s pap-err" style="color:#B3442B"></div></div>`;
+      paires.push(h);
     }
-    if (L.doublons.n === 0) h += '<div class="mt"><div class="s">Aucun doublon à trancher.</div></div>';
-    if (L.doublons.n == null) h += '<div class="mt"><div class="s">Doublons : état non reçu, à vérifier.</div></div>';
+    const reste = paires.length - AUTRES_DOUBLONS;
+    let h = paires.slice(0, AUTRES_DOUBLONS).join('') + (reste > 0 ? `<details class="pap-autres"><summary>Voir ${reste > 1 ? `les ${reste} autres` : 'l’autre'}</summary>${paires.slice(AUTRES_DOUBLONS).join('')}</details>` : '');
+    if (L.doublons.n === 0) h += '<div class="mt"><div class="s">Aucun papier en double.</div></div>';
+    if (L.doublons.n == null) h += '<div class="mt"><div class="s">Papiers en double : état non reçu, à vérifier.</div></div>';
     return h;
   }
 
@@ -302,7 +329,7 @@
     const lig = ((x) => `<div class="mt"><div><div class="t">${ui.esc(court(x.libelle))}</div><div class="s">${ui.esc(ui.dateFr(x.date))}${x.compte ? ' · ' + ui.esc(x.compte) : ''}</div></div><div class="amt">+${ui.eur(x.montant)}</div></div>`);
     // D102 (correction 3) : 5 lignes, le reste replié derrière « Tout voir » (la liste entière faisait une page de 21 000 px)
     const det = q.slice(0, 5).map(lig).join('') + (q.length > 5 ? `<details class="cf-det pad"><summary class="s" style="color:#2463CF;cursor:pointer">Tout voir (${q.length})</summary>${q.slice(5).map(lig).join('')}</details>` : '');
-    return `${ui.H('Entrées d’argent à expliquer', String(q.length))}<div class="card">${ui.row('#F1ECFB', '#6D5BD0', 'mail', `Entrées d’argent : ${lus}`, `${cl}${q.length} à expliquer (dis à Claude ce que c’est)`)}${det}${q.length ? `<div class="mt"><div class="s">somme des ${pl(q.length, 'ligne')} à expliquer</div><div class="amt">+${ui.eur(somme(q))}</div></div>` : ''}</div>`;
+    return `<div id="pap-entrees"></div>${ui.H('Entrées d’argent à expliquer', String(q.length))}<div class="card">${ui.row('#F1ECFB', '#6D5BD0', 'mail', `Entrées d’argent : ${lus}`, `${cl}${q.length} à expliquer (dis à Claude ce que c’est)`)}${det}${q.length ? `<div class="mt"><div class="s">somme des ${pl(q.length, 'ligne')} à expliquer</div><div class="amt">+${ui.eur(somme(q))}</div></div>` : ''}</div>`;
   }
 
   const MOISL = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -419,7 +446,7 @@
     const coul = (n) => (n == null ? '#6B7280' : n > 0 ? C.ambre[1] : '#2E9E62'); // D103 : une seule couleur d'alerte, pour ce qui reste à faire
     const tuiles = [
       ['manquants', L.manquants.n, 'papiers manquants', 'papiers attendus pas encore reçus, relevés de banque compris', C.rouge[1], 'ajouter le papier'],
-      ['doublons', L.doublons.n, 'doublons à trancher', 'deux papiers qui se ressemblent : même papier ou non ?', C.ambre[1], 'répondre oui ou non'],
+      ['doublons', L.doublons.n, 'papiers peut-être en double', 'deux papiers qui se ressemblent : même papier ou non ?', C.ambre[1], 'répondre oui ou non'],
       ['depenses', L.depenses.n, 'dépenses à justifier', 'paiements du relevé sans facture trouvée', '#1A1C21', 'joindre la facture ou dire ce que c’est'],
     ];
     tuiles.sort((a, b) => (a[1] > 0 ? 0 : 1) - (b[1] > 0 ? 0 : 1)); // D103 tour 3 : ce qui demande une action d'abord, le 0 à la fin
@@ -431,9 +458,10 @@
     const nq = liste(((d.banque && d.banque.entrees) || {}).questions).length;
     // C2 (lot D66) : une puce par point, 10 mots au plus, l'action à faire
     // D103 tour 3 : une ligne comme celles de l'Accueil, plus une puce grise
-    if (nq) h += `<div class="card" style="margin-top:10px">${ui.row(C.ambre[0], C.ambre[1], 'bank', `${nq > 1 ? `${nq} entrées d’argent` : '1 entrée d’argent'} à expliquer`, 'dire à Claude d’où vient chaque virement · liste dans « Plus de détails »', '')}</div>`;
+    // D106 (P5, A3) : même ligne que l'Accueil (icône banque, mêmes mots) et un bouton qui mène à la liste
+    if (nq) h += `<div class="card" style="margin-top:10px"><div class="row"><span class="ti" style="background:${C.ambre[0]};color:${C.ambre[1]}">${ui.ic('bank')}</span><div><div class="t">${nq > 1 ? `${nq} entrées d’argent` : '1 entrée d’argent'} à expliquer</div><div class="s">dire d’où vient chaque virement</div></div><button type="button" class="pill pap-voir" data-pap-voir="entrees" style="margin-left:auto;flex:none">Voir la liste</button></div></div>`;
 
-    const titres = { manquants: 'Papiers manquants', doublons: 'Doublons à trancher', depenses: 'Dépenses à justifier' };
+    const titres = { manquants: 'Papiers manquants', doublons: 'Papiers peut-être en double', depenses: 'Dépenses à justifier' };
     const corps = { manquants: () => vueManquants(L, d, ui), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };
     for (const k of Object.keys(corps)) {
       const n = L[k].n;
@@ -462,6 +490,8 @@
     document.addEventListener('click', async (ev) => {
       const t = /** @type {any} */ (ev.target);
       if (!t || !t.closest) return;
+      const voir = t.closest('[data-pap-voir]'); // D106 (P5) : « Voir la liste » ouvre « Plus de détails » et descend jusqu'à la liste
+      if (voir) { const pd = document.querySelector('details.pap-plus'); if (pd) /** @type {any} */ (pd).open = true; const c = document.getElementById('pap-entrees'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       const tuile = t.closest('[data-pap]');
       if (tuile) { montrerListe(tuile.getAttribute('data-pap')); return; }
       const non = t.closest('[data-pap-non]');
