@@ -1,6 +1,8 @@
 name: Mémoire totale (mails, Notion, OneDrive)
 # 17/11 : copie cherchable de tout. 08/12 (G58) : toutes les 3 h de 0 h à 21 h UTC, heures lues dans config/organisation.json › robots (toutes les 10 min épuisait les 2 000 minutes gratuites de GitHub ; aucun paiement en plus). Tant qu'il reste du retard (premier remplissage),
-# on rappelle tout de suite, jusqu'à 25 fois par passage.
+# on rappelle tout de suite, jusqu'à 3 fois par passage (C116, 13/12 : avant 25 fois, 17,5 min à chaque passage parce qu'un gros lot de
+# scans était relu en entier sans jamais finir ; il reprend maintenant là où il s'était arrêté, api/_scans.js). Un passage dure
+# 2 à 4 min ; le retard qui reste est repris au passage suivant (toutes les 3 h), jamais recommencé.
 # Audit 04/12 (M14) : les journaux de GitHub n'affichent plus la réponse entière (elle pouvait contenir du texte de mails ou de
 # documents) : seulement les compteurs, et le NOM des erreurs (jamais leur détail).
 on:
@@ -22,12 +24,12 @@ jobs:
   synchro:
     if: github.event.schedule != '7 21 * * *' # la ligne T6 ne relance pas la mémoire (déjà passée à 21 h par la 1re ligne)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 8 # C116 : 3 rappels de 38 s de travail + attentes + compteurs tiennent largement
     steps:
       - name: Mettre la mémoire à jour
         run: |
           COMPTEURS='{ok, suite, deja_en_cours, duree_s, notion, documents, mails, relies, lignes_refusees, scans: (if (.scans|type)=="object" then (.scans|{lots, textes, sans_fichier, suite, erreur: (if .erreur then "oui" else null end)}) else null end), erreurs: [to_entries[] | select(.key|test("erreur")) | .key]}'
-          for i in $(seq 1 25); do
+          for i in $(seq 1 3); do # C116 : 3 rappels au plus
             JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
             R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=memoire" || echo '{}')
             echo "$i : $(echo "$R" | jq -c "$COMPTEURS" 2>/dev/null || echo 'réponse illisible')"
