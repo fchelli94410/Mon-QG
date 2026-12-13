@@ -427,6 +427,7 @@ export async function etatBilan(s, q, deps = {}) {
     composants: chOk ? blocComposants(chOk, cfg.LMNP.biens || []) : null, // D95
     simulations: chOk ? { micro: S.simulationMicro(chOk, cfg.LMNP.biens || [], (cfg.FISCALITE || {}).microBIC), cfe: S.cfeAnnee(chOk),
       plusValue: S.departPlusValue(chOk, cfg.LMNP.biens || [], amortB, statutB, cfg.FISCALITE || {}) } : null, // D96 (point 5)
+    plans: (await import('./_compta_plan_amortissement.js')).resumePlans(cfg.LMNP.immobilisations, cfg.LMNP.biens || []), // D97 (point 6)
     documents: documentsBilan(an, { close, signee: signature === 'signée', definitif: !!def, registre: (ch && ch.registre) || '', anEnCours: Number(auj.slice(0, 4)) }),
     pieces: (deps.pieces || (await import('./_lmnp_pieces.js'))).piecesAnnee(an, auj), // D66 : pièces produites par Mon QG (liens), comparaison lue à part
     piecesCabinet: await documentsCabinet(an, { close, lmnp: cfg.LMNP, perso: cfg.PERSO, lien: deps.lien || (async (/** @type {string} */ c) => {

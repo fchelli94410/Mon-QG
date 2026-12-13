@@ -600,9 +600,22 @@ export function resumeComparaison(c) {
 export async function opPiece(s, q, res, send, deps = {}) {
   if (s !== 'lmnp') return send(res, 400, { erreur: 'pièces produites pour la location meublée seulement' });
   const doc = String(q.get('doc') || '');
-  if (doc !== 'comparaison' && doc !== 'registre' && !PIECES.some((p) => p.id === doc)) return send(res, 400, { erreur: 'pièce inconnue' });
+  if (doc !== 'comparaison' && doc !== 'registre' && doc !== 'planamort' && !PIECES.some((p) => p.id === doc)) return send(res, 400, { erreur: 'pièce inconnue' });
   const L = deps.lmnp || (await import('./_lmnp.js'));
   const cfg = deps.config || (await import('./_config.js'));
+  // D97 (L19) : plan d'amortissement d'un appartement, tiré du seul tableau du cabinet recopié en config (aucune lecture OneDrive)
+  if (doc === 'planamort') {
+    const PA = await import('./_compta_plan_amortissement.js');
+    const bien = String(q.get('bien') || '');
+    if (!(cfg.LMNP.biens || []).some((/** @type {any} */ b) => b.id === bien)) return send(res, 400, { erreur: 'appartement inconnu' });
+    const P = PA.planBien(cfg.LMNP.immobilisations, bien, cfg.LMNP.biens);
+    if (!P) return send(res, 409, { erreur: 'tableau des amortissements du cabinet absent des réglages' });
+    if (!P.composants.length) return send(res, 404, { erreur: P.erreurs[0] || 'aucune immobilisation pour cet appartement' });
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(`Plan d'amortissement ${P.nom}.pdf`)}`);
+    return res.end(PA.pdfPlan(P, deps.auj || L.aujourdhuiParis()));
+  }
   const auj = deps.auj || L.aujourdhuiParis();
   const an = Number(q.get('an')) || Number(auj.slice(0, 4));
   const st = statutPieces(an, auj);
