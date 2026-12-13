@@ -63,10 +63,22 @@ jobs:
         if: steps.repli.outputs.go != 'non'
         env:
           OHM_COMPTES: ${{ secrets.OHM_COMPTES }}
-        run: node ohm.mjs
-      - name: Garder les traces (captures, sans mot de passe)
+        # D104 : toute la sortie (y compris une erreur imprévue) va dans le fichier chiffré ; seules les lignes fixes « Robot OHM : … » sont recopiées
+        run: |
+          mkdir -p traces
+          s=0; node ohm.mjs > traces/sortie.txt 2>&1 || s=$?
+          grep -E '^Robot OHM : (passage terminé|passage en échec|aucun compte enregistré|accès mal formés)' traces/sortie.txt || true
+          exit $s
+      # D104 (13/12/2026) : dépôt public : le journal public ne dit que « fini » ou « en échec » ; le détail (traces/journal.txt,
+      # captures, réponses du site) part CHIFFRÉ (scripts/verrouiller.sh) ; échec du chiffrement = rien n'est envoyé.
+      - name: Chiffrer les traces avant l'envoi (D104)
+        id: verrou
         continue-on-error: true
-        if: failure()
+        if: always()
+        run: bash ../scripts/verrouiller.sh traces ../config/sauvegarde-cle-publique.pem
+      - name: Garder les traces chiffrées (captures, sans mot de passe)
+        continue-on-error: true
+        if: always() && steps.verrou.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: traces-ohm

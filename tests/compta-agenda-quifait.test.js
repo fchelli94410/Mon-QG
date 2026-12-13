@@ -111,5 +111,6 @@ test('D63 écran : chaque tâche dit qui la fait, avec sa raison et sa preuve ; 
   assert.match(t, /Justifier 2 lignes du relevé .*à faire avec toi .*Preuve : api\/_rapprochement\.js/);
   assert.match(t, /Liasse .*à toi : déposer et signer la liasse sur impots\.gouv · préparation \(cases de la liasse et feuille de contrôle\) : l'appli s'en charge Preuve : api\/_lmnp_liasse\.js, api\/_feuille\.js/);
   assert.match(t, /Point perso .*qui le fait : à vérifier/);
-  assert.equal((h.match(/<div class="ag2-how">/g) || []).length, 1, 'une seule aide dépliée');
+  assert.equal((h.match(/<div class="ag2-acts">/g) || []).length, 1, 'boutons sur la 1re tâche seulement, aides repliées (D103)');
+  assert.equal((h.match(/<div class="ag2-how">/g) || []).length, 0, 'aucune aide dépliée (D103)');
 });

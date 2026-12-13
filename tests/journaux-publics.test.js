@@ -1,0 +1,68 @@
+// D104 (13/12/2026) : le dépôt GitHub est public, donc le journal de chaque passage d'un robot est lisible par tous. Les robots
+// d'écran, OHM et des sites n'écrivent plus rien de LMNP sur la console (ni chiffre, ni texte d'écran, ni capture, ni nom de
+// fichier) ; leur détail part en pièce jointe CHIFFRÉE (scripts/verrouiller.sh), et rien n'est envoyé si le chiffrement échoue.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const RACINE = fileURLToPath(new URL('..', import.meta.url));
+const lire = (f) => readFileSync(join(RACINE, f), 'utf8');
+const sansCommentaires = (s) => s.split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => l.replace(/\s\/\/ .*$/, '')).join('\n');
+
+test('D104 : robots/ecran.mjs n’écrit sur la console que le nombre de défauts (pas de capture, texte ni chiffre)', () => {
+  const s = sansCommentaires(lire('robots/ecran.mjs'));
+  const appels = s.match(/(console\.\w+|process\.std(out|err)\.write)\([^\n]*/g) || [];
+  assert.equal(appels.length, 1, appels.join('\n'));
+  assert.match(appels[0], /^console\.log\(`Robot d'écran : \$\{defauts\.length\} défaut\(s\) ; détail dans l'artefact chiffré « captures-ecran »\.`\)/);
+  assert.doesNotMatch(s, /base64|CAPTURE-DEBUT|::group::/, 'plus aucune capture dans le journal');
+  for (const mot of ['TEXTE ${nom}', 'CHIFFRES ${an}', 'DÉFAUT ·']) assert.ok(s.includes('journal(`' + mot), mot + ' va seulement dans captures/journal.txt');
+});
+
+test('D104 : robots/commun.mjs et ohm.mjs : log() écrit seulement dans traces/journal.txt ; console limitée à des messages fixes', () => {
+  const c = sansCommentaires(lire('robots/commun.mjs'));
+  assert.match(c, /export const log = \(\.\.\.a\) => \{ fs\.appendFileSync\(`\$\{TRACES\}\/journal\.txt`/);
+  assert.deepEqual(c.match(/console\.\w+\(|process\.std(out|err)\.write/g), ['console.log('], 'seule journalPublic touche la console');
+  for (const f of readdirSync(join(RACINE, 'robots')).filter((x) => /\.mjs$/.test(x) && x !== 'commun.mjs')) {
+    const s = sansCommentaires(lire('robots/' + f));
+    if (!/from '\.\/commun\.mjs'/.test(s) && f !== 'ohm.mjs') continue;
+    assert.doesNotMatch(s, /console\.\w+\(|process\.std(out|err)\.write/, f + ' passe par log() (fichier chiffré) ou journalPublic (message fixe)');
+    // message public = une chaîne écrite telle quelle (ou un choix entre deux chaînes), jamais une variable
+    const CHAINE = "'[^'$\\n]*'";
+    for (const m of s.matchAll(/journalPublic\(([^;\n]*?)\);/g)) assert.match(m[1].trim(), new RegExp(`^(${CHAINE}|\\w+ \\? ${CHAINE} : ${CHAINE})$`), f + ' : message public fixe : ' + m[1]);
+  }
+});
+
+test('D104 : ecran.yml, robot-ohm.yml, robots-sites.yml et lmnp-pointage.yml chiffrent avant tout envoi ; envoi seulement si le chiffrement a réussi', () => {
+  for (const [f, dossier] of [['ecran.yml', 'captures'], ['robot-ohm.yml', 'traces'], ['robots-sites.yml', 'traces'], ['lmnp-pointage.yml', 'traces']]) {
+    const y = lire('.github/workflows/' + f);
+    const iV = y.indexOf(`bash ../scripts/verrouiller.sh ${dossier} ../config/sauvegarde-cle-publique.pem`);
+    const iU = y.indexOf('uses: actions/upload-artifact');
+    assert.ok(iV > 0 && iV < iU, f + ' : chiffrement avant l’envoi');
+    assert.equal((y.match(/uses: actions\/upload-artifact/g) || []).length, 1, f);
+    const debut = y.lastIndexOf('\n      - ', iU), fin = y.indexOf('\n      - ', iU);
+    const etapeEnvoi = y.slice(debut, fin < 0 ? undefined : fin);
+    assert.match(etapeEnvoi, /\n\s*if: (always\(\) && )?steps\.verrou\.outcome == 'success'\n/, f + ' : rien n’est envoyé si le chiffrement échoue');
+    assert.match(etapeEnvoi, new RegExp(`\\n\\s*path: robots/${dossier}\\n`), f + ' : seul le dossier chiffré est envoyé');
+  }
+});
+
+test('D104 : aucun workflow n’envoie un artefact sans le chiffrer avant (dépôt public)', () => {
+  for (const f of readdirSync(join(RACINE, '.github/workflows'))) {
+    const y = lire('.github/workflows/' + f);
+    const envois = [...y.matchAll(/uses: actions\/upload-artifact/g)].map((m) => m.index);
+    for (const i of envois) assert.ok(y.slice(0, i).includes('scripts/verrouiller.sh'), f + ' : artefact envoyé sans scripts/verrouiller.sh avant');
+  }
+});
+
+test('D104 : la sortie entière des robots LMNP va dans le dossier chiffré (une erreur imprévue ne sort pas non plus)', () => {
+  for (const [f, cmd] of [['ecran.yml', 'node ecran.mjs > captures/sortie.txt 2>&1'], ['robot-ohm.yml', 'node ohm.mjs > traces/sortie.txt 2>&1'], ['robots-sites.yml', 'node sites.mjs > traces/sortie.txt 2>&1'], ['lmnp-pointage.yml', 'node pointage-run.mjs > traces/sortie.txt 2>&1']]) {
+    const y = lire('.github/workflows/' + f);
+    assert.ok(y.includes(cmd), f + ' : ' + cmd);
+    assert.equal((y.match(/\bnode (ecran|ohm|sites|pointage-run)\.mjs/g) || []).length, 1, f + ' : aucun autre lancement en clair');
+  }
+  const p = lire('.github/workflows/lmnp-point.yml');
+  assert.ok(p.includes('> point.txt') && p.indexOf('bash scripts/verrouiller.sh point') < p.indexOf('uses: actions/upload-artifact'), 'lmnp-point.yml : liste dans un fichier chiffré');
+  for (const l of p.split('\n').filter((x) => /^\s+jq /.test(x))) assert.match(l, />>? point\.txt$/, 'lmnp-point.yml : rien dans le journal : ' + l.trim());
+});

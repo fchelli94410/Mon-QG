@@ -56,7 +56,7 @@ const groupes = (h) => [...h.matchAll(/<section class="ag2-g" data-groupe="([^"]
 test('C3 : une seule liste, plus de « Le plus urgent » ni « Ensuite »', () => {
   const t = texte(agenda({ id: 'lmnp' }, LMNP, ui));
   assert.doesNotMatch(t, /Le plus urgent|Ensuite/);
-  assert.match(t, /Agenda complet/);
+  assert.match(t, /Toutes les échéances/);
 });
 test('C3 : retards en haut, puis par date limite, sans date à la fin', () => {
   const h = agenda({ id: 'lmnp' }, LMNP, ui), o = ordre(h);
@@ -83,12 +83,12 @@ test('C3 : la date sur chaque ligne datée ; « sans date » sur les autres', ()
   assert.equal((h.match(/class="ag2-dt[^"]*"/g) || []).length, ordre(h).length, 'une date (ou « sans date ») par ligne');
   assert.match(t, /Sans date 6/);
 });
-test('C3 : la 1re tâche a « Comment faire » déplié et les boutons ; les autres l’ont replié', () => {
+test('C3 puis D103 : la 1re tâche a ses boutons ; « Comment faire » replié partout', () => {
   const h = agenda({ id: 'lmnp' }, LMNP, ui);
   const premiere = h.slice(h.indexOf('class="ag2-it'), h.indexOf('class="ag2-it', h.indexOf('class="ag2-it') + 5));
-  assert.match(premiere, /<div class="ag2-how"><p>Comment faire<\/p>/);
+  assert.match(premiere, /<div class="ag2-acts">/); assert.match(premiere, /<details class="ag2-aide"><summary>Comment faire/);
   assert.match(premiere, /data-action="deposer"/);
-  assert.equal((h.match(/<div class="ag2-how">/g) || []).length, 1, 'une seule aide dépliée');
+  assert.equal((h.match(/<div class="ag2-how">/g) || []).length, 0, 'aucune aide dépliée (D103)');
   assert.ok((h.match(/<details class="ag2-aide"><summary>Comment faire<\/summary>/g) || []).length >= 5, 'aide repliée sur les autres');
   assert.doesNotMatch(h, /<details[^>]* open/);
 });

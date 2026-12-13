@@ -43,7 +43,7 @@ test('C2 onglet Papiers : notes en puces de 10 mots au plus, réponse « pas un 
   require('../public/compta-papiers.js');
   const h = globalThis.ComptaVues.papiers({ id: 'lmnp' }, { annee: 2026, total: {}, manquants: [], banque: { moisManquants: [], comptesManquants: [], aJustifier: [], entrees: { questions: [{ date: '2026-01-02', montant: 1 }] } } }, ui);
   const lis = h.match(/<li>[^<]*/g) || [];
-  assert.ok(lis.length >= 2);
+  assert.ok(lis.length >= 1); // D103 : consigne « Clique sur un chiffre » retirée
   for (const li of lis) assert.ok(ui.mots(li.slice(4)) <= 10, li);
   assert.ok(ui.mots(globalThis.ComptaVues.papiersPasDoublon) <= 10);
 });

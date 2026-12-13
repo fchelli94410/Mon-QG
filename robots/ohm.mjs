@@ -1,10 +1,11 @@
 // Robot OHM Énergie : un seul compte (e-mail de Franck) donne accès aux contrats de Courbevoie et de Saint-Maurice.
 // Le robot se connecte, passe sur chaque contrat, télécharge les factures absentes de OneDrive et les dépose dans Mon QG.
 // Accès : saisis par Franck dans l'appli LMNP (onglet « Accès des robots »), ou secret GitHub OHM_COMPTES.
-// Les traces (captures d'écran, adresses de l'API, sans mot de passe) sont gardées 7 jours dans l'artefact GitHub.
+// Les traces (captures d'écran, adresses de l'API, journal, sans mot de passe) sont gardées 7 jours dans l'artefact GitHub,
+// CHIFFRÉES (D104, dépôt public) ; le journal public du passage ne dit que « fini » ou « en échec », sans aucune donnée.
 import fs from 'node:fs';
 import { chromium } from 'playwright';
-import { dejaRanges, deposer, trace, log, moisDe, TRACES, comptesDuCoffre, envoyerBilan } from './commun.mjs';
+import { dejaRanges, deposer, trace, log, journalPublic, moisDe, TRACES, comptesDuCoffre, envoyerBilan } from './commun.mjs';
 import { LMNP as CONFIG_LMNP } from '../api/_config.js';
 
 const SITE = 'https://espace-client.ohm-energie.com';
@@ -14,9 +15,11 @@ const REF = /\bR\d{9}\b/;
 const AN = new Date().getFullYear();
 const bilan = { deposes: 0, deja: 0, erreurs: 0 };
 
-let comptes = JSON.parse(process.env.OHM_COMPTES || '[]');
+let comptes;
+// D104 : un secret mal formé ferait recopier un morceau du texte (mot de passe) dans le message d'erreur : jamais affiché
+try { comptes = JSON.parse(process.env.OHM_COMPTES || '[]'); } catch { journalPublic('Robot OHM : accès mal formés.'); process.exit(1); }
 if (!comptes.length) comptes = await comptesDuCoffre('ohm');
-if (!comptes.length) { log("Aucun compte OHM : à saisir dans l'appli LMNP, onglet « Accès des robots »."); process.exit(1); }
+if (!comptes.length) { log("Aucun compte OHM : à saisir dans l'appli LMNP, onglet « Accès des robots »."); journalPublic('Robot OHM : aucun compte enregistré.'); process.exit(1); }
 
 const contratsVisibles = (texte) => CONTRATS.filter((c) => c.reperes.some((r) => r.test(texte)));
 
@@ -162,4 +165,6 @@ for (const { c, contrat, choisir } of sessions) {
 await navigateur.close();
 log(`Bilan OHM : ${bilan.deposes} facture(s) rangée(s), ${bilan.deja} déjà là, ${bilan.erreurs} erreur(s).`);
 await envoyerBilan('ohm', { ranges: bilan.deposes, deja: bilan.deja, erreur: bilan.erreurs ? `${bilan.erreurs} erreur(s) pendant le passage` : '' });
-process.exit(bilan.erreurs && !bilan.deposes && !bilan.deja ? 1 : 0);
+const echec = bilan.erreurs && !bilan.deposes && !bilan.deja;
+journalPublic(echec ? 'Robot OHM : passage en échec (détail dans l’artefact chiffré « traces-ohm »).' : 'Robot OHM : passage terminé (bilan dans l’onglet Collecte de l’appli).');
+process.exit(echec ? 1 : 0);

@@ -42,7 +42,7 @@ test('jamais un faux « fait » : source absente = à vérifier ; registre absen
   const enCours = etapesBilan({ an: AN, auj: PENDANT, papiers: { ...papiersOk, manquants: [{}, {}, {}], doublons: [{ statut: 'doublon possible' }] }, ch: chOk(), signature: 'non signée' });
   assert.equal(par(enCours, 'papiers').etat, ETATS.aFaire); assert.match(par(enCours, 'papiers').detail, /3 papiers manquants, 1 doublon à trancher/);
   assert.equal(par(enCours, 'ecritures').etat, ETATS.aFaire); assert.equal(par(enCours, 'liasse').etat, ETATS.aFaire);
-  assert.match(par(enCours, '2042cpro').detail, /5NA = 1 234,00 €/);
+  assert.match(par(enCours, '2042cpro').detail, /bénéfice 1 234,00 € \(case 5NA\)/);
   assert.equal(par(enCours, 'depot').etat, ETATS.aFaire); assert.match(par(enCours, 'depot').detail, /n’envoie rien/);
 });
 
@@ -210,7 +210,7 @@ test('D66 : pièces de l’année (liens, statut), FEC plus dit « pas encore é
   assert.match(h, /href="\/api\/compta-etat\?s=lmnp&amp;an=2040&amp;vue=piece&amp;doc=dossier" download/);
   assert.match(h, /<li>FEC : 50 égaux, 2 expliqués, 1 à expliquer<\/li>/);
   assert.match(h, /<li>Liasse : pas de document du cabinet<\/li>/);
-  assert.match(h, /<details><summary>Détail des écarts/); assert.match(h, /capital pas dans le registre/); assert.match(h, /bc-av">à expliquer/);
+  assert.match(h, /<details class="bc-plus"><summary>Détail des écarts/); assert.match(h, /capital pas dans le registre/); assert.match(h, /bc-av">à expliquer/);
   assert.doesNotMatch(h, /pas encore édité/);
   for (const li of h.match(/<li>[^<]*<\/li>/g) || []) assert.ok(li.replace(/<\/?li>/g, '').split(/\s+/).length <= 10, li);
   assert.match(vue({ id: 'lmnp' }, { annee: AN, _bilan: b }, ui), /Production des pièces et comparaison/);
