@@ -7,7 +7,7 @@
 //    contre la boîte mail dans une discussion (connecteur Mon QG) et note le résultat (noter_journal, champ « tirage »).
 // Règle C10 (docs/DECISIONS-AGENDA.md) : mesuré indépendamment des règles contrôlées (motifs donnés par l’utilisateur, tirage).
 // Les motifs (MES1) sont des lignes qg_historique « raison » (spec technique § 2) : apres.raison = un des 5 motifs ou « non classé ».
-import { similariteComparee, autreMarque } from './_coeur/texte.js';
+import { similariteComparee, autreMarque, marquesEgales } from './_coeur/texte.js';
 import { maJournee, RELANCES_AVANT_DECISION } from './_coeur/regles.js';
 import { relanceDue, doutesOuverts, CLE as CLE_BROUILLON } from './_coeur/relancesDues.js';
 import { tacheDeRobot } from './_coeur/technique.js';
@@ -50,7 +50,7 @@ export function pairesSansQuestion(taches, questions, maintenant, juges = {}) {
   for (let i = 0; i < vieilles.length; i++) for (let j = i + 1; j < vieilles.length; j++) {
     if (autreMarque(vieilles[i].titre, vieilles[j].titre)) continue;
     const s = similariteComparee(vieilles[i].titre, vieilles[j].titre);
-    if (s < 0.5 || s >= 0.9) continue;
+    if (s < 0.5 || (s >= 0.9 && marquesEgales(vieilles[i].titre, vieilles[j].titre))) continue; // relecture : ≥ 0,9 sans mêmes marques passe au juge (regroupement.js), donc compte
     const a = String(vieilles[i].id), b = String(vieilles[j].id);
     const v = juges[[a, b].sort().join(':')];
     if (v && v.verdict === 'different') continue;

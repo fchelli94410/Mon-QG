@@ -193,4 +193,5 @@ test('MES2/T2 suit TAC9 : paire jugée « différente » ou « loyer 1 / loyer 2
   assert.equal(pairesSansQuestion(taches, [], m), 1, 'sans avis : la paire plombier compte, pas loyer 1 / loyer 2');
   assert.equal(pairesSansQuestion(taches, [], m, { 'a:b': { verdict: 'different' } }), 0, 'juge sûr : deux choses différentes');
   assert.equal(pairesSansQuestion(taches, [], m, { 'a:b': { verdict: 'a-poser' } }), 1, 'question pas encore posée : compte');
+  assert.equal(pairesSansQuestion([t('e', 'Payer le loyer inventé'), t('f', 'Payer le loyer inventé 2')], [], m), 1, 'très proches mais marques différentes : le juge passe, donc compte');
 });
