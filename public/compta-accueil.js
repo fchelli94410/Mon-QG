@@ -34,7 +34,8 @@
     if (p.close) h += `<p class="copie">${p.figee && p.copie ? `Chiffres gardés depuis la lecture du ${ui.esc(ui.dateFr(p.copie))} : ils ne sont plus relus.` : 'Chiffres de l’année close.'} Rien ne se modifie ici ; une erreur se corrige seulement par une rectification avec son motif.</p>`;
 
     // 1. Où en est la location meublée, en un coup d'œil (D55, D61) : argent qui reste vraiment, puis résultat imposable en second.
-    h += ui.H(`Location meublée ${ui.esc(an)}`, p.lu_le ? `registre lu le ${ui.esc(ui.jm(p.lu_le))}` : '');
+    // D103 (Franck 13/12 : titre en double) : le titre « Location meublée AAAA » est dans l’en-tête de la page (public/compta.js)
+    h += ui.H('En un coup d’œil', p.lu_le ? `registre lu le ${ui.esc(ui.jm(p.lu_le))}` : '');
     if (Array.isArray(p.biens) && p.biens.length) {
       // D61 (demande de Franck du 09/12) : le chiffre principal est l'argent qui reste vraiment (prêts compris, api/_compta_cashflow.js) ;
       // le résultat imposable passe en second, sur une ligne discrète. Incomplet = dit, avec la somme de ce qui est lu.
@@ -84,7 +85,12 @@
     }
     if (cm) lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', `Relevés manquants sur ${pl(cm, 'compte', 'comptes')}`, 'à déposer', ' data-onglet="2"'));
     if (aj) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `${pl(aj, 'dépense à justifier', 'dépenses à justifier')}`, 'lignes du relevé sans papier', ' data-onglet="2"'));
-    if (b.etat) lignes.push(ui.row(C.gris[0], C.gris[1], 'search', `Vérification de l’année : ${ui.esc(b.etat)}`, 'détail dans Papiers', ' data-onglet="2"'));
+    // D103 (note de forme) : le motif lu (bloquantDebits, entrees.bloquant du pointage), jamais le mot seul « bloquant »
+    if (b.etat) {
+      const mot = [b.bloquantDebits ? 'lignes du relevé en retard' : '', b.entrees && b.entrees.bloquant ? 'entrées d’argent à expliquer' : ''].filter(Boolean);
+      const titre = b.etat === 'bloquant' ? `Contrôle de l’année pas encore vert${mot.length ? ' : ' + mot.join(' et ') : ''}` : `Contrôle de l’année : ${ui.esc(b.etat)}`;
+      lignes.push(ui.row(C.gris[0], C.gris[1], 'search', titre, 'détail dans Papiers', ' data-onglet="2"'));
+    }
     h += `<div class="card">${lignes.join('') || '<div class="pad"><div class="s">État de la préparation du bilan non reçu : à vérifier.</div></div>'}</div>`;
 
     // D102 (correction 7) : année close figée : plus d'échéances (elles sont celles de l'année en cours, dans son propre accueil)

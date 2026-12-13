@@ -27,7 +27,7 @@ test('accueil (D55, D61) : argent qui reste en chiffre principal, résultat impo
   const h = accueil({ id: 'lmnp' }, { ...d, _photo: p }, ui);
   const e = (n) => ui.eur(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   assert.match(h, /Année 2026/); assert.doesNotMatch(h, /Année close/);
-  assert.match(h, /Location meublée 2026/);
+  assert.match(h, /En un coup d’œil/); assert.doesNotMatch(h, /Location meublée 2026/); // D103 : titre dans l’en-tête de page, plus en double
   assert.match(h, new RegExp('cf-gros" style="color:#2E9E62">\\+' + e(4499.33)));
   assert.match(h, /de janvier à fin novembre 2026/);
   // DC40 / DC42 : à gauche le bloc phare de Résultats (4 composantes), à droite le résultat comptable du registre
@@ -155,7 +155,7 @@ test('calendrier (D58) : déclarations de l\'entité tirées du calendrier fisca
   assert.deepEqual((await calendrierDe('fci', { config, calendrier })).calendrier.map((x) => x.quoi), ['TVA']);
   require('../public/compta-agenda.js');
   const a = globalThis.ComptaVues.agenda({ id: 'lmnp' }, { ...d, _photo: { ...photoOk, calendrier: r.calendrier } }, ui);
-  assert.match(a, /Agenda complet/); assert.match(a, /Liasse/); assert.match(a, /Source : CGI art\. 175/); assert.match(a, /date estimée, à confirmer/);
+  assert.match(a, /Toutes les échéances/); assert.match(a, /Liasse/); assert.match(a, /Source : CGI art\. 175/); assert.match(a, /date estimée, à confirmer/);
   const h = accueil({ id: 'lmnp' }, { ...d, _photo: { ...photoOk, calendrier: r.calendrier } }, ui);
   assert.match(h, /Tout voir/);
 });

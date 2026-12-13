@@ -199,7 +199,7 @@ select.annee{font:inherit;font-size:22px;font-weight:700;color:#1F2937;backgroun
 .aj-lr{background:#FEF2F2}.aj-lr em{color:#B91C1C}
 /* D102 (audit de forme du 13/12) : sources repliées, liens en lignes, tableau des montants aligné à droite, en-tête de page ordinateur */
 .bc-plus{margin-top:6px}.bc-plus>summary{font-size:12px;color:#6B7280;cursor:pointer;list-style:none}.bc-plus>summary::-webkit-details-marker{display:none}.bc-plus>summary::before{content:'▸ ';}.bc-plus[open]>summary::before{content:'▾ '}
-.bc-nt{margin-left:auto;white-space:nowrap;color:#2463CF}
+.bc-nt{margin-left:auto;white-space:nowrap;color:#374151;font-size:12px;font-weight:600;padding:5px 12px;border:1px solid #E5E7EB;border-radius:999px;background:#fff}a.row.bc-lien:hover .bc-nt{background:#F3F4F6}
 a.row.bc-lien{text-decoration:none;color:inherit}a.row.bc-lien:hover{background:#F7F8FA}
 a.bc-a{color:#1F2937;text-decoration:none}a.bc-a:hover{color:#2463CF}
 .bc-tab table.bc-num td:nth-child(n+2),.bc-tab table.bc-num th:nth-child(n+2){text-align:right;white-space:nowrap}
@@ -218,3 +218,6 @@ a.bc-a{color:#1F2937;text-decoration:none}a.bc-a:hover{color:#2463CF}
 .regl:hover{background:#F0F1F4}
 .top .nm small{white-space:nowrap}
 }
+/* D103 (note de forme du 13/12) : « Plus de détails » se lit comme un dépliant (chevron) */
+.pap-plus>summary::-webkit-details-marker{display:none}.pap-plus>summary>span::before{content:'▸ ';color:#6B7280}.pap-plus[open]>summary>span::before{content:'▾ '}
+.biens>.card{height:100%;box-sizing:border-box}

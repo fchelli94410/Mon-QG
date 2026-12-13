@@ -74,7 +74,7 @@
   const ETAPES = {
     releves: ['Ouvre l’espace en ligne de la banque.', 'Télécharge les mois indiqués, en PDF.', 'Clique sur « Déposer » pour les ajouter.'],
     papiers: ['Retrouve chaque papier : où chercher, dans le détail.', 'Garde-le en PDF ou en photo lisible.', 'Clique sur « Déposer » pour l’ajouter.'],
-    justifier: ['Ouvre Papiers, puis « dépenses sans papier ».', 'Retrouve la facture : même date, même montant.', 'Clique sur « Déposer » pour l’ajouter.'],
+    justifier: ['Ouvre Papiers, puis « dépenses à justifier ».', 'Retrouve la facture : même date, même montant.', 'Clique sur « Déposer » pour l’ajouter.'],
     entrees: ['Ouvre Papiers, puis « Plus de détails ».', 'Dis à Claude ce qu’est chaque entrée.'],
     pieces: ['Retrouve le papier de chaque entrée d’argent.', 'Clique sur « Déposer » pour l’ajouter.'],
     nonlus: ['Ouvre Papiers, puis « Plus de détails ».', 'Vérifie chaque relevé cité.'],
@@ -156,7 +156,7 @@
   const jour = (s) => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10))) / 864e5;
 
   // Style de l'onglet (texte fin, fond clair, une couleur d'action, rouge = retard), ajouté une fois dans la page.
-  const CSS = '.ag2-som{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}.ag2-som span{font-size:13px;color:#3B3F47;background:#fff;border-radius:20px;padding:6px 12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}.ag2-som b{font-weight:700;margin-right:3px}.ag2-som .r b{color:#B3442B}'
+  const CSS = '.ag2-som{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}.ag2-som span{font-size:13px;color:#6B7280}.ag2-som span+span::before{content:"· ";color:#9CA3AF}.ag2-som b{font-weight:700;margin-right:3px}.ag2-som .r b{color:#B3442B}'
     + '.ag2-g{margin-top:18px}.ag2-gh{display:flex;align-items:baseline;gap:8px;padding:0 4px 8px;border-bottom:1px solid #DDE0E5;margin-bottom:10px}.ag2-gh span{font-size:15px;font-weight:700}.ag2-gh em{font-style:normal;font-size:13px;color:#6B7280;margin-left:auto}.ag2-gh.r span,.ag2-gh.r em{color:#B3442B}'
     + '.ag2-it{display:flex;gap:12px;padding:14px 14px 12px;border-top:1px solid #F0F1F4}.ag2-it:first-child{border-top:0}.ag2-pt{width:10px;height:10px;border-radius:50%;flex:none;margin-top:6px;background:#C9CDD4}.ag2-retard .ag2-pt{background:#B3442B}.ag2-proche .ag2-pt{background:#E3A33B}'
     + '.ag2-rb{flex:1;min-width:0}.ag2-r1{display:flex;align-items:flex-start;gap:10px}.ag2-tt{font-size:15px;font-weight:600;line-height:1.3;flex:1}.ag2-dt{font-size:12px;font-weight:600;white-space:nowrap;border-radius:20px;padding:3px 9px}.ag2-dt-r{background:#FDECEA;color:#B3442B}.ag2-dt-a{background:#FFF4E0;color:#9A6212}.ag2-dt-l{background:#EEF0F3;color:#3B3F47}.ag2-dt-n{color:#6B7280;padding-right:0}'
@@ -207,7 +207,8 @@
       const qui = x.rdv ? '' : pastilles(ui, QF, x.regles.length ? x.regles : [null]);
       const lis = (a) => '<ul>' + a.map((e) => `<li>${e}</li>`).join('') + '</ul>';
       const aide = !x.etapes ? '' : i === 0
-        ? `<div class="ag2-how"><p>Comment faire</p>${lis(x.etapes)}<div class="ag2-acts"><span class="pill dark" data-action="deposer">${ui.ic('up', 14)}Déposer</span><span class="pill" data-onglet="2">Voir dans Papiers</span></div></div>`
+        // D103 (note de forme) : la 1re ligne garde ses boutons ; « Comment faire » replié comme les autres
+        ? `<div class="ag2-acts"><span class="pill dark" data-action="deposer">${ui.ic('up', 14)}Déposer</span><span class="pill" data-onglet="2">Voir dans Papiers</span></div><details class="ag2-aide"><summary>Comment faire</summary>${lis(x.etapes)}</details>`
         : `<details class="ag2-aide"><summary>Comment faire</summary>${lis(x.etapes)}</details>`;
       const det = [...tab(x.details), x.qui ? (tab(x.regles).some(Boolean) ? `Qui le fait : ${x.qui}` : x.qui) : '', x.source ? `Source : ${x.source}` : ''].filter(Boolean);
       return `<div class="ag2-it${x.retard ? ' ag2-retard' : proche ? ' ag2-proche' : ''}" data-tache="${x.cle}" data-date="${ui.esc(x.date)}"><span class="ag2-pt"></span><div class="ag2-rb">`
@@ -224,7 +225,7 @@
     });
     const titre = (k) => (k === 'retard' ? 'En retard' : k === 'sans-date' ? 'Sans date' : /^\d{4}-\d{2}$/.test(k) && MOIS_LONG[Number(k.slice(5)) - 1] ? MOIS_LONG[Number(k.slice(5)) - 1].replace(/^./, (c) => c.toUpperCase()) + ' ' + k.slice(0, 4) : ui.esc(k));
     const nR = L.filter((x) => x.retard).length, nV = L.length - nR;
-    let h = ui.H('Agenda complet', 'par date limite')
+    let h = ui.H('Toutes les échéances', 'par date limite')
       + '<div class="ag2-som">' + (nR ? `<span class="r"><b>${nR}</b> en retard</span>` : '') + (nV ? `<span><b>${nV}</b> à venir</span>` : '') + (S.length ? `<span><b>${S.length}</b> sans date</span>` : '') + '</div>';
     h += G.map((g) => `<section class="ag2-g" data-groupe="${ui.esc(g.k)}"><div class="ag2-gh${g.k === 'retard' ? ' r' : ''}"><span>${titre(g.k)}</span><em>${g.l.length}</em></div><div class="card">${g.l.join('')}</div></section>`).join('');
     if (p.calendrierErreur) h += `<p class="copie">Calendrier des déclarations non lu : ${ui.esc(p.calendrierErreur)}</p>`;

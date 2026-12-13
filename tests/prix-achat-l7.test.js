@@ -104,7 +104,7 @@ test('D95 : onglet Bilan comptable affiche le statut et le tableau des prix hors
   assert.match(h, /écart expliqué/);
   assert.match(h, /meubles &lt;b&gt;/);
   assert.match(h, /acte : acte\.pdf/);
-  assert.match(h, /à confirmer<\/b> : même écriture/);
+  assert.match(h, /à confirmer : même écriture/); assert.match(h, /<table class="bc-num"><thead><tr><th>Appartement<\/th><th>Prix hors terrain/); // D103 : tableau, sources repliées
   const vide = parcours({ ...base, statut: null, composants: null }, ui);
   assert.match(vide, /contrôle non lu/);
   assert.match(vide, /comptes d’immobilisations non lus/);
