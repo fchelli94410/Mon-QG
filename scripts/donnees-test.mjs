@@ -28,5 +28,11 @@ export function dechiffrer(cleHex, enc) {
 if (process.argv[2] === 'chiffrer') {
   const [, , , cle, entree, sortie] = process.argv;
   fs.writeFileSync(sortie, chiffrer(fs.readFileSync(cle, 'utf8'), fs.readFileSync(entree)));
-  console.log('données de test chiffrées : ' + sortie);
+  console.log('données de test chiffrées');
+}
+// Relecture : le fichier chiffré redonne exactement le fichier en clair (sinon rien n'est retiré ni poussé)
+if (process.argv[2] === 'verifier') {
+  const [, , , cle, clair, enc] = process.argv;
+  if (!dechiffrer(fs.readFileSync(cle, 'utf8'), fs.readFileSync(enc, 'utf8')).equals(fs.readFileSync(clair))) { console.error('relecture différente'); process.exit(1); }
+  console.log('relu à l’identique');
 }
