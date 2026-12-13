@@ -4,7 +4,7 @@
 import { POINTAGE as CONFIG_POINTAGE, destinationParDefaut } from '../api/_config.js'; // règles propres aux comptes et fournisseurs : config/pointage.json
 import { unPapierPlusieursDebits } from './pointage_plusieurs.mjs'; // 06/12 (COL9) : 1 papier pour plusieurs débits
 import { ligneMalLue, cleMarchand, cleDecisionMarchand, toutesLesRegles, regleMixte, dateDecision, raisonMarchand } from '../api/_marchands.js'; // point 3 (07/12)
-import { papierCouvrant, nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom, sommeExacteCentimes, dateDuNom, question, echeanceExacte, registrePieces } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
+import { finDuMois, papierCouvrant, nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom, sommeExacteCentimes, dateDuNom, question, echeanceExacte, registrePieces } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
 
 const NB = /(\d{1,3}(?:[ .]\d{3})*,\d{2})/g;
 const montant = (s) => Number(String(s).replace(/[ .]/g, '').replace(',', '.'));
@@ -174,7 +174,9 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   // la mensualité du nom vaut pour chaque mois, de la date du papier à un an après (api/_rapprochement.js › echeanceExacte)
   for (const j of justifs) {
     const pm = !echeanciers[j] && papierCouvrant(j) && /(\d{1,3}(?:[ .]\d{3})*,\d{2})\s*(?:€|EUR)\s*(?:par|\/)\s*mois/i.exec(j);
-    if (pm) echeanciers[j] = { echeances: [], mensualite: Math.round(montant(pm[1]) * 100), mensualiteDuNom: true };
+    // période des échéances lue sur le papier et écrite dans son nom (« du 2026-04 au 2027-03 ») : elle remplace « date du papier + 1 an »
+    const per = pm && /\bdu (20\d\d)-(\d\d) au (20\d\d)-(\d\d)\b/.exec(j);
+    if (pm) echeanciers[j] = { echeances: [], mensualite: Math.round(montant(pm[1]) * 100), mensualiteDuNom: true, ...(per ? { du: `${per[1]}-${per[2]}-01`, au: finDuMois(`${per[3]}-${per[4]}`) } : {}) };
   }
   const parMontant = new Map();
   // relecture D101 (G3) : le montant d'un échéancier « X € par mois » est une mensualité, jamais un paiement unique (sinon un 1er débit
@@ -253,7 +255,9 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
       // (jamais quand le libellé nomme un fournisseur ou une enseigne connus : le papier doit alors le citer, V5 fin)
       // V4 (4e relecture) : un libellé qui nomme le tiers en partie (« VIR SYNDIC COPRO LE HAVRE » / « Syndic Le Havre ») reste « non
       // vérifiable » : R3 vaut seulement pour un libellé qui ne partage aucun mot avec le tiers du papier (terminal de carte, code)
-      const motsTiers = (norm(tiersDuNom(j) || '').match(/[a-z]{3,}/g) || []);
+      // les mots du dossier (« LMNP26/Courbevoie ») et du bien ne nomment pas le tiers (un motif de virement « materiel courbevoie »)
+      const motsDossier = new Set(norm(j.split('/').slice(0, -1).join(' ')).match(/[a-z]{3,}/g) || []);
+      const motsTiers = (norm(tiersDuNom(j) || '').match(/[a-z]{3,}/g) || []).filter((w) => !motsDossier.has(w));
       const proche3 = !tiers && !cheque && !enseigne && !/paypal/.test(lib) && !motsTiers.some((w) => new RegExp(`\\b${w}\\b`).test(lib)) && !FOURNISSEURS.some(([re]) => re.test(lib)) && !!pj && dj.jourConnu && ecartJours(pj, o.date) <= 3 && o.montant >= 10 && !PAS_JUSTIF.test(j) && !papierCouvrant(j)
         && (j.match(/\d[,.]\d{2}\s*(€|EUR|eur)/g) || []).length <= 1;
       couples.push({ k, j, proche3, doute: viaPaypal && !tiers ? null : doute, paypal: viaPaypal && !tiers, score: ecart + (tiers ? 0 : 300) - (mots.some((w) => norm(j).includes(w)) ? 200 : 0) });
@@ -327,9 +331,10 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
       if (!e || reserveAutre(j, cle) || !bienRe.test(j) || PAS_JUSTIF.test(j) || !(f ? f[1].test(j) : tiersConcorde(tiersDuNom(j), o.libelle))) continue;
       const dn = dateDuNom(j), du = dn.date ? (dn.jourConnu ? dn.date : `${dn.date.slice(0, 7)}-01`) : null;
       const au = du ? new Date(Date.parse(`${du}T12:00:00Z`) + 365 * 864e5).toISOString().slice(0, 10) : null;
-      const x = echeanceExacte({ ...e, du, au }, o, j, echeancesPrises);
+      const fen = { ...e, du: e.du || du, au: e.au || au }; // D101 : période écrite dans le nom de l'échéancier
+      const x = echeanceExacte(fen, o, j, echeancesPrises);
       if (x) { ech = { j, x }; break; }
-      if (!dejaPris && echeanceExacte({ ...e, du, au }, o, j, registrePieces())) dejaPris = j; // l'échéance existe mais un autre débit l'a prise
+      if (!dejaPris && echeanceExacte(fen, o, j, registrePieces())) dejaPris = j; // l'échéance existe mais un autre débit l'a prise
     }
     // relecture du 07/12 : 2e débit sur une échéance déjà prise : prélèvement en double ?
     if (!ech && dejaPris) { resultat.push({ ...o, cle, ...question(`l’échéance de ${euros(o.montant)} € de l’échéancier est déjà justifiée par un autre prélèvement : prélèvement en double ?`, dejaPris) }); continue; }

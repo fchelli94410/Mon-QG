@@ -193,3 +193,14 @@ test('relecture D101 M6 : prélèvement PayPal sans marchand et papier d’un ma
   const r = pointer([d('Crédit Agricole', '2026-04-03', 59.71, 'Prlv Paypal Europe S.a.r.l. et Cie S. / 1047627745605/PAYPAL')], [p], {})[0];
   assert.notEqual(r.statut, 'justifié');
 });
+test('D101 suite : motif de virement qui cite la ville du bien (« mareriel courbevoie ») : Gedimat au centime le même jour = justifié', () => {
+  const p = '116-Comptabilité & Fiscalité LMNP/LMNP26/Courbevoie/2026-03-13 - Gedimat - Placo, doublage, enduit - 626,56 € - Courbevoie.pdf';
+  const r = pointer([d('Société Générale', '2026-03-13', 626.56, '000001 VIR EUROPEEN EMIS LOGITEL / POUR: pnm / 13 03 BQ 3000403130 / MOTIF: mareriel courbevoie / CHEZ: BNPAFRPP')], [p], {})[0];
+  assert.equal(r.statut, 'justifié');
+});
+test('D101 suite : échéancier « par mois du 2026-04 au 2027-03 » : avril à août justifiés, février non', () => {
+  const p = 'LMNP26/Saint-Maurice/2026-08-29 - OHM Energie - Echeancier electricite 47,91 € par mois du 2026-04 au 2027-03 - Saint-Maurice.pdf';
+  const ca = (date) => d('Crédit Agricole', date, 47.91, 'Prlv Ohm Energie / Echeancier Electricite Ohm Energie');
+  const r = pointer([ca('2026-02-19'), ca('2026-04-08'), ca('2026-07-07'), BO('2026-08-05')], [p], {});
+  assert.deepEqual(r.map((x) => x.statut), ['à justifier', 'justifié', 'justifié', 'justifié']);
+});
