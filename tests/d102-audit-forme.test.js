@@ -35,10 +35,10 @@ test('Résultats : total compact (pas les 2 grandes cartes de l’Accueil), mois
   const h = V.bilan({ id: 'lmnp' }, { annee: 2040, _photo: p }, ui), t = txt(h);
   assert.doesNotMatch(h, /cf-duo|cf-gros/);
   assert.match(t, /Total de la location meublée/); assert.match(t, /Résultat comptable · liasse du cabinet/); assert.match(t, /−10 069,00 €/);
-  assert.match(t, /1 en vert, 0 en rouge, 1 partiel \(gris\)/);
+  assert.match(t, /2 mois dont 1 partiel · 1 en vert, 0 en rouge/);
   assert.match(t, /la liasse corrigée du cabinet retient −10 069,00 € \(écart de 69,17 €, registre plus bas/); assert.match(t, /La liasse déposée fait foi/);
   assert.doesNotMatch(t, /déjà rapproché/); // relecture G4 : rien d'affirmé sans le lire
-  assert.match(t, /clique sur une ligne/); assert.doesNotMatch(t, /[Tt]ouche /);
+  assert.doesNotMatch(t, /[Tt]ouche /);
 });
 
 test('année close : Papiers et Agenda sans action ni échéance', () => {

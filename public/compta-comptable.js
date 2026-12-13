@@ -45,7 +45,7 @@
     // D103 (note de forme) : une phrase simple ; le texte du contrôle et la règle (article de loi) repliés
     const simpleS = S && (S.statut === 'LMNP' ? 'Location meublée non professionnelle.' : S.statut === 'LMP' ? 'Location meublée professionnelle.' : 'Recettes au-dessus de 23 000 € : le statut dépend des autres revenus d’activité du foyer.');
     if (!S) h += '<div class="card pad"><div class="s">À vérifier : contrôle non lu (registre illisible ou absent).</div></div>';
-    else h += `<div class="card pad"><span class="${S.statut === 'LMNP' ? 'tagg' : S.statut === 'LMP' ? 'tagr' : 'tagv'}">${ui.esc(S.statut)}</span><div class="s" style="margin-top:6px">${simpleS}</div>${S.aConfirmer ? `<div class="s"><b>${ui.esc(S.aConfirmer)}</b></div>` : ''}<details class="bc-plus"><summary>Règle et détail</summary><div class="bc-src">${ui.esc(S.texte)}</div><div class="bc-src">Règle : ${ui.esc(S.regle)}</div></details></div>`;
+    else h += `<div class="card pad"><span class="${S.statut === 'LMNP' ? 'tagg' : S.statut === 'LMP' ? 'tagr' : 'tagv'}">${ui.esc(S.statut)}</span><div class="s" style="margin-top:6px">${simpleS}</div>${S.aConfirmer ? `<div class="s">${ui.esc(S.aConfirmer)}</div>` : ''}<details class="bc-plus"><summary>Règle et détail</summary><div class="bc-src">${ui.esc(S.texte)}</div><div class="bc-src">Règle : ${ui.esc(S.regle)}</div></details></div>`;
     const K = b.composants;
     h += ui.H('Prix d’achat hors terrain', 'acte et comptes du cabinet');
     if (!K) h += '<div class="card pad"><div class="s">À vérifier : comptes d’immobilisations non lus.</div></div>';
@@ -78,7 +78,7 @@
     if (!PL || !PL.lignes.length) h += '<div class="card pad"><div class="s">À vérifier : tableau des amortissements du cabinet absent ou illisible dans les réglages.</div></div>';
     else h += '<div class="card bc-tab"><table><thead><tr><th>Appartement</th><th>Terrain (non amorti)</th><th>À amortir</th><th>Amorti au ' + ui.esc(ui.dateFr(PL.au)) + '</th><th>Reste au ' + ui.esc(ui.dateFr(PL.au)) + '</th><th>Fin du mobilier (calculée)</th><th>Fin (calculée)</th><th>PDF</th></tr></thead><tbody>'
       + PL.lignes.map((l) => `<tr><td>${ui.esc(l.nom)}</td><td>${cel(ui, l.terrain)}</td><td>${cel(ui, l.valeur)}</td><td>${cel(ui, l.cumul)}</td><td>${cel(ui, l.vnc)}</td><td>${l.finMobilier || '—'}</td><td>${l.fin || '<span class="bc-av">à vérifier</span>'}</td>`
-        + `<td><a href="${ui.esc(l.lien)}" download>Télécharger</a></td></tr>`).join('')
+        + `<td><a class="bc-nt" href="${ui.esc(l.lien)}" download>Télécharger</a></td></tr>`).join('')
       + `</tbody></table><div class="s bc-pad">Amorti et reste : lus sur le tableau du cabinet (reste + terrains = valeur nette du bilan). Années suivantes : annuité = valeur ÷ durée, 1re année au prorata des jours (360 par an). Achats plus récents : pas encore dedans.${PL.erreurs.length ? ' À vérifier : ' + ui.esc(PL.erreurs.join(' ; ')) + '.' : ''}</div></div>`;
     // Contrôle des loyers : registre (brut − commissions) contre récapitulatif de la plateforme
     const L = b.loyers;
@@ -87,9 +87,15 @@
     else if (!L.lignes.length) h += '<div class="card pad"><div class="s">Aucun loyer de plateforme de location dans le registre de l’année.</div></div>';
     else h += '<div class="card bc-tab"><table><thead><tr><th>Appartement</th><th>Plateforme</th><th>Registre (brut − commissions)</th><th>Récapitulatif</th><th>Écart</th></tr></thead><tbody>'
       + L.lignes.map((l) => `<tr><td>${ui.esc(l.bien)}</td><td>${ui.esc(l.plateforme)}</td><td>${ui.eur(l.registre / 100)}</td>`
-        + (l.etat === 'non vérifié' ? `<td colspan="2"><span class="bc-av">non vérifié</span> <small>${ui.esc(l.raison || '')}</small></td>`
+        + (l.etat === 'non vérifié' ? '<td><span class="bc-av">non vérifié</span></td><td>—</td>'
           : `<td>${ui.eur(l.recapitulatif / 100)}</td><td class="${l.etat === 'ecart' ? 'bc-rouge' : 'bc-ok'}">${l.etat === 'ecart' ? ui.eur(l.ecart / 100) : '0 €'}</td>`) + '</tr>').join('')
-      + '</tbody></table><div class="s bc-pad">Récapitulatif = historique annuel des versements de la plateforme, relu dans le dossier de l’appartement ; comparaison au centime.</div></div>';
+      + '</tbody></table>' + (() => {
+        // D103 tour 3 : la raison (nom de fichier attendu) n'est plus recopiée sur chaque ligne ; une phrase, le détail replié
+        const nv = L.lignes.filter((l) => l.etat === 'non vérifié');
+        const raisons = [...new Set(nv.map((l) => l.raison).filter(Boolean))];
+        return (nv.length ? '<div class="s bc-pad">Pour comparer : déposer l’historique annuel des versements de chaque plateforme dans le dossier de l’appartement.</div>' : '')
+          + `<details class="bc-plus bc-pad"><summary>Comment c’est comparé</summary><div class="s">Historique annuel des versements de la plateforme, relu dans le dossier de l’appartement ; comparaison au centime.</div>${raisons.map((r) => `<div class="s">${ui.esc(r)}</div>`).join('')}</details>`;
+      })() + '</div>';
     return h;
   }
 
@@ -115,11 +121,11 @@
       const P = M.perdus || {};
       if (P.ard || P.deficits) h += `<div class="s">Passer au micro fait perdre : amortissements reportés ${cel(ui, P.ard)}, déficits reportables ${cel(ui, P.deficits)}.</div>`;
       if ((M.aVerifier || []).length) h += `<details class="cf-det"><summary class="s">À vérifier (${M.aVerifier.length})</summary>${M.aVerifier.map((x) => `<div class="s">${ui.esc(x)}</div>`).join('')}</details>`;
-      h += `<div class="bc-src">Règle : ${ui.esc(M.regle || '')} ; plafond ${ui.esc(ui.eur(M.plafond))} (${ui.esc(ui.eur(M.plafondNonClasse))} tourisme non classé)</div>`;
+      h += `<details class="bc-plus"><summary>Règle</summary><div class="bc-src">${ui.esc(M.regle || '')} ; plafond ${ui.esc(ui.eur(M.plafond))} (${ui.esc(ui.eur(M.plafondNonClasse))} tourisme non classé)</div></details>`; // D103 tour 3 : articles repliés
     }
     h += '</div>';
     const D = S.plusValue;
-    h += '<div class="card pad"><b>Plus-value si tu vends</b>';
+    h += '<div class="card pad" style="margin-top:10px"><details class="bc-plus bc-sim"><summary><b>Simuler une vente</b> <span class="s">plus-value si tu vends un appartement</span></summary>'; // D103 tour 3 : formulaire replié
     if (!D || !(D.biens || []).length) h += '<div class="s">À vérifier : appartements non lus.</div>';
     else {
       const cle = `lmnp|${b.an}`;
@@ -133,17 +139,17 @@
         + '<label class="s">Amortissements déduits du logement seul (€) <input name="deduits" inputmode="decimal" placeholder="vide = cumul lu, mobilier compris"></label>'
         + '<button type="submit" class="btn">Simuler</button></form>'
         + `<div data-simul-res="${ui.esc(cle)}"></div>`
-        + `<div class="bc-src">Statut de l’année : ${ui.esc(D.statut || 'à vérifier')}. LMNP : régime des particuliers, prix d’achat moins les amortissements déduits (CGI 150 VB III). LMP : plus-value professionnelle, exonération possible (CGI 151 septies). Les deux sont montrés tant que le statut n’est pas confirmé par le cabinet.</div>`;
+        + `<details class="bc-plus"><summary>Règle</summary><div class="bc-src">Statut de l’année : ${ui.esc(D.statut || 'à vérifier')}. LMNP : régime des particuliers, prix d’achat moins les amortissements déduits (CGI 150 VB III). LMP : plus-value professionnelle, exonération possible (CGI 151 septies). Les deux sont montrés tant que le statut n’est pas confirmé par le cabinet.</div></details>`;
     }
-    h += '</div>';
+    h += '</details></div>';
     const C = S.cfe;
-    h += '<div class="card pad"><b>CFE</b>';
+    h += '<div class="card pad" style="margin-top:10px"><b>CFE</b>';
     if (!C) h += '<div class="s">À vérifier : registre non lu.</div>';
     else {
       h += C.total != null ? `<div class="mt"><div class="s">CFE ${ui.esc(C.an)} payée (registre)</div><div class="amt">${cel(ui, C.total)}</div></div>` + C.lignes.map((l) => `<div class="s">${ui.esc(l.bien)} · ${ui.esc(ui.dateFr(l.date))} · ${ui.esc(l.objet)}</div>`).join('')
         : `<div class="s">Avis de CFE ${ui.esc(C.an)} pas encore au registre.</div>`;
       if (C.controle) h += `<div class="s">${ui.esc(C.controle.texte)}</div>`;
-      h += '<div class="bc-src">Montant lu sur l’avis (la base dépend de la commune), jamais calculé ; règle : CGI art. 1647 D.</div>';
+      h += '<details class="bc-plus"><summary>Règle</summary><div class="bc-src">Montant lu sur l’avis (la base dépend de la commune), jamais calculé ; CGI art. 1647 D.</div></details>';
     }
     return h + '</div>';
   }
@@ -200,7 +206,7 @@
     // D74 : année close, documents définitifs du cabinet (bilan et liasse corrigés, déclaration) en tête ; sans lien = où le trouver
     if ((p.cabinet || []).length) h += '<div class="card">' + p.cabinet.map((x) => `<div class="row"><span class="ti">${ui.ic('doc')}</span><div>${x.lien ? `<a class="t bc-a" href="${ui.esc(x.lien)}" target="_blank" rel="noopener">${ui.esc(x.titre)} ↗</a>` : `<span class="t">${ui.esc(x.titre)}</span>`}<div class="s">${ui.esc(x.format)} · du cabinet</div></div></div>`).join('') + '</div>';
     if (p.aucune || !(p.liens || []).length) return h + '<div class="card pad"><div class="s">Aucun mois fini : pas encore de pièce.</div></div>';
-    h += '<div class="card">' + p.liens.map((x) => `<a class="row bc-lien" href="${ui.esc(x.lien)}" download><span class="ti">${ui.ic('doc')}</span><div><div class="t">${ui.esc(x.titre)}</div><div class="s">${ui.esc(x.format)}</div></div><span class="s bc-nt">Télécharger</span></a>`).join('') + '</div>';
+    h += '<div class="card">' + p.liens.map((x) => `<a class="row bc-lien" href="${ui.esc(x.lien)}" download><span class="ti">${ui.ic('doc')}</span><div><div class="t">${ui.esc(x.titre)}</div><div class="s">${ui.esc(x.format === 'texte' ? '' : x.format)}</div></div><span class="s bc-nt">Télécharger</span></a>`).join('') + '</div>';
     h += ui.H('Comparaison avec le cabinet', '');
     if (!c) return h + '<p class="charge">Production des pièces et comparaison…</p>';
     if (c.erreur) return h + `<div class="card pad"><div class="s">À vérifier : comparaison pas faite.</div><details><summary>Pourquoi</summary><div class="s">${ui.esc(c.erreur)}</div></details></div>`;
@@ -215,7 +221,7 @@
       // C2 : 10 mots au plus ; sinon l'essentiel (à expliquer) visible, le compte complet replié
       puces.push(ui.mots(t) <= 10 ? t : { texte: `${NOMS[k]} : ${r.aExpliquer ? `${r.aExpliquer} à expliquer` : 'aucun écart à expliquer'}`, detail: parts.join(', ') + (r.nonCompares ? ' (non comparés : comptes non tenus par le registre)' : '') });
     }
-    if (c.fec && !c.fec.conforme) puces.push('Nom du FEC provisoire : ajouter le SIREN');
+    if (c.fec && !c.fec.conforme) puces.push('Fichier des écritures : SIREN à ajouter dans les réglages');
     // D103 (note de forme) : tous sans document du cabinet = une seule phrase
     const sans = puces.filter((x) => typeof x === 'string' && / : pas de document du cabinet$/.test(x));
     if (sans.length >= 2 && sans.length === Object.keys(cp).filter((k) => cp[k]).length) { const autres = puces.filter((x) => !sans.includes(x)); puces.length = 0; puces.push('Aucun document du cabinet pour cette année : comparaison quand il les remettra', ...autres); }
@@ -335,7 +341,7 @@
     const moteur = p.fiscal && typeof p.fiscal.imposable === 'number' ? p.fiscal.imposable : null;
     if (FD) h += resume(ui, FD, an, moteur);
     else if (moteur != null) {
-      h += ui.H(`Résultat imposable ${ui.esc(an)}`, 'calcul de Mon QG') + `<div class="card pad"><div class="s">Résultat imposable</div><div class="cf-moyen">${eurC(ui, moteur)}</div>`
+      h += ui.H(`Résultat imposable ${ui.esc(an)}`, '') + `<div class="card pad"><div class="s">Résultat imposable</div><div class="cf-moyen">${eurC(ui, moteur)}</div>`
         + (p.fiscal.ardFin ? `<div class="s" style="margin-top:6px">Amortissements reportés sur les années suivantes : ${eurC(ui, p.fiscal.ardFin)}</div>` : '')
         + (p.fiscal.deficitsFin ? `<div class="s">Déficits reportés : ${eurC(ui, p.fiscal.deficitsFin)}</div>` : '') + '</div>';
     }
@@ -353,7 +359,7 @@
     if (V.anneesPassees) h += V.anneesPassees(d, ui);
     // D102 (correction 8) : location meublée, plus de bloc « Déclaration » répété (documents sous chaque étape) ; « Préparer et éditer » seulement tant que le parcours n'est pas lu
     if (V.piecesDeclaration && ent.id !== 'lmnp') h += V.piecesDeclaration(ui);
-    if (!(bil && Array.isArray(bil.etapes))) h += ui.H('Préparer et éditer', 'pages existantes de Mon QG') + '<div class="card">' + liens(ent, an).map(([t, s, href]) => ui.row(C.bleu[0], C.bleu[1], 'doc', ui.esc(t), ui.esc(s), ` data-lien="${ui.esc(href)}"`)).join('') + '</div>';
+    if (!(bil && Array.isArray(bil.etapes))) h += ui.H('Préparer et éditer', '') + '<div class="card">' + liens(ent, an).map(([t, s, href]) => ui.row(C.bleu[0], C.bleu[1], 'doc', ui.esc(t), ui.esc(s), ` data-lien="${ui.esc(href)}"`)).join('') + '</div>';
     return h;
   };
   racine.ComptaVues.comptable.parcours = parcours;

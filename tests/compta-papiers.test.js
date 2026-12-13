@@ -108,7 +108,9 @@ test('papiers lmnp : recherche, gestes, 3 chiffres égaux à leurs listes', () =
   assert.match(db, /data-pap-dec="doublon"[^>]*data-pap-cle="fic\|ID1"/);
   assert.doesNotMatch(db, /data-pap-dec="pasdoublon"/); assert.match(db, /data-pap-non="1"[^>]*>Non, 2 papiers différents/);
   assert.ok(!db.includes('>Z<'), 'doublon sûr (déjà compté une fois) non montré');
-  assert.match(h, /data-pap-liste="manquants" hidden/, 'listes fermées au départ');
+  // D103 tour 3 : la 1re liste à traiter (manquants ici) est ouverte d'office, les autres fermées
+  assert.doesNotMatch(h, /data-pap-liste="manquants" hidden/, '1re liste ouverte au départ');
+  assert.match(h, /data-pap-liste="doublons" hidden/, 'autres listes fermées');
 });
 
 test('plus de détails : contrôle, mois après mois, entrées, toutes les lignes, cases, à classer (repliés)', () => {
@@ -238,8 +240,7 @@ test('G1 : « doublon » ne fait apprendre aucune règle fournisseur et ne vaut 
 
 test('M8 : entrées d’argent à expliquer dites sous les 3 chiffres (l’Agenda y envoie) ; année close au lieu de « à vérifier »', () => {
   const h = texte(papiers({ id: 'lmnp' }, { ...LMNP }, ui));
-  assert.match(h, /2 entrées d’argent à expliquer : dis-le à Claude détail liste dans « Plus de détails »/); // C2 : une puce, détail replié
-  assert.match(papiers({ id: 'lmnp' }, { ...LMNP }, ui), /<li>2 entrées d’argent à expliquer : dis-le à Claude<details class="cf-det">/);
+  assert.match(h, /2 entrées d’argent à expliquer dire à Claude d’où vient chaque virement/); // D103 tour 3 : une ligne comme à l'Accueil
   assert.doesNotMatch(h, /rien d’autre à faire ici/);
   const c = papiers({ id: 'lmnp' }, { annee: 2025, annee_close: 'tout fourni', total: { manque: 0 }, manquants: [], banque: null }, ui);
   // D102 (correction 9) : année close = une carte « remis au cabinet », ni tuiles, ni Scanner, ni Déposer

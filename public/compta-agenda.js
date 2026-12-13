@@ -65,7 +65,7 @@
       const k = (r && r.faitPar) || 'aVerifier';
       if (!vus.has(k)) { vus.add(k); h.push(`<span class="ag2-qui q-${ui.esc(k)}" data-qui>${ui.esc(libQui(QF, r && r.faitPar))}</span>`); }
       const p = r && r.prepare;
-      if (p && !vus.has('prep-' + p.faitPar)) { vus.add('prep-' + p.faitPar); h.push(`<span class="ag2-qui q-${ui.esc(p.faitPar || 'aVerifier')}">préparation : ${ui.esc(libQui(QF, p.faitPar))}</span>`); }
+      if (p && !vus.has('prep-' + p.faitPar)) { vus.add('prep-' + p.faitPar); { const lq = libQui(QF, p.faitPar); h.push(`<span class="ag2-qui q-${ui.esc(p.faitPar || 'aVerifier')}">${/^l['’]appli s['’]en charge$/.test(lq) ? 'l’appli prépare' : 'préparation : ' + ui.esc(lq)}</span>`); } }
     }
     return h.join('');
   }
