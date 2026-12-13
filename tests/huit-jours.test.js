@@ -286,7 +286,7 @@ test('ECR43 (C100) : titre et description écrits dans la fiche passent par le c
   assert.equal(f0.titre_modifiable, false);
   await api.agir({ action: 'description', id: 'r-1', texte: 'Ma description  inventée' }, c);
   const f1 = await vue(c, 'fiche8', { id: 'r-1' });
-  assert.deepEqual([f1.description.par, f1.description.texte], ['franck', 'Ma description  inventée']);
+  assert.deepEqual([f1.description.par, f1.description.texte], ['moi', 'Ma description  inventée']);
   await api.agir({ action: 'description', id: 'r-1', texte: '' }, c);
   assert.equal((await vue(c, 'fiche8', { id: 'r-1' })).description.par, 'claude');
   // 3) Échap annule et 4) appui ailleurs (blur) enregistre : lus dans l'écran (le navigateur le joue dans tests/ecrans-8jours.mjs)

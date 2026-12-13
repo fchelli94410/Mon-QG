@@ -8,11 +8,11 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 /**
  * C105 : le contenu de la description (celle de Franck si elle existe, sinon celle de Claude) et, dedans, « Ouvrir le mail » quand
  * l'action vient d'un mail (C101 ; « mail introuvable » écrit, jamais un lien mort), « Ouvrir l'attente » pour une relance (ECR41).
- * @param {any} f la fiche @param {string} texte @param {'claude' | 'franck'} par
+ * @param {any} f la fiche @param {string} texte @param {'claude' | 'moi'} par
  */
 export function descHtml(f, texte, par) {
   const p = String(texte || '').split(/\n+/).filter((x) => x.trim()).map((x) => `<p>${esc(x)}</p>`).join('') || '<p class="qui">Rien d’écrit pour l’instant.</p>';
-  const qui = par === 'franck' ? 'Écrit par toi · touche le texte pour le changer (vide = le texte de Claude revient)' : 'Écrit par Claude · touche le texte pour le corriger ou ajouter ce que tu veux';
+  const qui = par === 'moi' ? 'Écrit par toi · touche le texte pour le changer (vide = le texte de Claude revient)' : 'Écrit par Claude · touche le texte pour le corriger ou ajouter ce que tu veux';
   const mail = f.mail ? `<button class="h8-lien" data-mail="${esc(f.mail)}">✉ Ouvrir le mail</button>` : f.mail_perdu ? '<span class="h8-perdu">✉ mail introuvable</span>' : '';
   const att = f.genre === 'relance' && !f.faite ? '<button class="h8-lien" data-attente>Ouvrir l’attente</button>' : '';
   return `${p}<p class="qui">${qui}</p>${mail || att ? `<div class="h8-desc-liens">${mail}${att}</div>` : ''}`;
@@ -58,7 +58,7 @@ export function brancherEcriture(el, f, o) {
       const vide = !v.trim();
       const r = await o.action({ action: 'description', id: f.id, texte: v }, null);
       if (!r || r.ok === false) return;
-      texte = vide ? (D.claude || '') : v; par = vide ? 'claude' : 'franck';
+      texte = vide ? (D.claude || '') : v; par = vide ? 'claude' : 'moi';
       d.innerHTML = descHtml(f, texte, par);
     };
     z.addEventListener('input', () => auto(z));

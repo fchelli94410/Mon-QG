@@ -96,7 +96,7 @@ export async function ficheClaude(c, id, auj, { chercher = null, etatDocs = null
   rubriques.push(rub('noublie', 'N’oublie pas', n && n.texte, n && n.le ? `ta note du ${jjmm(String(n.le).slice(0, 10))}` : 'ta note'));
   const mot = (mots || {})[''];
   const lesRub = rubriques.filter(Boolean);
-  const franck = (descs || {})[''];
+  const sienne = (descs || {})[''];
   const claude = descriptionClaude(lesRub, genre);
   return {
     id: el.id, genre, titre: sansAdresse(t ? t.titre : (genre === 'echeance' ? r.objet : `Relancer${r.contact ? ' ' + String(r.contact).replace(/\s*\(.*\)\s*/, '').trim() : ''} : ${r.objet}`)),
@@ -104,7 +104,7 @@ export async function ficheClaude(c, id, auj, { chercher = null, etatDocs = null
     due: genre === 'echeance' && !!r.prochaine && r.prochaine <= auj,
     rubriques: lesRub, mot: mot && mot.texte ? { texte: mot.texte, le: mot.le } : null,
     // ECR43, C105 : la description (celle de Franck si elle existe, sinon celle de Claude) ; le titre d'une relance ou échéance est calculé : pas modifiable
-    description: franck && String(franck.texte || '').trim() ? { texte: franck.texte, par: 'franck', le: franck.le || null, claude } : { texte: claude, par: 'claude', claude },
+    description: sienne && String(sienne.texte || '').trim() ? { texte: sienne.texte, par: 'moi', le: sienne.le || null, claude } : { texte: claude, par: 'claude', claude },
     titre_modifiable: genre === 'tache', dossier_id: el.dossier_id || null,
     mail_perdu: !mail && (el.source === 'mail' || el.source === 'tri' || genre === 'relance'), // C101 : « mail introuvable », jamais un lien mort
     activite: activiteDe(historique, el),
