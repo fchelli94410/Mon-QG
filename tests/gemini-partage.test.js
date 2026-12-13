@@ -78,23 +78,39 @@ test('MAI4 / C117 : un modèle en 404 n’est essayé qu’une fois en 7 jours, 
   assert.equal(vus[1], 'gemini-3.5-flash-lite', 'réessayé après 7 jours');
 });
 
-test('MAI4 / C117 : vrais 429 sur tous les modèles = tous les appelants en pause (courte), chacun garde son repli', async () => {
+test('MAI4 / C117 : vrais 429 sur TOUS les modèles = tous les appelants en pause (courte), chacun garde son repli', async () => {
   const appels = [];
   await avec(async (u) => { appels.push(modele(u)); return refus(429, '{"error":"GenerateRequestsPerMinute"}'); }, async () => {
     assert.equal(await appelIA('A et B ?'), null, 'juge : pas d’avis (repli)');
     assert.equal(appels.length, MODELES_LEGERS.length, 'chaque modèle « lite » essayé une fois');
-    const etat = await etatMemoire();
-    assert.ok(Date.parse(etat.pauseJusqua) > Date.now() && Date.parse(etat.pauseJusqua) <= Date.now() + PAUSE_MS, 'pause courte notée');
-    assert.ok(!etat.pauseJour);
+    let etat = await etatMemoire();
+    assert.ok(!etat.pauseJusqua, 'les « lite » seuls : pas de pause commune');
+    assert.ok(MODELES_LEGERS.every((m) => Date.parse(etat.epuises[m]) <= Date.now() + PAUSE_MS), '« lite » mis de côté 2 min');
     assert.deepEqual((await comprendre('bidule machin chouette')).actions, [{ genre: 'inconnu', raison: 'compréhension indisponible' }], 'voix : même repli');
     assert.equal(await proposerObjectif({ titre: 'Salle de bain' }), null, 'objectif : même repli');
+    assert.equal(appels.length, MODELES_LEGERS.length, 'voix et objectif : « lite » mis de côté, rien appelé');
     const r = await resumer(groupes(), {}, 3000);
     assert.deepEqual([r.groupes[0].resume, r.groupes[0].afaire], ['', true], 'résumé : la ligne reste comptée');
+    assert.equal(appels.length, MODELES.length, 'résumé : les « flash » essayés');
+    etat = await etatMemoire();
+    assert.ok(Date.parse(etat.pauseJusqua) > Date.now() && Date.parse(etat.pauseJusqua) <= Date.now() + PAUSE_MS && !etat.pauseJour, 'plus aucun modèle : pause commune courte');
     const g = await essayerGemini([{ k: '1', id: 'x' }], { consigne: 'C', cle: CLE }, baseMemoire, Date.now());
     assert.match(g.raison, /en pause jusqu'à/, 'tri des mails : en pause aussi');
   });
-  assert.equal(appels.length, MODELES_LEGERS.length, 'aucun appel pendant la pause');
+  assert.equal(appels.length, MODELES.length, 'aucun appel pendant la pause');
   _cache.clear();
+});
+
+test('C117 : une rafale d’appels légers en 429 sur les « lite » ne bloque pas le tri, qui lit 10 s après avec un « flash »', async () => {
+  const appels = [];
+  await avec(async (u, o) => { appels.push(modele(u)); return /lite/.test(modele(u)) ? refus(429) : bonne(o); }, async () => {
+    for (let i = 0; i < 3; i++) assert.equal(await appelIA('A et B ?'), null, 'juge : repli');
+    assert.equal(appels.length, MODELES_LEGERS.length, 'les « lite » mis de côté après la 1re fois');
+    const etat = await etatMemoire();
+    assert.ok(!etat.pauseJusqua, 'pas de pause commune');
+    const g = await essayerGemini([{ k: '1', id: 'x' }], { consigne: 'C', cle: CLE }, baseMemoire, Date.now() + 10e3);
+    assert.equal(g.model, 'gemini-3.8-flash', 'le tri lit avec un « flash »');
+  });
 });
 
 test('C117 G1 : tri des mails trop lent = pause du tri seulement ; la voix, 1 min après, avec Gemini sain, répond', async () => {

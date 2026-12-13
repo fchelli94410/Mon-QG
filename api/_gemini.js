@@ -86,8 +86,8 @@ export async function lireEtat(base, { implicite = false } = {}) {
 }
 
 /**
- * Écriture par fusion avec l'état relu juste avant, sous le verrou atomique de qg_etat (1 s d'attente au plus ; verrou
- * indisponible = écriture fusionnée quand même). Relecture ratée = rien écrit.
+ * Écriture par fusion avec l'état relu juste avant, sous le verrou atomique de qg_etat (20 essais espacés de 50 ms : ~1 s
+ * d'attente en mémoire, jusqu'à ~3 s avec la base, chaque essai étant une requête ; verrou indisponible = écriture fusionnée quand même). Relecture ratée = rien écrit.
  * @param {any} base @param {{ morts?: Record<string, string>, epuises?: Record<string, string>, pauseJusqua?: string | null, pauseLe?: string, pauseJour?: boolean,
  *   pauseTri?: string | null, succesDepuis?: number, tri?: boolean }} maj succesDepuis : début d'un appel réussi (retire les pauses posées avant)
  * @param {number} maintenant @param {{ implicite?: boolean }} [o]
@@ -184,17 +184,23 @@ export async function appelerGemini(texte, o = {}) {
     }
     console.warn(nom, model, r.statut);
     if (r.statut === 404) { maj.morts[model] = new Date(maintenant).toISOString(); console.warn(nom, ': modèle', model, 'retiré (404), mis de côté 7 jours'); }
-    else if (r.statut === 429) { refus.push(r.corps || ''); if (parJour(r.corps)) maj.epuises[model] = new Date(minuitPacifique(maintenant)).toISOString(); }
+    else if (r.statut === 429) { refus.push(r.corps || ''); maj.epuises[model] = new Date(parJour(r.corps) ? minuitPacifique(maintenant) : maintenant + PAUSE_MS).toISOString(); } // quota du jour : jusqu'à minuit ; sinon 2 min
     else if (r.statut === 'délai' && o.tri && !o.sansPause) lents++;
     else autres++;
   }
   let raison = !liste.length ? 'aucun modèle Gemini disponible' : 'Gemini indisponible';
   if (refus.length && !lents && !autres) {
-    // vrais 429 partout : pause commune, jusqu'à minuit si TOUS les modèles sont épuisés pour la journée, sinon courte ;
-    // des quotas du jour sur une partie des modèles seulement : ces modèles-là sont écartés, pas de pause commune
-    const tousEpuises = MODELES.every((m) => maj.epuises[m] || actif(ia.epuises[m], maintenant) || (ia.morts[m] && maintenant - Date.parse(ia.morts[m]) < MORT_MS));
-    if (tousEpuises) Object.assign(maj, { pauseJusqua: new Date(minuitPacifique(maintenant)).toISOString(), pauseJour: true });
-    else if (!refus.every(parJour)) maj.pauseJusqua = new Date(maintenant + PAUSE_MS).toISOString();
+    // vrais 429 : chaque modèle refusé est mis de côté (2 min, ou jusqu'à minuit pour le quota du jour). Pause commune seulement
+    // si plus AUCUN modèle n'est disponible (tous les MODELES et ceux de l'appelant, morts ou mis de côté) : jusqu'au premier
+    // retour d'un modèle (minuit du Pacifique si tous sont épuisés pour la journée). Un appel léger (« lite » seulement) ne
+    // bloque donc jamais le tri, qui passe aux « flash ».
+    const mort = (m) => !!(ia.morts[m] && maintenant - Date.parse(ia.morts[m]) < MORT_MS) || !!maj.morts[m];
+    const finDe = (m) => Math.max(Date.parse(maj.epuises[m] || '') || 0, actif(ia.epuises[m], maintenant) ? Date.parse(ia.epuises[m]) : 0);
+    const restants = [...new Set([...MODELES, ...liste])].filter((m) => !mort(m));
+    if (restants.length && restants.every((m) => finDe(m) > maintenant)) {
+      const premier = Math.min(...restants.map(finDe));
+      Object.assign(maj, { pauseJusqua: new Date(premier).toISOString(), pauseJour: premier >= minuitPacifique(maintenant) });
+    }
   } else if (lents && !autres) maj.pauseTri = new Date(maintenant + PAUSE_TRI_MS).toISOString(); // tri trop lent : le tri seul
   const fin = maj.pauseJusqua || maj.pauseTri;
   if (fin) raison = `Gemini saturé, en pause jusqu'à ${heureParis(fin, maintenant)}`;

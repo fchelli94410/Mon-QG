@@ -70,7 +70,7 @@ test('MAI5 règle 4 (C112) : lecteur en panne (429 partout), muet ou sans temps 
       creer: async (m, action, limite) => { creees.push({ action, limite }); return {}; } });
     assert.deepEqual(creees, [{ action: null, limite: null }], cas.nom + ' : tâche créée quand même');
     assert.equal(r.creees, 1, cas.nom);
-    if (cas.nom === '429') assert.ok(((await b.etats('tri-ia:')).etat || {}).pauseJusqua, 'MAI4 : 429 partout = pause de Gemini notée');
+    if (cas.nom === '429') assert.ok((((await b.etats('tri-ia:')).etat || {}).epuises || {})['modele-a'], 'MAI4 / C117 : 429 = modèle mis de côté, noté');
   }
   assert.equal(titreTacheMail(null, 'Paul Exemple', 'TR: Attestation'), 'Traiter le mail « Attestation » (Paul Exemple)', 'ancien titre');
 });

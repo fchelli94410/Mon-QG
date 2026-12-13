@@ -193,7 +193,7 @@ test('MAI4 : relecture à budget court : un délai dépassé ne met jamais Gemin
   try { await relireAVerifier({ ...o, fe: () => new Promise(() => {}), budgetMs: 2500 }); } finally { clearInterval(garde); }
   assert.ok(!(b.kv.get('tri-ia:etat') || {}).pauseJusqua, 'délai / budget épuisé : pas de pause');
   await relireAVerifier({ ...o, fe: async () => reponse(429) });
-  assert.ok(b.kv.get('tri-ia:etat').pauseJusqua, 'vrai 429 partout : pause');
+  assert.ok(b.kv.get('tri-ia:etat').epuises.m1 && b.kv.get('tri-ia:etat').epuises.m2, 'vrai 429 : modèles mis de côté (C117 : pas de pause commune tant que d’autres modèles restent)');
 });
 
 test('MAI4 : une fenêtre pleine de mails déjà appliqués laisse passer les récents (F-1)', async () => {
