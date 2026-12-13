@@ -44,9 +44,10 @@
     const K = b.composants;
     h += ui.H('Prix d’achat hors terrain', 'acte et comptes du cabinet');
     if (!K) h += '<div class="card pad"><div class="s">À vérifier : comptes d’immobilisations non lus.</div></div>';
-    else h += '<div class="card bc-tab"><table><thead><tr><th>Appartement</th><th>Prix hors terrain</th><th>Construction inscrite (213)</th><th>État</th><th>Source</th></tr></thead><tbody>'
-      + K.map((k) => `<tr><td>${ui.esc(k.bien)}</td><td>${cel(ui, k.prix)}</td><td>${cel(ui, k.composants)}</td><td class="${k.ok ? 'bc-ok' : 'bc-rouge'}" title="${ui.esc(k.texte)}">${k.etat === 'ok' ? 'égal' : k.etat === 'explique' ? 'écart expliqué' + (k.ecart != null ? ' : ' + ui.esc(ui.eur(k.ecart / 100)) : '') + (k.raison ? ' (' + ui.esc(k.raison) + ')' : '') : ui.esc(k.texte)}</td><td><small>${ui.esc(k.nature === 'acte' ? 'acte : ' : (k.nature || '') + ' : ')}${ui.esc(k.source || 'non renseignée')}${k.aConfirmer ? ' · <b>à confirmer</b> : ' + ui.esc(k.aConfirmer) : ''}</small></td></tr>`).join('')
-      + '</tbody></table><div class="s bc-pad">Prix lu sur l’acte (ou valeur d’entrée pour un logement personnel mis en location) ; part du terrain lue dans les comptes du cabinet (211), jamais amortie ; agencements et mobilier à part (2181, 2184).</div></div>';
+    else h += '<div class="card">' + K.map((k) => `<div class="bc-px"><div class="bc-l2"><b>${ui.esc(k.bien)}</b><span class="${k.ok ? 'bc-ok' : 'bc-rouge'}" title="${ui.esc(k.texte)}">${k.etat === 'ok' ? 'égal' : k.etat === 'explique' ? 'écart expliqué' + (k.ecart != null ? ' : ' + ui.esc(ui.eur(k.ecart / 100)) : '') + (k.raison ? ' (' + ui.esc(k.raison) + ')' : '') : ui.esc(k.texte)}</span></div>`
+      + `<div class="s">Prix hors terrain : <span style="white-space:nowrap">${cel(ui, k.prix)}</span></div><div class="s">Construction inscrite (213) : <span style="white-space:nowrap">${cel(ui, k.composants)}</span></div>`
+      + `<div class="bc-src">${ui.esc(k.nature === 'acte' ? 'acte : ' : (k.nature || '') + ' : ')}${ui.esc(k.source || 'non renseignée')}${k.aConfirmer ? ' · <b>à confirmer</b> : ' + ui.esc(k.aConfirmer) : ''}</div></div>`).join('')
+      + '<div class="s bc-pad">Prix lu sur l’acte (ou valeur d’entrée pour un logement personnel mis en location) ; part du terrain lue dans les comptes du cabinet (211), jamais amortie ; agencements et mobilier à part (2181, 2184).</div></div>';
     // Amortissements par appartement (état 39 C, registre 39 C, cumul d'ouverture)
     const a = b.amortissements;
     h += ui.H('Amortissements par appartement', 'art. 39 C : jamais de déficit créé');

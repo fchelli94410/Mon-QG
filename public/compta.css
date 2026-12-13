@@ -163,6 +163,7 @@ select.annee{font:inherit;font-size:22px;font-weight:700;color:#1F2937;backgroun
 /* D90 : « Haut de page » (NN/g : bas à droite, libellé, immobile) ; au-dessus de la barre d'onglets sur téléphone ; en-tête collé en haut */
 .haut{position:fixed;right:16px;bottom:100px;z-index:6;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:20px;padding:9px 14px;background:#1F2937;color:#fff;font:inherit;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.18);cursor:pointer}
 .haut[hidden]{display:none}
+.bc-px{padding:10px 14px;border-top:1px solid #F1F2F4}.bc-px:first-child{border-top:0}.bc-px .bc-l2{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .tel{overflow:clip}
 .top{position:sticky;top:0;z-index:5;background:#F4F5F7}
 @media (max-width:480px){.exo{padding:7px 11px}.exo:not(.on) .exo-e{display:none}}
