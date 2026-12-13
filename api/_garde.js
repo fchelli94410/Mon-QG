@@ -59,10 +59,11 @@ export async function signaler({ sujet, detail }, deps = {}) {
   if (!k) { const { coeurActif } = await import('./_coeur/robots.js'); if (!coeurActif()) return { ok: false, erreur: 'cœur inactif' }; k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); }
   // C110 (13/12, ligne directrice « Franck fait le moins possible ») : plus de tâche dans la liste de l'utilisateur ; le signal va
   // au journal technique ET au Journal Mon QG (« ⚠ … »), que Claude lit à chaque réveil (mon_journal) et traite lui-même.
-  await (await import('./_coeur/technique.js')).noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: `signal:${sujet}`, par: 'garde' });
+  // relecture C110 : le Journal d'abord, chaque écriture à part ; si les deux échouent, ok: false (le robot le voit)
   const noterJournal = deps.noterJournal || (await import('./_coeur/guichetProd.js')).noterJournal;
-  await noterJournal({ type: 'Activité', titre: `⚠ Pour Claude : ${t.titre}`.slice(0, 140), resume: t.detail }).catch(() => {});
-  return { ok: true, action: 'journal', ...t };
+  const journal = await noterJournal({ type: 'Activité', titre: `⚠ Pour Claude : ${t.titre}`.slice(0, 140), resume: t.detail }).then((x) => x !== null && x !== false, (e) => { console.warn('signaler journal', e && e.message); return false; });
+  const technique = await (await import('./_coeur/technique.js')).noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: `signal:${sujet}`, par: 'garde' }).then(() => true, (e) => { console.warn('signaler technique', e && e.message); return false; });
+  return { ok: journal || technique, action: 'journal', journal, technique, ...t };
 }
 
 // 07/12 (CON2) : tables lues seulement pour l'export complet (pas restaurées par scripts/restaurer-sauvegarde.sh) ;

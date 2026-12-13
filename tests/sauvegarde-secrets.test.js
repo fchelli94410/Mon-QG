@@ -45,6 +45,12 @@ test('sauvegarde 1, C110 : secret trouvé = une ligne du journal technique (mise
   assert.ok(!JSON.stringify(journal).includes('Hunter2xyz'), 'le Journal est masqué');
   assert.ok(!JSON.stringify([...lignes.values()]).includes('Hunter2xyz'), 'le journal technique est masqué');
   await assert.rejects(signaler({ sujet: 'autre', detail: '' }, { k, noterJournal }), /sujet inconnu/);
+  // relecture C110 : Journal en panne → le journal technique est quand même écrit ; les deux en panne → ok: false
+  const r3 = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_taches (1)' }, { k, quand: '2026-12-09', noterJournal: async () => { throw new Error('Notion 503'); } });
+  assert.deepEqual([r3.ok, r3.journal, r3.technique], [true, false, true]);
+  const kPanne = { base: { ...k.base, etatEcrire: async () => { throw new Error('base en panne'); } } };
+  const r4 = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_taches (1)' }, { k: kPanne, quand: '2026-12-09', noterJournal: async () => null });
+  assert.equal(r4.ok, false, 'rien écrit nulle part : le robot le voit');
 });
 
 test('sauvegarde 1 : dernière relecture de tout le dossier (tables, schema.json, fonctions.json, restauration.txt) : un secret = code 1', () => {
@@ -90,7 +96,7 @@ test('sauvegarde 3 : total recompté à la fin ; lues < total du début mais ≥
   assert.match(readFileSync(join(RACINE, 'api/home.js'), 'utf8'), /u\.get\('quoi'\) === 'compte' \? await g\.compteTable/);
 });
 
-test('sauvegarde 4 : longues chaînes signalées dans le LISEZ-MOI de l’export et une tâche unique (plus seulement le journal)', async () => {
+test('sauvegarde 4 : longues chaînes signalées dans le LISEZ-MOI de l’export et un signal pour Claude (C110 : journal technique + Journal, plus de tâche)', async () => {
   const r = exportTout({ tables: { qg_taches: [{ id: 'a', titre: 'note Zq81Lm02Np93Kr74Ts65Vu56' }] } });
   assert.equal(r.relu.ok, true, 'signaler ne bloque pas');
   assert.match(r.fichiers['LISEZ-MOI.txt'], /LONGUES CHAÎNES À VÉRIFIER \(rien n’est bloqué ; regarder si ce sont des clés\) - nombre 1\r\n {2}- tables\/qg_taches\.csv : longue chaîne à vérifier \(Zq81…, 24 signes\)/);
