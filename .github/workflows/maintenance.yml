@@ -23,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
+      # D105 : la maintenance (agent avec Bash, journal public) ne reçoit jamais la clé des vraies données de test
+      QG_SANS_DONNEES_REELLES: '1'
       MODE: ${{ github.event.schedule == '31 2 * * 1' && 'complet' || inputs.mode || 'eclair' }}
     steps:
       - uses: actions/checkout@v4
