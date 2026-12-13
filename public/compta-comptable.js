@@ -89,7 +89,8 @@
         + `<div class="mt"><div class="s">Imposable au réel (amortissements compris)</div><div class="amt">${cel(ui, M.imposableReel)}</div></div>`;
       if (M.possible) h += `<div class="mt"><div class="s">Imposable au micro-BIC</div><div class="amt">${cel(ui, M.imposableMicro)}</div></div>`;
       else h += `<div class="s" style="margin-top:6px"><span class="tagr">Micro impossible</span> ${ui.esc(M.raison || '')}</div>`
-        + (M.siClasses && M.siClasses.possible ? `<div class="mt"><div class="s">Si les logements de tourisme étaient classés : imposable au micro</div><div class="amt">${cel(ui, M.siClasses.imposable)}</div></div>` : '');
+        + (M.siClasses && M.siClasses.possible ? `<div class="mt"><div class="s">Hypothèse : logements de tourisme classés, imposable au micro</div><div class="amt">${cel(ui, M.siClasses.imposable)}</div></div>` : '')
+        + '<div class="s">Le réel s’applique donc. (Un loueur déjà au micro n’en sort qu’après 2 ans de dépassement.)</div>';
       if (M.meilleur) h += `<div class="s" style="margin-top:6px"><span class="${M.meilleur === 'réel' ? 'tagg' : 'tago'}">Le ${ui.esc(M.meilleur)} est plus avantageux</span></div>`;
       const P = M.perdus || {};
       if (P.ard || P.deficits) h += `<div class="s">Passer au micro fait perdre : amortissements reportés ${cel(ui, P.ard)}, déficits reportables ${cel(ui, P.deficits)}.</div>`;
@@ -109,6 +110,7 @@
         + '<label class="s">Prix d’achat (€) <input name="prixAchat" inputmode="decimal" placeholder="vide = prix lu sur l’acte"></label>'
         + '<label class="s">Frais d’achat réels (€, sinon forfait 7,5 %) <input name="frais" inputmode="decimal"></label>'
         + '<label class="s">Travaux non déduits (€, sinon forfait 15 % après 5 ans) <input name="travaux" inputmode="decimal"></label>'
+        + '<label class="s">Amortissements déduits du logement seul (€) <input name="deduits" inputmode="decimal" placeholder="vide = cumul lu, mobilier compris"></label>'
         + '<button type="submit" class="btn">Simuler</button></form>'
         + `<div data-simul-res="${ui.esc(cle)}"></div>`
         + `<div class="bc-src">Statut de l’année : ${ui.esc(D.statut || 'à vérifier')}. LMNP : régime des particuliers, prix d’achat moins les amortissements déduits (CGI 150 VB III). LMP : plus-value professionnelle, exonération possible (CGI 151 septies). Les deux sont montrés tant que le statut n’est pas confirmé par le cabinet.</div>`;
@@ -129,25 +131,29 @@
   function resultatPV(D, i, f, ui) {
     const S = racine.ComptaSimul, x = D.biens[i]; if (!S || !x) return '';
     const cts = (v) => { const n = Number(String(v || '').replace(/\s/g, '').replace(',', '.')); return String(v || '').trim() && isFinite(n) ? Math.round(n * 100) : null; };
-    const e = { prixVente: cts(f.prix), dateVente: f.vente, prixAchat: cts(f.prixAchat) ?? x.prixAchat, dateAchat: f.achat, cumulDeduit: x.cumulDeduit, fraisAchat: cts(f.frais), travaux: cts(f.travaux) };
+    // relecture D96 (G2, G3) : le mobilier ne baisse pas le prix (150 VB III) mais le cumul lu ne le sépare pas : sans saisie, le résultat
+    // est un maximum, dit « au plus » ; cumul partiel sans saisie = « à saisir », jamais un total calculé dessus
+    const tape = cts(f.deduits), cumul = tape != null ? tape : x.cumulComplet ? x.cumulDeduit : null, auPlus = tape == null && cumul != null;
+    const e = { prixVente: cts(f.prix), dateVente: f.vente, prixAchat: cts(f.prixAchat) ?? x.prixAchat, dateAchat: f.achat, cumulDeduit: cumul, fraisAchat: cts(f.frais), travaux: cts(f.travaux) };
     const RP = D.regles && D.regles.particuliers, RL = D.regles && D.regles.lmp;
     let h = `<div class="s" style="margin-top:8px"><b>${ui.esc(x.bien)}</b> · prix d’achat ${x.prixAchat != null ? 'lu sur ' + ui.esc(x.sourcePrix || 'l’acte') : ui.esc(x.raisonPrix || 'à saisir')}</div>`;
     const r = RP ? S.plusValueParticulier(e, RP) : { manque: ['règles absentes'] };
     h += '<div class="s" style="margin-top:6px;font-weight:600">Si LMNP (particuliers)</div>';
-    if (r.manque) h += `<div class="s"><span class="bc-av">À saisir ou à vérifier :</span> ${ui.esc(r.manque.join(', '))}</div>`;
+    if (r.manque) h += `<div class="s"><span class="bc-av">À saisir ou à vérifier :</span> ${ui.esc(r.manque.join(', '))}${tape == null && !x.cumulComplet ? ` (cumul lu partiel${x.cumulDepuis ? ' depuis ' + ui.esc(x.cumulDepuis) : ''} : taper les amortissements déduits du logement)` : ''}</div>`;
     else {
       const ln = (lib, v) => `<div class="mt"><div class="s">${lib}</div><div class="amt">${v}</div></div>`;
-      h += ln('Prix d’achat corrigé', `${cel(ui, r.prixCorrige)}`) + `<div class="s">= prix d’achat ${cel(ui, e.prixAchat)} − amortissements déduits ${cel(ui, r.cumulDeduit)}${x.cumulComplet ? '' : ' <span class="bc-av">(cumul partiel' + (x.cumulDepuis ? ' depuis ' + ui.esc(x.cumulDepuis) : '') + ')</span>'} + frais ${cel(ui, r.fraisAchat.montant)}${r.fraisAchat.forfait ? ' (forfait)' : ''} + travaux ${cel(ui, r.travaux.montant)}${r.travaux.forfait ? ' (forfait)' : ''}</div>`
+      h += ln('Prix d’achat corrigé', `${cel(ui, r.prixCorrige)}`) + `<div class="s">= prix d’achat ${cel(ui, e.prixAchat)} − amortissements déduits ${cel(ui, r.cumulDeduit)}${tape != null ? ' (tapés)' : ` (cumul au 31/12/${ui.esc(D.an)}, mobilier compris)`} + frais ${cel(ui, r.fraisAchat.montant)}${r.fraisAchat.forfait ? ' (forfait)' : ''} + travaux ${cel(ui, r.travaux.montant)}${r.travaux.forfait ? ' (forfait)' : ''}</div>`
         + ln('Plus-value brute', cel(ui, r.brute))
         + `<div class="s" style="margin:4px 0">Détention ${r.ans} ans : abattement ${pct(r.abattementIR)} sur l’impôt, ${pct(r.abattementPS)} sur les prélèvements</div>`
         + ln(`Impôt ${pct(RP.tauxIR)}`, cel(ui, r.impotIR)) + ln(`Prélèvements sociaux ${pct(RP.tauxPS)}`, cel(ui, r.prelevements))
-        + (r.surtaxe ? ln('Taxe sur plus-value de plus de 50 000 €', cel(ui, r.surtaxe)) : '')
-        + ln('<b>Total à payer</b>', `<b>${cel(ui, r.total)}</b>`);
+        + (r.surtaxe ? ln('Taxe sur les fortes plus-values (CGI 1609 nonies G)', cel(ui, r.surtaxe)) : '')
+        + ln(`<b>Total à payer${auPlus ? ' (au plus)' : ''}</b>`, `<b>${cel(ui, r.total)}</b>`)
+        + (auPlus ? '<div class="s"><span class="bc-av">Au plus :</span> les amortissements du mobilier ne baissent pas le prix d’achat, mais le cumul lu les compte. Taper la part du logement seul pour le chiffre exact.</div>' : '');
     }
     const l = RL ? S.exonerationLMP({ debutActivite: D.debutActivite, dateVente: e.dateVente, recettes: D.recettesAnnee }, RL) : { manque: ['règles absentes'] };
     h += '<div class="s" style="margin-top:8px;font-weight:600">Si LMP (professionnel)</div>'
-      + (l.manque ? `<div class="s"><span class="bc-av">À vérifier :</span> ${ui.esc(l.manque.join(', '))}</div>` : `<div class="s">${ui.esc(l.texte)}</div>`)
-      + '<div class="s">Base imposable (prix − valeur nette comptable) : calculée par le cabinet, valeur nette par appartement non tenue. Recettes à retenir : moyenne des 2 années avant la vente.</div>';
+      + (l.manque ? `<div class="s"><span class="bc-av">À vérifier :</span> ${ui.esc(l.manque.join(', '))}</div>` : `<div class="s">${ui.esc(l.texte)}, sur les recettes ${ui.esc(D.an)}</div>`)
+      + '<div class="s"><span class="bc-av">À vérifier :</span> la loi prend la moyenne des recettes des 2 années avant la vente ; base imposable (prix − valeur nette comptable) calculée par le cabinet, valeur nette par appartement non tenue.</div>';
     return h;
   }
   if (typeof document !== 'undefined') document.addEventListener('submit', (ev) => {
@@ -156,7 +162,7 @@
     const cle = fo.getAttribute('data-simul') || '', b = etats[cle], D = b && b.simulations && b.simulations.plusValue;
     const out = document.querySelector(`[data-simul-res="${cle}"]`); if (!out || !D) return;
     const v = (n) => /** @type {HTMLInputElement} */ (fo.elements.namedItem(n)).value;
-    out.innerHTML = resultatPV(D, Number(v('bien')), { prix: v('prix'), vente: v('vente'), achat: v('achat'), prixAchat: v('prixAchat'), frais: v('frais'), travaux: v('travaux') }, racine.ComptaUI);
+    out.innerHTML = resultatPV(D, Number(v('bien')), { prix: v('prix'), vente: v('vente'), achat: v('achat'), prixAchat: v('prixAchat'), frais: v('frais'), travaux: v('travaux'), deduits: v('deduits') }, racine.ComptaUI);
   });
 
   // D66 : pièces comptables produites par Mon QG (FEC, grand livre, balance, liasse, amortissements, 2042 C PRO, dossier) et

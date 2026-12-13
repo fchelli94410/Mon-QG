@@ -6,8 +6,8 @@
 // classement inconnu = compté « non classé » (la règle la moins favorable) et dit « à vérifier » ; donnée absente = null.
 // Montants en centimes ; les règles sont en euros (config).
 
-/** Taux d'abattement micro-BIC d'un appartement. @param {any} m biens[].micro @param {any} R microBIC */
 const eu = (/** @type {number} */ n) => `${new Intl.NumberFormat('fr-FR').format(n).replace(/\u202f/g, ' ')} €`;
+/** Taux d'abattement micro-BIC d'un appartement. @param {any} m biens[].micro @param {any} R microBIC */
 function tauxMicro(m, R) {
   if (!m || !m.type) return null;
   if (m.type === 'longue') return R.abattement.longue;
@@ -51,7 +51,8 @@ export function simulationMicro(ch, biens, R) {
   const perdus = { ard: rf && typeof rf.ard === 'number' ? rf.ard : null, deficits: rf && typeof rf.deficits === 'number' ? rf.deficits : null };
   const sitClasse = { possible: recettes <= P.plafond * 100, imposable: abatClasse == null ? null : recettes - abatClasse };
   let meilleur = null;
-  if (reel != null && (possible ? micro != null : sitClasse.imposable != null)) meilleur = reel <= (possible ? /** @type {number} */ (micro) : /** @type {number} */ (sitClasse.imposable)) ? 'réel' : 'micro';
+  // relecture D96 (G1) : « meilleur » seulement si le micro est vraiment possible ; sinon l'hypothèse « classés » reste une hypothèse
+  if (reel != null && possible && micro != null) meilleur = reel <= micro ? 'réel' : 'micro';
   return {
     an, plafond: P.plafond, plafondNonClasse: P.plafondNonClasse, recettes, recettesNonClasse: nonClasse, parBien,
     possible, raison: possible ? null : raison, imposableMicro: possible ? micro : null,
@@ -94,8 +95,9 @@ export function departPlusValue(ch, biens, amort, statut, F) {
       cumulDeduit: l && typeof l.cumulDeduit === 'number' ? l.cumulDeduit : null, cumulComplet: !!(l && l.cumulComplet), cumulDepuis: l ? l.cumulDepuis ?? null : null,
       miseEnLocation: d && d.date ? d.date : null };
   });
-  const dates = out.map((x) => x.miseEnLocation).filter(Boolean).sort();
-  return { an: ch.an, biens: out, statut: statut ? statut.statut : null, debutActivite: dates[0] || null,
+  // relecture D96 (M7) : une date de mise en location manquante = début d'activité inconnu (jamais la plus ancienne des dates connues)
+  const dates = out.map((x) => x.miseEnLocation), sur = dates.length && dates.every(Boolean);
+  return { an: ch.an, biens: out, statut: statut ? statut.statut : null, debutActivite: sur ? [...dates].sort()[0] : null,
     recettesAnnee: ch.total && typeof ch.total.recettes === 'number' ? ch.total.recettes : null,
     regles: { particuliers: F && F.plusValueImmo || null, lmp: F && F.lmp151septies || null } };
 }

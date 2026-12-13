@@ -38,11 +38,16 @@
     if (!vraieDate(e.dateAchat)) manque.push('date d’achat (acte)');
     if (typeof e.cumulDeduit !== 'number') manque.push('amortissements déduits (suivi par appartement)');
     if (manque.length) return { manque };
+    for (const [k, lib] of [['fraisAchat', 'frais d’achat'], ['travaux', 'travaux'], ['cumulDeduit', 'amortissements déduits']]) if (typeof e[k] === 'number' && e[k] < 0) manque.push(`${lib} négatifs`);
+    if (manque.length) return { manque };
     const n = ansPleins(e.dateAchat, e.dateVente);
     if (n == null || n < 0) return { manque: ['date de vente avant la date d’achat'] };
+    if (R.depuis && e.dateVente < R.depuis) return { manque: [`vente avant le ${R.depuis.split('-').reverse().join('/')} : ancienne règle, hors de cette simulation`] };
+    // relecture D96 (M4) : forfait travaux si la vente a lieu PLUS de 5 ans après l'achat (5 ans et 1 jour suffisent)
+    const x = vraieDate(e.dateAchat), apres5 = n > R.forfaitTravauxApresAns || (n === R.forfaitTravauxApresAns && e.dateVente !== `${x.a + n}-${String(x.m).padStart(2, '0')}-${String(x.j).padStart(2, '0')}`);
     const frais = typeof e.fraisAchat === 'number' ? { montant: e.fraisAchat, forfait: false } : { montant: Math.round(e.prixAchat * R.forfaitFraisAchat), forfait: true };
     const trav = typeof e.travaux === 'number' ? { montant: e.travaux, forfait: false }
-      : n > R.forfaitTravauxApresAns ? { montant: Math.round(e.prixAchat * R.forfaitTravaux), forfait: true } : { montant: 0, forfait: false };
+      : apres5 ? { montant: Math.round(e.prixAchat * R.forfaitTravaux), forfait: true } : { montant: 0, forfait: false };
     const prixCorrige = e.prixAchat - e.cumulDeduit + frais.montant + trav.montant;
     const brute = e.prixVente - prixCorrige;
     const ab = abattements(n, R);
@@ -63,6 +68,7 @@
     if (typeof e.recettes !== 'number') manque.push('recettes');
     if (manque.length) return { manque };
     const ans = ansPleins(e.debutActivite, e.dateVente), r = e.recettes / 100;
+    if (ans < 0) return { manque: ['date de vente avant le début de l’activité'] };
     if (ans < R.ansActivite) return { ans, part: 0, texte: `activité de moins de ${R.ansActivite} ans : pas d’exonération` };
     if (r < R.exonerationTotale) return { ans, part: 1, texte: `exonérée en totalité (recettes sous ${eu(R.exonerationTotale)}, activité de ${ans} ans)` };
     if (r < R.exonerationPartielle) { const p = Math.round((R.exonerationPartielle - r) / (R.exonerationPartielle - R.exonerationTotale) * 10000) / 10000; return { ans, part: p, texte: `exonérée à ${Math.round(p * 100)} %` }; }
