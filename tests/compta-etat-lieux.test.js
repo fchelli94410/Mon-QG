@@ -86,7 +86,7 @@ test('photo() : registre et agenda lus, copie gardée seulement si tout est lu',
 
 test('photo() année close : copie gardée renvoyée sans relire ; copie refusée si une source manque', async () => {
   let lu = 0; const gardes = [];
-  const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: '2026-01-02', biens: [], close: true, total: { avantAmort: 0 }, cashflow: { an: 2025, total: { familles: [] } }, cashflowComplet: true }), copieGardee: async (c, o) => gardes.push(o) };
+  const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copie: '2026-01-02', biens: [], close: true, total: { avantAmort: 0 }, cashflow: { an: 2025, total: { familles: [] }, biens: [] }, cashflowComplet: true }), copieGardee: async (c, o) => gardes.push(o) };
   const o = await photo('lmnp', new URLSearchParams('an=2025'), null, { ce, closes: { 2025: 'x' }, chiffres: async () => { lu++; return {}; }, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j' });
   assert.equal(o.figee, true); assert.equal(o.close, true); assert.equal(lu, 0, 'année close jamais relue');
   const ce2 = { ...ce, copieLue: async () => ({ copieAbsente: true }) };
@@ -195,7 +195,7 @@ test('A3 : année close : résultat fiscal définitif de la liasse corrigée (lu
   assert.match(f.fiscalDefinitif.source, /2026-12-02 - Comptes annuels et liasse fiscale.*lue le 2026-12-09/);
   assert.deepEqual(await fiscalDefinitif(2026, {}), {});
   const configLmnp = { plaquettesCorrigees: { 2025: { resultatFiscal: 0, fichier: 'liasse.pdf', luLe: '2026-12-09' } } };
-  const ce = { cleCopie: (...a) => a.join('|'), copieLue: async () => ({ copie: '2026-12-01', biens: [], close: true, total: { avantAmort: 0 }, cashflow: { an: 2025, total: { familles: [] } }, cashflowComplet: true }), copieGardee: async () => {} };
+  const ce = { cleCopie: (...a) => a.join('|'), copieLue: async () => ({ copie: '2026-12-01', biens: [], close: true, total: { avantAmort: 0 }, cashflow: { an: 2025, total: { familles: [] }, biens: [] }, cashflowComplet: true }), copieGardee: async () => {} };
   const o = await photo('lmnp', new URLSearchParams('an=2025'), null, { ce, closes: { 2025: 'x' }, configLmnp, rendezVous: async () => ({ agenda: 'ok', evenements: [] }), at: 'j', calendrier: { echeances: () => ({ echeances: [] }) } });
   assert.equal(o.figee, true); assert.equal(o.fiscalDefinitif.resultat, 0); assert.equal(o.fiscalDefinitif.source, 'liasse.pdf, lue le 2026-12-09');
   // accueil : chiffre définitif dit comme tel, source repliée

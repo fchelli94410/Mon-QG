@@ -131,6 +131,9 @@
     const t = /** @type {HTMLElement} */ (ev.target);
     const ex = t.closest('[data-an]'); // D90 : pastille d'exercice : rouvre la page sur cette année, même onglet
     if (ex) { const a = Number(ex.getAttribute('data-an')); if (Number.isInteger(a)) location.href = `?e=${encodeURIComponent(ent)}&o=${onglet}&an=${a}`; return; }
+    // D91 : un montant touché ouvre sa fiche (formule, source, lignes) ; fermée par le fond, « Fermer » ou Échap
+    const ch = t.closest('[data-chiffre]');
+    if (ch) { ouvrirFiche(/** @type {HTMLElement} */ (ch)); return; }
     const lp = t.closest('a[href="/pieces"]'); // lien sans entité (ancien) : complété au clic
     if (lp) { ev.preventDefault(); location.href = `/pieces?domaine=${encodeURIComponent(ent)}`; return; }
     const li = t.closest('[data-lien]'); // D56 : ligne qui ouvre une page existante de Mon QG (même site seulement)
@@ -152,6 +155,21 @@
       else if (act === 'ancien') location.href = ent === 'lmnp' ? '/lmnp' : ent === 'perso' ? '/perso' : `/gestion?s=${encodeURIComponent(ent)}`;
     }
   });
+  let ficheDe = /** @type {HTMLElement|null} */ (null); // montant cliqué : le focus y revient à la fermeture
+  function fermerFiche() { const f = document.querySelector('.fi-fond'); if (!f) return; f.remove(); const sel = ficheDe && ficheDe.getAttribute('data-chiffre'); const el = sel ? app.querySelector(`[data-chiffre="${sel}"]`) : null; if (el) /** @type {HTMLElement} */ (el).focus(); ficheDe = null; }
+  function ouvrirFiche(el) {
+    fermerFiche(); ficheDe = el;
+    const sel = { chiffre: el.getAttribute('data-chiffre'), bien: el.getAttribute('data-bien') || undefined, famille: el.getAttribute('data-famille') || undefined, mois: el.getAttribute('data-mois') || undefined, case: el.getAttribute('data-case') || undefined };
+    const V = racine.ComptaVues || {};
+    const corps = V.fiche ? V.fiche(ui, photos[ent], sel) : '<div class="s">Détail indisponible.</div>';
+    const fond = document.createElement('div');
+    fond.className = 'fi-fond';
+    fond.innerHTML = `<div class="fi" role="dialog" aria-modal="true" aria-label="Détail du chiffre"><button type="button" class="fi-x" aria-label="Fermer">Fermer</button>${corps}</div>`;
+    fond.addEventListener('click', (e) => { const x = /** @type {HTMLElement} */ (e.target); if (x === fond || x.closest('.fi-x')) fermerFiche(); });
+    document.body.appendChild(fond);
+    const b = fond.querySelector('.fi-x'); if (b) /** @type {HTMLElement} */ (b).focus();
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerFiche(); });
   // D90 : bouton Retour du navigateur = onglet d'avant ; « Haut de page » montré en remontant après 2 écrans (NN/g)
   window.addEventListener('popstate', (ev) => {
     const o = ev.state && Number.isInteger(ev.state.onglet) ? ev.state.onglet : ongletDe(new URLSearchParams(location.search).get('o'));

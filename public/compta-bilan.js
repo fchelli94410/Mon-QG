@@ -14,6 +14,8 @@
   // Remarque 6 de Franck (09/12 22 h 04) : « argent réel » devient le terme pro « Trésorerie nette » (cash-flow net de la location)
   const TITRE_TRESO = '<div class="t" style="font-weight:700">Trésorerie nette</div><div class="s">ce que la location meublée rapporte vraiment</div>';
   const nombre = (v) => typeof v === 'number' && isFinite(v);
+  // D91 : chaque montant est un bouton vers sa fiche (public/compta-fiches.js) ; sans ce fichier, le montant reste du texte
+  const BC = (ui, chiffre, attrs, html) => (racine.ComptaVues.boutonChiffre ? racine.ComptaVues.boutonChiffre(ui, chiffre, attrs, html) : html);
   /** Montant signé en centimes : « +1 234,00 € » ou « −56,00 € ». */
   const signe = (ui, c) => (nombre(c) ? `${c >= 0 ? '+' : '−'}${ui.eur(Math.abs(c) / 100)}` : '—');
   const sortie = (ui, c) => (nombre(c) ? `${c > 0 ? '−' : ''}${ui.eur(Math.abs(c) / 100)}` : '—');
@@ -28,10 +30,10 @@
 
   /** Les 4 composantes, dans l'ordre du calcul. */
   function decomposition(ui, x) {
-    return ligne('Loyers encaissés', signe(ui, x.loyers), VERT)
-      + ligne('Dépenses payées', sortie(ui, x.depenses))
-      + ligne('Prêts (mensualités complètes)', sortie(ui, x.pret))
-      + ligne('Impôts (taxe foncière, CFE)', sortie(ui, x.impots));
+    return ligne('Loyers encaissés', BC(ui, 'treso.loyers', {}, signe(ui, x.loyers)), VERT)
+      + ligne('Dépenses payées', BC(ui, 'treso.depenses', {}, sortie(ui, x.depenses)))
+      + ligne('Prêts (mensualités complètes)', BC(ui, 'treso.pret', {}, sortie(ui, x.pret)))
+      + ligne('Impôts (taxe foncière, CFE)', BC(ui, 'treso.impots', {}, sortie(ui, x.impots)));
   }
 
   /** Le chiffre phare : vert ou rouge s'il est complet ; sinon (D79) la somme de ce qui est lu, sombre, pastille « provisoire », manques repliés. */
@@ -39,8 +41,8 @@
     const T = cf.total || {}, M = Number(cf.dernierMoisClos) || 0;
     if (!M) return `<div class="card pad cf-phare">${TITRE_TRESO}<div class="cf-gros" style="color:#9CA3AF">—</div><div class="s">Aucun mois fini en ${ui.esc(an)} : le premier chiffre arrive à la fin de janvier.</div></div>`;
     const periode = M === 12 ? `année ${ui.esc(an)} entière` : `de janvier à fin ${MOIS_LONG[M - 1]} ${ui.esc(an)}`;
-    const gros = T.complet ? `<div class="cf-gros" style="color:${couleur(T.reste)}">${signe(ui, T.reste)}</div><div class="s">${T.reste >= 0 ? 'La location meublée te fait gagner de l’argent' : 'La location meublée te coûte de l’argent'} · ${periode}</div>`
-      : `<div class="cf-gros" style="color:#374151">${signe(ui, T.reste)}${ui.provisoire()}</div><div class="s">${periode} · chiffre provisoire, sur ce qui est lu</div>${ilManque(ui, cf)}`;
+    const gros = T.complet ? `<div class="cf-gros" style="color:${couleur(T.reste)}">${BC(ui, 'treso.reste', {}, signe(ui, T.reste))}</div><div class="s">${T.reste >= 0 ? 'La location meublée te fait gagner de l’argent' : 'La location meublée te coûte de l’argent'} · ${periode}</div>`
+      : `<div class="cf-gros" style="color:#374151">${BC(ui, 'treso.reste', {}, signe(ui, T.reste))}${ui.provisoire()}</div><div class="s">${periode} · chiffre provisoire, sur ce qui est lu</div>${ilManque(ui, cf)}`;
     return `<div class="card pad cf-phare">${TITRE_TRESO}${gros}${doutes(ui, cf, close)}<div style="margin-top:10px">${decomposition(ui, T)}</div>${achatsNote(ui, T.achats)}<div class="s" style="margin-top:6px">Trésorerie nette = loyers − dépenses − mensualités de prêt prélevées − impôts.</div></div>`;
   }
 
@@ -49,14 +51,14 @@
   const achatsNote = (ui, c) => (nombre(c) && c > 0 ? `<div class="s" style="margin-top:6px">Les dépenses comprennent ${ui.eur(c / 100)} d’achats durables (mobilier, travaux), amortis en comptabilité. S’ils ont été payés avec le prêt, cet argent n’est pas sorti de ton compte.</div>` : '');
 
   /** DC41 : dépenses par famille (catégorie du registre), lues dans cashflowLMNP ; rien n'est additionné ici. */
-  const familles = (ui, F) => (liste(F).length ? `<div class="cf-fam">${liste(F).map((f) => `<div class="mt"><div class="s">${ui.esc(f.nom)}</div><div class="amt" style="font-size:13px">${sortie(ui, f.montant)}</div></div>`).join('')}</div>` : '');
+  const familles = (ui, F, bien) => (liste(F).length ? `<div class="cf-fam">${liste(F).map((f) => `<div class="mt"><div class="s">${ui.esc(f.nom)}</div><div class="amt" style="font-size:13px">${BC(ui, 'famille', { bien, famille: f.nom }, sortie(ui, f.montant))}</div></div>`).join('')}</div>` : '');
   /** DC42 : résultat comptable d'un appartement (api/_compta_etat.js, registre : loyers − charges − amortissements). */
   const comptableDe = (p, nom) => { const x = liste(p && p.biens).find((y) => y && y.nom === nom); return x && nombre(x.resultatComptable) ? x.resultatComptable : null; };
   // D90 (Franck 13/12 : « ça dépasse ») : les 2 chiffres tiennent toujours dans la carte : colonnes qui passent l'une sous l'autre
   // quand la carte est étroite, pastille « provisoire » sous le chiffre (public/compta.css .cf-2)
-  const deuxChiffres = (ui, reel, complet, rc) => `<div class="cf-2">`
-    + `<div><div class="s">Trésorerie nette</div>${complet ? `<div class="cf-moyen" style="color:${couleur(reel)}">${signe(ui, reel)}</div>` : `<div class="cf-moyen" style="color:#374151">${signe(ui, reel)}</div><div class="cf-prov">${ui.provisoire()}</div>`}</div>`
-    + `<div><div class="s">Résultat comptable</div>${rc == null ? `<div class="cf-moyen" style="color:${GRIS}">—</div><div class="s">à vérifier</div>` : `<div class="cf-moyen" style="color:${couleur(rc)}">${signe(ui, rc)}</div>`}</div></div>`;
+  const deuxChiffres = (ui, reel, complet, rc, bien) => `<div class="cf-2">`
+    + `<div><div class="s">Trésorerie nette</div>${complet ? `<div class="cf-moyen" style="color:${couleur(reel)}">${BC(ui, 'bien.reste', { bien }, signe(ui, reel))}</div>` : `<div class="cf-moyen" style="color:#374151">${BC(ui, 'bien.reste', { bien }, signe(ui, reel))}</div><div class="cf-prov">${ui.provisoire()}</div>`}</div>`
+    + `<div><div class="s">Résultat comptable</div>${rc == null ? `<div class="cf-moyen" style="color:${GRIS}">—</div><div class="s">à vérifier</div>` : `<div class="cf-moyen" style="color:${couleur(rc)}">${BC(ui, 'comptable.bien', { bien }, signe(ui, rc))}</div>`}</div></div>`;
 
   /** Une carte par appartement (remarques 4 et 5 de Franck, 09/12 22 h 04) : en haut les deux chiffres séparés (trésorerie nette,
    * résultat comptable, DC42) ; le détail (loyers, dépenses, prêt, impôts, familles DC41) est replié. */
@@ -64,16 +66,16 @@
     const B = liste(cf.biens);
     if (!B.length) return '';
     return ui.H('Chaque appartement', 'trésorerie nette · résultat comptable') + '<div class="biens">' + B.map((b) => {
-      const pret = b.pretAVerifier ? '<span style="color:#9A6212">prêt à vérifier</span>' : sortie(ui, b.pret);
+      const pret = b.pretAVerifier ? '<span style="color:#9A6212">prêt à vérifier</span>' : BC(ui, 'bien.pret', { bien: b.nom }, sortie(ui, b.pret));
       // Libellé de la part écrit dans les réglages (partLibelle : « part louée », « part du studio dans le prêt commun »…), jamais deviné (M7)
       const parts = liste(b.prets).filter((p) => p.quotePart != null).map((p) => `${ui.esc(p.partLibelle || 'part retenue')} ${String(p.quotePart).replace('.', ',')} %`);
       // Lot D66 (C2) : la raison de « incomplet » est dite une seule fois, en haut (Il manque) ; la carte ne la répète pas
-      return `<div class="card pad"><div class="t">${ui.esc(b.nom)}</div>${deuxChiffres(ui, b.reste, b.complet, comptableDe(p, b.nom))}`
+      return `<div class="card pad"><div class="t">${ui.esc(b.nom)}</div>${deuxChiffres(ui, b.reste, b.complet, comptableDe(p, b.nom), b.nom)}`
         + '<details class="cf-pli"><summary>Détail de la trésorerie</summary>'
-        + ligne('Loyers', signe(ui, b.loyers), VERT) + ligne('Dépenses', sortie(ui, b.depenses))
-        + ligne(`Prêt${parts.length ? ` (${parts.join(', ')})` : ''}`, pret) + ligne('Impôts', sortie(ui, b.impots))
+        + ligne('Loyers', BC(ui, 'bien.loyers', { bien: b.nom }, signe(ui, b.loyers)), VERT) + ligne('Dépenses', BC(ui, 'bien.depenses', { bien: b.nom }, sortie(ui, b.depenses)))
+        + ligne(`Prêt${parts.length ? ` (${parts.join(', ')})` : ''}`, pret) + ligne('Impôts', BC(ui, 'bien.impots', { bien: b.nom }, sortie(ui, b.impots)))
         + achatsNote(ui, b.achats)
-        + (liste(b.familles).length ? `<div class="s" style="font-weight:600;margin-top:8px">Dépenses par famille</div>${familles(ui, b.familles)}` : '')
+        + (liste(b.familles).length ? `<div class="s" style="font-weight:600;margin-top:8px">Dépenses par famille</div>${familles(ui, b.familles, b.nom)}` : '')
         + (b.note ? `<div class="s" style="margin-top:4px">${ui.esc(b.note)}</div>` : '')
         + '</details></div>';
     }).join('') + '</div><p class="copie">Trésorerie nette : jusqu’au dernier mois fini. Résultat comptable : registre de l’année entière, amortissements compris.</p>';
@@ -94,8 +96,8 @@
       const c = m.complet ? couleur(m.reste) : '#C9CCD3';
       const loyers = m.loyersSaisis === false ? 'loyers pas encore saisis' : `loyers ${signe(ui, m.loyers)}`;
       const detail = `${loyers} · dépenses ${sortie(ui, m.depenses)} · prêts ${sortie(ui, m.pret)} · impôts ${sortie(ui, m.impots)}`;
-      const amt = m.complet ? `<div class="amt" style="color:${couleur(m.reste)}">${signe(ui, m.reste)}</div>`
-        : `<div class="amt" style="color:${GRIS}">${signe(ui, m.reste)}<div class="s" style="text-align:right">partiel</div></div>`;
+      const amt = m.complet ? `<div class="amt" style="color:${couleur(m.reste)}">${BC(ui, 'mois.reste', { mois: m.mois }, signe(ui, m.reste))}</div>`
+        : `<div class="amt" style="color:${GRIS}">${BC(ui, 'mois.reste', { mois: m.mois }, signe(ui, m.reste))}<div class="s" style="text-align:right">partiel</div></div>`;
       return `<div class="mt"><div style="display:flex;gap:10px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${c};flex:none"></span><div><div class="t">${nom}</div><div class="s">${detail}</div></div></div>${amt}</div>`;
     });
     const hm = cf.horsMois; // lignes datées de l'année seule : total = somme des mois + cette ligne
@@ -139,11 +141,11 @@
     const so = (c) => (nombre(c) ? `${c > 0 ? '−' : ''}${ui.eur(Math.abs(c) / 100)}` : '— (à vérifier)');
     let h = '<div class="card pad cf-compta"><div class="t" style="font-weight:700">Résultat comptable</div><div class="s">ce que la comptabilité retient (amortissements compris)</div>';
     if (CP) {
-      h += `<div class="cf-gros" style="color:${couleur(CP.resultat)}">${sg(CP.resultat)}</div><div class="s">liasse corrigée du cabinet · année ${ui.esc(an)} entière</div><div style="margin-top:10px">`
-        + CP.lignes.map((l) => ligne(ui.esc(l.lib), l.case === '218' ? sg(l.montant) : so(l.montant), l.case === '218' ? VERT : '')).join('')
+      h += `<div class="cf-gros" style="color:${couleur(CP.resultat)}">${BC(ui, 'comptable.total', {}, sg(CP.resultat))}</div><div class="s">liasse corrigée du cabinet · année ${ui.esc(an)} entière</div><div style="margin-top:10px">`
+        + CP.lignes.map((l) => ligne(ui.esc(l.lib), BC(ui, 'liasse', { case: l.case }, l.case === '218' ? sg(l.montant) : so(l.montant)), l.case === '218' ? VERT : '')).join('')
         + `</div><details class="cf-det"><summary class="s">source</summary><div class="s">${ui.esc(CP.source)}</div></details>`;
     } else if (nombre(TT.resultatComptable)) {
-      h += `<div class="cf-gros" style="color:${couleur(TT.resultatComptable)}">${sg(TT.resultatComptable)}</div><div class="s">d’après le registre${p.lu_le ? ` lu le ${ui.esc(ui.jm(p.lu_le))}` : ''}</div><div style="margin-top:10px">`
+      h += `<div class="cf-gros" style="color:${couleur(TT.resultatComptable)}">${BC(ui, 'comptable.total', {}, sg(TT.resultatComptable))}</div><div class="s">d’après le registre${p.lu_le ? ` lu le ${ui.esc(ui.jm(p.lu_le))}` : ''}</div><div style="margin-top:10px">`
         + ligne('Loyers et produits', sg(TT.recettes), VERT) + ligne('Charges (intérêts et impôts compris)', so(TT.charges)) + ligne('Amortissements de l’année', so(TT.amort)) + '</div>'
         + (p.erreursRegistre ? `<div class="s" style="color:#9A6212">à vérifier : ${p.erreursRegistre} ligne${p.erreursRegistre > 1 ? 's' : ''} du registre illisible${p.erreursRegistre > 1 ? 's' : ''}, non comptée${p.erreursRegistre > 1 ? 's' : ''}</div>` : '')
         + `<div class="s cf-fiscal">Résultat imposable (registre) : ${nombre(F.imposable) ? sg(F.imposable) : '— (calcul du moteur non reçu)'}</div>`;

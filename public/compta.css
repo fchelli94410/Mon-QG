@@ -167,3 +167,17 @@ select.annee{font:inherit;font-size:22px;font-weight:700;color:#1F2937;backgroun
 .top{position:sticky;top:0;z-index:5;background:#F4F5F7}
 @media (max-width:480px){.exo{padding:7px 11px}.exo:not(.on) .exo-e{display:none}}
 @media (min-width:1000px){.haut{bottom:28px;right:auto;left:28px}.top{position:fixed;background:#fff}}
+/* D91 : montant = bouton vers sa fiche (souligné en pointillé) ; fiche en panneau à droite (ordinateur), en bas (téléphone) */
+.chf{all:unset;cursor:pointer;color:inherit;font:inherit;border-bottom:1px dotted currentColor;border-radius:2px}
+.chf:hover{background:rgba(36,99,207,.07)}.chf:focus-visible{outline:2px solid #2463CF;outline-offset:2px}
+.fi-fond{position:fixed;inset:0;z-index:20;background:rgba(17,24,39,.32);display:flex;justify-content:flex-end;align-items:flex-end}
+.fi{background:#fff;width:100%;max-height:86vh;overflow:auto;border-radius:18px 18px 0 0;padding:20px 18px 28px;box-shadow:0 -8px 30px rgba(0,0,0,.15)}
+.fi-x{float:right;border:0;background:#EEF0F3;border-radius:16px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.fi-t{font-size:15px;font-weight:700;margin-bottom:4px}.fi-v{font-size:26px;font-weight:700;margin:2px 0 6px}
+.fi-f{font-size:13px;margin-top:8px;color:#374151}.fi-f b{display:block;font-size:12px;color:#6B7280;font-weight:600}
+.fi-n{font-size:12px;color:#6B7280;margin:14px 0 4px;font-weight:600}
+.fi-tab{width:100%;border-collapse:collapse;font-size:13px}.fi-tab td{padding:7px 4px;border-top:1px solid #F1F2F4;vertical-align:top}.fi-tab .amt{text-align:right;white-space:nowrap}
+.fi-d{white-space:nowrap;color:#6B7280;width:1%}
+.fi-tot{display:flex;justify-content:space-between;border-top:2px solid #1A1C21;padding:8px 4px;font-size:14px;margin-top:2px}
+.fi-ok{font-size:12.5px;color:#2E9E62;margin-top:4px}
+@media (min-width:1000px){.fi-fond{align-items:stretch}.fi{width:520px;max-height:none;height:100vh;border-radius:0;padding:26px 26px 40px}}
