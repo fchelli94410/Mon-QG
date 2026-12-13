@@ -4,7 +4,7 @@
 import { POINTAGE as CONFIG_POINTAGE, destinationParDefaut } from '../api/_config.js'; // règles propres aux comptes et fournisseurs : config/pointage.json
 import { unPapierPlusieursDebits } from './pointage_plusieurs.mjs'; // 06/12 (COL9) : 1 papier pour plusieurs débits
 import { ligneMalLue, cleMarchand, cleDecisionMarchand, toutesLesRegles, regleMixte, dateDecision, raisonMarchand } from '../api/_marchands.js'; // point 3 (07/12)
-import { nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom, sommeExacteCentimes, dateDuNom, question, echeanceExacte, registrePieces } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
+import { papierCouvrant, nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom, sommeExacteCentimes, dateDuNom, question, echeanceExacte, registrePieces } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
 
 const NB = /(\d{1,3}(?:[ .]\d{3})*,\d{2})/g;
 const montant = (s) => Number(String(s).replace(/[ .]/g, '').replace(',', '.'));
@@ -214,12 +214,28 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {})
       // la référence de facture du débit (« R123456789 ») écrite dans le nom du papier désigne aussi le tiers
       const refDebit = /\bR\d{9}\b/.exec(o.libelle);
       const tiers = !cheque && (tiersConcorde(tiersDuNom(j), o.libelle) || (!!refDebit && j.includes(refDebit[0])));
-      if (!tiers && !cheque && autreFournisseur(j, lib)) continue;
+      // D99 (13/12/2026) : un prélèvement PayPal ne cite jamais le marchand : la facture d'un marchand connu n'est pas refusée
+      // pour ça ; elle ne justifie que si elle est la seule possible (fenêtre « paye » de 10 jours, montant au centime), sinon question
+      // relecture D99 : prélèvement PayPal sans marchand (pas « PAYPAL *X ») ; papier daté au jour, d'un marchand connu (enseigne
+      // ou fournisseur des réglages), jamais un contrat, relevé, devis ou échéancier (PAS_JUSTIF)
+      const dj = dateDuNom(j);
+      const viaPaypal = /paypal/.test(lib) && !/paypal ?\*/.test(lib) && !!pj && (dj.jourConnu || !!dj.paye) && !PAS_JUSTIF.test(j) && !papierCouvrant(j) && !/relev[ée]|attestation|contrat|[ée]ch[ée]ancier|avis d.[ée]ch|commande|proforma|pro forma|rembours/i.test(j) && autreFournisseur(j, lib)
+        // 2e relecture D99 : un seul montant dans le nom (pas « dont livraison 50,00 € ») ; libellé sans enseigne ni fournisseur connu
+        && (j.match(/\d[,.]\d{2}\s*(€|EUR|eur)/g) || []).length === 1
+        && !ENSEIGNES.some((e) => new RegExp(`\\b${e}`).test(lib)) && !FOURNISSEURS.some(([re]) => re.test(lib))
+        // un seul débit de ce montant dans les 10 jours du papier (sur un compte qui paie ce bien), sinon on ne sait pas lequel
+        && debits.filter((d) => d.montant === o.montant && bienDe(d).test(j) && nomDansFenetre(j, d.libelle, d.date, 'paye')).length === 1;
+      if (!tiers && !cheque && !viaPaypal && autreFournisseur(j, lib)) continue;
       const ecart = pj ? ecartJours(pj, o.date) : 50;
       const doute = cheque ? 'chèque : le relevé ne dit pas à qui ; ce papier du même montant est-il le bon ?' : !tiers ? 'le nom du papier ne cite pas le fournisseur du relevé : est-ce bien ce papier ?' : !pj ? 'papier sans date lisible : est-ce bien le paiement de ce papier ?' : null;
-      couples.push({ k, j, doute, score: ecart + (tiers ? 0 : 300) - (mots.some((w) => norm(j).includes(w)) ? 200 : 0) });
+      couples.push({ k, j, doute: viaPaypal && !tiers ? null : doute, paypal: viaPaypal && !tiers, score: ecart + (tiers ? 0 : 300) - (mots.some((w) => norm(j).includes(w)) ? 200 : 0) });
     }
   });
+  // D99 : plusieurs papiers possibles pour un même prélèvement PayPal = question (le marchand n'est pas dans le relevé)
+  // relecture D99 : « seul possible » dans les deux sens : un seul papier pour ce débit ET aucun autre débit pour ce papier
+  const nbParDebit = new Map(), nbParPapier = new Map();
+  for (const c of couples) { nbParDebit.set(c.k, (nbParDebit.get(c.k) || 0) + 1); nbParPapier.set(c.j, (nbParPapier.get(c.j) || 0) + 1); }
+  for (const c of couples) if (c.paypal && (nbParDebit.get(c.k) > 1 || nbParPapier.get(c.j) > 1)) c.doute = 'payé par PayPal (le relevé ne dit pas le marchand) : plusieurs papiers ou plusieurs débits du même montant, lequel est le bon ?';
   const attribue = new Map(), doutes = new Map();
   // V5 fin : échéances d'un échéancier lu déjà prises (une échéance = un débit) ; virements d'une attestation d'artisan en attente
   // de la somme exacte

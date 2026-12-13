@@ -456,6 +456,7 @@
 | `tests/simulations-l18.test.js` | D96 / L18 : micro-BIC 2025 impossible, cas de plus-value fait à la main, abattements, taxe, LMP 151 septies, CFE, bloc Simulations de l'écran |
 | `tests/plan-amortissement-l19.test.js` | D97 / L19 : tableau du cabinet recopié au centime, règle qui redonne les 93 dotations 2025, plans finis à la valeur, PDF, téléchargement, écran |
 | `tests/repartition-39c-d98.test.js` | D98 : reports 39 C par appartement de l'année suivante = répartition décidée le 07/12 ; plus de « à confirmer » à l'étape Amortissements |
+| `tests/paypal-pointage-d99.test.js` | D99 : prélèvement PayPal relié à la facture du marchand si elle est la seule possible (au centime, 10 jours) ; sinon question ; débit non PayPal inchangé. |
 | `tests/clavier-virtuel.test.js` | D94 : pavé de chiffres du Crédit Agricole tapé par le robot depuis le coffre ; noms de boutons contrôlés ; code jamais gardé ni écrit |
 | `tests/compta-bilan-comptable.test.js` | Onglet Bilan comptable (D64) : 6 étapes jamais faussement « fait », amortissements par appartement lus, écart des loyers au centime, année close = rectification, écran |
 | `tests/compta-page.test.js` | Page /compta : cadre (entités, onglets, initiales) et op compta-etat (connexion exigée, entité inconnue refusée, liste lue dans les réglages) |
