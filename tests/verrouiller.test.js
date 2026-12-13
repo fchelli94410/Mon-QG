@@ -6,8 +6,9 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const RACINE = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const RACINE = fileURLToPath(new URL('..', import.meta.url));
 const sh = (args, cwd) => spawnSync('bash', args, { cwd, encoding: 'utf8' });
 const outils = spawnSync('openssl', ['version']).status === 0 && spawnSync('bash', ['-c', 'true']).status === 0;
 

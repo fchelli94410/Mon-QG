@@ -15,6 +15,8 @@ import { PRENOM, NOM_COMPLET } from './_config.js';
 
 export const A_TRAITER = 'À traiter';
 const JOUR = /^\d{4}-\d{2}-\d{2}$/;
+// relecture C112 (M2) : un titre de tâche n'a jamais de lien, d'IBAN ni d'adresse mail (sinon l'ancien titre « Traiter le mail »)
+const SUSPECT = /https?:|www\.|@|\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,}/i;
 
 export const consigneATraiter = () => `Tu es l'assistante de direction de ${NOM_COMPLET}.
 ${PRENOM} a rangé lui-même chaque mail ci-dessous dans son dossier « À traiter » : il a quelque chose à faire.
@@ -39,18 +41,21 @@ export function texteMail(m) {
  */
 export async function lireActions(mails, o = {}) {
   const out = new Map();
-  if (!mails.length || (o.budgetMs ?? 10000) < 2000) return out;
-  try {
-    const liste = mails.map((m, i) => ({ ...m, texte: m.texte || texteMail(m), k: String(i + 1) }));
-    const g = await essayerGemini(liste, { consigne: consigneATraiter(), budgetMs: o.budgetMs ?? 10000, sansPause: true, fe: o.fe, cle: o.cle, modeles: o.modeles }, o.base || await baseTri(), o.maintenant ?? Date.now());
-    if (!g.out) { console.warn('à traiter : lecteur', /** @type {any} */ (g).raison); return out; }
-    for (const x of g.out) {
-      const m = liste[Number(x && x.id) - 1];
-      if (!m) continue;
+  const fin = Date.now() + (o.budgetMs ?? 10000);
+  // relecture C112 (M2) : UN appel par mail (un mail piégé ne peut pas écrire le titre d'un autre mail) ; 2 s au moins par appel
+  for (const m0 of mails) {
+    const reste = fin - Date.now();
+    if (reste < 2000) break;
+    try {
+      const m = { ...m0, texte: m0.texte || texteMail(m0), k: '1' };
+      const g = await essayerGemini([m], { consigne: consigneATraiter(), budgetMs: reste, sansPause: true, fe: o.fe, cle: o.cle, modeles: o.modeles }, o.base || await baseTri(), o.maintenant ?? Date.now());
+      if (!g.out) { console.warn('à traiter : lecteur', /** @type {any} */ (g).raison); break; }
+      const x = (g.out || []).find((y) => y && String(y.id) === '1');
+      if (!x) continue;
       const action = String((x.action || x.question || '')).replace(/\s+/g, ' ').trim().slice(0, 120);
-      out.set(m.id, { action: action && !/^traiter le mail/i.test(action) ? action : null, limite: JOUR.test(String(x.limite || '')) ? String(x.limite) : null });
-    }
-  } catch (e) { console.warn('à traiter : lecteur', e && e.message); }
+      out.set(m0.id, { action: action && !/^traiter le mail/i.test(action) && !SUSPECT.test(action) ? action : null, limite: JOUR.test(String(x.limite || '')) ? String(x.limite) : null });
+    } catch (e) { console.warn('à traiter : lecteur', e && e.message); }
+  }
   return out;
 }
 
@@ -94,11 +99,16 @@ export async function traiterNotif(ids, d = {}) {
   const idT = await B.chercherDossierSansCreer(j.at, A_TRAITER, { ids: { ...(L.etat.dossiers || {}) }, corbeille: '' }).catch(() => null);
   if (!idT) return { fait: false, raison: 'pas de dossier À traiter' };
   const mails = [];
-  for (const id of ids.slice(0, 5)) {
+  for (const id of ids.slice(0, 30)) { // relecture C112 (M4) : tous les mails de l'avis (30 au plus), traités par paquets de 10
     const m = await B.gget(j.at, `/me/messages/${encodeURIComponent(id)}?${SEL}`).catch(() => null);
     if (m && m.parentFolderId === idT) mails.push(m);
   }
-  const r = await tachesATraiter(j.at, mails, { gget: B.gget, budgetMs: 20000, ...(d.o || {}) });
+  const r = { creees: 0, lues: 0 };
+  for (let i = 0; i < mails.length; i += 10) {
+    const x = await tachesATraiter(j.at, mails.slice(i, i + 10), { gget: B.gget, budgetMs: 20000, ...(d.o || {}) });
+    r.creees += x.creees; r.lues += x.lues;
+  }
+  if (ids.length && !mails.length) console.warn('à traiter direct : avis reçu, aucun mail trouvé dans « À traiter » (vérifier parentFolderId)'); // F2
   return { fait: true, ...r };
 }
 

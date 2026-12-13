@@ -125,6 +125,15 @@ export async function tacheDuMail(m, action, limite = null) {
       source_id: 'echeance:outlook:' + m.id, mail_lien: m.webLink || null, source: 'tri', forcer: true }).catch((er) => { console.warn('échéance du mail', er.message); return null; });
     echeance = e && e.relance ? e.relance.id : null;
   }
+  // relecture C112 (M3) : titre identique à une AUTRE tâche ouverte (clé unique) : la base renvoie l'autre tâche ; ce mail
+  // aurait perdu la sienne. Nouvelle tâche, titre complété par le jour du mail (jamais de mail sans tâche).
+  if (r.tache && r.raison !== 'groupe' && r.raison !== 'meme_source' && r.tache.source_id !== 'outlook:' + m.id) {
+    const jour = String(m.receivedDateTime || new Date().toISOString()).slice(0, 10);
+    const r2 = await QG.k().creerTache({ titre: (titre + ' (mail du ' + jour.slice(8, 10) + '/' + jour.slice(5, 7) + ')').slice(0, 120), detail: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne).slice(0, 400),
+      date: plan.date, source_id: 'outlook:' + m.id, mail_lien: m.webLink || null, source: 'tri', forcer: true });
+    if (r2.tache && r2.tache.source_id === 'outlook:' + m.id) return { id: r2.tache.id, titre_distinct: true, ...(echeance ? { echeance } : {}) };
+    throw new Error('tâche du mail non créée (titre déjà pris)');
+  }
   if (r.raison === 'meme_source') return { deja: true, id: r.tache.id, ...(echeance ? { echeance } : {}) };
   const copie = sansNotion() ? null : await copieNotionDuMail(m, action, plan.date).catch((e) => { console.warn('copie Notion du mail', e.message); return null; });
   if (copie && copie.id && r.action === 'cree') await QG.lierNotion('qg_taches', r.tache.id, copie.id);

@@ -8,7 +8,7 @@ set -euo pipefail
 D="${1:?dossier à verrouiller}"; PUB="${2:-config/sauvegarde-cle-publique.pem}"
 [ -d "$D" ] && [ -n "$(ls -A "$D")" ] || { echo "verrouillage : dossier $D absent ou vide, rien n'est envoyé" >&2; exit 1; }
 [ -s "$PUB" ] || { echo "verrouillage : clé publique $PUB absente, rien n'est envoyé" >&2; exit 1; }
-B=$(basename "$D"); T=$(mktemp -d ./.verrou.XXXXXX); K="$T/cle" # dossier relatif : marche aussi avec openssl.exe sous Windows
+B=$(basename "$D"); T=$(mktemp -d ./.verrou.XXXXXX); K="$T/cle"; trap 'rm -rf "$T"' EXIT # dossier relatif : marche aussi avec openssl.exe sous Windows
 openssl rand -hex 32 > "$K"
 (cd "$D" && tar -czf - .) | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass file:"$K" -out "$T/$B.tgz.enc"
 openssl pkeyutl -encrypt -pubin -inkey "$PUB" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in "$K" -out "$T/$B.cle.enc"
