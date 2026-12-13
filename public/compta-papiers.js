@@ -208,7 +208,9 @@
     const paires = [];
     for (const x of L.doublons.liste) {
       let h = '';
-      const info = [x.fournisseur, x.montant].filter(Boolean).map(esc).join(' · ');
+      // D108 (L3) : montant lu (« 9700,00 € ») écrit au format habituel de l'appli (ui.eur : « 9 700,00 € ») ; forme inconnue = gardé tel quel
+      const mt = /^(-?\d+),(\d{2})\s*€$/.exec(String(x.montant || '').trim()), montant = mt ? ui.eur(Number(`${mt[1]}.${mt[2]}`)) : x.montant;
+      const info = [x.fournisseur, montant].filter(Boolean).map(esc).join(' · ');
       const lien = (href, texte, chemin) => `<a class="pap-lien" href="${href}" target="_blank" rel="noopener"${chemin ? ` title="${esc(chemin)}"` : ''}>${texte}</a>`;
       const cheminA = [x.dossier, x.fichier].filter(Boolean).join('/'), nomB = x.doublon_de && x.doublon_de.nom ? x.doublon_de.nom : '';
       const cheminB = [x.doublon_de && x.doublon_de.dossier, nomB].filter(Boolean).join('/');
@@ -460,7 +462,7 @@
     // D103 tour 3 (page vide sous les chiffres) : la 1re liste à traiter est ouverte d'office tant que rien n'a été choisi
     if (racine.ComptaVues._papOuvert === undefined && !L.close) { const t1 = tuiles.find((t) => t[1] > 0); ouvert = t1 ? t1[0] : null; racine.ComptaVues._papOuvert = ouvert; }
     h += `<div class="h"><span>À faire sur cette page</span></div>`; // D103 : la date est déjà dans « À jour au » en haut
-    h += `<div class="pap3">${tuiles.map(([k, n, lib, def, c, act]) => `<div class="pap-c${ouvert === k ? ' on' : ''}" data-pap="${k}" role="button" tabindex="0"><b style="color:${coul(n)}">${esc(val(n))}</b><span class="t">${lib}</span><span class="s">${def}</span><span class="pap-a">${n ? act + ' ›' : n === 0 ? 'rien à faire' : L.close ? 'plus rien n’est demandé' : 'état à vérifier'}</span></div>`).join('')}</div>`;
+    h += `<div class="pap3">${tuiles.map(([k, n, lib, def, c, act]) => `<div class="pap-c${ouvert === k ? ' on' : ''}" data-pap="${k}" role="button" tabindex="0"><b style="color:${coul(n)}">${esc(val(n))}</b><span class="t">${lib}</span><span class="s">${def}</span>${n ? `<span class="pap-a">${act} ›</span>` : `<span class="pap-a pap-a0">${n === 0 ? 'rien à faire' : L.close ? 'plus rien n’est demandé' : 'état à vérifier'}</span>`}</div>`).join('')}</div>`;
     // M8 (relecture du 09/12) : les entrées d'argent à expliquer (envoyées ici par l'Agenda) sont dites, avec la façon d'y répondre
     const nq = liste(((d.banque && d.banque.entrees) || {}).questions).length;
     // C2 (lot D66) : une puce par point, 10 mots au plus, l'action à faire

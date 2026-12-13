@@ -261,3 +261,17 @@ a.pap-lien{color:#2463CF;text-decoration:underline}
 .bc-doc .bc-acts{margin-left:auto;display:flex;gap:6px;flex:none;align-items:center}.bc-doc .bc-acts .bc-bt{margin:0}
 @media (max-width:480px){.bc-doc{flex-wrap:wrap}.bc-doc .bc-acts{margin-left:46px}}
 button.bc-nt{font:inherit;font-size:13px;font-weight:600;cursor:pointer}button.bc-nt:hover,a.bc-nt:hover{background:#F3F4F6}
+
+/* D108 (L1) : un seul style de dépliant dans tous les onglets, celui de l'Accueil : texte bleu #2463CF en gras, 13 px, « ▶ » devant
+   (« ▼ » une fois ouvert). Les lignes de liste qui s'ouvrent (cartes .cf-sec, lignes .cf-li, « Voir les autres ») gardent leur forme. */
+.cf-pli>summary,.bc-plus>summary,.pap-plus>summary,.ag2-aide>summary,.cf-det>summary,.cf-av>summary,.cf-afaire>summary{display:block;list-style:none;cursor:pointer;font-size:13px;font-weight:600;color:#2463CF;text-decoration:none}
+.cf-det>summary{display:inline}
+.cf-pli>summary::-webkit-details-marker,.bc-plus>summary::-webkit-details-marker,.pap-plus>summary::-webkit-details-marker,.ag2-aide>summary::-webkit-details-marker,.cf-det>summary::-webkit-details-marker,.cf-av>summary::-webkit-details-marker,.cf-afaire>summary::-webkit-details-marker{display:none}
+.cf-pli>summary::before,.bc-plus>summary::before,.pap-plus>summary::before,.ag2-aide>summary::before,.cf-det>summary::before,.cf-av>summary::before,.cf-afaire>summary::before{content:'▶\00a0';font-size:.8em;color:#2463CF}
+.cf-pli[open]>summary::before,.bc-plus[open]>summary::before,.pap-plus[open]>summary::before,.ag2-aide[open]>summary::before,.cf-det[open]>summary::before,.cf-av[open]>summary::before,.cf-afaire[open]>summary::before{content:'▼\00a0'}
+.pap-plus>summary>span::before,.pap-plus[open]>summary>span::before{content:none}
+.pap-plus>summary>span{font-size:13px;font-weight:600;color:#2463CF}.pap-plus>summary.h{display:flex;justify-content:flex-start;gap:8px;margin:18px 2px 8px}
+/* D108 (L3) : sous une tuile à 0 (ou sans état), texte gris simple, pas un lien */
+.pap-a.pap-a0{color:#4B5563;font-weight:400}
+/* D108 (L7) : ligne de la comparaison avec le cabinet qui demande un geste : phrase puis son bouton sur la même ligne */
+.bc-geste{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}.bc-geste .s{flex:1;min-width:180px;color:#9A6212}a.pill.bc-bt{text-decoration:none;color:inherit}
