@@ -48,7 +48,7 @@ test('D79 provisoire : somme lue en gros avec la pastille « provisoire », poin
   const cf = { ...CF, total: { ...CF.total, complet: false }, manques: ['B : prêt à vérifier'], biens: [CF.biens[0], { ...CF.biens[1], complet: false, pretAVerifier: true, manques: ['prêt à vérifier : aucun prêt écrit'] }],
     mois: [{ ...CF.mois[0], complet: false, manques: ['B : prêt à vérifier'] }, CF.mois[1]] };
   const t = txt(bilan(E('lmnp'), { _photo: { ...PHOTO, cashflow: cf } }, ui));
-  assert.match(t, /\+1 200,00 €\s+provisoire[\s\S]*janvier à fin février 2026 · chiffre provisoire, sur ce qui est lu/); assert.doesNotMatch(t, /incomplet/i);
+  assert.match(t, /janvier à fin février 2026\s+\+1 200,00 €\s+provisoire[\s\S]*chiffre provisoire, sur ce qui est lu/); // D103 : période dans le libellé assert.doesNotMatch(t, /incomplet/i);
   assert.match(t, /1 point à compléter\s+B : prêt à vérifier/); // D79 : replié, une puce par point
   assert.match(t, /prêt à vérifier/);
   assert.match(t, /Janvier .*partiel/);

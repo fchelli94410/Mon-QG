@@ -227,7 +227,7 @@
       h += `<div class="mt"><div class="s">somme des ${pl(l.length, 'ligne')}</div><div class="amt">−${ui.eur(ui.somme(l))}</div></div>`;
       if (estLmnp) h += `<div class="mt"><div class="s">${ui.puces([{ texte: 'Pas besoin de facture ? Dis-le à Claude.', detail: 'prêt, virement entre comptes… : pas encore possible ici pour la location meublée' }], 'gris')}</div></div>`;
     }
-    if (dp.n === 0) h += '<div class="mt"><div class="s">Aucune dépense sans papier.</div></div>';
+    if (dp.n === 0) h += '<div class="mt"><div class="s">Aucune dépense à justifier.</div></div>';
     if (dp.n == null) h += '<div class="mt"><div class="s">Relevés de banque : état non reçu, à vérifier.</div></div>';
     return h;
   }
@@ -406,7 +406,8 @@
     }
     // Scanner / Déposer.
     if (ent.id === 'lmnp') {
-      h += `<div class="big3" style="margin-top:12px"><div class="bt" data-action="scanner"><i style="background:#1A1C21;color:#fff">${ui.ic('cam', 20)}</i>Scanner</div><div class="bt" data-action="deposer"><i style="background:${C.bleu[0]};color:${C.bleu[1]}">${ui.ic('up', 20)}</i>Déposer</div></div>`;
+      // D103 (note de forme) : sur ordinateur, Scanner et Ajouter sont déjà en haut de page : tuiles pour le téléphone seulement
+      h += `<div class="big3 mob-seul" style="margin-top:12px"><div class="bt" data-action="scanner"><i style="background:#1A1C21;color:#fff">${ui.ic('cam', 20)}</i>Scanner</div><div class="bt" data-action="deposer"><i style="background:${C.bleu[0]};color:${C.bleu[1]}">${ui.ic('up', 20)}</i>Déposer</div></div>`;
     } else {
       h += `<div class="pills" style="margin:12px 0 4px"><span class="pill dark" data-action="scanner">${ui.ic('cam', 14)}Scanner</span><span class="pill" data-action="deposer">${ui.ic('up', 14)}Déposer</span></div>`;
     }
@@ -415,21 +416,20 @@
     const L = listes(ent, d);
     const ouvert = racine.ComptaVues._papOuvert || null;
     const val = (n) => (n == null ? (L.close ? 'année close' : 'à vérifier') : String(n));
-    const coul = (n, c) => (n == null ? '#6B7280' : n > 0 ? c : C.vert[1]);
+    const coul = (n) => (n == null ? '#6B7280' : n > 0 ? C.ambre[1] : '#1A1C21'); // D103 : une seule couleur d'alerte, pour ce qui reste à faire
     const tuiles = [
       ['manquants', L.manquants.n, 'papiers manquants', 'papiers attendus pas encore reçus, relevés de banque compris', C.rouge[1], 'ajouter le papier'],
       ['doublons', L.doublons.n, 'doublons à trancher', 'deux papiers qui se ressemblent : même papier ou non ?', C.ambre[1], 'répondre oui ou non'],
-      ['depenses', L.depenses.n, 'dépenses sans papier', 'paiements du relevé sans facture trouvée', '#1A1C21', 'joindre la facture ou dire ce que c’est'],
+      ['depenses', L.depenses.n, 'dépenses à justifier', 'paiements du relevé sans facture trouvée', '#1A1C21', 'joindre la facture ou dire ce que c’est'],
     ];
-    const au = d.calcule_le ? `<span class="chip" style="font-size:12px;padding:5px 10px">au ${esc(ui.jm(d.calcule_le))}</span>` : '';
-    h += `<div class="h"><span>À faire sur cette page</span>${au}</div>`;
-    h += `<div class="pap3">${tuiles.map(([k, n, lib, def, c, act]) => `<div class="pap-c${ouvert === k ? ' on' : ''}" data-pap="${k}" role="button" tabindex="0"><b style="color:${coul(n, c)}">${esc(val(n))}</b><span class="t">${lib}</span><span class="s">${def}</span><span class="pap-a">${n ? act + ' ›' : n === 0 ? 'rien à faire' : L.close ? 'plus rien n’est demandé' : 'état à vérifier'}</span></div>`).join('')}</div>`;
+    h += `<div class="h"><span>À faire sur cette page</span></div>`; // D103 : la date est déjà dans « À jour au » en haut
+    h += `<div class="pap3">${tuiles.map(([k, n, lib, def, c, act]) => `<div class="pap-c${ouvert === k ? ' on' : ''}" data-pap="${k}" role="button" tabindex="0"><b style="color:${coul(n)}">${esc(val(n))}</b><span class="t">${lib}</span><span class="s">${def}</span><span class="pap-a">${n ? act + ' ›' : n === 0 ? 'rien à faire' : L.close ? 'plus rien n’est demandé' : 'état à vérifier'}</span></div>`).join('')}</div>`;
     // M8 (relecture du 09/12) : les entrées d'argent à expliquer (envoyées ici par l'Agenda) sont dites, avec la façon d'y répondre
     const nq = liste(((d.banque && d.banque.entrees) || {}).questions).length;
     // C2 (lot D66) : une puce par point, 10 mots au plus, l'action à faire
-    h += `<div class="note" style="padding:6px 4px 0">${ui.puces(['Clique sur un chiffre pour voir sa liste.', nq ? { texte: `${nq > 1 ? `${nq} entrées d’argent` : '1 entrée d’argent'} à expliquer : dis-le à Claude`, detail: 'liste dans « Plus de détails »' } : 'Rien d’autre à faire ici.'], 'gris')}</div>`;
+    h += `<div class="note" style="padding:6px 4px 0">${ui.puces([nq ? { texte: `${nq > 1 ? `${nq} entrées d’argent` : '1 entrée d’argent'} à expliquer : dis-le à Claude`, detail: 'liste dans « Plus de détails »' } : 'Rien d’autre à faire ici.'], 'gris')}</div>`;
 
-    const titres = { manquants: 'Papiers manquants', doublons: 'Doublons à trancher', depenses: 'Dépenses sans papier' };
+    const titres = { manquants: 'Papiers manquants', doublons: 'Doublons à trancher', depenses: 'Dépenses à justifier' };
     const corps = { manquants: () => vueManquants(L, d, ui), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };
     for (const k of Object.keys(corps)) {
       const n = L[k].n;

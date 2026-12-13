@@ -41,20 +41,24 @@
     }
     // D95 : statut fiscal de l'année (contrôle L13 du moteur, CGI art. 155 IV) et prix d'achat hors terrain = composants (L7)
     const S = b.statut;
-    h += ui.H('Statut de l’année : LMNP ou LMP', 'CGI art. 155, IV');
+    h += ui.H('Statut de l’année : LMNP ou LMP', '');
+    // D103 (note de forme) : une phrase simple ; le texte du contrôle et la règle (article de loi) repliés
+    const simpleS = S && (S.statut === 'LMNP' ? 'Location meublée non professionnelle.' : S.statut === 'LMP' ? 'Location meublée professionnelle.' : 'Recettes au-dessus de 23 000 € : le statut dépend des autres revenus d’activité du foyer.');
     if (!S) h += '<div class="card pad"><div class="s">À vérifier : contrôle non lu (registre illisible ou absent).</div></div>';
-    else h += `<div class="card pad"><span class="${S.statut === 'LMNP' ? 'tagg' : S.statut === 'LMP' ? 'tagr' : 'tagv'}">${ui.esc(S.statut)}</span><div class="s" style="margin-top:6px">${ui.esc(S.texte)}</div>${S.aConfirmer ? `<div class="s"><b>${ui.esc(S.aConfirmer)}</b></div>` : ''}<div class="bc-src">Règle : ${ui.esc(S.regle)}</div></div>`;
+    else h += `<div class="card pad"><span class="${S.statut === 'LMNP' ? 'tagg' : S.statut === 'LMP' ? 'tagr' : 'tagv'}">${ui.esc(S.statut)}</span><div class="s" style="margin-top:6px">${simpleS}</div>${S.aConfirmer ? `<div class="s"><b>${ui.esc(S.aConfirmer)}</b></div>` : ''}<details class="bc-plus"><summary>Règle et détail</summary><div class="bc-src">${ui.esc(S.texte)}</div><div class="bc-src">Règle : ${ui.esc(S.regle)}</div></details></div>`;
     const K = b.composants;
     h += ui.H('Prix d’achat hors terrain', 'acte et comptes du cabinet');
     if (!K) h += '<div class="card pad"><div class="s">À vérifier : comptes d’immobilisations non lus.</div></div>';
-    else h += '<div class="card">' + K.map((k) => `<div class="bc-px"><div class="bc-l2"><b>${ui.esc(k.bien)}</b><span class="${k.ok ? 'bc-ok' : 'bc-rouge'}" title="${ui.esc(k.texte)}">${k.etat === 'ok' ? 'égal' : k.etat === 'explique' ? 'écart expliqué' + (k.ecart != null ? ' : ' + ui.esc(ui.eur(k.ecart / 100)) : '') + (k.raison ? ' (' + ui.esc(k.raison) + ')' : '') : ui.esc(k.texte)}</span></div>`
-      + `<div class="s">Prix hors terrain : <span style="white-space:nowrap">${cel(ui, k.prix)}</span></div><div class="s">Construction inscrite (213) : <span style="white-space:nowrap">${cel(ui, k.composants)}</span></div>`
-      + `<div class="bc-src">${ui.esc(k.nature === 'acte' ? 'acte : ' : (k.nature || '') + ' : ')}${ui.esc(k.source || 'non renseignée')}${k.aConfirmer ? ' · <b>à confirmer</b> : ' + ui.esc(k.aConfirmer) : ''}</div></div>`).join('')
-      + '<div class="s bc-pad">Prix lu sur l’acte (ou valeur d’entrée pour un logement personnel mis en location) ; part du terrain lue dans les comptes du cabinet (211), jamais amortie ; agencements et mobilier à part (2181, 2184).</div></div>';
+    // D103 (note de forme) : tableau d'une ligne par appartement ; sources et numéros de comptes repliés
+    else h += '<div class="card bc-tab"><table class="bc-num"><thead><tr><th>Appartement</th><th>Prix hors terrain</th><th>Construction inscrite</th><th>Contrôle</th></tr></thead><tbody>'
+      + K.map((k) => `<tr><td>${ui.esc(k.bien)}${k.aConfirmer ? ' <span class="bc-av">à confirmer</span>' : ''}</td><td>${cel(ui, k.prix)}</td><td>${cel(ui, k.composants)}</td><td class="${k.ok ? 'bc-ok' : 'bc-rouge'}">${k.etat === 'ok' ? '✓ égal' : k.etat === 'explique' ? 'écart expliqué' : 'à vérifier'}</td></tr>`).join('')
+      + '</tbody></table><details class="bc-plus bc-pad"><summary>Sources</summary>'
+      + K.map((k) => `<div class="bc-src"><b>${ui.esc(k.bien)}</b> : ${ui.esc(k.nature === 'acte' ? 'acte : ' : (k.nature || '') + ' : ')}${ui.esc(k.source || 'non renseignée')}${k.aConfirmer ? ' · à confirmer : ' + ui.esc(k.aConfirmer) : ''}${k.etat !== 'ok' ? ' · ' + ui.esc(k.texte || '') + (k.raison ? ' (' + ui.esc(k.raison) + ')' : '') : ''}</div>`).join('')
+      + '<div class="bc-src">Prix lu sur l’acte (ou valeur d’entrée pour un logement personnel mis en location) ; part du terrain lue dans les comptes du cabinet (211), jamais amortie ; construction = compte 213 ; agencements et mobilier à part (2181, 2184).</div></details></div>';
     h += simulations(b, ui); // D96 (point 5) : micro-BIC ou réel, plus-value si on vend, CFE
     // Amortissements par appartement (état 39 C, registre 39 C, cumul d'ouverture)
     const a = b.amortissements;
-    h += ui.H('Amortissements par appartement', 'art. 39 C : jamais de déficit créé');
+    h += ui.H('Amortissements par appartement', 'ils ne peuvent jamais créer de déficit');
     if (!a) h += '<div class="card pad"><div class="s">À vérifier : état 39 C non lu (registre illisible ou absent).</div></div>';
     else {
       const avant = a.ouverture ? `Amorti au ${ui.esc(ui.dateFr(a.ouverture))}` : null;
@@ -65,8 +69,8 @@
         + a.lignes.map((l) => `<tr><td>${ui.esc(l.nom)}</td>` + (avant ? `<td>${cel(ui, l.comptabiliseAvant)}</td>` : '') + `<td>${cel(ui, l.dotation)}</td><td>${cel(ui, l.deduite)}</td><td>${cel(ui, l.reportDebut)}</td><td>${cel(ui, l.reportFin)}</td>` + (avecCumul ? `<td>${cumulTd(l)}</td>` : '') + '</tr>').join('')
         + `<tr class="bc-tot"><td>Total</td>` + (avant ? '<td></td>' : '') + `<td>${cel(ui, a.total.dotation)}</td><td>${cel(ui, a.total.deduite)}</td><td>${cel(ui, a.total.reportDebut)}</td><td>${cel(ui, a.total.reportFin)}</td>${avecCumul ? '<td></td>' : ''}</tr></tbody></table>`
         // D102 (chiffre « à vérifier » de l'audit) : année signée, total reporté LU dans la liasse du cabinet et écart avec le registre (serveur)
-        + (a.cabinet ? `<div class="s bc-pad">Liasse du cabinet (état 39 C) : ${cel(ui, a.cabinet.reportFin)} reportés à la fin de l’année${typeof a.cabinet.ecart !== 'number' ? ' ; écart avec le registre : à vérifier (total du registre non lu)' : a.cabinet.ecart ? ` ; le registre en compte ${cel(ui, Math.abs(a.cabinet.ecart))} de ${a.cabinet.ecart > 0 ? 'plus' : 'moins'} (détail : comparaison avec le cabinet ci-dessus) ; la liasse déposée fait foi` : ' : égal au registre'}.</div>` : '')
-        + `<div class="s bc-pad">Reste à amortir (valeur nette des immobilisations au 31/12, 2033-A) : ${cel(ui, a.resteAAmortir)} ; par appartement : voir le plan ci-dessous.${a.prorata ? ' Répartition par appartement des reports : au prorata des dotations, à confirmer.' : ''}${avecCumul ? '' : ' Cumul déduit par appartement : à reprendre (pas encore tenu).'}</div></div>`;
+        + (a.cabinet ? `<div class="s bc-pad">Liasse du cabinet : ${cel(ui, a.cabinet.reportFin)} reportés à la fin de l’année${typeof a.cabinet.ecart !== 'number' ? ' ; écart avec le registre : à vérifier (total du registre non lu)' : a.cabinet.ecart ? ` ; le registre en compte ${cel(ui, Math.abs(a.cabinet.ecart))} de ${a.cabinet.ecart > 0 ? 'plus' : 'moins'} (détail : comparaison avec le cabinet ci-dessus) ; la liasse déposée fait foi` : ' : égal au registre'}.</div>` : '')
+        + `<div class="s bc-pad">Reste à amortir au 31/12 : ${cel(ui, a.resteAAmortir)} ; par appartement : voir le plan ci-dessous.${a.prorata ? ' Répartition par appartement des reports : au prorata des dotations, à confirmer.' : ''}${avecCumul ? '' : ' Cumul déduit par appartement : à reprendre (pas encore tenu).'}</div></div>`;
     }
     // D97 (point 6) : plan d'amortissement par appartement, en PDF (tableau du cabinet, puis linéaire jusqu'à la fin)
     const PL = b.plans;
@@ -97,7 +101,7 @@
     let h = ui.H('Simulations', 'rien n’est enregistré');
     if (!S) return h + '<div class="card pad"><div class="s">À vérifier : registre non lu.</div></div>';
     const M = S.micro;
-    h += '<div class="card pad"><b>Micro-BIC ou réel</b>';
+    h += '<div class="card pad"><div class="t">Micro-BIC ou réel</div>';
     if (!M) h += '<div class="s">À vérifier : recettes non lues.</div>';
     else if (M.erreur) h += `<div class="s">${ui.esc(M.erreur)}</div>`;
     else {
@@ -212,6 +216,9 @@
       puces.push(ui.mots(t) <= 10 ? t : { texte: `${NOMS[k]} : ${r.aExpliquer ? `${r.aExpliquer} à expliquer` : 'aucun écart à expliquer'}`, detail: parts.join(', ') + (r.nonCompares ? ' (non comparés : comptes non tenus par le registre)' : '') });
     }
     if (c.fec && !c.fec.conforme) puces.push('Nom du FEC provisoire : ajouter le SIREN');
+    // D103 (note de forme) : tous sans document du cabinet = une seule phrase
+    const sans = puces.filter((x) => typeof x === 'string' && / : pas de document du cabinet$/.test(x));
+    if (sans.length >= 2 && sans.length === Object.keys(cp).filter((k) => cp[k]).length) { const autres = puces.filter((x) => !sans.includes(x)); puces.length = 0; puces.push('Aucun document du cabinet pour cette année : comparaison quand il les remettra', ...autres); }
     h += '<div class="card pad">' + ui.puces(puces);
     const det = [];
     for (const k of ['fec', 'grandlivre', 'liasse', 'd2042']) {
@@ -223,7 +230,7 @@
         + L.map((l) => `<tr><td>${ui.esc(l.compte || l.case)}${l.lib ? ` ${ui.esc(l.lib)}` : ''}</td><td>${m(l.nous)}</td><td>${m(l.cabinet ?? l.declare)}</td><td class="${l.etat in ETAT ? '' : 'bc-rouge'}">${m(l.ecart)}</td><td>${l.etat in ETAT ? ETAT[l.etat] + ui.esc(l.raison || '') : '<span class="bc-av">à expliquer</span>'}</td></tr>`).join('') + '</tbody></table>');
     }
     const notes = [...(c.erreurs || []), ...(c.points || []), ...(c.fec && c.fec.manque ? [c.fec.manque] : []), ...(c.sourcesNonLues || [])];
-    if (det.length || notes.length) h += `<details><summary>Détail des écarts et sources</summary><div class="bc-tab">${det.join('')}</div>${notes.map((x) => `<div class="s">${ui.esc(x)}</div>`).join('')}</details>`;
+    if (det.length || notes.length) h += `<details class="bc-plus"><summary>Détail des écarts et sources</summary><div class="bc-tab">${det.join('')}</div>${notes.map((x) => `<div class="s">${ui.esc(x)}</div>`).join('')}</details>`;
     return h + '</div>';
   }
   /** Lecture de la comparaison (navigateur seulement), une fois par entité et année ; la zone se redessine seule. */
@@ -328,7 +335,7 @@
     const moteur = p.fiscal && typeof p.fiscal.imposable === 'number' ? p.fiscal.imposable : null;
     if (FD) h += resume(ui, FD, an, moteur);
     else if (moteur != null) {
-      h += ui.H(`Résultat imposable ${ui.esc(an)}`, 'calcul de Mon QG') + `<div class="card pad"><div class="mt"><div class="s"><b>Résultat imposable</b></div><div class="amt">${eurC(ui, moteur)}</div></div>`
+      h += ui.H(`Résultat imposable ${ui.esc(an)}`, 'calcul de Mon QG') + `<div class="card pad"><div class="s">Résultat imposable</div><div class="cf-moyen">${eurC(ui, moteur)}</div>`
         + (p.fiscal.ardFin ? `<div class="s" style="margin-top:6px">Amortissements reportés sur les années suivantes : ${eurC(ui, p.fiscal.ardFin)}</div>` : '')
         + (p.fiscal.deficitsFin ? `<div class="s">Déficits reportés : ${eurC(ui, p.fiscal.deficitsFin)}</div>` : '') + '</div>';
     }

@@ -160,7 +160,12 @@ export function etapesBilan({ an, auj, close = null, definitif = null, papiers =
     if (amont) e4 = etape('liasse', 'Liasse 2031 / 2033', amont, 'Dépend des écritures (étape 2).', src);
     else if (!liasse) e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.bloque, 'Liasse non générée : registre illisible.', src);
     else if (rouges.length) e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.bloque, `${pluriel(rouges.length, 'contrôle')} rouge${rouges.length > 1 ? 's' : ''} : ${rouges.slice(0, 2).join(' ; ')}`, src);
-    else if (f && f.signable === false) e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.bloque, `Feuille de contrôle non signable : ${(f.raisons || []).slice(0, 2).join(' ; ')}`, src);
+    // D103 (note de forme du 13/12) : raison dite en mots simples ; le texte du contrôle reste dans la source repliée
+    else if (f && f.signable === false) {
+      const R = (f.raisons || []).map((r) => String(r).replace(/^contrôle rouge : /, ''));
+      const simple = R.map((r) => (/LMP impossible à exclure/.test(r) ? 'statut LMNP ou LMP à vérifier (bloc « Statut de l’année »)' : r)).slice(0, 2);
+      e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.bloque, `Feuille de contrôle pas encore signable : ${simple.join(' ; ')}.`, `${src} ; détail : ${R.join(' ; ')}`);
+    }
     else if (signature === 'signée') e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.fait, 'Contrôles verts, feuille de contrôle signée.', src);
     else if (close && !signature) e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.aVerifier, 'Année close : la liasse déposée fait foi ; aucune signature dans Mon QG pour cette année.', src);
     else if (signature === null || signature === undefined) e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.aVerifier, 'État de la signature non lu.', src);
@@ -176,7 +181,7 @@ export function etapesBilan({ an, auj, close = null, definitif = null, papiers =
     if (amont) e5 = etape('2042cpro', '2042 C PRO', amont, 'Dépend des écritures (étape 2).', src);
     else if (!d) e5 = etape('2042cpro', '2042 C PRO', ETATS.bloque, 'Cases non calculées : liasse absente.', src);
     else {
-      const aReporter = `5NA = ${euros(d['5NA'] || 0)}, 5NY = ${euros(d['5NY'] || 0)}`;
+      const aReporter = `bénéfice ${euros(d['5NA'] || 0)} (case 5NA), déficit ${euros(d['5NY'] || 0)} (case 5NY)`; // D103 : en mots, la case entre parenthèses
       const cases = c2042 ? casesEnVigueur(c2042) : null;
       const declare = cases && ('5NA' in cases || '5NY' in cases);
       if (declare) {
