@@ -79,7 +79,7 @@ export function liasseLMNP(ch, { immobilisations = [], bilan = [], bilanN = [], 
     I: { autresLocationsMeublees: { benefice: l[352], deficit: l[354] }, soumisesContributionsSociales: { benefice: l[352], deficit: l[354] } }
   };
   // 05/12 : état de suivi 39 C (amortissements dont la déduction est écartée), total de l'activité et un état par bien
-  const e39 = etat39C(ch.biens, { B: f.reportsDebut.ard, C: l[318], G: l[350], ardParBien: ch.ardParBien || {} });
+  const e39 = etat39C(ch.biens, { B: f.reportsDebut.ard, C: l[318], G: l[350], ardParBien: ch.ardParBien || {}, sourceArd: ch.ardParBienSource || null, poidsB: ch.poidsReports || null, sourcePoids: ch.sourcePoids || null });
   const d2042 = { '5NA': l[352], '5NY': l[354], deficitsPasses: f.reportsDebut.deficits };
 
   // Contrôles de cohérence (tous doivent être vrais)
@@ -118,7 +118,7 @@ export function liasseLMNP(ch, { immobilisations = [], bilan = [], bilanN = [], 
   if (ch.acquisitions.some((a) => a.dotation > 0)) points.push(`Achats à amortir : ${ch.acquisitions.filter((a) => a.dotation > 0).map((a) => `${a.objet} (${a.bien}, ${a.duree} ans à partir de ${a.date})`).join(' ; ')}. Durée et date de mise en service à confirmer avec le cabinet.`);
   if (D.perdus) points.push(`Déficits perdus en fin d'année (règle des 10 ans) : ${(D.perdus / 100).toLocaleString('fr-FR')} €, hors du restant à reporter (ligne 870).`);
   if (l[350] > 0) points.push('Ligne 350 : la déduction des amortissements reportés est placée en « déductions diverses » ; à confirmer avec le cabinet.');
-  if (e39.prorata && (e39.total.B || e39.total.C)) points.push(`État 39 C par bien : ${e39.sourceB === 'onglet Reports (colonne Bien)' ? 'reports par bien lus dans l\'onglet Reports' : 'reports anciens répartis au prorata des dotations'} ; amortissements non déduits de l'année au prorata des dotations. Le total (une seule activité) est sûr ; la répartition par bien est à confirmer avec l'expert qui relit l'année.`);
+  if (e39.prorata && (e39.total.B || e39.total.C)) points.push(`État 39 C par bien : ${e39.decide ? `reports par bien : ${e39.sourceB}` : 'reports anciens répartis au prorata des dotations'} ; amortissements non déduits de l'année au prorata des dotations. Le total (une seule activité) est sûr ; ${e39.decide ? 'seule la part de l\'année (au prorata des dotations) est' : 'la répartition par bien est'} à confirmer avec l'expert qui relit l'année.`);
   if (A.manque.length) points.push(`Bilan 2033-A à compléter dans l'onglet « Bilan N » du registre : ${A.manque.join(' ; ')}.`);
   points.push(...(ch.infos || []));
   // 06/12 (L2, L7, L8, L14) : recoupements de l'année (plaquette, composants, quotes-parts, grand livre ↔ FEC) ; les échecs bloquants

@@ -141,7 +141,7 @@ export function etapesBilan({ an, auj, close = null, definitif = null, papiers =
       const constats = ((ch.cumulAmortissements && ch.cumulAmortissements.constats) || []).map((c) => c.detail);
       const dml = ((ch.controles && ch.controles.a_verifier) || []).filter((a) => a.code === 'date_mise_en_location');
       const bloquants = dml.filter((a) => a.bloquant).map((a) => a.detail);
-      const prorata = e39.sourceB !== 'onglet Reports (colonne Bien)' && (e39.total.B || e39.total.C);
+      const prorata = !e39.decide && (e39.total.B || e39.total.C); // D98 : règle décidée = plus « à confirmer »
       if (bloquants.length) out.push(etape('amortissements', 'Amortissements', ETATS.bloque, bloquants.slice(0, 2).join(' ; '), src));
       else if (constats.length || dml.length) out.push(etape('amortissements', 'Amortissements', ETATS.aVerifier, [...constats, ...dml.map((a) => a.detail)].slice(0, 2).join(' ; '), src));
       else if (prorata) out.push(etape('amortissements', 'Amortissements', ETATS.aVerifier, 'Total sûr ; répartition par appartement des amortissements reportés faite au prorata des dotations, à confirmer (question à trancher).', src));
@@ -225,7 +225,7 @@ export function tableauAmortissements(ch, ouverture = null) {
     an: ch.an, lignes,
     total: { dotation: t.dotations, deduite: t.dotations - t.C + t.G, reportDebut: t.B, reportFin: t.H },
     resteAAmortir: net, // 2033-A : valeur nette des immobilisations au 31/12 (brut − amortissements) ; par appartement : non tenu
-    prorata: e39.sourceB !== 'onglet Reports (colonne Bien)' && !!(t.B || t.C),
+    prorata: !e39.decide && !!(t.B || t.C),
     sourceB: e39.sourceB,
     ouverture: avecOuv ? ouverture.au : null
   };
@@ -427,6 +427,7 @@ export async function etatBilan(s, q, deps = {}) {
     composants: chOk ? blocComposants(chOk, cfg.LMNP.biens || []) : null, // D95
     simulations: chOk ? { micro: S.simulationMicro(chOk, cfg.LMNP.biens || [], (cfg.FISCALITE || {}).microBIC), cfe: S.cfeAnnee(chOk),
       plusValue: S.departPlusValue(chOk, cfg.LMNP.biens || [], amortB, statutB, cfg.FISCALITE || {}) } : null, // D96 (point 5)
+    plans: (await import('./_compta_plan_amortissement.js')).resumePlans(cfg.LMNP.immobilisations, cfg.LMNP.biens || []), // D97 (point 6)
     documents: documentsBilan(an, { close, signee: signature === 'signée', definitif: !!def, registre: (ch && ch.registre) || '', anEnCours: Number(auj.slice(0, 4)) }),
     pieces: (deps.pieces || (await import('./_lmnp_pieces.js'))).piecesAnnee(an, auj), // D66 : pièces produites par Mon QG (liens), comparaison lue à part
     piecesCabinet: await documentsCabinet(an, { close, lmnp: cfg.LMNP, perso: cfg.PERSO, lien: deps.lien || (async (/** @type {string} */ c) => {

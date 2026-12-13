@@ -11,7 +11,7 @@ const ui = globalThis.ComptaUI;
 const vue = globalThis.ComptaVues.comptable;
 
 const AN = 2040, APRES = `${AN + 1}-03-01`, PENDANT = `${AN}-06-15`;
-const e39 = { sourceB: 'onglet Reports (colonne Bien)', prorata: true, nonReparti: {},
+const e39 = { sourceB: 'onglet Reports (colonne Bien)', decide: true, prorata: true, nonReparti: {},
   total: { dotations: 300000, B: 50000, C: 100000, G: 20000, H: 130000 },
   biens: [{ nom: 'Bien A', dotations: 200000, B: 50000, C: 60000, G: 20000, H: 90000 }, { nom: 'Bien B', dotations: 100000, B: 0, C: 40000, G: 0, H: 40000 }] };
 const chOk = (x = {}) => ({ an: AN, registre: 'Compta/LMNP 2040 - Registre.xlsx', erreurs: [], autocontrole: { ok: true, anomalies: [] }, e39,
@@ -59,7 +59,7 @@ test('contrôle rouge de la liasse ou 2042 déclarée différente = bloqué ; fe
 });
 
 test('amortissements : répartition au prorata ou date de mise en location = à vérifier ou bloqué', () => {
-  const pro = etapesBilan({ an: AN, auj: APRES, papiers: papiersOk, ch: chOk({ e39: { ...e39, sourceB: 'prorata des dotations' } }), signature: 'signée' });
+  const pro = etapesBilan({ an: AN, auj: APRES, papiers: papiersOk, ch: chOk({ e39: { ...e39, decide: false, sourceB: 'prorata des dotations' } }), signature: 'signée' });
   assert.equal(par(pro, 'amortissements').etat, ETATS.aVerifier);
   const dml = etapesBilan({ an: AN, auj: APRES, papiers: papiersOk, ch: chOk({ controles: { a_verifier: [{ code: 'date_mise_en_location', detail: 'Bien B : date absente', bloquant: true }] } }) });
   assert.equal(par(dml, 'amortissements').etat, ETATS.bloque);

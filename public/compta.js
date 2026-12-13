@@ -31,7 +31,22 @@
     const bandeau = quand ? `<p class="copie">Chiffres de la lecture du ${ui.esc(quand)}${d._enCours ? ' · mise à jour en cours…' : d._echec ? ` · mise à jour impossible : ${ui.esc(d._echec)}` : ''}</p>` : '';
     // D90 : « Haut de page » (NN/g, Back-to-Top : bas à droite, libellé texte, montré seulement en remontant après plusieurs écrans)
     const btnHaut = `<button type="button" class="haut" data-action="haut" aria-label="Revenir en haut de la page" hidden>${ui.ic('up', 14)}Haut de page</button>`;
-    return `<div class="tel">${haut}${liste}<div class="main">${bandeau}${corps}</div>${ui.tabs(onglet)}${btnHaut}</div>`;
+    return `<div class="tel">${haut}${liste}<div class="main">${d ? aJour(d._fraicheur, d._ajOuvert, ui) : ''}${bandeau}${corps}</div>${ui.tabs(onglet)}${btnHaut}</div>`;
+  }
+
+  /** D100 : pastille « À jour au … · N retards ▾ » et son panneau (maquette validée par Franck le 13/12). f = réponse de vue=fraicheur. */
+  const hParis = (iso) => { const t = new Date(iso); if (isNaN(t.getTime())) return ''; const p = Object.fromEntries(new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', hour: 'numeric', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Paris' }).formatToParts(t).map((x) => [x.type, x.value])); return `${p.day}/${p.month} à ${Number(p.hour)} h ${p.minute}`; };
+  const jParis = (j) => (/^\d{4}-\d{2}-\d{2}$/.test(j || '') ? `${j.slice(8, 10)}/${j.slice(5, 7)}/${j.slice(0, 4)}` : '');
+  function aJour(f, ouvert, ui) {
+    if (!f) return '';
+    if (f.erreur) return `<div class="aj"><span class="aj-p aj-r" title="${ui.esc(f.erreur)}"><i></i><b>${f.reconnect ? 'Reconnecter OneDrive' : 'État à jour illisible'}</b></span></div>`;
+    const n = Number(f.retards) || 0;
+    const q = f.aJourAu ? `À jour au ${hParis(f.aJourAu)}` : 'Jamais pointé';
+    const pastille = `<button type="button" class="aj-p${n ? ' aj-r' : ''}" data-action="ajour" aria-expanded="${ouvert ? 'true' : 'false'}"><i></i>${ui.esc(q)} · ${n ? `<b>${n} retard${n > 1 ? 's' : ''}</b>` : 'rien en retard'} ▾</button>`;
+    if (!ouvert) return `<div class="aj">${pastille}</div>`;
+    const lignes = (g) => g.lignes.map((l) => `<div class="aj-l${l.retard ? ' aj-lr' : ''}"><div><span>${ui.esc(l.nom)}</span>${l.action ? `<small>${ui.esc(l.action)}</small>` : ''}</div><em>${ui.esc(l.date ? jParis(l.date) : l.quand ? hParis(l.quand) : 'jamais')}</em></div>`).join('');
+    const panneau = `<div class="aj-pan" role="dialog" aria-label="Jusqu'où l'appli est à jour"><div class="aj-t">Jusqu'où l'appli est à jour</div><p class="aj-s">Heure de Paris. Rouge = une source en retard, avec ce qu'il faut faire.</p>${(f.groupes || []).map((g) => `<div class="aj-g">${ui.esc(g.titre)}</div>${lignes(g)}`).join('')}</div>`;
+    return `<div class="aj">${pastille}${panneau}</div>`;
   }
 
   /** D90 : bouton « Haut de page » visible seulement après 2 écrans de défilement ET quand on remonte (NN/g, Back-to-Top). */
@@ -42,7 +57,8 @@
   racine.ComptaPage = page;
   racine.ComptaOngletDe = ongletDe;
   racine.ComptaHautVisible = hautVisible;
-  if (typeof module !== 'undefined') module.exports = { page, initiales, ongletDe, hautVisible };
+  racine.ComptaAJour = aJour; racine.ComptaHParis = hParis;
+  if (typeof module !== 'undefined') module.exports = { page, initiales, ongletDe, hautVisible, aJour, hParis };
   if (typeof document === 'undefined') return;
 
   const app = document.getElementById('app');
@@ -52,7 +68,14 @@
   const cache = {};
   const photos = {}, photoVive = {}; // état des lieux de la 1re page (D53), location meublée seulement
   const annees = () => { const e = entites.find((x) => x.id === ent); return e && Array.isArray(e.annees) ? e.annees : undefined; };
-  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (ent === 'lmnp' ? { _enCours: true } : undefined), _annees: annees(), _anChoisi: q.get('an') ? an : undefined } : null, an, menu); };
+  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (ent === 'lmnp' ? { _enCours: true } : undefined), _annees: annees(), _anChoisi: q.get('an') ? an : undefined, _fraicheur: fraiche, _ajOuvert: ajOuvert } : null, an, menu); };
+  // D100 : « À jour au … » lu une fois par visite (même réponse pour toutes les entités : relevés et robots sont communs)
+  let fraiche = /** @type {any} */ (null), ajOuvert = false;
+  function fermerAJour() { ajOuvert = false; const p = app.querySelector('.aj-pan'); if (p) p.remove(); const b = app.querySelector('[data-action="ajour"]'); if (b) b.setAttribute('aria-expanded', 'false'); }
+  async function lireFraicheur() {
+    try { const r = await fetch('/api/compta-etat?s=lmnp&vue=fraicheur', { credentials: 'same-origin' }); const j = await r.json().catch(() => null); fraiche = r.ok && j ? j : { erreur: (j && (j.erreur || j.message)) || `Erreur ${r.status}` }; } catch { fraiche = { erreur: 'réseau indisponible' }; }
+    montrer();
+  }
   // D90 : changer d'onglet ajoute une étape à l'historique (le bouton Retour du navigateur ramène à l'onglet d'avant, à sa place)
   const adresse = () => `?e=${encodeURIComponent(ent)}&o=${onglet}${q.get('an') ? '&an=' + an : ''}`;
   const url = (pousser) => (pousser ? history.pushState({ onglet }, '', adresse()) : history.replaceState({ onglet }, '', adresse()));
@@ -123,12 +146,15 @@
       if (r.status === 401) return connexion();
       entites = (await r.json()).entites || [];
       if (!entites.some((x) => x.id === ent)) ent = entites[0] ? entites[0].id : 'lmnp';
+      lireFraicheur();
       await lire(ent); montrer();
       for (const x of entites) if (x.id !== ent) copie(x.id).catch(() => {}); // changer d'entité : la copie est déjà là
     } catch (e) { if (e.message !== 'connexion') app.innerHTML = `<p class="err">Écran indisponible : ${ui.esc(e.message)}</p>`; }
   }
   app.addEventListener('click', async (ev) => {
     const t = /** @type {HTMLElement} */ (ev.target);
+    if (t.closest('[data-action="ajour"]')) { ajOuvert = !ajOuvert; montrer(); return; } // D100 : pastille « À jour au … »
+    if (ajOuvert && !t.closest('.aj-pan')) fermerAJour(); // tout autre clic ferme le panneau sans redessiner la page
     const ex = t.closest('[data-an]'); // D90 : pastille d'exercice : rouvre la page sur cette année, même onglet
     if (ex) { const a = Number(ex.getAttribute('data-an')); if (Number.isInteger(a)) location.href = `?e=${encodeURIComponent(ent)}&o=${onglet}&an=${a}`; return; }
     // D91 : un montant touché ouvre sa fiche (formule, source, lignes) ; fermée par le fond, « Fermer » ou Échap
@@ -169,7 +195,7 @@
     document.body.appendChild(fond);
     const b = fond.querySelector('.fi-x'); if (b) /** @type {HTMLElement} */ (b).focus();
   }
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerFiche(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { fermerFiche(); if (ajOuvert) fermerAJour(); } });
   // D90 : bouton Retour du navigateur = onglet d'avant ; « Haut de page » montré en remontant après 2 écrans (NN/g)
   window.addEventListener('popstate', (ev) => {
     const o = ev.state && Number.isInteger(ev.state.onglet) ? ev.state.onglet : ongletDe(new URLSearchParams(location.search).get('o'));

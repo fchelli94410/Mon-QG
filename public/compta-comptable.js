@@ -58,8 +58,16 @@
       h += '<div class="card bc-tab"><table><thead><tr><th>Appartement</th>' + (avant ? `<th>${avant}</th>` : '') + '<th>Dotation de l’année</th><th>Déduite</th><th>Reportée début</th><th>Reportée fin</th><th>Cumul déduit</th></tr></thead><tbody>'
         + a.lignes.map((l) => `<tr><td>${ui.esc(l.nom)}</td>` + (avant ? `<td>${cel(ui, l.comptabiliseAvant)}</td>` : '') + `<td>${cel(ui, l.dotation)}</td><td>${cel(ui, l.deduite)}</td><td>${cel(ui, l.reportDebut)}</td><td>${cel(ui, l.reportFin)}</td><td>${typeof l.cumulDeduit === 'number' ? ui.eur(l.cumulDeduit / 100) + (l.cumulComplet ? '' : ` <small>depuis ${ui.esc(l.cumulDepuis || '?')}</small>`) : '<span class="bc-av">à reprendre</span>'}</td></tr>`).join('')
         + `<tr class="bc-tot"><td>Total</td>` + (avant ? '<td></td>' : '') + `<td>${cel(ui, a.total.dotation)}</td><td>${cel(ui, a.total.deduite)}</td><td>${cel(ui, a.total.reportDebut)}</td><td>${cel(ui, a.total.reportFin)}</td><td></td></tr></tbody></table>`
-        + `<div class="s bc-pad">Reste à amortir (valeur nette des immobilisations au 31/12, 2033-A) : ${cel(ui, a.resteAAmortir)} ; par appartement : non tenu, à vérifier.${a.prorata ? ' Répartition par appartement des reports : au prorata des dotations, à confirmer.' : ''}</div></div>`;
+        + `<div class="s bc-pad">Reste à amortir (valeur nette des immobilisations au 31/12, 2033-A) : ${cel(ui, a.resteAAmortir)} ; par appartement : voir le plan ci-dessous.${a.prorata ? ' Répartition par appartement des reports : au prorata des dotations, à confirmer.' : ''}</div></div>`;
     }
+    // D97 (point 6) : plan d'amortissement par appartement, en PDF (tableau du cabinet, puis linéaire jusqu'à la fin)
+    const PL = b.plans;
+    h += ui.H('Plan d’amortissement par appartement', PL && PL.au ? 'tableau du cabinet au ' + ui.dateFr(PL.au) : '');
+    if (!PL || !PL.lignes.length) h += '<div class="card pad"><div class="s">À vérifier : tableau des amortissements du cabinet absent ou illisible dans les réglages.</div></div>';
+    else h += '<div class="card bc-tab"><table><thead><tr><th>Appartement</th><th>Terrain (non amorti)</th><th>À amortir</th><th>Amorti au ' + ui.esc(ui.dateFr(PL.au)) + '</th><th>Reste au ' + ui.esc(ui.dateFr(PL.au)) + '</th><th>Fin du mobilier (calculée)</th><th>Fin (calculée)</th><th>PDF</th></tr></thead><tbody>'
+      + PL.lignes.map((l) => `<tr><td>${ui.esc(l.nom)}</td><td>${cel(ui, l.terrain)}</td><td>${cel(ui, l.valeur)}</td><td>${cel(ui, l.cumul)}</td><td>${cel(ui, l.vnc)}</td><td>${l.finMobilier || '—'}</td><td>${l.fin || '<span class="bc-av">à vérifier</span>'}</td>`
+        + `<td><a href="${ui.esc(l.lien)}" download>Télécharger</a></td></tr>`).join('')
+      + `</tbody></table><div class="s bc-pad">Amorti et reste : lus sur le tableau du cabinet (reste + terrains = valeur nette du bilan). Années suivantes : annuité = valeur ÷ durée, 1re année au prorata des jours (360 par an). Achats plus récents : pas encore dedans.${PL.erreurs.length ? ' À vérifier : ' + ui.esc(PL.erreurs.join(' ; ')) + '.' : ''}</div></div>`;
     // Contrôle des loyers : registre (brut − commissions) contre récapitulatif de la plateforme
     const L = b.loyers;
     h += ui.H('Loyers du registre et récapitulatifs des plateformes', L && L.ecarts ? `${L.ecarts} écart${L.ecarts > 1 ? 's' : ''}` : '');
