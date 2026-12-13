@@ -41,13 +41,13 @@ test('lignes : le chevron ›, seulement quand la ligne mène quelque part', () 
   assert.doesNotMatch(ui.H('Titre', '3'), /<a\b/, 'un en-tête de section n’a pas l’air d’un lien');
 });
 
-test('ouverture rapide (D52) : la copie gardée s’affiche avec sa date et « mise à jour en cours »', () => {
+test('ouverture rapide (D52, D102) : copie gardée sans bandeau pendant la mise à jour ; date dite seulement si elle échoue', () => {
   const page = globalThis.ComptaPage;
   const ents = [{ id: 'a', nom: 'Entité A' }];
   const h = page(ents, 'a', 0, { copie: '2026-12-09T11:01:00Z', _enCours: true, banque: {} }, 2026, false);
-  assert.match(h, /Chiffres de la lecture du 09\/12 à 12:01 · mise à jour en cours/);
+  assert.doesNotMatch(h, /Chiffres de la lecture|mise à jour en cours/); // D102 (correction 6)
   const h2 = page(ents, 'a', 0, { copie: '2026-12-09T11:01:00Z', _echec: '<b>' }, 2026, false);
-  assert.match(h2, /mise à jour impossible : &lt;b&gt;/);
+  assert.match(h2, /Chiffres de la lecture du 09\/12 à 12:01 · mise à jour impossible : &lt;b&gt;/);
   assert.doesNotMatch(page(ents, 'a', 0, { banque: {} }, 2026, false), /Chiffres de la lecture/, 'lecture en direct : pas de bandeau');
 });
 

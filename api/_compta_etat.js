@@ -149,7 +149,8 @@ async function ajouterCashflow(out, ch, at, deps, closes = {}) {
 
 /** Lot D66 (A3) : résultat fiscal définitif d'une année close, lu dans config/lmnp.json › plaquettesCorrigees (liasse corrigée
  * du cabinet, cases lues), en centimes, avec sa source ; {} si absent. @param {any} an @param {any} deps */
-export async function fiscalDefinitif(an, deps = {}) {
+/** @param {number} an @param {any} [deps] @param {number|null} [registre] résultat comptable du registre (centimes), pour l'écart avec la liasse (D102) */
+export async function fiscalDefinitif(an, deps = {}, registre = null) {
   const pc = (((deps.configLmnp || (await import('./_config.js')).LMNP) || {}).plaquettesCorrigees || {})[an];
   if (!pc || typeof pc.resultatFiscal !== 'number') return {};
   const src = `${pc.fichier || 'liasse corrigée'}${pc.luLe ? `, lue le ${pc.luLe}` : ''}`;
@@ -163,6 +164,9 @@ export async function fiscalDefinitif(an, deps = {}) {
     lignes: [['Loyers et produits', '218', b['218']], ['Charges', '242', b['242']], ['Impôts et taxes', '244', b['244']], ['Intérêts d’emprunt', '294', b['294']], ['Amortissements de l’année', '254', b['254']]].map(([lib, c, v]) => ({ lib, case: c, montant: cen(v) })),
     resultat: cen(b['310']), source: `${src} : 2033-B, cases 218, 242, 244, 294, 254 et 310`
   };
+  // D102 (audit du 13/12, chiffre « à vérifier ») : les appartements viennent du registre, le total de la liasse du cabinet (D74) :
+  // l'écart entre les deux est donné ici (registre − liasse), jamais recalculé à l'écran
+  if (typeof registre === 'number' && typeof comptable.resultat === 'number') /** @type {any} */ (comptable).ecartRegistre = registre - comptable.resultat;
   // DC43 (Franck, 09/12/2026 22 h 05 : « un vrai résumé du bilan ») : réintégration art. 39 C (case 318) et impôt. Impôt = 0 seulement si
   // le résultat fiscal lu vaut 0 ET la case 5NA lue dans la déclaration vaut 0 ; sinon null (« à vérifier » : jamais calculé ici).
   const c2042 = (((deps.configPerso || (await import('./_config.js')).PERSO) || {})[`annee${an}`] || {}).cases2042 || null;
@@ -202,7 +206,7 @@ export async function photo(s, q, _send, deps = {}) {
   // D61 : une copie d'avant l'argent qui reste (sans cashflow) est relue une fois pour l'ajouter. Relecture du 09/12 (G2) : seule une
   // copie dont l'argent qui reste ET la comparaison N-1 ont été lus sans panne ni manque (cashflowComplet) est figée ; sinon relue.
   let ancienne = null; // D91 : copie figée d'avant les lignes (detail) : relue une fois, gardée seulement si les chiffres sont identiques
-  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente && g.close === true && g.total && 'avantAmort' in g.total && (s !== 'lmnp' || (g.cashflow && g.cashflowComplet === true && g.cashflow.total && Array.isArray(g.cashflow.total.familles) && g.biens && g.biens.every((/** @type {any} */ x) => 'resultatComptable' in x)))) { if (s === 'lmnp' && !avecLignes(g)) ancienne = g; else return { ...g, ...(s === 'lmnp' ? await fiscalDefinitif(anQ, deps) : {}), ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, deps)), close: true, figee: true }; } }
+  if (close) { const g = await ce.copieLue(cle); if (g && !g.copieAbsente && g.close === true && g.total && 'avantAmort' in g.total && (s !== 'lmnp' || (g.cashflow && g.cashflowComplet === true && g.cashflow.total && Array.isArray(g.cashflow.total.familles) && g.biens && g.biens.every((/** @type {any} */ x) => 'resultatComptable' in x)))) { if (s === 'lmnp' && !avecLignes(g)) ancienne = g; else return { ...g, ...(s === 'lmnp' ? await fiscalDefinitif(anQ, deps, ((g && g.total) || {}).resultatComptable) : {}), ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, deps)), close: true, figee: true }; } }
   const out = /** @type {any} */ ({ entite: s, ...(close ? { close: true } : {}) });
   Object.assign(out, await rendezVousFrais(deps), await calendrierDe(s, deps));
   if (s === 'lmnp') {
@@ -227,7 +231,7 @@ export async function photo(s, q, _send, deps = {}) {
           const f = ch.fiscal, et = (/** @type {number} */ i) => (f && Array.isArray(f.etapes) && f.etapes[i] ? -Number(f.etapes[i].montant) || 0 : null);
           // Lot D66 (A3) : année close = résultat fiscal DÉFINITIF lu dans la liasse corrigée du cabinet (config/lmnp.json ›
           // plaquettesCorrigees), jamais recalculé ; absent = rien (l'écran garde le résultat du registre, dit comme tel).
-          if (out.close) Object.assign(out, await fiscalDefinitif(ch.an, deps));
+          if (out.close) Object.assign(out, await fiscalDefinitif(ch.an, deps, ((out.total) || {}).resultatComptable));
           if (f && typeof f.imposable === 'number') out.fiscal = { amortDeduit: et(0), ardUtilise: et(1), defUtilise: et(2), imposable: f.imposable, ardFin: f.reportsFin ? f.reportsFin.ard : null, deficitsFin: f.reportsFin ? f.reportsFin.deficits : null };
           await ajouterCashflow(out, ch, at, deps, ANNEES_CLOSES); // D61 : ce que la location rapporte vraiment (prêts compris), et l'année d'avant
           if (Array.isArray(ch.sourcesNonLues) && ch.sourcesNonLues.length) out.sourcesNonLues = ch.sourcesNonLues;
@@ -240,7 +244,7 @@ export async function photo(s, q, _send, deps = {}) {
   // sinon la copie figée reste à l'écran (sans lignes, dit), rien n'est écrit et l'écart n'est jamais montré comme un nouveau chiffre.
   if (ancienne && !(out.cashflowComplet === true && memesChiffres(ancienne, out))) {
     const g = /** @type {any} */ (ancienne);
-    return { ...g, ...(s === 'lmnp' ? await fiscalDefinitif(anQ, deps) : {}), ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, deps)), close: true, figee: true, lignesNonReprises: 'la relecture ne redonne pas exactement les chiffres figés : lignes non montrées, copie figée gardée' };
+    return { ...g, ...(s === 'lmnp' ? await fiscalDefinitif(anQ, deps, ((g && g.total) || {}).resultatComptable) : {}), ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, deps)), close: true, figee: true, lignesNonReprises: 'la relecture ne redonne pas exactement les chiffres figés : lignes non montrées, copie figée gardée' };
   }
   if (!out.biensErreur && !out.cashflowErreur && !out.sourcesNonLues && !out.erreursRegistre && out.agenda === 'ok') await ce.copieGardee(cle, out); // copie complète seulement
   return out;

@@ -1,0 +1,70 @@
+// D102 (13/12/2026) : audit de forme de l'écran /compta location meublée (10 corrections + 3 chiffres « à vérifier » contrôlés à la source).
+// Données inventées (biens « Bien A », « Bien B », année fictive) : rien de Franck.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { chiffresPapiers, etatBilan } from '../api/_compta_bilan.js';
+const require = createRequire(import.meta.url);
+require('../public/compta-ui.js');
+require('../public/compta-papiers.js');
+require('../public/compta-bilan.js');
+require('../public/compta-comptable.js');
+require('../public/compta-agenda.js');
+const ui = globalThis.ComptaUI, V = globalThis.ComptaVues;
+const txt = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+const deb = (i) => ({ date: `2040-0${1 + (i % 9)}-0${1 + (i % 9)}`, montant: 10 + i, libelle: `Achat ${i}`, compte: 'Banque', sens: 'debit' });
+const LISTE = Array.from({ length: 7 }, (_, i) => deb(i));
+
+test('une seule liste des dépenses à justifier (aJustifierListe) : même nombre dans Papiers et dans le parcours du bilan', () => {
+  const d = { annee: 2040, total: { manque: 0 }, manquants: [], banque: { parStatut: { 'à justifier': 7 }, aJustifierListe: LISTE, enRetard: LISTE.slice(0, 3) } };
+  const PL = V.papiersListes({ id: 'lmnp' }, d);
+  assert.equal(PL.depenses.n, 7);
+  assert.equal(chiffresPapiers(d).depenses, 7);
+  // un crédit dans la liste n'est jamais une dépense
+  const d2 = { ...d, banque: { ...d.banque, aJustifierListe: [...LISTE, { ...deb(9), sens: 'credit' }] } };
+  assert.equal(V.papiersListes({ id: 'lmnp' }, d2).depenses.n, 7); assert.equal(chiffresPapiers(d2).depenses, 7);
+});
+
+test('Résultats : total compact (pas les 2 grandes cartes de l’Accueil), mois partiels comptés, écart avec la liasse dit une fois', () => {
+  const CF = { an: 2040, dernierMoisClos: 12, total: { loyers: 300000, depenses: 50000, pret: 120000, impots: 10000, reste: 120000, complet: true },
+    biens: [{ nom: 'Bien A', loyers: 300000, depenses: 50000, pret: 120000, impots: 10000, reste: 120000, complet: true, prets: [], manques: [] }],
+    mois: [{ mois: '2040-01', loyers: 1, depenses: 0, pret: 0, impots: 0, reste: 1, complet: true, manques: [] }, { mois: '2040-02', loyers: 1, depenses: 0, pret: 0, impots: 0, reste: 1, complet: false, manques: ['x'] }], manques: [], sources: [] };
+  const p = { an: 2040, close: true, cashflow: CF, biens: [{ nom: 'Bien A', resultatComptable: -1013817 }], total: { resultatComptable: -1013817 },
+    fiscalDefinitif: { comptable: { resultat: -1006900, ecartRegistre: -6917 } } };
+  const h = V.bilan({ id: 'lmnp' }, { annee: 2040, _photo: p }, ui), t = txt(h);
+  assert.doesNotMatch(h, /cf-duo|cf-gros/);
+  assert.match(t, /Toute la location meublée/); assert.match(t, /Résultat comptable · liasse du cabinet/); assert.match(t, /−10 069,00 €/);
+  assert.match(t, /1 en vert, 0 en rouge, 1 partiel \(gris\)/);
+  assert.match(t, /la liasse corrigée du cabinet retient −10 069,00 € \(écart de 69,17 €/); assert.match(t, /La liasse fait foi/);
+  assert.match(t, /clique sur une ligne/); assert.doesNotMatch(t, /[Tt]ouche /);
+});
+
+test('année close : Papiers et Agenda sans action ni échéance', () => {
+  const d = { annee: 2040, annee_close: 'tout fourni', total: { manque: 0 }, manquants: [], banque: null };
+  const pa = V.papiers({ id: 'lmnp' }, d, ui);
+  assert.match(txt(pa), /Année 2040 close/); assert.doesNotMatch(pa, /data-action="(deposer|scanner)"/);
+  const ag = V.agenda({ id: 'lmnp' }, { ...d, _photo: { an: 2040, close: true } }, ui);
+  assert.match(txt(ag), /Année 2040 close/);
+});
+
+test('Bilan comptable : aucun texte technique (chemin, outil, moteur, prénom) ; amortissements avec la liasse du cabinet', async () => {
+  const AN = 2040, APRES = `${AN + 1}-03-01`;
+  const e39 = { sourceB: 'onglet Reports', decide: true, prorata: false, nonReparti: {}, total: { dotations: 300000, B: 50000, C: 100000, G: 20000, H: 130000 },
+    biens: [{ nom: 'Bien A', dotations: 300000, B: 50000, C: 100000, G: 20000, H: 130000 }] };
+  const ch = { an: AN, registre: 'Compta/LMNP 2040 - Registre.xlsx', erreurs: [], autocontrole: { ok: true, anomalies: [] }, e39,
+    cumulAmortissements: { parBien: {}, constats: [] }, controles: { a_verifier: [] }, feuille: { signable: true, raisons: [] },
+    liasse: { controles: [], d2031: { benefice: 0, deficit: 0 }, d2042: {}, a: { net: 1 }, c: { brutFin: 1 }, erreurs: [] }, biens: [{ nom: 'Bien A', lignesRecettes: [], lignesCharges: [] }] };
+  const deps = { at: 'j', auj: APRES, ce: { cleCopie: () => 'k', copieLue: async () => ({}), copieGardee: async () => true }, lmnp: { aujourdhuiParis: () => APRES },
+    config: { LMNP: { anneesCloses: { [AN]: 'tout fourni' }, biens: [] }, PERSO: {}, CALENDRIER: {} }, chiffres: async () => ch,
+    etat: async () => ({ pointage: { juge: { entrees: { historiques: [] } } } }), resume: () => ({ total: { manque: 0 }, manquants: [], banque: { aJustifierListe: [] } }),
+    signature: async () => ({ signature: { etat: 'non signée' } }), archives: async () => { throw new Error('dossier introuvable'); } };
+  const b = await etatBilan('lmnp', new URLSearchParams(`an=${AN}`), deps);
+  const h = V.comptable({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: b }, ui);
+  for (const r of [/config\//, /api\//, /etat_lmnp/, /moteur/, /op archives/, /\boutil\b/]) assert.doesNotMatch(txt(h), r);
+  assert.match(h, /class="bc-num"/);
+  assert.doesNotMatch(h, /<th>Cumul déduit<\/th>/); assert.match(txt(h), /Cumul déduit par appartement : à reprendre/);
+  // liasse du cabinet lue : note sous le tableau
+  const b2 = { ...b, amortissements: { ...b.amortissements, cabinet: { reportFin: 2336100, ecart: 6917 } } };
+  assert.match(txt(V.comptable({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: b2 }, ui)), /Liasse du cabinet \(état 39 C\) : 23 361,00 € reportés.*écart de 69,17 €.*la liasse fait foi/);
+});

@@ -72,11 +72,11 @@
 
   // Aide « Comment faire » de chaque sorte de tâche : une puce, 10 mots au plus (règle C2).
   const ETAPES = {
-    releves: ['Ouvre l’espace en ligne de la banque.', 'Télécharge les mois indiqués, en PDF.', 'Touche « Déposer » ici pour les ajouter.'],
-    papiers: ['Retrouve chaque papier : où chercher, dans le détail.', 'Garde-le en PDF ou en photo lisible.', 'Touche « Déposer » ici pour l’ajouter.'],
-    justifier: ['Ouvre Papiers, puis « dépenses sans papier ».', 'Retrouve la facture : même date, même montant.', 'Touche « Déposer » ici pour l’ajouter.'],
+    releves: ['Ouvre l’espace en ligne de la banque.', 'Télécharge les mois indiqués, en PDF.', 'Clique sur « Déposer » pour les ajouter.'],
+    papiers: ['Retrouve chaque papier : où chercher, dans le détail.', 'Garde-le en PDF ou en photo lisible.', 'Clique sur « Déposer » pour l’ajouter.'],
+    justifier: ['Ouvre Papiers, puis « dépenses sans papier ».', 'Retrouve la facture : même date, même montant.', 'Clique sur « Déposer » pour l’ajouter.'],
     entrees: ['Ouvre Papiers, puis « Plus de détails ».', 'Dis à Claude ce qu’est chaque entrée.'],
-    pieces: ['Retrouve le papier de chaque entrée d’argent.', 'Touche « Déposer » ici pour l’ajouter.'],
+    pieces: ['Retrouve le papier de chaque entrée d’argent.', 'Clique sur « Déposer » pour l’ajouter.'],
     nonlus: ['Ouvre Papiers, puis « Plus de détails ».', 'Vérifie chaque relevé cité.'],
     verifier: ['Ouvre Papiers et regarde chaque papier cité.', 'Dis à Claude ce qui ne va pas.'],
     classer: ['Ouvre Papiers et choisis un papier.', 'Dis où le ranger.'],
@@ -108,7 +108,7 @@
         regles: QF ? manq.map((m) => reglePapier(QF, m.collecte)) : [], qui: QF ? quiPapiers(ui, QF, manq) : '',
       });
     }
-    const aj = tab(b.aJustifier), nAj = aj.length || nb(b.parStatut && b.parStatut['à justifier']);
+    const aj = tab(b.aJustifier).length ? tab(b.aJustifier) : tab(b.aJustifierListe), nAj = aj.length || nb(b.parStatut && b.parStatut['à justifier']);
     if (nAj) T.push({ cle: 'justifier', ic: 'tag', titre: `Justifier ${pl(nAj, 'ligne du relevé', 'lignes du relevé')}`, sous: aj.length && aDesMontants(aj) ? sommeTexte(ui, aj) : 'une ligne à la fois', regles: regle('justifier') });
     const q = tab(e.questions);
     if (q.length) T.push({ cle: 'entrees', ic: 'mail', titre: `${q.length > 1 ? 'Dire ce que sont' : 'Dire ce qu’est'} ${pl(q.length, 'entrée d’argent', 'entrées d’argent')}`, sous: aDesMontants(q) ? sommeTexte(ui, q) : 'une question à la fois', regles: regle('entrees') });
@@ -176,6 +176,11 @@
     d = d || {};
     ajouteStyle();
     const QF = reglesQui(d), p = d._photo || {};
+    // D102 (correction 7) : année close figée : ses échéances sont passées ; celles de l'année en cours sont dans son agenda
+    if (p.close || d.annee_close) {
+      const cour = (tab(d._annees).find((x) => x && !x.close) || {}).an;
+      return `<div class="card pad"><span class="tagg">Année ${ui.esc(p.an || d.annee || '')} close</span><div class="s" style="margin-top:6px">Toutes ses déclarations sont faites : plus d’échéance pour cette année.</div>${cour ? `<div class="s" style="margin-top:8px"><span class="pill" data-an="${ui.esc(cour)}">Voir l’agenda ${ui.esc(cour)}</span></div>` : ''}</div>`;
+    }
     // Retard d'un papier : par rapport au dernier calcul lu dans d (état figé à cette date) ; calendrier et rendez-vous : aujourd'hui.
     const calcul = String(d.calcule_le || (d.controle && d.controle.le) || '').slice(0, 10);
     const auj = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 10);

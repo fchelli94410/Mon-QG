@@ -5,7 +5,8 @@
 //      lignes de relevé, comptées au 3) + relevés de banque manquants (banque.comptesManquants : un relevé par compte et par mois ;
 //      mois de banque.moisManquants sans compte nommé : un par mois) + relevés mal lus (banque.nonLus) ;
 //   2. doublons à trancher = d.doublons au statut « doublon possible » ;
-//   3. dépenses sans papier = débits du relevé à justifier (banque.aJustifier, sinon manquants[].debits, sinon banque.enRetard).
+//   3. dépenses sans papier = débits du relevé à justifier (banque.aJustifier, sinon banque.aJustifierListe (D102), sinon
+//      manquants[].debits, sinon banque.enRetard).
 // Chaque chiffre compte exactement les lignes de la liste qu'il ouvre. Le reste (ex-onglet Comptes, blocs détaillés) est replié
 // sous « Plus de détails ». Pur et testé (tests/compta-papiers.test.js) : tout vient de d (etat_lmnp ou etat_gestion) ; champ
 // absent → « à vérifier », jamais un 0 inventé. Décisions : routes existantes /api/lmnp-decision et /api/gestion-decision
@@ -61,6 +62,8 @@
    *  null = aucune de ces sources dans d (à vérifier). */
   function aJustifier(d, b) {
     if (Array.isArray(b.aJustifier)) return lignes(b.aJustifier).filter((x) => !x.sens || x.sens === 'debit');
+    // D102 : location meublée, liste complète des débits « à justifier » (banque.aJustifierListe, api/_lmnp.js) ; même nombre partout
+    if (Array.isArray(b.aJustifierListe)) return lignes(b.aJustifierListe).filter((x) => !x.sens || x.sens === 'debit');
     const vus = new Set(), out = [];
     for (const m of liste(d.manquants)) {
       for (const x of lignes(m && m.debits)) {
@@ -296,7 +299,9 @@
     const q = liste(e.questions);
     const lus = e.total != null ? `${ui.esc(e.total)} lues` : 'nombre lu : à vérifier';
     const cl = e.classees != null ? `${ui.esc(e.classees)} classées · ` : '';
-    const det = q.map((x) => `<div class="mt"><div><div class="t">${ui.esc(court(x.libelle))}</div><div class="s">${ui.esc(ui.dateFr(x.date))}${x.compte ? ' · ' + ui.esc(x.compte) : ''}</div></div><div class="amt">+${ui.eur(x.montant)}</div></div>`).join('');
+    const lig = ((x) => `<div class="mt"><div><div class="t">${ui.esc(court(x.libelle))}</div><div class="s">${ui.esc(ui.dateFr(x.date))}${x.compte ? ' · ' + ui.esc(x.compte) : ''}</div></div><div class="amt">+${ui.eur(x.montant)}</div></div>`);
+    // D102 (correction 3) : 5 lignes, le reste replié derrière « Tout voir » (la liste entière faisait une page de 21 000 px)
+    const det = q.slice(0, 5).map(lig).join('') + (q.length > 5 ? `<details class="cf-det pad"><summary class="s" style="color:#2463CF;cursor:pointer">Tout voir (${q.length})</summary>${q.slice(5).map(lig).join('')}</details>` : '');
     return `${ui.H('Entrées d’argent à expliquer', String(q.length))}<div class="card">${ui.row('#F1ECFB', '#6D5BD0', 'mail', `Entrées d’argent : ${lus}`, `${cl}${q.length} à expliquer (dis à Claude ce que c’est)`)}${det}${q.length ? `<div class="mt"><div class="s">somme des ${pl(q.length, 'ligne')} à expliquer</div><div class="amt">+${ui.eur(somme(q))}</div></div>` : ''}</div>`;
   }
 
@@ -388,8 +393,17 @@
 
     // Recherche : ouvre la page des pièces.
     const exemple = ent.id === 'lmnp' ? 'marchand, mois, bien…' : ent.id === 'perso' ? 'impôt, banque, année…' : 'fournisseur, mois…';
-    h += `<a href="/pieces${ent && ent.id ? `?domaine=${encodeURIComponent(ent.id)}` : ''}" class="search" style="text-decoration:none">${ui.ic('search', 18)}Chercher : ${exemple}</a>`;
+    h += `<a href="/pieces${ent && ent.id ? `?domaine=${encodeURIComponent(ent.id)}` : ''}" class="search" target="_blank" rel="noopener" style="text-decoration:none">${ui.ic('search', 18)}Chercher : ${exemple}</a>`;
 
+    // D102 (correction 7) : année close figée : ni Scanner ni Déposer, ni chiffres « à faire » ; les nombres lus de l'année à la place
+    const L0 = listes(ent, d);
+    if (L0.close || (d && d.annee_close)) {
+      const t = d.total && typeof d.total === 'object' ? d.total : {};
+      const st = [[t.ok, 'papiers reçus', C.vert[1]], [t.a_verifier, 'reçus à vérifier', C.ambre[1]], [t.introuvable, 'introuvables, plus demandés', C.gris[1]]].filter(([n]) => typeof n === 'number');
+      h += `<div class="card pad" style="margin-top:12px"><span class="tagg">Année ${esc(anneeDe(d) || '')} close</span><div class="s" style="margin-top:6px">Papiers remis au cabinet : plus rien à déposer ni à trancher ici.</div></div>`;
+      if (st.length) h += ui.stat(st);
+      return h + plusDeDetails(ent, d, ui, L0);
+    }
     // Scanner / Déposer.
     if (ent.id === 'lmnp') {
       h += `<div class="big3" style="margin-top:12px"><div class="bt" data-action="scanner"><i style="background:#1A1C21;color:#fff">${ui.ic('cam', 20)}</i>Scanner</div><div class="bt" data-action="deposer"><i style="background:${C.bleu[0]};color:${C.bleu[1]}">${ui.ic('up', 20)}</i>Déposer</div></div>`;
@@ -413,7 +427,7 @@
     // M8 (relecture du 09/12) : les entrées d'argent à expliquer (envoyées ici par l'Agenda) sont dites, avec la façon d'y répondre
     const nq = liste(((d.banque && d.banque.entrees) || {}).questions).length;
     // C2 (lot D66) : une puce par point, 10 mots au plus, l'action à faire
-    h += `<div class="note" style="padding:6px 4px 0">${ui.puces(['Touche un chiffre pour voir sa liste.', nq ? { texte: `${nq > 1 ? `${nq} entrées d’argent` : '1 entrée d’argent'} à expliquer : dis-le à Claude`, detail: 'liste dans « Plus de détails »' } : 'Rien d’autre à faire ici.'], 'gris')}</div>`;
+    h += `<div class="note" style="padding:6px 4px 0">${ui.puces(['Clique sur un chiffre pour voir sa liste.', nq ? { texte: `${nq > 1 ? `${nq} entrées d’argent` : '1 entrée d’argent'} à expliquer : dis-le à Claude`, detail: 'liste dans « Plus de détails »' } : 'Rien d’autre à faire ici.'], 'gris')}</div>`;
 
     const titres = { manquants: 'Papiers manquants', doublons: 'Doublons à trancher', depenses: 'Dépenses sans papier' };
     const corps = { manquants: () => vueManquants(L, d, ui), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };

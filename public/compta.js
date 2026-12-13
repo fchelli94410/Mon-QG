@@ -5,7 +5,8 @@
 (function (racine) {
   const ui = racine.ComptaUI;
   const VUES = ['accueil', 'bilan', 'papiers', 'agenda', 'comptable']; // D60 (Franck, 09/12) : onglet Comptes retiré (son contenu utile est dans Papiers), Résultats en 2e
-  const SOUS = ['Année ', 'Résultats ', 'Papiers ', 'À faire et échéances', 'Bilan comptable '];
+  // D102 (audit de forme du 13/12, correction 10) : sous le nom de l'entité, l'année seule (le titre de l'onglet est dans l'en-tête de page)
+  const TITRES = ['', 'Résultats', 'Papiers', 'Agenda', 'Bilan comptable'];
   const COULEURS = ['#2463CF', '#6D5BD0', '#C2410C', '#2E9E62', '#0F766E', '#9A6212'];
   // Onglet de l'adresse (?o=) : numéro 0 à 4, ou nom (anciens favoris et liens : accueil, resultats, papiers, agenda, comptable).
   const NOMS_ONGLETS = ['accueil', 'resultats', 'papiers', 'agenda', 'comptable'];
@@ -17,8 +18,11 @@
     const i = Math.max(0, entites.findIndex((e) => e.id === ent));
     const e = entites[i] || { id: ent, nom: ent };
     const coul = COULEURS[i % COULEURS.length];
-    const sous = onglet === 3 ? SOUS[3] : SOUS[onglet] + an + (onglet === 0 ? ' ▾' : '');
-    const haut = `<div class="top"><div class="sel" data-action="menu"><span class="av" style="background:${coul}${initiales(e.nom).length > 2 ? ';font-size:11px' : ''}">${ui.esc(initiales(e.nom))}</span><span class="nm">${ui.esc(e.nom)}<small>${ui.esc(sous)}</small></span>${ui.ic('down', 11, 2.8)}</div><a class="ico" href="/" aria-label="Accueil Mon QG" title="Accueil Mon QG">${ui.GEAR}</a></div>`;
+    const sous = `Année ${an} ▾`;
+    const haut = `<div class="top"><div class="sel" data-action="menu"><span class="av" style="background:${coul}${initiales(e.nom).length > 2 ? ';font-size:11px' : ''}">${ui.esc(initiales(e.nom))}</span><span class="nm">${ui.esc(e.nom)}<small>${ui.esc(sous)}</small></span>${ui.ic('down', 11, 2.8)}</div><a class="ico" href="/" aria-label="Accueil Mon QG" title="Accueil Mon QG">${ui.ic('home', 18)}</a></div>`
+      // D102 (correction 5) : menu ordinateur comme la maquette validée : « Toutes mes entités » en haut, « Réglages » en bas (page des sites
+      // et de la collecte, /sites, en attendant l'onglet Réglages complet)
+      + `<div class="lien-ent" data-action="menu">‹ Toutes mes entités</div><a class="regl" href="/sites">${ui.GEAR}Réglages</a>`;
     const liste = menu ? `<div class="card menu-ent">${entites.map((x, k) => ui.row(COULEURS[k % COULEURS.length] + '1A', COULEURS[k % COULEURS.length], 'home', ui.esc(x.nom), x.id === ent ? 'ouverte' : 'ouvrir', ` data-ent="${ui.esc(x.id)}"`)).join('')}</div>` : '';
     let corps;
     if (!d) corps = '<p class="charge">Lecture des relevés et des papiers…</p>';
@@ -28,10 +32,17 @@
       try { corps = vue ? vue(e, d, ui) : '<p class="charge">Écran en préparation.</p>'; } catch (err) { corps = `<p class="err">Écran indisponible : ${ui.esc(err.message)}</p>`; }
     }
     const quand = d && d.copie && !isNaN(new Date(d.copie).getTime()) ? new Date(d.copie).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(' ', ' à ') : '';
-    const bandeau = quand ? `<p class="copie">Chiffres de la lecture du ${ui.esc(quand)}${d._enCours ? ' · mise à jour en cours…' : d._echec ? ` · mise à jour impossible : ${ui.esc(d._echec)}` : ''}</p>` : '';
+    // D102 (correction 6) : la fraîcheur est dans la pastille « À jour au … » (D100) ; la date de lecture n'est redite qu'en cas d'échec
+    const bandeau = quand && d._echec ? `<p class="copie">Chiffres de la lecture du ${ui.esc(quand)} · mise à jour impossible : ${ui.esc(d._echec)}</p>` : '';
+    // D102 (correction 5) : en-tête de page ordinateur (maquette validée) : titre de l'onglet et année, pastilles d'exercice, et en haut à
+    // droite « Ajouter un justificatif » et « Scanner » (sauf année close : plus rien ne se dépose)
+    const close = !!(d && ((d._photo && d._photo.close) || d.annee_close));
+    const exos = d && racine.ComptaVues && racine.ComptaVues.exercices ? racine.ComptaVues.exercices(d, an, ui) : '';
+    const actions = close ? '' : `<div class="pact"><button type="button" class="pbtn fonce" data-action="deposer">${ui.ic('up', 15)}Ajouter un justificatif</button><button type="button" class="pbtn" data-action="scanner">${ui.ic('cam', 15)}Scanner</button></div>`;
+    const tete = `<div class="ptete"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><h1>${ui.esc(TITRES[onglet] || e.nom)}${TITRES[onglet] ? ' ' + ui.esc(an) : ''}</h1>${exos}</div>${actions}</div>`;
     // D90 : « Haut de page » (NN/g, Back-to-Top : bas à droite, libellé texte, montré seulement en remontant après plusieurs écrans)
     const btnHaut = `<button type="button" class="haut" data-action="haut" aria-label="Revenir en haut de la page" hidden>${ui.ic('up', 14)}Haut de page</button>`;
-    return `<div class="tel">${haut}${liste}<div class="main">${d ? aJour(d._fraicheur, d._ajOuvert, ui) : ''}${bandeau}${corps}</div>${ui.tabs(onglet)}${btnHaut}</div>`;
+    return `<div class="tel">${haut}${liste}<div class="main">${d ? aJour(d._fraicheur, d._ajOuvert, ui) : ''}${tete}${bandeau}${corps}</div>${ui.tabs(onglet)}${btnHaut}</div>`;
   }
 
   /** D100 : pastille « À jour au … · N retards ▾ » et son panneau (maquette validée par Franck le 13/12). f = réponse de vue=fraicheur. */
@@ -163,7 +174,8 @@
     const lp = t.closest('a[href="/pieces"]'); // lien sans entité (ancien) : complété au clic
     if (lp) { ev.preventDefault(); location.href = `/pieces?domaine=${encodeURIComponent(ent)}`; return; }
     const li = t.closest('[data-lien]'); // D56 : ligne qui ouvre une page existante de Mon QG (même site seulement)
-    if (li) { const h = li.getAttribute('data-lien') || ''; if (/^\/[^/\\]/.test(h)) location.href = h; return; }
+    // D102 (correction 8) : une ancienne page de Mon QG s'ouvre dans un nouvel onglet : on ne quitte pas la page Compta
+    if (li) { const h = li.getAttribute('data-lien') || ''; if (/^\/[^/\\]/.test(h)) window.open(h, '_blank', 'noopener'); return; }
     const o = t.closest('[data-onglet]'), m = t.closest('[data-action="menu"]'), x = t.closest('[data-ent]'), a = t.closest('[data-action]');
     if (o) {
       const n = Number(o.getAttribute('data-onglet'));

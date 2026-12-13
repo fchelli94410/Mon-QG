@@ -17,7 +17,7 @@
   const TABS = [['home', 'Accueil'], ['chart', 'Résultats'], ['doc', 'Papiers'], ['cal', 'Agenda'], ['box', 'Bilan comptable']]; // D60 : Comptes retiré, Résultats en 2e (Franck, 09/12)
   const tabs = (on) => '<div class="tabs">' + TABS.map(([k, t], i) => `<div class="${i === on ? 'on' : ''}" data-onglet="${i}">${ic(k, 22, 1.8)}${t}</div>`).join('') + '</div>';
   const stat = (a) => `<div class="card"><div class="stat5" style="grid-template-columns:repeat(${a.length},1fr)">` + a.map(([n, l, c]) => `<div><b style="color:${c}">${esc(n)}</b><span>${esc(l)}</span></div>`).join('') + '</div></div>';
-  const pills = () => `<div class="pills" style="margin-top:16px"><span class="pill dark" data-action="deposer">${ic('up', 14)}Ajouter un justificatif</span><span class="pill" data-action="scanner">${ic('cam', 14)}Scanner</span></div>`;
+  const pills = () => `<div class="pills pills-bas" style="margin-top:16px"><span class="pill dark" data-action="deposer">${ic('up', 14)}Ajouter un justificatif</span><span class="pill" data-action="scanner">${ic('cam', 14)}Scanner</span></div>`;
   // ——— Messages (règle C2 de Franck, 09/12/2026, lot D66) : une puce par point, 10 mots au plus, l'action à faire ;
   // numéros, fichiers, sources dans un détail replié ; mois qui se suivent regroupés (« février à novembre »).
   // Utilisé par l'écran ET par le serveur (api/_compta_cashflow.js l'importe) : une seule façon d'écrire les mois.
