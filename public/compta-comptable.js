@@ -65,7 +65,7 @@
     h += loyers(b.loyers, ui);
     // Amortissements par appartement (état 39 C, registre 39 C, cumul d'ouverture)
     const a = b.amortissements;
-    h += `<div id="bc-amort"></div>` + ui.H('Amortissements par appartement', 'ils ne peuvent jamais créer de déficit');
+    h += `<div id="bc-amort"></div>` + ui.H('Amortissements par appartement', ''); // D108 (L8) : la règle passe dans « Comment c’est calculé » du bloc
     if (!a) h += '<div class="card pad"><div class="s">À vérifier : état 39 C non lu (registre illisible ou absent).</div></div>';
     else {
       const avant = a.ouverture ? `Amorti au ${ui.esc(ui.dateFr(a.ouverture))}` : null;
@@ -78,13 +78,14 @@
         + `<tr class="bc-tot"><td>Total</td>` + (avant ? '<td></td>' : '') + `<td>${cel(ui, a.total.dotation)}</td><td>${cel(ui, a.total.deduite)}</td><td>${cel(ui, a.total.reportDebut)}</td><td>${cel(ui, a.total.reportFin)}</td>${avecCumul ? '<td></td>' : ''}</tr></tbody></table>`
         // D102 (chiffre « à vérifier » de l'audit) : année signée, total reporté LU dans la liasse du cabinet et écart avec le registre (serveur)
         + (a.cabinet ? `<div class="s bc-pad">Liasse du cabinet : ${cel(ui, a.cabinet.reportFin)} reportés à la fin de l’année${typeof a.cabinet.ecart !== 'number' ? ' ; écart avec le registre : à vérifier (total du registre non lu)' : a.cabinet.ecart ? ` ; le registre en compte ${cel(ui, Math.abs(a.cabinet.ecart))} de ${a.cabinet.ecart > 0 ? 'plus' : 'moins'} (détail : comparaison avec le cabinet, en bas de page) ; la liasse déposée fait foi` : ' : égal au registre'}.</div>` : '')
-        + `<div class="s bc-pad">Reste à amortir au 31/12 : ${cel(ui, a.resteAAmortir)} ; par appartement : voir le plan ci-dessous.${a.prorata ? ' Répartition par appartement des reports : au prorata des dotations, à confirmer.' : ''}${avecCumul ? '' : ' Cumul déduit par appartement : pas encore disponible.'}</div></div>`;
+        + `<div class="s bc-pad">Reste à amortir au 31/12 : ${cel(ui, a.resteAAmortir)} ; par appartement : voir le plan ci-dessous.${a.prorata ? ' Répartition par appartement des reports : au prorata des dotations, à confirmer.' : ''}${avecCumul ? '' : ' Cumul déduit par appartement : pas encore disponible.'}</div>`
+        + `<details class="bc-plus bc-pad"><summary>${CALC}</summary><div class="bc-src">Les amortissements ne peuvent jamais créer de déficit : la part non déduite est reportée sur les années suivantes.</div></details></div>`;
     }
     // D97 (point 6) : plan d'amortissement par appartement, en PDF (tableau du cabinet, puis linéaire jusqu'à la fin)
     const PL = b.plans;
     h += ui.H('Plan d’amortissement par appartement', PL && PL.au ? 'tableau du cabinet au ' + ui.dateFr(PL.au) : '');
     if (!PL || !PL.lignes.length) h += '<div class="card pad"><div class="s">À vérifier : tableau des amortissements du cabinet absent ou illisible dans les réglages.</div></div>';
-    else h += '<div class="card bc-tab"><table><thead><tr><th>Appartement</th><th>Terrain (non amorti)</th><th>À amortir</th><th>Amorti au ' + ui.esc(ui.dateFr(PL.au)) + '</th><th>Reste au ' + ui.esc(ui.dateFr(PL.au)) + '</th><th>Fin du mobilier (calculée)</th><th>Fin (calculée)</th><th>PDF</th></tr></thead><tbody>'
+    else h += '<div class="card bc-tab"><table><thead><tr><th>Appartement</th><th>Terrain (non amorti)</th><th>À amortir</th><th>Amorti au ' + ui.esc(ui.dateFr(PL.au)) + '</th><th>Reste au ' + ui.esc(ui.dateFr(PL.au)) + '</th><th>Dernière année du mobilier</th><th>Dernière année</th><th>PDF</th></tr></thead><tbody>'
       + PL.lignes.map((l) => `<tr><td>${ui.esc(l.nom)}</td><td>${cel(ui, l.terrain)}</td><td>${cel(ui, l.valeur)}</td><td>${cel(ui, l.cumul)}</td><td>${cel(ui, l.vnc)}</td><td>${l.finMobilier || '—'}</td><td>${l.fin || '<span class="bc-av">à vérifier</span>'}</td>`
         + `<td><a class="bc-nt" href="${ui.esc(l.lien)}" download>Télécharger</a></td></tr>`).join('') // D106 (B11) : même bouton « Télécharger » que les pièces de l'année
       + `</tbody></table><div class="s bc-pad">Amorti et reste : lus sur le tableau du cabinet. Achats plus récents : pas encore dedans.${PL.erreurs.length ? ' À vérifier : ' + ui.esc(PL.erreurs.join(' ; ')) + '.' : ''}</div>`
@@ -297,11 +298,14 @@
       // C2 : 10 mots au plus ; sinon l'essentiel (à expliquer) visible, le compte complet replié
       puces.push(ui.mots(t) <= 10 ? t : { texte: `${NOMS[k]} : ${r.aExpliquer ? `${r.aExpliquer} à expliquer` : 'aucun écart à expliquer'}`, detail: parts.join(', ') + (r.nonCompares ? ' (non comparés : comptes non tenus par le registre)' : '') });
     }
-    if (c.fec && !c.fec.conforme) puces.push('Fichier des écritures : SIREN à ajouter dans les réglages');
+    // D108 (L7) : les 2 lignes qui demandent un geste ont leur bouton (hors puces, qui restent à 10 mots au plus) : réglages (même lien
+    // que « Réglages » du menu, public/compta.js) et dépôt (même action que « Ajouter un papier » en haut de page)
+    const gestes = [];
+    if (c.fec && !c.fec.conforme) gestes.push(['Fichier des écritures : ajoute ton numéro SIREN (identifiant de l’activité) dans les réglages', '<a class="pill bc-bt" href="/sites">Réglages</a>']);
     // D103 (note de forme) : tous sans document du cabinet = une seule phrase
     const sans = puces.filter((x) => typeof x === 'string' && / : pas de document du cabinet$/.test(x));
-    if (sans.length >= 2 && sans.length === Object.keys(cp).filter((k) => cp[k]).length) { const autres = puces.filter((x) => !sans.includes(x)); puces.length = 0; puces.push('Aucun document du cabinet pour cette année : comparaison quand il les remettra', ...autres); }
-    h += '<div class="card pad">' + ui.puces(puces);
+    if (sans.length >= 2 && sans.length === Object.keys(cp).filter((k) => cp[k]).length) { const autres = puces.filter((x) => !sans.includes(x)); puces.length = 0; puces.push(...autres); gestes.unshift(['Aucun document du cabinet pour cette année : comparaison quand il les remettra', `<button type="button" class="pill bc-bt" data-action="deposer">${ui.ic('up', 14)}Déposer un document</button>`]); }
+    h += '<div class="card pad">' + ui.puces(puces) + gestes.map(([t, b]) => `<div class="bc-geste"><span class="s">${ui.esc(t)}</span>${b}</div>`).join('');
     const det = [];
     for (const k of ['fec', 'grandlivre', 'liasse', 'd2042']) {
       const x = cp[k]; if (!x || x.sansDocument) continue;

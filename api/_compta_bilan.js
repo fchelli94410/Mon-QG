@@ -80,10 +80,10 @@ function etapesDefinitives(an, close, def, c2042) {
     etape('papiers', 'Papiers complets', ETATS.fait, `Année close : papiers remis au cabinet, plus rien à demander.`, `réglages : année ${an} close`),
     etape('ecritures', 'Registre des recettes et dépenses', ETATS.fait, 'Tenues par le cabinet ; la liasse corrigée fait foi.', src),
     etape('amortissements', 'Amortissements', ETATS.fait, 'Dotations et amortissements reportés : ceux de la liasse corrigée (état de suivi 39 C).', src),
-    etape('liasse', 'Liasse 2031 / 2033', ETATS.fait, 'Liasse corrigée déposée par le cabinet.', src),
+    etape('liasse', 'Déclaration des comptes (liasse 2031 / 2033)', ETATS.fait, 'Liasse corrigée déposée par le cabinet.', src),
     // Relecture (G2) : sans déclaration des revenus lue, 2042 C PRO et dépôt restent « à vérifier » (jamais un faux « fait »)
-    decl ? etape('2042cpro', '2042 C PRO', ETATS.fait, `Déclarée${cor ? ', puis corrigée (déclaration corrective)' : ''}.`, src2042)
-      : etape('2042cpro', '2042 C PRO', ETATS.aVerifier, 'Déclaration des revenus de l’année non lue.', 'cases de la déclaration des revenus'),
+    decl ? etape('2042cpro', 'Report sur ta déclaration de revenus (2042 C PRO)', ETATS.fait, `Déclarée${cor ? ', puis corrigée (déclaration corrective)' : ''}.`, src2042)
+      : etape('2042cpro', 'Report sur ta déclaration de revenus (2042 C PRO)', ETATS.aVerifier, 'Déclaration des revenus de l’année non lue.', 'cases de la déclaration des revenus'),
     decl ? etape('depot', 'Dépôt', ETATS.fait, 'Liasse corrigée établie par le cabinet ; déclaration des revenus déposée.', `${src} ; ${src2042}`)
       : etape('depot', 'Dépôt', ETATS.aVerifier, 'Déclaration des revenus de l’année non lue.', src)
   ];
@@ -158,22 +158,22 @@ export function etapesBilan({ an, auj, close = null, definitif = null, papiers =
     const src = 'liasse 2031 / 2033 calculée par Mon QG et feuille de contrôle « Je signe »';
     const rouges = liasse ? (liasse.controles || []).filter((c) => !c.ok).map((c) => c.libelle) : [];
     const f = ch && ch.feuille;
-    if (amont) e4 = etape('liasse', 'Liasse 2031 / 2033', amont, 'Dépend des écritures (étape 2).', src);
-    else if (!liasse) e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.bloque, 'Liasse non générée : registre illisible.', src);
-    else if (rouges.length) e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.bloque, `${pluriel(rouges.length, 'contrôle')} rouge${rouges.length > 1 ? 's' : ''} : ${rouges.slice(0, 2).join(' ; ')}`, src);
+    if (amont) e4 = etape('liasse', 'Déclaration des comptes (liasse 2031 / 2033)', amont, 'Dépend des écritures (étape 2).', src);
+    else if (!liasse) e4 = etape('liasse', 'Déclaration des comptes (liasse 2031 / 2033)', ETATS.bloque, 'Liasse non générée : registre illisible.', src);
+    else if (rouges.length) e4 = etape('liasse', 'Déclaration des comptes (liasse 2031 / 2033)', ETATS.bloque, `${pluriel(rouges.length, 'contrôle')} rouge${rouges.length > 1 ? 's' : ''} : ${rouges.slice(0, 2).join(' ; ')}`, src);
     // D103 (note de forme du 13/12) : raison dite en mots simples ; le texte du contrôle reste dans la source repliée
     else if (f && f.signable === false) {
       const R = (f.raisons || []).map((r) => String(r).replace(/^contrôle rouge : /, ''));
       // D106 (B4) : le statut à confirmer dit en mots de tous les jours
       const LMP = 'le cabinet doit confirmer si tu es loueur professionnel ou non';
       const simple = [...new Set(R.map((r) => (/LMP impossible à exclure/.test(r) ? LMP : r)))].slice(0, 2);
-      e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.bloque, simple.length === 1 && simple[0] === LMP ? `Bloqué : ${LMP}.` : `Feuille de contrôle pas encore signable : ${simple.join(' ; ')}.`, `${src} ; détail : ${R.join(' ; ')}`);
+      e4 = etape('liasse', 'Déclaration des comptes (liasse 2031 / 2033)', ETATS.bloque, simple.length === 1 && simple[0] === LMP ? `Bloqué : ${LMP}.` : `Feuille de contrôle pas encore signable : ${simple.join(' ; ')}.`, `${src} ; détail : ${R.join(' ; ')}`);
     }
-    else if (signature === 'signée') e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.fait, 'Contrôles verts, feuille de contrôle signée.', src);
-    else if (close && !signature) e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.aVerifier, 'Année close : la liasse déposée fait foi ; aucune signature dans Mon QG pour cette année.', src);
-    else if (signature === null || signature === undefined) e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.aVerifier, 'État de la signature non lu.', src);
-    else if (enCours) e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.aFaire, `Contrôles verts à ce jour ; à relire et signer après le 31/12/${an}.`, src);
-    else e4 = etape('liasse', 'Liasse 2031 / 2033', ETATS.aFaire, signature === 'à resigner' ? 'Un chiffre a changé depuis la signature : relire et signer à nouveau.' : 'Contrôles verts : relire la feuille de contrôle et signer.', src);
+    else if (signature === 'signée') e4 = etape('liasse', 'Déclaration des comptes (liasse 2031 / 2033)', ETATS.fait, 'Contrôles verts, feuille de contrôle signée.', src);
+    else if (close && !signature) e4 = etape('liasse', 'Déclaration des comptes (liasse 2031 / 2033)', ETATS.aVerifier, 'Année close : la liasse déposée fait foi ; aucune signature dans Mon QG pour cette année.', src);
+    else if (signature === null || signature === undefined) e4 = etape('liasse', 'Déclaration des comptes (liasse 2031 / 2033)', ETATS.aVerifier, 'État de la signature non lu.', src);
+    else if (enCours) e4 = etape('liasse', 'Déclaration des comptes (liasse 2031 / 2033)', ETATS.aFaire, `Contrôles verts à ce jour ; à relire et signer après le 31/12/${an}.`, src);
+    else e4 = etape('liasse', 'Déclaration des comptes (liasse 2031 / 2033)', ETATS.aFaire, signature === 'à resigner' ? 'Un chiffre a changé depuis la signature : relire et signer à nouveau.' : 'Contrôles verts : relire la feuille de contrôle et signer.', src);
   }
   out.push(e4);
   // 5. 2042 C PRO : résultat de la liasse (ligne 7 de la 2031) à reporter en 5NA / 5NY ; déclarée = cases relues dans la déclaration
@@ -181,19 +181,19 @@ export function etapesBilan({ an, auj, close = null, definitif = null, papiers =
   {
     const src = `liasse (2031 ligne 7, cases 5NA / 5NY)${c2042 ? ` ; cases déclarées : ${c2042.source || 'déclaration des revenus'}` : ' ; déclaration des revenus pas encore relue'}`;
     const d = liasse && liasse.d2042;
-    if (amont) e5 = etape('2042cpro', '2042 C PRO', amont, 'Dépend des écritures (étape 2).', src);
-    else if (!d) e5 = etape('2042cpro', '2042 C PRO', ETATS.bloque, 'Cases non calculées : liasse absente.', src);
+    if (amont) e5 = etape('2042cpro', 'Report sur ta déclaration de revenus (2042 C PRO)', amont, 'Dépend des écritures (étape 2).', src);
+    else if (!d) e5 = etape('2042cpro', 'Report sur ta déclaration de revenus (2042 C PRO)', ETATS.bloque, 'Cases non calculées : liasse absente.', src);
     else {
       const aReporter = `bénéfice ${euros(d['5NA'] || 0)} (case 5NA), déficit ${euros(d['5NY'] || 0)} (case 5NY)`; // D103 : en mots, la case entre parenthèses
       const cases = c2042 ? casesEnVigueur(c2042) : null;
       const declare = cases && ('5NA' in cases || '5NY' in cases);
       if (declare) {
         const c = controle2042CPro(liasse.d2031, cases);
-        e5 = c.ok ? etape('2042cpro', '2042 C PRO', ETATS.fait, `Déclarée et égale à la liasse (${aReporter}).`, src)
-          : etape('2042cpro', '2042 C PRO', ETATS.bloque, `Écart : ${c.nom}. Correction par une déclaration rectificative.`, src);
+        e5 = c.ok ? etape('2042cpro', 'Report sur ta déclaration de revenus (2042 C PRO)', ETATS.fait, `Déclarée et égale à la liasse (${aReporter}).`, src)
+          : etape('2042cpro', 'Report sur ta déclaration de revenus (2042 C PRO)', ETATS.bloque, `Écart : ${c.nom}. Correction par une déclaration rectificative.`, src);
       // D106 (B4) : sans les numéros de cases (ils restent dans la feuille de contrôle)
-      } else if (e4.etat === ETATS.bloque) e5 = etape('2042cpro', '2042 C PRO', ETATS.bloque, `En attente de la liasse (étape 4). À ce jour : bénéfice ${euros(d['5NA'] || 0)}, déficit ${euros(d['5NY'] || 0)}.`, src);
-      else e5 = etape('2042cpro', '2042 C PRO', ETATS.aFaire, `À reporter sur la déclaration des revenus : ${aReporter}.`, src);
+      } else if (e4.etat === ETATS.bloque) e5 = etape('2042cpro', 'Report sur ta déclaration de revenus (2042 C PRO)', ETATS.bloque, `En attente de la liasse (étape 4). À ce jour : bénéfice ${euros(d['5NA'] || 0)}, déficit ${euros(d['5NY'] || 0)}.`, src);
+      else e5 = etape('2042cpro', 'Report sur ta déclaration de revenus (2042 C PRO)', ETATS.aFaire, `À reporter sur la déclaration des revenus : ${aReporter}.`, src);
     }
   }
   out.push(e5);
@@ -342,7 +342,7 @@ export function documentsBilan(an, { close = null, signee = false, definitif = f
   // D107 (K1) : titres et sous-titres en mots simples (bloc « Documents de l'année ») ; id = la ligne où l'écran joint la pièce téléchargeable
   // de même nature (api/_lmnp_pieces.js : liasse, amortissements, 2042) ; numéro de formulaire gardé seulement s'il est le nom officiel
   const docs = [
-    { id: 'papiers', etape: 'papiers', titre: 'Papiers de l’année', detail: 'Ce qui manque, à vérifier, à classer', lien: '/lmnp', modifier: 'Ajouter le papier (bouton « Ajouter un papier ») ou le ranger dans son dossier ; le classer : onglet Papiers' },
+    // D108 (L9) : plus de ligne « Papiers de l'année » : c'est l'onglet Papiers (menu et étape 1 du parcours, bouton « Aller aux papiers »)
     { id: 'registre', etape: 'ecritures', titre: 'Registre des recettes et dépenses', detail: 'Loyers, dépenses, achats à amortir', lien: '/lmnp?o=chiffres', modifier: `Registre OneDrive${registre ? ` « ${registre.split('/').pop()} »` : ''} (onglets Recettes, Charges), ou le demander à Claude` },
     { id: 'amortissements', etape: 'amortissements', titre: 'Amortissements par appartement', detail: 'Part déduite chaque année et part reportée', lien: '/lmnp?o=declaration', modifier: 'Onglets Amortissements, Immobilisations et Reports du registre, ou le demander à Claude ; répartition par appartement : à décider avec Claude' },
     { id: 'liasse', etape: 'liasse', titre: 'Liasse fiscale (2031 et 2033)', detail: 'Préparée par l’appli à partir du registre', lien: '/lmnp?o=declaration', modifier: 'Jamais à la main : corriger le registre (étapes 2 et 3), la liasse se régénère ; bilan 2033-A : onglet « Bilan N » du registre' },

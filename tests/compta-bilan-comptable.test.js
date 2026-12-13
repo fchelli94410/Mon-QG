@@ -28,7 +28,7 @@ const par = (l, id) => l.find((e) => e.id === id);
 test('six étapes dans l’ordre, chacune avec un état et sa source', () => {
   const l = etapesBilan({ an: AN, auj: APRES, papiers: papiersOk, ch: chOk(), signature: 'signée', c2042: { source: 'déclaration.pdf', cases: { '5NA': 1234 } }, preuve: { depot: `${AN + 1}-05-02` }, archives: { declarations: ['Impôts/Revenus 2040/Déclaration revenus 2040.pdf'] } });
   assert.deepEqual(l.map((e) => e.id), ['papiers', 'ecritures', 'amortissements', 'liasse', '2042cpro', 'depot']);
-  assert.deepEqual(l.map((e) => e.titre), ['Papiers complets', 'Registre des recettes et dépenses', 'Amortissements', 'Liasse 2031 / 2033', '2042 C PRO', 'Dépôt']);
+  assert.deepEqual(l.map((e) => e.titre), ['Papiers complets', 'Registre des recettes et dépenses', 'Amortissements', 'Déclaration des comptes (liasse 2031 / 2033)', 'Report sur ta déclaration de revenus (2042 C PRO)', 'Dépôt']);
   assert.ok(l.every((e) => e.etat === ETATS.fait && e.source.length > 10), JSON.stringify(l.map((e) => [e.id, e.etat, e.detail])));
 });
 
@@ -130,7 +130,8 @@ test('écran : étapes, tableau des amortissements, écart des loyers en rouge, 
   assert.match(h, /pas encore signée dans Mon QG/); assert.doesNotMatch(h, /Modification par rectification/);
   assert.match(h, /Amortissements par appartement/); assert.match(h, /pas encore disponible/); // D106 (B7)
   assert.match(h, /class="bc-rouge">50,00 €/);
-  assert.match(h, /data-lien="\/lmnp\?o=declaration"/); assert.match(h, /<summary>Sources<\/summary><div class="bc-src">Papiers de l’année : /);
+  assert.match(h, /data-lien="\/lmnp\?o=declaration"/); assert.match(h, /<summary>Sources<\/summary><div class="bc-src">Registre des recettes et dépenses : /);
+  assert.doesNotMatch(h, /<div class="t">Papiers de l’année<\/div>/, 'D108 (L9) : l’onglet Papiers suffit'); assert.match(h, /data-onglet="2">Aller aux papiers/);
   // D106 (B1) puis D107 (K1, K2) : ordre de la page : parcours, documents de l'année (une seule fois, préparer et éditer + pièces),
   // vérifications, amortissements, simulations
   assert.equal((h.match(/Documents de l’année/g) || []).length, 1); assert.doesNotMatch(h, /Préparer et éditer|Pièces de l’année|nouvel onglet/);
@@ -295,4 +296,26 @@ test('D106 : statut LMP dit en mots simples, 2042 sans numéros de case quand bl
   const r = vue({ id: 'lmnp' }, { annee: AN, _photo: { an: AN, fiscal: { imposable: 0, ardFin: 2382938, deficitsFin: 2193700 } }, _bilan: b }, ui);
   assert.equal((r.match(/Résultat imposable/g) || []).length, 1, 'B12 : le titre seul, plus d’étiquette répétée');
   assert.match(r, /class="cf-2 bc-reports"><div><div class="s">Amortissements reportés sur les années suivantes<\/div><div class="bc-petit">23 829,38 €<\/div><\/div><div><div class="s">Déficits reportés<\/div><div class="bc-petit">21 937,00 €/);
+});
+
+// D108 (6e passage de forme, L6 à L8) : étapes 4 et 5 en mots simples (sigle entre parenthèses) ; comparaison avec le cabinet :
+// SIREN expliqué avec un bouton « Réglages » (même lien que le menu) et « Déposer un document » (même action que « Ajouter un papier »),
+// puces gardées à 10 mots au plus ; amortissements : « Dernière année », la règle du déficit dans « Comment c'est calculé ».
+test('D108 (L6 à L8) : titres des étapes 4 et 5, gestes de la comparaison, en-têtes des plans d’amortissement', () => {
+  const c = { erreurs: [], points: [], fec: { conforme: false }, comparaison: {
+    fec: { sansDocument: true, lignes: [], resume: {} }, liasse: { sansDocument: true, lignes: [], resume: {} }, d2042: { sansDocument: true, lignes: [], resume: {} } } };
+  const h = vue.pieces({ texte: 'définitives', liens: [{ id: 'fec', titre: 'FEC', format: 'x', lien: '/x' }] }, c, ui);
+  assert.match(h, /<div class="bc-geste"><span class="s">Fichier des écritures : ajoute ton numéro SIREN \(identifiant de l’activité\) dans les réglages<\/span><a class="pill bc-bt" href="\/sites">Réglages<\/a><\/div>/);
+  assert.match(h, /<div class="bc-geste"><span class="s">Aucun document du cabinet pour cette année : comparaison quand il les remettra<\/span><button type="button" class="pill bc-bt" data-action="deposer">[\s\S]*?Déposer un document<\/button><\/div>/);
+  const menu = require('node:fs').readFileSync(new URL('../public/compta.js', import.meta.url), 'utf8');
+  assert.match(menu, /<a class="regl" href="\/sites">\$\{ui\.GEAR\}Réglages<\/a>/, 'même lien que « Réglages » du menu');
+  assert.match(menu, /act === 'deposer'/, 'même action que « Ajouter un papier »');
+  for (const li of h.match(/<li>[^<]*/g) || []) assert.ok(ui.mots(li.slice(4)) <= 10, li);
+  const b = { an: AN, etapes: [], amortissements: { ouverture: null, lignes: [{ nom: 'Bien A', dotation: 100, deduite: 100, reportDebut: 0, reportFin: 0 }], total: { dotation: 100, deduite: 100, reportDebut: 0, reportFin: 0 }, resteAAmortir: 1000 },
+    plans: { au: `${AN - 1}-12-31`, lignes: [{ nom: 'Bien A', terrain: 1, valeur: 2, cumul: 3, vnc: 4, finMobilier: AN + 5, fin: AN + 20, lien: '/p.pdf' }], erreurs: [] } };
+  const v = vue({ id: 'lmnp' }, { annee: AN, _bilan: b }, ui);
+  assert.match(v, /<th>Dernière année du mobilier<\/th><th>Dernière année<\/th>/); assert.doesNotMatch(v, /calculée\)/);
+  assert.match(v, /Amortissements par appartement<\/span><small[^>]*><\/small>/, 'plus de phrase en sous-titre');
+  const bloc = v.slice(v.indexOf('Amortissements par appartement'), v.indexOf('Plan d’amortissement par appartement'));
+  assert.match(bloc, /<details class="bc-plus bc-pad"><summary>Comment c’est calculé<\/summary><div class="bc-src">Les amortissements ne peuvent jamais créer de déficit/);
 });

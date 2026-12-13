@@ -167,6 +167,8 @@
     const voir = '<span class="pill" data-onglet="2">Voir dans Papiers</span>';
     if (DEPOSER[x.cle]) return `<span class="pill dark" data-action="deposer">${ui.ic('up', 14)}Déposer</span>${voir}`;
     if (DANS_PAPIERS[x.cle]) return voir;
+    // D108 (L5) : rendez-vous dont le titre parle de banque ou de relevés = « Voir les relevés » (onglet Papiers) ; les autres : aucun bouton
+    if (x.rdv) return /\bbanques?\b|\brelev[ée]s?\b/i.test(String(x.titreBrut || '')) ? '<span class="pill" data-onglet="2">Voir les relevés</span>' : '';
     if (x.cle === 'calendrier' && QF && tab(x.regles).some((r) => r && ((r.faitPar === 'appli') || (r.prepare && r.prepare.faitPar === 'appli')))) return '<span class="pill" data-onglet="4">Voir ce qui est prêt</span>';
     return '';
   }
@@ -181,7 +183,7 @@
     + '.ag2-rb{flex:1;min-width:0}.ag2-r1{display:flex;align-items:flex-start;gap:10px}.ag2-tt{font-size:15px;font-weight:600;line-height:1.3;flex:1}.ag2-dt{font-size:12px;font-weight:600;white-space:nowrap;border-radius:20px;padding:3px 9px}.ag2-dt-r{background:#FDECEA;color:#B3442B}.ag2-dt-a{background:#FFF4E0;color:#9A6212}.ag2-dt-l{background:#EEF0F3;color:#3B3F47}'
     + '.ag2-r2{font-size:13px;color:#4B5563;margin-top:3px;line-height:1.35}.ag2-r3{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ag2-qui{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:20px;padding:3px 9px;background:#EEF0F3;color:#3B3F47}.q-toi{background:#E5E7EB;color:#1F2937}.q-avecToi{background:#EAF1FD;color:#2463CF}.q-appli{background:#F1ECFB;color:#5A48BE}.q-aVerifier{background:#fff;color:#4B5563;box-shadow:inset 0 0 0 1px #C9CDD4}'
     + '.ag2-how{background:#F7F8FA;border-radius:12px;padding:12px 14px;margin-top:12px}.ag2-how p{font-size:13px;font-weight:700;color:#1A1C21;margin:0 0 6px}.ag2-it ul{list-style:none;margin:6px 0 0;padding:0}.ag2-it li{font-size:13px;color:#3B3F47;padding:2px 0 2px 14px;position:relative;line-height:1.4}.ag2-it li:before{content:"";position:absolute;left:2px;top:9px;width:5px;height:5px;border-radius:50%;background:#9CA3AF}'
-    + '.ag2-acts{display:flex;gap:8px;margin-top:12px}.ag2-it details{margin-top:8px}.ag2-it summary{font-size:13px;font-weight:600;color:#4B5563;cursor:pointer}.ag2-it details li{font-size:13px;color:#4B5563}';
+    + '.ag2-acts{display:flex;gap:8px;margin-top:12px}.ag2-it details{margin-top:8px}.ag2-it details li{font-size:13px;color:#4B5563}.ag2-st{font-size:13px;font-weight:700;color:#1A1C21;margin:8px 0 0}';
   function ajouteStyle() {
     if (typeof document === 'undefined' || document.getElementById('ag2-css')) return;
     const s = document.createElement('style'); s.id = 'ag2-css'; s.textContent = CSS; document.head.appendChild(s);
@@ -206,7 +208,7 @@
     const L = datees(d, ui).map((x) => ({ ...x, ref: calcul && !x.cal ? calcul : auj }));
     for (const r of tab(p.rdv)) if (r && r.debut && String(r.debut).slice(0, 10) >= auj) {
       const heure = !r.journee && String(r.debut).length > 10 ? ' à ' + ui.esc(String(r.debut).slice(11, 16)) : '';
-      L.push({ cle: 'rdv', ic: 'cal', rdv: true, date: String(r.debut).slice(0, 10), ref: auj, t: ui.esc(r.titre || 'Rendez-vous'), sous: 'rendez-vous' + heure, regles: [] });
+      L.push({ cle: 'rdv', ic: 'cal', rdv: true, date: String(r.debut).slice(0, 10), ref: auj, t: ui.esc(r.titre || 'Rendez-vous'), titreBrut: String(r.titre || ''), sous: 'rendez-vous' + heure, regles: [] });
     }
     for (const x of L) { x.date = x.date.slice(0, 10); x.retard = /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.date < x.ref ? jour(x.ref) - jour(x.date) : 0; }
     L.sort((a, b) => (b.retard > 0) - (a.retard > 0) || a.date.localeCompare(b.date));
@@ -227,11 +229,13 @@
       const lis = (a) => '<ul>' + a.map((e) => `<li>${e}</li>`).join('') + '</ul>';
       // D106 (G2) : mêmes boutons sur tous les éléments d'un même type (plus seulement le 1er) ; « Comment faire » replié
       const acts = boutons(x, ui, QF);
-      const aide = (acts ? `<div class="ag2-acts">${acts}</div>` : '') + (x.etapes ? `<details class="ag2-aide"><summary>Comment faire</summary>${lis(x.etapes)}</details>` : '');
       const det = [...tab(x.details), x.qui ? (tab(x.regles).some(Boolean) ? `Qui le fait : ${x.qui}` : x.qui) : '', x.source ? `Source : ${x.source}` : ''].filter(Boolean);
+      // D108 (L4) : « Comment faire » et « Sources » dans un seul dépliant « Détails », sous deux petits sous-titres (mêmes textes)
+      const corps = (x.etapes ? `<p class="ag2-st">Comment faire</p>${lis(x.etapes)}` : '') + (det.length ? `<p class="ag2-st">Sources</p>${lis(det)}` : '');
+      const aide = (acts ? `<div class="ag2-acts">${acts}</div>` : '') + (corps ? `<details class="ag2-aide"><summary>Détails</summary>${corps}</details>` : '');
       return `<div class="ag2-it${x.retard ? ' ag2-retard' : proche ? ' ag2-proche' : ''}" data-tache="${x.cle}" data-date="${ui.esc(x.date)}"><span class="ag2-pt"></span><div class="ag2-rb">`
         + `<div class="ag2-r1"><span class="ag2-tt">${x.t}</span>${dt}</div>${sous ? `<div class="ag2-r2">${sous}</div>` : ''}${qui ? `<div class="ag2-r3">${qui}</div>` : ''}`
-        + aide + (det.length ? `<details><summary>Sources</summary>${lis(det)}</details>` : '') + '</div></div>'; // D106 (B10) : « Sources »
+        + aide + '</div></div>';
     };
     // Groupes : En retard, puis un groupe par mois, puis Sans date.
     const G = [];

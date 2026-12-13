@@ -84,13 +84,16 @@ test('C3 puis D107 (K8) : la date sur chaque ligne datée ; plus de pastille « 
   assert.doesNotMatch(h, /ag2-dt-n|<span class="ag2-dt[^"]*">sans date</, 'D107 (K8)');
   assert.match(t, /Sans date 6/);
 });
-test('C3 puis D103 : la 1re tâche a ses boutons ; « Comment faire » replié partout', () => {
+test('C3 puis D103, D108 (L4) : la 1re tâche a ses boutons ; « Comment faire » et « Sources » repliés dans un seul « Détails »', () => {
   const h = agenda({ id: 'lmnp' }, LMNP, ui);
   const premiere = h.slice(h.indexOf('class="ag2-it'), h.indexOf('class="ag2-it', h.indexOf('class="ag2-it') + 5));
-  assert.match(premiere, /<div class="ag2-acts">/); assert.match(premiere, /<details class="ag2-aide"><summary>Comment faire/);
+  assert.match(premiere, /<div class="ag2-acts">/); assert.match(premiere, /<details class="ag2-aide"><summary>Détails<\/summary><p class="ag2-st">Comment faire<\/p><ul>/);
   assert.match(premiere, /data-action="deposer"/);
   assert.equal((h.match(/<div class="ag2-how">/g) || []).length, 0, 'aucune aide dépliée (D103)');
-  assert.ok((h.match(/<details class="ag2-aide"><summary>Comment faire<\/summary>/g) || []).length >= 5, 'aide repliée sur les autres');
+  assert.ok((h.match(/<details class="ag2-aide"><summary>Détails<\/summary><p class="ag2-st">Comment faire<\/p>/g) || []).length >= 5, 'aide repliée sur les autres');
+  // D108 (L4) : un seul dépliant par carte (plus de « Comment faire » ni de « Sources » à part)
+  for (const c of h.split('class="ag2-it').slice(1)) assert.ok((c.match(/<details/g) || []).length <= 1, c.slice(0, 120));
+  assert.doesNotMatch(h, /<summary>(Comment faire|Sources)<\/summary>/);
   assert.doesNotMatch(h, /<details[^>]* open/);
 });
 test('C3 : textes de l’aide en 10 mots au plus (règle C2)', () => {
@@ -134,7 +137,8 @@ test('calendrier et rendez-vous dans la même liste, triés par date ; source re
   assert.deepEqual(o, ['2026-02-08', '2026-12-15', '2027-01-15', '2099-02-01', '2099-05-04']);
   assert.match(t, /RDV comptable 01\/02\/2099 rendez-vous à 10:00/);
   assert.match(t, /Liasse 04\/05\/2099 date estimée, à confirmer/);
-  assert.match(h, /<details><summary>Sources<\/summary>[\s\S]*Source : CGI art\. 175/); // D106 (B10)
+  assert.match(h, /<details class="ag2-aide"><summary>Détails<\/summary><p class="ag2-st">Sources<\/p><ul>[\s\S]*Source : CGI art\. 175/); // D106 (B10), D108 (L4)
+  assert.doesNotMatch(h, /Voir les relevés/, 'D108 (L5) : rendez-vous sans lien avec les banques = aucun bouton');
 });
 test('d vide ou absent : pas d’exception, rien d’inventé', () => {
   for (const d of [{}, null, undefined, { banque: {} }, { banque: { entrees: {} }, manquants: null }]) {
@@ -167,4 +171,14 @@ test('D106 : chaque élément à déposer a « Déposer » et « Voir dans Papie
   assert.ok(aDeposer.length >= 3);
   for (const l of aDeposer) { assert.match(l, /data-action="deposer"/); assert.match(l, /data-onglet="2">Voir dans Papiers/); }
   for (const l of lignes.filter((x) => /data-tache="(entrees|nonlus|verifier|classer)"/.test(x))) assert.match(l, /data-onglet="2">Voir dans Papiers/);
+});
+
+// D108 (L5) : un rendez-vous dont le titre parle de banque ou de relevés a « Voir les relevés » (onglet Papiers, data-onglet comme
+// « Voir dans Papiers ») ; les autres rendez-vous n'ont aucun bouton.
+test('D108 (L5) : rendez-vous banque = « Voir les relevés » vers Papiers ; autre rendez-vous = aucun bouton', () => {
+  const photo = { rdv: [{ titre: 'Banques : point du mois', debut: '2099-02-01T10:00:00' }, { titre: 'Dentiste', debut: '2099-03-01T10:00:00' }] };
+  const h = agenda({ id: 'lmnp' }, { ...LMNP, _photo: photo }, ui);
+  const carte = (t) => h.split('class="ag2-it').find((c) => c.includes(t)) || '';
+  assert.match(carte('Banques : point du mois'), /<span class="pill" data-onglet="2">Voir les relevés<\/span>/);
+  assert.doesNotMatch(carte('Dentiste'), /class="pill/);
 });

@@ -159,7 +159,7 @@ test('perso : dépenses traitées avec la location meublée, relevés manquants 
 test('chelsy : doublon sans clé = réponse dans l’ancienne page, à classer en texte', () => {
   const c = papiers({ id: 'chelsy', nom: 'C' }, CHELSY, ui);
   assert.equal(tuile(c, 'doublons'), '1');
-  assert.match(c, /<div class="s">8 sept\. 2031<\/div><div class="s">ETHICA · 3877,92 €/); // D106 (P2) : date en français, à part
+  assert.match(c, /<div class="s">8 sept\. 2031<\/div><div class="s">ETHICA · 3 877,92 €/); // D106 (P2) : date en français, à part ; D108 (L3) : espace des milliers
   assert.doesNotMatch(listeDe(c, 'doublons'), /data-pap-dec/);
   assert.match(c, /2031-01-12 - Tarification/);
   assert.equal(tuile(c, 'manquants'), '0');
@@ -279,4 +279,19 @@ test('D107 : « Sources », dossier sans « 1 - », référence de facture retir
   assert.match(db, /<div class="s">Appels de fonds · Syndic · 120,00 €/); assert.match(db, />Achat, prêt et gros travaux · Syndic · 120,00 €/);
   assert.match(db, /title="Racine\/Bien A\/3 - Appels de fonds\/[^"]*">ouvrir/, 'chemin complet toujours dans l’infobulle');
   assert.match(db, /<div class="pap-q"><span class="s">Est-ce le même papier \?<\/span><span class="pill" data-pap-dec="doublon"[^>]*>Oui, c’est le même<\/span><span class="pill" data-pap-non="1"[^>]*>Non, 2 papiers différents<\/span><\/div>/);
+});
+
+// D108 (6e passage de forme, L3) : montant d'une paire au format habituel de l'appli (ui.eur, espace des milliers), même valeur lue ;
+// « rien à faire » sous une tuile à 0 = texte simple (pas la couleur des liens).
+test('D108 (L3) : « 9 700,00 € » dans les paires ; « rien à faire » en texte simple', async () => {
+  const x = { id: 'ID8', cle: 'fic|ID8', fichier: 'A.pdf', fournisseur: 'Fourn', montant: '9700,00 €', statut: 'doublon possible', doublon_de: { nom: 'B.pdf' } };
+  const h = papiers({ id: 'lmnp' }, { ...LMNP, doublons: [x] }, ui);
+  const db = listeDe(h, 'doublons');
+  assert.match(db, /Fourn · 9 700,00 €/); assert.doesNotMatch(db, /9700,00/);
+  assert.equal(ui.eur(9700), '9 700,00 €', 'même formateur que le reste de l’appli');
+  const h0 = papiers({ id: 'lmnp' }, { ...LMNP, doublons: [] }, ui);
+  assert.match(h0, /data-pap="doublons"[\s\S]*?<span class="pap-a pap-a0">rien à faire<\/span>/);
+  assert.doesNotMatch(h0, /<span class="pap-a">rien à faire/);
+  const css = (await import('node:fs')).readFileSync(new URL('../public/compta.css', import.meta.url), 'utf8');
+  assert.match(css, /\.pap-a\.pap-a0\{color:#4B5563;font-weight:400\}/);
 });
