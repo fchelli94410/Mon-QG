@@ -7,7 +7,7 @@ body.pc8 {
   --h8-bleu: #0C66E4; --h8-bleu-pale: #E9F2FF; --h8-contour: #388BFF; --h8-vert: #22A06B; --h8-rouge: #AE2E24; --h8-rouge-pale: #FFECEB; --h8-ambre: #7F5F01; --h8-ambre-pale: #FFF7D6;
   --h8-r: 8px; --h8-R: 12px; --h8-ombre: 0 1px 1px rgba(9,30,66,.25), 0 0 1px rgba(9,30,66,.31); --h8-ombre-haute: 0 8px 12px rgba(9,30,66,.15), 0 0 1px rgba(9,30,66,.31);
   --h8-d: 100ms; --h8-bas: 4.5rem;
-  background: var(--h8-creme); color: var(--h8-texte); padding-bottom: var(--h8-bas);
+  background: var(--h8-creme); color: var(--h8-texte); padding: 0 16px var(--h8-bas);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", Ubuntu, "Droid Sans", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased;
 }
 body.pc8 .onglets { display: none; }
