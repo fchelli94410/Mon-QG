@@ -49,7 +49,7 @@ const SIGNAUX = /** @type {Record<string, (d: string) => { titre: string, detail
   'secret-sauvegarde': (d) => ({ titre: `Secret trouvé dans ${d.replace(/[\s;]+$/, '').split(/\s*;\s*/).join(', ') || 'la base'}, à retirer`.slice(0, 120), detail: `Sauvegarde de nuit : ${d}. Le texte a été masqué dans la sauvegarde ; retire-le de la base (un mot de passe va dans un gestionnaire de mots de passe).` }),
   'longues-chaines': (d) => ({ titre: 'Export complet : longues chaînes à vérifier (secret possible)', detail: `Export de nuit : ${d}. Rien n'est bloqué ; regarde si ce sont des secrets (LISEZ-MOI de l'export).` })
 });
-/** @param {{ sujet?: string | null, detail?: string | null }} o @param {{ k?: any, quand?: string }} [deps] */
+/** @param {{ sujet?: string | null, detail?: string | null }} o @param {{ k?: any, quand?: string, noterJournal?: Function }} [deps] */
 export async function signaler({ sujet, detail }, deps = {}) {
   const f = SIGNAUX[String(sujet)];
   if (!f) throw new Error('sujet inconnu : ' + sujet);
@@ -57,11 +57,12 @@ export async function signaler({ sujet, detail }, deps = {}) {
   const t = f(masquerObjet(String(detail || '').slice(0, 160)));
   let k = deps.k;
   if (!k) { const { coeurActif } = await import('./_coeur/robots.js'); if (!coeurActif()) return { ok: false, erreur: 'cœur inactif' }; k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); }
-  // relecture G3 : le secret trouvé reste une tâche visible (source « garde ») ; le journal technique en garde aussi la trace
-  const r = await k.creerTache({ titre: t.titre, detail: t.detail.slice(0, 200), date: quand, source: 'garde', source_id: `signal:${sujet}`, forcer: true });
-  if (r && r.action === 'maj' && r.tache) await k.base.modifier('qg_taches', r.tache.id, { titre: t.titre, detail: t.detail.slice(0, 200), date: quand, statut: 'ouverte' }, r.tache.version);
-  await (await import('./_coeur/technique.js')).noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: `signal:${sujet}`, par: 'garde' }).catch(() => {});
-  return { ok: true, action: r && r.action, ...t };
+  // C110 (13/12, ligne directrice « Franck fait le moins possible ») : plus de tâche dans la liste de l'utilisateur ; le signal va
+  // au journal technique ET au Journal Mon QG (« ⚠ … »), que Claude lit à chaque réveil (mon_journal) et traite lui-même.
+  await (await import('./_coeur/technique.js')).noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: `signal:${sujet}`, par: 'garde' });
+  const noterJournal = deps.noterJournal || (await import('./_coeur/guichetProd.js')).noterJournal;
+  await noterJournal({ type: 'Activité', titre: `⚠ Pour Claude : ${t.titre}`.slice(0, 140), resume: t.detail }).catch(() => {});
+  return { ok: true, action: 'journal', ...t };
 }
 
 // 07/12 (CON2) : tables lues seulement pour l'export complet (pas restaurées par scripts/restaurer-sauvegarde.sh) ;

@@ -9,9 +9,10 @@ export const MAX_LIGNES = 200;
 // Anciennes tâches des robots restées dans la liste avant le 08/12 (source « garde »). Relecture G3 (08/12/2026) : seules les
 // colonnes à ajouter sortent ; la panne d'un robot (alerte:) et le secret trouvé dans la sauvegarde (signal:) restent des
 // tâches visibles tant que l'écran du journal technique (MES4) n'existe pas.
-export const ANCIENNE_TACHE_ROBOT = /^colonne:/;
+// C110 (13/12) : les anciennes tâches « secret trouvé » (signal:) sortent aussi de la liste (au journal technique, faites).
+export const ANCIENNE_TACHE_ROBOT = /^(colonne|signal):/;
 /** LA règle « tâche de robot » (TAC2, C85), seule copie, lue par la liste, l'accueil, les métriques et les mesures : source
- *  « robot », ou ancienne tâche « garde » d'une colonne à ajouter. Pannes (alerte:) et secrets (signal:) restent visibles (G3). */
+ *  « robot », ou ancienne tâche « garde » d'une colonne à ajouter. Pannes (alerte:) restent visibles (G3) ; secrets (signal:) au journal depuis C110. */
 export const tacheDeRobot = (/** @type {any} */ t) => !!t && (t.source === 'robot' || (t.source === 'garde' && ANCIENNE_TACHE_ROBOT.test(String(t.source_id || ''))));
 // M1 : un seul écrivain à la fois sur la clé du journal (lecture puis réécriture de toute la liste)
 const VERROU = 'verrou:' + CLE_JOURNAL_TECHNIQUE;

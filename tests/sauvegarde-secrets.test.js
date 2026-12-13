@@ -30,23 +30,21 @@ test('sauvegarde 1 : mot de passe, digicode, clé AIza masqués dans la page ; c
   assert.equal(casesMasquees({ a: 'x', b: ['digicode 4B7291'] }, masquerObjet({ a: 'x', b: ['digicode 4B7291'] })), 1);
 });
 
-test('sauvegarde 1 : une seule tâche « secret trouvé dans <table>, à retirer », mise à jour (et rouverte) les nuits suivantes', async () => {
-  const taches = new Map();
-  const k = {
-    creerTache: async (d) => { const t = taches.get(d.source_id); if (t) return { action: 'maj', tache: t, raison: 'meme_source' }; const n = { id: 'T' + taches.size, version: 1, statut: 'ouverte', ...d }; taches.set(d.source_id, n); return { action: 'cree', tache: n }; },
-    base: { modifier: async (table, id, patch, version) => { const t = [...taches.values()].find((x) => x.id === id); assert.equal(version, t.version); Object.assign(t, patch, { version: t.version + 1 }); } }
-  };
-  const r1 = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_taches (3) ; ' }, { k, quand: '2026-12-07' });
+test('sauvegarde 1, C110 : secret trouvé = une ligne du journal technique (mise à jour les nuits suivantes) + Journal pour Claude, masquée, aucune tâche', async () => {
+  const lignes = new Map(), journal = [];
+  const k = { creerTache: async () => { throw new Error('plus de tâche (C110)'); }, base: {
+    etat: async (cle) => lignes.get(cle) || null, etatEcrire: async (cle, v) => { lignes.set(cle, v); }, lireEtat: async (cle) => lignes.get(cle) || null,
+    etats: async (p) => Object.fromEntries([...lignes].filter(([c]) => c.startsWith(p)).map(([c, v]) => [c.slice(p.length), v])), un: async () => null, lire: async () => []
+  } };
+  const noterJournal = async (l) => { journal.push(l); };
+  const r1 = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_taches (3) ; ' }, { k, quand: '2026-12-07', noterJournal });
   assert.equal(r1.titre, 'Secret trouvé dans qg_taches (3), à retirer');
-  [...taches.values()][0].statut = 'faite';
-  const r2 = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_etat (1) ; qg_taches (2) ; Le mot de passe Free est Hunter2xyz ; ' }, { k, quand: '2026-12-08' });
-  assert.equal(taches.size, 1, 'une seule tâche');
-  const t = [...taches.values()][0];
-  assert.deepEqual([r2.action, t.statut, t.date], ['maj', 'ouverte', '2026-12-08']);
-  assert.match(t.titre, /^Secret trouvé dans qg_etat \(1\), qg_taches \(2\), /);
-  assert.ok(!t.titre.includes('Hunter2xyz'), 'le titre est masqué aussi');
-  assert.ok(!t.detail.includes('Hunter2xyz'), 'le détail de la tâche est masqué aussi');
-  await assert.rejects(signaler({ sujet: 'autre', detail: '' }, { k }), /sujet inconnu/);
+  const r2 = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_etat (1) ; qg_taches (2) ; Le mot de passe Free est Hunter2xyz ; ' }, { k, quand: '2026-12-08', noterJournal });
+  assert.equal(r2.action, 'journal');
+  assert.match(r2.titre, /^Secret trouvé dans qg_etat \(1\), qg_taches \(2\), /);
+  assert.ok(!JSON.stringify(journal).includes('Hunter2xyz'), 'le Journal est masqué');
+  assert.ok(!JSON.stringify([...lignes.values()]).includes('Hunter2xyz'), 'le journal technique est masqué');
+  await assert.rejects(signaler({ sujet: 'autre', detail: '' }, { k, noterJournal }), /sujet inconnu/);
 });
 
 test('sauvegarde 1 : dernière relecture de tout le dossier (tables, schema.json, fonctions.json, restauration.txt) : un secret = code 1', () => {
@@ -107,8 +105,8 @@ test('sauvegarde 4 : longues chaînes signalées dans le LISEZ-MOI de l’export
   const y = yml();
   assert.match(y, /--sortie export-tmp --signalements signalements\.json/);
   assert.match(y, /--data-urlencode sujet=longues-chaines/);
-  const taches = [];
-  const k = { creerTache: async (x) => { taches.push(x); return { action: 'cree' }; }, base: { modifier: async () => {} } };
-  const t = await signaler({ sujet: 'longues-chaines', detail: '1 longue(s) chaîne(s) : tables/qg_taches.csv : Zq81…' }, { k, quand: '2026-12-07' });
-  assert.deepEqual([taches[0].source_id, t.titre], ['signal:longues-chaines', 'Export complet : longues chaînes à vérifier (secret possible)']);
+  const journal = [], lignes = new Map();
+  const k = { creerTache: async () => { throw new Error('plus de tâche (C110)'); }, base: { etat: async (c) => lignes.get(c) || null, etatEcrire: async (c, v) => { lignes.set(c, v); }, lireEtat: async (c) => lignes.get(c) || null, etats: async (p) => Object.fromEntries([...lignes].filter(([c]) => c.startsWith(p)).map(([c, v]) => [c.slice(p.length), v])), un: async () => null, lire: async () => [] } };
+  const t = await signaler({ sujet: 'longues-chaines', detail: '1 longue(s) chaîne(s) : tables/qg_taches.csv : Zq81…' }, { k, quand: '2026-12-07', noterJournal: async (l) => { journal.push(l); } });
+  assert.deepEqual([t.action, t.titre, journal.length], ['journal', 'Export complet : longues chaînes à vérifier (secret possible)', 1]);
 });

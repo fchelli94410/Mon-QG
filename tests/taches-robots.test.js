@@ -60,20 +60,20 @@ test('Relecture G3 : la panne d’un robot reste une tâche visible dans la jour
   assert.equal((await c.base.lire('qg_taches', { statut: 'ouverte' })).length, 1);
 });
 
-test('Relecture G3 : signaler (secret trouvé dans la sauvegarde) reste une tâche visible ; colonnes à ajouter au journal technique', async () => {
-  const c = neuf();
-  const r = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_taches (1)' }, { k: c, quand: JOUR });
-  assert.equal(r.action, 'cree');
-  const ouv = await c.base.lire('qg_taches', { statut: 'ouverte' });
-  assert.deepEqual(ouv.map((t) => [t.source, t.source_id]), [['garde', 'signal:secret-sauvegarde']]);
-  assert.ok(JSON.stringify(await journee(c)).includes('Secret trouvé'), 'visible dans la journée');
+test('C110 : signaler (secret trouvé) ne crée plus de tâche ; journal technique + Journal Mon QG pour Claude ; colonnes au journal technique', async () => {
+  const c = neuf(), journal = [];
+  const noterJournal = async (l) => { journal.push(l); };
+  const r = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_taches (1)' }, { k: c, quand: JOUR, noterJournal });
+  assert.equal(r.action, 'journal');
+  assert.equal(c.base.tables.qg_taches.length, 0, 'aucune tâche dans la liste');
+  assert.ok(!JSON.stringify(await journee(c)).includes('Secret trouvé'), 'absent de la journée');
   assert.equal((await ouvertesTechniques(c.base))[0].source_id, 'signal:secret-sauvegarde');
-  // nuit suivante : même tâche mise à jour et rouverte, jamais deux
-  await c.terminerTache(ouv[0].id);
-  await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_etat (2)' }, { k: c, quand: JOUR });
-  assert.equal(c.base.tables.qg_taches.length, 1);
-  assert.equal(c.base.tables.qg_taches[0].statut, 'ouverte');
-  assert.match(c.base.tables.qg_taches[0].titre, /qg_etat/);
+  assert.match(journal[0].titre, /^⚠ Pour Claude : Secret trouvé dans qg_taches/);
+  // nuit suivante : la même ligne du journal technique est mise à jour, jamais deux
+  await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_etat (2)' }, { k: c, quand: JOUR, noterJournal });
+  const tech = await ouvertesTechniques(c.base);
+  assert.equal(tech.length, 1);
+  assert.match(tech[0].titre, /qg_etat/);
   // l'alerte d'un robot se ferme quand il remarche : anciennes tâches « garde » et lignes « robot » reconnues
   const titre = texteAlerte({ robot: 'Sauvegarde' }).titre;
   assert.deepEqual(alertesAFermer([{ id: 1, statut: 'ouverte', source: 'robot', titre }, { id: 2, statut: 'ouverte', source: 'garde', titre }, { id: 3, statut: 'ouverte', source: 'tri', titre }], 'Sauvegarde').map((x) => x.id), [1, 2]);
@@ -86,7 +86,7 @@ test('Relecture G3 : signaler (secret trouvé dans la sauvegarde) reste une tâc
   assert.deepEqual(await suivreColonnes([], k), { creees: 0, maj: 0, fermees: 1 });
 });
 
-test('TAC2 : les anciennes tâches « colonne » passent au journal technique (copie Notion marquée faite) ; pannes et secrets restent', async () => {
+test('TAC2, C110 : les anciennes tâches « colonne » et « secret trouvé » passent au journal technique (copie Notion marquée faite) ; les pannes restent', async () => {
   const c = neuf();
   await c.creerTache({ titre: 'Robot « Mémoire » en panne : le faire réparer par Claude', source: 'garde', source_id: 'alerte:Mémoire:2026-12-01', date: '2026-12-01', forcer: true });
   await c.creerTache({ titre: 'Ajouter la colonne bien', source: 'garde', source_id: 'colonne:qg_pieces.bien', forcer: true });
@@ -95,10 +95,10 @@ test('TAC2 : les anciennes tâches « colonne » passent au journal technique (c
   await c.creerTache({ titre: 'Répondre à Paul', source: 'tri', forcer: true });
   const copies = [];
   const k = { ...c, copier: async (t, quoi) => { copies.push([t && t.titre, t && t.statut, quoi]); } };
-  assert.equal(await sortirTachesRobots(k), 1);
-  assert.deepEqual(copies, [['Ajouter la colonne bien', 'faite', 'faite']]);
-  assert.deepEqual((await c.base.lire('qg_taches', { statut: 'ouverte' })).map((t) => t.titre).sort(), ['Demander les papiers de la banque', 'Robot « Mémoire » en panne : le faire réparer par Claude', 'Répondre à Paul', 'Secret trouvé dans qg_taches, à retirer']);
-  assert.equal((await ouvertesTechniques(c.base)).length, 1);
+  assert.equal(await sortirTachesRobots(k), 2);
+  assert.deepEqual(copies.map((x) => x[0]).sort(), ['Ajouter la colonne bien', 'Secret trouvé dans qg_taches, à retirer']);
+  assert.deepEqual((await c.base.lire('qg_taches', { statut: 'ouverte' })).map((t) => t.titre).sort(), ['Demander les papiers de la banque', 'Robot « Mémoire » en panne : le faire réparer par Claude', 'Répondre à Paul']);
+  assert.equal((await ouvertesTechniques(c.base)).length, 2);
   assert.equal(await sortirTachesRobots(k), 0, 'une seule fois');
 });
 
