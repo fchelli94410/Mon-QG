@@ -65,7 +65,9 @@ test('année close : chiffres figés, rectification par V6 ; agenda non lu et re
   assert.match(h, /Année 2025/); assert.match(h, /Année close · chiffres finalisés/); assert.match(h, /rectification avec son motif/);
   assert.match(h, /Préparation du bilan 2025/); assert.doesNotMatch(h, /déposé/); assert.doesNotMatch(h, /Ajouter un justificatif/);
   assert.match(h, /Registre pas encore lu.*Connexion OneDrive indisponible/s); // D79
-  assert.match(h, /Agenda Outlook non lu/);
+  assert.doesNotMatch(h, /Prochaines échéances|Agenda Outlook non lu/); // D102 (correction 9) : année close, plus d'échéance ici
+  const o = accueil({ id: 'lmnp' }, { ...d, _photo: { an: 2026, agenda: 'erreur', biensErreur: 'x' } }, ui);
+  assert.match(o, /Agenda Outlook non lu/); // année en cours : toujours dit
   const h2 = accueil({ id: 'lmnp' }, { ...d, _photo: { _enCours: true } }, ui);
   assert.match(h2, /Lecture du registre en cours/);
 });

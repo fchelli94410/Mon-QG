@@ -7,6 +7,14 @@
 
   const eurC = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '— (à vérifier)'); // montants du registre en centimes
 
+  /** D90 puis D102 : pastilles d'exercice (une par année lue), '' s'il n'y en a pas au moins 2 ou si l'année ouverte n'y est pas. */
+  function exercices(L, an, ui) {
+    const anneeCourante = (L.find((x) => !x.close) || {}).an;
+    return L.length > 1 && L.some((x) => String(x.an) === String(an)) ? `<div class="exos" role="tablist" aria-label="Exercices">${L.map((x) => { const sel = String(x.an) === String(an);
+        return `<button type="button" role="tab" class="exo${sel ? ' on' : ''}${x.close ? ' clos' : ''}" data-an="${x.an}" aria-selected="${sel}">${x.close ? '<span class="exo-i">✓</span>' : x.an === anneeCourante ? '<span class="exo-p"></span>' : ''}<b>${x.an}</b><span class="exo-e">${x.close ? 'close' : x.an === anneeCourante ? 'en cours' : ''}</span></button>`; }).join('')}</div>` : '';
+  }
+  racine.ComptaVues.exercices = (d, an, ui) => exercices(Array.isArray(d && d._annees) ? d._annees.filter((x) => x && Number.isInteger(x.an)) : [], an, ui);
+
   /**
    * État des lieux (D53, demande de Franck du 09/12 12 h 35) : l'économie de chaque appartement (registre de la location
    * meublée, d._photo), où en est le bilan de l'année (d), les prochaines échéances (dates limite de d, rendez-vous Outlook).
@@ -19,12 +27,10 @@
     // D90 (Franck, 13/12/2026 : « faire mieux pour passer d'une année à une autre … pas comme ça ») : plus de menu déroulant ; une
     // rangée de pastilles d'exercice comme Pennylane / Qonto (sélecteur de période segmenté) : année en cours marquée « en cours »,
     // années closes « close » avec une coche, l'année ouverte à l'écran pleine. Un toucher ouvre l'année (D54, même adresse ?an=).
-    const anneeCourante = (L.find((x) => !x.close) || {}).an;
-    const titre = L.length > 1 && L.some((x) => String(x.an) === String(an))
-      ? `<div class="exos" role="tablist" aria-label="Exercices">${L.map((x) => { const sel = String(x.an) === String(an);
-        return `<button type="button" role="tab" class="exo${sel ? ' on' : ''}${x.close ? ' clos' : ''}" data-an="${x.an}" aria-selected="${sel}">${x.close ? '<span class="exo-i">✓</span>' : x.an === anneeCourante ? '<span class="exo-p"></span>' : ''}<b>${x.an}</b><span class="exo-e">${x.close ? 'close' : x.an === anneeCourante ? 'en cours' : ''}</span></button>`; }).join('')}</div>`
-      : `<div class="t" style="font-size:22px;font-weight:700">Année ${ui.esc(an)}</div>`;
-    let h = `<div class="ext" style="margin-bottom:10px">${titre}${p.close && !/class="exos"/.test(titre) ? '<span class="tagg" style="margin-left:10px">Année close · chiffres finalisés</span>' : ''}</div>`;
+    const titre = exercices(L, an, ui) ||
+      `<div class="t" style="font-size:22px;font-weight:700">Année ${ui.esc(an)}</div>`;
+    // D102 (correction 10) : sur ordinateur, les pastilles d'année sont dans l'en-tête de chaque onglet (public/compta.js › page) ; ici téléphone seulement
+    let h = `<div class="ext mob-seul" style="margin-bottom:10px">${titre}${p.close && !/class="exos"/.test(titre) ? '<span class="tagg" style="margin-left:10px">Année close · chiffres finalisés</span>' : ''}</div>`;
     if (p.close) h += `<p class="copie">${p.figee && p.copie ? `Chiffres gardés depuis la lecture du ${ui.esc(ui.dateFr(p.copie))} : ils ne sont plus relus.` : 'Chiffres de l’année close.'} Rien ne se modifie ici ; une erreur se corrige seulement par une rectification avec son motif.</p>`;
 
     // 1. Où en est la location meublée, en un coup d'œil (D55, D61) : argent qui reste vraiment, puis résultat imposable en second.
@@ -54,13 +60,17 @@
       const alerte = [nsl ? { texte: `${nsl} source${nsl > 1 ? 's' : ''} non lue${nsl > 1 ? 's' : ''} : relancer la lecture`, detail: p.sourcesNonLues.join(' ; ') } : null,
         p.erreursRegistre ? `${p.erreursRegistre} ligne${p.erreursRegistre > 1 ? 's' : ''} illisible${p.erreursRegistre > 1 ? 's' : ''} au registre : à corriger` : null].filter(Boolean);
       if (alerte.length) h += ui.aCompleter(alerte); // C2 puis D79 : replié, une puce par point
-      if (p.copie && !p.figee) h += `<p class="copie">Chiffres et rendez-vous de la lecture du ${ui.esc(ui.dateFr(p.copie))}${p._enCours ? ' · mise à jour en cours…' : p._echec ? ' · mise à jour impossible' : ''}</p>`;
+      if (p.copie && !p.figee && p._echec) h += `<p class="copie">Chiffres et rendez-vous de la lecture du ${ui.esc(ui.dateFr(p.copie))} · mise à jour impossible</p>`; // D102 (correction 6)
     } else if (p.biensErreur) h += `<div class="card pad"><div class="s">Registre pas encore lu</div>${ui.aCompleter([{ texte: 'Relancer la lecture du registre', detail: String(p.biensErreur) }])}</div>`;
     else h += '<div class="card pad"><div class="s">Lecture du registre en cours…</div></div>';
 
     // 2. Où en est le bilan.
-    const ok = nb(t.ok), manque = nb(t.manque) != null ? nb(t.manque) : nb(d.manquants);
-    const aj = nb(b.aJustifier) != null ? nb(b.aJustifier) : nb((b.parStatut || {})['à justifier']);
+    // D102 (audit de forme du 13/12, correction 2) : papiers manquants et dépenses sans papier = les 2 chiffres de l'onglet Papiers
+    // (public/compta-papiers.js › papiersListes, même liste) ; les justificatifs de dépenses du mois sont comptés en dépenses, pas en papiers
+    const PL = racine.ComptaVues.papiersListes ? racine.ComptaVues.papiersListes(ent, d) : null;
+    // relecture D102 (G2) : seules les cases de papiers (sans les relevés, dits juste en dessous, ni les justificatifs du mois)
+    const ok = nb(t.ok), manque = PL && PL.manquants.casesConnues ? PL.manquants.cases.length : nb(t.manque) != null ? nb(t.manque) : nb(d.manquants);
+    const aj = PL && PL.depenses.n != null ? PL.depenses.n : nb(b.aJustifier) != null ? nb(b.aJustifier) : nb((b.parStatut || {})['à justifier']);
     const cm = Array.isArray(b.comptesManquants) ? b.comptesManquants.length : null;
     h += ui.H(`Préparation du bilan ${ui.esc(an)}`, p.close ? 'année close' : 'en cours');
     const lignes = [];
@@ -77,6 +87,8 @@
     if (b.etat) lignes.push(ui.row(C.gris[0], C.gris[1], 'search', `Vérification de l’année : ${ui.esc(b.etat)}`, 'détail dans Papiers', ' data-onglet="2"'));
     h += `<div class="card">${lignes.join('') || '<div class="pad"><div class="s">État de la préparation du bilan non reçu : à vérifier.</div></div>'}</div>`;
 
+    // D102 (correction 7) : année close figée : plus d'échéances (elles sont celles de l'année en cours, dans son propre accueil)
+    if (p.close) return h;
     // 3. Prochaines échéances : dates limite de d et rendez-vous de l'agenda.
     const maint = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).replace(' ', 'T'), auj = maint.slice(0, 10); // heure de Paris, maintenant
     const rdv = (Array.isArray(p.rdv) ? p.rdv : []).filter((r) => r && r.debut && (String(r.debut).length > 10 && !r.journee ? String(r.debut).slice(0, 16) >= maint.slice(0, 16) : String(r.debut).slice(0, 10) >= auj));
@@ -124,8 +136,10 @@
     const ps = b.parStatut || {};
 
     // Carte d'état : déclaration (Location meublée) ou comptes (autres), d'après banque.etat / banque.bloquant / total.manque lus.
-    const aJustifier = nb(b.aJustifier) != null ? nb(b.aJustifier) : nb(ps['à justifier']);
-    const manque = nb(t.manque) != null ? nb(t.manque) : nb(d.manquants);
+    // D102 : location meublée seulement (relecture G1 : les autres entités gardent total.manque, leurs relevés sont dits à part)
+    const PL = ent && ent.id === 'lmnp' && racine.ComptaVues.papiersListes ? racine.ComptaVues.papiersListes(ent, d) : null;
+    const aJustifier = PL && PL.depenses.n != null ? PL.depenses.n : nb(b.aJustifier) != null ? nb(b.aJustifier) : nb(ps['à justifier']);
+    const manque = PL && PL.manquants.casesConnues ? PL.manquants.cases.length : nb(t.manque) != null ? nb(t.manque) : nb(d.manquants);
     let carte = '';
     if (b.etat || b.bloquant != null || manque != null) {
       const bloque = b.bloquant === true || /impossible|bloquant/i.test(String(b.etat || ''));

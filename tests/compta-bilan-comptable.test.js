@@ -97,7 +97,7 @@ test('documents : ops existantes ; feuille signée = rectification tracée avec 
   const c = documentsBilan(AN, { close: 'tout fourni' });
   assert.equal(c.verrou, false, 'année close sans signature : rien n’est verrouillé (api/_porte.js)');
   assert.match(c.rectification, /close dans les réglages, mais pas encore signée.*sans motif/);
-  assert.match(documentsBilan(AN, { signee: true }).rectification, /rectification tracée.*motif.*V6/);
+  assert.match(documentsBilan(AN, { signee: true }).rectification, /rectification tracée.*motif/); // D102 : plus de « V6 » ni de nom d'outil à l'écran
   assert.match(documentsBilan(AN, { signee: true }).rectification, /Feuille .* signée/);
 });
 
@@ -141,9 +141,9 @@ test('écran : étapes, tableau des amortissements, écart des loyers en rouge, 
 test('G3 : année close non signée : jamais « rectification tracée … les outils demandent ce motif » (la porte ne verrouille qu’après signature)', () => {
   const c = documentsBilan(AN, { close: 'tout fourni', signee: false });
   assert.doesNotMatch(c.rectification, /demandent ce motif|rectification tracée :/);
-  assert.match(c.rectification, /les outils écrivent encore sans motif/);
+  assert.match(c.rectification, /les changements s’écrivent encore sans motif/); // D102
   const s = documentsBilan(AN, { close: 'tout fourni', signee: true });
-  assert.equal(s.verrou, true); assert.match(s.rectification, /Les outils de Claude .* demandent ce motif/);
+  assert.equal(s.verrou, true); assert.match(s.rectification, /Claude demande ce motif/); assert.doesNotMatch(s.rectification, /ajouter_charge_lmnp|maj_report_lmnp|decider_lmnp|V6/); // D102
 });
 
 test('M1 : l’étape « Papiers complets » compte exactement les 3 chiffres de l’onglet Papiers (même calcul, mêmes états)', async () => {

@@ -104,7 +104,8 @@
     if (hm && nombre(hm.reste)) rows.unshift(`<div class="mt"><div><div class="t">Lignes datées de l’année seule</div><div class="s">loyers ${signe(ui, hm.loyers)} · dépenses ${sortie(ui, hm.depenses)} · impôts ${sortie(ui, hm.impots)} · sans mois, comptées dans le total</div></div><div class="amt">${signe(ui, hm.reste)}</div></div>`);
     const gris = L.some((m) => !m.complet) ? '<div class="pad" style="padding-bottom:4px"><div class="s">Mois en gris : partiels (points à compléter en haut).</div></div>' : '';
     const rouges = L.filter((m) => m.complet && m.reste < 0).length, verts = L.filter((m) => m.complet && m.reste >= 0).length;
-    return pli('Mois après mois', `trésorerie nette de chaque mois · ${verts} en vert, ${rouges} en rouge`, gris + rows.join(''));
+    const partiels = L.filter((m) => !m.complet).length; // D102 (chiffre « à vérifier » de l'audit) : les mois partiels sont comptés aussi
+    return pli('Mois après mois', `trésorerie nette de chaque mois · ${verts} en vert, ${rouges} en rouge${partiels ? `, ${partiels} partiel${partiels > 1 ? 's' : ''} (gris)` : ''}`, gris + rows.join(''));
   }
 
   /** Même période de l'année d'avant, seulement si elle est lue. */
@@ -152,6 +153,31 @@
     } else h += '<div class="cf-gros" style="color:#9CA3AF">—</div><div class="s">à vérifier : registre non lu en entier</div>';
     return h + `<div class="s" style="margin-top:6px">Résultat comptable = loyers − charges − impôts − intérêts − amortissements${CP ? ' (cases de la liasse, arrondies à l’euro)' : ', année entière'}.</div></div>`;
   }
+  /** D102 (correction 4) : en tête de Résultats, une ligne de total compacte (les grandes cartes restent sur l'Accueil) : les 2 chiffres
+   * de toute la location en petit, avec ce qui manque dit une fois (même source : cashflow, liasse ou registre). */
+  function totalCompact(ui, p, cf, an) {
+    const T = cf.total || {}, M = Number(cf.dernierMoisClos) || 0;
+    const FD = p.close && p.fiscalDefinitif && p.fiscalDefinitif.comptable && nombre(p.fiscalDefinitif.comptable.resultat) ? p.fiscalDefinitif.comptable.resultat : null;
+    const rc = FD != null ? FD : nombre((p.total || {}).resultatComptable) ? p.total.resultatComptable : null;
+    const compta = `<div><div class="s">Résultat comptable · ${FD != null ? 'liasse du cabinet' : 'registre'}</div>${rc == null ? `<div class="cf-moyen" style="color:${GRIS}">—</div><div class="s">à vérifier</div>` : `<div class="cf-moyen" style="color:${couleur(rc)}">${BC(ui, 'comptable.total', {}, signe(ui, rc))}</div>`}</div>`;
+    // relecture D102 (M7) : sans mois fini ou sans calcul, le résultat comptable reste affiché à côté
+    const vide = (msg) => `<div class="card pad cf-total"><div class="t">Toute la location meublée</div><div class="cf-2"><div><div class="s">Trésorerie nette</div>${msg}</div>${compta}</div></div>`;
+    if (!nombre(T.reste)) return vide(ui.aCompleter([{ texte: 'Calcul à relancer', detail: p.cashflowErreur ? String(p.cashflowErreur) : 'calcul non reçu' }]));
+    if (!M) return vide(`<div class="s">Aucun mois fini en ${ui.esc(an)} : le premier chiffre arrive à la fin de janvier.</div>`);
+    const periode = M === 12 ? `année ${ui.esc(an)} entière` : `janvier à fin ${MOIS_LONG[M - 1]} ${ui.esc(an)}`;
+    const treso = `<div><div class="s">Trésorerie nette · ${periode}</div><div class="cf-moyen" style="color:${T.complet ? couleur(T.reste) : '#374151'}">${BC(ui, 'treso.reste', {}, signe(ui, T.reste))}</div>${T.complet ? '' : `<div class="cf-prov">${ui.provisoire()}</div>`}</div>`;
+    const phrase = T.complet ? `<div class="s" style="margin-top:6px">${T.reste >= 0 ? 'La location meublée te fait gagner de l’argent' : 'La location meublée te coûte de l’argent'} · ${periode}</div>` : `<div class="s" style="margin-top:6px">${periode} · chiffre provisoire, sur ce qui est lu</div>`;
+    const detail = `<details class="cf-pli"><summary>Détail de la trésorerie</summary>${decomposition(ui, T)}${achatsNote(ui, T.achats)}<div class="s" style="margin-top:6px">Trésorerie nette = loyers − dépenses − mensualités de prêt prélevées − impôts.</div></details>`;
+    return `<div class="card pad cf-total"><div class="t">Toute la location meublée</div><div class="cf-2">${treso}${compta}</div>${phrase}${T.complet ? '' : ilManque(ui, cf)}${doutes(ui, cf, !!p.close)}${detail}</div>`;
+  }
+  /** D102 (chiffre « à vérifier » de l'audit) : année signée, les appartements viennent du registre et le total de la liasse du cabinet ;
+   * l'écart (serveur : fiscalDefinitif.comptable.ecartRegistre) est dit une fois, sans calcul ici. */
+  function ecartLiasse(ui, p) {
+    const CP = p.close && p.fiscalDefinitif && p.fiscalDefinitif.comptable, e = CP && CP.ecartRegistre, T = (p.total || {}).resultatComptable;
+    if (!CP || !nombre(e) || !nombre(T) || !nombre(CP.resultat)) return '';
+    if (!e) return `<p class="copie">Résultat comptable des appartements (registre) : ${signe(ui, T)}, égal à la liasse du cabinet.</p>`;
+    return `<p class="copie">Résultat comptable des appartements (registre) : ${signe(ui, T)} au total ; la liasse corrigée du cabinet retient ${signe(ui, CP.resultat)} (écart de ${ui.eur(Math.abs(e) / 100)}, registre ${e > 0 ? 'plus haut' : 'plus bas'} ; détail : Bilan comptable › comparaison avec le cabinet). La liasse déposée fait foi.</p>`;
+  }
   /** Les deux blocs côte à côte, même hauteur (remarque 1 de Franck, 09/12 22 h 04). */
   function duo(ui, p, cf, an) {
     const reel = cf && cf.total && nombre(cf.total.reste) ? phare(ui, cf, an, !!p.close)
@@ -170,8 +196,9 @@
     const fam = liste(T.familles).length ? pli('Dépenses par famille', `toute la location · ${sortie(ui, T.depenses)}`, `<div class="pad">${familles(ui, T.familles)}<div class="s" style="margin-top:6px">Familles = catégories du registre ; la somme redonne les dépenses payées.</div></div>`) : '';
     // Remarques 4 et 5 de Franck (09/12 22 h 04) : en haut les deux chiffres séparés côte à côte (même bloc que l'accueil), puis les
     // appartements, puis les sections repliées (familles, comparaison, mois, sources).
-    let h = duo(ui, p, cf, an) + cartes(ui, cf, p) + ui.H('En détail', 'touche une ligne pour l’ouvrir') + fam + comparaison(ui, cf, p.n1, p.n1Erreur) + mois(ui, cf) + sources(ui, p, cf);
-    if (p.copie && !p.figee) h += `<p class="copie">Chiffres de la lecture du ${ui.esc(ui.dateFr(p.copie))}${p._enCours ? ' · mise à jour en cours…' : p._echec ? ' · mise à jour impossible' : ''}</p>`;
+    // D102 (audit de forme du 13/12, correction 4) : les 2 grands chiffres de l'année restent sur l'Accueil ; ici le détail seulement
+    let h = totalCompact(ui, p, cf, an) + cartes(ui, cf, p) + ecartLiasse(ui, p) + ui.H('En détail', 'clique sur une ligne pour l’ouvrir') + fam + comparaison(ui, cf, p.n1, p.n1Erreur) + mois(ui, cf) + sources(ui, p, cf);
+    if (p.copie && !p.figee && p._echec) h += `<p class="copie">Chiffres de la lecture du ${ui.esc(ui.dateFr(p.copie))} · mise à jour impossible</p>`; // D102 (correction 6)
     return h;
   }
 

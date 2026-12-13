@@ -242,5 +242,7 @@ test('M8 : entrées d’argent à expliquer dites sous les 3 chiffres (l’Agend
   assert.match(papiers({ id: 'lmnp' }, { ...LMNP }, ui), /<li>2 entrées d’argent à expliquer : dis-le à Claude<details class="cf-det">/);
   assert.doesNotMatch(h, /rien d’autre à faire ici/);
   const c = papiers({ id: 'lmnp' }, { annee: 2025, annee_close: 'tout fourni', total: { manque: 0 }, manquants: [], banque: null }, ui);
-  assert.equal(tuile(c, 'manquants'), 'année close'); assert.equal(tuile(c, 'depenses'), 'année close');
+  // D102 (correction 9) : année close = une carte « remis au cabinet », ni tuiles, ni Scanner, ni Déposer
+  assert.match(texte(c), /Année 2025 close/); assert.match(texte(c), /plus rien à déposer ni à trancher/);
+  assert.doesNotMatch(c, /data-action="deposer"|data-action="scanner"|data-pap=/);
 });

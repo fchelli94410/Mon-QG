@@ -27,8 +27,9 @@ const PHOTO = { an: 2026, registre: 'Registre.xlsx', lu_le: '2026-12-09T10:00:00
 
 test('chiffre phare vert, décomposition, cartes par appartement, mois en vert et rouge ; pas de résultat imposable', () => {
   const h = bilan(E('lmnp'), { annee: 2026, _photo: PHOTO }, ui), t = txt(h);
-  assert.match(h, /cf-gros" style="color:#2E9E62">\+1 200,00 €/);
-  assert.match(t, /de janvier à fin février 2026/);
+  assert.match(h, /cf-moyen" style="color:#2E9E62">[^€]*\+1 200,00 €/); // D102 : total compact (les grands chiffres sont sur l'Accueil)
+  assert.match(t, /te fait gagner de l’argent/); assert.doesNotMatch(h, /cf-duo|cf-gros/);
+  assert.match(t, /janvier à fin février 2026/);
   assert.match(t, /Prêts \(mensualités complètes\)\s+−1 200,00 €/);
   assert.match(t, /Impôts \(taxe foncière, CFE\)\s+−100,00 €/);
   assert.match(t, /Chaque appartement/); assert.match(t, /part retenue 64,1 %/);
@@ -47,7 +48,7 @@ test('D79 provisoire : somme lue en gros avec la pastille « provisoire », poin
   const cf = { ...CF, total: { ...CF.total, complet: false }, manques: ['B : prêt à vérifier'], biens: [CF.biens[0], { ...CF.biens[1], complet: false, pretAVerifier: true, manques: ['prêt à vérifier : aucun prêt écrit'] }],
     mois: [{ ...CF.mois[0], complet: false, manques: ['B : prêt à vérifier'] }, CF.mois[1]] };
   const t = txt(bilan(E('lmnp'), { _photo: { ...PHOTO, cashflow: cf } }, ui));
-  assert.match(t, /\+1 200,00 € provisoire\s+de janvier à fin février 2026 · chiffre provisoire, sur ce qui est lu/); assert.doesNotMatch(t, /incomplet/i);
+  assert.match(t, /\+1 200,00 €\s+provisoire[\s\S]*janvier à fin février 2026 · chiffre provisoire, sur ce qui est lu/); assert.doesNotMatch(t, /incomplet/i);
   assert.match(t, /1 point à compléter\s+B : prêt à vérifier/); // D79 : replié, une puce par point
   assert.match(t, /prêt à vérifier/);
   assert.match(t, /Janvier .*partiel/);

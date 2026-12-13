@@ -52,6 +52,7 @@ export function chiffresPapiers(d) {
   const lignes = (/** @type {any} */ a) => (Array.isArray(a) ? a.map(ligne).filter((x) => x && x.date) : []);
   let aj = null;
   if (Array.isArray(bq.aJustifier)) aj = lignes(bq.aJustifier).filter((x) => !x.sens || x.sens === 'debit').length;
+  else if (Array.isArray(bq.aJustifierListe)) aj = lignes(bq.aJustifierListe).filter((x) => !x.sens || x.sens === 'debit').length; // D102 : même liste que Papiers
   else {
     const vus = new Set();
     for (const m of liste(d.manquants)) for (const x of lignes(m && m.debits)) vus.add(x.cle || `${x.compte}|${x.date}|${x.montant}|${x.libelle}`);
@@ -71,17 +72,17 @@ export function chiffresPapiers(d) {
  * @param {number} an @param {any} close @param {{ fichier: string, luLe?: string }} def @param {any} c2042
  */
 function etapesDefinitives(an, close, def, c2042) {
-  const src = `liasse corrigée du cabinet : ${def.fichier}${def.luLe ? `, lue le ${def.luLe}` : ''}`;
+  const src = `liasse corrigée du cabinet « ${String(def.fichier).split('/').pop()} »${def.luLe ? `, lue le ${def.luLe}` : ''}`; // D102 : nom seul
   const cor = c2042 && c2042.corrective, decl = c2042 && (c2042.source || (cor && cor.source));
   const src2042 = decl ? `déclaration des revenus : ${c2042.source || ''}${cor && cor.source ? `${c2042.source ? ' ; ' : ''}corrective : ${cor.source}` : ''}` : src;
   return [
-    etape('papiers', 'Papiers complets', ETATS.fait, `Année close : papiers remis au cabinet, plus rien à demander.`, `config/lmnp.json › anneesCloses › ${an} : ${String(close || '')}`),
+    etape('papiers', 'Papiers complets', ETATS.fait, `Année close : papiers remis au cabinet, plus rien à demander.`, `réglages : année ${an} close`),
     etape('ecritures', 'Écritures', ETATS.fait, 'Tenues par le cabinet ; la liasse corrigée fait foi.', src),
     etape('amortissements', 'Amortissements', ETATS.fait, 'Dotations et amortissements reportés : ceux de la liasse corrigée (état de suivi 39 C).', src),
     etape('liasse', 'Liasse 2031 / 2033', ETATS.fait, 'Liasse corrigée déposée par le cabinet.', src),
     // Relecture (G2) : sans déclaration des revenus lue, 2042 C PRO et dépôt restent « à vérifier » (jamais un faux « fait »)
     decl ? etape('2042cpro', '2042 C PRO', ETATS.fait, `Déclarée${cor ? ', puis corrigée (déclaration corrective)' : ''}.`, src2042)
-      : etape('2042cpro', '2042 C PRO', ETATS.aVerifier, 'Déclaration des revenus de l’année non lue.', 'config/perso.json (cases déclarées)'),
+      : etape('2042cpro', '2042 C PRO', ETATS.aVerifier, 'Déclaration des revenus de l’année non lue.', 'cases de la déclaration des revenus'),
     decl ? etape('depot', 'Dépôt', ETATS.fait, 'Liasse corrigée établie par le cabinet ; déclaration des revenus déposée.', `${src} ; ${src2042}`)
       : etape('depot', 'Dépôt', ETATS.aVerifier, 'Déclaration des revenus de l’année non lue.', src)
   ];
@@ -103,7 +104,7 @@ export function etapesBilan({ an, auj, close = null, definitif = null, papiers =
   const out = [];
   // 1. Papiers complets : les 3 chiffres de l'onglet Papiers (chiffresPapiers, même calcul), donnée absente = « à vérifier »
   {
-    const src = 'etat_lmnp : les 3 chiffres de l’onglet Papiers (papiers manquants, relevés compris ; doublons à trancher ; dépenses sans papier)';
+    const src = 'les 3 chiffres de l’onglet Papiers (papiers manquants, doublons à trancher, dépenses sans papier)';
     if (!papiers) out.push(etape('papiers', 'Papiers complets', ETATS.aVerifier, `État des papiers non lu${papiersErreur ? ` (${papiersErreur})` : ''} : réessaie dans une minute.`, src));
     else {
       const k = chiffresPapiers(papiers);
@@ -118,14 +119,15 @@ export function etapesBilan({ an, auj, close = null, definitif = null, papiers =
     }
   }
   // 2. Écritures : registre de l'année (onglets Recettes, Charges), lu et contrôlé par le moteur
-  const srcReg = `registre ${registreChemin || (ch && ch.registre) || ''}`.trim() + ' (onglets Recettes, Charges ; contrôles du moteur)';
+  const nomReg = String(registreChemin || (ch && ch.registre) || '').split('/').pop(); // D102 : nom du fichier seul, jamais son chemin
+  const srcReg = `registre${nomReg ? ` « ${nomReg} »` : ''} (onglets Recettes, Charges), contrôlé par Mon QG`;
   let e2;
   if (!ch) e2 = etape('ecritures', 'Écritures', ETATS.aVerifier, `Registre non lu${chErreur ? ` (${chErreur})` : ''} : réessaie dans une minute.`, srcReg);
   else if (ch.absent) e2 = etape('ecritures', 'Écritures', ETATS.bloque, `Registre de l’année introuvable : ${ch.registre || ''}.`, srcReg);
   else if (ch.liasseBloquee) e2 = etape('ecritures', 'Écritures', ETATS.bloque, ch.liasseBloquee.join(' ; '), srcReg);
   else if ((ch.erreurs || []).length) e2 = etape('ecritures', 'Écritures', ETATS.aFaire, `${pluriel(ch.erreurs.length, 'erreur')} du registre à corriger : ${ch.erreurs.slice(0, 2).join(' ; ')}${ch.erreurs.length > 2 ? '…' : ''}`, srcReg);
   else if ((ch.sourcesNonLues || []).length) e2 = etape('ecritures', 'Écritures', ETATS.aVerifier, `Contrôle incomplet : ${ch.sourcesNonLues.slice(0, 2).join(' ; ')}`, srcReg);
-  else if (ch.autocontrole && ch.autocontrole.ok === false) e2 = etape('ecritures', 'Écritures', ETATS.aFaire, `${pluriel((ch.autocontrole.anomalies || []).length, 'point')} du contrôle automatique à régler (onglet Résultats de /lmnp).`, srcReg);
+  else if (ch.autocontrole && ch.autocontrole.ok === false) e2 = etape('ecritures', 'Écritures', ETATS.aFaire, `${pluriel((ch.autocontrole.anomalies || []).length, 'point')} du contrôle automatique à régler (feuille de contrôle).`, srcReg);
   else if (enCours) e2 = etape('ecritures', 'Écritures', ETATS.aFaire, `Registre sans erreur à ce jour ; l’année se termine le 31/12/${an}.`, srcReg);
   else e2 = etape('ecritures', 'Écritures', ETATS.fait, 'Registre lu sans erreur ni point ouvert.', srcReg);
   out.push(e2);
@@ -133,7 +135,7 @@ export function etapesBilan({ an, auj, close = null, definitif = null, papiers =
   const liasse = ch && !ch.absent ? ch.liasse : null;
   // 3. Amortissements : état 39 C (l'amortissement ne crée jamais de déficit), cumul déduit par bien, dates de mise en location
   {
-    const src = 'moteur : état 39 C (art. 39 C du CGI), registre 39 C par bien, onglets Amortissements, Reports, Immobilisations';
+    const src = 'état 39 C calculé par Mon QG (art. 39 C du CGI) depuis le registre : onglets Amortissements, Reports, Immobilisations';
     const e39 = ch && ch.e39;
     if (amont) out.push(etape('amortissements', 'Amortissements', amont, 'Dépend des écritures (étape 2).', src));
     else if (!e39) out.push(etape('amortissements', 'Amortissements', ETATS.aVerifier, 'État 39 C absent des chiffres lus.', src));
@@ -152,7 +154,7 @@ export function etapesBilan({ an, auj, close = null, definitif = null, papiers =
   // 4. Liasse 2031 / 2033 : générée par le moteur depuis le registre ; « fait » = contrôles tous verts ET feuille signée
   let e4;
   {
-    const src = 'liasse 2031 / 2033 du moteur (api/_lmnp_liasse.js) et feuille de contrôle « Je signe » (api/_signature.js)';
+    const src = 'liasse 2031 / 2033 calculée par Mon QG et feuille de contrôle « Je signe »';
     const rouges = liasse ? (liasse.controles || []).filter((c) => !c.ok).map((c) => c.libelle) : [];
     const f = ch && ch.feuille;
     if (amont) e4 = etape('liasse', 'Liasse 2031 / 2033', amont, 'Dépend des écritures (étape 2).', src);
@@ -169,7 +171,7 @@ export function etapesBilan({ an, auj, close = null, definitif = null, papiers =
   // 5. 2042 C PRO : résultat de la liasse (ligne 7 de la 2031) à reporter en 5NA / 5NY ; déclarée = cases relues dans la déclaration
   let e5;
   {
-    const src = `liasse (2031 ligne 7, cases 5NA / 5NY)${c2042 ? ` ; cases déclarées : ${c2042.source || 'config/perso.json'}` : ' ; config/perso.json (cases déclarées)'}`;
+    const src = `liasse (2031 ligne 7, cases 5NA / 5NY)${c2042 ? ` ; cases déclarées : ${c2042.source || 'déclaration des revenus'}` : ' ; déclaration des revenus pas encore relue'}`;
     const d = liasse && liasse.d2042;
     if (amont) e5 = etape('2042cpro', '2042 C PRO', amont, 'Dépend des écritures (étape 2).', src);
     else if (!d) e5 = etape('2042cpro', '2042 C PRO', ETATS.bloque, 'Cases non calculées : liasse absente.', src);
@@ -188,7 +190,7 @@ export function etapesBilan({ an, auj, close = null, definitif = null, papiers =
   out.push(e5);
   // 6. Dépôt : accusé de réception de la liasse (config/lmnp.json › preuvesDepot) et PDF de la déclaration des revenus rangé (op archives)
   {
-    const src = 'config/lmnp.json › preuvesDepot (accusé de réception de la liasse) ; PDF de la déclaration des revenus rangé (op archives)';
+    const src = 'accusé de réception de la liasse ; PDF de la déclaration des revenus rangé dans OneDrive';
     const accuse = preuve && dateValide(preuve.depot) && String(preuve.depot) > `${an}-12-31` ? String(preuve.depot) : null;
     const pdf = archives && Array.isArray(archives.declarations) && archives.declarations.length ? archives.declarations[0] : null;
     const manque = [accuse ? '' : 'accusé de réception de la liasse non lu', pdf ? '' : archives ? 'PDF de la déclaration des revenus non rangé' : `déclaration des revenus non cherchée${archivesErreur ? ` (${archivesErreur})` : ''}`].filter(Boolean);
@@ -329,19 +331,19 @@ export function documentsBilan(an, { close = null, signee = false, definitif = f
   if (definitif) return { docs: [], verrou: true, rectification: null, absents: [] };
   const verrou = !!signee; // seule la signature verrouille (api/_porte.js › verrouPeriode lit signature:lmnp:AAAA) ; anneesCloses n'est pas lu par la porte
   const docs = [
-    { etape: 'papiers', titre: 'Papiers de l’année', detail: 'Ce qui manque, à vérifier, à classer', lien: '/lmnp', modifier: 'Ajouter le papier (bouton « + » de l’accueil) ou le ranger dans son dossier OneDrive ; le classer : onglet Papiers' },
-    { etape: 'ecritures', titre: 'Registre et écritures', detail: 'Loyers, dépenses, achats à amortir', lien: '/lmnp?o=chiffres', modifier: `Registre OneDrive${registre ? ` « ${registre.split('/').pop()} »` : ''} (onglets Recettes, Charges), ou demander à Claude (outil ajouter_charge_lmnp)` },
-    { etape: 'amortissements', titre: '2033-C et état 39 C par appartement', detail: 'Immobilisations, dotations, amortissements reportés', lien: '/lmnp?o=declaration', modifier: 'Onglets Amortissements, Immobilisations et Reports du registre, ou Claude (outil maj_report_lmnp) ; répartition par appartement : décision (outil decider_lmnp)' },
+    { etape: 'papiers', titre: 'Papiers de l’année', detail: 'Ce qui manque, à vérifier, à classer', lien: '/lmnp', modifier: 'Ajouter le papier (bouton « Ajouter un justificatif ») ou le ranger dans son dossier ; le classer : onglet Papiers' },
+    { etape: 'ecritures', titre: 'Registre et écritures', detail: 'Loyers, dépenses, achats à amortir', lien: '/lmnp?o=chiffres', modifier: `Registre OneDrive${registre ? ` « ${registre.split('/').pop()} »` : ''} (onglets Recettes, Charges), ou le demander à Claude` },
+    { etape: 'amortissements', titre: '2033-C et état 39 C par appartement', detail: 'Immobilisations, dotations, amortissements reportés', lien: '/lmnp?o=declaration', modifier: 'Onglets Amortissements, Immobilisations et Reports du registre, ou le demander à Claude ; répartition par appartement : à décider avec Claude' },
     { etape: 'liasse', titre: 'Liasse 2031, 2031 bis, 2033-A à D', detail: 'Générée par Mon QG à partir du registre', lien: '/lmnp?o=declaration', modifier: 'Jamais à la main : corriger le registre (étapes 2 et 3), la liasse se régénère ; bilan 2033-A : onglet « Bilan N » du registre' },
     { etape: 'liasse', titre: 'Feuille de contrôle et « Je signe »', detail: 'Cases à recopier sur impots.gouv avec leur pièce', lien: '/lmnp', modifier: 'Se recalcule seule ; un chiffre changé annule la signature (à resigner)' },
-    { etape: '2042cpro', titre: '2042 C PRO et calcul de l’impôt', detail: 'Cases 5NA / 5NY, impôt estimé avec ta tranche', lien: '/lmnp?o=impot', modifier: 'Reprise de la liasse ; cases déclarées relues dans la déclaration (page /perso)' },
+    { etape: '2042cpro', titre: '2042 C PRO et calcul de l’impôt', detail: 'Cases 5NA / 5NY, impôt estimé avec ta tranche', lien: '/lmnp?o=impot', modifier: 'Reprise de la liasse ; cases déclarées relues dans la déclaration des revenus' },
     { etape: 'depot', titre: 'Plan B (mode d’emploi manuel)', detail: 'Cases et pièces en un fichier, utilisable sans Mon QG', lien: `/api/home?op=planb&decl=lmnp&an=${a}`, modifier: 'Téléchargé à la demande, toujours à jour du registre' },
     { etape: 'depot', titre: 'Tableau d’avancement de l’année', detail: 'Où en est chaque déclaration', lien: '/suivi', modifier: 'Lecture seule' }
   ];
   // Relecture du 09/12 (G3) : ce que fait VRAIMENT la porte d'écriture (api/_porte.js, règle V6) : verrou après la signature seulement.
   const rectification = signee
-    ? `Feuille ${an} signée : toute modification est une rectification tracée : une nouvelle version avec un motif écrit (10 caractères au moins), l’ancienne reste visible (règle V6). Les outils de Claude (ajouter_charge_lmnp, maj_report_lmnp, decider_lmnp) demandent ce motif.`
-    : close ? `Année ${an} close dans les réglages, mais pas encore signée dans Mon QG : les outils écrivent encore sans motif ni rectification tracée (le verrou V6 ne vient qu’avec la signature de la feuille de contrôle).` : null;
+    ? `Feuille ${an} signée : toute modification est une rectification tracée : une nouvelle version avec un motif écrit (10 caractères au moins), l’ancienne reste visible. Claude demande ce motif avant tout changement.`
+    : close ? `Année ${an} close dans les réglages, mais pas encore signée dans Mon QG : les changements s’écrivent encore sans motif (le verrou vient avec la signature de la feuille de contrôle).` : null;
   // M6 : /lmnp ne lit pas l'année dans son adresse (public/lmnp.js) : ses pages s'ouvrent sur l'année en cours (gardé hors année définitive)
   const noteAnnee = anEnCours != null && Number(anEnCours) !== Number(an) ? `Ces pages s’ouvrent sur l’année en cours (${anEnCours}) : choisis ${an} en haut de chacune. Le plan B, lui, est celui de ${an}.` : null;
   return { docs, verrou, rectification, ...(noteAnnee ? { noteAnnee } : {}), absents: [] }; // D66 : le FEC est produit par Mon QG (pièces de l'année, api/_lmnp_pieces.js)
@@ -364,7 +366,7 @@ export async function documentsCabinet(an, { close, lmnp, perso, lien }) {
     let url = null; try { url = await lien(pc.fichier); } catch { url = null; }
     const nom = String(pc.fichier).split('/').pop();
     out.push({ id: 'cabinet-bilan', titre: `Bilan et liasse ${an} du cabinet (version corrigée)`, lien: url, cabinet: true,
-      format: url ? `PDF, OneDrive : ${nom}` : `PDF introuvable dans OneDrive : ${nom}`, source: `config/lmnp.json › plaquettesCorrigees › ${an}, lu le ${pc.luLe || '?'}` });
+      format: url ? 'PDF dans OneDrive' : `PDF introuvable dans OneDrive : « ${nom} »`, source: `réglages : liasse corrigée ${an}${pc.luLe ? `, lue le ${pc.luLe}` : ''}` });
   }
   const c = ((perso || {})[`annee${an}`] || {}).cases2042 || null;
   const cor = c && c.corrective;
@@ -418,6 +420,12 @@ export async function etatBilan(s, q, deps = {}) {
   if (def && signature !== 'signée') signature = 'signée';
   const amortB = chOk ? tableauAmortissements(chOk, cfg.LMNP.cumulOuverture) : null, statutB = chOk ? blocStatut(chOk, !!close || !!def) : null;
   const S = deps.simulations || (await import('./_simulations.js'));
+  // D102 (audit du 13/12, chiffre « à vérifier ») : année signée, le tableau vient du registre et la liasse du cabinet fait foi (D74) :
+  // le total reporté LU dans la liasse (état 39 C, colonne H) et l'écart avec le registre sont donnés, jamais recalculés à l'écran.
+  // relecture (M6) : une seule lecture, celle de fiscalDefinitif (api/_compta_etat.js › amortReportesCumul, centimes)
+  let hCab = null;
+  if (def) { try { const FD = await (await import('./_compta_etat.js')).fiscalDefinitif(an, { configLmnp: cfg.LMNP, configPerso: cfg.PERSO || {} }); const v = FD && FD.fiscalDefinitif && FD.fiscalDefinitif.amortReportesCumul; hCab = typeof v === 'number' ? v : null; } catch { hCab = null; } }
+  if (amortB && amortB.total && hCab != null) amortB.cabinet = { reportFin: hCab, ecart: typeof amortB.total.reportFin === 'number' ? amortB.total.reportFin - hCab : null };
   const out = {
     entite: s, an, close: close ? String(close) : null, lu_le: (chOk && chOk.maj) || null, ...(def ? { definitif: true } : {}),
     etapes: etapesBilan({ an, auj, close, definitif: def, papiers, papiersErreur, ch, chErreur, signature, c2042: persoAn && persoAn.cases2042, preuve, archives, archivesErreur }),

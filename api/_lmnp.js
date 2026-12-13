@@ -475,7 +475,10 @@ async function lirePointage(at, an) {
     texte: (/** @type {string} */ c) => LE.texteHistorique(LMNP, c, { meta: (f) => g(at, cheminApi(f) + '?$select=lastModifiedDateTime'), texteDe: async (f) => (await import('./_compta.js')).texteDe(at, f) })
   };
   const entrees = await LE.entreesDuPointage(p, lire, { close });
-  return { maj: p.maj, compte: p.compte, aJustifier, parMois, juge: { ...juge, entrees, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || !!entrees.bloquant } };
+  // D102 (audit de forme du 13/12, correction 2 : un seul chiffre par sujet) : toutes les dépenses « à justifier » (récentes et en
+  // retard) jointes à la banque jugée : l'onglet Papiers, l'Accueil, l'Agenda et le Bilan comptable comptent la même liste
+  // (longueur = parStatut « à justifier »), au lieu des seules lignes rattachées à une case du mois (manquants[].debits).
+  return { maj: p.maj, compte: p.compte, aJustifier, parMois, juge: { ...juge, aJustifierListe: aJustifier, entrees, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || !!entrees.bloquant } };
 }
 
 /** @param {any} at @param {{ an?: any, frais?: boolean }} [opts] */
