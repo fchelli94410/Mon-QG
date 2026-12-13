@@ -12,6 +12,7 @@ import { TOLERANCE_EUROS_CENTIMES } from './_rapprochement.js';
 import { controle2042CPro } from './_controles_compta.js';
 import { casesEnVigueur } from './_comparer_cases.js';
 import { deduitDe } from './_registre39c.js';
+import { anneeDefinitive } from './_porte.js';
 
 export const ETATS = { fait: 'fait', aFaire: 'à faire', bloque: 'bloqué', aVerifier: 'à vérifier' };
 const euros = (/** @type {number} */ c) => `${(c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ /g, ' ')} €`;
@@ -64,8 +65,31 @@ export function chiffresPapiers(d) {
 }
 
 /**
+ * D88 (Franck, 09/12/2026 : « dans parcours bilan 2025 il y a du à faire, à vérifier, bloqué, ce n'est pas possible » ; règle « comme un
+ * expert-comptable ») : année close dont la liasse corrigée du cabinet est déposée = les 6 étapes « fait », chacune avec la pièce
+ * déposée qui le prouve (config/lmnp.json › plaquettesCorrigees.<an>.fichier ; déclaration des revenus : config/perso.json › cases2042).
+ * @param {number} an @param {any} close @param {{ fichier: string, luLe?: string }} def @param {any} c2042
+ */
+function etapesDefinitives(an, close, def, c2042) {
+  const src = `liasse corrigée du cabinet : ${def.fichier}${def.luLe ? `, lue le ${def.luLe}` : ''}`;
+  const cor = c2042 && c2042.corrective, decl = c2042 && (c2042.source || (cor && cor.source));
+  const src2042 = decl ? `déclaration des revenus : ${c2042.source || ''}${cor && cor.source ? `${c2042.source ? ' ; ' : ''}corrective : ${cor.source}` : ''}` : src;
+  return [
+    etape('papiers', 'Papiers complets', ETATS.fait, `Année close : papiers remis au cabinet, plus rien à demander.`, `config/lmnp.json › anneesCloses › ${an} : ${String(close || '')}`),
+    etape('ecritures', 'Écritures', ETATS.fait, 'Tenues par le cabinet ; la liasse corrigée fait foi.', src),
+    etape('amortissements', 'Amortissements', ETATS.fait, 'Dotations et amortissements reportés : ceux de la liasse corrigée (état de suivi 39 C).', src),
+    etape('liasse', 'Liasse 2031 / 2033', ETATS.fait, 'Liasse corrigée déposée par le cabinet.', src),
+    // Relecture (G2) : sans déclaration des revenus lue, 2042 C PRO et dépôt restent « à vérifier » (jamais un faux « fait »)
+    decl ? etape('2042cpro', '2042 C PRO', ETATS.fait, `Déclarée${cor ? ', puis corrigée (déclaration corrective)' : ''}.`, src2042)
+      : etape('2042cpro', '2042 C PRO', ETATS.aVerifier, 'Déclaration des revenus de l’année non lue.', 'config/perso.json (cases déclarées)'),
+    decl ? etape('depot', 'Dépôt', ETATS.fait, 'Liasse corrigée établie par le cabinet ; déclaration des revenus déposée.', `${src} ; ${src2042}`)
+      : etape('depot', 'Dépôt', ETATS.aVerifier, 'Déclaration des revenus de l’année non lue.', src)
+  ];
+}
+
+/**
  * Les 6 étapes. Entrées toutes LUES (aucune n'est devinée) :
- * @param {{ an: number, auj: string, close?: any, papiers?: any, papiersErreur?: string|null, ch?: any, chErreur?: string|null,
+ * @param {{ an: number, auj: string, close?: any, definitif?: any, papiers?: any, papiersErreur?: string|null, ch?: any, chErreur?: string|null,
  *   signature?: string|null, c2042?: any, preuve?: any, archives?: any, archivesErreur?: string|null, registreChemin?: string }} o
  *  papiers = résumé etat_lmnp (resumeEtatLMNP : comptés par chiffresPapiers comme l’onglet Papiers ; erreurs_lecture, sources_non_lues) ;
  *  ch = chiffresLMNP (registre, liasse, feuille, état 39 C, cumul) ; signature = état de la feuille LMNP (« signée », « à resigner »,
@@ -73,7 +97,8 @@ export function chiffresPapiers(d) {
  *  preuve = config/lmnp.json › preuvesDepot[an] (accusé de réception de la liasse) ; archives = archivesIR (PDF de la déclaration
  *  des revenus rangé, op archives).
  */
-export function etapesBilan({ an, auj, close = null, papiers = null, papiersErreur = null, ch = null, chErreur = null, signature = null, c2042 = null, preuve = null, archives = null, archivesErreur = null, registreChemin = '' }) {
+export function etapesBilan({ an, auj, close = null, definitif = null, papiers = null, papiersErreur = null, ch = null, chErreur = null, signature = null, c2042 = null, preuve = null, archives = null, archivesErreur = null, registreChemin = '' }) {
+  if (definitif && definitif.fichier) return etapesDefinitives(an, close, definitif, c2042);
   const enCours = String(auj) < `${an + 1}-01-01`; // l'année n'est pas finie : écritures et liasse ne peuvent pas être finales
   const out = [];
   // 1. Papiers complets : les 3 chiffres de l'onglet Papiers (chiffresPapiers, même calcul), donnée absente = « à vérifier »
@@ -261,10 +286,14 @@ export function controleLoyers(ch, historiques, biens = []) {
  * Documents à éditer (pages et opérations EXISTANTES de Mon QG, rien de nouveau côté serveur) et façon de les modifier.
  * verrou = feuille signée (signature:lmnp:AAAA, seule clé lue par api/_porte.js) : toute modification = rectification tracée (V6).
  * Année close dans les réglages (anneesCloses) sans signature : rien n'est verrouillé, l'écran le dit.
- * @param {number} an @param {{ close?: any, signee?: boolean, registre?: string, anEnCours?: number|null }} o
+ * @param {number} an @param {{ close?: any, signee?: boolean, definitif?: boolean, registre?: string, anEnCours?: number|null }} o
  */
-export function documentsBilan(an, { close = null, signee = false, registre = '', anEnCours = null } = {}) {
+export function documentsBilan(an, { close = null, signee = false, definitif = false, registre = '', anEnCours = null } = {}) {
   const a = encodeURIComponent(String(an));
+  // D88 : année définitive (liasse corrigée déposée) = signée : verrou V6 actif, aucun bloc « Modification » ni outil d'édition
+  // à l'écran (Franck, 09/12 22 h 05 : « je n'ai pas compris ») ; les pièces du cabinet sont listées à part (documentsCabinet).
+  // remarque 8 de Franck (09/12 22 h 05) : sur une année définitive, ni ce bloc ni la phrase « Ces pages s'ouvrent sur l'année en cours… »
+  if (definitif) return { docs: [], verrou: true, rectification: null, absents: [] };
   const verrou = !!signee; // seule la signature verrouille (api/_porte.js › verrouPeriode lit signature:lmnp:AAAA) ; anneesCloses n'est pas lu par la porte
   const docs = [
     { etape: 'papiers', titre: 'Papiers de l’année', detail: 'Ce qui manque, à vérifier, à classer', lien: '/lmnp', modifier: 'Ajouter le papier (bouton « + » de l’accueil) ou le ranger dans son dossier OneDrive ; le classer : onglet Papiers' },
@@ -280,7 +309,7 @@ export function documentsBilan(an, { close = null, signee = false, registre = ''
   const rectification = signee
     ? `Feuille ${an} signée : toute modification est une rectification tracée : une nouvelle version avec un motif écrit (10 caractères au moins), l’ancienne reste visible (règle V6). Les outils de Claude (ajouter_charge_lmnp, maj_report_lmnp, decider_lmnp) demandent ce motif.`
     : close ? `Année ${an} close dans les réglages, mais pas encore signée dans Mon QG : les outils écrivent encore sans motif ni rectification tracée (le verrou V6 ne vient qu’avec la signature de la feuille de contrôle).` : null;
-  // M6 : /lmnp ne lit pas l'année dans son adresse (public/lmnp.js) : ses pages s'ouvrent sur l'année en cours
+  // M6 : /lmnp ne lit pas l'année dans son adresse (public/lmnp.js) : ses pages s'ouvrent sur l'année en cours (gardé hors année définitive)
   const noteAnnee = anEnCours != null && Number(anEnCours) !== Number(an) ? `Ces pages s’ouvrent sur l’année en cours (${anEnCours}) : choisis ${an} en haut de chacune. Le plan B, lui, est celui de ${an}.` : null;
   return { docs, verrou, rectification, ...(noteAnnee ? { noteAnnee } : {}), absents: [] }; // D66 : le FEC est produit par Mon QG (pièces de l'année, api/_lmnp_pieces.js)
 }
@@ -352,12 +381,14 @@ export async function etatBilan(s, q, deps = {}) {
   const ent = etat && etat.pointage && etat.pointage.juge && etat.pointage.juge.entrees;
   const historiques = ent && Array.isArray(ent.historiques) ? ent.historiques : null;
   const chOk = ch && !ch.absent ? ch : null;
+  const def = anneeDefinitive(cfg.LMNP, an); // D88 : liasse corrigée déposée = année signée (même règle que la porte V6)
+  if (def && signature !== 'signée') signature = 'signée';
   const out = {
-    entite: s, an, close: close ? String(close) : null, lu_le: (chOk && chOk.maj) || null,
-    etapes: etapesBilan({ an, auj, close, papiers, papiersErreur, ch, chErreur, signature, c2042: persoAn && persoAn.cases2042, preuve, archives, archivesErreur }),
+    entite: s, an, close: close ? String(close) : null, lu_le: (chOk && chOk.maj) || null, ...(def ? { definitif: true } : {}),
+    etapes: etapesBilan({ an, auj, close, definitif: def, papiers, papiersErreur, ch, chErreur, signature, c2042: persoAn && persoAn.cases2042, preuve, archives, archivesErreur }),
     amortissements: chOk ? tableauAmortissements(chOk, cfg.LMNP.cumulOuverture) : null,
     loyers: chOk ? controleLoyers(chOk, historiques, cfg.LMNP.biens || []) : null,
-    documents: documentsBilan(an, { close, signee: signature === 'signée', registre: (ch && ch.registre) || '', anEnCours: Number(auj.slice(0, 4)) }),
+    documents: documentsBilan(an, { close, signee: signature === 'signée', definitif: !!def, registre: (ch && ch.registre) || '', anEnCours: Number(auj.slice(0, 4)) }),
     pieces: (deps.pieces || (await import('./_lmnp_pieces.js'))).piecesAnnee(an, auj), // D66 : pièces produites par Mon QG (liens), comparaison lue à part
     piecesCabinet: await documentsCabinet(an, { close, lmnp: cfg.LMNP, perso: cfg.PERSO, lien: deps.lien || (async (/** @type {string} */ c) => {
       const J = await import('./_jsonsur.js'); const m = await avecDelai(J.g(at, J.cheminApi(c) + '?$select=webUrl'), ms); return (m && m.webUrl) || null; }) })

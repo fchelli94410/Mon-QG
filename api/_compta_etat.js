@@ -152,7 +152,14 @@ export async function fiscalDefinitif(an, deps = {}) {
     lignes: [['Loyers et produits', '218', b['218']], ['Charges', '242', b['242']], ['Impôts et taxes', '244', b['244']], ['Intérêts d’emprunt', '294', b['294']], ['Amortissements de l’année', '254', b['254']]].map(([lib, c, v]) => ({ lib, case: c, montant: cen(v) })),
     resultat: cen(b['310']), source: `${src} : 2033-B, cases 218, 242, 244, 294, 254 et 310`
   };
+  // DC43 (Franck, 09/12/2026 22 h 05 : « un vrai résumé du bilan ») : réintégration art. 39 C (case 318) et impôt. Impôt = 0 seulement si
+  // le résultat fiscal lu vaut 0 ET la case 5NA lue dans la déclaration vaut 0 ; sinon null (« à vérifier » : jamais calculé ici).
+  const c2042 = (((deps.configPerso || (await import('./_config.js')).PERSO) || {})[`annee${an}`] || {}).cases2042 || null;
+  const { casesEnVigueur } = await import('./_comparer_cases.js');
+  const v5NA = c2042 ? casesEnVigueur(c2042)['5NA'] : undefined;
+  const impot = pc.resultatFiscal === 0 && v5NA === 0 ? { montant: 0, case5NA: 0, source: `${c2042.source || (c2042.corrective && c2042.corrective.source) || 'déclaration des revenus'} : case 5NA` } : null;
   return { fiscalDefinitif: { resultat: Math.round(pc.resultatFiscal * 100), source: `${src}${pc.resultatFiscalSource ? ` : ${pc.resultatFiscalSource}` : ''}`,
+    reintegration: cen(b['318']), impot,
     amortReportes: cen(b['318']), amortSource: `${src} : 2033-B case 318 (art. 39 C)`,
     // relecture (M1) : total des amortissements reportés = état de suivi 39 C, colonne H (cumul), dont l'année = case 318
     amortReportesCumul: cen((pc.e39C || {}).H), amortCumulSource: `${src} : état de suivi 39 C, colonne H`,

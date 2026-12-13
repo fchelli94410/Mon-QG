@@ -31,7 +31,7 @@ test('accueil (D55, D61) : argent qui reste en chiffre principal, résultat impo
   assert.match(h, new RegExp('cf-gros" style="color:#2E9E62">\\+' + e(4499.33)));
   assert.match(h, /de janvier à fin novembre 2026/);
   // DC40 / DC42 : à gauche le bloc phare de Résultats (4 composantes), à droite le résultat comptable du registre
-  assert.match(h, /Prêts \(mensualités complètes\)/); assert.match(h, /Résultat comptable<\/div><div class="cf-gros" style="color:#2E9E62">\+/);
+  assert.match(h, /Prêts \(mensualités complètes\)/); assert.match(h, /Résultat comptable<\/div><div class="s">[^<]*<\/div><div class="cf-gros" style="color:#2E9E62">\+/);
   assert.ok(h.indexOf('Ce que la location meublée rapporte vraiment') < h.indexOf('Résultat comptable'), 'argent réel à gauche, comptable à droite');
   assert.doesNotMatch(h, /Bilan 2026/, 'bilan synthétique seulement pour une année close');
   assert.match(h, new RegExp('cf-fiscal">Résultat imposable \\(registre\\) : \\+' + e(8599.33)));
@@ -45,7 +45,7 @@ test('accueil (D55, D61) : argent qui reste en chiffre principal, résultat impo
   const inc = accueil({ id: 'lmnp' }, { ...d, _photo: { ...p, cashflow: { ...cashflow, total: { ...cashflow.total, complet: false } } } }, ui);
   assert.match(inc, new RegExp('cf-gros" style="color:#374151">\\+' + e(4499.33) + '.*provisoire')); assert.doesNotMatch(inc, /incomplet/i); // D79
   const sansRes = accueil({ id: 'lmnp' }, { ...d, _photo: photoOk }, ui);
-  assert.match(sansRes, /Résultat comptable<\/div><div class="cf-gros" style="color:#9CA3AF">—<\/div><div class="s">à vérifier/); // DC42 : registre non lu, jamais un faux 0
+  assert.match(sansRes, /Résultat comptable<\/div><div class="s">[^<]*<\/div><div class="cf-gros" style="color:#9CA3AF">—<\/div><div class="s">à vérifier/); // DC42 : registre non lu, jamais un faux 0
   assert.match(sansRes, /calcul non reçu/); assert.doesNotMatch(sansRes, /incomplet/i);
 });
 
@@ -236,7 +236,7 @@ test('DC41/DC42 : Résultats, chaque appartement montre argent réel ET résulta
   const cf = { an: 2025, dernierMoisClos: 12, total: { loyers: 1000, depenses: 300, pret: 0, impots: 0, reste: 700, complet: true, familles: [{ nom: 'Ménage', montant: 300 }] },
     biens: [{ nom: 'A', loyers: 1000, depenses: 300, pret: 0, impots: 0, reste: 700, complet: true, prets: [], familles: [{ nom: 'Ménage', montant: 300 }] }], mois: [], alertes: [], sources: [] };
   const r = globalThis.ComptaVues.bilan({ id: 'lmnp' }, { _photo: { an: 2025, close: true, cashflow: cf, biens: [{ nom: 'A', resultatComptable: -5000 }] } }, ui);
-  assert.match(r, /Argent réel<\/div><div class="cf-moyen" style="color:#2E9E62">\+/);
+  assert.match(r, /Trésorerie nette<\/div><div class="cf-moyen" style="color:#2E9E62">\+/);
   assert.match(r, /Résultat comptable<\/div><div class="cf-moyen" style="color:#B3442B">−/);
   assert.match(r, /Dépenses par famille/); assert.match(r, /Ménage/);
   const sans = globalThis.ComptaVues.bilan({ id: 'lmnp' }, { _photo: { an: 2025, cashflow: cf, biens: [{ nom: 'A', resultatComptable: null }] } }, ui);

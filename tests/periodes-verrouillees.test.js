@@ -527,7 +527,7 @@ test('relecture 4 : date du registre rendue en numéro par Excel (45809 = 2025-0
   await avecFaux({}, { "worksheets('Charges')/usedRange": charges }, async ({ ecrits }) => {
     const apres = ['2025-06-01', 'Arles', 'Divers', 'Leroy', 'ampoules', 12, 12, 'Charge', '', ''];
     assert.deepEqual(await valeurRegistre('t', { cle: 'charge|2025-06-01|Arles|ampoules', ecritDans: 2025, apres }), apres);
-    const r = await ajouterChargeLMNP('t', 2025, { date: '2025-06-01', bien: 'Arles', fournisseur: 'Leroy', objet: 'ampoules', montant: 12 });
+    const r = await ajouterChargeLMNP('t', 2025, { date: '2025-06-01', bien: 'Arles', fournisseur: 'Leroy', objet: 'ampoules', montant: 12, motif: 'D88 : 2025 définitive, motif exigé' });
     assert.match(r.erreur, /existe déjà/);
     assert.equal(ecrits.length, 0);
   });
@@ -604,8 +604,10 @@ test('relecture 5, scénario 2 : charge de 12 € changée en 999 dans Excel = d
 
 test('relecture 5, scénario 3 : mois seul contre date Excel = comparé au mois ; date sans jour refusée sur une année signée', async () => {
   const charges = { address: 'Charges!A1:J2', values: [['Date'], [45809, 'Arles', 'Divers', 'Leroy', 'ampoules', 12, 12, 'Charge', '', '']] };
-  await avecFaux({}, { "worksheets('Charges')/usedRange": charges }, async ({ ecrits }) => {
-    const r = await ajouterChargeLMNP('t', 2025, { date: '2025-06', bien: 'Arles', fournisseur: 'Leroy', objet: 'ampoules', montant: 12 });
+  // D88 : 2025 est définitive (liasse corrigée déposée) ; le cas « année non signée » se teste sur 2024 (45444 = 2024-06-01)
+  const c24 = { address: 'Charges!A1:J2', values: [['Date'], [45444, 'Arles', 'Divers', 'Leroy', 'ampoules', 12, 12, 'Charge', '', '']] };
+  await avecFaux({}, { "worksheets('Charges')/usedRange": c24 }, async ({ ecrits }) => {
+    const r = await ajouterChargeLMNP('t', 2024, { date: '2024-06', bien: 'Arles', fournisseur: 'Leroy', objet: 'ampoules', montant: 12 });
     assert.match(r.erreur, /existe déjà/, 'pas de 3e ligne en doublon');
     assert.equal(ecrits.length, 0);
   });

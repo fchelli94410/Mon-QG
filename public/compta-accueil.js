@@ -27,33 +27,13 @@
     if (Array.isArray(p.biens) && p.biens.length) {
       // D61 (demande de Franck du 09/12) : le chiffre principal est l'argent qui reste vraiment (prêts compris, api/_compta_cashflow.js) ;
       // le résultat imposable passe en second, sur une ligne discrète. Incomplet = dit, avec la somme de ce qui est lu.
-      const cf = p.cashflow, F = p.fiscal || {};
+      const cf = p.cashflow;
       const sg = (c) => `${c > 0 ? '+' : c < 0 ? '−' : ''}${eurC(ui, Math.abs(c))}`; // relecture (F9) : 0 sans signe
-      const sortie = (c) => (typeof c === 'number' && isFinite(c) ? `${c > 0 ? '−' : ''}${eurC(ui, Math.abs(c))}` : '— (à vérifier)');
-      const coul = (c) => (c >= 0 ? '#2E9E62' : '#B3442B');
       const mt = (lib, val, style) => `<div class="mt"><div class="s">${lib}</div><div class="amt"${style ? ` style="${style}"` : ''}>${val}</div></div>`;
-      // DC40 (Franck, 09/12/2026 20 h 15 : « c'est ça que je veux avoir en 1re page ») : à gauche, EXACTEMENT le bloc « Ce que la
-      // location meublée rapporte vraiment » de Résultats (même fonction phare, mêmes chiffres de api/_compta_cashflow.js).
-      let reel;
-      if (cf && cf.total && typeof cf.total.reste === 'number' && racine.ComptaVues.phare) reel = racine.ComptaVues.phare(ui, cf, an, !!p.close);
-      else reel = `<div class="card pad cf-phare"><div class="s">Ce que la location meublée rapporte vraiment</div><div class="cf-gros" style="color:#9CA3AF">—</div>${ui.aCompleter([{ texte: 'Calcul à relancer', detail: p.cashflowErreur ? String(p.cashflowErreur) : 'calcul non reçu' }])}</div>`;
-      // DC42 (Franck, 09/12/2026 20 h 18 : « savoir en 2 secondes, comptablement, où en est… ») : à droite, le résultat comptable.
-      // Année close : cases LUES de la liasse corrigée (api/_compta_etat.js › fiscalDefinitif), jamais recalculées ; sinon le registre.
+      // DC40 / DC42 (Franck, 09/12/2026 20 h 15-20 h 18) et remarque 1 (22 h 04, blocs de même taille) : la trésorerie nette (même
+      // fonction phare que Résultats, api/_compta_cashflow.js) et le résultat comptable côte à côte (public/compta-bilan.js › duo).
       const FD = p.close && p.fiscalDefinitif && typeof p.fiscalDefinitif.resultat === 'number' ? p.fiscalDefinitif : null;
-      const CP = FD && FD.comptable && typeof FD.comptable.resultat === 'number' ? FD.comptable : null, TT = p.total || {};
-      let compta = '<div class="card pad"><div class="s">Résultat comptable</div>';
-      if (CP) {
-        compta += `<div class="cf-gros" style="color:${coul(CP.resultat)}">${sg(CP.resultat)}</div><div class="s">liasse corrigée du cabinet · année ${ui.esc(an)} entière</div><div style="margin-top:10px">`
-          + CP.lignes.map((l) => mt(ui.esc(l.lib), l.case === '218' ? (typeof l.montant === 'number' ? sg(l.montant) : '— (à vérifier)') : sortie(l.montant), l.case === '218' ? 'color:#2E9E62' : '')).join('')
-          + `</div><details class="cf-det"><summary class="s">source</summary><div class="s">${ui.esc(CP.source)}</div></details>`;
-      } else if (typeof TT.resultatComptable === 'number') {
-        compta += `<div class="cf-gros" style="color:${coul(TT.resultatComptable)}">${sg(TT.resultatComptable)}</div><div class="s">d’après le registre${p.lu_le ? ` lu le ${ui.esc(ui.jm(p.lu_le))}` : ''}</div><div style="margin-top:10px">`
-          + mt('Loyers et produits', sg(TT.recettes), 'color:#2E9E62') + mt('Charges (intérêts et impôts compris)', sortie(TT.charges)) + mt('Amortissements de l’année', sortie(TT.amort)) + '</div>'
-          + (p.erreursRegistre ? `<div class="s" style="color:#9A6212">à vérifier : ${p.erreursRegistre} ligne${p.erreursRegistre > 1 ? 's' : ''} du registre illisible${p.erreursRegistre > 1 ? 's' : ''}, non comptée${p.erreursRegistre > 1 ? 's' : ''}</div>` : '')
-          + `<div class="s cf-fiscal">Résultat imposable (registre) : ${typeof F.imposable === 'number' ? sg(F.imposable) : '— (calcul du moteur non reçu)'}</div>`;
-      } else compta += '<div class="cf-gros" style="color:#9CA3AF">—</div><div class="s">à vérifier : registre non lu en entier</div>';
-      compta += `<div class="s" style="margin-top:6px">Résultat comptable = loyers − charges − impôts − intérêts − amortissements${CP ? ' (cases de la liasse, arrondies à l’euro)' : ', année entière'}.</div></div>`;
-      h += `<div class="cf-duo" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;align-items:start">${reel}${compta}</div>`;
+      if (racine.ComptaVues.duo) h += racine.ComptaVues.duo(ui, p, cf, an);
       // DC40 : année close, bilan très synthétique sous les 2 cases (cases lues de la liasse corrigée et de la déclaration corrective).
       if (FD) {
         const D = FD.deficits;
@@ -81,8 +61,11 @@
     const lignes = [];
     if (ok != null && manque != null) {
       const intr = nb(t.introuvable) || 0, av = nb(t.a_verifier) || 0; // lus tels quels dans etat_lmnp (année close : les manquants y deviennent introuvables)
-      const det = [av ? `${av} à vérifier` : '', intr ? `${intr} introuvable${intr > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
-      lignes.push(`<div class="pad"><div class="t">${ok} papiers reçus · ${manque} manquant${manque > 1 ? 's' : ''} à ce jour</div>${det ? `<div class="s">${det}</div>` : ''}<div class="sbar" style="margin-top:8px"><span style="flex:${ok};background:#2E9E62"></span><span style="flex:${av};background:#6B7280"></span><span style="flex:${manque + intr};background:#E3A33B"></span></div></div>`);
+      // Remarque 2 de Franck (09/12 22 h 04) : 0 manquant = barre pleine. Les papiers « à vérifier » sont reçus (vert clair) ; année
+      // close : les introuvables ne sont plus demandés (anneesCloses), ils sortent de la barre et sont dits à part.
+      const ouverts = manque + (p.close ? 0 : intr);
+      const det = [av ? `${av} à vérifier` : '', intr ? `${intr} introuvable${intr > 1 ? 's' : ''}${p.close ? ', plus demandés (année close)' : ''}` : ''].filter(Boolean).join(' · ');
+      lignes.push(`<div class="pad"><div class="t">${ok} papiers reçus · ${manque} manquant${manque > 1 ? 's' : ''} à ce jour</div>${det ? `<div class="s">${det}</div>` : ''}<div class="sbar" style="margin-top:8px"><span style="flex:${ok};background:#2E9E62"></span><span style="flex:${av};background:#9BD4B4"></span><span style="flex:${ouverts};background:#E3A33B"></span></div></div>`);
     }
     if (cm) lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', `Relevés manquants sur ${pl(cm, 'compte', 'comptes')}`, 'à déposer', ' data-onglet="2"'));
     if (aj) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `${pl(aj, 'dépense à justifier', 'dépenses à justifier')}`, 'lignes du relevé sans papier', ' data-onglet="2"'));

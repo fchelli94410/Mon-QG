@@ -60,7 +60,7 @@ test('comparaison avec l’année d’avant seulement si elle est lue ; année d
   assert.match(t, /Comparé à 2025\s+janvier à fin février/);
   assert.match(t, /Loyers encaissés\s+\+2 500,00 €\s+\+3 000,00 €/);
   assert.match(t, /Dépenses et impôts\s+−450,00 €\s+−600,00 €/);
-  assert.match(t, /Argent qui reste\s+—\s+\+1 200,00 €/);
+  assert.match(t, /Trésorerie nette\s+—\s+\+1 200,00 €/);
   assert.match(t, /2025 provisoire\s+1 point à compléter\s+relevés 2025 non lus/); // D79
 });
 
@@ -103,7 +103,7 @@ test('prêt « à vérifier » (raison des réglages), achats à amortir dits à
     biens: [{ ...CF.biens[0], complet: false, achats: 250000, aVerifier: ['2e prêt à confirmer'], manques: ['à vérifier : 2e prêt à confirmer'] }, CF.biens[1]] };
   const t = txt(bilan(E('lmnp'), { _photo: { ...PHOTO, cashflow: cf, n1Erreur: 'comparaison avec 2025 : lecture impossible (panne)' } }, ui));
   assert.match(t, /1 point à compléter\s+A : prêt à vérifier\s+détail\s+2e prêt à confirmer/); // lot D66 (C2) : raison dite une fois, en haut, détail replié
-  assert.match(t, /Dont achats à amortir : 2 500,00 € comptés en sortie \(si financés par le prêt, à retirer\)/);
+  assert.match(t, /Les dépenses comprennent 2 500,00 € d’achats durables \(mobilier, travaux\), amortis en comptabilité\. S’ils ont été payés avec le prêt, cet argent n’est pas sorti de ton compte\./);
   assert.match(t, /Lignes datées de l’année seule/);
   assert.match(t, /comparaison avec 2025 : lecture impossible \(panne\)/);
 });

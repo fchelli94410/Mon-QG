@@ -20,8 +20,10 @@
     const C = ui.COUL, quand = b.copie && !isNaN(new Date(b.copie).getTime()) ? new Date(b.copie).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(' ', ' à ') : '';
     const docs = (b.documents && b.documents.docs) || [];
     let h = quand ? `<p class="copie">Parcours de la lecture du ${ui.esc(quand)}${b._enCours ? ' · mise à jour en cours…' : ''}</p>` : '';
-    if (b.documents && b.documents.rectification) h += `<div class="card pad bc-rect"><b>${b.documents.verrou ? 'Modification par rectification' : 'Modification'}</b><div class="s">${ui.esc(b.documents.rectification)}</div></div>`;
-    if (b.documents && b.documents.noteAnnee) h += `<p class="copie">${ui.esc(b.documents.noteAnnee)}</p>`; // /lmnp s'ouvre sur l'année en cours (M6)
+    // D88 : année définitive (liasse corrigée déposée) = signée ; une phrase simple, sans jargon (remarque 8 de Franck, 09/12 22 h 05)
+    if (b.definitif) h += `<div class="card pad"><span class="tagg">Année ${ui.esc(b.an || '')} signée</span><div class="s" style="margin-top:6px">Liasse corrigée déposée par le cabinet. Toute correction se fait avec un motif écrit, gardé dans l’historique.</div></div>`;
+    else if (b.documents && b.documents.rectification) h += `<div class="card pad bc-rect"><b>${b.documents.verrou ? 'Modification par rectification' : 'Modification'}</b><div class="s">${ui.esc(b.documents.rectification)}</div></div>`;
+    if (!b.definitif && b.documents && b.documents.noteAnnee) h += `<p class="copie">${ui.esc(b.documents.noteAnnee)}</p>`; // /lmnp s'ouvre sur l'année en cours (M6)
     h += ui.H(`Parcours du bilan ${ui.esc(b.an || '')}`, '6 étapes') + '<div class="card">' + b.etapes.map((e, i) => {
       const ds = docs.filter((x) => x.etape === e.id);
       return `<div class="bc-et"><div class="bc-l"><span class="bc-n">${i + 1}</span><b>${ui.esc(e.titre)}</b><span class="${TAG[e.etat] || 'tagv'}">${ui.esc(e.etat)}</span></div>`
@@ -164,6 +166,36 @@
     ];
   }
 
+  /**
+   * DC43 (Franck, 09/12/2026 22 h 05 : « développer un peu comme un résumé avec les infos chiffrées importantes ») : résumé du bilan d'une
+   * année close, cases LUES de la liasse corrigée (api/_compta_etat.js › fiscalDefinitif), jamais recalculées ; case absente = « à vérifier ».
+   */
+  function resume(ui, FD, an, moteur) {
+    const CP = FD.comptable || {}, L = Array.isArray(CP.lignes) ? CP.lignes : [];
+    const sg = (c) => (typeof c === 'number' && isFinite(c) ? `${c > 0 ? '+' : c < 0 ? '−' : ''}${ui.eur(Math.abs(c) / 100)}` : '<span class="bc-av">à vérifier</span>');
+    const out = (c) => (typeof c === 'number' && isFinite(c) ? `${c > 0 ? '−' : ''}${ui.eur(Math.abs(c) / 100)}` : '<span class="bc-av">à vérifier</span>');
+    const ln = (lib, val, cls) => `<div class="mt${cls ? ' ' + cls : ''}"><div class="s">${lib}</div><div class="amt">${val}</div></div>`;
+    const cas = (k) => (L.find((l) => l.case === k) || {}).montant;
+    const D = FD.deficits;
+    let h = ui.H(`Résumé du bilan ${ui.esc(an)}`, 'liasse corrigée du cabinet') + '<div class="card pad bc-resume">';
+    h += '<div class="s" style="font-weight:600;margin-bottom:2px">Compte de résultat</div>'
+      + ln('Loyers et produits', `<span style="color:#2E9E62">${sg(cas('218'))}</span>`)
+      + ln('Charges', out(cas('242'))) + ln('Impôts et taxes', out(cas('244'))) + ln('Intérêts d’emprunt', out(cas('294'))) + ln('Amortissements de l’année', out(cas('254')))
+      + ln('<b>Résultat comptable</b>', `<b>${sg(CP.resultat)}</b>`, 'bc-tot');
+    h += '<div class="s" style="font-weight:600;margin:12px 0 2px">Passage au résultat fiscal</div>'
+      + ln('Réintégration des amortissements (art. 39 C)', sg(FD.reintegration))
+      + ln('<b>Résultat fiscal</b>', `<b>${sg(FD.resultat)}</b>`, 'bc-tot')
+      + ln('Amortissements reportés, total', typeof FD.amortReportesCumul === 'number' ? ui.eur(FD.amortReportesCumul / 100) : '<span class="bc-av">à vérifier</span>')
+      + ln(`Déficits reportables${D && Array.isArray(D.parAnnee) ? ` (${D.parAnnee.map((x) => `${ui.esc(x.an)} : ${typeof x.montant === 'number' ? ui.eur(x.montant / 100) : 'à vérifier'}`).join(' · ')})` : ''}`, D && typeof D.total === 'number' ? ui.eur(D.total / 100) : '<span class="bc-av">à vérifier</span>')
+      + ln(`<b>Impôt sur la location meublée</b>${FD.impot ? '<br><span style="font-size:11px">résultat fiscal nul et case 5NA déclarée à 0 : rien d’imposé</span>' : ''}`, FD.impot ? `<b>${ui.eur(FD.impot.montant / 100)}</b>` : '<span class="bc-av">à vérifier</span>');
+    const ec = moteur == null ? null : moteur - FD.resultat;
+    const src = [FD.source, CP.source, FD.amortCumulSource, D && D.source, FD.impot && FD.impot.source].filter(Boolean);
+    h += `<details class="cf-det" style="margin-top:8px"><summary class="s">sources${ec ? ' et écart avec le calcul de Mon QG' : ''}</summary>`
+      + (ec ? `<div class="s bc-rouge">Calcul de Mon QG (registre) : ${eurC(ui, moteur)}, écart ${eurC(ui, ec)} ; la liasse corrigée fait foi.</div>` : '')
+      + src.map((x) => `<div class="s">${ui.esc(x)}</div>`).join('') + '</details></div>';
+    return h;
+  }
+
   racine.ComptaVues.comptable = function (ent, d, ui) {
     d = d || {};
     const an = (d._photo && d._photo.an) || d.annee || d.an || '';
@@ -173,13 +205,8 @@
     // l'Accueil (fiscalDefinitif : liasse corrigée du cabinet, lue) en premier ; le calcul du moteur à côté, écart nommé s'il diffère.
     const FD = p.close && p.fiscalDefinitif && typeof p.fiscalDefinitif.resultat === 'number' ? p.fiscalDefinitif : null;
     const moteur = p.fiscal && typeof p.fiscal.imposable === 'number' ? p.fiscal.imposable : null;
-    if (FD) {
-      const ec = moteur == null ? null : moteur - FD.resultat;
-      h += ui.H(`Résultat fiscal définitif ${ui.esc(an)}`, 'liasse corrigée') + `<div class="card pad"><div class="mt"><div class="s"><b>Résultat fiscal définitif</b> (liasse corrigée)</div><div class="amt">${eurC(ui, FD.resultat)}</div></div>`
-        + `<div class="s" style="margin-top:6px">Calcul du moteur (registre) : ${moteur == null ? 'non reçu' : eurC(ui, moteur) + (ec ? '' : ' (identique)')}</div>`
-        + (ec ? `<div class="s bc-rouge">Écart moteur − liasse corrigée : ${eurC(ui, ec)}</div>` : '')
-        + (FD.source ? `<details class="cf-det"><summary>source</summary><div class="s">${ui.esc(FD.source)}</div></details>` : '') + '</div>';
-    } else if (moteur != null) {
+    if (FD) h += resume(ui, FD, an, moteur);
+    else if (moteur != null) {
       h += ui.H(`Résultat imposable ${ui.esc(an)}`, 'calcul du moteur') + `<div class="card pad"><div class="mt"><div class="s"><b>Résultat imposable</b></div><div class="amt">${eurC(ui, moteur)}</div></div>`
         + (p.fiscal.ardFin ? `<div class="s" style="margin-top:6px">Amortissements reportés sur les années suivantes : ${eurC(ui, p.fiscal.ardFin)}</div>` : '')
         + (p.fiscal.deficitsFin ? `<div class="s">Déficits reportés : ${eurC(ui, p.fiscal.deficitsFin)}</div>` : '') + '</div>';
@@ -199,7 +226,6 @@
     if (V.piecesDeclaration) h += V.piecesDeclaration(ui);
     // Préparation et édition : pages existantes (pour la location meublée, les documents sont rangés sous chaque étape une fois lus).
     if (!(bil && Array.isArray(bil.etapes))) h += ui.H('Préparer et éditer', 'pages existantes de Mon QG') + '<div class="card">' + liens(ent, an).map(([t, s, href]) => ui.row(C.bleu[0], C.bleu[1], 'doc', ui.esc(t), ui.esc(s), ` data-lien="${ui.esc(href)}"`)).join('') + '</div>';
-    if (!(bil && Array.isArray(bil.etapes))) h += '<p class="copie">Ces pages s’ouvrent sur l’année en cours ; l’année se choisit en haut de chacune.</p>';
     return h;
   };
   racine.ComptaVues.comptable.parcours = parcours;

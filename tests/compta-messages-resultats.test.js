@@ -8,7 +8,8 @@ require('../public/compta-ui.js');
 require('../public/compta-bilan.js');
 const ui = globalThis.ComptaUI;
 const bilan = globalThis.ComptaVues.bilan;
-const txt = (h) => h.replace(/<details[\s\S]*?<\/details>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+// sections repliables de Résultats (cf-sec, remarque 4 de Franck) : leur contenu compte ; les autres détails repliés sont retirés
+const txt = (h) => h.replace(/<details(?! class="card cf-sec")[\s\S]*?<\/details>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const M = (mois, o = {}) => ({ mois, loyers: 100000, depenses: 10000, pret: 50000, impots: 0, reste: 40000, complet: true, loyersSaisis: true, manques: [], ...o });
 
 const ALERTES = [{ texte: 'Saint-Maurice : échéances BRED de février à novembre non lues', detail: 'prêt BRED n° 999 (tableau.pdf)' }, { texte: 'Loyers de novembre à saisir au registre', detail: 'onglet Recettes' }];
@@ -45,7 +46,7 @@ test('B3 : doute sans effet sur le chiffre : replié « à vérifier », pas dan
   assert.match(h, /<details class="cf-av"[^>]*><summary[^>]*>1 point à vérifier, sans effet sur le chiffre<\/summary><ul class="puces gris"><li>Montévrain : lien du prêt LCL à confirmer/);
   const complet = { ...CF, total: { ...CF.total, complet: true }, biens: [{ ...CF.biens[0], complet: true, alertes: [], manques: [] }], alertes: [], manques: [], mois: [M('2026-01')] };
   // DC42 : année close complète, résultat comptable de chaque appartement lu (registre) : rien « à vérifier »
-  const c = bilan({ id: 'lmnp' }, { _photo: { ...PH, an: 2025, close: true, biens: complet.biens.map((b) => ({ nom: b.nom, resultatComptable: 100 })), cashflow: { ...complet, an: 2025 } } }, ui);
+  const c = bilan({ id: 'lmnp' }, { _photo: { ...PH, an: 2025, close: true, biens: complet.biens.map((b) => ({ nom: b.nom, resultatComptable: 100 })), total: { recettes: 1000, charges: 500, amort: 400, resultatComptable: 100 }, cashflow: { ...complet, an: 2025 } } }, ui);
   assert.doesNotMatch(c, /incomplet|à vérifier|Il manque/); assert.match(c, /te fait gagner de l’argent/);
 });
 

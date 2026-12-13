@@ -31,16 +31,15 @@ test('cinq onglets (D60) : Comptes retiré, Résultats en 2e, « Bilan comptable
 
 // Relecture du lot D66 (M2) : année close : même source que l'Accueil (fiscalDefinitif, liasse corrigée lue) en premier ;
 // le calcul du moteur à côté, avec l'écart nommé s'il diffère ; année ouverte : le calcul du moteur seul, comme avant.
-test('M2 : année close : résultat fiscal définitif (liasse corrigée) en premier, calcul du moteur à côté avec l’écart nommé', () => {
+test('M2 puis DC43 : année close : résumé du bilan lu dans la liasse corrigée ; calcul du moteur seulement replié avec l’écart', () => {
   const FD = { resultat: 0, source: 'liasse.pdf, lue le 2026-12-09' };
   const h = vue({ id: 'lmnp' }, { annee: 2025, _bilan: {}, _photo: { an: 2025, close: true, fiscalDefinitif: FD, fiscal: { imposable: 99900 } } }, ui);
-  assert.match(h, /Résultat fiscal définitif 2025/); assert.match(h, /liasse corrigée/);
-  assert.ok(h.indexOf('Résultat fiscal définitif') < h.indexOf('Calcul du moteur'), 'le définitif vient en premier');
-  assert.match(h, /0,00 €/); assert.match(h, /Calcul du moteur \(registre\) : 999,00 €/);
-  assert.match(h, /Écart moteur − liasse corrigée : 999,00 €/);
-  assert.match(h, /<details[^>]*><summary>source<\/summary><div class="s">liasse\.pdf, lue le 2026-12-09/);
+  assert.match(h, /Résumé du bilan 2025/); assert.match(h, /liasse corrigée/);
+  assert.match(h, /<b>Résultat fiscal<\/b><\/div><div class="amt"><b>0,00 €/);
+  assert.match(h, /Calcul de Mon QG \(registre\) : 999,00 €, écart 999,00 €/);
+  assert.match(h, /<div class="s">liasse\.pdf, lue le 2026-12-09/);
   const egal = vue({ id: 'lmnp' }, { annee: 2025, _bilan: {}, _photo: { an: 2025, close: true, fiscalDefinitif: FD, fiscal: { imposable: 0 } } }, ui);
-  assert.doesNotMatch(egal, /Écart moteur/); assert.match(egal, /Calcul du moteur \(registre\) : 0,00 € \(identique\)/);
+  assert.doesNotMatch(egal, /écart/);
   const ouverte = vue({ id: 'lmnp' }, { annee: 2026, _bilan: {}, _photo: { an: 2026, fiscal: { imposable: 859933 } } }, ui);
-  assert.match(ouverte, /Résultat imposable 2026/); assert.doesNotMatch(ouverte, /définitif/);
+  assert.match(ouverte, /Résultat imposable 2026/); assert.doesNotMatch(ouverte, /Résumé du bilan/);
 });
