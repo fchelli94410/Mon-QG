@@ -165,3 +165,31 @@ test('D101 R7 : une attestation d’assurance n’est pas l’avis de cotisation
   const p = 'LMNP26/Le Havre/2026-06-08 - Pacifica LCL - Attestation PNO 2026-2027 - 202,49 € - Le Havre.pdf';
   assert.notEqual(pointer([L('2026-07-08', 16.87)], [p], {})[0].statut, 'justifié');
 });
+// Relecture D101 (2e agent) : cas qui ne doivent PAS être justifiés
+test('relecture D101 G1 : papier d’un autre fournisseur connu (AXA) pour un prélèvement « assurance LCL » = refusé', () => {
+  const p = 'LMNP26/Le Havre/2026-06-08 - AXA - Avis PNO - 420,00 € - Le Havre.pdf';
+  assert.notEqual(pointer([L('2026-06-10', 420)], [p], {})[0].statut, 'justifié');
+});
+test('relecture D101 G2 : facture annuelle de régularisation d’énergie = jamais des mensualités', () => {
+  const p = 'LMNP26/Arles/2026-03-02 - EDF - Facture annuelle de régularisation 2025-2026 - 840,00 € - Arles.pdf';
+  const r = pointer([d('Crédit Agricole', '2026-04-05', 70, 'PRLV SEPA EDF ECHEANCE')], [p], {})[0];
+  assert.notEqual(r.statut, 'justifié');
+});
+test('relecture D101 G3 : échéancier « par mois » : deux prélèvements fin août = un seul justifié', () => {
+  const r = pointer([BO('2026-08-30'), BO('2026-08-31')], [ECH], {});
+  assert.equal(r.filter((x) => x.statut === 'justifié').length, 1);
+});
+test('relecture D101 G4 : ticket Leroy Merlin ne justifie pas des paiements Castorama', () => {
+  const p = 'LMNP26/Courbevoie/2026-03-09 - Leroy Merlin - 3 tickets - 33,13 € - Courbevoie.pdf';
+  const c = (m) => d('Société Générale', '2026-03-10', m, 'CARTE X2204 09/03 CASTORAMA COURBE');
+  assert.ok(pointer([c(6.69), c(8.45), c(17.99)], [p], {}).every((x) => x.statut !== 'justifié'));
+});
+test('relecture D101 M5 : deux avis annuels possibles = pas de choix', () => {
+  const ps = [PNO, 'LMNP26/Le Havre/2026-06-09 - Pacifica LCL - Assurance PNO 2026-2027 - 202,49 € - Le Havre (2).pdf'];
+  assert.notEqual(pointer([L('2026-07-08', 16.87)], ps, {})[0].statut, 'justifié');
+});
+test('relecture D101 M6 : prélèvement PayPal sans marchand et papier d’un marchand inconnu = reste une question', () => {
+  const p = 'LMNP26/Arles/2026-04-02 - Boutique Machin - Lampe - 59,71 € - Arles.pdf';
+  const r = pointer([d('Crédit Agricole', '2026-04-03', 59.71, 'Prlv Paypal Europe S.a.r.l. et Cie S. / 1047627745605/PAYPAL')], [p], {})[0];
+  assert.notEqual(r.statut, 'justifié');
+});

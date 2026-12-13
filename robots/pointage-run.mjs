@@ -19,7 +19,8 @@ const rs = await fetch(`${QG}?op=lmnp-pointage-sources&an=${an}`, { headers: H }
 if (!rs.ok) throw new Error('Mon QG (sources) ' + rs.status + ' ' + await rs.text());
 // V5 fin (07/12) : échéanciers et contrats LMNP lus par le serveur (échéances au centime, api/_rapprochement.js › lireEcheancier) ;
 // absent (serveur ancien) = aucun : les mensualités restent des questions
-const { releves, justifs, decisions, justifsSocietes = { FCI: [], Chelsy: [] }, paypal = { lignes: [], erreur: 'serveur ancien' }, echeanciers: echeanciersLus, papiersPret, montantsLus = {} } = await rs.json(); // D101 : montants lus dans les fiches des papiers
+const { releves, justifs, decisions, justifsSocietes = { FCI: [], Chelsy: [] }, paypal = { lignes: [], erreur: 'serveur ancien' }, echeanciers: echeanciersLus, papiersPret, montantsLus = {}, montantsErreur } = await rs.json(); // D101 : montants lus dans les fiches des papiers
+if (montantsErreur) console.warn(`montants des fiches non lus (${montantsErreur}) : les papiers sans montant dans leur nom restent des questions`); // relecture D101 (F9)
 const echeanciers = echeanciersLus || {}; // relecture du 07/12 : null = aucun échéancier lu
 console.log(`${releves.length} relevés, ${justifs.length} justificatifs, ${Object.keys(decisions).length} décisions`);
 

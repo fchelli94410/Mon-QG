@@ -17,7 +17,7 @@ export function montantsDesFiches(fichiers, fiches) {
   const out = /** @type {Record<string, number>} */ ({});
   for (const f of fichiers || []) {
     const x = fiches && fiches.get(f.id);
-    if (!x || x.erreur || montantDansNom(f.chemin) || /\bavoir\b/i.test(f.chemin)) continue;
+    if (!x || x.erreur || montantDansNom(f.chemin) || /\bavoir\b|contrat|[ée]ch[ée]ancier|relev[ée]|attestation|devis/i.test(f.chemin)) continue; // relecture D101 (F10) : montant d'un contrat ou d'un relevé jamais pris pour un paiement
     const c = Math.round(Number(x.montant_centimes));
     if (!Number.isFinite(c) || c <= 0 || !(Number(x.confiance) >= CONFIANCE_MONTANT_LU)) continue;
     if (x.source !== 'franck' && aRelire(x, f)) continue;
