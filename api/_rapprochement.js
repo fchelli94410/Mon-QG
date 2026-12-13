@@ -62,7 +62,7 @@ export function dansFenetre(type, piece, dateLigne) {
   return t >= jour(du) - f.avant && t <= jour(au) + f.apres;
 }
 
-const finDuMois = (ym) => { const [a, m] = ym.split('-').map(Number); return `${ym}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, '0')}`; };
+export const finDuMois = (ym) => { const [a, m] = ym.split('-').map(Number); return `${ym}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, '0')}`; };
 /** Date du paiement écrite dans le nom d'une pièce (« PAYEE 27-10-2026 » → « 2026-10-27 »), sinon null. */
 export const payeDuNom = (nom) => { const m = /pay[ée]e?\s*(\d\d)[-_. ](\d\d)[-_. ](20\d\d)/i.exec(String(nom || '')); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 // Relecture du 06/12 (V5) : UN seul lecteur de la date écrite dans un nom de papier, utilisé par le pointage LMNP
