@@ -1,0 +1,39 @@
+{
+ "_note": "D100 (13/12/2026, maquette validée par Franck) : « À jour au … » en haut de /compta. Relevé en retard au-delà de joursReleve jours après la fin de la période lue ; robot en retard s'il n'a pas réussi depuis maxHeures heures ; pointage en retard au-delà de joursPointage jours. Robot : état du dernier passage terminé (etatRuns, api/_orga_robots.js ; annulé/sauté écartés) ; seulPlanifie = passages lancés à la main ignorés ; etatServeur = clé qg_etat qui dit si le passage a raté côté serveur.",
+ "joursReleve": 40,
+ "joursPointage": 35,
+ "robots": [
+  {
+   "workflow": "tri-mails.yml",
+   "nom": "Tri des mails",
+   "groupe": "Mails et papiers",
+   "maxHeures": 8,
+   "etatServeur": "tri:dernier"
+  },
+  {
+   "workflow": "pieces.yml",
+   "nom": "Fiches des papiers (lecture de nuit)",
+   "groupe": "Mails et papiers",
+   "maxHeures": 30,
+   "seulPlanifie": true
+  },
+  {
+   "workflow": "robots-sites.yml",
+   "nom": "Factures des sites (robots)",
+   "groupe": "Mails et papiers",
+   "maxHeures": 30
+  },
+  {
+   "workflow": "controles-nuit.yml",
+   "nom": "Contrôles de nuit",
+   "groupe": "Calculs",
+   "maxHeures": 30
+  },
+  {
+   "workflow": "sauvegarde.yml",
+   "nom": "Sauvegarde",
+   "groupe": "Calculs",
+   "maxHeures": 30
+  }
+ ]
+}

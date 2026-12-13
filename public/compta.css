@@ -187,3 +187,13 @@ select.annee{font:inherit;font-size:22px;font-weight:700;color:#1F2937;backgroun
 .sim input,.sim select{font:inherit;font-size:14px;padding:8px 10px;border:1px solid #D9DCE1;border-radius:10px;background:#fff;min-width:0}
 .sim .btn{margin:4px 0 0;justify-self:start;border:0;cursor:pointer}
 @media (min-width:760px){.sim{grid-template-columns:1fr 1fr}.sim .btn{grid-column:1/-1}}
+/* D100 : « À jour au … » (maquette validée par Franck le 13/12/2026) */
+.aj{position:relative;display:flex;justify-content:flex-end;margin:0 0 8px}
+.aj-p{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #E1E3E7;border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;color:#374151;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.aj-p i{width:7px;height:7px;border-radius:50%;background:#2E9E62}.aj-p.aj-r i{background:#DC2626}.aj-p b{color:#DC2626;font-weight:600}
+.aj-pan{position:absolute;top:34px;right:0;z-index:20;width:min(520px,calc(100vw - 24px));background:#fff;border:1px solid #E1E3E7;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.12);padding:14px 16px}
+.aj-t{font-size:15px;font-weight:600;color:#111827}.aj-s{font-size:12px;color:#6B7280;margin:2px 0 8px}
+.aj-g{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#6B7280;margin:12px 0 4px}
+.aj-l{display:flex;justify-content:space-between;gap:12px;padding:7px 8px;border-radius:8px;font-size:13px;color:#111827}
+.aj-l>div{display:flex;flex-direction:column}.aj-l small{font-size:12px;color:#B91C1C;margin-top:2px}.aj-l em{font-style:normal;color:#6B7280;white-space:nowrap}
+.aj-lr{background:#FEF2F2}.aj-lr em{color:#B91C1C}

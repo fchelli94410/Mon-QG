@@ -980,3 +980,4 @@ export function catalogueRegle(biens, reglages) {
     ]
   }));
 }
+export const comptesFraicheur = () => comptesAttendus(COMPTES_POINTES, POINTAGE.biensCompte); // D100 : comptes attendus pour « À jour au … »

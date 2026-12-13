@@ -28,6 +28,16 @@ export async function opComptaEtat(req, res, { send, guard }) {
   if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
   if (q.get('vue') === 'comptable') return send(res, 200, await (await import('./_compta_bilan.js')).etatBilan(s, q)); // D64 : parcours du bilan comptable (api/_compta_bilan.js)
   if (q.get('vue') === 'piece') return (await import('./_lmnp_pieces.js')).opPiece(s, q, res, send); // D66 : pièces comptables produites par l'appli (téléchargement)
+  if (q.get('vue') === 'fraicheur') { // D100 : « À jour au … » : toujours l'état d'aujourd'hui, quelle que soit l'année affichée
+    const { aujourdhuiParis } = await import('./_lmnp.js');
+    try {
+      const at = await (await import('./_tri.js')).jetonServeur('Files.Read.All offline_access');
+      return send(res, 200, await (await import('./_compta_fraicheur.js')).lireFraicheur(at, Number(aujourdhuiParis().slice(0, 4))));
+    } catch (e) {
+      if (e && /** @type {any} */ (e).reconnect) return send(res, 200, { erreur: 'OneDrive à reconnecter', reconnect: true });
+      throw e;
+    }
+  }
   if (q.get('vue') === 'photo') return send(res, 200, await photo(s, q, send)); // D53 : état des lieux (appartements, rendez-vous)
   // Copie datée de la dernière lecture réussie (D43, D52) : renvoyée tout de suite, la relecture en direct (OneDrive, lente) suit.
   const ce = await import('./_copie_ecran.js');
