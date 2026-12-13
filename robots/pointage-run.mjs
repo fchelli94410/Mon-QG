@@ -19,7 +19,7 @@ const rs = await fetch(`${QG}?op=lmnp-pointage-sources&an=${an}`, { headers: H }
 if (!rs.ok) throw new Error('Mon QG (sources) ' + rs.status + ' ' + await rs.text());
 // V5 fin (07/12) : échéanciers et contrats LMNP lus par le serveur (échéances au centime, api/_rapprochement.js › lireEcheancier) ;
 // absent (serveur ancien) = aucun : les mensualités restent des questions
-const { releves, justifs, decisions, justifsSocietes = { FCI: [], Chelsy: [] }, paypal = { lignes: [], erreur: 'serveur ancien' }, echeanciers: echeanciersLus, papiersPret } = await rs.json();
+const { releves, justifs, decisions, justifsSocietes = { FCI: [], Chelsy: [] }, paypal = { lignes: [], erreur: 'serveur ancien' }, echeanciers: echeanciersLus, papiersPret, montantsLus = {} } = await rs.json(); // D101 : montants lus dans les fiches des papiers
 const echeanciers = echeanciersLus || {}; // relecture du 07/12 : null = aucun échéancier lu
 console.log(`${releves.length} relevés, ${justifs.length} justificatifs, ${Object.keys(decisions).length} décisions`);
 
@@ -56,7 +56,7 @@ for (const x of relevesNonLus) console.log(`RELEVÉ NON LU | ${x.compte} | ${x.n
 const vus = new Set();
 const vusTous = new Set(), tousOps = ops.filter((o) => !vusTous.has(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`) && vusTous.add(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`)); // janvier N+1 compris
 ops = ops.filter((o) => o.date.startsWith(String(an)) && !vus.has(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`) && vus.add(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`));
-const lignes = pointer(ops, justifs, decisions, { echeanciers });
+const lignes = pointer(ops, justifs, decisions, { echeanciers, montantsLus });
 const compte = {};
 for (const l of lignes) compte[statutJuge(l)] = (compte[statutJuge(l)] || 0) + 1; // V3 : « justifié » sans papier compté à justifier
 console.log(JSON.stringify(compte));
@@ -70,7 +70,7 @@ const socs = { FCI: { comptes: /^FCI/, justifs: justifsSocietes.FCI || [] }, Che
 const janvier = tousOps.filter((o) => o.date.startsWith(`${an + 1}-01`));
 // relecture du 07/12 : ce 2e pointer() a son PROPRE registre des échéances prises (registrePieces dans pointer) ; il ne sert qu’à
 // ventiler les débits FCI et Chelsy de janvier N+1, jamais à justifier une ligne LMNP de l’année : pas de double emploi
-const suivants = ventiler(janvier, pointer(janvier, justifs, decisions, { echeanciers }), socs, decisions).filter((l) => l.societe === 'FCI' || l.societe === 'Chelsy');
+const suivants = ventiler(janvier, pointer(janvier, justifs, decisions, { echeanciers, montantsLus }), socs, decisions).filter((l) => l.societe === 'FCI' || l.societe === 'Chelsy');
 const depLignes = ajouterPaypal(ventiler(ops, lignes, socs, decisions), (paypal.lignes || []).filter((l) => String(l.date).startsWith(String(an))), justifsSocietes, { suivants });
 // 08/12 : dépense perso par défaut dont la facture est rangée chez FCI ou Chelsy : plus perso (statuts recomptés)
 if (reclasserParSociete(lignes, depLignes)) { for (const k of Object.keys(compte)) delete compte[k]; for (const l of lignes) compte[statutJuge(l)] = (compte[statutJuge(l)] || 0) + 1; }

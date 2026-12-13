@@ -306,7 +306,12 @@ export async function sourcesPointage(at, an, { debut = Date.now() } = {}) {
   const annee = (f) => Number(String(dateDuNom(`${f.dossier || ''}/${f.nom}`).date || '').slice(0, 4)) || 0;
   const PP = await import('./_pret_papier.js');
   const { papiers: papiersPret, nonLus: papiersPretNonLus } = await PP.papiersPretLus(fichiers, chemin, (f) => E.lireTexteEcheancier(at, f), { an, annee, budget: E.budgetLecture(debut) });
-  return { an, releves, justifs, decisions, justifsSocietes, paypal, echeanciers, papiersPret, papiersPretNonLus };
+  // D101 (13/12) : montant lu dans la fiche (qg_pieces) des papiers dont le nom n'a pas de montant (appel de copro, avis d'échéance) ;
+  // base illisible = aucun montant lu (le pointage garde alors ses questions), jamais un montant deviné
+  const sansMontant = fichiers.filter((f) => !/\d[,.]\d{2}\s*(€|EUR)/i.test(f.nom));
+  const { fiches: fichesLues, erreur: montantsErreur } = await fichesPour(sansMontant.map((f) => f.id));
+  const montantsLus = (await import('../robots/pointage_regles.mjs')).montantsDesFiches(sansMontant.map((f) => ({ id: f.id, chemin: chemin(f), modifie: f.modifie })), fichesLues);
+  return { an, releves, justifs, decisions, justifsSocietes, paypal, echeanciers, papiersPret, papiersPretNonLus, montantsLus, ...(montantsErreur ? { montantsErreur } : {}) };
 }
 export async function deposerPointage(at, an, data) {
   an = Number(an);

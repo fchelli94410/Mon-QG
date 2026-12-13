@@ -163,8 +163,19 @@ const autreFournisseur = (j, lib) => { const nj = norm(j); return FOURNISSEURS.s
 // justifs : chemins des fichiers OneDrive ; decisions : { clé: "perso" | "LMNP <bien>" | texte } donné par Franck
 // echeanciers (V5 fin) : { [chemin du papier]: { echeances: [{ date, mois, centimes }], mensualite } } lus dans le TEXTE des
 // échéanciers et contrats (api/_rapprochement.js › lireEcheancier) ; absent = aucun échéancier lu
-export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {}) {
-  echeanciers = echeanciers || {}; // relecture du 07/12 : null = aucun échéancier lu
+// D101 (13/12) : montantsLus { [chemin]: euros } = montant lu dans la fiche du papier (robots/pointage_regles.mjs › montantsDesFiches),
+// seulement pour un papier dont le nom ne porte pas de montant
+export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montantsLus = {} } = {}) {
+  echeanciers = { ...(echeanciers || {}) }; // relecture du 07/12 : null = aucun échéancier lu
+  montantsLus = montantsLus || {};
+  // D101 (R1) : montant d'un papier : celui de son nom, sinon celui lu dans sa fiche
+  const montantDe = (j) => { const m = montantNom(j); return m != null ? m : (Number.isFinite(montantsLus[j]) ? montantsLus[j] : null); };
+  // D101 (R6) : échéancier dont le NOM dit la mensualité (« Échéancier électricité 47,91 € par mois ») et dont le texte n'a pas été lu :
+  // la mensualité du nom vaut pour chaque mois, de la date du papier à un an après (api/_rapprochement.js › echeanceExacte)
+  for (const j of justifs) {
+    const pm = !echeanciers[j] && papierCouvrant(j) && /(\d{1,3}(?:[ .]\d{3})*,\d{2})\s*(?:€|EUR)\s*(?:par|\/)\s*mois/i.exec(j);
+    if (pm) echeanciers[j] = { echeances: [], mensualite: Math.round(montant(pm[1]) * 100), mensualiteDuNom: true };
+  }
   const parMontant = new Map();
   // un avoir (« -12,00 », « moins 26,98 », « avoir ») n'est jamais le justificatif d'un paiement
   for (const j of justifs) if (!/\bavoir\b/i.test(j)) for (const x of j.matchAll(/(?<![-\d]|moins )(\d{1,3}(?:[ .]\d{3})*[,.]\d{2}|\d{4,6}[,.]\d{2})\s*(€|EUR|eur)/g)) {
@@ -172,6 +183,8 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {})
     if (!parMontant.has(k)) parMontant.set(k, []);
     parMontant.get(k).push(j);
   }
+  // D101 (R1) : papier sans montant dans son nom : montant lu dans sa fiche (jamais un avoir)
+  for (const j of justifs) if (!/\bavoir\b/i.test(j) && montantNom(j) == null && Number.isFinite(montantsLus[j])) { const k = montantsLus[j]; if (!parMontant.has(k)) parMontant.set(k, []); parMontant.get(k).push(j); }
   const resultat = [];
   // Un justificatif ne sert qu'à UN paiement, et seulement s'il est daté près du paiement et rangé dans un bien payé par ce compte
   // (16/11 : un abonnement à 9,99 € d'octobre était « justifié » par un chargeur à 9,99 € acheté en mars à Arles).
@@ -213,7 +226,9 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {})
       // sans autre fournisseur connu = question (V5 fin) ; papier d'un autre fournisseur connu : refusé
       // la référence de facture du débit (« R123456789 ») écrite dans le nom du papier désigne aussi le tiers
       const refDebit = /\bR\d{9}\b/.exec(o.libelle);
-      const tiers = !cheque && (tiersConcorde(tiersDuNom(j), o.libelle) || (!!refDebit && j.includes(refDebit[0])));
+      // D101 (R2) : le fournisseur des réglages (config/pointage.json › fournisseurs) reconnaît le libellé ET le papier : même tiers
+      // (« c0381 sdc 144 mal leclerc » ↔ « AF T1 2026 - ETC Gestion », « Sdc 26 Blvd » ↔ « Appel provisions - L'ADB »)
+      const tiers = !cheque && (tiersConcorde(tiersDuNom(j), o.libelle) || (!!refDebit && j.includes(refDebit[0])) || FOURNISSEURS.some(([re, rj]) => re.test(lib) && rj.test(j)) || (!!enseigne && a(enseigne === 'amzn' ? 'amazon' : enseigne, nj)));
       // D99 (13/12/2026) : un prélèvement PayPal ne cite jamais le marchand : la facture d'un marchand connu n'est pas refusée
       // pour ça ; elle ne justifie que si elle est la seule possible (fenêtre « paye » de 10 jours, montant au centime), sinon question
       // relecture D99 : prélèvement PayPal sans marchand (pas « PAYPAL *X ») ; papier daté au jour, d'un marchand connu (enseigne
@@ -228,18 +243,24 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {})
       if (!tiers && !cheque && !viaPaypal && autreFournisseur(j, lib)) continue;
       const ecart = pj ? ecartJours(pj, o.date) : 50;
       const doute = cheque ? 'chèque : le relevé ne dit pas à qui ; ce papier du même montant est-il le bon ?' : !tiers ? 'le nom du papier ne cite pas le fournisseur du relevé : est-ce bien ce papier ?' : !pj ? 'papier sans date lisible : est-ce bien le paiement de ce papier ?' : null;
-      couples.push({ k, j, doute: viaPaypal && !tiers ? null : doute, paypal: viaPaypal && !tiers, score: ecart + (tiers ? 0 : 300) - (mots.some((w) => norm(j).includes(w)) ? 200 : 0) });
+      // D101 (R3) : le nom du papier ne cite pas le fournisseur du relevé, mais montant au centime (un seul montant), papier daté au
+      // jour à 3 jours au plus du débit, 10 € au moins, ni contrat ni échéancier : levé plus bas s'il est le SEUL possible dans les 2 sens
+      // (jamais quand le libellé nomme un fournisseur ou une enseigne connus : le papier doit alors le citer, V5 fin)
+      const proche3 = !tiers && !cheque && !enseigne && !FOURNISSEURS.some(([re]) => re.test(lib)) && !!pj && dj.jourConnu && ecartJours(pj, o.date) <= 3 && o.montant >= 10 && !PAS_JUSTIF.test(j) && !papierCouvrant(j)
+        && (j.match(/\d[,.]\d{2}\s*(€|EUR|eur)/g) || []).length <= 1;
+      couples.push({ k, j, proche3, doute: viaPaypal && !tiers ? null : doute, paypal: viaPaypal && !tiers, score: ecart + (tiers ? 0 : 300) - (mots.some((w) => norm(j).includes(w)) ? 200 : 0) });
     }
   });
   // D99 : plusieurs papiers possibles pour un même prélèvement PayPal = question (le marchand n'est pas dans le relevé)
   // relecture D99 : « seul possible » dans les deux sens : un seul papier pour ce débit ET aucun autre débit pour ce papier
   const nbParDebit = new Map(), nbParPapier = new Map();
   for (const c of couples) { nbParDebit.set(c.k, (nbParDebit.get(c.k) || 0) + 1); nbParPapier.set(c.j, (nbParPapier.get(c.j) || 0) + 1); }
+  for (const c of couples) if (c.proche3 && nbParDebit.get(c.k) === 1 && nbParPapier.get(c.j) === 1) { c.doute = null; c.r3 = true; }
   for (const c of couples) if (c.paypal && (nbParDebit.get(c.k) > 1 || nbParPapier.get(c.j) > 1)) c.doute = 'payé par PayPal (le relevé ne dit pas le marchand) : plusieurs papiers ou plusieurs débits du même montant, lequel est le bon ?';
   const attribue = new Map(), doutes = new Map();
   // V5 fin : échéances d'un échéancier lu déjà prises (une échéance = un débit) ; virements d'une attestation d'artisan en attente
   // de la somme exacte
-  const echeancesPrises = registrePieces(), parAttestation = new Map();
+  const echeancesPrises = registrePieces(), parAttestation = new Map(), cumulAnnuel = new Map();
   // relecture du 06/12 : papier qui porte la référence (« R123456789 ») d'un débit : réservé à ce débit, jamais pris avant par
   // un autre débit du même fournisseur
   const reserve = new Map();
@@ -283,7 +304,11 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {})
     const ref = /\bR\d{9}\b/.exec(o.libelle);
     const parRef = ref && justifs.find((j) => !pris.has(j) && j.includes(ref[0]) && !reserveAutre(j, cle)); // V5 : une pièce pour une ligne au plus
     // V5 fin : la référence désigne le débit, mais le montant doit aussi être celui du papier au centime ; sinon question (papier réservé)
-    if (parRef) { pris.add(parRef); const mr = montantNom(parRef); resultat.push(mr != null && Math.round(mr * 100) === Math.round(o.montant * 100) ? { ...o, cle, statut: 'justifié', justif: parRef } : { ...o, cle, ...question(mr == null ? 'papier qui porte la référence de ce débit, sans montant dans son nom : montant non vérifié' : `papier qui porte la référence de ce débit mais un autre montant (${euros(mr)} €)`, parRef) }); continue; }
+    // D101 (R4) : prélèvement qui cite la référence de la facture (« Prelevement Facture R260440637 ») d'un montant au plus égal à
+    // celui de la facture (jamais un avoir) : solde de cette facture (mensualités déjà déduites), justifié par elle ; R1 : montant lu
+    if (parRef) { pris.add(parRef); const mr = montantDe(parRef); const solde = mr != null && !/\bavoir\b/i.test(parRef) && Math.round(o.montant * 100) < Math.round(mr * 100) && /factur/.test(lib);
+      if (solde) { resultat.push({ ...o, cle, statut: 'justifié', justif: parRef, raison: `prélèvement qui cite la facture ${ref[0]} (${euros(mr)} €) : solde de cette facture` }); continue; }
+      resultat.push(mr != null && Math.round(mr * 100) === Math.round(o.montant * 100) ? { ...o, cle, statut: 'justifié', justif: parRef } : { ...o, cle, ...question(mr == null ? 'papier qui porte la référence de ce débit, sans montant dans son nom : montant non vérifié' : `papier qui porte la référence de ce débit mais un autre montant (${euros(mr)} €)`, parRef) }); continue; }
     const f = FOURNISSEURS.find(([re]) => re.test(lib));
     // V5 fin : échéancier ou contrat LU (texte de la pièce) du même fournisseur et du même bien : le débit est justifié par SON
     // échéance, au centime, dans la fenêtre « prélèvement » de sa date ; une échéance ne sert qu'à un débit
@@ -299,7 +324,22 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {})
     }
     // relecture du 07/12 : 2e débit sur une échéance déjà prise : prélèvement en double ?
     if (!ech && dejaPris) { resultat.push({ ...o, cle, ...question(`l’échéance de ${euros(o.montant)} € de l’échéancier est déjà justifiée par un autre prélèvement : prélèvement en double ?`, dejaPris) }); continue; }
-    if (ech) { resultat.push({ ...o, cle, statut: 'justifié', justif: ech.j, echeance: ech.x.date, raison: `échéance ${ech.x.date} lue sur l'échéancier (${euros(ech.x.centimes / 100)} €)` }); continue; }
+    if (ech) { resultat.push({ ...o, cle, statut: 'justifié', justif: ech.j, echeance: ech.x.date, raison: echeanciers[ech.j].mensualiteDuNom ? `mensualité ${ech.x.date} de l'échéancier (${euros(ech.x.centimes / 100)} € par mois, écrit dans son nom)` : `échéance ${ech.x.date} lue sur l'échéancier (${euros(ech.x.centimes / 100)} €)` }); continue; }
+    // D101 (R7) : cotisation annuelle payée par mois (assurance) : avis de l'année (« PNO 2026-2027 » ou « annuel », total dans le nom
+    // ou lu), du fournisseur du débit (réglage « couvre plusieurs mois »), même bien ; prélèvement = total / 12 à 1 % près, de 10 jours
+    // avant l'avis à 400 jours après ; la somme des prélèvements rattachés ne dépasse jamais le total
+    const an = f && f[4] && justifs.map((j) => ({ j, t: montantDe(j), dn: dateDuNom(j) })).find(({ j, t, dn }) => {
+      const p = /\b(20\d\d)\s*[-–/]\s*(20\d\d)\b/.exec(j);
+      if (t == null || !dn.date || !dn.jourConnu || !(/annuel/i.test(j) || (p && Number(p[2]) === Number(p[1]) + 1)) || /\bavoir\b|attestation/i.test(j)) return false; // l'attestation n'est pas l'avis de cotisation
+      if (reserveAutre(j, cle) || !f[1].test(j) || !bienRe.test(j) || PAS_JUSTIF.test(j)) return false;
+      const e = jour(o.date) - jour(dn.date), mois = Math.round(t * 100) / 12, c = Math.round(o.montant * 100);
+      return e >= -10 && e <= 400 && Math.abs(c - mois) <= mois * 0.01 && (cumulAnnuel.get(j) || 0) + c <= Math.round(t * 100);
+    });
+    if (an) {
+      const c = Math.round(o.montant * 100); cumulAnnuel.set(an.j, (cumulAnnuel.get(an.j) || 0) + c);
+      resultat.push({ ...o, cle, statut: 'justifié', justif: an.j, raison: `cotisation annuelle de ${euros(an.t)} € payée par mois (${euros(cumulAnnuel.get(an.j) / 100)} € rattachés sur ${euros(an.t)} €)` });
+      continue;
+    }
     // même fournisseur, même bien, date proche, et pas un autre montant écrit dans le nom (sinon c'est une autre facture)
     // appel de copro numéroté (« Appel 2 ») : le justificatif doit être celui du même trimestre (« T2 »)
     const tri = /\bappel (\d)\b/.exec(lib);
@@ -364,10 +404,33 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {})
         : { ...b, ...question(m == null ? 'attestation ou facture sans montant dans son nom : combien couvre-t-elle ?' : groupes.length > 1 ? `papier de ${euros(m)} € : plusieurs groupes de ces virements font exactement ce montant ; lesquels le paient ?` : `papier de ${euros(m)} € : ${ls.length > 1 ? `ces ${ls.length} virements font ${euros(total / 100)} €` : `ce virement fait ${euros(l.montant)} €`}, pas la somme exacte`, j) };
     }
   }
+  ticketsGroupes(resultat, justifs, pris, { montantDe, accepte: (j, o) => bienDe(o).test(j) && villeOk(norm(o.libelle), norm(j)) });
   // 06/12 (COL9) : facture payée en plusieurs fois, appel de fonds en 2 prélèvements : jamais plus que le montant du papier
   // point 3 (07/12) : achat en ligne (réglage achatsEnLigne) : des dizaines de petites commandes tombent au centime sur une facture
   // par hasard (essai sur le vrai pointage) : jamais justifié par une somme, il reste à rattacher
   return unPapierPlusieursDebits(resultat, justifs, { echeanciers, groupeOk: (ls) => !ls.some((l) => ACHATS_EN_LIGNE.test(l.libelle || '')), accepte: (j, o) => bienDe(o).test(j) && villeOk(norm(o.libelle), norm(j)), exclu: (j) => /\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j) });
+}
+
+// D101 (R5) : ticket groupé (« Bricorama - 3 tickets … - 33,13 € », « Lot A 12 tickets ») = plusieurs paiements carte de la même
+// enseigne (réglage groupes), du même compte, à 6 jours au plus de la date du papier, dont la somme tombe AU CENTIME sur son montant ;
+// un seul groupe possible (sinon on ne choisit pas) ; jamais pour un achat en ligne (réglage achatsEnLigne : des petites commandes
+// tombent juste par hasard) ; le papier ne sert qu'une fois
+function ticketsGroupes(resultat, justifs, pris, { montantDe, accepte }) {
+  for (const j of justifs) {
+    const g = GROUPES.find(([, rj]) => rj.test(j)), m = montantDe(j), dj = dateNom(j);
+    if (!g || m == null || !dj || pris.has(j) || !/\btickets?\b|\blot\b/i.test(j) || /\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j)) continue;
+    const ls = resultat.filter((l) => l.statut === 'à justifier' && !l.malLue && g[0].test(l.libelle || '') && !ACHATS_EN_LIGNE.test(l.libelle || '') && accepte(j, l) && Math.abs(jour(dj) - jour(l.date)) <= 6);
+    const groupes = [];
+    for (const compte of new Set(ls.map((l) => l.compte))) {
+      const lc = ls.filter((l) => l.compte === compte);
+      if (lc.length > 20) { groupes.push(null, null); break; } // trop de paiements pour une recherche sûre : on ne choisit pas
+      for (const idx of sousSommes(lc.map((l) => l.montant), m, 12, 2)) groupes.push(idx.map((i) => lc[i]));
+    }
+    if (groupes.length !== 1 || groupes[0].length < 2) continue;
+    pris.add(j);
+    const cles = groupes[0].map((l) => l.cle);
+    for (const l of groupes[0]) { const { question: _q, candidat: _c, piste: _p, fournisseur: _f, ...b } = l; resultat[resultat.indexOf(l)] = { ...b, statut: 'justifié', justif: j, plusieursDebits: cles, raison: `ticket groupé de ${euros(m)} € = somme exacte de ${cles.length} paiements` }; }
+  }
 }
 
 export { euros };
