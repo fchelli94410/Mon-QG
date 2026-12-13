@@ -68,9 +68,9 @@ test('valeurs par défaut sûres : champ mot de passe, identifiant visible, moti
   assert.equal(s.banque, true);
   assert.equal(s.connexionSeule, true);
   assert.ok(s.deconnecte.test('https://x.fr/login'));
-  assert.equal(avecDefauts(CONF.sites.find((x) => x.id === 'cragr')).connexionSeule, false);
-  // 07/12 : toute fiche « banque » (PayPal compris) ne se connecte jamais seule : validation de Franck
-  const banques = CONF.sites.filter((x) => x.type === 'banque');
+  // 07/12 : toute fiche « banque » (PayPal compris) ne se connecte jamais seule : validation de Franck ;
+  // 13/12 (D94) : sauf les sites à pavé de chiffres décrit (Crédit Agricole), tapé par le robot depuis le coffre (tests/clavier-virtuel.test.js)
+  const banques = CONF.sites.filter((x) => x.type === 'banque' && !x.clavierVirtuel);
   assert.ok(banques.some((x) => x.id === 'paypal'));
   for (const x of banques) { assert.equal(x.connexionSeule, false, x.id); assert.equal(avecDefauts(x).connexionSeule, false, x.id); }
 });
