@@ -64,3 +64,10 @@ test('09/12 : onglet de l’adresse par numéro (0 à 4) ou par nom (anciens fav
   assert.deepEqual(['accueil', 'resultats', 'papiers', 'agenda', 'comptable', 'Papiers'].map(ongletDe), [0, 1, 2, 3, 4, 2]);
   assert.deepEqual(['0', '3', '4', '5', '9', '-1', null, 'x'].map(ongletDe), [0, 3, 4, 4, 4, 0, 0, 0]);
 });
+
+test('D106 (G5, X2) : titre « Agenda » sans année ; bouton « Ajouter un papier »', () => {
+  const page = globalThis.ComptaPage;
+  const ag = page([{ id: 'lmnp', nom: 'Location' }], 'lmnp', 3, { _photo: { an: 2040 } }, 2040, false);
+  assert.match(ag, /<h1>Agenda<\/h1>/); assert.match(ag, /Ajouter un papier/); assert.doesNotMatch(ag, /justificatif/);
+  assert.match(page([{ id: 'lmnp', nom: 'Location' }], 'lmnp', 1, { _photo: { an: 2040 } }, 2040, false), /<h1>Résultats 2040<\/h1>/);
+});

@@ -28,7 +28,7 @@ const par = (l, id) => l.find((e) => e.id === id);
 test('six étapes dans l’ordre, chacune avec un état et sa source', () => {
   const l = etapesBilan({ an: AN, auj: APRES, papiers: papiersOk, ch: chOk(), signature: 'signée', c2042: { source: 'déclaration.pdf', cases: { '5NA': 1234 } }, preuve: { depot: `${AN + 1}-05-02` }, archives: { declarations: ['Impôts/Revenus 2040/Déclaration revenus 2040.pdf'] } });
   assert.deepEqual(l.map((e) => e.id), ['papiers', 'ecritures', 'amortissements', 'liasse', '2042cpro', 'depot']);
-  assert.deepEqual(l.map((e) => e.titre), ['Papiers complets', 'Écritures', 'Amortissements', 'Liasse 2031 / 2033', '2042 C PRO', 'Dépôt']);
+  assert.deepEqual(l.map((e) => e.titre), ['Papiers complets', 'Registre des recettes et dépenses', 'Amortissements', 'Liasse 2031 / 2033', '2042 C PRO', 'Dépôt']);
   assert.ok(l.every((e) => e.etat === ETATS.fait && e.source.length > 10), JSON.stringify(l.map((e) => [e.id, e.etat, e.detail])));
 });
 
@@ -40,8 +40,8 @@ test('jamais un faux « fait » : source absente = à vérifier ; registre absen
   const abs = etapesBilan({ an: AN, auj: APRES, papiers: papiersOk, ch: { absent: true, registre: 'R.xlsx' } });
   assert.equal(par(abs, 'ecritures').etat, ETATS.bloque); assert.equal(par(abs, 'liasse').etat, ETATS.bloque); assert.equal(par(abs, 'depot').etat, ETATS.bloque);
   const enCours = etapesBilan({ an: AN, auj: PENDANT, papiers: { ...papiersOk, manquants: [{}, {}, {}], doublons: [{ statut: 'doublon possible' }] }, ch: chOk(), signature: 'non signée' });
-  assert.equal(par(enCours, 'papiers').etat, ETATS.aFaire); assert.match(par(enCours, 'papiers').detail, /3 papiers manquants, 1 doublon à trancher/);
-  assert.equal(par(enCours, 'ecritures').etat, ETATS.aFaire); assert.equal(par(enCours, 'liasse').etat, ETATS.aFaire);
+  assert.equal(par(enCours, 'papiers').etat, ETATS.aFaire); assert.match(par(enCours, 'papiers').detail, /3 papiers manquants, 1 papier peut-être en double/); // D106 (P4)
+  assert.equal(par(enCours, 'ecritures').etat, ETATS.enCours); assert.equal(par(enCours, 'amortissements').etat, ETATS.enCours); // D106 (B3) : rien à corriger, année pas finie assert.equal(par(enCours, 'liasse').etat, ETATS.aFaire);
   assert.match(par(enCours, '2042cpro').detail, /bénéfice 1 234,00 € \(case 5NA\)/);
   assert.equal(par(enCours, 'depot').etat, ETATS.aFaire); assert.match(par(enCours, 'depot').detail, /n’envoie rien/);
 });
@@ -128,10 +128,16 @@ test('écran : étapes, tableau des amortissements, écart des loyers en rouge, 
   const h = vue({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: b }, ui);
   assert.match(h, /Parcours du bilan 2040/); assert.equal((h.match(/class="bc-n"/g) || []).length, 6);
   assert.match(h, /pas encore signée dans Mon QG/); assert.doesNotMatch(h, /Modification par rectification/);
-  assert.match(h, /Amortissements par appartement/); assert.match(h, /à reprendre/);
+  assert.match(h, /Amortissements par appartement/); assert.match(h, /pas encore disponible/); // D106 (B7)
   assert.match(h, /class="bc-rouge">50,00 €/);
-  assert.match(h, /data-lien="\/lmnp\?o=declaration"/); assert.match(h, /Modifier : /);
-  assert.doesNotMatch(h, /Préparer et éditer/, 'documents rangés sous les étapes');
+  assert.match(h, /data-lien="\/lmnp\?o=declaration"/); assert.match(h, /<summary>Sources<\/summary><div class="bc-src">Papiers de l’année : /);
+  // D106 (B1) : ordre de la page : parcours, préparer et éditer (une seule fois), pièces, vérifications, amortissements, simulations
+  assert.equal((h.match(/Préparer et éditer/g) || []).length, 1);
+  const ordre = ['Parcours du bilan', 'Préparer et éditer', 'Statut de l’année', 'Prix d’achat hors terrain', 'Loyers notés et relevés des plateformes', 'Amortissements par appartement', 'Plan d’amortissement', '<span class="t">Simulations</span>'].map((x) => h.indexOf(x));
+  assert.ok(ordre.every((x, i) => x >= 0 && (i === 0 || x > ordre[i - 1])), JSON.stringify(ordre));
+  // D106 (B2) : un bouton par étape (6 : aucun) ; sources regroupées en un seul « Sources »
+  for (const t of ['Aller aux papiers', 'Voir le registre', 'Voir les amortissements', 'Voir la 2042 C PRO']) assert.match(h, new RegExp(`class="pill bc-bt"[^>]*>${t}<`));
+  assert.doesNotMatch(h, /Source et documents|Règle et détail|Comment c’est comparé|<summary>Règle<\/summary>/, 'D106 (B10) : deux libellés de dépliant seulement');
   assert.match(vue({ id: 'lmnp' }, { annee: AN, _bilan: { _enCours: true } }, ui), /Lecture du registre/);
   assert.match(vue({ id: 'lmnp' }, { annee: AN, _bilan: { erreur: 'Connexion OneDrive indisponible' } }, ui), /Parcours indisponible/);
   assert.doesNotMatch(vue({ id: 'fci' }, { annee: AN }, ui), /data-bilan/);
@@ -163,7 +169,7 @@ test('M1 : l’étape « Papiers complets » compte exactement les 3 chiffres de
   }
   const l = etapesBilan({ an: AN, auj: APRES, papiers: etats[2], ch: chOk(), signature: 'signée' });
   assert.equal(par(l, 'papiers').etat, ETATS.aFaire);
-  assert.match(par(l, 'papiers').detail, /6 papiers manquants, 1 doublon à trancher, 1 dépense sans papier/);
+  assert.match(par(l, 'papiers').detail, /6 papiers manquants, 1 papier peut-être en double, 1 dépense sans papier/);
   const vide = etapesBilan({ an: AN, auj: APRES, papiers: { total: { manque: 0 }, manquants: [] }, ch: chOk(), signature: 'signée' });
   assert.equal(par(vide, 'papiers').etat, ETATS.aVerifier, 'relevés absents = à vérifier, jamais fait');
   const close = etapesBilan({ an: AN, auj: APRES, papiers: etats[4], ch: chOk(), signature: 'signée', close: 'x' });
@@ -210,10 +216,12 @@ test('D66 : pièces de l’année (liens, statut), FEC plus dit « pas encore é
   assert.match(h, /href="\/api\/compta-etat\?s=lmnp&amp;an=2040&amp;vue=piece&amp;doc=dossier" download/);
   assert.match(h, /<li>FEC : 50 égaux, 2 expliqués, 1 à expliquer<\/li>/);
   assert.match(h, /<li>Liasse : pas de document du cabinet<\/li>/);
-  assert.match(h, /<details class="bc-plus"><summary>Détail des écarts/); assert.match(h, /capital pas dans le registre/); assert.match(h, /bc-av">à expliquer/);
+  assert.match(h, /<details class="bc-plus"><summary>Sources<\/summary><div class="bc-tab">/); // D106 (B10) assert.match(h, /capital pas dans le registre/); assert.match(h, /bc-av">à expliquer/);
   assert.doesNotMatch(h, /pas encore édité/);
   for (const li of h.match(/<li>[^<]*<\/li>/g) || []) assert.ok(li.replace(/<\/?li>/g, '').split(/\s+/).length <= 10, li);
-  assert.match(vue({ id: 'lmnp' }, { annee: AN, _bilan: b }, ui), /Production des pièces et comparaison/);
+  // D106 (B6) : comparaison en cours = message court, en fin de page (après les simulations)
+  const enAttente = vue({ id: 'lmnp' }, { annee: AN, _bilan: b }, ui);
+  assert.match(enAttente, /Comparaison en cours, quelques secondes/); assert.ok(enAttente.indexOf('Comparaison avec le cabinet') > enAttente.indexOf('<span class="t">Simulations</span>'));
 });
 
 // Relecture du lot D66 (G1, M1, M4) : liasse comparée en CENTIMES (affichée en euros), 2042 en euros ; comptes non tenus
@@ -258,4 +266,25 @@ test('D74 : Pièces de l’année montre les documents du cabinet (lien ou « o�
   assert.match(h, /<span class="t">Déclaration de revenus 2025 \(corrective\)<\/span>/);
   assert.match(h, /du cabinet/);
   assert.doesNotMatch(vue.pieces({ texte: '', liens: [] }, null, ui), /du cabinet/);
+});
+
+// D106 (audit « ce qui manque pour 9 », B4, B5, B9, B12) : mots des étapes, pièces, loyers sans relevé, résultat imposable
+test('D106 : statut LMP dit en mots simples, 2042 sans numéros de case quand bloquée ; loyers sans relevé = une phrase et un bouton', () => {
+  const l = etapesBilan({ an: AN, auj: PENDANT, papiers: papiersOk, ch: chOk({ feuille: { signable: false, raisons: ['contrôle rouge : LMP impossible à exclure (autres revenus inconnus)'] } }), signature: 'non signée' });
+  assert.equal(par(l, 'liasse').detail, 'Bloqué : le cabinet doit confirmer si tu es loueur professionnel ou non.');
+  assert.equal(par(l, '2042cpro').detail, 'En attente de la liasse (étape 4). À ce jour : bénéfice 1 234,00 €, déficit 0,00 €.');
+  assert.match(par(l, 'amortissements').detail, /^Amortissements de l’année calculés à ce jour/);
+  const lignes = [{ bien: 'Bien A', plateforme: 'Airbnb', registre: 85000, etat: 'non vérifié', raison: `récapitulatif pas encore rangé (nom attendu : « ${AN} - Airbnb - Historique des versements », dossier de l’appartement)` }];
+  const b = { an: AN, etapes: l.map((e) => ({ ...e })), statut: { statut: 'à vérifier' }, loyers: { lignes, ecarts: 0 },
+    pieces: { texte: '', liens: [{ id: 'fec', titre: 'FEC (fichier des écritures)', format: 'texte tabulé', lien: '/a' }, { id: 'grandlivre', titre: 'Grand livre', format: 'CSV', lien: '/b' }] }, _comparaison: { comparaison: {} } };
+  const h = vue.parcours(b, ui);
+  assert.match(h, /Aucun relevé de plateforme déposé : comparaison impossible pour l’instant\.<\/div><button type="button" class="pill bc-bt" data-action="deposer">Déposer un relevé/);
+  assert.doesNotMatch(h, /non vérifié|Récapitulatif|<th>Écart<\/th>/); assert.match(h, /<th>Loyers notés, après commissions<\/th>/);
+  assert.match(h, /data-bc-aller="bc-statut">Voir le statut à vérifier/, 'étape 4 bloquée par le statut');
+  assert.match(h, /<button type="button" class="pill bc-bt" disabled>Voir la 2042 C PRO/, 'étape 5 grisée tant qu’elle est bloquée');
+  assert.match(h, /en cours jusqu’au 31\/12/, 'B3');
+  assert.match(h, /Fichier des écritures pour l’administration \(FEC\)<\/div><div class="s"><\/div>/); assert.match(h, /Grand livre<\/div><div class="s">tableur/); assert.doesNotMatch(h, /CSV|texte tabulé/);
+  const r = vue({ id: 'lmnp' }, { annee: AN, _photo: { an: AN, fiscal: { imposable: 0, ardFin: 2382938, deficitsFin: 2193700 } }, _bilan: b }, ui);
+  assert.equal((r.match(/Résultat imposable/g) || []).length, 1, 'B12 : le titre seul, plus d’étiquette répétée');
+  assert.match(r, /class="cf-2 bc-reports"><div><div class="s">Amortissements reportés sur les années suivantes<\/div><div class="bc-petit">23 829,38 €<\/div><\/div><div><div class="s">Déficits reportés<\/div><div class="bc-petit">21 937,00 €/);
 });

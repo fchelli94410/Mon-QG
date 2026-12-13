@@ -35,11 +35,12 @@
     // D102 (correction 6) : la fraîcheur est dans la pastille « À jour au … » (D100) ; la date de lecture n'est redite qu'en cas d'échec
     const bandeau = quand && d._echec ? `<p class="copie">Chiffres de la lecture du ${ui.esc(quand)} · mise à jour impossible : ${ui.esc(d._echec)}</p>` : '';
     // D102 (correction 5) : en-tête de page ordinateur (maquette validée) : titre de l'onglet et année, pastilles d'exercice, et en haut à
-    // droite « Ajouter un justificatif » et « Scanner » (sauf année close : plus rien ne se dépose)
+    // droite « Ajouter un papier » (D106, X2 : le mot de toute l'appli) et « Scanner » (sauf année close : plus rien ne se dépose)
     const close = !!(d && ((d._photo && d._photo.close) || d.annee_close));
     const exos = d && racine.ComptaVues && racine.ComptaVues.exercices ? racine.ComptaVues.exercices(d, an, ui) : '';
-    const actions = close ? '' : `<div class="pact"><button type="button" class="pbtn fonce" data-action="deposer">${ui.ic('up', 15)}Ajouter un justificatif</button><button type="button" class="pbtn" data-action="scanner">${ui.ic('cam', 15)}Scanner</button></div>`;
-    const tete = `<div class="ptete"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><h1>${ui.esc(TITRES[onglet] || e.nom)} ${ui.esc(an)}</h1>${close ? '<span class="tagg">Année close · chiffres finalisés</span>' : ''}${exos}</div>${actions}</div>`;
+    const actions = close ? '' : `<div class="pact"><button type="button" class="pbtn fonce" data-action="deposer">${ui.ic('up', 15)}Ajouter un papier</button><button type="button" class="pbtn" data-action="scanner">${ui.ic('cam', 15)}Scanner</button></div>`;
+    // D106 (G5) : l'Agenda liste aussi des dates de l'année suivante : titre « Agenda » sans année (l'année est dans les pastilles)
+    const tete = `<div class="ptete"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><h1>${ui.esc(TITRES[onglet] || e.nom)}${VUES[onglet] === 'agenda' ? '' : ' ' + ui.esc(an)}</h1>${close ? '<span class="tagg">Année close · chiffres finalisés</span>' : ''}${exos}</div>${actions}</div>`;
     // D90 : « Haut de page » (NN/g, Back-to-Top : bas à droite, libellé texte, montré seulement en remontant après plusieurs écrans)
     const btnHaut = `<button type="button" class="haut" data-action="haut" aria-label="Revenir en haut de la page" hidden>${ui.ic('up', 14)}Haut de page</button>`;
     return `<div class="tel">${haut}${liste}<div class="main">${d ? aJour(d._fraicheur, d._ajOuvert, ui) : ''}${tete}${bandeau}${corps}</div>${ui.tabs(onglet)}${btnHaut}</div>`;

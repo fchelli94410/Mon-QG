@@ -45,7 +45,7 @@ test('Location meublée : carte de déclaration, à faire et chiffres lus', () =
   assert.match(h, /17 papiers sans fiche/);
   assert.match(h, /chiffres du 09\/12/);
   assert.match(h, /<b style="color:#2E9E62">232<\/b>/);
-  assert.match(h, /Ajouter un justificatif/);
+  assert.match(h, /Ajouter un papier/);
 });
 test('Société : carte « Comptes », lignes à justifier lues dans aJustifier', () => {
   const h = accueil({ id: 'fci', nom: 'FCI' }, fci, ui);

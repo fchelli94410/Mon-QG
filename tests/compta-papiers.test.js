@@ -159,7 +159,7 @@ test('perso : dépenses traitées avec la location meublée, relevés manquants 
 test('chelsy : doublon sans clé = réponse dans l’ancienne page, à classer en texte', () => {
   const c = papiers({ id: 'chelsy', nom: 'C' }, CHELSY, ui);
   assert.equal(tuile(c, 'doublons'), '1');
-  assert.match(c, /ETHICA · 3877,92 € · 08\/09\/2031/);
+  assert.match(c, /<div class="s">8 sept\. 2031<\/div><div class="s">ETHICA · 3877,92 €/); // D106 (P2) : date en français, à part
   assert.doesNotMatch(listeDe(c, 'doublons'), /data-pap-dec/);
   assert.match(c, /2031-01-12 - Tarification/);
   assert.equal(tuile(c, 'manquants'), '0');
@@ -240,10 +240,27 @@ test('G1 : « doublon » ne fait apprendre aucune règle fournisseur et ne vaut 
 
 test('M8 : entrées d’argent à expliquer dites sous les 3 chiffres (l’Agenda y envoie) ; année close au lieu de « à vérifier »', () => {
   const h = texte(papiers({ id: 'lmnp' }, { ...LMNP }, ui));
-  assert.match(h, /2 entrées d’argent à expliquer dire à Claude d’où vient chaque virement/); // D103 tour 3 : une ligne comme à l'Accueil
+  assert.match(h, /2 entrées d’argent à expliquer dire d’où vient chaque virement Voir la liste/); // D106 (P5, A3) : mêmes mots que l'Accueil, bouton vers la liste
   assert.doesNotMatch(h, /rien d’autre à faire ici/);
   const c = papiers({ id: 'lmnp' }, { annee: 2025, annee_close: 'tout fourni', total: { manque: 0 }, manquants: [], banque: null }, ui);
   // D102 (correction 9) : année close = une carte « remis au cabinet », ni tuiles, ni Scanner, ni Déposer
   assert.match(texte(c), /Année 2025 close/); assert.match(texte(c), /plus rien à déposer ni à trancher/);
   assert.doesNotMatch(c, /data-action="deposer"|data-action="scanner"|data-pap=/);
+});
+
+// D106 (audit « ce qui manque pour 9 », P1 à P6) : papiers peut-être en double lisibles, sans chemin ni date de machine
+test('D106 : doublons lisibles (nom, date en français, dossier court, chemin en infobulle), 5 paires puis « Voir les N autres »', () => {
+  const paire = (i) => ({ id: `ID${i}`, cle: `fic|ID${i}`, fichier: `2031-01-${String(i).padStart(2, '0')} - Fourn ${i} - Box internet - 24,46 € - Bien A.pdf`, dossier: 'Racine/Sous-dossier/Bien A',
+    fournisseur: 'Fourn', montant: '24,46 €', statut: 'doublon possible', doublon_de: { nom: '2031-01 - Fourn - Box internet - Bien A.pdf', dossier: 'Racine/Sous-dossier/Bien A' } });
+  const h = papiers({ id: 'lmnp' }, { ...LMNP, doublons: Array.from({ length: 7 }, (_, i) => paire(i + 1)) }, ui);
+  const db = listeDe(h, 'doublons');
+  assert.match(h, /Papiers peut-être en double/); assert.doesNotMatch(h, /oublons à trancher/);
+  assert.match(db, /<div class="t"[^>]*>Fourn 1 · Box internet<\/div><div class="s">1 janv\. 2031<\/div><div class="s">Bien A · Fourn · 24,46 €/);
+  assert.match(db, />Fourn · Box internet<\/div><div class="s">janv\. 2031</, 'mois seul : « janv. 2031 »');
+  assert.doesNotMatch(texte(db), /Racine\/|2031-01-0/, 'ni chemin ni date de machine à l’écran');
+  assert.match(db, /title="Racine\/Sous-dossier\/Bien A\/2031-01-01[^"]*">ouvrir<\/a>/, 'chemin dans l’infobulle');
+  assert.match(db, /class="pap-lien"[^>]*>retrouver le fichier<\/a>/); assert.doesNotMatch(db, />chercher</);
+  assert.equal((db.split('<details class="pap-autres">')[0].match(/Est-ce le même papier/g) || []).length, 5);
+  assert.match(db, /<summary>Voir les 2 autres<\/summary>/);
+  assert.equal((db.match(/data-pap-dec="doublon"/g) || []).length, 7, 'chaque paire garde sa décision');
 });

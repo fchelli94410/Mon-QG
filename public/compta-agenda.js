@@ -65,7 +65,8 @@
       const k = (r && r.faitPar) || 'aVerifier';
       if (!vus.has(k)) { vus.add(k); h.push(`<span class="ag2-qui q-${ui.esc(k)}" data-qui>${ui.esc(libQui(QF, r && r.faitPar))}</span>`); }
       const p = r && r.prepare;
-      if (p && !vus.has('prep-' + p.faitPar)) { vus.add('prep-' + p.faitPar); { const lq = libQui(QF, p.faitPar); h.push(`<span class="ag2-qui q-${ui.esc(p.faitPar || 'aVerifier')}">${/^l['’]appli s['’]en charge$/.test(lq) ? 'l’appli prépare' : 'préparation : ' + ui.esc(lq)}</span>`); } }
+      // D106 (G3) : 3 mots nets (« toi », « toi + l'appli », « l'appli ») ; la préparation par l'appli s'écrit « l'appli », comme le reste
+      if (p && !vus.has('prep-' + p.faitPar) && !vus.has(p.faitPar)) { vus.add('prep-' + p.faitPar); { const lq = libQui(QF, p.faitPar); h.push(`<span class="ag2-qui q-${ui.esc(p.faitPar || 'aVerifier')}">${p.faitPar === 'appli' ? ui.esc(lq) : 'préparation : ' + ui.esc(lq)}</span>`); } }
     }
     return h.join('');
   }
@@ -109,7 +110,8 @@
       });
     }
     const aj = tab(b.aJustifier).length ? tab(b.aJustifier) : tab(b.aJustifierListe), nAj = aj.length || nb(b.parStatut && b.parStatut['à justifier']);
-    if (nAj) T.push({ cle: 'justifier', ic: 'tag', titre: `Justifier ${pl(nAj, 'ligne du relevé', 'lignes du relevé')}`, sous: aj.length && aDesMontants(aj) ? sommeTexte(ui, aj) : 'une ligne à la fois', regles: regle('justifier') });
+    // D106 (G4) : même mot que l'Accueil et Papiers (« dépenses »)
+    if (nAj) T.push({ cle: 'justifier', ic: 'tag', titre: `Justifier ${pl(nAj, 'dépense', 'dépenses')}`, sous: aj.length && aDesMontants(aj) ? sommeTexte(ui, aj) : 'une ligne à la fois', regles: regle('justifier') });
     const q = tab(e.questions);
     if (q.length) T.push({ cle: 'entrees', ic: 'mail', titre: `${q.length > 1 ? 'Dire ce que sont' : 'Dire ce qu’est'} ${pl(q.length, 'entrée d’argent', 'entrées d’argent')}`, sous: aDesMontants(q) ? sommeTexte(ui, q) : 'une question à la fois', regles: regle('entrees') });
     const pa = tab(e.piecesAttendues).filter((p) => p && !p.limite);
@@ -151,6 +153,18 @@
   }
   // Ancienne forme, reprise par l'état des lieux de l'accueil (D53) : { date, t, cal, note, source, qui }.
   const echeances = (d, ui) => datees(d || {}, ui).map((x) => ({ date: x.date, t: x.t, cal: !!x.cal, note: x.note || '', source: x.source || '', qui: x.qui }));
+
+  // D106 (G2) : boutons par type d'élément : à déposer = « Déposer » + « Voir dans Papiers » ; à traiter dans Papiers = « Voir dans
+  // Papiers » ; échéance que l'appli prépare (règle « qui le fait » lue) = « Voir ce qui est prêt » (onglet Bilan comptable).
+  const DEPOSER = { papier: 1, pieces: 1, releves: 1, papiers: 1, justifier: 1 };
+  const DANS_PAPIERS = { entrees: 1, nonlus: 1, verifier: 1, classer: 1 };
+  function boutons(x, ui, QF) {
+    const voir = '<span class="pill" data-onglet="2">Voir dans Papiers</span>';
+    if (DEPOSER[x.cle]) return `<span class="pill dark" data-action="deposer">${ui.ic('up', 14)}Déposer</span>${voir}`;
+    if (DANS_PAPIERS[x.cle]) return voir;
+    if (x.cle === 'calendrier' && QF && tab(x.regles).some((r) => r && ((r.faitPar === 'appli') || (r.prepare && r.prepare.faitPar === 'appli')))) return '<span class="pill" data-onglet="4">Voir ce qui est prêt</span>';
+    return '';
+  }
 
   const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const jour = (s) => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10))) / 864e5;
@@ -199,29 +213,28 @@
       if (p.calendrierErreur) h += `<p class="copie">Calendrier des déclarations non lu : ${ui.esc(p.calendrierErreur)}</p>`;
       return h;
     }
-    const ligne = (x, i) => {
+    const ligne = (x) => {
       const proche = !x.retard && x.date && jour(x.date) - jour(x.ref) <= 7;
       const dt = x.retard ? `<span class="ag2-dt ag2-dt-r">en retard de ${pl(x.retard, 'jour', 'jours')} · ${ui.esc(ui.dateFr(x.date))}</span>`
         : x.date ? `<span class="ag2-dt ${proche ? 'ag2-dt-a' : 'ag2-dt-l'}">${ui.esc(ui.dateFr(x.date))}</span>` : '<span class="ag2-dt ag2-dt-n">sans date</span>';
       const sous = [x.sous, x.note].filter(Boolean).join(' · ');
       const qui = x.rdv ? '' : pastilles(ui, QF, x.regles.length ? x.regles : [null]);
       const lis = (a) => '<ul>' + a.map((e) => `<li>${e}</li>`).join('') + '</ul>';
-      const aide = !x.etapes ? '' : i === 0
-        // D103 (note de forme) : la 1re ligne garde ses boutons ; « Comment faire » replié comme les autres
-        ? `<div class="ag2-acts"><span class="pill dark" data-action="deposer">${ui.ic('up', 14)}Déposer</span><span class="pill" data-onglet="2">Voir dans Papiers</span></div><details class="ag2-aide"><summary>Comment faire</summary>${lis(x.etapes)}</details>`
-        : `<details class="ag2-aide"><summary>Comment faire</summary>${lis(x.etapes)}</details>`;
+      // D106 (G2) : mêmes boutons sur tous les éléments d'un même type (plus seulement le 1er) ; « Comment faire » replié
+      const acts = boutons(x, ui, QF);
+      const aide = (acts ? `<div class="ag2-acts">${acts}</div>` : '') + (x.etapes ? `<details class="ag2-aide"><summary>Comment faire</summary>${lis(x.etapes)}</details>` : '');
       const det = [...tab(x.details), x.qui ? (tab(x.regles).some(Boolean) ? `Qui le fait : ${x.qui}` : x.qui) : '', x.source ? `Source : ${x.source}` : ''].filter(Boolean);
       return `<div class="ag2-it${x.retard ? ' ag2-retard' : proche ? ' ag2-proche' : ''}" data-tache="${x.cle}" data-date="${ui.esc(x.date)}"><span class="ag2-pt"></span><div class="ag2-rb">`
         + `<div class="ag2-r1"><span class="ag2-tt">${x.t}</span>${dt}</div>${sous ? `<div class="ag2-r2">${sous}</div>` : ''}${qui ? `<div class="ag2-r3">${qui}</div>` : ''}`
-        + aide + (det.length ? `<details><summary>Détails et sources</summary>${lis(det)}</details>` : '') + '</div></div>';
+        + aide + (det.length ? `<details><summary>Sources</summary>${lis(det)}</details>` : '') + '</div></div>'; // D106 (B10) : « Sources »
     };
     // Groupes : En retard, puis un groupe par mois, puis Sans date.
     const G = [];
-    tout.forEach((x, i) => {
+    tout.forEach((x) => {
       const k = x.retard ? 'retard' : x.date ? x.date.slice(0, 7) : 'sans-date';
       let g = G[G.length - 1];
       if (!g || g.k !== k) G.push(g = { k, l: [] });
-      g.l.push(ligne(x, i));
+      g.l.push(ligne(x));
     });
     const titre = (k) => (k === 'retard' ? 'En retard' : k === 'sans-date' ? 'Sans date' : /^\d{4}-\d{2}$/.test(k) && MOIS_LONG[Number(k.slice(5)) - 1] ? MOIS_LONG[Number(k.slice(5)) - 1].replace(/^./, (c) => c.toUpperCase()) + ' ' + k.slice(0, 4) : ui.esc(k));
     const nR = L.filter((x) => x.retard).length, nV = L.length - nR;

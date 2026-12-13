@@ -27,8 +27,9 @@ const PHOTO = { an: 2026, registre: 'Registre.xlsx', lu_le: '2026-12-09T10:00:00
 
 test('chiffre phare vert, décomposition, cartes par appartement, mois en vert et rouge ; pas de résultat imposable', () => {
   const h = bilan(E('lmnp'), { annee: 2026, _photo: PHOTO }, ui), t = txt(h);
-  assert.match(h, /cf-moyen" style="color:#2E9E62">[^€]*\+1 200,00 €/); // D102 : total compact (les grands chiffres sont sur l'Accueil)
-  assert.match(t, /te fait gagner de l’argent/); assert.doesNotMatch(h, /cf-duo|cf-gros/);
+  assert.match(h, /cf-gros" style="color:#2E9E62">[^€]*\+1 200,00 €/); // D106 (R1) : le total en haut, même composant que l'Accueil
+  assert.match(t, /te fait gagner de l’argent/); assert.match(h, /cf-duo/); assert.ok(h.indexOf('cf-duo') < h.indexOf('Chaque appartement'));
+  assert.match(h, /<details class="cf-li"><summary><span class="t">/, 'D106 (R2) : une ligne par appartement, qui s’ouvre');
   assert.match(t, /janvier à fin février 2026/);
   assert.match(t, /Prêts \(mensualités complètes\)\s+−1 200,00 €/);
   assert.match(t, /Impôts \(taxe foncière, CFE\)\s+−100,00 €/);
@@ -48,10 +49,11 @@ test('D79 provisoire : somme lue en gros avec la pastille « provisoire », poin
   const cf = { ...CF, total: { ...CF.total, complet: false }, manques: ['B : prêt à vérifier'], biens: [CF.biens[0], { ...CF.biens[1], complet: false, pretAVerifier: true, manques: ['prêt à vérifier : aucun prêt écrit'] }],
     mois: [{ ...CF.mois[0], complet: false, manques: ['B : prêt à vérifier'] }, CF.mois[1]] };
   const t = txt(bilan(E('lmnp'), { _photo: { ...PHOTO, cashflow: cf } }, ui));
-  assert.match(t, /janvier à fin février 2026\s+\+1 200,00 €\s+provisoire/); // D103 : période dans le libellé assert.doesNotMatch(t, /incomplet/i);
+  assert.match(t, /\+1 200,00 €\s+provisoire\s+de janvier à fin février 2026/); // D106 (A5) : « provisoire » à droite du chiffre, période dessous
+  assert.match(t, /Chaque appartement\s+trésorerie de janvier à fin février · provisoire/); // D106 (R4)
   assert.match(t, /1 point à compléter\s+B : prêt à vérifier/); // D79 : replié, une puce par point
   assert.match(t, /prêt à vérifier/);
-  assert.match(t, /Janvier .*partiel/);
+  assert.match(t, /Janvier .*incomplet/); assert.match(t, /2 mois, dont 1 incomplet/); // D106 (R5)
 });
 
 test('comparaison avec l’année d’avant seulement si elle est lue ; année d’avant incomplète dite', () => {
