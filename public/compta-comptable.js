@@ -43,7 +43,7 @@
       const c = b._comparaison || (comps[cle] && !comps[cle]._enCours ? comps[cle] : null);
       if (!b._comparaison && b.pieces.comparaison && !b.pieces.aucune) chargerComparaison(cle, b.pieces.comparaison, ui);
       p = Object.assign({}, b.pieces, { cabinet: b.piecesCabinet || [] });
-      if (!p.aucune && (p.liens || []).length) comparaison = `<div data-comparaison="${ui.esc(cle)}">${comparaisonHtml(c, ui)}</div>`;
+      if (!p.aucune && (p.liens || []).length) fermes[cle] = !!(b.definitif || b.close); comparaison = `<div data-comparaison="${ui.esc(cle)}">${comparaisonHtml(c, ui, fermes[cle])}</div>`;
     }
     h += documentsAnnee(ui, docs, p, b.an || ''); // D107 (K1) : « Préparer et éditer » et « Pièces de l'année » en un seul bloc
     // D95 : statut fiscal de l'année (contrôle L13 du moteur, CGI art. 155 IV) et prix d'achat hors terrain = composants (L7)
@@ -263,6 +263,7 @@
   // Relecture du lot D66 (G1) : unité de chaque source : FEC, grand livre et liasse en CENTIMES (la liasse passe par recouperPlaquette,
   // qui convertit les euros de la config) ; 2042 C PRO en EUROS (cases arrondies à l'euro, comme la déclaration).
   const ENCENTIMES = { fec: true, grandlivre: true, liasse: true, d2042: false };
+  const fermes = {}; // clé entité|année → année close ou signée (relecture D108)
   const ETAT = { explique: '', non_compare: '<span class="bc-av">non comparé</span> ' };
   /** Bloc « Pièces de l'année » et « Comparaison avec le cabinet » (pur, testé). p = b.pieces ; c = comparaison lue (null = en cours). */
   function piecesHtml(p, c, ui) {
@@ -283,7 +284,8 @@
     return documentsAnnee(ui, null, p, '', { id: '' }, false);
   }
   /** Comparaison avec le cabinet (pur) : c = comparaison lue, null = en cours (D106, B6 : message court, bloc en fin de page). */
-  function comparaisonHtml(c, ui) {
+  // Relecture D108 : année close ou signée = pas de bouton de dépôt (comme « Ajouter un papier », public/compta.js)
+  function comparaisonHtml(c, ui, ferme = false) {
     let h = ui.H('Comparaison avec le cabinet', '');
     if (!c) return h + '<div class="card pad"><div class="s">Comparaison en cours, quelques secondes.</div></div>';
     if (c.erreur) return h + `<div class="card pad"><div class="s">À vérifier : comparaison pas faite.</div><details class="bc-plus"><summary>${CALC}</summary><div class="bc-src">${ui.esc(c.erreur)}</div></details></div>`;
@@ -304,7 +306,7 @@
     if (c.fec && !c.fec.conforme) gestes.push(['Fichier des écritures : ajoute ton numéro SIREN (identifiant de l’activité) dans les réglages', '<a class="pill bc-bt" href="/sites">Réglages</a>']);
     // D103 (note de forme) : tous sans document du cabinet = une seule phrase
     const sans = puces.filter((x) => typeof x === 'string' && / : pas de document du cabinet$/.test(x));
-    if (sans.length >= 2 && sans.length === Object.keys(cp).filter((k) => cp[k]).length) { const autres = puces.filter((x) => !sans.includes(x)); puces.length = 0; puces.push(...autres); gestes.unshift(['Aucun document du cabinet pour cette année : comparaison quand il les remettra', `<button type="button" class="pill bc-bt" data-action="deposer">${ui.ic('up', 14)}Déposer un document</button>`]); }
+    if (sans.length >= 2 && sans.length === Object.keys(cp).filter((k) => cp[k]).length) { const autres = puces.filter((x) => !sans.includes(x)); puces.length = 0; puces.push(...autres); gestes.unshift(['Aucun document du cabinet pour cette année : comparaison quand il les remettra', ferme ? '' : `<button type="button" class="pill bc-bt" data-action="deposer">${ui.ic('up', 14)}Déposer un document</button>`]); }
     h += '<div class="card pad">' + ui.puces(puces) + gestes.map(([t, b]) => `<div class="bc-geste"><span class="s">${ui.esc(t)}</span>${b}</div>`).join('');
     const det = [];
     for (const k of ['fec', 'grandlivre', 'liasse', 'd2042']) {
@@ -327,7 +329,7 @@
       try { const r = await fetch(url, { credentials: 'same-origin' }); const j = await r.json().catch(() => null); comps[cle] = r.ok && j ? j : { erreur: (j && j.erreur) || `Erreur ${r.status}` }; }
       catch { comps[cle] = { erreur: 'réseau indisponible' }; }
       const el = document.querySelector(`[data-comparaison="${cle}"]`);
-      if (el) el.innerHTML = comparaisonHtml(comps[cle], ui); // D106 (B6) : seule la comparaison, en fin de page, se redessine
+      if (el) el.innerHTML = comparaisonHtml(comps[cle], ui, fermes[cle]); // D106 (B6) : seule la comparaison, en fin de page, se redessine
       if (comps[cle].erreur) setTimeout(() => { delete comps[cle]; }, 0);
     })();
   }

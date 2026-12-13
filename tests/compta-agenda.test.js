@@ -176,9 +176,10 @@ test('D106 : chaque élément à déposer a « Déposer » et « Voir dans Papie
 // D108 (L5) : un rendez-vous dont le titre parle de banque ou de relevés a « Voir les relevés » (onglet Papiers, data-onglet comme
 // « Voir dans Papiers ») ; les autres rendez-vous n'ont aucun bouton.
 test('D108 (L5) : rendez-vous banque = « Voir les relevés » vers Papiers ; autre rendez-vous = aucun bouton', () => {
-  const photo = { rdv: [{ titre: 'Banques : point du mois', debut: '2099-02-01T10:00:00' }, { titre: 'Dentiste', debut: '2099-03-01T10:00:00' }] };
+  const photo = { rdv: [{ titre: 'Banques : point du mois', debut: '2099-02-01T10:00:00' }, { titre: 'Dentiste', debut: '2099-03-01T10:00:00' }, { titre: 'Relevé bancaire du mois', debut: '2099-04-01T10:00:00' }] };
   const h = agenda({ id: 'lmnp' }, { ...LMNP, _photo: photo }, ui);
   const carte = (t) => h.split('class="ag2-it').find((c) => c.includes(t)) || '';
   assert.match(carte('Banques : point du mois'), /<span class="pill" data-onglet="2">Voir les relevés<\/span>/);
   assert.doesNotMatch(carte('Dentiste'), /class="pill/);
+  assert.match(carte('Relevé bancaire du mois'), /Voir les relevés/, 'relecture D108 : « Relevé » au singulier accentué reconnu');
 });

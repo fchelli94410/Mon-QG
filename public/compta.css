@@ -270,7 +270,7 @@ button.bc-nt{font:inherit;font-size:13px;font-weight:600;cursor:pointer}button.b
 .cf-pli>summary::before,.bc-plus>summary::before,.pap-plus>summary::before,.ag2-aide>summary::before,.cf-det>summary::before,.cf-av>summary::before,.cf-afaire>summary::before{content:'▶\00a0';font-size:.8em;color:#2463CF}
 .cf-pli[open]>summary::before,.bc-plus[open]>summary::before,.pap-plus[open]>summary::before,.ag2-aide[open]>summary::before,.cf-det[open]>summary::before,.cf-av[open]>summary::before,.cf-afaire[open]>summary::before{content:'▼\00a0'}
 .pap-plus>summary>span::before,.pap-plus[open]>summary>span::before{content:none}
-.pap-plus>summary>span{font-size:13px;font-weight:600;color:#2463CF}.pap-plus>summary.h{justify-content:flex-start;gap:8px;margin:18px 2px 8px}
+.pap-plus>summary>span{font-size:13px;font-weight:600;color:#2463CF}.pap-plus>summary.h{display:flex;justify-content:flex-start;gap:8px;margin:18px 2px 8px}
 /* D108 (L3) : sous une tuile à 0 (ou sans état), texte gris simple, pas un lien */
 .pap-a.pap-a0{color:#4B5563;font-weight:400}
 /* D108 (L7) : ligne de la comparaison avec le cabinet qui demande un geste : phrase puis son bouton sur la même ligne */

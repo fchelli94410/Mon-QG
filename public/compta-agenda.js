@@ -168,7 +168,7 @@
     if (DEPOSER[x.cle]) return `<span class="pill dark" data-action="deposer">${ui.ic('up', 14)}Déposer</span>${voir}`;
     if (DANS_PAPIERS[x.cle]) return voir;
     // D108 (L5) : rendez-vous dont le titre parle de banque ou de relevés = « Voir les relevés » (onglet Papiers) ; les autres : aucun bouton
-    if (x.rdv) return /\bbanques?\b|\brelev[ée]s?\b/i.test(String(x.titreBrut || '')) ? '<span class="pill" data-onglet="2">Voir les relevés</span>' : '';
+    if (x.rdv) return /(?<![\p{L}])(banques?|bancaires?|banquiers?|relev[ée]s?)(?![\p{L}])/iu.test(String(x.titreBrut || '')) ? '<span class="pill" data-onglet="2">Voir les relevés</span>' : '';
     if (x.cle === 'calendrier' && QF && tab(x.regles).some((r) => r && ((r.faitPar === 'appli') || (r.prepare && r.prepare.faitPar === 'appli')))) return '<span class="pill" data-onglet="4">Voir ce qui est prêt</span>';
     return '';
   }
