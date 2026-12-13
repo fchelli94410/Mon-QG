@@ -297,7 +297,7 @@ test('mineur 5 : resté sur la page de connexion = « mot de passe refusé ? »,
   const d = prochaineDemande({ free: { nom: 'Free (box)', depuis: '2026-12-06T10:00:00Z', raison: 'refuse' } });
   assert.match(d.texte, /^Franck : Free \(box\) mot de passe refusé \?/);
   assert.match(FACTURES, /if \(s\.deconnecte\.test\(page\.url\(\)\) && \(await visiblePremier\(page, s\.selecteurs\.motDePasse\)\)\) return \{ resultat: 'refuse'/);
-  assert.match(FACTURES, /if \(demandes\[s\.id\]\) return/);
+  assert.match(FACTURES, /if \(demandes\[s\.id\] && !\(s\.clavierVirtuel && demandes\[s\.id\]\.raison === 'code'\)\) return/); // D94 : seule exception, validation téléphone du pavé
 });
 
 test('mineurs 6 et 7 : ranger un mot de passe efface la demande et l’essai du jour ; réponse du coffre illisible = message fixe', () => {

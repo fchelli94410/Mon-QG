@@ -61,7 +61,7 @@ export function validerConfig(conf) {
       else for (const [k, v] of Object.entries(cv)) {
         if (!CLAVIER.includes(k)) pb.push(`${n} : clavierVirtuel « ${k} » non permis`);
         // « Valider » est permis ici seulement (bouton nommé dans la fiche, écran de l'identifiant) ; jamais payer, virement…
-        else if (typeof v !== 'string' || !v.trim() || v.length > 40 || TIERS.test(v) || INTERDIT.test(v.replace(/^valider$/i, ''))) pb.push(`${n} : clavierVirtuel « ${k} » : nom de bouton interdit ou illisible`);
+        else if (typeof v !== 'string' || !v.trim() || v.length > 40 || TIERS.test(v) || INTERDIT.test(k === 'suivant' ? v.replace(/^valider$/i, '') : v)) pb.push(`${n} : clavierVirtuel « ${k} » : nom de bouton interdit ou illisible`);
       }
     }
     for (const [k, v] of Object.entries(s.selecteurs || {})) {

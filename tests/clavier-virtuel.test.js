@@ -18,6 +18,7 @@ test('config : clavierVirtuel = noms de boutons, jamais un mot interdit ni un ch
   const base = { id: 'x', nom: 'X', type: 'banque', connexion: 'https://x.fr/', source: 's' };
   assert.deepEqual(validerConfig({ sites: [{ ...base, clavierVirtuel: { suivant: 'Valider', bouton: 'Se connecter', appareil: 'Commencer', apres: 'Continuer', autres: 'Autres comptes' } }] }), []);
   assert.match(validerConfig({ sites: [{ ...base, clavierVirtuel: { bouton: 'Payer' } }] }).join(), /clavierVirtuel/);
+  assert.match(validerConfig({ sites: [{ ...base, clavierVirtuel: { bouton: 'Valider' } }] }).join(), /clavierVirtuel/, '« Valider » permis seulement après l\'identifiant');
   assert.match(validerConfig({ sites: [{ ...base, clavierVirtuel: { virement: 'OK' } }] }).join(), /clavierVirtuel/);
   assert.match(validerConfig({ sites: [{ ...base, clavierVirtuel: { bouton: 'Continuer avec Google' } }] }).join(), /clavierVirtuel/);
   assert.match(validerConfig({ sites: [{ ...base, clavierVirtuel: 'oui' }] }).join(), /clavierVirtuel/);
@@ -33,6 +34,8 @@ test('les 3 espaces Crédit Agricole (FCI, perso, Chelsy) se connectent seuls pa
     assert.equal(s.clavierVirtuel.bouton, 'Se connecter', id);
     assert.equal(s.clavierVirtuel.autres, 'Autres comptes', id);
     assert.ok(s.domaines.includes('credit-agricole.fr'), id);
+    assert.ok(s.deconnecte.test('https://client.ca-connect.credit-agricole.fr/fe/'), id);
+    assert.ok(!s.deconnecte.test('https://espace-client.credit-agricole.fr/ca-paris/particulier/synthese'), id);
   }
   for (const s of CONF.sites.filter((x) => x.type === 'banque' && !CA.includes(x.id))) assert.equal(s.connexionSeule, false, s.id);
 });
@@ -46,4 +49,8 @@ test('le robot ne garde jamais le code : effacé après la saisie, jamais écrit
   assert.doesNotMatch(f, /log\([^)]*(acces|touches|motDePasse)/);
   // session d'un autre espace (même banque) : jamais réutilisée pour ce site
   assert.match(code, /!s\.clavierVirtuel && \(await estConnecte/);
+  // relecture : rien tapé hors de la page de connexion ; jamais d'attente sans fin ; aucun relevé téléchargé tant que l'espace n'est pas prouvé
+  assert.match(f, /if \(!s\.deconnecte\.test\(page\.url\(\)\)\) return/);
+  assert.match(f, /attente < 1000/);
+  assert.match(code, /s\.clavierVirtuel\) \{ b\.erreur = 'connecté ; téléchargement des relevés pas encore fait/);
 });

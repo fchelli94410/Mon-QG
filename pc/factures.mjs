@@ -191,8 +191,10 @@ async function connecterClavier(page, s, fin, acces) {
       }
     }
     if (!champ) return { resultat: 'page', mode: `${mode} ; champ identifiant introuvable (rien saisi)` };
-    if (horsDomaine(page, s)) return HORS_DOMAINE;
+    // jamais une zone de texte d'un espace déjà ouvert (recherche…) : seulement sur la page de connexion (motif « déconnecté » de la fiche)
+    if (!s.deconnecte.test(page.url())) return { resultat: 'page', mode: `${mode} ; pas sur la page de connexion (rien saisi)` };
     if (!acces.identifiant) return { resultat: 'absent', mode: 'identifiant absent du coffre' };
+    if (horsDomaine(page, s)) return HORS_DOMAINE;
     await champ.fill(acces.identifiant);
     const identifiant = acces.identifiant;
     const suivant = await boutonNomme(page, cv.suivant);
@@ -214,11 +216,13 @@ async function connecterClavier(page, s, fin, acces) {
     if (!envoi) return { resultat: 'page', mode: `bouton « ${cv.bouton} » introuvable (rien envoyé)` };
     await envoi.click({ timeout: 10000 });
     await attendre(page);
-    const appareil = await boutonNomme(page, cv.appareil);
+    // nouvel appareil : seulement si la page parle de sécuriser la connexion (« Sécurisation de votre connexion », vu le 13/12)
+    const appareil = /s[ée]curis/i.test(await texteDe(page)) ? await boutonNomme(page, cv.appareil) : null;
     if (appareil) {
       await appareil.click({ timeout: 10000 });
       mode += ' + validation sur le téléphone de Franck (nouvel appareil)';
-      const attente = Math.max(0, Math.min(120000, fin - Date.now()));
+      const attente = Math.min(120000, fin - Date.now());
+      if (attente < 1000) return { resultat: 'code', mode }; // jamais waitFor({ timeout: 0 }) = attente sans fin
       const fini = cv.apres ? await page.getByRole('button', { name: cv.apres, exact: true }).first().waitFor({ state: 'visible', timeout: attente }).then(() => true).catch(() => false) : false;
       if (!fini) return { resultat: 'code', mode };
       await (await boutonNomme(page, cv.apres))?.click({ timeout: 10000 });
@@ -226,8 +230,8 @@ async function connecterClavier(page, s, fin, acces) {
     }
     const b = await bloqueApresEnvoi(page);
     if (b) return { resultat: b, mode };
-    // toujours sur le pavé (bouton d'envoi encore là) : code refusé, plus d'essai jusqu'au nouveau rangement
-    if (await boutonNomme(page, cv.bouton)) return { resultat: 'refuse', mode };
+    // toujours sur la page de connexion (ou pavé encore là) : code refusé ou écran inconnu, plus d'essai jusqu'au nouveau rangement
+    if (s.deconnecte.test(page.url()) || (await boutonNomme(page, cv.bouton))) return { resultat: 'refuse', mode };
     return { resultat: 'seul', mode, identifiant };
   } finally { acces = null; touches = null; }
 }
@@ -235,7 +239,8 @@ async function connecterClavier(page, s, fin, acces) {
 // Renvoie { resultat, mode } ; resultat : seul, code, captcha, refuse, absent, franck, page. fin : heure limite du site.
 async function connecterSeul(page, s, fin) {
   if (!s.connexionSeule) return { resultat: 'franck', mode: s.remarque || 'connexion par Franck' };
-  if (demandes[s.id]) return { resultat: demandes[s.id].raison, mode: 'demande déjà faite à Franck : aucun nouvel essai' };
+  // D94 : validation sur le téléphone pas faite à temps (pavé) = nouvel essai le jour suivant permis (aucun risque de blocage du compte)
+  if (demandes[s.id] && !(s.clavierVirtuel && demandes[s.id].raison === 'code')) return { resultat: demandes[s.id].raison, mode: 'demande déjà faite à Franck : aucun nouvel essai' };
   let acces = lireCoffre(s.id) || (s.n ? lireCoffre(`n${s.n}`) : null);
   if (!acces) return { resultat: 'absent', mode: 'mot de passe pas encore rangé' };
   let identifiant = ''; // V8 : identifiant TAPÉ dans un champ trouvé (envoyé à Mon QG si le site l'accepte, jamais dans le journal)
@@ -477,6 +482,9 @@ async function passerLesSites() {
           : e.etat !== 'noté' ? `contrôle impossible : ${e.raison}` : connecte ? 'passage noté dans Mon QG' : 'passage noté dans Mon QG : pas connecté, rien de lu (contrôle impossible)';
         log(`[${s.id}] Mon QG : ${b.qg}`);
       }
+      // D94 : plusieurs espaces d'une même banque partagent la page des documents ; tant que le bon espace n'est pas prouvé
+      // sur la page, rien n'est téléchargé (jamais les relevés d'un compte rangés sous un autre)
+      else if (['seul', 'deja'].includes(r.resultat) && s.clavierVirtuel) { b.erreur = 'connecté ; téléchargement des relevés pas encore fait par le robot (espace à prouver sur la page)'; log(`[${s.id}] ${b.erreur}`); }
       else if (['seul', 'deja'].includes(r.resultat)) await telecharger(page, s, b, fin);
     } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${sansRequete(b.erreur)}`); }
     for (const p of ctx.pages()) if (!avant.has(p)) await p.close().catch(() => {}); // onglets du site, ceux ouverts par target=_blank compris
@@ -507,8 +515,6 @@ try {
   if (!(await attendreChrome(port))) throw new Error('Chrome du robot ne répond pas (déjà ouvert ? le fermer puis relancer) : rien fait.');
   navigateur = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
   ctx = navigateur.contexts()[0] || await navigateur.newContext();
-  // D94 : Chrome lancé à part (connectOverCDP) annule les téléchargements sans cette autorisation (vu le 13/12 au Crédit Agricole)
-  try { const cdp = await navigateur.newBrowserCDPSession(); fs.mkdirSync(SORTIE, { recursive: true }); await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: SORTIE, eventsEnabled: true }); } catch (e) { log(`téléchargements : autorisation pas donnée (${String(e.message).split('\n')[0]})`); }
   await ctx.route(ADRESSES_INTERDITES, (r) => r.abort()); // SEC3 : jamais impots.gouv ni FranceConnect
   if (APPRENDRE) await apprendreLesSites();
   else {
