@@ -174,9 +174,14 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   // la mensualité du nom vaut pour chaque mois, de la date du papier à un an après (api/_rapprochement.js › echeanceExacte)
   for (const j of justifs) {
     const pm = !echeanciers[j] && papierCouvrant(j) && /(\d{1,3}(?:[ .]\d{3})*,\d{2})\s*(?:€|EUR)\s*(?:par|\/)\s*mois/i.exec(j);
-    // période des échéances lue sur le papier et écrite dans son nom (« du 2026-04 au 2027-03 ») : elle remplace « date du papier + 1 an »
-    const per = pm && /\bdu (20\d\d)-(\d\d) au (20\d\d)-(\d\d)\b/.exec(j);
-    if (pm) echeanciers[j] = { echeances: [], mensualite: Math.round(montant(pm[1]) * 100), mensualiteDuNom: true, ...(per ? { du: `${per[1]}-${per[2]}-01`, au: finDuMois(`${per[3]}-${per[4]}`) } : {}) };
+    if (pm) echeanciers[j] = { echeances: [], mensualite: Math.round(montant(pm[1]) * 100), mensualiteDuNom: true };
+  }
+  // période des échéances lue sur le papier et écrite dans son nom de fichier (« du 2026-04 au 2027-03 ») : elle remplace « date du papier
+  // + 1 an », que l'échéancier ait été lu par son texte ou non ; mois 01 à 12, début avant fin, 24 mois au plus, sinon ignorée
+  for (const j of justifs) {
+    const per = echeanciers[j] && /\bdu (20\d\d)-(0[1-9]|1[0-2]) au (20\d\d)-(0[1-9]|1[0-2])\b/.exec(String(j).split('/').pop());
+    const nbMois = per ? (Number(per[3]) - Number(per[1])) * 12 + Number(per[4]) - Number(per[2]) + 1 : 0;
+    if (per && nbMois >= 1 && nbMois <= 24) echeanciers[j] = { ...echeanciers[j], du: `${per[1]}-${per[2]}-01`, au: finDuMois(`${per[3]}-${per[4]}`) };
   }
   const parMontant = new Map();
   // relecture D101 (G3) : le montant d'un échéancier « X € par mois » est une mensualité, jamais un paiement unique (sinon un 1er débit
@@ -255,10 +260,11 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
       // (jamais quand le libellé nomme un fournisseur ou une enseigne connus : le papier doit alors le citer, V5 fin)
       // V4 (4e relecture) : un libellé qui nomme le tiers en partie (« VIR SYNDIC COPRO LE HAVRE » / « Syndic Le Havre ») reste « non
       // vérifiable » : R3 vaut seulement pour un libellé qui ne partage aucun mot avec le tiers du papier (terminal de carte, code)
-      // les mots du dossier (« LMNP26/Courbevoie ») et du bien ne nomment pas le tiers (un motif de virement « materiel courbevoie »)
-      const motsDossier = new Set(norm(j.split('/').slice(0, -1).join(' ')).match(/[a-z]{3,}/g) || []);
-      const motsTiers = (norm(tiersDuNom(j) || '').match(/[a-z]{3,}/g) || []).filter((w) => !motsDossier.has(w));
-      const proche3 = !tiers && !cheque && !enseigne && !/paypal/.test(lib) && !motsTiers.some((w) => new RegExp(`\\b${w}\\b`).test(lib)) && !FOURNISSEURS.some(([re]) => re.test(lib)) && !!pj && dj.jourConnu && ecartJours(pj, o.date) <= 3 && o.montant >= 10 && !PAS_JUSTIF.test(j) && !papierCouvrant(j)
+      // relecture D101 suite : le MOTIF d'un virement est un texte libre écrit par le payeur (« materiel courbevoie ») : il ne nomme pas
+      // le bénéficiaire, il n'est pas comparé au tiers du papier ; le reste du libellé (bénéficiaire, références) l'est
+      const motsTiers = (norm(tiersDuNom(j) || '').match(/[a-z]{3,}/g) || []);
+      const libSansMotif = lib.replace(/motif: ?[^/]*/g, ' ');
+      const proche3 = !tiers && !cheque && !enseigne && !/paypal/.test(lib) && !motsTiers.some((w) => new RegExp(`\\b${w}\\b`).test(libSansMotif)) && !FOURNISSEURS.some(([re]) => re.test(lib)) && !!pj && dj.jourConnu && ecartJours(pj, o.date) <= 3 && o.montant >= 10 && !PAS_JUSTIF.test(j) && !papierCouvrant(j)
         && (j.match(/\d[,.]\d{2}\s*(€|EUR|eur)/g) || []).length <= 1;
       couples.push({ k, j, proche3, doute: viaPaypal && !tiers ? null : doute, paypal: viaPaypal && !tiers, score: ecart + (tiers ? 0 : 300) - (mots.some((w) => norm(j).includes(w)) ? 200 : 0) });
     }
