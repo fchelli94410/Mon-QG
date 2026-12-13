@@ -449,6 +449,7 @@
 | `tests/releves-lecture-d66.test.js` | Lecture des relevés (D66, C4) : BRED et N26 sans dates prises pour des montants, période LCL, en-tête Trade Republic, sur extraits anonymisés |
 | `tests/releve-sg-detail-carte.test.js` | D93 : relevés Société Générale, ligne de détail d'un paiement carte en devise jamais lue comme un débit |
 | `tests/releve-bred-mois-suivant.test.js` | D94 : relevé BRED d'un mois attendu le mois d'après (décembre « à venir » en décembre) |
+| `tests/prix-achat-l7.test.js` | D95 : prix d'achat hors terrain des biens (acte + terrain du FEC), L7 vert sur le FEC 2025 réel, blocs statut LMNP/LMP et prix dans l'onglet Bilan comptable |
 | `tests/clavier-virtuel.test.js` | D94 : pavé de chiffres du Crédit Agricole tapé par le robot depuis le coffre ; noms de boutons contrôlés ; code jamais gardé ni écrit |
 | `tests/compta-bilan-comptable.test.js` | Onglet Bilan comptable (D64) : 6 étapes jamais faussement « fait », amortissements par appartement lus, écart des loyers au centime, année close = rectification, écran |
 | `tests/compta-page.test.js` | Page /compta : cadre (entités, onglets, initiales) et op compta-etat (connexion exigée, entité inconnue refusée, liste lue dans les réglages) |
