@@ -337,8 +337,34 @@
   // D115 (F5, B8, B16) : titre juste (« Toutes les pièces ») et ligne de carte normale (plus de gros bloc noir)
   racine.ComptaVues.piecesDeclaration = (ui) => `${ui.H('Toutes les pièces')}<div class="card">${ui.row(ui.COUL.gris[0], ui.COUL.gris[1], 'dl', 'Retrouver toutes les pièces', 'Chercher et ouvrir chaque papier de l’année', ' data-action="pieces" style="cursor:pointer"')}</div>`;
 
+  // D125 (lot P3) : Résultats perso = revenus de l'année par nature et impôt (d._photo.resultats, api/_compta_resultats_perso.js).
+  // Année close : lignes lues sur la déclaration déposée ; année en cours : estimation « provisoire ». Impôt = celui de la carte du haut (D72). Rien calculé ici.
+  function resultatsFoyer(d, ui) {
+    const p = d._photo || {}, R = p.resultats, eu = (n) => ui.eur(n).replace(/,00(?=\s*€)/, ''), e = ui.esc;
+    const an = p.an || d.annee || '';
+    if (!R) return `<div class="card pad"><div class="t">Mes revenus ${e(an)}</div><div class="s">à vérifier : ${p.impotErreur ? e(p.impotErreur) : 'revenus non reçus'}</div></div>`;
+    const tag = R.statut === 'estime' ? '<span class="tagg" style="margin-left:8px;font-size:12px;color:#4B5563;background:#F3F4F6">provisoire</span>' : '';
+    const sous = R.statut === 'lu' ? 'lus sur la déclaration déposée' : R.statut === 'estime' ? 'estimation de l’année en cours' : 'à vérifier';
+    let h = ui.H(`Mes revenus ${e(an)}`, '') + '<div class="card">';
+    h += `<div class="pad"><div class="s">${sous}${tag}</div></div>`;
+    if (R.lignes && R.lignes.length) h += R.lignes.map((x) => `<div class="mt" style="padding:8px 16px"><div class="s" style="color:#374151">${e(x.libelle)}</div><div class="amt">${x.montant < 0 ? '−' : ''}${eu(Math.abs(x.montant))}</div></div>`).join('');
+    h += `<div class="mt" style="padding:10px 16px;border-top:1px solid #E5E7EB"><div class="t">Revenu imposable${R.statut === 'estime' ? ' estimé' : ''}</div><div class="amt" style="font-weight:700">${typeof R.revenuImposable === 'number' ? eu(R.revenuImposable) : '— (à vérifier)'}</div></div>`;
+    const I = R.impot || p.impot;
+    if (I) h += `<div class="mt" style="padding:10px 16px"><div class="t">Impôt sur le revenu${I.statut === 'estime' ? ' estimé' : ''}</div><div class="amt" style="font-weight:700">${typeof I.montant === 'number' ? eu(I.montant) : '— (à vérifier)'}</div></div>`;
+    h += `${R.aVerifier && R.aVerifier.length ? `<div class="pad">${ui.aCompleter(R.aVerifier)}</div>` : ''}</div>`;
+    if (R.precedente) {
+      const P = R.precedente;
+      h += ui.H(`Comparé à ${e(P.an)}`, 'chiffres lus') + '<div class="card">'
+        + `<div class="mt" style="padding:8px 16px"><div class="s">Revenu imposable ${e(P.an)}</div><div class="amt">${eu(P.revenuImposable)}</div></div>`
+        + `<div class="mt" style="padding:8px 16px"><div class="s">Impôt sur le revenu ${e(P.an)} (avis)</div><div class="amt">${eu(P.impot)}</div></div></div>`;
+    }
+    if (R.source) h += `<details class="cf-det"><summary class="s">▸ Sources</summary><div class="s">${e(R.source)}</div>${I && I.source ? `<div class="s">${e(I.source)}</div>` : ''}</details>`;
+    return h;
+  }
+
   racine.ComptaVues.bilan = function (ent, d, ui) {
     d = d || {};
+    if (d._photo && d._photo.type === 'foyer') return resultatsFoyer(d, ui); // D125 (lot P3)
     if (estSociete(ent, d)) return societe(d, ui); // D110 : société à l'IS (type lu en config, api/_compta_etat.js › typeEntite)
     if ((ent && ent.type === 'location') || (d._photo && d._photo.type !== 'foyer')) return location(d, ui); // D123 (P1) : perso garde son texte
     // Autres entités (sociétés, perso) : pas encore de calcul de l'argent qui reste ; rien d'inventé, renvoi vers les onglets utiles.

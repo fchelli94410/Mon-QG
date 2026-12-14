@@ -140,6 +140,33 @@
       "fait": null
     },
     {
+      "id": "avis-ir-2026",
+      "quoi": "Lire l’avis d’impôt sur les revenus 2026 et le comparer au calcul de l’appli",
+      "qui": [
+        "Franck"
+      ],
+      "date": "2027-09-01",
+      "confirmee": false,
+      "source": "economie.gouv.fr (impôt sur le revenu : remboursement ou solde à payer) et impots.gouv.fr/mon-avis-dimpot-sur-le-revenu-0 : en 2026, avis des revenus 2025 mis en ligne entre fin juillet et début septembre ; même calendrier supposé pour 2027 (estimation, à confirmer à la publication du calendrier fiscal 2027)",
+      "fait": null,
+      "titreEcran": "Lire l’avis d’impôt sur les revenus 2026",
+      "noteEcran": "Mis en ligne entre fin juillet et début septembre 2027 dans ton espace impots.gouv"
+    },
+    {
+      "id": "solde-ir-2026",
+      "quoi": "Solde de l’impôt sur les revenus 2026 prélevé, s’il y en a un sur l’avis",
+      "qui": [
+        "Franck"
+      ],
+      "date": "2027-09-25",
+      "confirmee": false,
+      "condition": "l’avis d’impôt des revenus 2026 montre un solde à payer",
+      "source": "service-public.gouv.fr/particuliers/actualites/A16659 et impots.gouv.fr/particulier/calendrier-fiscal : en 2026, solde prélevé le 25 septembre (une fois si 300 € ou moins, sinon en 4 fois les 25/09, 25/10, 25/11 et 28/12 ; avis édité tard : 2 fois, 25/11 et 28/12) ; même calendrier supposé pour 2027 (estimation, à confirmer)",
+      "fait": null,
+      "titreEcran": "Solde de l’impôt 2026 prélevé, s’il y en a un sur l’avis",
+      "noteEcran": "Prélevé sur ton compte : 1 fois si 300 € ou moins, sinon en 4 fois jusqu’en décembre"
+    },
+    {
       "id": "tva-fci-2027",
       "quoi": "TVA de FCI (CA3 ou CA12 selon la périodicité)",
       "qui": [
@@ -731,6 +758,21 @@
       "emission-fci": {
         "faitPar": "pasAuto",
         "raison": "l'appli n'émet pas de factures : émission par la plateforme agréée"
+      },
+      "avis-ir": {
+        "faitPar": "avecToi",
+        "geste": "télécharger l’avis sur impots.gouv et le déposer dans Mon QG",
+        "raison": "l’avis est dans ton espace impots.gouv, où le robot ne se connecte pas (pc/sites-factures.json : « SEC3 : aucune connexion à impots.gouv »)",
+        "preuve": "api/_perso.js",
+        "prepare": {
+          "faitPar": "appli",
+          "quoi": "l’avis rejoué depuis la déclaration déposée et l’écart dit",
+          "preuve": "api/_perso.js"
+        }
+      },
+      "solde-ir": {
+        "faitPar": "toi",
+        "geste": "payer le solde : prélèvement automatique sur le compte du prélèvement à la source"
       }
     },
     "parObligation": {

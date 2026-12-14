@@ -276,7 +276,9 @@ export async function photo(s, q, _send, deps = {}) {
     const out = /** @type {any} */ ({ entite: s, type, an, close, ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, { ...deps, auj })) });
     try { // D123 (choix de Franck du 14/12 10 h 22) : chiffre du haut = impôt sur le revenu (lu sur l'avis, ou estimé provisoire)
       const PE = deps.perso || (await import('./_perso.js'));
-      out.impot = (await import('./_compta_impot_perso.js')).impotPerso({ an, perso: C.PERSO, etat: PE.etatPerso() });
+      const etatP = PE.etatPerso();
+      out.impot = (await import('./_compta_impot_perso.js')).impotPerso({ an, perso: C.PERSO, etat: etatP });
+      out.resultats = (await import('./_compta_resultats_perso.js')).resultatsPerso({ an, perso: C.PERSO, etat: etatP, impot: out.impot }); // D125 (lot P3) : onglet Résultats perso
     } catch (e) { out.impotErreur = /** @type {Error} */ (e).message; }
     if (!out.calendrierErreur && out.agenda === 'ok') await ce.copieGardee(cle, out);
     return out;
