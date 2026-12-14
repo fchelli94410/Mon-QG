@@ -83,7 +83,23 @@ function luhn(d) {
 // C120 : noms des motifs comptés (ni « mot de passe », ni « secret », ni « : » : ils sont écrits dans lecture.txt et le Journal,
 // relus par les mêmes règles)
 const MOTIF_SEP = 'valeur après un séparateur';
-const MOTIF_UN_MOT = 'valeur d’un seul mot';
+const MOTIF_UN_MOT = 'valeur après le mot-clé';
+
+// C120 (relecture) : passage après un mot-clé, sans séparateur, qui compte quand même : un seul mot ; un mot à forme de valeur
+// (lettres et chiffres mêlés, 3 chiffres ou plus, majuscule au milieu d'un mot) ; après « mot de passe / mdp / pwd… », tout
+// passage qui ne commence pas par un mot de liaison ou de rangement (liste ci-dessous) ; après PIN, digicode, code wifi…, dès
+// qu'il y a un chiffre
+const FAMILLE_MDP = /^(?:mots?[\s-]*de[\s-]*passe|motdepasse|mdps?|passwords?|passwd|pwd|p@ssw0rd|passw0rd|passphrase)$/;
+const LIAISON = new Set(['des', 'du', 'de', 'd', 'dans', 'pour', 'sur', 'a', 'au', 'aux', 'en', 'le', 'la', 'les', 'l', 'un', 'une', 'et', 'ou', 'avec', 'chez', 'par', 'sans', 'ni', 'ne', 'n', 'mes', 'mon', 'ma', 'ses', 'son', 'sa', 'nos', 'vos', 'leurs', 'ce', 'cet', 'cette', 'ces', 'qui', 'que', 'quand', 'si',
+  'range', 'ranges', 'rangee', 'rangees', 'copie', 'copies', 'copiee', 'copiees', 'refuse', 'refuses', 'change', 'changes', 'changee', 'changees', 'oublie', 'oublies', 'oubliee', 'perdu', 'perdus', 'perdue', 'note', 'notes', 'enregistre', 'enregistres', 'mis', 'mise', 'gere', 'geres', 'saisi', 'saisis', 'demande', 'demandes', 'envoye', 'recu']);
+const formeValeur = (/** @type {string} */ w) => (/\p{L}/u.test(w) && /\d/.test(w)) || (w.match(/\d/g) || []).length >= 3 || /\p{Ll}\p{Lu}/u.test(w);
+/** @param {string} cle mot-clé (normalisé) @param {string} norme passage normalisé @param {string} brut passage d'origine */
+function passageProbable(cle, norme, brut) {
+  const mots = brut.split(/\s+/).filter(Boolean);
+  if (mots.length <= 1 || mots.some(formeValeur)) return true;
+  if (FAMILLE_MDP.test(cle.trim())) return !LIAISON.has((norme.trim().split(/[\s'’]+/)[0] || '').replace(/[^a-z0-9@]/g, ''));
+  return /\d/.test(brut);
+}
 
 /** Passages secrets du texte : [{ debut, fin, motif, probable }] (positions dans le texte d'origine), triés. C120 : `probable` dit si le
  *  passage compte pour l'alerte de la sauvegarde (valeur après un séparateur, d'un seul mot, code chiffré, n° de carte) ; le masquage
@@ -124,9 +140,10 @@ export function passagesSecrets(t) {
     const suite = RE_SUITE.exec(reste);
     if (suite) reste = reste.slice(0, suite.index + (/^[!?]/.test(suite[1]) && /\S/.test(reste[suite.index - 1] || '') ? suite[1].length : 0)); // « Soleil94! » : le « ! » collé est masqué
     const p = { debut: k + (reste.length - reste.trimStart().length), fin: k + reste.trimEnd().length };
-    // C120 : une phrase de plusieurs mots sans séparateur PARLE d'un mot de passe (« mettre les mots de passe des sites dans
-    // l'outil ») : masquée quand même, mais pas comptée comme secret probable
-    out.push({ ...p, motif: sep ? MOTIF_SEP : MOTIF_UN_MOT, probable: !!sep || !/\s/.test(n.slice(p.debut, p.fin)) });
+    // C120 : une phrase qui PARLE d'un mot de passe (« mettre les mots de passe des sites dans l'outil ») reste masquée mais ne
+    // compte pas ; dans le doute, le passage compte (relecture : mieux une fausse alerte qu'un secret oublié)
+    const sepTete = /[,/→(]/.test(String(t ?? '').slice(apres, p.debut));
+    out.push({ ...p, motif: sep || sepTete ? MOTIF_SEP : MOTIF_UN_MOT, probable: !!sep || sepTete || passageProbable(m[0], n.slice(p.debut, p.fin), String(t ?? '').slice(p.debut, p.fin)) });
   }
   for (const m of n.matchAll(RE_CODE)) {
     if (FORMULAIRES.has(m[1])) continue;
@@ -315,8 +332,9 @@ const LARGE = /[A-Za-z0-9_\-+/=.:@\\]{24,}/g;
 // C120 : formats connus qui ne sont pas des secrets : identifiant OneDrive (« 01 » + 32 signes A-Z2-7), identifiant Outlook / Graph
 // (AAMk…, AQMk…, AAkA…), chaîne coupée par « _ », « - » ou « . » dont chaque morceau fait 12 signes ou moins (nom de fichier)
 const RE_ONEDRIVE = /^01[A-Z2-7]{32}$/;
-const RE_OUTLOOK = /^(?:AAMk|AQMk|AAkA)[A-Za-z0-9_=+/-]+$/;
-const morceauxCourts = (/** @type {string} */ c) => /[_.-]/.test(c) && c.split(/[_.-]+/).every((x) => x.length <= 12);
+const RE_OUTLOOK = /^(?:AAMk|AQMk|AAkA)[A-Za-z0-9_=+/-]{96,}$/; // relecture : 100 signes au moins
+// relecture : morceaux en lettres seules, dates ou nombres courts (un morceau qui mêle lettres et chiffres reste suspect)
+const morceauxCourts = (/** @type {string} */ c) => /[_.-]/.test(c) && c.split(/[_.-]+/).every((x) => /^\p{L}{1,12}$/u.test(x) || /^\d{1,4}$/.test(x) || /^(?:19|20)\d{6}$/.test(x));
 export function ressembleSecret(c) {
   if (RE_ONEDRIVE.test(c) || RE_OUTLOOK.test(c) || morceauxCourts(c)) return false;
   if (!/[A-Za-z]/.test(c) || !/\d/.test(c) || /[/\\@:]/.test(c) || /\.[A-Za-z][A-Za-z0-9]{1,4}$/.test(c) || /^https?:/i.test(c)) return false;
@@ -324,7 +342,7 @@ export function ressembleSecret(c) {
 }
 // C120 : cvv / cvc + 3 ou 4 chiffres ne comptent pour l'alerte que si une carte est dite à 40 signes ou moins (« CVC 1250 € » =
 // chauffage) ; « cryptogramme » compte toujours. Le masquage ne change pas (le passage reste masqué).
-const RE_CARTE_PRES = /(?<![a-z])(?:carte|cb|visa|master\s*card)(?![a-z])/i;
+const RE_CARTE_PRES = /(?<![a-z])(?:carte|cb|visa|master\s*card|amex|american\s+express)(?![a-z])/i;
 const nomMotif = (/** @type {string} */ nom) => nom.replace('champ secret en JSON', 'champ JSON sensible').replace('paramètre secret d’une adresse', 'paramètre d’adresse sensible');
 /** C120 : motifs des passages masqués qui comptent comme secret PROBABLE (sauvegarde de nuit) ; [] = rien à signaler. Jamais la
  *  valeur. Une phrase de plusieurs mots sans séparateur après « mot de passe » n'y est pas. @param {any} t @returns {string[]} */
