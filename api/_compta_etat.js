@@ -279,6 +279,15 @@ export async function photo(s, q, _send, deps = {}) {
       const etatP = PE.etatPerso();
       out.impot = (await import('./_compta_impot_perso.js')).impotPerso({ an, perso: C.PERSO, etat: etatP });
       out.resultats = (await import('./_compta_resultats_perso.js')).resultatsPerso({ an, perso: C.PERSO, etat: etatP, impot: out.impot }); // D125 (lot P3) : onglet Résultats perso
+      // D128 (lot P6) : années que la page /perso montre elle-même (lues dans etatPerso, jamais tirées de l'année affichée) ;
+      // année en cours : avis corrigé encore attendu de l'année d'avant (même fonction que sa carte, D72), pour l'Agenda et l'Accueil
+      out.anneeCloturee = Number(etatP.anneeCloturee) || null; out.anneeEstimee = Number(etatP.annee) || null;
+      if (close) out.datesAnnee = (await import('./_compta_bilan_perso.js')).datesAnneePerso((C.PERSO || {})[`annee${an}`]); // D131 (P9, A13, G5) : dates lues, même fonction que le Bilan
+      if (!close) {
+        const ip = (await import('./_compta_impot_perso.js')).impotPerso({ an: an - 1, perso: C.PERSO, etat: etatP }), aPrec = (C.PERSO || {})[`annee${an - 1}`] || {};
+        const att = ip.statut === 'lu' && !(aPrec.avisCorrige && aPrec.avisCorrige.source) ? ip.aVerifier.find((x) => x && x.texte === 'Avis corrigé attendu') : null;
+        if (att) out.avisCorrigeAttendu = { an: an - 1, detail: att.detail };
+      }
     } catch (e) { out.impotErreur = /** @type {Error} */ (e).message; }
     if (!out.calendrierErreur && out.agenda === 'ok') await ce.copieGardee(cle, out);
     return out;

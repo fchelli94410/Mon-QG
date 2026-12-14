@@ -51,7 +51,7 @@ test('P3-5 écran : Résultats perso branché sur la photo (d._photo.resultats),
   const c = readFileSync(new URL('../public/compta-bilan.js', import.meta.url), 'utf8');
   assert.match(c, /resultatsFoyer/);
   const h = readFileSync(new URL('../public/compta.html', import.meta.url), 'utf8');
-  assert.match(h, /compta-bilan\.js\?v=28/);
+  assert.match(h, /compta-bilan\.js\?v=(?:2[89]|[3-9]\d)/ );
   const e = readFileSync(new URL('../api/_compta_etat.js', import.meta.url), 'utf8');
   assert.match(e, /resultatsPerso/);
 });

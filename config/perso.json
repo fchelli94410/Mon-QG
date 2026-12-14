@@ -1,6 +1,7 @@
 {
  "version": 1,
   "typeCompta": "foyer",
+  "nomsCases2042": { "1GB": "Revenus de gérant", "4BA": "Loyers Montévrain", "_note": "D131 (P9, B14) : noms simples des cases de revenus dans le parcours du Bilan, mêmes que Résultats (revenus[].libelle avant la parenthèse) ; le libellé officiel de la 2042 reste dans la source" },
   "perCommun": "per_ag2r",
   "gerantCommun": { "salaire": "gerant_fci_salaire", "cotisations": "gerant_fci_cotisations" },
   "comptesGerance": { "remuneration": ["644"], "cotisations": ["646", "63718"], "source": "Plan comptable général : 644 rémunération du travail de l'exploitant, 646 cotisations sociales personnelles de l'exploitant, 63718 CSG (comptes FCI 2025 : 644000, 646100 à 646400, 637180 ; config/fci.json › regleDSEC)" },

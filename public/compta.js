@@ -38,24 +38,34 @@
     // droite « Ajouter un papier » (D106, X2 : le mot de toute l'appli) et « Scanner » (sauf année close : plus rien ne se dépose)
     const close = !!(d && ((d._photo && d._photo.close) || d.annee_close));
     const exos = d && racine.ComptaVues && racine.ComptaVues.exercices ? racine.ComptaVues.exercices(d, an, ui) : '';
-    const actions = close ? '' : `<div class="pact"><button type="button" class="pbtn fonce" data-action="deposer">${ui.ic('up', 15)}Ajouter un papier</button><button type="button" class="pbtn" data-action="scanner">${ui.ic('cam', 15)}Scanner</button></div>`;
+    // D128 (P6, X1) : en-tête identique sur chaque onglet et chaque année : titre et années sur une ligne, boutons jamais coupés.
+    // Perso : boutons gardés en année close (l'avis corrigé attendu est un papier à ajouter) ; autres entités, année close figée (D102) :
+    // boutons masqués mais leur place gardée, la barre d'années ne saute pas.
+    const foyerTete = !!(d && d._photo && d._photo.type === 'foyer');
+    const boutons = (a) => `<button type="button" class="pbtn fonce"${a ? ' data-action="deposer"' : ' tabindex="-1"'}>${ui.ic('up', 15)}Ajouter un papier</button><button type="button" class="pbtn"${a ? ' data-action="scanner"' : ' tabindex="-1"'}>${ui.ic('cam', 15)}Scanner</button>`;
+    const actions = close && !foyerTete ? `<div class="pact" style="visibility:hidden" aria-hidden="true">${boutons(false)}</div>` : `<div class="pact">${boutons(true)}</div>`;
     // D116 (B-6) : le badge « Année close » seulement s'il n'y a pas de pastilles d'années (la pastille « ✓ close » le dit déjà)
     // D106 (G5) : l'Agenda liste aussi des dates de l'année suivante : titre « Agenda » sans année (l'année est dans les pastilles)
-    const tete = `<div class="ptete"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><h1>${ui.esc(TITRES[onglet] || e.nom)}${VUES[onglet] === 'agenda' ? '' : ' ' + ui.esc(an)}</h1>${close && !exos ? '<span class="tagg">Année close · chiffres finalisés</span>' : ''}${exos}</div>${actions}</div>`;
+    // D131 (P9, X1) : perso : titre seul sur sa ligne et années dessous, sur les 5 onglets (Agenda compris : son titre court ne
+    // remonte plus les années à côté) ; autres entités inchangées (2 années, une ligne)
+    const tete = `<div class="ptete"><div class="ptete-g${foyerTete ? ' ptete-an' : ''}"><h1>${ui.esc(TITRES[onglet] || e.nom)}${VUES[onglet] === 'agenda' ? '' : ' ' + ui.esc(an)}</h1>${close && !exos ? '<span class="tagg">Année close · chiffres finalisés</span>' : ''}${exos}</div>${actions}</div>`;
     // D90 : « Haut de page » (NN/g, Back-to-Top : bas à droite, libellé texte, montré seulement en remontant après plusieurs écrans)
     const btnHaut = `<button type="button" class="haut" data-action="haut" aria-label="Revenir en haut de la page" hidden>${ui.ic('up', 14)}Haut de page</button>`;
-    return `<div class="tel">${haut}${liste}<div class="main">${d ? aJour(d._fraicheur, d._ajOuvert, ui) : ''}${tete}${bandeau}${corps}</div>${ui.tabs(onglet)}${btnHaut}</div>`;
+    return `<div class="tel">${haut}${liste}<div class="main">${d ? aJour(d._fraicheur, d._ajOuvert, ui, close) : ''}${tete}${bandeau}${corps}</div>${ui.tabs(onglet)}${btnHaut}</div>`;
   }
 
   /** D100 : pastille « À jour au … · N retards ▾ » et son panneau (maquette validée par Franck le 13/12). f = réponse de vue=fraicheur. */
   const hParis = (iso) => { const t = new Date(iso); if (isNaN(t.getTime())) return ''; const p = Object.fromEntries(new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', hour: 'numeric', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Paris' }).formatToParts(t).map((x) => [x.type, x.value])); return `${p.day}/${p.month} à ${Number(p.hour)} h ${p.minute}`; };
   const jParis = (j) => (/^\d{4}-\d{2}-\d{2}$/.test(j || '') ? `${j.slice(8, 10)}/${j.slice(5, 7)}/${j.slice(0, 4)}` : '');
-  function aJour(f, ouvert, ui) {
+  // D131 (P9, X7) : les retards sont ceux des sources de l'appli aujourd'hui (relevés, robots : api/_compta_fraicheur.js), pas des
+  // tâches de l'année : en année close, pas de « N retards » rouge (règle de l'année close) ; le détail reste au clic.
+  function aJour(f, ouvert, ui, close) {
     if (!f) return '';
     if (f.erreur) return `<div class="aj"><span class="aj-p aj-r" title="${ui.esc(f.erreur)}"><i></i><b>${f.reconnect ? 'Reconnecter OneDrive' : 'État à jour illisible'}</b></span></div>`;
     const n = Number(f.retards) || 0;
     const q = f.aJourAu ? `À jour au ${hParis(f.aJourAu)}` : 'Jamais pointé';
-    const pastille = `<button type="button" class="aj-p${n ? ' aj-r' : ''}" data-action="ajour" aria-expanded="${ouvert ? 'true' : 'false'}"><i></i>${ui.esc(q)} · ${n ? `<b>${n} retard${n > 1 ? 's' : ''}</b>` : 'rien en retard'} ▾</button>`;
+    const r = close ? 0 : n, sens = 'retards des sources de l’appli (relevés, robots), aujourd’hui, toutes années confondues';
+    const pastille = `<button type="button" class="aj-p${r ? ' aj-r' : ''}" data-action="ajour" title="${sens}" aria-expanded="${ouvert ? 'true' : 'false'}"><i></i>${ui.esc(q)}${close ? '' : ` · ${n ? `<b>${n} retard${n > 1 ? 's' : ''}</b>` : 'rien en retard'}`} ▾</button>`;
     if (!ouvert) return `<div class="aj">${pastille}</div>`;
     const lignes = (g) => g.lignes.map((l) => `<div class="aj-l${l.retard ? ' aj-lr' : ''}"><div><span>${ui.esc(l.nom)}</span>${l.action ? `<small>${ui.esc(l.action)}</small>` : ''}</div><em>${ui.esc(l.date ? jParis(l.date) : l.quand ? hParis(l.quand) : 'jamais')}</em></div>`).join('');
     const panneau = `<div class="aj-pan" role="dialog" aria-label="Jusqu'où l'appli est à jour"><div class="aj-t">Jusqu'où l'appli est à jour</div><p class="aj-s">Heure de Paris. Rouge = une source en retard, avec ce qu'il faut faire.</p>${(f.groupes || []).map((g) => `<div class="aj-g">${ui.esc(g.titre)}</div>${lignes(g)}`).join('')}</div>`;

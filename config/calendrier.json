@@ -137,7 +137,10 @@
       "date": "2027-05-20",
       "confirmee": false,
       "source": "Estimation au plus tôt : dates par département publiées en avril 2027 (Val-de-Marne : zone 3, la plus tardive)",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Déclarer en ligne les revenus 2026",
+      "noteEcran": "Formulaires 2042, 2044, 3916 et DRI",
+      "lien": { "texte": "Ouvrir impots.gouv", "url": "https://www.impots.gouv.fr/accueil" }
     },
     {
       "id": "avis-ir-2026",
@@ -150,7 +153,8 @@
       "source": "economie.gouv.fr (impôt sur le revenu : remboursement ou solde à payer) et impots.gouv.fr/mon-avis-dimpot-sur-le-revenu-0 : en 2026, avis des revenus 2025 mis en ligne entre fin juillet et début septembre ; même calendrier supposé pour 2027 (estimation, à confirmer à la publication du calendrier fiscal 2027)",
       "fait": null,
       "titreEcran": "Lire l’avis d’impôt sur les revenus 2026",
-      "noteEcran": "Mis en ligne entre fin juillet et début septembre 2027 dans ton espace impots.gouv"
+      "noteEcran": "Mis en ligne entre fin juillet et début septembre 2027 dans ton espace impots.gouv",
+      "lien": { "texte": "Ouvrir impots.gouv", "url": "https://www.impots.gouv.fr/accueil" }
     },
     {
       "id": "solde-ir-2026",
@@ -164,7 +168,8 @@
       "source": "service-public.gouv.fr/particuliers/actualites/A16659 et impots.gouv.fr/particulier/calendrier-fiscal : en 2026, solde prélevé le 25 septembre (une fois si 300 € ou moins, sinon en 4 fois les 25/09, 25/10, 25/11 et 28/12 ; avis édité tard : 2 fois, 25/11 et 28/12) ; même calendrier supposé pour 2027 (estimation, à confirmer)",
       "fait": null,
       "titreEcran": "Solde de l’impôt 2026 prélevé, s’il y en a un sur l’avis",
-      "noteEcran": "Prélevé sur ton compte : 1 fois si 300 € ou moins, sinon en 4 fois jusqu’en décembre"
+      "noteEcran": "Prélevé sur ton compte : 1 fois si 300 € ou moins, sinon en 4 fois jusqu’en décembre",
+      "lien": { "texte": "Ouvrir impots.gouv", "url": "https://www.impots.gouv.fr/accueil" }
     },
     {
       "id": "tva-fci-2027",

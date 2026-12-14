@@ -111,7 +111,7 @@ test('P2-8 : branchements : etatBilan renvoie le parcours perso ; l’écran per
   assert.match(c, /Parcours de la déclaration/);
   assert.match(c, /type === 'foyer'/);
   const html = readFileSync(new URL('../public/compta.html', import.meta.url), 'utf8');
-  assert.match(html, /compta-comptable\.js\?v=32/);
+  assert.match(html, /compta-comptable\.js\?v=(?:3[2-9]|[4-9]\d)/ );
 });
 
 test('P2-9 : rendu : le parcours perso affiche les 7 étapes et leurs états, sources dans un seul dépliant', async () => {
@@ -131,6 +131,6 @@ test('P2-relecture : année close sans bandeau « points à vérifier » ni bout
   const c = readFileSync(new URL('../public/compta-comptable.js', import.meta.url), 'utf8');
   const f = c.slice(c.indexOf('function parcoursPerso'), c.indexOf('function boutonSociete'));
   assert.doesNotMatch(f, /point\$\{nAV/);
-  assert.match(f, /x\.id === 'controle' && definitif/);
+  assert.match(f, /if \(definitif\) \{\n      if \(x\.etat !== 'fait'\) return '';/, 'D128 (P6, B6, B10) : année close, aucune action ; étape faite = voir son papier');
   assert.match(c, /'attendu': 'tagv bc-tard'/);
 });

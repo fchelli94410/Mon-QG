@@ -5,6 +5,7 @@
 // (api/_perso.js, D72 : un chiffre = une source). Année close = avis lu (même règle que l'Accueil, D123). Rien deviné : pièce
 // absente = « à vérifier » avec ce qu'il faut fournir ; année absente des réglages = pas d'étapes.
 import { ETATS, etape } from './_compta_bilan.js';
+import { LIBELLES_2042 } from './_verite.js';
 
 const TITRES = {
   papiers: 'Papiers de l’année',
@@ -21,7 +22,23 @@ const nomFichier = (/** @type {any} */ s) => String(s || '').split('/').pop() ||
 const eur = (/** @type {number} */ n) => `${Math.round(n).toLocaleString('fr-FR').replace(/[  ]/g, ' ')} €`;
 const fr = (/** @type {string} */ d) => String(d || '').slice(0, 10).split('-').reverse().join('/');
 // Cases de revenus repris des entités (gérance, foncier, LMNP) : liste fermée, lue sur la 2042 déposée
+// D128 (P6, B11) : chaque case dite avec son libellé officiel de la 2042 (api/_verite.js › LIBELLES_2042), jamais un sigle seul
 const CASES_REVENUS = ['1GB', '4BA', '4BE', '5NA', '5NY', '5ND', '5NK'];
+
+/**
+ * D131 (P9, A13, G5, A20) : dates de l'année close lues dans les réglages, une seule fonction (D72) pour le Bilan, l'Accueil et
+ * l'Agenda : dépôt = date du nom de fichier de la déclaration déposée ; corrective = date écrite dans sa source. Rien deviné : date
+ * absente = pas de ligne. @param {any} a réglages de l'année (config/perso.json › anneeAAAA)
+ * @returns {{ date: string, quoi: string, source: string }[]}
+ */
+export function datesAnneePerso(a) {
+  const c = (a && a.cases2042) || null, out = [];
+  const d = /^(\d{4}-\d{2}-\d{2})/.exec(nomFichier(c && c.source));
+  if (d) out.push({ date: d[1], quoi: 'Déclaration déposée', source: `date du fichier « ${nomFichier(c.source)} »` });
+  const k = c && c.corrective ? /\b(\d{2})\/(\d{2})\/(\d{4})\b/.exec(String(c.corrective.source || '')) : null;
+  if (k) out.push({ date: `${k[3]}-${k[2]}-${k[1]}`, quoi: 'Déclaration corrective déposée', source: String(c.corrective.source) });
+  return out;
+}
 
 /** Contrôle avant dépôt lu (etatPerso.avantDepot) : blocs non verts nommés. @param {any} c */
 const blocsOuverts = (c) => (c && Array.isArray(c.blocs) ? c.blocs.filter((b) => b.feu !== 'vert') : []);
@@ -44,8 +61,11 @@ export function etapesPerso({ an, cfg, e, auj }) {
     const aFournir = 'à fournir : PDF de la déclaration déposée (espace particulier impots.gouv), recopié dans les réglages (cases2042)';
     out.push(decl ? et('papiers', ETATS.fait, 'Papiers utilisés pour la déclaration déposée.', decl)
       : et('papiers', ETATS.aVerifier, 'Déclaration déposée pas recopiée.', aFournir));
-    const rev = CASES_REVENUS.filter((k) => cases[k] !== undefined);
-    out.push(decl ? et('revenus', ETATS.fait, rev.length ? `Repris dans la déclaration : cases ${rev.join(', ')}.` : 'Aucune case de revenus d’entité déclarée.', decl)
+    const rev = CASES_REVENUS.filter((k) => cases[k] !== undefined && Number(cases[k]) !== 0); // D127 (P5, B) : une case à 0 n'est pas citée (Résultats ne la montre pas)
+    // D131 (P9, B14) : noms simples des réglages (nomsCases2042, mêmes que Résultats) ; libellé officiel de la 2042 gardé dans la source
+    const NC = (cfg && cfg.nomsCases2042) || {}, nom = (k) => NC[k] || LIBELLES_2042[k] || `case ${k}`;
+    const off = rev.filter((k) => LIBELLES_2042[k]).map((k) => `${k} : ${LIBELLES_2042[k]}`).join(' ; ');
+    out.push(decl ? et('revenus', ETATS.fait, rev.length ? `Repris dans la déclaration : ${rev.map((k) => `${nom(k)} (${k})`).join(', ')}.` : 'Aucune case de revenus d’entité déclarée.', off ? `${decl} ; libellés de la 2042 : ${off}` : decl)
       : et('revenus', ETATS.aVerifier, 'Cases de revenus pas recopiées.', aFournir));
     const n = Object.keys(cases).length;
     out.push(decl && n ? et('cases', ETATS.fait, `${n} cases lues sur la déclaration déposée.`, decl)
@@ -53,7 +73,7 @@ export function etapesPerso({ an, cfg, e, auj }) {
     const ouv = blocsOuverts(ctrl);
     // Relecture D124 (règle de Franck du 09/12, comme LMNP D88) : déclaration déposée = contrôle fait ; les points encore ouverts
     // du contrôle lu restent écrits dans la source (note), jamais en « à vérifier » sur une année close déposée.
-    const dateDepot = /^(\d{4}-\d{2}-\d{2})/.exec(nomFichier(c2042 && c2042.source));
+    const dd = datesAnneePerso(a).find((x) => x.quoi === 'Déclaration déposée'), dateDepot = dd ? [dd.date, dd.date] : null; // D131 : même lecture que les dates de l'année
     const note = ouv.length ? ` ; note : ${ouv.flatMap((b) => b.points.map((p) => `${b.nom} : ${p.texte}`)).join(' ; ')}` : ' : tout vert';
     if (decl) out.push(et('controle', ETATS.fait, dateDepot ? `Fait avant le dépôt du ${fr(dateDepot[1])}.` : 'Fait avant le dépôt.', `${decl}${dateDepot ? ' (date du fichier)' : ''} ; contrôle avant dépôt ${an} (2042, 2044, DRI, 3916, règles)${ctrl ? note : ' : pas relu par l’appli'}`));
     else if (!ctrl) out.push(et('controle', ETATS.aVerifier, 'Contrôle de l’année pas lu.', `contrôle avant dépôt ${an} absent de l’état perso`));
@@ -77,7 +97,7 @@ export function etapesPerso({ an, cfg, e, auj }) {
   }
   // ---------- année pas close (pas d'avis lu) ----------
   const enCours = String(auj) < `${an + 1}-01-01`;
-  out.push(enCours ? et('papiers', ETATS.enCours, 'Papiers reçus au fil de l’année : voir Papiers.', `année ${an} en cours ; IFU des banques, CSG déductible et acomptes connus début ${an + 1} (déclaration préparée : cases 2TR, 6DE, 8HW)`)
+  out.push(enCours ? et('papiers', ETATS.enCours, 'Papiers reçus au fil de l’année.', `année ${an} en cours ; IFU des banques, CSG déductible et acomptes connus début ${an + 1} (déclaration préparée : cases 2TR, 6DE, 8HW)`)
     : et('papiers', ETATS.aVerifier, 'Papiers de l’année à réunir.', `à fournir : IFU des banques, attestations et reçus ${an}`));
   out.push(enCours ? et('revenus', ETATS.plusTard, `Après le 31/12/${an} : comptes des sociétés et location meublée.`, `rémunération de gérant (comptes des sociétés), résultat LMNP (liasse ${an}) et revenus fonciers (2044) connus après la fin de l’année`)
     : et('revenus', ETATS.aVerifier, 'Revenus des sociétés et des biens à reprendre.', `à reprendre : comptes ${an} des sociétés, liasse LMNP ${an}, 2044 ${an}`));
@@ -91,7 +111,7 @@ export function etapesPerso({ an, cfg, e, auj }) {
   const lim = ctrl && ctrl.limite && ctrl.limite.date ? ctrl.limite : null;
   out.push(lim ? et('depot', ETATS.plusTard, `À déposer avant le ${fr(lim.date)}${lim.confirmee ? '' : ' (date estimée)'}.`, `calendrier fiscal (config/calendrier.json, échéance revenus-${an})${lim.confirmee ? '' : ' : date estimée, à confirmer'}`)
     : et('depot', ETATS.aVerifier, 'Date limite du dépôt pas lue.', `calendrier fiscal : échéance revenus-${an} absente`));
-  out.push(et('avis', ETATS.plusTard, 'Après le dépôt : avis lu et vérifié.', `avis d’impôt ${an + 1} sur les revenus ${an} : pas encore reçu`));
+  out.push(et('avis', ETATS.plusTard, 'Après le dépôt, quand l’avis arrive.', `avis d’impôt ${an + 1} sur les revenus ${an} : pas encore reçu`));
   out.push(et('rectification', ETATS.plusTard, 'Seulement si une erreur est trouvée.', 'déclaration corrective en ligne après l’avis, si besoin'));
   return out;
 }

@@ -149,10 +149,13 @@
     // D115 (F5, A8) : échéance d'aujourd'hui ou de demain en rouge, dite en mots ; D116 (A-4) : le mot lui-même en rouge, comme l'Agenda
     const demain = new Date(Date.parse(auj + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
     for (const x of E.filter((y) => y.date.slice(0, 10) >= auj)) { const j = x.date.slice(0, 10), urg = j === auj ? '<b style="color:#B3442B">aujourd’hui</b> · ' : j === demain ? '<b style="color:#B3442B">demain</b> · ' : ''; items.push({ cle: '1' + j, html: ui.row(urg ? C.rouge[0] : x.cal ? C.ambre[0] : C.bleu[0], urg ? C.rouge[1] : x.cal ? C.ambre[1] : C.bleu[1], 'cal', x.t, `${urg}${x.cal ? 'à faire avant le' : 'date limite :'} ${ui.esc(ui.dateFr(x.date))}${x.estimee ? ' · date estimée' : ''}`, ' data-onglet="3"') }); }
-    for (const r of rdv) items.push({ cle: '1' + String(r.debut).slice(0, 16), html: ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `${ui.esc(ui.dateFr(r.debut))}${r.journee ? ' · toute la journée' : String(r.debut).length > 10 ? ' à ' + ui.esc(heureFr(String(r.debut).slice(11, 16))) : ''}${r.lieu ? ' · ' + ui.esc(r.lieu) : ''}`, ' data-onglet="3"') }); // D107 (K9) : même flèche › et même lien vers l'Agenda que les autres lignes
+    const vusR = new Set(); // D131 (P9, A6) : perso : un rendez-vous répété (même titre) montré une fois, le plus proche ; l'Agenda les garde tous
+    for (const r of rdv) if (!(p && p.type === 'foyer') || !vusR.has(String(r.titre)) && vusR.add(String(r.titre))) items.push({ cle: '1' + String(r.debut).slice(0, 16), html: ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `${ui.esc(ui.dateFr(r.debut))}${r.journee ? ' · toute la journée' : String(r.debut).length > 10 ? ' à ' + ui.esc(heureFr(String(r.debut).slice(11, 16))) : ''}${r.lieu ? ' · ' + ui.esc(r.lieu) : ''}`, ' data-onglet="3"') }); // D107 (K9) : même flèche › et même lien vers l'Agenda que les autres lignes
     items.sort((x, y) => x.cle.localeCompare(y.cle));
     const ech = items.slice(0, 3).map((x) => x.html);
-    ech.push(ui.row(C.gris[0], C.gris[1], 'cal', 'Tout voir', items.length > 3 ? `${pl(items.length - 3, 'autre échéance', 'autres échéances')} dans l’agenda complet` : 'agenda complet de l’année', ' data-onglet="3"'));
+    // D127 (P5, A4) : perso : plus de nombre additionné ici (l'Agenda fait foi) ; autres entités inchangées (D57)
+    const foyerP = !!(p && p.type === 'foyer');
+    ech.push(ui.row(C.gris[0], C.gris[1], 'cal', 'Tout voir', foyerP ? 'toutes les échéances dans l’agenda' : items.length > 3 ? `${pl(items.length - 3, 'autre échéance', 'autres échéances')} dans l’agenda complet` : 'agenda complet de l’année', ' data-onglet="3"'));
     if (!rdv.length) {
       if (p.agenda && p.agenda !== 'ok') ech.push('<div class="pad"><div class="s">Agenda Outlook non lu : rendez-vous à vérifier.</div></div>');
       else if (p.agenda === 'ok' && p.copie && !p.figee) ech.push('<div class="pad"><div class="s">Rendez-vous : relecture de l’agenda en cours ou impossible, à vérifier.</div></div>');
@@ -184,14 +187,19 @@
   function carteImpot(ui, p) {
     const I = p.impot, eu = (n) => ui.eur(n).replace(/,00(?=\s*€)/, '');
     const tag = '<span class="tagg" style="margin-left:8px;font-size:12px;color:#4B5563;background:#F3F4F6;vertical-align:middle">provisoire</span>';
-    let h = '<div class="card pad cf-compta"><div class="t" style="font-weight:700">Impôt sur le revenu</div><div class="s">impôt du foyer sur les revenus de l’année</div>';
+    let h = `<div class="card pad cf-compta"><div class="t" style="font-weight:700">Impôt sur le revenu</div><div class="s">impôt du foyer sur les revenus${p.impot && p.impot.an ? ' ' + ui.esc(p.impot.an) : ' de l’année'}</div>`; // D131 (P9, A7)
     if (!I) return h + `<div class="cf-gros" style="color:#9CA3AF">—</div><div class="s">à vérifier</div>${ui.aCompleter([{ texte: 'Impôt non reçu : à vérifier', detail: p.impotErreur ? String(p.impotErreur) : 'calcul non reçu' }])}</div>`;
     const AV = Array.isArray(I.aVerifier) ? I.aVerifier : [];
     if (typeof I.montant !== 'number') return h + `<div class="cf-gros" style="color:#9CA3AF">—</div><div class="s">à vérifier</div>${ui.aCompleter(AV)}</div>`;
     const sous = I.statut === 'lu' ? `lu sur l’avis d’impôt · revenus ${ui.esc(I.an)}` : `estimation · revenus ${ui.esc(I.an)}`;
     // Relecture D123 : prélèvements sociaux sur une ligne à part (lus sur l'avis, estimés, sinon « à vérifier »), jamais ajoutés à l'impôt
-    const PS = I.ps || {}, ps = typeof PS.montant === 'number' ? `${eu(PS.montant)}${PS.statut === 'estime' ? ' · estimation' : ' · lus sur l’avis'}` : 'à vérifier (pas recopiés de l’avis)';
-    h += `<div class="cf-gros" style="color:#1F2937">${eu(I.montant)}${I.statut === 'lu' ? '' : tag}</div><div class="s">${sous}</div><div class="s" style="margin-top:4px">Prélèvements sociaux, à part : ${ui.esc(ps)}</div>${AV.length ? ui.aCompleter(AV) : ''}`;
+    // D127 (P5, A2, A9, A10) : prélèvements sociaux = 2e carte quand le montant est lu ou estimé ; année close sans montant recopié :
+    // ligne retirée (jamais « à vérifier » sur une année déposée). Année close : les points de l'avis (avis corrigé attendu) dits comme information.
+    const PS = I.ps || {}, psConnu = typeof PS.montant === 'number', close = I.statut === 'lu';
+    const ps = psConnu ? '' : close ? '' : '<div class="s" style="margin-top:4px">Prélèvements sociaux, à part : à vérifier (pas recopiés de l’avis)</div>';
+    // D131 (P9, A20) : « Avis corrigé attendu (corrective du 30/11) » : date lue dans la source de la corrective (api/_compta_impot_perso.js)
+    const info = close ? AV.map((x) => `<div class="s" style="margin-top:4px">${ui.esc(x && x.texte ? x.texte : String(x))}${x && x.corrective ? ` (corrective du ${ui.esc(x.corrective)})` : ''}</div>`).join('') : (AV.length ? ui.aCompleter(AV) : '');
+    h += `<div class="cf-gros" style="color:#1F2937">${eu(I.montant)}${close ? '' : tag}</div><div class="s">${sous}</div>${ps}${info}`;
     const D = I.detail || {}, L = [];
     if (I.statut === 'estime') {
       if (typeof D.revenuImposable === 'number') L.push(['Revenu imposable estimé', eu(D.revenuImposable)]);
@@ -202,9 +210,104 @@
     if (I.corrige && typeof I.corrige.montant === 'number') L.push(['Recalcul de l’appli avec la déclaration corrective (à confirmer par l’avis corrigé)', eu(I.corrige.montant)]);
     h += `<details class="cf-pli"><summary>Comment c’est calculé</summary><div style="margin-top:6px">${L.map(([a, b]) => `<div class="mt"><div class="s">${ui.esc(a)}</div><div class="amt">${ui.esc(b)}</div></div>`).join('')}</div>`
       + `<div class="s" style="margin-top:6px">${I.statut === 'lu' ? 'Impôt sur le revenu net, tel qu’écrit sur l’avis d’impôt de l’année (après réductions et crédits) ; il ne change que par un avis corrigé.' : 'Estimation de l’appli : revenus de l’année connus dans les réglages, barème de l’impôt ; elle bouge jusqu’à l’avis d’impôt.'}</div>`
-      + `<details class="cf-det"><summary class="s">Sources</summary>${[I.source, I.corrige && I.corrige.source].filter(Boolean).map((x) => `<div class="s">${ui.esc(x)}</div>`).join('')}</details></details>`;
-    return h + '</div>';
+      + `<details class="cf-det"><summary class="s">Sources</summary>${[I.source, I.corrige && I.corrige.source, ...(close ? AV.map((x) => x && x.detail) : [])].filter(Boolean).map((x) => `<div class="s">${ui.esc(x)}</div>`).join('')}</details></details>`;
+    h += '</div>';
+    if (!psConnu) return h;
+    const p2 = `<div class="card pad cf-compta"><div class="t" style="font-weight:700">Prélèvements sociaux</div><div class="s">à part de l’impôt sur le revenu</div><div class="cf-gros" style="color:#1F2937">${eu(PS.montant)}${PS.statut === 'estime' ? tag : ''}</div><div class="s">${PS.statut === 'estime' ? `estimation · revenus ${ui.esc(I.an)}` : `lus sur l’avis d’impôt · revenus ${ui.esc(I.an)}`}</div></div>`;
+    return `<div class="cf-duo">${h}${p2}</div>`;
   }
+  racine.ComptaVues.carteImpot = carteImpot; // D127 (P5, R1) : même carte en haut de Résultats (D72 : un seul chemin)
+
+  // D128 (P6, A15, G7) : liste des tâches de l'année en cours, en données ; l'Accueil en fait des lignes, l'Agenda du perso ses tâches
+  // « À faire maintenant » (une seule source, mêmes mots, mêmes nombres). Chaque nombre est lu dans d ; rien n'est additionné à l'écran.
+  function tachesListe(ent, d, ui) {
+    d = d || {};
+    const foyer = !!(d._photo && d._photo.type === 'foyer');
+    const b = d.banque || {}, t = d.total || {}, ps = b.parStatut || {}, T = [];
+    const PL = ent && (ent.id === 'lmnp' || foyer) && racine.ComptaVues.papiersListes ? racine.ComptaVues.papiersListes(ent, d) : null; // D127 (P5, A3) : perso, même liste que Papiers
+    const aJustifier = PL && PL.depenses.n != null ? PL.depenses.n : nb(b.aJustifier) != null ? nb(b.aJustifier) : nb(ps['à justifier']);
+    const manque = PL && PL.manquants.casesConnues ? PL.manquants.cases.length : nb(t.manque) != null ? nb(t.manque) : nb(d.manquants);
+    const add = (cle, c, ic, titre, sous, attrs) => T.push({ cle, c, ic, titre, sous, attrs });
+    const cm = Array.isArray(b.comptesManquants) ? b.comptesManquants : [];
+    if (cm.length) {
+      const part = (x) => (x && x.partiels && typeof x.partiels === 'object' ? x.partiels : {});
+      const mois = cm.reduce((a, x) => a + (Array.isArray(x && x.mois) ? x.mois.filter((k) => !part(x)[k]).length : 0), 0);
+      const bouts = cm.reduce((a, x) => a + (Array.isArray(x && x.mois) ? x.mois.filter((k) => part(x)[k]).length : 0), 0);
+      const detail = cm.slice(0, 3).map((x) => `${ui.esc(x && x.compte)}${Array.isArray(x && x.mois) ? ` (${x.mois.filter((k) => !part(x)[k]).length ? pl(x.mois.filter((k) => !part(x)[k]).length, 'mois', 'mois') : 'fin de mois'})` : ''}`).join(', ') + (cm.length > 3 ? '…' : '');
+      add('releves', 'rouge', 'bank', mois || bouts ? `Ajouter ${[mois ? pl(mois, 'relevé manquant', 'relevés manquants') : '', bouts ? pl(bouts, 'fin de mois manquante', 'fins de mois manquantes') : ''].filter(Boolean).join(' et ')}` : `Relevés manquants sur ${pl(cm.length, 'compte', 'comptes')}`, detail, ' data-onglet="2"');
+    }
+    const nonLus = nb(b.nonLus);
+    if (nonLus) add('nonlus', 'gris', 'search', `Regarder ${pl(nonLus, 'relevé', 'relevés')}`, 'Mal lus par l’appli', ' data-onglet="2"');
+    if (manque) {
+      const docs = [...new Set((Array.isArray(d.manquants) ? d.manquants : []).map((x) => x && (x.nomEcran || x.document)).filter(Boolean))];
+      const detail = docs.length ? docs.slice(0, 2).map(ui.esc).join(' · ') + (docs.length > 2 ? '…' : '') : 'Voir l’onglet Papiers';
+      add('papiers', 'rouge', 'doc', `${pl(manque, 'papier attendu', 'papiers attendus')}`, detail, ' data-onglet="2"');
+    }
+    const questions = nb(b.entrees && b.entrees.questions);
+    if (aJustifier && foyer && PL && PL.depenses.ailleurs != null) {
+      // D127 (P5, A3) : mêmes mots et même nombre que la tuile de Papiers (débits perso jugés avec la location meublée)
+      add('depenses', 'ambre', 'bank', pl(aJustifier, 'dépense à trancher', 'dépenses à trancher'), 'pro ou perso · dans la location meublée', ' data-ent="lmnp"'); // D129 (P7) : mêmes mots que Papiers
+    } else if (aJustifier) {
+      add('justifier', 'ambre', 'bank', `Justifier ${pl(aJustifier, 'ligne du relevé', 'lignes du relevé')}`, questions ? `et dire ${questions > 1 ? 'ce que sont' : 'ce qu’est'} ${pl(questions, 'entrée d’argent', 'entrées d’argent')}` : 'Débits sans papier', ' data-onglet="2"');
+    } else if (questions) {
+      add('entrees', 'ambre', 'bank', `Dire ${questions > 1 ? 'ce que sont' : 'ce qu’est'} ${pl(questions, 'entrée d’argent', 'entrées d’argent')}`, 'Lues sur les relevés', ' data-onglet="2"');
+    }
+    if (foyer) for (const x of blocagesReleves(d, ui)) T.push(x); // D128 (P6, A14) : ce qui bloque le contrôle des relevés, avec verbe et nombres lus
+    const aClasser = nb(t.a_classer) != null ? nb(t.a_classer) : nb(d.a_classer);
+    // D128 (P6, A17) : perso : même sous-ligne que Papiers et l'Agenda
+    if (aClasser) add('classer', 'bleu', 'box', `Ranger ${pl(aClasser, 'papier reçu pas reconnu', 'papiers reçus pas reconnus')}`, foyer ? 'dire ce que c’est, un papier à la fois' : 'Reçus, pas encore rangés', ' data-onglet="2"');
+    if (foyer) {
+      // D128 (relecture, MOYEN 1) : l'Agenda perso ne perd aucune tâche (D117) : papiers reçus à vérifier (liste d.a_verifier, comme Papiers)
+      // et papiers d'entrées d'argent sans date limite (banque.entrees.piecesAttendues), nombres lus
+      const av = Array.isArray(d.a_verifier) ? d.a_verifier : [];
+      if (av.length) add('verifier', 'ambre', 'search', `Vérifier ${pl(av.length, 'papier reçu', 'papiers reçus')}`, 'lecture de l’appli à confirmer', ' data-onglet="2"');
+      const pa = (b.entrees && Array.isArray(b.entrees.piecesAttendues) ? b.entrees.piecesAttendues : []).filter((x) => x && !x.limite);
+      if (pa.length) add('pieces', 'ambre', 'doc', `Déposer ${pl(pa.length, 'papier d’entrée d’argent', 'papiers d’entrées d’argent')}`, 'un papier par entrée', ' data-onglet="2"');
+    }
+    const doublons = (Array.isArray(d.doublons) ? d.doublons : []).filter((x) => x && x.statut === 'doublon possible').length;
+    if (doublons) add('doublons', 'violet', 'doc', `Vérifier ${pl(doublons, 'papier peut-être en double', 'papiers peut-être en double')}`, 'Même fournisseur, date et montant', ' data-onglet="2"');
+    const sansFiche = nb(d.fiches_pieces && d.fiches_pieces.sans_fiche);
+    if (sansFiche) add('sansfiche', 'gris', 'tag', `${pl(sansFiche, 'papier sans fiche', 'papiers sans fiche')}`, 'À lire par l’appli', ' data-onglet="2"');
+    if (foyer) {
+      // D127 (relecture) puis D128 (P6, A16) : papiers d'impôts à relire : années et raison lues dans d.documents_impot_a_lire (rien recalculé)
+      const IL = Array.isArray(d.documents_impot_a_lire) ? d.documents_impot_a_lire : [];
+      if (IL.length) {
+        const ans = [...new Set(IL.map((x) => Number(x && x.an)).filter((a) => a > 0))].sort((x, y) => x - y);
+        const rs = [...new Set(IL.map((x) => x && x.raison).filter(Boolean))];
+        // D131 (P9, A16, A21) : chaque année lue écrite (jamais « de … à … », qui dirait des années absentes de la liste) ; raison en mots simples
+        const lAns = ans.length > 1 ? `${ans.slice(0, -1).join(', ')} et ${ans[ans.length - 1]}` : String(ans[0] || '');
+        const motR = (r) => (/^chiffres non vérifiés/.test(String(r)) ? 'chiffres à comparer avec le papier' : r === 'jamais lu' ? 'jamais lus' : ui.esc(r));
+        add('impots', 'violet', 'search', `Relire ${pl(IL.length, 'papier d’impôts', 'papiers d’impôts')}`, `${ans.length ? `revenus ${lAns} · ` : ''}${rs.length === 1 ? motR(rs[0]) : 'chiffres pas encore relus'}`, ' data-action="pieces"');
+      }
+      // D128 (P6, G1, B6) : avis corrigé encore attendu de l'année close (d._photo.avisCorrigeAttendu, même fonction que sa carte)
+      const AC = d._photo && d._photo.avisCorrigeAttendu;
+      if (AC && AC.an) add('avisCorrige', 'bleu', 'up', `Déposer l’avis corrigé des revenus ${ui.esc(AC.an)}`, 'attendu après la déclaration corrective', ' data-action="deposer"');
+    }
+    return T;
+  }
+  // D128 (P6, A14) : « Contrôle des relevés : bloquant » remplacé par ses causes lues dans banque (api/_banque_juge.js), chacune avec un
+  // verbe et ses nombres ; cause pas lisible = pas de ligne (jamais un mot vague). Règles « sans facture » : validées une fois sur /lmnp.
+  function blocagesReleves(d, ui) {
+    const b = d.banque || {}, an = (d._photo && d._photo.an) || d.annee || '', T = [];
+    const RG = Array.isArray(b.reglesAValider) ? b.reglesAValider : [];
+    if (RG.length) {
+      const nR = new Set(RG.map((x) => x && x.regle).filter(Boolean)).size;
+      if (nR) T.push({ cle: 'regles', c: 'ambre', ic: 'bank', titre: `Valider ${pl(nR, 'règle « sans facture »', 'règles « sans facture »')}`, sous: `${nR > 1 ? `${nR} règles couvrent` : '1 règle couvre'} ${pl(RG.length, 'ligne du relevé', 'lignes du relevé')} · à valider une fois ${nR > 1 ? 'chacune' : ''}, dans la location meublée`.replace(' ,', ','), /* D131 (P9, A22) : ce qui est validé, dit en clair */ attrs: ` data-lien="/lmnp?an=${encodeURIComponent(an)}"` });
+    }
+    const n = (k) => (Array.isArray(b[k]) ? b[k].length : 0);
+    // D128 (relecture, FAIBLE) : aucun total additionné à l'écran : une seule liste = son nombre au titre ; plusieurs = chaque nombre lu en sous-ligne
+    const parts = [[n('enRetard'), 'en retard'], [n('sansStatut'), 'sans statut'], [n('aConfirmer'), 'à confirmer'], [n('aVerifierControle'), 'contrôle à revoir']].filter(([k]) => k > 0);
+    if (parts.length === 1) T.push({ cle: 'banque', c: 'ambre', ic: 'bank', titre: `Trancher ${pl(parts[0][0], 'ligne du relevé', 'lignes du relevé')}`, sous: parts[0][1], attrs: ' data-onglet="2"' });
+    else if (parts.length) T.push({ cle: 'banque', c: 'ambre', ic: 'bank', titre: 'Trancher des lignes du relevé', sous: parts.map(([k, m]) => `${k} ${m}`).join(' · '), attrs: ' data-onglet="2"' });
+    // D128 (relecture, MOYEN 2) : alertes d'ouverture de compte et de fin d'export (api/_banque_juge.js) : texte lu, jamais caché
+    for (const [k, mot] of [['alertesOuverture', 'date d’ouverture à vérifier'], ['alertesFin', 'fin de relevé à vérifier']]) {
+      const A = Array.isArray(b[k]) ? b[k].filter((x) => x && x.texte) : [];
+      if (A.length) T.push({ cle: k, c: 'ambre', ic: 'search', titre: `Regarder ${pl(A.length, 'relevé', 'relevés')} : ${mot}`, sous: A.slice(0, 2).map((x) => ui.esc(x.texte)).join(' · ') + (A.length > 2 ? '…' : ''), attrs: ' data-onglet="2"' });
+    }
+    return T;
+  }
+  racine.ComptaVues.tachesFoyer = (ent, d, ui) => tachesListe(ent, d, ui);
+  racine.ComptaVues.blocagesReleves = blocagesReleves;
 
   racine.ComptaVues.accueil = function (ent, d, ui) {
     d = d || {};
@@ -218,7 +321,7 @@
 
     // Carte d'état : déclaration (Location meublée) ou comptes (autres), d'après banque.etat / banque.bloquant / total.manque lus.
     // D102 : location meublée seulement (relecture G1 : les autres entités gardent total.manque, leurs relevés sont dits à part)
-    const PL = ent && ent.id === 'lmnp' && racine.ComptaVues.papiersListes ? racine.ComptaVues.papiersListes(ent, d) : null;
+    const PL = ent && (ent.id === 'lmnp' || foyer) && racine.ComptaVues.papiersListes ? racine.ComptaVues.papiersListes(ent, d) : null; // D127 (P5, A3) : perso, même liste que Papiers
     const aJustifier = PL && PL.depenses.n != null ? PL.depenses.n : nb(b.aJustifier) != null ? nb(b.aJustifier) : nb(ps['à justifier']);
     const manque = PL && PL.manquants.casesConnues ? PL.manquants.cases.length : nb(t.manque) != null ? nb(t.manque) : nb(d.manquants);
     let carte = '';
@@ -231,36 +334,9 @@
       carte = `<div class="card" style="display:flex;align-items:center;padding:16px"><div><span>${tag}</span><div class="t" style="margin-top:8px">${titre}</div><div class="s">${sous}</div></div><span class="btn" data-onglet="2">Voir</span></div>`;
     }
 
-    // À faire : une ligne par sujet présent dans d, avec son nombre lu.
+    // À faire : une ligne par sujet présent dans d, avec son nombre lu (D128 : liste unique, tachesListe).
     const C = ui.COUL;
-    const lignes = [];
-    const cm = Array.isArray(b.comptesManquants) ? b.comptesManquants : [];
-    if (cm.length) {
-      const part = (x) => (x && x.partiels && typeof x.partiels === 'object' ? x.partiels : {});
-      const mois = cm.reduce((a, x) => a + (Array.isArray(x && x.mois) ? x.mois.filter((k) => !part(x)[k]).length : 0), 0);
-      const bouts = cm.reduce((a, x) => a + (Array.isArray(x && x.mois) ? x.mois.filter((k) => part(x)[k]).length : 0), 0);
-      const detail = cm.slice(0, 3).map((x) => `${ui.esc(x && x.compte)}${Array.isArray(x && x.mois) ? ` (${x.mois.filter((k) => !part(x)[k]).length ? pl(x.mois.filter((k) => !part(x)[k]).length, 'mois', 'mois') : 'fin de mois'})` : ''}`).join(', ') + (cm.length > 3 ? '…' : '');
-      lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', mois || bouts ? `Ajouter ${[mois ? pl(mois, 'relevé manquant', 'relevés manquants') : '', bouts ? pl(bouts, 'fin de mois manquante', 'fins de mois manquantes') : ''].filter(Boolean).join(' et ')}` : `Relevés manquants sur ${pl(cm.length, 'compte', 'comptes')}`, detail, ' data-onglet="2"'));
-    }
-    const nonLus = nb(b.nonLus);
-    if (nonLus) lignes.push(ui.row(C.gris[0], C.gris[1], 'search', `Regarder ${pl(nonLus, 'relevé', 'relevés')}`, 'Mal lus par l’appli', ' data-onglet="2"'));
-    if (manque) {
-      const docs = [...new Set((Array.isArray(d.manquants) ? d.manquants : []).map((x) => x && (x.nomEcran || x.document)).filter(Boolean))];
-      const detail = docs.length ? docs.slice(0, 2).map(ui.esc).join(' · ') + (docs.length > 2 ? '…' : '') : 'Voir l’onglet Papiers';
-      lignes.push(ui.row(C.rouge[0], C.rouge[1], 'doc', `${pl(manque, 'papier attendu', 'papiers attendus')}`, detail, ' data-onglet="2"'));
-    }
-    const questions = nb(b.entrees && b.entrees.questions);
-    if (aJustifier) {
-      lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `Justifier ${pl(aJustifier, 'ligne du relevé', 'lignes du relevé')}`, questions ? `et dire ${questions > 1 ? 'ce que sont' : 'ce qu’est'} ${pl(questions, 'entrée d’argent', 'entrées d’argent')}` : 'Débits sans papier', ' data-onglet="2"'));
-    } else if (questions) {
-      lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `Dire ${questions > 1 ? 'ce que sont' : 'ce qu’est'} ${pl(questions, 'entrée d’argent', 'entrées d’argent')}`, 'Lues sur les relevés', ' data-onglet="2"'));
-    }
-    const aClasser = nb(t.a_classer) != null ? nb(t.a_classer) : nb(d.a_classer);
-    if (aClasser) lignes.push(ui.row(C.bleu[0], C.bleu[1], 'box', `Ranger ${pl(aClasser, 'papier reçu pas reconnu', 'papiers reçus pas reconnus')}`, 'Reçus, pas encore rangés', ' data-onglet="2"'));
-    const doublons = (Array.isArray(d.doublons) ? d.doublons : []).filter((x) => x && x.statut === 'doublon possible').length;
-    if (doublons) lignes.push(ui.row(C.violet[0], C.violet[1], 'doc', `Vérifier ${pl(doublons, 'papier peut-être en double', 'papiers peut-être en double')}`, 'Même fournisseur, date et montant', ' data-onglet="2"'));
-    const sansFiche = nb(d.fiches_pieces && d.fiches_pieces.sans_fiche);
-    if (sansFiche) lignes.push(ui.row(C.gris[0], C.gris[1], 'tag', `${pl(sansFiche, 'papier sans fiche', 'papiers sans fiche')}`, 'À lire par l’appli', ' data-onglet="2"'));
+    const lignes = tachesListe(ent, d, ui).map((x) => ui.row(C[x.c][0], C[x.c][1], x.ic, x.titre, x.sous, x.attrs));
     const afaire = ui.H('À faire') + (lignes.length ? `<div class="card">${lignes.join('')}</div>` : '<div class="card pad"><div class="s">Aucune tâche trouvée dans l’état reçu : à vérifier.</div></div>');
 
     // En chiffres : compteurs de total, tels quels.
@@ -271,7 +347,20 @@
 
     if (foyer) {
       const p = d._photo, mob = racine.ComptaVues.exercices ? racine.ComptaVues.exercices(d, p.an || d.annee, ui) : '';
-      return (mob ? `<div class="ext mob-seul" style="margin-bottom:10px">${mob}</div>` : '') + ui.H('En un coup d’œil', '') + carteImpot(ui, p) + carte + afaire + chiffres + (p.close ? '' : prochaines(d, p, ui) + ui.pills());
+      const tete = (mob ? `<div class="ext mob-seul" style="margin-bottom:10px">${mob}</div>` : '') + ui.H('En un coup d’œil', '') + carteImpot(ui, p);
+      // D127 (P5, A8, A11) : année close déposée (avis lu) : rien « à faire » ni « à vérifier » (règle de Franck du 09/12, comme LMNP D88)
+      // D131 (P9, X6, A19, A13, X8) : année close : même bandeau que Papiers et l'Agenda, lien vers le parcours, dates de l'année lues
+      // (d._photo.datesAnnee, même fonction que le Bilan), cartes espacées
+      if (p.close) {
+        const anC = ui.esc(p.an || d.annee || ''), DA = (Array.isArray(p.datesAnnee) ? p.datesAnnee : []).filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) && x.quoi);
+        const band = `<div class="card pad" style="margin-bottom:12px"><span class="tagg">Année ${anC} close</span><div class="s" style="margin-top:6px">Déclaration déposée et avis d’impôt lu.</div></div>`;
+        const parc = `<div class="card" style="margin-top:12px">${ui.row(C.vert[0], C.vert[1], 'doc', `Voir le parcours de la déclaration ${anC}`, 'papiers, cases, dépôt et avis', ' data-onglet="4"')}</div>`;
+        const dates = DA.length ? ui.H('Dates de l’année', '') + `<div class="card">${DA.map((x) => ui.row(C.vert[0], C.vert[1], 'cal', ui.esc(x.quoi), `${ui.esc(ui.dateFr(x.date))} · fait`)).join('')}</div>` : '';
+        return band + tete + parc + dates;
+      }
+      // D127 (P5, A1, A5) puis D128 (P6, A14-A17) : tâches de tachesListe (mêmes que l'Agenda), plus de ligne « Contrôle des relevés : <état> »
+      const af = ui.H('À faire') + (lignes.length ? `<div class="card">${lignes.join('')}</div>` : '<div class="card pad"><div class="s">Aucune tâche trouvée dans l’état reçu : à vérifier.</div></div>');
+      return tete + af + prochaines(d, p, ui) + ui.pills();
     }
     return carte + afaire + chiffres + ui.pills();
   };

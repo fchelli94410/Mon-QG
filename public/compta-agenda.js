@@ -88,7 +88,28 @@
     nonlus: ['Ouvre Papiers, puis « Sources ».', 'Vérifie chaque relevé cité.'],
     verifier: ['Ouvre Papiers et regarde chaque papier cité.', 'Dis à Claude ce qui ne va pas.'],
     classer: ['Ouvre Papiers et choisis un papier.', 'Dis où le ranger.'],
+    regles: ['Ouvre la location meublée, « Règles sans facture ».', 'Regarde les exemples de chaque règle.', 'Clique sur « Je valide ».'],
+    impots: ['Ouvre chaque papier d’impôts cité.', 'Demande à Claude de relire ses chiffres.'],
+    avisCorrige: ['Retrouve l’avis corrigé sur impots.gouv.', 'Clique sur « Déposer » pour l’ajouter.'],
+    depenses: ['Ouvre la location meublée, « dépenses à justifier ».', 'Dis pour chaque ligne : pro ou perso.', 'Une fois perso, aucun papier à garder.'], // D131 (P9) : explication venue de Papiers // D129 (relecture) : perso = trancher, pas de papier
   };
+
+  // D128 (P6, A15, G7) : perso : « À faire maintenant » = les tâches de l'Accueil (ComptaVues.tachesFoyer, une seule source, mêmes
+  // mots et mêmes nombres), chacune avec son bouton. Qui le fait : règle lue (config/calendrier.json) ; règles « sans facture » et avis
+  // corrigé : toi (seule la personne valide une règle, écran des marchands ; seul l'avis des impôts fait foi).
+  const CLE_AG = { depenses: 'justifier', banque: 'justifier', impots: 'verifier' };
+  const QUI_PERSO = { regles: { faitPar: 'toi', raison: 'chaque règle se valide une fois, après avoir regardé ses exemples', preuve: 'public/marchands.js' }, avisCorrige: { faitPar: 'toi', raison: 'avis envoyé par les impôts après la déclaration corrective' }, depenses: { faitPar: 'toi', raison: 'seule la personne sait si une dépense d’un compte perso est pro ou perso (D39, D129)' } };
+  function tachesPerso(ent, d, ui) {
+    const QF = reglesQui(d), V = racine.ComptaVues;
+    if (!V.tachesFoyer) return taches(d, ui);
+    const voir = '<span class="pill" data-onglet="2">Voir dans Papiers</span>', dep = `<span class="pill dark" data-action="deposer">${ui.ic('up', 14)}Déposer</span>`;
+    const acts = (x) => (x.cle === 'regles' ? `<span class="pill"${x.attrs}>Valider les règles</span>` : x.cle === 'depenses' && x.attrs ? `<span class="pill"${x.attrs}>Trancher pro ou perso</span>` : x.cle === 'impots' ? '<span class="pill" data-action="pieces">Voir les papiers d’impôts</span>'
+      : x.cle === 'avisCorrige' ? dep : x.cle === 'releves' || x.cle === 'papiers' ? dep + voir : voir);
+    return V.tachesFoyer(ent, d, ui).map((x) => {
+      const k = CLE_AG[x.cle] || x.cle, r = [QUI_PERSO[x.cle] || (QF ? (QF.taches || {})[k] || null : null)];
+      return { cle: x.cle, ic: x.ic, titre: x.titre, sous: x.sous, regles: r, etapes: ETAPES[x.cle] || ETAPES[k], acts: acts(x), qui: QF ? quiTexte(ui, QF, r[0]) : '' };
+    });
+  }
 
   // Tâches sans date limite, lues dans d (ordre : relevés, papiers, lignes à justifier, puis le reste).
   // Les papiers et pièces qui ont une date « limite » sont des lignes datées à part (jamais comptés deux fois).
@@ -168,6 +189,7 @@
   const DEPOSER = { papier: 1, pieces: 1, releves: 1, papiers: 1, justifier: 1 };
   const DANS_PAPIERS = { entrees: 1, nonlus: 1, verifier: 1, classer: 1 };
   function boutons(x, ui, QF) {
+    if (x.acts != null) return x.acts; // D128 (P6) : tâches du perso, bouton donné avec la tâche
     const voir = '<span class="pill" data-onglet="2">Voir dans Papiers</span>';
     if (DEPOSER[x.cle]) return `<span class="pill dark" data-action="deposer">${ui.ic('up', 14)}Déposer</span>${voir}`;
     if (DANS_PAPIERS[x.cle]) return voir;
@@ -206,8 +228,16 @@
     const QF = reglesQui(d), p = d._photo || {};
     // D102 (correction 7) : année close figée : ses échéances sont passées ; celles de l'année en cours sont dans son agenda
     if (p.close || d.annee_close) {
-      const cour = (tab(d._annees).find((x) => x && !x.close) || {}).an;
-      return `<div class="card pad"><span class="tagg">Année ${ui.esc(p.an || d.annee || '')} close</span><div class="s" style="margin-top:6px">Toutes ses déclarations sont faites : plus d’échéance pour cette année.</div>${cour ? `<div class="s" style="margin-top:8px"><span class="pill" data-an="${ui.esc(cour)}">Voir l’agenda ${ui.esc(cour)}</span></div>` : ''}</div>`;
+      const cour = (tab(d._annees).find((x) => x && !x.close) || {}).an, anC = ui.esc(p.an || d.annee || '');
+      // D131 (P9, G9, G5, G6) : perso : l'avis corrigé encore attendu est suivi dans l'agenda de l'année en cours (ligne grise, sans
+      // action ici) ; dates de l'année lues (d._photo.datesAnnee, même fonction que le Bilan) ; plus de « ses »
+      const AC = p.type === 'foyer' && p.impot && Array.isArray(p.impot.aVerifier) ? p.impot.aVerifier.find((x) => x && x.texte === 'Avis corrigé attendu') : null;
+      let h = `<div class="card pad"><span class="tagg">Année ${anC} close</span><div class="s" style="margin-top:6px">Toutes les déclarations ${anC} sont faites${AC ? '.' : ' : plus d’échéance pour cette année.'}</div>`;
+      if (AC) h += `<div class="s" style="margin-top:8px;color:#4B5563${cour ? ';cursor:pointer" data-an="' + ui.esc(cour) + '" role="button" tabindex="0' : ''}">Avis corrigé attendu${AC.corrective ? ` (corrective du ${ui.esc(AC.corrective)})` : ''}${cour ? ` · suivi dans l’agenda ${ui.esc(cour)} ›` : ''}</div>`;
+      h += `${cour ? `<div class="ag2-acts"><span class="pill" data-an="${ui.esc(cour)}">Voir l’agenda ${ui.esc(cour)}</span></div>` : ''}</div>`;
+      const DA = tab(p.datesAnnee).filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) && x.quoi);
+      if (DA.length) h += ui.H('Dates de l’année', '') + `<div class="card">${DA.map((x) => `<div class="ag2-it"><span class="ag2-pt" style="background:#2E9E62"></span><div class="ag2-rb"><div class="ag2-r1"><span class="ag2-tt">${ui.esc(x.quoi)}</span><span class="ag2-dt ag2-dt-l">${ui.esc(ui.dateFr(x.date))}</span></div><div class="ag2-r3"><span class="tagv">fait</span></div></div></div>`).join('')}</div>`;
+      return h;
     }
     // Retard d'un papier : par rapport au dernier calcul lu dans d (état figé à cette date) ; calendrier et rendez-vous : aujourd'hui.
     const calcul = String(d.calcule_le || (d.controle && d.controle.le) || '').slice(0, 10);
@@ -220,7 +250,7 @@
     // Relecture D109 : le retard reste mesuré au dernier calcul (un papier dû depuis a pu être déposé : rien déduit d'un état ancien)
     for (const x of L) { x.date = x.date.slice(0, 10); x.retard = /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.date < x.ref ? jour(x.ref) - jour(x.date) : 0; }
     L.sort((a, b) => (b.retard > 0) - (a.retard > 0) || a.date.localeCompare(b.date));
-    const S = taches(d, ui).map((x) => ({ ...x, t: x.titre, date: '' }));
+    const S = (p.type === 'foyer' ? tachesPerso(ent, d, ui) : taches(d, ui)).map((x) => ({ ...x, t: x.titre, date: '' }));
     // D115 (F5) : les tâches sans date (les vraies actions du moment) viennent juste après les retards, sous « À faire maintenant »
     // D116 (G-2) : une échéance d'aujourd'hui ou de demain passe en tête de « À faire maintenant » (la vraie urgence d'abord)
     const urge = (x) => !x.retard && x.date && jour(x.date) - jour(x.ref) <= 1;

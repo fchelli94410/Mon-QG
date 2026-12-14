@@ -335,7 +335,8 @@
   racine.ComptaVues.phare = phare; // DC40 : le même bloc en 1re page (Accueil)
   racine.ComptaVues.duo = duo; // remarque 1 : les deux blocs, même hauteur, en 1re page et dans Résultats
   // D115 (F5, B8, B16) : titre juste (« Toutes les pièces ») et ligne de carte normale (plus de gros bloc noir)
-  racine.ComptaVues.piecesDeclaration = (ui) => `${ui.H('Toutes les pièces')}<div class="card">${ui.row(ui.COUL.gris[0], ui.COUL.gris[1], 'dl', 'Retrouver toutes les pièces', 'Chercher et ouvrir chaque papier de l’année', ' data-action="pieces" style="cursor:pointer"')}</div>`;
+  // D131 (P9, B5) : le mot « papier » comme partout ailleurs, icône loupe (on cherche, rien ne se télécharge)
+  racine.ComptaVues.piecesDeclaration = (ui) => `${ui.H('Tous les papiers')}<div class="card">${ui.row(ui.COUL.gris[0], ui.COUL.gris[1], 'search', 'Retrouver tous les papiers de l’année', 'chercher et ouvrir chaque papier', ' data-action="pieces" style="cursor:pointer"')}</div>`;
 
   // D125 (lot P3) : Résultats perso = revenus de l'année par nature et impôt (d._photo.resultats, api/_compta_resultats_perso.js).
   // Année close : lignes lues sur la déclaration déposée ; année en cours : estimation « provisoire ». Impôt = celui de la carte du haut (D72). Rien calculé ici.
@@ -344,21 +345,34 @@
     const an = p.an || d.annee || '';
     if (!R) return `<div class="card pad"><div class="t">Mes revenus ${e(an)}</div><div class="s">à vérifier : ${p.impotErreur ? e(p.impotErreur) : 'revenus non reçus'}</div></div>`;
     const tag = R.statut === 'estime' ? '<span class="tagg" style="margin-left:8px;font-size:12px;color:#4B5563;background:#F3F4F6">provisoire</span>' : '';
-    const sous = R.statut === 'lu' ? 'lus sur la déclaration déposée' : R.statut === 'estime' ? 'estimation de l’année en cours' : 'à vérifier';
-    let h = ui.H(`Mes revenus ${e(an)}`, '') + '<div class="card">';
-    h += `<div class="pad"><div class="s">${sous}${tag}</div></div>`;
-    if (R.lignes && R.lignes.length) h += R.lignes.map((x) => `<div class="mt" style="padding:8px 16px"><div class="s" style="color:#374151">${e(x.libelle)}</div><div class="amt">${x.montant < 0 ? '−' : ''}${eu(Math.abs(x.montant))}</div></div>`).join('');
+    const I0 = R.impot || p.impot;
+    const sous = R.statut === 'lu' ? (I0 && I0.statut === 'lu' ? 'lus sur la déclaration déposée et l’avis d’impôt' : 'lus sur la déclaration déposée') : R.statut === 'estime' ? 'estimation de l’année en cours' : 'à vérifier';
+    // D127 (P5, R1) : cartes du haut comme Chelsy : la même carte d'impôt que l'Accueil (D72 : un seul chemin, rien recalculé)
+    const carte = !!(p.impot && racine.ComptaVues.carteImpot);
+    let h = carte ? racine.ComptaVues.carteImpot(ui, p) : '';
+    // D128 (P6, R3) : « provisoire » à côté du titre, plus de ligne du tableau pour lui seul
+    h += ui.H(`Mes revenus ${e(an)}`, sous + tag) + '<div class="card">';
+    // D127 (P5, R2) : libellé court ; la précision entre parenthèses (« case 1GB »…) passe en petit gris dessous
+    const court = (l) => { const m = /^(.*\S)\s*\(([^()]*)\)\s*$/.exec(String(l || '')); return m ? `<div style="color:#374151">${e(m[1])}</div><div class="s" style="font-size:12px">${e(m[2])}</div>` : `<div style="color:#374151">${e(l)}</div>`; };
+    // D128 (P6, R2) : précision lue avec la ligne (date, case) en petit gris
+    const lib = (x) => (x.precision ? `<div style="color:#374151">${e(x.libelle)}</div><div class="s" style="font-size:12px">${e(x.precision)}</div>` : court(x.libelle));
+    if (R.lignes && R.lignes.length) h += R.lignes.map((x) => `<div class="mt" style="padding:8px 16px"><div class="s">${lib(x)}</div><div class="amt">${x.montant < 0 ? '−' : ''}${eu(Math.abs(x.montant))}</div></div>`).join('');
     h += `<div class="mt" style="padding:10px 16px;border-top:1px solid #E5E7EB"><div class="t">Revenu imposable${R.statut === 'estime' ? ' estimé' : ''}</div><div class="amt" style="font-weight:700">${typeof R.revenuImposable === 'number' ? eu(R.revenuImposable) : '— (à vérifier)'}</div></div>`;
     const I = R.impot || p.impot;
-    if (I) h += `<div class="mt" style="padding:10px 16px"><div class="t">Impôt sur le revenu${I.statut === 'estime' ? ' estimé' : ''}</div><div class="amt" style="font-weight:700">${typeof I.montant === 'number' ? eu(I.montant) : '— (à vérifier)'}</div></div>`;
-    h += `${R.aVerifier && R.aVerifier.length ? `<div class="pad">${ui.aCompleter(R.aVerifier)}</div>` : ''}</div>`;
+    if (I && !carte) h += `<div class="mt" style="padding:10px 16px"><div class="t">Impôt sur le revenu${I.statut === 'estime' ? ' estimé' : I.statut === 'lu' ? ' (avis)' : ''}</div><div class="amt" style="font-weight:700">${typeof I.montant === 'number' ? eu(I.montant) : '— (à vérifier)'}</div></div>`;
+    // D128 (P6, R8) : les points déjà dans la carte du haut n'y sont pas répétés (un seul endroit)
+    const dejaHaut = new Set(carte && p.impot && Array.isArray(p.impot.aVerifier) ? p.impot.aVerifier.map((x) => x && x.texte) : []);
+    const AVR = (R.aVerifier || []).filter((x) => !dejaHaut.has(x && x.texte));
+    h += `${AVR.length ? `<div class="pad">${ui.aCompleter(AVR)}</div>` : ''}</div>`;
+    // D128 (P6, R2) : règles de l'estimation (lues avec les lignes) sous le tableau
+    if (Array.isArray(R.regles) && R.regles.length) h += `<details class="cf-pli"><summary>Comment c’est calculé</summary>${R.regles.map((x) => `<div class="s" style="margin-top:4px">${e(x)}</div>`).join('')}</details>`;
     if (R.precedente) {
       const P = R.precedente;
       h += ui.H(`Comparé à ${e(P.an)}`, 'chiffres lus') + '<div class="card">'
         + `<div class="mt" style="padding:8px 16px"><div class="s">Revenu imposable ${e(P.an)}</div><div class="amt">${eu(P.revenuImposable)}</div></div>`
         + `<div class="mt" style="padding:8px 16px"><div class="s">Impôt sur le revenu ${e(P.an)} (avis)</div><div class="amt">${eu(P.impot)}</div></div></div>`;
     }
-    if (R.source) h += `<details class="cf-det"><summary class="s">▸ Sources</summary><div class="s">${e(R.source)}</div>${I && I.source ? `<div class="s">${e(I.source)}</div>` : ''}</details>`;
+    if (R.source) h += `<details class="cf-det"><summary class="s">Sources</summary><div class="s">${e(R.source)}</div>${I && I.source ? `<div class="s">${e(I.source)}</div>` : ''}</details>`;
     return h;
   }
 
