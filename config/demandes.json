@@ -1,23 +1,68 @@
 {
-  "note": "Demandes de papiers préparées seules (06/12, COL6, COL8, COL11). Brouillons rangés dans Outlook, JAMAIS envoyés. « mail » vide (null) = le brouillon est prêt sans destinataire : Franck l'ajoute avant d'envoyer. Code : api/_papiers_demandes.js.",
-  "sansPaiement": { "re": "\\bactes?\\b|\\bbail\\b|\\bbaux\\b|\\bifu\\b|imprim[ée] fiscal|attestation|relev[ée] annuel|r[ée]capitulatif annuel|statuts|kbis|\\bPV\\b|d[ée]cisions?|plaquette|bilan|liasse|compte courant|portefeuille|historique|[ée]ch[ée]ancier|d[ée]claration des b[ée]n[ée]ficiaires|convention" },
-  "relanceApresJours": 30,
-  "maxBrouillons": 5,
-  "franck": { "mail": "fchelli@altedis.com" },
-  "contacts": {
-    "comptable": { "nom": "Fideliance", "mail": null, "note": "comptable déclaré de FCI et de Chelsy Invest seulement (config/gestion.json : « comptable »). Les sociétés de « Sociétés (contrôle) » ont leur propre expert-comptable : brouillon adressé à Franck, à transférer.", "societes": ["fci", "chelsy"] }
-  },
-  "sci2072": [
-    { "groupe": "les3m", "nom": "Les 3M", "gerant": null, "mail": null, "regime": "IR", "note": "la plaquette 2025 de Chelsy cite une 2072-AN2" },
-    { "groupe": "freeriders", "nom": "Les Freeriders", "gerant": null, "mail": null, "regime": "IR" },
-    { "groupe": "boostinvest", "nom": "Boost Invest", "gerant": null, "mail": null, "regime": null, "suivi": false, "raison": "journal de Franck du 04/12/2026 : « SCI Boost Invest : ce n’est pas Franck qui gère, on ne suit plus ce dossier ». Aucune relance 2072, aucun brouillon, aucune question." },
-    { "groupe": "letrident", "nom": "Le Trident", "gerant": null, "mail": null, "regime": "IR" }
-  ],
-  "veille": {
-    "moi": { "re": "chelli|altedis" },
-    "maxQuestions": 3,
-    "_noteCompta": "D171 (14/12/2026, Franck : « pourquoi garderais-tu un CV en compta ? ») : « nouvel expéditeur ? » seulement si l'objet ou le début du mail ressemble à un papier de compta (compta) et jamais pour un CV, une candidature ou une offre (horsCompta).",
-    "compta": { "re": "factur|invoice|re[çc]u|receipt|relev[ée]|statement|avis d|[ée]ch[ée]ancier|quittance|attestation|avoir|commande|order|paiement|payment|pr[ée]l[èe]vement|abonnement|subscription|cotisation|imp[ôo]t|taxe|contrat|devis|note de frais|bulletin|bilan|liasse" },
-    "horsCompta": { "re": "\\bcv\\b|candidat|curriculum|offre d'emploi|recrutement|postul|newsletter|webinar|invitation" }
+ "note": "Demandes de papiers préparées seules (06/12, COL6, COL8, COL11). Brouillons rangés dans Outlook, JAMAIS envoyés. « mail » vide (null) = le brouillon est prêt sans destinataire : Franck l'ajoute avant d'envoyer. Code : api/_papiers_demandes.js.",
+ "sansPaiement": {
+  "re": "\\bactes?\\b|\\bbail\\b|\\bbaux\\b|\\bifu\\b|imprim[ée] fiscal|attestation|relev[ée] annuel|r[ée]capitulatif annuel|statuts|kbis|\\bPV\\b|d[ée]cisions?|plaquette|bilan|liasse|compte courant|portefeuille|historique|[ée]ch[ée]ancier|d[ée]claration des b[ée]n[ée]ficiaires|convention"
+ },
+ "relanceApresJours": 30,
+ "maxBrouillons": 5,
+ "franck": {
+  "mail": "fchelli@altedis.com"
+ },
+ "contacts": {
+  "comptable": {
+   "nom": "Fideliance",
+   "mail": null,
+   "note": "comptable déclaré de FCI et de Chelsy Invest seulement (config/gestion.json : « comptable »). Les sociétés de « Sociétés (contrôle) » ont leur propre expert-comptable : brouillon adressé à Franck, à transférer.",
+   "societes": [
+    "fci",
+    "chelsy"
+   ]
   }
+ },
+ "sci2072": [
+  {
+   "groupe": "les3m",
+   "nom": "Les 3M",
+   "gerant": null,
+   "mail": null,
+   "regime": "IR",
+   "note": "la plaquette 2025 de Chelsy cite une 2072-AN2"
+  },
+  {
+   "groupe": "freeriders",
+   "nom": "Les Freeriders",
+   "gerant": null,
+   "mail": null,
+   "regime": "IR"
+  },
+  {
+   "groupe": "boostinvest",
+   "nom": "Boost Invest",
+   "gerant": null,
+   "mail": null,
+   "regime": null,
+   "suivi": false,
+   "raison": "journal de Franck du 04/12/2026 : « SCI Boost Invest : ce n’est pas Franck qui gère, on ne suit plus ce dossier ». Aucune relance 2072, aucun brouillon, aucune question."
+  },
+  {
+   "groupe": "letrident",
+   "nom": "Le Trident",
+   "gerant": null,
+   "mail": null,
+   "regime": "IR"
+  }
+ ],
+ "veille": {
+  "moi": {
+   "re": "chelli|altedis"
+  },
+  "maxQuestions": 3,
+  "_noteCompta": "D171 (14/12/2026, Franck : « pourquoi garderais-tu un CV en compta ? ») : « nouvel expéditeur ? » seulement si l'objet ou le début du mail ressemble à un papier de compta (compta) et jamais pour un CV, une candidature ou une offre (horsCompta).",
+  "compta": {
+   "re": "factur|invoice|\\bre[çc]u (n|fiscal|de paiement)|receipt|relev[ée]|statement|\\bavis d|[ée]ch[ée]ancier|quittance|attestation|\\bavoir n|commande|\\border\\b|paiement|payment|pr[ée]l[èe]vement|abonnement|subscription|cotisation|imp[ôo]t|taxe|\\btva\\b|urssaf|contrat|devis|note de frais|honoraires|loyer|appel de fonds|charges|d[ée]compte|justificatif|livraison|ticket|billet|remboursement|virement|frais|bulletin de (paie|salaire)|bilan|liasse|scan|document|pi[èe]ce jointe|ci-joint"
+  },
+  "horsCompta": {
+   "re": "\\bc\\.?v\\.?\\b|candidat|curriculum|\\bresume\\b|offre d.emploi|recrutement|postul|newsletter|webinar"
+  }
+ }
 }

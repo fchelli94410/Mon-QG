@@ -437,7 +437,11 @@ export async function veilleMails(inbox, { etatLire, etatEcrire, poser, ignorer 
   }
   if (poses.length) await etatEcrire('veille-quota', { jour: auj, n: (q.jour === auj ? Number(q.n) || 0 : 0) + poses.length });
   // pas encore demandé (plafond du jour, en-têtes pas lus, question ratée) : pas noté, il sera demandé un autre jour
-  const nouvelles = adressesDe(gardes).filter((a) => !enAttente.has(a) && !ignores.has(a));
+  // D171 (relecture) : un expéditeur écarté parce que son mail ne ressemble pas à un papier de compta (« Scan », « Ci-joint ») n'est
+  // pas noté connu : son prochain mail qui ressemble à une facture posera la question. Un CV (horsCompta) est noté connu.
+  const hors = DEMANDES.veille.horsCompta, adrDe = (x) => String((((x || {}).from || {}).emailAddress || {}).address || '').toLowerCase();
+  const nonCompta = new Set(gardes.filter((x) => x && x.hasAttachments && !ressembleCompta(x) && !(hors && hors.test(`${x.subject || ''} ${x.bodyPreview || ''}`))).map(adrDe));
+  const nouvelles = adressesDe(gardes).filter((a) => !enAttente.has(a) && !ignores.has(a) && !nonCompta.has(a));
   const toutes = [...new Set([...(connus || []), ...hist, ...nouvelles])];
   if (!connus || histLu !== !!m.historiqueLu || attente.length || toutes.length !== connus.length) await etatEcrire('veille-expediteurs', { adresses: toutes.slice(-20000), historiqueLu: histLu, attente: [] });
   return { premier: !connus, questions: poses.length, enAttente: enAttente.size };
@@ -447,7 +451,7 @@ export async function veilleMails(inbox, { etatLire, etatEcrire, poser, ignorer 
 /** @param {any[]} inbox @param {{ etatLire: (k: string) => Promise<any>, etatEcrire: (k: string, v: any) => Promise<any> }} o */
 export async function memoriserVeille(inbox, { etatLire, etatEcrire }) {
   const { _maj, ...garde } = (await etatLire('veille-expediteurs')) || {};
-  const court = (inbox || []).filter((x) => x && x.hasAttachments).map((x) => ({ id: x.id, from: x.from, hasAttachments: true, subject: String(x.subject || '').slice(0, 120), receivedDateTime: x.receivedDateTime }));
+  const court = (inbox || []).filter((x) => x && x.hasAttachments).map((x) => ({ id: x.id, from: x.from, hasAttachments: true, subject: String(x.subject || '').slice(0, 120), bodyPreview: String(x.bodyPreview || '').slice(0, 200), receivedDateTime: x.receivedDateTime }));
   const parId = new Map([...(Array.isArray(garde.attente) ? garde.attente : []), ...court].map((x) => [x.id, x]));
   await etatEcrire('veille-expediteurs', { ...garde, attente: [...parId.values()].slice(-200) });
   return parId.size;

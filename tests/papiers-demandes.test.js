@@ -156,6 +156,18 @@ test('D171 : CV, candidature ou mail sans mot de compta → pas de question « n
   assert.deepEqual(nouveauxExpediteurs(inbox).map((x) => x.adresse), ['invoice+statements@editeur.com', 'c@d.fr']);
 });
 
+test('D171 (relecture) : un expéditeur écarté (mail sans mot de compta) n\'est pas noté connu ; sa facture suivante pose la question', async () => {
+  const kv = new Map([['veille-expediteurs', { adresses: ['vieux@connu.fr'], historiqueLu: true }]]);
+  const o = { etatLire: async (k) => kv.get(k), etatEcrire: async (k, v) => { kv.set(k, v); }, auj: '2026-12-15' };
+  const mail = (subject) => ({ id: subject, from: { emailAddress: { name: 'X', address: 'fourn@nouveau.fr' } }, hasAttachments: true, subject, bodyPreview: '' });
+  const poses = [];
+  await veilleMails([mail('Bonjour')], { ...o, poser: async (q) => { poses.push(q); } });
+  assert.equal(poses.length, 0);
+  assert.ok(!kv.get('veille-expediteurs').adresses.includes('fourn@nouveau.fr'), 'pas noté connu');
+  await veilleMails([mail('Votre facture')], { ...o, poser: async (q) => { poses.push(q); } });
+  assert.equal(poses.length, 1);
+});
+
 test('COL8 : question de janvier, une fois par an', () => {
   assert.equal(questionJanvier('2026-12-06'), null);
   const q = questionJanvier('2027-01-03');

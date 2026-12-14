@@ -67,7 +67,7 @@ export function planDuJour({ ouvertes, toutes, jour, max = MAX_PAR_JOUR, ordre =
   // du 08/12 déjà montrée bloquait la place : la question de la boîte du 07/12 ne sortait jamais).
   // La place prise est notée (contexte.reservee_jour) : une seule par jour, même sur plusieurs passages.
   let reservee = null;
-  if (compte < max && !file.some((x) => (x.contexte || {}).reservee_jour === jour)) {
+  if (compte < max && !toutes.some((x) => (x.contexte || {}).reservee_jour === jour)) {
     const v = attente.filter(vieille).sort((a, b) => cree(a).localeCompare(cree(b)))[0];
     if (v && attente.indexOf(v) >= max - compte) { attente.splice(attente.indexOf(v), 1); attente.unshift(v); reservee = v.id; }
   }

@@ -342,3 +342,13 @@ test('D171 : une ancienne question déjà montrée dans la journée ne bloque pa
   assert.equal(p.file.length, 5);
   assert.ok(p.file.some((x) => x.id === 'b'), 'la question de la boîte passe');
 });
+
+test('D171 (relecture) : la place du jour reste prise même si la question qui l\'a eue est déjà répondue', async () => {
+  const { planDuJour } = await import('../api/_coeur/questionsFile.js');
+  const jour = '2026-12-14';
+  const fermee = { id: 'v1', statut: 'repondue', reponse: 'Traité', cree_le: '2026-12-07T08:00:00Z', action: { type: 'boite_quoi' }, contexte: { posee_jour: jour, reservee_jour: jour } };
+  const autres = Array.from({ length: 6 }, (_, i) => ({ id: 'a' + i, statut: 'ouverte', cree_le: '2026-12-14T08:00:00Z', action: { type: 'meme_tache' }, contexte: {} }));
+  const v2 = { id: 'v2', statut: 'ouverte', cree_le: '2026-12-08T08:00:00Z', action: { type: 'boite_quoi' }, contexte: { source: 'boite' } };
+  const p = planDuJour({ ouvertes: [...autres, v2], toutes: [fermee, ...autres, v2], jour });
+  assert.ok(!p.file.some((x) => x.id === 'v2'), 'une seule place par jour');
+});
