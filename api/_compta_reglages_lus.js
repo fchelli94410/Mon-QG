@@ -65,6 +65,16 @@ function premiereOperation(t) {
   }
   return Infinity;
 }
+/** Relecture D163 (GRAVE) : position de la 1re ligne qui RESSEMBLE à une opération (règle large, sans compteur de page) ; Infinity sinon.
+ * @param {string} t */
+function premiereLigneLarge(t) {
+  let i = 0;
+  for (const ligne of String(t).split('\n')) {
+    if (ligneDOperationLarge(ligne)) return i;
+    i += ligne.length + 1;
+  }
+  return Infinity;
+}
 /** Contre-relecture D160 (GRAVE) : sans début d'opérations repéré, un IBAN n'est gardé que s'il est écrit juste après un repère
  * d'en-tête du compte (« Votre compte », « Informations de compte », « Titulaire », « Votre Code IBAN », « IBAN du compte »). @param {string} t @param {number} i */
 const REPERE_ENTETE = /votre\s+compte|informations\s+de\s+compte|titulaire|votre\s+code\s+iban|iban\s+du\s+compte/i;
@@ -161,7 +171,11 @@ export function ibanDuReleve(texte) {
   // relecture D160 (GRAVE) : l'IBAN du compte est écrit avant la 1re opération datée ; un « IBAN: » seulement dans les opérations est un tiers
   // D163 : blocs d'identité, ceux écrits dans les opérations (ou après elles sans repère du compte) étant des tiers
   const tous = blocsIdentite(t);
-  const garde = (/** @type {any} */ b) => !b.dansOps && (b.i < op || b.repere);
+  // relecture D163 (GRAVE) : opération écrite sur plusieurs lignes (date seule « 05.11 », « VIR SEPA RECU », « DE: X »…) ou sans
+  // date : sans repère du compte, un bloc n'est gardé que s'il est AVANT la 1re opération ET avant la 1re ligne qui ressemble à une
+  // opération ; début des opérations non repéré (op = Infinity) sans repère = refus.
+  const large = premiereLigneLarge(t);
+  const garde = (/** @type {any} */ b) => !b.dansOps && (b.repere || (op !== Infinity && b.i < op && b.i < large));
   const tiers = new Set(tous.filter((b) => !garde(b)).map((b) => b.iban));
   if (vus.size === 1 && partout.size === 1 && posVu < op && !tiers.has([...vus][0]) && (op !== Infinity || apresRepere(t, posVu))) return { iban: [...vus][0] };
   // D163 : bloc d'identité du compte (IBAN avec son BIC, ou dans le relevé d'identité bancaire imprimé). Gardé s'il n'est pas écrit

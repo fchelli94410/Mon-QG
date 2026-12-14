@@ -274,6 +274,10 @@ test('R5-2 (D163) contre-exemples : un bloc IBAN + BIC de tiers dans les opérat
     // « IBAN : » après un relevé d'identité imprimé trop haut (plus de 10 lignes)
     `RELEVE D'IDENTITE BANCAIRE\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12 nov. 2026 VIR X 10,00\nIBAN : ${D}\n`,
   ];
+  // relecture D163 (GRAVE) : opération sur plusieurs lignes, date seule « 05.11 » puis bloc plus de 2 lignes plus bas ; ou sans aucune date
+  cas.push(`Relevé\n05.11\nVIR SEPA RECU\nDE: X\nREF 1\nIBAN: ${D} • BIC: YYYYDEFF\n12.11 PRLV EDF 40,00\n`);
+  cas.push(`Relevé\n05.11\nVIR SEPA RECU\nDE: X\nREF 1\nIBAN: ${D} • BIC: YYYYDEFF\n`);
+  cas.push(`Relevé\nVIREMENT RECU\nDE X\nREF 1\nMOTIF LOYER\nIBAN: ${D} • BIC: YYYYDEFF\n`);
   for (const c of cas) assert.equal(ibanDuReleve(c).iban, null, c);
   // deux blocs d'identité différents : aucun choisi
   assert.match(ibanDuReleve(`IBAN: ${EX1} • BIC: XXXXFRM1\nIBAN: ${D} • BIC: YYYYDEFF\n`).raison, /plusieurs IBAN/);
