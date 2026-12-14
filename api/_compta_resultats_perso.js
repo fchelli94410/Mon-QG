@@ -5,6 +5,20 @@
 // Comparaison avec l'année d'avant : seulement le revenu imposable et l'impôt LUS (avis et déclaration de N-1). Rien deviné.
 
 /**
+ * D133 (P11, R11) : nom d'écran d'une ligne de revenus, le même les deux années : titre avant la parenthèse ; si un nom simple des
+ * réglages (nomsCases2042, mêmes noms que le Bilan) commence le titre, ce nom est le titre et la suite passe en précision. Rien inventé :
+ * aucun nom des réglages = titre tel quel. @param {any} P config/perso.json @param {string} l
+ */
+export function nommer(P, l) {
+  const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(String(l || '')), titre = m ? m[1] : String(l || 'revenu'), prec = m ? [m[2]] : [];
+  const noms = Object.entries((P && P.nomsCases2042) || {}).filter(([k, v]) => !k.startsWith('_') && typeof v === 'string' && v).map(([, v]) => v);
+  const n = noms.find((v) => titre !== v && titre.startsWith(`${v} `));
+  const reste = n ? titre.slice(n.length).trim() : '';
+  const precision = [reste, ...prec].filter(Boolean).join(' · ');
+  return { libelle: n || titre, ...(precision ? { precision } : {}) };
+}
+
+/**
  * @param {{ an: number, perso: any, etat: any, impot: any }} o
  */
 export function resultatsPerso({ an, perso, etat, impot }) {
@@ -17,7 +31,8 @@ export function resultatsPerso({ an, perso, etat, impot }) {
   };
   if (Array.isArray(a.revenus) && a.revenus.length && num(a.revenuImposable)) {
     out.statut = 'lu';
-    out.lignes = a.revenus.filter((x) => x && num(x.montant)).map((x) => ({ libelle: String(x.libelle || 'revenu'), montant: x.montant }));
+    // D133 (P11, R11, R12) : même découpe qu'en année en cours (titre court, précision entre parenthèses en petit gris), mêmes noms
+    out.lignes = a.revenus.filter((x) => x && num(x.montant)).map((x) => ({ ...nommer(P, String(x.libelle || 'revenu')), montant: x.montant }));
     out.revenuImposable = a.revenuImposable;
     const src = Array.isArray(a.sources) ? a.sources.map((x) => String(x).split('/').pop()).filter((x) => /declaration revenus|avis/i.test(x)) : [];
     out.source = src.length ? `lus sur : ${src.join(' ; ')}` : (a.cases2042 && a.cases2042.source) ? `déclaration de revenus déposée : ${a.cases2042.source}` : 'déclaration de revenus recopiée dans les réglages (config/perso.json)';
@@ -38,8 +53,8 @@ export function resultatsPerso({ an, perso, etat, impot }) {
       return { libelle: m[1], ...(m[3] || !regle ? { precision: [regle ? '' : m[2], m[3] || ''].filter(Boolean).join(' · ') } : {}) };
     };
     if (num(S.revenuGerant)) { out.lignes.push({ libelle: 'Revenus de gérant', precision: 'case 1GB', montant: Math.round(S.revenuGerant) }); out.regles.push('Revenus de gérant : estimés avant le plan retraite payé par la société'); }
-    if (num(E.per) && E.per) out.lignes.push({ libelle: 'Plan retraite payé par la société', precision: 'déduit', montant: -Math.round(E.per) });
-    for (const x of Array.isArray(E.connus) ? E.connus : []) if (x && num(x.montant)) out.lignes.push({ ...coupe(x.libelle), montant: Math.round(x.montant) });
+    if (num(E.per) && E.per) out.lignes.push({ libelle: 'Plan retraite payé par la société', montant: -Math.round(E.per) }); // D133 (P11) : le signe moins dit « déduit »
+    for (const x of Array.isArray(E.connus) ? E.connus : []) if (x && num(x.montant)) { const c = coupe(x.libelle), n = nommer(P, c.libelle); out.lignes.push({ libelle: n.libelle, ...(n.precision || c.precision ? { precision: [n.precision, c.precision].filter(Boolean).join(' · ') } : {}), montant: Math.round(x.montant) }); }
     if (num(S.deduction) && S.deduction) { out.lignes.push({ libelle: 'Déduction de 10 %', montant: -Math.round(S.deduction) }); out.regles.push('Déduction de 10 % : calculée par l’appli sur les revenus qui y ont droit'); }
     out.revenuImposable = S.revenuImposable;
     // Relecture D125 : les lignes doivent retomber sur le revenu imposable estimé ; sinon on le dit, sans explication supposée

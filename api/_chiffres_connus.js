@@ -4,6 +4,7 @@
 // Fonctions pures, ré-exportées par api/_gestion.js.
 import { PERSO, PRENOM } from './_config.js';
 import { noteProuvee, noteAFaireVoir, chiffresDePerso, traiteParNote, memeChiffre } from './_verite.js';
+import { avisRefaitEgal, rejouerAvis, ANNEE_CLOSE } from './_perso.js';
 
 // doc.connu : « 1GB » (mot cherché dans les revenus de l'année) ou { cle: "avis.avance", mot, libelle, decalage }
 //   (decalage -1 : l'avance de janvier AAAA figure sur l'avis des revenus AAAA-1). Cherché dans config/perso.json,
@@ -128,6 +129,16 @@ function valeurChoisie(n, montant) {
 // 06/12 (V1, relectures) : l'avis est relancé tant qu'un chiffre de son année (perso.json compris) n'est ni prouvé ni décidé
 // « à faire voir à Franck » (scan sans texte).
 const DOC_IMPOT = /avis.{0,4}imp[ôo]t|avis de situation d[ée]clarative|d[ée]claration (de |des )?revenus/i;
+// D132 (P10, relecture) : chiffres de l'année close que l'appli refait à l'euro depuis les cases de la déclaration (rejouerAvis,
+// sans écart avec l'avis) : 1GB, déduction de 10 %, 4BA, 6DE, impôt. Aucun autre chiffre de l'avis n'est prouvé ainsi.
+/** @param {any} a */
+function chiffresRefaits(a) {
+  if (!a || !a.avis || !avisRefaitEgal(a)) return [];
+  const r = rejouerAvis(a), c = (a.cases2042 && a.cases2042.cases) || {};
+  if (r.ecarts.length || r.revenuImposable !== a.revenuImposable) return [];
+  return [{ re: /1GB/i, montant: Number(c['1GB']) }, { re: /d[ée]duction.{0,4}10/i, montant: r.deduction }, { re: /4BA|fonciers/i, montant: Number(c['4BA']) },
+    { re: /6DE|CSG/i, montant: Number(c['6DE']) }, { re: /^avis\.impot$/, montant: a.avis.impot }].filter((x) => Number.isFinite(x.montant));
+}
 export function impotsNonLus(fichiers, perso = PERSO) {
   const vus = new Set();
   const anDe = (f) => (/revenus\D{0,12}(20\d\d)/i.exec(String(f.nom)) || [])[1];
@@ -136,7 +147,12 @@ export function impotsNonLus(fichiers, perso = PERSO) {
     const notes = Array.isArray(a.notes) ? a.notes : [];
     const chiffres = [...chiffresDePerso(a), ...notes.filter((n) => n && Number.isFinite(n.montant))];
     if (!chiffres.length) return 'jamais lu';
-    return chiffres.every((c) => traiteParNote(notes, c)) ? null : 'chiffres non vérifiés : à relire avec l’empreinte de la pièce';
+    // D132 (P10, relecture) : l'année close refaite par l'appli sans écart (rejouerAvis : 1GB, déduction de 10 %, 4BA, 6DE, revenu
+    // imposable, impôt) sort ces chiffres-là seulement ; avance, acomptes, remboursement, RFR ne sont pas prouvés par le rejeu : l'avis
+    // et la déclaration restent « à relire » tant qu'ils ne le sont pas par une note
+    const refaits = Number(an) === ANNEE_CLOSE ? chiffresRefaits(a) : [];
+    const reste = chiffres.filter((c) => !traiteParNote(notes, c) && !refaits.some((r) => r.re.test(String(c.cle || c.libelle)) && Math.abs(r.montant) === Math.abs(c.montant)));
+    return !reste.length ? null : `chiffres non vérifiés : à relire avec l’empreinte de la pièce${refaits.length ? ` (reste : ${reste.map((c) => c.libelle).join(', ')})` : ''}`;
   };
   return (fichiers || []).filter((f) => {
     if (!f || !/31 - Imp[ôo]ts/i.test(String(f.dossier || '')) || !DOC_IMPOT.test(String(f.nom || '')) || /locataire|copie|doublon/i.test(`${f.nom} ${f.dossier}`)) return false;

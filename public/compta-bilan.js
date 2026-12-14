@@ -344,12 +344,14 @@
     const p = d._photo || {}, R = p.resultats, eu = (n) => ui.eur(n).replace(/,00(?=\s*€)/, ''), e = ui.esc;
     const an = p.an || d.annee || '';
     if (!R) return `<div class="card pad"><div class="t">Mes revenus ${e(an)}</div><div class="s">à vérifier : ${p.impotErreur ? e(p.impotErreur) : 'revenus non reçus'}</div></div>`;
-    const tag = R.statut === 'estime' ? '<span class="tagg" style="margin-left:8px;font-size:12px;color:#4B5563;background:#F3F4F6">provisoire</span>' : '';
+    const tag = R.statut === 'estime' ? ui.provisoire() : ''; // D133 (P11) : même pastille que les cartes
     const I0 = R.impot || p.impot;
     const sous = R.statut === 'lu' ? (I0 && I0.statut === 'lu' ? 'lus sur la déclaration déposée et l’avis d’impôt' : 'lus sur la déclaration déposée') : R.statut === 'estime' ? 'estimation de l’année en cours' : 'à vérifier';
     // D127 (P5, R1) : cartes du haut comme Chelsy : la même carte d'impôt que l'Accueil (D72 : un seul chemin, rien recalculé)
     const carte = !!(p.impot && racine.ComptaVues.carteImpot);
-    let h = carte ? racine.ComptaVues.carteImpot(ui, p) : '';
+    // D132 (P10, R13) : année close : même bandeau que l'Accueil, au-dessus de la carte de l'impôt
+    let h = p.close ? `<div class="card pad" style="margin-bottom:12px"><span class="tagg">Année ${e(an)} close</span><div class="s" style="margin-top:6px">Déclaration déposée et avis d’impôt lu.</div></div>` : '';
+    h += carte ? racine.ComptaVues.carteImpot(ui, p) : '';
     // D128 (P6, R3) : « provisoire » à côté du titre, plus de ligne du tableau pour lui seul
     h += ui.H(`Mes revenus ${e(an)}`, sous + tag) + '<div class="card">';
     // D127 (P5, R2) : libellé court ; la précision entre parenthèses (« case 1GB »…) passe en petit gris dessous
@@ -372,7 +374,7 @@
         + `<div class="mt" style="padding:8px 16px"><div class="s">Revenu imposable ${e(P.an)}</div><div class="amt">${eu(P.revenuImposable)}</div></div>`
         + `<div class="mt" style="padding:8px 16px"><div class="s">Impôt sur le revenu ${e(P.an)} (avis)</div><div class="amt">${eu(P.impot)}</div></div></div>`;
     }
-    if (R.source) h += `<details class="cf-det"><summary class="s">Sources</summary><div class="s">${e(R.source)}</div>${I && I.source ? `<div class="s">${e(I.source)}</div>` : ''}</details>`;
+    if (R.source) h += `<details class="cf-det" style="margin-top:14px"><summary class="s">Sources</summary><div class="s">${e(R.source)}</div>${I && I.source ? `<div class="s">${e(I.source)}</div>` : ''}</details>`;
     return h;
   }
 

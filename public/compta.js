@@ -51,7 +51,9 @@
     const tete = `<div class="ptete"><div class="ptete-g${foyerTete ? ' ptete-an' : ''}"><h1>${ui.esc(TITRES[onglet] || e.nom)}${VUES[onglet] === 'agenda' ? '' : ' ' + ui.esc(an)}</h1>${close && !exos ? '<span class="tagg">Année close · chiffres finalisés</span>' : ''}${exos}</div>${actions}</div>`;
     // D90 : « Haut de page » (NN/g, Back-to-Top : bas à droite, libellé texte, montré seulement en remontant après plusieurs écrans)
     const btnHaut = `<button type="button" class="haut" data-action="haut" aria-label="Revenir en haut de la page" hidden>${ui.ic('up', 14)}Haut de page</button>`;
-    return `<div class="tel">${haut}${liste}<div class="main">${d ? aJour(d._fraicheur, d._ajOuvert, ui, close) : ''}${tete}${bandeau}${corps}</div>${ui.tabs(onglet)}${btnHaut}</div>`;
+    // D132 (P10, R14) : tant que l'état « À jour » n'est pas lu, sa place est gardée (même hauteur d'en-tête sur chaque onglet)
+    const ajAttente = '<div class="aj"><span class="aj-p aj-att" aria-busy="true"><i></i>À jour au …</span></div>';
+    return `<div class="tel">${haut}${liste}<div class="main">${d && d._fraicheur ? aJour(d._fraicheur, d._ajOuvert, ui, close) : ajAttente}${tete}${bandeau}${corps}</div>${ui.tabs(onglet)}${btnHaut}</div>`;
   }
 
   /** D100 : pastille « À jour au … · N retards ▾ » et son panneau (maquette validée par Franck le 13/12). f = réponse de vue=fraicheur. */
@@ -64,8 +66,11 @@
     if (f.erreur) return `<div class="aj"><span class="aj-p aj-r" title="${ui.esc(f.erreur)}"><i></i><b>${f.reconnect ? 'Reconnecter OneDrive' : 'État à jour illisible'}</b></span></div>`;
     const n = Number(f.retards) || 0;
     const q = f.aJourAu ? `À jour au ${hParis(f.aJourAu)}` : 'Jamais pointé';
-    const r = close ? 0 : n, sens = 'retards des sources de l’appli (relevés, robots), aujourd’hui, toutes années confondues';
-    const pastille = `<button type="button" class="aj-p${r ? ' aj-r' : ''}" data-action="ajour" title="${sens}" aria-expanded="${ouvert ? 'true' : 'false'}"><i></i>${ui.esc(q)}${close ? '' : ` · ${n ? `<b>${n} retard${n > 1 ? 's' : ''}</b>` : 'rien en retard'}`} ▾</button>`;
+    // D133 (P11, C1) : le retard est nommé sur la pastille (nom de la source en retard lu dans f.groupes), pas seulement au clic.
+    const enRetard = (f.groupes || []).flatMap((g) => (g.lignes || []).filter((l) => l.retard).map((l) => l.nom)).filter(Boolean);
+    const nomR = n === 1 && enRetard.length === 1 ? ` : ${enRetard[0]}` : '';
+    const r = close ? 0 : n, sens = `retards des sources de l’appli (relevés, robots), aujourd’hui, toutes années confondues${enRetard.length ? ` : ${enRetard.join(', ')}` : ''}`;
+    const pastille = `<button type="button" class="aj-p${r ? ' aj-r' : ''}" data-action="ajour" title="${ui.esc(sens)}" aria-expanded="${ouvert ? 'true' : 'false'}"><i></i>${ui.esc(q)}${close ? '' : ` · ${n ? `<b>${n} retard${n > 1 ? 's' : ''}${ui.esc(nomR)}</b>` : 'rien en retard'}`} ▾</button>`;
     if (!ouvert) return `<div class="aj">${pastille}</div>`;
     const lignes = (g) => g.lignes.map((l) => `<div class="aj-l${l.retard ? ' aj-lr' : ''}"><div><span>${ui.esc(l.nom)}</span>${l.action ? `<small>${ui.esc(l.action)}</small>` : ''}</div><em>${ui.esc(l.date ? jParis(l.date) : l.quand ? hParis(l.quand) : 'jamais')}</em></div>`).join('');
     const panneau = `<div class="aj-pan" role="dialog" aria-label="Jusqu'où l'appli est à jour"><div class="aj-t">Jusqu'où l'appli est à jour</div><p class="aj-s">Heure de Paris. Rouge = une source en retard, avec ce qu'il faut faire.</p>${(f.groupes || []).map((g) => `<div class="aj-g">${ui.esc(g.titre)}</div>${lignes(g)}`).join('')}</div>`;

@@ -104,7 +104,7 @@ test('D63 écran : chaque tâche dit qui la fait, avec sa raison et sa preuve ; 
   for (const l of lignes) assert.match(l, /<span class="ag2-qui[^"]*" data-qui>/, l.slice(0, 120));
   // D107 (K6) : UNE étiquette par tâche (« toi », « l'appli » ou « toi + l'appli »), jamais deux étiquettes séparées sur la même carte
   for (const l of lignes) assert.equal((l.match(/class="ag2-qui /g) || []).length, 1, l.slice(0, 120));
-  assert.match(h, /data-tache="calendrier" data-date="2099-05-04"[\s\S]*?<span class="ag2-qui q-avecToi" data-qui>toi \+ l’appli<\/span><\/div>/, 'liasse : toi (dépôt) + l’appli (préparation) = une seule étiquette');
+  assert.match(h, /data-tache="calendrier" data-date="2099-05-04"[\s\S]*?<span class="ag2-qui q-avecToi" data-qui>toi \+ l’appli<\/span>(?:<div class="ag2-acts">|<\/div>)/, 'liasse : toi (dépôt) + l’appli (préparation) = une seule étiquette');
   assert.doesNotMatch(h, /q-pasAuto|préparation : /);
   assert.match(h, /data-onglet="4">Voir ce qui est prêt/, 'D106 (G2) : ce que l’appli prépare mène au Bilan');
   assert.match(h, /<span class="ag2-qui q-aVerifier" data-qui>qui le fait : à vérifier<\/span>/);

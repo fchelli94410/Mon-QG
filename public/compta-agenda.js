@@ -211,7 +211,7 @@
     + '.ag2-rb{flex:1;min-width:0}.ag2-r1{display:flex;align-items:flex-start;gap:10px}.ag2-tt{font-size:15px;font-weight:600;line-height:1.3;flex:1}.ag2-dt{font-size:12px;font-weight:600;white-space:nowrap;border-radius:20px;padding:3px 9px}.ag2-dt-r{background:#FDECEA;color:#B3442B}.ag2-dt-a{background:#FFF4E0;color:#9A6212}.ag2-dt-l{background:#EEF0F3;color:#3B3F47}'
     + '.ag2-r2{font-size:13px;color:#4B5563;margin-top:3px;line-height:1.35}.ag2-r3{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ag2-qui{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:20px;padding:3px 9px;background:#EEF0F3;color:#3B3F47}.q-toi{background:#E5E7EB;color:#1F2937}.q-avecToi{background:#EAF1FD;color:#2463CF}.q-appli{background:#F1ECFB;color:#5A48BE}.q-aVerifier{background:#fff;color:#4B5563;box-shadow:inset 0 0 0 1px #C9CDD4}'
     + '.ag2-how{background:#F7F8FA;border-radius:12px;padding:12px 14px;margin-top:12px}.ag2-how p{font-size:13px;font-weight:700;color:#1A1C21;margin:0 0 6px}.ag2-it ul{list-style:none;margin:6px 0 0;padding:0}.ag2-it li{font-size:13px;color:#3B3F47;padding:2px 0 2px 14px;position:relative;line-height:1.4}.ag2-it li:before{content:"";position:absolute;left:2px;top:9px;width:5px;height:5px;border-radius:50%;background:#9CA3AF}'
-    + '.ag2-acts{display:flex;gap:8px;margin-top:12px}.ag2-it details{margin-top:8px}.ag2-it details li{font-size:13px;color:#4B5563}.ag2-st{font-size:13px;font-weight:700;color:#1A1C21;margin:8px 0 0}'
+    + '.ag2-acts{display:flex;gap:8px;margin-top:12px}.ag2-r3{align-items:center}.ag2-r3 .ag2-acts{margin:0 0 0 auto}.ag2-it details{margin-top:8px}.ag2-it details li{font-size:13px;color:#4B5563}.ag2-st{font-size:13px;font-weight:700;color:#1A1C21;margin:8px 0 0}'
     + '.ag2-qui.ag2-late{background:#FDECEA;color:#B3442B}a.pill.ag2-lien{text-decoration:none;color:inherit}.ag2-sources{margin:18px 4px 0}.ag2-sources ul{list-style:none;margin:6px 0 0;padding:0}.ag2-sources li{font-size:13px;color:#4B5563;padding:3px 0;line-height:1.4}';
   function ajouteStyle() {
     if (typeof document === 'undefined' || document.getElementById('ag2-css')) return;
@@ -233,7 +233,8 @@
       // action ici) ; dates de l'année lues (d._photo.datesAnnee, même fonction que le Bilan) ; plus de « ses »
       const AC = p.type === 'foyer' && p.impot && Array.isArray(p.impot.aVerifier) ? p.impot.aVerifier.find((x) => x && x.texte === 'Avis corrigé attendu') : null;
       let h = `<div class="card pad"><span class="tagg">Année ${anC} close</span><div class="s" style="margin-top:6px">Toutes les déclarations ${anC} sont faites${AC ? '.' : ' : plus d’échéance pour cette année.'}</div>`;
-      if (AC) h += `<div class="s" style="margin-top:8px;color:#4B5563${cour ? ';cursor:pointer" data-an="' + ui.esc(cour) + '" role="button" tabindex="0' : ''}">Avis corrigé attendu${AC.corrective ? ` (corrective du ${ui.esc(AC.corrective)})` : ''}${cour ? ` · suivi dans l’agenda ${ui.esc(cour)} ›` : ''}</div>`;
+      // D132 (P10, G10) : un seul lien vers l'année en cours, le bouton « Voir l'agenda » ; la sous-ligne le dit sans « › »
+      if (AC) h += `<div class="s" style="margin-top:8px;color:#4B5563">Avis corrigé attendu${AC.corrective ? ` (corrective du ${ui.esc(AC.corrective)})` : ''}${cour ? ` · suivi dans l’agenda ${ui.esc(cour)}` : ''}</div>`;
       h += `${cour ? `<div class="ag2-acts"><span class="pill" data-an="${ui.esc(cour)}">Voir l’agenda ${ui.esc(cour)}</span></div>` : ''}</div>`;
       const DA = tab(p.datesAnnee).filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) && x.quoi);
       if (DA.length) h += ui.H('Dates de l’année', '') + `<div class="card">${DA.map((x) => `<div class="ag2-it"><span class="ag2-pt" style="background:#2E9E62"></span><div class="ag2-rb"><div class="ag2-r1"><span class="ag2-tt">${ui.esc(x.quoi)}</span><span class="ag2-dt ag2-dt-l">${ui.esc(ui.dateFr(x.date))}</span></div><div class="ag2-r3"><span class="tagv">fait</span></div></div></div>`).join('')}</div>`;
@@ -279,9 +280,11 @@
       // D109 (M2) : sur la carte, un dépliant « Comment faire » seulement s'il y a un texte d'aide ; ses sources vont dans le seul
       // dépliant « Sources » du bas de page (une ligne par tâche : titre court : sources), mêmes textes, rien perdu
       if (det.length) sources.push(`${courtTitre(x.t)} : ${det.join(' · ')}`);
-      const aide = (acts ? `<div class="ag2-acts">${acts}</div>` : '') + (x.etapes ? `<details class="ag2-aide"><summary>Comment faire</summary>${lis(x.etapes)}</details>` : '');
+      // D133 (P11, G8) : tâche sur 2 lignes : titre et date, puis sous-ligne ; étiquette « qui » et bouton sur une même ligne (bouton à droite)
+      const aide = x.etapes ? `<details class="ag2-aide"><summary>Comment faire</summary>${lis(x.etapes)}</details>` : '';
+      const bas = qui || acts ? `<div class="ag2-r3">${qui}${acts ? `<div class="ag2-acts">${acts}</div>` : ''}</div>` : '';
       return `<div class="ag2-it${x.retard ? ' ag2-retard' : proche ? ' ag2-proche' : ''}" data-tache="${x.cle}" data-date="${ui.esc(x.date)}"><span class="ag2-pt"></span><div class="ag2-rb">`
-        + `<div class="ag2-r1"><span class="ag2-tt">${x.t}</span>${dt}</div>${sous ? `<div class="ag2-r2">${sous}</div>` : ''}${qui ? `<div class="ag2-r3">${qui}</div>` : ''}`
+        + `<div class="ag2-r1"><span class="ag2-tt">${x.t}</span>${dt}</div>${sous ? `<div class="ag2-r2">${sous}</div>` : ''}${bas}`
         + aide + '</div></div>';
     };
     // Groupes : En retard, puis un groupe par mois, puis Sans date.

@@ -47,8 +47,8 @@ test('P9-2 (X7) : pastille « À jour » : en année close, pas de « N retards 
   const js = src('compta.js');
   assert.match(js, /aJour\(d\._fraicheur, d\._ajOuvert, ui, close\)/);
   assert.match(js, /function aJour\(f, ouvert, ui, close\)/);
-  assert.match(js, /sens = 'retards des sources de l’appli \(relevés, robots\), aujourd’hui/);
-  assert.match(js, /title="\$\{sens\}"/);
+  assert.match(js, /sens = `retards des sources de l’appli \(relevés, robots\), aujourd’hui/); // D133 (P11, C1) : noms des sources en retard ajoutés
+  assert.match(js, /title="\$\{ui\.esc\(sens\)\}"/);
   assert.match(js, /const r = close \? 0 : n/);
 });
 
@@ -58,7 +58,8 @@ test('P9-3 (G9, G5, G6) : Agenda 2025 : « Toutes les déclarations 2025 sont fa
   assert.match(h, /Toutes les déclarations 2025 sont faites/);
   assert.doesNotMatch(h, /ses déclarations/);
   assert.doesNotMatch(h, /plus d’échéance/);
-  assert.match(h, /Avis corrigé attendu \(corrective du 30\/11\) · suivi dans l’agenda 2026 ›/);
+  // D132 (P10, G10) : sous-ligne sans « › » (le bouton « Voir l'agenda 2026 » est le seul lien)
+  assert.match(h, /Avis corrigé attendu \(corrective du 30\/11\) · suivi dans l’agenda 2026<\/div>/);
   assert.match(h, /Dates de l’année/);
   assert.match(h, /Déclaration déposée<\/span><span class="ag2-dt ag2-dt-l">03\/06\/2026/);
   assert.match(h, /Déclaration corrective déposée<\/span><span class="ag2-dt ag2-dt-l">30\/11\/2026/);
