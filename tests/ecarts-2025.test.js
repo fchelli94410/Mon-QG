@@ -73,3 +73,16 @@ test('accueil Mois : un long texte ne fait plus déborder la page ; date de l\'a
   assert.match(t.detail, /le 04\/12\/2026/);
   assert.match(t.source_id, /2026-12-04/);
 });
+
+test('D142 (point 23, S1) : un FEC rangé dans le dossier de travail de l’appli n’est jamais pris pour le FEC du cabinet', async () => {
+  const { documentsCompta } = await import('../api/_compta.js');
+  const appli = '05 - projets/56.mon qg appli';
+  const copie = { nom: '534399787FEC20261231.txt', dossier: '05 - Projets/56.Mon QG appli/code/test-compta-demat' };
+  const indexe = { nom: '534399787FEC20261231.txt', dossier: '', lien: 'https://x.sharepoint.com/personal/u/Documents/05%20-%20Projets/56.Mon%20QG%20appli/code/test-compta-demat/534399787FEC20261231.txt' };
+  const cabinet = { nom: '534399787FEC20251231.txt', dossier: '02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts' };
+  assert.deepEqual(documentsCompta([copie, indexe], { annee: 2026, entite: 'fci', siren: '534399787', appli }), [], 'copie de travail (dossier ou lien) écartée');
+  assert.deepEqual(documentsCompta([cabinet], { annee: 2025, entite: 'fci', siren: '534399787', appli }).map((x) => x.nom), ['534399787FEC20251231.txt'], 'FEC rangé ailleurs : gardé');
+  assert.equal(documentsCompta([copie], { annee: 2026, entite: 'fci', siren: '534399787', appli: '' }).length, 1, 'sans dossier d’appli configuré : rien d’écarté');
+  const cfg = JSON.parse(fs.readFileSync(new URL('../config/profil.json', import.meta.url), 'utf8'));
+  assert.ok(String(cfg.dossiers.appli || '').length > 3, 'config/profil.json › dossiers.appli renseigné');
+});

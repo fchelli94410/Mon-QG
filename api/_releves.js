@@ -91,9 +91,9 @@ export function lireReleveCA(texte, { an }) {
  * Compte de chaque opération : première règle de la configuration dont le motif reconnaît le libellé (et le sens, s'il est donné).
  * @param {any[]} operations sorties de lireReleveCA
  * @param {{ re: string, compte: string, sens?: string, lib?: string, compteLib?: string }[]} regles
- * @param {{ banque: string, attente?: string }} opts
+ * @param {{ banque: string, attente?: string, attenteLib?: string }} opts
  */
-export function classerOperations(operations, regles, { banque, attente = '471000' }) {
+export function classerOperations(operations, regles, { banque, attente = '471000', attenteLib = 'Compte d\u2019attente' }) {
   const res = [], aClasser = [];
   const rs = (regles || []).map((r) => ({ ...r, rx: new RegExp(r.re, 'i') }));
   for (const o of operations) {
@@ -102,7 +102,7 @@ export function classerOperations(operations, regles, { banque, attente = '47100
     if (!r) aClasser.push(o);
     // 08/12 (S1, FEC) : PieceRef = nom du relevé lu (sa source), plus « relevé » tout court ; libellé du compte = celui de la
     // règle (compteLib, sinon lib) pour un compte absent de la balance de l'an dernier (Test Compta Demat refuse CompteLib vide)
-    const libCompte = r ? (r.compteLib || r.lib || '') : '';
+    const libCompte = r ? (r.compteLib || r.lib || '') : attenteLib; // D142 (14/12, point 23, S1) : libellé PCG du compte 471 ; le FEC 2026 de Chelsy était refusé (CompteLib vide)
     res.push({ date: o.date, libelle: r && r.lib ? `${r.lib} (${o.libelle.slice(0, 60)})` : o.libelle, montant: o.montant, journal: 'BQ', piece: o.releve || 'relevé',
       debit: o.sens === 'debit' ? compte : banque, credit: o.sens === 'debit' ? banque : compte,
       ...(libCompte ? (o.sens === 'debit' ? { debitLib: libCompte } : { creditLib: libCompte }) : {}), aClasser: !r });

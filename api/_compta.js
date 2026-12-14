@@ -4,7 +4,7 @@
 // Les modules qui touchent au réseau sont chargés à l'appel : la logique pure se teste sans eux.
 import { lireZip } from './_zip.js';
 import { fetchEssais } from './_jsonsur.js';
-import { LMNP, IDS_SOCIETES, PRENOM } from './_config.js';
+import { LMNP, IDS_SOCIETES, PRENOM, PROFIL } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 export const MAX_LIGNES = 150;
@@ -120,15 +120,28 @@ const FEC_LUI_MEME = /^(\d{4}-\d{2}(-\d{2})?\s*-\s*)?(fec\b|\d{9}fec\d{8})/;
 const GENRE = /gr(an)?d?s?[ ._-]*livres?|\bgd[ ._-]*livre|\bfec\b|\d{9}fec\d{8}|registre|plaquette|comptes annuels|bilan/;
 const LISIBLE = /\.(pdf|txt|csv|xlsx)$/i;
 
+// D142 (14/12, point 23, S1) : le dossier de travail de l'appli (config/profil.json › dossiers.appli) n'est jamais une source comptable.
+// Cause lue en production le 14/12 : le FEC 2026 de FCI produit par Mon QG et copié le 08/12 dans « …/code/test-compta-demat » pour
+// Test Compta Demat était repris comme « FEC du cabinet » (même nom officiel SIRENFECAAAAMMJJ) : chiffres 2026 figés au 08/12 et
+// contrôle de conformité sauté. Le chemin est lu dans le dossier, sinon dans le lien OneDrive (fichiers venus de l'index mémoire).
+const dossierAppli = () => sansAccent(String((PROFIL && PROFIL.dossiers && PROFIL.dossiers.appli) || '').trim());
+/** @param {any} x @param {string} appli */
+const dansAppli = (x, appli) => {
+  if (!appli) return false;
+  let lien = String(x.lien || ''); try { lien = decodeURIComponent(lien); } catch { /* lien mal formé : pris tel quel */ }
+  const net = (/** @type {string} */ c) => sansAccent(c).replace(/\\/g, '/');
+  return net(String(x.dossier || '')).startsWith(appli) || net(lien).includes('/' + appli + '/');
+};
 // Pure : parmi des fichiers { nom, dossier, lien, modifie }, ceux qui sont des documents comptables de l'année et de l'entité
 // 06/12 (S3) : siren donné : un FEC au nom officiel de la société (SIRENFEC…) est à elle même si son chemin ne la nomme pas.
-/** @param {any[]} liste @param {{ annee?: any, entite?: string, lisible?: RegExp, siren?: string }} [opts] */
-export function documentsCompta(liste, { annee, entite, lisible = LISIBLE, siren } = {}) {
+/** @param {any[]} liste @param {{ annee?: any, entite?: string, lisible?: RegExp, siren?: string, appli?: string }} [opts] */
+export function documentsCompta(liste, { annee, entite, lisible = LISIBLE, siren, appli = dossierAppli() } = {}) {
   const ent = entite ? ENTITES[sansAccent(entite)] : null;
   const vus = new Set();
   const ordre = (n) => (/livre/.test(n) ? 0 : FEC_NOM.test(n) ? 1 : /registre/.test(n) ? 2 : 3);
   return liste.filter((x) => {
     const n = sansAccent(x.nom), tout = sansAccent((x.dossier || '') + '/' + x.nom);
+    if (dansAppli(x, appli)) return false; // D142 (point 23, S1) : copie de travail de l'appli (ex. code/test-compta-demat), jamais une pièce du cabinet
     // 04/12 : la date de rangement en tête du nom (« 2026-11-18 - … grand livre 2025 ») ne dit pas l'exercice
     const sansDate = sansAccent(x.nom).replace(/^\d{4}-\d{2}(-\d{2})?\s*-\s*/, '');
     const off = /\d{9}fec(20\d\d)\d{4}/.exec(sansDate); // nom officiel : l'exercice est la date de clôture
