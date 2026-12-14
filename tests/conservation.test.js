@@ -56,7 +56,10 @@ test('CON1 : échantillon de la nuit : moitié au moins revérifiée, les plus a
   const registre = Object.fromEntries(fiches.slice(0, 6).map((f, i) => [f.id, { sha256: sha(f.id), le: `2026-0${9 - i}-01` }]));
   const e = C.choisirEchantillon(fiches, registre, { n: 4 });
   assert.deepEqual(e.aVerifier.map((f) => f.id), ['P5', 'P4']);
-  assert.deepEqual(e.aPoser.map((f) => f.id), ['P6', 'P7']);
+  // 14/12 (point 30) : toutes les pièces sans empreinte sont posées (le budget de temps borne la nuit, pas le nombre)
+  assert.deepEqual(e.aPoser.map((f) => f.id), ['P6', 'P7', 'P8', 'P9']);
+  const gros = C.choisirEchantillon(Array.from({ length: 400 }, (_, i) => ({ id: `Q${i}` })), {}, { n: 50 });
+  assert.equal(gros.aPoser.length, 400, 'retard du 14/12 : plus de 25 par nuit');
   const tout = C.choisirEchantillon(fiches, registre, { n: 50 });
   assert.equal(tout.aVerifier.length + tout.aPoser.length, 10);
   // la date de dernière vérification fait tourner l'échantillon
@@ -75,6 +78,7 @@ test('CON1 : contrôle de nuit : altération (même date) = rouge et gardée ; m
   const r = await P.verifierEmpreintes('jeton', { depot, telecharger });
   assert.equal(r.ok, false);
   assert.deepEqual([r.pieces, r.verifiees, r.posees], [4, 3, 1], 'x.xlsx n’est pas une pièce suivie');
+  assert.deepEqual([r.sansEmpreinteAvant, r.sansEmpreinte], [1, 0], '14/12 (point 30) : pièces sans empreinte comptées avant et après la nuit');
   assert.deepEqual(r.alterations.map((d) => [d.id, d.attendu, d.trouve]), [['B', sha('b'), sha('b altéré')]]);
   assert.deepEqual(r.modifiees.map((d) => [d.id, d.modifieAvant, d.modifieMaintenant]), [['M', '2026-10-01T00:00:00Z', '2026-11-20T08:00:00Z']]);
   assert.match(r.raisons[0], /altérée/);
@@ -100,9 +104,10 @@ test('CON1 : pièce disparue (404) = rouge ; tous les téléchargements en éche
   assert.equal(rien.ok, true, 'rien à vérifier : pas d’alerte');
 });
 
-test('CON1 : trop gros (plus de 15 Mo) = non vérifiable, jamais téléchargé ; budget de temps ; vérifications gardées lot par lot', async () => {
+test('CON1 : trop gros (plus de 60 Mo) = non vérifiable, jamais téléchargé ; budget de temps ; vérifications gardées lot par lot', async () => {
   assert.equal(C.TAILLE_MAX, P.TAILLE_MAX, 'même plafond que le robot de lecture');
-  const reg = { G: { ...empreinteDe('g'), taille: C.TAILLE_MAX + 1 } };
+  assert.ok(C.TAILLE_MAX_EMPREINTE > C.TAILLE_MAX, '14/12 : une pièce de plus de 15 Mo a aussi son empreinte');
+  const reg = { G: { ...empreinteDe('g'), taille: C.TAILLE_MAX_EMPREINTE + 1 } };
   const vus = [];
   const tel = async (f) => { vus.push(f.id); if (f.id === 'H') throw Object.assign(new Error('trop gros'), { tropGros: true }); return { contenu: Buffer.from(f.id) }; };
   const r = await C.verifierEchantillon({ aVerifier: [piece('G')], aPoser: [piece('H')] }, reg, { telecharger: tel });
@@ -125,6 +130,32 @@ test('CON1 : téléchargement OneDrive : taille lue d’abord (trop gros = pas t
   assert.equal(appels.length, 1, 'contenu jamais demandé');
   await assert.rejects(P.telechargerParId('t', { id: 'A' }, { fetch: graph(404) }), (e) => e.statut === 404);
   await assert.rejects(P.telechargerParId('t', { id: 'A' }, { fetch: graph(401) }), (e) => e.reconnect === true);
+});
+
+test('CON1 (14/12, point 30) : empreinte au fil du téléchargement = empreinte du contenu entier, sans plafond de 15 Mo', async () => {
+  const contenu = Buffer.alloc(20e6, 7); // 20 Mo : refusé par le robot de lecture, accepté ici
+  const morceaux = [contenu.subarray(0, 5e6), contenu.subarray(5e6, 12e6), contenu.subarray(12e6)];
+  const appels = [];
+  const graph = (status, size, corps) => async (url) => {
+    appels.push(url);
+    let i = 0;
+    return { status, ok: status < 300, json: async () => ({ size, lastModifiedDateTime: '2026-11-02T00:00:00Z' }),
+      body: corps ? { getReader: () => ({ read: async () => (i < corps.length ? { done: false, value: corps[i++] } : { done: true }) }) } : undefined,
+      arrayBuffer: async () => new Uint8Array(contenu).buffer };
+  };
+  const r = await P.empreinteParId('t', { id: 'A' }, { fetch: graph(200, contenu.length, morceaux) });
+  assert.deepEqual(r, { sha256: C.empreinte(contenu), taille: contenu.length, modifie: '2026-11-02T00:00:00Z' });
+  const sansFlux = await P.empreinteParId('t', { id: 'A' }, { fetch: graph(200, contenu.length) });
+  assert.equal(sansFlux.sha256, C.empreinte(contenu));
+  appels.length = 0;
+  await assert.rejects(P.empreinteParId('t', { id: 'A' }, { fetch: graph(200, C.TAILLE_MAX_EMPREINTE + 1) }), (e) => e.tropGros === true);
+  assert.equal(appels.length, 1, 'contenu jamais demandé au-delà du plafond');
+  await assert.rejects(P.empreinteParId('t', { id: 'A' }, { fetch: graph(404, 1) }), (e) => e.statut === 404);
+  await assert.rejects(P.empreinteParId('t', { id: 'A' }, { fetch: graph(403, 1) }), (e) => e.reconnect === true);
+  // le contrôle de nuit accepte l'empreinte déjà calculée : même pièce = vérifiée sans alerte
+  const reg = { A: { sha256: C.empreinte(contenu), taille: contenu.length, le: '2026-11-01', modifie: '2026-11-02T00:00:00Z' } };
+  const v = await C.verifierEchantillon({ aVerifier: [{ id: 'A' }], aPoser: [{ id: 'B' }] }, reg, { telecharger: async (f) => (f.id === 'A' ? r : { sha256: C.empreinte('b'), taille: 1 }) });
+  assert.deepEqual([v.ok, v.verifiees, v.posees, v.alterations.length, v.registre.B.sha256], [true, 1, 1, 0, C.empreinte('b')]);
 });
 
 // Réponse simulée (même forme que celle de Vercel) : statut et corps JSON

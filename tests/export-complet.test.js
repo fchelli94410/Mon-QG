@@ -205,7 +205,8 @@ test('CON2 : mémoire lue par clé croissante, total compté par la base compar�
   for (const plafond of [/plus de 500 pages, sauvegarde incomplète/, /plus de 8000 pages, export incomplet/, /lignes lues pour \$TOTAL dans la base \(\$\{FIN:-\?\} à la fin\), sauvegarde incomplète/, /lignes lues pour \$TOTAL dans la base \(\$\{FIN:-\?\} à la fin\), export incomplet/]) assert.match(y, plafond);
   assert.match(readFileSync(join(RACINE, 'api/home.js'), 'utf8'), /quoi'\) === 'export' \? await g\.pageExport\(u\.get\('table'\), u\.get\('apres'\)/);
   const m = readFileSync(join(RACINE, 'docs/MATRICE-EXIGENCES.md'), 'utf8').split('\n').find((l) => l.startsWith('| CON2 |'));
-  assert.match(m, /^\| CON2 \| [^|]+ \| partiel \|/, 'le robot n’a jamais tourné : partiel');
+  // 14/12 (D137) : export relu chaque nuit du 09 au 14/12 et export mensuel OneDrive vus en production : « fait »
+  assert.match(m, /^\| CON2 \| [^|]+ \| fait \|/, 'vu en production le 14/12 : fait');
 });
 
 test('CON2 : un export où un secret reste est refusé par la relecture ; le script s’arrête en code 1', () => {

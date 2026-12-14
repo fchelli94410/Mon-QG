@@ -46,8 +46,8 @@ Depuis le 09/12, chaque point suit aussi les 8 règles de méthode de D72 (sourc
 29. Chaque obligation de FCI et de Chelsy a sa date dans l'agenda (TVA, etc.). — État au 08/12 au soir : **Fait le 08/12** : vu en ligne (CA3 FCI du 4e trimestre 2026 au 15/01/2027 dans Ma journée). 14/12 (D113) : cette CA3 suit désormais la périodicité 2026 lue (trimestrielle), ferme ; T1 à T3 2027 « à confirmer » ; agenda FCI dans /compta.
 
 ## F. Garder et exporter (2)
-30. Garder chaque papier 10 ans, avec la preuve qu'il n'a pas changé.
-31. Pouvoir tout exporter (CSV, PDF) sans dépendre de Vercel, Supabase ou Notion. — État au 08/12 au soir : correctif de l'export de nuit coupé en 504 en ligne le 08/12 ; un passage complet réussi reste à voir.
+30. Garder chaque papier 10 ans, avec la preuve qu'il n'a pas changé. — État au 14/12 : en ligne ; nuit du 14/12 : 1 626 pièces, 1 305 empreintes, 0 altérée, 0 disparue ; toutes les pièces sans empreinte reçoivent la leur chaque nuit dans le temps permis (le reste la nuit d'après), celles de 15 à 60 Mo comprises, et leur nombre est compté (D137) ; fait quand le contrôle de nuit montre 0 pièce sans empreinte.
+31. Pouvoir tout exporter (CSV, PDF) sans dépendre de Vercel, Supabase ou Notion. — **Fait le 14/12** : export complet relu chaque nuit du 09 au 14/12 (run 49194554110 : « export relu : ok », archive chiffrée de 35,5 Mo gardée 90 jours) ; export mensuel CSV + PDF dans OneDrive « Exports Mon QG/2026-12 » (D137).
 
 ## G. Être sûr que ce qui est affiché est vrai (7)
 32. Chaque information affichée a sa source. — État au 08/12 au soir : en ligne et vu le 08/12 (LMNP 238 cases vérifiées, FCI 66).
