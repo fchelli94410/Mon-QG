@@ -296,7 +296,7 @@ test('M6 : tâches faites ou réponses prêtes illisibles = une ligne dans « À
   const m = manqueAccueil({ fait: null, reponses_pretes: null });
   assert.equal(m.length, 1); assert.equal(m[0].source, 'D3'); assert.match(m[0].texte, /Tâches faites et réponses prêtes : illisibles/);
   assert.match(texte(accueil(vue({ fait: null, faites_jour: null, manque: m }))), /À savoir \(1\)/);
-  assert.match(lire('api/_coeur/api.js'), /\.\.\.manqueAccueil\(accueil\)/);
+  assert.match(lire('api/_coeur/vueJour.js'), /\.\.\.manqueAccueil\(accueil\)/); // C118 : vue « jour » sortie de api.js
   assert.doesNotMatch(messageErreur({ message: 'boum', status: 500 }), /Pas de réseau/);
   assert.match(messageErreur({ message: 'boum', status: 500 }), /erreur 500/);
 });

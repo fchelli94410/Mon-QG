@@ -112,7 +112,7 @@ test('TAC8 : une seule règle, la même liste pour l’écran (vue jour) et pour
   assert.equal((regles.match(/export function trierListe/g) || []).length, 1);
   assert.match(regles, /const triees = trierListe\(lignes, aujourdhui\)/);
   assert.match(fs.readFileSync(new URL('../api/_coeur/claude.js', import.meta.url), 'utf8'), /maJournee\(\{ taches, relances \}, day\)/);
-  assert.match(fs.readFileSync(new URL('../api/_coeur/api.js', import.meta.url), 'utf8'), /const j = maJournee\(/);
+  assert.match(fs.readFileSync(new URL('../api/_coeur/vueJour.js', import.meta.url), 'utf8'), /const j = maJournee\(/); // C118 : vue « jour » sortie de api.js
   const outil = fs.readFileSync(new URL('../api/_outils_journee.js', import.meta.url), 'utf8');
   assert.match(outil, /liste_du_jour: j\.liste/, 'l’outil ma_journee donne la liste');
   assert.match(outil, /LIS D'ABORD liste_du_jour/, 'et dit à Claude de la lire en premier');
