@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PRENOM } from '../api/_config.js';
 import { maJournee } from '../api/_coeur/regles.js';
-import { accueil, texteJournee, momentParis, chiffre, prochainRdv, classesReglages, mettreEnFile, viderFile, squeletteAccueil, etatErreur, decalage, ligneTache, etiquetteCase, garderJour, dernierJour, oublierJour, luLeTexte } from '../public/accueil.js';
+import { accueil, questionDuJour, texteJournee, momentParis, chiffre, prochainRdv, classesReglages, mettreEnFile, viderFile, squeletteAccueil, etatErreur, decalage, ligneTache, etiquetteCase, garderJour, dernierJour, oublierJour, luLeTexte } from '../public/accueil.js';
 import { manqueAccueil } from '../api/_coeur/accueilVue.js';
 import { messageErreur } from '../public/jour.js';
 
@@ -95,10 +95,11 @@ test('ECR1, TAC8 : toutes les tâches du jour, dans l’ordre du serveur, puis �
   assert.match(texte(accueil(vue({ lignes: [], fait: 0, faites_jour: [] }))), /Rien à faire ici/, 'journée vide');
 });
 
-test('ECR10, ECR17, DON1, MES4 : question du jour (qui + question, Oui, Non, En savoir plus) ; « À savoir (n) » en bleu', () => {
+test('ECR10, ECR17, DON1, MES4 : question du jour rendue par questionDuJour ; C130 : jamais à l’écran de l’accueil ; « À savoir (n) » en bleu', () => {
   const html = accueil(vue({ manque: [{ source: 'D4', texte: 'Agenda pas lu' }], alertes_robots: ['Robot inventé arrêté'] }), { maintenant: APRES_MIDI });
-  assert.match(html, /data-q="q1"><p class="q-de">Société Exemple · «\u00a0Devis inventé\u00a0»<\/p><p class="q-texte">Le mail inventé est-il la réponse \?<\/p>/);
-  assert.match(html, /<div class="choix-un"><button class="btn-plein" data-choix="Oui">Oui<\/button><\/div><div class="choix-un"><button class="btn-texte" data-choix="Non">Non<\/button><\/div><\/div><button class="plus-info" data-ouvrir-q>En savoir plus/, 'sans « oui » / « non » fournis : rien sous les boutons');
+  const qh = questionDuJour(vue().questions[0]); assert.doesNotMatch(html, /data-q="q1"/, 'C130 : plus de question à l’écran (Claude y répond)');
+  assert.match(qh, /data-q="q1"><p class="q-de">Société Exemple · «\u00a0Devis inventé\u00a0»<\/p><p class="q-texte">Le mail inventé est-il la réponse \?<\/p>/);
+  assert.match(qh, /<div class="choix-un"><button class="btn-plein" data-choix="Oui">Oui<\/button><\/div><div class="choix-un"><button class="btn-texte" data-choix="Non">Non<\/button><\/div><\/div><button class="plus-info" data-ouvrir-q>En savoir plus/, 'sans « oui » / « non » fournis : rien sous les boutons');
   assert.match(html, /class="ligne-bleue[^"]*"[^>]*data-alertes>.*À savoir \(2\)/);
   assert.doesNotMatch(accueil(vue()), /À savoir/, 'sans alerte : pas de ligne');
   assert.doesNotMatch(accueil(vue({ questions: [] })), /Question du jour/);

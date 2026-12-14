@@ -280,7 +280,7 @@ test('S-E1 ECR17, DON1, MES4 : une ligne par info (même nombre que la ligne ble
   assert.match(html, /Agenda pas lu[\s\S]*Agenda Outlook[\s\S]*Robot des mails arrêté[\s\S]*Robots/);
   assert.match(html, /class="btn-large outlook-co">Reconnecter Outlook/);
   assert.match(html, /data-tout-vu>J’ai tout vu/);
-  assert.match(html, /J’ai tout vu[\s\S]*Question du jour[\s\S]*data-q="q1"[\s\S]*data-choix="Oui"/, 'la question finit la page, à un appui');
+  assert.match(html, /J’ai tout vu/); assert.doesNotMatch(html, /data-q="q1"/, 'C130 : plus de question dans « À savoir »');
   assert.doesNotMatch(aSavoir(jourAvec({ manque: [] })), /btn-large outlook-co/, 'pas d’agenda en panne : pas de bouton');
   assert.match(aSavoir({ manque: [], alertes_robots: [] }), /Rien à signaler/);
   assert.equal(infosDe(d).length, 2);
@@ -295,7 +295,7 @@ test('S-E2 MES4 : « J’ai tout vu » garde les textes du jour ; la ligne bleue
   assert.equal(alertesToutesVues(['Nouvelle alerte'], AUJ, stock), false, 'une nouvelle alerte remonte');
   assert.equal(alertesToutesVues(['Robot des mails arrêté'], ajouterJours(AUJ, 1), stock), false, 'le lendemain, tout remonte');
   const avant = accueil(d);
-  assert.ok(avant.indexOf('data-alertes') < avant.indexOf('Question du jour'), 'par défaut : avant la question');
+  assert.ok(avant.includes('data-alertes') && !avant.includes('Question du jour'), 'C130 : la ligne bleue reste ; plus de question à l’écran');
 });
 
 test('S-E3 SEC2 écran : aucun secret affiché par les 3 pages', () => {
