@@ -373,7 +373,7 @@
     const cases = [];
     if (nb(t.ok) != null) cases.push(`${t.ok} reçues`);
     if (nb(t.manque) != null) cases.push(`${t.manque} en manque`);
-    if (nb(t.a_verifier) != null) cases.push(`${t.a_verifier} à vérifier`);
+    if (nb(t.a_verifier) != null) cases.push(`${t.a_verifier} reçues à vérifier`);
     if (nb(t.a_venir) != null) cases.push(`${t.a_venir} à venir`);
     if (nb(t.introuvable) != null) cases.push(`${t.introuvable} introuvables (déjà tranchées)`);
     if (cases.length) h += `${ui.H('Cases du catalogue des papiers')}<div class="card pad"><div class="s">${cases.map(esc).join(' · ')}${d.calcule_le ? ` · au ${esc(ui.jm(d.calcule_le))}` : ''}</div><div class="s" style="margin-top:4px">Une case = un papier attendu pour un mois ou une année (catalogue de l’entité).</div></div>`;

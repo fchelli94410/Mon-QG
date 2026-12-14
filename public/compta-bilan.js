@@ -285,7 +285,7 @@
     let h = duoSociete(ui, p, an);
     if (cf) {
       const T = cf.total || {};
-      const fam = liste(T.familles).length ? pli('Dépenses par famille', `toutes les dépenses · <span class="cf-sig" style="color:${couleur(-T.sorties)}">${sortie(ui, T.sorties)}</span>`, `<div class="pad">${famillesSoc(ui, T.familles)}<div class="s" style="margin-top:6px">Familles = comptes du plan comptable général ; la somme redonne l’argent sorti des comptes.</div></div>`).replace('<details class="card cf-sec">', '<details class="card cf-sec" open>') : ''; // D116 (R-1, R-2) : ouvert d'office, « dépenses »
+      const fam = liste(T.familles).length ? pli('Dépenses par famille', `tout l’argent sorti · <span class="cf-sig" style="color:${couleur(-T.sorties)}">${sortie(ui, T.sorties)}</span>`, `<div class="pad">${famillesSoc(ui, T.familles)}<div class="s" style="margin-top:6px">Familles = comptes du plan comptable général ; la somme redonne l’argent sorti des comptes.</div></div>`).replace('<details class="card cf-sec">', '<details class="card cf-sec" open>') : ''; // D116 (R-1, R-2) : ouvert d'office ; « argent sorti » (relecture : comprend capital remboursé, TVA, avances, pas que des dépenses)
       // D115 (F5, R3) : les dépenses par famille juste sous les deux chiffres (décomposition directe), puis les comptes et le détail
       h += fam + comptesSociete(ui, cf) + ui.H('En détail', '') + comparaisonSoc(ui, p, cf) + moisSoc(ui, cf) + sourcesSoc(ui, p, cf);
     }

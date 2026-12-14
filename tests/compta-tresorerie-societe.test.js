@@ -146,7 +146,7 @@ test('F1 (6) : Résultats société : duo, liste par compte bancaire, En détail
   assert.doesNotMatch(V.FICHES['soc.reste'].quoi, /gagné ou dépensé/); assert.match(V.FICHES['soc.reste'].quoi, /entré moins l’argent sorti/);
   assert.match(h, /Comptes bancaires/); assert.match(h, /512001/); // D115 (R1, R6) : numéro gardé en petit sous le nom
   for (const t of ['En détail', 'Dépenses par famille', 'Comparé à 2025', 'Mois après mois', '<summary class="s">Sources</summary>']) assert.ok(h.includes(t), t);
-  assert.match(h, /<details class="card cf-sec" open><summary><span class="t">Dépenses par famille<\/span><span class="s">toutes les dépenses/, 'D116 (R-1, R-2) : ouvert, « dépenses »');
+  assert.match(h, /<details class="card cf-sec" open><summary><span class="t">Dépenses par famille<\/span><span class="s">tout l’argent sorti/, "D116 (R-1, R-2) : ouvert ; relecture : « argent sorti »");
   assert.doesNotMatch(h, /toutes les sorties/);
   assert.match(h, /Placements, non comptés/);
   assert.doesNotMatch(h, /appartement|Loyers encaissés|location meublée/i);

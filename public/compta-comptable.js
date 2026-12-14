@@ -468,8 +468,8 @@
     const L = R.liasse;
     // D116 (B-8) : même chiffre clé que l'année en cours (grand, rouge ou vert), lu dans la décision signée ; puis les lignes de la liasse
     const nb = typeof R.resultat === 'number' && isFinite(R.resultat);
-    let h = `<div class="card pad cf-compta"><div class="t">Résultat comptable ${ui.esc(R.an)}</div><div class="s">${nb ? (R.resultat < 0 ? 'perte de l’année' : 'bénéfice de l’année') : ''}${nb ? ' · ' : ''}arrêté par le cabinet</div>`
-      + `<div class="cf-gros" style="color:${nb ? (R.resultat < 0 ? '#B3442B' : '#2E9E62') : '#4B5563'}">${sg(R.resultat)}<span class="tagv" style="margin-left:8px;vertical-align:middle">arrêté</span></div></div>`
+    let h = `<div class="card pad cf-compta"><div class="t">Résultat comptable ${ui.esc(R.an)}</div><div class="s">${nb ? (R.resultat < 0 ? 'perte de l’année' : R.resultat > 0 ? 'bénéfice de l’année' : 'résultat nul') : ''}${nb ? ' · ' : ''}arrêté par le cabinet</div>`
+      + `<div class="cf-gros" style="color:${nb ? (R.resultat < 0 ? '#B3442B' : R.resultat > 0 ? '#2E9E62' : '#4B5563') : '#4B5563'}">${sg(R.resultat)}<span class="tagv" style="margin-left:8px;vertical-align:middle">arrêté</span></div></div>`
       + ui.H(`Résumé du bilan ${ui.esc(R.an)}`, '') + '<div class="card pad bc-resume">';
     if (L) h += '<div class="s" style="font-weight:600;margin:0 0 2px">Lu dans la liasse du cabinet</div>'
       + L.lignes.map((x) => ln(ui.esc(x.libelle), x.id === 'resultatFiscal' ? `<b>${sg(x.montant)}</b>` : x.id === 'deficitsAvant' || x.id === 'capitauxPropres' || x.id === 'impot' ? ui.eur(x.montant / 100) : sg(x.montant))).join('');

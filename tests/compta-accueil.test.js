@@ -40,8 +40,8 @@ test('Location meublée : carte de déclaration, à faire et chiffres lus', () =
   assert.match(h, /Justifier 90 lignes du relevé/);
   assert.match(h, /3 entrées d’argent/);
   assert.match(h, /14 papiers attendus/);
-  assert.match(h, /Classer 10 papiers/);
-  assert.match(h, /2 doublons possibles/);
+  assert.match(h, /Ranger 10 papiers reçus pas reconnus/);
+  assert.match(h, /2 papiers peut-être en double/);
   assert.match(h, /17 papiers sans fiche/);
   assert.match(h, /chiffres du 09\/12/);
   assert.match(h, /<b style="color:#2E9E62">232<\/b>/);
@@ -61,7 +61,7 @@ test('Résumé à listes de tableaux : ne plante pas, nombres justes', () => {
   assert.match(h, /Pas encore prêts/, 'état « contrôle impossible » lu sans bloquant');
   assert.match(h, /Ajouter 2 relevés manquants/);
   assert.match(h, /Justifier 1 ligne du relevé/);
-  assert.match(h, /Classer 1 papier</);
+  assert.match(h, /Ranger 1 papier reçu pas reconnu</);
   assert.ok(!/papiers attendus/.test(h));
 });
 test('d vide : pas d’exception, pas de carte, pas de chiffre inventé', () => {

@@ -206,16 +206,16 @@
       lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `Dire ${questions > 1 ? 'ce que sont' : 'ce qu’est'} ${pl(questions, 'entrée d’argent', 'entrées d’argent')}`, 'Lues sur les relevés', ' data-onglet="2"'));
     }
     const aClasser = nb(t.a_classer) != null ? nb(t.a_classer) : nb(d.a_classer);
-    if (aClasser) lignes.push(ui.row(C.bleu[0], C.bleu[1], 'box', `Classer ${pl(aClasser, 'papier', 'papiers')}`, 'Reçus, pas encore rangés', ' data-onglet="2"'));
+    if (aClasser) lignes.push(ui.row(C.bleu[0], C.bleu[1], 'box', `Ranger ${pl(aClasser, 'papier reçu pas reconnu', 'papiers reçus pas reconnus')}`, 'Reçus, pas encore rangés', ' data-onglet="2"'));
     const doublons = (Array.isArray(d.doublons) ? d.doublons : []).filter((x) => x && x.statut === 'doublon possible').length;
-    if (doublons) lignes.push(ui.row(C.violet[0], C.violet[1], 'doc', `Vérifier ${pl(doublons, 'doublon possible', 'doublons possibles')}`, 'Même fournisseur, date et montant', ' data-onglet="2"'));
+    if (doublons) lignes.push(ui.row(C.violet[0], C.violet[1], 'doc', `Vérifier ${pl(doublons, 'papier peut-être en double', 'papiers peut-être en double')}`, 'Même fournisseur, date et montant', ' data-onglet="2"'));
     const sansFiche = nb(d.fiches_pieces && d.fiches_pieces.sans_fiche);
     if (sansFiche) lignes.push(ui.row(C.gris[0], C.gris[1], 'tag', `${pl(sansFiche, 'papier sans fiche', 'papiers sans fiche')}`, 'À lire par l’appli', ' data-onglet="2"'));
     const afaire = ui.H('À faire') + (lignes.length ? `<div class="card">${lignes.join('')}</div>` : '<div class="card pad"><div class="s">Aucune tâche trouvée dans l’état reçu : à vérifier.</div></div>');
 
     // En chiffres : compteurs de total, tels quels.
     const le = d.calcule_le || (d.controle && d.controle.le) || (b.generique && b.generique.maj) || '';
-    const st = [[t.ok, 'reçus', C.vert[1]], [t.manque, 'attendus', C.rouge[1]], [t.a_verifier, 'à vérifier', C.ambre[1]], [t.a_classer, 'à classer', C.bleu[1]], [t.a_venir, 'à venir', C.gris[1]]]
+    const st = [[t.ok, 'reçus', C.vert[1]], [t.manque, 'attendus', C.rouge[1]], [t.a_verifier, 'reçus à vérifier', C.ambre[1]], [t.a_classer, 'reçus pas reconnus', C.bleu[1]], [t.a_venir, 'à venir', C.gris[1]]]
       .filter(([n]) => typeof n === 'number');
     const chiffres = st.length ? ui.H('En chiffres', le ? `chiffres du ${ui.esc(ui.jm(le))}` : '') + ui.stat(st) : '';
 
