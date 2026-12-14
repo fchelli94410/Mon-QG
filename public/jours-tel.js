@@ -1,13 +1,15 @@
-// Mon QG — C123 (14/12, audit du téléphone : docs/AUDIT-ECRANS-TELEPHONE-2026-12-14.md, P1, P2, C1 ; ECR22, ECR23, ECR24,
-// ECR28, ECR31 à ECR33) : sur l'iPhone, une page par jour (aujourd'hui à J+7), glissée au doigt, avec les points en bas.
-// Mêmes cartes et mêmes nombres que les 8 jours de l'ordinateur : la vue « huit » du cœur (api/_coeur/huitJours.js, aucune route
-// nouvelle). Ordre fixe de chaque page : rendez-vous, en retard, à faire, faites repliées ; « + Ajouter une action » pleine largeur ;
-// le coach après les boutons. Aujourd'hui seulement : « Encore N à faire, dont M en retard » et ses pastilles (C1), À savoir, la
-// question du jour. Gestes (P2) : le rond coche (« Annuler », la carte reste : ECR24) ; toucher la carte ouvre sa fiche ; rester
-// appuyé puis glisser change l'ordre dans le jour ; pendant ce glisser, tenir la carte au bord de l'écran = jour d'avant ou d'après.
-// Aucun balayage de côté sur une carte (il change de jour). Écritures : actions du cœur (faite, annuler, relance_reponse, glisser),
-// puis Notion par api/_cascade.js côté serveur. Rendu pur (tests sans navigateur) : pageJours, carteTel, sousLigneTel.
-import { esc, ic, etoile, questionDuJour, alertesDe, luLeTexte, etatErreur } from './accueil.js?v=15';
+// Mon QG — C124 (14/12) : sur l'iPhone, la page des jours comme le tableau Trello de Franck (« là c'est exactement comme cela et il
+// faut qu'on puisse déplacer les cartes d'un jour à l'autre ») ; remplace la présentation C123 (groupes Rendez-vous / En retard /
+// À faire). Chaque jour (aujourd'hui à J+7) = un panneau gris clair arrondi, les voisins dépassent de quelques pixels ; en-tête
+// « vendredi 17 » à gauche, nombre de cartes et « ··· » à droite ; cartes blanches (rond, titre 20 px en entier, petite étiquette :
+// heure d'un rendez-vous, retard, relance) ; « + Ajouter une carte » en bas ; les points sous le panneau ; défilement page par page.
+// Mêmes cartes et même ordre que les 8 jours de l'ordinateur : la vue « huit » du cœur (api/_coeur/huitJours.js, aucune route).
+// Gestes : le rond coche (« Annuler », la carte reste : ECR24) ; toucher la carte ouvre sa fiche (Demain, Déplacer à… : plan B,
+// WCAG 2.5.7) ; appui long 300 ms = la carte se soulève et suit le doigt : posée plus haut ou plus bas = nouvel ordre ; amenée au
+// bord gauche ou droit = le jour d'avant ou d'après s'affiche et elle s'y pose où l'on lâche. Écritures : actions du cœur (faite,
+// annuler, relance_reponse, glisser { id, jour, ids }), puis Notion par api/_cascade.js côté serveur.
+// Rendu pur (tests sans navigateur) : pageJours, pageJour, carteTel, sousLigneTel.
+import { esc, ic, questionDuJour, alertesDe, luLeTexte, etatErreur } from './accueil.js?v=15';
 import { ouvrirFiche } from './fiche.js?v=8';
 import { ouvrirAjouter } from './ajouter.js?v=6';
 import { ouvrirQuestion } from './question.js?v=5';
@@ -18,12 +20,11 @@ const maj = (t) => String(t || '').charAt(0).toUpperCase() + String(t || '').sli
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const dateTexte = (j) => { const d = new Date(j + 'T12:00:00Z'); return `${JOURS[d.getUTCDay()]} ${d.getUTCDate()} ${MOIS[d.getUTCMonth()]}`; };
-const CHEV_G = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
-const CHEV_D = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+const jourCourt = (j) => { const d = new Date(j + 'T12:00:00Z'); return `${JOURS[d.getUTCDay()]} ${d.getUTCDate()}`; }; // « vendredi 17 », comme Trello
 export const CLE_JOURS = 'qg_tel_huit'; // la dernière vue lue, pour l'ouverture hors ligne (3 jours au plus)
-export const TENIR_MS = 450, BORD_MS = 600, BORD_PX = 36;
+export const TENIR_MS = 300, BORD_MS = 500, BORD_PX = 40;
 
-/** « Aujourd’hui », « Demain », « Mercredi 16 » et la petite ligne au-dessus (date, ou « dans 3 jours »). */
+/** « Aujourd’hui », « Demain », « Mercredi 16 » (retour de la fiche) et la petite ligne (date, ou « dans 3 jours »). */
 export function nomsJour(j, i) {
   const grand = i === 0 ? 'Aujourd’hui' : i === 1 ? 'Demain' : maj(j.nom);
   const petit = i <= 1 ? dateTexte(j.date) : i < 7 ? `dans ${i} jours` : 'dans une semaine';
@@ -31,30 +32,33 @@ export function nomsJour(j, i) {
 }
 
 const SORTE = { relance: ['Relance', 'rel'], echeance: ['Échéance', 'ech'], mail: ['Réponse prête', 'mail'] };
-/** La sous-ligne d'une carte (A1) : le retard d'abord, puis le mot du genre, puis le détail ; rien de coupé. */
+/** Les étiquettes d'une carte : le retard d'abord (couleur douce), puis le genre, puis le détail ; rien de coupé. */
 export function sousLigneTel(c) {
   const b = [];
-  if (c.retard > 0 && !c.faite) b.push(`<span class="r">En retard de ${c.retard} ${pl(c.retard, 'jour')}</span>`);
-  if (SORTE[c.genre]) b.push(`<span class="mot ${SORTE[c.genre][1]}">${SORTE[c.genre][0]}</span>`);
+  if (c.retard > 0 && !c.faite) b.push(`<span class="jt-et r">En retard de ${c.retard} ${pl(c.retard, 'jour')}</span>`);
+  if (SORTE[c.genre]) b.push(`<span class="jt-et ${SORTE[c.genre][1]}">${SORTE[c.genre][0]}</span>`);
   const d = c.retard > 0 || c.genre === 'mail' || c.detail === 'Date limite' ? '' : String(c.detail || '');
-  if (d) b.push(esc(d));
-  return b.join(' · ');
+  if (d) b.push(`<span class="jt-det">${esc(d)}</span>`);
+  return b.join(' ');
 }
 
-/** Une carte (tâche, relance, échéance, réponse prête) : rond de 44 px, titre 19 px en entier, sous-ligne 16 px. */
+const heureRdv = (c) => { if (!c.heure) return 'Journée'; const t = /^(\d{1,2} h(?: \d{2})?) · /.exec(String(c.titre || '')); if (t) return t[1]; const x = /(?:T|^)(\d{1,2}):(\d{2})/.exec(String(c.heure)); return x ? `${Number(x[1])} h${x[2] !== '00' ? ' ' + x[2] : ''}` : ''; }; // l'heure écrite par le serveur dans le titre fait foi
+const titreRdv = (c) => String(c.titre || '').replace(/^\d{1,2} h( \d{2})? · /, '');
+
+/** Une carte : tâche, relance, échéance, réponse prête (rond de 44 px) ou rendez-vous (heure en étiquette, ouvre Calendrier). */
 export function carteTel(c, jour) {
+  if (c.genre === 'rdv') {
+    return `<li class="jt-carte g-rdv" data-sorte="rdv"><span class="jt-rond jt-cal" aria-hidden="true">${ic('agenda')}</span>`
+      + `<button class="corps" data-rdv${c.calendrier ? ` data-cal="${esc(c.calendrier)}"` : ''} aria-label="${esc(`Rendez-vous : ${titreRdv(c)}, ${heureRdv(c)}. Ouvrir dans Calendrier`)}"><span class="t">${esc(titreRdv(c))}</span><span class="d"><span class="jt-et h">${esc(heureRdv(c))}</span>${c.detail ? ` <span class="jt-det">${esc(c.detail)}</span>` : ''}</span></button></li>`;
+  }
   const s = sousLigneTel(c);
   const etiquette = c.faite ? `Faite : ${c.titre}. Remettre à faire` : c.genre === 'relance' ? `Reçu : ${c.titre}` : c.genre === 'echeance' ? `Régler l’échéance : ${c.titre}` : `Cocher : ${c.titre}`;
-  return `<li class="jt-carte ligne g-${esc(c.genre)}${c.faite ? ' faite' : ''}${c.retard > 0 && !c.faite ? ' retard' : ''}" data-id="${esc(c.id)}" data-genre="${esc(c.genre === 'mail' ? 'tache' : c.genre)}" data-sorte="${esc(c.genre)}" data-jour="${esc(jour)}" data-glisse="${c.glissable ? '1' : '0'}"${c.mail ? ` data-mail="${esc(c.mail)}"` : ''}>`
+  return `<li class="jt-carte g-${esc(c.genre)}${c.faite ? ' faite deja' : ''}${c.retard > 0 && !c.faite ? ' retard' : ''}" data-id="${esc(c.id)}" data-genre="${esc(c.genre === 'mail' ? 'tache' : c.genre)}" data-sorte="${esc(c.genre)}" data-jour="${esc(jour)}" data-glisse="${c.glissable ? '1' : '0'}"${c.mail ? ` data-mail="${esc(c.mail)}"` : ''}>`
     + `<button class="jt-rond" data-cocher aria-label="${esc(etiquette)}" aria-pressed="${c.faite ? 'true' : 'false'}"><i aria-hidden="true"></i></button>`
     + `<span class="corps" role="button" tabindex="0"><span class="t">${c.priorite === 'haute' && !c.faite ? '<span class="prio" aria-label="Priorité haute">●</span> ' : ''}${esc(c.titre)}</span>${s ? `<span class="d">${s}</span>` : ''}</span></li>`;
 }
-const heureRdv = (c) => { if (!c.heure) return 'Journée'; const t = /^(\d{1,2} h(?: \d{2})?) · /.exec(String(c.titre || '')); if (t) return t[1]; const x = /(?:T|^)(\d{1,2}):(\d{2})/.exec(String(c.heure)); return x ? `${Number(x[1])} h${x[2] !== '00' ? ' ' + x[2] : ''}` : ''; }; // l'heure écrite par le serveur dans le titre fait foi
-const titreRdv = (c) => String(c.titre || '').replace(/^\d{1,2} h( \d{2})? · /, '');
-const ligneRdv = (c) => `<li class="jt-rdv"><button data-rdv${c.calendrier ? ` data-cal="${esc(c.calendrier)}"` : ''} aria-label="${esc(`Rendez-vous : ${titreRdv(c)}, ${heureRdv(c)}. Ouvrir dans Calendrier`)}"><span class="h">${esc(heureRdv(c))}</span><span><span class="t">${esc(titreRdv(c))}</span>${c.detail ? `<span class="d">${esc(c.detail)}</span>` : ''}</span></button></li>`;
-const groupe = (cls, titre, n, corps) => `<div class="jt-groupe jt-g-${cls}"><h3>${esc(titre)} <span class="n">${n}</span></h3><ul class="jt-liste" aria-label="${esc(titre)}">${corps}</ul></div>`;
 
-/** Le coach (une phrase, après les boutons) : par quoi commencer, d'après les cartes du jour ; rien d'inventé. */
+/** Une phrase de coach (gardée pour la voix et les tests ; la page de C124 ne l'affiche plus : pas sur le modèle de Franck). */
 export function phraseCoach(cartes) {
   const ouvertes = cartes.filter((c) => c.genre !== 'rdv' && !c.faite);
   if (!cartes.some((c) => c.genre !== 'rdv')) return 'Rien de prévu aujourd’hui : profite, ou ajoute une action.';
@@ -64,40 +68,34 @@ export function phraseCoach(cartes) {
   return ouvertes.length === 1 ? `Plus qu’une : « ${ouvertes[0].titre} ».` : `Commence par « ${ouvertes[0].titre} », puis les ${ouvertes.length - 1} autres.`;
 }
 
-/** La carte du jour (C1, ECR8 en plus sobre) : « Encore N à faire, dont M en retard » et les pastilles qui s'ouvrent. */
-function resumeJour(d, j) {
-  const reste = j.cochables - j.faites, r = (d.resume && d.resume.retard_jour) || 0, t = d.tuiles || {};
-  const phrase = !j.cochables ? 'Rien à faire aujourd’hui.' : reste <= 0 ? `Tout est fait (${j.cochables}).` : `<b>Encore ${reste} à faire</b>${r ? `, dont ${r} en retard` : ''}.`;
-  const p = [r ? `<button class="jt-pastille retard" data-vers-retard>${r} en retard</button>` : '',
-    t.attends > 0 ? `<button class="jt-pastille" data-attends>${t.attends} j’attends</button>` : '',
-    t.reponses > 0 ? `<button class="jt-pastille" data-reponses>${t.reponses} ${pl(t.reponses, 'réponse')} ${t.reponses > 1 ? 'prêtes' : 'prête'}</button>` : ''].join('');
-  return `<div class="jt-resume${reste <= 0 && j.cochables ? ' fini' : ''}"><p>${phrase}</p>${p ? `<div class="jt-pastilles">${p}</div>` : ''}</div>`;
+/** La ligne courte sous l'en-tête (relecture C124, M3 : un seul nombre, celui des cartes, est dans l'en-tête) :
+ * « Aujourd’hui · 2 en retard » ou « Aujourd’hui », « Demain », « Dans 3 jours ». */
+const sousAuj = (r) => (r ? `Aujourd’hui · ${r} en retard` : 'Aujourd’hui');
+function ligneSous(j, i) {
+  if (i === 1) return 'Demain';
+  if (i > 1) return i < 7 ? `Dans ${i} jours` : 'Dans une semaine';
+  return sousAuj((j.cartes || []).filter((c) => c.genre !== 'rdv' && c.retard > 0 && !c.faite).length);
 }
 
-/** Une page (un jour). */
+/** Un panneau (un jour). */
 export function pageJour(d, j, i) {
   const n = nomsJour(j, i), cartes = j.cartes || [];
-  const rdv = cartes.filter((c) => c.genre === 'rdv'), autres = cartes.filter((c) => c.genre !== 'rdv');
-  const retard = autres.filter((c) => c.retard > 0 && !c.faite), afaire = autres.filter((c) => !(c.retard > 0) && !c.faite), faites = autres.filter((c) => c.faite);
+  const ouvertes = cartes.filter((c) => !c.faite).length, faites = cartes.filter((c) => c.faite && c.genre !== 'rdv').length;
   const alertes = i === 0 ? alertesDe(d) : [];
-  let h = `<section class="jt-jour${i === 0 ? ' auj' : ''}" data-date="${esc(j.date)}" data-i="${i}" aria-label="${esc(n.long)}">`
-    + `<header class="jt-tete"><button class="jt-fleche" data-aller="${i - 1}" aria-label="Jour d’avant"${i === 0 ? ' disabled' : ''}>${CHEV_G}</button>`
-    + `<div class="jt-quand"><p class="jt-petit">${esc(n.petit)}</p><h2>${i === 0 ? etoile() : ''}<span>${esc(n.grand)}</span></h2></div>`
-    + `<button class="jt-fleche" data-aller="${i + 1}" aria-label="Jour d’après"${i === 7 ? ' disabled' : ''}>${CHEV_D}</button></header>`;
-  if (j.cochables) h += `<div class="jt-avance"><span>${j.faites} fait${j.faites > 1 ? 's' : ''} sur ${j.cochables}</span><span class="jt-barre" aria-hidden="true"><i style="width:${Math.round(100 * j.faites / j.cochables)}%"></i></span></div>`;
-  if (i === 0) h += resumeJour(d, j) + (alertes.length ? `<button class="jt-asavoir" data-alertes>${ic('alerte')}<span>À savoir (${alertes.length})</span></button>` : '');
-  if (rdv.length) h += groupe('rdv', 'Rendez-vous', rdv.length, rdv.map(ligneRdv).join(''));
-  if (retard.length) h += groupe('retard', 'En retard', retard.length, retard.map((c) => carteTel(c, j.date)).join(''));
-  if (afaire.length) h += groupe('afaire', i === 0 ? 'À faire aujourd’hui' : 'À faire', afaire.length, afaire.map((c) => carteTel(c, j.date)).join(''));
-  if (!autres.length && !rdv.length) h += '<p class="jt-vide">Rien de prévu ce jour-là.</p>';
-  if (faites.length) h += `<button class="jt-faites" data-faites aria-expanded="false">✓ ${faites.length} déjà ${faites.length > 1 ? 'faites' : 'faite'} · voir</button><ul class="jt-liste jt-faites-liste" aria-label="Faites" hidden>${faites.map((c) => carteTel(c, j.date)).join('')}</ul>`;
-  if (i === 0 && (d.questions || [])[0]) h += `<div class="jt-question">${questionDuJour(d.questions[0])}</div>`;
-  h += `<button class="jt-ajout" data-ajout>${ic('plus')}<span>Ajouter une action${i === 0 ? '' : ' ce jour-là'}</span></button>`;
-  if (i === 0) h += `<p class="jt-coach">${esc(phraseCoach(cartes))}</p>`;
-  return h + '</section>';
+  const menu = (faites ? `<button role="menuitem" data-faites>Voir les ${faites} ${faites > 1 ? 'faites' : 'faite'}</button>` : '')
+    + `<button role="menuitem" data-ajout>Ajouter une carte</button>${i > 0 ? '<button role="menuitem" data-aller="0">Revenir à aujourd’hui</button>' : ''}<button role="menuitem" data-actualiser-jours>Actualiser</button>`;
+  return `<section class="jt-jour${i === 0 ? ' auj' : ''}" data-date="${esc(j.date)}" data-i="${i}" data-nom="${esc(n.grand)}" aria-label="${esc(n.long)}">`
+    + `<header class="jt-tete"><h2>${esc(jourCourt(j.date))}</h2><span class="jt-nb" aria-label="${esc(`${ouvertes} ${pl(ouvertes, 'carte')}`)}">${ouvertes}</span>`
+    + `<button class="jt-menu-b" data-menu aria-label="Plus d’options pour ce jour" aria-expanded="false" aria-haspopup="menu">${ic('points')}</button><div class="jt-menu" role="menu" hidden>${menu}</div></header>`
+    + `<p class="jt-sous">${esc(ligneSous(j, i))}</p>`
+    + `<ul class="jt-liste" aria-label="${esc(`Cartes de ${n.long}`)}">${cartes.map((c) => carteTel(c, j.date)).join('')}</ul><button class="jt-encore" data-encore hidden></button>`
+    + (cartes.some((c) => !c.faite) ? '' : '<p class="jt-vide">Rien de prévu ce jour-là.</p>')
+    + (alertes.length ? `<button class="jt-asavoir" data-alertes>${ic('alerte')}<span>À savoir (${alertes.length})</span></button>` : '')
+    + (i === 0 && (d.questions || [])[0] ? `<div class="jt-question">${questionDuJour(d.questions[0])}</div>` : '')
+    + '<button class="jt-ajout" data-ajout>+ Ajouter une carte</button>' + (i === 0 ? `<p class="jt-coach">${esc(phraseCoach(cartes))}</p>` : '') + '</section>'; // relecture C124 (M2) : le coach, une ligne discrète, aujourd'hui seulement
 }
 
-/** Les 8 pages, les points (ECR32) et la bande « Hors ligne ». */
+/** Les 8 panneaux, les points (ECR32) et la bande « Hors ligne ». */
 export function pageJours(d, { page = 0, luLe = null } = {}) {
   const jours = (d && d.jours) || [];
   const manque = ((d && d.manque) || []).filter((m) => m && m.source === 'D4').map((m) => `<p class="jt-manque">${esc(m.texte || m)}</p>`).join(''); // agenda pas lu : dit en clair (DON1)
@@ -107,8 +105,8 @@ export function pageJours(d, { page = 0, luLe = null } = {}) {
     + `<nav class="jt-points" aria-label="Choisir un jour">${jours.map((j, i) => `<button data-aller="${i}" aria-label="${esc(nomsJour(j, i).long)}"${i === page ? ' aria-current="true"' : ''}><i></i></button>`).join('')}</nav>`
     + '<div class="annonce" role="status" aria-live="polite"></div></div>';
 }
-export const squeletteJours = () => '<div class="a4 jt charge" aria-busy="true" aria-label="Chargement"><div class="jt-jours"><section class="jt-jour"><header class="jt-tete"><span></span><div class="jt-quand"><span class="sq" style="width:150px;height:19px"></span><h2><span class="sq" style="width:200px;height:34px"></span></h2></div></header>'
-  + `<div class="jt-groupe"><ul class="jt-liste">${[210, 170, 230].map((w) => `<li class="jt-carte"><span class="jt-rond"><i></i></span><span class="corps"><span class="sq" style="width:${w}px;height:22px"></span></span></li>`).join('')}</ul></div></section></div></div>`;
+export const squeletteJours = () => '<div class="a4 jt charge" aria-busy="true" aria-label="Chargement"><div class="jt-jours"><section class="jt-jour"><header class="jt-tete"><h2><span class="sq" style="width:170px;height:28px"></span></h2></header>'
+  + `<ul class="jt-liste">${[210, 170, 230].map((w) => `<li class="jt-carte"><span class="jt-rond"><i></i></span><span class="corps"><span class="sq" style="width:${w}px;height:22px"></span></span></li>`).join('')}</ul></section></div></div>`;
 
 // ---------- Navigateur ----------
 let o = null, donnees = null, page = 0, lectures = 0;
@@ -136,7 +134,7 @@ export function brancherTel(outils) {
 const garder = (d) => { try { localStorage.setItem(CLE_JOURS, JSON.stringify({ lu: new Date().toISOString(), d })); } catch { /* plein */ } };
 function gardee() { try { const v = JSON.parse(localStorage.getItem(CLE_JOURS) || 'null'); return v && v.d && Date.now() - Date.parse(v.lu) < 3 * 864e5 ? v : null; } catch { return null; } }
 const affichee = () => !!$('#contenu .a4.jt:not(.charge) .jt-jours');
-const occupe = () => !!document.querySelector('.jt-carte.levee, #contenu :is(input, textarea):focus, .fiche4.page') || (document.querySelector('#feuille') && !document.querySelector('#feuille').hidden);
+const occupe = () => !!document.querySelector('.jt-carte.trou, #contenu :is(input, textarea):focus, .fiche4.page') || (document.querySelector('#feuille') && !document.querySelector('#feuille').hidden);
 
 /** Appelé par charger() de jour.js (vue « jour », téléphone) : lit la vue « huit », dessine les 8 pages. */
 export async function chargerJours(outils, { garderPage = true } = {}) {
@@ -163,19 +161,24 @@ function dessiner(d, luLe = null, garderPage = true) {
   donnees = d;
   if (o.etat) o.etat.donnees = { ...(o.etat.donnees || {}), aujourdhui: d.aujourdhui, questions: d.questions, questions_en_attente: d.questions_en_attente, manque: d.manque, alertes_robots: d.alertes_robots, lignes: [] };
   const vieux = $('#jt-jours'), x = vieux ? vieux.scrollLeft : 0;
-  const hauts = vieux ? [...vieux.querySelectorAll('.jt-jour')].map((s) => s.scrollTop) : [];
+  const hauts = vieux ? [...vieux.querySelectorAll('.jt-liste')].map((s) => s.scrollTop) : [];
   if (!garderPage) page = 0;
   $('#contenu').innerHTML = pageJours(d, { page, luLe });
   $('#titre').textContent = 'Aujourd’hui';
   const p = $('#jt-jours');
-  p.querySelectorAll('.jt-jour').forEach((s, i) => { if (hauts[i]) s.scrollTop = hauts[i]; });
-  p.scrollLeft = vieux && garderPage ? x : page * p.clientWidth;
+  p.querySelectorAll('.jt-liste').forEach((s, i) => { if (hauts[i]) s.scrollTop = hauts[i]; s.addEventListener('scroll', () => majSuite(s), { passive: true }); majSuite(s); });
+  badgeAttends((d.tuiles || {}).attends);
+  p.scrollLeft = vieux && garderPage ? x : xDe(p, panneaux(p)[page] || panneaux(p)[0]);
   p.addEventListener('scroll', suivre, { passive: true });
   brancher($('#contenu .a4.jt'));
 }
+// C124 : chaque panneau est un peu moins large que l'écran (les voisins dépassent) : la position d'un jour = son panneau centré
+const panneaux = (p) => [...p.querySelectorAll('.jt-jour')];
+const xDe = (p, s) => (s ? Math.max(0, s.offsetLeft - (p.clientWidth - s.offsetWidth) / 2) : 0);
+const pageVue = (p) => { let k = 0, e = Infinity; panneaux(p).forEach((s, i) => { const x = Math.abs(xDe(p, s) - p.scrollLeft); if (x < e) { e = x; k = i; } }); return k; };
 function suivre() {
   const p = $('#jt-jours'); if (!p || !p.clientWidth) return;
-  const i = Math.round(p.scrollLeft / p.clientWidth);
+  const i = pageVue(p);
   if (i === page) return;
   page = i;
   document.querySelectorAll('.jt-points button').forEach((b, k) => b.setAttribute('aria-current', String(k === i)));
@@ -185,19 +188,38 @@ function suivre() {
 const doucement = () => (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) || document.documentElement.classList.contains('reduit') ? 'auto' : 'smooth';
 export function allerA(i) {
   const p = $('#jt-jours'); if (!p) return;
-  i = Math.max(0, Math.min(p.querySelectorAll('.jt-jour').length - 1, i));
-  p.scrollTo({ left: i * p.clientWidth, behavior: doucement() });
+  const l = panneaux(p); i = Math.max(0, Math.min(l.length - 1, i));
+  p.scrollTo({ left: xDe(p, l[i]), behavior: doucement() });
+  return i;
 }
 const recharger = () => (o && o.etat.vue === 'jour' ? chargerJours(o) : o && o.charger());
 
-// les nombres du jour suivent les gestes sans relire (« 1 fait sur 6 », la barre, « Encore N à faire »)
+// les nombres du panneau suivent les gestes sans relire (le nombre de cartes, « encore N à faire »)
+/** Relecture C124 (M1) : une colonne plus longue que le panneau défile dedans (comme Trello) ; fondu en bas et « ↓ N autres ». */
+export function majSuite(l) {
+  if (!l) return;
+  const bas = l.getBoundingClientRect().bottom, n = [...l.children].filter((c) => c.offsetParent && c.getBoundingClientRect().bottom > bas + 2).length;
+  l.classList.toggle('suite', n > 0);
+  const b = l.nextElementSibling; if (!b || !b.matches('.jt-encore')) return;
+  b.hidden = !n; b.textContent = n ? `↓ ${n} ${n > 1 ? 'autres' : 'autre'}` : '';
+}
+/** Relecture C124 (M2) : le nombre d'attentes en petit badge doux sur l'onglet J'attends (téléphone seulement). */
+function badgeAttends(n) {
+  const b = document.querySelector('#onglets [data-vue="attends"]'); if (!b) return;
+  let x = b.querySelector('.tel-badge');
+  if (n > 0) { if (!x) { x = document.createElement('b'); x.className = 'tel-badge'; x.setAttribute('aria-hidden', 'true'); b.appendChild(x); } x.textContent = String(n); b.setAttribute('aria-label', `J’attends, ${n}`); }
+  else { if (x) x.remove(); b.removeAttribute('aria-label'); }
+}
+if (typeof window !== 'undefined') window.addEventListener('resize', () => document.querySelectorAll('.jt-liste').forEach(majSuite));
 function majNombres(s) {
   if (!s) return;
-  const c = s.querySelectorAll('.jt-carte[data-id]'), f = s.querySelectorAll('.jt-carte.faite[data-id]');
-  const a = s.querySelector('.jt-avance span'); if (a) a.textContent = `${f.length} fait${f.length > 1 ? 's' : ''} sur ${c.length}`;
-  const b = s.querySelector('.jt-barre i'); if (b) b.style.width = `${c.length ? Math.round(100 * f.length / c.length) : 0}%`;
-  const r = s.querySelector('.jt-resume p b'); if (r) r.textContent = `Encore ${c.length - f.length} à faire`;
-  return c.length - f.length;
+  s.querySelectorAll('.jt-liste').forEach(majSuite);
+  const c = s.querySelectorAll('.jt-carte[data-id]'), f = s.querySelectorAll('.jt-carte.faite[data-id]'), reste = c.length - f.length;
+  const ouvertes = s.querySelectorAll('.jt-liste > .jt-carte:not(.faite)').length, nb = s.querySelector('.jt-nb');
+  if (nb) { nb.textContent = String(ouvertes); nb.setAttribute('aria-label', `${ouvertes} ${pl(ouvertes, 'carte')}`); }
+  const r = s.querySelectorAll('.jt-carte.retard:not(.faite)').length, sous = s.querySelector('.jt-sous');
+  if (sous && s.classList.contains('auj')) sous.textContent = sousAuj(r);
+  return reste;
 }
 function basculer(li, faite) {
   li.classList.toggle('faite', faite);
@@ -238,7 +260,7 @@ export async function cocher(li) {
 
 /** Toucher une carte : sa fiche (tâche : la fiche pleine page, F2 ; relance, échéance : leur fiche d'attente). */
 function ouvrir(li) {
-  const s = li.closest('.jt-jour'), nom = s ? (s.querySelector('.jt-quand h2 span') || {}).textContent : '';
+  const s = li.closest('.jt-jour'), nom = s ? s.dataset.nom : '';
   if (li.dataset.genre === 'tache') ouvrirFiche(li, { ...o, cocherTel: () => cocher(li), retourNom: nom || 'Aujourd’hui' });
   else o.ouvrirAttente(li);
 }
@@ -248,15 +270,17 @@ function brancher(racine) {
   racine.addEventListener('click', (e) => {
     const t = /** @type {HTMLElement} */ (e.target);
     if (racine.dataset.vientDeGlisser) { e.preventDefault(); return; }
+    const m = t.closest('[data-menu]'), ouvert = racine.querySelector('.jt-menu:not([hidden])');
+    if (ouvert && (!m || ouvert.previousElementSibling !== m)) { ouvert.hidden = true; ouvert.previousElementSibling.setAttribute('aria-expanded', 'false'); }
+    if (m) { const x = m.nextElementSibling; x.hidden = !x.hidden; m.setAttribute('aria-expanded', String(!x.hidden)); if (!x.hidden) x.querySelector('button')?.focus(); return; }
+    if (t.closest('[data-actualiser-jours]')) { recharger(); return; }
     const al = t.closest('[data-aller]'); if (al) { allerA(Number(al.dataset.aller)); return; }
     if (t.closest('[data-cocher]')) { cocher(t.closest('.jt-carte')); return; }
     const rdv = t.closest('[data-rdv]'); if (rdv) { const l = appareil(uaNavigateur()) === 'iphone' ? lienExterne({ calendrier: rdv.dataset.cal || null }) : null; if (l) location.href = l.href; else { window.scrollTo(0, 0); o.charger('rdv'); } return; } // ECR34 : iPhone = Calendrier tout de suite ; ailleurs la page Agenda
     if (t.closest('[data-ajout]')) { const s = t.closest('.jt-jour'); ouvrirAjouter(o, { jour: s && s.dataset.i !== '0' ? s.dataset.date : null }); return; }
-    if (t.closest('[data-attends]')) { o.charger('attends'); return; }
-    if (t.closest('[data-reponses]')) { o.charger('reponses'); return; }
     if (t.closest('[data-alertes]')) { o.etat.asavoirDe = { source: 'huit', extra: '' }; o.charger('asavoir'); return; }
-    if (t.closest('[data-vers-retard]')) { const g = racine.querySelector('.jt-jour.auj .jt-groupe.jt-g-retard'); if (g) g.scrollIntoView({ behavior: doucement(), block: 'start' }); return; }
-    const fx = t.closest('[data-faites]'); if (fx) { const l = fx.nextElementSibling, vu = l.hidden; l.hidden = !vu; fx.setAttribute('aria-expanded', String(vu)); return; }
+    const en = t.closest('[data-encore]'); if (en) { const l = en.previousElementSibling; l.scrollBy({ top: l.clientHeight * 0.8, behavior: doucement() }); return; }
+    const fx = t.closest('[data-faites]'); if (fx) { const s = fx.closest('.jt-jour'), vu = s.classList.toggle('voir-faites'), n = s.querySelectorAll('.jt-carte.deja').length; fx.textContent = vu ? `Cacher les ${n > 1 ? 'faites' : 'faite'}` : `Voir les ${n} ${n > 1 ? 'faites' : 'faite'}`; majSuite(s.querySelector('.jt-liste')); return; }
     if (t.closest('[data-ouvrir-q]')) { ouvrirQuestion(o.etat.donnees, t.closest('[data-ouvrir-q]'), o); return; }
     const ch = t.closest('.question [data-choix]');
     if (ch) { const q = ch.closest('.question'); if (q.classList.contains('partie')) return; q.classList.add('partie'); o.action({ action: 'repondre', id: q.dataset.q, choix: ch.dataset.choix }).then(recharger); return; }
@@ -266,56 +290,113 @@ function brancher(racine) {
   brancherGlisser(racine);
 }
 
-// P2 : rester appuyé 450 ms puis glisser = changer l'ordre dans le jour (ECR23, TAC12) ; tenir la carte 0,6 s au bord gauche ou
-// droit = la poser le jour d'avant ou d'après (comme les icônes de l'écran d'accueil de l'iPhone). Doublé par la fiche (Demain,
-// Déplacer à…) : WCAG 2.5.7.
+
+// C124 : glisser-déposer comme Trello, au doigt. Appui long (TENIR_MS) sans bouger : la carte se soulève (un double la suit, sa place
+// reste en creux) ; elle se pose où l'on lâche, plus haut ou plus bas dans le jour. Tenue BORD_MS au bord gauche ou droit : le jour
+// d'avant ou d'après s'affiche et le creux passe dans ce jour (on peut continuer de jour en jour). En lâchant : action « glisser »
+// du cœur avec le jour et l'ordre affiché (TAC12), puis « Annuler » 4 s. Bouger avant l'appui long = défiler (rien ne part).
+// Relecture C124 (G1) : la fin du geste s'écoute sur tout le document (lâchée sur les onglets, le toucher n'atteint pas la page) et
+// à la mise en arrière-plan ; lâchée hors d'un panneau = la carte revient à sa place, rien n'est écrit. (F2) la colonne défile
+// seule tant que le doigt reste près de son haut ou de son bas.
+let finGeste = null, bougerGeste = null, glisseTenue = () => false;
+if (typeof document !== 'undefined') {
+  const fin = (e) => { if (finGeste) finGeste(e.type); };
+  for (const t of ['pointerup', 'pointercancel', 'touchend', 'touchcancel']) document.addEventListener(t, fin, true);
+  document.addEventListener('pointermove', (e) => { if (bougerGeste) bougerGeste(e); }, true);
+  document.addEventListener('touchmove', (e) => { if (glisseTenue()) e.preventDefault(); }, { passive: false, capture: true }); // la page ne défile pas sous la carte tenue
+  document.addEventListener('visibilitychange', () => { if (document.hidden && finGeste) finGeste('cacher'); });
+  window.addEventListener('pagehide', () => { if (finGeste) finGeste('cacher'); });
+}
 function brancherGlisser(racine) {
   let g = null;
-  const finir = () => { if (!g) return; clearTimeout(g.t); clearTimeout(g.bord); g.li && g.li.classList.remove('levee'); racine.classList.remove('bord-g', 'bord-d'); const x = g; g = null; return x; };
-  racine.addEventListener('pointerdown', (e) => {
-    const li = e.target.closest('.jt-carte[data-id]');
-    if (!li || e.target.closest('button') || e.button > 0 || li.classList.contains('faite') || li.dataset.glisse !== '1') return;
-    g = { li, x0: e.clientX, y0: e.clientY, tenue: false, avant: [...li.parentElement.children].map((x) => x.dataset.id).join(',') };
-    g.t = setTimeout(() => { if (!g) return; g.tenue = true; li.classList.add('levee'); if (navigator.vibrate) navigator.vibrate(10); }, TENIR_MS);
-  });
-  racine.addEventListener('pointermove', (e) => {
+  const p = () => $('#jt-jours');
+  const poser = (y) => { // le creux suit le doigt dans la liste du jour affiché
+    const liste = g.liste, autres = [...liste.children].filter((x) => x !== g.li);
+    const avant = autres.find((x) => { const r = x.getBoundingClientRect(); return y < r.top + r.height / 2; });
+    if (avant) { if (g.li.nextElementSibling !== avant) liste.insertBefore(g.li, avant); } else if (liste.lastElementChild !== g.li) liste.appendChild(g.li);
+  };
+  const defiler = () => { // F2 : minuterie, la colonne défile seule près de ses bords
+    if (!g || !g.tenue) return;
+    const r = g.liste.getBoundingClientRect(), v = g.y > r.bottom - 48 && g.y < r.bottom + 60 ? 9 : g.y < r.top + 48 && g.y > r.top - 60 ? -9 : 0;
+    if (v) { const avant = g.liste.scrollTop; g.liste.scrollTop += v; if (g.liste.scrollTop !== avant) poser(g.y); }
+    g.raf = requestAnimationFrame(defiler);
+  };
+  const finir = (remettre = false) => {
+    if (!g) return null;
+    clearTimeout(g.t); clearTimeout(g.bord); cancelAnimationFrame(g.raf);
+    if (g.fantome) g.fantome.remove();
+    if (remettre && g.tenue) { // la carte revient où elle était
+      g.origine.insertBefore(g.li, g.suivant && g.suivant.parentElement === g.origine ? g.suivant : null);
+      if (g.i !== g.i0) allerA(g.i0);
+    }
+    g.li.classList.remove('trou'); racine.classList.remove('glisse', 'bord-g', 'bord-d');
+    const x = g; g = null; finGeste = null; bougerGeste = null;
+    if (remettre && x.tenue) { majNombres(x.li.closest('.jt-jour')); racine.dataset.vientDeGlisser = '1'; setTimeout(() => { delete racine.dataset.vientDeGlisser; }, 300); }
+    return x;
+  };
+  glisseTenue = () => !!(g && g.tenue);
+  const lever = () => {
+    if (!g) return;
+    const r = g.li.getBoundingClientRect();
+    g.tenue = true; g.dx = g.x0 - r.left; g.dy = g.y0 - r.top;
+    const f = /** @type {HTMLElement} */ (g.li.cloneNode(true));
+    f.classList.add('jt-fantome'); f.removeAttribute('data-id'); f.setAttribute('aria-hidden', 'true');
+    f.style.width = `${r.width}px`; f.style.left = `${r.left}px`; f.style.top = `${r.top}px`;
+    document.body.appendChild(f); g.fantome = f;
+    g.li.classList.add('trou'); racine.classList.add('glisse');
+    if (navigator.vibrate) navigator.vibrate(10);
+    g.raf = requestAnimationFrame(defiler);
+  };
+  const changerDeJour = (sens) => {
+    if (!g || !g.tenue) return;
+    const l = panneaux(p()), i = g.i + sens;
+    if (!l[i]) return;
+    g.i = allerA(i); g.liste = l[i].querySelector('.jt-liste');
+    poser(g.y);
+    g.bord = setTimeout(() => changerDeJour(sens), BORD_MS + 700); // toujours au bord : encore un jour
+  };
+  const bouger = (e) => {
     if (!g) return;
     if (!g.tenue) { if (Math.abs(e.clientX - g.x0) > 8 || Math.abs(e.clientY - g.y0) > 8) finir(); return; }
-    const liste = g.li.parentElement;
-    const autre = [...liste.children].find((x) => { if (x === g.li) return false; const r = x.getBoundingClientRect(); return e.clientY > r.top && e.clientY < r.bottom; });
-    if (autre) { const r = autre.getBoundingClientRect(); liste.insertBefore(g.li, e.clientY < r.top + r.height / 2 ? autre : autre.nextSibling); }
+    g.x = e.clientX; g.y = e.clientY;
+    g.fantome.style.left = `${e.clientX - g.dx}px`; g.fantome.style.top = `${e.clientY - g.dy}px`;
+    poser(e.clientY);
     const sens = e.clientX < BORD_PX ? -1 : e.clientX > innerWidth - BORD_PX ? 1 : 0;
     if (sens !== (g.sens || 0)) {
       clearTimeout(g.bord); g.sens = sens;
       racine.classList.toggle('bord-g', sens < 0); racine.classList.toggle('bord-d', sens > 0);
       if (sens) g.bord = setTimeout(() => changerDeJour(sens), BORD_MS);
     }
-  });
-  const fin = async () => {
-    const x = finir(); if (!x || !x.tenue) return;
-    racine.dataset.vientDeGlisser = '1'; setTimeout(() => { delete racine.dataset.vientDeGlisser; }, 60);
-    if (x.parti) return;
-    const ordre = [...x.li.parentElement.children].map((y) => y.dataset.id).join(',');
-    if (ordre === x.avant) return;
-    const s = x.li.closest('.jt-jour'), ids = [...s.querySelectorAll('.jt-carte[data-id]')].map((y) => y.dataset.id);
-    const r = await o.action({ action: 'glisser', id: x.li.dataset.id, jour: s.dataset.date, ids }, null); // TAC12 : toutes les places du jour, ordre affiché
-    if (!r || r.ok === false) recharger();
   };
-  const changerDeJour = async (sens) => {
-    if (!g || !g.tenue) return;
-    const s = g.li.closest('.jt-jour'), i = Number(s.dataset.i) + sens, cible = racine.querySelectorAll('.jt-jour')[i];
-    if (!cible) return;
-    const li = g.li, jourAvant = s.dataset.date; g.parti = true; const x = finir(); racine.dataset.vientDeGlisser = '1'; setTimeout(() => { delete racine.dataset.vientDeGlisser; }, 60);
-    li.classList.add('partie');
-    const r = await o.action({ action: 'glisser', id: li.dataset.id, jour: cible.dataset.date }, null);
-    if (!r || r.ok === false) { li.classList.remove('partie'); return; }
-    page = i; allerA(i);
-    o.toast(r.message || 'Déplacée', async () => { const avant = r.avant; await o.action(li.dataset.genre === 'tache' ? { action: 'deplacer', id: li.dataset.id, date: avant } : { action: 'relance_reporter', id: li.dataset.id, date: avant || jourAvant }, 'Remis'); recharger(); });
+  const lacher = async (type) => {
+    if (!g) return;
+    if (!g.tenue || type === 'cacher') { finir(true); return; }
+    const sous = document.elementFromPoint(g.x, g.y), dedans = !!(sous && sous.closest('.a4.jt .jt-jour'));
+    if (!dedans || type === 'touchcancel' || type === 'pointercancel') { finir(true); return; } // lâchée sur les onglets, les points ou hors de l'écran : rien n'est écrit
+    const x = finir(); if (!x) return;
+    racine.dataset.vientDeGlisser = '1'; setTimeout(() => { delete racine.dataset.vientDeGlisser; }, 300);
+    const s = x.li.closest('.jt-jour'), jour = s.dataset.date, li = x.li, id = li.dataset.id;
+    const ids = [...s.querySelectorAll('.jt-liste > .jt-carte[data-id]')].map((y) => y.dataset.id); // sans les rendez-vous (TAC12)
+    if (jour === x.jour && [...li.parentElement.children].map((y) => y.dataset.id || '').join(',') === x.avant) return;
+    li.dataset.jour = jour; majNombres(s); majNombres(racine.querySelector(`.jt-jour[data-date="${x.jour}"]`));
+    const r = await o.action({ action: 'glisser', id, jour, ids }, null);
+    if (!r || r.ok === false) { recharger(); return; }
+    if (jour === x.jour) { // F1 : réordonner aussi s'annule (l'ordre d'avant est renvoyé tel quel)
+      const avant = x.avant.split(',').filter(Boolean);
+      o.toast('Ordre changé', async () => { await o.action({ action: 'glisser', id, jour, ids: avant }, 'Remis'); recharger(); });
+      return;
+    }
+    o.toast(r.message || 'Déplacée', async () => { await o.action(li.dataset.genre === 'tache' ? { action: 'deplacer', id, date: r.avant } : { action: 'relance_reporter', id, date: r.avant || x.jour }, 'Remis'); recharger(); });
     recharger();
-    return x;
   };
-  racine.addEventListener('pointerup', fin);
-  racine.addEventListener('pointercancel', () => { const x = g; if (x && x.tenue) fin(); else finir(); });
-  racine.addEventListener('touchmove', (e) => { if (g && g.tenue) e.preventDefault(); }, { passive: false });
+  racine.addEventListener('pointerdown', (e) => {
+    if (g) finir(true); // un geste resté en l'air ne bloque jamais le suivant
+    const li = e.target.closest('.jt-carte[data-id]');
+    if (!li || e.target.closest('button') || e.button > 0 || li.classList.contains('faite') || li.dataset.glisse !== '1') return;
+    const s = li.closest('.jt-jour'), i = Number(s.dataset.i);
+    g = { li, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, tenue: false, i, i0: i, liste: li.parentElement, origine: li.parentElement, suivant: li.nextElementSibling, jour: s.dataset.date, avant: [...li.parentElement.children].map((x) => x.dataset.id || '').join(',') };
+    g.t = setTimeout(lever, TENIR_MS);
+    finGeste = lacher; bougerGeste = bouger;
+  });
   racine.addEventListener('contextmenu', (e) => { if (e.target.closest('.jt-carte')) e.preventDefault(); });
 }
