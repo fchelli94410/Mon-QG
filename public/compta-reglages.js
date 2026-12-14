@@ -20,6 +20,8 @@
 
   /** REG5 : dernier passage d'une ligne de collecte, lu dans la fraîcheur (D100) ; null = pas suivi par la fraîcheur. */
   function passage(l, f) {
+    // D136 (REG7) : site du robot du PC : dernière date notée par le robot, lue par le serveur
+    if (l && l.suivi && l.suivi.date) return { texte: hParis(l.suivi.date) || 'jamais', retard: false };
     if (!l || !l.suivi || !f || !Array.isArray(f.groupes)) return null;
     const toutes = f.groupes.flatMap((g) => g.lignes || []);
     if (l.suivi.robot) {
@@ -37,8 +39,22 @@
   }
 
   const pastille = (id, entites) => { const i = entites.findIndex((e) => e.id === id); const e = entites[i]; return `<span class="rg-pa" style="background:${COULEURS[(i < 0 ? 0 : i) % COULEURS.length]}">${esc(e ? e.nom : id)}</span>`; };
-  const cartes = (c) => (c.cartes.length ? c.cartes.map((k) => `${esc(k.usage)} ${k.fin ? `•••• ${esc(k.fin)}` : '<span class="rg-gr">•••• à renseigner</span>'}`).join('<br>') : `<span class="rg-gr">${esc(c.cartesNote || 'à renseigner')}</span>`);
-  const iban = (c) => (c.iban ? `•••• ${esc(String(c.iban).slice(-4))}` : '<span class="rg-gr">à renseigner</span>');
+  // D136 (REG6) : cartes et IBAN LUS sur le dernier relevé (cartesLues, ibanLu) ; le registre garde sa valeur s'il en a une
+  const lues = (c) => (c.cartesLues || []).filter((k) => !c.cartes.some((x) => x.fin === k.fin));
+  const cartes = (c) => {
+    const a = c.cartes.map((k) => `${esc(k.usage)} ${k.fin ? `•••• ${esc(k.fin)}` : (lues(c).length ? '' : '<span class="rg-gr">•••• à renseigner</span>')}`);
+    const b = lues(c).map((k) => `•••• ${esc(k.fin)} <span class="rg-gr">lue sur le relevé</span>`);
+    return [...a.filter((x) => x.trim()), ...b].join('<br>') || `<span class="rg-gr">${esc(c.cartesNote || 'à renseigner')}</span>`;
+  };
+  const ibanDe = (c) => c.iban || (c.ibanLu && c.ibanLu.iban) || null;
+  const nbSous = (c) => (c.sousComptes || []).filter((s) => s.iban).length;
+  const iban = (c) => (ibanDe(c) ? `•••• ${esc(String(ibanDe(c)).slice(-4))}` : nbSous(c) ? `${nbSous(c)} IBAN lu${nbSous(c) > 1 ? 's' : ''}` : '<span class="rg-gr">à renseigner</span>');
+  const ibanFiche = (c) => {
+    if (c.iban) return `${esc(c.iban)}${c.ibanAVerifier ? `<br><span class="rg-rouge">à vérifier : ${esc(c.ibanAVerifier)}</span>` : ''}`;
+    if (c.ibanLu) return `${esc(c.ibanLu.iban)}<br><span class="rg-gr">lu sur le relevé ${esc(c.ibanLu.releve)}</span>`;
+    return `<span class="rg-gr">à renseigner${c.ibanRaison ? ` : ${esc(c.ibanRaison)}` : ''}</span>`;
+  };
+  const sousIban = (s) => (s.iban ? ` · ${esc(s.iban)} <span class="rg-gr">lu sur ${esc(s.releve)}</span>` : s.raison ? ` <span class="rg-gr">· IBAN à renseigner : ${esc(s.raison)}</span>` : '');
   // prêts regroupés par bien (« 2 prêts Courbevoie »), comme la maquette
   const prets = (c) => { if (!c.prets.length) return '—'; const n = new Map(); for (const p of c.prets) n.set(p.bien, (n.get(p.bien) || 0) + 1); return esc([...n].map(([b, k]) => (k > 1 ? `${k} prêts ${b}` : `prêt ${b}`)).join(', ')); };
 
@@ -54,20 +70,20 @@
     const filtres = `<div class="rg-filtres" role="group" aria-label="Filtrer par entité"><button type="button" class="rg-f${!o.filtre ? ' rg-on' : ''}" data-filtre="">Tous les comptes</button>${ents.map((e) => `<button type="button" class="rg-f${o.filtre === e.id ? ' rg-on' : ''}" data-filtre="${esc(e.id)}">${esc(e.nom)}</button>`).join('')}</div>`;
     const lignes = liste.map((c) => `<tr class="rg-l" data-fiche="${esc(c.id)}" tabindex="0"><td><b>${esc(c.nom)}</b></td><td>${c.entites.map((e) => pastille(e, ents)).join(' ') || '<span class="rg-gr">—</span>'}</td><td class="rg-gr" data-l="Biens">${esc(c.biens.join(', ') || '—')}</td><td class="rg-nw" data-l="IBAN">${iban(c)}</td><td data-l="Cartes">${cartes(c)}</td><td class="rg-gr" data-l="Prêts">${prets(c)}</td></tr>`).join('');
     // téléphone (maquette reglages-tel-comptes, relecture R1) : une ligne résumée par compte, pastille à droite ; le détail est dans la fiche
-    const cartesTxt = (c) => (c.cartes.length ? c.cartes.map((k) => `${k.usage} ${k.fin ? `•••• ${k.fin}` : '•••• à renseigner'}`).join(', ') : (c.cartesNote || 'cartes à renseigner'));
+    const cartesTxt = (c) => { const t = [...c.cartes.filter((k) => k.fin || !lues(c).length).map((k) => `${k.usage} ${k.fin ? `•••• ${k.fin}` : '•••• à renseigner'}`), ...lues(c).map((k) => `•••• ${k.fin}`)]; return t.length ? t.join(', ') : (c.cartesNote || 'cartes à renseigner'); };
     const resume = (c) => [c.biens.join(', '), cartesTxt(c), c.prets.length ? prets(c) : ''].filter(Boolean).map((x, i) => (i === 2 ? x : esc(x))).join(' · ');
     const mobile = `<div class="rg-card rg-mob">${liste.map((c) => `<div class="rg-row" data-fiche="${esc(c.id)}" tabindex="0"><div class="rg-l1"><b>${esc(c.nom)}</b><span>${c.entites.map((e) => pastille(e, ents)).join(' ')}</span></div><div class="rg-l2">${resume(c)}</div></div>`).join('') || '<div class="rg-row rg-gr">Aucun compte pour cette entité.</div>'}</div>`;
     const tableau = mobile + `<div class="rg-card rg-desk"><table class="rg-tab"><thead><tr><th>Compte</th><th>Entité</th><th>Biens</th><th>IBAN</th><th>Cartes</th><th>Prêts prélevés</th></tr></thead><tbody>${lignes || '<tr><td colspan="6" class="rg-gr">Aucun compte pour cette entité.</td></tr>'}</tbody></table></div>`;
     const fiche = o.fiche ? (o.comptes || []).find((c) => c.id === o.fiche) : null;
     const f = fiche ? `<div class="rg-fond" data-fermer="1"><div class="rg-fiche" role="dialog" aria-modal="true" aria-label="${esc(fiche.nom)}"><button type="button" class="rg-x" data-fermer="1">Fermer</button><h2>${esc(fiche.nom)}</h2>
       <dl><dt>Entité</dt><dd>${fiche.entites.map((e) => pastille(e, ents)).join(' ') || '—'}</dd><dt>Organisation décidée</dt><dd>${esc(fiche.organisation || '—')}</dd>
-      <dt>IBAN</dt><dd>${fiche.iban ? esc(fiche.iban) : '<span class="rg-gr">à renseigner</span>'}</dd><dt>Cartes</dt><dd>${cartes(fiche)}</dd>
+      <dt>IBAN</dt><dd>${ibanFiche(fiche)}</dd><dt>Cartes</dt><dd>${cartes(fiche)}${(fiche.cartesLues || []).length ? `<br><span class="rg-gr">lues sur : ${esc([...new Set(fiche.cartesLues.map((k) => k.releve))].join(', '))}</span>` : ''}</dd>
       <dt>Prêts prélevés</dt><dd>${fiche.prets.length ? fiche.prets.map((p) => `${esc(p.bien)}${p.numero ? ` <span class="rg-gr">n° ${esc(p.numero)}</span>` : ''}`).join('<br>') : '—'}</dd>
-      ${fiche.sousComptes.length ? `<dt>Comptes</dt><dd>${fiche.sousComptes.map((s) => `${esc(s.nom)}${s.ouvert ? ` <span class="rg-gr">ouvert le ${jour(s.ouvert)}</span>` : ''}${s.ferme ? ` <span class="rg-gr">fermé le ${jour(s.ferme)}</span>` : ''}`).join('<br>')}</dd>` : ''}
+      ${fiche.sousComptes.length ? `<dt>Comptes</dt><dd>${fiche.sousComptes.map((s) => `${esc(s.nom)}${s.ouvert ? ` <span class="rg-gr">ouvert le ${jour(s.ouvert)}</span>` : ''}${s.ferme ? ` <span class="rg-gr">fermé le ${jour(s.ferme)}</span>` : ''}${sousIban(s)}`).join('<br>')}</dd>` : ''}
       <dt>Dossier des relevés</dt><dd>${fiche.dossier ? esc(fiche.dossier) : '<span class="rg-gr">—</span>'}</dd></dl>
       <p class="rg-note">Sources : ${esc(fiche.sources.join(' ; '))}${o.sourceOrg ? `. Organisation : ${esc(o.sourceOrg)}` : ''}</p></div></div>` : '';
     return `<div class="rg-top"><div><h1>Mes comptes</h1><p class="rg-sub rg-mob">${liste.length} compte${liste.length > 1 ? 's' : ''}</p><p class="rg-sub rg-desk">Un seul endroit pour tous tes comptes. Chaque page (location meublée, sociétés, perso) n’affiche que les siens.</p></div></div>${filtres}${tableau}
-      <p class="rg-note">IBAN et 4 derniers chiffres des cartes « à renseigner » : ils ne sont dans aucun réglage aujourd’hui. Jamais le numéro de carte entier.</p>${f}`;
+      <p class="rg-note">IBAN et 4 derniers chiffres des cartes lus sur le dernier relevé de chaque compte ; « à renseigner » si le relevé ne les donne pas. Jamais le numéro de carte entier.</p>${f}`;
   }
 
   function vueCollecte(o) {

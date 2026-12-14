@@ -62,7 +62,7 @@ export function registre({ reg, lmnp, perso, societes, mois = new Date().toISOSt
       : cp.filter((x) => noms.includes(x.dossier) && !noms.includes(x.compte)).map((x) => Object.fromEntries(Object.entries({ nom: x.compte, ouvert: x.ouvert, ferme: x.ferme }).filter(([, v]) => v !== undefined)));
     const lu = noms.some((/** @type {string} */ n) => cp.some((x) => x.compte === n || x.dossier === n)) || !!soc;
     return {
-      id: c.id, banque: c.banque, nom: c.nom, entites, biens: biensServis, prets, dossier, sousComptes, site: c.site || null,
+      id: c.id, banque: c.banque, nom: c.nom, societe: soc ? soc.id : null, entites, biens: biensServis, prets, dossier, sousComptes, site: c.site || null,
       iban: c.iban || null, cartes: (c.cartes || []).map((/** @type {any} */ k) => ({ usage: k.usage || 'carte', fin: k.fin || null })), cartesNote: c.cartesNote || null,
       organisation: c.organisation || null, pointage: noms, lu,
       sources: ['config/comptes.json (registre)', ...(noms.length ? ['config/lmnp.json › comptesPointes et biens[].prets', 'config/perso.json › releves.comptes'] : []), ...(soc ? [`relevés de la société ${soc.nom || soc.id}`] : [])],
@@ -124,6 +124,29 @@ export async function etatReglages(r) {
   const reg = registre({ reg: REGISTRE, lmnp: LMNP, perso: PERSO, societes, mois: auj.slice(0, 7) });
   const pb = [...problemesLecture(), ...verifierRegistre(REGISTRE)];
   const incomplet = problemesLecture().length > 0;
-  if (r === 'collecte') return { collecte: collecte({ sites: SITES_PC.sites || [], boites: BOITES, regles: REGLES_COLLECTE, comptes: reg.comptes }), problemes: pb, incomplet };
-  return { ...reg, problemes: pb, incomplet };
+  if (r === 'collecte') {
+    const col = collecte({ sites: SITES_PC.sites || [], boites: BOITES, regles: REGLES_COLLECTE, comptes: reg.comptes });
+    // D136 (REG7) : dernier passage du robot du PC par site (qg_etat « sites:releves ») ; panne = rien de plus (« pas encore suivi ici »)
+    try {
+      const L = await import('./_compta_reglages_lus.js'), S = await import('./_sites.js'), { etatLire } = await import('./_souvenirs.js'), { valeurEtat } = await import('./_etat.js');
+      const [{ liste }, rel] = await Promise.all([S.lireSites(etatLire), etatLire(S.CLE_RELEVES)]);
+      const releves = valeurEtat(rel) || {};
+      const parId = new Map((SITES_PC.sites || []).map((/** @type {any} */ s) => [s.id, s]));
+      for (const l of col.lignes) if (l.type === 'site') { const d = L.passageSite(parId.get(String(l.id).slice(5)), liste, releves); if (d) /** @type {any} */ (l).suivi = { date: d }; }
+    } catch { /* passages des sites illisibles : les lignes gardent « pas encore suivi ici » */ }
+    return { collecte: col, problemes: pb, incomplet };
+  }
+  // D136 (REG6) : IBAN et cartes lus sur le dernier relevé de chaque compte (OneDrive), jamais écrits nulle part
+  let comptes = reg.comptes;
+  try {
+    const at = await (await import('./_tri.js')).jetonServeur('Files.Read.All offline_access');
+    const { g, cheminApi } = await import('./_lmnp.js'), { texteDe } = await import('./_compta.js'), L = await import('./_compta_reglages_lus.js');
+    const lister = async (/** @type {string} */ d) => { const x = await g(at, cheminApi(d) + ':/children?$top=999'); return x && Array.isArray(x.value) ? x.value.map((/** @type {any} */ it) => ({ ...it, dossier: d })) : null; };
+    const texte = async (/** @type {any} */ it) => texteDe(at, { nom: it.name, dossier: it.dossier, modifie: it.lastModifiedDateTime });
+    comptes = L.fusionnerLus(reg.comptes, await L.lireComptes(reg.comptes, { an, lister, texte, societes }));
+  } catch (e) {
+    const raison = e && /** @type {any} */ (e).reconnect ? 'OneDrive à reconnecter : relevés non lus' : 'relevés non lus (OneDrive indisponible)';
+    comptes = reg.comptes.map((/** @type {any} */ c) => ({ ...c, ibanLu: null, ibanRaison: raison, cartesLues: [] }));
+  }
+  return { ...reg, comptes, problemes: pb, incomplet };
 }
