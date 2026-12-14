@@ -358,7 +358,6 @@ async function attendusMonQG(soc) {
   } catch (e) { sortie.push({ titre: 'Relances Mon QG illisibles : ' + e.message, source: 'erreur' }); }
   return sortie;
 }
-
 const caches = new Map(); // société|an → { t, data }
 export const viderCaches = () => caches.clear(); // après un choix de Franck (api/_trancher.js)
 // 20/11 (audit) : Object.hasOwn → « __proto__ », « constructor », « toString » sont des sociétés inconnues (pas une erreur 500)
