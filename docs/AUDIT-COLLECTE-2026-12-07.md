@@ -329,3 +329,11 @@ Tous les trous BLOQUANT ouverts dépendent d'une donnée ou d'un choix que Claud
 | 5. Branches en cours | E1 à E5 | Non fusionnées | Finir chaque branche (banques, exports plateformes, nuits, Cleerz) |
 | 6. Fideliance | (L14, report 39 C) | Brouillon Outlook prêt, non envoyé : détail par bien des 23 361 € (39 C) depuis 2019 ; FEC 2025 du 03/12 final ou non | Franck relit et envoie |
 | 7. MOYEN et FAIBLE | M1 à M19, F1 à F8 | F1 (taux BCE) codé le 07/12 : robot taux-bce.yml en janvier, 1er vrai passage en janvier 2027 ; les autres non commencés ; M14 = point 5 (plateforme), M16 sans objet après Fideliance | Un par un après les BLOQUANT |
+
+---
+
+## 5. Contrôle par le code (14/12, D184)
+
+Depuis le 14/12, cet audit est refait par le code à chaque `npm test` : `node scripts/audit-collecte.mjs` liste les papiers attendus et leurs trous ; `tests/v9-collecte.test.js` échoue si un trou nouveau apparaît ou si un trou bouché reste dans `tests/donnees/v9-trous.json`.
+
+État du 14/12 : 204 papiers attendus, 163 avec un moyen écrit, 41 trous. Tous sont des papiers marqués « à la main » sur un site que le robot du PC connaît déjà (pc/sites-factures.json) : Crédit Agricole 18, LCL 5, BRED 2, Booking 2, Free 2, Urssaf 2, bunq 2, Infogreffe, AG2R, France Travail, Airbnb, Société Générale, N26, Trade Republic et PayPal 1 chacun. Ils correspondent aux trous B2, B3, B4, B8, B9, M1, M3, M6, M7, M12 et F4 ci-dessus. Chaque trou se bouche en passant la case en `robot:<site>` une fois le téléchargement prouvé par le robot du PC (point 4).
