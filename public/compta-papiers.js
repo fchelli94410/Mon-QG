@@ -491,6 +491,7 @@
     document.addEventListener('keydown', (ev) => {
       const t = /** @type {any} */ (ev.target);
       if ((ev.key === 'Enter' || ev.key === ' ') && t && t.getAttribute && t.getAttribute('data-pap')) { ev.preventDefault(); montrerListe(t.getAttribute('data-pap')); }
+      else if ((ev.key === 'Enter' || ev.key === ' ') && t && t.getAttribute && t.getAttribute('data-pap-voir')) { ev.preventDefault(); t.click(); } // relecture D115 : la 4e tuile répond aussi au clavier
     });
     document.addEventListener('click', async (ev) => {
       const t = /** @type {any} */ (ev.target);

@@ -214,7 +214,7 @@
     const auj = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 10);
     const L = datees(d, ui).map((x) => ({ ...x, ref: calcul && !x.cal ? calcul : auj }));
     for (const r of tab(p.rdv)) if (r && r.debut && String(r.debut).slice(0, 10) >= auj) {
-      const hm = String(r.debut).slice(11, 16), heure = !r.journee && String(r.debut).length > 10 ? ' à ' + ui.esc(hm.endsWith(':00') ? hm.slice(0, 2).replace(/^0/, '') + ' h' : hm.replace(':', ' h ')) : ''; // D115 (F5) : « à 15 h »
+      const hm = String(r.debut).slice(11, 16), heure = !r.journee && String(r.debut).length > 10 ? ' à ' + ui.esc(hm.endsWith(':00') ? hm.slice(0, 2).replace(/^0/, '') + ' h' : hm.replace(/^0/, '').replace(':', ' h ')) : ''; // D115 (F5) : « à 15 h »
       L.push({ cle: 'rdv', ic: 'cal', rdv: true, date: String(r.debut).slice(0, 10), ref: auj, t: ui.esc(r.titre || 'Rendez-vous'), titreBrut: String(r.titre || ''), sous: 'rendez-vous' + heure, regles: [] });
     }
     // Relecture D109 : le retard reste mesuré au dernier calcul (un papier dû depuis a pu être déposé : rien déduit d'un état ancien)

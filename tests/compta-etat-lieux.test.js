@@ -57,7 +57,8 @@ test('état des lieux : bilan (reçus, manquants, à justifier) et échéances (
   assert.match(h, /Relevés manquants sur 2 comptes/);
   assert.match(h, /1 échéance dépassée/);
   assert.match(h, /20\/12\/2026/);
-  assert.match(h, /Banque/); assert.match(h, /à 9 h/); // D115 (A9) assert.doesNotMatch(h, /Passé/, 'rendez-vous passé retiré');
+  assert.match(h, /Banque/); assert.match(h, /à 9 h/); // D115 (A9)
+  assert.doesNotMatch(h, /Passé/, 'rendez-vous passé retiré');
   // D107 (K9) : la ligne rendez-vous a la même flèche › et le même lien vers l'Agenda que les autres échéances
   assert.match(h, /<div class="row" data-onglet="3"><span class="ti"[^>]*>[\s\S]*?<div class="t">Banque<\/div><div class="s">[^<]*à 9 h<\/div><\/div><svg/);
 });

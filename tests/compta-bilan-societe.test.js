@@ -171,7 +171,8 @@ test('année établie par le cabinet (liasse lue, décision signée pas lue) : r
 test('greffe de l’année ouverte : délai absent des réglages = « à vérifier » ; dépôt valant approbation dit', () => {
   const l = etapesBilanSociete({ an: EN_COURS, auj: AUJ, cfg: FCI, decl: declOk(), papiers: papiersOk });
   const g = par(l, 'greffe');
-  assert.equal(g.etat, ETATS.plusTard); assert.match(g.source, /1 mois après l’approbation \(2 en ligne\)/); // D115 : année pas finie assert.match(g.source, /vaut approbation/);
+  assert.equal(g.etat, ETATS.plusTard); assert.match(g.source, /1 mois après l’approbation \(2 en ligne\)/); // D115 : année pas finie
+  assert.match(g.source, /vaut approbation/);
   const sansDelai = copie(FCI); delete sansDelai.greffe.delaiDepot;
   const g2 = par(etapesBilanSociete({ an: EN_COURS, auj: AUJ, cfg: sansDelai, decl: declOk(), papiers: papiersOk }), 'greffe');
   assert.equal(g2.etat, ETATS.aVerifier); assert.match(g2.detail, /délai/i);
