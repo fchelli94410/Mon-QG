@@ -419,7 +419,7 @@
   }
 
   /**
-   * D114 (lot F3) : société à l'IS : parcours en 8 étapes lu par le serveur (api/_compta_bilan.js › etatBilanSociete), même forme que
+   * D114 (lot F3) : société à l'IS : parcours en 8 étapes lu par le serveur (api/_compta_bilan_societe.js › etatBilanSociete), même forme que
    * la location meublée : résumé de l'année close (décision signée, lignes LUES de la liasse du cabinet), un bouton par étape, toutes
    * les sources dans un seul « Sources », documents du cabinet, pages existantes de la société repliées dans « Fichiers pour le cabinet ».
    * Rien n'est calculé ici. ent = { id } de l'entité (adresse des pages de la société).
@@ -432,6 +432,7 @@
     if (!Array.isArray(b.etapes)) return docs;
     let h = '';
     if (b.definitif) h += `<div class="card pad"><span class="tagg">Année ${e(b.an || '')} close</span><div class="s" style="margin-top:6px">Comptes arrêtés par le cabinet et décision signée. Toute correction se fait avec le cabinet.</div></div>`;
+    else if (b.etabli) h += `<div class="card pad"><span class="tagv">Année ${e(b.an || '')} : comptes établis par le cabinet</span><div class="s" style="margin-top:6px">Liasse du cabinet lue ; décision signée pas encore lue.</div></div>`;
     if (b.resume) h += resumeSociete(ui, b.resume);
     h += ui.H(`Parcours du bilan ${e(b.an || '')}`, `${b.etapes.length} étapes`) + '<div class="card">' + b.etapes.map((x, i) => {
       const bt = boutonSociete(x, ui, id);

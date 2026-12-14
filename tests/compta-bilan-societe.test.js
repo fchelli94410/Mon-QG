@@ -1,11 +1,12 @@
 // Lot F3 (D114, 14/12/2026) : onglet « Bilan comptable » d'une société à l'IS (typeEntite « societeIS »), parcours en 8 étapes
-// (api/_compta_bilan.js › etapesBilanSociete, etatBilanSociete) et son affichage (public/compta-comptable.js). Écrit avant le code.
+// (api/_compta_bilan_societe.js › etapesBilanSociete, etatBilanSociete) et son affichage (public/compta-comptable.js). Écrit avant le code.
 // Année close : réglages réels de la société (décision signée, grand livre, liasse lus), comme tests/d72-2025-bloquant.test.js.
 // Année en cours : données inventées (aucun chiffre de Franck).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { etapesBilanSociete, etatBilan, ETATS } from '../api/_compta_bilan.js';
+import { etatBilan, ETATS } from '../api/_compta_bilan.js';
+import { etapesBilanSociete } from '../api/_compta_bilan_societe.js';
 import { chiffresSociete } from '../api/_config.js';
 const require = createRequire(import.meta.url);
 require('../public/compta-ui.js');
@@ -34,13 +35,27 @@ function formeValide(l) {
 }
 
 // ---------- Année close : pièces du cabinet lues ----------
-test('année close : 8 étapes « fait » avec la pièce du cabinet, sauf le greffe « à vérifier » sans certificat lu', () => {
+test('année close : étapes « fait » avec la pièce du cabinet, sauf TVA (déclarations pas lues) et greffe (certificat pas lu)', () => {
   const l = etapesBilanSociete({ an: CLOSE, auj: AUJ, cfg: FCI });
   formeValide(l);
-  for (const e of l.filter((x) => x.id !== 'greffe')) assert.equal(e.etat, ETATS.fait, `${e.id} : ${e.detail} (${e.source})`);
+  for (const e of l.filter((x) => !['tva', 'greffe'].includes(x.id))) assert.equal(e.etat, ETATS.fait, `${e.id} : ${e.detail} (${e.source})`);
+  assert.equal(par(l, 'papiers').detail, 'Grand livre du cabinet lu.'); // relecture F3 (FAIBLE 6) : rien de supposé sur les papiers
   const g = par(l, 'greffe');
   assert.equal(FCI.greffe.depotsLus[String(CLOSE)].certificat, null, 'prémisse : certificat de dépôt pas lu');
-  assert.equal(g.etat, ETATS.aVerifier); assert.match(g.detail, /certificat/i);
+  // relecture F3 (FAIBLE 4) : dépôt seulement « indice » (fiche publique), jamais « dépôt lu »
+  assert.equal(FCI.greffe.depotsLus[String(CLOSE)].etat, 'indice', 'prémisse : indice de dépôt');
+  assert.equal(g.etat, ETATS.aVerifier); assert.equal(g.detail, 'Dépôt probable, certificat à fournir.');
+  assert.match(g.source, /^indice : /); assert.doesNotMatch(g.source, /dépôt lu/);
+  // relecture F3 (MOYEN 2) : comptes 445 en ordre mais aucune déclaration de TVA lue = « à vérifier » (contrôle non circulaire)
+  const t = par(l, 'tva');
+  assert.equal(t.etat, ETATS.aVerifier); assert.match(t.detail, /déclarations de TVA pas lues/i);
+  assert.match(t.source, /comptes 445 du grand livre en ordre ; à fournir : les déclarations de TVA de l’année/);
+  assert.equal(par(etapesBilanSociete({ an: CLOSE, auj: AUJ, cfg: FCI, rapprochementTVA: { etat: 'egal', ok: true, points: [] } }), 'tva').etat, ETATS.fait, 'déclarations chargées et égales');
+  assert.equal(par(etapesBilanSociete({ an: CLOSE, auj: AUJ, cfg: FCI, rapprochementTVA: { etat: 'ecart', ok: false, points: [] } }), 'tva').etat, ETATS.aVerifier);
+  // relecture F3 (FAIBLE 9) : titres sans numéro de formulaire ; le numéro reste dans la source
+  for (const e of l) assert.doesNotMatch(e.titre, /\d{4}/, e.titre);
+  assert.equal(par(l, 'liasse').titre, 'Déclaration des comptes'); assert.match(par(l, 'liasse').source, /2065/);
+  assert.ok(l.every((e) => !/arrêtés/.test(e.detail)));
   assert.match(par(l, 'approbation').detail, /04\/06\/2026/); // date de la décision signée (lue)
   assert.match(par(l, 'approbation').source, /Décision affectation/);
   assert.match(par(l, 'ecritures').source, /Grand livre/i);
@@ -60,6 +75,11 @@ test('aucun « fait » sans pièce lue : grand livre, liasse ou décision absent
   // décision signée dont le montant diffère du grand livre : écritures à vérifier (jamais un « fait » muet)
   const ecart = copie(FCI); ecart.approbation.decisionsLues[String(CLOSE)].resultat += 1;
   assert.equal(par(etapesBilanSociete({ an: CLOSE, auj: AUJ, cfg: ecart }), 'ecritures').etat, ETATS.aVerifier);
+  // relecture F3 (MOYEN 3) : clôture « fait » seulement si les écritures de fin d'année sont lues (source)
+  const sansCoupure = copie(FCI); delete sansCoupure.liasse.annees[String(CLOSE)].coupure;
+  assert.equal(par(etapesBilanSociete({ an: CLOSE, auj: AUJ, cfg: sansCoupure }), 'coupure').etat, ETATS.aVerifier);
+  const coupureSansSource = copie(FCI); delete coupureSansSource.liasse.annees[String(CLOSE)].coupure.source;
+  assert.equal(par(etapesBilanSociete({ an: CLOSE, auj: AUJ, cfg: coupureSansSource }), 'coupure').etat, ETATS.aVerifier);
   // certificat et date lus : greffe « fait »
   const depose = copie(FCI); Object.assign(depose.greffe.depotsLus[String(CLOSE)], { etat: 'depose', date: `${CLOSE + 1}-07-10`, certificat: 'certificat.pdf' });
   const g = par(etapesBilanSociete({ an: CLOSE, auj: AUJ, cfg: depose }), 'greffe');
@@ -107,12 +127,53 @@ test('année en cours : données manquantes ou en panne = « à vérifier », ja
 });
 
 test('Chelsy Invest (société civile, non assujettie, sans dépôt au greffe) : même parcours, sans erreur', () => {
-  for (const an of [CLOSE, EN_COURS]) {
-    const l = etapesBilanSociete({ an, auj: AUJ, cfg: CHELSY, decl: null, papiers: null });
-    formeValide(l);
-    assert.match(par(l, 'approbation').detail, /associés/);
-    assert.ok(l.every((e) => e.etat !== ETATS.fait || e.id === 'greffe'), JSON.stringify(l.map((e) => [e.id, e.etat])));
-  }
+  const l = etapesBilanSociete({ an: EN_COURS, auj: AUJ, cfg: CHELSY, decl: null, papiers: null });
+  formeValide(l);
+  assert.match(par(l, 'approbation').detail, /associés/);
+  assert.ok(l.every((e) => e.etat !== ETATS.fait || e.id === 'greffe'), JSON.stringify(l.map((e) => [e.id, e.etat])));
+  // relecture F3 (FAIBLE 5) : pas de dépôt au greffe = « Sans objet », avec la raison lue dans les réglages
+  const g = par(l, 'greffe');
+  assert.equal(g.etat, ETATS.fait); assert.match(g.detail, /^Sans objet : /);
+  assert.ok(g.source.includes(CHELSY.greffe.raison) && g.source.includes(CHELSY.greffe.source), g.source);
+});
+
+// relecture F3 (MOYEN 1) : liasse de l'année lue chez le cabinet, décision signée pas lue = année « établie par le cabinet »
+test('année établie par le cabinet (liasse lue, décision signée pas lue) : règles de l’année close, approbation à fournir', () => {
+  assert.ok(!(CHELSY.approbation.decisionsLues || {})[String(CLOSE)], 'prémisse : décision signée de Chelsy pas lue');
+  assert.ok(CHELSY[`annee${CLOSE}`].source, 'prémisse : liasse de Chelsy lue');
+  const l = etapesBilanSociete({ an: CLOSE, auj: AUJ, cfg: CHELSY, decl: null, papiers: null });
+  formeValide(l);
+  const etats = Object.fromEntries(l.map((e) => [e.id, e.etat]));
+  assert.deepEqual(etats, { papiers: ETATS.fait, ecritures: ETATS.aVerifier, coupure: ETATS.aVerifier, tva: ETATS.aVerifier, is: ETATS.fait, liasse: ETATS.fait, approbation: ETATS.aVerifier, greffe: ETATS.fait });
+  assert.equal(par(l, 'papiers').detail, 'Grand livre du cabinet lu.');
+  const lia = par(l, 'liasse'); assert.match(lia.source, /2025 - Bilan - Chelsy Invest\.pdf/);
+  for (const e of l) assert.doesNotMatch(e.detail, /déposer|à faire/i, `${e.id} : ${e.detail}`);
+  // échéance du 30/06 dépassée sans pièce = « en retard »
+  const ap = par(l, 'approbation');
+  assert.match(ap.detail, /^En retard/); assert.match(ap.detail, /décision signée pas lue, à fournir/i);
+  assert.match(ap.source, new RegExp(`30/06/${CLOSE + 1}`));
+  const avant = par(etapesBilanSociete({ an: CLOSE, auj: `${CLOSE + 1}-03-01`, cfg: CHELSY }), 'approbation');
+  assert.equal(avant.etat, ETATS.aVerifier); assert.doesNotMatch(avant.detail, /retard/i); assert.match(avant.detail, /pas lue/);
+  assert.match(par(l, 'tva').detail, /à confirmer/); // non assujettie, pas confirmée au SIE
+  // règle générale (pas de nom de société) : FCI sans sa décision signée suit le même parcours
+  const sansDec = copie(FCI); delete sansDec.approbation.decisionsLues[String(CLOSE)];
+  const f = etapesBilanSociete({ an: CLOSE, auj: AUJ, cfg: sansDec, decl: null, papiers: null });
+  formeValide(f);
+  assert.equal(par(f, 'liasse').etat, ETATS.fait); assert.equal(par(f, 'coupure').etat, ETATS.fait); assert.equal(par(f, 'is').etat, ETATS.fait);
+  assert.equal(par(f, 'approbation').etat, ETATS.aVerifier); assert.match(par(f, 'approbation').detail, /^En retard/);
+  assert.equal(par(f, 'ecritures').etat, ETATS.aVerifier, 'grand livre sans décision signée à comparer');
+});
+
+// relecture F3 (FAIBLE 8) : délai de dépôt au greffe lu dans les réglages, jamais une valeur par défaut
+test('greffe de l’année ouverte : délai absent des réglages = « à vérifier » ; dépôt valant approbation dit', () => {
+  const l = etapesBilanSociete({ an: EN_COURS, auj: AUJ, cfg: FCI, decl: declOk(), papiers: papiersOk });
+  const g = par(l, 'greffe');
+  assert.equal(g.etat, ETATS.aFaire); assert.match(g.source, /1 mois après l’approbation \(2 en ligne\)/); assert.match(g.source, /vaut approbation/);
+  const sansDelai = copie(FCI); delete sansDelai.greffe.delaiDepot;
+  const g2 = par(etapesBilanSociete({ an: EN_COURS, auj: AUJ, cfg: sansDelai, decl: declOk(), papiers: papiersOk }), 'greffe');
+  assert.equal(g2.etat, ETATS.aVerifier); assert.match(g2.detail, /délai/i);
+  const demi = copie(FCI); delete demi.greffe.delaiDepot.moisEnLigne;
+  assert.equal(par(etapesBilanSociete({ an: EN_COURS, auj: AUJ, cfg: demi, decl: declOk(), papiers: papiersOk }), 'greffe').etat, ETATS.aVerifier);
 });
 
 // ---------- Vue serveur ----------
@@ -128,6 +189,16 @@ test('vue serveur, année close : parcours et résumé LUS (décision signée, l
   const L = Object.fromEntries(b.resume.liasse.lignes.map((x) => [x.id, x.montant]));
   assert.equal(L.resultatFiscal, -3182500); assert.equal(L.impot, 0); assert.equal(L.deficitsAvant, 23103800);
   assert.ok(b.documents.cabinet.length >= 2 && b.documents.cabinet.every((d) => d.titre && d.source));
+});
+
+test('vue serveur, année établie par le cabinet : rien relu sur OneDrive, pièces du cabinet listées', async () => {
+  const b = await etatBilan('chelsy', new URLSearchParams(`an=${CLOSE}`), { ce, config, configSociete: CHELSY, auj: AUJ, lien: async () => null,
+    at: undefined, declaration: () => { throw new Error('ne doit pas être lu'); }, papiers: () => { throw new Error('ne doit pas être lu'); } });
+  assert.equal(b.close, false); assert.equal(b.etabli, true); formeValide(b.etapes);
+  assert.equal(par(b.etapes, 'liasse').etat, ETATS.fait); assert.equal(b.resume, null);
+  assert.ok(b.documents.cabinet.some((d) => d.id === 'liasse') && !b.documents.cabinet.some((d) => d.id === 'decision'));
+  const t = txt(vue({ id: 'chelsy', type: 'societeIS' }, { annee: CLOSE, _bilan: b }, ui));
+  assert.match(t, /établis par le cabinet/); assert.doesNotMatch(t, /en cours jusqu’au/);
 });
 
 test('vue serveur, année en cours : lit la déclaration et les papiers (injectés), panne = « à vérifier »', async () => {
