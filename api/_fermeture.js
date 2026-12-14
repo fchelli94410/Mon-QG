@@ -151,10 +151,10 @@ export function texteDoute({ attendu, contact, preuve }) {
 }
 const preuveMail = (m) => ({ genre: 'mail', de: m.de_nom || m.de || '', objet: m.objet || '', texte: `mail de ${m.de_nom || m.de} « ${court(m.objet, 70)} »`, quand: jour(m.quand), lien: m.lien || null });
 
-// D172 (15/12, règle de Franck) : un mail encore dans la boîte de réception (ou ailleurs) n'a rien réglé ; seul un mail rangé dans un
-// dossier de config/fermeture.json › dossiersRanges compte. Dossier inconnu (ancienne mémoire, sans dossier) : compté comme avant.
-const RANGES = new Set((C.dossiersRanges || []).map((x) => sansAcc(x).trim()));
-export const estRange = (/** @type {any} */ m) => !m || !m.dossier || RANGES.has(sansAcc(String(m.dossier).split('/').pop()).trim());
+// D172 (15/12, règle de Franck) : un mail encore dans la boîte de réception (ou « À traiter ») n'a rien réglé : config/fermeture.json
+// › dossiersNonRegles. Sorti de la boîte (À ranger, Archive puis rangé par le robot) : compté. Dossier inconnu (ancienne mémoire) : comme avant.
+const NON_REGLES = new Set((C.dossiersNonRegles || []).map((x) => sansAcc(x).trim()));
+export const estRange = (/** @type {any} */ m) => !m || !m.dossier || !NON_REGLES.has(sansAcc(String(m.dossier).split('/').pop()).trim());
 // Un élément : réglé (coche), à faire par Franck (tache), jamais envoyé (a_envoyer), preuve partielle (probable) ou ouvert.
 export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]), mails = /** @type {any[]} */ ([]), ctx }) {
   const apres = (q) => !depuis || !jour(q) || jour(q) >= depuis;

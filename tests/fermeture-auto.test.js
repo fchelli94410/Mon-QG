@@ -165,7 +165,7 @@ test('passe complète : écrit les preuves, crée la tâche, ferme l’attente, 
   assert.equal(fait.questions.length, 0);
 });
 
-// D172 (15/12, règle de Franck) : un mail encore dans la boîte de réception n'a rien réglé ; rangé dans « À ranger », il compte
+// D172 (15/12, règle de Franck) : un mail encore dans la boîte de réception n'a rien réglé ; sorti de la boîte (À ranger, Archive, rangé par le robot), il compte
 test('D172 : un mail de la boîte de réception ne coche rien, le même mail rangé coche', async () => {
   const { estRange, depuisMemoire } = await import('../api/_fermeture.js');
   assert.equal(estRange({ dossier: 'Boîte de réception' }), false);
@@ -173,6 +173,8 @@ test('D172 : un mail de la boîte de réception ne coche rien, le même mail ran
   assert.equal(estRange({ dossier: 'À traiter' }), false, 'À traiter = encore à faire (C138)');
   assert.equal(estRange({ dossier: 'A ranger' }), true);
   assert.equal(estRange({ dossier: 'Boîte de réception/À ranger' }), true);
+  assert.equal(estRange({ dossier: 'Archive' }), true, 'archivé par Franck');
+  assert.equal(estRange({ dossier: 'Sociétés' }), true, 'rangé ensuite par le robot de nuit : la preuve reste');
   assert.equal(estRange({}), true, 'dossier inconnu : comme avant');
   assert.equal(depuisMemoire({ source: 'mail_recu', titre: 'x', personnes: 'a@b.fr', infos: { dossier: 'Boîte de réception' } }).dossier, 'Boîte de réception');
   const el = elementsDe('Fideliance : FEC 2025').elements[0];
