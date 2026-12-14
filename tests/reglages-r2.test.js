@@ -4,13 +4,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { ibanDuReleve, cartesDuReleve, choisirReleve, cibles, lireComptes, passageSite, fusionnerLus } from '../api/_compta_reglages_lus.js';
+import { ibanDuReleve, ibanDuCompte, codeEtablissement, cartesDuReleve, choisirReleve, cibles, lireComptes, passageSite, fusionnerLus } from '../api/_compta_reglages_lus.js';
 
 const EX1 = 'FR1420041010050500013M02606'; // exemple de la norme (clé juste)
 const EX2 = 'DE89370400440532013000'; // exemple de la norme allemande (clé juste)
 
 test('R2-1 IBAN lu seulement après le mot « IBAN », clé juste, seul de son espèce', () => {
-  assert.deepEqual(ibanDuReleve(`RELEVE DE COMPTE\nIBAN : FR14 2004 1010 0505 0001 3M02 606\nBIC XXXXFRPP\n`), { iban: EX1 });
+  assert.deepEqual(ibanDuReleve(`RELEVE DE COMPTE\nIBAN : FR14 2004 1010 0505 0001 3M02 606\nBIC XXXXFRPP\n05/11/2026 CB ACHAT\n`), { iban: EX1 });
   // un IBAN de bénéficiaire dans une opération (sans le mot IBAN devant) n'est pas pris
   assert.equal(ibanDuReleve(`Virement vers ${EX2}\n`).iban, null);
   // deux IBAN différents après « IBAN » : aucun choisi, raison dite
@@ -18,7 +18,7 @@ test('R2-1 IBAN lu seulement après le mot « IBAN », clé juste, seul de son e
   assert.equal(deux.iban, null);
   assert.match(deux.raison, /plusieurs IBAN/);
   // le même IBAN écrit deux fois : gardé
-  assert.equal(ibanDuReleve(`IBAN ${EX1}\npage 2 IBAN : ${EX1}`).iban, EX1);
+  assert.equal(ibanDuReleve(`IBAN ${EX1}\n05/11/2026 CB ACHAT\npage 2 IBAN : ${EX1}`).iban, EX1);
   // clé fausse : refusé
   const faux = ibanDuReleve('IBAN FR1520041010050500013M02606');
   assert.equal(faux.iban, null);
@@ -75,7 +75,7 @@ test('R2-4 cibles : un relevé par compte, ou un par sous-compte', () => {
 test('R2-5 lecture : IBAN et cartes avec leur relevé ; rien lu = « à renseigner » + relevé à fournir', async () => {
   const lister = async (d) => (d === 'Banques/A/2026' ? [{ name: '2026-11-30 - Releve A.pdf', file: {}, id: '1' }] : d === 'Banques/B/2026' ? [] : null);
   const texte = async (f) => (f.id === '1' ? `IBAN ${EX1}\n01.11 CARTE X4821 COURSES` : '');
-  const r = await lireComptes([{ id: 'a', dossier: 'Banques/A', sousComptes: [] }, { id: 'b', dossier: 'Banques/B', sousComptes: [] }], { an: 2026, lister, texte, societes: [] });
+  const r = await lireComptes([{ id: 'a', banque: 'A', dossier: 'Banques/A', sousComptes: [] }, { id: 'b', banque: 'A', dossier: 'Banques/B', sousComptes: [] }], { an: 2026, lister, texte, societes: [], codesBanques: { A: ['FR:20041'] } });
   assert.equal(r.a.iban, EX1);
   assert.equal(r.a.releve, '2026-11-30 - Releve A.pdf');
   assert.deepEqual(r.a.cartes, ['4821']);
@@ -137,4 +137,102 @@ test('R2-8 écran : IBAN masqué dans la liste, entier dans la fiche, source dit
   const vide = page({ rubrique: 'comptes', comptes: [{ ...c, ibanLu: null, ibanRaison: 'aucun relevé PDF dans Banques/A', cartesLues: [] }], entites: [], charge: false, fiche: 'a' });
   assert.match(vide, /à renseigner/);
   assert.match(vide, /aucun relevé PDF/);
+});
+
+// D160 (14/12/2026, lot R3) : formes vues sur les vrais relevés (recopiées avec des IBAN d'exemple des normes, jamais les vrais).
+test('R3-1 bloc d\'identité du compte (IBAN + BIC) : gardé malgré les IBAN de contreparties, IBAN coupé sur 2 lignes recollé', () => {
+  const NL = 'NL91ABNA0417164300'; // exemple de la norme néerlandaise
+  // forme bunq : « Informations de compte / IBAN: … (coupé) / BIC: … », puis des contreparties avec leur IBAN
+  const bunq = `Informations de compte\nIBAN: FR14 2004 1010 0505 0001 3M02\n606\nBIC: XXXXFRP2\nCompte privé\n2026-11-05 SFR\n${EX2}\nPrlvt - 24,46 €\n2026-11-06 X\n${NL}\n- 0,54 €\nRiepilogo transazioni di FR14 2004 1010 0505 0001 3M02 606`;
+  assert.deepEqual(ibanDuReleve(bunq), { iban: EX1 });
+  // forme Trade Republic : « IBAN <collé> / BIC … » en tête, une contrepartie entre parenthèses plus bas
+  assert.deepEqual(ibanDuReleve(`BANK\nIBAN ${EX1}\nBIC XXXXFRPPXXX\nNOM\n05 nov. 2026 Virement Incoming transfer from X (${EX2}) 2500,00 €`), { iban: EX1 });
+  // forme BRED : « Votre Code BIC  Votre Code IBAN » puis « <BIC> <IBAN> » à la ligne
+  assert.deepEqual(ibanDuReleve('Votre Code BIC Votre Code IBAN\nXXXXFRPPXXX FR14 2004 1010 0505 0001 3M02 606\n(1) tarif local\n05/11 CB ACHAT'), { iban: EX1 });
+  // un autre IBAN écrit AVANT le bloc : refusé (le bloc pourrait être celui d'un tiers)
+  assert.equal(ibanDuReleve(`Compte ${EX2}\nVIR RECU IBAN: FR14 2004 1010 0505 0001 3M02 606\nBIC: XXXXFRPP\n`).iban, null);
+  // deux blocs IBAN + BIC différents : aucun choisi, raison dite
+  const deux = ibanDuReleve(`IBAN: ${EX1}\nBIC: XXXXFRPP\nIBAN: ${EX2}\nBIC: YYYYDEFF\n`);
+  assert.equal(deux.iban, null);
+  assert.match(deux.raison, /plusieurs IBAN/);
+  // coupé sur 2 lignes mais clé fausse après recollage : refusé
+  assert.equal(ibanDuReleve('IBAN: FR15 2004 1010 0505 0001 3M02\n606\nBIC: XXXXFRP2\n').iban, null);
+  // un RIB seul (sans IBAN écrit) n'est jamais converti en IBAN : rien deviné
+  assert.equal(ibanDuReleve('COMPTE DE PARTICULIER\nn° 20041 01005 0500013M026 06\n').iban, null);
+});
+
+// Relecture D160 (GRAVE) : en-tête sans IBAN (RIB seul) ; un virement reçu écrit l'IBAN et le BIC du TIERS dans les opérations.
+test('R3-2 bloc IBAN + BIC dans les opérations (tiers) : jamais pris pour le compte', () => {
+  const DE = 'DE89 3704 0044 0532 0130 00'; // exemple de la norme allemande
+  const tete = 'COMPTE DE PARTICULIER\nn° 20041 01005 0500013M026 06\nDate Libellé Débit Crédit\n';
+  const a = ibanDuReleve(`${tete}05/11/2026 VIR RECU DE X\nIBAN: ${DE}\nBIC: YYYYDEFF\n250,00\n`);
+  assert.equal(a.iban, null);
+  assert.match(a.raison, /opérations/);
+  const b = ibanDuReleve(`${tete}05.11.2026 VIR RECU DE X\nBIC IBAN\nYYYYDEFFXXX ${DE}\n250,00\n`);
+  assert.equal(b.iban, null);
+  // le même bloc écrit en tête, avant les opérations, reste lu
+  assert.equal(ibanDuReleve(`IBAN: ${DE}\nBIC: YYYYDEFF\n${tete}05/11/2026 CB X\n`).iban, DE.replace(/\s/g, ''));
+});
+
+// Relecture D160 (FAIBLE) : recollage seulement d'un 1er morceau trop court et d'une 2e ligne de 1 à 4 caractères majuscules ou chiffres.
+test('R3-3 recollage limité : ligne entière ou minuscules entre IBAN et BIC jamais recollées', () => {
+  assert.equal(ibanDuReleve('Informations de compte\nIBAN: FR14 2004 1010 0505 0001 3M02\n606\nBIC: XXXXFRP2\n').iban, 'FR1420041010050500013M02606');
+  assert.equal(ibanDuReleve('IBAN: FR14 2004 1010 0505 0001 3M02\nab6\nBIC: XXXXFRP2\n').iban, null);
+  assert.equal(ibanDuReleve('IBAN: FR14 2004 1010 0505 0001 3M02\nCOMPTE 606\nBIC: XXXXFRP2\n').iban, null);
+});
+
+test('R3-4 début des opérations non repéré ou daté autrement : un IBAN de tiers n\'est jamais pris (contre-relecture D160)', () => {
+  const D = 'DE89 3704 0044 0532 0130 00'; // IBAN d'exemple de la norme (aucune donnée réelle)
+  const cas = [
+    'Votre RIB 20041 01005 0500013M026 06\n1 déc. Virement reçu\nIBAN: ' + D + '\nBIC: COBADEFFXXX\n',
+    'RIB 20041\n01 DEC VIR\nIBAN ' + D + '\n',
+    'RIB\n05-11-2026 VIR TIERS IBAN: ' + D + '\nBIC: COBADEFFXXX\n',
+    'RIB\n05/11/2026\nVIR TIERS\nIBAN: ' + D + '\nBIC: COBADEFFXXX\n',
+    'RIB seul\nVIR TIERS IBAN: ' + D + '\n',
+  ];
+  for (const c of cas) { const r = ibanDuReleve(c); assert.equal(r.iban, null, c); assert.ok(r.raison, c); }
+  assert.equal(ibanDuReleve('RIB seul\nVIR TIERS IBAN: ' + D + '\n').raison, 'début des opérations non repéré');
+  // repère d'en-tête du compte lu : gardé même sans ligne datée
+  assert.equal(ibanDuReleve('Titulaire M. X\nIBAN: ' + D + '\nBIC: COBADEFFXXX\n').iban, D.replace(/\s/g, ''));
+});
+
+test('R3-5 date d\'en-tête suivie de « au » ou de « Solde » : pas une opération (vrai IBAN gardé)', () => {
+  const D = 'DE89 3704 0044 0532 0130 00';
+  assert.equal(ibanDuReleve('Relevé\n01/11/2026 au 30/11/2026\nIBAN: ' + D + '\nBIC: COBADEFFXXX\n05/11/2026 CB ACHAT\n').iban, D.replace(/\s/g, ''));
+  assert.equal(ibanDuReleve('30/11/2026 Solde créditeur\nIBAN: ' + D + '\nBIC: COBADEFFXXX\n05/11/2026 VIR\n').iban, D.replace(/\s/g, ''));
+});
+
+test('R4-1 (D161) code établissement : l\'IBAN n\'est gardé que s\'il vient de la banque du compte', async () => {
+  assert.equal(codeEtablissement(EX1), 'FR:20041');
+  assert.equal(codeEtablissement(EX2), 'DE:37040044');
+  assert.equal(codeEtablissement('NL91ABNA0417164300'), 'NL:ABNA');
+  assert.equal(codeEtablissement('ZZ00123'), null);
+  const t = `RELEVE DE COMPTE\nIBAN : ${EX1}\nBIC XXXXFRPP\n05/11/2026 CB ACHAT\n`;
+  assert.equal(ibanDuCompte(t, ['FR:20041']).iban, EX1); // code de la banque du compte : lu
+  const autre = ibanDuCompte(t, ['FR:30003']);
+  assert.equal(autre.iban, null);
+  assert.match(autre.raison, /autre banque/);
+  assert.match(ibanDuCompte(t, []).raison, /code de la banque absent/);
+  assert.match(ibanDuCompte(t, undefined).raison, /code de la banque absent/);
+  // lecture : banque sans codes dans les réglages = jamais gardé
+  const lister = async (d) => (d === 'Banques/A/2026' ? [{ name: '2026-11-30 - Releve A.pdf', file: {}, id: '1' }] : null);
+  const r = await lireComptes([{ id: 'a', banque: 'Z', dossier: 'Banques/A', sousComptes: [] }], { an: 2026, lister, texte: async () => t, societes: [], codesBanques: { A: ['FR:20041'] } });
+  assert.equal(r.a.iban, null);
+  assert.match(r.a.raison, /code de la banque absent/);
+});
+
+test('R4-2 (D161) contre-exemples des relectures : IBAN de tiers jamais gardé', () => {
+  const D = 'DE89 3704 0044 0532 0130 00'; // exemple de la norme
+  const cas = [
+    'Votre RIB\n05 novembre 2026 Virement reçu Votre compte IBAN ' + D + '\n', // mois en entier
+    'RIB\n1 décembre VIR TIERS\nIBAN: ' + D + '\nBIC: COBADEFFXXX\n',
+    'Relevé\nLe 05/11/2026 Virement Votre compte IBAN ' + D + '\n', // date au milieu de la ligne + mot d'opération
+    'Titulaire M. X\nRIB 20041\nVIR TIERS IBAN: ' + D + '\n', // repère trop loin (2 lignes au-dessus)
+  ];
+  for (const c of cas) {
+    assert.equal(ibanDuReleve(c).iban, null, c);
+    assert.equal(ibanDuCompte(c, ['DE:37040044']).iban, null, c); // même avec le bon code de banque
+  }
+  // et un IBAN de tiers d'une autre banque, même bien placé, est refusé par le code
+  assert.equal(ibanDuCompte('Titulaire M. X\nIBAN: ' + D + '\nBIC: COBADEFFXXX\n', ['FR:10107']).iban, null);
 });
