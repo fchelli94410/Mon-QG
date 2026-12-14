@@ -268,7 +268,7 @@ function liasseSocieteBrute(cfg, an, fec, tenue) {
   // 05/12 (faille A01, A03) : année en cours sans FEC ni balance : écritures passées par l'outil (à-nouveaux + estimation)
   if (tenue && tenue.fec) {
     const r = liasseIS(tenue.fec, { fiscal: tenue.fiscal, societe: cfg && cfg.societe });
-    return { an, source: { type: 'tenue', nom: tenue.fec.nom }, ...r, provisoire: true, fecTexte: tenue.texte, affectation: tenue.affectation, releves: tenue.releves || null,
+    return { an, source: { type: 'tenue', nom: tenue.fec.nom }, ...r, provisoire: true, fecTexte: tenue.texte, affectation: tenue.affectation, releves: tenue.releves || null, coupure: tenue.coupure || null, // D114 : reprise du 1er janvier, étape 3 du parcours
       erreurs: [...(tenue.erreurs || []), ...(r.erreurs || [])],
       points: [{ titre: 'Provisoire : année en cours', detail: `Écritures passées par Mon QG : à-nouveaux au 1er janvier ${an} (résultat ${an - 1} affecté) et ${tenue.releves ? `opérations réelles des relevés (tous complets jusqu’au ${String(tenue.releves.jusquau).split('-').reverse().join('/')}, compte lu le moins loin), plus amortissements et intérêts courus de l’estimation` : `opérations de l’estimation ${an}`}. À finir avec toute l’année avant de déclarer.${tenue.releves ? ` Résultat de cette liasse = résultat de l’écran Résultats + estimations de l’appli (amortissements, intérêts courus : non comptées à l’écran) ; mêmes écritures sinon, écritures supposées (plus-value sur titres) passées nulle part.` : ''}` }, ...(tenue.points || []), ...(r.points || [])] };
   }
