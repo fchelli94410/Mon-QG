@@ -91,18 +91,19 @@
     regles: ['Ouvre la location meublée, « Règles sans facture ».', 'Regarde les exemples de chaque règle.', 'Clique sur « Je valide ».'],
     impots: ['Ouvre chaque papier d’impôts cité.', 'Demande à Claude de relire ses chiffres.'],
     avisCorrige: ['Retrouve l’avis corrigé sur impots.gouv.', 'Clique sur « Déposer » pour l’ajouter.'],
+    depenses: ['Ouvre la location meublée, « dépenses à justifier ».', 'Dis pour chaque ligne : pro ou perso.'], // D129 (relecture) : perso = trancher, pas de papier
   };
 
   // D128 (P6, A15, G7) : perso : « À faire maintenant » = les tâches de l'Accueil (ComptaVues.tachesFoyer, une seule source, mêmes
   // mots et mêmes nombres), chacune avec son bouton. Qui le fait : règle lue (config/calendrier.json) ; règles « sans facture » et avis
   // corrigé : toi (seule la personne valide une règle, écran des marchands ; seul l'avis des impôts fait foi).
   const CLE_AG = { depenses: 'justifier', banque: 'justifier', impots: 'verifier' };
-  const QUI_PERSO = { regles: { faitPar: 'toi', raison: 'chaque règle se valide une fois, après avoir regardé ses exemples', preuve: 'public/marchands.js' }, avisCorrige: { faitPar: 'toi', raison: 'avis envoyé par les impôts après la déclaration corrective' } };
+  const QUI_PERSO = { regles: { faitPar: 'toi', raison: 'chaque règle se valide une fois, après avoir regardé ses exemples', preuve: 'public/marchands.js' }, avisCorrige: { faitPar: 'toi', raison: 'avis envoyé par les impôts après la déclaration corrective' }, depenses: { faitPar: 'toi', raison: 'seule la personne sait si une dépense d’un compte perso est pro ou perso (D39, D129)' } };
   function tachesPerso(ent, d, ui) {
     const QF = reglesQui(d), V = racine.ComptaVues;
     if (!V.tachesFoyer) return taches(d, ui);
     const voir = '<span class="pill" data-onglet="2">Voir dans Papiers</span>', dep = `<span class="pill dark" data-action="deposer">${ui.ic('up', 14)}Déposer</span>`;
-    const acts = (x) => (x.cle === 'regles' ? `<span class="pill"${x.attrs}>Valider les règles</span>` : x.cle === 'impots' ? '<span class="pill" data-action="pieces">Voir les papiers d’impôts</span>'
+    const acts = (x) => (x.cle === 'regles' ? `<span class="pill"${x.attrs}>Valider les règles</span>` : x.cle === 'depenses' && x.attrs ? `<span class="pill"${x.attrs}>Trancher pro ou perso</span>` : x.cle === 'impots' ? '<span class="pill" data-action="pieces">Voir les papiers d’impôts</span>'
       : x.cle === 'avisCorrige' ? dep : x.cle === 'releves' || x.cle === 'papiers' ? dep + voir : voir);
     return V.tachesFoyer(ent, d, ui).map((x) => {
       const k = CLE_AG[x.cle] || x.cle, r = [QUI_PERSO[x.cle] || (QF ? (QF.taches || {})[k] || null : null)];

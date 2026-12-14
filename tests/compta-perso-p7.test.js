@@ -44,3 +44,10 @@ test('P6 relecture : l’Agenda perso garde « Vérifier N papiers reçus », le
   assert.match(a, /\['alertesOuverture', 'date d’ouverture à vérifier'\], \['alertesFin', 'fin de relevé à vérifier'\]/);
   assert.doesNotMatch(a, /parts\.reduce\(\(a, \[k\]\) => a \+ k, 0\)/);
 });
+
+test('P7 relecture : Agenda perso, « dépenses à trancher » a sa propre aide (pas « retrouve la facture ») et ouvre la location meublée', () => {
+  const a = readFileSync(new URL('../public/compta-agenda.js', import.meta.url), 'utf8');
+  assert.match(a, /depenses: \['Ouvre la location meublée, « dépenses à justifier ».', 'Dis pour chaque ligne : pro ou perso.'\]/);
+  assert.match(a, /x\.cle === 'depenses' && x\.attrs \? `<span class="pill"\$\{x\.attrs\}>Trancher pro ou perso<\/span>`/);
+  assert.match(a, /depenses: \{ faitPar: 'toi'/);
+});
