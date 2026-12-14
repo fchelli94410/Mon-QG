@@ -309,7 +309,7 @@
     // D108 (L7) : les 2 lignes qui demandent un geste ont leur bouton (hors puces, qui restent à 10 mots au plus) : réglages (même lien
     // que « Réglages » du menu, public/compta.js) et dépôt (même action que « Ajouter un papier » en haut de page)
     const gestes = [];
-    if (c.fec && !c.fec.conforme) gestes.push(['Fichier des écritures : ajoute ton numéro SIREN (identifiant de l’activité) dans les réglages', '<a class="pill bc-bt" href="/sites">Réglages</a>']);
+    if (c.fec && !c.fec.conforme) gestes.push(['Fichier des écritures : ajoute ton numéro SIREN (identifiant de l’activité) dans les réglages', '<a class="pill bc-bt" href="/reglages-compta">Réglages</a>']);
     // D103 (note de forme) : tous sans document du cabinet = une seule phrase
     const sans = puces.filter((x) => typeof x === 'string' && / : pas de document du cabinet$/.test(x));
     if (sans.length >= 2 && sans.length === Object.keys(cp).filter((k) => cp[k]).length) { const autres = puces.filter((x) => !sans.includes(x)); puces.length = 0; puces.push(...autres); gestes.unshift(['Aucun document du cabinet pour cette année : comparaison quand il les remettra', ferme ? '' : `<button type="button" class="pill bc-bt" data-action="deposer">${ui.ic('up', 14)}Déposer un document</button>`]); }

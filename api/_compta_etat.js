@@ -36,6 +36,7 @@ export async function opComptaEtat(req, res, { send, guard }) {
     return send(res, 200, { entites: [{ id: 'lmnp', nom: 'Location meublée', type: (CL && CL.typeCompta) || null, annees: annees(CL, CL && CL.anneesCloses) },
       ...ST.map((x) => ({ id: x.id, nom: x.nom, type: x.typeCompta || null, annees: annees(CG, anneesClosesSociete(chiffresSociete(x.id))) })), { id: 'perso', nom: 'Perso', type: (CP && CP.typeCompta) || null, annees: anneesPerso(CP, Number(aujourdhuiParis().slice(0, 4))) }] });
   }
+  if (s === 'reglages') return send(res, 200, await (await import('./_compta_reglages.js')).etatReglages(q.get('r'))); // D135 (REG1-REG5) : écran Réglages, lecture seule
   if (s !== 'lmnp' && s !== 'perso' && !IDS.includes(s)) return send(res, 400, { erreur: 'entité inconnue' });
   if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
   if (q.get('vue') === 'comptable') return send(res, 200, await (await import('./_compta_bilan.js')).etatBilan(s, q)); // D64 : parcours du bilan comptable (api/_compta_bilan.js)

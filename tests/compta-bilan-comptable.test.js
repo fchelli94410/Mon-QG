@@ -305,10 +305,10 @@ test('D108 (L6 à L8) : titres des étapes 4 et 5, gestes de la comparaison, en-
   const c = { erreurs: [], points: [], fec: { conforme: false }, comparaison: {
     fec: { sansDocument: true, lignes: [], resume: {} }, liasse: { sansDocument: true, lignes: [], resume: {} }, d2042: { sansDocument: true, lignes: [], resume: {} } } };
   const h = vue.pieces({ texte: 'définitives', liens: [{ id: 'fec', titre: 'FEC', format: 'x', lien: '/x' }] }, c, ui);
-  assert.match(h, /<div class="bc-geste"><span class="s">Fichier des écritures : ajoute ton numéro SIREN \(identifiant de l’activité\) dans les réglages<\/span><a class="pill bc-bt" href="\/sites">Réglages<\/a><\/div>/);
+  assert.match(h, /<div class="bc-geste"><span class="s">Fichier des écritures : ajoute ton numéro SIREN \(identifiant de l’activité\) dans les réglages<\/span><a class="pill bc-bt" href="\/reglages-compta">Réglages<\/a><\/div>/);
   assert.match(h, /<div class="bc-geste"><span class="s">Aucun document du cabinet pour cette année : comparaison quand il les remettra<\/span><button type="button" class="pill bc-bt" data-action="deposer">[\s\S]*?Déposer un document<\/button><\/div>/);
   const menu = require('node:fs').readFileSync(new URL('../public/compta.js', import.meta.url), 'utf8');
-  assert.match(menu, /<a class="regl" href="\/sites">\$\{ui\.GEAR\}Réglages<\/a>/, 'même lien que « Réglages » du menu');
+  assert.match(menu, /<a class="regl" href="\/reglages-compta">\$\{ui\.GEAR\}Réglages<\/a>/, 'même lien que « Réglages » du menu');
   assert.match(menu, /act === 'deposer'/, 'même action que « Ajouter un papier »');
   for (const li of h.match(/<li>[^<]*/g) || []) assert.ok(ui.mots(li.slice(4)) <= 10, li);
   const b = { an: AN, etapes: [], amortissements: { ouverture: null, lignes: [{ nom: 'Bien A', dotation: 100, deduite: 100, reportDebut: 0, reportFin: 0 }], total: { dotation: 100, deduite: 100, reportDebut: 0, reportFin: 0 }, resteAAmortir: 1000 },
