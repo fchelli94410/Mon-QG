@@ -39,7 +39,7 @@ const ESSAIS_F = path.join(SORTIE, 'essais-connexion.json'); // un essai par sit
 const DEMANDES_F = path.join(SORTIE, 'demandes-franck.json'); // codes à donner par Franck, la plus ancienne d'abord
 const PASSAGES = path.join(INDEX, 'Passages sites');
 const MAX_PAR_SITE = 12;
-const TEMPS_MAX_SITE = 4 * 60 * 1000; // par site, connexion comprise
+const TEMPS_MAX_SITE = (process.argv.includes('--voir') ? 8 : 4) * 60 * 1000; // par site, connexion comprise (visible : temps du captcha fait par Franck)
 const CONNECTER = process.argv.includes('--connecter');
 const APPRENDRE = process.argv.includes('--apprendre'); // Franck montre les pages, le robot note leurs adresses
 const PASSAGE = process.argv.includes('--passage');
@@ -237,6 +237,22 @@ async function connecterClavier(page, s, fin, acces) {
   } finally { acces = null; touches = null; }
 }
 
+// 14/12 : robot visible (--voir) et captcha à l'écran : le robot ne le résout jamais ; il attend que Franck le fasse
+// (au plus 3 min, ou l'heure limite du site), puis reprend. Robot caché : arrêt comme avant.
+async function captchaAffiche(page) {
+  if (await visiblePremier(page, CAPTCHA_VISIBLE)) return true;
+  for (const f of page.frames()) { const t = await f.evaluate(() => (document.body ? document.body.innerText : '')).catch(() => ''); if (blocage(t) === 'captcha') return true; }
+  return false;
+}
+async function attendreFranckCaptcha(page, s, fin) {
+  if (!VOIR || !(await captchaAffiche(page))) return false;
+  log(`[${s.id}] captcha à l'écran : Franck le fait, le robot attend (3 min au plus)`);
+  for (const limite = Math.min(fin, Date.now() + 180000); Date.now() < limite; await page.waitForTimeout(2000)) {
+    if (!(await captchaAffiche(page))) { await attendre(page); return true; }
+  }
+  return false;
+}
+
 // Code par SMS lu sur le PC (pc/sms-pc.mjs) : choisir « SMS » si le site propose plusieurs moyens, attendre la notification
 // de Lien avec Windows qui nomme le site (au plus 2 min), taper le code, cliquer « continuer ». Le code n'est jamais journalisé.
 const CHOIX_SMS = 'button, a, [role=button], [role=radio], label';
@@ -299,6 +315,10 @@ async function connecterSeul(page, s, fin) {
       if (!(await cliquerConnexion(page, s, s.selecteurs.suivant))) return { resultat: 'page', mode: 'bouton « suivant » introuvable ou interdit' };
       await page.locator(s.selecteurs.motDePasse).first().waitFor({ timeout: 10000 }).catch(() => {});
       champMdp = await visiblePremier(page, s.selecteurs.motDePasse);
+      if (!champMdp && await attendreFranckCaptcha(page, s, fin)) {
+        await page.locator(s.selecteurs.motDePasse).first().waitFor({ timeout: 15000 }).catch(() => {});
+        champMdp = await visiblePremier(page, s.selecteurs.motDePasse);
+      }
     }
     if (!champMdp) { const b = await bloqueApresEnvoi(page); return b ? { resultat: b, mode } : { resultat: 'page', mode: 'champ mot de passe introuvable' }; }
     if (Date.now() > fin) return TEMPS;
@@ -308,6 +328,7 @@ async function connecterSeul(page, s, fin) {
     const envoi = Date.now(); // un SMS éventuel part dès cet envoi
     if (!(await cliquerConnexion(page, s, s.selecteurs.bouton))) return { resultat: 'page', mode: 'bouton de connexion introuvable ou interdit' };
     let b = await bloqueApresEnvoi(page);
+    if (b === 'captcha' && await attendreFranckCaptcha(page, s, fin)) b = await bloqueApresEnvoi(page);
     if (b === 'code') {
       const texte = await texteDe(page);
       const champCode = await visiblePremier(page, CHAMP_CODE);
