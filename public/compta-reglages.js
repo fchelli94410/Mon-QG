@@ -53,7 +53,11 @@
     const liste = (o.comptes || []).filter((c) => !o.filtre || c.entites.includes(o.filtre));
     const filtres = `<div class="rg-filtres" role="group" aria-label="Filtrer par entité"><button type="button" class="rg-f${!o.filtre ? ' rg-on' : ''}" data-filtre="">Tous les comptes</button>${ents.map((e) => `<button type="button" class="rg-f${o.filtre === e.id ? ' rg-on' : ''}" data-filtre="${esc(e.id)}">${esc(e.nom)}</button>`).join('')}</div>`;
     const lignes = liste.map((c) => `<tr class="rg-l" data-fiche="${esc(c.id)}" tabindex="0"><td><b>${esc(c.nom)}</b></td><td>${c.entites.map((e) => pastille(e, ents)).join(' ') || '<span class="rg-gr">—</span>'}</td><td class="rg-gr" data-l="Biens">${esc(c.biens.join(', ') || '—')}</td><td class="rg-nw" data-l="IBAN">${iban(c)}</td><td data-l="Cartes">${cartes(c)}</td><td class="rg-gr" data-l="Prêts">${prets(c)}</td></tr>`).join('');
-    const tableau = `<div class="rg-card"><table class="rg-tab"><thead><tr><th>Compte</th><th>Entité</th><th>Biens</th><th>IBAN</th><th>Cartes</th><th>Prêts prélevés</th></tr></thead><tbody>${lignes || '<tr><td colspan="6" class="rg-gr">Aucun compte pour cette entité.</td></tr>'}</tbody></table></div>`;
+    // téléphone (maquette reglages-tel-comptes, relecture R1) : une ligne résumée par compte, pastille à droite ; le détail est dans la fiche
+    const cartesTxt = (c) => (c.cartes.length ? c.cartes.map((k) => `${k.usage} ${k.fin ? `•••• ${k.fin}` : '•••• à renseigner'}`).join(', ') : (c.cartesNote || 'cartes à renseigner'));
+    const resume = (c) => [c.biens.join(', '), cartesTxt(c), c.prets.length ? prets(c) : ''].filter(Boolean).map((x, i) => (i === 2 ? x : esc(x))).join(' · ');
+    const mobile = `<div class="rg-card rg-mob">${liste.map((c) => `<div class="rg-row" data-fiche="${esc(c.id)}" tabindex="0"><div class="rg-l1"><b>${esc(c.nom)}</b><span>${c.entites.map((e) => pastille(e, ents)).join(' ')}</span></div><div class="rg-l2">${resume(c)}</div></div>`).join('') || '<div class="rg-row rg-gr">Aucun compte pour cette entité.</div>'}</div>`;
+    const tableau = mobile + `<div class="rg-card rg-desk"><table class="rg-tab"><thead><tr><th>Compte</th><th>Entité</th><th>Biens</th><th>IBAN</th><th>Cartes</th><th>Prêts prélevés</th></tr></thead><tbody>${lignes || '<tr><td colspan="6" class="rg-gr">Aucun compte pour cette entité.</td></tr>'}</tbody></table></div>`;
     const fiche = o.fiche ? (o.comptes || []).find((c) => c.id === o.fiche) : null;
     const f = fiche ? `<div class="rg-fond" data-fermer="1"><div class="rg-fiche" role="dialog" aria-modal="true" aria-label="${esc(fiche.nom)}"><button type="button" class="rg-x" data-fermer="1">Fermer</button><h2>${esc(fiche.nom)}</h2>
       <dl><dt>Entité</dt><dd>${fiche.entites.map((e) => pastille(e, ents)).join(' ') || '—'}</dd><dt>Organisation décidée</dt><dd>${esc(fiche.organisation || '—')}</dd>
@@ -62,7 +66,7 @@
       ${fiche.sousComptes.length ? `<dt>Comptes</dt><dd>${fiche.sousComptes.map((s) => `${esc(s.nom)}${s.ouvert ? ` <span class="rg-gr">ouvert le ${jour(s.ouvert)}</span>` : ''}${s.ferme ? ` <span class="rg-gr">fermé le ${jour(s.ferme)}</span>` : ''}`).join('<br>')}</dd>` : ''}
       <dt>Dossier des relevés</dt><dd>${fiche.dossier ? esc(fiche.dossier) : '<span class="rg-gr">—</span>'}</dd></dl>
       <p class="rg-note">Sources : ${esc(fiche.sources.join(' ; '))}${o.sourceOrg ? `. Organisation : ${esc(o.sourceOrg)}` : ''}</p></div></div>` : '';
-    return `<div class="rg-top"><div><h1>Mes comptes</h1><p class="rg-sub">Un seul endroit pour tous tes comptes. Chaque page (location meublée, sociétés, perso) n’affiche que les siens.</p></div></div>${filtres}${tableau}
+    return `<div class="rg-top"><div><h1>Mes comptes</h1><p class="rg-sub rg-mob">${liste.length} compte${liste.length > 1 ? 's' : ''}</p><p class="rg-sub rg-desk">Un seul endroit pour tous tes comptes. Chaque page (location meublée, sociétés, perso) n’affiche que les siens.</p></div></div>${filtres}${tableau}
       <p class="rg-note">IBAN et 4 derniers chiffres des cartes « à renseigner » : ils ne sont dans aucun réglage aujourd’hui. Jamais le numéro de carte entier.</p>${f}`;
   }
 
@@ -81,7 +85,10 @@
   /** Page complète (pure, testée). o = { rubrique, comptes, collecte, entites, filtre, fiche, fraicheur, erreur, sourceOrg } */
   function page(o) {
     const rub = CODEES.has(o.rubrique) ? o.rubrique : 'comptes';
-    const corps = o.erreur ? `<p class="rg-err">Écran indisponible : ${esc(o.erreur)}</p>` : o.charge ? '<p class="rg-gr">Lecture des réglages…</p>' : rub === 'collecte' ? vueCollecte(o) : vueComptes(o);
+    // relecture R1 : registre absent ou illisible = « incomplet » dit en haut, jamais « 0 compte » sans explication
+    const pbs = Array.isArray(o.problemes) ? o.problemes : [];
+    const alerte = !o.erreur && !o.charge && (o.incomplet || pbs.length) ? `<div class="rg-card rg-pad rg-alerte"><b class="rg-rouge">${o.incomplet ? 'Incomplet' : 'À vérifier'}</b><ul class="rg-note">${pbs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
+    const corps = alerte + (o.erreur ? `<p class="rg-err">Écran indisponible : ${esc(o.erreur)}</p>` : o.charge ? '<p class="rg-gr">Lecture des réglages…</p>' : rub === 'collecte' ? vueCollecte(o) : vueComptes(o));
     // téléphone (maquette reglages-tel-menu) : sans rubrique choisie, la liste des rubriques seule ; sinon la rubrique et « ‹ Réglages »
     return `<div class="rg${o.menuTel ? ' rg-menu-tel' : ''}"><aside class="rg-side"><a class="rg-retour" href="/compta">‹ Compta</a><div class="rg-titre">Réglages</div>${nav(rub)}</aside><main class="rg-main"><a class="rg-retour rg-tel" href="?" data-menu="1">‹ Réglages</a>${corps}</main></div>`;
   }
@@ -105,7 +112,7 @@
     try {
       const [liste, comptes, col] = await Promise.all([lireJson('/api/compta-etat?s=liste'), lireJson('/api/compta-etat?s=reglages&r=comptes'), lireJson('/api/compta-etat?s=reglages&r=collecte')]);
       etat.entites = (liste.entites || []).map((e) => ({ id: e.id, nom: e.nom }));
-      etat.comptes = comptes.comptes || []; etat.sourceOrg = comptes.source || null; etat.collecte = col.collecte; etat.charge = false; montrer();
+      etat.comptes = comptes.comptes || []; etat.problemes = comptes.problemes || []; etat.incomplet = !!(comptes.incomplet || col.incomplet); etat.sourceOrg = comptes.source || null; etat.collecte = col.collecte; etat.charge = false; montrer();
       lireJson('/api/compta-etat?s=lmnp&vue=fraicheur').then((f) => { etat.fraicheur = f && !f.erreur ? f : null; montrer(); }).catch(() => {});
     } catch (e) { if (e.message === 'connexion') return connexion(); etat.erreur = e.message; etat.charge = false; montrer(); }
   }

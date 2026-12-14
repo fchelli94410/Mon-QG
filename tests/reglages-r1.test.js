@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { registre, collecte, verifierRegistre } from '../api/_compta_reglages.js';
+import { registre, collecte, verifierRegistre, problemesLecture } from '../api/_compta_reglages.js';
 const require = createRequire(import.meta.url);
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
 const charger = () => { require('../public/compta-ui.js'); require('../public/compta-reglages.js'); return globalThis.ComptaReglages; };
@@ -141,4 +141,40 @@ test('REG3 : le lien Réglages de /compta ouvre l’écran Réglages', () => {
   assert.match(src, /href="\/reglages-compta"/);
   const v = json('vercel.json');
   assert.ok(v.rewrites.some((r) => r.source === '/reglages-compta' && r.destination === '/compta-reglages.html'));
+});
+
+test('Relecture R1 : registre absent ou illisible = problème « registre illisible » et écran « Incomplet », pas 0 compte muet', () => {
+  assert.deepEqual(problemesLecture({ registre: true, collecte: true }), []);
+  const pb = problemesLecture({ registre: false, collecte: true });
+  assert.equal(pb.length, 1);
+  assert.match(pb[0], /^registre illisible : config\/comptes\.json/);
+  assert.equal(problemesLecture({ registre: false, collecte: false }).length, 2);
+  assert.deepEqual(problemesLecture(), [], 'les vrais fichiers du dépôt se lisent');
+  const R = charger();
+  const h = R.page({ rubrique: 'comptes', comptes: [], entites: [], incomplet: true, problemes: pb });
+  assert.match(h, /class="rg-rouge">Incomplet</);
+  assert.match(h, /registre illisible/);
+});
+
+test('Relecture R1 : prêt fini écarté selon le mois passé (heure de Paris), pas le mois UTC', () => {
+  const lm = { ...LMNP, biens: [{ id: 'x', nom: 'Bien X', prets: [{ compte: 'A', numero: 'ANCIEN', fin: '2026-11' }, { compte: 'A', numero: 'N2' }] }] };
+  assert.deepEqual(registre({ reg: REG, lmnp: lm, perso: PERSO, societes: SOC, mois: '2026-11' }).comptes.find((c) => c.id === 'a').prets.map((p) => p.numero), ['ANCIEN', 'N2']);
+  assert.deepEqual(registre({ reg: REG, lmnp: lm, perso: PERSO, societes: SOC, mois: '2026-12' }).comptes.find((c) => c.id === 'a').prets.map((p) => p.numero), ['N2']);
+  const src = readFileSync(new URL('../api/_compta_reglages.js', import.meta.url), 'utf8');
+  assert.match(src, /mois: auj\.slice\(0, 7\)/, 'etatReglages passe le mois de aujourdhuiParis()');
+});
+
+test('Relecture R1 : téléphone = une ligne résumée par compte (pastille à droite, « N comptes ») ; « ‹ Réglages » caché sur ordinateur', () => {
+  const R = charger();
+  const r = registre({ reg: REG, lmnp: LMNP, perso: PERSO, societes: SOC });
+  const h = R.page({ rubrique: 'comptes', comptes: r.comptes, entites: [{ id: 'lmnp', nom: 'Location' }, { id: 'perso', nom: 'Perso' }, { id: 'soc', nom: 'Société' }] });
+  assert.match(h, /<p class="rg-sub rg-mob">4 comptes<\/p>/);
+  const lignes = h.match(/<div class="rg-row" data-fiche="/g) || [];
+  assert.equal(lignes.length, 4);
+  assert.match(h, /<div class="rg-row" data-fiche="a"[^>]*><div class="rg-l1"><b>Banque A<\/b><span><span class="rg-pa"/);
+  assert.match(h, /<div class="rg-l2">Bien X · aucune carte · 2 prêts Bien X<\/div>/);
+  const css = readFileSync(new URL('../public/compta-reglages.css', import.meta.url), 'utf8');
+  const hors = css.split('@media')[0];
+  assert.match(hors, /\.rg-retour\.rg-tel,\.rg-mob\{display:none\}/);
+  assert.match(css, /@media \(max-width:820px\)\{[^@]*\.rg-mob\{display:block\}[^@]*\.rg-desk\{display:none\}/);
 });

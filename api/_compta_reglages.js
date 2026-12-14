@@ -7,8 +7,16 @@ import { createRequire } from 'node:module';
 const req = createRequire(import.meta.url);
 /** Chemins écrits en entier : Vercel voit les fichiers et les embarque (comme api/_config.js). */
 const lireOpt = (/** @type {() => any} */ f, /** @type {any} */ defaut) => { try { return f(); } catch { return defaut; } };
-export const REGISTRE = lireOpt(() => req('../config/comptes.json'), { comptes: [] });
-export const REGLES_COLLECTE = lireOpt(() => req('../config/collecte.json'), { quiFait: {}, suivi: {} });
+// relecture R1 : un registre absent ou illisible n'est jamais montré comme « 0 compte » : il remonte un problème (« incomplet » à l'écran)
+const ILLISIBLE = Symbol('illisible');
+const REG_LU = lireOpt(() => req('../config/comptes.json'), ILLISIBLE);
+const COL_LU = lireOpt(() => req('../config/collecte.json'), ILLISIBLE);
+export const REGISTRE = REG_LU === ILLISIBLE ? { comptes: [] } : REG_LU;
+export const REGLES_COLLECTE = COL_LU === ILLISIBLE ? { quiFait: {}, suivi: {} } : COL_LU;
+/** Problèmes de lecture des 2 fichiers du registre (vide = lus). @param {{ registre?: boolean, collecte?: boolean }} [lu] */
+export function problemesLecture(lu = { registre: REG_LU !== ILLISIBLE, collecte: COL_LU !== ILLISIBLE }) {
+  return [...(lu.registre ? [] : ['registre illisible : config/comptes.json absent ou mal formé']), ...(lu.collecte ? [] : ['registre illisible : config/collecte.json absent ou mal formé'])];
+}
 const SITES_PC = lireOpt(() => req('../pc/sites-factures.json'), { sites: [] });
 
 /** REG1 : contrôle du registre (liste des problèmes, vide = bon). @param {any} reg */
@@ -105,14 +113,17 @@ export function collecte({ sites, boites, regles, comptes }) {
 /** Réponse de /api/compta-etat?s=reglages&r=comptes|collecte (garde déjà passée par l'appelant). @param {string|null} r */
 export async function etatReglages(r) {
   const { LMNP, PERSO, BOITES, SOCIETES_TENUES, chiffresSociete } = await import('./_config.js');
-  const an = Number((await import('./_lmnp.js')).aujourdhuiParis().slice(0, 4));
+  const auj = (await import('./_lmnp.js')).aujourdhuiParis();
+  const an = Number(auj.slice(0, 4));
   // dossier des relevés d'une société : gabarit compilé par api/_config.js (fonction de l'année) : celui de l'année en cours
   const societes = SOCIETES_TENUES.map((/** @type {any} */ s) => {
     const rel = (lireOpt(() => chiffresSociete(s.id), {}) || {}).releves;
     return { id: s.id, nom: s.nom, releves: rel ? { ...rel, dossier: typeof rel.dossier === 'function' ? rel.dossier(an) : rel.dossier } : undefined };
   });
-  const reg = registre({ reg: REGISTRE, lmnp: LMNP, perso: PERSO, societes });
-  const pb = verifierRegistre(REGISTRE);
-  if (r === 'collecte') return { collecte: collecte({ sites: SITES_PC.sites || [], boites: BOITES, regles: REGLES_COLLECTE, comptes: reg.comptes }), problemes: pb };
-  return { ...reg, problemes: pb };
+  // mois du jour en heure de Paris (relecture R1 : pas en UTC, faux la 1re heure d'un mois)
+  const reg = registre({ reg: REGISTRE, lmnp: LMNP, perso: PERSO, societes, mois: auj.slice(0, 7) });
+  const pb = [...problemesLecture(), ...verifierRegistre(REGISTRE)];
+  const incomplet = problemesLecture().length > 0;
+  if (r === 'collecte') return { collecte: collecte({ sites: SITES_PC.sites || [], boites: BOITES, regles: REGLES_COLLECTE, comptes: reg.comptes }), problemes: pb, incomplet };
+  return { ...reg, problemes: pb, incomplet };
 }
