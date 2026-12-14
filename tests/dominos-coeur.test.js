@@ -202,3 +202,82 @@ test('C121 : D7 « Annuler » d’un « Fait seul » remet la tâche rangée ave
   await annulerFaitSeul(base, (await noterFaitSeul(base, { id: P.r, rc_id: P.r, statut: 'En attente' }, { resume: 'x', elements: [] })).id);
   assert.equal((await un(base, 'qg_taches', P.t)).statut, 'faite', 'une tâche faite ne revient pas');
 });
+
+test('C121 (M1) : une fusion ne refait aucun domino, ni dans le cœur ni dans la copie Notion', async () => {
+  C.imposerCopie(true); C.imposerLecture(true);
+  const base = baseMemoire();
+  const k = coeur({ qui: 'test', base });
+  const P = await paire(base, 'Notaire Hautecoeur', true);
+  const g = await base.inserer('qg_taches', { cle: 'c-hautg', titre: 'Appeler le notaire pour l’acte', statut: 'ouverte', date: auj });
+  assert.equal((await agir({ action: 'reunir', id: P.t, avec: g.id }, k)).ok, true);
+  assert.equal((await un(base, 'qg_taches', P.t)).statut, 'supprimee');
+  assert.equal((await un(base, 'qg_relances', P.r)).statut, 'ouverte', 'cœur : attente gardée');
+  assert.equal(archiveeN(P.tN), true, 'Notion : tâche réunie rangée');
+  assert.equal(ouverteN(P.rN), true, 'Notion : attente gardée (copie sans domino)');
+});
+
+test('C121 (M3) : un geste de robot ne fait aucun domino (cœur « garde », copie Notion sans domino)', async () => {
+  C.imposerCopie(true); C.imposerLecture(true);
+  const base = baseMemoire();
+  const robot = coeur({ qui: 'garde', base });
+  const P = await paire(base, 'Plombier Robotier', true);
+  const r = await robot.terminerTache(P.t);
+  const { copierTache } = await import('../api/_coeur/miroir.js');
+  await copierTache(r.tache, 'faite', { dominos: false });
+  assert.equal((await un(base, 'qg_relances', P.r)).statut, 'ouverte', 'cœur : attente restée ouverte');
+  assert.equal(archiveeN(P.tN), true);
+  assert.equal(ouverteN(P.rN), true, 'Notion : attente restée ouverte');
+  // technique.sortirTachesRobots : coche sans domino
+  const { sortirTachesRobots } = await import('../api/_coeur/technique.js');
+  const k = coeur({ qui: 'test', base });
+  const Q = await paire(base, 'Syndic Robotier', false);
+  await base.modifier('qg_taches', Q.t, { source: 'robot' }, (await un(base, 'qg_taches', Q.t)).version);
+  await sortirTachesRobots({ base, terminerTache: k.terminerTache, copier: async () => null });
+  assert.equal((await un(base, 'qg_taches', Q.t)).statut, 'faite');
+  assert.equal((await un(base, 'qg_relances', Q.r)).statut, 'ouverte', 'robot de nuit : aucun domino');
+});
+
+test('C121 (M2, F1, M4) : repère gardé si la remise échoue, ligne changée jamais remise, attente close par sa tâche désarchivée', async () => {
+  C.imposerCopie(false); C.imposerLecture(true);
+  const base = baseMemoire();
+  const k = coeur({ qui: 'test', base });
+  // M2 : conflit de version à la 1re remise → 2e essai, remise faite, repère vidé
+  const P = await paire(base, 'Cabinet Conflit', false);
+  await k.terminerTache(P.t);
+  const vrai = base.modifier;
+  let coups = 0;
+  base.modifier = async (table, id, patch, v) => { if (table === 'qg_relances' && patch.statut === 'ouverte' && !coups++) throw Object.assign(new Error('modifié entre-temps'), { concurrence: true }); return vrai.call(base, table, id, patch, v); };
+  await k.rouvrirTache(P.t);
+  base.modifier = vrai;
+  assert.equal(coups, 2, 'un essai de plus');
+  assert.equal((await un(base, 'qg_relances', P.r)).statut, 'ouverte', 'remise au 2e essai');
+  assert.deepEqual(base.kv.get('dominos:' + P.t).relances, [], 'id remis = retiré du repère');
+  // remise impossible (doublon ouvert de même clé) : l'id reste dans le repère
+  await k.terminerTache(P.t);
+  await base.inserer('qg_relances', { cle: 'r-Cabinet Conflit', objet: 'Doublon inventé', genre: 'attente', statut: 'ouverte' });
+  await k.rouvrirTache(P.t);
+  assert.equal((await un(base, 'qg_relances', P.r)).statut, 'fermee');
+  assert.deepEqual(base.kv.get('dominos:' + P.t).relances.map((e) => e.id), [P.r], 'pas remise = gardée dans le repère');
+  // F1 : tâche rangée par D6 puis changée à la main : jamais remise par D7
+  const Q = await paire(base, 'Garage Changeant', false);
+  await agir({ action: 'relance_abandon', id: Q.r }, k);
+  const tq = await un(base, 'qg_taches', Q.t);
+  await base.modifier('qg_taches', Q.t, { detail: 'note ajoutée après' }, tq.version);
+  await agir({ action: 'desarchiver', id: Q.r }, k);
+  assert.equal((await un(base, 'qg_taches', Q.t)).statut, 'supprimee', 'ligne changée depuis le domino : laissée');
+  // M4 : attente close avec sa tâche (« tache_liee ») : se désarchive, et quitte le repère de la tâche
+  const R = await paire(base, 'Banque Desarchive', false);
+  await k.terminerTache(R.t);
+  const d = await agir({ action: 'desarchiver', id: R.r }, k);
+  assert.equal(d.ok, true, JSON.stringify(d));
+  assert.match(d.message, /attends de nouveau/);
+  assert.equal((await un(base, 'qg_relances', R.r)).statut, 'ouverte');
+  assert.deepEqual(base.kv.get('dominos:' + R.t).relances, [], 'repère de la tâche consommé');
+  // F3 : tâche sans mot d'attente cochée = aucune lecture des attentes
+  const t = await base.inserer('qg_taches', { cle: 'c-f3', titre: 'Acheter du pain', statut: 'ouverte', date: auj });
+  const lire = base.lire; let lectures = 0;
+  base.lire = async (table, f) => { if (table === 'qg_relances') lectures++; return lire.call(base, table, f); };
+  await k.terminerTache(t.id);
+  base.lire = lire;
+  assert.equal(lectures, 0);
+});

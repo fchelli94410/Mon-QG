@@ -237,7 +237,7 @@ export async function retabli({ robot }) {
   const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
   const { copierTache } = await import('./_coeur/miroir.js');
   const a = alertesAFermer(await k.base.lire('qg_taches', { statut: 'ouverte' }), robot);
-  for (const t of a) { const r = await k.terminerTache(t.id); await copierTache(r && r.tache, 'faite').catch(() => {}); }
+  for (const t of a) { const r = await k.terminerTache(t.id, { dominos: false }); await copierTache(r && r.tache, 'faite', { dominos: false }).catch(() => {}); } // C121 : robot = aucun domino
   const { fermerTechnique } = await import('./_coeur/technique.js'); // TAC2 : alertes du journal technique
   const titre = texteAlerte({ robot, lien: '', quand: '' }).titre, n = await fermerTechnique(k.base, (l) => l.titre === titre);
   return { ok: true, fermees: a.length + n };

@@ -262,8 +262,9 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     return { action: 'maj', tache: apres, raison: 'meme' };
   }
 
+  const DOM = qui !== 'garde'; // C121 (M3) : un geste de robot (« garde », robots de nuit et de la compta) ne fait jamais de domino
   // C121 : dominos du cœur (dominosCoeur.js, ne lève jamais), un seul niveau ; { dominos: false } = sans (synchro, fusions, « Changer »)
-  const dominos = (genre, avant, apres) => import('./dominosCoeur.js').then((m) => m[genre]({ base, aujourdhui, fermerRelance, reporterRelance, supprimerTache }, avant, apres));
+  const dominos = (genre, avant, apres) => import('./dominosCoeur.js').then((m) => m[genre]({ base, aujourdhui, fermerRelance, reporterRelance, supprimerTache }, avant, apres)).catch((e) => { console.warn('dominos du cœur :', e.message); return []; }); // F5 : module illisible = geste gardé, sans domino
   async function changerTache(id, patch, action, dom = false) {
     for (let essai = 0; essai < 3; essai++) {
       const t = await base.un('qg_taches', 'id', id);
@@ -282,14 +283,14 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   }
 
   // Cocher (« faite ») : idempotent, une tâche cochée deux fois reste cochée une fois.
-  const terminerTache = (id, { dominos: d = true } = {}) => changerTache(id, (t) => (t.statut === 'faite' ? {} : { statut: 'faite', fait_le: new Date().toISOString() }), 'faite', d);
+  const terminerTache = (id, { dominos: d = DOM } = {}) => changerTache(id, (t) => (t.statut === 'faite' ? {} : { statut: 'faite', fait_le: new Date().toISOString() }), 'faite', d);
   // Effacer : sort de toutes les listes et de tous les compteurs, sans être comptée faite.
-  const supprimerTache = (id, { dominos: d = true } = {}) => changerTache(id, () => ({ statut: 'supprimee' }), 'supprimee', d);
-  const rouvrirTache = (id, { dominos: d = true } = {}) => changerTache(id, () => ({ statut: 'ouverte', fait_le: null }), 'rouverte', d);
+  const supprimerTache = (id, { dominos: d = DOM } = {}) => changerTache(id, () => ({ statut: 'supprimee' }), 'supprimee', d);
+  const rouvrirTache = (id, { dominos: d = DOM } = {}) => changerTache(id, () => ({ statut: 'ouverte', fait_le: null }), 'rouverte', d);
   // Réordonner à la main (T11) : la carte prend la place entre ses deux voisines.
   const ordonnerTache = (id, ordre) => changerTache(id, () => ({ ordre: Number(ordre) }), 'ordonnee');
   // Déplacer : une date, ou null pour « Un jour ».
-  const deplacerTache = (id, date, { dominos: d = true } = {}) => changerTache(id, (t) => ({ date: date || null, un_jour_depuis: date ? null : (t.un_jour_depuis || aujourdhui()) }), 'deplacee', d);
+  const deplacerTache = (id, date, { dominos: d = DOM } = {}) => changerTache(id, (t) => ({ date: date || null, un_jour_depuis: date ? null : (t.un_jour_depuis || aujourdhui()) }), 'deplacee', d);
   // ECR43 (C100) : le titre écrit sur place dans la fiche des 8 jours (120 caractères au plus)
   const renommerTache = (id, titre) => changerTache(id, () => ({ titre: String(titre).trim().slice(0, 120) }), 'renommee');
 
@@ -392,9 +393,9 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     throw new Error('relance modifiée trop souvent en même temps');
   }
 
-  const fermerRelance = (id, raison = 'reponse', mail = null, { dominos: d = true } = {}) =>
+  const fermerRelance = (id, raison = 'reponse', mail = null, { dominos: d = DOM } = {}) =>
     changerRelance(id, (r) => (r.statut !== 'ouverte' ? {} : { statut: 'fermee', ferme_raison: raison, ferme_par: mail, ferme_le: aujourdhui() }), 'fermee', d);
-  const reporterRelance = (id, date, { dominos: d = true } = {}) => changerRelance(id, () => ({ prochaine: date }), 'reportee', d); // aucun domino (D3 va de la tâche à l'attente)
+  const reporterRelance = (id, date, { dominos: d = DOM } = {}) => changerRelance(id, () => ({ prochaine: date }), 'reportee', d); // aucun domino (D3 va de la tâche à l'attente)
 
   // Franck vient d'envoyer une relance (même fil ou même personne) : +1, nouvelle date ; après 2, question « on décide ».
   async function relanceEnvoyee(id, envoyeLe = aujourdhui()) {
