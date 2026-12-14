@@ -1,9 +1,10 @@
-// C123 dans un vrai navigateur (Chromium), hors de npm test : node tests/ecrans-tel-jours.mjs [dossier des captures]
+// C123 et C124 dans un vrai navigateur (Chromium), hors de npm test : node tests/ecrans-tel-jours.mjs [dossier des captures]
 // L'iPhone (« ?tel=1 », body.tel) à 390 × 844 et 430 × 932, texte à 100 % et 200 % : 8 pages de jour (ECR33) avec les points
 // (ECR32), le point du jour marqué, mêmes cartes et mêmes nombres que la vue « huit » (celle des 8 jours de l'ordinateur), aucun
 // titre coupé (A1), cibles d'au moins 44 px, rien sous le « + » ni sous les points (A4), 4 onglets (B1), rond = Fait et la carte
 // reste (ECR24), carte = fiche pleine page (F2) avec « Fait » en tête et « Demain », Plus (B3), J'attends avec « Reçu » (J1),
 // Ajouter avec son bouton pleine largeur (J2), aucune erreur JavaScript. Données inventées, faux cœur en mémoire (jamais Notion).
+// C124 : panneaux du modèle Trello de Franck, glisser-déposer prouvé au doigt (vrais événements tactiles), césure, dossier ouvert à 200 %.
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -44,6 +45,7 @@ const nouveauMonde = async () => {
       { id: 't2', statut: 'ouverte', titre: 'Étape inventée en retard', date: ajouterJours(auj, -2), dossier_id: DA, cree_le: maintenant },
       { id: 't3', statut: 'ouverte', titre: 'Rembourser la caution inventée de l’appartement de la rue Imaginaire, avec un titre vraiment très long pour tenir sur trois lignes', date: auj, cree_le: maintenant },
       { id: 't4', statut: 'ouverte', titre: 'Tâche inventée de demain', date: demain, cree_le: maintenant },
+      { id: 't6', statut: 'ouverte', titre: 'Carte inventée à glisser', date: auj, cree_le: maintenant },
       { id: 't5', statut: 'faite', titre: 'Tâche inventée déjà faite', date: auj, cree_le: maintenant, faite_le: maintenant },
       ...Array.from({ length: 9 }, (_, i) => ({ id: 'l' + i, statut: 'ouverte', titre: 'Tâche inventée de la longue liste n° ' + (i + 1), date: ajouterJours(auj, 3), cree_le: maintenant }))
     ],
@@ -55,7 +57,7 @@ const nouveauMonde = async () => {
   });
   await base.etatEcrire('fiches:import', { le: maintenant, importees: 1 });
   await base.etatEcrire('fiche:' + DA, fiche(DA, 'Dossier inventé A'));
-  lecteursAgenda.rdv = async (debut, fin) => ({ evenements: [{ id: 'e1', titre: 'Visite inventée', debut: `${demain}T10:00`, fin: `${demain}T11:00`, journee: false }].filter((e) => e.debut.slice(0, 10) >= debut && e.debut.slice(0, 10) <= fin), agenda: 'ok' });
+  lecteursAgenda.rdv = async (debut, fin) => ({ evenements: [{ id: 'e1', titre: 'Visite inventée de l’appartement', debut: `${demain}T10:00`, fin: `${demain}T11:00`, journee: false }].filter((e) => e.debut.slice(0, 10) >= debut && e.debut.slice(0, 10) <= fin), agenda: 'ok' });
   monde = { base, c: coeur({ base, qui: 'test', juge: async () => ({ verdict: 'different' }), choisir: async () => null }), journal: [] };
   return monde;
 };
@@ -120,34 +122,61 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
     verifier(await pg.locator('.jt-points button').count() === 8 && await pg.locator('.jt-points button').first().getAttribute('aria-current') === 'true', `${L} ECR32 : 8 points, celui d’aujourd’hui marqué`);
     // mêmes cartes et mêmes nombres que la vue « huit » (les 8 jours de l'ordinateur)
     const h = await lireVue('huit', {}, monde.c);
-    const ecran = await pg.evaluate(() => [...document.querySelectorAll('.jt-jour')].map((x) => ({ date: x.dataset.date, ids: [...x.querySelectorAll('.jt-carte[data-id]')].map((c) => c.dataset.id).sort(), avance: (x.querySelector('.jt-avance span') || {}).textContent || '' })));
+    const ecran = await pg.evaluate(() => [...document.querySelectorAll('.jt-jour')].map((x) => ({ date: x.dataset.date, ids: [...x.querySelectorAll('.jt-carte[data-id]')].map((c) => c.dataset.id).sort(), nb: x.querySelector('.jt-nb').textContent })));
     const memes = h.jours.every((j, i) => ecran[i] && ecran[i].date === j.date && JSON.stringify(ecran[i].ids) === JSON.stringify(j.cartes.filter((c) => c.genre !== 'rdv').map((c) => c.id).sort())
-      && (!j.cochables || ecran[i].avance === `${j.faites} fait${j.faites > 1 ? 's' : ''} sur ${j.cochables}`));
-    verifier(memes, `${L} P1 : mêmes cartes et mêmes « N fait sur M » que la vue huit (${ecran[0].avance})`);
-    verifier(await pg.locator('.jt-jour').first().locator('.jt-resume', { hasText: 'Encore' }).count() === 1, `${L} C1 : « Encore N à faire » en mots sur Aujourd’hui`);
+      && ecran[i].nb === String(j.cartes.filter((c) => !c.faite).length));
+    verifier(memes, `${L} P1 : mêmes cartes et même nombre de cartes que la vue huit (${ecran[0].nb})`);
+    verifier(await pg.locator('.jt-jour').first().locator('.jt-sous', { hasText: 'encore' }).count() === 1, `${L} C1 : « encore N à faire » en une ligne discrète sous l’en-tête d’Aujourd’hui`);
+    // C124 : la présentation du tableau Trello de Franck
+    const tr = await pg.evaluate(() => { const l = [...document.querySelectorAll('.jt-jour')], a = l[0].getBoundingClientRect(), b = l[1].getBoundingClientRect(), c = l[0].querySelector('.jt-carte[data-id]'); return { fond: getComputedStyle(l[0]).backgroundColor, page: getComputedStyle(document.body).backgroundColor, rayon: parseFloat(getComputedStyle(l[0]).borderTopLeftRadius), large: Math.round(a.width), voisin: Math.round(b.left), w: innerWidth, h2: l.map((s) => s.querySelector('.jt-tete h2').textContent), menu: l.every((s) => s.querySelector('.jt-tete .jt-nb') && s.querySelector('.jt-tete [data-menu]')), ajout: l.every((s) => s.querySelector('.jt-ajout').textContent === '+ Ajouter une carte' && s.lastElementChild.classList.contains('jt-ajout')), carte: getComputedStyle(c).backgroundColor, ombre: getComputedStyle(c).boxShadow !== 'none', groupes: document.querySelectorAll('.jt-groupe, .jt-jour h3').length, snap: getComputedStyle(document.querySelector('#jt-jours')).scrollSnapType }; });
+    verifier(tr.fond !== tr.page && tr.rayon >= 12 && tr.large >= tr.w - 60 && tr.large <= tr.w - 30 && tr.voisin < tr.w && tr.carte === 'rgb(255, 255, 255)' && tr.ombre && /x mandatory/.test(tr.snap), `${L} C124 : un panneau gris arrondi par jour, presque pleine largeur, le voisin dépasse, cartes blanches ombrées, page par page (${tr.large}/${tr.w}, voisin à ${tr.voisin}, ${tr.fond})`);
+    verifier(tr.h2.every((x) => /^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) \d{1,2}$/.test(x)) && tr.menu && tr.ajout && tr.groupes === 0 && (([r, v, bl]) => Math.min(r, v, bl) >= 235 && r - bl <= 12)((tr.page.match(/\d+/g) || []).map(Number)), `${L} C124 : en-tête « ${tr.h2[0]} » avec nombre et « ··· », « + Ajouter une carte » en bas, plus de groupes, fond crème de l’appli (${tr.page}, pas le rose de Trello)`);
     // A1 : aucun titre ni sous-ligne coupés (pas de « … », pas de ligne cachée), pas de défilement de côté de la page
-    const coupes = await pg.evaluate(() => [...document.querySelectorAll('.jt-jour')].slice(0, 2).flatMap((x) => [...x.querySelectorAll('.jt-carte .t, .jt-carte .d, .jt-rdv .t')])
+    const coupes = await pg.evaluate(() => [...document.querySelectorAll('.jt-jour')].slice(0, 2).flatMap((x) => [...x.querySelectorAll('.jt-carte .t, .jt-carte .d')])
       .filter((e) => { const c = getComputedStyle(e); return e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || c.textOverflow === 'ellipsis' || (c.webkitLineClamp && c.webkitLineClamp !== 'none'); }).map((e) => e.textContent));
     verifier(!coupes.length, `${L} A1 : 0 titre coupé ${coupes.join(' | ')}`);
-    const rdvL = await pg.evaluate(() => [...document.querySelectorAll('.jt-jour')].slice(0, 2).flatMap((x) => [...x.querySelectorAll('.jt-rdv')]).map((e) => [Math.round(e.getBoundingClientRect().width), Math.round(e.querySelector('.t').getBoundingClientRect().width), innerWidth, e.querySelector('.h').textContent, (() => { const rg = document.createRange(); rg.selectNodeContents(e.querySelector('.h')); return new Set([...rg.getClientRects()].map((x) => Math.round(x.top))).size === 1; })()]));
-    verifier(rdvL.length > 0 && rdvL.every(([l, t, w, hh, uneLigne]) => l >= w - 60 && t >= 150 && hh === '10 h' && uneLigne), `${L} : rendez-vous sur toute la largeur, titre lisible, à la bonne heure (${JSON.stringify(rdvL)})`);
+    const rdvL = await pg.evaluate(() => [...document.querySelectorAll('.jt-jour')].slice(0, 2).flatMap((x) => [...x.querySelectorAll('.jt-carte.g-rdv')]).map((e) => [Math.round(e.getBoundingClientRect().width), Math.round(e.querySelector('.t').getBoundingClientRect().width), Math.round(e.closest('.jt-jour').getBoundingClientRect().width), e.querySelector('.jt-et.h').textContent, (() => { const rg = document.createRange(); rg.selectNodeContents(e.querySelector('.jt-et.h')); return new Set([...rg.getClientRects()].map((x) => Math.round(x.top))).size === 1; })()]));
+    verifier(rdvL.length > 0 && rdvL.every(([l, t, w, hh, uneLigne]) => l >= w - 24 && t >= 150 && hh === '10 h' && uneLigne), `${L} : rendez-vous = une carte du panneau, titre lisible, heure en étiquette (${JSON.stringify(rdvL)})`);
+    // relecture C123 (après 2) : un titre coupé en fin de ligne l'est avec un trait d'union (page en français)
+    const cesure = await pg.evaluate(() => ({ lang: document.documentElement.lang, sans: [...document.querySelectorAll('.jt-carte .t, .jt-tete h2')].filter((e) => getComputedStyle(e).hyphens !== 'auto').length }));
+    verifier(cesure.lang === 'fr' && !cesure.sans, `${L} : césure française (hyphens: auto) sur tous les titres des cartes et des jours, rendez-vous compris (${cesure.sans} sans)`);
     verifier(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${L} : la page ne défile pas de côté`);
-    const fs = await pg.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.jt-carte .t')).fontSize));
+    const fs = await pg.evaluate(() => Math.min(...[...document.querySelectorAll('.jt-jour:first-child .jt-carte .t')].map((e) => parseFloat(getComputedStyle(e).fontSize))));
     verifier(fs >= 18.9, `${L} A2 : titres d’au moins 19 px (${fs} px)`);
     // cibles d'au moins 44 px
-    const petites = await pg.evaluate(() => [...document.querySelectorAll('.jt-jour:first-child :is(.jt-rond, .jt-fleche:not(:disabled), .jt-ajout, .jt-pastille), .jt-points button, .onglets button')]
+    const petites = await pg.evaluate(() => [...document.querySelectorAll('.jt-jour:first-child :is(.jt-rond, .jt-menu-b, .jt-ajout), .jt-points button, .onglets button')]
       .filter((e) => e.offsetParent !== null).map((e) => { const r = e.getBoundingClientRect(); return [e.className || e.textContent, Math.round(r.width), Math.round(r.height)]; }).filter(([, w, hh]) => w < 44 || hh < 44));
     verifier(!petites.length, `${L} : cibles d’au moins 44 × 44 px ${JSON.stringify(petites)}`);
     // A4 : ni « + » rond ni ancien bouton micro sur la page des jours ; le bas de la page passe au-dessus des points
     verifier(await pg.locator('.a4 .plus:visible, #ajouter:visible').count() === 0, `${L} A4 : aucun bouton flottant sur la page des jours`);
-    const bas = await pg.evaluate(() => { const j = document.querySelector('.jt-jour'); j.scrollTop = j.scrollHeight; const d = j.lastElementChild.getBoundingClientRect(), p = document.querySelector('.jt-points').getBoundingClientRect(); return [Math.round(d.bottom), Math.round(p.top)]; });
-    await pg.waitForTimeout(150);
-    verifier(bas[0] <= bas[1] + 1, `${L} A4 : la dernière chose de la page finit au-dessus des points (${bas.join(' ≤ ')})`);
-    await pg.evaluate(() => { document.querySelector('.jt-jour').scrollTop = 0; });
+    const bas = await pg.evaluate(() => { const j = document.querySelector('.jt-jour'), d = j.getBoundingClientRect(), p = document.querySelector('.jt-points').getBoundingClientRect(); return [Math.round(d.bottom), Math.round(p.top)]; });
+    verifier(bas[0] <= bas[1] + 1, `${L} A4 : le panneau du jour (et « + Ajouter une carte ») finit au-dessus des points (${bas.join(' ≤ ')})`);
     // B1 : 4 onglets
     const onglets = await pg.evaluate(() => [...document.querySelectorAll('#onglets button')].filter((x) => x.offsetParent !== null).map((x) => [...x.querySelectorAll('span')].filter((y) => getComputedStyle(y).display !== 'none').map((y) => y.textContent).join('').trim()));
     verifier(JSON.stringify(onglets) === JSON.stringify(['Jours', 'J’attends', 'Dossiers', 'Plus']), `${L} B1 : 4 onglets visibles sur l’accueil (${onglets.join(', ') || (taille > 100 ? 'libellés cachés à 200 %' : '')})` + (taille > 100 ? ' (à 200 % : icônes seules, noms gardés pour la lecture)' : ''));
     await pg.screenshot({ path: path.join(DOSSIER, `jours-${vue.width}-${taille}.png`) });
+    // C124 : glisser-déposer au doigt (vrais événements tactiles de Chromium : appui long, glisser, lâcher), comme Trello
+    const cdp = await cx.newCDPSession(pg);
+    const toucher = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y })) });
+    const centre = async (sel) => { const bb = await pg.locator(sel).boundingBox(); return [bb.x + bb.width / 2, bb.y + Math.min(bb.height / 2, 30)]; };
+    const glisser = async (de, chemin) => { await toucher('touchStart', [de]); await pg.waitForTimeout(450); for (const [x, y, w] of chemin) { await toucher('touchMove', [[x, y]]); await pg.waitForTimeout(w || 30); } await toucher('touchEnd', []); await pg.waitForTimeout(900); };
+    const ordreDe = (i) => pg.evaluate((k) => [...document.querySelectorAll('.jt-jour')[k].querySelectorAll('.jt-liste > .jt-carte[data-id]')].map((c) => c.dataset.id), i);
+    const recharge = async () => { await pg.reload(); await pg.waitForSelector('.a4.jt:not(.charge) .jt-jour', { timeout: 15000 }); await pg.waitForTimeout(600); };
+    const avantG = await ordreDe(0);
+    const de = await centre('.jt-jour:first-child .jt-carte[data-id="t6"]'), haut = await centre('.jt-jour:first-child .jt-liste > .jt-carte:first-child');
+    await glisser(de, Array.from({ length: 10 }, (_, k) => [de[0], de[1] + (haut[1] - 24 - de[1]) * (k + 1) / 10]));
+    const ordreG = await ordreDe(0), envoi1 = monde.journal.filter((a) => a.action === 'glisser').pop();
+    verifier(avantG.indexOf('t6') > 0 && ordreG[0] === 't6' && !!envoi1 && envoi1.id === 't6' && envoi1.jour === auj && envoi1.ids[0] === 't6', `${L} C124 : appui long + glisser vers le haut = carte réordonnée dans le jour, action « glisser » du cœur (${avantG.join(',')} → ${ordreG.join(',')})`);
+    await recharge();
+    verifier((await ordreDe(0))[0] === 't6', `${L} C124 : après rechargement, la carte reste en tête du jour (${(await ordreDe(0)).join(',')})`);
+    const de2 = await centre('.jt-jour:first-child .jt-carte[data-id="t6"]');
+    await glisser(de2, [[de2[0] + 30, de2[1]], [vue.width / 2 + 60, de2[1]], [vue.width - 12, de2[1], 900], [vue.width - 70, de2[1] + 6, 300], [vue.width / 2, de2[1] + 200, 300]]);
+    const t6 = await monde.base.un('qg_taches', 'id', 't6'), envoi2 = monde.journal.filter((a) => a.action === 'glisser').pop();
+    verifier(t6.date === demain && envoi2.jour === demain && envoi2.ids.includes('t6'), `${L} C124 : carte amenée au bord droit = posée dans le jour suivant (cœur : ${t6.date}, ordre envoyé ${envoi2.ids.join(',')})`);
+    await pg.waitForTimeout(4500); // le bandeau « Annuler » passe
+    await recharge();
+    verifier((await ordreDe(1)).includes('t6') && !(await ordreDe(0)).includes('t6'), `${L} C124 : après rechargement, la carte est dans Demain (${(await ordreDe(1)).join(',')})`);
+    await pg.screenshot({ path: path.join(DOSSIER, `glisse-${vue.width}-${taille}.png`) });
     // changer de jour : le point suit
     await pg.click('.jt-points button:nth-child(2)'); await pg.waitForTimeout(900);
     verifier(await pg.locator('.jt-points button:nth-child(2)').getAttribute('aria-current') === 'true', `${L} ECR32 : le 2e point est marqué sur la page de demain`);
@@ -170,7 +199,7 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
     verifier(/En retard de 2 jours/.test(await pg.locator('.ficheTel .ft-puce').textContent()), `${L} F2 : la puce dit « En retard de 2 jours »`);
     await pg.click('.ficheTel [data-fermer]'); await pg.waitForTimeout(300);
     // J2 : Ajouter avec son bouton pleine largeur ; le ✓ et Siri partent
-    await pg.click('.jt-jour:first-child [data-ajout]'); await pg.waitForSelector('#feuille .ajout-tel'); await pg.waitForTimeout(300);
+    await pg.click('.jt-jour:first-child .jt-ajout'); await pg.waitForSelector('#feuille .ajout-tel'); await pg.waitForTimeout(300);
     const aj = await pg.locator('#feuille .ajout-tel').boundingBox();
     verifier(!!aj && aj.width >= vue.width - 80 && aj.height >= 52 && !(await pg.locator('#feuille .siri-ligne').isVisible()), `${L} J2 : bouton « Ajouter » pleine largeur, Siri parti dans Plus`);
     await pg.screenshot({ path: path.join(DOSSIER, `ajouter-${vue.width}-${taille}.png`) });
@@ -212,10 +241,20 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
     await pg.click('#onglets [data-vue="projets"]'); await pg.waitForSelector('.dos4-page:not(.charge)'); await pg.waitForTimeout(300);
     verifier(await pg.locator('.dos4-page .titre .compteur').count() === 0, `${L} D1 : plus de « N en cours » en double`);
     await pg.screenshot({ path: path.join(DOSSIER, `dossiers-${vue.width}-${taille}.png`) });
+    // relecture C123 (après 2) : le dossier ouvert aligné à gauche comme les autres pages, l'anneau entièrement visible
+    await pg.click(`.dos4-page [data-dossier="${DA}"]`); await pg.waitForSelector('.dos4.page #dossier-titre:not([aria-busy])', { timeout: 5000 }); await pg.waitForTimeout(500);
+    const dg = await pg.evaluate(() => {
+      const gauche = (e) => { const rg = document.createRange(); rg.selectNodeContents(e); return Math.round(Math.min(...[...rg.getClientRects()].map((x) => x.left))); };
+      const sec = document.querySelector('.dos4.page'), an = sec.querySelector('.dos-tete .mini-anneau').getBoundingClientRect(), ti = sec.querySelector('#dossier-titre').getBoundingClientRect();
+      return { retour: gauche(sec.querySelector('.ft-retour')), sections: [...sec.querySelectorAll('.sec-dos h2')].map(gauche), anneau: [Math.round(an.left), Math.round(an.right), Math.round(an.top), Math.round(an.bottom)], titre: Math.round(ti.left), large: innerWidth, texte: (() => { const rg = document.createRange(); rg.selectNodeContents(sec.querySelector('.dos-tete .mini-anneau b')); return Math.round(rg.getBoundingClientRect().width); })() };
+    });
+    verifier(dg.retour <= 32 && dg.sections.length >= 2 && dg.sections.every((x) => x <= 32), `${L} : dossier ouvert, « ‹ Dossiers » et les titres de section à gauche (${dg.retour}, ${dg.sections.join(', ')})`);
+    verifier(dg.anneau[0] >= 8 && dg.anneau[1] <= dg.large - 8 && dg.anneau[1] <= dg.titre && dg.texte <= dg.anneau[1] - dg.anneau[0] - 8, `${L} : dossier ouvert, anneau entièrement visible, « 0/2 » dedans, à gauche du titre (${dg.anneau.join(', ')} ; texte ${dg.texte} ; titre ${dg.titre})`);
+    await pg.screenshot({ path: path.join(DOSSIER, `dossier-ouvert-${vue.width}-${taille}.png`) });
     verifier(!err.length, `${L} : aucune erreur JavaScript ${err.join(' | ')}`);
     await cx.close();
   }
 }
-await b.close(); s.close();
+await Promise.race([b.close(), new Promise((ok) => setTimeout(ok, 5000))]); s.closeAllConnections?.(); s.close(); // sous Windows, la fermeture de Chromium peut ne jamais rendre la main
 console.log(`\nCaptures : ${DOSSIER}`);
-if (echecs.length) { console.log(`${echecs.length} échec(s)`); process.exit(1); } else console.log('Tout est bon.');
+if (echecs.length) { console.log(`${echecs.length} échec(s)`); process.exit(1); } else { console.log('Tout est bon.'); process.exit(0); }
