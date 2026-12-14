@@ -232,6 +232,19 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
       await pg.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await pg.waitForTimeout(200); await toucher('touchEnd', []); await pg.waitForTimeout(600);
       verifier(!(await pg.locator('.jt-fantome, .jt-carte.trou').count()) && monde.journal.length === n0 && JSON.stringify(await ordreDe(0)) === JSON.stringify(av), `${L} G1 : appli mise en arrière-plan pendant le glisser = carte remise, rien d'écrit`);
     }
+    // C140 : « + Ajouter une carte » = on écrit dans la colonne ; Entrée ajoute, le champ reste ouvert ; ✕ le ferme
+    {
+      await recharge(); const n0 = monde.journal.length;
+      await pg.locator('.jt-jour.auj .jt-ajout').click(); await pg.waitForTimeout(200);
+      const ouvert = await pg.locator('.jt-jour.auj .jt-saisie textarea').count();
+      await pg.locator('.jt-jour.auj .jt-saisie textarea').fill('Appeler le plombier inventé'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(900);
+      const env = monde.journal.slice(n0).find((x) => x.action === 'ajouter');
+      const vu = await pg.evaluate(() => ({ carte: [...document.querySelectorAll('.jt-jour.auj .jt-liste .t')].some((t) => /plombier inventé/.test(t.textContent)), champ: !!document.querySelector('.jt-jour.auj .jt-saisie textarea'), vide: (document.querySelector('.jt-jour.auj .jt-saisie textarea') || {}).value === '' }));
+      verifier(ouvert === 1 && !!env && env.texte === 'Appeler le plombier inventé' && vu.carte && vu.champ && vu.vide, `${L} C140 : écrit dans la colonne + Entrée = carte ajoutée (${env ? env.action : 'rien'}), champ resté ouvert et vidé`);
+      await pg.locator('.jt-jour.auj .jt-saisie-x').click(); await pg.waitForTimeout(400);
+      verifier(!(await pg.locator('.jt-saisie').count()) && await pg.locator('.jt-jour.auj .jt-ajout').isVisible(), `${L} C140 : ✕ referme le champ, « + Ajouter une carte » revient`);
+      await pg.waitForTimeout(1500); await recharge();
+    }
     // C135 : lâchée, la carte vole jusqu'à sa place (0,33 à 0,55 s, comme Trello) au lieu d'apparaître d'un coup
     {
       await recharge(); await enHaut(); const d1 = await centre('.jt-jour:first-child .jt-carte[data-id="t1"]');
@@ -327,7 +340,7 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
     verifier(/En retard de 2 jours/.test(await pg.locator('.ficheTel .ft-puce').textContent()), `${L} F2 : la puce dit « En retard de 2 jours »`);
     await pg.click('.ficheTel [data-fermer]'); await pg.waitForTimeout(300);
     // J2 : Ajouter avec son bouton pleine largeur ; le ✓ et Siri partent
-    await pg.click('.jt-jour:first-child .jt-ajout'); await pg.waitForSelector('#feuille .ajout-tel'); await pg.waitForTimeout(300);
+    await pg.click('.jt-jour:first-child [data-menu]'); await pg.click('.jt-jour:first-child .jt-menu [data-ajout]'); await pg.waitForSelector('#feuille .ajout-tel'); // C140 : la page Ajouter (micro) par « ··· » await pg.waitForTimeout(300);
     const aj = await pg.locator('#feuille .ajout-tel').boundingBox();
     verifier(!!aj && aj.width >= vue.width - 80 && aj.height >= 52 && !(await pg.locator('#feuille .siri-ligne').isVisible()), `${L} J2 : bouton « Ajouter » pleine largeur, Siri parti dans Plus`);
     await pg.screenshot({ path: path.join(DOSSIER, `ajouter-${vue.width}-${taille}.png`) });

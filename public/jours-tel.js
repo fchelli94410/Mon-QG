@@ -11,7 +11,7 @@
 // Rendu pur (tests sans navigateur) : pageJours, pageJour, carteTel, sousLigneTel.
 import { esc, ic, QUESTIONS_A_L_ECRAN, luLeTexte, etatErreur, jourAppareil } from './accueil.js?v=16';
 import { ouvrirFiche } from './fiche.js?v=9';
-import { ouvrirAjouter } from './ajouter.js?v=6';
+import { ouvrirAjouter, fuseauAppareil, texteRange } from './ajouter.js?v=6';
 import { ouvrirQuestion } from './question.js?v=5';
 import { lienExterne } from './agenda.js?v=4'; import { appareil, uaNavigateur } from './appareil.js?v=1'; // F6 (ECR34, AGE3) : rendez-vous = Calendrier de l'iPhone
 
@@ -101,6 +101,42 @@ function infosDuJour(d, i, alertes) {
   const b = (q ? `<button class="jt-info" data-ouvrir-q data-q="${esc(q.id)}">${ic('alerte')}<span>${nq} ${nq > 1 ? 'questions' : 'question'}</span></button>` : '')
     + (alertes.length ? `<button class="jt-info" data-alertes>${ic('alerte')}<span>À savoir (${alertes.length})</span></button>` : '');
   return b ? `<div class="jt-infos">${b}</div>` : '';
+}
+/** C140 (utilisateur, 14/12 : « on ne peut pas écrire directement dans la colonne… comme Trello ») : « + Ajouter une carte » ouvre
+ *  un champ dans la colonne ; Entrée ajoute la carte à ce jour (même action « ajouter » que la page Ajouter) et le champ reste
+ *  ouvert pour la suivante ; ✕, ou un champ vide quitté, le referme. Le menu « ··· » garde la page Ajouter (micro). */
+function ouvrirSaisie(s) {
+  if (!s) return;
+  const b = s.querySelector('.jt-ajout'), ul = s.querySelector('.jt-liste');
+  let f = s.querySelector('.jt-saisie');
+  if (!f) {
+    f = document.createElement('form'); f.className = 'jt-saisie';
+    f.innerHTML = '<textarea rows="2" enterkeyhint="done" placeholder="Saisir un titre pour cette carte…" aria-label="Nouvelle carte"></textarea>'
+      + '<div class="jt-saisie-b"><button type="submit" class="jt-saisie-ok">Ajouter une carte</button><button type="button" class="jt-saisie-x" aria-label="Fermer sans ajouter">✕</button></div>';
+    b.before(f);
+    const champ = f.querySelector('textarea');
+    const fermer = () => { f.remove(); b.hidden = false; recharger(); };
+    const envoyer = async () => {
+      const texte = champ.value.trim(); if (!texte) { champ.focus(); return; }
+      champ.value = '';
+      const li = document.createElement('li'); li.className = 'jt-carte g-tache envoi';
+      li.innerHTML = `<span class="jt-rond" aria-hidden="true"><i></i></span><span class="corps"><span class="t">${esc(texte)}</span></span>`;
+      ul.appendChild(li); li.scrollIntoView({ block: 'nearest' }); champ.focus();
+      const corps = { action: 'ajouter', texte, fuseau: fuseauAppareil(), ...(s.dataset.i !== '0' ? { jour: s.dataset.date } : {}) };
+      if (!navigator.onLine && o.mettreEnFile && o.mettreEnFile(corps)) { o.toast('Pas de réseau : je l’ajouterai dès le retour du réseau'); return; }
+      const x = await o.action(corps, null);
+      if (!x || x.ok === false) { li.remove(); champ.value = champ.value || texte; return; }
+      li.classList.remove('envoi');
+      const y = Array.isArray(x.range) ? x.range[0] : null;
+      if (!y || y.genre !== 'tache' || (y.date && y.date !== s.dataset.date)) { li.remove(); o.toast(texteRange(x)); } // rangé ailleurs (idée, autre jour…) : on dit où
+    };
+    f.onsubmit = (e) => { e.preventDefault(); envoyer(); };
+    champ.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); envoyer(); } });
+    champ.addEventListener('blur', () => setTimeout(() => { if (f.isConnected && !champ.value.trim() && !f.contains(document.activeElement)) fermer(); }, 250));
+    f.querySelector('.jt-saisie-x').onclick = fermer;
+  }
+  b.hidden = true;
+  const champ = f.querySelector('textarea'); champ.focus(); f.scrollIntoView({ block: 'nearest' });
 }
 /** C137 : une carte née d'un mail (tâche du dossier « À traiter » ou réponse prête) : hors des colonnes, comptée dans le bandeau. */
 export const estMail = (c) => c.genre === 'mail' || c.sorte === 'mail';
@@ -364,6 +400,7 @@ function brancher(racine) {
     const al = t.closest('[data-aller]'); if (al) { allerA(Number(al.dataset.aller)); return; }
     if (t.closest('[data-cocher]')) { cocher(t.closest('.jt-carte')); return; }
     const rdv = t.closest('[data-rdv]'); if (rdv) { const l = appareil(uaNavigateur()) === 'iphone' ? lienExterne({ calendrier: rdv.dataset.cal || null }) : null; if (l) location.href = l.href; else { window.scrollTo(0, 0); o.charger('rdv'); } return; } // ECR34 : iPhone = Calendrier tout de suite ; ailleurs la page Agenda
+    if (t.closest('.jt-ajout[data-ajout]')) { ouvrirSaisie(t.closest('.jt-jour')); return; } // C140 : on écrit dans la colonne, comme Trello
     if (t.closest('[data-ajout]')) { const s = t.closest('.jt-jour'); ouvrirAjouter(o, { jour: s && s.dataset.i !== '0' ? s.dataset.date : null }); return; }
     if (t.closest('[data-alertes]')) { o.etat.asavoirDe = { source: 'huit', extra: '' }; o.charger('asavoir'); return; }
     const en = t.closest('[data-encore]'); if (en) { const l = en.previousElementSibling; l.scrollBy({ top: l.clientHeight * 0.8, behavior: doucement() }); return; }

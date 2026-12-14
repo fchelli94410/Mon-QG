@@ -2,7 +2,7 @@
 // extrait le texte (pdftotext -layout), pointe chaque débit contre les justificatifs OneDrive, dépose le résultat.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { lireColonnes, lireBunq, lireN26, lireTradeRepublic, pointer } from './pointage.mjs';
+import { lireColonnes, lireBunq, lireN26, lireTradeRepublic, ecartSyntheseTR, pointer } from './pointage.mjs';
 import { jugerReleve } from './releves_lecture.mjs';
 import { ventiler, ajouterPaypal, noteDeFrais, ecarts } from './depenses.mjs';
 import { POINTAGE, LMNP } from '../api/_config.js';
@@ -48,6 +48,8 @@ for (const rel of releves) {
   if (j.nonLu) { relevesNonLus.push(j.nonLu); continue; }
   ops.push(...lues.map((o) => ({ ...o, compte: j.lu.compte })));
   relevesLus.push(j.lu);
+  // 14/12 : Trade Republic : total lu ≠ synthèse du relevé = opérations sautées : dit à l'écran (« contrôle impossible »), jamais deviné
+  if (rel.compte === 'Trade Republic') { const ec = ecartSyntheseTR(texte, lues); if (ec) relevesNonLus.push({ compte: j.lu.compte, nom: rel.nom, raison: ec }); }
   // 07/12 (M1) : relevé partiel (période du nom non prouvée par ses opérations) : ses opérations sont pointées, mais il ne couvre
   // aucun mois et sa raison est dite à l'écran (« contrôle impossible »)
   if (j.lu.couvre) relevesNonLus.push({ compte: j.lu.compte, nom: rel.nom, raison: j.lu.couvre }); // 2e relecture (F1) : chaque « aucun mois » dit avec sa raison
