@@ -193,3 +193,14 @@ test('F1 : photo() d’une société (type lu en config) : relevés lus, échéa
   const n = await photo('fci', new URLSearchParams('an=2026'), null, { ...deps, at: null, ce: { ...ce, copieGardee: async (_c, x) => g2.push(x) } });
   assert.match(n.photoErreur, /OneDrive/); assert.equal(n.tresorerie.total.reste, null); assert.equal(g2.length, 0);
 });
+
+test('Prod 14/12 : ventes d’actions du compte-titres FCI classées en placements (503000), pas « à classer » ni entrée d’argent', async () => {
+  const { classerOperations } = await import('../api/_releves.js');
+  const c = CFG.releves.comptes.find((x) => x.compte === '512300');
+  const ops = ['Vente Bnp Paribas Actions A', 'Vente Totalenergies Se'].map((libelle) => ({ date: '2026-05-06', libelle, montant: 100, sens: 'credit' }));
+  const r = classerOperations(ops, c.regles, { banque: '512300' });
+  assert.equal(r.aClasser.length, 0);
+  assert.deepEqual(r.operations.map((o) => [o.debit, o.credit]), [['512300', '503000'], ['512300', '503000']]);
+  const achat = classerOperations([{ date: '2026-05-06', libelle: 'Vente Totalenergies Se', montant: 100, sens: 'debit' }], c.regles, { banque: '512300' });
+  assert.equal(achat.aClasser.length, 1, 'règle de vente seulement au crédit');
+});

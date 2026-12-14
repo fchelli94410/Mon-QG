@@ -1092,6 +1092,13 @@
       "raison": "achat de titres : avis d'opéré suivi au catalogue"
      },
      {
+      "re": "^Vente (Bnp|Totalenergies)",
+      "compte": "503000",
+      "sens": "credit",
+      "lib": "Vente d'actions (BNP Paribas, TotalEnergies)",
+      "raison": "vente de titres achetés en 503000 : placement, pas une entrée d'argent de l'activité (relevés espèces titres 2026, libellés « Vente Bnp Paribas Actions A », « Vente Totalenergies Se »)"
+     },
+     {
       "re": "^(Coupon|Dividende)",
       "compte": "764000",
       "sens": "credit",
