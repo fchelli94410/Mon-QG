@@ -145,7 +145,7 @@ export function texteAlerte({ robot, lien, quand, detail = '' }) {
   const nom = String(robot || 'robot').slice(0, 60);
   return {
     titre: `Robot « ${nom} » en panne : le faire réparer par Claude`,
-    detail: `${detail ? String(detail).charAt(0).toUpperCase() + String(detail).slice(1) : 'Passage raté le ' + String(quand || '?').replace(/^(\d{4})-(\d\d)-(\d\d)$/, '$3/$2/$1')}${lien ? ' · ' + lien : ''}. Dire à Claude : « répare le robot ${nom} ».`.slice(0, 200),
+    detail: `${detail ? (String(detail).charAt(0).toUpperCase() + String(detail).slice(1)).slice(0, 80) : 'Passage raté le ' + String(quand || '?').replace(/^(\d{4})-(\d\d)-(\d\d)$/, '$3/$2/$1')}${lien ? ' · ' + lien : ''}. Dire à Claude : « répare le robot ${nom} ».`.slice(0, 200),
     source_id: `alerte:${nom}:${String(quand || '').slice(0, 10)}`
   };
 }

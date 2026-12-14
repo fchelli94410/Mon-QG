@@ -9,6 +9,7 @@ import { baseActive } from './base.js';
 import { comparer, cleTexte } from './texte.js';
 import { jourParis } from './dates.js';
 import { relanceDuCoeur } from './robots.js';
+import { RE_REPERES_MOI as RE_MOI } from '../_config.js';
 
 let baseImposee = null; // tests : base en mémoire
 export const brancherBase = (b) => { baseImposee = b; };
@@ -115,7 +116,7 @@ export async function repondreQuestion(id, choix) {
   if (!q) return { ok: false, message: 'Question introuvable' };
   // Oui / Non seulement (04/12) ; l'ancien choix exact reste accepté
   // C119 : « À qui envoyer la relance … ? » accepte aussi l'adresse mail du destinataire (notée comme contact de l'attente)
-  const adresse = (q.action || {}).type === 'adresse_relance' && /^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(String(choix).trim());
+  const adresse = (q.action || {}).type === 'adresse_relance' && /^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(String(choix).trim()) && !RE_MOI.test(String(choix)); // F5 : jamais sa propre adresse
   if (!adresse && !['Oui', 'Non', 'pas claire', ...(q.choix || [])].includes(choix)) return { ok: false, message: 'Réponds Oui ou Non' };
   return agir({ action: 'repondre', id, choix }, k);
 }

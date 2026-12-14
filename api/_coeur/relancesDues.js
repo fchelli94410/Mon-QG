@@ -17,6 +17,7 @@
 import { RELANCES_AVANT_DECISION } from './regles.js';
 import { etatDocuments, lireEtatDocuments } from './inventaireDocs.js';
 import { ajouterJours } from './dates.js';
+import { RE_REPERES_MOI } from '../_config.js';
 
 export const CLE = 'relance-brouillon:';
 
@@ -109,20 +110,26 @@ export async function questionAdresse(c, r) {
   if (!c || !c.poserQuestion) return null;
   const objet = String(r.objet || 'Sans objet').replace(/\s+/g, ' ').trim().slice(0, 80);
   const { question } = await c.poserQuestion({ cle: `adresse-relance:${r.id}:${r.prochaine || ''}`, texte: `À qui envoyer la relance « ${objet} » ?`,
-    source: 'relance', objet, echeance: r.prochaine || null, action: { type: TYPE_ADRESSE, relance: r.id, objet } });
+    source: 'relance', objet, echeance: r.prochaine || null, action: { type: TYPE_ADRESSE, relance: r.id, objet, prochaine: r.prochaine || null } });
   return question || null;
 }
 export const ADRESSE_MAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
-/** Réponse à la question « À qui envoyer… ? ». @param {{ changerRelance: Function, fermerRelance: Function, reporterRelance: Function, creerTache: Function, aujourdhui: () => string }} k @param {any} action @param {string} choix */
+/** Réponse à la question « À qui envoyer… ? » (aussi « pas claire » = Non, guichet.pasClaire). Attente déjà close = rien (F2).
+ * @param {{ relance: (id: string) => Promise<any>, changerRelance: Function, fermerRelance: Function, reporterRelance: Function, creerTache: Function, aujourdhui: () => string }} k @param {any} action @param {string} choix */
 export async function repondreAdresse(k, action, choix) {
+  const rel = await k.relance(action.relance);
+  if (!rel || rel.statut !== 'ouverte') return { rien: true };
   const mail = String(choix || '').match(ADRESSE_MAIL);
+  if (mail && RE_REPERES_MOI.test(mail[0])) throw new Error('c’est ta propre adresse : donne celle de la personne à relancer'); // F5
   if (mail) {
     const a = mail[0];
     return k.changerRelance(action.relance, (r) => ({ destinataires: [...new Set([...(r.destinataires || []), a])], contact: ADRESSE_MAIL.test(String(r.contact || '')) ? r.contact : String(r.contact || '').trim() ? `${String(r.contact).trim()} <${a}>` : a }), 'adresse');
   }
   if (/^(Oui|Je m.en occupe)$/i.test(String(choix || '').trim())) {
-    const t = await k.creerTache({ titre: `Relancer : ${action.objet || 'attente'}`.slice(0, 120), date: k.aujourdhui(), source: 'decision', source_id: `adresse:${action.relance}`, forcer: true });
+    const t = await k.creerTache({ titre: `Relancer : ${action.objet || 'attente'}`.slice(0, 120), date: k.aujourdhui(), source: 'decision', source_id: `adresse:${action.relance}:${action.prochaine || ''}`, forcer: true });
     return { ...(await k.fermerRelance(action.relance, 'tache')), tache: t && t.tache };
   }
-  return k.reporterRelance(action.relance, ajouterJours(k.aujourdhui(), 7));
+  const res = await k.reporterRelance(action.relance, ajouterJours(k.aujourdhui(), 7));
+  await (await import('./miroir.js')).copierRelance(res && res.relance, 'reportee').catch(() => null); // F4 : la date reportée recopiée
+  return res;
 }

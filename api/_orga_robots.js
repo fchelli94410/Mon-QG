@@ -108,17 +108,27 @@ export const RAISON_VERROU = 'un autre tri tenait le verrou plus de 90 s';
 /**
  * C119 : prend un verrou en réessayant (tous les `pasMs`) jusqu'à `attenteMs`. Le 13/12, le rangement de nuit repartait aussitôt
  * si un tri ordinaire tenait le verrou. @param {any} b base @param {string} cle @param {number} dureeMs
- * @param {{ attenteMs?: number, pasMs?: number, dormir?: (ms: number) => Promise<any>, maintenant?: () => number }} [o]
- * @returns {Promise<boolean>}
+ * @param {{ attenteMs?: number, pasMs?: number, dormir?: (ms: number) => Promise<any>, maintenant?: () => number, jusqua?: number }} [o]
+ * @returns {Promise<number | false>} l'estampe du verrou posé, ou false
  */
-export async function attendreVerrou(b, cle, dureeMs, { attenteMs = ATTENTE_VERROU_NUIT_MS, pasMs = 10e3, dormir = (ms) => new Promise((ok) => setTimeout(ok, ms)), maintenant = Date.now } = {}) {
+export async function attendreVerrou(b, cle, dureeMs, { attenteMs = ATTENTE_VERROU_NUIT_MS, pasMs = 10e3, dormir = (ms) => new Promise((ok) => setTimeout(ok, ms)), maintenant = Date.now, jusqua = 0 } = {}) {
   const t0 = maintenant();
   for (;;) {
-    if (await b.prendreVerrou(cle, dureeMs, maintenant())) return true;
+    // jusqua (relecture F1) : verrou gardé jusqu'à cette heure fixe face à un tri qui le prend pour dureeMs (estampe dans le futur)
+    const t = maintenant(), estampe = Math.max(t, jusqua - dureeMs);
+    if (await b.prendreVerrou(cle, dureeMs + estampe - t, estampe)) return estampe;
     if (maintenant() - t0 + pasMs > attenteMs) return false;
     await dormir(pasMs);
   }
 }
+/** Verrou du tri (65 s le jour ; la nuit, attendu 90 s au plus et gardé jusqu'à la fin de la fonction, debut + DUREE_TRI_MS).
+ *  Renvoie l'estampe du verrou posé (ISO, à rendre à lacherVerrou : seul ce verrou est lâché) ou null. @param {any} b
+ * @param {{ nuit?: boolean, debut?: number, o?: any }} p */
+export async function prendreVerrouTri(b, { nuit = false, debut = Date.now(), o = {} } = {}) {
+  const e = nuit ? await attendreVerrou(b, 'verrou:tri', VERROU_TRI_MS, { jusqua: debut + DUREE_TRI_MS, ...o }) : (await b.prendreVerrou('verrou:tri', VERROU_TRI_MS, debut)) && debut;
+  return e ? new Date(e).toISOString() : null;
+}
+export const VERROU_TRI_MS = 65000;
 
 const ghTok = () => (process.env.GITHUB_DISPATCH_TOKEN || '').trim();
 /** Lecture de l'API GitHub (null si pas de clé, { erreur } si refus). @param {string} url */

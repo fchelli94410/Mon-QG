@@ -153,7 +153,7 @@ export function themeDe(q) {
 }
 
 const AGENDA = new Set(['creer_rdv', 'rdv_ajoute', 'creneau_deplace', 'conflit_agenda']);
-const GARDE_PAS_CLAIRE = new Set(['meme_tache', 'meme_relance', 'creer_rdv']); // « pas claire » garde la chose (pasClaire) : jamais reposée
+const GARDE_PAS_CLAIRE = new Set(['meme_tache', 'meme_relance', 'creer_rdv', 'adresse_relance']); // « pas claire » garde la chose (pasClaire) : jamais reposée
 const PERIODIQUES = new Set(['adresse_relance', 'decider_relance', 'un_jour', 'etape_dossier', 'creer_rdv', 'rdv_ajoute', 'creneau_deplace', 'conflit_agenda']);
 
 // Ce que déclenchent « Oui » et « Non » (E), en une phrase simple, par sorte de question.
@@ -601,7 +601,7 @@ export function guichet(k) {
     catch (e) { if (e.concurrence) return { deja: true, question: q }; throw e; }
     try {
       const actions = [q.action || {}, ...((q.contexte || {}).autres || []).map((x) => x.action || {})];
-      for (const a of actions) if (a.type === 'meme_tache' || a.type === 'meme_relance') await k.executer(a, 'Non');
+      for (const a of actions) if (['meme_tache', 'meme_relance', 'adresse_relance'].includes(a.type)) await k.executer(a, 'Non'); // C119 (M3) : « À qui envoyer… ? » pas claire = Plus tard
       const r = (q.action || {}).type === 'creer_rdv' ? q.action.rdv || {} : null;
       if (r && typeof k.creerTache === 'function') {
         const m = q.action.mail || {}, de = (m.from && m.from.emailAddress) || {};

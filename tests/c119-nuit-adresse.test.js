@@ -10,7 +10,8 @@ import { readFileSync } from 'node:fs';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { coeur } from '../api/_coeur/index.js';
 import { brancherGuichet } from '../api/_coeur/guichet.js';
-import { attendreVerrou, passageTri, surveillerRobots, RAISON_VERROU, etatServeur } from '../api/_orga_robots.js';
+import { attendreVerrou, passageTri, surveillerRobots, RAISON_VERROU, etatServeur, prendreVerrouTri, DUREE_TRI_MS } from '../api/_orga_robots.js';
+import { PROFIL, RE_REPERES_MOI } from '../api/_config.js';
 import { texteAlerte } from '../api/_garde.js';
 import { triPermis } from '../public/jour.js';
 import { preparerRelancesDues, TYPE_ADRESSE } from '../api/_coeur/relancesDues.js';
@@ -40,9 +41,10 @@ test('C119 : verrou tenu 30 s par un tri du jour puis libéré → la nuit atten
   assert.equal(n.statut, 'OK'); assert.equal(n.ok_le, new Date(t).toISOString());
   // branchement réel : le passage de nuit de api/_tri.js attend le verrou, les autres repartent avec une ligne de journal
   const tri = lire('api/_tri.js');
-  assert.match(tri, /const pris = nuit \? await \(await import\('\.\/_orga_robots\.js'\)\)\.attendreVerrou\(b, 'verrou:tri', 65000\) : await b\.prendreVerrou\('verrou:tri', 65000\);/);
-  assert.match(tri, /if \(!pris\) \{ console\.log\('tri déjà en cours, passage repart :'/);
+  assert.match(tri, /prisLe = await \(await import\('\.\/_orga_robots\.js'\)\)\.prendreVerrouTri\(b, \{ nuit, debut \}\);/);
+  assert.match(tri, /if \(!prisLe\) \{ console\.log\('tri déjà en cours, passage repart :'/);
   assert.match(tri, /if \(nuit && Date\.now\(\) - debut > 1000\) \{ debut = Date\.now\(\); L = await ligneEtat\(\); \}/, 'après l’attente, budget et état repartent à zéro');
+  assert.match(tri, /lacherVerrou\('verrou:tri', prisLe\)/, 'seulement le verrou posé par ce passage');
 });
 
 test('C119 : verrou jamais libéré → ligne de journal, tri:nuit « Raté » avec la vraie raison, alerte « pas passé depuis » la dernière réussite', async () => {
@@ -147,4 +149,105 @@ test('C119 : ajouter_relance refuse une attente sans contact ni mail (message cl
   assert.equal(r2.refuse, true);
   const src = lire('api/_outils_dossiers.js');
   assert.ok(src.indexOf('Pas d’attente sans destinataire') > src.indexOf('if (isDay(a.date_limite))'), 'contrôle après la branche des échéances');
+});
+
+test('C119 (relecture F1) : verrou de nuit gardé jusqu’à la fin de la fonction face à un tri du jour ; chacun ne lâche que son verrou', async () => {
+  const base = baseMemoire();
+  const iso = await prendreVerrouTri(base, { nuit: true, debut: T0, o: { maintenant: () => T0, dormir: async () => {} } });
+  assert.ok(iso);
+  for (const apres of [65e3, 120e3, 239e3, DUREE_TRI_MS - 1000]) assert.equal(await base.prendreVerrou('verrou:tri', 65000, T0 + apres), false, `tri du jour refusé ${apres / 1000} s après`);
+  assert.equal(await base.prendreVerrou('verrou:tri', 65000, T0 + DUREE_TRI_MS + 1000), true, 'fonction finie : verrou repris');
+  // le passage de nuit (fini en retard) ne lâche pas le verrou du tri suivant
+  await base.lacherVerrou('verrou:tri', iso);
+  assert.equal(await base.prendreVerrou('verrou:tri', 65000, T0 + DUREE_TRI_MS + 2000), false, 'le verrou de l’autre tri est resté');
+  // jour : 65 s, et un tri du jour ne lâche que le sien
+  const b2 = baseMemoire();
+  const jour = await prendreVerrouTri(b2, { debut: T0 });
+  assert.equal(jour, new Date(T0).toISOString());
+  assert.equal(await prendreVerrouTri(b2, { debut: T0 + 30e3 }), null);
+  await b2.lacherVerrou('verrou:tri', new Date(T0 + 5).toISOString());
+  assert.equal(await prendreVerrouTri(b2, { debut: T0 + 31e3 }), null);
+  await b2.lacherVerrou('verrou:tri', jour);
+  assert.ok(await prendreVerrouTri(b2, { debut: T0 + 32e3 }));
+});
+
+test('C119 (relecture M1) : deux crons ?nuit=1 en même temps → un seul rangement (contrôle « déjà fait » refait après l’attente)', async () => {
+  // simulation fidèle de l'ordre de api/_tri.js : contrôle nuitLe, verrou (attente), relecture de l'état, contrôle nuitLe à nouveau
+  const base = baseMemoire(), etat = { nuitLe: null }, NUIT = 6 * 3600e3;
+  let t = T0; const rangements = [];
+  const passage = async (nom) => {
+    const debut = t;
+    if (etat.nuitLe && debut - etat.nuitLe < NUIT) return 'déjà fait';
+    const pris = await prendreVerrouTri(base, { nuit: true, debut, o: { maintenant: () => t, dormir: async (ms) => { t += ms; await premier; } } });
+    if (!pris) return 'tri déjà en cours';
+    if (etat.nuitLe && t - etat.nuitLe < NUIT) { await base.lacherVerrou('verrou:tri', pris); return 'déjà fait'; }
+    rangements.push(nom); etat.nuitLe = t; t += 20e3; await base.lacherVerrou('verrou:tri', pris); return 'rangé';
+  };
+  let premier = null;
+  premier = passage('A');
+  const r = await Promise.all([premier, passage('B')]);
+  assert.deepEqual(rangements, ['A']);
+  assert.deepEqual(r, ['rangé', 'déjà fait']);
+  const tri = lire('api/_tri.js');
+  const i = tri.indexOf('L = await ligneEtat(); }'), j = tri.indexOf("raison: 'rangement de nuit déjà fait' }; } // C119 (M1)");
+  assert.ok(i > 0 && j > i, 'api/_tri.js refait le contrôle « déjà fait » après avoir relu l’état');
+});
+
+test('C119 (relecture M2) : fil illisible → erreur retentée, jamais « sans adresse » ; fil vide sans adresse → pas d’IA, pas de question', async () => {
+  const r = { id: 'c', objet: 'Relevé inventé', statut: 'ouverte', genre: 'attente', prochaine: '2026-12-07', conversation_id: 'fil-1', destinataires: [], contact: 'Banque Exemple' };
+  let ia = 0;
+  await assert.rejects(preparerRelance('jeton', r, { f: async () => ({ ok: false, status: 503 }), ia: async () => { ia++; return {}; } }), /Outlook 503/);
+  const vide = await preparerRelance('jeton', r, { f: async () => ({ ok: true, json: async () => ({ value: [] }) }), ia: async () => { ia++; return {}; } });
+  assert.deepEqual([vide.ok, vide.sansAdresse, ia], [false, undefined, 0]);
+  const sans = await preparerRelance('jeton', { ...r, conversation_id: null }, { f: async () => { throw new Error('jamais'); }, ia: async () => { ia++; return {}; } });
+  assert.deepEqual([sans.sansAdresse, ia], [true, 0], 'détecté avant l’IA');
+  // dans REL6 : Outlook en panne = échec simple, aucune question
+  const { base, k } = monde();
+  await base.modifier('qg_relances', 'a', { conversation_id: 'fil-1' }, 1);
+  const b = await preparerRelancesDues(k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']), at: 'faux', preparer: (at, x) => preparerRelance(at, x, { f: async () => ({ ok: false, status: 503 }) }) });
+  assert.deepEqual([b.echecs.length, b.questions.length], [1, 0]);
+  assert.equal((await base.lire('qg_questions', {})).length, 0);
+  brancherGuichet();
+});
+
+test('C119 (relecture M3, F2, F3, F5) : « pas claire » = Plus tard (T5 reste vert) ; Oui sur attente close = rien ; sa propre adresse refusée', async () => {
+  const { base, k } = monde();
+  await preparerRelancesDues(k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']), at: 'faux', preparer: (at, r) => preparerRelance(at, r) });
+  const [q] = await base.lire('qg_questions', { statut: 'ouverte' });
+  await (await import('../api/_coeur/api.js')).agir({ action: 'repondre', id: q.id, choix: 'pas claire' }, k);
+  const r = await base.un('qg_relances', 'id', 'a');
+  assert.deepEqual([r.statut, r.prochaine], ['ouverte', '2026-12-14'], 'comme Non : dans 7 jours');
+  const relances = await base.lire('qg_relances', { id: 'a' }), questions = await base.lire('qg_questions', {});
+  assert.equal(compteursDuJour({ relances, questions, prepares: {} }, '2026-12-07').T5.detail.relances_non_preparees, 0);
+  // la nuit suivante, pas reposée (même échéance réglée) ; à la nouvelle échéance, une nouvelle question au plus
+  await preparerRelancesDues(k, { aujourdhui: '2026-12-08', verifiees: new Set(['a']), at: 'faux', preparer: (at, x) => preparerRelance(at, x) });
+  assert.equal((await base.lire('qg_questions', { statut: 'ouverte' })).length, 0);
+  // F3 : clé de la tâche par échéance ; F2 : attente déjà close = rien
+  const k2 = monde();
+  await preparerRelancesDues(k2.k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']), at: 'faux', preparer: (at, x) => preparerRelance(at, x) });
+  const [q2] = await k2.base.lire('qg_questions', { statut: 'ouverte' });
+  assert.equal(q2.action.prochaine, '2026-12-07');
+  await k2.k.fermerRelance('a', 'reponse');
+  const x = await k2.k.repondre(q2.id, 'Oui').catch((e) => ({ erreur: e.message }));
+  assert.equal((await k2.base.lire('qg_taches', {})).length, 0, 'aucune tâche pour une attente déjà close');
+  assert.ok(x);
+  const k3 = monde();
+  await preparerRelancesDues(k3.k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']), at: 'faux', preparer: (at, y) => preparerRelance(at, y) });
+  const [q3] = await k3.base.lire('qg_questions', { statut: 'ouverte' });
+  await k3.k.repondre(q3.id, 'Oui');
+  assert.equal((await k3.base.lire('qg_taches', {}))[0].source_id, 'adresse:a:2026-12-07');
+  // F5 : l'adresse de l'utilisateur (repères de config/profil.json) n'est jamais un destinataire
+  const repere = String(((PROFIL.adresses || {}).reperes || [])[0] || '');
+  if (repere) {
+    const moi = repere.includes('@') ? (repere.startsWith('@') ? 'moi' + repere : repere) : repere.replace(/[^\w.-]/g, '') + '@exemple.test';
+    if (RE_REPERES_MOI.test(moi) && /@[\w-]+\./.test(moi)) {
+      assert.equal((await preparerRelance('jeton', { id: 'm', objet: 'X', contact: moi, destinataires: [moi] }, { f: async () => { throw new Error('jamais'); } })).sansAdresse, true);
+      const k4 = monde();
+      await preparerRelancesDues(k4.k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']), at: 'faux', preparer: (at, y) => preparerRelance(at, y) });
+      const [q4] = await k4.base.lire('qg_questions', { statut: 'ouverte' });
+      await assert.rejects(k4.k.repondre(q4.id, moi), /propre adresse/);
+      assert.deepEqual((await k4.base.un('qg_relances', 'id', 'a')).destinataires, []);
+    }
+  }
+  brancherGuichet();
 });

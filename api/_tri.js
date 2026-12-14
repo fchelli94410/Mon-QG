@@ -240,20 +240,21 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     await withRetry(() => notion('pages/' + L.rowId, 'PATCH', { properties: {
       Quand: { date: { start: new Date().toISOString() } }, Statut: { select: { name: statut } },
       'Résumé': { rich_text: [{ text: { content: resume.slice(0, 500) } }] }, Prochain: { date: { start: prochain } } } }));
-    if (verrou) await verrou.lacherVerrou('verrou:tri').catch(() => {});
+    if (verrou) await verrou.lacherVerrou('verrou:tri', prisLe).catch(() => {}); // C119 : seulement le verrou posé par ce passage
     return { fait: statut === 'OK', statut, resume, ...extra };
   };
   // 03/12 soir : un seul tri à la fois. Deux avis d'Outlook arrivés ensemble lançaient deux tris en parallèle (l'heure du
   // dernier passage n'étant écrite qu'à la fin) : ils se gênaient et dépassaient tous les deux 60 s. Verrou de 65 s au plus.
-  let verrou = null;
+  let verrou = null, prisLe = /** @type {string | null} */ (null);
   if (coeurActif()) {
     try {
       const { coeur } = await import('./_coeur/index.js');
       const b = coeur({ qui: 'tri' }).base;
-      // C119 (13/12) : la nuit attend le verrou (90 s au plus) au lieu de repartir sans rien noter ; puis relit l'état et repart à zéro
-      const pris = nuit ? await (await import('./_orga_robots.js')).attendreVerrou(b, 'verrou:tri', 65000) : await b.prendreVerrou('verrou:tri', 65000);
-      if (!pris) { console.log('tri déjà en cours, passage repart :', JSON.stringify({ nuit, direct, force })); return { fait: false, raison: 'tri déjà en cours' }; }
+      // C119 (13/12) : la nuit attend le verrou (90 s au plus, gardé jusqu'à la fin de la fonction) ; puis relit l'état et repart à zéro
+      prisLe = await (await import('./_orga_robots.js')).prendreVerrouTri(b, { nuit, debut });
+      if (!prisLe) { console.log('tri déjà en cours, passage repart :', JSON.stringify({ nuit, direct, force })); return { fait: false, raison: 'tri déjà en cours' }; }
       verrou = b; if (nuit && Date.now() - debut > 1000) { debut = Date.now(); L = await ligneEtat(); }
+      if (nuit && L.etat.nuitLe && debut - L.etat.nuitLe < NUIT_MIN * 60 * 1000) { await b.lacherVerrou('verrou:tri', prisLe); return { fait: false, raison: 'rangement de nuit déjà fait' }; } // C119 (M1) : deux crons
     } catch (e) { console.warn('verrou du tri', e.message); }
   }
   if (!L.etat.rt) return fin('Raté', 'Outlook pas encore relié au tri : ouvre l’appli Mon QG une fois (Outlook connecté).');

@@ -141,7 +141,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       }
       case 'boite_quoi': return (await import('../_boite_question.js')).repondreBoite(action, choix, { etatLire: async (c) => (await base.etats(c))[''] ?? null, etatEcrire: (c, v) => base.etatEcrire(c, v), poser: poserQuestion }); // 06/12 (COL4) ; 07/12 (point 2) : « Non » retenu, question suivante posée
       case 'rien_en_trop': return (await import('../_rien_en_trop.js')).repondreRienEnTrop(action, choix); // 06/12 (COL18) : facture sans paiement ou hors note de frais
-      case 'adresse_relance': return (await import('./relancesDues.js')).repondreAdresse({ changerRelance, fermerRelance, reporterRelance, creerTache, aujourdhui }, action, choix); // C119 : attente sans adresse
+      case 'adresse_relance': return (await import('./relancesDues.js')).repondreAdresse({ relance: (id) => base.un('qg_relances', 'id', id), changerRelance, fermerRelance, reporterRelance, creerTache, aujourdhui }, action, choix); // C119 : attente sans adresse
       case 'coach_claude': // comme « info » (default) : aucune action
       default:
         return { rien: true };
