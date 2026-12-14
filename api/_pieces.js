@@ -430,6 +430,35 @@ export async function telechargerParId(at, f, { fetch: fe = fetch } = {}) {
   return { contenu: Buffer.from(await r.arrayBuffer()), modifie: meta.lastModifiedDateTime || null };
 }
 
+// 14/12 (point 30, CON1) : empreinte SHA-256 calculée au fil du téléchargement (morceau par morceau, rien gardé en mémoire),
+// pour le contrôle de nuit des empreintes : même valeur que l'empreinte du contenu entier, sans plafond de 15 Mo
+// (plus de 60 Mo = { tropGros }). Même ordre que telechargerParId : taille lue d'abord, 404 = disparue, 401/403 = reconnexion.
+// Contenu coupé à 20 s (délai) : pièce comptée en erreur cette nuit-là, jamais en altération ; le dernier lot (lancé avant 40 s)
+// finit donc avant 60 s, sous le délai de 70 s du robot.
+/** @param {any} at @param {{ id: string }} f @param {{ fetch?: any, max?: number, delaiMs?: number }} [o] */
+export async function empreinteParId(at, f, { fetch: fe = fetch, max, delaiMs = 20000 } = {}) {
+  const { createHash } = await import('node:crypto');
+  const plafond = max ?? (await import('./_conservation.js')).TAILLE_MAX_EMPREINTE;
+  const base = `https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(f.id)}`, h = { headers: { Authorization: 'Bearer ' + at } };
+  const verifier = (r) => {
+    if (r.status === 401 || r.status === 403) throw Object.assign(new Error('Accès OneDrive refusé'), { reconnect: true });
+    if (!r.ok) throw Object.assign(new Error('OneDrive a répondu ' + r.status), { statut: r.status });
+  };
+  const m = await fe(`${base}?$select=size,lastModifiedDateTime`, h);
+  verifier(m);
+  const meta = await m.json();
+  if (Number(meta.size) > plafond) throw Object.assign(new Error(`trop gros (${Math.round(Number(meta.size) / 1e6)} Mo)`), { tropGros: true });
+  const r = await fe(`${base}/content`, { ...h, signal: AbortSignal.timeout(delaiMs) });
+  verifier(r);
+  const hash = createHash('sha256');
+  let taille = 0;
+  if (r.body && typeof r.body.getReader === 'function') {
+    const lecteur = r.body.getReader();
+    for (;;) { const { done, value } = await lecteur.read(); if (done) break; hash.update(value); taille += value.length; }
+  } else { const b = Buffer.from(await r.arrayBuffer()); hash.update(b); taille = b.length; }
+  return { sha256: hash.digest('hex'), taille, modifie: meta.lastModifiedDateTime || null };
+}
+
 // Claude (secours de Gemini), réponse JSON stricte ; null si pas de clé ou échec (la fiche dit alors « ia indisponible »)
 // 07/12 (point 1) : diag (facultatif) reçoit la raison d'un échec (« claude 429 »), notée dans la fiche
 /** @param {string} texte @param {{ fetch?: any, modele?: string, diag?: string[] }} [o] */
@@ -603,7 +632,7 @@ export async function noterEmpreintes(depot, cle, empreintes) {
 // 06/12 (CON1) : contrôle de nuit (op=empreintes, robot pieces.yml) : un échantillon de pièces retéléchargé, empreinte recalculée.
 // Contenu différent = alerte bloquante (ok: false) ; pièce sans empreinte = empreinte posée ; registre des vérifications gardé.
 /** @param {any} at @param {{ depot?: any, telecharger?: (f: any) => Promise<any>, n?: number, budgetMs?: number }} [o] */
-export async function verifierEmpreintes(at, { depot = depotSupabase(), telecharger = (f) => telechargerParId(at, f), n, budgetMs } = {}) {
+export async function verifierEmpreintes(at, { depot = depotSupabase(), telecharger = (f) => empreinteParId(at, f), n, budgetMs } = {}) {
   await porteEcriture(); // SEC1 : le registre des empreintes n'est écrit qu'avec une sauvegarde de moins de 26 h
   const C = await import('./_conservation.js');
   const fiches = (await depot.toutes()).filter((f) => f.id && LISIBLE.test(String(f.nom || '')));
@@ -622,5 +651,6 @@ export async function verifierEmpreintes(at, { depot = depotSupabase(), telechar
   const alertes = [...r.alterations.map((d) => ({ type: 'alteration', ...d, vu: quand })), ...r.disparues.map((d) => ({ type: 'disparue', ...d, vu: quand }))];
   if (alertes.length) await depot.etatEcrire('conservation:alertes', [...((await depot.etatLire('conservation:alertes')) || []), ...alertes]);
   const { registre: _r, ...res } = r;
-  return { ...res, pieces: fiches.length, avecEmpreinte: Object.keys(registre).length };
+  // 14/12 (point 30) : pièces suivies sans empreinte, comptées avant et après la nuit (critère « fini » : 0 après)
+  return { ...res, pieces: fiches.length, avecEmpreinte: Object.keys(registre).length, sansEmpreinteAvant: ech.aPoser.length, sansEmpreinte: ech.aPoser.length - r.posees };
 }
