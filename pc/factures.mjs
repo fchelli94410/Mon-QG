@@ -23,7 +23,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { unEssai, essaiDuJour, bilanSeance } from './seance.mjs';
-import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS } from './sites.mjs';
+import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, INTERDIT, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS } from './sites.mjs';
 import { lireCoffre } from './coffre.mjs';
 import { totp } from './totp.mjs';
 import { attendreCodeSms } from './sms-pc.mjs'; // 14/12 : code SMS lu sur le PC (Lien avec Windows), jamais écrit nulle part
@@ -376,6 +376,16 @@ const ETAT_DE = { seul: ETATS.seul, code: ETATS.code, captcha: ETATS.code, refus
 
 // --- F. Téléchargement prudent des PDF de la page des documents
 async function telecharger(page, s, b, fin) {
+  // 14/12 : page des documents atteinte seulement par un lien du menu (Booking : l'adresse porte un jeton de session) :
+  // le robot suit le premier lien dont le texte correspond à « lienDocuments », sur le domaine du site, jamais un mot interdit
+  if (s.lienDocuments) {
+    const motif = new RegExp(s.lienDocuments, 'i');
+    const liens = await page.locator('a[href]').evaluateAll((l) => l.map((e) => ({ texte: (e.innerText || '').trim().replace(/\s+/g, ' '), href: e.href }))).catch(() => []);
+    const lien = liens.find((x) => motif.test(x.texte) && !INTERDIT.test(x.texte) && adressePermise(x.href, s.domaines));
+    if (!lien) { b.erreur = `lien « ${s.lienDocuments} » introuvable sur la page`; log(`[${s.id}] ${b.erreur}`); return; }
+    await page.goto(lien.href, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await attendre(page);
+  }
   const tous = page.locator('a, button');
   const els = await tous.evaluateAll((l) => l.map((e) => ({ texte: (e.innerText || e.getAttribute('aria-label') || e.getAttribute('title') || '').trim().replace(/\s+/g, ' ').slice(0, 120), href: e.getAttribute('href') || '', download: e.getAttribute('download') }))).catch(() => []);
   log(`[${s.id}] page ${sansRequete(page.url())} — ${els.slice(0, 20).map((e) => `${e.texte.slice(0, 50)}${e.href ? ' → ' + sansRequete(e.href).slice(0, 100) : ''}`).join(' ; ').slice(0, 1500)}`);

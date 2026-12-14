@@ -16,7 +16,7 @@ export const ETATS = {
 };
 
 // Champs permis dans une fiche de site : aucun champ de secret (identifiant, mot de passe, code, numéro de compte).
-const CHAMPS = ['sms', 'n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg', 'clavierVirtuel']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine
+const CHAMPS = ['sms', 'lienDocuments', 'n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg', 'clavierVirtuel']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine
 const SELECTEURS = ['identifiant', 'motDePasse', 'bouton', 'suivant'];
 // D94 (13/12/2026) : pavé de chiffres du site (Crédit Agricole). Noms exacts des boutons : suivant (après l'identifiant),
 // bouton (envoi du code), appareil (« sécuriser ce nouvel appareil » : validation sur le téléphone de Franck),
@@ -55,6 +55,7 @@ export function validerConfig(conf) {
     if (s.domaines !== undefined && (!Array.isArray(s.domaines) || !s.domaines.every((d) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)))) pb.push(`${n} : domaines = liste de noms de domaine`);
     if (s.qg !== undefined && !/^s-[a-z0-9-]{1,60}$/.test(String(s.qg))) pb.push(`${n} : qg = id d'un site de Mon QG (s-…)`);
     if (s.deconnecte) { try { new RegExp(s.deconnecte, 'i'); } catch { pb.push(`${n} : motif « déconnecté » illisible`); } }
+    if (s.lienDocuments !== undefined) { try { new RegExp(s.lienDocuments, 'i'); } catch { pb.push(`${n} : motif lienDocuments illisible`); } }
     // 14/12 : sms = motif du nom du site dans le texte du SMS lu sur le PC (pc/sms-pc.mjs) ; jamais pour une banque (lecture seule, validation dans son appli)
     if (s.sms !== undefined) { if (typeof s.sms !== 'string' || !s.sms.trim() || s.type === 'banque') pb.push(`${n} : sms = motif du nom du site (pas de banque)`); else { try { new RegExp(s.sms, 'i'); } catch { pb.push(`${n} : motif sms illisible`); } } }
     if (s.clavierVirtuel !== undefined) {
