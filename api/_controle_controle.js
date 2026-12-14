@@ -14,7 +14,7 @@
 //    sur la fiche, ou relevé postérieur qui confirme la valeur (et format bon). Modifier un autre champ ne résout rien.
 //  - Mois « ok » : tirage complet (10), toutes confirmées (ou écart résolu), aucun écart ouvert (de n'importe quel mois),
 //    restauration récente, aucune règle en retard. Des non revérifiables = « contrôle impossible (N) ».
-//  - Trace : qg_etat « controle-du-controle ». Lecture en échec ou population vide : aucun tirage figé (essais › « AAAA-MM »).
+//  - Trace : qg_etat « controle-du-controle ». Lecture en échec, population vide ou de moins de 10 (D186) : aucun tirage figé (essais › « AAAA-MM »).
 //  - Alerte : UNE tâche « garde » par mois (source_id « controle-du-controle:AAAA-MM ») ; détail mis à jour ; fermée, elle
 //    n'est rouverte que si l'ensemble des écarts ouverts change ; + une ligne du bilan de nuit (api/_bilan_nuit.js).
 //  - Hors tirage (pas de second moyen indépendant lisible la nuit sans réseau) : chiffres relus deux fois (noter_chiffre),
@@ -285,6 +285,9 @@ async function uneNuit({ lire, ecrire, lireSites, graine, maintenant = new Date(
   }
   const t = tirageMensuel({ sites, auj, quand, graine: avant ? avant.graine : graine ?? graineAleatoire(), restauration, releves, tirees: avant ? avant.tirees : null, ecartsOuverts: rev.restent });
   if (!avant && !t.tirees.length) return noterEssai('aucune information « vérifiée » à tirer : contrôle impossible', { ecarts_ouverts: rev.restent, ecarts_resolus: resolus });
+  // point 37 (14/12, D186) : moins de NB_TIRAGE informations vérifiées = aucun tirage figé (un tirage figé à 8 ne pourrait plus
+  // être « ok » de tout le mois, un seul tirage par mois) ; nouvel essai chaque nuit, alerte du mois avec la raison
+  if (!avant && t.tirees.length < NB_TIRAGE) return noterEssai(`seulement ${t.tirees.length} information(s) « vérifiée(s) » (${NB_TIRAGE} attendues) : tirage pas encore fait`, { ecarts_ouverts: t.ecarts_ouverts, ecarts_resolus: resolus }); // un écart vu cette nuit reste ouvert et signalé
   const trace = { ...t, ...bilanCorriges, tire_le: avant ? avant.tire_le : quand, revu_le: quand, revues: ((avant && avant.revues) || 0) + 1 };
   await ecrireJournal({ tirages: garder24({ ...tirages, [mois]: trace }), ecarts_ouverts: t.ecarts_ouverts, ecarts_resolus: resolus });
   return { deja: false, ...trace };

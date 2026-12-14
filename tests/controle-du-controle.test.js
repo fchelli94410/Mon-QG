@@ -362,3 +362,31 @@ test('4e relecture du 07/12 : quota et mémoire écrits après la dernière ques
     assert.match(readFileSync(new URL(f, import.meta.url), 'utf8'), /quota et mémoire écrits APRÈS la dernière question[^\n]*\n[^\n]*déjà posées ; sans eux, la nuit suivante les reposerait/, f);
   }
 });
+
+test('V8 point 37 (14/12, D186) : moins de 10 informations « vérifiées » = aucun tirage figé ; le mois se tire dès qu’il y en a 10', async () => {
+  // 4 sites vérifiés = 8 informations : un tirage figé à 8 ne pourrait jamais être « ok » de tout le mois (un seul tirage par mois)
+  const m4 = monde(4), s = etatMemoire([['sauvegarde', { quand: RESTAURE }], [CLE_RELEVES, m4.releves]]);
+  const r = await controleDuControle({ lire: s.lire, ecrire: s.ecrire, lireSites: async () => m4.liste, graine: 1, maintenant: new Date('2026-12-15T04:20:00.000Z') });
+  assert.equal(r.ok, false); assert.equal(r.trace, false);
+  assert.deepEqual(r.problemes, [`seulement 8 information(s) « vérifiée(s) » (${NB_TIRAGE} attendues) : tirage pas encore fait`]);
+  assert.equal(s.e.get(CLE_TRACE).tirages['2026-12'], undefined, 'rien de figé');
+  assert.equal(s.e.get(CLE_TRACE).essais['2026-12'].n, 1);
+  assert.match(String(alerteDuMois(s.e.get(CLE_TRACE), '2026-12-15')), /seulement 8 information/);
+  // le lendemain, 6 sites vérifiés et relus = 12 informations : le tirage de décembre se fait, et peut être ok
+  const m6 = monde(6);
+  s.e.set(CLE_RELEVES, m6.releves);
+  const r2 = await controleDuControle({ lire: s.lire, ecrire: s.ecrire, lireSites: async () => m6.liste, graine: 1, maintenant: new Date('2026-12-16T04:20:00.000Z') });
+  assert.equal(r2.tirees.length, NB_TIRAGE); assert.ok(r2.ok, r2.problemes.join(' ; '));
+});
+
+test('D186 relecture : sous 10 informations, un écart vu cette nuit reste ouvert et signalé', async () => {
+  const m = monde(4), id = m.liste[1].id;
+  const releves = { ...m.releves, [id]: [...m.releves[id], { le: '2026-12-03T09:00:00.000Z', identifiant: 'pirate@exemple.invalid', mode: 'code SMS' }] };
+  const s = etatMemoire([['sauvegarde', { quand: RESTAURE }], [CLE_RELEVES, releves]]);
+  const r = await controleDuControle({ lire: s.lire, ecrire: s.ecrire, lireSites: async () => m.liste, maintenant: new Date('2026-12-15T04:20:00.000Z') });
+  assert.equal(r.trace, false);
+  const j = s.e.get(CLE_TRACE);
+  assert.equal(j.tirages['2026-12'], undefined);
+  assert.ok(j.ecarts_ouverts.some((e) => e.id === `site:${id}:identifiant`), 'écart gardé');
+  assert.match(String(alerteDuMois(j, '2026-12-15')), /écart\(s\) ouvert\(s\)/);
+});
