@@ -463,7 +463,7 @@
         for (const c of Array.isArray(bq.comptesManquants) ? bq.comptesManquants : []) { const n = Array.isArray(c && c.mois) ? c.mois.length : 0; if (n) arch.push(`Archive : ${n} ${n > 1 ? 'relevés' : 'relevé'} ${c.compte || 'de banque'} ${an0} jamais ${n > 1 ? 'reçus' : 'reçu'}`); }
         const ac = typeof t.a_classer === 'number' ? t.a_classer : Array.isArray(d.a_classer) ? d.a_classer.length : 0;
         if (ac) arch.push(`Archive : ${ac} ${ac > 1 ? 'papiers reçus jamais rangés' : 'papier reçu jamais rangé'}`);
-        if (arch.length) h += `<div class="card pad" style="margin-top:12px">${arch.map((x) => `<div class="s" style="color:#6B7280">${esc(x)}</div>`).join('')}</div>`;
+        if (arch.length) h += `<div class="card pad" style="margin-top:12px">${arch.map((x) => `<div class="s">${esc(x)}</div>`).join('')}</div>`;
       }
       return h + plusDeDetails(ent, d, ui, L0);
     }
