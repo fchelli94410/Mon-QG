@@ -72,6 +72,22 @@ async function lmnpPourPerso(an, jeton) {
   const [lmnp, gerance] = await Promise.all([lmnpDeLAnnee(an, jeton), geranceDeLAnnee(an, jeton)]);
   return { lmnp, gerance };
 }
+/**
+ * Rémunération et cotisations de gérant d'une société tenue (comptaTenue), opérations RÉELLES de l'année seulement : t.reelles
+ * (relevés lus, hors estimation EST et hors reprise de la coupure EXT : GRAVE 1 de la relecture F1+F4, 14/12/2026). Pur (testé
+ * dans tests/coupure-extournes.test.js). Montants en euros arrondis ; erreur dite, jamais un 0 tiré de comptes incomplets.
+ * @param {any} t sortie de comptaTenue @param {{ remuneration: string[], cotisations: string[] }} comptes préfixes @param {number} [an]
+ */
+export function geranceDepuisTenue(t, { remuneration: rem, cotisations: cot }, an = t && t.fec ? t.fec.annee : undefined) {
+  const reelles = t && t.reelles;
+  if (!reelles) return { remuneration: 0, cotisations: 0, erreur: `relevés ${an} non lus` };
+  // comptes incomplets (relecture 08/12) : opérations à classer ou comptes pas encore lus = pas de « 0 tiré des comptes »
+  const nc = t.releves && Array.isArray(t.releves.aClasser) ? t.releves.aClasser.length : 0;
+  if (nc) return { remuneration: 0, cotisations: 0, erreur: `${nc} opération(s) ${an} à classer (compte d’attente 471000)` };
+  if ((t.points || []).some((/** @type {any} */ x) => x.titre === 'Comptes pas encore lus')) return { remuneration: 0, cotisations: 0, erreur: `comptes bancaires ${an} pas tous lus` };
+  const somme = (/** @type {string[]} */ p) => reelles.reduce((/** @type {number} */ s, /** @type {any} */ o) => s + (p.some((x) => String(o.debit).startsWith(x)) ? Number(o.montant) || 0 : 0) - (p.some((x) => String(o.credit).startsWith(x)) ? Number(o.montant) || 0 : 0), 0);
+  return { remuneration: Math.round(somme(rem)), cotisations: Math.round(somme(cot)), jusquau: t.releves && t.releves.jusquau ? String(t.releves.jusquau).split('-').reverse().join('/') : undefined };
+}
 /** 08/12 : rémunération (644) et cotisations (646) de gérant de chaque société tenue, opérations RÉELLES de l'année (relevés lus). */
 async function geranceDeLAnnee(an, jeton) {
   const { IDS_SOCIETES, chiffresSociete, societeTenue, PERSO } = await import('./_config.js');
@@ -88,14 +104,7 @@ async function geranceDeLAnnee(an, jeton) {
       const releves = cfg && cfg.releves ? await (await import('./_releves.js')).relevesComptes(at, cfg.releves, an) : null;
       const t = await (await import('./_ecritures.js')).comptaTenue(op, an, { releves });
       if (!t) return { societe, remuneration: 0, cotisations: 0, erreur: `comptes ${an} non tenus par Mon QG` };
-      const reelles = t.reelles;
-      if (!reelles) return { societe, remuneration: 0, cotisations: 0, erreur: `relevés ${an} non lus` };
-      // comptes incomplets (relecture 08/12) : opérations à classer ou comptes pas encore lus = pas de « 0 tiré des comptes »
-      const nc = t.releves && Array.isArray(t.releves.aClasser) ? t.releves.aClasser.length : 0;
-      if (nc) return { societe, remuneration: 0, cotisations: 0, erreur: `${nc} opération(s) ${an} à classer (compte d’attente 471000)` };
-      if ((t.points || []).some((x) => x.titre === 'Comptes pas encore lus')) return { societe, remuneration: 0, cotisations: 0, erreur: `comptes bancaires ${an} pas tous lus` };
-      const somme = (p) => reelles.reduce((s, o) => s + (p.some((x) => String(o.debit).startsWith(x)) ? Number(o.montant) || 0 : 0) - (p.some((x) => String(o.credit).startsWith(x)) ? Number(o.montant) || 0 : 0), 0);
-      return { societe, remuneration: Math.round(somme(rem)), cotisations: Math.round(somme(cot)), jusquau: t.releves && t.releves.jusquau ? String(t.releves.jusquau).split('-').reverse().join('/') : undefined };
+      return { societe, ...geranceDepuisTenue(t, { remuneration: rem, cotisations: cot }, an) };
     } catch (e) { return { societe, remuneration: 0, cotisations: 0, erreur: `comptes illisibles (${e.message})` }; }
   }));
 }

@@ -6,11 +6,14 @@
 //  - résultat comptable : année close = LU (décision d'affectation signée, config › approbation › decisionsLues), contrôlé
 //    contre le grand livre (balance de la config) ; année en cours = produits − charges des écritures tirées des relevés,
 //    « provisoire » une fois la coupure de fin d'année d'avant reprise au 1er janvier (lot F4, D111), « à vérifier » tant qu'un
-//    solde de coupure n'est pas repris ; écritures supposées (plus-value sur titres) jamais comptées, dites à part.
+//    solde de coupure n'est pas repris ; écritures supposées (plus-value sur titres) jamais comptées, dites à part. Relecture
+//    F1+F4 (14/12) : produits − charges des comptes 6 et 7 du FEC produit (hors EST), une seule source avec la liasse provisoire ;
+//    « à vérifier » avec ses raisons (supposée, à classer, erreur de tenue, écart des relevés, coupure non reprise).
 // Rien n'est deviné : une source absente = null et une alerte, jamais 0. Comptes et familles : config/plan-comptable-societe.json.
 import { createRequire } from 'node:module';
 import { dernierMoisClos } from './_compta_cashflow.js';
 import { resultatDe } from './_ecritures.js';
+import { parseFEC } from './_fec.js';
 import '../public/compta-ui.js';
 
 const req = createRequire(import.meta.url);
@@ -128,9 +131,10 @@ function famillesCharges(/** @type {{ compte: string, montant: number }[]} */ mv
 /**
  * Résultat comptable d'une société pour l'année an (centimes, + = bénéfice, − = perte).
  * Année close (décision signée lue) : LU, contrôlé contre la balance du grand livre ; sinon, écritures tirées des relevés, provisoire.
- * @param {{ an: number, cfg: any, tenue?: any, estimations?: { compte: string, lib?: string, montant: number }[], plan?: any }} p
+ * @param {{ an: number, cfg: any, tenue?: any, estimations?: { compte: string, lib?: string, montant: number }[], plan?: any, controle?: { egal: boolean } | null }} p
+ * controle = contrôle des relevés de tresorerieSociete (même source), écart = « à vérifier »
  */
-export function resultatSociete({ an, cfg, tenue = null, estimations = [], plan = PLAN_SOCIETE }) {
+export function resultatSociete({ an, cfg, tenue = null, estimations = [], plan = PLAN_SOCIETE, controle = null }) {
   const aVerifier = [];
   const dec = ((cfg && cfg.approbation && cfg.approbation.decisionsLues) || {})[String(an)];
   const liasse = cfg && cfg.liasse && cfg.liasse.annees && cfg.liasse.annees[String(an)];
@@ -147,21 +151,23 @@ export function resultatSociete({ an, cfg, tenue = null, estimations = [], plan 
   }
   if (!tenue || !Array.isArray(tenue.reelles) || !tenue.reelles.length) {
     aVerifier.push({ texte: `Résultat ${an} pas calculable : à vérifier`, detail: `ni décision d’affectation ${an} signée, ni écritures ${an} tirées des relevés.` });
-    return { an, lu: false, provisoire: true, statut: 'à vérifier', resultat: null, produits: null, charges: null, familles: [], extournes: null, points: [], aVerifier };
+    return { an, lu: false, provisoire: true, statut: 'à vérifier', raisons: [`ni décision signée ni relevés ${an} lus`], resultat: null, produits: null, charges: null, familles: [], extournes: null, points: [], aVerifier };
   }
-  // GRAVE 1 (relecture F1, 14/12) : une écriture SUPPOSÉE par comptaTenue (champ « suppose », ou pièce « à vérifier ») n'est jamais
-  // comptée dans le résultat affiché ; elle est dite à part avec sa raison.
-  const supposee = (/** @type {any} */ o) => !!(o && (o.suppose || /à vérifier/i.test(String(o.piece || ''))));
-  const mvts = [], exclues = [];
-  for (const o of tenue.reelles) {
-    const c = cts(o.montant); if (c === null) continue;
-    if (supposee(o)) { exclues.push(o); continue; }
-    mvts.push({ compte: String(o.debit), montant: c }, { compte: String(o.credit), montant: -c });
+  // MOYEN 5 (relecture F1+F4, 14/12) : UNE source, le FEC produit par comptaTenue : produits − charges de ses comptes 6 et 7, hors
+  // estimations (journal EST). La reprise de la coupure (journal EXT) y est une fois ; une opération refusée par « passer » n'y est pas
+  // (et met « à vérifier » : erreur de tenue). Les écritures supposées (plus-value sur titres) ne sont pas passées au FEC (MOYEN 4) :
+  // listées à part dans tenue.supposees, « à vérifier ».
+  const fec = tenue.texte ? parseFEC(String(tenue.texte), { details: true }) : null;
+  const mvts = fec && Array.isArray(fec.detail) ? fec.detail.filter((x) => x.journal !== 'EST' && /^[67]/.test(x.compte)).map((x) => ({ compte: String(x.compte), montant: x.debit - x.credit })) : null;
+  if (!mvts) {
+    aVerifier.push({ texte: `Résultat ${an} pas calculable : à vérifier`, detail: 'FEC de la comptabilité tenue absent.' });
+    return { an, lu: false, provisoire: true, statut: 'à vérifier', raisons: ['FEC de l’année absent'], resultat: null, produits: null, charges: null, familles: [], extournes: null, points: [], aVerifier };
   }
   const produits = -mvts.filter((x) => /^7/.test(x.compte)).reduce((a, x) => a + x.montant, 0);
   const charges = mvts.filter((x) => /^6/.test(x.compte)).reduce((a, x) => a + x.montant, 0);
+  const exclues = Array.isArray(tenue.supposees) ? tenue.supposees : [];
   for (const o of exclues) {
-    const pv = /^767/.test(String(o.credit)) || /^Plus-value sur titres/.test(String(o.libelle));
+    const pv = /^767/.test(String(o.credit)) || /^Plus-value/.test(String(o.libelle));
     aVerifier.push({ texte: pv ? 'Plus-value sur titres non comptée : suppose tous les titres vendus, à vérifier' : 'Écriture supposée non comptée : à vérifier',
       detail: `${o.libelle} ${eurs(/** @type {number} */ (cts(o.montant)))} (${o.debit} / ${o.credit}) : ${o.suppose || o.piece}` });
   }
@@ -180,8 +186,17 @@ export function resultatSociete({ an, cfg, tenue = null, estimations = [], plan 
   if (nonRepris.length) aVerifier.push({ texte: `Écritures de fin ${an - 1} pas toutes reprises`, detail: `${nonRepris.map((x) => `${x.num} ${x.lib || ''} ${eurs(Math.abs(/** @type {number} */ (x.c)))} (${x.raison})`).join(' ; ')} : à reprendre au 1er janvier ${an} avant d’arrêter le résultat.` });
   const est = (estimations || []).filter((x) => x && /^[67]/.test(String(x.compte)) && typeof x.montant === 'number' && x.montant);
   if (est.length) aVerifier.push({ texte: 'Estimations de l’appli non comptées', detail: `${est.map((x) => `${x.compte} ${x.lib || ''} ${eurs(Math.abs(x.montant))}`).join(' ; ')} : à passer à la clôture.` });
-  const jusquau = tenue.releves && tenue.releves.comptes ? tenue.releves.comptes.map((/** @type {any} */ c) => String(c.jusquau)).sort().slice(-1)[0] : null;
-  // Statut : « provisoire » (année pas finie) une fois la coupure d'avant reprise ; « à vérifier » tant qu'un solde reste non repris
-  const statut = nonRepris.length ? 'à vérifier' : 'provisoire';
-  return { an, lu: false, provisoire: true, statut, resultat: produits - charges, produits, charges, familles: famillesCharges(mvts, plan), jusquau, extournes, points, aVerifier };
+  // MOYEN 2 (relecture F1+F4) : une seule date, celle de la compta tenue : relevés lus jusqu'au plus tôt des comptes
+  const jusquau = tenue.releves && tenue.releves.jusquau ? String(tenue.releves.jusquau) : null;
+  // MOYEN 3 (relecture F1+F4) : « provisoire » (année pas finie) ; « à vérifier » dès qu'une raison existe, dite en une puce courte.
+  // Les estimations EST seules (non comptées, à passer à la clôture) laissent « provisoire ».
+  const nc = tenue.releves && Array.isArray(tenue.releves.aClasser) ? tenue.releves.aClasser.length : 0;
+  const raisons = [
+    ...(exclues.length ? [exclues.some((o) => /^767/.test(String(o.credit))) ? 'plus-value sur titres supposée, non comptée' : 'écriture supposée, non comptée'] : []),
+    ...(nc ? [`${nc} opération(s) à classer (471000)`] : []),
+    ...(Array.isArray(tenue.erreurs) && tenue.erreurs.length ? ['erreur dans la tenue des comptes'] : []),
+    ...(controle && controle.egal === false ? ['écart entre les relevés et leurs soldes'] : []),
+    ...(nonRepris.length ? [`écritures de fin ${an - 1} pas toutes reprises`] : [])];
+  const statut = raisons.length ? 'à vérifier' : 'provisoire';
+  return { an, lu: false, provisoire: true, statut, raisons, resultat: produits - charges, produits, charges, familles: famillesCharges(mvts, plan), jusquau, extournes, points, aVerifier };
 }

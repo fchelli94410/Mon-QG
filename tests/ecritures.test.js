@@ -191,9 +191,12 @@ test('A18 : compte espèces titres FCI : achat et vente STMicro, plus-value en 7
   assert.deepEqual(t.erreurs, []);
   const c = parseFEC(t.texte).comptes;
   assert.equal(c['512300'].debit - c['512300'].credit, 1331520);
-  assert.equal(c['767000'].credit - c['767000'].debit, 57096); // 13 269,04 − 12 698,08
-  assert.equal(c['503128'].debit - c['503128'].credit, 0);
-  assert.ok(t.points.some((p) => /Plus-value sur titres 503128 : 570.96/.test(p.titre)));
+  // D111 (7) (relecture F1+F4, 14/12) : plus-value SUPPOSÉE (tous les titres vendus) : calculée au centime mais jamais passée au FEC ;
+  // 503128 reste créditeur de son montant jusqu'au relevé de titres de fin d'année, et la plus-value est listée « à vérifier »
+  assert.equal(c['767000'], undefined);
+  assert.equal(c['503128'].debit - c['503128'].credit, -57096); // 13 269,04 − 12 698,08
+  assert.deepEqual(t.supposees.map((o) => [o.debit, o.credit, Math.round(o.montant * 100)]), [['503128', '767000', 57096]]);
+  assert.ok(t.points.some((p) => /Plus-value sur titres 503128 : 570.96 € non passée/.test(p.titre)));
 });
 
 // 06/12 (2e relecture de COL12, M8) : opération de décembre N-1 sur le relevé de janvier N : gardée au 01/01/N, solde du 512 juste

@@ -143,7 +143,7 @@ export function extournesCoupure({ an, balancePrec, comptes, coupure }) {
     let i = 0, j = 0;
     while (i < deb.length && j < cre.length) {
       const m = Math.min(deb[i].r, cre[j].r);
-      operations.push({ date: `${an}-01-01`, libelle: `Extourne ${an - 1} : ${e.libelle}`, montant: eur(m), debit: deb[i].compte, debitLib: deb[i].lib, credit: cre[j].compte, creditLib: cre[j].lib, journal: 'EXT', journalLib: 'Extournes', piece: String(e.piece || '') });
+      operations.push({ date: `${an}-01-01`, libelle: `Extourne ${an - 1} : ${e.libelle}`, montant: eur(m), debit: deb[i].compte, debitLib: deb[i].lib, credit: cre[j].compte, creditLib: cre[j].lib, journal: 'EXT', journalLib: 'Extournes', piece: `EXT-${String(e.piece || '')}` }); // FAIBLE 6 (relecture F4) : pièce de reprise, pas la pièce 2025
       if (/^[67]/.test(cre[j].compte)) effetResultat += m; // un compte 6 ou 7 crédité : le résultat monte
       if (/^[67]/.test(deb[i].compte)) effetResultat -= m;
       deb[i].r -= m; cre[j].r -= m;
@@ -276,6 +276,7 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
   // lignes hors banque (amortissements, intérêts courus des avances).
   const rcfg = /** @type {any} */ (cfg).releves;
   let operations = ops.operations, sourceReleves = null;
+  const supposees = []; // MOYEN 4 (relecture F1+F4) : écritures supposées, jamais passées au FEC, listées « à vérifier »
   const pointsReleves = [], erreursReleves = [];
   // Faille A18 : un compte bancaire par entrée de « comptes » (compte courant, compte excédent…) ; releves = tableau (premier
   // compte) ou { [compte]: tableau | { nonLu } }. Les virements entre comptes passent par 580000 : il revient à 0 si chaque côté est lu.
@@ -322,8 +323,9 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
         const pv = -(ouvT + net) / 100;
         // GRAVE 1 (relecture F1, 14/12) : valeur SUPPOSÉE (tous les titres vendus) : marquée « suppose », jamais comptée dans un résultat affiché
         const suppose = 'Ventes − achats − valeur au bilan, en supposant tous les titres vendus : à vérifier avec le relevé de titres de fin d’année.';
-        operations.push({ date: String(derniere0(comptesLus)), libelle: `Plus-value de cession des titres ${num}`, montant: pv, debit: num, credit: '767000', creditLib: PCG['767'], journal: 'OD', piece: `Relevés ${num} ${an} (à vérifier)`, suppose });
-        pointsReleves.push({ titre: `Plus-value sur titres ${num} : ${pv} €`, detail: suppose });
+        // MOYEN 4 (relecture F1+F4) : hors du FEC (comme les estimations du résultat affiché) : un seul résultat, écran et liasse
+        supposees.push({ date: String(derniere0(comptesLus)), libelle: `Plus-value de cession des titres ${num}`, montant: pv, debit: num, credit: '767000', creditLib: PCG['767'], journal: 'OD', piece: `Relevés ${num} ${an} (à vérifier)`, suppose });
+        pointsReleves.push({ titre: `Plus-value sur titres ${num} : ${pv} € non passée (à vérifier)`, detail: `${suppose} Écriture non passée dans les comptes ${an} tant que le relevé de titres ne la confirme pas.` });
       }
     }
     const derniere = comptesLus.map((c) => c.jusquau).sort()[0];
@@ -342,6 +344,8 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
   const clos = cfg[`annee${an - 1}`]; // 07/12 (T13) : bilan de l'année d'avant, plus « annee2025 » écrit en dur
   const impotAvant = clos && clos.fiscal && clos.fiscal.impot;
   const fiscal = { reintegrations: ops.reintegrations, deficitsAvant: est.deficitsReportes, acomptes: acomptesDus(impotAvant) === false ? 0 : null, distributions: 0 };
-  // 08/12 (déclaration perso préparée) : opérations RÉELLES seulement (relevés lus, hors estimation « EST »), null sans relevés lus
-  return { reelles: sourceReleves ? operations.filter((o) => o.journal !== 'EST') : null, fec: t.fec, texte: t.texte, fiscal, affectation: t.affectation, releves: sourceReleves, coupure, points: [...pointsReleves, ...t.points], erreurs: [...ops.erreurs, ...erreursReleves, ...coupure.erreurs, ...t.erreurs] };
+  // 08/12 (déclaration perso préparée) : opérations RÉELLES seulement (relevés lus), null sans relevés lus. GRAVE 1 (relecture
+  // F1+F4, 14/12) : hors estimation « EST » ET hors reprise de la coupure « EXT » (écritures 2025 du cabinet, pas des relevés 2026 :
+  // elles gonflaient les cotisations de gérant de la déclaration perso). La reprise reste dans le FEC (t.fec, coupure).
+  return { reelles: sourceReleves ? operations.filter((o) => o.journal !== 'EST' && o.journal !== 'EXT') : null, supposees, fec: t.fec, texte: t.texte, fiscal, affectation: t.affectation, releves: sourceReleves, coupure, points: [...pointsReleves, ...t.points], erreurs: [...ops.erreurs, ...erreursReleves, ...coupure.erreurs, ...t.erreurs] };
 }

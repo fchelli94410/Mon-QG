@@ -100,7 +100,9 @@ test('F1 (4) : 2025 close = résultat LU (décision signée), égal au grand liv
 test('F1 : 2026 = résultat des écritures tirées des relevés + reprise de la coupure 2025 (F4), PROVISOIRE ; estimations et plus-value supposée à part', async () => {
   const t = await T();
   const r = resultatSociete({ an: 2026, cfg: CFG, tenue: t, estimations: [{ compte: '681120', lib: 'Dotations', montant: 11500 }] });
-  assert.equal(r.lu, false); assert.equal(r.provisoire, true); assert.equal(r.statut, 'provisoire');
+  // MOYEN 3 (relecture F1+F4) : plus-value supposée non passée = statut « à vérifier », raison dite
+  assert.equal(r.lu, false); assert.equal(r.provisoire, true); assert.equal(r.statut, 'à vérifier');
+  assert.ok(r.raisons.some((x) => /plus-value/i.test(x)));
   // relevés + extournes du 01/01 (D111), estimations EST et plus-value supposée (570,96 €) non comptées (détail : tests/coupure-extournes.test.js)
   assert.equal(r.resultat, -3014953);
   assert.equal(r.resultat, r.produits - r.charges);
@@ -110,7 +112,8 @@ test('F1 : 2026 = résultat des écritures tirées des relevés + reprise de la 
   // sans reprise rendue par la compta tenue : chaque compte de coupure lu dans la balance reste « pas repris », statut « à vérifier »
   const s = resultatSociete({ an: 2026, cfg: CFG, tenue: { ...t, coupure: undefined } });
   assert.equal(s.statut, 'à vérifier'); assert.ok(s.aVerifier.some((x) => /fin 2025/.test(x.texte) && /486000/.test(x.detail) && /7 801,00/.test(x.detail)));
-  assert.equal(r.jusquau, '2026-10-31');
+  // MOYEN 2 : date = relevés lus jusqu'au plus tôt des comptes (512300 au 31/01), une seule source : tenue.releves.jusquau
+  assert.equal(r.jusquau, '2026-01-31'); assert.equal(r.jusquau, t.releves.jusquau);
   // sans écritures (année future, relevés non lus) : rien, jamais 0
   const v = resultatSociete({ an: 2027, cfg: CFG, tenue: null });
   assert.equal(v.resultat, null); assert.ok(v.aVerifier.length);
@@ -127,7 +130,10 @@ const photoSoc = async () => ({ type: 'societeIS', an: 2026, agenda: 'ok', rdv: 
 test('F1 (6) : Résultats société : duo, liste par compte bancaire, En détail ; montants = boutons vers une fiche connue', async () => {
   const h = V.bilan(ENT, { _photo: await photoSoc() }, ui);
   assert.match(h, /cf-duo/); assert.match(h, /Trésorerie nette/); assert.match(h, /Résultat comptable/);
-  assert.match(h, />provisoire</, 'coupure 2025 reprise : « provisoire » seul (D111)');
+  // MOYEN 3 (relecture F1+F4) : plus-value supposée non passée = « provisoire, à vérifier », raison en puce courte sous le chiffre
+  assert.match(h, /provisoire, à vérifier/); assert.match(h, /cf-raisons"[^]*plus-value sur titres supposée, non comptée/);
+  const hp = V.bilan(ENT, { _photo: { ...(await photoSoc()), resultat: resultatSociete({ an: 2026, cfg: CFG, tenue: { ...(await T()), supposees: [] }, controle: { egal: true } }) } }, ui);
+  assert.match(hp, />provisoire</, 'coupure 2025 reprise, rien de supposé : « provisoire » seul (D111)'); assert.doesNotMatch(hp, /cf-raisons/);
   assert.match(h, /dont reprise des écritures de fin 2025/); assert.match(h, /fin 2025 reprise au 1er janvier/);
   assert.match(h, /2025 comprend les écritures de clôture du cabinet/, 'FAIBLE 6 : comparaison honnête');
   assert.doesNotMatch(h, /hors écritures de fin d’année/);
