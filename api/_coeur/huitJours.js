@@ -42,7 +42,7 @@ function carteDe(l, j, auj, { faite = false, reponse = false } = {}) {
   const retard = !faite && Number(l.retard) > 0 ? Number(l.retard) : 0;
   const genre = l.genre === 'tache' && reponse ? 'mail' : l.genre;
   const detail = retard ? `${retard} j de retard`
-    : genre === 'relance' ? `Relance${l.attente_jours != null ? ` · ${l.attente_jours} j` : ''}`
+    : genre === 'relance' ? (l.attente_jours != null ? `attend depuis ${l.attente_jours} jour${l.attente_jours > 1 ? 's' : ''}` : '') // C122 (H4) : le mot « Relance » est sur la barre de couleur
       : genre === 'echeance' ? (l.echeance_le && l.echeance_le < auj && !faite ? 'date limite dépassée' : 'Date limite')
         : genre === 'mail' ? 'Réponse prête'
           : l.heure ? hhmm(l.heure) : (l.dossier || '');
@@ -124,9 +124,11 @@ function carteRdv(e, j) {
 /**
  * ECR21 : nombres par genre (5) et par période (Aujourd'hui = jour de Paris ; Semaine = J à J+6 ; Mois = mois civil ; Année =
  * année civile). Ouvertes et faites comptent, archivées jamais. null = source illisible (« ? »), jamais 0.
- * @param {{ taches: any[] | null, relances: any[] | null, evenements: any[] | null, liens: any, mailsLus?: boolean }} x
+ * C122 (R1, audit des écrans du 14/12) : ce qui est en retard compte aujourd'hui, comme dans la colonne du jour (ECR22) ;
+ * jour0 = les cartes de la colonne Aujourd'hui : la période « Aujourd'hui » du Résumé = exactement ces cartes, par genre.
+ * @param {{ taches: any[] | null, relances: any[] | null, evenements: any[] | null, liens: any, mailsLus?: boolean, jour0?: any[] | null }} x
  */
-export function nombres({ taches, relances, evenements, liens, mailsLus = true }, auj) {
+export function nombres({ taches, relances, evenements, liens, mailsLus = true, jour0 = null }, auj) {
   const sem = ajouterJours(auj, 6), mois = auj.slice(0, 7), an = auj.slice(0, 4);
   const dans = (j) => [j === auj, j >= auj && j <= sem, j.slice(0, 7) === mois, j.slice(0, 4) === an];
   const vide = () => [0, 0, 0, 0];
@@ -135,14 +137,18 @@ export function nombres({ taches, relances, evenements, liens, mailsLus = true }
   const rep = tachesAvecReponse(liens);
   for (const t of taches || []) {
     if (!t || t.statut === 'supprimee' || tacheDeRobot(t)) continue;
-    const j = t.date || (t.statut === 'faite' ? jourDe(t.fait_le) : null);
+    let j = t.date || (t.statut === 'faite' ? jourDe(t.fait_le) : null);
+    if (j && j < auj && (t.statut === 'ouverte' || jourDe(t.fait_le) === auj)) j = auj; // C122 (R1) : en retard = à faire aujourd'hui (comme la colonne)
     ajoute(rep && rep.has(t.id) ? 'mail' : 'tache', j);
   }
   for (const r of relances || []) {
     if (!r || (r.statut !== 'ouverte' && ['abandon', 'tache_liee'].includes(r.ferme_raison))) continue; // archivée (abandonnée, ou close avec sa tâche : C121) : jamais comptée
-    ajoute(r.genre === 'echeance' ? 'echeance' : 'relance', r.prochaine);
+    let j = r.prochaine;
+    if (j && j < auj && (r.statut === 'ouverte' || r.ferme_le === auj)) j = auj; // C122 (R1) : relance due en retard = aujourd'hui
+    ajoute(r.genre === 'echeance' ? 'echeance' : 'relance', j);
   }
   for (const e of evenements || []) if (e && !e.annule && e.debut) ajoute('rdv', String(e.debut).slice(0, 10));
+  if (Array.isArray(jour0)) for (const g of Object.keys(n)) n[g][0] = jour0.filter((k) => k && k.genre === g).length; // C122 (R1) : Aujourd'hui = la colonne du jour, par genre
   const illisible = { tache: !Array.isArray(taches), relance: !Array.isArray(relances), echeance: !Array.isArray(relances), rdv: !Array.isArray(evenements), mail: !Array.isArray(taches) || !rep || !mailsLus };
   return GENRES.map(([cle, nom]) => ({ cle, nom, valeurs: illisible[cle] ? [null, null, null, null] : n[cle] }));
 }
@@ -179,7 +185,8 @@ export async function vueHuit(c, d, auj, { rdv, sources, q, idees = null }) {
   const nbRdv8 = agendaOk ? jours.reduce((n, j) => n + j.cartes.filter((x) => x.genre === 'rdv').length, 0) : null;
   return {
     aujourdhui: auj, date: dateLongue(auj), jours, agenda: rv.agenda,
-    resume: { genres: nombres({ taches: toutesT, relances: toutesR, evenements: agendaOk ? rv.evenements : null, liens, mailsLus }, auj), faites_jour: auJour.faites, prevues_jour: auJour.cochables },
+    resume: { genres: nombres({ taches: toutesT, relances: toutesR, evenements: agendaOk ? rv.evenements : null, liens, mailsLus, jour0: auJour.cartes }, auj), faites_jour: auJour.faites, prevues_jour: auJour.cochables,
+      retard_jour: auJour.cartes.filter((k) => k.retard > 0 && !k.faite).length }, // C122 (R2) : « dont N en retard »
     tuiles: { attends: attentesOuvertes(d.relances), reponses: reponsesPretes(liens, d.taches), agenda: nbRdv8, dossiers: dossiersN, idees: Array.isArray(lesIdees) ? lesIdees.length : null,
       unjour: d.taches.filter((t) => !t.date && !tacheDeRobot(t)).length, asavoir: manque.length + s.alertes.length, faitseul: Array.isArray(faitSeul) ? faitSeul.length : null },
     manque, alertes_robots: s.alertes, ...q

@@ -103,12 +103,16 @@ for (const vue of [{ width: 1903, height: 1000 }, { width: 1269, height: 900 }])
   await pg.screenshot({ path: path.join(DOSSIER, `8jours-${vue.width}.png`) });
   // C102, C103 : rond et crayon seulement au passage du curseur, contour bleu ; carte faite = coche verte
   const c1 = '.h8-carte[data-id="t1"]';
-  verifier(!(await pg.locator(`${c1} [data-cocher]`).isVisible()), `${L} C102 : rond caché sans le curseur`);
+  verifier(await pg.locator(`${c1} [data-cocher]`).isVisible(), `${L} C122 (H3, accord de Franck du 14/12) : rond toujours visible dans la colonne Aujourd’hui`);
+  verifier(!(await pg.locator('.h8-carte[data-id="t4"] [data-cocher]').isVisible()), `${L} C102 : ailleurs, rond caché sans le curseur`);
+  const zone = await pg.locator(`${c1} [data-cocher]`).boundingBox();
+  verifier(!!zone && zone.width >= 24 && zone.height >= 24, `${L} C122 (H2) : zone du rond d’au moins 24 × 24 px`);
+  verifier(await pg.locator('.h8-reperes [data-point]').count() === 8, `${L} C122 (H5, ECR32) : 8 repères sous la planche`);
   await pg.hover(`${c1} .h8-t`); await pg.waitForTimeout(250);
   verifier(await pg.locator(`${c1} [data-cocher]`).isVisible() && await pg.locator(`${c1} [data-crayon]`).isVisible(), `${L} C102 : rond et crayon au passage du curseur`);
   verifier(/56, 139, 255/.test(await pg.locator(c1).evaluate((e) => getComputedStyle(e).boxShadow)), `${L} C103 : contour bleu au passage du curseur`);
   const fs14 = await pg.evaluate(() => [getComputedStyle(document.querySelector('.h8-t')).fontSize, getComputedStyle(document.documentElement).fontSize]);
-  verifier(fs14[0] === '14px' || fs14[0] === (parseFloat(fs14[1]) * 0.875) + 'px', `${L} C102 : 14 px comme Trello (0.875 de la taille de base, réglage ECR15 : ${fs14.join(' / ')})`);
+  verifier(Math.abs(parseFloat(fs14[0]) - parseFloat(fs14[1]) * 0.941) < 0.05 && parseFloat(fs14[0]) >= 15.9, `${L} C122 (H1, accord de Franck du 14/12) : cartes à 16 px (0.941 de la taille de base, réglage ECR15 : ${fs14.join(' / ')})`);
   await pg.screenshot({ path: path.join(DOSSIER, `8jours-survol-${vue.width}.png`) });
   // ECR24 : cocher n'efface pas
   await pg.click(`${c1} [data-cocher]`); await pg.waitForTimeout(600);

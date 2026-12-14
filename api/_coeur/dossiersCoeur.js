@@ -70,7 +70,7 @@ const joursDepuis = (r, auj) => { const d = depuisAttente(r); return d ? Math.ma
 /** La prochaine chose d'un dossier : { genre: 'tache', titre } ou { genre: 'attente', qui, jours }, ou null. */
 export function prochaineDe(e, auj) {
   const t = [...e.taches].sort(parDate)[0];
-  if (t) return { genre: 'tache', id: t.id, titre: t.titre };
+  if (t) return { genre: 'tache', id: t.id, titre: t.titre, retard: t.date && t.date < auj ? ecartJours(t.date, auj) : 0 }; // C122 (D3) : le retard se voit dans la liste
   const r = [...e.attentes].sort(parAnciennete)[0];
   return r ? { genre: 'attente', id: r.id, qui: nomSeul(r.contact) || null, objet: r.objet || '', jours: joursDepuis(r, auj) } : null;
 }

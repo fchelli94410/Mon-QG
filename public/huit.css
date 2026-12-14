@@ -3,10 +3,10 @@
    14 px = 0.875rem pour que le réglage de taille du texte ECR15 agisse encore, interligne 20 px, texte #172B4D, colonnes #F1F2F4
    arrondies à 12 px, cartes blanches arrondies à 8 px avec l'ombre de Trello) ; barre de menu blanche en bas (C103) ; fiche au milieu. */
 body.pc8 {
-  --h8-creme: #F6F5F1; --h8-planche: #DDD3D9; --h8-col: #F1F2F4; --h8-carte: #FFFFFF; --h8-texte: #172B4D; --h8-gris: #44546F; --h8-gris2: #626F86;
+  --h8-creme: #F6F5F1; --h8-planche: #DDD3D9; --h8-col: #F1F2F4; --h8-carte: #FFFFFF; --h8-texte: #172B4D; --h8-gris: #3D4A60; --h8-gris2: #3D4A60; /* C122 (T5) : gris ≥ 7:1 sur le crème */
   --h8-bleu: #0C66E4; --h8-bleu-pale: #E9F2FF; --h8-contour: #388BFF; --h8-vert: #22A06B; --h8-rouge: #AE2E24; --h8-rouge-pale: #FFECEB; --h8-ambre: #7F5F01; --h8-ambre-pale: #FFF7D6;
   --h8-r: 8px; --h8-R: 12px; --h8-ombre: 0 1px 1px rgba(9,30,66,.25), 0 0 1px rgba(9,30,66,.31); --h8-ombre-haute: 0 8px 12px rgba(9,30,66,.15), 0 0 1px rgba(9,30,66,.31);
-  --h8-d: 100ms; --h8-bas: 4.5rem;
+  --h8-d: 100ms; --h8-bas: 5.25rem; --h8-planche: #E4DCE1; /* C122 (T4, H7) : barre de 44 px, mauve plus doux */
   background: var(--h8-creme); color: var(--h8-texte); padding: 0 16px var(--h8-bas);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", Ubuntu, "Droid Sans", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased;
 }
@@ -19,10 +19,10 @@ body.pc8 :focus-visible { outline: 2px solid var(--h8-contour); outline-offset: 
 .h8-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* C103 : « + Ajouter » en haut à droite, barre de menu blanche flottante en bas, « Plus » pour le reste */
-.h8-plus { position: fixed; top: 0.75rem; right: 1rem; z-index: 15; border: 0; border-radius: 4px; padding: 0.5rem 0.75rem; background: var(--h8-bleu); color: #FFFFFF; font: inherit; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; cursor: pointer; box-shadow: var(--h8-ombre); }
+.h8-plus { position: fixed; top: 0.75rem; right: 1rem; z-index: 15; border: 0; border-radius: 6px; padding: 0 1rem; min-height: 44px; background: var(--h8-bleu); color: #FFFFFF; font: inherit; font-size: 0.9412rem; line-height: 1.25rem; font-weight: 500; cursor: pointer; box-shadow: var(--h8-ombre); }
 .h8-plus:hover { background: #0055CC; }
 .h8-barre { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 15; display: flex; gap: 4px; padding: 6px; background: #FFFFFF; border-radius: 10px; box-shadow: var(--h8-ombre-haute); white-space: nowrap; max-width: calc(100% - 1.5rem); }
-.h8-barre button { position: relative; display: flex; align-items: center; gap: 6px; padding: 0.5rem 0.75rem; border: 0; border-radius: 6px; background: transparent; color: var(--h8-texte); font: inherit; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; cursor: pointer; transition: background var(--h8-d); }
+.h8-barre button { position: relative; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 0.85rem; border: 0; border-radius: 6px; background: transparent; color: var(--h8-texte); font: inherit; font-size: 0.9412rem; line-height: 1.25rem; font-weight: 500; cursor: pointer; transition: background var(--h8-d); }
 .h8-barre button:hover { background: var(--h8-col); }
 .h8-barre button[aria-current="true"] { background: var(--h8-bleu-pale); color: var(--h8-bleu); }
 .h8-barre button[aria-current="true"]::after { content: ""; position: absolute; left: 40%; right: 40%; bottom: 2px; height: 2px; border-radius: 2px; background: var(--h8-bleu); }
@@ -37,21 +37,35 @@ body.pc8 :focus-visible { outline: 2px solid var(--h8-contour); outline-offset: 
 .h8-page { padding: 0.75rem 0 1rem; font-size: 1rem; line-height: 1.4; }
 .h8-page h1, .h8-page h2, .h8-page h3, .h8-page p { margin: 0; }
 .h8-haut { display: flex; align-items: baseline; gap: 0.75rem; margin: 0 6rem 0.75rem 0; }
-.h8-haut h1 { font-size: 1.125rem; line-height: 2rem; font-weight: 700; }
-.h8-haut p { color: var(--h8-gris); font-size: 0.875rem; }
-.h8-manque { color: var(--h8-ambre); background: var(--h8-ambre-pale); border-radius: 4px; padding: 0.4rem 0.75rem; margin-bottom: 0.5rem; font-size: 0.875rem; }
+.h8-haut h1 { font-size: 1.647rem; line-height: 2.25rem; font-weight: 700; }
+.h8-haut p { color: var(--h8-gris); font-size: 0.9412rem; }
+.h8-manque { color: var(--h8-ambre); background: var(--h8-ambre-pale); border-radius: 4px; padding: 0.4rem 0.75rem; margin-bottom: 0.5rem; font-size: 0.9412rem; }
 .h8-charge { color: var(--h8-gris); padding: 1rem; }
 
 /* Résumé */
 .h8-table { border-collapse: separate; border-spacing: 0; background: #FFFFFF; border-radius: var(--h8-R); box-shadow: var(--h8-ombre); overflow: hidden; min-width: 40rem; margin: 0.4rem 0 1.2rem; font-variant-numeric: tabular-nums; }
-.h8-table th, .h8-table td { padding: 0.6rem 1.25rem; text-align: right; border-bottom: 1px solid #EBECF0; }
-.h8-table thead th { color: var(--h8-gris); font-weight: 600; font-size: 0.875rem; }
+.h8-table th, .h8-table td { padding: 0.15rem 1rem; text-align: right; border-bottom: 1px solid #EBECF0; }
+.h8-table thead th, .h8-table tbody th { padding-top: 0.6rem; padding-bottom: 0.6rem; }
+.h8-table thead th { color: var(--h8-gris); font-weight: 600; font-size: 0.9412rem; }
 .h8-table tbody th { text-align: left; font-weight: 500; }
 .h8-table tr:last-child > * { border-bottom: 0; }
-.h8-table td.inconnu { color: var(--h8-ambre); }
-.h8-voir { display: block; min-width: 14rem; min-height: 2.5rem; border: 0; border-radius: 4px; background: var(--h8-bleu); color: #FFFFFF; font: inherit; font-weight: 500; cursor: pointer; margin-bottom: 1.2rem; }
-.h8-voir:hover { background: #0055CC; }
-.h8-tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.5rem; max-width: 60rem; }
+.h8-table td.inconnu { color: var(--h8-gris); padding-right: 1.6rem; } /* C122 (R4) : « — » grisé, la raison en mots dessous */
+.h8-nb { min-width: 44px; min-height: 44px; padding: 0 0.6rem; border: 0; border-radius: 6px; background: transparent; color: var(--h8-texte); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; } /* C122 (R3) */
+.h8-nb { text-decoration: underline dotted #8590A2; text-underline-offset: 5px; } /* relecture C122 (R3) : on voit que le nombre s’ouvre */
+.h8-nb:hover { background: var(--h8-bleu-pale); color: var(--h8-bleu); text-decoration: underline solid; }
+.h8-paslu { color: var(--h8-gris); margin: -0.6rem 0 1rem; }
+.h8-voir { display: block; min-width: 14rem; min-height: 44px; border: 2px solid var(--h8-bleu); border-radius: 6px; background: #FFFFFF; color: var(--h8-bleu); font: inherit; font-weight: 500; cursor: pointer; margin: 1rem 0 1.2rem; } /* C122 (R6) : bouton secondaire */
+.h8-voir:hover { background: var(--h8-bleu-pale); }
+.h8-jour { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; max-width: 76rem; margin: 0.25rem 0 1rem; padding: 0.75rem 1rem 0.75rem 1.25rem; border-radius: var(--h8-R); background: var(--h8-bleu-pale); } /* C122 (R2) : quoi faire maintenant */
+.h8-jour p { font-size: 1.118rem; font-weight: 500; flex: 1 1 18rem; }
+.h8-commencer { min-height: 44px; min-width: 10rem; padding: 0 1.25rem; border: 0; border-radius: 6px; background: var(--h8-bleu); color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer; }
+.h8-commencer:hover { background: #0055CC; }
+.h8-deux { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 2rem; max-width: 76rem; } /* C122 (R5) : tableau et listes côte à côte */
+@media (min-width: 1200px) { .h8-deux { grid-template-columns: auto minmax(16rem, 1fr); align-items: start; } }
+.h8-d2 .h8-titre2 { font-size: 1rem; margin: 0.4rem 0 0.5rem; }
+.h8-rien { color: var(--h8-gris); margin-top: 0.75rem; }
+.h8-rien .h8-lien { min-height: 44px; padding: 0 0.15rem; text-decoration: underline; text-underline-offset: 3px; }
+.h8-tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.5rem; max-width: 60rem; }
 .h8-tuile { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; padding: 0.6rem 0.8rem; border: 0; border-radius: var(--h8-r); background: #FFFFFF; box-shadow: var(--h8-ombre); font: inherit; color: inherit; cursor: pointer; text-align: left; transition: box-shadow var(--h8-d); }
 .h8-tuile:hover { box-shadow: inset 0 0 0 2px var(--h8-contour); }
 .h8-tuile .n { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -60,16 +74,17 @@ body.pc8 :focus-visible { outline: 2px solid var(--h8-contour); outline-offset: 
 body.pc8 #h8-nav, body.pc8 .h8-fiche { max-width: none; } /* jour.css limite body > * à 1 000 px */
 .h8-huit { display: flex; flex-direction: column; box-sizing: border-box; height: calc(100vh - var(--h8-bas)); padding-bottom: 0.5rem; }
 .h8-huit > * { flex: none; }
-.h8-huit > .h8-planche { flex: 1 1 auto; }
+.h8-huit > .h8-planche { flex: 0 1 auto; } /* C122 (H7) : la planche a la hauteur de la plus longue colonne */
 /* 8 jours : C108, chaque colonne a la hauteur de ses cartes ; arrivée au bas de l'écran (au-dessus du menu), ses cartes défilent
    dedans (fine barre), en-tête et « + Ajouter une action » restent visibles ; la planche défile à l'horizontale (barre visible). */
-.h8-planche { display: flex; gap: 12px; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; background: var(--h8-planche); border-radius: 14px; padding: 12px 12px 8px; flex: 1 1 auto; min-height: 0; box-sizing: border-box; scrollbar-width: auto; scrollbar-color: rgba(9,30,66,.45) rgba(255,255,255,.35); }
-.h8-col { flex: 0 0 272px; scroll-snap-align: start; display: flex; flex-direction: column; max-height: 100%; box-sizing: border-box; background: var(--h8-col); border-radius: var(--h8-R); box-shadow: var(--h8-ombre); padding-bottom: 8px; }
-.h8-col.auj { box-shadow: inset 0 3px 0 var(--h8-bleu), var(--h8-ombre); }
-.h8-tete { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 12px 12px 8px 16px; flex: none; }
-.h8-tete h2 { font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; color: var(--h8-texte); }
+.h8-planche { display: flex; gap: 12px; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; background: var(--h8-planche); border-radius: 14px; padding: 12px 12px 8px; flex: 0 1 auto; min-height: 0; box-sizing: border-box; scrollbar-width: auto; scrollbar-color: rgba(9,30,66,.45) rgba(255,255,255,.35); }
+.h8-col { flex: 0 0 clamp(228px, calc((100% - 48px) / 5), 320px); /* C122 (H5) : 5 jours entiers dès 1 280 px */ scroll-snap-align: start; display: flex; flex-direction: column; max-height: 100%; box-sizing: border-box; background: var(--h8-col); border-radius: var(--h8-R); box-shadow: var(--h8-ombre); padding-bottom: 8px; }
+.h8-col.auj { background: var(--h8-bleu-pale); box-shadow: inset 0 3px 0 var(--h8-bleu), var(--h8-ombre); } /* C122 (H6) */
+.h8-col.auj .h8-tete h2 { color: var(--h8-bleu); }
+.h8-tete { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0 0.5rem; /* C122 : « 1 fait sur 6 » passe dessous plutôt que couper le jour */ padding: 12px 12px 8px 16px; flex: none; }
+.h8-tete h2 { white-space: nowrap; font-size: 0.9412rem; line-height: 1.4rem; font-weight: 600; color: var(--h8-texte); }
 .h8-tete h2 span { font-weight: 400; color: var(--h8-gris); margin-left: 0.25rem; }
-.h8-tete p { color: var(--h8-gris); font-variant-numeric: tabular-nums; font-size: 0.875rem; line-height: 1.25rem; }
+.h8-tete p { color: var(--h8-gris); font-variant-numeric: tabular-nums; font-size: 0.824rem; line-height: 1.25rem; white-space: nowrap; }
 .h8-cartes { list-style: none; margin: 0; padding: 2px 8px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; flex: 0 1 auto; scrollbar-width: thin; scrollbar-color: rgba(9,30,66,.3) transparent; }
 .h8-carte { position: relative; display: flex; gap: 0; align-items: flex-start; padding: 8px 12px; background: var(--h8-carte); border-radius: var(--h8-r); box-shadow: var(--h8-ombre); cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: pan-x pan-y; transition: box-shadow var(--h8-d); flex: none; }
 /* C102, C103 : au passage du curseur, contour bleu, rond à gauche du titre, crayon à droite (pas sur la ligne « + » d'entre deux) */
@@ -78,63 +93,68 @@ body.pc8 #h8-nav, body.pc8 .h8-fiche { max-width: none; } /* jour.css limite bod
 .h8-carte.fixe { animation: h8-non 400ms ease-out; }
 .h8-carte.posee { animation: h8-pose 300ms ease-out; }
 .h8-texte { flex: 1; min-width: 0; }
-.h8-t { font-size: 0.875rem; line-height: 1.25rem; font-weight: 400; color: var(--h8-texte); overflow-wrap: anywhere; }
-.h8-d { font-size: 0.75rem; line-height: 1rem; color: var(--h8-gris); margin-top: 4px; }
-.h8-r { display: inline-block; margin-top: 4px; font-size: 0.75rem; line-height: 1rem; font-weight: 500; color: var(--h8-rouge); background: var(--h8-rouge-pale); border-radius: 3px; padding: 2px 4px; } /* C102 : retard = petite étiquette rouge */
-.h8-prep, .h8-mail { display: inline-block; margin: 4px 6px 0 0; padding: 2px 6px; border: 0; border-radius: 3px; background: var(--h8-bleu-pale); color: var(--h8-bleu); font: inherit; font-size: 0.75rem; line-height: 1rem; font-weight: 500; cursor: pointer; } /* AGE14, C101 */
+.h8-t { font-size: 0.9412rem; line-height: 1.4rem; /* C122 (H1, accord de Franck du 14/12 : 16 px) */ font-weight: 400; color: var(--h8-texte); overflow-wrap: anywhere; }
+.h8-d { font-size: 0.824rem; line-height: 1.2rem; color: var(--h8-gris); margin-top: 4px; }
+.h8-r { display: inline-block; margin-top: 4px; font-size: 0.824rem; line-height: 1.2rem; font-weight: 500; color: var(--h8-rouge); background: var(--h8-rouge-pale); border-radius: 3px; padding: 2px 4px; } /* C102 : retard = petite étiquette rouge */
+.h8-prep, .h8-mail { display: inline-block; margin: 4px 6px 0 0; padding: 2px 6px; border: 0; border-radius: 3px; background: var(--h8-bleu-pale); color: var(--h8-bleu); font: inherit; font-size: 0.824rem; line-height: 1.2rem; font-weight: 500; cursor: pointer; min-height: 28px; } /* AGE14, C101 */
 .h8-prep:hover, .h8-mail:hover { background: #CCE0FF; }
 .h8-carte.faite .h8-t { color: var(--h8-gris); }
-.h8-sorte { display: block; width: 40px; height: 8px; border-radius: 4px; margin-bottom: 4px; background: #579DFF; } /* C102 : relance = barre de couleur en haut */
+.h8-genre { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 0.824rem; line-height: 1rem; font-weight: 600; color: var(--h8-gris); font-variant: small-caps; letter-spacing: .02em; } /* C122 (H4) : la couleur et son mot */
+.h8-sorte { display: block; flex: none; width: 32px; height: 8px; border-radius: 4px; background: #579DFF; } /* C102 : relance = barre de couleur en haut */
 .h8-sorte.h8-echeance { background: #F5CD47; }
 .h8-sorte.h8-rdv { background: #9F8FEF; }
 .h8-sorte.h8-mail { background: #4BCE97; }
-.h8-prio { color: #C9372C; font-size: 0.75rem; vertical-align: 0.1em; margin-right: 0.3rem; }
-.h8-rond { display: none; flex: none; width: 16px; height: 16px; margin: 2px 6px 0 0; padding: 0; border-radius: 50%; border: 1.5px solid var(--h8-gris); background: #FFFFFF; place-items: center; cursor: pointer; box-sizing: border-box; }
-.h8-carte:hover .h8-rond, .h8-carte:focus-within .h8-rond, .h8-carte:focus-visible .h8-rond, .h8-carte.faite .h8-rond { display: grid; }
+.h8-prio { color: #C9372C; font-size: 0.824rem; vertical-align: 0.1em; margin-right: 0.3rem; }
+/* C122 (H2) : zone de clic de 24 × 24 px (WCAG 2.5.8), le rond dessiné garde 16 px ; (H3, accord de Franck du 14/12, remplace C102
+   sur ce point) : dans la colonne Aujourd'hui le rond est toujours là, en gris pâle, plein au survol ; ailleurs, au survol comme Trello */
+.h8-rond { display: none; position: relative; flex: none; width: 24px; height: 24px; margin: 0 4px 0 -4px; padding: 0; border: 0; border-radius: 50%; background: transparent; place-items: center; cursor: pointer; box-sizing: border-box; }
+.h8-rond::before { content: ""; position: absolute; left: 4px; top: 4px; width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--h8-gris); background: #FFFFFF; }
+.h8-col.auj .h8-carte:not(:hover):not(:focus-within) .h8-rond::before { border-color: #8590A2; }
+.h8-carte:hover .h8-rond, .h8-carte:focus-within .h8-rond, .h8-carte:focus-visible .h8-rond, .h8-carte.faite .h8-rond, .h8-col.auj .h8-rond { display: grid; }
 .h8-carte:has(.h8-entre:hover):not(.faite) .h8-rond { display: none; }
-.h8-rond svg { width: 14px; height: 14px; fill: none; }
+.h8-rond svg { position: relative; width: 14px; height: 14px; fill: none; }
 .h8-rond circle { stroke: none; }
 .h8-rond path { stroke: var(--h8-gris); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
 .h8-rond:hover path { opacity: .5; }
-.h8-carte.faite .h8-rond { background: var(--h8-vert); border-color: var(--h8-vert); } /* C103 : carte faite = coche verte, à sa place */
+.h8-carte.faite .h8-rond::before { background: var(--h8-vert); border-color: var(--h8-vert); } /* C103 : carte faite = coche verte, à sa place */
 .h8-carte.faite .h8-rond path { stroke: #FFFFFF; opacity: 1; }
 .h8-crayon { display: none; position: absolute; right: 4px; top: 4px; width: 28px; height: 28px; border: 0; padding: 0; border-radius: 50%; background: #FFFFFF; color: var(--h8-gris); box-shadow: var(--h8-ombre); align-items: center; justify-content: center; cursor: pointer; }
 .h8-carte:hover:not(:has(.h8-entre:hover)) .h8-crayon, .h8-carte:focus-visible .h8-crayon { display: flex; }
 .h8-crayon:hover { background: var(--h8-col); }
 /* C104 : entre deux cartes, au passage du curseur, ligne pointillée bleue et petit « + » qui ajoute une action à cette place */
-.h8-entre { position: absolute; left: 0; right: 0; top: -9px; height: 10px; padding: 0; border: 0; background: transparent; cursor: pointer; z-index: 2; }
-.h8-entre i { display: none; position: absolute; left: 4px; right: 4px; top: 4px; border-top: 2px dashed var(--h8-contour); }
-.h8-entre b { display: none; position: absolute; left: 50%; top: -4px; transform: translateX(-50%); width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; color: var(--h8-texte); font-size: 0.875rem; line-height: 17px; font-weight: 600; text-align: center; box-shadow: 0 1px 2px rgba(9,30,66,.3); }
+.h8-entre { position: absolute; left: 0; right: 0; top: -16px; height: 24px; /* C122 (H2) : 24 px de haut */ padding: 0; border: 0; background: transparent; cursor: pointer; z-index: 2; }
+.h8-entre i { display: none; position: absolute; left: 4px; right: 4px; top: 11px; border-top: 2px dashed var(--h8-contour); }
+.h8-entre b { display: none; position: absolute; left: 50%; top: 3px; transform: translateX(-50%); width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; color: var(--h8-texte); font-size: 0.875rem; line-height: 17px; font-weight: 600; text-align: center; box-shadow: 0 1px 2px rgba(9,30,66,.3); }
 .h8-entre:hover i, .h8-entre:hover b, .h8-entre:focus-visible i, .h8-entre:focus-visible b { display: block; }
 body.h8-glisse .h8-entre, .h8-fantome .h8-entre, .h8-fantome .h8-crayon { display: none !important; }
-.h8-ajout { flex: none; margin: 8px 8px 0; padding: 6px 8px; border: 0; border-radius: var(--h8-r); background: transparent; color: var(--h8-gris); font: inherit; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; text-align: left; cursor: pointer; transition: background var(--h8-d); }
+.h8-ajout { flex: none; margin: 8px 8px 0; padding: 6px 8px; min-height: 40px; border: 0; border-radius: var(--h8-r); background: transparent; color: var(--h8-gris); font: inherit; font-size: 0.9412rem; line-height: 1.25rem; font-weight: 500; text-align: left; cursor: pointer; transition: background var(--h8-d); }
 .h8-ajout:hover { background: #DCDFE4; color: var(--h8-texte); }
 .h8-form { padding: 0 8px; list-style: none; flex: none; }
 .h8-cartes .h8-form { padding: 0; }
-.h8-form textarea { width: 100%; box-sizing: border-box; border: 0; border-radius: var(--h8-r); padding: 8px 12px; background: #FFFFFF; box-shadow: var(--h8-ombre); resize: none; font: inherit; font-size: 0.875rem; line-height: 1.25rem; color: var(--h8-texte); }
+.h8-form textarea { width: 100%; box-sizing: border-box; border: 0; border-radius: var(--h8-r); padding: 8px 12px; background: #FFFFFF; box-shadow: var(--h8-ombre); resize: none; font: inherit; font-size: 0.9412rem; line-height: 1.4rem; color: var(--h8-texte); }
 .h8-form div { display: flex; gap: 0.4rem; margin-top: 0.4rem; align-items: center; }
-.h8-ok { border: 0; border-radius: 3px; background: var(--h8-bleu); color: #FFFFFF; font: inherit; font-size: 0.875rem; font-weight: 500; padding: 6px 12px; cursor: pointer; }
-.h8-non { border: 0; background: transparent; font-size: 1.4rem; line-height: 1; color: var(--h8-gris); cursor: pointer; padding: 0 0.5rem; }
+.h8-ok { border: 0; border-radius: 4px; background: var(--h8-bleu); color: #FFFFFF; font: inherit; font-size: 0.9412rem; font-weight: 500; padding: 0 14px; min-height: 36px; cursor: pointer; }
+.h8-non { border: 0; background: transparent; font-size: 1.4rem; line-height: 1; color: var(--h8-gris); cursor: pointer; padding: 0 0.5rem; min-width: 36px; min-height: 36px; }
 .h8-place { list-style: none; border-radius: var(--h8-r); background: #DCDFE4; flex: none; }
 .h8-fantome { position: fixed; left: 0; top: 0; z-index: 30; margin: 0; pointer-events: none; box-shadow: var(--h8-ombre-haute); opacity: .97; list-style: none; }
 body.h8-glisse, body.h8-glisse * { cursor: grabbing !important; }
-.h8-archive { position: fixed; left: 1.5rem; right: 1.5rem; bottom: 1rem; z-index: 25; display: none; padding: 1rem; border-radius: var(--h8-R); background: rgba(9,30,66,.85); color: #FFFFFF; text-align: center; font-size: 0.875rem; transition: background var(--h8-d); }
+.h8-archive { position: fixed; left: 1.5rem; right: 1.5rem; bottom: 1rem; z-index: 25; display: none; padding: 1rem; border-radius: var(--h8-R); background: rgba(9,30,66,.85); color: #FFFFFF; text-align: center; font-size: 0.9412rem; transition: background var(--h8-d); }
 body.h8-glisse .h8-archive { display: block; }
 .h8-archive.dessus { background: rgba(174,46,36,.95); }
 
 /* C105 : la fiche au milieu de l'écran, comme Trello */
-.h8-fiche { position: fixed; inset: 0; z-index: 40; overflow-y: auto; padding: 3rem 1rem; background: rgba(9,30,66,.45); color: var(--h8-texte); font-size: 0.875rem; line-height: 1.25rem; animation: h8-entre 150ms ease-out; }
+.h8-fiche { position: fixed; inset: 0; z-index: 40; overflow-y: auto; padding: 3rem 1rem; background: rgba(9,30,66,.45); color: var(--h8-texte); font-size: 0.9412rem; line-height: 1.4rem; animation: h8-entre 150ms ease-out; }
 .h8-fiche h2, .h8-fiche h3, .h8-fiche p { margin: 0; }
 .h8-f-boite { max-width: 1000px; margin: 0 auto; background: #FFFFFF; border-radius: var(--h8-R); box-shadow: 0 8px 24px rgba(9,30,66,.25); }
 .h8-f-boite.seule { max-width: 720px; }
 .h8-f-tete { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 12px 18px; background: #FFFFFF; border-bottom: 1px solid #DCDFE4; border-radius: var(--h8-R) var(--h8-R) 0 0; } /* ECR42 : le bouton principal reste visible */
 .h8-puce { background: #DCDFE4; border-radius: 4px; padding: 3px 8px; font-weight: 500; }
 .h8-f-droite { display: flex; align-items: center; gap: 0.5rem; }
-.h8-f-principal { min-height: 2rem; padding: 0.3rem 1rem; border: 0; border-radius: 4px; background: var(--h8-bleu); color: #FFFFFF; font: inherit; font-weight: 500; cursor: pointer; }
+.h8-f-principal { min-height: 40px; padding: 0.3rem 1rem; border: 0; border-radius: 4px; background: var(--h8-bleu); color: #FFFFFF; font: inherit; font-weight: 500; cursor: pointer; }
 .h8-f-principal:hover { background: #0055CC; }
 .h8-f-principal.doux { background: #F1F2F4; color: var(--h8-texte); }
 .h8-f-fait { color: var(--h8-vert); font-weight: 600; }
-.h8-f-x { width: 2rem; height: 2rem; border: 0; border-radius: 50%; background: transparent; font-size: 1.4rem; line-height: 1; color: var(--h8-gris); cursor: pointer; }
+.h8-f-x { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; font-size: 1.4rem; line-height: 1; color: var(--h8-gris); cursor: pointer; }
 .h8-f-x:hover { background: #F1F2F4; }
 .h8-f-corps { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
 .h8-f-boite.seule .h8-f-corps { grid-template-columns: minmax(0, 1fr); }
@@ -148,7 +168,7 @@ textarea.h8-f-titre { resize: none; overflow: hidden; border: 0; border-radius: 
 textarea.h8-f-titre:hover { background: #F1F2F4; }
 textarea.h8-f-titre:focus { background: #FFFFFF; box-shadow: inset 0 0 0 2px var(--h8-contour); outline: 0; }
 .h8-f-bts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px 30px; }
-.h8-f-bt { border: 1px solid #DCDFE4; border-radius: 4px; padding: 5px 10px; font: inherit; font-weight: 500; color: var(--h8-gris); background: #FFFFFF; cursor: pointer; }
+.h8-f-bt { border: 1px solid #DCDFE4; border-radius: 4px; padding: 0 12px; min-height: 36px; /* C122 (H8) */ font: inherit; font-weight: 500; color: var(--h8-gris); background: #FFFFFF; cursor: pointer; }
 .h8-f-bt:hover { background: #F1F2F4; }
 .h8-titre2 { font-weight: 600; margin: 0 0 8px; }
 .h8-f-g > .h8-titre2 { margin-left: 30px; }
@@ -156,12 +176,12 @@ textarea.h8-f-titre:focus { background: #FFFFFF; box-shadow: inset 0 0 0 2px var
 .h8-desc.fixe { cursor: default; min-height: 0; }
 .h8-desc:not(.fixe):hover { background: #F7F8F9; }
 .h8-desc p { margin: 0 0 8px; }
-.h8-desc .qui { color: var(--h8-gris2); font-size: 0.75rem; line-height: 1rem; }
+.h8-desc .qui { color: var(--h8-gris); font-size: 0.824rem; line-height: 1.2rem; } /* C122 (H8) : « Écrit par Claude » à 14 px */
 .h8-desc-liens { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
 .h8-perdu { color: var(--h8-gris2); }
 .h8-desc-ecrire { display: block; width: calc(100% - 30px); margin-left: 30px; box-sizing: border-box; min-height: 5.5rem; border: 0; border-radius: 4px; padding: 10px 12px; box-shadow: inset 0 0 0 2px var(--h8-contour); font: inherit; color: var(--h8-texte); resize: vertical; }
 .h8-desc-ecrire:focus { outline: 0; }
-.h8-lien { border: 0; background: transparent; color: var(--h8-bleu); font: inherit; font-weight: 500; padding: 0; cursor: pointer; text-decoration: none; }
+.h8-lien { display: inline-flex; align-items: center; min-height: 32px; border: 0; background: transparent; color: var(--h8-bleu); font: inherit; font-weight: 500; padding: 0; cursor: pointer; text-decoration: none; } /* C122 (H8) : cible de 32 px */
 .h8-lien:hover { text-decoration: underline; }
 .h8-infos { margin: 18px 0 0 30px; display: grid; gap: 10px; }
 .h8-info { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; }
@@ -169,16 +189,16 @@ textarea.h8-f-titre:focus { background: #FFFFFF; box-shadow: inset 0 0 0 2px var
 .h8-mot { display: block; width: 100%; box-sizing: border-box; margin: 10px 0 14px; border: 0; border-radius: 8px; padding: 9px 12px; background: #FFFFFF; box-shadow: var(--h8-ombre); font: inherit; color: var(--h8-texte); resize: vertical; }
 .h8-mot:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--h8-contour); }
 .h8-act { display: flex; gap: 10px; margin: 0 0 12px; }
-.h8-av { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #1D7AFC; color: #FFFFFF; font-weight: 600; display: grid; place-items: center; font-size: 0.75rem; }
-.h8-act small { color: var(--h8-bleu); font-size: 0.75rem; }
-.h8-sources { margin: 1.2rem 0 0 30px; font-size: 0.75rem; color: var(--h8-gris); }
-.h8-sources summary { cursor: pointer; color: var(--h8-bleu); }
+.h8-av { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #1D7AFC; color: #FFFFFF; font-weight: 600; display: grid; place-items: center; font-size: 0.824rem; }
+.h8-act small { color: var(--h8-bleu); font-size: 0.824rem; }
+.h8-sources { margin: 1.2rem 0 0 30px; font-size: 0.824rem; color: var(--h8-gris); }
+.h8-sources summary { cursor: pointer; color: var(--h8-bleu); display: inline-flex; align-items: center; min-height: 32px; } /* C122 (H8) */
 .h8-sources ul { margin: 0.5rem 0 0; padding-left: 1.1rem; }
 .h8-deplacer { margin: -10px 0 18px 30px; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .h8-deplacer[hidden] { display: none; }
-.h8-deplacer h3 { font-size: 0.875rem; font-weight: 600; }
-.h8-deplacer input { font: inherit; padding: 4px 6px; border: 1px solid #DCDFE4; border-radius: 4px; }
-.h8-f-b { padding: 5px 12px; border: 0; border-radius: 4px; background: var(--h8-bleu); color: #FFFFFF; font: inherit; font-weight: 500; cursor: pointer; }
+.h8-deplacer h3 { font-size: 0.9412rem; font-weight: 600; }
+.h8-deplacer input { font: inherit; padding: 0 8px; min-height: 36px; border: 1px solid #DCDFE4; border-radius: 4px; }
+.h8-f-b { padding: 0 14px; min-height: 36px; border: 0; border-radius: 4px; background: var(--h8-bleu); color: #FFFFFF; font: inherit; font-weight: 500; cursor: pointer; }
 .h8-f-vide { color: var(--h8-gris); padding: 1rem 18px 1.5rem; }
 @media (max-width: 1100px) { .h8-f-corps { grid-template-columns: minmax(0, 1fr); } .h8-f-d { border-left: 0; border-top: 1px solid #DCDFE4; border-radius: 0 0 var(--h8-R) var(--h8-R); } }
 
@@ -186,3 +206,71 @@ textarea.h8-f-titre:focus { background: #FFFFFF; box-shadow: inset 0 0 0 2px var
 @keyframes h8-pose { from { transform: scale(1.03); } }
 @keyframes h8-non { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce) { .h8-fiche, .h8-carte { animation: none !important; transition: none !important; } }
+
+/* C122 (H5, ECR32) : où suis-je dans les 8 jours : ‹ les 8 points › sous la planche (jours entièrement visibles en bleu) */
+.h8-reperes { flex: none; display: flex; justify-content: center; align-items: center; gap: 2px; margin-top: 4px; }
+.h8-reperes button { width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--h8-gris); font: inherit; font-size: 1.3rem; line-height: 1; display: grid; place-items: center; cursor: pointer; }
+.h8-reperes button:hover { background: var(--h8-col); }
+.h8-point span { width: 10px; height: 10px; border-radius: 50%; background: #B3B9C4; }
+.h8-point.vu span { background: var(--h8-bleu); }
+
+/* C122 (T1, T2, T3) : J'attends, Dossiers, Idées sur l'ordinateur : même en-tête que le Résumé (titre à gauche, nombre à côté),
+   plus de rond « ‹ » (la barre du bas suffit) ni de rond « ··· » (« Actualiser » devient un bouton texte), un seul « + » (en haut
+   à droite) ; liste à gauche, détail à droite (maître-détail). Le téléphone ne voit rien de tout ceci (body.pc8). */
+.h8-cote { display: none; }
+body.pc8 { --h8-liste: 680px; --h8-droite: calc(100vw - var(--h8-liste) - 36px); }
+body.pc8 .a4 .plus { display: none; }
+body.pc8:not(.h8-plein) .a4:not(.fiche4) { max-width: var(--h8-liste); margin: 0 0 0 -20px; padding-top: 0.75rem; }
+body.pc8:not(.h8-plein) .a4:not(.fiche4) > .nav { position: absolute; top: 0.75rem; right: 20px; height: auto; padding: 0; display: flex; align-items: center; z-index: 5; }
+body.pc8:not(.h8-plein) .a4:not(.fiche4) > .nav > .rond-b { display: none; }
+body.pc8:not(.h8-plein) .a4:not(.fiche4) > .nav .menu { position: static; width: auto; transform: none; opacity: 1; pointer-events: auto; background: transparent; box-shadow: none; padding: 0; }
+body.pc8:not(.h8-plein) .a4:not(.fiche4) > .nav .menu button { min-height: 44px; padding: 0 0.75rem; border-radius: 6px; color: var(--h8-bleu); font-size: 0.9412rem; font-weight: 500; }
+body.pc8:not(.h8-plein) .a4:not(.fiche4) > .nav .menu button:hover { background: var(--h8-bleu-pale); }
+body.pc8:not(.h8-plein) .a4:not(.fiche4) > .titre { justify-content: flex-start; align-items: baseline; gap: 0.75rem; padding: 0 150px 0 20px; font-family: inherit; font-size: 1.647rem; line-height: 2.25rem; font-weight: 700; letter-spacing: 0; color: var(--h8-texte); }
+body.pc8:not(.h8-plein) .a4:not(.fiche4) > .titre .compteur { font-family: inherit; font-size: 0.9412rem; font-weight: 400; color: var(--h8-gris); }
+body.pc8 .dos4-page > .titre .compteur.mot { display: none; } /* C122 (D4) : « 4 en cours » redisait « À toi 4 » */
+body.pc8:not(.h8-plein) .a4 .sous-titre, body.pc8:not(.h8-plein) .a4 .note-bas { color: var(--h8-gris); }
+body.pc8.h8-plein.dossier-cote .h8-plus { right: calc(var(--col) + var(--reste, 0px) + 1.5rem); } /* T3 : « + Ajouter » ne couvre plus le panneau */
+/* le volet de droite : sous « + Ajouter », au-dessus de la barre du bas */
+body.pc8:not(.h8-plein) .h8-cote, body.pc8:not(.h8-plein) .a4.fiche4.cote { display: block; position: fixed; top: 4.25rem; bottom: calc(var(--h8-bas) + 0.25rem); left: auto; right: 16px; width: var(--h8-droite); z-index: 8; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 0 0 1.5rem; background: #FFFFFF; border: 0; border-radius: var(--h8-R); box-shadow: var(--h8-ombre); }
+body.pc8:not(.h8-plein) .a4.fiche4.cote { z-index: 9; }
+body.pc8:not(.h8-plein) .a4.fiche4.cote > * { max-width: 760px; }
+body.pc8:not(.h8-plein).dossier-cote { padding-right: 16px; }
+body.pc8:not(.h8-plein):is(.fiche-cote, .dossier-cote, .question-cote) .h8-cote { visibility: hidden; }
+.h8-cote-t { margin: 0; padding: 20px 20px 4px; font-size: 1.294rem; line-height: 1.3; font-weight: 600; color: var(--h8-texte); }
+body.pc8 .h8-cote .attente4.h8-detail { display: block; padding: 0; list-style: none; }
+body.pc8 .h8-cote .pli { display: block; padding: 8px 20px 0; }
+body.pc8 .a4 :is(.attente4, .dossier4, .id7).choisie { background: var(--h8-bleu-pale); border-radius: 12px; }
+/* J'attends (A2, A3, A4) */
+body.pc8 .attends4 .section h2 .n { font-weight: 400; color: var(--h8-gris); margin-left: 0.25rem; }
+body.pc8 .attends4 .h8-att .tache-in { grid-template-columns: 24px 1fr auto auto; align-items: center; column-gap: 12px; }
+body.pc8 .attends4 .h8-att .s { white-space: normal; overflow: visible; text-overflow: clip; display: block; }
+body.pc8 .attends4 .h8-att .s.h8-etat { color: var(--h8-texte); }
+body.pc8 .attends4 .h8-att.due .s.h8-etat { color: var(--h8-rouge); }
+body.pc8 .h8-etiq { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--h8-rouge-pale); color: var(--h8-rouge); font-weight: 600; }
+body.pc8 .a4 .h8-recu, body.pc8 .a4 .h8-fait-etape { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid #C9CED6 !important; border-radius: 22px !important; background: #FFFFFF !important; color: var(--h8-texte); font-weight: 500; white-space: nowrap; cursor: pointer; flex: none; }
+body.pc8 .a4 .h8-recu:hover, body.pc8 .a4 .h8-fait-etape:hover { background: #E9F7F0 !important; border-color: var(--h8-vert) !important; }
+body.pc8 .h8-recu svg.i, body.pc8 .h8-fait-etape svg.i { width: 18px; height: 18px; color: var(--h8-vert); }
+/* Dossiers (D3, D4, D5) */
+body.pc8 .dossier4 { grid-template-columns: 48px 1fr auto auto; }
+.h8-retard { color: var(--h8-rouge); font-weight: 500; }
+.h8-apercu { margin: -4px 20px 8px; color: var(--h8-gris); }
+.sec-pli[aria-expanded="true"] + .dos4-liste + .h8-apercu { display: none; }
+/* Idées (I1, I3, I4) */
+body.pc8 .id7[data-idee-id] { cursor: pointer; }
+body.pc8 .id7[data-idee-id]:hover { background: var(--h8-col); border-radius: 12px; }
+body.pc8 .id7[data-idee-id]:focus-visible { outline: 2px solid var(--h8-contour); outline-offset: -2px; border-radius: 12px; }
+.h8-noter { display: flex; gap: 8px; margin: 12px 20px 0; }
+.h8-noter input { flex: 1; min-height: 44px; padding: 0 14px; border: 1px solid #C9CED6; border-radius: 10px; background: #FFFFFF; font: inherit; color: var(--h8-texte); }
+.h8-noter input:focus { outline: 2px solid var(--h8-contour); outline-offset: 1px; }
+.a4 .h8-noter button { min-height: 44px; padding: 0 18px; border: 2px solid var(--h8-bleu); border-radius: 10px; background: #FFFFFF; color: var(--h8-bleu); font: inherit; font-weight: 500; cursor: pointer; }
+body.pc8 .h8-cote .id7-zone { padding: 12px 20px 0; }
+body.pc8 .id7-choix [data-choix="dossier"] { background: #FFFFFF; color: var(--h8-bleu); box-shadow: inset 0 0 0 2px var(--h8-bleu); } /* C122 (I4) : une seule action pleine */
+body.pc8 .a4 .attente4.choisie .tache-in { background-color: var(--h8-bleu-pale); } /* la ligne dont le détail est à droite */
+
+/* Relecture C122 */
+.h8-col .h8-encore { margin: 4px 0 0; padding: 0 16px; font-size: 0.8236rem; color: var(--h8-gris); }
+body.pc8:not(.h8-plein) .h8-cote { bottom: auto; max-height: calc(100vh - 4.25rem - var(--h8-bas) - 0.25rem); } /* le volet suit son contenu (plus de 2/3 vides) */
+body.pc8:not(.h8-plein).dossier-cote:has(.dos4-page) .a4.fiche4.cote > .nav { display: none; } /* T1 : pas de ‹ ni ··· dans le volet ; « Actualiser » de la page suffit, la liste reste à gauche */
+body.pc8 .a4.fiche4.cote.dos4 :is(.d-objectif, .d-objectif-f, .note) { margin-left: 20px; }
+body.pc8 .a4.fiche4.cote.dos4 .d-ecrire { margin-left: 8px; }

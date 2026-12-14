@@ -66,7 +66,31 @@ test('ECR21 : Résumé par genre et période ; archivées jamais comptées ; sou
   assert.equal(t.valeurs[0], 1); assert.equal(t.valeurs[1], 2);
   assert.deepEqual(g.find((x) => x.cle === 'rdv').valeurs, [null, null, null, null]);
   const html = resume({ date: AUJ, resume: { genres: g }, tuiles: {} });
-  assert.match(html, /Aujourd’hui/); assert.match(html, /\?/); assert.match(html, /Voir les 8 jours/);
+  assert.match(html, /Aujourd’hui/); assert.match(html, /Voir les 8 jours/);
+  assert.match(html, /class="inconnu" title="Source pas lue">—</, 'C122 (R4) : source pas lue = « — », jamais un faux 0');
+  assert.match(html, /Rendez-vous : agenda pas lu/, 'C122 (R4) : la raison en mots sous le tableau');
+  assert.match(html, /data-aller="huit" aria-label="1 tâche : aujourd’hui"/, 'C122 (R3) : chaque nombre s’ouvre');
+});
+
+test('C122 (R1), test de garde : « Aujourd’hui » du Résumé = les cartes de la colonne du jour (retards compris), même chiffre que « N sur M »', async () => {
+  const { c } = monde();
+  const v = await vue(c, 'huit');
+  const g = Object.fromEntries(v.resume.genres.map((x) => [x.cle, x.valeurs[0]]));
+  const col = v.jours[0];
+  assert.equal(g.tache + g.relance + g.echeance + (g.mail ?? 0), col.cochables, 'somme des genres du jour = cartes cochables de la colonne');
+  assert.equal(col.cochables, v.resume.prevues_jour, 'même chiffre que l’en-tête « N sur M »');
+  assert.equal(g.tache, col.cartes.filter((k) => k.genre === 'tache').length);
+  assert.equal(g.echeance, 1, 'l’échéance en retard compte aujourd’hui');
+  assert.ok(col.cartes.some((k) => k.id === 't-retard') && g.tache >= 3, 'la tâche en retard compte aujourd’hui');
+  assert.equal(v.resume.retard_jour, col.cartes.filter((k) => k.retard > 0 && !k.faite).length);
+  const sansColonne = nombres({ taches: [{ id: 'x', statut: 'ouverte', date: J(-3) }], relances: [{ id: 'y', statut: 'ouverte', genre: 'attente', prochaine: J(-2) }], evenements: [], liens: {} }, AUJ);
+  assert.equal(sansColonne.find((x) => x.cle === 'tache').valeurs[0], 1, 'tâche en retard = aujourd’hui');
+  assert.equal(sansColonne.find((x) => x.cle === 'relance').valeurs[1], 1, 'relance en retard = cette semaine aussi');
+  // relecture C122 : chaque ligne du tableau va croissant, Aujourd’hui ≤ Semaine ≤ Mois ≤ Année (« — » mis à part)
+  for (const x of [...v.resume.genres, ...sansColonne]) {
+    const vals = x.valeurs.filter((n) => n != null);
+    for (let i = 1; i < vals.length; i++) assert.ok(vals[i - 1] <= vals[i], `${x.cle} : ${x.valeurs.join(' ≤ ')}`);
+  }
 });
 
 test('TAC11 : glisser vers un autre jour change la date par le cœur (miroir, _cascade), jamais un PATCH Notion direct', async () => {

@@ -115,6 +115,13 @@ try {
     verifier(m.jours === '9 j' && /Entreprise Exemple/.test(m.s) && !/x@exemple/.test(m.s) && /Relance prête/.test(m.s), `J-E2 ligne fine : « ${m.s} » · « ${m.jours} »`);
     verifier(m.prete && m.v4, 'J-E2 « 1 relance prête dans Outlook », style v4');
     verifier(m.grand <= 20, `J-E3 rien d’écrit en gros dans la liste (plus grande taille ${m.grand} px)`);
+    // relecture C122 (G1) : au téléphone, aucune ligne ne prend la version ordinateur, toutes les lignes sont faites pareil
+    const tel = await pg.evaluate(() => {
+      const li = [...document.querySelectorAll('.attends-liste > .attente4')];
+      return { pc: document.querySelectorAll('.attends4 .h8-att, .attends4 .h8-recu, .attends4 .h8-etiq, .attends4 .h8-cote').length, larg: innerWidth,
+        formes: [...new Set(li.map((x) => [x.className.replace(/\s*(due|ouverte)\b/g, ''), x.querySelectorAll('button').length, !!x.querySelector('.jours')].join('|')))] };
+    });
+    verifier(tel.larg === 390 && tel.pc === 0 && tel.formes.length === 1, `J-E2 téléphone 390 : aucune ligne ordinateur (${tel.pc}), lignes identiques : ${tel.formes.join(' / ')}`);
     await pg.screenshot({ path: path.join(DOSSIER, 'attends.png') });
     // J-E4 la ligne touchée se déplie : détail, liens, actions
     await pg.click('.attente4[data-id="r1"] .corps'); await pg.waitForTimeout(300);
@@ -175,6 +182,7 @@ try {
   {
     // E-E1 accueil : l'échéance de demain → carte → « Voir le détail » → fiche échéance ; Continuer → Appeler ; E-E2 C'est réglé
     nouveauMonde(); const { cx, pg, err } = await ouvrir();
+    await pg.waitForSelector('.a4 .tache[data-id="e1"]', { timeout: 5000 }).catch(() => {});
     const la = await pg.evaluate(() => !!document.querySelector('.a4 .tache[data-id="e1"]'));
     verifier(la, 'E-E1 l’échéance de demain est dans la journée (GAR3)');
     await pg.click('.a4 .tache[data-id="e1"] .corps'); await pg.waitForTimeout(300);

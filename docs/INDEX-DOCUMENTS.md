@@ -35,6 +35,7 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/DC-TRELLO.md` | Demande de Franck du 09/12/2026 (vue « Résumé + 8 jours glissants » façon Trello, fiche remplie par Claude) et sa décision sur les rendez-vous, source de DC09 et DC10 ; captures dans `docs/captures-dc-trello/` (5 du tableau Trello de Franck, 4 de la maquette web validée le 09/12) | en vigueur (09/12/2026), source des exigences ECR21 à ECR42, TAC11 à TAC13, AGE6 à AGE17 |
 | `docs/PLAN-TESTS-AGENDA.md` | Plan de tests et de recette de l’organisation (étape 5 sur 10) : niveaux, règles, critères des lots, un test par exigence (80), scénario de recette, planning rechiffré, points ouverts | v1.0 validé le 07/12/2026 |
 | `docs/MATRICE-EXIGENCES-AGENDA.md` | Matrice exigence → code → test des 137 exigences de l’organisation, avec la colonne Réel (lue par `tests/matrice-agenda.test.js`) | v1 du 07/12/2026, à jour à chaque point du lot |
+| `docs/AUDIT-ECRANS-AGENDA-2026-12-14.md` | Audit noté (forme et fond, sur 10) des 5 écrans organisation de l’ordinateur, comparatif sourcé des meilleures applis et 32 corrections (décision C122) | en vigueur |
 | `docs/DECISIONS-AGENDA.md` | Registre des décisions de l'organisation (G01 à G61, C01 à C10) | en vigueur |
 | `docs/REFONTE-PHASE1.md` | Plan de migration vers le cœur Supabase (26/11) | historique de la refonte |
 | `docs/schema-coeur.sql` | Structure du cœur des données Supabase | en vigueur |
