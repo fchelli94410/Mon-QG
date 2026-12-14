@@ -236,3 +236,57 @@ test('R4-2 (D161) contre-exemples des relectures : IBAN de tiers jamais gardé',
   // et un IBAN de tiers d'une autre banque, même bien placé, est refusé par le code
   assert.equal(ibanDuCompte('Titulaire M. X\nIBAN: ' + D + '\nBIC: COBADEFFXXX\n', ['FR:10107']).iban, null);
 });
+
+// D163 (14/12/2026) : formes des VRAIS derniers relevés (lues côté serveur), recopiées avec les IBAN d'exemple des normes et des
+// noms inventés. En prod (3cd19aad) seuls 2 comptes sur 9 étaient lus : compteur « 1/2 » et date d'édition pris pour des opérations,
+// bloc d'identité BRED et LCL écrit après les opérations dans le texte du PDF, IBAN français de N26, bunq et Trade Republic.
+test('R5-1 (D163) blocs d\'identité des vrais relevés : lus, même écrits après les opérations', () => {
+  const NL = 'NL91ABNA0417164300';
+  // N26 : « IBAN: <collé> • BIC: … » sur une ligne, répété en tête de chaque page
+  const n26 = `=== Page 1 ===\nNOM PRENOM\nRue X 1, 75000 Ville\nIBAN: ${EX1} • BIC: XXXXFRM1XXX\nÉmis le\n05.12.2026\nN° 11/2026\n1 / 3\nDescription Date de réservation Montant\nAdhésion\nDate de valeur 27.11.2026\n27.11.2026 -9,90€\n=== Page 2 ===\nNOM PRENOM\nRue X 1, 75000 Ville\nIBAN: ${EX1} • BIC: XXXXFRM1XXX\nAncien solde +730,98€`;
+  assert.deepEqual(ibanDuReleve(n26), { iban: EX1 });
+  // BRED : date d'édition seule, opérations, puis « Opposition carte bancaire » et le bloc « Votre Code BIC  Votre Code IBAN » en bas de page
+  const bred = `Date N° de compte N° de relevé Page\nRelevé de comptes\n000.00.0000 12 1/2\nM. NOM\n2 novembre 2026\nDate Référence Débit Crédit Valeur\n09.09 Solde précédent 2.897,11\n02.10 Virement SEPA reçu 3015065 1.419,86 02.10.26\nsociete x\n05.10 Prélèvement SEPA 3014425 40,00 05.10.26\n( Vos numéros et adresses utiles\nVotre agence : 0100 000 000 (1)\nOpposition carte bancaire : 33(0)1 00 00 00 00 (1)\nInternet : www.exemple.fr\nVotre Code BIC Votre Code IBAN\nXXXXFRPPXXX FR14 2004 1010 0505 0001 3M02 606\n(1) tarif local en vigueur.`;
+  assert.deepEqual(ibanDuReleve(bred), { iban: EX1 });
+  // LCL : texte du PDF mélangé, opérations d'abord, puis le relevé d'identité bancaire imprimé, « IBAN : … » sans BIC à côté
+  const lcl = `VIR INST X\nPRLV SEPA ASSURANCE\nPage 1 / 3\nECRITURES DE LA PERIODE\ndu 06.11.2026 au 04.12.2026 - N° 93\n05.11\n07.11 07.11.26 16,00\n13.11 13.11.26 400,82 .\nBIC : XXXXFRPP\nANCIEN SOLDE 3 785,09\nM NOM\nRELEVE D'IDENTITE BANCAIRE\nDomiciliation\nRéférences bancaires nationales - RIB\nRéférences bancaires internationales\n----------------------- -----------------------\nM NOM\nAGENCE (00000)\nBanque Indicatif N° de compte Clé\n20041 01005 000\nIBAN : FR14 2004 1010 0505 0001 3M02 606\nBANQUE X\nRELEVE DE COMPTE`;
+  assert.deepEqual(ibanDuReleve(lcl), { iban: EX1 });
+  // bunq : compteur de page « 1/2 » en 1re ligne, IBAN coupé sur 2 lignes, contreparties nues dans les opérations
+  const bunq = `=== Page 1 ===\n1/2\nInformations de compte\nIBAN: FR14 2004 1010 0505 0001 3M02\n606\nBIC: XXXXFRP2\nCompte privé\n2026-11-05 SFR\n${NL}\nPrlvt - 24,46 €`;
+  assert.deepEqual(ibanDuReleve(bunq), { iban: EX1 });
+  // Trade Republic : « DATE <période> » puis « IBAN <collé> » et « BIC » ; contrepartie entre parenthèses dans une opération
+  const tr = `TRADE X\nDATE 01 janv. 2026 - 12 déc. 2026\nIBAN ${EX1}\nBIC XXXXFRPPXXX\nNOM\n05 nov. 2026 Virement Incoming transfer from X (${EX2}) 2500,00 €`;
+  assert.deepEqual(ibanDuReleve(tr), { iban: EX1 });
+  // Crédit Agricole : synthèse avec un solde en fin de ligne et une phrase « carte bancaire … au 01/01/27 » au-dessus de « IBAN : … BIC : … »
+  const ca = `RELEVE DE COMPTES EN EUROS N° 010\nDate d'arrêté : 09 Octobre 2026ILE DE FRANCE\nM. NOM\nSOS carte : 09 00 00 00 00 (2)\nPage 1 /\nSYNTHESE\nCompte Chèque n° 00000000000 + 2 472,88\nLes notices d'information des garanties de votre carte bancaire évoluent au 01/01/27. Elles seront disponibles sur le\nsite de votre Caisse Régionale au 01/11/26, en agence, le 01/01/27.\nM. NOM - Compte Chèque n° 00000000000\nIBAN : FR14 2004 1010 0505 0001 3M02 606 BIC : XXXXFRPP882\nþ\nAncien solde créditeur au 09.09.2026 2 556,67\n11.09 11.09 Prlv X\nLU96ZZZ0000000000000000058 Core\n43,16 ¨`;
+  assert.deepEqual(ibanDuReleve(ca), { iban: EX1 });
+});
+
+test('R5-2 (D163) contre-exemples : un bloc IBAN + BIC de tiers dans les opérations reste refusé', () => {
+  const D = 'DE89 3704 0044 0532 0130 00';
+  const cas = [
+    // bloc après les opérations, sans repère du compte, même loin de la ligne datée
+    `RIB 20041\n05/11/2026 VIR RECU DE X\nRéf 123\nMotif loyer\nIBAN: ${D} • BIC: YYYYDEFF\nSuite\n`,
+    // date seule juste au-dessus (texte de PDF découpé)
+    `RIB\n05/11\nIBAN: ${D} • BIC: YYYYDEFF\n`,
+    // montant seul sous le bloc
+    `RIB\nX\nY\nIBAN: ${D}\nBIC: YYYYDEFF\n250,00\n`,
+    // « IBAN : » après un relevé d'identité imprimé trop haut (plus de 10 lignes)
+    `RELEVE D'IDENTITE BANCAIRE\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12 nov. 2026 VIR X 10,00\nIBAN : ${D}\n`,
+  ];
+  for (const c of cas) assert.equal(ibanDuReleve(c).iban, null, c);
+  // deux blocs d'identité différents : aucun choisi
+  assert.match(ibanDuReleve(`IBAN: ${EX1} • BIC: XXXXFRM1\nIBAN: ${D} • BIC: YYYYDEFF\n`).raison, /plusieurs IBAN/);
+});
+
+test('R5-3 (D163) codes banque français de N26, bunq et Trade Republic dans les réglages, sources dites', () => {
+  const cfg = createRequire(import.meta.url)('../config/comptes.json');
+  assert.ok(cfg.codesBanques.N26.includes('FR:20433'));
+  assert.ok(cfg.codesBanques.bunq.includes('FR:27633'));
+  assert.ok(cfg.codesBanques['Trade Republic'].includes('FR:31233'));
+  assert.match(cfg._sourceCodes, /REGAFI/);
+  // le contrôle du code reste : un IBAN français d'une autre banque n'est pas gardé pour N26
+  const t = `NOM\nIBAN: ${EX1} • BIC: XXXXFRM1XXX\n27.11.2026 -9,90€`;
+  assert.equal(ibanDuCompte(t, cfg.codesBanques.N26).iban, null);
+  assert.equal(ibanDuCompte(t, ['FR:20041']).iban, EX1);
+});
