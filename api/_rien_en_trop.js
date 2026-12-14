@@ -306,19 +306,12 @@ export async function repondreRienEnTrop(action, choix, deps = {}) {
   return { decision, ...(deja ? { deja } : {}) };
 }
 
-/**
- * Passage de la nuit (api/_garde.js, papiers, année en cours seulement). Lectures en parallèle ; le pointage lu UNE fois sert
- * aussi au jugement PayPal. deps remplaçables (tests). Renvoie la durée de chaque étape (ms).
- * @param {number} an @param {{ at?: any, aujourdhui?: string, pointage?: () => Promise<any>, decisionsPointage?: () => Promise<any>, fiches?: () => Promise<{ fiches: any[], factures?: Map<string, any> }>,
- *   paypal?: (pointage: any, decisionsPointage: any, o: { at: any, an: number, auj: string }) => Promise<{ lignes: any[], erreur?: string | null, erreurRecus?: string | null }>,
- *   etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, poser?: ((q: any) => Promise<any>) | null, closes?: Record<string, string>, signee?: boolean, alerter?: (a: any) => Promise<any>, avant?: (etape: string) => void }} [deps]
- */
 // D168 (14/12, point 10) : résultat de la nuit gardé pour l'écran /compta (onglet Papiers), par destination (LMNP, sociétés) :
 // nombre de factures par statut et, pour celles sans paiement trouvé, la liste (nom, date, montant lus sur la fiche). Pur.
 export const CLE_BILAN = (/** @type {number|string} */ an) => `rien-en-trop:bilan:${an}`;
 export const STATUTS_A_VOIR = ['sans paiement', 'hors note de frais', 'tiers sans montant', 'sans montant', 'non vérifiée'];
-/** @param {any[]} verdicts @param {string} le date ISO du contrôle */
-export function bilanRienEnTrop(verdicts, le) {
+/** @param {any[]} verdicts @param {string} le date ISO du contrôle @param {string[]} [reserves] sources non lues (PayPal…) : écran « à vérifier » */
+export function bilanRienEnTrop(verdicts, le, reserves = []) {
   const par = /** @type {Record<string, { compte: Record<string, number>, a_voir: any[] }>} */ ({});
   for (const v of verdicts || []) {
     const p = par[v.dest] || (par[v.dest] = { compte: {}, a_voir: [] });
@@ -326,9 +319,16 @@ export function bilanRienEnTrop(verdicts, le) {
     if (STATUTS_A_VOIR.includes(v.statut)) p.a_voir.push({ id: v.id, nom: v.nom, au: v.au || null, montant: v.montant, statut: v.statut });
   }
   for (const p of Object.values(par)) p.a_voir = p.a_voir.sort((a, b) => String(b.au || '').localeCompare(String(a.au || ''))).slice(0, 60);
-  return { le, par };
+  return { le, par, ...(reserves.length ? { reserves } : {}) };
 }
 
+/**
+ * Passage de la nuit (api/_garde.js, papiers, année en cours seulement). Lectures en parallèle ; le pointage lu UNE fois sert
+ * aussi au jugement PayPal. deps remplaçables (tests). Renvoie la durée de chaque étape (ms).
+ * @param {number} an @param {{ at?: any, aujourdhui?: string, pointage?: () => Promise<any>, decisionsPointage?: () => Promise<any>, fiches?: () => Promise<{ fiches: any[], factures?: Map<string, any> }>,
+ *   paypal?: (pointage: any, decisionsPointage: any, o: { at: any, an: number, auj: string }) => Promise<{ lignes: any[], erreur?: string | null, erreurRecus?: string | null }>,
+ *   etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, poser?: ((q: any) => Promise<any>) | null, closes?: Record<string, string>, signee?: boolean, alerter?: (a: any) => Promise<any>, avant?: (etape: string) => void }} [deps]
+ */
 export async function rienEnTropNuit(an, deps = {}) {
   const t0 = Date.now(), at = deps.at, erreurs = [], ms = /** @type {Record<string, number>} */ ({});
   const auj = deps.aujourdhui || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
@@ -346,7 +346,7 @@ export async function rienEnTropNuit(an, deps = {}) {
   ]);
   // 07/12 (2e relecture) : pointage pas encore déposé (fichier absent, null) = un manque (à venir), pas une panne ;
   // 3e relecture : un fichier présent mais abîmé (sans liste de lignes) reste une erreur (robot rouge)
-  if (pointage === null || pointage === undefined) return { manque: `pointage ${an} pas encore déposé (robot lmnp-pointage) : factures non vérifiées` };
+  if (pointage === null || pointage === undefined) { await etatEcrire(CLE_BILAN(an), { le: new Date().toISOString(), manque: `relevés ${an} pas encore pointés` }).catch(() => {}); return { manque: `pointage ${an} pas encore déposé (robot lmnp-pointage) : factures non vérifiées` }; }
   if (!Array.isArray(pointage.lignes)) return { erreur: `pointage ${an} abîmé (pas de liste de lignes) : factures non vérifiées` };
   const decisionsPointage = dp && typeof dp === 'object' && !Array.isArray(dp) ? dp : {};
   const pp = await chrono('paypal', Promise.resolve().then(() => (deps.paypal || paypalJuge)(pointage, decisionsPointage, { at, an, auj }))).catch((e) => { if (e && e.reconnect) throw e; return { lignes: [], erreur: e.message }; });
@@ -368,7 +368,7 @@ export async function rienEnTropNuit(an, deps = {}) {
   const signee = deps.signee !== undefined ? deps.signee : await P.anneesSignees('lmnp', [an]).then((x) => x.length > 0, () => false);
   avant('questions rien en trop'); // 07/12 (3e relecture) : juste avant d'écrire (questions, mémoire des questions posées)
   const q = await poserRienEnTrop(r.verdicts, { an, auj, etatLire: async (k) => { const { _maj: _m, ...v } = (await etatLire(k)) || {}; return v; }, etatEcrire, poser, signee, alerter: async (a) => { avant('alerte rien en trop'); return (deps.alerter || ((x) => P.alerteVerrou(x)))(a); } });
-  await etatEcrire(CLE_BILAN(an), bilanRienEnTrop(r.verdicts, new Date().toISOString())).catch((e) => erreurs.push(`bilan pour l'écran non gardé : ${e.message}`)); // D168
+  await etatEcrire(CLE_BILAN(an), bilanRienEnTrop(r.verdicts, new Date().toISOString(), [...erreurs])).catch((e) => erreurs.push(`bilan pour l'écran non gardé : ${e.message}`)); // D168
   ms.total = Date.now() - t0;
   return { compte: r.compte, questions: q, ms, ...(erreurs.length ? { erreurs } : {}) };
 }

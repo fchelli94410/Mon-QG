@@ -29,8 +29,9 @@ export async function rienEnTropDe(s, an, ST, deps = {}) {
     const { CLE_BILAN } = await import('./_rien_en_trop.js');
     const b = await (deps.etatLire || (await import('./_souvenirs.js')).etatLire)(CLE_BILAN(an));
     if (!b || !b.le) return { absent: true };
+    if (b.manque) return { le: b.le, manque: String(b.manque) };
     const p = (b.par || {})[dest] || { compte: {}, a_voir: [] };
-    return { le: b.le, compte: p.compte || {}, a_voir: p.a_voir || [] };
+    return { le: b.le, compte: p.compte || {}, a_voir: p.a_voir || [], ...(Array.isArray(b.reserves) && b.reserves.length ? { reserves: b.reserves } : {}) };
   } catch (e) { return { erreur: /** @type {Error} */ (e).message }; }
 }
 
