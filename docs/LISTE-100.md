@@ -52,7 +52,7 @@ Depuis le 09/12, chaque point suit aussi les 8 règles de méthode de D72 (sourc
 ## G. Être sûr que ce qui est affiché est vrai (7)
 32. Chaque information affichée a sa source. — État au 08/12 au soir : en ligne et vu le 08/12 (LMNP 238 cases vérifiées, FCI 66).
 33. Le statut « vérifié » n'est posé que par un contrôle automatique, jamais à la main. — État au 08/12 au soir : en ligne et vu le 08/12 (statuts posés par le code fixe).
-34. Un contrôle chaque jour, sans aller sur les sites. — État au 08/12 au soir : en ligne ; notification téléphone jamais envoyée : clés VAPID absentes de Vercel.
+34. Un contrôle chaque jour, sans aller sur les sites. — État au 14/12 : en ligne ; les clés de notification sont créées et gardées par le serveur (D138) ; reste l'abonnement du téléphone de Franck (bouton de /notifications.html) et une 1re notification reçue.
 35. Une période validée par Franck ne peut plus être modifiée sans laisser de trace. — État au 08/12 au soir : en ligne ; jamais exercé sur une vraie période signée.
 36. Ajouter ou modifier un site dans l'appli, sans toucher au code.
 37. Chaque mois, 10 informations « vérifiées » tirées au hasard et revérifiées.

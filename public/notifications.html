@@ -34,10 +34,14 @@ async function verifier() {
 document.getElementById('activer').addEventListener('click', async () => {
   try {
     const { cle } = await fetch('/api/home?op=push&quoi=cle', { credentials: 'same-origin' }).then((r) => r.json());
-    if (!cle) return etat('Pas encore prêt côté serveur : les clés de notification sont à mettre dans Vercel.');
+    if (!cle) return etat('Pas encore prêt côté serveur : réessaie dans une minute.');
     if (await Notification.requestPermission() !== 'granted') return etat('Notifications refusées : à autoriser dans les réglages du téléphone.');
     const reg = await navigator.serviceWorker.register('/sw.js');
-    const ab = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: versOctets(cle) });
+    // 14/12 (D138) : abonnement fait avec une autre clé (clé du serveur changée) = retiré puis refait, sinon il ne reçoit plus rien
+    let ab = await reg.pushManager.getSubscription();
+    const attendue = versOctets(cle), vue = ab && ab.options && ab.options.applicationServerKey ? new Uint8Array(ab.options.applicationServerKey) : null;
+    if (ab && (!vue || vue.length !== attendue.length || vue.some((x, i) => x !== attendue[i]))) { await ab.unsubscribe(); ab = null; }
+    if (!ab) ab = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: attendue });
     const r = await fetch('/api/home?op=push', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adresse: ab.endpoint }) });
     etat(r.ok ? 'C’est fait : ce téléphone recevra le résumé du jour.' : 'Le serveur a refusé l’abonnement (connecte-toi à Mon QG, puis réessaie).');
   } catch (e) { etat('Abonnement impossible : ' + e.message); }

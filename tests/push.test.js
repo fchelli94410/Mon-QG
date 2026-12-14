@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { jetonVapid, nouvellesCles, notifierTelephones, adresseValide, texteNotification, opPush, CLE_ABONNEMENTS } from '../api/_push.js';
+import { jetonVapid, nouvellesCles, notifierTelephones, adresseValide, texteNotification, opPush, CLE_ABONNEMENTS, CLE_VAPID, clesVapid } from '../api/_push.js';
+import { nomSecret } from '../api/_secret.js';
+import { ligneGardee } from '../api/_garde.js';
 import { bilanNuit } from '../api/_bilan_nuit.js';
 
 const memoire = (init = {}) => { const m = new Map(Object.entries(init)); return { m, lire: async (k) => m.get(k) ?? null, ecrire: async (k, v) => { m.set(k, v); } }; };
@@ -22,7 +24,16 @@ test('jeton VAPID : signé ES256, vérifiable avec la clé publique, audience = 
 });
 
 test('envoi : sans clés = en attente (rien envoyé) ; 201 = envoyé, 410 = retiré ; adresse inconnue jamais appelée ; aucun contenu', async () => {
-  assert.match((await notifierTelephones({ env: {}, ...memoire() })).attente, /QG_VAPID/);
+  // 14/12 (point 34) : sans clés dans Vercel, le serveur crée sa paire, la garde et la réutilise (jamais montrée)
+  const vide = memoire();
+  assert.match((await notifierTelephones({ env: {}, ...vide })).attente, /aucun téléphone abonné/);
+  const gardee = vide.m.get(CLE_VAPID);
+  assert.equal(Buffer.from(gardee.publique, 'base64url').length, 65);
+  assert.deepEqual(await clesVapid({ env: {}, ...vide }), { publique: gardee.publique, prive: gardee.prive, source: 'serveur' }, 'même paire au 2e appel');
+  assert.equal((await clesVapid({ env: { QG_VAPID_PUBLIC: 'P', QG_VAPID_PRIVE: 'Q' }, ...vide })).source, 'vercel', 'Vercel d’abord');
+  assert.equal(nomSecret(CLE_VAPID), true, 'jamais copiée dans la sauvegarde ni l’export (ligneGardee)');
+  assert.equal(ligneGardee('qg_etat', { cle: CLE_VAPID }), false);
+  await assert.rejects(clesVapid({ env: {}, lire: async () => null, ecrire: async () => {} }), /non gardées/, 'base qui ne garde pas : erreur, jamais une clé jetable');
   const { publique, prive } = nouvellesCles();
   const mem = memoire({ [CLE_ABONNEMENTS]: [{ adresse: APPLE }, { adresse: 'https://fcm.googleapis.com/fcm/send/vieux' }, { adresse: 'https://pirate.example/x' }] });
   const appels = [];
