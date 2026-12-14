@@ -253,6 +253,12 @@ async function attendreFranckCaptcha(page, s, fin) {
   return false;
 }
 
+// 14/12 : refus du mot de passe : le message d'erreur du site (texte visible seulement, masqué) va dans le journal.
+async function modeRefus(page, mode) {
+  const msg = (await texteDe(page)).split('\n').map((l) => l.trim()).filter((l) => /incorrect|invalid|erron|wrong|refus|bloqu|locked|essayez|try again/i.test(l)).slice(0, 3).join(' | ');
+  return `${mode} ; ${msg ? `message du site : ${masquer(msg).slice(0, 200)}` : 'aucun message d’erreur affiché'}`;
+}
+
 // Code par SMS lu sur le PC (pc/sms-pc.mjs) : choisir « SMS » si le site propose plusieurs moyens, attendre la notification
 // de Lien avec Windows qui nomme le site (au plus 2 min), taper le code, cliquer « continuer ». Le code n'est jamais journalisé.
 const CHOIX_SMS = 'button, a, [role=button], [role=radio], label';
@@ -353,12 +359,7 @@ async function connecterSeul(page, s, fin) {
     }
     if (b) return { resultat: b, mode };
     // resté sur la page de connexion (adresse de connexion ET champ mot de passe visible) : mot de passe refusé, plus d'essai jusqu'au nouveau rangement
-    if (s.deconnecte.test(page.url()) && (await visiblePremier(page, s.selecteurs.motDePasse))) {
-      // 14/12 : preuve du refus gardée sur le PC (capture : le champ mot de passe est masqué) et message du site dans le journal
-      await page.screenshot({ path: path.join(INDEX, `refus-${s.id}.png`) }).catch(() => {});
-      const msg = (await texteDe(page)).split('\n').map((l) => l.trim()).filter((l) => /incorrect|invalid|erron|wrong|refus|bloqu|locked|essayez|try again/i.test(l)).slice(0, 3).join(' | ');
-      return { resultat: 'refuse', mode: `${mode}${msg ? ` ; message du site : ${masquer(msg).slice(0, 200)}` : ' ; aucun message d’erreur affiché'} (capture ${path.join(INDEX, `refus-${s.id}.png`)})` };
-    }
+    if (s.deconnecte.test(page.url()) && (await visiblePremier(page, s.selecteurs.motDePasse))) return { resultat: 'refuse', mode: await modeRefus(page, mode) };
     return { resultat: 'seul', mode, identifiant };
   } finally { acces = null; }
 }
