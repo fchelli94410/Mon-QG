@@ -193,7 +193,12 @@ export async function poserQuestionsBoite(etats, an, { poser, ajouter = null, fi
     const qs0 = questionsBoite(e, map || new Map(), an, maintenant, { refus: h.refus || new Map(), occupes, max: MAX_PAR_SOCIETE, attendreFiche: !erreur, suivi });
     const autres = ouvertes.filter((q) => !qs0.some((x) => x.cle === q.cle)).length;
     const qs = qs0.slice(0, Math.max(0, MAX_PAR_SOCIETE - autres));
-    if (qs.length < qs0.length) suivi.retenues_plafond = { ouvertes_autres: autres, gardees: qs.length }; // D166 : plafond de 5 questions ouvertes atteint (journal)
+    if (qs.length < qs0.length) { // D166 : plafond de 5 questions ouvertes atteint ; pourquoi les autres ne sont pas à l'écran (journal : mots fixes, dates)
+      const pres = await import('./_coeur/api.js').then((A) => A.presenter).catch(() => null);
+      const lst = ouvertes.filter((q) => !qs0.some((x) => x.cle === q.cle));
+      suivi.retenues_plafond = { ouvertes_autres: autres, gardees: qs.length, pas_claires: pres ? lst.filter((q) => { try { return !!pres(q).inutile; } catch { return true; } }).length : null,
+        montrees_le: [...new Set(lst.map((q) => (q.contexte || {}).posee_jour || 'jamais'))].sort(), creees_le: [...new Set(lst.map((q) => String(q.cree_le || '').slice(0, 10)))].sort() };
+    }
     r.suivi = { ...(r.suivi || {}), [e.societe]: suivi };
     for (const q of qs) {
       try {
