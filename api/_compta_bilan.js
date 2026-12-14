@@ -16,11 +16,11 @@ import { anneeDefinitive } from './_porte.js';
 
 // D106 (B3) : « en cours » = rien à corriger, l'année n'est pas finie (écran : « en cours jusqu'au 31/12 »)
 export const ETATS = { fait: 'fait', aFaire: 'à faire', bloque: 'bloqué', aVerifier: 'à vérifier', enCours: 'en cours' };
-const euros = (/** @type {number} */ c) => `${(c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ /g, ' ')} €`;
-const pluriel = (/** @type {number} */ n, /** @type {string} */ mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
-const dateValide = (/** @type {any} */ d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(Date.parse(String(d)));
+export const euros = (/** @type {number} */ c) => `${(c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ /g, ' ')} €`;
+export const pluriel = (/** @type {number} */ n, /** @type {string} */ mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+export const dateValide = (/** @type {any} */ d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(Date.parse(String(d)));
 /** @param {string} id @param {string} titre @param {string} etat @param {string} detail @param {string} source */
-const etape = (id, titre, etat, detail, source) => ({ id, titre, etat, detail, source });
+export const etape = (id, titre, etat, detail, source) => ({ id, titre, etat, detail, source });
 
 /**
  * Les 3 chiffres de l'onglet Papiers (relecture du 09/12, M1) : MÊME calcul que public/compta-papiers.js › papiersListes (le
@@ -361,7 +361,7 @@ export function documentsBilan(an, { close = null, signee = false, definitif = f
 }
 
 /** Délai de lecture : au-delà, la source est « à vérifier » (la fonction du serveur est coupée à 55 s, api/_lib.js avantCoupure). */
-const DELAI_MS = 40000;
+export const DELAI_MS = 40000;
 /**
  * D74 (Franck, 09/12/2026 : « je ne vois pas le bilan ni la déclaration … on a ceux de Fideliance, il faut les ajouter ») : année
  * close = documents définitifs DU CABINET, listés avec les pièces de l'année : la liasse et le bilan corrigés (config/lmnp.json ›
@@ -388,7 +388,7 @@ export async function documentsCabinet(an, { close, lmnp, perso, lien }) {
   return out;
 }
 
-const avecDelai = (/** @type {Promise<any>} */ p, /** @type {number} */ ms) => { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('lecture trop longue')), ms); })]).finally(() => clearTimeout(t)); };
+export const avecDelai = (/** @type {Promise<any>} */ p, /** @type {number} */ ms) => { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('lecture trop longue')), ms); })]).finally(() => clearTimeout(t)); };
 
 /**
  * Vue « comptable » de /api/compta-etat (une ligne dans api/_compta_etat.js). Location meublée : parcours complet ; autres entités :
@@ -396,6 +396,8 @@ const avecDelai = (/** @type {Promise<any>} */ p, /** @type {number} */ ms) => {
  * @param {string} s entité @param {URLSearchParams} q @param {any} [deps] tests : at, chiffres, etat, resume, signature, archives, ce, config, auj, delaiMs
  */
 export async function etatBilan(s, q, deps = {}) {
+  // D114 (lot F3) : société à l'IS (type lu en config, jamais par le nom) : parcours en 8 étapes (etatBilanSociete)
+  if (s !== 'lmnp' && (await (await import('./_compta_etat.js')).typeEntite(s, deps)) === 'societeIS') return (await import('./_compta_bilan_societe.js')).etatBilanSociete(s, q, deps); // fichier à part (plafond de 700 lignes)
   if (s !== 'lmnp') return { entite: s, parcours: null, message: 'Parcours en 6 étapes : d’abord pour la location meublée.' };
   const ce = deps.ce || (await import('./_copie_ecran.js'));
   const L = deps.lmnp || (await import('./_lmnp.js'));

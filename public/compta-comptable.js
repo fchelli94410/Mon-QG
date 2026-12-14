@@ -341,11 +341,11 @@
   }
 
   /** Lecture du parcours (navigateur seulement) : copie datée d'abord, puis lecture en direct ; la zone se redessine seule. */
-  function charger(cle, s, an, ui) {
+  function charger(cle, s, an, ui, rendre = parcours) { // D114 : rendre = parcoursSociete pour une société à l'IS
     if (typeof document === 'undefined' || typeof fetch === 'undefined' || etats[cle]) return;
     etats[cle] = { _enCours: true };
     const base = `/api/compta-etat?s=${encodeURIComponent(s)}&vue=comptable${an ? '&an=' + encodeURIComponent(an) : ''}`;
-    const dessiner = () => { const el = document.querySelector(`[data-bilan="${cle}"]`); if (el) el.innerHTML = parcours(etats[cle], ui, an); };
+    const dessiner = () => { const el = document.querySelector(`[data-bilan="${cle}"]`); if (el) el.innerHTML = rendre(etats[cle], ui, an); };
     (async () => {
       try {
         const rc = await fetch(base + '&copie=1', { credentials: 'same-origin' });
@@ -418,6 +418,63 @@
     return h;
   }
 
+  /**
+   * D114 (lot F3) : société à l'IS : parcours en 8 étapes lu par le serveur (api/_compta_bilan_societe.js › etatBilanSociete), même forme que
+   * la location meublée : résumé de l'année close (décision signée, lignes LUES de la liasse du cabinet), un bouton par étape, toutes
+   * les sources dans un seul « Sources », documents du cabinet, pages existantes de la société repliées dans « Fichiers pour le cabinet ».
+   * Rien n'est calculé ici. ent = { id } de l'entité (adresse des pages de la société).
+   */
+  function parcoursSociete(b, ui, an, ent) {
+    const e = ui.esc, id = (ent && ent.id) || (b && b.entite) || '';
+    const docs = documentsSociete(b, ui, an, id);
+    if (!b || (b._enCours && !b.etapes)) return '<p class="charge">Lecture des écritures, de la liasse et des papiers…</p>' + docs;
+    if (b.erreur || b._echec && !b.etapes) return `<p class="err">Parcours indisponible : ${e(b.erreur || b._echec)}</p>` + docs;
+    if (!Array.isArray(b.etapes)) return docs;
+    let h = '';
+    if (b.definitif) h += `<div class="card pad"><span class="tagg">Année ${e(b.an || '')} close</span><div class="s" style="margin-top:6px">Comptes arrêtés par le cabinet et décision signée. Toute correction se fait avec le cabinet.</div></div>`;
+    else if (b.etabli) h += `<div class="card pad"><span class="tagv">Année ${e(b.an || '')} : comptes établis par le cabinet</span><div class="s" style="margin-top:6px">Liasse du cabinet lue ; décision signée pas encore lue.</div></div>`;
+    if (b.resume) h += resumeSociete(ui, b.resume);
+    h += ui.H(`Parcours du bilan ${e(b.an || '')}`, `${b.etapes.length} étapes`) + '<div class="card">' + b.etapes.map((x, i) => {
+      const bt = boutonSociete(x, ui, id);
+      return `<div class="bc-et"><div class="bc-l"><span class="bc-n">${i + 1}</span><b>${e(x.titre)}</b><span class="${TAG[x.etat] || 'tagv'}">${e(etatAffiche(x.etat))}</span></div>`
+        + `<div class="s">${e(x.detail)}</div>${bt ? `<div class="bc-act">${bt}</div>` : ''}</div>`;
+    }).join('')
+      + `<details class="bc-plus bc-pad"><summary>Sources</summary>${b.etapes.map((x, i) => `<div class="bc-src">${i + 1}. ${e(x.titre)} : ${e(x.source)}</div>`).join('')}</details></div>`;
+    return h + docs;
+  }
+  /** Bouton d'une étape de société : pages existantes de la société (societe.html), onglet Papiers. */
+  function boutonSociete(x, ui, id) {
+    const b = (attrs, t) => `<button type="button" class="pill bc-bt" ${attrs}>${ui.esc(t)}</button>`, s = encodeURIComponent(id);
+    if (x.id === 'papiers') return b('data-onglet="2"', 'Aller aux papiers');
+    if (x.id === 'ecritures' || x.id === 'coupure') return x.etat === 'fait' ? '' : b(`data-lien="/societe.html?s=${ui.esc(s)}&amp;o=encours"`, 'Voir les écritures');
+    if (x.id === 'liasse') return b(`data-lien="/societe.html?s=${ui.esc(s)}&amp;o=declaration"`, 'Voir la liasse') + (x.etat === 'fait' ? '' : ' ' + b(`data-lien="/societe.html?s=${ui.esc(s)}"`, 'Ouvrir la feuille de contrôle'));
+    return '';
+  }
+  /** Résumé d'une année close de société : résultat de la décision signée, lignes lues dans la liasse du cabinet (rien d'autre). */
+  function resumeSociete(ui, R) {
+    const sg = (c) => (typeof c === 'number' && isFinite(c) ? `${c > 0 ? '+' : c < 0 ? '−' : ''}${ui.eur(Math.abs(c) / 100)}` : '<span class="bc-av">à vérifier</span>');
+    const ln = (lib, val, cls) => `<div class="mt${cls ? ' ' + cls : ''}"><div class="s">${lib}</div><div class="amt">${val}</div></div>`;
+    const L = R.liasse;
+    let h = ui.H(`Résumé du bilan ${ui.esc(R.an)}`, 'décision signée et liasse du cabinet') + '<div class="card pad bc-resume">'
+      + ln(`<b>${R.resultat < 0 ? 'Perte' : 'Bénéfice'} de l’année (résultat comptable)</b>`, `<b>${sg(R.resultat)}</b>`, 'bc-tot');
+    if (L) h += '<div class="s" style="font-weight:600;margin:12px 0 2px">Lu dans la liasse du cabinet</div>'
+      + L.lignes.map((x) => ln(ui.esc(x.libelle), x.id === 'resultatFiscal' ? `<b>${sg(x.montant)}</b>` : x.id === 'deficitsAvant' || x.id === 'capitauxPropres' || x.id === 'impot' ? ui.eur(x.montant / 100) : sg(x.montant))).join('');
+    const src = [`Résultat : ${R.source}`, R.controleGrandLivre === true ? 'Égal au centime au résultat du grand livre du cabinet.' : R.controleGrandLivre === false ? 'Différent du grand livre du cabinet : à vérifier.' : '', L ? `Liasse : ${L.source}` : ''].filter(Boolean);
+    return h + `<details class="bc-plus" style="margin-top:8px"><summary>Sources</summary>${src.map((x) => `<div class="bc-src">${ui.esc(x)}</div>`).join('')}</details></div>`;
+  }
+  /** Documents d'une société : pièces du cabinet de l'année close (lien OneDrive s'il est lu), puis les pages existantes repliées. */
+  function documentsSociete(b, ui, an, id) {
+    const e = ui.esc, C = ui.COUL;
+    const cab = (b && b.documents && Array.isArray(b.documents.cabinet)) ? b.documents.cabinet : [];
+    const ligne = (titre, sous, act) => `<div class="row bc-doc"><span class="ti" style="background:${C.bleu[0]};color:${C.bleu[1]}">${ui.ic('doc')}</span><div><div class="t">${e(titre)}</div><div class="s">${e(sous || '')}</div></div>${act ? `<span class="bc-acts">${act}</span>` : ''}</div>`;
+    const pages = liens({ id }, an).map(([t, s, l]) => ligne(t, s, `<button type="button" class="bc-nt" data-lien="${e(l)}">Ouvrir</button>`)).join('');
+    return ui.H('Documents de l’année', '') + '<div class="card">'
+      + cab.map((x) => ligne(x.titre, x.sous, x.lien ? `<a class="bc-nt" href="${e(x.lien)}" target="_blank" rel="noopener">Ouvrir</a>` : '')).join('')
+      + (cab.length ? '' : '<div class="mt"><div class="s">Pièces du cabinet : après la clôture de l’année.</div></div>')
+      + `<details class="bc-plus bc-pad bc-fichiers"><summary>Fichiers pour le cabinet</summary>${pages}</details>`
+      + (cab.length ? `<details class="bc-plus bc-pad"><summary>Sources</summary>${cab.map((x) => `<div class="bc-src">${e(x.titre)} : ${e(x.source)}</div>`).join('')}</details>` : '') + '</div>';
+  }
+
   racine.ComptaVues.comptable = function (ent, d, ui) {
     d = d || {};
     const an = (d._photo && d._photo.an) || d.annee || d.an || '';
@@ -437,7 +494,13 @@
     // Feuille de contrôle (feuille.js, déjà en place sur /lmnp, /perso) : cases à saisir, pièces, « Je signe ».
     // Papiers d'impôts à relire, chiffres des années passées, pièces de la déclaration (déplacés ici, D57).
     // D64 : parcours en 6 étapes (location meublée) : fourni par les tests (d._bilan) ou lu quand l'onglet s'ouvre
-    const bil = ent.id === 'lmnp' ? (d._bilan || etats[`${ent.id}|${an}`] || null) : null;
+    const soc = ent.type === 'societeIS' || !!(d._bilan && d._bilan.type === 'societeIS'); // D114 : type lu en config, jamais le nom
+    const bil = ent.id === 'lmnp' || soc ? (d._bilan || etats[`${ent.id}|${an}`] || null) : null;
+    if (soc) {
+      const cle = `${ent.id}|${an}`;
+      if (!d._bilan) charger(cle, ent.id, an, ui, (b, u, a) => parcoursSociete(b, u, a, ent));
+      h += `<div data-bilan="${ui.esc(cle)}">${parcoursSociete(bil, ui, an, ent)}</div>`;
+    }
     if (ent.id === 'lmnp') {
       const cle = `${ent.id}|${an}`;
       if (!d._bilan) charger(cle, ent.id, an, ui);
@@ -449,10 +512,11 @@
     // D102 (correction 8) : location meublée, plus de bloc « Déclaration » répété (documents sous chaque étape)
     if (V.piecesDeclaration && ent.id !== 'lmnp') h += V.piecesDeclaration(ui);
     // D106 (B1) puis D107 (K1) : location meublée, « Documents de l'année » est dans le parcours (3e bloc), jamais en bas de page
-    if (ent.id !== 'lmnp') h += documentsAnnee(ui, null, null, an, ent); // D107 (K1) : même bloc « Documents de l'année » pour chaque entité
+    if (ent.id !== 'lmnp' && !soc) h += documentsAnnee(ui, null, null, an, ent); // D107 (K1) : même bloc « Documents de l'année » pour chaque entité
     return h;
   };
   racine.ComptaVues.comptable.parcours = parcours;
+  racine.ComptaVues.comptable.parcoursSociete = parcoursSociete;
   racine.ComptaVues.comptable.pieces = piecesHtml;
   racine.ComptaVues.comptable.comparaison = comparaisonHtml;
   racine.ComptaVues.comptable.resultatPV = resultatPV;
