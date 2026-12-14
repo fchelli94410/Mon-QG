@@ -9,7 +9,7 @@
   racine.ComptaVues = racine.ComptaVues || {};
   const eurC = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '— (à vérifier)');
   const etats = {}; // parcours lu par entité et année : { _enCours } puis la réponse du serveur
-  const TAG = { 'fait': 'tagg', 'à faire': 'tago', 'bloqué': 'tagr', 'à vérifier': 'tagv', 'en cours': 'tagv', 'plus tard': 'tagv bc-tard', 'sans objet': 'tagv bc-tard' }; // D119 (C2, T-2) : « sans objet » gris, comme « plus tard » // D115 (F5) : « plus tard » gris clair
+  const TAG = { 'fait': 'tagg', 'à faire': 'tago', 'bloqué': 'tagr', 'à vérifier': 'tagv', 'en cours': 'tagv', 'plus tard': 'tagv bc-tard', 'sans objet': 'tagv bc-tard', 'attendu': 'tagv bc-tard' }; // D124 (relecture) : « attendu » gris // D119 (C2, T-2) : « sans objet » gris, comme « plus tard » // D115 (F5) : « plus tard » gris clair
   const cel = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '<span class="bc-av">à vérifier</span>');
 
   /** Corps du parcours (pur, testé) : b = réponse de /api/compta-etat?vue=comptable (ou null pendant la lecture).
@@ -446,6 +446,34 @@
     const src = [...(b.resume ? sourcesResume(b.resume) : []), ...b.etapes.map((x, i) => `${i + 1}. ${x.titre} : ${x.source}`), ...docsSources(b)];
     return h + docs + `<details class="bc-plus bc-pad" style="margin-top:10px"><summary>Sources</summary>${src.map((x) => `<div class="bc-src">${e(x)}</div>`).join('')}</details>`;
   }
+  /**
+   * D124 (lot P2) : perso (« foyer ») : parcours de la déclaration de revenus en 7 étapes (api/_compta_bilan_perso.js), même forme
+   * que le parcours des sociétés. Rien n'est calculé ici ; année close (avis lu) dite une fois en tête, sources dans un seul dépliant.
+   */
+  function parcoursPerso(b, ui, an) {
+    const e = ui.esc;
+    if (!b || (b._enCours && !b.etapes)) return '<p class="charge">Lecture de la déclaration et de l’avis d’impôt…</p>';
+    if (b.erreur || b._echec && !b.etapes) return `<p class="err">Parcours indisponible : ${e(b.erreur || b._echec)}</p>`;
+    if (!Array.isArray(b.etapes)) return '';
+    // Relecture D124 : année close déposée = pas de bandeau « points à vérifier » (règle de Franck du 09/12, comme LMNP D88)
+    let h = b.definitif ? '<p class="s" style="margin:0 4px 10px">Déclaration déposée et avis d’impôt lu. Toute correction se fait par une déclaration corrective.</p>' : '';
+    h += ui.H(`Parcours de la déclaration ${e(b.an || an || '')}`, `${b.etapes.length} étapes`) + '<div class="card">' + b.etapes.map((x, i) => {
+      const bt = boutonPerso(x, ui, !!b.definitif);
+      return `<div class="bc-et"><div class="bc-l"><span class="bc-n">${i + 1}</span><b>${e(x.titre)}</b><span class="${TAG[x.etat] || 'tagv'}">${e(x.etat === 'en cours' && x.id === 'papiers' ? etatAffiche(x.etat) : x.etat)}</span></div>`
+        + `<div class="s">${e(x.detail)}</div>${bt ? `<div class="bc-act">${bt}</div>` : ''}</div>`;
+    }).join('') + '</div>';
+    return h + `<details class="bc-plus bc-pad" style="margin-top:10px"><summary>Sources</summary>${b.etapes.map((x, i) => `<div class="bc-src">${i + 1}. ${e(x.titre)} : ${e(x.source)}</div>`).join('')}</details>`;
+  }
+  /** Bouton d'une étape perso : onglet Papiers, feuille de contrôle (/perso), Agenda ; aucun sur une étape faite. */
+  function boutonPerso(x, ui, definitif) {
+    const b = (attrs, t) => `<button type="button" class="pill bc-bt" ${attrs}>${ui.esc(t)}</button>`;
+    if (x.id === 'controle' && definitif) return ''; // relecture D124 : année close déposée, plus de contrôle à ouvrir
+    if (x.etat === 'fait' || x.etat === 'sans objet' || x.etat === 'plus tard') return '';
+    if (x.id === 'papiers') return b('data-onglet="2"', 'Aller aux papiers');
+    if (x.id === 'cases' || x.id === 'controle') return b('data-lien="/perso"', 'Ouvrir la feuille de contrôle');
+    if (x.id === 'rectification') return b('data-action="deposer"', 'Déposer l’avis corrigé');
+    return '';
+  }
   /** Bouton d'une étape de société : pages existantes de la société (societe.html), onglet Papiers. */
   function boutonSociete(x, ui, id, an) {
     const b = (attrs, t) => `<button type="button" class="pill bc-bt" ${attrs}>${ui.esc(t)}</button>`, s = encodeURIComponent(id);
@@ -511,7 +539,13 @@
     // Papiers d'impôts à relire, chiffres des années passées, pièces de la déclaration (déplacés ici, D57).
     // D64 : parcours en 6 étapes (location meublée) : fourni par les tests (d._bilan) ou lu quand l'onglet s'ouvre
     const soc = ent.type === 'societeIS' || !!(d._bilan && d._bilan.type === 'societeIS'); // D114 : type lu en config, jamais le nom
-    const bil = ent.id === 'lmnp' || soc ? (d._bilan || etats[`${ent.id}|${an}`] || null) : null;
+    const foyer = ent.type === 'foyer' || !!(d._bilan && d._bilan.type === 'foyer'); // D124 (lot P2) : perso, type lu en config
+    const bil = ent.id === 'lmnp' || soc || foyer ? (d._bilan || etats[`${ent.id}|${an}`] || null) : null;
+    if (foyer) {
+      const cle = `${ent.id}|${an}`;
+      if (!d._bilan) charger(cle, ent.id, an, ui, (b, u, a) => parcoursPerso(b, u, a));
+      h += `<div data-bilan="${ui.esc(cle)}">${parcoursPerso(bil, ui, an)}</div>`;
+    }
     if (soc) {
       const cle = `${ent.id}|${an}`;
       // D115 (F5, B1) : année en cours : le chiffre clé en tête (même carte et même source que l'Accueil, rien recalculé)
@@ -535,6 +569,7 @@
   };
   racine.ComptaVues.comptable.parcours = parcours;
   racine.ComptaVues.comptable.parcoursSociete = parcoursSociete;
+  racine.ComptaVues.comptable.parcoursPerso = parcoursPerso;
   racine.ComptaVues.comptable.pieces = piecesHtml;
   racine.ComptaVues.comptable.comparaison = comparaisonHtml;
   racine.ComptaVues.comptable.resultatPV = resultatPV;

@@ -130,7 +130,14 @@
 
     // D102 (correction 7) : année close figée : plus d'échéances (elles sont celles de l'année en cours, dans son propre accueil)
     if (p.close) return h;
-    // 3. Prochaines échéances : dates limite de d et rendez-vous de l'agenda.
+    // 3. Prochaines échéances : dates limite de d et rendez-vous de l'agenda (D123 : fonction partagée avec l'accueil du perso).
+    h += prochaines(d, p, ui);
+    return h + (p.close ? '' : ui.pills());
+  }
+
+  /** Les 3 prochaines échéances (calendrier de d._photo, papiers en retard, rendez-vous Outlook) et « Tout voir ». @returns {string} */
+  function prochaines(d, p, ui) {
+    const C = ui.COUL;
     const maint = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).replace(' ', 'T'), auj = maint.slice(0, 10); // heure de Paris, maintenant
     const rdv = (Array.isArray(p.rdv) ? p.rdv : []).filter((r) => r && r.debut && (String(r.debut).length > 10 && !r.journee ? String(r.debut).slice(0, 16) >= maint.slice(0, 16) : String(r.debut).slice(0, 10) >= auj));
     // Les 3 prochaines seulement (D57, demande de Franck du 09/12 13 h 24) : papiers en retard d'abord, puis dates limite et
@@ -151,8 +158,7 @@
       else if (p.agenda === 'ok' && p.copie && !p.figee) ech.push('<div class="pad"><div class="s">Rendez-vous : relecture de l’agenda en cours ou impossible, à vérifier.</div></div>');
       else if (p.agenda === 'ok' && !items.length) ech.push('<div class="pad"><div class="s">Aucun rendez-vous dans les 60 prochains jours.</div></div>');
     }
-    h += ui.H('Prochaines échéances', '3 prochaines') + `<div class="card">${ech.join('') || '<div class="pad"><div class="s">Aucune date limite lue.</div></div>'}</div>`;
-    return h + (p.close ? '' : ui.pills());
+    return ui.H('Prochaines échéances', '3 prochaines') + `<div class="card">${ech.join('') || '<div class="pad"><div class="s">Aucune date limite lue.</div></div>'}</div>`;
   }
 
   /** D115 (F5, A9) : « 15:00 » → « 15 h », « 09:30 » → « 9 h 30 ». */
@@ -173,9 +179,38 @@
   }
   racine.ComptaVues.cartesBiens = cartesBiens;
 
+  // D123 (choix de Franck du 14/12/2026 10 h 22) : perso : chiffre du haut = impôt sur le revenu (d._photo.impot, api/_compta_impot_perso.js).
+  // Euros entiers comme sur l'avis. Lu sur l'avis (année close), estimé « provisoire » (année en cours), sinon « à vérifier ». Rien calculé ici.
+  function carteImpot(ui, p) {
+    const I = p.impot, eu = (n) => ui.eur(n).replace(/,00(?=\s*€)/, '');
+    const tag = '<span class="tagg" style="margin-left:8px;font-size:12px;color:#4B5563;background:#F3F4F6;vertical-align:middle">provisoire</span>';
+    let h = '<div class="card pad cf-compta"><div class="t" style="font-weight:700">Impôt sur le revenu</div><div class="s">impôt du foyer sur les revenus de l’année</div>';
+    if (!I) return h + `<div class="cf-gros" style="color:#9CA3AF">—</div><div class="s">à vérifier</div>${ui.aCompleter([{ texte: 'Impôt non reçu : à vérifier', detail: p.impotErreur ? String(p.impotErreur) : 'calcul non reçu' }])}</div>`;
+    const AV = Array.isArray(I.aVerifier) ? I.aVerifier : [];
+    if (typeof I.montant !== 'number') return h + `<div class="cf-gros" style="color:#9CA3AF">—</div><div class="s">à vérifier</div>${ui.aCompleter(AV)}</div>`;
+    const sous = I.statut === 'lu' ? `lu sur l’avis d’impôt · revenus ${ui.esc(I.an)}` : `estimation · revenus ${ui.esc(I.an)}`;
+    // Relecture D123 : prélèvements sociaux sur une ligne à part (lus sur l'avis, estimés, sinon « à vérifier »), jamais ajoutés à l'impôt
+    const PS = I.ps || {}, ps = typeof PS.montant === 'number' ? `${eu(PS.montant)}${PS.statut === 'estime' ? ' · estimation' : ' · lus sur l’avis'}` : 'à vérifier (pas recopiés de l’avis)';
+    h += `<div class="cf-gros" style="color:#1F2937">${eu(I.montant)}${I.statut === 'lu' ? '' : tag}</div><div class="s">${sous}</div><div class="s" style="margin-top:4px">Prélèvements sociaux, à part : ${ui.esc(ps)}</div>${AV.length ? ui.aCompleter(AV) : ''}`;
+    const D = I.detail || {}, L = [];
+    if (I.statut === 'estime') {
+      if (typeof D.revenuImposable === 'number') L.push(['Revenu imposable estimé', eu(D.revenuImposable)]);
+      if (typeof D.impot === 'number') L.push(['Impôt au barème, après réductions', eu(D.impot)]);
+      if (typeof D.impotCapitaux === 'number') L.push(['Impôt sur les revenus financiers (prélèvement forfaitaire)', eu(D.impotCapitaux)]);
+    }
+    if (I.controleOk === true) L.push(['Contrôle : barème appliqué au revenu imposable de l’avis', 'même impôt']);
+    if (I.corrige && typeof I.corrige.montant === 'number') L.push(['Recalcul de l’appli avec la déclaration corrective (à confirmer par l’avis corrigé)', eu(I.corrige.montant)]);
+    h += `<details class="cf-pli"><summary>Comment c’est calculé</summary><div style="margin-top:6px">${L.map(([a, b]) => `<div class="mt"><div class="s">${ui.esc(a)}</div><div class="amt">${ui.esc(b)}</div></div>`).join('')}</div>`
+      + `<div class="s" style="margin-top:6px">${I.statut === 'lu' ? 'Impôt sur le revenu net, tel qu’écrit sur l’avis d’impôt de l’année (après réductions et crédits) ; il ne change que par un avis corrigé.' : 'Estimation de l’appli : revenus de l’année connus dans les réglages, barème de l’impôt ; elle bouge jusqu’à l’avis d’impôt.'}</div>`
+      + `<details class="cf-det"><summary class="s">Sources</summary>${[I.source, I.corrige && I.corrige.source].filter(Boolean).map((x) => `<div class="s">${ui.esc(x)}</div>`).join('')}</details></details>`;
+    return h + '</div>';
+  }
+
   racine.ComptaVues.accueil = function (ent, d, ui) {
     d = d || {};
-    if (d._photo) return etatDesLieux(ent, d, ui);
+    // D123 (lot P1) : perso (« foyer ») : impôt sur le revenu en haut (choix de Franck du 14/12), son accueil gardé, plus les échéances de son calendrier
+    const foyer = !!(d._photo && d._photo.type === 'foyer');
+    if (d._photo && !foyer) return etatDesLieux(ent, d, ui);
     const b = d.banque || {};
     const t = d.total || {};
     const an = d.annee ? ' ' + ui.esc(d.annee) : '';
@@ -234,6 +269,10 @@
       .filter(([n]) => typeof n === 'number');
     const chiffres = st.length ? ui.H('En chiffres', le ? `chiffres du ${ui.esc(ui.jm(le))}` : '') + ui.stat(st) : '';
 
+    if (foyer) {
+      const p = d._photo, mob = racine.ComptaVues.exercices ? racine.ComptaVues.exercices(d, p.an || d.annee, ui) : '';
+      return (mob ? `<div class="ext mob-seul" style="margin-bottom:10px">${mob}</div>` : '') + ui.H('En un coup d’œil', '') + carteImpot(ui, p) + carte + afaire + chiffres + (p.close ? '' : prochaines(d, p, ui) + ui.pills());
+    }
     return carte + afaire + chiffres + ui.pills();
   };
   if (typeof module !== 'undefined') module.exports = racine.ComptaVues.accueil;

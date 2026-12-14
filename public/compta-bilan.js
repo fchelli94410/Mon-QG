@@ -340,7 +340,7 @@
   racine.ComptaVues.bilan = function (ent, d, ui) {
     d = d || {};
     if (estSociete(ent, d)) return societe(d, ui); // D110 : société à l'IS (type lu en config, api/_compta_etat.js › typeEntite)
-    if ((ent && ent.type === 'location') || d._photo) return location(d, ui);
+    if ((ent && ent.type === 'location') || (d._photo && d._photo.type !== 'foyer')) return location(d, ui); // D123 (P1) : perso garde son texte
     // Autres entités (sociétés, perso) : pas encore de calcul de l'argent qui reste ; rien d'inventé, renvoi vers les onglets utiles.
     const an = Number(d.annee) > 1900 ? ` ${ui.esc(d.annee)}` : '';
     return `<div class="card pad"><div class="t">Résultats${an}</div><div class="s">Ce que cette entité rapporte : pas encore calculé pour cette entité. Il faut un registre des recettes et des dépenses, comme pour la location meublée.</div></div>`

@@ -174,7 +174,7 @@ test('F1 (6) : Accueil société au modèle location meublée ; 2025 lu ; champ 
 
 test('F1 : photo() d’une société (type lu en config) : relevés lus, échéances et rendez-vous, copie gardée ; 2025 close sans relecture', async () => {
   const { photo, typeEntite } = await import('../api/_compta_etat.js');
-  assert.equal(await typeEntite('fci'), 'societeIS'); assert.equal(await typeEntite('lmnp'), 'location'); assert.equal(await typeEntite('perso'), null);
+  assert.equal(await typeEntite('fci'), 'societeIS'); assert.equal(await typeEntite('lmnp'), 'location'); assert.equal(await typeEntite('perso'), 'foyer'); // D123 (lot P1) : perso a désormais son type lu en config
   assert.equal(await typeEntite('chelsy'), 'societeIS', 'FAIBLE 12 : Chelsy Invest suit le même écran sans recoder (type lu en config)');
   const gardes = [];
   const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copieAbsente: true }), copieGardee: async (_c, o) => gardes.push(o) };

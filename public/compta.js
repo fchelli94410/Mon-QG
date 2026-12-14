@@ -82,7 +82,7 @@
   const photos = {}, photoVive = {}; // état des lieux de la 1re page (D53) : location meublée, et société à l'IS (D110)
   const annees = () => { const e = entites.find((x) => x.id === ent); return e && Array.isArray(e.annees) ? e.annees : undefined; };
   // D110 (lot F1) : l'état des lieux chiffré dépend du type d'entité lu en config (liste des entités), jamais de son nom
-  const avecPhoto = (s) => { const e = entites.find((x) => x.id === s); return !!e && (e.type === 'location' || e.type === 'societeIS'); };
+  const avecPhoto = (s) => { const e = entites.find((x) => x.id === s); return !!e && (e.type === 'location' || e.type === 'societeIS' || e.type === 'foyer'); }; // D123 (P1) : perso (« foyer ») : calendrier et rendez-vous
   const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (avecPhoto(ent) ? { _enCours: true } : undefined), _annees: annees(), _anChoisi: q.get('an') ? an : undefined, _fraicheur: fraiche, _ajOuvert: ajOuvert } : null, an, menu); };
   // D100 : « À jour au … » lu une fois par visite (même réponse pour toutes les entités : relevés et robots sont communs)
   let fraiche = /** @type {any} */ (null), ajOuvert = false;
