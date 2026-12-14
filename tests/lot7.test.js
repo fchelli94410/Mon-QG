@@ -155,7 +155,7 @@ test('ECR5 tenu : 0 idée sur l’accueil ; Idées derrière le lien de Tout voi
   assert.doesNotMatch(a, /Idée|data-vue="idees"|data-vue="reglages"|Réglages/);
   const t = toutVoir({ aujourdhui: AUJ, total: 0, sections: [], ailleurs: {} });
   assert.match(t, /data-vue="idees">[\s\S]*?Idées/); assert.match(t, /data-vue="reglages">[\s\S]*?Réglages/);
-  assert.deepEqual(Object.keys(PAGES7).sort(), ['idees', 'reglages']);
+  assert.deepEqual(Object.keys(PAGES7).sort(), ['idees', 'plus', 'reglages']); // C123 : la page « Plus » du téléphone (onglet visible seulement sur iPhone)
   assert.equal(PAGES7.idees.source, 'idees'); assert.equal(PAGES7.reglages.source, 'reglages');
 });
 

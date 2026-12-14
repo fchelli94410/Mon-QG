@@ -6,12 +6,14 @@
 // relance, Plus attendu, Voir le détail → fiche, public/attente.js). Rien d'écrit en gros. Données : vue « attente » du cœur
 // (api/_coeur/attenteVue.js). Rendu pur (tests sans navigateur) ; les échanges passent par les outils de jour.js.
 import { esc, ic, chiffre, alertesDe, luLeTexte } from './accueil.js?v=15';
-import { lienner } from './carte.js?v=6';
+import { lienner } from './carte.js?v=7';
 import { ouvrirAttente, envoiDiffere, quandRelatif, jjmm, preparerRelance } from './attente.js?v=4';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 /** C122 (audit des écrans du 14/12) : sur l'ordinateur (body.pc8), liste à gauche et attente choisie à droite ; le téléphone ne change pas. */
 export const surPc = () => typeof document !== 'undefined' && !!document.body && document.body.classList.contains('pc8');
+/** C123 (J1) : sur l'iPhone (body.tel), les mêmes groupes et le même « Reçu » sur la ligne que l'ordinateur, en une colonne. */
+export const surTel = () => typeof document !== 'undefined' && !!document.body && document.body.classList.contains('tel');
 /** C122 (A4) : l'état de la relance, en mots, sur sa propre ligne (ordinateur). */
 const etatRelance = (a) => (a.relance_prete ? 'Relance prête dans Outlook' : a.due ? 'Relance à faire aujourd’hui' : a.prochaine ? `Relance le ${jjmm(a.prochaine)}` : '');
 
@@ -73,7 +75,7 @@ export function carteAttenteHTML(a, auj) {
  * Écran 08 « J'attends ».
  * @param {any} d vue « attente » du cœur @param {{ luLe?: string | null }} [o]
  */
-export function pageAttends(d, { luLe = null, pc = surPc() } = {}) {
+export function pageAttends(d, { luLe = null, pc = surPc(), tel = !pc && surTel() } = {}) {
   d = d || {};
   const l = Array.isArray(d.attentes) ? d.attentes : null;
   const alertes = alertesDe(d);
@@ -88,11 +90,11 @@ export function pageAttends(d, { luLe = null, pc = surPc() } = {}) {
   const pied = '<div class="tirer" aria-hidden="true"><span class="roue"></span></div><div class="annonce" role="status" aria-live="polite"></div></div>';
   if (!l) return tete + '<div class="carte"><p class="pas-lu">Je n’arrive pas à lire tes attentes pour l’instant.</p></div>' + pied;
   if (!l.length) return tete + `<div class="carte vide"><div class="tout-fait">${ic('boite')}<b>Tu n’attends rien</b><p>Mon QG note seul ce que tu attends quand tu envoies un mail.</p></div></div>` + pied;
-  if (pc) { // C122 (A1, A2) : « À relancer aujourd'hui » d'abord, puis « On attend » ; le détail à droite
+  if (pc || tel) { // C122 (A1, A2), C123 (J1) : « À relancer aujourd'hui » d'abord, puis « On attend » ; le détail à droite
     const dues = l.filter((a) => a.due || a.relance_prete), autres = l.filter((a) => !(a.due || a.relance_prete));
     const groupe = (titre, x) => (x.length ? `<div class="section petite"><h2>${titre} <span class="n">${x.length}</span></h2></div><div class="carte"><ul class="attends-liste" aria-label="${esc(titre)}">${x.map((a) => ligneAttenteHTML(a, true)).join('')}</ul></div>` : '');
     return tete + groupe('À relancer aujourd’hui', dues) + groupe('On attend, la plus ancienne en haut', autres)
-      + '<p class="note-bas">Mon QG cherche la réponse partout et prépare seul la relance après 5 jours ouvrés. Rien ne part sans toi.</p><aside class="h8-cote" aria-label="Détail de l’attente"></aside>' + pied;
+      + '<p class="note-bas">Mon QG cherche la réponse partout et prépare seul la relance après 5 jours ouvrés. Rien ne part sans toi.</p>' + (pc ? '<aside class="h8-cote" aria-label="Détail de l’attente"></aside>' : '<p class="tel-actualiser"><button class="lien-b" data-actualiser-bas>Actualiser</button></p>') + pied; // C123 (B2) : Actualiser en lien texte
   }
   return tete + '<div class="section petite"><h2>La plus ancienne en haut</h2></div>'
     + `<div class="carte"><ul class="attends-liste" aria-label="J’attends">${l.map((a) => ligneAttenteHTML(a)).join('')}</ul></div>`
@@ -145,6 +147,7 @@ export function brancherAttends(racine, o) {
     menu.querySelector('[data-actualiser]').onclick = () => { fermerMenu(); o.charger(); };
   }
   racine.addEventListener('click', (e) => {
+    if (e.target.closest('[data-actualiser-bas]')) { o.charger(); return; }
     const rc = e.target.closest('[data-recu]'); // C122 (A3) : « Reçu » depuis la ligne
     if (rc) { e.preventDefault(); const li = rc.closest('.attente4'); if (!li.classList.contains('partie') && !li.dataset.envoi) { envoiDiffere(o, { li, corps: { action: 'relance_reponse', id: li.dataset.id }, dit: 'Reçu : attente fermée.' }); aDroite(racine, premiere(racine, li.dataset.id), o); } return; }
     const b = e.target.closest('.pli [data-p]');

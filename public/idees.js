@@ -50,6 +50,8 @@ export function age(cree, auj) {
 
 /** C122 (audit des écrans du 14/12) : sur l'ordinateur (body.pc8), liste à gauche, idée choisie à droite ; le téléphone ne change pas. */
 const surPc = () => typeof document !== 'undefined' && !!document.body && document.body.classList.contains('pc8');
+/** C123 (I1) : sur l'iPhone (body.tel), chaque idée s'ouvre aussi (en grand, par-dessus la liste) et « + Noter une idée » est en bas. */
+const surTel = () => typeof document !== 'undefined' && !!document.body && document.body.classList.contains('tel');
 // C122 (I1) : sur l'ordinateur, chaque idée s'ouvre (clic ou clavier) : sa carte de revue à droite
 const ligneIdee = (i, auj, pc = false) => `<li class="id7"${pc ? ` data-idee-id="${esc(i.id)}" role="button" tabindex="0"` : ''}>`
   + `<span class="id7-t">${esc(i.titre)}</span><span class="id7-s">${esc([i.genre === 'Idée business' ? 'Idée business' : '', age(i.cree, auj)].filter(Boolean).join(' · '))}</span></li>`;
@@ -60,7 +62,7 @@ const invitation = (n) => `<div class="carte id7-propose" data-id7-propose><p cl
  * Page « Idées » : l'invitation du mois (si la revue est due), le lien « Revoir mes idées », puis la liste.
  * @param {{ aujourdhui?: string, idees?: any[] | null, erreur?: string }} d vue « idees » du cœur @param {any} [stockage]
  */
-export function pageIdees(d, stockage = globalThis.localStorage, pc = surPc()) {
+export function pageIdees(d, stockage = globalThis.localStorage, pc = surPc(), tel = !pc && surTel()) {
   d = d || {};
   const auj = d.aujourdhui || '';
   const liste = Array.isArray(d.idees) ? ordreRevue(d.idees) : null;
@@ -69,8 +71,8 @@ export function pageIdees(d, stockage = globalThis.localStorage, pc = surPc()) {
   const corps = liste === null
     ? `<div style="height:14px"></div><div class="carte"><p class="pas-lu">${esc(d.erreur ? `Je n’arrive pas à lire tes idées pour l’instant (${d.erreur}).` : 'Je n’arrive pas à lire tes idées pour l’instant.')}</p></div>`
     : liste.length ? (due ? invitation(liste.length) : `<button class="btn-large id7-lien" data-id7-commencer>${ic('idee')}Revoir mes idées une par une</button>`)
-      + `<div class="section petite"><h2>Toutes tes idées</h2></div><div class="carte"><ul class="id7-liste" aria-label="Idées">${liste.map((i) => ligneIdee(i, auj, pc)).join('')}</ul></div>`
-      + (pc ? NOTER : '')
+      + `<div class="section petite"><h2>Toutes tes idées</h2></div><div class="carte"><ul class="id7-liste" aria-label="Idées">${liste.map((i) => ligneIdee(i, auj, pc || tel)).join('')}</ul></div>`
+      + (pc || tel ? NOTER : '')
       : `<div style="height:14px"></div><div class="carte"><div class="tout-fait p6-vide">${ic('idee')}<b>Aucune idée notée</b><p>Dis « idée » quand tu ajoutes une chose : elle arrive ici, et on la revoit une fois par mois.</p></div></div>`;
   return `<div class="a4 p6 p7 idees7" data-aujourdhui="${esc(auj)}">${tete6()}`
     + `<h1 class="titre"><span>Idées</span><span class="compteur" data-compteur aria-label="${esc(n == null ? 'nombre inconnu' : `${n} ${pluriel(n, 'idée')}`)}">${esc(chiffre(n))}</span></h1>`
@@ -149,7 +151,8 @@ export function brancherIdees(racine, o, d) {
   const ou = cote || racine;
   const idees = (d && Array.isArray(d.idees)) ? d.idees : [];
   const une = (li) => { // C122 (I1) : une idée choisie dans la liste, sa carte à droite
-    const i = li && idees.find((x) => x && x.id === li.dataset.ideeId); if (!i || !cote) return;
+    const i = li && idees.find((x) => x && x.id === li.dataset.ideeId); if (!i) return;
+    if (!cote) { commencerRevue(racine, [i], o, { seule: true, sansCompte: true }); const z = racine.querySelector('.id7-zone'); z.insertAdjacentHTML('afterbegin', '<button class="ft-retour" data-id7-liste>‹ Idées</button>'); z.querySelector('.ft-retour').onclick = () => o.charger('idees'); window.scrollTo(0, 0); return; } // C123 (I1) : iPhone
     racine.querySelectorAll('[data-idee-id]').forEach((x) => x.classList.toggle('choisie', x === li));
     commencerRevue(cote, [i], o, { seule: true, sansCompte: true });
   };

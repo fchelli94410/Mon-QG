@@ -11,8 +11,8 @@
 // Rendu pur pour les tests (pageDossiers4, pageDossier, sousLigneDossier) ; les échanges passent par les outils de jour.js.
 import { esc, ic, chiffre, ligneTache, alertesDe, luLeTexte, brancherAccueil, cocher, decocher, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=15';
 import { brancherBordFiche, transition } from './bord.js?v=1'; // ECR20 point 5 (C80)
-import { basculerCarte, agirCarte, fermerCarte } from './carte.js?v=6';
-import { ouvrirFiche } from './fiche.js?v=7';
+import { basculerCarte, agirCarte, fermerCarte } from './carte.js?v=7';
+import { ouvrirFiche } from './fiche.js?v=8';
 import { motFin } from './jour-plus.js?v=4';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
@@ -47,10 +47,12 @@ export function sousLigneDossier(p) {
 
 /** C122 (audit des écrans du 14/12) : sur l'ordinateur (body.pc8), liste à gauche et dossier ouvert à droite ; le téléphone ne change pas. */
 const surPc = () => typeof document !== 'undefined' && !!document.body && document.body.classList.contains('pc8');
+/** C123 (D1) : sur l'iPhone (body.tel), le retard de l'étape suivante sur la ligne, l'aperçu des groupes repliés, « depuis 6 jours ». */
+const surTel = () => typeof document !== 'undefined' && !!document.body && document.body.classList.contains('tel');
 const enRetard = (p) => (p && p.genre === 'tache' && p.retard > 0 ? ` · en retard de ${p.retard} ${pluriel(p.retard, 'jour')}` : '');
 // C122 (D3, D5) : sur l'ordinateur, le retard de l'étape suivante se lit sur la ligne, et « Fait » la coche sans ouvrir le dossier
-const ligneDossier = (p, pc = false) => `<li class="dossier4" data-dossier="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(`${p.titre}. ${sousLigneDossier(p.prochaine)}${pc ? enRetard(p.prochaine) : ''}`)}">`
-  + `${miniAnneau(p.barre)}<span class="d-corps"><span class="t">${esc(p.titre)}</span><span class="s">${esc(sousLigneDossier(p.prochaine))}${pc && enRetard(p.prochaine) ? `<span class="h8-retard">${esc(enRetard(p.prochaine))}</span>` : ''}</span></span>`
+const ligneDossier = (p, pc = false, tel = false) => `<li class="dossier4" data-dossier="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(`${p.titre}. ${sousLigneDossier(p.prochaine)}${pc || tel ? enRetard(p.prochaine) : ''}`)}">`
+  + `${miniAnneau(p.barre)}<span class="d-corps"><span class="t">${esc(p.titre)}</span><span class="s">${esc(sousLigneDossier(p.prochaine))}${(pc || tel) && enRetard(p.prochaine) ? `<span class="h8-retard">${esc(enRetard(p.prochaine))}</span>` : ''}</span></span>`
   + `${pc && p.prochaine && p.prochaine.genre === 'tache' && p.prochaine.id ? `<button class="h8-fait-etape" data-fait-etape="${esc(p.prochaine.id)}" aria-label="${esc(`Fait : ${p.prochaine.titre}`)}">${ic('ok')}<span>Fait</span></button>` : ''}${ic('chevD', 'chev')}</li>`;
 
 const nav = (menu) => `<div class="nav"><button class="rond-b retour4" data-retour aria-label="Retour à Aujourd’hui">${ic('chevG')}</button><button class="rond-b ouvrir-menu" aria-label="Plus d’options" aria-expanded="false" aria-haspopup="menu">${ic('points')}</button>`
@@ -62,12 +64,12 @@ const pied = () => `<button class="plus" data-ajouter aria-label="Ajouter">${ic(
  * É5 : la page Dossiers (vue « dossiers4 » du cœur).
  * @param {any} d @param {{ luLe?: string | null }} [o]
  */
-export function pageDossiers4(d, { luLe = null, pc = surPc() } = {}) {
+export function pageDossiers4(d, { luLe = null, pc = surPc(), tel = !pc && surTel() } = {}) {
   d = d || {};
   const g = d.groupes;
   const n = g ? (g.en_cours || []).length : null;
   const tete = `<div class="a4 dos4-page${luLe ? ' vue-gardee' : ''}" data-aujourdhui="${esc(d.aujourdhui || '')}" data-fait="" data-total="0">${nav()}${horsLigne(luLe)}`
-    + `<h1 class="titre"><span>Dossiers</span><span class="compteur mot" aria-label="${esc(`${chiffre(n)} en cours`)}">${esc(`${chiffre(n)} en cours`)}</span></h1>`
+    + `<h1 class="titre"><span>Dossiers</span>${tel ? '' : `<span class="compteur mot" aria-label="${esc(`${chiffre(n)} en cours`)}">${esc(`${chiffre(n)} en cours`)}</span>`}</h1>`
     + (alertesDe(d).length && g ? `<button class="ligne-bleue" data-alertes>${ic('alerte')}<span>À savoir (${alertesDe(d).length})</span></button>` : '');
   if (!g) {
     return tete + `<div class="etat" role="alert"><span class="rond-etat">${ic('alerte')}</span><h2>${esc(d.erreur || 'Je n’arrive pas à lire tes dossiers.')}</h2>`
@@ -80,9 +82,9 @@ export function pageDossiers4(d, { luLe = null, pc = surPc() } = {}) {
     if (!l.length && cle !== 'en_cours') return '';
     const ouvert = cle === 'en_cours';
     return `<button class="sec-pli" data-pli="${cle}" aria-expanded="${ouvert}" aria-controls="g-${cle}"><span class="nom">${esc(titre)}</span><span class="n">${l.length}</span>${ic('chevD', 'chev')}</button>`
-      + `<div class="carte dos4-liste" id="g-${cle}"${ouvert ? '' : ' hidden'}>${l.length ? `<ul class="liste-dos" aria-label="${esc(titre)}">${l.map((x) => ligneDossier(x, pc)).join('')}</ul>` : '<p class="pas-lu">Rien à toi pour l’instant.</p>'}</div>`
-      + (pc && !ouvert && l.length ? `<p class="h8-apercu">${esc(l[0].titre)}${l.length > 1 ? ` et ${l.length - 1} autre${l.length > 2 ? 's' : ''}` : ''}</p>` : ''); // C122 (D4) : un aperçu sous le groupe replié
-  }).join('') + pied() + '</div>';
+      + `<div class="carte dos4-liste" id="g-${cle}"${ouvert ? '' : ' hidden'}>${l.length ? `<ul class="liste-dos" aria-label="${esc(titre)}">${l.map((x) => ligneDossier(x, pc, tel)).join('')}</ul>` : '<p class="pas-lu">Rien à toi pour l’instant.</p>'}</div>`
+      + ((pc || tel) && !ouvert && l.length ? `<p class="h8-apercu">${esc(l[0].titre)}${l.length > 1 ? ` et ${l.length - 1} autre${l.length > 2 ? 's' : ''}` : ''}</p>` : ''); // C122 (D4) : un aperçu sous le groupe replié
+  }).join('') + (tel ? '<p class="tel-actualiser"><button class="lien-b" data-actualiser-page>Actualiser</button></p>' : '') + pied() + '</div>'; // C123 (B2) : Actualiser en lien texte
 }
 
 /** Chargement : la forme de la page en gris pâle, sans aucun chiffre. */
@@ -96,20 +98,20 @@ export function squeletteDossiers() {
 // ---------- la fiche d'un dossier ----------
 const attenteLigne = (a) => `<li class="ligne attente4" data-id="${esc(a.id)}" data-genre="${esc(a.genre || 'relance')}" role="button" tabindex="0">`
   + `<span class="avatar" aria-hidden="true">${esc(a.initiales || '?')}</span><span class="d-corps"><span class="t">${esc(a.qui || 'Une réponse')}</span>${a.objet ? `<span class="s">${esc(a.objet)}</span>` : ''}</span>`
-  + `${a.jours != null ? `<span class="jours" aria-label="${esc(`depuis ${a.jours} ${pluriel(a.jours, 'jour')}`)}">${surPc() ? `depuis ${a.jours} ${pluriel(a.jours, 'jour')}` : `${a.jours} j`}</span>` : ''}</li>`;
+  + `${a.jours != null ? `<span class="jours" aria-label="${esc(`depuis ${a.jours} ${pluriel(a.jours, 'jour')}`)}">${surPc() || surTel() ? `depuis ${a.jours} ${pluriel(a.jours, 'jour')}` : `${a.jours} j`}</span>` : ''}</li>`;
 const titreSection = (titre, n) => `<div class="section petite sec-dos"><h2>${esc(titre)}</h2>${n == null ? '' : `<span class="n">${n}</span>`}</div>`;
 
 /**
  * La fiche d'un dossier (vue « dossier » du cœur). @param {any} f @param {{ charge?: boolean, horsligne?: boolean }} [o]
  */
 export function pageDossier(f, { charge = false, horsligne = false } = {}) {
-  const fermer = `<button class="rond-b" data-fermer aria-label="Retour">${ic('chevG')}</button>`;
+  const fermer = surTel() ? '<button class="ft-retour" data-fermer>‹ Dossiers</button>' : `<button class="rond-b" data-fermer aria-label="Retour">${ic('chevG')}</button>`; // C123 (B2) : le retour porte le nom de la page d'avant
   if (!f && charge) return `<div class="nav">${fermer}</div><h1 class="tache-titre" id="dossier-titre" tabindex="-1" aria-busy="true"><span class="sq" style="width:220px;height:30px"></span></h1>`;
   if (!f || f.introuvable) {
     return `<div class="nav">${fermer}</div><div class="etat" role="alert"><span class="rond-etat">${ic('alerte')}</span><h2 id="dossier-titre" tabindex="-1">${esc((f && f.message) || 'Ce dossier n’existe plus')}</h2><button class="btn-plein reessayer" data-fermer>${ic('chevG')}Retour</button></div>`;
   }
   const lignes = Array.isArray(f.lignes) ? f.lignes : [], attentes = Array.isArray(f.attentes) ? f.attentes : [], faites = Array.isArray(f.faites) ? f.faites : [];
-  const p = f.prochaine;
+  const p = f.prochaine, ensuiteDedans = surTel() && p && p.genre === 'tache' && lignes[0] && lignes[0].id === p.id; // C123 (D1) : la 1re ligne de « À faire » porte « Ensuite »
   return '<div class="bord-retour" aria-hidden="true"></div>'
     + `<div class="nav">${fermer}<button class="rond-b ouvrir-menu" aria-label="Plus d’options" aria-expanded="false" aria-haspopup="menu">${ic('points')}</button><div class="menu" role="menu"><button role="menuitem" data-actualiser>${ic('actualiser')}Actualiser</button></div></div>`
     + `<div class="fiche-tete dos-tete">${miniAnneau(f.barre)}<h1 class="tache-titre" id="dossier-titre" tabindex="-1">${esc(f.titre || 'Sans titre')}</h1></div>`
@@ -117,9 +119,9 @@ export function pageDossier(f, { charge = false, horsligne = false } = {}) {
     + (f.objectif ? `<p class="d-objectif"><span>Fini quand</span>${esc(f.objectif)}</p>`
       : f.fini ? '' : `<form class="d-objectif-f" hidden><input class="d-champ" name="obj" maxlength="200" aria-label="Fini quand…" placeholder="Fini quand…"><button class="btn-texte" type="submit">OK</button></form><button class="btn-texte d-ecrire" data-ecrire-obj${horsligne ? ' disabled' : ''}>Écrire l’objectif de fin</button>`)
     + (f.note ? `<p class="note">${esc(f.note)}</p>` : '')
-    + (p ? `<div class="groupe"><div class="g-ligne haute">${pastille2('suite')}<span class="nom"><small>Ensuite</small>${esc(p.genre === 'tache' ? p.titre : sousLigneDossier(p))}</span></div></div>` : '')
+    + (p && !ensuiteDedans ? `<div class="groupe"><div class="g-ligne haute">${pastille2('suite')}<span class="nom"><small>Ensuite</small>${esc(p.genre === 'tache' ? p.titre : sousLigneDossier(p))}</span></div></div>` : '')
     + titreSection('À faire', lignes.length)
-    + (lignes.length ? `<div class="carte taches-tout"><ul class="liste afaire-liste" aria-label="À faire dans ce dossier">${lignes.map((l) => ligneTache(l)).join('')}</ul></div>`
+    + (lignes.length ? `<div class="carte taches-tout"><ul class="liste afaire-liste${ensuiteDedans ? ' avec-ensuite' : ''}" aria-label="À faire dans ce dossier">${lignes.map((l) => ligneTache(l)).join('')}</ul></div>`
       : `<div class="carte"><p class="pas-lu">${f.fini ? 'Rien à faire : le dossier est fini.' : 'Rien à faire pour l’instant.'}</p></div>`)
     + '<ul class="faites-liste" hidden aria-hidden="true"></ul>'
     + (attentes.length ? titreSection('J’attends', attentes.length) + `<div class="carte"><ul class="liste-att" aria-label="J’attends">${attentes.map(attenteLigne).join('')}</ul></div>` : '')
