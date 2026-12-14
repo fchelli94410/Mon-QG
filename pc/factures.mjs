@@ -353,7 +353,12 @@ async function connecterSeul(page, s, fin) {
     }
     if (b) return { resultat: b, mode };
     // resté sur la page de connexion (adresse de connexion ET champ mot de passe visible) : mot de passe refusé, plus d'essai jusqu'au nouveau rangement
-    if (s.deconnecte.test(page.url()) && (await visiblePremier(page, s.selecteurs.motDePasse))) return { resultat: 'refuse', mode };
+    if (s.deconnecte.test(page.url()) && (await visiblePremier(page, s.selecteurs.motDePasse))) {
+      // 14/12 : preuve du refus gardée sur le PC (capture : le champ mot de passe est masqué) et message du site dans le journal
+      await page.screenshot({ path: path.join(INDEX, `refus-${s.id}.png`) }).catch(() => {});
+      const msg = (await texteDe(page)).split('\n').map((l) => l.trim()).filter((l) => /incorrect|invalid|erron|wrong|refus|bloqu|locked|essayez|try again/i.test(l)).slice(0, 3).join(' | ');
+      return { resultat: 'refuse', mode: `${mode}${msg ? ` ; message du site : ${masquer(msg).slice(0, 200)}` : ' ; aucun message d’erreur affiché'} (capture ${path.join(INDEX, `refus-${s.id}.png`)})` };
+    }
     return { resultat: 'seul', mode, identifiant };
   } finally { acces = null; }
 }
