@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 test('D117 (B-2) : erreur d’écritures connue dite en mots courts, sinon rien de déduit', () => {
   assert.equal(motsErreur('opération 3 : date hors exercice 2026'), 'une opération datée d’une autre année');
   assert.equal(motsErreur('à-nouveaux 2026 déséquilibrés : 1 € au débit'), 'ouverture de l’année déséquilibrée');
-  assert.equal(motsErreur('compte 999 : solde illisible'), 'une ligne illisible');
+  assert.equal(motsErreur('ligne 12 : montant illisible'), 'une ligne illisible');
+  assert.equal(motsErreur('FEC absent ou illisible'), null, 'relecture F7 : pas une ligne');
   assert.equal(motsErreur('quelque chose d’inconnu'), null);
   assert.equal(motsErreur(undefined), null);
 });

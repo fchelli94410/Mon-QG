@@ -20,7 +20,7 @@ test('D115 (B2, B4) : année en cours : étapes 6 à 8 « plus tard », boutons 
   const h = V.comptable.parcoursSociete({ an: ENCOURS, etapes, documents: { cabinet: [] } }, ui, ENCOURS, { id: 'fci' });
   assert.equal((h.match(/>plus tard</g) || []).length, 3);
   assert.match(h, /<button type="button" class="pill bc-bt" disabled style="[^"]*dashed[^"]*">Voir la liasse<\/button>/, 'D116 (B-2) : grisé mais lisible');
-  assert.match(h, /Ajouter les déclarations de TVA envoyées/); assert.match(h, new RegExp(`Voir le bilan ${CLOSE}`)); assert.match(h, /Voir dans l’Agenda/);
+  assert.match(h, /Ajouter les déclarations de TVA</); assert.match(h, new RegExp(`Voir le bilan ${CLOSE}`)); assert.match(h, /Voir dans l’Agenda/);
   assert.equal((h.match(/<summary>Sources<\/summary>/g) || []).length, 1, 'un seul « Sources »');
   assert.ok(h.lastIndexOf('Documents de l’année') < h.indexOf('<summary>Sources</summary>'), 'Sources en bas de page');
   assert.doesNotMatch(h, /Pièces du cabinet : après la clôture de l’année\.<\/div>/, 'B7 : plus de carte vide');

@@ -103,7 +103,7 @@ function etapesSocieteClose(an, cfg, { auj, rapprochementTVA = null }) {
   else if (RT && RT.etat === 'non_assujettie_a_confirmer') out.push(etapeSoc('tva', ETATS.aVerifier, 'Pas soumise à la TVA : à confirmer.', `${srcGL} : aucun compte de TVA mouvementé ; ${ptsT(RT)}`));
   else if (RT && RT.etat === 'egal') out.push(etapeSoc('tva', ETATS.fait, 'Déclarations de TVA égales aux comptes.', `${srcGL} : comptes 445 en ordre ; déclarations de TVA ${an} chargées dans Mon QG, égales aux comptes`));
   else if (RT && RT.etat !== 'inconnu') out.push(etapeSoc('tva', ETATS.aVerifier, 'Écart entre déclarations et comptes de TVA.', `${srcGL} ; ${ptsT(RT)}`));
-  else out.push(etapeSoc('tva', ETATS.aVerifier, `Déclarations de TVA ${an} envoyées à ajouter dans l’appli.`, 'comptes 445 du grand livre en ordre ; à fournir : les déclarations de TVA de l’année'));
+  else out.push(etapeSoc('tva', ETATS.aVerifier, `Copies des déclarations de TVA ${an} à ajouter (à vérifier).`, 'comptes 445 du grand livre en ordre ; à fournir : les déclarations de TVA de l’année'));
   const F = liasseLue && liasseLue.fiscal, rf = F ? centimes(F.resultat) : null, imp = F ? centimes(F.impot) : null;
   if (rf === null) out.push(etapeSoc('is', ETATS.aVerifier, 'Résultat fiscal de la liasse pas lu.', srcLiasse));
   else out.push(etapeSoc('is', ETATS.fait, `${imp === 0 ? 'Aucun impôt : résultat' : 'Résultat'} fiscal ${rf < 0 ? '−' : ''}${euros(Math.abs(rf))}.`, `${srcLiasse} : résultat fiscal (2033-B)${imp === null ? '' : `, impôt ${euros(imp)}`}`));
@@ -190,7 +190,7 @@ export function etapesBilanSociete({ an, auj, cfg, decl = null, declErreur = nul
     else if (R.etat === 'non_assujettie_a_confirmer') out.push(etapeSoc('tva', ETATS.aVerifier, 'Pas soumise à la TVA : à confirmer.', src));
     else if (T.ok === false) out.push(etapeSoc('tva', ETATS.aVerifier, 'Comptes de TVA à vérifier.', src));
     else if (R.etat === 'egal') out.push(etapeSoc('tva', enCours ? ETATS.enCours : ETATS.fait, 'Déclarations de TVA égales aux comptes.', src));
-    else if (R.etat === 'inconnu') out.push(etapeSoc('tva', ETATS.aVerifier, 'Déclarations de TVA envoyées à ajouter dans l’appli.', src)); // D115 (F5, I5) ; D117 (B-1) : « ajouter » une copie, pas « déposer » aux impôts
+    else if (R.etat === 'inconnu') out.push(etapeSoc('tva', ETATS.aVerifier, 'Copies des déclarations de TVA à ajouter (à vérifier).', src)); // D115 (F5, I5) ; D117 (B-1) : « ajouter » une copie, pas « déposer » aux impôts
     else out.push(etapeSoc('tva', ETATS.aVerifier, 'Écart entre déclarations et comptes de TVA.', src));
   }
   // 5. IS : déficits des années d'avant suivis (S3) ; impôt calculé par la liasse après le 31/12
@@ -292,6 +292,6 @@ export function motsErreur(e) {
   if (/déséquilibrés/.test(t)) return 'ouverture de l’année déséquilibrée';
   if (/aucune case prévue/.test(t)) return 'un compte sans case dans la déclaration';
   if (/^affectation/.test(t)) return 'affectation du résultat trop forte';
-  if (/illisible/.test(t)) return 'une ligne illisible';
+  if (/ligne \d+.*illisible/.test(t)) return 'une ligne illisible'; // relecture F7 : « FEC absent ou illisible » n'est pas une ligne
   return null;
 }

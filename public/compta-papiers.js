@@ -29,7 +29,7 @@
   };
   // Liste des périodes d'un même document : « 10 mois, janv. à oct. » si mois consécutifs, sinon énumérées.
   const periodes = (l, ui) => {
-    if (l.length === 1) return l[0].libelle || libPeriode(l[0], ui);
+    if (l.length === 1) return l[0].libelle ? enLettres(l[0].libelle) : libPeriode(l[0], ui); // relecture F7 : « T4 » en lettres aussi
     const mois = l.map((m) => String(m.periode || '')).filter((p) => /^\d{4}-\d{2}$/.test(p)).sort();
     if (mois.length === l.length) {
       const idx = mois.map((p) => Number(p.slice(0, 4)) * 12 + Number(p.slice(5, 7)));
