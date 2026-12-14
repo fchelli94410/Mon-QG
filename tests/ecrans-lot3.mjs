@@ -182,6 +182,7 @@ try {
   {
     // E-E1 accueil : l'échéance de demain → carte → « Voir le détail » → fiche échéance ; Continuer → Appeler ; E-E2 C'est réglé
     nouveauMonde(); const { cx, pg, err } = await ouvrir();
+    await pg.waitForSelector('.a4 .tache[data-id="e1"]', { timeout: 5000 }).catch(() => {});
     const la = await pg.evaluate(() => !!document.querySelector('.a4 .tache[data-id="e1"]'));
     verifier(la, 'E-E1 l’échéance de demain est dans la journée (GAR3)');
     await pg.click('.a4 .tache[data-id="e1"] .corps'); await pg.waitForTimeout(300);
