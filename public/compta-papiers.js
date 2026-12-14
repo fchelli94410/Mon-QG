@@ -440,14 +440,14 @@
   }
 
   /** D133 (P11, P21) : de quelle année de revenus et de quand est le papier, LU dans le nom de son fichier (« revenus AAAA », date
-   * AAAA-MM-JJ en tête du nom, convention de rangement) ; dit seulement si tous les fichiers du type le disent pareil, sinon rien. */
+   * AAAA-MM-JJ en tête du nom = date du fichier rangé, pas forcément celle du papier) ; dit seulement si tous les fichiers du type le disent pareil, sinon rien. */
   function quelPapier(noms, n) {
     const N = (Array.isArray(noms) ? noms : []).map(String).filter(Boolean);
     if (!N.length || N.length !== n) return '';
     const un = (f) => { const v = [...new Set(N.map(f))]; return v.length === 1 && v[0] ? v[0] : ''; };
     const rev = un((x) => (/revenus\D{0,12}(20\d\d)/i.exec(x) || [])[1] || '');
     const dt = un((x) => (/^(\d{4})-(\d{2})-(\d{2})\b/.exec(x) || []).slice(1).reverse().join('/'));
-    return [rev ? `revenus ${rev}` : '', dt ? `papier du ${dt}` : ''].filter(Boolean).join(' · ');
+    return [rev ? `revenus ${rev}` : '', dt ? `fichier du ${dt}` : ''].filter(Boolean).join(' · ');
   }
   racine.ComptaVues.quelPapier = quelPapier;
 

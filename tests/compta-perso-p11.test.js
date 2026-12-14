@@ -29,7 +29,8 @@ test('P11-2 (C2, C3) : « Relire N papiers d’impôts » : un seul texte, le m�
   const IL = [{ an: 2022, raison: 'jamais lu' }, { an: 2025, raison: 'chiffres non vérifiés : à relire avec l’empreinte de la pièce (reste : Acomptes, Montant de votre avance)' }];
   const t = V.impotsTache(IL, ui);
   assert.equal(t.titre, 'Relire 2 papiers d’impôts');
-  assert.equal(t.sous, 'revenus 2022 et 2025 · chiffres à comparer avec le papier (2025 : acomptes, montant de votre avance)');
+  assert.equal(t.sous, '2022 jamais lu · 2025 chiffres à comparer (2025 : acomptes, montant de votre avance)', 'raisons mêlées : chaque raison avec ses années');
+  assert.equal(V.impotsTache([{ an: 2025, raison: 'chiffres non vérifiés (reste : CSG déductible, Montant (net))' }], ui).sous, 'revenus 2025 · chiffres à comparer avec le papier (2025 : CSG déductible, montant (net))', 'sigle gardé ; reste lu jusqu’à la dernière parenthèse');
   assert.equal(V.impotsTache([{ an: 2021, raison: 'jamais lu' }], ui).sous, 'revenus 2021 · jamais lus');
   assert.equal(V.impotsTache([], ui), null);
   const d = ouvert({ documents_impot_a_lire: IL });
@@ -48,7 +49,7 @@ test('P11-3 (C2) : Bilan de l’année close : « Avis d’impôt lu · impôt r
 
 test('P11-4 (P21) : papiers reçus : « revenus AAAA » et date lus dans le nom du fichier, seulement s’ils sont sûrs', () => {
   const { V } = charger();
-  assert.equal(V.quelPapier(['2026-05-20 - Declaration revenus 2025.pdf'], 1), 'revenus 2025 · papier du 20/05/2026');
+  assert.equal(V.quelPapier(['2026-05-20 - Declaration revenus 2025.pdf'], 1), 'revenus 2025 · fichier du 20/05/2026');
   assert.equal(V.quelPapier(['Avis.pdf'], 1), '');
   assert.equal(V.quelPapier(['revenus 2024.pdf', 'revenus 2025.pdf'], 2), '', 'deux années différentes : rien');
   assert.equal(V.quelPapier([], 1), '');
@@ -64,13 +65,13 @@ test('P11-5 (R11, R12) : mêmes noms de lignes les deux années ; nom simple des
   assert.deepEqual(R.lignes[0], { libelle: 'Revenus de gérant', precision: 'case 1GB', montant: 10 });
 });
 
-test('P11-6 (G8) : tâche de l’Agenda : étiquette et bouton sur une même ligne', () => {
+test('P11-6 (G8) : tâche de l’Agenda : étiquette « qui » et bouton sur une même ligne (rendu réel)', () => {
   const { V, ui } = charger();
-  const d = ouvert({ _photo: { type: 'foyer', an: 2026, close: false, comptable: { type: 'foyer', an: 2026, etapes: [{ id: 'revenus', titre: 'Revenus', etat: 'plus tard', detail: 'après', source: 's' }] }, rdv: [], calendrier: [] } });
-  const src = require('node:fs').readFileSync(new URL('../public/compta-comptable.js', import.meta.url), 'utf8');
-  const ag = require('node:fs').readFileSync(new URL('../public/compta-agenda.js', import.meta.url), 'utf8');
-  assert.match(ag, /<div class="ag2-r3">\$\{qui\}\$\{acts \? `<div class="ag2-acts">/);
-  assert.ok(V && ui && d);
+  const quiFait = { libelles: { toi: 'toi', avecToi: 'avec toi', appli: 'l’appli', aVerifier: 'à voir' }, taches: {} };
+  const d = ouvert({ documents_impot_a_lire: [{ an: 2022, raison: 'jamais lu' }], _photo: { type: 'foyer', an: 2026, close: false, rdv: [], calendrier: [], quiFait } });
+  const h = V.agenda(ENT, d, ui);
+  const it = (h.match(/<div class="ag2-it[^"]*" data-tache="impots"[\s\S]*?<\/details><\/div><\/div>/) || [''])[0];
+  assert.match(it, /<div class="ag2-r3"><span class="ag2-qui[^"]*" data-qui>[^<]+<\/span><div class="ag2-acts"><span class="pill" data-action="pieces">/);
 });
 
 test('P11-7 : carte d’impôt lu : dépliant « Sources » ; prélèvements sociaux non recopiés : pas de ligne (D127)', () => {

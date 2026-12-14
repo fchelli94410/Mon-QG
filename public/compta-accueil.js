@@ -232,11 +232,21 @@
     const ans = [...new Set(L.map((x) => Number(x.an)).filter((a) => a > 0))].sort((x, y) => x - y);
     const lAns = ans.length > 1 ? `${ans.slice(0, -1).join(', ')} et ${ans[ans.length - 1]}` : String(ans[0] || '');
     const tousJamais = L.every((x) => x.raison === 'jamais lu');
+    const bas = (t) => (/^.[a-zà-ÿ]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t); // sigle (« CSG… ») gardé tel quel
     const restes = new Map();
-    for (const x of L) { const m = /\(reste : ([^()]*)\)\s*$/.exec(String(x.raison || '')); if (m && Number(x.an) > 0) restes.set(Number(x.an), m[1].split(', ').map((t) => t.charAt(0).toLowerCase() + t.slice(1)).join(', ')); }
+    for (const x of L) {
+      const r = String(x.raison || ''), i = r.indexOf('(reste : '), j = r.lastIndexOf(')');
+      if (i >= 0 && j > i && Number(x.an) > 0) restes.set(Number(x.an), r.slice(i + 9, j).trim().split(', ').map(bas).join(', '));
+    }
     const reste = [...restes].sort((a, b) => a[0] - b[0]).map(([a, t]) => `${a} : ${t}`).join(' ; ');
     const titre = `Relire ${pl(L.length, 'papier d’impôts', 'papiers d’impôts')}`;
-    const sous = `${ans.length ? `revenus ${lAns} · ` : ''}${tousJamais ? 'jamais lus' : 'chiffres à comparer avec le papier'}${reste ? ` (${ui.esc(reste)})` : ''}`;
+    // Raisons mêlées : chaque raison avec ses années (« 2022 jamais lu · 2025 chiffres à comparer »)
+    const anDe = (f) => [...new Set(L.filter(f).map((x) => Number(x.an)).filter((a) => a > 0))].sort((x, y) => x - y).join(', ');
+    const aucunJamais = !L.some((x) => x.raison === 'jamais lu');
+    const raisons = tousJamais || aucunJamais
+      ? `${ans.length ? `revenus ${lAns} · ` : ''}${tousJamais ? 'jamais lus' : 'chiffres à comparer avec le papier'}`
+      : [`${anDe((x) => x.raison === 'jamais lu')} jamais lu`, `${anDe((x) => x.raison !== 'jamais lu')} chiffres à comparer`].map((t) => t.trim()).join(' · ');
+    const sous = `${raisons}${reste ? ` (${ui.esc(reste)})` : ''}`;
     return { titre, sous };
   }
   racine.ComptaVues.impotsTache = impotsTache;
