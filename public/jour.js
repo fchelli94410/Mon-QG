@@ -48,6 +48,7 @@ async function api(params = '', corps) {
 
 // DON1 : une donnée manquante se dit en clair (« Mails non lus depuis 10 h ») ; { source, texte } ou texte seul
 const texteManque = (m) => (typeof m === 'string' ? m : (m && (m.texte || m.message || m.titre)) || (m && m.source ? `${m.source} : pas lu` : ''));
+export const triPermis = (/** @type {string} */ h) => h === 'mon-qg.vercel.app'; // C119 : tri seulement depuis l'adresse officielle (un aperçu a pris le verrou de la nuit le 13/12)
 // « Pas de réseau » seulement quand le serveur n'a pas répondu ; une erreur du serveur (500…) se dit comme telle
 export const messageErreur = (e) => (Array.isArray(e.manque) && e.manque.length ? e.manque.map(texteManque).filter(Boolean).join(' · ')
   : e.status ? `Le serveur de Mon QG a un souci (erreur ${e.status}). Ce n’est pas toi : réessaie dans un moment.` : `Pas de réseau : ${e.message}`);
@@ -679,9 +680,8 @@ function demarrer() {
   };
   // M-2 : au retour du réseau, une vue venue de l'appareil est toujours relue ; si la lecture échoue encore, elle reste (M-a)
   window.addEventListener('online', () => envoyerFile().then((n) => { if ((n || etat.cache) && !enSaisie()) charger(etat.vue, { garder: true }); }));
-  // 28/11 : chaque ouverture de l'appli lance aussi le tri des mails (le serveur ignore un appel trop rapproché) :
-  // la boîte se range même si les robots planifiés ne passent pas
-  const trier = () => fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
+  // 28/11 : chaque ouverture lance aussi le tri des mails (le serveur ignore un appel trop rapproché), même sans robots
+  const trier = () => (triPermis(location.hostname) ? fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {}) : null);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { partirEnAttente(); return; } // une échéance réglée pendant les 4 s ne se perd pas
     partis.then(envoyerFile).finally(() => { if (!enSaisie()) charger(etat.vue, { garder: true }); trier(); });

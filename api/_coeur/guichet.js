@@ -154,7 +154,7 @@ export function themeDe(q) {
 
 const AGENDA = new Set(['creer_rdv', 'rdv_ajoute', 'creneau_deplace', 'conflit_agenda']);
 const GARDE_PAS_CLAIRE = new Set(['meme_tache', 'meme_relance', 'creer_rdv']); // « pas claire » garde la chose (pasClaire) : jamais reposée
-const PERIODIQUES = new Set(['decider_relance', 'un_jour', 'etape_dossier', 'creer_rdv', 'rdv_ajoute', 'creneau_deplace', 'conflit_agenda']);
+const PERIODIQUES = new Set(['adresse_relance', 'decider_relance', 'un_jour', 'etape_dossier', 'creer_rdv', 'rdv_ajoute', 'creneau_deplace', 'conflit_agenda']);
 
 // Ce que déclenchent « Oui » et « Non » (E), en une phrase simple, par sorte de question.
 export const EFFETS = {
@@ -174,7 +174,8 @@ export const EFFETS = {
   rdv_ajoute: ['il reste dans l’agenda', 'je l’enlève de l’agenda'],
   creneau_deplace: ['il reste à la nouvelle heure', 'il revient à l’heure d’avant'],
   conflit_agenda: ['tu déplaces toi-même l’un des deux', 'rien ne bouge'],
-  rattacher: ['je la range dans ce dossier', 'elle reste sans dossier']
+  rattacher: ['je la range dans ce dossier', 'elle reste sans dossier'],
+  adresse_relance: ['elle devient une tâche du jour, l’attente est close', 'je te redemande dans 7 jours']
 };
 // Oui / Non seulement (Franck, 04/12) : chaque question à plusieurs boutons devient une question fermée, claire,
 // dont Oui et Non mènent à l'un des choix d'origine (le plus prudent pour Non : rien n'est jeté ni supprimé).
@@ -205,6 +206,10 @@ export function ouiNon(q) {
     case 'etape_dossier':
       return { question: texteEtape(a.titre || titre),
         vrai: { Oui: 'Autre action', Non: 'Rien' }, oui: 'je mets « Choisir la prochaine action » dans ta liste de demain', non: 'rien ne change' };
+    // C119 : attente sans adresse ; une adresse mail donnée à Claude (repondre_question) est notée comme contact
+    case 'adresse_relance':
+      return { question: `Pas d’adresse pour relancer « ${court(a.objet || titre, 40)} ». Tu t’en occupes toi-même ?`,
+        vrai: { Oui: 'Je m’en occupe', Non: 'Plus tard' }, oui: 'elle devient une tâche du jour, l’attente est close', non: 'je te redemande dans 7 jours' };
     case 'rattacher': {
       const d = Object.keys(a.options || {})[0];
       if (!d) break;
@@ -297,7 +302,7 @@ export function guichet(k) {
       if (x && y && sansRapport(x, y)) return { raison: 'rapprochement sans rapport (aucun mot commun)', preuve: `« ${court(x, 45)} » ≠ « ${court(y, 45)} »` };
     }
     // 04/12 (fermeture automatique, api/_fermeture.js) : l'attente visée est déjà fermée → la question n'a plus lieu d'être
-    if (['fermer_relance', 'decider_relance', 'reunir_relances'].includes(type) || (type === 'rattacher' && (q.action || {}).table === 'qg_relances')) {
+    if (['fermer_relance', 'decider_relance', 'reunir_relances', 'adresse_relance'].includes(type) || (type === 'rattacher' && (q.action || {}).table === 'qg_relances')) {
       for (const id of l.relances) {
         const x = await base.un('qg_relances', 'id', id).catch(() => null);
         if (x && x.statut !== 'ouverte') return { raison: 'attente déjà fermée', preuve: court(x.objet, 80) };

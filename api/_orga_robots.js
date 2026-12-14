@@ -92,12 +92,32 @@ export function etatEtape(jobs, etapeNom) {
   }
   return { etat: 'inconnu', quand: null };
 }
+// C119 : le détail dit la dernière RÉUSSITE (ok_le) et la vraie raison d'un raté (raison), jamais la date de l'alerte
 /** État d'un passage noté par le serveur (tri:dernier, tri:nuit). @param {any} v @param {number} maxMs @param {number} maintenant */
 export function etatServeur(v, maxMs, maintenant) {
   if (!v || !v.quand) return { etat: 'inconnu', quand: null };
-  if (v.statut === 'Raté') return { etat: 'rouge', quand: v.quand, detail: 'passage raté' };
-  if (maintenant - Date.parse(v.quand) > maxMs) return { etat: 'rouge', quand: v.quand, detail: `pas passé depuis le ${parisCourt(v.quand)}` };
+  const depuis = v.ok_le ? `pas passé depuis le ${parisCourt(v.ok_le)}` : 'jamais passé';
+  if (v.statut === 'Raté') return { etat: 'rouge', quand: v.quand, detail: `${depuis} : ${v.raison || 'passage raté'}` };
+  if (maintenant - Date.parse(v.ok_le || v.quand) > maxMs) return { etat: 'rouge', quand: v.quand, detail: `pas passé depuis le ${parisCourt(v.ok_le || v.quand)}` };
   return { etat: 'ok', quand: v.quand };
+}
+
+/** C119 : temps que le rangement de nuit attend le verrou du tri (un tri du jour le tient 65 s au plus) avant d'abandonner. */
+export const ATTENTE_VERROU_NUIT_MS = 90e3;
+export const RAISON_VERROU = 'un autre tri tenait le verrou plus de 90 s';
+/**
+ * C119 : prend un verrou en réessayant (tous les `pasMs`) jusqu'à `attenteMs`. Le 13/12, le rangement de nuit repartait aussitôt
+ * si un tri ordinaire tenait le verrou. @param {any} b base @param {string} cle @param {number} dureeMs
+ * @param {{ attenteMs?: number, pasMs?: number, dormir?: (ms: number) => Promise<any>, maintenant?: () => number }} [o]
+ * @returns {Promise<boolean>}
+ */
+export async function attendreVerrou(b, cle, dureeMs, { attenteMs = ATTENTE_VERROU_NUIT_MS, pasMs = 10e3, dormir = (ms) => new Promise((ok) => setTimeout(ok, ms)), maintenant = Date.now } = {}) {
+  const t0 = maintenant();
+  for (;;) {
+    if (await b.prendreVerrou(cle, dureeMs, maintenant())) return true;
+    if (maintenant() - t0 + pasMs > attenteMs) return false;
+    await dormir(pasMs);
+  }
 }
 
 const ghTok = () => (process.env.GITHUB_DISPATCH_TOKEN || '').trim();
@@ -166,7 +186,7 @@ export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, m
     const gardes = [];
     for (const r of robots) {
       const a = ancien(r.id);
-      const donner = () => Promise.resolve().then(() => (alerter || /** @type {any} */ (g).alerte)({ robot: r.nom, lien: r.lien || '' })).then((x) => !(x && x.ok === false), () => false);
+      const donner = () => Promise.resolve().then(() => (alerter || /** @type {any} */ (g).alerte)({ robot: r.nom, lien: r.lien || '', ...(r.id === 'nuit' && r.detail ? { detail: r.detail } : {}) })).then((x) => !(x && x.ok === false), () => false);
       // relecture C86 (M1) : « rétabli » raté (base injoignable…) = marque alerte_ici gardée, la fermeture est retentée au passage suivant
       const fermer = () => Promise.resolve().then(() => (retablir || /** @type {any} */ (g).retabli)({ robot: r.nom })).then((x) => !(x && x.ok === false), () => false);
       const ouverte = !!avantDe(r.id).alerte_ici;
@@ -259,17 +279,19 @@ export async function passageTri(trier, { nuit = false, robots = false, base = n
   const borne = (p) => Promise.race([p, new Promise((ok) => { const t = setTimeout(ok, 12000); t.unref?.(); })]).catch(() => null);
   const veille = nuit || !robots || !b ? null : borne(Promise.resolve().then(surveiller || (() => surveillerRobots({ base: b }))));
   const cle = nuit ? 'tri:nuit' : 'tri:dernier', champ = nuit ? 'nuit' : 'dernier';
-  const noter = (statut) => (b ? sousVerrouTri(b, async (t) => {
-    const quand = new Date(maintenant()).toISOString();
-    await b.etatEcrire(cle, { ...(t[champ] || {}), quand, statut, ...(statut === 'OK' ? { ok_le: quand } : {}) });
+  const noter = (statut, raison = '') => (b ? sousVerrouTri(b, async (t) => {
+    const quand = new Date(maintenant()).toISOString(), avant = { ...(t[champ] || {}) }; delete avant.raison;
+    await b.etatEcrire(cle, { ...avant, quand, statut, ...(statut === 'OK' ? { ok_le: quand } : {}), ...(raison ? { raison } : {}) });
   }).catch(() => null) : null);
   /** @type {any} */
   let r;
   try { r = await trier(); } catch (e) { await noter('Raté'); await veille; throw e; }
   if (r && r.statut) {
-    await noter(r.statut === 'OK' ? 'OK' : 'Raté');
+    await noter(r.statut === 'OK' ? 'OK' : 'Raté', r.statut === 'OK' ? '' : String(r.resume || '').slice(0, 140));
     if (r.statut === 'OK' && robots && !nuit && b) await fermerAlerteTri(b, retablir).catch(() => false);
   }
+  // C119 : la nuit n'a pas eu le verrou après 90 s d'attente : noté « Raté » avec la vraie raison (avant : rien noté, mails non rangés)
+  else if (nuit && r && r.raison === 'tri déjà en cours') { console.log('rangement de nuit raté :', RAISON_VERROU); await noter('Raté', RAISON_VERROU); }
   // « trop tôt » : un passage vient d'avoir lieu (alerte d'Outlook à l'arrivée d'un mail) ; il compte comme lecture des mails
   else if (r && r.raison === 'trop tôt' && r.dernier && b) {
     await sousVerrouTri(b, async (t) => {

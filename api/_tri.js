@@ -217,7 +217,7 @@ export const ETAPES_DE_FIN = new Set(['revue', 'à ranger', 'rappels', 'drapeaux
 
 // ---------- Le passage ----------
 export async function trierMails({ force = false, direct = false, nuit = false } = {}) {
-  const debut = Date.now();
+  let debut = Date.now();
   // 03/12 (Franck : « corrige le tri ») : le tri dépassait souvent ses 60 s et s'arrêtait. Chaque étape secondaire a
   // maintenant un budget : si le temps manque, elle est reportée au passage suivant (30 min) au lieu de tout faire couper.
   // marge = temps qu'il doit encore rester (sur 60 s) pour lancer l'étape. Le chrono de chaque étape est écrit dans les logs.
@@ -229,7 +229,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     const a = Date.now();
     try { return await fn(); } finally { chrono[nom] = Date.now() - a; }
   };
-  const L = await ligneEtat();
+  let L = await ligneEtat();
   // après un échec, on peut réessayer au bout de 2 min (ex. Outlook vient d'être relié)
   // en direct (nouveau mail signalé par Outlook) : pas plus d'un passage toutes les 15 secondes
   const pause = direct ? 15 * 1000 : (L.statut === 'Raté' ? 2 : PAUSE_MIN) * 60 * 1000;
@@ -250,8 +250,10 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     try {
       const { coeur } = await import('./_coeur/index.js');
       const b = coeur({ qui: 'tri' }).base;
-      if (!(await b.prendreVerrou('verrou:tri', 65000))) return { fait: false, raison: 'tri déjà en cours' };
-      verrou = b;
+      // C119 (13/12) : la nuit attend le verrou (90 s au plus) au lieu de repartir sans rien noter ; puis relit l'état et repart à zéro
+      const pris = nuit ? await (await import('./_orga_robots.js')).attendreVerrou(b, 'verrou:tri', 65000) : await b.prendreVerrou('verrou:tri', 65000);
+      if (!pris) { console.log('tri déjà en cours, passage repart :', JSON.stringify({ nuit, direct, force })); return { fait: false, raison: 'tri déjà en cours' }; }
+      verrou = b; if (nuit && Date.now() - debut > 1000) { debut = Date.now(); L = await ligneEtat(); }
     } catch (e) { console.warn('verrou du tri', e.message); }
   }
   if (!L.etat.rt) return fin('Raté', 'Outlook pas encore relié au tri : ouvre l’appli Mon QG une fois (Outlook connecté).');

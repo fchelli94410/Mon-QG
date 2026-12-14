@@ -138,12 +138,14 @@ export async function definitionsEnLigne() {
   return r.json();
 }
 
-// Texte de la tâche d'alerte (pur, testé).
-export function texteAlerte({ robot, lien, quand }) {
+// Texte de la tâche d'alerte (pur, testé). C119 : `detail` (rangement de nuit) = « pas passé depuis le … (raison) » à la place
+// de « Passage raté le <date de l'alerte> », qui trompait (alerte du 14/12 pour une nuit ratée le 13/12).
+/** @param {{ robot?: string | null, lien?: string | null, quand?: string, detail?: string }} o */
+export function texteAlerte({ robot, lien, quand, detail = '' }) {
   const nom = String(robot || 'robot').slice(0, 60);
   return {
     titre: `Robot « ${nom} » en panne : le faire réparer par Claude`,
-    detail: `Passage raté le ${String(quand || '?').replace(/^(\d{4})-(\d\d)-(\d\d)$/, '$3/$2/$1')}${lien ? ' · ' + lien : ''}. Dire à Claude : « répare le robot ${nom} ».`.slice(0, 200),
+    detail: `${detail ? String(detail).charAt(0).toUpperCase() + String(detail).slice(1) : 'Passage raté le ' + String(quand || '?').replace(/^(\d{4})-(\d\d)-(\d\d)$/, '$3/$2/$1')}${lien ? ' · ' + lien : ''}. Dire à Claude : « répare le robot ${nom} ».`.slice(0, 200),
     source_id: `alerte:${nom}:${String(quand || '').slice(0, 10)}`
   };
 }
@@ -165,10 +167,10 @@ export async function retabli({ robot }) {
   return { ok: true, fermees: a.length + n };
 }
 
-/** @param {{ robot?: string | null, lien?: string | null }} o @param {{ k?: any, quand?: string, copier?: Function, noterJournal?: Function }} [deps] */
-export async function alerte({ robot, lien }, deps = {}) {
+/** @param {{ robot?: string | null, lien?: string | null, detail?: string }} o @param {{ k?: any, quand?: string, copier?: Function, noterJournal?: Function }} [deps] */
+export async function alerte({ robot, lien, detail }, deps = {}) {
   const quand = deps.quand || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
-  const t = texteAlerte({ robot, lien, quand });
+  const t = texteAlerte({ robot, lien, quand, detail });
   let k = deps.k;
   if (!k) { const { coeurActif } = await import('./_coeur/robots.js'); if (coeurActif()) k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); }
   if (k) {

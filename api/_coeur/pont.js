@@ -114,7 +114,9 @@ export async function repondreQuestion(id, choix) {
   const q = await k.base.un('qg_questions', 'id', id);
   if (!q) return { ok: false, message: 'Question introuvable' };
   // Oui / Non seulement (04/12) ; l'ancien choix exact reste accepté
-  if (!['Oui', 'Non', 'pas claire', ...(q.choix || [])].includes(choix)) return { ok: false, message: 'Réponds Oui ou Non' };
+  // C119 : « À qui envoyer la relance … ? » accepte aussi l'adresse mail du destinataire (notée comme contact de l'attente)
+  const adresse = (q.action || {}).type === 'adresse_relance' && /^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(String(choix).trim());
+  if (!adresse && !['Oui', 'Non', 'pas claire', ...(q.choix || [])].includes(choix)) return { ok: false, message: 'Réponds Oui ou Non' };
   return agir({ action: 'repondre', id, choix }, k);
 }
 
