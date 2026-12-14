@@ -34,7 +34,7 @@ const SORTE = { relance: 'Relance', echeance: 'Échéance', rdv: 'Rendez-vous', 
  */
 export function carte(c, entre = false) {
   const coche = c.genre === 'rdv' ? '' : `<button class="h8-rond" data-cocher aria-label="${esc(c.faite ? `Faite : ${c.titre}. Remettre à faire` : `Cocher : ${c.titre}`)}" aria-pressed="${c.faite ? 'true' : 'false'}">${ROND}</button>`;
-  const bande = c.genre !== 'tache' ? `<span class="h8-sorte h8-${c.genre}" title="${SORTE[c.genre] || ''}"><span class="h8-cache">${SORTE[c.genre] || ''}</span></span>` : '';
+  const bande = c.genre !== 'tache' ? `<span class="h8-genre"><span class="h8-sorte h8-${c.genre}" aria-hidden="true"></span>${SORTE[c.genre] || ''}</span>` : ''; // C122 (H4) : la couleur porte son mot
   const pr = c.priorite === 'haute' && !c.faite ? '<span class="h8-prio" title="Priorité haute">●</span>' : '';
   const detail = !c.detail ? '' : c.retard ? `<p class="h8-r">${esc(c.detail)}</p>` : `<p class="h8-d">${esc(c.detail)}</p>`;
   return `<li class="h8-carte${c.faite ? ' faite' : ''}${c.retard ? ' retard' : ''}" data-id="${esc(c.id)}" data-genre="${esc(c.genre)}" data-glisse="${c.glissable ? '1' : '0'}"${c.bureau ? ` data-lien="${esc(c.bureau)}"` : ''}${c.mail ? ` data-mail="${esc(c.mail)}"` : ''} tabindex="0">`
@@ -44,11 +44,14 @@ export function carte(c, entre = false) {
     + `<button class="h8-crayon" data-crayon aria-label="${esc(`Ouvrir la fiche : ${c.titre}`)}">${CRAYON}</button></li>`;
 }
 
+/** C122 (H4) : « 1 fait sur 6 » au lieu de « 1 / 6 ». */
+export const faitSur = (f, n) => `${f} fait${f > 1 ? 's' : ''} sur ${n}`;
+
 /** Une colonne d'un jour (ECR22) : en-tête (nom, nombre fait / prévu), cartes, « + Ajouter une action » (ECR26, C104). */
 export function colonne(j) {
   const titre = j.quand ? `${maj(j.quand)} <span>${esc(j.nom)}</span>` : maj(esc(j.nom));
   return `<section class="h8-col${j.quand === 'aujourd’hui' ? ' auj' : ''}" data-jour="${esc(j.date)}" aria-label="${esc(maj(j.long))}">`
-    + `<header class="h8-tete"><h2>${titre}</h2><p>${j.cochables ? `${j.faites} / ${j.cochables}` : ''}</p></header>`
+    + `<header class="h8-tete"><h2>${titre}</h2><p>${j.cochables ? faitSur(j.faites, j.cochables) : ''}</p></header>`
     + `<ol class="h8-cartes">${j.cartes.map((c, i) => carte(c, i > 0)).join('')}</ol>`
     + `<button class="h8-ajout" data-ajout>+ Ajouter une action</button></section>`;
 }
@@ -58,21 +61,41 @@ export function planche(d) {
   const manque = (d.manque || []).map((m) => `<p class="h8-manque">${esc(m.texte || m)}</p>`).join('');
   return `<div class="h8-page h8-huit"><header class="h8-haut"><h1>8 jours</h1><p>${esc(maj(d.date))}</p></header>${manque}`
     + `<div class="h8-planche" id="h8-planche">${(d.jours || []).map(colonne).join('')}</div>`
+    + `<nav class="h8-reperes" aria-label="Jours"><button data-defile="-1" aria-label="Jours précédents">‹</button>${(d.jours || []).map((j, i) => `<button class="h8-point" data-point="${i}" aria-label="${esc(maj(j.long))}"><span></span></button>`).join('')}<button data-defile="1" aria-label="Jours suivants">›</button></nav>` // C122 (H5, ECR32) : où suis-je dans les 8 jours
     + `<div class="h8-archive" id="h8-archive" aria-hidden="true">Lâcher ici pour archiver (rien n’est supprimé)</div></div>`;
 }
 
-/** Le Résumé (ECR21) : 5 genres × 4 périodes, « ? » quand une source manque ; accès aux onglets. */
+/** C122 (R3) : où mène chaque nombre du Résumé. */
+const VERS = { tache: 'huit', relance: 'attends', echeance: 'huit', rdv: 'rdv', mail: 'reponses' };
+const MOT = { tache: ['tâche', 'tâches'], relance: ['relance', 'relances'], echeance: ['échéance', 'échéances'], rdv: ['rendez-vous', 'rendez-vous'], mail: ['mail à répondre', 'mails à répondre'] };
+/** C122 (R4) : une source pas lue se dit en mots sous le tableau (jamais un faux 0, DON1). */
+const PAS_LU = { tache: 'tâches illisibles pour l’instant', relance: 'attentes illisibles pour l’instant', echeance: 'attentes illisibles pour l’instant', rdv: 'agenda pas lu pour l’instant', mail: 'pas encore lus aujourd’hui (le tri des mails n’est pas passé)' };
+
+/**
+ * Le Résumé (ECR21) : 5 genres × 4 périodes ; C122 (audit du 14/12) : une phrase et « Commencer » en haut (R2), chaque nombre
+ * s'ouvre (R3), une source pas lue = « — » et une ligne en mots (R4), tuiles à 0 sur une ligne (R5), un seul bouton plein (R6).
+ */
 export function resume(d) {
   const g = (d.resume && d.resume.genres) || [];
-  const lignes = g.map((x) => `<tr><th scope="row">${esc(x.nom)}</th>${x.valeurs.map((v) => `<td${v == null ? ' class="inconnu" title="Source pas lue"' : ''}>${chiffre(v)}</td>`).join('')}</tr>`).join('');
+  const cellule = (x, v, i) => (v == null ? '<td class="inconnu" title="Source pas lue">—</td>'
+    : `<td><button class="h8-nb" data-aller="${VERS[x.cle] || 'huit'}" aria-label="${esc(`${v} ${MOT[x.cle] ? MOT[x.cle][v > 1 ? 1 : 0] : x.nom} : ${PERIODES[i].toLowerCase()}`)}">${v}</button></td>`);
+  const lignes = g.map((x) => `<tr><th scope="row">${esc(x.nom)}</th>${x.valeurs.map((v, i) => cellule(x, v, i)).join('')}</tr>`).join('');
+  const pasLus = g.filter((x) => x.valeurs.some((v) => v == null)).map((x) => `<p class="h8-paslu">${esc(x.nom)} : ${PAS_LU[x.cle] || 'pas lu pour l’instant'}.</p>`).join('');
   const t = d.tuiles || {};
-  const tuiles = MENU.filter(([, , k]) => k).map(([v, nom, k]) => `<button class="h8-tuile" data-aller="${v}"><span class="n">${chiffre(t[k])}</span><span>${esc(nom)}</span></button>`).join('');
+  const acces = MENU.filter(([, , k]) => k);
+  const avec = acces.filter(([, , k]) => t[k] !== 0), zero = acces.filter(([, , k]) => t[k] === 0);
+  const tuiles = avec.map(([v, nom, k]) => `<button class="h8-tuile" data-aller="${v}"><span class="n">${chiffre(t[k])}</span><span>${esc(nom)}</span></button>`).join('');
+  const rien = zero.length ? `<p class="h8-rien">Rien en attente : ${zero.map(([v, nom]) => `<button class="h8-lien" data-aller="${v}">${esc(nom)}</button>`).join(', ')}</p>` : '';
   const r = d.resume || {};
+  const reste = (r.prevues_jour || 0) - (r.faites_jour || 0);
+  const phrase = !r.prevues_jour ? 'Aujourd’hui : rien de prévu.' : reste <= 0 ? `Aujourd’hui : tout est fait (${r.prevues_jour}).`
+    : `Aujourd’hui : ${reste} chose${reste > 1 ? 's' : ''} à faire${r.retard_jour ? `, dont ${r.retard_jour} en retard` : ''}.`;
   const q = d.question ? `<button class="h8-question" data-aller="question">${esc(d.question.texte || d.question.titre || 'Une question t’attend')}</button>` : '';
   const manque = (d.manque || []).map((m) => `<p class="h8-manque">${esc(m.texte || m)}</p>`).join('');
   return `<div class="h8-page h8-resume"><header class="h8-haut"><h1>Résumé</h1><p>${esc(maj(d.date))}${r.prevues_jour ? ` · ${r.faites_jour} sur ${r.prevues_jour} fait${r.faites_jour > 1 ? 's' : ''} aujourd’hui` : ''}</p></header>${manque}${q}`
-    + `<table class="h8-table"><thead><tr><th></th>${PERIODES.map((p) => `<th scope="col">${p}</th>`).join('')}</tr></thead><tbody>${lignes}</tbody></table>`
-    + `<button class="h8-voir" data-aller="huit">Voir les 8 jours</button><div class="h8-tuiles">${tuiles}</div></div>`;
+    + `<div class="h8-jour${r.retard_jour ? ' retard' : ''}"><p>${esc(phrase)}</p>${reste > 0 ? '<button class="h8-commencer" data-commencer>Commencer</button>' : ''}</div>`
+    + `<div class="h8-deux"><div class="h8-g"><table class="h8-table"><thead><tr><th></th>${PERIODES.map((p) => `<th scope="col">${p}</th>`).join('')}</tr></thead><tbody>${lignes}</tbody></table>${pasLus}`
+    + `<button class="h8-voir" data-aller="huit">Voir les 8 jours</button></div><div class="h8-d2"><h2 class="h8-titre2">Mes listes</h2><div class="h8-tuiles">${tuiles}</div>${rien}</div></div></div>`;
 }
 
 /** C103 : la barre blanche flottante en bas (comme Trello), « Plus » pour Un jour, À savoir, Fait seul, Réglages ; « + Ajouter » en haut à droite. */
@@ -127,8 +150,27 @@ export async function chargerPlanche(vue) {
 function dessiner() {
   const p = $('#h8-planche'); const x = p ? p.scrollLeft : 0;
   $('#contenu').innerHTML = sousVue === 'resume' ? resume(donnees) : planche(donnees);
-  if ($('#h8-planche')) $('#h8-planche').scrollLeft = x;
+  const n = $('#h8-planche'); if (n) { n.scrollLeft = x; n.addEventListener('scroll', reperes, { passive: true }); reperes(); }
   dessinerMenu(sousVue);
+}
+// C122 (H5) : les points sous la planche suivent les jours visibles ; ‹ › et un point font défiler
+function reperes() {
+  const p = $('#h8-planche'); if (!p) return;
+  const g = p.getBoundingClientRect();
+  p.querySelectorAll('.h8-col').forEach((c, i) => { const r = c.getBoundingClientRect(); const b = document.querySelector(`[data-point="${i}"]`); if (b) b.classList.toggle('vu', r.left >= g.left - 4 && r.right <= g.right + 4); });
+}
+function defiler(b) {
+  const p = $('#h8-planche'); if (!p) return;
+  const cols = [...p.querySelectorAll('.h8-col')];
+  if (b.dataset.point != null) { const c = cols[Number(b.dataset.point)]; if (c) p.scrollTo({ left: c.offsetLeft - p.offsetLeft - 12, behavior: 'smooth' }); return; }
+  p.scrollBy({ left: Number(b.dataset.defile) * (cols[0] ? cols[0].offsetWidth + 12 : 300) * 2, behavior: 'smooth' });
+}
+// C122 (R2) : « Commencer » ouvre les 8 jours sur la colonne du jour, la 1re carte à faire (en retard d'abord) choisie
+async function commencer() {
+  sousVue = 'huit'; await chargerPlanche('huit');
+  const col = document.querySelector('.h8-col.auj'); if (!col) return;
+  const li = col.querySelector('.h8-carte.retard:not(.faite)') || col.querySelector('.h8-carte:not(.faite):not([data-genre="rdv"])');
+  if (li) { document.querySelectorAll('.h8-carte.choisie').forEach((x) => x.classList.remove('choisie')); li.classList.add('choisie'); li.focus({ preventScroll: false }); }
 }
 
 function clicMenu(e) {
@@ -150,6 +192,8 @@ function aller(v) {
 function clicPlanche(e) {
   if (!actif() || !e.target.closest('.h8-page')) return;
   const a = e.target.closest('[data-aller]'); if (a) { aller(a.dataset.aller); return; }
+  if (e.target.closest('[data-commencer]')) { commencer(); return; } // C122 (R2)
+  const rp = e.target.closest('[data-defile], [data-point]'); if (rp) { defiler(rp); return; } // C122 (H5)
   const aj = e.target.closest('[data-ajout]'); if (aj) { formAjout(aj.closest('.h8-col')); return; }
   const li = e.target.closest('.h8-carte'); if (!li) return;
   if (e.target.closest('[data-entre]')) { formAjout(li.closest('.h8-col'), li); return; } // C104 : ajouter une action entre deux
@@ -167,7 +211,7 @@ function ouvrir(li) {
   const rdv = li.dataset.genre === 'rdv' ? { titre: t ? t.textContent : '', detail: (li.querySelector('.h8-d') || {}).textContent || '', lien: li.dataset.lien || null, jour: col ? col.dataset.jour : null } : null;
   ouvrirFiche8(li.dataset.id, { api: o.api, action: o.action, mail: o.mail, toast: o.toast, rdv, cocher: () => cocher(li),
     titreChange: (x) => { if (t && t.lastChild) t.lastChild.textContent = x; },
-    dossier: (id) => import('./dossiers.js?v=6').then((m) => m.ouvrirDossier(id, null, o)).catch(() => o.toast('Le dossier ne s’ouvre pas : réessaie')), attente: () => import('./attente.js?v=4').then((m) => m.ouvrirAttente(li, o)).catch(() => o.toast('L’attente ne s’ouvre pas : réessaie')), apres: () => chargerPlanche('jour'), archiver: (id) => archiver(id) });
+    dossier: (id) => import('./dossiers.js?v=7').then((m) => m.ouvrirDossier(id, null, o)).catch(() => o.toast('Le dossier ne s’ouvre pas : réessaie')), attente: () => import('./attente.js?v=4').then((m) => m.ouvrirAttente(li, o)).catch(() => o.toast('L’attente ne s’ouvre pas : réessaie')), apres: () => chargerPlanche('jour'), archiver: (id) => archiver(id) });
 }
 
 // ECR24 : cocher ne fait pas disparaître la carte : elle reste à sa place, cochée ; un 2e clic la remet à faire
@@ -189,7 +233,7 @@ async function cocher(li) {
 function majNombres() {
   document.querySelectorAll('.h8-col').forEach((col) => {
     const c = col.querySelectorAll('.h8-carte:not([data-genre="rdv"])'), f = col.querySelectorAll('.h8-carte.faite:not([data-genre="rdv"])');
-    const p = col.querySelector('.h8-tete p'); if (p) p.textContent = c.length ? `${f.length} / ${c.length}` : '';
+    const p = col.querySelector('.h8-tete p'); if (p) p.textContent = c.length ? faitSur(f.length, c.length) : '';
   });
 }
 

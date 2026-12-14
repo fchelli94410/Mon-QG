@@ -45,8 +45,13 @@ export function sousLigneDossier(p) {
   return `Attend ${p.qui || 'une réponse'}${p.jours != null ? ` depuis ${p.jours} ${pluriel(p.jours, 'jour')}` : ''}`;
 }
 
-const ligneDossier = (p) => `<li class="dossier4" data-dossier="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(`${p.titre}. ${sousLigneDossier(p.prochaine)}`)}">`
-  + `${miniAnneau(p.barre)}<span class="d-corps"><span class="t">${esc(p.titre)}</span><span class="s">${esc(sousLigneDossier(p.prochaine))}</span></span>${ic('chevD', 'chev')}</li>`;
+/** C122 (audit des écrans du 14/12) : sur l'ordinateur (body.pc8), liste à gauche et dossier ouvert à droite ; le téléphone ne change pas. */
+const surPc = () => typeof document !== 'undefined' && !!document.body && document.body.classList.contains('pc8');
+const enRetard = (p) => (p && p.genre === 'tache' && p.retard > 0 ? ` · en retard de ${p.retard} ${pluriel(p.retard, 'jour')}` : '');
+// C122 (D3, D5) : sur l'ordinateur, le retard de l'étape suivante se lit sur la ligne, et « Fait » la coche sans ouvrir le dossier
+const ligneDossier = (p, pc = false) => `<li class="dossier4" data-dossier="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(`${p.titre}. ${sousLigneDossier(p.prochaine)}${pc ? enRetard(p.prochaine) : ''}`)}">`
+  + `${miniAnneau(p.barre)}<span class="d-corps"><span class="t">${esc(p.titre)}</span><span class="s">${esc(sousLigneDossier(p.prochaine))}${pc && enRetard(p.prochaine) ? `<span class="h8-retard">${esc(enRetard(p.prochaine))}</span>` : ''}</span></span>`
+  + `${pc && p.prochaine && p.prochaine.genre === 'tache' && p.prochaine.id ? `<button class="h8-fait-etape" data-fait-etape="${esc(p.prochaine.id)}" aria-label="${esc(`Fait : ${p.prochaine.titre}`)}">${ic('ok')}<span>Fait</span></button>` : ''}${ic('chevD', 'chev')}</li>`;
 
 const nav = (menu) => `<div class="nav"><button class="rond-b retour4" data-retour aria-label="Retour à Aujourd’hui">${ic('chevG')}</button><button class="rond-b ouvrir-menu" aria-label="Plus d’options" aria-expanded="false" aria-haspopup="menu">${ic('points')}</button>`
   + `<div class="menu" role="menu"><button role="menuitem" data-actualiser>${ic('actualiser')}Actualiser</button>${menu || ''}</div></div>`;
@@ -57,7 +62,7 @@ const pied = () => `<button class="plus" data-ajouter aria-label="Ajouter">${ic(
  * É5 : la page Dossiers (vue « dossiers4 » du cœur).
  * @param {any} d @param {{ luLe?: string | null }} [o]
  */
-export function pageDossiers4(d, { luLe = null } = {}) {
+export function pageDossiers4(d, { luLe = null, pc = surPc() } = {}) {
   d = d || {};
   const g = d.groupes;
   const n = g ? (g.en_cours || []).length : null;
@@ -75,7 +80,8 @@ export function pageDossiers4(d, { luLe = null } = {}) {
     if (!l.length && cle !== 'en_cours') return '';
     const ouvert = cle === 'en_cours';
     return `<button class="sec-pli" data-pli="${cle}" aria-expanded="${ouvert}" aria-controls="g-${cle}"><span class="nom">${esc(titre)}</span><span class="n">${l.length}</span>${ic('chevD', 'chev')}</button>`
-      + `<div class="carte dos4-liste" id="g-${cle}"${ouvert ? '' : ' hidden'}>${l.length ? `<ul class="liste-dos" aria-label="${esc(titre)}">${l.map(ligneDossier).join('')}</ul>` : '<p class="pas-lu">Rien à toi pour l’instant.</p>'}</div>`;
+      + `<div class="carte dos4-liste" id="g-${cle}"${ouvert ? '' : ' hidden'}>${l.length ? `<ul class="liste-dos" aria-label="${esc(titre)}">${l.map((x) => ligneDossier(x, pc)).join('')}</ul>` : '<p class="pas-lu">Rien à toi pour l’instant.</p>'}</div>`
+      + (pc && !ouvert && l.length ? `<p class="h8-apercu">${esc(l[0].titre)}${l.length > 1 ? ` et ${l.length - 1} autre${l.length > 2 ? 's' : ''}` : ''}</p>` : ''); // C122 (D4) : un aperçu sous le groupe replié
   }).join('') + pied() + '</div>';
 }
 
@@ -123,6 +129,7 @@ export function pageDossier(f, { charge = false, horsligne = false } = {}) {
 }
 
 let ouvert = null; // { sec, depuis }
+let dernierOuvert = null; // C122 (T2) : le dossier montré à droite sur l'ordinateur, gardé quand la page se relit
 
 /** Ferme la fiche du dossier ; le focus revient sur la ligne d'où elle est partie. */
 export function fermerDossier({ focus = true } = {}) {
@@ -153,7 +160,8 @@ inscrireFiche('dossier', fermerDossier); // lot 8 : une seule fiche à la fois d
  * Ouvre la fiche du dossier id. @param {string} id @param {HTMLElement | null} depuis la ligne touchée
  * @param {any} o outils de jour.js (api, action, toast, charger, plusTard, actionsDe, mail, raisonsApres, DUREE_ANNULER…)
  */
-export function ouvrirDossier(id, depuis, o) {
+export function ouvrirDossier(id, depuis, o, { focus = true } = {}) {
+  dernierOuvert = id;
   fermerFiches(); // lot 8 : la tâche, l'attente ou la question ouverte se ferme
   const cote = colonneDroite();
   const sec = document.createElement('section');
@@ -180,7 +188,7 @@ export function ouvrirDossier(id, depuis, o) {
     document.body.appendChild(sec);
     document.body.classList.add(cote ? 'dossier-cote' : 'dossier-page');
     if (!cote) [...document.body.children].forEach((x) => { if (x !== sec && !x.inert && !['toast', 'feuille', 'fond', 'raisons'].includes(x.id)) { x.inert = true; x.dataset.inertDossier = '1'; } });
-    sec.querySelector('#dossier-titre')?.focus({ preventScroll: true });
+    if (focus) sec.querySelector('#dossier-titre')?.focus({ preventScroll: true });
   };
   if (doux() && document.startViewTransition && !cote) transition(montrer); else montrer();
   document.addEventListener('keydown', echap, true);
@@ -281,7 +289,28 @@ export function brancherDossiers(racine, o) {
     b.onclick = () => { const z = racine.querySelector('#g-' + b.dataset.pli), vu = z.hidden; z.hidden = !vu; b.setAttribute('aria-expanded', String(vu)); if (vu) requestAnimationFrame(() => z.querySelectorAll('[data-cible]').forEach((c) => { c.style.strokeDashoffset = c.dataset.cible; })); };
   });
   racine.querySelector('[data-actualiser-page]')?.addEventListener('click', () => o.charger());
-  const ouvrir = (li) => ouvrirDossier(li.dataset.dossier, li, o);
-  racine.addEventListener('click', (e) => { const li = e.target.closest('.dossier4'); if (li) ouvrir(li); });
-  racine.addEventListener('keydown', (e) => { const li = e.target.closest && e.target.closest('.dossier4'); if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ouvrir(li); } });
+  const choisir = (li) => racine.querySelectorAll('.dossier4').forEach((x) => x.classList.toggle('choisie', x === li));
+  const ouvrir = (li, focus = true) => { choisir(li); ouvrirDossier(li.dataset.dossier, li, o, { focus }); };
+  racine.addEventListener('click', (e) => {
+    const f = e.target.closest('[data-fait-etape]'); if (f) { e.stopPropagation(); faitEtape(f, o); return; }
+    const li = e.target.closest('.dossier4'); if (li) ouvrir(li);
+  });
+  if (surPc() && !ouvert) { // C122 (T2) : sur l'ordinateur, le dossier (le dernier vu, sinon le 1er « À toi ») est ouvert d'emblée à droite
+    const li = (dernierOuvert && [...racine.querySelectorAll('.dossier4')].find((x) => x.dataset.dossier === dernierOuvert)) || racine.querySelector('#g-en_cours .dossier4');
+    if (li) ouvrir(li, false);
+  }
+  racine.addEventListener('keydown', (e) => { const li = e.target.closest && !e.target.closest('[data-fait-etape]') && e.target.closest('.dossier4'); if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ouvrir(li); } });
+}
+
+// C122 (D5) : « Fait » sur la ligne coche l'étape suivante (Annuler 4 s, comme partout), puis la page se relit
+async function faitEtape(b, o) {
+  if (b.dataset.envoi) return;
+  b.dataset.envoi = '1'; b.disabled = true;
+  o.reveillerSon?.();
+  const id = b.dataset.faitEtape;
+  const r = await o.action({ action: 'faite', id }, null);
+  if (!r || r.ok === false) { delete b.dataset.envoi; b.disabled = false; return; }
+  if (!r.horsligne) o.sonFait?.();
+  o.toast(r.horsligne ? 'Fait. Pas de réseau : partira à son retour.' : 'Fait', async () => { await o.action({ action: 'annuler', id }, 'Remis'); o.charger(); });
+  o.charger();
 }

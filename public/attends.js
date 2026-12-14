@@ -10,6 +10,10 @@ import { lienner } from './carte.js?v=6';
 import { ouvrirAttente, envoiDiffere, quandRelatif, jjmm, preparerRelance } from './attente.js?v=4';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
+/** C122 (audit des écrans du 14/12) : sur l'ordinateur (body.pc8), liste à gauche et attente choisie à droite ; le téléphone ne change pas. */
+export const surPc = () => typeof document !== 'undefined' && !!document.body && document.body.classList.contains('pc8');
+/** C122 (A4) : l'état de la relance, en mots, sur sa propre ligne (ordinateur). */
+const etatRelance = (a) => (a.relance_prete ? 'Relance prête dans Outlook' : a.due ? 'Relance à faire aujourd’hui' : a.prochaine ? `Relance le ${jjmm(a.prochaine)}` : '');
 
 /** Sous-ligne courte : contact · dossier ; « Relance prête » ou « Relance à faire » en bleu discret. */
 export function sousLigneAttente(a) {
@@ -22,12 +26,25 @@ export function sousLigneAttente(a) {
 }
 
 /** Une attente (façon Things) : petite icône, titre, sous-ligne ; le nombre de jours à droite, en gris. */
-export function ligneAttenteHTML(a) {
-  const titre = String(a.titre || '').trim() || 'Sans objet', s = sousLigneAttente(a);
+export function ligneAttenteHTML(a, pc = false) {
+  const titre = String(a.titre || '').trim() || 'Sans objet';
+  if (pc) return lignePc(a, titre);
+  const s = sousLigneAttente(a);
   const jours = a.jours == null ? '' : `<span class="jours" aria-label="${esc(`depuis ${a.jours} ${pluriel(a.jours, 'jour')}`)}">${esc(String(a.jours))} j</span>`;
   return `<li class="ligne tache attente4" data-id="${esc(a.id)}" data-genre="relance"${a.mail ? ` data-mail="${esc(a.mail)}"` : ''}>`
     + `<span class="tache-in"><span class="a-ic" aria-hidden="true">${ic('attente')}</span><span class="corps" role="button" tabindex="0" aria-expanded="false">`
     + `<span class="t">${esc(titre)}</span>${s ? `<span class="s">${s}</span>` : ''}</span>${jours}</span></li>`;
+}
+
+// C122 (A2, A3, A4) : sur l'ordinateur, « depuis 12 jours » en mots, contact et dossier sur une ligne, l'état de la relance sur
+// la suivante (rien de coupé), étiquette « à relancer » et « Reçu » directement sur la ligne (annulation 4 s comme partout).
+function lignePc(a, titre) {
+  const qui = [a.contact, a.dossier].filter(Boolean).map(esc).join(' · '), etat = etatRelance(a), due = !!(a.due || a.relance_prete);
+  const jours = a.jours == null ? '' : `<span class="jours">depuis ${esc(String(a.jours))} ${pluriel(a.jours, 'jour')}</span>`;
+  return `<li class="ligne tache attente4 h8-att${due ? ' due' : ''}" data-id="${esc(a.id)}" data-genre="relance"${a.mail ? ` data-mail="${esc(a.mail)}"` : ''}>`
+    + `<span class="tache-in"><span class="a-ic" aria-hidden="true">${ic('attente')}</span><span class="corps" role="button" tabindex="0" aria-expanded="false">`
+    + `<span class="t">${esc(titre)}</span>${qui ? `<span class="s">${qui}</span>` : ''}${etat ? `<span class="s h8-etat">${due ? '<span class="h8-etiq">à relancer</span> ' : ''}${esc(etat)}</span>` : ''}</span>`
+    + `${jours}<button class="h8-recu" data-recu aria-label="${esc(`Reçu : ${titre}`)}">${ic('ok')}<span>Reçu</span></button></span></li>`;
 }
 
 /** La carte dépliée d'une attente : tout le détail, les liens et les actions. */
@@ -56,7 +73,7 @@ export function carteAttenteHTML(a, auj) {
  * Écran 08 « J'attends ».
  * @param {any} d vue « attente » du cœur @param {{ luLe?: string | null }} [o]
  */
-export function pageAttends(d, { luLe = null } = {}) {
+export function pageAttends(d, { luLe = null, pc = surPc() } = {}) {
   d = d || {};
   const l = Array.isArray(d.attentes) ? d.attentes : null;
   const alertes = alertesDe(d);
@@ -71,6 +88,12 @@ export function pageAttends(d, { luLe = null } = {}) {
   const pied = '<div class="tirer" aria-hidden="true"><span class="roue"></span></div><div class="annonce" role="status" aria-live="polite"></div></div>';
   if (!l) return tete + '<div class="carte"><p class="pas-lu">Je n’arrive pas à lire tes attentes pour l’instant.</p></div>' + pied;
   if (!l.length) return tete + `<div class="carte vide"><div class="tout-fait">${ic('boite')}<b>Tu n’attends rien</b><p>Mon QG note seul ce que tu attends quand tu envoies un mail.</p></div></div>` + pied;
+  if (pc) { // C122 (A1, A2) : « À relancer aujourd'hui » d'abord, puis « On attend » ; le détail à droite
+    const dues = l.filter((a) => a.due || a.relance_prete), autres = l.filter((a) => !(a.due || a.relance_prete));
+    const groupe = (titre, x) => (x.length ? `<div class="section petite"><h2>${titre} <span class="n">${x.length}</span></h2></div><div class="carte"><ul class="attends-liste" aria-label="${esc(titre)}">${x.map((a) => ligneAttenteHTML(a, true)).join('')}</ul></div>` : '');
+    return tete + groupe('À relancer aujourd’hui', dues) + groupe('On attend, la plus ancienne en haut', autres)
+      + '<p class="note-bas">Mon QG cherche la réponse partout et prépare seul la relance après 5 jours ouvrés. Rien ne part sans toi.</p><aside class="h8-cote" aria-label="Détail de l’attente"></aside>' + pied;
+  }
   return tete + '<div class="section petite"><h2>La plus ancienne en haut</h2></div>'
     + `<div class="carte"><ul class="attends-liste" aria-label="J’attends">${l.map(ligneAttenteHTML).join('')}</ul></div>`
     + '<p class="note-bas">Mon QG cherche la réponse partout et prépare seul la relance après 5 jours ouvrés. Rien ne part sans toi.</p>' + pied;
@@ -88,8 +111,17 @@ const donnee = (d, id) => ((d && d.attentes) || []).find((x) => x.id === id) || 
 function fermerCartes(racine) {
   racine.querySelectorAll('.attente4.ouverte').forEach((li) => { li.classList.remove('ouverte'); li.querySelector('.pli')?.remove(); li.querySelector('.corps')?.setAttribute('aria-expanded', 'false'); });
 }
+// C122 (A1) : sur l'ordinateur, l'attente choisie s'ouvre à droite (même détail que la carte dépliée du téléphone)
+function aDroite(racine, li, o) {
+  const cote = racine.querySelector('.h8-cote'); if (!cote || !li) return;
+  const d = o.donnees() || {}, a = donnee(d, li.dataset.id) || { id: li.dataset.id };
+  racine.querySelectorAll('.attends-liste .attente4').forEach((x) => { x.classList.toggle('choisie', x === li); x.querySelector('.corps')?.setAttribute('aria-expanded', String(x === li)); });
+  cote.innerHTML = `<div class="attente4 h8-detail" data-id="${esc(a.id)}"${a.mail ? ` data-mail="${esc(a.mail)}"` : ''}><h2 class="h8-cote-t">${esc(String(a.titre || '').trim() || 'Sans objet')}</h2>${carteAttenteHTML(a, d.aujourdhui)}</div>`;
+}
+const premiere = (racine, sauf = null) => [...racine.querySelectorAll('.attends-liste .attente4:not(.partie)')].find((x) => x.dataset.id !== sauf) || null;
 function basculer(li, o) {
   const racine = li.closest('.a4'), ouverte = li.classList.contains('ouverte');
+  if (racine.querySelector('.h8-cote')) { aDroite(racine, li, o); return; }
   fermerCartes(racine);
   if (ouverte) return;
   const d = o.donnees() || {};
@@ -113,12 +145,15 @@ export function brancherAttends(racine, o) {
     menu.querySelector('[data-actualiser]').onclick = () => { fermerMenu(); o.charger(); };
   }
   racine.addEventListener('click', (e) => {
+    const rc = e.target.closest('[data-recu]'); // C122 (A3) : « Reçu » depuis la ligne
+    if (rc) { e.preventDefault(); const li = rc.closest('.attente4'); if (!li.classList.contains('partie') && !li.dataset.envoi) { envoiDiffere(o, { li, corps: { action: 'relance_reponse', id: li.dataset.id }, dit: 'Reçu : attente fermée.' }); aDroite(racine, premiere(racine, li.dataset.id), o); } return; }
     const b = e.target.closest('.pli [data-p]');
     if (b) { e.preventDefault(); agir(b, o); return; }
     if (e.target.closest('.pli')) return; // un lien de la note s'ouvre, rien d'autre
     const corps = e.target.closest('.attends-liste .corps');
     if (corps) basculer(corps.closest('.attente4'), o);
   });
+  if (racine.querySelector('.h8-cote')) aDroite(racine, premiere(racine), o); // C122 (T2) : la 1re attente ouverte d'emblée
   racine.addEventListener('keydown', (e) => { const corps = e.target.closest && e.target.closest('.attends-liste .corps'); if (corps && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); basculer(corps.closest('.attente4'), o); } });
   if (typeof MutationObserver === 'undefined') return;
   // le nombre du titre suit les gestes (Reçu, Plus attendu, Annuler) sans relire la page
@@ -131,7 +166,8 @@ export function brancherAttends(racine, o) {
 
 /** Une action de la carte dépliée. @param {HTMLElement} b @param {any} o */
 async function agir(b, o) {
-  const li = b.closest('.attente4'), racine = li.closest('.a4'), id = li.dataset.id, p = b.dataset.p;
+  const ici = b.closest('.attente4'), racine = ici.closest('.a4'), id = ici.dataset.id, p = b.dataset.p;
+  const li = ici.classList.contains('h8-detail') ? racine.querySelector(`.attends-liste .attente4[data-id="${CSS.escape(id)}"]`) || ici : ici; // C122 : le détail de droite agit sur sa ligne
   if (li.classList.contains('partie') || li.dataset.envoi) return;
   const a = donnee(o.donnees(), id) || { id };
   if (p === 'mail') { o.mail(li.dataset.mail); return; }
@@ -142,5 +178,6 @@ async function agir(b, o) {
   if (p === 'recu' || p === 'abandon') {
     fermerCartes(racine);
     envoiDiffere(o, { li, corps: { action: p === 'recu' ? 'relance_reponse' : 'relance_abandon', id }, dit: p === 'recu' ? 'Reçu : attente fermée.' : 'Plus attendu : attente fermée.' });
+    if (ici !== li || ici.classList.contains('h8-detail')) aDroite(racine, premiere(racine, id), o);
   }
 }

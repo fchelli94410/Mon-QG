@@ -48,7 +48,11 @@ export function age(cree, auj) {
   return 'Notée il y a ' + (n >= 60 ? `${Math.round(n / 30)} mois` : n >= 14 ? `${Math.round(n / 7)} semaines` : `${n} ${pluriel(n, 'jour')}`) + '.';
 }
 
-const ligneIdee = (i, auj) => `<li class="id7"><span class="id7-t">${esc(i.titre)}</span><span class="id7-s">${esc([i.genre === 'Idée business' ? 'Idée business' : '', age(i.cree, auj)].filter(Boolean).join(' · '))}</span></li>`;
+/** C122 (audit des écrans du 14/12) : sur l'ordinateur (body.pc8), liste à gauche, idée choisie à droite ; le téléphone ne change pas. */
+const surPc = () => typeof document !== 'undefined' && !!document.body && document.body.classList.contains('pc8');
+// C122 (I1) : sur l'ordinateur, chaque idée s'ouvre (clic ou clavier) : sa carte de revue à droite
+const ligneIdee = (i, auj, pc = false) => `<li class="id7"${pc ? ` data-idee-id="${esc(i.id)}" role="button" tabindex="0"` : ''}>`
+  + `<span class="id7-t">${esc(i.titre)}</span><span class="id7-s">${esc([i.genre === 'Idée business' ? 'Idée business' : '', age(i.cree, auj)].filter(Boolean).join(' · '))}</span></li>`;
 const invitation = (n) => `<div class="carte id7-propose" data-id7-propose><p class="id7-q">On revoit tes <b>${chiffre(n)} ${pluriel(n, 'idée')}</b> ? Une fois par mois, une à la fois.</p>`
   + `<div class="id7-deux"><button class="btn-plein" data-id7-commencer>On y va</button><button class="btn-texte" data-id7-pas>Pas maintenant</button></div></div>`;
 
@@ -56,7 +60,7 @@ const invitation = (n) => `<div class="carte id7-propose" data-id7-propose><p cl
  * Page « Idées » : l'invitation du mois (si la revue est due), le lien « Revoir mes idées », puis la liste.
  * @param {{ aujourdhui?: string, idees?: any[] | null, erreur?: string }} d vue « idees » du cœur @param {any} [stockage]
  */
-export function pageIdees(d, stockage = globalThis.localStorage) {
+export function pageIdees(d, stockage = globalThis.localStorage, pc = surPc()) {
   d = d || {};
   const auj = d.aujourdhui || '';
   const liste = Array.isArray(d.idees) ? ordreRevue(d.idees) : null;
@@ -65,12 +69,16 @@ export function pageIdees(d, stockage = globalThis.localStorage) {
   const corps = liste === null
     ? `<div style="height:14px"></div><div class="carte"><p class="pas-lu">${esc(d.erreur ? `Je n’arrive pas à lire tes idées pour l’instant (${d.erreur}).` : 'Je n’arrive pas à lire tes idées pour l’instant.')}</p></div>`
     : liste.length ? (due ? invitation(liste.length) : `<button class="btn-large id7-lien" data-id7-commencer>${ic('idee')}Revoir mes idées une par une</button>`)
-      + `<div class="section petite"><h2>Toutes tes idées</h2></div><div class="carte"><ul class="id7-liste" aria-label="Idées">${liste.map((i) => ligneIdee(i, auj)).join('')}</ul></div>`
+      + `<div class="section petite"><h2>Toutes tes idées</h2></div><div class="carte"><ul class="id7-liste" aria-label="Idées">${liste.map((i) => ligneIdee(i, auj, pc)).join('')}</ul></div>`
+      + (pc ? NOTER : '')
       : `<div style="height:14px"></div><div class="carte"><div class="tout-fait p6-vide">${ic('idee')}<b>Aucune idée notée</b><p>Dis « idée » quand tu ajoutes une chose : elle arrive ici, et on la revoit une fois par mois.</p></div></div>`;
   return `<div class="a4 p6 p7 idees7" data-aujourdhui="${esc(auj)}">${tete6()}`
     + `<h1 class="titre"><span>Idées</span><span class="compteur" data-compteur aria-label="${esc(n == null ? 'nombre inconnu' : `${n} ${pluriel(n, 'idée')}`)}">${esc(chiffre(n))}</span></h1>`
-    + '<p class="sous-titre">On les revoit une fois par mois.</p><div class="id7-zone">' + corps + '</div>' + pied6 + '</div>';
+    + '<p class="sous-titre">On les revoit une fois par mois.</p><div class="id7-zone">' + corps + '</div>'
+    + (pc ? `<aside class="h8-cote id7-cote" data-aujourdhui="${esc(auj)}" aria-label="Idée choisie"><div class="id7-zone"></div></aside>` : '') + pied6 + '</div>';
 }
+// C122 (I3) : noter une idée sur place, en bas de la liste (même saisie que « Ajouter », genre Idée imposé)
+const NOTER = '<form class="h8-noter" data-noter><input name="idee" maxlength="200" aria-label="Noter une idée" placeholder="+ Noter une idée" autocomplete="off"><button type="submit">Noter</button></form>';
 export const squeletteIdees = () => squelette6('idees7', 120);
 
 /** Une idée de la revue, en grand, avec les 4 choix. */
@@ -137,10 +145,29 @@ export function commencerRevue(racine, idees, o, { seule = false } = {}) {
 export function brancherIdees(racine, o, d) {
   if (!racine || racine.dataset.branche) return;
   racine.dataset.branche = '1';
+  const cote = /** @type {HTMLElement | null} */ (racine.querySelector('.id7-cote')); // C122 : l'ordinateur revoit les idées à droite
+  const ou = cote || racine;
+  const idees = (d && Array.isArray(d.idees)) ? d.idees : [];
+  const une = (li) => { // C122 (I1) : une idée choisie dans la liste, sa carte à droite
+    const i = li && idees.find((x) => x && x.id === li.dataset.ideeId); if (!i || !cote) return;
+    racine.querySelectorAll('[data-idee-id]').forEach((x) => x.classList.toggle('choisie', x === li));
+    commencerRevue(cote, [i], o, { seule: true });
+  };
+  racine.addEventListener('keydown', (e) => { const li = e.target instanceof Element && e.target.closest('[data-idee-id]'); if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); une(li); } });
+  racine.querySelector('[data-noter]')?.addEventListener('submit', async (e) => { // C122 (I3)
+    e.preventDefault();
+    const f = /** @type {HTMLFormElement} */ (e.currentTarget), champ = /** @type {HTMLInputElement} */ (f.querySelector('input')), texte = champ.value.trim();
+    if (!texte || f.dataset.envoi) return;
+    f.dataset.envoi = '1';
+    const r = await o.action({ action: 'ajouter', texte: 'Idée : ' + texte, fuseau: Intl.DateTimeFormat().resolvedOptions().timeZone }, null);
+    delete f.dataset.envoi;
+    if (r && r.ok !== false) { champ.value = ''; o.toast('Idée notée'); o.charger('idees'); }
+  });
   racine.addEventListener('click', (e) => {
     const t = e.target instanceof Element ? e.target : null;
     if (!t || racine.classList.contains('en-revue')) return;
-    if (t.closest('[data-id7-commencer]')) { commencerRevue(racine, (d && d.idees) || [], o); return; }
+    const li = t.closest('[data-idee-id]'); if (li) { une(li); return; }
+    if (t.closest('[data-id7-commencer]')) { commencerRevue(ou, idees, o); return; }
     if (t.closest('[data-id7-pas]')) {
       ecrireRevue({ revient: Date.now() + PAS_MAINTENANT_MS });
       const p = racine.querySelector('[data-id7-propose]');
@@ -155,10 +182,11 @@ export function brancherIdees(racine, o, d) {
     // pas encore lue dans Notion (création toute fraîche) : ajoutée ici avec son id et son titre
     const i = (d && Array.isArray(d.idees) ? d.idees.find((x) => x && x.id === id) : null)
       || (id && v && v.titre ? { id, titre: v.titre, genre: 'Idée', cree: new Date().toISOString() } : null);
-    if (i) { commencerRevue(racine, [i], o, { seule: true }); return; }
+    if (i) { commencerRevue(ou, [i], o, { seule: true }); return; }
     o.toast('Ton idée n’est pas encore dans la liste : réessaie dans un instant');
   }
-  if (o.etat && o.etat.revueDemandee) { o.etat.revueDemandee = false; if (d && Array.isArray(d.idees) && d.idees.length) commencerRevue(racine, d.idees, o); }
+  if (o.etat && o.etat.revueDemandee) { o.etat.revueDemandee = false; if (idees.length) { commencerRevue(ou, idees, o); return; } }
+  if (cote && idees.length) une(racine.querySelector('[data-idee-id]')); // C122 (T2) : la 1re idée (la plus ancienne) ouverte d'emblée
 }
 
 /**
