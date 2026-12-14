@@ -144,7 +144,7 @@ export async function etatReglages(r) {
     const { g, cheminApi } = await import('./_lmnp.js'), { texteDe } = await import('./_compta.js'), L = await import('./_compta_reglages_lus.js');
     const lister = async (/** @type {string} */ d) => { const x = await g(at, cheminApi(d) + ':/children?$top=999'); return x && Array.isArray(x.value) ? x.value.map((/** @type {any} */ it) => ({ ...it, dossier: d })) : null; };
     const texte = async (/** @type {any} */ it) => texteDe(at, { nom: it.name, dossier: it.dossier, modifie: it.lastModifiedDateTime });
-    comptes = L.fusionnerLus(reg.comptes, await L.lireComptes(reg.comptes, { an, lister, texte, societes }));
+    comptes = L.fusionnerLus(reg.comptes, await L.lireComptes(reg.comptes, { an, lister, texte, societes, codesBanques: REGISTRE.codesBanques || {} }));
   } catch (e) {
     const raison = e && /** @type {any} */ (e).reconnect ? 'OneDrive à reconnecter : relevés non lus' : 'relevés non lus (OneDrive indisponible)';
     comptes = reg.comptes.map((/** @type {any} */ c) => ({ ...c, ibanLu: null, ibanRaison: raison, cartesLues: [] }));
