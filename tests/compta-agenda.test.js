@@ -112,7 +112,7 @@ test('D109 (M2) : un seul « Sources » en bas, une ligne par tâche (titre cour
   // la règle « qui le fait » reste dans les sources (mêmes textes qu'avant, D63)
   const QF = { libelles: { appli: 'l’appli', aVerifier: 'qui le fait : à vérifier' }, taches: { classer: { faitPar: 'appli', raison: 'robot de tri', preuve: 'api/x.js' } } };
   const q = agenda({ id: 'lmnp' }, { ...LMNP, _photo: { quiFait: QF } }, ui);
-  assert.match(texte(q.slice(q.indexOf('ag2-sources'))), /Ranger 2 papiers à classer : Qui le fait : l’appli \(robot de tri\) Preuve : api\/x\.js/);
+  assert.match(texte(q.slice(q.indexOf('ag2-sources'))), /Ranger 2 papiers reçus pas reconnus : Qui le fait : l’appli \(robot de tri\) Preuve : api\/x\.js/);
 });
 test('C3 : textes de l’aide en 10 mots au plus (règle C2)', () => {
   const h = agenda({ id: 'lmnp' }, LMNP, ui) + agenda({ id: 'fci' }, FCI, ui);
@@ -130,7 +130,7 @@ test('C3 : tâches lues dans d, nombres et mois gardés (détails repliés)', ()
   assert.match(t, /Justifier 90 dépenses/);
   assert.match(t, /2 entrées d’argent à expliquer 2 lignes · 150,50 €/); // D107 (K7)
   assert.match(t, /1 relevé lu en partie ou pas lu lecture partielle/);
-  assert.match(t, /Ranger 2 papiers à classer/);
+  assert.match(t, /Ranger 2 papiers reçus pas reconnus/);
   assert.doesNotMatch(t, /Déposer 2 papiers d’entrées d’argent attendus/, 'pièces datées : une ligne par date, pas de doublon');
 });
 test('sans aucune date : ordre des tâches sans date, la 1re ouverte', () => {
@@ -140,7 +140,7 @@ test('sans aucune date : ordre des tâches sans date, la 1re ouverte', () => {
   assert.match(t, /Déposer 2 papiers attendus/);
   assert.match(t, /Avis de couponnement · oct\. · où : compte-titres/);
   assert.match(t, /Justifier 2 dépenses 2 lignes · 100,00 €/);
-  assert.match(t, /Vérifier 1 papier Navigo/);
+  assert.match(t, /Vérifier 1 papier reçu Navigo/);
   assert.match(t, /1 entrée d’argent à expliquer montant : 12,23 €/);
   assert.doesNotMatch(t, /somme des|Dire ce qu/, 'D107 (K7)');
 });

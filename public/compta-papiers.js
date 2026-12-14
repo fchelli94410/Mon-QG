@@ -155,7 +155,8 @@
       groupes.get(k).push(x);
     }
     for (const [doc, l] of groupes) {
-      const ou = l[0].ou ? ` · ${esc(l[0].ou)}` : '';
+      // D116 (P-2) : le chemin du site (« où le trouver ») est replié, la ligne garde seulement qui et quand
+      const ou = l[0].ou ? `<details class="cf-det"><summary>où le trouver</summary><div class="s">${esc(l[0].ou)}</div></details>` : '';
       const qui = l[0].bien || l[0].groupe ? `${esc(l[0].bien || l[0].groupe)} · ` : '';
       h += `<div class="mt"><div><div class="t">${esc(doc)}${l.length > 1 ? ` (${l.length})` : ''}</div><div class="s">${qui}${esc(periodes(l, ui))}${ou}</div></div>${deposer(ui)}</div>`;
     }
@@ -388,7 +389,7 @@
       const sous = (x) => (typeof x === 'string' ? '' : x.bien || x.groupe || x.dossier || '');
       const vus = aClasser.slice(0, 3).map((x) => ui.row(C.bleu[0], C.bleu[1], 'box', esc(sansExt(nom(x))), esc(sous(x)), ' data-action="ancien"')).join('');
       const reste = aClasser.length > 3 ? `<div class="mt"><div class="s">+ ${aClasser.length - 3} autre${aClasser.length - 3 > 1 ? 's' : ''} papier${aClasser.length - 3 > 1 ? 's' : ''} à ranger</div></div>` : '';
-      h += ui.H('Papiers à classer', String(aClasser.length));
+      h += ui.H('Papiers reçus pas reconnus', String(aClasser.length));
       h += `<div class="card">${vus}${reste}<div class="mt"><div class="s">reçus mais pas reconnus : dire ce que c’est dans l’ancienne page</div></div></div>`;
     }
 
@@ -418,7 +419,7 @@
     }
 
     if (!h) return '';
-    return `<details class="pap-plus"><summary class="h" style="cursor:pointer;list-style:none"><span>Sources</span><small style="font-size:13px;font-weight:600;color:#4B5563">relevés de banque et historique</small></summary>${h}</details>`;
+    return `<details class="pap-plus"><summary class="h" style="cursor:pointer;list-style:none"><span>Sources</span></summary>${h}</details>`;
   }
 
   racine.ComptaVues.papiers = function (ent, d, ui) {

@@ -19,7 +19,7 @@ test('D115 (B2, B4) : année en cours : étapes 6 à 8 « plus tard », boutons 
   const etapes = etapesBilanSociete({ an: ENCOURS, auj: AUJ, cfg: FCI, decl: null, papiers: null });
   const h = V.comptable.parcoursSociete({ an: ENCOURS, etapes, documents: { cabinet: [] } }, ui, ENCOURS, { id: 'fci' });
   assert.equal((h.match(/>plus tard</g) || []).length, 3);
-  assert.match(h, /<button type="button" class="pill bc-bt" disabled>Voir la liasse<\/button>/);
+  assert.match(h, /<button type="button" class="pill bc-bt" disabled style="[^"]*dashed[^"]*">Voir la liasse<\/button>/, 'D116 (B-2) : grisé mais lisible');
   assert.match(h, /Déposer les déclarations de TVA/); assert.match(h, new RegExp(`Voir le bilan ${CLOSE}`)); assert.match(h, /Voir dans l’Agenda/);
   assert.equal((h.match(/<summary>Sources<\/summary>/g) || []).length, 1, 'un seul « Sources »');
   assert.ok(h.lastIndexOf('Documents de l’année') < h.indexOf('<summary>Sources</summary>'), 'Sources en bas de page');
@@ -35,7 +35,7 @@ test('D115 (B10, B11, B14) : année close : une ligne grise, points à vérifier
   assert.match(h, /décision signée le 04\/06\//); assert.match(h, /\d+ points? à vérifier<\/b> dans le parcours/);
   assert.doesNotMatch(h, /<span class="tagg">Année \d{4} close<\/span>/, 'B11 : « close » une fois (en-tête de page)');
   assert.equal((h.match(/<summary>Sources<\/summary>/g) || []).length, 1);
-  assert.match(h, /title="x\.pdf"/); assert.match(h, /data-action="pieces">Chercher</, 'B13 : une action sur chaque pièce');
+  assert.match(h, /title="x\.pdf"/); assert.match(h, /data-action="pieces">Retrouver le fichier</, 'B13 puis D116 (B-7) : une action sur chaque pièce');
 });
 
 test('D115 (R1) : comptes bancaires en mots (réglages), numéro en petit', () => {

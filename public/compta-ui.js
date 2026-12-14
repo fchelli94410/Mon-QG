@@ -70,7 +70,7 @@
     const h = puces(items);
     if (!h) return '';
     const n = (h.match(/<li>/g) || []).length;
-    return `<details class="cf-afaire"><summary class="s">${n} point${n > 1 ? 's' : ''} à compléter</summary>${h}</details>`;
+    return `<details class="cf-afaire"><summary class="s">${n} point${n > 1 ? 's' : ''} à vérifier</summary>${h}</details>`;
   }
   /** D79 : petite pastille grise « provisoire » à côté d'un chiffre pas encore définitif (au lieu d'un gros « incomplet »). */
   const provisoire = () => '<span class="tagg" style="margin-left:8px;font-size:12px;color:#4B5563;background:#F3F4F6;vertical-align:middle">provisoire</span>';

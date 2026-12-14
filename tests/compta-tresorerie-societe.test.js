@@ -131,21 +131,23 @@ test('F1 (6) : Résultats société : duo, liste par compte bancaire, En détail
   const h = V.bilan(ENT, { _photo: await photoSoc() }, ui);
   assert.match(h, /cf-duo/); assert.match(h, /Trésorerie nette/); assert.match(h, /Résultat comptable/);
   // MOYEN 3 (relecture F1+F4) puis D115 (F5, A1-A3, A5) : « provisoire » seul ; les raisons dans un seul dépliant (nombre = nombre de raisons)
-  assert.match(h, />provisoire</); assert.doesNotMatch(h, /provisoire, à vérifier/); assert.match(h, /cf-afaire"><summary class="s">\d+ points? à compléter<\/summary>[^]*Plus-value sur les titres : pas encore comptée/);
+  assert.match(h, />provisoire</); assert.doesNotMatch(h, /provisoire, à vérifier/); assert.match(h, /cf-afaire"><summary class="s">\d+ points? à vérifier<\/summary>[^]*Plus-value sur les titres : pas encore comptée/);
   assert.doesNotMatch(h.split('cf-compta')[1].split('cf-pli')[0], /471000|\(s\)|compte lu le moins loin\)/, 'D115 : ni numéro de compte, ni « (s) », ni phrase technique sous le chiffre');
   const hp = V.bilan(ENT, { _photo: { ...(await photoSoc()), resultat: resultatSociete({ an: 2026, cfg: CFG, tenue: { ...(await T()), supposees: [], points: [] }, controle: { egal: true } }) } }, ui);
   assert.match(hp, />provisoire</, 'coupure 2025 reprise, rien de supposé : « provisoire » seul (D111)'); assert.doesNotMatch(hp, /Plus-value sur les titres/);
-  assert.match(h, /dont reprise des écritures de fin 2025/); assert.match(h, /fin 2025 reprise/);
+  assert.match(h, /dont reprise des écritures de fin 2025/); assert.doesNotMatch(h, /fin 2025 reprise/, 'D116 (A-1) : dit seulement dans « Comment c’est calculé »');
   assert.match(h, /2025 comprend les écritures de clôture du cabinet/, 'FAIBLE 6 : comparaison honnête');
   assert.doesNotMatch(h, /hors écritures de fin d’année/);
   assert.match(h, /il ne contrôle pas le classement des lignes/, 'MOYEN 3 : ce que vérifie le contrôle');
   const p0 = await photoSoc();
   const hv = V.bilan(ENT, { _photo: { ...p0, resultat: resultatSociete({ an: 2026, cfg: CFG, tenue: { ...(await T()), coupure: undefined } }) } }, ui);
-  assert.match(hv, /points? à compléter/); assert.match(hv, /pas toutes reprises/);
+  assert.match(hv, /points? à vérifier/); assert.match(hv, /pas toutes reprises/);
   assert.match(V.fiche(ui, p0, { chiffre: 'soc.resultat' }), /Reprise au 1er janvier des écritures de fin 2025/);
   assert.doesNotMatch(V.FICHES['soc.reste'].quoi, /gagné ou dépensé/); assert.match(V.FICHES['soc.reste'].quoi, /entré moins l’argent sorti/);
   assert.match(h, /Comptes bancaires/); assert.match(h, /512001/); // D115 (R1, R6) : numéro gardé en petit sous le nom
-  for (const t of ['En détail', 'Dépenses par famille', 'Comparé à 2025', 'Mois après mois', '<summary><span class="t">Sources</span>']) assert.ok(h.includes(t), t);
+  for (const t of ['En détail', 'Dépenses par famille', 'Comparé à 2025', 'Mois après mois', '<summary class="s">Sources</summary>']) assert.ok(h.includes(t), t);
+  assert.match(h, /<details class="card cf-sec" open><summary><span class="t">Dépenses par famille<\/span><span class="s">toutes les dépenses/, 'D116 (R-1, R-2) : ouvert, « dépenses »');
+  assert.doesNotMatch(h, /toutes les sorties/);
   assert.match(h, /Placements, non comptés/);
   assert.doesNotMatch(h, /appartement|Loyers encaissés|location meublée/i);
   assert.match(h, new RegExp(ui.eur(41421.75).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'perte 2025 lue, dans la comparaison');

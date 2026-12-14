@@ -449,9 +449,9 @@
   /** Bouton d'une étape de société : pages existantes de la société (societe.html), onglet Papiers. */
   function boutonSociete(x, ui, id, an) {
     const b = (attrs, t) => `<button type="button" class="pill bc-bt" ${attrs}>${ui.esc(t)}</button>`, s = encodeURIComponent(id);
-    if (x.id === 'papiers') return b('data-onglet="2"', 'Aller aux papiers');
+    if (x.id === 'papiers') return x.etat === 'fait' ? '' : b('data-onglet="2"', 'Aller aux papiers'); // D116 (B-9) : étape faite, pas de bouton
     // D115 (F5, B3, B4) : un bouton par étape ; grisé tant que l'étape n'est pas ouverte (« plus tard ») ; aucun si elle est faite (sauf la liasse)
-    const tard = x.etat === 'plus tard', off = (t) => `<button type="button" class="pill bc-bt" disabled>${ui.esc(t)}</button>`;
+    const tard = x.etat === 'plus tard', off = (t) => `<button type="button" class="pill bc-bt" disabled style="opacity:1;color:#4B5563;border:1px dashed #C9CCD3;background:transparent">${ui.esc(t)}</button>`; // D116 (B-2) : grisé mais lisible
     if (x.id === 'ecritures') return x.etat === 'fait' ? '' : b(`data-lien="/societe.html?s=${ui.esc(s)}&amp;o=encours"`, 'Voir les écritures');
     if (x.id === 'coupure') return x.etat === 'fait' ? '' : b(`data-lien="/societe.html?s=${ui.esc(s)}&amp;o=encours"`, 'Voir les écritures de fin d’année');
     if (x.id === 'tva') return x.etat === 'fait' ? '' : b('data-action="deposer"', 'Déposer les déclarations de TVA');
@@ -466,9 +466,12 @@
     const sg = (c) => (typeof c === 'number' && isFinite(c) ? `${c > 0 ? '+' : c < 0 ? '−' : ''}${ui.eur(Math.abs(c) / 100)}` : '<span class="bc-av">à vérifier</span>');
     const ln = (lib, val, cls) => `<div class="mt${cls ? ' ' + cls : ''}"><div class="s">${lib}</div><div class="amt">${val}</div></div>`;
     const L = R.liasse;
-    let h = ui.H(`Résumé du bilan ${ui.esc(R.an)}`, '') + '<div class="card pad bc-resume">'
-      + ln(`<b>${R.resultat < 0 ? 'Perte' : 'Bénéfice'} de l’année (résultat comptable)</b>`, `<b>${sg(R.resultat)}</b>`, 'bc-tot');
-    if (L) h += '<div class="s" style="font-weight:600;margin:12px 0 2px">Lu dans la liasse du cabinet</div>'
+    // D116 (B-8) : même chiffre clé que l'année en cours (grand, rouge ou vert), lu dans la décision signée ; puis les lignes de la liasse
+    const nb = typeof R.resultat === 'number' && isFinite(R.resultat);
+    let h = `<div class="card pad cf-compta"><div class="t">Résultat comptable ${ui.esc(R.an)}</div><div class="s">${nb ? (R.resultat < 0 ? 'perte de l’année' : 'bénéfice de l’année') : ''}${nb ? ' · ' : ''}arrêté par le cabinet</div>`
+      + `<div class="cf-gros" style="color:${nb ? (R.resultat < 0 ? '#B3442B' : '#2E9E62') : '#4B5563'}">${sg(R.resultat)}<span class="tagv" style="margin-left:8px;vertical-align:middle">arrêté</span></div></div>`
+      + ui.H(`Résumé du bilan ${ui.esc(R.an)}`, '') + '<div class="card pad bc-resume">';
+    if (L) h += '<div class="s" style="font-weight:600;margin:0 0 2px">Lu dans la liasse du cabinet</div>'
       + L.lignes.map((x) => ln(ui.esc(x.libelle), x.id === 'resultatFiscal' ? `<b>${sg(x.montant)}</b>` : x.id === 'deficitsAvant' || x.id === 'capitauxPropres' || x.id === 'impot' ? ui.eur(x.montant / 100) : sg(x.montant))).join('');
     return h + '</div>';
   }
@@ -483,7 +486,8 @@
     const pages = liens({ id }, an).map(([t, s, l]) => ligne(t, s, `<button type="button" class="bc-nt" data-lien="${e(l)}">Ouvrir</button>`)).join('');
     // D115 (F5, B7, B12, B13) : pas de carte vide (une ligne grise) ; nom du fichier en infobulle ; « Ouvrir » ou « Chercher » sur chaque pièce
     return ui.H('Documents de l’année', cab.length ? '' : 'pièces du cabinet après la clôture') + '<div class="card">'
-      + cab.map((x) => ligne(x.titre, 'du cabinet', x.lien ? `<a class="bc-nt" href="${e(x.lien)}" target="_blank" rel="noopener">Ouvrir</a>` : '<button type="button" class="bc-nt" data-action="pieces">Chercher</button>', String(x.sous || '').replace(/ · du cabinet$/, ''))).join('')
+      + cab.map((x) => ligne(x.titre, 'du cabinet', x.lien ? `<a class="bc-nt" href="${e(x.lien)}" target="_blank" rel="noopener">Ouvrir</a>` : '<button type="button" class="bc-nt" data-action="pieces">Retrouver le fichier</button>', String(x.sous || '').replace(/ · du cabinet$/, ''))).join('')
+      + ui.row(C.gris[0], C.gris[1], 'dl', 'Retrouver toutes les pièces', 'chercher et ouvrir chaque papier de l’année', ' data-action="pieces" style="cursor:pointer"') // D116 (B-1) : dans le même bloc
       + `<details class="bc-plus bc-pad bc-fichiers"><summary>Fichiers pour le cabinet</summary>${pages}</details></div>`;
   }
 
@@ -524,7 +528,7 @@
     if (V.impotsALire) h += V.impotsALire(d, ui);
     if (V.anneesPassees) h += V.anneesPassees(d, ui);
     // D102 (correction 8) : location meublée, plus de bloc « Déclaration » répété (documents sous chaque étape)
-    if (V.piecesDeclaration && ent.id !== 'lmnp') h += V.piecesDeclaration(ui);
+    if (V.piecesDeclaration && ent.id !== 'lmnp' && !soc) h += V.piecesDeclaration(ui); // D116 (B-1) : société : déjà dans « Documents de l'année »
     // D106 (B1) puis D107 (K1) : location meublée, « Documents de l'année » est dans le parcours (3e bloc), jamais en bas de page
     if (ent.id !== 'lmnp' && !soc) h += documentsAnnee(ui, null, null, an, ent); // D107 (K1) : même bloc « Documents de l'année » pour chaque entité
     return h;

@@ -272,7 +272,7 @@ test('D107 : « Sources », dossier sans « 1 - », référence de facture retir
     fournisseur: 'Syndic', montant: '120,00 €', statut: 'doublon possible', doublon_de: { nom: '2031-02 - Syndic - Facture FAC00000712 du 2031-02-03.pdf', dossier: 'Racine/Bien A/1 - Achat, prêt et gros travaux' } };
   const h = papiers({ id: 'lmnp' }, { ...LMNP, doublons: [x] }, ui);
   const db = listeDe(h, 'doublons');
-  assert.match(h, /<summary class="h"[^>]*><span>Sources<\/span><small[^>]*>relevés de banque et historique<\/small>/); assert.doesNotMatch(h, /Plus de détails/);
+  assert.match(h, /<summary class="h"[^>]*><span>Sources<\/span><\/summary>/, 'D116 (P-5) : « Sources » seul'); assert.doesNotMatch(h, /Plus de détails/);
   assert.match(db, />Syndic · Appel de fonds<\/div>/, 'référence retirée, le reste du titre gardé');
   assert.match(db, />Syndic · Facture du 2031-02-03<\/div>/, 'date gardée (pas une référence)');
   assert.doesNotMatch(texte(db), /FAC00000712|\d+ - (Appels|Achat)/);

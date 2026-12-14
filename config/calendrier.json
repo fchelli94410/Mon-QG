@@ -222,6 +222,10 @@
       "source": "CGI art. 240 et 89 A ; bofip.impots.gouv.fr BOI-BIC-DECLA-30-70-20-20250212 § 140 (seuil 2 400 €) et § 400 (courant janvier ; par dérogation avec la liasse, ann. III art. 344 I-0 bis) : le 31/01/2027 est un dimanche, l’outil vise le vendredi 29",
       "fait": null,
       "titreEcran": "Déclarer les honoraires versés en 2026 (DAS2)",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      },
       "noteEcran": "Montant 2026 à lire sur les factures du cabinet (en 2025 : 2 224 €, cabinet et juridique ensemble)"
     },
     {
@@ -547,7 +551,11 @@
       "confirmee": true,
       "source": "CGI art. 289 bis ; economie.gouv.fr/tout-savoir-sur-la-facturation-electronique-pour-les-entreprises (émission au 01/09/2027 pour les PME et micro-entreprises)",
       "fait": null,
-      "titreEcran": "Envoyer les factures en électronique par la plateforme"
+      "titreEcran": "Passer à l’envoi des factures en électronique (Tiime)",
+      "lien": {
+        "texte": "Ouvrir Tiime",
+        "url": "https://apps.tiime.fr/"
+      }
     },
     {
       "id": "facturation-chelsy-2027",

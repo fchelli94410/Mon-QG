@@ -127,9 +127,9 @@
     const nl = tab(b.nonLus);
     if (nl.length) T.push({ cle: 'nonlus', ic: 'search', titre: nl.length > 1 ? `${nl.length} relevés lus en partie ou pas lus` : '1 relevé lu en partie ou pas lu', sous: [...new Set(nl.map((x) => x && x.raison).filter(Boolean))].slice(0, 2).map(ui.esc).join(', ') || 'à vérifier', regles: regle('nonlus') });
     const av = tab(d.a_verifier);
-    if (av.length) T.push({ cle: 'verifier', ic: 'search', titre: `Vérifier ${pl(av.length, 'papier', 'papiers')}`, sous: [...new Set(av.map((x) => x.document).filter(Boolean))].slice(0, 2).map(ui.esc).join(', ') || 'à vérifier', regles: regle('verifier') });
+    if (av.length) T.push({ cle: 'verifier', ic: 'search', titre: `Vérifier ${pl(av.length, 'papier reçu', 'papiers reçus')}`, sous: [...new Set(av.map((x) => x.document).filter(Boolean))].slice(0, 2).map(ui.esc).join(', ') || 'à vérifier', regles: regle('verifier') });
     const ac = tab(d.a_classer);
-    if (ac.length) T.push({ cle: 'classer', ic: 'box', titre: `Ranger ${pl(ac.length, 'papier à classer', 'papiers à classer')}`, sous: '1 geste par papier', regles: regle('classer') });
+    if (ac.length) T.push({ cle: 'classer', ic: 'box', titre: `Ranger ${pl(ac.length, 'papier reçu pas reconnu', 'papiers reçus pas reconnus')}`, sous: 'dire ce que c’est, un papier à la fois', regles: regle('classer') });
     for (const x of T) { x.etapes = ETAPES[x.cle]; if (x.qui === undefined) x.qui = QF ? quiTexte(ui, QF, x.regles[0]) : ''; }
     return T;
   }
@@ -222,7 +222,9 @@
     L.sort((a, b) => (b.retard > 0) - (a.retard > 0) || a.date.localeCompare(b.date));
     const S = taches(d, ui).map((x) => ({ ...x, t: x.titre, date: '' }));
     // D115 (F5) : les tâches sans date (les vraies actions du moment) viennent juste après les retards, sous « À faire maintenant »
-    const tout = [...L.filter((x) => x.retard), ...S, ...L.filter((x) => !x.retard)];
+    // D116 (G-2) : une échéance d'aujourd'hui ou de demain passe en tête de « À faire maintenant » (la vraie urgence d'abord)
+    const urge = (x) => !x.retard && x.date && jour(x.date) - jour(x.ref) <= 1;
+    const tout = [...L.filter((x) => x.retard), ...L.filter(urge).map((x) => ({ ...x, urgent: true })), ...S, ...L.filter((x) => !x.retard && !urge(x))];
     if (!tout.length) {
       const etatB = d.banque && d.banque.etat ? ui.esc(d.banque.etat) : '';
       let h = `<div class="card"><div class="ext"><span class="tago">À vérifier</span></div><div style="padding:0 16px 14px"><div class="t">Aucune tâche trouvée dans l’état reçu</div><div class="s">${etatB ? `Contrôle des relevés : ${etatB}` : 'Aucun relevé manquant, papier attendu ni ligne à justifier n’est listé.'}</div></div></div>`;
@@ -255,7 +257,7 @@
     // Groupes : En retard, puis un groupe par mois, puis Sans date.
     const G = [];
     tout.forEach((x) => {
-      const k = x.retard ? 'retard' : x.date ? x.date.slice(0, 7) : 'sans-date';
+      const k = x.retard ? 'retard' : x.urgent || !x.date ? 'sans-date' : x.date.slice(0, 7);
       let g = G[G.length - 1];
       if (!g || g.k !== k) G.push(g = { k, l: [] });
       g.l.push(ligne(x));

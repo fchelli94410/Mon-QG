@@ -106,7 +106,7 @@
     });
     const hm = cf.horsMois; // lignes datées de l'année seule : total = somme des mois + cette ligne
     if (hm && nombre(hm.reste)) rows.unshift(`<div class="mt"><div><div class="t">Lignes datées de l’année seule</div><div class="s">loyers ${signe(ui, hm.loyers)} · dépenses ${sortie(ui, hm.depenses)} · impôts ${sortie(ui, hm.impots)} · sans mois, comptées dans le total</div></div><div class="amt">${signe(ui, hm.reste)}</div></div>`);
-    const gris = L.some((m) => !m.complet) ? '<div class="pad" style="padding-bottom:4px"><div class="s">Mois en gris : incomplets (points à compléter en haut).</div></div>' : '';
+    const gris = L.some((m) => !m.complet) ? '<div class="pad" style="padding-bottom:4px"><div class="s">Mois en gris : incomplets (points à vérifier en haut).</div></div>' : '';
     const partiels = L.filter((m) => !m.complet).length; // D102 (chiffre « à vérifier » de l'audit) : les mois incomplets sont comptés aussi
     return pli('Mois après mois', `${L.length} mois${partiels ? `, dont ${partiels} incomplet${partiels > 1 ? 's' : ''}` : ''}`, gris + rows.join('')); // D106 (R5)
   }
@@ -206,7 +206,7 @@
       // D115 (F5) : une ligne de période (même forme que la trésorerie), « provisoire » seul ; les raisons en un seul dépliant
       // (« N points à compléter » = nombre réel de raisons), le détail de chaque point dans « Comment c'est calculé »
       const pts = ok ? AV : liste(R.raisons);
-      h += `<div class="cf-gros" style="color:${couleur(R.resultat)}">${BC(ui, 'soc.resultat', {}, sgSoc(ui, R.resultat))}${PROV_TAG('provisoire')}</div><div class="s">${R.jusquau ? periodeJusqua(ui, R.jusquau) : 'période à vérifier'}${EX && liste(EX.lignes).length ? ` · fin ${ui.esc(avant)} reprise` : ''}</div>${pts.length ? ui.aCompleter(pts) : ok ? '' : ui.aCompleter(['à vérifier'])}`
+      h += `<div class="cf-gros" style="color:${couleur(R.resultat)}">${BC(ui, 'soc.resultat', {}, sgSoc(ui, R.resultat))}${PROV_TAG('provisoire')}</div><div class="s">${R.jusquau ? periodeJusqua(ui, R.jusquau) : 'période à vérifier'}</div>${pts.length ? ui.aCompleter(pts) : ok ? '' : ui.aCompleter(['à vérifier'])}`
         + `<details class="cf-pli"><summary>${CALC}</summary><div style="margin-top:6px">${ligne('Produits (classe 7)', sgSoc(ui, R.produits), VERT)}${ligne('Charges (classe 6)', sortie(ui, R.charges))}${EX && nombre(EX.effet) && liste(EX.lignes).length ? ligne(`dont reprise des écritures de fin ${ui.esc(avant)}`, sgSoc(ui, EX.effet)) : ''}</div>`
         + `<div class="s" style="margin-top:6px">Résultat provisoire = produits − charges des écritures tirées des relevés lus${EX && liste(EX.lignes).length ? `, avec la reprise au 1er janvier des écritures de fin ${ui.esc(avant)} du cabinet (grand livre)` : ''} ; les estimations de l’appli et les valeurs supposées ne sont pas comptées ; les écritures de fin ${ui.esc(an)} restent à passer à la clôture.</div>`
         + `${[...(ok ? [] : AV), ...liste(R.points)].map((x) => `<div class="s" style="margin-top:4px">${ui.esc(x.texte)} : ${ui.esc(x.detail)}</div>`).join('')}${R.jusquau ? `<div class="s" style="margin-top:4px">Période : relevés de tous les comptes lus jusqu’au ${ui.esc(ui.dateFr(R.jusquau))} (le compte lu le moins loin fixe la date).</div>` : ''}</details>`;
@@ -227,10 +227,11 @@
     const M = Number(cf.dernierMoisClos) || 0;
     const per = M === 12 ? 'trésorerie de l’année entière' : M ? `trésorerie de janvier à fin ${MOIS_LONG[M - 1]}` : '';
     const ent = [per, B.some((b) => !b.complet) ? 'provisoire' : ''].filter(Boolean).join(' · ');
-    const cell = (v, html) => (nombre(v) ? `<span class="amt" style="color:${couleur(v)}">${html}</span>` : `<span class="amt" style="color:${GRIS}">— <small>à vérifier</small></span>`);
-    return ui.H('Comptes bancaires', ent) + /* D115 (F5) : comptes en mots (config › releves.comptes[].nom), numéro en petit */ '<div class="card cf-liste"><div class="cf-lh"><span>Compte</span><span>Trésorerie nette</span><span>Solde au dernier relevé</span><span></span></div>' + B.map((b) => {
+    const cell = (v, html, noir) => (nombre(v) ? `<span class="amt" style="color:${noir ? '#1F2937' : couleur(v)}">${html}</span>` : `<span class="amt" style="color:${GRIS}">— <small>à vérifier</small></span>`);
+    const solde = (c) => `${c < 0 ? '−' : ''}${ui.eur(Math.abs(c) / 100)}`; // D116 (R-3) : un solde n'est pas un gain : noir, sans « + »
+    return ui.H('Comptes bancaires') + (ent ? `<div class="s" style="margin:-4px 4px 8px">${ent}</div>` : '') + /* D116 (R-5) : période sous le titre */ /* D115 (F5) : comptes en mots (config › releves.comptes[].nom), numéro en petit */ '<div class="card cf-liste"><div class="cf-lh"><span>Compte</span><span>Trésorerie nette</span><span>Solde au dernier relevé</span><span></span></div>' + B.map((b) => {
       const lu = b.lu ? `Relevés lus jusqu’au ${ui.esc(ui.dateFr(b.jusquau))} (${pl(b.releves, 'relevé')})` : 'Relevés pas lus : à vérifier';
-      return `<details class="cf-li"><summary><span class="t">${ui.esc(b.titre || b.nom || b.compte)}<small style="display:block;font-weight:400;color:#4B5563">${ui.esc(b.titre || b.nom ? `n° ${b.compte}` : '')}</small></span>${cell(b.reste, BC(ui, 'soc.compte', { bien: b.compte }, signe(ui, b.reste)))}${cell(b.solde, signe(ui, b.solde))}<span class="cf-chev" aria-hidden="true">›</span></summary><div class="cf-li-corps">`
+      return `<details class="cf-li"><summary><span class="t">${ui.esc(b.titre || b.nom || b.compte)}<small style="display:block;font-weight:400;color:#4B5563">${ui.esc(b.titre || b.nom ? `n° ${b.compte}` : '')}</small></span>${cell(b.reste, BC(ui, 'soc.compte', { bien: b.compte }, signe(ui, b.reste)))}${cell(b.solde, nombre(b.solde) ? solde(b.solde) : '—', true)}<span class="cf-chev" aria-hidden="true">›</span></summary><div class="cf-li-corps">`
         + (b.lu ? ligne('Entrées d’argent', signe(ui, b.entrees), VERT) + ligne('Sorties d’argent', sortie(ui, b.sorties))
           + (b.internes ? ligne('Virements entre comptes (non comptés)', signe(ui, b.internes)) : '') + (b.placements ? ligne('Placements (non comptés)', signe(ui, b.placements)) : '') : '')
         + `<div class="s" style="margin-top:4px">${lu}</div></div></details>`;
@@ -250,7 +251,7 @@
       return `<div class="mt"><div style="display:flex;gap:10px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${m.complet ? couleur(m.reste) : '#C9CCD3'};flex:none"></span><div><div class="t">${nom}</div><div class="s">entrées ${signe(ui, m.entrees)} · sorties ${sortie(ui, m.sorties)}</div></div></div>${amt}</div>`;
     });
     const partiels = L.filter((m) => !m.complet).length;
-    const gris = partiels ? '<div class="pad" style="padding-bottom:4px"><div class="s">Mois en gris : incomplets (points à compléter en haut).</div></div>' : '';
+    const gris = partiels ? '<div class="pad" style="padding-bottom:4px"><div class="s">Mois en gris : incomplets (points à vérifier en haut).</div></div>' : '';
     return pli('Mois après mois', `${L.length} mois${partiels ? `, dont ${partiels} incomplet${partiels > 1 ? 's' : ''}` : ''}`, gris + rows.join(''));
   }
   /** Comparé à l'année d'avant : à l'année seulement (l'année close n'a que des soldes annuels), et l'écran le dit. */
@@ -274,7 +275,7 @@
   function sourcesSoc(ui, p, cf) {
     const R = p.resultat || {}, R1 = (p.n1 && p.n1.resultat) || {};
     const S = [...liste(cf && cf.sources), R.lu ? R.source : '', R1.lu ? `Résultat ${p.n1.an} : ${R1.source}` : ''].filter(Boolean);
-    return pli('Sources', '', /* D115 (F5, X4) : même libellé « Sources » partout */ `<div class="pad"><div class="s">Trésorerie : mouvements lus sur les relevés bancaires, classés par les règles de la société ; virements entre ses comptes et placements à part. Résultat : écritures tirées des relevés (année en cours) ou décision d’affectation signée (année close).</div>${cf && cf.controle ? `<div class="s" style="margin-top:4px">Contrôle des relevés : écritures des comptes bancaires = soldes imprimés sur les derniers relevés − soldes de départ${cf.controle.egal ? ', égal au centime' : ' : écart, à vérifier'}. Il prouve que chaque relevé est lu en entier ; il ne contrôle pas le classement des lignes.</div>` : ''}${S.map((x) => `<div class="s" style="margin-top:4px">${ui.esc(x)}</div>`).join('')}</div>`);
+    return `<details class="cf-det" style="margin:14px 4px 0"><summary class="s">Sources</summary>` + /* D116 (R-4) : même style « ▶ Sources » que les autres onglets */ `<div><div class="s">Trésorerie : mouvements lus sur les relevés bancaires, classés par les règles de la société ; virements entre ses comptes et placements à part. Résultat : écritures tirées des relevés (année en cours) ou décision d’affectation signée (année close).</div>${cf && cf.controle ? `<div class="s" style="margin-top:4px">Contrôle des relevés : écritures des comptes bancaires = soldes imprimés sur les derniers relevés − soldes de départ${cf.controle.egal ? ', égal au centime' : ' : écart, à vérifier'}. Il prouve que chaque relevé est lu en entier ; il ne contrôle pas le classement des lignes.</div>` : ''}${S.map((x) => `<div class="s" style="margin-top:4px">${ui.esc(x)}</div>`).join('')}</div></details>`;
   }
   /** Société à l'IS : état des lieux (d._photo) lu ; sinon lecture en cours. */
   function societe(d, ui) {
@@ -284,7 +285,7 @@
     let h = duoSociete(ui, p, an);
     if (cf) {
       const T = cf.total || {};
-      const fam = liste(T.familles).length ? pli('Dépenses par famille', `toutes les sorties · <span class="cf-sig" style="color:${couleur(-T.sorties)}">${sortie(ui, T.sorties)}</span>`, `<div class="pad">${famillesSoc(ui, T.familles)}<div class="s" style="margin-top:6px">Familles = comptes du plan comptable général ; la somme redonne les sorties d’argent.</div></div>`) : '';
+      const fam = liste(T.familles).length ? pli('Dépenses par famille', `toutes les dépenses · <span class="cf-sig" style="color:${couleur(-T.sorties)}">${sortie(ui, T.sorties)}</span>`, `<div class="pad">${famillesSoc(ui, T.familles)}<div class="s" style="margin-top:6px">Familles = comptes du plan comptable général ; la somme redonne l’argent sorti des comptes.</div></div>`).replace('<details class="card cf-sec">', '<details class="card cf-sec" open>') : ''; // D116 (R-1, R-2) : ouvert d'office, « dépenses »
       // D115 (F5, R3) : les dépenses par famille juste sous les deux chiffres (décomposition directe), puis les comptes et le détail
       h += fam + comptesSociete(ui, cf) + ui.H('En détail', '') + comparaisonSoc(ui, p, cf) + moisSoc(ui, cf) + sourcesSoc(ui, p, cf);
     }

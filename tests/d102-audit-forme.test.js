@@ -98,7 +98,7 @@ test('D106 Accueil : « N papiers reçus · N introuvables » puis « aucun autr
   const banque = { etat: 'bloquant', entrees: { bloquant: true, questions: [{ date: '2040-01-02', montant: 1 }, { date: '2040-01-03', montant: 2 }] }, bloquantDebits: true, moisManquants: [], aJustifierListe: [] };
   const h = V.accueil({ id: 'lmnp' }, { annee: 2040, total: { ok: 240, manque: 0, introuvable: 3 }, manquants: [], banque, _photo: { an: 2040, lu_le: '2040-12-13T10:00:00Z' } }, ui), t = txt(h);
   assert.match(t, /240 papiers reçus · 3 introuvables aucun autre papier attendu à ce jour/); assert.doesNotMatch(t, /\b0 manquant|registre lu le/);
-  assert.match(t, /2 entrées d’argent à expliquer dire d’où vient chaque virement · dans Papiers/); assert.doesNotMatch(t, /lignes du relevé en retard/);
+  assert.match(t, /2 entrées d’argent à expliquer dire d’où vient chaque virement/); assert.doesNotMatch(t, /lignes du relevé en retard/);
   assert.match(h, /background:#FFF4E0;color:#9A6212"><svg[^>]*><path d="M3 10l9-6/, 'icône banque, comme dans Papiers');
 });
 
