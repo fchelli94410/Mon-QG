@@ -16,7 +16,7 @@ Depuis le 09/12, chaque point suit aussi les 8 règles de méthode de D72 (sourc
 7. Chaque papier attendu a une date où on vient le chercher. (14/12 soir D167 : FCI 14 papiers manquants sans date à l'écran car etat_gestion ne transmettait pas la date limite du moteur ; corrigé. Location meublée : les 8 « justificatifs » sans date sont des lignes de relevé à justifier, point 3)
 8. Tableau des sites : la partie Excel est finie ; il reste à le relier au robot.
 9. Lire toutes les boîtes mail où arrivent des factures (dont cf@fci-consulting.fr). — État au 08/12 au soir : **Fait le 08/12** : cf@fci-consulting.fr lue en IMAP, 13 mails lus à 10 h 08 ; l'adresse Gmail n'est jamais lue (Gmail interdit).
-10. Chaque facture rangée a son paiement trouvé.
+10. Chaque facture rangée a son paiement trouvé. (14/12 soir D168 : le contrôle de nuit tournait sans être montré ; son résultat est gardé et affiché dans /compta › Papiers)
 11. Un seul endroit où déposer les téléchargements faits à la main. — **Fait le 14/12** (passe en production, D162) : adresse de dépôt lue (Réglages › Collecte, dernier passage 14/12 16 h 16), boîte d'arrivée vide.
 12. La case « factures du mois » de FCI ne passe au vert que si tout le mois est là. — État au 08/12 au soir : vu marcher en production le 07/12 (case FCI 2026 jamais verte tant que des débits restent). — **Fait le 14/12** (passe en production, D162) : case FCI 2026 « factures du mois » toujours rouge tant que janvier à octobre manquent.
 13. Vérifier sur chaque facture qu'elle est bien au nom de la bonne société. — **Fait le 14/12** (passe en production, D162) : contrôle des factures FCI en ligne (125 contrôles, dont 79 « à refaire au nom de la société ») ; même moteur pour Chelsy.
