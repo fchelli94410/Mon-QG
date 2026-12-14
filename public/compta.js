@@ -19,7 +19,7 @@
     const e = entites[i] || { id: ent, nom: ent };
     const coul = COULEURS[i % COULEURS.length];
     const sous = `Année ${an} ▾`;
-    const haut = `<div class="top"><div class="sel" data-action="menu"><span class="av" style="background:${coul}${initiales(e.nom).length > 2 ? ';font-size:11px' : ''}">${ui.esc(initiales(e.nom))}</span><span class="nm">${ui.esc(e.nom)}<small>${ui.esc(sous)}</small></span>${ui.ic('down', 11, 2.8)}</div><a class="ico" href="/" aria-label="Accueil Mon QG" title="Accueil Mon QG">${ui.ic('home', 18)}</a></div>`
+    const haut = `<div class="top"><div class="sel" data-action="menu"><span class="av" style="background:${coul}${initiales(e.nom).length > 2 ? ';font-size:12px' : ''}">${ui.esc(initiales(e.nom))}</span><span class="nm">${ui.esc(e.nom)}<small>${ui.esc(sous)}</small></span>${ui.ic('down', 11, 2.8)}</div><a class="ico" href="/" aria-label="Accueil Mon QG" title="Accueil Mon QG">${ui.ic('home', 18)}</a></div>`
       // D102 (correction 5) : menu ordinateur comme la maquette validée : « Toutes mes entités » en haut, « Réglages » en bas (page des sites
       // et de la collecte, /sites, en attendant l'onglet Réglages complet)
       + `<div class="lien-ent" data-action="menu">‹ Toutes mes entités</div><a class="regl" href="/sites">${ui.GEAR}Réglages</a>`;
@@ -39,8 +39,9 @@
     const close = !!(d && ((d._photo && d._photo.close) || d.annee_close));
     const exos = d && racine.ComptaVues && racine.ComptaVues.exercices ? racine.ComptaVues.exercices(d, an, ui) : '';
     const actions = close ? '' : `<div class="pact"><button type="button" class="pbtn fonce" data-action="deposer">${ui.ic('up', 15)}Ajouter un papier</button><button type="button" class="pbtn" data-action="scanner">${ui.ic('cam', 15)}Scanner</button></div>`;
+    // D116 (B-6) : le badge « Année close » seulement s'il n'y a pas de pastilles d'années (la pastille « ✓ close » le dit déjà)
     // D106 (G5) : l'Agenda liste aussi des dates de l'année suivante : titre « Agenda » sans année (l'année est dans les pastilles)
-    const tete = `<div class="ptete"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><h1>${ui.esc(TITRES[onglet] || e.nom)}${VUES[onglet] === 'agenda' ? '' : ' ' + ui.esc(an)}</h1>${close ? '<span class="tagg">Année close · chiffres finalisés</span>' : ''}${exos}</div>${actions}</div>`;
+    const tete = `<div class="ptete"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><h1>${ui.esc(TITRES[onglet] || e.nom)}${VUES[onglet] === 'agenda' ? '' : ' ' + ui.esc(an)}</h1>${close && !exos ? '<span class="tagg">Année close · chiffres finalisés</span>' : ''}${exos}</div>${actions}</div>`;
     // D90 : « Haut de page » (NN/g, Back-to-Top : bas à droite, libellé texte, montré seulement en remontant après plusieurs écrans)
     const btnHaut = `<button type="button" class="haut" data-action="haut" aria-label="Revenir en haut de la page" hidden>${ui.ic('up', 14)}Haut de page</button>`;
     return `<div class="tel">${haut}${liste}<div class="main">${d ? aJour(d._fraicheur, d._ajOuvert, ui) : ''}${tete}${bandeau}${corps}</div>${ui.tabs(onglet)}${btnHaut}</div>`;
@@ -78,9 +79,11 @@
   let entites = [], ent = q.get('e') || 'lmnp', onglet = ongletDe(q.get('o')), menu = false;
   const an = Number(q.get('an')) || Number(new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 4)); // année à l'heure de Paris, comme le serveur
   const cache = {};
-  const photos = {}, photoVive = {}; // état des lieux de la 1re page (D53), location meublée seulement
+  const photos = {}, photoVive = {}; // état des lieux de la 1re page (D53) : location meublée, et société à l'IS (D110)
   const annees = () => { const e = entites.find((x) => x.id === ent); return e && Array.isArray(e.annees) ? e.annees : undefined; };
-  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (ent === 'lmnp' ? { _enCours: true } : undefined), _annees: annees(), _anChoisi: q.get('an') ? an : undefined, _fraicheur: fraiche, _ajOuvert: ajOuvert } : null, an, menu); };
+  // D110 (lot F1) : l'état des lieux chiffré dépend du type d'entité lu en config (liste des entités), jamais de son nom
+  const avecPhoto = (s) => { const e = entites.find((x) => x.id === s); return !!e && (e.type === 'location' || e.type === 'societeIS'); };
+  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (avecPhoto(ent) ? { _enCours: true } : undefined), _annees: annees(), _anChoisi: q.get('an') ? an : undefined, _fraicheur: fraiche, _ajOuvert: ajOuvert } : null, an, menu); };
   // D100 : « À jour au … » lu une fois par visite (même réponse pour toutes les entités : relevés et robots sont communs)
   let fraiche = /** @type {any} */ (null), ajOuvert = false;
   function fermerAJour() { ajOuvert = false; const p = app.querySelector('.aj-pan'); if (p) p.remove(); const b = app.querySelector('[data-action="ajour"]'); if (b) b.setAttribute('aria-expanded', 'false'); }
@@ -110,14 +113,14 @@
   // en direct de OneDrive (souvent plus de 30 s) la remplace dès qu'elle arrive. Jamais une copie sans sa date.
   const vivant = {};
   async function lirePhoto(s) {
-    if (s !== 'lmnp' || photoVive[s]) return;
+    if (!avecPhoto(s) || photoVive[s]) return;
     photoVive[s] = true;
     const base = `/api/compta-etat?s=${encodeURIComponent(s)}&vue=photo${qa()}`;
     try {
       if (!photos[s]) { const rc = await fetch(base + '&copie=1', { credentials: 'same-origin' }); const jc = rc.ok ? await rc.json().catch(() => null) : null; if (jc && !jc.copieAbsente && jc.copie && !photos[s]) { photos[s] = { ...jc, _enCours: true }; if (s === ent) montrer(); } }
       const r = await fetch(base, { credentials: 'same-origin' });
       const j = await r.json().catch(() => null);
-      if (r.ok && j && !(j.biensErreur && photos[s] && photos[s].biens)) photos[s] = j; else { photoVive[s] = false; if (photos[s]) photos[s] = { ...photos[s], _enCours: false, _echec: true }; else photos[s] = { biensErreur: (j && (j.erreur || j.message)) || `Erreur ${r.status}` }; }
+      if (r.ok && j && !(j.biensErreur && photos[s] && photos[s].biens) && !(j.photoErreur && photos[s] && photos[s].tresorerie && photos[s].tresorerie.lignes && photos[s].tresorerie.lignes.length)) photos[s] = j; else { photoVive[s] = false; if (photos[s]) photos[s] = { ...photos[s], _enCours: false, _echec: true }; else photos[s] = { biensErreur: (j && (j.erreur || j.message)) || `Erreur ${r.status}` }; }
     } catch { photoVive[s] = false; if (!photos[s]) photos[s] = { biensErreur: 'réseau indisponible' }; }
     if (s === ent) montrer();
   }

@@ -133,7 +133,7 @@ test('société : décisions perso et sans facture par la route gestion, crédit
   assert.equal(tuile(h, 'manquants'), '12');
   assert.equal(tuile(h, 'doublons'), '0');
   assert.equal(tuile(h, 'depenses'), '3');
-  assert.match(texte(listeDe(h, 'manquants')), /Factures et justificatifs du mois \(10\) Factures · 10 mois : janvier à octobre/);
+  assert.match(texte(listeDe(h, 'manquants')), /Factures et justificatifs du mois \(10 mois\) Factures · janvier à octobre/);
   const dp = listeDe(h, 'depenses');
   assert.match(dp, /data-pap-dec="sansfacture" data-pap-ent="fci"/);
   assert.match(dp, /data-pap-dec="perso" data-pap-ent="fci"/);
@@ -159,7 +159,7 @@ test('perso : dépenses traitées avec la location meublée, relevés manquants 
 test('chelsy : doublon sans clé = réponse dans l’ancienne page, à classer en texte', () => {
   const c = papiers({ id: 'chelsy', nom: 'C' }, CHELSY, ui);
   assert.equal(tuile(c, 'doublons'), '1');
-  assert.match(c, /<div class="s">8 sept\. 2031<\/div><div class="s">ETHICA · 3877,92 €/); // D106 (P2) : date en français, à part
+  assert.match(c, /<div class="s">8 sept\. 2031<\/div><div class="s">ETHICA · 3 877,92 €/); // D106 (P2) : date en français, à part ; D108 (L3) : espace des milliers
   assert.doesNotMatch(listeDe(c, 'doublons'), /data-pap-dec/);
   assert.match(c, /2031-01-12 - Tarification/);
   assert.equal(tuile(c, 'manquants'), '0');
@@ -240,7 +240,7 @@ test('G1 : « doublon » ne fait apprendre aucune règle fournisseur et ne vaut 
 
 test('M8 : entrées d’argent à expliquer dites sous les 3 chiffres (l’Agenda y envoie) ; année close au lieu de « à vérifier »', () => {
   const h = texte(papiers({ id: 'lmnp' }, { ...LMNP }, ui));
-  assert.match(h, /2 entrées d’argent à expliquer dire d’où vient chaque virement Voir la liste/); // D106 (P5, A3) : mêmes mots que l'Accueil, bouton vers la liste
+  assert.match(h, /2 entrées d’argent à expliquer virements reçus dont l’origine n’est pas dite dire d’où vient chaque virement ›/); // D115 (F5, P2) : 4e tuile, même style d’action
   assert.doesNotMatch(h, /rien d’autre à faire ici/);
   const c = papiers({ id: 'lmnp' }, { annee: 2025, annee_close: 'tout fourni', total: { manque: 0 }, manquants: [], banque: null }, ui);
   // D102 (correction 9) : année close = une carte « remis au cabinet », ni tuiles, ni Scanner, ni Déposer
@@ -261,6 +261,54 @@ test('D106 : doublons lisibles (nom, date en français, dossier court, chemin en
   assert.match(db, /title="Racine\/Sous-dossier\/Bien A\/2031-01-01[^"]*">ouvrir<\/a>/, 'chemin dans l’infobulle');
   assert.match(db, /class="pap-lien"[^>]*>retrouver le fichier<\/a>/); assert.doesNotMatch(db, />chercher</);
   assert.equal((db.split('<details class="pap-autres">')[0].match(/Est-ce le même papier/g) || []).length, 5);
-  assert.match(db, /<summary>Voir les 2 autres<\/summary>/);
+  assert.match(db, /<summary><span class="pill pap-voir">Voir les 2 autres<\/span><\/summary>/); // D109 (M8) : même bouton que « Voir la liste »
   assert.equal((db.match(/data-pap-dec="doublon"/g) || []).length, 7, 'chaque paire garde sa décision');
+});
+
+// D107 (5e passage de forme, K3 à K5) : « Sources » au lieu de « Plus de détails » ; dossier sans numéro de rangement ; références
+// de facture longues retirées du titre (le reste du titre gardé) ; question et boutons d'une paire sur une seule ligne
+test('D107 : « Sources », dossier sans « 1 - », référence de facture retirée, question et boutons sur une ligne', () => {
+  const x = { id: 'ID9', cle: 'fic|ID9', fichier: '2031-02-03 - Syndic - Appel de fonds FAC00000712 - 120,00 € - Bien A.pdf', dossier: 'Racine/Bien A/3 - Appels de fonds',
+    fournisseur: 'Syndic', montant: '120,00 €', statut: 'doublon possible', doublon_de: { nom: '2031-02 - Syndic - Facture FAC00000712 du 2031-02-03.pdf', dossier: 'Racine/Bien A/1 - Achat, prêt et gros travaux' } };
+  const h = papiers({ id: 'lmnp' }, { ...LMNP, doublons: [x] }, ui);
+  const db = listeDe(h, 'doublons');
+  assert.match(h, /<summary class="h"[^>]*><span>Sources<\/span><\/summary>/, 'D116 (P-5) : « Sources » seul'); assert.doesNotMatch(h, /Plus de détails/);
+  assert.match(db, />Syndic · Appel de fonds<\/div>/, 'référence retirée, le reste du titre gardé');
+  assert.match(db, />Syndic · Facture du 2031-02-03<\/div>/, 'date gardée (pas une référence)');
+  assert.doesNotMatch(texte(db), /FAC00000712|\d+ - (Appels|Achat)/);
+  assert.match(db, /<div class="s">Appels de fonds · Syndic · 120,00 €/); assert.match(db, />Achat, prêt et gros travaux · Syndic · 120,00 €/);
+  assert.match(db, /title="Racine\/Bien A\/3 - Appels de fonds\/[^"]*">ouvrir/, 'chemin complet toujours dans l’infobulle');
+  assert.match(db, /<div class="pap-q"><span class="s">Est-ce le même papier \?<\/span><span class="pill" data-pap-dec="doublon"[^>]*>Oui, c’est le même<\/span><span class="pill" data-pap-non="1"[^>]*>Non, 2 papiers différents<\/span><\/div>/);
+});
+
+// D108 (6e passage de forme, L3) : montant d'une paire au format habituel de l'appli (ui.eur, espace des milliers), même valeur lue ;
+// « rien à faire » sous une tuile à 0 = texte simple (pas la couleur des liens).
+test('D108 (L3) : « 9 700,00 € » dans les paires ; « rien à faire » en texte simple', async () => {
+  const x = { id: 'ID8', cle: 'fic|ID8', fichier: 'A.pdf', fournisseur: 'Fourn', montant: '9700,00 €', statut: 'doublon possible', doublon_de: { nom: 'B.pdf' } };
+  const h = papiers({ id: 'lmnp' }, { ...LMNP, doublons: [x] }, ui);
+  const db = listeDe(h, 'doublons');
+  assert.match(db, /Fourn · 9 700,00 €/); assert.doesNotMatch(db, /9700,00/);
+  assert.equal(ui.eur(9700), '9 700,00 €', 'même formateur que le reste de l’appli');
+  const h0 = papiers({ id: 'lmnp' }, { ...LMNP, doublons: [] }, ui);
+  assert.match(h0, /data-pap="doublons"[\s\S]*?<span class="pap-a pap-a0">rien à faire<\/span>/);
+  assert.doesNotMatch(h0, /<span class="pap-a">rien à faire/);
+  const css = (await import('node:fs')).readFileSync(new URL('../public/compta.css', import.meta.url), 'utf8');
+  assert.match(css, /\.pap-a\.pap-a0\{color:#4B5563;font-weight:400\}/);
+});
+
+// D109 (7e passage de forme, M8) : « Voir les N autres » est un bouton (même classe que « Voir la liste ») ; montant écrit dans le titre
+// d'une paire retiré (« 9700 TTC », « 9 700 € », « 150,21 € HT »), le reste du titre gardé, le montant toujours dit dans la ligne du dessous.
+test('D109 (M8) : « Voir les N autres » en bouton ; montant du nom de fichier gardé dans le titre (relecture), dit aussi dessous', () => {
+  const paire = (i, nom, montant) => ({ id: `ID${i}`, cle: `fic|ID${i}`, fichier: nom, dossier: 'Racine/Bien A', fournisseur: 'Fourn', montant, statut: 'doublon possible', doublon_de: { nom: `Autre ${i}.pdf`, dossier: 'Racine/Bien A' } });
+  const liste = [paire(1, 'Creacitiz facture travaux 9700 TTC.pdf', '9700,00 €'), paire(2, '2031-03 - Creacitiz - Acompte 9 700 € - Bien A.pdf', '9700,00 €'),
+    paire(3, 'Abonnement box 150,21 € HT.pdf', '150,21 €'), paire(4, 'Ticket 2031-02-03 lot 12.pdf', '3,00 €'), paire(5, 'Appel 3 2031.pdf', '4,00 €'), paire(6, 'Six.pdf', '1,00 €'), paire(7, 'Sept.pdf', '1,00 €')];
+  const h = papiers({ id: 'lmnp' }, { ...LMNP, doublons: liste }, ui);
+  const db = listeDe(h, 'doublons');
+  const titres = [...db.matchAll(/<div class="s">Papier 1<\/div><div class="t"[^>]*>([^<]*)<\/div>/g)].map((m) => m[1]);
+  assert.deepEqual(titres.slice(0, 5), ['Creacitiz facture travaux 9700 TTC', 'Creacitiz · Acompte 9 700 €', 'Abonnement box 150,21 € HT', 'Ticket 2031-02-03 lot 12', 'Appel 3 2031'], 'relecture D109 : titre fidèle au nom du fichier (un écart HT/TTC aide à répondre)');
+  assert.match(db, /Bien A · Fourn · 9 700,00 €/); assert.match(db, /Bien A · Fourn · 150,21 €/, 'montant toujours dans la ligne du dessous');
+  assert.match(db, /<details class="pap-autres"><summary><span class="pill pap-voir">Voir les 2 autres<\/span><\/summary>/);
+  assert.match(h, /class="pap-c" data-pap-voir="entrees"/, 'D115 (P2) : entrées d’argent en 4e tuile (plus de bouton « Voir la liste »)');
+  const un = listeDe(papiers({ id: 'lmnp' }, { ...LMNP, doublons: liste.slice(0, 6) }, ui), 'doublons');
+  assert.match(un, /<summary><span class="pill pap-voir">Voir l’autre<\/span><\/summary>/);
 });

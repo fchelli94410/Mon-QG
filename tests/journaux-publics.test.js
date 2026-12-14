@@ -67,7 +67,7 @@ test('D104 : la sortie entière des robots LMNP va dans le dossier chiffré (une
   for (const l of p.split('\n').filter((x) => /^\s+jq /.test(x))) assert.match(l, />>? point\.txt$/, 'lmnp-point.yml : rien dans le journal : ' + l.trim());
 });
 
-test('D107 : la clé des vraies données de test ne va qu’à la recette et à main ; la maintenance ne peut pas changer tests ni scripts', () => {
+test('D120 : la clé des vraies données de test ne va qu’à la recette et à main ; la maintenance ne peut pas changer tests ni scripts', () => {
   for (const f of readdirSync(join(RACINE, '.github/workflows'))) {
     const y = lire('.github/workflows/' + f);
     if (!y.includes('secrets.QG_CLE_DONNEES_TEST')) continue;

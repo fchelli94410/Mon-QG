@@ -8,12 +8,11 @@ import { texteMemesTaches } from './questionsForme.js';
 import { PAS_CLAIRE } from './questionsFile.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
 import { texteDoute, estMoi } from '../_fermeture.js';
-import { estMonNom, PRENOM } from '../_config.js';
-import { vueAccueil, manqueAccueil } from './accueilVue.js';
+import { estMonNom } from '../_config.js';
 import { lienAOuvrir } from './lienQuestion.js';
 import { lectureCoeur as lectureCoeurSync } from './copieNotion.js';
 import { evenementParis, heureParis } from './rdvJour.js';
-import { tableau, programme, maJournee, codeOrdre, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
+import { tableau, programme, codeOrdre, pointsDuMois, moisDetail, metriques, prochaineRelanceParDefaut } from './regles.js';
 
 // Synchronisation de transition avec Notion, en arrière-plan, au plus une fois toutes les 10 minutes par serveur.
 let derniereSynchro = 0;
@@ -58,6 +57,7 @@ export const lecteurs = {
   rdv: undefined, cascade: /** @type {null | ((id: string, body: any) => Promise<any>)} */ (null), // tests : faux Graph de poserRendezVous (lot 2), faux _cascade.modifierItem (changement de dossier)
   fiche: /** @type {null | ((id: string) => Promise<any>)} */ (null), // tests : fiche Notion relue avant la revue des idées (lot 7)
   documents: /** @type {null | ((q: string) => Promise<any[]>)} */ (async (q) => { const [{ chercher }, { ligneFichier }] = await Promise.all([import('../_souvenirs.js'), import('../_chercher.js')]); return (await chercher(q, { sources: ['document'], limite: 10 })).map(ligneFichier); }), // DC09 (ECR27) : fichiers OneDrive de la mémoire
+  agenda: /** @type {null | (() => Promise<any>)} */ (null), // tests : clé d'accès d'un faux Outlook pour l'agenda de la vue « jour » (C118)
   outlook: /** @type {null | (() => Promise<any>)} */ (null) // tests : faux Outlook des réponses prêtes (lot 6 : lecture et réécriture du brouillon, jamais d'envoi)
 };
 
@@ -67,7 +67,7 @@ export async function rendezVous(debut, fin) {
   try {
     const { jetonServeur } = await import('../_tri.js');
     const { getMsEvents } = await import('../_ms.js');
-    const at = await jetonServeur('Calendars.ReadWrite offline_access').catch(() => null);
+    const at = await (lecteurs.agenda || (() => jetonServeur('Calendars.ReadWrite offline_access')))().catch(() => null);
     if (!at) return { evenements: [], agenda: 'absent' };
     const r = await getMsEvents(at, `${debut}T00:00:00${decalage(debut)}`, `${fin}T23:59:59${decalage(fin)}`);
     if (!r.events) return { evenements: [], agenda: 'erreur' };
@@ -94,6 +94,8 @@ async function donnees(c) {
   ]);
   return (await import('./estimations.js')).avecRangs(c.base, { taches, relances, questions }); // TAC12, TAC13 : place à la main, priorité, durée
 }
+// DON1 (D3, 08/12) : base illisible = « je n'arrive pas à lire tes données » (écran entier), jamais une liste vide
+export const lireDonnees = (c) => donnees(c).catch((e) => { throw Object.assign(new Error('Je n’arrive pas à lire tes données. Réessaie dans un moment.'), { manque: [{ source: 'D3', texte: 'Je n’arrive pas à lire tes données.' }], cause: e }); });
 
 // Une question en deux lignes (Franck, 27/11) : le sujet en gras, et dessous ce que Mon QG demande, en court.
 const court = (s, n = 48) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
@@ -206,7 +208,36 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
 }
 
 // La file des questions : vérifiée par le guichet (au plus toutes les 5 minutes en entier ; sinon simple rangement).
-let dernierTri = 0;
+// C118 (14/12) : la date du dernier tri est aussi gardée dans qg_etat (guichet:dernier_tri) : une instance neuve (démarrage à
+// froid) ne refait plus le tri complet si une autre (écran, tri des mails) l'a fait il y a moins de 5 minutes.
+// Relecture C118 : un seul tri à la fois par instance (promesse partagée, date notée avant tout await) ; date écrite après un
+// tri réussi seulement ; une date gardée « dans le futur » (plus de 60 s) est ignorée.
+let dernierTri = 0, forcerTri = false, triEnCours = /** @type {Promise<any> | null} */ (null);
+const CLE_TRI = 'guichet:dernier_tri', TRI_MS = 5 * 60000;
+async function dateTriRecente(c) {
+  const v = (await Promise.resolve().then(() => c.base.etats(CLE_TRI)).catch(() => ({})))[''];
+  const t = Date.parse(String(v || '')), n = Date.now();
+  if (Number.isNaN(t) || n - t > TRI_MS || t > n + 60000) return false;
+  dernierTri = t; return true;
+}
+/** null = pas de tri à faire ; sinon la promesse du bilan (null si qg_etat dit qu'il vient d'être fait). */
+function lancerTri(c, force, o) {
+  if (triEnCours && !force) return triEnCours;
+  const garde = !force && !forcerTri;
+  if (garde && Date.now() - dernierTri <= TRI_MS) return null;
+  const avant = triEnCours;
+  dernierTri = Date.now(); forcerTri = false;
+  const p = (async () => {
+    if (avant) await avant.catch(() => {});
+    if (garde && await dateTriRecente(c)) return null;
+    const b = await c.guichet().trier(o);
+    Promise.resolve().then(() => c.base.etatEcrire(CLE_TRI, new Date().toISOString())).catch(() => {}); // sans attendre
+    return b;
+  })();
+  triEnCours = p;
+  p.catch(() => {}).finally(() => { if (triEnCours === p) triEnCours = null; });
+  return p;
+}
 // QUE5 (08/12) : plan = true (écran, Claude) → la file du jour, 5 questions par jour de Paris au plus (guichet.planifier) ;
 // plan = false (tri des mails) → toute la file vérifiée, sans rien compter.
 // C93 (MES2 T6) : lecture = true (robot d'écran de nuit) → la file rangée telle quelle, sans tri du guichet ni planifier (aucune écriture,
@@ -218,25 +249,38 @@ export async function fileQuestions(c, d = /** @type {any} */ (null), { force = 
   const fin = (file) => (plan ? c.guichet().planifier(file) : file);
   // DOS4 (spec § 4.6) : au tri des mails, une fois par jour, « On ajoute une étape ? » pour les dossiers sans étape depuis le 8e jour
   if (force && notion && !plan) await (await import('./dossiersVue.js')).poserQuestionsEtape(c, { projets: lecteurs.projets }).catch((e) => console.warn('dossiers sans étape', e.message));
-  if (force || Date.now() - dernierTri > 5 * 60000) {
-    dernierTri = Date.now();
+  const tri = lancerTri(c, force, { notion, budgetMs, presenter: pres });
+  if (tri) {
     try {
-      const b = await c.guichet().trier({ notion, budgetMs, presenter: pres });
-      return fin(b.ouvertes.filter((x) => !pres(x).inutile));
+      const b = await tri;
+      if (b) return fin(b.ouvertes.filter((x) => !pres(x).inutile));
     } catch (e) { console.warn('tri des questions', e.message); }
   }
   const ouvertes = (await c.base.lire('qg_questions', { statut: 'ouverte' })).filter((x) => !pres(x).inutile);
   return fin(ouvertes.sort(c.guichet().rang));
 }
-export const remettreTriAZero = () => { dernierTri = 0; };
+export const remettreTriAZero = () => { dernierTri = 0; forcerTri = true; };
 
+// 04/12 (règles B, C, D) : le guichet vérifie chaque question ouverte (réponse déjà écrite → « Traité », doublons réunis)
+// puis la file est rangée par urgence ; UNE seule question est montrée, la suivante vient après la réponse.
+/** @param {any} c @param {any} d @param {{ lecture?: boolean, docs?: Promise<any> | null }} [o] docs : état des documents déjà demandé */
+export async function questionsDe(c, d, { lecture = false, docs = null } = {}) {
+  const inv = await import('./inventaireDocs.js');
+  const pDocs = docs || inv.etatEnCache(); // DON2 : en parallèle de la file, gardé 10 min (jamais une attente de Graph à chaque geste)
+  pDocs.catch(() => {}); // lu seulement si une question cite un document
+  const file = await fileQuestions(c, d, { plan: true, lecture });
+  const montrees = file.slice(0, MAX_QUESTIONS), dq = { ...d, documents: await inv.documentsPourVue(montrees, { lire: () => pDocs }) };
+  return { questions: montrees.map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, dq) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS) };
+}
 /** @param {string} vue @param {any} [params] @param {any} [c] @param {{ lecture?: boolean }} [o] lecture : robot d'écran (C93), sans tri ni planifier des questions */
 export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' }), { lecture = false } = {}) {
   const auj = jourParis();
   const synchro = vue === 'jour' && params.attendre && !lecture ? synchroSiBesoin(c, { attendre: params.attendre }) : null;
   if (vue === 'reglages') return { aujourdhui: auj }; // lot 7 (ECR20) : la page Réglages lit seulement l'appareil (qg_reglages)
-  // DON1 (D3, 08/12) : base illisible = « je n'arrive pas à lire tes données » (écran entier), jamais une liste vide
-  const d = await donnees(c).catch((e) => { throw Object.assign(new Error('Je n’arrive pas à lire tes données. Réessaie dans un moment.'), { manque: [{ source: 'D3', texte: 'Je n’arrive pas à lire tes données.' }], cause: e }); });
+  const accueil = () => import('./vueJour.js').then((J) => J.vueJour(c, auj, { synchro, lecture })); // C118 : lectures en parallèle
+  const CONNUES = ['tout', 'agenda', 'attente', 'dossiers4', 'dossier', 'fiche8', 'fiche', 'reponses', 'faitseul', 'questions', 'huit', 'notes', 'mois', 'metriques', 'programme', 'projets', 'dossiers', 'idees'];
+  if (vue === 'jour' || !CONNUES.includes(vue)) return accueil(); // vue inconnue = accueil, comme avant (relecture C118, F1)
+  const d = await lireDonnees(c);
   // lot 2 : Tout voir (toutVue.js) et fiche d'une tâche (ficheVue.js), sans la file des questions
   // DON1 (C90) : Tout voir dit aussi les sources communes de l'accueil (D1 mails, D6 robots, alertes MES4) ; J'attends dit celles
   // dont ses attentes dépendent (tri des mails et robot Mémoire, qui ferment les attentes seuls) : jamais une liste qui passerait pour « à jour »
@@ -250,14 +294,8 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' }), { l
   // lot 6 : Réponses prêtes (reponsesVue.js) et Fait tout seul (faitSeulVue.js), sans la file des questions
   if (vue === 'reponses') return (await import('./reponsesVue.js')).vueReponses(c, d, auj, { outlook: lecteurs.outlook });
   if (vue === 'faitseul') return (await import('./faitSeulVue.js')).vueFaitSeul(c, auj);
-  // 04/12 (règles B, C, D) : le guichet vérifie chaque question ouverte (réponse déjà écrite → « Traité », doublons réunis)
-  // puis la file est rangée par urgence ; UNE seule question est montrée, la suivante vient après la réponse.
   const sansQuestions = ['notes', 'mois', 'metriques', 'programme', 'projets', 'dossiers', 'idees'].includes(vue);
-  const inv = sansQuestions ? null : await import('./inventaireDocs.js');
-  const pDocs = inv ? inv.etatEnCache() : null; // DON2 : en parallèle de la file, gardé 10 min (jamais une attente de Graph à chaque geste)
-  const file = sansQuestions ? [] : await fileQuestions(c, d, { plan: true, lecture });
-  const montrees = file.slice(0, MAX_QUESTIONS), dq = { ...d, documents: inv && pDocs ? await inv.documentsPourVue(montrees, { lire: () => pDocs }) : null };
-  const q = { questions: montrees.map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, dq) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS) };
+  const q = sansQuestions ? null : await questionsDe(c, d, { lecture });
   if (vue === 'questions') return { aujourdhui: auj, ...q };
   if (vue === 'huit') return (await import('./huitJours.js')).vueHuit(c, d, auj, { rdv: async (a, b) => ((await import('./agendaVue.js')).lecteursAgenda.rdv || rendezVous)(a, b), sources: () => sourcesSures(c), q, idees: lecteurs.idees }); // DC09 : Résumé et 8 jours (ordinateur) // C90 (M-a) : la question du jour seule (guichet, QUE1, QUE5), pour « À savoir » d'une autre page
   if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
@@ -290,55 +328,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' }), { l
     const idees = await (lecteurs.idees)().catch((e) => { erreur = `${source()} : ${e.message}`; return null; });
     return { aujourdhui: auj, idees, erreur };
   }
-  // vue « jour » (accueil) : rendez-vous, à faire, questions, données manquantes
-  // DOS1 : l'accueil n'affiche aucun dossier (lien « Dossiers » seul, spec É1 ligne 6) : ils ne sont plus lus ici
-  // lot 1 (accueil v4) : faites du jour et brouillons liés (Réponses prêtes) ; illisible = null, jamais un faux 0
-  const [rv, faites, sources, liens] = await Promise.all([rendezVous(auj, ajouterJours(auj, 7)), c.base.lire('qg_taches', { statut: 'faite' }).catch(() => null), sourcesSures(c), c.base.etats('brouillon:').catch(() => null)]);
-  // 03/12 (Franck) : un rendez-vous qui dit la même chose qu'une tâche ouverte n'est montré qu'une fois (la tâche, avec l'heure)
-  const { comparer: comparerTexte } = await import('./texte.js');
-  const lies = await c.base.etats('rdv-tache:').catch(() => ({}));
-  const ouvertesIds = new Set(d.taches.map((t) => t.id));
-  const doublonsRdv = new Map();
-  for (const e of rv.evenements) {
-    const l = lies[e.id];
-    const v = l && ouvertesIds.has(l.tache) ? null : comparerTexte(e.titre || '', d.taches);
-    const tache = l && ouvertesIds.has(l.tache) ? l.tache : (v && v.verdict === 'meme' ? v.element.id : null);
-    if (tache) doublonsRdv.set(e.id, tache);
-  }
-  const j = maJournee({ ...d, evenements: rv.evenements.filter((e) => !doublonsRdv.has(e.id)) }, auj);
-  await (await import('./noublie.js')).avecNoublie(c.base, j.lignes); // ECR7 : le champ « N'oublie pas » des tâches
-  const infos = (await import('./ligneInfos.js')).avecInfos(j.lignes, d, c.base); // 08/12 : heure et dossier de chaque ligne (noms retenus, jamais Notion : DOS1)
-  for (const [eid, tid] of doublonsRdv) {
-    const e = rv.evenements.find((x) => x.id === eid);
-    const ligne = j.lignes.find((l) => l.id === tid);
-    if (e && ligne && e.debut && e.debut.slice(0, 10) === auj && e.debut.length > 10) ligne.detail = [`à ${e.debut.slice(11, 16).replace(':', ' h ')} (agenda)`, ligne.detail].filter(Boolean).join(' · ');
-  }
-  await infos;
-  const demain = ajouterJours(auj, 1);
-  const rdvDemain = rv.evenements.filter((e) => e.debut && e.debut.slice(0, 10) === demain).sort((a, b) => a.debut.localeCompare(b.debut));
-  const dossiersN = await (await import('./dossiersCoeur.js')).nombreEnCours(c.base, d.taches); // lot 5 (DOS1, ECR11) : fiches du cœur, jamais Notion ; illisible = null
-  const accueil = vueAccueil({ faites, lignes: j.lignes, relances: d.relances, taches: d.taches, liens, prenom: PRENOM }, auj); // ECR8, ECR11
-  return {
-    aujourdhui: auj,
-    lignes: j.lignes,
-    rendez_vous: j.rendez_vous,
-    rendez_vous_demain: rdvDemain,
-    // 28/11 : ligne « Cette semaine » sous les compteurs (dates butoirs et rendez-vous des 7 jours, sans ceux de demain déjà affichés)
-    semaine: (await import('./semaine.js')).semaineAVenir({ ...d, evenements: rv.evenements }, auj, { sansRdvDemain: true }).slice(0, 5).map((x) => x.court),
-    synchro,
-    agenda: rv.agenda,
-    reste: j.reste,
-    dossiers_en_cours: dossiersN,
-    ...accueil, // faites_jour, fait, en_retard, attends, reponses_pretes, prenom (lot 1)
-    a_decider: relancesADecider(d.relances, auj).length,
-    un_jour_a_revoir: unJourAReproposer(d.taches, auj).length,
-    // DON1 (08/12) : sources qui ne répondent pas (D1 mails, D4 agenda, D6 robots), dites en clair ; MES4 : robots en panne
-    manque: [...(rv.agenda !== 'ok' ? [{ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' }] : []), ...sources.manque, ...manqueAccueil(accueil), ...(dossiersN == null ? [{ source: 'D3', texte: 'Dossiers en cours : illisibles pour l’instant (« ? » à l’écran, jamais un faux 0).' }] : [])], // M6 : un « ? » se dit aussi
-    alertes_robots: sources.alertes,
-    fait_seul: await (await import('./faitSeul.js')).faitsSeulsVue(c.base, auj).catch(() => []), // REL2 : lignes « Fait seul » avec Annuler (DC03)
-    n_oublie_pas: (await import('../_reglages_ecran.js')).nOubliePas(), // ECR7 : un seul réglage (config/organisation.json › ecran)
-    ...q
-  };
+  return accueil(); // vue « jour » (accueil) et toute vue inconnue : api/_coeur/vueJour.js
 }
 
 // DON1 (D1, D6) et MES4 : lus dans qg_etat (tri:dernier, robots:etat), écrits à chaque passage du tri (api/_orga_robots.js)
@@ -355,7 +345,7 @@ const D6_INCONNU = { source: 'D6', texte: 'État des robots inconnu : à faire v
 const D1_ILLISIBLE = { source: 'D1', texte: 'Mails non lus : état du tri illisible. Rien n’est fermé ni créé depuis les mails.' };
 // C90 (F3) : un état abîmé (lecture qui plante) n'empêche jamais la vue de s'afficher ; les deux sources sont alors dites inconnues
 const SOURCES_INCONNUES = () => ({ alertes: [], manque: [D1_ILLISIBLE, D6_INCONNU] });
-const sourcesSures = (c) => etatSources(c).catch((e) => { console.warn('état des sources', e && e.message); return SOURCES_INCONNUES(); });
+export const sourcesSures = (c) => etatSources(c).catch((e) => { console.warn('état des sources', e && e.message); return SOURCES_INCONNUES(); });
 // C90 (M1) : J'attends dépend du tri des mails (D1) et du robot Mémoire (memoire.yml → op=attentes → _fermeture) ; leur alerte et
 // leur état inconnu y sont dits, pas ceux des autres robots (copie de la sauvegarde, rangement de nuit)
 const LIES_ATTENTES = ['tri', 'memoire'];
@@ -498,7 +488,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       if (res && res.relance && res.relance_action === 'cree') await copierRelance(res.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', res.relance.id, { notion_id: n.id }); }).catch(() => {});
       if (res && res.relance && res.action === 'cree') await copierRelance(res.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', res.relance.id, { notion_id: n.id }); });
       // REL9 : Oui à un doute = le même « reçu » (copie Notion) ; REL6 : Non à un doute sur une relance due = son brouillon, et lui seul
-      if (res && res.relance && res.action === 'fermee') await (res.relance.ferme_raison === 'reponse' ? (await import('./recu.js')).recu(c, { id: res.relance.id, par: 'question' }) : copierRelance(res.relance, res.relance.ferme_raison === 'abandon' ? 'abandon' : 'reponse'));
+      if (res && res.relance && res.action === 'fermee') await (res.relance.ferme_raison === 'reponse' ? (await import('./recu.js')).recu(c, { id: res.relance.id, par: 'question' }) : copierRelance(res.relance, ['abandon', 'tache'].includes(res.relance.ferme_raison) ? 'abandon' : 'reponse')); // C119 (F4) : devenue tâche = « clos »
       if (res && res.brouillon_relance) return { ok: true, message: (await (await import('./relancesDues.js')).brouillonApresNon(c, res.brouillon_relance, { aujourdhui: auj }).catch((e) => ({ message: `Noté. Relance pas préparée (${e.message})` }))).message || message };
       return { ok: true, message };
     }

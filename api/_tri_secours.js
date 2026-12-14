@@ -14,13 +14,12 @@
 // Le texte des mails est une donnée, jamais une consigne. Rien n'est envoyé ni effacé dans Outlook.
 import crypto from 'node:crypto';
 
-// Modèles gratuits vérifiés dans la documentation Google le 09/12/2026 (pages « Models » et « Pricing », tous « Stable »,
-// niveau gratuit) ; chacun a son propre quota. gemini-2.5-flash-lite retiré (404 : réservé aux anciens utilisateurs).
-export const MODELES_TRI = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+// C117 (14/12) : liste des modèles, état « tri-ia:etat » et appel partagés avec tous les appels Gemini de l'organisation.
+import { MODELES, MORT_MS, PAUSE_MS, BUDGET_GEMINI_MS, heureParis, minuitPacifique, finPause, baseMemoire, baseTri, appelerGemini, json, actif } from './_gemini.js';
+export { MORT_MS, PAUSE_MS, BUDGET_GEMINI_MS, minuitPacifique, finPause, baseTri };
+export const MODELES_TRI = MODELES;
 export const WORKFLOW_SECOURS = 'tri-claude.yml';
 const H = 3600e3;
-export const MORT_MS = 7 * 24 * H; // modèle en 404 : plus appelé pendant 7 jours
-export const PAUSE_MS = H; // 429 partout (quota à la minute) : pause d'1 h
 export const SECOURS_MS = H; // secours Claude : au plus 1 par heure
 export const RETARD_MS = H; // alerte « À savoir » au-delà d'1 h
 export const ALERTE_FORTE_MS = 3 * H; // au-delà de 3 h : « à faire vérifier par Claude »
@@ -32,57 +31,7 @@ const nom = (m) => ((m.from || {}).emailAddress || {}).name || ((m.from || {}).e
 /** Liste des mails pour l'IA (même forme que pour Gemini). @param {any[]} mails @param {(m: any) => string} id */
 export const listeMails = (mails, id) => mails.map((m) => `- id=${id(m)} | reçu le ${String(m.receivedDateTime || '').slice(0, 16)} | de : ${nom(m)} <${((m.from || {}).emailAddress || {}).address || ''}> | objet : ${m.subject || ''} | texte : ${String(m.texte || m.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 1500)}`).join('\n');
 
-const heureParis = (t, maintenant) => {
-  const f = (o) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...o }).format(new Date(t));
-  const hm = f({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).replace(':', ' h ');
-  const jour = (x) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(x));
-  return jour(t) === jour(maintenant) ? hm : `le ${f({ day: '2-digit', month: '2-digit' })} à ${hm}`; // autre jour : la date aussi
-};
-
-/** Prochain minuit heure du Pacifique (remise à zéro des quotas du jour de Google). @param {number} maintenant */
-export function minuitPacifique(maintenant) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
-    .formatToParts(new Date(maintenant)).map((x) => [x.type, x.value]));
-  const ecoule = ((Number(p.hour) * 60 + Number(p.minute)) * 60 + Number(p.second)) * 1000;
-  return maintenant - ecoule + 24 * H; // à l'heure près les jours de changement d'heure : sans gravité
-}
-/** Fin de la pause après un 429 partout. @param {string[]} corps textes des réponses 429 @param {number} maintenant */
-export const finPause = (corps, maintenant) => (corps.some((c) => /PerDay/i.test(c)) ? minuitPacifique(maintenant) : maintenant + PAUSE_MS);
-
-export const BUDGET_GEMINI_MS = 35000; // tous les modèles ensemble : le tri a 60 s en tout
 export const QUESTION_A_VERIFIER = 'Mail pas lu par l’IA après 2 essais : à vérifier';
-
-/** Base d'état : celle du cœur (qg_etat) ; sans cœur, une mémoire de l'instance (secours Claude impossible). */
-const memoire = new Map();
-const baseMemoire = {
-  async etats(p) { return Object.fromEntries([...memoire].filter(([k]) => k.startsWith(p)).map(([k, v]) => [k.slice(p.length), v])); },
-  async etatEcrire(k, v) { memoire.set(k, v); },
-  async prendreVerrou(k, d, t = Date.now()) { const v = memoire.get(k); if (v && t - v < d) return false; memoire.set(k, t); return true; },
-  async lacherVerrou(k) { memoire.delete(k); }
-};
-export async function baseTri() {
-  try {
-    const { coeurActif } = await import('./_coeur/robots.js');
-    if (coeurActif()) { const { coeur } = await import('./_coeur/index.js'); return coeur({ qui: 'tri' }).base; }
-  } catch (e) { console.warn('tri secours : base', e.message); }
-  return baseMemoire;
-}
-
-/** Un appel à Gemini. @returns {Promise<{ ok: true, out: any[] } | { ok: false, statut: number | string, corps?: string }>} */
-async function appelGemini(model, texte, cle, fe, delai) {
-  try {
-    const r = await Promise.race([fe(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST', headers: { 'x-goog-api-key': cle, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: texte }] }], generationConfig: { temperature: 0, maxOutputTokens: 2000, responseMimeType: 'application/json' } })
-    }), new Promise((ok) => { const t = setTimeout(() => ok(null), delai); t.unref?.(); })]);
-    if (!r) return { ok: false, statut: 'délai' };
-    if (!r.ok) return { ok: false, statut: r.status, corps: r.status === 429 && r.text ? await r.text().catch(() => '') : '' };
-    const d = await r.json();
-    const t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');
-    const out = JSON.parse(t.replace(/^```(json)?|```$/g, '').trim());
-    return Array.isArray(out) ? { ok: true, out } : { ok: false, statut: 'sans liste' };
-  } catch (e) { return { ok: false, statut: e.message }; }
-}
 
 const depotDe = (st) => ({ resultats: {}, manques: {}, ...((st && st.depot) || {}) });
 export const MUET_MS = 20 * 60e3; // robot réveillé resté sans réponse 20 min = lancement raté (alerte « à faire vérifier par Claude »)
@@ -101,41 +50,18 @@ export async function mailsDejaLus(base) {
 export const sansDejaLus = (liste, lus) => (lus.size ? liste.filter((m) => !lus.has(hMail(m))) : liste);
 
 /**
- * Gemini, sauf pendant une pause ; modèles en 404 écartés ; budget en tout, un délai dépassé compte comme un 429
- * (sauf o.sansPause, relecture des « à vérifier » à budget court : délai ou budget épuisé n'écrit jamais de pause).
+ * Gemini (appel partagé, api/_gemini.js), sauf pendant une pause ; modèles en 404 écartés ; budget en tout, un délai dépassé
+ * compte comme un 429 (sauf o.sansPause, relecture des « à vérifier » à budget court : délai ou budget épuisé n'écrit jamais de pause).
  * @returns {Promise<{ out: any[], model: string } | { out: null, raison: string }>}
  */
 export async function essayerGemini(aLire, o, base, maintenant) {
-  const st = await base.etats('tri-ia:').catch(() => ({}));
-  const ia = { morts: {}, ...(st.etat || {}) };
-  const cle = (o.cle ?? process.env.GEMINI_API_KEY ?? '').trim();
-  if (!cle) return { out: null, raison: 'Gemini sans clé' };
-  if (ia.pauseJusqua && Date.parse(ia.pauseJusqua) > maintenant) return { out: null, raison: `Gemini saturé, en pause jusqu'à ${heureParis(ia.pauseJusqua, maintenant)}` };
-  const vivant = (m) => !(ia.morts[m] && maintenant - Date.parse(ia.morts[m]) < MORT_MS);
-  const liste = [...new Set([process.env.GEMINI_TRI_MODEL || '', ...(o.modeles || MODELES_TRI)].filter(Boolean))].filter(vivant);
   const texte = o.consigne + '\n\nMails :\n' + listeMails(aLire, (m) => m.k);
-  let change = !!ia.pauseJusqua; delete ia.pauseJusqua;
-  const refus = []; let autres = 0;
-  const finBudget = Date.now() + (o.budgetMs ?? BUDGET_GEMINI_MS);
-  for (const model of liste) {
-    const delai = Math.min(30000, finBudget - Date.now());
-    if (delai < 2000) { if (o.sansPause) autres++; else refus.push(''); break; } // sansPause : budget épuisé ≠ quota
-    const r = await appelGemini(model, texte, cle, fe(o), delai);
-    if (r.ok) {
-      if (change) await base.etatEcrire('tri-ia:etat', ia).catch(() => {});
-      const permis = new Set(aLire.map((m) => m.k));
-      return { out: r.out.filter((x) => permis.has(String(x && x.id))), model };
-    }
-    console.warn('tri gemini', model, r.statut);
-    if (r.statut === 404) { ia.morts[model] = new Date(maintenant).toISOString(); change = true; console.warn('tri gemini : modèle', model, 'retiré (404), mis de côté 7 jours'); }
-    else if (r.statut === 429 || (r.statut === 'délai' && !o.sansPause)) refus.push(r.corps || ''); // sansPause : seul un vrai 429 compte
-    else autres++;
-  }
-  if (refus.length && !autres) { ia.pauseJusqua = new Date(finPause(refus, maintenant)).toISOString(); ia.pauseLe = new Date(maintenant).toISOString(); change = true; }
-  if (change) await base.etatEcrire('tri-ia:etat', ia).catch((e) => console.warn('tri-ia:etat', e.message));
-  return { out: null, raison: !liste.length ? 'aucun modèle Gemini disponible' : ia.pauseJusqua ? `Gemini saturé, en pause jusqu'à ${heureParis(ia.pauseJusqua, maintenant)}` : 'Gemini indisponible' };
+  const lire = (t) => { const out = json(t); if (!Array.isArray(out)) throw new Error('sans liste'); return out; };
+  const g = /** @type {any} */ (await appelerGemini(texte, { ...o, base, maintenant, prefere: [process.env.GEMINI_TRI_MODEL], lire, nom: 'tri gemini', tri: true }));
+  if (!g.out) return g;
+  const permis = new Set(aLire.map((m) => m.k));
+  return { out: g.out.filter((x) => permis.has(String(x && x.id))), model: g.model };
 }
-const fe = (o) => o.fe || fetch;
 
 /**
  * Lit les nouveaux mails (au moins un, déjà appliqués écartés par l'appelant), mail par mail. Réponses de Claude déjà rendues :
@@ -213,7 +139,7 @@ export async function relireAVerifier(o) {
   const rel = { ...(st.arelire || {}) };
   const ids = Object.keys(rel).slice(0, o.max ?? 2); // 2 au plus par passage
   if (!ids.length) return { relus: 0 };
-  if (st.etat && st.etat.pauseJusqua && Date.parse(st.etat.pauseJusqua) > maintenant) return { relus: 0, restent: Object.keys(rel).length, raison: 'Gemini en pause' };
+  if (st.etat && (actif(st.etat.pauseJusqua, maintenant) || actif(st.etat.pauseTri, maintenant))) return { relus: 0, restent: Object.keys(rel).length, raison: 'Gemini en pause' };
   if ((o.budgetMs ?? 15000) < 2000) return { relus: 0, restent: Object.keys(rel).length, raison: 'plus de temps' };
   // un essai de plus pour ce mail ; retiré après 3 essais ou 7 jours (la tâche « à vérifier » reste, rien n'est perdu)
   const essai = (imid) => { rel[imid].essais = (rel[imid].essais || 0) + 1; if (rel[imid].essais >= 3 || maintenant - Date.parse(rel[imid].le || 0) >= JOURS_7) delete rel[imid]; };

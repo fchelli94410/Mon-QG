@@ -200,9 +200,10 @@ export const GESTION = charger('gestion.json', verifierGestion);
 const echapper = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Sociétés tenues (celles qui ont un comptable) : config/gestion.json › societes (T13, 07/12). court = début du nom de leurs comptes et
  * de leurs destinations du pointage (« FCI », « Chelsy ») ; payeAbonnements = la société qui doit payer les abonnements connus.
- * @type {Array<{ id: string, nom: string, court: string, payeAbonnements: boolean, remunereGerant: boolean, groupes: any[] }>} */
+ * D110 : typeCompta = type d'entité de la page /compta (« societeIS »), null si absent.
+ * @type {Array<{ id: string, nom: string, court: string, payeAbonnements: boolean, remunereGerant: boolean, typeCompta: string | null, groupes: any[] }>} */
 export const SOCIETES_TENUES = Object.values(GESTION.societes || {}).filter((x) => x && x.comptable)
-  .map((x) => ({ id: String(x.id), nom: String(x.nom), court: String(x.court || x.nom), payeAbonnements: !!x.payeAbonnements, remunereGerant: !!x.remunereGerant, groupes: x.groupes || [] }));
+  .map((x) => ({ id: String(x.id), nom: String(x.nom), court: String(x.court || x.nom), payeAbonnements: !!x.payeAbonnements, remunereGerant: !!x.remunereGerant, typeCompta: x.typeCompta ? String(x.typeCompta) : null, groupes: x.groupes || [] }));
 /** Identifiants des sociétés tenues (« fci », « chelsy ») : outils, signatures, pièces (T13). */
 export const IDS_SOCIETES = SOCIETES_TENUES.map((x) => x.id);
 /** Texte qui commence par l'identifiant d'une société tenue (« fci: … », « Chelsy … »), casse ignorée. */

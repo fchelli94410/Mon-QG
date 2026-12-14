@@ -2998,6 +2998,8 @@
   "dossierLmnp": "11\\.LMNP"
  },
  "premiereAnnee": 2025,
+ "typeCompta": "location",
+ "//typeCompta": "D110 (lot F1, 14/12/2026) : type d’entité de la page /compta : « location » (location meublée) ou « societeIS » (société à l’IS, config/gestion.json › societes) ; l’écran choisit ses blocs par ce type, jamais par le nom de l’entité.",
  "motsCompta": {
   "re": "lmnp|meubl|maurice"
  },

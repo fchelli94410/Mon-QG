@@ -1,4 +1,4 @@
-# D107 (13/12/2026, accord de Franck) : chiffre chez GitHub une copie de vraies données qui sert à un test bloquant (ex. le
+# D120 (13/12/2026, accord de Franck) : chiffre chez GitHub une copie de vraies données qui sert à un test bloquant (ex. le
 # registre de l'année close, D92), avec le secret QG_CLE_DONNEES_TEST, retire la copie en clair et pousse le résultat sur la
 # branche de travail donnée. La donnée ne sort jamais de GitHub ; la clé n'est jamais affichée (fichier temporaire effacé).
 # À la demande seulement.
@@ -52,5 +52,5 @@ jobs:
             git add "$F.enc"
           done
           git config user.name "Mon QG (chiffrement)"; git config user.email "robot@mon-qg.local"
-          git commit -qm "D107 : données de test chiffrées chez GitHub, copies en clair retirées"
+          git commit -qm "D120 : données de test chiffrées chez GitHub, copies en clair retirées"
           git push origin "HEAD:refs/heads/$BRANCHE"

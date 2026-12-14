@@ -57,7 +57,10 @@ test('état des lieux : bilan (reçus, manquants, à justifier) et échéances (
   assert.match(h, /Relevés manquants sur 2 comptes/);
   assert.match(h, /1 échéance dépassée/);
   assert.match(h, /20\/12\/2026/);
-  assert.match(h, /Banque/); assert.match(h, /à 09:00/); assert.doesNotMatch(h, /Passé/, 'rendez-vous passé retiré');
+  assert.match(h, /Banque/); assert.match(h, /à 9 h/); // D115 (A9)
+  assert.doesNotMatch(h, /Passé/, 'rendez-vous passé retiré');
+  // D107 (K9) : la ligne rendez-vous a la même flèche › et le même lien vers l'Agenda que les autres échéances
+  assert.match(h, /<div class="row" data-onglet="3"><span class="ti"[^>]*>[\s\S]*?<div class="t">Banque<\/div><div class="s">[^<]*à 9 h<\/div><\/div><svg/);
 });
 
 test('année close : chiffres figés, rectification par V6 ; agenda non lu et registre en erreur = incomplet', () => {
@@ -155,7 +158,7 @@ test('calendrier (D58) : déclarations de l\'entité tirées du calendrier fisca
   assert.deepEqual((await calendrierDe('fci', { config, calendrier })).calendrier.map((x) => x.quoi), ['TVA']);
   require('../public/compta-agenda.js');
   const a = globalThis.ComptaVues.agenda({ id: 'lmnp' }, { ...d, _photo: { ...photoOk, calendrier: r.calendrier } }, ui);
-  assert.match(a, /Toutes les échéances/); assert.match(a, /Liasse/); assert.match(a, /Source : CGI art\. 175/); assert.match(a, /date estimée, à confirmer/);
+  assert.match(a, /Toutes les échéances/); assert.match(a, /Liasse/); assert.match(a, /Source : CGI art\. 175/); assert.match(a, /· estimée/); // D115 (G6)
   const h = accueil({ id: 'lmnp' }, { ...d, _photo: { ...photoOk, calendrier: r.calendrier } }, ui);
   assert.match(h, /Tout voir/);
 });
@@ -243,8 +246,10 @@ test('DC41/DC42 : Résultats, chaque appartement montre argent réel ET résulta
   // D106 (R2, R3) : une ligne par appartement, les 2 colonnes en vert ou rouge
   assert.match(r, /<span class="t">A<\/span><span class="amt" style="color:#2E9E62">(<button[^>]*>)?\+[^<]*(<\/button>)?<\/span><span class="amt" style="color:#B3442B">(<button[^>]*>)?−/);
   assert.match(r, /Dépenses par famille/); assert.match(r, /Ménage/);
+  // D107 (K10) : le total des dépenses à droite de « Dépenses par famille » suit la règle de couleur des montants (affiché « − » = rouge)
+  assert.match(r, /<span class="t">Dépenses par famille<\/span><span class="s">toute la location · <span class="cf-sig" style="color:#B3442B">−3,00 €<\/span><\/span>/);
   const sans = globalThis.ComptaVues.bilan({ id: 'lmnp' }, { _photo: { an: 2025, cashflow: cf, biens: [{ nom: 'A', resultatComptable: null }] } }, ui);
-  assert.match(sans, /<span class="amt" style="color:#6B7280">— <small>à vérifier<\/small><\/span><span class="cf-chev"/);
+  assert.match(sans, /<span class="amt" style="color:#4B5563">— <small>à vérifier<\/small><\/span><span class="cf-chev"/);
 });
 
 test('relecture M5 : copie figée d’une année close sans familles ni résultat comptable = relue une fois, puis la copie complète est figée', async () => {

@@ -9,8 +9,11 @@
   // Une ligne de banque arrive en objet { date, montant } ou, dans certains résumés, en tableau [date, montant, note].
   const montantDe = (x) => (Array.isArray(x) ? Number(x[1]) : x && Number(x.montant));
   const sommeLignes = (l) => tab(l).reduce((a, x) => a + (Number.isFinite(montantDe(x)) ? montantDe(x) : 0), 0);
-  const sommeTexte = (ui, l) => (tab(l).length > 1 ? `somme des ${tab(l).length} lignes : ${ui.eur(sommeLignes(l))}` : `montant : ${ui.eur(sommeLignes(l))}`);
+  // D107 (K7) : « N lignes · X » (au lieu de « somme des N lignes : X ») ; une seule ligne : « montant : X »
+  const sommeTexte = (ui, l) => (tab(l).length > 1 ? `${tab(l).length} lignes · ${ui.eur(sommeLignes(l))}` : `montant : ${ui.eur(sommeLignes(l))}`);
   const aDesMontants = (l) => tab(l).some((x) => Number.isFinite(montantDe(x)));
+  // D109 (M4) : pièces attendues des entrées d'argent (relevés de versement des plateformes, api/_lmnp_entrees.js) : « justificatifs à déposer »
+  const justifs = (n) => `${pl(n, 'justificatif d’entrée d’argent', 'justificatifs d’entrées d’argent')} à déposer`;
 
   // « 2026-10 » → « oct. » (avec l'année si elle diffère de celle de d).
   function nomMois(ui, m, annee) {
@@ -53,22 +56,26 @@
     const p = r.prepare;
     if (p) t += ` · préparation${p.quoi ? ' (' + ui.esc(p.quoi) + ')' : ''} : ${ui.esc(libQui(QF, p.faitPar))}${p.raison ? ` (${ui.esc(p.raison)})` : ''}`;
     const preuves = [r.preuve, p && p.preuve].filter(Boolean);
-    if (preuves.length) t += `<br><small style="color:#6B7280">Preuve : ${preuves.map(ui.esc).join(' ; ')}</small>`;
+    if (preuves.length) t += `<br><small style="color:#4B5563">Preuve : ${preuves.map(ui.esc).join(' ; ')}</small>`;
     return t;
   }
 
-  // Pastilles « qui le fait » d'une ou plusieurs règles (D63) : libellé seul sur la ligne, détail (raison, preuve) replié.
+  // Pastille « qui le fait » (D63) : D107 (K6) : UNE seule étiquette par tâche, « toi », « l'appli » ou « toi + l'appli » (libellés lus dans
+  // config/calendrier.json › quiFait.libelles), couleur fixe par étiquette ; le détail (raison, preuve) reste replié dans « Sources ».
+  // « pas encore automatique » = c'est toi qui le fais (« toi ») ; une règle absente (même une seule) = « à vérifier », rien deviné.
+  const ROLE = { toi: 'toi', pasAuto: 'toi', appli: 'appli', avecToi: 'avecToi' };
   function pastilles(ui, QF, regles) {
     if (!QF) return '';
-    const vus = new Set(), h = [];
+    const vus = new Set();
+    let inconnu = false;
     for (const r of regles) {
-      const k = (r && r.faitPar) || 'aVerifier';
-      if (!vus.has(k)) { vus.add(k); h.push(`<span class="ag2-qui q-${ui.esc(k)}" data-qui>${ui.esc(libQui(QF, r && r.faitPar))}</span>`); }
-      const p = r && r.prepare;
-      // D106 (G3) : 3 mots nets (« toi », « toi + l'appli », « l'appli ») ; la préparation par l'appli s'écrit « l'appli », comme le reste
-      if (p && !vus.has('prep-' + p.faitPar) && !vus.has(p.faitPar)) { vus.add('prep-' + p.faitPar); { const lq = libQui(QF, p.faitPar); h.push(`<span class="ag2-qui q-${ui.esc(p.faitPar || 'aVerifier')}">${p.faitPar === 'appli' ? ui.esc(lq) : 'préparation : ' + ui.esc(lq)}</span>`); } }
+      if (!r || !ROLE[r.faitPar]) { inconnu = true; continue; }
+      vus.add(ROLE[r.faitPar]);
+      const p = r.prepare;
+      if (p) { if (ROLE[p.faitPar]) vus.add(ROLE[p.faitPar]); else inconnu = true; }
     }
-    return h.join('');
+    const k = inconnu || !vus.size ? 'aVerifier' : vus.has('avecToi') || (vus.has('toi') && vus.has('appli')) ? 'avecToi' : vus.has('appli') ? 'appli' : 'toi';
+    return `<span class="ag2-qui q-${k}" data-qui>${ui.esc(libQui(QF, k))}</span>`;
   }
 
   // Aide « Comment faire » de chaque sorte de tâche : une puce, 10 mots au plus (règle C2).
@@ -76,9 +83,9 @@
     releves: ['Ouvre l’espace en ligne de la banque.', 'Télécharge les mois indiqués, en PDF.', 'Clique sur « Déposer » pour les ajouter.'],
     papiers: ['Retrouve chaque papier : où chercher, dans le détail.', 'Garde-le en PDF ou en photo lisible.', 'Clique sur « Déposer » pour l’ajouter.'],
     justifier: ['Ouvre Papiers, puis « dépenses à justifier ».', 'Retrouve la facture : même date, même montant.', 'Clique sur « Déposer » pour l’ajouter.'],
-    entrees: ['Ouvre Papiers, puis « Plus de détails ».', 'Dis à Claude ce qu’est chaque entrée.'],
+    entrees: ['Ouvre Papiers, puis « Sources ».', 'Dis à Claude ce qu’est chaque entrée.'],
     pieces: ['Retrouve le papier de chaque entrée d’argent.', 'Clique sur « Déposer » pour l’ajouter.'],
-    nonlus: ['Ouvre Papiers, puis « Plus de détails ».', 'Vérifie chaque relevé cité.'],
+    nonlus: ['Ouvre Papiers, puis « Sources ».', 'Vérifie chaque relevé cité.'],
     verifier: ['Ouvre Papiers et regarde chaque papier cité.', 'Dis à Claude ce qui ne va pas.'],
     classer: ['Ouvre Papiers et choisis un papier.', 'Dis où le ranger.'],
   };
@@ -100,12 +107,12 @@
     }
     const manq = tab(d.manquants).filter((m) => m && !m.limite && !tab(m.debits).length); // D102 (relecture M5) : justificatifs du mois = « Justifier N lignes », comme Papiers
     if (manq.length) {
-      const docs = [...new Set(manq.map((m) => m.document).filter(Boolean))];
+      const docs = [...new Set(manq.map((m) => m.nomEcran || m.document).filter(Boolean))];
       T.push({
         cle: 'papiers', ic: 'doc',
         titre: `Déposer ${pl(manq.length, 'papier attendu', 'papiers attendus')}`,
         sous: docs.slice(0, 2).map(ui.esc).join(', ') + (docs.length > 2 ? '…' : ''),
-        details: manq.slice(0, 5).map((m) => ui.esc(m.document || 'papier à vérifier') + (m.libelle ? ` · ${ui.esc(m.libelle)}` : '') + (m.ou ? ` · où : ${ui.esc(m.ou)}` : '')).concat(manq.length > 5 ? [`+ ${pl(manq.length - 5, 'autre', 'autres')}`] : []),
+        details: manq.slice(0, 5).map((m) => ui.esc(m.nomEcran || m.document || 'papier à vérifier') + (m.libelle ? ` · ${ui.esc(m.libelle)}` : '') + (m.ou ? ` · où : ${ui.esc(m.ou)}` : '')).concat(manq.length > 5 ? [`+ ${pl(manq.length - 5, 'autre', 'autres')}`] : []),
         regles: QF ? manq.map((m) => reglePapier(QF, m.collecte)) : [], qui: QF ? quiPapiers(ui, QF, manq) : '',
       });
     }
@@ -113,15 +120,16 @@
     // D106 (G4) : même mot que l'Accueil et Papiers (« dépenses »)
     if (nAj) T.push({ cle: 'justifier', ic: 'tag', titre: `Justifier ${pl(nAj, 'dépense', 'dépenses')}`, sous: aj.length && aDesMontants(aj) ? sommeTexte(ui, aj) : 'une ligne à la fois', regles: regle('justifier') });
     const q = tab(e.questions);
-    if (q.length) T.push({ cle: 'entrees', ic: 'mail', titre: `${q.length > 1 ? 'Dire ce que sont' : 'Dire ce qu’est'} ${pl(q.length, 'entrée d’argent', 'entrées d’argent')}`, sous: aDesMontants(q) ? sommeTexte(ui, q) : 'une question à la fois', regles: regle('entrees') });
+    if (q.length) T.push({ cle: 'entrees', ic: 'mail', titre: `${pl(q.length, 'entrée d’argent', 'entrées d’argent')} à expliquer`, sous: aDesMontants(q) ? sommeTexte(ui, q) : 'une question à la fois', regles: regle('entrees') });
     const pa = tab(e.piecesAttendues).filter((p) => p && !p.limite);
-    if (pa.length) T.push({ cle: 'pieces', ic: 'doc', titre: `Déposer ${pl(pa.length, 'papier d’entrée d’argent attendu', 'papiers d’entrées d’argent attendus')}`, sous: aDesMontants(pa) ? sommeTexte(ui, pa) : 'un papier par entrée', regles: regle('pieces') });
+    // D109 (M4) : ces pièces sont les relevés de versement des plateformes à ranger (api/_lmnp_entrees.js › « pièce attendue », CONSIGNE_PIECES_LMNP)
+    if (pa.length) T.push({ cle: 'pieces', ic: 'doc', titre: justifs(pa.length), sous: aDesMontants(pa) ? sommeTexte(ui, pa) : 'un papier par entrée', regles: regle('pieces') });
     const nl = tab(b.nonLus);
     if (nl.length) T.push({ cle: 'nonlus', ic: 'search', titre: nl.length > 1 ? `${nl.length} relevés lus en partie ou pas lus` : '1 relevé lu en partie ou pas lu', sous: [...new Set(nl.map((x) => x && x.raison).filter(Boolean))].slice(0, 2).map(ui.esc).join(', ') || 'à vérifier', regles: regle('nonlus') });
     const av = tab(d.a_verifier);
-    if (av.length) T.push({ cle: 'verifier', ic: 'search', titre: `Vérifier ${pl(av.length, 'papier', 'papiers')}`, sous: [...new Set(av.map((x) => x.document).filter(Boolean))].slice(0, 2).map(ui.esc).join(', ') || 'à vérifier', regles: regle('verifier') });
+    if (av.length) T.push({ cle: 'verifier', ic: 'search', titre: `Vérifier ${pl(av.length, 'papier reçu', 'papiers reçus')}`, sous: [...new Set(av.map((x) => x.nomEcran || x.document).filter(Boolean))].slice(0, 2).map(ui.esc).join(', ') || 'à vérifier', regles: regle('verifier') });
     const ac = tab(d.a_classer);
-    if (ac.length) T.push({ cle: 'classer', ic: 'box', titre: `Ranger ${pl(ac.length, 'papier à classer', 'papiers à classer')}`, sous: '1 geste par papier', regles: regle('classer') });
+    if (ac.length) T.push({ cle: 'classer', ic: 'box', titre: `Ranger ${pl(ac.length, 'papier reçu pas reconnu', 'papiers reçus pas reconnus')}`, sous: 'dire ce que c’est, un papier à la fois', regles: regle('classer') });
     for (const x of T) { x.etapes = ETAPES[x.cle]; if (x.qui === undefined) x.qui = QF ? quiTexte(ui, QF, x.regles[0]) : ''; }
     return T;
   }
@@ -138,45 +146,51 @@
     const L = [], QF = reglesQui(d);
     for (const m of tab(d.manquants)) if (m && m.limite) {
       const r = QF ? reglePapier(QF, m.collecte) : null;
-      L.push({ cle: 'papier', ic: 'doc', date: String(m.limite), t: ui.esc(m.document || 'papier à vérifier') + (m.libelle ? ` · ${ui.esc(m.libelle)}` : ''), sous: m.ou ? `où : ${ui.esc(m.ou)}` : '', regles: QF ? [r] : [], qui: QF ? quiTexte(ui, QF, r) : '', etapes: ETAPES.papiers });
+      L.push({ cle: 'papier', ic: 'doc', date: String(m.limite), t: ui.esc(m.nomEcran || m.document || 'papier à vérifier') + (m.libelle ? ` · ${ui.esc(m.libelle)}` : ''), sous: m.ou ? `où : ${ui.esc(m.ou)}` : '', regles: QF ? [r] : [], qui: QF ? quiTexte(ui, QF, r) : '', etapes: ETAPES.papiers });
     }
     const parDate = {};
     for (const p of tab(d.banque && d.banque.entrees && d.banque.entrees.piecesAttendues)) if (p && p.limite) (parDate[p.limite] = parDate[p.limite] || []).push(p);
     for (const [date, l] of Object.entries(parDate)) {
       const r = QF ? (QF.taches || {}).pieces || null : null;
-      L.push({ cle: 'pieces', ic: 'doc', date, t: pl(l.length, 'papier d’entrée d’argent attendu', 'papiers d’entrées d’argent attendus'), sous: aDesMontants(l) ? sommeTexte(ui, l) : '', regles: QF ? [r] : [], qui: QF ? quiTexte(ui, QF, r) : '', etapes: ETAPES.pieces });
+      L.push({ cle: 'pieces', ic: 'doc', date, t: justifs(l.length), sous: aDesMontants(l) ? sommeTexte(ui, l) : '', regles: QF ? [r] : [], qui: QF ? quiTexte(ui, QF, r) : '', etapes: ETAPES.pieces });
     }
     // D58 : déclarations et paiements de l'année (calendrier fiscal de l'appli, sources citées), lus avec l'état des lieux.
     const p = d._photo || {};
-    for (const c of tab(p.calendrier)) if (c && c.date) L.push({ cle: 'calendrier', ic: 'cal', cal: true, date: String(c.date), t: ui.esc(c.quoi || 'échéance'), note: c.aConfirmer ? ui.esc(c.aConfirmer) : c.confirmee ? '' : 'date estimée, à confirmer', source: c.source ? ui.esc(c.source) : '', regles: QF ? [c.quiFait || null] : [], qui: QF ? quiTexte(ui, QF, c.quiFait || null) : '' });
+    for (const c of tab(p.calendrier)) if (c && c.date) L.push({ cle: 'calendrier', ic: 'cal', cal: true, date: String(c.date), t: ui.esc(c.quoi || 'échéance'), note: c.noteEcran ? ui.esc(c.noteEcran) : c.aConfirmer ? 'à confirmer' : '', estimee: !c.confirmee, /* D115 (F5) : note courte ; la raison complète va dans « Sources » */ source: [c.aConfirmer, c.source, c.sourcePeriodicite ? `périodicité de TVA lue : ${c.sourcePeriodicite}` : ''].filter(Boolean).map(ui.esc).join(' ; '), /* D113 : la CA3 de N-1 cite le régime de N-1 */ regles: QF ? [c.quiFait || null] : [], qui: QF ? quiTexte(ui, QF, c.quiFait || null) : '', lien: c.lien || null, /* D117 (G-3) : aide lue en config, échappée */ etapes: tab(c.etapes).length ? tab(c.etapes).map((e) => ui.esc(e)) : undefined });
     return L.sort((a, b) => a.date.localeCompare(b.date));
   }
   // Ancienne forme, reprise par l'état des lieux de l'accueil (D53) : { date, t, cal, note, source, qui }.
-  const echeances = (d, ui) => datees(d || {}, ui).map((x) => ({ date: x.date, t: x.t, cal: !!x.cal, note: x.note || '', source: x.source || '', qui: x.qui }));
+  const echeances = (d, ui) => datees(d || {}, ui).map((x) => ({ date: x.date, t: x.t, cal: !!x.cal, note: [x.note, x.estimee ? 'date estimée' : ''].filter(Boolean).join(' · '), source: x.source || '', qui: x.qui, lien: x.lien || null }));
 
   // D106 (G2) : boutons par type d'élément : à déposer = « Déposer » + « Voir dans Papiers » ; à traiter dans Papiers = « Voir dans
   // Papiers » ; échéance que l'appli prépare (règle « qui le fait » lue) = « Voir ce qui est prêt » (onglet Bilan comptable).
+  const BANQUE = /(?<![\p{L}])(banques?|bancaires?|banquiers?|relev[ée]s?)(?![\p{L}])/iu;
   const DEPOSER = { papier: 1, pieces: 1, releves: 1, papiers: 1, justifier: 1 };
   const DANS_PAPIERS = { entrees: 1, nonlus: 1, verifier: 1, classer: 1 };
   function boutons(x, ui, QF) {
     const voir = '<span class="pill" data-onglet="2">Voir dans Papiers</span>';
     if (DEPOSER[x.cle]) return `<span class="pill dark" data-action="deposer">${ui.ic('up', 14)}Déposer</span>${voir}`;
     if (DANS_PAPIERS[x.cle]) return voir;
-    if (x.cle === 'calendrier' && QF && tab(x.regles).some((r) => r && ((r.faitPar === 'appli') || (r.prepare && r.prepare.faitPar === 'appli')))) return '<span class="pill" data-onglet="4">Voir ce qui est prêt</span>';
-    return '';
+    // D108 (L5) : rendez-vous dont le titre parle de banque ou de relevés = « Voir les relevés » (onglet Papiers) ; les autres : aucun bouton
+    if (x.rdv) return BANQUE.test(String(x.titreBrut || '')) ? '<span class="pill" data-onglet="2">Voir les relevés</span>' : '';
+    // D109 (M3) : lien d'une échéance lu dans config/calendrier.json (echeances[].lien : texte du bouton et adresse https), bouton secondaire
+    const L = x.lien && /^https:\/\/[^\s"<>]+$/.test(String(x.lien.url || '')) && x.lien.texte ? `<a class="pill ag2-lien" href="${ui.esc(x.lien.url)}" target="_blank" rel="noopener">${ui.esc(x.lien.texte)}</a>` : '';
+    if (x.cle === 'calendrier' && QF && tab(x.regles).some((r) => r && ((r.faitPar === 'appli') || (r.prepare && r.prepare.faitPar === 'appli')))) return '<span class="pill" data-onglet="4">Voir ce qui est prêt</span>' + L;
+    return L;
   }
 
   const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const jour = (s) => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10))) / 864e5;
 
   // Style de l'onglet (texte fin, fond clair, une couleur d'action, rouge = retard), ajouté une fois dans la page.
-  const CSS = '.ag2-som{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}.ag2-som span{font-size:13px;color:#6B7280}.ag2-som span+span::before{content:"· ";color:#9CA3AF}.ag2-som b{font-weight:700;margin-right:3px}.ag2-som .r b{color:#B3442B}'
-    + '.ag2-g{margin-top:18px}.ag2-gh{display:flex;align-items:baseline;gap:8px;padding:0 4px 8px;border-bottom:1px solid #DDE0E5;margin-bottom:10px}.ag2-gh span{font-size:15px;font-weight:700}.ag2-gh em{font-style:normal;font-size:13px;color:#6B7280;margin-left:auto}.ag2-gh.r span,.ag2-gh.r em{color:#B3442B}'
+  const CSS = '.ag2-som{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}.ag2-som span{font-size:13px;color:#4B5563}.ag2-som span+span::before{content:"· ";color:#9CA3AF}.ag2-som b{font-weight:700;margin-right:3px}.ag2-som .r b{color:#B3442B}'
+    + '.ag2-g{margin-top:18px}.ag2-gh{display:flex;align-items:baseline;gap:8px;padding:0 4px 8px;border-bottom:1px solid #DDE0E5;margin-bottom:10px}.ag2-gh span{font-size:15px;font-weight:700}.ag2-gh em{font-style:normal;font-size:13px;color:#4B5563;margin-left:auto}.ag2-gh.r span,.ag2-gh.r em{color:#B3442B}'
     + '.ag2-it{display:flex;gap:12px;padding:14px 14px 12px;border-top:1px solid #F0F1F4}.ag2-it:first-child{border-top:0}.ag2-pt{width:10px;height:10px;border-radius:50%;flex:none;margin-top:6px;background:#C9CDD4}.ag2-retard .ag2-pt{background:#B3442B}.ag2-proche .ag2-pt{background:#E3A33B}'
-    + '.ag2-rb{flex:1;min-width:0}.ag2-r1{display:flex;align-items:flex-start;gap:10px}.ag2-tt{font-size:15px;font-weight:600;line-height:1.3;flex:1}.ag2-dt{font-size:12px;font-weight:600;white-space:nowrap;border-radius:20px;padding:3px 9px}.ag2-dt-r{background:#FDECEA;color:#B3442B}.ag2-dt-a{background:#FFF4E0;color:#9A6212}.ag2-dt-l{background:#EEF0F3;color:#3B3F47}.ag2-dt-n{color:#6B7280;padding-right:0}'
-    + '.ag2-r2{font-size:13px;color:#6B7280;margin-top:3px;line-height:1.35}.ag2-r3{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ag2-qui{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:20px;padding:3px 9px;background:#EEF0F3;color:#3B3F47}.q-avecToi{background:#EAF1FD;color:#2463CF}.q-appli{background:#F1ECFB;color:#5A48BE}.q-pasAuto{background:#F4F5F7;color:#6B7280}.q-aVerifier{background:#fff;color:#6B7280;box-shadow:inset 0 0 0 1px #C9CDD4}'
-    + '.ag2-how{background:#F7F8FA;border-radius:12px;padding:12px 14px;margin-top:12px}.ag2-how p{font-size:12px;font-weight:700;color:#1A1C21;margin:0 0 6px}.ag2-it ul{list-style:none;margin:6px 0 0;padding:0}.ag2-it li{font-size:13px;color:#3B3F47;padding:2px 0 2px 14px;position:relative;line-height:1.4}.ag2-it li:before{content:"";position:absolute;left:2px;top:9px;width:5px;height:5px;border-radius:50%;background:#9CA3AF}'
-    + '.ag2-acts{display:flex;gap:8px;margin-top:12px}.ag2-it details{margin-top:8px}.ag2-it summary{font-size:12px;font-weight:600;color:#6B7280;cursor:pointer}.ag2-it details li{font-size:12px;color:#6B7280}';
+    + '.ag2-rb{flex:1;min-width:0}.ag2-r1{display:flex;align-items:flex-start;gap:10px}.ag2-tt{font-size:15px;font-weight:600;line-height:1.3;flex:1}.ag2-dt{font-size:12px;font-weight:600;white-space:nowrap;border-radius:20px;padding:3px 9px}.ag2-dt-r{background:#FDECEA;color:#B3442B}.ag2-dt-a{background:#FFF4E0;color:#9A6212}.ag2-dt-l{background:#EEF0F3;color:#3B3F47}'
+    + '.ag2-r2{font-size:13px;color:#4B5563;margin-top:3px;line-height:1.35}.ag2-r3{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ag2-qui{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:20px;padding:3px 9px;background:#EEF0F3;color:#3B3F47}.q-toi{background:#E5E7EB;color:#1F2937}.q-avecToi{background:#EAF1FD;color:#2463CF}.q-appli{background:#F1ECFB;color:#5A48BE}.q-aVerifier{background:#fff;color:#4B5563;box-shadow:inset 0 0 0 1px #C9CDD4}'
+    + '.ag2-how{background:#F7F8FA;border-radius:12px;padding:12px 14px;margin-top:12px}.ag2-how p{font-size:13px;font-weight:700;color:#1A1C21;margin:0 0 6px}.ag2-it ul{list-style:none;margin:6px 0 0;padding:0}.ag2-it li{font-size:13px;color:#3B3F47;padding:2px 0 2px 14px;position:relative;line-height:1.4}.ag2-it li:before{content:"";position:absolute;left:2px;top:9px;width:5px;height:5px;border-radius:50%;background:#9CA3AF}'
+    + '.ag2-acts{display:flex;gap:8px;margin-top:12px}.ag2-it details{margin-top:8px}.ag2-it details li{font-size:13px;color:#4B5563}.ag2-st{font-size:13px;font-weight:700;color:#1A1C21;margin:8px 0 0}'
+    + '.ag2-qui.ag2-late{background:#FDECEA;color:#B3442B}a.pill.ag2-lien{text-decoration:none;color:inherit}.ag2-sources{margin:18px 4px 0}.ag2-sources ul{list-style:none;margin:6px 0 0;padding:0}.ag2-sources li{font-size:13px;color:#4B5563;padding:3px 0;line-height:1.4}';
   function ajouteStyle() {
     if (typeof document === 'undefined' || document.getElementById('ag2-css')) return;
     const s = document.createElement('style'); s.id = 'ag2-css'; s.textContent = CSS; document.head.appendChild(s);
@@ -200,47 +214,62 @@
     const auj = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 10);
     const L = datees(d, ui).map((x) => ({ ...x, ref: calcul && !x.cal ? calcul : auj }));
     for (const r of tab(p.rdv)) if (r && r.debut && String(r.debut).slice(0, 10) >= auj) {
-      const heure = !r.journee && String(r.debut).length > 10 ? ' à ' + ui.esc(String(r.debut).slice(11, 16)) : '';
-      L.push({ cle: 'rdv', ic: 'cal', rdv: true, date: String(r.debut).slice(0, 10), ref: auj, t: ui.esc(r.titre || 'Rendez-vous'), sous: 'rendez-vous' + heure, regles: [] });
+      const hm = String(r.debut).slice(11, 16), heure = !r.journee && String(r.debut).length > 10 ? ' à ' + ui.esc(hm.endsWith(':00') ? hm.slice(0, 2).replace(/^0/, '') + ' h' : hm.replace(/^0/, '').replace(':', ' h ')) : ''; // D115 (F5) : « à 15 h »
+      L.push({ cle: 'rdv', ic: 'cal', rdv: true, date: String(r.debut).slice(0, 10), ref: auj, t: ui.esc(r.titre || 'Rendez-vous'), titreBrut: String(r.titre || ''), sous: 'rendez-vous' + heure, regles: [] });
     }
+    // Relecture D109 : le retard reste mesuré au dernier calcul (un papier dû depuis a pu être déposé : rien déduit d'un état ancien)
     for (const x of L) { x.date = x.date.slice(0, 10); x.retard = /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.date < x.ref ? jour(x.ref) - jour(x.date) : 0; }
     L.sort((a, b) => (b.retard > 0) - (a.retard > 0) || a.date.localeCompare(b.date));
     const S = taches(d, ui).map((x) => ({ ...x, t: x.titre, date: '' }));
-    const tout = [...L, ...S];
+    // D115 (F5) : les tâches sans date (les vraies actions du moment) viennent juste après les retards, sous « À faire maintenant »
+    // D116 (G-2) : une échéance d'aujourd'hui ou de demain passe en tête de « À faire maintenant » (la vraie urgence d'abord)
+    const urge = (x) => !x.retard && x.date && jour(x.date) - jour(x.ref) <= 1;
+    const tout = [...L.filter((x) => x.retard), ...L.filter(urge).map((x) => ({ ...x, urgent: true })), ...S, ...L.filter((x) => !x.retard && !urge(x))];
     if (!tout.length) {
       const etatB = d.banque && d.banque.etat ? ui.esc(d.banque.etat) : '';
       let h = `<div class="card"><div class="ext"><span class="tago">À vérifier</span></div><div style="padding:0 16px 14px"><div class="t">Aucune tâche trouvée dans l’état reçu</div><div class="s">${etatB ? `Contrôle des relevés : ${etatB}` : 'Aucun relevé manquant, papier attendu ni ligne à justifier n’est listé.'}</div></div></div>`;
       if (p.calendrierErreur) h += `<p class="copie">Calendrier des déclarations non lu : ${ui.esc(p.calendrierErreur)}</p>`;
       return h;
     }
+    const sources = [];
+    const courtTitre = (t) => String(t || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
     const ligne = (x) => {
       const proche = !x.retard && x.date && jour(x.date) - jour(x.ref) <= 7;
+      const ecart = x.date && !x.retard ? jour(x.date) - jour(x.ref) : null, bientot = ecart === 0 ? 'aujourd’hui' : ecart === 1 ? 'demain' : ''; // D115 (F5) : urgence dite en mots
       const dt = x.retard ? `<span class="ag2-dt ag2-dt-r">en retard de ${pl(x.retard, 'jour', 'jours')} · ${ui.esc(ui.dateFr(x.date))}</span>`
-        : x.date ? `<span class="ag2-dt ${proche ? 'ag2-dt-a' : 'ag2-dt-l'}">${ui.esc(ui.dateFr(x.date))}</span>` : '<span class="ag2-dt ag2-dt-n">sans date</span>';
+        : x.date ? `<span class="ag2-dt ${bientot ? 'ag2-dt-r' : proche ? 'ag2-dt-a' : 'ag2-dt-l'}">${bientot ? bientot + ' · ' : ''}${ui.esc(ui.dateFr(x.date))}${x.estimee ? ' · estimée' : ''}</span>` : ''; // D107 (K8) : plus de pastille « sans date » (le titre du groupe suffit)
       const sous = [x.sous, x.note].filter(Boolean).join(' · ');
-      const qui = x.rdv ? '' : pastilles(ui, QF, x.regles.length ? x.regles : [null]);
+      // D109 (M1) : étiquette rouge « en retard » sur chaque tâche en retard (en tête de liste)
+      // D115 (F5) : un rendez-vous a aussi son étiquette : « toi + l'appli » s'il porte sur les banques ou les relevés (l'appli prépare), sinon « toi »
+      const qui = (x.retard ? '<span class="ag2-qui ag2-late">en retard</span>' : '') + (x.rdv ? (QF ? `<span class="ag2-qui q-${BANQUE.test(String(x.titreBrut || '')) ? 'avecToi' : 'toi'}" data-qui>${ui.esc(libQui(QF, BANQUE.test(String(x.titreBrut || '')) ? 'avecToi' : 'toi'))}</span>` : '') : pastilles(ui, QF, x.regles.length ? x.regles : [null]));
       const lis = (a) => '<ul>' + a.map((e) => `<li>${e}</li>`).join('') + '</ul>';
       // D106 (G2) : mêmes boutons sur tous les éléments d'un même type (plus seulement le 1er) ; « Comment faire » replié
       const acts = boutons(x, ui, QF);
-      const aide = (acts ? `<div class="ag2-acts">${acts}</div>` : '') + (x.etapes ? `<details class="ag2-aide"><summary>Comment faire</summary>${lis(x.etapes)}</details>` : '');
       const det = [...tab(x.details), x.qui ? (tab(x.regles).some(Boolean) ? `Qui le fait : ${x.qui}` : x.qui) : '', x.source ? `Source : ${x.source}` : ''].filter(Boolean);
+      // D109 (M2) : sur la carte, un dépliant « Comment faire » seulement s'il y a un texte d'aide ; ses sources vont dans le seul
+      // dépliant « Sources » du bas de page (une ligne par tâche : titre court : sources), mêmes textes, rien perdu
+      if (det.length) sources.push(`${courtTitre(x.t)} : ${det.join(' · ')}`);
+      const aide = (acts ? `<div class="ag2-acts">${acts}</div>` : '') + (x.etapes ? `<details class="ag2-aide"><summary>Comment faire</summary>${lis(x.etapes)}</details>` : '');
       return `<div class="ag2-it${x.retard ? ' ag2-retard' : proche ? ' ag2-proche' : ''}" data-tache="${x.cle}" data-date="${ui.esc(x.date)}"><span class="ag2-pt"></span><div class="ag2-rb">`
         + `<div class="ag2-r1"><span class="ag2-tt">${x.t}</span>${dt}</div>${sous ? `<div class="ag2-r2">${sous}</div>` : ''}${qui ? `<div class="ag2-r3">${qui}</div>` : ''}`
-        + aide + (det.length ? `<details><summary>Sources</summary>${lis(det)}</details>` : '') + '</div></div>'; // D106 (B10) : « Sources »
+        + aide + '</div></div>';
     };
     // Groupes : En retard, puis un groupe par mois, puis Sans date.
     const G = [];
     tout.forEach((x) => {
-      const k = x.retard ? 'retard' : x.date ? x.date.slice(0, 7) : 'sans-date';
+      const k = x.retard ? 'retard' : x.urgent || !x.date ? 'sans-date' : x.date.slice(0, 7);
       let g = G[G.length - 1];
       if (!g || g.k !== k) G.push(g = { k, l: [] });
       g.l.push(ligne(x));
     });
-    const titre = (k) => (k === 'retard' ? 'En retard' : k === 'sans-date' ? 'Sans date' : /^\d{4}-\d{2}$/.test(k) && MOIS_LONG[Number(k.slice(5)) - 1] ? MOIS_LONG[Number(k.slice(5)) - 1].replace(/^./, (c) => c.toUpperCase()) + ' ' + k.slice(0, 4) : ui.esc(k));
-    const nR = L.filter((x) => x.retard).length, nV = L.length - nR;
+    const titre = (k) => (k === 'retard' ? 'En retard' : k === 'sans-date' ? 'À faire maintenant' : /^\d{4}-\d{2}$/.test(k) && MOIS_LONG[Number(k.slice(5)) - 1] ? MOIS_LONG[Number(k.slice(5)) - 1].replace(/^./, (c) => c.toUpperCase()) + ' ' + k.slice(0, 4) : ui.esc(k));
+    // D117 (G-1) : mêmes nombres que les sections affichées (l'échéance urgente remontée compte dans « à faire maintenant », plus dans « à venir »)
+    const nR = L.filter((x) => x.retard).length, nU = L.filter(urge).length, nV = L.length - nR - nU, nM = S.length + nU;
     let h = ui.H('Toutes les échéances', 'par date limite')
-      + '<div class="ag2-som">' + (nR ? `<span class="r"><b>${nR}</b> en retard</span>` : '') + (nV ? `<span><b>${nV}</b> à venir</span>` : '') + (S.length ? `<span><b>${S.length}</b> sans date</span>` : '') + '</div>';
+      + '<div class="ag2-som">' + (nR ? `<span class="r"><b>${nR}</b> en retard</span>` : '') + (nV ? `<span><b>${nV}</b> à venir</span>` : '') + (nM ? `<span><b>${nM}</b> à faire maintenant</span>` : '') + '</div>'
+      + (L.some((x) => x.estimee) ? '<p class="s" style="margin:0 4px 4px">Dates marquées « estimée » : d’après le calendrier fiscal, à confirmer.</p>' : '');
     h += G.map((g) => `<section class="ag2-g" data-groupe="${ui.esc(g.k)}"><div class="ag2-gh${g.k === 'retard' ? ' r' : ''}"><span>${titre(g.k)}</span><em>${g.l.length}</em></div><div class="card">${g.l.join('')}</div></section>`).join('');
+    if (sources.length) h += `<details class="ag2-aide ag2-sources"><summary>Sources</summary><ul>${sources.map((e) => `<li>${e}</li>`).join('')}</ul></details>`;
     if (p.calendrierErreur) h += `<p class="copie">Calendrier des déclarations non lu : ${ui.esc(p.calendrierErreur)}</p>`;
     return h;
   };

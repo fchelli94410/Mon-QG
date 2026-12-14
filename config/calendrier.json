@@ -1,5 +1,5 @@
 {
-  "note": "Dates limites des déclarations de Franck, du LMNP, de FCI et de Chelsy (faille A12). « regle » = date calculée par api/_calendrier.js ; « date » = date fixe. « confirmee » = date publiée par impots.gouv pour cette année ; sinon c'est une estimation, à confirmer dès la publication du calendrier fiscal. « fait » = date du dépôt ou du paiement. « delaiEnLignePublie » = années où la DGFiP a publié les 15 jours du dépôt en ligne (sinon date légale visée, R3).",
+  "note": "Dates limites des déclarations de Franck, du LMNP, de FCI et de Chelsy (faille A12). « regle » = date calculée par api/_calendrier.js ; « date » = date fixe. « confirmee » = date publiée par impots.gouv pour cette année ; sinon c'est une estimation, à confirmer dès la publication du calendrier fiscal. « fait » = date du dépôt ou du paiement. « lien » = bouton de l'Agenda de /compta (texte et adresse https), D109. « delaiEnLignePublie » = années où la DGFiP a publié les 15 jours du dépôt en ligne (sinon date légale visée, R3).",
   "echeances": [
     {
       "id": "cfe-2026",
@@ -10,6 +10,10 @@
       "date": "2026-12-15",
       "confirmee": true,
       "source": "CGI art. 1679 quinquies : solde de la CFE au 15 décembre",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      },
       "fait": null,
       "obligation": "cfe",
       "note": "D106 (13/12/2026) : échéance « CFE » séparée par entité (texte de la location meublée en mots simples) ; même date, même source"
@@ -25,7 +29,12 @@
       "source": "CGI art. 1679 quinquies : solde de la CFE au 15 décembre",
       "fait": null,
       "obligation": "cfe",
-      "note": "D106 (13/12/2026) : échéance « CFE » séparée par entité (texte de la location meublée en mots simples) ; même date, même source"
+      "note": "D106 (13/12/2026) : échéance « CFE » séparée par entité (texte de la location meublée en mots simples) ; même date, même source",
+      "titreEcran": "Payer la CFE 2026 (impôt local de la société)",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
     },
     {
       "id": "cfe-chelsy-2026",
@@ -40,7 +49,12 @@
       "raison": "aucune CFE dans les comptes 2025 ni dans l'estimation 2026 de Chelsy (config/chelsy.json) : avis à chercher dans son espace professionnel",
       "confirmee": false,
       "source": "CGI art. 1447 et 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae (solde au 15 décembre)",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Payer la CFE 2026 (impôt local de la société), s'il y a un avis",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
     },
     {
       "id": "liasse-lmnp-2026",
@@ -66,7 +80,8 @@
       "confirmee": false,
       "source": "CGI art. 223 : 2e jour ouvré après le 1er mai ; + 15 jours en ligne seulement quand la DGFiP les publie (2026 : 20 mai, publié ; 2027 : pas encore)",
       "fait": null,
-      "obligation": "liasse"
+      "obligation": "liasse",
+      "titreEcran": "Déclarer en ligne les comptes 2026 (liasse 2065 et 2033)"
     },
     {
       "id": "liasse-chelsy-2026",
@@ -79,7 +94,8 @@
       "confirmee": false,
       "source": "CGI art. 223 : 2e jour ouvré après le 1er mai ; + 15 jours en ligne seulement quand la DGFiP les publie (2026 : 20 mai, publié ; 2027 : pas encore)",
       "fait": null,
-      "obligation": "liasse"
+      "obligation": "liasse",
+      "titreEcran": "Déclarer en ligne les comptes 2026 (liasse 2065 et 2033)"
     },
     {
       "id": "solde-is-2026",
@@ -93,7 +109,12 @@
       "confirmee": false,
       "source": "CGI art. 1668, 2 : solde d'IS le 15 du 4e mois après la clôture, porté au 15 mai pour un exercice clos le 31/12, reporté au jour ouvré suivant (2027 : mardi 18 mai, le 17 est le lundi de Pentecôte) ; impots.gouv.fr/pro-150526-societes-soumises-lis (2026 : 15 mai)",
       "fait": null,
-      "obligation": "soldeIS"
+      "obligation": "soldeIS",
+      "titreEcran": "Envoyer le solde de l'impôt sur les sociétés (2572), même s'il est à 0",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
     },
     {
       "id": "2042cpro-lmnp-2026",
@@ -130,7 +151,11 @@
       "annee": 2027,
       "confirmee": false,
       "source": "CGI art. 287 ; impots.gouv.fr/professionnel/tva : réel normal = CA3 chaque mois (trimestrielle si TVA < 4 000 €/an) ; simplifié = CA12 au 2e jour ouvré après le 1er mai et acomptes de juillet (55 %) et décembre (40 %) ; jour exact (15 au 24 du mois) dans l'espace professionnel : l'outil vise le 15",
-      "fait": null
+      "fait": null,
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
     },
     {
       "id": "tva-chelsy-2027",
@@ -160,7 +185,11 @@
       "condition": "IS de référence > 3 000 € (15/03 : IS 2025 ; 15/06 au 15/12 : IS 2026, connu après la liasse de mai)",
       "confirmee": false,
       "source": "CGI art. 1668 ; bofip.impots.gouv.fr BOI-IS-DECLA-20-10 (acomptes au plus tard les 15/03, 15/06, 15/09, 15/12 ; dispense si l'IS de référence ne dépasse pas 3 000 €) ; impots.gouv.fr/professionnel/questions/puis-je-modifier-mes-acomptes-dimpot-sur-les-societes",
-      "fait": null
+      "fait": null,
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
     },
     {
       "id": "acomptes-is-chelsy-2027",
@@ -191,7 +220,13 @@
       "raison": "honoraires 2025 de FCI : 2 224 € pour Fideliance et le juridique ensemble (liasse 2025) ; total 2026 versé à Fideliance à lire sur ses factures",
       "confirmee": false,
       "source": "CGI art. 240 et 89 A ; bofip.impots.gouv.fr BOI-BIC-DECLA-30-70-20-20250212 § 140 (seuil 2 400 €) et § 400 (courant janvier ; par dérogation avec la liasse, ann. III art. 344 I-0 bis) : le 31/01/2027 est un dimanche, l’outil vise le vendredi 29",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Déclarer les honoraires versés en 2026 (DAS2)",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      },
+      "noteEcran": "Montant 2026 à lire sur les factures du cabinet (en 2025 : 2 224 €, cabinet et juridique ensemble)"
     },
     {
       "id": "das2-chelsy-2026",
@@ -205,7 +240,8 @@
       "raison": "07/12 (DC24) : une estimation ne donne jamais « sans objet » ; honoraires Fideliance 2026 estimés à 1 645 € hors TVA, 1 974 € TVA comprise (config/chelsy.json › estimation), sous 2 400 € ; recalculé sur le FEC 2026 de Chelsy (comptes 6221, 6222, 6226 et 6228 par ligne 401, api/_agenda_societes.js)",
       "confirmee": false,
       "source": "CGI art. 240 ; bofip.impots.gouv.fr BOI-BIC-DECLA-30-70-20-20250212 § 140",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Déclarer les honoraires versés en 2026 (DAS2)"
     },
     {
       "id": "2777-fci-2027",
@@ -219,7 +255,13 @@
       "raison": "aucune donnée de distribution ni d’intérêts versés dans config/fci.json ; si un versement a lieu : 2777 en ligne dans les 15 premiers jours du mois suivant",
       "confirmee": false,
       "source": "CGI art. 125 A et 1678 bis ; impots.gouv.fr/fiche-focus-declarer-et-payer-les-revenus-de-capitaux-mobiliers",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Déclarer l'impôt sur les intérêts ou dividendes versés (2777)",
+      "noteEcran": "Seulement si la société verse des intérêts ou des dividendes en 2027",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
     },
     {
       "id": "2777-chelsy-2027",
@@ -248,7 +290,13 @@
       "raison": "aucune donnée de distribution ni d’intérêts versés dans config/fci.json",
       "confirmee": false,
       "source": "CGI art. 242 ter ; impots.gouv.fr/formulaire/2561 (notice 2561 : au plus tard le 15 février de l’année suivante)",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Déclarer les intérêts ou dividendes versés en 2026 (IFU 2561)",
+      "noteEcran": "À confirmer : aucun dividende ni intérêt versé noté en 2026",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
     },
     {
       "id": "ifu-chelsy-2026",
@@ -263,7 +311,12 @@
       "raison": "aucune donnée de distribution ni d’intérêts versés dans config/chelsy.json",
       "confirmee": false,
       "source": "CGI art. 242 ter ; impots.gouv.fr/formulaire/2561 (notice 2561 : au plus tard le 15 février de l’année suivante)",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Déclarer les intérêts ou dividendes versés en 2026 (IFU 2561)",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
     },
     {
       "id": "acompte-cfe-fci-2027",
@@ -277,7 +330,13 @@
       "raison": "07/12 (DC24) : une estimation ne donne jamais « sans objet » ; CFE de FCI : 1 252 € avec la formation en 2025 (liasse), 1 134 € estimés en 2026, sous 3 000 € ; recalculé sur l'avis de CFE 2026 (case « Avis de CFE » de FCI, config/gestion.json)",
       "confirmee": false,
       "source": "CGI art. 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae (acompte au 15/06 si la CFE N-1 ≥ 3 000 €)",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Payer l'acompte de CFE (la moitié de la CFE 2026)",
+      "noteEcran": "Seulement si la CFE 2026 atteint 3 000 € (avis 2026 attendu)",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
     },
     {
       "id": "acompte-cfe-chelsy-2027",
@@ -291,7 +350,12 @@
       "raison": "aucune CFE connue pour Chelsy (comptes 2025, estimation 2026) : acompte dû au 15/06 seulement si l'avis 2026 atteint 3 000 €, à vérifier dans son espace professionnel",
       "confirmee": false,
       "source": "CGI art. 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Payer l'acompte de CFE (la moitié de la CFE 2026)",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
     },
     {
       "id": "cfe-2027",
@@ -303,6 +367,10 @@
       "date": "2027-12-15",
       "confirmee": true,
       "source": "CGI art. 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae (solde au 15 décembre)",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      },
       "fait": null,
       "note": "D106 (13/12/2026) : échéance « CFE » séparée par entité (texte de la location meublée en mots simples) ; même date, même source"
     },
@@ -317,7 +385,12 @@
       "confirmee": true,
       "source": "CGI art. 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae (solde au 15 décembre)",
       "fait": null,
-      "note": "D106 (13/12/2026) : échéance « CFE » séparée par entité (texte de la location meublée en mots simples) ; même date, même source"
+      "note": "D106 (13/12/2026) : échéance « CFE » séparée par entité (texte de la location meublée en mots simples) ; même date, même source",
+      "titreEcran": "Payer la CFE 2027 (impôt local de la société)",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
     },
     {
       "id": "cfe-chelsy-2027",
@@ -332,7 +405,12 @@
       "raison": "aucune CFE dans les comptes 2025 ni dans l'estimation 2026 de Chelsy (config/chelsy.json) : avis à chercher dans son espace professionnel",
       "confirmee": false,
       "source": "CGI art. 1447 et 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae (solde au 15 décembre)",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Payer la CFE 2027 (impôt local de la société), s'il y a un avis",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
     },
     {
       "id": "approbation-fci-2026",
@@ -344,7 +422,8 @@
       "date": "2027-06-30",
       "confirmee": true,
       "source": "Code de commerce art. L223-26 (6 mois après la clôture) et L223-31 (associé unique) ; entreprendre.service-public.gouv.fr/vosdroits/F36714",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Approuver les comptes 2026 (associé unique)"
     },
     {
       "id": "approbation-chelsy-2026",
@@ -356,7 +435,8 @@
       "date": "2027-06-30",
       "confirmee": false,
       "source": "Code civil art. 1856 (compte rendu de gestion au moins une fois par an) : pas de délai légal de 6 mois pour une société civile, date des statuts à vérifier ; 30/06 visé comme pour FCI",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Approuver les comptes 2026 (associés)"
     },
     {
       "id": "greffe-fci-2026",
@@ -368,7 +448,8 @@
       "date": "2027-07-30",
       "confirmee": false,
       "source": "Code de commerce art. L232-22 ; entreprendre.service-public.gouv.fr/vosdroits/F31214 : 1 mois après l’approbation (2 mois en ligne, soit le 30/08 si approbation le 30/06) ; date visée pour une approbation le 30/06",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Déposer les comptes 2026 au greffe (guichet unique)"
     },
     {
       "id": "greffe-chelsy-2026",
@@ -396,7 +477,9 @@
       "raison": "rythme de prélèvement (le 5 ou le 20 de chaque mois, ou les 5/02, 5/05, 5/08 et 5/11) à recopier depuis l’échéancier de l’espace urssaf ; prélèvements « URSSAF » vus sur les relevés de FCI",
       "confirmee": false,
       "source": "urssaf.fr/accueil/independant/comprendre-payer-cotisations/calendrier-paiement-cotisations.html ; urssaf.fr/accueil/independant/comprendre-payer-cotisations/vos-cotisations.html (cotisations minimales) ; entreprendre.service-public.gouv.fr/vosdroits/F36235 (gérant majoritaire = indépendant)",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Cotisations Urssaf du gérant, prélevées selon l'échéancier",
+      "noteEcran": "Rythme des prélèvements à recopier depuis l'espace Urssaf"
     },
     {
       "id": "urssaf-chelsy-2027",
@@ -423,7 +506,8 @@
       "date": "2027-05-20",
       "confirmee": false,
       "source": "urssaf.fr/accueil/independant/declarer-vos-revenus/declaration-revenus-independants.html (une seule déclaration sur impots.gouv, obligatoire même à revenu nul) ; date = celle de la déclaration des revenus 2026 (estimation au plus tôt)",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Déclarer ta rémunération 2026 de gérant, même nulle"
     },
     {
       "id": "revenus-gerant-chelsy-2026",
@@ -453,7 +537,8 @@
       "fait": "2026-12-07",
       "applicabilite": "oui",
       "condition": "plateforme agréée de réception choisie pour FCI",
-      "raison": "Tiime, offre gratuite (Free), choisie par Franck le 07/12/2026 (docs/ETUDE-TIIME.md)"
+      "raison": "Tiime, offre gratuite (Free), choisie par Franck le 07/12/2026 (docs/ETUDE-TIIME.md)",
+      "titreEcran": "Choisir la plateforme qui reçoit les factures électroniques"
     },
     {
       "id": "emission-fci-2027",
@@ -465,7 +550,17 @@
       "date": "2027-09-01",
       "confirmee": true,
       "source": "CGI art. 289 bis ; economie.gouv.fr/tout-savoir-sur-la-facturation-electronique-pour-les-entreprises (émission au 01/09/2027 pour les PME et micro-entreprises)",
-      "fait": null
+      "fait": null,
+      "titreEcran": "Passer à l’envoi des factures en électronique (Tiime)",
+      "etapes": [
+        "Ouvrir Tiime, la plateforme déjà choisie.",
+        "Faire les factures dans Tiime : elles partent en électronique.",
+        "Garder une copie de chaque facture dans les papiers de la société."
+      ],
+      "lien": {
+        "texte": "Ouvrir Tiime",
+        "url": "https://apps.tiime.fr/"
+      }
     },
     {
       "id": "facturation-chelsy-2027",

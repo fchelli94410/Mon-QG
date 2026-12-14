@@ -28,7 +28,7 @@ const par = (l, id) => l.find((e) => e.id === id);
 test('six étapes dans l’ordre, chacune avec un état et sa source', () => {
   const l = etapesBilan({ an: AN, auj: APRES, papiers: papiersOk, ch: chOk(), signature: 'signée', c2042: { source: 'déclaration.pdf', cases: { '5NA': 1234 } }, preuve: { depot: `${AN + 1}-05-02` }, archives: { declarations: ['Impôts/Revenus 2040/Déclaration revenus 2040.pdf'] } });
   assert.deepEqual(l.map((e) => e.id), ['papiers', 'ecritures', 'amortissements', 'liasse', '2042cpro', 'depot']);
-  assert.deepEqual(l.map((e) => e.titre), ['Papiers complets', 'Registre des recettes et dépenses', 'Amortissements', 'Liasse 2031 / 2033', '2042 C PRO', 'Dépôt']);
+  assert.deepEqual(l.map((e) => e.titre), ['Papiers complets', 'Registre des recettes et dépenses', 'Amortissements', 'Déclaration des comptes (liasse 2031 / 2033)', 'Report sur ta déclaration de revenus (2042 C PRO)', 'Dépôt']);
   assert.ok(l.every((e) => e.etat === ETATS.fait && e.source.length > 10), JSON.stringify(l.map((e) => [e.id, e.etat, e.detail])));
 });
 
@@ -130,10 +130,12 @@ test('écran : étapes, tableau des amortissements, écart des loyers en rouge, 
   assert.match(h, /pas encore signée dans Mon QG/); assert.doesNotMatch(h, /Modification par rectification/);
   assert.match(h, /Amortissements par appartement/); assert.match(h, /pas encore disponible/); // D106 (B7)
   assert.match(h, /class="bc-rouge">50,00 €/);
-  assert.match(h, /data-lien="\/lmnp\?o=declaration"/); assert.match(h, /<summary>Sources<\/summary><div class="bc-src">Papiers de l’année : /);
-  // D106 (B1) : ordre de la page : parcours, préparer et éditer (une seule fois), pièces, vérifications, amortissements, simulations
-  assert.equal((h.match(/Préparer et éditer/g) || []).length, 1);
-  const ordre = ['Parcours du bilan', 'Préparer et éditer', 'Statut de l’année', 'Prix d’achat hors terrain', 'Loyers notés et relevés des plateformes', 'Amortissements par appartement', 'Plan d’amortissement', '<span class="t">Simulations</span>'].map((x) => h.indexOf(x));
+  assert.match(h, /data-lien="\/lmnp\?o=declaration"/); assert.match(h, /<summary>Sources<\/summary><div class="bc-src">Registre des recettes et dépenses : /);
+  assert.doesNotMatch(h, /<div class="t">Papiers de l’année<\/div>/, 'D108 (L9) : l’onglet Papiers suffit'); assert.match(h, /data-onglet="2">Aller aux papiers/);
+  // D106 (B1) puis D107 (K1, K2) : ordre de la page : parcours, documents de l'année (une seule fois, préparer et éditer + pièces),
+  // vérifications, amortissements, simulations
+  assert.equal((h.match(/Documents de l’année/g) || []).length, 1); assert.doesNotMatch(h, /Préparer et éditer|Pièces de l’année|nouvel onglet/);
+  const ordre = ['Parcours du bilan', 'Documents de l’année', 'Loueur professionnel ou non ?', 'Prix d’achat hors terrain', 'Loyers notés et relevés des plateformes', 'id="bc-amort"', 'Plan d’amortissement', '<span class="t">Simulations</span>'].map((x) => h.indexOf(x));
   assert.ok(ordre.every((x, i) => x >= 0 && (i === 0 || x > ordre[i - 1])), JSON.stringify(ordre));
   // D106 (B2) : un bouton par étape (6 : aucun) ; sources regroupées en un seul « Sources »
   for (const t of ['Aller aux papiers', 'Voir le registre', 'Voir les amortissements', 'Voir la 2042 C PRO']) assert.match(h, new RegExp(`class="pill bc-bt"[^>]*>${t}<`));
@@ -212,8 +214,15 @@ test('D66 : pièces de l’année (liens, statut), FEC plus dit « pas encore é
     fec: { document: 'FEC du cabinet', resume: { egaux: 50, expliques: 2, aExpliquer: 1 }, lignes: [{ compte: '606100', lib: 'EAU', nous: 100, cabinet: 0, ecart: 100, etat: 'a_expliquer' }, { compte: '164100', lib: 'EMPRUNT', nous: 0, cabinet: 500, ecart: -500, etat: 'explique', raison: 'capital pas dans le registre' }] },
     liasse: { sansDocument: true, message: 'Pas de liasse du cabinet à comparer', lignes: [], resume: {} }, d2042: { resume: { egaux: 3, expliques: 0, aExpliquer: 0 }, lignes: [] } } };
   const h = vue({ id: 'lmnp' }, { annee: AN, _bilan: { ...b, _comparaison: comparaison } }, ui);
-  assert.match(h, /Pièces de l’année/); assert.match(h, /définitives/);
-  assert.match(h, /href="\/api\/compta-etat\?s=lmnp&amp;an=2040&amp;vue=piece&amp;doc=dossier" download/);
+  assert.match(h, /Documents de l’année<\/span><small[^>]*>définitives/); // D107 (K1) : un seul bloc, sous-titre des pièces gardé
+  assert.match(h, /href="\/api\/compta-etat\?s=lmnp&amp;an=2040&amp;vue=piece&amp;doc=dossier" download>Télécharger/);
+  // D107 (K1) : aucun lien ni téléchargement perdu : chaque pièce et chaque page du parcours ont leur bouton
+  for (const x of b.pieces.liens) assert.ok(h.includes(`href="${x.lien.replace(/&/g, '&amp;')}" download>Télécharger`), x.id);
+  for (const x of b.documents.docs) assert.ok(h.includes(`data-lien="${x.lien.replace(/&/g, '&amp;')}">Ouvrir`), x.titre);
+  const bloc = h.slice(h.indexOf('Documents de l’année'), h.indexOf('<details class="bc-plus bc-pad"><summary>Sources', h.indexOf('Documents de l’année')));
+  assert.doesNotMatch(bloc, /2033-C|39 C|2031 bis|5NA|5NY|Plan B|Générée par|dotation|Mon QG/, 'D107 (K1) : titres et sous-titres sans jargon');
+  assert.match(bloc, /<div class="t">Liasse fiscale \(2031 et 2033\)<\/div>[\s\S]*?>Ouvrir<\/button><a class="bc-nt" href="[^"]*doc=liasse" download>Télécharger/, 'même document : une ligne, deux actions');
+  assert.match(bloc, /<div class="t">Mode d’emploi sans l’appli<\/div>/); assert.match(bloc, /<div class="t">Amortissements par appartement<\/div>/);
   assert.match(h, /<li>FEC : 50 égaux, 2 expliqués, 1 à expliquer<\/li>/);
   assert.match(h, /<li>Liasse : pas de document du cabinet<\/li>/);
   assert.match(h, /<details class="bc-plus"><summary>Sources<\/summary><div class="bc-tab">/); // D106 (B10) assert.match(h, /capital pas dans le registre/); assert.match(h, /bc-av">à expliquer/);
@@ -262,8 +271,8 @@ test('D74 : Pièces de l’année montre les documents du cabinet (lien ou « o�
   const h = vue.pieces({ texte: '', liens: [{ titre: 'FEC', lien: '/x', format: 'txt' }], cabinet: [
     { titre: 'Bilan et liasse 2025 du cabinet (version corrigée)', lien: 'https://onedrive/x', format: 'PDF, OneDrive : a.pdf' },
     { titre: 'Déclaration de revenus 2025 (corrective)', lien: null, format: 'PDF dans l’espace particulier impots.gouv (lecture seule)' }] }, null, ui);
-  assert.match(h, /href="https:\/\/onedrive\/x"[^>]*>Bilan et liasse 2025 du cabinet/);
-  assert.match(h, /<span class="t">Déclaration de revenus 2025 \(corrective\)<\/span>/);
+  assert.match(h, /<div class="t">Bilan et liasse 2025 du cabinet \(version corrigée\)<\/div>[\s\S]*?<a class="bc-nt" href="https:\/\/onedrive\/x" target="_blank" rel="noopener">Ouvrir<\/a>/); // D107 (K1)
+  assert.match(h, /<div class="t">Déclaration de revenus 2025 \(corrective\)<\/div><div class="s">PDF dans l’espace particulier impots\.gouv \(lecture seule\) · du cabinet<\/div><\/div><\/div>/, 'sans lien : où le trouver, aucun bouton');
   assert.match(h, /du cabinet/);
   assert.doesNotMatch(vue.pieces({ texte: '', liens: [] }, null, ui), /du cabinet/);
 });
@@ -278,13 +287,77 @@ test('D106 : statut LMP dit en mots simples, 2042 sans numéros de case quand bl
   const b = { an: AN, etapes: l.map((e) => ({ ...e })), statut: { statut: 'à vérifier' }, loyers: { lignes, ecarts: 0 },
     pieces: { texte: '', liens: [{ id: 'fec', titre: 'FEC (fichier des écritures)', format: 'texte tabulé', lien: '/a' }, { id: 'grandlivre', titre: 'Grand livre', format: 'CSV', lien: '/b' }] }, _comparaison: { comparaison: {} } };
   const h = vue.parcours(b, ui);
-  assert.match(h, /Aucun relevé de plateforme déposé : comparaison impossible pour l’instant\.<\/div><button type="button" class="pill bc-bt" data-action="deposer">Déposer un relevé/);
+  assert.match(h, /Aucun relevé de plateforme déposé : comparaison impossible pour l’instant\.<\/div><button type="button" class="pill bc-bt" data-action="deposer"><svg[^>]*>[\s\S]*?<\/svg>Déposer un relevé/); // D109 (M7) : même bouton que « Déposer un document »
   assert.doesNotMatch(h, /non vérifié|Récapitulatif|<th>Écart<\/th>/); assert.match(h, /<th>Loyers notés, après commissions<\/th>/);
   assert.match(h, /data-bc-aller="bc-statut">Voir le statut à vérifier/, 'étape 4 bloquée par le statut');
   assert.match(h, /<button type="button" class="pill bc-bt" disabled>Voir la 2042 C PRO/, 'étape 5 grisée tant qu’elle est bloquée');
   assert.match(h, /en cours jusqu’au 31\/12/, 'B3');
-  assert.match(h, /Fichier des écritures pour l’administration \(FEC\)<\/div><div class="s"><\/div>/); assert.match(h, /Grand livre<\/div><div class="s">tableur/); assert.doesNotMatch(h, /CSV|texte tabulé/);
+  assert.match(h, /Fichier des écritures pour l’administration \(FEC\)<\/div><div class="s"><\/div>/); assert.match(h, /Grand livre<\/div><div class="s">Écritures classées par compte · tableur/); assert.doesNotMatch(h, /CSV|texte tabulé/);
   const r = vue({ id: 'lmnp' }, { annee: AN, _photo: { an: AN, fiscal: { imposable: 0, ardFin: 2382938, deficitsFin: 2193700 } }, _bilan: b }, ui);
   assert.equal((r.match(/Résultat imposable/g) || []).length, 1, 'B12 : le titre seul, plus d’étiquette répétée');
   assert.match(r, /class="cf-2 bc-reports"><div><div class="s">Amortissements reportés sur les années suivantes<\/div><div class="bc-petit">23 829,38 €<\/div><\/div><div><div class="s">Déficits reportés<\/div><div class="bc-petit">21 937,00 €/);
+});
+
+// D108 (6e passage de forme, L6 à L8) : étapes 4 et 5 en mots simples (sigle entre parenthèses) ; comparaison avec le cabinet :
+// SIREN expliqué avec un bouton « Réglages » (même lien que le menu) et « Déposer un document » (même action que « Ajouter un papier »),
+// puces gardées à 10 mots au plus ; amortissements : « Dernière année », la règle du déficit dans « Comment c'est calculé ».
+test('D108 (L6 à L8) : titres des étapes 4 et 5, gestes de la comparaison, en-têtes des plans d’amortissement', () => {
+  const c = { erreurs: [], points: [], fec: { conforme: false }, comparaison: {
+    fec: { sansDocument: true, lignes: [], resume: {} }, liasse: { sansDocument: true, lignes: [], resume: {} }, d2042: { sansDocument: true, lignes: [], resume: {} } } };
+  const h = vue.pieces({ texte: 'définitives', liens: [{ id: 'fec', titre: 'FEC', format: 'x', lien: '/x' }] }, c, ui);
+  assert.match(h, /<div class="bc-geste"><span class="s">Fichier des écritures : ajoute ton numéro SIREN \(identifiant de l’activité\) dans les réglages<\/span><a class="pill bc-bt" href="\/sites">Réglages<\/a><\/div>/);
+  assert.match(h, /<div class="bc-geste"><span class="s">Aucun document du cabinet pour cette année : comparaison quand il les remettra<\/span><button type="button" class="pill bc-bt" data-action="deposer">[\s\S]*?Déposer un document<\/button><\/div>/);
+  const menu = require('node:fs').readFileSync(new URL('../public/compta.js', import.meta.url), 'utf8');
+  assert.match(menu, /<a class="regl" href="\/sites">\$\{ui\.GEAR\}Réglages<\/a>/, 'même lien que « Réglages » du menu');
+  assert.match(menu, /act === 'deposer'/, 'même action que « Ajouter un papier »');
+  for (const li of h.match(/<li>[^<]*/g) || []) assert.ok(ui.mots(li.slice(4)) <= 10, li);
+  const b = { an: AN, etapes: [], amortissements: { ouverture: null, lignes: [{ nom: 'Bien A', dotation: 100, deduite: 100, reportDebut: 0, reportFin: 0 }], total: { dotation: 100, deduite: 100, reportDebut: 0, reportFin: 0 }, resteAAmortir: 1000 },
+    plans: { au: `${AN - 1}-12-31`, lignes: [{ nom: 'Bien A', terrain: 1, valeur: 2, cumul: 3, vnc: 4, finMobilier: AN + 5, fin: AN + 20, lien: '/p.pdf' }], erreurs: [] } };
+  const v = vue({ id: 'lmnp' }, { annee: AN, _bilan: b }, ui);
+  assert.match(v, /<th>Fin d’amortissement du mobilier<\/th><th>Fin d’amortissement du bien<\/th>/); assert.doesNotMatch(v, /calculée\)|Dernière année/); // D109 (M5)
+  assert.match(v, /Amortissements par appartement<\/span><small[^>]*><\/small>/, 'plus de phrase en sous-titre');
+  const bloc = v.slice(v.indexOf('Amortissements par appartement'), v.indexOf('Plan d’amortissement par appartement'));
+  assert.match(bloc, /<details class="bc-plus bc-pad"><summary>Comment c’est calculé<\/summary><div class="bc-src">Les amortissements ne peuvent jamais créer de déficit/);
+});
+
+// D109 (7e passage de forme, M5 à M7) : plan d'amortissement replié (titre et sous-titre visibles) ; « Déduit cette année » ;
+// « Fichiers pour le cabinet » replié à la fin de « Documents de l'année » ; plus de « Tableau d'avancement » ; étape 6 bloquée en mots simples.
+test('D109 (M5) : plan d’amortissement replié par défaut, titre et sous-titre visibles ; « Déduit cette année »', () => {
+  const b = { an: AN, etapes: [], amortissements: { ouverture: null, lignes: [{ nom: 'Bien A', dotation: 100, deduite: 100, reportDebut: 0, reportFin: 0 }], total: { dotation: 100, deduite: 100, reportDebut: 0, reportFin: 0 }, resteAAmortir: 1000 },
+    plans: { au: `${AN - 1}-12-31`, lignes: [{ nom: 'Bien A', terrain: 1, valeur: 2, cumul: 3, vnc: 4, finMobilier: AN + 5, fin: AN + 20, lien: '/p.pdf' }], erreurs: [] } };
+  const v = vue({ id: 'lmnp' }, { annee: AN, _bilan: b }, ui);
+  assert.match(v, /<details class="bc-plus bc-plan"><summary class="h"><span>Plan d’amortissement par appartement<\/span><small style="font-size:13px;font-weight:600;color:#4B5563">tableau du cabinet au 31\/12\/2039<\/small><\/summary><div class="card bc-tab"><table>/);
+  const plan = v.slice(v.indexOf('<details class="bc-plus bc-plan">'));
+  assert.match(plan, /Télécharger<\/a><\/td><\/tr><\/tbody><\/table>[\s\S]*?<\/details><\/div><\/details>/, 'tableau, note et calcul dans le bloc replié');
+  assert.doesNotMatch(v, /bc-plan"? open/);
+  assert.match(v, /<th>Amortissement de l’année<\/th><th>Déduit cette année<\/th>/); assert.doesNotMatch(v, /<th>Déduit<\/th>/);
+  // chiffres inchangés
+  assert.match(v, /<td>Bien A<\/td><td>1,00 €<\/td><td>1,00 €<\/td>/); assert.match(plan, /<td>0,01 €<\/td><td>0,02 €<\/td><td>0,03 €<\/td><td>0,04 €<\/td><td>2045<\/td><td>2060<\/td>/);
+  const vide = vue({ id: 'lmnp' }, { annee: AN, _bilan: { ...b, plans: null } }, ui);
+  assert.match(vide, /<details class="bc-plus bc-plan"><summary class="h"><span>Plan d’amortissement par appartement<\/span><small[^>]*><\/small><\/summary><div class="card pad"><div class="s">À vérifier : tableau des amortissements du cabinet absent/);
+});
+test('D109 (M6) : « Tableau d’avancement » retiré (page /suivi ouverte depuis Mes comptes) ; FEC, grand livre, balance, dossier dans « Fichiers pour le cabinet »', () => {
+  const d = documentsBilan(AN, {});
+  assert.ok(!d.docs.some((x) => x.lien === '/suivi' || /Tableau d’avancement/.test(x.titre)));
+  assert.match(require('node:fs').readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8'), /href="\/suivi">Voir le tableau d’avancement/, 'lien encore atteignable');
+  const liens = ['fec', 'grandlivre', 'balance', 'liasse', 'amortissements', '2042', 'dossier'].map((id) => ({ id, titre: id, format: 'PDF', lien: `/t/${id}` }));
+  const b = { an: AN, etapes: [], documents: d, pieces: { texte: 'provisoires', liens }, _comparaison: { comparaison: {} } };
+  const h = vue.parcours(b, ui);
+  const bloc = h.slice(h.indexOf('Documents de l’année'), h.indexOf('Comparaison avec le cabinet') > 0 ? h.indexOf('Comparaison avec le cabinet') : undefined);
+  const f = bloc.slice(bloc.indexOf('<details class="bc-plus bc-pad bc-fichiers"><summary>Fichiers pour le cabinet</summary>'));
+  const fich = f.slice(0, f.indexOf('</details>'));
+  assert.ok(bloc.includes('bc-fichiers') && !f.slice(fich.length).includes('<div class="row bc-doc"'), 'sous-bloc à la fin du bloc, après toutes les lignes');
+  for (const [t, id] of [['Fichier des écritures pour l’administration \\(FEC\\)', 'fec'], ['Grand livre', 'grandlivre'], ['Balance des comptes', 'balance'], ['Dossier complet de l’année', 'dossier']]) {
+    assert.match(fich, new RegExp(`<div class="t">${t}</div>[\\s\\S]*?<a class="bc-nt" href="/t/${id}" download>Télécharger</a>`), id);
+  }
+  const hors = bloc.replace(fich, '');
+  for (const id of ['liasse', 'amortissements', '2042']) assert.match(hors, new RegExp(`href="/t/${id}" download>Télécharger`), `${id} reste sur sa ligne`);
+  for (const id of ['fec', 'grandlivre', 'balance', 'dossier']) assert.doesNotMatch(hors, new RegExp(`/t/${id}"`), `${id} seulement dans le sous-bloc`);
+  assert.equal((h.match(/download>Télécharger/g) || []).length, 7, 'rien perdu');
+  assert.doesNotMatch(h, /<details class="bc-plus bc-pad bc-fichiers"[^>]* open/);
+  assert.doesNotMatch(vue.parcours({ ...b, pieces: { texte: '', liens: [liens[3]] } }, ui), /Fichiers pour le cabinet/, 'rien à regrouper : pas de sous-bloc vide');
+});
+test('D109 (M7) : étape 6 bloquée = « Bloqué tant que les étapes 4 et 5 le sont. »', () => {
+  const l = etapesBilan({ an: AN, auj: PENDANT, papiers: papiersOk, ch: chOk({ feuille: { signable: false, raisons: ['contrôle rouge : LMP impossible à exclure (autres revenus inconnus)'] } }), signature: 'non signée' });
+  assert.equal(par(l, 'depot').etat, ETATS.bloque); assert.equal(par(l, 'depot').detail, 'Bloqué tant que les étapes 4 et 5 le sont.');
 });

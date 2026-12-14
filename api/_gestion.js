@@ -302,7 +302,7 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
         .map((c) => { const t = partout.length ? trouverAilleurs(doc, c, partout, entiteGr, casesGestion, auj) : null; return t ? marquerAilleurs(c, t) : c; })
         // 04/12 (audit 2) : doc.horsMails false (revenu de gérant FCI demandé à Fideliance) : la demande peut citer une société
         .map((c) => marquerConnuEtDemande(doc, c, an, envois, doc.horsMails === false ? null : entiteMails, perso, soc.comptable || null));
-      return { id: doc.id, nom: doc.nom, freq: doc.apres ? 'an+1' : doc.freq, collecte: doc.collecte, ou: doc.ou || '', ...(doc.memeQue ? { memeQue: doc.memeQue } : {}), ...(doc.boite ? { boite: doc.boite } : {}), cases: cs };
+      return { id: doc.id, nom: doc.nom, ...(doc.nomEcran ? { nomEcran: String(doc.nomEcran) } : {}), /* D117 (P-1) : nom d'écran, l'identifiant reste nom */ freq: doc.apres ? 'an+1' : doc.freq, collecte: doc.collecte, ou: doc.ou || '', ...(doc.memeQue ? { memeQue: doc.memeQue } : {}), ...(doc.boite ? { boite: doc.boite } : {}), cases: cs };
     }).filter((d) => d.cases.length);
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
     for (const d of docs) for (const c of d.cases) compte[c.etat] = (compte[c.etat] || 0) + 1; // a_reverifier (V1) : clé ajoutée seulement s'il y en a
@@ -358,7 +358,6 @@ async function attendusMonQG(soc) {
   } catch (e) { sortie.push({ titre: 'Relances Mon QG illisibles : ' + e.message, source: 'erreur' }); }
   return sortie;
 }
-
 const caches = new Map(); // société|an → { t, data }
 export const viderCaches = () => caches.clear(); // après un choix de Franck (api/_trancher.js)
 // 20/11 (audit) : Object.hasOwn → « __proto__ », « constructor », « toString » sont des sociétés inconnues (pas une erreur 500)
@@ -459,16 +458,17 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
   }
   const rcfg = /** @type {any} */ ((await import('./_config.js')).chiffresSociete(soc.id))?.releves; // 07/12 (T13) : toute société tenue des réglages
   if (!rcfg) return { juge: null, erreurs: [] };
-  const { relevesComptes, lireReleveCA } = await import('./_releves.js');
+  const { relevesComptes, lireReleveCA, cleReleve } = await import('./_releves.js');
   const parCompte = await (lire || relevesComptes)(at, rcfg, an);
   const erreurs = [], operations = [], regles = [], couverture = [], nonLus = [];
   for (const c of rcfg.comptes || [{ compte: rcfg.compte }]) {
     const l = parCompte[c.compte];
     regles.push(...(c.regles || []).map((r) => ({ ...r, comptes: [c.compte] })));
-    if (!l) continue;
+    if (!l) continue; const vusCle = new Set();
     if (!Array.isArray(l)) { erreurs.push(`débits non jugés (compte ${c.compte}) : ${l.erreur}`); nonLus.push({ compte: c.compte, raison: String(l.erreur || 'non lu').slice(0, 120) }); continue; }
-    for (const r of l) {
+    for (const r of l) { // D118 (relecture C1) : le même relevé déposé deux fois n'est jugé qu'une fois (comme enchainer)
       const x = /** @type {any} */ (lireReleveCA(r.texte, { an }));
+      if (x.du) { const k = cleReleve(x); if (vusCle.has(k)) continue; vusCle.add(k); }
       if (!x.du) { erreurs.push(`${r.nom} : ${x.erreurs[0]} (débits non jugés)`); nonLus.push({ compte: c.compte, nom: r.nom, raison: String(x.erreurs[0] || 'illisible').slice(0, 120) }); continue; }
       operations.push(...x.operations.map((o) => ({ ...o, compte: c.compte })));
       if (!(x.erreurs || []).length) couverture.push({ compte: c.compte, du: x.du, au: x.au }); // 06/12 (COL12) : mois couverts, pour « sans objet » ; COL20 : relevé aux lignes illisibles = pas couvert

@@ -8,6 +8,7 @@
 
 import { jourParis, ajouterJours, jourSemaine } from './dates.js';
 import { PRENOM } from '../_config.js';
+import { demanderGemini, json, MODELES_LEGERS } from '../_gemini.js';
 
 const court = (s, n = 48) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 
@@ -90,15 +91,6 @@ export async function proposerObjectif(p) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) return null;
   const consigne = `Propose l'objectif de fin de ce projet de ${PRENOM}, en UNE phrase courte au passé composé ou en résultat observable (ex. « Appartement vendu et acte signé », « Contrat signé avec la conciergerie »). Pas de verbe à l'infinitif, pas de conseil. Projet : « ${p.titre} »${p.detail ? ` — où on en est : ${p.detail}` : ''}. Réponds UNIQUEMENT en JSON : {"objectif":"..."}`;
-  for (const model of [...new Set([process.env.GEMINI_TEXT_MODEL, 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'].filter(Boolean))]) {
-    try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: consigne }] }], generationConfig: { temperature: 0, maxOutputTokens: 120, responseMimeType: 'application/json' } }) });
-      if (!r.ok) continue;
-      const d = await r.json();
-      const t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map((x) => x.text || '').join('');
-      const o = String((JSON.parse(t.replace(/^```(json)?|```$/g, '').trim()) || {}).objectif || '').trim();
-      if (o && o.length <= 140) return o;
-    } catch { /* modèle suivant */ }
-  }
-  return null;
+  // C117 : appel partagé (modèles en 404 écartés, pause après 429 partout) ; même consigne, même repli (null)
+  return demanderGemini(consigne, { modeles: MODELES_LEGERS, maxTokens: 120, prefere: [process.env.GEMINI_TEXT_MODEL], delaiMs: 15000, budgetMs: 30000, lire: (t) => { const o = String((json(t) || {}).objectif || '').trim(); return o && o.length <= 140 ? o : undefined; }, nom: 'objectif' });
 }

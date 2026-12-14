@@ -21,8 +21,12 @@ export async function opComptaEtat(req, res, { send, guard }) {
     // close = anneesCloses de config/lmnp.json (les sociétés n'en ont pas). Rien d'écrit en dur.
     const { aujourdhuiParis } = await import('./_lmnp.js');
     const annees = (/** @type {any} */ c, /** @type {any} */ closes) => anneesDe(c && c.premiereAnnee, Number(aujourdhuiParis().slice(0, 4)), closes || {});
-    const soc = annees(CG, {}); // Perso : pas de premiereAnnee dans ses réglages, donc pas de liste (jamais reprise d'un autre fichier)
-    return send(res, 200, { entites: [{ id: 'lmnp', nom: 'Location meublée', annees: annees(CL, CL && CL.anneesCloses) }, ...ST.map((x) => ({ id: x.id, nom: x.nom, annees: soc })), { id: 'perso', nom: 'Perso' }] });
+    // Perso : pas de premiereAnnee dans ses réglages, donc pas de liste (jamais reprise d'un autre fichier).
+    // D110 (lot F1) : type d'entité lu en config (typeCompta) ; société : année close = décision d'affectation signée lue (config).
+    const { anneesClosesSociete } = await import('./_compta_tresorerie_societe.js');
+    const { chiffresSociete } = await import('./_config.js');
+    return send(res, 200, { entites: [{ id: 'lmnp', nom: 'Location meublée', type: (CL && CL.typeCompta) || null, annees: annees(CL, CL && CL.anneesCloses) },
+      ...ST.map((x) => ({ id: x.id, nom: x.nom, type: x.typeCompta || null, annees: annees(CG, anneesClosesSociete(chiffresSociete(x.id))) })), { id: 'perso', nom: 'Perso' }] });
   }
   if (s !== 'lmnp' && s !== 'perso' && !IDS.includes(s)) return send(res, 400, { erreur: 'entité inconnue' });
   if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
@@ -81,7 +85,10 @@ export async function calendrierDe(s, deps = {}) {
     };
     if (!nom) return { calendrier: [], calendrierErreur: 'entité absente du calendrier', ...(qf ? { quiFait: { libelles: qf.libelles || {}, taches: qf.taches || {} } } : {}) };
     const r = echeances(CALENDRIER, deps.auj || aujourdhuiParis(), { perso: PERSO });
-    return { calendrier: r.echeances.filter((e) => e.etat !== 'faite' && Array.isArray(e.qui) && e.qui.includes(nom)).map((e) => { const q = regle(e); return { date: e.date, quoi: e.quoi, etat: e.etat, confirmee: !!e.confirmee, source: e.source || null, ...(e.aConfirmer ? { aConfirmer: e.aConfirmer } : {}), ...(q ? { quiFait: q } : {}) }; }),
+    // D109 (M3) : lien d'une échéance (bouton de l'Agenda), recopié tel qu'écrit dans config/calendrier.json › echeances[].lien
+    // D115 (F5) : une ligne développée (TVA, acomptes : « tva-x-t4-AAAA ») prend le lien de son échéance de départ (« tva-x-AAAA »)
+    const lienDe = (/** @type {any} */ e) => { const L = ((CALENDRIER && CALENDRIER.echeances) || []), id = String(e.id || ''); const c = L.find((/** @type {any} */ x) => x && x.id === id) || L.find((/** @type {any} */ x) => x && x.regle && /-\d{4}$/.test(String(x.id)) && id.startsWith(String(x.id).slice(0, -4)) && id.endsWith(String(x.id).slice(-5))); const et = c && Array.isArray(c.etapes) ? c.etapes.filter((/** @type {any} */ x) => typeof x === 'string' && x).map(String) : []; /* D117 (G-3) : « Comment faire » lu dans config/calendrier.json (echeances[].etapes) */ return { ...(c && c.lien && /^https:\/\/[^\s"<>]+$/.test(String(c.lien.url)) && c.lien.texte ? { lien: { texte: String(c.lien.texte), url: String(c.lien.url) } } : {}), ...(et.length ? { etapes: et } : {}) }; };
+    return { calendrier: r.echeances.filter((e) => e.etat !== 'faite' && Array.isArray(e.qui) && e.qui.includes(nom)).map((e) => { const q = regle(e); return { date: e.date, quoi: e.titreEcran || e.quoi, etat: e.etat, ...(e.noteEcran ? { noteEcran: e.noteEcran } : {}), confirmee: !!e.confirmee, source: e.source || null, ...(e.aConfirmer ? { aConfirmer: e.aConfirmer } : {}), ...(e.sourcePeriodicite ? { sourcePeriodicite: e.sourcePeriodicite } : {}), ...(q ? { quiFait: q } : {}), ...lienDe(e) }; }), // D113 : source de la périodicité de TVA de la ligne
       ...(qf ? { quiFait: { libelles: qf.libelles || {}, taches: qf.taches || {} } } : {}) };
   } catch (e) { return { calendrier: [], calendrierErreur: /** @type {Error} */ (e).message }; }
 }
@@ -194,10 +201,71 @@ export function memesChiffres(/** @type {any} */ a, /** @type {any} */ b) {
   return ra.length === rb.length && ra.every((x, i) => rb[i] && rb[i].nom === x.nom && rb[i].resultatComptable === x.resultatComptable);
 }
 
+/** D110 (lot F1) : type d'une entité, lu en config (config/lmnp.json › typeCompta, config/gestion.json › societes[id].typeCompta) :
+ * « location » (location meublée), « societeIS » (société à l'IS) ; absent = null (pas d'état des lieux chiffré). @param {string} s @param {any} [deps] */
+export async function typeEntite(s, deps = {}) {
+  const C = deps.config || (await import('./_config.js'));
+  if (s === 'lmnp') return (C.LMNP && C.LMNP.typeCompta) || null;
+  const x = (C.SOCIETES_TENUES || []).find((/** @type {any} */ y) => y.id === s);
+  return (x && x.typeCompta) || null;
+}
+
+/**
+ * D110 (lot F1) : état des lieux chiffré d'une société à l'IS (même forme d'écran que la location meublée). Trésorerie nette des
+ * relevés lus et résultat comptable (api/_compta_tresorerie_societe.js, pur) ; année close = résultat lu (décision signée), pas de
+ * relecture des relevés. Dépendances injectées (tests) : configSociete, releves (lecteur), comptaTenue, at, auj.
+ * @param {string} s @param {number} an @param {any} deps
+ */
+export async function photoSociete(s, an, deps = {}) {
+  const TS = await import('./_compta_tresorerie_societe.js');
+  const cfg = deps.configSociete || (await import('./_config.js')).chiffresSociete(s);
+  if (!cfg) return { photoErreur: 'chiffres de la société absents de la configuration' };
+  const { aujourdhuiParis } = await import('./_lmnp.js');
+  const auj = deps.auj || aujourdhuiParis();
+  const close = !!TS.anneesClosesSociete(cfg)[an];
+  const rcfg = cfg.releves || {};
+  const comptes = (rcfg.comptes || (rcfg.compte ? [{ compte: rcfg.compte }] : [])).map((/** @type {any} */ c) => String(c.compte));
+  const prec = cfg.liasse && cfg.liasse.annees && cfg.liasse.annees[String(an - 1)];
+  const out = /** @type {any} */ ({ type: 'societeIS', an, close });
+  let tenue = null, estimations = [];
+  if (!close) {
+    try {
+      const at = deps.at !== undefined ? deps.at : await (await import('./_tri.js')).jetonServeur('Files.Read.All offline_access');
+      if (!at) out.photoErreur = 'Connexion OneDrive indisponible';
+      else {
+        const releves = await (deps.releves || (await import('./_releves.js')).relevesComptes)(at, rcfg, an);
+        tenue = await (deps.comptaTenue || (await import('./_ecritures.js')).comptaTenue)(s, an, { releves });
+        if (tenue && tenue.texte) {
+          const { parseFEC } = await import('./_fec.js');
+          // estimations de l'appli (journal EST) : jamais comptées, seulement dites à côté du résultat provisoire
+          estimations = (parseFEC(tenue.texte, { details: true }).detail || []).filter((x) => x.journal === 'EST' && /^[67]/.test(x.compte)).map((x) => ({ compte: x.compte, lib: x.lib, montant: x.debit - x.credit }));
+        }
+        if (tenue && tenue.erreurs && tenue.erreurs.length) out.erreursTenue = tenue.erreurs.slice(0, 20);
+      }
+    } catch (e) { if (e && /** @type {any} */ (e).reconnect) out.photoErreur = 'OneDrive à reconnecter'; else out.photoErreur = /** @type {Error} */ (e).message; }
+  }
+  const noms = Object.fromEntries((rcfg.comptes || []).filter((/** @type {any} */ c) => c && c.nom).map((/** @type {any} */ c) => [String(c.compte), String(c.nom)])); // D115 (F5) : nom de chaque compte en mots (config › releves.comptes[].nom)
+  out.tresorerie = TS.tresorerieSociete({ an, aujourdhui: auj, tenue, comptes, noms, balancePrec: prec && Array.isArray(prec.balance) ? prec.balance : null, close });
+  out.resultat = TS.resultatSociete({ an, cfg, tenue, estimations, controle: out.tresorerie.controle }); // MOYEN 3 (relecture F1+F4) : même contrôle
+  // Comparé à l'année d'avant (à l'année seulement) : résultat et charges lus, si l'année d'avant est dans la configuration
+  const premiere = Number(((deps.gestion || (await import('./_config.js')).GESTION) || {}).premiereAnnee) || 0;
+  if (!(premiere && an - 1 < premiere)) out.n1 = { an: an - 1, resultat: TS.resultatSociete({ an: an - 1, cfg }) };
+  return out;
+}
+
 export async function photo(s, q, _send, deps = {}) {
   const ce = deps.ce || (await import('./_copie_ecran.js'));
   const cle = ce.cleCopie('compta-photo', s, q.get('an') || '');
   if (q.get('copie') === '1') return ce.copieLue(cle);
+  const type = await typeEntite(s, deps);
+  if (type === 'societeIS') {
+    // D110 (lot F1) : société à l'IS : rendez-vous, échéances et chiffres (relevés, résultat) ; copie gardée seulement si tout est lu
+    const { aujourdhuiParis } = await import('./_lmnp.js');
+    const an = Number(q.get('an')) || Number((deps.auj || aujourdhuiParis()).slice(0, 4));
+    const out = /** @type {any} */ ({ entite: s, ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, deps)), ...(await photoSociete(s, an, deps)) });
+    if (!out.photoErreur && !out.erreursTenue && !out.calendrierErreur && out.agenda === 'ok') await ce.copieGardee(cle, out);
+    return out;
+  }
   // Année close (config/lmnp.json anneesCloses) : chiffres figés. Une fois gardés, ils ne sont plus relus (demande de Franck
   // du 09/12 : « pour des années déjà écoulées, cette page ne bouge plus »).
   const { ANNEES_CLOSES } = deps.closes ? { ANNEES_CLOSES: deps.closes } : await import('./_lmnp.js');

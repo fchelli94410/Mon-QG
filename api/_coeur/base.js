@@ -56,7 +56,7 @@ export function baseMemoire(depart = {}) {
       if (v != null && maintenant - v < dureeMs) return false;
       verrous.set(cle, maintenant); return true;
     },
-    async lacherVerrou(cle) { verrous.delete(cle); },
+    async lacherVerrou(cle, pris = /** @type {string | number | null} */ (null)) { const v = verrous.get(cle); if (pris == null || (v != null && new Date(v).toISOString() === new Date(pris).toISOString())) verrous.delete(cle); }, // C119 : pris = seulement ce verrou
     async etats(prefixe) { return Object.fromEntries([...kv].filter(([k]) => k.startsWith(prefixe)).map(([k, v]) => [k.slice(prefixe.length), v])); },
     // filtre : valeur exacte, liste de valeurs, ou { gte: v } (à partir de v ; MES2 lit l'historique des 31 derniers jours)
     async lire(table, filtre = {}) {
@@ -138,7 +138,7 @@ export function baseSupabase() {
       const r = await rest(`qg_etat?cle=eq.${enc(cle)}&maj=lt.${enc(avant)}`, { method: 'PATCH', body: { valeur: { pris: maj }, maj }, prefer: 'return=representation' });
       return !!(r && r.length);
     },
-    async lacherVerrou(cle) { await rest(`qg_etat?cle=eq.${enc(cle)}`, { method: 'DELETE', prefer: 'return=minimal' }); },
+    async lacherVerrou(cle, pris = /** @type {string | number | null} */ (null)) { const filtre = pris ? '&valeur->>pris=eq.' + enc(new Date(pris).toISOString()) : ''; await rest(`qg_etat?cle=eq.${enc(cle)}${filtre}`, { method: 'DELETE', prefer: 'return=minimal' }); }, // C119 : pris = seulement ce verrou
     async etats(prefixe) {
       // « _ » est un joker d'un caractère pour like : il se reconnaît lui-même ; on refiltre exactement ensuite
       // audit 03/12 : toutes les pages (avant : 1 000 lignes au plus, sans le dire)

@@ -12,19 +12,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import { dechiffrer } from '../scripts/donnees-test.mjs';
-// D107 (13/12/2026) : dépôt public : la copie du registre n'y est plus que chiffrée (lmnp-registre-2025.json.enc). Clé : secret
+// D120 (13/12/2026) : dépôt public : la copie du registre n'y est plus que chiffrée (lmnp-registre-2025.json.enc). Clé : secret
 // GitHub QG_CLE_DONNEES_TEST. Sans clé : en recette ou sur GitHub (CI), le test ÉCHOUE (jamais sauté sans le dire) ; sur un poste
 // sans la clé, il est sauté avec la raison ; la maintenance de nuit (agent avec Bash, journal public) ne reçoit jamais la clé et le
 // dit par QG_SANS_DONNEES_REELLES=1.
 const CLE = process.env.QG_CLE_DONNEES_TEST;
-if (!fs.existsSync(new URL('./donnees/lmnp-registre-2025.json', import.meta.url)) && !CLE && process.env.CI && !process.env.QG_SANS_DONNEES_REELLES) throw new Error('D107 : secret QG_CLE_DONNEES_TEST absent : le test bloquant 2025 ne peut pas lire le registre chiffré');
-// D107 (relecture) : les chiffres figés (centimes, relevés le 13/12/2026 sur main 8212e036 ; écart = appli − cabinet, 0 = égal) sont
+if (!fs.existsSync(new URL('./donnees/lmnp-registre-2025.json', import.meta.url)) && !CLE && process.env.CI && !process.env.QG_SANS_DONNEES_REELLES) throw new Error('D120 : secret QG_CLE_DONNEES_TEST absent : le test bloquant 2025 ne peut pas lire le registre chiffré');
+// D120 (relecture) : les chiffres figés (centimes, relevés le 13/12/2026 sur main 8212e036 ; écart = appli − cabinet, 0 = égal) sont
 // dans un fichier à part, chiffré comme le registre ; un échec ne cite jamais un montant (journal de recette public).
 const lire = (nom) => {
   const clair = new URL('./donnees/' + nom, import.meta.url), enc = new URL('./donnees/' + nom + '.enc', import.meta.url);
   if (fs.existsSync(clair)) return JSON.parse(fs.readFileSync(clair, 'utf8'));
   if (!CLE) return null;
-  try { return JSON.parse(dechiffrer(CLE, fs.readFileSync(enc, 'utf8')).toString('utf8')); } catch { throw new Error('D107 : ' + nom + '.enc illisible avec la clé (fichier absent, abîmé ou autre clé)'); }
+  try { return JSON.parse(dechiffrer(CLE, fs.readFileSync(enc, 'utf8')).toString('utf8')); } catch { throw new Error('D120 : ' + nom + '.enc illisible avec la clé (fichier absent, abîmé ou autre clé)'); }
 };
 const REGISTRE = lire('lmnp-registre-2025.json'), FIGE = lire('lmnp-2025-fige.json');
 const SAUTE = REGISTRE && FIGE ? false : 'clé QG_CLE_DONNEES_TEST absente sur ce poste (le test tourne en recette)';
@@ -82,4 +82,22 @@ test('D72 : le test casse vraiment : 100 € de plus sur une charge du registre 
   assert.equal(p.comparaison.fec.resume.aExpliquer, 0, 'le rapprochement seul reste vert (raison du figeage)');
   assert.ok(cles(ecarts(p.comparaison.fec), FIGE.fec).length > 0, 'FEC : l’écart ajouté doit se voir');
   assert.ok(cles(ecarts(p.comparaison.liasse), FIGE.liasse).length > 0, 'liasse : l’écart ajouté doit se voir');
+});
+
+// D110 (lot F1 FCI, 14/12/2026) : même règle pour la société à l'IS. Le résultat 2025 affiché par /compta (api/_compta_etat.js ›
+// photoSociete, année close) est LU dans la décision d'affectation signée et doit retomber au centime sur la balance du grand livre
+// du cabinet (config/fci.json › liasse › annees › 2025) ; charges par famille de la balance figées. Un écart = npm test rouge.
+test('D72 FCI : résultat 2025 affiché = perte de 41 421,75 € = décision signée = grand livre du cabinet ; familles figées', async () => {
+  const { photoSociete } = await import('../api/_compta_etat.js');
+  const { resultatDe } = await import('../api/_ecritures.js');
+  const { chiffresSociete } = await import('../api/_config.js');
+  const cfg = chiffresSociete('fci');
+  const o = await photoSociete('fci', 2025, { auj: '2026-12-14' });
+  assert.equal(o.close, true);
+  assert.equal(o.resultat.resultat, -4142175);
+  assert.equal(o.resultat.resultat, Math.round(cfg.approbation.decisionsLues['2025'].resultat * 100));
+  assert.equal(o.resultat.resultat, -resultatDe(cfg.liasse.annees['2025'].balance));
+  assert.deepEqual(o.resultat.aVerifier, []);
+  assert.deepEqual(o.resultat.familles.map((f) => [f.cle, f.montant]), [['60', 1440313], ['61', 980133], ['62', 1173476], ['63', 435300], ['64', 2591590], ['65', 9000], ['66', 68139], ['67', 180000], ['68', 2778963]]);
+  assert.equal(o.resultat.fiscal.resultat, -3182500);
 });

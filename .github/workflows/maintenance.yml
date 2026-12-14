@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      # D107 : la maintenance (agent avec Bash, journal public) ne reçoit jamais la clé des vraies données de test
+      # D120 : la maintenance (agent avec Bash, journal public) ne reçoit jamais la clé des vraies données de test
       QG_SANS_DONNEES_REELLES: '1'
       MODE: ${{ github.event.schedule == '31 2 * * 1' && 'complet' || inputs.mode || 'eclair' }}
     steps:
@@ -71,7 +71,7 @@ jobs:
         run: |
           rm -f rapport-tests.txt erreurs.json
           git checkout -- .github .claude api/_regles.js 2>/dev/null || true
-          # D107 : la recette fait tourner les tests avec la clé des vraies données : la maintenance ne touche jamais aux tests,
+          # D120 : la recette fait tourner les tests avec la clé des vraies données : la maintenance ne touche jamais aux tests,
           # aux scripts ni aux paquets (changements et nouveaux fichiers annulés), pour qu'aucun code d'agent ne lise la clé par un test
           git checkout -- tests scripts package.json package-lock.json 2>/dev/null || true
           git clean -fdq -- .github .claude tests scripts 2>/dev/null || true
