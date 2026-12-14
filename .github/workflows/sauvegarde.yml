@@ -52,7 +52,6 @@ jobs:
               echo "$R" | jq -c '.lignes[]' >> "sauvegarde/$T.jsonl"
               LUES=$(( LUES + $(echo "$R" | jq -r '.lues // 0') ))
               MASQ=$(( MASQ + $(echo "$R" | jq -r '.masquees // 0') ))
-              C=$(echo "$R" | jq -r '[.cases[]? | "\(.table):\(.champ) (\(.motif))"] | unique | .[]'); [ -z "$C" ] || { echo "$R" | jq -r '.cases[] | "\(.table) : à retirer de la base, ligne \(.id), case \(.champ) (\(.motif))"' >> sauvegarde/lecture.txt; SECRETS="$SECRETS$(echo "$C" | sed 's/$/ ; /' | tr -d '\n')"; }
               [ "$P" = 0 ] && TOTAL=$(echo "$R" | jq -r '.total // empty')
               [ "$(echo "$R" | jq -r .fin)" = "true" ] && { FINI=1; break; }
               APRES=$(echo "$R" | jq -r '.dernier')

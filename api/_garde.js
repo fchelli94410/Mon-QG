@@ -47,7 +47,23 @@ export function casesSecretes(v, chemin = '', profondeur = 0) {
     ...casesSecretes(x, sous(k), profondeur + 1)
   ]);
 }
-export async function pageSauvegarde(table, apres = '', lire = lireSupabase) {
+// C120 : sauvegarde.yml (partagé avec la compta) ne lit que « masquees » ; le détail des cases est donc gardé par le serveur dans
+// qg_etat (clé ci-dessous, une par nuit, date de Paris, 300 cases au plus, jamais de valeur) et relu par signaler pour le Journal
+export const CLE_CASES = 'garde:secrets-sauvegarde';
+const jourParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+/** @param {{ table: string, id: string, champ: string, motif: string }[]} cases @param {any} base @param {string} [quand] */
+export async function noterCases(cases, base, quand = jourParis()) {
+  if (!cases.length || !base) return;
+  const v = (await base.etats(CLE_CASES).catch(() => ({})))[''];
+  const avant = v && v.date === quand && Array.isArray(v.cases) ? v.cases : [];
+  await base.etatEcrire(CLE_CASES, { date: quand, cases: [...avant, ...cases].slice(0, 300) });
+}
+async function baseProd() {
+  const { coeurActif } = await import('./_coeur/robots.js');
+  return coeurActif() ? (await import('./_coeur/index.js')).coeur({ qui: 'garde' }).base : null;
+}
+/** @param {string} table @param {string} [apres] @param {Function} [lire] @param {any} [base] base où garder les cases (production : le cœur ; tests : fournie) */
+export async function pageSauvegarde(table, apres = '', lire = lireSupabase, base = undefined) {
   if (!TABLES_SAUVEGARDE.includes(table)) throw new Error('table inconnue : ' + table);
   const lignes = await lire(table, 0, PAGE, '*', String(apres || ''));
   // C120 : tout reste masqué comme avant (masquees_toutes) ; seules les cases au secret probable comptent pour l'alerte (masquees)
@@ -64,6 +80,10 @@ export async function pageSauvegarde(table, apres = '', lire = lireSupabase) {
     for (const c of casesSecretes(l)) cases.push({ table, id, ...c });
     return m;
   });
+  if (cases.length) { // une panne ici ne casse jamais la sauvegarde
+    const b = base !== undefined ? base : lire === lireSupabase ? await baseProd().catch(() => null) : null;
+    await noterCases(cases, b).catch((e) => console.warn('sauvegarde cases', e && e.message));
+  }
   return { table, apres: apres || null, lignes: gardees, lues: lignes.length, dernier: lignes.length ? lignes[lignes.length - 1][cleDe(table)] : null, total: apres ? null : /** @type {any} */ (lignes).total ?? null, masquees: cases.length, masquees_toutes: toutes, cases, fin: lignes.length < PAGE };
 }
 /** Total recompté (fin de lecture : lignes lues < total du début mais ≥ total de la fin = accepté, raison écrite). @param {string} table */
@@ -73,8 +93,8 @@ export async function compteTable(table, lire = lireSupabase) {
   return { table, total: /** @type {any} */ (l).total ?? null };
 }
 
-// C120 : le robot met dans le détail « table:champ (motif) ; » (cases de pageSauvegarde) puis « table (N) ; » ; le titre cite les cases
-// (une fois chacune) et ne garde « table (N) » que pour une table sans case décrite (ancien robot)
+// C120 : signaler met en tête du détail « table:champ (motif) ; » (cases gardées par pageSauvegarde), puis le « table (N) ; » du robot ; le titre cite les cases
+// (une fois chacune) et ne garde « table (N) » que pour une table sans case décrite (case non gardée)
 const RE_CASE = /^([a-z_]+):\S.*\(.+\)$/;
 /** @param {string} d @returns {string[]} */
 export function lieuxSecrets(d) {
@@ -92,9 +112,18 @@ export async function signaler({ sujet, detail }, deps = {}) {
   const f = SIGNAUX[String(sujet)];
   if (!f) throw new Error('sujet inconnu : ' + sujet);
   const quand = deps.quand || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
-  const t = f(masquerObjet(String(detail || '').slice(0, 1000))); // C120 : 1 000 signes (cases décrites)
   let k = deps.k;
   if (!k) { const { coeurActif } = await import('./_coeur/robots.js'); if (!coeurActif()) return { ok: false, erreur: 'cœur inactif' }; k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); }
+  // C120 : cases gardées cette nuit par pageSauvegarde → « table:champ (motif) ; » en tête du détail, lignes concernées à la fin
+  let d = String(detail || ''), lignesCases = '';
+  if (sujet === 'secret-sauvegarde') {
+    const v = (await Promise.resolve(k.base.etats ? k.base.etats(CLE_CASES) : {}).catch(() => ({})))?.[''];
+    const cs = v && v.date === quand && Array.isArray(v.cases) ? v.cases : [];
+    d = [...new Set(cs.map((c) => `${c.table}:${c.champ} (${c.motif})`))].map((x) => x + ' ; ').join('') + d;
+    lignesCases = [...new Set(cs.map((c) => `${c.table} ${c.id}`))].join(', ');
+  }
+  const t = f(masquerObjet(d.slice(0, 1000))); // C120 : 1 000 signes (cases décrites)
+  if (lignesCases) t.detail = `${t.detail} Lignes concernées : ${masquerObjet(lignesCases.slice(0, 600))}.`;
   // C110 (13/12, ligne directrice « Franck fait le moins possible ») : plus de tâche dans la liste de l'utilisateur ; le signal va
   // au journal technique ET au Journal Mon QG (« ⚠ … »), que Claude lit à chaque réveil (mon_journal) et traite lui-même.
   // relecture C110 : le Journal d'abord, chaque écriture à part ; si les deux échouent, ok: false (le robot le voit)

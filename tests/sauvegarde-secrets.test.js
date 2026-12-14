@@ -122,7 +122,7 @@ test('sauvegarde 4 : longues chaînes signalées dans le LISEZ-MOI de l’export
 // Exemples inventés.
 import { fileURLToPath } from 'node:url';
 import { secretsProbables, ressembleSecret, secretsRestants, masquerTexte } from '../api/_secret.js';
-import { casesSecretes, lieuxSecrets } from '../api/_garde.js';
+import { casesSecretes, lieuxSecrets, noterCases, CLE_CASES } from '../api/_garde.js';
 const ymlC120 = () => readFileSync(fileURLToPath(new URL('../.github/workflows/sauvegarde.yml', import.meta.url)), 'utf8');
 
 test('C120 : phrase qui PARLE de mots de passe masquée mais pas comptée ; « PIN 2026 », « mot de passe : soleil », « mdp soleil » comptés', () => {
@@ -161,12 +161,13 @@ test('C120 : longues chaînes - identifiants OneDrive et Outlook, morceaux de no
   assert.deepEqual(secretsRestants(`${oneDrive} ${outlook} ${fichier} Zq81Lm02Np93Kr74Ts65Vu56`).signalements, ['Zq81Lm02Np93Kr74Ts65Vu56']);
 });
 
-test('C120 : la page de sauvegarde décrit chaque case comptée { table, id, champ, motif } sans la valeur ; titre du Journal par case', async () => {
+test('C120 : la page de sauvegarde décrit chaque case comptée { table, id, champ, motif } sans la valeur, la garde pour la nuit ; le Journal cite table:champ (motif)', async () => {
   const base = [
     { id: 'a1', titre: 'Mettre les mots de passe des sites dans l’outil', detail: 'mot de passe : Hunter2xyz', meta: { note: ['ok', 'mdp soleil94'], refresh_token: 'x' } },
     { id: 'a2', titre: 'Devis CVC 1250 €', detail: `clé ${AIZA}` }
   ];
-  const r = await pageSauvegarde('qg_taches', '', async () => Object.assign(base.map((x) => structuredClone(x)), { total: 2 }));
+  const kv = new Map(), memoire = { etats: async (pr) => Object.fromEntries([...kv].filter(([c]) => c.startsWith(pr)).map(([c, v]) => [c.slice(pr.length), v])), etatEcrire: async (c, v) => { kv.set(c, structuredClone(v)); } };
+  const r = await pageSauvegarde('qg_taches', '', async () => Object.assign(base.map((x) => structuredClone(x)), { total: 2 }), memoire);
   assert.deepEqual(r.cases, [
     { table: 'qg_taches', id: 'a1', champ: 'detail', motif: 'valeur après un séparateur' },
     { table: 'qg_taches', id: 'a1', champ: 'meta.note.1', motif: 'valeur d’un seul mot' },
@@ -176,23 +177,37 @@ test('C120 : la page de sauvegarde décrit chaque case comptée { table, id, cha
   const texte = JSON.stringify([r.lignes, r.cases]);
   for (const s of ['Hunter2xyz', 'soleil94', AIZA, '1250']) assert.ok(!texte.includes(s), `${s} en clair`);
   assert.deepEqual(casesSecretes({ 'note PIN 4821': 'x' }), [{ champ: `note PIN ${MASQUE} (nom)`, motif: 'valeur d’un seul mot' }], 'nom de champ masqué');
-  // détail envoyé par le robot : « table:champ (motif) ; » puis « table (N) ; » → le titre cite les cases
-  const d = 'qg_taches:detail (valeur après un séparateur) ; qg_taches:detail (clé Google) ; qg_taches (3) ; qg_etat (1) ; ';
-  assert.deepEqual(lieuxSecrets(d), ['qg_taches:detail (valeur après un séparateur)', 'qg_taches:detail (clé Google)', 'qg_etat (1)']);
+  // cases gardées par le serveur pour la nuit (sauvegarde.yml, partagé avec la compta, n'est pas modifié)
+  const quand = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  assert.deepEqual(kv.get(CLE_CASES), { date: quand, cases: r.cases });
+  await pageSauvegarde('qg_etat', '', async () => [{ cle: 'note:x', valeur: { t: 'PIN 2026' } }], memoire);
+  assert.equal(kv.get(CLE_CASES).cases.length, 4, 'les pages de la nuit s’ajoutent');
+  await noterCases([{ table: 'qg_taches', id: 'z', champ: 'titre', motif: 'code chiffré' }], memoire, '2099-01-01');
+  assert.equal(kv.get(CLE_CASES).cases.length, 1, 'une nouvelle nuit repart de zéro');
+  await noterCases(r.cases, memoire, quand); // remet la nuit du jour
+  await pageSauvegarde('qg_taches', '', async () => [{ id: 'b', titre: 'Mettre les mots de passe des sites dans l’outil' }], memoire);
+  assert.equal(kv.get(CLE_CASES).cases.length, 3, 'une phrase qui parle de mots de passe n’ajoute rien');
+  // la ligne gardée est relue sans rien masquer ni compter les nuits suivantes, et ne bloque pas la relecture finale
+  const gardee = JSON.stringify(kv.get(CLE_CASES));
+  assert.equal(masquerTexte(gardee).texte, gardee);
+  assert.deepEqual(secretsRestants(gardee).bloquants, []);
+  // signaler relit les cases de la nuit → titre « table:champ (motif) », lignes concernées dans le détail
   const journal = [];
-  const k = { base: { etatEcrire: async () => {}, etat: async () => null, lireEtat: async () => null, etats: async () => ({}), un: async () => null, lire: async () => [] } };
-  const t = await signaler({ sujet: 'secret-sauvegarde', detail: d }, { k, quand: '2026-12-14', noterJournal: async (l) => { journal.push(l); } });
-  assert.equal(t.titre, 'Secret trouvé dans qg_taches:detail (valeur après un séparateur), qg_taches:detail (clé Google), qg_etat (1), à retirer'.slice(0, 120));
-  assert.ok(journal[0].resume.includes(d.trim().replace(/[\s;]+$/, '')), 'le détail garde les cases, non masqué');
-  // les lignes écrites dans lecture.txt (et restauration.txt) ne bloquent jamais la relecture finale (verifier-secrets)
+  const k = { base: { ...memoire, etat: async () => null, lireEtat: async () => null, un: async () => null, lire: async () => [] } };
+  const t = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_taches (3) ; qg_etat (1) ; ' }, { k, quand, noterJournal: async (l) => { journal.push(l); } });
+  assert.equal(t.titre, 'Secret trouvé dans qg_taches:detail (valeur après un séparateur), qg_taches:meta.note.1 (valeur d’un seul mot), qg_taches:detail (clé Google), qg_etat (1), à retirer'.slice(0, 120));
+  assert.match(journal[0].resume, /qg_taches:detail \(clé Google\) ; qg_taches \(3\) ; qg_etat \(1\)/);
+  assert.match(journal[0].resume, /Lignes concernées : qg_taches a1, qg_taches a2\.$/);
+  for (const s of ['Hunter2xyz', 'soleil94', AIZA]) assert.ok(!JSON.stringify(journal).includes(s), `${s} dans le Journal`);
+  const t2 = await signaler({ sujet: 'secret-sauvegarde', detail: 'qg_taches (3) ; ' }, { k, quand: '2099-01-02', noterJournal: async () => true });
+  assert.equal(t2.titre, 'Secret trouvé dans qg_taches (3), à retirer', 'cases d’une autre nuit : ignorées');
+  assert.deepEqual(lieuxSecrets('qg_taches:detail (clé Google) ; qg_taches (3) ; qg_etat (1) ; '), ['qg_taches:detail (clé Google)', 'qg_etat (1)']);
+  // noms des motifs : ni masqués, ni bloquants (Journal, journal technique, qg_etat relus par les mêmes règles)
   const motifs = ['valeur après un séparateur', 'valeur d’un seul mot', 'code chiffré', 'numéro de carte', 'jeton JWT', 'clé d’API', 'clé Google', 'clé de la base', 'jeton GitHub', 'jeton Slack', 'clé AWS', 'jeton Microsoft', 'clé privée', 'jeton Bearer', 'champ JSON sensible', 'paramètre d’adresse sensible', 'cryptogramme de carte', 'code d’OAuth'];
   for (const m of motifs) {
-    const l = `qg_etat : à retirer de la base, ligne brief:2026-12-14, case valeur.note (${m})`;
+    const l = `qg_etat:valeur.note (${m}) ; Lignes concernées : qg_etat brief:2026-12-14.`;
     assert.deepEqual(secretsRestants(l).bloquants, [], l);
-    assert.equal(masquerTexte(`qg_etat:valeur.note (${m}) ; `).texte, `qg_etat:valeur.note (${m}) ; `, m);
+    assert.equal(masquerTexte(l).texte, l, m);
   }
-  const y = ymlC120();
-  assert.match(y, /jq -r '\[\.cases\[\]\? \| "\\\(\.table\):\\\(\.champ\) \(\\\(\.motif\)\)"\] \| unique \| \.\[\]'/);
-  assert.match(y, />> sauvegarde\/lecture\.txt; SECRETS="\$SECRETS\$\(echo "\$C"/);
-  assert.ok(!/\.valeur|\.texte\b/.test(y.split('\n').find((l) => l.includes('.cases[]')) || ''), 'le robot n’écrit jamais de valeur');
+  assert.ok(!ymlC120().includes('.cases'), 'sauvegarde.yml (partagé avec la compta) inchangé');
 });
