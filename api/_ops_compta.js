@@ -24,8 +24,16 @@ async function deficits(at, an, lire, chiffres) {
   const ch = await (chiffres || (await import('./_lmnp.js')).chiffresLMNP)(at, { an });
   if (ch.absent) return { erreur: `registre LMNP ${an} introuvable (${ch.registre})` };
   const { verifierDeficitsPreremplis } = await import('./_declaration_controles.js');
-  const debut = ch.fiscal && ch.fiscal.deficitsParAn && ch.fiscal.deficitsParAn.debut;
-  return { source: choix.source, ...verifierDeficitsPreremplis({ revenus: an, registre: centimesEnEuros(debut), declare: choix.declare }) };
+  // D137 (14/12) : même source que la 2042 C PRO produite (api/_lmnp_pieces.js › deficitsAvecOrigine) : l'année d'origine écrite
+  // dans config/lmnp.json › deficitsParOrigine n'est reprise que si son total = les déficits sans année du registre
+  const { LMNP } = await import('./_config.js');
+  const origine = (/** @type {any} */ (LMNP).deficitsParOrigine || {})[String(an)] || null;
+  const brut = ch.fiscal && ch.fiscal.deficitsParAn && ch.fiscal.deficitsParAn.debut;
+  // registre non lu = null (« Registre des déficits non lu »), jamais une liste vide qui vaudrait 0 €
+  const debut = Array.isArray(brut) ? (await import('./_lmnp_pieces.js')).deficitsAvecOrigine(ch, origine) : null;
+  const r = verifierDeficitsPreremplis({ revenus: an, registre: centimesEnEuros(debut), declare: choix.declare });
+  const repris = origine && Array.isArray(brut) && debut !== brut;
+  return { source: choix.source, ...r, ...(repris ? { origine: origine.source } : {}) };
 }
 
 /** FC3 : cases lues dans le PDF de la déclaration des revenus de l'année (perso), rangé dans OneDrive (P9). */
