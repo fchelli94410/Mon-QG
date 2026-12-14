@@ -317,6 +317,7 @@
 | `scripts/verifier-secrets.mjs` | Dernière relecture de la sauvegarde de nuit avant son envoi en artefact (07/12, CON2) : passe les règles bloquantes des secrets (api/_secret.js) sur tout le dossier, tables, schema.json, fonctions.json et restauration.txt ; un secret trouvé = code 1, rien ne part, le robot est rouge ; le message donne fichier, ligne et motif, jamais la valeur |
 | `scripts/verrouiller.sh` | C115 (13/12) : dépôt public : avant l’envoi en artefact, le dossier de nuit (sauvegarde/ ou export/) est remplacé par une archive chiffrée (AES-256, clé tirée chaque nuit et chiffrée avec config/sauvegarde-cle-publique.pem) ; échec = étape rouge, rien n’est envoyé |
 | `scripts/deverrouiller.sh` | C115 : rouvre une archive de scripts/verrouiller.sh avec la clé privée de l’utilisateur (gardée hors du dépôt, sur son OneDrive) |
+| `scripts/donnees-test.mjs` | D120 (13/12) : chiffre (AES-256-GCM) et relit les vraies données des tests bloquants ; clé = secret GitHub QG_CLE_DONNEES_TEST, jamais dans le dépôt |
 | `scripts/mesure-rapprochement.mjs` | V5 (06/12) : rejoue chaque appel des tests aux règles de rapprochement relevé ↔ pièce dans deux versions et liste les rapprochements perdus ou gagnés (`node scripts/mesure-rapprochement.mjs HEAD~1 HEAD`) |
 | `scripts/compteur-failles.mjs` | Affiche le nombre de failles ouvertes par classe, lu dans `docs/AUDIT-FAILLES.md` (objectif : 0) |
 | `scripts/plan-b.mjs` | Plan B hors ligne (FC4, 06/12) : écrit le mode d'emploi manuel d'une déclaration sans Vercel ni Supabase (feuille perso recalculée, ou feuille gardée en fichier) |
@@ -386,6 +387,7 @@
 |---|---|
 | `.github/workflows/ecran.yml` | Robot d'écran, à la demande |
 | `.github/workflows/lmnp-point.yml` | Point des documents LMNP manquants, à la demande |
+| `.github/workflows/chiffrer-donnees-test.yml` | D120 (13/12) : à la demande, chiffre chez GitHub un fichier de vraies données de test, retire la copie en clair et pousse sur une branche claude/… |
 | `.github/workflows/lmnp-pointage.yml` | Pointage bancaire, le 10 du mois |
 | `.github/workflows/tri-claude.yml` | Secours du tri des mails (MAI4, 09/12) : Claude lit les nouveaux mails quand Gemini est saturé, lancé par Mon QG au plus 1 fois par heure ; même consigne et même JSON que Gemini, jamais d'envoi |
 | `.github/workflows/memoire.yml` | Mémoire totale et fermeture des attentes ; au dernier passage du jour, les 8 compteurs MES2 ; à part (2e ligne cron 21 h 07, run « T6 seul » écarté de l’état Mémoire, groupe à lui, ordre non garanti), le job ecran-t6 (T6 au navigateur, `robots/t6.mjs`, op mesures-nuit) |

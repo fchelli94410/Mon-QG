@@ -196,7 +196,7 @@
     if (i < 0 && garde.length > 1 && dc && garde[garde.length - 1].toLowerCase() === dc) garde = garde.slice(0, -1);
     return { titre: sansRef(garde.join(' · ')) || n, date: `${r[3] ? `${Number(r[3])} ` : ''}${ui.MOIS[Number(r[2]) - 1]} ${r[1]}` };
   }
-  // D120 (C3, P-3) : titre tout en capitales (« AVIS DECHEANCE 79 3M ETH ») écrit en casse normale, affichage seul :
+  // D121 (C3, P-3) : titre tout en capitales (« AVIS DECHEANCE 79 3M ETH ») écrit en casse normale, affichage seul :
   // mots de 4 lettres ou plus en minuscules, première lettre en capitale ; sigles courts (3 lettres ou moins) et mots avec chiffres gardés ;
   // aucun accent ni mot ajouté (pas de source) ; le nom brut reste en infobulle. Titre qui a déjà des minuscules : inchangé.
   const casse1 = (s) => {

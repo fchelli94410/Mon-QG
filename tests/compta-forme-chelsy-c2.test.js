@@ -42,7 +42,7 @@ test('T-1 : société non soumise à la TVA « à confirmer » : texte et bouton
 
 test('A-1 : Accueil : lignes du relevé en retard avec le nombre lu, sinon « à vérifier »', () => {
   const c = src('compta-accueil.js');
-  // D120 (C3) : le nombre lu devient une action, « Expliquer N lignes du relevé » ; « à vérifier » sans nombre inchangé
+  // D121 (C3) : le nombre lu devient une action, « Expliquer N lignes du relevé » ; « à vérifier » sans nombre inchangé
   assert.match(c, /b\.enRetard\.length \? `Expliquer \$\{pl\(b\.enRetard\.length, 'ligne du relevé', 'lignes du relevé'\)\}` : 'Lignes du relevé en retard : à vérifier'/);
 });
 

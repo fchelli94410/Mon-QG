@@ -1,4 +1,4 @@
-// D120 (lot C3, 14/12/2026) : forme de l'écran Chelsy Invest, 3e passage (affichage seul, aucun chiffre changé). Écrit avec le code.
+// D121 (lot C3, 14/12/2026) : forme de l'écran Chelsy Invest, 3e passage (affichage seul, aucun chiffre changé). Écrit avec le code.
 // Données : réglages réels (config) ; aucun chiffre de Franck dans le test.
 import test from 'node:test';
 import assert from 'node:assert/strict';

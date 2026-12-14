@@ -11,9 +11,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const REGISTRE = JSON.parse(fs.readFileSync(new URL('./donnees/lmnp-registre-2025.json', import.meta.url), 'utf8'));
-// Valeurs en centimes, relevées le 13/12/2026 sur le moteur en ligne (main 8212e036). Écart = appli − cabinet ; 0 = égal.
-const FIGE = {"total":{"recettes":6639885,"charges":4661102,"avantAmort":1978783,"amort":2992600},"parLigne":{"242":3675921,"244":409415,"294":575766},"biens":[["Le Havre",565197,940274,154600],["Montévrain",824921,458236,334100],["Saint-Maurice",2380200,850863,372300],["Arles",480235,657123,268600],["Courbevoie",2389332,1754606,1863000]],"fec":{"401":0,"108000":17634589,"120000":0,"211000":0,"211100":0,"211200":0,"211300":0,"211400":-3102000,"213000":0,"213100":0,"213200":0,"213300":0,"213400":-10546800,"218100":0,"218110":0,"218120":0,"218130":0,"218140":-1861200,"218400":0,"218410":-90550,"218420":-109318,"218430":-63849,"281300":-10,"281310":0,"281320":0,"281330":0,"281340":4,"281810":40,"281811":2,"281812":-10,"281813":36,"281814":-64,"281840":0,"281841":-43,"281842":61,"281843":-29,"606100":39043,"606300":-32645,"614000":546309,"615200":-558013,"616100":10925,"616110":131988,"616120":48455,"622600":-103200,"622620":-42816,"625700":-3600,"626100":0,"626200":0,"626300":21944,"635100":0,"635120":88015,"658000":14046,"661100":-157189,"681120":13,"706100":0,"706200":3650,"706300":0,"706400":0,"706500":0,"758000":8},"grandlivre":{"108000":17582470,"120000":0,"211000":0,"211100":0,"211200":0,"211300":0,"211400":-3102000,"213000":0,"213100":0,"213200":0,"213300":0,"213400":-10546800,"218100":0,"218110":0,"218120":0,"218130":0,"218140":-1861200,"218400":0,"218410":-90550,"218420":-109318,"218430":-63849,"281300":-10,"281310":0,"281320":0,"281330":0,"281340":4,"281810":40,"281811":2,"281812":-10,"281813":36,"281814":-64,"281840":0,"281841":-43,"281842":61,"281843":-29,"606100":39043,"606300":-31061,"614000":546309,"615200":-559597,"616100":10925,"616110":131988,"616120":48455,"622600":-103200,"622620":-1176,"625700":-3600,"626100":0,"626200":0,"626300":21944,"635100":0,"635120":88015,"658000":14046,"661100":-84863,"681120":13,"706100":0,"706200":3650,"706300":0,"706400":0,"706500":-61847,"758000":8},"liasse":{"b.218":-3615,"b.232":-3615,"b.242":72421,"b.244":88015,"b.254":0,"b.264":160436,"b.270":-164151,"b.294":-157234,"b.310":-6917,"b.318":6917,"b.352":0,"b.354":0,"b.360":0,"b.370":0,"b.372":0,"c.brutFin":-15773745,"c.amortFin":0,"c.dotation":0,"e39C.B":0,"e39C.C":6917,"e39C.H":6917},"resume":{"fec":{"egaux":26,"expliques":34,"aExpliquer":0,"nonCompares":6},"grandlivre":{"egaux":24,"expliques":35,"aExpliquer":0,"nonCompares":6},"liasse":{"egaux":9,"expliques":12,"aExpliquer":0,"nonCompares":8},"d2042":{"egaux":4,"expliques":0,"aExpliquer":0}}};
+import { dechiffrer } from '../scripts/donnees-test.mjs';
+// D120 (13/12/2026) : dépôt public : la copie du registre n'y est plus que chiffrée (lmnp-registre-2025.json.enc). Clé : secret
+// GitHub QG_CLE_DONNEES_TEST. Sans clé : en recette ou sur GitHub (CI), le test ÉCHOUE (jamais sauté sans le dire) ; sur un poste
+// sans la clé, il est sauté avec la raison ; la maintenance de nuit (agent avec Bash, journal public) ne reçoit jamais la clé et le
+// dit par QG_SANS_DONNEES_REELLES=1.
+const CLE = process.env.QG_CLE_DONNEES_TEST;
+if (!fs.existsSync(new URL('./donnees/lmnp-registre-2025.json', import.meta.url)) && !CLE && process.env.CI && !process.env.QG_SANS_DONNEES_REELLES) throw new Error('D120 : secret QG_CLE_DONNEES_TEST absent : le test bloquant 2025 ne peut pas lire le registre chiffré');
+// D120 (relecture) : les chiffres figés (centimes, relevés le 13/12/2026 sur main 8212e036 ; écart = appli − cabinet, 0 = égal) sont
+// dans un fichier à part, chiffré comme le registre ; un échec ne cite jamais un montant (journal de recette public).
+const lire = (nom) => {
+  const clair = new URL('./donnees/' + nom, import.meta.url), enc = new URL('./donnees/' + nom + '.enc', import.meta.url);
+  if (fs.existsSync(clair)) return JSON.parse(fs.readFileSync(clair, 'utf8'));
+  if (!CLE) return null;
+  try { return JSON.parse(dechiffrer(CLE, fs.readFileSync(enc, 'utf8')).toString('utf8')); } catch { throw new Error('D120 : ' + nom + '.enc illisible avec la clé (fichier absent, abîmé ou autre clé)'); }
+};
+const REGISTRE = lire('lmnp-registre-2025.json'), FIGE = lire('lmnp-2025-fige.json');
+const SAUTE = REGISTRE && FIGE ? false : 'clé QG_CLE_DONNEES_TEST absente sur ce poste (le test tourne en recette)';
 
 async function refaire2025(j) {
   const R = '../';
@@ -36,35 +50,38 @@ async function refaire2025(j) {
   return { ch, p };
 }
 
+// Compare sans jamais afficher les valeurs : en cas d'écart, seules les clés (comptes, cases, biens) sont citées.
+const cles = (a, b) => [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].filter((k) => JSON.stringify((a || {})[k]) !== JSON.stringify((b || {})[k]));
+const pareil = (a, b, nom) => { if (JSON.stringify(a) !== JSON.stringify(b)) assert.fail(`${nom} : écart nouveau ou changé (clés : ${cles(a, b).join(', ').slice(0, 300) || 'ordre ou forme'})`); };
 const ecarts = (c) => Object.fromEntries(c.lignes.filter((l) => l.etat !== 'non_compare').map((l) => [l.compte || l.case, l.etat === 'egal' ? 0 : l.ecart]));
 
-test('D72 : 2025 refait depuis le registre = chiffres figés, sans erreur de lecture', async () => {
+test('D72 : 2025 refait depuis le registre = chiffres figés, sans erreur de lecture', { skip: SAUTE }, async () => {
   const { ch } = await refaire2025(REGISTRE);
-  assert.deepEqual(ch.erreurs, []);
-  assert.deepEqual(ch.total, FIGE.total);
-  assert.deepEqual(ch.parLigne, FIGE.parLigne);
-  assert.deepEqual(ch.biens.map((b) => [b.nom, b.recettes, b.charges, b.amort]), FIGE.biens);
+  assert.equal(ch.erreurs.length, 0, `${ch.erreurs.length} erreur(s) de lecture du registre`);
+  pareil(ch.total, FIGE.total, 'total');
+  pareil(ch.parLigne, FIGE.parLigne, 'lignes de la liasse');
+  pareil(Object.fromEntries(ch.biens.map((b, i) => [String(i), [b.nom, b.recettes, b.charges, b.amort]])), Object.fromEntries(FIGE.biens.map((x, i) => [String(i), x])), 'biens (rang)');
 });
 
-test('D72 : chaque compte du FEC et du grand livre, chaque case de la liasse = cabinet, ou l’écart connu exactement', async () => {
+test('D72 : chaque compte du FEC et du grand livre, chaque case de la liasse = cabinet, ou l’écart connu exactement', { skip: SAUTE }, async () => {
   const { p } = await refaire2025(REGISTRE);
   for (const k of ['fec', 'grandlivre', 'liasse']) {
-    assert.deepEqual(ecarts(p.comparaison[k]), FIGE[k], `${k} : écart nouveau ou changé avec le cabinet`);
+    pareil(ecarts(p.comparaison[k]), FIGE[k], k);
     assert.equal(p.comparaison[k].resume.aExpliquer, 0, `${k} : écart à expliquer`);
   }
-  assert.deepEqual(p.comparaison.d2042.resume, FIGE.resume.d2042);
+  pareil(p.comparaison.d2042.resume, FIGE.resume.d2042, 'déclaration 2042');
   // cases qui DOIVENT être égales au cabinet : amortissements de l'année, cumul, résultat fiscal (cases 352 à 372)
-  for (const c of ['b.254', 'c.amortFin', 'c.dotation', 'e39C.B', 'b.352', 'b.360', 'b.370']) assert.equal(ecarts(p.comparaison.liasse)[c], 0, c);
+  for (const c of ['b.254', 'c.amortFin', 'c.dotation', 'e39C.B', 'b.352', 'b.360', 'b.370']) assert.ok(ecarts(p.comparaison.liasse)[c] === 0, c + ' différent du cabinet');
 });
 
-test('D72 : le test casse vraiment : 100 € de plus sur une charge du registre = écart changé, donc rouge', async () => {
+test('D72 : le test casse vraiment : 100 € de plus sur une charge du registre = écart changé, donc rouge', { skip: SAUTE }, async () => {
   const j = structuredClone(REGISTRE);
   const i = j.Charges.findIndex((r, k) => k > 0 && r[7] === 'Charge' && typeof r[5] === 'number' && r[5] > 200);
   j.Charges[i][5] += 100; if (typeof j.Charges[i][6] === 'number') j.Charges[i][6] += 100;
   const { p } = await refaire2025(j);
   assert.equal(p.comparaison.fec.resume.aExpliquer, 0, 'le rapprochement seul reste vert (raison du figeage)');
-  assert.notDeepEqual(ecarts(p.comparaison.fec), FIGE.fec);
-  assert.notDeepEqual(ecarts(p.comparaison.liasse), FIGE.liasse);
+  assert.ok(cles(ecarts(p.comparaison.fec), FIGE.fec).length > 0, 'FEC : l’écart ajouté doit se voir');
+  assert.ok(cles(ecarts(p.comparaison.liasse), FIGE.liasse).length > 0, 'liasse : l’écart ajouté doit se voir');
 });
 
 // D110 (lot F1 FCI, 14/12/2026) : même règle pour la société à l'IS. Le résultat 2025 affiché par /compta (api/_compta_etat.js ›
