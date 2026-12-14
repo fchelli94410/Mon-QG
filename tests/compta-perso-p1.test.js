@@ -1,6 +1,6 @@
 // Lot P1 perso (14/12/2026) : perso branché comme une entité de /compta (type et années lus en config, calendrier perso dans
-// l'Agenda et les échéances de l'Accueil). Le chiffre du haut n'est pas encore choisi (question posée à Franck) : l'accueil
-// garde son contenu. Écrit avant le code (D65). Données inventées, sans montant de Franck.
+// l'Agenda et les échéances de l'Accueil). Le chiffre du haut (impôt sur le revenu, choix de Franck du 14/12 10 h 22) est testé
+// dans tests/compta-perso-impot.test.js. Écrit avant le code (D65). Données inventées, sans montant de Franck.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

@@ -189,12 +189,14 @@
     const AV = Array.isArray(I.aVerifier) ? I.aVerifier : [];
     if (typeof I.montant !== 'number') return h + `<div class="cf-gros" style="color:#9CA3AF">—</div><div class="s">à vérifier</div>${ui.aCompleter(AV)}</div>`;
     const sous = I.statut === 'lu' ? `lu sur l’avis d’impôt · revenus ${ui.esc(I.an)}` : `estimation · revenus ${ui.esc(I.an)}`;
-    h += `<div class="cf-gros" style="color:#1F2937">${eu(I.montant)}${I.statut === 'lu' ? '' : tag}</div><div class="s">${sous}</div>${AV.length ? ui.aCompleter(AV) : ''}`;
+    // Relecture D123 : prélèvements sociaux sur une ligne à part (lus sur l'avis, estimés, sinon « à vérifier »), jamais ajoutés à l'impôt
+    const PS = I.ps || {}, ps = typeof PS.montant === 'number' ? `${eu(PS.montant)}${PS.statut === 'estime' ? ' · estimation' : ' · lus sur l’avis'}` : 'à vérifier (pas recopiés de l’avis)';
+    h += `<div class="cf-gros" style="color:#1F2937">${eu(I.montant)}${I.statut === 'lu' ? '' : tag}</div><div class="s">${sous}</div><div class="s" style="margin-top:4px">Prélèvements sociaux, à part : ${ui.esc(ps)}</div>${AV.length ? ui.aCompleter(AV) : ''}`;
     const D = I.detail || {}, L = [];
     if (I.statut === 'estime') {
       if (typeof D.revenuImposable === 'number') L.push(['Revenu imposable estimé', eu(D.revenuImposable)]);
       if (typeof D.impot === 'number') L.push(['Impôt au barème, après réductions', eu(D.impot)]);
-      if (typeof D.prelevementsSociaux === 'number') L.push(['Prélèvements sociaux (revenus du patrimoine)', eu(D.prelevementsSociaux)]);
+      if (typeof D.impotCapitaux === 'number') L.push(['Impôt sur les revenus financiers (prélèvement forfaitaire)', eu(D.impotCapitaux)]);
     }
     if (I.controleOk === true) L.push(['Contrôle : barème appliqué au revenu imposable de l’avis', 'même impôt']);
     if (I.corrige && typeof I.corrige.montant === 'number') L.push(['Recalcul de l’appli avec la déclaration corrective (à confirmer par l’avis corrigé)', eu(I.corrige.montant)]);
