@@ -201,3 +201,8 @@ body.tel .ficheTel .ft-aide { margin: 4px 0 0; text-align: center; font-size: 1r
 :root.grand body.tel .dos4 .d-ecrire { text-align: left; }
 :root.grand body.tel .dos4 .dos-tete { grid-template-columns: 72px 1fr; }
 :root.grand body.tel .dos4 .dos-tete .mini-anneau, :root.grand body.tel .dos4 .dos-tete .mini-anneau svg { width: 72px; height: 72px; } /* « 0/2 » à 32 px tient dans l'anneau */
+/* C131 : zone « Archiver » (la poubelle de Trello) : en bas, par-dessus les points et les onglets, seulement quand on tient une tâche (en haut, elle gênerait le classement des cartes) */
+body.tel .jt-poubelle { display: none; position: fixed; left: 12px; right: 12px; bottom: calc(6px + env(safe-area-inset-bottom)); z-index: 25; min-height: 92px; align-items: center; justify-content: center; gap: 10px; border-radius: 16px; border: 2px dashed var(--corail-trait); background: #FBEDE8; color: var(--corail-texte); font-size: 1rem; font-weight: 500; }
+body.tel .jt-poubelle svg.i { width: 24px; height: 24px; }
+body.tel .a4.jt.glisse-tache .jt-poubelle { display: flex; }
+body.tel .a4.jt.sur-poubelle .jt-poubelle { border-style: solid; background: var(--corail-trait); color: #FFFFFF; transform: scale(1.03); }

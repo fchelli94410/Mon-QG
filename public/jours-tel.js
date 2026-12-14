@@ -125,6 +125,7 @@ export function pageJours(d, { page = 0, luLe = null } = {}) {
     + `<div class="horsligne" role="status">${ic('nuage')}<span class="hl-hors">${luLe ? `Hors ligne · ${esc(luLeTexte(luLe))}. Tes gestes partiront au retour du réseau.` : 'Hors ligne : tes gestes partiront au retour du réseau.'}</span>${luLe ? `<span class="hl-maj">${esc(luLeTexte(luLe))} · mise à jour…</span>` : ''}</div>${manque}`
     + `<div class="jt-jours" id="jt-jours" aria-label="Les 8 jours">${jours.map((j, i) => pageJour(d, j, i)).join('')}</div>`
     + `<nav class="jt-points" aria-label="Choisir un jour">${jours.map((j, i) => `<button data-aller="${i}" aria-label="${esc(nomsJour(j, i).long)}"${i === page ? ' aria-current="true"' : ''}><i></i></button>`).join('')}</nav>`
+    + `<div class="jt-poubelle" aria-hidden="true">${ic('archive')}<span>Lâcher ici pour archiver</span></div>` // C131 : la « poubelle » de Trello, visible seulement pendant qu'on tient une tâche
     + '<div class="annonce" role="status" aria-live="polite"></div></div>';
 }
 export const squeletteJours = () => '<div class="a4 jt charge" aria-busy="true" aria-label="Chargement"><div class="jt-jours"><section class="jt-jour"><header class="jt-tete"><h2><span class="sq" style="width:170px;height:28px"></span></h2></header>'
@@ -332,6 +333,21 @@ if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (document.hidden && finGeste) finGeste('cacher'); });
   window.addEventListener('pagehide', () => { if (finGeste) finGeste('cacher'); });
 }
+/** C131 : le doigt est-il sur la zone « Archiver » (seulement pour une tâche tenue) ? */
+function surPoubelle(x, y) {
+  const z = document.querySelector('.a4.jt.glisse-tache .jt-poubelle'); if (!z) return false;
+  const r = z.getBoundingClientRect(); return r.width > 0 && x >= r.left && x <= r.right && y >= r.top - 12 && y <= r.bottom;
+}
+/** C131 (Franck, 14/12 : « je veux le système comme Trello où j'appuie sur la carte et je la déplace vers une sorte de poubelle ») :
+ *  même action que « Archiver cette action » de la fiche (rien n'est supprimé), Annuler 4 s. */
+async function archiverGlissee(li) {
+  const id = li.dataset.id, s = li.closest('.jt-jour');
+  li.remove(); if (s) majNombres(s);
+  const r = await o.action({ action: 'archiver', id }, null);
+  if (!r || r.ok === false) { recharger(); return; }
+  o.toast('Archivée (rien n’est supprimé)', async () => { await o.action({ action: 'desarchiver', id }, 'Remise'); recharger(); });
+  recharger();
+}
 function brancherGlisser(racine) {
   let g = null;
   const p = () => $('#jt-jours');
@@ -354,7 +370,7 @@ function brancherGlisser(racine) {
       g.origine.insertBefore(g.li, g.suivant && g.suivant.parentElement === g.origine ? g.suivant : null);
       if (g.i !== g.i0) allerA(g.i0);
     }
-    g.li.classList.remove('trou'); racine.classList.remove('glisse', 'bord-g', 'bord-d');
+    g.li.classList.remove('trou'); racine.classList.remove('glisse', 'glisse-tache', 'sur-poubelle', 'bord-g', 'bord-d');
     const x = g; g = null; finGeste = null; bougerGeste = null;
     if (remettre && x.tenue) { majNombres(x.li.closest('.jt-jour')); racine.dataset.vientDeGlisser = '1'; setTimeout(() => { delete racine.dataset.vientDeGlisser; }, 300); }
     return x;
@@ -368,7 +384,7 @@ function brancherGlisser(racine) {
     f.classList.add('jt-fantome'); f.removeAttribute('data-id'); f.setAttribute('aria-hidden', 'true');
     f.style.width = `${r.width}px`; f.style.left = `${r.left}px`; f.style.top = `${r.top}px`;
     document.body.appendChild(f); g.fantome = f;
-    g.li.classList.add('trou'); racine.classList.add('glisse');
+    g.li.classList.add('trou'); racine.classList.add('glisse'); racine.classList.toggle('glisse-tache', g.li.dataset.genre === 'tache');
     if (navigator.vibrate) navigator.vibrate(10);
     g.raf = requestAnimationFrame(defiler);
   };
@@ -385,7 +401,8 @@ function brancherGlisser(racine) {
     if (!g.tenue) { if (Math.abs(e.clientX - g.x0) > 8 || Math.abs(e.clientY - g.y0) > 8) finir(); return; }
     g.x = e.clientX; g.y = e.clientY;
     g.fantome.style.left = `${e.clientX - g.dx}px`; g.fantome.style.top = `${e.clientY - g.dy}px`;
-    poser(e.clientY);
+    const poub = surPoubelle(e.clientX, e.clientY); racine.classList.toggle('sur-poubelle', poub); // C131
+    if (!poub) poser(e.clientY);
     const sens = e.clientX < BORD_PX ? -1 : e.clientX > innerWidth - BORD_PX ? 1 : 0;
     if (sens !== (g.sens || 0)) {
       clearTimeout(g.bord); g.sens = sens;
@@ -396,6 +413,7 @@ function brancherGlisser(racine) {
   const lacher = async (type) => {
     if (!g) return;
     if (!g.tenue || type === 'cacher') { finir(true); return; }
+    if (racine.classList.contains('sur-poubelle')) { const x = finir(true); if (x) archiverGlissee(x.li); return; } // C131 : lâchée sur « Archiver »
     const sous = document.elementFromPoint(g.x, g.y), dedans = !!(sous && sous.closest('.a4.jt .jt-jour'));
     if (!dedans || type === 'touchcancel' || type === 'pointercancel') { finir(true); return; } // lâchée sur les onglets, les points ou hors de l'écran : rien n'est écrit
     const x = finir(); if (!x) return;
