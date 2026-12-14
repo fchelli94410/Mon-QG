@@ -104,7 +104,8 @@ export function colonnes(d, { faites = [], fermees = [], evenements = [], liens 
     } else {
       lignes = [
         ...(d.taches || []).filter((t) => t.statut === 'ouverte' && t.date === j && !vusAuj.has(t.id)).map((t) => ligneTache(t, j)),
-        ...(d.relances || []).filter((r) => r.statut === 'ouverte' && r.prochaine === j && !vusAuj.has(r.id)).map((r) => ligneRelance(r, j)),
+        // C139 (utilisateur, 14/12 : « que la relance ou l'échéance n'apparaisse que le jour concerné… pas plein de choses réglées avant ») :
+        // une relance ou une échéance à venir n'est dans aucune colonne future ; elle arrive dans Aujourd'hui le jour venu (E3 : la veille pour une échéance)
         ...faitesAuj.filter((t) => colT(t) === j).map((t) => ({ ...ligneTache(t, j), faite: true })),
         ...fermeesAuj.filter((r) => colR(r) === j).map((r) => ({ ...ligneRelance(r, j), faite: true }))];
     }
