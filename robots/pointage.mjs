@@ -73,7 +73,8 @@ export function lireN26(texte) {
 const MOIS_TR = { janv: 1, 'févr': 2, fevr: 2, mars: 3, avr: 4, mai: 5, juin: 6, juil: 7, 'août': 8, aout: 8, sept: 9, oct: 10, nov: 11, 'déc': 12, dec: 12 };
 const MOIS_TR_RE = '(janv|f[ée]vr|mars|avr|mai|juin|juil|ao[ûu]t|sept|oct|nov|d[ée]c)(?:\\.|(?=\\s|$))';
 const DATE_TR = new RegExp(`^(\\d{2}) ${MOIS_TR_RE}`, 'i');
-const MOIS_SEUL_TR = new RegExp(`^\\s*${MOIS_TR_RE}`, 'i');
+// mois seul en tête de ligne (date coupée) : en minuscules, suivi d'un point ou de 2 espaces, pour ne jamais retirer un mot de libellé (« Mai Thai »)
+const MOIS_SEUL_TR = /^\s*(janv|f[ée]vr|mars|avr|mai|juin|juil|ao[ûu]t|sept|oct|nov|d[ée]c)(?:\.|(?=\s{2,}|$))/;
 const DEBUT_DATE_TR = /^\s*\d{2}(\s+(janv|f[ée]vr|mars|avr|mai|juin|juil|ao[ûu]t|sept|oct|nov|d[ée]c)\.?)?\s*(\s{2,}|$)/i;
 /** Texte d'une opération Trade Republic écrite sur plusieurs lignes (colonnes à gauche du montant). @param {string[]} lignes @param {number} kDate @param {number} i @param {number} col */
 export function libelleSurPlusieursLignes(lignes, kDate, i, col) {
@@ -92,11 +93,11 @@ export function libelleSurPlusieursLignes(lignes, kDate, i, col) {
 /**
  * 14/12 : contrôle du relevé Trade Republic : la somme des entrées et des sorties lues doit égaler la « SYNTHÈSE DU RELEVÉ »
  * écrite en page 1 (au centime). Sinon des opérations ont été sautées ou mal lues : l'écart est dit, jamais corrigé.
- * @param {string} texte @param {{ montant: number, sens: string }[]} ops @returns {string|null} raison de l'écart, ou null (égal ou pas de synthèse)
+ * @param {string} texte @param {{ montant: number, sens: string }[]} ops @returns {string|null} raison de l'écart (ou synthèse introuvable), ou null si égal
  */
 export function ecartSyntheseTR(texte, ops) {
   const m = /^\s*Compte courant\s+(-?\d+(?:[ .]\d{3})*,\d{2}) €\s+(\d+(?:[ .]\d{3})*,\d{2}) €\s+(\d+(?:[ .]\d{3})*,\d{2}) €/m.exec(texte);
-  if (!m) return null;
+  if (!m) return /SYNTH[ÈE]SE DU RELEV[ÉE]/.test(texte) ? 'synthèse du relevé illisible : contrôle du total impossible, à vérifier' : 'synthèse du relevé introuvable : contrôle du total impossible, à vérifier';
   const c = (x) => Math.round(x * 100), somme = (sens) => ops.filter((o) => o.sens === sens).reduce((a, o) => a + c(o.montant), 0);
   const e = c(montant(m[2])), s = c(montant(m[3])), le = somme('credit'), ls = somme('debit');
   if (e === le && s === ls) return null;

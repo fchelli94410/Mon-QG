@@ -37,11 +37,17 @@ test('Trade Republic : mois sans point (mai, mars) et date coupée (16 / sept.) 
   assert.match(ops[2].libelle, /^Savings plan execution XF000BTC0017 Bitcoin/); // « sept. » retiré du libellé
 });
 
+test('relecture : un libellé qui commence par un nom de mois garde son mot', () => {
+  const ops = lireTradeRepublic([ENTETE, '12 févr.', '         Avoir        Mai Thai Restaurant                                                                     13,50 € 86,50 €', '2026'].join('\n'));
+  assert.equal(ops.length, 1);
+  assert.match(ops[0].libelle, /Mai Thai Restaurant/);
+});
+
 test('Trade Republic : total lu = synthèse du relevé, sinon écart dit (jamais corrigé)', () => {
   const texte = L.join('\n');
   const ops = lireTradeRepublic(texte);
   assert.equal(ecartSyntheseTR(texte, ops), null);
   const manque = ecartSyntheseTR(texte, ops.filter((o) => !o.date.startsWith('2026-03')));
   assert.match(manque, /sorties 19,91 €\) différentes de la synthèse du relevé \(entrées 100,00 €, sorties 59,94 €\)/);
-  assert.equal(ecartSyntheseTR('pas de synthèse', ops), null);
+  assert.match(ecartSyntheseTR('pas de synthèse', ops), /introuvable : contrôle du total impossible, à vérifier/); // relecture : jamais sauté en silence
 });
