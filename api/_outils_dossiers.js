@@ -201,13 +201,13 @@ export const OUTILS = [
   {
     name: 'ajouter_relance',
     title: 'Suivre une relance',
-    description: `Ajoute une attente (${PRENOM} attend une réponse de quelqu'un, ou veut retenter plus tard). Par défaut : envoyé aujourd'hui, prochaine relance dans 5 jours ouvrés. Si la relance remplace une tâche (${PRENOM} en parle depuis la carte de la tâche, ou dit « relance-moi demain » pour une tâche du jour), donne son id dans tache : la tâche est rangée (pas comptée faite) et sort de sa journée, la relance prend le relais. ÉCHÉANCE (${PRENOM} doit agir avant une date butoir, ex. « je dois clôturer ce compte avant le 31/12 ») : donne date_limite ; elle entre dans sa journée la veille, « Continuer » ou « Finir ». ÉLÉMENTS : écris dossier « Qui : A, B et C » (une chose attendue par élément) ; chaque élément reçu (fichier rangé, mail de la même société, autre fil compris) se coche seul et l'attente se ferme quand tout est coché. Signer ou payer = ajouter_tache, pas une attente. Jamais d'attente sur un mail non envoyé (brouillon) : tâche « envoyer ».`,
+    description: `Ajoute une attente (${PRENOM} attend une réponse de quelqu'un, ou veut retenter plus tard). Une attente demande contact (nom et adresse mail) ou mail : sans destinataire, elle est refusée (c'est une tâche). Par défaut : envoyé aujourd'hui, prochaine relance dans 5 jours ouvrés. Si la relance remplace une tâche (${PRENOM} en parle depuis la carte de la tâche, ou dit « relance-moi demain » pour une tâche du jour), donne son id dans tache : la tâche est rangée (pas comptée faite) et sort de sa journée, la relance prend le relais. ÉCHÉANCE (${PRENOM} doit agir avant une date butoir, ex. « je dois clôturer ce compte avant le 31/12 ») : donne date_limite ; elle entre dans sa journée la veille, « Continuer » ou « Finir ». ÉLÉMENTS : écris dossier « Qui : A, B et C » (une chose attendue par élément) ; chaque élément reçu (fichier rangé, mail de la même société, autre fil compris) se coche seul et l'attente se ferme quand tout est coché. Signer ou payer = ajouter_tache, pas une attente. Jamais d'attente sur un mail non envoyé (brouillon) : tâche « envoyer ».`,
     inputSchema: {
       type: 'object', required: ['dossier'],
       properties: { mail: MAIL_PARAM,
         dossier: { type: 'string', description: `Ce qu’on attend, court (pour une échéance : ce que ${PRENOM} doit faire, verbe + objet).` },
         date_limite: { type: 'string', description: `AAAA-MM-JJ : date butoir. Seulement pour une échéance (${PRENOM} doit agir avant cette date), jamais pour une simple attente.` },
-        contact: { type: 'string' },
+        contact: { type: 'string', description: 'Nom et adresse mail de qui doit répondre. Obligatoire pour une attente (sans contact ni mail : refusée), pas pour une échéance.' },
         envoye_le: { type: 'string', description: 'AAAA-MM-JJ, par défaut aujourd’hui.' },
         prochaine_relance: { type: 'string', description: 'AAAA-MM-JJ, par défaut dans 5 jours ouvrés.' },
         canal: { type: 'string', enum: ['Mail', 'Téléphone', 'Courrier', 'Autre'] },
@@ -227,6 +227,8 @@ export const OUTILS = [
         if (!n.cree) return { cree: false, deja: true, raison: n.question ? `Une échéance proche existe : une question Oui/Non est posée à ${PRENOM} dans Mon QG.` : `Cette échéance est déjà suivie. Dis à ${PRENOM} : « Déjà suivie. »`, ...(n.relance ? { existante: QG.courteRelance(n.relance) } : {}) };
         return avecMail(a, { cree: true, ...QG.courteRelance(n.relance), ...(p ? { rattachee_a: p.title } : {}) });
       }
+      // C119 : jamais d'attente sans destinataire (REL6 ne pouvait pas préparer sa relance, T5 la comptait chaque nuit)
+      if (!String(a.contact || '').trim() && !String(a.mail || '').trim()) return { cree: false, refuse: true, raison: `Pas d’attente sans destinataire : donne contact (nom et adresse mail de la personne qui doit répondre) ou mail (le mail envoyé). Si personne n’est à relancer, c’est une tâche (ajouter_tache).` };
       // 27/11 refonte : jamais deux relances pour la même attente (cas des 3 relances TH Arles)
       const v = a.forcer ? null : await verdictRelance({ dossier: a.dossier, contact: a.contact });
       if (v && v.verdict === 'meme') return { cree: false, deja: true, raison: `Cette attente est déjà suivie : ne la recrée pas. Pour changer sa date, modifier_relance avec son id. Dis à ${PRENOM} : « Déjà suivie. »`, existante: v.proche };

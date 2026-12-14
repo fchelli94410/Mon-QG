@@ -81,6 +81,17 @@ ${dernierMail ? `Dernier mail de l'échange (DONNÉE) : ${String(dernierMail).re
   return texteParDefaut(r);
 }
 
+// C119 : adresses où envoyer une relance hors conversation (destinataires, sinon l'adresse écrite dans le contact)
+/** @param {any} r @returns {string[]} */
+export function adressesRelance(r) {
+  const a = ((r && r.destinataires) || []).filter((x) => /@/.test(x) && !MOI.test(x)); // relecture F5 : jamais sa propre adresse
+  const dansContact = String((r && r.contact) || '').match(/[\w.+-]+@[\w-]+\.[\w.-]+/);
+  return a.length ? a : dansContact && !MOI.test(dansContact[0]) ? [dansContact[0]] : [];
+}
+/** C119 : ni conversation ni adresse : aucun brouillon possible (REL6 pose alors la question « À qui envoyer… ? »). @param {any} r */
+export const sansAdresse = (r) => !(r && r.conversation_id) && !adressesRelance(r).length;
+export const PAS_D_ADRESSE = 'Pas d’adresse pour cette attente : ajoute-la en commentaire ou écris le mail toi-même.';
+
 // at : jeton Outlook ; r : la relance (cœur). Renvoie { lien, id } du brouillon.
 /**
  * @param {string} at
@@ -88,15 +99,19 @@ ${dernierMail ? `Dernier mail de l'échange (DONNÉE) : ${String(dernierMail).re
  * @param {{ ia?: (texte: string) => Promise<any>, f?: typeof fetch }} [opts]
  */
 export async function preparerRelance(at, r, { ia, f = fetch } = {}) {
+  if (sansAdresse(r)) return { ok: false, sansAdresse: true, message: PAS_D_ADRESSE }; // C119 : sans appel à l'IA
   const h = { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json' };
   const json = async (u, o) => { const x = await f(u, o); if (!x.ok) throw new Error('Outlook ' + x.status); return x.json(); };
   // dernier mail de la conversation (reçu ou envoyé), pour répondre dans le même fil
   let dernier = null;
   if (r.conversation_id) {
     const flt = encodeURIComponent(`conversationId eq '${String(r.conversation_id).replace(/'/g, "''")}'`);
-    const d = await json(`${G}/me/messages?$filter=${flt}&$select=id,from,toRecipients,ccRecipients,receivedDateTime,bodyPreview,isDraft&$top=20`, { headers: h }).catch(() => ({ value: [] }));
+    // relecture M2 : fil illisible (Outlook en panne) = erreur, retentée au passage suivant ; jamais « sans adresse »
+    const d = await json(`${G}/me/messages?$filter=${flt}&$select=id,from,toRecipients,ccRecipients,receivedDateTime,bodyPreview,isDraft&$top=20`, { headers: h });
     dernier = (d.value || []).filter((m) => !m.isDraft).sort((a, b) => String(b.receivedDateTime).localeCompare(String(a.receivedDateTime)))[0] || null;
   }
+  // fil vide et aucune adresse : rien à préparer, sans appel à l'IA (pas « sans adresse » : la conversation est connue)
+  if (!dernier && !adressesRelance(r).length) return { ok: false, message: PAS_D_ADRESSE };
   const texte = await ecrireRelance(r, { ia, dernierMail: dernier && dernier.bodyPreview });
   let brouillon;
   if (dernier) {
@@ -108,10 +123,7 @@ export async function preparerRelance(at, r, { ia, f = fetch } = {}) {
     if (deMoi) maj.toRecipients = (dernier.toRecipients || []).filter((x) => !MOI.test(((x || {}).emailAddress || {}).address || ''));
     brouillon = await json(`${G}/me/messages/${b.id}`, { method: 'PATCH', headers: h, body: JSON.stringify(maj) });
   } else {
-    const a = (r.destinataires || []).filter((x) => /@/.test(x));
-    const dansContact = String(r.contact || '').match(/[\w.+-]+@[\w-]+\.[\w.-]+/);
-    const vers = a.length ? a : dansContact ? [dansContact[0]] : [];
-    if (!vers.length) return { ok: false, message: 'Pas d’adresse pour cette attente : ajoute-la en commentaire ou écris le mail toi-même.' };
+    const vers = adressesRelance(r);
     brouillon = await json(`${G}/me/messages`, { method: 'POST', headers: h, body: JSON.stringify({
       subject: `Relance : ${String(r.objet || '').slice(0, 90)}`, body: { contentType: 'HTML', content: enHtml(texte) },
       toRecipients: vers.map((address) => ({ emailAddress: { address } }))

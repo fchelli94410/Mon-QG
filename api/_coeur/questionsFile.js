@@ -16,7 +16,7 @@ export const PAS_CLAIRE = 'pas claire'; // QUE4 : réponse facultative, la quest
 
 const AGENDA = new Set(['creer_rdv', 'rdv_ajoute', 'creneau_deplace', 'conflit_agenda']);
 const RANGS = {
-  creer_relance: 2, meme_relance: 2, reunir_relances: 2, envoi_regle_tache: 2,
+  creer_relance: 2, meme_relance: 2, reunir_relances: 2, envoi_regle_tache: 2, adresse_relance: 2,
   decider_relance: 3,
   reunir_taches: 4, meme_tache: 4,
   rattacher: 5, coach_lien: 5,

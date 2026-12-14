@@ -16,11 +16,17 @@
 
 import { RELANCES_AVANT_DECISION } from './regles.js';
 import { etatDocuments, lireEtatDocuments } from './inventaireDocs.js';
+import { ajouterJours } from './dates.js';
+import { RE_REPERES_MOI } from '../_config.js';
 
 export const CLE = 'relance-brouillon:';
 
 export const relanceDue = (r, aujourdhui) => !!(r && r.statut === 'ouverte' && r.genre !== 'echeance' && r.prochaine && r.prochaine <= aujourdhui);
-export const doutesOuverts = (questions) => new Set((questions || []).filter((q) => q.statut === 'ouverte' && q.action && q.action.type === 'fermer_relance').map((q) => String(q.action.relance)));
+// C119 : la question « À qui envoyer la relance … ? » (attente sans adresse) compte comme un doute : pas de brouillon retenté,
+// pas comptée dans T5 (MES2) tant qu'elle est ouverte.
+export const TYPE_ADRESSE = 'adresse_relance';
+const DOUTES = new Set(['fermer_relance', TYPE_ADRESSE]);
+export const doutesOuverts = (questions) => new Set((questions || []).filter((q) => q.statut === 'ouverte' && q.action && DOUTES.has(q.action.type)).map((q) => String(q.action.relance)));
 const dejaPrete = (r, prepares) => !!(prepares && prepares[r.id] && prepares[r.id].prochaine === r.prochaine);
 
 /** @param {{ relances: any[], aujourdhui: string, verifiees: Set<string>, questions?: any[], prepares?: Record<string, any> }} o */
@@ -45,7 +51,7 @@ async function outils({ at, preparer }) {
  * @returns {Promise<{ ok: boolean, message?: string, lien?: string|null }>} */
 export async function preparerUne(c, r, { prep, jeton, aujourdhui, avertissement = null, par }) {
   const b = await prep(jeton, r);
-  if (!b || !b.ok) return { ok: false, message: (b && b.message) || 'Brouillon impossible' };
+  if (!b || !b.ok) return { ok: false, message: (b && b.message) || 'Brouillon impossible', ...(b && b.sansAdresse ? { sansAdresse: true } : {}) };
   await c.base.etatEcrire(CLE + r.id, { prochaine: r.prochaine, le: aujourdhui, brouillon: b.id || null, lien: b.lien || null, par, avertissement });
   if (c.commenter) await c.commenter('qg_relances', r.id, par === 'bouton' ? 'Relance préparée en brouillon dans Outlook' : 'Relance préparée seule en brouillon dans Outlook').catch(() => {});
   return { ok: true, lien: b.lien || null };
@@ -64,15 +70,17 @@ export async function preparerAvecMention(c, r, { prep, jeton, aujourdhui, par, 
 export async function preparerRelancesDues(c, { aujourdhui, verifiees, at, preparer, inventaireDu = null, maintenant = aujourdhui, max = 6, finA = Infinity }) {
   const [relances, questions, prepares] = await Promise.all([c.base.lire('qg_relances', { statut: 'ouverte' }), c.base.lire('qg_questions', { statut: 'ouverte' }), c.base.etats(CLE)]);
   const liste = relancesAPreparer({ relances, aujourdhui, verifiees, questions, prepares }).slice(0, max);
-  const bilan = { prepares: /** @type {string[]} */ ([]), echecs: /** @type {string[]} */ ([]) };
+  const bilan = { prepares: /** @type {string[]} */ ([]), echecs: /** @type {string[]} */ ([]), questions: /** @type {string[]} */ ([]) };
   if (!liste.length) return bilan;
   const { prep, jeton } = await outils({ at, preparer });
   if (!jeton) return { ...bilan, echecs: liste.map((r) => r.objet), message: 'Outlook ne répond pas : brouillons au prochain passage' };
   const avertissement = avertissementDe(inventaireDu, maintenant);
   for (const r of liste) {
     if (Date.now() > finA) break;
+    /** @type {any} */
     const x = await preparerUne(c, r, { prep, jeton, aujourdhui, avertissement, par: 'seul' }).catch((e) => ({ ok: false, message: e.message }));
     (x.ok ? bilan.prepares : bilan.echecs).push(r.objet);
+    if (x.sansAdresse && (await questionAdresse(c, r).catch((e) => { console.warn('question adresse', e.message); return null; }))) bilan.questions.push(r.objet);
   }
   return bilan;
 }
@@ -89,4 +97,39 @@ export async function brouillonApresNon(c, id, { aujourdhui, at, preparer, lireE
   if (!jeton) return { ok: false, message: 'Noté. Outlook ne répond pas : la relance sera préparée au prochain passage' };
   const x = await preparerAvecMention(c, r, { prep, jeton, aujourdhui, par: 'non', lireEtat }).catch((e) => ({ ok: false, message: e.message, lien: null }));
   return x.ok ? { ok: true, lien: x.lien, message: 'Noté. Relance prête dans tes brouillons Outlook' } : { ok: false, message: `Noté. ${x.message}` };
+}
+
+// ---------- C119 : attente sans adresse (ni conversation, ni adresse dans le contact) ----------
+// Avant : REL6 échouait chaque jour en silence (« Pas d'adresse ») et T5 la comptait « non préparée » chaque nuit. Une question
+// par échéance, par le guichet (QUE1 une à la fois, QUE5 5 par jour ; clé = attente + échéance : jamais deux fois).
+// Oui = « Je m'en occupe » : tâche du jour « Relancer : … » et l'attente est close (rien de supprimé) ; Non = « Plus tard » :
+// échéance + 7 jours (la question revient alors une fois) ; réponse donnée à Claude avec une adresse mail = contact noté, le
+// brouillon vient au passage suivant.
+/** @param {any} c cœur @param {any} r attente */
+export async function questionAdresse(c, r) {
+  if (!c || !c.poserQuestion) return null;
+  const objet = String(r.objet || 'Sans objet').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const { question } = await c.poserQuestion({ cle: `adresse-relance:${r.id}:${r.prochaine || ''}`, texte: `À qui envoyer la relance « ${objet} » ?`,
+    source: 'relance', objet, echeance: r.prochaine || null, action: { type: TYPE_ADRESSE, relance: r.id, objet, prochaine: r.prochaine || null } });
+  return question || null;
+}
+export const ADRESSE_MAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
+/** Réponse à la question « À qui envoyer… ? » (aussi « pas claire » = Non, guichet.pasClaire). Attente déjà close = rien (F2).
+ * @param {{ relance: (id: string) => Promise<any>, changerRelance: Function, fermerRelance: Function, reporterRelance: Function, creerTache: Function, aujourdhui: () => string }} k @param {any} action @param {string} choix */
+export async function repondreAdresse(k, action, choix) {
+  const rel = await k.relance(action.relance);
+  if (!rel || rel.statut !== 'ouverte') return { rien: true };
+  const mail = String(choix || '').match(ADRESSE_MAIL);
+  if (mail && RE_REPERES_MOI.test(mail[0])) throw new Error('c’est ta propre adresse : donne celle de la personne à relancer'); // F5
+  if (mail) {
+    const a = mail[0];
+    return k.changerRelance(action.relance, (r) => ({ destinataires: [...new Set([...(r.destinataires || []), a])], contact: ADRESSE_MAIL.test(String(r.contact || '')) ? r.contact : String(r.contact || '').trim() ? `${String(r.contact).trim()} <${a}>` : a }), 'adresse');
+  }
+  if (/^(Oui|Je m.en occupe)$/i.test(String(choix || '').trim())) {
+    const t = await k.creerTache({ titre: `Relancer : ${action.objet || 'attente'}`.slice(0, 120), date: k.aujourdhui(), source: 'decision', source_id: `adresse:${action.relance}:${action.prochaine || ''}`, forcer: true });
+    return { ...(await k.fermerRelance(action.relance, 'tache')), tache: t && t.tache };
+  }
+  const res = await k.reporterRelance(action.relance, ajouterJours(k.aujourdhui(), 7));
+  await (await import('./miroir.js')).copierRelance(res && res.relance, 'reportee').catch(() => null); // F4 : la date reportée recopiée
+  return res;
 }

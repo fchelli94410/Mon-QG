@@ -298,7 +298,7 @@ const SUPPRESSIONS_PERMISES = [
 const SUPPRESSIONS_ATTENDUES = ['api/_pieces.js × 3', 'api/_rdvmail.js × 1', 'api/_tri.js × 2', 'api/_tri.js × 3', 'api/_tri_boite.js × 1'];
 const T = 'exception technique nommée, spec technique § 10 (aucune donnée de l’utilisateur)';
 const EXCEPTIONS_TECHNIQUES = [
-  { nom: 'verrou', fichier: 'api/_coeur/base.js', motif: /rest\(`qg_etat\?cle=eq\.\$\{enc\(cle\)\}`, \{ method: 'DELETE'/, n: 1, source: `verrou en base ; ${T}` },
+  { nom: 'verrou', fichier: 'api/_coeur/base.js', motif: /rest\(`qg_etat\?cle=eq\.\$\{enc\(cle\)\}(\$\{filtre\})?`, \{ method: 'DELETE'/, n: 1, source: `verrou en base (C119 : seulement le verrou posé, filtre pris) ; ${T}` },
   { nom: 'ménage de la mémoire', fichier: 'api/_souvenirs.js', motif: /sb\('qg_memoire\?id=in\.\(' \+ encodeURIComponent\(liste\) \+ '\)', \{ method: 'DELETE'/, n: 1, source: `copies de la mémoire ; ${T}` },
   { nom: 'abonnements', fichier: 'api/_direct.js', motif: /fetch\(`\$\{G\}\/subscriptions\/\$\{x\.id\}`, \{ method: 'DELETE'/, n: 1, source: `abonnements Outlook en double ; ${T}` },
   { nom: 'envoi interrompu', fichier: 'api/_pj.js', motif: /fetch\(uploadUrl, \{ method: 'DELETE' \}\)/, n: 1, source: `envoi coupé vers OneDrive ; ${T}` },
