@@ -30,16 +30,34 @@ const majAscii = (t) => String(t).replace(/[a-z]/g, (c) => c.toUpperCase());
  * « 05/11/2026 », « 05.11.2026 », « 05-11-2026 », « 2026-11-05 », « 1 déc. », « 01 DEC » ; suivie d'un texte, ou seule sur sa ligne
  * (texte de PDF découpé). Une date d'en-tête suivie de « au » (période) ou de « Solde » n'est pas une opération (contre-relecture D160).
  * Le bloc d'identité du compte est toujours écrit avant. @param {string} t */
-const MOIS_COURT = String.raw`(?:janv?|f[eé]vr?|mars?|avr|mai|juin|juil|ao[uû]t?|sept?|oct|nov|d[eé]c|jan|feb|apr|may|jun|jul|aug|dec)\.?`;
+const MOIS_COURT = String.raw`(?:janv?|f[eé]vr?|mars?|avr|mai|juin|juil|ao[uû]t?|sept?|oct|nov|d[eé]c|jan|feb|apr|may|jun|jul|aug|dec)[a-zéèûô]*\.?`;
 const DATE_LIGNE = new RegExp(String.raw`^[ \t]*(?:\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?|\d{4}-\d{2}-\d{2}|\d{1,2}[ \t]+` + MOIS_COURT + String.raw`(?:[ \t]+\d{4})?)(?=[ \t]*$|[ \t]+\S)(?![ \t]+(?:au|solde)\b)`, 'gimu');
+// D161 : toute ligne qui porte une date ET un mot d'opération est aussi une opération, où que soit la date (« Le 05/11/2026 Virement … »).
+const DATE_N_IMPORTE_OU = new RegExp(String.raw`(?:\b\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[ \t]+` + MOIS_COURT + ')', 'iu');
+const MOT_OPERATION = /\b(?:virement|vir|pr[eé]l[eè]vement|prlv|cb|carte|paiement)\b/iu;
 function premiereOperation(t) {
-  for (const m of String(t).matchAll(DATE_LIGNE)) return m.index || 0;
-  return Infinity;
+  const s = String(t);
+  let p = Infinity;
+  for (const m of s.matchAll(DATE_LIGNE)) { p = m.index || 0; break; }
+  let i = 0;
+  for (const ligne of s.split('\n')) {
+    if (i >= p) break;
+    if (DATE_N_IMPORTE_OU.test(ligne) && MOT_OPERATION.test(ligne)) { p = i; break; }
+    i += ligne.length + 1;
+  }
+  return p;
 }
 /** Contre-relecture D160 (GRAVE) : sans début d'opérations repéré, un IBAN n'est gardé que s'il est écrit juste après un repère
  * d'en-tête du compte (« Votre compte », « Informations de compte », « Titulaire », « Votre Code IBAN », « IBAN du compte »). @param {string} t @param {number} i */
 const REPERE_ENTETE = /votre\s+compte|informations\s+de\s+compte|titulaire|votre\s+code\s+iban|iban\s+du\s+compte/i;
-const apresRepere = (t, i) => REPERE_ENTETE.test(String(t).slice(Math.max(0, i - 80), i + 30));
+// D161 : le repère doit être sur la même ligne que l'IBAN ou sur la ligne juste au-dessus (plus de fenêtre de 80 caractères)
+const apresRepere = (t, i) => {
+  const s = String(t);
+  const debut = s.lastIndexOf('\n', Math.max(0, i - 1));
+  const avant = debut > 0 ? s.lastIndexOf('\n', debut - 1) : -1;
+  const finLigne = s.indexOf('\n', i);
+  return REPERE_ENTETE.test(s.slice(avant + 1, finLigne < 0 ? s.length : finLigne));
+};
 
 /** IBAN collé sans blancs (retours à la ligne compris), gardé seulement à la longueur exacte du pays et avec une clé juste
  * (D160 : un IBAN coupé sur deux lignes par le PDF est recollé ; rien de coupé ou d'ajouté). @param {string} brut */
@@ -110,6 +128,26 @@ export function ibanDuReleve(texte) {
   return { iban: null, raison: cleFausse ? 'IBAN du relevé illisible (clé fausse)' : 'aucun IBAN écrit après « IBAN » sur le relevé' };
 }
 
+/** D161 : place du code établissement dans l'IBAN, par pays (normes IBAN nationales : FR/MC code banque 5 chiffres, DE
+ * Bankleitzahl 8 chiffres, NL 4 lettres = début du BIC, BE 3, ES 4, LU 3, AT 5, IT ABI après le CIN…). */
+const PLACE_CODE = { FR: [4, 9], MC: [4, 9], DE: [4, 12], NL: [4, 8], BE: [4, 7], ES: [4, 8], LU: [4, 7], AT: [4, 9], GB: [4, 8], IE: [4, 8], IT: [5, 10], PT: [4, 8], CH: [4, 9], LT: [4, 9] };
+/** « PAYS:CODE » de l'établissement d'un IBAN (code public de la banque, jamais le compte) ; null si le pays n'est pas connu.
+ * @param {string} iban */
+export function codeEtablissement(iban) {
+  const c = String(iban || '').replace(/\s/g, '').toUpperCase();
+  const pl = /** @type {any} */ (PLACE_CODE)[c.slice(0, 2)];
+  return pl ? `${c.slice(0, 2)}:${c.slice(pl[0], pl[1])}` : null;
+}
+/** D161 : contrôle fort et indépendant de la position : l'IBAN lu n'est gardé que si son code établissement est un des codes de la
+ * banque du compte (config/comptes.json › codesBanques, codes publics sourcés). Codes inconnus = « à renseigner », jamais gardé.
+ * @param {string} texte @param {string[]|null|undefined} codes @returns {{ iban: string|null, raison?: string }} */
+export function ibanDuCompte(texte, codes) {
+  const r = ibanDuReleve(texte);
+  if (!r.iban) return r;
+  if (!Array.isArray(codes) || !codes.length) return { iban: null, raison: 'code de la banque absent des réglages : IBAN non vérifié' };
+  return codes.includes(/** @type {string} */ (codeEtablissement(r.iban))) ? r : { iban: null, raison: 'IBAN d’une autre banque que celle du compte : pas gardé' };
+}
+
 /** REG6 : 4 derniers chiffres des cartes écrites masquées sur le relevé, dans l'ordre où elles paraissent. @param {string} texte */
 export function cartesDuReleve(texte) {
   const t = String(texte || '');
@@ -140,16 +178,16 @@ export function cibles(comptes, { societes }) {
     const soc = c.societe ? (societes || []).find((s) => s.id === c.societe) : null;
     const motifs = new Map((((soc && soc.releves && soc.releves.comptes) || [])).map((/** @type {any} */ x) => [x.nom || x.compte, x.motif || null]));
     const sous = c.sousComptes || [];
-    if (!sous.length) L.push({ compte: c.id, sous: null, filtre: null, dossier: c.dossier });
-    for (const s of sous) L.push({ compte: c.id, sous: s.nom, filtre: soc ? (motifs.get(s.nom) || s.nom) : s.nom, dossier: c.dossier });
+    if (!sous.length) L.push({ compte: c.id, sous: null, filtre: null, dossier: c.dossier, banque: c.banque || null });
+    for (const s of sous) L.push({ compte: c.id, sous: s.nom, filtre: soc ? (motifs.get(s.nom) || s.nom) : s.nom, dossier: c.dossier, banque: c.banque || null });
   }
   return L;
 }
 const cle = (/** @type {{ compte: string, sous: string|null }} */ x) => (x.sous ? `${x.compte}|${x.sous}` : x.compte);
 
 /** REG6 : lecture des relevés (3 à la fois, budget en ms). lister(dossier) → items OneDrive ou null ; texte(item) → texte du PDF.
- * @param {any[]} comptes @param {{ an: number, lister: (d: string) => Promise<any[]|null>, texte: (it: any) => Promise<string>, societes: any[], ms?: number }} o */
-export async function lireComptes(comptes, { an, lister, texte, societes, ms = 15000 }) {
+ * @param {any[]} comptes @param {{ an: number, lister: (d: string) => Promise<any[]|null>, texte: (it: any) => Promise<string>, societes: any[], codesBanques?: Record<string, string[]>, ms?: number }} o */
+export async function lireComptes(comptes, { an, lister, texte, societes, codesBanques, ms = 15000 }) {
   const fin = Date.now() + ms;
   const TROP_LONG = 'lecture trop longue : rouvrir l’écran';
   // relecture D136 : chaque appel (OneDrive, texte du PDF) a son propre délai, le reste du budget ; dépassé = « lecture trop longue »
@@ -184,7 +222,8 @@ export async function lireComptes(comptes, { an, lister, texte, societes, ms = 1
       res[cle(t)] = { iban: null, cartes: [], releve: it.name, raison };
       return;
     }
-    const ib = ibanDuReleve(tx);
+    // D161 : codes de la banque du compte (config/comptes.json › codesBanques) ; absents = IBAN jamais gardé
+    const ib = ibanDuCompte(tx, t.banque && codesBanques ? codesBanques[t.banque] : null);
     res[cle(t)] = { iban: ib.iban, raison: ib.raison || null, cartes: cartesDuReleve(tx), releve: it.name };
   };
   for (let i = 0; i < file.length; i += 3) await Promise.all(file.slice(i, i + 3).map(un));
