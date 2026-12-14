@@ -164,3 +164,20 @@ test('passe complète : écrit les preuves, crée la tâche, ferme l’attente, 
   assert.equal(fait.notes.length, 4);
   assert.equal(fait.questions.length, 0);
 });
+
+// D172 (15/12, règle de Franck) : un mail encore dans la boîte de réception n'a rien réglé ; rangé dans « À ranger », il compte
+test('D172 : un mail de la boîte de réception ne coche rien, le même mail rangé coche', async () => {
+  const { estRange, depuisMemoire } = await import('../api/_fermeture.js');
+  assert.equal(estRange({ dossier: 'Boîte de réception' }), false);
+  assert.equal(estRange({ dossier: 'inbox' }), false);
+  assert.equal(estRange({ dossier: 'À traiter' }), false, 'À traiter = encore à faire (C138)');
+  assert.equal(estRange({ dossier: 'A ranger' }), true);
+  assert.equal(estRange({ dossier: 'Boîte de réception/À ranger' }), true);
+  assert.equal(estRange({}), true, 'dossier inconnu : comme avant');
+  assert.equal(depuisMemoire({ source: 'mail_recu', titre: 'x', personnes: 'a@b.fr', infos: { dossier: 'Boîte de réception' } }).dossier, 'Boîte de réception');
+  const el = elementsDe('Fideliance : FEC 2025').elements[0];
+  const ctx = contexteAttente({ dossier: 'Fideliance : FEC 2025', contact: 'v.soubrier@crowe-fideliance.fr' }, 'Fideliance');
+  const pj = { objet: 'FEC 2025', texte: 'Ci-joint le FEC 2025', de: 'v.soubrier@crowe-fideliance.fr', quand: '2026-11-26', pieces: ['FEC 2025.txt'] };
+  assert.notEqual(evaluerElement(el, { depuis: '2026-11-25', mails: [{ ...pj, dossier: 'Boîte de réception' }], ctx }).etat, 'coche');
+  assert.equal(evaluerElement(el, { depuis: '2026-11-25', mails: [{ ...pj, dossier: 'À ranger' }], ctx }).etat, 'coche');
+});

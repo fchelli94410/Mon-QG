@@ -151,6 +151,10 @@ export function texteDoute({ attendu, contact, preuve }) {
 }
 const preuveMail = (m) => ({ genre: 'mail', de: m.de_nom || m.de || '', objet: m.objet || '', texte: `mail de ${m.de_nom || m.de} « ${court(m.objet, 70)} »`, quand: jour(m.quand), lien: m.lien || null });
 
+// D172 (15/12, règle de Franck) : un mail encore dans la boîte de réception (ou ailleurs) n'a rien réglé ; seul un mail rangé dans un
+// dossier de config/fermeture.json › dossiersRanges compte. Dossier inconnu (ancienne mémoire, sans dossier) : compté comme avant.
+const RANGES = new Set((C.dossiersRanges || []).map((x) => sansAcc(x).trim()));
+export const estRange = (/** @type {any} */ m) => !m || !m.dossier || RANGES.has(sansAcc(String(m.dossier).split('/').pop()).trim());
 // Un élément : réglé (coche), à faire par Franck (tache), jamais envoyé (a_envoyer), preuve partielle (probable) ou ouvert.
 export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]), mails = /** @type {any[]} */ ([]), ctx }) {
   const apres = (q) => !depuis || !jour(q) || jour(q) >= depuis;
@@ -158,7 +162,7 @@ export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]
   // la lettre envoyée elle-même (essai à blanc du 07/12 : 2 fichiers datés du jour de l'envoi) : ignoré, ni coche ni question
   // (3e relecture). Une réponse arrivée le jour même par mail reste trouvée par les étapes 1 et 2.
   const apresFichier = (q) => !depuis || !jour(q) || jour(q) > depuis;
-  const recus = mails.filter((m) => apres(m.quand) && m.de && !estMoi(m.de));
+  const recus = mails.filter((m) => apres(m.quand) && m.de && !estMoi(m.de) && estRange(m));
   // F3 : un mail demande à Franck de signer ou payer ce qui était attendu (« votre mandat reste à signer »)
   const nomsForts = el.mots.filter((w) => w.length >= 4 && !DOC.has(w) && !/^\d+$/.test(w));
   for (const m of recus) {
@@ -292,7 +296,7 @@ export function depuisMemoire(x) {
   const autres = adr.filter((a) => !estMoi(a));
   return x.source === 'mail_envoye'
     ? { objet: x.titre, texte: x.extrait, quand: x.quand, a: autres, lien: x.lien_pc || x.lien || null }
-    : { objet: x.titre, texte: x.extrait, quand: x.quand, de: autres[0] || adr[0] || '', de_nom: estMoi(adr[0]) ? '' : nom, pieces: infos.pieces_jointes || [], lien: x.lien_pc || x.lien || null, conv: infos.conv || null };
+    : { objet: x.titre, texte: x.extrait, quand: x.quand, de: autres[0] || adr[0] || '', de_nom: estMoi(adr[0]) ? '' : nom, pieces: infos.pieces_jointes || [], lien: x.lien_pc || x.lien || null, conv: infos.conv || null, ...(infos.dossier ? { dossier: String(infos.dossier) } : {}) };
 }
 
 // Lit les preuves d'une attente dans la mémoire (fichiers OneDrive, mails reçus et envoyés), au plus `budget` recherches.

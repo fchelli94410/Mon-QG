@@ -1,178 +1,198 @@
 {
-  "_doc": "Fermeture automatique des attentes (04/12/2026). Une attente = des éléments (« A, B et C » dans son titre). Un élément se coche seul sur preuve : fichier rangé, mail ou pièce jointe de la même société, dans n'importe quel fil. Voir docs/REGLES.md F1-F6.",
-  "seuils": {
-    "partDocument": 0.66,
-    "motsDocumentMin": 2,
-    "relancesParPassage": 6
-  },
-  "motsVides": [
-    "reponses",
-    "questions",
-    "question",
-    "validation",
-    "valider",
-    "demande",
-    "demandes",
-    "envoi",
-    "envoyer",
-    "dernieres",
-    "derniers",
-    "point",
-    "points",
-    "sujet",
-    "infos",
-    "information",
-    "informations",
-    "precisions",
-    "confirmation",
-    "retour",
-    "retours",
-    "concernant",
-    "suite",
-    "chelli",
-    "franck"
+ "_doc": "Fermeture automatique des attentes (04/12/2026). Une attente = des éléments (« A, B et C » dans son titre). Un élément se coche seul sur preuve : fichier rangé, mail ou pièce jointe de la même société, dans n'importe quel fil. Voir docs/REGLES.md F1-F6.",
+ "seuils": {
+  "partDocument": 0.66,
+  "motsDocumentMin": 2,
+  "relancesParPassage": 6
+ },
+ "motsVides": [
+  "reponses",
+  "questions",
+  "question",
+  "validation",
+  "valider",
+  "demande",
+  "demandes",
+  "envoi",
+  "envoyer",
+  "dernieres",
+  "derniers",
+  "point",
+  "points",
+  "sujet",
+  "infos",
+  "information",
+  "informations",
+  "precisions",
+  "confirmation",
+  "retour",
+  "retours",
+  "concernant",
+  "suite",
+  "chelli",
+  "franck"
+ ],
+ "motsDocument": [
+  "fec",
+  "attestation",
+  "facture",
+  "factures",
+  "releve",
+  "releves",
+  "accuse",
+  "liasse",
+  "bilan",
+  "contrat",
+  "avis",
+  "certificat",
+  "devis",
+  "bail",
+  "baux",
+  "quittance",
+  "kbis",
+  "plaquette",
+  "tableau",
+  "echeancier",
+  "justificatif",
+  "justificatifs",
+  "livre",
+  "declaration",
+  "formulaire",
+  "proces",
+  "mandat",
+  "statuts",
+  "decompte",
+  "etat",
+  "copie",
+  "pv"
+ ],
+ "synonymes": [
+  [
+   "ar",
+   "accuse",
+   "depot",
+   "deposee",
+   "depose",
+   "teledeclaration"
   ],
-  "motsDocument": [
-    "fec",
-    "attestation",
-    "facture",
-    "factures",
-    "releve",
-    "releves",
-    "accuse",
-    "liasse",
-    "bilan",
-    "contrat",
-    "avis",
-    "certificat",
-    "devis",
-    "bail",
-    "baux",
-    "quittance",
-    "kbis",
-    "plaquette",
-    "tableau",
-    "echeancier",
-    "justificatif",
-    "justificatifs",
-    "livre",
-    "declaration",
-    "formulaire",
-    "proces",
-    "mandat",
-    "statuts",
-    "decompte",
-    "etat",
-    "copie",
-    "pv"
+  [
+   "rectif",
+   "rectificatif",
+   "rectificative",
+   "corrige",
+   "corrigee",
+   "corriges",
+   "corrigees",
+   "modifie",
+   "modifiee",
+   "modifs",
+   "modifications"
   ],
-  "synonymes": [
-    [
-      "ar",
-      "accuse",
-      "depot",
-      "deposee",
-      "depose",
-      "teledeclaration"
-    ],
-    [
-      "rectif",
-      "rectificatif",
-      "rectificative",
-      "corrige",
-      "corrigee",
-      "corriges",
-      "corrigees",
-      "modifie",
-      "modifiee",
-      "modifs",
-      "modifications"
-    ],
-    [
-      "impot",
-      "impots",
-      "declaration",
-      "fiscal",
-      "fiscale",
-      "2042",
-      "revenus"
-    ],
-    [
-      "liasse",
-      "plaquette",
-      "comptes",
-      "annuels"
-    ],
-    [
-      "contrat",
-      "mandat",
-      "convention"
-    ],
-    [
-      "bail",
-      "baux",
-      "location"
-    ],
-    [
-      "abandon",
-      "abandons",
-      "renonciation"
-    ],
-    [
-      "pv",
-      "proces",
-      "verbal"
-    ]
+  [
+   "impot",
+   "impots",
+   "declaration",
+   "fiscal",
+   "fiscale",
+   "2042",
+   "revenus"
   ],
-  "accuse": {
-    "re": "^\\s*(bien re[cç]u|je regarde|je reviens vers vous|je vous r[ée]ponds|merci,? (c['’]est )?not[ée])",
-    "f": "i"
-  },
-  "actionUtilisateur": {
-    "re": "\\b([àa] signer|signer votre|vous invite [àa] signer|signature (requise|en attente|[ée]lectronique)|[àa] payer|payer votre|r[ée]gler votre facture)\\b",
-    "f": "i"
-  },
-  "generiques": [
-    "gmail.com",
-    "googlemail.com",
-    "hotmail.com",
-    "hotmail.fr",
-    "outlook.com",
-    "outlook.fr",
-    "live.com",
-    "live.fr",
-    "yahoo.com",
-    "yahoo.fr",
-    "icloud.com",
-    "me.com",
-    "orange.fr",
-    "wanadoo.fr",
-    "free.fr",
-    "sfr.fr",
-    "laposte.net",
-    "bbox.fr",
-    "neuf.fr",
-    "gmx.fr",
-    "gmx.com",
-    "proton.me",
-    "protonmail.com"
+  [
+   "liasse",
+   "plaquette",
+   "comptes",
+   "annuels"
   ],
-  "citation": {
-    "re": "(\\n|^)\\s*(De|From|Envoyé|Sent)\\s?:|-----\\s*(Original|Message d'origine)|\\bLe .{5,80} a écrit\\s?:|\\nObjet\\s?:",
-    "f": "i"
-  },
-  "promesse": {
-    "re": "\\b(je (vous )?(l['’]|les )?envoie (demain|bient[oô]t|d[eè]s que)|je reviens vers vous|je regarde (et|ça)|je vous tiens au courant|la semaine prochaine|en cours de traitement)\\b",
-    "f": "i"
-  },
-  "pieceVide": {
-    "re": "^(image\\d*|outlook-|logo|signature)[\\w.-]*\\.(png|jpe?g|gif)$",
-    "f": "i"
-  },
-  "courrier": {
-    "re": "\\b(avis de r[ée]ception|accus[ée] de r[ée]ception|lettre recommand[ée]e|recommand[ée]e? avec)\\b",
-    "f": "i"
-  },
-  "domainesParapluie": ["gouv.fr", "notaires.fr", "avocat.fr", "leboncoin.fr", "doctolib.fr"],
-  "formesSociete": ["SA", "SAS", "SNC", "SCI", "SEL", "EI", "MME", "MR", "M"]
+  [
+   "contrat",
+   "mandat",
+   "convention"
+  ],
+  [
+   "bail",
+   "baux",
+   "location"
+  ],
+  [
+   "abandon",
+   "abandons",
+   "renonciation"
+  ],
+  [
+   "pv",
+   "proces",
+   "verbal"
+  ]
+ ],
+ "accuse": {
+  "re": "^\\s*(bien re[cç]u|je regarde|je reviens vers vous|je vous r[ée]ponds|merci,? (c['’]est )?not[ée])",
+  "f": "i"
+ },
+ "actionUtilisateur": {
+  "re": "\\b([àa] signer|signer votre|vous invite [àa] signer|signature (requise|en attente|[ée]lectronique)|[àa] payer|payer votre|r[ée]gler votre facture)\\b",
+  "f": "i"
+ },
+ "generiques": [
+  "gmail.com",
+  "googlemail.com",
+  "hotmail.com",
+  "hotmail.fr",
+  "outlook.com",
+  "outlook.fr",
+  "live.com",
+  "live.fr",
+  "yahoo.com",
+  "yahoo.fr",
+  "icloud.com",
+  "me.com",
+  "orange.fr",
+  "wanadoo.fr",
+  "free.fr",
+  "sfr.fr",
+  "laposte.net",
+  "bbox.fr",
+  "neuf.fr",
+  "gmx.fr",
+  "gmx.com",
+  "proton.me",
+  "protonmail.com"
+ ],
+ "citation": {
+  "re": "(\\n|^)\\s*(De|From|Envoyé|Sent)\\s?:|-----\\s*(Original|Message d'origine)|\\bLe .{5,80} a écrit\\s?:|\\nObjet\\s?:",
+  "f": "i"
+ },
+ "promesse": {
+  "re": "\\b(je (vous )?(l['’]|les )?envoie (demain|bient[oô]t|d[eè]s que)|je reviens vers vous|je regarde (et|ça)|je vous tiens au courant|la semaine prochaine|en cours de traitement)\\b",
+  "f": "i"
+ },
+ "pieceVide": {
+  "re": "^(image\\d*|outlook-|logo|signature)[\\w.-]*\\.(png|jpe?g|gif)$",
+  "f": "i"
+ },
+ "courrier": {
+  "re": "\\b(avis de r[ée]ception|accus[ée] de r[ée]ception|lettre recommand[ée]e|recommand[ée]e? avec)\\b",
+  "f": "i"
+ },
+ "domainesParapluie": [
+  "gouv.fr",
+  "notaires.fr",
+  "avocat.fr",
+  "leboncoin.fr",
+  "doctolib.fr"
+ ],
+ "formesSociete": [
+  "SA",
+  "SAS",
+  "SNC",
+  "SCI",
+  "SEL",
+  "EI",
+  "MME",
+  "MR",
+  "M"
+ ],
+ "dossiersRanges": [
+  "À ranger"
+ ],
+ "_docDossiersRanges": "D172 (15/12/2026, Franck : « tant que c'est dans la boîte de réception, considère que les mails là-dedans n'ont rien réglé… il faut qu'il soit dans la boîte à ranger ») : un mail reçu ne coche, ne ferme, ne crée de tâche ni de question sur une attente que s'il est rangé dans ce dossier Outlook (« À ranger », celui où il met un mail traité, DECISIONS-AGENDA C138) (nom du dossier gardé par la mémoire des mails). Mail sans dossier connu (ancienne mémoire) : compté comme avant."
 }
