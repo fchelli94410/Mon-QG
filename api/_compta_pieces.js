@@ -53,7 +53,9 @@ export function lignePiece(f, fi, v) {
   // essai en production du 08/12 : dates à comparer comme instants (formats différents entre la base et la liste), comme aRelire
   const t1 = Date.parse(String(fi.modifie || '')), t2 = Date.parse(String(f.modifie || ''));
   if (isFinite(t1) && isFinite(t2) && t1 !== t2) raisons.push('fichier changé depuis la lecture');
-  if (bienLu && f.bien && bienLu !== f.bien) raisons.push('bien lu différent du dossier');
+  // D164 (point 1) : dossier commun ou partagé par plusieurs biens = pas de bien sûr, donc pas de contradiction
+  const dossierCommun = !!f.partage || ((v && v.biens) || []).some((/** @type {any} */ b) => b.id === f.bien && b.commun);
+  if (bienLu && f.bien && bienLu !== f.bien && !dossierCommun) raisons.push('bien lu différent du dossier');
   const biens = (v && v.biens) || [], docs = (v && v.docs && bien && v.docs[bien]) || [];
   const doc = docs.find((/** @type {any} */ x) => x.id === fi.type_doc);
   // 09/12 (D44, accord de Franck du 09/12 1 h 21) : lecture sûre mais aucune case du catalogue = « hors liste » (ticket, contrat,
