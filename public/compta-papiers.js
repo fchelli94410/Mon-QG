@@ -451,10 +451,11 @@
 
     // D102 (correction 7) : année close figée : ni Scanner ni Déposer, ni chiffres « à faire » ; les nombres lus de l'année à la place
     const L0 = listes(ent, d);
-    if (L0.close || (d && d.annee_close)) {
+    const foyerClos = !!(d._photo && d._photo.type === 'foyer' && d._photo.close); // D127 (P5, P4-P6) : perso, année close = avis d'impôt lu
+    if (L0.close || (d && d.annee_close) || foyerClos) {
       const t = d.total && typeof d.total === 'object' ? d.total : {};
       const st = [[t.ok, 'papiers reçus', C.vert[1]], [t.a_verifier, 'reçus à vérifier', C.ambre[1]], [t.introuvable, 'introuvables, plus demandés', C.gris[1]]].filter(([n]) => typeof n === 'number');
-      h += `<div class="card pad" style="margin-top:12px"><span class="tagg">Année ${esc(anneeDe(d) || '')} close</span><div class="s" style="margin-top:6px">Papiers remis au cabinet : plus rien à déposer ni à trancher ici.</div></div>`;
+      h += `<div class="card pad" style="margin-top:12px"><span class="tagg">Année ${esc(anneeDe(d) || (d._photo && d._photo.an) || '')} close</span><div class="s" style="margin-top:6px">${foyerClos ? 'Déclaration déposée : plus rien à déposer ni à trancher ici.' : 'Papiers remis au cabinet : plus rien à déposer ni à trancher ici.'}</div></div>`;
       if (st.length) h += ui.stat(st);
       return h + plusDeDetails(ent, d, ui, L0);
     }
@@ -472,7 +473,7 @@
       // D119 (C2, P-1, P-2) : singulier pour 0 et 1 (« 0 papier manquant », « 1 papier peut-être en double »), comme en français
       ['manquants', L.manquants.n, L.manquants.n <= 1 ? 'papier manquant' : 'papiers manquants', 'papiers attendus pas encore reçus, relevés de banque compris', C.rouge[1], 'ajouter le papier'],
       ['doublons', L.doublons.n, L.doublons.n <= 1 ? 'papier peut-être en double' : 'papiers peut-être en double', 'deux papiers qui se ressemblent : même papier ou non ?', C.ambre[1], 'répondre oui ou non'],
-      ['depenses', L.depenses.n, L.depenses.n <= 1 ? 'dépense à justifier' : 'dépenses à justifier', 'paiements du relevé sans facture trouvée', '#1A1C21', 'déposer la facture ou dire ce que c’est'],
+      ['depenses', L.depenses.n, L.depenses.n <= 1 ? 'dépense à justifier' : 'dépenses à justifier', L.depenses.ailleurs != null ? 'dépenses perso sans papier, jugées avec la location meublée' : 'paiements du relevé sans facture trouvée', '#1A1C21', L.depenses.ailleurs != null ? 'à trancher dans la location meublée' : 'déposer la facture ou dire ce que c’est'], // D127 (P5, P1) : une seule consigne
     ];
     tuiles.sort((a, b) => (a[1] > 0 ? 0 : 1) - (b[1] > 0 ? 0 : 1)); // D103 tour 3 : ce qui demande une action d'abord, le 0 à la fin
     // D103 tour 3 (page vide sous les chiffres) : la 1re liste à traiter est ouverte d'office tant que rien n'a été choisi

@@ -44,7 +44,7 @@ export function etapesPerso({ an, cfg, e, auj }) {
     const aFournir = 'à fournir : PDF de la déclaration déposée (espace particulier impots.gouv), recopié dans les réglages (cases2042)';
     out.push(decl ? et('papiers', ETATS.fait, 'Papiers utilisés pour la déclaration déposée.', decl)
       : et('papiers', ETATS.aVerifier, 'Déclaration déposée pas recopiée.', aFournir));
-    const rev = CASES_REVENUS.filter((k) => cases[k] !== undefined);
+    const rev = CASES_REVENUS.filter((k) => cases[k] !== undefined && Number(cases[k]) !== 0); // D127 (P5, B) : une case à 0 n'est pas citée (Résultats ne la montre pas)
     out.push(decl ? et('revenus', ETATS.fait, rev.length ? `Repris dans la déclaration : cases ${rev.join(', ')}.` : 'Aucune case de revenus d’entité déclarée.', decl)
       : et('revenus', ETATS.aVerifier, 'Cases de revenus pas recopiées.', aFournir));
     const n = Object.keys(cases).length;

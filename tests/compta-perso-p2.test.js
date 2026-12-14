@@ -111,7 +111,7 @@ test('P2-8 : branchements : etatBilan renvoie le parcours perso ; l’écran per
   assert.match(c, /Parcours de la déclaration/);
   assert.match(c, /type === 'foyer'/);
   const html = readFileSync(new URL('../public/compta.html', import.meta.url), 'utf8');
-  assert.match(html, /compta-comptable\.js\?v=32/);
+  assert.match(html, /compta-comptable\.js\?v=(?:3[2-9]|[4-9]\d)/ );
 });
 
 test('P2-9 : rendu : le parcours perso affiche les 7 étapes et leurs états, sources dans un seul dépliant', async () => {

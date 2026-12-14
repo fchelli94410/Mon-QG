@@ -344,13 +344,18 @@
     const an = p.an || d.annee || '';
     if (!R) return `<div class="card pad"><div class="t">Mes revenus ${e(an)}</div><div class="s">à vérifier : ${p.impotErreur ? e(p.impotErreur) : 'revenus non reçus'}</div></div>`;
     const tag = R.statut === 'estime' ? '<span class="tagg" style="margin-left:8px;font-size:12px;color:#4B5563;background:#F3F4F6">provisoire</span>' : '';
-    const sous = R.statut === 'lu' ? 'lus sur la déclaration déposée' : R.statut === 'estime' ? 'estimation de l’année en cours' : 'à vérifier';
-    let h = ui.H(`Mes revenus ${e(an)}`, '') + '<div class="card">';
-    h += `<div class="pad"><div class="s">${sous}${tag}</div></div>`;
-    if (R.lignes && R.lignes.length) h += R.lignes.map((x) => `<div class="mt" style="padding:8px 16px"><div class="s" style="color:#374151">${e(x.libelle)}</div><div class="amt">${x.montant < 0 ? '−' : ''}${eu(Math.abs(x.montant))}</div></div>`).join('');
+    const I0 = R.impot || p.impot;
+    const sous = R.statut === 'lu' ? (I0 && I0.statut === 'lu' ? 'lus sur la déclaration déposée et l’avis d’impôt' : 'lus sur la déclaration déposée') : R.statut === 'estime' ? 'estimation de l’année en cours' : 'à vérifier';
+    // D127 (P5, R1) : cartes du haut comme Chelsy : la même carte d'impôt que l'Accueil (D72 : un seul chemin, rien recalculé)
+    let h = p.impot && racine.ComptaVues.carteImpot ? racine.ComptaVues.carteImpot(ui, p) : '';
+    h += ui.H(`Mes revenus ${e(an)}`, sous) + '<div class="card">';
+    if (tag) h += `<div class="pad"><div class="s">${tag}</div></div>`;
+    // D127 (P5, R2) : libellé court ; la précision entre parenthèses (« case 1GB »…) passe en petit gris dessous
+    const court = (l) => { const m = /^(.*\S)\s*\(([^()]*)\)\s*$/.exec(String(l || '')); return m ? `<div style="color:#374151">${e(m[1])}</div><div class="s" style="font-size:12px">${e(m[2])}</div>` : `<div style="color:#374151">${e(l)}</div>`; };
+    if (R.lignes && R.lignes.length) h += R.lignes.map((x) => `<div class="mt" style="padding:8px 16px"><div class="s">${court(x.libelle)}</div><div class="amt">${x.montant < 0 ? '−' : ''}${eu(Math.abs(x.montant))}</div></div>`).join('');
     h += `<div class="mt" style="padding:10px 16px;border-top:1px solid #E5E7EB"><div class="t">Revenu imposable${R.statut === 'estime' ? ' estimé' : ''}</div><div class="amt" style="font-weight:700">${typeof R.revenuImposable === 'number' ? eu(R.revenuImposable) : '— (à vérifier)'}</div></div>`;
     const I = R.impot || p.impot;
-    if (I) h += `<div class="mt" style="padding:10px 16px"><div class="t">Impôt sur le revenu${I.statut === 'estime' ? ' estimé' : ''}</div><div class="amt" style="font-weight:700">${typeof I.montant === 'number' ? eu(I.montant) : '— (à vérifier)'}</div></div>`;
+    if (I) h += `<div class="mt" style="padding:10px 16px"><div class="t">Impôt sur le revenu${I.statut === 'estime' ? ' estimé' : I.statut === 'lu' ? ' (avis)' : ''}</div><div class="amt" style="font-weight:700">${typeof I.montant === 'number' ? eu(I.montant) : '— (à vérifier)'}</div></div>`;
     h += `${R.aVerifier && R.aVerifier.length ? `<div class="pad">${ui.aCompleter(R.aVerifier)}</div>` : ''}</div>`;
     if (R.precedente) {
       const P = R.precedente;
@@ -358,7 +363,7 @@
         + `<div class="mt" style="padding:8px 16px"><div class="s">Revenu imposable ${e(P.an)}</div><div class="amt">${eu(P.revenuImposable)}</div></div>`
         + `<div class="mt" style="padding:8px 16px"><div class="s">Impôt sur le revenu ${e(P.an)} (avis)</div><div class="amt">${eu(P.impot)}</div></div></div>`;
     }
-    if (R.source) h += `<details class="cf-det"><summary class="s">▸ Sources</summary><div class="s">${e(R.source)}</div>${I && I.source ? `<div class="s">${e(I.source)}</div>` : ''}</details>`;
+    if (R.source) h += `<details class="cf-det"><summary class="s">Sources</summary><div class="s">${e(R.source)}</div>${I && I.source ? `<div class="s">${e(I.source)}</div>` : ''}</details>`;
     return h;
   }
 
