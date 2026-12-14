@@ -243,6 +243,29 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
       verifier(monde.journal.slice(n0).some((a) => a.action === 'desarchiver' && a.id === 't1'), `${L} C131 : « Annuler » remet la tâche`);
       await recharge();
     }
+    // C133 (« pas aussi fluide que dans Trello ») : 4 preuves. Doigt qui tremble = carte quand même soulevée ; le jour voisin dépasse ;
+    // les autres cartes glissent (animation) ; près du bord, les jours défilent en continu (pas de saut). Lâchée sur les onglets : rien.
+    {
+      await recharge(); await enHaut(); const n0 = monde.journal.length, d1 = await centre('.jt-jour:first-child .jt-carte[data-id="t6"]');
+      const voisin = await pg.evaluate(() => { const r = document.querySelectorAll('.jt-jour')[1].getBoundingClientRect(); return innerWidth - r.left; });
+      await toucher('touchStart', [d1]); await pg.waitForTimeout(120); await toucher('touchMove', [[d1[0] + 7, d1[1] + 6]]); await pg.waitForTimeout(330);
+      const leve = await pg.locator('.jt-fantome').count();
+      const b0 = await boite('.jt-jour:first-child .jt-liste > .jt-carte[data-id]:nth-child(3)'); // vers le bas : les cartes du dessus remontent
+      await toucher('touchMove', [[d1[0], b0.y + b0.height - 4]]); await pg.waitForTimeout(40);
+      const anime = await pg.evaluate(() => [...document.querySelectorAll('.jt-jour:first-child .jt-carte')].some((c) => /transform/.test(c.style.transition)));
+      const pp = () => pg.evaluate(() => document.querySelector('#jt-jours').scrollLeft);
+      const x0 = await pp(); await toucher('touchMove', [[vue.width - 6, d1[1]]]);
+      const pas = []; for (let k = 0; k < 5; k++) { await pg.waitForTimeout(120); pas.push(await pp()); }
+      const montee = pas.every((v, k) => v >= (k ? pas[k - 1] : x0)) && pas[4] > x0 + 20, sauts = pas.map((v, k) => v - (k ? pas[k - 1] : x0));
+      const ong = await pg.locator('#onglets').boundingBox();
+      await toucher('touchCancel', []); await pg.waitForTimeout(900);
+      verifier(leve === 1, `${L} C133 : doigt qui tremble de 9 px pendant l'appui = carte soulevée quand même`);
+      verifier(voisin >= 16, `${L} C133 : le jour d'après dépasse de ${Math.round(voisin)} px (on voit où va la carte)`);
+      verifier(anime, `${L} C133 : les autres cartes glissent pour faire la place (animation), elles ne sautent pas`);
+      verifier(montee && Math.max(...sauts) < 200, `${L} C133 : au bord, les jours défilent en continu, sans saut (${sauts.map(Math.round).join(', ')} px)`);
+      verifier(monde.journal.length === n0 && !(await pg.locator('.jt-fantome, .jt-carte.trou').count()), `${L} C133 : lâchée sur les onglets après défilement = rien d'écrit`);
+      await recharge();
+    }
     // relecture C124 (M1) : colonne plus longue que le panneau = fondu et « ↓ N autres » ; à 200 %, au moins 2 cartes entières visibles
     {
       const m = await pg.evaluate(() => { const l = document.querySelector('.jt-jour.auj .jt-liste'); l.scrollTop = 0; l.dispatchEvent(new Event('scroll')); const r = l.getBoundingClientRect(), c = [...l.children].filter((x) => x.offsetParent); const cachees = c.filter((x) => x.getBoundingClientRect().bottom > r.bottom + 2).length, entieres = c.filter((x) => { const b = x.getBoundingClientRect(); return b.top >= r.top - 1 && b.bottom <= r.bottom + 1; }).length; const e = l.nextElementSibling; return { cachees, entieres, texte: e.hidden ? '' : e.textContent, suite: l.classList.contains('suite') }; });

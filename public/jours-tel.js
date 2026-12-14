@@ -22,7 +22,7 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
 const dateTexte = (j) => { const d = new Date(j + 'T12:00:00Z'); return `${JOURS[d.getUTCDay()]} ${d.getUTCDate()} ${MOIS[d.getUTCMonth()]}`; };
 const jourCourt = (j) => { const d = new Date(j + 'T12:00:00Z'); return `${JOURS[d.getUTCDay()]} ${d.getUTCDate()}`; }; // « vendredi 17 », comme Trello
 export const CLE_JOURS = 'qg_tel_huit'; // la dernière vue lue, pour l'ouverture hors ligne (3 jours au plus)
-export const TENIR_MS = 300, BORD_MS = 500, BORD_PX = 40;
+export const TENIR_MS = 300, BORD_PX = 48; // C133 : plus d'attente au bord, les jours défilent en continu
 
 /** « Aujourd’hui », « Demain », « Mercredi 16 » (retour de la fiche) et la petite ligne (date, ou « dans 3 jours »). */
 export function nomsJour(j, i) {
@@ -318,7 +318,7 @@ function brancher(racine) {
 
 
 // C124 : glisser-déposer comme Trello, au doigt. Appui long (TENIR_MS) sans bouger : la carte se soulève (un double la suit, sa place
-// reste en creux) ; elle se pose où l'on lâche, plus haut ou plus bas dans le jour. Tenue BORD_MS au bord gauche ou droit : le jour
+// reste en creux) ; elle se pose où l'on lâche, plus haut ou plus bas dans le jour. Près du bord gauche ou droit (C133 : en continu, de plus en plus vite) : le jour
 // d'avant ou d'après s'affiche et le creux passe dans ce jour (on peut continuer de jour en jour). En lâchant : action « glisser »
 // du cœur avec le jour et l'ordre affiché (TAC12), puis « Annuler » 4 s. Bouger avant l'appui long = défiler (rien ne part).
 // Relecture C124 (G1) : la fin du geste s'écoute sur tout le document (lâchée sur les onglets, le toucher n'atteint pas la page) et
@@ -348,27 +348,54 @@ async function archiverGlissee(li) {
   o.toast('Archivée (rien n’est supprimé)', async () => { await o.action({ action: 'desarchiver', id }, 'Remise'); recharger(); });
   recharger();
 }
+/** C133 : décalage vertical d'une carte en cours d'animation (pour viser sa vraie place). */
+function decale(x) { const t = x.style.transform; const m = t && /translateY\((-?[\d.]+)px\)/.exec(t); return m ? Number(m[1]) : 0; }
+/** C133 : technique « FLIP » : chaque carte part de son ancienne place et glisse en 150 ms vers la nouvelle (rien si l'appareil
+ *  demande moins d'animations). */
+function glisserDoux(liste, haut0) {
+  if (doucement() === 'auto') return;
+  for (const x of liste.children) {
+    const h = haut0.get(x); if (h === undefined || x.classList.contains('trou')) continue;
+    const d = h - x.getBoundingClientRect().top + decale(x); if (Math.abs(d) < 1) continue;
+    x.style.transition = 'none'; x.style.transform = `translateY(${d}px)`;
+    void x.offsetHeight; x.style.transition = 'transform 150ms ease-out'; x.style.transform = 'translateY(0px)';
+  }
+}
 function brancherGlisser(racine) {
   let g = null;
   const p = () => $('#jt-jours');
   const poser = (y) => { // le creux suit le doigt dans la liste du jour affiché
     const liste = g.liste, autres = [...liste.children].filter((x) => x !== g.li);
-    const avant = autres.find((x) => { const r = x.getBoundingClientRect(); return y < r.top + r.height / 2; });
-    if (avant) { if (g.li.nextElementSibling !== avant) liste.insertBefore(g.li, avant); } else if (liste.lastElementChild !== g.li) liste.appendChild(g.li);
+    const avant = autres.find((x) => { const r = x.getBoundingClientRect(); return y < r.top - decale(x) + r.height / 2; }); // place sans l'animation en cours
+    if (avant ? g.li.nextElementSibling === avant : liste.lastElementChild === g.li) return;
+    const haut0 = new Map([...liste.children].map((x) => [x, x.getBoundingClientRect().top - decale(x)]));
+    if (avant) liste.insertBefore(g.li, avant); else liste.appendChild(g.li);
+    glisserDoux(liste, haut0); // C133 : les autres cartes glissent pour faire la place, comme dans Trello
   };
   const defiler = () => { // F2 : minuterie, la colonne défile seule près de ses bords
     if (!g || !g.tenue) return;
+    { // C133 : près du bord gauche ou droit, les jours défilent en continu, de plus en plus vite (Trello), au lieu d'un saut après 0,5 s
+      const pp = p(), z = BORD_PX, prox = g.x < z ? -(z - g.x) / z : g.x > innerWidth - z ? (g.x - (innerWidth - z)) / z : 0;
+      if (prox && pp) {
+        g.bordDepuis = g.bordDepuis || performance.now();
+        const v = Math.sign(prox) * (2 + 7 * Math.abs(prox)) * Math.min(1, (performance.now() - g.bordDepuis) / 700);
+        g.vx = (g.vx || 0) + v; const pas = Math.trunc(g.vx); g.vx -= pas; if (pas) pp.scrollLeft += pas;
+        changerSous();
+      } else { g.bordDepuis = 0; g.vx = 0; }
+      racine.classList.toggle('bord-g', prox < 0); racine.classList.toggle('bord-d', prox > 0);
+    }
     const r = g.liste.getBoundingClientRect(), v = g.y > r.bottom - 48 && g.y < r.bottom + 60 ? 9 : g.y < r.top + 48 && g.y > r.top - 60 ? -9 : 0;
     if (v) { const avant = g.liste.scrollTop; g.liste.scrollTop += v; if (g.liste.scrollTop !== avant) poser(g.y); }
     g.raf = requestAnimationFrame(defiler);
   };
   const finir = (remettre = false) => {
     if (!g) return null;
-    clearTimeout(g.t); clearTimeout(g.bord); cancelAnimationFrame(g.raf);
+    clearTimeout(g.t); cancelAnimationFrame(g.raf);
+    racine.querySelectorAll('.jt-carte[style]').forEach((c) => { c.style.transition = ''; c.style.transform = ''; }); // C133
     if (g.fantome) g.fantome.remove();
     if (remettre && g.tenue) { // la carte revient où elle était
       g.origine.insertBefore(g.li, g.suivant && g.suivant.parentElement === g.origine ? g.suivant : null);
-      if (g.i !== g.i0) allerA(g.i0);
+      allerA(g.i0); // C133 : les jours ont pu défiler un peu, on revient bien calé
     }
     g.li.classList.remove('trou'); racine.classList.remove('glisse', 'glisse-tache', 'sur-poubelle', 'bord-g', 'bord-d');
     const x = g; g = null; finGeste = null; bougerGeste = null;
@@ -388,27 +415,20 @@ function brancherGlisser(racine) {
     if (navigator.vibrate) navigator.vibrate(10);
     g.raf = requestAnimationFrame(defiler);
   };
-  const changerDeJour = (sens) => {
+  const changerSous = () => { // C133 : la carte passe dans le jour qui est sous le doigt (y compris le bord du jour voisin qui dépasse)
     if (!g || !g.tenue) return;
-    const l = panneaux(p()), i = g.i + sens;
-    if (!l[i]) return;
-    g.i = allerA(i); g.liste = l[i].querySelector('.jt-liste');
-    poser(g.y);
-    g.bord = setTimeout(() => changerDeJour(sens), BORD_MS + 700); // toujours au bord : encore un jour
+    const l = panneaux(p()), k = l.findIndex((x) => { const r = x.getBoundingClientRect(); return g.x >= r.left && g.x <= r.right; });
+    if (k < 0 || k === g.i) return;
+    g.i = k; g.liste = l[k].querySelector('.jt-liste'); poser(g.y);
   };
   const bouger = (e) => {
     if (!g) return;
-    if (!g.tenue) { if (Math.abs(e.clientX - g.x0) > 8 || Math.abs(e.clientY - g.y0) > 8) finir(); return; }
+    if (!g.tenue) { if (Math.abs(e.clientX - g.x0) > 12 || Math.abs(e.clientY - g.y0) > 12) finir(); return; } // C133 : un doigt qui tremble un peu garde la carte
     g.x = e.clientX; g.y = e.clientY;
-    g.fantome.style.left = `${e.clientX - g.dx}px`; g.fantome.style.top = `${e.clientY - g.dy}px`;
+    g.fantome.style.transform = `translate3d(${e.clientX - g.x0}px, ${e.clientY - g.y0}px, 0) rotate(2.5deg)`; // C133 : suit le doigt sans recalcul de la page
+    changerSous();
     const poub = surPoubelle(e.clientX, e.clientY); racine.classList.toggle('sur-poubelle', poub); // C131
     if (!poub) poser(e.clientY);
-    const sens = e.clientX < BORD_PX ? -1 : e.clientX > innerWidth - BORD_PX ? 1 : 0;
-    if (sens !== (g.sens || 0)) {
-      clearTimeout(g.bord); g.sens = sens;
-      racine.classList.toggle('bord-g', sens < 0); racine.classList.toggle('bord-d', sens > 0);
-      if (sens) g.bord = setTimeout(() => changerDeJour(sens), BORD_MS);
-    }
   };
   const lacher = async (type) => {
     if (!g) return;
@@ -419,6 +439,7 @@ function brancherGlisser(racine) {
     const x = finir(); if (!x) return;
     racine.dataset.vientDeGlisser = '1'; setTimeout(() => { delete racine.dataset.vientDeGlisser; }, 300);
     const s = x.li.closest('.jt-jour'), jour = s.dataset.date, li = x.li, id = li.dataset.id;
+    allerA(Number(s.dataset.i)); // C133 : le jour où la carte est posée se cale au centre
     const ids = [...s.querySelectorAll('.jt-liste > .jt-carte[data-id]')].map((y) => y.dataset.id); // sans les rendez-vous (TAC12)
     if (jour === x.jour && [...li.parentElement.children].map((y) => y.dataset.id || '').join(',') === x.avant) return;
     li.dataset.jour = jour; majNombres(s); majNombres(racine.querySelector(`.jt-jour[data-date="${x.jour}"]`));
