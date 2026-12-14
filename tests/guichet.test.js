@@ -489,5 +489,8 @@ test('D166 : « c\'est quoi ? » d\'un fichier jamais fermée par ressemblance, 
     assert.ok(!s.nouvelle, 'réponse retenue : pas redemandée');
     assert.equal(base.tables.qg_questions.find((x) => x.id === p.question.id).reponse, 'Non');
     assert.ok(!(await c.poserQuestion({ ...d, cle: 'boite:chelsy:g1:abc:compta:2' })).nouvelle, 'même question, autre clé : pas redemandée');
+    // relecture D166 : même texte, AUTRE fichier (nom coupé identique) : posée quand même
+    const autre = await c.poserQuestion({ ...d, cle: 'boite:chelsy:g1:def:compta', action: { ...d.action, fichiers: ['f2'] } });
+    assert.ok(autre.nouvelle, 'autre fichier au même nom coupé : sa propre question');
   } finally { brancherGuichet(null); }
 });

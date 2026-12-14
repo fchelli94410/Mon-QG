@@ -286,8 +286,10 @@ export function guichet(k) {
     if (AGENDA.has(type)) return null;
     // D166 : fichier de la boîte : seule la même question déjà répondue par Franck (pas « Traité ») l'évite, jamais le journal
     if (SANS_RESSEMBLANCE.has(type)) {
-      const t = themeDe(q), toutes = questions || await base.lire('qg_questions', { statut: 'repondue' });
-      const deja = toutes.find((x) => x.id !== q.id && x.statut === 'repondue' && x.reponse !== PAS_CLAIRE && x.reponse !== 'Traité' && themeDe(x) === t);
+      // même fichier(s), même société, même proposition : jamais le texte seul (deux noms coupés à 60 signes se ressemblent)
+      const sig = (x) => { const a = x.action || {}; return JSON.stringify([a.type, a.societe || null, a.groupe || null, a.doc || null, [...(a.fichiers || [])].sort(), themeDe(x)]); };
+      const t = sig(q), toutes = questions || await base.lire('qg_questions', { statut: 'repondue' });
+      const deja = toutes.find((x) => x.id !== q.id && x.statut === 'repondue' && x.reponse !== PAS_CLAIRE && x.reponse !== 'Traité' && sig(x) === t);
       return deja ? { raison: 'même question déjà répondue', preuve: `${court(deja.texte, 60)} → ${deja.reponse}` } : null;
     }
     // « Ton mail à X règle-t-il cette tâche ? » sans aucun mot commun (objet, personne) : rapprochement absurde, jamais posé
