@@ -23,6 +23,7 @@ export function pagePlus(d) {
     + `<nav class="carte acces" aria-label="Mes listes">${avec.map((a) => ligne(a, t[a[2]])).join('')}</nav>${rien}`
     + '<div class="section petite"><h2>Ailleurs</h2></div><nav class="carte acces" aria-label="Ailleurs">'
     + `<button class="a-ligne" data-vue="faire">${pastille('liste')}<span class="nom">Tout voir</span>${ic('chevD', 'chev')}</button>`
+    + `<a class="a-ligne lien-bas" href="/notifications.html">${pastille('alerte')}<span class="nom">Recevoir les alertes sur ce téléphone</span>${ic('chevD', 'chev')}</a>` // V4 point 34 : seul accès depuis l'appli installée (pas de barre d'adresse)
     + `<a class="a-ligne lien-bas" href="/siri.html">${pastille('onde')}<span class="nom">Parler avec Siri</span>${ic('chevD', 'chev')}</a>` // ORA2 : venu de la feuille Ajouter (J2)
     + `<button class="a-ligne" data-vue="reglages">${REGLAGE}<span class="nom">Réglages</span>${ic('chevD', 'chev')}</button></nav>`
     + '<p class="tel-actualiser"><button class="lien-b" data-actualiser-bas>Actualiser</button></p><div class="annonce" role="status" aria-live="polite"></div></div>';
