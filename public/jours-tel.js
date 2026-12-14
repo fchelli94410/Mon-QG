@@ -9,7 +9,7 @@
 // bord gauche ou droit = le jour d'avant ou d'après s'affiche et elle s'y pose où l'on lâche. Écritures : actions du cœur (faite,
 // annuler, relance_reponse, glisser { id, jour, ids }), puis Notion par api/_cascade.js côté serveur.
 // Rendu pur (tests sans navigateur) : pageJours, pageJour, carteTel, sousLigneTel.
-import { esc, ic, QUESTIONS_A_FRANCK, alertesDe, luLeTexte, etatErreur, jourAppareil } from './accueil.js?v=16';
+import { esc, ic, QUESTIONS_A_L_ECRAN, alertesDe, luLeTexte, etatErreur, jourAppareil } from './accueil.js?v=16';
 import { ouvrirFiche } from './fiche.js?v=8';
 import { ouvrirAjouter } from './ajouter.js?v=6';
 import { ouvrirQuestion } from './question.js?v=5';
@@ -96,7 +96,7 @@ export function ajusterCoach(p) {
 /** Un panneau (un jour). */
 /** C128 : la question du jour et « À savoir » en petits boutons sous les cartes (la question s'ouvre en page, avec Oui / Non). */
 function infosDuJour(d, i, alertes) {
-  const q = i === 0 && QUESTIONS_A_FRANCK ? (d.questions || [])[0] : null, nq = q ? Math.max(1, Number(d.questions_en_attente) || (d.questions || []).length) : 0;
+  const q = i === 0 && QUESTIONS_A_L_ECRAN ? (d.questions || [])[0] : null, nq = q ? Math.max(1, Number(d.questions_en_attente) || (d.questions || []).length) : 0;
   const b = (q ? `<button class="jt-info" data-ouvrir-q data-q="${esc(q.id)}">${ic('alerte')}<span>${nq} ${nq > 1 ? 'questions' : 'question'}</span></button>` : '')
     + (alertes.length ? `<button class="jt-info" data-alertes>${ic('alerte')}<span>À savoir (${alertes.length})</span></button>` : '');
   return b ? `<div class="jt-infos">${b}</div>` : '';
@@ -112,7 +112,7 @@ export function pageJour(d, j, i) {
     + `<button class="jt-menu-b" data-menu aria-label="Plus d’options pour ce jour" aria-expanded="false" aria-haspopup="menu">${ic('points')}</button><div class="jt-menu" role="menu" hidden>${menu}</div></header>`
     + `<p class="jt-sous">${esc(ligneSous(j, i))}</p>`
     + `<ul class="jt-liste" aria-label="${esc(`Cartes de ${n.long}`)}">${cartes.map((c) => carteTel(c, j.date)).join('')}</ul><button class="jt-encore" data-encore hidden></button>`
-    + infosDuJour(d, i, alertes) // C128 (Franck, 14/12 : « on comprend rien ») : les cartes d'abord ; question et À savoir en petits boutons dessous
+    + infosDuJour(d, i, alertes) // C128 (utilisateur, 14/12 : « on comprend rien ») : les cartes d'abord ; question et À savoir en petits boutons dessous
     + (cartes.some((c) => !c.faite) ? '' : '<p class="jt-vide">Rien de prévu ce jour-là.</p>')
     + '<button class="jt-ajout" data-ajout>+ Ajouter une carte</button>' + (i === 0 ? coachTel(cartes) : '') + '</section>'; // relecture C124 (M2) : le coach, une ligne discrète, aujourd'hui seulement
 }
@@ -163,7 +163,7 @@ const occupe = () => !!document.querySelector('.jt-carte.trou, #contenu :is(inpu
 export async function chargerJours(outils, { garderPage = true } = {}) {
   o = outils;
   const n = ++lectures;
-  // C127 (14/12, Franck : « l'ouverture est assez longue 7 seconde ») : les 8 jours gardés d'aujourd'hui s'affichent tout de suite
+  // C127 (14/12, utilisateur : « l'ouverture est assez longue 7 seconde ») : les 8 jours gardés d'aujourd'hui s'affichent tout de suite
   // (bande « lu à … · mise à jour… »), la lecture du serveur les remplace ; sinon le squelette comme avant
   if (!affichee()) { const v = gardee(); if (v && v.d.aujourdhui === jourAppareil()) dessiner(v.d, v.lu); else $('#contenu').innerHTML = squeletteJours(); }
   let d;
@@ -338,7 +338,7 @@ function surPoubelle(x, y) {
   const z = document.querySelector('.a4.jt.glisse-tache .jt-poubelle'); if (!z) return false;
   const r = z.getBoundingClientRect(); return r.width > 0 && x >= r.left && x <= r.right && y >= r.top - 12 && y <= r.bottom;
 }
-/** C131 (Franck, 14/12 : « je veux le système comme Trello où j'appuie sur la carte et je la déplace vers une sorte de poubelle ») :
+/** C131 (utilisateur, 14/12 : « je veux le système comme Trello où j'appuie sur la carte et je la déplace vers une sorte de poubelle ») :
  *  même action que « Archiver cette action » de la fiche (rien n'est supprimé), Annuler 4 s. */
 async function archiverGlissee(li) {
   const id = li.dataset.id, s = li.closest('.jt-jour');

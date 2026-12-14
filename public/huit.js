@@ -7,7 +7,7 @@
 // desarchiver, ajouter avec jour, titre, description) : le cœur, puis Notion par api/_cascade.js. Gestes : public/huit-glisser.js ;
 // fiche : public/huit-fiche.js ; écrire sur place : public/huit-ecrire.js.
 // Test : tests/huit-jours.test.js (rendus sans navigateur), tests/ecrans-8jours.mjs (navigateur).
-import { QUESTIONS_A_FRANCK } from './accueil.js?v=16'; // C130
+import { QUESTIONS_A_L_ECRAN } from './accueil.js?v=16'; // C130
 import { brancherGlisser } from './huit-glisser.js?v=1';
 import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=7';
 
@@ -91,7 +91,7 @@ export function resume(d) {
   const reste = (r.prevues_jour || 0) - (r.faites_jour || 0);
   const phrase = !r.prevues_jour ? 'Aujourd’hui : rien de prévu.' : reste <= 0 ? `Aujourd’hui : tout est fait (${r.prevues_jour}).`
     : `Aujourd’hui : ${reste} chose${reste > 1 ? 's' : ''} à faire${r.retard_jour ? `, dont ${r.retard_jour} en retard` : ''}${r.faites_jour ? ` (${r.faites_jour} déjà faite${r.faites_jour > 1 ? 's' : ''})` : ''}.`;
-  const q = QUESTIONS_A_FRANCK && d.question ? `<button class="h8-question" data-aller="question">${esc(d.question.texte || d.question.titre || 'Une question t’attend')}</button>` : '';
+  const q = QUESTIONS_A_L_ECRAN && d.question ? `<button class="h8-question" data-aller="question">${esc(d.question.texte || d.question.titre || 'Une question t’attend')}</button>` : '';
   const manque = (d.manque || []).map((m) => `<p class="h8-manque">${esc(m.texte || m)}</p>`).join('');
   return `<div class="h8-page h8-resume"><header class="h8-haut"><h1>Résumé</h1><p>${esc(maj(d.date))}${r.prevues_jour ? ` · ${r.faites_jour} sur ${r.prevues_jour} fait${r.faites_jour > 1 ? 's' : ''} aujourd’hui` : ''}</p></header>${manque}${q}`
     + `<div class="h8-jour${r.retard_jour ? ' retard' : ''}"><p>${esc(phrase)}</p>${reste > 0 ? '<button class="h8-commencer" data-commencer>Commencer</button>' : ''}</div>`

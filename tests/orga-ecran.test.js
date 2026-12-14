@@ -42,7 +42,7 @@ test('ECR1 : l’accueil montre toutes les tâches du jour, dans l’ordre TAC8 
   assert.deepEqual(ids, [...v.lignes.filter(retard), ...v.lignes.filter((l) => !retard(l))].map((l) => l.id), 'toute la liste, ordre du serveur dans chaque groupe');
   assert.deepEqual(ids.filter((id) => !v.lignes.find((l) => l.id === id && retard(l))).slice(0, 2), ['t3', 'e1'], 'à la main, puis l’échéance du jour gardée en tête (GAR2)');
   assert.ok(html.indexOf('class="journee') < html.indexOf('afaire-liste'), 'la carte de la journée, puis les tâches');
-  assert.ok(html.indexOf('afaire-liste') < html.indexOf('data-q="q1"'), 'la question après les tâches');
+  assert.ok(html.includes('afaire-liste') && !html.includes('data-q="q1"'), 'C130 : plus de question à l’écran');
 });
 
 test('ECR2 : l’accueil défile (maquette v4) : en-tête, carte de la journée, rendez-vous, « À faire », « Faites », question, accès, +', () => {
@@ -77,13 +77,13 @@ test('ECR17, DON1, MES4 : alertes derrière « À savoir (n) », qui finit par l
   assert.match(accueil(v, { maintenant: MATIN }), /data-alertes>.*À savoir \(2\)/);
   assert.match(accueil(pleine({ alertes_robots: [{ texte: 'Robot en panne' }], manque: [{ source: 'mails' }] })), /À savoir \(2\)/, 'les deux comptées');
   const fenetre = aSavoir(v);
-  assert.match(fenetre, /Agenda pas lu[\s\S]*Robot des mails arrêté[\s\S]*data-q="q1"[\s\S]*data-choix="Oui"/, 'la question est dans la fenêtre, à un appui');
+  assert.match(fenetre, /Agenda pas lu[\s\S]*Robot des mails arrêté/); assert.doesNotMatch(fenetre, /data-q="q1"/, 'C130 : plus de question dans « À savoir »');
   assert.match(fenetre, /outlook-co">Reconnecter Outlook/, 'agenda pas lu (D4) : « Reconnecter Outlook » proposé');
   assert.doesNotMatch(aSavoir(pleine({ alertes_robots: ['Robot arrêté'] })), /Reconnecter Outlook/);
   // la question et le rendez-vous à venir restent toujours sur l'accueil, même avec des alertes
   const html = accueil(v, { maintenant: new Date('2026-12-08T13:20:00Z') });
   assert.match(html, /data-vue="rdv" aria-label="Prochain rendez-vous : Rendez-vous inventé, à 15:00, dans 40 min"/, 'heure de Paris');
-  assert.match(html, /data-q="q1"[\s\S]*data-choix="Non"/);
+  assert.doesNotMatch(html, /data-q="q1"/, 'C130 : plus de question à l’écran');
 });
 
 test('ORA2 : le lien « Parler avec Siri » reste, dans « Tout voir »', () => {
