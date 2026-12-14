@@ -273,11 +273,14 @@ test('C121 (M2, F1, M4) : repère gardé si la remise échoue, ligne changée ja
   assert.match(d.message, /attends de nouveau/);
   assert.equal((await un(base, 'qg_relances', R.r)).statut, 'ouverte');
   assert.deepEqual(base.kv.get('dominos:' + R.t).relances, [], 'repère de la tâche consommé');
-  // F3 : tâche sans mot d'attente cochée = aucune lecture des attentes
+  // Relecture 2 (M-a) : sans mot d'attente, la règle « même texte » de lies() joue toujours (« Fait, j'attends ») ;
+  // une tâche sans rapport ne ferme rien
   const t = await base.inserer('qg_taches', { cle: 'c-f3', titre: 'Acheter du pain', statut: 'ouverte', date: auj });
-  const lire = base.lire; let lectures = 0;
-  base.lire = async (table, f) => { if (table === 'qg_relances') lectures++; return lire.call(base, table, f); };
   await k.terminerTache(t.id);
-  base.lire = lire;
-  assert.equal(lectures, 0);
+  const memeTexte = await base.inserer('qg_relances', { cle: 'r-mt', objet: 'Envoyer le dossier complet à la banque', contact: '', statut: 'ouverte', prochaine: auj });
+  const t2 = await base.inserer('qg_taches', { cle: 'c-mt', titre: 'Envoyer le dossier complet à la banque', statut: 'ouverte', date: auj });
+  await k.terminerTache(t2.id);
+  assert.equal((await un(base, 'qg_relances', memeTexte.id)).statut, 'fermee', 'même texte : fermée comme dans public/dominos.js');
+  await k.rouvrirTache(t2.id);
+  assert.equal((await un(base, 'qg_relances', memeTexte.id)).statut, 'ouverte', 'Remis : rouverte');
 });

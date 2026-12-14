@@ -112,7 +112,7 @@ export async function apresTache(k, avant, apres) {
       await ecrireRepere(k.base, apres.id, { relances: reste, le: k.aujourdhui() });
       return effets.filter((e) => remis.includes(e.id));
     }
-    if (!deplace && !(ferme && VERBE.test(sansAcc(apres.titre)))) return []; // F3 : aucune lecture quand rien ne peut jouer
+    if (!deplace && !ferme) return []; // aucune lecture quand rien ne peut jouer (relecture 2 : la règle « même texte » de lies() joue aussi sans mot d’attente, ex. « Fait, j’attends »)
     const relances = (await k.base.lire('qg_relances', { statut: 'ouverte' })).filter(attente).map((r) => versRelance(r));
     const faits = await appliquer(k, effetsItem(A, B, { items: [], relances, aujourdhui: k.aujourdhui() }), apres);
     const closes = faits.filter((e) => e.k === 'relance' && e.set.statut === 'Clos').map((e) => ({ id: e.id, v: e.v }));
