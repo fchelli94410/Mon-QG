@@ -36,7 +36,7 @@ function lignesTVA(e, periodicite, h, partie = 'tout') {
   else if (periodicite === 'trimestrielle') l = [[1, `4e trimestre ${an - 1}`], [4, '1er trimestre'], [7, '2e trimestre'], [10, '3e trimestre']].map(([m, t], i) => ({ ...base, avant: !i, id: `${p}-t${m}-${an}`, quoi: `TVA de ${e.societe} : CA3 du ${t}`, date: h.jourOuvre(ISO_MOIS(an, Number(m), 15)) }));
   else if (periodicite === 'annuelle') l = [
     { ...base, avant: true, id: `${p}-ca12-${an}`, quoi: `TVA de ${e.societe} : CA12 de ${an - 1} (régime simplifié)`, date: h.dateLiasse(an) },
-    { ...base, avant: false, id: `${p}-acompte07-${an}`, quoi: `TVA de ${e.societe} : acompte de juillet (55 % de la TVA de la dernière CA12)`, date: h.jourOuvre(ISO_MOIS(an, 7, 15)) },
+    { ...base, avant: false, id: `${p}-acompte07-${an}`, quoi: `TVA de ${e.societe} : acompte de juillet (55 % de la TVA due l’année d’avant)`, date: h.jourOuvre(ISO_MOIS(an, 7, 15)) },
     { ...base, avant: false, id: `${p}-acompte12-${an}`, quoi: `TVA de ${e.societe} : acompte de décembre (40 %)`, date: h.jourOuvre(ISO_MOIS(an, 12, 15)) }];
   else return null;
   return l.filter((x) => partie === 'tout' || x.avant === (partie === 'avant')).map(({ avant, ...x }) => x);
@@ -60,7 +60,7 @@ export function developper(e, { aujourdhui, societes = SOCIETES, dateLiasse, jou
     const N = Number(e.annee), h = { dateLiasse, jourOuvre };
     const per = cfg.tva ? periodiciteTVA(cfg.tva, N) : { valeur: null, source: null };
     const avant = cfg.tva ? periodiciteTVA(cfg.tva, N - 1) : { valeur: null, source: null };
-    const limite = `${e.annee}-01-01`; // la 1re CA3 de l'année peut tomber dès le 15/01 : il faut la périodicité avant
+    const limite = `${e.annee}-01-01`; // les CA3 de l'année N commencent au 15/02 (mensuelle) ou au 15/04 : alerte dès le 01/01 (la déclaration du 15/01 suit N-1, D113)
     const alerte = { id: `${e.id}-periodicite`, quoi: `Périodicité de TVA ${e.annee} de ${e.societe} à recopier depuis l'espace professionnel (mensuelle, trimestrielle ou annuelle)`, qui: e.qui, bloquante: aujourdhui >= limite, source: e.source || null };
     const ferme = (/** @type {any[]} */ l, /** @type {any} */ p, /** @type {number} */ an) => l.map((x) => ({ ...x, sourcePeriodicite: p.source, anneePeriodicite: an }));
     // déclaration des opérations de N-1 : régime de N-1 s'il est lu ; sinon montrée sur le régime de N, « à confirmer », avec une alerte
