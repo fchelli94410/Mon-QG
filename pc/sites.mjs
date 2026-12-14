@@ -124,7 +124,7 @@ export function boutonPermis(texte, banque) {
 // Ce que montre la page APRÈS l'envoi du formulaire : code (SMS, double authentification), captcha, ou rien de bloquant.
 // Les lignes « mot de passe oublié ? recevez un code par SMS » et « protégé par reCAPTCHA » ne comptent pas.
 const CODE = /code (de v[ée]rification|de s[ée]curit[ée]|de confirmation|à usage unique|re[çc]u|envoy[ée])|double authentification|authentification forte|v[ée]rifi(ez|er|cation de) votre identit[ée]|saisissez le code|entrez le code|par sms|envoy[ée] par sms|one-time|two-factor|2fa|verification code|(validez|confirmez) (la connexion|depuis|sur)[^.\n]{0,30}(appli|t[ée]l[ée]phone)/i;
-const CAPTCHA = /je ne suis pas un robot|i'?m not a robot|v[ée]rifi(ez|cation) que vous [êe]tes (un )?humain|are you human|checking your browser|r[ée]solvez le captcha|saisissez les caract[èe]res|complete the captcha/i;
+const CAPTCHA = /je ne suis pas un robot|make sure you'?re human|assurer que vous [êe]tes (un )?humain|i'?m not a robot|v[ée]rifi(ez|cation) que vous [êe]tes (un )?humain|are you human|checking your browser|r[ée]solvez le captcha|saisissez les caract[èe]res|complete the captcha/i;
 const SANS_IMPORTANCE = /oubli|forgot|prot[ée]g[ée] par recaptcha|protected by recaptcha|recaptcha.{0,40}(confidentialit|privacy|conditions|terms)/i;
 export function blocage(texte = '') {
   const t = String(texte).split('\n').filter((l) => !SANS_IMPORTANCE.test(l)).join('\n');
