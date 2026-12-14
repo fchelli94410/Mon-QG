@@ -61,3 +61,14 @@ test('D168 (relecture) : PayPal non lu = « à vérifier » ; relevés pas point
   const vide = texte(papiers({ id: 'lmnp' }, { annee: 2031, total: {}, manquants: [], banque: {}, rien_en_trop: { le: '2031-12-01T03:00:00Z', compte: {}, a_voir: [] } }, ui));
   assert.match(vide, /Aucune facture rangée cette année/);
 });
+
+test('D168 (prod 14/12) : liste bornée à 60, nombre vrai affiché', async () => {
+  const many = Array.from({ length: 70 }, (_, i) => ({ id: 'x' + i, nom: `f${i}.pdf`, dest: 'SOC', au: `2031-01-${String((i % 28) + 1).padStart(2, '0')}`, montant: 1, statut: 'sans paiement' }));
+  const b = bilanRienEnTrop(many, '2031-12-01T03:00:00Z');
+  assert.equal(b.par.SOC.a_voir.length, 60);
+  const r = await rienEnTropDe('soc', 2031, [{ id: 'soc', court: 'SOC' }], { etatLire: async () => b });
+  assert.equal(r.n_a_voir, 70);
+  const h = texte(papiers({ id: 'soc' }, { annee: 2031, total: {}, manquants: [], banque: {}, rien_en_trop: r }, ui));
+  assert.match(h, /Factures sans paiement trouvé 70/);
+  assert.match(h, /les 60 plus récentes sur 70/);
+});

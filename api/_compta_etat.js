@@ -31,7 +31,7 @@ export async function rienEnTropDe(s, an, ST, deps = {}) {
     if (!b || !b.le) return { absent: true };
     if (b.manque) return { le: b.le, manque: String(b.manque) };
     const p = (b.par || {})[dest] || { compte: {}, a_voir: [] };
-    return { le: b.le, compte: p.compte || {}, a_voir: p.a_voir || [], ...(Array.isArray(b.reserves) && b.reserves.length ? { reserves: b.reserves } : {}) };
+    return { le: b.le, compte: p.compte || {}, a_voir: p.a_voir || [], n_a_voir: Number.isInteger(p.n_a_voir) ? p.n_a_voir : (p.a_voir || []).length, ...(Array.isArray(b.reserves) && b.reserves.length ? { reserves: b.reserves } : {}) };
   } catch (e) { return { erreur: /** @type {Error} */ (e).message }; }
 }
 
