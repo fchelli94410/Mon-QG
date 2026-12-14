@@ -5,7 +5,8 @@
 //    compter revient au propriétaire : docs/DECISIONS.md D110) ; un compte lu moins loin que le dernier mois clos = incomplet ;
 //  - résultat comptable : année close = LU (décision d'affectation signée, config › approbation › decisionsLues), contrôlé
 //    contre le grand livre (balance de la config) ; année en cours = produits − charges des écritures tirées des relevés,
-//    toujours « provisoire, à vérifier » (coupure de fin d'année d'avant pas encore reprise : lot F4).
+//    « provisoire » une fois la coupure de fin d'année d'avant reprise au 1er janvier (lot F4, D111), « à vérifier » tant qu'un
+//    solde de coupure n'est pas repris ; écritures supposées (plus-value sur titres) jamais comptées, dites à part.
 // Rien n'est deviné : une source absente = null et une alerte, jamais 0. Comptes et familles : config/plan-comptable-societe.json.
 import { createRequire } from 'node:module';
 import { dernierMoisClos } from './_compta_cashflow.js';
@@ -35,10 +36,10 @@ export function anneesClosesSociete(cfg) {
 
 /**
  * Trésorerie nette d'une société pour l'année an, jusqu'à la fin du dernier mois clos.
- * @param {{ an: number, aujourdhui: string, tenue: any, comptes: string[], balancePrec: any[] | null, plan?: any }} p
+ * @param {{ an: number, aujourdhui: string, tenue: any, comptes: string[], balancePrec: any[] | null, plan?: any, close?: boolean }} p
  * tenue = sortie de comptaTenue (null = relevés non lus) ; comptes = comptes bancaires de la configuration (releves.comptes).
  */
-export function tresorerieSociete({ an, aujourdhui, tenue, comptes, balancePrec, plan = PLAN_SOCIETE }) {
+export function tresorerieSociete({ an, aujourdhui, tenue, comptes, balancePrec, plan = PLAN_SOCIETE, close = false }) {
   const M = dernierMoisClos(an, aujourdhui);
   const TR = plan.tresorerie || {};
   const banques = new Set(comptes || []);
@@ -47,6 +48,8 @@ export function tresorerieSociete({ an, aujourdhui, tenue, comptes, balancePrec,
   const alertes = [], sources = [];
   const vide = { an, dernierMoisClos: M, total: { entrees: null, sorties: null, reste: null, complet: false, familles: [] }, mois: Array.from({ length: M }, (_, i) => ({ mois: `${an}-${String(i + 1).padStart(2, '0')}`, entrees: null, sorties: null, reste: null, complet: false })), comptes: [], placements: { achats: null, ventes: null, net: null, lignes: [] }, internes: { net: null, lignes: [] }, lignes: [], alertes, sources, controle: null };
   if (!tenue || !Array.isArray(tenue.reelles) || !lus.length) {
+    // FAIBLE 7 (relecture F1) : année close : les relevés ne sont pas relus, rien à déposer
+    if (close) { alertes.push({ texte: `Année close : trésorerie ${an} non recalculée`, detail: `résultat ${an} lu dans la décision d’affectation signée ; les relevés d’une année close ne sont pas relus par l’appli.` }); return vide; }
     alertes.push({ texte: `Relevés ${an} pas lus : trésorerie à vérifier`, detail: tenue && tenue.erreurs && tenue.erreurs.length ? tenue.erreurs.join(' ; ') : `aucun relevé bancaire ${an} lu par l’appli (OneDrive, dossier des relevés de la société)` });
     return vide;
   }
@@ -100,7 +103,9 @@ export function tresorerieSociete({ an, aujourdhui, tenue, comptes, balancePrec,
       : { texte: `Compte ${c.compte} : relevés ${an} pas lus`, detail: 'aucun relevé lu pour ce compte : ses mouvements manquent à la trésorerie.' });
   }
   if (tenue.releves && Array.isArray(tenue.releves.aClasser) && tenue.releves.aClasser.length) alertes.push({ texte: `${tenue.releves.aClasser.length} opération(s) à classer`, detail: 'comptées dans la famille « à classer » tant qu’une règle ne les range pas (onglet Papiers).' });
-  // Contrôle au centime : toutes les lignes lues (trésorerie + virements internes + placements) = variation des soldes des relevés
+  // Contrôle au centime (MOYEN 3, relecture F1) : la somme des écritures des comptes 512 tirées des relevés (trésorerie + virements
+  // internes + placements) = soldes imprimés sur les derniers relevés − soldes de départ (balance N-1). Il prouve que les relevés sont
+  // lus en entier, sans ligne perdue ni doublée ; il ne contrôle PAS le classement des lignes (une ligne mal rangée garde le total).
   const variation = listeComptes.filter((c) => c.lu && c.solde !== null && c.depart !== null).reduce((a, c) => a + /** @type {number} */ (c.solde) - /** @type {number} */ (c.depart), 0);
   const mouvements = somme(lignes) + somme(internes) + somme(placements);
   const departLu = listeComptes.filter((c) => c.lu).every((c) => c.depart !== null);
@@ -142,20 +147,41 @@ export function resultatSociete({ an, cfg, tenue = null, estimations = [], plan 
   }
   if (!tenue || !Array.isArray(tenue.reelles) || !tenue.reelles.length) {
     aVerifier.push({ texte: `Résultat ${an} pas calculable : à vérifier`, detail: `ni décision d’affectation ${an} signée, ni écritures ${an} tirées des relevés.` });
-    return { an, lu: false, provisoire: true, resultat: null, produits: null, charges: null, familles: [], aVerifier };
+    return { an, lu: false, provisoire: true, statut: 'à vérifier', resultat: null, produits: null, charges: null, familles: [], extournes: null, points: [], aVerifier };
   }
-  const mvts = [];
-  for (const o of tenue.reelles) { const c = cts(o.montant); if (c === null) continue; mvts.push({ compte: String(o.debit), montant: c }, { compte: String(o.credit), montant: -c }); }
+  // GRAVE 1 (relecture F1, 14/12) : une écriture SUPPOSÉE par comptaTenue (champ « suppose », ou pièce « à vérifier ») n'est jamais
+  // comptée dans le résultat affiché ; elle est dite à part avec sa raison.
+  const supposee = (/** @type {any} */ o) => !!(o && (o.suppose || /à vérifier/i.test(String(o.piece || ''))));
+  const mvts = [], exclues = [];
+  for (const o of tenue.reelles) {
+    const c = cts(o.montant); if (c === null) continue;
+    if (supposee(o)) { exclues.push(o); continue; }
+    mvts.push({ compte: String(o.debit), montant: c }, { compte: String(o.credit), montant: -c });
+  }
   const produits = -mvts.filter((x) => /^7/.test(x.compte)).reduce((a, x) => a + x.montant, 0);
   const charges = mvts.filter((x) => /^6/.test(x.compte)).reduce((a, x) => a + x.montant, 0);
-  // Coupure de fin de l'année d'avant (lot F4) : comptes lus dans la balance, pas encore repris au 1er janvier
+  for (const o of exclues) {
+    const pv = /^767/.test(String(o.credit)) || /^Plus-value sur titres/.test(String(o.libelle));
+    aVerifier.push({ texte: pv ? 'Plus-value sur titres non comptée : suppose tous les titres vendus, à vérifier' : 'Écriture supposée non comptée : à vérifier',
+      detail: `${o.libelle} ${eurs(/** @type {number} */ (cts(o.montant)))} (${o.debit} / ${o.credit}) : ${o.suppose || o.piece}` });
+  }
+  // Coupure de fin de l'année d'avant (lot F4, D111) : reprise au 1er janvier par comptaTenue (écritures lues dans le grand livre) ;
+  // sans reprise rendue, chaque compte de coupure non nul de la balance an−1 reste « non repris ». Un solde non repris = « à vérifier ».
   const prec = cfg && cfg.liasse && cfg.liasse.annees && cfg.liasse.annees[String(an - 1)];
   const coupure = [...(plan.coupure || []), ...(((cfg && cfg.coupureAutres) || {}).comptes || [])];
-  const cp = prec && Array.isArray(prec.balance) ? prec.balance.filter((/** @type {any} */ x) => commence(String(x.num), coupure) && cts(x.solde)) : [];
-  if (cp.length) aVerifier.push({ texte: `Écritures de fin ${an - 1} pas encore reprises`, detail: `${cp.map((/** @type {any} */ x) => `${x.num} ${x.lib || ''} ${eurs(Math.abs(/** @type {number} */ (cts(x.solde))))}`).join(' ; ')} (balance ${an - 1} du grand livre) : à reprendre au 1er janvier ${an} avant d’arrêter le résultat.` });
+  const points = [];
+  let nonRepris, extournes = null;
+  if (tenue.coupure) {
+    nonRepris = (tenue.coupure.nonRepris || []).map((/** @type {any} */ x) => ({ num: x.compte, lib: x.lib, c: x.reste, raison: x.raison }));
+    const ops = (tenue.coupure.operations || []);
+    extournes = { effet: tenue.coupure.effetResultat, source: tenue.coupure.source, lignes: ops.map((/** @type {any} */ o) => ({ piece: o.piece, libelle: o.libelle, debit: o.debit, credit: o.credit, montant: cts(o.montant) })) };
+    for (const a of tenue.coupure.anciens || []) points.push({ texte: `Solde ancien gardé sur ${a.compte}`, detail: `${a.compte} : ${eurs(a.montant)}, ${a.libelle} : pas une écriture de fin ${an - 1}, non repris ; à apurer avec le cabinet.` });
+  } else nonRepris = prec && Array.isArray(prec.balance) ? prec.balance.filter((/** @type {any} */ x) => commence(String(x.num), coupure) && cts(x.solde)).map((/** @type {any} */ x) => ({ num: String(x.num), lib: x.lib || '', c: cts(x.solde), raison: 'pas repris' })) : [];
+  if (nonRepris.length) aVerifier.push({ texte: `Écritures de fin ${an - 1} pas toutes reprises`, detail: `${nonRepris.map((x) => `${x.num} ${x.lib || ''} ${eurs(Math.abs(/** @type {number} */ (x.c)))} (${x.raison})`).join(' ; ')} : à reprendre au 1er janvier ${an} avant d’arrêter le résultat.` });
   const est = (estimations || []).filter((x) => x && /^[67]/.test(String(x.compte)) && typeof x.montant === 'number' && x.montant);
   if (est.length) aVerifier.push({ texte: 'Estimations de l’appli non comptées', detail: `${est.map((x) => `${x.compte} ${x.lib || ''} ${eurs(Math.abs(x.montant))}`).join(' ; ')} : à passer à la clôture.` });
-  for (const p of (tenue.points || []).filter((/** @type {any} */ x) => /^Plus-value sur titres/.test(String(x.titre)))) aVerifier.push({ texte: 'Plus-value sur titres supposée : à vérifier', detail: `${p.titre} : ${p.detail}` });
   const jusquau = tenue.releves && tenue.releves.comptes ? tenue.releves.comptes.map((/** @type {any} */ c) => String(c.jusquau)).sort().slice(-1)[0] : null;
-  return { an, lu: false, provisoire: true, resultat: produits - charges, produits, charges, familles: famillesCharges(mvts, plan), jusquau, aVerifier };
+  // Statut : « provisoire » (année pas finie) une fois la coupure d'avant reprise ; « à vérifier » tant qu'un solde reste non repris
+  const statut = nonRepris.length ? 'à vérifier' : 'provisoire';
+  return { an, lu: false, provisoire: true, statut, resultat: produits - charges, produits, charges, familles: famillesCharges(mvts, plan), jusquau, extournes, points, aVerifier };
 }

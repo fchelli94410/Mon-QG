@@ -243,7 +243,7 @@ export async function photoSociete(s, an, deps = {}) {
       }
     } catch (e) { if (e && /** @type {any} */ (e).reconnect) out.photoErreur = 'OneDrive à reconnecter'; else out.photoErreur = /** @type {Error} */ (e).message; }
   }
-  out.tresorerie = TS.tresorerieSociete({ an, aujourdhui: auj, tenue, comptes, balancePrec: prec && Array.isArray(prec.balance) ? prec.balance : null });
+  out.tresorerie = TS.tresorerieSociete({ an, aujourdhui: auj, tenue, comptes, balancePrec: prec && Array.isArray(prec.balance) ? prec.balance : null, close });
   out.resultat = TS.resultatSociete({ an, cfg, tenue, estimations });
   // Comparé à l'année d'avant (à l'année seulement) : résultat et charges lus, si l'année d'avant est dans la configuration
   const premiere = Number(((deps.gestion || (await import('./_config.js')).GESTION) || {}).premiereAnnee) || 0;

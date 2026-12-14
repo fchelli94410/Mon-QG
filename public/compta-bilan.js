@@ -175,7 +175,7 @@
 
   // ——— D110 (lot F1, 14/12/2026) : société à l'IS, mêmes composants que la location meublée (duo, liste, En détail).
   // Tout vient de d._photo.tresorerie et d._photo.resultat (api/_compta_tresorerie_societe.js, centimes) ; rien n'est calculé ici.
-  const TITRE_TRESO_SOC = '<div class="t" style="font-weight:700">Trésorerie nette</div><div class="s">ce que la société a gagné ou dépensé en banque</div>';
+  const TITRE_TRESO_SOC = '<div class="t" style="font-weight:700">Trésorerie nette</div><div class="s">argent entré moins argent sorti des comptes bancaires de la société</div>';
   /** Placements et virements entre comptes : montrés, jamais comptés (D110 : le choix de les compter revient au propriétaire). */
   function horsTreso(ui, cf) {
     const P = (cf && cf.placements) || {}, I = (cf && cf.internes) || {}, L = [];
@@ -186,7 +186,8 @@
   const OPT_SOC = { cle: 'soc', titre: TITRE_TRESO_SOC, gagne: 'La trésorerie de la société a augmenté', perd: 'La trésorerie de la société a baissé',
     calc: (ui, T) => ligne('Entrées d’argent', BC(ui, 'soc.entrees', {}, signe(ui, T.entrees)), VERT) + ligne('Sorties d’argent', BC(ui, 'soc.sorties', {}, sortie(ui, T.sorties))),
     apres: (ui, T, cf) => horsTreso(ui, cf), formule: 'Trésorerie nette = entrées − sorties d’argent sur les comptes bancaires de la société, hors virements entre ses comptes et hors placements.' };
-  const PROV_AV = '<span class="tagg" style="margin-left:8px;font-size:12px;color:#4B5563;background:#F3F4F6;vertical-align:middle">provisoire, à vérifier</span>';
+  // D111 (lot F4) : « provisoire » (année pas finie) une fois la coupure de l'année d'avant reprise ; « provisoire, à vérifier » sinon
+  const PROV_TAG = (/** @type {string} */ t) => `<span class="tagg" style="margin-left:8px;font-size:12px;color:#4B5563;background:#F3F4F6;vertical-align:middle">${t}</span>`;
   const sgSoc = (ui, c) => (nombre(c) ? `${c > 0 ? '+' : c < 0 ? '−' : ''}${ui.eur(Math.abs(c) / 100)}` : '— (à vérifier)');
   /** Résultat comptable d'une société : année close = lu (décision signée, contrôlé au grand livre) ; sinon provisoire, à vérifier. */
   function comptableSociete(ui, p, an) {
@@ -199,9 +200,11 @@
         + `<details class="cf-det"><summary class="s">Sources</summary>${src.map((x) => `<div class="s">${ui.esc(x)}</div>`).join('')}</details>`
         + `<div class="s" style="margin-top:6px">Résultat comptable = produits − charges de l’année, lu dans la décision d’affectation signée${R.controle && R.controle.egal ? ', égal au grand livre au centime' : ''}.</div></details>`;
     } else if (R && nombre(R.resultat)) {
-      h += `<div class="cf-gros" style="color:${couleur(R.resultat)}">${BC(ui, 'soc.resultat', {}, sgSoc(ui, R.resultat))}${PROV_AV}</div><div class="s">écritures tirées des relevés${R.jusquau ? ` jusqu’au ${ui.esc(ui.dateFr(R.jusquau))}` : ''}</div>${ui.aCompleter(AV.length ? AV : ['à vérifier'])}`
-        + `<details class="cf-pli"><summary>${CALC}</summary><div style="margin-top:6px">${ligne('Produits (classe 7)', sgSoc(ui, R.produits), VERT)}${ligne('Charges (classe 6)', sortie(ui, R.charges))}</div>`
-        + '<div class="s" style="margin-top:6px">Résultat provisoire = produits − charges des écritures tirées des relevés lus ; les estimations de l’appli et les écritures de fin d’année ne sont pas comptées.</div></details>';
+      const ok = R.statut === 'provisoire', EX = R.extournes, avant = Number(an) - 1;
+      h += `<div class="cf-gros" style="color:${couleur(R.resultat)}">${BC(ui, 'soc.resultat', {}, sgSoc(ui, R.resultat))}${PROV_TAG(ok ? 'provisoire' : 'provisoire, à vérifier')}</div><div class="s">écritures tirées des relevés${R.jusquau ? ` jusqu’au ${ui.esc(ui.dateFr(R.jusquau))}` : ''}${EX && liste(EX.lignes).length ? ` · fin ${ui.esc(avant)} reprise au 1er janvier` : ''}</div>${AV.length ? ui.aCompleter(AV) : ok ? '' : ui.aCompleter(['à vérifier'])}`
+        + `<details class="cf-pli"><summary>${CALC}</summary><div style="margin-top:6px">${ligne('Produits (classe 7)', sgSoc(ui, R.produits), VERT)}${ligne('Charges (classe 6)', sortie(ui, R.charges))}${EX && nombre(EX.effet) && liste(EX.lignes).length ? ligne(`dont reprise des écritures de fin ${ui.esc(avant)}`, sgSoc(ui, EX.effet)) : ''}</div>`
+        + `<div class="s" style="margin-top:6px">Résultat provisoire = produits − charges des écritures tirées des relevés lus${EX && liste(EX.lignes).length ? `, avec la reprise au 1er janvier des écritures de fin ${ui.esc(avant)} du cabinet (grand livre)` : ''} ; les estimations de l’appli et les valeurs supposées ne sont pas comptées ; les écritures de fin ${ui.esc(an)} restent à passer à la clôture.</div>`
+        + `${liste(R.points).map((x) => `<div class="s" style="margin-top:4px">${ui.esc(x.texte)} : ${ui.esc(x.detail)}</div>`).join('')}</details>`;
     } else h += `<div class="cf-gros" style="color:#9CA3AF">—</div><div class="s">à vérifier</div>${ui.aCompleter(AV.length ? AV : [{ texte: 'Résultat non reçu : à vérifier', detail: 'calcul non reçu' }])}`;
     return h + '</div>';
   }
@@ -261,12 +264,12 @@
       + tr('Résultat comptable', res(R1), res(R), true)
       + [...fam.values()].map((f) => tr(ui.esc(f.nom), nombre(f.a) ? sortie(ui, f.a) : av, nombre(f.b) ? sortie(ui, f.b) : '—')).join('')
       + tr('Trésorerie nette', av, nombre(T.reste) ? `<span style="color:${couleur(T.reste)}">${signe(ui, T.reste)}</span>` : av, true)
-      + `</table><div class="s" style="margin-top:6px">${ui.esc(n1.an)} : année entière (décision signée et grand livre du cabinet) ; ${ui.esc(p.an)} : ${per}. Charges = comptes 6, hors écritures de fin d’année. Trésorerie ${ui.esc(n1.an)} : relevés ${ui.esc(n1.an)} pas lus par l’appli.</div></div>`);
+      + `</table><div class="s" style="margin-top:6px">${ui.esc(n1.an)} : année entière (décision signée et grand livre du cabinet) ; ${ui.esc(p.an)} : ${per}. Charges = comptes 6 ; ${ui.esc(n1.an)} comprend les écritures de clôture du cabinet (amortissements et provisions 68, charges d’avance…), ${ui.esc(p.an)} pas encore (seulement la reprise au 1er janvier des écritures de fin ${ui.esc(n1.an)}). Trésorerie ${ui.esc(n1.an)} : relevés ${ui.esc(n1.an)} pas lus par l’appli.</div></div>`);
   }
   function sourcesSoc(ui, p, cf) {
     const R = p.resultat || {}, R1 = (p.n1 && p.n1.resultat) || {};
     const S = [...liste(cf && cf.sources), R.lu ? R.source : '', R1.lu ? `Résultat ${p.n1.an} : ${R1.source}` : ''].filter(Boolean);
-    return pli('D’où viennent les chiffres', 'relevés, grand livre, décision signée', `<div class="pad"><div class="s">Trésorerie : mouvements lus sur les relevés bancaires, classés par les règles de la société ; virements entre ses comptes et placements à part. Résultat : écritures tirées des relevés (année en cours) ou décision d’affectation signée (année close).</div>${S.map((x) => `<div class="s" style="margin-top:4px">${ui.esc(x)}</div>`).join('')}</div>`);
+    return pli('D’où viennent les chiffres', 'relevés, grand livre, décision signée', `<div class="pad"><div class="s">Trésorerie : mouvements lus sur les relevés bancaires, classés par les règles de la société ; virements entre ses comptes et placements à part. Résultat : écritures tirées des relevés (année en cours) ou décision d’affectation signée (année close).</div>${cf && cf.controle ? `<div class="s" style="margin-top:4px">Contrôle des relevés : écritures des comptes bancaires = soldes imprimés sur les derniers relevés − soldes de départ${cf.controle.egal ? ', égal au centime' : ' : écart, à vérifier'}. Il prouve que chaque relevé est lu en entier ; il ne contrôle pas le classement des lignes.</div>` : ''}${S.map((x) => `<div class="s" style="margin-top:4px">${ui.esc(x)}</div>`).join('')}</div>`);
   }
   /** Société à l'IS : état des lieux (d._photo) lu ; sinon lecture en cours. */
   function societe(d, ui) {

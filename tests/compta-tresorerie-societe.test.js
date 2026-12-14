@@ -97,15 +97,19 @@ test('F1 (4) : 2025 close = résultat LU (décision signée), égal au grand liv
   assert.equal(rf.controle.egal, false); assert.ok(rf.aVerifier.some((x) => /grand livre/.test(x.texte)));
 });
 
-test('F1 : 2026 = résultat des écritures tirées des relevés, PROVISOIRE et à vérifier (coupure 2025 pas reprise, estimations à part)', async () => {
+test('F1 : 2026 = résultat des écritures tirées des relevés + reprise de la coupure 2025 (F4), PROVISOIRE ; estimations et plus-value supposée à part', async () => {
   const t = await T();
   const r = resultatSociete({ an: 2026, cfg: CFG, tenue: t, estimations: [{ compte: '681120', lib: 'Dotations', montant: 11500 }] });
-  assert.equal(r.lu, false); assert.equal(r.provisoire, true);
-  assert.equal(r.resultat, -1906066); // produits − charges des écritures réelles (relevés), estimations EST non comptées
+  assert.equal(r.lu, false); assert.equal(r.provisoire, true); assert.equal(r.statut, 'provisoire');
+  // relevés + extournes du 01/01 (D111), estimations EST et plus-value supposée (570,96 €) non comptées (détail : tests/coupure-extournes.test.js)
+  assert.equal(r.resultat, -3014953);
   assert.equal(r.resultat, r.produits - r.charges);
-  assert.ok(r.aVerifier.some((x) => /fin 2025/.test(x.texte) && /486000/.test(x.detail) && /7 801,00/.test(x.detail)), 'coupure 2025 lue dans la balance');
+  assert.ok(!r.aVerifier.some((x) => /fin 2025/.test(x.texte)), 'coupure 2025 reprise au 1er janvier (grand livre lu)');
   assert.ok(r.aVerifier.some((x) => /estimation/i.test(x.texte) && /115,00/.test(x.detail)));
-  assert.ok(r.aVerifier.some((x) => /titres/i.test(x.texte)), 'plus-value supposée : à vérifier');
+  assert.ok(r.aVerifier.some((x) => /Plus-value sur titres non comptée/.test(x.texte)), 'plus-value supposée : à vérifier, non comptée');
+  // sans reprise rendue par la compta tenue : chaque compte de coupure lu dans la balance reste « pas repris », statut « à vérifier »
+  const s = resultatSociete({ an: 2026, cfg: CFG, tenue: { ...t, coupure: undefined } });
+  assert.equal(s.statut, 'à vérifier'); assert.ok(s.aVerifier.some((x) => /fin 2025/.test(x.texte) && /486000/.test(x.detail) && /7 801,00/.test(x.detail)));
   assert.equal(r.jusquau, '2026-10-31');
   // sans écritures (année future, relevés non lus) : rien, jamais 0
   const v = resultatSociete({ an: 2027, cfg: CFG, tenue: null });
@@ -123,7 +127,16 @@ const photoSoc = async () => ({ type: 'societeIS', an: 2026, agenda: 'ok', rdv: 
 test('F1 (6) : Résultats société : duo, liste par compte bancaire, En détail ; montants = boutons vers une fiche connue', async () => {
   const h = V.bilan(ENT, { _photo: await photoSoc() }, ui);
   assert.match(h, /cf-duo/); assert.match(h, /Trésorerie nette/); assert.match(h, /Résultat comptable/);
-  assert.match(h, /provisoire, à vérifier/);
+  assert.match(h, />provisoire</, 'coupure 2025 reprise : « provisoire » seul (D111)');
+  assert.match(h, /dont reprise des écritures de fin 2025/); assert.match(h, /fin 2025 reprise au 1er janvier/);
+  assert.match(h, /2025 comprend les écritures de clôture du cabinet/, 'FAIBLE 6 : comparaison honnête');
+  assert.doesNotMatch(h, /hors écritures de fin d’année/);
+  assert.match(h, /il ne contrôle pas le classement des lignes/, 'MOYEN 3 : ce que vérifie le contrôle');
+  const p0 = await photoSoc();
+  const hv = V.bilan(ENT, { _photo: { ...p0, resultat: resultatSociete({ an: 2026, cfg: CFG, tenue: { ...(await T()), coupure: undefined } }) } }, ui);
+  assert.match(hv, /provisoire, à vérifier/); assert.match(hv, /pas toutes reprises/);
+  assert.match(V.fiche(ui, p0, { chiffre: 'soc.resultat' }), /Reprise au 1er janvier des écritures de fin 2025/);
+  assert.doesNotMatch(V.FICHES['soc.reste'].quoi, /gagné ou dépensé/); assert.match(V.FICHES['soc.reste'].quoi, /entré moins l’argent sorti/);
   assert.match(h, /Chaque compte bancaire/); assert.match(h, /512001/);
   for (const t of ['En détail', 'Dépenses par famille', 'Comparé à 2025', 'Mois après mois', 'D’où viennent les chiffres']) assert.ok(h.includes(t), t);
   assert.match(h, /Placements, non comptés/);
@@ -152,6 +165,7 @@ test('F1 (6) : Accueil société au modèle location meublée ; 2025 lu ; champ 
 test('F1 : photo() d’une société (type lu en config) : relevés lus, échéances et rendez-vous, copie gardée ; 2025 close sans relecture', async () => {
   const { photo, typeEntite } = await import('../api/_compta_etat.js');
   assert.equal(await typeEntite('fci'), 'societeIS'); assert.equal(await typeEntite('lmnp'), 'location'); assert.equal(await typeEntite('perso'), null);
+  assert.equal(await typeEntite('chelsy'), 'societeIS', 'FAIBLE 12 : Chelsy Invest suit le même écran sans recoder (type lu en config)');
   const gardes = [];
   const ce = { cleCopie: (...a) => a.join(':'), copieLue: async () => ({ copieAbsente: true }), copieGardee: async (_c, o) => gardes.push(o) };
   let lus = 0;
@@ -165,6 +179,9 @@ test('F1 : photo() d’une société (type lu en config) : relevés lus, échéa
   const c = await photo('fci', new URLSearchParams('an=2025'), null, { ...deps, ce: { ...ce, copieGardee: async () => {} } });
   assert.equal(c.close, true); assert.equal(lus, 1, 'année close : relevés pas relus');
   assert.equal(c.resultat.resultat, -4142175); assert.equal(c.tresorerie.total.reste, null);
+  // FAIBLE 7 : année close : « trésorerie non recalculée », jamais « relevés à déposer »
+  assert.ok(c.tresorerie.alertes.some((a) => /Année close : trésorerie 2025 non recalculée/.test(a.texte)));
+  assert.ok(!c.tresorerie.alertes.some((a) => /pas lus|déposer/.test(a.texte + a.detail)));
   // OneDrive indisponible : dit, rien gardé, jamais 0
   const g2 = [];
   const n = await photo('fci', new URLSearchParams('an=2026'), null, { ...deps, at: null, ce: { ...ce, copieGardee: async (_c, x) => g2.push(x) } });

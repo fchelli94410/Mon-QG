@@ -5,6 +5,11 @@
 import { genererFEC, parseFEC } from './_fec.js';
 import { FISCALITE, chiffresSociete } from './_config.js';
 import { moduleSociete } from './_societes_modules.js';
+import { createRequire } from 'node:module';
+
+// Lot F4 (D111) : comptes de coupure du plan comptable général (règle générale, config/plan-comptable-societe.json › coupure)
+const req = createRequire(import.meta.url);
+const COUPURE_PCG = /** @type {string[]} */ (req('../config/plan-comptable-societe.json').coupure || []);
 
 const cts = (/** @type {any} */ v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) : null);
 const eur = (/** @type {number} */ c) => c / 100;
@@ -103,10 +108,65 @@ export function passer(operations, { an }) {
     if (c === null || c <= 0) { erreurs.push(`${qui} : montant illisible`); return; }
     if (!/^\d{3,}$/.test(String(o.debit)) || !/^\d{3,}$/.test(String(o.credit))) { erreurs.push(`${qui} : compte illisible`); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(o.date || '') || Number(o.date.slice(0, 4)) !== an) { erreurs.push(`${qui} : date hors exercice ${an}`); return; }
-    ecritures.push({ journal: o.journal || 'OD', journalLib: o.journal || 'Opérations diverses', num: `${o.journal || 'OD'}${i + 1}`, date: o.date, piece: o.piece || '', lib: o.libelle,
+    ecritures.push({ journal: o.journal || 'OD', journalLib: o.journalLib || o.journal || 'Opérations diverses', num: `${o.journal || 'OD'}${i + 1}`, date: o.date, piece: o.piece || '', lib: o.libelle,
       lignes: [{ compte: String(o.debit), compteLib: o.debitLib || '', debit: c, credit: 0 }, { compte: String(o.credit), compteLib: o.creditLib || '', debit: 0, credit: c }] });
   });
   return { ecritures, erreurs };
+}
+
+/**
+ * Lot F4 (D111, 14/12/2026) : reprise au 1er janvier an des écritures de coupure du 31/12 an−1 (règle d'expert-comptable :
+ * charges à payer, factures non parvenues, avoirs à établir, charges et produits constatés d'avance, produits à recevoir, TVA à
+ * régulariser sont contrepassés à l'ouverture vers leur compte d'origine ; le cabinet de FCI l'a fait au 01/01/2025, grand livre).
+ * L'origine est LUE : écritures an−1 recopiées du grand livre (config › liasse › annees › an−1 › coupure › ecritures, avec la
+ * source). Chaque écriture lue est contrepassée ligne à ligne (journal EXT, daté du 01/01). Un solde de coupure de la balance
+ * an−1 que les écritures lues (et les soldes « anciens » lus, d'avant an−1) n'expliquent pas au centime n'est jamais deviné :
+ * il est rendu dans nonRepris, « à vérifier ». Centimes entiers ; montant des opérations en euros (passer).
+ * @param {{ an: number, balancePrec: any[], comptes: string[], coupure: any }} p comptes = préfixes des comptes de coupure
+ */
+export function extournesCoupure({ an, balancePrec, comptes, coupure }) {
+  const operations = [], erreurs = [], repris = [], nonRepris = [], anciens = [];
+  const estCoupure = (/** @type {string} */ n) => (comptes || []).some((p) => String(n).startsWith(String(p)));
+  const lues = new Map(); // compte → mouvement net lu (débit +)
+  let effetResultat = 0;
+  for (const e of (coupure && Array.isArray(coupure.ecritures) ? coupure.ecritures : [])) {
+    const qui = `écriture ${e && e.piece} « ${e && e.libelle} »`;
+    const L = (e && Array.isArray(e.lignes) ? e.lignes : []).map((/** @type {any} */ l) => ({ compte: String(l.compte || ''), lib: String(l.lib || ''), d: cts(l.debit || 0), k: cts(l.credit || 0) }));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(e && e.date)) || Number(String(e.date).slice(0, 4)) !== an - 1) { erreurs.push(`${qui} : date hors exercice ${an - 1}`); continue; }
+    if (!L.length || L.some((l) => !/^\d{3,}$/.test(l.compte) || l.d === null || l.k === null || l.d < 0 || l.k < 0 || (l.d > 0) === (l.k > 0))) { erreurs.push(`${qui} : ligne illisible`); continue; }
+    const D = L.reduce((a, l) => a + /** @type {number} */ (l.d), 0), K = L.reduce((a, l) => a + /** @type {number} */ (l.k), 0);
+    if (D !== K) { erreurs.push(`${qui} : déséquilibrée (${eur(D)} € au débit, ${eur(K)} € au crédit)`); continue; }
+    for (const l of L) lues.set(l.compte, (lues.get(l.compte) || 0) + /** @type {number} */ (l.d) - /** @type {number} */ (l.k));
+    // contrepassation : les crédits d'origine passent au débit, les débits au crédit ; appariés dans l'ordre (montants exacts)
+    const deb = L.filter((l) => /** @type {number} */ (l.k) > 0).map((l) => ({ ...l, r: /** @type {number} */ (l.k) }));
+    const cre = L.filter((l) => /** @type {number} */ (l.d) > 0).map((l) => ({ ...l, r: /** @type {number} */ (l.d) }));
+    let i = 0, j = 0;
+    while (i < deb.length && j < cre.length) {
+      const m = Math.min(deb[i].r, cre[j].r);
+      operations.push({ date: `${an}-01-01`, libelle: `Extourne ${an - 1} : ${e.libelle}`, montant: eur(m), debit: deb[i].compte, debitLib: deb[i].lib, credit: cre[j].compte, creditLib: cre[j].lib, journal: 'EXT', journalLib: 'Extournes', piece: String(e.piece || '') });
+      if (/^[67]/.test(cre[j].compte)) effetResultat += m; // un compte 6 ou 7 crédité : le résultat monte
+      if (/^[67]/.test(deb[i].compte)) effetResultat -= m;
+      deb[i].r -= m; cre[j].r -= m;
+      if (!deb[i].r) i++;
+      if (!cre[j].r) j++;
+    }
+  }
+  const anc = new Map();
+  for (const a of (coupure && Array.isArray(coupure.anciens) ? coupure.anciens : [])) {
+    const c = cts(a && a.montant);
+    if (c === null) { erreurs.push(`solde ancien ${a && a.compte} : montant illisible`); continue; }
+    anc.set(String(a.compte), (anc.get(String(a.compte)) || 0) + c);
+    anciens.push({ compte: String(a.compte), montant: c, libelle: String(a.libelle || ''), pages: String(a.pages || '') });
+  }
+  for (const b of balancePrec || []) {
+    const n = String(b.num), s = cts(b.solde);
+    if (!estCoupure(n) || !s) continue;
+    const reste = s - (lues.get(n) || 0) - (anc.get(n) || 0);
+    const x = { compte: n, lib: String(b.lib || ''), solde: s };
+    if (reste === 0) repris.push(x);
+    else nonRepris.push({ ...x, reste, raison: lues.has(n) ? `écritures de fin ${an - 1} lues pour ${eur(s - reste)} € seulement : reste à vérifier` : `origine pas lue (écritures de fin ${an - 1} du cabinet) : à vérifier` });
+  }
+  return { operations, repris, nonRepris, anciens, effetResultat, source: coupure ? String(coupure.source || '') : '', erreurs };
 }
 
 // 06/12 (2e relecture, M8) : une opération de décembre N-1 lue sur le relevé de janvier N est sur le relevé (et dans le solde
@@ -260,14 +320,19 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
       const ouvT = Math.round(((prec.balance.find((/** @type {any} */ x) => x.num === num) || {}).solde || 0) * 100);
       if (ouvT + net < 0) {
         const pv = -(ouvT + net) / 100;
-        operations.push({ date: String(derniere0(comptesLus)), libelle: `Plus-value de cession des titres ${num}`, montant: pv, debit: num, credit: '767000', creditLib: PCG['767'], journal: 'OD', piece: `Relevés ${num} ${an} (à vérifier)` });
-        pointsReleves.push({ titre: `Plus-value sur titres ${num} : ${pv} €`, detail: 'Ventes − achats − valeur au bilan, en supposant tous les titres vendus : à vérifier avec le relevé de titres de fin d’année.' });
+        // GRAVE 1 (relecture F1, 14/12) : valeur SUPPOSÉE (tous les titres vendus) : marquée « suppose », jamais comptée dans un résultat affiché
+        const suppose = 'Ventes − achats − valeur au bilan, en supposant tous les titres vendus : à vérifier avec le relevé de titres de fin d’année.';
+        operations.push({ date: String(derniere0(comptesLus)), libelle: `Plus-value de cession des titres ${num}`, montant: pv, debit: num, credit: '767000', creditLib: PCG['767'], journal: 'OD', piece: `Relevés ${num} ${an} (à vérifier)`, suppose });
+        pointsReleves.push({ titre: `Plus-value sur titres ${num} : ${pv} €`, detail: suppose });
       }
     }
     const derniere = comptesLus.map((c) => c.jusquau).sort()[0];
     sourceReleves = { nombre: comptesLus.reduce((x, c) => x + c.nombre, 0), jusquau: derniere, solde: comptesLus[0].solde, comptes: comptesLus, aClasser };
     if (aClasser.length) pointsReleves.push({ titre: `${aClasser.length} opération(s) à classer (compte d’attente 471000)`, detail: aClasser.map((o) => `${o.date.split('-').reverse().join('/')} ${o.sens === 'debit' ? '−' : '+'}${o.montant} € ${o.libelle.slice(0, 70)}`).join(' ; ') });
   }
+  // Lot F4 (D111) : écritures de coupure de fin an−1 (lues dans le grand livre, config) contrepassées au 1er janvier
+  const coupure = extournesCoupure({ an, balancePrec: prec.balance, comptes: [...COUPURE_PCG, ...(((cfg.coupureAutres || {}).comptes) || [])], coupure: prec.coupure || null });
+  operations = [...coupure.operations, ...operations];
   for (const c of comptes) { const r = parCompte[c.compte] || (releves && releves.nonLu ? releves : null); if (r && r.nonLu) pointsReleves.push({ titre: `Relevés du compte ${c.compte} non lus (OneDrive)`, detail: `${r.erreur} : chiffres tirés de l’estimation.` }); }
   const t = tenirAnnee({ an, balancePrecedente: prec.balance, decision: decisionOuverture(cfg, an), operations });
   // virements internes : 580000 revient à 0 quand les deux comptes sont lus ; sinon un côté manque
@@ -278,5 +343,5 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
   const impotAvant = clos && clos.fiscal && clos.fiscal.impot;
   const fiscal = { reintegrations: ops.reintegrations, deficitsAvant: est.deficitsReportes, acomptes: acomptesDus(impotAvant) === false ? 0 : null, distributions: 0 };
   // 08/12 (déclaration perso préparée) : opérations RÉELLES seulement (relevés lus, hors estimation « EST »), null sans relevés lus
-  return { reelles: sourceReleves ? operations.filter((o) => o.journal !== 'EST') : null, fec: t.fec, texte: t.texte, fiscal, affectation: t.affectation, releves: sourceReleves, points: [...pointsReleves, ...t.points], erreurs: [...ops.erreurs, ...erreursReleves, ...t.erreurs] };
+  return { reelles: sourceReleves ? operations.filter((o) => o.journal !== 'EST') : null, fec: t.fec, texte: t.texte, fiscal, affectation: t.affectation, releves: sourceReleves, coupure, points: [...pointsReleves, ...t.points], erreurs: [...ops.erreurs, ...erreursReleves, ...coupure.erreurs, ...t.erreurs] };
 }

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Plan comptable général (règlement ANC 2014-03) pour les écrans d'une société à l'IS (lot F1, D110, 14/12/2026) : règle générale, aucune donnée propre à une société. « familles » : libellé d'un groupe de comptes, choisi par le préfixe le plus long qui convient ; un compte sans famille est montré avec son numéro. « tresorerie » : préfixes des comptes exclus de la trésorerie nette (virements entre comptes de la société, placements en titres ou dépôts). « coupure » : comptes de fin d'exercice à reprendre au 1er janvier (charges à payer, produits à recevoir, charges et produits constatés d'avance).",
+  "note": "Plan comptable général (règlement ANC 2014-03) pour les écrans d'une société à l'IS (lot F1, D110, 14/12/2026) : règle générale, aucune donnée propre à une société. « familles » : libellé d'un groupe de comptes, choisi par le préfixe le plus long qui convient ; un compte sans famille est montré avec son numéro. « tresorerie » : préfixes des comptes exclus de la trésorerie nette (virements entre comptes de la société, placements en titres ou dépôts). « coupure » : comptes de fin d'exercice à reprendre au 1er janvier (charges à payer, produits à recevoir, charges et produits constatés d'avance, TVA à régulariser 4458 : lot F4, D111).",
   "familles": [
     { "prefixe": "10", "nom": "Capital et apports" },
     { "prefixe": "16", "nom": "Emprunts (capital remboursé ou reçu)" },
@@ -28,5 +28,5 @@
     { "prefixe": "77", "nom": "Produits exceptionnels" }
   ],
   "tresorerie": { "banque": "512", "internes": ["58"], "placements": ["50"] },
-  "coupure": ["408", "418", "4198", "428", "438", "448", "4686", "4687", "486", "487"]
+  "coupure": ["408", "418", "4198", "428", "438", "4458", "448", "4686", "4687", "486", "487"]
 }

@@ -762,6 +762,46 @@
       "solde": -2820.0
      }
     ],
+    "coupure": {
+     "note": "Lot F4 (D111, 14/12/2026) : écritures de fin d'exercice 2025 (coupure) LUES ligne par ligne dans le grand livre 2025 du cabinet, pour les reprendre (extourner) au 1er janvier 2026 vers leur compte d'origine (api/_ecritures.js › extournesCoupure). Débit et crédit en euros, sens du grand livre. « anciens » : soldes d'avant 2025 restés sur un compte de coupure (repris en à-nouveaux par le cabinet), qui ne sont pas des écritures de fin 2025 : gardés tels quels et dits à l'écran.",
+     "source": "02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts/2026-11-25 - Grand livre comptable - FCI - Vanessa SOUBRIER (GD LIVRE 2025 FCI).pdf, lu le 14/12/2026",
+     "ecritures": [
+      { "piece": "2512-FAR-000002", "date": "2025-12-31", "libelle": "Factures non parvenues (FNP CAPEX JURID, FRAIS GREFFE)", "pages": "6, 8, 16", "lignes": [
+       { "compte": "622601", "lib": "Honoraires juridique", "debit": 1057.00 },
+       { "compte": "445860", "lib": "TVA sur factures non parvenues", "debit": 211.40 },
+       { "compte": "408100", "lib": "Fournisseurs, factures non parvenues", "credit": 1268.40 },
+       { "compte": "622700", "lib": "Frais actes et contentieux", "debit": 55.00 },
+       { "compte": "445860", "lib": "TVA sur factures non parvenues", "debit": 11.00 },
+       { "compte": "408100", "lib": "Fournisseurs, factures non parvenues", "credit": 66.00 }
+      ] },
+      { "piece": "2512-AAE-000001", "date": "2025-12-31", "libelle": "Avoirs à établir DATALAB", "pages": "7, 8, 21", "lignes": [
+       { "compte": "706003", "lib": "Prestations Datalab 20 %", "debit": 1440.00 },
+       { "compte": "445870", "lib": "TVA sur factures à établir", "debit": 288.00 },
+       { "compte": "419800", "lib": "Avoirs à établir", "credit": 1728.00 }
+      ] },
+      { "piece": "2512-DK-000004", "date": "2025-12-31", "libelle": "Charges constatées d'avance (CCA TNS)", "pages": "10, 19", "lignes": [
+       { "compte": "486000", "lib": "Charges constatées d'avance", "debit": 7801.00 },
+       { "compte": "637180", "lib": "CSG déductible", "credit": 2466.00 },
+       { "compte": "646100", "lib": "Cotisations personnelles de l'exploitant", "credit": 5335.00 }
+      ] },
+      { "piece": "2512-RICC-000001", "date": "2025-12-31", "libelle": "Intérêts des comptes courants à recevoir (Boost Invest, Othenys)", "pages": "10, 22", "lignes": [
+       { "compte": "455870", "lib": "Intérêts comptes courants à recevoir (Boost Invest)", "debit": 1227.89 },
+       { "compte": "455870", "lib": "Intérêts comptes courants à recevoir (Othenys)", "debit": 4041.02 },
+       { "compte": "763800", "lib": "Intérêts comptes courants", "credit": 5268.91 }
+      ] },
+      { "piece": "2512-DK-000003", "date": "2025-12-31", "libelle": "Régularisation de TVA collectée", "pages": "8", "lignes": [
+       { "compte": "445712", "lib": "TVA collectée 20 %", "debit": 2568.04 },
+       { "compte": "445863", "lib": "TVA à régulariser", "credit": 2568.04 }
+      ] },
+      { "piece": "2512-OD-000006", "date": "2025-12-31", "libelle": "Régularisation de TVA déductible", "pages": "7, 8", "lignes": [
+       { "compte": "445863", "lib": "TVA à régulariser", "debit": 44.91 },
+       { "compte": "445660", "lib": "TVA déductible sur autres biens et services", "credit": 44.91 }
+      ] }
+     ],
+     "anciens": [
+      { "compte": "445860", "montant": 0.40, "libelle": "Écart de TVA sur factures non parvenues (OD 2212-OD-000003 du 31/12/2022, repris en à-nouveaux depuis)", "pages": "8" }
+     ]
+    },
     "fiscal": {
      "reintegrations": [
       {
