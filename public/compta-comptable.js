@@ -467,7 +467,9 @@
     if (!Array.isArray(b.etapes)) return '';
     // Relecture D124 : année close déposée = pas de bandeau « points à vérifier » (règle de Franck du 09/12, comme LMNP D88)
     // D131 (P9, X6) : même bandeau « Année … close » que les autres onglets, la phrase en sous-ligne
-    let h = b.definitif ? `<div class="card pad" style="margin-bottom:12px"><span class="tagg">Année ${e(b.an || an || '')} close</span><div class="s" style="margin-top:6px">Déclaration déposée et avis d’impôt lu. Toute correction se fait par une déclaration corrective.</div></div>` : '';
+    // D132 (P10 relu, MINEUR) : l'avis corrigé attendu (étape « attendu ») dit dans le bandeau, lu dans les étapes (D72)
+    const attendu = b.etapes.some((x) => x && x.id === 'rectification' && x.etat === 'attendu') ? ' · avis corrigé attendu' : '';
+    let h = b.definitif ? `<div class="card pad" style="margin-bottom:12px"><span class="tagg">Année ${e(b.an || an || '')} close</span><div class="s" style="margin-top:6px">Déclaration déposée et avis d’impôt lu${attendu}. Toute correction se fait par une déclaration corrective.</div></div>` : '';
     h += ui.H(`Parcours de la déclaration ${e(b.an || an || '')}`, `${b.etapes.length} étapes`) + '<div class="card">' + b.etapes.map((x, i) => {
       const bt = boutonPerso(x, ui, !!b.definitif, P, b.an || an);
       return `<div class="bc-et"><div class="bc-l"><span class="bc-n">${i + 1}</span><b>${e(x.titre)}</b><span class="${TAG[x.etat] || 'tagv'}">${e(x.etat === 'en cours' && x.id === 'papiers' ? etatAffiche(x.etat) : x.etat)}</span></div>`

@@ -95,13 +95,26 @@ test('P10-5 (G10, B19) : Agenda 2025 : un seul lien vers 2026 (le bouton) ; Bila
   assert.match(readFileSync(new URL('../api/_compta_bilan_perso.js', import.meta.url), 'utf8'), /l’appli trouve le même impôt/);
 });
 
-test('P10-6 (D132, règle de Franck du 09/12 11 h) : avis refait à l’identique par l’appli = plus « à relire » ; même source que le Bilan', () => {
-  const R = 30000, egal = impotBareme(R).net;
+test('P10-6 (D132 relu, règle de Franck du 09/12 11 h) : l’appli ne sort de « à relire » que les chiffres qu’elle refait sans écart ; avance, acomptes, remboursement, RFR y restent', () => {
+  // Données inventées (T13) : 1GB 30 000, déduction 3 000, 4BA 100, 6DE 200 → revenu imposable 26 900
+  const R = 26900, egal = impotBareme(R).net;
   const f = [{ nom: `${ANNEE_CLOSE + 1} - Avis impot sur revenus ${ANNEE_CLOSE}.pdf`, dossier: D }, { nom: `Declaration revenus ${ANNEE_CLOSE}.pdf`, dossier: D }];
-  const base = { revenus: [{ libelle: 'x', montant: 1 }], revenuImposable: R };
-  assert.deepEqual(impotsNonLus(f, { [`annee${ANNEE_CLOSE}`]: { ...base, avis: { impot: egal } } }), [], 'refait égal : ni l’avis ni la déclaration de l’année à relire');
-  assert.equal(impotsNonLus(f, { [`annee${ANNEE_CLOSE}`]: { ...base, avis: { impot: egal + 1 } } }).length, 2, 'écart : reste à relire');
-  assert.equal(impotsNonLus(f, { [`annee${ANNEE_CLOSE}`]: { revenus: [{ libelle: 'x', montant: 1 }] } }).length, 2, 'pas d’avis lu : reste à relire');
+  const revenus = [{ libelle: 'Revenus de gérant (case 1GB)', montant: 30000 }, { libelle: 'Déduction de 10 %', montant: -3000 }, { libelle: 'Revenus fonciers nets', montant: 100 }, { libelle: 'CSG déductible', montant: -200 }];
+  const base = { revenus, revenuImposable: R, cases2042: { cases: { '1GB': 30000, '4BA': 100, '6DE': 200 } } };
+  const an = (avis) => ({ [`annee${ANNEE_CLOSE}`]: { ...base, avis } });
+  // avance et acomptes présents, non prouvés : l'avis ET la déclaration restent à relire, avec ce qui reste dit
+  const l = impotsNonLus(f, an({ impot: egal, acomptes: 1200, avance: 500, rembourse: 300, rfr: 27000 }));
+  assert.equal(l.length, 2, 'avance, acomptes, remboursement, RFR non prouvés : l’année reste à relire');
+  assert.match(l[0].raison, /reste : Acomptes, Montant de votre avance, Montant remboursé, Revenu fiscal de référence\)$/);
+  assert.doesNotMatch(l[0].raison, /1GB|Déduction|fonciers|CSG|Impôt sur le revenu net/, 'les chiffres refaits sans écart sortent de la liste');
+  // seuls les chiffres refaits : plus rien à relire
+  assert.deepEqual(impotsNonLus(f, an({ impot: egal })), [], 'tous les chiffres refaits sans écart : rien à relire');
+  // un chiffre refait mais lu autrement que la déclaration (CSG lue 201) : reste à relire
+  const autre = { [`annee${ANNEE_CLOSE}`]: { ...base, revenus: revenus.map((x) => (/CSG/.test(x.libelle) ? { ...x, montant: -201 } : x)), avis: { impot: egal } } };
+  assert.match(impotsNonLus(f, autre)[0].raison, /reste : CSG déductible\)$/);
+  // écart d'impôt ou cases absentes : rien n'est refait, tout reste à relire (raison d'avant, sans « reste »)
+  assert.equal(impotsNonLus(f, an({ impot: egal + 1 }))[0].raison, 'chiffres non vérifiés : à relire avec l’empreinte de la pièce');
+  assert.equal(impotsNonLus(f, { [`annee${ANNEE_CLOSE}`]: { revenus, revenuImposable: R, avis: { impot: egal } } }).length, 2, 'sans les cases de la déclaration : pas de rejeu');
   // une autre année n'est jamais refaite par l'appli (le barème lu est celui de l'année close) : reste à relire
   const f2 = [{ nom: `Declaration revenus ${ANNEE_CLOSE - 1}.pdf`, dossier: D }];
   assert.equal(impotsNonLus(f2, { [`annee${ANNEE_CLOSE - 1}`]: { ...base, avis: { impot: egal } } }).length, 1);
@@ -109,4 +122,16 @@ test('P10-6 (D132, règle de Franck du 09/12 11 h) : avis refait à l’identiqu
   assert.equal(etatPerso().anClos.controleOk, avisRefaitEgal());
   assert.equal(avisRefaitEgal({ revenuImposable: R, avis: { impot: egal } }), true);
   assert.equal(avisRefaitEgal({ revenuImposable: R }), false);
+});
+
+test('P10-7 (D132 relu, MOYEN + MINEUR) : étape 6 dit d’où part le recalcul ; bandeau du Bilan clos : « avis corrigé attendu » lu dans les étapes', () => {
+  const b = readFileSync(new URL('../api/_compta_bilan_perso.js', import.meta.url), 'utf8');
+  assert.match(b, /impôt recalculé depuis le revenu imposable de l’avis \(barème\), égal à l’avis/);
+  assert.doesNotMatch(b, /depuis les cases de la déclaration : égal à l’avis/, 'controleOk ne part pas des cases');
+  const { V, ui } = charger();
+  const et = (id, etat) => ({ id, titre: id, etat, detail: 'x', source: 's' });
+  const avec = V.comptable.parcoursPerso({ an: 2025, definitif: true, etapes: [et('avis', 'fait'), et('rectification', 'attendu')] }, ui, 2025, { anneeCloturee: 2025 });
+  assert.match(avec, /Déclaration déposée et avis d’impôt lu · avis corrigé attendu\. Toute correction/);
+  const sans = V.comptable.parcoursPerso({ an: 2025, definitif: true, etapes: [et('avis', 'fait'), et('rectification', 'sans objet')] }, ui, 2025, { anneeCloturee: 2025 });
+  assert.match(sans, /Déclaration déposée et avis d’impôt lu\. Toute correction/);
 });
