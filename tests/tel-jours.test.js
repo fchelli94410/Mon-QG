@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { pageJours, pageJour, carteTel, sousLigneTel, nomsJour, phraseCoach, coachTel, vitesseTrello, TRELLO, ordreTel } from '../public/jours-tel.js';
+import { pageJours, pageJour, carteTel, sousLigneTel, nomsJour, phraseCoach, coachTel, vitesseTrello, TRELLO, ordreTel, compteJour, bandeauTel, estMail } from '../public/jours-tel.js';
 import { pageFicheTel, puceTel, choixDeplacer } from '../public/fiche-tel.js';
 import { pagePlus, ACCES, pageUnJour } from '../public/plus-tel.js';
 import { pageAttends } from '../public/attends.js';
@@ -128,9 +128,9 @@ test('B1 : 4 onglets du téléphone ; versions des fichiers nouveaux dans sw.js'
   const onglets = html.slice(html.indexOf('id="onglets"'), html.indexOf('</nav>', html.indexOf('id="onglets"')));
   for (const v of ['jour', 'attends', 'projets', 'plus']) assert.match(onglets, new RegExp(`data-vue="${v}"`));
   assert.match(onglets, /data-vue="programme" class="hors-tel"/);
-  assert.match(html, /tel\.css\?v=12/);
+  assert.match(html, /tel\.css\?v=13/);
   const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  for (const f of ['/tel.css?v=12', '/jours-tel.js?v=13', '/fiche-tel.js?v=2', '/plus-tel.js?v=3']) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of ['/tel.css?v=13', '/jours-tel.js?v=14', '/fiche-tel.js?v=2', '/plus-tel.js?v=3']) assert.ok(sw.includes(`'${f}'`), f);
   const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
   const regles = css.replace(/\/\*[^]*?\*\//g, '').split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@media'));
   const horsTel = regles.filter((r) => !/body\.tel|^\.tel-seul|^\.f4 \.ajout-tel|^\}/.test(r.split('{')[0]) && r.includes('{'));
@@ -154,4 +154,19 @@ test('C136 : ordre par défaut (rendez-vous, puis à jour, puis retards du plus 
   assert.ok(carteTel({ id: 'k', genre: 'rdv', titre: '10 h · t', heure: AUJ + 'T10:00' }, AUJ).includes('>Rendez-vous<'));
   const f = carteTel({ id: 'k', genre: 'tache', titre: 't', faite: true }, AUJ);
   assert.ok(f.includes('faite') && !f.includes('deja'), 'cochée : reste visible, comme Trello');
+});
+
+test('C137 : bandeau « Ma journée » (faites sur total, Rdv, Tâches, Mails à traiter, Relances) ; mails hors des colonnes ; plus de « À savoir »', () => {
+  const d = { aujourdhui: AUJ, jours: [jour(AUJ, 0, [
+    { id: 'r', genre: 'rdv', titre: 'Rdv' }, { id: 'a', genre: 'tache', titre: 'A' }, { id: 'b', genre: 'tache', titre: 'B', faite: true },
+    { id: 'm', genre: 'tache', sorte: 'mail', titre: 'Traiter le mail' }, { id: 'p', genre: 'mail', titre: 'Réponse prête' }, { id: 'l', genre: 'relance', titre: 'Relancer' }
+  ]), jour('2026-12-15', 1, [{ id: 'm2', genre: 'tache', sorte: 'mail', titre: 'Autre mail' }])], alertes_robots: [{ texte: 'Robot en panne' }] };
+  assert.deepEqual(compteJour(d), { faites: 1, total: 3, rdv: 1, taches: 1, relances: 1, mails: 3 });
+  assert.ok(estMail({ sorte: 'mail' }) && estMail({ genre: 'mail' }) && !estMail({ genre: 'tache' }));
+  const h = bandeauTel(compteJour(d));
+  assert.match(h, /Ma journée<\/span><b>1 faite sur 3<\/b>/); assert.match(h, /aria-valuenow="33"/);
+  for (const mot of ['Rdv', 'Tâche', 'Mails à traiter', 'Relance']) assert.ok(h.includes('<span>' + mot + '</span>'), mot);
+  const p = pageJour(d, d.jours[0], 0);
+  assert.ok(!p.includes('data-id="m"') && !p.includes('data-id="p"'), 'les mails ne sont plus dans les colonnes');
+  assert.ok(!/À savoir|data-alertes/.test(p), 'plus de « À savoir »');
 });

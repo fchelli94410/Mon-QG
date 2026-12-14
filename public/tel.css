@@ -218,3 +218,20 @@ body.tel .jt-fantome.pose { box-shadow: 0 1px 1px rgba(0, 0, 0, .14) !important;
 body.tel .jt-et.tac { background: #EDEBE6; color: #5E5B55; }
 body.tel .jt-et.rdv { background: #E6F0E3; color: #3F6B35; margin-left: 4px; }
 body.tel .jt-et.mail { background: #E3F2FC; color: #0E6FAE; }
+/* C137 (validé sur image le 14/12) : fond violet comme Trello sous les colonnes ; bandeau « Ma journée » en haut de toutes les pages */
+body.tel.v-jour { background: linear-gradient(160deg, #6C4FA3, #8E5BB5) fixed; }
+body.tel .jt-carte.faite .jt-et { opacity: .55; }
+body.tel #bandeau-tel { display: block; position: sticky; top: 0; z-index: 30; padding: calc(10px + env(safe-area-inset-top)) 10px 8px; color: #FFFFFF; background: linear-gradient(160deg, #6C4FA3, #7D55AC); }
+body.tel .bt-av { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px; font-size: 15px; }
+body.tel .bt-av b { font-size: 18px; }
+body.tel .bt-barre { height: 8px; margin: 6px 4px 8px; border-radius: 4px; background: rgba(255, 255, 255, .25); overflow: hidden; }
+body.tel .bt-barre i { display: block; height: 100%; border-radius: 4px; background: #A8E6A1; transition: width .3s; }
+body.tel .bt-cpts { display: flex; gap: 6px; }
+body.tel .bt-c { flex: 1; min-width: 0; padding: 6px 2px; border-radius: 12px; background: rgba(255, 255, 255, .18); text-align: center; font-size: 12px; line-height: 1.2; }
+body.tel .bt-c b { display: block; font-size: 22px; }
+:root.grand body.tel .bt-c { font-size: 14px; }
+:root.grand body.tel .bt-c b { font-size: 26px; }
+body.tel .jt-jours { height: calc(100dvh - var(--barre) - 52px - var(--bandeau, 0px)); }
+:root.grand body.tel #bandeau-tel { padding-top: calc(4px + env(safe-area-inset-top)); padding-bottom: 4px; }
+:root.grand body.tel .bt-av { font-size: 14px; }
+:root.grand body.tel .bt-barre { margin: 3px 4px 4px; }
