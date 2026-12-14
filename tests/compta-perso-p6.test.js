@@ -38,7 +38,7 @@ test('P6-1 (X1) : en-tête sur une ligne, boutons jamais coupés ; perso : « Aj
   const css = src('compta.css');
   assert.match(css, /\.ptete \.pact\{[^}]*flex:none/);
   assert.match(css, /\.ptete \.pbtn\{[^}]*white-space:nowrap/);
-  assert.match(css, /\.ptete-g\{[^}]*flex-wrap:nowrap/);
+  assert.match(css, /\.ptete-g\{[^}]*flex-wrap:wrap/); // D130 (P8) : les années passent à la ligne au lieu d'être coupées
   const c = src('compta.js');
   assert.match(c, /class="ptete-g"/);
   assert.match(c, /visibility:hidden/, 'autres entités, année close : place des boutons gardée (barre d’années fixe)');
@@ -121,7 +121,7 @@ test('P6-9 (B6, B10, B2) : boutons des étapes ; année close sans « Déposer l
   for (const t of ['Voir les papiers', 'Voir les cases', 'Voir la déclaration', 'Voir l’avis']) assert.match(h, new RegExp(t), t);
   const b26 = { type: 'foyer', an: 2026, etapes: [et('papiers', 'en cours'), et('revenus', 'plus tard'), et('cases', 'plus tard'), et('controle', 'plus tard'), et('depot', 'plus tard'), et('avis', 'plus tard'), et('rectification', 'plus tard')] };
   const h2 = V.comptable(ENT, { ...ouvert(), _bilan: b26 }, ui);
-  for (const t of ['Voir les cases', 'Voir le contrôle', 'Ouvrir impots.gouv', 'Voir l’avis']) assert.match(h2, new RegExp(`disabled[^>]*>${t}`), `${t} grisé tant que « plus tard »`);
+  for (const t of ['Voir les cases', 'Voir le contrôle', 'Ouvrir impots.gouv', 'Voir l’avis']) assert.doesNotMatch(h2, new RegExp(`>${t}<`), `${t} : aucun bouton tant que « plus tard » (D130)`);
 });
 
 test('P6-10 (B11) : étape « revenus » : cases dites avec leur libellé officiel, pas en sigles seuls', () => {

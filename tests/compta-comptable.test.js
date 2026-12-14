@@ -22,7 +22,9 @@ test('société et perso : pages existantes, aucun résultat inventé ; année a
   assert.match(f, /data-lien="\/societe.html\?s=fci&amp;o=declaration"/); assert.doesNotMatch(f, /Résultat imposable/);
   const p = vue({ id: 'perso' }, { annee: 2026 }, ui);
   assert.match(p, /data-lien="\/perso\?o=cloture"/);
-  assert.match(vue({ id: 'perso' }, {}, ui), /data-lien="\/perso"/);
+  // D130 (P8) : année en cours ou absente : feuille et cases « après le 31/12 », sans lien
+  const pa = vue({ id: 'perso' }, {}, ui);
+  assert.match(pa, /Feuille de contrôle et cases à recopier/); assert.doesNotMatch(pa, /data-lien="\/perso"/);
 });
 
 test('cinq onglets (D60) : Comptes retiré, Résultats en 2e, « Bilan comptable » séparé', () => {

@@ -262,7 +262,7 @@
     const mal = new Set(lignes(b.enRetard).filter((x) => x.cle && /mal lue/.test(String(x.question || ''))).map((x) => x.cle));
     let h = '';
     if (dp.ailleurs != null) {
-      h += `<div class="mt"><div><div class="t">${pl(dp.ailleurs, 'dépense à trancher', 'dépenses à trancher')}</div><div class="s">pro ou perso, pas encore tranchées : à trancher dans la location meublée${nb(dp.voirLmnp.total) != null ? ` · sur ${dp.voirLmnp.total} lignes` : ''}</div><div class="s">Une fois perso, aucun papier à garder : un papier n’est gardé que pour ce qui baisse l’impôt (dons, plan retraite, emploi à domicile, frais réels…).</div></div><span class="pill" data-ent="lmnp" style="padding:6px 12px;font-size:12.5px;flex:none">Ouvrir</span></div>`;
+      h += `<div class="mt"><div><div class="t">${dp.ailleurs} ${dp.ailleurs > 1 ? 'dépenses à trancher' : 'dépense à trancher'}</div><div class="s">pro ou perso, pas encore tranchées : à trancher dans la location meublée${nb(dp.voirLmnp.total) != null ? ` · sur ${dp.voirLmnp.total} lignes` : ''}</div><div class="s">Une fois perso, aucun papier à garder : un papier n’est gardé que pour ce qui baisse l’impôt (dons, plan retraite, emploi à domicile, frais réels…).</div></div><span class="pill" data-ent="lmnp" style="padding:6px 12px;font-size:12.5px;flex:none">Ouvrir</span></div>`;
       return h;
     }
     const l = [...dp.liste].sort((x, y) => String(y.date).localeCompare(String(x.date)));
@@ -511,7 +511,7 @@
     // D128 (P6, P10) : perso : ce qui bloque le contrôle des relevés, mêmes lignes et mêmes mots que l'Accueil (ComptaVues.blocagesReleves)
     if (d._photo && d._photo.type === 'foyer' && racine.ComptaVues.blocagesReleves) for (const x of racine.ComptaVues.blocagesReleves(d, ui)) autres.unshift(ui.row(C[x.c][0], C[x.c][1], x.ic, x.titre, x.sous, x.attrs));
     if (autres.length) h += `<div class="card" style="margin-top:10px">${autres.join('')}</div>`;
-    const titres = { manquants: 'Papiers manquants', doublons: 'Papiers peut-être en double', depenses: 'Dépenses à justifier' };
+    const titres = { manquants: 'Papiers manquants', doublons: 'Papiers peut-être en double', depenses: L.depenses && L.depenses.ailleurs != null ? 'Dépenses à trancher' : 'Dépenses à justifier' }; // D130 (P8) : perso = à trancher (D129)
     const corps = { manquants: () => vueManquants(L, d, ui), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };
     for (const k of Object.keys(corps)) {
       const n = L[k].n;

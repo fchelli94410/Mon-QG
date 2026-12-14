@@ -373,7 +373,7 @@
     const fin = ['Mode d’emploi sans l’appli', 'Cases et pièces en un fichier', planb];
     if (close) return [...(ac === A ? [clo] : []), fin];
     return [
-      ['Feuille de contrôle à signer', 'Cases à recopier sur impots.gouv avec leur pièce', '/perso'],
+      ['Feuille de contrôle et cases à recopier', `après le 31/12/${A}`, ''], // D130 (P8) : rien à signer ni à recopier tant que l'année est en cours
       // D127 (P5, B, relecture) : la page /perso choisit seule ses années : aucune année tirée de l'année affichée ici
       [ae ? `Déclaration ${ae} en préparation` : 'Déclaration en préparation', ae ? `Revenus ${ae}, pas encore déclarés` : 'Revenus de l’année en cours, pas encore déclarés', '/perso?o=encours'],
       clo, fin
@@ -478,7 +478,6 @@
    * année close : chaque étape faite ouvre le papier lu (rien à faire), aucune action (l'avis corrigé attendu va dans l'Agenda de l'année en cours). */
   function boutonPerso(x, ui, definitif, p, an) {
     const b = (attrs, t) => `<button type="button" class="pill bc-bt" ${attrs}>${ui.esc(t)}</button>`;
-    const off = (t) => `<button type="button" class="pill bc-bt" disabled style="opacity:1;color:#4B5563;border:1px dashed #C9CCD3;background:transparent">${ui.esc(t)}</button>`;
     if (x.id === 'revenus') return b('data-onglet="1"', 'Voir les revenus'); // D127 (P5, B) : mène à Résultats (vraie page), même année close
     if (definitif) {
       if (x.etat !== 'fait') return ''; // relecture D124 puis D128 (B6) : année close, aucune action ; « attendu » reste écrit
@@ -491,11 +490,12 @@
       return '';
     }
     const tard = x.etat === 'plus tard';
+    if (tard) return ''; // D130 (P8) : étape pas encore ouverte = aucun bouton (rien à faire avant son heure)
     if (x.id === 'papiers') return x.etat === 'fait' || x.etat === 'sans objet' ? '' : b('data-onglet="2"', 'Aller aux papiers');
-    if (x.id === 'cases') return tard ? off('Voir les cases') : b('data-lien="/perso"', 'Voir les cases');
-    if (x.id === 'controle') return tard ? off('Voir le contrôle') : b('data-lien="/perso"', 'Voir le contrôle');
-    if (x.id === 'depot') return tard ? off('Ouvrir impots.gouv') : '<a class="pill bc-bt" href="https://www.impots.gouv.fr/accueil" target="_blank" rel="noopener">Ouvrir impots.gouv</a>';
-    if (x.id === 'avis') return tard ? off('Voir l’avis') : b('data-action="pieces"', 'Voir l’avis');
+    if (x.id === 'cases') return b('data-lien="/perso"', 'Voir les cases');
+    if (x.id === 'controle') return b('data-lien="/perso"', 'Voir le contrôle');
+    if (x.id === 'depot') return '<a class="pill bc-bt" href="https://www.impots.gouv.fr/accueil" target="_blank" rel="noopener">Ouvrir impots.gouv</a>';
+    if (x.id === 'avis') return b('data-action="pieces"', 'Voir l’avis');
     if (x.id === 'rectification' && x.etat === 'attendu') return b('data-action="deposer"', 'Déposer l’avis corrigé');
     return '';
   }
