@@ -4,6 +4,7 @@
 // Fonctions pures, ré-exportées par api/_gestion.js.
 import { PERSO, PRENOM } from './_config.js';
 import { noteProuvee, noteAFaireVoir, chiffresDePerso, traiteParNote, memeChiffre } from './_verite.js';
+import { avisRefaitEgal, ANNEE_CLOSE } from './_perso.js';
 
 // doc.connu : « 1GB » (mot cherché dans les revenus de l'année) ou { cle: "avis.avance", mot, libelle, decalage }
 //   (decalage -1 : l'avance de janvier AAAA figure sur l'avis des revenus AAAA-1). Cherché dans config/perso.json,
@@ -133,6 +134,9 @@ export function impotsNonLus(fichiers, perso = PERSO) {
   const anDe = (f) => (/revenus\D{0,12}(20\d\d)/i.exec(String(f.nom)) || [])[1];
   const etatAn = (an) => {
     const a = (perso || {})[`annee${an}`] || {};
+    // D132 (P10) : un expert-comptable ne relit plus un avis que le barème redonne à l'euro (même contrôle que le Bilan, étape 6) :
+    // l'année close refaite à l'identique par l'appli sort de « à relire » ; toute autre année, ou un écart, y reste
+    if (Number(an) === ANNEE_CLOSE && avisRefaitEgal(a)) return null;
     const notes = Array.isArray(a.notes) ? a.notes : [];
     const chiffres = [...chiffresDePerso(a), ...notes.filter((n) => n && Number.isFinite(n.montant))];
     if (!chiffres.length) return 'jamais lu';

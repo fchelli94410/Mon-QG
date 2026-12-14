@@ -233,7 +233,8 @@
       // action ici) ; dates de l'année lues (d._photo.datesAnnee, même fonction que le Bilan) ; plus de « ses »
       const AC = p.type === 'foyer' && p.impot && Array.isArray(p.impot.aVerifier) ? p.impot.aVerifier.find((x) => x && x.texte === 'Avis corrigé attendu') : null;
       let h = `<div class="card pad"><span class="tagg">Année ${anC} close</span><div class="s" style="margin-top:6px">Toutes les déclarations ${anC} sont faites${AC ? '.' : ' : plus d’échéance pour cette année.'}</div>`;
-      if (AC) h += `<div class="s" style="margin-top:8px;color:#4B5563${cour ? ';cursor:pointer" data-an="' + ui.esc(cour) + '" role="button" tabindex="0' : ''}">Avis corrigé attendu${AC.corrective ? ` (corrective du ${ui.esc(AC.corrective)})` : ''}${cour ? ` · suivi dans l’agenda ${ui.esc(cour)} ›` : ''}</div>`;
+      // D132 (P10, G10) : un seul lien vers l'année en cours, le bouton « Voir l'agenda » ; la sous-ligne le dit sans « › »
+      if (AC) h += `<div class="s" style="margin-top:8px;color:#4B5563">Avis corrigé attendu${AC.corrective ? ` (corrective du ${ui.esc(AC.corrective)})` : ''}${cour ? ` · suivi dans l’agenda ${ui.esc(cour)}` : ''}</div>`;
       h += `${cour ? `<div class="ag2-acts"><span class="pill" data-an="${ui.esc(cour)}">Voir l’agenda ${ui.esc(cour)}</span></div>` : ''}</div>`;
       const DA = tab(p.datesAnnee).filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) && x.quoi);
       if (DA.length) h += ui.H('Dates de l’année', '') + `<div class="card">${DA.map((x) => `<div class="ag2-it"><span class="ag2-pt" style="background:#2E9E62"></span><div class="ag2-rb"><div class="ag2-r1"><span class="ag2-tt">${ui.esc(x.quoi)}</span><span class="ag2-dt ag2-dt-l">${ui.esc(ui.dateFr(x.date))}</span></div><div class="ag2-r3"><span class="tagv">fait</span></div></div></div>`).join('')}</div>`;

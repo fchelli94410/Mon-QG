@@ -439,6 +439,21 @@
     return `<details class="pap-plus"><summary class="h" style="cursor:pointer;list-style:none"><span>Sources</span></summary>${h}</details>`;
   }
 
+  /** D131 (P9, P8) puis D132 (P10, P16, P18, P20) : papiers attendus reçus, nombre lu (total.ok, cases « ok » du catalogue) et liste
+   * par type lue (d.recus, même source), pour l'année close et l'année en cours. Nombre absent : « incomplet », rien calculé ;
+   * liste montrée seulement si elle a autant de papiers que le nombre ; « N papiers » écrit seulement au-delà de 1. */
+  function recusCarte(d, ui, haut) {
+    const t = d.total && typeof d.total === 'object' ? d.total : {}, nOk = typeof t.ok === 'number' ? t.ok : null;
+    const R = Array.isArray(d.recus) ? d.recus.filter((x) => x && (x.nomEcran || x.document)) : null;
+    let c = `<div class="pap-n" style="margin-top:${haut}"><b style="font-size:28px;font-weight:700;color:#1F2937">${nOk == null ? 'incomplet' : nOk}</b><div class="t">${nOk === 1 ? 'papier attendu reçu' : 'papiers attendus reçus'}</div></div>`;
+    if (nOk && R && R.length === nOk) {
+      const g = new Map(), C = ui.COUL;
+      for (const x of R) { const k = String(x.nomEcran || x.document); g.set(k, (g.get(k) || 0) + 1); }
+      c += `<div style="margin-top:10px">${[...g].map(([k, n]) => ui.row(C.gris[0], C.gris[1], 'doc', ui.esc(k), n > 1 ? `${n} papiers` : '', ' data-action="pieces" role="button" tabindex="0" style="cursor:pointer"')).join('')}</div>`;
+    }
+    return c;
+  }
+
   racine.ComptaVues.papiers = function (ent, d, ui) {
     d = d && typeof d === 'object' ? d : {};
     ent = ent || {};
@@ -461,16 +476,9 @@
       // total.ok = papiers attendus reçus (cases « ok » du catalogue, listés dans d.recus, même source) ; total.a_classer = autres
       // fichiers des dossiers, reconnus comme aucun papier attendu. Jamais additionnés ni reliés à l'écran.
       if (foyerClos) {
-        const nOk = typeof t.ok === 'number' ? t.ok : null, R = Array.isArray(d.recus) ? d.recus.filter((x) => x && (x.nomEcran || x.document)) : null;
+        const nOk = typeof t.ok === 'number' ? t.ok : null;
         let c = `<span class="tagg">Année ${esc(anneeDe(d) || d._photo.an || '')} close</span><div class="s" style="margin-top:6px">Déclaration déposée : plus rien à déposer ni à trancher ici.</div>`;
-        if (nOk != null && nOk > 0) {
-          c += `<div class="pap-n" style="margin-top:14px"><b style="font-size:28px;font-weight:700;color:#1F2937">${nOk}</b><div class="t">${nOk > 1 ? 'papiers attendus reçus' : 'papier attendu reçu'}</div><div class="s">papiers que le catalogue de l’année attendait, reçus</div></div>`;
-          if (R && R.length === nOk) {
-            const g = new Map();
-            for (const x of R) { const k = String(x.nomEcran || x.document); g.set(k, (g.get(k) || 0) + 1); }
-            c += `<div style="margin-top:10px">${[...g].map(([k, n]) => ui.row(C.gris[0], C.gris[1], 'doc', esc(k), n > 1 ? `${n} papiers` : '1 papier', ' data-action="pieces" role="button" tabindex="0" style="cursor:pointer"')).join('')}</div>`;
-          }
-        }
+        if (nOk != null && nOk > 0) c += recusCarte(d, ui, '14px');
         // D127 (relecture) : ce qui n'a jamais été reçu ou rangé reste dit, en archive grise (rien caché, rien « à faire »)
         const bq = d.banque && typeof d.banque === 'object' ? d.banque : {}, an0 = anneeDe(d) || d._photo.an || '', arch = [];
         for (const cm of Array.isArray(bq.comptesManquants) ? bq.comptesManquants : []) { const n = Array.isArray(cm && cm.mois) ? cm.mois.length : 0; if (n) arch.push(`Archive : ${n} ${n > 1 ? 'relevés' : 'relevé'} ${cm.compte || 'de banque'} ${an0} jamais ${n > 1 ? 'reçus' : 'reçu'}`); }
@@ -506,7 +514,7 @@
       ['manquants', L.manquants.n, L.manquants.n <= 1 ? 'papier manquant' : 'papiers manquants', 'papiers attendus pas encore reçus, relevés de banque compris', C.rouge[1], 'ajouter le papier'],
       ['doublons', L.doublons.n, L.doublons.n <= 1 ? 'papier peut-être en double' : 'papiers peut-être en double', 'deux papiers qui se ressemblent : même papier ou non ?', C.ambre[1], 'répondre oui ou non'],
       // D129 (P7) : perso : débits ni perso ni pro (D39) = « à trancher », pas « à justifier » ; un papier perso seulement s'il baisse l'impôt
-      ['depenses', L.depenses.n, L.depenses.ailleurs != null ? (L.depenses.n <= 1 ? 'dépense à trancher' : 'dépenses à trancher') : L.depenses.n <= 1 ? 'dépense à justifier' : 'dépenses à justifier', L.depenses.ailleurs != null ? 'pro ou perso, pas encore tranchées' : 'paiements du relevé sans facture trouvée', '#1A1C21', L.depenses.ailleurs != null ? 'à trancher dans la location meublée' : 'déposer la facture ou dire ce que c’est'], // D127 (P5, P1) : une seule consigne
+      ['depenses', L.depenses.n, L.depenses.ailleurs != null ? (L.depenses.n <= 1 ? 'dépense à trancher' : 'dépenses à trancher') : L.depenses.n <= 1 ? 'dépense à justifier' : 'dépenses à justifier', L.depenses.ailleurs != null ? 'pro ou perso' : 'paiements du relevé sans facture trouvée', '#1A1C21', L.depenses.ailleurs != null ? 'à trancher dans la location meublée' : 'déposer la facture ou dire ce que c’est'], // D127 (P5, P1) : une seule consigne
     ];
     tuiles.sort((a, b) => (a[1] > 0 ? 0 : 1) - (b[1] > 0 ? 0 : 1)); // D103 tour 3 : ce qui demande une action d'abord, le 0 à la fin
     // D103 tour 3 (page vide sous les chiffres) : la 1re liste à traiter est ouverte d'office tant que rien n'a été choisi
@@ -529,6 +537,7 @@
     // D128 (P6, P10) : perso : ce qui bloque le contrôle des relevés, mêmes lignes et mêmes mots que l'Accueil (ComptaVues.blocagesReleves)
     if (d._photo && d._photo.type === 'foyer' && racine.ComptaVues.blocagesReleves) for (const x of racine.ComptaVues.blocagesReleves(d, ui)) autres.unshift(ui.row(C[x.c][0], C[x.c][1], x.ic, x.titre, x.sous, x.attrs));
     if (autres.length) h += `<div class="card" style="margin-top:10px">${autres.join('')}</div>`;
+    if (foyerP) h += `<div class="card pad pap-recus" style="margin-top:10px">${recusCarte(d, ui, '0')}</div>`; // D132 (P10, P16) : comme l'année close
     const titres = { manquants: 'Papiers manquants', doublons: 'Papiers peut-être en double', depenses: L.depenses && L.depenses.ailleurs != null ? 'Dépenses à trancher' : 'Dépenses à justifier' }; // D130 (P8) : perso = à trancher (D129)
     const corps = { manquants: () => vueManquants(L, d, ui), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };
     for (const k of Object.keys(corps)) {

@@ -119,7 +119,7 @@
    * docs = b.documents.docs (null = parcours pas encore lu) ; p = pièces de l'année avec cabinet (null = pas lues). Rien n'est calculé. */
   function documentsAnnee(ui, docs, p, an, ent = { id: 'lmnp' }, pages = true, photo = null) {
     const L = docs && docs.length ? docs.map((x) => ({ id: x.id || '', titre: x.titre, sous: x.detail, ouvrir: x.lien, modifier: x.modifier }))
-      : pages ? liens(ent, an, photo).map(([t, s, l]) => ({ id: '', titre: t, sous: s, ouvrir: l })) : [];
+      : pages ? liens(ent, an, photo).map(([t, s, l]) => ({ id: '', titre: t, sous: s, ouvrir: l, inactif: l === '' })) : []; // D132 (P10, B18) : page pas encore ouverte = « Ouvrir » inactif
     const lignes = ((p && p.cabinet) || []).map((x) => ({ id: '', titre: x.titre, sous: `${x.format} · du cabinet`, externe: x.lien || '' })).concat(L);
     const fichiers = []; // D109 (M6) : FEC, grand livre, balance et dossier complet regroupés dans « Fichiers pour le cabinet » (replié)
     const sansPiece = p && (p.aucune || !(p.liens || []).length);
@@ -130,7 +130,7 @@
       else (POUR_CABINET[x.id] ? fichiers : lignes).push({ id: '', titre: P[0] || x.titre, sous: [P[1], fmtPiece(x.format)].filter(Boolean).join(' · '), telecharger: x.lien });
     }
     const C = ui.COUL, e = ui.esc;
-    const acts = (l) => (l.ouvrir ? `<button type="button" class="bc-nt" data-lien="${e(l.ouvrir)}">Ouvrir</button>` : '')
+    const acts = (l) => (l.ouvrir ? `<button type="button" class="bc-nt" data-lien="${e(l.ouvrir)}">Ouvrir</button>` : l.inactif ? `<button type="button" class="bc-nt bc-off" disabled aria-disabled="true" title="${e(l.sous || '')}">Ouvrir</button>` : '')
       + (l.externe ? `<a class="bc-nt" href="${e(l.externe)}" target="_blank" rel="noopener">Ouvrir</a>` : '')
       + (l.telecharger ? `<a class="bc-nt" href="${e(l.telecharger)}" download>Télécharger</a>` : '');
     const mod = L.filter((x) => x.modifier);
@@ -493,7 +493,8 @@
     const tard = x.etat === 'plus tard';
     // D130 (P8) puis D131 (P9, B2) : étape pas encore ouverte = bouton grisé, pas cliquable (rien à faire avant son heure), seulement s'il
     // mène à une page qui existe (/perso, impots.gouv, recherche des papiers) ; sinon aucun. Même forme que le parcours des sociétés.
-    const off = (t) => `<button type="button" class="pill bc-bt" disabled style="opacity:1;color:#4B5563;border:1px dashed #C9CCD3;background:transparent">${ui.esc(t)}</button>`;
+    // D132 (P10, B17) : une seule règle : étape « plus tard » = bouton nettement inactif (gris pâle, curseur interdit), infobulle = sa sous-ligne
+    const off = (t) => `<button type="button" class="pill bc-bt bc-off" disabled aria-disabled="true" title="${ui.esc(x.detail || 'plus tard')}">${ui.esc(t)}</button>`;
     if (tard) return x.id === 'cases' ? off('Voir les cases') : x.id === 'controle' ? off('Voir le contrôle') : x.id === 'depot' ? off('Ouvrir impots.gouv') : x.id === 'avis' ? off('Voir l’avis') : '';
     if (x.id === 'papiers') return x.etat === 'fait' || x.etat === 'sans objet' ? '' : b('data-onglet="2"', 'Aller aux papiers');
     if (x.id === 'cases') return b('data-lien="/perso"', 'Voir les cases');

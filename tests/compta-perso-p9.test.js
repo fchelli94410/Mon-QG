@@ -58,7 +58,8 @@ test('P9-3 (G9, G5, G6) : Agenda 2025 : « Toutes les déclarations 2025 sont fa
   assert.match(h, /Toutes les déclarations 2025 sont faites/);
   assert.doesNotMatch(h, /ses déclarations/);
   assert.doesNotMatch(h, /plus d’échéance/);
-  assert.match(h, /Avis corrigé attendu \(corrective du 30\/11\) · suivi dans l’agenda 2026 ›/);
+  // D132 (P10, G10) : sous-ligne sans « › » (le bouton « Voir l'agenda 2026 » est le seul lien)
+  assert.match(h, /Avis corrigé attendu \(corrective du 30\/11\) · suivi dans l’agenda 2026<\/div>/);
   assert.match(h, /Dates de l’année/);
   assert.match(h, /Déclaration déposée<\/span><span class="ag2-dt ag2-dt-l">03\/06\/2026/);
   assert.match(h, /Déclaration corrective déposée<\/span><span class="ag2-dt ag2-dt-l">30\/11\/2026/);

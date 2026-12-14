@@ -16,7 +16,8 @@ test('P7-1 : Accueil perso : « N dépenses à trancher · pro ou perso, dans la
 test('P7-2 : Papiers perso : tuile et ligne disent la même chose, une seule consigne', () => {
   const p = lire('public/compta-papiers.js');
   assert.match(p, /L\.depenses\.ailleurs != null \? \(L\.depenses\.n <= 1 \? 'dépense à trancher' : 'dépenses à trancher'\)/);
-  assert.match(p, /'pro ou perso, pas encore tranchées'/);
+  // D132 (P10, P17) : « trancher » dit une fois (le lien « à trancher dans la location meublée » reste)
+  assert.match(p, /'pro ou perso'/);
   assert.match(p, /'à trancher dans la location meublée'/);
   assert.doesNotMatch(p, /perso sans papier<\/div>/);
   assert.match(p, /un papier n’est gardé que pour ce qui baisse l’impôt/);

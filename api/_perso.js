@@ -171,6 +171,11 @@ export function rejouerAvis(a, { pinel } = {}) {
       ...(pinel === undefined && a.avis && a.avis.impot !== r.reste ? [`impôt ${r.reste} € ≠ avis ${a.avis.impot} €`] : [])] };
 }
 
+// D132 (P10, règle de Franck du 09/12 11 h : faire ce que ferait un expert-comptable) : l'avis de l'année close est-il refait à
+// l'identique par l'appli (barème lu appliqué au revenu imposable lu sur l'avis) ? Seule source de anClos.controleOk (Bilan
+// étape 6, carte d'impôt) et de « papiers d'impôts à relire » (api/_chiffres_connus.js) : D72.
+export const avisRefaitEgal = (a = DONNEES_CLOSE) => !!(a && a.avis && Number.isFinite(a.revenuImposable) && Number.isFinite(a.avis.impot) && impotBareme(a.revenuImposable).net === a.avis.impot);
+
 export function etatPerso(base = BASE_COMMUNE) {
   const controle = impotBareme(DONNEES_CLOSE.revenuImposable).net; // doit redonner l'impôt de l'avis
   const corrige = avecReduction(DONNEES_CLOSE.avis.impot, DONNEES_CLOSE.pinel);
@@ -186,7 +191,7 @@ export function etatPerso(base = BASE_COMMUNE) {
     calendrier: echeances(CALENDRIER, new Date().toISOString().slice(0, 10), { perso: CONFIG_PERSO }), // 05/12 (faille A12)
     comparaisons: comparaisons(CONFIG_PERSO), // 05/12 (faille A08) : cases N-1 absentes en N signalées
     aVerifier: Object.entries(CONFIG_PERSO).flatMap(([k, v]) => (/^annee\d{4}$/.test(k) && Array.isArray(/** @type {any} */ (v).aVerifier) ? /** @type {any} */ (v).aVerifier.map((texte) => ({ annee: Number(k.slice(5)), texte })) : [])), // 06/12 (P7)
-    anClos: { ...DONNEES_CLOSE, controle, controleOk: controle === DONNEES_CLOSE.avis.impot, avecPinel: corrige, rejoue: rejouerAvis(DONNEES_CLOSE), rejoueAvecPinel: rejouerAvis(DONNEES_CLOSE, { pinel: DONNEES_CLOSE.pinel }) },
+    anClos: { ...DONNEES_CLOSE, controle, controleOk: avisRefaitEgal(), avecPinel: corrige, rejoue: rejouerAvis(DONNEES_CLOSE), rejoueAvecPinel: rejouerAvis(DONNEES_CLOSE, { pinel: DONNEES_CLOSE.pinel }) },
     // 04/12 (audit M4) : même sens que le formulaire : revenu de gérant AVANT PER (1 500 € après PER + le PER)
     anEstime: { ...d, sansSalaire: estimerAnnee(d.revenuGerantSansSalaire + d.per, d), cible: revenuPourPinel(d) }
   };

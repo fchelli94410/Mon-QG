@@ -103,8 +103,9 @@ test('avis d’impôt rangé mais jamais lu : signalé « à lire » ; lu, d’u
   assert.equal(impotsNonLus([{ nom: '2026 - Avis impot 2026 sur revenus 2025.pdf', dossier: D }], { annee2025: { notes: [{ ...prouvee, relu: false }] } }).length, 1, 'note non relue : reproposé');
 });
 
-test('les avis déjà rangés (2021 à 2025) ont leurs chiffres dans perso.json, mais non vérifiés : tous reproposés à la relecture (V1)', () => {
+// D132 (P10, règle de Franck du 09/12 11 h) : l'avis de l'année close, refait à l'identique par l'appli, n'est plus à relire
+test('les avis déjà rangés (2021 à 2024) ont leurs chiffres dans perso.json, mais non vérifiés : reproposés à la relecture (V1) ; l’année close refaite égale : non (D132)', () => {
   const D = '03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026';
   const l = impotsNonLus([2021, 2022, 2023, 2024, 2025].map((a) => ({ nom: `${a + 1} - Avis impot ${a + 1} sur revenus ${a}.pdf`, dossier: D })));
-  assert.deepEqual(l.map((f) => [f.an, f.raison]), [2021, 2022, 2023, 2024, 2025].map((a) => [a, 'chiffres non vérifiés : à relire avec l’empreinte de la pièce']));
+  assert.deepEqual(l.map((f) => [f.an, f.raison]), [2021, 2022, 2023, 2024].map((a) => [a, 'chiffres non vérifiés : à relire avec l’empreinte de la pièce']));
 });

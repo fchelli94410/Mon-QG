@@ -37,7 +37,7 @@ export function resultatsPerso({ an, perso, etat, impot }) {
       if (regle) out.regles.push(`${m[1]} : ${m[2]}`);
       return { libelle: m[1], ...(m[3] || !regle ? { precision: [regle ? '' : m[2], m[3] || ''].filter(Boolean).join(' · ') } : {}) };
     };
-    if (num(S.revenuGerant)) { out.lignes.push({ libelle: 'Revenus de gérant', precision: 'case 1GB', montant: Math.round(S.revenuGerant) }); out.regles.push('Revenus de gérant : estimés avant le plan retraite payé par la société'); }
+    if (num(S.revenuGerant)) { out.lignes.push({ libelle: 'Revenus de gérant', precision: 'case 1GB de la déclaration', montant: Math.round(S.revenuGerant) }); out.regles.push('Revenus de gérant : estimés avant le plan retraite payé par la société'); }
     if (num(E.per) && E.per) out.lignes.push({ libelle: 'Plan retraite payé par la société', precision: 'déduit', montant: -Math.round(E.per) });
     for (const x of Array.isArray(E.connus) ? E.connus : []) if (x && num(x.montant)) out.lignes.push({ ...coupe(x.libelle), montant: Math.round(x.montant) });
     if (num(S.deduction) && S.deduction) { out.lignes.push({ libelle: 'Déduction de 10 %', montant: -Math.round(S.deduction) }); out.regles.push('Déduction de 10 % : calculée par l’appli sur les revenus qui y ont droit'); }

@@ -51,7 +51,9 @@
     const tete = `<div class="ptete"><div class="ptete-g${foyerTete ? ' ptete-an' : ''}"><h1>${ui.esc(TITRES[onglet] || e.nom)}${VUES[onglet] === 'agenda' ? '' : ' ' + ui.esc(an)}</h1>${close && !exos ? '<span class="tagg">Année close · chiffres finalisés</span>' : ''}${exos}</div>${actions}</div>`;
     // D90 : « Haut de page » (NN/g, Back-to-Top : bas à droite, libellé texte, montré seulement en remontant après plusieurs écrans)
     const btnHaut = `<button type="button" class="haut" data-action="haut" aria-label="Revenir en haut de la page" hidden>${ui.ic('up', 14)}Haut de page</button>`;
-    return `<div class="tel">${haut}${liste}<div class="main">${d ? aJour(d._fraicheur, d._ajOuvert, ui, close) : ''}${tete}${bandeau}${corps}</div>${ui.tabs(onglet)}${btnHaut}</div>`;
+    // D132 (P10, R14) : tant que l'état « À jour » n'est pas lu, sa place est gardée (même hauteur d'en-tête sur chaque onglet)
+    const ajAttente = '<div class="aj"><span class="aj-p aj-att" aria-busy="true"><i></i>À jour au …</span></div>';
+    return `<div class="tel">${haut}${liste}<div class="main">${d && d._fraicheur ? aJour(d._fraicheur, d._ajOuvert, ui, close) : ajAttente}${tete}${bandeau}${corps}</div>${ui.tabs(onglet)}${btnHaut}</div>`;
   }
 
   /** D100 : pastille « À jour au … · N retards ▾ » et son panneau (maquette validée par Franck le 13/12). f = réponse de vue=fraicheur. */
