@@ -319,7 +319,8 @@ test('D170 : la plus ancienne question jamais montrée (3 jours ou plus) prend u
   assert.ok(p.file.some((x) => x.id === 'v2'), 'la plus ancienne passe');
   assert.ok(!p.file.some((x) => x.id === 'v1'), 'une seule par jour');
   // 2e passage du même jour : v2 déjà montrée aujourd'hui, aucune autre ancienne ne passe devant
-  const v2 = { ...vieilles[1], contexte: { ...vieilles[1].contexte, posee_jour: jour } };
+  assert.equal(p.changements.find((c) => c.id === 'v2').reservee_jour, jour, 'place notée (D171)');
+  const v2 = { ...vieilles[1], contexte: { ...vieilles[1].contexte, posee_jour: jour, reservee_jour: jour } };
   const o2 = [...autres, vieilles[0], v2];
   const p2 = planDuJour({ ouvertes: o2, toutes: o2, jour });
   assert.ok(!p2.file.some((x) => x.id === 'v1'));
@@ -327,4 +328,27 @@ test('D170 : la plus ancienne question jamais montrée (3 jours ou plus) prend u
   const recente = { ...vieilles[0], id: 'r', cree_le: '2026-12-13T08:00:00Z' };
   const o3 = [...autres, recente];
   assert.ok(!planDuJour({ ouvertes: o3, toutes: o3, jour }).file.some((x) => x.id === 'r'));
+});
+
+// D171 (14/12) : une question ancienne déjà montrée (du 08/12) dans la journée ne prend plus la place de la question de la boîte
+test('D171 : une ancienne question déjà montrée dans la journée ne bloque pas la place réservée', async () => {
+  const { planDuJour } = await import('../api/_coeur/questionsFile.js');
+  const jour = '2026-12-14';
+  const deja = { id: 'm', statut: 'ouverte', cree_le: '2026-12-08T08:00:00Z', action: { type: 'meme_tache' }, contexte: { posee_jour: jour } };
+  const autres = Array.from({ length: 6 }, (_, i) => ({ id: 'a' + i, statut: 'ouverte', cree_le: '2026-12-14T08:00:00Z', action: { type: 'meme_tache' }, contexte: {} }));
+  const boite = { id: 'b', statut: 'ouverte', cree_le: '2026-12-07T08:00:00Z', action: { type: 'boite_quoi' }, contexte: { source: 'boite' } };
+  const o = [deja, ...autres, boite];
+  const p = planDuJour({ ouvertes: o, toutes: o, jour });
+  assert.equal(p.file.length, 5);
+  assert.ok(p.file.some((x) => x.id === 'b'), 'la question de la boîte passe');
+});
+
+test('D171 (relecture) : la place du jour reste prise même si la question qui l\'a eue est déjà répondue', async () => {
+  const { planDuJour } = await import('../api/_coeur/questionsFile.js');
+  const jour = '2026-12-14';
+  const fermee = { id: 'v1', statut: 'repondue', reponse: 'Traité', cree_le: '2026-12-07T08:00:00Z', action: { type: 'boite_quoi' }, contexte: { posee_jour: jour, reservee_jour: jour } };
+  const autres = Array.from({ length: 6 }, (_, i) => ({ id: 'a' + i, statut: 'ouverte', cree_le: '2026-12-14T08:00:00Z', action: { type: 'meme_tache' }, contexte: {} }));
+  const v2 = { id: 'v2', statut: 'ouverte', cree_le: '2026-12-08T08:00:00Z', action: { type: 'boite_quoi' }, contexte: { source: 'boite' } };
+  const p = planDuJour({ ouvertes: [...autres, v2], toutes: [fermee, ...autres, v2], jour });
+  assert.ok(!p.file.some((x) => x.id === 'v2'), 'une seule place par jour');
 });
