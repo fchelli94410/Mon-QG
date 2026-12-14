@@ -642,10 +642,10 @@ export function guichet(k) {
     if (!toutes) return [];
     const p = planDuJour({ ouvertes, toutes, jour, ordre: rang });
     const pasNotees = new Set();
-    for (const { id, posee_jour, reportee_le } of p.changements) {
+    for (const { id, posee_jour, reportee_le, reservee_jour } of p.changements) {
       const x = ouvertes.find((y) => y.id === id);
       if (!x) continue;
-      const contexte = { ...(x.contexte || {}), posee_jour };
+      const contexte = { ...(x.contexte || {}), posee_jour, ...(reservee_jour ? { reservee_jour } : {}) }; // D171
       if (reportee_le) contexte.reportee_le = reportee_le;
       const m = await base.modifier('qg_questions', id, { contexte }, x.version).catch(() => null);
       if (m) Object.assign(x, m); else if (posee_jour) pasNotees.add(id); // pas notée dans la journée : pas montrée (sinon une 6e passe)

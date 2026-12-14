@@ -15,6 +15,9 @@
   ],
   "veille": {
     "moi": { "re": "chelli|altedis" },
-    "maxQuestions": 3
+    "maxQuestions": 3,
+    "_noteCompta": "D171 (14/12/2026, Franck : « pourquoi garderais-tu un CV en compta ? ») : « nouvel expéditeur ? » seulement si l'objet ou le début du mail ressemble à un papier de compta (compta) et jamais pour un CV, une candidature ou une offre (horsCompta).",
+    "compta": { "re": "factur|invoice|re[çc]u|receipt|relev[ée]|statement|avis d|[ée]ch[ée]ancier|quittance|attestation|avoir|commande|order|paiement|payment|pr[ée]l[èe]vement|abonnement|subscription|cotisation|imp[ôo]t|taxe|contrat|devis|note de frais|bulletin|bilan|liasse" },
+    "horsCompta": { "re": "\\bcv\\b|candidat|curriculum|offre d'emploi|recrutement|postul|newsletter|webinar|invitation" }
   }
 }

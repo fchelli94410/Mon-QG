@@ -149,6 +149,13 @@ test('COL8 : nouvel expéditeur avec pièce jointe → question ; sans pièce jo
   assert.deepEqual(adressesDe(inbox), ['factures@nouveau.fr', 'info@sanspj.fr', 'connu@ancien.fr', 'fchelli@altedis.com']);
 });
 
+test('D171 : CV, candidature ou mail sans mot de compta → pas de question « nouvel expéditeur »', () => {
+  const mail = (address, subject, bodyPreview = '') => ({ from: { emailAddress: { name: 'X', address } }, hasAttachments: true, subject, bodyPreview });
+  const inbox = [mail('rh@cabinet.fr', 'Excellente candidature : 3 ans d\'expertise', 'Ci-joint mon CV'), mail('a@b.fr', 'Bonjour', 'photos du week-end'),
+    mail('invoice+statements@editeur.com', 'Your receipt from Editeur #1'), mail('c@d.fr', 'Votre facture de novembre')];
+  assert.deepEqual(nouveauxExpediteurs(inbox).map((x) => x.adresse), ['invoice+statements@editeur.com', 'c@d.fr']);
+});
+
 test('COL8 : question de janvier, une fois par an', () => {
   assert.equal(questionJanvier('2026-12-06'), null);
   const q = questionJanvier('2027-01-03');

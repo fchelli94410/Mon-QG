@@ -344,13 +344,20 @@ export function adressesDans(v, prof = 0) {
 }
 
 // Mails avec pièce jointe d'un expéditeur jamais vu (ni Franck lui-même).
+// D171 (14/12) : un CV, une candidature ou une offre n'est pas un papier de compta : la question n'est posée que si l'objet ou le
+// début du mail ressemble à un papier de compta (config/demandes.json › veille.compta / horsCompta).
+/** @param {any} m @param {{ compta?: RegExp, hors?: RegExp }} [o] */
+export const ressembleCompta = (m, { compta = DEMANDES.veille.compta, hors = DEMANDES.veille.horsCompta } = {}) => {
+  const t = `${(m && m.subject) || ''} ${(m && m.bodyPreview) || ''}`;
+  return !(hors && hors.test(t)) && (!compta || compta.test(t));
+};
 /** @param {any[]} mails messages Graph (from, hasAttachments, subject, receivedDateTime) @param {{ connus?: Set<string> | string[], moi?: RegExp }} [o] */
 export function nouveauxExpediteurs(mails, { connus = [], moi = DEMANDES.veille.moi } = {}) {
   const vus = new Set([...connus].map((x) => String(x).toLowerCase())), l = [];
   for (const m of mails || []) {
     const e = (m && m.from && m.from.emailAddress) || {};
     const adr = String(e.address || '').toLowerCase();
-    if (!m || !m.hasAttachments || !MAIL.test(adr) || (moi && moi.test(adr)) || vus.has(adr)) continue;
+    if (!m || !m.hasAttachments || !MAIL.test(adr) || (moi && moi.test(adr)) || vus.has(adr) || !ressembleCompta(m)) continue;
     vus.add(adr);
     l.push({ cle: `veille:mail:${adr}`, adresse: adr, mail: m, texte: `Nouvel expéditeur avec pièce jointe : ${e.name ? `${e.name} <${adr}>` : adr} (« ${String(m.subject || '').slice(0, 60)} »). Nouveau papier à suivre ?` });
   }
