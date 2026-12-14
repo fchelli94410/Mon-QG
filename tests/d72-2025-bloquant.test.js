@@ -66,3 +66,21 @@ test('D72 : le test casse vraiment : 100 € de plus sur une charge du registre 
   assert.notDeepEqual(ecarts(p.comparaison.fec), FIGE.fec);
   assert.notDeepEqual(ecarts(p.comparaison.liasse), FIGE.liasse);
 });
+
+// D110 (lot F1 FCI, 14/12/2026) : même règle pour la société à l'IS. Le résultat 2025 affiché par /compta (api/_compta_etat.js ›
+// photoSociete, année close) est LU dans la décision d'affectation signée et doit retomber au centime sur la balance du grand livre
+// du cabinet (config/fci.json › liasse › annees › 2025) ; charges par famille de la balance figées. Un écart = npm test rouge.
+test('D72 FCI : résultat 2025 affiché = perte de 41 421,75 € = décision signée = grand livre du cabinet ; familles figées', async () => {
+  const { photoSociete } = await import('../api/_compta_etat.js');
+  const { resultatDe } = await import('../api/_ecritures.js');
+  const { chiffresSociete } = await import('../api/_config.js');
+  const cfg = chiffresSociete('fci');
+  const o = await photoSociete('fci', 2025, { auj: '2026-12-14' });
+  assert.equal(o.close, true);
+  assert.equal(o.resultat.resultat, -4142175);
+  assert.equal(o.resultat.resultat, Math.round(cfg.approbation.decisionsLues['2025'].resultat * 100));
+  assert.equal(o.resultat.resultat, -resultatDe(cfg.liasse.annees['2025'].balance));
+  assert.deepEqual(o.resultat.aVerifier, []);
+  assert.deepEqual(o.resultat.familles.map((f) => [f.cle, f.montant]), [['60', 1440313], ['61', 980133], ['62', 1173476], ['63', 435300], ['64', 2591590], ['65', 9000], ['66', 68139], ['67', 180000], ['68', 2778963]]);
+  assert.equal(o.resultat.fiscal.resultat, -3182500);
+});

@@ -11,7 +11,7 @@ require('../public/compta-comptable.js'); // D57 : années passées et pièces d
 const ui = globalThis.ComptaUI;
 const bilan = globalThis.ComptaVues.bilan;
 const comptable = globalThis.ComptaVues.comptable;
-const E = (id) => ({ id, nom: id });
+const E = (id) => ({ id, nom: id, ...(id === 'lmnp' ? { type: 'location' } : {}) }); // D110 : type d'entité lu en config (liste des entités)
 const txt = (h) => h.replace(/<[^>]+>/g, ' ');
 
 const CF = {

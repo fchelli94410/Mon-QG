@@ -78,9 +78,11 @@
   let entites = [], ent = q.get('e') || 'lmnp', onglet = ongletDe(q.get('o')), menu = false;
   const an = Number(q.get('an')) || Number(new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 4)); // année à l'heure de Paris, comme le serveur
   const cache = {};
-  const photos = {}, photoVive = {}; // état des lieux de la 1re page (D53), location meublée seulement
+  const photos = {}, photoVive = {}; // état des lieux de la 1re page (D53) : location meublée, et société à l'IS (D110)
   const annees = () => { const e = entites.find((x) => x.id === ent); return e && Array.isArray(e.annees) ? e.annees : undefined; };
-  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (ent === 'lmnp' ? { _enCours: true } : undefined), _annees: annees(), _anChoisi: q.get('an') ? an : undefined, _fraicheur: fraiche, _ajOuvert: ajOuvert } : null, an, menu); };
+  // D110 (lot F1) : l'état des lieux chiffré dépend du type d'entité lu en config (liste des entités), jamais de son nom
+  const avecPhoto = (s) => { const e = entites.find((x) => x.id === s); return !!e && (e.type === 'location' || e.type === 'societeIS'); };
+  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (avecPhoto(ent) ? { _enCours: true } : undefined), _annees: annees(), _anChoisi: q.get('an') ? an : undefined, _fraicheur: fraiche, _ajOuvert: ajOuvert } : null, an, menu); };
   // D100 : « À jour au … » lu une fois par visite (même réponse pour toutes les entités : relevés et robots sont communs)
   let fraiche = /** @type {any} */ (null), ajOuvert = false;
   function fermerAJour() { ajOuvert = false; const p = app.querySelector('.aj-pan'); if (p) p.remove(); const b = app.querySelector('[data-action="ajour"]'); if (b) b.setAttribute('aria-expanded', 'false'); }
@@ -110,14 +112,14 @@
   // en direct de OneDrive (souvent plus de 30 s) la remplace dès qu'elle arrive. Jamais une copie sans sa date.
   const vivant = {};
   async function lirePhoto(s) {
-    if (s !== 'lmnp' || photoVive[s]) return;
+    if (!avecPhoto(s) || photoVive[s]) return;
     photoVive[s] = true;
     const base = `/api/compta-etat?s=${encodeURIComponent(s)}&vue=photo${qa()}`;
     try {
       if (!photos[s]) { const rc = await fetch(base + '&copie=1', { credentials: 'same-origin' }); const jc = rc.ok ? await rc.json().catch(() => null) : null; if (jc && !jc.copieAbsente && jc.copie && !photos[s]) { photos[s] = { ...jc, _enCours: true }; if (s === ent) montrer(); } }
       const r = await fetch(base, { credentials: 'same-origin' });
       const j = await r.json().catch(() => null);
-      if (r.ok && j && !(j.biensErreur && photos[s] && photos[s].biens)) photos[s] = j; else { photoVive[s] = false; if (photos[s]) photos[s] = { ...photos[s], _enCours: false, _echec: true }; else photos[s] = { biensErreur: (j && (j.erreur || j.message)) || `Erreur ${r.status}` }; }
+      if (r.ok && j && !(j.biensErreur && photos[s] && photos[s].biens) && !(j.photoErreur && photos[s] && photos[s].tresorerie && photos[s].tresorerie.lignes && photos[s].tresorerie.lignes.length)) photos[s] = j; else { photoVive[s] = false; if (photos[s]) photos[s] = { ...photos[s], _enCours: false, _echec: true }; else photos[s] = { biensErreur: (j && (j.erreur || j.message)) || `Erreur ${r.status}` }; }
     } catch { photoVive[s] = false; if (!photos[s]) photos[s] = { biensErreur: 'réseau indisponible' }; }
     if (s === ent) montrer();
   }

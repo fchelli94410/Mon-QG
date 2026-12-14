@@ -36,7 +36,19 @@
     // 1. Où en est la location meublée, en un coup d'œil (D55, D61) : argent qui reste vraiment, puis résultat imposable en second.
     // D103 (Franck 13/12 : titre en double) : le titre « Location meublée AAAA » est dans l’en-tête de la page (public/compta.js)
     h += ui.H('En un coup d’œil', ''); // D106 (A1) : la date est dans « À jour au … » en haut de page, plus redite ici
-    if (Array.isArray(p.biens) && p.biens.length) {
+    const V = racine.ComptaVues;
+    if (V.estSociete && V.estSociete(ent, d) && V.duoSociete) {
+      // D110 (lot F1) : société à l'IS : même duo que la location meublée (trésorerie nette des relevés, résultat comptable), puis
+      // un seul lien vers le détail par compte bancaire (onglet Résultats) ; chiffres de d._photo (api/_compta_tresorerie_societe.js)
+      if (p._enCours && !p.tresorerie && !p.resultat) h += '<div class="card pad"><div class="s">Lecture des relevés en cours…</div></div>';
+      else {
+        h += V.duoSociete(ui, p, an);
+        const nc = p.tresorerie && Array.isArray(p.tresorerie.comptes) ? p.tresorerie.comptes.length : 0;
+        if (nc) h += `<div class="card">${ui.row(C.vert[0], C.vert[1], 'bank', 'Voir le détail par compte bancaire', `${nc} compte${nc > 1 ? 's' : ''} · onglet Résultats`, ' data-onglet="1"')}</div>`;
+        if (p.photoErreur) h += ui.aCompleter([{ texte: 'Relancer la lecture des relevés', detail: String(p.photoErreur) }]);
+        if (p.copie && !p.figee && p._echec) h += `<p class="copie">Chiffres et rendez-vous de la lecture du ${ui.esc(ui.dateFr(p.copie))} · mise à jour impossible</p>`;
+      }
+    } else if (Array.isArray(p.biens) && p.biens.length) {
       // D61 (demande de Franck du 09/12) : le chiffre principal est l'argent qui reste vraiment (prêts compris, api/_compta_cashflow.js) ;
       // le résultat imposable passe en second, sur une ligne discrète. Incomplet = dit, avec la somme de ce qui est lu.
       const cf = p.cashflow;
