@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { pageJours, pageJour, carteTel, sousLigneTel, nomsJour, phraseCoach } from '../public/jours-tel.js';
 import { pageFicheTel, puceTel, choixDeplacer } from '../public/fiche-tel.js';
-import { pagePlus, ACCES } from '../public/plus-tel.js';
+import { pagePlus, ACCES, pageUnJour } from '../public/plus-tel.js';
 import { pageAttends } from '../public/attends.js';
 import { pageDossiers4 } from '../public/dossiers.js';
 
@@ -82,6 +82,13 @@ test('B3 : Plus : les listes avec un nombre d’abord, les zéros sur une ligne,
   assert.match(h, /href="\/siri.html"/);
   assert.match(h, /data-vue="reglages"/);
   assert.equal(ACCES.length, 6);
+  assert.match(h, /<button class="lien-b" data-vue="unjour">Un jour<\/button>/, 'M1 : « Un jour » ouvre la page du téléphone, pas l’ancien Programme');
+  assert.doesNotMatch(h, /data-vue="programme"/);
+  const u = pageUnJour({ aujourdhui: AUJ, groupes: [{ cle: 'zz-sansdate', titre: 'Sans date (un jour)', cartes: [{ id: 'u1', genre: 'tache', titre: 'Ranger le grenier inventé' }] }] });
+  assert.match(u, /<span>Un jour<\/span><span class="compteur">1<\/span>/);
+  assert.match(u, /data-id="u1"[^]*Ranger le grenier inventé/);
+  assert.match(u, /class="rond-b retour4" data-retour/);
+  assert.match(pageUnJour({ groupes: [] }), /Rien sans date/);
 });
 
 test('J1, D1 : modes téléphone par un nom ({ tel: true }), ordinateur inchangé', () => {
@@ -92,6 +99,8 @@ test('J1, D1 : modes téléphone par un nom ({ tel: true }), ordinateur inchang�
   assert.match(tel, /data-recu/);
   assert.doesNotMatch(tel, /h8-cote/);
   assert.match(tel, /data-actualiser-bas/);
+  assert.doesNotMatch(tel, /à relancer<\/span> Relance/, 'F4 : pas de redite « à relancer Relance à faire » sur l’iPhone');
+  assert.match(pageAttends(d, { pc: true }), /à relancer<\/span> Relance à faire/, 'ordinateur inchangé');
   const pc = pageAttends(d, { pc: true });
   assert.match(pc, /h8-cote/);
   assert.doesNotMatch(pc, /data-actualiser-bas/);
@@ -109,9 +118,9 @@ test('B1 : 4 onglets du téléphone ; versions des fichiers nouveaux dans sw.js'
   const onglets = html.slice(html.indexOf('id="onglets"'), html.indexOf('</nav>', html.indexOf('id="onglets"')));
   for (const v of ['jour', 'attends', 'projets', 'plus']) assert.match(onglets, new RegExp(`data-vue="${v}"`));
   assert.match(onglets, /data-vue="programme" class="hors-tel"/);
-  assert.match(html, /tel\.css\?v=1/);
+  assert.match(html, /tel\.css\?v=2/);
   const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  for (const f of ['/tel.css?v=1', '/jours-tel.js?v=1', '/fiche-tel.js?v=1', '/plus-tel.js?v=1']) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of ['/tel.css?v=2', '/jours-tel.js?v=2', '/fiche-tel.js?v=1', '/plus-tel.js?v=2']) assert.ok(sw.includes(`'${f}'`), f);
   const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
   const regles = css.replace(/\/\*[^]*?\*\//g, '').split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@media'));
   const horsTel = regles.filter((r) => !/body\.tel|^\.tel-seul|^\.f4 \.ajout-tel|^\}/.test(r.split('{')[0]) && r.includes('{'));

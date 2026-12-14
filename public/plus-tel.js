@@ -4,14 +4,14 @@
 // l'ordinateur), enfin les pages sans nombre (Tout voir, Réglages, Parler avec Siri, venu de la feuille Ajouter). Nombres : la vue
 // « huit » du cœur (mêmes nombres que le Résumé de l'ordinateur) ; une source pas lue s'écrit « — », jamais un faux 0 (DON1).
 // Rendu pur (tests sans navigateur) ; les liens [data-vue] sont branchés par jour.js (brancher).
-import { esc, ic, pastille } from './accueil.js?v=15';
+import { esc, ic, pastille, ligneTache } from './accueil.js?v=15';
 import { tete6 } from './reponses.js?v=3'; // en-tête commun (menu « Actualiser » que brancherAccueil attend) ; caché sur le téléphone (B2)
 
 const REGLAGE = '<span class="pastille"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.75v2.5M12 18.75v2.5M4.75 12h-2M21.25 12h-2M6.4 6.4 4.95 4.95M19.05 19.05 17.6 17.6M6.4 17.6l-1.45 1.45M19.05 4.95 17.6 6.4"/></svg></span>';
 /** [vue, nom, clé du nombre dans « tuiles », icône] : l'ordre de la page. */
 export const ACCES = [['rdv', 'Agenda', 'agenda', 'agenda'], ['reponses', 'Réponses prêtes', 'reponses', 'mail'], ['idees', 'Idées', 'idees', 'idee'],
-  ['programme', 'Un jour', 'unjour', 'unjour'], ['asavoir', 'À savoir', 'asavoir', 'alerte'], ['faitseul', 'Fait seul', 'faitseul', 'faitseul']];
-const attr = (v) => (v === 'programme' ? 'data-vue="programme" data-periode-lien="sansdate"' : v === 'asavoir' ? 'data-asavoir' : `data-vue="${v}"`);
+  ['unjour', 'Un jour', 'unjour', 'unjour'], ['asavoir', 'À savoir', 'asavoir', 'alerte'], ['faitseul', 'Fait seul', 'faitseul', 'faitseul']];
+const attr = (v) => (v === 'asavoir' ? 'data-asavoir' : `data-vue="${v}"`);
 const ligne = (a, n) => `<button class="a-ligne" ${attr(a[0])}>${pastille(a[3])}<span class="nom">${esc(a[1])}</span>${n === undefined ? '' : `<span class="nb">${n == null ? '—' : esc(String(n))}</span>`}${ic('chevD', 'chev')}</button>`;
 
 /** La page « Plus ». @param {any} d vue « huit » du cœur */
@@ -27,6 +27,21 @@ export function pagePlus(d) {
     + `<button class="a-ligne" data-vue="reglages">${REGLAGE}<span class="nom">Réglages</span>${ic('chevD', 'chev')}</button></nav>`
     + '<p class="tel-actualiser"><button class="lien-b" data-actualiser-bas>Actualiser</button></p><div class="annonce" role="status" aria-live="polite"></div></div>';
 }
+/**
+ * M1 (relecture C123) : « Un jour » sur l'iPhone, au style des autres pages (et non l'ancien Programme) : les actions sans date,
+ * une ligne chacune (rond Fait, toucher = la fiche pour lui donner un jour). Vue « programme », période « sans date ».
+ * @param {any} d
+ */
+export function pageUnJour(d) {
+  const l = ((d && d.groupes) || []).flatMap((g) => g.cartes || []);
+  return `<div class="a4 p6 unjour-tel" data-aujourdhui="${esc((d && d.aujourdhui) || '')}">${tete6()}<h1 class="titre"><span>Un jour</span><span class="compteur">${l.length}</span></h1>`
+    + '<p class="unjour-aide">Sans date. Touche une ligne pour lui donner un jour ; Claude te les repropose au tri.</p>'
+    + (l.length ? `<div class="carte taches-tout"><ul class="liste afaire-liste" aria-label="Un jour">${l.map((x) => ligneTache(x)).join('')}</ul></div>`
+      : `<div class="carte vide"><div class="tout-fait">${ic('boite')}<b>Rien sans date</b><p>Tout ce que tu as noté a un jour.</p></div></div>`)
+    + '<p class="tel-actualiser"><button class="lien-b" data-actualiser-bas>Actualiser</button></p><div class="annonce" role="status" aria-live="polite"></div></div>';
+}
+export const squeletteUnJour = () => '<div class="a4 p6 unjour-tel charge" aria-busy="true" aria-label="Chargement"><h1 class="titre"><span>Un jour</span></h1>'
+  + `<div class="carte">${[200, 160, 220].map((w) => `<div class="sq-ligne"><span class="c"></span><span><span class="sq" style="width:${w}px;height:19px"></span></span></div>`).join('')}</div></div>`;
 export const squelettePlus = () => '<div class="a4 p6 plus-tel charge" aria-busy="true" aria-label="Chargement"><h1 class="titre"><span>Plus</span></h1>'
   + `<div class="carte">${[160, 190, 120, 150].map((w) => `<div class="sq-ligne"><span class="c"></span><span><span class="sq" style="width:${w}px;height:19px"></span></span></div>`).join('')}</div></div>`;
 

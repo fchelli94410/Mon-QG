@@ -152,7 +152,7 @@ export function brancherIdees(racine, o, d) {
   const idees = (d && Array.isArray(d.idees)) ? d.idees : [];
   const une = (li) => { // C122 (I1) : une idée choisie dans la liste, sa carte à droite
     const i = li && idees.find((x) => x && x.id === li.dataset.ideeId); if (!i) return;
-    if (!cote) { commencerRevue(racine, [i], o, { seule: true, sansCompte: true }); const z = racine.querySelector('.id7-zone'); z.insertAdjacentHTML('afterbegin', '<button class="ft-retour" data-id7-liste>‹ Idées</button>'); z.querySelector('.ft-retour').onclick = () => o.charger('idees'); window.scrollTo(0, 0); return; } // C123 (I1) : iPhone
+    if (!cote) { commencerRevue(racine, [i], o, { seule: true, sansCompte: true }); const r = racine.querySelector('.nav .retour4'); if (r) { const n = /** @type {HTMLElement} */ (r.cloneNode(false)); n.removeAttribute('data-retour'); n.textContent = '‹ Idées'; n.setAttribute('aria-label', 'Retour aux idées'); n.onclick = () => o.charger('idees'); r.replaceWith(n); } window.scrollTo(0, 0); return; } // C123 (I1, M3) : iPhone, un seul retour « ‹ Idées » en haut
     racine.querySelectorAll('[data-idee-id]').forEach((x) => x.classList.toggle('choisie', x === li));
     commencerRevue(cote, [i], o, { seule: true, sansCompte: true });
   };

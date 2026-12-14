@@ -11,6 +11,7 @@ import { esc, ic, etoile, questionDuJour, alertesDe, luLeTexte, etatErreur } fro
 import { ouvrirFiche } from './fiche.js?v=8';
 import { ouvrirAjouter } from './ajouter.js?v=6';
 import { ouvrirQuestion } from './question.js?v=5';
+import { lienExterne } from './agenda.js?v=4'; import { appareil, uaNavigateur } from './appareil.js?v=1'; // F6 (ECR34, AGE3) : rendez-vous = Calendrier de l'iPhone
 
 const pl = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 const maj = (t) => String(t || '').charAt(0).toUpperCase() + String(t || '').slice(1);
@@ -50,7 +51,7 @@ export function carteTel(c, jour) {
 }
 const heureRdv = (c) => { if (!c.heure) return 'Journée'; const t = /^(\d{1,2} h(?: \d{2})?) · /.exec(String(c.titre || '')); if (t) return t[1]; const x = /(?:T|^)(\d{1,2}):(\d{2})/.exec(String(c.heure)); return x ? `${Number(x[1])} h${x[2] !== '00' ? ' ' + x[2] : ''}` : ''; }; // l'heure écrite par le serveur dans le titre fait foi
 const titreRdv = (c) => String(c.titre || '').replace(/^\d{1,2} h( \d{2})? · /, '');
-const ligneRdv = (c) => `<li class="jt-rdv"><button data-rdv aria-label="${esc(`Rendez-vous : ${titreRdv(c)}, ${heureRdv(c)}. Ouvrir l’agenda`)}"><span class="h">${esc(heureRdv(c))}</span><span><span class="t">${esc(titreRdv(c))}</span>${c.detail ? `<span class="d">${esc(c.detail)}</span>` : ''}</span></button></li>`;
+const ligneRdv = (c) => `<li class="jt-rdv"><button data-rdv${c.calendrier ? ` data-cal="${esc(c.calendrier)}"` : ''} aria-label="${esc(`Rendez-vous : ${titreRdv(c)}, ${heureRdv(c)}. Ouvrir dans Calendrier`)}"><span class="h">${esc(heureRdv(c))}</span><span><span class="t">${esc(titreRdv(c))}</span>${c.detail ? `<span class="d">${esc(c.detail)}</span>` : ''}</span></button></li>`;
 const groupe = (cls, titre, n, corps) => `<div class="jt-groupe jt-g-${cls}"><h3>${esc(titre)} <span class="n">${n}</span></h3><ul class="jt-liste" aria-label="${esc(titre)}">${corps}</ul></div>`;
 
 /** Le coach (une phrase, après les boutons) : par quoi commencer, d'après les cartes du jour ; rien d'inventé. */
@@ -128,7 +129,9 @@ export function brancherTel(outils) {
   const c = $('#contenu'); if (!oui || !c || typeof MutationObserver === 'undefined') return;
   // B2 : une page ouverte par-dessus (Idées, Agenda, Réglages, Réponses prêtes, Tout voir…) : « ‹ Nom de l'onglet d'avant » en texte, 44 px
   const nommer = () => c.querySelectorAll('.nav .retour4:not(.ft-retour)').forEach((b) => { const nom = NOMS[o.etat.telDe] || 'Jours'; b.className = 'ft-retour retour4'; b.textContent = `‹ ${nom}`; b.setAttribute('aria-label', `Retour à ${nom}`); });
-  new MutationObserver(nommer).observe(c, { childList: true, subtree: true });
+  // F1 : l'onglet allumé = celui d'où l'on vient (Plus pour Tout voir, Idées, Agenda, Un jour…)
+  const allumer = () => { const t = NOMS[o.etat.telDe] ? o.etat.telDe : 'jour'; document.querySelectorAll('#onglets button').forEach((b) => { const v = String(b.dataset.vue === t); if (b.getAttribute('aria-current') !== v) b.setAttribute('aria-current', v); }); };
+  new MutationObserver(() => { nommer(); allumer(); }).observe(c, { childList: true, subtree: true });
 }
 const garder = (d) => { try { localStorage.setItem(CLE_JOURS, JSON.stringify({ lu: new Date().toISOString(), d })); } catch { /* plein */ } };
 function gardee() { try { const v = JSON.parse(localStorage.getItem(CLE_JOURS) || 'null'); return v && v.d && Date.now() - Date.parse(v.lu) < 3 * 864e5 ? v : null; } catch { return null; } }
@@ -247,7 +250,7 @@ function brancher(racine) {
     if (racine.dataset.vientDeGlisser) { e.preventDefault(); return; }
     const al = t.closest('[data-aller]'); if (al) { allerA(Number(al.dataset.aller)); return; }
     if (t.closest('[data-cocher]')) { cocher(t.closest('.jt-carte')); return; }
-    if (t.closest('[data-rdv]')) { window.scrollTo(0, 0); o.charger('rdv'); return; } // AGE3 : l'agenda (Calendrier de l'iPhone depuis la page Agenda)
+    const rdv = t.closest('[data-rdv]'); if (rdv) { const l = appareil(uaNavigateur()) === 'iphone' ? lienExterne({ calendrier: rdv.dataset.cal || null }) : null; if (l) location.href = l.href; else { window.scrollTo(0, 0); o.charger('rdv'); } return; } // ECR34 : iPhone = Calendrier tout de suite ; ailleurs la page Agenda
     if (t.closest('[data-ajout]')) { const s = t.closest('.jt-jour'); ouvrirAjouter(o, { jour: s && s.dataset.i !== '0' ? s.dataset.date : null }); return; }
     if (t.closest('[data-attends]')) { o.charger('attends'); return; }
     if (t.closest('[data-reponses]')) { o.charger('reponses'); return; }
@@ -302,12 +305,12 @@ function brancherGlisser(racine) {
     if (!g || !g.tenue) return;
     const s = g.li.closest('.jt-jour'), i = Number(s.dataset.i) + sens, cible = racine.querySelectorAll('.jt-jour')[i];
     if (!cible) return;
-    const li = g.li; g.parti = true; const x = finir(); racine.dataset.vientDeGlisser = '1'; setTimeout(() => { delete racine.dataset.vientDeGlisser; }, 60);
+    const li = g.li, jourAvant = s.dataset.date; g.parti = true; const x = finir(); racine.dataset.vientDeGlisser = '1'; setTimeout(() => { delete racine.dataset.vientDeGlisser; }, 60);
     li.classList.add('partie');
     const r = await o.action({ action: 'glisser', id: li.dataset.id, jour: cible.dataset.date }, null);
     if (!r || r.ok === false) { li.classList.remove('partie'); return; }
     page = i; allerA(i);
-    o.toast(r.message || 'Déplacée', async () => { const avant = r.avant; await o.action(li.dataset.genre === 'tache' ? { action: 'deplacer', id: li.dataset.id, date: avant } : { action: 'relance_reporter', id: li.dataset.id, date: avant }, 'Remis'); recharger(); });
+    o.toast(r.message || 'Déplacée', async () => { const avant = r.avant; await o.action(li.dataset.genre === 'tache' ? { action: 'deplacer', id: li.dataset.id, date: avant } : { action: 'relance_reporter', id: li.dataset.id, date: avant || jourAvant }, 'Remis'); recharger(); });
     recharger();
     return x;
   };

@@ -25,7 +25,7 @@ const DOSSIER = process.argv[2] || path.join(os.tmpdir(), 'ecrans-tel-jours');
 mkdirSync(DOSSIER, { recursive: true });
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 process.env.TEST_SANS_RESEAU = '1';
-lecteurs.idees = async () => [];
+lecteurs.idees = async () => [{ id: '55555555-5555-5555-5555-555555555555', titre: 'Voyage inventé au Japon', genre: 'Idée', detail: '', lien: null, cree: '2026-07-01T09:00:00Z' }]; // M3 : une idée à ouvrir
 lecteurs.projets = async () => { throw new Error('Notion ne doit jamais être lu'); };
 lecteurs.ia = async () => null;
 lecteurs.cascade = async () => ({});
@@ -81,13 +81,34 @@ const s = http.createServer(async (req, res) => {
 await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
 const URL_ = `http://127.0.0.1:${s.address().port}/?tel=1`;
 const echecs = [];
+// relecture C123 (G1, M2) : dans la page, aucun texte coupé (« … », lignes cachées) et aucune ligne de texte posée sur une autre
+const TEXTES_SURS = (sel) => {
+  const r0 = document.querySelector(sel); if (!r0) return ['page absente ' + sel];
+  const pb = [], boites = [];
+  for (const e of r0.querySelectorAll('*')) {
+    if (!e.offsetParent || e.closest('[hidden],[aria-hidden="true"],.menu,.horsligne')) continue;
+    const c = getComputedStyle(e);
+    const propre = [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!propre.length) continue;
+    if (c.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1) pb.push('« … » ' + e.textContent.trim().slice(0, 30));
+    if (c.overflowY !== 'visible' && e.scrollHeight > e.clientHeight + 2) pb.push('coupé ' + e.textContent.trim().slice(0, 30));
+    for (const n of propre) { const rg = document.createRange(); rg.selectNodeContents(n); for (const b of rg.getClientRects()) if (b.width > 1 && b.height > 1) boites.push({ b, n, t: n.textContent.trim().slice(0, 25) }); }
+  }
+  for (let i = 0; i < boites.length; i++) for (let j = i + 1; j < boites.length; j++) {
+    const a = boites[i], z = boites[j]; if (a.n === z.n) continue;
+    const m = (r) => ({ h: r.top + r.height * 0.2, b: r.bottom - r.height * 0.2 }), ma = m(a.b), mz = m(z.b); // le cœur de la ligne : la boîte de police dépasse une ligne serrée
+    const x = Math.min(a.b.right, z.b.right) - Math.max(a.b.left, z.b.left), y = Math.min(ma.b, mz.b) - Math.max(ma.h, mz.h);
+    if (x > 2 && y > 3) pb.push(`« ${a.t} » sur « ${z.t} »`);
+  }
+  return pb.slice(0, 6);
+};
 const verifier = (ok, msg) => { if (!ok) echecs.push(msg); console.log(`${ok ? 'ok ' : 'NON'} ${msg}`); };
 const b = await pw.chromium.launch();
 for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
   for (const taille of [100, 200]) {
     await nouveauMonde();
     const cx = await b.newContext({ viewport: vue, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR', timezoneId: 'Europe/Paris' });
-    await cx.addInitScript((t) => { localStorage.setItem('qg_reglages', JSON.stringify(t > 100 ? { taille: t } : {})); }, taille);
+    await cx.addInitScript((t) => { localStorage.setItem('qg_reglages', JSON.stringify(t > 100 ? { taille: t } : {})); localStorage.setItem('qg_idees', JSON.stringify({ fait: new Date().toISOString().slice(0, 10) })); }, taille); // pas de revue des idées proposée pendant le test
     const pg = await cx.newPage();
     const err = []; pg.on('pageerror', (e) => err.push(String(e.stack || e.message).split('\n').slice(0, 3).join(' ')));
     await pg.route('**/api/tri', (r) => r.fulfill({ status: 200, body: '{}' }));
@@ -160,12 +181,33 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
     await pg.screenshot({ path: path.join(DOSSIER, `plus-${vue.width}-${taille}.png`) });
     await pg.click('.plus-tel [data-vue="idees"]'); await pg.waitForSelector('.idees7'); await pg.waitForTimeout(400);
     verifier(/‹ Plus/.test(await pg.locator('.idees7 .nav .retour4').textContent()), `${L} B2 : une page ouverte par-dessus dit « ‹ Plus »`);
+    if (await pg.locator('.idees7 [data-idee-id]').count()) {
+      await pg.click('.idees7 [data-idee-id]'); await pg.waitForTimeout(500);
+      const rs = await pg.evaluate(() => [...document.querySelectorAll('#contenu .ft-retour')].filter((x) => x.offsetParent).map((x) => x.textContent));
+      verifier(rs.length === 1 && rs[0] === '‹ Idées', `${L} M3 : une idée ouverte, un seul retour « ‹ Idées » (${rs.join(', ')})`);
+      await pg.click('#contenu .ft-retour'); await pg.waitForSelector('.idees7 [data-idee-id]'); await pg.waitForTimeout(300);
+    } else verifier(false, `${L} M3 : le monde de test devrait avoir une idée`);
     await pg.click('.idees7 .nav .retour4'); await pg.waitForSelector('.plus-tel'); 
     // J1 : J'attends
     await pg.click('#onglets [data-vue="attends"]'); await pg.waitForSelector('.attends4:not(.charge)'); await pg.waitForTimeout(300);
     verifier(await pg.locator('.attends4 [data-recu]').count() === 2 && await pg.locator('.attends4 .section', { hasText: 'À relancer aujourd’hui' }).count() === 1, `${L} J1 : « À relancer aujourd’hui », « Reçu » sur chaque ligne`);
     verifier(!(await pg.locator('.attends4 > .nav').isVisible()), `${L} B2 : J’attends sans « ‹ » ni « ··· »`);
+    const ta = await pg.evaluate(TEXTES_SURS, '.attends4');
+    verifier(!ta.length, `${L} G1 : J’attends, rien de coupé ni de superposé ${ta.join(' | ')}`);
     await pg.screenshot({ path: path.join(DOSSIER, `attends-${vue.width}-${taille}.png`) });
+    // M2, F1, F5 : Tout voir depuis Plus ; M1 : Un jour au nouveau style
+    await pg.click('#onglets [data-vue="plus"]'); await pg.waitForSelector('.plus-tel:not(.charge)'); await pg.waitForTimeout(300);
+    await pg.click('.plus-tel [data-vue="faire"]'); await pg.waitForSelector('.tout4:not(.charge)'); await pg.waitForTimeout(500);
+    const tv = await pg.evaluate(TEXTES_SURS, '.tout4');
+    verifier(!tv.length, `${L} M2 : Tout voir, rien de coupé ni de superposé ${tv.join(' | ')}`);
+    verifier(!(await pg.locator('.tout4 nav.acces').isVisible()) && await pg.locator('#onglets [data-vue="plus"][aria-current="true"]').count() === 1, `${L} F5, F1 : Tout voir sans « Ailleurs » (dans Plus), onglet Plus allumé`);
+    await pg.screenshot({ path: path.join(DOSSIER, `toutvoir-${vue.width}-${taille}.png`) });
+    await pg.click('.tout4 .nav .retour4'); await pg.waitForSelector('.plus-tel:not(.charge)'); await pg.waitForTimeout(300);
+    await pg.click('.plus-tel [data-vue="unjour"]'); await pg.waitForSelector('.unjour-tel:not(.charge)'); await pg.waitForTimeout(400);
+    const uj = await pg.evaluate(() => ({ retour: (document.querySelector('.unjour-tel .nav .retour4') || {}).textContent || '', titre: getComputedStyle(document.querySelector('.unjour-tel .titre')).color, fond: getComputedStyle(document.body).backgroundColor, ancien: !!document.querySelector('#contenu .resume .tuiles') }));
+    const tu = await pg.evaluate(TEXTES_SURS, '.unjour-tel');
+    verifier(/‹ Plus/.test(uj.retour) && !uj.ancien && uj.titre !== 'rgb(0, 0, 0)' && !tu.length && await pg.locator('#onglets [data-vue="plus"][aria-current="true"]').count() === 1, `${L} M1 : « Un jour » au style du téléphone, retour « ‹ Plus » (${uj.retour}, ${uj.titre}) ${tu.join(' | ')}`);
+    await pg.screenshot({ path: path.join(DOSSIER, `unjour-${vue.width}-${taille}.png`) });
     // D1 : Dossiers
     await pg.click('#onglets [data-vue="projets"]'); await pg.waitForSelector('.dos4-page:not(.charge)'); await pg.waitForTimeout(300);
     verifier(await pg.locator('.dos4-page .titre .compteur').count() === 0, `${L} D1 : plus de « N en cours » en double`);

@@ -28,9 +28,9 @@ export function sousLigneAttente(a) {
 }
 
 /** Une attente (façon Things) : petite icône, titre, sous-ligne ; le nombre de jours à droite, en gris. */
-export function ligneAttenteHTML(a, pc = false) {
+export function ligneAttenteHTML(a, pc = false, tel = false) {
   const titre = String(a.titre || '').trim() || 'Sans objet';
-  if (pc) return lignePc(a, titre);
+  if (pc) return lignePc(a, titre, tel);
   const s = sousLigneAttente(a);
   const jours = a.jours == null ? '' : `<span class="jours" aria-label="${esc(`depuis ${a.jours} ${pluriel(a.jours, 'jour')}`)}">${esc(String(a.jours))} j</span>`;
   return `<li class="ligne tache attente4" data-id="${esc(a.id)}" data-genre="relance"${a.mail ? ` data-mail="${esc(a.mail)}"` : ''}>`
@@ -40,12 +40,12 @@ export function ligneAttenteHTML(a, pc = false) {
 
 // C122 (A2, A3, A4) : sur l'ordinateur, « depuis 12 jours » en mots, contact et dossier sur une ligne, l'état de la relance sur
 // la suivante (rien de coupé), étiquette « à relancer » et « Reçu » directement sur la ligne (annulation 4 s comme partout).
-function lignePc(a, titre) {
+function lignePc(a, titre, tel = false) {
   const qui = [a.contact, a.dossier].filter(Boolean).map(esc).join(' · '), etat = etatRelance(a), due = !!(a.due || a.relance_prete);
   const jours = a.jours == null ? '' : `<span class="jours">depuis ${esc(String(a.jours))} ${pluriel(a.jours, 'jour')}</span>`;
   return `<li class="ligne tache attente4 h8-att${due ? ' due' : ''}" data-id="${esc(a.id)}" data-genre="relance"${a.mail ? ` data-mail="${esc(a.mail)}"` : ''}>`
     + `<span class="tache-in"><span class="a-ic" aria-hidden="true">${ic('attente')}</span><span class="corps" role="button" tabindex="0" aria-expanded="false">`
-    + `<span class="t">${esc(titre)}</span>${qui ? `<span class="s">${qui}</span>` : ''}${etat ? `<span class="s h8-etat">${due ? '<span class="h8-etiq">à relancer</span> ' : ''}${esc(etat)}</span>` : ''}</span>`
+    + `<span class="t">${esc(titre)}</span>${qui ? `<span class="s">${qui}</span>` : ''}${etat ? `<span class="s h8-etat">${due && !(tel && /^relance/i.test(etat)) ? '<span class="h8-etiq">à relancer</span> ' : ''}${esc(etat)}</span>` : ''}</span>`
     + `${jours}<button class="h8-recu" data-recu aria-label="${esc(`Reçu : ${titre}`)}">${ic('ok')}<span>Reçu</span></button></span></li>`;
 }
 
@@ -92,7 +92,7 @@ export function pageAttends(d, { luLe = null, pc = surPc(), tel = !pc && surTel(
   if (!l.length) return tete + `<div class="carte vide"><div class="tout-fait">${ic('boite')}<b>Tu n’attends rien</b><p>Mon QG note seul ce que tu attends quand tu envoies un mail.</p></div></div>` + pied;
   if (pc || tel) { // C122 (A1, A2), C123 (J1) : « À relancer aujourd'hui » d'abord, puis « On attend » ; le détail à droite
     const dues = l.filter((a) => a.due || a.relance_prete), autres = l.filter((a) => !(a.due || a.relance_prete));
-    const groupe = (titre, x) => (x.length ? `<div class="section petite"><h2>${titre} <span class="n">${x.length}</span></h2></div><div class="carte"><ul class="attends-liste" aria-label="${esc(titre)}">${x.map((a) => ligneAttenteHTML(a, true)).join('')}</ul></div>` : '');
+    const groupe = (titre, x) => (x.length ? `<div class="section petite"><h2>${titre} <span class="n">${x.length}</span></h2></div><div class="carte"><ul class="attends-liste" aria-label="${esc(titre)}">${x.map((a) => ligneAttenteHTML(a, true, tel)).join('')}</ul></div>` : '');
     return tete + groupe('À relancer aujourd’hui', dues) + groupe('On attend, la plus ancienne en haut', autres)
       + '<p class="note-bas">Mon QG cherche la réponse partout et prépare seul la relance après 5 jours ouvrés. Rien ne part sans toi.</p>' + (pc ? '<aside class="h8-cote" aria-label="Détail de l’attente"></aside>' : '<p class="tel-actualiser"><button class="lien-b" data-actualiser-bas>Actualiser</button></p>') + pied; // C123 (B2) : Actualiser en lien texte
   }

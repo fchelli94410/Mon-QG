@@ -9,12 +9,12 @@ import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=4';
 import { ouvrirFiche } from './fiche.js?v=8';
 import { ouvrirAjouter } from './ajouter.js?v=6';
 import { pageAgenda, pageDate, squeletteAgenda, brancherAgenda, paramsAgenda } from './agenda.js?v=4'; import { appareil, uaNavigateur, REPLI_IPHONE } from './appareil.js?v=1'; // AGE3 : iPhone ou ordinateur, choisi au même endroit pour les mails et l'agenda
-import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=6'; import { ouvrirAttente } from './attente.js?v=4'; // lot 3
+import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=7'; import { ouvrirAttente } from './attente.js?v=4'; // lot 3
 import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=9'; // lot 5 : É5 Dossiers et fiche d'un dossier
 import { ouvrirQuestion } from './question.js?v=5'; // lot 5 : É4 la question en grand
 import { PAGES6 } from './pages6.js?v=3'; // lot 6 : Réponses prêtes, À savoir, Fait tout seul
-import { PAGES7 } from './pages7.js?v=8'; import { dureeAnnuler, sonFait, reveillerSon } from './reglages-ecran.js?v=3'; import { proposerRevue } from './idees.js?v=8';
-import { brancherPlanche, chargerPlanche } from './huit.js?v=11'; import { chargerJours, brancherTel, estTel } from './jours-tel.js?v=1'; // DC09 : Résumé et 8 jours sur l'ordinateur (É9, É10) ; C123 : l'iPhone (body.tel)
+import { PAGES7 } from './pages7.js?v=9'; import { dureeAnnuler, sonFait, reveillerSon } from './reglages-ecran.js?v=3'; import { proposerRevue } from './idees.js?v=9';
+import { brancherPlanche, chargerPlanche } from './huit.js?v=11'; import { chargerJours, brancherTel, estTel } from './jours-tel.js?v=2'; // DC09 : Résumé et 8 jours sur l'ordinateur (É9, É10) ; C123 : l'iPhone (body.tel)
 Object.assign(PAGES6, PAGES7); // lot 7 : Idées (revue du mois, IDE1) et Réglages (ECR20), rangées avec les pages du lot 6
 let DUREE_ANNULER = dureeAnnuler(); // MES1 / ECR20 : « Annuler » 4, 8 ou 12 s (qg_reglages), relu à chaque page et après un réglage
 
@@ -207,7 +207,7 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   if (await chargerPlanche(vue)) { etat.vue = 'jour'; return; } // DC09 : sur l'ordinateur, l'accueil devient Résumé ou 8 jours
   const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
   document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === onglet)));
-  document.body.classList.toggle('v-jour', vue === 'jour'); // accueil : pas d'onglets sur le téléphone (ECR16)
+  document.body.classList.toggle('v-jour', vue === 'jour'); // ECR16 : accueil v4 sans onglets ; l'iPhone (C123, body.tel) les garde
   document.body.classList.toggle('v4', V4(vue)); if (vue === 'jour' && estTel()) { appliquerReglages(); $('#retour').hidden = true; return chargerJours(outils); } // C123 (P1) : sur l'iPhone, l'accueil = la page des jours
   if (AGENDA.includes(vue)) { appliquerReglages(); if (!$('#contenu .agenda4')) $('#contenu').innerHTML = squeletteAgenda(); }
   if (vue === 'attends') { appliquerReglages(); if (!$('#contenu .attends4')) $('#contenu').innerHTML = squeletteAttends(); } // lot 3

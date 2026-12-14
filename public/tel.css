@@ -32,10 +32,11 @@ body.tel .ft-retour { display: inline-flex; align-items: center; min-height: 44p
 body.tel .a4 .nav .ft-retour { width: auto; height: auto; border-radius: 0; box-shadow: none; }
 body.tel .tel-actualiser { margin: 18px 0 0; text-align: center; }
 body.tel .tel-actualiser .lien-b, body.tel .plus-rien .lien-b { min-height: 44px; padding: 0 10px; color: var(--accent, #2463CF); font-size: 1.118rem; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; }
+body.tel .plus-rien .lien-b { padding: 0; } /* F2 : la virgule collée au nom */
 
 /* ---------- A1, A2 : titres 19 px en entier, sous-lignes sans « … » ---------- */
 body.tel .a4 .tache .t, :root.grand body.tel .a4 .tache:not(.ouverte) .t { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; font-size: 1.118rem; line-height: 1.3; overflow-wrap: break-word; hyphens: auto; }
-body.tel .a4 .tache .s { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
+body.tel .a4 .tache .s, :root.grand body.tel .a4 .tache:not(.ouverte) .s { display: block; -webkit-line-clamp: unset; line-clamp: none; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; } /* G1, M2 : jamais coupé, même à 200 % */
 body.tel .a4 .tache-in { padding-top: 8px; padding-bottom: 8px; }
 body.tel .a4 .d-corps .s, :root.grand body.tel .a4 .d-corps .s { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; overflow-wrap: break-word; }
 body.tel .a4 .d-corps .t, body.tel .id7-t { overflow-wrap: break-word; hyphens: auto; }
@@ -79,6 +80,9 @@ body.tel .f4 .siri-ligne { display: none; }
 /* ---------- B3 : la page « Plus » ---------- */
 body.tel .plus-tel .plus-rien { margin: 10px 20px 0; font-size: 1rem; line-height: 1.6; color: var(--gris); }
 body.tel .plus-tel .a-ligne { min-height: 56px; }
+/* F5 : « Ailleurs » de Tout voir est dans Plus sur l'iPhone ; M1 : la page « Un jour » */
+body.tel .tout4 .section.petite:has(+ nav.acces), body.tel .tout4 nav.acces { display: none; }
+body.tel .unjour-tel .unjour-aide { margin: 0 20px 12px; font-size: 1rem; line-height: 1.4; color: var(--gris); }
 
 /* ---------- boutons communs (fiche, jours) ---------- */
 body.tel .btn-contour { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 14px; border: 1.5px solid var(--accent, #2463CF); border-radius: 14px; background: var(--surface, #fff); color: var(--accent, #2463CF); font-size: 1.118rem; font-weight: 500; text-align: center; }
