@@ -198,6 +198,8 @@ select.annee{font:inherit;font-size:22px;font-weight:700;color:#1F2937;backgroun
 .aj-l{display:flex;justify-content:space-between;gap:12px;padding:7px 8px;border-radius:8px;font-size:13px;color:#111827}
 .aj-l>div{display:flex;flex-direction:column}.aj-l small{font-size:12px;color:#B91C1C;margin-top:2px}.aj-l em{font-style:normal;color:#6B7280;white-space:nowrap}
 .aj-lr{background:#FEF2F2}.aj-lr em{color:#B91C1C}
+/* D134 (P12, C1) : robot de l'appli en retard = gris (pas une tâche de l'utilisateur) */
+.aj-gr{color:#6B7280}.aj-p.aj-pg i{background:#9CA3AF}.aj-lg{background:#F3F4F6}.aj-lg em{color:#6B7280}
 /* D102 (audit de forme du 13/12) : sources repliées, liens en lignes, tableau des montants aligné à droite, en-tête de page ordinateur */
 .bc-plus{margin-top:6px}.bc-plus>summary{font-size:12px;color:#6B7280;cursor:pointer;list-style:none}.bc-plus>summary::-webkit-details-marker{display:none}.bc-plus>summary::before{content:'▸ ';}.bc-plus[open]>summary::before{content:'▾ '}
 .bc-nt{margin-left:auto;white-space:nowrap;color:#374151;font-size:12px;font-weight:600;padding:5px 12px;border:1px solid #E5E7EB;border-radius:999px;background:#fff}a.row.bc-lien:hover .bc-nt{background:#F3F4F6}

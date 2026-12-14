@@ -33,8 +33,8 @@ const finMois = (an, m) => `${an}-${p2(m)}-${p2(new Date(Date.UTC(an, m, 0)).get
 const dateModifIso = (iso) => (/^20\d\d-\d\d-\d\d/.test(String(iso || '')) ? { an: +iso.slice(0, 4), mois: +iso.slice(5, 7), jour: +iso.slice(8, 10) } : null);
 // 04/12 (audit 2) : règle unique periodeDuDocument (_lmnp_dates.js) : année citée (« revenus 2025 », « cotisations 2025 », une seule
 // année) d'abord, puis la date (reçu au plus tard fin du mois « apres » → année précédente) ; plus de règle à part ici.
-export function anneeRevenus(f, apres) {
-  const sorte = { freq: 'an', apres };
+export function anneeRevenus(f, apres, rattache) {
+  const sorte = { freq: 'an', apres, ...(rattache ? { rattache } : {}) };
   const n = dateDuNom(f.nom);
   const p0 = periodeDuDocument(f.nom, n, sorte, 'nom');
   if (n || p0) return p0 ? p0.annee : null;
@@ -48,7 +48,7 @@ export function anneeRevenus(f, apres) {
 // Période d'un fichier pour « à classer » : même règle que les cases (revenus « apres » : anneeRevenus, dossier « Revenus AAAA » compris)
 const periodeGestion = (nom, d, doc, f) => {
   if (!doc.apres) return periodeDuDocument(nom, d, doc, dateDuNom(nom) ? 'nom' : 'cite');
-  const a = anneeRevenus({ ...f, pour: undefined }, doc.apres);
+  const a = anneeRevenus({ ...f, pour: undefined }, doc.apres, doc.rattache);
   return a === null ? null : { annee: a };
 };
 // Cases d'un document : moteur LMNP, plus « apres » (document des revenus d'une année, reçu l'année suivante)
@@ -62,7 +62,7 @@ export function casesGestion(doc, fichiers, an, auj) {
   }
   if (!doc.apres) return cases(doc, fichiers, an, auj);
   const limite = finMois(an + 1, doc.apres);
-  const t = fichiers.filter((f) => (f.pour === doc.id || (!f.pour && doc.mots.test(f.nom) && !EXCLU.test(f.nom))) && anneeRevenus(f, doc.apres) === an);
+  const t = fichiers.filter((f) => (f.pour === doc.id || (!f.pour && doc.mots.test(f.nom) && !EXCLU.test(f.nom))) && anneeRevenus(f, doc.apres, doc.rattache) === an);
   const base = { periode: String(an), libelle: `revenus ${an}` };
   if (t.length) return [{ ...base, etat: 'ok', fichiers: t.map((f) => ({ nom: f.nom, lien: f.lien })) }];
   return [{ ...base, limite, etat: auj <= limite ? 'a_venir' : 'manque' }];

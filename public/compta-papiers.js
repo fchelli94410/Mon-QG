@@ -451,6 +451,18 @@
   }
   racine.ComptaVues.quelPapier = quelPapier;
 
+  /** D134 (P12, relecture) : pourquoi quelPapier n'a rien dit, en mots précis (jamais une date déduite) : fichiers absents,
+   * nombre de fichiers différent du nombre de papiers, dates différentes selon les fichiers, ou date absente du nom. */
+  function pourquoiRien(noms, n) {
+    const N = (Array.isArray(noms) ? noms : []).map(String).filter(Boolean);
+    if (!N.length) return 'nom du fichier non transmis';
+    if (N.length !== n) return `${N.length} ${N.length > 1 ? 'fichiers' : 'fichier'} pour ${n} ${n > 1 ? 'papiers' : 'papier'}`;
+    const d = new Set(N.map((x) => (/^(\d{4}-\d{2}-\d{2})\b/.exec(x) || [])[1] || ''));
+    if (d.size > 1) return 'dates différentes selon les fichiers';
+    return 'date non lue dans le nom';
+  }
+  racine.ComptaVues.pourquoiRien = pourquoiRien;
+
   /** D131 (P9, P8) puis D132 (P10, P16, P18, P20) : papiers attendus reçus, nombre lu (total.ok, cases « ok » du catalogue) et liste
    * par type lue (d.recus, même source), pour l'année close et l'année en cours. Nombre absent : « incomplet », rien calculé ;
    * liste montrée seulement si elle a autant de papiers que le nombre ; « N papiers » écrit seulement au-delà de 1. */
@@ -462,7 +474,11 @@
       const g = new Map(), C = ui.COUL;
       const fic = new Map();
       for (const x of R) { const k = String(x.nomEcran || x.document); g.set(k, (g.get(k) || 0) + 1); fic.set(k, [...(fic.get(k) || []), ...(Array.isArray(x.fichiers) ? x.fichiers : [])]); }
-      c += `<div style="margin-top:10px">${[...g].map(([k, n]) => ui.row(C.gris[0], C.gris[1], 'doc', ui.esc(k), [n > 1 ? `${n} papiers` : '', quelPapier(fic.get(k), n)].filter(Boolean).join(' · '), ' data-action="pieces" role="button" tabindex="0" style="cursor:pointer"')).join('')}</div>`;
+      // D134 (P12, P-sous) : même forme pour toutes les lignes : si une ligne a une sous-ligne, celles qui n'ont rien de lu disent
+      // la raison précise (pourquoiRien, gris), jamais une date déduite
+      const sl = [...g].map(([k, n]) => [k, [n > 1 ? `${n} papiers` : '', quelPapier(fic.get(k), n)].filter(Boolean).join(' · '), n]);
+      const une = sl.some(([, t]) => t);
+      c += `<div style="margin-top:10px">${sl.map(([k, t, n]) => ui.row(C.gris[0], C.gris[1], 'doc', ui.esc(k), t || (une ? pourquoiRien(fic.get(k), Number(n)) : ''), ' data-action="pieces" role="button" tabindex="0" style="cursor:pointer"')).join('')}</div>`;
     }
     return c;
   }
@@ -551,7 +567,7 @@
     if (d._photo && d._photo.type === 'foyer' && racine.ComptaVues.blocagesReleves) for (const x of racine.ComptaVues.blocagesReleves(d, ui)) autres.unshift(ui.row(C[x.c][0], C[x.c][1], x.ic, x.titre, x.sous, x.attrs));
     // D133 (P11, G8) : perso : « Relire N papiers d'impôts » ici aussi, même ligne que l'Accueil et l'Agenda (ComptaVues.impotsTache)
     const TI = foyerP && racine.ComptaVues.impotsTache ? racine.ComptaVues.impotsTache(d.documents_impot_a_lire, ui) : null;
-    if (TI) autres.push(ui.row(C.violet[0], C.violet[1], 'search', TI.titre, TI.sous, ' data-action="pieces" role="button" tabindex="0"'));
+    if (TI) autres.push(ui.row(C.violet[0], C.violet[1], 'search', TI.titre, TI.sous, ` data-action="pieces" role="button" tabindex="0"${TI.detail ? ` title="${ui.esc('Chiffres à relire : ' + TI.detail)}"` : ''}`));
     if (autres.length) h += `<div class="card" style="margin-top:10px">${autres.join('')}</div>`;
     if (foyerP) h += `<div class="card pad pap-recus" style="margin-top:10px">${recusCarte(d, ui, '0')}</div>`; // D132 (P10, P16) : comme l'année close
     const titres = { manquants: 'Papiers manquants', doublons: 'Papiers peut-être en double', depenses: L.depenses && L.depenses.ailleurs != null ? 'Dépenses à trancher' : 'Dépenses à justifier' }; // D130 (P8) : perso = à trancher (D129)

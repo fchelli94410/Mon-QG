@@ -230,7 +230,9 @@
     const L = Array.isArray(IL) ? IL.filter(Boolean) : [];
     if (!L.length) return null;
     const ans = [...new Set(L.map((x) => Number(x.an)).filter((a) => a > 0))].sort((x, y) => x - y);
-    const lAns = ans.length > 1 ? `${ans.slice(0, -1).join(', ')} et ${ans[ans.length - 1]}` : String(ans[0] || '');
+    // D134 (P12) : années qui se suivent regroupées (« 2021 à 2025 ») ; sous-ligne courte, sans recopier les libellés de l'avis
+    // (« votre avance ») : la liste des chiffres encore à relire reste dans « detail » (lu dans la raison, rien recalculé).
+    const plage = (a) => (a.length > 2 && a[a.length - 1] - a[0] === a.length - 1 ? `${a[0]} à ${a[a.length - 1]}` : a.length > 1 ? `${a.slice(0, -1).join(', ')} et ${a[a.length - 1]}` : String(a[0] || ''));
     const tousJamais = L.every((x) => x.raison === 'jamais lu');
     const bas = (t) => (/^.[a-zà-ÿ]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t); // sigle (« CSG… ») gardé tel quel
     const restes = new Map();
@@ -238,16 +240,15 @@
       const r = String(x.raison || ''), i = r.indexOf('(reste : '), j = r.lastIndexOf(')');
       if (i >= 0 && j > i && Number(x.an) > 0) restes.set(Number(x.an), r.slice(i + 9, j).trim().split(', ').map(bas).join(', '));
     }
-    const reste = [...restes].sort((a, b) => a[0] - b[0]).map(([a, t]) => `${a} : ${t}`).join(' ; ');
+    const detail = [...restes].sort((a, b) => a[0] - b[0]).map(([a, t]) => `${a} : ${t}`).join(' ; ');
     const titre = `Relire ${pl(L.length, 'papier d’impôts', 'papiers d’impôts')}`;
-    // Raisons mêlées : chaque raison avec ses années (« 2022 jamais lu · 2025 chiffres à comparer »)
-    const anDe = (f) => [...new Set(L.filter(f).map((x) => Number(x.an)).filter((a) => a > 0))].sort((x, y) => x - y).join(', ');
+    // Raisons mêlées : chaque raison avec ses années (« 2022 jamais lu · 2025 à comparer au papier »)
+    const anDe = (f) => plage([...new Set(L.filter(f).map((x) => Number(x.an)).filter((a) => a > 0))].sort((x, y) => x - y));
     const aucunJamais = !L.some((x) => x.raison === 'jamais lu');
-    const raisons = tousJamais || aucunJamais
-      ? `${ans.length ? `revenus ${lAns} · ` : ''}${tousJamais ? 'jamais lus' : 'chiffres à comparer avec le papier'}`
-      : [`${anDe((x) => x.raison === 'jamais lu')} jamais lu`, `${anDe((x) => x.raison !== 'jamais lu')} chiffres à comparer`].map((t) => t.trim()).join(' · ');
-    const sous = `${raisons}${reste ? ` (${ui.esc(reste)})` : ''}`;
-    return { titre, sous };
+    const sous = tousJamais || aucunJamais
+      ? `${ans.length ? `revenus ${plage(ans)} · ` : ''}${tousJamais ? 'jamais lus' : 'comparer les chiffres au papier'}`
+      : [`${anDe((x) => x.raison === 'jamais lu')} jamais lu`, `${anDe((x) => x.raison !== 'jamais lu')} à comparer au papier`].map((t) => t.trim()).join(' · ');
+    return { titre, sous, ...(detail ? { detail } : {}) };
   }
   racine.ComptaVues.impotsTache = impotsTache;
 
@@ -305,7 +306,7 @@
       // D127 (relecture) puis D128 (P6, A16) : papiers d'impôts à relire : années et raison lues dans d.documents_impot_a_lire (rien recalculé)
       const IL = Array.isArray(d.documents_impot_a_lire) ? d.documents_impot_a_lire : [];
       const TI = impotsTache(IL, ui);
-      if (TI) add('impots', 'violet', 'search', TI.titre, TI.sous, ' data-action="pieces"');
+      if (TI) add('impots', 'violet', 'search', TI.titre, TI.sous, ` data-action="pieces"${TI.detail ? ` title="${ui.esc('Chiffres à relire : ' + TI.detail)}"` : ''}`);
       // D128 (P6, G1, B6) : avis corrigé encore attendu de l'année close (d._photo.avisCorrigeAttendu, même fonction que sa carte)
       const AC = d._photo && d._photo.avisCorrigeAttendu;
       if (AC && AC.an) add('avisCorrige', 'bleu', 'up', `Déposer l’avis corrigé des revenus ${ui.esc(AC.an)}`, 'attendu après la déclaration corrective', ' data-action="deposer"');

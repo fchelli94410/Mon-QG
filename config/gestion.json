@@ -1337,6 +1337,7 @@
        "nom": "IFU des banques et de la bourse",
        "freq": "an",
        "apres": 3,
+       "rattache": 6,
        "mots": {
         "re": "\\bifu\\b|imprim[ée] fiscal unique|revenus mobiliers"
        },
@@ -1348,6 +1349,7 @@
        "nom": "Relevé annuel des cessions (plus-values bourse)",
        "freq": "an",
        "apres": 3,
+       "rattache": 6,
        "mots": {
         "re": "cessions?.{0,20}valeurs|plus.values|instruments financiers"
        },
@@ -1359,6 +1361,7 @@
        "nom": "Attestation fiscale PER / retraite AG2R",
        "freq": "an",
        "apres": 3,
+       "rattache": 6,
        "mots": "@PER_AG2R",
        "collecte": "toi",
        "ou": "AG2R La Mondiale (espace client)"
@@ -1368,6 +1371,7 @@
        "nom": "Justificatifs Pinel (loyers et charges du bien)",
        "freq": "an",
        "apres": 3,
+       "rattache": 6,
        "mots": {
         "re": "pinel"
        },
@@ -1379,8 +1383,9 @@
        "nom": "Attestation fiscale France Travail",
        "freq": "an",
        "apres": 3,
+       "rattache": 6,
        "mots": {
-        "re": "france ?travail|p[ôo]le emploi"
+        "re": "(attestation|fiscal|imp[ôo]t).{0,40}(france ?travail|p[ôo]le ?emploi)|(france ?travail|p[ôo]le ?emploi).{0,40}(attestation|fiscal|imp[ôo]t)"
        },
        "collecte": "toi",
        "ou": "francetravail.fr (Mes attestations)"
@@ -1390,6 +1395,7 @@
        "nom": "Attestation des intérêts du prêt LCL (Montévrain)",
        "freq": "an",
        "apres": 3,
+       "rattache": 6,
        "mots": {
         "re": "int[ée]r[êe]ts.{0,40}(pr[êe]t|immobilier|emprunt)|RELEVEANNUELDINTERETS"
        },
@@ -1401,6 +1407,7 @@
        "nom": "Récapitulatif annuel de gérance Baltard (F2 Pinel)",
        "freq": "an",
        "apres": 3,
+       "rattache": 6,
        "mots": {
         "re": "baltard|r[ée]capitulatif annuel|\\bcrg\\b.{0,20}annuel"
        },
@@ -1442,6 +1449,7 @@
        "nom": "Montant du revenu de gérant FCI et de la CSG déductible (cases 1GB et 6DE)",
        "freq": "an",
        "apres": 4,
+       "rattache": 6,
        "mots": {
         "re": "2042.?c.?pro|d[ée]claration.{0,3}(des )?revenus|revenus? (de|du) g[ée]rant|r[ée]mun[ée]ration.{0,20}g[ée]rant"
        },
@@ -1458,6 +1466,7 @@
        "nom": "Relevés annuels des comptes à l’étranger (Binance, bunq) pour le formulaire 3916",
        "freq": "an",
        "apres": 4,
+       "rattache": 6,
        "mots": {
         "re": "binance|bunq|\\b3916\\b"
        },
@@ -1469,6 +1478,7 @@
        "nom": "Récapitulatifs annuels des plateformes (Airbnb, Booking) pour la rubrique économie collaborative",
        "freq": "an",
        "apres": 2,
+       "rattache": 6,
        "mots": {
         "re": "airbnb.{0,40}(annuel|r[ée]capitulatif|rapport)|booking.{0,40}(annuel|r[ée]capitulatif)|(annuel|rapport).{0,30}(airbnb|booking)"
        },

@@ -67,13 +67,18 @@
     const n = Number(f.retards) || 0;
     const q = f.aJourAu ? `À jour au ${hParis(f.aJourAu)}` : 'Jamais pointé';
     // D133 (P11, C1) : le retard est nommé sur la pastille (nom de la source en retard lu dans f.groupes), pas seulement au clic.
-    const enRetard = (f.groupes || []).flatMap((g) => (g.lignes || []).filter((l) => l.retard).map((l) => l.nom)).filter(Boolean);
-    const nomR = n === 1 && enRetard.length === 1 ? ` : ${enRetard[0]}` : '';
-    const r = close ? 0 : n, sens = `retards des sources de l’appli (relevés, robots), aujourd’hui, toutes années confondues${enRetard.length ? ` : ${enRetard.join(', ')}` : ''}`;
-    const pastille = `<button type="button" class="aj-p${r ? ' aj-r' : ''}" data-action="ajour" title="${ui.esc(sens)}" aria-expanded="${ouvert ? 'true' : 'false'}"><i></i>${ui.esc(q)}${close ? '' : ` · ${n ? `<b>${n} retard${n > 1 ? 's' : ''}${ui.esc(nomR)}</b>` : 'rien en retard'}`} ▾</button>`;
+    // D134 (P12, C1) : un robot de l'appli en retard (ligne robot) n'est pas une tâche de l'utilisateur : gris, hors du rouge, nommé.
+    const lignesR = (f.groupes || []).flatMap((g) => (g.lignes || []).filter((l) => l.retard));
+    const aToi = lignesR.filter((l) => !l.robot).map((l) => l.nom).filter(Boolean), robotsR = lignesR.filter((l) => l.robot).map((l) => l.nom).filter(Boolean);
+    const k = Math.min(n, Number(f.robots) || robotsR.length), u = n - k;
+    const nomR = u === 1 && aToi.length === 1 ? ` : ${aToi[0]}` : '';
+    const grisR = k ? (k === 1 && robotsR.length === 1 ? `${robotsR[0]} : robot en retard` : `${k} robots en retard`) : '';
+    const r = close ? 0 : u, sens = `retards des sources de l’appli (relevés, robots), aujourd’hui, toutes années confondues${lignesR.length ? ` : ${lignesR.map((l) => l.nom).join(', ')}` : ''}${k ? ' ; robot en retard = réparation de l’appli, pas une tâche pour toi' : ''}`;
+    const etat = u ? `<b>${u} retard${u > 1 ? 's' : ''}${ui.esc(nomR)}</b>` : k ? '' : 'rien en retard';
+    const pastille = `<button type="button" class="aj-p${r ? ' aj-r' : !close && k ? ' aj-pg' : ''}" data-action="ajour" title="${ui.esc(sens)}" aria-expanded="${ouvert ? 'true' : 'false'}"><i></i>${ui.esc(q)}${close ? '' : `${etat ? ` · ${etat}` : ''}${grisR ? ` · <span class="aj-gr">${ui.esc(grisR)}</span>` : ''}`} ▾</button>`;
     if (!ouvert) return `<div class="aj">${pastille}</div>`;
-    const lignes = (g) => g.lignes.map((l) => `<div class="aj-l${l.retard ? ' aj-lr' : ''}"><div><span>${ui.esc(l.nom)}</span>${l.action ? `<small>${ui.esc(l.action)}</small>` : ''}</div><em>${ui.esc(l.date ? jParis(l.date) : l.quand ? hParis(l.quand) : 'jamais')}</em></div>`).join('');
-    const panneau = `<div class="aj-pan" role="dialog" aria-label="Jusqu'où l'appli est à jour"><div class="aj-t">Jusqu'où l'appli est à jour</div><p class="aj-s">Heure de Paris. Rouge = une source en retard, avec ce qu'il faut faire.</p>${(f.groupes || []).map((g) => `<div class="aj-g">${ui.esc(g.titre)}</div>${lignes(g)}`).join('')}</div>`;
+    const lignes = (g) => g.lignes.map((l) => `<div class="aj-l${l.retard ? (l.robot ? ' aj-lg' : ' aj-lr') : ''}"><div><span>${ui.esc(l.nom)}</span>${l.action ? `<small>${ui.esc(l.action)}</small>` : ''}</div><em>${ui.esc(l.date ? jParis(l.date) : l.quand ? hParis(l.quand) : 'jamais')}</em></div>`).join('');
+    const panneau = `<div class="aj-pan" role="dialog" aria-label="Jusqu'où l'appli est à jour"><div class="aj-t">Jusqu'où l'appli est à jour</div><p class="aj-s">Heure de Paris. Rouge = une source en retard, avec ce qu'il faut faire. Gris = robot de l'appli en retard : son dernier passage est à regarder.</p>${(f.groupes || []).map((g) => `<div class="aj-g">${ui.esc(g.titre)}</div>${lignes(g)}`).join('')}</div>`;
     return `<div class="aj">${pastille}${panneau}</div>`;
   }
 

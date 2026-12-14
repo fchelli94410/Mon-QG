@@ -227,6 +227,10 @@ export function anneesDuNom(nom) {
   return { annee: marquee !== null ? marquee : marquees.length ? null : cites.length === 1 ? cites[0] : null, marquee, cites };
 }
 // Sorte de document : 'exercice' (clôture, liasse), 'revenus' (apres), 'recu' (an+1), 'mois', 'trimestre', 'an'
+// D134 (P12, C4) : papier des revenus (« apres ») reçu au plus tard à la fin du mois « rattache » (sinon « apres ») → revenus de l'année
+// d'avant. « rattache » sépare la date de rangement de la date de collecte (« apres », agenda) : un justificatif fiscal reçu avant la
+// déclaration de juin sert aux revenus de l'année d'avant (calendrier impots.gouv : déclaration en mai-juin N+1).
+export const moisRattache = (doc = {}) => Number(doc.rattache || doc.apres) || 6;
 export const sorteDe = (doc = {}) => (doc.freq === 'an-1' || doc.cloture || doc.exerciceVu ? 'exercice' : doc.apres ? 'revenus' : doc.freq === 'an+1' ? 'recu' : doc.freq === 'mois' ? 'mois' : doc.freq === 'trimestre' ? 'trimestre' : 'an');
 // 04/12 (audit 2) : trimestre cité dans le nom (« Estale AF T2 2026 », appel reçu en mars) : { an, q } ou null
 // 04/12 (audit 4) : aussi « 1er trimestre 2027 », « 2e trimestre 2026 », « troisième trimestre 2026 », « Q3 2026 »
@@ -383,7 +387,7 @@ function periodeLue(nom, d, doc, source) {
   // 04/12 (audit 6, A) : année seule en tête = exercice, SAUF papier de l'événement (« 2026 - PV AGO », « 2026 - Certificat de dépôt
   // greffe ») : l'année de l'événement passe avant → exercice d'avant, comme « PV AGO 2026 » et « 2026-06 - PV AGO »
   if (s === 'exercice') return { annee: evenement ? d.an - 1 : d.an };
-  if (s === 'revenus') return { annee: d.mois && source !== 'cite' && d.mois <= (Number(doc.apres) || 6) ? d.an - 1 : d.an };
+  if (s === 'revenus') return { annee: d.mois && source !== 'cite' && d.mois <= moisRattache(doc) ? d.an - 1 : d.an };
   return { annee: d.an };
 }
 // ---------- LA règle d'une date : quelle période elle couvre selon le type de document (04/12, audit 9) ----------
@@ -402,7 +406,7 @@ export function periodeDeDate(doc, d, nom, cites = anneesDuNom(nom).cites, sourc
   if (s === 'mois') { const p = moisCouvert(doc, d, nom, modif || source === 'reception'); return { annee: p.an, mois: p.mois }; }
   if (s === 'trimestre') return { annee: d.an, trimestre: Math.ceil(d.mois / 3) };
   if (s === 'an') return { annee: d.an };
-  if (s === 'revenus') return { annee: d.mois <= (Number(doc.apres) || 6) ? d.an - 1 : d.an };
+  if (s === 'revenus') return { annee: d.mois <= moisRattache(doc) ? d.an - 1 : d.an };
   // 05/12 (audit 11) : date propre au 31/12 (« attestation au 31_12_2025 ») = arrêtée sur l'année même
   if (s === 'recu') return source === 'date' && d.mois === 12 && d.jour === 31 ? { annee: d.an } : (!modif && cites.includes(d.an - 1)) || d.mois <= 6 ? { annee: d.an - 1 } : null;
   if (modif) return { annee: d.an - 1 };
