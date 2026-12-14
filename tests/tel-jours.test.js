@@ -29,8 +29,9 @@ const D = {
 test('C124 : 8 panneaux comme Trello : « lundi 14 », nombre, « ··· », cartes dans l’ordre du serveur, « + Ajouter une carte » en bas', () => {
   const h = pageJours(D);
   assert.equal((h.match(/<section class="jt-jour/g) || []).length, 8);
-  assert.equal((h.slice(h.indexOf('<nav class="jt-points"')).match(/<button/g) || []).length, 8);
+  assert.equal((h.slice(h.indexOf('<nav class="jt-points"'), h.indexOf('</nav>')).match(/<button/g) || []).length, 8);
   assert.match(h, /<nav class="jt-points"[^]*?aria-current="true"/);
+  assert.match(h, /<button class="jt-zoom" data-zoom aria-pressed="false"/); // C141 : le bouton de zoom
   const p0 = pageJour(D, D.jours[0], 0);
   assert.match(p0, /<header class="jt-tete"><h2>lundi 14<\/h2><span class="jt-nb" aria-label="3 cartes">3<\/span><button class="jt-menu-b" data-menu/);
   const ordre = ['data-sorte="rdv"', 'data-id="b"', 'data-id="c"', 'data-id="a"', '+ Ajouter une carte'].map((x) => p0.indexOf(x)); // C136 : rendez-vous en haut, retards en bas
