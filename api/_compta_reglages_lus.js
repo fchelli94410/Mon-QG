@@ -6,29 +6,42 @@
 // vont seulement dans la réponse de l'écran (connexion exigée). Le dépôt est public : jamais d'IBAN ni de numéro de carte ici, dans
 // les tests (données fictives) ni dans les journaux (aucun console.log).
 // Règles (rien deviné) : un IBAN n'est gardé que s'il suit le mot « IBAN », que sa clé est juste (api/_formats.js) et qu'il est seul
-// de son espèce sur le relevé ; une carte seulement écrite masquée (« CARTE X1234 », « CB ****1234 », « •••• 1234 ») ; jamais une
+// de tout le relevé ; une carte seulement écrite masquée après un mot de carte (« CARTE X1234 », « CB ****1234 », « Visa •••• 1234 ») ; jamais une
 // valeur prise sur le relevé d'un autre compte. REG7 : dernier passage d'un site du robot du PC (qg_etat « sites:releves »).
 import { FORMATS } from './_formats.js';
 import { PAS_COMPTE_DEPENSES } from './_lmnp.js';
-import { siteParAdresse, derniereConfirmation } from './_sites.js';
+import { siteParAdresse } from './_sites.js';
 
 const LONGUEURS = { FR: 27, MC: 27, DE: 22, BE: 16, ES: 24, IT: 27, LU: 20, NL: 18, PT: 25, CH: 21, GB: 22, IE: 22, AT: 20, LT: 20 };
 const plat = (/** @type {any} */ t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-/** REG6 : IBAN écrit après le mot « IBAN » sur un relevé. @param {string} texte @returns {{ iban: string|null, raison?: string }} */
+/** Valeur juste d'un IBAN collé (le texte du PDF colle parfois le mot suivant, « … 606 BIC ») : longueur du pays si connue,
+ * sinon la plus longue valeur dont la clé est juste. @param {string} brut @returns {string|null} */
+function ibanJuste(brut) {
+  const c = String(brut).replace(/\s/g, '').toUpperCase();
+  const lg = /** @type {any} */ (LONGUEURS)[c.slice(0, 2)];
+  const essais = lg ? [c.slice(0, lg)] : Array.from({ length: Math.max(0, c.length - 14) }, (_, i) => c.slice(0, c.length - i));
+  return essais.find((x) => FORMATS.iban(x) === null) || null;
+}
+const MOTIF_IBAN = /([A-Z]{2}\d{2}(?: ?[A-Z0-9]{1,4}){2,9})/g;
+
+/** REG6 : IBAN écrit après le mot « IBAN » sur un relevé, gardé seulement s'il est le SEUL IBAN à clé juste de tout le relevé
+ * (relecture D136 : un IBAN de tiers dans une opération, avec ou sans le mot « IBAN », fait refuser). @param {string} texte
+ * @returns {{ iban: string|null, raison?: string }} */
 export function ibanDuReleve(texte) {
+  const t = String(texte || '');
   const vus = new Set();
   let cleFausse = false;
-  for (const m of String(texte || '').matchAll(/\bIBAN\b\s*:?\s*([A-Z]{2}\d{2}(?: ?[A-Z0-9]{1,4}){2,9})/gi)) {
-    const c = m[1].replace(/\s/g, '').toUpperCase();
-    const lg = /** @type {any} */ (LONGUEURS)[c.slice(0, 2)];
-    // le texte du PDF colle parfois le mot suivant (« … 606 BIC ») : longueur du pays si connue, sinon la plus longue valeur juste
-    const essais = lg ? [c.slice(0, lg)] : Array.from({ length: Math.max(0, c.length - 14) }, (_, i) => c.slice(0, c.length - i));
-    const bon = essais.find((x) => FORMATS.iban(x) === null);
+  for (const m of t.matchAll(/\bIBAN\b\s*:?\s*([A-Z]{2}\d{2}(?: ?[A-Z0-9]{1,4}){2,9})/gi)) {
+    const bon = ibanJuste(m[1]);
     if (bon) vus.add(bon); else cleFausse = true;
   }
-  if (vus.size === 1) return { iban: [...vus][0] };
-  if (vus.size > 1) return { iban: null, raison: `plusieurs IBAN sur le relevé (${vus.size}) : aucun choisi` };
+  // tous les IBAN à clé juste du texte entier (sans le mot « IBAN » devant) : un autre que le candidat = refus
+  const partout = new Set();
+  for (const m of t.toUpperCase().matchAll(MOTIF_IBAN)) { const b = ibanJuste(m[1]); if (b) partout.add(b); }
+  for (const b of vus) partout.add(b);
+  if (vus.size === 1 && partout.size === 1) return { iban: [...vus][0] };
+  if (partout.size > 1 && vus.size >= 1) return { iban: null, raison: `plusieurs IBAN dans le relevé (${partout.size}) : aucun choisi` };
   return { iban: null, raison: cleFausse ? 'IBAN du relevé illisible (clé fausse)' : 'aucun IBAN écrit après « IBAN » sur le relevé' };
 }
 
@@ -36,7 +49,9 @@ export function ibanDuReleve(texte) {
 export function cartesDuReleve(texte) {
   const t = String(texte || '');
   const trouve = [];
-  const motifs = [/\bCARTE\s+X(\d{4})\b/gi, /\bCB\s*[*•X]{2,}\s?(\d{4})\b/gi, /(?:[•*]{4}|X{4})(?:[\s-]?(?:[•*]{4}|X{4})){0,3}[\s-]?(\d{4})\b/g];
+  // relecture D136 : toujours un mot de carte juste avant (CARTE, CB, Visa, Mastercard) ; un compte masqué « FR76 XXXX 1234 » n'est pas une carte
+  const MOT = String.raw`\b(?:CARTE|CB|VISA|MASTERCARD)\b\s*(?:N°|NO|N\.)?\s*`;
+  const motifs = [new RegExp(MOT + String.raw`X(\d{4})\b`, 'gi'), new RegExp(MOT + String.raw`(?:[*•X]{2,}[\s-]?){1,4}(\d{4})\b`, 'gi')];
   for (const re of motifs) for (const m of t.matchAll(re)) trouve.push({ i: m.index || 0, fin: m[1] });
   const vus = new Set();
   return trouve.sort((a, b) => a.i - b.i).map((x) => x.fin).filter((f) => !vus.has(f) && vus.add(f));
@@ -46,7 +61,8 @@ export function cartesDuReleve(texte) {
  * @param {any[]} items @param {string|null} [filtre] */
 export function choisirReleve(items, filtre = null) {
   const f = filtre ? plat(filtre) : null;
-  const ok = (items || []).filter((it) => it && it.file && /\.pdf$/i.test(it.name) && !PAS_COMPTE_DEPENSES.test(it.name) && (!f || plat(it.name).includes(f)));
+  // relecture D136 : l'écart épargne/titres seulement sans motif de sous-compte (« Releve CA Especes titres » est un vrai compte)
+  const ok = (items || []).filter((it) => it && it.file && /\.pdf$/i.test(it.name) && (f ? plat(it.name).includes(f) : !PAS_COMPTE_DEPENSES.test(it.name)));
   return ok.sort((a, b) => String(b.name).localeCompare(String(a.name)))[0] || null;
 }
 
@@ -70,17 +86,39 @@ const cle = (/** @type {{ compte: string, sous: string|null }} */ x) => (x.sous 
  * @param {any[]} comptes @param {{ an: number, lister: (d: string) => Promise<any[]|null>, texte: (it: any) => Promise<string>, societes: any[], ms?: number }} o */
 export async function lireComptes(comptes, { an, lister, texte, societes, ms = 15000 }) {
   const fin = Date.now() + ms;
+  const TROP_LONG = 'lecture trop longue : rouvrir l’écran';
+  // relecture D136 : chaque appel (OneDrive, texte du PDF) a son propre délai, le reste du budget ; dépassé = « lecture trop longue »
+  const borne = (/** @type {Promise<any>} */ p) => Promise.race([p, new Promise((_, ko) => setTimeout(() => ko(Object.assign(new Error(TROP_LONG), { tropLong: true })), Math.max(0, fin - Date.now())))]);
   /** @type {Record<string, any>} */
   const res = {};
   const file = cibles(comptes, { societes });
   const un = async (/** @type {any} */ t) => {
+    // dossier rangé par année : l'année du jour, puis la précédente (janvier sans relevé de l'année), puis le dossier lui-même
     const essais = [`${t.dossier}/${an}`, `${t.dossier}/${an - 1}`, t.dossier];
-    let it = null;
-    for (const d of essais) { if (Date.now() > fin) break; it = choisirReleve(await lister(d).catch(() => null) || [], t.filtre); if (it) break; }
-    if (!it) { res[cle(t)] = { iban: null, cartes: [], releve: null, raison: Date.now() > fin ? 'lecture trop longue : rouvrir l’écran' : `aucun relevé PDF${t.filtre ? ` « ${t.filtre} »` : ''} dans ${t.dossier} (${an}, ${an - 1}) : déposer le dernier relevé` }; return; }
-    if (Date.now() > fin) { res[cle(t)] = { iban: null, cartes: [], releve: it.name, raison: 'lecture trop longue : rouvrir l’écran' }; return; }
+    let it = null, panne = null;
+    for (const d of essais) {
+      if (Date.now() > fin) break;
+      let L = null;
+      try { L = await borne(lister(d)); } catch (e) { panne = e; if (/** @type {any} */ (e).tropLong) break; continue; }
+      it = choisirReleve(L || [], t.filtre);
+      if (it) break;
+    }
+    if (!it) {
+      const raison = Date.now() > fin || (panne && /** @type {any} */ (panne).tropLong) ? TROP_LONG
+        : panne ? 'OneDrive indisponible ou à reconnecter : relevés non lus'
+          : `aucun relevé PDF${t.filtre ? ` « ${t.filtre} »` : ''} dans ${t.dossier} (${an}, ${an - 1}) : déposer le dernier relevé`;
+      res[cle(t)] = { iban: null, cartes: [], releve: null, raison };
+      return;
+    }
+    if (Date.now() > fin) { res[cle(t)] = { iban: null, cartes: [], releve: it.name, raison: TROP_LONG }; return; }
     let tx = '';
-    try { tx = await texte(it); } catch (e) { res[cle(t)] = { iban: null, cartes: [], releve: it.name, raison: `relevé illisible (${/** @type {any} */ (e).message || 'texte absent'})` }; return; }
+    try { tx = await borne(texte(it)); } catch (e) {
+      const x = /** @type {any} */ (e);
+      const raison = x.tropLong ? TROP_LONG : /scann|sans texte/i.test(x.message || '') ? 'relevé scanné, sans texte'
+        : x.reconnect || x.statut ? 'OneDrive indisponible ou à reconnecter : relevé non lu' : 'relevé illisible';
+      res[cle(t)] = { iban: null, cartes: [], releve: it.name, raison };
+      return;
+    }
     const ib = ibanDuReleve(tx);
     res[cle(t)] = { iban: ib.iban, raison: ib.raison || null, cartes: cartesDuReleve(tx), releve: it.name };
   };
@@ -106,14 +144,16 @@ export function fusionnerLus(comptes, lus) {
   });
 }
 
-/** REG7 : dernier passage du robot du PC sur un site (date notée, sinon dernière vérification de sa fiche) ; null si le site n'est
- * pas retrouvé par le domaine de son adresse (aucun ou plusieurs sites ouverts sur ce domaine). @param {any} s @param {any[]} liste @param {Record<string, any>} releves */
-export function passageSite(s, liste, releves) {
-  const r = siteParAdresse(liste || [], s && s.connexion);
+/** REG7 : dernier passage du robot du PC sur un site : seulement la date NOTÉE par le robot (« sites:releves ») ; null si le site
+ * n'est pas retrouvé sans doute. Le site est cherché comme le fait le robot : par son champ « qg » s'il en a un, sinon par le domaine
+ * de son adresse, et refusé si plusieurs sites du robot partagent ce domaine sans « qg » (relecture D136 : 3 espaces d'une même banque).
+ * @param {any} s @param {any[]} liste @param {Record<string, any>} releves @param {any[]} [sitesPc] */
+export function passageSite(s, liste, releves, sitesPc = []) {
+  if (!s) return null;
+  const dom = (/** @type {any} */ u) => { try { return new URL(String(u)).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
+  if (!s.qg && (sitesPc || []).filter((x) => x && dom(x.connexion) && dom(x.connexion) === dom(s.connexion)).length > 1) return null;
+  const r = siteParAdresse(liste || [], s.connexion, s.qg || null);
   if (!r || !r.id) return null;
   const notes = Array.isArray((releves || {})[r.id]) ? releves[r.id] : [];
-  const d = notes.map((/** @type {any} */ x) => x && x.le).filter(Boolean).sort().pop();
-  if (d) return d;
-  const site = (liste || []).find((x) => x.id === r.id);
-  return site ? derniereConfirmation(site) : null;
+  return notes.map((/** @type {any} */ x) => x && x.le).filter(Boolean).sort().pop() || null;
 }

@@ -115,10 +115,11 @@ export async function etatReglages(r) {
   const { LMNP, PERSO, BOITES, SOCIETES_TENUES, chiffresSociete } = await import('./_config.js');
   const auj = (await import('./_lmnp.js')).aujourdhuiParis();
   const an = Number(auj.slice(0, 4));
-  // dossier des relevés d'une société : gabarit compilé par api/_config.js (fonction de l'année) : celui de l'année en cours
+  // dossier des relevés d'une société : gabarit compilé par api/_config.js ; « {an} » gardé puis retiré (registre) : la lecture
+  // essaie l'année du jour puis la précédente (relecture D136 : en janvier, pas de relevé de l'année)
   const societes = SOCIETES_TENUES.map((/** @type {any} */ s) => {
     const rel = (lireOpt(() => chiffresSociete(s.id), {}) || {}).releves;
-    return { id: s.id, nom: s.nom, releves: rel ? { ...rel, dossier: typeof rel.dossier === 'function' ? rel.dossier(an) : rel.dossier } : undefined };
+    return { id: s.id, nom: s.nom, releves: rel ? { ...rel, dossier: typeof rel.dossier === 'function' ? rel.dossier('{an}') : rel.dossier } : undefined };
   });
   // mois du jour en heure de Paris (relecture R1 : pas en UTC, faux la 1re heure d'un mois)
   const reg = registre({ reg: REGISTRE, lmnp: LMNP, perso: PERSO, societes, mois: auj.slice(0, 7) });
@@ -132,7 +133,7 @@ export async function etatReglages(r) {
       const [{ liste }, rel] = await Promise.all([S.lireSites(etatLire), etatLire(S.CLE_RELEVES)]);
       const releves = valeurEtat(rel) || {};
       const parId = new Map((SITES_PC.sites || []).map((/** @type {any} */ s) => [s.id, s]));
-      for (const l of col.lignes) if (l.type === 'site') { const d = L.passageSite(parId.get(String(l.id).slice(5)), liste, releves); if (d) /** @type {any} */ (l).suivi = { date: d }; }
+      for (const l of col.lignes) if (l.type === 'site') { const d = L.passageSite(parId.get(String(l.id).slice(5)), liste, releves, SITES_PC.sites || []); if (d) /** @type {any} */ (l).suivi = { date: d }; }
     } catch { /* passages des sites illisibles : les lignes gardent « pas encore suivi ici » */ }
     return { collecte: col, problemes: pb, incomplet };
   }

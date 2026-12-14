@@ -24,12 +24,21 @@ test('R2-1 IBAN lu seulement après le mot « IBAN », clé juste, seul de son e
   assert.equal(faux.iban, null);
   assert.match(faux.raison, /clé/);
   assert.equal(ibanDuReleve('').iban, null);
+  // relecture D136 : l'IBAN du compte sans le mot « IBAN » devant, et un seul « IBAN: <tiers> » dans une opération : refusé
+  const tiers = ibanDuReleve(`Compte ${EX1}\n12.03 VIR SEPA RECU IBAN: ${EX2}\n`);
+  assert.equal(tiers.iban, null);
+  assert.match(tiers.raison, /plusieurs IBAN dans le relevé/);
+  // l'IBAN du compte après « IBAN » et un autre IBAN ailleurs dans le texte : refusé aussi
+  assert.equal(ibanDuReleve(`IBAN ${EX1}\nVirement vers ${EX2}`).iban, null);
 });
 
 test('R2-2 cartes : seulement écrites masquées, 4 chiffres', () => {
   assert.deepEqual(cartesDuReleve('12.03 CARTE X4821 SUPERMARCHE\n13.03 CARTE X4821 BOULANGERIE'), ['4821']);
-  assert.deepEqual(cartesDuReleve('CB ****9012 ACHAT\nPaiement •••• 3344'), ['9012', '3344']);
-  assert.deepEqual(cartesDuReleve('XXXX XXXX XXXX 7788 paiement'), ['7788']);
+  assert.deepEqual(cartesDuReleve('CB ****9012 ACHAT\nPaiement Visa •••• 3344'), ['9012', '3344']);
+  assert.deepEqual(cartesDuReleve('CARTE XXXX XXXX XXXX 7788 paiement'), ['7788']);
+  // relecture D136 : sans mot de carte devant, un compte masqué n'est pas une carte
+  assert.deepEqual(cartesDuReleve('VIR vers FR76 XXXX XXXX 1234'), []);
+  assert.deepEqual(cartesDuReleve('Paiement •••• 3344'), []);
   // un nombre de 4 chiffres seul, un numéro long ou une référence ne sont jamais des cartes
   assert.deepEqual(cartesDuReleve('Prlv 4821 ECHEANCE PRET 1234567890123456 REF 9999'), []);
 });
@@ -44,6 +53,10 @@ test('R2-3 choix du relevé : le plus récent par son nom, épargne/titres écar
   assert.equal(choisirReleve(s, 'bunq principal').name, '2026-11-29 - Releve bunq principal (x).pdf');
   assert.equal(choisirReleve(s, 'bunq Ville2'), null);
   assert.equal(choisirReleve([]), null);
+  // relecture D136 : un sous-compte dont le motif contient « titres » est choisi ; sans motif, titres/épargne restent écartés
+  const t = [{ name: '2026-11-30 - Releve CA Especes titres.pdf', file: {} }];
+  assert.equal(choisirReleve(t, 'Releve CA Especes titres').name, '2026-11-30 - Releve CA Especes titres.pdf');
+  assert.equal(choisirReleve(t), null);
 });
 
 test('R2-4 cibles : un relevé par compte, ou un par sous-compte', () => {
@@ -70,6 +83,19 @@ test('R2-5 lecture : IBAN et cartes avec leur relevé ; rien lu = « à renseign
   assert.match(r.b.raison, /aucun relevé PDF/);
 });
 
+test('R2-5b pannes : OneDrive en panne, PDF scanné, délai dépassé, janvier sans relevé de l’année', async () => {
+  const c = [{ id: 'a', dossier: 'Banques/A', sousComptes: [] }];
+  const panne = await lireComptes(c, { an: 2027, lister: async () => { throw new Error('OneDrive a répondu 503'); }, texte: async () => '', societes: [] });
+  assert.match(panne.a.raison, /OneDrive indisponible ou à reconnecter/);
+  assert.doesNotMatch(panne.a.raison, /déposer/);
+  const un = [{ name: '2026-12-31 - Releve A.pdf', file: {} }];
+  const scan = await lireComptes(c, { an: 2027, lister: async (d) => (d === 'Banques/A/2026' ? un : []), texte: async () => { throw new Error('PDF scanné sans texte : lis-le avec lire_piece_jointe (complet = true)'); }, societes: [] });
+  assert.equal(scan.a.raison, 'relevé scanné, sans texte');
+  assert.equal(scan.a.releve, '2026-12-31 - Releve A.pdf'); // janvier 2027 : relevé de décembre 2026 trouvé dans le dossier de l'année d'avant
+  const lent = await lireComptes(c, { an: 2027, ms: 50, lister: () => new Promise(() => {}), texte: async () => '', societes: [] });
+  assert.match(lent.a.raison, /lecture trop longue/);
+});
+
 test('R2-6 fusion avec le registre : registre ≠ relevé = « à vérifier » ; sous-comptes chacun le leur', () => {
   const reg = [{ id: 'a', iban: EX2, cartes: [], sousComptes: [] }, { id: 'b', iban: null, cartes: [{ usage: 'carte', fin: null }], sousComptes: [{ nom: 'B un' }] }];
   const lus = { a: { iban: EX1, releve: 'r.pdf', cartes: [] }, 'b|B un': { iban: EX1, releve: 'b.pdf', cartes: ['4821'] } };
@@ -82,13 +108,18 @@ test('R2-6 fusion avec le registre : registre ≠ relevé = « à vérifier » ;
   assert.deepEqual(f[1].cartesLues, [{ fin: '4821', releve: 'b.pdf' }]);
 });
 
-test('R2-7 dernier passage d’un site : par le domaine, date notée par le robot', () => {
+test('R2-7 dernier passage d’un site : date notée par le robot seulement, site trouvé comme le fait le robot', () => {
   const liste = [{ id: 's1', connexion: 'https://www.exemple-a.fr/login', verifie_le: '2026-11-02T10:00:00Z' }, { id: 's2', connexion: 'https://exemple-b.fr/x' }, { id: 's3', connexion: 'https://exemple-b.fr/y' }];
-  const releves = { s1: [{ le: '2026-12-01T08:00:00Z' }, { le: '2026-12-10T08:00:00Z' }] };
+  const releves = { s1: [{ le: '2026-12-01T08:00:00Z' }, { le: '2026-12-10T08:00:00Z' }], s3: [{ le: '2026-12-09T08:00:00Z' }] };
   assert.equal(passageSite({ connexion: 'https://exemple-a.fr/autre' }, liste, releves), '2026-12-10T08:00:00Z');
-  assert.equal(passageSite({ connexion: 'https://exemple-a.fr/autre' }, liste, {}), '2026-11-02T10:00:00Z');
-  assert.equal(passageSite({ connexion: 'https://exemple-b.fr/z' }, liste, {}), null); // 2 sites sur le domaine
+  // relecture D136 : la vérification de la fiche n'est pas un passage du robot
+  assert.equal(passageSite({ connexion: 'https://exemple-a.fr/autre' }, liste, {}), null);
+  assert.equal(passageSite({ connexion: 'https://exemple-b.fr/z' }, liste, releves), null); // 2 sites sur le domaine, pas d'id
+  assert.equal(passageSite({ connexion: 'https://exemple-b.fr/z', qg: 's3' }, liste, releves), '2026-12-09T08:00:00Z'); // id donné comme le robot
   assert.equal(passageSite({ connexion: 'https://inconnu.fr' }, liste, releves), null);
+  // 3 sites du robot sur un même domaine sans « qg », une seule fiche ouverte dans Mon QG : aucune date (pas la même pour les 3)
+  const pc = [{ id: 'p1', connexion: 'https://exemple-a.fr/1' }, { id: 'p2', connexion: 'https://exemple-a.fr/2' }];
+  assert.equal(passageSite(pc[0], liste, releves, pc), null);
 });
 
 test('R2-8 écran : IBAN masqué dans la liste, entier dans la fiche, source dite', async () => {
