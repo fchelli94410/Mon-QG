@@ -349,15 +349,22 @@
     // D127 (P5, R1) : cartes du haut comme Chelsy : la même carte d'impôt que l'Accueil (D72 : un seul chemin, rien recalculé)
     const carte = !!(p.impot && racine.ComptaVues.carteImpot);
     let h = carte ? racine.ComptaVues.carteImpot(ui, p) : '';
-    h += ui.H(`Mes revenus ${e(an)}`, sous) + '<div class="card">';
-    if (tag) h += `<div class="pad"><div class="s">${tag}</div></div>`;
+    // D128 (P6, R3) : « provisoire » à côté du titre, plus de ligne du tableau pour lui seul
+    h += ui.H(`Mes revenus ${e(an)}`, sous + tag) + '<div class="card">';
     // D127 (P5, R2) : libellé court ; la précision entre parenthèses (« case 1GB »…) passe en petit gris dessous
     const court = (l) => { const m = /^(.*\S)\s*\(([^()]*)\)\s*$/.exec(String(l || '')); return m ? `<div style="color:#374151">${e(m[1])}</div><div class="s" style="font-size:12px">${e(m[2])}</div>` : `<div style="color:#374151">${e(l)}</div>`; };
-    if (R.lignes && R.lignes.length) h += R.lignes.map((x) => `<div class="mt" style="padding:8px 16px"><div class="s">${court(x.libelle)}</div><div class="amt">${x.montant < 0 ? '−' : ''}${eu(Math.abs(x.montant))}</div></div>`).join('');
+    // D128 (P6, R2) : précision lue avec la ligne (date, case) en petit gris
+    const lib = (x) => (x.precision ? `<div style="color:#374151">${e(x.libelle)}</div><div class="s" style="font-size:12px">${e(x.precision)}</div>` : court(x.libelle));
+    if (R.lignes && R.lignes.length) h += R.lignes.map((x) => `<div class="mt" style="padding:8px 16px"><div class="s">${lib(x)}</div><div class="amt">${x.montant < 0 ? '−' : ''}${eu(Math.abs(x.montant))}</div></div>`).join('');
     h += `<div class="mt" style="padding:10px 16px;border-top:1px solid #E5E7EB"><div class="t">Revenu imposable${R.statut === 'estime' ? ' estimé' : ''}</div><div class="amt" style="font-weight:700">${typeof R.revenuImposable === 'number' ? eu(R.revenuImposable) : '— (à vérifier)'}</div></div>`;
     const I = R.impot || p.impot;
     if (I && !carte) h += `<div class="mt" style="padding:10px 16px"><div class="t">Impôt sur le revenu${I.statut === 'estime' ? ' estimé' : I.statut === 'lu' ? ' (avis)' : ''}</div><div class="amt" style="font-weight:700">${typeof I.montant === 'number' ? eu(I.montant) : '— (à vérifier)'}</div></div>`;
-    h += `${R.aVerifier && R.aVerifier.length ? `<div class="pad">${ui.aCompleter(R.aVerifier)}</div>` : ''}</div>`;
+    // D128 (P6, R8) : les points déjà dans la carte du haut n'y sont pas répétés (un seul endroit)
+    const dejaHaut = new Set(carte && p.impot && Array.isArray(p.impot.aVerifier) ? p.impot.aVerifier.map((x) => x && x.texte) : []);
+    const AVR = (R.aVerifier || []).filter((x) => !dejaHaut.has(x && x.texte));
+    h += `${AVR.length ? `<div class="pad">${ui.aCompleter(AVR)}</div>` : ''}</div>`;
+    // D128 (P6, R2) : règles de l'estimation (lues avec les lignes) sous le tableau
+    if (Array.isArray(R.regles) && R.regles.length) h += `<details class="cf-pli"><summary>Comment c’est calculé</summary>${R.regles.map((x) => `<div class="s" style="margin-top:4px">${e(x)}</div>`).join('')}</details>`;
     if (R.precedente) {
       const P = R.precedente;
       h += ui.H(`Comparé à ${e(P.an)}`, 'chiffres lus') + '<div class="card">'

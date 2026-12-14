@@ -117,9 +117,9 @@
    * « Télécharger » (pièce produite par Mon QG). Aucun lien perdu : documents du parcours lus par le serveur (sinon les pages existantes),
    * documents du cabinet en tête (D74), pièces jointes au document de même id (liasse, amortissements, 2042), les autres à la suite.
    * docs = b.documents.docs (null = parcours pas encore lu) ; p = pièces de l'année avec cabinet (null = pas lues). Rien n'est calculé. */
-  function documentsAnnee(ui, docs, p, an, ent = { id: 'lmnp' }, pages = true) {
+  function documentsAnnee(ui, docs, p, an, ent = { id: 'lmnp' }, pages = true, photo = null) {
     const L = docs && docs.length ? docs.map((x) => ({ id: x.id || '', titre: x.titre, sous: x.detail, ouvrir: x.lien, modifier: x.modifier }))
-      : pages ? liens(ent, an).map(([t, s, l]) => ({ id: '', titre: t, sous: s, ouvrir: l })) : [];
+      : pages ? liens(ent, an, photo).map(([t, s, l]) => ({ id: '', titre: t, sous: s, ouvrir: l })) : [];
     const lignes = ((p && p.cabinet) || []).map((x) => ({ id: '', titre: x.titre, sous: `${x.format} · du cabinet`, externe: x.lien || '' })).concat(L);
     const fichiers = []; // D109 (M6) : FEC, grand livre, balance et dossier complet regroupés dans « Fichiers pour le cabinet » (replié)
     const sansPiece = p && (p.aucune || !(p.liens || []).length);
@@ -364,7 +364,22 @@
   }
 
   /** Pages existantes par entité : [titre, sous-titre, adresse]. Sociétés : page /<id> (societe.html). D107 (K1) : mots simples. */
-  function liens(ent, an) {
+  // D128 (P6, B12, B3) : perso : « Documents de l'année » propre à l'année affichée. Années écrites seulement si elles sont lues
+  // (d._photo.anneeCloturee et anneeEstimee : années que la page /perso montre elle-même, etatPerso) ; année close : ni « en préparation »
+  // ni feuille « à recopier » ; sa déclaration seulement si /perso la montre (dernière année close).
+  function liensPerso(an, p, planb) {
+    const ac = p && Number(p.anneeCloturee), ae = p && Number(p.anneeEstimee), A = Number(an), close = !!(p && p.close);
+    const clo = ac ? [`Déclaration et avis ${ac}`, 'Déclaration déposée et avis d’impôt', '/perso?o=cloture'] : ['Dernière déclaration et avis', 'Déclaration déposée et avis d’impôt', '/perso?o=cloture'];
+    const fin = ['Mode d’emploi sans l’appli', 'Cases et pièces en un fichier', planb];
+    if (close) return [...(ac === A ? [clo] : []), fin];
+    return [
+      ['Feuille de contrôle à signer', 'Cases à recopier sur impots.gouv avec leur pièce', '/perso'],
+      // D127 (P5, B, relecture) : la page /perso choisit seule ses années : aucune année tirée de l'année affichée ici
+      [ae ? `Déclaration ${ae} en préparation` : 'Déclaration en préparation', ae ? `Revenus ${ae}, pas encore déclarés` : 'Revenus de l’année en cours, pas encore déclarés', '/perso?o=encours'],
+      clo, fin
+    ];
+  }
+  function liens(ent, an, p) {
     const id = encodeURIComponent(ent.id), a = encodeURIComponent(an), planb = `/api/home?op=planb&decl=${id}&an=${a}`;
     if (ent.id === 'lmnp') return [
       ['Feuille de contrôle et « Je signe »', 'Cases à recopier sur impots.gouv avec leur pièce', '/lmnp'],
@@ -373,13 +388,7 @@
       ['Registre des recettes et dépenses', 'Loyers, dépenses, achats à amortir', '/lmnp?o=chiffres'],
       ['Mode d’emploi sans l’appli', 'Cases et pièces en un fichier', planb]
     ];
-    if (ent.id === 'perso') return [
-      ['Feuille de contrôle et « Je signe »', 'Cases à recopier sur impots.gouv avec leur pièce', '/perso'],
-      // D127 (P5, B, relecture) : la page /perso choisit seule ses années (d.annee, d.anneeCloturee) : aucune année tirée de l'année affichée ici
-      ['Déclaration en préparation', 'Revenus de l’année en cours, pas encore déclarés', '/perso?o=encours'],
-      ['Dernière déclaration et avis', 'Déclaration déposée et avis d’impôt', '/perso?o=cloture'],
-      ['Mode d’emploi sans l’appli', 'Cases et pièces en un fichier', planb]
-    ];
+    if (ent.id === 'perso') return liensPerso(an, p, planb);
     return [
       ['Feuille de contrôle et « Je signe »', 'Cases à recopier avec leur pièce', `/societe.html?s=${id}`],
       ['Déclaration et liasse', 'Préparation et édition', `/societe.html?s=${id}&o=declaration`],
@@ -451,7 +460,7 @@
    * D124 (lot P2) : perso (« foyer ») : parcours de la déclaration de revenus en 7 étapes (api/_compta_bilan_perso.js), même forme
    * que le parcours des sociétés. Rien n'est calculé ici ; année close (avis lu) dite une fois en tête, sources dans un seul dépliant.
    */
-  function parcoursPerso(b, ui, an) {
+  function parcoursPerso(b, ui, an, P = null) {
     const e = ui.esc;
     if (!b || (b._enCours && !b.etapes)) return '<p class="charge">Lecture de la déclaration et de l’avis d’impôt…</p>';
     if (b.erreur || b._echec && !b.etapes) return `<p class="err">Parcours indisponible : ${e(b.erreur || b._echec)}</p>`;
@@ -459,21 +468,35 @@
     // Relecture D124 : année close déposée = pas de bandeau « points à vérifier » (règle de Franck du 09/12, comme LMNP D88)
     let h = b.definitif ? '<p class="s" style="margin:0 4px 10px">Déclaration déposée et avis d’impôt lu. Toute correction se fait par une déclaration corrective.</p>' : '';
     h += ui.H(`Parcours de la déclaration ${e(b.an || an || '')}`, `${b.etapes.length} étapes`) + '<div class="card">' + b.etapes.map((x, i) => {
-      const bt = boutonPerso(x, ui, !!b.definitif);
+      const bt = boutonPerso(x, ui, !!b.definitif, P, b.an || an);
       return `<div class="bc-et"><div class="bc-l"><span class="bc-n">${i + 1}</span><b>${e(x.titre)}</b><span class="${TAG[x.etat] || 'tagv'}">${e(x.etat === 'en cours' && x.id === 'papiers' ? etatAffiche(x.etat) : x.etat)}</span></div>`
         + `<div class="s">${e(x.detail)}</div>${bt ? `<div class="bc-act">${bt}</div>` : ''}</div>`;
     }).join('') + '</div>';
     return h + `<details class="bc-plus bc-pad" style="margin-top:10px"><summary>Sources</summary>${b.etapes.map((x, i) => `<div class="bc-src">${i + 1}. ${e(x.titre)} : ${e(x.source)}</div>`).join('')}</details>`;
   }
-  /** Bouton d'une étape perso : onglet Papiers, feuille de contrôle (/perso), Agenda ; aucun sur une étape faite. */
-  function boutonPerso(x, ui, definitif) {
+  /** Bouton d'une étape perso. D128 (P6, B2, B6, B10) : un bouton par étape, vers une page qui existe ; grisé tant que l'étape est « plus tard » ;
+   * année close : chaque étape faite ouvre le papier lu (rien à faire), aucune action (l'avis corrigé attendu va dans l'Agenda de l'année en cours). */
+  function boutonPerso(x, ui, definitif, p, an) {
     const b = (attrs, t) => `<button type="button" class="pill bc-bt" ${attrs}>${ui.esc(t)}</button>`;
-    if (x.id === 'controle' && definitif) return ''; // relecture D124 : année close déposée, plus de contrôle à ouvrir
+    const off = (t) => `<button type="button" class="pill bc-bt" disabled style="opacity:1;color:#4B5563;border:1px dashed #C9CCD3;background:transparent">${ui.esc(t)}</button>`;
     if (x.id === 'revenus') return b('data-onglet="1"', 'Voir les revenus'); // D127 (P5, B) : mène à Résultats (vraie page), même année close
-    if (x.etat === 'fait' || x.etat === 'sans objet' || x.etat === 'plus tard') return '';
-    if (x.id === 'papiers') return b('data-onglet="2"', 'Aller aux papiers');
-    if (x.id === 'cases' || x.id === 'controle') return b('data-lien="/perso"', 'Ouvrir la feuille de contrôle');
-    if (x.id === 'rectification') return b('data-action="deposer"', 'Déposer l’avis corrigé');
+    if (definitif) {
+      if (x.etat !== 'fait') return ''; // relecture D124 puis D128 (B6) : année close, aucune action ; « attendu » reste écrit
+      // /perso?o=cloture montre sa dernière année close (etatPerso) : lien seulement si c'est l'année affichée, sinon la recherche des papiers
+      const cloture = p && Number(p.anneeCloturee) === Number(an);
+      if (x.id === 'papiers') return b('data-onglet="2"', 'Voir les papiers');
+      if (x.id === 'cases') return cloture ? b('data-lien="/perso?o=cloture"', 'Voir les cases') : b('data-action="pieces"', 'Voir les cases');
+      if (x.id === 'depot') return b('data-action="pieces"', 'Voir la déclaration');
+      if (x.id === 'avis') return b('data-action="pieces"', 'Voir l’avis');
+      return '';
+    }
+    const tard = x.etat === 'plus tard';
+    if (x.id === 'papiers') return x.etat === 'fait' || x.etat === 'sans objet' ? '' : b('data-onglet="2"', 'Aller aux papiers');
+    if (x.id === 'cases') return tard ? off('Voir les cases') : b('data-lien="/perso"', 'Voir les cases');
+    if (x.id === 'controle') return tard ? off('Voir le contrôle') : b('data-lien="/perso"', 'Voir le contrôle');
+    if (x.id === 'depot') return tard ? off('Ouvrir impots.gouv') : '<a class="pill bc-bt" href="https://www.impots.gouv.fr/accueil" target="_blank" rel="noopener">Ouvrir impots.gouv</a>';
+    if (x.id === 'avis') return tard ? off('Voir l’avis') : b('data-action="pieces"', 'Voir l’avis');
+    if (x.id === 'rectification' && x.etat === 'attendu') return b('data-action="deposer"', 'Déposer l’avis corrigé');
     return '';
   }
   /** Bouton d'une étape de société : pages existantes de la société (societe.html), onglet Papiers. */
@@ -545,8 +568,8 @@
     const bil = ent.id === 'lmnp' || soc || foyer ? (d._bilan || etats[`${ent.id}|${an}`] || null) : null;
     if (foyer) {
       const cle = `${ent.id}|${an}`;
-      if (!d._bilan) charger(cle, ent.id, an, ui, (b, u, a) => parcoursPerso(b, u, a));
-      h += `<div data-bilan="${ui.esc(cle)}">${parcoursPerso(bil, ui, an)}</div>`;
+      if (!d._bilan) charger(cle, ent.id, an, ui, (b, u, a) => parcoursPerso(b, u, a, p));
+      h += `<div data-bilan="${ui.esc(cle)}">${parcoursPerso(bil, ui, an, p)}</div>`;
     }
     if (soc) {
       const cle = `${ent.id}|${an}`;
@@ -567,7 +590,7 @@
     // D102 (correction 8) : location meublée, plus de bloc « Déclaration » répété (documents sous chaque étape)
     if (V.piecesDeclaration && ent.id !== 'lmnp' && !soc) h += V.piecesDeclaration(ui); // D116 (B-1) : société : déjà dans « Documents de l'année »
     // D106 (B1) puis D107 (K1) : location meublée, « Documents de l'année » est dans le parcours (3e bloc), jamais en bas de page
-    if (ent.id !== 'lmnp' && !soc) h += documentsAnnee(ui, null, null, an, ent); // D107 (K1) : même bloc « Documents de l'année » pour chaque entité
+    if (ent.id !== 'lmnp' && !soc) h += documentsAnnee(ui, null, null, an, ent, true, foyer ? p : null); // D107 (K1) : même bloc « Documents de l'année » pour chaque entité
     return h;
   };
   racine.ComptaVues.comptable.parcours = parcours;

@@ -27,10 +27,20 @@ export function resultatsPerso({ an, perso, etat, impot }) {
   const E = e.anEstime, S = E && E.sansSalaire;
   if (Number(e.annee) === an && S && num(S.revenuImposable)) {
     out.statut = 'estime';
-    if (num(S.revenuGerant)) out.lignes.push({ libelle: 'Revenu de gérant estimé, avant plan retraite (case 1GB)', montant: Math.round(S.revenuGerant) });
-    if (num(E.per) && E.per) out.lignes.push({ libelle: 'Plan retraite payé par la société (déduit)', montant: -Math.round(E.per) });
-    for (const x of Array.isArray(E.connus) ? E.connus : []) if (x && num(x.montant)) out.lignes.push({ libelle: String(x.libelle || 'revenu'), montant: Math.round(x.montant) });
-    if (num(S.deduction) && S.deduction) out.lignes.push({ libelle: 'Déduction de 10 % (calculée par l’appli)', montant: -Math.round(S.deduction) });
+    // D128 (P6, R2) : libellés courts, mêmes noms qu'en année close ; date en petit gris (precision) ; règles de l'estimation
+    // dans « Comment c'est calculé » (regles). Les libellés des réglages sont coupés à leur parenthèse, jamais réécrits.
+    out.regles = [];
+    const coupe = (/** @type {string} */ l) => {
+      const m = /^(.*?)\s*\(([^()]*)\)\s*(?:,\s*(.*))?$/.exec(String(l || ''));
+      if (!m) return { libelle: String(l || 'revenu') };
+      const regle = /^estimation/i.test(m[2]);
+      if (regle) out.regles.push(`${m[1]} : ${m[2]}`);
+      return { libelle: m[1], ...(m[3] || !regle ? { precision: [regle ? '' : m[2], m[3] || ''].filter(Boolean).join(' · ') } : {}) };
+    };
+    if (num(S.revenuGerant)) { out.lignes.push({ libelle: 'Revenus de gérant', precision: 'case 1GB', montant: Math.round(S.revenuGerant) }); out.regles.push('Revenus de gérant : estimés avant le plan retraite payé par la société'); }
+    if (num(E.per) && E.per) out.lignes.push({ libelle: 'Plan retraite payé par la société', precision: 'déduit', montant: -Math.round(E.per) });
+    for (const x of Array.isArray(E.connus) ? E.connus : []) if (x && num(x.montant)) out.lignes.push({ ...coupe(x.libelle), montant: Math.round(x.montant) });
+    if (num(S.deduction) && S.deduction) { out.lignes.push({ libelle: 'Déduction de 10 %', montant: -Math.round(S.deduction) }); out.regles.push('Déduction de 10 % : calculée par l’appli sur les revenus qui y ont droit'); }
     out.revenuImposable = S.revenuImposable;
     // Relecture D125 : les lignes doivent retomber sur le revenu imposable estimé ; sinon on le dit, sans explication supposée
     const somme = out.lignes.reduce((s, x) => s + x.montant, 0);

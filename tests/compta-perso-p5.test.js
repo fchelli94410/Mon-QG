@@ -39,7 +39,8 @@ test('P5-2 : Accueil année en cours : 2 cartes (impôt, prélèvements sociaux)
   assert.match(h, /Prélèvements sociaux<\/div>/, '2e carte titrée « Prélèvements sociaux »');
   assert.match(h, /500 €/);
   assert.doesNotMatch(h, /Pas encore prêts/);
-  assert.match(h, /Contrôle des relevés : contrôle impossible/, 'l’état du contrôle reste dit, en ligne d’« À faire »');
+  assert.doesNotMatch(h, /Contrôle des relevés/, 'D128 (P6, A14) : plus d’état vague ; ses causes lues sont des lignes avec verbe et nombre');
+  assert.match(h, /Ajouter 2 relevés manquants/);
   assert.match(h, /Ranger 19 papiers reçus pas reconnus/);
   assert.doesNotMatch(h, /En chiffres/, 'bloc qui répétait « À faire » retiré (A5) et sa 2e date (X2)');
 });

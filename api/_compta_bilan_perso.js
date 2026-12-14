@@ -5,6 +5,7 @@
 // (api/_perso.js, D72 : un chiffre = une source). Année close = avis lu (même règle que l'Accueil, D123). Rien deviné : pièce
 // absente = « à vérifier » avec ce qu'il faut fournir ; année absente des réglages = pas d'étapes.
 import { ETATS, etape } from './_compta_bilan.js';
+import { LIBELLES_2042 } from './_verite.js';
 
 const TITRES = {
   papiers: 'Papiers de l’année',
@@ -21,6 +22,7 @@ const nomFichier = (/** @type {any} */ s) => String(s || '').split('/').pop() ||
 const eur = (/** @type {number} */ n) => `${Math.round(n).toLocaleString('fr-FR').replace(/[  ]/g, ' ')} €`;
 const fr = (/** @type {string} */ d) => String(d || '').slice(0, 10).split('-').reverse().join('/');
 // Cases de revenus repris des entités (gérance, foncier, LMNP) : liste fermée, lue sur la 2042 déposée
+// D128 (P6, B11) : chaque case dite avec son libellé officiel de la 2042 (api/_verite.js › LIBELLES_2042), jamais un sigle seul
 const CASES_REVENUS = ['1GB', '4BA', '4BE', '5NA', '5NY', '5ND', '5NK'];
 
 /** Contrôle avant dépôt lu (etatPerso.avantDepot) : blocs non verts nommés. @param {any} c */
@@ -45,7 +47,7 @@ export function etapesPerso({ an, cfg, e, auj }) {
     out.push(decl ? et('papiers', ETATS.fait, 'Papiers utilisés pour la déclaration déposée.', decl)
       : et('papiers', ETATS.aVerifier, 'Déclaration déposée pas recopiée.', aFournir));
     const rev = CASES_REVENUS.filter((k) => cases[k] !== undefined && Number(cases[k]) !== 0); // D127 (P5, B) : une case à 0 n'est pas citée (Résultats ne la montre pas)
-    out.push(decl ? et('revenus', ETATS.fait, rev.length ? `Repris dans la déclaration : cases ${rev.join(', ')}.` : 'Aucune case de revenus d’entité déclarée.', decl)
+    out.push(decl ? et('revenus', ETATS.fait, rev.length ? `Repris dans la déclaration : ${rev.map((k) => (LIBELLES_2042[k] ? `${LIBELLES_2042[k]} (${k})` : `case ${k}`)).join(', ')}.` : 'Aucune case de revenus d’entité déclarée.', decl)
       : et('revenus', ETATS.aVerifier, 'Cases de revenus pas recopiées.', aFournir));
     const n = Object.keys(cases).length;
     out.push(decl && n ? et('cases', ETATS.fait, `${n} cases lues sur la déclaration déposée.`, decl)

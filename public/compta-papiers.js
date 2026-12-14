@@ -376,7 +376,8 @@
 
     // Contrôle des relevés.
     // C2 (lot D66) : la raison (liste de relevés) est repliée
-    if (b.etat) h += `${ui.H('Contrôle des relevés')}<div class="card">${ui.row(C.rouge[0], C.rouge[1], 'search', `Contrôle des relevés : ${esc(b.etat)}`, `<details class="cf-det"><summary>pourquoi</summary><div class="s">${esc(raisonCourte(b.raison))}</div></details>`)}</div>`;
+    // D128 (P6, A14, P10) : perso : plus d'état vague « bloquant » ; ses causes sont des lignes d'action en haut de la page (mêmes que l'Accueil)
+    if (b.etat && !(d._photo && d._photo.type === 'foyer')) h += `${ui.H('Contrôle des relevés')}<div class="card">${ui.row(C.rouge[0], C.rouge[1], 'search', `Contrôle des relevés : ${esc(b.etat)}`, `<details class="cf-det"><summary>pourquoi</summary><div class="s">${esc(raisonCourte(b.raison))}</div></details>`)}</div>`;
 
     // Mois après mois.
     const an = anneeDe(d);
@@ -454,7 +455,10 @@
     const foyerClos = !!(d._photo && d._photo.type === 'foyer' && d._photo.close); // D127 (P5, P4-P6) : perso, année close = avis d'impôt lu
     if (L0.close || (d && d.annee_close) || foyerClos) {
       const t = d.total && typeof d.total === 'object' ? d.total : {};
-      const st = [[t.ok, 'papiers reçus', C.vert[1]], [t.a_verifier, 'reçus à vérifier', C.ambre[1]], [t.introuvable, 'introuvables, plus demandés', C.gris[1]]].filter(([n]) => typeof n === 'number');
+      // D128 (P6, P12, P13) : perso, année close : un reçu jamais vérifié n'est plus une tuile orange (rien « à faire ») mais une ligne d'archive ;
+      // pas de case à 0 ; accord au singulier
+      const st = (foyerClos ? [[t.ok, t.ok > 1 ? 'papiers reçus' : 'papier reçu', C.vert[1]], [t.introuvable, t.introuvable > 1 ? 'introuvables, plus demandés' : 'introuvable, plus demandé', C.gris[1]]].filter(([n]) => typeof n === 'number' && n > 0)
+        : [[t.ok, 'papiers reçus', C.vert[1]], [t.a_verifier, 'reçus à vérifier', C.ambre[1]], [t.introuvable, 'introuvables, plus demandés', C.gris[1]]]).filter(([n]) => typeof n === 'number');
       h += `<div class="card pad" style="margin-top:12px"><span class="tagg">Année ${esc(anneeDe(d) || (d._photo && d._photo.an) || '')} close</span><div class="s" style="margin-top:6px">${foyerClos ? 'Déclaration déposée : plus rien à déposer ni à trancher ici.' : 'Papiers remis au cabinet : plus rien à déposer ni à trancher ici.'}</div></div>`;
       if (st.length) h += ui.stat(st);
       // D127 (relecture) : perso, année close : ce qui n'a jamais été reçu ou rangé reste dit, en archive grise (rien caché, rien « à faire »)
@@ -463,6 +467,8 @@
         for (const c of Array.isArray(bq.comptesManquants) ? bq.comptesManquants : []) { const n = Array.isArray(c && c.mois) ? c.mois.length : 0; if (n) arch.push(`Archive : ${n} ${n > 1 ? 'relevés' : 'relevé'} ${c.compte || 'de banque'} ${an0} jamais ${n > 1 ? 'reçus' : 'reçu'}`); }
         const ac = typeof t.a_classer === 'number' ? t.a_classer : Array.isArray(d.a_classer) ? d.a_classer.length : 0;
         if (ac) arch.push(`Archive : ${ac} ${ac > 1 ? 'papiers reçus jamais rangés' : 'papier reçu jamais rangé'}`);
+        const av = typeof t.a_verifier === 'number' ? t.a_verifier : Array.isArray(d.a_verifier) ? d.a_verifier.length : 0;
+        if (av) arch.push(`Archive : ${av} ${av > 1 ? 'papiers reçus jamais vérifiés' : 'papier reçu jamais vérifié'}`);
         if (arch.length) h += `<div class="card pad" style="margin-top:12px">${arch.map((x) => `<div class="s">${esc(x)}</div>`).join('')}</div>`;
       }
       return h + plusDeDetails(ent, d, ui, L0);
@@ -485,19 +491,24 @@
     ];
     tuiles.sort((a, b) => (a[1] > 0 ? 0 : 1) - (b[1] > 0 ? 0 : 1)); // D103 tour 3 : ce qui demande une action d'abord, le 0 à la fin
     // D103 tour 3 (page vide sous les chiffres) : la 1re liste à traiter est ouverte d'office tant que rien n'a été choisi
-    if (racine.ComptaVues._papOuvert === undefined && !L.close) { const t1 = tuiles.find((t) => t[1] > 0); ouvert = t1 ? t1[0] : null; racine.ComptaVues._papOuvert = ouvert; }
+    let auto = false;
+    if (racine.ComptaVues._papOuvert === undefined && !L.close) { const t1 = tuiles.find((t) => t[1] > 0); ouvert = t1 ? t1[0] : null; racine.ComptaVues._papOuvert = ouvert; auto = true; }
+    // D128 (P6, P11) : perso : la liste ouverte d'office n'encadre pas sa tuile (même cadre pour les 3 tant que rien n'est choisi)
+    const cadre = (k) => ouvert === k && !(auto && d._photo && d._photo.type === 'foyer');
     h += `<div class="h"><span>À faire sur cette page</span></div>`; // D103 : la date est déjà dans « À jour au » en haut
     // M8 (relecture du 09/12) : les entrées d'argent à expliquer (envoyées ici par l'Agenda) sont dites, avec la façon d'y répondre.
     // D115 (F5, P2) : 4e tuile de la même grille, même style d'action (« … › ») ; elle ouvre la liste dans « Sources » (D106, P5)
     const nq = liste(((d.banque && d.banque.entrees) || {}).questions).length;
     const t4 = nq ? `<div class="pap-c" data-pap-voir="entrees" role="button" tabindex="0"><b style="color:${coul(nq)}">${nq}</b><span class="t">${nq > 1 ? 'entrées d’argent' : 'entrée d’argent'} à expliquer</span><span class="s">virements reçus dont l’origine n’est pas dite</span><span class="pap-a">dire d’où vient chaque virement ›</span></div>` : '';
-    h += `<div class="pap3${t4 ? ' pap4' : ''}">${tuiles.map(([k, n, lib, def, c, act]) => `<div class="pap-c${ouvert === k ? ' on' : ''}" data-pap="${k}" role="button" tabindex="0"><b style="color:${coul(n)}">${esc(val(n))}</b><span class="t">${lib}</span><span class="s">${def}</span>${n ? `<span class="pap-a">${act} ›</span>` : `<span class="pap-a pap-a0">${n === 0 ? 'rien à faire' : L.close ? 'plus rien n’est demandé' : 'état à vérifier'}</span>`}</div>`).join('')}${t4}</div>`;
+    h += `<div class="pap3${t4 ? ' pap4' : ''}">${tuiles.map(([k, n, lib, def, c, act]) => `<div class="pap-c${cadre(k) ? ' on' : ''}" data-pap="${k}" role="button" tabindex="0"><b style="color:${coul(n)}">${esc(val(n))}</b><span class="t">${lib}</span><span class="s">${def}</span>${n ? `<span class="pap-a">${act} ›</span>` : `<span class="pap-a pap-a0">${n === 0 ? 'rien à faire' : L.close ? 'plus rien n’est demandé' : 'état à vérifier'}</span>`}</div>`).join('')}${t4}</div>`;
 
     // D117 (T-1, P-2) : les deux groupes que l'Accueil et l'Agenda nomment, mêmes mots et mêmes nombres (listes d.a_verifier et d.a_classer),
     // en lignes d'action sous les tuiles (4 tuiles au plus) ; chacune ouvre sa liste dans « Sources »
     const nAv = liste(d.a_verifier).length, nAc = liste(d.a_classer).length;
     const autres = [nAv ? ui.row(C.ambre[0], C.ambre[1], 'search', `Vérifier ${nAv} ${nAv > 1 ? 'papiers reçus' : 'papier reçu'}`, 'lecture de l’appli à confirmer', ' data-pap-voir="verifier" role="button" tabindex="0"') : '',
       nAc ? ui.row(C.bleu[0], C.bleu[1], 'box', `Ranger ${nAc} ${nAc > 1 ? 'papiers reçus pas reconnus' : 'papier reçu pas reconnu'}`, 'dire ce que c’est, un papier à la fois', ' data-pap-voir="classer" role="button" tabindex="0"') : ''].filter(Boolean);
+    // D128 (P6, P10) : perso : ce qui bloque le contrôle des relevés, mêmes lignes et mêmes mots que l'Accueil (ComptaVues.blocagesReleves)
+    if (d._photo && d._photo.type === 'foyer' && racine.ComptaVues.blocagesReleves) for (const x of racine.ComptaVues.blocagesReleves(d, ui)) autres.unshift(ui.row(C[x.c][0], C[x.c][1], x.ic, x.titre, x.sous, x.attrs));
     if (autres.length) h += `<div class="card" style="margin-top:10px">${autres.join('')}</div>`;
     const titres = { manquants: 'Papiers manquants', doublons: 'Papiers peut-être en double', depenses: 'Dépenses à justifier' };
     const corps = { manquants: () => vueManquants(L, d, ui), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };
