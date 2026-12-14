@@ -24,7 +24,8 @@ test('société et perso : pages existantes, aucun résultat inventé ; année a
   assert.match(p, /data-lien="\/perso\?o=cloture"/);
   // D130 (P8) : année en cours ou absente : feuille et cases « après le 31/12 », sans lien
   const pa = vue({ id: 'perso' }, {}, ui);
-  assert.match(pa, /Feuille de contrôle/); // D131 (P9, B16) : « Feuille de contrôle 2026 · après le 31/12/2026 » assert.doesNotMatch(pa, /data-lien="\/perso"/);
+  assert.match(pa, /Feuille de contrôle/); // D131 (P9, B16) : « Feuille de contrôle 2026 · après le 31/12/2026 »
+  assert.doesNotMatch(pa, /data-lien="\/perso"/);
 });
 
 test('cinq onglets (D60) : Comptes retiré, Résultats en 2e, « Bilan comptable » séparé', () => {
