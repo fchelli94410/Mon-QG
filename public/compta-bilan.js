@@ -194,7 +194,7 @@
   /** Résultat comptable d'une société : année close = lu (décision signée, contrôlé au grand livre) ; sinon provisoire, à vérifier. */
   function comptableSociete(ui, p, an) {
     const R = p.resultat || null, AV = R ? liste(R.aVerifier) : [];
-    let h = '<div class="card pad cf-compta"><div class="t" style="font-weight:700">Résultat comptable</div><div class="s">ce que la comptabilité retient (produits − charges)</div>';
+    let h = '<div class="card pad cf-compta"><div class="t" style="font-weight:700">Résultat comptable</div><div class="s">ce que la comptabilité retient pour l’année</div>'; // D117 (A-2) : sans « (produits − charges) », dit dans « Comment c’est calculé »
     if (R && R.lu && nombre(R.resultat)) {
       const src = [R.source, R.sourceGrandLivre ? `Contrôle : balance du grand livre (${R.sourceGrandLivre})` : '', R.fiscal ? R.fiscal.source : ''].filter(Boolean);
       h += `<div class="cf-gros" style="color:${couleur(R.resultat)}">${BC(ui, 'soc.resultat', {}, sgSoc(ui, R.resultat))}</div><div class="s">décision d’affectation signée · année ${ui.esc(an)} entière</div>${AV.length ? ui.aCompleter(AV) : ''}`
@@ -231,7 +231,7 @@
     const solde = (c) => `${c < 0 ? '−' : ''}${ui.eur(Math.abs(c) / 100)}`; // D116 (R-3) : un solde n'est pas un gain : noir, sans « + »
     return ui.H('Comptes bancaires') + (ent ? `<div class="s" style="margin:-4px 4px 8px">${ent}</div>` : '') + /* D116 (R-5) : période sous le titre */ /* D115 (F5) : comptes en mots (config › releves.comptes[].nom), numéro en petit */ '<div class="card cf-liste"><div class="cf-lh"><span>Compte</span><span>Trésorerie nette</span><span>Solde au dernier relevé</span><span></span></div>' + B.map((b) => {
       const lu = b.lu ? `Relevés lus jusqu’au ${ui.esc(ui.dateFr(b.jusquau))} (${pl(b.releves, 'relevé')})` : 'Relevés pas lus : à vérifier';
-      return `<details class="cf-li"><summary><span class="t">${ui.esc(b.titre || b.nom || b.compte)}<small style="display:block;font-weight:400;color:#4B5563">${ui.esc(b.titre || b.nom ? `n° ${b.compte}` : '')}</small></span>${cell(b.reste, BC(ui, 'soc.compte', { bien: b.compte }, signe(ui, b.reste)))}${cell(b.solde, nombre(b.solde) ? solde(b.solde) : '—', true)}<span class="cf-chev" aria-hidden="true">›</span></summary><div class="cf-li-corps">`
+      return `<details class="cf-li"><summary><span class="t">${ui.esc(b.titre || b.nom || b.compte)}</span>${cell(b.reste, BC(ui, 'soc.compte', { bien: b.compte }, signe(ui, b.reste)))}${cell(b.solde, nombre(b.solde) ? solde(b.solde) : '—', true)}<span class="cf-chev" aria-hidden="true">›</span></summary><div class="cf-li-corps">`
         + (b.lu ? ligne('Entrées d’argent', signe(ui, b.entrees), VERT) + ligne('Sorties d’argent', sortie(ui, b.sorties))
           + (b.internes ? ligne('Virements entre comptes (non comptés)', signe(ui, b.internes)) : '') + (b.placements ? ligne('Placements (non comptés)', signe(ui, b.placements)) : '') : '')
         + `<div class="s" style="margin-top:4px">${lu}</div></div></details>`;
@@ -285,7 +285,7 @@
     let h = duoSociete(ui, p, an);
     if (cf) {
       const T = cf.total || {};
-      const fam = liste(T.familles).length ? pli('Dépenses par famille', `tout l’argent sorti · <span class="cf-sig" style="color:${couleur(-T.sorties)}">${sortie(ui, T.sorties)}</span>`, `<div class="pad">${famillesSoc(ui, T.familles)}<div class="s" style="margin-top:6px">Familles = comptes du plan comptable général ; la somme redonne l’argent sorti des comptes.</div></div>`).replace('<details class="card cf-sec">', '<details class="card cf-sec" open>') : ''; // D116 (R-1, R-2) : ouvert d'office ; « argent sorti » (relecture : comprend capital remboursé, TVA, avances, pas que des dépenses)
+      const fam = liste(T.familles).length ? pli('Argent sorti, par famille', `total · <span class="cf-sig" style="color:${couleur(-T.sorties)}">${sortie(ui, T.sorties)}</span>`, `<div class="pad">${famillesSoc(ui, T.familles)}</div>`).replace('<details class="card cf-sec">', '<details class="card cf-sec" open>') : ''; // D117 (R-1, R-2) : titre « Argent sorti, par famille », note « Familles = » retirée ; D116 : ouvert d'office ; « argent sorti » (relecture : comprend capital remboursé, TVA, avances, pas que des dépenses)
       // D115 (F5, R3) : les dépenses par famille juste sous les deux chiffres (décomposition directe), puis les comptes et le détail
       h += fam + comptesSociete(ui, cf) + ui.H('En détail', '') + comparaisonSoc(ui, p, cf) + moisSoc(ui, cf) + sourcesSoc(ui, p, cf);
     }

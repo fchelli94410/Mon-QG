@@ -133,7 +133,7 @@ test('société : décisions perso et sans facture par la route gestion, crédit
   assert.equal(tuile(h, 'manquants'), '12');
   assert.equal(tuile(h, 'doublons'), '0');
   assert.equal(tuile(h, 'depenses'), '3');
-  assert.match(texte(listeDe(h, 'manquants')), /Factures et justificatifs du mois \(10\) Factures · 10 mois : janvier à octobre/);
+  assert.match(texte(listeDe(h, 'manquants')), /Factures et justificatifs du mois \(10 mois\) Factures · janvier à octobre/);
   const dp = listeDe(h, 'depenses');
   assert.match(dp, /data-pap-dec="sansfacture" data-pap-ent="fci"/);
   assert.match(dp, /data-pap-dec="perso" data-pap-ent="fci"/);

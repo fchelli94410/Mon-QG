@@ -48,7 +48,7 @@ test('année close : étapes « fait » avec la pièce du cabinet, sauf TVA (dé
   assert.match(g.source, /^indice : /); assert.doesNotMatch(g.source, /dépôt lu/);
   // relecture F3 (MOYEN 2) : comptes 445 en ordre mais aucune déclaration de TVA lue = « à vérifier » (contrôle non circulaire)
   const t = par(l, 'tva');
-  assert.equal(t.etat, ETATS.aVerifier); assert.match(t.detail, new RegExp(`Déclarations de TVA ${CLOSE} à déposer`)); // D115 (F5)
+  assert.equal(t.etat, ETATS.aVerifier); assert.match(t.detail, new RegExp(`Copies des déclarations de TVA ${CLOSE} à ajouter \\(à vérifier\\)`)); // D115 (F5)
   assert.match(t.source, /comptes 445 du grand livre en ordre ; à fournir : les déclarations de TVA de l’année/);
   assert.equal(par(etapesBilanSociete({ an: CLOSE, auj: AUJ, cfg: FCI, rapprochementTVA: { etat: 'egal', ok: true, points: [] } }), 'tva').etat, ETATS.fait, 'déclarations chargées et égales');
   assert.equal(par(etapesBilanSociete({ an: CLOSE, auj: AUJ, cfg: FCI, rapprochementTVA: { etat: 'ecart', ok: false, points: [] } }), 'tva').etat, ETATS.aVerifier);
@@ -118,12 +118,12 @@ test('année en cours : données manquantes ou en panne = « à vérifier », ja
   for (const id of IDS.slice(0, 5)) assert.equal(par(sans, id).etat, ETATS.aVerifier, id);
   for (const id of IDS.slice(5)) assert.equal(par(sans, id).etat, ETATS.plusTard, id);
   assert.match(par(sans, 'ecritures').source, /lecture trop longue/);
-  const manque = etapesBilanSociete({ an: EN_COURS, auj: AUJ, cfg: FCI, decl: declOk({ erreurs: ['ligne illisible'], coupure: { repris: [], nonRepris: [{ compte: '408100', reste: 100, raison: 'origine pas lue' }], anciens: [] } }),
+  const manque = etapesBilanSociete({ an: EN_COURS, auj: AUJ, cfg: FCI, decl: declOk({ erreurs: ['ligne 12 : compte illisible'], coupure: { repris: [], nonRepris: [{ compte: '408100', reste: 100, raison: 'origine pas lue' }], anciens: [] } }),
     papiers: { total: { manque: 2 }, banque: { aJustifier: [{ date: 'x' }], comptesManquants: [{ compte: '512200', mois: [`${EN_COURS}-05`] }] }, erreurs_lecture: [] } });
   formeValide(manque);
   // D115 (F5, B2) : papiers manquants et erreurs d'écritures = « à faire » (la vraie chose à faire), même en cours d'année
   assert.equal(par(manque, 'papiers').etat, ETATS.aFaire); assert.match(par(manque, 'papiers').detail, /2 papiers manquants/);
-  assert.equal(par(manque, 'ecritures').etat, ETATS.aFaire); assert.match(par(manque, 'ecritures').detail, /^1 erreur à corriger\.$/);
+  assert.equal(par(manque, 'ecritures').etat, ETATS.aFaire); assert.match(par(manque, 'ecritures').detail, /^1 erreur à corriger : une ligne illisible\.$/); // D117 (B-2) : erreur connue dite en mots courts
   const deux = etapesBilanSociete({ an: EN_COURS, auj: AUJ, cfg: FCI, decl: declOk({ erreurs: ['x'], releves: { ...declOk().releves, aClasser: [{}] } }), papiers: papiersOk });
   assert.equal(par(deux, 'ecritures').detail, '1 erreur à corriger, 1 opération à ranger.', 'D115 (I4) : les deux choses dites ensemble');
   assert.equal(par(manque, 'coupure').etat, ETATS.aVerifier); assert.match(par(manque, 'coupure').source, /408100/);

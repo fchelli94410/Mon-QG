@@ -107,12 +107,12 @@
     }
     const manq = tab(d.manquants).filter((m) => m && !m.limite && !tab(m.debits).length); // D102 (relecture M5) : justificatifs du mois = « Justifier N lignes », comme Papiers
     if (manq.length) {
-      const docs = [...new Set(manq.map((m) => m.document).filter(Boolean))];
+      const docs = [...new Set(manq.map((m) => m.nomEcran || m.document).filter(Boolean))];
       T.push({
         cle: 'papiers', ic: 'doc',
         titre: `Déposer ${pl(manq.length, 'papier attendu', 'papiers attendus')}`,
         sous: docs.slice(0, 2).map(ui.esc).join(', ') + (docs.length > 2 ? '…' : ''),
-        details: manq.slice(0, 5).map((m) => ui.esc(m.document || 'papier à vérifier') + (m.libelle ? ` · ${ui.esc(m.libelle)}` : '') + (m.ou ? ` · où : ${ui.esc(m.ou)}` : '')).concat(manq.length > 5 ? [`+ ${pl(manq.length - 5, 'autre', 'autres')}`] : []),
+        details: manq.slice(0, 5).map((m) => ui.esc(m.nomEcran || m.document || 'papier à vérifier') + (m.libelle ? ` · ${ui.esc(m.libelle)}` : '') + (m.ou ? ` · où : ${ui.esc(m.ou)}` : '')).concat(manq.length > 5 ? [`+ ${pl(manq.length - 5, 'autre', 'autres')}`] : []),
         regles: QF ? manq.map((m) => reglePapier(QF, m.collecte)) : [], qui: QF ? quiPapiers(ui, QF, manq) : '',
       });
     }
@@ -127,7 +127,7 @@
     const nl = tab(b.nonLus);
     if (nl.length) T.push({ cle: 'nonlus', ic: 'search', titre: nl.length > 1 ? `${nl.length} relevés lus en partie ou pas lus` : '1 relevé lu en partie ou pas lu', sous: [...new Set(nl.map((x) => x && x.raison).filter(Boolean))].slice(0, 2).map(ui.esc).join(', ') || 'à vérifier', regles: regle('nonlus') });
     const av = tab(d.a_verifier);
-    if (av.length) T.push({ cle: 'verifier', ic: 'search', titre: `Vérifier ${pl(av.length, 'papier reçu', 'papiers reçus')}`, sous: [...new Set(av.map((x) => x.document).filter(Boolean))].slice(0, 2).map(ui.esc).join(', ') || 'à vérifier', regles: regle('verifier') });
+    if (av.length) T.push({ cle: 'verifier', ic: 'search', titre: `Vérifier ${pl(av.length, 'papier reçu', 'papiers reçus')}`, sous: [...new Set(av.map((x) => x.nomEcran || x.document).filter(Boolean))].slice(0, 2).map(ui.esc).join(', ') || 'à vérifier', regles: regle('verifier') });
     const ac = tab(d.a_classer);
     if (ac.length) T.push({ cle: 'classer', ic: 'box', titre: `Ranger ${pl(ac.length, 'papier reçu pas reconnu', 'papiers reçus pas reconnus')}`, sous: 'dire ce que c’est, un papier à la fois', regles: regle('classer') });
     for (const x of T) { x.etapes = ETAPES[x.cle]; if (x.qui === undefined) x.qui = QF ? quiTexte(ui, QF, x.regles[0]) : ''; }
@@ -146,7 +146,7 @@
     const L = [], QF = reglesQui(d);
     for (const m of tab(d.manquants)) if (m && m.limite) {
       const r = QF ? reglePapier(QF, m.collecte) : null;
-      L.push({ cle: 'papier', ic: 'doc', date: String(m.limite), t: ui.esc(m.document || 'papier à vérifier') + (m.libelle ? ` · ${ui.esc(m.libelle)}` : ''), sous: m.ou ? `où : ${ui.esc(m.ou)}` : '', regles: QF ? [r] : [], qui: QF ? quiTexte(ui, QF, r) : '', etapes: ETAPES.papiers });
+      L.push({ cle: 'papier', ic: 'doc', date: String(m.limite), t: ui.esc(m.nomEcran || m.document || 'papier à vérifier') + (m.libelle ? ` · ${ui.esc(m.libelle)}` : ''), sous: m.ou ? `où : ${ui.esc(m.ou)}` : '', regles: QF ? [r] : [], qui: QF ? quiTexte(ui, QF, r) : '', etapes: ETAPES.papiers });
     }
     const parDate = {};
     for (const p of tab(d.banque && d.banque.entrees && d.banque.entrees.piecesAttendues)) if (p && p.limite) (parDate[p.limite] = parDate[p.limite] || []).push(p);
@@ -156,7 +156,7 @@
     }
     // D58 : déclarations et paiements de l'année (calendrier fiscal de l'appli, sources citées), lus avec l'état des lieux.
     const p = d._photo || {};
-    for (const c of tab(p.calendrier)) if (c && c.date) L.push({ cle: 'calendrier', ic: 'cal', cal: true, date: String(c.date), t: ui.esc(c.quoi || 'échéance'), note: c.noteEcran ? ui.esc(c.noteEcran) : c.aConfirmer ? 'à confirmer' : '', estimee: !c.confirmee, /* D115 (F5) : note courte ; la raison complète va dans « Sources » */ source: [c.aConfirmer, c.source, c.sourcePeriodicite ? `périodicité de TVA lue : ${c.sourcePeriodicite}` : ''].filter(Boolean).map(ui.esc).join(' ; '), /* D113 : la CA3 de N-1 cite le régime de N-1 */ regles: QF ? [c.quiFait || null] : [], qui: QF ? quiTexte(ui, QF, c.quiFait || null) : '', lien: c.lien || null });
+    for (const c of tab(p.calendrier)) if (c && c.date) L.push({ cle: 'calendrier', ic: 'cal', cal: true, date: String(c.date), t: ui.esc(c.quoi || 'échéance'), note: c.noteEcran ? ui.esc(c.noteEcran) : c.aConfirmer ? 'à confirmer' : '', estimee: !c.confirmee, /* D115 (F5) : note courte ; la raison complète va dans « Sources » */ source: [c.aConfirmer, c.source, c.sourcePeriodicite ? `périodicité de TVA lue : ${c.sourcePeriodicite}` : ''].filter(Boolean).map(ui.esc).join(' ; '), /* D113 : la CA3 de N-1 cite le régime de N-1 */ regles: QF ? [c.quiFait || null] : [], qui: QF ? quiTexte(ui, QF, c.quiFait || null) : '', lien: c.lien || null, /* D117 (G-3) : aide lue en config, échappée */ etapes: tab(c.etapes).length ? tab(c.etapes).map((e) => ui.esc(e)) : undefined });
     return L.sort((a, b) => a.date.localeCompare(b.date));
   }
   // Ancienne forme, reprise par l'état des lieux de l'accueil (D53) : { date, t, cal, note, source, qui }.
@@ -263,9 +263,10 @@
       g.l.push(ligne(x));
     });
     const titre = (k) => (k === 'retard' ? 'En retard' : k === 'sans-date' ? 'À faire maintenant' : /^\d{4}-\d{2}$/.test(k) && MOIS_LONG[Number(k.slice(5)) - 1] ? MOIS_LONG[Number(k.slice(5)) - 1].replace(/^./, (c) => c.toUpperCase()) + ' ' + k.slice(0, 4) : ui.esc(k));
-    const nR = L.filter((x) => x.retard).length, nV = L.length - nR;
+    // D117 (G-1) : mêmes nombres que les sections affichées (l'échéance urgente remontée compte dans « à faire maintenant », plus dans « à venir »)
+    const nR = L.filter((x) => x.retard).length, nU = L.filter(urge).length, nV = L.length - nR - nU, nM = S.length + nU;
     let h = ui.H('Toutes les échéances', 'par date limite')
-      + '<div class="ag2-som">' + (nR ? `<span class="r"><b>${nR}</b> en retard</span>` : '') + (nV ? `<span><b>${nV}</b> à venir</span>` : '') + (S.length ? `<span><b>${S.length}</b> à faire maintenant</span>` : '') + '</div>'
+      + '<div class="ag2-som">' + (nR ? `<span class="r"><b>${nR}</b> en retard</span>` : '') + (nV ? `<span><b>${nV}</b> à venir</span>` : '') + (nM ? `<span><b>${nM}</b> à faire maintenant</span>` : '') + '</div>'
       + (L.some((x) => x.estimee) ? '<p class="s" style="margin:0 4px 4px">Dates marquées « estimée » : d’après le calendrier fiscal, à confirmer.</p>' : '');
     h += G.map((g) => `<section class="ag2-g" data-groupe="${ui.esc(g.k)}"><div class="ag2-gh${g.k === 'retard' ? ' r' : ''}"><span>${titre(g.k)}</span><em>${g.l.length}</em></div><div class="card">${g.l.join('')}</div></section>`).join('');
     if (sources.length) h += `<details class="ag2-aide ag2-sources"><summary>Sources</summary><ul>${sources.map((e) => `<li>${e}</li>`).join('')}</ul></details>`;

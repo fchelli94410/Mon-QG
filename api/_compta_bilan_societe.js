@@ -103,7 +103,7 @@ function etapesSocieteClose(an, cfg, { auj, rapprochementTVA = null }) {
   else if (RT && RT.etat === 'non_assujettie_a_confirmer') out.push(etapeSoc('tva', ETATS.aVerifier, 'Pas soumise à la TVA : à confirmer.', `${srcGL} : aucun compte de TVA mouvementé ; ${ptsT(RT)}`));
   else if (RT && RT.etat === 'egal') out.push(etapeSoc('tva', ETATS.fait, 'Déclarations de TVA égales aux comptes.', `${srcGL} : comptes 445 en ordre ; déclarations de TVA ${an} chargées dans Mon QG, égales aux comptes`));
   else if (RT && RT.etat !== 'inconnu') out.push(etapeSoc('tva', ETATS.aVerifier, 'Écart entre déclarations et comptes de TVA.', `${srcGL} ; ${ptsT(RT)}`));
-  else out.push(etapeSoc('tva', ETATS.aVerifier, `Déclarations de TVA ${an} à déposer.`, 'comptes 445 du grand livre en ordre ; à fournir : les déclarations de TVA de l’année'));
+  else out.push(etapeSoc('tva', ETATS.aVerifier, `Copies des déclarations de TVA ${an} à ajouter (à vérifier).`, 'comptes 445 du grand livre en ordre ; à fournir : les déclarations de TVA de l’année'));
   const F = liasseLue && liasseLue.fiscal, rf = F ? centimes(F.resultat) : null, imp = F ? centimes(F.impot) : null;
   if (rf === null) out.push(etapeSoc('is', ETATS.aVerifier, 'Résultat fiscal de la liasse pas lu.', srcLiasse));
   else out.push(etapeSoc('is', ETATS.fait, `${imp === 0 ? 'Aucun impôt : résultat' : 'Résultat'} fiscal ${rf < 0 ? '−' : ''}${euros(Math.abs(rf))}.`, `${srcLiasse} : résultat fiscal (2033-B)${imp === null ? '' : `, impôt ${euros(imp)}`}`));
@@ -160,7 +160,9 @@ export function etapesBilanSociete({ an, auj, cfg, decl = null, declErreur = nul
     const ac = (decl.releves && Array.isArray(decl.releves.aClasser) ? decl.releves.aClasser.length : 0);
     const fecOk = decl.annuel && decl.annuel.fec ? decl.annuel.fec.ok : null;
     // D115 (F5, B2, B6) : erreurs et opérations à ranger dites ensemble (ce sont deux choses), « à faire »
-    const quoi = [err.length ? `${pluriel(err.length, 'erreur')} à corriger` : '', ac ? `${pluriel(ac, 'opération')} à ranger` : ''].filter(Boolean).join(', ');
+    // D117 (B-2) : une seule erreur de forme connue = dite en mots courts (lue dans le texte de l'erreur, rien déduit)
+    const motErr = err.length === 1 ? motsErreur(err[0]) : null;
+    const quoi = [err.length ? `${pluriel(err.length, 'erreur')} à corriger${motErr ? ` : ${motErr}` : ''}` : '', ac ? `${pluriel(ac, 'opération')} à ranger` : ''].filter(Boolean).join(', ');
     if (err.length || ac) e2 = etapeSoc('ecritures', ETATS.aFaire, `${quoi.charAt(0).toUpperCase()}${quoi.slice(1)}.`, `${srcDecl}${err.length ? ` ; ${err.slice(0, 3).join(' ; ')}` : ''}`);
     else if (enCours) e2 = etapeSoc('ecritures', ETATS.enCours, 'Écritures tirées des relevés, sans erreur.', `${srcDecl}${fecOk ? ' ; FEC conforme au contrôle de Mon QG' : ''}`);
     else if (fecOk === true || decl.source.type === 'fec') e2 = etapeSoc('ecritures', ETATS.fait, decl.source.type === 'fec' ? 'FEC du cabinet lu sans erreur.' : 'FEC de l’année complet et conforme.', srcDecl);
@@ -188,7 +190,7 @@ export function etapesBilanSociete({ an, auj, cfg, decl = null, declErreur = nul
     else if (R.etat === 'non_assujettie_a_confirmer') out.push(etapeSoc('tva', ETATS.aVerifier, 'Pas soumise à la TVA : à confirmer.', src));
     else if (T.ok === false) out.push(etapeSoc('tva', ETATS.aVerifier, 'Comptes de TVA à vérifier.', src));
     else if (R.etat === 'egal') out.push(etapeSoc('tva', enCours ? ETATS.enCours : ETATS.fait, 'Déclarations de TVA égales aux comptes.', src));
-    else if (R.etat === 'inconnu') out.push(etapeSoc('tva', ETATS.aVerifier, 'Déclarations de TVA de l’année à déposer.', src)); // D115 (F5, I5)
+    else if (R.etat === 'inconnu') out.push(etapeSoc('tva', ETATS.aVerifier, 'Copies des déclarations de TVA à ajouter (à vérifier).', src)); // D115 (F5, I5) ; D117 (B-1) : « ajouter » une copie, pas « déposer » aux impôts
     else out.push(etapeSoc('tva', ETATS.aVerifier, 'Écart entre déclarations et comptes de TVA.', src));
   }
   // 5. IS : déficits des années d'avant suivis (S3) ; impôt calculé par la liasse après le 31/12
@@ -281,4 +283,15 @@ export async function etatBilanSociete(s, q, deps = {}) {
   };
   if (close || etabli || (decl && papiers)) await ce.copieGardee(cle, out);
   return out;
+}
+
+/** D117 (B-2) : texte court d'une erreur d'écritures connue ; null si la forme n'est pas reconnue (alors seul le nombre est dit). @param {unknown} e */
+export function motsErreur(e) {
+  const t = String(e || '');
+  if (/hors exercice/.test(t)) return 'une opération datée d’une autre année';
+  if (/déséquilibrés/.test(t)) return 'ouverture de l’année déséquilibrée';
+  if (/aucune case prévue/.test(t)) return 'un compte sans case dans la déclaration';
+  if (/^affectation/.test(t)) return 'affectation du résultat trop forte';
+  if (/ligne \d+.*illisible/.test(t)) return 'une ligne illisible'; // relecture F7 : « FEC absent ou illisible » n'est pas une ligne
+  return null;
 }

@@ -493,6 +493,7 @@
       {
        "id": "coupons", "marge": 11,
        "nom": "Avis de couponnement (coupons reçus)",
+       "nomEcran": "Avis de coupons reçus",
        "freq": "mois",
        "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
        "jour": 28,
@@ -533,6 +534,7 @@
       {
        "id": "note",
        "nom": "Factures et justificatifs du mois",
+       "nomEcran": "Factures et notes de frais",
        "freq": "mois",
        "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
        "jour": 28,

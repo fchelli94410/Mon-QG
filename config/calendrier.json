@@ -552,6 +552,11 @@
       "source": "CGI art. 289 bis ; economie.gouv.fr/tout-savoir-sur-la-facturation-electronique-pour-les-entreprises (émission au 01/09/2027 pour les PME et micro-entreprises)",
       "fait": null,
       "titreEcran": "Passer à l’envoi des factures en électronique (Tiime)",
+      "etapes": [
+        "Ouvrir Tiime, la plateforme déjà choisie.",
+        "Faire les factures dans Tiime : elles partent en électronique.",
+        "Garder une copie de chaque facture dans les papiers de la société."
+      ],
       "lien": {
         "texte": "Ouvrir Tiime",
         "url": "https://apps.tiime.fr/"
